@@ -1,45 +1,65 @@
 ---
 sidebar_position: 8
 title: Gestionnaires de littéraux
-description: "Littéraux étiquetés à la compilation (`sql#\"...\"`, `rx#\"...\"`, `json#\"...\"`, `sh#\"...\"`), interpolation étiquetée (`${expr}`), `@tagged_literal` et `@interpolation_handler`."
+description: "Littéraux étiquetés (`sql#\"...\"`, `rx#\"...\"`, `json#\"...\"`, `sh#\"...\"`), analyseurs `LiteralRegistry`, interpolation étiquetée (`${expr}`), `@tagged_literal` et `@interpolation_handler`."
 locale: "fr"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "533381eef2b053bf"
+canonicalSha256: "b7e3db2704d6987b"
 slug: "/fr/docs/language/meta/literal-handlers"
 ---
 
 # Gestionnaires de littéraux {#literal-handlers}
 
-Verum valide les littéraux spécifiques à un domaine dès la compilation plutôt que
-de laisser les requêtes SQL, expressions régulières, dates, URI, documents JSON
-ou commandes shell sous forme de chaînes `Text` non vérifiées.
+L’architecture des gestionnaires de littéraux de Verum sépare les littéraux
+spécifiques à un domaine — requêtes SQL, expressions régulières, dates, URI,
+documents JSON et commandes shell — des chaînes `Text` non typées via des types
+de domaine nominaux et des analyseurs à la compilation dans `LiteralRegistry`.
 
 La grammaire (`grammar/verum.ebnf`) prend en charge :
 
 - **Les littéraux étiquetés** — `tag#"content"` (chaîne simple avec séquences
   d’échappement) et `tag#"""content"""` (chaîne brute multiligne).
 - **Les littéraux étiquetés interpolés** — `tag#"prefix ${expr} suffix"` et
-  `tag#"""... ${expr} ..."""`, combinant analyse de domaine à la compilation et
-  interpolation sûre `${expr}`.
+  `tag#"""... ${expr} ..."""`, combinant étiquettes de domaine et interpolation
+  `${expr}`.
 - **Les chaînes de formatage et gestionnaires d’interpolation sûre** — `f"..."` /
   `fmt"..."` intégrés et gestionnaires personnalisés déclarés avec
   `@interpolation_handler("name")`.
 
+:::warning{title="Portée du pipeline : `MacroExpansionPhase` vs CLI par défaut"}
+
+L’analyse complète à la compilation via `LiteralRegistry::parse_literal`
+s’exécute dans `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
+lors du traitement des nœuds `LiteralKind::Tagged`.
+
+Le `CompilationPipeline` par défaut de la CLI (`verum check`, `verum run`,
+`verum build`) n’invoque actuellement **pas** `LiteralRegistry::parse_literal` :
+il effectue des vérifications structurelles basiques à l’analyse syntaxique sur
+`json#` et `sh#` (`verum_fast_parser`), attribue des types d’étiquette nominaux
+dans `verum_types`, et abaisse directement `sh#` vers
+`core.shell.command.ShellCommand.new(...)` avec échappement POSIX
+(`Escaper.posix`), sans valider le contenu des autres étiquettes. Voir
+**[Littéraux étiquetés](/fr/docs/language/tagged-literals)** pour le tableau
+complet des types et le comportement d’abaissement de la CLI par défaut.
+
+:::
+
 ## Pourquoi des gestionnaires de littéraux {#why-literal-handlers}
 
 ```verum
-// Sans littéraux étiquetés — simple Text, les erreurs attendent l’exécution :
+// Simple Text — aucun type de domaine :
 let raw_sql: Text = "SELECT * FROM users WHERE id = ?";
 let raw_re: Text = """^[a-z]+@[a-z]+\.[a-z]+$""";
 
-// Avec littéraux étiquetés — analysés et validés à la compilation :
+// Littéraux étiquetés — types de domaine nominaux, avec analyseurs LiteralRegistry :
 let q = sql#"SELECT * FROM users WHERE id = ${user_id}";
 let re = rx#"^[a-z]+@[a-z]+\.[a-z]+$";
 let created = d#"2025-01-15T10:30:00Z";
 ```
 
-Les erreurs de syntaxe à l’intérieur d’un littéral étiqueté sont signalées à la
-compilation avec l’empan source exact du littéral.
+Lorsque `MacroExpansionPhase` invoque `LiteralRegistry::parse_literal`, les
+erreurs de syntaxe à l’intérieur d’un littéral étiqueté pris en charge sont
+signalées à la compilation avec l’empan source exact du littéral.
 
 ## Littéraux étiquetés {#tagged-literals}
 
@@ -56,9 +76,10 @@ tagged_interpolation = '${' , expression , '}' ;
 ### Forme multiligne {#multi-line-form}
 
 Les guillemets triples `"""..."""` forment des chaînes brutes multilignes (sans
-traitement des séquences d’échappement par barre oblique inversée ; écrivez
-`""""` pour un triple guillemet littéral) tout en autorisant l’interpolation
-`${expr}` dans les littéraux étiquetés interpolés :
+traitement des séquences d’échappement par barre oblique inversée ; les `"` et
+`""` imbriqués sont littéraux, et une suite de `N >= 3` guillemets consécutifs
+ferme le littéral avec `N - 3` guillemets littéraux en fin de chaîne) tout en
+autorisant l’interpolation `${expr}` dans les littéraux étiquetés interpolés :
 
 ```verum
 let payload = json#"""
@@ -76,26 +97,27 @@ let query = sql#"""
 """;
 ```
 
-### Littéraux étiquetés intégrés fournis avec le compilateur {#built-in-tagged-literals-shipped-with-the-compiler}
+### Littéraux étiquetés intégrés dans `LiteralRegistry` {#built-in-tagged-literals-shipped-with-the-compiler}
 
-Le compilateur préenregistre ces analyseurs de littéraux étiquetés intégrés dans
-`LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`) :
+`LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`)
+préenregistre ces analyseurs de littéraux étiquetés intégrés pour
+`MacroExpansionPhase` (`verum_compiler::api::compile_with_config`) :
 
-| Étiquette(s) | Représentation analysée | Description |
-|--------------|-------------------------|-------------|
+| Étiquette(s) | Variante `ParsedLiteral` | Description |
+|--------------|--------------------------|-------------|
 | `d#`, `date#`, `datetime#` | `DateTime` (horodatage Unix) | Date / date-heure ISO 8601 (p. ex. `d#"2025-01-15T10:30:00Z"`) |
 | `duration#`, `dur#` | `Duration` (nanosecondes) | Littéral de durée (p. ex. `dur#"500ms"`, `duration#"2h30m"`) |
-| `rx#`, `regex#` | `Regex` | Expression régulière validée à la compilation |
+| `rx#`, `regex#` | `Regex` | Validateur d’expression régulière |
 | `interval#` | `Interval` | Intervalle numérique avec bornes inclusives/exclusives (p. ex. `interval#"[0, 100)"`) |
 | `mat#`, `matrix#` | `Matrix` | Matrice à virgule flottante en ordre ligne par ligne (p. ex. `mat#"[[1, 2], [3, 4]]"`) |
-| `url#`, `uri#` | `Uri` | URI / URL validée selon RFC 3986 |
-| `email#` | `Email` | Adresse e-mail validée |
-| `uuid#`, `guid#` | `Uuid` | UUID validé et normalisé |
-| `json#` | `Json` | Valeur JSON validée à la compilation |
-| `xml#` | `Xml` | Document XML validé à la compilation |
-| `yaml#`, `yml#` | `Yaml` | Document YAML validé à la compilation |
-| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | SQL validé à la compilation avec étiquette de dialecte, emplacements de paramètres `${expr}` et empreinte d’instruction 64 bits |
-| `sh#` | `ShellCmd` | Gabarit de commande shell abaissé vers `core.shell.exec.sh()` avec `${expr}` échappé automatiquement via `core.shell.escape.Escaper.posix` (`$unsafe{...}` contourne l’échappement dans `unsafe`) |
+| `url#`, `uri#` | `Uri` | Analyseur d’URI / URL RFC 3986 |
+| `email#` | `Email` | Analyseur d’adresse e-mail |
+| `uuid#`, `guid#` | `Uuid` | Analyseur d’UUID normalisé |
+| `json#` | `Json` | Analyseur JSON (également vérifié structurellement à l’analyse syntaxique dans la CLI par défaut) |
+| `xml#` | `Xml` | Analyseur de document XML |
+| `yaml#`, `yml#` | `Yaml` | Analyseur de document YAML |
+| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Analyseur SQL avec étiquette de dialecte, emplacements de paramètres `${expr}` et empreinte d’instruction 64 bits |
+| `sh#` | `ShellCmd` | Gabarit de commande shell ; dans la génération de code VBC (`verum_vbc`), s’abaisse directement vers `core.shell.command.ShellCommand.new(...)` avec `${expr}` échappé automatiquement via `core.shell.escape.Escaper.posix` (`$unsafe{...}` contourne l’échappement) |
 
 De plus, `contract#"..."` est reconnu dans la grammaire pour les annotations de
 contrat de vérification formelle.
@@ -131,14 +153,22 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Acheminement actuel pour les gestionnaires `@tagged_literal` personnalisés"}
+:::note{title="Acheminement actuel pour les gestionnaires `@tagged_literal` intégrés et personnalisés"}
 
-Les étiquettes intégrées listées ci-dessus exécutent des analyseurs complets à la
-compilation dans `LiteralRegistry`. Les gestionnaires `@tagged_literal("tag")`
-définis par l’utilisateur sont validés et enregistrés dans `LiteralRegistry`
-pendant la passe 1, tandis que l’invocation à la compilation de fonctions
-gestionnaires Verum arbitraires produit actuellement `ParsedLiteral::Custom`
-plutôt que d’exécuter le corps utilisateur en ligne.
+Dans `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), les
+étiquettes intégrées listées ci-dessus exécutent leurs analyseurs à la
+compilation dans `LiteralRegistry` pour les nœuds `LiteralKind::Tagged`, tandis
+que les gestionnaires `@tagged_literal("tag")` définis par l’utilisateur sont
+validés et enregistrés pendant la passe 1 et produisent actuellement
+`ParsedLiteral::Custom` plutôt que d’exécuter le corps Verum utilisateur en
+ligne.
+
+Dans le `CompilationPipeline` par défaut de la CLI (`verum check`, `verum run`,
+`verum build`), `LiteralRegistry::parse_literal` n’est pas invoqué : les
+littéraux étiquetés reçoivent des types nominaux dans `verum_types`, des
+vérifications structurelles basiques à l’analyse syntaxique s’exécutent pour
+`json#` et `sh#`, et `sh#` s’abaisse directement vers `ShellCommand.new(...)`.
+Voir **[Littéraux étiquetés](/fr/docs/language/tagged-literals)**.
 
 :::
 
@@ -167,11 +197,13 @@ public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStrea
 }
 ```
 
-Pour les gabarits SQL et shell dans du code courant aujourd’hui, privilégiez les
-formes étiquetées interpolées intégrées
-`sql#"SELECT * FROM users WHERE id = ${id}"` et `sh#"ls -la ${dir}"`, qui
-effectuent l’analyse à la compilation, la paramétrisation et l’échappement POSIX
-directement dans le compilateur.
+Dans le code exécutable sur le pipeline CLI par défaut, `sh#"ls -la ${dir}"`
+s’abaisse directement vers `ShellCommand.new(...)` avec échappement POSIX
+automatique sur `${expr}` aussi bien au Niveau 0 qu’en AOT Niveau 1 ; l’analyse
+des emplacements de paramètres de `sql#"SELECT * FROM users WHERE id = ${id}"`
+s’exécute dans `LiteralRegistry` sous `MacroExpansionPhase` (en dehors de
+`MacroExpansionPhase`, utilisez les API de requêtes paramétrées dans
+`core.database` lors de l’exécution de requêtes à l’exécution).
 
 ## Annotations de sécurité du linter (`@safe` / `@unsafe`) {#linter-safety-annotations-safe-unsafe}
 

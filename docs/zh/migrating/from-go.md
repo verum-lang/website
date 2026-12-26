@@ -4,7 +4,7 @@ title: 从 Go 迁移
 description: 面向 Go 开发者的指南 —— 将惯用法映射到 Verum。
 locale: "zh"
 canonicalId: "migrating/from-go"
-canonicalSha256: "7d5209bdcfe3c414"
+canonicalSha256: "bdf2e14196256f6b"
 slug: "/zh/docs/migrating/from-go"
 ---
 
@@ -25,7 +25,7 @@ Go 与 Verum 都偏好精简的核心与显式的依赖。但在类型系统维�
 | `chan T`（带缓冲） | `let (tx, rx) = bounded<T>(N)` |
 | `chan T`（无缓冲） | 最接近的是 `bounded<T>(1)` —— 容量必须为正数 |
 | `go f()` | `spawn f()` |
-| `select { case ... }` | `select { arm.await => ... }`（关键字表达式） |
+| `select { case ... }` | `select { v = arm.await => ... }`（关键字表达式） |
 | `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
 | `sync.WaitGroup` | `WaitGroup` |
 | `sync.Once` | `Once`, `OnceLock<T>` |
@@ -35,7 +35,7 @@ Go 与 Verum 都偏好精简的核心与显式的依赖。但在类型系统维�
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | `?` 运算符 |
 | `errors.Is` / `errors.As` | 对错误和类型进行模式匹配 |
-| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Printf("x=%d", x)` | `print(f"x={x}")` |
 | `fmt.Sprintf(...)` | `f"..."` 格式化字面量 |
 | `import "foo/bar"` | `mount foo.bar` |
 | `package foo` | 由目录结构决定模块路径 |
@@ -258,8 +258,8 @@ Cog（Verum 的包单元）遵循孤儿规则（orphan rule）：协议实现应
 type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
 
 match user.manager {
-    Maybe.Some(m) => print(&f"manager: {m.name}"),
-    Maybe.None    => print(&"top-level"),
+    Maybe.Some(m) => print(f"manager: {m.name}"),
+    Maybe.None    => print("top-level"),
 }
 ```
 
@@ -269,8 +269,8 @@ match user.manager {
 
 ## 性能 {#performance}
 
-- **CBGR（基于能力与代际的引用）检查（每次检查 1.2–1.7 ns）** 大致相当于 Go 一次边界检查的开销 —— 远低于引用计数递增。对于可提升为 `&checked T` 的引用，逃逸分析会彻底消除该检查。
-- **通过 LLVM 生成原生二进制文件**并辅以激进优化 —— 预期可达到 C 语言 0.9–1.0× 的运行速度。
+- **CBGR（基于能力与代际的引用）检查（设计预算 `< 15 ns`，每次检查通常为个位数纳秒）** 大致相当于 Go 一次边界检查的开销 —— 远低于引用计数递增。对于可提升为 `&checked T` 的引用，逃逸分析会彻底消除该检查。
+- **通过 LLVM 生成原生二进制文件**并辅以激进优化 —— 目标是达到与原生 C 相当的性能。
 - **无 GC。** 内存管理通过 RAII + CBGR 完成，没有 GC 停顿。
 - **`Mutex<T>` 基于操作系统 futex 实现**：`core.sync.mutex.Mutex<T>` 在锁竞争时会阻塞操作系统线程，无竞争时开销低且不会忙等自旋。请避免跨 `.await` 点持有 `Mutex<T>` 守卫；非阻塞的任务协调请使用异步通道（`bounded<T>` / `channel<T>`）。
 
@@ -289,7 +289,7 @@ match user.manager {
 | `pprof` | `verum profile`（编译器阶段耗时与静态 CBGR 开销模型） |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property`（内置） |
-| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `go test -coverprofile=cover.out` | `verum test --coverage`（插桩函数计数器；文件导出尚未实现） |
 | `delve`（调试器） | `verum dap`（DAP 服务器） |
 
 ---

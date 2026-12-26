@@ -4,7 +4,7 @@ title: "Moteur de lint"
 description: "Comment verum lint combine un moteur d’analyse textuelle tolérant aux erreurs de syntaxe et un moteur de passes AST basé sur verum_fast_parser avec des règles personnalisées déclaratives et un cache par empreinte de fichier."
 locale: "fr"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "a18279a2a3e2b747"
+canonicalSha256: "21d6871e8d56f0dd"
 slug: "/fr/docs/architecture/lint-engine"
 ---
 
@@ -212,28 +212,20 @@ pour les répertoires de cache distincts dédiés à la compilation et à la vé
 
 ## Contrat de performance {#performance-contract}
 
-Le linter dispose de trois modèles de coût distincts, chacun verrouillé par des tests afin
-qu’une future régression fasse échouer la CI plutôt que de passer inaperçue en revue :
+Le linter est conçu autour de budgets de latence prévisibles, aussi bien pour
+les exécutions interactives sur un seul fichier que pour les analyses parallèles
+de dépôts :
 
-| Scénario | Objectif | Lieu de vérification |
-|----------|----------|----------------------|
-| Un fichier d’environ 1 KLOC, toutes règles actives | < 5 ms | benchmark criterion `lint_single_file` |
-| Analyse à froid de 100 fichiers, 8 threads | < 500 ms | benchmark criterion `lint_repo_parallel` + test d’intégration plafonné à 2 s en temps réel |
-| Analyse à chaud (cache) de 100 fichiers, 8 threads | < 50 ms | benchmark criterion `lint_cache_hit` + test d’intégration plafonné à 1 s en temps réel |
-| Exécution parallèle vs séquentielle sur 200 fichiers | à ±50 % près | `lint_perf_contract::parallel_speedup_is_at_least_1_5x` (seuil plancher contre les régressions catastrophiques) |
+| Scénario | Objectif | Profil de coût |
+|----------|----------|----------------|
+| Un fichier (~1 000 lignes, toutes règles actives) | `< 5 ms` | Une seule lecture du source, une passe sur les lignes et un parcours d’AST partagé entre toutes les passes enregistrées |
+| Analyse à froid d’un dépôt de 100 fichiers (8 threads) | `< 500 ms` | Travail par fichier réparti entre fils d’exécution travailleurs sans état AST mutable partagé |
+| Analyse à chaud (cache) d’un dépôt de 100 fichiers (8 threads) | `< 50 ms` | Servi depuis `target/lint-cache/` après vérification de la configuration et du condensat du source |
+| Passage à l’échelle parallèle multi-fichiers (200 fichiers) | accélération `>= 1.5x` vs séquentiel | Croissance linéaire avec le nombre de fichiers, protégeant contre les balayages quadratiques accidentels |
 
-Exécutez les benchmarks avec :
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-Les tests d’intégration s’exécutent dans le cadre de `cargo test -p verum_cli` et
-disposent de plafonds de temps réel délibérément fixés à ~3× les objectifs criterion afin d’éviter
-les faux échecs sur des machines d’exécution lentes tout en détectant le cas où
-quelqu’un réintroduirait un comportement en O(n²).
+La CI soumet continuellement ces budgets à des tests de non-régression sur des
+charges mono-fichier et multi-fichiers afin que toute régression accidentelle en
+`O(n²)` échoue avant publication.
 
 ## Voir aussi {#see-also}
 

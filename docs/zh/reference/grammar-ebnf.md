@@ -4,7 +4,7 @@ title: 语法（EBNF）
 description: Verum 的完整词法与句法语法——权威规范。
 locale: "zh"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "6feed61f0e788e74"
+canonicalSha256: "fd7dd244a03e82ab"
 slug: "/zh/docs/reference/grammar-ebnf"
 ---
 
@@ -194,7 +194,7 @@ tagged_interpolated  = format_tag , '#' , tagged_interpolated_content ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 
-格式标签按类别支持**编译期内容校验**：
+格式标签按类别分配专属的名义语义类型：
 
 | 类别 | 标签 |
 |---|---|
@@ -210,7 +210,7 @@ tagged_interpolation = '${' , expression , '}' ;
 | 科学计算 | `chem`, `music`, `geo` |
 | 自定义 | 任意 `identifier` |
 
-`json#"…"`、`sql#"""…"""`、`rx#"…"`、`url#"…"` — 解析器会分派至对应标签的校验器，并在编译期构造相应的语义类型（`JsonValue`、`SqlQuery`、`Regex`、`Url` 等）。非法内容将触发**编译错误**，而非运行时异常。
+在类型检查期间，`json#"…"`、`sql#"""…"""`、`rx#"…"` 和 `url#"…"` 等标签会获得对应的语义类型（`JsonValue`、`SqlQuery`、`Regex`、`Url` 等），而不是 `Text`。通过 `LiteralRegistry` 进行的编译期内容校验运行在 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）中，而默认的 CLI `verum check` / `verum run` 流水线当前仅分配名义类型而不校验字面量内容；请参阅[带标签字面量](/zh/docs/language/tagged-literals)。
 
 #### 1.4.5 复合字面量与上下文自适应字面量 {#1-4-5-composite-context-adaptive-literals}
 
@@ -345,7 +345,7 @@ verify_strategy      =
 
 `@verify` 选择的是**语义策略**而非特定求解器 — 编译器会根据路由器选择适配器或求解器组合。参见 [SMT 路由](/zh/docs/verification/smt-routing)。
 
-`verify_strategy` 中的十三种规范策略排列在一条严格单调的 ν-序数阶梯上（完整阶梯参见[渐进式验证](/zh/docs/verification/gradual-verification)）。列表形式用于串联回退序列：`@verify([proof, static, runtime])` 会先运行 `proof`，失败后回退至 `static`，再回退至 `runtime`。链条按最可信到最不可信的顺序书写；内核会拒绝违反单调性的链条（如 `@verify([runtime, proof])`）。`assume` 是阶梯之外的逃生舱 — 在链条中使用它会禁用链条剩余部分的验证，并通过 `verum audit --assumptions` 进行审计追踪。
+`verify_strategy` 中的十三种规范策略排列在一条严格单调的 ν-序数阶梯上（完整阶梯参见[渐进式验证](/zh/docs/verification/gradual-verification)）。列表形式用于串联回退序列：`@verify([proof, static, runtime])` 会先运行 `proof`，失败后回退至 `static`，再回退至 `runtime`。链条按最可信到最不可信的顺序书写；内核会拒绝违反单调性的链条（如 `@verify([runtime, proof])`）。
 
 #### 属性分类 {#attribute-classification}
 
@@ -587,7 +587,7 @@ copattern_arm       = '.' , identifier , '=>' , expression ;
 |---|---|
 | `pure` | 编译器验证的纯计算属性（无 I/O 或外部状态变更） |
 | `meta`, `meta(N)` | 编译期执行；分阶段置于第 `N` 阶段 |
-| `async` | 返回 `Future<T>` |
+| `async` | 允许在函数体中使用 `.await` 的异步函数上下文（调用立即执行并返回声明的结果类型；需要延迟执行时请使用 `spawn` 或显式的 `Future<Output = T>` 值） |
 | `cofix` | 余归纳不动点；函数体必须为 `copattern_body` |
 | `unsafe` | 允许需要手动安全证明的不安全操作 |
 
@@ -741,10 +741,13 @@ type_binding             = identifier , '=' , type_expr ;
 ```verum
 fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] { [x; n] }
 
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T>(v: List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v;
+    out.push(x);
+    out
+}
 ```
 
 两种形式都会繁饰为同一个 `Ty::Pi` 节点。`type X is Pi (n: Int) . T;` 会触发解析错误 — 解析器会在 `.` 处停止。参见[依赖类型](../language/dependent-types.md#the-two-surface-forms-of-π)。
@@ -764,14 +767,13 @@ universe_level_expr = integer_lit | identifier
 
 参见 [language/universes.md](../language/universes.md)。
 
-#### 张量类型（形状类型化数组） {#tensor-types-shape-typed-arrays}
+#### 张量字面量与标准库张量 {#tensor-literals-and-standard-library-tensors}
 
-在类型位置中，张量使用规范的泛型类型语法 `Tensor<Element, [Shape]>`，其中每个形状维度可以是整数字面量、已绑定的维度标识符或元算术表达式。张量*值*可以使用 `tensor<shape> Element { ... }` 字面量表达式构造（`tensor_literal_expr`，§2.11）：
+定长 CPU 张量字面量使用 `tensor<shape> Element { ... }` 表达式产生式（`tensor_literal_expr`，§2.11），其具体维度范围会被自动推导并在 `let` 绑定和逐元素运算之间进行形状检查。标准库中动态定形的张量使用 `core.math.tensor.Tensor<T>`（`DynTensor<T>` 的别名）：
 
 ```verum
-let weights: Tensor<Float, [N, M]> = ...;
-let image: Tensor<Float32, [3, 224, 224]> = ...;
-let vec3: Tensor<Float, [3]> = tensor<3> Float { 1.0, 2.0, 3.0 };
+let vec3 = tensor<3> Float { 1.0, 2.0, 3.0 };
+let matrix = tensor<2, 3> Float32 { { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
 ```
 
 参见 [language/tensor-types.md](../language/tensor-types.md)。

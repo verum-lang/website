@@ -4,7 +4,7 @@ title: Vérification graduelle
 description: "L’échelle à treize stratégies, des assertions à l’exécution aux certificats de preuve contre-validés et aux contrôles de cohérence."
 locale: "fr"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "ba086265d329a12f"
+canonicalSha256: "a4dab0a845208391"
 slug: "/fr/docs/foundations/gradual-verification"
 ---
 
@@ -72,11 +72,13 @@ fn experimental(x: Int) -> Int
 - CBGR (références générationnelles à capacités) : niveaux de références (voir [language/cbgr](/fr/docs/language/cbgr)).
 - Typage par raffinement lorsque le prédicat est natif SMT et décidable.
 - Aucun solveur n’est exécuté pour les obligations non triviales — celles-ci deviennent des contrôles à l’exécution.
-- Coût : uniquement au moment de la compilation ; valeur par défaut pour le code *non annoté*.
+- Coût : uniquement au moment de la compilation ; activez-la via
+  `@verify(static)`, `[verify].default_strategy = "static"` ou
+  `verification = "static"` dans un profil de compilation.
 - Usage : partout où les contrôles statiques du compilateur suffisent.
 
 ```verum
-// @verify(static) implicite pour toute fn sans annotation @verify :
+@verify(static)
 fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
     a / b                // aucun contrôle de division par zéro nécessaire
 }
@@ -87,7 +89,9 @@ fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
 **Intention** : « prouver chaque obligation avec le moteur SMT ».
 
 - Tous les buts déchargeables par SMT sont envoyés au solveur.
-- Le solveur s’exécute avec le délai maximal par défaut (500 ms par obligation par défaut ; configurable par compilation).
+- Le solveur s’exécute avec le délai maximal configuré (`[verify].solver_timeout_ms`
+  vaut 10 000 ms par défaut dans `verum.toml` ; `verum verify --timeout`
+  vaut 120 s par défaut en ligne de commande).
 - Les buts insatisfiables deviennent des erreurs de compilation accompagnées d’un contre-exemple.
 - Coût : 10 ms – 10 s par obligation.
 - Usage : logique métier, invariants de domaine, fonctions critiques dans les services ordinaires.
@@ -118,9 +122,9 @@ Historiquement un alias de `formal`, aujourd’hui une stratégie **distincte** 
 
 **Intention** : « prouver autant que possible rapidement ; dégrader le reste vers l’exécution ».
 
-- SMT avec un délai court (100 ms par défaut par obligation).
-- Les obligations qui expirent sont silencieusement rétrogradées en contrôles à l’exécution.
-- Le compilateur enregistre celles qui ont été rétrogradées (voir `verum verify --report`).
+- SMT avec un délai court (`0,3×` la valeur de base `[verify].solver_timeout_ms`).
+- Obligations qui expirent : elles sont silencieusement rétrogradées en contrôles à l’exécution.
+- Le compilateur enregistre les temps de vérification et les décompositions de coût (voir `verum verify --profile --show-cost`).
 - Coût : compilation 3× plus rapide que `formal` ; coût nul à l’exécution pour les obligations prouvées, coût faible pour celles qui sont rétrogradées.
 - Usage : boucles de développement itératives, CI sur les branches, code peu critique où le temps de compilation prime.
 
@@ -173,7 +177,11 @@ Les [profils de rejeu natif](/fr/docs/tooling/native-proof-replay) offrent un ch
 La famille de cohérence confronte deux artefacts l’un à l’autre — le certificat statique α et le versant ε (l’assertion de comportement à l’exécution attachée à `@enact(epsilon = ...)`) :
 
 - **`coherent_static`** — le versant α est vérifié à la manière de `certified`, le versant ε est déchargé par l’assertion ε *symbolique* ; aucun moniteur à l’exécution. Polynomial ; budget CI ≤ 60 s (ν = ω·2 + 3).
-- **`coherent_runtime`** — versant α en `certified`, versant ε vérifié à l’exécution via le moniteur branché par `core.action.coherence_monitor`. Borné par trace ; budget CI ≤ 5 min (ν = ω·2 + 4).
+- **`coherent_runtime`** — versant α en `certified`, versant ε vérifié à
+  l’exécution via la couche de moniteur ε à l’exécution (notez que
+  `verum audit --coherent` signale actuellement un statut en attente pendant
+  l’achèvement de la vérification complète des règles de cohérence par le noyau).
+  Borné par trace ; budget CI ≤ 5 min (ν = ω·2 + 4).
 - **`coherent`** — la forme stricte : **à la fois** l’articulation α et la coordonnée ε sont déchargées à la compilation et le noyau revérifie les deux certificats. Simple exponentielle ; budget CI ≤ 30 min (ν = ω·2 + 5).
 
 Appuyée par la machinerie de cohérence `verum_kernel::eps_mu` (voir [Dual actique](../verification/actic-dual.md) et [vérification graduelle dans la section vérification](../verification/gradual-verification.md)). Usage : corpus de preuves et noyaux où une assertion prouvée statiquement doit manifestement correspondre à la sémantique exécutable, et non simplement coexister avec elle.
@@ -203,15 +211,20 @@ Le moteur de synthèse est borné ; les buts de synthèse complexes (avec existe
 
 ## Valeur par défaut sans annotation `@verify` {#default-without-a-verify-annotation}
 
-Une fonction non annotée s’exécute par défaut en **`static`**. Vous bénéficiez gratuitement de l’analyse de flux de données, du CBGR et du typage par raffinement ; en revanche, vous *n’obtenez pas* le déchargement SMT des clauses `ensures` tant que vous ne l’activez pas explicitement.
+Les fonctions non annotées suivent le profil de projet actif et les valeurs par
+défaut du manifeste : les profils `application` et `systems` utilisent
+**`runtime`** par défaut en modes `dev` et `release`, tandis que le profil
+`research` utilise **`formal`** (`dev` / `test`) et **`certified`**
+(`release`). Parallèlement, `[verify].default_strategy` dans `verum.toml`
+vaut **`"formal"`** par défaut (avec `solver_timeout_ms = 10000`).
 
-Pour modifier la valeur par défaut à l’échelle du projet :
+Pour configurer explicitement les valeurs de vérification par défaut à l’échelle du projet :
 
 ```toml
 # verum.toml
 [verify]
 default_strategy = "formal"
-default_timeout_ms = 500
+solver_timeout_ms = 10000
 ```
 
 ## Un mélange réaliste {#a-realistic-mixture}
@@ -230,7 +243,7 @@ public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
-// Code ordinaire — static par défaut
+// Code ordinaire — suit la valeur par défaut du profil actif
 public fn format_duration(d: Duration) -> Text { ... }
 
 // Code prototype ; à affiner plus tard
@@ -245,8 +258,10 @@ Chaque annotation est explicite. Lors d’une revue de code, vous pouvez parcour
 La promotion est **mécanique** :
 
 1. Commencez à `runtime`. Écrivez des assertions. Testez.
-2. Inspectez `verum verify --report` — il indique quelles assertions à l’exécution seraient déchargeables statiquement.
-3. Annotez celles-ci avec des types de raffinement ou des clauses `ensures`.
+2. Inspectez `verum verify --profile --show-cost` (ou
+   `verum verify --ladder`) — il indique les temps par fonction, la
+   décomposition des coûts et les verdicts par stratégie.
+3. Annotez les invariants critiques avec des types de raffinement ou des clauses `ensures`.
 4. Passez à `@verify(formal)` ; le compilateur émet les obligations SMT.
 5. Pour la tranche critique, montez à `@verify(thorough)` ou `@verify(certified)`.
 
@@ -278,7 +293,7 @@ La vérification graduelle ne signifie pas « payer plus pour obtenir plus ». L
 
 Ce que vous payez, c’est le temps de compilation et le coût cognitif d’écriture de l’invariant. Le *produit* — le binaire — est souvent **plus petit** lorsque davantage de propriétés sont prouvées, car les contrôles redondants à l’exécution disparaissent.
 
-Graduel ne signifie pas non plus une **continuité** de confiance : une fonction `runtime` n’est pas partiellement fiable pour un appelant `formal`. L’annotation `formal` de l’appelant signifie « prouvez vos obligations » ; si certaines proviennent d’un appelé `runtime`, le solveur les verra comme des axiomes — ce qui est clairement signalé dans la sortie de preuve et dans le certificat `.verum-cert`.
+Graduel ne signifie pas non plus une **continuité** de confiance : une fonction `runtime` n’est pas partiellement fiable pour un appelant `formal`. L’annotation `formal` de l’appelant signifie « prouvez vos obligations » ; si certaines proviennent d’un appelé `runtime`, le solveur les verra comme des axiomes — ce qui est clairement signalé dans la sortie de preuve et dans tout certificat `.vproof` élaboré (revérifié via `verum check-proof`).
 
 ## Interaction entre stratégies `@verify` aux frontières d’appel {#interaction-with-verify-strategies-across-call-boundaries}
 
@@ -291,16 +306,21 @@ C’est le seul endroit où les stratégies ne sont pas strictement additives �
 
 ## Outillage {#tooling}
 
-- **`verum check`** — exécuter le vérificateur selon la stratégie courante.
-- **`verum check --strategy formal`** — promouvoir temporairement toutes les fonctions non annotées.
-- **`verum verify --report`** — afficher par fonction l’état de vérification, les temps de solveur et les suggestions de promotion.
+- **`verum check`** — vérifier les types et exécuter les contrôles statiques sous
+  la configuration active.
+- **`verum check -Z verify.default_strategy=formal`** (ou
+  **`verum build --verify formal`**) — remplacer temporairement la stratégie
+  de vérification par défaut depuis la CLI.
+- **`verum verify --profile` / `--show-cost` / `--ladder`** — afficher les
+  temps de vérification par fonction, les décompositions de coûts et les verdicts
+  sur l’échelle à 13 stratégies (passez `--export <PATH>` pour enregistrer en JSON).
 - **[Rejeu natif de preuves](/fr/docs/tooling/native-proof-replay)** — vérifier un jugement natif exact ou une déclaration source prise en charge sous un profil explicite.
 
 Voir [tooling/cli](/fr/docs/tooling/cli) pour la surface complète des commandes.
 
 ## Voir aussi {#see-also}
 
-- **[Principes de conception](/fr/docs/foundations/principles)** — principe 2.
+- **[Principes d’ingénierie](/fr/docs/foundations/principles)** — principe 4.
 - **[verification/gradual-verification](/fr/docs/verification/gradual-verification)** — les mécanismes de composition des stratégies.
 - **[verification/smt-routing](/fr/docs/verification/smt-routing)** — comment le routeur choisit les moteurs d’arrière-plan.
 - **[verification/proofs](/fr/docs/verification/proofs)** — un exemple détaillé de promotion d’une fonction le long de l’échelle.

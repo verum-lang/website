@@ -5,7 +5,7 @@ description: "Comment les concepts méthodologiques d’ATS-V sont exposés en t
 slug: "/fr/docs/architecture-types/operationalisation"
 locale: "fr"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # Opérationnalisation — assistants sur données pures et épingles de sûreté {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -103,7 +103,7 @@ sur eux ; le test d’épinglage inter-côtés compare les deux côtés.
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | Étiquette d’audit stable. |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | Ordre partiel chronologique ; `false` pour les paires incomparables. |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | Vrai ssi `d.chosen` vaut `Some(_)`. |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | Vrai ssi `d.chosen` vaut `Maybe.Some(_)`. |
 | `observer_tag(o)`                  | `Observer → Text`                | Étiquette d’audit stable. |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | Le répertoire canonique des 5 observateurs (`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`). |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | Étiquette d’audit stable. |
@@ -160,6 +160,14 @@ sur eux ; le test d’épinglage inter-côtés compare les deux côtés.
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | Étiquette d’audit stable. |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | Les 13 noms de champs de base épinglés de `@arch_module(...)`. |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | Épingle : la taille du répertoire de base est exactement 13. |
+
+`core.architecture.parse.ArchParseError` expose les 5 variantes d’erreur Verum
+canoniques (`UnknownField`, `InvalidValue`, `MissingRequired`,
+`UnknownVariant`, `NotAnArchModuleAttribute`) et implémente `Display`,
+`Debug`, `PartialEq` et `Eq` (tandis que
+`verum_kernel::arch_parse::ArchParseError` ajoute une 6e variante
+`DuplicateDeclaration` propre au noyau pour les déclarations ou champs
+répétés).
 
 Outre les 13 noms de champs de base épinglés (`exposes`, `requires`,
 `preserves`, `consumes`, `at_tier`, `foundation`, `stratum`, `lifecycle`,
@@ -284,7 +292,7 @@ elle-même. Les assistants ci-dessus satisfont tous ce critère :
   analyse de cas finie.
 - `tier_compatible_with` suit essentiellement la même forme avec un
   parcours interne borné `tier_list_contains`.
-- `cve_closure_degree` compte les discriminants `Some` sur un
+- `cve_closure_degree` compte les discriminants `Maybe.Some` sur un
   enregistrement à trois champs.
 - `time_point_precedes` effectue un filtrage sur la paire — les futurs
   ramifiés sont explicitement incomparables.
@@ -432,6 +440,6 @@ deux `Check` (et non `TierCheck`) le niveau d’exécution limité à la
 vérification de types. L’analyseur du noyau
 `verum_kernel::arch_parse::parse_tier` accepte `Tier.Check` dans
 `@arch_module(at_tier: Tier.Check)` et rejette `Tier.TierCheck` avec
-`UnknownVariant { kind: "Tier", value: "TierCheck" }`. Le test d’alignement
+`ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }`. Le test d’alignement
 inter-côtés `pin_tier_variants_aligned` impose que les deux côtés conservent
 l’identifiant `Check`.

@@ -4,7 +4,7 @@ title: 非同期と並行性
 description: "Verum ドキュメント: 非同期と並行性。"
 locale: "ja"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/ja/docs/language/async-concurrency"
 ---
 
@@ -69,7 +69,7 @@ let handle = spawn { fetch(url).await };
 
 ライブラリ `core.async.task.JoinHandle<T>` は `Future.Output` として `Result<T, JoinError>` を宣言しています。キーワードのタスク表現とこのライブラリレコードは、単一のチェック済み完了パスを共有していません。推論されたキーワードハンドルは `T` を直接返すことがあります。ライブラリの型注釈を付けても、キャンセルサポートが確立されたり JoinError レイヤーが挿入されたりするわけではありません。特に `T` 自体が `Result` である場合の区別については、[タスク結果の境界](/ja/docs/cookbook/async-basics#task-results-and-join-errors) を参照してください。
 
-**既知の制限事項:** 同じハンドルを 2 回 `.await` することが許可されていました。単一コンシューマ（single-consumer）のハンドル規律の強制をチェッカに依存しないでください。タスク結果を収集する際は、ハンドルを値渡しで消費してください。
+**既知の制限事項:** 同じハンドルを 2 回 `.await` することは現在許可されています。単一コンシューマ（single-consumer）のハンドル規律の強制をチェッカに依存しないでください。タスク結果を収集する際は、ハンドルを値渡しで消費してください。
 
 ### コンテキストの転送 {#context-forwarding}
 
@@ -300,8 +300,11 @@ async_worker_threads = 0          # ワーカー数の自動決定
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

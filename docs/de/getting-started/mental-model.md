@@ -4,7 +4,7 @@ title: "Mentales Modell & Rosetta Stone"
 description: "Für Umsteiger von Rust, TypeScript, Go oder C++ — Syntax-Vergleichstabelle und die fünf zentralen Paradigmenwechsel in Verum."
 locale: "de"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "ffde9beaa30b949c"
+canonicalSha256: "9df0ae1e14a7789d"
 slug: "/de/docs/getting-started/mental-model"
 ---
 
@@ -83,7 +83,7 @@ jeder Signatur. Sie wählen, wie viel Prüfung jede Referenz mitführt:
 |-------|--------|---------------|-----------------------------------|
 | Stufe 0 (Standard) | `&T`, `&mut T` | `< 15 ns` | Generationsprüfung bei Dereferenzierung; keine Lifetime-Annotationen erforderlich. |
 | Stufe 1 | `&checked T` | `0 ns` | Die Escape-Analyse beweist statisch, dass der Referent die Referenz überlebt. |
-| Stufe 2 | `&unsafe T` | `0 ns` | Manueller Sicherheitsnachweis innerhalb von `unsafe`-Code erforderlich (Profile `systems` / `research`). |
+| Stufe 2 | `&unsafe T` | `0 ns` | Manueller Sicherheitsnachweis innerhalb von `unsafe`-Code erforderlich (Profil `systems`). |
 
 Schreiben Sie zuerst gewöhnliche `&T`. Wenn Profiling eine heiße innere
 Schleife identifiziert, stufen Sie bewiesene Referenzen auf `&checked T`

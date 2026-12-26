@@ -4,7 +4,7 @@ title: Arquitectura de anillos de la biblioteca estándar
 description: La arquitectura acíclica de dependencias en nueve anillos de core/ de Verum, los anillos cohesivos, los perfiles de tiempo de ejecución y el archivo precompilado .vbca.
 locale: "es"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "10d723951ab7b933"
+canonicalSha256: "1f8cb63cbc315c92"
 slug: "/es/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -71,12 +71,12 @@ La estratificación de `core/` se declara como datos en `core/rings.toml`. Los a
 
 ```mermaid
 flowchart BT
-    R0["Anillo 0 · primitive (cohesivo)<br/>base, types, intrinsics, collections.{list,map,set}, text.text"]
+    R0["Anillo 0 · primitive (cohesivo)<br/>base, types, intrinsics, collections.{list,map,set,slice}, text.{text,char,binary64}"]
     R05["Anillo 0.5 · contract<br/>context.random, base.serde"]
-    R1["Anillo 1 · platform (cohesivo)<br/>sys, mem, sync.atomic, intrinsics.lowlevel, net.addr, base.env"]
+    R1["Anillo 1 · platform (cohesivo)<br/>sys, mem, target, sync.atomic, intrinsics.lowlevel, simd, net.addr, base.env"]
     R15["Anillo 1.5 · byte-primitive<br/>hash, mac, random, subtle, security.{ecc,cipher,aead,kdf.hkdf,kdf.pbkdf2}"]
-    R2["Anillo 2 · data<br/>collections, text, encoding, math, simd, logic, io, time, sync, configuration, id, ..."]
-    R3["Anillo 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, cache, action, eval, ..."]
+    R2["Anillo 2 · data<br/>collections, text, encoding, math, simd.bytes, logic, io, time, sync, net.url, sys.interrupt, configuration, id, ..."]
+    R3["Anillo 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, sys.signal, cache, action, eval, ..."]
     R4["Anillo 4 · language-services<br/>meta, cog, proof, verify, archive, script, diagnostics"]
     R5["Anillo 5 · domain<br/>database, net, security, term, shell, cli, mesh, storage, redis, protobuf, search, compress, money, ..."]
     R55["Anillo 5.5 · integration-client<br/>security.{sigstore,tuf,oidc,secrets,transparency_log,spiffe.workload_api,x509.{crl,ocsp,verifier}}, mesh.{xds.client,k8s}"]
@@ -97,12 +97,12 @@ Todos los módulos y anulaciones de submódulos de la biblioteca estándar decla
 
 | Anillo | Nombre | Cohesivo | Módulos declarados (`core/rings.toml`) | Rol arquitectónico |
 |---|---|---|---|---|
-| `0` | `primitive` | Sí (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `text.text` | Vocabulario del lenguaje nombrado por la gramática, el verificador de tipos, `@derive` y el preludio |
+| `0` | `primitive` | Sí (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `collections.slice`, `text.text`, `text.char`, `text.binary64` | Vocabulario del lenguaje nombrado por la gramática, el verificador de tipos, `@derive` y el preludio |
 | `0.5` | `contract` | No | `context.random`, `base.serde` | Contratos puros de protocolo y `context` que dependen únicamente del Anillo `0`, sin implementación de plataforma ni de E/S |
-| `1` | `platform` | Sí | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` | Frontera de hardware, llamadas al sistema (*syscalls*), asignador CBGR, ordenamiento de memoria, entorno de proceso y valores de dirección |
+| `1` | `platform` | Sí | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` | Frontera de hardware, metadatos de destino, primitivas SIMD, llamadas al sistema (*syscalls*), asignador CBGR, ordenamiento de memoria, entorno de proceso y valores de dirección |
 | `1.5` | `byte-primitive` | No | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.hkdf`, `security.kdf.pbkdf2`, `security.cipher`, `security.aead` | Cómputo puro sobre bytes: resúmenes, MAC con clave, entropía, operaciones en tiempo constante, curvas elípticas, KDF, cifradores y AEAD |
-| `2` | `data` | No | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Contenedores, formateo, serialización, matemática algebraica, SIMD, E/S síncrona, relojes de pared y monótonos, bloqueos y algoritmos sobre valores |
-| `3` | `runtime` | No | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Servicios de ejecución: ejecutores asíncronos, tareas, canales, supervisión estructurada, ámbitos de inyección de dependencias del sistema de contextos, observabilidad y matemática respaldada por runtime |
+| `2` | `data` | No | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Contenedores, formateo, serialización, matemática algebraica, auxiliares SIMD a nivel de bytes, análisis de URL, auxiliares de interrupción, E/S síncrona, relojes de pared y monótonos, bloqueos y algoritmos sobre valores |
+| `3` | `runtime` | No | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Servicios de ejecución: ejecutores asíncronos, tareas, canales, supervisión estructurada, ámbitos de inyección de dependencias del sistema de contextos, vigilancia de señales, observabilidad y matemática respaldada por runtime |
 | `4` | `language-services` | No | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` | Metaprogramación en tiempo de compilación, manifiestos y firma de paquetes, puentes al núcleo de pruebas, APIs de verificación, scripting embebido y diagnósticos |
 | `5` | `domain` | No | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.frameworks`, `math.foundations`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` | Subsistemas completos de aplicación: clientes SQLite/Postgres/MySQL, redes HTTP/TLS/QUIC, seguridad X.509/políticas, TUI, DSL de CLI/shell y adaptadores |
 | `5.5` | `integration-client` | No | `security.spiffe.workload_api`, `security.x509.crl_client`, `security.x509.ocsp_client`, `security.x509.verifier`, `security.sigstore`, `security.tuf`, `security.oidc`, `security.transparency_log`, `security.secrets`, `mesh.xds.client`, `mesh.k8s` | Clientes de integración que realizan llamadas de red y se sitúan estrictamente por encima de `net` (Anillo `5`) |
@@ -148,8 +148,8 @@ La verificación de ciclos omite *únicamente* los anillos marcados explícitame
 
 El anillo de un archivo se resuelve mediante el **prefijo declarado más largo** en `core/rings.toml`. Esto permite que un único directorio orientado al usuario abarque varios anillos con limpieza:
 
-- **Anulaciones descendentes**: `collections.list`, `collections.map`, `collections.set` y `text.text` descienden al Anillo `0` mientras los contenedores especializados (`deque`, `btree`, `bloom`) y las expresiones regulares o el formateo permanecen en el Anillo `2`; `sync.atomic` y `net.addr` descienden al Anillo `1` mientras los mutexes quedan en el Anillo `2` y la resolución DNS (`net.resolve`) permanece en el Anillo `5`.
-- **Anulaciones ascendentes**: `base.serde` sube al Anillo `0.5` (protocolos de serialización no utilizados por el Anillo `0`), `base.env` sube al Anillo `1` (consultas al entorno del SO) y los algoritmos sobre valores (`base.semver`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) suben al Anillo `2`.
+- **Anulaciones descendentes**: `collections.{list,map,set,slice}` y `text.{text,char,binary64}` descienden al Anillo `0` mientras los contenedores especializados (`deque`, `btree`, `bloom`) y las expresiones regulares o el formateo permanecen en el Anillo `2`; `sync.atomic` y `net.addr` descienden al Anillo `1` mientras los mutexes quedan en el Anillo `2` y la resolución DNS (`net.resolve`) permanece en el Anillo `5`; `net.url` desciende al Anillo `2`.
+- **Anulaciones ascendentes**: `base.serde` sube al Anillo `0.5` (protocolos de serialización no utilizados por el Anillo `0`), `base.env` sube al Anillo `1` (consultas al entorno del SO), `simd.bytes`, `sys.interrupt` y los algoritmos sobre valores (`base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) suben al Anillo `2`, y `sys.signal` sube al Anillo `3` junto con `signal`.
 
 Dado que la resolución por prefijo ve los módulos fachada en su propio anillo, los archivos del Anillo `0` deben importar los submódulos definidores (`mount core.collections.list.List;`) en lugar de la fachada del Anillo `2` (`mount core.collections.List;`), lo que introduciría una dependencia ascendente.
 

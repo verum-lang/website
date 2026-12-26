@@ -5,7 +5,7 @@ description: "Чому Verum підтримує три незалежні вим
 slug: "/uk/docs/architecture-types/orthogonality"
 locale: "uk"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "ce610216623ad7e1"
+canonicalSha256: "640b4e8855328911"
 ---
 
 # Три ортогональні осі — Повноваження, Властивість, Контекст {#three-orthogonal-axes-capability-property-context}
@@ -72,10 +72,12 @@ fn log_result(x: Int) -> Int
 ```
 
 - **Повноваження:** *ког* оголошує `Capability.Read(ResourceTag.Logger)`
-  (або канонічний користувацький тег `Capability.Custom("logger")`) у
-  своєму `requires`, коли фіксує власну архітектурну поверхню
-  повноважень. Сама функція не запроваджує нового архітектурного
-  оголошення.
+  (або канонічне користувацьке повноваження, що записується як
+  `Capability.Custom("logger")` усередині `@arch_module(...)`, що
+  відповідає варіанту Verum `Capability.CustomCapability("logger")` у
+  `core.architecture.types.Capability`) у своєму `requires`, коли фіксує
+  власну архітектурну поверхню повноважень. Сама функція не запроваджує
+  нового архітектурного оголошення.
 - **Властивість:** `{IO}` — тіло виконує введення/виведення через
   `Logger`.
 - **Контекст:** `using [Logger]` — середовище виконання має інжектувати
@@ -126,8 +128,9 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 - **Повноваження:** ког фіксує
   `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)` (для
   вихідного gRPC), `Capability.Read(ResourceTag.Logger)` та
-  `Capability.Custom("tracing")` (із канонічної онтології повноважень у
-  `core.architecture.capability_ontology`).
+  `Capability.Custom("tracing")` у `@arch_module(...)` (подане як
+  `Capability.CustomCapability("tracing")` у переліку Verum `Capability`
+  та зареєстроване в `core.architecture.capability_ontology`).
 - **Властивість:** `{Async, Fallible, IO}`.
 - **Контекст:** `using [FraudClient, Logger, Tracer]`.
 
@@ -369,8 +372,10 @@ public async fn score_user(uid: UserId) -> Result<FraudScore, Error>
 
 Ні. `using [Logger]` — це *прив'язка DI часу виконання*: провайдер
 `Logger` має бути наданий через `provide` у точці виклику. Відповідним
-архітектурним повноваженням є `Capability.Read(ResourceTag.Logger)` (або
-`Capability.Custom("logger")`), що являє собою архітектурний дозвіл часу
+архітектурним повноваженням є `Capability.Read(ResourceTag.Logger)` (або запис у `@arch_module(...)`
+`Capability.Custom("logger")`, поданий як
+`Capability.CustomCapability("logger")` у
+`core.architecture.types.Capability`), що являє собою архітектурний дозвіл часу
 компіляції в `@arch_module(...)`. Ці два механізми живуть на різних
 рівнях і відповідають на різні запитання.
 

@@ -4,7 +4,7 @@ title: Типы возможностей
 description: Типобезопасное ограничение возможностей с помощью `T with [Read, Write, ...]`.
 locale: "ru"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ed17863073773bb"
+canonicalSha256: "2579012bed96def0"
 slug: "/ru/docs/language/capability-types"
 ---
 
@@ -153,7 +153,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -184,32 +184,40 @@ fn page(req: Request) -> Response
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 `Mutation` не может принять `DatabaseReadOnly` — ограничение протокола
 запрещает это.
 
-## Проверка возможностей в местах вызова {#capability-assertion-at-call-sites}
+## Проверка возможностей на границах {#capability-assertion-at-call-sites}
 
-Для межграничных API (FFI, нетипизированных границ контекста) встроенная
-операция **`assert_capability`** выполняет однократную проверку во время
-выполнения и сужает тип:
+Внутри обычного кода Verum проверка возможностей полностью статична — типы
+параметров функций (`db: Database with [Read, Write]`) обеспечивают ограничение
+на этапе компиляции без каких-либо макросов или приведений времени выполнения.
+
+На нетипизированных границах (таких как дескрипторы FFI или внешние
+дескрипторы) оберните границу в проверяющий конструктор, который валидирует
+права и возвращает `Result`, несущий суженный тип возможностей:
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // паникует при отсутствии возможности
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-Внутри обычного кода Verum этот обходной путь нужен редко — статическое
-отношение подтипизации само проносит возможности через вызовы.
+После конструирования статическое отношение подтипизации автоматически проносит
+набор возможностей через каждый последующий вызов.
 
 ## Связь с `&T`, `&mut T` и уровнями ссылок {#relationship-with-t-mut-t-and-tiers}
 

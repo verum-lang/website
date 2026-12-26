@@ -4,7 +4,7 @@ title: メモリモデル
 description: "Verum のメモリモデル — 値コピーのデフォルト、オプトインの affine / linear 所有権、3 段階 CBGR 参照、値コピーセマンティクス、およびアロケータアーキテクチャ。"
 locale: "ja"
 canonicalId: "language/memory-model"
-canonicalSha256: "c548c9c0c8b4aebd"
+canonicalSha256: "964dda46a5e55d23"
 slug: "/ja/docs/language/memory-model"
 ---
 
@@ -238,24 +238,25 @@ Heap（スレッドローカル） →  Segment (32 MiB)  →  Page (64 KiB / 51
 - **Segment** — Linux の 1 回の `mmap` / macOS の `mach_vm_allocate` / Windows の `VirtualAlloc` によって支えられる 32 MiB チャンクです。512 個の 64 KiB スライスのうちどれがコミットされており、どれがパージ予定かを追跡します。
 - **Page** — ページあたり単一のサイズクラス。3 つのフリーリストを持ちます：スレッドローカル（`free`）、遅延ローカル（`local_free`）、およびスレッド横断（`xthread_free`、アトミック）。
 
-### 73 個のサイズクラス（12.5 % 間隔） {#73-size-classes-12-5-spacing}
+### 73 個のサイズクラス（オクターブあたり 4 サブビン） {#73-size-classes-12-5-spacing}
 
 | 範囲            | クラス数 | 間隔 |
 |------------------|---------|---------|
 | 8 – 64 B         | 8       | 正確な 8 バイトビン |
-| 80 – 1 024 B     | 16      | 対数的、12.5 % |
-| 1 280 B – 64 KiB | 32      | 対数的 |
-| 80 KiB – 4 MiB   | 16      | 対数的 |
-| > 5 MiB          | 1       | `huge` ビン — 専用セグメント |
+| 80 – 1 024 B     | 16      | 対数的、オクターブあたり 4 ビン |
+| 1 280 B – 64 KiB | 24      | 対数的、オクターブあたり 4 ビン |
+| 80 KiB – 4 MiB   | 24      | 対数的、オクターブあたり 4 ビン |
+| 5 MiB            | 1       | 最上位の通常ビン（`5 242 880` B） |
+| > 5 MiB          | —       | `huge` ビン — 専用セグメント |
 
 割り当てクラス：
 
-| クラス  | サイズ      | ページサイズ |
-|--------|-----------|-----------|
-| small  | ≤ 8 KiB   | 64 KiB |
-| medium | ≤ 64 KiB  | 512 KiB |
-| large  | ≤ 16 MiB  | 専用 |
-| huge   | > 16 MiB  | 専用セグメント |
+| クラス  | サイズ     | ページサイズ |
+|--------|----------|-----------|
+| small  | ≤ 8 KiB  | 64 KiB |
+| medium | ≤ 64 KiB | 512 KiB |
+| large  | ≤ 5 MiB  | 専用 |
+| huge   | > 5 MiB  | 専用セグメント |
 
 ### ファストパス（約 7 命令） {#fast-path-7-instructions}
 

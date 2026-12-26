@@ -4,7 +4,7 @@ title: Laufzeitstufen und Profile
 description: "Ausführungsmodi (Interpreter vs. AOT), CBGR-Sicherheitsstufen und die sechs Laufzeitprofile, nach denen die Standardbibliothek organisiert ist — mit Kennzeichnung dessen, was auf jeder Achse implementiert ist."
 locale: "de"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "05f27f8680f1f112"
+canonicalSha256: "3a6db56e33902c4a"
 slug: "/de/docs/architecture/runtime-tiers"
 ---
 
@@ -142,8 +142,8 @@ flowchart TD
     VBC[["VBC-Bytecode"]]
     CPU["CPU-Pfad<br/>VBC → LLVM IR → nativ x86_64 / aarch64"]
     GPU["GPU-Pfad<br/>VBC → MLIR (verum.tensor → linalg → gpu → …)<br/>→ PTX / HSACO / SPIR-V / Metal"]
-    CPUIMPL[/"pipeline.rs::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
-    GPUIMPL[/"pipeline.rs::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>Auslöser:</b> @device(GPU) oder Tensor-Op-Schwelle"/]
+    CPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
+    GPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>Auslöser:</b> @device(GPU) oder Tensor-Op-Schwelle"/]
 
     VBC --> CPU --> CPUIMPL
     VBC --> GPU --> GPUIMPL

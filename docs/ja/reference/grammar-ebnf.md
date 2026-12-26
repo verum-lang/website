@@ -4,7 +4,7 @@ title: 文法 (EBNF)
 description: Verum の字句文法および構文文法の完全な仕様 — 規範的リファレンス。
 locale: "ja"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "6feed61f0e788e74"
+canonicalSha256: "fd7dd244a03e82ab"
 slug: "/ja/docs/reference/grammar-ebnf"
 ---
 
@@ -194,7 +194,7 @@ tagged_interpolated  = format_tag , '#' , tagged_interpolated_content ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 
-フォーマットタグにより、カテゴリ別の**コンパイル時コンテンツ検証**が可能になります：
+フォーマットタグにより、カテゴリ別に専用の公称セマンティック型が割り当てられます：
 
 | カテゴリ | タグ |
 |---|---|
@@ -210,7 +210,7 @@ tagged_interpolation = '${' , expression , '}' ;
 | 科学計算 | `chem`, `music`, `geo` |
 | カスタム | 任意の `identifier` |
 
-`json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` のように記述すると、パーサーはタグのバリデータにディスパッチし、コンパイル時に対応するセマンティック型（`JsonValue`、`SqlQuery`、`Regex`、`Url`、…）を構築します。不正な内容は実行時例外ではなく**コンパイルエラー**になります。
+型検査時、`json#"…"`、`sql#"""…"""`、`rx#"…"`、`url#"…"` などのタグには、`Text` ではなくそれぞれに対応するセマンティック型（`JsonValue`、`SqlQuery`、`Regex`、`Url`、…）が割り当てられます。`LiteralRegistry` を用いたコンパイル時の内容検証は `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）で実行されますが、デフォルトの CLI である `verum check` / `verum run` パイプラインは現在、リテラル内容を検証せずに公称型のみを割り当てます。[タグ付きリテラル](/ja/docs/language/tagged-literals)を参照してください。
 
 #### 1.4.5 複合リテラルおよび文脈適応リテラル {#1-4-5-composite-context-adaptive-literals}
 
@@ -345,7 +345,7 @@ verify_strategy      =
 
 `@verify` は特定のソルバーではなく**セマンティック戦略**を選択します — コンパイラはルーターに従ってアダプタまたはポートフォリオを選びます。[SMT ルーティング](/ja/docs/verification/smt-routing)を参照してください。
 
-`verify_strategy` の 13 個の正規戦略は、狭義単調な ν-順序数ラダー上に配置されています（ラダー全体については[段階的検証](/ja/docs/verification/gradual-verification)を参照してください）。リスト形式はフォールバック列を連鎖させます：`@verify([proof, static, runtime])` は最初に `proof` を実行し、失敗すると `static`、続いて `runtime` へとフォールバックします。連鎖は信頼度の高いものから低いものの順に記述します。カーネルは `@verify([runtime, proof])` のような単調性に違反する連鎖を拒否します。`assume` はラダー外のエスケープハッチであり、連鎖内で使用すると残りの連鎖に対する検証を無効化し、`verum audit --assumptions` によって監査追跡されます。
+`verify_strategy` の 13 個の正規戦略は、狭義単調な ν-順序数ラダー上に配置されています（ラダー全体については[段階的検証](/ja/docs/verification/gradual-verification)を参照してください）。リスト形式はフォールバック列を連鎖させます：`@verify([proof, static, runtime])` は最初に `proof` を実行し、失敗すると `static`、続いて `runtime` へとフォールバックします。連鎖は信頼度の高いものから低いものの順に記述します。カーネルは `@verify([runtime, proof])` のような単調性に違反する連鎖を拒否します。
 
 #### 属性の分類 {#attribute-classification}
 
@@ -587,7 +587,7 @@ copattern_arm       = '.' , identifier , '=>' , expression ;
 |---|---|
 | `pure` | コンパイラにより検証された純粋計算特性（I/O や外部状態の変更なし） |
 | `meta`, `meta(N)` | コンパイル時実行；レベル `N` にステージング |
-| `async` | `Future<T>` を返す |
+| `async` | 本体内で `.await` を許可する非同期関数コンテキスト（呼び出しは即時実行され、宣言された結果型を返します。遅延実行には `spawn` または明示的な `Future<Output = T>` 値を使用してください） |
 | `cofix` | 余帰納的不動点；本体は `copattern_body` でなければならない |
 | `unsafe` | 手動での安全性証明を要する unsafe 操作を許可 |
 
@@ -741,10 +741,13 @@ type_binding             = identifier , '=' , type_expr ;
 ```verum
 fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] { [x; n] }
 
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T>(v: List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v;
+    out.push(x);
+    out
+}
 ```
 
 どちらの形式も同一の `Ty::Pi` ノードへとエラボレートされます。`type X is Pi (n: Int) . T;` は構文エラーとなり、パーサーは `.` で停止します。[依存型](../language/dependent-types.md#the-two-surface-forms-of-π)を参照してください。
@@ -764,14 +767,13 @@ universe_level_expr = integer_lit | identifier
 
 [language/universes.md](../language/universes.md) を参照してください。
 
-#### テンソル型（形状型付き配列） {#tensor-types-shape-typed-arrays}
+#### テンソルリテラルおよび標準ライブラリテンソル {#tensor-literals-and-standard-library-tensors}
 
-型位置において、テンソルは正規のジェネリック型構文 `Tensor<Element, [Shape]>` を用います。ここで各形状次元は整数リテラル、束縛された次元識別子、またはメタ算術式です。テンソルの*値*は `tensor<shape> Element { ... }` リテラル式（`tensor_literal_expr`、§2.11）で構築できます：
+固定シェイプの CPU テンソルリテラルは `tensor<shape> Element { ... }` 式生成規則（`tensor_literal_expr`、§2.11）を使用します。具体的な各次元の大きさは `let` 束縛および要素ごとの演算を横断して推論・シェイプ検査されます。標準ライブラリの動的シェイプテンソルは `core.math.tensor.Tensor<T>`（`DynTensor<T>` のエイリアス）を使用します：
 
 ```verum
-let weights: Tensor<Float, [N, M]> = ...;
-let image: Tensor<Float32, [3, 224, 224]> = ...;
-let vec3: Tensor<Float, [3]> = tensor<3> Float { 1.0, 2.0, 3.0 };
+let vec3 = tensor<3> Float { 1.0, 2.0, 3.0 };
+let matrix = tensor<2, 3> Float32 { { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
 ```
 
 [language/tensor-types.md](../language/tensor-types.md) を参照してください。

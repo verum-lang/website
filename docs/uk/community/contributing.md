@@ -4,7 +4,7 @@ title: Участь у розробці
 description: Як пропонувати зміни, відкривати issues і надсилати pull requests.
 locale: "uk"
 canonicalId: "community/contributing"
-canonicalSha256: "51b9b8ec50c3c663"
+canonicalSha256: "3b6f45d07563e925"
 slug: "/uk/docs/community/contributing"
 ---
 
@@ -69,12 +69,14 @@ RFC проходить **двотижневий період обговорен�
 - **Інструментарій Rust**: зафіксовано в `rust-toolchain.toml` (редакція Rust 2024; `rustup` автоматично встановлює зафіксований nightly-канал під час запуску `cargo`).
 - **LLVM 23.1.8**: збирається локально в `llvm/install/` скриптом `./llvm/build.sh` (із ним лінкуються `verum_llvm_sys` і `verum_codegen`).
 - Типово Z3 5.5.0 збирається з вихідного коду в `vendor/z3`. Додатковий бекенд cvc5 потребує версії 1.5.0.
-- **ОС розробника**: macOS або Linux.
+- **ОС розробника**: macOS або Linux нативно; Windows підтримується через MSVC або WSL2.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
 git submodule update --init --depth 1 -- vendor/z3
+# Додатково: якщо працюєте над бекендом cvc5, також ініціалізуйте його підмодуль:
+# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
 ./llvm/build.sh                  # збирає локальний LLVM 23.1.8 у llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
@@ -164,8 +166,11 @@ pnpm build           # повне верифіковане production-збира
 - **`verum fmt`** перед комітом.
 - **`verum lint --deny-warnings`** має проходити без помилок.
 - **Типи уточнень** скрізь, де інваріант є опорним.
-- **`@verify(static)`** за замовчуванням; підвищуйте до `@verify(formal)`
-  для критичних функцій.
+- **Анотації верифікації**: профілі проєктів за замовчуванням використовують
+  `runtime` (`application` та `systems`) або `formal` / `certified` (`research`),
+  а `[verify].default_strategy` за замовчуванням має значення `"formal"`;
+  позначайте критичні для безпеки функції стандартної бібліотеки явно через
+  `@verify(formal)` (або вище).
 
 ### Повідомлення комітів {#commit-messages}
 

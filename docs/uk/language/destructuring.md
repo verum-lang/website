@@ -4,7 +4,7 @@ title: Деструктуризація
 description: Деструктуризація кортежів, масивів, записів та вкладених структур у `let`, присвоюванні та параметрах.
 locale: "uk"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/uk/docs/language/destructuring"
 ---
 
@@ -86,7 +86,9 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### Варіанти {#variants}
 
-Деструктуризація варіантів поєднує форми записів і кортежів:
+Деструктуризація варіантів поєднує форми записів і кортежів. Оскільки
+багатоваріантний сумарний тип є **спростовним (refutable)**, звичайний `let`
+відхиляється — використовуйте `let ... else`, `if let` або `match`:
 
 ```verum
 type Event is
@@ -94,10 +96,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // кортежний варіант
-let Event.Keypress { code, modifiers } = ev; // варіант-запис
-let Event.Tick = ev;                         // одиничний (unit) варіант
+let Event.Click(pos) = ev else { return; };  // спростовний кортежний варіант
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+Звичайний `let` є допустимим лише для неспростовного одноваріантного типу.
 
 ## Деструктуризувальне присвоювання {#destructuring-assignment}
 
@@ -113,11 +121,14 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // присвоювання за позиціями масиву
 ```
 
-Деструктуризувальне присвоювання для запису:
+Деструктуризувальне присвоювання для запису переприсвоює наявні змінні,
+названі в зразку:
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // оновити поле timeout
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // переприсвоює локальну `timeout`
+cfg.timeout = timeout;
 ```
 
 ### Складене присвоювання з деструктуризацією {#compound-assignment-with-destructuring}
@@ -137,7 +148,7 @@ let mut scores = [10, 20, 30];
 Коли деструктуризація може не спрацювати — спростовний зразок (refutable pattern) — використовуйте `let else`, щоб забезпечити дивергентну альтернативу:
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -157,8 +168,8 @@ let [first, ..rest] = items else {
 Кілька спростовних зразків можна об'єднати в ланцюжок через `&&` в `if`/`while`:
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -170,7 +181,7 @@ if let Some(a) = ra
 `while let` працює так само:
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -197,19 +208,26 @@ for (i, item) in items.enumerate() {
 
 ## Деструктуризація в параметрах функцій {#destructuring-in-function-parameters}
 
-Зразком параметра може бути будь-який зразок:
+Зразком параметра може бути будь-який **неспростовний** зразок (кортежі,
+записи, масиви фіксованого розміру):
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// Відхилено — варіант багатоваріантного сумарного типу є спростовним:
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
-Зразки в параметрах мають бути **неспростовними** — вони повинні завжди зіставлятися. Спростовний зразок (наприклад, варіант) у позиції параметра є помилкою компіляції. Використовуйте `match` усередині тіла, коли потрібна спростовна форма.
+Зразки в параметрах мають бути **неспростовними** — вони повинні завжди зіставлятися.
+Спростовний зразок (наприклад, варіант багатоваріантного сумарного типу) у
+позиції параметра є помилкою компіляції. Використовуйте `match` усередині тіла,
+коли потрібна спростовна форма.
 
 ## Решта та ігнорування {#rest-and-ignore}
 
@@ -243,13 +261,21 @@ let Shape {
 
 ## Атрибути на зразках {#attributes-on-patterns}
 
-Окремі зв'язування у зразках можуть мати атрибути — для підказок оптимізації або документації:
+Зразки параметрів функцій можуть мати допустимі для параметрів атрибути,
+як-от `@unused`, `@noescape` або `@no_alias`:
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+Атрибути, націлені на функції чи типи, такі як `@must_use` і `@cold`,
+прикріплюються до оголошення функції або типу, а не до окремих параметрів
+(`W0401`) чи зв'язувань `let` (інструкції `let` не приймають атрибутів між
+`let` і зразком).
 
 ## Граматика {#grammar}
 

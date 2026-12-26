@@ -1,9 +1,9 @@
 ---
-title: "何时使用 `&checked T`、`&T` 与 `&unsafe T`"
+title: "何时使用 &checked T、&T 与 &unsafe T"
 description: 三层引用，一套决策流程。
 locale: "zh"
 canonicalId: "cookbook/references"
-canonicalSha256: "8099dc3ce2ef1268"
+canonicalSha256: "30efc9124dea6071"
 slug: "/zh/docs/cookbook/references"
 ---
 

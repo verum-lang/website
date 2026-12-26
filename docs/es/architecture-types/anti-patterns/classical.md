@@ -5,7 +5,7 @@ description: "Los diez primeros antipatrones de ATS-V: disciplina de capacidades
 slug: "/es/docs/architecture-types/anti-patterns/classical"
 locale: "es"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "3b834e9daff1f655"
+canonicalSha256: "02f53a1acb3a9ed5"
 ---
 
 # Núcleo de capacidades y composición (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -314,14 +314,14 @@ compone bajo la disciplina CVE.
     cve_closure: CveClosure {
         constructive:        Maybe.Some("explicit_constructor_path"),
         verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
-        executable:          Maybe.Some("verum extract --target=rust"),
+        executable:          Maybe.Some("verum build"),
     },
 )
 module my_app.checkout;
 ```
 
 o con los campos planos `cve_closure_C: "…", cve_closure_V_strategy:
-Certified, cve_closure_E: "…"` (ambas notaciones alimentan la misma terna) —
+VerifyStrategy.Certified, cve_closure_E: "…"` (ambas notaciones alimentan la misma terna) —
 **o bien** degrada el ciclo de vida al estado honesto (`Definition` /
 `Conditional` / `Postulate` / `Plan` / `Hypothesis`).
 

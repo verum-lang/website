@@ -4,7 +4,7 @@ title: 安装
 description: "查看稳定版的发布情况，安装适用于 Linux、macOS 或 Windows 的开发版，或从源码构建 Verum。"
 locale: "zh"
 canonicalId: "getting-started/installation"
-canonicalSha256: "3ea24fad92ff67ed"
+canonicalSha256: "47abd39a50aaace8"
 slug: "/zh/docs/getting-started/installation"
 ---
 
@@ -267,9 +267,9 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc   # 或 ~/.zshrc
 
 - 编译并静态链接内置的 SMT 求解器；
 - 在树内自动构建并安装原生 LLVM 依赖（在 4 核机器上约需 30–60 分钟，除 cargo 的 `warning:` 行外全程静默）；
-- 使用完整的默认特性集（`verification`、`parallel-compilation`、`incremental`、`profiling`、`distributed-cache`、`redis-cache`、`ipfs`）编译工作区中的每一个 crate。
+- 使用完整的默认特性集（`default = ["runtime", "embedded-aot", "embedded-studio"]`，其中 `runtime` 启用了 `parallel-compilation`、`incremental`、`profiling`、`verification`、`distributed-cache`、`redis-cache` 和 `ipfs`）编译工作区中的每一个 crate。
 
-所有面向用户的能力默认全部开启——无需额外记忆 `--features verification` 这类启用参数。仅当你有明确理由要交付受限二进制文件时才禁用个别特性（例如使用 `--no-default-features --features parallel-compilation` 来构建不含验证功能的版本）。
+所有面向用户的能力——包括捆绑的 SMT 引擎（`verum_smt`）、内嵌 LLVM AOT 代码生成（`embedded-aot`）以及内嵌 Verum Studio（`embedded-studio`）——均默认开启。省略 `embedded-aot` 或 `embedded-studio` 将构建出不含内置 AOT 编译或 Studio 的 CLI，如果你仍需使用这些功能，则需要配套的 `verum-aot` / `verum-studio` 二进制文件。
 
 除了一次性的 LLVM 构建之外，Rust 工作区本身预计还需 **10–25 分钟**。后续构建会复用未发生变更的依赖。对编译器或标准库的修改可能会触发重新构建内嵌的标准库归档，因此增量构建仍可能消耗较长时间。
 
@@ -284,15 +284,17 @@ verum info --all
 
 ### 自定义 Cargo 特性构建 {#custom-cargo-feature-builds}
 
-默认构建启用所有可选 CLI 能力（`parallel-compilation`、`incremental`、`profiling`、`verification`、`distributed-cache`、`redis-cache`、`ipfs`）。LLVM 代码生成后端与形式化验证引擎（`verum_smt`）均为 `verum_cli` 的无条件依赖。如果希望在最小化源码构建中省略可选的缓存或 IPFS 特性，请传入 `--no-default-features` 并仅启用你需要的特性：
+`verum_cli` 定义了 `default = ["runtime", "embedded-aot", "embedded-studio"]`，其中 `runtime` 启用了 `parallel-compilation`、`incremental`、`profiling`、`verification`、`distributed-cache`、`redis-cache` 和 `ipfs`。形式化验证引擎（`verum_smt`）是 `verum_cli` 的无条件依赖，而 LLVM AOT 代码生成（`verum_codegen`、`verum_llvm`、`verum_llvm_sys`、`verum_compiler/aot`）通过 `embedded-aot` 可选启用，Verum Studio（`verum_workbench`）通过 `embedded-studio` 可选启用。省略 `embedded-aot` 或 `embedded-studio` 将构建出不含内置 AOT 编译或 Studio 的 CLI（若使用相应工作流，则需要同级 `verum-aot` / `verum-studio` 二进制文件）。
+
+若要在保留内置 AOT 代码生成与 Studio 的同时省略可选的分布式缓存、Redis 与 IPFS 特性，请传入 `--no-default-features` 并准确启用所需的特性：
 
 ```bash
 cargo build --release -p verum_cli \
     --no-default-features \
-    --features parallel-compilation,incremental,profiling
+    --features embedded-aot,embedded-studio,parallel-compilation,incremental,profiling
 ```
 
-要在从源码编译时跳过树内 LLVM 构建，请通过 `VERUM_LLVM_DIR` 指向预构建的 LLVM 23.1.8 安装目录，或直接安装预构建的 `dev` 归档包。
+如果你有意只需要不含 LLVM 的纯解释器宿主机 CLI，可去掉 `embedded-aot`；或者保留 `embedded-aot` 并通过 `VERUM_LLVM_DIR` 指向预构建的 LLVM 23.1.8 安装目录以跳过树内 LLVM 构建。
 
 ## 选择发行版 {#versioned-releases-once-tagged}
 
@@ -394,11 +396,14 @@ solver_timeout_ms = 5000
 # target_cpu = "generic-rv32"
 # target_features = "+m,+c"
 
-[build]
-# 构建期调节参数
+[profile.release]
+# opt_level = 3
+# verification = "runtime"
 ```
 
-其他实际存在的配置节包括：`[dev_dependencies]`、`[build_dependencies]`、`[features]`、`[profile]`、`[workspace]`、`[lsp]`、`[registry]`、`[optimization]`、`[lto]`、`[pgo]`、`[cross_compile]`、`[types]`、`[runtime]`、`[codegen]`、`[meta]`、`[protocols]`、`[context]`、`[safety]`、`[test]`、`[debug]`。只需填写你要覆盖的字段即可；默认值已全部内置。
+其他生效中的配置节包括：`[dev_dependencies]`、`[build_dependencies]`、`[features]`、`[profile]`、`[workspace]`、`[lsp]`、`[registry]`、`[linker]`（包括 `[linker].lto = "thin" | "full"`）、`[types]`、`[runtime]`、`[codegen]`、`[meta]`、`[protocols]`、`[context]`、`[safety]`、`[test]` 和 `[debug]`。只需填写你要覆盖的字段即可；默认值已全部内置。
+
+清单解析器也接受 `[build]`、`[optimization]`、`[lto]`、`[pgo]` 和 `[cross_compile]` 作为面向未来的配置节，但它们目前在代码生成中不起作用——请使用 `[profile.*]`、`[llvm].target_triple`（或 CLI `--target`）以及 `[linker].lto` 来进行实际的优化、目标平台与 LTO 控制。
 
 不支持在 `verum.toml` 清单文件内固定特定的 `verum` 工具链版本——请改为在安装层固定二进制版本。
 
@@ -528,10 +533,10 @@ VERUM_LLVM_DIR=/path/to/your/llvm/install \
 solver_timeout_ms = 10000
 ```
 
-或针对单个函数设置：
+也可以通过 CLI 传入更高的超时秒数（`verum verify --timeout 180`，默认 `120` 秒），或使用 `timeout`（单位为毫秒）注解单个函数：
 
 ```verum
-@verify(formal, timeout_ms = 10000)
+@verify(formal, timeout = 10000)
 fn hard_to_prove() { ... }
 ```
 

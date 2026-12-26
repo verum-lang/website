@@ -1,45 +1,64 @@
 ---
 sidebar_position: 8
 title: "Literal-Handler"
-description: 'Getaggte Literale zur Kompilierzeit (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), getaggte Interpolation (`${expr}`), `@tagged_literal` und `@interpolation_handler`.'
+description: 'Getaggte Literale (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), `LiteralRegistry`-Parser, getaggte Interpolation (`${expr}`), `@tagged_literal` und `@interpolation_handler`.'
 locale: "de"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "533381eef2b053bf"
+canonicalSha256: "b7e3db2704d6987b"
 slug: "/de/docs/language/meta/literal-handlers"
 ---
 
 # Literal-Handler {#literal-handlers}
 
-Verum validiert domänenspezifische Literale bereits zur Kompilierzeit, statt
-SQL-Abfragen, reguläre Ausdrücke, Datumsangaben, URIs, JSON-Dokumente oder
-Shell-Befehle als ungeprüfte `Text`-Zeichenketten zu belassen.
+Verums Literal-Handler-Architektur trennt domänenspezifische Literale —
+SQL-Abfragen, reguläre Ausdrücke, Datumsangaben, URIs, JSON-Dokumente und
+Shell-Befehle — über nominale Domänentypen und Kompilierzeit-Parser in
+`LiteralRegistry` von untypisierten `Text`-Zeichenketten.
 
 Die Grammatik (`grammar/verum.ebnf`) unterstützt:
 
 - **Getaggte Literale** — `tag#"content"` (einfache Zeichenkette mit
   Escape-Sequenzen) und `tag#"""content"""` (rohe mehrzeilige Zeichenkette).
 - **Getaggte interpolierte Literale** — `tag#"prefix ${expr} suffix"` und
-  `tag#"""... ${expr} ..."""`, die domänenspezifisches Parsen zur Kompilierzeit
-  mit sicherer `${expr}`-Interpolation kombinieren.
+  `tag#"""... ${expr} ..."""`, die Domänen-Tags mit `${expr}`-Interpolation
+  kombinieren.
 - **Format-Zeichenketten und sichere Interpolations-Handler** — das integrierte
   `f"..."` / `fmt"..."` sowie benutzerdefinierte Handler, die mit
   `@interpolation_handler("name")` deklariert werden.
 
+:::warning{title="Pipeline-Geltungsbereich: `MacroExpansionPhase` vs. Standard-CLI"}
+
+Das vollständige Parsen zur Kompilierzeit über `LiteralRegistry::parse_literal`
+läuft in `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`) bei
+der Verarbeitung von `LiteralKind::Tagged`-Knoten.
+
+Die Standard-CLI-`CompilationPipeline` (`verum check`, `verum run`,
+`verum build`) ruft `LiteralRegistry::parse_literal` derzeit **nicht** auf:
+Sie führt grundlegende strukturelle Prüfungen zur Parse-Zeit auf `json#` und
+`sh#` durch (`verum_fast_parser`), weist in `verum_types` nominale Tag-Typen
+zu und senkt `sh#` direkt auf `core.shell.command.ShellCommand.new(...)` mit
+POSIX-Escaping (`Escaper.posix`) ab, ohne den Inhalt anderer Tags zu
+validieren. Die vollständige Typ-Tabelle und das Lowering-Verhalten der
+Standard-CLI finden Sie unter **[Getaggte Literale](/de/docs/language/tagged-literals)**.
+
+:::
+
 ## Warum Literal-Handler {#why-literal-handlers}
 
 ```verum
-// Ohne getaggte Literale — einfacher Text, Fehler zeigen sich erst zur Laufzeit:
+// Einfacher Text — kein Domänentyp:
 let raw_sql: Text = "SELECT * FROM users WHERE id = ?";
 let raw_re: Text = """^[a-z]+@[a-z]+\.[a-z]+$""";
 
-// Mit getaggten Literalen — zur Kompilierzeit geparst und validiert:
+// Getaggte Literale — nominale Domänentypen, mit LiteralRegistry-Parsern:
 let q = sql#"SELECT * FROM users WHERE id = ${user_id}";
 let re = rx#"^[a-z]+@[a-z]+\.[a-z]+$";
 let created = d#"2025-01-15T10:30:00Z";
 ```
 
-Syntaxfehler innerhalb eines getaggten Literals werden zur Kompilierzeit mit der
-Quelltextspanne des Literals gemeldet.
+Wenn `MacroExpansionPhase` `LiteralRegistry::parse_literal` aufruft, werden
+Syntaxfehler innerhalb eines unterstützten getaggten Literals zur Kompilierzeit
+mit der Quelltextspanne des Literals gemeldet.
 
 ## Getaggte Literale {#tagged-literals}
 
@@ -56,9 +75,10 @@ tagged_interpolation = '${' , expression , '}' ;
 ### Mehrzeilige Form {#multi-line-form}
 
 Dreifache Anführungszeichen `"""..."""` sind rohe mehrzeilige Zeichenketten
-(ohne Backslash-Escape-Verarbeitung; schreiben Sie `""""` für ein literales
-dreifaches Anführungszeichen), erlauben aber in getaggten interpolierten
-Literalen weiterhin `${expr}`-Interpolation:
+(ohne Backslash-Escape-Verarbeitung; eingebettete `"` und `""` sind literal,
+und eine Folge von `N >= 3` aufeinanderfolgenden Anführungszeichen schließt das
+Literal mit `N - 3` angehängten literalen Anführungszeichen), erlauben aber in
+getaggten interpolierten Literalen weiterhin `${expr}`-Interpolation:
 
 ```verum
 let payload = json#"""
@@ -76,26 +96,27 @@ let query = sql#"""
 """;
 ```
 
-### Integrierte getaggte Literale des Compilers {#built-in-tagged-literals-shipped-with-the-compiler}
+### Integrierte getaggte Literale in `LiteralRegistry` {#built-in-tagged-literals-shipped-with-the-compiler}
 
-Der Compiler registriert diese integrierten Parser für getaggte Literale vorab
-in `LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`):
+`LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`)
+registriert diese integrierten Parser für getaggte Literale für
+`MacroExpansionPhase` (`verum_compiler::api::compile_with_config`) vorab:
 
-| Tag(s) | Geparste Repräsentation | Beschreibung |
-|--------|-------------------------|--------------|
+| Tag(s) | `ParsedLiteral`-Variante | Beschreibung |
+|--------|--------------------------|--------------|
 | `d#`, `date#`, `datetime#` | `DateTime` (Unix-Zeitstempel) | ISO-8601-Datum / -Zeitstempel (z. B. `d#"2025-01-15T10:30:00Z"`) |
 | `duration#`, `dur#` | `Duration` (Nanosekunden) | Dauer-Literal (z. B. `dur#"500ms"`, `duration#"2h30m"`) |
-| `rx#`, `regex#` | `Regex` | Zur Kompilierzeit validierter regulärer Ausdruck |
+| `rx#`, `regex#` | `Regex` | Validator für reguläre Ausdrücke |
 | `interval#` | `Interval` | Numerisches Intervall mit inklusiven/exklusiven Grenzen (z. B. `interval#"[0, 100)"`) |
 | `mat#`, `matrix#` | `Matrix` | Gleitkomma-Matrix in zeilenweiser Anordnung (z. B. `mat#"[[1, 2], [3, 4]]"`) |
-| `url#`, `uri#` | `Uri` | Nach RFC 3986 validierte URI / URL |
-| `email#` | `Email` | Validierte E-Mail-Adresse |
-| `uuid#`, `guid#` | `Uuid` | Validierte, normalisierte UUID |
-| `json#` | `Json` | Zur Kompilierzeit validierter JSON-Wert |
-| `xml#` | `Xml` | Zur Kompilierzeit validiertes XML-Dokument |
-| `yaml#`, `yml#` | `Yaml` | Zur Kompilierzeit validiertes YAML-Dokument |
-| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Zur Kompilierzeit validiertes SQL mit Dialekt-Tag, `${expr}`-Parameterslots und 64-Bit-Anweisungs-Fingerprint |
-| `sh#` | `ShellCmd` | Shell-Befehlsvorlage, abgesenkt auf `core.shell.exec.sh()` mit automatischem Escaping von `${expr}` über `core.shell.escape.Escaper.posix` (`$unsafe{...}` umgeht das Escaping innerhalb von `unsafe`) |
+| `url#`, `uri#` | `Uri` | RFC-3986-URI-/URL-Parser |
+| `email#` | `Email` | E-Mail-Adressen-Parser |
+| `uuid#`, `guid#` | `Uuid` | Normalisierter UUID-Parser |
+| `json#` | `Json` | JSON-Parser (in der Standard-CLI zusätzlich zur Parse-Zeit strukturell geprüft) |
+| `xml#` | `Xml` | XML-Dokument-Parser |
+| `yaml#`, `yml#` | `Yaml` | YAML-Dokument-Parser |
+| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | SQL-Parser mit Dialekt-Tag, `${expr}`-Parameterslots und 64-Bit-Anweisungs-Fingerprint |
+| `sh#` | `ShellCmd` | Shell-Befehlsvorlage; in der VBC-Codegenerierung (`verum_vbc`) direkt auf `core.shell.command.ShellCommand.new(...)` abgesenkt mit automatischem Escaping von `${expr}` über `core.shell.escape.Escaper.posix` (`$unsafe{...}` umgeht das Escaping) |
 
 Darüber hinaus wird `contract#"..."` in der Grammatik für formale
 Verifikationsvertrags-Annotationen erkannt.
@@ -131,14 +152,21 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Aktueller Dispatch für benutzerdefinierte `@tagged_literal`-Handler"}
+:::note{title="Aktueller Dispatch für integrierte und benutzerdefinierte `@tagged_literal`-Handler"}
 
-Die oben aufgeführten integrierten Tags führen vollständige Kompilierzeit-Parser
-in `LiteralRegistry` aus. Benutzerdefinierte `@tagged_literal("tag")`-Handler
-werden in Pass 1 validiert und in `LiteralRegistry` registriert, während der
-Kompilierzeitaufruf beliebiger benutzerdefinierter Verum-Handler-Funktionen
-derzeit `ParsedLiteral::Custom` erzeugt, statt den Benutzerrumpf inline
-auszuführen.
+In `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`) führen
+die oben aufgeführten integrierten Tags ihre Kompilierzeit-Parser in
+`LiteralRegistry` für `LiteralKind::Tagged`-Knoten aus, während
+benutzerdefinierte `@tagged_literal("tag")`-Handler während Pass 1 validiert
+und registriert werden und derzeit `ParsedLiteral::Custom` erzeugen, statt den
+Benutzer-Verum-Rumpf inline auszuführen.
+
+In der Standard-CLI-`CompilationPipeline` (`verum check`, `verum run`,
+`verum build`) wird `LiteralRegistry::parse_literal` nicht aufgerufen:
+Getaggte Literale erhalten in `verum_types` nominale Typen, grundlegende
+strukturelle Prüfungen zur Parse-Zeit laufen für `json#` und `sh#`, und `sh#`
+wird direkt auf `ShellCommand.new(...)` abgesenkt. Siehe
+**[Getaggte Literale](/de/docs/language/tagged-literals)**.
 
 :::
 
@@ -167,11 +195,13 @@ public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStrea
 }
 ```
 
-Für SQL- und Shell-Vorlagen in normalem Code empfiehlt sich heute die Verwendung
-der integrierten getaggten interpolierten Formen
-`sql#"SELECT * FROM users WHERE id = ${id}"` und `sh#"ls -la ${dir}"`, die das
-Parsen zur Kompilierzeit, die Parametrisierung und das POSIX-Escaping direkt im
-Compiler durchführen.
+In ausführbarem Code über die Standard-CLI-Pipeline wird `sh#"ls -la ${dir}"`
+direkt auf `ShellCommand.new(...)` mit automatischem POSIX-Escaping auf
+`${expr}` sowohl auf Stufe 0 als auch im nativen Stufe-1-AOT abgesenkt; das
+Parsen der Parameterslots für `sql#"SELECT * FROM users WHERE id = ${id}"` läuft
+in `LiteralRegistry` unter `MacroExpansionPhase` (verwenden Sie außerhalb von
+`MacroExpansionPhase` parametrisierte Abfrage-APIs in `core.database`, wenn
+Abfragen zur Laufzeit ausgeführt werden).
 
 ## Sicherheitsannotationen des Linters (`@safe` / `@unsafe`) {#linter-safety-annotations-safe-unsafe}
 

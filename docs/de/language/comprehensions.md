@@ -4,7 +4,7 @@ title: Comprehensions
 description: "Listen-, Stream-, Map-, Set- und Generator-Comprehensions mit einheitlicher Klauselsyntax."
 locale: "de"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/de/docs/language/comprehensions"
 ---
 
@@ -141,7 +141,7 @@ fn main() {
 
 ## Generatoren — `gen{expr for ... }` {#generators-gen-expr-for}
 
-Die verzögertste aller Container-Formen — keine Materialisierung, kein Stream-Unterbau, nur das Iterator-Protokoll. Ein `gen{…}`-Ausdruck wird zu einem `Generator<T>` ausgewertet; eine Funktion kann ihn unter diesem konkreten Namen zurückgeben oder ihn hinter einem existenziellen Typ `some I: Iterator<Item = T>` verbergen — Verum hat keinen `impl Trait`-Zucker in Rückgabeposition, `some` ist das echte Schlüsselwort (siehe [Generics → Existenzielle Typen](/de/docs/language/generics#existential-types)).
+Die verzögertste aller Container-Formen — keine Materialisierung, kein Stream-Unterbau, nur das Iterator-Protokoll. Ein `gen{…}`-Ausdruck wird zu einem `Generator<T>` ausgewertet; eine Funktion kann ihn unter diesem konkreten Namen zurückgeben oder ihn hinter der kanonischen existenziellen Rückgabetyp-Syntax `some I: Iterator<Item = T>` verbergen (die Grammatik akzeptiert für statische Protokolltypen auch `implement Protocol` und `impl Protocol`, während `some` die idiomatische existenzielle Form ist; siehe [Generics → Existenzielle Typen](/de/docs/language/generics#existential-types)).
 
 ```verum
 fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
@@ -157,7 +157,7 @@ let g = gen{ i * i for i in 0..5 };
 ```
 
 :::caution{title="Aktuelle Einschränkung bei `gen{...}`-Ausdrücken"}
-Obwohl `core.async.generator.Generator<T>` das Protokoll `Iterator` implementiert, verknüpft der für einen `gen{...}`-Ausdruck inferierte generische Typ `Generator<T>` im Typprüfer noch keinen `Iterator`-Methoden-Dispatch: Der Aufruf von `.collect()` oder `.next()` erzeugt `error<E400>`, und eine Iteration mit `for` erzeugt `error<E405>`. Verwenden Sie für lauffähige verzögerte Iteratoren derzeit die Konstruktoren aus `core.async.generator` (`Generator.from_fn`, `generator_from_fn`, `generator_unfold`, `generator_range`, `generator_repeat`, `generator_successors`) oder definieren Sie eine Generatorfunktion (`fn*`).
+Obwohl `core.async.generator.Generator<T>` das Protokoll `Iterator` implementiert, verknüpft der für einen `gen{...}`-Ausdruck inferierte generische Typ `Generator<T>` im Typprüfer noch keinen `Iterator`-Methoden-Dispatch: Der Aufruf von `.collect()` oder `.next()` erzeugt `error<E400>`, und eine Iteration mit `for` erzeugt `error<E405>`. Verwenden Sie für lauffähige verzögerte Iteratoren die Konstruktoren aus `core.async.generator` (`Generator.from_fn`, `generator_from_fn`, `generator_unfold`, `generator_range`, `generator_repeat`, `generator_successors`) oder definieren Sie eine Generatorfunktion (`fn*`).
 :::
 
 Ein Parser-Hinweis: Direkt in einer iterierbaren Position (`for v in gen{…}`) wird `{` als Schleifenrumpf gelesen — binden Sie den Generator zuerst an ein `let` oder klammern Sie `(gen{…})` ein. Das ist dieselbe Desambiguierungsregel wie bei Record-Literalen in `if`-Bedingungen.
@@ -222,7 +222,7 @@ let lazy_r = stream[0..100];             // verzögert [0, 100)
 let inc    = stream[0..=100];            // verzögert [0, 100]
 ```
 
-Stream-Literale werden vom Parser (`stream_literal_expr`) akzeptiert und besitzen ein VBC-Lowering, doch die eigenständige Typinferenz für Stream-Literale erfordert derzeit zusätzlichen Typkontext. Verwenden Sie für lauffähige Streams derzeit die Konstruktoren aus `core.async.stream` (`iter`, `stream_once`, `stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`, `stream_unfold`, `interval`; siehe [`stdlib/async`](/de/docs/stdlib/async)).
+Stream-Literale werden vom Parser (`stream_literal_expr`) akzeptiert und besitzen ein VBC-Lowering, doch die eigenständige Typinferenz für Stream-Literale erfordert derzeit zusätzlichen Typkontext. Verwenden Sie für lauffähige Streams die Konstruktoren aus `core.async.stream` (`iter`, `stream_once`, `stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`, `stream_unfold`, `interval`; siehe [`stdlib/async`](/de/docs/stdlib/async)).
 
 ## Stream-Muster {#stream-patterns}
 

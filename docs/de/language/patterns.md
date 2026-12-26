@@ -4,7 +4,7 @@ title: Muster
 description: "Verum-Dokumentation: Muster."
 locale: "de"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/de/docs/language/patterns"
 ---
 
@@ -243,7 +243,7 @@ match value {
 }
 ```
 
-`x is T` ist ein Muster, das auf Werte des Kompilierzeittyps `T` passt und die Bindung
+`x is T` ist ein Muster, das auf Werte passt, deren Laufzeittyp `T` ist, und die Bindung
 einschränkt. Es existiert auch als Ausdruck für boolesche Prädikate:
 
 ```verum
@@ -279,11 +279,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -352,11 +352,11 @@ Fügen Sie einen Zweig ohne Guard (`0 => zero()` oder `_ => other()`) hinzu, um 
 
 ### Guard-Verifikation mit SMT {#guard-verification-with-smt}
 
-Aktivieren Sie die SMT-Verifikation boolescher/arithmetischer Guards explizit mit
-`@verify(exhaustiveness)`:
+Aktivieren Sie die formale SMT-Verifikation boolescher und arithmetischer Guards
+mit `@verify(formal)`, wenn die SMT-Guard-Verifikation aktiviert ist:
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -416,13 +416,11 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### Konfigurationsschalter {#configuration-knobs}
 
-Der Erschöpfendheits-Checker bietet vier Konfigurationsoberflächen; jedes
-dokumentierte Feld auf jeder davon wird vom Konsumenten berücksichtigt (keine inerten
-Schutzmaßnahmen). Der nutzerseitige Vertrag lautet „Feld setzen, Unterschied
-beobachten“. Die Hauptvariante `ExhaustivenessConfig` und die Variante für abhängige
-Muster teilen dieselbe Ausgabesemantik — das Umschalten von `warn_all_guarded` oder
-`max_witnesses` erzeugt identische beobachtbare Effekte, unabhängig davon, durch
-welchen Checker der Orchestrator leitet.
+Der Erschöpfendheits-Checker bietet vier Konfigurationsoberflächen, deren
+dokumentierte Felder jeweils direkt das Analyseverhalten steuern. Die
+Hauptvariante `ExhaustivenessConfig` und die Variante für abhängige Muster
+teilen dieselbe Ausgabesemantik — das Umschalten von `warn_all_guarded` oder
+`max_witnesses` erzeugt bei beiden Checkern dasselbe beobachtbare Verhalten.
 
 #### `ExhaustivenessConfig` (Hauptpfad) {#exhaustivenessconfig-main-path}
 
@@ -453,7 +451,7 @@ welchen Checker der Orchestrator leitet.
 | `check_redundancy`        | `true`   | Schaltet den Redundanz-Pass über die Matrix um.     |
 | `warn_all_guarded`        | `true`   | Gibt die `W0603`-Diagnose `AllGuarded` aus, wenn jedes Muster einen Guard trägt. Sichtbar über `warn_all_guarded_enabled()`. |
 | `use_smt_for_guards`      | `false`  | Sichtbar über `use_smt_for_guards_enabled()`. Nachgelagerte Orchestratoren, die den Checker mit einem `SmtGuardVerifier` (aus `verum_smt`) umhüllen, fragen dies ab, um zu entscheiden, ob Guard-Muster durch SMT geleitet werden, bevor das Match als erschöpfend erklärt wird. |
-| `track_index_refinements` | `true`   | Phase 4 (Berechnung musterbezogener Index-Verfeinerungen). |
+| `track_index_refinements` | `true`   | Verfolgt musterbezogene Index-Verfeinerungen für abhängige und indizierte Scrutinees. |
 
 #### `SmtGuardConfig` (Schnittstelle in verum_types, Implementierung in verum_smt) {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

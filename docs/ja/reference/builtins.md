@@ -4,7 +4,7 @@ title: 組み込み関数
 description: コンパイラが提供する Verum の組み込み関数、プリミティブ型、およびマクロを用いない言語構文の正規リファレンス。
 locale: "ja"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/ja/docs/reference/builtins"
 ---
 
@@ -78,6 +78,20 @@ eprint(f"Error: could not open {path}");
 
 より低水準のストリームハンドル（`stdout()`、`stderr()`、`stdin()`、`read_line()`）
 が必要な場合は、`core.io.stdio` をマウントしてください。
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+`Debug` 実装を用いて `value` をフォーマットし、末尾に改行を付けて標準エラー出力へ
+書き込んだうえで、式の中に直接挿入できるよう `value` をそのまま返します。
+`core.base.panic` からエクスポートされ、`core.prelude` に含まれます。
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -246,8 +260,10 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // コンパイラ組み込みは 2 つ以上の future に対応。core.async は join3, join4, join5 もエクスポートします。
 ```
 
-すべての future を並行してポーリングし、すべての future が完了した時点で各出力の
-タプルへ解決します。
+`join(...)` はコンパイラが処理する**可変長引数**組み込み関数です。2 つ以上の
+future を受け取り、それらを並行してポーリングし、すべての future が完了した時点で
+一致するアリティの出力タプルへ解決します（`core.async` がエクスポートする固定アリティの
+`join3`、`join4`、`join5` 関数とは異なります）。
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -521,5 +537,5 @@ type  = x | X | o | b | e | E | f | F | ?
 - **[非同期と並行処理](/ja/docs/language/async-concurrency)** — `select`、
   `nursery`、`spawn`、および `core.async`。
 - **[タグ付きリテラル](/ja/docs/language/tagged-literals)** — `f"..."` および
-  コンパイル時検証付きリテラル（`json#"..."`、`sql#"..."`、`rx#"..."`）。
+  タグ付きリテラル（`json#"..."`、`sql#"..."`、`rx#"..."`）。
 - **[文法（EBNF）](/ja/docs/reference/grammar-ebnf)** — 完全な構文仕様。

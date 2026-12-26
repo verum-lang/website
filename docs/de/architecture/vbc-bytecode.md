@@ -4,7 +4,7 @@ title: VBC-Bytecode
 description: "Verum-Dokumentation: VBC-Bytecode."
 locale: "de"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "de2d03953c8d203d"
+canonicalSha256: "498264f38f3256c3"
 slug: "/de/docs/architecture/vbc-bytecode"
 ---
 
@@ -191,8 +191,8 @@ Zero-Copy-Deserialisierung.
 
 ### Archivkompatibilität und Feldsichtbarkeit {#archive-compatibility-and-field-visibility}
 
-Das aktuelle binäre VBC-Modulformat ist **`2.148`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 148` in `crates/verum_vbc/src/format.rs`). Der äußere
+Das aktuelle binäre VBC-Modulformat ist **`2.155`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 155` in `crates/verum_vbc/src/format.rs`). Der äußere
 `.vbca`-Archivcontainer trägt seine eigene Version, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` in
 `crates/verum_vbc/src/archive.rs`), die komprimierte gemeinsame
@@ -247,7 +247,7 @@ prüft, ob ein Argument den deklarierten Aufrufvertrag erfüllt; sie ersetzt
 nicht die Identität dieses Arguments durch die Signatur. VBC bewahrt diese
 Unterscheidung in beibehaltenen Funktions-, Typ- und
 Implementierungsdeklarationen (eingeführt in VBC 2.64 und fortgeführt in
-2.148). Ältere Träger, die diese Unterscheidung nicht herstellen können,
+2.155). Ältere Träger, die diese Unterscheidung nicht herstellen können,
 werden abgelehnt; unabhängige, eindeutige Deklarationen benötigen diese
 neuere Quelldarstellung nicht.
 

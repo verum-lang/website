@@ -5,7 +5,7 @@ description: "ATS-V 的语料库（corpus）侧：CorpusInvariant 变体、@arch
 slug: "/zh/docs/architecture-types/primitives/corpus"
 locale: "zh"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "2a1e3004ccda16be"
+canonicalSha256: "6b2ae6f8d740b01d"
 ---
 
 # Corpus——跨 cog 原语 {#corpus-cross-cog-primitives}
@@ -116,7 +116,7 @@ public fn corpus_report_is_load_bearing(r: CorpusReport) -> Bool {
 module my_app.root;
 ```
 
-向 `@arch_corpus(...)` 传入未识别的字段名会产生 `ArchParseError::UnknownField`。省略 `invariants` 时，默认适用完整的规范四项不变量名册。
+向 `@arch_corpus(...)` 传入未识别的字段名会产生 `ArchParseError.UnknownField`。省略 `invariants` 时，默认适用完整的规范四项不变量名册。
 
 ## 5. 传递同级遍历器（AP-019 / AP-024） {#5-transitive-peer-walker-ap-019-ap-024}
 

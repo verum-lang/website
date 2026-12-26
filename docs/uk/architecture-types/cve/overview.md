@@ -5,7 +5,7 @@ description: "Універсальна рамка коректності, яку
 slug: "/uk/docs/architecture-types/cve"
 locale: "uk"
 canonicalId: "architecture-types/cve/overview"
-canonicalSha256: "17b08082fb368598"
+canonicalSha256: "f0e7b5a4d877ad8f"
 ---
 
 # CVE — Конструктивність / Верифіковність / Виконуваність {#cve-constructive-verifiable-executable}
@@ -325,7 +325,7 @@ CVE не поглинає ці субстрати; вона стверджує �
 | **`TraditionTransmitting`** | Ідентичність артефакту полягає в багатопоколіннєвому відтворенні. | CVE фіксує артикульовані інваріанти лінії передачі. |
 
 Перелічуваний тип `CognitiveSubstrate` на боці Verum
-(`core/architecture/types.vr::CognitiveSubstrate`) надає всі чотири
+(`core.architecture.types.CognitiveSubstrate`) надає всі чотири
 варіанти. У суворому режимі для `[T]`-когів пропуск явної
 декларації субстрату спричиняє
 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038):
@@ -420,7 +420,7 @@ CHL — епонім, **не** єдине валідне заякорення. C
 галузі) та **заякорено-формальна CVE** (після). Ког зі статусом
 `[T]` Теорема під не-CHL-основою (`CustomFoundation`) без
 задекларованого `FormalAnchoring`
-(`core/architecture/types.vr::FormalAnchoring`) спричиняє
+(`core.architecture.types.FormalAnchoring`) спричиняє
 [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
 (`Error` у суворому режимі, інакше `Warning`; предикат
 `check_anchoring_overextension` у

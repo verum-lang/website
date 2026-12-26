@@ -5,7 +5,7 @@ description: "Cómo se exponen los conceptos metodológicos de ATS-V como `publi
 slug: "/es/docs/architecture-types/operationalisation"
 locale: "es"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # Operacionalización — auxiliares de datos puros y anclajes de solidez {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -104,7 +104,7 @@ prueba de anclaje cruzado compara ambos lados.
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | Etiqueta de auditoría estable. |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | Orden parcial cronológico; `false` para pares incomparables. |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | Verdadero si y solo si `d.chosen` es `Some(_)`. |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | Verdadero si y solo si `d.chosen` es `Maybe.Some(_)`. |
 | `observer_tag(o)`                  | `Observer → Text`                | Etiqueta de auditoría estable. |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | La lista canónica de 5 observadores (`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`). |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | Etiqueta de auditoría estable. |
@@ -161,6 +161,13 @@ prueba de anclaje cruzado compara ambos lados.
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | Etiqueta de auditoría estable. |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | Los 13 nombres de campos base anclados de `@arch_module(...)`. |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | Anclaje: el tamaño de la lista base es exactamente 13. |
+
+`core.architecture.parse.ArchParseError` expone las 5 variantes de error
+canónicas de Verum (`UnknownField`, `InvalidValue`, `MissingRequired`,
+`UnknownVariant`, `NotAnArchModuleAttribute`) e implementa `Display`, `Debug`,
+`PartialEq` y `Eq` (mientras que `verum_kernel::arch_parse::ArchParseError`
+añade una sexta variante exclusiva del núcleo, `DuplicateDeclaration`, para
+declaraciones o campos repetidos).
 
 Además de los 13 nombres de campos base anclados (`exposes`,
 `requires`, `preserves`, `consumes`, `at_tier`, `foundation`,
@@ -289,7 +296,7 @@ esto:
   análisis de casos finito.
 - `tier_compatible_with` tiene esencialmente la misma forma con un
   recorrido interno acotado de `tier_list_contains`.
-- `cve_closure_degree` cuenta discriminantes `Some` en un registro de
+- `cve_closure_degree` cuenta discriminantes `Maybe.Some` en un registro de
   tres campos.
 - `time_point_precedes` hace `match` sobre el par — los futuros
   ramificados son explícitamente incomparables.
@@ -442,6 +449,6 @@ denominan `Check` (no `TierCheck`) al nivel de ejecución de solo
 comprobación de tipos. El analizador sintáctico del núcleo
 `verum_kernel::arch_parse::parse_tier` acepta `Tier.Check` en
 `@arch_module(at_tier: Tier.Check)` y rechaza `Tier.TierCheck` con
-`UnknownVariant { kind: "Tier", value: "TierCheck" }`. La prueba de
+`ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }`. La prueba de
 alineación entre lados `pin_tier_variants_aligned` exige que ambos
 lados conserven el identificador `Check`.

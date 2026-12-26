@@ -4,7 +4,7 @@ title: 主动模式
 description: F# 风格的用户自定义模式 —— 全模式、偏模式与参数化模式。
 locale: "zh"
 canonicalId: "language/active-patterns"
-canonicalSha256: "338e160592facad1"
+canonicalSha256: "272b4e3851b09d28"
 slug: "/zh/docs/language/active-patterns"
 ---
 
@@ -109,7 +109,7 @@ match temperature {
 返回 `Maybe<T>` 的模式是**偏模式**：匹配成功时，它会产出一个 `T`，供 `match` 分支进行绑定：
 
 ```verum
-pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int();
+pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int().ok();
 
 match input {
     ParseInt()(n) => print(f"parsed {n}"),
@@ -122,13 +122,18 @@ match input {
 参数化的偏模式同理：
 
 ```verum
+mount core.text.regex.Regex;
+
 pattern RegexMatch(re: Text)(s: &Text) -> Maybe<List<Text>> =
-    Regex.new(re).captures(s).map(|caps| caps.groups());
+    match Regex.new(re) {
+        Result.Ok(compiled) => compiled.captures(s.clone()),
+        Result.Err(_) => Maybe.None,
+    };
 
 fn describe(email: &Text) {
     match email {
         RegexMatch("^([^@]+)@([^@]+)$")(groups) =>
-            print(f"user = {groups[0]}, domain = {groups[1]}"),
+            print(f"user = {groups[1]}, domain = {groups[2]}"),
         _ => print("invalid email"),
     }
 }
@@ -139,7 +144,7 @@ fn describe(email: &Text) {
 ```verum
 pattern HeadTail<T>(xs: &List<T>) -> Maybe<(T, List<T>)> =
     if xs.is_empty() { Maybe.None }
-    else { Maybe.Some((xs[0], xs.slice_from(1))) };
+    else { Maybe.Some((xs[0], xs.slice(1, xs.len()))) };
 
 match items {
     HeadTail()((h, t)) => process(h, t),
@@ -155,7 +160,7 @@ match items {
 let [Positive() & Even() & first, ..] = numbers
     else { fallback() };
 
-for (InRange(0, 255)(byte), offset) in stream.enumerate() {
+for (InRange(0, 255)() & byte, offset) in stream.enumerate() {
     write_at(offset, byte);
 }
 
@@ -188,17 +193,14 @@ match n {
 
 ## 可见性 {#visibility}
 
-`public pattern` 会像其他项一样被导出。私有模式仅在当前模块内可见。模式可以在 `implement` 块中定义，并继承实现者的泛型参数。
+`public pattern` 会像其他顶层项一样被导出。私有模式仅在当前模块内可见。主动模式始终是顶层声明——`implement` 块允许函数、关联类型、常量和证明子句，而不允许 `pattern` 项——因此作用域限定于泛型类型的模式需要自行声明其类型参数：
 
 ```verum
-// 模式是顶层项：语法中的 `impl_item` 允许
-// `fn`、类型别名、const 与证明子句——不允许 `pattern`——因此
-// 作用域限定于某类型的模式需要自行携带类型参数。
 public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
-    forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1];
 
 match numbers {
-    List.Sorted() => "already sorted",
+    Sorted() => "already sorted",
     _ => "needs sort",
 }
 ```
@@ -235,13 +237,13 @@ match n {
 
 ## 声明速查表 {#declaration-cheatsheet}
 
-| 形态                                 | 声明                                                      | 匹配点用法               |
-|--------------------------------------|-----------------------------------------------------------|--------------------------|
-| 全模式，无参数                       | `pattern Even(n) -> Bool = n%2==0;`                       | `Even()`                 |
-| 全模式，带参数                       | `pattern InRange(lo, hi)(n) -> Bool = lo<=n<=hi;`          | `InRange(0, 100)()`      |
-| 偏模式，无参数                       | `pattern Parse(s) -> Maybe<Int> = s.parse_int();`          | `Parse()(n)`             |
-| 偏模式，带参数                       | `pattern Match(re)(s) -> Maybe<Text> = re.find(s);`        | `Match(rx#"...")(g)`     |
-| 泛型偏模式                           | `pattern First<T>(xs) -> Maybe<T> = xs.first();`           | `First()(h)`             |
+| 形态                                 | 声明                                                                      | 匹配点用法           |
+|--------------------------------------|---------------------------------------------------------------------------|----------------------|
+| 全模式，无参数                       | `pattern Even(n: Int) -> Bool = n % 2 == 0;`                              | `Even()`             |
+| 全模式，带参数                       | `pattern InRange(lo: Int, hi: Int)(n: Int) -> Bool = lo <= n && n <= hi;` | `InRange(0, 100)()`  |
+| 偏模式，无参数                       | `pattern Parse(s: &Text) -> Maybe<Int> = s.parse_int().ok();`             | `Parse()(n)`         |
+| 偏模式，带参数                       | `pattern Match(re: Regex)(s: &Text) -> Maybe<Text> = re.find(s.clone());` | `Match(rx#"...")(g)` |
+| 泛型偏模式                           | `pattern First<T>(xs: &List<T>) -> Maybe<T> = xs.first();`                | `First()(h)`         |
 
 ## 语法 {#grammar}
 

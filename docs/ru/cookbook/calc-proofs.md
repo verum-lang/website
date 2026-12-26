@@ -1,9 +1,9 @@
 ---
-title: Написание небольшого доказательства с помощью `calc`
+title: Написание небольшого доказательства с помощью calc
 description: Доказательства через цепочки равенств, которые читаются как алгебра — шаг за шагом.
 locale: "ru"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/ru/docs/cookbook/calc-proofs"
 ---
 

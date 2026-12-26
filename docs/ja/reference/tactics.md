@@ -4,7 +4,7 @@ title: タクティックカタログ
 description: すべての組み込みタクティック — シグネチャ、セマンティクス、使い分けの指針。
 locale: "ja"
 canonicalId: "reference/tactics"
-canonicalSha256: "b5b69a0a81abae35"
+canonicalSha256: "5fca2f0e95bb888b"
 slug: "/ja/docs/reference/tactics"
 ---
 
@@ -63,8 +63,7 @@ theorem h(p: Bool) requires p ensures p { proof by assumption }
 
 ```verum
 theorem ex_falso(p: Bool)
-    given h: p
-    given nh: !p
+    requires p, !p
     ensures forall x: Int. x == x
 {
     proof by contradiction
@@ -98,9 +97,9 @@ proof {
 厳密な証明項を直接与えます。呼び出し側が証拠項（ウィットネス）をすでに持っている場合に使用します。
 
 ```verum
-theorem refl<T>(x: T): Path<T>(x, x)
+theorem refl_eq<T>(x: T): HottPath<T>(x, x)
 {
-    proof by exact(path_refl(x))
+    proof by exact(refl(x))
 }
 ```
 
@@ -119,7 +118,7 @@ proof {
 
 ### `simp` {#simp}
 
-書き換えに基づく簡約器です。厳選された補題集合（*simp 補題*）とユーザーがマークした書き換え規則（`@simp`）を、不動点に達するまで適用します。
+書き換えに基づく簡約器です。組み込みの簡約補題集合とスコープ内の等式を、不動点に達するまで適用します。
 
 ```text
 proof by simp
@@ -127,7 +126,7 @@ proof by simp
 
 `simp` は代数的な恒等式、自明なコンテナ操作、標準ライブラリの補題に対して最初に試すべきタクティックです。
 
-パラメータ付き形式では、`simp(on = [lemma1, lemma2])` で使用する補題集合を制限し、`simp(off = [lemma3])` でデフォルト集合から特定の補題を除外します。タクティックバックエンドは、特定の仮定の変換を検証できるようになるまで `simp at hypothesis` を拒否します。要求された操作の代わりに定義展開やゴール簡約を代用することはありません。
+Verum には名前付き引数呼び出しの構文がありません。簡約に追加の補題を渡すには `simp_with([lemma1, lemma2])` を使用してください。タクティックバックエンドは、特定の仮定の変換を検証できるようになるまで `simp at hypothesis` を拒否します。要求された操作の代わりに定義展開やゴール簡約を代用することはありません。
 
 ### `unfold(name)` {#unfold-name}
 
@@ -143,11 +142,12 @@ proof {
 
 ### `rewrite(eq)` {#rewrite-eq}
 
-与えられた等式によってゴールを左から右へ書き換えます。右から左への書き換えは `rewrite(eq, ltr = false)` と書きます。
+与えられた等式によってゴールを左から右へ書き換えます（`rewrite` またはその短縮エイリアス `rw`）。右から左（逆方向）への書き換えには、等式項の前に `<` を置きます（`rewrite < eq`）。証明バックエンドでサポートされている場合は、任意の `at hyp` 句で仮定を対象にできます。
 
 ```text
 proof {
     rewrite add_comm(a, b);    // `a + b` を `b + a` に置換
+    rewrite < add_zero(a);     // 逆方向
     simp
 }
 ```
@@ -162,7 +162,7 @@ proof {
 
 ```text
 ensures 2 * (a + b) == 2 * a + 2 * b
-ensures forall i in 0..n. 0 <= i < n
+ensures forall i in 0..n. 0 <= i && i < n
 ```
 
 非線形なゴールは解き**ません**（`a * b == b * a` は失敗する場合があり、`a * a >= 0` は失敗します）。それらには `ring` を使用してください。
@@ -181,8 +181,8 @@ proof by ring          // (a + b)² = a² + 2ab + b² などに対して
 
 ```verum
 theorem div_dist(a: Float, b: Float, c: Float)
-    given h: c != 0.0
-    ensures (a + b) / c == a/c + b/c
+    requires c != 0.0
+    ensures (a + b) / c == a / c + b / c
 {
     proof by field
 }
@@ -251,13 +251,13 @@ proof by smt
 
 ### `cubical` {#cubical}
 
-キュービカル型理論における `transport`、`hcomp`、およびコヒーレンス法則を用いたキュービカル推論によって等式を解きます。パス `Path<T>(a, b)` を含む証明に必要です。
+キュービカル型理論における `transport`、`hcomp`、およびコヒーレンス法則を用いたキュービカル推論によって等式を解きます。パス `HottPath<T>(a, b)` を含む証明に必要です。
 
 [verification/cubical-hott](/ja/docs/verification/cubical-hott) を参照してください。
 
 ```verum
-theorem loop_equiv<T>(p: Path<T>(a, b))
-    ensures transport(p, transport(p.inv(), x)) == x
+theorem transport_roundtrip<A, B>(p: HottPath<Type>(A, B), x: A)
+    ensures transport(sym_type(p), transport(p, x)) == x
 {
     proof by cubical
 }
@@ -270,7 +270,7 @@ theorem loop_equiv<T>(p: Path<T>(a, b))
 可換図式および圏論的恒等式を簡約します。`id ; f = f`、`f ; (g ; h) = (f ; g) ; h`、関手則、モナド則、随伴則を認識します。
 
 ```verum
-theorem unit_law<F: Monad>(m: F<T>)
+theorem unit_law<F<_>: Monad, T>(m: F<T>)
     ensures m.bind(F.pure) == m
 {
     proof by category_simp
@@ -432,13 +432,9 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` はコンパイラが認識するメタ関数ではない"}
+:::warning{title="`@llm_oracle` は登録されたメタ関数ではない"}
 
-この名前はコンパイラ内のどこにも宣言されていないため、上のブロックにある呼び出しは次の警告を引き起こします。
-
-    warning<E0410>: unknown meta-function `@llm_oracle`
-
-そしてその式は `Unit` 型を取るため `Giry<Prop>` と単一化できず、例は型検査の段階で停止します。標準ライブラリも `core/math/tactics.vr` 内でこれを呼び出していますが、デフォルトで無効になっている `@cfg(feature = "llm_oracle")` ゲートの背後に置かれています。このブロックはオラクルタクティックの意図された構造として読んでください。以下のパラメータカインド表は影響を受けません。
+`@llm_oracle` は `verum_ast::meta_fn::REGISTRY` に登録されていません。通常の式位置では、未知の `@name(...)` の呼び出しは `error<E0410>: unknown meta-function` で拒否されます。（`TacticProp` を使用する `core/math/tactics.vr` などの）`tactic` 本体の内部では、本体は型検査なしでパースされます。上のブロックはオラクルタクティックの意図された構造として読んでください。以下のパラメータカインド表は影響を受けません。
 :::
 
 | パラメータカインド | 意味                                                        |
@@ -497,9 +493,9 @@ tactic_stmt =
 | 多項式恒等式                                | `ring`          | `field`, `smt`                      |
 | 符号付き整数帰納法                          | `induction`     | 生成された各証明義務に対して `auto` |
 | 1 回限りの場合分け                          | `cases`         | `blast`                             |
-| 既知の補題による書き換え                    | `rewrite`       | `simp(on = [...])`                  |
+| 既知の補題による書き換え                    | `rewrite`       | `simp_with([...])`                  |
 | 名前付き定義の展開                          | `unfold`        | `simp`                              |
-| 不明 — 一般の SMT 理論                      | `smt`           | `auto(depth = 12)`                  |
+| 不明 — 一般の SMT 理論                      | `smt`           | `auto`                              |
 | キュービカルパス / HoTT                     | `cubical`       | —                                   |
 | 圏 / 関手 / モナド則                        | `category_simp` | `category_law`                      |
 | 「証拠項（ウィットネス）を持っている」      | `exact`         | `apply`                             |

@@ -6,7 +6,7 @@ status: partial
 status_detail: "constant_time verfügt über partielle Interpreter- und native Abdeckung in core-tests/security/util/constant_time; zeroize bleibt in core-tests/security/util/zeroize unverifiziert (wobei die Beibehaltung von flüchtigem memset auf Codegen-Ebene abgesichert ist)."
 locale: "de"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "c99480fe7cb30cf5"
+canonicalSha256: "e0a709fbb5c2b4ad"
 slug: "/de/docs/stdlib/subtle"
 ---
 
@@ -19,8 +19,9 @@ Primitive in `core.subtle` werden dadurch spezifiziert, was während der
 Berechnung **nicht** geschehen darf — weshalb naive Umschreibungen Unit-Tests
 bestehen, während sie in der Produktion Geheimnisse preisgeben.
 
-- `core.subtle.constant_time` — Byte-Slice-Gleichheit und Drei-Wege-Vergleich,
-  aufgebaut mit verzweigungsfreiem Bit-Masking statt kurzschließendem `==`.
+- `core.subtle.constant_time` — Byte-Slice-Gleichheit, UTF-8-`Text`-Gleichheit
+  und Drei-Wege-Byte-Slice-Vergleich, aufgebaut mit verzweigungsfreiem
+  Bit-Masking statt kurzschließendem `==`.
 - `core.subtle.zeroize` — flüchtige Speicherlöschungen (`secure_zero`,
   `secure_zero_text`, `secure_zero_bytes`), die Dead-Store-Elimination über
   Optimierungsstufen hinweg überleben.
@@ -33,6 +34,7 @@ wird.
 | Bedarf | Naive Alternative, die scheitert | Stattdessen verwenden |
 |---|---|---|
 | Geheimes Tag oder geheimen Schlüssel mit nicht vertrauenswürdigen Bytes vergleichen | `==` (bricht beim ersten abweichenden Byte ab) | [`constant_time_eq`](#constant-time-equality) |
+| Geheime UTF-8-Zeichenketten vergleichen (Hex-Digests, Bearer-Tokens, Base64-MACs) | `==` auf `Text` (bricht beim ersten abweichenden Byte ab) | [`constant_time_eq_text`](#constant-time-equality) |
 | Big-Integer- oder geheime Byte-Arrays fester Länge vergleichen | Lexikographische `<`- / `==`-Schleife | [`constant_time_compare`](#constant-time-equality) |
 | Geheime Bytes oder `Text` vor dem Drop löschen | Einfache Zuweisung oder nicht-flüchtiges `memset` (durch DSE entfernt) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
@@ -56,6 +58,10 @@ geheimnisindizierte Speicherzugriffe auf Verum-Quellebene:
   jedes Byte unter Akkumulation von
   `diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32))` und prüft nach der
   Schleife einmalig `diff == 0`.
+- `constant_time_eq_text(a, b)` delegiert direkt an
+  `constant_time_eq(a.as_bytes(), b.as_bytes())` über die zugrunde liegenden
+  UTF-8-Byte-Slices, sodass Vergleiche geheimer Zeichenketten denselben
+  verzweigungsfreien Akkumulator nutzen.
 - `constant_time_compare(a, b)` iteriert über jedes Byte gleich langer Slices
   und verwendet die verzweigungsfreie Nullmaske
   `let nonzero_mask = (diff | (0 - diff)) >> 63; let zero_mask = !nonzero_mask; diff = diff | (d & zero_mask);`,
@@ -68,11 +74,15 @@ geheimnisindizierte Speicherzugriffe auf Verum-Quellebene:
 ```verum
 mount core.subtle.constant_time.{
     constant_time_eq,
+    constant_time_eq_text,
     constant_time_compare,
 };
 
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
+
+@verify(constant_time)
+public fn constant_time_eq_text(a: &Text, b: &Text) -> Bool;
 
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
@@ -81,11 +91,12 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | Funktion | Rückgabe | Verhalten bei ungleichen Längen |
 |---|---|---|
 | `constant_time_eq(a: &[Byte], b: &[Byte])` | `Bool` | Gibt sofort `false` zurück; die Länge wird als öffentlich behandelt |
+| `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Gibt sofort `false` zurück; die UTF-8-Byte-Länge wird als öffentlich behandelt |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Vergleicht Längen sofort (`-1`, wenn `a.len() < b.len()`, sonst `1`) |
 
 :::warning{title="Aktuelle Codegen-Grenze für `@verify(constant_time)`"}
-Beide Funktionen tragen im Quellcode `@verify(constant_time)`, um die Absicht
-zu dokumentieren, und verwenden reine Verum-Bitmasken-Algorithmen, die
+Alle drei Funktionen tragen im Quellcode `@verify(constant_time)`, um die
+Absicht zu dokumentieren, und verwenden reine Verum-Bitmasken-Algorithmen, die
 geheimnisabhängige Verzweigungen auf Quellebene vermeiden. **Eine automatische
 Compiler-/Codegen-Verifikation der laufzeitkonstanten Maschinenabsenkung wird
 derzeit noch nicht erzwungen**: LLVM-Optimierungspässe werden aktuell nicht
@@ -97,9 +108,11 @@ den erzeugten Ziel-Assembler für Ihre Plattform und Optimierungsstufe.
 
 ### Wann verwenden {#when-to-use}
 
-Verwenden Sie immer `constant_time_eq` statt `==` beim Vergleich von:
+Verwenden Sie immer `constant_time_eq` (für Byte-Slices) oder
+`constant_time_eq_text` (für UTF-8-`Text`-Werte) statt `==` beim Vergleich von:
 
-- HMAC-, Poly1305- oder BLAKE3-schlüsselbasierten Authentifizierungstags.
+- HMAC-, Poly1305- oder BLAKE3-schlüsselbasierten Authentifizierungstags (rohe
+  Bytes, Hex oder Base64).
 - Passwort-Hashes, Bearer-Tokens, API-Schlüsseln und Sitzungskennungen.
 - Zertifikats-Fingerabdrücken und Signatur-Byte-Komponenten.
 
@@ -110,11 +123,15 @@ eine gemeinsame feste Länge auf.
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
-mount core.subtle.constant_time.{constant_time_eq};
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
 
 fn verify_tag(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
     constant_time_eq(&expected, tag)
+}
+
+fn verify_bearer_token(expected: &Text, provided: &Text) -> Bool {
+    constant_time_eq_text(expected, provided)
 }
 ```
 
@@ -190,7 +207,7 @@ fn use_ephemeral_secret() {
 | Datei | Rolle |
 |---|---|
 | `core/subtle/mod.vr` | Dachmodul, das `constant_time` und `zeroize` exportiert |
-| `core/subtle/constant_time.vr` | `constant_time_eq` und `constant_time_compare` |
+| `core/subtle/constant_time.vr` | `constant_time_eq`, `constant_time_eq_text` und `constant_time_compare` |
 | `core/subtle/zeroize.vr` | `secure_zero`, `secure_zero_text` und `secure_zero_bytes` |
 
 ## Siehe auch {#see-also}

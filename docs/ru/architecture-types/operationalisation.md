@@ -5,7 +5,7 @@ description: "Как методологические концепции ATS-V �
 slug: "/ru/docs/architecture-types/operationalisation"
 locale: "ru"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # Операционализация — чистые вспомогательные функции над данными и фиксаторы корректности {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -105,7 +105,7 @@ ATS-V существует на трёх уровнях:
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | Стабильный тег аудита. |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | Хронологический частичный порядок; `false` для несравнимых пар. |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | Истинно т. и т. т., когда `d.chosen` имеет значение `Some(_)`. |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | Истинно т. и т. т., когда `d.chosen` имеет значение `Maybe.Some(_)`. |
 | `observer_tag(o)`                  | `Observer → Text`                | Стабильный тег аудита. |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | Канонический реестр из 5 наблюдателей (`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`). |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | Стабильный тег аудита. |
@@ -162,6 +162,13 @@ ATS-V существует на трёх уровнях:
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | Стабильный тег аудита. |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | 13 зафиксированных базовых имён полей `@arch_module(...)`. |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | Фиксатор: размер базового реестра равен ровно 13. |
+
+`core.architecture.parse.ArchParseError` предоставляет 5 канонических
+вариантов ошибок Verum (`UnknownField`, `InvalidValue`, `MissingRequired`,
+`UnknownVariant`, `NotAnArchModuleAttribute`) и реализует `Display`, `Debug`,
+`PartialEq` и `Eq` (тогда как `verum_kernel::arch_parse::ArchParseError`
+добавляет 6-й вариант уровня ядра `DuplicateDeclaration` для повторяющихся
+объявлений или полей).
 
 В дополнение к 13 зафиксированным базовым именам полей (`exposes`,
 `requires`, `preserves`, `consumes`, `at_tier`, `foundation`, `stratum`,
@@ -289,7 +296,7 @@ public fn agreement_status_disjoint_pin() -> Bool;        // Agree / Disagree р
   конечный разбор случаев.
 - `tier_compatible_with` имеет по сути ту же форму с ограниченным
   внутренним обходом `tier_list_contains`.
-- `cve_closure_degree` подсчитывает дискриминанты `Some` в записи с
+- `cve_closure_degree` подсчитывает дискриминанты `Maybe.Some` в записи с
   тремя полями.
 - `time_point_precedes` выполняет сопоставление по паре — ветвящиеся
   будущие состояния явно несравнимы.
@@ -441,6 +448,6 @@ module my_app.corpus_root;
 `TierCheck`). Парсер ядра `verum_kernel::arch_parse::parse_tier`
 принимает `Tier.Check` в `@arch_module(at_tier: Tier.Check)` и отклоняет
 `Tier.TierCheck` с ошибкой
-`UnknownVariant { kind: "Tier", value: "TierCheck" }`. Межсторонний тест
+`ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }`. Межсторонний тест
 выравнивания `pin_tier_variants_aligned` гарантирует, что обе стороны
 сохраняют идентификатор `Check`.

@@ -4,7 +4,7 @@ title: "構文"
 description: "Verum の字句構造および構文の全体像。"
 locale: "ja"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/ja/docs/language/syntax"
 ---
 
@@ -64,9 +64,9 @@ let   fn   is
 | **契約** | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some` |
 | **証明** | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **型** | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **値** | `true`, `false`, `null` |
+| **値** | `true`, `false` |
 
-完全な一覧は規範的であり、**[キーワード](/ja/docs/reference/keywords)** に記載されています。
+Verum には `null` キーワードやリテラルがありません。不在は `Maybe.None` で表します。完全な一覧は規範的であり、**[キーワード](/ja/docs/reference/keywords)** に記載されています。
 
 ### 識別子 {#identifiers}
 
@@ -176,11 +176,12 @@ format("escaped {{ and }}")        // ≡  f"escaped {{ and }}"
 `f"{31415.9:e}"` は `3.14159e4` ではなく `31415.9` を出力します — この指定子はパース後に破棄され拒否されないため、指数表記を要求するプログラムは診断メッセージなしに通常の 10 進表記の出力を受け取ることになります。`core/text/format.vr` には `LowerExp` および `UpperExp` プロトコルが存在しますが、書式指定子のローワリングはまだそれらへディスパッチしません。
 :::
 
-生の複数行文字列（`"""..."""`）はエスケープシーケンスを処理せず、文字列補間も行いません。本文中のリテラル `"""` は `""""` のように二重化してエスケープします。
+生の複数行文字列（`"""..."""`）はエスケープシーケンスを処理せず、文字列補間も行いません。埋め込まれた `"` や `""` にエスケープは不要です。3 つ以上の連続した `"` の並びでリテラルが閉じられ、閉じる `"""` を超える余分な引用符は末尾のリテラル引用符として保持されます：
 
 ```verum
-let r1 = """content with " inside""";        // 単一の引用符はエスケープ不要
-let r2 = """""value""""";                    // リテラル """ を """" として二重化
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value"（末尾 4 つの引用符 -> 1 つのリテラル " + """）
+let r3 = """""double-quoted""""";            // ""double-quoted""（末尾 5 つの引用符 -> 2 つのリテラル "" + """）
 ```
 
 文字列補間を伴う複数行文字列には、`f"""..."""`（`{expr}` スプライスと生のリテラル部分を持ちます）または `sql#"""..."""` のようなタグ付き複数行リテラル（`${expr}` 補間をサポートします）を使用してください。
@@ -193,7 +194,7 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-タグ付きリテラルはタグの文法によって**コンパイル時に検証**され、型付きの値（`JsonValue`、`SqlQuery`、`Regex`、`Url`、`DateTime`、`IpAddress` など）を生成します。完全なレジストリについては **[タグ付きリテラル](/ja/docs/language/tagged-literals)** を参照してください。
+タグ付きリテラルは、通常の `Text` ではなく公称型（`Json`、`SqlQuery`、`Regex`、`Uri`、`DateTime`、`IpAddr`、`ShellCommand`、…）を割り当てるドメインタグを持ちます。デフォルトの CLI パイプラインでは、`json#` と `sh#` に構文解析時の構造チェックが行われ、`sh#` は `ShellCommand` に直接ローワリングされます。`LiteralRegistry` による完全なコンパイル時コンテンツ解析は `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）で実行されます。完全なレジストリと現在の検証境界については **[タグ付きリテラル](/ja/docs/language/tagged-literals)** を参照してください。
 
 ### 文字リテラル {#character-literals}
 

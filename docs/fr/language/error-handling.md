@@ -4,7 +4,7 @@ title: "Gestion des erreurs"
 description: "Documentation de Verum : Gestion des erreurs."
 locale: "fr"
 canonicalId: "language/error-handling"
-canonicalSha256: "29c73e213663aea1"
+canonicalSha256: "319eef3518946566"
 slug: "/fr/docs/language/error-handling"
 ---
 
@@ -139,22 +139,35 @@ Il n'y a pas de cas `Err(DivByZero)` parce que `b` ne peut pas valoir zéro — 
 
 ## Supervision {#supervision}
 
-Pour les systèmes concurrents de longue durée, `Supervisor` redémarre les tâches défaillantes selon une politique :
+Pour les systèmes concurrents de longue durée, `SupervisorHandle` (implémentant le
+protocole `Supervisor` dans `core.runtime.supervisor`) supervise et redémarre les
+tâches enfants défaillantes selon une `SupervisionStrategy` :
 
 ```verum
-let sup = Supervisor.new(SupervisionStrategy.OneForOne);
-sup.spawn(ChildSpec {
-    name: "worker",
-    task: worker_loop(),
-    restart: RestartPolicy.Permanent,
-});
-sup.run().await;
+mount core.runtime.supervisor.{
+    ChildSpec,
+    SupervisorConfig,
+    SupervisorError,
+    SupervisorHandle,
+};
+
+async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
+    let sup = SupervisorHandle.new(SupervisorConfig.one_for_one("workers"));
+    sup.supervise(worker_loop, ChildSpec.permanent("worker")).await?;
+    Result.Ok(sup)
+}
 ```
 
-Politiques :
-- `OneForOne` — redémarre la tâche défaillante, laisse les tâches sœurs en cours d'exécution.
-- `OneForAll` — redémarre la tâche défaillante et toutes ses tâches sœurs.
-- `RestForOne` — redémarre la tâche défaillante et toutes celles démarrées après elle.
+`supervise` accepte une fabrique de futur (`fn() -> F`) afin que le superviseur
+puisse construire un nouveau futur à chaque redémarrage, associée à un
+`ChildSpec` configuré avec une `SupervisorRestartStrategy` (`Permanent`,
+`Transient` ou `Temporary`). Appelez `sup.shutdown().await` pour arrêter
+proprement le superviseur et tous les enfants supervisés.
+
+Stratégies de supervision (`SupervisionStrategy`) :
+- `OneForOne` — redémarre uniquement l'enfant défaillant, laisse les enfants frères en cours d'exécution.
+- `OneForAll` — redémarre l'enfant défaillant et tous ses frères.
+- `RestForOne` — redémarre l'enfant défaillant et tous les enfants démarrés après lui.
 
 ## Disjoncteurs {#circuit-breakers}
 
@@ -261,9 +274,8 @@ async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
         else               { breaker.record_failure(); }
 
         match outcome {
-            Result.Ok(_)                  => Logger.info(&f"sent {ev.id}"),
-            Result.Err(Error.CircuitOpen) => return Result.Err(Error.CircuitOpen),
-            Result.Err(e)                 => return Result.Err(Error.Exhausted),
+            Result.Ok(_)  => Logger.info(&f"sent {ev.id}"),
+            Result.Err(_) => return Result.Err(Error.Exhausted),
         }
     }
     Result.Ok(())

@@ -4,7 +4,7 @@ title: 能力类型
 description: "使用 `T with [Read, Write, ...]` 实现类型安全的能力衰减。"
 locale: "zh"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ed17863073773bb"
+canonicalSha256: "2579012bed96def0"
 slug: "/zh/docs/language/capability-types"
 ---
 
@@ -125,7 +125,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -153,28 +153,34 @@ fn page(req: Request) -> Response
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 `Mutation` 无法接受 `DatabaseReadOnly`——协议约束从根源上禁止了它。
 
-## 调用点能力断言 {#capability-assertion-at-call-sites}
+## 边界处的能力检查 {#capability-assertion-at-call-sites}
 
-对于跨边界 API（FFI、无类型上下文边界），**`assert_capability`** 内建宏会执行一次性的运行时检查并收窄类型：
+在普通的 Verum 代码内部，能力检查纯属静态行为——函数参数类型（`db: Database with [Read, Write]`）会在编译期强制执行能力衰减，无需任何运行时宏或类型转换。
+
+在无类型边界处（例如 FFI 句柄或外部描述符），可将边界封装在一个受检构造器中，先校验权限，再返回携带收窄后能力类型的 `Result`：
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // 若缺失则 panic
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-在正常的 Verum 代码中极少需要这个逃生舱口——静态子类型关系会自动将能力传递下去。
+一旦构造完成，静态子类型关系就会自动将该能力集合一路传递到每一个下游调用中。
 
 ## 与 `&T`、`&mut T` 及引用层级的关系 {#relationship-with-t-mut-t-and-tiers}
 

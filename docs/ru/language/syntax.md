@@ -4,7 +4,7 @@ title: "Синтаксис"
 description: "Полная лексическая и синтаксическая поверхность языка Verum."
 locale: "ru"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/ru/docs/language/syntax"
 ---
 
@@ -80,9 +80,9 @@ let   fn   is
 | **Контракты** | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some` |
 | **Доказательства** | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **Типы** | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **Значения** | `true`, `false`, `null` |
+| **Значения** | `true`, `false` |
 
-Полный перечень является нормативным и приведён на странице
+В Verum нет ключевого слова или литерала `null`; отсутствие значения представляется через `Maybe.None`. Полный перечень является нормативным и приведён на странице
 **[Ключевые слова](/ru/docs/reference/keywords)**.
 
 ### Идентификаторы {#identifiers}
@@ -216,12 +216,15 @@ format("escaped {{ and }}")        // ≡  f"escaped {{ and }}"
 :::
 
 Необработанные многострочные строки (`"""..."""`) не обрабатывают escape-последовательности
-и не выполняют интерполяцию; литеральная последовательность `"""` внутри тела
-экранируется удвоением до `""""`:
+и не выполняют интерполяцию. Вложенные `"` и `""` не требуют экранирования;
+серия из трёх и более подряд идущих `"` закрывает литерал, причём любые
+лишние кавычки сверх закрывающих `"""` сохраняются как буквальные
+завершающие кавычки:
 
 ```verum
-let r1 = """content with " inside""";        // одиночные кавычки не требуют экранирования
-let r2 = """""value""""";                    // литеральные """ удвоены до """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value" (4 закрывающие кавычки -> 1 буквальная " + """)
+let r3 = """""double-quoted""""";            // ""double-quoted"" (5 закрывающих кавычек -> 2 буквальные "" + """)
 ```
 
 Для многострочных строк с интерполяцией используйте `f"""..."""` (со вставками
@@ -236,9 +239,14 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-Тегированные литералы проходят **валидацию на этапе компиляции** по грамматике тега и
-порождают типизированные значения (`JsonValue`, `SqlQuery`, `Regex`, `Url`, `DateTime`,
-`IpAddress`…). Полный реестр см. в разделе
+Тегированные литералы несут тег предметной области, который назначает номинальный
+тип (`Json`, `SqlQuery`, `Regex`, `Uri`, `DateTime`, `IpAddr`,
+`ShellCommand`, …) вместо обычного `Text`. В стандартном конвейере CLI
+литералы `json#` и `sh#` проходят структурные проверки на этапе разбора, а
+`sh#` напрямую понижается в `ShellCommand`; полноценный разбор содержимого на
+этапе компиляции через `LiteralRegistry` выполняется в `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`). Полный реестр и текущие
+границы валидации см. в разделе
 **[Тегированные литералы](/ru/docs/language/tagged-literals)**.
 
 ### Символьные литералы {#character-literals}

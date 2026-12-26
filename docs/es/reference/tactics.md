@@ -4,7 +4,7 @@ title: Catálogo de tácticas
 description: "Cada táctica integrada — firmas, semántica y cuándo recurrir a cada una."
 locale: "es"
 canonicalId: "reference/tactics"
-canonicalSha256: "b5b69a0a81abae35"
+canonicalSha256: "5fca2f0e95bb888b"
 slug: "/es/docs/reference/tactics"
 ---
 
@@ -69,8 +69,7 @@ Cierra cualquier meta si las hipótesis incluyen una contradicción lógica
 
 ```verum
 theorem ex_falso(p: Bool)
-    given h: p
-    given nh: !p
+    requires p, !p
     ensures forall x: Int. x == x
 {
     proof by contradiction
@@ -105,9 +104,9 @@ implicación. Un movimiento inicial habitual.
 Proporciona el término de prueba exacto — se usa cuando el invocador tiene un testigo.
 
 ```verum
-theorem refl<T>(x: T): Path<T>(x, x)
+theorem refl_eq<T>(x: T): HottPath<T>(x, x)
 {
-    proof by exact(path_refl(x))
+    proof by exact(refl(x))
 }
 ```
 
@@ -133,8 +132,8 @@ proof {
 
 ### `simp` {#simp}
 
-Simplificador basado en reescritura. Aplica un conjunto curado de lemas — *lemas simp*
-— además de reescrituras marcadas por el usuario (`@simp`) hasta alcanzar un punto fijo.
+Simplificador basado en reescritura. Aplica el conjunto integrado de lemas de
+simplificación y las igualdades en alcance hasta alcanzar un punto fijo.
 
 ```text
 proof by simp
@@ -143,9 +142,9 @@ proof by simp
 `simp` es lo primero que conviene probar para identidades algebraicas, contenedores
 triviales y lemas de la biblioteca estándar.
 
-Forma parametrizada: `simp(on = [lemma1, lemma2])` restringe a un conjunto de
-lemas; `simp(off = [lemma3])` excluye lemas específicos del conjunto por
-defecto. El backend de tácticas rechaza `simp at hypothesis` hasta que pueda comprobar la
+Verum no tiene sintaxis de llamada con argumentos nombrados; para suministrar
+lemas adicionales a la simplificación, use `simp_with([lemma1, lemma2])`. El backend
+de tácticas rechaza `simp at hypothesis` hasta que pueda comprobar la
 transformación de esa hipótesis en particular; no sustituye el despliegue ni la
 simplificación de la meta por la operación solicitada.
 
@@ -164,12 +163,15 @@ proof {
 
 ### `rewrite(eq)` {#rewrite-eq}
 
-Reescribe la meta de izquierda a derecha mediante la igualdad dada. De derecha a izquierda
-es `rewrite(eq, ltr = false)`.
+Reescribe la meta de izquierda a derecha mediante la igualdad dada (`rewrite` o su
+alias corto `rw`). Para la reescritura de derecha a izquierda (inversa), coloque `<`
+antes del término de igualdad (`rewrite < eq`). Una cláusula opcional `at hyp` apunta
+a una hipótesis donde lo soporte el backend de pruebas:
 
 ```text
 proof {
     rewrite add_comm(a, b);    // reemplaza `a + b` por `b + a`
+    rewrite < add_zero(a);     // sentido inverso
     simp
 }
 ```
@@ -185,7 +187,7 @@ Resuelve:
 
 ```text
 ensures 2 * (a + b) == 2 * a + 2 * b
-ensures forall i in 0..n. 0 <= i < n
+ensures forall i in 0..n. 0 <= i && i < n
 ```
 
 **No** resuelve metas no lineales (`a * b == b * a` puede fallar,
@@ -207,8 +209,8 @@ hipótesis de que los denominadores son distintos de cero.
 
 ```verum
 theorem div_dist(a: Float, b: Float, c: Float)
-    given h: c != 0.0
-    ensures (a + b) / c == a/c + b/c
+    requires c != 0.0
+    ensures (a + b) / c == a / c + b / c
 {
     proof by field
 }
@@ -308,13 +310,13 @@ lo dirige.
 
 Resuelve igualdades mediante razonamiento cúbico: `transport`, `hcomp` y
 leyes de coherencia en la teoría de tipos cúbica. Requerida para pruebas que involucran
-caminos `Path<T>(a, b)`.
+caminos `HottPath<T>(a, b)`.
 
 Véase [verification/cubical-hott](/es/docs/verification/cubical-hott).
 
 ```verum
-theorem loop_equiv<T>(p: Path<T>(a, b))
-    ensures transport(p, transport(p.inv(), x)) == x
+theorem transport_roundtrip<A, B>(p: HottPath<Type>(A, B), x: A)
+    ensures transport(sym_type(p), transport(p, x)) == x
 {
     proof by cubical
 }
@@ -329,7 +331,7 @@ Simplifica diagramas conmutativos e identidades categóricas. Conoce
 y leyes de adjunciones.
 
 ```verum
-theorem unit_law<F: Monad>(m: F<T>)
+theorem unit_law<F<_>: Monad, T>(m: F<T>)
     ensures m.bind(F.pure) == m
 {
     proof by category_simp
@@ -514,18 +516,14 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` no es una meta-función que el compilador conozca"}
+:::warning{title="`@llm_oracle` no es una meta-función registrada"}
 
-El nombre no está declarado en ninguna parte del compilador, por lo que la llamada
-en el bloque anterior produce
-
-    warning<E0410>: unknown meta-function `@llm_oracle`
-
-y la expresión toma el tipo `Unit`, el cual no unificará con
-`Giry<Prop>` — de modo que el ejemplo se detiene en la verificación de tipos. La biblioteca
-estándar también la invoca, en `core/math/tactics.vr`, tras una guarda
-`@cfg(feature = "llm_oracle")` que está desactivada por defecto. Lea el bloque como la
-forma prevista de una táctica de oráculo; la tabla de tipos de parámetros siguiente no se ve afectada.
+`@llm_oracle` no está registrada en `verum_ast::meta_fn::REGISTRY`. En
+posición de expresión ordinaria, invocar una `@name(...)` desconocida se rechaza
+con `error<E0410>: unknown meta-function`. Dentro del cuerpo de una `tactic` (como
+`core/math/tactics.vr`, que utiliza `TacticProp`), el cuerpo se analiza sintácticamente
+sin verificación de tipos. Lea el bloque anterior como la forma prevista de una táctica
+de oráculo; la tabla de tipos de parámetros siguiente no se ve afectada.
 :::
 
 | Tipo de parámetro | Significado                                                 |
@@ -589,9 +587,9 @@ tactic_stmt =
 | Identidad polinomial                            | `ring`          | `field`, `smt`                      |
 | Inducción sobre enteros con signo               | `induction`     | `auto` en cada obligación generada  |
 | Análisis de casos de un solo paso               | `cases`         | `blast`                             |
-| Reescribir mediante un lema conocido            | `rewrite`       | `simp(on = [...])`                  |
+| Reescribir mediante un lema conocido            | `rewrite`       | `simp_with([...])`                 |
 | Expandir una definición nombrada                | `unfold`        | `simp`                              |
-| Desconocida — teoría SMT general                | `smt`           | `auto(depth = 12)`                  |
+| Desconocida — teoría SMT general                | `smt`           | `auto`                              |
 | Camino cúbico / HoTT                            | `cubical`       | —                                   |
 | Ley de categoría / funtor / mónada              | `category_simp` | `category_law`                      |
 | «Tengo un testigo»                              | `exact`         | `apply`                             |

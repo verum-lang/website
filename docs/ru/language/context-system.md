@@ -4,7 +4,7 @@ title: Система контекстов
 description: "Документация Verum: Система контекстов."
 locale: "ru"
 canonicalId: "language/context-system"
-canonicalSha256: "68a7821bd4325b8f"
+canonicalSha256: "c5aa409ab416952c"
 slug: "/ru/docs/language/context-system"
 ---
 
@@ -242,12 +242,16 @@ fn maybe_log(msg: &Text)
            Metrics if cfg.metrics_enabled]
 {
     Logger.info(msg);
-    if cfg.analytics_enabled { Analytics.track(msg); }
-    if cfg.metrics_enabled   { Metrics.increment("msgs"); }
+    @cfg(feature = "analytics_enabled") { Analytics.track(msg); }
+    @cfg(feature = "metrics_enabled")   { Metrics.increment("msgs"); }
 }
 ```
 
-`cfg.flag` — булево значение времени компиляции из опций возможностей в `Verum.toml`. Компиляция с флагом `--features analytics` включает условную возможность; без него контекст ни требуется, ни генерируется.
+Внутри `using [...]` запись `cfg.<flag>` является условием времени компиляции,
+опирающимся на секцию `[features]` в `Verum.toml`; внутри тел функций
+используйте `@cfg(feature = "...")` (см. [Атрибуты → Условная компиляция](/ru/docs/language/attributes#conditional-compilation-cfg)).
+Компиляция с флагом `--features analytics_enabled` включает условную возможность;
+без него контекст ни требуется, ни генерируется.
 
 Условием также может быть:
 
@@ -397,7 +401,7 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 Типичная точка входа верхнего уровня настраивает все контексты один раз. Этот пример — структурный набросок, а не самостоятельная программа: `ConsoleLogger`, `PrometheusMetrics`, `HttpServer`, `Request`/`Response` и `ok_response` предоставляются приложением — `core` поставляет `PgConfig`, `PgAdapter`, `LogLevel` и `SystemClock` (через `core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
-fn main() {
+async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
             Clock    = SystemClock.new(),
@@ -407,15 +411,16 @@ fn main() {
         let mut server = HttpServer.bind(&":8080").await?;
         server.serve(|req| handle(req)).await?;
     }
+    Result.Ok(())
 }
 
-async fn handle(req: Request) -> Response
+async fn handle(req: Request) -> Result<Response, AppError>
     using [Database, Logger, Clock, Metrics]
 {
     let now = Clock.now();
     Logger.info(&f"req {req.path} at {now}");
     Metrics.increment("requests.total");
-    ok_response(&Database.find_user(req.auth)?)
+    Result.Ok(ok_response(&Database.find_user(req.auth)?))
 }
 ```
 
@@ -445,7 +450,7 @@ async fn test_handler() {
             Clock    = FakeClock.at(epoch()),
             Metrics  = NullMetrics.new() {
         let req = Request.get("/users/42");
-        let resp = handle(req).await;
+        let resp = handle(req).await.unwrap();
         assert_eq(resp.status.code(), 200);
     }
 }
@@ -462,7 +467,10 @@ type NullMetrics is {};
 ```
 :::
 
-Никакого фреймворка для моков. Никакого DI-контейнера. Контексты — просто типы; `provide` — просто присваивание; компилятор делает остальное.
+Никакого фреймворка для моков. Никакого DI-контейнера. Контексты — это
+объявленные интерфейсы возможностей (а не обычные типы значений); `provide`
+привязывает конкретную реализацию к лексической области видимости, а компилятор
+проверяет всё остальное.
 
 Полная сборка приведена в [руководстве по HTTP-сервису](/ru/docs/tutorials/http-service).
 

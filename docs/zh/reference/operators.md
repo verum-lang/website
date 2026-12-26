@@ -4,7 +4,7 @@ title: 运算符
 description: 完整运算符表——优先级、结合性与可重载协议。
 locale: "zh"
 canonicalId: "reference/operators"
-canonicalSha256: "bebc81aaae2a6599"
+canonicalSha256: "401c915f3074a7ea"
 slug: "/zh/docs/reference/operators"
 ---
 
@@ -18,30 +18,34 @@ Verum 中的每一个运算符，按类别列出，附带优先级、结合性�
 
 | 优先级 | 运算符                                                           | 结合性 | 可重载协议                |
 |-------:|------------------------------------------------------------------|--------|---------------------------|
-| 1      | `.field`、`.method()`、`?.`、`[idx]`、`()`、`?`、`.await`       | 左结合 | —                         |
-| 2      | `-x`、`!x`、`~x`、`&x`、`&mut x`、`&checked x`、`&unsafe x`、`*x` | 前缀   | `Neg`、`Not`、`BitNot` / `Deref` |
-| 3      | `as`（类型转换）                                                 | 左结合 | `From`、`Into`            |
-| 4      | `**`（幂运算）                                                   | 右结合 | `Pow`                     |
+| 1      | `.field`、`.method()`、`?.`、`[idx]`、`()`、`?`、`.await`       | 左结合 | `Index`、`IndexMut`、`Fn` / `FnMut` / `FnOnce` |
+| 2      | `-x`、`!x`、`~x`、`&x`、`&mut x`、`&checked x`、`&checked mut x`、`&unsafe x`、`&unsafe mut x`、`*x` | 前缀 | `Neg`、`Not`、`Deref` |
+| 3      | `as`（类型转换）                                                 | 左结合 | —（编译器检查的转换）     |
+| 4      | `**`（幂运算）                                                   | 右结合 | —（内置数值运算）         |
 | 5      | `*`、`/`、`%`                                                    | 左结合 | `Mul`、`Div`、`Rem`       |
 | 6      | `+`、`-`                                                         | 左结合 | `Add`、`Sub`              |
 | 7      | `<<`、`>>`                                                       | 左结合 | `Shl`、`Shr`              |
 | 8      | `&`（按位与）                                                    | 左结合 | `BitAnd`                  |
 | 9      | `^`（按位异或）                                                  | 左结合 | `BitXor`                  |
 | 10     | `\|`（按位或）                                                   | 左结合 | `BitOr`                   |
-| 11     | `==`、`!=`、`<`、`<=`、`>`、`>=`、`in`、`is`                     | 左结合 | `Eq`、`Ord` / `PartialOrd`|
+| 11     | `==`、`!=`、`<`、`<=`、`>`、`>=`、`in`、`is` / `is not`          | 左结合 | `Eq` / `PartialEq`、`Ord` / `PartialOrd` |
 | 12     | `&&`（逻辑与）                                                   | 左结合 | 短路求值                  |
 | 13     | `\|\|`（逻辑或）                                                 | 左结合 | 短路求值                  |
-| 14     | `??`、`..`、`..=`、`->` / `implies`、`=>`、`<->` / `iff`         | 右结合 | —                         |
-| 15     | `=`、`+=`、`-=`、`*=`、`/=`、`%=`、`&=`、`\|=`、`^=`、`<<=`、`>>=` | 右结合 | `AddAssign`、`SubAssign`、…|
-| 16     | `\|>`（管道）                                                    | 左结合 | —                         |
+| 14     | `..`、`..=`（区间）                                              | 非结合 | —                         |
+| 15     | `??`（空值合并）                                                 | 右结合 | —                         |
+| 16     | `->` / `implies`、`=>`、`<->` / `iff`（蕴含 / 双条件）           | 右结合 | —                         |
+| 17     | `=`、`+=`、`-=`、`*=`、`/=`、`%=`、`&=`、`\|=`、`^=`、`<<=`、`>>=` | 右结合 | `AddAssign`、`SubAssign`、…|
+| 18     | `\|>`（管道）                                                    | 左结合 | —                         |
 
 **数字越小 = 结合越紧。** `a + b * c` 解析为 `a + (b * c)`，因为 `*`（5）的结合紧于 `+`（6）。
+
+**区间、空值合并与蕴含处于三个不同优先级**（14、15 和 16）：`..` / `..=` 紧于 `??`，`??` 紧于 `->` / `implies` / `=>` / `<->` / `iff`。`??` 与蕴含运算符均为右结合（`a ?? b ?? c` 分组为 `a ?? (b ?? c)`，`P implies Q implies R` 分组为 `P implies (Q implies R)`）。
 
 **三个按位运算符处于三个不同优先级，而非同一级**——`&` 紧于 `^`，`^` 紧于 `|`，与 C 语言一致。因此 `a | b & c` 表示 `a | (b & c)`，而 `diff | a ^ b` 会将 `a ^ b` 累积到 `diff` 中，而不是对 `diff | a` 执行异或。
 
 **比较运算符处于单个左结合优先级**，因此 `a == b < c` 分组为 `(a == b) < c`。链式比较会通过解析，随后被类型检查器拒绝（不能将 `Bool` 与数值进行比较）；请改写为 `a < b && b < c`。`is` 和 `in` 也位于这一优先级。
 
-**赋值运算符会吸收整个右侧表达式**：`x = a ?? b` 等价于 `x = (a ?? b)`。只有管道 `|>` 比赋值更松，因此 `x = a |> f` 会分组为 `(x = a) |> f`——如果你本意是将值传入管道，请加括号：`x = (a |> f)`。
+**赋值运算符会吸收整个右侧表达式**：`x = a ?? b` 等价于 `x = (a ?? b)`。只有管道 `|>`（第 18 级）比赋值更松，因此 `x = a |> f` 会分组为 `(x = a) |> f`——如果你本意是将值传入管道，请加括号：`x = (a |> f)`。
 
 **前缀运算符的结合紧于 `as`**：`-a as Int` 是 `(-a) as Int`，而 `-2 ** 2` 是 `(-2) ** 2`。
 
@@ -56,10 +60,8 @@ Verum 中的每一个运算符，按类别列出，附带优先级、结合性�
 | `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
 | `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
 | `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
-| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
 | `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
-| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
-| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `!a`、`~a`     | `Not`                    | `fn not(self) -> Self.Output`                         |
 | `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
 | `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
 | `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
@@ -69,7 +71,7 @@ Verum 中的每一个运算符，按类别列出，附带优先级、结合性�
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
 | （`*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` 依此类推） |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
-| `a < b`        | `Ord`, `PartialOrd`      | 通过 `cmp(&Self) -> Ordering`                         |
+| `a < b`        | `Ord`, `PartialOrd`      | `fn cmp(&self, other: &Self) -> Ordering` / `fn partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
@@ -97,6 +99,7 @@ Verum 中的每一个运算符，按类别列出，附带优先级、结合性�
 |-----------|---------------------------------------------------------|
 | `&&`      | 逻辑与，短路求值（若左侧为假则跳过右侧）。              |
 | `\|\|`    | 逻辑或，短路求值。                                      |
+| `**`      | 幂运算（内置数值运算；右结合）。                        |
 | `=`       | 赋值。                                                  |
 | `..`      | 半开区间（不含上界）。                                  |
 | `..=`     | 闭区间（含上界）。                                      |
@@ -128,7 +131,7 @@ Verum 中的每一个运算符，按类别列出，附带优先级、结合性�
 ## 一元引用运算符 {#unary-reference-operators}
 
 ```verum
-&x              // Tier 0 托管引用（CBGR（基于能力与代际的引用） 1.2–1.7 ns）
+&x              // Tier 0 托管引用（CBGR（基于能力与代际的引用）目标 < 15 ns）
 &checked x      // Tier 1 编译器证明安全（0 ns）
 &unsafe x       // Tier 2 程序员证明安全（0 ns），需要 `unsafe` 块
 &mut x          // 可变引用
@@ -162,7 +165,7 @@ if x is not None             { use(x); }             // 取反
 
 :::note{title="`is` 不接受守卫条件，且类型测试属于模式"}
 
-**模式后接守卫条件会导致解析错误。** 语言不支持 `is P if cond`；`matches!(x, P if cond)` 需改写为带守卫分支的 `match`。
+**模式后接守卫条件会导致解析错误。** 语言不支持 `is P if cond`；带守卫条件的模式测试必须改写为带守卫分支的 `match`。
 
     if v is Some2(n) if n > 0 { ... }
     error<E018>: Parse error: unexpected keyword `if`, expected `{`
@@ -180,16 +183,16 @@ if x is not None             { use(x); }             // 取反
 
 ## `as` 运算符 {#the-as-operator}
 
-`as` 执行**值转换**——而非原始内存重解释：
+`as` 在兼容的原语类型、数值类型、字符类型、布尔类型、指针类型、引用类型和协议对象类型之间执行**编译器检查的转换**：
 
 ```verum
-let n: Int = 3.7 as Int;        // 截断为 3（通过 Float.to_int）
-let s: Int = "42" as Int;       // 解析——若无法解析则在编译期报错
+let n: Int = 3.7 as Int;        // 向零截断为 3（伴随截断警告）
+let code: Int = 'A' as Int;     // Unicode 标量值（65）
 let p: &unsafe Byte = slice.as_ptr();
 let b: Byte = n as Byte;
 ```
 
-`as` 在实现了 `From`/`Into` 协议时分派给对应协议，对原生类型则分派给编译器内置转换。
+`as` **不会**分派给 `From` / `Into` 协议，也不能解析 `Text`（编写 `"42" as Int` 属于类型错误）。若要解析文本，请使用 `Text.parse_int()` 或 `FromStr.from_str`（例如 `"42".parse_int()` 或 `Int.from_str(&"42")`）。对于用户自定义类型转换，请调用 `From.from(...)`、`.into()`、`TryFrom.try_from(...)` 或 `.try_into()`。
 
 ## 管道 `|>` 与方法管道 `|> .method()` {#pipe-and-method-pipe-method}
 
@@ -234,7 +237,7 @@ let name = preferred ?? default ?? "anonymous";
 // preferred 和 default 为 Maybe<Text>；"anonymous" 为最终兜底值
 ```
 
-若 `a.is_some()` 为真，则 `a ?? b` 返回 `a.unwrap()`，否则返回 `b`。左结合链式求值。
+若 `a.is_some()` 为真，则 `a ?? b` 返回 `a.unwrap()`，否则返回 `b`。右结合链式求值（`a ?? b ?? c` 分组为 `a ?? (b ?? c)`）。
 
 ## 错误传播 `?` {#error-propagation}
 

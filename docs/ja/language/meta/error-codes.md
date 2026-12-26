@@ -4,13 +4,13 @@ title: メタ診断コード
 description: "メタシステムのエラーコード（`M0xx`–`M6xx`）、式位置のメタ関数エラー（`E0410`、`E0441`–`E0446`）、属性警告（`W0400`–`W0403`）、ステージ警告（`W1000`–`W1002`）、およびメタリンタの助言の完全リファレンス。"
 locale: "ja"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "534e82bf1741bd90"
+canonicalSha256: "a43a6c0e2b1c6031"
 slug: "/ja/docs/language/meta/error-codes"
 ---
 
 # メタサブシステム診断コード {#meta-subsystem-diagnostics}
 
-メタプログラミングサブシステムは、標準のコンパイラ診断パイプライン（`verum build`、`verum check`、LSP、および `--format json`）を通じて構造化された診断を出力します。
+メタプログラミングサブシステムは、標準のコンパイラ診断パイプライン（`verum build`、`verum check`、および LSP）を通じて構造化された診断を出力します。
 
 このページでは、以下によって出力されるすべてのコードを解説します：
 
@@ -31,7 +31,7 @@ slug: "/ja/docs/language/meta/error-codes"
 | `E0444` | メタ関数の引数がその `ArgKind`（`TextLiteral`、`Ident`、`Numeric`、`Float`、`Interval`）に違反しているか、値の位置でキュービカル型マーカーが使用されています。 |
 | `E0445` | プログラム自身の `@error("...")` 呼び出しによって発生したコンパイル時エラー。 |
 | `E0446` | アリティがゼロでないメタ関数が括弧なしで単独で指定されました（値として渡すことはできません。ラムダでラップしてください）。 |
-| `E0000` / `W0000` | コンパイル時コード（`@compile_error` / `@compile_warning`）によって直接発生した診断。 |
+| `E0000` / `W0000` | `meta fn` 内で `compile_error` / `compile_warning` 組み込み関数（`using [CompileDiag]`）を介して発生した診断。式位置では `@error("...")`（`E0445`）または `@warning("...")` を使用します。 |
 
 ## 宣言属性・導出・ステージ警告 {#declaration-attribute-derive-and-stage-warnings}
 
@@ -185,7 +185,7 @@ error[M402]: Hygiene violation for 'x': accidental capture of caller binding
    = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-`verum build` または `verum check` に `--format json` を渡すと、エディタツールや CI パイプラインに適した機械可読な JSON 診断オブジェクトが出力されます。
+`verum build` と `verum check` は診断を標準エラー出力に人間が読める形式でレンダリングします（どちらのコマンドも現在 `--format json` フラグは受け付けません）。機械可読な JSON 診断は、LSP 経由および `verum lint --format json`、`verum test --format json`、`verum bench --format json`、`verum audit --format json`、`verum verify --lsp-mode` のような JSON 出力をサポートするコマンドで利用できます。
 
 ## 関連項目 {#see-also}
 

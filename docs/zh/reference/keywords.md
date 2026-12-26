@@ -4,7 +4,7 @@ title: 关键字
 description: Verum 保留关键字、不可绑定关键字及上下文关键字的完整三层参考。
 locale: "zh"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/zh/docs/reference/keywords"
 ---
 
@@ -150,7 +150,7 @@ let is_ready = true;        // 合法
 | `ghost` | `theorem` 与 `lemma` 声明中的仅证明擦除契约子句前缀。 |
 | `some` | 存在类型前缀（`some I: Iterator<Item = Int>`）。 |
 | `dyn` | 动态协议对象类型前缀（`dyn Display`）。 |
-| `universe` | 泛型中的宇宙层级参数（`fn id<universe u, A: Type(u)>(x: A) -> A`）。 |
+| `universe` | 泛型中的宇宙层级参数（`fn retain_at<universe u>(value: Type(u)) -> Type(u)`）。 |
 | `Type` | 类型宇宙（`Type`、`Type(0)`、`Type(u)`）与种类注解（`F: Type -> Type`）。 |
 | `Prop` | 证明无关命题宇宙（`Prop : Type(1)`）。 |
 | `Level` | 宇宙层级种类注解（`u: Level`）。 |

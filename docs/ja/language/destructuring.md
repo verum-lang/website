@@ -4,7 +4,7 @@ title: 分解
 description: "`let`、代入、関数パラメータにおけるタプル、配列、レコード、およびネストしたパターンの分解。"
 locale: "ja"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/ja/docs/language/destructuring"
 ---
 
@@ -80,7 +80,7 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### バリアント {#variants}
 
-バリアントの分解は、レコード形式とタプル形式を組み合わせます。
+バリアントの分解は、レコード形式とタプル形式を組み合わせます。複数バリアントの直和型は**論駁可能（refutable）**であるため、裸の `let` は拒否されます — `let ... else`、`if let`、または `match` を使用してください。
 
 ```verum
 type Event is
@@ -88,10 +88,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // タプルバリアント
-let Event.Keypress { code, modifiers } = ev; // レコードバリアント
-let Event.Tick = ev;                         // ユニットバリアント
+let Event.Click(pos) = ev else { return; };  // 論駁可能なタプルバリアント
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+裸の `let` は、論駁不能な単一バリアントの型に対してのみ有効です。
 
 ## 分解代入 {#destructuring-assignment}
 
@@ -107,11 +113,13 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // 配列位置への代入
 ```
 
-レコードの分解代入は次のとおりです。
+レコードの分解代入は、パターンで指定された既存のミュータブル変数に再代入します。
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // timeout フィールドを更新
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // ローカル変数 `timeout` に再代入
+cfg.timeout = timeout;
 ```
 
 ### 分解を伴う複合代入 {#compound-assignment-with-destructuring}
@@ -131,7 +139,7 @@ let mut scores = [10, 20, 30];
 分解が失敗する可能性がある場合（論駁可能パターン / refutable pattern）には、`let else` を使って発散するフォールバックを強制します。
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -151,8 +159,8 @@ let [first, ..rest] = items else {
 `if`/`while` では、複数の論駁可能パターンを `&&` で連結できます。
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -164,7 +172,7 @@ if let Some(a) = ra
 `while let` も同様に動作します。
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -191,19 +199,22 @@ for (i, item) in items.enumerate() {
 
 ## 関数パラメータにおける分解 {#destructuring-in-function-parameters}
 
-パラメータのパターンには任意のパターンを指定できます。
+パラメータのパターンには、任意の**論駁不能（irrefutable）**パターン（タプル、レコード、固定長配列）を指定できます。
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// 拒否される — 複数バリアント直和型のバリアントは論駁可能:
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
-パラメータ上のパターンは**論駁不能（irrefutable）**でなければなりません。つまり、常にマッチする必要があります。パラメータ位置の論駁可能パターン（バリアントなど）はコンパイルエラーになります。論駁可能な形が必要な場合は、本体内で `match` を使用してください。
+パラメータ上のパターンは**論駁不能（irrefutable）**でなければなりません。つまり、常にマッチする必要があります。パラメータ位置の論駁可能パターン（複数バリアント直和型のバリアントなど）はコンパイルエラーになります。論駁可能な形が必要な場合は、本体内で `match` を使用してください。
 
 ## 残余と無視 {#rest-and-ignore}
 
@@ -237,13 +248,17 @@ let Shape {
 
 ## パターン上の属性 {#attributes-on-patterns}
 
-個々のパターン束縛には、最適化ヒントやドキュメントのために属性を付与できます。
+関数のパラメータパターンには、`@unused`、`@noescape`、`@no_alias` などのパラメータに有効な属性を付与できます。
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+`@must_use` や `@cold` のように関数または型を対象とする属性は、個々のパラメータ（`W0401`）や `let` 束縛（`let` 文では `let` とパターンの間に属性を記述できません）ではなく、関数または型の宣言に付与します。
 
 ## 文法 {#grammar}
 

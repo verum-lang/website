@@ -4,7 +4,7 @@ title: 線形型とアフィン型
 description: "型レベルで厳密に 1 回および最大 1 回のリソース消費を表し、実行時コストゼロでコンパイル時に強制します。"
 locale: "ja"
 canonicalId: "language/linearity"
-canonicalSha256: "822315a04c2d99d1"
+canonicalSha256: "e9465ba4cb3c9217"
 slug: "/ja/docs/language/linearity"
 ---
 
@@ -87,7 +87,7 @@ type_def        = visibility , 'type' , [ linearity_qualifier ] , identifier , [
                 , 'is' , type_definition_body ;
 ```
 
-`linear` と `affine` はどちらも**文脈依存**キーワードです — Verum の 3 つの予約語は引き続き `let`、`fn`、`is` です。どうしても必要なら `linear` という名前の変数を定義することもできます。
+Verum がコア語彙キーワードとして指定しているのは `let`、`fn`、`is` のみですが、`linear` と `affine` はいずれも字句解析器において予約トークンであり、変数束縛位置では拒否されます（`E071`）。
 
 ### 構文例 {#worked-syntax}
 
@@ -250,7 +250,7 @@ fn use_once<T>(f: fn(Linear) -> T) -> T { f(make()) }
 
 ## 線形性と非同期 {#linearity-and-async}
 
-線形パラメータを受け取る `async fn` は問題ありません — パラメータは `Future` ごとに最大 1 回消費されます。しかし、**線形フューチャを複数回 await すること**は型エラーになります。
+線形パラメータを受け取る `async fn` は、呼び出されたときにそのパラメータを 1 回消費します。線形データをキャプチャするタスクをスポーンすると、2 回以上 await したり複製したりできないタスクハンドルが生成されます。
 
 ```verum
 type linear AuthToken is { bytes: List<Byte> };
@@ -259,14 +259,14 @@ async fn fetch(tok: AuthToken) -> Response using [Net] {
     http_get_with(tok).await
 }
 
-fn bad(t: AuthToken) {
-    let fut = fetch(t);
-    let r1 = fut.await;
-    // let r2 = fut.await; // エラー: fut は線形であり、すでに await されている
+async fn bad(t: AuthToken) using [Net] {
+    let task = spawn fetch(t);
+    let r1 = task.await;
+    // let r2 = task.await; // エラー: task は線形データをキャプチャしており、すでに await されている
 }
 ```
 
-タスクが線形データをキャプチャするとき、`Future<T>` 自体が線形になります。
+線形データをキャプチャするタスクまたは `Future<T>` は線形性を継承し、1 回消費されなければなりません。
 
 ## パターン: 規範的な線形 API {#patterns-canonical-linear-apis}
 
@@ -298,10 +298,11 @@ implement Open {
 ### コンパイル時完全性を備えたビルダー {#builder-with-compile-time-completeness}
 
 ```verum
-type linear BuilderWithHost<S>    is { url: Text, host: Text };
-type linear BuilderWithAuth<S>    is { url: Text, host: Text, auth: Auth };
+type linear BuilderEmpty    is { url: Text };
+type linear BuilderWithHost is { url: Text, host: Text };
+type linear BuilderWithAuth is { url: Text, host: Text, auth: Auth };
 
-fn start() -> BuilderEmpty { ... }
+fn start(url: Text) -> BuilderEmpty { BuilderEmpty { url } }
 
 implement BuilderEmpty {
     fn host(self, h: Text) -> BuilderWithHost { ... }
@@ -324,10 +325,10 @@ type linear Receiver<T> is { ... };
 
 fn oneshot<T>() -> (Sender<T>, Receiver<T>) { ... }
 
-implement Sender<T> {
+implement<T> Sender<T> {
     fn send(self, value: T) { ... }  // Sender を消費、二度送信は不可
 }
-implement Receiver<T> {
+implement<T> Receiver<T> {
     async fn recv(self) -> T { ... }
 }
 ```
@@ -337,7 +338,7 @@ implement Receiver<T> {
 ```verum
 type linear Nonce is { bytes: [Byte; 12] };
 
-fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> [Byte] {
+fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> List<Byte> {
     // n は消費され、再利用は不可能
     ...
 }
@@ -363,8 +364,8 @@ type linear Buffer is { data: Heap<[Byte]>, len: Int }
 コンテキスト境界を通過する線形値も引き続き線形です。
 
 ```verum
-fn run<C>(action: fn(Tx) -> Result using C) -> Result
-    using [Database]
+fn run<T, E, using C>(action: fn(Tx) -> Result<T, E> using C) -> Result<T, E>
+    using [Database, C]
 {
     let tx = db_begin();
     action(tx)  // tx は action によって消費されるか、action がエラーになる

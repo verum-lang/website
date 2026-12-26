@@ -4,7 +4,7 @@ title: "Метафункції"
 description: "Повний реєстр функцій часу компіляції з префіксом `@` і примітивів компілятора в позиції виразу."
 locale: "uk"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "56ea6db9093a4dc1"
+canonicalSha256: "6b0aa8b669945964"
 slug: "/uk/docs/reference/meta-functions"
 ---
 
@@ -123,7 +123,7 @@ type Buffer is [Byte; @const(64 * 4)];
 
 ### `Glue` на порожній грані {#empty-face-glue}
 
-`@builtin_glue_empty(@builtin_i0, family, evidence, base)` будує значення типу `Glue<A>(@builtin_i0, family, evidence)`. Укажіть примітив `@builtin_i0` безпосередньо. Ім’я змінної `i0` не доводить, що грань порожня. Компілятор перевіряє `family: pure fn(I) -> Type`, `evidence: fn(i: I) -> Equiv<family(i), A>` і `base: A`. На порожній грані немає стінок, тому відображення еквівалентності не викликаються.
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` будує значення типу `Glue<A>(@builtin_i0, family, evidence)`. Укажіть примітив `@builtin_i0` безпосередньо. Ім’я змінної `i0` не доводить, що грань порожня. Компілятор перевіряє `family: pure fn(Interval) -> Type`, `evidence: fn(i: Interval) -> Equiv<family(i), A>` (де `core.math.hott.I` є псевдонімом стандартної бібліотеки для `Interval`) і `base: A`. На порожній грані немає стінок, тому відображення еквівалентності не викликаються.
 
 З одного графа можна видобути базове значення кілька разів. Тому `@builtin_glue_empty` відхиляє афінне значення або ексклюзивне запозичення як базу з помилкою `E405`.
 
@@ -447,7 +447,7 @@ let name = @type_name(Int);
   типів `T.size`, `T.alignment` і `T.id`.
 
 ```verum
-// Задумана форма рефлексії всередині meta fn (сьогодні використовуйте методи TypeInfo):
+// Задумана форма рефлексії всередині meta fn (із використанням методів TypeInfo):
 meta fn describe<T>() using [TypeInfo] {
     for field in TypeInfo.fields_of<T>() {
         print(f"  {field.name}: {field.type_name}");
@@ -498,8 +498,10 @@ meta fn describe<T>() using [TypeInfo] {
 ### Вбудовані функції штампування версії (`ProjectInfo`) {#version-stamping-builtins-projectinfo}
 
 Конвеєр заповнює метадані проєкту (версію з `Verum.toml`, ревізію git і
-часову мітку збірки) із детермінованими запасними значеннями для відтворюваних
-збірок (`--no-version-stamp` дає `""` для ревізії git і `0` для часу збірки):
+часову мітку збірки) у метаконтекст. Коли захоплення ревізії git або
+системного годинника недоступне (або не заповнене в метаконтексті),
+`project_git_revision()` повертає запасне значення `""`, а
+`project_build_time_ms()` повертає `0`:
 
 | Вбудована функція | Сигнатура | Запасне значення | Статус `@`-виразу |
 |---------|-----------|----------|-----------------|
@@ -509,8 +511,10 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## Повне зведення реєстру {#complete-registry-summary-all-66-rows-builtin}
 
-Кожен запис нижче точно відповідає `crates/verum_ast/src/meta_fn.rs::REGISTRY`.
-Рядки з позначкою **Не реалізовано** відхиляються з помилкою `E0442` під час виклику.
+Усі 68 зареєстрованих записів нижче точно відповідають
+`crates/verum_ast/src/meta_fn.rs::REGISTRY` (плюс відкритий простір імен
+`@builtin_*`). Рядки з позначкою **Не реалізовано** відхиляються з помилкою
+`E0442` під час виклику.
 
 | Метафункція | Арність | Види аргументів | Список граматики | Повертає | Статус |
 |---------------|-------|-----------|--------------|---------|--------|

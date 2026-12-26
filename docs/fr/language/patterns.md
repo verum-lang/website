@@ -4,7 +4,7 @@ title: "Motifs"
 description: "Documentation Verum : Motifs."
 locale: "fr"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/fr/docs/language/patterns"
 ---
 
@@ -251,8 +251,8 @@ match value {
 }
 ```
 
-`x is T` est un motif qui filtre les valeurs du type à la compilation `T` et
-affine le type de la liaison. Il existe aussi comme expression pour les
+`x is T` est un motif qui filtre les valeurs dont le type à l’exécution est `T`
+et affine le type de la liaison. Il existe aussi comme expression pour les
 prédicats booléens :
 
 ```verum
@@ -289,11 +289,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -364,11 +364,11 @@ le `match`.
 
 ### Vérification des gardes avec SMT {#guard-verification-with-smt}
 
-Activez explicitement la vérification SMT des gardes booléennes/arithmétiques
-avec `@verify(exhaustiveness)` :
+Activez la vérification formelle SMT des gardes booléennes et arithmétiques
+avec `@verify(formal)` lorsque la vérification SMT des gardes est activée :
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -428,13 +428,12 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### Paramètres de configuration {#configuration-knobs}
 
-Le vérificateur d’exhaustivité expose quatre surfaces de configuration ; chaque
-champ documenté sur chacune d’elles est respecté par le consommateur (aucune
-option inerte). Le contrat orienté utilisateur est « définissez le champ,
-observez la différence ». Le `ExhaustivenessConfig` principal et la variante à
-motifs dépendants partagent la même sémantique d’émission — basculer
-`warn_all_guarded` ou `max_witnesses` produit des effets observables identiques
-quel que soit le vérificateur vers lequel l’orchestrateur achemine.
+Le vérificateur d’exhaustivité expose quatre surfaces de configuration, dont
+chaque champ contrôle directement le comportement d’analyse. Le
+`ExhaustivenessConfig` principal et la variante à motifs dépendants partagent
+la même sémantique d’émission — basculer `warn_all_guarded` ou
+`max_witnesses` produit le même comportement observable avec l’un ou l’autre
+vérificateur.
 
 #### `ExhaustivenessConfig` (chemin principal) {#exhaustivenessconfig-main-path}
 
@@ -465,7 +464,7 @@ quel que soit le vérificateur vers lequel l’orchestrateur achemine.
 | `check_redundancy`        | `true`  | Active ou désactive la passe de redondance sur la matrice. |
 | `warn_all_guarded`        | `true`  | Émet le diagnostic W0603 `AllGuarded` lorsque chaque motif porte une garde. Exposé via `warn_all_guarded_enabled()`. |
 | `use_smt_for_guards`      | `false` | Exposé via `use_smt_for_guards_enabled()`. Les orchestrateurs en aval qui encapsulent le vérificateur avec un `SmtGuardVerifier` (de `verum_smt`) consultent ce champ pour décider s’il faut soumettre les motifs gardés à SMT avant de déclarer le `match` exhaustif. |
-| `track_index_refinements` | `true`  | Phase 4 (calculer les raffinements d’indices par motif). |
+| `track_index_refinements` | `true`  | Suit les raffinements d’indices par motif pour les scrutinees dépendants et indexés. |
 
 #### `SmtGuardConfig` (interface `verum_types`, implémentation `verum_smt`) {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

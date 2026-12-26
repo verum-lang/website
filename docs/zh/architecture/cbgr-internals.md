@@ -4,7 +4,7 @@ title: CBGR 内部实现
 description: "Verum 文档：CBGR 内部实现。"
 locale: "zh"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/zh/docs/architecture/cbgr-internals"
 ---
 
@@ -122,7 +122,7 @@ CBGR 校验热路径的目标是每次 Tier 0 解引用 **`< 15 ns` 的设计预
 
 1. 通过对 `epoch_and_caps` 执行 CAS 循环，原子地递增 16 位纪元（保留高 16 位能力掩码，并在 `0xFFFF` 发生 `UInt16` 溢出时触发 panic，而不是静默回绕并造成 ABA 别名问题）。
 2. 通过 CAS 将 `generation` 重置回 `GEN_INITIAL`。
-3. 通知全局纪元管理器（`core/mem/epoch.vr::notify_generation_wraparound`）。
+3. 通知全局纪元管理器（`core/mem/epoch.vr` 中的 `core.mem.epoch.notify_generation_wraparound`）。
 
 即使 32 位代际计数器再次达到相同的值，任何携带先前纪元的陈旧引用在下次解引用时仍会校验失败。
 

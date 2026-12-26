@@ -5,7 +5,7 @@ description: "Verum 应用于每一项命题的通用正确性框架：类型、
 slug: "/zh/docs/architecture-types/cve"
 locale: "zh"
 canonicalId: "architecture-types/cve/overview"
-canonicalSha256: "17b08082fb368598"
+canonicalSha256: "f0e7b5a4d877ad8f"
 ---
 
 # CVE — 可构造 / 可验证 / 可执行 {#cve-constructive-verifiable-executable}
@@ -160,7 +160,7 @@ CVE 运行在一种特定的认知模式之下 —— 即**分析-分解式（an
 | **`ActionCentric`** | 行动本身即为工件（工艺精通、表演学科）。 | CVE 捕获协议与可度量标记；不可表达的技艺精通位于 CVE 区之外。 |
 | **`TraditionTransmitting`** | 工件的同一性在于代际再生产。 | CVE 捕获传递谱系中的可表达不变量。 |
 
-Verum 侧的 `CognitiveSubstrate` 枚举（`core/architecture/types.vr::CognitiveSubstrate`）公开了全部四种基底。在严格模式的 `[T]` cog 中，省略显式的基底声明会触发 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)：在操作上与空洞的普适性宣称无异。
+Verum 侧的 `CognitiveSubstrate` 枚举（`core.architecture.types.CognitiveSubstrate`）公开了全部四种基底。在严格模式的 `[T]` cog 中，省略显式的基底声明会触发 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)：在操作上与空洞的普适性宣称无异。
 
 #### CVE 区与 CVE 区外 {#cve-zone}
 
@@ -198,7 +198,7 @@ CHL 是**同名且最成熟**的锚定，但它**并非**唯一有效的锚定�
 | **`InstitutionalDesign`** | 规范结构 ↔ 决策程序 ↔ 稳定化实践 | 社会制度 |
 | **`CustomAnchoring(name)`** | 用户注册 | 开放目录 |
 
-CHL 只是同名代表，**而非**唯一有效的锚定。CVE 在两种机制下运作：**方法论 CVE**（某一领域完成形式锚定之前）与**锚定-形式化 CVE**（完成形式锚定之后）。在非 CHL 基础（`CustomFoundation`）下处于 `[T]` 定理状态的 cog 若未声明 `FormalAnchoring`（`core/architecture/types.vr::FormalAnchoring`），将触发 [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)（严格模式下为 `Error`，否则为 `Warning`；谓词 `check_anchoring_overextension` 位于 `crates/verum_kernel/src/arch_anti_pattern.rs`）：该工件会静默继承其并不满足的 CHL 语义。
+CHL 只是同名代表，**而非**唯一有效的锚定。CVE 在两种机制下运作：**方法论 CVE**（某一领域完成形式锚定之前）与**锚定-形式化 CVE**（完成形式锚定之后）。在非 CHL 基础（`CustomFoundation`）下处于 `[T]` 定理状态的 cog 若未声明 `FormalAnchoring`（`core.architecture.types.FormalAnchoring`），将触发 [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)（严格模式下为 `Error`，否则为 `Warning`；谓词 `check_anchoring_overextension` 位于 `crates/verum_kernel/src/arch_anti_pattern.rs`）：该工件会静默继承其并不满足的 CHL 语义。
 
 形式锚定**并不**断言 CVE 仅适用于可直接推导出 CHL 的领域。CVE 原则在某一领域建立完整形式锚定的**之前**与**之后**均适用。*之前* —— 作为带有领域特定 C/V/E 标准的方法论规范；*之后* —— 作为关于三元闭合的形式定理，并具备类似于范畴数学中 Yoneda 不变性的工具链不变性保证。区分这两种机制至关重要：不应将 CHL 范式外推至尚未建立对应形式化的领域。
 

@@ -5,7 +5,7 @@ description: "ATS-V が 5 つのバンド（コア、存在論、MTAC、CVE 分�
 slug: "/ja/docs/architecture-types/anti-patterns"
 locale: "ja"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "bf74eb65d35a8475"
+canonicalSha256: "0df0ac8837192807"
 ---
 
 # アンチパターンカタログ — 概要 {#anti-pattern-catalog-overview}
@@ -105,7 +105,7 @@ Verum のアーキテクチャ型システム（Architectural Type System for Ve
 
 **述語.** `DiagnosticContext.bare_bool_witness_fields.is_empty()`。カーネルで検証された証明項の代わりに、未検査の `Bool` フラグ（`has_universal_property: Bool` など）を保持する証明構造体や圏論的証人構造体を検出する。
 
-**是正策.** 裸のブール値証人フィールドをカーネル検査可能な型付き証明項に置き換えるか、モジュールを明示的に `MechanisationStatus::SkeletonOnly` として分類する。
+**是正策.** 裸のブール値証人フィールドをカーネル検査可能な型付き証明項に置き換えるか、モジュールを明示的に `verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly` として分類する。
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
 
@@ -121,7 +121,7 @@ Verum のアーキテクチャ型システム（Architectural Type System for Ve
 
 **述語.** `DiagnosticContext.uncertified_builtins_or_axioms.is_empty()`。命題に束縛されたカーネル検証やリプレイを経ずに証明権限として依拠されている組み込み機能、カーネルイントリンシック、またはフレームワーク公理を検出する。
 
-**是正策.** `verum_kernel::verify_full` を通じて証明項をリプレイするか、依存性を `Evidence::Computed` ではなく未検証引用として明示的に記録する。
+**是正策.** `verum_kernel::verify_full` を通じて証明項をリプレイするか、依存性を `verum_kernel::intrinsic_dispatch::Evidence::Computed` ではなく未検証引用として明示的に記録する。
 
 ### AP-046 — MissingNegativeControl {#ap-046}
 
@@ -158,7 +158,7 @@ Verum のアーキテクチャ型システム（Architectural Type System for Ve
 次の 3 つの特性が要（load-bearing）となる。
 
 1. **RFC コードは安定している。** `ATS-V-AP-001` は常に `CapabilityEscalation` を識別する。監査レポートを消費するツールは、このコードを永続的な識別子として信頼できる。
-2. **述語は公開されている。** `check_all_anti_patterns` によって呼び出されるすべてのチェックは、`AntiPatternCode::full_list()` に登録されたエントリに対応している。
+2. **述語は公開されている。** `check_all_anti_patterns` によって呼び出されるすべてのチェックは、`verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()` に登録されたエントリに対応している。
 3. **すべてのパターンに実行可能なプローブがある。** `verum_kernel::arch_probe` は各コードに対して違反反例（正対照）とクリーンなデフォルトベースライン（負対照）の双方を組み合わせており、チェッカの暗黙の削除や無差別な発火を防止する。
 
 ## 4. 重大度レベル {#4-severity-levels}
@@ -169,19 +169,19 @@ Verum のアーキテクチャ型システム（Architectural Type System for Ve
 - **Warning** — コンパイラおよび `verum audit` によって出力される非ブロッキングな診断。ソフトモードでの昇格対象（`strict: false` の場合の `AP-001`、`AP-034`、`AP-039`、`AP-040`）および助言的チェック（`AP-017`、`AP-021`、`AP-025`、`AP-028`、`AP-029`、`AP-031`）に使用される。
 - **Hint** — 低優先度の提案のために `Severity` で定義されているレベル（`Error | Warning | Hint`）。
 
-重大度の選択は `verum_kernel::arch_anti_pattern` 内の各 `check_*` 関数にエンコードされている。4 つのチェック（`AP-001`、`AP-034`、`AP-039`、`AP-040`）は `@arch_module(strict: true)` が設定されると `Warning` から `Error` へ昇格する。さらに `AP-010`（`CveIncomplete`）は `AntiPatternCode::is_unmet_obligation()` によって未充足責務として分類される。未返済の証明負債が依存モジュールへ連鎖しないよう通常のコンパイルでは同一の安定コードを持つ警告として表示される一方、`verum arch check --strict` および `verum audit` はこれを失敗エラーとして扱う。
+重大度の選択は `verum_kernel::arch_anti_pattern` 内の各 `check_*` 関数にエンコードされている。4 つのチェック（`AP-001`、`AP-034`、`AP-039`、`AP-040`）は `@arch_module(strict: true)` が設定されると `Warning` から `Error` へ昇格する。さらに `AP-010`（`CveIncomplete`）は `verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()` によって未充足責務として分類される。未返済の証明負債が依存モジュールへ連鎖しないよう通常のコンパイルでは同一の安定コードを持つ警告として表示される一方、`verum arch check --strict` および `verum audit` はこれを失敗エラーとして扱う。
 
 ## 5. フェーズ {#5-phases}
 
 パターンは 3 つのアーキテクチャ検査フェーズにわたって発火する。
 
-- **arch-check** — `phase_ats_v`（コンパイルパイプラインのフェーズ 6.5）中に cog ごとに実行される。コアのケイパビリティ / CVE チェック、存在論チェック、局所的な CVE-AH チェック、および証明の誠実性チェックがここで発火する。
+- **arch-check** — `phase_ats_v`（`verum_compiler::pipeline::ats_v_phase`。各モジュールが `on_module_parsed` を通じてパースされた後、コード生成／実行の前に呼び出される）中に cog ごとに実行される。コアのケイパビリティ / CVE チェック、存在論チェック、局所的な CVE-AH チェック、および証明の誠実性チェックがここで発火する。
 - **post-arch** — cog 間ピアレジストリおよび推移的依存グラフを走査して実行される（`AP-003`、`AP-005`、`AP-009`、`AP-012`、`AP-018`、`AP-019`、`AP-022`、`AP-023`、`AP-024`、`AP-033`、`AP-036`）。
-- **bundle** — 監査時に `verum audit --bundle` がプロジェクト全体の様相・時相入力を評価するときに実行される（`DiagnosticContext::temporal_samples`、`counterfactual_pairs`、`refactorings_without_adjoint`、`claimed_universal_property`、`declared_evolutions`、および `yoneda_observer_diff` を介した `AP-027` .. `AP-032`）。
+- **bundle** — 監査時に `verum audit --bundle` がプロジェクト全体の様相・時相入力を評価するときに実行される（`verum_kernel::arch_anti_pattern::DiagnosticContext` フィールド `temporal_samples`、`counterfactual_pairs`、`refactorings_without_adjoint`、`claimed_universal_property`、`declared_evolutions`、および `yoneda_observer_diff` を介した `AP-027` .. `AP-032`）。
 
 ## 6. 明示的なブリッジと証人（暗黙の抑制なし） {#6-suppressions-and-exceptions}
 
-ATS-V にはグローバルな抑制フラグも `#[allow(...)]` エスケープハッチも存在せず、アーキテクチャ欠陥はコンパイラおよび監査出力において常に観測可能である。境界横断や構造パターンが意図的である場合、作成者は診断を黙らせるのではなく、対応する型付きブリッジまたは証人を宣言する。
+ATS-V にはグローバルな抑制フラグも `@allow(...)` エスケープハッチも存在せず、アーキテクチャ欠陥はコンパイラおよび監査出力において常に観測可能である。境界横断や構造パターンが意図的である場合、作成者は診断を黙らせるのではなく、対応する型付きブリッジまたは証人を宣言する。
 
 - **異種 Foundation 間の合成**（`AP-005`、`AP-019`、`AP-023`、`AP-026`）— `@framework(bridge_corpus, ...)` または `@arch_corpus(foundation_bridges: [...])` を介してブリッジを宣言する。
 - **ティア間呼び出し**（`AP-004`）— `@bridge_tier(from: Tier.X, to: Tier.Y)` を宣言するか、`at_tier: Tier.MultiTier([...])` に許可するティアを列挙する。
@@ -198,7 +198,7 @@ ATS-V にはグローバルな抑制フラグも `#[allow(...)]` エスケープ
 
 ## 8. 監査ゲート {#8-the-audit-gate}
 
-`verum audit --arch-discharges` は ATS-V カーネル解消イントリンシックをディスパッチし、`AntiPatternCode::full_list()` を列挙して `target/audit-reports/arch-discharges.json` に書き出す。
+`verum audit --arch-discharges` は ATS-V カーネル解消イントリンシックをディスパッチし、`verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()` を列挙して `target/audit-reports/arch-discharges.json` に書き出す。
 
 ```json
 {
@@ -220,7 +220,7 @@ ATS-V にはグローバルな抑制フラグも `#[allow(...)]` エスケープ
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -347,7 +347,7 @@ public fn diagnostic_context_default() -> DiagnosticContext;
 `@kernel_discharge("kernel_arch_…")` 引用は、`verum_kernel::arch_probe` にある当該パターンのカーネルプローブを呼び出す。カーネルはライブドライバ `check_all_anti_patterns` に対してそのパターンの正準反例を次の両対照（control）のもとで実行する。
 
 - 違反反例はそのパターンのコードとともに報告されなければならない。したがって、削除・未接続・空虚なチェックは失敗（`CheckerSilent`）となる。
-- クリーンなベースライン（空の `DiagnosticContext` を伴う `Shape::default_for_unannotated()`）は沈黙を保たなければならない。したがって、無差別に発火するチェックは失敗（`CheckerIndiscriminate`）となる。
+- クリーンなベースライン（空の `verum_kernel::arch_anti_pattern::DiagnosticContext` を伴う `verum_kernel::arch::Shape::default_for_unannotated()`）は沈黙を保たなければならない。したがって、無差別に発火するチェックは失敗（`CheckerIndiscriminate`）となる。
 
 これにより、46 個すべてのパターンが個別に反証可能な診断プローブとなる。判定は*計算された（computed）*診断チェックと形式証明リプレイを区別する — 証拠の種類がどのように記録・監査されるかについては、[証明の誠実性](/ja/docs/verification/proof-honesty#evidence-not-just-a-count)を参照のこと。
 

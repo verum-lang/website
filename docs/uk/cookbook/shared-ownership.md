@@ -1,9 +1,9 @@
 ---
-title: "`Shared<T>` і розривання циклів за допомогою `Weak<T>`"
+title: "Shared<T> і розривання циклів за допомогою Weak<T>"
 description: "Купа з кількома власниками, підрахунок посилань, розривання циклів без витоків."
 locale: "uk"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "0cc5b63b9288910b"
+canonicalSha256: "c52b1488619dd0c7"
 slug: "/uk/docs/cookbook/shared-ownership"
 ---
 

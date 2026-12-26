@@ -4,7 +4,7 @@ title: Лінійні та афінні типи
 description: "Ресурси «рівно один раз» і «щонайбільше один раз» на рівні типів, що контролюються під час компіляції без накладних витрат у часі виконання."
 locale: "uk"
 canonicalId: "language/linearity"
-canonicalSha256: "822315a04c2d99d1"
+canonicalSha256: "e9465ba4cb3c9217"
 slug: "/uk/docs/language/linearity"
 ---
 
@@ -87,7 +87,9 @@ type_def        = visibility , 'type' , [ linearity_qualifier ] , identifier , [
                 , 'is' , type_definition_body ;
 ```
 
-І `linear`, і `affine` є **контекстними** ключовими словами — трьома зарезервованими словами Verum залишаються `let`, `fn`, `is`. За великого бажання ви все одно можете назвати змінну `linear`.
+Хоча Verum визначає своїм базовим словником ключових слів лише `let`, `fn`
+та `is`, обидва слова `linear` і `affine` є зарезервованими токенами в лексері
+та відхиляються в позиції зв'язування змінних (`E071`).
 
 ### Приклади синтаксису {#worked-syntax}
 
@@ -250,7 +252,10 @@ fn use_once<T>(f: fn(Linear) -> T) -> T { f(make()) }
 
 ## Лінійність і асинхронність {#linearity-and-async}
 
-`async fn`, яка приймає лінійний параметр, цілком коректна — параметр споживається щонайбільше один раз на один `Future`. Але **очікування (`.await`) лінійного `Future` більше одного разу** є помилкою типізації:
+Функція `async fn`, що приймає лінійний параметр, споживає його один раз під
+час виклику. Запуск задачі (`spawn`), яка захоплює лінійні дані, створює
+дескриптор задачі, який не можна очікувати (`.await`) або дублювати більше
+одного разу:
 
 ```verum
 type linear AuthToken is { bytes: List<Byte> };
@@ -259,14 +264,15 @@ async fn fetch(tok: AuthToken) -> Response using [Net] {
     http_get_with(tok).await
 }
 
-fn bad(t: AuthToken) {
-    let fut = fetch(t);
-    let r1 = fut.await;
-    // let r2 = fut.await; // ПОМИЛКА: fut лінійне, уже очікуване
+async fn bad(t: AuthToken) using [Net] {
+    let task = spawn fetch(t);
+    let r1 = task.await;
+    // let r2 = task.await; // ПОМИЛКА: task захоплює лінійні дані й уже очікувалася
 }
 ```
 
-Сам `Future<T>` є лінійним, коли його задача захоплює лінійні дані.
+Задача або `Future<T>`, яка захоплює лінійні дані, успадковує лінійність і
+мусить бути спожита один раз.
 
 ## Патерни: канонічні лінійні API {#patterns-canonical-linear-apis}
 
@@ -298,10 +304,11 @@ implement Open {
 ### Будівельник із повнотою часу компіляції {#builder-with-compile-time-completeness}
 
 ```verum
-type linear BuilderWithHost<S>    is { url: Text, host: Text };
-type linear BuilderWithAuth<S>    is { url: Text, host: Text, auth: Auth };
+type linear BuilderEmpty    is { url: Text };
+type linear BuilderWithHost is { url: Text, host: Text };
+type linear BuilderWithAuth is { url: Text, host: Text, auth: Auth };
 
-fn start() -> BuilderEmpty { ... }
+fn start(url: Text) -> BuilderEmpty { BuilderEmpty { url } }
 
 implement BuilderEmpty {
     fn host(self, h: Text) -> BuilderWithHost { ... }
@@ -324,10 +331,10 @@ type linear Receiver<T> is { ... };
 
 fn oneshot<T>() -> (Sender<T>, Receiver<T>) { ... }
 
-implement Sender<T> {
+implement<T> Sender<T> {
     fn send(self, value: T) { ... }  // споживає Sender, не можна надіслати двічі
 }
-implement Receiver<T> {
+implement<T> Receiver<T> {
     async fn recv(self) -> T { ... }
 }
 ```
@@ -337,7 +344,7 @@ implement Receiver<T> {
 ```verum
 type linear Nonce is { bytes: [Byte; 12] };
 
-fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> [Byte] {
+fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> List<Byte> {
     // n спожито; повторне використання неможливе
     ...
 }
@@ -363,8 +370,8 @@ type linear Buffer is { data: Heap<[Byte]>, len: Int }
 Лінійне значення, що проходить крізь межу контексту, залишається лінійним:
 
 ```verum
-fn run<C>(action: fn(Tx) -> Result using C) -> Result
-    using [Database]
+fn run<T, E, using C>(action: fn(Tx) -> Result<T, E> using C) -> Result<T, E>
+    using [Database, C]
 {
     let tx = db_begin();
     action(tx)  // tx споживається через action або action повертає помилку

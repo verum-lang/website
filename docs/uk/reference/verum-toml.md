@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Документація Verum: Verum.toml."
 locale: "uk"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "81b896d6daae94af"
+canonicalSha256: "c75b162bbdf55100"
 slug: "/uk/docs/reference/verum-toml"
 ---
 
@@ -59,9 +59,9 @@ profile = "application"          # application | systems | research
 
 | Профіль | Unsafe | Залежні типи | Цільова аудиторія |
 |---------|--------|--------------|-------------------|
-| `application` (типово) | — | за бажанням (opt-in) | ~80 % користувачів — без `unsafe`, типи-уточнення + перевірки під час виконання |
+| `application` (типово) | ✗ | за бажанням (opt-in) | ~80 % користувачів — без `unsafe`, типи-уточнення + перевірки під час виконання |
 | `systems`               | ✓ | ✓ | алокатори, драйвери, код ОС |
-| `research`              | ✓ | ✓ + обов'язкова верифікація | код із великою кількістю доведень |
+| `research`              | ✗ | ✓ + обов'язкова верифікація | код із великою кількістю доведень (формальні доведення, без `unsafe`) |
 
 ## `[dependencies]`, `[dev_dependencies]`, `[build_dependencies]` {#dependencies-devdependencies-builddependencies}
 
@@ -129,15 +129,28 @@ CLI приймає `verum build --features gpu` та `--all-features`. Публ�
 
 ```toml
 [build]
-target            = "native"         # або target triple
-opt_level         = 2                # 0-3
-incremental       = true
-lto               = false            # тут bool; використовуйте [lto] для стратегій
-codegen_units     = 16
-panic             = "unwind"         # unwind | abort
+# Активні налаштування
 windows_subsystem = "console"        # console | gui (лише Windows PE; CLI --windows-subsystem перевизначає)
 strict_codegen    = false            # підвищувати м'які пропуски класу помилок до жорстких помилок (--strict-codegen перевизначає)
+
+# Перспективні налаштування (розбираються й валідуються, але ще не підключені до конвеєра збирання)
+target            = "native"         # активне керування: [llvm].target_triple або CLI --target
+opt_level         = 2                # активне керування: [profile.<dev|release>].opt_level або --release
+incremental       = true             # перспективне налаштування
+lto               = false            # активне керування: [linker].lto або CLI --lto
+codegen_units     = 16               # перспективне налаштування
+panic             = "unwind"         # перспективне налаштування (unwind | abort)
 ```
+
+:::note{title="Активні та перспективні поля `[build]`"}
+У секції `[build]` до конвеєра збирання підключені лише поля
+`windows_subsystem` і `strict_codegen`. Решту полів (`target`, `opt_level`,
+`incremental`, `lto`, `codegen_units` і `panic`) завантажувач маніфесту
+розбирає й валідує, видаючи налагоджувальну діагностику, коли для них задано
+нетипові значення, але на генерацію коду вони поки не впливають. Для
+активного керування використовуйте `[llvm].target_triple` / `--target`,
+`[profile.<dev|release>].opt_level` / `--release` та `[linker].lto` / `--lto`.
+:::
 
 `windows_subsystem` визначає, чи виділяють виконувані файли Windows PE
 консольне вікно під час запуску (`/SUBSYSTEM:CONSOLE` проти
@@ -180,32 +193,37 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 необов'язковими: за відсутності `[profile.release]` застосовуються типові
 релізні налаштування компілятора.
 
-### Рівні верифікації — драбина з чотирнадцяти стратегій {#verification-levels-fourteen-strategy-ladder}
+### Рівні верифікації — драбина з тринадцяти стратегій {#verification-levels-fourteen-strategy-ladder}
 
-Поле `verification` кожного профілю (і `default_strategy` у `[verify]`
-нижче) приймає один із п'ятнадцяти рядків у нижньому регістрі: чотирнадцять
-стратегій верифікації, дозволених граматикою, плюс маркер `none`, що існує
-лише на боці інструментарію. Стратегії впорядковані за строго монотонною
-ν-ординальною драбиною, тож підвищення завжди перевіряються в одному
-напрямку (слабша → строгіша).
+Поле `verification` кожної підтаблиці `[profile.*]` приймає один із
+чотирнадцяти рядків у нижньому регістрі: тринадцять стратегій верифікації,
+дозволених граматикою, плюс маркер `none`, що існує лише на боці інструментарію.
+Стратегії впорядковані за строго монотонною ν-ординальною драбиною, тож
+підвищення завжди перевіряються в одному напрямку (слабша → строгіша).
 
-| Значення             | ν-ординал      | Стратегія                                                                                                | Коли обирати |
-|----------------------|:--------------:|----------------------------------------------------------------------------------------------------------|--------------|
-| `none`               | —              | Без перевірки (маркер лише для інструментарію — не відповідає атрибуту `@verify(...)`)                   | Ніколи не обирається автоматично; лише явним перевизначенням. |
-| `runtime`            | 0              | Твердження під час виконання (runtime assertions); без формального доведення                             | Типово для профілю `application`. |
-| `static`             | 1              | Аналіз потоків даних + CBGR                                                                              | Тривіально розв'язні типи-уточнення без SMT. |
-| `fast`               | 2              | Маршрутизатор спроможностей зі зменшеним таймаутом (≤ 100 мс / ціль)                                     | Толерантний до UNKNOWN; ітеративна розробка. |
-| `complexity_typed`   | < ω (n)        | Верифікація в обмеженій арифметиці (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); поліноміальний час; CI ≤ 30 с   | Криптографічні протоколи, реальний час, вбудовані системи. |
-| `formal`             | ω              | Повна SMT-верифікація (типова стратегія)                                                                 | Типовий `dev` для профілю `research`. |
-| `proof`              | ω + 1          | Блок тактик користувача + повторна перевірка ядром доведень (домінує над SMT; допускає індукцію)       | Теореми / фундаментальні леми. |
-| `thorough`           | ω · 2          | Портфельна гонка зі збільшеним таймаутом; обов'язкові `decreases` / `invariant` / `frame`                | Виявляє пропущені специфікації. |
-| `reliable`           | ω · 2 + 1      | `thorough` + перехресне узгодження солверів: обидва адаптери повинні повернути UNSAT                     | UNKNOWN у разі розбіжності. |
-| `certified`          | ω · 2 + 2      | `reliable` + матеріалізація сертифіката + багатоформатний експорт                                        | Типовий `release` для профілю `research`; потрібен для експорту `.verum-cert` (Coq / Lean / Dedukti / Metamath). |
-| `coherent_static`    | ω · 2 + 3      | Слабка операційна когерентність — α-сертифікат + символьне ε-твердження; поліноміальна за `\|P\|·\|φ\|`; CI ≤ 60 с | Продакшн-запасний варіант для коду з вимогою когерентності. |
-| `coherent_runtime`   | ω · 2 + 4      | Гібридна операційна когерентність — α-сертифікат + runtime ε-монітор; обмежена трасою; CI ≤ 5 хв        | Гібридна когерентність; допустимий моніторинг під час виконання. |
-| `coherent`           | ω · 2 + 5      | Строга операційна когерентність — двонапрямлена перевірка α/ε; одноекспоненційна; CI ≤ 30 хв             | Критично безпечний код, що вимагає повної операційної когерентності. |
-| `synthesize`         | ≤ ω · 3 + 1    | Зворотний пошук доведення (синтез); прогалини заповнює адаптер SyGuS через маршрутизатор спроможностей   | Необмежена вартість — лише за явним вибором (opt-in). |
-| `assume`             | —              | **Верифікація не виконується** — аварійний вихід за межі драбини                                          | Відстежується аудитом через `verum audit --assumptions`; використовуйте лише тоді, коли зобов'язання доведене поза конвеєром верифікації. |
+Оскільки `VerificationLevel` десеріалізується з іменами варіантів у нижньому
+регістрі (без підкреслень), `[profile.*].verification` записує три
+багатослівні стратегії без підкреслень (`complexitytyped`, `coherentstatic`,
+`coherentruntime`), тоді як атрибути рівня вихідного коду `@verify(...)`
+та `[verify].default_strategy` використовують написання граматики з
+підкресленнями (`complexity_typed`, `coherent_static`, `coherent_runtime`).
+
+| `[profile.*].verification` | Написання у `@verify(...)` | ν-ординал | Стратегія | Коли обирати |
+|----------------------------|----------------------------|:---------:|-----------|--------------|
+| `none` | *(лише для інструментарію)* | — | Без перевірки (маркер лише для інструментарію — не відповідає атрибуту `@verify(...)`) | Ніколи не обирається автоматично; лише явним перевизначенням. |
+| `runtime` | `runtime` | 0 | Твердження під час виконання (runtime assertions); без формального доведення | Типово для профілю `application`. |
+| `static` | `static` | 1 | Аналіз потоків даних + CBGR | Тривіально розв'язні типи-уточнення без SMT. |
+| `fast` | `fast` | 2 | Маршрутизатор спроможностей зі зменшеним таймаутом (≤ 100 мс / ціль) | Толерантний до UNKNOWN; ітеративна розробка. |
+| `complexitytyped` | `complexity_typed` | < ω (n) | Верифікація в обмеженій арифметиці (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); поліноміальний час; CI ≤ 30 с | Криптографічні протоколи, реальний час, вбудовані системи. |
+| `formal` | `formal` | ω | Повна SMT-верифікація (типова стратегія) | Типовий `dev` для профілю `research`. |
+| `proof` | `proof` | ω + 1 | Блок тактик користувача + повторна перевірка ядром доведень (домінує над SMT; допускає індукцію) | Теореми / фундаментальні леми. |
+| `thorough` | `thorough` | ω · 2 | Портфельна гонка зі збільшеним таймаутом; обов'язкові `decreases` / `invariant` / `frame` | Виявляє пропущені специфікації. |
+| `reliable` | `reliable` | ω · 2 + 1 | `thorough` + перехресне узгодження солверів: обидва адаптери повинні повернути UNSAT | UNKNOWN у разі розбіжності. |
+| `certified` | `certified` | ω · 2 + 2 | `reliable` + матеріалізація сертифіката + багатоформатний експорт | Типовий `release` для профілю `research`; потрібен для експорту `.verum-cert` (Coq / Lean / Dedukti / Metamath). |
+| `coherentstatic` | `coherent_static` | ω · 2 + 3 | Слабка операційна когерентність — α-сертифікат + символьне ε-твердження; поліноміальна за `\|P\|·\|φ\|`; CI ≤ 60 с | Продакшн-запасний варіант для коду з вимогою когерентності. |
+| `coherentruntime` | `coherent_runtime` | ω · 2 + 4 | Гібридна операційна когерентність — α-сертифікат + runtime ε-монітор; обмежена трасою; CI ≤ 5 хв | Гібридна когерентність; допустимий моніторинг під час виконання. |
+| `coherent` | `coherent` | ω · 2 + 5 | Строга операційна когерентність — двонапрямлена перевірка α/ε; одноекспоненційна; CI ≤ 30 хв | Критично безпечний код, що вимагає повної операційної когерентності. |
+| `synthesize` | `synthesize` | ≤ ω · 3 + 1 | Зворотний пошук доведення (синтез); прогалини заповнює адаптер SyGuS через маршрутизатор спроможностей | Необмежена вартість — лише за явним вибором (opt-in). |
 
 **Напрямок** — `@verify(proof)` на функції, що компілюється під
 `@verify(runtime)`, завжди приймається (слабша → строгіша, монотонно за
@@ -222,12 +240,13 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 ```toml
 [verify]
 # Базова поведінка
-default_strategy      = "formal"          # runtime | static | formal | fast |
-                                          # thorough | certified | synthesize
+default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
+                                          # proof | thorough | reliable | certified |
+                                          # coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # записувати .verum/state/smt-stats.json
 persist_stats         = true
-fail_on_divergence    = true              # certified + розбіжність крос-верифікатора = помилка збирання
+fail_on_divergence    = true              # перспективне налаштування: розбирається й валідується, ще не підключене
 
 # Параметри бюджету / профілювання — див. `docs/verification/performance.md`
 # та `docs/verification/cli-workflow.md` щодо робочого процесу.
@@ -245,17 +264,16 @@ cache_ttl               = "30d"           # витісняти записи, с�
 distributed_cache       = "s3://my-bucket/verify-cache"
 distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
-# Перевизначення на рівні модуля: вужча область дії, ніж у верхньорівневого [verify].
+# Перспективне перевизначення на рівні модуля (розбирається й валідується, ще не підключене до диспетчеризації).
 [verify.modules."crypto.signing"]
 strategy                = "certified"
 solver_timeout_ms       = 60_000
 
 # Іменовані профілі — обираються через `verum verify --verify-profile <name>`.
-# Успадкування: прапор CLI > профіль > [verify] > типово.
+# Активне успадкування: прапор CLI > профіль > [verify] > типово.
 [verify.profiles.release]
 default_strategy        = "certified"
 solver_timeout_ms       = 300_000
-fail_on_divergence      = true
 
 [verify.profiles.ci]
 default_strategy        = "fast"
@@ -263,17 +281,27 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
+:::note{title="Перспективні поля `[verify]`"}
+`[verify.modules."<path>"]` і `[verify].fail_on_divergence` розбираються й
+валідуються завантажувачем маніфесту (видаючи налагоджувальне повідомлення,
+коли їх задано), але ще не підключені до конвеєра диспетчеризації верифікації.
+Іменовані профілі в `[verify.profiles.<name>]`, `default_strategy`,
+`solver_timeout_ms`, `enable_telemetry`, `persist_stats` і `[verify.solver.*]`
+є активними.
+:::
+
 Множники таймауту для конкретних стратегій: `fast 0.3×`, `thorough 2×`,
 `certified 3×`, `synthesize 5×`.
 
-Пріоритет (від найвищого до найнижчого):
+Активний пріоритет (від найвищого до найнижчого):
 
 1. Прапор CLI (`--solver`, `--timeout`, `--budget`, `--distributed-cache`, …).
 2. Активний `[verify.profiles.<name>]`, якщо задано `--verify-profile <name>`.
-3. Перевизначення на рівні модуля у `[verify.modules."module.path"]` (для функцій,
-   що містяться в цьому модулі та його нащадках).
-4. Верхньорівневий `[verify]`.
-5. Вбудоване типове значення.
+3. Верхньорівневий `[verify]`.
+4. Вбудоване типове значення.
+
+*(Зарезервовані таблиці `[verify.modules."module.path"]` розбираються, але
+під час диспетчеризації ще не враховуються.)*
 
 Людиночитні тривалості: суфікси `s`, `m`, `h`, `d` (або голе ціле
 число = секунди).
@@ -636,59 +664,69 @@ strip             = true
 
 ## `[llvm]`, `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]` {#llvm-optimization-lto-pgo-crosscompile}
 
-Тонке налаштування бекенду LLVM. Ці секції дають змогу керувати нативним
-генератором коду ширше, ніж це відкриває `[build]`.
+Налаштування бекенду LLVM та перспективні секції нативного збирання.
+У генерації коду активно споживається лише `[llvm]`; `[optimization]`, `[lto]`,
+`[pgo]` і `[cross_compile]` розбираються й валідуються завантажувачем маніфесту,
+але ще не підключені до конвеєра збирання.
 
 ```toml
+# Активне: споживається бекендом LLVM
 [llvm]
-target_triple    = "x86_64-unknown-linux-gnu"   # перевизначає `[build].target` для LLVM
+target_triple    = "x86_64-unknown-linux-gnu"   # target triple для кодогенерації LLVM
 target_cpu       = "native"                     # "native" | "generic" | "znver3" | …
 target_features  = "+avx2,+fma"                 # через кому, з префіксом `+`/`-`
 
+# Перспективне: розбирається й валідується, ще не підключене до кодогенерації
 [optimization]
-level    = 3           # 0–3, ортогонально до `[build].opt_level`, коли потрібно
-size_opt = false       # відхилитися від прив'язки debug/release у CLI
+level    = 3           # активне керування: [profile.<dev|release>].opt_level або --release
+size_opt = false
 inline   = true
 
 [lto]
-enabled = true
-mode    = "thin"       # "thin" (швидко, помірний виграш) | "full" (повільно, максимальний виграш)
+enabled = true         # активне керування: [linker].lto = "thin" | "full" або --lto
+mode    = "thin"
 
 [pgo]
-enabled      = true
+enabled      = true    # ще не підключено до бекенду LLVM/MLIR
 profile_path = "target/pgo/default.profdata"
 
 [cross_compile]
-target  = "aarch64-apple-darwin"
-sysroot = "/opt/xcode-sdks/MacOSX.sdk"
-linker  = "clang"
+target  = "aarch64-apple-darwin"                # активне керування: [llvm].target_triple або --target
+sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # ще не підключено
+linker  = "clang"                               # ще не підключено
 ```
 
-**`[cross_compile]` розбирається й валідується, але ще нічого не передає
-`target` / `sysroot` / `linker` у виклик інструментарію** — його задання
-лише фіксується (збирання виводить рядок налагоджувального журналу з цими
-значеннями) і більше не має жодного ефекту. Активний шлях крос-компіляції —
-це `[llvm].target_triple` або прапор CLI `--target`; `sysroot` та `linker`
-поки не мають робочого еквівалента в маніфесті — передавайте їх вашому
-системному компонувальнику так само, як для будь-якого іншого інструментарію
-крос-компіляції (див.
-[Встановлення → Крос-компіляція програм Verum](/uk/docs/getting-started/installation#cross-compiling-verum-programs)).
+:::warning{title="Перспективні секції: `[optimization]`, `[lto]`, `[pgo]` та `[cross_compile]`"}
+Завантажувач маніфесту розбирає й валідує `[optimization]`, `[lto]`, `[pgo]` та
+`[cross_compile]` (виводячи діагностичне повідомлення за наявності нетипових
+значень), проте жодна із цих чотирьох секцій наразі не надходить у конвеєр
+збирання чи компонування. Натомість використовуйте активні налаштування:
 
-Еквіваленти CLI (під час збирання):
+- **Target triple / крос-компіляція:** `[llvm].target_triple` або
+  `--target <TRIPLE>` (див.
+  [Встановлення → Крос-компіляція програм Verum](/uk/docs/getting-started/installation#cross-compiling-verum-programs)).
+- **Рівень оптимізації:** `[profile.<dev|release>].opt_level` або `--release`.
+- **LTO:** `[linker].lto = "thin" | "full"` (або
+  `[profile.release.linker].lto`) або `--lto thin|full`.
+- **PGO, власний sysroot і власний драйвер компонувальника:** передавайте
+  прапори платформи через `[linker].extra_flags` або безпосередньо до
+  системного компонувальника.
+:::
 
-| Поле TOML | Прапор CLI |
-|-----------|------------|
-| `[build].target`, `[llvm].target_triple` | `--target TRIPLE` |
-| `[optimization].level`, `[build].opt_level` | `--release` (= 3) |
-| `[lto].enabled` + `[lto].mode` | `--lto thin\|full` |
-| `[build].incremental` | `--timings` запускає звіт, коли увімкнено |
-| статичне компонування | `--static-link` |
-| видалення символів (stripping) | `--strip` / `--strip-debug` |
+Активні параметри маніфесту та їхні еквіваленти в CLI (під час збирання):
+
+| Активне поле TOML | Прапор CLI |
+|-------------------|------------|
+| `[llvm].target_triple` | `--target TRIPLE` |
+| `[profile.release].opt_level` | `--release` (= 3) |
+| `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
+| `[linker].static_link` | `--static-link` |
+| `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |
 | генерація артефактів | `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc` |
 
-Прапори CLI **завжди перевизначають** маніфест для поточного збирання;
-значення `verum.toml` описують базову конфігурацію проєкту. `[cross_compile]`
-є винятком — згідно з приміткою вище, він узагалі ще не доходить до збирання.
+Прапори CLI **завжди перевизначають** активні параметри маніфесту для
+поточного збирання; значення у `Verum.toml` описують базову конфігурацію
+проєкту.
 
 ## `[lint]` — політика лінтера {#lint-linter-policy}
 
@@ -716,8 +754,8 @@ exempt-types         = ["UserId", "Hash"]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }
 
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "std"] }
-domain = { allow_imports = ["core", "std", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.refinement_policy]
 public_api_must_refine_int   = true

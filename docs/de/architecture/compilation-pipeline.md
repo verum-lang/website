@@ -4,7 +4,7 @@ title: Kompilierungspipeline
 description: "Durchgängige Phasen des VBC-first-Compilers von Verum — Direkt-zu-AST-Parsing, Meta-Registrierung, Verifikation, semantische Analyse, VBC-Lowering, Monomorphisierung, Ausführung und Linking."
 locale: "de"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "fe90c9dad5a7bf50"
+canonicalSha256: "8dae2e57ec498785"
 slug: "/de/docs/architecture/compilation-pipeline"
 ---
 
@@ -13,7 +13,7 @@ slug: "/de/docs/architecture/compilation-pipeline"
 Der Compiler besitzt eine **VBC-first-Architektur**: Jedes Programm wird
 auf VBC-Bytecode abgesenkt, und VBC wird entweder interpretiert (Stufe 0)
 oder über LLVM zu nativem Code kompiliert (Stufe 1). Die Orchestrierung
-befindet sich in `verum_compiler::pipeline::Pipeline`.
+befindet sich in `verum_compiler::pipeline::CompilationPipeline`.
 
 ## Grober Aufbau {#high-level-shape}
 
@@ -72,6 +72,7 @@ flowchart TD
 | 3a  | Vertragsverifikation (SMT)             | pro Verpflichtung      | `phases/contract_verification.rs` (+ `contract_verification_diagnostics.rs`) |
 | 3b  | Erneute Safety-Gate-Prüfung            | pro Modul              | Dasselbe Gate wie 2.9, erneut ausgeführt in `phase_type_check` für Defense-in-Depth |
 | 4   | Semantische Analyse (Typen + CBGR)     | pro Modul              | `verum_types::infer`, `phases/semantic_analysis.rs` |
+| 4 (ATS-V) | Architektonische Typprüfung      | pro Modul              | `pipeline/ats_v_phase.rs` (`CompilationPipeline::phase_ats_v`) — prüft `@arch_module(...)`-Deklarationen über `verum_kernel::arch_phase` |
 | 4a  | Autodiff-Kompilierung                  | pro `@differentiable`  | `phases/autodiff_compilation.rs` |
 | 4b  | Validierung des Kontextsystems         | pro Funktion           | `phases/context_validation.rs` — gesteuert durch `[context].enabled` |
 | 4c  | Send/Sync-Validierung                  | pro Modul              | `phases/send_sync_validation.rs` |
@@ -86,8 +87,8 @@ flowchart TD
 | 6   | VBC-Monomorphisierung                  | pro Spezialisierung    | `phases/vbc_mono.rs` |
 | 6a  | Optimierung (Verifikationspfad)        | pro Funktion           | `phases/optimization.rs` über `phases/mir_lowering.rs`-MIR — Bounds-Elim / CBGR-Elim / SMT-VC-Verpflichtungen liegen hier, NICHT auf dem Hauptpfad |
 | 6b  | Verifikationsphase                     | pro Verpflichtung      | `phases/verification_phase.rs` — steuert den Verlauf der graduellen Verifikation + Capability-Router-Dispatch |
-| 7   | Ausführung — Stufe 0 (Interpretation)  | pro Ziel               | `pipeline::phase_interpret` |
-| 7   | Ausführung — Stufe 1 (AOT)             | pro Ziel               | `pipeline::run_native_compilation`, `phases/codegen_tiers.rs` |
+| 7   | Ausführung — Stufe 0 (Interpretation)  | pro Ziel               | `CompilationPipeline::phase_interpret` (`pipeline/interpreter.rs`) |
+| 7   | Ausführung — Stufe 1 (AOT)             | pro Ziel               | `CompilationPipeline::run_native_compilation` (`pipeline/interpreter.rs`), `phases/codegen_tiers.rs` |
 | 7.5 | Finales Linking                        | sequenziell            | `phases/linking.rs` + eingebettetes LLD |
 
 :::note{title="MIR befindet sich *nicht* in der Hauptpipeline"}

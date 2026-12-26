@@ -4,7 +4,7 @@ title: アクティブパターン
 description: "F# スタイルのユーザー定義パターン — 全域・部分・パラメータ化パターン。"
 locale: "ja"
 canonicalId: "language/active-patterns"
-canonicalSha256: "338e160592facad1"
+canonicalSha256: "272b4e3851b09d28"
 slug: "/ja/docs/language/active-patterns"
 ---
 
@@ -109,7 +109,7 @@ match temperature {
 `Maybe<T>` を返すパターンは**部分**パターンです。マッチすると `T` を生成し、`match` アームでそれを束縛できます。
 
 ```verum
-pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int();
+pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int().ok();
 
 match input {
     ParseInt()(n) => print(f"parsed {n}"),
@@ -122,13 +122,18 @@ match input {
 パラメータ化部分パターンも同じように動作します。
 
 ```verum
+mount core.text.regex.Regex;
+
 pattern RegexMatch(re: Text)(s: &Text) -> Maybe<List<Text>> =
-    Regex.new(re).captures(s).map(|caps| caps.groups());
+    match Regex.new(re) {
+        Result.Ok(compiled) => compiled.captures(s.clone()),
+        Result.Err(_) => Maybe.None,
+    };
 
 fn describe(email: &Text) {
     match email {
         RegexMatch("^([^@]+)@([^@]+)$")(groups) =>
-            print(f"user = {groups[0]}, domain = {groups[1]}"),
+            print(f"user = {groups[1]}, domain = {groups[2]}"),
         _ => print("invalid email"),
     }
 }
@@ -139,7 +144,7 @@ fn describe(email: &Text) {
 ```verum
 pattern HeadTail<T>(xs: &List<T>) -> Maybe<(T, List<T>)> =
     if xs.is_empty() { Maybe.None }
-    else { Maybe.Some((xs[0], xs.slice_from(1))) };
+    else { Maybe.Some((xs[0], xs.slice(1, xs.len()))) };
 
 match items {
     HeadTail()((h, t)) => process(h, t),
@@ -155,7 +160,7 @@ match items {
 let [Positive() & Even() & first, ..] = numbers
     else { fallback() };
 
-for (InRange(0, 255)(byte), offset) in stream.enumerate() {
+for (InRange(0, 255)() & byte, offset) in stream.enumerate() {
     write_at(offset, byte);
 }
 
@@ -188,17 +193,14 @@ match n {
 
 ## 可視性 {#visibility}
 
-`public pattern` は他の要素と同様にエクスポートされます。非公開パターンはモジュール内に限定されます。パターンは `implement` ブロック内で定義でき、実装対象のジェネリックパラメータを継承します。
+`public pattern` は他のトップレベル要素と同様にエクスポートされます。非公開パターンはモジュール内に限定されます。アクティブパターンは常にトップレベル宣言であり — `implement` ブロックが許容するのは関数、関連型、定数、証明節であって `pattern` 項目ではないため — ジェネリック型にスコープされたパターンは自身の型パラメータを直接宣言します。
 
 ```verum
-// パターンはトップレベル要素です。文法の `impl_item` が許容するのは
-// `fn`、型エイリアス、定数、証明節であり `pattern` ではないため、
-// 型にスコープされたパターンは自身の型パラメータを直接持ちます。
 public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
-    forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1];
 
 match numbers {
-    List.Sorted() => "already sorted",
+    Sorted() => "already sorted",
     _ => "needs sort",
 }
 ```
@@ -235,13 +237,13 @@ match n {
 
 ## 宣言チートシート {#declaration-cheatsheet}
 
-| 形式                                 | 宣言                                                      | マッチ箇所での使用例     |
-|--------------------------------------|-----------------------------------------------------------|--------------------------|
-| 全域・パラメータなし                 | `pattern Even(n) -> Bool = n%2==0;`                       | `Even()`                 |
-| 全域・パラメータあり                 | `pattern InRange(lo, hi)(n) -> Bool = lo<=n<=hi;`          | `InRange(0, 100)()`      |
-| 部分・パラメータなし                 | `pattern Parse(s) -> Maybe<Int> = s.parse_int();`          | `Parse()(n)`             |
-| 部分・パラメータあり                 | `pattern Match(re)(s) -> Maybe<Text> = re.find(s);`        | `Match(rx#"...")(g)`     |
-| ジェネリック部分                     | `pattern First<T>(xs) -> Maybe<T> = xs.first();`           | `First()(h)`             |
+| 形式                                 | 宣言                                                                      | マッチ箇所での使用例 |
+|--------------------------------------|---------------------------------------------------------------------------|----------------------|
+| 全域・パラメータなし                 | `pattern Even(n: Int) -> Bool = n % 2 == 0;`                              | `Even()`             |
+| 全域・パラメータあり                 | `pattern InRange(lo: Int, hi: Int)(n: Int) -> Bool = lo <= n && n <= hi;` | `InRange(0, 100)()`  |
+| 部分・パラメータなし                 | `pattern Parse(s: &Text) -> Maybe<Int> = s.parse_int().ok();`             | `Parse()(n)`         |
+| 部分・パラメータあり                 | `pattern Match(re: Regex)(s: &Text) -> Maybe<Text> = re.find(s.clone());` | `Match(rx#"...")(g)` |
+| ジェネリック部分                     | `pattern First<T>(xs: &List<T>) -> Maybe<T> = xs.first();`                | `First()(h)`         |
 
 ## 文法 {#grammar}
 

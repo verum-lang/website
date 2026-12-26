@@ -4,7 +4,7 @@ title: Contribuer
 description: Comment proposer des changements, ouvrir des issues et soumettre des pull requests.
 locale: "fr"
 canonicalId: "community/contributing"
-canonicalSha256: "51b9b8ec50c3c663"
+canonicalSha256: "3b6f45d07563e925"
 slug: "/fr/docs/community/contributing"
 ---
 
@@ -71,12 +71,14 @@ Prérequis :
 - **Chaîne d'outils Rust** : épinglée dans `rust-toolchain.toml` (édition Rust 2024 ; `rustup` installe automatiquement le canal nightly épinglé dès que vous lancez `cargo`).
 - **LLVM 23.1.8** : compilé localement dans `llvm/install/` via `./llvm/build.sh` (`verum_llvm_sys` et `verum_codegen` s'y lient).
 - La compilation par défaut construit Z3 5.5.0 à partir de `vendor/z3`. Le moteur facultatif cvc5 nécessite la version 1.5.0.
-- **OS hôte** : macOS ou Linux.
+- **OS hôte** : macOS ou Linux nativement ; Windows est pris en charge via MSVC ou WSL2.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
 git submodule update --init --depth 1 -- vendor/z3
+# Optionnel : si vous travaillez sur le moteur cvc5, initialisez également son sous-module :
+# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
 ./llvm/build.sh                  # compile LLVM 23.1.8 en local sous llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
@@ -168,8 +170,7 @@ registre et les portes de vérification de publication.
 - **`verum fmt`** avant chaque commit.
 - **`verum lint --deny-warnings`** doit passer.
 - **Types de raffinement** partout où l'invariant est structurant.
-- **`@verify(static)`** est le comportement par défaut ; montez à
-  `@verify(formal)` pour les fonctions critiques.
+- **Annotations de vérification** : les profils de projet utilisent par défaut `runtime` (`application` et `systems`) ou `formal` / `certified` (`research`), et `[verify].default_strategy` vaut `"formal"` par défaut ; annotez explicitement les fonctions critiques de la bibliothèque standard avec `@verify(formal)` (ou supérieur).
 
 ### Messages de commit {#commit-messages}
 

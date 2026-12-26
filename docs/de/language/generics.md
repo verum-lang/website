@@ -4,7 +4,7 @@ title: Generics
 description: "Typparameter, Schranken, HKT, Existenztypen, Kind-Annotationen, Kontextpolymorphie, Universumspolymorphie."
 locale: "de"
 canonicalId: "language/generics"
-canonicalSha256: "77ff4bb03b0e050f"
+canonicalSha256: "7281d6767fd877ba"
 slug: "/de/docs/language/generics"
 ---
 
@@ -119,15 +119,15 @@ Implementierungen können selbst generisch über Schranken sein:
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -191,21 +191,22 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 ```
 
 Vier Klauselformen lassen sich an einer Funktion stapeln – zwei unter
-`where` (Schranken / Meta) und zwei als nackte Schlüsselwörter auf
-eigenen Signaturzeilen (Vertragsklauseln):
+`where` (Schranken / Meta) und zwei Vertragsklauseln (nackte
+Schlüsselwörter sowie `where ensures` für Nachbedingungen):
 
 - `where T: Bound` – generische Einschränkungen (nach dem Schlüsselwort
   `where`).
 - `where meta <expr>` – Kompilierzeitprädikate auf Generics.
-- `requires <expr>` – Laufzeit-Vorbedingung. Nackt, auf einer eigenen
-  Signaturzeile; wiederholen Sie das Schlüsselwort für mehrere
-  Vorbedingungen (keine Komma-Verkettung).
-- `ensures <expr>` – Laufzeit-Nachbedingung. Nackt; ein Schlüsselwort
-  pro Klausel (keine Komma-Verkettung).
+- `requires <expr>` – Vorbedingungsklausel. Nackt, auf einer eigenen
+  Signaturzeile; mehrere Prädikate können durch Komma getrennt
+  (`requires a, b`) oder durch Wiederholung des Schlüsselworts `requires`
+  geschrieben werden.
+- `ensures <expr>` – Nachbedingungsklausel. Nackt (`ensures p, q` oder
+  wiederholte `ensures`-Klauseln) oder mit `where ensures <expr>`
+  geschrieben (kommagetrennte `ensures`-Elemente).
 
-Formen wie `where requires` / `where ensures`, die ein `where`-Präfix
-mit dem Vertragsschlüsselwort kombinieren, parsen heute **nicht** –
-verwenden Sie die nackten Formen.
+`where requires` parst **nicht** – schreiben Sie Vorbedingungen immer mit
+dem nackten Schlüsselwort `requires`.
 
 Siehe [language/functions](/de/docs/language/functions#contracts) und
 [Verifikation → Verträge](/de/docs/verification/contracts) für die
@@ -404,7 +405,9 @@ unterschiedliche Konzepte:
   Aufrufer wählt den konkreten Typ; die Funktion wird pro Typ
   monomorphisiert, wie bei
   [Statischer vs. dynamischer Dispatch](/de/docs/language/protocols#static-vs-dynamic-dispatch).
-  Verum hat dafür keinen `impl Trait`-Zucker in Argumentposition.
+  Explizite `<T: P>`-Parameter sind der idiomatische Stil, während die
+  Grammatik auch statische Protokolltypen in der Schreibweise
+  `implement P` (oder den kontextuellen Alias `impl P`) akzeptiert.
 - `dyn T` – Laufzeitpolymorphie über Vtable; weniger effizient, dafür
   funktionieren heterogene Sammlungen.
 
@@ -421,9 +424,9 @@ Siehe [language/types](/de/docs/language/types#existential-opaque-types).
 Berechnen Typen aus Typen zur Kompilierzeit:
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 Die rechte Seite ist ein Typausdruck unter Verwendung der Parameter; es

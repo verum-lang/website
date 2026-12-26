@@ -4,7 +4,7 @@ title: Участие в разработке
 description: Как предлагать изменения, открывать issues и отправлять pull requests.
 locale: "ru"
 canonicalId: "community/contributing"
-canonicalSha256: "51b9b8ec50c3c663"
+canonicalSha256: "3b6f45d07563e925"
 slug: "/ru/docs/community/contributing"
 ---
 
@@ -69,12 +69,14 @@ RFC проходит **двухнедельный период обсужден�
 - **Инструментарий Rust**: закреплён в `rust-toolchain.toml` (редакция Rust 2024; `rustup` автоматически установит нужный nightly-канал при запуске `cargo`).
 - **LLVM 23.1.8**: собирается локально в `llvm/install/` скриптом `./llvm/build.sh` (с ним линкуются `verum_llvm_sys` и `verum_codegen`).
 - По умолчанию Z3 5.5.0 собирается из исходников в `vendor/z3`. Для дополнительного бэкенда cvc5 нужна версия 1.5.0.
-- **ОС разработчика**: macOS или Linux.
+- **ОС разработчика**: macOS или Linux нативно; Windows поддерживается через MSVC или WSL2.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
 git submodule update --init --depth 1 -- vendor/z3
+# Опционально: при работе над бэкендом cvc5 также инициализируйте его субмодуль:
+# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
 ./llvm/build.sh                  # собирает локальный LLVM 23.1.8 в llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
@@ -164,8 +166,11 @@ pnpm build           # полная верифицированная production-
 - **`verum fmt`** перед коммитом.
 - **`verum lint --deny-warnings`** должен проходить без ошибок.
 - **Типы уточнений** везде, где инвариант является несущим.
-- **`@verify(static)`** по умолчанию; повышайте до `@verify(formal)` для
-  критических функций.
+- **Аннотации верификации**: профили проектов по умолчанию используют `runtime`
+  (`application` и `systems`) или `formal` / `certified` (`research`), а
+  `[verify].default_strategy` по умолчанию имеет значение `"formal"`;
+  аннотируйте критически важные для безопасности функции стандартной
+  библиотеки явно с помощью `@verify(formal)` (или выше).
 
 ### Сообщения коммитов {#commit-messages}
 

@@ -4,7 +4,7 @@ title: "Образцы"
 description: "Документация Verum: образцы."
 locale: "ru"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/ru/docs/language/patterns"
 ---
 
@@ -250,7 +250,7 @@ match value {
 ```
 
 `x is T` — это образец, который совпадает со значениями типа `T` времени
-компиляции и сужает тип привязки. Он также существует как выражение для
+выполнения и сужает тип привязки. Он также существует как выражение для
 булевых предикатов:
 
 ```verum
@@ -287,11 +287,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -360,11 +360,11 @@ match n {
 
 ### Верификация стражей с помощью SMT {#guard-verification-with-smt}
 
-Включите SMT-верификацию булевых и арифметических стражей с помощью
-`@verify(exhaustiveness)`:
+Включите формальную SMT-верификацию булевых и арифметических стражей с помощью
+`@verify(formal)`, когда включена SMT-верификация стражей:
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -424,13 +424,11 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### Параметры конфигурации {#configuration-knobs}
 
-Проверяющий полноты предоставляет четыре поверхности конфигурации; каждое
-задокументированное поле в каждой из них учитывается потребителем (без
-фиктивных параметров). Пользовательский контракт таков: «задайте поле —
-наблюдайте разницу». Основной `ExhaustivenessConfig` и вариант для зависимых
-образцов разделяют одну и ту же семантику выдачи диагностик: переключение
-`warn_all_guarded` или `max_witnesses` даёт идентичный наблюдаемый эффект
-независимо от того, через какой проверяющий оркестратор направляет проверку.
+Проверяющий полноты предоставляет четыре поверхности конфигурации, каждое
+поле которых напрямую управляет поведением анализа. Основной `ExhaustivenessConfig`
+и вариант для зависимых образцов разделяют одну и ту же семантику выдачи
+диагностик: переключение `warn_all_guarded` или `max_witnesses` даёт одинаковое
+наблюдаемое поведение через любой из двух проверяющих.
 
 #### `ExhaustivenessConfig` (основной путь) {#exhaustivenessconfig-main-path}
 
@@ -461,7 +459,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `check_redundancy`        | `true`       | Включает или отключает проход проверки избыточности по матрице. |
 | `warn_all_guarded`        | `true`       | Выдаёт диагностику W0603 `AllGuarded`, когда каждый образец снабжён стражем. Доступно через `warn_all_guarded_enabled()`. |
 | `use_smt_for_guards`      | `false`      | Доступно через `use_smt_for_guards_enabled()`. Нижестоящие оркестраторы, оборачивающие проверяющий в `SmtGuardVerifier` (из `verum_smt`), обращаются к этому флагу, чтобы решить, передавать ли образцы со стражами в SMT перед признанием `match` исчерпывающим. |
-| `track_index_refinements` | `true`       | Фаза 4 (вычисление индексных уточнений для каждого образца). |
+| `track_index_refinements` | `true`       | Отслеживает индексные уточнения для каждого образца для зависимых и индексированных проверяемых значений. |
 
 #### `SmtGuardConfig` (интерфейс `verum_types`, реализация `verum_smt`) {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

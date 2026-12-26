@@ -4,7 +4,7 @@ title: 编译模型
 description: Verum 编译器如何调度元编程 —— 多遍架构、元沙箱、确定性保证以及资源限制。
 locale: "zh"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/zh/docs/language/meta/compilation-model"
 ---
 
@@ -31,12 +31,18 @@ cog 中的源文件首先被解析为 AST，随后元注册表阶段
 
 ### 第二遍 —— 展开宏 {#pass-2-expand-macros}
 
-利用第一遍建立的注册表，宏展开阶段会展开编译期构造：
+利用第一遍建立的注册表，`MacroExpansionPhase`（`crates/verum_compiler/src/phases/macro_expansion.rs`，接入于 `verum_compiler::api::compile_with_config`）会展开编译期构造：
 
 1. 内置源码派生（`Clone`、`PartialEq`、`Eq`、`Hash`、`TypedRow`、`MysqlTypedRow`，以及项目级的 `Ord` 和 `Default`）生成普通 `implement` 块。
-2. 带标签字面量通过 `LiteralRegistry` 进行解析与校验。
+2. 带标签字面量（`LiteralKind::Tagged`）通过 `LiteralRegistry` 进行解析与校验。
 3. `MetaLinter` 分析元函数中的不安全模式（`@safe`/`@unsafe`）。
 4. 在卫生系统下展开引用拼接（quote splice），随后执行拼接后卫生检查以捕获意外的名称捕获。
+
+:::note{title="默认 CLI 管线与 `MacroExpansionPhase`"}
+
+默认 CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）不会对标签字面量调用 `LiteralRegistry::parse_literal`：`verum_fast_parser` 会检查 `json#` 与 `sh#` 的基本结构，`verum_types` 分配名义标签类型，而 `verum_vbc` 将 `sh#` 直接降级为 `ShellCommand.new(...)`。精确的管线边界请参阅 **[标签字面量](/zh/docs/language/tagged-literals)** 与 **[字面量处理器](./literal-handlers)**。
+
+:::
 
 ### 第三遍 —— 语义分析 {#pass-3-semantic-analysis}
 

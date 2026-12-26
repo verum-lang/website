@@ -4,7 +4,7 @@ title: Lean 差分チェッカー
 description: "Verum の信頼ベースカーネルと独立した Lean 実行ファイル（`verum_replay_checker`）との間の証明書単位の一致ゲート。24 件の正規バッテリーを双方で実行し、各証明書の判定が一致する必要があります。三者証明器リプレイが健全性エクスポートのメタ理論形状を検証するのに対し、このゲートは運用上のカーネルを検証し、再実装と同一の受理/拒否判定を確認します。"
 locale: "ja"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "f2adbc41d72fc6b8"
+canonicalSha256: "759fc92cde047fa1"
 slug: "/ja/docs/architecture/differential-lean-checker"
 ---
 
@@ -27,7 +27,7 @@ slug: "/ja/docs/architecture/differential-lean-checker"
 | カーネル | 実装 |
 |--------|----------------|
 | **信頼ベース** | de Bruijn `Term` 計算体系上のカーネル双方向型チェッカー。判定の権威。 |
-| **Lean リファレンス** | 構造的に同一な `Term` ADT 上の Lean 4 による独立再実装（`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`）。4 つの DEFECT 修正すべて（η 完全性、宇宙オーバーフローガード、whnf フューエル上限、主張型が型であることの検証）をミラーリングします。 |
+| **Lean リファレンス** | 構造的に同一な `Term` ADT 上の Lean 4 による独立再実装（`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`）。強化された 4 つのカーネル不変条件（η 完全性、宇宙オーバーフローガード、WHNF フューエル上限、主張型の検証）をミラーリングします。 |
 
 2 つの実装は同一の型付け規則仕様（`crates/verum_kernel/src/proof_tree.rs` および `crates/verum_proof/src/proof_checker.rs`）に基づいて個別に作成されており、いずれかにバグがある場合にのみ不一致が生じるよう設計されています。
 

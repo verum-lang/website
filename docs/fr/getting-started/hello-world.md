@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: "Hello, World"
 description: "Votre premier programme Verum — le print canonique, un type de raffinement et le solveur SMT en action."
 locale: "fr"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "3ac82b1c5109c95a"
+canonicalSha256: "4f2acd12efc3ca86"
 slug: "/fr/docs/getting-started/hello-world"
 ---
 
@@ -76,7 +76,7 @@ pour le schéma complet du manifeste.
 
 ```verum
 // hello — application Verum
-// Profil : application (sûr par défaut, aucun bloc `unsafe`)
+// Profil : application (sûr par défaut, aucun @unsafe)
 
 mount core.base.{List, Text, Maybe};
 
@@ -114,9 +114,13 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp` compile vers le bytecode VBC (Verum Bytecode) et l’exécute sans
-éditer les liens d’un exécutable natif. La CLI affiche également une durée
-d’exécution, qui dépend de votre machine et de votre programme.
+`--interp` (raccourci pour `--tier interpret`) compile vers le bytecode VBC
+(Verum Bytecode) et l’exécute immédiatement sans éditer les liens d’un
+exécutable natif. Bien que `verum new` indique `verum build` et `verum run`
+comme étapes suivantes, commencer par `--interp` évite la compilation LLVM AOT
+initiale lorsque vous souhaitez simplement un retour rapide. La CLI affiche
+également une durée d’exécution, qui dépend de votre machine et de votre
+programme.
 
 Sans mode explicite, l’exécution du projet suit `[codegen].tier` dans le
 manifeste ; sa valeur par défaut est `"aot"`. Utilisez `verum run --aot`
@@ -241,7 +245,7 @@ error: compilation failed with 1 error
 `verum build` dans le profil `application` se replie sur des vérifications à
 l’exécution pour les raffinements que l’analyse statique ne peut pas traiter.
 Le point d’entrée distinct `verum verify` exécute le pipeline SMT dédié —
-acheminé via `verum_smt.BackendSwitcher`, qui choisit un adaptateur ou un
+acheminé via `verum_smt::SmtBackendSwitcher`, qui choisit un adaptateur ou un
 portefeuille selon la combinaison de théories du prédicat. Les raffinements
 que le solveur prouve sont effacés à l’exécution ; ceux qu’il ne peut pas
 décharger basculent vers des assertions à l’exécution sous `application`.
@@ -352,5 +356,5 @@ C’est toute la physionomie de Verum au quotidien. Chaque programme :
   `verum.toml`, modules, paquets cog, organisation de l’espace de travail.
 - **[Tutoriel : outil CLI typé](/fr/docs/tutorials/cli-tool)** — construire un
   petit programme réel de zéro (30 min).
-- **[Philosophie](/fr/docs/foundations/principles)** — les six principes de
-  conception qui façonnent chaque décision de Verum.
+- **[Principes d’ingénierie](/fr/docs/foundations/principles)** — les dix
+  principes d’ingénierie qui façonnent chaque décision de Verum.

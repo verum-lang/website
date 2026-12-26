@@ -4,7 +4,7 @@ title: "Registre des attributs"
 description: "Référence complète des attributs de déclaration de Verum, de leurs cibles valides, arguments et règles de validation."
 locale: "fr"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "efe69f5688c50c6b"
+canonicalSha256: "e58a84b043a12e3a"
 slug: "/fr/docs/reference/attribute-registry"
 ---
 
@@ -61,7 +61,7 @@ Une dérivation non prise en charge dans un projet produit `W0507`. Un type néc
 | `@repr(transparent)` | type (un seul champ) | Disposition identique à celle du champ interne |
 | `@repr(align(N))` | type | Force l’alignement sur `N` octets |
 | `@repr(packed)` | type | Aucun remplissage entre les champs |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | type somme | Sélectionne la largeur du discriminant |
+| `@repr(UInt8)`, `@repr(UInt16)`, `@repr(UInt32)`, `@repr(UInt64)` | type somme | Sélectionne la largeur du discriminant (les types signés `Int8`..`Int64`, `Byte`, `USize`/`ISize` et les alias en minuscules tels que `u8`..`u64` sont également acceptés) |
 | `@align(N)` | type, field | Force l’alignement sur `N` octets |
 | `@packed` | type | Supprime le remplissage entre les champs (en conflit avec `@bitfield`) |
 | `@bitfield` | type | Déclare un conteneur de champs de bits compacté (en conflit avec `@repr` et `@packed`) |
@@ -94,7 +94,6 @@ L’ensemble complet admis par la grammaire :
 | `@verify(coherent_runtime)` | fn, type | ω · 2 + 4 | Cohérence opérationnelle hybride — certificat α + moniteur ε à l’exécution ; borné par trace ; CI ≤ 5 min |
 | `@verify(coherent)` | fn, type | ω · 2 + 5 | Cohérence opérationnelle stricte — vérification bidirectionnelle α/ε ; simplement exponentielle ; CI ≤ 30 min. À utiliser pour le code critique pour la sûreté exigeant une cohérence opérationnelle complète |
 | `@verify(synthesize)` | fn, type | ≤ ω · 3 + 1 | Mode synthèse — génère un terme satisfaisant la spécification plutôt que de le vérifier ; le routeur de capacités distribue vers un adaptateur capable de synthèse (basé sur SyGuS) |
-| `@verify(assume)` | fn, type | — | Échappatoire — faire confiance au programmeur ; **aucune vérification n’est effectuée**. Hors échelle ; suivi par audit via `verum audit --assumptions` |
 | `@framework(name, "citation")` | axiom, theorem, lemma | — | Marque un énoncé comme un axiome de confiance emprunté à un cadre externe. Signalé par `verum audit --framework-axioms`. |
 | `@framework_translate(src, dst, "citation")` | axiom, theorem, lemma | — | Citation de pont de traduction inter-cadres. |
 
@@ -106,7 +105,7 @@ Plusieurs stratégies peuvent être chaînées (`@verify([proof, static, runtime
 |----------|--------|------------|
 | `@trusted` | fn | Marque une fonction comme vérifiée sûre malgré des opérations non sûres (suivie par audit) |
 | `@unsafe_fn` | fn | Marque une fonction comme nécessitant un contexte non sûr |
-| `@must_use` / `@must_use("msg")` | fn, type, param | Avertit si la valeur de retour n’est pas utilisée |
+| `@must_use` / `@must_use("msg")` | fn, type | Avertit si la valeur de retour n’est pas utilisée |
 | `@must_consume` | type | Alias pour `type linear` — la valeur doit être consommée exactement une fois |
 | `@must_handle` | type | Type d’erreur/résultat que les appelants doivent traiter |
 | `@noescape` | param | Restreint un emprunt de paramètre géré à l’appel synchrone |
@@ -180,7 +179,7 @@ public fn double(n: Int) -> Int { n + n }
 // Extraction du témoin uniquement (Coq).
 @extract_witness(coq)
 public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n })
+    ensures result * result <= n
 { ... }
 
 // Extraction préservant le contrat à travers une frontière FFI.
@@ -222,8 +221,8 @@ Les valeurs par défaut à l’échelle du projet et les surcharges par module r
 | `@no_mangle` | fn, static | Préserve le nom du symbole pour l’édition de liens |
 | `@link_name("name")` | fn | Remplace le nom de symbole pour l’éditeur de liens |
 | `@link_section("name")` | fn | Place le symbole dans une section ELF / Mach-O / PE nommée |
-| `@ownership(transfer_to = "caller" \| "callee")` | ffi item | Transfert de possession à la frontière |
-| `@ownership(borrow = [...])` | ffi item | Les paramètres sont empruntés, et non transférés |
+| `@ownership(transfer_to = "ptr")` / `@ownership(transfer_from = "ptr")` | ffi item | Transfert de possession à la frontière |
+| `@ownership(borrow)` / `@ownership(shared)` | ffi item | Possession empruntée ou partagée à travers la frontière |
 | `@console` | `fn main` | Windows PE `/SUBSYSTEM:CONSOLE` (par défaut ; ignoré hors Windows) |
 | `@gui` | `fn main` | Windows PE `/SUBSYSTEM:WINDOWS` (sans fenêtre console ; ignoré hors Windows) |
 
@@ -252,8 +251,8 @@ Les valeurs par défaut à l’échelle du projet et les surcharges par module r
 | `@inline(always)` | fn | Force la mise en ligne à chaque site d’appel |
 | `@inline(never)` | fn | Interdit la mise en ligne (pour les chemins d’erreur froids) |
 | `@inline(release)` | fn | Met en ligne uniquement en mode release ; traité comme `suggest` en mode debug |
-| `@hot` | fn, match arm | Marque comme chemin chaud ; biaise l’optimisation / la disposition mémoire (en conflit avec `@cold`) |
-| `@cold` | fn, match arm | Marque comme chemin froid ; biaise à l’écart (en conflit avec `@hot` et `@inline`) |
+| `@hot` | fn | Marque comme chemin chaud ; biaise l’optimisation / la disposition mémoire (en conflit avec `@cold`) |
+| `@cold` | fn | Marque comme chemin froid ; biaise à l’écart (en conflit avec `@hot` et `@inline`) |
 | `@likely` | expr, match arm | Indice de prédiction de branchement — branchement probablement pris (en conflit avec `@unlikely`) |
 | `@unlikely` | expr, match arm | Indice de prédiction de branchement — branchement probablement non pris (en conflit avec `@likely`) |
 
@@ -274,7 +273,7 @@ Les valeurs par défaut à l’échelle du projet et les surcharges par module r
 | `@parallel` | loop | Marque pour une exécution parallèle de la boucle |
 | `@reduce(op)` | loop | Déclare un opérateur de réduction (`add`, `multiply`, `min`, `max`, `bitand`, `bitor`, `bitxor`, `and`, `or`, ou les jetons d’opérateurs correspondants) |
 | `@prefetch(access = read \| write, locality = N)` | stmt, expr | Indice de préchargement en cache ; `locality` est compris entre 0 et 3 (0 = flux continu ; 3 = forte localité temporelle) |
-| `@assume(expr)` | stmt, expr, fn | Fournit un prédicat d’hypothèse pour l’optimisation |
+| `@assume(expr)` | stmt, expr | Fournit un prédicat d’hypothèse pour l’optimisation |
 | `@access_pattern(sequential \| random \| streaming)` | field, expr | Déclare le motif d’accès pour les optimisations de disposition mémoire / préchargement |
 
 ### Génération de code {#code-generation}
@@ -327,7 +326,7 @@ Les valeurs par défaut à l’échelle du projet et les surcharges par module r
 | Attribut | Cibles | Sémantique |
 |----------|--------|------------|
 | `@test` | fn (sans arguments) | Enregistre comme test unitaire ; réussit ssi la fonction retourne sans paniquer |
-| `@property` | fn (paramètres typés) | Test basé sur les propriétés — le harnais fournit des entrées aléatoires (100 par défaut) et réduit (shrink) en cas d’échec. Voir **[Outillage → Tests basés sur les propriétés](/fr/docs/tooling/property-testing)**. |
+| `@property` | fn (paramètres typés) | Test basé sur les propriétés — le harnais fournit des entrées aléatoires (256 par défaut) et réduit (shrink) en cas d’échec. Voir **[Outillage → Tests basés sur les propriétés](/fr/docs/tooling/property-testing)**. |
 | `@property(runs = N)` | fn | Remplace le nombre d’itérations par propriété (entier positif). |
 | `@property(seed = 0x…)` | fn | Fixe une graine déterministe unique pour la CI ou la reproduction. |
 | `@test_case(args…)` | fn (paramètres positionnels) | Paramètre un test. Répéter l’attribut développe en cas de test distincts acceptant les littéraux `Int`, `Bool`, `Text` et `Float`. |
@@ -351,7 +350,7 @@ Les valeurs par défaut à l’échelle du projet et les surcharges par module r
 | Attribut | Cibles | Sémantique |
 |----------|--------|------------|
 | `@unused` | param, field, item | Supprime les avertissements de non-utilisation |
-| `@must_use` | fn, type, param | Avertit si le résultat est ignoré |
+| `@must_use` | fn, type | Avertit si le résultat est ignoré |
 | `@validate(min_length = N, max_length = N, min = X, max = Y)` | type, field | Contraintes de validation |
 | `@range(min = X, max = Y)` | field | Contrainte d’intervalle numérique |
 | `@length(min = N, max = N, exact = N)` | field | Contrainte de longueur de texte ou de collection |
@@ -389,7 +388,7 @@ Les valeurs par défaut à l’échelle du projet et les surcharges par module r
 
 | Attribut | Cibles | Sémantique |
 |----------|--------|------------|
-| `@std` / `@std(Group)` | fn, type | Fourniture automatique du contexte standard |
+| `@std` / `@std(Group)` | fn | Fourniture automatique du contexte standard |
 | `@specialize` / `@specialize(negative = ..., rank = N)` | impl | Spécialisation d’implémentation de protocole |
 | `@marker` | protocol | Marque le protocole comme un protocole marqueur (sans méthodes) |
 | `@auto` | protocol | Auto-implémente le protocole pour les types éligibles |

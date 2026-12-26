@@ -4,7 +4,7 @@ title: 函数
 description: "Verum 文档：函数。"
 locale: "zh"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/zh/docs/language/functions"
 ---
 
@@ -96,7 +96,7 @@ fn reverse() -> Int { apply(difference, 11, 27) } // -5
 参数位置可以使用模式，而不仅仅是名称：
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -268,7 +268,7 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-多个前置条件可以用逗号连接在同一条 `requires` 行上。
+多个前置条件既可以用逗号分隔写在同一条 `requires` 子句中，也可以在多行中重复编写 `requires` 关键字以取合取。
 
 ### `ensures`——后置条件 {#ensures-postconditions}
 
@@ -281,7 +281,7 @@ fn abs(x: Int) -> Int
 }
 ```
 
-每个 `ensures` 关键字接收一个布尔表达式；多个子句通过重复编写该关键字来取合取。`result` 指代返回值。有关两条常见注意事项（不要写 `where requires`；每个 `ensures` 写一个子句），参见**[验证 → 契约](/zh/docs/verification/contracts)**。
+多个后置条件既可以用逗号分隔写在同一条 `ensures` 子句中，也可以通过重复 `ensures` 关键字来连接；后置条件同样接受 `where ensures <expr>`（`where requires` 无法解析）。`result` 指代返回值。完整子句文法参见**[验证 → 契约](/zh/docs/verification/contracts)**。
 
 ### 后置条件中的 `old(expr)` {#old-expr-in-postconditions}
 
@@ -291,7 +291,7 @@ fn abs(x: Int) -> Int
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -342,7 +342,7 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 ```
 
 - `?` 会通过可调用对象的返回转换或其局部 `try` 处理器来传播 `Result.Err` 或 `Maybe.None`。
-- `throw E` 构造并传播错误，仅在声明了 `throws(...)` 时合法。
+- `throw E` 构造并传播错误。在 `try ... recover` 块之外，若在缺少匹配 `throws(...)` 子句的函数中使用 `throw`，编译器会发出警告（请在签名上声明 `throws(...)`，或在 `try ... recover` 中处理该错误）。
 
 ## 闭包 {#closures}
 
@@ -442,5 +442,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

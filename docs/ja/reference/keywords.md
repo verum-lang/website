@@ -4,7 +4,7 @@ title: キーワード
 description: Verum の予約キーワード、束縛不可キーワード、および文脈依存キーワードの 3 階層完全リファレンス。
 locale: "ja"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/ja/docs/reference/keywords"
 ---
 
@@ -194,7 +194,7 @@ let is_ready = true;        // 有効
 | `ghost` | `theorem` および `lemma` 宣言における証明専用の消去される契約句の接頭辞。 |
 | `some` | 存在型の接頭辞（`some I: Iterator<Item = Int>`）。 |
 | `dyn` | 動的プロトコルオブジェクト型の接頭辞（`dyn Display`）。 |
-| `universe` | ジェネリクスにおける宇宙レベルパラメータ（`fn id<universe u, A: Type(u)>(x: A) -> A`）。 |
+| `universe` | ジェネリクスにおける宇宙レベルパラメータ（`fn retain_at<universe u>(value: Type(u)) -> Type(u)`）。 |
 | `Type` | 型宇宙（`Type`、`Type(0)`、`Type(u)`）およびカインド注釈（`F: Type -> Type`）。 |
 | `Prop` | 証明無関係な命題の宇宙（`Prop : Type(1)`）。 |
 | `Level` | 宇宙レベルのカインド注釈（`u: Level`）。 |

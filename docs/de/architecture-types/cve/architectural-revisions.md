@@ -5,7 +5,7 @@ description: "Die Chronik der Selbstanwendung nach §20.4 — wie sich die CVE-A
 slug: "/de/docs/architecture-types/cve/architectural-revisions"
 locale: "de"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "96510ae4459d20de"
+canonicalSha256: "9c4751ecd15d0b2c"
 ---
 
 # CVE — Chronik der Architekturrevisionen {#cve-architectural-revisions-chronicle}
@@ -39,7 +39,7 @@ ShapeDeclarations {
 
 `Lifecycle`: `[T]` Theorem (das eigene §1 der Chronik beweist den
 CVE-Abschluss des Chronik-Artefakts — siehe §1 unten). Die
-`self_reference`-Deklaration ist ungleich `None`, weil dieses Dokument
+`self_reference`-Deklaration ist ungleich `Maybe.None`, weil dieses Dokument
 **der Fixpunkt** des Operators unter sich selbst **ist**.
 
 Ein CVE-L4-Architekturgesetz ohne expliziten Revisionsmechanismus
@@ -102,9 +102,9 @@ CVE-Abschluss:
   L2-Verfeinerung klassifizierte Defekte modifizieren die
   Methodik-Schicht, ohne L4 anzutasten. Das Verum-seitige
   [`AntiPatternCode`-Roster](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)
-  (`core/architecture/anti_patterns.vr::AntiPatternCode`)
+  (`core.architecture.anti_patterns.AntiPatternCode`)
   und der [`ArchitecturalDefect`-Record](#defect-record)
-  (`core/architecture/types.vr::ArchitecturalDefect`) machen das
+  (`core.architecture.types.ArchitecturalDefect`) machen das
   Verfahren maschinenhandhabbar.
 
 Dies schließt die Rekursion des Architekturgesetzes: Seine Evolution
@@ -577,7 +577,7 @@ dediziertes Anti-Pattern auf beiden Seiten geschlossen:
    Selbst-X-Muster aufweist (`self_path` in `composes_with`,
    `Read`/`Write`-Ressourcen-Tags oder `CustomCapability`-Tags in
    `exposes`/`requires`), während `declarations.self_reference` gleich
-   `None` ist.
+   `Maybe.None` ist.
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    Kernel-Entlastungsbrücke in `core/architecture/anti_patterns.vr`.
 

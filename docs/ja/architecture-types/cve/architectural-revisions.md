@@ -5,7 +5,7 @@ description: "§20.4 自己適用の年代記 — 批判のもとで CVE アー�
 slug: "/ja/docs/architecture-types/cve/architectural-revisions"
 locale: "ja"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "96510ae4459d20de"
+canonicalSha256: "9c4751ecd15d0b2c"
 ---
 
 # CVE — アーキテクチャ改訂年代記 {#cve-architectural-revisions-chronicle}
@@ -35,7 +35,7 @@ ShapeDeclarations {
 }
 ```
 
-`Lifecycle`：`[T]` 定理（この年代記自身の §1 が年代記成果物の CVE 閉包を証明しています — 下記の §1 を参照）。この文書**自体が**、それ自身の作用素のもとでの不動点であるため、`self_reference` 宣言は非 `None` です。
+`Lifecycle`：`[T]` 定理（この年代記自身の §1 が年代記成果物の CVE 閉包を証明しています — 下記の §1 を参照）。この文書**自体が**、それ自身の作用素のもとでの不動点であるため、`self_reference` 宣言は非 `Maybe.None` です。
 
 明示的な改訂メカニズムを持たない CVE-L4 アーキテクチャ法則は、ホストとなる知識体系が進化する速度で教条化してしまいます。硬直化を防ぐため、CVE アーキテクチャは CVE-L4 に**明示的な改訂手順**を備えています。これは CVE-L5 の監査年代記（[7 層構造](./seven-layers.md)に準拠）と対称ですが、アーキテクチャ法則そのものに作用する点が異なります。欠陥はアーキテクチャに対して登録され、種別ごとに分類され、適切な階層（stratum）で解決されます。
 
@@ -53,7 +53,7 @@ ShapeDeclarations {
   1. **生産性（Productivity）。** その原則を適用することで CVE 監査に合格する成果物が得られるか。CVE に従って構築されたコーパスが体系的に `[T]` 成熟成果物を生み出すなら、その原則は生産性を実証していることになります。CVE への忠誠を謳うシステムが `[I]` 違反者で満たされるなら、原則が実際に適用されていないか、仕様の記述が不適切であることになります。
   2. **批判に対する反脆弱性（Antifragility under critique）。** この年代記に記録される一連の独立した監査および反証の試みは、アーキテクチャの基幹部分を破壊することなく、不変のまま保つかもしくは精緻化するものでなければなりません。批判のたびに主要部分が破壊されるなら、その原則は不安定です。
   3. **階層化の最小性（Minimality of stratification）。** 7 つの層と 3 つの軸は、層間の漏れ（inter-layer leaks）なしに成果物を明確に分離できなければなりません。欠陥が体系的に単一の層へ局所化できない場合、原則には冗長なカテゴリまたは欠落したカテゴリが含まれています。
-- **E（実行可能 / Executable）** — 解決手順は L3 メタ方法論ディスパッチを通じて実行可能です。L4 改訂と分類された欠陥はアーキテクチャ法則を修正し、L2 精緻化と分類された欠陥は L4 に触れずに方法論レイヤーを修正します。Verum 側の [`AntiPatternCode` ロスター](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)（`core/architecture/anti_patterns.vr::AntiPatternCode`）と [`ArchitecturalDefect` レコード](#defect-record)（`core/architecture/types.vr::ArchitecturalDefect`）により、この手順は機械処理可能になっています。
+- **E（実行可能 / Executable）** — 解決手順は L3 メタ方法論ディスパッチを通じて実行可能です。L4 改訂と分類された欠陥はアーキテクチャ法則を修正し、L2 精緻化と分類された欠陥は L4 に触れずに方法論レイヤーを修正します。Verum 側の [`AntiPatternCode` ロスター](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)（`core.architecture.anti_patterns.AntiPatternCode`）と [`ArchitecturalDefect` レコード](#defect-record)（`core.architecture.types.ArchitecturalDefect`）により、この手順は機械処理可能になっています。
 
 これによりアーキテクチャ法則の再帰が閉じられます。すなわち、その進化は外部の権威に訴えることなく、それ自身によって統治されます。
 
@@ -286,7 +286,7 @@ Rust 側のミラーは `verum_kernel::arch::ArchitecturalDefect` であり、`c
 1. **`FixpointClass`** — 不動点定理の普遍性分類子であり、3 つのコンポーネント列挙型（`FixpointCategory`、`EndomorphismClass`、`FixpointTheorem`）と 4 つのスマートコンストラクタ（`fixpoint_class_banach`、`fixpoint_class_tarski`、`fixpoint_class_adamek`、`fixpoint_class_custom_fixpoint`）を持つレコード $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$。[分節衛生 §8.1](./articulation-hygiene.md#fixpoint-class-universal) を参照してください。
 2. **`SelfReferenceWitness`** — 作用素 + 不動点のペアを第一級の宣言プロパティとしてパッケージ化するレコード `{ operator, fixed_point, fixpoint_class }`。
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`** — `purpose`、`substrate`、`anchoring`、`e_sense` と並べて証人をパッケージ化します。
-4. **`AP-040 SelfReferenceWithoutOperator`** — cog の `Shape` が self-X パターン（`composes_with` 内の `self_path`、あるいは `exposes`/`requires` 内の `Read`/`Write` リソースタグまたは `CustomCapability` タグ）を示しているにもかかわらず `declarations.self_reference` が `None` である場合に発火します（厳格モードでは `Error`、それ以外は `Warning`）。
+4. **`AP-040 SelfReferenceWithoutOperator`** — cog の `Shape` が self-X パターン（`composes_with` 内の `self_path`、あるいは `exposes`/`requires` 内の `Read`/`Write` リソースタグまたは `CustomCapability` タグ）を示しているにもかかわらず `declarations.self_reference` が `Maybe.None` である場合に発火します（厳格モードでは `Error`、それ以外は `Warning`）。
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** — `core/architecture/anti_patterns.vr` 内のカーネル検証ブリッジ。
 
 このクローズにより、§16 は非公式なレビュープロトコルから、チェック時に強制される型付き L4 アーキテクチャプロパティへと格上げされました。以下を参照してください。

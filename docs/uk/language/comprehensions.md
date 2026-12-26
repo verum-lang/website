@@ -4,7 +4,7 @@ title: "Вирази включення"
 description: "Вирази включення для списків, потоків, відображень, множин і генераторів з уніфікованим синтаксисом клауз."
 locale: "uk"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/uk/docs/language/comprehensions"
 ---
 
@@ -166,8 +166,10 @@ fn main() {
 Найлінивіша з контейнерних форм — без матеріалізації, без обв'язки потоків,
 лише протокол ітератора. Вираз `gen{…}` обчислюється в `Generator<T>`;
 функція може повертати його під цим конкретним іменем або приховати за
-екзистенціальним `some I: Iterator<Item = T>` — у Verum немає цукру
-`impl Trait` у позиції повернення, реальним ключовим словом є `some` (див.
+канонічним екзистенціальним синтаксисом типу повернення
+`some I: Iterator<Item = T>` (граматика також приймає `implement Protocol`
+та `impl Protocol` для статичних типів протоколів, тоді як `some` є
+ідіоматичною екзистенціальною формою; див.
 [Узагальнення → Екзистенціальні типи](/uk/docs/language/generics#existential-types)).
 
 ```verum
@@ -189,7 +191,7 @@ let g = gen{ i * i for i in 0..5 };
 `Generator<T>`, виведений для виразу `gen{...}`, поки що не підключає
 диспетчеризацію методів `Iterator` у перевірнику типів: виклик `.collect()` або
 `.next()` дає `error<E400>`, а обхід циклом `for` дає `error<E405>`. Для
-працездатних лінивих ітераторів сьогодні використовуйте конструктори з
+працездатних лінивих ітераторів використовуйте конструктори з
 `core.async.generator` (`Generator.from_fn`, `generator_from_fn`,
 `generator_unfold`, `generator_range`, `generator_repeat`,
 `generator_successors`) або визначайте функцію-генератор (`fn*`).
@@ -269,7 +271,7 @@ let inc    = stream[0..=100];            // лінивий [0, 100]
 
 Потокові літерали приймаються парсером (`stream_literal_expr`) і мають
 пониження до VBC, однак автономне виведення типів для потокових літералів
-наразі потребує додаткового контексту типів. Для працездатних потоків сьогодні
+наразі потребує додаткового контексту типів. Для працездатних потоків
 використовуйте конструктори з `core.async.stream` (`iter`, `stream_once`,
 `stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`,
 `stream_unfold`, `interval`; див. [`stdlib/async`](/uk/docs/stdlib/async)).

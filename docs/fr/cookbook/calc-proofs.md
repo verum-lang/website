@@ -1,9 +1,9 @@
 ---
-title: "Écrire une petite preuve avec `calc`"
+title: "Écrire une petite preuve avec calc"
 description: "Des preuves équationnelles qui se lisent comme de l'algèbre — étape par étape."
 locale: "fr"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/fr/docs/cookbook/calc-proofs"
 ---
 

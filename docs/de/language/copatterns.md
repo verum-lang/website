@@ -4,7 +4,7 @@ title: Copatterns & Koinduktion
 description: "Unendliche Datenstrukturen durch Beobachtungen — `cofix`, Copattern-Rümpfe und Produktivität."
 locale: "de"
 canonicalId: "language/copatterns"
-canonicalSha256: "a1a42f906734e5e2"
+canonicalSha256: "d0a0de884fc0b22e"
 slug: "/de/docs/language/copatterns"
 ---
 
@@ -54,6 +54,9 @@ fn_keyword      = 'fn' , [ '*' ] ;
 function_modifiers = [ 'pure' ] , [ meta_modifier ] , [ 'async' ]
                    , [ 'cofix' ] , [ 'unsafe' ] | epsilon ;
 
+coinductive_def = ( 'coinductive' | 'codata' ) ,
+                  ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
+
 copattern_body  = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , '}' ;
 copattern_arm   = '.' , identifier , '=>' , expression ;
 ```
@@ -86,9 +89,10 @@ Dies ist das Dual zur Terminierungsprüfung bei der Induktion: Induktion verlang
 Der Parser akzeptiert `cofix`-Funktionen mit Copattern-Rümpfen und der Compiler bindet die strukturelle Produktivitätsprüfung (`check_cofix_productivity`) ein, jedoch ist die Typinferenz für `copattern body`-Ausdrücke unvollständig und meldet sowohl für produktive als auch für unproduktive Definitionen `Type inference for expression kind 'copattern body' requires additional context`, bevor die Produktivitätsprüfung ausgeführt wird.
 :::
 
-## Koinduktive Protokolle {#coinductive-protocols}
+## Koinduktive Protokolle und Typen {#coinductive-protocols}
 
-Das Protokoll, das eine `cofix`-Funktion bedient, ist ein gewöhnliches Protokoll:
+Das Protokoll, das eine `cofix`-Funktion bedient, kann als gewöhnliches
+Protokoll deklariert werden:
 
 ```verum
 type Stream<T> is protocol {
@@ -103,7 +107,27 @@ type Conway is protocol {
 };
 ```
 
-Jedes Protokoll, dessen Methoden dasselbe Protokoll (oder einen anderen koinduktiven Typ) zurückgeben, ist als `cofix`-Ziel zulässig.
+Die Grammatik bietet außerdem dedizierte `coinductive`- und
+`codata`-Typdefinitionen (`coinductive_def`), um Typen direkt über ihre
+Beobachtungen zu deklarieren (entweder als Methoden-Destruktoren oder als
+Record-Felder):
+
+```verum
+type Stream<A> is coinductive {
+    fn head(&self) -> A;
+    fn tail(&self) -> Stream<A>;
+};
+
+// Schreibweise in Record-Form (`codata` ist ein kontextueller Bezeichner):
+type StreamRecord<A> is codata {
+    head: A,
+    tail: StreamRecord<A>,
+};
+```
+
+Jedes Protokoll und jeder koinduktive Typ, dessen Beobachtungen denselben Typ
+(oder einen anderen koinduktiven Typ) zurückgeben, ist als `cofix`-Ziel
+zulässig.
 
 ## Ausgearbeitetes Beispiel: Hamming-Zahlen {#worked-example-hamming-numbers}
 
@@ -148,8 +172,13 @@ cofix fn zip<A, B>(a: Stream<A>, b: Stream<B>) -> Stream<(A, B)> {
 }
 
 fn take<T>(s: Stream<T>, n: Int) -> List<T> {
-    if n == 0 { List.new() }
-    else      { List.prepend(s.head(), take(s.tail(), n - 1)) }
+    if n <= 0 {
+        List.new()
+    } else {
+        let mut rest = take(s.tail(), n - 1);
+        rest.insert(0, s.head());
+        rest
+    }
 }
 ```
 
@@ -167,7 +196,7 @@ Siehe [verification/cubical-hott](/de/docs/verification/cubical-hott) für Pfadg
 
 ```verum
 async cofix fn readings() -> AsyncStream<Reading>
-    using [SensorBus]
+    using [bus: SensorBus]
 {
     .head => bus.read().await,
     .tail => readings(),

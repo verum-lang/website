@@ -1,40 +1,48 @@
 ---
 sidebar_position: 8
 title: リテラルハンドラ
-description: "コンパイル時のタグ付きリテラル（`sql#\"...\"`、`rx#\"...\"`、`json#\"...\"`、`sh#\"...\"`）、タグ付き補間（`${expr}`）、`@tagged_literal`、および `@interpolation_handler`。"
+description: "タグ付きリテラル（`sql#\"...\"`、`rx#\"...\"`、`json#\"...\"`、`sh#\"...\"`）、`LiteralRegistry` パーサ、タグ付き補間（`${expr}`）、`@tagged_literal`、および `@interpolation_handler`。"
 locale: "ja"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "533381eef2b053bf"
+canonicalSha256: "b7e3db2704d6987b"
 slug: "/ja/docs/language/meta/literal-handlers"
 ---
 
 # リテラルハンドラ {#literal-handlers}
 
-Verum は、SQL クエリ、正規表現、日付、URI、JSON ドキュメント、シェルコマンドなどを未検証の `Text` 文字列のままにせず、ドメイン固有のリテラルをコンパイル時に検証します。
+Verum のリテラルハンドラ・アーキテクチャは、公称ドメイン型と `LiteralRegistry` 内のコンパイル時パーサを通じて、ドメイン固有のリテラル（SQL クエリ、正規表現、日付、URI、JSON ドキュメント、シェルコマンド）を型のない `Text` 文字列から分離します。
 
 文法（`grammar/verum.ebnf`）は以下をサポートしています：
 
 - **タグ付きリテラル** — `tag#"content"`（エスケープ付きの通常文字列）および
   `tag#"""content"""`（複数行の生文字列）。
 - **タグ付き補間リテラル** — `tag#"prefix ${expr} suffix"` および
-  `tag#"""... ${expr} ..."""`。コンパイル時のドメイン解析と安全な `${expr}` 補間を組み合わせます。
+  `tag#"""... ${expr} ..."""`。ドメインタグと `${expr}` 補間を組み合わせます。
 - **フォーマット文字列と安全な補間ハンドラ** — 組み込みの `f"..."` / `fmt"..."`、および
   `@interpolation_handler("name")` で宣言されたカスタムハンドラ。
+
+:::warning{title="パイプラインの適用範囲: `MacroExpansionPhase` とデフォルト CLI"}
+
+`LiteralRegistry::parse_literal` を通じた完全なコンパイル時パースは、`LiteralKind::Tagged` ノードを処理する際に `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）内で実行されます。
+
+デフォルトの CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）は現在 `LiteralRegistry::parse_literal` を呼び出し**ません**。`json#` と `sh#` に対する基本的なパース時構造チェック（`verum_fast_parser`）を実行し、`verum_types` で公称タグ型を割り当て、他のタグの内容を検証することなく `sh#` を POSIX エスケープ（`Escaper.posix`）付きで直接 `core.shell.command.ShellCommand.new(...)` へローワリングします。デフォルト CLI の完全な型テーブルとローワリング挙動については、**[タグ付きリテラル](/ja/docs/language/tagged-literals)** を参照してください。
+
+:::
 
 ## リテラルハンドラを使う理由 {#why-literal-handlers}
 
 ```verum
-// タグ付きリテラルなし — 単なる Text であり、エラーは実行時まで検出されない:
+// 単なる Text — ドメイン型なし:
 let raw_sql: Text = "SELECT * FROM users WHERE id = ?";
 let raw_re: Text = """^[a-z]+@[a-z]+\.[a-z]+$""";
 
-// タグ付きリテラルあり — コンパイル時に構文解析および検証される:
+// タグ付きリテラル — LiteralRegistry パーサを備えた公称ドメイン型:
 let q = sql#"SELECT * FROM users WHERE id = ${user_id}";
 let re = rx#"^[a-z]+@[a-z]+\.[a-z]+$";
 let created = d#"2025-01-15T10:30:00Z";
 ```
 
-タグ付きリテラル内の構文エラーは、そのリテラルのソーススパンとともにコンパイル時に報告されます。
+`MacroExpansionPhase` が `LiteralRegistry::parse_literal` を呼び出すと、サポートされているタグ付きリテラル内の構文エラーは、そのリテラルのソーススパンとともにコンパイル時に報告されます。
 
 ## タグ付きリテラル {#tagged-literals}
 
@@ -50,7 +58,7 @@ tagged_interpolation = '${' , expression , '}' ;
 
 ### 複数行形式 {#multi-line-form}
 
-三重引用符 `"""..."""` は複数行の生文字列（バックスラッシュエスケープは処理されず、リテラルの三重引用符を書くには `""""` と記述します）でありながら、タグ付き補間リテラル内では `${expr}` 補間を引き続き許可します：
+三重引用符 `"""..."""` は複数行の生文字列（バックスラッシュエスケープは処理されず、埋め込まれた `"` および `""` はそのままリテラルとなり、`N >= 3` 個の連続した引用符が `N - 3` 個の末尾リテラル引用符を伴ってリテラルを閉じます）でありながら、タグ付き補間リテラル内では `${expr}` 補間を引き続き許可します：
 
 ```verum
 let payload = json#"""
@@ -68,25 +76,25 @@ let query = sql#"""
 """;
 ```
 
-### コンパイラに同梱されている組み込みタグ付きリテラル {#built-in-tagged-literals-shipped-with-the-compiler}
+### `LiteralRegistry` 内の組み込みタグ付きリテラル {#built-in-tagged-literals-shipped-with-the-compiler}
 
-コンパイラは、以下の組み込みタグ付きリテラルパーサを `LiteralRegistry`（`crates/verum_compiler/src/literal_registry.rs`）に事前登録しています：
+`LiteralRegistry`（`crates/verum_compiler/src/literal_registry.rs`）は、`MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）向けに以下の組み込みタグ付きリテラルパーサを事前登録しています：
 
-| タグ | 解析後の表現 | 説明 |
-|------|--------------|------|
+| タグ | `ParsedLiteral` バリアント | 説明 |
+|------|-------------------------|-------------|
 | `d#`, `date#`, `datetime#` | `DateTime` (Unix タイムスタンプ) | ISO 8601 日付 / 日時（例：`d#"2025-01-15T10:30:00Z"`） |
 | `duration#`, `dur#` | `Duration` (ナノ秒) | 期間リテラル（例：`dur#"500ms"`、`duration#"2h30m"`） |
-| `rx#`, `regex#` | `Regex` | コンパイル時に検証された正規表現 |
+| `rx#`, `regex#` | `Regex` | 正規表現バリデータ |
 | `interval#` | `Interval` | 閉境界・開境界を持つ数値区間（例：`interval#"[0, 100)"`） |
 | `mat#`, `matrix#` | `Matrix` | 行優先順の浮動小数点行列（例：`mat#"[[1, 2], [3, 4]]"`） |
-| `url#`, `uri#` | `Uri` | RFC 3986 に準拠して検証された URI / URL |
-| `email#` | `Email` | 検証済みのメールアドレス |
-| `uuid#`, `guid#` | `Uuid` | 検証および正規化された UUID |
-| `json#` | `Json` | コンパイル時に検証された JSON 値 |
-| `xml#` | `Xml` | コンパイル時に検証された XML ドキュメント |
-| `yaml#`, `yml#` | `Yaml` | コンパイル時に検証された YAML ドキュメント |
-| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | 方言タグ、`${expr}` パラメータスロット、および 64 ビットステートメントフィンガープリントを備えた、コンパイル時検証済み SQL |
-| `sh#` | `ShellCmd` | `core.shell.exec.sh()` へローワリングされるシェルコマンドテンプレート。`${expr}` は `core.shell.escape.Escaper.posix` により自動エスケープされます（`unsafe` 内の `$unsafe{...}` はエスケープをバイパスします） |
+| `url#`, `uri#` | `Uri` | RFC 3986 URI / URL パーサ |
+| `email#` | `Email` | メールアドレスパーサ |
+| `uuid#`, `guid#` | `Uuid` | 正規化された UUID パーサ |
+| `json#` | `Json` | JSON パーサ（デフォルト CLI ではパース時に構造チェックも行われます） |
+| `xml#` | `Xml` | XML ドキュメントパーサ |
+| `yaml#`, `yml#` | `Yaml` | YAML ドキュメントパーサ |
+| `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | 方言タグ、`${expr}` パラメータスロット、および 64 ビットステートメントフィンガープリントを備えた SQL パーサ |
+| `sh#` | `ShellCmd` | シェルコマンドテンプレート。VBC コード生成（`verum_vbc`）では `core.shell.command.ShellCommand.new(...)` へ直接ローワリングされ、`${expr}` は `core.shell.escape.Escaper.posix` により自動エスケープされます（`$unsafe{...}` はエスケープをバイパスします） |
 
 さらに、形式検証の契約アノテーション向けに `contract#"..."` が文法上で認識されます。
 
@@ -119,9 +127,11 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="カスタム `@tagged_literal` ハンドラの現在のディスパッチ"}
+:::note{title="組み込みおよびカスタム `@tagged_literal` ハンドラの現在のディスパッチ"}
 
-上記の組み込みタグは `LiteralRegistry` 内で完全なコンパイル時パーサを実行します。ユーザー定義の `@tagged_literal("tag")` ハンドラはパス 1 の間に `LiteralRegistry` へ検証・登録されますが、任意のユーザー Verum ハンドラ関数のコンパイル時呼び出しは、現在ユーザー本体のインライン実行ではなく `ParsedLiteral::Custom` を生成します。
+`MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）では、上記の組み込みタグが `LiteralKind::Tagged` ノードに対して `LiteralRegistry` 内のコンパイル時パーサを実行する一方で、ユーザー定義の `@tagged_literal("tag")` ハンドラはパス 1 の間に検証および登録され、現在はユーザー Verum 本体をインライン実行するのではなく `ParsedLiteral::Custom` を生成します。
+
+デフォルトの CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）では、`LiteralRegistry::parse_literal` は呼び出されません。タグ付きリテラルは `verum_types` で公称型を受け取り、`json#` と `sh#` に対して基本的なパース時構造チェックが実行され、`sh#` は直接 `ShellCommand.new(...)` にローワリングされます。**[タグ付きリテラル](/ja/docs/language/tagged-literals)** を参照してください。
 
 :::
 
@@ -146,7 +156,7 @@ public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStrea
 }
 ```
 
-通常のコードにおける SQL やシェルテンプレートには、コンパイル時の構文解析、パラメータ化、および POSIX エスケープをコンパイラ内で直接実行する組み込みのタグ付き補間形式 `sql#"SELECT * FROM users WHERE id = ${id}"` および `sh#"ls -la ${dir}"` の使用を推奨します。
+デフォルトの CLI パイプライン上の実行可能コードでは、`sh#"ls -la ${dir}"` は Tier 0 と Tier 1 AOT の双方で `${expr}` の自動 POSIX エスケープ付きで `ShellCommand.new(...)` に直接ローワリングされます。`sql#"SELECT * FROM users WHERE id = ${id}"` のパラメータスロット解析は `MacroExpansionPhase` 配下の `LiteralRegistry` で実行されます（`MacroExpansionPhase` 以外で実行時にクエリを実行する場合は、`core.database` 内のパラメータ化クエリ API を使用してください）。
 
 ## リンタの安全性アノテーション（`@safe` / `@unsafe`） {#linter-safety-annotations-safe-unsafe}
 

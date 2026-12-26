@@ -4,7 +4,7 @@ title: Funktionen
 description: "Verum-Dokumentation: Funktionen."
 locale: "de"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/de/docs/language/functions"
 ---
 
@@ -219,7 +219,7 @@ die unterstützten Kontextprüfungen.
 Parametermuster, nicht nur Namen:
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -507,8 +507,9 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Mehrere Vorbedingungen werden auf einer einzigen `requires`-Zeile durch
-Komma getrennt.
+Mehrere Vorbedingungen können auf einer einzigen `requires`-Klausel durch
+Komma getrennt oder durch Wiederholen des Schlüsselworts `requires` auf
+eigenen Zeilen konjunktiv verbunden werden.
 
 ### `ensures` – Nachbedingungen {#ensures-postconditions}
 
@@ -521,12 +522,13 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Jedes `ensures`-Schlüsselwort nimmt einen booleschen Ausdruck entgegen;
-mehrere Klauseln werden durch Wiederholen des Schlüsselworts konjunktiv
-verbunden. `result` bezieht sich auf den Rückgabewert. Siehe
+Mehrere Nachbedingungen können entweder durch Komma getrennt in einer
+einzigen `ensures`-Klausel oder durch Wiederholen des Schlüsselworts
+`ensures` geschrieben werden; für Nachbedingungen wird auch
+`where ensures <expr>` akzeptiert (`where requires` lässt sich nicht
+parsen). `result` bezieht sich auf den Rückgabewert. Siehe
 **[Verifikation → Verträge](/de/docs/verification/contracts)** für die
-Zusammenfassung der beiden Fallstricke (kein `where requires`; ein
-`ensures` pro Klausel).
+vollständige Klausel-Grammatik.
 
 ### `old(expr)` in Nachbedingungen {#old-expr-in-postconditions}
 
@@ -537,7 +539,7 @@ nützlich für „Delta“-Verträge:
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -601,8 +603,11 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 
 - `?` propagiert ein `Result.Err` oder `Maybe.None` über die
   Rückgabekonvertierung des Aufrufbaren oder seinen lokalen `try`-Handler.
-- `throw E` konstruiert und propagiert einen Fehler; nur gültig, wenn
-  `throws(...)` deklariert ist.
+- `throw E` konstruiert und propagiert einen Fehler. Außerhalb eines
+  `try ... recover`-Blocks gibt die Verwendung von `throw` in einer Funktion
+  ohne passende `throws(...)`-Klausel eine Compiler-Warnung aus (deklarieren
+  Sie `throws(...)` in der Signatur oder behandeln Sie den Fehler in
+  `try ... recover`).
 
 ## Closures {#closures}
 
@@ -788,5 +793,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

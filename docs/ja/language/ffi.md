@@ -4,7 +4,7 @@ title: FFI（外部関数インタフェース）
 description: "Verum ドキュメント: FFI（外部関数インタフェース）。"
 locale: "ja"
 canonicalId: "language/ffi"
-canonicalSha256: "b1fe1ed7bf1c3859"
+canonicalSha256: "63a4b4137cae349a"
 slug: "/ja/docs/language/ffi"
 ---
 
@@ -60,7 +60,7 @@ Verum から利用可能な C 関数を宣言します。これらの宣言は�
 fn win_api_call(x: Int) -> Int;
 ```
 
-呼び出し規約には `C`、`stdcall`、`fastcall`、`aapcs`、`swiftcall`、および（アセンブリ相互運用向けの）`naked` があります。
+呼び出し規約には `C`、`stdcall`、`fastcall`、`sysv64`、`system`、`interrupt`、および（アセンブリ相互運用向けの）`naked` があります。
 
 ## Verum 関数の C への公開 {#exposing-verum-to-c}
 
@@ -93,7 +93,7 @@ ffi MyLib {
     memory_effects = Writes(out);
     thread_safe   = true;
     errors_via    = ReturnCode(result < 0);
-    @ownership(transfer_to = "caller", borrow = [input])
+    @ownership(transfer_to = "caller")
 }
 ```
 
@@ -114,8 +114,8 @@ ffi MyLib {
   - `Errno` — スレッドローカルな `errno`。
   - `ReturnCode(pattern)` — センチネル戻り値。パターンはエラーとみなす条件を表します。`ReturnCode(result < 0)` は「負の戻り値がエラー」を意味します。
   - `ReturnValue(expr)` — 呼び出しが特定の識別値を返し、それが `expr` と等しい場合にエラーが通知されたことを示します。省略可能な `with Errno` 接尾辞は、`errno` がエラーコードを保持することを示します（例：`ReturnValue(null) with Errno`）。
-  - `Exception` — C++ 例外（`extern "C++"` 向け）。
-- **`@ownership(...)`** — 割り当てを誰が所有し、何が借用され、何が移譲されるか。モードは次のとおりです。
+  - `Exception` — FFI エラープロトコル文法における外部アンワインド／例外境界（`extern "C++"` 自体は未サポートであるため、C++ ライブラリは `extern "C"` シムでラップしてください）。
+- **`@ownership(...)`** — 境界に対する単一の所有権モードを宣言します。モードは次のとおりです。
   - `transfer_to = "caller"` — 呼び出しが所有権付きリソースを返すため、呼び出し側がそれを解放しなければならない。
   - `transfer_from = "caller"` — 呼び出しが引数の所有権を奪うため、呼び出し側は以後それを使用してはならない。
   - `borrow` — 所有権の変更なし。呼び出し側が所有権を保持する。
@@ -158,7 +158,7 @@ type CStruct is {
 
 - 配列の要素数はレイアウトサイズ上限内の正の定数に解決される必要があり、集合体のネストおよびエイリアス展開は深さが制限されています（最大 8 階層）。
 - 未サポートの非 C フィールド型（`Tuple`、サイズ不定の `Slice`、`Text`、ジェネリック型、未解決の型パス、明示的な整数 `@repr(...)` を持たない直和型、循環するまたは深すぎる型エイリアス、値による再帰レコード）はコンパイル時エラーになります。
-- 固定長配列 `[T; N]`（直接または型エイリアス経由）は、外部関数シグネチャにおいて値渡しまたは値返しできません。代わりにポインタまたは参照を渡してください。`&[T; N]`、`&mut [T; N]`、`&unsafe [T; N]`、`*const [T; N]`、`*mut [T; N]` は有効なポインタパラメータ（`CType::Ptr`）のままです。
+- 固定長配列 `[T; N]`（直接または型エイリアス経由）は、外部関数シグネチャにおいて値渡しまたは値返しできません。代わりにポインタまたは参照を渡してください。`&[T; N]`、`&mut [T; N]`、`&unsafe [T; N]`、`*const [T; N]`、`*mut [T; N]` は有効なポインタパラメータのままです。
 
 64 ビット ARM および x86 ターゲットでは、AOT 呼び出し側は、真偽値および整数フィールドからなるローカルに構築されたフラットな `@repr(C)` レコードを、固定シグネチャの外部関数へ貸し出すことができます。コンパイラは各フィールドを宣言された C オフセットに配置します。可変パラメータの場合は、呼び出し後にフィールドを書き戻します。たとえば、Darwin の `kevent` は 4 バイトを含むパイプに対して利用可能バイト数 4 を報告し、その符号付きフィルタと完全なポインタサイズのユーザー値が呼び出し側に届きます。
 
@@ -209,12 +209,19 @@ fn compare_bytes(left: *const Byte, right: *const Byte) -> Int32 {
 `verum.toml`:
 
 ```toml
-[dependencies]
-openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+[linker]
+library_paths = ["/usr/local/lib"]
+libraries = ["ssl", "crypto"]
+extra_flags = ["-Wl,--as-needed"]
 
-[build]
-link-search = ["/usr/local/lib"]
-c-flags = ["-DOPENSSL_VERSION=3"]
+[linker.linux]
+libraries = ["ssl", "crypto"]
+
+[linker.macos]
+extra_flags = ["-framework", "Security"]
+
+[linker.windows]
+libraries = ["kernel32", "user32"]
 ```
 
 複雑な構成にはビルドスクリプトを使用してください。**[ビルドシステム](/ja/docs/tooling/build-system)**を参照してください。
@@ -249,7 +256,7 @@ ffi Sodium {
     memory_effects = Writes(ciphertext);
     thread_safe   = true;
     errors_via    = ReturnCode(result != 0);
-    @ownership(borrow = [message, nonce, key, ciphertext])
+    @ownership(borrow)
 }
 
 const KEY_BYTES:    Int = 32;
@@ -259,23 +266,23 @@ const MAC_BYTES:    Int = 16;
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce = [0u8; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
     unsafe {
-        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+        Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
     out.resize(message.len() + MAC_BYTES, 0);
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
             out.as_mut_ptr(), message.as_ptr(), message.len(),
-            nonce.as_ptr(), key.as_ptr(),
+            (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
     let mut framed = List.from(nonce);
-    framed.extend(out);
+    framed.extend(out.into_iter());
     framed
 }
 ```

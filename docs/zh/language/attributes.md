@@ -4,7 +4,7 @@ title: 属性
 description: "Verum 中的编译期 `@name` 注解：派生、内存布局、验证、FFI、优化、测试和条件编译。"
 locale: "zh"
 canonicalId: "language/attributes"
-canonicalSha256: "183935ec7d50e9d2"
+canonicalSha256: "09442f5a6bb944e1"
 slug: "/zh/docs/language/attributes"
 ---
 
@@ -74,15 +74,19 @@ type Flags is {
 ### 验证 —— `@verify` {#verification-verify}
 
 ```verum
-@verify(runtime)      // 仅运行时断言
-@verify(static)       // 静态类型级检查与 CBGR 检查
-@verify(formal)       // 完整 SMT 验证（推荐的生产环境默认策略）
-@verify(fast)         // 短超时；在困难目标上可能放弃
-@verify(proof)        // 用户提供的策略证明，经可信内核重检
-@verify(thorough)     // 延长超时的组合求解器竞速 + 终止性检查
-@verify(reliable)     // thorough + 双求解器一致同意
-@verify(certified)    // reliable + 经可信内核重检的可导出证明证书
-@verify(synthesize)   // 根据规约合成项
+@verify(runtime)           // 仅运行时断言
+@verify(static)            // 静态类型级检查与 CBGR 检查
+@verify(formal)            // 完整 SMT 验证（推荐的生产环境默认策略）
+@verify(fast)              // 短超时；在困难目标上可能放弃
+@verify(proof)             // 用户提供的策略证明，经可信内核重检
+@verify(thorough)          // 延长超时的组合求解器竞速 + 终止性检查
+@verify(reliable)          // thorough + 双求解器一致同意
+@verify(certified)         // reliable + 经可信内核重检的可导出证明证书
+@verify(synthesize)        // 根据规约合成项
+@verify(complexity_typed)  // 有界算术多项式时间验证
+@verify(coherent_static)   // 静态操作相干性检查
+@verify(coherent_runtime)  // coherent_static + 运行时监视器发射
+@verify(coherent)          // 完整的双向静态与运行时相干性验证
 ```
 
 策略控制你期望**何种保证**；求解器子系统则通过能力路由器选择由**哪个后端**来解除验证义务。
@@ -94,10 +98,16 @@ type Flags is {
 | `runtime` | — | n/a | — | — | 开发/调试，接受运行时开销 |
 | `static` | — | n/a | — | — | 仅结构性检查 / CBGR 检查 |
 | `formal` | ✓ | 1× | — | — | 精化义务的默认策略 |
+| `proof` | ✓ / 策略 | 1× | 内核重检 | — | 用户提供的策略证明 |
 | `fast` | ✓ | 0.3× | — | — | IDE / 键入时检查，接受部分覆盖 |
-| `thorough` | ✓ | 2× | 组合竞速 | — | 发布构建，追求更高完备性 |
-| `certified` | ✓ | 3× | 组合竞速 + 内核证明回放 | ✓ | 交付证明证书 |
+| `thorough` | ✓ | 2× | 组合竞速 | — | 发布构建，强制检查不变量与终止性 |
+| `reliable` | ✓ | 2× | 双求解器一致 | — | 要求求解器一致同意的高保障代码 |
+| `certified` | ✓ | 3× | 组合竞速 + 内核证明回放 | ✓ | 交付可导出的证明证书 |
 | `synthesize` | ✓ | 5× | — | — | 从规约推导函数体 |
+| `complexity_typed` | ✓ | 有界 | — | — | 有界算术多项式时间片段 |
+| `coherent_static` | ✓ | 1× | — | — | 编译期操作相干性检查 |
+| `coherent_runtime` | ✓ | 1× | — | — | `coherent_static` 加上运行时监视器发射 |
+| `coherent` | ✓ | 2× | 双向 | — | 完整的静态与运行时相干性校验 |
 
 求解器侧旋钮（超时、内存上限、量词策略、缓存）位于 `verum.toml` 的 `[verify.solver]` 下 —— 请参阅
 **[验证 → 求解器调优](/zh/docs/verification/solver-tuning)** 与
@@ -105,12 +115,15 @@ type Flags is {
 
 **优先级**（由高到低）：
 
-1. CLI 标志（`verum verify --strategy thorough`）。
+1. CLI 标志（`verum verify --mode thorough` 或 `-m thorough`）。
 2. `[verify.profiles.<name>]`（若设置了 `--verify-profile <name>`）。
-3. `[verify.modules."<path>"]`（针对该模块子树中的函数）。
-4. 项上的 `@verify(<strategy>)` 属性。
-5. 顶层 `[verify].default_strategy`。
-6. 内置默认值（`formal`）。
+3. 项上的 `@verify(<strategy>)` 属性。
+4. 顶层 `[verify].default_strategy`。
+5. 内置默认值（`formal`）。
+
+:::note{title="按模块清单覆盖"}
+`verum.toml` 清单解析器接受 `[verify.modules."<path>"]` 作为前瞻性保留配置节，但按模块分派尚未接入验证流水线。如需执行生效的覆盖，请使用项级别的 `@verify(...)` 属性，或配合 `--verify-profile` 使用具名 `[verify.profiles.<name>]` 配置档。
+:::
 
 `@verify` 不可重复（同一项上叠加两次将触发 `W0403`）。可在单个属性中串联回退策略（`@verify([proof, static, runtime])`）：
 
@@ -121,13 +134,20 @@ fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
 }
 ```
 
-阶段级的 `VerificationConfig.mode`（位于 `[verify]`）作为未标注函数的回退配置：
+项目级回退验证通过 `verum.toml` 中的 `[verify].default_strategy`（用于验证流水线）以及 `[profile.<name>].verification`（用于构建配置档）进行配置：
 
-| `[verify].mode` | 对无 `@verify` 函数的效果 |
-|---|---|
-| `runtime` | 完全跳过 SMT（等效于 `@verify(runtime)`） |
-| `auto` | 执行 SMT（默认等效于 `formal`） |
-| `proof` | 路由至策略证明 / 内核证明回放 |
+```toml
+[verify]
+default_strategy = "formal"       # 13 种语法策略中的任意一种
+
+[profile.release]
+verification = "certified"        # 任意策略或 "none"（全小写，无下划线）
+```
+
+| 配置项 | 默认值 | 可接受的值 |
+|---|---|---|
+| `[verify].default_strategy` | `"formal"` | 13 种语法策略中的任意一种（`runtime`、`static`、`formal`、`proof`、`fast`、`thorough`、`reliable`、`certified`、`synthesize`、`complexity_typed`、`coherent_static`、`coherent_runtime`、`coherent`）。 |
+| `[profile.<name>].verification` | `"runtime"` | `"none"` 或以全小写序列化的任意验证级别（`runtime`、`static`、`fast`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`synthesize`、`complexitytyped`、`coherentstatic`、`coherentruntime`、`coherent`）。 |
 
 ### 确定性 —— `@deterministic_fp` {#determinism-deterministicfp}
 

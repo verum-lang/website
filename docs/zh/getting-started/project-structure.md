@@ -1,10 +1,10 @@
 ---
-sidebar_position: 4
+sidebar_position: 6
 title: "项目结构"
 description: "Verum 项目的组成结构 —— 文件、模块、可见性与工作区。"
 locale: "zh"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "2b4c142b5333fe7f"
+canonicalSha256: "566f09f984162119"
 slug: "/zh/docs/getting-started/project-structure"
 ---
 
@@ -50,8 +50,8 @@ my-project/src/
 | `tests/` | 集成测试 —— 每个文件对应一个独立二进制测试程序 |
 | `benches/` | 内置统计基准测试，可通过 `verum bench` 运行 |
 | `examples/` | 可执行示例，可通过 `verum run examples/<name>.vr` 运行 |
-| `proofs/` | 导出的 `.verum-cert` 证书包（由 `@verify(certified)` 生成） |
-| `target/` | 构建产物（已加入 gitignore）。包含 `debug/`、`release/`，以及 `target/smt-cache/` —— 内容寻址的 SMT 结果缓存。 |
+| `proofs/` | 可选的定理证书目录（`verum elaborate-proof` 默认输出到 `<source-dir>/elaborated/*.vproof`；可通过 `--output-dir` 覆盖；通用的外部项目证明导出尚不可用） |
+| `target/` | 构建产物（已加入 gitignore）：`debug/`、`release/`、`doc/`，以及使用 `--closure-cache` 时生成的 `target/.verum_cache/closure-hashes/`。默认验证缓存位于 `.verum/verify-cache`（可通过 `[verify].cache_dir` 配置）。 |
 | `verum.lock` | 依赖锁文件（首字母大写的 `Verum.lock` 同样受支持） |
 
 只有三项是必需的：`verum.toml`、`src/`，以及 `src/` 内的 `main.vr` 或 `lib.vr` 之一。
@@ -91,7 +91,7 @@ tls          = []
 metrics      = ["dep:optional-dep"]
 
 [verify]
-default_strategy       = "formal"   # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
+default_strategy       = "formal"   # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
 solver_timeout_ms      = 10000
 enable_telemetry       = true
 persist_stats          = true
@@ -99,8 +99,10 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-target       = ""              # "" = 宿主机目标
-opt_level    = 0               # 0..3
+# 前瞻性配置节（当前有效控制项为 [llvm].target_triple / --target、
+# [profile.*] 以及 [linker].lto）。
+target       = "native"        # "native" = 宿主机目标
+opt_level    = 2               # 0..3
 incremental  = false
 lto          = false
 panic        = "unwind"        # unwind | abort
@@ -114,7 +116,7 @@ overflow_checks = false
 lto             = true
 
 [runtime]
-cbgr_mode            = "mixed"   # all | mixed | optimized
+cbgr_mode            = "mixed"   # managed | checked | mixed | unsafe
 async_scheduler      = "work_stealing"
 async_worker_threads = 0         # 0 = CPU 核心数
 futures              = true
@@ -134,7 +136,7 @@ coherence_check_depth  = 16
 
 以上内容反映了执行 `verum new --profile application` 后具有代表性的 `verum.toml`，为便于阅读已做精简。完整模式还涵盖 `[codegen]`、`[meta]`、`[protocols]`、`[context]`、`[safety]`、`[test]`、`[debug]`、`[lsp]`、`[registry]` 以及 `[verify.modules]` 等节。
 
-全部十三种验证策略 —— `runtime`、`static`、`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent` 和 `synthesize` —— 再加上受审计追踪的 `assume` 逃逸舱门以及仅限清单使用的 `none` 哨兵值，均可在 `default_strategy` 与 profile 的 `verification` 字段中使用。有关每种策略的具体行为，请参阅[渐进式验证](/zh/docs/verification/gradual-verification)。
+`[verify].default_strategy` 接受九个值：`runtime`、`static`、`formal`、`proof`、`fast`、`thorough`、`reliable`、`certified` 和 `synthesize`（任何其他值都会导致清单校验失败）。`[profile.*].verification` 接受 `none`、上述同样的九种策略，以及不带下划线的小写拼写 `complexitytyped`、`coherentstatic`、`coherentruntime` 和 `coherent`（不存在 `assume` 配置档级别）。全部十三种策略——包括带下划线的 `complexity_typed`、`coherent_static`、`coherent_runtime` 和 `coherent` 拼写——以及受审计追踪的 `assume` 逃逸舱门，均可在源码级的 `@verify(...)` / `@assume(...)` 属性中使用。（对于 CBGR 策略，`[runtime].cbgr_mode` 接受 `managed`、`checked`、`mixed` 或 `unsafe`，而 `[profile.*].cbgr_checks` 接受 `all`、`optimized`、`proven` 或 `audit-points`。）有关每种策略的具体行为，请参阅[渐进式验证](/zh/docs/verification/gradual-verification)。
 
 完整模式与每个可配置字段请参阅 [reference/verum-toml](/zh/docs/reference/verum-toml)。
 
@@ -146,9 +148,9 @@ coherence_check_depth  = 16
 |---------|-----------------|------------------------------------------|-------------|
 | `application`（默认） | 禁止 | `runtime` / `runtime` | 服务端、CLI 工具、Web API（默认安全）。 |
 | `systems` | 允许 | `runtime` / `runtime` | 分配器、驱动、FFI、操作系统及底层代码。 |
-| `research` | 允许 | `formal` / `certified` | 依赖类型、形式化证明、SMT 密集型工作。 |
+| `research` | 禁止 | `formal` / `certified` | 依赖类型、形式化证明、SMT 密集型工作。 |
 
-你可以在 `[verify]`、`[safety]`、`[build]` 或 `[profile.*]` 中覆盖任意单项设置。
+你可以在 `[verify]`、`[safety]`、`[llvm]`、`[linker]` 或 `[profile.*]` 中覆盖任意单项设置。
 
 ## 模块系统 {#the-module-system}
 
@@ -263,7 +265,7 @@ fn addition_commutes() {
     assert(1 + 2 == 2 + 1);
 }
 
-// 基于属性的测试 —— 测试框架会随机选取 100 组 (Int, Int) 数据，
+// 基于属性的测试 —— 测试框架默认生成 256 组随机 List<Int> 输入，
 // 并将任何失败用例缩减为最小反例。
 @property
 fn sort_is_idempotent(xs: List<Int>) {
@@ -299,13 +301,13 @@ Verum 内置了一套统计学基准测试框架（`verum bench`），支持预�
 
 ```verum
 @bench
-fn sort_1000_random() using [Benchmark] {
-    // 上下文为 `Benchmark`；提供给你的是 `Bencher`。
-    let xs = random_ints(1000);
-    let mut b = Benchmark.new("sort_1000_random");
-    b.iter(|| xs.clone().sort());
+fn sort_1000_random() {
+    let mut xs = random_ints(1000);
+    xs.sort();
 }
 ```
+
+`verum bench` 会自动发现无参数的 `@bench` 函数并直接计时运行（使用 `--interp` 时在 Tier 0 进程内运行，默认情况下则通过合成驱动二进制文件在 Tier 1 AOT 上运行）。
 
 运行：
 
@@ -415,16 +417,16 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 
 ```
 target/
-├── debug/              # `verum build` 输出
-│   ├── my-project      # 二进制文件（库项目则为 my-project.cog）
-│   └── deps/           # 按 cog 划分的目标文件
-├── release/            # `verum build --release` 输出
-├── doc/                # `verum doc` 输出（HTML 文档）
-├── proof-cache/        # SMT 求解器备忘录（加速重新验证）
-└── expand/             # `verum expand` 输出（宏展开结果）
+├── debug/                      # `verum build` 输出
+│   ├── my-project              # 二进制文件（库项目则为 my-project.cog）
+│   └── deps/                   # 按 cog 划分的目标文件
+├── release/                    # `verum build --release` 输出
+├── doc/                        # `verum doc` 输出（HTML 文档）
+└── .verum_cache/
+    └── closure-hashes/         # `verum verify --closure-cache` 增量缓存
 ```
 
-删除 `target/` 是安全的，它会从头重新生成。`proof-cache/` 值得保留 —— 它保存着缓存的 SMT 结果，能够显著加快后续验证速度。
+删除 `target/` 是安全的，它会从头重新生成。默认的磁盘验证缓存位于 `target/` 之外的 `.verum/verify-cache`（可通过 `[verify].cache_dir` 配置）——保留它可以加快后续验证速度。
 
 ## 忽略规则 {#ignore-patterns}
 

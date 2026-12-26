@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: "Hello, World（你好，世界）"
 description: 你的第一个 Verum 程序——经典的打印输出、精化类型以及 SMT 求解实战。
 locale: "zh"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "3ac82b1c5109c95a"
+canonicalSha256: "4f2acd12efc3ca86"
 slug: "/zh/docs/getting-started/hello-world"
 ---
 
@@ -67,7 +67,7 @@ benches  examples  README.md  src  tests  verum.toml
 
 ```verum
 // hello — Verum 应用程序
-// 配置文件：application（默认安全，禁止 `unsafe` 代码块）
+// 配置文件：application（默认安全，禁止 @unsafe）
 
 mount core.base.{List, Text, Maybe};
 
@@ -96,7 +96,7 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp` 会将代码编译为 VBC（Verum 字节码）并直接执行，无需链接原生可执行文件。CLI 还会报告执行耗时，具体数值取决于你的机器和程序。
+`--interp`（`--tier interpret` 的简写）会将代码编译为 VBC（Verum 字节码）并立即执行，无需链接原生可执行文件。尽管 `verum new` 将 `verum build` 和 `verum run` 列为后续步骤，但当你只想快速获得反馈时，从 `--interp` 起步可以跳过首次 LLVM AOT 编译。CLI 还会报告执行耗时，具体数值取决于你的机器和程序。
 
 如果不显式指定运行模式，项目执行将遵循清单中的 `[codegen].tier` 设置，默认值为 `"aot"`。可以使用 `verum run --aot` 编译并运行原生二进制文件，或者先构建再执行：
 
@@ -193,7 +193,7 @@ error<E500>: refinement constraint failed: {… > 0}
 error: compilation failed with 1 error
 ```
 
-在 `application` 配置文件下，对于静态检查无法分派处理的精化类型，`verum build` 会回退为运行时检查。而单独的 `verum verify` 入口会运行专门的 SMT 验证管线——通过 `verum_smt.BackendSwitcher` 进行路由，依据谓词涉及的理论组合来选择适配器或组合策略（portfolio）。求解器成功证明的精化约束会在运行时被擦除；在 `application` 下无法消解的精化约束则会退回到运行时断言。
+在 `application` 配置文件下，对于静态检查无法分派处理的精化类型，`verum build` 会回退为运行时检查。而单独的 `verum verify` 入口会运行专门的 SMT 验证管线——通过 `verum_smt::SmtBackendSwitcher` 进行路由，依据谓词涉及的理论组合来选择适配器或组合策略（portfolio）。求解器成功证明的精化约束会在运行时被擦除；在 `application` 下无法消解的精化约束则会退回到运行时断言。
 
 对于涉及无界输入的精化约束（例如为任意 `Text` 参数拼接出的 f-string 长度设定上界），SMT 的求解能力取决于谓词是否契合所选求解器的可判定片段。完整决策矩阵请参阅 [verification/gradual-verification](/zh/docs/verification/gradual-verification)。
 
@@ -264,4 +264,4 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 - **[语言导览](/zh/docs/getting-started/tour)**——十分钟掌握语言的其余特性。
 - **[项目结构](/zh/docs/getting-started/project-structure)**——`verum.toml`、模块、cog 包与工作区布局。
 - **[强类型 CLI 工具教程](/zh/docs/tutorials/cli-tool)**——从零开始构建一个精巧实用的真实程序（30 分钟）。
-- **[设计哲学](/zh/docs/foundations/principles)**——塑造 Verum 每一项决策的六大设计原则。
+- **[工程原则](/zh/docs/foundations/principles)**——塑造 Verum 每一项决策的十大工程原则。

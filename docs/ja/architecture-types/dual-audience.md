@@ -5,7 +5,7 @@ description: "すべての ATS-V 成果物は 2 つの対象に向けて同時�
 slug: "/ja/docs/architecture-types/dual-audience"
 locale: "ja"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "17df7e775cb20c7b"
+canonicalSha256: "f2b518fb5d07fb75"
 ---
 
 # デュアルオーディエンス・サーフェス {#dual-audience-surface}
@@ -108,7 +108,7 @@ error: [ATS-V ATS-V-AP-001] CapabilityEscalation (in `payment.settlement`): Capa
 note: cog declares
         @arch_module(requires: [Capability.Read(ResourceTag.Database("ledger"))])
 note: Suggested fix: Add to @arch_module(requires: [..., Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)])
-note: docs: https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001
+note: docs: https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001
 ```
 
 コンパクトで、スパンが明示され、修復ガイダンスと安定したドキュメントリンクを備えています。開発者は数秒で修正できます。

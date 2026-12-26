@@ -4,7 +4,7 @@ title: メタプログラミング
 description: "Verum メタプログラミングシステム — コンパイル時と実行時で同一の言語を使用し、属性、derive、マクロ、quote、リテラルハンドラ、およびコンパイル時リフレクションを統合します。"
 locale: "ja"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/ja/docs/language/meta/overview"
 ---
 
@@ -127,7 +127,7 @@ quote {
 
 ### リテラルハンドラ {#literal-handlers}
 
-タグ付きリテラル（`d#"..."`、`rx#"..."`、`json#"..."`、`sql#"..."`、`sh#"..."`）は、コンパイラの `LiteralRegistry` を通じてコンパイル時に構文解析および検証されます。ユーザー定義ハンドラは `@tagged_literal("tag")` および `@interpolation_handler("name")` で宣言されます。[リテラルハンドラ](./literal-handlers)を参照してください。
+タグ付きリテラル（`d#"..."`、`rx#"..."`、`json#"..."`、`sql#"..."`、`sh#"..."`）は、`verum_types` において公称ドメイン型を割り当て、`LiteralRegistry` 内のコンパイル時パーサと組み合わされます（`verum_compiler::api::compile_with_config` の `MacroExpansionPhase` 中に呼び出されます）。デフォルトの CLI である `CompilationPipeline`（`verum check`、`verum run`、`verum build`）では、`LiteralRegistry` のコンテンツ検証は実行されず、`json#` と `sh#` に対して構文解析時の基本的な構造チェックが行われ、`sh#` は `ShellCommand.new(...)` に直接ローワリングされます。ユーザー定義ハンドラは `@tagged_literal("tag")` および `@interpolation_handler("name")` で宣言されます。[タグ付きリテラル](/ja/docs/language/tagged-literals)および[リテラルハンドラ](./literal-handlers)を参照してください。
 
 ### 4種類のマクロ {#the-four-macro-kinds}
 
@@ -185,7 +185,7 @@ Verum はコンパイル時構文生成を 4 つの表面形式に整理して�
 | `Clone`、`PartialEq`、`Eq`、`Hash`、`Ord`、または `Default` を追加する | `@derive(...)` |
 | カスタム derive ハンドラを定義する | `meta fn` 上の `@derive_macro("Name")` |
 | コンパイル時評価を定数へインライン化する | `@const(expr)` または `meta fn` |
-| 型付き SQL、正規表現、JSON、URI、またはシェルリテラルを検証する | 組み込みタグ付きリテラル（`sql#`、`rx#`、`json#`、`uri#`、`sh#`） |
+| ドメイン型付き SQL、正規表現、JSON、URI、またはシェルリテラルを記述する | 組み込みタグ付きリテラル（`sql#`、`rx#`、`json#`、`uri#`、`sh#`） |
 | ドメイン固有のタグ付きリテラルを追加する | `meta fn` 上の `@tagged_literal("tag")` |
 | 補間された値を自動的にエスケープする | `meta fn` 上の `@interpolation_handler("name")` |
 | 構文をパターンマッチしてより単純な構文へ変換する | 宣言的 `meta name(params) { pattern => expr }` |

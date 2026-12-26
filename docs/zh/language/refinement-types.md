@@ -4,7 +4,7 @@ title: "精化类型"
 description: "Verum 文档：精化类型。"
 locale: "zh"
 canonicalId: "language/refinement-types"
-canonicalSha256: "4ce93c7b70ae1474"
+canonicalSha256: "581995b2836653a9"
 slug: "/zh/docs/language/refinement-types"
 ---
 
@@ -39,6 +39,7 @@ type User is {
 - **布尔连接词**：`&&`、`||`、`!`。
 - **算术运算**：`+`、`-`、`*`、`/`、`%`（其中非线性运算会路由至具备更强非线性核心的后端）。
 - **按位运算**：`&`、`|`、`^`、`<<`、`>>`。
+
 :::info{title="什么名称指代被精化的值，以及拼写错误会发生什么"}
 谓词的形式决定了哪些名称会绑定该值：
 
@@ -149,17 +150,21 @@ type Octet        is Int   { 0 <= self && self <= 255 };
 ### 长度精化集合 {#length-refined-collections}
 
 ```verum
-type NonEmpty<T>          is List<T> { self.len() > 0 };
-type AtLeast<T, const N: Int>  is List<T> { self.len() >= N };
-type ExactLen<T, const N: Int> is List<T> { self.len() == N };
+type NonEmpty<T>              is List<T> { self.len() > 0 };
+type AtLeast<T, N: meta Int>  is List<T> { self.len() >= N };
+type ExactLen<T, N: meta Int> is List<T> { self.len() == N };
 ```
 
 ### 有序性 / 结构 {#sortedness-structure}
 
 ```verum
-type Sorted<T: Ord>       is List<T> { self.is_sorted() };
-type Unique<T: Eq + Hash> is List<T> { self.is_unique() };
-type Palindrome           is Text   { self == self.reversed() };
+type Sorted<T: Ord> is List<T> { self.is_sorted() };
+type Unique<T: Eq>  is List<T> {
+    forall i in 0..self.len().
+        forall j in (i + 1)..self.len().
+            self[i] != self[j]
+};
+type Palindrome     is Text    { self == self.reverse() };
 ```
 
 ### 文本形态 {#textual-shape}
@@ -292,11 +297,11 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
     forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
 }
 
-type Sorted<T: Ord> is List<T> { is_sorted(self) };
+type Sorted<T: Ord> is List<T> { is_sorted(&self) };
 
 @verify(formal)
 fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     let mut out = xs.clone();
     let pos = out.partition_point(|y| *y < x);
@@ -309,7 +314,7 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 
 ## 与可信内核的关系 {#relation-to-the-trusted-kernel}
 
-精化类型通过 `verum_kernel.CoreTerm` 中的 `Refine { base, binder, predicate }` 构造器进入内核。内核规则为：
+精化类型通过 `verum_kernel::CoreTerm` 中的 `Refine { base, binder, predicate }` 构造器进入内核。内核规则为：
 
 > `base` 居于某个 `Universe(u)`；`predicate` 在扩展上下文 ctx ∪ `binder : base` 下良类型；该精化也居于 `Universe(u)`。
 

@@ -4,7 +4,7 @@ title: Funciones integradas
 description: Registro autorizado de las funciones integradas proporcionadas por el compilador de Verum, los tipos primitivos y las construcciones del lenguaje sin macros.
 locale: "es"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/es/docs/reference/builtins"
 ---
 
@@ -80,6 +80,21 @@ eprint(f"Error: could not open {path}");
 
 Para manejadores de flujo de más bajo nivel (`stdout()`, `stderr()`, `stdin()`,
 `read_line()`), monta `core.io.stdio`.
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+Da formato a `value` usando su implementación de `Debug`, lo escribe en la
+salida de error estándar seguido de un salto de línea y devuelve `value` sin
+modificar para poder insertarlo directamente dentro de una expresión. Exportado
+desde `core.base.panic` e incluido en `core.prelude`.
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -252,8 +267,11 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // La función integrada del compilador admite 2 o más futuros; core.async también exporta join3, join4 y join5.
 ```
 
-Consulta todos los futuros de forma concurrente y se resuelve en una tupla con
-sus salidas una vez que todos los futuros completan.
+`join(...)` es una función integrada **variádica** manejada por el compilador:
+acepta dos o más futuros, los consulta de forma concurrente y se resuelve en
+una tupla con sus salidas de la misma aridad una vez que todos los futuros
+completan (a diferencia de las funciones de aridad fija `join3`, `join4` y
+`join5` exportadas por `core.async`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -536,5 +554,5 @@ Las llamadas `@name(...)` en posición de expresión se validan contra
 - **[Asincronía y concurrencia](/es/docs/language/async-concurrency)** — `select`,
   `nursery`, `spawn` y `core.async`.
 - **[Literales etiquetados](/es/docs/language/tagged-literals)** — `f"..."` y
-  literales validados en tiempo de compilación (`json#"..."`, `sql#"..."`, `rx#"..."`).
+  literales etiquetados (`json#"..."`, `sql#"..."`, `rx#"..."`).
 - **[Gramática (EBNF)](/es/docs/reference/grammar-ebnf)** — especificación sintáctica completa.

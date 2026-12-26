@@ -4,7 +4,7 @@ title: Pipeline de vérification
 description: "Le sous-système de vérification SMT — VCGen, routage, portefeuille, extraction de preuves et frontière de rejeu, mise en cache et API de vérification du noyau de confiance."
 locale: "fr"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "35c91fec62bf29fd"
+canonicalSha256: "4d1275285d1ade5a"
 slug: "/fr/docs/architecture/verification-pipeline"
 ---
 
@@ -50,11 +50,11 @@ sous-système — le travail du solveur, et non les phases publiques du pipeline
 | **5.4**    | Exécuteur                                   | synchrone / portefeuille / validation croisée, délai d’expiration par obligation           |
 | **5.5**    | Extraction de preuves et frontière de rejeu | extraction de journaux de diagnostic du solveur ; le noyau refuse les traces SMT opaques (`UnsupportedSmtCertificate`) |
 | **5.6**    | Mise en cache                               | empreinte SMT-LIB → résultat, `target/smt-cache/`                                          |
-| **5.7**    | Élimination des bornes et indications CBGR  | informer la Phase 6 des accès tableaux prouvés sûrs et des niveaux de référence            |
+| **5.7**    | Élimination des bornes et indications CBGR  | informer la Phase 5 de génération de code VBC et la Phase 6 de monomorphisation des accès tableaux prouvés sûrs et des niveaux de référence |
 
 ```mermaid
 flowchart TD
-    IN[["HIR vérifié<br/>(issu de la Phase 4)"]]
+    IN[["TypedAST<br/>(issu de la Phase 4)"]]
     S1["5.1 · Collecte des obligations<br/><i>raffinement, ensures/requires,<br/>invariants de boucle, indications CBGR</i>"]
     S2["5.2 · Encodage SMT<br/><i>expr_to_smtlib + définitions réfléchies</i>"]
     S3["5.3 · Routeur de capacités<br/><i>classification par théories →<br/>adaptateur / portefeuille</i>"]
@@ -62,14 +62,14 @@ flowchart TD
     S5["5.5 · Extraction de preuves et frontière de rejeu<br/><i>extraction de journaux solveur · frontière explicite du noyau</i>"]
     S6["5.6 · Mise en cache<br/><i>empreinte SMT-LIB → résultat</i>"]
     S7["5.7 · Élimination des bornes et indications CBGR<br/><i>accès tableaux sûrs · niveaux</i>"]
-    OUT[["HIR annoté + preuves de vérification"]]
+    OUT[["TypedAST annoté + preuves de vérification"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
 
 ## 5.1 — Collecte des obligations {#5-1-obligation-collection}
 
-Parcourt le HIR typé et émet une `VerificationObligation` par assertion logique
+Parcourt le `TypedAST` (et le MIR de la piste de vérification lorsqu’il est abaissé) et émet une `VerificationObligation` par assertion logique
 devant être vérifiée :
 
 Chaque `VerificationObligation` porte un identifiant, une catégorie (`kind`),

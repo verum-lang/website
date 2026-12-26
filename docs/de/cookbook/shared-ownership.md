@@ -1,9 +1,9 @@
 ---
-title: "`Shared<T>` und Zyklusauflösung mit `Weak<T>`"
+title: "Shared<T> und Zyklusauflösung mit Weak<T>"
 description: "Heap mit mehreren Eigentümern, Referenzzählung, Zyklen ohne Speicherlecks auflösen."
 locale: "de"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "0cc5b63b9288910b"
+canonicalSha256: "c52b1488619dd0c7"
 slug: "/de/docs/cookbook/shared-ownership"
 ---
 

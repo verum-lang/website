@@ -4,7 +4,7 @@ title: モジュールシステム
 description: Verum のコンパイル全体でローダー、レジストリ、ID アロケータ、キーワード規則、およびメソッド解決がどのように連携するか。
 locale: "ja"
 canonicalId: "architecture/module-system"
-canonicalSha256: "898638192468772b"
+canonicalSha256: "ee99ca772da501e1"
 slug: "/ja/docs/architecture/module-system"
 ---
 
@@ -36,7 +36,7 @@ slug: "/ja/docs/architecture/module-system"
   `module core.mesh.xds.resources;`
 - ファイルシステムから導出された*相対*形式（ローダーのルートが `core/` の場合、ファイルシステム由来のキーは `mesh.xds.resources` になります）。
 
-どちらも同じキーに解決されなければなりません。`ModuleLoader` と `ModuleRegistry` に `cog_name` を設定することでこれが強制されます。最初のセグメントが cog 名に一致するパスはすべて、そのセグメントを取り除くことで正規化されます。`Pipeline::new_core` と `Pipeline::new` はどちらもセッション全体のレジストリおよびセッションから派生したすべてのローダーに対して `cog_name = "core"` を固定するため、すべてのローダーが同じ正規化規則に従います。
+どちらも同じキーに解決されなければなりません。`ModuleLoader` と `ModuleRegistry` に `cog_name` を設定することでこれが強制されます。最初のセグメントが cog 名に一致するパスはすべて、そのセグメントを取り除くことで正規化されます。`CompilationPipeline::new_core` と `CompilationPipeline::new` はどちらもセッション全体のレジストリおよびセッションから派生したすべてのローダーに対して `cog_name = "core"` を固定するため、すべてのローダーが同じ正規化規則に従います。
 
 ## 統一 ID 割り当て — 不変条件 #2 と #3 の保証 {#unified-id-allocation-ensuring-invariants-2-and-3}
 
@@ -47,7 +47,7 @@ slug: "/ja/docs/architecture/module-system"
   - 信頼できる `ModuleRegistry` ハンドル（`ModuleId` 割り当て用の `ModuleRegistry::next_id: Shared<AtomicU32>` を所有）。
 - `ModuleLoader` は別個の `next_file_id` および `next_module_id` カウンタを保持し、`set_file_id_allocator` と `set_module_id_allocator` を通じて共有アロケータを受け取ります。
 - `Session::create_module_loader` は、自身が生成するすべてのローダーに両方の共有アロケータを接続します。
-- `Session::module_id_allocator()` と `Session::file_id_allocator()` は、別の場所で生成された補助ローダー（`Pipeline::new` の `lazy_resolver` など）に `Shared<AtomicU32>` ハンドルを配布します。
+- `Session::module_id_allocator()` と `Session::file_id_allocator()` は、別の場所で生成された補助ローダー（`CompilationPipeline::new` の `lazy_resolver` など）に `Shared<AtomicU32>` ハンドルを配布します。
 
 実践上のルールは次のとおりです。**コンパイル中に生成されるすべての `ModuleLoader` は、`session.create_module_loader()` 経由で構築するか、セッターを通じて両方のアロケータを明示的にアタッチしなければなりません。** `ModuleLoader::new(path)` を単独で呼び出すとプライベートカウンタが作成され、不変条件 #2 に違反します。
 

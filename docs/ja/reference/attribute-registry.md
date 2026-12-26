@@ -4,7 +4,7 @@ title: "属性レジストリ"
 description: "Verum の宣言属性、有効な対象、引数、および検証ルールの完全なリファレンス。"
 locale: "ja"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "efe69f5688c50c6b"
+canonicalSha256: "e58a84b043a12e3a"
 slug: "/ja/docs/reference/attribute-registry"
 ---
 
@@ -61,7 +61,7 @@ slug: "/ja/docs/reference/attribute-registry"
 | `@repr(transparent)` | type（単一フィールド） | 内部フィールドと同一のレイアウト |
 | `@repr(align(N))` | type | アライメントを `N` バイトに強制 |
 | `@repr(packed)` | type | フィールド間のパディングを除去 |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | 直和型 | 判別子のビット幅を選択 |
+| `@repr(UInt8)`, `@repr(UInt16)`, `@repr(UInt32)`, `@repr(UInt64)` | 直和型 | 判別子のビット幅を選択（符号付き `Int8`..`Int64`、`Byte`、`USize`/`ISize`、および `u8`..`u64` のような小文字エイリアスも受理されます） |
 | `@align(N)` | type, field | アライメントを `N` バイトに強制 |
 | `@packed` | type | フィールド間のパディングを除去（`@bitfield` と競合） |
 | `@bitfield` | type | パックされたビットフィールドコンテナを宣言（`@repr` および `@packed` と競合） |
@@ -94,7 +94,6 @@ slug: "/ja/docs/reference/attribute-registry"
 | `@verify(coherent_runtime)` | fn, type | ω · 2 + 4 | ハイブリッド操作的整合性 — α-証明書 + 実行時 ε-モニタ。トレース有界、CI ≤ 5 分 |
 | `@verify(coherent)` | fn, type | ω · 2 + 5 | 厳密な操作的整合性 — α/ε 双方向検査。単一指数時間、CI ≤ 30 分。完全な操作的整合性を要する安全性重視コード向け |
 | `@verify(synthesize)` | fn, type | ≤ ω · 3 + 1 | 合成モード — 仕様を検査するのではなく、仕様を満たす項を生成する。ケイパビリティルーターが合成対応アダプタ（SyGuS ベース）へディスパッチする |
-| `@verify(assume)` | fn, type | — | エスケープハッチ — プログラマを信頼し、**検証は一切行わない**。階段外。`verum audit --assumptions` により監査追跡される |
 | `@framework(name, "citation")` | axiom, theorem, lemma | — | 外部フレームワークから借用した信頼公理として文をマークする。`verum audit --framework-axioms` によって検出される |
 | `@framework_translate(src, dst, "citation")` | axiom, theorem, lemma | — | フレームワーク間変換ブリッジの引用 |
 
@@ -106,7 +105,7 @@ slug: "/ja/docs/reference/attribute-registry"
 |------|------|--------------|
 | `@trusted` | fn | unsafe 操作を含むにもかかわらず安全性が検証済みとして関数をマーク（監査追跡対象） |
 | `@unsafe_fn` | fn | unsafe コンテキストを要求する関数としてマーク |
-| `@must_use` / `@must_use("msg")` | fn, type, param | 戻り値が未使用の場合に警告 |
+| `@must_use` / `@must_use("msg")` | fn, type | 戻り値が未使用の場合に警告 |
 | `@must_consume` | type | `type linear` のエイリアス — 値は厳密に 1 回だけ消費される必要がある |
 | `@must_handle` | type | 呼び出し側が処理しなければならないエラー／結果型 |
 | `@noescape` | param | マネージドな仮引数借用を同期呼び出し内に制限 |
@@ -180,7 +179,7 @@ public fn double(n: Int) -> Int { n + n }
 // 証人のみの抽出（Coq）。
 @extract_witness(coq)
 public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n })
+    ensures result * result <= n
 { ... }
 
 // FFI 境界を跨ぐ契約保持抽出。
@@ -222,8 +221,8 @@ public theorem div_uniqueness(
 | `@no_mangle` | fn, static | リンク用にシンボル名を保持 |
 | `@link_name("name")` | fn | リンカシンボル名を上書き |
 | `@link_section("name")` | fn | 指定名の ELF / Mach-O / PE セクションにシンボルを配置 |
-| `@ownership(transfer_to = "caller" \| "callee")` | ffi item | 境界での所有権移転 |
-| `@ownership(borrow = [...])` | ffi item | 引数は移転ではなく借用される |
+| `@ownership(transfer_to = "ptr")` / `@ownership(transfer_from = "ptr")` | ffi item | 境界での所有権移転 |
+| `@ownership(borrow)` / `@ownership(shared)` | ffi item | 境界を跨ぐ借用または共有所有権 |
 | `@console` | `fn main` | Windows PE `/SUBSYSTEM:CONSOLE`（デフォルト。非 Windows では無視） |
 | `@gui` | `fn main` | Windows PE `/SUBSYSTEM:WINDOWS`（コンソールウィンドウなし。非 Windows では無視） |
 
@@ -252,8 +251,8 @@ public theorem div_uniqueness(
 | `@inline(always)` | fn | すべての呼び出し箇所でインライン化を強制 |
 | `@inline(never)` | fn | インライン化を禁止（コールドなエラーパス向け） |
 | `@inline(release)` | fn | リリースビルドでのみインライン化。デバッグビルドでは `suggest` として扱う |
-| `@hot` | fn, match arm | ホットパスとしてマークし、最適化／レイアウトを優先（`@cold` と競合） |
-| `@cold` | fn, match arm | コールドパスとしてマークし、最適化の優先度を低下（`@hot` および `@inline` と競合） |
+| `@hot` | fn | ホットパスとしてマークし、最適化／レイアウトを優先（`@cold` と競合） |
+| `@cold` | fn | コールドパスとしてマークし、最適化の優先度を低下（`@hot` および `@inline` と競合） |
 | `@likely` | expr, match arm | 分岐予測ヒント — 分岐成立側を高確率と指定（`@unlikely` と競合） |
 | `@unlikely` | expr, match arm | 分岐予測ヒント — 分岐不成立側を高確率と指定（`@likely` と競合） |
 
@@ -274,7 +273,7 @@ public theorem div_uniqueness(
 | `@parallel` | loop | 並列ループ実行の対象としてマーク |
 | `@reduce(op)` | loop | リダクション演算子を宣言（`add`、`multiply`、`min`、`max`、`bitand`、`bitor`、`bitxor`、`and`、`or`、または対応する演算子トークン） |
 | `@prefetch(access = read \| write, locality = N)` | stmt, expr | キャッシュプリフェッチのヒント。`locality` は 0–3（0 = ストリーミング、3 = 高い時間的局所性） |
-| `@assume(expr)` | stmt, expr, fn | 最適化の前提述語を供給 |
+| `@assume(expr)` | stmt, expr | 最適化の前提述語を供給 |
 | `@access_pattern(sequential \| random \| streaming)` | field, expr | レイアウト／プリフェッチ最適化のためのアクセスパターンを宣言 |
 
 ### コード生成 {#code-generation}
@@ -327,7 +326,7 @@ public theorem div_uniqueness(
 | 属性 | 対象 | セマンティクス |
 |------|------|--------------|
 | `@test` | fn (no args) | ユニットテストとして登録。パニックせずに返った場合（かつその場合に限り）成功 |
-| `@property` | fn (typed params) | プロパティベーステスト — ハーネスがランダム入力（デフォルト 100 回）を与え、失敗時に縮約（shrink）する。**[ツール → プロパティテスト](/ja/docs/tooling/property-testing)** を参照。 |
+| `@property` | fn (typed params) | プロパティベーステスト — ハーネスがランダム入力（デフォルト 256 回）を与え、失敗時に縮約（shrink）する。**[ツール → プロパティテスト](/ja/docs/tooling/property-testing)** を参照。 |
 | `@property(runs = N)` | fn | プロパティ単位の反復回数を上書き（正の整数）。 |
 | `@property(seed = 0x…)` | fn | CI や再現用に単一の決定論的シードを固定。 |
 | `@test_case(args…)` | fn (positional params) | テストをパラメータ化。属性を繰り返し付与すると、`Int`、`Bool`、`Text`、`Float` リテラルを受け取る個別のテストケースに展開される。 |
@@ -351,7 +350,7 @@ public theorem div_uniqueness(
 | 属性 | 対象 | セマンティクス |
 |------|------|--------------|
 | `@unused` | param, field, item | 未使用警告を抑止 |
-| `@must_use` | fn, type, param | 結果が破棄された場合に警告 |
+| `@must_use` | fn, type | 結果が破棄された場合に警告 |
 | `@validate(min_length = N, max_length = N, min = X, max = Y)` | type, field | バリデーション制約 |
 | `@range(min = X, max = Y)` | field | 数値範囲制約 |
 | `@length(min = N, max = N, exact = N)` | field | テキストまたはコレクションの長さ制約 |
@@ -389,7 +388,7 @@ public theorem div_uniqueness(
 
 | 属性 | 対象 | セマンティクス |
 |------|------|--------------|
-| `@std` / `@std(Group)` | fn, type | 標準コンテキストの自動プロビジョニング |
+| `@std` / `@std(Group)` | fn | 標準コンテキストの自動プロビジョニング |
 | `@specialize` / `@specialize(negative = ..., rank = N)` | impl | プロトコル実装の特殊化 |
 | `@marker` | protocol | プロトコルをマーカープロトコル（メソッドなし）としてマーク |
 | `@auto` | protocol | 条件を満たす型に対してプロトコルを自動実装 |

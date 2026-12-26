@@ -4,7 +4,7 @@ title: Каталог тактик
 description: Каждая встроенная тактика — сигнатуры, семантика и когда какую применять.
 locale: "ru"
 canonicalId: "reference/tactics"
-canonicalSha256: "b5b69a0a81abae35"
+canonicalSha256: "5fca2f0e95bb888b"
 slug: "/ru/docs/reference/tactics"
 ---
 
@@ -69,8 +69,7 @@ theorem h(p: Bool) requires p ensures p { proof by assumption }
 
 ```verum
 theorem ex_falso(p: Bool)
-    given h: p
-    given nh: !p
+    requires p, !p
     ensures forall x: Int. x == x
 {
     proof by contradiction
@@ -105,9 +104,9 @@ proof {
 Предоставляет точный терм доказательства — используется, когда у вызывающего есть свидетель.
 
 ```verum
-theorem refl<T>(x: T): Path<T>(x, x)
+theorem refl_eq<T>(x: T): HottPath<T>(x, x)
 {
-    proof by exact(path_refl(x))
+    proof by exact(refl(x))
 }
 ```
 
@@ -133,8 +132,8 @@ proof {
 
 ### `simp` {#simp}
 
-Упроститель на основе переписывания. Применяет курированный набор лемм — *simp-леммы*
-— а также помеченные пользователем правила переписывания (`@simp`) до достижения неподвижной точки.
+Упроститель на основе переписывания. Применяет встроенный набор лемм упрощения
+и равенства из области видимости до достижения неподвижной точки.
 
 ```text
 proof by simp
@@ -143,9 +142,9 @@ proof by simp
 `simp` — первое средство, которое стоит попробовать для алгебраических тождеств, тривиальных
 контейнеров и лемм стандартной библиотеки.
 
-Параметризованная форма: `simp(on = [lemma1, lemma2])` ограничивает набор
-лемм; `simp(off = [lemma3])` исключает конкретные леммы из набора
-по умолчанию. Бэкенд тактик отклоняет `simp at hypothesis` до тех пор, пока не сможет проверить
+В Verum нет синтаксиса вызова с именованными аргументами; чтобы передать в
+упрощение дополнительные леммы, используйте `simp_with([lemma1, lemma2])`.
+Бэкенд тактик отклоняет `simp at hypothesis` до тех пор, пока не сможет проверить
 преобразование именно этой гипотезы; он не подменяет запрошенную операцию
 развёртыванием или упрощением цели.
 
@@ -164,12 +163,15 @@ proof {
 
 ### `rewrite(eq)` {#rewrite-eq}
 
-Переписывает цель слева направо по заданному равенству. Справа налево —
-`rewrite(eq, ltr = false)`.
+Переписывает цель слева направо по заданному равенству (`rewrite` или его
+короткий псевдоним `rw`). Для переписывания справа налево (в обратную сторону)
+поставьте `<` перед термом равенства (`rewrite < eq`). Необязательная оговорка
+`at hyp` нацеливает переписывание на гипотезу там, где это поддерживается бэкендом доказательств:
 
 ```text
 proof {
     rewrite add_comm(a, b);    // заменяет `a + b` на `b + a`
+    rewrite < add_zero(a);     // обратное направление
     simp
 }
 ```
@@ -185,7 +187,7 @@ proof {
 
 ```text
 ensures 2 * (a + b) == 2 * a + 2 * b
-ensures forall i in 0..n. 0 <= i < n
+ensures forall i in 0..n. 0 <= i && i < n
 ```
 
 **Не** решает нелинейные цели (`a * b == b * a` может завершиться неудачей,
@@ -207,8 +209,8 @@ proof by ring          // для (a + b)² = a² + 2ab + b²
 
 ```verum
 theorem div_dist(a: Float, b: Float, c: Float)
-    given h: c != 0.0
-    ensures (a + b) / c == a/c + b/c
+    requires c != 0.0
+    ensures (a + b) / c == a / c + b / c
 {
     proof by field
 }
@@ -308,13 +310,13 @@ proof by smt
 
 Решает равенства средствами кубического рассуждения: `transport`, `hcomp` и
 законы когерентности в кубической теории типов. Требуется для доказательств, использующих
-пути `Path<T>(a, b)`.
+пути `HottPath<T>(a, b)`.
 
 См. [verification/cubical-hott](/ru/docs/verification/cubical-hott).
 
 ```verum
-theorem loop_equiv<T>(p: Path<T>(a, b))
-    ensures transport(p, transport(p.inv(), x)) == x
+theorem transport_roundtrip<A, B>(p: HottPath<Type>(A, B), x: A)
+    ensures transport(sym_type(p), transport(p, x)) == x
 {
     proof by cubical
 }
@@ -329,7 +331,7 @@ theorem loop_equiv<T>(p: Path<T>(a, b))
 законы сопряжений.
 
 ```verum
-theorem unit_law<F: Monad>(m: F<T>)
+theorem unit_law<F<_>: Monad, T>(m: F<T>)
     ensures m.bind(F.pure) == m
 {
     proof by category_simp
@@ -513,18 +515,14 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` — не та метафункция, которую знает компилятор"}
+:::warning{title="`@llm_oracle` не является зарегистрированной метафункцией"}
 
-Это имя нигде не объявлено в компиляторе, поэтому вызов
-в блоке выше вызывает
-
-    warning<E0410>: unknown meta-function `@llm_oracle`
-
-а выражение получает тип `Unit`, который не унифицируется с
-`Giry<Prop>` — так что пример останавливается на проверке типов. Стандартная библиотека
-тоже вызывает его в `core/math/tactics.vr` за флагом `@cfg(feature =
-"llm_oracle")`, который по умолчанию выключен. Воспринимайте этот блок как предполагаемую
-форму тактики-оракула; таблица родов параметров ниже остаётся в силе.
+`@llm_oracle` не зарегистрирована в `verum_ast::meta_fn::REGISTRY`. В обычной
+позиции выражения вызов неизвестной функции `@name(...)` отклоняется с ошибкой
+`error<E0410>: unknown meta-function`. Внутри тела `tactic` (например, в
+`core/math/tactics.vr`, где используется `TacticProp`) тело разбирается без
+проверки типов. Воспринимайте блок выше как предполагаемую форму тактики-оракула;
+таблица родов параметров ниже остаётся в силе.
 :::
 
 | Род параметра  | Значение                                                    |
@@ -588,9 +586,9 @@ tactic_stmt =
 | Полиномиальное тождество                    | `ring`           | `field`, `smt`     |
 | Индукция по знаковым целым                  | `induction`      | `auto` на каждом порождённом обязательстве |
 | Однократный разбор случаев                  | `cases`          | `blast`            |
-| Переписывание по известной лемме            | `rewrite`        | `simp(on = [...])` |
+| Переписывание по известной лемме            | `rewrite`        | `simp_with([...])` |
 | Раскрытие именованного определения          | `unfold`         | `simp`             |
-| Неизвестно — общая теория SMT               | `smt`            | `auto(depth = 12)` |
+| Неизвестно — общая теория SMT               | `smt`            | `auto`             |
 | Кубический путь / HoTT                      | `cubical`        | —                  |
 | Закон категории / функтора / монады         | `category_simp`  | `category_law`     |
 | «У меня есть свидетель»                     | `exact`          | `apply`            |

@@ -1,10 +1,10 @@
 ---
-sidebar_position: 4
+sidebar_position: 6
 title: Структура проекта
 description: Устройство проекта Verum — файлы, модули, видимость и рабочие пространства.
 locale: "ru"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "2b4c142b5333fe7f"
+canonicalSha256: "566f09f984162119"
 slug: "/ru/docs/getting-started/project-structure"
 ---
 
@@ -52,8 +52,8 @@ my-project/src/
 | `tests/`      | Интеграционные тесты — по одному бинарному файлу на файл |
 | `benches/`    | Встроенные статистические бенчмарки, запускаемые через `verum bench` |
 | `examples/`   | Исполняемые примеры, запускаемые через `verum run examples/<name>.vr` |
-| `proofs/`     | Экспортированные пакеты `.verum-cert` (создаются через `@verify(certified)`) |
-| `target/`     | Артефакты сборки (в `.gitignore`). `debug/`, `release/`, а также `target/smt-cache/` — контентно-адресуемый кэш результатов SMT. |
+| `proofs/`     | Необязательный каталог для сертификатов теорем (`verum elaborate-proof` по умолчанию сохраняет в `<source-dir>/elaborated/*.vproof`; путь можно переопределить флагом `--output-dir`; общий экспорт доказательств в сторонние проекты недоступен) |
+| `target/`     | Артефакты сборки (в `.gitignore`): `debug/`, `release/`, `doc/`, а также `target/.verum_cache/closure-hashes/` при использовании `--closure-cache`. Кэш верификации по умолчанию располагается в `.verum/verify-cache` (настраивается через `[verify].cache_dir`). |
 | `verum.lock`  | Файл блокировки зависимостей (имя `Verum.lock` с заглавной буквы также распознаётся) |
 
 Обязательны только три элемента: `verum.toml`, `src/` и либо
@@ -96,7 +96,7 @@ tls          = []
 metrics      = ["dep:optional-dep"]
 
 [verify]
-default_strategy       = "formal"   # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
+default_strategy       = "formal"   # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
 solver_timeout_ms      = 10000
 enable_telemetry       = true
 persist_stats          = true
@@ -104,8 +104,10 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-target       = ""              # "" = хост
-opt_level    = 0               # 0..3
+# Секция на будущее (активные элементы управления сегодня: [llvm].target_triple / --target,
+# [profile.*] и [linker].lto).
+target       = "native"        # "native" = хост
+opt_level    = 2               # 0..3
 incremental  = false
 lto          = false
 panic        = "unwind"        # unwind | abort
@@ -119,7 +121,7 @@ overflow_checks = false
 lto             = true
 
 [runtime]
-cbgr_mode            = "mixed"   # all | mixed | optimized
+cbgr_mode            = "mixed"   # managed | checked | mixed | unsafe
 async_scheduler      = "work_stealing"
 async_worker_threads = 0         # 0 = число ядер CPU
 futures              = true
@@ -143,12 +145,7 @@ application`, сокращённому для удобства чтения. П�
 `[context]`, `[safety]`, `[test]`, `[debug]`, `[lsp]`, `[registry]`
 и `[verify.modules]`.
 
-Все тринадцать стратегий верификации — `runtime`, `static`, `fast`,
-`complexity_typed`, `formal`, `proof`, `thorough`, `reliable`,
-`certified`, `coherent_static`, `coherent_runtime`, `coherent` и
-`synthesize` — а также отслеживаемый аудитом обходной путь `assume` и
-используемое только в манифесте специальное значение `none` допускаются в полях `default_strategy` и
-`verification` профиля. Подробнее о назначении каждой стратегии см. в разделе
+`[verify].default_strategy` принимает девять значений: `runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified` и `synthesize` (любое другое значение не пройдёт валидацию манифеста). `[profile.*].verification` принимает `none`, эти же девять стратегий и написания в нижнем регистре без подчёркиваний: `complexitytyped`, `coherentstatic`, `coherentruntime` и `coherent` (уровня профиля `assume` не существует). Все тринадцать стратегий — включая написания с подчёркиваниями `complexity_typed`, `coherent_static`, `coherent_runtime` и `coherent` — плюс отслеживаемый аудитом обходной путь `assume` доступны в атрибутах `@verify(...)` / `@assume(...)` на уровне исходного кода. (Для политики CBGR `[runtime].cbgr_mode` принимает `managed`, `checked`, `mixed` или `unsafe`, тогда как `[profile.*].cbgr_checks` принимает `all`, `optimized`, `proven` или `audit-points`.) Подробнее о назначении каждой стратегии см. в разделе
 [Постепенная верификация](/ru/docs/verification/gradual-verification).
 
 Полную схему и описание каждого настраиваемого поля см. в разделе
@@ -163,10 +160,10 @@ application`, сокращённому для удобства чтения. П�
 |---------|----------------|----------------------------------------------|---------------------|
 | `application` (по умолчанию) | Запрещены | `runtime` / `runtime` | Сервисы, CLI, веб-API (безопасность по умолчанию). |
 | `systems` | Разрешены | `runtime` / `runtime` | Аллокаторы, драйверы, FFI, код ОС и низкоуровневый код. |
-| `research` | Разрешены | `formal` / `certified` | Зависимые типы, формальные доказательства, задачи с активным использованием SMT. |
+| `research` | Запрещены | `formal` / `certified` | Зависимые типы, формальные доказательства, задачи с активным использованием SMT. |
 
-Любую отдельную настройку можно переопределить в `[verify]`, `[safety]`, `[build]`
-или `[profile.*]`.
+Любую отдельную настройку можно переопределить в `[verify]`, `[safety]`, `[llvm]`,
+`[linker]` или `[profile.*]`.
 
 ## Система модулей {#the-module-system}
 
@@ -311,8 +308,8 @@ fn addition_commutes() {
     assert(1 + 2 == 2 + 1);
 }
 
-// Тест на основе свойств — обвязка выбирает 100 случайных пар (Int, Int) и
-// сжимает любой сбой до минимального контрпримера.
+// Тест на основе свойств — обвязка по умолчанию генерирует 256 случайных
+// входных значений List<Int> и сжимает любой сбой до минимального контрпримера.
 @property
 fn sort_is_idempotent(xs: List<Int>) {
     assert_eq(xs.sorted().sorted(), xs.sorted());
@@ -352,13 +349,13 @@ verum test --aot                           # нативный AOT Уровня 1
 
 ```verum
 @bench
-fn sort_1000_random() using [Benchmark] {
-    // Контекст называется `Benchmark`; он предоставляет `Bencher`.
-    let xs = random_ints(1000);
-    let mut b = Benchmark.new("sort_1000_random");
-    b.iter(|| xs.clone().sort());
+fn sort_1000_random() {
+    let mut xs = random_ints(1000);
+    xs.sort();
 }
 ```
+
+`verum bench` обнаруживает функции `@bench` без аргументов и напрямую измеряет время их выполнения (в том же процессе на Уровне 0 с флагом `--interp` или через синтезированный бинарный драйвер на нативном AOT Уровня 1 по умолчанию).
 
 Запуск:
 
@@ -485,18 +482,16 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 
 ```
 target/
-├── debug/              # результат `verum build`
-│   ├── my-project      # бинарный файл (или my-project.cog для библиотек)
-│   └── deps/           # объектные файлы для каждого cog
-├── release/            # результат `verum build --release`
-├── doc/                # результат `verum doc` (HTML-документация)
-├── proof-cache/        # мемоизация SMT-решателя (ускоряет повторную верификацию)
-└── expand/             # результат `verum expand` (раскрытие макросов)
+├── debug/                      # результат `verum build`
+│   ├── my-project              # бинарный файл (или my-project.cog для библиотек)
+│   └── deps/                   # объектные файлы для каждого cog
+├── release/                    # результат `verum build --release`
+├── doc/                        # результат `verum doc` (HTML-документация)
+└── .verum_cache/
+    └── closure-hashes/         # инкрементальный кэш `verum verify --closure-cache`
 ```
 
-`target/` можно безопасно удалить; каталог будет воссоздан с нуля.
-Каталог `proof-cache/` стоит сохранять — в нём содержатся кэшированные результаты SMT,
-ускоряющие последующую верификацию.
+`target/` можно безопасно удалить; каталог будет воссоздан с нуля. Дисковый кэш верификации по умолчанию располагается за пределами `target/` по пути `.verum/verify-cache` (настраивается через `[verify].cache_dir`) — его сохранение ускоряет последующие проверки.
 
 ## Шаблоны игнорирования {#ignore-patterns}
 

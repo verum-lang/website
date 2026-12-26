@@ -4,15 +4,14 @@ title: Meta-Diagnosen
 description: Vollständige Referenz der Fehlercodes des Meta-Systems (`M0xx`–`M6xx`), Fehler bei Meta-Funktionen in Ausdrucksposition (`E0410`, `E0441`–`E0446`), Attributwarnungen (`W0400`–`W0403`), Stage-Warnungen (`W1000`–`W1002`) und Hinweise des Meta-Linters.
 locale: "de"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "534e82bf1741bd90"
+canonicalSha256: "a43a6c0e2b1c6031"
 slug: "/de/docs/language/meta/error-codes"
 ---
 
 # Diagnosen des Meta-Subsystems {#meta-subsystem-diagnostics}
 
 Das Metaprogrammierungs-Subsystem gibt strukturierte Diagnosen über die Standard-
-Diagnosepipeline des Compilers aus (`verum build`, `verum check`, LSP und
-`--format json`).
+Diagnosepipeline des Compilers aus (`verum build`, `verum check` und der LSP).
 
 Diese Seite dokumentiert jeden Code, der ausgegeben wird von:
 
@@ -38,7 +37,7 @@ validiert:
 | `E0444` | Meta-Funktionsargument verletzt sein `ArgKind` (`TextLiteral`, `Ident`, `Numeric`, `Float`, `Interval`), oder ein kubischer Typmarker wird in Wertposition verwendet. |
 | `E0445` | Compile-Time-Fehler, ausgelöst durch den eigenen `@error("...")`-Aufruf des Programms. |
 | `E0446` | Meta-Funktion mit Stelligkeit ungleich null ohne Klammern benannt (kann nicht als Wert übergeben werden; in ein Lambda verpacken). |
-| `E0000` / `W0000` | Direkt durch Compile-Time-Code ausgelöste Diagnose (`@compile_error` / `@compile_warning`). |
+| `E0000` / `W0000` | Innerhalb einer `meta fn` über die Builtins `compile_error` / `compile_warning` (`using [CompileDiag]`) ausgelöste Diagnose; in Ausdrucksposition verwenden Sie `@error("...")` (`E0445`) oder `@warning("...")`. |
 
 ## Warnungen zu Deklarationsattributen, Derives und Stages {#declaration-attribute-derive-and-stage-warnings}
 
@@ -214,9 +213,12 @@ error[M402]: Hygiene violation for 'x': accidental capture of caller binding
    = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-Die Übergabe von `--format json` an `verum build` oder `verum check` gibt
-maschinenlesbare JSON-Diagnoseobjekte aus, die sich für Editor-Tooling und
-CI-Pipelines eignen.
+`verum build` und `verum check` geben Diagnosen in menschenlesbarer Form auf
+stderr aus (beide Befehle akzeptieren derzeit kein Flag `--format json`).
+Maschinenlesbare JSON-Diagnosen stehen über den LSP sowie bei Befehlen
+zur Verfügung, die JSON-Ausgabe unterstützen, darunter `verum lint --format json`,
+`verum test --format json`, `verum bench --format json`, `verum audit --format json`
+und `verum verify --lsp-mode`.
 
 ## Siehe auch {#see-also}
 

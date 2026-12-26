@@ -5,7 +5,7 @@ description: "Полоса MTAC: темпоральная несогласова
 slug: "/ru/docs/architecture-types/anti-patterns/mtac"
 locale: "ru"
 canonicalId: "architecture-types/anti-patterns/mtac"
-canonicalSha256: "3b2324d7d1768f48"
+canonicalSha256: "fd3e684d0a69595b"
 ---
 
 # Модально-темпоральные антипаттерны (AP-027 .. AP-032) {#modal-temporal-anti-patterns-ap-027-ap-032}
@@ -158,7 +158,7 @@ DiagnosticContext.yoneda_observer_diff. equivalent == true`, а также (в �
 **Почему это важно.** По архитектурному принципу Йонеды две архитектуры
 эквивалентны по Йонеде тогда и только тогда, когда проекция каждого
 канонического наблюдателя совпадает (см.
-[`core.architecture.yoneda`](../../verification/proofs)). Рефакторинг,
+[`core.architecture.yoneda`](../operationalisation.md#2-10-core-architecture-yoneda)). Рефакторинг,
 заявленный как эквивалентный по Йонеде при изменении проекции для любого
 наблюдателя — или при исключении канонических наблюдателей из проверки —
 является некорректным утверждением об эквивалентности.

@@ -1,9 +1,9 @@
 ---
-title: Einen kleinen Beweis mit `calc` schreiben
+title: Einen kleinen Beweis mit calc schreiben
 description: Gleichungsbeweise, die sich wie Algebra lesen — Schritt für Schritt.
 locale: "de"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/de/docs/cookbook/calc-proofs"
 ---
 

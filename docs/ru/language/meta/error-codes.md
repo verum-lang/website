@@ -4,15 +4,15 @@ title: Диагностика метапрограммирования
 description: "Полный справочник кодов ошибок метасистемы (`M0xx`–`M6xx`), ошибок метафункций в позиции выражения (`E0410`, `E0441`–`E0446`), предупреждений атрибутов (`W0400`–`W0403`), предупреждений стадий (`W1000`–`W1002`) и рекомендаций металинтера."
 locale: "ru"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "534e82bf1741bd90"
+canonicalSha256: "a43a6c0e2b1c6031"
 slug: "/ru/docs/language/meta/error-codes"
 ---
 
 # Диагностика метаподсистемы {#meta-subsystem-diagnostics}
 
 Подсистема метапрограммирования испускает структурированные диагностики через
-стандартный диагностический конвейер компилятора (`verum build`, `verum check`,
-LSP и `--format json`).
+стандартный диагностический конвейер компилятора (`verum build`, `verum check`
+и LSP).
 
 На этой странице документирован каждый код, испускаемый следующими
 компонентами:
@@ -39,7 +39,7 @@ LSP и `--format json`).
 | `E0444` | Аргумент метафункции нарушает свой `ArgKind` (`TextLiteral`, `Ident`, `Numeric`, `Float`, `Interval`) или маркер кубического типа использован в позиции значения. |
 | `E0445` | Ошибка времени компиляции, вызванная собственным вызовом `@error("...")` в программе. |
 | `E0446` | Метафункция ненулевой арности указана голой без круглых скобок (нельзя передавать как значение; оберните в лямбду). |
-| `E0000` / `W0000` | Диагностика, испущенная напрямую кодом времени компиляции (`@compile_error` / `@compile_warning`). |
+| `E0000` / `W0000` | Диагностика, испущенная внутри `meta fn` с помощью встроенных функций `compile_error` / `compile_warning` (`using [CompileDiag]`); в позиции выражения используйте `@error("...")` (`E0445`) или `@warning("...")`. |
 
 ## Предупреждения атрибутов объявлений, автоматических реализаций и стадий {#declaration-attribute-derive-and-stage-warnings}
 
@@ -218,9 +218,12 @@ error[M402]: Hygiene violation for 'x': accidental capture of caller binding
    = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-Передача `--format json` в `verum build` или `verum check` выдаёт
-машиночитаемые JSON-объекты диагностик, подходящие для инструментов редактора
-и конвейеров CI.
+Команды `verum build` и `verum check` выводят диагностики в человекочитаемом
+виде в stderr (ни одна из этих команд в настоящее время не принимает флаг
+`--format json`). Машиночитаемые диагностики в формате JSON доступны через LSP
+и в командах, поддерживающих вывод JSON, таких как `verum lint --format json`,
+`verum test --format json`, `verum bench --format json`,
+`verum audit --format json` и `verum verify --lsp-mode`.
 
 ## См. также {#see-also}
 

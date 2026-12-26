@@ -4,7 +4,7 @@ title: Metaprogramación
 description: El sistema de metaprogramación de Verum — un único lenguaje utilizado en tiempo de compilación y de ejecución, que unifica atributos, derives, macros, citas, manejadores de literales y reflexión en tiempo de compilación.
 locale: "es"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/es/docs/language/meta/overview"
 ---
 
@@ -127,7 +127,7 @@ Cuando una función meta necesita inspeccionar tokens o metadatos de tipos direc
 
 ### Manejadores de literales {#literal-handlers}
 
-Los literales etiquetados (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`, `sh#"..."`) se analizan y validan en tiempo de compilación a través de `LiteralRegistry` del compilador. Los manejadores definidos por el usuario se declaran con `@tagged_literal("tag")` y `@interpolation_handler("name")`. Consulte [Manejadores de literales](./literal-handlers).
+Los literales etiquetados (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`, `sh#"..."`) asignan tipos nominales de dominio en `verum_types` y se emparejan con analizadores en tiempo de compilación en `LiteralRegistry` (invocado durante `MacroExpansionPhase` en `verum_compiler::api::compile_with_config`). En la canalización predeterminada de la CLI `CompilationPipeline` (`verum check`, `verum run`, `verum build`), no se ejecuta la validación de contenido de `LiteralRegistry`: `json#` y `sh#` reciben comprobaciones estructurales básicas en tiempo de análisis sintáctico y `sh#` se reduce directamente a `ShellCommand.new(...)`. Los manejadores definidos por el usuario se declaran con `@tagged_literal("tag")` y `@interpolation_handler("name")`. Consulte [Literales etiquetados](/es/docs/language/tagged-literals) y [Manejadores de literales](./literal-handlers).
 
 ### Los cuatro tipos de macros {#the-four-macro-kinds}
 
@@ -185,7 +185,7 @@ Toda `meta fn` se ejecuta en un entorno aislado determinista que prohíbe E/S de
 | Añadir `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord` o `Default` | `@derive(...)` |
 | Definir un manejador derive personalizado | `@derive_macro("Name")` sobre una `meta fn` |
 | Evaluar en línea en tiempo de compilación hacia una constante | `@const(expr)` o una `meta fn` |
-| Validar un literal tipado SQL, regex, JSON, URI o shell | Literal etiquetado integrado (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| Escribir un literal tipado por dominio de SQL, regex, JSON, URI o shell | Literal etiquetado integrado (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
 | Añadir un literal etiquetado específico de dominio | `@tagged_literal("tag")` sobre una `meta fn` |
 | Escapar valores interpolados automáticamente | `@interpolation_handler("name")` sobre una `meta fn` |
 | Hacer coincidir patrones de sintaxis hacia sintaxis más simple | `meta name(params) { pattern => expr }` declarativa |

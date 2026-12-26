@@ -4,7 +4,7 @@ title: Desestructuración
 description: Desestructuración de tuplas, arreglos, registros y estructuras anidadas en `let`, asignaciones y parámetros.
 locale: "es"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/es/docs/language/destructuring"
 ---
 
@@ -96,7 +96,9 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### Variantes {#variants}
 
-La desestructuración de variantes combina formas de registro y de tupla:
+La desestructuración de variantes combina formas de registro y de tupla. Dado
+que un tipo suma con múltiples variantes es **refutable**, un `let` simple se
+rechaza — usa `let ... else`, `if let` o `match`:
 
 ```verum
 type Event is
@@ -104,10 +106,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // variante de tupla
-let Event.Keypress { code, modifiers } = ev; // variante de registro
-let Event.Tick = ev;                         // variante unitaria
+let Event.Click(pos) = ev else { return; };  // variante de tupla refutable
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+Un `let` simple solo es válido para un tipo irrefutable de una sola variante.
 
 ## Asignación con desestructuración {#destructuring-assignment}
 
@@ -124,11 +132,14 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // asignación por posición de arreglo
 ```
 
-Asignación con desestructuración de registros:
+La asignación con desestructuración de registros reasigna variables mutables
+existentes nombradas por el patrón:
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // actualizar campo timeout
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // reasigna `timeout` local
+cfg.timeout = timeout;
 ```
 
 ### Asignación compuesta con desestructuración {#compound-assignment-with-destructuring}
@@ -149,7 +160,7 @@ Cuando una desestructuración puede fallar —un patrón refutable—, usa `let 
 para forzar una alternativa divergente:
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -178,8 +189,8 @@ vez al salir del ámbito tanto en el Nivel 0 como en el AOT nativo del Nivel 1.
 Varios patrones refutables pueden encadenarse con `&&` en `if`/`while`:
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -192,7 +203,7 @@ ambos están en el ámbito en el cuerpo. Una rama `else` no ve **ninguno** de el
 `while let` funciona de la misma manera:
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -219,22 +230,26 @@ for (i, item) in items.enumerate() {
 
 ## Desestructuración en parámetros de función {#destructuring-in-function-parameters}
 
-El patrón de un parámetro es cualquier patrón:
+El patrón de un parámetro puede ser cualquier patrón **irrefutable** (tuplas,
+registros, arreglos de longitud fija):
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// Rechazado — una variante de un tipo suma con múltiples variantes es refutable:
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
 Los patrones en parámetros deben ser **irrefutables**: siempre deben coincidir.
-Un patrón refutable (por ejemplo, una variante) en posición de parámetro es un
-error de compilación. Usa `match` dentro del cuerpo cuando necesites una forma
-refutable.
+Un patrón refutable (como una variante de un tipo suma con múltiples variantes)
+en posición de parámetro es un error de compilación. Usa `match` dentro del
+cuerpo cuando necesites una forma refutable.
 
 ## Resto e ignorar {#rest-and-ignore}
 
@@ -268,14 +283,21 @@ La desestructuración, la asignación y `let else` admiten todas formas anidadas
 
 ## Atributos en patrones {#attributes-on-patterns}
 
-Los enlaces individuales de patrón pueden llevar atributos, para sugerencias de
-optimización o documentación:
+Los patrones de parámetros de función pueden llevar atributos válidos para
+parámetros, como `@unused`, `@noescape` o `@no_alias`:
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+Los atributos dirigidos a funciones o tipos, como `@must_use` y `@cold`, se
+adjuntan a la declaración de función o tipo en lugar de a parámetros individuales
+(`W0401`) o enlaces `let` (las sentencias `let` no aceptan atributos entre `let`
+y el patrón).
 
 ## Gramática {#grammar}
 

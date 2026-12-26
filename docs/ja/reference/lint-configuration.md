@@ -4,7 +4,7 @@ title: Lint 設定
 description: "Verum ドキュメント: Lint 設定。"
 locale: "ja"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "6dc0d45c19e06867"
+canonicalSha256: "49127def75c18460"
 slug: "/ja/docs/reference/lint-configuration"
 ---
 
@@ -127,7 +127,7 @@ report-glob-imports      = true         # 何も一致しない `mount foo.*`
 [lint.rules.missing-error-context]
 required-fns        = ["?", "Result.context"]
 
-[lint.rules.public-api-must-have-doc]
+[lint.rules.public-must-have-doc]
 require-since-tag    = false
 require-example-block = false
 ```
@@ -180,10 +180,10 @@ strict_layering = true                 # 禁止されたインポートでエラ
 report_metrics  = true                 # ファンイン / ファンアウトのヒントを表示
 
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
-ui      = { allow_imports = ["core", "std", "domain", "adapter", "ui"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
+ui      = { allow_imports = ["core", "domain", "adapter", "ui"] }
 
 [lint.architecture.bans]
 # 方向性あり: 「X は Y からインポートできない」
@@ -257,13 +257,14 @@ allow_io_in_pure_modules = false
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
+measurements     = "target/cbgr-profile.json"
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
 "core.runtime.*" = { max_check_ns = 0 }    # 0 ⇒ &checked / &unsafe が必須
 ```
 
-`cbgr-hotspot` によって読み取られます。プロファイラデータ（`target/profile/last.json`）が利用可能な場合、リントは実測コストをバジェットと比較します。利用できない場合は静的推定値にフォールバックします。
+`cbgr-budget-exceeded` によって読み取られます。`measurements` を通じて有効なプロファイルファイルが設定されている場合、リントは記録された `deref_ns_p99` の値をバジェットと比較します。利用できない場合は、1 回の参照外しあたり 15 ns の静的推定値にフォールバックします。
 
 ### `[lint.verification_policy]` {#lint-verificationpolicy}
 
@@ -307,7 +308,7 @@ emit_disabled_summary     = true
 error_on_unknown_rule     = true           # タイプミス防止ガード
 
 [lint.output]
-format     = "pretty"        # pretty | json | sarif | github-actions | tap
+format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
 colour     = "auto"
 file       = ""              # "" = stdout
 ```
@@ -403,26 +404,27 @@ error[deprecated-syntax]: Use 'Heap.new(x)' instead of 'Box::new(x)'
 
 ## ソース内属性 {#in-source-attributes}
 
-`verum.toml` を変更せずに特定のアイテムに対して設定を上書きします。
+`verum.toml` を変更せずに特定のアイテムに対して設定を上書きします。ケバブケース（kebab-case）のルール名は文字列リテラルとしてクォートする必要があります（クォートがないと、`unused-import` は減算 `unused - import` として構文解析されます）。
 
 ```verum
-@allow(unused-import, reason = "needed by derive macro")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "needed by derive macro")
+mount core.base.protocols.*;
 
-@deny(todo-in-code)
-public fn ship_critical() { … }
+@deny("todo-in-code")
+public fn ship_critical() { /* ... */ }
 
-@warn(deprecated-syntax)
-fn experiment() { … }
+@warn("deprecated-syntax")
+fn experiment() { /* ... */ }
 ```
 
 `require_allow_reason = true`（`strict` プリセットではデフォルト）が有効な場合、`reason = "..."` が必須になります。この理由は `--format json` の出力にも含まれるため、レビュアーは*なぜ*そのリントが抑制されたのかを確認できます。
 
 属性のスコープ：
 
-- 関数上 → その関数本体を対象とします
-- `type` 上 → その型およびそれに紐づくすべての `implement` ブロックを対象とします
-- `module` 宣言上 → そのファイル内のすべてのアイテムを対象とします
+- `fn` 上 → その関数のソーススパンを対象とします
+- `type` 上 → その型宣言のソーススパンを対象とします
+- `theorem`、`lemma`、`corollary`、または `axiom` 上 → その宣言のソーススパンを対象とします
+- モジュール（ファイル）レベル → そのファイル内のすべての行を対象とします
 
 ## ルールの非推奨化と移行 {#rule-deprecations-migration}
 
@@ -572,29 +574,30 @@ kind = "unsafe_block"
 
 ## 優先順位スタック {#precedence-stack}
 
-リンターが `(rule, file, item)` に対する実効深刻度を解決する際は、以下のリストを上から順に走査し、最初に一致した最上位のルールが優先されます。
+`verum lint` が `(rule, file, item)` に対する実効深刻度を解決する際は、以下の順序（最優先から順）でルールを適用します。
 
-1. **CLI フラグ** — `-D rule`、`-W rule`、`-A rule`、`-F rule`。
-2. **ソース内属性** — 当該アイテムまたはそれを囲む任意のスコープにある `@allow`、`@deny`、`@warn`。
-3. **アクティブなプロファイル** — `--profile <name>` で選択されたもの。
-4. **ファイルごとの上書き** — `[lint.per_file_overrides]`。
-5. **ルールごとの深刻度** — `[lint.severity]`。
-6. **許可 / 拒否 / 警告 / 無効リスト** — トップレベルの `[lint]`。
-7. **継承プリセット** — `recommended` / `strict` など。
-8. **組み込みデフォルト** — ルール本来のレベル。
+1. **ソース内属性** — アイテムまたはそれを囲むファイル上の `@allow("rule")`、`@deny("rule")`、`@warn("rule")`（一致する最小の行スパンが優先）。`@allow` は設定による深刻度ルックアップが実行される前に一致する診断を除外します。`@deny` および `@warn` は、ファイル設定またはルール設定エントリによって上書きされない限り、アイテムの診断レベルを設定します。
+2. **アクティブなプロファイル** — `--profile <name>` または `$VERUM_LINT_PROFILE`（`[lint.profiles.<name>]`）で選択され、ベース設定の上にマージされます。
+3. **ファイルごとの上書き** — `[lint.per_file_overrides]`（一致する最長の glob パターンが優先）。
+4. **ルールごとの深刻度** — `[lint.severity]`。
+5. **許可 / 拒否 / 警告 / 無効リスト** — トップレベルの `[lint]`（`disabled`、`allowed`、`denied`、`warned`）。
+6. **継承プリセットまたはグループ** — `recommended` / `strict` / `minimal` / `relaxed` または `verum::<group>`。
+7. **組み込みデフォルト** — ルール本来のレベル。
 
-空または未設定のエントリは下位へフォールスルーします。明示的な `off` はその層でカスケードを停止します。
+空または未設定のエントリは下位へフォールスルーします。明示的な `off`（または `allow` / `disable`）はその層でルールを抑制します。ルールごとの深刻度が解決された後、CLI の実行時オプションが適用されます。`--severity <level>` はその閾値以上の診断に出力を絞り込み、`--baseline` はベースライン登録済みの問題を抑制し、`--deny-warnings` / `--max-warnings <N>` は終了ステータスを制御します。
 
 ## CLI サーフェス {#cli-surface}
 
-既存の `--fix` および `--deny-warnings` に加えて、以下のオプションがあります。
+`--fix` および `--deny-warnings` に加えて、以下のオプションがあります。
 
 ```bash
 verum lint --profile ci                  # アクティブなプロファイル
 verum lint --explain unused-import       # ルールのドキュメントと例を表示
 verum lint --list-rules                  # 既知の全ルールとカテゴリを表示
+verum lint --list-groups                 # 全リントグループとメンバールールを表示
 verum lint --validate-config             # 設定のみを検証し、0/非0 で終了
 verum lint --since origin/main           # 指定リファレンスから変更されたファイルのみ対象
+verum lint --new-only-since origin/main  # 指定リファレンス以降に新たに導入された問題のみ対象
 verum lint --severity error              # このレベル以上を報告
 verum lint --format human                # スパン下線付きの人間向け出力
 verum lint --format sarif > x.sarif      # 機械可読形式
@@ -606,7 +609,7 @@ verum lint --watch                       # 変更を監視し、保存時に再�
 verum lint --threads 4                   # ワーカー数（0 = 逐次実行）
 ```
 
-`verum build` の `-D`、`-W`、`-A`、`-F` も単一ルールの上書きとして引き続き機能します。
+`verum lint` は `-D`、`-W`、`-A`、`-F` フラグを**受け付けません** — これらのフラグはコンパイラのビルド時リント（`missing_intrinsic`、`missing_docs`、`missing_param_docs`、`doc_integrity` など）用として `verum build` に属しています。個々の `verum lint` ルールを調整するには、`[lint.severity]`、`[lint.per_file_overrides]`、`[lint.profiles.*]`、またはソース内の `@allow` / `@deny` / `@warn` 属性を使用してください。
 
 ### `--max-warnings N` バジェット — `verum lint` {#--max-warnings-n-budget}
 
@@ -674,9 +677,9 @@ require_cap_for_ffi    = true
 [lint.architecture]
 strict_layering = true
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
 public_must_have_doc     = true

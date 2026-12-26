@@ -4,7 +4,7 @@ title: Règles de lint
 description: "Documentation Verum : Règles de lint."
 locale: "fr"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "f5e2e25bb7860810"
+canonicalSha256: "b81fe942cf397830"
 slug: "/fr/docs/reference/lint-rules"
 ---
 
@@ -247,23 +247,38 @@ write_to_disk(&buf)?;                 // propagation
 
 ### `missing-cleanup` — *warn* {#missing-cleanup-warn}
 
-Un type qui détient une ressource (fichier, socket, verrou, allocation) n'a pas
-d'implémentation du protocole `Cleanup`. Sans `Cleanup`, la ressource fuit sauf
-libération explicite — compter sur l'utilisateur pour penser à un appel
-explicite à `close()` est précisément le schéma de bogue que RAII / `Cleanup`
-a été conçu pour empêcher.
+Un type qui définit des méthodes manuelles de libération de ressource (`close()` ou
+`free()`) n'a pas d'implémentation de destructeur automatique. Compter sur les
+appelants pour penser à un appel explicite à `close()` provoque des fuites de
+ressources lors des retours anticipés ou sur les chemins d'erreur.
+
+Le protocole destructeur de la bibliothèque standard de Verum dans
+`core.base.protocols` est `Drop` (`fn drop(&mut self)`), invoqué automatiquement
+par le moteur d'exécution lorsqu'une valeur possédée sort de portée :
 
 ```verum
-// déclenche
+// déclenche — close() manuel sans protocole destructeur
 type FileHandle is { fd: Int };
 
-// silencieux — la destruction libère automatiquement le descripteur
+implement FileHandle {
+    public fn close(&mut self) { close_fd(self.fd); }
+}
+
+// nettoyage RAII idiomatique avec core.base.protocols.Drop
 type FileHandle is { fd: Int };
 
-implement Cleanup for FileHandle {
-    fn cleanup(self) { close_fd(self.fd); }
+implement Drop for FileHandle {
+    fn drop(&mut self) { close_fd(self.fd); }
 }
 ```
+
+:::note{title="Vérification actuelle par balayage textuel"}
+La passe par balayage textuel de `missing-cleanup` recherche actuellement un
+en-tête `implement Cleanup for <Type>` plutôt que `implement Drop for <Type>`.
+Si un type de ressource implémente `Drop` et déclenche tout de même
+`missing-cleanup`, désactivez l'avertissement sur la déclaration avec
+`@allow("missing-cleanup", reason = "implements Drop")`.
+:::
 
 ### `missing-timeout` — *warn* {#missing-timeout-warn}
 
@@ -382,7 +397,7 @@ fn render(scene: &Scene) { … }        // silencieux
 Une boucle serrée comportant de nombreux déréférencements de références gérées
 par CBGR. Chaque déréférencement coûte ~15 ns ; promouvoir en `&checked`
 (prouvé sûr par le compilateur) ramène ce coût à 0 ns. Le seuil correspond au
-paramètre de configuration `--cbgr-hotspot.loop-iteration-threshold`.
+paramètre de configuration `[lint.rules.cbgr-hotspot].loop-iteration-threshold`.
 
 ```verum
 let n = vec.len();
@@ -427,22 +442,28 @@ fn greet(name: Text) {
 
 ### `cbgr-budget-exceeded` — *warn* {#cbgr-budget-exceeded-warn}
 
-Application statique et guidée par profil des budgets CBGR. Les budgets par
-module déclarés via `[lint.cbgr_budgets]` sont comparés soit à l'estimation
-statique de 15 ns par déréférencement géré (par défaut), soit au
-`deref_ns_p99` mesuré provenant d'un fichier de profil.
+Applique les budgets de coût de déréférencement CBGR par module déclarés sous
+`[lint.cbgr_budgets]`. Une référence CBGR gérée (`&` / `&mut`) à l'intérieur
+d'un module dont le budget `max_check_ns` est inférieur au coût effectif par
+déréférencement déclenche cette règle ; promouvez les références critiques vers
+`&checked` (prouvé par le compilateur, 0 ns) ou `&unsafe` (preuve manuelle de
+sûreté, 0 ns).
 
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
-measurements     = "target/cbgr-profile.json"
+measurements     = "target/cbgr-profile.json"   # fichier JSON de profil optionnel
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
-"core.runtime"   = { max_check_ns = 0 }   # 0 = références gérées interdites
+"core.runtime.*" = { max_check_ns = 0 }         # 0 = références gérées interdites
 ```
 
-Format du fichier de profil (produit par `verum bench --emit-cbgr-profile`) :
+La résolution choisit le motif de module le plus spécifique et se replie sur
+`default_check_ns`. Lorsque `measurements` pointe vers un profil JSON lisible
+conforme au schéma ci-dessous, le `deref_ns_p99` enregistré pour le module est
+comparé à `max_check_ns` (déclenchant la règle lorsque
+`max_check_ns < deref_ns_p99`) :
 
 ```json
 {
@@ -453,33 +474,11 @@ Format du fichier de profil (produit par `verum bench --emit-cbgr-profile`) :
 }
 ```
 
-Lorsqu'un module figure dans le profil, son coût mesuré l'emporte — la règle
-se déclenche lorsque `max_check_ns < deref_ns_p99`. Lorsque le profil est
-absent ou illisible, le repli statique s'applique et un avertissement est émis
-sur stderr.
-
-
-Référence CBGR gérée (`&` / `&mut`, ~15 ns par déréférencement) utilisée dans
-un module dont le budget `[lint.cbgr_budgets].max_check_ns` est inférieur au
-coût statique par déréférencement. Promouvez vers `&checked` (prouvé par le
-compilateur, 0 ns) ou `&unsafe` (sûreté manuelle, 0 ns).
-
-```toml
-[lint.cbgr_budgets]
-default_check_ns = 15            # défaut : conforme à la spécification
-
-[lint.cbgr_budgets.modules]
-"app.handlers.*" = { max_check_ns = 30 }
-"core.runtime.*" = { max_check_ns = 0 }    # 0 = références gérées interdites
-```
-
-Résolution : le motif de module le plus spécifique l'emporte ; repli sur
-`default_check_ns`. L'application est **statique** : si le budget configuré est
-inférieur à `15 ns` (le déréférencement unitaire le moins coûteux), chaque
-référence `&` gérée dans le module correspondant déclenche la règle. Ce contrôle
-sert de garde-fou — fixez le budget pour les modules critiques et le linter
-signalera toute forme de référence *incapable* de le respecter, avant même
-l'exécution d'un profil.
+Lorsque `measurements` est omis, absent ou illisible, l'application utilise
+l'estimation statique de 15 ns par déréférencement (en émettant un avertissement
+sur stderr si un fichier configuré échoue à l'analyse) : tout module dont le
+budget est inférieur à 15 ns signale statiquement chaque référence gérée
+`&` / `&mut`.
 
 ## Style {#style}
 
@@ -650,8 +649,8 @@ déclarant des couches et/ou des interdictions :
 
 ```toml
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "stdlib"] }
-domain = { allow_imports = ["core", "stdlib", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.architecture.bans]
 "core.crypto" = ["core.testing"]
@@ -812,13 +811,13 @@ enabled = true
 
 ### `mount-cycle-via-stdlib` — *warn* {#mount-cycle-via-stdlib-warn}
 
-Un fichier du corpus utilisateur importe un chemin stdlib (`stdlib.X` ou
-`core.X`) dont le premier segment hors stdlib recouvre un espace de noms
-utilisateur de premier niveau. Intercepte le cycle aller-retour que
-`circular-import` manque parce que la bibliothèque standard est une boîte noire
-du point de vue du linter. Les faux positifs sont rares mais possibles —
-supprimez avec `@allow("mount-cycle-via-stdlib")` lorsque le chemin stdlib est
-une redirection légitime d'un autre nom.
+Un fichier du corpus utilisateur importe un chemin de la bibliothèque standard
+(`core.X`, ou l'historique `stdlib.X`) dont le premier segment après le préfixe
+recouvre un espace de noms utilisateur de premier niveau. Intercepte le cycle
+aller-retour que `circular-import` manque parce que la bibliothèque standard est
+une boîte noire du point de vue du linter. Les faux positifs sont rares mais
+possibles — supprimez avec `@allow("mount-cycle-via-stdlib")` lorsque le chemin
+est une redirection légitime d'un autre nom.
 
 ### `pub-exports-unsafe` — *warn* {#pub-exports-unsafe-warn}
 
@@ -878,21 +877,24 @@ et chacun est l'outil adapté à une forme de preuve donnée.
 
 ## Familles de lints internes au compilateur {#compiler-internal-lint-families}
 
-Les lints ci-dessus utilisent des identifiants en **kebab-case** et se
-déclenchent sur le source utilisateur. Un second niveau de lints provient des
-rouages internes du compilateur — ils détectent les écarts entre le code
-utilisateur et les sous-systèmes d'intrinsèques / méta-programmation étagée /
-stdlib. Ils utilisent des identifiants en **snake_case** (la forme filaire
-attendue par `verum lint -D <name>`, `[lint.severity]`, `@allow / @deny / @warn`)
-et des codes `Wxxxx` / `Exxxx` tirés de trois plages réservées :
+Les règles autonomes `verum lint` ci-dessus utilisent des identifiants en
+**kebab-case** et sont énumérées par `verum lint --list-rules`. Un ensemble
+distinct de lints internes au compilateur (définis dans `verum_compiler::lint`)
+se déclenche pendant la compilation (`verum build`) pour détecter les dérives
+dans les sous-systèmes d'intrinsèques, de méta-programmation étagée et de la
+bibliothèque standard. Ils utilisent des identifiants en **snake_case** et des
+codes `Wxxxx` / `Exxxx` tirés de trois plages :
 
-  * `09xx` — diagnostics d'appels d'intrinsèques.
-  * `10xx` — diagnostics d'évaluation de méta-programmation étagée.
-  * `11xx` — risques d'API de la bibliothèque standard.
+* `09xx` — diagnostics d'appels d'intrinsèques (`W0900`–`W0903`, `E0900`–`E0906`).
+* `10xx` — diagnostics d'évaluation de méta-programmation étagée (`W1000`–`W1002`, `E1000`–`E1005`).
+* `05xx` — risques d'API de la bibliothèque standard (`W0505` / `E0500`).
 
-Appliquez-les de la même manière que les règles en kebab-case ci-dessus
-(option CLI, fichier de configuration, attribut) — le linter accepte les deux
-formes filaires sur les mêmes interfaces.
+Sur `verum build`, `-D <name>`, `-W <name>`, `-A <name>` et `-F <name>`
+configurent les lints de compilation acceptés par
+`verum_compiler::lint::LintConfig` (toutes les règles `intrinsic_*` /
+`missing_intrinsic`, `missing_docs`, `missing_param_docs`, `doc_integrity` et
+`warnings`). Ces familles internes au compilateur sont distinctes du catalogue
+`verum lint` et n'apparaissent pas dans `verum lint --list-rules`.
 
 ### `intrinsic_*` — diagnostics d'appels d'intrinsèques {#intrinsic-intrinsic-call-diagnostics}
 
@@ -913,28 +915,24 @@ d'une manière qui ne correspond pas à la forme enregistrée dans le registre.
 ### Diagnostics de méta-programmation étagée {#staged-meta-diagnostics}
 
 Émis par l'évaluateur de méta-programmation étagée (passes d'évaluation
-`@meta` / `@const` / `@derive` / `@cfg`) lorsque la discipline d'étapes est
-violée.
+`meta fn` / `meta(N)` / `@const` / `@derive` / `@cfg`) lorsque la discipline
+d'étapes est violée.
 
 | Règle                   | Défaut  | Code Warn / Error | Déclenche sur                                                                                   |
 |-------------------------|---------|-------------------|-------------------------------------------------------------------------------------------------|
-| `stage_mismatch`        | error   | `W1000` / `E1001` | Expression de l'étape d'exécution référencée depuis un corps `@meta` (ou inversement).          |
-| `cross_stage_call`      | error   | `W1000` / `E1002` | `@meta fn` appelée depuis une fonction d'exécution ou inversement sans l'attribut de pont d'étape. |
-| `stage_overflow`        | error   | `W1000` / `E1003` | L'indice d'étape dépasse la profondeur configurée de la tour d'étapes.                          |
-| `cyclic_stage`          | error   | `W1000` / `E1004` | Le graphe d'appels d'étapes contient un cycle (ne terminerait pas au moment de `@const`).       |
-| `invalid_stage_escape`  | error   | `W1000` / `E1005` | Échappement `@const` (par ex. `escape! { ... }`) utilisé dans un contexte où son étape n'est pas liée. |
-| `unused_stage`          | warn    | `W1001` / `E1000` | Une importation `@meta` est amenée dans la portée mais jamais instanciée sur aucun site de méta-évaluation. |
-| `stage_downgrade`       | warn    | `W1002` / `E1000` | Étape explicitement rétrogradée via un attribut ; signalée afin que la passe d'audit examine ce choix. |
+| `stage_mismatch`        | error   | `W1000` / `E1001` | `quote { ... }` dans une fonction `meta` / `meta(N)` génère du code pour la mauvaise étape (l'étape N doit générer l'étape N−1). |
+| `cross_stage_call`      | error   | `W1000` / `E1002` | Une fonction `meta` d'étape supérieure appelle directement une fonction d'étape inférieure au lieu de générer du code qui l'appelle. |
+| `stage_overflow`        | error   | `W1000` / `E1003` | La fonction déclare une étape dépassant `max_stage_level` configuré dans `Verum.toml`.          |
+| `cyclic_stage`          | error   | `W1000` / `E1004` | Le graphe d'appels d'étapes entre fonctions `meta` contient un cycle (ne terminerait pas à la compilation). |
+| `invalid_stage_escape`  | error   | `W1000` / `E1005` | L'échappement d'étape `$(stage N){ expr }` (ou `lift(expr)`) indique une étape invalide ou non liée. |
+| `unused_stage`          | warn    | `W1001` / `E1000` | Une fonction `meta(N)` est définie mais jamais invoquée pendant la compilation.                  |
+| `stage_downgrade`       | warn    | `W1002` / `E1000` | Une fonction `meta(N)` ne génère du code que pour l'étape N−2 ou inférieure et peut être rétrogradée vers une étape plus basse. |
 
 ### Risques d'API de la bibliothèque standard {#stdlib-api-hazards}
 
 | Règle             | Défaut  | Code Warn / Error | Déclenche sur                                                                                   |
 |-------------------|---------|-------------------|-------------------------------------------------------------------------------------------------|
 | `map_get_hazard`  | warn    | `W0505` / `E0500` | `Map.get(key)` utilisé là où `Map.get_or(key, default)` ou le filtrage par motif sur le retour `Maybe` est l'idiome recommandé. |
-
-Les noms énumérés dans cette section sont exposés mot pour mot par
-`verum lint --list-rules` et acceptent les mêmes contrôles de sévérité que
-toutes les autres règles.
 
 ## Comment contrôler la sévérité des règles {#how-to-control-rule-severity}
 
@@ -953,23 +951,26 @@ extends = "strict"           # promeut les avertissements de sûreté/vérificat
 # 3. Par catégorie — implicite via le tableau des préréglages ci-dessus.
 ```
 
-Plus un contrôle au site d'appel dans le code source lui-même — la portée la
-plus spécifique l'emporte, supplantant à la fois `[lint.severity]` et les
-options CLI :
+Plus un contrôle au site d'appel dans le code source lui-même — les noms de
+règles en kebab-case doivent être mis entre guillemets comme littéraux de
+chaîne (sans guillemets, `unused-import` s'analyse comme une soustraction).
+En cas de chevauchement, l'empan source le plus spécifique l'emporte, et
+`@allow` supprime les diagnostics correspondants avant la consultation de la
+sévérité configurée :
 
 ```verum
-@allow(unused-import, reason = "needed by derive macro to see it")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "needed by derive macro to see it")
+mount core.base.protocols.*;
 
-@deny(unused-result)
+@deny("unused-result")
 fn must_use_result() -> Result<Int, Error> { /* ... */ }
 
-@warn(redundant-clone)
+@warn("redundant-clone")
 type LegacyShim is { /* réactive un contrôle plus strict pour ce type */ };
 ```
 
-Le nom de règle passé à `@allow / @deny / @warn` est le même identifiant que
-celui affiché par `verum lint --list-rules`.
+Le nom de règle passé à `@allow` / `@deny` / `@warn` est le même identifiant en
+kebab-case que celui affiché par `verum lint --list-rules`.
 
 ## Voir aussi {#see-also}
 

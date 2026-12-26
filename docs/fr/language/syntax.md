@@ -4,7 +4,7 @@ title: Syntaxe
 description: "La surface lexicale et syntaxique complète de Verum."
 locale: "fr"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/fr/docs/language/syntax"
 ---
 
@@ -84,9 +84,9 @@ les mots-clés contextuels) :
 | **Contrats** | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some` |
 | **Preuve** | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **Types** | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **Valeurs** | `true`, `false`, `null` |
+| **Valeurs** | `true`, `false` |
 
-L’énumération complète est normative et se trouve dans
+Verum ne possède ni mot-clé ni littéral `null` ; l’absence est représentée par `Maybe.None`. L’énumération complète est normative et se trouve dans
 **[Mots-clés](/fr/docs/reference/keywords)**.
 
 ### Identificateurs {#identifiers}
@@ -228,12 +228,15 @@ délègue pas encore vers eux.
 :::
 
 Les chaînes brutes multilignes (`"""..."""`) ne traitent pas les séquences
-d’échappement et n’interpolent pas ; un `"""` littéral à l’intérieur du
-corps s’échappe en le doublant en `""""` :
+d’échappement et n’interpolent pas. Les guillemets `"` et `""` intégrés n’ont
+pas besoin d’être échappés ; une suite de trois guillemets `"` consécutifs ou
+plus ferme le littéral, tout guillemet excédentaire au-delà des `"""` de
+fermeture étant conservé comme guillemet littéral de fin :
 
 ```verum
-let r1 = """content with " inside""";        // les guillemets simples n’ont pas besoin d’échappement
-let r2 = """""value""""";                    // """ littéral doublé en """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value" (4 guillemets fermants -> 1 " littéral + """)
+let r3 = """""double-quoted""""";            // ""double-quoted"" (5 guillemets fermants -> 2 "" littéraux + """)
 ```
 
 Pour des chaînes multilignes avec interpolation, utilisez `f"""..."""`
@@ -249,11 +252,15 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-Les littéraux étiquetés sont **validés à la compilation** selon la
-grammaire de l’étiquette et produisent des valeurs typées (`JsonValue`,
-`SqlQuery`, `Regex`, `Url`, `DateTime`, `IpAddress`…). Voir
+Les littéraux étiquetés portent une étiquette de domaine qui attribue un type nominal
+(`Json`, `SqlQuery`, `Regex`, `Uri`, `DateTime`, `IpAddr`, `ShellCommand`, …)
+plutôt qu’un simple `Text`. Dans le pipeline CLI par défaut, `json#` et `sh#`
+font l’objet de vérifications structurelles à l’analyse syntaxique et `sh#`
+s’abaisse directement vers `ShellCommand` ; l’analyse complète du contenu à la
+compilation via `LiteralRegistry` s’exécute dans `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`). Voir
 **[Littéraux étiquetés](/fr/docs/language/tagged-literals)** pour le
-registre complet.
+registre complet et les limites actuelles de validation.
 
 ### Littéraux de caractère {#character-literals}
 

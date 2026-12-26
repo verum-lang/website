@@ -1,10 +1,10 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: 最初の1時間
 description: Studio のワークスペースを開き、プログラムとスクリプトを実行し、境界付き関数コントラクトを検証します。
 locale: "ja"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1186caea19151155"
+canonicalSha256: "9c039ec0d42d5b4d"
 slug: "/ja/docs/getting-started/first-hour"
 ---
 
@@ -40,7 +40,7 @@ fn main() {
 }
 ```
 
-**Check module** を選択し、次に **Run** を選択します。プログラムは `49` を出力します。エディターにフォーカスがある状態で、`Command/Ctrl + Shift + Enter` でモジュールをチェックし、`Command/Ctrl + Enter` で実行します。どちらのアクションも送信されたエディターバッファを使用するため、未保存の編集内容でも個別の結果を得られます。`Command/Ctrl + S` でソースをディスクに保存します。
+**Check source**（**Check** ボタン）を選択し、次に **Run source**（**Run**）を選択します。プログラムは `49` を出力します。エディターにフォーカスがある状態で、`Command/Ctrl + Shift + Enter` で **Check source** を実行し、`Command/Ctrl + Enter` で **Run source** を実行します。どちらのアクションも送信されたエディターバッファを使用するため、未保存の編集内容でも個別の結果を得られます。`Command/Ctrl + S` でソースをディスクに保存します。
 
 保存されたファイルを使う同等のターミナルコマンドは次のとおりです。
 
@@ -61,7 +61,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-**Run** を選択すると `42` が出力されます。シバン（shebang）によりスクリプト構文解析が選択され、`fn main()` なしでトップレベル文を書けるようになります。同じ保存済みスクリプトは直接実行できます。
+**Run source**（**Run**）を選択すると `42` が出力されます。シバン（shebang）によりスクリプト構文解析が選択され、`fn main()` なしでトップレベル文を書けるようになります。同じ保存済みスクリプトは直接実行できます。
 
 ```bash
 verum experiment.vr
@@ -93,7 +93,9 @@ fn main() {
 verum verify increment.vr --function increment --timeout 15
 ```
 
-レポートには **1 proved, 0 failed, 0 timeout, 0 skipped** と表示されるはずです。これは、検証器モデルのもとで選択された関数と宣言されたコントラクトに対する形式検証エンジンの結果です。アプリケーション全体、コンパイラ、またはすべての実行時動作の証明ではありません。タイムアウトやスキップされた検証義務は、証明成功とはみなされません。
+サマリ行は各結果バケットを個別に報告します — このファイルの場合は次のようになります：
+`Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`
+（ここで `1 without obligations` は `main` です）。`proved` が `1` であり、`failed`、`timeout`、`skipped` がすべて `0` であることを確認してください。これは、検証器モデルのもとで選択された関数と宣言されたコントラクトに対する形式検証エンジンの結果です。アプリケーション全体、コンパイラ、またはすべての実行時動作の証明ではありません。タイムアウトやスキップされた検証義務は、証明成功とはみなされません。
 
 `value + 1` を `value - 1` に置き換えて同じ検証コマンドを実行してください。事後条件が失敗し、レポートに反例が出力され、コマンドは失敗終了します。次に進む前に元の実装に戻してください。
 

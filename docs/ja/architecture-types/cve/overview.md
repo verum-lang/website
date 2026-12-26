@@ -5,7 +5,7 @@ description: "Verum があらゆる命題（型、定理、アーキテクチャ
 slug: "/ja/docs/architecture-types/cve"
 locale: "ja"
 canonicalId: "architecture-types/cve/overview"
-canonicalSha256: "17b08082fb368598"
+canonicalSha256: "f0e7b5a4d877ad8f"
 ---
 
 # CVE — 構成的 / 検証可能 / 実行可能 {#cve-constructive-verifiable-executable}
@@ -160,7 +160,7 @@ CVE は特定の認知様式 — **分析・分解的（analytic-decompositional
 | **`ActionCentric`** | 行為そのものが成果物である（熟練の技、パフォーマンス分野）。 | CVE はプロトコルと測定可能な指標を捉える。分節化不能な熟練は CVE 領域外に位置する。 |
 | **`TraditionTransmitting`** | 成果物の同一性は世代を超えた再生産にある。 | CVE は伝達系譜の分節可能な不変条件を捉える。 |
 
-Verum 側の `CognitiveSubstrate` 列挙型（`core/architecture/types.vr::CognitiveSubstrate`）は 4 つすべてを公開しています。strict モードの `[T]` cog において明示的な基盤宣言を省略すると、[`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) が発動します。これは普遍性に関する空虚な主張と運用上区別がつかないためです。
+Verum 側の `CognitiveSubstrate` 列挙型（`core.architecture.types.CognitiveSubstrate`）は 4 つすべてを公開しています。strict モードの `[T]` cog において明示的な基盤宣言を省略すると、[`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) が発動します。これは普遍性に関する空虚な主張と運用上区別がつかないためです。
 
 #### CVE 領域と CVE 領域外 {#cve-zone}
 
@@ -198,7 +198,7 @@ CHL は**その名を冠した最も発展した**アンカリングですが、
 | **`InstitutionalDesign`** | 規範構造 ↔ 意思決定手順 ↔ 安定化された実践 | 社会制度。 |
 | **`CustomAnchoring(name)`** | ユーザー登録 | 開かれたカタログ。 |
 
-CHL は代表例ではあっても、**唯一の**妥当なアンカリングではありません。CVE は 2 つのレジームで適用されます。あるドメインにおける形式的アンカリング確立前の**方法論的 CVE** と、確立後の**アンカリング済み形式的 CVE** です。非 CHL 基礎（`CustomFoundation`）上にありながら `FormalAnchoring`（`core/architecture/types.vr::FormalAnchoring`）を宣言していない `[T]` 定理（Theorem）cog は、[`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)（strict モードでは `Error`、それ以外は `Warning`；`crates/verum_kernel/src/arch_anti_pattern.rs` の述語 `check_anchoring_overextension`）を発動します。その成果物は自身が満たしていない CHL 意味論を暗黙に継承してしまうためです。
+CHL は代表例ではあっても、**唯一の**妥当なアンカリングではありません。CVE は 2 つのレジームで適用されます。あるドメインにおける形式的アンカリング確立前の**方法論的 CVE** と、確立後の**アンカリング済み形式的 CVE** です。非 CHL 基礎（`CustomFoundation`）上にありながら `FormalAnchoring`（`core.architecture.types.FormalAnchoring`）を宣言していない `[T]` 定理（Theorem）cog は、[`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)（strict モードでは `Error`、それ以外は `Warning`；`crates/verum_kernel/src/arch_anti_pattern.rs` の述語 `check_anchoring_overextension`）を発動します。その成果物は自身が満たしていない CHL 意味論を暗黙に継承してしまうためです。
 
 形式的アンカリングは、CHL が直接導出できる場所にのみ CVE が適用されることを主張するものでは**ありません**。CVE 原則は、あるドメインで完全な形式的アンカリングが確立される**前**にも**後**にも適用されます。確立*前*には、ドメイン固有の C/V/E 基準を伴う方法論的規律として機能します。確立*後*には、圏論的数学における米田不変性（Yoneda-invariance）に類比されるツールチェーン不変性保証を備えた、三重閉包に関する形式的定理として機能します。これら 2 つのレジームを区別することは不可欠です。対応する形式化がまだ構築されていないドメインに CHL パラダイムを外挿してはなりません。
 

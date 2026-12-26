@@ -4,13 +4,13 @@ title: コンパイルパイプライン
 description: Verum の VBC ファーストコンパイラのエンドツーエンドフェーズ — AST への直接構文解析、メタ登録、検証、意味解析、VBC 降格、単相化、実行、およびリンク。
 locale: "ja"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "fe90c9dad5a7bf50"
+canonicalSha256: "8dae2e57ec498785"
 slug: "/ja/docs/architecture/compilation-pipeline"
 ---
 
 # コンパイルパイプライン {#compilation-pipeline}
 
-コンパイラは **VBC ファーストアーキテクチャ** を採用しています。すべてのプログラムは VBC（Verum バイトコード）へ降格され、VBC はインタプリタ実行（Tier 0）されるか、LLVM 経由でネイティブコードへコンパイル（Tier 1）されます。オーケストレーションは `verum_compiler::pipeline::Pipeline` に置かれています。
+コンパイラは **VBC ファーストアーキテクチャ** を採用しています。すべてのプログラムは VBC（Verum バイトコード）へ降格され、VBC はインタプリタ実行（Tier 0）されるか、LLVM 経由でネイティブコードへコンパイル（Tier 1）されます。オーケストレーションは `verum_compiler::pipeline::CompilationPipeline` に置かれています。
 
 ## 全体像 {#high-level-shape}
 
@@ -69,6 +69,7 @@ flowchart TD
 | 3a  | コントラクト検証 (SMT)                   | 証明責務単位               | `phases/contract_verification.rs` (+ `contract_verification_diagnostics.rs`) |
 | 3b  | 安全性ゲート再チェック                   | モジュール単位             | 2.9 と同じゲートを多層防御のため `phase_type_check` 内で再実行 |
 | 4   | 意味解析（型 + CBGR）                    | モジュール単位             | `verum_types::infer`, `phases/semantic_analysis.rs` |
+| 4 (ATS-V) | アーキテクチャ型検査               | モジュール単位             | `pipeline/ats_v_phase.rs`（`CompilationPipeline::phase_ats_v`） — `verum_kernel::arch_phase` を介して `@arch_module(...)` 宣言を検査 |
 | 4a  | 自動微分コンパイル                       | `@differentiable` 単位     | `phases/autodiff_compilation.rs` |
 | 4b  | コンテキストシステム検証                 | 関数単位                   | `phases/context_validation.rs` — `[context].enabled` でゲート |
 | 4c  | Send/Sync 検証                           | モジュール単位             | `phases/send_sync_validation.rs` |
@@ -83,8 +84,8 @@ flowchart TD
 | 6   | VBC 単相化                               | 特殊化単位                 | `phases/vbc_mono.rs` |
 | 6a  | 最適化（検証トラック）                   | 関数単位                   | `phases/mir_lowering.rs` MIR 上の `phases/optimization.rs` — 境界除去 / CBGR 除去 / SMT-VC 責務はここにあり、メインパス上には**ない** |
 | 6b  | 検証フェーズ                             | 証明責務単位               | `phases/verification_phase.rs` — 段階的検証勾配 + ケイパビリティルーターディスパッチを駆動 |
-| 7   | 実行 — Tier 0（インタプリタ）            | ターゲット単位             | `pipeline::phase_interpret` |
-| 7   | 実行 — Tier 1（AOT）                     | ターゲット単位             | `pipeline::run_native_compilation`, `phases/codegen_tiers.rs` |
+| 7   | 実行 — Tier 0（インタプリタ）            | ターゲット単位             | `CompilationPipeline::phase_interpret`（`pipeline/interpreter.rs`） |
+| 7   | 実行 — Tier 1（AOT）                     | ターゲット単位             | `CompilationPipeline::run_native_compilation`（`pipeline/interpreter.rs`）, `phases/codegen_tiers.rs` |
 | 7.5 | 最終リンク                               | 逐次                       | `phases/linking.rs` + 埋め込み LLD |
 
 :::note{title="MIR はメインパイプラインに含まれません"}

@@ -4,7 +4,7 @@ title: Installation
 description: "Verfügbarkeit einer stabilen Version prüfen, einen Dev-Build für Linux, macOS oder Windows installieren oder Verum aus dem Quellcode kompilieren."
 locale: "de"
 canonicalId: "getting-started/installation"
-canonicalSha256: "3ea24fad92ff67ed"
+canonicalSha256: "47abd39a50aaace8"
 slug: "/de/docs/getting-started/installation"
 ---
 
@@ -345,15 +345,18 @@ Beide Wege führen beim ersten Mal dieselben Schritte Ende-zu-Ende aus:
   installiert (~30–60 Min. auf einem 4-Kern-Rechner, vollständig still bis
   auf Cargo-`warning:`-Zeilen);
 - jedes Workspace-Crate wird mit dem vollständigen Standard-Feature-Satz
-  kompiliert (`verification`, `parallel-compilation`, `incremental`,
-  `profiling`, `distributed-cache`, `redis-cache`, `ipfs`).
+  kompiliert (`default = ["runtime", "embedded-aot", "embedded-studio"]`,
+  wobei `runtime` die Features `parallel-compilation`, `incremental`,
+  `profiling`, `verification`, `distributed-cache`, `redis-cache` und `ipfs`
+  aktiviert).
 
-Jede für Benutzer sichtbare Fähigkeit ist standardmäßig AKTIVIERT — es
-gibt kein `--features verification`-Opt-in, das man sich merken müsste.
-Deaktivieren Sie einzelne Features nur dann, wenn Sie einen konkreten
-Grund haben, eine eingeschränkte Binärdatei auszuliefern (z. B.
-`--no-default-features --features parallel-compilation` für einen Build
-ohne Verifikation).
+Jede für Benutzer sichtbare Fähigkeit — einschließlich der eingebündelten
+SMT-Engine (`verum_smt`), der eingebetteten LLVM-AOT-Codegenerierung
+(`embedded-aot`) und des eingebetteten Verum Studio (`embedded-studio`) — ist
+standardmäßig AKTIVIERT. Das Weglassen von `embedded-aot` oder
+`embedded-studio` baut eine CLI ohne integrierte AOT-Kompilierung bzw. ohne
+Studio, sodass bei Bedarf weiterhin Begleit-Binaries (`verum-aot` /
+`verum-studio`) erforderlich sind.
 
 Rechnen Sie mit **10–25 Minuten** für den Rust-Workspace selbst,
 zusätzlich zum einmaligen LLVM-Build. Spätere Builds verwenden
@@ -374,23 +377,33 @@ Komponentenübersicht ausgibt.
 
 ### Benutzerdefinierte Cargo-Feature-Builds {#custom-cargo-feature-builds}
 
-Der Standard-Build aktiviert jede optionale CLI-Fähigkeit
-(`parallel-compilation`, `incremental`, `profiling`, `verification`,
-`distributed-cache`, `redis-cache`, `ipfs`). Sowohl das LLVM-Codegen-Backend
-als auch die formale Verifikations-Engine (`verum_smt`) sind unbedingte
-Abhängigkeiten von `verum_cli`. Um optionale Cache- oder IPFS-Features in
-einem minimalen Quellcode-Build wegzulassen, übergeben Sie
-`--no-default-features` und aktivieren Sie nur die benötigten Features:
+`verum_cli` definiert `default = ["runtime", "embedded-aot", "embedded-studio"]`,
+wobei `runtime` die Features `parallel-compilation`, `incremental`,
+`profiling`, `verification`, `distributed-cache`, `redis-cache` und `ipfs`
+aktiviert. Die formale Verifikations-Engine (`verum_smt`) ist eine unbedingte
+Abhängigkeit von `verum_cli`, während die LLVM-AOT-Codegenerierung
+(`verum_codegen`, `verum_llvm`, `verum_llvm_sys`, `verum_compiler/aot`)
+optional hinter `embedded-aot` und Verum Studio (`verum_workbench`) optional
+hinter `embedded-studio` liegt. Das Weglassen von `embedded-aot` oder
+`embedded-studio` baut eine CLI ohne integrierte AOT-Kompilierung bzw. ohne
+Studio (was bei Nutzung dieser Workflows entsprechende Begleit-Binaries
+`verum-aot` / `verum-studio` erfordert).
+
+Um optionale Distributed-Cache-, Redis- und IPFS-Features wegzulassen,
+während die integrierte AOT-Codegenerierung und Studio erhalten bleiben,
+übergeben Sie `--no-default-features` und aktivieren Sie genau die
+gewünschten Features:
 
 ```bash
 cargo build --release -p verum_cli \
     --no-default-features \
-    --features parallel-compilation,incremental,profiling
+    --features embedded-aot,embedded-studio,parallel-compilation,incremental,profiling
 ```
 
-Um den In-Tree-LLVM-Build bei der Kompilierung aus dem Quellcode zu
-überspringen, verweisen Sie über `VERUM_LLVM_DIR` auf eine vorkompilierte
-LLVM-23.1.8-Installation oder installieren Sie ein vorkompiliertes `dev`-Archiv.
+Lassen Sie `embedded-aot` weg, wenn Sie gezielt eine reine Interpreter-Host-CLI
+ohne LLVM wünschen, oder behalten Sie `embedded-aot` bei und verweisen Sie
+mit `VERUM_LLVM_DIR` auf eine vorkompilierte LLVM-23.1.8-Installation, um den
+In-Tree-LLVM-Build zu überspringen.
 
 ## Eine Version auswählen {#versioned-releases-once-tagged}
 
@@ -497,16 +510,23 @@ solver_timeout_ms = 5000
 # target_cpu = "generic-rv32"
 # target_features = "+m,+c"
 
-[build]
-# Stellschrauben zur Bauzeit
+[profile.release]
+# opt_level = 3
+# verification = "runtime"
 ```
 
-Weitere reale Abschnitte: `[dev_dependencies]`, `[build_dependencies]`,
+Weitere aktive Abschnitte umfassen `[dev_dependencies]`, `[build_dependencies]`,
 `[features]`, `[profile]`, `[workspace]`, `[lsp]`, `[registry]`,
-`[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`, `[types]`,
+`[linker]` (einschließlich `[linker].lto = "thin" | "full"`), `[types]`,
 `[runtime]`, `[codegen]`, `[meta]`, `[protocols]`, `[context]`,
-`[safety]`, `[test]`, `[debug]`. Nur die Felder, die Sie überschreiben,
+`[safety]`, `[test]` und `[debug]`. Nur die Felder, die Sie überschreiben,
 müssen vorhanden sein; Standardwerte sind eingebaut.
+
+Der Manifest-Parser akzeptiert außerdem `[build]`, `[optimization]`, `[lto]`,
+`[pgo]` und `[cross_compile]` als zukunftsgerichtete Abschnitte, diese sind
+derzeit jedoch in der Codegenerierung wirkungslos — verwenden Sie
+`[profile.*]`, `[llvm].target_triple` (oder das CLI-Flag `--target`) und
+`[linker].lto` für aktive Optimierungs-, Ziel- und LTO-Steuerungen.
 
 Das Pinnen einer bestimmten `verum`-Toolchain-Version innerhalb von
 `verum.toml` wird nicht unterstützt — pinnen Sie stattdessen die Binärdatei
@@ -679,10 +699,12 @@ Erhöhen Sie das Timeout pro Verpflichtung in Ihrem Manifest:
 solver_timeout_ms = 10000
 ```
 
-oder für eine einzelne Funktion:
+übergeben Sie ein höheres CLI-Timeout in Sekunden
+(`verum verify --timeout 180`, Standard `120` s) oder annotieren Sie eine
+einzelne Funktion mit `timeout` (in Millisekunden):
 
 ```verum
-@verify(formal, timeout_ms = 10000)
+@verify(formal, timeout = 10000)
 fn hard_to_prove() { ... }
 ```
 

@@ -4,7 +4,7 @@ title: "CBGR-Interna"
 description: "Verum-Dokumentation: CBGR-Interna."
 locale: "de"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/de/docs/architecture/cbgr-internals"
 ---
 
@@ -199,7 +199,7 @@ folgende Schritte aus:
    wird, statt stillschweigend überzulaufen und ABA-Aliasing zu erzeugen).
 2. Setzt `generation` per CAS auf `GEN_INITIAL` zurück.
 3. Benachrichtigt den globalen Epochen-Manager
-   (`core/mem/epoch.vr::notify_generation_wraparound`).
+   (`core.mem.epoch.notify_generation_wraparound` in `core/mem/epoch.vr`).
 
 Jede veraltete Referenz, die noch die vorherige Epoche trägt, scheitert bei
 ihrer nächsten Dereferenzierung an der Validierung, selbst wenn der

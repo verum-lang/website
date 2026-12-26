@@ -4,7 +4,7 @@ title: Manejo de errores
 description: "Documentación de Verum: Manejo de errores."
 locale: "es"
 canonicalId: "language/error-handling"
-canonicalSha256: "29c73e213663aea1"
+canonicalSha256: "319eef3518946566"
 slug: "/es/docs/language/error-handling"
 ---
 
@@ -196,23 +196,35 @@ error de tipos llamar a `divide` con un `b` que pudiera serlo.
 
 ## Supervisión {#supervision}
 
-Para sistemas concurrentes de larga duración, `Supervisor` reinicia las tareas
-fallidas según una política:
+Para sistemas concurrentes de larga duración, `SupervisorHandle` (que implementa
+el protocolo `Supervisor` en `core.runtime.supervisor`) supervisa y reinicia
+las tareas hijas fallidas según una `SupervisionStrategy`:
 
 ```verum
-let sup = Supervisor.new(SupervisionStrategy.OneForOne);
-sup.spawn(ChildSpec {
-    name: "worker",
-    task: worker_loop(),
-    restart: RestartPolicy.Permanent,
-});
-sup.run().await;
+mount core.runtime.supervisor.{
+    ChildSpec,
+    SupervisorConfig,
+    SupervisorError,
+    SupervisorHandle,
+};
+
+async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
+    let sup = SupervisorHandle.new(SupervisorConfig.one_for_one("workers"));
+    sup.supervise(worker_loop, ChildSpec.permanent("worker")).await?;
+    Result.Ok(sup)
+}
 ```
 
-Políticas:
-- `OneForOne` — reiniciar la tarea fallida, dejar ejecutándose a sus hermanas.
-- `OneForAll` — reiniciar la tarea fallida y a todas sus hermanas.
-- `RestForOne` — reiniciar la tarea fallida y a todas las iniciadas después de ella.
+`supervise` acepta una fábrica de futuros (`fn() -> F`) para que el supervisor
+pueda construir un futuro nuevo en cada reinicio, emparejada con un `ChildSpec`
+configurado con una `SupervisorRestartStrategy` (`Permanent`, `Transient` o
+`Temporary`). Llama a `sup.shutdown().await` para detener limpiamente el
+supervisor y todas las tareas hijas supervisadas.
+
+Estrategias de supervisión (`SupervisionStrategy`):
+- `OneForOne` — reiniciar únicamente la hija fallida, dejando ejecutándose a sus hermanas.
+- `OneForAll` — reiniciar la hija fallida y a todas sus hermanas.
+- `RestForOne` — reiniciar la hija fallida y a todas las hijas iniciadas después de ella.
 
 ## Interruptores automáticos (*circuit breakers*) {#circuit-breakers}
 
@@ -336,9 +348,8 @@ async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
         else               { breaker.record_failure(); }
 
         match outcome {
-            Result.Ok(_)                  => Logger.info(&f"sent {ev.id}"),
-            Result.Err(Error.CircuitOpen) => return Result.Err(Error.CircuitOpen),
-            Result.Err(e)                 => return Result.Err(Error.Exhausted),
+            Result.Ok(_)  => Logger.info(&f"sent {ev.id}"),
+            Result.Err(_) => return Result.Err(Error.Exhausted),
         }
     }
     Result.Ok(())

@@ -4,7 +4,7 @@ title: Fonctions
 description: "Documentation Verum : Fonctions."
 locale: "fr"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/fr/docs/language/functions"
 ---
 
@@ -105,7 +105,7 @@ Les exigences de contexte sont distinctes. `using [C]` déclare une dépendance 
 Des motifs de paramètres, pas seulement des noms :
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -290,7 +290,9 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Plusieurs préconditions se joignent par des virgules sur une même ligne `requires`.
+Plusieurs préconditions peuvent être séparées par des virgules dans une même
+clause `requires` ou conjointes en répétant le mot-clé `requires` sur des lignes
+distinctes.
 
 ### `ensures` — postconditions {#ensures-postconditions}
 
@@ -303,10 +305,12 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Chaque mot-clé `ensures` prend une expression booléenne ; plusieurs clauses sont
-conjointes en répétant le mot-clé. `result` désigne la valeur de retour. Voir
-**[vérification → contrats](/fr/docs/verification/contracts)** pour le résumé
-des deux pièges (pas de `where requires` ; un `ensures` par clause).
+Plusieurs postconditions peuvent être soit séparées par des virgules dans une
+même clause `ensures`, soit conjointes en répétant le mot-clé `ensures` ;
+`where ensures <expr>` est également accepté pour les postconditions
+(`where requires` n’est pas analysé). `result` désigne la valeur de retour.
+Voir **[vérification → contrats](/fr/docs/verification/contracts)** pour la
+grammaire complète des clauses.
 
 ### `old(expr)` dans les postconditions {#old-expr-in-postconditions}
 
@@ -317,7 +321,7 @@ les contrats « delta » :
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -378,8 +382,10 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 
 - `?` propage un `Result.Err` ou un `Maybe.None` à travers la conversion de
   retour de l’appelable ou son gestionnaire `try` local.
-- `throw E` construit et propage une erreur ; valide uniquement lorsque
-  `throws(...)` est déclaré.
+- `throw E` construit et propage une erreur. En dehors d’un bloc
+  `try ... recover`, utiliser `throw` dans une fonction sans clause
+  `throws(...)` correspondante émet un avertissement du compilateur (déclarez
+  `throws(...)` dans la signature ou gérez l’erreur dans `try ... recover`).
 
 ## Fermetures {#closures}
 
@@ -555,5 +561,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

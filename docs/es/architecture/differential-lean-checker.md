@@ -4,7 +4,7 @@ title: Comprobador diferencial en Lean
 description: "Puerta de concordancia certificado por certificado entre el núcleo de base confiable de Verum y un ejecutable independiente en Lean (`verum_replay_checker`). Una batería canónica de 24 certificados se ejecuta a través de ambos; los veredictos por certificado deben coincidir. Donde la reproducción con tres demostradores comprueba la forma metateórica de la exportación de solidez, esta puerta comprueba el núcleo operativo: los mismos juicios de aceptación/rechazo que una reimplementación."
 locale: "es"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "f2adbc41d72fc6b8"
+canonicalSha256: "759fc92cde047fa1"
 slug: "/es/docs/architecture/differential-lean-checker"
 ---
 
@@ -40,7 +40,7 @@ representativa que saca a la luz este patrón de diseño.
 | Núcleo | Implementación |
 |--------|----------------|
 | **Base confiable** | El comprobador de tipos bidireccional del núcleo sobre un cálculo de `Term` de de Bruijn. La autoridad del veredicto. |
-| **Referencia en Lean** | Reimplementación independiente en Lean 4 (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`) sobre un ADT `Term` estructuralmente idéntico. Refleja las cuatro correcciones DEFECT (completitud η, guarda de desbordamiento de universos, techo de combustible whnf, validación de que el tipo reclamado sea un tipo). |
+| **Referencia en Lean** | Reimplementación independiente en Lean 4 (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`) sobre un ADT `Term` estructuralmente idéntico. Refleja los cuatro invariantes endurecidos del núcleo: completitud η, guarda de desbordamiento de universos, techo de combustible WHNF y validación del tipo reclamado. |
 
 Ambas implementaciones se redactaron por separado frente a la misma especificación
 de reglas de tipado (`crates/verum_kernel/src/proof_tree.rs` y

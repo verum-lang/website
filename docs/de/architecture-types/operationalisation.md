@@ -5,7 +5,7 @@ description: "Wie methodologische Konzepte von ATS-V auf der Verum-Seite als `pu
 slug: "/de/docs/architecture-types/operationalisation"
 locale: "de"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # Operationalisierung — reine Daten-Hilfsfunktionen und Soundness-Pins {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -103,7 +103,7 @@ seitenübergreifende Pin-Test vergleicht beide Seiten.
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | Stabiles Audit-Tag. |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | Chronologische Halbordnung; `false` für unvergleichbare Paare. |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | Wahr genau dann, wenn `d.chosen` gleich `Some(_)` ist. |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | Wahr genau dann, wenn `d.chosen` gleich `Maybe.Some(_)` ist. |
 | `observer_tag(o)`                  | `Observer → Text`                | Stabiles Audit-Tag. |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | Die kanonische 5er-Liste (`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`). |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | Stabiles Audit-Tag. |
@@ -160,6 +160,14 @@ seitenübergreifende Pin-Test vergleicht beide Seiten.
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | Stabiles Audit-Tag. |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | Die 13 gepinnten Basisfeldnamen von `@arch_module(...)`. |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | Pin: Die Größe der Basisliste beträgt exakt 13. |
+
+`core.architecture.parse.ArchParseError` stellt die 5 kanonischen
+Verum-Fehlervarianten (`UnknownField`, `InvalidValue`, `MissingRequired`,
+`UnknownVariant`, `NotAnArchModuleAttribute`) bereit und implementiert
+`Display`, `Debug`, `PartialEq` und `Eq` (während
+`verum_kernel::arch_parse::ArchParseError` eine 6., nur im Kernel vorhandene
+Variante `DuplicateDeclaration` für wiederholte Deklarationen oder Felder
+hinzufügt).
 
 Zusätzlich zu den 13 gepinnten Basisfeldnamen (`exposes`, `requires`,
 `preserves`, `consumes`, `at_tier`, `foundation`, `stratum`, `lifecycle`,
@@ -285,7 +293,7 @@ hinaus. Alle obigen Hilfsfunktionen erfüllen dies:
   endliche Fallunterscheidung.
 - `tier_compatible_with` hat im Wesentlichen dieselbe Form mit einem
   beschränkten inneren `tier_list_contains`-Durchlauf.
-- `cve_closure_degree` zählt `Some`-Diskriminanten auf einem
+- `cve_closure_degree` zählt `Maybe.Some`-Diskriminanten auf einem
   dreifeldrigen Record.
 - `time_point_precedes` matcht auf dem Paar — verzweigende Zukünfte
   sind explizit unvergleichbar.
@@ -434,6 +442,6 @@ Sowohl `core.architecture.types.Tier` als auch `verum_kernel::arch::Tier`
 benennen das reine Typprüfungs-Ausführungs-Tier `Check` (nicht `TierCheck`).
 Der Kernel-Parser `verum_kernel::arch_parse::parse_tier` akzeptiert
 `Tier.Check` in `@arch_module(at_tier: Tier.Check)` und weist
-`Tier.TierCheck` mit `UnknownVariant { kind: "Tier", value: "TierCheck" }`
+`Tier.TierCheck` mit `ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }`
 zurück. Der seitenübergreifende Ausrichtungstest `pin_tier_variants_aligned`
 erzwingt, dass beide Seiten den Bezeichner `Check` beibehalten.

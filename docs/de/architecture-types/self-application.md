@@ -5,7 +5,7 @@ description: "ATS-V typisiert sich selbst. Jedes Primitiv des Architektur-Typsys
 slug: "/de/docs/architecture-types/self-application"
 locale: "de"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "7d20239788255388"
+canonicalSha256: "5a5f1591e3582329"
 ---
 
 # Selbstanwendung – ATS-V annotiert durch ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -40,7 +40,7 @@ in `core/architecture/types.vr`:
 )
 module core.architecture.types;
 
-// `Bool`, `Int`, `Maybe`, `List` und `Text` sind eingebaute Prelude-Typen.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -79,8 +79,12 @@ public type Lifecycle is
 (`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`,
 `counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`,
 `phase`, `parse`) – deklariert sich selbst als `Lifecycle.Definition`,
-`Foundation.ZfcTwoInacc` und `MsfsStratum.LFnd`. Der Compiler prüft diese
-Behauptungen gegen das Modul genau so, wie er jedes andere annotierte Cog
+`Foundation.ZfcTwoInacc` und `MsfsStratum.LFnd`. Diese Selbstbeglaubigungsdisziplin
+erstreckt sich über die gesamte Standardbibliothek: **100 %** der modultragenden
+`.vr`-Dateien unter `core/` tragen `@arch_module(...)`-Deklarationen,
+strukturell erzwungen durch `pin_universal_arch_module_coverage_in_core` in
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`. Der Compiler prüft diese
+Behauptungen gegen jedes Modul genau so, wie er jedes andere annotierte Cog
 prüft.
 
 ## 2. Die Disziplin – kein privilegierter Ausweg {#2-the-discipline-no-privileged-escape}

@@ -4,7 +4,7 @@ title: Cómo contribuir
 description: Cómo proponer cambios, abrir issues y enviar pull requests.
 locale: "es"
 canonicalId: "community/contributing"
-canonicalSha256: "51b9b8ec50c3c663"
+canonicalSha256: "3b6f45d07563e925"
 slug: "/es/docs/community/contributing"
 ---
 
@@ -71,12 +71,14 @@ Requisitos previos:
 - **Cadena de herramientas Rust**: fijada en `rust-toolchain.toml` (edición Rust 2024; `rustup` instala automáticamente el canal nightly fijado al ejecutar `cargo`).
 - **LLVM 23.1.8**: compilado localmente en `llvm/install/` con `./llvm/build.sh` (`verum_llvm_sys` y `verum_codegen` enlazan contra él).
 - La compilación predeterminada genera Z3 5.5.0 a partir de `vendor/z3`. El motor opcional cvc5 requiere la versión 1.5.0.
-- **Sistema operativo anfitrión**: macOS o Linux.
+- **Sistema operativo anfitrión**: macOS o Linux de forma nativa; Windows es compatible mediante MSVC o WSL2.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
 git submodule update --init --depth 1 -- vendor/z3
+# Opcional: si trabajas en el backend cvc5, inicializa también su submódulo:
+# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
 ./llvm/build.sh                  # compila LLVM 23.1.8 local en llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version
@@ -167,8 +169,11 @@ del registro y los portones de verificación de publicación.
 - **`verum fmt`** antes de hacer commit.
 - **`verum lint --deny-warnings`** debe pasar sin errores.
 - **Tipos de refinamiento** allí donde el invariante sea portante.
-- **`@verify(static)`** es el valor por defecto; asciende a
-  `@verify(formal)` en funciones críticas.
+- **Anotaciones de verificación**: los perfiles de proyecto toman por defecto
+  `runtime` (`application` y `systems`) o `formal` / `certified` (`research`), y
+  `[verify].default_strategy` toma por defecto `"formal"`; anota explícitamente
+  las funciones críticas de la biblioteca estándar con `@verify(formal)` (o
+  superior).
 
 ### Mensajes de commit {#commit-messages}
 

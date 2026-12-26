@@ -4,7 +4,7 @@ title: Каталог тактик
 description: Усі вбудовані тактики — сигнатури, семантика та коли яку застосовувати.
 locale: "uk"
 canonicalId: "reference/tactics"
-canonicalSha256: "b5b69a0a81abae35"
+canonicalSha256: "5fca2f0e95bb888b"
 slug: "/uk/docs/reference/tactics"
 ---
 
@@ -69,8 +69,7 @@ theorem h(p: Bool) requires p ensures p { proof by assumption }
 
 ```verum
 theorem ex_falso(p: Bool)
-    given h: p
-    given nh: !p
+    requires p, !p
     ensures forall x: Int. x == x
 {
     proof by contradiction
@@ -105,9 +104,9 @@ proof {
 Надає точний терм доведення — використовується, коли сторона виклику має свідка.
 
 ```verum
-theorem refl<T>(x: T): Path<T>(x, x)
+theorem refl_eq<T>(x: T): HottPath<T>(x, x)
 {
-    proof by exact(path_refl(x))
+    proof by exact(refl(x))
 }
 ```
 
@@ -133,8 +132,8 @@ proof {
 
 ### `simp` {#simp}
 
-Спрощувач на основі переписування. Застосовує курований набір лем — *simp-леми*
-— а також позначені користувачем переписування (`@simp`), доки не буде досягнуто нерухомої точки.
+Спрощувач на основі переписування. Застосовує вбудований набір лем спрощення
+та наявні в області видимості рівності, доки не буде досягнуто нерухомої точки.
 
 ```text
 proof by simp
@@ -143,9 +142,9 @@ proof by simp
 `simp` — перше, що варто спробувати для алгебраїчних тотожностей, тривіальних
 контейнерів і лем стандартної бібліотеки.
 
-Параметризована форма: `simp(on = [lemma1, lemma2])` обмежує набір
-лем; `simp(off = [lemma3])` виключає певні леми з набору за
-замовчуванням. Бекенд тактик відхиляє `simp at hypothesis`, доки не зможе перевірити
+У Verum немає синтаксису виклику з іменованими аргументами; щоб передати
+додаткові леми для спрощення, використовуйте `simp_with([lemma1, lemma2])`.
+Бекенд тактик відхиляє `simp at hypothesis`, доки не зможе перевірити
 перетворення саме цієї гіпотези; він не підмінює запитану операцію
 розгортанням або спрощенням цілі.
 
@@ -164,12 +163,15 @@ proof {
 
 ### `rewrite(eq)` {#rewrite-eq}
 
-Переписує ціль зліва направо за вказаною рівністю. Справа наліво —
-`rewrite(eq, ltr = false)`.
+Переписує ціль зліва направо за вказаною рівністю (`rewrite` або її короткий
+псевдонім `rw`). Для переписування справа наліво (у зворотному напрямку)
+ставте `<` перед термом рівності (`rewrite < eq`). Необов'язкова клауза
+`at hyp` націлюється на гіпотезу там, де це підтримується бекендом доведення:
 
 ```text
 proof {
     rewrite add_comm(a, b);    // замінює `a + b` на `b + a`
+    rewrite < add_zero(a);     // зворотний напрямок
     simp
 }
 ```
@@ -185,7 +187,7 @@ proof {
 
 ```text
 ensures 2 * (a + b) == 2 * a + 2 * b
-ensures forall i in 0..n. 0 <= i < n
+ensures forall i in 0..n. 0 <= i && i < n
 ```
 
 **Не** розв'язує нелінійні цілі (`a * b == b * a` може завершитися невдачею,
@@ -207,8 +209,8 @@ proof by ring          // для (a + b)² = a² + 2ab + b²
 
 ```verum
 theorem div_dist(a: Float, b: Float, c: Float)
-    given h: c != 0.0
-    ensures (a + b) / c == a/c + b/c
+    requires c != 0.0
+    ensures (a + b) / c == a / c + b / c
 {
     proof by field
 }
@@ -308,13 +310,13 @@ proof by smt
 
 Розв'язує рівності шляхом кубічного міркування: `transport`, `hcomp` і
 закони когерентності в кубічній теорії типів. Потрібна для доведень за участю
-шляхів `Path<T>(a, b)`.
+шляхів `HottPath<T>(a, b)`.
 
 Див. [verification/cubical-hott](/uk/docs/verification/cubical-hott).
 
 ```verum
-theorem loop_equiv<T>(p: Path<T>(a, b))
-    ensures transport(p, transport(p.inv(), x)) == x
+theorem transport_roundtrip<A, B>(p: HottPath<Type>(A, B), x: A)
+    ensures transport(sym_type(p), transport(p, x)) == x
 {
     proof by cubical
 }
@@ -329,7 +331,7 @@ theorem loop_equiv<T>(p: Path<T>(a, b))
 закони спряжень.
 
 ```verum
-theorem unit_law<F: Monad>(m: F<T>)
+theorem unit_law<F<_>: Monad, T>(m: F<T>)
     ensures m.bind(F.pure) == m
 {
     proof by category_simp
@@ -513,18 +515,14 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` не є метафункцією, яку знає компілятор"}
+:::warning{title="`@llm_oracle` не є зареєстрованою метафункцією"}
 
-Це ім'я ніде не оголошене в компіляторі, тому виклик
-у наведеному вище блоці спричиняє
-
-    warning<E0410>: unknown meta-function `@llm_oracle`
-
-і вираз отримує тип `Unit`, який не уніфікується з
-`Giry<Prop>` — тож приклад зупиняється на перевірці типів. Стандартна бібліотека
-також викликає його, у `core/math/tactics.vr`, за вартою `@cfg(feature =
-"llm_oracle")`, що вимкнена за замовчуванням. Сприймайте блок як заплановану
-форму тактики-оракула; таблиця різновидів параметрів нижче лишається чинною.
+`@llm_oracle` не зареєстровано в `verum_ast::meta_fn::REGISTRY`. У звичайній
+позиції виразу виклик невідомого `@name(...)` відхиляється з помилкою
+`error<E0410>: unknown meta-function`. Усередині тіла `tactic` (як-от у
+`core/math/tactics.vr`, що використовує `TacticProp`) тіло розбирається без
+перевірки типів. Сприймайте наведений вище блок як заплановану форму
+тактики-оракула; таблиця різновидів параметрів нижче лишається чинною.
 :::
 
 | Різновид параметра | Значення                                                            |
@@ -588,9 +586,9 @@ tactic_stmt =
 | Поліноміальна тотожність                    | `ring`            | `field`, `smt`     |
 | Індукція за цілими зі знаком                | `induction`       | `auto` на кожному породженому зобов'язанні |
 | Одноразовий розбір випадків                 | `cases`           | `blast`            |
-| Переписування за відомою лемою              | `rewrite`         | `simp(on = [...])` |
+| Переписування за відомою лемою              | `rewrite`         | `simp_with([...])` |
 | Розгортання іменованого визначення          | `unfold`          | `simp`             |
-| Невідоме — загальна теорія SMT              | `smt`             | `auto(depth = 12)` |
+| Невідоме — загальна теорія SMT              | `smt`             | `auto`             |
 | Кубічний шлях / HoTT                        | `cubical`         | —                  |
 | Закон категорії / функтора / монади         | `category_simp`   | `category_law`     |
 | «Я маю свідка»                             | `exact`           | `apply`            |

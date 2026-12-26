@@ -5,7 +5,7 @@ description: "Смуга MTAC: часова несуперечність, кон
 slug: "/uk/docs/architecture-types/anti-patterns/mtac"
 locale: "uk"
 canonicalId: "architecture-types/anti-patterns/mtac"
-canonicalSha256: "3b2324d7d1768f48"
+canonicalSha256: "fd3e684d0a69595b"
 ---
 
 # Модально-часові антипатерни (AP-027 .. AP-032) {#modal-temporal-anti-patterns-ap-027-ap-032}
@@ -157,7 +157,7 @@ DiagnosticContext.yoneda_observer_diff. equivalent == true`, і (за
 
 **Чому це важливо.** За архітектурним принципом Йонеди дві архітектури є
 Йонеда-еквівалентними тоді й лише тоді, коли проєкція кожного канонічного
-спостерігача збігається (див. [`core.architecture.yoneda`](../../verification/proofs)).
+спостерігача збігається (див. [`core.architecture.yoneda`](../operationalisation.md#2-10-core-architecture-yoneda)).
 Рефакторинг, заявлений як Йонеда-еквівалентний, який водночас змінює
 проєкцію будь-якого спостерігача — або пропускає канонічних спостерігачів
 у перевірці — є некоректним твердженням про еквівалентність.

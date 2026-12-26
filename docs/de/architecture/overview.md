@@ -4,7 +4,7 @@ title: Architekturübersicht
 description: Die geschichtete Architektur des Verum-Compilers — VBC-first, fähigkeitsgeroutetes SMT und die klare Trennung der beiden Bedeutungen von „Stufe“.
 locale: "de"
 canonicalId: "architecture/overview"
-canonicalSha256: "9b5528b41a43f182"
+canonicalSha256: "51110d0801c3e46c"
 slug: "/de/docs/architecture/overview"
 ---
 
@@ -27,7 +27,7 @@ Ausführungsstufen sind Stufe 0 (VBC-Interpreter) und Stufe 1 (nativer
 LLVM-AOT-Compiler). CBGR-Stufen sind die drei Referenzarten — `&T` (zur Laufzeit
 geprüft), `&checked T` und `&unsafe T` (null Dereferenzierungsprüfungs-Overhead
 unter AOT) — und genau diese benennt `CbgrTier::Tier0/1/2` in `verum_vbc`. Der
-Compiler ist ein Rust-Workspace mit 42 Mitgliedern, der in fünf Schichten
+Compiler ist ein Rust-Workspace mit 43 Mitgliedern, der in fünf Schichten
 gegliedert ist, zuzüglich einer schlanken Schicht 1.5 gemeinsamer
 Protokolltyp-Definitionen, um eine andernfalls zirkuläre Abhängigkeit zwischen
 Typsystem und SMT-Backend aufzubrechen.
@@ -137,6 +137,8 @@ Die Tabelle hebt die Hauptkomponenten hervor. Unterstützende Crates umfassen:
 - die sieben bauminternen LLVM-/MLIR-Binding-Crates unter `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — das Projekt verwendet weder `inkwell` noch `melior`;
+- zwei interne SMT-Solver-Binding-Crates (`cvc5-sys`, `z3-src`) hinter
+  `verum_smt`;
 - die fünf Runner-Crates unter `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
@@ -220,7 +222,12 @@ Phasendetails: **[Kompilierungspipeline](/de/docs/architecture/compilation-pipel
 - MLIR-GPU-AOT-Pfad (`verum.tensor` → `linalg` → `gpu` → PTX / HSACO /
   SPIR-V / Metal), ausgelöst durch `@device(gpu)`.
 - Beweistragende VBC-Archive mit `verum-native/1`-Replay über duale Substitution +
-  NbE (`verum_proof`) sowie Coq- / Lean- / Isabelle- / Agda-Export.
+  NbE (`verum_proof`). `verum export` unterstützt `typed-ir` und `owl2-fs` und
+  lehnt den Export von Theoremen für externe Beweisassistenten fail-closed ab
+  (Exit-Code `106`), während `verum audit --kernel-soundness` und
+  `--external-prover-replay` den abstrakten 38-Regeln-Kernel-Korrektheitsschema-Katalog
+  für Lean, Coq, Isabelle (strukturelles Fragment) und Agda (Inventar)
+  exportieren.
 - Autodiff-Erzeugung (VJP) für `@differentiable`-Funktionen.
 - Koinduktive Typen mit Produktivitätsanalyse.
 
@@ -329,9 +336,10 @@ Funktionssignatur offen:
 - **Kontextsystem (Laufzeit-Dependency-Injection)** — deklariert mit `context`,
   installiert mit `provide` und angefordert über `using [Logger, Database, ...]`.
   Standardbibliothekskontexte in `core/context/standard.vr` (`Logger`,
-  `Database`, `Clock`, `Metrics`, `RateLimiter`) sowie benutzerdefinierte
-  Kontexte sind niemals ambient; eine Aufrufstelle sieht jede erforderliche
-  Laufzeitabhängigkeit in der Signatur.
+  `Database`, `Auth`, `Config`, `Cache`, `Metrics`, `Tracer`, `Clock`,
+  `FileSystem` sowie das aus `core/context/random.vr` re-exportierte `Random`)
+  sowie benutzerdefinierte Kontexte sind niemals ambient; eine Aufrufstelle
+  sieht jede erforderliche Laufzeitabhängigkeit in der Signatur.
 - **Berechnungseigenschaften (Seiteneffektverfolgung zur Kompilierzeit)** —
   `Pure`, `IO`, `Async`, `Fallible` und `Mutates` werden zur Kompilierzeit mit
   null Laufzeit-Overhead verfolgt (`verum_types/src/computational_properties.rs`)
@@ -483,5 +491,5 @@ Crate.
   — Fingerprinting und Cache-Strategie.
 - **[Ausführungsumgebung (θ+)](/de/docs/architecture/execution-environment)**
   — einheitlicher Speicher / Fähigkeiten / Wiederherstellung / Nebenläufigkeit pro Task.
-- **[Crate-Übersicht](/de/docs/architecture/crate-map)** — alle 42
+- **[Crate-Übersicht](/de/docs/architecture/crate-map)** — alle 43
   Workspace-Crates mit Schlüsseldateien und Build-Reihenfolge.

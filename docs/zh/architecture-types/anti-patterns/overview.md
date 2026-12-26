@@ -5,7 +5,7 @@ description: "ATS-V 在五个分区（core、ontology、MTAC、CVE 表述卫生�
 slug: "/zh/docs/architecture-types/anti-patterns"
 locale: "zh"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "bf74eb65d35a8475"
+canonicalSha256: "0df0ac8837192807"
 ---
 
 # 反模式目录 — 概览 {#anti-pattern-catalog-overview}
@@ -105,7 +105,7 @@ Verum 架构类型系统（ATS-V）维护一份包含 **46 项标准架构缺陷
 
 **谓词。** `DiagnosticContext.bare_bool_witness_fields.is_empty()`。标记在证明或范畴见证结构体中使用未经检查的 `Bool` 标志（例如 `has_universal_property: Bool`）替代经内核验证的证明项的情形。
 
-**修复方案。** 将裸布尔见证字段替换为带类型的、可经内核检查的证明项，或者将该模块显式归类为 `MechanisationStatus::SkeletonOnly`。
+**修复方案。** 将裸布尔见证字段替换为带类型的、可经内核检查的证明项，或者将该模块显式归类为 `verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly`。
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
 
@@ -121,7 +121,7 @@ Verum 架构类型系统（ATS-V）维护一份包含 **46 项标准架构缺陷
 
 **谓词。** `DiagnosticContext.uncertified_builtins_or_axioms.is_empty()`。标记未经与命题绑定的内核验证或重放即作为证明权威依赖的内建、内核内联原语或框架公理。
 
-**修复方案。** 通过 `verum_kernel::verify_full` 重放证明项，或者将该依赖显式记录为未验证引用而非 `Evidence::Computed`。
+**修复方案。** 通过 `verum_kernel::verify_full` 重放证明项，或者将该依赖显式记录为未验证引用而非 `verum_kernel::intrinsic_dispatch::Evidence::Computed`。
 
 ### AP-046 — MissingNegativeControl {#ap-046}
 
@@ -158,7 +158,7 @@ Verum 架构类型系统（ATS-V）维护一份包含 **46 项标准架构缺陷
 有三条性质起着承重作用：
 
 1. **RFC 编码是稳定的。** `ATS-V-AP-001` 永远标识 `CapabilityEscalation`。消费审计报告的工具可以依赖该编码作为永久标识符。
-2. **谓词是公开的。** `check_all_anti_patterns` 调用的每一项检查均映射到 `AntiPatternCode::full_list()` 中的已注册条目。
+2. **谓词是公开的。** `check_all_anti_patterns` 调用的每一项检查均映射到 `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()` 中的已注册条目。
 3. **每个模式都有可执行探针。** `verum_kernel::arch_probe` 为每个编码同时配对一个违规反例（正向对照）和一个干净的默认基线（负向对照），以防止检查器被静默移除或无差别误报。
 
 ## 4. 严重级别 {#4-severity-levels}
@@ -169,19 +169,19 @@ Verum 架构类型系统（ATS-V）维护一份包含 **46 项标准架构缺陷
 - **Warning（警告）** —— 由编译器与 `verum audit` 呈现的非阻断式诊断。用于宽松模式下的可升级检查（`strict: false` 时的 `AP-001`、`AP-034`、`AP-039`、`AP-040`）以及建议性检查（`AP-017`、`AP-021`、`AP-025`、`AP-028`、`AP-029`、`AP-031`）。
 - **Hint（提示）** —— 在 `Severity` 中定义，用于低优先级建议（`Error | Warning | Hint`）。
 
-严重级别选择按各个 `check_*` 函数编码在 `verum_kernel::arch_anti_pattern` 中。四项检查（`AP-001`、`AP-034`、`AP-039`、`AP-040`）在设置 `@arch_module(strict: true)` 时会从 `Warning` 升级为 `Error`。`AP-010`（`CveIncomplete`）还通过 `AntiPatternCode::is_unmet_obligation()` 被归类为未满足义务：常规编译会以相同的稳定编码将其作为警告呈现，以免未偿证明债务在依赖模块间级联阻断，而 `verum arch check --strict` 与 `verum audit` 则会将其视为导致失败的错误。
+严重级别选择按各个 `check_*` 函数编码在 `verum_kernel::arch_anti_pattern` 中。四项检查（`AP-001`、`AP-034`、`AP-039`、`AP-040`）在设置 `@arch_module(strict: true)` 时会从 `Warning` 升级为 `Error`。`AP-010`（`CveIncomplete`）还通过 `verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()` 被归类为未满足义务：常规编译会以相同的稳定编码将其作为警告呈现，以免未偿证明债务在依赖模块间级联阻断，而 `verum arch check --strict` 与 `verum audit` 则会将其视为导致失败的错误。
 
 ## 5. 执行阶段 {#5-phases}
 
 模式在三个架构检查阶段中触发：
 
-- **arch-check** —— 在 `phase_ats_v`（编译流水线第 6.5 阶段）中逐个 cog 执行。核心能力/CVE 检查、本体论检查、局部 CVE-AH 检查以及证明诚实性检查在此阶段触发。
+- **arch-check** —— 在 `phase_ats_v`（`verum_compiler::pipeline::ats_v_phase`，在每个模块通过 `on_module_parsed` 解析完成后、代码生成/执行之前调用）中逐个 cog 执行。核心能力/CVE 检查、本体论检查、局部 CVE-AH 检查以及证明诚实性检查在此阶段触发。
 - **post-arch** —— 遍历跨 cog 对等注册表与传递依赖图（`AP-003`、`AP-005`、`AP-009`、`AP-012`、`AP-018`、`AP-019`、`AP-022`、`AP-023`、`AP-024`、`AP-033`、`AP-036`）。
-- **bundle** —— 在审计阶段，当 `verum audit --bundle` 对项目级模态时序输入执行检查时触发（`AP-027` .. `AP-032`，使用 `DiagnosticContext::temporal_samples`、`counterfactual_pairs`、`refactorings_without_adjoint`、`claimed_universal_property`、`declared_evolutions` 与 `yoneda_observer_diff`）。
+- **bundle** —— 在审计阶段，当 `verum audit --bundle` 对项目级模态时序输入执行检查时触发（`AP-027` .. `AP-032`，使用 `verum_kernel::arch_anti_pattern::DiagnosticContext` 字段 `temporal_samples`、`counterfactual_pairs`、`refactorings_without_adjoint`、`claimed_universal_property`、`declared_evolutions` 与 `yoneda_observer_diff`）。
 
 ## 6. 显式桥接与见证（无静默抑制） {#6-suppressions-and-exceptions}
 
-ATS-V 不提供全局抑制标志，也没有 `#[allow(...)]` 逃生通道；架构缺陷在编译器与审计输出中始终保持可观测。当某项跨界或结构模式确属有意设计时，作者应声明对应的类型化桥接或见证，而不是静默诊断信息：
+ATS-V 不提供全局抑制标志，也没有 `@allow(...)` 逃生通道；架构缺陷在编译器与审计输出中始终保持可观测。当某项跨界或结构模式确属有意设计时，作者应声明对应的类型化桥接或见证，而不是静默诊断信息：
 
 - **跨基础体系组合**（`AP-005`、`AP-019`、`AP-023`、`AP-026`）—— 通过 `@framework(bridge_corpus, ...)` 或 `@arch_corpus(foundation_bridges: [...])` 声明桥接。
 - **跨层级调用**（`AP-004`）—— 声明 `@bridge_tier(from: Tier.X, to: Tier.Y)`，或在 `at_tier: Tier.MultiTier([...])` 中列出允许的层级。
@@ -198,7 +198,7 @@ ATS-V 不提供全局抑制标志，也没有 `#[allow(...)]` 逃生通道；架
 
 ## 8. 审计门控 {#8-the-audit-gate}
 
-`verum audit --arch-discharges` 调度 ATS-V 内核消除内联原语，枚举 `AntiPatternCode::full_list()`，并写出 `target/audit-reports/arch-discharges.json`：
+`verum audit --arch-discharges` 调度 ATS-V 内核消除内联原语，枚举 `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`，并写出 `target/audit-reports/arch-discharges.json`：
 
 ```json
 {
@@ -220,7 +220,7 @@ ATS-V 不提供全局抑制标志，也没有 `#[allow(...)]` 逃生通道；架
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -347,7 +347,7 @@ public fn diagnostic_context_default() -> DiagnosticContext;
 `@kernel_discharge("kernel_arch_…")` 引用会调用 `verum_kernel::arch_probe` 中该模式对应的内核探针。内核针对实时驱动 `check_all_anti_patterns` 执行该模式的标准反例，并同时施加两项对照控制：
 
 - 违规反例必须被报告并带有该模式的编码，因此被删除、未接线或空泛的检查会失败（`CheckerSilent`）；
-- 干净基线（`Shape::default_for_unannotated()` 配合空的 `DiagnosticContext`）必须保持静默，因此不分青红皂白一律报错的检查同样会失败（`CheckerIndiscriminate`）。
+- 干净基线（`verum_kernel::arch::Shape::default_for_unannotated()` 配合空的 `verum_kernel::arch_anti_pattern::DiagnosticContext`）必须保持静默，因此不分青红皂白一律报错的检查同样会失败（`CheckerIndiscriminate`）。
 
 因此，全部 46 项模式均为可分别证伪的诊断探针。判定结果将*计算得出（computed）*的诊断检查与形式化证明重放区分开来——关于各类证据如何记录与审计，请参阅[证明诚实性](/zh/docs/verification/proof-honesty#evidence-not-just-a-count)。
 

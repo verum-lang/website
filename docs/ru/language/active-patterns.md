@@ -4,7 +4,7 @@ title: Активные паттерны
 description: Пользовательские паттерны в стиле F# — тотальные, частичные и параметризованные.
 locale: "ru"
 canonicalId: "language/active-patterns"
-canonicalSha256: "338e160592facad1"
+canonicalSha256: "272b4e3851b09d28"
 slug: "/ru/docs/language/active-patterns"
 ---
 
@@ -122,7 +122,7 @@ match temperature {
 значение типа `T`, которое можно связать в ветви сопоставления:
 
 ```verum
-pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int();
+pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int().ok();
 
 match input {
     ParseInt()(n) => print(f"parsed {n}"),
@@ -136,13 +136,18 @@ match input {
 Параметризованные частичные паттерны работают точно так же:
 
 ```verum
+mount core.text.regex.Regex;
+
 pattern RegexMatch(re: Text)(s: &Text) -> Maybe<List<Text>> =
-    Regex.new(re).captures(s).map(|caps| caps.groups());
+    match Regex.new(re) {
+        Result.Ok(compiled) => compiled.captures(s.clone()),
+        Result.Err(_) => Maybe.None,
+    };
 
 fn describe(email: &Text) {
     match email {
         RegexMatch("^([^@]+)@([^@]+)$")(groups) =>
-            print(f"user = {groups[0]}, domain = {groups[1]}"),
+            print(f"user = {groups[1]}, domain = {groups[2]}"),
         _ => print("invalid email"),
     }
 }
@@ -153,7 +158,7 @@ fn describe(email: &Text) {
 ```verum
 pattern HeadTail<T>(xs: &List<T>) -> Maybe<(T, List<T>)> =
     if xs.is_empty() { Maybe.None }
-    else { Maybe.Some((xs[0], xs.slice_from(1))) };
+    else { Maybe.Some((xs[0], xs.slice(1, xs.len()))) };
 
 match items {
     HeadTail()((h, t)) => process(h, t),
@@ -170,7 +175,7 @@ match items {
 let [Positive() & Even() & first, ..] = numbers
     else { fallback() };
 
-for (InRange(0, 255)(byte), offset) in stream.enumerate() {
+for (InRange(0, 255)() & byte, offset) in stream.enumerate() {
     write_at(offset, byte);
 }
 
@@ -206,19 +211,14 @@ match n {
 
 ## Видимость {#visibility}
 
-`public pattern` экспортируется как и любое другое объявление. Приватные паттерны
-локальны для модуля. Паттерны можно определять в блоках `implement`, и они наследуют
-параметры обобщения реализуемого типа.
+`public pattern` экспортируется как и любое другое объявление верхнего уровня. Приватные паттерны локальны для модуля. Активные паттерны всегда являются объявлениями верхнего уровня — блоки `implement` допускают функции, ассоциированные типы, константы и предложения доказательств, но не элементы `pattern` — поэтому паттерн, относящийся к обобщённому типу, объявляет свои собственные параметры типа:
 
 ```verum
-// Паттерн является объявлением верхнего уровня: `impl_item` в грамматике допускает
-// `fn`, псевдоним типа, константу и предложение доказательства — но не `pattern` — поэтому
-// паттерн, относящийся к типу, несёт параметр типа самостоятельно.
 public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
-    forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1];
 
 match numbers {
-    List.Sorted() => "already sorted",
+    Sorted() => "already sorted",
     _ => "needs sort",
 }
 ```
@@ -261,13 +261,13 @@ match n {
 
 ## Шпаргалка по объявлениям {#declaration-cheatsheet}
 
-| Форма                                | Объявление                                                | Использование при сопоставлении |
-|--------------------------------------|-----------------------------------------------------------|---------------------------------|
-| Тотальный, без параметров            | `pattern Even(n) -> Bool = n%2==0;`                       | `Even()`                        |
-| Тотальный, с параметрами             | `pattern InRange(lo, hi)(n) -> Bool = lo<=n<=hi;`          | `InRange(0, 100)()`             |
-| Частичный, без параметров            | `pattern Parse(s) -> Maybe<Int> = s.parse_int();`          | `Parse()(n)`                    |
-| Частичный, с параметрами             | `pattern Match(re)(s) -> Maybe<Text> = re.find(s);`        | `Match(rx#"...")(g)`            |
-| Обобщённый частичный                 | `pattern First<T>(xs) -> Maybe<T> = xs.first();`           | `First()(h)`                    |
+| Форма                                | Объявление                                                                | Использование при сопоставлении |
+|--------------------------------------|---------------------------------------------------------------------------|---------------------------------|
+| Тотальный, без параметров            | `pattern Even(n: Int) -> Bool = n % 2 == 0;`                              | `Even()`                        |
+| Тотальный, с параметрами             | `pattern InRange(lo: Int, hi: Int)(n: Int) -> Bool = lo <= n && n <= hi;` | `InRange(0, 100)()`             |
+| Частичный, без параметров            | `pattern Parse(s: &Text) -> Maybe<Int> = s.parse_int().ok();`             | `Parse()(n)`                    |
+| Частичный, с параметрами             | `pattern Match(re: Regex)(s: &Text) -> Maybe<Text> = re.find(s.clone());` | `Match(rx#"...")(g)`            |
+| Обобщённый частичный                 | `pattern First<T>(xs: &List<T>) -> Maybe<T> = xs.first();`                | `First()(h)`                    |
 
 ## Грамматика {#grammar}
 

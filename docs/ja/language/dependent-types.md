@@ -4,7 +4,7 @@ title: 依存型
 description: "Verum ドキュメント: 依存型。"
 locale: "ja"
 canonicalId: "language/dependent-types"
-canonicalSha256: "d140ff99a80e2c05"
+canonicalSha256: "093fa3fb48e8283a"
 slug: "/ja/docs/language/dependent-types"
 ---
 
@@ -47,9 +47,7 @@ fn main() { let x: Int = wrap(7); }
 
 この拒否が欠落するのは、特に `@builtin_path` を通じて宣言された型の場合であり、その原因はコード生成ではなく型チェッカにあります。`@builtin_*` は意味論が標準ライブラリの宣言箇所に置かれるオープンな名前空間であるため、型推論はその配下の任意の名前に対して*フレッシュな型変数*を割り当てます。その結果、その型変数は `Int` でも `Wrapped` でも、周囲のシグネチャが宣言しているあらゆる型と単一化してしまうのです。
 
-以前これらの呼び出しに伴っていた `warning<E0410>: unknown meta-function` はなくなりましたが、それはもともと適切な診断ではありませんでした。パーサに、型チェッカと属性バリデータが備えているプレフィックス規則が欠けていたため、コンパイラが意図的に受け入れる名前を未知のメタ関数として報告してしまっていたのです。それに代わる診断は、ある名前を実装するものが何もない場合にのみ出力され、それが判明するコード生成フェーズから報告されます。
-
-したがって、現在「値」は本物です — `@builtin_refl(x)` は `nil` にコンパイルされるのではなく、`CubicalExtended` のアームに到達します。しかし「型」は依然として上記のフレッシュな変数のままであり、そのため以下の例は本来通るべきでない箇所で型チェックを通過してしまいます。受け入れられることではなく、そこに書かれた保証を設計上の意図としてお読みください。
+`@builtin_refl(x)` は `E0410` を出力せずに `CubicalExtended` バイトコードのアームへとコンパイルされますが、型推論は依然として `@builtin_*` 呼び出しにそのフレッシュな型変数を割り当てます。そのため、`let x: Int = myrefl(7);` のような不一致のシグネチャも型検査時に拒否されません。`@builtin_*` の型付けが標準ライブラリの宣言と結び付けられるまでは、以下の HoTT の例における型レベルの保証は設計上の意図としてお読みください。
 :::
 
 ## シグマ型（依存対） {#sigma-types-dependent-pairs}
@@ -83,7 +81,7 @@ fn main() {
 
 ### Π の 2 つの表層形式 {#the-two-surface-forms-of-π}
 
-Verum では、依存関数を等価な 2 通りの方法で記述できます。どちらもカーネル内の同じコア依存関数型（`Π`）へとエラボレートされます。どちらもここに記載する前にコンパイルを確認しています。
+Verum では、依存関数を等価な 2 通りの方法で記述できます。どちらもカーネル内の同じコア依存関数型（`Π`）へとエラボレートされます。
 
 **1. 値に依存する `fn` シグネチャ** — 日常的に使う形式です。
 
@@ -93,13 +91,16 @@ fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
 }
 ```
 
-**2. `where` / `ensures` 節** — 関係が複雑な場合や、証明のために別の名前を付けたい場合に適しています。
+**2. `requires` / `ensures` 契約節** — 関係が複雑な場合や、入力と出力を明示的に関連付けたい場合に適しています。
 
 ```verum
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v.clone();
+    out.push(x);
+    out
+}
 ```
 
 :::caution{title="明示的な `Pi` 表層構文はありません"}
@@ -133,10 +134,10 @@ fn lookup<K, V>(m: Map<K, V>) -> Maybe<V> { Maybe.None }
 ```verum
 type Apply<F<_>, A> is F<A>;
 
-type Matrix<const R: Int, const C: Int, T> is
+type Matrix<R: meta Int, C: meta Int, T> is
     { data: [[T; C]; R] };
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     m1: &Matrix<A, B, T>,
     m2: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -176,10 +177,10 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 
 ## 区間型 {#interval-type}
 
-区間 `I` はパスの定義域です。`I` は 2 つの端点 `i0, i1` と連続的な構造を持ちます。
+組み込みプリミティブ `Interval`（`core.math.hott` では `I` としてエイリアスされています）はパスの定義域です。2 つの端点 `i0` と `i1` および連続的なド・モルガン代数（De Morgan algebra）構造を持ちます。
 
 ```verum
-type PathLike<A> is fn(i: I) -> A;
+type PathLike<A> is fn(i: Interval) -> A;
 // ここで p(i0) = a かつ p(i1) = b
 ```
 
@@ -206,7 +207,7 @@ type Interval is
     | Seg()  = Zero..One;
 ```
 
-**型注釈形式**は数学的な `Path<C>(a, b)` の表現を反映しており、`core/math/hott.vr` 全体で使われている表記です。
+**型注釈形式**は数学的な `Path<C>(a, b)` の表現を反映しています（`core/math/hott.vr` では、`Pushout` のように `HottPath<...>` を使用します）。
 
 ```verum
 type S1 is
@@ -221,7 +222,7 @@ type Susp<A> is
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
-    | push(c: C): Path<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
+    | push(c: C): HottPath<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
 ```
 
 どちらの形式もバリアント上の同じ `PathConstructor` メタデータへとローワリングされ、どちらもコンストラクタ上のユニット、タプル、およびレコードペイロードをサポートします。バリアント名は Verum のキーワード空間（`loop`、`merid` など）から取ることもできます — バリアントコンストラクタは独自の名前空間に属するため、予約済み識別子と衝突することはありません。
@@ -235,21 +236,21 @@ Verum のキュービカル正規化器は**計算的一価性（computational u
 `ua` は Verum の公理（正準な一価性公理）として要請されており、`core/math/hott.vr` に置かれています。
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> Path<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
 ```
 
 これはメタ組み込み関数ではなく公理であるため、`ua` の使用はいずれも下流の信頼境界ツールから可視になります。具体的な同値性が得られれば、次のように輸送できます。
 
 ```verum
 // 同値性に沿って値を輸送できる:
-let p: Path<Type>(A, B) = ua(e);
+let p: HottPath<Type>(A, B) = ua(e);
 let b: B = transport(p, a);
 // そしてキュービカル正規化器が輸送の挙動を計算する —
 //   transport(ua(e), x)       ↦ e.forward(x)
 //   transport(sym(ua(e)), x)  ↦ e.inverse(x)
 //   transport(refl, x)        ↦ x
 // — そのため実行時プロキシは存在せず、同値性は
-// verum_smt.cubical_tactic のキュービカル簡約規則によって計算的に消去される。
+// verum_types::cubical と verum_smt::cubical_tactic のキュービカル簡約規則によって計算的に消去される。
 ```
 
 ## 証明の消去 {#proof-erasure}
@@ -265,64 +266,73 @@ let b: B = transport(p, a);
 - **形状が重要な配列演算**: 行列積、テンソルのリシェイプ、静的ブロードキャスト。
 - **プロトコル不変条件**: 「このステートマシンは、次のリクエストを受け付ける前に `Idle` に戻る」。
 - **ゼロコスト検証**: 型に長さを持つ `Vec` により、境界チェックが一切不要になります。
-- **HoTT スタイルの推論**: 商型、局所化、同値性として表現されたエフェクトハンドラ。
+- **HoTT スタイルの推論**: 商型、局所化、および同値関係のもとで表現された代数的構造。
 
 ## 使うべきでないとき {#when-not-to}
 
 - 通常の CRUD コード。通常は篩型で十分です。
 - Verum を初めて読むとき。まずは篩型から始め、理由ができた段階で依存型に進んでください。
 
-## テンソル — 型の中のシェイプ {#tensors-shape-in-the-type}
+## テンソル — 静的および実行時シェイプ {#tensors-shape-in-the-type}
 
-標準ライブラリの `Tensor<T: Numeric, meta Shape: [USize]>` は、依存型の実用的な適用例です。シェイプはコンパイル時のサイズリストであり、コンパイラがすべての演算をそれに対して検査します。
+Verum は、コンパイル時のシェイプ追跡と実行時シェイプの N 次元テンソル計算を 3 つのサーフェスに分離しています。
+
+1. **言語レベルの CPU テンソルリテラル**（`tensor<D1, D2> Float32 { ... }`）— 具体的な各次元の大きさ（extent）をコンパイラが直接追跡し、実行前にブロードキャストの不一致を検出します（**[テンソル型](/ja/docs/language/tensor-types)** を参照）。
+2. **コンパイル時シェイプの配列および行列**（`[T; N]`、ならびに `core.math.linalg` の `StaticVector<T, N>` と `StaticMatrix<T, M, N>`）— 次元は `meta` パラメータ（`N: meta USize`）であり、ユーザーコードでは `Shape: meta [USize]` でパラメータ化された静的シェイプのラッパーを構築できます。
+3. **実行時シェイプの N 次元テンソル**（`core.math.tensor`）— `public type Tensor<T> is DynTensor<T>;` は単一の要素型パラメータを取り、動的にシェイプを検証する自由関数群（`matmul`、`transpose`、`permute`、`softmax`、`reshape`）を公開します。
+
+`core.math.tensor.Tensor<T>` に対するスケール付きドット積アテンションカーネルは、これらの実行時シェイプの自由関数を使用します。
 
 ```verum
-mount core.math.tensor.{Tensor, matmul, softmax, reshape};
+mount core.math.tensor.{Tensor, matmul, permute, softmax};
 
-fn attention<
-    T: Numeric,
-    const B: USize,          // バッチ
-    const H: USize,          // ヘッド
-    const L: USize,          // 系列長
-    const D: USize,          // ヘッドあたりの次元
->(
-    q: &Tensor<T, [B, H, L, D]>,
-    k: &Tensor<T, [B, H, L, D]>,
-    v: &Tensor<T, [B, H, L, D]>,
-) -> Tensor<T, [B, H, L, D]> {
-    let kt = k.transpose<[0, 1, 3, 2]>();              // [B, H, D, L]
-    let scores: Tensor<T, [B, H, L, L]> = matmul(q, &kt);
-    let probs = softmax<_, _, 3>(&scores);             // 最終次元に対する softmax
-    matmul(&probs, v)
+fn attention(
+    q: &Tensor<Float>,   // シェイプ [B, H, L, D]
+    k: &Tensor<Float>,   // シェイプ [B, H, L, D]
+    v: &Tensor<Float>,   // シェイプ [B, H, L, D]
+) -> Tensor<Float> {
+    let kt = permute(k, &[0, 1, 3, 2]);          // [B, H, D, L]
+    let scores = matmul(q, &kt);                 // [B, H, L, L]
+    let probs = softmax(&scores, 3);             // 最終軸に対する softmax
+    matmul(&probs, v)                            // [B, H, L, D]
 }
 ```
 
-重要な部分はすべて*型検査*されます。
+カスタムのランク N ラッパーをまたいでシェイプ不変条件を静的に検査したい場合は、正規の `name: meta Type` 構文でラッパー型をパラメータ化し、`where meta` 制約を付与します。
 
-- `matmul(a: [M, K], b: [K, N]) -> [M, N]` — 次元の不一致は実行時の `DimensionError` ではなくコンパイルエラーになります。
-- `transpose<Perm>` は `where meta Perm.is_permutation_of(0..ndim)` を伴います。
-- `softmax<_, _, Dim>` は `where meta Dim < ndim` を伴います。
-- `reshape<NewShape>` は `where meta Shape.product() == NewShape.product()` を伴います。
+```verum
+type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
+    inner: Tensor<T>,
+};
 
-この同じ `Tensor` 型が、CPU SIMD、GPU（MLIR）、および自動微分（`@differentiable`）のコードパスになります。実行時シェイプへ落とすことは明示的であり、`DynTensor<T>` と境界での `try_static<Shape>() -> Maybe<Tensor<T, Shape>>` 変換を用います。
+fn reshape_static<
+    T: Numeric,
+    OldShape: meta [USize],
+    NewShape: meta [USize],
+>(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
+    where meta OldShape.product() == NewShape.product()
+{
+    ShapedTensor { inner: reshape(&t.inner, &NewShape) }
+}
+```
 
 ## 実践例 — シェイプ安全な行列 API {#worked-example-a-shape-safe-matrix-api}
 
 ```verum
-type Matrix<const R: Int, const C: Int, T: Numeric> is
+type Matrix<R: meta Int, C: meta Int, T: Numeric> is
     { data: [[T; C]; R] };
 
-fn zeros<const R: Int, const C: Int, T: Numeric>() -> Matrix<R, C, T> {
+fn zeros<R: meta Int, C: meta Int, T: Numeric>() -> Matrix<R, C, T> {
     Matrix { data: [[T.zero(); C]; R] }
 }
 
-fn identity<const N: Int, T: Numeric>() -> Matrix<N, N, T> {
+fn identity<N: meta Int, T: Numeric>() -> Matrix<N, N, T> {
     let mut m = zeros<N, N, T>();
     for i in 0..N { m.data[i][i] = T.one(); }
     m
 }
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     x: &Matrix<A, B, T>,
     y: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -345,7 +355,7 @@ fn caller() {
 }
 ```
 
-シェイプの誤りは実行時の `DimensionError` ではなく型の不一致になります。このパターンを一般化した標準ライブラリの `Tensor<Dims, T>` については、**[クックブック → シェイプ安全テンソル](/ja/docs/cookbook/shape-safe)** を参照してください。
+シェイプの誤りは実行時の `DimensionError` ではなく型の不一致になります。`core.math.tensor` の実行時シェイプ `DynTensor<T>` / `Tensor<T>` と併せて、`core.math.linalg` の `StaticMatrix<T, M, N>` については、**[クックブック → シェイプ安全テンソル](/ja/docs/cookbook/shape-safe)** を参照してください。
 
 ## 信頼カーネルとの関係 {#relation-to-the-trusted-kernel}
 

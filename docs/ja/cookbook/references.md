@@ -3,7 +3,7 @@ title: "&checked T・&T・&unsafe T の使い分け"
 description: "3 つの参照ティア、1 つの判断基準。"
 locale: "ja"
 canonicalId: "cookbook/references"
-canonicalSha256: "8099dc3ce2ef1268"
+canonicalSha256: "30efc9124dea6071"
 slug: "/ja/docs/cookbook/references"
 ---
 

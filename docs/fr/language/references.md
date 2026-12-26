@@ -4,7 +4,7 @@ title: Références
 description: "Documentation Verum : Références."
 locale: "fr"
 canonicalId: "language/references"
-canonicalSha256: "cb7a34ca29486f30"
+canonicalSha256: "bc4548f1ae7e579c"
 slug: "/fr/docs/language/references"
 ---
 
@@ -36,9 +36,9 @@ Pour les types sans taille statique (tranches, `dyn Protocol`), la référence e
 `FatRef<T>` de 32 octets transportant en plus une longueur ou un pointeur de table virtuelle.
 
 **Chaque déréférencement** effectue une vérification CBGR par rapport à l'en-tête de
-l'objet — mesurée entre 1,2 et 1,7 ns sur le benchmark `production_targets`
-(x86_64, compilation release), bien en deçà de l'objectif de conception de ≤ 15 ns. Si
-la génération a progressé, la vérification interrompt l'exécution avec une erreur
+l'objet, avec un budget cible de conception de `< 15 ns` (supprimé à `0 ns` lorsque
+l'analyse d'échappement promeut la référence vers `&checked T`). Si la génération a
+progressé, la vérification interrompt l'exécution avec une erreur
 `UseAfterFreeError`.
 
 ```verum
@@ -75,7 +75,7 @@ arbitraire, et elle ne supprime pas les obligations de l'appelant lorsque le poi
 provient de code non sécurisé.
 
 `&checked T` est généralement utilisé :
-- sur les chemins critiques où même les 1,2 à 1,7 ns par déréférencement s'accumulent en
+- sur les chemins critiques où même une vérification CBGR par déréférencement s'accumule en
   surcoût mesurable (milliards d'itérations par trame) ;
 - aux frontières de fonction où l'appelant fournit naturellement une référence de courte durée ;
 - dans du code générique numérique / d'itération où l'analyse d'échappement du compilateur
@@ -378,7 +378,7 @@ initialisation paresseuse). La bibliothèque standard l'expose via :
 - `Cell<T>` — mutabilité interne par copie, `!Sync`.
 - `RefCell<T>` — emprunts vérifiés à l'exécution, `!Sync`.
 - `OnceCell<T>` — écriture unique, `!Sync`.
-- `AtomicCell<T>` — atomique, `Sync`.
+- `AtomicInt`, `AtomicBool`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64`, `AtomicPtr<T>` — atomiques sans verrou (`core.sync.atomic`), `Sync`.
 - `Mutex<T>` / `RwLock<T>` — verrouillé, `Sync`.
 
 Ces types portent l'API de mutation ; leur référence reste `&T` vu de l'extérieur.
@@ -545,10 +545,10 @@ survive tout au long du chemin allant du compilateur à l'exécuteur :
 
 | Opcode | Hex | Niveau | Comportement à l'exécution |
 |--------|-----|--------|----------------------------|
-| `Ref` | 0x70 | 0 | déréf. validée par CBGR (1,2–1,7 ns) |
-| `RefMut` | 0x71 | 0 | mutable validée par CBGR |
-| `Deref` | 0x72 | — | déréf. avec validation |
-| `DerefMut` | 0x73 | — | déréf. mutable avec validation |
+| `Ref` | 0x70 | 0 | créer une référence gérée de Niveau 0 (`&src`) |
+| `RefMut` | 0x71 | 0 | créer une référence gérée mutable de Niveau 0 (`&mut src`) |
+| `Deref` | 0x72 | — | déréférencer avec validation CBGR (objectif `< 15 ns`) |
+| `DerefMut` | 0x73 | — | déréférencement mutable avec validation CBGR |
 | `ChkRef` | 0x74 | — | garde de validation explicite |
 | `RefChecked` | 0x75 | 1 | 0 ns — sûre par preuve du compilateur |
 | `RefUnsafe` | 0x76 | 2 | 0 ns — non sécurisée, attestée par l'utilisateur |
@@ -562,7 +562,7 @@ ne remplace pas son adresse. Voir
 
 ## Modèle de promotion par analyse d'échappement {#escape-analysis-promotion-model}
 
-La suite d'analyse en 11 modules du compilateur (`verum_cbgr`) classe
+La suite d'analyse d'échappement du compilateur (`verum_cbgr`) classe
 chaque référence dans l'un des quatre états d'échappement :
 
 | État | Signification | Décision de niveau |
@@ -579,7 +579,7 @@ ne sont pas concluantes. Taux typique de promotion sur du code idiomatique : 60�
 ## Exemple guidé — les trois niveaux {#worked-example-all-three-tiers}
 
 ```verum
-fn process_batch(data: &List<Record>) using [Database, Logger] {
+fn process_batch(data: &List<Record>) -> Result<(), DbError> using [Database, Logger] {
     // Niveau 0 (&T) : la référence `data` peut s'échapper dans Logger
     Logger.info(f"processing {data.len()} records");
 
@@ -587,16 +587,18 @@ fn process_batch(data: &List<Record>) using [Database, Logger] {
         // Niveau 1 (&checked) : le compilateur prouve que `record` ne peut
         // pas s'échapper du corps de la boucle. Aucun surcoût CBGR ici.
         let id: &checked Int = &checked record.id;
-        insert_record(*id);
+        insert_record(*id)?;
     }
+    Result.Ok(())
 }
 
-fn insert_record(id: Int) using [Database] {
+fn insert_record(id: Int) -> Result<(), DbError> using [Database] {
     // Niveau 2 (&unsafe) : pointeur brut dans un tampon mappé en mémoire.
     // Nous savons que le tampon survit à cet appel car l'appelant
     // détient la garde mmap.
     let buf: &unsafe Byte = unsafe { mmap_region.as_ptr() };
     Database.execute("INSERT INTO log(id) VALUES($1)", [f"{id}"])?;
+    Result.Ok(())
 }
 ```
 

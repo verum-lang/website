@@ -4,7 +4,7 @@ title: Синтаксис
 description: Повна лексична та синтаксична поверхня Verum.
 locale: "uk"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/uk/docs/language/syntax"
 ---
 
@@ -82,9 +82,10 @@ let   fn   is
 | **Контракти** | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some` |
 | **Доведення** | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **Типи** | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **Значення** | `true`, `false`, `null` |
+| **Значення** | `true`, `false` |
 
-Повний перелік є нормативним і міститься в розділі
+Verum не має ключового слова чи літерала `null`; відсутність позначається через
+`Maybe.None`. Повний перелік є нормативним і міститься в розділі
 **[Ключові слова](/uk/docs/reference/keywords)**.
 
 ### Ідентифікатори {#identifiers}
@@ -218,12 +219,15 @@ format("escaped {{ and }}")        // ≡  f"escaped {{ and }}"
 :::
 
 Сирі багаторядкові рядки (`"""..."""`) не обробляють керівні послідовності
-й не виконують інтерполяцію; літеральне `"""` усередині тіла екранується
-подвоєнням до `""""`:
+й не виконують інтерполяцію. Вбудовані `"` і `""` не потребують екранування;
+послідовність із трьох або більше поспіль символів `"` закриває літерал, а
+будь-які зайві лапки понад закривальні `"""` зберігаються як літеральні
+кінцеві лапки:
 
 ```verum
-let r1 = """content with " inside""";        // поодинокі лапки не потребують екранування
-let r2 = """""value""""";                    // літеральні """ подвоєні як """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value" (4 закривальні лапки -> 1 літеральна " + """)
+let r3 = """""double-quoted""""";            // ""double-quoted"" (5 закривальних лапок -> 2 літеральні "" + """)
 ```
 
 Для багаторядкових рядків з інтерполяцією використовуйте `f"""..."""` (зі
@@ -238,9 +242,13 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-Теговані літерали проходять **валідацію під час компіляції** відповідно до
-граматики тегу й створюють типізовані значення (`JsonValue`, `SqlQuery`,
-`Regex`, `Url`, `DateTime`, `IpAddress`…). Повний реєстр див. у
+Теговані літерали несуть доменний тег, який призначає номінальний тип (`Json`,
+`SqlQuery`, `Regex`, `Uri`, `DateTime`, `IpAddr`, `ShellCommand`, …) замість
+звичайного `Text`. У стандартному конвеєрі CLI `json#` і `sh#` проходять
+структурні перевірки під час парсингу, а `sh#` знижується безпосередньо до
+`ShellCommand`; повний розбір вмісту під час компіляції через `LiteralRegistry`
+виконується у `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`).
+Повний реєстр і поточні межі валідації див. у
 **[Тегованих літералах](/uk/docs/language/tagged-literals)**.
 
 ### Символьні літерали {#character-literals}

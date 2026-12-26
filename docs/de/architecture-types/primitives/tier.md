@@ -5,7 +5,7 @@ description: "Das Tier-Primitiv: Wo der Code eines Cogs ausgeführt wird (Interp
 slug: "/de/docs/architecture-types/primitives/tier"
 locale: "de"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "b3ecf7ebb457b5ef"
+canonicalSha256: "4bb5518d00d76ae0"
 ---
 
 # Tier – Ausführungsplatzierung {#tier-execution-placement}
@@ -40,7 +40,7 @@ Inkompatible Stufenkompositionen und stufenübergreifende Aufrufe lösen
 :::note{title="Kreuzseitige Angleichung"}
 Die reine Prüfvariante wird sowohl in `core.architecture.types.Tier` als
 auch in `verum_kernel::arch::Tier::Check` als `Tier.Check` geschrieben und
-von `arch_parse::parse_tier` geparst. Jeder nicht erkannte Variantenname
+von `verum_kernel::arch_parse::parse_tier` geparst. Jeder nicht erkannte Variantenname
 schlägt beim Parsen mit `ArchParseError.UnknownVariant` fehl. Siehe den
 [kreuzseitigen Pin-Test](../cross-side-pin.md) für die
 Angleichungsdisziplin.
@@ -144,7 +144,8 @@ Mathematikbibliothek, die sowohl auf Stufe 0 (für die REPL-Auswertung)
 als auch auf Stufe 1 (für die Produktion) genutzt wird –, deklariert
 `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 
-Unter `tier_compatible_with` (und im Kernel `Tier::compatible_with`)
+Unter `tier_compatible_with` (und im Kernel
+`verum_kernel::arch::Tier::compatible_with`)
 komponiert ein `MultiTier`-Cog direkt mit jedem Cog, dessen Stufe in
 seiner zulässigen Liste vorkommt, ohne `AP-004` auszulösen. Wenn zwei
 `MultiTier`-Shapes unter `A ⊗ B` komponieren, werden ihre zulässigen
@@ -197,7 +198,7 @@ validiert beide erforderlichen benannten Argumente (`from` und `to`) gegen
 `@bridge_tier(...)` wird als Architektur-Metadatum geparst und validiert,
 doch der Compiler synthetisiert an der Aufrufstelle nicht automatisch einen
 Laufzeit-Übergangsthunk von AOT zum Interpreter, und `check_tier_mixing`
-prüft `Tier::compatible_with` über deklarierte Modul-Shapes und aufgelöste
+prüft `verum_kernel::arch::Tier::compatible_with` über deklarierte Modul-Shapes und aufgelöste
 Peer-`callee_tiers`. Für Code, der zwischen Interpreter- und nativen
 Builds geteilt wird, sollte `Tier.MultiTier([Tier.Interp, Tier.Aot])`
 bevorzugt werden.
@@ -255,7 +256,8 @@ allein beweist nicht, dass die gelinkte Ausgabe ihn erfüllt.
 ## 11. Querverweise {#11-cross-references}
 
 - [Stratum-Primitiv](./stratum.md) – das logische Zulässigkeitsstratum,
-  das an `AP-006 RegisterMixing` beteiligt ist.
+  das durch `AP-011 AbsoluteBoundaryAttempt` (und
+  `CorpusInvariant.NoLAbsClaim`) durchgesetzt wird.
 - [Lifecycle-Primitiv](./lifecycle.md) – die CVE-7-Symbol-Taxonomie,
   die mit Tier interagiert.
 - [Foundation-Primitiv](./foundation.md) – das zu Tier orthogonale

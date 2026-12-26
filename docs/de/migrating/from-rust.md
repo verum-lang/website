@@ -4,7 +4,7 @@ title: Von Rust
 description: "Konzept-für-Konzept-Zuordnung für Rust-Entwickler, die zu Verum wechseln."
 locale: "de"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "75031d76dd7f4d02"
+canonicalSha256: "1b25d7d1f3b6bee8"
 slug: "/de/docs/migrating/from-rust"
 ---
 
@@ -51,7 +51,7 @@ mit **Unterschiede** gekennzeichnet.
 | `async fn f() -> T` | `async fn f() -> T` (identisch) |
 | `.await` | `.await` (identisch) |
 | `use std::collections::*;` | `mount core.collections.*;` |
-| `mod foo;` | `module foo;` |
+| `mod foo;` | `module foo;` (Untermodul; gepunktetes `module a.b;` deklariert den Modulpfad der aktuellen Datei) |
 | `pub`, `pub(crate)`, `pub(super)` | `public` (`pub` ist ein akzeptiertes Synonym), `public(cog)`, `public(super)` |
 | (kein Äquivalent) | `public(in path)` — auf einen benannten Teilbaum einschränken |
 | (kein Äquivalent) | `protected` — durch die Zugriffsprüfung auf das definierende Modul beschränkt |
@@ -88,12 +88,12 @@ Verwenden Sie `&checked T`, wenn der Compiler Code zurückweisen soll, der
 eine Laufzeitprüfung benötigen würde.
 
 **Drei Referenzstufen.** `&T` ist CBGR-geprüft (< 15 ns Entwurfsbudget,
-typischerweise 1–2 ns pro Dereferenzierung — ein einziger Cacheline-lokaler
-Vergleich von Generation und Epoche). Die Escape-Analyse stuft die meisten
-`&T` zur Kompilierzeit auf `&checked T` (ohne Laufzeitkosten) hoch. Verwenden
-Sie `&checked T` **explizit**, wenn der Compiler Code zurückweisen soll, der
-sonst eine Laufzeitprüfung erzwingen würde. `&unsafe T` ist für FFI und
-Primitive gedacht.
+typischerweise wenige einstellige Nanosekunden pro Dereferenzierung — ein
+einziger Cacheline-lokaler Vergleich von Generation und Epoche). Die
+Escape-Analyse stuft die meisten `&T` zur Kompilierzeit auf `&checked T`
+(ohne Laufzeitkosten) hoch. Verwenden Sie `&checked T` **explizit**, wenn
+der Compiler Code zurückweisen soll, der sonst eine Laufzeitprüfung
+erzwingen würde. `&unsafe T` ist für FFI und Primitive gedacht.
 
 **Kein „Kampf gegen den Borrow-Checker“.** Das meiste, was ein
 Rust-Entwickler wegen Lifetimes umstrukturieren musste, akzeptiert Verum
@@ -155,11 +155,13 @@ type Ord is protocol extends Eq {
 
 **Kohärenz**: dieselbe „Orphan-Regel“ wie in Rust — mindestens entweder
 das Protokoll oder der Typ sollte zu dem Cog gehören, das die
-Implementierung bereitstellt. Ein Unterschied, den Sie vor der Portierung
-kennen sollten: Verum gibt bei einem Verstoß eine *Warnung* aus,
-wo rustc einen Fehler meldet; eine Orphan-Implementierung, die `cargo`
-abgelehnt hat, kompiliert hier also. Behandeln Sie die Warnung als einen
-Fehler, den Sie beheben sollten.
+Implementierung bereitstellt. Überlappende Implementierungen ohne
+`@specialize` sind unter der standardmäßigen `strict`-Kohärenz harte
+Fehler (`error<E405>`), während nicht überlappende Orphan-Implementierungen
+derzeit eine `[coherence]`-Warnung ausgeben, statt die Kompilierung
+abzubrechen. Behandeln Sie diese Warnung als einen Fehler, den Sie beheben
+sollten (verwenden Sie einen Newtype-Wrapper, wenn Sie fremde Typen und
+Protokolle miteinander verbinden).
 
 ---
 
@@ -234,7 +236,7 @@ Siehe [Metaprogrammierung](/de/docs/language/meta/overview).
 
 ## No-std / Embedded {#no-std-embedded}
 
-`verum.toml`:
+`Verum.toml` (akzeptiert auch `verum.toml`):
 
 ```toml
 [language]
@@ -310,14 +312,14 @@ Siehe [Graduelle Verifikation](/de/docs/verification/gradual-verification).
 | `cargo test` | `verum test` (zu libtest kompatibler Flag-Satz; siehe unten) |
 | `cargo bench` | `verum bench` (Zeitbudget-Sampling, Baselines) |
 | `proptest!`-Makro | `@property fn(args)`-Attribut — integriert, kein Crate |
-| `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
+| `cargo-llvm-cov` | `verum test --coverage` (instrumentiert Funktionszähler; Export auf Platte / für `llvm-cov` noch nicht implementiert) |
 | `cargo check` | `verum check` |
 | `cargo doc` | `verum doc` |
 | `cargo fmt` | `verum fmt` |
 | `cargo clippy` | `verum lint` |
 | `cargo publish` | `verum package publish` |
-| `Cargo.toml` | `verum.toml` |
-| `Cargo.lock` | `Verum.lock` |
+| `Cargo.toml` | `Verum.toml` (akzeptiert auch `verum.toml`) |
+| `Cargo.lock` | `Verum.lock` (akzeptiert auch `verum.lock`) |
 | `rustup` | nicht nötig — `verum` ist eine einzige eigenständige Binärdatei |
 
 ---
@@ -325,8 +327,10 @@ Siehe [Graduelle Verifikation](/de/docs/verification/gradual-verification).
 ## Tests {#testing}
 
 Verums Testoberfläche ist in die `verum`-Binärdatei integriert — keine
-separaten Crates wie `proptest`, `criterion`, `insta` oder
-`cargo-llvm-cov` müssen installiert werden. Das mentale Modell entspricht
+separaten Crates wie `proptest`, `criterion` oder `insta` müssen installiert
+werden (`verum test --coverage` fügt zudem eine einfache
+Funktionszähler-Instrumentierung hinzu, wobei der Export auf Platte / für
+`llvm-cov` noch nicht implementiert ist). Das mentale Modell entspricht
 im Wesentlichen libtest, mit nativem Property-Testing:
 
 ```rust
@@ -418,7 +422,7 @@ Rust-Entwickler erwartet.
 ## Siehe auch {#see-also}
 
 - **[Sprach-Tour](/de/docs/getting-started/tour)** — 10-minütiger Crashkurs.
-- **[Philosophie](/de/docs/foundations/principles)** — warum Verum andere
+- **[Ingenieurprinzipien](/de/docs/foundations/principles)** — warum Verum andere
   Designentscheidungen getroffen hat.
 - **[Verifikationsspektrum](/de/docs/verification/gradual-verification)**
   — das Feature, das Rust nicht hat.

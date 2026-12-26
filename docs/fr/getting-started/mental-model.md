@@ -4,7 +4,7 @@ title: "Modèle mental et pierre de Rosette"
 description: "Pour les développeurs venant de Rust, TypeScript, Go ou C++ — correspondance syntaxique côte à côte et les cinq changements de paradigme fondamentaux de Verum."
 locale: "fr"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "ffde9beaa30b949c"
+canonicalSha256: "9df0ae1e14a7789d"
 slug: "/fr/docs/getting-started/mental-model"
 ---
 
@@ -84,7 +84,7 @@ référence :
 |--------|---------|---------------|-------------------------------|
 | Niveau 0 (par défaut) | `&T`, `&mut T` | `< 15 ns` | Vérification de génération au déréférencement ; aucune annotation de durée de vie requise. |
 | Niveau 1 | `&checked T` | `0 ns` | L’analyse d’échappement prouve statiquement que le référent survit à la référence. |
-| Niveau 2 | `&unsafe T` | `0 ns` | Preuve de sûreté manuelle requise dans du code `unsafe` (profils `systems` / `research`). |
+| Niveau 2 | `&unsafe T` | `0 ns` | Preuve de sûreté manuelle requise dans du code `unsafe` (profil `systems`). |
 
 Écrivez d’abord des `&T` ordinaires. Lorsque le profilage identifie une boucle
 interne critique, promouvez les références prouvées vers `&checked T` sans

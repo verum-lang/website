@@ -4,7 +4,7 @@ title: Capability-Typen
 description: "Typsichere Capability-Abschwächung mit `T with [Read, Write, ...]`."
 locale: "de"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ed17863073773bb"
+canonicalSha256: "2579012bed96def0"
 slug: "/de/docs/language/capability-types"
 ---
 
@@ -125,7 +125,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -153,28 +153,39 @@ Protokolle in der Standardbibliothek sind über ihre Capability-Anforderung gene
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 Eine `Mutation` kann kein `DatabaseReadOnly` akzeptieren — die Protokollbeschränkung verbietet dies.
 
-## Capability-Zusicherung an Aufrufstellen {#capability-assertion-at-call-sites}
+## Capability-Prüfungen an Grenzen {#capability-assertion-at-call-sites}
 
-Für grenzüberschreitende APIs (FFI, untypisierte Kontextgrenzen) führt das Intrinsic **`assert_capability`** eine einmalige Laufzeitprüfung durch und verfeinert den Typ:
+Innerhalb von normalem Verum-Code ist die Capability-Prüfung rein statisch —
+Funktionsparametertypen (`db: Database with [Read, Write]`) erzwingen die
+Abschwächung zur Kompilierzeit ohne jegliches Laufzeitmakro oder Cast.
+
+An untypisierten Grenzen (etwa FFI-Handles oder externen Deskriptoren)
+kapseln Sie die Grenze in einem geprüften Konstruktor, der Berechtigungen
+validiert und ein `Result` mit dem verfeinerten Capability-Typ zurückgibt:
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // bricht mit Panic ab, falls fehlend
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-Innerhalb von normalem Verum-Code wird dieser Notausstieg selten benötigt — die statische Subtyp-Relation reicht die Capabilities durch.
+Einmal konstruiert, reicht die statische Subtyp-Relation die Capability-Menge
+automatisch durch jeden nachgelagerten Aufruf weiter.
 
 ## Beziehung zu `&T`, `&mut T` und Stufen {#relationship-with-t-mut-t-and-tiers}
 

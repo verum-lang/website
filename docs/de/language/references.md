@@ -4,7 +4,7 @@ title: Referenzen
 description: "Verum-Dokumentation: Referenzen."
 locale: "de"
 canonicalId: "language/references"
-canonicalSha256: "cb7a34ca29486f30"
+canonicalSha256: "bc4548f1ae7e579c"
 slug: "/de/docs/language/references"
 ---
 
@@ -36,10 +36,10 @@ Für Typen ohne statische Größe (Slices, `dyn Protocol`) ist die Referenz eine
 32-Byte-`FatRef<T>`, die zusätzlich einen Längen- oder Vtable-Zeiger trägt.
 
 **Jede Dereferenzierung** führt eine CBGR-Prüfung gegen den Header des Objekts
-durch — neu gemessen bei 1,2–1,7 ns auf dem Benchmark `production_targets`
-(x86_64, Release-Build), deutlich unter dem Entwurfsziel von ≤ 15 ns. Falls
-die Generation fortgeschritten ist, bricht die Prüfung mit einem
-`UseAfterFreeError` ab.
+durch, mit einem Entwurfszielbudget von `< 15 ns` (eliminiert auf `0 ns`, sobald
+die Escape-Analyse die Referenz zu `&checked T` hochstuft). Falls die
+Generation fortgeschritten ist, bricht die Prüfung mit einem `UseAfterFreeError`
+ab.
 
 ```verum
 fn first<T>(xs: &List<T>) -> &T { &xs[0] }
@@ -75,7 +75,7 @@ macht, und sie hebt die Verpflichtungen des Aufrufers nicht auf, wenn der
 Zeiger aus unsicherem Code stammt.
 
 `&checked T` wird typischerweise eingesetzt:
-- auf heißen Pfaden, wo selbst 1,2–1,7 ns pro Dereferenzierung zu messbarem
+- auf heißen Pfaden, wo selbst eine CBGR-Prüfung pro Dereferenzierung zu messbarem
   Overhead anwachsen (Milliarden von Iterationen pro Frame);
 - an Funktionsgrenzen, an denen der Aufrufer von Natur aus eine kurzlebige
   Referenz bereitstellt;
@@ -426,7 +426,7 @@ verzögerte Initialisierung). Die Standardbibliothek stellt dies bereit über:
 - `Cell<T>` — kopierbasierte innere Veränderlichkeit, `!Sync`.
 - `RefCell<T>` — zur Laufzeit borrow-geprüft, `!Sync`.
 - `OnceCell<T>` — einmalig beschreibbar, `!Sync`.
-- `AtomicCell<T>` — atomar, `Sync`.
+- `AtomicInt`, `AtomicBool`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64`, `AtomicPtr<T>` — sperrfreie Atomics (`core.sync.atomic`), `Sync`.
 - `Mutex<T>` / `RwLock<T>` — gesperrt, `Sync`.
 
 Diese Typen tragen die Mutations-API; ihre Referenz bleibt nach außen `&T`.
@@ -601,10 +601,10 @@ Stufenentscheidung den gesamten Weg vom Compiler bis zum Executor überdauert:
 
 | Opcode | Hex | Stufe | Laufzeitverhalten |
 |--------|-----|-------|-------------------|
-| `Ref` | 0x70 | 0 | CBGR-validiertes Deref (1,2–1,7 ns) |
-| `RefMut` | 0x71 | 0 | veränderliches CBGR-validiertes |
-| `Deref` | 0x72 | — | Deref mit Validierung |
-| `DerefMut` | 0x73 | — | veränderliches Deref mit Validierung |
+| `Ref` | 0x70 | 0 | verwaltete Stufe-0-Referenz erzeugen (`&src`) |
+| `RefMut` | 0x71 | 0 | veränderliche verwaltete Stufe-0-Referenz erzeugen (`&mut src`) |
+| `Deref` | 0x72 | — | Dereferenzierung mit CBGR-Validierung (`< 15 ns` Ziel) |
+| `DerefMut` | 0x73 | — | veränderliche Dereferenzierung mit CBGR-Validierung |
 | `ChkRef` | 0x74 | — | expliziter Validierungs-Guard |
 | `RefChecked` | 0x75 | 1 | 0 ns — vom Compiler als sicher bewiesen |
 | `RefUnsafe` | 0x76 | 2 | 0 ns — unsicher, vom Benutzer attestiert |
@@ -618,7 +618,7 @@ ihr Inhalt ist kein Ersatz für ihre Adresse. Siehe
 
 ## Hochstufungsmodell der Escape-Analyse {#escape-analysis-promotion-model}
 
-Die 11-Modul-Analysesuite des Compilers (`verum_cbgr`) klassifiziert jede
+Die Escape-Analysesuite des Compilers (`verum_cbgr`) klassifiziert jede
 Referenz in einen von vier Escape-Zuständen:
 
 | Zustand | Bedeutung | Stufenentscheidung |
@@ -635,7 +635,7 @@ nicht entscheidbar sind. Typische Hochstufungsrate bei idiomatischem Code: 60–
 ## Ausgearbeitetes Beispiel — alle drei Stufen {#worked-example-all-three-tiers}
 
 ```verum
-fn process_batch(data: &List<Record>) using [Database, Logger] {
+fn process_batch(data: &List<Record>) -> Result<(), DbError> using [Database, Logger] {
     // Stufe 0 (&T): die Referenz `data` kann in Logger entweichen
     Logger.info(f"processing {data.len()} records");
 
@@ -643,16 +643,18 @@ fn process_batch(data: &List<Record>) using [Database, Logger] {
         // Stufe 1 (&checked): der Compiler beweist, dass `record` den
         // Schleifenrumpf nicht verlassen kann. Hier kein CBGR-Overhead.
         let id: &checked Int = &checked record.id;
-        insert_record(*id);
+        insert_record(*id)?;
     }
+    Result.Ok(())
 }
 
-fn insert_record(id: Int) using [Database] {
+fn insert_record(id: Int) -> Result<(), DbError> using [Database] {
     // Stufe 2 (&unsafe): Rohzeiger in einen per mmap eingeblendeten Puffer.
     // Wir wissen, dass der Puffer diesen Aufruf überlebt, weil der Aufrufer
     // den mmap-Guard hält.
     let buf: &unsafe Byte = unsafe { mmap_region.as_ptr() };
     Database.execute("INSERT INTO log(id) VALUES($1)", [f"{id}"])?;
+    Result.Ok(())
 }
 ```
 

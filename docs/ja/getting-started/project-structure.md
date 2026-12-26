@@ -1,10 +1,10 @@
 ---
-sidebar_position: 4
+sidebar_position: 6
 title: "プロジェクト構造"
 description: "Verum プロジェクトの構造 — ファイル、モジュール、可視性、ワークスペース。"
 locale: "ja"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "2b4c142b5333fe7f"
+canonicalSha256: "566f09f984162119"
 slug: "/ja/docs/getting-started/project-structure"
 ---
 
@@ -50,8 +50,8 @@ my-project/src/
 | `tests/` | 結合テスト — 1 ファイルにつき 1 バイナリ |
 | `benches/` | `verum bench` で実行できる組み込み統計ベンチマーク |
 | `examples/` | `verum run examples/<name>.vr` で実行できるサンプルプログラム |
-| `proofs/` | エクスポートされた `.verum-cert` バンドル（`@verify(certified)` で生成） |
-| `target/` | ビルド成果物（gitignore 対象）。`debug/`、`release/` に加え、`target/smt-cache/`（内容アドレス指定の SMT 結果キャッシュ）を含む。 |
+| `proofs/` | 定理証明書用の省略可能なディレクトリ（`verum elaborate-proof` の既定出力先は `<source-dir>/elaborated/*.vproof`、`--output-dir` で変更可能。汎用的な外部プロジェクト向け証明エクスポートは利用不可） |
+| `target/` | ビルド成果物（gitignore 対象）：`debug/`、`release/`、`doc/`、および `--closure-cache` 使用時の `target/.verum_cache/closure-hashes/`。既定の検証キャッシュは `.verum/verify-cache` に配置されます（`[verify].cache_dir` で設定可能）。 |
 | `verum.lock` | 依存関係ロックファイル（先頭大文字の `Verum.lock` も認識されます） |
 
 必須となるのは、`verum.toml`、`src/`、および `src/` 内の `main.vr` または `lib.vr` のいずれか 1 つだけです。
@@ -91,7 +91,7 @@ tls          = []
 metrics      = ["dep:optional-dep"]
 
 [verify]
-default_strategy       = "formal"   # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
+default_strategy       = "formal"   # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
 solver_timeout_ms      = 10000
 enable_telemetry       = true
 persist_stats          = true
@@ -99,8 +99,10 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-target       = ""              # "" = ホスト環境
-opt_level    = 0               # 0..3
+# 将来向けセクション（現在の有効な制御手段: [llvm].target_triple / --target、
+# [profile.*]、および [linker].lto）。
+target       = "native"        # "native" = ホスト環境
+opt_level    = 2               # 0..3
 incremental  = false
 lto          = false
 panic        = "unwind"        # unwind | abort
@@ -114,7 +116,7 @@ overflow_checks = false
 lto             = true
 
 [runtime]
-cbgr_mode            = "mixed"   # all | mixed | optimized
+cbgr_mode            = "mixed"   # managed | checked | mixed | unsafe
 async_scheduler      = "work_stealing"
 async_worker_threads = 0         # 0 = CPU コア数
 futures              = true
@@ -134,7 +136,7 @@ coherence_check_depth  = 16
 
 これは `verum new --profile application` で生成される代表的な `verum.toml` を、読みやすさのために抜粋したものです。完全なスキーマには、`[codegen]`、`[meta]`、`[protocols]`、`[context]`、`[safety]`、`[test]`、`[debug]`、`[lsp]`、`[registry]`、および `[verify.modules]` の各セクションも含まれます。
 
-`default_strategy` とプロファイルの `verification` フィールドでは、13 種類すべての検証戦略（`runtime`、`static`、`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent`、`synthesize`）に加えて、監査で追跡されるエスケープハッチ `assume` と、マニフェスト専用のセンチネル値 `none` を指定できます。各戦略の動作については、[段階的検証](/ja/docs/verification/gradual-verification)を参照してください。
+`[verify].default_strategy` は 9 つの値 `runtime`、`static`、`formal`、`proof`、`fast`、`thorough`、`reliable`、`certified`、および `synthesize` を受け付けます（それ以外の値はマニフェスト検証に失敗します）。`[profile.*].verification` は `none`、その同じ 9 つの戦略、およびアンダースコアなしの小文字表記 `complexitytyped`、`coherentstatic`、`coherentruntime`、`coherent` を受け付けます（`assume` プロファイルレベルはありません）。13 種類すべての戦略 — アンダースコア付きの `complexity_typed`、`coherent_static`、`coherent_runtime`、および `coherent` 表記を含む — に加えて、監査で追跡されるエスケープハッチ `assume` はソースレベルの `@verify(...)` / `@assume(...)` 属性で利用できます。（CBGR ポリシーについては、`[runtime].cbgr_mode` が `managed`、`checked`、`mixed`、または `unsafe` を受け付けるのに対し、`[profile.*].cbgr_checks` は `all`、`optimized`、`proven`、または `audit-points` を受け付けます。）各戦略の動作については、[段階的検証](/ja/docs/verification/gradual-verification)を参照してください。
 
 完全なスキーマと設定可能なすべてのフィールドについては、[reference/verum-toml](/ja/docs/reference/verum-toml) を参照してください。
 
@@ -146,9 +148,9 @@ coherence_check_depth  = 16
 |--------------|-------------------|-------------------------------------|----------|
 | `application`（デフォルト） | 禁止 | `runtime` / `runtime` | サービス、CLI、Web API（デフォルトで安全）。 |
 | `systems` | 許可 | `runtime` / `runtime` | アロケータ、ドライバ、FFI、OS および低レイヤーコード。 |
-| `research` | 許可 | `formal` / `certified` | 依存型、形式証明、SMT を多用する処理。 |
+| `research` | 禁止 | `formal` / `certified` | 依存型、形式証明、SMT を多用する処理。 |
 
-個別の設定は、`[verify]`、`[safety]`、`[build]`、または `[profile.*]` で上書きできます。
+個別の設定は、`[verify]`、`[safety]`、`[llvm]`、`[linker]`、または `[profile.*]` で上書きできます。
 
 ## モジュールシステム {#the-module-system}
 
@@ -263,8 +265,8 @@ fn addition_commutes() {
     assert(1 + 2 == 2 + 1);
 }
 
-// プロパティベーステスト — ハーネスがランダムな (Int, Int) の組を 100 件選び、
-// 失敗時は最小の反例へシュリンクします。
+// プロパティベーステスト — ハーネスはデフォルトでランダムな List<Int> 入力を
+// 256 件生成し、失敗時は最小の反例へシュリンクします。
 @property
 fn sort_is_idempotent(xs: List<Int>) {
     assert_eq(xs.sorted().sorted(), xs.sorted());
@@ -299,13 +301,13 @@ Verum には、ウォームアップ予算、適応的サンプリング、外�
 
 ```verum
 @bench
-fn sort_1000_random() using [Benchmark] {
-    // コンテキストは `Benchmark` であり、そこから取得するのが `Bencher` です。
-    let xs = random_ints(1000);
-    let mut b = Benchmark.new("sort_1000_random");
-    b.iter(|| xs.clone().sort());
+fn sort_1000_random() {
+    let mut xs = random_ints(1000);
+    xs.sort();
 }
 ```
+
+`verum bench` は引数なしの `@bench` 関数を検出し、直接計測します（`--interp` 指定時は Tier 0 上のインプロセス実行、デフォルトでは Tier 1 AOT 上の合成ドライババイナリ経由）。
 
 実行コマンドは次のとおりです。
 
@@ -415,16 +417,16 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 
 ```
 target/
-├── debug/              # `verum build` の出力
-│   ├── my-project      # バイナリ（ライブラリの場合は my-project.cog）
-│   └── deps/           # cog ごとのオブジェクトファイル
-├── release/            # `verum build --release` の出力
-├── doc/                # `verum doc` の出力（HTML ドキュメント）
-├── proof-cache/        # SMT ソルバーのメモ（再検証を高速化）
-└── expand/             # `verum expand` の出力（マクロ展開結果）
+├── debug/                      # `verum build` の出力
+│   ├── my-project              # バイナリ（ライブラリの場合は my-project.cog）
+│   └── deps/                   # cog ごとのオブジェクトファイル
+├── release/                    # `verum build --release` の出力
+├── doc/                        # `verum doc` の出力（HTML ドキュメント）
+└── .verum_cache/
+    └── closure-hashes/         # `verum verify --closure-cache` のインクリメンタルキャッシュ
 ```
 
-`target/` は削除しても安全であり、最初から再生成されます。`proof-cache/` には後続の検証を高速化するキャッシュ済み SMT 結果が保持されるため、残しておく価値があります。
+`target/` は削除しても安全であり、最初から再生成されます。既定のディスク上検証キャッシュは `target/` の外側の `.verum/verify-cache` に配置されており（`[verify].cache_dir` で設定可能）、これを残しておくと後続の検証が高速化されます。
 
 ## 無視パターン {#ignore-patterns}
 

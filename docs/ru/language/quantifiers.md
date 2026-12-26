@@ -4,7 +4,7 @@ title: Кванторы
 description: "forall и exists — выражения с кванторами всеобщности и существования."
 locale: "ru"
 canonicalId: "language/quantifiers"
-canonicalSha256: "283790564a006eb0"
+canonicalSha256: "7e7194128ff50d6a"
 slug: "/ru/docs/language/quantifiers"
 ---
 
@@ -169,7 +169,7 @@ fn dedup<T: Eq>(xs: &List<T>) -> List<T>
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -231,7 +231,7 @@ forall x: Int x * 2 == x + x         // ошибка разбора — нужн
 Несколько практических правил:
 
 1. **Предпочитайте ограниченные области.** `forall i in 0..n. ...` почти
-   всегда проще для решателя, чем `forall i: Int. 0 <= i < n => ...`.
+   всегда проще для решателя, чем `forall i: Int. (0 <= i && i < n) => ...`.
 2. **Упрощайте вложенные кванторы.** `forall i. exists j. P` сложнее, чем
    `exists j. forall i. P`, когда выбор не зависит от `i`. Меняйте порядок,
    если позволяет математика.

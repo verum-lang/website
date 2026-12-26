@@ -5,7 +5,7 @@ description: "Tier プリミティブ：cog のコードがどこで実行され
 slug: "/ja/docs/architecture-types/primitives/tier"
 locale: "ja"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "b3ecf7ebb457b5ef"
+canonicalSha256: "4bb5518d00d76ae0"
 ---
 
 # Tier — 実行配置 {#tier-execution-placement}
@@ -32,7 +32,7 @@ public type Tier is
 cog は `@arch_module(at_tier: Tier.Aot)` を通じて自身のティアを宣言します。互換性のないティアの合成やティア横断呼び出しは [`AP-004 TierMixing`](../anti-patterns/classical.md#ap-004) を発火させます。
 
 :::note{title="クロスサイドの整合性"}
-検査専用バリアントは、`core.architecture.types.Tier` と `verum_kernel::arch::Tier::Check` の両方で `Tier.Check` と綴られ、`arch_parse::parse_tier` によってパースされます。認識されないバリアント名はすべて `ArchParseError.UnknownVariant` でパースに失敗します。整合規律については[クロスサイド固定テスト](../cross-side-pin.md)を参照してください。
+検査専用バリアントは、`core.architecture.types.Tier` と `verum_kernel::arch::Tier::Check` の両方で `Tier.Check` と綴られ、`verum_kernel::arch_parse::parse_tier` によってパースされます。認識されないバリアント名はすべて `ArchParseError.UnknownVariant` でパースに失敗します。整合規律については[クロスサイド固定テスト](../cross-side-pin.md)を参照してください。
 :::
 
 ## 1. 実行ティアの全体像 {#1-the-execution-tier-landscape}
@@ -99,7 +99,7 @@ Check ティアは実行可能コードを出力することなく、cog を静�
 
 複数のティアを正当にターゲットとする cog — たとえば、Tier 0（REPL 評価用）と Tier 1（本番用）の両方で使用される数学ライブラリなど — は、`Tier.MultiTier([Tier.Interp, Tier.Aot])` を宣言します。
 
-`tier_compatible_with`（およびカーネルの `Tier::compatible_with`）の下では、`MultiTier` cog は、その許可リストに含まれるティアを持つ任意の cog と `AP-004` を発火させることなく直接合成できます。2 つの `MultiTier` Shape が `A ⊗ B` の下で合成される場合、それらの許可ティアリストの積集合が取られます。
+`tier_compatible_with`（およびカーネルの `verum_kernel::arch::Tier::compatible_with`）の下では、`MultiTier` cog は、その許可リストに含まれるティアを持つ任意の cog と `AP-004` を発火させることなく直接合成できます。2 つの `MultiTier` Shape が `A ⊗ B` の下で合成される場合、それらの許可ティアリストの積集合が取られます。
 
 ## 7. ティア混在検査 {#7-the-tier-mixing-check}
 
@@ -136,7 +136,7 @@ public fn dump(tx: Text) -> () {
 属性パーサ（`verum_kernel::arch_parse::parse_bridge_tier`）は、必須の名前付き引数（`from` と `to`）の両方を `Tier` に対して検証し、`verum_kernel::arch::BridgeTier` 値を生成します。
 
 :::caution{title="現在の制約"}
-`@bridge_tier(...)` はアーキテクチャメタデータとしてパース・検証されますが、コンパイラは呼び出し箇所で実行時の AOT からインタプリタへの遷移サンクを自動合成しません。また、`check_tier_mixing` は宣言されたモジュール Shape および解決済みピアの `callee_tiers` に対して `Tier::compatible_with` を検査します。インタプリタビルドとネイティブビルドの間で共有されるコードには、`Tier.MultiTier([Tier.Interp, Tier.Aot])` の使用を推奨します。
+`@bridge_tier(...)` はアーキテクチャメタデータとしてパース・検証されますが、コンパイラは呼び出し箇所で実行時の AOT からインタプリタへの遷移サンクを自動合成しません。また、`check_tier_mixing` は宣言されたモジュール Shape および解決済みピアの `callee_tiers` に対して `verum_kernel::arch::Tier::compatible_with` を検査します。インタプリタビルドとネイティブビルドの間で共有されるコードには、`Tier.MultiTier([Tier.Interp, Tier.Aot])` の使用を推奨します。
 :::
 
 ## 9. Tier と CVE Lifecycle の相互作用 {#9-tier-and-cve-lifecycle-interaction}
@@ -174,7 +174,7 @@ Foundation と Tier の互換性表は独立しています。`(Foundation.Hott,
 
 ## 11. 相互参照 {#11-cross-references}
 
-- [Stratum プリミティブ](./stratum.md) — `AP-006 RegisterMixing` に関与する論理的許容性階層。
+- [Stratum プリミティブ](./stratum.md) — `AP-011 AbsoluteBoundaryAttempt`（および `CorpusInvariant.NoLAbsClaim`）によって強制される論理的許容性階層。
 - [Lifecycle プリミティブ](./lifecycle.md) — Tier と相互作用する CVE 7 シンボル分類。
 - [Foundation プリミティブ](./foundation.md) — Tier に直交するメタ理論プロファイル。
 - [アンチパターン AP-004 TierMixing](../anti-patterns/classical.md#ap-004)。

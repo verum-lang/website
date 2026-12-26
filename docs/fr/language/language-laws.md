@@ -4,7 +4,7 @@ title: Lois du langage
 description: Des règles de bonne formation qui rendent des classes entières de défauts inexprimables — horizon de visibilité des constructeurs et clarté des égalités booléennes.
 locale: "fr"
 canonicalId: "language/language-laws"
-canonicalSha256: "6eb710511af9503b"
+canonicalSha256: "fa62a6d6a1f1e00c"
 slug: "/fr/docs/language/language-laws"
 ---
 
@@ -208,44 +208,36 @@ set{ pair.1
 
 ### Pourquoi {#why-2}
 
-Un motif qui ne correspond pas ne lie rien, et rien ne le signale. Le cas du
-paramètre a été mesuré en premier : `fn handle(Event.Keypress(code): Event)`
-appelé avec `Event.Click(999)` a renvoyé un descripteur de variante brut depuis
-une fonction déclarée comme renvoyant `Int` — pas une panique, pas la charge
-utile, une mauvaise valeur du mauvais type. Le cas de la compréhension est
-pire, car son abaissement est une liaison inconditionnelle sans test de
-correspondance : la liaison contient un emplacement de charge utile non vérifié
-et la première lecture de champ dessus déréférence null.
+Un motif qui ne correspond pas ne lie rien, et rien ne le signale. En
+position de paramètre, une correspondance non vérifiée telle que
+`fn handle(Event.Keypress(code): Event)` appelée avec `Event.Click(999)`
+exposerait un descripteur de variante brut comme un `Int` plutôt qu’une
+charge utile valide. Dans une compréhension, une clause `let` réfutable
+s’abaisse en une liaison inconditionnelle sans test de correspondance,
+laissant la liaison détenir un emplacement de charge utile non vérifié où
+la première lecture de champ déréférence une adresse invalide.
 
-Contrairement aux lois 1 et 2, celle-ci n’est pas échelonnée — E429 est une
+Contrairement aux lois 1 et 2, celle-ci n’est pas échelonnée — `E429` est une
 erreur dans les trois positions, sans mode avertissement, car il n’existe
 aucune lecture sous laquelle le programme était censé fonctionner.
 
 :::caution{title="La moitié variante n’est pas encore appliquée"}
-`let Maybe.Some(x) = v;` sans `else` est toujours accepté et lie toujours une
+`let Maybe.Some(x) = v;` sans `else` est toujours accepté et lie une
 charge utile non vérifiée. Décider de la réfutabilité pour une variante
 nécessite le type résolu — `let UserId(n) = id;` sur un newtype à une seule
 variante correspond toujours et doit rester légal — alors que la vérification
-qui lève E429 lit la syntaxe du motif. L’arborescence ne comporte aucun
-`let Type.Variant(…)` qualifié sans `else`, et les cinq endroits qui en
-déstructurent un utilisent déjà `let … else`. Le recensement tient en une
-ligne, et le nombre qu’elle affiche est celui qui compte :
-
-```bash
-grep -rnE '^\s*let\s+[A-Z][A-Za-z0-9_]*\.[A-Z][A-Za-z0-9_]*\(' \
-     --include='*.vr' core vcs core-tests tests \
-  | tee /dev/stderr | grep -vc else
-```
-
-Cinq lignes sur stderr, et `0` — aucune d’entre elles sans `else`. Écrivez-le
-de cette façon chaque fois que le type comporte plus d’une variante.
+qui lève `E429` n’inspecte que la syntaxe du motif. Écrivez toujours
+`let Type.Variant(...) = v else { ... };` chaque fois que le type scruté
+comporte plus d’une variante.
 :::
 
 ## Interaction avec la vérification {#interaction-with-verification}
 
 Les lois 1 et 2 existent d’abord pour la surface de preuve. Un `ensures`
 vacuitaire est pire qu’un `ensures` qui échoue ; un constructeur lié au
-mauvais propriétaire produit une obligation sur le mauvais type. Sous
-`@verify(thorough)` et le profil déterministe, le mode strict de ces lois est
-impliqué. La loi 3 n’a besoin d’aucun échelonnement — une liaison qui n’a pas
-eu lieu ne peut pas porter une obligation de preuve sur sa propre valeur.
+mauvais propriétaire produit une obligation sur le mauvais type. Lors de la
+vérification de code avec `@verify(thorough)` ou le profil `research`, exécutez
+avec `VERUM_LANGUAGE_LAWS=strict` afin que les violations d’horizon des
+constructeurs et d’égalité booléenne soient rejetées comme des erreurs fatales.
+La loi 3 n’a besoin d’aucun échelonnement — une liaison qui n’a pas eu lieu ne
+peut pas porter une obligation de preuve sur sa propre valeur.

@@ -5,7 +5,7 @@ description: "Verum がなぜ 3 つの独立した静的追跡の次元を持つ
 slug: "/ja/docs/architecture-types/orthogonality"
 locale: "ja"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "ce610216623ad7e1"
+canonicalSha256: "640b4e8855328911"
 ---
 
 # 3 つの直交する軸 — Capability・Property・Context {#three-orthogonal-axes-capability-property-context}
@@ -57,7 +57,7 @@ fn log_result(x: Int) -> Int
 }
 ```
 
-- **Capability:** *cog* は自身のアーキテクチャ上のケイパビリティサーフェスを固定（pin）する際、`requires` に `Capability.Read(ResourceTag.Logger)`（または正準カスタムタグ `Capability.Custom("logger")`）を宣言します。関数自体は新しいアーキテクチャ宣言を導入しません。
+- **Capability:** *cog* は自身のアーキテクチャ上のケイパビリティサーフェスを固定（pin）する際、`requires` に `Capability.Read(ResourceTag.Logger)`（または `@arch_module(...)` 内で `Capability.Custom("logger")` と綴られ、`core.architecture.types.Capability` の Verum バリアント `Capability.CustomCapability("logger")` に対応する正準カスタムケイパビリティ）を宣言します。関数自体は新しいアーキテクチャ宣言を導入しません。
 - **Property:** `{IO}` — 本体は `Logger` 経由で I/O を実行します。
 - **Context:** `using [Logger]` — ランタイムは `Logger` プロバイダを注入しなければなりません。
 
@@ -94,7 +94,7 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 }
 ```
 
-- **Capability:** cog は `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`（アウトバウンド gRPC 用）、`Capability.Read(ResourceTag.Logger)`、および `Capability.Custom("tracing")`（`core.architecture.capability_ontology` の正準ケイパビリティ存在論より）を固定します。
+- **Capability:** cog は `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`（アウトバウンド gRPC 用）、`Capability.Read(ResourceTag.Logger)`、および `@arch_module(...)` 内の `Capability.Custom("tracing")`（Verum の `Capability` 列挙型上の `Capability.CustomCapability("tracing")` として表現され、`core.architecture.capability_ontology` に登録されています）を固定します。
 - **Property:** `{Async, Fallible, IO}`。
 - **Context:** `using [FraudClient, Logger, Tracer]`。
 
@@ -287,7 +287,7 @@ public async fn score_user(uid: UserId) -> Result<FraudScore, Error>
 
 ### 「`using [Logger]` はすでにケイパビリティではないのか？」 {#isn-t-using-logger-already-a-capability}
 
-いいえ。`using [Logger]` は*実行時 DI バインディング*であり、呼び出し箇所で `provide` を通じて `Logger` プロバイダが供給されなければならないことを意味します。対応するアーキテクチャ上のケイパビリティは `Capability.Read(ResourceTag.Logger)`（または `Capability.Custom("logger")`）であり、これは `@arch_module(...)` 内のコンパイル時アーキテクチャ許可です。両者は異なる層に存在し、異なる問いに答えます。
+いいえ。`using [Logger]` は*実行時 DI バインディング*であり、呼び出し箇所で `provide` を通じて `Logger` プロバイダが供給されなければならないことを意味します。対応するアーキテクチャ上のケイパビリティは `Capability.Read(ResourceTag.Logger)`（または `@arch_module(...)` 上の表記 `Capability.Custom("logger")` であり、`core.architecture.types.Capability` では `Capability.CustomCapability("logger")` として表現されます）であり、これは `@arch_module(...)` 内のコンパイル時アーキテクチャ許可です。両者は異なる層に存在し、異なる問いに答えます。
 
 ### 「これは代数的エフェクトそのものではないのか？」 {#aren-t-algebraic-effects-exactly-this}
 

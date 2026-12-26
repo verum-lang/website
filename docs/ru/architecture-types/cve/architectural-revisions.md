@@ -5,7 +5,7 @@ description: "Хроника самоприменения §20.4 — как сп
 slug: "/ru/docs/architecture-types/cve/architectural-revisions"
 locale: "ru"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "96510ae4459d20de"
+canonicalSha256: "9c4751ecd15d0b2c"
 ---
 
 # CVE — хроника архитектурных ревизий {#cve-architectural-revisions-chronicle}
@@ -39,7 +39,7 @@ ShapeDeclarations {
 
 `Lifecycle`: `[T]` Теорема (собственный §1 хроники доказывает
 CVE-замкнутость артефакта хроники — см. §1 ниже). Объявление
-`self_reference` отлично от `None`, поскольку этот документ **является**
+`self_reference` отлично от `Maybe.None`, поскольку этот документ **является**
 неподвижной точкой оператора относительно самого себя.
 
 Архитектурный закон CVE-L4 без явного механизма пересмотра становится
@@ -96,9 +96,9 @@ CVE-замкнутость артефакта хроники — см. §1 ни�
   классифицированные как L2-уточнение, изменяют слой методологии, не
   затрагивая L4. На стороне Verum
   [реестр `AntiPatternCode`](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)
-  (`core/architecture/anti_patterns.vr::AntiPatternCode`)
+  (`core.architecture.anti_patterns.AntiPatternCode`)
   и [запись `ArchitecturalDefect`](#defect-record)
-  (`core/architecture/types.vr::ArchitecturalDefect`) делают процедуру
+  (`core.architecture.types.ArchitecturalDefect`) делают процедуру
   машинно-обрабатываемой.
 
 Это замыкает рекурсию архитектурного закона: его эволюция управляется им
@@ -548,7 +548,7 @@ L4-самоприменению как наблюдаемому действию
    `cog`-модуля демонстрирует паттерн self-X (`self_path` в
    `composes_with`, теги ресурсов `Read`/`Write` или теги
    `CustomCapability` в `exposes`/`requires`), тогда как
-   `declarations.self_reference` равно `None`.
+   `declarations.self_reference` равно `Maybe.None`.
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** — мост
    разрядки ядра в `core/architecture/anti_patterns.vr`.
 

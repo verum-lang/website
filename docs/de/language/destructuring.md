@@ -4,7 +4,7 @@ title: Destrukturierung
 description: "Tupel-, Array-, Record- und verschachtelte Destrukturierung in `let`, Zuweisungen und Parametern."
 locale: "de"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/de/docs/language/destructuring"
 ---
 
@@ -86,7 +86,10 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### Varianten {#variants}
 
-Die Destrukturierung von Varianten kombiniert Record- und Tupelformen:
+Die Destrukturierung von Varianten kombiniert Record- und Tupelformen. Da ein
+Summentyp mit mehreren Varianten **widerlegbar** (refutable) ist, wird ein
+einfaches `let` abgewiesen — verwenden Sie `let ... else`, `if let` oder
+`match`:
 
 ```verum
 type Event is
@@ -94,10 +97,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // Tupel-Variante
-let Event.Keypress { code, modifiers } = ev; // Record-Variante
-let Event.Tick = ev;                         // Unit-Variante
+let Event.Click(pos) = ev else { return; };  // widerlegbare Tupel-Variante
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+Ein einfaches `let` ist nur für einen unwiderlegbaren einvariantigen Typ zulässig.
 
 ## Destrukturierende Zuweisung {#destructuring-assignment}
 
@@ -113,11 +122,14 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // Zuweisung an Array-Positionen
 ```
 
-Record-destrukturierende Zuweisung:
+Die Record-destrukturierende Zuweisung weist bestehenden veränderlichen Variablen,
+die vom Muster benannt werden, neue Werte zu:
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // Feld timeout aktualisieren
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // weist der lokalen Variable `timeout` neu zu
+cfg.timeout = timeout;
 ```
 
 ### Zusammengesetzte Zuweisung mit Destrukturierung {#compound-assignment-with-destructuring}
@@ -137,7 +149,7 @@ let mut scores = [10, 20, 30];
 Wenn eine Destrukturierung fehlschlagen kann — ein widerlegbares Muster (refutable pattern) — verwenden Sie `let else`, um einen divergierenden Ausweichzweig zu erzwingen:
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -157,8 +169,8 @@ Temporäre Prüflinge in `let ... else` bleiben während des gesamten Musterabgl
 Mehrere widerlegbare Muster können in `if`/`while` mit `&&` verkettet werden:
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -170,7 +182,7 @@ Die Bindungen akkumulieren: `a` ist bei der Auswertung von `b`s Muster im Gülti
 `while let` funktioniert genauso:
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -197,19 +209,23 @@ for (i, item) in items.enumerate() {
 
 ## Destrukturierung in Funktionsparametern {#destructuring-in-function-parameters}
 
-Das Muster eines Parameters kann ein beliebiges Muster sein:
+Der Musterparameter einer Funktion kann jedes **unwiderlegbare** Muster sein
+(Tupel, Records, Arrays fester Größe):
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// Abgewiesen — eine Variante eines mehrvariantigen Summentyps ist widerlegbar:
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
-Muster in Parametern müssen **unwiderlegbar** (irrefutable) sein — sie müssen immer passen. Ein widerlegbares Muster (z. B. eine Variante) an einer Parameterposition ist ein Kompilierungsfehler. Verwenden Sie stattdessen `match` im Rumpf, wenn Sie eine widerlegbare Form benötigen.
+Muster in Parametern müssen **unwiderlegbar** (irrefutable) sein — sie müssen immer passen. Ein widerlegbares Muster (wie eine Variante eines mehrvariantigen Summentyps) an einer Parameterposition ist ein Kompilierungsfehler. Verwenden Sie stattdessen `match` im Rumpf, wenn Sie eine widerlegbare Form benötigen.
 
 ## Rest und Ignorieren {#rest-and-ignore}
 
@@ -243,13 +259,21 @@ Destrukturierung, Zuweisung und `let else` unterstützen allesamt verschachtelte
 
 ## Attribute an Mustern {#attributes-on-patterns}
 
-Einzelne Musterbindungen können Attribute tragen, etwa für Optimierungshinweise oder zur Dokumentation:
+Muster von Funktionsparametern können für Parameter zulässige Attribute wie
+`@unused`, `@noescape` oder `@no_alias` tragen:
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+Auf Funktionen oder Typen abzielende Attribute wie `@must_use` und `@cold` werden
+an der Funktions- oder Typdeklaration angebracht, nicht an einzelnen Parametern
+(`W0401`) oder `let`-Bindungen (`let`-Anweisungen erlauben keine Attribute zwischen
+`let` und dem Muster).
 
 ## Grammatik {#grammar}
 

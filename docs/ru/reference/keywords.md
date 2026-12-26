@@ -4,7 +4,7 @@ title: "Ключевые слова"
 description: "Полный трёхуровневый справочник зарезервированных, недопустимых для связывания и контекстных ключевых слов Verum."
 locale: "ru"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/ru/docs/reference/keywords"
 ---
 
@@ -205,7 +205,7 @@ let is_ready = true;        // допустимо
 | `ghost` | Префикс стираемой клаузы контракта только для доказательств в объявлениях `theorem` и `lemma`. |
 | `some` | Префикс экзистенциального типа (`some I: Iterator<Item = Int>`). |
 | `dyn` | Префикс динамического объектного типа протокола (`dyn Display`). |
-| `universe` | Параметр уровня универсума в обобщениях (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `universe` | Параметр уровня универсума в обобщениях (`fn retain_at<universe u>(value: Type(u)) -> Type(u)`). |
 | `Type` | Универсум типов (`Type`, `Type(0)`, `Type(u)`) и аннотация рода (`F: Type -> Type`). |
 | `Prop` | Универсум неразличимых по доказательствам утверждений (`Prop : Type(1)`). |
 | `Level` | Аннотация рода уровня универсума (`u: Level`). |

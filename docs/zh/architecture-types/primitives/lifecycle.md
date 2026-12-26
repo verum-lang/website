@@ -5,7 +5,7 @@ description: "Verum 如何编码每个架构制品的成熟度：映射到七个
 slug: "/zh/docs/architecture-types/primitives/lifecycle"
 locale: "zh"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "2662ccca7e4bbf1b"
+canonicalSha256: "366f970ee2fd999e"
 ---
 
 # Lifecycle——CVE 7 符号分类体系 {#lifecycle-cve-7-symbol-taxonomy}
@@ -101,7 +101,7 @@ Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3)
 
 **E 轴语义。** 根据 [CVE 三轴 §3.0](../cve/three-axes.md#three-senses)，`[T]` Theorem 要求 E 轴处于 **`StructuralReadiness`** 语义下。“当前正在生产环境运行”（`CurrentExecution`）与“过去曾经运行过”（`PostFactumChronicle`）是彼此不同的概念；将其与结构就绪性混淆属于语域冲突（register collision）。
 
-**强制力度。** **无论 `strict` 标志如何**，在没有完全闭合的 CVE 三元组的情况下声明 `Lifecycle.Theorem(...)` 都会在 `verum_kernel::arch_anti_pattern` 中以 `Error` 严重级别触发 [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010)（AT-2 闭包 `check_theorem_cve_required_v`）。由于 `CveIncomplete` 被归类为未履行义务（`AntiPatternCode::is_unmet_obligation()`），普通编译会将其呈现为携带 `ATS-V-AP-010` 的警告，以免证明债务在依赖方之间级联扩散；而 `verum arch check --strict` 与 `verum audit` 会将其视为失败错误（且 `strict: true` 在解析期即要求全部三个 CVE 字段）。这也是为什么标准库模块头默认采用 `Lifecycle.Definition`：仅定义接口表面而不声称定理的模块会如实表明这一点，并在齐备 CVE 闭包时一并升级为 `Theorem`。
+**强制力度。** **无论 `strict` 标志如何**，在没有完全闭合的 CVE 三元组的情况下声明 `Lifecycle.Theorem(...)` 都会在 `verum_kernel::arch_anti_pattern` 中以 `Error` 严重级别触发 [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010)（AT-2 闭包 `check_theorem_cve_required_v`）。由于 `CveIncomplete` 被归类为未履行义务（`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`），普通编译会将其呈现为携带 `ATS-V-AP-010` 的警告，以免证明债务在依赖方之间级联扩散；而 `verum arch check --strict` 与 `verum audit` 会将其视为失败错误（且 `strict: true` 在解析期即要求全部三个 CVE 字段）。这也是为什么标准库模块头默认采用 `Lifecycle.Definition`：仅定义接口表面而不声称定理的模块会如实表明这一点，并在齐备 CVE 闭包时一并升级为 `Theorem`。
 
 **成熟路径：** 无——`[T]` 是终态。若要*撤回*一个 `[T]`，请转换至 `Lifecycle.Retracted(reason, Maybe.Some(replacement))`。
 
@@ -271,7 +271,7 @@ module my_app.crypto.des_legacy;
 |--------|-------------|----------|
 | 引用方 cog 的秩严格高于被引用方 cog | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009)（`ATS-V-AP-009`） | 直接引用 |
 | 传递链（`depth ≥ 2`）到达较低秩 cog | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024)（`ATS-V-AP-024`） | 传递同级遍历 |
-| `Lifecycle.Theorem(...)` 缺少完整 CVE 闭包（或 `strict: true` 缺失 CVE 轴） | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010)（`ATS-V-AP-010`）/ `ArchParseError::MissingRequired` | 声明 / 架构检查 |
+| `Lifecycle.Theorem(...)` 缺少完整 CVE 闭包（或 `strict: true` 缺失 CVE 轴） | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010)（`ATS-V-AP-010`）/ `ArchParseError.MissingRequired` | 声明 / 架构检查 |
 | 活跃 cog 引用 `[✗]` `Retracted` cog | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033)（`ATS-V-AP-033`） | 直接引用 |
 | 不带 `@plan(...)` 的 `[H]` `Hypothesis` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)（`ATS-V-AP-034`） | 声明位置 |
 | `strict: true` 或成熟语料库中的 `[I]` `Interpretation` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)（`ATS-V-AP-035`） | 声明位置 |

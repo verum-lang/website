@@ -1,10 +1,10 @@
 ---
-sidebar_position: 5
+sidebar_position: 7
 title: "スクリプトモード"
 description: "ボイラープレート不要の単一ファイル Verum スクリプト。インライン評価、オンデマンド prelude、終了コード伝播、細粒度パーミッション、およびインタプリタ実行またはネイティブ AOT 実行をサポート。"
 locale: "ja"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "d6689888bea60206"
+canonicalSha256: "6018053a3d247233"
 slug: "/ja/docs/getting-started/script-mode"
 ---
 
@@ -34,7 +34,7 @@ Verum は `.vr` ソースが担う 2 つの**役割**を区別します。
 | **インタプリタ** | スクリプト | `verum file.vr [args…]` *または* `./file.vr` | バイト 0 の `#!` shebang |
 | **インタプリタ** | スクリプト | `verum run [--interp] file.vr [-- args…]` | `#!` または `// /// script` |
 | **AOT** | スクリプト | `verum run --aot file.vr [-- args…]` | `#!` または `// /// script` |
-| **単体バイナリ** | スクリプト | `verum build file.vr [-o bin]` | `#!` または `// /// script` |
+| **単体バイナリ** | スクリプト | `verum build file.vr` | `#!` または `// /// script` |
 | **インライン / Stdin** | スクリプト | `verum -e '<code_or_expr>'` / `verum -` | 暗黙のスクリプトモード |
 | **ウォッチ** | スクリプト | `verum watch file.vr [--aot] [--clear] [-- args…]` | 保存時に自動再実行 |
 
@@ -67,8 +67,10 @@ chmod +x hello.vr
 ./hello.vr                  # OS の shebang 実行
 verum hello.vr              # 直接起動（Tier 0、キャッシュ済み VBC）
 verum run --aot hello.vr    # ネイティブバイナリ（Tier 1、execve 対応キャッシュ済み AOT）
-verum build hello.vr -o hi  # 単体のネイティブ実行可能ファイル
+verum build hello.vr        # 単体のネイティブ実行可能ファイル
 ```
+
+（`verum build` の `-o <FILE>` は `--emit-obj` または `--emit-asm` による終端出力専用です。単体のネイティブ実行可能ファイルをビルドする場合は、`verum build` が表示するデフォルトの出力パスに書き込まれます。）
 
 コンパイル済みバイトコードは `~/.verum/script-cache/`（LZ4 圧縮・自動 LRU 退避付き）に、ネイティブバイナリは `~/.verum/script-aot-cache/` にキャッシュされます。両キャッシュとも、エントリソース、コンパイラ識別子、実行フラグ、パーミッションポリシー、言語機能フラグ、組み込み標準ライブラリのダイジェスト、さらに推移的なローカル依存ファイルすべてをハッシュに含めます。
 

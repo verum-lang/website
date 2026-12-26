@@ -5,7 +5,7 @@ description: "あらゆる Verum 成果物を分類する 7 グリフ分類法�
 slug: "/ja/docs/architecture-types/cve/seven-symbols"
 locale: "ja"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "c33a0aa24808efe7"
+canonicalSha256: "f41d7e15ddce4f2e"
 ---
 
 # CVE — 7 つの標準シンボル {#cve-seven-canonical-symbols}
@@ -57,7 +57,7 @@ CVE-E 軸は、「実行可能（executable）」という語の運用上異な�
 | **現在の実行（Current execution）** | 成果物が現在本番環境で稼働している | より強い条件 — L0 の成熟度を特徴づけるものであり、E 軸ではない |
 | **事後クロニクル（Post-factum chronicle）** | 過去の実行の蓄積された履歴 | §15 反脆弱性クロニクルの材料であり、E 軸ではない |
 
-Verum 側の `ExecutabilitySense` 列挙型（`core/architecture/types.vr::ExecutabilitySense`）はこの 3 つすべてを公開しています。健全性ピン `executability_sense_canonical_unique`（`core/architecture/types.vr`）は、そのうちの厳密に 1 つ（`StructuralReadiness`）が CVE-E をアンカーすることを強制します。これらの意味を混同することはレジスタ衝突であり、静かな監査クロニクル欠陥（監査では「実行可能」と読めるが成果物がデプロイ不可能である、あるいはその逆）を生み出します。
+Verum 側の `ExecutabilitySense` 列挙型（`core.architecture.types.ExecutabilitySense`）はこの 3 つすべてを公開しています。健全性ピン `executability_sense_canonical_unique`（`core/architecture/types.vr`）は、そのうちの厳密に 1 つ（`StructuralReadiness`）が CVE-E をアンカーすることを強制します。これらの意味を混同することはレジスタ衝突であり、静かな監査クロニクル欠陥（監査では「実行可能」と読めるが成果物がデプロイ不可能である、あるいはその逆）を生み出します。
 
 7 シンボル分類法は、**構造的準備完了の意味**で E を扱います。すなわち、`[T]` Theorem は、成果物が単に「今日動いている」あるいは「昨日動いた」のではなく、デプロイ可能であることを要求します。
 
@@ -114,7 +114,7 @@ module my_app.crypto.aead;
 
 public fn encrypt(key: Key32, nonce: Nonce, plaintext: &Bytes)
     -> Bytes
-    where ensures (decrypt(key, nonce, result) == Some(plaintext))
+    where ensures (decrypt(key, nonce, result) == Maybe.Some(plaintext))
 { … }
 ```
 
@@ -160,7 +160,7 @@ public type DatabaseUrl is Text { self.starts_with("postgres://") };
 module my_app.fs.canonical;
 
 public fn canonicalise(path: &Text) -> Result<Text, Error>
-    where ensures (result is Ok(c) => is_absolute(c) && no_dotdot(c))
+    where ensures (result is Result.Ok(c) => is_absolute(c) && no_dotdot(c))
 { … }
 ```
 
@@ -246,17 +246,17 @@ module my_app.experimental.zk_proof;
 |---|---|
 | ソースコード（Verum） | `Lifecycle.Theorem("v1.0")` |
 | 診断メッセージ | `[T]` |
-| カーネル `Lifecycle::meta()` | `tag = "theorem"`、`cve_glyph = "T"`、`rank = 6` |
+| カーネル `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`、`cve_glyph = "T"`、`rank = 6` |
 | 監査コーパス JSON（`--arch-corpus`） | `"lifecycle_tag": "theorem"` |
 | LSP ホバー | `[T] theorem · since v1.0` |
-| Coq エクスポート | `Theorem … : … . Proof. … Qed.` |
-| Lean エクスポート | `theorem …` |
+
+`verum export` は `typed-ir` と `owl2-fs` のみをサポートしており、外部証明支援系への定理エクスポート（`coq`、`lean`、`agda`、`dedukti`、`metamath`）は終了コード `106` でフェイルクローズで拒否されます（抽象カーネル規則スキーマカタログのみが `verum audit --kernel-soundness` によって別途出力されます）。
 
 これらの表現はバージョン間で安定しています。標準グリフトークンは `"T"`、`"D"`、`"C"`、`"P"`、`"H"`、`"I"`、`"✗"`（Unicode ballot X、U+2717）であり、さらにレガシーの `Obsolete` には `"O"`、レガシーの `Plan` には `"Plan"` が使われます。
 
 ## 6. cog の CVE グリフへのプログラム的アクセス {#6-programmatic-access-to-a-cog-s-cve-glyph}
 
-**Rust カーネル側**では、`verum_kernel::arch::Lifecycle` が `.cve_glyph() -> &'static str`、`.tag() -> &'static str`、および `.rank() -> u8` を公開しています（いずれも `Lifecycle::meta()` に対する薄い射影です）。
+**Rust カーネル側**では、`verum_kernel::arch::Lifecycle` が `.cve_glyph() -> &'static str`、`.tag() -> &'static str`、および `.rank() -> u8` を公開しています（いずれも `verum_kernel::arch::Lifecycle::meta()` に対する薄い射影です）。
 
 **Verum 標準ライブラリ側**では、`core.architecture.types` が `ModuleShape.lifecycle` に対する対応する純粋データ関数 `lifecycle_cve_glyph`、`lifecycle_tag`、および `lifecycle_rank` を公開しています。
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "constant_time tiene cobertura parcial en intérprete y nativo en core-tests/security/util/constant_time; zeroize sigue sin verificarse en core-tests/security/util/zeroize (con preservación de memset volátil fijada a nivel de generación de código)."
 locale: "es"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "c99480fe7cb30cf5"
+canonicalSha256: "e0a709fbb5c2b4ad"
 slug: "/es/docs/stdlib/subtle"
 ---
 
@@ -19,9 +19,10 @@ El código ordinario se especifica por el valor que calcula. Las primitivas en
 — razón por la cual las reescrituras ingenuas pasan las pruebas unitarias mientras
 filtran secretos en producción.
 
-- `core.subtle.constant_time` — igualdad de slices de bytes y comparación
-  de tres vías estructuradas con enmascaramiento de bits sin ramificaciones en
-  lugar del operador `==` con cortocircuito.
+- `core.subtle.constant_time` — igualdad de slices de bytes, igualdad de
+  `Text` UTF-8 y comparación de tres vías de slices de bytes estructuradas
+  con enmascaramiento de bits sin ramificaciones en lugar del operador `==`
+  con cortocircuito.
 - `core.subtle.zeroize` — borrados volátiles de memoria (`secure_zero`,
   `secure_zero_text`, `secure_zero_bytes`) que sobreviven a la eliminación de
   escrituras muertas (*dead-store elimination*) en todos los niveles de optimización.
@@ -33,6 +34,7 @@ elección entre un CSPRNG (`core.random.secure`) y un generador reproducible
 | Necesidad | Alternativa ingenua que falla | Use en su lugar |
 |---|---|---|
 | Comparar una etiqueta secreta o clave frente a bytes no confiables | `==` (sale en el primer byte distinto) | [`constant_time_eq`](#constant-time-equality) |
+| Comparar cadenas UTF-8 secretas (resúmenes hex, tokens portadores, MACs base64) | `==` en `Text` (hace cortocircuito en el primer byte distinto) | [`constant_time_eq_text`](#constant-time-equality) |
 | Comparar enteros grandes o arreglos de bytes secretos de longitud fija | Bucle lexicográfico `<` / `==` | [`constant_time_compare`](#constant-time-equality) |
 | Borrar bytes secretos o `Text` antes de destruirlos | Asignación simple o `memset` no volátil (eliminado por DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
@@ -55,6 +57,10 @@ búsquedas en memoria indexadas por secretos a nivel de código fuente Verum:
 - `constant_time_eq(a, b)` comprueba primero las longitudes públicas, luego itera
   sobre cada byte acumulando `diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32))`
   y comprueba `diff == 0` una vez tras el bucle.
+- `constant_time_eq_text(a, b)` delega directamente en
+  `constant_time_eq(a.as_bytes(), b.as_bytes())` sobre los slices de bytes UTF-8
+  subyacentes para que las comparaciones de cadenas secretas compartan el
+  mismo acumulador sin ramificaciones.
 - `constant_time_compare(a, b)` itera sobre cada byte de slices de igual longitud
   y usa la máscara de cero sin ramificaciones
   `let nonzero_mask = (diff | (0 - diff)) >> 63; let zero_mask = !nonzero_mask; diff = diff | (d & zero_mask);`
@@ -66,11 +72,15 @@ búsquedas en memoria indexadas por secretos a nivel de código fuente Verum:
 ```verum
 mount core.subtle.constant_time.{
     constant_time_eq,
+    constant_time_eq_text,
     constant_time_compare,
 };
 
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
+
+@verify(constant_time)
+public fn constant_time_eq_text(a: &Text, b: &Text) -> Bool;
 
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
@@ -79,10 +89,11 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | Función | Retorno | Comportamiento con longitudes desiguales |
 |---|---|---|
 | `constant_time_eq(a: &[Byte], b: &[Byte])` | `Bool` | Devuelve `false` de inmediato; la longitud se trata como pública |
+| `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Devuelve `false` de inmediato; la longitud en bytes UTF-8 se trata como pública |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Compara las longitudes de inmediato (`-1` si `a.len() < b.len()`, `1` en caso contrario) |
 
 :::warning{title="Frontera actual de generación de código para `@verify(constant_time)`"}
-Ambas funciones llevan `@verify(constant_time)` en el código fuente para documentar
+Las tres funciones llevan `@verify(constant_time)` en el código fuente para documentar
 la intención y emplean algoritmos de máscaras de bits en Verum puro que evitan
 ramificaciones dependientes de secretos a nivel de fuente. **La verificación automática
 del compilador/generación de código del descenso en máquina en tiempo constante aún no se
@@ -95,9 +106,11 @@ generado para su plataforma y nivel de optimización.
 
 ### Cuándo usarlo {#when-to-use}
 
-Use siempre `constant_time_eq` en lugar de `==` al comparar:
+Use siempre `constant_time_eq` (para slices de bytes) o `constant_time_eq_text`
+(para valores `Text` UTF-8) en lugar de `==` al comparar:
 
-- Etiquetas de autenticación HMAC, Poly1305 o BLAKE3 con clave.
+- Etiquetas de autenticación HMAC, Poly1305 o BLAKE3 con clave (bytes sin
+  procesar, hex o base64).
 - Hashes de contraseñas, tokens portadores, claves de API e identificadores de sesión.
 - Huellas de certificados y componentes de bytes de firmas.
 
@@ -108,11 +121,15 @@ común antes de comparar.
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
-mount core.subtle.constant_time.{constant_time_eq};
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
 
 fn verify_tag(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
     constant_time_eq(&expected, tag)
+}
+
+fn verify_bearer_token(expected: &Text, provided: &Text) -> Bool {
+    constant_time_eq_text(expected, provided)
 }
 ```
 
@@ -185,7 +202,7 @@ fn use_ephemeral_secret() {
 | Archivo | Rol |
 |---|---|
 | `core/subtle/mod.vr` | Módulo paraguas que exporta `constant_time` y `zeroize` |
-| `core/subtle/constant_time.vr` | `constant_time_eq` y `constant_time_compare` |
+| `core/subtle/constant_time.vr` | `constant_time_eq`, `constant_time_eq_text` y `constant_time_compare` |
 | `core/subtle/zeroize.vr` | `secure_zero`, `secure_zero_text` y `secure_zero_bytes` |
 
 ## Véase también {#see-also}

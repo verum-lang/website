@@ -4,7 +4,7 @@ title: Modelo de compilación
 description: "Cómo planifica el compilador de Verum la metaprogramación: arquitectura multipasada, entorno aislado meta, garantías de determinismo y límites de recursos."
 locale: "es"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/es/docs/language/meta/compilation-model"
 ---
 
@@ -47,18 +47,34 @@ declaraciones.
 
 ### Pasada 2 — Expansión de macros {#pass-2-expand-macros}
 
-Usando los registros de la Pasada 1, la fase de expansión de macros expande las
-construcciones en tiempo de compilación:
+Usando los registros de la Pasada 1, `MacroExpansionPhase`
+(`crates/verum_compiler/src/phases/macro_expansion.rs`, conectada en
+`verum_compiler::api::compile_with_config`) expande las construcciones en
+tiempo de compilación:
 
 1. Las derivaciones de código fuente integradas (`Clone`, `PartialEq`, `Eq`,
    `Hash`, `TypedRow`, `MysqlTypedRow`, además de `Ord` y `Default` de proyecto)
    generan bloques `implement` ordinarios.
-2. Los literales etiquetados se analizan y validan mediante `LiteralRegistry`.
+2. Los literales etiquetados (`LiteralKind::Tagged`) se analizan y validan
+   mediante `LiteralRegistry`.
 3. `MetaLinter` analiza las funciones meta en busca de patrones inseguros
    (`@safe`/`@unsafe`).
 4. Los empalmes de citado se expanden bajo el sistema de higiene, seguidos de
    una comprobación de higiene posterior al empalme para detectar capturas
    accidentales.
+
+:::note{title="Canalización CLI predeterminada frente a `MacroExpansionPhase`"}
+
+La canalización predeterminada de la CLI `CompilationPipeline` (`verum check`,
+`verum run`, `verum build`) no invoca `LiteralRegistry::parse_literal` sobre los
+literales etiquetados: `verum_fast_parser` comprueba la estructura básica de
+`json#` y `sh#`, `verum_types` asigna tipos nominales de etiqueta y `verum_vbc`
+reduce `sh#` directamente a `ShellCommand.new(...)`. Consulta
+**[Literales etiquetados](/es/docs/language/tagged-literals)** y
+**[Manejadores de literales](./literal-handlers)** para conocer la frontera
+exacta de la canalización.
+
+:::
 
 ### Pasada 3 — Análisis semántico {#pass-3-semantic-analysis}
 

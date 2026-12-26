@@ -1,10 +1,10 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: 上手第一小时
 description: "打开 Studio 工作区，运行程序与脚本，并验证一个有界函数契约。"
 locale: "zh"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1186caea19151155"
+canonicalSha256: "9c039ec0d42d5b4d"
 slug: "/zh/docs/getting-started/first-hour"
 ---
 
@@ -40,7 +40,7 @@ fn main() {
 }
 ```
 
-先选择 **Check module**，再选择 **Run**。程序将输出 `49`。当编辑器处于聚焦状态时，Command/Ctrl + Shift + Enter 用于检查模块，Command/Ctrl + Enter 用于运行模块。这两个操作都会使用当前提交的编辑器缓冲区内容，因此未保存的编辑也会产生对应的结果。使用 Command/Ctrl + S 可将源码保存到磁盘。
+先选择 **Check source**（**Check** 按钮），再选择 **Run source**（**Run**）。程序将输出 `49`。当编辑器处于聚焦状态时，Command/Ctrl + Shift + Enter 会运行 **Check source**，Command/Ctrl + Enter 会运行 **Run source**。这两个操作都会使用当前提交的编辑器缓冲区内容，因此未保存的编辑也会产生对应的结果。使用 Command/Ctrl + S 可将源码保存到磁盘。
 
 对应的终端命令则使用已保存的文件：
 
@@ -61,7 +61,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-选择 **Run** 后将输出 `42`。shebang 行会触发脚本解析模式，从而允许在没有 `fn main()` 的情况下编写顶层语句。也可以直接运行这个已保存的脚本：
+选择 **Run source**（**Run**）后将输出 `42`。shebang 行会触发脚本解析模式，从而允许在没有 `fn main()` 的情况下编写顶层语句。也可以直接运行这个已保存的脚本：
 
 ```bash
 verum experiment.vr
@@ -93,7 +93,9 @@ fn main() {
 verum verify increment.vr --function increment --timeout 15
 ```
 
-报告应包含 **1 proved, 0 failed, 0 timeout, 0 skipped**。这是在验证器模型下，针对所选函数及其声明契约的形式化验证引擎结果。它并不构成对整个应用程序、编译器或所有运行时行为的证明。超时或被跳过的验证义务不视为证明成功。
+摘要行会分别报告各个结果类别——对于该文件，输出为：
+`Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`
+（其中 `1 without obligations` 即 `main`）。请确认 `proved` 为 `1`，且 `failed`、`timeout` 与 `skipped` 均为 `0`。这是在验证器模型下，针对所选函数及其声明契约的形式化验证引擎结果。它并不构成对整个应用程序、编译器或所有运行时行为的证明。超时或被跳过的验证义务不视为证明成功。
 
 将 `value + 1` 替换为 `value - 1`，然后再次运行同一验证命令。此时后置条件会失败，报告将给出反例，且命令以失败状态退出。在继续之前，请恢复原来的实现。
 

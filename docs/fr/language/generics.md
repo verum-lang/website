@@ -4,7 +4,7 @@ title: Génériques
 description: Paramètres de type, bornes, HKT, types existentiels, annotations de sorte, polymorphisme de contexte, polymorphisme d’univers.
 locale: "fr"
 canonicalId: "language/generics"
-canonicalSha256: "77ff4bb03b0e050f"
+canonicalSha256: "7281d6767fd877ba"
 slug: "/fr/docs/language/generics"
 ---
 
@@ -116,15 +116,15 @@ Les implémentations peuvent elles-mêmes être génériques sur des bornes :
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -187,20 +187,20 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 ```
 
 Quatre formes de clauses s’empilent sur une fonction — deux sous `where`
-(bornes / méta) et deux en mots-clés nus sur leurs propres lignes de
-signature (clauses de contrat) :
+(bornes / méta) et deux clauses de contrat (mots-clés nus, plus
+`where ensures` pour les postconditions) :
 
 - `where T: Bound` — contraintes génériques (après le mot-clé `where`).
 - `where meta <expr>` — prédicats à la compilation sur les génériques.
-- `requires <expr>` — précondition à l’exécution. Nue, sur sa propre ligne
-  de signature ; répétez le mot-clé pour plusieurs préconditions (pas de
-  séparation par virgule).
-- `ensures <expr>` — postcondition à l’exécution. Nue ; un mot-clé par clause
-  (pas de séparation par virgule).
+- `requires <expr>` — clause de précondition. Nue, sur sa propre ligne de
+  signature ; plusieurs prédicats peuvent être séparés par des virgules
+  (`requires a, b`) ou écrits en répétant le mot-clé `requires`.
+- `ensures <expr>` — clause de postcondition. Nue (`ensures p, q` ou clauses
+  `ensures` répétées), ou écrite avec `where ensures <expr>` (éléments
+  `ensures` séparés par des virgules).
 
-Les formes `where requires` / `where ensures` qui combinent un préfixe `where`
-avec le mot-clé de contrat ne **s’analysent pas** aujourd’hui — utilisez les
-formes nues.
+`where requires` ne **s’analyse pas** — écrivez toujours les préconditions
+avec le mot-clé nu `requires`.
 
 Voir [langage/fonctions](/fr/docs/language/functions#contracts) et
 [vérification → contrats](/fr/docs/verification/contracts) pour la grammaire
@@ -393,8 +393,9 @@ ne connaît pas le type concret. Trois concepts liés mais distincts :
 - Une borne générique simple, `<T: P>` (en position de paramètre) — l’appelant
   choisit le type concret ; la fonction est monomorphisée par type, comme
   dans [Distribution statique vs dynamique](/fr/docs/language/protocols#static-vs-dynamic-dispatch).
-  Verum n’a pas de sucre syntaxique de type `impl Trait` en position d’argument
-  pour cela.
+  Les paramètres explicites `<T: P>` constituent le style idiomatique, tandis
+  que la grammaire accepte aussi les types de protocole statiques écrits
+  `implement P` (ou l’alias contextuel `impl P`).
 - `dyn T` — polymorphisme à l’exécution via vtable ; moins efficace mais les
   collections hétérogènes fonctionnent.
 
@@ -411,9 +412,9 @@ Voir [langage/types](/fr/docs/language/types#existential-opaque-types).
 Calculez des types à partir de types à la compilation :
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 Le côté droit est une expression de type utilisant les paramètres ; il n’y a

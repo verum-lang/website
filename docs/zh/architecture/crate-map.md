@@ -4,13 +4,13 @@ title: Crate 地图
 description: "Verum 文档：Crate 地图。"
 locale: "zh"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "0943567185e683e6"
+canonicalSha256: "7711ae75592d62ee"
 slug: "/zh/docs/architecture/crate-map"
 ---
 
 # Crate 地图 {#crate-map}
 
-Verum 编译器工作区中的每一个 crate——根 `Cargo.toml` 中声明的全部 42 个成员——及其职责与代表性入口点。该工作区是位于仓库根目录的单个 Cargo 工作区；下文的 `Layer 0 → Layer 4` 划分反映的是构建依赖顺序，而非目录布局。
+Verum 编译器工作区中的每一个 crate——根 `Cargo.toml` 中声明的全部 43 个成员——及其职责与代表性入口点。该工作区是位于仓库根目录的单个 Cargo 工作区；下文的 `Layer 0 → Layer 4` 划分反映的是构建依赖顺序，而非目录布局。
 
 ## Layer 0 — 基础层 {#layer-0-foundation}
 
@@ -45,7 +45,7 @@ Verum 编译器工作区中的每一个 crate——根 `Cargo.toml` 中声明的
 | `verum_smt`          | 按能力路由的 SMT 层：基于可插拔求解器适配器 trait 的组合执行器（portfolio executor）、证书存储、证明回放桥接、精化 / 依赖 / 穷尽性后端、立方体策略（tactics）、分离内核桥接。后端接口与求解器无关；具体适配器位于 feature flag 之后。 | `capability_router.rs`, `portfolio_executor.rs`, `solver_adapters.rs`, `solver_capability.rs`, `proof_search.rs`, `cubical_tactic.rs`, `cert_store.rs`, `refinement_backend.rs`, `dependent_backend.rs`, `exhaustiveness_backend.rs`, `separation_kernel_bridge.rs` |
 | `verum_verification` | 霍尔逻辑、VCGen（验证条件生成）、渐进式验证级别、策略求值、依赖验证器、证书回放以及内核复检入口点。 | `hoare_logic.rs`, `vcgen.rs`, `level.rs`, `proof_validator.rs`, `tactic_evaluation.rs`, `dependent_verification.rs`, `cert_replay.rs`, `kernel_recheck.rs`, `passes/` |
 | `verum_proof`        | 可移植的 `#![forbid(unsafe_code)]` 原生证明项检查器，对编译器与 SMT 求解器零依赖。拥有 `verum-native/1`（及 `verum-native-funext/1`）双路替换（`proof_checker.rs`）+ NbE（`proof_checker_nbe.rs`）证书检查器、有界回放准入与工作进程隔离、Lean 导出以及独立的 `verum-proof` 二进制文件。 | `proof_checker.rs`, `proof_checker_nbe.rs`, `admission.rs`, `derivation.rs`, `limits.rs`, `process.rs`, `lean_export.rs`, `main.rs` |
-| `verum_kernel`       | **LCF 风格的可信证明内核核心。** 重新导出 `verum_proof` 的双路替换 + NbE 检查器（`proof_checker.rs`、`proof_checker_nbe.rs`），并提供元宇宙提升检查器、证明树、公理注册表、规范规则组（canonical-rule battery）、差分内核注册表、内建函数分发、ATS-V 架构类型检查、分离逻辑以及面向 Lean / Coq / Isabelle / Agda 的可靠性导出器。审计预算：单名审阅者在单个会话内完成。 | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
+| `verum_kernel`       | **LCF 风格的可信证明内核核心。** 重新导出 `verum_proof` 的双路替换 + NbE 检查器（`proof_checker.rs`、`proof_checker_nbe.rs`），并提供元宇宙提升检查器、证明树、公理注册表、规范规则组（canonical-rule battery）、差分内核注册表、内建函数分发、ATS-V 架构类型检查、分离逻辑，以及可靠性模式导出器，用于为 Lean、Coq、Isabelle（结构片段）和 Agda（清单）导出抽象的 38 条内核可靠性模式目录——这不同于 `verum export`，后者会以失败关闭（fail-closed）策略拒绝外部证明助手定理导出并返回退出码 `106`。审计预算：单名审阅者在单个会话内完成。 | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
 | `verum_source_proof` | 进程外源码证明验证与作用域繁饰（elaboration）（`verum-source-replay` 二进制文件）。将精确的 Verum 源码通过 `verum_fast_parser` 繁饰为可移植的 `verum_proof` 原生判定，并在资源受限的宿主工作进程内运行不可信回放。 | `lib.rs`, `main.rs`, `profile.rs`, `scoped.rs`, `finite.rs` |
 | `verum_core`         | 类型化管线 IR——`verum_ast` 与 `verum_kernel` 之间的稳定契约，提取出来以使各验证阶段共享同一套 IR，而无需从原始 AST 节点重新推导事实。 | `expr.rs`, `ty.rs`, `module.rs`, `obligation.rs` |
 | `verum_diagnostics`  | 错误格式化、源码跨度（span）、标签、代码帧以及富文本诊断渲染器。 | `diagnostic.rs`, `renderer.rs`, `rich_renderer.rs` |
@@ -64,7 +64,7 @@ Verum 编译器工作区中的每一个 crate——根 `Cargo.toml` 中声明的
 |-------|---------|-----------|
 | `verum_compiler`    | 编译管线编排：阶段、derive、卫生性、归档上下文加载器、内嵌标准库自举、`VRMETA2` 元数据边车加载、内容寻址存储、增量编译器、单模块路径、分阶段管线、lint 引擎、语义查询、目标规格、链接器配置、配置文件系统。 | `pipeline.rs`, `pipeline/`, `phases/`, `derives/`, `hygiene/`, `passes/`, `archive_ctx_loader.rs`, `archive_metadata.rs`, `embedded_stdlib.rs`, `embedded_stdlib_metadata.rs`, `core_source.rs`, `core_compiler.rs`, `core_cache.rs`, `precompile.rs`, `incremental_compiler.rs`, `staged_pipeline.rs`, `linker_config.rs`, `lint.rs`, `quote.rs` |
 | `verum_stdlib_precompiler` | 生成 `target/precompiled-stdlib/runtime.vbca` 及其 `VRMETA2` 元数据伴随文件的独立二进制程序。当缓存归档的 BLAKE3 校验和过期时由 `verum_compiler/build.rs` 调用。独立于 `verum_cli` 之外，以避免 CLI 需要内嵌归档才能构建的“鸡生蛋、蛋生鸡”循环。 | `main.rs` |
-| `verum_lsp`         | 语言服务器协议实现（LSP 3.17）：补全、诊断、悬停提示、代码操作、语义标记、精化验证、穷尽性提示、CBGR 提示、内联值、类型层次结构、工作区索引、脚本模式解析。 | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `script/` |
+| `verum_lsp`         | 语言服务器协议实现（LSP 3.17）：补全、诊断、悬停提示、代码操作、语义标记、精化验证、穷尽性提示、CBGR 提示、内联值、类型层次结构、工作区索引、脚本模式解析。 | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | 调试适配器协议（DAP）服务器。 | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Verum Studio 宿主、项目分析、受审查的 Agent 操作、进程外源码证明集成以及浏览器工作区 UI。 | `src/`, `ui/` |
 | `verum_cli`         | 命令行前端（二进制程序 `verum`）。容纳所有子命令：`build`、`run`、`test`、`check`、`lint`、`fmt`、`lsp`、`dap`、`studio`、`repl`、`bench`、`audit`、`audit_gate`、`cache`、`cog_*`、`cubical`、`doc`、`doctor`、`explain`、`export`、`extract`、`fuzz`、`import`、`init`、`lex_mask`、`lint_*`、`llm_tactic`、`owl2`、`proof_*`、`property`、`publish`、`search`、`smt_check` 等。 | `main.rs`, `commands/` |
@@ -97,7 +97,7 @@ Verum 编译器工作区中的每一个 crate——根 `Cargo.toml` 中声明的
 | `verum_mlir_macro`    | 用于 `verum_mlir` 的过程宏。 |
 | `verum_tblgen`        | 面向 TableGen 的安全 Rust 绑定。 |
 
-底层验证引擎绑定是 `verum_smt` 的内部实现；公开的验证层与求解器无关，不会将语言语义绑定到任何外部求解器厂商。
+另外两个工作区成员（`crates/cvc5-sys` 与 `crates/z3-src`，连同上表列出的 41 个 crate 使工作区成员总数达到 43 个）提供专供 `verum_smt` 使用的内部 SMT 求解器绑定。公开的验证层依然与求解器无关，不会将语言语义绑定到任何外部求解器厂商。
 
 ## 构建顺序 {#build-order}
 
@@ -124,6 +124,6 @@ Verum 编译器工作区中的每一个 crate——根 `Cargo.toml` 中声明的
 
 - **[架构概览](/zh/docs/architecture/overview)** —— 各个 crate 如何组合成五层管线。
 - **[编译管线](/zh/docs/architecture/compilation-pipeline)** —— 按执行顺序排列的各个阶段。
-- **[可信内核](/zh/docs/architecture/trusted-kernel)** —— TCB 中包含与不包含的内容，以及 `verum_proof` 与 `verum_kernel` 如何在支持 Lean / Coq / Isabelle / Agda 复检的同时保持检查核心精简。
+- **[可信内核](/zh/docs/architecture/trusted-kernel)** —— TCB 中包含与不包含的内容，以及 `verum_proof` 与 `verum_kernel` 如何在为 Lean、Coq、Isabelle（结构片段）和 Agda（清单）导出抽象 38 条内核可靠性模式目录的同时保持检查核心精简（不同于会以退出码 `106` 拒绝外部证明助手定理导出的 `verum export`）。
 - **[CBGR 内部原理](/zh/docs/architecture/cbgr-internals)** —— `verum_cbgr` 内部的分析套件。
 - **[VBC 字节码](/zh/docs/architecture/vbc-bytecode)** —— `verum_vbc` 核心处的格式与解释器。

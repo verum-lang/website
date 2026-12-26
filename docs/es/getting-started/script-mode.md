@@ -1,10 +1,10 @@
 ---
-sidebar_position: 5
+sidebar_position: 7
 title: Modo script
 description: Scripts Verum de un solo archivo sin código repetitivo, con evaluación en línea, preludio bajo demanda, propagación de códigos de salida, permisos granulares y ejecución interpretada o nativa AOT.
 locale: "es"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "d6689888bea60206"
+canonicalSha256: "6018053a3d247233"
 slug: "/es/docs/getting-started/script-mode"
 ---
 
@@ -45,7 +45,7 @@ binario nativo compilado (Tier 1 AOT):
 | **Intérprete** | Script | `verum file.vr [args…]` *o* `./file.vr` | `#!` en el byte 0 |
 | **Intérprete** | Script | `verum run [--interp] file.vr [-- args…]` | `#!` o `// /// script` |
 | **AOT** | Script | `verum run --aot file.vr [-- args…]` | `#!` o `// /// script` |
-| **Binario independiente** | Script | `verum build file.vr [-o bin]` | `#!` o `// /// script` |
+| **Binario independiente** | Script | `verum build file.vr` | `#!` o `// /// script` |
 | **En línea / Stdin** | Script | `verum -e '<code_or_expr>'` / `verum -` | Modo script implícito |
 | **Observación** | Script | `verum watch file.vr [--aot] [--clear] [-- args…]` | Re-ejecuta al guardar |
 
@@ -79,8 +79,12 @@ chmod +x hello.vr
 ./hello.vr                  # ejecución shebang del SO
 verum hello.vr              # invocación directa (Tier 0, caché VBC)
 verum run --aot hello.vr    # binario nativo (Tier 1, caché AOT con execve)
-verum build hello.vr -o hi  # ejecutable nativo independiente
+verum build hello.vr        # ejecutable nativo independiente
 ```
+
+(`-o <FILE>` en `verum build` está reservado para emisiones terminales con
+`--emit-obj` o `--emit-asm`; compilar un ejecutable nativo independiente
+escribe en la ruta de salida predeterminada impresa por `verum build`.)
 
 El bytecode compilado se almacena en `~/.verum/script-cache/` (comprimido con
 LZ4 y política LRU automática) y los binarios nativos en

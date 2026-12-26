@@ -5,7 +5,7 @@ description: "Zehn explizite Angriffsvektoren gegen das Architektur-Typsystem AT
 slug: "/de/docs/architecture-types/red-team"
 locale: "de"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # Adversariale Bedrohungsmodellierung – geschlossene Angriffsvektoren {#adversarial-threat-modelling-closed-attack-vectors}
@@ -37,10 +37,10 @@ module evil.cog;
 
 In `core.architecture.types` verwenden benutzerdefinierte Capabilities
 `Capability.CustomCapability(Text)`, auf Kernel-Seite gespiegelt als
-`Capability::Custom { tag, schema }` mit einem `CapabilitySchema`-Record
+`verum_kernel::arch::Capability::Custom { tag, schema }` mit einem `CapabilitySchema`-Record
 (`description`, `transfers_privilege`, `subsumed_by`). Zur Parse-Zeit
 parst `@arch_module(...)` `Capability.Custom("admin")` (sowie jeden nicht
-erkannten Capability-Ausdruck) in `Capability::Custom` mit konservativen
+erkannten Capability-Ausdruck) in `verum_kernel::arch::Capability::Custom` mit konservativen
 Schema-Standardwerten (`transfers_privilege: false`).
 
 **Warum dies ohne Abschluss funktionieren würde.** Der Kernel-Parser füllt
@@ -376,9 +376,9 @@ eingebauten CHL-Varianten (`ZfcTwoInacc`, `Cic`, `Mltt`, `Hott`,
 `Cubical`, `Eff`) liegt – also `Foundation.CustomFoundation(...)` –, wenn
 `declarations.anchoring` gleich `Maybe.None` ist (`Severity.Error` bei
 `strict: true`, `Severity.Warning` bei `strict: false`). Beachten Sie,
-dass `arch_parse::parse_foundation` auf `@arch_module(...)` derzeit nur
+dass `verum_kernel::arch_parse::parse_foundation` auf `@arch_module(...)` derzeit nur
 die sechs eingebauten CHL-Varianten parst; `AP-039` erzwingt die Grenze,
-wann immer ein `Foundation::Custom`-Shape in die Kernel-Anti-Pattern-Prüfung
+wann immer ein `verum_kernel::arch::Foundation::Custom`-Shape in die Kernel-Anti-Pattern-Prüfung
 eintritt.
 
 ## Wie neue Vektoren aufgenommen werden {#how-new-vectors-get-added}

@@ -5,7 +5,7 @@ description: "MTAC バンド: 時相的不整合、反事実的脆弱性、随�
 slug: "/ja/docs/architecture-types/anti-patterns/mtac"
 locale: "ja"
 canonicalId: "architecture-types/anti-patterns/mtac"
-canonicalSha256: "3b2324d7d1768f48"
+canonicalSha256: "fd3e684d0a69595b"
 ---
 
 # 様相・時相アンチパターン（AP-027 .. AP-032） {#modal-temporal-anti-patterns-ap-027-ap-032}
@@ -101,7 +101,7 @@ DiagnosticContext.declared_evolutions.
 **述語.** `forall (observer, equivalent) ∈
 DiagnosticContext.yoneda_observer_diff. equivalent == true`、および（AT-3 閉包チェック `check_yoneda_canonical_roster_complete_v` の下で）`yoneda_verdicts_claimed` において `equivalent: true` と主張されるすべての判定は、5 つの正準的な観測者（`EndUser`、`PeerCog`、`Stakeholder`、`Auditor`、`Adversary`）すべてを網羅していなければなりません。
 
-**重要な理由.** アーキテクチャ上の米田原理（Yoneda principle）により、2 つのアーキテクチャが米田同値であるのは、すべての正準的観測者の射影が一致する場合に限られます（[`core.architecture.yoneda`](../../verification/proofs) を参照）。いずれかの観測者の射影を変化させたり、正準的観測者をチェックから省略したりしながら米田同値を主張するリファクタリングは、不健全な同値性の主張です。
+**重要な理由.** アーキテクチャ上の米田原理（Yoneda principle）により、2 つのアーキテクチャが米田同値であるのは、すべての正準的観測者の射影が一致する場合に限られます（[`core.architecture.yoneda`](../operationalisation.md#2-10-core-architecture-yoneda) を参照）。いずれかの観測者の射影を変化させたり、正準的観測者をチェックから省略したりしながら米田同値を主張するリファクタリングは、不健全な同値性の主張です。
 
 **是正策.** 5 つの正準的観測者（`observer_full_canonical_roster()`）すべてが一致するようリファクタリングを更新するか、より弱い構造関係へと主張をダウングレードして影響を受ける観測者に通知します。
 

@@ -5,7 +5,7 @@ description: "Сорок шесть канонических архитекту�
 slug: "/ru/docs/architecture-types/anti-patterns"
 locale: "ru"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "bf74eb65d35a8475"
+canonicalSha256: "0df0ac8837192807"
 ---
 
 # Каталог антипаттернов — обзор {#anti-pattern-catalog-overview}
@@ -142,7 +142,7 @@ canonicalSha256: "bf74eb65d35a8475"
 
 **Исправление.** Замените голые булевы поля свидетельств типизированным термом
 доказательства, проверяемым ядром, или явно классифицируйте модуль как
-`MechanisationStatus::SkeletonOnly`.
+`verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly`.
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
 
@@ -167,7 +167,8 @@ canonicalSha256: "bf74eb65d35a8475"
 
 **Исправление.** Воспроизведите терм доказательства через
 `verum_kernel::verify_full` или явно зафиксируйте зависимость как
-неверифицированное цитирование вместо `Evidence::Computed`.
+неверифицированное цитирование вместо
+`verum_kernel::intrinsic_dispatch::Evidence::Computed`.
 
 ### AP-046 — MissingNegativeControl {#ap-046}
 
@@ -215,7 +216,7 @@ canonicalSha256: "bf74eb65d35a8475"
    полагаться на этот код как на постоянный идентификатор.
 2. **Предикат опубликован.** Каждая проверка, вызываемая из
    `check_all_anti_patterns`, отображается на зарегистрированную запись в
-   `AntiPatternCode::full_list()`.
+   `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`.
 3. **У каждого паттерна есть исполняемая проба.** Модуль
    `verum_kernel::arch_probe` связывает каждый код как с нарушающим контрпримером
    (положительный контроль), так и с чистой базовой формой по умолчанию
@@ -241,32 +242,34 @@ canonicalSha256: "bf74eb65d35a8475"
 `AP-040`) повышаются с `Warning` до `Error`, когда задано
 `@arch_module(strict: true)`. Паттерн `AP-010` (`CveIncomplete`) дополнительно
 классифицируется как незакрытое обязательство через
-`AntiPatternCode::is_unmet_obligation()`: обычная компиляция отображает его как
-предупреждение с тем же стабильным кодом, чтобы накопившийся долг доказательств
-не вызывал каскадных сбоев в зависимых модулях, тогда как
-`verum arch check --strict` и `verum audit` трактуют его как критическую ошибку.
+`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`:
+обычная компиляция отображает его как предупреждение с тем же стабильным кодом,
+чтобы накопившийся долг доказательств не вызывал каскадных сбоев в зависимых
+модулях, тогда как `verum arch check --strict` и `verum audit` трактуют его как
+критическую ошибку.
 
 ## 5. Фазы {#5-phases}
 
 Паттерны срабатывают в трёх фазах архитектурной проверки:
 
-- **arch-check** — во время `phase_ats_v` (фаза 6.5 конвейера компиляции),
-  поочерёдно для каждого кога. Здесь срабатывают базовые проверки возможностей и
-  CVE, проверки онтологии, локальные проверки CVE-AH и проверки честности
-  доказательств.
+- **arch-check** — во время `phase_ats_v`
+  (`verum_compiler::pipeline::ats_v_phase`, вызываемой после разбора каждого
+  модуля через `on_module_parsed` и до генерации/исполнения кода), поочерёдно
+  для каждого кога. Здесь срабатывают базовые проверки возможностей и CVE,
+  проверки онтологии, локальные проверки CVE-AH и проверки честности доказательств.
 - **post-arch** — при обходе межмодульного реестра смежных когов и транзитивного
   графа зависимостей (`AP-003`, `AP-005`, `AP-009`, `AP-012`, `AP-018`, `AP-019`,
   `AP-022`, `AP-023`, `AP-024`, `AP-033`, `AP-036`).
 - **bundle** — во время аудита, когда `verum audit --bundle` проверяет
   общепроектные модально-темпоральные входные данные (`AP-027` .. `AP-032` через
-  `DiagnosticContext::temporal_samples`, `counterfactual_pairs`,
-  `refactorings_without_adjoint`, `claimed_universal_property`,
-  `declared_evolutions` и `yoneda_observer_diff`).
+  поля `verum_kernel::arch_anti_pattern::DiagnosticContext`:
+  `temporal_samples`, `counterfactual_pairs`, `refactorings_without_adjoint`,
+  `claimed_universal_property`, `declared_evolutions` и `yoneda_observer_diff`).
 
 ## 6. Явные мосты и свидетельства (без скрытых подавлений) {#6-suppressions-and-exceptions}
 
 В ATS-V нет глобального флага подавления и нет обходного пути вроде
-`#[allow(...)]`; архитектурные дефекты остаются наблюдаемыми в выводе
+`@allow(...)`; архитектурные дефекты остаются наблюдаемыми в выводе
 компилятора и аудита. Там, где пересечение или структурный паттерн является
 намеренным, автор объявляет соответствующий типизированный мост или
 свидетельство вместо заглушения диагностики:
@@ -302,7 +305,8 @@ canonicalSha256: "bf74eb65d35a8475"
 ## 8. Шлюз аудита {#8-the-audit-gate}
 
 Команда `verum audit --arch-discharges` запускает интринсики разрядки ядра
-ATS-V, перечисляет `AntiPatternCode::full_list()` и записывает
+ATS-V, перечисляет
+`verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()` и записывает
 `target/audit-reports/arch-discharges.json`:
 
 ```json
@@ -325,7 +329,7 @@ ATS-V, перечисляет `AntiPatternCode::full_list()` и записыва
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -478,9 +482,11 @@ ATS-V в виде структурированной диагностики ко
 - нарушающий контрпример должен быть зарегистрирован с кодом этого паттерна,
   поэтому удалённая, неподключённая или пустая проверка завершается отказом
   (`CheckerSilent`);
-- чистая базовая форма (`Shape::default_for_unannotated()` с пустым
-  `DiagnosticContext`) должна оставаться безмолвной, поэтому проверка,
-  срабатывающая без разбора, завершается отказом (`CheckerIndiscriminate`).
+- чистая базовая форма
+  (`verum_kernel::arch::Shape::default_for_unannotated()` с пустым
+  `verum_kernel::arch_anti_pattern::DiagnosticContext`) должна оставаться
+  безмолвной, поэтому проверка, срабатывающая без разбора, завершается отказом
+  (`CheckerIndiscriminate`).
 
 Таким образом, все 46 паттернов являются раздельно фальсифицируемыми
 диагностическими пробами. Вердикт различает *вычисленные* диагностические

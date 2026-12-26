@@ -5,7 +5,7 @@ description: "Сорок шість канонічних архітектурн�
 slug: "/uk/docs/architecture-types/anti-patterns"
 locale: "uk"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "bf74eb65d35a8475"
+canonicalSha256: "0df0ac8837192807"
 ---
 
 # Каталог антипатернів — огляд {#anti-pattern-catalog-overview}
@@ -142,7 +142,7 @@ canonicalSha256: "bf74eb65d35a8475"
 
 **Виправлення.** Замініть голі булеві поля-свідки на типізований терм
 доведення, що перевіряється ядром, або явно класифікуйте модуль як
-`MechanisationStatus::SkeletonOnly`.
+`verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly`.
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
 
@@ -167,7 +167,7 @@ canonicalSha256: "bf74eb65d35a8475"
 
 **Виправлення.** Відтворіть терм доведення через `verum_kernel::verify_full`
 або явно зафіксуйте залежність як неверифіковане цитування замість
-`Evidence::Computed`.
+`verum_kernel::intrinsic_dispatch::Evidence::Computed`.
 
 ### AP-046 — MissingNegativeControl {#ap-046}
 
@@ -214,7 +214,7 @@ canonicalSha256: "bf74eb65d35a8475"
    покладатися на код як на постійний ідентифікатор.
 2. **Предикат є опублікованим.** Кожна перевірка, викликана функцією
    `check_all_anti_patterns`, відповідає зареєстрованому запису в
-   `AntiPatternCode::full_list()`.
+   `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`.
 3. **Кожен патерн має виконувану пробу (probe).** `verum_kernel::arch_probe`
    поєднує кожен код як із контрприкладом-порушенням (позитивний контроль),
    так і з чистим базовим варіантом за замовчуванням (негативний контроль),
@@ -239,32 +239,35 @@ canonicalSha256: "bf74eb65d35a8475"
 `AP-039`, `AP-040`) підвищуються з `Warning` до `Error`, коли встановлено
 `@arch_module(strict: true)`. `AP-010` (`CveIncomplete`) додатково
 класифіковано як невиконане зобов'язання через
-`AntiPatternCode::is_unmet_obligation()`: звичайна компіляція показує його
-як попередження з тим самим стабільним кодом, щоб борг доведень не
-поширювався каскадом на залежні модулі, тоді як `verum arch check --strict`
-і `verum audit` трактують його як фатальну помилку.
+`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`:
+звичайна компіляція показує його як попередження з тим самим стабільним кодом,
+щоб борг доведень не поширювався каскадом на залежні модулі, тоді як
+`verum arch check --strict` і `verum audit` трактують його як фатальну помилку.
 
 ## 5. Фази {#5-phases}
 
 Патерни спрацьовують у трьох фазах архітектурної перевірки:
 
-- **arch-check** — під час `phase_ats_v` (Фаза 6.5 у конвеєрі компіляції),
-  ког за когом. Тут спрацьовують базові перевірки повноважень / CVE,
-  перевірки онтології, локальні перевірки CVE-AH і перевірки чесності
+- **arch-check** — під час `phase_ats_v`
+  (`verum_compiler::pipeline::ats_v_phase`, що викликається після розбору
+  кожного модуля через `on_module_parsed` і перед кодогенерацією чи
+  виконанням), ког за когом. Тут спрацьовують базові перевірки повноважень /
+  CVE, перевірки онтології, локальні перевірки CVE-AH і перевірки чесності
   доведень.
 - **post-arch** — під час обходу міжкогового реєстру суміжників і
   транзитивного графа залежностей (`AP-003`, `AP-005`, `AP-009`, `AP-012`,
   `AP-018`, `AP-019`, `AP-022`, `AP-023`, `AP-024`, `AP-033`, `AP-036`).
 - **bundle** — на етапі аудиту, коли `verum audit --bundle` опрацьовує
   загальнопроєктні модально-часові вхідні дані (`AP-027` .. `AP-032`
-  через `DiagnosticContext::temporal_samples`, `counterfactual_pairs`,
+  через поля `verum_kernel::arch_anti_pattern::DiagnosticContext`:
+  `temporal_samples`, `counterfactual_pairs`,
   `refactorings_without_adjoint`, `claimed_universal_property`,
   `declared_evolutions` та `yoneda_observer_diff`).
 
 ## 6. Явні мости та свідки (без тихих приглушень) {#6-suppressions-and-exceptions}
 
 ATS-V не має глобального прапорця приглушення та не має аварійного люка
-`#[allow(...)]`; архітектурні дефекти залишаються спостережуваними у виводі
+`@allow(...)`; архітектурні дефекти залишаються спостережуваними у виводі
 компілятора та аудиту. Там, де перетин або структурний патерн є навмисним,
 автор оголошує відповідний типізований міст або свідка замість приглушення
 діагностики:
@@ -300,7 +303,8 @@ ATS-V не має глобального прапорця приглушення
 ## 8. Перевірка аудиту {#8-the-audit-gate}
 
 Команда `verum audit --arch-discharges` диспетчеризує інтринсики розряду
-ядра ATS-V, перелічує `AntiPatternCode::full_list()` і записує
+ядра ATS-V, перелічує
+`verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()` і записує
 `target/audit-reports/arch-discharges.json`:
 
 ```json
@@ -323,7 +327,7 @@ ATS-V не має глобального прапорця приглушення
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -477,9 +481,11 @@ public fn diagnostic_context_default() -> DiagnosticContext;
 - контрприклад-порушення мусить бути зарепортований із кодом цього
   патерну, тому видалена, непідключена або вакуозна перевірка зазнає
   невдачі (`CheckerSilent`);
-- чистий базовий варіант (`Shape::default_for_unannotated()` із порожнім
-  `DiagnosticContext`) мусить залишатися без зауважень, тому невибіркова
-  перевірка зазнає невдачі (`CheckerIndiscriminate`).
+- чистий базовий варіант
+  (`verum_kernel::arch::Shape::default_for_unannotated()` із порожнім
+  `verum_kernel::arch_anti_pattern::DiagnosticContext`) мусить залишатися без
+  зауважень, тому невибіркова перевірка зазнає невдачі
+  (`CheckerIndiscriminate`).
 
 Таким чином, усі 46 патернів є окремо фальсифіковними діагностичними
 пробами. Вердикт розрізняє *обчислені* діагностичні перевірки та

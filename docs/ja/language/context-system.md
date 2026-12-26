@@ -4,7 +4,7 @@ title: コンテキストシステム
 description: "Verum ドキュメント: コンテキストシステム。"
 locale: "ja"
 canonicalId: "language/context-system"
-canonicalSha256: "68a7821bd4325b8f"
+canonicalSha256: "c5aa409ab416952c"
 slug: "/ja/docs/language/context-system"
 ---
 
@@ -242,12 +242,12 @@ fn maybe_log(msg: &Text)
            Metrics if cfg.metrics_enabled]
 {
     Logger.info(msg);
-    if cfg.analytics_enabled { Analytics.track(msg); }
-    if cfg.metrics_enabled   { Metrics.increment("msgs"); }
+    @cfg(feature = "analytics_enabled") { Analytics.track(msg); }
+    @cfg(feature = "metrics_enabled")   { Metrics.increment("msgs"); }
 }
 ```
 
-`cfg.flag` は `Verum.toml` のフィーチャから得られるコンパイル時ブーリアンです。`--features analytics` を付けてコンパイルすると条件付きケイパビリティが有効になり、付けない場合はコンテキストは要求も出力もされません。
+`using [...]` の内部では、`cfg.<flag>` は `Verum.toml` の `[features]` に裏打ちされたコンパイル時条件です。関数本体の内部では `@cfg(feature = "...")` を使用します（[属性 → 条件付きコンパイル](/ja/docs/language/attributes#conditional-compilation-cfg) を参照）。`--features analytics_enabled` を付けてコンパイルすると条件付きケイパビリティが有効になり、付けない場合はコンテキストは要求も出力もされません。
 
 条件には次のものも指定できます。
 
@@ -397,7 +397,7 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 典型的なトップレベルのエントリポイントでは、すべてのコンテキストを一度にレイヤリングします。ここに示すのは構造スケッチであり、単体で動作するプログラムではありません。`ConsoleLogger`、`PrometheusMetrics`、`HttpServer`、`Request`/`Response`、`ok_response` はアプリケーション側で用意するものであり、`core` が同梱しているのは `PgConfig`、`PgAdapter`、`LogLevel`、および `SystemClock`（`core.database.sqlite.native.l0_vfs.clock.system_clock()` 経由）です。
 
 ```verum
-fn main() {
+async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
             Clock    = SystemClock.new(),
@@ -407,15 +407,16 @@ fn main() {
         let mut server = HttpServer.bind(&":8080").await?;
         server.serve(|req| handle(req)).await?;
     }
+    Result.Ok(())
 }
 
-async fn handle(req: Request) -> Response
+async fn handle(req: Request) -> Result<Response, AppError>
     using [Database, Logger, Clock, Metrics]
 {
     let now = Clock.now();
     Logger.info(&f"req {req.path} at {now}");
     Metrics.increment("requests.total");
-    ok_response(&Database.find_user(req.auth)?)
+    Result.Ok(ok_response(&Database.find_user(req.auth)?))
 }
 ```
 
@@ -445,7 +446,7 @@ async fn test_handler() {
             Clock    = FakeClock.at(epoch()),
             Metrics  = NullMetrics.new() {
         let req = Request.get("/users/42");
-        let resp = handle(req).await;
+        let resp = handle(req).await.unwrap();
         assert_eq(resp.status.code(), 200);
     }
 }
@@ -462,7 +463,7 @@ type NullMetrics is {};
 ```
 :::
 
-モックフレームワークは不要です。DI コンテナも不要です。コンテキストは単なる型であり、`provide` は単なる代入であり、残りはコンパイラが処理します。
+モックフレームワークは不要です。DI コンテナも不要です。コンテキストは宣言されたケイパビリティインターフェース（通常の値型ではありません）であり、`provide` はレキシカルスコープに対して具象実装を束縛し、残りはコンパイラが検証します。
 
 完全なビルド例は [HTTP サービスチュートリアル](/ja/docs/tutorials/http-service) を参照してください。
 

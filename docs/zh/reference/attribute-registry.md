@@ -4,7 +4,7 @@ title: 属性注册表
 description: "Verum 声明属性、有效目标、参数及验证规则的完整参考。"
 locale: "zh"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "efe69f5688c50c6b"
+canonicalSha256: "e58a84b043a12e3a"
 slug: "/zh/docs/reference/attribute-registry"
 ---
 
@@ -61,7 +61,7 @@ slug: "/zh/docs/reference/attribute-registry"
 | `@repr(transparent)` | type（单字段） | 与内部字段完全相同的布局 |
 | `@repr(align(N))` | type | 强制按 `N` 字节对齐 |
 | `@repr(packed)` | type | 字段之间无填充字节 |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | 和类型 | 选择判别标签的宽度 |
+| `@repr(UInt8)`, `@repr(UInt16)`, `@repr(UInt32)`, `@repr(UInt64)` | 和类型 | 选择判别标签的宽度（同样接受有符号的 `Int8`..`Int64`、`Byte`、`USize`/`ISize`，以及小写别名如 `u8`..`u64`） |
 | `@align(N)` | type, field | 强制按 `N` 字节对齐 |
 | `@packed` | type | 移除字段之间的填充字节（与 `@bitfield` 冲突） |
 | `@bitfield` | type | 声明打包的位域容器（与 `@repr` 和 `@packed` 冲突） |
@@ -94,7 +94,6 @@ slug: "/zh/docs/reference/attribute-registry"
 | `@verify(coherent_runtime)` | fn, type | ω · 2 + 4 | 混合操作相干性——α-证书 + 运行时 ε-监视器；迹有界（trace-bounded）；CI ≤ 5 min |
 | `@verify(coherent)` | fn, type | ω · 2 + 5 | 严格操作相干性——α/ε 双向检查；单指数级；CI ≤ 30 min。用于需要完整操作相干性的安全关键代码 |
 | `@verify(synthesize)` | fn, type | ≤ ω · 3 + 1 | 综合模式——生成满足规范的项而非仅检查它；能力路由器会分派至支持综合的适配器（基于 SyGuS） |
-| `@verify(assume)` | fn, type | — | 逃生舱——信任程序员；**不执行任何验证**。位于阶梯之外；通过 `verum audit --assumptions` 进行审计跟踪 |
 | `@framework(name, "citation")` | axiom, theorem, lemma | — | 将声明标记为借自外部框架的可信公理。由 `verum audit --framework-axioms` 列出。 |
 | `@framework_translate(src, dst, "citation")` | axiom, theorem, lemma | — | 跨框架转换桥梁引用。 |
 
@@ -106,7 +105,7 @@ slug: "/zh/docs/reference/attribute-registry"
 |-----------|---------|-----------|
 | `@trusted` | fn | 标记函数尽管包含不安全操作但已验证为安全（受审计跟踪） |
 | `@unsafe_fn` | fn | 标记函数需要不安全上下文 |
-| `@must_use` / `@must_use("msg")` | fn, type, param | 若返回值未使用则发出警告 |
+| `@must_use` / `@must_use("msg")` | fn, type | 若返回值未使用则发出警告 |
 | `@must_consume` | type | `type linear` 的别名——值必须被精确消费一次 |
 | `@must_handle` | type | 调用方必须处理的错误 / 结果类型 |
 | `@noescape` | param | 将托管参数的借用限制在同步调用范围内 |
@@ -180,7 +179,7 @@ public fn double(n: Int) -> Int { n + n }
 // 仅提取见证（Coq）。
 @extract_witness(coq)
 public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n })
+    ensures result * result <= n
 { ... }
 
 // 跨 FFI 边界保留契约的提取。
@@ -222,8 +221,8 @@ public theorem div_uniqueness(
 | `@no_mangle` | fn, static | 为链接保留原始符号名 |
 | `@link_name("name")` | fn | 覆盖链接器符号名 |
 | `@link_section("name")` | fn | 将符号放置到指定的 ELF / Mach-O / PE 节中 |
-| `@ownership(transfer_to = "caller" \| "callee")` | ffi item | 边界处的所有权转移 |
-| `@ownership(borrow = [...])` | ffi item | 参数为借用而非转移 |
+| `@ownership(transfer_to = "ptr")` / `@ownership(transfer_from = "ptr")` | ffi item | 边界处的所有权转移 |
+| `@ownership(borrow)` / `@ownership(shared)` | ffi item | 跨越边界的借用或共享所有权 |
 | `@console` | `fn main` | Windows PE `/SUBSYSTEM:CONSOLE`（默认值；在非 Windows 平台上忽略） |
 | `@gui` | `fn main` | Windows PE `/SUBSYSTEM:WINDOWS`（无控制台窗口；在非 Windows 平台上忽略） |
 
@@ -252,8 +251,8 @@ public theorem div_uniqueness(
 | `@inline(always)` | fn | 强制在每个调用点内联 |
 | `@inline(never)` | fn | 禁止内联（用于冷错误路径） |
 | `@inline(release)` | fn | 仅在发布构建中内联；在调试构建中按 `suggest` 处理 |
-| `@hot` | fn, match arm | 标记为热路径；优化与布局时优先倾向于此（与 `@cold` 冲突） |
-| `@cold` | fn, match arm | 标记为冷路径；优化与布局时避开此路径（与 `@hot` 和 `@inline` 冲突） |
+| `@hot` | fn | 标记为热路径；优化与布局时优先倾向于此（与 `@cold` 冲突） |
+| `@cold` | fn | 标记为冷路径；优化与布局时避开此路径（与 `@hot` 和 `@inline` 冲突） |
 | `@likely` | expr, match arm | 分支预测提示——很可能执行（与 `@unlikely` 冲突） |
 | `@unlikely` | expr, match arm | 分支预测提示——极少执行（与 `@likely` 冲突） |
 
@@ -274,7 +273,7 @@ public theorem div_uniqueness(
 | `@parallel` | loop | 标记为并行循环执行 |
 | `@reduce(op)` | loop | 声明归约运算符（`add`、`multiply`、`min`、`max`、`bitand`、`bitor`、`bitxor`、`and`、`or` 或对应的运算符记号） |
 | `@prefetch(access = read \| write, locality = N)` | stmt, expr | 缓存预取提示；`locality` 取值为 0–3（0 = 流式；3 = 高时间局部性） |
-| `@assume(expr)` | stmt, expr, fn | 提供优化假设谓词 |
+| `@assume(expr)` | stmt, expr | 提供优化假设谓词 |
 | `@access_pattern(sequential \| random \| streaming)` | field, expr | 为布局 / 预取优化声明访问模式 |
 
 ### 代码生成 {#code-generation}
@@ -327,7 +326,7 @@ public theorem div_uniqueness(
 | 属性 | 目标 | 语义 |
 |-----------|---------|-----------|
 | `@test` | fn（无参数） | 注册为单元测试；当且仅当不触发 panic 返回时通过 |
-| `@property` | fn（带类型参数） | 基于属性的测试——测试框架传入随机输入（默认 100 次），失败时自动收缩（shrink）。参见 **[工具链 → 基于属性的测试](/zh/docs/tooling/property-testing)**。 |
+| `@property` | fn（带类型参数） | 基于属性的测试——测试框架传入随机输入（默认 256 次），失败时自动收缩（shrink）。参见 **[工具链 → 基于属性的测试](/zh/docs/tooling/property-testing)**。 |
 | `@property(runs = N)` | fn | 覆盖单个属性的迭代次数（正整数）。 |
 | `@property(seed = 0x…)` | fn | 固定单个确定性种子以便用于 CI 或复现问题。 |
 | `@test_case(args…)` | fn（位置参数） | 将测试参数化。重复该属性可展开为多个独立测试用例，支持 `Int`、`Bool`、`Text` 和 `Float` 字面量。 |
@@ -351,7 +350,7 @@ public theorem div_uniqueness(
 | 属性 | 目标 | 语义 |
 |-----------|---------|-----------|
 | `@unused` | param, field, item | 静默未使用警告 |
-| `@must_use` | fn, type, param | 若结果被丢弃则发出警告 |
+| `@must_use` | fn, type | 若结果被丢弃则发出警告 |
 | `@validate(min_length = N, max_length = N, min = X, max = Y)` | type, field | 验证约束 |
 | `@range(min = X, max = Y)` | field | 数值范围约束 |
 | `@length(min = N, max = N, exact = N)` | field | 文本或集合长度约束 |
@@ -389,7 +388,7 @@ public theorem div_uniqueness(
 
 | 属性 | 目标 | 语义 |
 |-----------|---------|-----------|
-| `@std` / `@std(Group)` | fn, type | 自动提供标准上下文 |
+| `@std` / `@std(Group)` | fn | 自动提供标准上下文 |
 | `@specialize` / `@specialize(negative = ..., rank = N)` | impl | 协议实现特化 |
 | `@marker` | protocol | 将协议标记为标记协议（无方法） |
 | `@auto` | protocol | 为符合条件的类型自动实现协议 |

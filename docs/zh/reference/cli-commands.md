@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "bc888653b0e625ab"
+canonicalSha256: "220aa63b27801ba4"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -16,11 +16,25 @@ slug: "/zh/docs/reference/cli-commands"
 
 ### `verum new <name>` {#verum-new}
 
-创建一个新项目。
+创建一个新的 Verum 项目。
 
-### `verum init [path]` {#verum-init-path}
+标志：
+- `-p, --profile <application|systems|research>` — 控制可用特性的语言配置档。
+- `-t, --template <binary|library|web-api|cli-app>` — 要生成的项目模板（默认 `binary`）。
+- `--lib` — 创建库项目（`--template library` 的简写）。
+- `--vcs <git|none>` — 要初始化的版本控制系统（默认 `git`）。
+- `--path <DIR>` — 在自定义目录而非 `./<name>` 下创建项目。
 
-初始化一个已存在的目录。
+### `verum init --profile <PROFILE>` {#verum-init-profile}
+
+在当前目录初始化一个 Verum 项目。
+
+标志：
+- `-p, --profile <application|systems|research>`（必填）— 控制可用特性的语言配置档。
+- `-t, --template <binary|library|web-api|cli-app>` — 要生成的项目模板（默认 `binary`）。
+- `--lib` — 创建库项目（`--template library` 的简写）。
+- `--force` — 覆盖已存在的 `verum.toml`。
+- `--name <NAME>` — 覆盖项目名称（默认：当前目录名）。
 
 ### `verum deps add <name>` {#verum-deps-add}
 
@@ -193,12 +207,13 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 - `--deny-warnings` — 将每条警告视为错误（CI 门禁）。
 - `--profile <NAME>` — 应用 `[lint.profiles.<NAME>]`。亦可通过 `VERUM_LINT_PROFILE` 环境变量选择。
 - `--explain <RULE>` — 打印规则文档、违规示例以及推荐修复方案。
+- `--open` — 在系统浏览器中打开该规则的在线文档页面（需要配合 `--explain <RULE>`）。
+- `--inspect` — 检查已保存的工作区源码并输出绑定到修订版本的 JSON 报告及审查编辑（与标准 lint 标志互斥）。
 - `--list-rules` — 列出每条已知规则及其类别和默认严重级别。
 - `--validate-config` — 仅运行配置加载器的校验器；退出码为 0 或非零。适用于 pre-commit 钩子。
 - `--since <GIT_REF>` — 仅对自指定 git 引用（`HEAD~1`、`origin/main`、`abc123` 等）以来发生变更的文件执行 lint。
 - `--severity <LEVEL>` — 报告此级别或更高级别的问题（`error | warn | info | hint`）。
-- `--format <FMT>` — `pretty`（默认）| `json` | `sarif` | `github-actions` | `tap`。
-- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — 单条规则覆盖（deny / warn / allow / forbid）。与构建期标志惯例一致。
+- `--format <FMT>` — `pretty`（默认）| `human` | `json` | `sarif` | `github-actions`（`gha`）| `tap`。
 - `--watch` — 文件变更时重新执行 lint。先运行初始扫描，随后监听器对文件系统事件进行防抖处理（300 ms）并重新运行流水线。横幅提示行（`Watching for changes`、`change detected`）输出至 stderr。
 - `--watch-clear` — 与 `--watch` 类似，但在每次重新运行前清空屏幕（ANSI `2J` + 光标归位）。
 - `--threads <N>` — 按文件阶段的 rayon 工作线程数。`0` 表示顺序执行（调试辅助）。默认为逻辑 CPU 核心数。
@@ -208,8 +223,10 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 - `--write-baseline` — 将当前运行的问题集合快照写入 `.verum/lint-baseline.json`（或通过 `--baseline` 传入的路径），无论问题数量多少均以 0 退出。
 - `--no-baseline` — 即使默认路径存在基线文件，也禁用基线读取路径。
 - `--max-warnings <N>` — 若警告数量超过 `N` 则使运行失败（两者同时设置时优先级高于 `--deny-warnings`；`N=0` 等价于 `--deny-warnings`）。
-- `--new-only-since <GIT_REF>` — 与 `--since` 类似，但额外过滤掉在 `<GIT_REF>` 处就已存在的问题 — 仅暴露当前分支引入的新问题。
-- `--list-groups` — 列出每个预设/规则组（`verum.strict`、`verum.pedantic` 等）及其包含的规则。
+- `--new-only-since <GIT_REF>` — 与 `--since` 类似，但额外过滤掉在 `<GIT_REF>` 处就已存在的问题 — 仅暴露当前分支引入的新问题（与 `--since` 互斥）。
+- `--list-groups` — 列出每个 lint 规则组（`verum::correctness`、`verum::strict`、`verum::pedantic`、`verum::nursery`、`verum::deprecated`）及其包含的规则。
+
+`verum lint` 的逐规则严重级别覆盖可在 `verum.toml` 的 `[lint.severity]` 中配置，或在源码中使用 `@allow` / `@warn` / `@deny` 属性；`-D` / `-W` / `-A` / `-F` 标志适用于 `verum build` 的编译器 lint，而非 `verum lint`。
 
 #### `--format json` 下的输出顺序 {#output-ordering-with-format-json}
 

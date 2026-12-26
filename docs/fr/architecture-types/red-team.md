@@ -5,7 +5,7 @@ description: "Dix vecteurs d'attaque explicites contre le système de types arch
 slug: "/fr/docs/architecture-types/red-team"
 locale: "fr"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # Modélisation antagoniste des menaces — vecteurs d'attaque fermés {#adversarial-threat-modelling-closed-attack-vectors}
@@ -36,10 +36,10 @@ module evil.cog;
 
 Dans `core.architecture.types`, les capacités personnalisées utilisent
 `Capability.CustomCapability(Text)`, reflété côté noyau par
-`Capability::Custom { tag, schema }` avec un enregistrement `CapabilitySchema`
+`verum_kernel::arch::Capability::Custom { tag, schema }` avec un enregistrement `CapabilitySchema`
 (`description`, `transfers_privilege`, `subsumed_by`). À l'analyse syntaxique,
 `@arch_module(...)` analyse `Capability.Custom("admin")` (et toute expression
-de capacité non reconnue) en `Capability::Custom` avec des valeurs par défaut
+de capacité non reconnue) en `verum_kernel::arch::Capability::Custom` avec des valeurs par défaut
 conservatrices pour le schéma (`transfers_privilege: false`).
 
 **Pourquoi cela fonctionnerait sans clôture.** L'analyseur syntaxique du
@@ -368,9 +368,9 @@ CHL intégrées (`ZfcTwoInacc`, `Cic`, `Mltt`, `Hott`, `Cubical`, `Eff`) —
 autrement dit `Foundation.CustomFoundation(...)` — lorsque
 `declarations.anchoring` vaut `Maybe.None` (`Severity.Error` lorsque
 `strict: true`, `Severity.Warning` lorsque `strict: false`). Notez que
-`arch_parse::parse_foundation` n'analyse actuellement que les six variantes CHL
+`verum_kernel::arch_parse::parse_foundation` n'analyse actuellement que les six variantes CHL
 intégrées dans `@arch_module(...)` ; `AP-039` fait respecter cette frontière
-dès qu'une forme `Foundation::Custom` entre dans la vérification des
+dès qu'une forme `verum_kernel::arch::Foundation::Custom` entre dans la vérification des
 anti-patrons du noyau.
 
 ## Comment de nouveaux vecteurs sont ajoutés {#how-new-vectors-get-added}

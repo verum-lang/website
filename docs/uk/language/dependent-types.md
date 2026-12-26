@@ -4,7 +4,7 @@ title: Залежні типи
 description: "Документація Verum: Залежні типи."
 locale: "uk"
 canonicalId: "language/dependent-types"
-canonicalSha256: "d140ff99a80e2c05"
+canonicalSha256: "093fa3fb48e8283a"
 slug: "/uk/docs/language/dependent-types"
 ---
 
@@ -47,9 +47,7 @@ fn main() { let x: Int = wrap(7); }
 
 Відхилення зникає саме для типу, оголошеного через `@builtin_path`, і причина цього полягає у перевіряльнику типів, а не в кодогенерації. `@builtin_*` є відкритим простором імен, зміст якого живе в місці оголошення у стандартній бібліотеці, тож виведення типів видає будь-якому імені під ним *свіжу змінну типу* — яка уніфікується з `Int`, з `Wrapped`, із чим завгодно, що оголосить навколишня сигнатура.
 
-Попередження `warning<E0410>: unknown meta-function`, яке раніше супроводжувало ці виклики, зникло — і воно ніколи не було правильною діагностикою: у парсері бракувало правила префікса, яке мають і перевіряльник типів, і валідатор атрибутів, тож він повідомляв про імена, які компілятор свідомо приймає. Те, що прийшло йому на заміну, спрацьовує лише тоді, коли ім'я нічим не реалізоване, і спрацьовує на етапі кодогенерації, де це можна встановити.
-
-Отже, ЗНАЧЕННЯ тепер реальні — `@builtin_refl(x)` досягає своєї гілки `CubicalExtended`, а не компілюється у `nil`. ТИП усе ще залишається згаданою вище свіжою змінною, саме тому наведений нижче приклад проходить перевірку типів там, де не мав би. Сприймайте гарантію, а не прийняття коду компілятором, як проєктний намір.
+Хоча `@builtin_refl(x)` компілюється у свою гілку байткоду `CubicalExtended` без видачі `E0410`, виведення типів усе ще призначає викликам `@builtin_*` згадану вище свіжу змінну типу — тому невідповідна сигнатура на кшталт `let x: Int = myrefl(7);` не відхиляється на етапі перевірки типів. Сприймайте типові гарантії в наведених нижче прикладах HoTT як проєктний намір, доки типізацію `@builtin_*` не буде прив'язано до оголошень у стандартній бібліотеці.
 :::
 
 ## Сигма-типи (залежні пари) {#sigma-types-dependent-pairs}
@@ -83,7 +81,7 @@ fn main() {
 
 ### Дві поверхневі форми Π {#the-two-surface-forms-of-π}
 
-Verum дозволяє записувати залежну функцію двома еквівалентними способами. Обидва елаборуються в один і той самий базовий тип залежної функції (`Π`) у ядрі. Обидва були скомпільовані перед тим, як потрапити сюди.
+Verum дозволяє записувати залежну функцію двома еквівалентними способами. Обидва елаборуються в один і той самий базовий тип залежної функції (`Π`) у ядрі.
 
 **1. Сигнатура `fn`, залежна від значення** — повсякденна форма:
 
@@ -93,13 +91,16 @@ fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
 }
 ```
 
-**2. Речення `where` / `ensures`** — зручніше, коли відношення складне або потрібне окреме ім'я для доведення:
+**2. Контрактна клауза `requires` / `ensures`** — зручніша, коли відношення складне або коли потрібно явно пов'язати входи та виходи:
 
 ```verum
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v.clone();
+    out.push(x);
+    out
+}
 ```
 
 :::caution{title="Явного поверхневого синтаксису `Pi` не існує"}
@@ -133,10 +134,10 @@ fn lookup<K, V>(m: Map<K, V>) -> Maybe<V> { Maybe.None }
 ```verum
 type Apply<F<_>, A> is F<A>;
 
-type Matrix<const R: Int, const C: Int, T> is
+type Matrix<R: meta Int, C: meta Int, T> is
     { data: [[T; C]; R] };
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     m1: &Matrix<A, B, T>,
     m2: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -176,10 +177,10 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 
 ## Інтервальний тип {#interval-type}
 
-Інтервал `I` є областю визначення шляхів: `I` має два кінці `i0, i1` та неперервну структуру.
+Вбудований примітив `Interval` (псевдонім `I` у `core.math.hott`) є областю визначення шляхів: він має два кінці `i0` та `i1` і неперервну структуру алгебри Де Моргана.
 
 ```verum
-type PathLike<A> is fn(i: I) -> A;
+type PathLike<A> is fn(i: Interval) -> A;
 // де p(i0) = a та p(i1) = b
 ```
 
@@ -206,7 +207,7 @@ type Interval is
     | Seg()  = Zero..One;
 ```
 
-**Форма з анотацією типу** віддзеркалює математичний запис `Path<C>(a, b)` і саме вона використовується всюди в `core/math/hott.vr`:
+**Форма з анотацією типу** віддзеркалює математичний запис `Path<C>(a, b)` (і в `core/math/hott.vr` використовує `HottPath<...>`, як у `Pushout`):
 
 ```verum
 type S1 is
@@ -221,7 +222,7 @@ type Susp<A> is
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
-    | push(c: C): Path<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
+    | push(c: C): HottPath<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
 ```
 
 Обидві форми знижуються до тих самих метаданих `PathConstructor` на варіанті, і обидві підтримують одиничне, кортежне та записове наповнення (payload) на конструкторі. Імена варіантів можна брати з простору ключових слів Verum (`loop`, `merid` тощо) — конструктори варіантів живуть у власному просторі імен і ніколи не конфліктують із зарезервованими ідентифікаторами.
@@ -235,14 +236,14 @@ type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
 `ua` постульовано як аксіому Verum (канонічний постулат унівалентності) і міститься в `core/math/hott.vr`:
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> Path<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
 ```
 
 Оскільки це аксіома, а не мета-інтринсік, будь-яке використання `ua` видиме для подальших інструментів перевірки довірених меж. Маючи конкретну еквівалентність, можна виконати транспорт:
 
 ```verum
 // Тепер ми можемо транспортувати значення вздовж еквівалентності:
-let p: Path<Type>(A, B) = ua(e);
+let p: HottPath<Type>(A, B) = ua(e);
 let b: B = transport(p, a);
 // А кубічний нормалізатор обчислює, що робить транспорт —
 //   transport(ua(e), x)       ↦ e.forward(x)
@@ -250,7 +251,7 @@ let b: B = transport(p, a);
 //   transport(refl, x)        ↦ x
 // — тож немає жодного проксі часу виконання; еквівалентність
 // обчислювально усувається правилами кубічної редукції у
-// verum_smt.cubical_tactic.
+// verum_types::cubical та verum_smt::cubical_tactic.
 ```
 
 ## Стирання доведень {#proof-erasure}
@@ -266,64 +267,73 @@ let b: B = transport(p, a);
 - **Операції над масивами, де важлива форма**: матричне множення, зміна форми тензора, статичне розширення (broadcasting).
 - **Інваріанти протоколів**: «цей скінченний автомат повертається у стан `Idle`, перш ніж зможе прийняти інший запит».
 - **Валідація з нульовими витратами**: `Vec` із довжиною в типі означає, що перевірка меж ніколи не потрібна.
-- **Міркування в стилі HoTT**: фактор-типи, локалізації, обробники у вигляді еквівалентностей.
+- **Міркування в стилі HoTT**: фактор-типи, локалізації та алгебраїчні структури, виражені з точністю до еквівалентності.
 
 ## Коли не варто {#when-not-to}
 
 - Звичайний CRUD-код. Зазвичай достатньо типів-уточнень.
 - Перше знайомство з Verum. Почніть із уточнень і переходьте далі, коли з'явиться підстава.
 
-## Тензори — форма в типі {#tensors-shape-in-the-type}
+## Тензори — статичні форми та форми часу виконання {#tensors-shape-in-the-type}
 
-Стандартний тип `Tensor<T: Numeric, meta Shape: [USize]>` — це промислове застосування залежних типів. Форма (shape) є списком розмірів часу компіляції; компілятор перевіряє кожну операцію щодо неї.
+Verum розділяє відстеження форм під час компіляції та N-вимірні тензорні обчислення з формами часу виконання на три рівні:
+
+1. **Тензорні літерали для CPU на рівні мови** (`tensor<D1, D2> Float32 { ... }`) — конкретні розмірності відстежуються безпосередньо компілятором, виявляючи невідповідності розширення (broadcasting) ще до виконання (див. **[Тензорні типи](/uk/docs/language/tensor-types)**).
+2. **Масиви та матриці з формами часу компіляції** (`[T; N]`, а також `StaticVector<T, N>` і `StaticMatrix<T, M, N>` у `core.math.linalg`) — розмірності є `meta`-параметрами (`N: meta USize`), і код користувача може будувати статично типізовані за формою обгортки, параметризовані через `Shape: meta [USize]`.
+3. **N-вимірні тензори з формами часу виконання** (`core.math.tensor`) — `public type Tensor<T> is DynTensor<T>;` приймає один параметр типу елементів і надає вільні операції (`matmul`, `transpose`, `permute`, `softmax`, `reshape`), які перевіряють форми динамічно.
+
+Ядро масштабованої скалярної уваги (scaled dot-product attention) над `core.math.tensor.Tensor<T>` використовує ці вільні функції для форм часу виконання:
 
 ```verum
-mount core.math.tensor.{Tensor, matmul, softmax, reshape};
+mount core.math.tensor.{Tensor, matmul, permute, softmax};
 
-fn attention<
-    T: Numeric,
-    const B: USize,          // розмір пакету (batch)
-    const H: USize,          // голови (heads)
-    const L: USize,          // довжина послідовності
-    const D: USize,          // розмірність на голову
->(
-    q: &Tensor<T, [B, H, L, D]>,
-    k: &Tensor<T, [B, H, L, D]>,
-    v: &Tensor<T, [B, H, L, D]>,
-) -> Tensor<T, [B, H, L, D]> {
-    let kt = k.transpose<[0, 1, 3, 2]>();              // [B, H, D, L]
-    let scores: Tensor<T, [B, H, L, L]> = matmul(q, &kt);
-    let probs = softmax<_, _, 3>(&scores);             // softmax за останньою розмірністю
-    matmul(&probs, v)
+fn attention(
+    q: &Tensor<Float>,   // форма [B, H, L, D]
+    k: &Tensor<Float>,   // форма [B, H, L, D]
+    v: &Tensor<Float>,   // форма [B, H, L, D]
+) -> Tensor<Float> {
+    let kt = permute(k, &[0, 1, 3, 2]);          // [B, H, D, L]
+    let scores = matmul(q, &kt);                 // [B, H, L, L]
+    let probs = softmax(&scores, 3);             // softmax за останньою віссю
+    matmul(&probs, v)                            // [B, H, L, D]
 }
 ```
 
-Усе конструктивно важливе *перевіряється на рівні типів*:
+Коли потрібно перевіряти інваріанти форм статично в користувацьких обгортках рангу N, параметризуйте тип-обгортку канонічним синтаксисом `name: meta Type` та додайте обмеження `where meta`:
 
-- `matmul(a: [M, K], b: [K, N]) -> [M, N]` — невідповідність розмірностей буде помилкою компіляції, а не `DimensionError` у часі виконання.
-- `transpose<Perm>` несе `where meta Perm.is_permutation_of(0..ndim)`.
-- `softmax<_, _, Dim>` несе `where meta Dim < ndim`.
-- `reshape<NewShape>` несе `where meta Shape.product() == NewShape.product()`.
+```verum
+type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
+    inner: Tensor<T>,
+};
 
-Той самий тип `Tensor` є єдиним шляхом коду для CPU SIMD, GPU (MLIR) та автоматичного диференціювання (`@differentiable`). Спуск до форм часу виконання є явним — `DynTensor<T>` із перетворенням `try_static<Shape>() -> Maybe<Tensor<T, Shape>>` на межах.
+fn reshape_static<
+    T: Numeric,
+    OldShape: meta [USize],
+    NewShape: meta [USize],
+>(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
+    where meta OldShape.product() == NewShape.product()
+{
+    ShapedTensor { inner: reshape(&t.inner, &NewShape) }
+}
+```
 
 ## Розібраний приклад — безпечний щодо форми API матриць {#worked-example-a-shape-safe-matrix-api}
 
 ```verum
-type Matrix<const R: Int, const C: Int, T: Numeric> is
+type Matrix<R: meta Int, C: meta Int, T: Numeric> is
     { data: [[T; C]; R] };
 
-fn zeros<const R: Int, const C: Int, T: Numeric>() -> Matrix<R, C, T> {
+fn zeros<R: meta Int, C: meta Int, T: Numeric>() -> Matrix<R, C, T> {
     Matrix { data: [[T.zero(); C]; R] }
 }
 
-fn identity<const N: Int, T: Numeric>() -> Matrix<N, N, T> {
+fn identity<N: meta Int, T: Numeric>() -> Matrix<N, N, T> {
     let mut m = zeros<N, N, T>();
     for i in 0..N { m.data[i][i] = T.one(); }
     m
 }
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     x: &Matrix<A, B, T>,
     y: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -346,7 +356,7 @@ fn caller() {
 }
 ```
 
-Помилка форми є невідповідністю типів, а не помилкою часу виконання `DimensionError`. Див. **[Кулінарна книга → безпечні щодо форми тензори](/uk/docs/cookbook/shape-safe)** щодо стандартного `Tensor<Dims, T>`, який узагальнює цей патерн.
+Помилка форми є невідповідністю типів, а не помилкою часу виконання `DimensionError`. Див. **[Кулінарна книга → безпечні щодо форми тензори](/uk/docs/cookbook/shape-safe)** щодо `StaticMatrix<T, M, N>` у `core.math.linalg` поряд із `DynTensor<T>` / `Tensor<T>` із формами часу виконання в `core.math.tensor`.
 
 ## Зв'язок із довіреним ядром {#relation-to-the-trusted-kernel}
 

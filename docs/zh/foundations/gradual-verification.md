@@ -4,7 +4,7 @@ title: 渐进式验证
 description: "从运行时断言到交叉验证的证明证书与一致性检查，构成十三级验证策略阶梯。"
 locale: "zh"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "ba086265d329a12f"
+canonicalSha256: "a4dab0a845208391"
 slug: "/zh/docs/foundations/gradual-verification"
 ---
 
@@ -72,11 +72,11 @@ fn experimental(x: Int) -> Int
 - CBGR（基于能力与代际的引用）：引用分层（请参阅 [language/cbgr](/zh/docs/language/cbgr)）。
 - 当精化谓词属于 SMT 原生且可判定的片段时进行精化类型检查。
 - 不会为非平凡验证义务启动求解器——这些义务会退化为运行时检查。
-- 开销：仅存在于编译期；是**未标注**代码的默认策略。
+- 开销：仅存在于编译期；可通过 `@verify(static)`、`[verify].default_strategy = "static"` 或构建配置文件中的 `verification = "static"` 显式启用。
 - 适用场景：编译器静态检查已足以满足需求的绝大多数代码。
 
 ```verum
-// 对任何未加 @verify 注解的函数，隐式采用 @verify(static)：
+@verify(static)
 fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
     a / b                // 无需除零运行时检查
 }
@@ -87,7 +87,7 @@ fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
 **意图**：“使用 SMT 引擎证明每一项验证义务”。
 
 - 所有可由 SMT 消解的目标都会发送给求解器。
-- 求解器按默认超时运行（默认每项验证义务 500 ms；可按构建配置）。
+- 求解器按配置的超时运行（`verum.toml` 中的 `[verify].solver_timeout_ms` 默认为 10 000 ms；CLI 上的 `verum verify --timeout` 默认为 120 s）。
 - 不可满足的目标会直接变为编译错误，并附带反例。
 - 开销：每项义务 10 ms – 10 s。
 - 适用场景：业务逻辑、领域不变量、常规服务中的关键函数。
@@ -118,9 +118,9 @@ fn balance_after_debit(balance: Money, debit: Money) -> Money
 
 **意图**：“尽可能快地证明；其余降级为运行时检查”。
 
-- 使用较短超时的 SMT（默认每项义务 100 ms）。
+- 使用较短超时的 SMT（基础 `[verify].solver_timeout_ms` 的 `0.3×`）。
 - 超时的验证义务会静默降级为运行时检查。
-- 编译器会记录哪些义务发生了降级（请参阅 `verum verify --report`）。
+- 编译器会记录验证耗时与开销明细（请参阅 `verum verify --profile --show-cost`）。
 - 开销：编译速度比 `formal` 快 3 倍；已证明的义务无额外运行时开销，降级的义务带有小额检查开销。
 - 适用场景：快速迭代开发循环、特性分支 CI、编译时间痛点高于一切的非核心代码。
 
@@ -173,7 +173,7 @@ fn balance_after_debit(balance: Money, debit: Money) -> Money
 一致性策略族会对两份产物进行交叉核验——静态的 α-证书与 ε-侧（即附着在 `@enact(epsilon = ...)` 上的运行时行为声明）：
 
 - **`coherent_static`** —— α-侧采用 `certified` 风格验证，ε-侧则通过**符号化** ε-声明加以消解；无需运行时监控器。多项式复杂度；CI 预算 ≤ 60 s（ν = ω·2 + 3）。
-- **`coherent_runtime`** —— α-侧为 `certified`，ε-侧在运行时通过由 `core.action.coherence_monitor` 接入的监控器进行检查。轨迹有界；CI 预算 ≤ 5 min（ν = ω·2 + 4）。
+- **`coherent_runtime`** —— α-侧为 `certified`，ε-侧在运行时通过运行时 ε-监控层进行检查（注意，在完整的一致性规则内核验证完成之前，`verum audit --coherent` 当前会报告待定状态）。轨迹有界；CI 预算 ≤ 5 min（ν = ω·2 + 4）。
 - **`coherent`** —— 最严格的形式：α-表达与 ε-坐标**双方**均在编译期消解，并由内核对两份证书重新检查。最坏情况单指数复杂度；CI 预算 ≤ 30 min（ν = ω·2 + 5）。
 
 该策略族由 `verum_kernel::eps_mu` 一致性机制提供支持（请参阅[行动对偶](../verification/actic-dual.md)与[验证章节中的渐进式验证](../verification/gradual-verification.md)）。适用场景：证明语料库与内核代码，要求静态证明的论断必须可证地与可执行语义保持一致，而非仅仅彼此并存。
@@ -203,15 +203,15 @@ fn maximum(xs: &List<Int>) -> Int
 
 ## 未标注 `@verify` 时的默认策略 {#default-without-a-verify-annotation}
 
-未加注解的函数默认运行在 **`static`** 级别。你可以免费获得数据流分析、CBGR（基于能力与代际的引用）检查以及精化类型检查；但在显式启用之前，**不会**对 `ensures` 子句执行 SMT 消解。
+未加注解的函数遵循当前活动的项目配置（profile）和清单默认值：`application` 与 `systems` 配置文件在 `dev` 和 `release` 下均默认为 **`runtime`**，而 `research` 配置文件在 `dev` / `test` 下默认为 **`formal`**，在 `release` 下默认为 **`certified`**。另外，`verum.toml` 中的 `[verify].default_strategy` 默认为 **`"formal"`**（同时 `solver_timeout_ms = 10000`）。
 
-如需更改整个项目的默认策略：
+如需显式配置项目级验证默认值：
 
 ```toml
 # verum.toml
 [verify]
 default_strategy = "formal"
-default_timeout_ms = 500
+solver_timeout_ms = 10000
 ```
 
 ## 贴近实战的混合使用示例 {#a-realistic-mixture}
@@ -230,7 +230,7 @@ public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
-// 普通代码——默认 static
+// 普通代码 —— 遵循当前活动配置文件的默认值
 public fn format_duration(d: Duration) -> Text { ... }
 
 // 原型代码；留待后续细化
@@ -245,8 +245,8 @@ fn experimental_retry_policy(attempt: Int) -> Duration { ... }
 向上升级是**机械化的过程**：
 
 1. 从 `runtime` 起步。编写断言，运行测试。
-2. 查看 `verum verify --report` —— 它会列出哪些运行时断言已经具备静态消解的条件。
-3. 使用精化类型或 `ensures` 子句为这些断言添加类型标注。
+2. 查看 `verum verify --profile --show-cost`（或 `verum verify --ladder`）——它会报告逐函数的耗时、开销明细以及策略判定结果。
+3. 使用精化类型或 `ensures` 子句为热点不变量添加类型标注。
 4. 升级至 `@verify(formal)`；编译器随即生成 SMT 验证义务。
 5. 对于最关键的切片，进一步提升至 `@verify(thorough)` 或 `@verify(certified)`。
 
@@ -278,7 +278,7 @@ fn experimental_retry_policy(attempt: Int) -> Duration { ... }
 
 你真正付出的是编译时间以及撰写不变量的认知成本。当更多性质被证明后，最终**产物**——二进制文件——往往反而**更小**，因为冗余的运行时检查已被移除。
 
-渐进式也并不意味着信任的**连续过渡**：一个 `runtime` 函数不会被 `formal` 调用方“部分信任”。调用方的 `formal` 注解意味着“证明你自身的验证义务”；如果其中某些前提来自 `runtime` 被调用方，求解器会将其视为公理——这一点会在证明输出与 `.verum-cert` 证书中清晰标明。
+渐进式也并不意味着信任的**连续过渡**：一个 `runtime` 函数不会被 `formal` 调用方“部分信任”。调用方的 `formal` 注解意味着“证明你自身的验证义务”；如果其中某些前提来自 `runtime` 被调用方，求解器会将其视为公理——这一点会在证明输出以及任何经过繁饰（elaborated）的 `.vproof` 证书（可通过 `verum check-proof` 重新检查）中清晰标明。
 
 ## 跨调用边界的 `@verify` 策略交互 {#interaction-with-verify-strategies-across-call-boundaries}
 
@@ -291,16 +291,16 @@ fn experimental_retry_policy(attempt: Int) -> Duration { ... }
 
 ## 工具链支持 {#tooling}
 
-- **`verum check`** —— 按当前策略运行验证器。
-- **`verum check --strategy formal`** —— 临时将所有未注解函数提升至 `formal`。
-- **`verum verify --report`** —— 输出逐函数的验证状态、求解器耗时以及升级建议。
+- **`verum check`** —— 在当前活动配置下运行类型检查和静态检查。
+- **`verum check -Z verify.default_strategy=formal`**（或 **`verum build --verify formal`**）—— 从 CLI 临时覆盖默认验证策略。
+- **`verum verify --profile` / `--show-cost` / `--ladder`** —— 报告逐函数的验证耗时、开销明细以及 13 级策略阶梯判定结果（传入 `--export <PATH>` 可保存为 JSON）。
 - **[原生证明回放](/zh/docs/tooling/native-proof-replay)** —— 在显式配置文件下检查精确的原生判断或受支持的源码声明。
 
 完整命令集请参阅 [tooling/cli](/zh/docs/tooling/cli)。
 
 ## 延伸阅读 {#see-also}
 
-- **[工程原则](/zh/docs/foundations/principles)** —— 原则 4（以及第 2 部分的按需付费原则）。
+- **[工程原则](/zh/docs/foundations/principles)** —— 原则 4。
 - **[verification/gradual-verification](/zh/docs/verification/gradual-verification)** —— 各类策略如何组合的底层机制。
 - **[verification/smt-routing](/zh/docs/verification/smt-routing)** —— 路由器如何选择求解器后端。
 - **[verification/proofs](/zh/docs/verification/proofs)** —— 将函数沿验证阶梯逐步升级的完整示例。

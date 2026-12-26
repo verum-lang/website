@@ -4,7 +4,7 @@ title: Зразки
 description: "Документація Verum: Зразки."
 locale: "uk"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/uk/docs/language/patterns"
 ---
 
@@ -204,7 +204,7 @@ match value {
 }
 ```
 
-`x is T` — це зразок, який зіставляється зі значеннями типу часу компіляції `T` і звужує тип зв'язування. Він також існує як вираз для булевих предикатів:
+`x is T` — це зразок, який зіставляється зі значеннями, чий тип часу виконання є `T`, і звужує тип зв'язування. Він також існує як вираз для булевих предикатів:
 
 ```verum
 if value is Maybe.Some(x) && x > 0 { ... }
@@ -239,11 +239,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -301,10 +301,11 @@ match n {
 
 ### Верифікація умов-вартових за допомогою SMT {#guard-verification-with-smt}
 
-Увімкніть SMT-верифікацію булевих та арифметичних умов-вартових за допомогою `@verify(exhaustiveness)`:
+Увімкніть формальну SMT-верифікацію булевих та арифметичних умов-вартових за
+допомогою `@verify(formal)`, коли ввімкнено SMT-верифікацію умов-вартових:
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -360,7 +361,11 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### Параметри налаштування {#configuration-knobs}
 
-Перевіряльник вичерпності відкриває чотири конфігураційні інтерфейси; кожне задокументоване поле в кожному з них враховується споживачем (жодних інертних запобіжників). Контракт для користувача звучить так: «установіть поле — спостерігайте різницю». Основний `ExhaustivenessConfig` і варіант для залежних зразків поділяють однакову семантику видачі діагностик — перемикання `warn_all_guarded` або `max_witnesses` дає ідентичні спостережувані ефекти незалежно від того, через який перевіряльник оркестратор спрямовує виконання.
+Перевіряльник вичерпності відкриває чотири конфігураційні інтерфейси, кожне
+поле яких безпосередньо керує поведінкою аналізу. Основний `ExhaustivenessConfig`
+і варіант для залежних зразків поділяють однакову семантику видачі діагностик —
+перемикання `warn_all_guarded` або `max_witnesses` дає однакову спостережувану
+поведінку через будь-який із перевіряльників.
 
 #### `ExhaustivenessConfig` (основний шлях) {#exhaustivenessconfig-main-path}
 
@@ -391,7 +396,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `check_redundancy` | `true` | Вмикає або вимикає прохід перевірки надлишковості по матриці. |
 | `warn_all_guarded` | `true` | Видає діагностику W0603 `AllGuarded`, коли кожен зразок має умову-вартового. Надається через `warn_all_guarded_enabled()`. |
 | `use_smt_for_guards` | `false` | Надається через `use_smt_for_guards_enabled()`. Оркестратори нижче за рівнем, які обгортають перевіряльник за допомогою `SmtGuardVerifier` (із `verum_smt`), звертаються до цього параметра, щоб вирішити, чи пропускати зразки з умовами-вартовими через SMT перед тим, як оголосити `match` вичерпним. |
-| `track_index_refinements` | `true` | Фаза 4 (обчислення індексних уточнень для кожного зразка). |
+| `track_index_refinements` | `true` | Відстежує індексні уточнення для кожного зразка для залежних та індексованих досліджуваних значень. |
 
 #### `SmtGuardConfig` (інтерфейс `verum_types`, реалізація `verum_smt`) {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

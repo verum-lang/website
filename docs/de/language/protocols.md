@@ -4,7 +4,7 @@ title: Protokolle
 description: "Verum-Dokumentation: Protokolle."
 locale: "de"
 canonicalId: "language/protocols"
-canonicalSha256: "acbf5010e255412e"
+canonicalSha256: "86b2e5709d15b59d"
 slug: "/de/docs/language/protocols"
 ---
 
@@ -308,7 +308,7 @@ assoziierten Typen des Protokolls in derselben Signatur kombinieren lassen:
 type Iterator is protocol {
     type Item;
     fn fold<U>(self, init: U, f: fn(U, Self.Item) -> U) -> U;
-}
+};
 ```
 
 `Self.Item` stammt aus der Iterator-Implementierung. Jeder Aufruf wählt `U`.

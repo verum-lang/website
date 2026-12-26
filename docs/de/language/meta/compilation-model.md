@@ -4,7 +4,7 @@ title: Kompilierungsmodell
 description: Wie Verums Compiler Metaprogrammierung plant — Mehrpass-Architektur, Meta-Sandbox, Determinismus-Garantien und Ressourcenlimits.
 locale: "de"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/de/docs/language/meta/compilation-model"
 ---
 
@@ -44,16 +44,30 @@ registrierten Handler — unabhängig von Datei- oder Deklarationsreihenfolge.
 
 ### Durchlauf 2 — Makros expandieren {#pass-2-expand-macros}
 
-Anhand der Registries aus Durchlauf 1 expandiert die Makroexpansionsphase
-Compile-Time-Konstrukte:
+Anhand der Registries aus Durchlauf 1 expandiert `MacroExpansionPhase`
+(`crates/verum_compiler/src/phases/macro_expansion.rs`, eingebunden in
+`verum_compiler::api::compile_with_config`) Compile-Time-Konstrukte:
 
 1. Eingebaute Quell-Derives (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`,
    `MysqlTypedRow` sowie projektweites `Ord` und `Default`) erzeugen reguläre
    `implement`-Blöcke.
-2. Tagged Literals werden über `LiteralRegistry` geparst und validiert.
+2. Tagged Literals (`LiteralKind::Tagged`) werden über `LiteralRegistry`
+   geparst und validiert.
 3. `MetaLinter` analysiert Meta-Funktionen auf unsichere Muster (`@safe`/`@unsafe`).
 4. Quote-Splices werden unter dem Hygienesystem expandiert, gefolgt von einer
    Post-Splice-Hygieneprüfung zum Abfangen versehentlicher Namenserfassungen.
+
+:::note{title="Standard-CLI-Pipeline vs. MacroExpansionPhase"}
+
+Die Standard-CLI-`CompilationPipeline` (`verum check`, `verum run`,
+`verum build`) ruft `LiteralRegistry::parse_literal` bei getaggten Literalen
+nicht auf: `verum_fast_parser` prüft eine grundlegende Struktur für `json#`
+und `sh#`, `verum_types` weist nominale Tag-Typen zu, und `verum_vbc` senkt
+`sh#` direkt auf `ShellCommand.new(...)` ab. Siehe
+**[Getaggte Literale](/de/docs/language/tagged-literals)** und
+**[Literal-Handler](./literal-handlers)** für die genaue Pipeline-Grenze.
+
+:::
 
 ### Durchlauf 3 — Semantische Analyse {#pass-3-semantic-analysis}
 

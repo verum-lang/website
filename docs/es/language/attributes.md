@@ -4,7 +4,7 @@ title: Atributos
 description: "Anotaciones en tiempo de compilación `@name` en Verum: derivaciones, disposición en memoria, verificación, FFI, optimización, pruebas y compilación condicional."
 locale: "es"
 canonicalId: "language/attributes"
-canonicalSha256: "183935ec7d50e9d2"
+canonicalSha256: "09442f5a6bb944e1"
 slug: "/es/docs/language/attributes"
 ---
 
@@ -89,15 +89,19 @@ puede combinarse con `@repr` ni con `@packed`.
 ### Verificación — `@verify` {#verification-verify}
 
 ```verum
-@verify(runtime)      // solo aserciones en tiempo de ejecución
-@verify(static)       // comprobaciones estáticas a nivel de tipos y CBGR
-@verify(formal)       // verificación SMT completa (predeterminado recomendado para producción)
-@verify(fast)         // tiempo límite corto; puede desistir en objetivos difíciles
-@verify(proof)        // prueba táctica aportada por el usuario, reverificada por el núcleo
-@verify(thorough)     // carrera en portafolio con tiempo límite extendido + comprobaciones de terminación
-@verify(reliable)     // thorough + acuerdo unánime de doble solucionador
-@verify(certified)    // reliable + certificado de prueba exportable reverificado por el núcleo
-@verify(synthesize)   // sintetiza un término a partir de la especificación
+@verify(runtime)           // solo aserciones en tiempo de ejecución
+@verify(static)            // comprobaciones estáticas a nivel de tipos y CBGR
+@verify(formal)            // verificación SMT completa (predeterminado recomendado para producción)
+@verify(fast)              // tiempo límite corto; puede desistir en objetivos difíciles
+@verify(proof)             // prueba táctica aportada por el usuario, reverificada por el núcleo
+@verify(thorough)          // carrera en portafolio con tiempo límite extendido + comprobaciones de terminación
+@verify(reliable)          // thorough + acuerdo unánime de doble solucionador
+@verify(certified)         // reliable + certificado de prueba exportable reverificado por el núcleo
+@verify(synthesize)        // sintetiza un término a partir de la especificación
+@verify(complexity_typed)  // verificación en tiempo polinómico de aritmética acotada
+@verify(coherent_static)   // comprobaciones estáticas de coherencia operacional
+@verify(coherent_runtime)  // coherent_static + emisión de monitor en tiempo de ejecución
+@verify(coherent)          // verificación bidireccional completa de coherencia estática + en tiempo de ejecución
 ```
 
 La estrategia controla **qué tipo de garantía** deseas; el subsistema de
@@ -111,10 +115,16 @@ enrutador de capacidades.
 | `runtime` | — | n/a | — | — | desarrollo / depuración, acepta costo en ejecución |
 | `static` | — | n/a | — | — | comprobaciones estructurales / solo CBGR |
 | `formal` | ✓ | 1× | — | — | predeterminado para obligaciones de refinamiento |
+| `proof` | ✓ / táctica | 1× | reverificación en núcleo | — | pruebas tácticas aportadas por el usuario |
 | `fast` | ✓ | 0.3× | — | — | IDE / al escribir, acepta cobertura parcial |
-| `thorough` | ✓ | 2× | portafolio | — | compilaciones de lanzamiento, completitud extendida |
-| `certified` | ✓ | 3× | portafolio + reproducción en núcleo | ✓ | entrega de certificados de prueba |
+| `thorough` | ✓ | 2× | portafolio | — | compilaciones de lanzamiento, invariantes y terminación obligatorios |
+| `reliable` | ✓ | 2× | acuerdo de doble solucionador | — | código de alta garantía que requiere acuerdo entre solucionadores |
+| `certified` | ✓ | 3× | portafolio + reproducción en núcleo | ✓ | entrega de certificados de prueba exportables |
 | `synthesize` | ✓ | 5× | — | — | derivar cuerpos de función desde especificaciones |
+| `complexity_typed` | ✓ | acotado | — | — | fragmentos en tiempo polinómico de aritmética acotada |
+| `coherent_static` | ✓ | 1× | — | — | comprobaciones de coherencia operacional en tiempo de compilación |
+| `coherent_runtime` | ✓ | 1× | — | — | `coherent_static` más emisión de monitor en tiempo de ejecución |
+| `coherent` | ✓ | 2× | bidireccional | — | validación completa de coherencia estática + en tiempo de ejecución |
 
 Los ajustes del lado del solucionador (tiempos límite, límites de memoria,
 estrategia de cuantificadores, caché) residen en `verum.toml` bajo
@@ -124,12 +134,19 @@ estrategia de cuantificadores, caché) residen en `verum.toml` bajo
 
 **Precedencia** (de mayor a menor):
 
-1. Indicador de CLI (`verum verify --strategy thorough`).
+1. Indicador de CLI (`verum verify --mode thorough` o `-m thorough`).
 2. `[verify.profiles.<name>]` si se establece `--verify-profile <name>`.
-3. `[verify.modules."<path>"]` para funciones en ese subárbol de módulos.
-4. Atributo `@verify(<strategy>)` en el elemento.
-5. `[verify].default_strategy` de nivel superior.
-6. Valor predeterminado integrado (`formal`).
+3. Atributo `@verify(<strategy>)` en el elemento.
+4. `[verify].default_strategy` de nivel superior.
+5. Valor predeterminado integrado (`formal`).
+
+:::note{title="Sobrescrituras por módulo en el manifiesto"}
+`[verify.modules."<path>"]` es aceptado por el analizador del manifiesto
+`verum.toml` como una sección reservada a futuro, pero el despacho por módulo
+aún no está conectado al flujo de verificación. Usa atributos `@verify(...)` a
+nivel de elemento o perfiles nombrados `[verify.profiles.<name>]` con
+`--verify-profile` para sobrescrituras activas.
+:::
 
 `@verify` no es repetible (`W0403` si se apila dos veces en un mismo elemento).
 Encadena estrategias de respaldo en un solo atributo
@@ -142,14 +159,22 @@ fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
 }
 ```
 
-El parámetro de fase `VerificationConfig.mode` (en `[verify]`) actúa como
-respaldo para funciones sin anotar:
+La verificación de respaldo a nivel de proyecto se configura en `verum.toml`
+mediante `[verify].default_strategy` (para el flujo de verificación) y
+`[profile.<name>].verification` (para perfiles de compilación):
 
-| `[verify].mode` | Efecto sobre `fn` sin `@verify` |
-|---|---|
-| `runtime` | omite SMT por completo (espejo de `@verify(runtime)`) |
-| `auto` | procede con SMT (predeterminado equivalente a `formal`) |
-| `proof` | enruta hacia prueba táctica / reproducción en núcleo |
+```toml
+[verify]
+default_strategy = "formal"       # cualquiera de las 13 estrategias de la gramática
+
+[profile.release]
+verification = "certified"        # cualquier estrategia o "none" (minúsculas, sin guiones bajos)
+```
+
+| Configuración | Predeterminado | Valores aceptados |
+|---|---|---|
+| `[verify].default_strategy` | `"formal"` | Cualquiera de las 13 estrategias de la gramática (`runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize`, `complexity_typed`, `coherent_static`, `coherent_runtime`, `coherent`). |
+| `[profile.<name>].verification` | `"runtime"` | `"none"` o cualquier nivel de verificación serializado en minúsculas (`runtime`, `static`, `fast`, `formal`, `proof`, `thorough`, `reliable`, `certified`, `synthesize`, `complexitytyped`, `coherentstatic`, `coherentruntime`, `coherent`). |
 
 ### Determinismo — `@deterministic_fp` {#determinism-deterministicfp}
 

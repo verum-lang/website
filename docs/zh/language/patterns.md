@@ -4,7 +4,7 @@ title: 模式
 description: "Verum 文档：模式。"
 locale: "zh"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/zh/docs/language/patterns"
 ---
 
@@ -204,7 +204,7 @@ match value {
 }
 ```
 
-`x is T` 是一个匹配编译期类型 `T` 的值并收窄该绑定的模式。它也可以作为布尔谓词表达式使用：
+`x is T` 是一个匹配运行时类型为 `T` 的值并收窄该绑定的模式。它也可以作为布尔谓词表达式使用：
 
 ```verum
 if value is Maybe.Some(x) && x > 0 { ... }
@@ -240,11 +240,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -302,10 +302,10 @@ match n {
 
 ### 使用 SMT 验证守卫 {#guard-verification-with-smt}
 
-使用 `@verify(exhaustiveness)` 启用对布尔/算术守卫的 SMT 验证：
+当启用 SMT 守卫验证时，使用 `@verify(formal)` 启用对布尔和算术守卫的形式化 SMT 验证：
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -361,7 +361,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### 配置选项 {#configuration-knobs}
 
-穷尽性检查器公开了四个配置接口；每个接口上的所有有文档字段都会被消费方遵守（不存在无效的防御性开关）。面向用户的契约是“设置该字段，即可观察到相应差异”。主路径的 `ExhaustivenessConfig` 与依赖模式变体共享相同的诊断发射语义——无论编排器经由哪一个检查器路由，切换 `warn_all_guarded` 或 `max_witnesses` 都会产生完全一致的可观测效果。
+穷尽性检查器公开了四个配置接口，每个接口上的各个字段均直接控制分析行为。主路径的 `ExhaustivenessConfig` 与依赖模式变体共享相同的诊断发射语义——无论通过哪一个检查器，切换 `warn_all_guarded` 或 `max_witnesses` 都会产生相同的可观测行为。
 
 #### `ExhaustivenessConfig`（主路径） {#exhaustivenessconfig-main-path}
 
@@ -392,7 +392,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `check_redundancy` | `true` | 控制是否在覆盖矩阵上运行冗余检查遍。 |
 | `warn_all_guarded` | `true` | 当所有模式均带有守卫时发射 W0603 `AllGuarded` 诊断。通过 `warn_all_guarded_enabled()` 暴露。 |
 | `use_smt_for_guards` | `false` | 通过 `use_smt_for_guards_enabled()` 暴露。使用 `SmtGuardVerifier`（来自 `verum_smt`）包装检查器的下游编排器会查询此字段，以决定在判定 match 为穷尽之前是否将带守卫模式送入 SMT。 |
-| `track_index_refinements` | `true` | 第 4 阶段（计算逐模式索引精化）。 |
+| `track_index_refinements` | `true` | 跟踪依赖与索引被匹配对象的逐模式索引精化。 |
 
 #### `SmtGuardConfig`（`verum_types` 接口，`verum_smt` 实现） {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

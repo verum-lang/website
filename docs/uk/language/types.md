@@ -4,7 +4,7 @@ title: Типи
 description: Уніфікована система типів Verum — примітиви, записи, сумарні типи, кортежі, масиви, зрізи, функції, узагальнення, типи-уточнення, залежні типи та типи з повноваженнями.
 locale: "uk"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/uk/docs/language/types"
 ---
 
@@ -486,10 +486,15 @@ fn make_iter() -> some I: Iterator<Item = Int> { 0..100 }
 ## Динамічні (протокольні) об'єкти {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P` — це поліморфний у часі виконання протокольний об'єкт. `List<T>`
+`dyn P` — це безрозмірний поліморфний у часі виконання протокольний об'єкт, тому
+різнорідні колекції зберігають упаковані власницькі дескриптори (`Heap<dyn P>`)
+або запозичені посилання (`&dyn P`) замість неупакованих значень. `List<T>`
 конструюється безпосередньо з літералу масиву `[a, b, c]` — макроси колекцій
 не потрібні. Див. **[Протоколи](/uk/docs/language/protocols)** щодо того, коли варто
 віддавати перевагу статичному узагальненому обмеженню перед `dyn`.

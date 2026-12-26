@@ -4,7 +4,7 @@ title: エラー処理
 description: "Verum ドキュメント: エラー処理。"
 locale: "ja"
 canonicalId: "language/error-handling"
-canonicalSha256: "29c73e213663aea1"
+canonicalSha256: "319eef3518946566"
 slug: "/ja/docs/language/error-handling"
 ---
 
@@ -138,22 +138,29 @@ fn divide(a: Int, b: Int { self != 0 }) -> Int { a / b }
 
 ## スーパービジョン {#supervision}
 
-長時間稼働する並行システムでは、`Supervisor` がポリシーに従って失敗したタスクを再起動します。
+長時間稼働する並行システムでは、`SupervisorHandle`（`core.runtime.supervisor` の `Supervisor` プロトコルを実装）が `SupervisionStrategy` に従って失敗した子タスクを監視および再起動します。
 
 ```verum
-let sup = Supervisor.new(SupervisionStrategy.OneForOne);
-sup.spawn(ChildSpec {
-    name: "worker",
-    task: worker_loop(),
-    restart: RestartPolicy.Permanent,
-});
-sup.run().await;
+mount core.runtime.supervisor.{
+    ChildSpec,
+    SupervisorConfig,
+    SupervisorError,
+    SupervisorHandle,
+};
+
+async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
+    let sup = SupervisorHandle.new(SupervisorConfig.one_for_one("workers"));
+    sup.supervise(worker_loop, ChildSpec.permanent("worker")).await?;
+    Result.Ok(sup)
+}
 ```
 
-ポリシーは次のとおりです。
-- `OneForOne` — 失敗したタスクのみを再起動し、兄弟タスクはそのまま実行を続けます。
-- `OneForAll` — 失敗したタスクとすべての兄弟タスクを再起動します。
-- `RestForOne` — 失敗したタスクと、それより後に開始されたすべてのタスクを再起動します。
+`supervise` は、スーパーバイザが再起動ごとに新しい Future を構築できるように Future ファクトリ（`fn() -> F`）を受け取り、そこに `SupervisorRestartStrategy`（`Permanent`、`Transient`、または `Temporary`）で設定された `ChildSpec` を組み合わせて渡します。スーパーバイザおよび監視下のすべての子タスクをクリーンに停止するには `sup.shutdown().await` を呼び出します。
+
+スーパービジョン戦略（`SupervisionStrategy`）：
+- `OneForOne` — 失敗した子タスクのみを再起動し、兄弟タスクはそのまま実行を続けます。
+- `OneForAll` — 失敗した子タスクとすべての兄弟タスクを再起動します。
+- `RestForOne` — 失敗した子タスクと、それより後に開始されたすべての子タスクを再起動します。
 
 ## サーキットブレーカー {#circuit-breakers}
 
@@ -259,9 +266,8 @@ async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
         else               { breaker.record_failure(); }
 
         match outcome {
-            Result.Ok(_)                  => Logger.info(&f"sent {ev.id}"),
-            Result.Err(Error.CircuitOpen) => return Result.Err(Error.CircuitOpen),
-            Result.Err(e)                 => return Result.Err(Error.Exhausted),
+            Result.Ok(_)  => Logger.info(&f"sent {ev.id}"),
+            Result.Err(_) => return Result.Err(Error.Exhausted),
         }
     }
     Result.Ok(())

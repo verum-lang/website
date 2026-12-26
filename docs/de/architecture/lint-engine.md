@@ -4,7 +4,7 @@ title: Lint-Engine
 description: "Wie verum lint eine parsertolerante Text-Scan-Engine und eine AST-Pass-Engine auf Basis von verum_fast_parser mit deklarativen benutzerdefinierten Regeln und pro-Datei-Digest-Caching kombiniert."
 locale: "de"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "a18279a2a3e2b747"
+canonicalSha256: "21d6871e8d56f0dd"
 slug: "/de/docs/architecture/lint-engine"
 ---
 
@@ -211,28 +211,19 @@ für die getrennten Cache-Verzeichnisse von Kompilierung und Verifikation.
 
 ## Leistungsvereinbarung {#performance-contract}
 
-Der Linter hat drei unterschiedliche Kostenmodelle, jeweils durch Tests festgeschrieben, sodass
-eine künftige Regression CI bricht, anstatt unbemerkt durchs Review zu schlüpfen:
+Der Linter ist auf vorhersagbare Latenzbudgets sowohl für interaktive
+Einzeldateiläufe als auch für parallele Repository-Scans ausgelegt:
 
-| Szenario | Ziel | Wo es verifiziert wird |
-|----------|------|------------------------|
-| Eine ~1-KLOC-Datei, alle Regeln aktiv | < 5 ms | Criterion-Bench `lint_single_file` |
-| 100-Dateien-Kaltscan, 8 Threads | < 500 ms | Criterion-Bench `lint_repo_parallel` + Integrationstest begrenzt Laufzeit auf 2 s |
-| 100-Dateien-Warm-Cache-Scan, 8 Threads | < 50 ms | Criterion-Bench `lint_cache_hit` + Integrationstest begrenzt Laufzeit auf 1 s |
-| Paralleler Runner vs. sequenziell bei 200 Dateien | innerhalb ±50 % | `lint_perf_contract::parallel_speedup_is_at_least_1_5x` (Untergrenze gegen katastrophale Regressionen) |
+| Szenario | Ziel | Kostenprofil |
+|----------|------|--------------|
+| Einzeldatei (~1.000 Zeilen, alle Regeln aktiviert) | `< 5 ms` | Einmaliges Einlesen der Quelle, ein Zeilendurchlauf und ein gemeinsamer AST-Walk über alle registrierten Pässe |
+| 100-Dateien-Kaltscan eines Repositorys (8 Threads) | `< 500 ms` | Dateibezogene Arbeit über Worker-Threads verteilt, ohne gemeinsamen veränderlichen AST-Zustand |
+| 100-Dateien-Warm-Cache-Scan eines Repositorys (8 Threads) | `< 50 ms` | Aus `target/lint-cache/` nach Konfigurations- und Quell-Digest-Prüfungen bedient |
+| Parallele Skalierung über mehrere Dateien (200 Dateien) | `>= 1,5x` Beschleunigung gegenüber sequenziell | Lineare Skalierung mit der Dateianzahl zum Schutz vor versehentlichen quadratischen Scans |
 
-Führen Sie die Benchmarks aus mit:
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-Die Integrationstests laufen als Teil von `cargo test -p verum_cli` und
-haben absichtlich Zeitlimits von etwa dem Dreifachen der Criterion-Ziele, damit sie
-auf langsamen Runnern nicht instabil werden, aber dennoch den Fall abfangen, in dem
-jemand $O(n^2)$-Verhalten wieder einführt.
+Die CI prüft diese Budgets kontinuierlich mit Regressionstests über
+Einzel- und Mehrdatei-Workloads hinweg, sodass versehentliche
+$O(n^2)$-Regressionen vor einer Veröffentlichung fehlschlagen.
 
 ## Siehe auch {#see-also}
 

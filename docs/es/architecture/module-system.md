@@ -4,7 +4,7 @@ title: "Sistema de módulos"
 description: "Cómo cooperan el cargador, el registro, los asignadores de ID, las reglas de palabras clave y la resolución de métodos a lo largo de las compilaciones de Verum."
 locale: "es"
 canonicalId: "architecture/module-system"
-canonicalSha256: "898638192468772b"
+canonicalSha256: "ee99ca772da501e1"
 slug: "/es/docs/architecture/module-system"
 ---
 
@@ -54,7 +54,7 @@ Un mismo archivo puede aparecer bajo dos rutas punteadas:
 Ambas deben resolverse a la misma clave. Establecer `cog_name` en
 `ModuleLoader` y `ModuleRegistry` garantiza esto: cualquier ruta cuyo
 primer segmento coincida con el nombre del cog se canonicaliza eliminando
-ese segmento. Tanto `Pipeline::new_core` como `Pipeline::new` fijan
+ese segmento. Tanto `CompilationPipeline::new_core` como `CompilationPipeline::new` fijan
 `cog_name = "core"` en el registro de toda la sesión y en cada cargador
 derivado de la sesión, de modo que cada cargador aplica la misma
 regla de canonicalización.
@@ -77,7 +77,7 @@ para que cargadores independientes nunca emitan IDs que colisionen:
   cada cargador que crea.
 - `Session::module_id_allocator()` y `Session::file_id_allocator()`
   entregan los manejadores `Shared<AtomicU32>` a cargadores secundarios
-  creados en otro lugar (como el `lazy_resolver` de `Pipeline::new`).
+  creados en otro lugar (como el `lazy_resolver` de `CompilationPipeline::new`).
 
 La regla práctica: **todo `ModuleLoader` creado durante una
 compilación debe construirse mediante

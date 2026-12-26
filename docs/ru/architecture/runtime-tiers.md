@@ -4,7 +4,7 @@ title: Уровни и профили рантайма
 description: Режимы выполнения (интерпретатор и AOT), уровни безопасности CBGR и шесть профилей рантайма, по которым организована стандартная библиотека — с указанием того, что реализовано по каждой оси.
 locale: "ru"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "05f27f8680f1f112"
+canonicalSha256: "3a6db56e33902c4a"
 slug: "/ru/docs/architecture/runtime-tiers"
 ---
 
@@ -147,8 +147,8 @@ flowchart TD
     VBC[["Байткод VBC"]]
     CPU["Путь CPU<br/>VBC → LLVM IR → нативный x86_64 / aarch64"]
     GPU["Путь GPU<br/>VBC → MLIR (verum.tensor → linalg → gpu → …)<br/>→ PTX / HSACO / SPIR-V / Metal"]
-    CPUIMPL[/"pipeline.rs::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
-    GPUIMPL[/"pipeline.rs::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>триггер:</b> @device(GPU) или порог тензорных операций"/]
+    CPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
+    GPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>триггер:</b> @device(GPU) или порог тензорных операций"/]
 
     VBC --> CPU --> CPUIMPL
     VBC --> GPU --> GPUIMPL

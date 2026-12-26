@@ -5,7 +5,7 @@ description: "La discipline qui protège le cadre CVE contre les pièges antiphi
 slug: "/fr/docs/architecture-types/cve/articulation-hygiene"
 locale: "fr"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE — hygiène d’articulation (L6) {#cve-articulation-hygiene-l6}
@@ -338,7 +338,7 @@ $$
 $$
 
 Côté Verum, `FixpointClass`
-(`core/architecture/types.vr::FixpointClass`, reflété par
+(`core.architecture.types.FixpointClass`, reflété par
 `verum_kernel::arch::FixpointClass`) habite directement ce
 classificateur universel : c’est le type enregistrement
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$
@@ -383,8 +383,8 @@ $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$ :
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | selon la citation |
 
 Un témoin se construit ergonomiquement en appelant
-`fixpoint_class_banach()` (correspondant à `FixpointClass::banach()`
-côté noyau), tout en exposant la catégorie et la classe d’endomorphismes
+`fixpoint_class_banach()` (correspondant à
+`verum_kernel::arch::FixpointClass::banach()` côté noyau), tout en exposant la catégorie et la classe d’endomorphismes
 comme des champs interrogeables de première classe plutôt que de les
 dissimuler dans une étiquette plate.
 
@@ -405,7 +405,7 @@ d’énumération composante est testé par épinglage via
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 **`SelfReferenceWitness`**
-(`core/architecture/types.vr::SelfReferenceWitness`) empaquette la paire
+(`core.architecture.types.SelfReferenceWitness`) empaquette la paire
 opérateur + point fixe ainsi que la classe de point fixe citée :
 
 ```verum
@@ -418,7 +418,7 @@ public type SelfReferenceWitness is {
 
 Le témoin vit dans `ShapeDeclarations.self_reference:
 Maybe<SelfReferenceWitness>`
-(`core/architecture/types.vr::ShapeDeclarations`) aux côtés de
+(`core.architecture.types.ShapeDeclarations`) aux côtés de
 `purpose`, `substrate`, `anchoring` et `e_sense`. Le prédicat d’`AP-040`
 `check_self_reference_without_operator` dans
 `crates/verum_kernel/src/arch_anti_pattern.rs` garantit que tout cog

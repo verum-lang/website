@@ -4,7 +4,7 @@ title: Деструктуризация
 description: "Деструктуризация кортежей, массивов, записей и вложенных структур в `let`, присваивании и параметрах."
 locale: "ru"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/ru/docs/language/destructuring"
 ---
 
@@ -86,7 +86,7 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### Варианты {#variants}
 
-Деструктуризация вариантов сочетает формы записей и кортежей:
+Деструктуризация вариантов сочетает формы записей и кортежей. Поскольку многовариантный тип-сумма является **опровержимым**, голый `let` отклоняется — используйте `let ... else`, `if let` или `match`:
 
 ```verum
 type Event is
@@ -94,10 +94,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // вариант-кортеж
-let Event.Keypress { code, modifiers } = ev; // вариант-запись
-let Event.Tick = ev;                         // единичный вариант
+let Event.Click(pos) = ev else { return; };  // опровержимый вариант-кортеж
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+Голый `let` допустим только для неопровержимого одновариантного типа.
 
 ## Деструктурирующее присваивание {#destructuring-assignment}
 
@@ -113,11 +119,13 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // присваивание позициям массива
 ```
 
-Деструктурирующее присваивание записи:
+Деструктурирующее присваивание записи переприсваивает существующие изменяемые переменные, названные в паттерне:
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // обновить поле timeout
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // переприсваивает локальную `timeout`
+cfg.timeout = timeout;
 ```
 
 ### Составное присваивание с деструктуризацией {#compound-assignment-with-destructuring}
@@ -137,7 +145,7 @@ let mut scores = [10, 20, 30];
 Когда деструктуризация может не сработать — опровержимый паттерн — используйте `let else`, чтобы потребовать расходящуюся запасную ветвь:
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -157,8 +165,8 @@ let [first, ..rest] = items else {
 Несколько опровержимых паттернов можно связывать в цепочку через `&&` в `if`/`while`:
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -170,7 +178,7 @@ if let Some(a) = ra
 `while let` работает так же:
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -197,19 +205,22 @@ for (i, item) in items.enumerate() {
 
 ## Деструктуризация в параметрах функций {#destructuring-in-function-parameters}
 
-Паттерном параметра может быть любой паттерн:
+Паттерном параметра может быть любой **неопровержимый** паттерн (кортежи, записи, массивы фиксированной длины):
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// Отклоняется — вариант многовариантного типа-суммы опровержим:
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
-Паттерны параметров должны быть **неопровержимыми** — они обязаны сопоставляться всегда. Опровержимый паттерн (например, вариант) на позиции параметра является ошибкой компиляции. Если нужна опровержимая форма, используйте `match` внутри тела.
+Паттерны параметров должны быть **неопровержимыми** — они обязаны сопоставляться всегда. Опровержимый паттерн (например, вариант многовариантного типа-суммы) на позиции параметра является ошибкой компиляции. Если нужна опровержимая форма, используйте `match` внутри тела.
 
 ## Остаток и пропуск {#rest-and-ignore}
 
@@ -243,13 +254,17 @@ let Shape {
 
 ## Атрибуты на паттернах {#attributes-on-patterns}
 
-Отдельные связывания в паттернах могут нести атрибуты — для подсказок оптимизатору или документирования:
+Паттерны параметров функций могут нести допустимые для параметров атрибуты, такие как `@unused`, `@noescape` или `@no_alias`:
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+Атрибуты, нацеленные на функции или типы, такие как `@must_use` и `@cold`, прикрепляются к объявлению функции или типа, а не к отдельным параметрам (`W0401`) или связываниям `let` (инструкции `let` не допускают атрибуты между `let` и паттерном).
 
 ## Грамматика {#grammar}
 

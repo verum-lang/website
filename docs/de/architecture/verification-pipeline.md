@@ -4,7 +4,7 @@ title: Verifikationspipeline
 description: "Das SMT-Verifikationssubsystem — VCGen, Routing, Portfolio, Beweisextraktions- und Replay-Grenze, Caching sowie Prüf-APIs des vertrauenswürdigen Kernels."
 locale: "de"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "35c91fec62bf29fd"
+canonicalSha256: "4d1275285d1ade5a"
 slug: "/de/docs/architecture/verification-pipeline"
 ---
 
@@ -50,11 +50,11 @@ Pipeline-Phasen.
 | **5.4**    | Executor                      | synchron / Portfolio / Kreuzvalidierung, Timeout pro Verifikationspflicht   |
 | **5.5**    | Beweisextraktion & Replay-Grenze | Extraktion diagnostischer Solver-Logs; Kernel weist opake SMT-Spuren zurück (`UnsupportedSmtCertificate`) |
 | **5.6**    | Caching                       | SMT-LIB-Fingerabdruck → Ergebnis, `target/smt-cache/`                       |
-| **5.7**    | Bereichsgrenzen-Eliminierung & CBGR-Hinweise | informiert Phase 6 über beweisbar sichere Array-Zugriffe und Referenzstufen |
+| **5.7**    | Bereichsgrenzen-Eliminierung & CBGR-Hinweise | informiert Phase 5 VBC-Codegenerierung und Phase 6 Monomorphisierung über beweisbar sichere Array-Zugriffe und Referenzstufen |
 
 ```mermaid
 flowchart TD
-    IN[["Verifizierte HIR<br/>(aus Phase 4)"]]
+    IN[["TypedAST<br/>(aus Phase 4)"]]
     S1["5.1 · Sammlung von Verifikationspflichten<br/><i>Verfeinerungen, ensures/requires,<br/>Schleifeninvarianten, CBGR-Hinweise</i>"]
     S2["5.2 · SMT-Kodierung<br/><i>expr_to_smtlib + reflektierte Definitionen</i>"]
     S3["5.3 · Capability-Router<br/><i>Theorieklassifizierung →<br/>Adapter / Portfolio</i>"]
@@ -62,14 +62,14 @@ flowchart TD
     S5["5.5 · Beweisextraktion & Replay-Grenze<br/><i>Solver-Log-Extraktion · explizite Kernel-Grenze</i>"]
     S6["5.6 · Caching<br/><i>SMT-LIB-Fingerabdruck → Ergebnis</i>"]
     S7["5.7 · Bereichsgrenzen-Eliminierung & CBGR-Hinweise<br/><i>sichere Array-Zugriffe · Stufen</i>"]
-    OUT[["Annotierte HIR + Verifikationsnachweise"]]
+    OUT[["Annotierter TypedAST + Verifikationsnachweise"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
 
 ## 5.1 — Sammlung von Verifikationspflichten {#5-1-obligation-collection}
 
-Durchläuft die typisierte HIR und erzeugt genau eine `VerificationObligation` pro
+Durchläuft den `TypedAST` (und das Verifikationspfad-MIR, wo abgesenkt) und erzeugt genau eine `VerificationObligation` pro
 logischer Behauptung, die gelten muss:
 
 Jede `VerificationObligation` trägt einen Bezeichner, eine Art (`kind`), die

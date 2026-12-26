@@ -4,7 +4,7 @@ title: Обробка помилок
 description: "Документація Verum: Обробка помилок."
 locale: "uk"
 canonicalId: "language/error-handling"
-canonicalSha256: "29c73e213663aea1"
+canonicalSha256: "319eef3518946566"
 slug: "/uk/docs/language/error-handling"
 ---
 
@@ -138,22 +138,35 @@ fn divide(a: Int, b: Int { self != 0 }) -> Int { a / b }
 
 ## Супервізія {#supervision}
 
-Для довготривалих конкурентних систем `Supervisor` перезапускає завдання, що зазнали збою, згідно з політикою:
+Для довготривалих конкурентних систем `SupervisorHandle` (що реалізує протокол
+`Supervisor` у `core.runtime.supervisor`) наглядає за дочірніми завданнями й
+перезапускає ті, що зазнали збою, згідно з `SupervisionStrategy`:
 
 ```verum
-let sup = Supervisor.new(SupervisionStrategy.OneForOne);
-sup.spawn(ChildSpec {
-    name: "worker",
-    task: worker_loop(),
-    restart: RestartPolicy.Permanent,
-});
-sup.run().await;
+mount core.runtime.supervisor.{
+    ChildSpec,
+    SupervisorConfig,
+    SupervisorError,
+    SupervisorHandle,
+};
+
+async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
+    let sup = SupervisorHandle.new(SupervisorConfig.one_for_one("workers"));
+    sup.supervise(worker_loop, ChildSpec.permanent("worker")).await?;
+    Result.Ok(sup)
+}
 ```
 
-Політики:
-- `OneForOne` — перезапустити завдання, що зазнало збою, залишити сусідні завдання працювати.
-- `OneForAll` — перезапустити завдання, що зазнало збою, та всі сусідні завдання.
-- `RestForOne` — перезапустити завдання, що зазнало збою, та всі запущені після нього.
+`supervise` приймає фабрику футур (`fn() -> F`), щоб супервізор міг
+створювати нову футуру під час кожного перезапуску, у парі з `ChildSpec`,
+налаштованим через `SupervisorRestartStrategy` (`Permanent`, `Transient`
+або `Temporary`). Викликайте `sup.shutdown().await`, щоб коректно зупинити
+супервізор і всі піднаглядні дочірні завдання.
+
+Стратегії супервізії (`SupervisionStrategy`):
+- `OneForOne` — перезапустити лише дочірнє завдання, що зазнало збою, залишивши сусідні працювати.
+- `OneForAll` — перезапустити дочірнє завдання, що зазнало збою, та всі сусідні.
+- `RestForOne` — перезапустити дочірнє завдання, що зазнало збою, та всі запущені після нього.
 
 ## Автоматичні вимикачі (Circuit breakers) {#circuit-breakers}
 
@@ -260,9 +273,8 @@ async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
         else               { breaker.record_failure(); }
 
         match outcome {
-            Result.Ok(_)                  => Logger.info(&f"sent {ev.id}"),
-            Result.Err(Error.CircuitOpen) => return Result.Err(Error.CircuitOpen),
-            Result.Err(e)                 => return Result.Err(Error.Exhausted),
+            Result.Ok(_)  => Logger.info(&f"sent {ev.id}"),
+            Result.Err(_) => return Result.Err(Error.Exhausted),
         }
     }
     Result.Ok(())

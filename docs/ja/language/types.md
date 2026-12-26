@@ -4,7 +4,7 @@ title: 型
 description: Verum の統一型システム — プリミティブ型、レコード型、直和型、タプル、配列、スライス、関数型、ジェネリクス、篩型、依存型、ケイパビリティ型。
 locale: "ja"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/ja/docs/language/types"
 ---
 
@@ -335,10 +335,13 @@ fn make_iter() -> some I: Iterator<Item = Int> { 0..100 }
 ## 動的（プロトコル）オブジェクト {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P` は実行時多相のプロトコルオブジェクトです。`List<T>` は配列リテラル `[a, b, c]` から直接構築され、コレクションマクロは不要です。`dyn` よりも静的なジェネリック境界を優先すべき場面については **[プロトコル](/ja/docs/language/protocols)** を参照してください。
+`dyn P` はサイズ不定の実行時多相プロトコルオブジェクトであるため、異種コレクションでは非ボックス化値ではなく、ボックス化された所有ハンドル（`Heap<dyn P>`）または借用参照（`&dyn P`）を格納します。`List<T>` は配列リテラル `[a, b, c]` から直接構築され、コレクションマクロは不要です。`dyn` よりも静的なジェネリック境界を優先すべき場面については **[プロトコル](/ja/docs/language/protocols)** を参照してください。
 
 ## ジェネリクス {#generics}
 

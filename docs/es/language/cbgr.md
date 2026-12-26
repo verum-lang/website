@@ -4,7 +4,7 @@ title: CBGR
 description: "Documentación de Verum: CBGR."
 locale: "es"
 canonicalId: "language/cbgr"
-canonicalSha256: "4045b81ce4a3b72c"
+canonicalSha256: "ddaa91b5cbf15823"
 slug: "/es/docs/language/cbgr"
 ---
 
@@ -54,23 +54,25 @@ campo reservado de 4 bytes para alineamiento y uso futuro.
 
 ## Cómo luce un encabezado {#what-a-header-looks-like}
 
-**`AllocationHeader` — 32 bytes, alineado a línea de caché (32 bytes), ubicado inmediatamente antes de la carga útil del objeto:**
+**`AllocationHeader` — 32 bytes, `@repr(C, align(32))`, ubicado inmediatamente antes de la carga útil del objeto (`core/mem/header.vr`):**
 
-| Desplazamiento | Tamaño | Campo          | Propósito                                   |
-|---------------:|-------:|----------------|---------------------------------------------|
-|              0 | `u32`  | `size`         | tamaño de la carga útil en bytes            |
-|              4 | `u32`  | `align`        | alineamiento de la carga útil               |
-|              8 | `u32`  | `generation`   | incrementado al liberar/revocar             |
-|             12 | `u16`  | `epoch`        | época de ámbito                             |
-|             14 | `u16`  | `capabilities` | bits de capacidad                           |
-|             16 | `u32`  | `type_id`      | identificador de tipo en ejecución          |
-|             20 | `u32`  | `flags`        | bits de marca/fijado/congelado              |
-|             24 | `u64`  | `reserved`     | reservado para uso futuro                   |
+| Desplazamiento | Tipo | Campo | Propósito |
+|---------------:|------|-------|-----------|
+| 0 | `UInt32` | `size` | tamaño de la carga útil en bytes (excluyendo el encabezado) |
+| 4 | `UInt16` | `alignment` | alineamiento solicitado por el usuario (validado ≤ 4096) |
+| 6 | `UInt16` | `base_offset` | dirección del encabezado − base de malloc (holgura de alineamiento inicial) |
+| 8 | `UInt32` | `generation` | contador de generación actual (atómico; incrementado al liberar/revocar) |
+| 12 | `UInt32` | `epoch_and_caps` | palabra atómica empaquetada: época `UInt16` (desplazamiento 12, 16 bits bajos) + capacidades `UInt16` (desplazamiento 14, 16 bits altos) |
+| 16 | `UInt32` | `type_id` | identificador de tipo en ejecución |
+| 20 | `UInt32` | `flags` | banderas de estado de asignación |
+| 24 | `UInt32` | `ref_count` | contador atómico de referencias (comienza en 1) |
+| 28 | `UInt32` | `total` | extensión completa de malloc (holgura inicial + encabezado de 32 bytes + tamaño de usuario) |
 
-`generation` (`u32`) y `epoch` (`u16`) están dispuestos para caber en una
-única carga atómica de 64 bits en la ruta rápida; liberar un objeto
-incrementa con semántica `Release` esa palabra, y cada lector hace una carga
-`Acquire` antes de comparar. Consulta **[arquitectura → aspectos internos de CBGR](/es/docs/architecture/cbgr-internals#allocationheader)**
+`generation` (`UInt32` en el desplazamiento 8) y `epoch_and_caps` (`UInt32` en
+el desplazamiento 12) se sitúan contiguos en una frontera de 8 bytes para caber
+en una única carga atómica `Acquire` de 64 bits en la ruta crítica; liberar o
+revocar un objeto los actualiza con ordenamiento `Release`/`AcqRel`. Consulta
+**[arquitectura → aspectos internos de CBGR](/es/docs/architecture/cbgr-internals#allocationheader)**
 para la disposición exacta de bits.
 
 ## La comprobación {#the-check}
@@ -85,12 +87,10 @@ fn deref(r: ThinRef<T>) -> &T {
 }
 ```
 
-Tres cargas, una comparación y un salto condicional. En la prueba de rendimiento
-`production_targets` (x86_64, compilación release) esto mide
-**1.2–1.7 ns** — muy por debajo del objetivo de diseño de ≤ 15 ns establecido
-en el propio [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)
-del proyecto (Modelo de referencias de tres niveles). El mecanismo en sí se describe en
-[Arquitectura → Aspectos internos de CBGR](../architecture/cbgr-internals.md).
+Tres cargas, una comparación y un salto condicional — manteniendo la validación
+del Nivel 0 cómodamente dentro del presupuesto de diseño `< 15 ns` de Verum
+(modelo de referencias de tres niveles). El mecanismo en sí se describe en
+[Arquitectura → Aspectos internos de CBGR](/es/docs/architecture/cbgr-internals).
 
 En AOT nativo de Nivel 1, la validación en tiempo de ejecución
 (`verum_cbgr_validate_ref`, `verum_cbgr_check`, `verum_cbgr_check_write`,
@@ -154,7 +154,8 @@ referencia a `Database` tiene `Write` desactivado, y una llamada a
 `Database.write(...)` falla en una comprobación de capacidad que cuesta una operación AND más
 un salto (~1 ns).
 
-En tiempo de compilación se comprueba la dirección, y ambas mitades se verificaron con un control:
+En tiempo de compilación, el subtipado de capacidades hace cumplir la atenuación
+monótona en una sola dirección:
 
     un valor [ReadWrite] donde se requiere [Read]    aceptado
     un valor [Read] donde se requiere [ReadWrite]    error<E411>
@@ -182,7 +183,7 @@ de solo lectura.
 
 ## Cuándo se elide la comprobación {#when-the-check-is-elided}
 
-El compilador emite la comprobación CBGR completa (1.2–1.7 ns) para
+El compilador emite la comprobación CBGR completa (con un objetivo de `< 15 ns`) para
 `&T`. No emite **nada** para `&checked T` — el análisis de escape
 (uno de los once análisis en tiempo de compilación en `verum_cbgr`) ha demostrado
 que la comprobación es innecesaria. La prueba queda atestiguada en los artefactos de
@@ -208,7 +209,7 @@ operan sobre una arena de memoria separada con accesos comprobados estáticament
 
 ## Cifras de rendimiento {#performance-numbers}
 
-Reportado en un Apple M3 Max, compilación release con LTO:
+Perfil de coste representativo en hardware moderno de 64 bits (compilación release con LTO):
 
 | Operación | Ciclos | Nanosegundos |
 |-----------|--------|--------------|
@@ -226,8 +227,8 @@ en caché.
 
 Piensa en CBGR como **intercambiar una pequeña sobrecarga de factor constante en cada
 desreferencia de referencia por la eliminación completa de toda una clase
-de CVEs**. A 1.2–1.7 ns eso es invisible en la mayor parte del código. Para bucles
-críticos, el análisis de escape
+de CVEs**. Con unos pocos nanosegundos por comprobación, esa sobrecarga es
+invisible en la mayor parte del código. Para bucles críticos, el análisis de escape
 elide la comprobación. Para código donde no puede hacerlo, puedes ser
 explícito sobre querer `&checked T` y dejar que el compilador te indique qué
 necesita refactorizarse.

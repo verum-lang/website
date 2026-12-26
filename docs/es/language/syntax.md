@@ -4,7 +4,7 @@ title: Sintaxis
 description: "La superficie léxica y sintáctica completa de Verum."
 locale: "es"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/es/docs/language/syntax"
 ---
 
@@ -83,9 +83,10 @@ rechazadas en posición de enlace y todas las palabras clave contextuales):
 | **Contratos** | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some` |
 | **Pruebas** | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **Tipos** | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **Valores** | `true`, `false`, `null` |
+| **Valores** | `true`, `false` |
 
-La enumeración completa es normativa y reside en
+Verum no tiene palabra clave ni literal `null`; la ausencia se representa
+mediante `Maybe.None`. La enumeración completa es normativa y reside en
 **[Palabras clave](/es/docs/reference/keywords)**.
 
 ### Identificadores {#identifiers}
@@ -223,12 +224,15 @@ reducción de especificadores de formato aún no despacha hacia ellos.
 :::
 
 Las cadenas multilínea sin formato (`"""..."""`) no procesan secuencias de
-escape ni realizan interpolación; una secuencia literal `"""` dentro del cuerpo
-se escapa duplicándola a `""""`:
+escape ni realizan interpolación. Las comillas `"` y `""` incrustadas no
+necesitan escape; una secuencia de tres o más `"` consecutivas cierra el
+literal, y cualquier comilla excedente más allá del `"""` de cierre se conserva
+como comillas literales finales:
 
 ```verum
-let r1 = """content with " inside""";        // las comillas dobles individuales no requieren escape
-let r2 = """""value""""";                    // """ literal duplicado como """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value" (4 comillas de cierre -> 1 " literal + """)
+let r3 = """""double-quoted""""";            // ""double-quoted"" (5 comillas de cierre -> 2 "" literales + """)
 ```
 
 Para cadenas multilínea con interpolación, utilice `f"""..."""` (con empalmes
@@ -243,11 +247,16 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-Los literales etiquetados son **validados en tiempo de compilación** por la
-gramática de la etiqueta y producen valores tipados (`JsonValue`, `SqlQuery`,
-`Regex`, `Url`, `DateTime`, `IpAddress`…). Consulte
+Los literales etiquetados llevan una etiqueta de dominio que asigna un tipo
+nominal (`Json`, `SqlQuery`, `Regex`, `Uri`, `DateTime`, `IpAddr`,
+`ShellCommand`, …) en lugar de `Text` simple. En la canalización predeterminada
+de la CLI, `json#` y `sh#` reciben comprobaciones estructurales en tiempo de
+análisis sintáctico y `sh#` se reduce directamente a `ShellCommand`; el
+análisis completo del contenido en tiempo de compilación mediante
+`LiteralRegistry` se ejecuta en `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`). Consulte
 **[Literales etiquetados](/es/docs/language/tagged-literals)** para ver el
-registro completo.
+registro completo y los límites actuales de validación.
 
 ### Literales de carácter {#character-literals}
 

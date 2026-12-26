@@ -4,7 +4,7 @@ title: "言語概要"
 description: "Verum の言語仕様の全体像 — 字句構造、型、メモリ、コンテキスト、計算特性、メタプログラミング、および証明。"
 locale: "ja"
 canonicalId: "language/overview"
-canonicalSha256: "4839127f4213048c"
+canonicalSha256: "ff0a61da47101f6e"
 slug: "/ja/docs/language/overview"
 ---
 
@@ -68,7 +68,7 @@ Verum は**実行時依存性注入**と**コンパイル時副作用追跡**を
 - **[線形性](/ja/docs/language/linearity)** — ちょうど 1 回および高々 1 回使用するリソースのための `linear` 型と `affine` 型（実行時コストゼロでコンパイル時に強制）。
 - **[宇宙](/ja/docs/language/universes)** — `Type(n)` / `Prop` 階層、証明無関係性、宇宙多相、およびレベル演算（`max`）。
 - **[行多相](/ja/docs/language/row-polymorphism)** — 開いたレコード型 `{ x: Int | r }` と現在の実装境界。
-- **[テンソル型](/ja/docs/language/tensor-types)** — コンパイル時の形状チェックと形状に関する実行時オーバーヘッドゼロを備えた、形状型付き多次元配列（`Tensor<Float32, [3, H, W]>`）。
+- **[テンソル型](/ja/docs/language/tensor-types)** — コンパイル時の形状およびブロードキャストチェックを備えた形状型付き CPU テンソル（`tensor<3, 224, 224> Float32`）、および `core.math.tensor` の動的な実行時形状 `Tensor<Float32>`。
 - **[プロトコル](/ja/docs/language/protocols)** — Verum のインターフェース：メソッド、関連型、GAT、特殊化、および負の境界。
 - **[ジェネリクス](/ja/docs/language/generics)** — 型パラメータ、境界、カインド注釈、ランク 2 関数、HKT、および宇宙多相。
 - **[型プロパティ](/ja/docs/language/type-properties)** — コンパイル時の型メタデータ：`T.size`、`T.alignment`、`T.stride`、`T.name`。

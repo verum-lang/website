@@ -4,7 +4,7 @@ title: "Узагальнення (Generics)"
 description: "Параметри типів, обмеження, типи вищого роду (HKT), екзистенційні типи, анотації родів, поліморфізм контекстів та поліморфізм універсумів."
 locale: "uk"
 canonicalId: "language/generics"
-canonicalSha256: "77ff4bb03b0e050f"
+canonicalSha256: "7281d6767fd877ba"
 slug: "/uk/docs/language/generics"
 ---
 
@@ -115,15 +115,15 @@ fn show_all<I: Iterator>(it: I)
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -185,20 +185,20 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 ```
 
 Чотири форми клауз поєднуються в одній функції — дві під `where`
-(обмеження / мета) і дві як голі ключові слова у власних рядках
-сигнатури (клаузи контрактів):
+(обмеження / мета) і дві клаузи контрактів (голі ключові слова, а також
+`where ensures` для післяумов):
 
 - `where T: Bound` — узагальнені обмеження (після ключового слова `where`).
 - `where meta <expr>` — предикати часу компіляції над узагальненнями.
-- `requires <expr>` — передумова часу виконання. Гола, у власному рядку
-  сигнатури; повторюйте ключове слово для кількох передумов
-  (без об’єднання комою).
-- `ensures <expr>` — післяумова часу виконання. Гола; одне ключове
-  слово на клаузу (без об’єднання комою).
+- `requires <expr>` — клауза передумови. Гола, у власному рядку сигнатури;
+  кілька предикатів можна розділяти комою (`requires a, b`) або записувати
+  повторенням ключового слова `requires`.
+- `ensures <expr>` — клауза післяумови. Гола (`ensures p, q` або повторені
+  клаузи `ensures`), або записана з `where ensures <expr>` (елементи `ensures`,
+  розділені комою).
 
-Форми `where requires` / `where ensures`, що поєднують префікс `where` із
-ключовим словом контракту, наразі **не** розбираються — використовуйте
-голі форми.
+`where requires` **не** розбирається — завжди пишіть передумови за допомогою
+голого ключового слова `requires`.
 
 Повну граматику див. у [мова/функції](/uk/docs/language/functions#contracts)
 та [верифікація → контракти](/uk/docs/verification/contracts).
@@ -390,7 +390,9 @@ fn make_iter() -> some I: Iterator<Item = Int> {
   сторона виклику обирає конкретний тип; функція мономорфізується для
   кожного типу, так само як у
   [Статична та динамічна диспетчеризація](/uk/docs/language/protocols#static-vs-dynamic-dispatch).
-  Verum не має синтаксичного цукру на кшталт `impl Trait` у позиції аргументу.
+  Ідіоматичним стилем є явні параметри `<T: P>`, хоча граматика також
+  приймає статичні типи протоколів у формі `implement P` (або
+  контекстуальний псевдонім `impl P`).
 - `dyn T` — поліморфізм часу виконання через таблицю віртуальних методів
   (vtable); менш ефективний, але працюють гетерогенні колекції.
 
@@ -407,9 +409,9 @@ type Plugin is some P: PluginInterface;
 Обчислення типів із типів під час компіляції:
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 Права частина — це вираз типу, що використовує параметри; тіла функції

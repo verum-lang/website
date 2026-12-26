@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum-Dokumentation: CBGR."
 locale: "de"
 canonicalId: "language/cbgr"
-canonicalSha256: "4045b81ce4a3b72c"
+canonicalSha256: "ddaa91b5cbf15823"
 slug: "/de/docs/language/cbgr"
 ---
 
@@ -59,24 +59,25 @@ einen 4-Byte-Offset (für innere Referenzen) und ein
 
 ## Wie ein Header aussieht {#what-a-header-looks-like}
 
-**`AllocationHeader` — 32 Bytes, Cache-Line-ausgerichtet (32-Byte), unmittelbar vor der Objektnutzlast platziert:**
+**`AllocationHeader` — 32 Bytes, `@repr(C, align(32))`, unmittelbar vor der Objektnutzlast platziert (`core/mem/header.vr`):**
 
-| Offset | Größe | Feld            | Zweck                                       |
-|-------:|------:|-----------------|---------------------------------------------|
-|      0 | `u32` | `size`          | Nutzlastgröße in Bytes                      |
-|      4 | `u32` | `align`         | Ausrichtung der Nutzlast                    |
-|      8 | `u32` | `generation`    | bei Freigabe/Widerruf erhöht                |
-|     12 | `u16` | `epoch`         | Scope-Epoche                                |
-|     14 | `u16` | `capabilities`  | Capability-Bits                             |
-|     16 | `u32` | `type_id`       | Laufzeit-Typkennung                         |
-|     20 | `u32` | `flags`         | Mark-/Pin-/Frozen-Bits                      |
-|     24 | `u64` | `reserved`      | für zukünftige Nutzung reserviert           |
+| Offset | Typ | Feld | Zweck |
+|-------:|-----|------|-------|
+| 0 | `UInt32` | `size` | Nutzlastgröße in Bytes (ohne Header) |
+| 4 | `UInt16` | `alignment` | angeforderte Benutzerausrichtung (validiert ≤ 4096) |
+| 6 | `UInt16` | `base_offset` | Header-Adresse − malloc-Basis (vorderer Ausrichtungsspielraum) |
+| 8 | `UInt32` | `generation` | aktueller Generationenzähler (atomar; bei Freigabe/Widerruf erhöht) |
+| 12 | `UInt32` | `epoch_and_caps` | gepacktes atomares Wort: `UInt16` Epoche (Offset 12, untere 16 Bit) + `UInt16` Capabilities (Offset 14, obere 16 Bit) |
+| 16 | `UInt32` | `type_id` | Laufzeit-Typkennung |
+| 20 | `UInt32` | `flags` | Allokations-Zustandsflags |
+| 24 | `UInt32` | `ref_count` | atomarer Referenzzähler (beginnt bei 1) |
+| 28 | `UInt32` | `total` | vollständige malloc-Ausdehnung (vorderer Spielraum + 32-Byte-Header + Benutzergröße) |
 
-`generation` (u32) und `epoch` (u16) sind so angeordnet, dass sie auf
-dem schnellen Pfad in ein einziges atomares 64-Bit-Load passen; die
-Freigabe eines Objekts inkrementiert dieses Wort mit `Release`-Semantik,
-und jeder Leser führt vor dem Vergleich ein `Acquire`-Load aus. Siehe
-**[Architektur → CBGR-Interna](/de/docs/architecture/cbgr-internals#allocationheader)**
+`generation` (`UInt32` bei Offset 8) und `epoch_and_caps` (`UInt32` bei
+Offset 12) liegen benachbart an einer 8-Byte-Grenze, sodass sie auf dem
+heißen Pfad in ein einziges atomares 64-Bit-`Acquire`-Load passen; Freigabe
+oder Widerruf eines Objekts aktualisiert sie mit `Release`/`AcqRel`-Ordnung.
+Siehe **[Architektur → CBGR-Interna](/de/docs/architecture/cbgr-internals#allocationheader)**
 für das genaue Bitlayout.
 
 ## Wie CBGR beim Dereferenzieren die Generation prüft {#the-check}
@@ -91,13 +92,10 @@ fn deref(r: ThinRef<T>) -> &T {
 }
 ```
 
-Drei Loads, ein Vergleich, ein bedingter Sprung. Auf dem Benchmark
-`production_targets` (x86_64, Release-Build) misst dies **1,2–1,7 ns** —
-deutlich unter dem Entwurfsziel von ≤ 15 ns, das in der eigenen
-[`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)
-des Projekts (Dreistufiges Referenzmodell) festgelegt ist. Der
-Mechanismus selbst ist unter
-[Architektur → CBGR-Interna](../architecture/cbgr-internals.md) beschrieben.
+Drei Loads, ein Vergleich, ein bedingter Sprung — damit bleibt die
+Stufe-0-Validierung deutlich innerhalb von Verums `< 15 ns`-Entwurfsbudget
+(dreistufiges Referenzmodell). Der Mechanismus selbst ist unter
+[Architektur → CBGR-Interna](/de/docs/architecture/cbgr-internals) beschrieben.
 
 Im nativen Ebene-1-AOT prüfen Laufzeitvalidierung (`verum_cbgr_validate_ref`,
 `verum_cbgr_check`, `verum_cbgr_check_write`, `verum_cbgr_check_fat`) und
@@ -163,7 +161,8 @@ So wird `Database with [Read]` zur Laufzeit zu einem Wert — bei der
 `Database.write(...)` scheitert an einer Capability-Prüfung, die aus
 einem UND plus einem Sprung (~1 ns) besteht.
 
-Zur Kompilierzeit wird die Richtung geprüft, und beide Seiten wurden mit einer Gegenprobe überprüft:
+Zur Kompilierzeit erzwingt Capability-Subtyping eine monotone Abschwächung
+in genau einer Richtung:
 
     ein [ReadWrite]-Wert, wo [Read] erforderlich ist    akzeptiert
     ein [Read]-Wert, wo [ReadWrite] erforderlich ist    error<E411>
@@ -191,7 +190,7 @@ Zeiger den Schreibschutz nicht umgehen kann.
 
 ## Wann die Prüfung entfällt {#when-the-check-is-elided}
 
-Der Compiler emittiert die vollständige CBGR-Prüfung (1,2–1,7 ns) für
+Der Compiler emittiert die vollständige CBGR-Prüfung (Ziel `< 15 ns`) für
 `&T`. Er emittiert **nichts** für `&checked T` — die Escape-Analyse
 (eine von elf Kompilierzeitanalysen in `verum_cbgr`) hat bewiesen, dass
 die Prüfung unnötig ist. Der Beweis wird in den Kompilierungsartefakten
@@ -218,7 +217,7 @@ geprüften Zugriffen).
 
 ## Leistungswerte {#performance-numbers}
 
-Gemessen auf einem Apple M3 Max, Release-Build mit LTO:
+Repräsentatives Kostenprofil auf moderner 64-Bit-Hardware (Release-Build mit LTO):
 
 | Operation | Zyklen | Nanosekunden |
 |-----------|--------|--------------|
@@ -236,8 +235,7 @@ er bei typischen Zugriffsmustern bereits warm ist.
 
 Betrachten Sie CBGR als **den Tausch eines kleinen konstanten
 Mehraufwands bei jeder Referenzdereferenzierung gegen die vollständige
-Beseitigung einer ganzen Klasse von CVEs**. Bei 1,2–1,7 ns ist das im
-Großteil des Codes unsichtbar. Bei heißen Schleifen entfernt die
+Beseitigung einer ganzen Klasse von CVEs**. Bei wenigen Nanosekunden pro Prüfung ist das im Großteil des Codes unsichtbar. Bei heißen Schleifen entfernt die
 Escape-Analyse die Prüfung. Für Code, bei dem sie das nicht kann,
 können Sie explizit `&checked T` verlangen und sich vom Compiler zeigen
 lassen, was umstrukturiert werden muss.

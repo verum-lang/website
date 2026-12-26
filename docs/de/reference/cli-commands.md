@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "bc888653b0e625ab"
+canonicalSha256: "220aa63b27801ba4"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -17,11 +17,25 @@ Vollständige Befehlsreferenz für `verum`. Eine anwendungsorientierte Übersich
 
 ### `verum new <name>` {#verum-new}
 
-Erstellt ein neues Projekt.
+Erstellt ein neues Verum-Projekt.
 
-### `verum init [path]` {#verum-init-path}
+Flags:
+- `-p, --profile <application|systems|research>` — Sprachprofil, das verfügbare Features steuert.
+- `-t, --template <binary|library|web-api|cli-app>` — Projektvorlage für das Scaffolding (Standard `binary`).
+- `--lib` — erstellt ein Bibliotheksprojekt (Kurzform für `--template library`).
+- `--vcs <git|none>` — zu initialisierendes Versionskontrollsystem (Standard `git`).
+- `--path <DIR>` — erstellt das Projekt in einem benutzerdefinierten Verzeichnis statt `./<name>`.
 
-Initialisiert ein bestehendes Verzeichnis.
+### `verum init --profile <PROFILE>` {#verum-init-profile}
+
+Initialisiert ein Verum-Projekt im aktuellen Verzeichnis.
+
+Flags:
+- `-p, --profile <application|systems|research>` (erforderlich) — Sprachprofil, das verfügbare Features steuert.
+- `-t, --template <binary|library|web-api|cli-app>` — Projektvorlage für das Scaffolding (Standard `binary`).
+- `--lib` — erstellt ein Bibliotheksprojekt (Kurzform für `--template library`).
+- `--force` — überschreibt eine vorhandene `verum.toml`.
+- `--name <NAME>` — überschreibt den Projektnamen (Standard: Name des aktuellen Verzeichnisses).
 
 ### `verum deps add <name>` {#verum-deps-add}
 
@@ -248,6 +262,11 @@ Flags (erweitern die bestehenden `--fix` / `--deny-warnings`):
   `VERUM_LINT_PROFILE` wählbar.
 - `--explain <RULE>` — gibt Dokumentation der Regel, Beispiele für
   Verstöße und die empfohlene Korrektur aus.
+- `--open` — öffnet die Online-Dokumentationsseite der Regel im Systembrowser
+  (erfordert `--explain <RULE>`).
+- `--inspect` — inspiziert gespeicherte Workspace-Quellen und gibt einen
+  revisionsgebundenen JSON-Bericht mit geprüften Bearbeitungen aus (schließt
+  sich gegenseitig mit Standard-Lint-Flags aus).
 - `--list-rules` — jede bekannte Regel samt Kategorie und
   Standard-Schweregrad.
 - `--validate-config` — führt nur den Validator des Config-Loaders aus;
@@ -256,11 +275,8 @@ Flags (erweitern die bestehenden `--fix` / `--deny-warnings`):
   (`HEAD~1`, `origin/main`, `abc123`, …).
 - `--severity <LEVEL>` — meldet ab diesem Schweregrad oder höher
   (`error | warn | info | hint`).
-- `--format <FMT>` — `pretty` (Standard) | `json` | `sarif` |
-  `github-actions` | `tap`.
-- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — Überschreibung einzelner Regeln
-  (deny / warn / allow / forbid). Gleiche Konvention wie bei den
-  Build-Flags.
+- `--format <FMT>` — `pretty` (Standard) | `human` | `json` | `sarif` |
+  `github-actions` (`gha`) | `tap`.
 - `--watch` — führt Linting bei Dateiänderungen erneut aus. Der initiale Scan läuft, danach
   entprellt der Watcher Dateisystem-Ereignisse (300 ms) und startet die
   Pipeline neu. Banner-Zeilen (`Watching for changes`, `change detected`)
@@ -284,9 +300,16 @@ Flags (erweitern die bestehenden `--fix` / `--deny-warnings`):
   identisch mit `--deny-warnings`).
 - `--new-only-since <GIT_REF>` — wie `--since`, filtert aber zusätzlich
   Funde heraus, die bereits bei `<GIT_REF>` vorhanden waren —
-  zeigt nur Funde an, die durch den aktuellen Branch eingeführt wurden.
-- `--list-groups` — listet jede Voreinstellung / Gruppe (`verum.strict`,
-  `verum.pedantic` usw.) und die darin enthaltenen Regeln auf.
+  zeigt nur Funde an, die durch den aktuellen Branch eingeführt wurden (schließt
+  sich gegenseitig mit `--since` aus).
+- `--list-groups` — listet jede Lint-Gruppe (`verum::correctness`,
+  `verum::strict`, `verum::pedantic`, `verum::nursery`,
+  `verum::deprecated`) und die darin enthaltenen Regeln auf.
+
+Regelspezifische Schweregrad-Überschreibungen für `verum lint` werden in
+`[lint.severity]` in `verum.toml` oder mit `@allow`- / `@warn`- /
+`@deny`-Attributen im Quelltext konfiguriert; die Flags `-D` / `-W` / `-A` / `-F`
+gelten für Compiler-Lints von `verum build` statt für `verum lint`.
 
 #### Ausgabereihenfolge mit `--format json` {#output-ordering-with-format-json}
 

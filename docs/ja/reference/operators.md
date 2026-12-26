@@ -4,7 +4,7 @@ title: 演算子
 description: 完全な演算子一覧 — 優先順位、結合性、オーバーロードプロトコル。
 locale: "ja"
 canonicalId: "reference/operators"
-canonicalSha256: "bebc81aaae2a6599"
+canonicalSha256: "401c915f3074a7ea"
 slug: "/ja/docs/reference/operators"
 ---
 
@@ -18,30 +18,34 @@ Verum のすべての演算子をカテゴリ別に整理し、優先順位、�
 
 | 優先順位 | 演算子                                                           | 結合性        | オーバーロードプロトコル       |
 |---------:|------------------------------------------------------------------|---------------|--------------------------------|
-| 1        | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | 左            | —                              |
-| 2        | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&unsafe x`, `*x`| 前置          | `Neg`, `Not`, `BitNot` / `Deref` |
-| 3        | `as`（キャスト）                                                 | 左            | `From`, `Into`                 |
-| 4        | `**`（べき乗）                                                   | 右            | `Pow`                          |
+| 1        | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | 左            | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 2        | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | 前置 | `Neg`, `Not`, `Deref` |
+| 3        | `as`（キャスト）                                                 | 左            | —（コンパイラ検査付きキャスト） |
+| 4        | `**`（べき乗）                                                   | 右            | —（組み込み数値演算）          |
 | 5        | `*`, `/`, `%`                                                    | 左            | `Mul`, `Div`, `Rem`            |
 | 6        | `+`, `-`                                                         | 左            | `Add`, `Sub`                   |
 | 7        | `<<`, `>>`                                                       | 左            | `Shl`, `Shr`                   |
 | 8        | `&`（ビット論理積）                                              | 左            | `BitAnd`                       |
 | 9        | `^`（ビット排他的論理和）                                        | 左            | `BitXor`                       |
 | 10       | `\|`（ビット論理和）                                             | 左            | `BitOr`                        |
-| 11       | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is`                     | 左            | `Eq`, `Ord` / `PartialOrd`     |
+| 11       | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`          | 左            | `Eq` / `PartialEq`, `Ord` / `PartialOrd` |
 | 12       | `&&`（論理積）                                                   | 左            | 短絡評価                       |
 | 13       | `\|\|`（論理和）                                                 | 左            | 短絡評価                       |
-| 14       | `??`, `..`, `..=`, `->` / `implies`, `=>`, `<->` / `iff`         | 右            | —                              |
-| 15       | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | 右          | `AddAssign`, `SubAssign`, …    |
-| 16       | `\|>`（パイプ）                                                  | 左            | —                              |
+| 14       | `..`, `..=`（範囲）                                              | 非結合        | —                              |
+| 15       | `??`（Null 合体）                                                | 右            | —                              |
+| 16       | `->` / `implies`, `=>`, `<->` / `iff`（含意 / 双条件）           | 右            | —                              |
+| 17       | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | 右          | `AddAssign`, `SubAssign`, …    |
+| 18       | `\|>`（パイプ）                                                  | 左            | —                              |
 
 **数値が小さいほど結合が強くなります。** `*`（5）は `+`（6）より結合が強いため、`a + b * c` は `a + (b * c)` としてパースされます。
+
+**範囲、Null 合体、および含意は 3 つの異なるレベルを占めます**（14、15、16）：`..` / `..=` は `??` より強く結合し、`??` は `->` / `implies` / `=>` / `<->` / `iff` より強く結合します。`??` と含意演算子はどちらも右結合です（`a ?? b ?? c` は `a ?? (b ?? c)` とグループ化され、`P implies Q implies R` は `P implies (Q implies R)` とグループ化されます）。
 
 **3 つのビット演算子は 1 つではなく 3 つのレベルに分かれています** — C 言語と同様に `&` が `^` より強く、`^` が `|` より強くなります。したがって、`a | b & c` は `a | (b & c)` となり、`diff | a ^ b` は `diff | a` との XOR ではなく `a ^ b` の結果を `diff` に累積します。
 
 **比較は単一の左結合レベル**であるため、`a == b < c` は `(a == b) < c` とグループ化されます。連鎖した比較はパースされた後に型チェッカーによって拒否されます（`Bool` と数値の比較になるため）。代わりに `a < b && b < c` と書いてください。`is` と `in` もこのレベルに位置します。
 
-**代入は右辺全体を取り込みます。** `x = a ?? b` は `x = (a ?? b)` です。パイプライン `|>` だけは代入より結合が弱いため、`x = a |> f` は `(x = a) |> f` とグループ化されます。値をパイプで渡したい場合は `x = (a |> f)` のように括弧を付けてください。
+**代入は右辺全体を取り込みます。** `x = a ?? b` は `x = (a ?? b)` です。パイプライン `|>`（レベル 18）だけは代入より結合が弱いため、`x = a |> f` は `(x = a) |> f` とグループ化されます。値をパイプで渡したい場合は `x = (a |> f)` のように括弧を付けてください。
 
 **前置演算子は `as` より強く結合します。** `-a as Int` は `(-a) as Int` であり、`-2 ** 2` は `(-2) ** 2` です。
 
@@ -56,10 +60,8 @@ Verum のすべての演算子をカテゴリ別に整理し、優先順位、�
 | `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
 | `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
 | `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
-| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
 | `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
-| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
-| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `!a`, `~a`     | `Not`                    | `fn not(self) -> Self.Output`                         |
 | `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
 | `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
 | `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
@@ -69,7 +71,7 @@ Verum のすべての演算子をカテゴリ別に整理し、優先順位、�
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
 | （`*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` についても同様） |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
-| `a < b`        | `Ord`, `PartialOrd`      | `cmp(&Self) -> Ordering` を経由                       |
+| `a < b`        | `Ord`, `PartialOrd`      | `fn cmp(&self, other: &Self) -> Ordering` / `fn partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
@@ -97,6 +99,7 @@ Verum のすべての演算子をカテゴリ別に整理し、優先順位、�
 |-----------|---------------------------------------------------------|
 | `&&`      | 論理 AND、短絡評価（左辺が偽なら右辺をスキップ）。      |
 | `\|\|`    | 論理 OR、短絡評価。                                     |
+| `**`      | べき乗（組み込み数値演算、右結合）。                    |
 | `=`       | 代入。                                                  |
 | `..`      | 半開範囲（上限を含まない）。                            |
 | `..=`     | 閉範囲（上限を含む）。                                  |
@@ -128,7 +131,7 @@ Verum のすべての演算子をカテゴリ別に整理し、優先順位、�
 ## 単項参照演算子 {#unary-reference-operators}
 
 ```verum
-&x              // Tier 0 マネージド参照（CBGR 1.2–1.7 ns）
+&x              // Tier 0 マネージド参照（CBGR 目標 < 15 ns）
 &checked x      // Tier 1 コンパイラ証明済み参照（0 ns）
 &unsafe x       // Tier 2 プログラマ証明済み参照（0 ns）、`unsafe` ブロックが必要
 &mut x          // 可変参照
@@ -162,7 +165,7 @@ if x is not None             { use(x); }             // 否定
 
 :::note{title="`is` はガードを取らず、型テストはパターンとして扱われる"}
 
-**パターンの後ろのガードはパースエラーになります。** `is P if cond` という構文はありません。`matches!(x, P if cond)` はガード付きアームを持つ `match` に書き換えてください。
+**パターンの後ろのガードはパースエラーになります。** `is P if cond` という構文はありません。ガード付きのパターンテストはガード付きアームを持つ `match` として記述する必要があります。
 
     if v is Some2(n) if n > 0 { ... }
     error<E018>: Parse error: unexpected keyword `if`, expected `{`
@@ -180,16 +183,16 @@ if x is not None             { use(x); }             // 否定
 
 ## `as` 演算子 {#the-as-operator}
 
-`as` は生のメモリ再解釈ではなく**値変換**を行います。
+`as` は互換性のあるプリミティブ型、数値型、文字型、真偽値型、ポインタ型、参照型、およびプロトコルオブジェクト型の間で**コンパイラ検査付きの変換**を行います。
 
 ```verum
-let n: Int = 3.7 as Int;        // 3 に切り捨て（Float.to_int 経由）
-let s: Int = "42" as Int;       // パース — 不可能な場合はコンパイル時エラー
+let n: Int = 3.7 as Int;        // 0 方向へ切り捨てて 3（切り捨て警告あり）
+let code: Int = 'A' as Int;     // Unicode スカラー値（65）
 let p: &unsafe Byte = slice.as_ptr();
 let b: Byte = n as Byte;
 ```
 
-`as` は実装されている場合は `From`/`Into` プロトコルへ、プリミティブの場合はコンパイラ組み込みの変換へディスパッチします。
+`as` は `From` / `Into` プロトコルへディスパッチ**せず**、`Text` のパースも行えません（`"42" as Int` と書くと型エラーになります）。テキストのパースには `Text.parse_int()` または `FromStr.from_str`（たとえば `"42".parse_int()` や `Int.from_str(&"42")`）を使用してください。ユーザー定義型の変換には、`From.from(...)`、`.into()`、`TryFrom.try_from(...)`、または `.try_into()` を呼び出します。
 
 ## パイプ `|>` とメソッドパイプ `|> .method()` {#pipe-and-method-pipe-method}
 
@@ -234,7 +237,7 @@ let name = preferred ?? default ?? "anonymous";
 // preferred と default は Maybe<Text>、"anonymous" が最終的なフォールバック
 ```
 
-`a ?? b` は `a.is_some()` であれば `a.unwrap()` を返し、そうでなければ `b` を返します。左結合で連鎖します。
+`a ?? b` は `a.is_some()` であれば `a.unwrap()` を返し、そうでなければ `b` を返します。右結合で連鎖します（`a ?? b ?? c` は `a ?? (b ?? c)` とグループ化されます）。
 
 ## エラー伝播 `?` {#error-propagation}
 

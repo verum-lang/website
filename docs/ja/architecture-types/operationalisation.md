@@ -5,7 +5,7 @@ description: "ATS-V の方法論的概念を Verum 側の `public fn` として�
 slug: "/ja/docs/architecture-types/operationalisation"
 locale: "ja"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # 操作的実装 — 純粋データヘルパーと健全性ピン {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -83,7 +83,7 @@ ATS-V は次の 3 つの層から構成されます。
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | 安定した監査タグ。 |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | 時系列の半順序。比較不能なペアに対しては `false`。 |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | `d.chosen` が `Some(_)` である場合に限り真。 |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | `d.chosen` が `Maybe.Some(_)` である場合に限り真。 |
 | `observer_tag(o)`                  | `Observer → Text`                | 安定した監査タグ。 |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | 正準の 5 観測者名簿（`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`）。 |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | 安定した監査タグ。 |
@@ -140,6 +140,8 @@ ATS-V は次の 3 つの層から構成されます。
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | 安定した監査タグ。 |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | ピン留めされた `@arch_module(...)` の 13 個の基本フィールド名。 |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | ピン：基本名簿のサイズは厳密に 13 である。 |
+
+`core.architecture.parse.ArchParseError` は 5 つの正準 Verum エラーバリアント（`UnknownField`、`InvalidValue`、`MissingRequired`、`UnknownVariant`、`NotAnArchModuleAttribute`）を公開し、`Display`、`Debug`、`PartialEq`、および `Eq` を実装しています（一方、`verum_kernel::arch_parse::ArchParseError` は重複した宣言やフィールドに対する 6 番目のカーネル専用バリアント `DuplicateDeclaration` を追加します）。
 
 ピン留めされた 13 個の基本フィールド名（`exposes`、`requires`、`preserves`、`consumes`、`at_tier`、`foundation`、`stratum`、`lifecycle`、`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`、`composes_with`、`strict`）に加えて、`verum_kernel::arch_parse::parse_arch_module` はレコードフィールド `declarations`（`ShapeDeclarations`）および `cve_closure`（`CveClosure`、3 つのフラットな `cve_closure_*` フィールドと等価）も受け付けます。
 
@@ -244,7 +246,7 @@ Verum 側のヘルパーは、`verum_kernel::arch::*` における Rust 側の�
 - `stratum_is_admissible` はバリアント上でマッチします — 4 アーム。
 - `foundation_directly_subsumed_by` はペア上でマッチします — 有限の場合分け。
 - `tier_compatible_with` も本質的に同じ形状であり、有界な内部の `tier_list_contains` 走査を伴います。
-- `cve_closure_degree` は 3 フィールドのレコード上で `Some` 判別子を計数します。
+- `cve_closure_degree` は 3 フィールドのレコード上で `Maybe.Some` 判別子を計数します。
 - `time_point_precedes` はペア上でマッチします — 分岐する未来は明示的に比較不能となります。
 
 純粋データでは*ない*ものは次のとおりです。
@@ -334,4 +336,4 @@ module my_app.corpus_root;
 
 ## 8. バリアント命名注記 — `Tier.Check` {#8-variant-naming-note-tier-check}
 
-`core.architecture.types.Tier` と `verum_kernel::arch::Tier` の双方において、型検査専用の実行 Tier の名前は `Check`（`TierCheck` ではない）です。カーネルパーサ `verum_kernel::arch_parse::parse_tier` は `@arch_module(at_tier: Tier.Check)` で `Tier.Check` を受理し、`Tier.TierCheck` を `UnknownVariant { kind: "Tier", value: "TierCheck" }` で拒否します。クロスサイド整合性テスト `pin_tier_variants_aligned` は、双方が識別子 `Check` を維持することを強制します。
+`core.architecture.types.Tier` と `verum_kernel::arch::Tier` の双方において、型検査専用の実行 Tier の名前は `Check`（`TierCheck` ではない）です。カーネルパーサ `verum_kernel::arch_parse::parse_tier` は `@arch_module(at_tier: Tier.Check)` で `Tier.Check` を受理し、`Tier.TierCheck` を `ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }` で拒否します。クロスサイド整合性テスト `pin_tier_variants_aligned` は、双方が識別子 `Check` を維持することを強制します。

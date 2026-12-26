@@ -5,7 +5,7 @@ description: Entdecken Sie die Verum-Sprachplattform – Sprache, Ausführung, B
 slug: "/de/docs/intro"
 locale: "de"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # Die Verum-Sprachplattform {#the-verum-language-platform}
@@ -47,7 +47,8 @@ fn main() {
 ```
 
 Speichern Sie dies als `order.vr` und führen Sie `verum run --interp order.vr`
-aus (gibt `Order 1 paid: 42` aus) oder `verum verify order.vr`, um die
+aus (`--interp` ist die Kurzform für `--tier interpret` und gibt
+`Order 1 paid: 42` aus) oder `verum verify order.vr`, um die
 Verfeinerungstypen `Positive` statisch einzulösen. Eine einheitliche Form
 `type ... is` deckt Verfeinerungstypen, Records und Summentypen ab;
 `implement` bindet Methoden an; `match` prüft auf Vollständigkeit;
@@ -88,10 +89,11 @@ diesen Bytecode direkt aus, während LLVM-AOT ihn in ein natives Programm
 kompiliert. Verwenden Sie explizite Modi, wenn Sie das Verhalten vergleichen:
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # Kurzform: verum run --interp events.vr
+verum run --tier aot events.vr         # Kurzform: verum run --aot events.vr
 ```
 
+`--interp` und `--aot` sind Kurzformen für `--tier interpret` und `--tier aot`.
 Beide Modi teilen sich eine Sprache und eine Zwischendarstellung, ihre
 Implementierungsabdeckung muss jedoch für Ihre jeweilige Arbeitslast bewertet
 werden. Der [Laufzeitleitfaden](/de/docs/architecture/runtime-tiers) erläutert
@@ -145,8 +147,12 @@ ihr Lebenszyklusstatus machen die beabsichtigte Struktur inspizierbar.
 ### Werkzeuge und Entwicklungszyklus {#tools-and-the-development-loop}
 
 Die CLI führt Kompilierung und Ausführung mit Befehlen für Formatierung,
-Tests und Analyse zusammen. Die Editor-Integration nutzt den Language Server.
-Beginnen Sie mit den [CLI-Werkzeugen](/de/docs/tooling/cli), der
+Tests und Analyse zusammen. Für einen integrierten lokalen Workspace mit
+Editor, Quellarchitektur-Ansicht und quellgebundenen Ausführungsergebnissen
+starten Sie **Verum Studio** mit `verum studio .` (siehe die
+[Studio-Übersicht](/de/studio) und das [Studio-Handbuch](/de/docs/tooling/studio)).
+Die Editor-Integration nutzt den Language Server. Beginnen Sie mit den
+[CLI-Werkzeugen](/de/docs/tooling/cli), der
 [Editor-Unterstützung](/de/docs/tooling/lsp) oder der
 [Befehlsreferenz](/de/docs/reference/cli-commands).
 

@@ -4,7 +4,7 @@ title: 异步与并发
 description: "Verum 文档：异步与并发。"
 locale: "zh"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/zh/docs/language/async-concurrency"
 ---
 
@@ -69,7 +69,7 @@ let handle = spawn { fetch(url).await };
 
 标准库中的 `core.async.task.JoinHandle<T>` 将 `Future.Output` 声明为 `Result<T, JoinError>`。关键字的任务表示与这个库记录类型并不共享同一套受检查的完成路径：由关键字推断得到的句柄可以直接产出 `T`。库类型注解既不保证支持取消，也不会插入 join-error 层。关于其区别——尤其是当 `T` 本身也是 `Result` 时——请参阅[任务结果边界](/zh/docs/cookbook/async-basics#task-results-and-join-errors)。
 
-**已知限制：** 对同一个句柄进行两次 await 会被接受。不要依赖检查器来强制执行单消费者句柄纪律。在收集任务结果时，请按值消耗句柄。
+**已知限制：** 对同一个句柄进行两次 await 目前会被接受。不要依赖检查器来强制执行单消费者句柄纪律。在收集任务结果时，请按值消耗句柄。
 
 ### 上下文转发 {#context-forwarding}
 
@@ -300,8 +300,11 @@ async_worker_threads = 0          # 自动确定工作线程数
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

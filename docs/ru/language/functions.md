@@ -4,7 +4,7 @@ title: Функции
 description: "Документация Verum: Функции."
 locale: "ru"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/ru/docs/language/functions"
 ---
 
@@ -208,7 +208,7 @@ fn reverse() -> Int { apply(difference, 11, 27) } // -5
 Шаблоны параметров, а не только имена:
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -484,7 +484,9 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Несколько предусловий в одной строке `requires` перечисляются через запятую.
+Несколько предусловий можно перечислить через запятую в одном предложении
+`requires` либо объединить конъюнкцией, повторяя ключевое слово `requires` на
+отдельных строках.
 
 ### `ensures` — постусловия {#ensures-postconditions}
 
@@ -497,12 +499,11 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Каждое ключевое слово `ensures` принимает одно булево выражение; несколько
-предложений объединяются конъюнкцией путём повторения ключевого слова.
-`result` ссылается на возвращаемое значение. См.
-**[Верификация → Контракты](/ru/docs/verification/contracts)** для краткой
-сводки о двух частых ошибках (никакого `where requires`; по одному
-`ensures` на каждое условие).
+Несколько постусловий можно записать либо через запятую в одном предложении
+`ensures`, либо повторяя ключевое слово `ensures`; для постусловий также
+принимается форма `where ensures <expr>` (`where requires` не разбирается).
+`result` ссылается на возвращаемое значение. Полную грамматику предложений см. в
+**[Верификация → Контракты](/ru/docs/verification/contracts)**.
 
 ### `old(expr)` в постусловиях {#old-expr-in-postconditions}
 
@@ -513,7 +514,7 @@ fn abs(x: Int) -> Int
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -573,8 +574,10 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 
 - `?` пробрасывает `Result.Err` или `Maybe.None` через преобразование
   возврата вызываемого объекта либо его локальный обработчик `try`.
-- `throw E` конструирует и пробрасывает ошибку; допустимо только при
-  объявленном `throws(...)`.
+- `throw E` конструирует и пробрасывает ошибку. Вне блока `try ... recover`
+  использование `throw` в функции без подходящего предложения `throws(...)`
+  выдаёт предупреждение компилятора (объявите `throws(...)` в сигнатуре или
+  обработайте ошибку в `try ... recover`).
 
 ## Замыкания {#closures}
 
@@ -750,5 +753,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

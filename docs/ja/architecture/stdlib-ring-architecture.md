@@ -4,7 +4,7 @@ title: "標準ライブラリリングアーキテクチャ"
 description: "Verum core/ の 9 層非巡回依存アーキテクチャ、凝集リング、ランタイムプロファイル、および事前コンパイル済み .vbca アーカイブ。"
 locale: "ja"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "10d723951ab7b933"
+canonicalSha256: "1f8cb63cbc315c92"
 slug: "/ja/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -71,12 +71,12 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 
 ```mermaid
 flowchart BT
-    R0["リング 0 · primitive（凝集）<br/>base, types, intrinsics, collections.{list,map,set}, text.text"]
+    R0["リング 0 · primitive（凝集）<br/>base, types, intrinsics, collections.{list,map,set,slice}, text.{text,char,binary64}"]
     R05["リング 0.5 · contract<br/>context.random, base.serde"]
-    R1["リング 1 · platform（凝集）<br/>sys, mem, sync.atomic, intrinsics.lowlevel, net.addr, base.env"]
+    R1["リング 1 · platform（凝集）<br/>sys, mem, target, sync.atomic, intrinsics.lowlevel, simd, net.addr, base.env"]
     R15["リング 1.5 · byte-primitive<br/>hash, mac, random, subtle, security.{ecc,cipher,aead,kdf.hkdf,kdf.pbkdf2}"]
-    R2["リング 2 · data<br/>collections, text, encoding, math, simd, logic, io, time, sync, configuration, id, ..."]
-    R3["リング 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, cache, action, eval, ..."]
+    R2["リング 2 · data<br/>collections, text, encoding, math, simd.bytes, logic, io, time, sync, net.url, sys.interrupt, configuration, id, ..."]
+    R3["リング 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, sys.signal, cache, action, eval, ..."]
     R4["リング 4 · language-services<br/>meta, cog, proof, verify, archive, script, diagnostics"]
     R5["リング 5 · domain<br/>database, net, security, term, shell, cli, mesh, storage, redis, protobuf, search, compress, money, ..."]
     R55["リング 5.5 · integration-client<br/>security.{sigstore,tuf,oidc,secrets,transparency_log,spiffe.workload_api,x509.{crl,ocsp,verifier}}, mesh.{xds.client,k8s}"]
@@ -97,12 +97,12 @@ flowchart BT
 
 | リング | 名前 | 凝集 | 宣言されたモジュール（`core/rings.toml`） | アーキテクチャ上の役割 |
 |---|---|---|---|---|
-| `0` | `primitive` | はい（`inherited_budget = 40`） | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `text.text` | 文法、型チェッカ、`@derive`、およびプレリュードが参照する言語語彙 |
+| `0` | `primitive` | はい（`inherited_budget = 40`） | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `collections.slice`, `text.text`, `text.char`, `text.binary64` | 文法、型チェッカ、`@derive`、およびプレリュードが参照する言語語彙 |
 | `0.5` | `contract` | いいえ | `context.random`, `base.serde` | プラットフォーム実装や I/O 実装を持たず、リング `0` のみに依存する純粋なプロトコルおよび `context` 契約 |
-| `1` | `platform` | はい | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` | ハードウェア、システムコール、CBGR（ケイパビリティ付き世代参照）アロケータ、メモリ順序、プロセス環境、およびアドレス値の境界 |
+| `1` | `platform` | はい | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` | ハードウェア、ターゲットメタデータ、SIMD プリミティブ、システムコール、CBGR（ケイパビリティ付き世代参照）アロケータ、メモリ順序、プロセス環境、およびアドレス値の境界 |
 | `1.5` | `byte-primitive` | いいえ | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.hkdf`, `security.kdf.pbkdf2`, `security.cipher`, `security.aead` | バイト列に対する純粋な計算：ダイジェスト、鍵付き MAC、エントロピ、定数時間演算、楕円曲線、KDF、暗号、および AEAD |
-| `2` | `data` | いいえ | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | コンテナ、フォーマット、シリアライズ、代数数学、SIMD、同期 I/O、ウォールクロック／単調増加クロック、ロック、および値アルゴリズム |
-| `3` | `runtime` | いいえ | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | 実行サービス：非同期エグゼキュータ、タスク、チャネル、構造化スーパービジョン、DI コンテキストスコープ、可観測性、およびランタイム支援数学 |
+| `2` | `data` | いいえ | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | コンテナ、フォーマット、シリアライズ、代数数学、バイト単位 SIMD ヘルパー、URL 解析、割り込みヘルパー、同期 I/O、ウォールクロック／単調増加クロック、ロック、および値アルゴリズム |
+| `3` | `runtime` | いいえ | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | 実行サービス：非同期エグゼキュータ、タスク、チャネル、構造化スーパービジョン、DI コンテキストスコープ、シグナル監視、可観測性、およびランタイム支援数学 |
 | `4` | `language-services` | いいえ | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` | コンパイル時メタプログラミング、パッケージマニフェスト／署名、証明カーネルブリッジ、検証 API、組み込みスクリプト、および診断 |
 | `5` | `domain` | いいえ | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.frameworks`, `math.foundations`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` | 完全なアプリケーションサブシステム：SQLite/Postgres/MySQL クライアント、HTTP/TLS/QUIC ネットワーキング、X.509/ポリシーセキュリティ、TUI、CLI/シェル DSL、アダプタ |
 | `5.5` | `integration-client` | いいえ | `security.spiffe.workload_api`, `security.x509.crl_client`, `security.x509.ocsp_client`, `security.x509.verifier`, `security.sigstore`, `security.tuf`, `security.oidc`, `security.transparency_log`, `security.secrets`, `mesh.xds.client`, `mesh.k8s` | `net`（リング `5`）の厳密に上位に位置するネットワーク呼び出し統合クライアント |
@@ -148,8 +148,8 @@ python3 scripts/ci/check_core_rings.py --census
 
 ファイルのリングは `core/rings.toml` 内の**最長宣言プレフィックス**によって解決されます。これにより、単一のユーザー向けディレクトリが複数のリングにまたがってきれいに展開できます。
 
-- **下位への上書き**: `collections.list`、`collections.map`、`collections.set`、`text.text` はリング `0` に下がる一方で、特殊なコンテナ（`deque`、`btree`、`bloom`）および正規表現／フォーマットはリング `2` に残ります。`sync.atomic` と `net.addr` はリング `1` に下がる一方で、ミューテックスはリング `2` に、DNS 解決（`net.resolve`）はリング `5` に残ります。
-- **上位への上書き**: `base.serde` はリング `0.5`（リング `0` では使われないシリアライズプロトコル）に上がり、`base.env` はリング `1`（OS 環境変数クエリ）に上がり、値アルゴリズム（`base.semver`、`base.glob`、`base.string_distance`、`base.data`、`base.log`、`base.retry`、`base.coinductive`）はリング `2` に上がります。
+- **下位への上書き**: `collections.{list,map,set,slice}` と `text.{text,char,binary64}` はリング `0` に下がる一方で、特殊なコンテナ（`deque`、`btree`、`bloom`）および正規表現／フォーマットはリング `2` に残ります。`sync.atomic` と `net.addr` はリング `1` に下がる一方で、ミューテックスはリング `2` に、DNS 解決（`net.resolve`）はリング `5` に残ります。`net.url` はリング `2` に下がります。
+- **上位への上書き**: `base.serde` はリング `0.5`（リング `0` では使われないシリアライズプロトコル）に上がり、`base.env` はリング `1`（OS 環境変数クエリ）に上がり、`simd.bytes`、`sys.interrupt`、および値アルゴリズム（`base.semver`、`base.semver_constraint`、`base.glob`、`base.string_distance`、`base.data`、`base.log`、`base.retry`、`base.coinductive`）はリング `2` に上がり、`sys.signal` は `signal` と並んでリング `3` に上がります。
 
 プレフィックス解決ではアンブレラがそれ自身のリングとして認識されるため、リング `0` のファイルは、上向き依存を引き起こすリング `2` のアンブレラ（`mount core.collections.List;`）ではなく、定義元サブモジュール（`mount core.collections.list.List;`）をインポートする必要があります。
 

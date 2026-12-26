@@ -4,7 +4,7 @@ title: Attributregister
 description: "Vollständige Referenz der Deklarationsattribute von Verum, ihrer gültigen Ziele, Argumente und Validierungsregeln."
 locale: "de"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "efe69f5688c50c6b"
+canonicalSha256: "e58a84b043a12e3a"
 slug: "/de/docs/reference/attribute-registry"
 ---
 
@@ -78,7 +78,7 @@ Derive-Generator erstellt wird. Siehe
 | `@repr(transparent)` | type (ein Feld) | identisches Layout zum inneren Feld |
 | `@repr(align(N))` | type | erzwingt Ausrichtung auf `N` Bytes |
 | `@repr(packed)` | type | kein Padding zwischen Feldern |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | sum type | wählt die Breite des Diskriminators |
+| `@repr(UInt8)`, `@repr(UInt16)`, `@repr(UInt32)`, `@repr(UInt64)` | sum type | wählt die Breite des Diskriminators (vorzeichenbehaftete `Int8`..`Int64`, `Byte`, `USize`/`ISize` sowie kleingeschriebene Aliase wie `u8`..`u64` werden ebenfalls akzeptiert) |
 | `@align(N)` | type, field | erzwingt Ausrichtung auf `N` Bytes |
 | `@packed` | type | entfernt Padding zwischen Feldern (im Konflikt mit `@bitfield`) |
 | `@bitfield` | type | deklariert einen gepackten Bitfield-Container (im Konflikt mit `@repr` und `@packed`) |
@@ -119,7 +119,6 @@ Die vollständige von der Grammatik zugelassene Menge:
 | `@verify(coherent_runtime)` | fn, type | ω · 2 + 4 | hybride operationelle Kohärenz — α-Zertifikat + Laufzeit-ε-Monitor; Spur-beschränkt; CI ≤ 5 min |
 | `@verify(coherent)` | fn, type | ω · 2 + 5 | strenge operationelle Kohärenz — bidirektionale α/ε-Prüfung; einfach-exponentiell; CI ≤ 30 min. Für sicherheitskritischen Code mit voller operationeller Kohärenz |
 | `@verify(synthesize)` | fn, type | ≤ ω · 3 + 1 | Synthesemodus — erzeugt einen Term, der die Spezifikation erfüllt, statt ihn nur zu prüfen; Capability-Router delegiert an einen synthesefähigen Adapter (SyGuS-basiert) |
-| `@verify(assume)` | fn, type | — | Ausstiegsklausel — dem Programmierer vertrauen; **es wird keine Verifikation durchgeführt**. Außerhalb der Leiter; audit-erfasst über `verum audit --assumptions` |
 | `@framework(name, "citation")` | axiom, theorem, lemma | — | markiert eine Aussage als vertrauenswürdiges Axiom aus einem externen Framework. Aufgeführt über `verum audit --framework-axioms`. |
 | `@framework_translate(src, dst, "citation")` | axiom, theorem, lemma | — | Zitat für eine Übersetzungsbrücke zwischen Frameworks. |
 
@@ -136,7 +135,7 @@ als fehlgeformte Kette abgelehnt wird.
 |----------|-------|----------|
 | `@trusted` | fn | markiert eine Funktion trotz unsicherer Operationen als verifiziert-sicher (audit-erfasst) |
 | `@unsafe_fn` | fn | markiert eine Funktion als einen `unsafe`-Kontext erfordernd |
-| `@must_use` / `@must_use("msg")` | fn, type, param | warnt, wenn der Rückgabewert ungenutzt bleibt |
+| `@must_use` / `@must_use("msg")` | fn, type | warnt, wenn der Rückgabewert ungenutzt bleibt |
 | `@must_consume` | type | Alias für `type linear` — Wert muss genau einmal konsumiert werden |
 | `@must_handle` | type | Fehler-/Ergebnistyp, den Aufrufer behandeln müssen |
 | `@noescape` | param | beschränkt eine verwaltete Parameter-Ausleihe auf den synchronen Aufruf |
@@ -222,7 +221,7 @@ public fn double(n: Int) -> Int { n + n }
 // Reine Zeugen-Extraktion (Coq).
 @extract_witness(coq)
 public theorem isqrt(n: Int { n >= 0 }) -> Int
-    where (Int { result * result <= n })
+    ensures result * result <= n
 { ... }
 
 // Vertragserhaltende Extraktion über eine FFI-Grenze hinweg.
@@ -268,8 +267,8 @@ der `verum.toml` — siehe
 | `@no_mangle` | fn, static | Symbolnamen für das Linken beibehalten |
 | `@link_name("name")` | fn | Linker-Symbolnamen überschreiben |
 | `@link_section("name")` | fn | Symbol in einer benannten ELF- / Mach-O- / PE-Sektion platzieren |
-| `@ownership(transfer_to = "caller" \| "callee")` | ffi item | Eigentumsübergang an der Grenze |
-| `@ownership(borrow = [...])` | ffi item | Parameter werden ausgeliehen, nicht übertragen |
+| `@ownership(transfer_to = "ptr")` / `@ownership(transfer_from = "ptr")` | ffi item | Eigentumsübergang an der Grenze |
+| `@ownership(borrow)` / `@ownership(shared)` | ffi item | entliehenes oder geteiltes Eigentum über die Grenze hinweg |
 | `@console` | `fn main` | Windows-PE `/SUBSYSTEM:CONSOLE` (Standard; außerhalb von Windows ignoriert) |
 | `@gui` | `fn main` | Windows-PE `/SUBSYSTEM:WINDOWS` (kein Konsolenfenster; außerhalb von Windows ignoriert) |
 
@@ -298,8 +297,8 @@ der `verum.toml` — siehe
 | `@inline(always)` | fn | Inlining an jeder Aufrufstelle erzwingen |
 | `@inline(never)` | fn | Inlining verbieten (für kalte Fehlerpfade) |
 | `@inline(release)` | fn | nur in Release-Builds inlinen; wird in Debug-Builds als `suggest` behandelt |
-| `@hot` | fn, match arm | als heißen Pfad markieren; Optimierung / Layout dorthin gewichten (im Konflikt mit `@cold`) |
-| `@cold` | fn, match arm | als kalten Pfad markieren; weggewichten (im Konflikt mit `@hot` und `@inline`) |
+| `@hot` | fn | als heißen Pfad markieren; Optimierung / Layout dorthin gewichten (im Konflikt mit `@cold`) |
+| `@cold` | fn | als kalten Pfad markieren; weggewichten (im Konflikt mit `@hot` und `@inline`) |
 | `@likely` | expr, match arm | Sprungvorhersage-Hinweis — voraussichtlich genommen (im Konflikt mit `@unlikely`) |
 | `@unlikely` | expr, match arm | Sprungvorhersage-Hinweis — voraussichtlich nicht genommen (im Konflikt mit `@likely`) |
 
@@ -320,7 +319,7 @@ der `verum.toml` — siehe
 | `@parallel` | loop | für parallele Schleifenausführung markieren |
 | `@reduce(op)` | loop | einen Reduktionsoperator deklarieren (`add`, `multiply`, `min`, `max`, `bitand`, `bitor`, `bitxor`, `and`, `or` oder die entsprechenden Operatortokens) |
 | `@prefetch(access = read \| write, locality = N)` | stmt, expr | Cache-Prefetch-Hinweis; `locality` liegt zwischen 0 und 3 (0 = Streaming; 3 = hohe zeitliche Lokalität) |
-| `@assume(expr)` | stmt, expr, fn | ein Optimierungs-Annahmeprädikat bereitstellen |
+| `@assume(expr)` | stmt, expr | ein Optimierungs-Annahmeprädikat bereitstellen |
 | `@access_pattern(sequential \| random \| streaming)` | field, expr | Zugriffsmuster für Layout- / Prefetch-Optimierungen deklarieren |
 
 ### Codegenerierung {#code-generation}
@@ -373,7 +372,7 @@ der `verum.toml` — siehe
 | Attribut | Ziele | Semantik |
 |----------|-------|----------|
 | `@test` | fn (ohne Arg.) | als Unit-Test registrieren; bestanden genau dann, wenn die Funktion ohne Panic zurückkehrt |
-| `@property` | fn (typisierte Param.) | eigenschaftsbasierter Test — der Testrahmen speist zufällige Eingaben ein (Standard 100) und schrumpft bei Fehlschlag. Siehe **[Tooling → Eigenschaftsbasiertes Testen](/de/docs/tooling/property-testing)**. |
+| `@property` | fn (typisierte Param.) | eigenschaftsbasierter Test — der Testrahmen speist zufällige Eingaben ein (Standard 256) und schrumpft bei Fehlschlag. Siehe **[Tooling → Eigenschaftsbasiertes Testen](/de/docs/tooling/property-testing)**. |
 | `@property(runs = N)` | fn | Iterationsanzahl pro Eigenschaft überschreiben (positive Ganzzahl). |
 | `@property(seed = 0x…)` | fn | einen einzelnen deterministischen Seed für CI oder Reproduktion festlegen. |
 | `@test_case(args…)` | fn (positionale Param.) | einen Test parametrisieren. Mehrfaches Angeben des Attributs expandiert zu separaten Testfällen, die `Int`-, `Bool`-, `Text`- und `Float`-Literale akzeptieren. |
@@ -397,7 +396,7 @@ der `verum.toml` — siehe
 | Attribut | Ziele | Semantik |
 |----------|-------|----------|
 | `@unused` | param, field, item | Warnungen über ungenutzte Elemente unterdrücken |
-| `@must_use` | fn, type, param | warnen, wenn das Ergebnis verworfen wird |
+| `@must_use` | fn, type | warnen, wenn das Ergebnis verworfen wird |
 | `@validate(min_length = N, max_length = N, min = X, max = Y)` | type, field | Validierungseinschränkungen |
 | `@range(min = X, max = Y)` | field | numerische Bereichseinschränkung |
 | `@length(min = N, max = N, exact = N)` | field | Längenbeschränkung für Text oder Sammlungen |
@@ -435,7 +434,7 @@ der `verum.toml` — siehe
 
 | Attribut | Ziele | Semantik |
 |----------|-------|----------|
-| `@std` / `@std(Group)` | fn, type | automatische Bereitstellung von Standardkontexten |
+| `@std` / `@std(Group)` | fn | automatische Bereitstellung von Standardkontexten |
 | `@specialize` / `@specialize(negative = ..., rank = N)` | impl | Spezialisierung von Protokollimplementierungen |
 | `@marker` | protocol | Protokoll als Marker-Protokoll kennzeichnen (keine Methoden) |
 | `@auto` | protocol | Protokoll automatisch für qualifizierende Typen implementieren |

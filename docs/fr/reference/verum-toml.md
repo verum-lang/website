@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentation Verum : Verum.toml."
 locale: "fr"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "81b896d6daae94af"
+canonicalSha256: "c75b162bbdf55100"
 slug: "/fr/docs/reference/verum-toml"
 ---
 
@@ -51,9 +51,9 @@ profile = "application"          # application | systems | research
 
 | Profil | Unsafe | Types dépendants | Public cible |
 |--------|--------|------------------|--------------|
-| `application` (par défaut) | — | sur activation | ~80 % des utilisateurs — sans `unsafe`, raffinements + vérifications à l'exécution |
+| `application` (par défaut) | ✗ | sur activation | ~80 % des utilisateurs — sans `unsafe`, raffinements + vérifications à l'exécution |
 | `systems`                  | ✓ | ✓ | allocateurs, pilotes, code système |
-| `research`                 | ✓ | ✓ + vérification requise | code centré sur les preuves |
+| `research`                 | ✗ | ✓ + vérification requise | code centré sur les preuves (preuves formelles, sans `unsafe`) |
 
 ## `[dependencies]`, `[dev_dependencies]`, `[build_dependencies]` {#dependencies-devdependencies-builddependencies}
 
@@ -108,15 +108,22 @@ La CLI accepte `verum build --features gpu` et `--all-features`. La publication 
 
 ```toml
 [build]
-target            = "native"         # ou un triplet cible
-opt_level         = 2                # 0-3
-incremental       = true
-lto               = false            # booléen ici ; utilisez [lto] pour les stratégies
-codegen_units     = 16
-panic             = "unwind"         # unwind | abort
+# Paramètres actifs
 windows_subsystem = "console"        # console | gui (Windows PE uniquement ; --windows-subsystem prime)
 strict_codegen    = false            # promeut les contournements tolérants de classe bogue en erreurs fatales (--strict-codegen prime)
+
+# Paramètres prospectifs (analysés et validés, pas encore câblés dans le pipeline de build)
+target            = "native"         # contrôle actif : [llvm].target_triple ou --target en CLI
+opt_level         = 2                # contrôle actif : [profile.<dev|release>].opt_level ou --release
+incremental       = true             # prospectif
+lto               = false            # contrôle actif : [linker].lto ou --lto en CLI
+codegen_units     = 16               # prospectif
+panic             = "unwind"         # prospectif (unwind | abort)
 ```
+
+:::note{title="Champs `[build]` actifs et prospectifs"}
+Seuls `windows_subsystem` et `strict_codegen` sous `[build]` sont câblés dans le pipeline de build. Les autres champs (`target`, `opt_level`, `incremental`, `lto`, `codegen_units` et `panic`) sont analysés et validés par le chargeur de manifeste, qui émet un diagnostic de débogage lorsqu'ils prennent une valeur autre que celle par défaut, mais n'affectent pas encore la génération de code. Utilisez `[llvm].target_triple` / `--target`, `[profile.<dev|release>].opt_level` / `--release` et `[linker].lto` / `--lto` pour un contrôle actif.
+:::
 
 `windows_subsystem` contrôle si les exécutables Windows PE allouent une fenêtre de console au démarrage (`/SUBSYSTEM:CONSOLE` contre `/SUBSYSTEM:WINDOWS`) et est ignoré sur les cibles non Windows. L'ordre de priorité est `--windows-subsystem`, puis `[build].windows_subsystem`, puis un attribut source `@gui` / `@console` sur `fn main`, puis `console`.
 
@@ -142,27 +149,28 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 
 `tier` accepte les chaînes `"0"`, `"interpreter"`, `"interp"` pour le mode interpréteur et `"1"`, `"aot"`, `"release"`, `"native"` pour la compilation AOT. `cbgr_checks` est en kebab-case, correspondant au [modèle de références à trois niveaux](/fr/docs/language/cbgr) : `optimized` laisse l'analyse d’échappement élider les vérifications qu'elle peut prouver sûres, `proven` ne vérifie que ce qui n'a pas pu être prouvé et `audit-points` restreint les vérifications aux points frontières. Chaque clé et chaque sous-table sont facultatives ; un `[profile.release]` absent retombe sur les valeurs par défaut release du compilateur.
 
-### Niveaux de vérification — échelle à quatorze stratégies {#verification-levels-fourteen-strategy-ladder}
+### Niveaux de vérification — échelle à treize stratégies {#verification-levels-fourteen-strategy-ladder}
 
-Le champ `verification` de chaque profil (et `default_strategy` de `[verify]` ci-dessous) accepte l'une des quinze chaînes en minuscules : les quatorze stratégies de vérification admises par la grammaire plus la sentinelle `none` réservée à l'outillage. Les stratégies sont ordonnées sur une échelle d'ordinaux ν strictement monotone afin que les promotions soient toujours vérifiées dans un seul sens (souple → strict).
+Le champ `verification` de chaque sous-table `[profile.*]` accepte l'une des quatorze chaînes en minuscules : les treize stratégies de vérification admises par la grammaire plus la sentinelle `none` réservée à l'outillage. Les stratégies sont ordonnées sur une échelle d'ordinaux ν strictement monotone afin que les promotions soient toujours vérifiées dans un seul sens (souple → strict).
 
-| Valeur               | Ordinal ν      | Stratégie                                                                                      | Quand la choisir |
-|----------------------|:--------------:|------------------------------------------------------------------------------------------------|------------------|
-| `none`               | —              | Non vérifié (sentinelle réservée à l'outillage — ne correspond à aucun attribut `@verify(...)`) | Jamais sélectionnée automatiquement ; uniquement par surcharge explicite. |
-| `runtime`            | 0              | Assertions à l'exécution ; aucune preuve formelle                                              | Valeur par défaut pour le profil `application`. |
-| `static`             | 1              | Flux de données + CBGR                                                                         | Raffinements trivialement décidables sans SMT. |
-| `fast`               | 2              | Routeur de capacités avec délai réduit (≤ 100 ms / objectif)                                   | Tolérant à UNKNOWN ; développement itératif. |
-| `complexity_typed`   | < ω (n)        | Vérification en arithmétique bornée (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀) ; temps polynomial ; CI ≤ 30 s | Protocoles cryptographiques, temps réel, embarqué. |
-| `formal`             | ω              | Vérification SMT complète (stratégie par défaut)                                               | Valeur `dev` par défaut pour le profil `research`. |
-| `proof`              | ω + 1          | Bloc de tactiques utilisateur + re-vérification par le noyau (domine SMT ; admet l'induction)  | Théorèmes / lemmes fondamentaux. |
-| `thorough`           | ω · 2          | Course en portefeuille avec délai étendu ; `decreases` / `invariant` / `frame` obligatoires    | Détecte les spécifications manquantes. |
-| `reliable`           | ω · 2 + 1      | `thorough` + accord inter-solveurs : deux adaptateurs doivent tous deux retourner UNSAT        | UNKNOWN en cas de désaccord. |
-| `certified`          | ω · 2 + 2      | `reliable` + matérialisation de certificat + export multiformat                                | Valeur `release` par défaut pour le profil `research` ; requis pour l'export `.verum-cert` (Coq / Lean / Dedukti / Metamath). |
-| `coherent_static`    | ω · 2 + 3      | Cohérence opérationnelle faible — certificat α + assertion ε symbolique ; polynomial en `\|P\|·\|φ\|` ; CI ≤ 60 s | Solution de repli en production pour le code exigeant la cohérence. |
-| `coherent_runtime`   | ω · 2 + 4      | Cohérence opérationnelle hybride — certificat α + moniteur ε à l'exécution ; borné par trace ; CI ≤ 5 min | Cohérence hybride ; surveillance à l'exécution acceptable. |
-| `coherent`           | ω · 2 + 5      | Cohérence opérationnelle stricte — vérification bidirectionnelle α/ε ; simplement exponentielle ; CI ≤ 30 min | Code critique pour la sûreté exigeant une cohérence opérationnelle complète. |
-| `synthesize`         | ≤ ω · 3 + 1    | Recherche inverse de preuve (synthèse) ; trous comblés par l'adaptateur SyGuS via le routeur de capacités | Coût non borné — sur activation explicite uniquement. |
-| `assume`             | —              | **Aucune vérification n'est effectuée** — échappatoire hors de l'échelle                       | Suivi en audit via `verum audit --assumptions` ; à utiliser uniquement lorsque l'obligation est établie hors du pipeline de vérification. |
+Comme `VerificationLevel` se désérialise avec des noms de variantes en minuscules (sans traits de soulignement), `[profile.*].verification` écrit les trois stratégies à plusieurs mots sans traits de soulignement (`complexitytyped`, `coherentstatic`, `coherentruntime`), tandis que les attributs `@verify(...)` au niveau du source et `[verify].default_strategy` utilisent les orthographes avec traits de soulignement de la grammaire (`complexity_typed`, `coherent_static`, `coherent_runtime`).
+
+| `[profile.*].verification` | Orthographe `@verify(...)` | Ordinal ν | Stratégie | Quand la choisir |
+|----------------------------|----------------------------|:---------:|-----------|------------------|
+| `none` | *(outillage uniquement)* | — | Non vérifié (sentinelle réservée à l'outillage — ne correspond à aucun attribut `@verify(...)`) | Jamais sélectionnée automatiquement ; uniquement par surcharge explicite. |
+| `runtime` | `runtime` | 0 | Assertions à l'exécution ; aucune preuve formelle | Valeur par défaut pour le profil `application`. |
+| `static` | `static` | 1 | Flux de données + CBGR | Raffinements trivialement décidables sans SMT. |
+| `fast` | `fast` | 2 | Routeur de capacités avec délai réduit (≤ 100 ms / objectif) | Tolérant à UNKNOWN ; développement itératif. |
+| `complexitytyped` | `complexity_typed` | < ω (n) | Vérification en arithmétique bornée (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀) ; temps polynomial ; CI ≤ 30 s | Protocoles cryptographiques, temps réel, embarqué. |
+| `formal` | `formal` | ω | Vérification SMT complète (stratégie par défaut) | Valeur `dev` par défaut pour le profil `research`. |
+| `proof` | `proof` | ω + 1 | Bloc de tactiques utilisateur + re-vérification par le noyau (domine SMT ; admet l'induction) | Théorèmes / lemmes fondamentaux. |
+| `thorough` | `thorough` | ω · 2 | Course en portefeuille avec délai étendu ; `decreases` / `invariant` / `frame` obligatoires | Détecte les spécifications manquantes. |
+| `reliable` | `reliable` | ω · 2 + 1 | `thorough` + accord inter-solveurs : deux adaptateurs doivent tous deux retourner UNSAT | UNKNOWN en cas de désaccord. |
+| `certified` | `certified` | ω · 2 + 2 | `reliable` + matérialisation de certificat + export multiformat | Valeur `release` par défaut pour le profil `research` ; requis pour l'export `.verum-cert` (Coq / Lean / Dedukti / Metamath). |
+| `coherentstatic` | `coherent_static` | ω · 2 + 3 | Cohérence opérationnelle faible — certificat α + assertion ε symbolique ; polynomial en `\|P\|·\|φ\|` ; CI ≤ 60 s | Solution de repli en production pour le code exigeant la cohérence. |
+| `coherentruntime` | `coherent_runtime` | ω · 2 + 4 | Cohérence opérationnelle hybride — certificat α + moniteur ε à l'exécution ; borné par trace ; CI ≤ 5 min | Cohérence hybride ; surveillance à l'exécution acceptable. |
+| `coherent` | `coherent` | ω · 2 + 5 | Cohérence opérationnelle stricte — vérification bidirectionnelle α/ε ; simplement exponentielle ; CI ≤ 30 min | Code critique pour la sûreté exigeant une cohérence opérationnelle complète. |
+| `synthesize` | `synthesize` | ≤ ω · 3 + 1 | Recherche inverse de preuve (synthèse) ; trous comblés par l'adaptateur SyGuS via le routeur de capacités | Coût non borné — sur activation explicite uniquement. |
 
 **Sens** — `@verify(proof)` sur une fonction compilée sous `@verify(runtime)` est toujours accepté (souple → strict, monotone en ordinal ν). L'inverse exige une nouvelle preuve et est rejeté par la passe d'inférence de niveau.
 
@@ -173,12 +181,13 @@ Voir [Vérification graduelle](/fr/docs/verification/gradual-verification) pour 
 ```toml
 [verify]
 # Comportement de base
-default_strategy      = "formal"          # runtime | static | formal | fast |
-                                          # thorough | certified | synthesize
+default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
+                                          # proof | thorough | reliable | certified |
+                                          # coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # écrit .verum/state/smt-stats.json
 persist_stats         = true
-fail_on_divergence    = true              # certified + divergence entre vérificateurs = échec du build
+fail_on_divergence    = true              # prospectif : analysé et validé, pas encore câblé
 
 # Paramètres de budget / profilage — voir `docs/verification/performance.md` et
 # `docs/verification/cli-workflow.md` pour le flux de travail.
@@ -196,17 +205,16 @@ cache_ttl               = "30d"           # évince les entrées plus anciennes 
 distributed_cache       = "s3://my-bucket/verify-cache"
 distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
-# Surcharge par module : portée plus restreinte que [verify] au niveau supérieur.
+# Surcharge par module prospective (analysée et validée, pas encore câblée dans la répartition).
 [verify.modules."crypto.signing"]
 strategy                = "certified"
 solver_timeout_ms       = 60_000
 
 # Profils nommés — sélectionnés via `verum verify --verify-profile <nom>`.
-# Héritage : indicateur CLI > profil > [verify] > défaut.
+# Héritage actif : indicateur CLI > profil > [verify] > défaut.
 [verify.profiles.release]
 default_strategy        = "certified"
 solver_timeout_ms       = 300_000
-fail_on_divergence      = true
 
 [verify.profiles.ci]
 default_strategy        = "fast"
@@ -214,15 +222,20 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
+:::note{title="Champs `[verify]` prospectifs"}
+`[verify.modules."<path>"]` et `[verify].fail_on_divergence` sont analysés et validés par le chargeur de manifeste (émettant une trace de débogage lorsqu'ils sont définis), mais ne sont pas encore câblés dans le pipeline de répartition de la vérification. Les profils nommés sous `[verify.profiles.<name>]`, `default_strategy`, `solver_timeout_ms`, `enable_telemetry`, `persist_stats` et `[verify.solver.*]` sont actifs.
+:::
+
 Multiplicateurs de délai propres aux stratégies : `fast 0.3×`, `thorough 2×`, `certified 3×`, `synthesize 5×`.
 
-Priorité (de la plus haute → à la plus basse) :
+Priorité active (de la plus haute → à la plus basse) :
 
 1. Indicateur CLI (`--solver`, `--timeout`, `--budget`, `--distributed-cache`, …).
 2. `[verify.profiles.<name>]` actif si `--verify-profile <name>` est défini.
-3. Surcharge par module dans `[verify.modules."module.path"]` (pour les fonctions qui résident dans ce module et ses descendants).
-4. Section `[verify]` de premier niveau.
-5. Valeur par défaut intégrée.
+3. Section `[verify]` de premier niveau.
+4. Valeur par défaut intégrée.
+
+*(Les tables réservées `[verify.modules."module.path"]` sont analysées mais ne sont pas encore consultées lors de la répartition.)*
 
 Durées lisibles par l'humain : suffixes `s`, `m`, `h`, `d` (ou un entier nu = secondes).
 
@@ -542,48 +555,56 @@ strip             = true
 
 ## `[llvm]`, `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]` {#llvm-optimization-lto-pgo-crosscompile}
 
-Réglage fin du backend LLVM. Ces sections vous permettent de contrôler le générateur de code natif au-delà de ce qu'expose `[build]`.
+Configuration du backend LLVM et sections prospectives de build natif. Seule la section `[llvm]` est activement consommée par la génération de code ; `[optimization]`, `[lto]`, `[pgo]` et `[cross_compile]` sont analysées et validées par le chargeur de manifeste mais ne sont pas encore câblées dans le pipeline de build.
 
 ```toml
+# Actif : consommé par le backend LLVM
 [llvm]
-target_triple    = "x86_64-unknown-linux-gnu"   # surcharge `[build].target` pour LLVM
+target_triple    = "x86_64-unknown-linux-gnu"   # triplet cible pour la génération de code LLVM
 target_cpu       = "native"                     # "native" | "generic" | "znver3" | …
 target_features  = "+avx2,+fma"                 # séparées par des virgules, préfixées par `+`/`-`
 
+# Prospectif : analysé et validé, pas encore câblé dans la génération de code
 [optimization]
-level    = 3           # 0–3, orthogonal à `[build].opt_level` lorsque vous devez
-size_opt = false       # diverger de la correspondance debug/release de la CLI
+level    = 3           # contrôle actif : [profile.<dev|release>].opt_level ou --release
+size_opt = false
 inline   = true
 
 [lto]
-enabled = true
-mode    = "thin"       # "thin" (rapide, gains modérés) | "full" (lent, gains maximaux)
+enabled = true         # contrôle actif : [linker].lto = "thin" | "full" ou --lto
+mode    = "thin"
 
 [pgo]
-enabled      = true
+enabled      = true    # pas encore câblé dans le backend LLVM/MLIR
 profile_path = "target/pgo/default.profdata"
 
 [cross_compile]
-target  = "aarch64-apple-darwin"
-sysroot = "/opt/xcode-sdks/MacOSX.sdk"
-linker  = "clang"
+target  = "aarch64-apple-darwin"                # contrôle actif : [llvm].target_triple ou --target
+sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # pas encore câblé
+linker  = "clang"                               # pas encore câblé
 ```
 
-**`[cross_compile]` est analysé et validé, mais rien ne relie encore `target` / `sysroot` / `linker` à l'invocation de la chaîne d'outils** — le définir est observé (un build émet une ligne de journalisation de débogage notant les valeurs) et n'a par ailleurs aucun effet. Le chemin actif de compilation croisée est `[llvm].target_triple` ou l'indicateur CLI `--target` ; `sysroot` et `linker` n'ont pas encore d'équivalent fonctionnel dans le manifeste — passez-les à votre éditeur de liens système comme vous le feriez pour toute autre chaîne d'outils en compilation croisée (voir [Installation → Compilation croisée de programmes Verum](/fr/docs/getting-started/installation#cross-compiling-verum-programs)).
+:::warning{title="Sections prospectives : `[optimization]`, `[lto]`, `[pgo]` et `[cross_compile]`"}
+Le chargeur de manifeste analyse et valide `[optimization]`, `[lto]`, `[pgo]` et `[cross_compile]` (en journalisant un diagnostic lorsque des valeurs autres que celles par défaut sont présentes), mais aucune de ces quatre sections n'alimente actuellement le pipeline de build ou d'édition de liens. Utilisez plutôt les contrôles actifs :
 
-Équivalents en ligne de commande (au moment du build) :
+- **Triplet cible / compilation croisée :** `[llvm].target_triple` ou `--target <TRIPLE>` (voir [Installation → Compilation croisée de programmes Verum](/fr/docs/getting-started/installation#cross-compiling-verum-programs)).
+- **Niveau d'optimisation :** `[profile.<dev|release>].opt_level` ou `--release`.
+- **LTO :** `[linker].lto = "thin" | "full"` (ou `[profile.release.linker].lto`) ou `--lto thin|full`.
+- **PGO, sysroot personnalisé et pilote d'éditeur de liens personnalisé :** passez les indicateurs de plateforme via `[linker].extra_flags` ou directement à votre éditeur de liens système.
+:::
 
-| Champ TOML | Indicateur CLI |
-|------------|----------------|
-| `[build].target`, `[llvm].target_triple` | `--target TRIPLE` |
-| `[optimization].level`, `[build].opt_level` | `--release` (= 3) |
-| `[lto].enabled` + `[lto].mode` | `--lto thin\|full` |
-| `[build].incremental` | `--timings` déclenche le rapport lorsqu'activé |
-| édition de liens statique | `--static-link` |
-| suppression des symboles | `--strip` / `--strip-debug` |
+Contrôles actifs du manifeste et leurs équivalents en ligne de commande (au moment du build) :
+
+| Champ TOML actif | Indicateur CLI |
+|------------------|----------------|
+| `[llvm].target_triple` | `--target TRIPLE` |
+| `[profile.release].opt_level` | `--release` (= 3) |
+| `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
+| `[linker].static_link` | `--static-link` |
+| `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |
 | émission d'artefacts | `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc` |
 
-Les indicateurs CLI **surchargent toujours** le manifeste pour le build courant ; les valeurs de `verum.toml` décrivent la base de référence du projet. `[cross_compile]` fait exception — conformément à la note ci-dessus, il n'atteint pas encore du tout le build.
+Les indicateurs CLI **surchargent toujours** les contrôles actifs du manifeste pour le build courant ; les valeurs de `Verum.toml` décrivent la base de référence du projet.
 
 ## `[lint]` — politique du linter {#lint-linter-policy}
 
@@ -607,8 +628,8 @@ exempt-types         = ["UserId", "Hash"]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }
 
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "std"] }
-domain = { allow_imports = ["core", "std", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.refinement_policy]
 public_api_must_refine_int   = true

@@ -4,7 +4,7 @@ title: VBC 字节码
 description: "Verum 文档：VBC 字节码。"
 locale: "zh"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "de2d03953c8d203d"
+canonicalSha256: "498264f38f3256c3"
 slug: "/zh/docs/architecture/vbc-bytecode"
 ---
 
@@ -170,9 +170,9 @@ metadata:            module-level attributes
 
 ### 归档兼容性与字段可见性 {#archive-compatibility-and-field-visibility}
 
-当前的 VBC 二进制模块格式版本为 **`2.148`**
+当前的 VBC 二进制模块格式版本为 **`2.155`**
 （`crates/verum_vbc/src/format.rs` 中的 `VERSION_MAJOR = 2`、
-`VERSION_MINOR = 148`）。外层的 `.vbca` 归档容器带有独立版本 **`1.2`**
+`VERSION_MINOR = 155`）。外层的 `.vbca` 归档容器带有独立版本 **`1.2`**
 （`crates/verum_vbc/src/archive.rs` 中的 `ARCHIVE_VERSION_MAJOR = 1`、
 `ARCHIVE_VERSION_MINOR = 2`），增加了带可逆字节预测器增量游程的压缩共享
 常量/类型字节范围页（`ArchiveFlags::SHARED_BASE`，通过
@@ -210,7 +210,7 @@ metadata:            module-level attributes
 源码元数据区分可调用需求 `F: fn(A) -> B` 与精确类型等式
 `where F = fn(A) -> B`。可调用需求用于检查实参是否满足声明的调用契约，而
 不会用该签名替换实参自身的身份。VBC 在保留的函数、类型与实现声明中维持了
-这一区分（在 VBC 2.64 中引入，并在 2.148 中延续）。无法确立这一区分的
+这一区分（在 VBC 2.64 中引入，并在 2.155 中延续）。无法确立这一区分的
 旧载体将被拒绝；不相关且无歧义的声明则无需这种较新的源码表示。
 
 闭包的创建会携带其声明的捕获类型、词法类型实参以及显式的环境所有权契约（在

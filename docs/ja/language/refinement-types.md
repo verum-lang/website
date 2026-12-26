@@ -4,7 +4,7 @@ title: 篩型
 description: "Verum ドキュメント: 篩型。"
 locale: "ja"
 canonicalId: "language/refinement-types"
-canonicalSha256: "4ce93c7b70ae1474"
+canonicalSha256: "581995b2836653a9"
 slug: "/ja/docs/language/refinement-types"
 ---
 
@@ -150,17 +150,21 @@ type Octet        is Int   { 0 <= self && self <= 255 };
 ### 長さ篩付きコレクション {#length-refined-collections}
 
 ```verum
-type NonEmpty<T>          is List<T> { self.len() > 0 };
-type AtLeast<T, const N: Int>  is List<T> { self.len() >= N };
-type ExactLen<T, const N: Int> is List<T> { self.len() == N };
+type NonEmpty<T>              is List<T> { self.len() > 0 };
+type AtLeast<T, N: meta Int>  is List<T> { self.len() >= N };
+type ExactLen<T, N: meta Int> is List<T> { self.len() == N };
 ```
 
 ### ソート済み・構造制約 {#sortedness-structure}
 
 ```verum
-type Sorted<T: Ord>       is List<T> { self.is_sorted() };
-type Unique<T: Eq + Hash> is List<T> { self.is_unique() };
-type Palindrome           is Text   { self == self.reversed() };
+type Sorted<T: Ord> is List<T> { self.is_sorted() };
+type Unique<T: Eq>  is List<T> {
+    forall i in 0..self.len().
+        forall j in (i + 1)..self.len().
+            self[i] != self[j]
+};
+type Palindrome     is Text    { self == self.reverse() };
 ```
 
 ### テキスト形状 {#textual-shape}
@@ -289,11 +293,11 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
     forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
 }
 
-type Sorted<T: Ord> is List<T> { is_sorted(self) };
+type Sorted<T: Ord> is List<T> { is_sorted(&self) };
 
 @verify(formal)
 fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     let mut out = xs.clone();
     let pos = out.partition_point(|y| *y < x);
@@ -306,7 +310,7 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 
 ## 信頼カーネルとの関係 {#relation-to-the-trusted-kernel}
 
-篩型は `verum_kernel.CoreTerm` 内の `Refine { base, binder, predicate }` コンストラクタとしてカーネルに到達します。カーネルの規則は次のとおりです。
+篩型は `verum_kernel::CoreTerm` 内の `Refine { base, binder, predicate }` コンストラクタとしてカーネルに到達します。カーネルの規則は次のとおりです。
 
 > `base` はある `Universe(u)` に属し、`predicate` は拡張されたコンテキスト `ctx ∪ binder : base` の下で正しく型付けされ、その篩自身も同じ `Universe(u)` に属する。
 

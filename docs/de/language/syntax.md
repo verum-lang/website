@@ -4,7 +4,7 @@ title: Syntax
 description: Die vollständige lexikalische und syntaktische Oberfläche von Verum.
 locale: "de"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/de/docs/language/syntax"
 ---
 
@@ -83,9 +83,9 @@ aller kontextuellen Schlüsselwörter):
 | **Verträge**           | `requires`, `ensures`, `invariant`, `decreases`, `result`, `some`    |
 | **Beweis**             | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies`, `tactic` |
 | **Typen**              | `affine`, `linear`, `inductive`, `coinductive`, `stream`, `tensor`, `dyn`, `checked`, `view`, `with`, `unknown`, `typeof`, `Self`, `Type`, `Prop`, `Level`, `universe` |
-| **Werte**              | `true`, `false`, `null`                                              |
+| **Werte**              | `true`, `false`                                                      |
 
-Die vollständige Aufzählung ist normativ und befindet sich unter
+Verum kennt weder ein Schlüsselwort noch ein Literal `null`; Abwesenheit wird durch `Maybe.None` dargestellt. Die vollständige Aufzählung ist normativ und befindet sich unter
 **[Schlüsselwörter](/de/docs/reference/keywords)**.
 
 ### Bezeichner {#identifiers}
@@ -222,12 +222,15 @@ die Absenkung von Formatspezifizierern dispatcht noch nicht auf sie.
 :::
 
 Rohe mehrzeilige Strings (`"""..."""`) verarbeiten keine Escape-Sequenzen und
-interpolieren nicht; ein literales `"""` im Rumpf wird durch Verdopplung zu
-`""""` maskiert:
+interpolieren nicht. Eingebettete `"` und `""` erfordern keine Maskierung;
+eine Folge von drei oder mehr aufeinanderfolgenden `"` schließt das Literal,
+wobei überzählige Anführungszeichen über das schließende `"""` hinaus als
+literale abschließende Anführungszeichen erhalten bleiben:
 
 ```verum
-let r1 = """content with " inside""";        // einzelne Anführungszeichen erfordern keine Maskierung
-let r2 = """""value""""";                    // literales """ verdoppelt als """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value" (4 schließende Anführungszeichen -> 1 literales " + """)
+let r3 = """""double-quoted""""";            // ""double-quoted"" (5 schließende Anführungszeichen -> 2 literale "" + """)
 ```
 
 Für mehrzeilige Strings mit Interpolation verwenden Sie `f"""..."""` (mit
@@ -242,11 +245,15 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-Getaggte Literale werden **zur Kompilierzeit** durch die Grammatik des Tags
-validiert und erzeugen typisierte Werte (`JsonValue`, `SqlQuery`, `Regex`,
-`Url`, `DateTime`, `IpAddress`…). Siehe
-**[Getaggte Literale](/de/docs/language/tagged-literals)** für die vollständige
-Registrierung.
+Getaggte Literale tragen ein Domänen-Tag, das einen nominalen Typ
+(`Json`, `SqlQuery`, `Regex`, `Uri`, `DateTime`, `IpAddr`,
+`ShellCommand`, …) statt einfachem `Text` zuweist. In der standardmäßigen
+CLI-Pipeline erhalten `json#` und `sh#` strukturelle Prüfungen zur Parse-Zeit,
+und `sh#` wird direkt zu `ShellCommand` abgesenkt; vollständiges
+Inhaltsparsing zur Kompilierzeit über `LiteralRegistry` läuft in
+`MacroExpansionPhase` (`verum_compiler::api::compile_with_config`). Siehe
+**[Getaggte Literale](/de/docs/language/tagged-literals)** für die
+vollständige Registrierung und aktuelle Validierungsgrenzen.
 
 ### Zeichenliterale {#character-literals}
 

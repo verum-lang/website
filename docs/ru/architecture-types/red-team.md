@@ -5,7 +5,7 @@ description: "Десять явных векторов атак на архит�
 slug: "/ru/docs/architecture-types/red-team"
 locale: "ru"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # Состязательное моделирование угроз — закрытые векторы атак {#adversarial-threat-modelling-closed-attack-vectors}
@@ -37,10 +37,10 @@ module evil.cog;
 
 В `core.architecture.types` пользовательские возможности используют
 `Capability.CustomCapability(Text)`, чему на стороне ядра соответствует
-`Capability::Custom { tag, schema }` с записью `CapabilitySchema`
+`verum_kernel::arch::Capability::Custom { tag, schema }` с записью `CapabilitySchema`
 (`description`, `transfers_privilege`, `subsumed_by`). На этапе разбора
 `@arch_module(...)` преобразует `Capability.Custom("admin")` (и любое
-нераспознанное выражение возможности) в `Capability::Custom` с
+нераспознанное выражение возможности) в `verum_kernel::arch::Capability::Custom` с
 консервативными значениями схемы по умолчанию
 (`transfers_privilege: false`).
 
@@ -375,10 +375,10 @@ fn institutional_shape() -> ModuleShape {
 `Hott`, `Cubical`, `Eff`) — то есть `Foundation.CustomFoundation(...)`, —
 когда `declarations.anchoring` равно `Maybe.None` (`Severity.Error` при
 `strict: true`, `Severity.Warning` при `strict: false`). Обратите
-внимание, что `arch_parse::parse_foundation` в настоящее время разбирает
+внимание, что `verum_kernel::arch_parse::parse_foundation` в настоящее время разбирает
 только шесть встроенных CHL-вариантов в `@arch_module(...)`; `AP-039`
 обеспечивает соблюдение границы всякий раз, когда форма с
-`Foundation::Custom` поступает на проверку антипаттернов в ядро.
+`verum_kernel::arch::Foundation::Custom` поступает на проверку антипаттернов в ядро.
 
 ## Как добавляются новые векторы {#how-new-vectors-get-added}
 

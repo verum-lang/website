@@ -5,7 +5,7 @@ description: "Почему в Verum поддерживаются три неза
 slug: "/ru/docs/architecture-types/orthogonality"
 locale: "ru"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "ce610216623ad7e1"
+canonicalSha256: "640b4e8855328911"
 ---
 
 # Три ортогональные оси — Capability, Property, Context {#three-orthogonal-axes-capability-property-context}
@@ -71,8 +71,10 @@ fn log_result(x: Int) -> Int
 ```
 
 - **Capability:** *`cog`* объявляет `Capability.Read(ResourceTag.Logger)`
-  (или канонический пользовательский тег `Capability.Custom("logger")`)
-  в своём `requires`, когда фиксирует свою архитектурную поверхность
+  (или каноническую пользовательскую возможность, записываемую внутри
+  `@arch_module(...)` как `Capability.Custom("logger")`, что соответствует
+  варианту Verum `Capability.CustomCapability("logger")` в
+  `core.architecture.types.Capability`) в своём `requires`, когда фиксирует свою архитектурную поверхность
   возможностей. Сама функция не вводит нового архитектурного объявления.
 - **Property:** `{IO}` — тело выполняет ввод-вывод через `Logger`.
 - **Context:** `using [Logger]` — среда выполнения должна внедрить
@@ -123,8 +125,10 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 - **Capability:** `cog` фиксирует
   `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)` (для
   исходящего gRPC), `Capability.Read(ResourceTag.Logger)` и
-  `Capability.Custom("tracing")` (из канонической онтологии возможностей
-  в `core.architecture.capability_ontology`).
+  `Capability.Custom("tracing")` в `@arch_module(...)`
+  (представленную как `Capability.CustomCapability("tracing")` в
+  перечислении Verum `Capability` и зарегистрированную в
+  `core.architecture.capability_ontology`).
 - **Property:** `{Async, Fallible, IO}`.
 - **Context:** `using [FraudClient, Logger, Tracer]`.
 
@@ -367,7 +371,9 @@ capability применяется ко *всему* коду в `cog`; огра�
 Нет. `using [Logger]` — это *привязка DI времени выполнения*: провайдер
 `Logger` должен быть предоставлен через `provide` в точке вызова.
 Соответствующая архитектурная возможность —
-`Capability.Read(ResourceTag.Logger)` (или `Capability.Custom("logger")`),
+`Capability.Read(ResourceTag.Logger)` (или запись `Capability.Custom("logger")`
+в `@arch_module(...)`, представленная как `Capability.CustomCapability("logger")`
+в `core.architecture.types.Capability`),
 которая представляет собой архитектурное разрешение времени компиляции
 в `@arch_module(...)`. Эти два механизма живут на разных уровнях и
 отвечают на разные вопросы.

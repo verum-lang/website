@@ -4,7 +4,7 @@ title: Architecture en anneaux de la bibliothèque standard
 description: Architecture acyclique des dépendances en neuf anneaux de core/ dans Verum, anneaux cohésifs, profils d’exécution et archive précompilée .vbca.
 locale: "fr"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "10d723951ab7b933"
+canonicalSha256: "1f8cb63cbc315c92"
 slug: "/fr/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -71,12 +71,12 @@ La stratification de `core/` est déclarée sous forme de données dans `core/ri
 
 ```mermaid
 flowchart BT
-    R0["Anneau 0 · primitive (cohésif)<br/>base, types, intrinsics, collections.{list,map,set}, text.text"]
+    R0["Anneau 0 · primitive (cohésif)<br/>base, types, intrinsics, collections.{list,map,set,slice}, text.{text,char,binary64}"]
     R05["Anneau 0.5 · contract<br/>context.random, base.serde"]
-    R1["Anneau 1 · platform (cohésif)<br/>sys, mem, sync.atomic, intrinsics.lowlevel, net.addr, base.env"]
+    R1["Anneau 1 · platform (cohésif)<br/>sys, mem, target, sync.atomic, intrinsics.lowlevel, simd, net.addr, base.env"]
     R15["Anneau 1.5 · byte-primitive<br/>hash, mac, random, subtle, security.{ecc,cipher,aead,kdf.hkdf,kdf.pbkdf2}"]
-    R2["Anneau 2 · data<br/>collections, text, encoding, math, simd, logic, io, time, sync, configuration, id, ..."]
-    R3["Anneau 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, cache, action, eval, ..."]
+    R2["Anneau 2 · data<br/>collections, text, encoding, math, simd.bytes, logic, io, time, sync, net.url, sys.interrupt, configuration, id, ..."]
+    R3["Anneau 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, sys.signal, cache, action, eval, ..."]
     R4["Anneau 4 · language-services<br/>meta, cog, proof, verify, archive, script, diagnostics"]
     R5["Anneau 5 · domain<br/>database, net, security, term, shell, cli, mesh, storage, redis, protobuf, search, compress, money, ..."]
     R55["Anneau 5.5 · integration-client<br/>security.{sigstore,tuf,oidc,secrets,transparency_log,spiffe.workload_api,x509.{crl,ocsp,verifier}}, mesh.{xds.client,k8s}"]
@@ -97,12 +97,12 @@ Chaque module de la bibliothèque standard et chaque dérogation de sous-module 
 
 | Anneau | Nom | Cohésif | Modules déclarés (`core/rings.toml`) | Rôle architectural |
 |---|---|---|---|---|
-| `0` | `primitive` | Oui (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `text.text` | Vocabulaire du langage nommé par la grammaire, le vérificateur de types, `@derive` et le prélude |
+| `0` | `primitive` | Oui (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `collections.slice`, `text.text`, `text.char`, `text.binary64` | Vocabulaire du langage nommé par la grammaire, le vérificateur de types, `@derive` et le prélude |
 | `0.5` | `contract` | Non | `context.random`, `base.serde` | Contrats purs de protocoles et de `context` dépendant uniquement de l’Anneau `0`, sans implémentation de plateforme ni d’E/S |
-| `1` | `platform` | Oui | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` | Frontière matérielle, appels système, allocateur CBGR, ordonnancement mémoire, environnement de processus et valeurs d’adresse |
+| `1` | `platform` | Oui | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` | Frontière matérielle, métadonnées cible, primitives SIMD, appels système, allocateur CBGR, ordonnancement mémoire, environnement de processus et valeurs d’adresse |
 | `1.5` | `byte-primitive` | Non | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.hkdf`, `security.kdf.pbkdf2`, `security.cipher`, `security.aead` | Calcul pur sur des octets : empreintes, MAC à clé, entropie, opérations en temps constant, courbes elliptiques, KDF, chiffrements et AEAD |
-| `2` | `data` | Non | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Conteneurs, formatage, sérialisation, mathématiques algébriques, SIMD, E/S synchrones, horloges murale/monotone, verrous et algorithmes sur valeurs |
-| `3` | `runtime` | Non | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Services d’exécution : exécuteurs asynchrones, tâches, canaux, supervision structurée, portées de `context` d’injection de dépendances, observabilité et mathématiques adossées au runtime |
+| `2` | `data` | Non | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Conteneurs, formatage, sérialisation, mathématiques algébriques, assistants SIMD au niveau octet, analyse d’URL, assistants d’interruption, E/S synchrones, horloges murale/monotone, verrous et algorithmes sur valeurs |
+| `3` | `runtime` | Non | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Services d’exécution : exécuteurs asynchrones, tâches, canaux, supervision structurée, portées de `context` d’injection de dépendances, surveillances de signaux, observabilité et mathématiques adossées au runtime |
 | `4` | `language-services` | Non | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` | Métaprogrammation à la compilation, manifestes et signature de paquets, ponts vers le noyau de preuve, API de vérification, scripts embarqués et diagnostics |
 | `5` | `domain` | Non | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.frameworks`, `math.foundations`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` | Sous-systèmes applicatifs complets : clients SQLite/Postgres/MySQL, réseau HTTP/TLS/QUIC, sécurité X.509/politiques, TUI, DSL CLI/shell, adaptateurs |
 | `5.5` | `integration-client` | Non | `security.spiffe.workload_api`, `security.x509.crl_client`, `security.x509.ocsp_client`, `security.x509.verifier`, `security.sigstore`, `security.tuf`, `security.oidc`, `security.transparency_log`, `security.secrets`, `mesh.xds.client`, `mesh.k8s` | Clients d’intégration effectuant des appels réseau, situés strictement au-dessus de `net` (Anneau `5`) |
@@ -148,8 +148,8 @@ La vérification des cycles n’ignore *que* les anneaux explicitement marqués 
 
 L’anneau d’un fichier est résolu par le **plus long préfixe déclaré** dans `core/rings.toml`. Cela permet à un même répertoire destiné aux utilisateurs de couvrir proprement plusieurs anneaux :
 
-- **Dérogations abaissées** : `collections.list`, `collections.map`, `collections.set` et `text.text` descendent dans l’Anneau `0` tandis que les conteneurs spécialisés (`deque`, `btree`, `bloom`) et les expressions régulières/le formatage restent dans l’Anneau `2` ; `sync.atomic` et `net.addr` descendent dans l’Anneau `1` tandis que les mutex restent dans l’Anneau `2` et la résolution DNS (`net.resolve`) reste dans l’Anneau `5`.
-- **Dérogations relevées** : `base.serde` monte dans l’Anneau `0.5` (protocoles de sérialisation inutilisés par l’Anneau `0`), `base.env` monte dans l’Anneau `1` (requêtes sur l’environnement du système d’exploitation) et les algorithmes sur valeurs (`base.semver`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) montent dans l’Anneau `2`.
+- **Dérogations abaissées** : `collections.{list,map,set,slice}` et `text.{text,char,binary64}` descendent dans l’Anneau `0` tandis que les conteneurs spécialisés (`deque`, `btree`, `bloom`) et les expressions régulières/le formatage restent dans l’Anneau `2` ; `sync.atomic` et `net.addr` descendent dans l’Anneau `1` tandis que les mutex restent dans l’Anneau `2` et la résolution DNS (`net.resolve`) reste dans l’Anneau `5` ; `net.url` descend dans l’Anneau `2`.
+- **Dérogations relevées** : `base.serde` monte dans l’Anneau `0.5` (protocoles de sérialisation inutilisés par l’Anneau `0`), `base.env` monte dans l’Anneau `1` (requêtes sur l’environnement du système d’exploitation), `simd.bytes`, `sys.interrupt` et les algorithmes sur valeurs (`base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) montent dans l’Anneau `2`, et `sys.signal` monte dans l’Anneau `3` aux côtés de `signal`.
 
 Parce que la résolution par préfixe voit les modules faîtiers à leur propre anneau, les fichiers de l’Anneau `0` doivent importer les sous-modules de définition (`mount core.collections.list.List;`) plutôt que le module faîtier de l’Anneau `2` (`mount core.collections.List;`), ce qui introduirait une dépendance ascendante.
 

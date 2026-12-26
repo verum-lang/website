@@ -4,7 +4,7 @@ title: "Motor de lint"
 description: "Cómo verum lint combina un motor de escaneo de texto tolerante a errores de análisis sintáctico y un motor de pasadas sobre el AST de verum_fast_parser con reglas personalizadas declarativas y caché de resúmenes por archivo."
 locale: "es"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "a18279a2a3e2b747"
+canonicalSha256: "21d6871e8d56f0dd"
 slug: "/es/docs/architecture/lint-engine"
 ---
 
@@ -211,28 +211,19 @@ para conocer los directorios separados de caché de compilación y verificación
 
 ## Contrato de rendimiento {#performance-contract}
 
-El linter tiene tres modelos de coste distintos, cada uno fijado mediante pruebas para que
-una regresión futura falle en CI en lugar de pasar desapercibida en revisión:
+El linter está diseñado en torno a presupuestos de latencia predecibles tanto para
+ejecuciones interactivas de un solo archivo como para escaneos paralelos de repositorios:
 
-| Escenario | Objetivo | Dónde se verifica |
-|-----------|----------|-------------------|
-| Un archivo de ~1 KLOC, todas las reglas activas | < 5 ms | benchmark criterion `lint_single_file` |
-| Escaneo en frío de 100 archivos, 8 hilos | < 500 ms | benchmark criterion `lint_repo_parallel` + prueba de integración con tope de reloj de pared de 2 s |
-| Escaneo en caché tibia de 100 archivos, 8 hilos | < 50 ms | benchmark criterion `lint_cache_hit` + prueba de integración con tope de reloj de pared de 1 s |
-| Ejecutor paralelo frente a secuencial con 200 archivos | dentro de ±50 % | `lint_perf_contract::parallel_speedup_is_at_least_1_5x` (suelo contra regresiones catastróficas) |
+| Escenario | Objetivo | Perfil de coste |
+|-----------|----------|-----------------|
+| Un solo archivo (~1000 líneas, todas las reglas activadas) | `< 5 ms` | Una sola lectura del fuente, una pasada sobre líneas y un recorrido compartido del AST a través de todas las pasadas registradas |
+| Escaneo en frío de repositorio de 100 archivos (8 hilos) | `< 500 ms` | Trabajo por archivo distribuido entre hilos de trabajo sin estado mutable compartido del AST |
+| Escaneo con caché tibia de repositorio de 100 archivos (8 hilos) | `< 50 ms` | Servido desde `target/lint-cache/` tras comprobaciones de resumen de configuración y fuente |
+| Escalado paralelo multiarchivo (200 archivos) | aceleración `>= 1.5x` sobre secuencial | Escalado lineal con el número de archivos, protegiendo frente a escaneos cuadráticos accidentales |
 
-Ejecute los benchmarks con:
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-Las pruebas de integración se ejecutan como parte de `cargo test -p verum_cli` y
-tienen topes de reloj de pared deliberadamente ~3× superiores a los objetivos de criterion para no
-producir falsos fallos en corredores lentos, mientras siguen detectando el caso en que
-alguien reintroduzca comportamiento O(n²).
+La CI somete continuamente estos presupuestos a pruebas de regresión en cargas de
+trabajo de un solo archivo y multiarchivo para que las regresiones accidentales `O(n²)`
+fallen antes de la publicación.
 
 ## Véase también {#see-also}
 

@@ -5,7 +5,7 @@ description: "Сторона корпусу в ATS-V: варіанти CorpusInv
 slug: "/uk/docs/architecture-types/primitives/corpus"
 locale: "uk"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "2a1e3004ccda16be"
+canonicalSha256: "6b2ae6f8d740b01d"
 ---
 
 # Корпус (Corpus) — міжкогові примітиви {#corpus-cross-cog-primitives}
@@ -197,7 +197,7 @@ module my_app.root;
 ```
 
 Передача нерозпізнаних імен полів до `@arch_corpus(...)` спричиняє
-`ArchParseError::UnknownField`. Якщо `invariants` опущено, за
+`ArchParseError.UnknownField`. Якщо `invariants` опущено, за
 замовчуванням застосовується повний канонічний реєстр із 4 інваріантів.
 
 ## 5. Транзитивний обхідник сусідів (AP-019 / AP-024) {#5-transitive-peer-walker-ap-019-ap-024}

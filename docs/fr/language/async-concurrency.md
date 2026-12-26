@@ -4,7 +4,7 @@ title: Asynchronisme et concurrence
 description: "Documentation Verum : Asynchronisme et concurrence."
 locale: "fr"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/fr/docs/language/async-concurrency"
 ---
 
@@ -109,7 +109,7 @@ la prise en charge de l’annulation ni n’insère de couche d’erreur de jonc
 pour cette distinction, en particulier lorsque `T` est lui-même un `Result`.
 
 **Limitation connue :** attendre deux fois le même descripteur
-était accepté. Ne comptez pas sur le vérificateur pour imposer une discipline de
+est actuellement accepté. Ne comptez pas sur le vérificateur pour imposer une discipline de
 descripteur à consommateur unique. Consommez les descripteurs par valeur lors de la collecte des résultats de tâches.
 
 ### Transmission de contextes {#context-forwarding}
@@ -427,8 +427,11 @@ options de ligne de commande. Les profils d’exécution proposés sont décrits
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

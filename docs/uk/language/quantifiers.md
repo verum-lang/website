@@ -4,7 +4,7 @@ title: Квантори
 description: "forall та exists — вирази із загальним та екзистенційним квантуванням."
 locale: "uk"
 canonicalId: "language/quantifiers"
-canonicalSha256: "283790564a006eb0"
+canonicalSha256: "7e7194128ff50d6a"
 slug: "/uk/docs/language/quantifiers"
 ---
 
@@ -169,7 +169,7 @@ fn dedup<T: Eq>(xs: &List<T>) -> List<T>
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -231,7 +231,7 @@ Verum не намагається їх обчислювати — він їх п
 Кілька практичних правил:
 
 1. **Віддавайте перевагу обмеженим областям.** `forall i in 0..n. ...`
-   майже завжди простіше, ніж `forall i: Int. 0 <= i < n => ...`.
+   майже завжди простіше, ніж `forall i: Int. (0 <= i && i < n) => ...`.
 2. **Розгортайте вкладені квантори.** `forall i. exists j. P` складніше,
    ніж `exists j. forall i. P`, коли вибір не залежить від `i`.
    Змінюйте порядок, якщо математика це дозволяє.

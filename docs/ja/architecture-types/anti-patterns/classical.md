@@ -5,7 +5,7 @@ description: "最初の 10 個の ATS-V アンチパターン: ケイパビリ�
 slug: "/ja/docs/architecture-types/anti-patterns/classical"
 locale: "ja"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "3b834e9daff1f655"
+canonicalSha256: "02f53a1acb3a9ed5"
 ---
 
 # ケイパビリティ / 合成コア（AP-001 .. AP-010） {#capability-composition-core-ap-001-ap-010}
@@ -203,13 +203,13 @@ ATS-V-AP-009 [error] in cog `my_app.checkout`:
     cve_closure: CveClosure {
         constructive:        Maybe.Some("explicit_constructor_path"),
         verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
-        executable:          Maybe.Some("verum extract --target=rust"),
+        executable:          Maybe.Some("verum build"),
     },
 )
 module my_app.checkout;
 ```
 
-またはフラットフィールド `cve_closure_C: "…", cve_closure_V_strategy: Certified, cve_closure_E: "…"`（どちらの表記も同じ 3 つ組を生成します）のいずれかを使用します — **あるいは**、正直なステータス（`Definition` / `Conditional` / `Postulate` / `Plan` / `Hypothesis`）へとライフサイクルを降格させます。
+またはフラットフィールド `cve_closure_C: "…", cve_closure_V_strategy: VerifyStrategy.Certified, cve_closure_E: "…"`（どちらの表記も同じ 3 つ組を生成します）のいずれかを使用します — **あるいは**、正直なステータス（`Definition` / `Conditional` / `Postulate` / `Plan` / `Hypothesis`）へとライフサイクルを降格させます。
 
 ---
 

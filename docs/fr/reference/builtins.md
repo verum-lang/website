@@ -4,7 +4,7 @@ title: Fonctions intégrées
 description: Registre de référence des fonctions intégrées fournies par le compilateur, des types primitifs et des constructions sans macros de Verum.
 locale: "fr"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/fr/docs/reference/builtins"
 ---
 
@@ -81,6 +81,21 @@ eprint(f"Error: could not open {path}");
 
 Pour les flux de plus bas niveau (`stdout()`, `stderr()`, `stdin()`,
 `read_line()`), montez `core.io.stdio`.
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+Formate `value` à l’aide de son implémentation de `Debug`, l’écrit sur la
+sortie d’erreur standard suivie d’un saut de ligne, puis renvoie `value`
+inchangé afin qu’il puisse être inséré directement dans une expression. Exporté
+depuis `core.base.panic` et inclus dans `core.prelude`.
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -252,8 +267,11 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // La fonction intégrée du compilateur prend en charge 2+ futures ; core.async exporte aussi join3, join4, join5.
 ```
 
-Interroge tous les futures de façon concurrente et produit un tuple de leurs
-sorties une fois que chaque future est terminé.
+`join(...)` est une fonction intégrée **variadique** gérée par le compilateur :
+elle accepte deux futures ou plus, les interroge de façon concurrente et produit
+un tuple de leurs sorties de même arité une fois que chaque future est terminé
+(distincte des fonctions à arité fixe `join3`, `join4` et `join5` exportées par
+`core.async`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -538,6 +556,6 @@ propriétés de type (`T.name`, `T.size`, `T.alignment`, `T.id`).
 - **[Asynchrone et concurrence](/fr/docs/language/async-concurrency)** —
   `select`, `nursery`, `spawn` et `core.async`.
 - **[Littéraux étiquetés](/fr/docs/language/tagged-literals)** — `f"..."` et
-  littéraux validés à la compilation (`json#"..."`, `sql#"..."`, `rx#"..."`).
+  littéraux étiquetés (`json#"..."`, `sql#"..."`, `rx#"..."`).
 - **[Grammaire (EBNF)](/fr/docs/reference/grammar-ebnf)** — spécification
   syntaxique complète.

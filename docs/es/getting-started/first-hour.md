@@ -1,10 +1,10 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: Tu primera hora
 description: "Abre un espacio de trabajo en Studio, ejecuta un programa y un script, y verifica un contrato de función acotado."
 locale: "es"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1186caea19151155"
+canonicalSha256: "9c039ec0d42d5b4d"
 slug: "/es/docs/getting-started/first-hour"
 ---
 
@@ -50,9 +50,9 @@ fn main() {
 }
 ```
 
-Elige **Check module** y luego **Run**. El programa imprime `49`. Con el editor
-enfocado, Command/Ctrl + Shift + Enter comprueba el módulo y Command/Ctrl + Enter
-lo ejecuta. Ambas acciones utilizan el búfer enviado desde el editor, por lo que
+Elige **Check source** (el botón **Check**) y luego **Run source** (**Run**). El programa imprime `49`. Con el editor
+enfocado, Command/Ctrl + Shift + Enter ejecuta **Check source** y Command/Ctrl + Enter
+ejecuta **Run source**. Ambas acciones utilizan el búfer enviado desde el editor, por lo que
 una edición sin guardar puede tener su propio resultado. Command/Ctrl + S guarda
 el código fuente en disco.
 
@@ -79,7 +79,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-Elige **Run** para imprimir `42`. El shebang selecciona el análisis sintáctico de
+Elige **Run source** (**Run**) para imprimir `42`. El shebang selecciona el análisis sintáctico de
 scripts, lo que permite sentencias de nivel superior sin `fn main()`. El mismo
 script guardado se ejecuta directamente:
 
@@ -117,7 +117,10 @@ que la entrada. En la terminal, solicita la verificación de esta función:
 verum verify increment.vr --function increment --timeout 15
 ```
 
-El informe debe contener **1 proved, 0 failed, 0 timeout, 0 skipped**. Este es
+La línea de resumen informa cada categoría de resultado por separado — para este archivo:
+`Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`
+(donde `1 without obligations` es `main`). Comprueba que `proved` sea `1` y
+que `failed`, `timeout` y `skipped` sean todos `0`. Este es
 un resultado del motor de verificación formal para la función seleccionada y su
 contrato declarado bajo el modelo del verificador. No constituye una prueba de
 toda la aplicación, del compilador ni de todo el comportamiento en tiempo de

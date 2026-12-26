@@ -4,7 +4,7 @@ title: Mots-clés
 description: Référence complète en 3 niveaux des mots-clés réservés, non liables et contextuels de Verum.
 locale: "fr"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/fr/docs/reference/keywords"
 ---
 
@@ -204,7 +204,7 @@ variables, de paramètres et de fonctions totalement libres partout ailleurs :
 | `ghost` | Préfixe de clause de contrat effacée réservée à la preuve dans les déclarations `theorem` et `lemma`. |
 | `some` | Préfixe de type existentiel (`some I: Iterator<Item = Int>`). |
 | `dyn` | Préfixe de type d’objet de protocole dynamique (`dyn Display`). |
-| `universe` | Paramètre de niveau d’univers dans les génériques (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `universe` | Paramètre de niveau d’univers dans les génériques (`fn retain_at<universe u>(value: Type(u)) -> Type(u)`). |
 | `Type` | Univers de types (`Type`, `Type(0)`, `Type(u)`) et annotation de sorte (`F: Type -> Type`). |
 | `Prop` | Univers des propositions à preuve non pertinente (`Prop : Type(1)`). |
 | `Level` | Annotation de sorte de niveau d’univers (`u: Level`). |

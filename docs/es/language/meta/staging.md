@@ -4,7 +4,7 @@ title: Citas multietapa
 description: Metaprogramación por etapas de N niveles en Verum — `meta(N)`, `quote(M)`, `lift` entre etapas, `$(stage N){ ... }` y escapes `$$`.
 locale: "es"
 canonicalId: "language/meta/staging"
-canonicalSha256: "6e48ddee46b60c87"
+canonicalSha256: "758393d259c2284b"
 slug: "/es/docs/language/meta/staging"
 ---
 
@@ -219,7 +219,7 @@ public meta(2) fn make_tiled_forward(
             let dims: List<Int> = $(stage 2){ lift(shape) };
             let tile: Int = if dims.is_empty() { 16 } else { dims[0] };
             quote(0) {
-                public fn $$fn_ident(input: &Tensor) -> Tensor {
+                public fn $$fn_ident(input: &Tensor<Float32>) -> Tensor<Float32> {
                     tiled_forward_kernel(input, lift(tile))
                 }
             }

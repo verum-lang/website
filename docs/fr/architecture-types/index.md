@@ -5,7 +5,7 @@ description: "Le système de types architecturaux de Verum — faire de l’arch
 slug: "/fr/docs/architecture-types"
 locale: "fr"
 canonicalId: "architecture-types/index"
-canonicalSha256: "09a19f9e02cd3370"
+canonicalSha256: "d0a7d2a2cc3d39e7"
 ---
 
 # L’architecture comme types (ATS-V) {#architecture-as-types-ats-v}
@@ -348,7 +348,7 @@ $ verum arch query --at src/checkout.vr --json # lignes de capacités inférées
 $ verum audit --arch-discharges                # 46 anti-patrons + intrinsèques architecturaux du noyau
 $ verum audit --counterfactual                 # qu'est-ce qui change si l'on échange une décision ?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
-$ verum audit --differential-kernel            # accord entre deux noyaux indépendants
+$ verum audit --differential-kernel            # contrôle à 3 emplacements : substitution + NbE + enveloppe de politique kernel_v0
 $ verum audit --reflection-tower               # méta-sûreté indexée par ordinaux
 $ verum audit --bundle                         # diagnostics d'exécution courants des portes ; aucune assertion de preuve agrégée
 ```

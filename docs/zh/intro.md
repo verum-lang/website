@@ -5,7 +5,7 @@ description: 探索 Verum 语言平台——语言、执行、标准库、工具
 slug: "/zh/docs/intro"
 locale: "zh"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # Verum 语言平台 {#the-verum-language-platform}
@@ -36,7 +36,7 @@ fn main() {
 }
 ```
 
-将其保存为 `order.vr` 并运行 `verum run --interp order.vr`（输出 `Order 1 paid: 42`），或运行 `verum verify order.vr` 以静态消解 `Positive` 精化类型约束。统一的 `type ... is` 语法同时覆盖精化类型、记录和和类型；`implement` 用于附加方法；`match` 检查穷尽性；`print(f"...")` 无需宏语法即可格式化并输出文本。
+将其保存为 `order.vr` 并运行 `verum run --interp order.vr`（`--interp` 是 `--tier interpret` 的简写，输出 `Order 1 paid: 42`），或运行 `verum verify order.vr` 以静态消解 `Positive` 精化类型约束。统一的 `type ... is` 语法同时覆盖精化类型、记录和和类型；`implement` 用于附加方法；`match` 检查穷尽性；`print(f"...")` 无需宏语法即可格式化并输出文本。
 
 ## 选择起点 {#choose-a-starting-point}
 
@@ -63,11 +63,11 @@ fn main() {
 编译器将源码降级为 Verum 字节码（VBC）。解释器直接执行该字节码，而 LLVM AOT 则将其编译为原生程序。在对比不同模式的行为时，请显式指定运行模式：
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # 简写：verum run --interp events.vr
+verum run --tier aot events.vr         # 简写：verum run --aot events.vr
 ```
 
-这些模式共享同一套语言和中间表示，但它们的实现覆盖范围仍需结合你的具体工作负载进行评估。[运行时指南](/zh/docs/architecture/runtime-tiers)解释了模式选择与相关限制。
+`--interp` 和 `--aot` 分别是 `--tier interpret` 和 `--tier aot` 的简写。这些模式共享同一套语言和中间表示，但它们的实现覆盖范围仍需结合你的具体工作负载进行评估。[运行时指南](/zh/docs/architecture/runtime-tiers)解释了模式选择与相关限制。
 
 引用限定符用于描述访问权限与检查策略，它们独立于执行模式，也独立于所有权或资源清理。在依赖引用限定符来表达生命周期保证之前，请先阅读[引用指南](/zh/docs/language/references)。
 
@@ -89,7 +89,7 @@ verum run --tier aot events.vr
 
 ### 工具与开发闭环 {#tools-and-the-development-loop}
 
-CLI 将编译和执行与格式化、测试及分析命令整合在一起。编辑器集成通过语言服务器实现。请从 [CLI 工具](/zh/docs/tooling/cli)、[编辑器支持](/zh/docs/tooling/lsp)或[命令参考](/zh/docs/reference/cli-commands)开始了解。
+CLI 将编译和执行与格式化、测试及分析命令整合在一起。如果需要包含编辑器、源码架构视图以及绑定到源码的运行结果的一体化本地工作区，可通过 `verum studio .` 启动 **Verum Studio**（参见 [Studio 概览](/zh/studio)与 [Studio 手册](/zh/docs/tooling/studio)）。编辑器集成通过语言服务器实现。请从 [CLI 工具](/zh/docs/tooling/cli)、[编辑器支持](/zh/docs/tooling/lsp)或[命令参考](/zh/docs/reference/cli-commands)开始了解。
 
 ## 当前实现 {#current-implementation}
 

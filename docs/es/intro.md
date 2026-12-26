@@ -5,7 +5,7 @@ description: Explora la plataforma del lenguaje Verum —lenguaje, ejecución, b
 slug: "/es/docs/intro"
 locale: "es"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # La plataforma del lenguaje Verum {#the-verum-language-platform}
@@ -47,7 +47,8 @@ fn main() {
 ```
 
 Guarda esto como `order.vr` y ejecuta `verum run --interp order.vr`
-(imprime `Order 1 paid: 42`) o `verum verify order.vr` para descargar
+(`--interp` es la forma abreviada de `--tier interpret`, que imprime
+`Order 1 paid: 42`) o `verum verify order.vr` para descargar
 estáticamente los refinamientos `Positive`. Una única forma unificada
 `type ... is` abarca tipos de refinamiento, registros y tipos suma;
 `implement` adjunta métodos; `match` verifica exhaustividad;
@@ -88,12 +89,13 @@ ejecuta ese bytecode directamente, mientras que LLVM AOT lo compila a un
 programa nativo. Usa modos explícitos al comparar el comportamiento:
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # forma abreviada: verum run --interp events.vr
+verum run --tier aot events.vr         # forma abreviada: verum run --aot events.vr
 ```
 
-Los modos comparten el lenguaje y la representación intermedia, pero la
-cobertura de su implementación debe evaluarse para la carga de trabajo que
+`--interp` y `--aot` son formas abreviadas de `--tier interpret` y
+`--tier aot`. Los modos comparten el lenguaje y la representación intermedia,
+pero la cobertura de su implementación debe evaluarse para la carga de trabajo que
 utilices. La [guía de ejecución](/es/docs/architecture/runtime-tiers)
 explica la selección de modos y sus limitaciones.
 
@@ -147,8 +149,12 @@ inspeccionable la estructura prevista.
 ### Herramientas y ciclo de desarrollo {#tools-and-the-development-loop}
 
 La CLI unifica la compilación y la ejecución junto con comandos para
-formateo, pruebas y análisis. La integración con editores utiliza el
-servidor de lenguaje. Comienza con las
+formateo, pruebas y análisis. Para un espacio de trabajo local integrado
+con un editor, vista de arquitectura del código fuente y resultados de
+ejecución vinculados al código fuente, inicia **Verum Studio** con
+`verum studio .` (consulta la [descripción general de Studio](/es/studio)
+y el [manual de Studio](/es/docs/tooling/studio)). La integración con
+editores utiliza el servidor de lenguaje. Comienza con las
 [herramientas de CLI](/es/docs/tooling/cli), el
 [soporte para editores](/es/docs/tooling/lsp) o la
 [referencia de comandos](/es/docs/reference/cli-commands).

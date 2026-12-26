@@ -5,7 +5,7 @@ description: "Дисципліна, яка захищає фреймворк CVE
 slug: "/uk/docs/architecture-types/cve/articulation-hygiene"
 locale: "uk"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE — гігієна артикуляції (L6) {#cve-articulation-hygiene-l6}
@@ -322,7 +322,7 @@ $$
 $$
 
 Тип `FixpointClass` на боці Verum
-(`core/architecture/types.vr::FixpointClass`, віддзеркалений у
+(`core.architecture.types.FixpointClass`, віддзеркалений у
 `verum_kernel::arch::FixpointClass`) безпосередньо населяє цей
 універсальний класифікатор: це тип-запис
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$,
@@ -366,7 +366,7 @@ $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$:
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | як процитовано |
 
 Свідчення ергономічно конструюється викликом `fixpoint_class_banach()`
-(відповідає `FixpointClass::banach()` на боці ядра), водночас відкриваючи
+(відповідає `verum_kernel::arch::FixpointClass::banach()` на боці ядра), водночас відкриваючи
 категорію та клас ендоморфізмів як першокласні поля, доступні для
 запитів, а не приховуючи їх усередині плоского тега.
 
@@ -385,7 +385,7 @@ $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$:
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 **`SelfReferenceWitness`**
-(`core/architecture/types.vr::SelfReferenceWitness`) пакує пару
+(`core.architecture.types.SelfReferenceWitness`) пакує пару
 «оператор + нерухома точка» разом із цитованим класом нерухомої точки:
 
 ```verum
@@ -398,7 +398,7 @@ public type SelfReferenceWitness is {
 
 Свідчення міститься в `ShapeDeclarations.self_reference:
 Maybe<SelfReferenceWitness>`
-(`core/architecture/types.vr::ShapeDeclarations`) поруч із `purpose`,
+(`core.architecture.types.ShapeDeclarations`) поруч із `purpose`,
 `substrate`, `anchoring` та `e_sense`. Предикат правила `AP-040`
 `check_self_reference_without_operator` у
 `crates/verum_kernel/src/arch_anti_pattern.rs` гарантує, що будь-який

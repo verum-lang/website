@@ -5,7 +5,7 @@ description: "Warum Verum drei unabhängige Dimensionen statischer Verfolgung f�
 slug: "/de/docs/architecture-types/orthogonality"
 locale: "de"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "ce610216623ad7e1"
+canonicalSha256: "640b4e8855328911"
 ---
 
 # Drei orthogonale Achsen — Capability, Eigenschaft, Kontext {#three-orthogonal-axes-capability-property-context}
@@ -74,10 +74,12 @@ fn log_result(x: Int) -> Int
 ```
 
 - **Capability:** Das *Cog* deklariert `Capability.Read(ResourceTag.Logger)`
-  (oder das kanonische benutzerdefinierte Tag `Capability.Custom("logger")`)
-  in seinem `requires`-Feld, wenn es seine architektonische
-  Capability-Oberfläche fixiert. Die Funktion selbst führt keine neue
-  architektonische Deklaration ein.
+  (oder die kanonische benutzerdefinierte Capability, die innerhalb von
+  `@arch_module(...)` als `Capability.Custom("logger")` geschrieben wird und
+  der Verum-Variante `Capability.CustomCapability("logger")` in
+  `core.architecture.types.Capability` entspricht) in seinem `requires`-Feld,
+  wenn es seine architektonische Capability-Oberfläche fixiert. Die Funktion
+  selbst führt keine neue architektonische Deklaration ein.
 - **Eigenschaft:** `{IO}` — der Rumpf führt I/O über `Logger` aus.
 - **Kontext:** `using [Logger]` — die Laufzeit muss einen `Logger`-Provider
   injizieren.
@@ -127,8 +129,9 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 - **Capability:** Das Cog fixiert
   `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)` (für
   ausgehendes gRPC), `Capability.Read(ResourceTag.Logger)` und
-  `Capability.Custom("tracing")` (aus der kanonischen Capability-Ontologie
-  in `core.architecture.capability_ontology`).
+  `Capability.Custom("tracing")` in `@arch_module(...)` (dargestellt als
+  `Capability.CustomCapability("tracing")` auf dem Verum-Enum `Capability`
+  und registriert in `core.architecture.capability_ontology`).
 - **Eigenschaft:** `{Async, Fallible, IO}`.
 - **Kontext:** `using [FraudClient, Logger, Tracer]`.
 
@@ -377,10 +380,11 @@ Kontext-Einschränkung gilt für *einen* Aufruf.
 Nein. `using [Logger]` ist eine *Laufzeit-DI-Bindung* — ein
 `Logger`-Provider muss am Aufrufort über `provide` bereitgestellt werden.
 Die entsprechende architektonische Capability ist
-`Capability.Read(ResourceTag.Logger)` (oder `Capability.Custom("logger")`),
-eine architektonische Berechtigung zur Kompilierzeit in
-`@arch_module(...)`. Beide leben auf verschiedenen Schichten und
-beantworten unterschiedliche Fragen.
+`Capability.Read(ResourceTag.Logger)` (oder die `@arch_module(...)`-Schreibweise
+`Capability.Custom("logger")`, dargestellt als
+`Capability.CustomCapability("logger")` in `core.architecture.types.Capability`),
+eine architektonische Berechtigung zur Kompilierzeit in `@arch_module(...)`.
+Beide leben auf verschiedenen Schichten und beantworten unterschiedliche Fragen.
 
 ### „Sind algebraische Effekte nicht genau das?“ {#aren-t-algebraic-effects-exactly-this}
 

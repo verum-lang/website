@@ -4,7 +4,7 @@ title: VBC バイトコード
 description: "Verum ドキュメント: VBC バイトコード。"
 locale: "ja"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "de2d03953c8d203d"
+canonicalSha256: "498264f38f3256c3"
 slug: "/ja/docs/architecture/vbc-bytecode"
 ---
 
@@ -184,8 +184,8 @@ metadata:            モジュールレベルの属性
 
 ### アーカイブ互換性とフィールド可視性 {#archive-compatibility-and-field-visibility}
 
-現在の VBC バイナリモジュール形式は **`2.148`**（`crates/verum_vbc/src/format.rs` の
-`VERSION_MAJOR = 2`、`VERSION_MINOR = 148`）です。外側の `.vbca` アーカイブコンテナは
+現在の VBC バイナリモジュール形式は **`2.155`**（`crates/verum_vbc/src/format.rs` の
+`VERSION_MAJOR = 2`、`VERSION_MINOR = 155`）です。外側の `.vbca` アーカイブコンテナは
 独自のバージョン **`1.2`**（`crates/verum_vbc/src/archive.rs` の
 `ARCHIVE_VERSION_MAJOR = 1`、`ARCHIVE_VERSION_MINOR = 2`）を保持しており、
 アーカイブ内のモジュールが同一バイトを再保存せずに共通のテーブルプレフィックスを再利用できるよう、
@@ -229,7 +229,7 @@ VBC 2.25 以降、フィールドディスクリプタは cog またはモジュ
 引数が宣言された呼び出し契約を満たすかどうかをチェックするものであり、
 その引数の同一性をシグネチャで置き換えるものではありません。
 VBC は、保持された関数、型、および実装宣言においてこの区別を保存します
-（VBC 2.64 で導入され、2.148 でも引き継がれています）。
+（VBC 2.64 で導入され、2.155 でも引き継がれています）。
 この区別を確立できない古いキャリアは拒否されますが、
 無関係で曖昧さのない宣言にはこの新しいソース表現は必要ありません。
 

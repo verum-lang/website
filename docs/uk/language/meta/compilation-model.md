@@ -4,7 +4,7 @@ title: Модель компіляції
 description: Як компілятор Verum планує метапрограмування — багатопрохідна архітектура, метапісочниця, гарантії детермінованості та обмеження ресурсів.
 locale: "uk"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/uk/docs/language/meta/compilation-model"
 ---
 
@@ -30,12 +30,26 @@ Verum уникає цього конфлікту завдяки **багатоп
 
 ### Прохід 2 — Розгортання макросів {#pass-2-expand-macros}
 
-Використовуючи реєстри Проходу 1, фаза розгортання макросів розгортає конструкції часу компіляції:
+Використовуючи реєстри Проходу 1, `MacroExpansionPhase`
+(`crates/verum_compiler/src/phases/macro_expansion.rs`, підключена до
+`verum_compiler::api::compile_with_config`) розгортає конструкції часу компіляції:
 
 1. Вбудовані початкові виведення реалізацій (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`, а також проєктні `Ord` і `Default`) генерують звичайні блоки `implement`.
-2. Теговані літерали розбираються та валідуються через `LiteralRegistry`.
+2. Теговані літерали (`LiteralKind::Tagged`) розбираються та валідуються через `LiteralRegistry`.
 3. `MetaLinter` аналізує метафункції на наявність небезпечних шаблонів (`@safe`/`@unsafe`).
 4. Вставки цитування (quote splices) розгортаються в системі гігієни, після чого виконується пост-вставкова перевірка гігієни для виявлення випадкового захоплення імен.
+
+:::note{title="Типовий конвеєр CLI проти `MacroExpansionPhase`"}
+
+Типовий `CompilationPipeline` у CLI (`verum check`, `verum run`,
+`verum build`) не викликає `LiteralRegistry::parse_literal` на тегованих
+літералах: `verum_fast_parser` перевіряє базову структуру для `json#` і
+`sh#`, `verum_types` призначає номінальні типи тегів, а `verum_vbc`
+понижує `sh#` безпосередньо в `ShellCommand.new(...)`. Див.
+**[Теговані літерали](/uk/docs/language/tagged-literals)** та
+**[Обробники літералів](./literal-handlers)** щодо точної межі конвеєра.
+
+:::
 
 ### Прохід 3 — Семантичний аналіз {#pass-3-semantic-analysis}
 

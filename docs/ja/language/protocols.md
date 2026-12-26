@@ -4,7 +4,7 @@ title: プロトコル
 description: "Verum ドキュメント: プロトコル。"
 locale: "ja"
 canonicalId: "language/protocols"
-canonicalSha256: "acbf5010e255412e"
+canonicalSha256: "86b2e5709d15b59d"
 slug: "/ja/docs/language/protocols"
 ---
 
@@ -213,7 +213,7 @@ implement<T: Sensor> Readable for Sample<T> {
 type Iterator is protocol {
     type Item;
     fn fold<U>(self, init: U, f: fn(U, Self.Item) -> U) -> U;
-}
+};
 ```
 
 `Self.Item` はイテレータの実装に由来します。各呼び出し側で `U` を選択します。シグネチャ検査は両方のスコープを保持します。VBC（Verum バイトコード）ローワリングでは、レシーバがプロトコル境界を通じて知られており、選択されたメソッドが独自の型パラメータを持つような標準ライブラリの `Rev.fold` 内の `self.iter.rfold(init, f)` などの呼び出しは、現在も拒否されます。

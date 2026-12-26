@@ -5,7 +5,7 @@ description: "Verum 側の `core.architecture.*` 宣言と Rust 側の `verum_ke
 slug: "/ja/docs/architecture-types/cross-side-pin"
 locale: "ja"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "73e287727d595b95"
+canonicalSha256: "6c1cfbf9019146ef"
 ---
 
 # クロスサイド整合性 — カーネル ↔ Verum ピンテスト {#cross-side-alignment-kernel-verum-pin-tests}
@@ -15,7 +15,7 @@ ATS-V はその実装を 2 つのサイドに分割しています。
 - **Verum 側**（`core/architecture/*.vr`）は、cog が `@arch_module(...)` や純粋データの解析ヘルパーを記述する際に参照するサーフェスです。型、バリアント、ヘルパー関数、および `@kernel_discharge(...)` 公理が含まれます。
 - **カーネル側**（`crates/verum_kernel/src/arch*.rs`）は、`@arch_module(...)` を構文解析し、`Shape` を構築し、46 パターンのカタログ（`AP-001`..`AP-046`）を実行して、組込み（intrinsics）を通じてアーキテクチャ不変条件を検証（discharge）する Rust 実装です。
 
-両サイドは一致していなければなりません。パーサーは `Tier::Check` を構築するためにバリアント文字列 `"Check"` を受け取ります。もし Verum 側の型名が `Tier.TierCheck` であれば、どの cog も構文解析可能な宣言を生成できません。クロスサイド・ピンテストスイートは、このような種類のサイレントドリフトを排除します。
+両サイドは一致していなければなりません。パーサーは `verum_kernel::arch::Tier::Check` を構築するためにバリアント文字列 `"Check"` を受け取ります。もし Verum 側の型名が `Tier.TierCheck` であれば、どの cog も構文解析可能な宣言を生成できません。クロスサイド・ピンテストスイートは、このような種類のサイレントドリフトを排除します。
 
 ## 1. 同期対象の範囲 {#1-what-stays-in-sync}
 
@@ -94,6 +94,8 @@ ATS-V はその実装を 2 つのサイドに分割しています。
 | `CorpusViolation` | `core.architecture.corpus.CorpusViolation` | `verum_kernel::arch_corpus::CorpusViolation` | レコード |
 | `CorpusReport` | `core.architecture.corpus.CorpusReport` | `verum_kernel::arch_corpus::CorpusReport` | レコード |
 
+属性のパースについては、`core.architecture.parse.ArchParseError` が 5 つの正規 Verum エラーバリアント（`UnknownField`、`InvalidValue`、`MissingRequired`、`UnknownVariant`、`NotAnArchModuleAttribute`）をミラーリングし、`Display`、`Debug`、`PartialEq`、`Eq` を実装している一方、`verum_kernel::arch_parse::ArchParseError` は暗黙のオーバーライド優先順位を持たない重複宣言または重複フィールド向けに 6 つ目のカーネル専用バリアント `DuplicateDeclaration` を追加しています。
+
 ### 1.6 ヘルパー関数の整合性 {#1-6-helper-function-alignment}
 
 ピンテストスイートは、ピン留めされたカーネル側の `tag()` / `code()` / `rank()` / 述語メソッドに対して、`core/architecture/*.vr` 全体で対応する Verum 側の `public fn` ヘルパーが存在することを強制します。
@@ -142,7 +144,7 @@ CI がピンテストスイートを実行した際、どちらの方向への�
 
 ## 3. コメントではなく実際のテストを用いる理由 {#3-why-a-real-test-rather-than-a-comment}
 
-実行可能なテストを伴わずに「クロスサイド整合性はピン留めされている」と主張するコメントは、*偽りの不変条件（lying invariant）*を生み出します。Verum 側の宣言がカーネルパーサーから静かに乖離しても気づけないからです（たとえば、`arch_parse::parse_tier` が `"Check"` しか受け付けないのに `| TierCheck` を宣言してしまう場合など）。`pin_tier_variants_aligned` は `| Check` が存在し、かつ `| TierCheck` が存在しないことの両方を明示的にアサートし、整合性規則を散文ではなくビルド時に強制されるチェックへと変えます。
+実行可能なテストを伴わずに「クロスサイド整合性はピン留めされている」と主張するコメントは、*偽りの不変条件（lying invariant）*を生み出します。Verum 側の宣言がカーネルパーサーから静かに乖離しても気づけないからです（たとえば、`verum_kernel::arch_parse::parse_tier` が `"Check"` しか受け付けないのに `| TierCheck` を宣言してしまう場合など）。`pin_tier_variants_aligned` は `| Check` が存在し、かつ `| TierCheck` が存在しないことの両方を明示的にアサートし、整合性規則を散文ではなくビルド時に強制されるチェックへと変えます。
 
 ## 4. 新しいバリアントの追加 — ワークフロー {#4-adding-a-new-variant-the-workflow}
 
@@ -193,7 +195,7 @@ CI がピンテストスイートを実行した際、どちらの方向への�
 
 ### `pin_universal_arch_module_coverage_in_core` {#pinuniversalarchmodulecoverageincore}
 
-`core/` 配下（`target/` を除く）を再帰的に走査し、`module core...;` ヘッダとして構文解析されるすべての `.vr` ファイルは、`verum_fast_parser::FastParser` および `verum_kernel::arch_parse::declared_arch_shape_of_module` に受理される有効なモジュール境界 `@arch_module(...)` メタデータを持たなければなりません。これは（証明カバレッジやモジュール適合性ではなく）宣言カバレッジをアサートするものであり、誤ったディレクトリ削除に対する健全性下限として少なくとも 1500 個のアノテーション付き cog をピン留めしています。`module core...;` ヘッダを持たないファイルは自動的にスキップされます。
+`core/` 標準ライブラリはモジュールを持つすべての `.vr` ファイルにわたって **100% の `@arch_module` カバレッジ**を維持しています。`core/` 配下（`target/` を除く）を再帰的に走査し、`module core...;` ヘッダとして構文解析されるすべての `.vr` ファイルは、`verum_fast_parser::FastParser` および `verum_kernel::arch_parse::declared_arch_shape_of_module` に受理される有効なモジュール境界 `@arch_module(...)` メタデータを持たなければなりません。これは（証明カバレッジやモジュール適合性ではなく）未注釈のモジュールファイルがゼロである完全な宣言カバレッジをアサートするものであり、誤ったディレクトリ削除に対する `k_arch_v_alignment.rs` 内の回帰健全性下限（少なくとも 1500 個のアノテーション付き cog）によって裏付けられています。`module core...;` ヘッダを持たないファイルは自動的にスキップされます。
 
 ### `pin_counterfactual_helpers_present` / `pin_adjunction_helpers_present` / `pin_yoneda_helpers_present` {#pincounterfactualhelperspresent-pinadjunctionhelperspresent-pinyonedahelperspresent}
 
@@ -273,7 +275,7 @@ CI がピンテストスイートを実行した際、どちらの方向への�
 | `anti_patterns.vr` ↔ `arch_anti_pattern.rs` | 4 | `AntiPatternCode`、`Severity`、`AntiPatternViolation`、`DiagnosticContext` |
 | `corpus.vr` ↔ `arch_corpus.rs` | 3 | `CorpusInvariant`、`CorpusViolation`、`CorpusReport` |
 | `composition.vr` ↔ `arch_composition.rs` | 1 | `CompositionResult` |
-| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` |
+| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError`（`Display`、`Debug`、`PartialEq`、`Eq` を実装する 5 つの Verum バリアント。カーネル側は 6 つ目の `DuplicateDeclaration` バリアントを追加） |
 | `phase.vr` ↔ `arch_phase.rs` | 4 | `ModuleArchResult`、`ArchPhaseReport`、`CompositionStep`、`CompositionVerificationReport` |
 | `mtac.vr` ↔ `arch_mtac.rs` | 11 | `TimePoint`、`DecisionOption`、`Decision`、`Observer`、`ArchProposition`、`ModalAssertion`、`ComplexityClass`、`Reversibility`、`ArchEvolution`、`CounterfactualPair`、`AdjunctionWitness` |
 | `counterfactual.vr` ↔ `arch_counterfactual.rs` | 6 | `ArchMetric`、`MetricValue`、`InvariantStatus`、`MetricComparison`、`InvariantEvaluation`、`CounterfactualReport` |

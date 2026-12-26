@@ -5,7 +5,7 @@ description: "ATS-V 方法论概念如何在 Verum 侧以 `public fn` 暴露：�
 slug: "/zh/docs/architecture-types/operationalisation"
 locale: "zh"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # 操作化——纯数据辅助函数与可靠性锚点 {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -83,7 +83,7 @@ ATS-V 存在于三个层级：
 |---|---|---|
 | `time_point_tag(tp)`               | `TimePoint → Text`               | 稳定审计标签。 |
 | `time_point_precedes(a, b)`        | `TimePoint → TimePoint → Bool`   | 时序偏序；对于不可比的时间点对返回 `false`。 |
-| `decision_is_resolved(d)`          | `Decision → Bool`                | 当且仅当 `d.chosen` 为 `Some(_)` 时为真。 |
+| `decision_is_resolved(d)`          | `Decision → Bool`                | 当且仅当 `d.chosen` 为 `Maybe.Some(_)` 时为真。 |
 | `observer_tag(o)`                  | `Observer → Text`                | 稳定审计标签。 |
 | `observer_full_canonical_roster()` | `() → List<Observer>`            | 规范的五类观察者名册（`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`）。 |
 | `modal_assertion_tag(m)`           | `ModalAssertion → Text`          | 稳定审计标签。 |
@@ -140,6 +140,8 @@ ATS-V 存在于三个层级：
 | `arch_parse_error_tag(e)`              | `ArchParseError → Text`        | 稳定审计标签。 |
 | `arch_module_canonical_fields()`       | `() → List<Text>`              | `@arch_module(...)` 锚定的 13 个基础字段名称。 |
 | `arch_module_field_count_invariant()`  | `() → Bool`                    | 锚点：基础名册大小恰好为 13。 |
+
+`core.architecture.parse.ArchParseError` 暴露了 5 个规范的 Verum 错误变体（`UnknownField`、`InvalidValue`、`MissingRequired`、`UnknownVariant`、`NotAnArchModuleAttribute`），并实现了 `Display`、`Debug`、`PartialEq` 和 `Eq`（而 `verum_kernel::arch_parse::ArchParseError` 还额外包含第 6 个仅限内核使用的 `DuplicateDeclaration` 变体，用于表示重复的声明或字段）。
 
 除这 13 个锚定的基础字段名称（`exposes`、`requires`、`preserves`、`consumes`、`at_tier`、`foundation`、`stratum`、`lifecycle`、`cve_closure_C`、`cve_closure_V_strategy`、`cve_closure_E`、`composes_with`、`strict`）之外，`verum_kernel::arch_parse::parse_arch_module` 还接受记录字段 `declarations`（`ShapeDeclarations`）与 `cve_closure`（`CveClosure`，等价于三个扁平的 `cve_closure_*` 字段）。
 
@@ -244,7 +246,7 @@ Verum 侧辅助函数镜像了 `verum_kernel::arch::*` 中的 Rust 侧计算。�
 - `stratum_is_admissible` 对变体进行匹配——4 个分支。
 - `foundation_directly_subsumed_by` 对变体对进行匹配——有限情形分析。
 - `tier_compatible_with` 本质上是相同形式，外加一个有界的内部 `tier_list_contains` 遍历。
-- `cve_closure_degree` 统计三字段记录中 `Some` 判别式的数量。
+- `cve_closure_degree` 统计三字段记录中 `Maybe.Some` 判别式的数量。
 - `time_point_precedes` 对时间点对进行匹配——分支未来被显式标记为不可比。
 
 *非*纯数据的部分包括：
@@ -334,4 +336,4 @@ module my_app.corpus_root;
 
 ## 8. 变体命名说明——`Tier.Check` {#8-variant-naming-note-tier-check}
 
-`core.architecture.types.Tier` 与 `verum_kernel::arch::Tier` 均将仅做类型检查的执行层级命名为 `Check`（而非 `TierCheck`）。内核解析器 `verum_kernel::arch_parse::parse_tier` 在 `@arch_module(at_tier: Tier.Check)` 中接受 `Tier.Check`，并以 `UnknownVariant { kind: "Tier", value: "TierCheck" }` 拒绝 `Tier.TierCheck`。跨端对齐测试 `pin_tier_variants_aligned` 强制保证两端均保留标识符 `Check`。
+`core.architecture.types.Tier` 与 `verum_kernel::arch::Tier` 均将仅做类型检查的执行层级命名为 `Check`（而非 `TierCheck`）。内核解析器 `verum_kernel::arch_parse::parse_tier` 在 `@arch_module(at_tier: Tier.Check)` 中接受 `Tier.Check`，并以 `ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }` 拒绝 `Tier.TierCheck`。跨端对齐测试 `pin_tier_variants_aligned` 强制保证两端均保留标识符 `Check`。

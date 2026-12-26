@@ -4,7 +4,7 @@ title: 引用
 description: "Verum 文档：引用。"
 locale: "zh"
 canonicalId: "language/references"
-canonicalSha256: "cb7a34ca29486f30"
+canonicalSha256: "bc4548f1ae7e579c"
 slug: "/zh/docs/language/references"
 ---
 
@@ -34,9 +34,7 @@ Verum 提供三个引用层级以及裸指针。引用语法用于选择安全�
 对于非固定大小类型（切片、`dyn Protocol`），引用是一个 32 字节的
 `FatRef<T>`，额外携带长度或虚表指针。
 
-**每次解引用**都会针对对象头执行一次 CBGR 检查——在 `production_targets`
-基准测试上实测为 1.2–1.7 ns（x86_64，release 构建），远低于 ≤ 15 ns
-的设计目标。如果代际已经推进，检查会中止执行并触发 `UseAfterFreeError`。
+**每次解引用**都会针对对象头执行一次 CBGR 检查，目标开销预算 `< 15 ns`（当逃逸分析将该引用提升为 `&checked T` 时消除为 `0 ns`）。如果代际已经推进，检查会中止执行并触发 `UseAfterFreeError`。
 
 ```verum
 fn first<T>(xs: &List<T>) -> &T { &xs[0] }
@@ -67,7 +65,7 @@ fn tight_loop(data: &checked List<Int>) -> Int {
 类型转换，也不会在该指针源自非安全代码时免除调用方的义务。
 
 `&checked T` 通常用于：
-- 即使每次解引用 1.2–1.7 ns 也会累积成可观开销的热路径（每帧数十亿次迭代）；
+- 即使是每次解引用的 CBGR 检查也会累积成可观开销的热路径（每帧数十亿次迭代）；
 - 调用方天然提供短生命周期引用的函数边界；
 - 编译器逃逸分析能够稳健生效的泛型数值 / 迭代器代码。
 
@@ -347,7 +345,7 @@ fn probe_scopes() -> Int {
 - `Cell<T>` —— 基于复制的内部可变性，`!Sync`。
 - `RefCell<T>` —— 运行时借用检查，`!Sync`。
 - `OnceCell<T>` —— 单次写入，`!Sync`。
-- `AtomicCell<T>` —— 原子操作，`Sync`。
+- `AtomicInt`、`AtomicBool`、`AtomicU8`、`AtomicU16`、`AtomicU32`、`AtomicU64`、`AtomicPtr<T>` —— 无锁原子类型（`core.sync.atomic`），`Sync`。
 - `Mutex<T>` / `RwLock<T>` —— 加锁同步，`Sync`。
 
 这些类型承载可变修改 API；它们对外的引用仍然是 `&T`。
@@ -495,10 +493,10 @@ let u: &unsafe Int  = &unsafe x;    // 显式指定
 
 | 操作码 | 十六进制 | 层级 | 运行时行为 |
 |--------|----------|------|------------|
-| `Ref` | 0x70 | 0 | 经 CBGR 校验的解引用（1.2–1.7 ns） |
-| `RefMut` | 0x71 | 0 | 经 CBGR 校验的可变引用 |
-| `Deref` | 0x72 | — | 带校验的解引用 |
-| `DerefMut` | 0x73 | — | 带校验的可变解引用 |
+| `Ref` | 0x70 | 0 | 创建 Tier 0 托管引用（`&src`） |
+| `RefMut` | 0x71 | 0 | 创建 Tier 0 可变托管引用（`&mut src`） |
+| `Deref` | 0x72 | — | 带 CBGR 校验的解引用（`< 15 ns` 目标） |
+| `DerefMut` | 0x73 | — | 带 CBGR 校验的可变解引用 |
 | `ChkRef` | 0x74 | — | 显式校验守卫 |
 | `RefChecked` | 0x75 | 1 | 0 ns —— 编译器已证明安全 |
 | `RefUnsafe` | 0x76 | 2 | 0 ns —— 非安全，由用户保证 |
@@ -510,7 +508,7 @@ let u: &unsafe Int  = &unsafe x;    // 显式指定
 
 ## 逃逸分析提升模型 {#escape-analysis-promotion-model}
 
-编译器的 11 模块分析套件（`verum_cbgr`）将每个引用分类为四种逃逸
+编译器的逃逸分析套件（`verum_cbgr`）将每个引用分类为四种逃逸
 状态之一：
 
 | 状态 | 含义 | 层级决策 |
@@ -527,7 +525,7 @@ SMT 别名分析（`smt_alias_verification.rs`）。在惯用代码上的典型
 ## 完整示例 —— 全部三个层级 {#worked-example-all-three-tiers}
 
 ```verum
-fn process_batch(data: &List<Record>) using [Database, Logger] {
+fn process_batch(data: &List<Record>) -> Result<(), DbError> using [Database, Logger] {
     // Tier 0 (&T)：引用 `data` 可能会逃逸到 Logger 中
     Logger.info(f"processing {data.len()} records");
 
@@ -535,16 +533,18 @@ fn process_batch(data: &List<Record>) using [Database, Logger] {
         // Tier 1 (&checked)：编译器证明 `record` 无法逃逸出
         // 循环体。此处无 CBGR 开销。
         let id: &checked Int = &checked record.id;
-        insert_record(*id);
+        insert_record(*id)?;
     }
+    Result.Ok(())
 }
 
-fn insert_record(id: Int) using [Database] {
+fn insert_record(id: Int) -> Result<(), DbError> using [Database] {
     // Tier 2 (&unsafe)：指向内存映射缓冲区的裸指针。
     // 我们知道该缓冲区的生命周期长于本次调用，因为调用方
     // 持有 mmap 守卫。
     let buf: &unsafe Byte = unsafe { mmap_region.as_ptr() };
     Database.execute("INSERT INTO log(id) VALUES($1)", [f"{id}"])?;
+    Result.Ok(())
 }
 ```
 

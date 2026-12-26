@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: Hello, World
 description: 初めての Verum プログラム — 基本的な print、篩型、そして SMT の動作を体験します。
 locale: "ja"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "3ac82b1c5109c95a"
+canonicalSha256: "4f2acd12efc3ca86"
 slug: "/ja/docs/getting-started/hello-world"
 ---
 
@@ -67,7 +67,7 @@ benches  examples  README.md  src  tests  verum.toml
 
 ```verum
 // hello — Verum アプリケーション
-// プロファイル: application（デフォルトで安全、`unsafe` ブロックなし）
+// プロファイル: application（デフォルトで安全、@unsafe なし）
 
 mount core.base.{List, Text, Maybe};
 
@@ -96,7 +96,7 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp` はネイティブ実行ファイルをリンクせずに VBC（Verum バイトコード）へコンパイルして実行します。CLI は実行時間も報告しますが、これはマシンとプログラムに依存します。
+`--interp`（`--tier interpret` の短縮形）はネイティブ実行ファイルをリンクせずに VBC（Verum バイトコード）へコンパイルして即座に実行します。`verum new` の次のステップでは `verum build` と `verum run` が表示されますが、素早くフィードバックを得たいだけのときは `--interp` から始めることで初回の LLVM AOT コンパイルをスキップできます。CLI は実行時間も報告しますが、これはマシンとプログラムに依存します。
 
 明示的なモードを指定しない場合、プロジェクトの実行はマニフェストの `[codegen].tier` に従います。デフォルトは `"aot"` です。ネイティブバイナリをコンパイルして実行するには `verum run --aot` を使用するか、後で実行するためにビルドします。
 
@@ -193,7 +193,7 @@ error<E500>: refinement constraint failed: {… > 0}
 error: compilation failed with 1 error
 ```
 
-`application` プロファイルの `verum build` は、静的検査で処理できない篩に対して実行時チェックへフォールバックします。独立したエントリポイントである `verum verify` は専用の SMT パイプラインを実行します。これは `verum_smt.BackendSwitcher` を経由してルーティングされ、述語の理論の組み合わせに基づいてアダプタまたはポートフォリオを選択します。ソルバが証明した篩は実行時には消去され、解消できない篩は `application` プロファイルのもとで実行時アサーションへとフォールバックします。
+`application` プロファイルの `verum build` は、静的検査で処理できない篩に対して実行時チェックへフォールバックします。独立したエントリポイントである `verum verify` は専用の SMT パイプラインを実行します。これは `verum_smt::SmtBackendSwitcher` を経由してルーティングされ、述語の理論の組み合わせに基づいてアダプタまたはポートフォリオを選択します。ソルバが証明した篩は実行時には消去され、解消できない篩は `application` プロファイルのもとで実行時アサーションへとフォールバックします。
 
 無制限な入力に対する篩（たとえば任意の `Text` パラメータから生成された f 文字列の長さの上界など）については、述語が選択されたソルバの決定可能フラグメントに収まるかどうかに SMT の能力が依存します。完全な判定マトリクスについては [verification/gradual-verification](/ja/docs/verification/gradual-verification) を参照してください。
 
@@ -264,4 +264,4 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 - **[言語ツアー](/ja/docs/getting-started/tour)** — 言語の残りの機能を 10 分で概観します。
 - **[プロジェクト構造](/ja/docs/getting-started/project-structure)** — `verum.toml`、モジュール、cog パッケージ、ワークスペースレイアウト。
 - **[型付き CLI ツールチュートリアル](/ja/docs/tutorials/cli-tool)** — 小規模で実用的なプログラムをゼロから構築します（30 分）。
-- **[設計思想](/ja/docs/foundations/principles)** — Verum のあらゆる意思決定を形作る 6 つの設計原則。
+- **[エンジニアリング原則](/ja/docs/foundations/principles)** — Verum のあらゆる意思決定を形作る 10 のエンジニアリング原則。

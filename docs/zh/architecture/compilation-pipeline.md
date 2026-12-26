@@ -4,13 +4,13 @@ title: 编译管线
 description: Verum 以 VBC 为核心的编译器端到端阶段——直达 AST 解析、元编程注册、验证、语义分析、VBC 降级、单态化、执行与链接。
 locale: "zh"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "fe90c9dad5a7bf50"
+canonicalSha256: "8dae2e57ec498785"
 slug: "/zh/docs/architecture/compilation-pipeline"
 ---
 
 # 编译管线 {#compilation-pipeline}
 
-该编译器采用 **以 VBC（Verum 字节码）为核心的架构**：每个程序都会降级为 VBC 字节码，而 VBC 既可以被解释执行（Tier 0），也可以通过 LLVM 编译为原生代码（Tier 1）。整体编排位于 `verum_compiler::pipeline::Pipeline` 中。
+该编译器采用 **以 VBC（Verum 字节码）为核心的架构**：每个程序都会降级为 VBC 字节码，而 VBC 既可以被解释执行（Tier 0），也可以通过 LLVM 编译为原生代码（Tier 1）。整体编排位于 `verum_compiler::pipeline::CompilationPipeline` 中。
 
 ## 高层结构 {#high-level-shape}
 
@@ -69,6 +69,7 @@ flowchart TD
 | 3a  | 契约验证 (SMT)                         | 按验证义务             | `phases/contract_verification.rs`（及 `contract_verification_diagnostics.rs`） |
 | 3b  | 安全门禁复检                           | 按模块                 | 与阶段 2.9 相同的门禁，在 `phase_type_check` 内再次运行以实现纵深防御 |
 | 4   | 语义分析（类型 + CBGR）                | 按模块                 | `verum_types::infer`, `phases/semantic_analysis.rs` |
+| 4 (ATS-V) | 架构类型检查                     | 按模块                 | `pipeline/ats_v_phase.rs`（`CompilationPipeline::phase_ats_v`）— 通过 `verum_kernel::arch_phase` 检查 `@arch_module(...)` 声明 |
 | 4a  | 自动微分编译                           | 按 `@differentiable`   | `phases/autodiff_compilation.rs` |
 | 4b  | 上下文系统验证                         | 按函数                 | `phases/context_validation.rs` — 受 `[context].enabled` 控制 |
 | 4c  | Send/Sync 验证                         | 按模块                 | `phases/send_sync_validation.rs` |
@@ -83,8 +84,8 @@ flowchart TD
 | 6   | VBC 单态化                             | 按特化实例             | `phases/vbc_mono.rs` |
 | 6a  | 优化（验证路径）                       | 按函数                 | 基于 `phases/mir_lowering.rs` MIR 的 `phases/optimization.rs` — 越界消除 / CBGR 消除 / SMT-VC 义务位于此处，**不在**主路径上 |
 | 6b  | 验证阶段                               | 按验证义务             | `phases/verification_phase.rs` — 驱动渐进式验证梯度与能力路由器分发 |
-| 7   | 执行 — Tier 0（解释执行）              | 按目标                 | `pipeline::phase_interpret` |
-| 7   | 执行 — Tier 1（AOT）                   | 按目标                 | `pipeline::run_native_compilation`, `phases/codegen_tiers.rs` |
+| 7   | 执行 — Tier 0（解释执行）              | 按目标                 | `CompilationPipeline::phase_interpret`（`pipeline/interpreter.rs`） |
+| 7   | 执行 — Tier 1（AOT）                   | 按目标                 | `CompilationPipeline::run_native_compilation`（`pipeline/interpreter.rs`）, `phases/codegen_tiers.rs` |
 | 7.5 | 最终链接                               | 顺序执行               | `phases/linking.rs` + 内嵌 LLD |
 
 :::note{title="MIR *并不*位于主管线中"}

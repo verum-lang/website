@@ -4,7 +4,7 @@ title: 错误处理
 description: "Verum 文档：错误处理。"
 locale: "zh"
 canonicalId: "language/error-handling"
-canonicalSha256: "29c73e213663aea1"
+canonicalSha256: "319eef3518946566"
 slug: "/zh/docs/language/error-handling"
 ---
 
@@ -138,22 +138,29 @@ fn divide(a: Int, b: Int { self != 0 }) -> Int { a / b }
 
 ## 监督 {#supervision}
 
-对于长时间运行的并发系统，`Supervisor` 会按策略重启失败的任务：
+对于长时间运行的并发系统，`SupervisorHandle`（在 `core.runtime.supervisor` 中实现了 `Supervisor` 协议）会根据 `SupervisionStrategy` 监督并重启失败的子任务：
 
 ```verum
-let sup = Supervisor.new(SupervisionStrategy.OneForOne);
-sup.spawn(ChildSpec {
-    name: "worker",
-    task: worker_loop(),
-    restart: RestartPolicy.Permanent,
-});
-sup.run().await;
+mount core.runtime.supervisor.{
+    ChildSpec,
+    SupervisorConfig,
+    SupervisorError,
+    SupervisorHandle,
+};
+
+async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
+    let sup = SupervisorHandle.new(SupervisorConfig.one_for_one("workers"));
+    sup.supervise(worker_loop, ChildSpec.permanent("worker")).await?;
+    Result.Ok(sup)
+}
 ```
 
-重启策略：
-- `OneForOne` —— 仅重启失败的任务，保持兄弟任务继续运行。
-- `OneForAll` —— 重启失败的任务及其所有兄弟任务。
-- `RestForOne` —— 重启失败的任务及其之后启动的所有任务。
+`supervise` 接收一个 future 工厂函数（`fn() -> F`），以便监督器在每次重启时构造一个全新的 future，并与配置了 `SupervisorRestartStrategy`（`Permanent`、`Transient` 或 `Temporary`）的 `ChildSpec` 配对。调用 `sup.shutdown().await` 可以干净地停止监督器及其所有受监督的子任务。
+
+监督策略（`SupervisionStrategy`）：
+- `OneForOne` —— 仅重启失败的子任务，保持兄弟任务继续运行。
+- `OneForAll` —— 重启失败的子任务及其所有兄弟任务。
+- `RestForOne` —— 重启失败的子任务及其之后启动的所有子任务。
 
 ## 熔断器 {#circuit-breakers}
 
@@ -259,9 +266,8 @@ async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
         else               { breaker.record_failure(); }
 
         match outcome {
-            Result.Ok(_)                  => Logger.info(&f"sent {ev.id}"),
-            Result.Err(Error.CircuitOpen) => return Result.Err(Error.CircuitOpen),
-            Result.Err(e)                 => return Result.Err(Error.Exhausted),
+            Result.Ok(_)  => Logger.info(&f"sent {ev.id}"),
+            Result.Err(_) => return Result.Err(Error.Exhausted),
         }
     }
     Result.Ok(())

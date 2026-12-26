@@ -4,7 +4,7 @@ title: 段階的検証
 description: 実行時アサーションから相互検証された証明証明書および一貫性チェックに至る 13 の戦略ラダー。
 locale: "ja"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "ba086265d329a12f"
+canonicalSha256: "a4dab0a845208391"
 slug: "/ja/docs/foundations/gradual-verification"
 ---
 
@@ -72,11 +72,11 @@ fn experimental(x: Int) -> Int
 - CBGR（ケイパビリティ付き世代参照）: 参照ティア（[language/cbgr](/ja/docs/language/cbgr) を参照）。
 - 述語が SMT ネイティブかつ決定可能である場合の篩型付け。
 - 非自明な証明義務に対してソルバは実行されず、それらは実行時チェックになります。
-- コスト: コンパイル時のみ。*注釈のない*コードのデフォルトです。
+- コスト: コンパイル時のみ。`@verify(static)`、`[verify].default_strategy = "static"`、またはビルドプロファイルの `verification = "static"` を通じてオプトインします。
 - 用途: コンパイラの静的チェックで十分なあらゆる箇所。
 
 ```verum
-// @verify 注釈のない任意の fn に対する暗黙の @verify(static):
+@verify(static)
 fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
     a / b                // ゼロ除算チェックは不要
 }
@@ -87,7 +87,7 @@ fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
 **意図**: 「すべての証明義務を SMT エンジンで証明する」。
 
 - SMT で解消可能なすべてのゴールがソルバへ送られます。
-- ソルバはデフォルトのタイムアウト（デフォルトでは義務あたり 500 ms、ビルド単位で設定可能）で実行されます。
+- ソルバは設定されたタイムアウトで実行されます（`verum.toml` の `[verify].solver_timeout_ms` のデフォルトは 10 000 ms、CLI の `verum verify --timeout` のデフォルトは 120 s）。
 - 充足不能でない（反証可能な）ゴールは、反例を伴うコンパイルエラーになります。
 - コスト: 義務あたり 10 ms 〜 10 s。
 - 用途: ビジネスロジック、ドメイン不変条件、通常サービス内の重要な関数。
@@ -118,9 +118,9 @@ fn balance_after_debit(balance: Money, debit: Money) -> Money
 
 **意図**: 「できる限り素早く証明し、残りは実行時チェックへ降格させる」。
 
-- 短いタイムアウト（デフォルトは義務あたり 100 ms）を伴う SMT。
+- 短いタイムアウト（基本の `[verify].solver_timeout_ms` の `0.3×`）を伴う SMT。
 - タイムアウトした証明義務は静かに実行時チェックへ降格されます。
-- コンパイラはどの義務が降格したかを記録します（`verum verify --report` を参照）。
+- コンパイラは検証のタイミングとコスト内訳を記録します（`verum verify --profile --show-cost` を参照）。
 - コスト: コンパイルは `formal` より 3 倍高速。証明された義務の追加実行時コストはゼロ、降格したものにはわずかなコストがかかります。
 - 用途: 反復的な開発ループ、ブランチ上の CI、ビルド時間の痛みが支配的な低クリティカルコード。
 
@@ -173,7 +173,7 @@ fn balance_after_debit(balance: Money, debit: Money) -> Money
 coherent ファミリは、静的な α 証明書と ε 側（`@enact(epsilon = ...)` に付与された実行時動作の主張）という 2 つの成果物を相互に検査します。
 
 - **`coherent_static`** — α 側は `certified` スタイルで検証され、ε 側は*記号的*な ε 主張を通じて解消されます。実行時モニタはありません。多項式時間、CI 予算 ≤ 60 s（ν = ω·2 + 3）。
-- **`coherent_runtime`** — α 側は `certified`、ε 側は `core.action.coherence_monitor` によって配線されたモニタを通じて実行時に検査されます。トレース有界、CI 予算 ≤ 5 min（ν = ω·2 + 4）。
+- **`coherent_runtime`** — α 側は `certified`、ε 側は実行時 ε-モニタ層を通じて実行時に検査されます（完全な coherent-rule カーネル検証が完了するまでの間、`verum audit --coherent` は現在保留中ステータスを報告することに注意してください）。トレース有界、CI 予算 ≤ 5 min（ν = ω·2 + 4）。
 - **`coherent`** — 厳格な形式: α-articulation と ε-coordinate の**両方**がコンパイル時に解消され、カーネルが両方の証明書を再検査します。単一指数時間、CI 予算 ≤ 30 min（ν = ω·2 + 5）。
 
 `verum_kernel::eps_mu` 一貫性機構によって支えられています（[Actic 双対](../verification/actic-dual.md)および[検証セクションの段階的検証](../verification/gradual-verification.md)を参照）。用途: 静的に証明された主張が、単に実行可能意味論と共存するだけでなく、それと一致していることを実証しなければならない証明コーパスやカーネル。
@@ -203,15 +203,15 @@ fn maximum(xs: &List<Int>) -> Int
 
 ## `@verify` 注釈がない場合のデフォルト {#default-without-a-verify-annotation}
 
-注釈のない関数はデフォルトで **`static`** で実行されます。データフロー、CBGR、篩型付けは無料で得られますが、オプトインするまで SMT によって解消される `ensures` 句は有効になりません。
+注釈のない関数は、有効なプロジェクトプロファイルとマニフェストのデフォルトに従います。`application` および `systems` プロファイルは `dev` と `release` の双方でデフォルトが **`runtime`** であり、一方で `research` プロファイルは **`formal`**（`dev` / `test`）および **`certified`**（`release`）をデフォルトとします。これとは別に、`verum.toml` 内の `[verify].default_strategy` のデフォルトは **`"formal"`**（`solver_timeout_ms = 10000`）です。
 
-プロジェクト全体のデフォルトを変更するには次のようにします。
+プロジェクト全体の検証デフォルトを明示的に設定するには次のようにします。
 
 ```toml
 # verum.toml
 [verify]
 default_strategy = "formal"
-default_timeout_ms = 500
+solver_timeout_ms = 10000
 ```
 
 ## 現実的な組み合わせ {#a-realistic-mixture}
@@ -230,7 +230,7 @@ public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
-// 通常のコード — デフォルトで static
+// 通常のコード — 有効なプロファイルのデフォルトに従う
 public fn format_duration(d: Duration) -> Text { ... }
 
 // プロトタイプコード; 後から精緻化する
@@ -245,8 +245,8 @@ fn experimental_retry_policy(attempt: Int) -> Duration { ... }
 昇格は**機械的**です。
 
 1. `runtime` から始めます。アサーションを書きます。テストします。
-2. `verum verify --report` を確認します — どの実行時アサーションが静的に解消可能かが示されます。
-3. それらに篩型または `ensures` 句で注釈を付けます。
+2. `verum verify --profile --show-cost`（または `verum verify --ladder`）を確認します — 関数ごとのタイミング、コスト内訳、および戦略の判定結果が報告されます。
+3. ホットな不変条件に篩型または `ensures` 句で注釈を付けます。
 4. `@verify(formal)` へアップグレードします。コンパイラが SMT の証明義務を出力します。
 5. クリティカルなスライスについては、`@verify(thorough)` または `@verify(certified)` へと引き上げます。
 
@@ -278,7 +278,7 @@ fn experimental_retry_policy(attempt: Int) -> Duration { ... }
 
 あなたが支払うのはコンパイル時間と不変条件を書くための認知コストです。冗長な実行時チェックが取り除かれるため、*成果物*であるバイナリは、より多くが証明されるほどむしろ**小さく**なることさえあります。
 
-また、段階的であることは信頼の**連続性**を意味するものでもありません。`runtime` 関数が `formal` な呼び出し元から部分的に信頼されるわけではありません。呼び出し元自身の `formal` 注釈は「自らの義務を証明せよ」という意味です。その義務の一部が `runtime` な呼び出し先から来ている場合、ソルバはそれらを公理として扱います — この事実は証明出力および `.verum-cert` 証明書内に明確に記録されます。
+また、段階的であることは信頼の**連続性**を意味するものでもありません。`runtime` 関数が `formal` な呼び出し元から部分的に信頼されるわけではありません。呼び出し元自身の `formal` 注釈は「自らの義務を証明せよ」という意味です。その義務の一部が `runtime` な呼び出し先から来ている場合、ソルバはそれらを公理として扱います — この事実は証明出力およびエラボレートされた `.vproof` 証明書内に明確に記録されます（`verum check-proof` で再検査されます）。
 
 ## 呼び出し境界をまたぐ `@verify` 戦略の相互作用 {#interaction-with-verify-strategies-across-call-boundaries}
 
@@ -291,16 +291,16 @@ fn experimental_retry_policy(attempt: Int) -> Duration { ... }
 
 ## ツール群 {#tooling}
 
-- **`verum check`** — 現在の戦略で検証器を実行します。
-- **`verum check --strategy formal`** — 注釈のないすべての関数を一時的にアップグレードします。
-- **`verum verify --report`** — 関数ごとの検証ステータス、ソルバ時間、アップグレード提案を表示します。
+- **`verum check`** — 有効な設定のもとで型検査と静的検査を実行します。
+- **`verum check -Z verify.default_strategy=formal`**（または **`verum build --verify formal`**）— CLI からデフォルトの検証戦略を一時的に上書きします。
+- **`verum verify --profile` / `--show-cost` / `--ladder`** — 関数ごとの検証時間、コスト内訳、および 13 戦略ラダーの判定を報告します（JSON を保存するには `--export <PATH>` を渡します）。
 - **[ネイティブ証明リプレイ](/ja/docs/tooling/native-proof-replay)** — 明示的なプロファイルのもとで、正確なネイティブ判断またはサポートされたソース宣言を検査します。
 
 コマンドサーフェス全体については [tooling/cli](/ja/docs/tooling/cli) を参照してください。
 
 ## 関連項目 {#see-also}
 
-- **[設計原則](/ja/docs/foundations/principles)** — 原則 2。
+- **[エンジニアリング原則](/ja/docs/foundations/principles)** — 原則 4。
 - **[verification/gradual-verification](/ja/docs/verification/gradual-verification)** — 戦略がどのように合成されるかのメカニズム。
 - **[verification/smt-routing](/ja/docs/verification/smt-routing)** — ルータがどのようにバックエンドを選択するか。
 - **[verification/proofs](/ja/docs/verification/proofs)** — 関数をラダーの上へ昇格させる実例。

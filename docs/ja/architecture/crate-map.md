@@ -4,13 +4,13 @@ title: クレートマップ
 description: "Verum ドキュメンテーション：クレートマップ。"
 locale: "ja"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "0943567185e683e6"
+canonicalSha256: "7711ae75592d62ee"
 slug: "/ja/docs/architecture/crate-map"
 ---
 
 # クレートマップ {#crate-map}
 
-Verum コンパイラワークスペース内のすべてのクレート（ルートの `Cargo.toml` で宣言された全 42 メンバー）について、その役割と代表的なエントリーポイントを示します。ワークスペースはリポジトリをルートとする単一の Cargo ワークスペースであり、以下の `Layer 0 → Layer 4` の区分はディレクトリ構成ではなくビルド依存関係の順序を反映しています。
+Verum コンパイラワークスペース内のすべてのクレート（ルートの `Cargo.toml` で宣言された全 43 メンバー）について、その役割と代表的なエントリーポイントを示します。ワークスペースはリポジトリをルートとする単一の Cargo ワークスペースであり、以下の `Layer 0 → Layer 4` の区分はディレクトリ構成ではなくビルド依存関係の順序を反映しています。
 
 ## Layer 0 — 基盤 {#layer-0-foundation}
 
@@ -45,7 +45,7 @@ Verum コンパイラワークスペース内のすべてのクレート（ル�
 | `verum_smt`          | ケイパビリティルーティング対応 SMT レイヤー：プラガブルなソルバーアダプタ・トレイト上のポートフォリオ実行器、証明書ストア、証明リプレイブリッジ、篩型/依存型/網羅性バックエンド、キュービカルタクティク、分離カーネルブリッジ。バックエンドインターフェースはソルバー非依存であり、具象アダプタはフィーチャーフラグの背後に配置されています。 | `capability_router.rs`, `portfolio_executor.rs`, `solver_adapters.rs`, `solver_capability.rs`, `proof_search.rs`, `cubical_tactic.rs`, `cert_store.rs`, `refinement_backend.rs`, `dependent_backend.rs`, `exhaustiveness_backend.rs`, `separation_kernel_bridge.rs` |
 | `verum_verification` | ホーア論理、VCGen、段階的検証レベル、タクティク評価、依存検証器、証明書リプレイ、カーネル再チェックエントリーポイントを提供します。 | `hoare_logic.rs`, `vcgen.rs`, `level.rs`, `proof_validator.rs`, `tactic_evaluation.rs`, `dependent_verification.rs`, `cert_replay.rs`, `kernel_recheck.rs`, `passes/` |
 | `verum_proof`        | コンパイラおよび SMT ソルバーへの依存がゼロの、移植可能な `#![forbid(unsafe_code)]` ネイティブ証明項チェッカーです。`verum-native/1`（および `verum-native-funext/1`）の二重代入（`proof_checker.rs`）+ NbE（`proof_checker_nbe.rs`）証明書チェッカー、有界リプレイ承認およびワーカープロセス分離、Lean エクスポート、およびスタンドアロンバイナリ `verum-proof` を所有します。 | `proof_checker.rs`, `proof_checker_nbe.rs`, `admission.rs`, `derivation.rs`, `limits.rs`, `process.rs`, `lean_export.rs`, `main.rs` |
-| `verum_kernel`       | **LCF スタイルの信頼証明カーネルコア。** `verum_proof` の二重代入 + NbE チェッカー（`proof_checker.rs`、`proof_checker_nbe.rs`）を再エクスポートし、メタ宇宙リフトチェッカー、証明木、公理レジストリ、正規ルールバッテリー、差分カーネルレジストリ、組込みディスパッチ、ATS-V アーキテクチャ型検査、分離論理、および Lean / Coq / Isabelle / Agda 向け健全性エクスポータを提供します。監査バジェット：1 人のレビュアーが 1 セッションで監査可能な規模。 | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
+| `verum_kernel`       | **LCF スタイルの信頼証明カーネルコア。** `verum_proof` の二重代入 + NbE チェッカー（`proof_checker.rs`、`proof_checker_nbe.rs`）を再エクスポートし、メタ宇宙リフトチェッカー、証明木、公理レジストリ、正規ルールバッテリー、差分カーネルレジストリ、組込みディスパッチ、ATS-V アーキテクチャ型検査、分離論理、および Lean、Coq、Isabelle（構造フラグメント）、Agda（インベントリ）向けに抽象的な 38 ルールのカーネル健全性スキーマカタログを出力する健全性スキーマ・エクスポータを提供します（終了コード `106` で外部証明支援系の定理エクスポートをフェイルクローズで拒否する `verum export` とは別個です）。監査バジェット：1 人のレビュアーが 1 セッションで監査可能な規模。 | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
 | `verum_source_proof` | プロセス外ソース証明検証およびスコープ付きエラボレーション（`verum-source-replay` バイナリ）。正確な Verum ソースを `verum_fast_parser` 経由で移植可能な `verum_proof` ネイティブ判定へエラボレートし、リソース制限付きホストワーカープロセス内で非信頼リプレイを実行します。 | `lib.rs`, `main.rs`, `profile.rs`, `scoped.rs`, `finite.rs` |
 | `verum_core`         | 型付きパイプライン IR — `verum_ast` と `verum_kernel` の間の安定したコントラクトであり、検証ステージが生の AST ノードから事実を再導出するのではなく単一の IR を共有できるよう切り出されています。 | `expr.rs`, `ty.rs`, `module.rs`, `obligation.rs` |
 | `verum_diagnostics`  | エラーフォーマット、スパン、ラベル、コードフレーム、およびリッチ診断レンダラを提供します。 | `diagnostic.rs`, `renderer.rs`, `rich_renderer.rs` |
@@ -64,7 +64,7 @@ Verum コンパイラワークスペース内のすべてのクレート（ル�
 |-------|---------|-----------|
 | `verum_compiler`    | コンパイルパイプラインのオーケストレーション：フェーズ、derive、ハイジーン、アーカイブコンテキストローダー、埋め込み標準ライブラリブートストラップ、`VRMETA2` メタデータサイドカーの読み込み、コンテントアドレスストレージ、インクリメンタルコンパイラ、単一モジュールパス、ステージ化パイプライン、リントエンジン、セマンティッククエリ、ターゲット仕様、リンカ設定、プロファイルシステム。 | `pipeline.rs`, `pipeline/`, `phases/`, `derives/`, `hygiene/`, `passes/`, `archive_ctx_loader.rs`, `archive_metadata.rs`, `embedded_stdlib.rs`, `embedded_stdlib_metadata.rs`, `core_source.rs`, `core_compiler.rs`, `core_cache.rs`, `precompile.rs`, `incremental_compiler.rs`, `staged_pipeline.rs`, `linker_config.rs`, `lint.rs`, `quote.rs` |
 | `verum_stdlib_precompiler` | `target/precompiled-stdlib/runtime.vbca` とその `VRMETA2` メタデータコンパニオンを生成するスタンドアロンバイナリです。キャッシュされたアーカイブの BLAKE3 チェックサムが古い場合、`verum_compiler/build.rs` から呼び出されます。ビルドに埋め込みアーカイブを必要とする CLI の鶏と卵問題を避けるため、`verum_cli` の外に配置されています。 | `main.rs` |
-| `verum_lsp`         | Language Server Protocol 実装（LSP 3.17）：補完、診断、ホバー、コードアクション、セマンティックトークン、篩検証、網羅性ヒント、CBGR（ケイパビリティ付き世代参照）ヒント、インライン値、型階層、ワークスペースインデックス、スクリプトモード構文解析。 | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `script/` |
+| `verum_lsp`         | Language Server Protocol 実装（LSP 3.17）：補完、診断、ホバー、コードアクション、セマンティックトークン、篩検証、網羅性ヒント、CBGR（ケイパビリティ付き世代参照）ヒント、インライン値、型階層、ワークスペースインデックス、スクリプトモード構文解析。 | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Debug Adapter Protocol サーバー。 | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Studio ホスト、プロジェクト解析、レビュー済みエージェント操作、プロセス外ソース証明統合、およびブラウザワークスペース UI。 | `src/`, `ui/` |
 | `verum_cli`         | コマンドラインフロントエンド（バイナリ `verum`）。すべてのサブコマンドを格納：`build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
@@ -97,7 +97,7 @@ Verum コンパイラワークスペース内のすべてのクレート（ル�
 | `verum_mlir_macro`    | `verum_mlir` 用の手続き型マクロ。 |
 | `verum_tblgen`        | TableGen への安全な Rust バインディング。 |
 
-基盤となる検証エンジンのバインディングは `verum_smt` の内部実装に閉じており、公開検証レイヤーはソルバー非依存であって、言語仕様を特定の外部ソルバーベンダーに結び付けません。
+さらに 2 つのワークスペースメンバー（`crates/cvc5-sys` および `crates/z3-src`。上記の表に挙げた 41 クレートと合わせてワークスペース合計は 43 メンバーとなります）が、`verum_smt` によって専ら消費される内部 SMT ソルバーバインディングを提供します。公開検証レイヤーは引き続きソルバー非依存であり、言語仕様を特定の外部ソルバーベンダーに結び付けません。
 
 ## ビルド順序 {#build-order}
 
@@ -124,6 +124,6 @@ Verum コンパイラワークスペース内のすべてのクレート（ル�
 
 - **[アーキテクチャ概要](/ja/docs/architecture/overview)** — クレート群が 5 層パイプラインをどのように構成するか。
 - **[コンパイルパイプライン](/ja/docs/architecture/compilation-pipeline)** — 実行順の各フェーズ。
-- **[信頼カーネル](/ja/docs/architecture/trusted-kernel)** — TCB に含まれるものと含まれないもの、および Lean / Coq / Isabelle / Agda による再チェックをサポートしつつ `verum_proof` と `verum_kernel` が検査コアを小さく保つ仕組み。
+- **[信頼カーネル](/ja/docs/architecture/trusted-kernel)** — TCB に含まれるものと含まれないもの、および Lean、Coq、Isabelle（構造フラグメント）、Agda（インベントリ）向けに抽象的な 38 ルールのカーネル健全性スキーマカタログをエクスポートしつつ `verum_proof` と `verum_kernel` が検査コアを小さく保つ仕組み（終了コード `106` で外部証明支援系の定理エクスポートを拒否する `verum export` とは別個です）。
 - **[CBGR 内部構造](/ja/docs/architecture/cbgr-internals)** — `verum_cbgr` 内部の解析スイート。
 - **[VBC バイトコード](/ja/docs/architecture/vbc-bytecode)** — `verum_vbc` の中核をなすフォーマットとインタプリタ。

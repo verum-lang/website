@@ -4,7 +4,7 @@ title: DSL de preuve
 description: Théorèmes, lemmes, tactiques et preuves calculatoires en Verum.
 locale: "fr"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9a6fe738ec2768d2"
+canonicalSha256: "9622a75fcf4a809a"
 slug: "/fr/docs/language/proof-dsl"
 ---
 
@@ -219,18 +219,13 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` n'est pas une méta-fonction connue du compilateur"}
+:::warning{title="`@llm_oracle` n’est pas une méta-fonction enregistrée du compilateur"}
 
-Ce nom n'est déclaré nulle part dans le compilateur, donc l'appel
-ci-dessus produit
+Chaque `@name(...)` en position d’expression est vérifié par rapport à l’autorité unique `verum_ast::meta_fn::REGISTRY` avant l’inférence de types. Comme `@llm_oracle` n’est ni une méta-fonction enregistrée du compilateur ni une déclaration `meta` dans la portée, l’appeler dans du code vérifié est immédiatement refusé avec
 
-    warning<E0410>: unknown meta-function `@llm_oracle`
+    error<E0410>: unknown meta-function `@llm_oracle`
 
-et l'expression prend le type `Unit` — qui ne s'unifiera pas avec
-`Giry<Prop>`, si bien que l'exemple s'arrête à la vérification de types. La bibliothèque
-standard l'appelle également, dans `core/math/tactics.vr`, derrière une porte `@cfg(feature =
-"llm_oracle")` désactivée par défaut. Lisez ce bloc comme la forme visée
-d'une tactique d'oracle, et non comme une tactique exécutable.
+plutôt que typé comme `Unit` ou abaissé en `nil` (les appels à une déclaration `meta` locale non expansée sont de même refusés avec `error<E0441>`). À l’intérieur d’un corps de `tactic`, la vérification des types n’entre pas dans le corps (comme indiqué ci-dessus), de sorte que seul l’avertissement `E0410` de l’analyseur s’y applique. La bibliothèque standard référence `@llm_oracle` dans `core/math/tactics.vr` derrière une porte `@cfg(feature = "llm_oracle")` désactivée par défaut. Lisez le bloc ci-dessus comme la forme visée d’une tactique d’oracle plutôt que comme du code exécutable.
 :::
 
 Voir **[reference/tactics — Tactiques définies par l'utilisateur](/fr/docs/reference/tactics#user-defined-tactics)**
@@ -289,9 +284,11 @@ Un terme de preuve — une expression explicite du type de la proposition. Utili
 lorsque vous disposez déjà d'un témoin constructif.
 
 ```verum
-theorem refl<T>(x: T) -> Path<T>(x, x)
+mount core.math.hott.{HottPath, refl};
+
+theorem eq_refl<T>(x: T) -> HottPath<T>(x, x)
 {
-    proof = path_refl(x)
+    proof = refl(x)
 }
 ```
 

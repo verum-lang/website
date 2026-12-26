@@ -4,7 +4,7 @@ title: Обработка ошибок
 description: "Документация Verum: Обработка ошибок."
 locale: "ru"
 canonicalId: "language/error-handling"
-canonicalSha256: "29c73e213663aea1"
+canonicalSha256: "319eef3518946566"
 slug: "/ru/docs/language/error-handling"
 ---
 
@@ -139,22 +139,35 @@ fn divide(a: Int, b: Int { self != 0 }) -> Int { a / b }
 
 ## Наблюдение (supervision) {#supervision}
 
-Для долгоживущих конкурентных систем `Supervisor` перезапускает упавшие задачи согласно политике:
+Для долгоживущих конкурентных систем `SupervisorHandle` (реализующий протокол
+`Supervisor` в `core.runtime.supervisor`) наблюдает за дочерними задачами и
+перезапускает упавшие согласно стратегии `SupervisionStrategy`:
 
 ```verum
-let sup = Supervisor.new(SupervisionStrategy.OneForOne);
-sup.spawn(ChildSpec {
-    name: "worker",
-    task: worker_loop(),
-    restart: RestartPolicy.Permanent,
-});
-sup.run().await;
+mount core.runtime.supervisor.{
+    ChildSpec,
+    SupervisorConfig,
+    SupervisorError,
+    SupervisorHandle,
+};
+
+async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
+    let sup = SupervisorHandle.new(SupervisorConfig.one_for_one("workers"));
+    sup.supervise(worker_loop, ChildSpec.permanent("worker")).await?;
+    Result.Ok(sup)
+}
 ```
 
-Политики:
-- `OneForOne` — перезапустить упавшую задачу, оставив соседние работающими.
-- `OneForAll` — перезапустить упавшую задачу и все соседние с ней.
-- `RestForOne` — перезапустить упавшую задачу и все, запущенные после неё.
+Метод `supervise` принимает фабрику футур (`fn() -> F`), чтобы супервизор мог
+создавать новую футуру при каждом перезапуске, в паре с `ChildSpec`,
+настроенным стратегией `SupervisorRestartStrategy` (`Permanent`, `Transient`
+или `Temporary`). Вызовите `sup.shutdown().await`, чтобы корректно остановить
+супервизор и все наблюдаемые дочерние задачи.
+
+Стратегии наблюдения (`SupervisionStrategy`):
+- `OneForOne` — перезапустить только упавшую дочернюю задачу, оставив соседние работающими.
+- `OneForAll` — перезапустить упавшую дочернюю задачу и все соседние с ней.
+- `RestForOne` — перезапустить упавшую дочернюю задачу и все дочерние задачи, запущенные после неё.
 
 ## Предохранители (circuit breakers) {#circuit-breakers}
 
@@ -261,9 +274,8 @@ async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
         else               { breaker.record_failure(); }
 
         match outcome {
-            Result.Ok(_)                  => Logger.info(&f"sent {ev.id}"),
-            Result.Err(Error.CircuitOpen) => return Result.Err(Error.CircuitOpen),
-            Result.Err(e)                 => return Result.Err(Error.Exhausted),
+            Result.Ok(_)  => Logger.info(&f"sent {ev.id}"),
+            Result.Err(_) => return Result.Err(Error.Exhausted),
         }
     }
     Result.Ok(())

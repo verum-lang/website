@@ -4,7 +4,7 @@ title: Метапрограммирование
 description: 'Система метапрограммирования Verum — единый язык для времени компиляции и времени выполнения, объединяющий атрибуты, derive-макросы, макросы, квазицитирование (quote), обработчики литералов и рефлексию времени компиляции.'
 locale: "ru"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/ru/docs/language/meta/overview"
 ---
 
@@ -175,9 +175,16 @@ quote {
 ### Обработчики литералов {#literal-handlers}
 
 Тегированные литералы (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`,
-`sh#"..."`) разбираются и проверяются во время компиляции через
-`LiteralRegistry` компилятора. Пользовательские обработчики объявляются с помощью
-`@tagged_literal("tag")` и `@interpolation_handler("name")`. См.
+`sh#"..."`) назначают номинальные типы предметной области в `verum_types` и
+сочетаются с парсерами времени компиляции в `LiteralRegistry` (вызываемом на
+фазе `MacroExpansionPhase` в `verum_compiler::api::compile_with_config`). В
+стандартном CLI-конвейере `CompilationPipeline` (`verum check`, `verum run`,
+`verum build`) валидация содержимого через `LiteralRegistry` не запускается —
+`json#` и `sh#` проходят базовые структурные проверки на этапе разбора, а
+`sh#` напрямую понижается в `ShellCommand.new(...)`. Пользовательские
+обработчики объявляются с помощью `@tagged_literal("tag")` и
+`@interpolation_handler("name")`. См.
+[Тегированные литералы](/ru/docs/language/tagged-literals) и
 [Обработчики литералов](./literal-handlers).
 
 ### Четыре вида макросов {#the-four-macro-kinds}
@@ -256,7 +263,7 @@ Verum организует генерацию синтаксиса времен�
 | Добавить `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord` или `Default` | `@derive(...)` |
 | Определить пользовательский обработчик derive | `@derive_macro("Name")` на `meta fn` |
 | Встроить вычисление времени компиляции в константу | `@const(expr)` или `meta fn` |
-| Проверить типизированный литерал SQL, regex, JSON, URI или оболочки | Встроенный тегированный литерал (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| Записать типизированный по предметной области литерал SQL, regex, JSON, URI или оболочки | Встроенный тегированный литерал (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
 | Добавить предметно-ориентированный тегированный литерал | `@tagged_literal("tag")` на `meta fn` |
 | Автоматически экранировать интерполированные значения | `@interpolation_handler("name")` на `meta fn` |
 | Преобразовать синтаксис по образцу в более простой синтаксис | Декларативное `meta name(params) { pattern => expr }` |

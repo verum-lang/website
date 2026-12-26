@@ -4,7 +4,7 @@ title: Patrones
 description: "Documentación de Verum: Patrones."
 locale: "es"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/es/docs/language/patterns"
 ---
 
@@ -246,8 +246,8 @@ match value {
 }
 ```
 
-`x is T` es un patrón que coincide con valores del tipo en tiempo de compilación
-`T` y estrecha el enlace. También existe como expresión para predicados
+`x is T` es un patrón que coincide con valores cuyo tipo en tiempo de ejecución
+es `T` y estrecha el enlace. También existe como expresión para predicados
 booleanos:
 
 ```verum
@@ -284,11 +284,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -358,11 +358,11 @@ Añade una rama sin guarda (`0 => zero()` o `_ => other()`) para cerrar el
 
 ### Verificación de guardas con SMT {#guard-verification-with-smt}
 
-Activa la verificación SMT de guardas booleanas o aritméticas con
-`@verify(exhaustiveness)`:
+Activa la verificación formal SMT de guardas booleanas y aritméticas con
+`@verify(formal)` cuando la verificación de guardas SMT está habilitada:
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -421,13 +421,12 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### Perillas de configuración {#configuration-knobs}
 
-El comprobador de exhaustividad expone cuatro superficies de configuración; cada
-campo documentado en cada una es respetado por el consumidor (sin defensas
-inertes). El contrato de cara al usuario es «establece el campo, observa la
-diferencia». El `ExhaustivenessConfig` principal y la variante de patrones
-dependientes comparten la misma semántica de emisión — alternar
-`warn_all_guarded` o `max_witnesses` produce efectos observables idénticos sin
-importar a través de qué comprobador enrute el orquestador.
+El comprobador de exhaustividad expone cuatro superficies de configuración, cada
+uno de cuyos campos controla directamente el comportamiento del análisis. El
+`ExhaustivenessConfig` principal y la variante de patrones dependientes
+comparten la misma semántica de emisión — alternar `warn_all_guarded` o
+`max_witnesses` produce el mismo comportamiento observable a través de
+cualquiera de los dos comprobadores.
 
 #### `ExhaustivenessConfig` (ruta principal) {#exhaustivenessconfig-main-path}
 
@@ -458,7 +457,7 @@ importar a través de qué comprobador enrute el orquestador.
 | `check_redundancy`        | `true`            | Activa o desactiva la pasada de redundancia sobre la matriz. |
 | `warn_all_guarded`        | `true`            | Emite el diagnóstico W0603 `AllGuarded` cuando cada patrón lleva una guarda. Expuesto mediante `warn_all_guarded_enabled()`. |
 | `use_smt_for_guards`      | `false`           | Expuesto mediante `use_smt_for_guards_enabled()`. Los orquestadores posteriores que envuelven el comprobador con un `SmtGuardVerifier` (de `verum_smt`) consultan esto para decidir si pasan los patrones con guarda por SMT antes de declarar exhaustivo el `match`. |
-| `track_index_refinements` | `true`            | Fase 4 (calcula refinamientos de índice por patrón). |
+| `track_index_refinements` | `true`            | Rastrea refinamientos de índice por patrón para escrutandos dependientes e indexados. |
 
 #### `SmtGuardConfig` (interfaz de verum_types, implementación de verum_smt) {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

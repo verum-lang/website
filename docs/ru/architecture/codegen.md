@@ -4,7 +4,7 @@ title: Генерация кода
 description: "Документация Verum: генерация кода."
 locale: "ru"
 canonicalId: "architecture/codegen"
-canonicalSha256: "17c6cfa27dc65590"
+canonicalSha256: "044698797fa78a9e"
 slug: "/ru/docs/architecture/codegen"
 ---
 
@@ -80,6 +80,7 @@ Verum.
 | `static_initialization.ll` | Координация однократной инициализации статических переменных модуля | `static_initialization.rs` |
 | `recording_guards.ll` | Защитники записи градиентов для автодифференцирования | `recording_guards.rs` |
 | `dense_hessian.ll` | Вспомогательные функции плотного гессиана для автодифференцирования | `dense_hessian.rs` |
+| `reverse_tape.ll` | Запись ленты скалярного обратного автодифференцирования и воспроизведение VJP | `dense_hessian.rs` |
 
 См. **[Контракты интринсиков и ABI](/ru/docs/architecture/intrinsic-and-abi-contracts)**,
 где изложены полные правила авторитетности диспетчеризации интринсиков,
@@ -191,8 +192,9 @@ Verum.
 
 `asm.rs` понижает выражение `@asm(...)` языка Verum напрямую во встроенный
 ассемблер LLVM для ядер и драйверов с типизированными операндами ограничений
-(`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) и опциями (`nostack`,
-`nomem`, `preserves_flags`, `noreturn`, `att_syntax`, `raw`):
+(`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) и опциями (`pure`,
+`volatile`, `nostack`, `nomem`, `readonly`, `preserves_flags`, `noreturn`,
+`may_unwind`, `intel` / `att_syntax`, `raw`):
 
 ```verum
 let result: Int = unsafe {
@@ -257,9 +259,12 @@ flowchart TD
 ### Отображение VBC → диалекты (выборочно) {#vbc-dialect-mapping-selected}
 
 Все тензорные операции проходят через основной опкод `TensorExtended` (`0xFC`),
-диспетчеризуясь по второму байту `TensorSubOpcode` (или переполняющему
-субопкоду `TensorExtSubOpcode`), определённому в
-`crates/verum_vbc/src/instruction.rs`:
+диспетчеризуясь по второму байту `TensorSubOpcode`, определённому в
+`crates/verum_vbc/src/instruction.rs`. Переполняющие операции из
+`TensorExtSubOpcode` используют зарезервированный escape-байт
+`TENSOR_EXT_ESCAPE_SUB_OP = 0xFF` в конверте с префиксом длины
+(`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`, ниже показан
+с префиксом опкода `0xFC 0xFF <ext_sub_op>`):
 
 | Субопкод VBC (`TensorExtended`, `0xFC`) | Кодировка | Операция `verum.tensor` / MLIR | Целевое понижение |
 |-----------------------------------------|-----------|--------------------------------|-------------------|
@@ -269,11 +274,11 @@ flowchart TD
 | `TensorSubOpcode::Einsum` | `0xFC 0xF7` | `linalg.generic` | платформозависимая свёртка тензоров |
 | `TensorSubOpcode::Softmax` | `0xFC 0xFD` | `scf.for` + `arith` | потоковый softmax |
 | `TensorSubOpcode::LayerNorm` | `0xFC 0xFE` | пользовательская | слитое ядро |
-| `TensorSubOpcode::BatchNorm` | `0xFC 0xFF` | пользовательская | слитое ядро |
-| `TensorExtSubOpcode::RmsNorm` | `0xFC 0x00` | пользовательская | слитое ядро |
-| `TensorExtSubOpcode::FlashAttention` | `0xFC 0x01` | `verum.tensor.flash_attention` | интринсик вендора |
+| `TensorSubOpcode::BatchNorm` | `0xFC 0xB9` | пользовательская | слитое ядро |
+| `TensorExtSubOpcode::RmsNorm` | `0xFC 0xFF 0x00` | пользовательская | слитое ядро |
+| `TensorExtSubOpcode::FlashAttention` | `0xFC 0xFF 0x01` | `verum.tensor.flash_attention` | интринсик вендора |
 
-Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0x01`) остаётся
+Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`) остаётся
 единой операцией `verum.tensor.flash_attention` на всём пути до цели —
 понижение напрямую порождает интринсики вендора вместо восстановления
 паттерна из `linalg`.

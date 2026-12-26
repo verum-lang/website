@@ -4,7 +4,7 @@ title: 参与贡献
 description: 如何提出变更、提交 Issue 与发起 Pull Request。
 locale: "zh"
 canonicalId: "community/contributing"
-canonicalSha256: "51b9b8ec50c3c663"
+canonicalSha256: "3b6f45d07563e925"
 slug: "/zh/docs/community/contributing"
 ---
 
@@ -55,12 +55,14 @@ RFC 在合并前需经过**为期两周的公开征求意见期**；重大提案
 - **Rust 工具链**：由 `rust-toolchain.toml` 锁定（Rust 2024 edition；运行 `cargo` 时 `rustup` 会自动安装锁定的 nightly 版本）。
 - **LLVM 23.1.8**：通过 `./llvm/build.sh` 在本地构建至 `llvm/install/`（`verum_llvm_sys` 与 `verum_codegen` 链接于此）。
 - 默认构建会从 `vendor/z3` 中的源码编译 Z3 5.5.0。可选的 cvc5 后端需要 cvc5 1.5.0。
-- **宿主操作系统**：macOS 或 Linux。
+- **宿主操作系统**：原生支持 macOS 或 Linux；Windows 可通过 MSVC 或 WSL2 支持。
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
 git submodule update --init --depth 1 -- vendor/z3
+# 可选：如果参与 cvc5 后端开发，同时初始化其子模块：
+# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
 ./llvm/build.sh                  # 在 llvm/install/ 构建本地 LLVM 23.1.8
 cargo build --release -p verum_cli
 ./target/release/verum --version
@@ -127,7 +129,7 @@ pnpm build           # 执行完整受检生产构建
 - 提交前运行 **`verum fmt`**。
 - **`verum lint --deny-warnings`** 必须通过。
 - 凡涉及核心不变量处均应使用**精化类型**。
-- 默认采用 **`@verify(static)`**，安全关键函数逐步提升至 `@verify(formal)`。
+- **验证标注**：项目配置档案默认采用 `runtime`（`application` 与 `systems`）或 `formal` / `certified`（`research`），且 `[verify].default_strategy` 默认值为 `"formal"`；请为安全关键的标准库函数显式标注 `@verify(formal)`（或更高级别）。
 
 ### 提交信息规范 {#commit-messages}
 

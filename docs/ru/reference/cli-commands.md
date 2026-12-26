@@ -4,7 +4,7 @@ title: Команды CLI
 description: "Документация Verum: команды CLI."
 locale: "ru"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "bc888653b0e625ab"
+canonicalSha256: "220aa63b27801ba4"
 slug: "/ru/docs/reference/cli-commands"
 ---
 
@@ -17,11 +17,25 @@ slug: "/ru/docs/reference/cli-commands"
 
 ### `verum new <name>` {#verum-new}
 
-Создать новый проект.
+Создать новый проект Verum.
 
-### `verum init [path]` {#verum-init-path}
+Флаги:
+- `-p, --profile <application|systems|research>` — профиль языка, определяющий доступные возможности.
+- `-t, --template <binary|library|web-api|cli-app>` — шаблон создаваемого проекта (по умолчанию `binary`).
+- `--lib` — создать библиотечный проект (сокращение для `--template library`).
+- `--vcs <git|none>` — инициализируемая система контроля версий (по умолчанию `git`).
+- `--path <DIR>` — создать проект в указанном каталоге вместо `./<name>`.
 
-Инициализировать существующий каталог.
+### `verum init --profile <PROFILE>` {#verum-init-profile}
+
+Инициализировать проект Verum в текущем каталоге.
+
+Флаги:
+- `-p, --profile <application|systems|research>` (обязателен) — профиль языка, определяющий доступные возможности.
+- `-t, --template <binary|library|web-api|cli-app>` — шаблон создаваемого проекта (по умолчанию `binary`).
+- `--lib` — создать библиотечный проект (сокращение для `--template library`).
+- `--force` — перезаписать существующий `verum.toml`.
+- `--name <NAME>` — переопределить имя проекта (по умолчанию: имя текущего каталога).
 
 ### `verum deps add <name>` {#verum-deps-add}
 
@@ -248,6 +262,11 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
   через переменную окружения `VERUM_LINT_PROFILE`.
 - `--explain <RULE>` — вывести документацию правила, примеры
   нарушений и рекомендуемое исправление.
+- `--open` — открыть онлайн-страницу документации правила в системном
+  браузере (требует `--explain <RULE>`).
+- `--inspect` — проинспектировать сохранённые исходники рабочей области и вывести
+  привязанный к ревизии JSON-отчёт с проверенными правками (взаимоисключающий
+  со стандартными флагами линтера).
 - `--list-rules` — все известные правила + их категория и уровень
   серьёзности по умолчанию.
 - `--validate-config` — выполнить только валидатор загрузчика конфигурации;
@@ -256,11 +275,8 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
   (`HEAD~1`, `origin/main`, `abc123`, …).
 - `--severity <LEVEL>` — сообщать о проблемах этого уровня или выше
   (`error | warn | info | hint`).
-- `--format <FMT>` — `pretty` (по умолчанию) | `json` | `sarif` |
-  `github-actions` | `tap`.
-- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — переопределение для одного правила
-  (запретить / предупредить / разрешить / строго запретить). Соглашение аналогично
-  флагам времени сборки.
+- `--format <FMT>` — `pretty` (по умолчанию) | `human` | `json` | `sarif` |
+  `github-actions` (`gha`) | `tap`.
 - `--watch` — повторно запускать линтер при изменении файлов. После начального сканирования
   наблюдатель сглаживает события ФС (300 мс) и перезапускает
   конвейер. Информационные строки (`Watching for changes`, `change detected`)
@@ -284,9 +300,16 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
   эквивалентно `--deny-warnings`).
 - `--new-only-since <GIT_REF>` — аналогично `--since`, но дополнительно
   отфильтровывает проблемы, которые уже присутствовали в `<GIT_REF>` —
-  показывает только проблемы, внесённые текущей веткой.
-- `--list-groups` — перечислить все пресеты / группы (`verum.strict`,
-  `verum.pedantic` и т. д.) и входящие в них правила.
+  показывает только проблемы, внесённые текущей веткой (взаимоисключающий
+  с `--since`).
+- `--list-groups` — перечислить все группы линтера (`verum::correctness`,
+  `verum::strict`, `verum::pedantic`, `verum::nursery`,
+  `verum::deprecated`) и входящие в них правила.
+
+Переопределения уровня серьёзности отдельных правил для `verum lint` настраиваются
+в `[lint.severity]` файла `verum.toml` или через атрибуты `@allow` / `@warn` /
+`@deny` в исходном коде; флаги `-D` / `-W` / `-A` / `-F` применяются к правилам
+линта компилятора `verum build`, а не к `verum lint`.
 
 #### Порядок вывода при использовании `--format json` {#output-ordering-with-format-json}
 

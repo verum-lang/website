@@ -4,7 +4,7 @@ title: 関数
 description: "Verum ドキュメント: 関数。"
 locale: "ja"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/ja/docs/language/functions"
 ---
 
@@ -96,7 +96,7 @@ fn reverse() -> Int { apply(difference, 11, 27) } // -5
 パラメータには単なる名前ではなくパターンを指定できます。
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -268,7 +268,7 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-複数の事前条件は 1 つの `requires` 行でカンマ連結します。
+複数の事前条件は、単一の `requires` 節内でカンマ区切りにするか、別々の行で `requires` キーワードを繰り返して連言結合できます。
 
 ### `ensures` — 事後条件 {#ensures-postconditions}
 
@@ -281,7 +281,7 @@ fn abs(x: Int) -> Int
 }
 ```
 
-各 `ensures` キーワードは 1 つの真偽値式を取ります。複数の節はキーワードを繰り返して連言結合します。`result` は戻り値を指します。2 つの注意点（`where requires` は不可、1 節につき 1 つの `ensures`）のまとめについては、**[検証 → コントラクト](/ja/docs/verification/contracts)** を参照してください。
+複数の事後条件は、単一の `ensures` 節内でカンマ区切りで記述するか、`ensures` キーワードを繰り返すことで記述できます。事後条件には `where ensures <expr>` も受理されます（`where requires` は構文解析されません）。`result` は戻り値を指します。完全な節の文法については **[検証 → コントラクト](/ja/docs/verification/contracts)** を参照してください。
 
 ### 事後条件における `old(expr)` {#old-expr-in-postconditions}
 
@@ -291,7 +291,7 @@ fn abs(x: Int) -> Int
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -342,7 +342,7 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 ```
 
 - `?` は、呼び出し可能オブジェクトの戻り値変換またはその局所的な `try` ハンドラを通じて `Result.Err` または `Maybe.None` を伝播します。
-- `throw E` はエラーを構築して伝播します。`throws(...)` が宣言されている場合にのみ有効です。
+- `throw E` はエラーを構築して伝播します。`try ... recover` ブロックの外側で、一致する `throws(...)` 節を持たない関数内で `throw` を使用すると、コンパイラ警告が出力されます（シグネチャに `throws(...)` を宣言するか、`try ... recover` 内でエラーを処理してください）。
 
 ## クロージャ {#closures}
 
@@ -442,5 +442,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

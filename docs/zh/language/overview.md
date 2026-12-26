@@ -4,7 +4,7 @@ title: "语言概览"
 description: "Verum 语言全貌图谱——词法结构、类型、内存、上下文、计算属性、元编程与证明。"
 locale: "zh"
 canonicalId: "language/overview"
-canonicalSha256: "4839127f4213048c"
+canonicalSha256: "ff0a61da47101f6e"
 slug: "/zh/docs/language/overview"
 ---
 
@@ -68,7 +68,7 @@ Verum 有意将**运行时依赖注入**与**编译期副作用追踪**分离，
 - **[线性类型](/zh/docs/language/linearity)** — 用于“恰好一次”和“至多一次”资源的 `linear` 与 `affine` 类型，在编译期以零运行时开销强制执行。
 - **[宇宙层级](/zh/docs/language/universes)** — `Type(n)` / `Prop` 层级体系、证明无关性、宇宙多态性与层级算术（`max`）。
 - **[行多态性](/zh/docs/language/row-polymorphism)** — 开放记录类型 `{ x: Int | r }` 及当前实现边界。
-- **[张量类型](/zh/docs/language/tensor-types)** — 带形状类型的多维数组（`Tensor<Float32, [3, H, W]>`），具备编译期形状检查且形状无运行时开销。
+- **[张量类型](/zh/docs/language/tensor-types)** — 带形状类型的 CPU 张量（`tensor<3, 224, 224> Float32`），具备编译期形状与广播检查，以及 `core.math.tensor` 中动态运行时形状的 `Tensor<Float32>`。
 - **[协议](/zh/docs/language/protocols)** — Verum 的接口：方法、关联类型、GAT（泛型关联类型）、特化与否定约束。
 - **[泛型](/zh/docs/language/generics)** — 类型参数、约束、Kind 标注、二阶多态函数、高阶类型 (HKT) 与宇宙多态性。
 - **[类型属性](/zh/docs/language/type-properties)** — 编译期类型元数据：`T.size`、`T.alignment`、`T.stride`、`T.name`。

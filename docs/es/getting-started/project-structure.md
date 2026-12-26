@@ -1,10 +1,10 @@
 ---
-sidebar_position: 4
+sidebar_position: 6
 title: Estructura del proyecto
 description: "Anatomía de un proyecto Verum: archivos, módulos, visibilidad y espacios de trabajo."
 locale: "es"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "2b4c142b5333fe7f"
+canonicalSha256: "566f09f984162119"
 slug: "/es/docs/getting-started/project-structure"
 ---
 
@@ -52,8 +52,8 @@ Subárboles opcionales a nivel de proyecto que el sistema de compilación detect
 | `tests/`      | Pruebas de integración — un archivo por binario     |
 | `benches/`    | Benchmarks estadísticos integrados ejecutables con `verum bench` |
 | `examples/`   | Ejemplos ejecutables mediante `verum run examples/<name>.vr` |
-| `proofs/`     | Paquetes `.verum-cert` exportados (producidos por `@verify(certified)`) |
-| `target/`     | Artefactos de compilación (ignorados por Git). `debug/`, `release/`, además de `target/smt-cache/` — caché de resultados SMT direccionada por contenido. |
+| `proofs/`     | Directorio opcional para certificados de teoremas (`verum elaborate-proof` usa por defecto `<source-dir>/elaborated/*.vproof`; sobrescriba con `--output-dir`; la exportación general a proyectos externos no está disponible) |
+| `target/`     | Artefactos de compilación (ignorados por Git): `debug/`, `release/`, `doc/`, además de `target/.verum_cache/closure-hashes/` cuando se usa `--closure-cache`. La caché de verificación predeterminada reside en `.verum/verify-cache` (configurable mediante `[verify].cache_dir`). |
 | `verum.lock`  | Archivo de bloqueo de dependencias (también se reconoce `Verum.lock` con mayúscula inicial) |
 
 Solo se requieren tres elementos: `verum.toml`, `src/` y `main.vr` o
@@ -96,7 +96,7 @@ tls          = []
 metrics      = ["dep:optional-dep"]
 
 [verify]
-default_strategy       = "formal"   # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
+default_strategy       = "formal"   # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
 solver_timeout_ms      = 10000
 enable_telemetry       = true
 persist_stats          = true
@@ -104,8 +104,10 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-target       = ""              # "" = máquina anfitriona
-opt_level    = 0               # 0..3
+# Sección proyectada a futuro (controles activos hoy: [llvm].target_triple / --target,
+# [profile.*] y [linker].lto).
+target       = "native"        # "native" = máquina anfitriona
+opt_level    = 2               # 0..3
 incremental  = false
 lto          = false
 panic        = "unwind"        # unwind | abort
@@ -119,7 +121,7 @@ overflow_checks = false
 lto             = true
 
 [runtime]
-cbgr_mode            = "mixed"   # all | mixed | optimized
+cbgr_mode            = "mixed"   # managed | checked | mixed | unsafe
 async_scheduler      = "work_stealing"
 async_worker_threads = 0         # 0 = número de CPUs
 futures              = true
@@ -143,14 +145,21 @@ secciones adicionales para `[codegen]`, `[meta]`, `[protocols]`,
 `[context]`, `[safety]`, `[test]`, `[debug]`, `[lsp]`, `[registry]`
 y `[verify.modules]`.
 
-Las trece estrategias de verificación — `runtime`, `static`, `fast`,
-`complexity_typed`, `formal`, `proof`, `thorough`, `reliable`,
-`certified`, `coherent_static`, `coherent_runtime`, `coherent` y
-`synthesize` — junto con la vía de escape auditada `assume` y el
-centinela `none` exclusivo del manifiesto se aceptan en `default_strategy` y
-en los campos `verification` de los perfiles. Consulte
-[verificación gradual](/es/docs/verification/gradual-verification) para conocer
-qué hace cada una.
+`[verify].default_strategy` acepta los nueve valores `runtime`, `static`,
+`formal`, `proof`, `fast`, `thorough`, `reliable`, `certified` y
+`synthesize` (cualquier otro valor falla la validación del manifiesto).
+`[profile.*].verification` acepta `none`, esas mismas nueve estrategias
+y las grafías en minúsculas sin guiones bajos `complexitytyped`,
+`coherentstatic`, `coherentruntime` y `coherent` (no existe el nivel de
+perfil `assume`). Las trece estrategias —incluidas las grafías con guion bajo
+`complexity_typed`, `coherent_static`, `coherent_runtime` y `coherent`—
+junto con la vía de escape auditada `assume` están disponibles en los
+atributos a nivel de código fuente `@verify(...)` / `@assume(...)`.
+(Para la política de CBGR, `[runtime].cbgr_mode` acepta `managed`,
+`checked`, `mixed` o `unsafe`, mientras que `[profile.*].cbgr_checks`
+acepta `all`, `optimized`, `proven` o `audit-points`.) Consulte
+[verificación gradual](/es/docs/verification/gradual-verification) para
+conocer qué hace cada estrategia.
 
 Consulte [reference/verum-toml](/es/docs/reference/verum-toml) para ver el
 esquema completo y cada campo configurable.
@@ -164,10 +173,10 @@ la configuración de verificación del proyecto:
 |--------|------------------|--------------------------------------------------|------------|
 | `application` (predeterminado) | No permitidos | `runtime` / `runtime` | Servicios, CLIs, APIs web (seguros por defecto). |
 | `systems` | Permitidos | `runtime` / `runtime` | Asignadores, controladores, FFI, código de SO y bajo nivel. |
-| `research` | Permitidos | `formal` / `certified` | Tipos dependientes, pruebas formales, trabajo intensivo con SMT. |
+| `research` | No permitidos | `formal` / `certified` | Tipos dependientes, pruebas formales, trabajo intensivo con SMT. |
 
-Anule cualquier ajuste individual en `[verify]`, `[safety]`, `[build]`
-o `[profile.*]`.
+Anule cualquier ajuste individual en `[verify]`, `[safety]`, `[llvm]`,
+`[linker]` o `[profile.*]`.
 
 ## El sistema de módulos {#the-module-system}
 
@@ -313,8 +322,8 @@ fn addition_commutes() {
     assert(1 + 2 == 2 + 1);
 }
 
-// Prueba basada en propiedades — el arnés elige 100 pares aleatorios (Int, Int) y
-// reduce cualquier fallo a un contraejemplo mínimo.
+// Prueba basada en propiedades — el arnés genera 256 entradas List<Int> aleatorias
+// de forma predeterminada y reduce cualquier fallo a un contraejemplo mínimo.
 @property
 fn sort_is_idempotent(xs: List<Int>) {
     assert_eq(xs.sorted().sorted(), xs.sorted());
@@ -355,13 +364,15 @@ guardadas. Los benchmarks residen en `benches/`:
 
 ```verum
 @bench
-fn sort_1000_random() using [Benchmark] {
-    // El contexto es `Benchmark`; `Bencher` es lo que entrega.
-    let xs = random_ints(1000);
-    let mut b = Benchmark.new("sort_1000_random");
-    b.iter(|| xs.clone().sort());
+fn sort_1000_random() {
+    let mut xs = random_ints(1000);
+    xs.sort();
 }
 ```
+
+`verum bench` descubre funciones `@bench` sin argumentos y las cronometra
+directamente (en proceso en el Nivel 0 con `--interp`, o mediante un binario
+controlador sintetizado en AOT de Nivel 1 de forma predeterminada).
 
 Ejecutar:
 
@@ -489,18 +500,19 @@ necesite emitir código devuelve un `TokenStream` — consulte
 
 ```
 target/
-├── debug/              # salida de `verum build`
-│   ├── my-project      # binario (o my-project.cog para bibliotecas)
-│   └── deps/           # archivos objeto por cog
-├── release/            # salida de `verum build --release`
-├── doc/                # salida de `verum doc` (documentación HTML)
-├── proof-cache/        # memorias del resolvedor SMT (aceleran la reverificación)
-└── expand/             # salidas de `verum expand` (expansiones de macros)
+├── debug/                      # salida de `verum build`
+│   ├── my-project              # binario (o my-project.cog para bibliotecas)
+│   └── deps/                   # archivos objeto por cog
+├── release/                    # salida de `verum build --release`
+├── doc/                        # salida de `verum doc` (documentación HTML)
+└── .verum_cache/
+    └── closure-hashes/         # caché incremental de `verum verify --closure-cache`
 ```
 
-`target/` se puede eliminar con seguridad; se regenera desde cero.
-Conviene conservar `proof-cache/` — contiene resultados SMT en caché que
-aceleran las verificaciones posteriores.
+`target/` se puede eliminar con seguridad; se regenera desde cero. La caché
+de verificación predeterminada en disco reside fuera de `target/` en
+`.verum/verify-cache` (configurable mediante `[verify].cache_dir`) —
+conservarla acelera las verificaciones posteriores.
 
 ## Patrones ignorados {#ignore-patterns}
 

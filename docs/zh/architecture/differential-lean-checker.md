@@ -4,7 +4,7 @@ title: 差分 Lean 检查器
 description: "Verum 可信基内核与独立 Lean 可执行程序（`verum_replay_checker`）之间的逐证书一致性门禁。由 24 个证书组成的规范测试组会同时通过两者运行；逐证书判定结果必须一致。三证明器回放检查的是可靠性导出的元理论形状，而本门禁检查的则是操作内核本身——确保其与独立重实现给出完全相同的接受/拒绝判定。"
 locale: "zh"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "f2adbc41d72fc6b8"
+canonicalSha256: "759fc92cde047fa1"
 slug: "/zh/docs/architecture/differential-lean-checker"
 ---
 
@@ -27,7 +27,7 @@ slug: "/zh/docs/architecture/differential-lean-checker"
 | 内核 | 实现 |
 |--------|----------------|
 | **可信基内核** | 内核基于 de Bruijn `Term` 演算的双向类型检查器。作为判定的权威基准。 |
-| **Lean 参考实现** | 在 Lean 4 中基于结构完全一致的 `Term` ADT 进行的独立重实现（`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`）。镜像了全部四项缺陷（DEFECT）修复（η 完备性、宇宙溢出保护、WHNF fuel 上限、声明类型本身为类型的校验）。 |
+| **Lean 参考实现** | 在 Lean 4 中基于结构完全一致的 `Term` ADT 进行的独立重实现（`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`）。镜像了四项加固后的内核不变量：η 完备性、宇宙溢出保护、WHNF fuel 上限以及声明类型的校验。 |
 
 这两个实现分别依据同一份类型规则规范（`crates/verum_kernel/src/proof_tree.rs` 与 `crates/verum_proof/src/proof_checker.rs`）独立编写——它们仅在其中一方存在缺陷时才会出现判定分歧。
 

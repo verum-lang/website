@@ -4,7 +4,7 @@ title: Diagnósticos meta
 description: "Referencia completa de códigos de error del subsistema meta (`M0xx`–`M6xx`), errores de metafunciones en posición de expresión (`E0410`, `E0441`–`E0446`), advertencias de atributos (`W0400`–`W0403`), advertencias de etapas (`W1000`–`W1002`) y avisos del linter meta."
 locale: "es"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "534e82bf1741bd90"
+canonicalSha256: "a43a6c0e2b1c6031"
 slug: "/es/docs/language/meta/error-codes"
 ---
 
@@ -12,7 +12,7 @@ slug: "/es/docs/language/meta/error-codes"
 
 El subsistema de metaprogramación emite diagnósticos estructurados a través de
 la canalización estándar de diagnósticos del compilador (`verum build`,
-`verum check`, LSP y `--format json`).
+`verum check` y el LSP).
 
 Esta página documenta cada código emitido por:
 
@@ -39,7 +39,7 @@ inferencia de tipos:
 | `E0444` | Un argumento de la metafunción infringe su `ArgKind` (`TextLiteral`, `Ident`, `Numeric`, `Float`, `Interval`), o se utiliza un marcador de tipo cúbico en posición de valor. |
 | `E0445` | Error en tiempo de compilación lanzado por la propia llamada `@error("...")` del programa. |
 | `E0446` | Metafunción de aridad distinta de cero nombrada sin paréntesis (no puede pasarse como valor; envuélvela en una lambda). |
-| `E0000` / `W0000` | Diagnóstico emitido directamente por código en tiempo de compilación (`@compile_error` / `@compile_warning`). |
+| `E0000` / `W0000` | Diagnóstico emitido dentro de una `meta fn` mediante las funciones integradas `compile_error` / `compile_warning` (`using [CompileDiag]`); en posición de expresión, utilice `@error("...")` (`E0445`) o `@warning("...")`. |
 
 ## Advertencias de atributos de declaración, derivaciones y etapas {#declaration-attribute-derive-and-stage-warnings}
 
@@ -217,9 +217,13 @@ error[M402]: Hygiene violation for 'x': accidental capture of caller binding
    = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-Pasar `--format json` a `verum build` o `verum check` emite objetos de
-diagnóstico JSON legibles por máquina, adecuados para herramientas de edición y
-canalizaciones de CI.
+`verum build` y `verum check` muestran los diagnósticos en formato legible por
+humanos por `stderr` (ninguno de los dos comandos acepta actualmente la opción
+`--format json`). Los diagnósticos JSON legibles por máquina están disponibles a
+través del LSP y en los comandos que admiten salida JSON, como
+`verum lint --format json`, `verum test --format json`,
+`verum bench --format json`, `verum audit --format json` y
+`verum verify --lsp-mode`.
 
 ## Véase también {#see-also}
 

@@ -4,7 +4,7 @@ title: Operatoren
 description: Vollständige Operatortabelle — Präzedenz, Assoziativität, Überladungsprotokoll.
 locale: "de"
 canonicalId: "reference/operators"
-canonicalSha256: "bebc81aaae2a6599"
+canonicalSha256: "401c915f3074a7ea"
 slug: "/de/docs/reference/operators"
 ---
 
@@ -19,25 +19,34 @@ Von der **stärksten** (zuerst ausgewerteten) bis zur **schwächsten** Bindung.
 
 | Präs. | Operatoren                                                       | Assoziativität | Überladungsprotokoll      |
 |------:|------------------------------------------------------------------|----------------|---------------------------|
-| 1     | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | links          | —                         |
-| 2     | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&unsafe x`, `*x` | Präfix         | `Neg`, `Not`, `BitNot` / `Deref` |
-| 3     | `as` (Cast)                                                      | links          | `From`, `Into`            |
-| 4     | `**` (Exponent)                                                  | rechts         | `Pow`                     |
+| 1     | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | links          | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 2     | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | Präfix | `Neg`, `Not`, `Deref` |
+| 3     | `as` (Cast)                                                      | links          | — (vom Compiler geprüfter Cast) |
+| 4     | `**` (Exponent)                                                  | rechts         | — (eingebaute numerische Operation) |
 | 5     | `*`, `/`, `%`                                                    | links          | `Mul`, `Div`, `Rem`       |
 | 6     | `+`, `-`                                                         | links          | `Add`, `Sub`              |
 | 7     | `<<`, `>>`                                                       | links          | `Shl`, `Shr`              |
 | 8     | `&` (bitweises UND)                                              | links          | `BitAnd`                  |
 | 9     | `^` (bitweises XOR)                                              | links          | `BitXor`                  |
 | 10    | `\|` (bitweises ODER)                                            | links          | `BitOr`                   |
-| 11    | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is`                     | links          | `Eq`, `Ord` / `PartialOrd`|
+| 11    | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`          | links          | `Eq` / `PartialEq`, `Ord` / `PartialOrd` |
 | 12    | `&&` (logisches UND)                                             | links          | Kurzschlussauswertung     |
 | 13    | `\|\|` (logisches ODER)                                          | links          | Kurzschlussauswertung     |
-| 14    | `??`, `..`, `..=`, `->` / `implies`, `=>`, `<->` / `iff`         | rechts         | —                         |
-| 15    | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | rechts       | `AddAssign`, `SubAssign`, …|
-| 16    | `\|>` (Pipe)                                                     | links          | —                         |
+| 14    | `..`, `..=` (Bereich)                                            | nicht assoz.   | —                         |
+| 15    | `??` (Null-Koaleszenz)                                           | rechts         | —                         |
+| 16    | `->` / `implies`, `=>`, `<->` / `iff` (Implikation / Bikonditional) | rechts      | —                         |
+| 17    | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | rechts       | `AddAssign`, `SubAssign`, … |
+| 18    | `\|>` (Pipe)                                                     | links          | —                         |
 
 **Niedrigere Zahl = stärkere Bindung.** `a + b * c` wird als
 `a + (b * c)` geparst, da `*` (5) stärker bindet als `+` (6).
+
+**Bereiche, Null-Koaleszenz und Implikation belegen drei getrennte Ebenen**
+(14, 15 und 16): `..` / `..=` bindet stärker als `??`, das wiederum stärker
+bindet als `->` / `implies` / `=>` / `<->` / `iff`. Sowohl `??` als auch die
+Implikationsoperatoren sind rechtsassoziativ (`a ?? b ?? c` gruppiert als
+`a ?? (b ?? c)` und `P implies Q implies R` gruppiert als
+`P implies (Q implies R)`).
 
 **Die drei bitweisen Operatoren liegen auf drei Ebenen, nicht auf einer** — `&`
 bindet stärker als `^`, dieses stärker als `|`, wie in C. So entspricht `a | b & c`
@@ -50,7 +59,7 @@ vom Typprüfer abgewiesen (ein `Bool` wird mit einer Zahl verglichen); schreiben
 stattdessen `a < b && b < c`. `is` und `in` liegen ebenfalls auf dieser Ebene.
 
 **Eine Zuweisung erfasst die gesamte rechte Seite**: `x = a ?? b` ist
-`x = (a ?? b)`. Nur die Pipeline `|>` bindet schwächer, sodass `x = a |> f`
+`x = (a ?? b)`. Nur die Pipeline `|>` (Ebene 18) bindet schwächer, sodass `x = a |> f`
 als `(x = a) |> f` gruppiert wird — setzen Sie Klammern, wenn Sie den Wert
 weiterleiten wollten: `x = (a |> f)`.
 
@@ -68,10 +77,8 @@ Implementieren Sie das aufgeführte Protokoll, damit ein Operator für Ihren Typ
 | `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
 | `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
 | `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
-| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
 | `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
-| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
-| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `!a`, `~a`     | `Not`                    | `fn not(self) -> Self.Output`                         |
 | `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
 | `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
 | `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
@@ -81,7 +88,7 @@ Implementieren Sie das aufgeführte Protokoll, damit ein Operator für Ihren Typ
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
 | (entsprechend für `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`) |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
-| `a < b`        | `Ord`, `PartialOrd`      | über `cmp(&Self) -> Ordering`                         |
+| `a < b`        | `Ord`, `PartialOrd`      | `fn cmp(&self, other: &Self) -> Ordering` / `fn partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
@@ -119,6 +126,7 @@ Diese Operatoren besitzen eine feste Semantik:
 |-----------|---------------------------------------------------------|
 | `&&`      | Logisches UND, Kurzschlussauswertung (rechte Seite übersprungen, falls links falsch). |
 | `\|\|`    | Logisches ODER, Kurzschlussauswertung.                  |
+| `**`      | Exponentiation (eingebaute numerische Operation; rechtsassoziativ). |
 | `=`       | Zuweisung.                                              |
 | `..`      | Exklusiver Bereich.                                     |
 | `..=`     | Inklusiver Bereich.                                     |
@@ -155,7 +163,7 @@ dessen Elementtyp.
 ## Unäre Referenzoperatoren {#unary-reference-operators}
 
 ```verum
-&x              // Stufe 0 verwaltet (CBGR 1,2–1,7 ns)
+&x              // Stufe 0 verwaltet (CBGR < 15 ns Zielbudget)
 &checked x      // Stufe 1 vom Compiler bewiesen (0 ns)
 &unsafe x       // Stufe 2 vom Programmierer bewiesen (0 ns), erfordert `unsafe`-Block
 &mut x          // veränderliche Referenz
@@ -193,7 +201,7 @@ Testausdrucks dort sichtbar, wo sie erreichbar sind.
 :::note{title="`is` akzeptiert keinen Guard, und der Typtest ist ein Muster"}
 
 **Ein Guard nach dem Muster ist ein Parse-Fehler.** Es gibt kein `is P if cond`;
-`matches!(x, P if cond)` wird zu einem `match` mit einem Guard-Zweig.
+ein Mustertest mit Guard muss als `match` mit einem Guard-Zweig geschrieben werden.
 
     if v is Some2(n) if n > 0 { ... }
     error<E018>: Parse error: unexpected keyword `if`, expected `{`
@@ -215,17 +223,23 @@ Siehe [language/patterns](/de/docs/language/patterns) und
 
 ## Der `as`-Operator {#the-as-operator}
 
-`as` führt eine **Wertkonvertierung** durch — keine rohe Neuinterpretation:
+`as` führt eine **vom Compiler geprüfte Umwandlung** zwischen kompatiblen
+Primitiv-, Numerik-, Zeichen-, Wahrheitswert-, Zeiger-, Referenz- und
+Protokollobjekttypen durch:
 
 ```verum
-let n: Int = 3.7 as Int;        // schneidet auf 3 ab (über Float.to_int)
-let s: Int = "42" as Int;       // parst — Fehler zur Kompilierzeit, falls unmöglich
+let n: Int = 3.7 as Int;        // schneidet gegen null auf 3 ab (mit Abschneidewarnung)
+let code: Int = 'A' as Int;     // Unicode-Skalarwert (65)
 let p: &unsafe Byte = slice.as_ptr();
 let b: Byte = n as Byte;
 ```
 
-`as` delegiert an das `From`/`Into`-Protokoll, sofern implementiert, oder
-an eine in den Compiler eingebaute Konvertierung für Primitive.
+`as` delegiert **nicht** an die Protokolle `From` / `Into` und kann
+kein `Text` parsen (`"42" as Int` ist ein Typfehler). Verwenden Sie zum
+Parsen von Text `Text.parse_int()` oder `FromStr.from_str` (zum Beispiel
+`"42".parse_int()` oder `Int.from_str(&"42")`). Für benutzerdefinierte
+Typumwandlungen rufen Sie `From.from(...)`, `.into()`,
+`TryFrom.try_from(...)` oder `.try_into()` auf.
 
 ## Pipe `|>` und Methoden-Pipe `|> .method()` {#pipe-and-method-pipe-method}
 
@@ -274,7 +288,7 @@ let name = preferred ?? default ?? "anonymous";
 ```
 
 `a ?? b` gibt `a.unwrap()` zurück, wenn `a.is_some()` gilt, sonst `b`. Verkettet
-linksassoziativ.
+rechtsassoziativ (`a ?? b ?? c` gruppiert als `a ?? (b ?? c)`).
 
 ## Fehlerpropagierung `?` {#error-propagation}
 

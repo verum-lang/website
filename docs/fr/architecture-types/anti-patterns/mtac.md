@@ -5,7 +5,7 @@ description: "La bande MTAC : incohérence temporelle, fragilité contrefactuell
 slug: "/fr/docs/architecture-types/anti-patterns/mtac"
 locale: "fr"
 canonicalId: "architecture-types/anti-patterns/mtac"
-canonicalSha256: "3b2324d7d1768f48"
+canonicalSha256: "fd3e684d0a69595b"
 ---
 
 # Anti-patrons modaux-temporels (AP-027 .. AP-032) {#modal-temporal-anti-patterns-ap-027-ap-032}
@@ -159,7 +159,7 @@ couvrir l'ensemble des cinq observateurs canoniques (`EndUser`, `PeerCog`,
 **Pourquoi c'est important.** Par le principe architectural de Yoneda, deux
 architectures sont équivalentes au sens de Yoneda si et seulement si la
 projection de chaque observateur canonique concorde (voir
-[`core.architecture.yoneda`](../../verification/proofs)). Une refactorisation
+[`core.architecture.yoneda`](../operationalisation.md#2-10-core-architecture-yoneda)). Une refactorisation
 revendiquée équivalente au sens de Yoneda tout en modifiant la projection pour
 un observateur quelconque — ou en omettant des observateurs canoniques dans la
 vérification — est une affirmation d'équivalence invalide.

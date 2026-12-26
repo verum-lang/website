@@ -4,7 +4,7 @@ title: "Рівні та профілі виконання"
 description: "Режими виконання (інтерпретатор проти AOT), рівні безпеки CBGR та шість профілів виконання, за якими організовано стандартну бібліотеку — з позначенням того, що реалізовано на кожній осі."
 locale: "uk"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "05f27f8680f1f112"
+canonicalSha256: "3a6db56e33902c4a"
 slug: "/uk/docs/architecture/runtime-tiers"
 ---
 
@@ -143,8 +143,8 @@ flowchart TD
     VBC[["Байткод VBC"]]
     CPU["Шлях CPU<br/>VBC → LLVM IR → нативний x86_64 / aarch64"]
     GPU["Шлях GPU<br/>VBC → MLIR (verum.tensor → linalg → gpu → …)<br/>→ PTX / HSACO / SPIR-V / Metal"]
-    CPUIMPL[/"pipeline.rs::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
-    GPUIMPL[/"pipeline.rs::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>тригер:</b> @device(GPU) або поріг тензорних оп."/]
+    CPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
+    GPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>тригер:</b> @device(GPU) або поріг тензорних оп."/]
 
     VBC --> CPU --> CPUIMPL
     VBC --> GPU --> GPUIMPL

@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 文档：Verum.toml。"
 locale: "zh"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "81b896d6daae94af"
+canonicalSha256: "c75b162bbdf55100"
 slug: "/zh/docs/reference/verum-toml"
 ---
 
@@ -52,9 +52,9 @@ profile = "application"          # application | systems | research
 
 | 配置档 | Unsafe | 依赖类型 | 目标受众 |
 |--------|--------|----------|----------|
-| `application`（默认） | — | 可选启用 | 约 80% 的用户——禁止 `unsafe`，使用精化类型 + 运行时检查 |
+| `application`（默认） | ✗ | 可选启用 | 约 80% 的用户——禁止 `unsafe`，使用精化类型 + 运行时检查 |
 | `systems`               | ✓ | ✓ | 分配器、驱动程序、操作系统代码 |
-| `research`              | ✓ | ✓ + 强制验证 | 以证明为主的代码 |
+| `research`              | ✗ | ✓ + 强制验证 | 以证明为主的代码（形式化证明，无 `unsafe`） |
 
 ## `[dependencies]`、`[dev_dependencies]`、`[build_dependencies]` {#dependencies-devdependencies-builddependencies}
 
@@ -106,15 +106,22 @@ CLI 支持 `verum build --features gpu` 和 `--all-features`。发布流程会�
 
 ```toml
 [build]
-target            = "native"         # 或目标三元组
-opt_level         = 2                # 0-3
-incremental       = true
-lto               = false            # 此处为布尔值；策略配置请使用 [lto]
-codegen_units     = 16
-panic             = "unwind"         # unwind | abort
+# 有效设置
 windows_subsystem = "console"        # console | gui（仅限 Windows PE；CLI --windows-subsystem 覆盖此项）
 strict_codegen    = false            # 将缺陷类宽容跳过提升为硬性错误（--strict-codegen 覆盖此项）
+
+# 前瞻性设置（会被解析和校验，但尚未接入构建管线）
+target            = "native"         # 有效控制项：[llvm].target_triple 或 CLI --target
+opt_level         = 2                # 有效控制项：[profile.<dev|release>].opt_level 或 --release
+incremental       = true             # 前瞻性
+lto               = false            # 有效控制项：[linker].lto 或 CLI --lto
+codegen_units     = 16               # 前瞻性
+panic             = "unwind"         # 前瞻性（unwind | abort）
 ```
+
+:::note{title="有效与前瞻性 `[build]` 字段"}
+`[build]` 下仅 `windows_subsystem` 与 `strict_codegen` 已接入构建管线。其余字段（`target`、`opt_level`、`incremental`、`lto`、`codegen_units` 和 `panic`）会由清单加载器解析与校验，并在设置为非默认值时发出一条调试诊断信息，但目前尚不影响代码生成。请使用 `[llvm].target_triple` / `--target`、`[profile.<dev|release>].opt_level` / `--release` 以及 `[linker].lto` / `--lto` 进行有效控制。
+:::
 
 `windows_subsystem` 控制 Windows PE 可执行文件在启动时是否分配控制台窗口（`/SUBSYSTEM:CONSOLE` 对比 `/SUBSYSTEM:WINDOWS`），在非 Windows 目标上会被忽略。优先级顺序为：`--windows-subsystem`、`[build].windows_subsystem`、`fn main` 上的源码级 `@gui` / `@console` 属性，最后默认为 `console`。
 
@@ -140,27 +147,28 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 
 `tier` 接受字符串 `"0"`、`"interpreter"`、`"interp"` 表示解释器模式，以及 `"1"`、`"aot"`、`"release"`、`"native"` 表示 AOT（预先编译）模式。`cbgr_checks` 采用短横线命名法（kebab-case），与[三层引用模型](/zh/docs/language/cbgr)对应：`optimized` 允许逃逸分析消除其可证明安全的检查，`proven` 仅检查无法证明的部分，而 `audit-points` 将检查限制在边界点。每个键和每个子表均为可选；省略 `[profile.release]` 时将回退至编译器的发布默认配置。
 
-### 验证级别——十四级策略阶梯 {#verification-levels-fourteen-strategy-ladder}
+### 验证级别——十三级策略阶梯 {#verification-levels-fourteen-strategy-ladder}
 
-每个配置档中的 `verification` 字段（以及下文 `[verify]` 中的 `default_strategy`）接受十五个小写字符串之一：文法允许的十四种验证策略，加上仅用于工具侧的 `none` 哨兵值。这些策略按严格单调的 ν-序数阶梯排列，因此升级提升始终只在一个方向上检查（宽松 → 严格）。
+每个 `[profile.*]` 子表中的 `verification` 字段接受十四个小写字符串之一：文法允许的十三种验证策略，加上仅用于工具侧的 `none` 哨兵值。这些策略按严格单调的 ν-序数阶梯排列，因此升级提升始终只在一个方向上检查（宽松 → 严格）。
 
-| 值                   | ν-序数         | 策略                                                                                           | 适用场景 |
-|----------------------|:--------------:|------------------------------------------------------------------------------------------------|----------|
-| `none`               | —              | 未检查（仅限工具侧哨兵值——不对应任何 `@verify(...)` 属性）                                     | 永不自动选择；仅通过显式覆盖启用。 |
-| `runtime`            | 0              | 运行时断言；无形式化证明                                                                       | `application` 配置档的默认值。 |
-| `static`             | 1              | 数据流 + CBGR（基于能力与代际的引用）                                                          | 无需 SMT 即可平凡判定的精化类型。 |
-| `fast`               | 2              | 缩短超时的能力路由器（≤ 100 ms / 目标）                                                        | 可容忍 UNKNOWN；适用于迭代开发。 |
-| `complexity_typed`   | < ω (n)        | 有界算术验证（V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀）；多项式时间；CI ≤ 30 s                       | 密码协议、实时系统、嵌入式系统。 |
-| `formal`             | ω              | 完整 SMT 验证（默认策略）                                                                      | `research` 配置档 `dev` 的默认值。 |
-| `proof`              | ω + 1          | 用户策略块 + 证明内核复检（强于 SMT；支持归纳法）                                              | 定理 / 基础引理。 |
-| `thorough`           | ω · 2          | 延长超时的组合竞争；强制要求 `decreases` / `invariant` / `frame`                               | 捕获缺失的规范约束。 |
-| `reliable`           | ω · 2 + 1      | `thorough` + 跨求解器一致：两个适配器必须同时返回 UNSAT                                        | 出现分歧时返回 UNKNOWN。 |
-| `certified`          | ω · 2 + 2      | `reliable` + 证书物化 + 多格式导出                                                             | `research` 配置档 `release` 的默认值；导出 `.verum-cert`（Coq / Lean / Dedukti / Metamath）所必需。 |
-| `coherent_static`    | ω · 2 + 3      | 弱操作一致性——α-证书 + 符号 ε-断言；复杂度为 `\|P\|·\|φ\|` 的多项式级别；CI ≤ 60 s             | 需要一致性的代码的生产环境回退选项。 |
-| `coherent_runtime`   | ω · 2 + 4      | 混合操作一致性——α-证书 + 运行时 ε-监控器；受迹长度约束；CI ≤ 5 min                             | 混合一致性；可接受运行时监控。 |
-| `coherent`           | ω · 2 + 5      | 严格操作一致性——α/ε 双向检查；单指数级别；CI ≤ 30 min                                          | 要求完整操作一致性的安全关键代码。 |
-| `synthesize`         | ≤ ω · 3 + 1    | 逆向证明搜索（合成）；空洞由能力路由器分派的 SyGuS 适配器填充                                  | 代价无界——仅限显式启用。 |
-| `assume`             | —              | **不执行任何验证**——脱离阶梯的逃生通道                                                         | 通过 `verum audit --assumptions` 进行审计跟踪；仅当义务已在验证管线之外确立时使用。 |
+由于 `VerificationLevel` 按小写变体名称（不含下划线）反序列化，`[profile.*].verification` 中的三个多词策略拼写不带下划线（`complexitytyped`、`coherentstatic`、`coherentruntime`），而源码级的 `@verify(...)` 属性与 `[verify].default_strategy` 则使用文法中的下划线拼写（`complexity_typed`、`coherent_static`、`coherent_runtime`）。
+
+| `[profile.*].verification` | `@verify(...)` 拼写 | ν-序数 | 策略 | 适用场景 |
+|----------------------------|---------------------|:------:|------|----------|
+| `none` | *(仅限工具侧)* | — | 未检查（仅限工具侧哨兵值——不对应任何 `@verify(...)` 属性） | 永不自动选择；仅通过显式覆盖启用。 |
+| `runtime` | `runtime` | 0 | 运行时断言；无形式化证明 | `application` 配置档的默认值。 |
+| `static` | `static` | 1 | 数据流 + CBGR（基于能力与代际的引用） | 无需 SMT 即可平凡判定的精化类型。 |
+| `fast` | `fast` | 2 | 缩短超时的能力路由器（≤ 100 ms / 目标） | 可容忍 UNKNOWN；适用于迭代开发。 |
+| `complexitytyped` | `complexity_typed` | < ω (n) | 有界算术验证（V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀）；多项式时间；CI ≤ 30 s | 密码协议、实时系统、嵌入式系统。 |
+| `formal` | `formal` | ω | 完整 SMT 验证（默认策略） | `research` 配置档 `dev` 的默认值。 |
+| `proof` | `proof` | ω + 1 | 用户策略块 + 证明内核复检（强于 SMT；支持归纳法） | 定理 / 基础引理。 |
+| `thorough` | `thorough` | ω · 2 | 延长超时的组合竞争；强制要求 `decreases` / `invariant` / `frame` | 捕获缺失的规范约束。 |
+| `reliable` | `reliable` | ω · 2 + 1 | `thorough` + 跨求解器一致：两个适配器必须同时返回 UNSAT | 出现分歧时返回 UNKNOWN。 |
+| `certified` | `certified` | ω · 2 + 2 | `reliable` + 证书物化 + 多格式导出 | `research` 配置档 `release` 的默认值；导出 `.verum-cert`（Coq / Lean / Dedukti / Metamath）所必需。 |
+| `coherentstatic` | `coherent_static` | ω · 2 + 3 | 弱操作一致性——α-证书 + 符号 ε-断言；复杂度为 `\|P\|·\|φ\|` 的多项式级别；CI ≤ 60 s | 需要一致性的代码的生产环境回退选项。 |
+| `coherentruntime` | `coherent_runtime` | ω · 2 + 4 | 混合操作一致性——α-证书 + 运行时 ε-监控器；受迹长度约束；CI ≤ 5 min | 混合一致性；可接受运行时监控。 |
+| `coherent` | `coherent` | ω · 2 + 5 | 严格操作一致性——α/ε 双向检查；单指数级别；CI ≤ 30 min | 要求完整操作一致性的安全关键代码。 |
+| `synthesize` | `synthesize` | ≤ ω · 3 + 1 | 逆向证明搜索（合成）；空洞由能力路由器分派的 SyGuS 适配器填充 | 代价无界——仅限显式启用。 |
 
 **方向** — 在以 `@verify(runtime)` 编译的函数上下文中标注 `@verify(proof)` 总是被接受的（宽松 → 严格，按 ν-序数单调递增）。反之则需要重新证明，并会被级别推断遍拒绝。
 
@@ -171,12 +179,13 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 ```toml
 [verify]
 # 基本行为
-default_strategy      = "formal"          # runtime | static | formal | fast |
-                                          # thorough | certified | synthesize
+default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
+                                          # proof | thorough | reliable | certified |
+                                          # coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # 写入 .verum/state/smt-stats.json
 persist_stats         = true
-fail_on_divergence    = true              # certified + 跨验证器分歧 = 构建失败
+fail_on_divergence    = true              # 前瞻性：已解析并校验，尚未接入管线
 
 # 预算 / 性能分析旋钮 — 工作流请参阅 `docs/verification/performance.md` 与
 # `docs/verification/cli-workflow.md`。
@@ -194,17 +203,16 @@ cache_ttl               = "30d"           # 驱逐超过此期限的条目
 distributed_cache       = "s3://my-bucket/verify-cache"
 distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
-# 按模块覆盖：作用域比顶层 [verify] 更窄。
+# 前瞻性按模块覆盖（已解析并校验，尚未接入分派管线）。
 [verify.modules."crypto.signing"]
 strategy                = "certified"
 solver_timeout_ms       = 60_000
 
 # 命名配置档 — 通过 `verum verify --verify-profile <name>` 选择。
-# 继承优先级：CLI 标志 > 配置档 > [verify] > 默认值。
+# 有效继承优先级：CLI 标志 > 配置档 > [verify] > 默认值。
 [verify.profiles.release]
 default_strategy        = "certified"
 solver_timeout_ms       = 300_000
-fail_on_divergence      = true
 
 [verify.profiles.ci]
 default_strategy        = "fast"
@@ -212,15 +220,20 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
+:::note{title="前瞻性 `[verify]` 字段"}
+`[verify.modules."<path>"]` 与 `[verify].fail_on_divergence` 会由清单加载器解析与校验（在设置时会输出一条调试跟踪日志），但尚未接入验证分派管线。`[verify.profiles.<name>]` 下的命名配置档、`default_strategy`、`solver_timeout_ms`、`enable_telemetry`、`persist_stats` 以及 `[verify.solver.*]` 均为有效配置。
+:::
+
 各策略的超时倍率：`fast 0.3×`、`thorough 2×`、`certified 3×`、`synthesize 5×`。
 
-优先级（从高到低）：
+有效优先级（从高到低）：
 
 1. CLI 标志（`--solver`、`--timeout`、`--budget`、`--distributed-cache` 等）。
 2. 若设置了 `--verify-profile <name>`，则使用对应的活动 `[verify.profiles.<name>]`。
-3. `[verify.modules."module.path"]` 中的按模块覆盖（适用于位于该模块及其子模块中的函数）。
-4. 顶层 `[verify]`。
-5. 内置默认值。
+3. 顶层 `[verify]`。
+4. 内置默认值。
+
+*(保留的 `[verify.modules."module.path"]` 表会被解析，但在分派过程中尚未被读取。)*
 
 人类可读的时长格式：`s`、`m`、`h`、`d` 后缀（或裸整数 = 秒）。
 
@@ -539,48 +552,56 @@ strip             = true
 
 ## `[llvm]`、`[optimization]`、`[lto]`、`[pgo]`、`[cross_compile]` {#llvm-optimization-lto-pgo-crosscompile}
 
-LLVM 后端精细调优。这些配置节让你可以在 `[build]` 所暴露设置之外进一步控制原生代码生成器。
+LLVM 后端配置与前瞻性原生构建节。仅有 `[llvm]` 会被代码生成主动使用；`[optimization]`、`[lto]`、`[pgo]` 和 `[cross_compile]` 会由清单加载器解析并校验，但尚未接入构建管线。
 
 ```toml
+# 有效：由 LLVM 后端使用
 [llvm]
-target_triple    = "x86_64-unknown-linux-gnu"   # 为 LLVM 覆盖 `[build].target`
+target_triple    = "x86_64-unknown-linux-gnu"   # LLVM 代码生成的目标三元组
 target_cpu       = "native"                     # "native" | "generic" | "znver3" | …
 target_features  = "+avx2,+fma"                 # 以逗号分隔，带 `+`/`-` 前缀
 
+# 前瞻性：已解析并校验，尚未接入代码生成
 [optimization]
-level    = 3           # 0–3，当你需要偏离 CLI 的 debug/release 映射时
-size_opt = false       # 与 `[build].opt_level` 正交
+level    = 3           # 有效控制项：[profile.<dev|release>].opt_level 或 --release
+size_opt = false
 inline   = true
 
 [lto]
-enabled = true
-mode    = "thin"       # "thin"（快，中等收益）| "full"（慢，最大收益）
+enabled = true         # 有效控制项：[linker].lto = "thin" | "full" 或 --lto
+mode    = "thin"
 
 [pgo]
-enabled      = true
+enabled      = true    # 尚未接入 LLVM/MLIR 后端
 profile_path = "target/pgo/default.profdata"
 
 [cross_compile]
-target  = "aarch64-apple-darwin"
-sysroot = "/opt/xcode-sdks/MacOSX.sdk"
-linker  = "clang"
+target  = "aarch64-apple-darwin"                # 有效控制项：[llvm].target_triple 或 --target
+sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # 尚未接入
+linker  = "clang"                               # 尚未接入
 ```
 
-**`[cross_compile]` 会被解析并校验，但目前尚无任何逻辑将 `target` / `sysroot` / `linker` 接入工具链调用**——设置该节仅会被观测到（构建时会输出一条记录这些值的调试日志），除此之外不会产生任何效果。当前有效的交叉编译路径是 `[llvm].target_triple` 或 `--target` CLI 标志；`sysroot` 和 `linker` 尚无可用的清单等效项——请像对任何其他交叉编译工具链那样将它们传给你的系统链接器（参见[安装 → 交叉编译 Verum 程序](/zh/docs/getting-started/installation#cross-compiling-verum-programs)）。
+:::warning{title="前瞻性配置节：`[optimization]`、`[lto]`、`[pgo]` 与 `[cross_compile]`"}
+清单加载器会解析并校验 `[optimization]`、`[lto]`、`[pgo]` 和 `[cross_compile]`（当存在非默认值时会记录一条诊断日志），但目前这四个配置节均未接入构建或链接管线。请改用以下有效控制项：
 
-CLI 等效项（构建期）：
+- **目标三元组 / 交叉编译：**`[llvm].target_triple` 或 `--target <TRIPLE>`（参见[安装 → 交叉编译 Verum 程序](/zh/docs/getting-started/installation#cross-compiling-verum-programs)）。
+- **优化级别：**`[profile.<dev|release>].opt_level` 或 `--release`。
+- **LTO：**`[linker].lto = "thin" | "full"`（或 `[profile.release.linker].lto`）或者 `--lto thin|full`。
+- **PGO、自定义 sysroot 与自定义链接器驱动：**通过 `[linker].extra_flags` 或直接向系统链接器传递平台标志。
+:::
 
-| TOML 字段 | CLI 标志 |
-|-----------|----------|
-| `[build].target`、`[llvm].target_triple` | `--target TRIPLE` |
-| `[optimization].level`、`[build].opt_level` | `--release`（= 3） |
-| `[lto].enabled` + `[lto].mode` | `--lto thin\|full` |
-| `[build].incremental` | `--timings` 在启用时触发报告 |
-| 静态链接 | `--static-link` |
-| 符号剥离 | `--strip` / `--strip-debug` |
+有效清单控制项及其 CLI 等效项（构建期）：
+
+| 有效 TOML 字段 | CLI 标志 |
+|----------------|----------|
+| `[llvm].target_triple` | `--target TRIPLE` |
+| `[profile.release].opt_level` | `--release`（= 3） |
+| `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
+| `[linker].static_link` | `--static-link` |
+| `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |
 | 输出产物 | `--emit-asm`、`--emit-llvm`、`--emit-bc`、`--emit-types`、`--emit-vbc` |
 
-对于当前构建，CLI 标志**始终覆盖**清单配置；`verum.toml` 中的值描述项目基线。`[cross_compile]` 是例外——如上所述，它目前尚未传递到构建流程中。
+对于当前构建，CLI 标志**始终覆盖**有效的清单控制项；`Verum.toml` 中的值描述项目基线。
 
 ## `[lint]` — 代码检查策略 {#lint-linter-policy}
 
@@ -604,8 +625,8 @@ exempt-types         = ["UserId", "Hash"]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }
 
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "std"] }
-domain = { allow_imports = ["core", "std", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.refinement_policy]
 public_api_must_refine_int   = true

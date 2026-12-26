@@ -4,7 +4,7 @@ title: 内包表記
 description: "統一された節構文によるリスト・ストリーム・マップ・セット・ジェネレータの内包表記。"
 locale: "ja"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/ja/docs/language/comprehensions"
 ---
 
@@ -140,7 +140,7 @@ fn main() {
 
 ## ジェネレータ — `gen{expr for ... }` {#generators-gen-expr-for}
 
-コンテナ形式の中で最も遅延評価（lazy）なものです — 実体化もストリームの配管もなく、イテレータプロトコルだけを使用します。`gen{…}` 式は `Generator<T>` へ評価されます。関数はその具象名で返すことも、存在型 `some I: Iterator<Item = T>` の背後に隠蔽することもできます。Verum には戻り値位置の `impl Trait` のような糖衣構文はなく、`some` が正規のキーワードです（[ジェネリクス → 存在型](/ja/docs/language/generics#existential-types) を参照）。
+コンテナ形式の中で最も遅延評価（lazy）なものです — 実体化もストリームの配管もなく、イテレータプロトコルだけを使用します。`gen{…}` 式は `Generator<T>` へ評価されます。関数はその具象名で返すことも、正規の存在戻り値型構文 `some I: Iterator<Item = T>` の背後に隠蔽することもできます（文法上は静的プロトコル型として `implement Protocol` や `impl Protocol` も受理されますが、`some` が慣用的な存在型形式です。[ジェネリクス → 存在型](/ja/docs/language/generics#existential-types) を参照）。
 
 ```verum
 fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
@@ -156,7 +156,7 @@ let g = gen{ i * i for i in 0..5 };
 ```
 
 :::caution{title="`gen{...}` 式における現在の制限"}
-`core.async.generator.Generator<T>` は `Iterator` を実装していますが、`gen{...}` 式に対して推論されるジェネリック型 `Generator<T>` はまだ型チェッカー内で `Iterator` のメソッドディスパッチに接続されていません。`.collect()` や `.next()` を呼び出すと `error<E400>` となり、`for` で駆動すると `error<E405>` となります。現在実行可能な遅延イテレータには、`core.async.generator` のコンストラクタ（`Generator.from_fn`、`generator_from_fn`、`generator_unfold`、`generator_range`、`generator_repeat`、`generator_successors`）またはジェネレータ関数（`fn*`）を使用してください。
+`core.async.generator.Generator<T>` は `Iterator` を実装していますが、`gen{...}` 式に対して推論されるジェネリック型 `Generator<T>` はまだ型チェッカー内で `Iterator` のメソッドディスパッチに接続されていません。`.collect()` や `.next()` を呼び出すと `error<E400>` となり、`for` で駆動すると `error<E405>` となります。実行可能な遅延イテレータには、`core.async.generator` のコンストラクタ（`Generator.from_fn`、`generator_from_fn`、`generator_unfold`、`generator_range`、`generator_repeat`、`generator_successors`）またはジェネレータ関数（`fn*`）を使用してください。
 :::
 
 パーサ上の注意点が 1 つあります。反復対象の位置に直接書いた場合（`for v in gen{…}`）、`{` がループ本体として読み取られます。まずジェネレータを `let` に束縛するか、丸括弧で `(gen{…})` のように囲んでください。これは `if` 条件内のレコードリテラルと同じ曖昧さ解消ルールです。
@@ -221,7 +221,7 @@ let lazy_r = stream[0..100];             // 遅延評価 [0, 100)
 let inc    = stream[0..=100];            // 遅延評価 [0, 100]
 ```
 
-ストリームリテラルはパーサ（`stream_literal_expr`）で受理され VBC ローワリングも備えていますが、単体のストリームリテラルの型推論には現在追加の型コンテキストが必要です。現在実行可能なストリームには、`core.async.stream` のコンストラクタ（`iter`、`stream_once`、`stream_empty`、`stream_repeat`、`stream_repeat_n`、`stream_from_fn`、`stream_unfold`、`interval`。[`stdlib/async`](/ja/docs/stdlib/async) を参照）を使用してください。
+ストリームリテラルはパーサ（`stream_literal_expr`）で受理され VBC ローワリングも備えていますが、単体のストリームリテラルの型推論には現在追加の型コンテキストが必要です。実行可能なストリームには、`core.async.stream` のコンストラクタ（`iter`、`stream_once`、`stream_empty`、`stream_repeat`、`stream_repeat_n`、`stream_from_fn`、`stream_unfold`、`interval`。[`stdlib/async`](/ja/docs/stdlib/async) を参照）を使用してください。
 
 ## ストリームパターン {#stream-patterns}
 

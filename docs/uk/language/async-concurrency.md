@@ -4,7 +4,7 @@ title: "Асинхронність і конкурентність"
 description: "Документація Verum: асинхронність і конкурентність."
 locale: "uk"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/uk/docs/language/async-concurrency"
 ---
 
@@ -107,7 +107,7 @@ let handle = spawn { fetch(url).await };
 щоб розуміти різницю, особливо коли `T` сам є `Result`.
 
 **Відоме обмеження:** подвійне очікування (`.await`) того самого дескриптора
-приймалося компілятором. Не покладайтеся на перевірник для забезпечення
+наразі приймається компілятором. Не покладайтеся на перевірник для забезпечення
 дисципліни єдиного споживача дескриптора. Споживайте дескриптори за
 значенням під час збирання результатів задач.
 
@@ -426,8 +426,11 @@ async_worker_threads = 0          # автоматична кількість р
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

@@ -4,7 +4,7 @@ title: 用語集
 description: "Verum ドキュメント: 用語集。"
 locale: "ja"
 canonicalId: "reference/glossary"
-canonicalSha256: "e81d6de13174f841"
+canonicalSha256: "1e9cf5bf9c7f6469"
 slug: "/ja/docs/reference/glossary"
 ---
 
@@ -24,15 +24,17 @@ Verum のドキュメント全体で登場する用語と、その厳密な意�
 
 ## C {#c}
 
-**ケーパビリティ (Capability)** — (1) コンテキストシステムにおける、`Database` や `Logger` のような型付きエフェクト。(2) CBGR（ケイパビリティ付き世代参照）における、参照に許可された操作（`READ`、`WRITE`、`EXECUTE`、`DELEGATE`、`REVOKE`、`BORROWED`、`MUTABLE`、`NO_ESCAPE`）を示す 8 ビットのいずれかで、単調減衰 (monotonic attenuation) に従います。
+**ケーパビリティ (Capability)** — (1) コンテキストシステムにおける、`provide` で提供され `using [...]` で要求される宣言された実行時依存関係または権限（`Database` や `Database with [Read]` など）。(2) CBGR（ケイパビリティ付き世代参照）における、参照に許可された操作（`READ`、`WRITE`、`EXECUTE`、`DELEGATE`、`REVOKE`、`BORROWED`、`MUTABLE`、`NO_ESCAPE`）を示す 8 ビットのいずれかで、単調減衰 (monotonic attenuation) に従います。
 
-**CBGR（ケイパビリティ付き世代参照）** — Capability-Based Generational References。Verum のデフォルトのメモリ安全性機構であり、参照外しあたり 1.2〜1.7 ns の実行時チェックを行います（設計目標 ≤ 15 ns）。
+**CBGR（ケイパビリティ付き世代参照）** — Capability-Based Generational References。Verum のデフォルトのメモリ安全性機構であり、参照外しあたり `< 15 ns` の実行時チェックオーバーヘッドを目標としています。
 
 **Cog** — Verum のパッケージです。VBC（Verum バイトコード）、メタデータ、およびオプションの証明証明書を含む配布可能なアーカイブです。
 
-**コンテキスト (Context)** — `using [...]` で要求し、`provide` で提供する型付きケーパビリティです。グローバル変数やスレッドローカル変数を置き換えます。
+**計算特性 (Computational property)** — 型チェッカによって推論される、実行時オーバーヘッドゼロのコンパイル時副作用分類（`Pure`、`IO`、`Async`、`Fallible`、`Mutates`、`Divergent`）です。実行時コンテキスト（`using [...]`）とは別個のものであり、Verum には代数的エフェクト（algebraic effects）はありません。
 
-**契約 (Contract)** — 関数の仕様です。`where requires`、`where ensures`、ループの `invariant`、`decreases` などがあります。
+**コンテキスト (Context)** — `using [...]` で要求し、`provide` で提供する、宣言された実行時依存関係のインターフェースです。グローバル変数やスレッドローカル変数を置き換えます。
+
+**契約 (Contract)** — 関数またはループの仕様です。`requires`、`ensures`（または `where ensures`）、ループの `invariant`、および `decreases` などがあります。
 
 **キュービカル (Cubical)** — キュービカル型理論 (Cubical type theory)。計算可能な一価性 (univalence) を備えたパス型および高次帰納的型に対する Verum の基盤です。
 
@@ -50,7 +52,7 @@ Verum のドキュメント全体で登場する用語と、その厳密な意�
 
 **実行モード (Execution mode)** — インタープリタ（VBC（Verum バイトコード）の直接解釈、即時起動）または AOT（CPU 向けには LLVM、あるいは `@device(gpu)` コード向けには MLIR を介して VBC をローワリング）のいずれかです。Verum には JIT 層はありません。詳細は**[ランタイム層](/ja/docs/architecture/runtime-tiers)**を参照してください。
 
-**実行層 (Execution tier)** — 各参照に付与される CBGR の安全性層です。`Tier0_Full`（設計目標 ≤ 15 ns、実測 1.2〜1.7 ns）、`Tier1_Epoch`（1.2〜1.7 ns）、`Tier2_Gen`（< Tier1_Epoch）、`Tier3_Unchecked`（0 ns）があります。実行モードとは独立しています。
+**実行層 (Execution tier)** — Verum の 2 つのコンパイル・実行層のいずれかです。**Tier 0**（直接 VBC バイトコードインタプリタ）および **Tier 1**（LLVM AOT ネイティブバイナリコンパイル）があります。参照層とは独立しています。**[ランタイム層](/ja/docs/architecture/runtime-tiers)**を参照してください。
 
 ## F {#f}
 
@@ -86,11 +88,7 @@ Verum のドキュメント全体で登場する用語と、その厳密な意�
 
 ## M {#m}
 
-**理論間相互運用 (Theory interop)** — `core.theory_interop` は、形式的に表現された理論を ∞-トポス内の対象として整理し、Kan 拡張を通じて理論間を翻訳し、降下条件 (descent condition) によって整合性を監査する研究向けの標準ライブラリモジュールです。
-
 **メタ関数 (Meta function)** — `meta fn` — コンパイル時に実行される関数です。
-
-**MIR** — 最適化フェーズで使用される中間表現 (Mid-level IR) であり、AST と VBC（Verum バイトコード）の間に位置します。
 
 **モジュール (Module)** — `.vr` ファイル、または `mod.vr` を含むディレクトリです。`mount` でインポートします。
 
@@ -110,9 +108,11 @@ Verum のドキュメント全体で登場する用語と、その厳密な意�
 
 **ポートフォリオ検証 (Portfolio (verification))** — 同じ証明責務に対して複数のソルバアダプタを並列に実行し、相互検証を行う手法です。
 
-**プロトコル (Protocol)** — 他の言語でトレイト (trait) やインターフェースと呼ばれるものに対する Verum での名称です。`type P is protocol { ... }` として宣言します。
+**プロトコル (Protocol)** — 他の言語でトレイト (trait) やインターフェースと呼ばれるものに対する Verum での名称です。`type P is protocol { ... };` として宣言します。
 
 ## R {#r}
+
+**参照層 (Reference tier)** — Verum の 3 つの CBGR 参照安全性層のいずれかです。**Tier 0**（`&T` / `&mut T`、`< 15 ns` の検証目標を持つデフォルトのマネージド CBGR 参照）、**Tier 1**（`&checked T` / `&checked mut T`、コンパイラによってエスケープ安全が証明された `0 ns` 実行時チェックの参照）、および **Tier 2**（`&unsafe T` / `&unsafe mut T`、手動の安全性証明を要する `0 ns` オーバーヘッドの非検査参照）があります。実行層とは独立しています。
 
 **篩型 (Refinement type)** — すべての値が満たさなければならない述語を伴う型です。例: `Int { self > 0 }`。
 
@@ -133,6 +133,8 @@ Verum のドキュメント全体で登場する用語と、その厳密な意�
 **タスク (Task)** — 非同期実行の単位です。`spawn` で生成し、`JoinHandle` を介して結合 (join) します。
 
 **定理 (Theorem)** — `theorem` キーワードで宣言された証明済みの命題です。
+
+**理論間相互運用 (Theory interop)** — `core.theory_interop` は、形式的に表現された理論を ∞-トポス内の対象として整理し、Kan 拡張を通じて理論間を翻訳し、降下条件 (descent condition) によって整合性を監査する研究向けの標準ライブラリモジュールです。
 
 **ThinRef** — サイズ既知型向けの 16 バイト参照です。
 

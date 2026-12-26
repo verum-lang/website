@@ -4,7 +4,7 @@ title: Quantoren
 description: "forall und exists — all- und existenzquantifizierte Ausdrücke."
 locale: "de"
 canonicalId: "language/quantifiers"
-canonicalSha256: "283790564a006eb0"
+canonicalSha256: "7e7194128ff50d6a"
 slug: "/de/docs/language/quantifiers"
 ---
 
@@ -169,7 +169,7 @@ SMT-gestützte Spezifikationsprüfungen:
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -231,7 +231,7 @@ Wenn der SMT-Router aufgibt, erwägen Sie den Wechsel zu `@verify(thorough)`
 Einige Faustregeln:
 
 1. **Bevorzugen Sie beschränkte Bereiche.** `forall i in 0..n. ...` ist fast immer
-   einfacher als `forall i: Int. 0 <= i < n => ...`.
+   einfacher als `forall i: Int. (0 <= i && i < n) => ...`.
 2. **Entfalten Sie geschachtelte Quantoren.** `forall i. exists j. P` ist schwieriger
    als `exists j. forall i. P`, wenn die Wahl unabhängig von `i` ist.
    Ordnen Sie um, sofern es die Mathematik zulässt.

@@ -4,7 +4,7 @@ title: 语言法则
 description: 令整类缺陷无法表达的良构性规则——构造器可见性视界与布尔相等清晰性。
 locale: "zh"
 canonicalId: "language/language-laws"
-canonicalSha256: "6eb710511af9503b"
+canonicalSha256: "fa62a6d6a1f1e00c"
 slug: "/zh/docs/language/language-laws"
 ---
 
@@ -142,22 +142,14 @@ set{ pair.1
 
 ### 原因 {#why-2}
 
-未匹配成功的模式不会绑定任何值，却又没有任何提示。参数场景最早被实测发现：当向 `fn handle(Event.Keypress(code): Event)` 传入 `Event.Click(999)` 时，声明返回 `Int` 的函数竟返回了一个原始变体句柄——既没有 panic，也不是负载数据，而是错误类型的错误值。推导式场景更为严重，因为它的降级实现是无条件绑定且不做匹配测试：绑定持有的是一个未经检查的负载槽位，首次读取其字段便会解引用空指针。
+未匹配成功的模式不会绑定任何值，却又没有任何提示。在参数位置，未经检查的匹配（例如对 `fn handle(Event.Keypress(code): Event)` 传入 `Event.Click(999)`）会将原始变体句柄暴露为 `Int`，而非有效负载。在推导式中，可反驳的 `let` 子句会降级为不做匹配测试的无条件绑定，使绑定持有一个未经检查的负载槽位，首次读取其字段时便会解引用无效地址。
 
 与法则 1 和法则 2 不同，法则 3 不设过渡阶段——在这三个位置上 `E429` 一律直接报错，没有 `warn` 模式，因为该程序在任何解读下都不可能按预期工作。
 
 :::caution{title="变体这一半情况尚未强制检查"}
-不带 `else` 的 `let Maybe.Some(x) = v;` 目前仍然会被接受，并继续绑定未经检查的负载。判断变体模式是否可反驳需要解析后的类型信息——在单变体新类型上的 `let UserId(n) = id;` 总是匹配成功，必须保持合法——而触发 `E429` 的检查目前只读取模式的语法结构。代码库中实际上完全没有不带 `else` 的限定形式 `let Type.Variant(…)`，所有五处解构此类变体的地方都已经使用了 `let … else`。只需一行统计命令就能看清关键数字：
-
-```bash
-grep -rnE '^\s*let\s+[A-Z][A-Za-z0-9_]*\.[A-Z][A-Za-z0-9_]*\(' \
-     --include='*.vr' core vcs core-tests tests \
-  | tee /dev/stderr | grep -vc else
-```
-
-向标准错误输出五行，计数为 `0`——没有一处缺少 `else`。只要类型拥有不止一个变体，请务必这样编写。
+不带 `else` 的 `let Maybe.Some(x) = v;` 目前仍然会被接受，并继续绑定未经检查的负载。判断变体模式是否可反驳需要解析后的类型信息——在单变体新类型上的 `let UserId(n) = id;` 总是匹配成功，必须保持合法——而触发 `E429` 的检查仅检查模式的语法结构。只要被匹配值的类型拥有不止一个变体，请务必写为 `let Type.Variant(...) = v else { ... };`。
 :::
 
 ## 与验证系统的交互 {#interaction-with-verification}
 
-法则 1 和法则 2 首先服务于证明界面。空洞成立的 `ensures` 比失败的 `ensures` 更危险；绑定到错误所属类型的构造器则会针对错误的类型生成证明义务。在 `@verify(thorough)` 和确定性配置文件（deterministic profile）下，这些法则默认隐含启用严格模式。法则 3 无需分阶段推行——一个根本没有发生的绑定不可能携带关于其自身值的证明义务。
+法则 1 和法则 2 首先服务于证明界面。空洞成立的 `ensures` 比失败的 `ensures` 更危险；绑定到错误所属类型的构造器则会针对错误的类型生成证明义务。使用 `@verify(thorough)` 或 `research` 配置档进行验证时，请配合 `VERUM_LANGUAGE_LAWS=strict` 运行，以便将构造器视界违规与布尔相等违规作为硬错误拒绝。法则 3 无需分阶段推行——一个根本没有发生的绑定不可能携带关于其自身值的证明义务。

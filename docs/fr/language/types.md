@@ -4,7 +4,7 @@ title: Types
 description: Le système de types unifié de Verum — types primitifs, enregistrements, types somme, tuples, tableaux, tranches, fonctions, génériques, types de raffinement, types dépendants et types à capacités.
 locale: "fr"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/fr/docs/language/types"
 ---
 
@@ -501,14 +501,19 @@ le type concret ne fuite dans la signature.
 ## Objets dynamiques (de protocole) {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P` est un objet de protocole polymorphe à l'exécution. `List<T>` est
-construit directement à partir d'un littéral de tableau `[a, b, c]` — aucune
-macro de collection n'est nécessaire. Voir
-**[Protocoles](/fr/docs/language/protocols)** pour savoir quand préférer une
-borne générique statique à `dyn`.
+`dyn P` est un objet de protocole polymorphe à l'exécution non dimensionné, de
+sorte que les collections hétérogènes stockent des poignées propriétaires
+allouées sur le tas (`Heap<dyn P>`) ou des références empruntées (`&dyn P`)
+plutôt que des valeurs non encapsulées. `List<T>` est construit directement à
+partir d'un littéral de tableau `[a, b, c]` — aucune macro de collection n'est
+nécessaire. Voir **[Protocoles](/fr/docs/language/protocols)** pour savoir quand
+préférer une borne générique statique à `dyn`.
 
 ## Génériques {#generics}
 

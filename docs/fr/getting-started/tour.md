@@ -1,10 +1,10 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: Tour d'horizon du langage
 description: "Un tour d'horizon de Verum en dix minutes — types, protocoles, raffinements, références, contextes, concurrence, vérification et métaprogrammation."
 locale: "fr"
 canonicalId: "getting-started/tour"
-canonicalSha256: "727f1ccede4af4bc"
+canonicalSha256: "7f8e5bc9dda4ef84"
 slug: "/fr/docs/getting-started/tour"
 ---
 
@@ -85,7 +85,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 Les prédicats de raffinement font partie intégrante du type. Ils sont vérifiés aux
 frontières où les valeurs passent d'un type non contraint à un type raffiné, et effacés
 à l'exécution lorsque la preuve réussit. Le routeur de capacités SMT
-(`verum_smt.BackendSwitcher`) choisit le moteur — un adaptateur unique ou
+(`verum_smt::SmtBackendSwitcher`) choisit le moteur — un adaptateur unique ou
 un portefeuille — selon la combinaison de théories du prédicat.
 
 ## 5. Références à trois niveaux {#5-three-tier-references}
@@ -181,7 +181,9 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
   `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
   `reliable`, `certified`, `coherent_static`, `coherent_runtime`,
   `coherent` et `synthesize` — ainsi que l'échappatoire tracée par audit `assume`
-  (`verum audit --assumptions`). Voir
+  (inspectez les inventaires de preuves et d'axiomes avec
+  `verum audit --proof-honesty` et les postulats externes avec
+  `verum audit --framework-axioms`). Voir
   [Vérification graduelle](/fr/docs/verification/gradual-verification).
 
 ## 9. Types dépendants et théorèmes {#9-dependent-types-and-theorems}

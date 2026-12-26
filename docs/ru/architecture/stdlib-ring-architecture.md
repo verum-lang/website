@@ -4,7 +4,7 @@ title: Кольцевая архитектура стандартной библ
 description: Девятикольцевая ациклическая архитектура зависимостей Verum core/, когезивные кольца, профили среды выполнения и предварительно скомпилированный архив .vbca.
 locale: "ru"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "10d723951ab7b933"
+canonicalSha256: "1f8cb63cbc315c92"
 slug: "/ru/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -71,12 +71,12 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 
 ```mermaid
 flowchart BT
-    R0["Кольцо 0 · primitive (когезивное)<br/>base, types, intrinsics, collections.{list,map,set}, text.text"]
+    R0["Кольцо 0 · primitive (когезивное)<br/>base, types, intrinsics, collections.{list,map,set,slice}, text.{text,char,binary64}"]
     R05["Кольцо 0.5 · contract<br/>context.random, base.serde"]
-    R1["Кольцо 1 · platform (когезивное)<br/>sys, mem, sync.atomic, intrinsics.lowlevel, net.addr, base.env"]
+    R1["Кольцо 1 · platform (когезивное)<br/>sys, mem, target, sync.atomic, intrinsics.lowlevel, simd, net.addr, base.env"]
     R15["Кольцо 1.5 · byte-primitive<br/>hash, mac, random, subtle, security.{ecc,cipher,aead,kdf.hkdf,kdf.pbkdf2}"]
-    R2["Кольцо 2 · data<br/>collections, text, encoding, math, simd, logic, io, time, sync, configuration, id, ..."]
-    R3["Кольцо 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, cache, action, eval, ..."]
+    R2["Кольцо 2 · data<br/>collections, text, encoding, math, simd.bytes, logic, io, time, sync, net.url, sys.interrupt, configuration, id, ..."]
+    R3["Кольцо 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, sys.signal, cache, action, eval, ..."]
     R4["Кольцо 4 · language-services<br/>meta, cog, proof, verify, archive, script, diagnostics"]
     R5["Кольцо 5 · domain<br/>database, net, security, term, shell, cli, mesh, storage, redis, protobuf, search, compress, money, ..."]
     R55["Кольцо 5.5 · integration-client<br/>security.{sigstore,tuf,oidc,secrets,transparency_log,spiffe.workload_api,x509.{crl,ocsp,verifier}}, mesh.{xds.client,k8s}"]
@@ -97,12 +97,12 @@ flowchart BT
 
 | Кольцо | Имя | Когезивное | Объявленные модули (`core/rings.toml`) | Архитектурная роль |
 |---|---|---|---|---|
-| `0` | `primitive` | Да (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `text.text` | Языковой словарь, используемый грамматикой, проверкой типов, `@derive` и прелюдией |
+| `0` | `primitive` | Да (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `collections.slice`, `text.text`, `text.char`, `text.binary64` | Языковой словарь, используемый грамматикой, проверкой типов, `@derive` и прелюдией |
 | `0.5` | `contract` | Нет | `context.random`, `base.serde` | Чистые контракты протоколов и `context`, зависящие только от кольца `0`, без платформенной реализации и ввода-вывода |
-| `1` | `platform` | Да | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` | Граница аппаратуры, системных вызовов, аллокатора CBGR, упорядочивания памяти, окружения процесса и сетевых адресов |
+| `1` | `platform` | Да | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` | Граница аппаратуры, метаданных целевой платформы, SIMD-примитивов, системных вызовов, аллокатора CBGR, упорядочивания памяти, окружения процесса и сетевых адресов |
 | `1.5` | `byte-primitive` | Нет | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.hkdf`, `security.kdf.pbkdf2`, `security.cipher`, `security.aead` | Чистые вычисления над байтами: дайджесты, ключевые MAC, энтропия, операции с постоянным временем, эллиптические кривые, KDF, шифры и AEAD |
-| `2` | `data` | Нет | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Контейнеры, форматирование, сериализация, алгебраическая математика, SIMD, синхронный ввод-вывод, настенные/монотонные часы, блокировки и алгоритмы значений |
-| `3` | `runtime` | Нет | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Сервисы исполнения: асинхронные исполнители, задачи, каналы, структурированное наблюдение, области видимости DI-контекстов, наблюдаемость и математика с поддержкой среды выполнения |
+| `2` | `data` | Нет | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Контейнеры, форматирование, сериализация, алгебраическая математика, байтовые вспомогательные средства SIMD, разбор URL, вспомогательные средства прерываний, синхронный ввод-вывод, настенные/монотонные часы, блокировки и алгоритмы значений |
+| `3` | `runtime` | Нет | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Сервисы исполнения: асинхронные исполнители, задачи, каналы, структурированное наблюдение, области видимости DI-контекстов, наблюдатели сигналов, наблюдаемость и математика с поддержкой среды выполнения |
 | `4` | `language-services` | Нет | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` | Метапрограммирование времени компиляции, манифесты и подпись пакетов, мосты к ядру доказательств, API верификации, встроенный скриптинг и диагностика |
 | `5` | `domain` | Нет | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.frameworks`, `math.foundations`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` | Полноценные прикладные подсистемы: клиенты SQLite/Postgres/MySQL, сеть HTTP/TLS/QUIC, безопасность X.509/политик, TUI, DSL для CLI и оболочки, адаптеры |
 | `5.5` | `integration-client` | Нет | `security.spiffe.workload_api`, `security.x509.crl_client`, `security.x509.ocsp_client`, `security.x509.verifier`, `security.sigstore`, `security.tuf`, `security.oidc`, `security.transparency_log`, `security.secrets`, `mesh.xds.client`, `mesh.k8s` | Клиенты сетевой интеграции, расположенные строго выше `net` (кольцо `5`) |
@@ -148,8 +148,8 @@ python3 scripts/ci/check_core_rings.py --census
 
 Кольцо файла определяется по **длиннейшему объявленному префиксу** в `core/rings.toml`. Это позволяет одному пользовательскому каталогу аккуратно охватывать несколько колец:
 
-- **Понижающие переопределения**: `collections.list`, `collections.map`, `collections.set` и `text.text` опускаются в кольцо `0`, тогда как специализированные контейнеры (`deque`, `btree`, `bloom`), регулярные выражения и форматирование остаются в кольце `2`; `sync.atomic` и `net.addr` опускаются в кольцо `1`, тогда как мьютексы остаются в кольце `2`, а разрешение DNS (`net.resolve`) — в кольце `5`.
-- **Повышающие переопределения**: `base.serde` поднимается в кольцо `0.5` (протоколы сериализации, не используемые кольцом `0`), `base.env` поднимается в кольцо `1` (запросы к окружению ОС), а алгоритмы значений (`base.semver`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) поднимаются в кольцо `2`.
+- **Понижающие переопределения**: `collections.{list,map,set,slice}` и `text.{text,char,binary64}` опускаются в кольцо `0`, тогда как специализированные контейнеры (`deque`, `btree`, `bloom`), регулярные выражения и форматирование остаются в кольце `2`; `sync.atomic` и `net.addr` опускаются в кольцо `1`, тогда как мьютексы остаются в кольце `2`, а разрешение DNS (`net.resolve`) — в кольце `5`; `net.url` опускается в кольцо `2`.
+- **Повышающие переопределения**: `base.serde` поднимается в кольцо `0.5` (протоколы сериализации, не используемые кольцом `0`), `base.env` поднимается в кольцо `1` (запросы к окружению ОС), `simd.bytes`, `sys.interrupt` и алгоритмы значений (`base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) поднимаются в кольцо `2`, а `sys.signal` поднимается в кольцо `3` наряду с `signal`.
 
 Поскольку разрешение по префиксу видит зонтичные модули на их собственном кольце, файлы кольца `0` обязаны импортировать определяющие подмодули (`mount core.collections.list.List;`), а не зонтичный модуль кольца `2` (`mount core.collections.List;`), который внёс бы восходящую зависимость.
 

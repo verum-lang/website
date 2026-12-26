@@ -4,7 +4,7 @@ title: Внутреннее устройство CBGR
 description: "Документация Verum: внутреннее устройство CBGR."
 locale: "ru"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/ru/docs/architecture/cbgr-internals"
 ---
 
@@ -197,7 +197,7 @@ unsafe fn validate_thin_ref<T>(r: ThinRef<T>) -> &unsafe T {
    паникой при переполнении `UInt16` на значении `0xFFFF` вместо молчаливого
    переполнения с возникновением ABA-алиасинга).
 2. Поле `generation` сбрасывается обратно к `GEN_INITIAL` через CAS.
-3. Уведомляется глобальный менеджер эпох (`core/mem/epoch.vr::notify_generation_wraparound`).
+3. Уведомляется глобальный менеджер эпох (`core.mem.epoch.notify_generation_wraparound` в `core/mem/epoch.vr`).
 
 Любая устаревшая ссылка, хранящая предыдущую эпоху, не пройдёт проверку при
 следующем разыменовании, даже если 32-битный счётчик поколений снова достигнет

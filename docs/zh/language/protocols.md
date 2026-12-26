@@ -4,7 +4,7 @@ title: 协议
 description: "Verum 文档：协议。"
 locale: "zh"
 canonicalId: "language/protocols"
-canonicalSha256: "acbf5010e255412e"
+canonicalSha256: "86b2e5709d15b59d"
 slug: "/zh/docs/language/protocols"
 ---
 
@@ -271,7 +271,7 @@ implement<T: Sensor> Readable for Sample<T> {
 type Iterator is protocol {
     type Item;
     fn fold<U>(self, init: U, f: fn(U, Self.Item) -> U) -> U;
-}
+};
 ```
 
 `Self.Item` 来自迭代器实现。每次调用选择 `U`。签名检查会保留两个

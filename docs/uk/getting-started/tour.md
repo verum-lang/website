@@ -1,10 +1,10 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: Огляд мови
 description: Десятихвилинний огляд Verum — типи, протоколи, уточнення, посилання, контексти, конкурентність, верифікація та метапрограмування.
 locale: "uk"
 canonicalId: "getting-started/tour"
-canonicalSha256: "727f1ccede4af4bc"
+canonicalSha256: "7f8e5bc9dda4ef84"
 slug: "/uk/docs/getting-started/tour"
 ---
 
@@ -76,7 +76,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 }
 ```
 
-Предикати-уточнення є частиною типу. Вони перевіряються на межах, де значення переходять від необмежених до уточнених, і стираються під час виконання, якщо доведення успішне. Маршрутизатор можливостей SMT (`verum_smt.BackendSwitcher`) вибирає бекенд — окремий адаптер або портфоліо — залежно від поєднання теорій у предикаті.
+Предикати-уточнення є частиною типу. Вони перевіряються на межах, де значення переходять від необмежених до уточнених, і стираються під час виконання, якщо доведення успішне. Маршрутизатор можливостей SMT (`verum_smt::SmtBackendSwitcher`) вибирає бекенд — окремий адаптер або портфоліо — залежно від поєднання теорій у предикаті.
 
 ## 5. Трирівневі посилання {#5-three-tier-references}
 
@@ -160,7 +160,7 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
 
 - `where ensures ...` — це післяумова.
 - `invariant` та `decreases` дають змогу автоматично довести коректність і завершуваність циклу.
-- `@verify(formal)` запитує верифікацію на рівні SMT. Verum надає **13 стратегій верифікації** уздовж монотонної шкали — `runtime`, `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`, `reliable`, `certified`, `coherent_static`, `coherent_runtime`, `coherent` і `synthesize` — а також відстежуваний аудитом аварійний вихід `assume` (`verum audit --assumptions`). Див. [Поступова верифікація](/uk/docs/verification/gradual-verification).
+- `@verify(formal)` запитує верифікацію на рівні SMT. Verum надає **13 стратегій верифікації** уздовж монотонної шкали — `runtime`, `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`, `reliable`, `certified`, `coherent_static`, `coherent_runtime`, `coherent` і `synthesize` — а також відстежуваний аудитом аварійний вихід `assume` (переглядайте реєстри доведень та аксіом за допомогою `verum audit --proof-honesty`, а зовнішніх постулатів — за допомогою `verum audit --framework-axioms`). Див. [Поступова верифікація](/uk/docs/verification/gradual-verification).
 
 ## 9. Залежні типи та теореми {#9-dependent-types-and-theorems}
 

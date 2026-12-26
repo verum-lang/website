@@ -5,7 +5,7 @@ description: "La primitive Tier : où le code d'un cog s'exécute (Interp, Aot, 
 slug: "/fr/docs/architecture-types/primitives/tier"
 locale: "fr"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "b3ecf7ebb457b5ef"
+canonicalSha256: "4bb5518d00d76ae0"
 ---
 
 # Tier — placement d'exécution {#tier-execution-placement}
@@ -42,7 +42,7 @@ compositions de niveaux incompatibles et les appels inter-niveaux déclenchent
 :::note{title="Alignement inter-côtés"}
 La variante limitée à la vérification s'écrit `Tier.Check` aussi bien dans
 `core.architecture.types.Tier` que dans `verum_kernel::arch::Tier::Check`,
-et est analysée par `arch_parse::parse_tier`. Tout nom de variante non reconnu
+et est analysée par `verum_kernel::arch_parse::parse_tier`. Tout nom de variante non reconnu
 fait échouer l'analyse avec `ArchParseError.UnknownVariant`. Voir le
 [test d'alignement inter-côtés](../cross-side-pin.md) pour la discipline
 d'alignement.
@@ -145,7 +145,7 @@ Un cog qui cible légitimement plusieurs niveaux — par exemple une bibliothèq
 mathématique utilisée à la fois au Niveau 0 (pour l'évaluation en REPL) et au
 Niveau 1 (en production) — déclare `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 
-Selon `tier_compatible_with` (et `Tier::compatible_with` côté noyau), un cog
+Selon `tier_compatible_with` (et `verum_kernel::arch::Tier::compatible_with` côté noyau), un cog
 `MultiTier` se compose directement avec tout cog dont le niveau figure dans sa
 liste autorisée sans déclencher `AP-004`. Lorsque deux formes `MultiTier` se
 composent sous `A ⊗ B`, leurs listes de niveaux autorisés s'intersectent.
@@ -197,7 +197,7 @@ et produit une valeur `verum_kernel::arch::BridgeTier`.
 `@bridge_tier(...)` est analysé et validé en tant que métadonnée architecturale,
 mais le compilateur ne synthétise pas automatiquement de passerelle de
 transition AOT-vers-interpréteur à l'exécution au site d'appel, et
-`check_tier_mixing` vérifie `Tier::compatible_with` sur les formes de modules
+`check_tier_mixing` vérifie `verum_kernel::arch::Tier::compatible_with` sur les formes de modules
 déclarées et les `callee_tiers` résolus des pairs. Pour du code partagé entre
 l'interpréteur et les compilations natives, privilégiez
 `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
@@ -252,8 +252,9 @@ vérification de types à elle seule ne prouve pas que la sortie liée le respec
 
 ## 11. Références croisées {#11-cross-references}
 
-- [Primitive Stratum](./stratum.md) — la strate d'admissibilité logique qui
-  intervient dans `AP-006 RegisterMixing`.
+- [Primitive Stratum](./stratum.md) — la strate d'admissibilité logique
+  appliquée par `AP-011 AbsoluteBoundaryAttempt` (et
+  `CorpusInvariant.NoLAbsClaim`).
 - [Primitive Lifecycle](./lifecycle.md) — la taxonomie CVE à 7 symboles qui
   interagit avec `Tier`.
 - [Primitive Foundation](./foundation.md) — le profil métathéorique orthogonal

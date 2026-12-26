@@ -4,7 +4,7 @@ title: 工程原则
 description: 塑造 Verum 每一项决策的工程原则——按需付费、语义诚实、三轴闭合、无隐藏运行时，以及让同一份源码横跨微控制器固件到已验证定理语料库的十大法则。
 locale: "zh"
 canonicalId: "foundations/principles"
-canonicalSha256: "926a5db62f70a94f"
+canonicalSha256: "450770dbc6c9bdd2"
 slug: "/zh/docs/foundations/principles"
 ---
 
@@ -85,7 +85,7 @@ Verum 的贡献在于将这套纪律*机械化*：编译器计算每件产物的
 
 **后果：** 同一项目内可同时自然容纳微控制器引导程序（无形式验证）、网络解析器（精化类型）、密码学原语（对常量时间属性标注 `@verify(formal)`）、支付账本（对复式记账不变量标注 `@verify(certified)`）以及研究型定理语料库（全模块 `@verify(proof)`）。**参见[验证 → 渐进式验证](/zh/docs/verification/gradual-verification)。**
 
-## 5. 无隐藏状态，无隐藏效应 {#5-no-hidden-state-no-hidden-effects}
+## 5. 无隐藏状态，无隐藏依赖 {#5-no-hidden-state-no-hidden-dependencies}
 
 每一项依赖都必须**显式声明**。需要 `Database` 的函数声明 `using [Database]`，需要 `Logger` 的声明 `using [Logger]`，需要当前时间的声明 `using [Clock]`。调用方通过 `provide` 语句（如 `provide Database = prod;` 或 `provide Logger = sink in { ... }`）提供对应实现；不存在任何隐式注入。
 
@@ -126,7 +126,7 @@ Verum 的正确性依据*不是*“自动验证器通过了，请相信我们”
 
 **反模式：** 庞大到无法通读的可信基、口头宣称却不列举的“信任 LLVM”边界、藏身于标准库 prelude 中不可见的公理引用。Verum 逐一拒绝——信任边界必须是可审计、可枚举的。
 
-**后果：** 新增框架公理会作为关键决策记录在审计编年史中；移除引用公理意味着可度量的可信基缩减；将带待补凭证的临时规则升级为框架已解除规则则是明确可归因的改进。**参见[验证 → 可信内核](/zh/docs/verification/trusted-kernel)。**
+**后果：** 新增框架公理会作为关键决策记录在审计编年史中；移除引用公理意味着可度量的可信基缩减；将带待补凭证的临时规则升级为框架已解除规则则是明确可归因的改进。**参见[架构 → 可信内核](/zh/docs/architecture/trusted-kernel)。**
 
 ## 8. 单一源码，无方言分裂 {#8-single-source-no-fork-between-dialects}
 
@@ -155,7 +155,7 @@ Verum 做出的每一项声明都是**可机械观测**的。审计门禁输出�
 上述原则构成约束，而其另一面——Verum 所*接纳*的能力——遵循“在物有所值之处释放表达力”的准则：
 
 - **精化类型**原生内建于类型系统，而非外挂层。`Int { self > 0 }` 是常规类型，可参与常规类型推导；验证引擎在调用点解除谓词，运行时完全不感知精化存在。
-- **依赖类型**，包含 Σ、Π、恒等类型与立方路径。长度作为类型级整数的定长数组 `[T; n]`（或 `List<T, n>`）可与常规泛型调用自然组合；两个值之间的路径 `Path<A>(a, b)` 即其相等性的一等证明。
+- **依赖类型**，包含 Σ、Π、恒等类型与立方路径。长度作为类型级整数的定长数组 `[T; n]`（或依值对 `type SizedVec is n: Int, data: [Int; n];`）可与常规泛型调用自然组合；两个值之间的路径 `Path<A>(a, b)` 即其相等性的一等证明。
 - **线性与仿射类型**，用于必须恰好使用一次或至多使用一次的资源。绑定属性 `@quantity(0)`、`@quantity(1)` 与 `@quantity(omega)` 配合 `affine` 类型声明选择子结构用量，无需脱离常规类型检查体系。
 - **高阶秩多态**（`fn<R>(...)`），用于转换器抽象与 CPS 变换代码。
 - **行多态**，用于结构类型记录及分布式系统中的开放消息类型。

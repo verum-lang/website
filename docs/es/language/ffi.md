@@ -4,7 +4,7 @@ title: FFI
 description: "Documentación de Verum: FFI."
 locale: "es"
 canonicalId: "language/ffi"
-canonicalSha256: "b1fe1ed7bf1c3859"
+canonicalSha256: "63a4b4137cae349a"
 slug: "/es/docs/language/ffi"
 ---
 
@@ -77,8 +77,8 @@ llamada.
 fn win_api_call(x: Int) -> Int;
 ```
 
-Convenciones de llamada: `C`, `stdcall`, `fastcall`, `aapcs`, `swiftcall`
-y `naked` (para interoperabilidad con ensamblador).
+Convenciones de llamada: `C`, `stdcall`, `fastcall`, `sysv64`, `system`,
+`interrupt` y `naked` (para interoperabilidad con ensamblador).
 
 ## Exponer Verum a C {#exposing-verum-to-c}
 
@@ -113,7 +113,7 @@ ffi MyLib {
     memory_effects = Writes(out);
     thread_safe   = true;
     errors_via    = ReturnCode(result < 0);
-    @ownership(transfer_to = "caller", borrow = [input])
+    @ownership(transfer_to = "caller")
 }
 ```
 
@@ -141,9 +141,8 @@ Componentes del contrato:
     igual a `expr`, se ha señalado un error. El sufijo opcional `with Errno`
     indica que `errno` contiene el código de error:
     `ReturnValue(null) with Errno`.
-  - `Exception` — excepción de C++ (para `extern "C++"`).
-- **`@ownership(...)`** — quién posee las asignaciones, qué se toma prestado
-  y qué se transfiere. Modos:
+  - `Exception` — frontera de desenrollado/excepción externa en la gramática del protocolo de errores FFI (`extern "C++"` en sí no está soportado; envuelva las bibliotecas de C++ en una capa intermedia `extern "C"`).
+- **`@ownership(...)`** — declara un único modo de propiedad para la frontera:
   - `transfer_to = "caller"` — la llamada devuelve un recurso en propiedad;
     quien llama debe liberarlo.
   - `transfer_from = "caller"` — la llamada toma la propiedad de un argumento;
@@ -220,7 +219,7 @@ lugar de fabricar silenciosamente campos del tamaño de un puntero:
   pueden pasarse ni devolverse por valor en firmas de funciones externas. Pase
   en su lugar un puntero o una referencia: `&[T; N]`, `&mut [T; N]`,
   `&unsafe [T; N]`, `*const [T; N]` y `*mut [T; N]` siguen siendo parámetros de
-  puntero válidos (`CType::Ptr`).
+  puntero válidos.
 
 En objetivos ARM y x86 de 64 bits, un llamador AOT puede prestar un registro
 `@repr(C)` plano construido localmente, compuesto por campos booleanos y enteros,
@@ -299,12 +298,19 @@ agregados pasados por valor requieren una interfaz diferente.
 `verum.toml`:
 
 ```toml
-[dependencies]
-openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+[linker]
+library_paths = ["/usr/local/lib"]
+libraries = ["ssl", "crypto"]
+extra_flags = ["-Wl,--as-needed"]
 
-[build]
-link-search = ["/usr/local/lib"]
-c-flags = ["-DOPENSSL_VERSION=3"]
+[linker.linux]
+libraries = ["ssl", "crypto"]
+
+[linker.macos]
+extra_flags = ["-framework", "Security"]
+
+[linker.windows]
+libraries = ["kernel32", "user32"]
 ```
 
 O utilice un script de compilación para configuraciones complejas. Véase
@@ -343,7 +349,7 @@ ffi Sodium {
     memory_effects = Writes(ciphertext);
     thread_safe   = true;
     errors_via    = ReturnCode(result != 0);
-    @ownership(borrow = [message, nonce, key, ciphertext])
+    @ownership(borrow)
 }
 
 const KEY_BYTES:    Int = 32;
@@ -353,23 +359,23 @@ const MAC_BYTES:    Int = 16;
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce = [0u8; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
     unsafe {
-        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+        Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
     out.resize(message.len() + MAC_BYTES, 0);
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
             out.as_mut_ptr(), message.as_ptr(), message.len(),
-            nonce.as_ptr(), key.as_ptr(),
+            (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
     let mut framed = List.from(nonce);
-    framed.extend(out);
+    framed.extend(out.into_iter());
     framed
 }
 ```

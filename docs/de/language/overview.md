@@ -4,7 +4,7 @@ title: Sprachübersicht
 description: Die Übersicht über die Sprachoberfläche von Verum — lexikalische Struktur, Typen, Speicher, Kontexte, Berechnungseigenschaften, Metaprogrammierung und Beweise.
 locale: "de"
 canonicalId: "language/overview"
-canonicalSha256: "4839127f4213048c"
+canonicalSha256: "ff0a61da47101f6e"
 slug: "/de/docs/language/overview"
 ---
 
@@ -101,8 +101,9 @@ Laufzeit bereitgestellt werden müssen*, während Berechnungseigenschaften besch
 - **[Row-Polymorphie](/de/docs/language/row-polymorphism)** — offene Record-Typen
   `{ x: Int | r }` und aktuelle Implementierungsgrenzen.
 - **[Tensortypen](/de/docs/language/tensor-types)** — formtypisierte
-  mehrdimensionale Arrays (`Tensor<Float32, [3, H, W]>`) mit Shape-Prüfung zur
-  Kompilierzeit und null Laufzeit-Overhead für Shapes.
+  CPU-Tensoren (`tensor<3, 224, 224> Float32`) mit Shape- und
+  Broadcast-Prüfung zur Kompilierzeit sowie dynamisch zur Laufzeit geformte
+  `Tensor<Float32>` in `core.math.tensor`.
 - **[Protokolle](/de/docs/language/protocols)** — die Schnittstellen von Verum:
   Methoden, assoziierte Typen, GATs, Spezialisierung und negative Bounds.
 - **[Generics](/de/docs/language/generics)** — Typparameter, Bounds,

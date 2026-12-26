@@ -4,7 +4,7 @@ title: メンタルモデルとロゼッタストーン
 description: Rust、TypeScript、Go、または C++ からの移行ガイド — 並置構文マップと Verum における 5 つの主要なパラダイムシフト。
 locale: "ja"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "ffde9beaa30b949c"
+canonicalSha256: "9df0ae1e14a7789d"
 slug: "/ja/docs/getting-started/mental-model"
 ---
 
@@ -62,7 +62,7 @@ Verum のメモリ安全性は、すべてのシグネチャにライフタイ�
 |---|---|---|---|
 | Tier 0（デフォルト） | `&T`, `&mut T` | `< 15 ns` | 参照外し時に世代チェックを実施。ライフタイム注釈は不要。 |
 | Tier 1 | `&checked T` | `0 ns` | エスケープ解析により、参照先が参照よりも長寿命であることを静的に証明。 |
-| Tier 2 | `&unsafe T` | `0 ns` | `unsafe` コード内（`systems` / `research` プロファイル）で手動の安全性証明が必要。 |
+| Tier 2 | `&unsafe T` | `0 ns` | `unsafe` コード内（`systems` プロファイル）で手動の安全性証明が必要。 |
 
 最初は通常の `&T` で記述してください。プロファイリングでホットな内側ループが見つかったら、ライフタイムパラメータを中心にデータ構造を書き直すことなく、証明済みの参照を `&checked T` へ昇格させ、`&unsafe T` は低レベルな FFI やアロケータ境界のために温存します。
 

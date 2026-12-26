@@ -4,7 +4,7 @@ title: Aktive Muster
 description: "Benutzerdefinierte Muster im F#-Stil — total, partiell und parametrisiert."
 locale: "de"
 canonicalId: "language/active-patterns"
-canonicalSha256: "338e160592facad1"
+canonicalSha256: "272b4e3851b09d28"
 slug: "/de/docs/language/active-patterns"
 ---
 
@@ -109,7 +109,7 @@ Die **erste** geklammerte Gruppe enthält die Musterparameter; die **zweite** is
 Ein Muster, das `Maybe<T>` zurückgibt, ist **partiell**: Bei einem Treffer liefert es ein `T`, das der Match-Zweig binden kann:
 
 ```verum
-pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int();
+pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int().ok();
 
 match input {
     ParseInt()(n) => print(f"parsed {n}"),
@@ -122,13 +122,18 @@ Die zweiten Klammern `(n)` enthalten ein **Bindungsmuster** — ein gewöhnliche
 Parametrisierte partielle Muster funktionieren genauso:
 
 ```verum
+mount core.text.regex.Regex;
+
 pattern RegexMatch(re: Text)(s: &Text) -> Maybe<List<Text>> =
-    Regex.new(re).captures(s).map(|caps| caps.groups());
+    match Regex.new(re) {
+        Result.Ok(compiled) => compiled.captures(s.clone()),
+        Result.Err(_) => Maybe.None,
+    };
 
 fn describe(email: &Text) {
     match email {
         RegexMatch("^([^@]+)@([^@]+)$")(groups) =>
-            print(f"user = {groups[0]}, domain = {groups[1]}"),
+            print(f"user = {groups[1]}, domain = {groups[2]}"),
         _ => print("invalid email"),
     }
 }
@@ -139,7 +144,7 @@ Oder die schlanke Form ohne Parameter:
 ```verum
 pattern HeadTail<T>(xs: &List<T>) -> Maybe<(T, List<T>)> =
     if xs.is_empty() { Maybe.None }
-    else { Maybe.Some((xs[0], xs.slice_from(1))) };
+    else { Maybe.Some((xs[0], xs.slice(1, xs.len()))) };
 
 match items {
     HeadTail()((h, t)) => process(h, t),
@@ -155,7 +160,7 @@ Aktive Muster können **überall dort stehen, wo ein Muster zulässig ist** — 
 let [Positive() & Even() & first, ..] = numbers
     else { fallback() };
 
-for (InRange(0, 255)(byte), offset) in stream.enumerate() {
+for (InRange(0, 255)() & byte, offset) in stream.enumerate() {
     write_at(offset, byte);
 }
 
@@ -188,17 +193,14 @@ Bevorzugen Sie aktive Muster, wenn die Bedingung wiederverwendbar ist oder an me
 
 ## Sichtbarkeit {#visibility}
 
-Ein `public pattern` wird wie jedes andere Element exportiert. Private Muster sind modul-lokal. Muster können in `implement`-Blöcken definiert werden und erben die generischen Parameter des Implementierers.
+Ein `public pattern` wird wie jedes andere Top-Level-Element exportiert. Private Muster sind modul-lokal. Aktive Muster sind stets Top-Level-Deklarationen — `implement`-Blöcke lassen Funktionen, assoziierte Typen, Konstanten und Beweisklauseln zu, jedoch keine `pattern`-Elemente —, sodass ein einem generischen Typ zugeordnetes Muster seine eigenen Typparameter deklariert:
 
 ```verum
-// Ein Muster ist ein Top-Level-Element: `impl_item` in der Grammatik lässt
-// `fn`, einen Typalias, ein `const` und eine Proof-Klausel zu — nicht `pattern` —, daher
-// trägt ein einem Typ zugeordnetes Muster seinen Typparameter selbst.
 public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
-    forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1];
 
 match numbers {
-    List.Sorted() => "already sorted",
+    Sorted() => "already sorted",
     _ => "needs sort",
 }
 ```
@@ -235,13 +237,13 @@ Der `unreachable()`-Rumpf wird wegoptimiert, wenn der Solver innerhalb einer `@v
 
 ## Spickzettel für Deklarationen {#declaration-cheatsheet}
 
-| Form                                 | Deklaration                                               | Verwendung an der Match-Stelle |
-|--------------------------------------|-----------------------------------------------------------|--------------------------------|
-| Total, ohne Parameter                | `pattern Even(n) -> Bool = n%2==0;`                       | `Even()`                       |
-| Total, mit Parametern                | `pattern InRange(lo, hi)(n) -> Bool = lo<=n<=hi;`          | `InRange(0, 100)()`            |
-| Partiell, ohne Parameter             | `pattern Parse(s) -> Maybe<Int> = s.parse_int();`          | `Parse()(n)`                   |
-| Partiell, mit Parametern             | `pattern Match(re)(s) -> Maybe<Text> = re.find(s);`        | `Match(rx#"...")(g)`           |
-| Generisch partiell                   | `pattern First<T>(xs) -> Maybe<T> = xs.first();`           | `First()(h)`                   |
+| Form                                 | Deklaration                                                               | Verwendung an der Match-Stelle |
+|--------------------------------------|---------------------------------------------------------------------------|--------------------------------|
+| Total, ohne Parameter                | `pattern Even(n: Int) -> Bool = n % 2 == 0;`                              | `Even()`                       |
+| Total, mit Parametern                | `pattern InRange(lo: Int, hi: Int)(n: Int) -> Bool = lo <= n && n <= hi;` | `InRange(0, 100)()`            |
+| Partiell, ohne Parameter             | `pattern Parse(s: &Text) -> Maybe<Int> = s.parse_int().ok();`             | `Parse()(n)`                   |
+| Partiell, mit Parametern             | `pattern Match(re: Regex)(s: &Text) -> Maybe<Text> = re.find(s.clone());` | `Match(rx#"...")(g)`           |
+| Generisch partiell                   | `pattern First<T>(xs: &List<T>) -> Maybe<T> = xs.first();`                | `First()(h)`                   |
 
 ## Grammatik {#grammar}
 

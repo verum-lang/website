@@ -4,7 +4,7 @@ title: "Metaprogrammierung"
 description: "Das Verum-Metaprogrammierungssystem — eine einzige Sprache für Kompilier- und Laufzeit, die Attribute, Derives, Makros, Quotes, Literal-Handler und Kompilierzeit-Reflektion vereint."
 locale: "de"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/de/docs/language/meta/overview"
 ---
 
@@ -175,9 +175,16 @@ opake AST-Handles (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`,
 ### Literal-Handler {#literal-handlers}
 
 Getaggte Literale (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`, `sh#"..."`)
-werden zur Kompilierzeit über die `LiteralRegistry` des Compilers geparst und
-validiert. Benutzerdefinierte Handler werden mit `@tagged_literal("tag")` und
+weisen in `verum_types` nominale Domänentypen zu und arbeiten mit
+Compilezeit-Parsern in `LiteralRegistry` zusammen (aufgerufen während
+`MacroExpansionPhase` in `verum_compiler::api::compile_with_config`). In der
+standardmäßigen CLI-`CompilationPipeline` (`verum check`, `verum run`,
+`verum build`) wird die Inhaltsvalidierung von `LiteralRegistry` nicht
+ausgeführt — `json#` und `sh#` erhalten einfache strukturelle Prüfungen zur
+Parse-Zeit und `sh#` wird direkt zu `ShellCommand.new(...)` abgesenkt.
+Benutzerdefinierte Handler werden mit `@tagged_literal("tag")` und
 `@interpolation_handler("name")` deklariert. Siehe
+[Getaggte Literale](/de/docs/language/tagged-literals) und
 [Literal-Handler](./literal-handlers).
 
 ### Die vier Makroarten {#the-four-macro-kinds}
@@ -257,7 +264,7 @@ Siehe [Kompilierungsmodell → Sandbox](./compilation-model#the-meta-sandbox).
 | `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord` oder `Default` hinzufügen | `@derive(...)` |
 | Einen benutzerdefinierten Derive-Handler definieren | `@derive_macro("Name")` an einer `meta fn` |
 | Kompilierzeitauswertung in eine Konstante inlinen | `@const(expr)` oder eine `meta fn` |
-| Ein typisiertes SQL-, Regex-, JSON-, URI- oder Shell-Literal validieren | Integriertes getaggtes Literal (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| Ein domänentypisiertes SQL-, Regex-, JSON-, URI- oder Shell-Literal schreiben | Integriertes getaggtes Literal (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
 | Ein domänenspezifisches getaggtes Literal hinzufügen | `@tagged_literal("tag")` an einer `meta fn` |
 | Interpolierte Werte automatisch maskieren | `@interpolation_handler("name")` an einer `meta fn` |
 | Syntax per Musterabgleich in einfachere Syntax überführen | Deklaratives `meta name(params) { pattern => expr }` |

@@ -4,7 +4,7 @@ title: Compréhensions
 description: Compréhensions de listes, flux, tables associatives, ensembles et générateurs avec une syntaxe de clauses unifiée.
 locale: "fr"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/fr/docs/language/comprehensions"
 ---
 
@@ -155,9 +155,10 @@ fn main() {
 La plus paresseuse des formes de conteneur — aucune matérialisation, aucune mécanique de
 flux, juste le protocole itérateur. Une expression `gen{…}` s’évalue
 en un `Generator<T>` ; une fonction peut le renvoyer sous ce nom
-concret ou le masquer derrière un type existentiel `some I: Iterator<Item = T>` —
-Verum n’a pas de sucre syntaxique `impl Trait` en position de retour, `some` est le
-vrai mot-clé (voir
+concret ou le masquer derrière la syntaxe canonique de type de retour
+existentiel `some I: Iterator<Item = T>` (la grammaire accepte également
+`implement Protocol` et `impl Protocol` pour les types de protocoles statiques,
+tandis que `some` est la forme existentielle idiomatique ; voir
 [Génériques → Types existentiels](/fr/docs/language/generics#existential-types)).
 
 ```verum
@@ -179,7 +180,7 @@ Bien que `core.async.generator.Generator<T>` implémente `Iterator`, le type
 générique `Generator<T>` inféré pour une expression `gen{...}` ne raccorde pas
 encore la résolution des méthodes de `Iterator` dans le vérificateur de types :
 appeler `.collect()` ou `.next()` produit `error<E400>` et l’itérer avec `for`
-produit `error<E405>`. Pour des itérateurs paresseux exécutables aujourd’hui,
+produit `error<E405>`. Pour des itérateurs paresseux exécutables,
 utilisez les constructeurs de `core.async.generator` (`Generator.from_fn`,
 `generator_from_fn`, `generator_unfold`, `generator_range`, `generator_repeat`,
 `generator_successors`) ou définissez une fonction génératrice (`fn*`).
@@ -258,7 +259,7 @@ let inc    = stream[0..=100];            // [0, 100] paresseux
 Les littéraux de flux sont acceptés par l’analyseur (`stream_literal_expr`) et
 disposent d’un abaissement VBC, mais l’inférence de types autonome sur les
 littéraux de flux exige actuellement un contexte de type supplémentaire. Pour
-des flux exécutables aujourd’hui, utilisez les constructeurs de
+des flux exécutables, utilisez les constructeurs de
 `core.async.stream` (`iter`, `stream_once`, `stream_empty`, `stream_repeat`,
 `stream_repeat_n`, `stream_from_fn`, `stream_unfold`, `interval` ; voir
 [`stdlib/async`](/fr/docs/stdlib/async)).

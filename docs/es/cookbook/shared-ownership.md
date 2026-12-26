@@ -1,9 +1,9 @@
 ---
-title: "`Shared<T>` y ruptura de ciclos con `Weak<T>`"
+title: "Shared<T> y ruptura de ciclos con Weak<T>"
 description: "Montículo multipropietario, conteo de referencias y ruptura de ciclos sin fugas."
 locale: "es"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "0cc5b63b9288910b"
+canonicalSha256: "c52b1488619dd0c7"
 slug: "/es/docs/cookbook/shared-ownership"
 ---
 

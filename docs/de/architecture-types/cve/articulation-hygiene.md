@@ -5,7 +5,7 @@ description: "Die Disziplin, die das CVE-Framework vor antiphilosophischen Falle
 slug: "/de/docs/architecture-types/cve/articulation-hygiene"
 locale: "de"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE — Artikulationshygiene (L6) {#cve-articulation-hygiene-l6}
@@ -338,7 +338,7 @@ $$
 $$
 
 Der Verum-seitige `FixpointClass`
-(`core/architecture/types.vr::FixpointClass`, gespiegelt durch
+(`core.architecture.types.FixpointClass`, gespiegelt durch
 `verum_kernel::arch::FixpointClass`) bewohnt diesen universellen
 Klassifikator direkt: Er ist der Record-Typ
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$,
@@ -382,7 +382,8 @@ $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$ festlegen:
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | wie zitiert |
 
 Ein Zeuge wird ergonomisch durch Aufruf von `fixpoint_class_banach()`
-konstruiert (entsprechend `FixpointClass::banach()` auf der Kernel-Seite),
+konstruiert (entsprechend
+`verum_kernel::arch::FixpointClass::banach()` auf der Kernel-Seite),
 während Kategorie und Endomorphismenklasse als erstklassige abfragbare
 Felder exponiert bleiben, statt in einem flachen Tag verborgen zu sein.
 
@@ -403,7 +404,7 @@ Variantenkomponente der Enums wird durch
 `crates/verum_kernel/tests/k_arch_v_alignment.rs` pin-getestet.
 
 **`SelfReferenceWitness`**
-(`core/architecture/types.vr::SelfReferenceWitness`) verpackt das
+(`core.architecture.types.SelfReferenceWitness`) verpackt das
 Paar aus Operator + Fixpunkt zuzüglich der zitierten Fixpunktklasse:
 
 ```verum
@@ -416,7 +417,7 @@ public type SelfReferenceWitness is {
 
 Der Zeuge liegt in `ShapeDeclarations.self_reference:
 Maybe<SelfReferenceWitness>`
-(`core/architecture/types.vr::ShapeDeclarations`) neben
+(`core.architecture.types.ShapeDeclarations`) neben
 `purpose`, `substrate`, `anchoring` und `e_sense`. Das Prädikat
 `check_self_reference_without_operator` von `AP-040` in
 `crates/verum_kernel/src/arch_anti_pattern.rs` erzwingt, dass

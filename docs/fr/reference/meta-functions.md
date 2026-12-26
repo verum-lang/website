@@ -4,7 +4,7 @@ title: Méta-fonctions
 description: Registre complet des fonctions de compilation préfixées par @ et des primitives du compilateur en position d’expression.
 locale: "fr"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "56ea6db9093a4dc1"
+canonicalSha256: "6b0aa8b669945964"
 slug: "/fr/docs/reference/meta-functions"
 ---
 
@@ -127,7 +127,7 @@ cubique avec des opérandes `Interval` vérifiés :
 
 ### `Glue` sur la face vide {#empty-face-glue}
 
-`@builtin_glue_empty(@builtin_i0, family, evidence, base)` construit une valeur de type `Glue<A>(@builtin_i0, family, evidence)`. Passez directement la primitive `@builtin_i0`. Une variable nommée `i0` ne prouve pas que la face est vide. Le compilateur vérifie `family: pure fn(I) -> Type`, `evidence: fn(i: I) -> Equiv<family(i), A>` et `base: A`. La face vide n’a aucune paroi, donc aucune application de l’équivalence n’est évaluée.
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` construit une valeur de type `Glue<A>(@builtin_i0, family, evidence)`. Passez directement la primitive `@builtin_i0`. Une variable nommée `i0` ne prouve pas que la face est vide. Le compilateur vérifie `family: pure fn(Interval) -> Type`, `evidence: fn(i: Interval) -> Equiv<family(i), A>` (où `core.math.hott.I` est l’alias de la bibliothèque standard pour `Interval`), et `base: A`. La face vide n’a aucune paroi, donc aucune application de l’équivalence n’est évaluée.
 
 Plusieurs projections peuvent restituer la même valeur de base. C’est pourquoi `@builtin_glue_empty` refuse une base affine ou un emprunt exclusif avec l’erreur `E405`.
 
@@ -457,7 +457,7 @@ positionnel** entre parenthèses (`@type_name(T)`, `@fields_of(T)`,
   propriétés de type `T.size`, `T.alignment` et `T.id`.
 
 ```verum
-// Forme de réflexion prévue dans une meta fn (utilisez aujourd’hui les méthodes de TypeInfo) :
+// Forme de réflexion prévue dans une meta fn (utilisant les méthodes de TypeInfo) :
 meta fn describe<T>() using [TypeInfo] {
     for field in TypeInfo.fields_of<T>() {
         print(f"  {field.name}: {field.type_name}");
@@ -510,9 +510,10 @@ répertoires d’actifs configurés :
 ### Fonctions intégrées d’estampillage de version (`ProjectInfo`) {#version-stamping-builtins-projectinfo}
 
 Le pipeline renseigne les métadonnées du projet (version de `Verum.toml`,
-révision git et horodatage de compilation) avec des valeurs de repli
-déterministes pour les compilations reproductibles (`--no-version-stamp` produit
-`""` pour la révision git et `0` pour l’heure de compilation) :
+révision git et horodatage de compilation) dans le méta-contexte. Lorsque la
+révision git ou la capture de l’horloge système est indisponible (ou non
+renseignée dans le méta-contexte), `project_git_revision()` se rabat sur `""`
+et `project_build_time_ms()` se rabat sur `0` :
 
 | Fonction intégrée | Signature | Repli | Statut en expr. `@` |
 |-------------------|-----------|-------|---------------------|
@@ -522,9 +523,10 @@ déterministes pour les compilations reproductibles (`--no-version-stamp` produi
 
 ## Récapitulatif complet du registre {#complete-registry-summary-all-66-rows-builtin}
 
-Chaque entrée ci-dessous correspond mot pour mot à
-`crates/verum_ast/src/meta_fn.rs::REGISTRY`. Les lignes marquées **Non
-implémentée** sont refusées avec `E0442` au moment de l’appel.
+Les 68 entrées enregistrées ci-dessous correspondent mot pour mot à
+`crates/verum_ast/src/meta_fn.rs::REGISTRY` (plus l’espace de noms ouvert
+`@builtin_*`). Les lignes marquées **Non implémentée** sont refusées avec
+`E0442` au moment de l’appel.
 
 | Méta-fonction | Arité | Genres d’arg. | Liste grammaticale | Retourne | Statut |
 |---------------|-------|---------------|--------------------|----------|--------|

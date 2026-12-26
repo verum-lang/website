@@ -5,7 +5,7 @@ description: "Як методологічні концепції ATS-V нада�
 slug: "/uk/docs/architecture-types/operationalisation"
 locale: "uk"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "43859954f568006b"
+canonicalSha256: "e55a4e7ba32d2714"
 ---
 
 # Операціоналізація — допоміжні функції над чистими даними та фіксатори коректності {#operationalisation-pure-data-helpers-and-soundness-pins}
@@ -102,7 +102,7 @@ ATS-V існує на трьох рівнях:
 |---|---|---|
 | `time_point_tag(tp)` | `TimePoint → Text` | Стабільний тег аудиту. |
 | `time_point_precedes(a, b)` | `TimePoint → TimePoint → Bool` | Хронологічний частковий порядок; `false` для непорівнянних пар. |
-| `decision_is_resolved(d)` | `Decision → Bool` | Істина тоді й лише тоді, коли `d.chosen` є `Some(_)`. |
+| `decision_is_resolved(d)` | `Decision → Bool` | Істина тоді й лише тоді, коли `d.chosen` є `Maybe.Some(_)`. |
 | `observer_tag(o)` | `Observer → Text` | Стабільний тег аудиту. |
 | `observer_full_canonical_roster()` | `() → List<Observer>` | Канонічний список із 5 спостерігачів (`EndUser` / `PeerCog` / `Stakeholder` / `Auditor` / `Adversary`). |
 | `modal_assertion_tag(m)` | `ModalAssertion → Text` | Стабільний тег аудиту. |
@@ -159,6 +159,12 @@ ATS-V існує на трьох рівнях:
 | `arch_parse_error_tag(e)` | `ArchParseError → Text` | Стабільний тег аудиту. |
 | `arch_module_canonical_fields()` | `() → List<Text>` | 13 закріплених базових імен полів `@arch_module(...)`. |
 | `arch_module_field_count_invariant()` | `() → Bool` | Фіксатор: розмір базового списку дорівнює рівно 13. |
+
+`core.architecture.parse.ArchParseError` надає 5 канонічних варіантів помилок
+Verum (`UnknownField`, `InvalidValue`, `MissingRequired`, `UnknownVariant`,
+`NotAnArchModuleAttribute`) і реалізує `Display`, `Debug`, `PartialEq` та `Eq`
+(тоді як `verum_kernel::arch_parse::ArchParseError` додає 6-й варіант лише для
+ядра — `DuplicateDeclaration` — для повторних оголошень або полів).
 
 Окрім 13 закріплених базових імен полів (`exposes`, `requires`,
 `preserves`, `consumes`, `at_tier`, `foundation`, `stratum`,
@@ -285,7 +291,7 @@ public fn agreement_status_disjoint_pin() -> Bool;        // Agree / Disagree р
   випадків.
 - `tier_compatible_with` має по суті ту саму форму з обмеженим
   внутрішнім обходом `tier_list_contains`.
-- `cve_closure_degree` підраховує дискримінанти `Some` у трипольному
+- `cve_closure_degree` підраховує дискримінанти `Maybe.Some` у трипольному
   записі.
 - `time_point_precedes` зіставляє пару — розгалужені майбутні стани
   явно непорівнянні.
@@ -436,6 +442,6 @@ ZFC-коректною; залежні коги, що цитують аксіо�
 (а не `TierCheck`). Парсер ядра `verum_kernel::arch_parse::parse_tier`
 приймає `Tier.Check` у `@arch_module(at_tier: Tier.Check)` і відхиляє
 `Tier.TierCheck` із помилкою
-`UnknownVariant { kind: "Tier", value: "TierCheck" }`. Міжсторонній тест
+`ArchParseError.UnknownVariant { kind: "Tier", value: "TierCheck" }`. Міжсторонній тест
 узгодженості `pin_tier_variants_aligned` забезпечує збереження
 ідентифікатора `Check` на обох сторонах.

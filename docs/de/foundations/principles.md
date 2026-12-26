@@ -4,7 +4,7 @@ title: Konstruktionsprinzipien
 description: Die Konstruktionsprinzipien, die jede Entscheidung in Verum prägen — Pay-for-what-you-use, semantische Ehrlichkeit, dreiachsiger Abschluss, keine versteckte Laufzeit und die Prinzipien, mit denen eine einzige Quelle von Mikrocontroller-Firmware bis zu verifizierten Theoremkorpora reicht.
 locale: "de"
 canonicalId: "foundations/principles"
-canonicalSha256: "926a5db62f70a94f"
+canonicalSha256: "450770dbc6c9bdd2"
 slug: "/de/docs/foundations/principles"
 ---
 
@@ -199,7 +199,7 @@ die doppelte Buchführungsinvariante) und ein Forschungstheoremkorpus
 **Siehe [Verifikation → schrittweise
 Verifikation](/de/docs/verification/gradual-verification).**
 
-## 5. Kein versteckter Zustand, keine versteckten Effekte {#5-no-hidden-state-no-hidden-effects}
+## 5. Kein versteckter Zustand, keine versteckten Abhängigkeiten {#5-no-hidden-state-no-hidden-dependencies}
 
 Jede Abhängigkeit ist **explizit**. Eine Funktion, die eine `Database`
 braucht, deklariert `using [Database]`. Eine Funktion, die einen
@@ -320,8 +320,8 @@ tragende Entscheidung, sichtbar in der Audit-Chronik. Das Entfernen
 eines zitierten Axioms ist eine messbare Verkleinerung der
 Vertrauensbasis. Das Überführen einer mit IOU aufgenommenen Regel in
 einen durch das Framework entladenen Nachweis ist eine konkret
-zurechenbare Verbesserung. **Siehe [Verifikation → vertrauenswürdiger
-Kernel](/de/docs/verification/trusted-kernel).**
+zurechenbare Verbesserung. **Siehe [Architektur → vertrauenswürdiger
+Kernel](/de/docs/architecture/trusted-kernel).**
 
 ## 8. Eine einzige Quelle, keine Dialektspaltung {#8-single-source-no-fork-between-dialects}
 
@@ -397,7 +397,8 @@ auszahlt“. Die Sprache unterstützt:
   normale Typinferenz; die Verifikations-Engine entlädt die Prädikate an
   den Aufrufstellen; die Laufzeit sieht die Verfeinerung nie.
 - **Abhängige Typen** mit Σ, Π, Identitätstypen und kubischen Pfaden.
-  Ein längenindiziertes Array `[T; n]` (oder `List<T, n>`), dessen Länge
+  Ein längenindiziertes Array `[T; n]` (oder ein abhängiges Paar
+  `type SizedVec is n: Int, data: [Int; n];`), dessen Länge
   eine Ganzzahl auf Typebene ist, fügt sich nahtlos in normale generische
   Aufrufstellen ein. Ein Pfad `Path<A>(a, b)` zwischen zwei Werten ist
   ein erstklassiger Beweis ihrer Gleichheit.

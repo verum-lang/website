@@ -5,7 +5,7 @@ description: "Konstruktiv / Verifizierbar / Ausführbar: die drei unabhängigen 
 slug: "/de/docs/architecture-types/cve/three-axes"
 locale: "de"
 canonicalId: "architecture-types/cve/three-axes"
-canonicalSha256: "1a142ef71235c21f"
+canonicalSha256: "511a058c73c26184"
 ---
 
 # CVE — Drei Achsen (C / V / E) {#cve-three-axes-c-v-e}
@@ -56,7 +56,7 @@ kann.
 | Modus | Bedeutung | Verum-Oberfläche |
 |-------|-----------|------------------|
 | **Vorhanden** | Konstruktor realisiert; Zeuge berechenbar. | `fn id<T>(x: T) -> T { x }` — die polymorphe Identität ist ein Konstruktor. |
-| **Teilweise** | Konstruktor formuliert; Zeugen-Typ existiert, aber kein Bewohner vorgelegt. | `type Halts(p: Program);` (kein Konstruktor) |
+| **Teilweise** | Konstruktor formuliert; Zeugen-Typ existiert, aber kein Bewohner vorgelegt. | `type Halts is (Program);` (kein Konstruktor) |
 | **Abwesend** | Kein Konstruktor, auch nicht teilweise; die Aussage ist rein deskriptiv. | „Dieses Problem ist schwer.“ |
 
 ### 1.2 Warum Konstruktivität wichtig ist {#1-2-why-constructiveness-matters}
@@ -71,9 +71,13 @@ Im Verifikationskontext hat diese Unterscheidung reale Konsequenzen:
 - Ein nicht-konstruktiver Beweis teilt dem Programm mit, dass der Zeuge
   existiert, bietet aber keinen Weg, ihn zu gewinnen.
 
-Verums Pipeline aus `verum extract` und Programmextraktion stützt sich
-auf Konstruktivität. Ein `[T]`-Theorem mit rein klassischem Beweisinhalt
-wird in die Metatheorie extrahiert, aber nicht in ausführbaren Code.
+Verums Design aus `verum extract` und Programmextraktion stützt sich auf
+Konstruktivität (`verum extract` gibt derzeit zielspezifische Quelltext-Gerüste
+— `.vr`, `.ml`, `.lean`, `.v` — aus `@extract`- / `@extract_witness`- /
+`@extract_contract`-Attributen aus, statt eine vollständige Extraktion
+elaborierter Beweisterme durchzuführen). Ein `[T]`-Theorem mit rein
+klassischem Beweisinhalt bleibt metatheoretisch, statt auf ausführbaren Code
+zu reduzieren.
 
 ### 1.3 Konstruktivität vs. Beweisrelevanz {#1-3-constructiveness-vs-proof-relevance}
 
@@ -160,7 +164,7 @@ typische Quelle unklarer Urteile, die den tatsächlichen Zustand eines
 Artefakts verschleiern. Die CVE-E-Achse stützt sich auf **eine** dieser
 Bedeutungen und muss sie von ihren Nachbarn abgrenzen. Verums
 Enum `ExecutabilitySense`
-(`core/architecture/types.vr::ExecutabilitySense`)
+(`core.architecture.types.ExecutabilitySense`)
 stellt alle drei bereit; der Soundness-Pin
 `executability_sense_canonical_unique`
 (`core/architecture/types.vr`)
@@ -196,7 +200,7 @@ ein Audit, das „ausführbar“ liest, obwohl das Artefakt nicht erneut
 auslieferbar ist.
 
 Die Verum-Hilfsfunktion `executability_sense_is_canonical_e` (als Spiegel
-der Kernel-Methode `ExecutabilitySense::is_canonical_e`) bestätigt, dass
+der Kernel-Methode `verum_kernel::arch::ExecutabilitySense::is_canonical_e`) bestätigt, dass
 unter ihren drei Konstruktoren nur `StructuralReadiness` kanonisch-E ist:
 
 | Konstruktor              | `is_canonical_e()` |
@@ -236,8 +240,11 @@ Verum bevorzugt konsequent C-, V- und E-positive Beweise, weil dies
 diejenigen sind, die ausgeliefert werden.
 
 Deshalb ist Verums [Programmextraktions-Pipeline](../../verification/program-extraction.md)
-auch ein erstklassiges Subsystem und keine Nebenfunktion: Die Extraktion
-*ist* die operationalisierte E-Achse.
+auch ein erstklassiges Subsystem und keine Nebenfunktion: Die Extraktion ist
+darauf ausgelegt, die E-Achse operational zu machen (wobei `verum extract`
+derzeit zielspezifische `.vr`-, `.ml`-, `.lean`- und `.v`-Quelltext-Gerüste
+aus `@extract`-Attributen ausgibt, während eine vollständige Absenkung
+elaborierter Beweisterme getrennt bleibt).
 
 ### 3.3 Ausführbarkeit vs. Effizienz {#3-3-executability-vs-efficiency}
 

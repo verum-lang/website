@@ -4,7 +4,7 @@ title: Асинхронность и конкурентность
 description: "Документация Verum: асинхронность и конкурентность."
 locale: "ru"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/ru/docs/language/async-concurrency"
 ---
 
@@ -110,7 +110,7 @@ let handle = spawn { fetch(url).await };
 [границах результатов задач](/ru/docs/cookbook/async-basics#task-results-and-join-errors).
 
 **Известное ограничение:** повторное ожидание (`.await`) одного и того же
-дескриптора допускалось. Не полагайтесь на средство проверки в вопросе
+дескриптора в настоящее время допускается. Не полагайтесь на средство проверки в вопросе
 обеспечения дисциплины однократного потребления дескриптора. Потребляйте
 дескрипторы по значению при сборе результатов задач.
 
@@ -434,8 +434,11 @@ async_worker_threads = 0          # автоматическое число ра
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

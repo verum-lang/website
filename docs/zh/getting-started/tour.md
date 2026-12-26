@@ -1,10 +1,10 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: "语言导览"
 description: "十分钟速览 Verum —— 类型、协议、精化类型、引用、上下文、并发、验证与元编程。"
 locale: "zh"
 canonicalId: "getting-started/tour"
-canonicalSha256: "727f1ccede4af4bc"
+canonicalSha256: "7f8e5bc9dda4ef84"
 slug: "/zh/docs/getting-started/tour"
 ---
 
@@ -76,7 +76,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 }
 ```
 
-精化谓词是类型的组成部分。当值从未受约束类型流入精化类型时，它们会在边界处接受检查；一旦证明成功，运行时便会将其擦除。SMT 能力路由器（`verum_smt.BackendSwitcher`）会根据谓词所涉及的理论组合选择后端 —— 单一适配器或组合求解器阵列。
+精化谓词是类型的组成部分。当值从未受约束类型流入精化类型时，它们会在边界处接受检查；一旦证明成功，运行时便会将其擦除。SMT 能力路由器（`verum_smt::SmtBackendSwitcher`）会根据谓词所涉及的理论组合选择后端 —— 单一适配器或组合求解器阵列。
 
 ## 5. 三层引用 {#5-three-tier-references}
 
@@ -160,7 +160,7 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
 
 - `where ensures ...` 用于声明后置条件。
 - `invariant` 与 `decreases` 使循环能够自动完成消解验证。
-- `@verify(formal)` 请求 SMT 级别的形式化验证。Verum 沿着单调递增的阶梯提供了 **13 种验证策略** —— `runtime`、`static`、`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent` 和 `synthesize` —— 外加受审计追踪的 `assume` 逃逸舱门（`verum audit --assumptions`）。参阅[渐进式验证](/zh/docs/verification/gradual-verification)。
+- `@verify(formal)` 请求 SMT 级别的形式化验证。Verum 沿着单调递增的阶梯提供了 **13 种验证策略** —— `runtime`、`static`、`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent` 和 `synthesize` —— 外加受审计追踪的 `assume` 逃逸舱门（使用 `verum audit --proof-honesty` 检查证明与公理清单，使用 `verum audit --framework-axioms` 检查外部公设）。参阅[渐进式验证](/zh/docs/verification/gradual-verification)。
 
 ## 9. 依赖类型与定理 {#9-dependent-types-and-theorems}
 

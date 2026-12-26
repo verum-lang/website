@@ -1,9 +1,9 @@
 ---
-title: "Cómo escribir una prueba breve con `calc`"
+title: "Cómo escribir una prueba breve con calc"
 description: Demostraciones ecuacionales que se leen como álgebra, paso a paso.
 locale: "es"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/es/docs/cookbook/calc-proofs"
 ---
 

@@ -4,7 +4,7 @@ title: 心智模型与对照速查表
 description: 来自 Rust、TypeScript、Go 或 C++ 的迁移指南——对照语法映射与 Verum 的五大核心范式转变。
 locale: "zh"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "ffde9beaa30b949c"
+canonicalSha256: "9df0ae1e14a7789d"
 slug: "/zh/docs/getting-started/mental-model"
 ---
 
@@ -62,7 +62,7 @@ Verum 中的内存安全建立在 **CBGR（基于能力与代际的引用）**�
 |------|------|----------|----------------|
 | Tier 0（默认） | `&T`, `&mut T` | `< 15 ns` | 解引用时执行代际检查；无需生命周期标注。 |
 | Tier 1 | `&checked T` | `0 ns` | 通过逃逸分析静态证明被引用对象的生命周期长于引用本身。 |
-| Tier 2 | `&unsafe T` | `0 ns` | 需要在 `unsafe` 代码中提供手动安全证明（`systems` / `research` 配置文件）。 |
+| Tier 2 | `&unsafe T` | `0 ns` | 需要在 `unsafe` 代码中提供手动安全证明（`systems` 配置文件）。 |
 
 编写代码时先使用普通的 `&T`。当性能剖析定位到热点内层循环时，无需为了生命周期参数重写数据结构，即可将已证明安全的引用提升为 `&checked T`；而 `&unsafe T` 则留给底层 FFI 或分配器边界使用。
 

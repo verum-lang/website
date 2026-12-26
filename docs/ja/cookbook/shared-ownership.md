@@ -1,9 +1,9 @@
 ---
-title: "`Shared<T>` と `Weak<T>` による循環参照の解消"
+title: "Shared<T> と Weak<T> による循環参照の解消"
 description: "複数所有者のヒープ管理、参照カウント、リークを防ぐ循環参照の解消方法。"
 locale: "ja"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "0cc5b63b9288910b"
+canonicalSha256: "c52b1488619dd0c7"
 slug: "/ja/docs/cookbook/shared-ownership"
 ---
 

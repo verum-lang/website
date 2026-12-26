@@ -4,7 +4,7 @@ title: Конвеєр компіляції
 description: Наскрізні фази компілятора Verum з архітектурою VBC-first — парсинг безпосередньо в AST, реєстрація метаданих, верифікація, семантичний аналіз, зниження до VBC, мономорфізація, виконання та компонування.
 locale: "uk"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "fe90c9dad5a7bf50"
+canonicalSha256: "8dae2e57ec498785"
 slug: "/uk/docs/architecture/compilation-pipeline"
 ---
 
@@ -13,7 +13,7 @@ slug: "/uk/docs/architecture/compilation-pipeline"
 Компілятор має **архітектуру VBC-first (байткод Verum)**: кожна програма
 знижується до байткоду VBC, після чого VBC або інтерпретується (Рівень 0),
 або компілюється в машинний код через LLVM (Рівень 1). Оркестрація
-міститься у `verum_compiler::pipeline::Pipeline`.
+міститься у `verum_compiler::pipeline::CompilationPipeline`.
 
 ## Загальна структура {#high-level-shape}
 
@@ -72,6 +72,7 @@ flowchart TD
 | 3a  | Верифікація контрактів (SMT)                | по зобов'язаннях       | `phases/contract_verification.rs` (+ `contract_verification_diagnostics.rs`) |
 | 3b  | Повторна перевірка бар'єра безпеки          | помодульно             | Той самий бар'єр, що й у 2.9, запускається повторно всередині `phase_type_check` для ешелонованого захисту |
 | 4   | Семантичний аналіз (типи + CBGR)            | помодульно             | `verum_types::infer`, `phases/semantic_analysis.rs` |
+| 4 (ATS-V) | Перевірка архітектурних типів         | помодульно             | `pipeline/ats_v_phase.rs` (`CompilationPipeline::phase_ats_v`) — перевіряє оголошення `@arch_module(...)` через `verum_kernel::arch_phase` |
 | 4a  | Компіляція автодиференціювання              | по `@differentiable`   | `phases/autodiff_compilation.rs` |
 | 4b  | Валідація системи контекстів                | пофункційно            | `phases/context_validation.rs` — керується `[context].enabled` |
 | 4c  | Валідація Send/Sync                         | помодульно             | `phases/send_sync_validation.rs` |
@@ -86,8 +87,8 @@ flowchart TD
 | 6   | Мономорфізація VBC                          | по спеціалізаціях      | `phases/vbc_mono.rs` |
 | 6a  | Оптимізація (трек верифікації)              | пофункційно            | `phases/optimization.rs` над MIR із `phases/mir_lowering.rs` — тут живуть усунення перевірок меж / усунення CBGR / зобов'язання SMT-VC, НЕ на основному шляху |
 | 6b  | Фаза верифікації                            | по зобов'язаннях       | `phases/verification_phase.rs` — керує градієнтом поступової верифікації + диспетчеризацією маршрутизатора можливостей |
-| 7   | Виконання — Рівень 0 (інтерпретація)        | по цілях               | `pipeline::phase_interpret` |
-| 7   | Виконання — Рівень 1 (AOT)                  | по цілях               | `pipeline::run_native_compilation`, `phases/codegen_tiers.rs` |
+| 7   | Виконання — Рівень 0 (інтерпретація)        | по цілях               | `CompilationPipeline::phase_interpret` (`pipeline/interpreter.rs`) |
+| 7   | Виконання — Рівень 1 (AOT)                  | по цілях               | `CompilationPipeline::run_native_compilation` (`pipeline/interpreter.rs`), `phases/codegen_tiers.rs` |
 | 7.5 | Фінальне компонування                       | послідовно             | `phases/linking.rs` + вбудований LLD |
 
 :::note{title="MIR *не* входить до основного конвеєра"}

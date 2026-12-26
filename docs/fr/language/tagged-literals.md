@@ -1,20 +1,16 @@
 ---
 sidebar_position: 25
 title: Littéraux étiquetés
-description: "Littéraux validés à la compilation — sql#, json#, rx#, url#, d#, et plus encore."
+description: "Littéraux typés par domaine — sql#, json#, rx#, url#, d#, sh#, et plus encore."
 locale: "fr"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "5e6bc2e21c7a3f0a"
+canonicalSha256: "bde00343242e2272"
 slug: "/fr/docs/language/tagged-literals"
 ---
 
 # Littéraux étiquetés {#tagged-literals}
 
-Les littéraux étiquetés de Verum font le lien entre une chaîne d’octets et une valeur
-fortement typée et validée à la compilation. La grammaire autorise n’importe quel
-identifiant comme étiquette ; une quarantaine d’étiquettes sont reconnues nativement
-par le compilateur et produisent de véritables types (`SqlQuery`, `Regex`, `Uri`, …) plutôt
-que `Text`.
+Les littéraux étiquetés de Verum associent une étiquette de domaine au contenu d’une chaîne de caractères afin que le compilateur attribue un type de domaine (`SqlQuery`, `Regex`, `Uri`, `Json`, `ShellCommand`, …) plutôt qu’un simple `Text`. La grammaire autorise n’importe quel identifiant comme étiquette, et une quarantaine d’étiquettes intégrées sont reconnues nativement par le compilateur.
 
 La syntaxe est toujours la même :
 
@@ -23,261 +19,205 @@ tag#"content"          // une seule ligne — séquences d’échappement trait�
 tag#"""content"""      // brut, multiligne — sans séquences d’échappement
 ```
 
-Le compilateur attribue à chaque littéral étiqueté son propre **type** au moment de l’analyse syntaxique —
-cette moitié fonctionne, et c’est elle qui permet d’intercepter un `Uri`
-utilisé là où un `Int` était attendu.
+:::warning{title="Portée actuelle de la validation et de l’abaissement selon les pipelines"}
+La gestion des littéraux étiquetés diffère entre le pipeline CLI par défaut et le pipeline autonome d’expansion de macros :
 
-:::warning{title="Le contenu n’est pas validé"}
-Un contenu manifestement invalide est accepté par **chaque** étiquette. La sonde complète tient en trois fichiers et accompagne cette
-affirmation afin que vous puissiez la réexécuter :
+- **Pipeline CLI par défaut `CompilationPipeline` (`verum check`, `verum run`, `verum build`)** :
+  - **Les vérifications structurelles à l’analyse syntaxique (`verum_fast_parser`)** ne s’exécutent que pour `json#` (jeton JSON initial valide et délimitation équilibrée des `{}` / `[]` / guillemets) et `sh#` (guillemets équilibrés et aucune barre oblique inverse finale en dehors de `${...}`). Toutes les autres étiquettes (`url#`, `ip#`, `d#`, `ver#`, `rx#`, `sql#`, …) sont acceptées sans validation du contenu.
+  - **La vérification de types (`verum_types`)** attribue à chaque étiquette reconnue son type nominal (`Uri`, `IpAddr`, `DateTime`, `Version`, `Regex`, `SqlQuery`, `ShellCommand`, …), de sorte que les incompatibilités de types sont rejetées :
 
-```verum
-// bad.vr — chaque littéral ci-dessous est absurde pour son étiquette
-fn main() {
-    let a = url#"ht!tp:// not a url ??";
-    let b = ip#"999.999.999.999";
-    let c = d#"not-a-date";
-    let e = ver#"not-a-version";
-    let f = rx#"[unclosed";
-    let g = sql#"!!! not sql @@@";
-    print("done");
-}
-```
+    ```verum
+    fn main() {
+        let a = url#"https://example.com/path";
+        let n: Int = a;   // error<E400>: Type mismatch: expected 'Int', found 'Uri'
+    }
+    ```
 
-`verum check bad.vr` se termine avec le code **0** sans aucun diagnostic. Remplacer chaque
-littéral par un littéral bien formé renvoie également 0, ce qui en soi ne prouverait
-rien — un vérificateur qui ignorerait le fichier renverrait aussi 0 deux fois.
-La sonde comporte donc un troisième fichier qui DOIT échouer :
+    Les corps mal formés dans les étiquettes autres que `json#` et `sh#` ne sont pas rejetés par `verum check` :
 
-```verum
-// mustfail.vr — le témoin
-fn main() {
-    let a = url#"https://example.com/path";
-    let n: Int = a;   // error<E400>: Type mismatch: expected 'Int', found 'Uri'
-    print("done");
-}
-```
+    ```verum
+    fn main() {
+        let a = url#"ht!tp:// not a url ??";
+        let b = ip#"999.999.999.999";
+        let c = d#"not-a-date";
+        let e = ver#"not-a-version";
+        let f = rx#"[unclosed";
+        let g = sql#"!!! not sql @@@";
+    }
+    ```
 
-```
-verum check mustfail.vr
-error<E400>: Type mismatch: expected 'Int', found 'Uri'
-# exit 101
-```
+  - **Génération de code (`verum_vbc`)** : **`sh#"..."`** s’abaisse directement vers `core.shell.command.ShellCommand.new(...)` avec échappement POSIX automatique sur `${expr}` via `core.shell.escape.Escaper.posix` et insertions explicites `$unsafe{expr}` aussi bien au Niveau 0 qu’en AOT de Niveau 1. Les autres littéraux étiquetés s’abaissent actuellement vers de simples constantes chaîne à l’exécution.
+- **`MacroExpansionPhase` + `LiteralRegistry` (`verum_compiler::api::compile_with_config`)** :
+  Des analyseurs complets de contenu à la compilation pour les étiquettes intégrées (`d#`, `dur#`, `rx#`, `interval#`, `mat#`, `url#`/`uri#`, `email#`, `uuid#`/`guid#`, `json#`, `xml#`, `yaml#`/`yml#`, `sql#` + étiquettes de dialectes, et `sh#`) résident dans `LiteralRegistry` (`crates/verum_compiler/src/literal_registry.rs`) et s’exécutent lorsque `MacroExpansionPhase` traite des nœuds `LiteralKind::Tagged`. Consultez **[Gestionnaires de littéraux](/fr/docs/language/meta/literal-handlers)** pour l’API de `LiteralRegistry` et l’architecture des passes.
 
-Ce témoin remplit deux rôles. Il montre que le vérificateur lit réellement ce fichier,
-et il montre que l’étiquette DONNE bien un type au littéral — `Uri`, et non `Text`.
-Le type est assigné ; seul le contenu reste non examiné. Un littéral mal formé
-n’est donc pas une erreur de compilation aujourd’hui ; prévoyez de gérer l’échec là où vous
-consommez la valeur.
+En dehors de `sh#"..."`, construisez les objets de domaine à l’exécution au moyen du constructeur de chaque type de la bibliothèque standard (par exemple `Regex.new`, `Url.parse` ou `Uuid.parse`) lorsque la validation et les méthodes métier sont nécessaires à l’exécution.
 :::
 
 ## Pourquoi des littéraux étiquetés ? {#why-tagged-literals}
 
-Un simple `Text` n’indique rien au compilateur sur la forme des octets
-qu’il transporte. Les littéraux étiquetés associent une **grammaire** et un **type résultat** :
+Un simple `Text` n’indique rien au compilateur sur le domaine des octets qu’il transporte. Les littéraux étiquetés associent une **étiquette de domaine**, un **type résultat nominal** et (via `LiteralRegistry`) un **analyseur à la compilation** :
 
-| Vous écrivez                           | Vous obtenez       | Validé par                     |
-|----------------------------------------|--------------------|--------------------------------|
-| `json#"{\"k\": 1}"`                    | `Json`             | analyseur JSON5 souple         |
-| `sql#"SELECT * FROM u WHERE id = 1"`   | `SqlQuery`         | grammaire SQL                  |
-| `rx#"\\d{3}-\\d{4}"`                   | `Regex`            | compilateur d’expressions régulières |
-| `url#"https://example.com/path"`       | `Uri`              | analyseur d’URL (RFC 3986)     |
-| `d#"2026-04-17T12:00:00Z"`             | `DateTime`         | analyseur ISO-8601             |
-| `ip#"2001:db8::1"`                     | `IpAddr`           | analyseur IPv4/IPv6            |
-| `ver#"1.2.3-rc.4"`                     | `Version`          | analyseur de version sémantique |
+| Vous écrivez                           | Type nominal (`verum_types`) | Analyseur `LiteralRegistry` |
+|----------------------------------------|------------------------------|-----------------------------|
+| `json#"{\"k\": 1}"`                    | `Json`                       | Analyseur JSON (+ vérification structurelle à l’analyse syntaxique) |
+| `sql#"SELECT * FROM u WHERE id = 1"`   | `SqlQuery`                   | Analyseur de dialecte SQL   |
+| `rx#"\\d{3}-\\d{4}"`                   | `Regex`                      | Validateur d’expressions régulières |
+| `url#"https://example.com/path"`       | `Uri`                        | Analyseur d’URI (RFC 3986)  |
+| `d#"2026-04-17T12:00:00Z"`             | `DateTime`                   | Analyseur ISO-8601          |
+| `ip#"2001:db8::1"`                     | `IpAddr`                     | *(typage uniquement ; aucun analyseur intégré)* |
+| `ver#"1.2.3-rc.4"`                     | `Version`                    | *(typage uniquement ; aucun analyseur intégré)* |
 
-La propriété essentielle : une valeur mal formée **ne peut pas exister** dans un programme
-Verum. Les validateurs s’exécutent avant toute génération de code.
+L’attribution de types nominaux distincts sépare les littéraux de domaine du `Text` non typé lors de la vérification de types, tandis que `LiteralRegistry` fournit les analyseurs à la compilation utilisés dans `MacroExpansionPhase`.
 
 ## Le registre complet des étiquettes {#the-full-tag-registry}
 
-La grammaire regroupe les étiquettes par catégorie. Chaque catégorie listée ci-dessous est
-acceptée par le compilateur ; les étiquettes personnalisées retombent sur des macros définies par l’utilisateur.
+L’analyseur syntaxique abaisse chaque littéral source `tag#"..."` / `tag#"""..."""` (à l’exception de `contract#`, qui utilise `LiteralKind::Contract`) en `LiteralKind::Composite`, et `verum_types` attribue les types nominaux présentés ci-dessous (`crates/verum_types/src/infer/env.rs`). Les étiquettes non reconnues se rabattent sur `Text`, sauf si elles sont prises en charge par une déclaration personnalisée `@tagged_literal`.
 
 ### Échange de données {#data-interchange}
 
-Types résultats, vérifiés en passant chaque littéral là où un `Int`
-est requis et en lisant le type nommé par le compilateur :
-
 ```verum
-json#"..."     → Json
-json5#"..."    → Text            // PAS un type distinct — voir ci-dessous
-yaml#"..."     → Yaml
+json#"..."     → Json            // vérification structurelle de base à l’analyse syntaxique
+json5#"..."    → Text            // non reconnu dans le typage Composite ; se rabat sur Text
+yaml#"..."     → Yaml            // alias : yml#
 toml#"..."     → TomlValue
 xml#"..."      → Xml
 html#"..."     → HtmlTemplate
 csv#"..."      → CsvData
 ```
 
-`json5#` fait exception : il produit un simple `Text`, ce n’est donc qu’un alias
-syntaxique qui n’apporte aucune de la discipline de typage des autres. Si vous
-souhaitez l’aide du vérificateur de types, écrivez `json#`.
-
-`json#` implémente une grammaire **souple** — proche de JSON5 :
+`json#` vérifie la structure JSON de base à l’analyse syntaxique (jeton JSON initial valide et accolades, crochets et guillemets équilibrés) et analyse le JSON complet dans `LiteralRegistry` :
 
 ```verum
 let cfg = json#"""
     {
-        name: "verum",       // clés sans guillemets
-        features: [
+        "name": "verum",
+        "features": [
             "refinement",
-            "dependent",     // virgule finale autorisée
-        ],
-        /* commentaires de bloc autorisés */
-        quoted_ok: 'guillemets simples aussi',
+            "dependent"
+        ]
     }
 """;
 ```
 
-L’exemple à grammaire souple ci-dessus montre ce à quoi l’étiquette est *destinée* ; notez toutefois,
-d’après l’avertissement en haut de cette page, que le contenu n’est pas réellement vérifié
-selon cette grammaire aujourd’hui, de sorte qu’un corps qui n’est pas du tout du JSON compile également.
+`json5#` est reconnu par la grammaire des étiquettes de l’analyseur lexical, mais la table de typage `Composite` de l’analyseur syntaxique ne lui attribue pas de type nominal distinct, de sorte qu’il se rabat sur `Text`. Privilégiez `json#` lorsque vous souhaitez un typage nominal et des vérifications structurelles à l’analyse syntaxique.
 
 ### Langages de requête {#query-languages}
 
 ```verum
-sql#"..."      → SqlQuery        // SQL-92 avec extensions courantes
-gql#"..."      → GraphQLDoc      // alias : graphql#
-cypher#"..."   → CypherQuery     // Neo4j Cypher
+sql#"..."      → SqlQuery
+gql#"..."      → GraphQLQuery    // alias : graphql#
+cypher#"..."   → CypherQuery
 sparql#"..."   → SparqlQuery
 ```
 
-Les littéraux SQL participent au *typage structuré des requêtes* : le compilateur
-infère les types des paramètres et la forme de la ligne de résultat à partir des
-variables liées de la requête.
-
-```verum
-let q = sql#"SELECT id, email FROM users WHERE age >= $1";
-// q : SqlQuery<Params=(Int,), Row={id: Int, email: Text}>
-```
+`verum_types` attribue actuellement le type nominal non paramétré `SqlQuery` aux littéraux `sql#`. Dans `LiteralRegistry`, l’analyseur SQL (`sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#`) valide la syntaxe du dialecte, compte les emplacements de paramètres `${expr}` et calcule une empreinte de requête sur 64 bits.
 
 ### Filtrage par motif {#pattern-matching}
 
 ```verum
-rx#"..."       → Regex           // alias : re#, regex#
-glob#"..."     → GlobPattern     // jokers de type shell
+rx#"..."       → Regex           // alias : re#, regex#, regexp#
+glob#"..."     → GlobPattern
 xpath#"..."    → XPathExpr
-jpath#"..."    → JsonPathExpr    // JSONPath
+jpath#"..."    → JsonPath        // alias : jsonpath#
 ```
 
-Les littéraux regex sont validés à la compilation. Ils ne sont **pas** compilés
-en expression régulière — consultez l’encadré de danger sur
-[cookbook/regex](/fr/docs/cookbook/regex), qui mesure ce que fait réellement `rx#"..."`
-aujourd’hui. Leur API publique est
-[`text/regex`](/fr/docs/stdlib/text).
+`LiteralRegistry` inclut un validateur d’expressions régulières à la compilation pour `rx#` et `regex#` (exécuté dans `MacroExpansionPhase`). Dans le pipeline CLI par défaut, `rx#"..."` attribue le type `Regex` sans valider ni compiler le motif en une valeur `Regex` exécutable — consultez [Livre de recettes → Regex](/fr/docs/cookbook/regex) et [`text/regex`](/fr/docs/stdlib/text) pour construire des motifs exécutables avec `Regex.new(...)`.
 
-:::danger{title="Dix des dix-huit formes de cette page nomment un type qui n’existe pas"}
+:::danger{title="Types nominaux d’étiquettes vs déclarations concrètes dans `core/`"}
 
-Recensement de tous les types déclarés dans `core/`, commentaires retirés
-afin qu’un nom à l’intérieur d’un commentaire ne soit pas pris pour une déclaration :
+Plusieurs types d’étiquettes attribués par `verum_types` sont des noms nominaux symboliques sans déclaration `type` concrète correspondante dans `core/` :
 
-```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'   # nothing
-```
+- **Déclarés dans `core/`** : `Regex`, `GlobPattern`, `JsonPath`, `JsonValue`, `TomlValue`, `PathBuf`, `Url`, `IpAddr`, `Uuid`, `Time`, `Duration`, `Interval`, `Matrix`, `Vector`, `Tensor`, `SemVer` et `ShellCommand` (notez que `core.net.http.Version` est l’énumération de version du protocole HTTP plutôt qu’un type de version sémantique).
+- **Nominaux uniquement (sans déclaration de type concrète dans `core/`)** : `CsvData`, `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`, `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`, `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`, `ChemicalFormula` et `MusicNotation`.
 
-Absents : `csv` → `CsvData`, `cypher` → `CypherQuery`, **`d`/`date` →
-`DateTime`**, `email` → `Email`, `gql` → `GraphQLQuery`, `mime` →
-`MimeType`, `sparql` → `SparqlQuery`, `sql` → `SqlQuery`, `urn` →
-`Urn`, `xpath` → `XPathExpr`.
+De plus, le vérificateur de types maintient deux tables d’étiquettes distinctes : les littéraux source analysés comme `LiteralKind::Composite` (`crates/verum_types/src/infer/env.rs`) utilisent `Uri`, `Json`, `Yaml`, `Xml`, `HtmlTemplate`, `CssStyles`, `Hostname`, `ChemicalFormula`, `MusicNotation` et `GeoCoord`, tandis que `infer_tagged_literal_type` pour `LiteralKind::Tagged` (`crates/verum_types/src/infer/modules.rs`) associe ces étiquettes à `Url`, `JsonValue`, `YamlValue`, `XmlDocument`, `HtmlDocument`, `CssStylesheet`, `Host`, `Chemical`, `Musical` et `GeoPoint` (et associe également `json5#` à `JsonValue` et `ratio#` à `Ratio`). Comme le littéral source `url#"..."` emprunte le chemin `Composite`, il est typé `Uri` plutôt que `core.net.url.Url`.
 
-Présents et utilisables comme types : `Regex`, `GlobPattern`, `JsonPath`,
-`JsonValue`, `PathBuf`, `Url`, `Uuid`, `Duration` et `ShellCommand`.
-Contrairement aux autres étiquettes — qui stockent actuellement une simple
-chaîne à l’exécution, de sorte que les appels de méthode sont acheminés vers
-`Text` — **`sh#"..."` est directement abaissé vers
-`core.shell.command.ShellCommand`** (`ShellCommand.new(...)`) avec échappement
-POSIX automatique de `${expr}` via `Escaper.posix` et insertion non échappée
-explicite `$unsafe{expr}` dans les deux niveaux (niveau 0 et niveau 1 AOT ; voir
-[Mode script → littéraux `sh#`](/fr/docs/getting-started/script-mode#top-level-statements)).
-Pour les autres étiquettes, la page sur les expressions régulières documente le
-comportement actuel de chaîne brute.
-
-Les deux moitiés du compilateur divergent également au sujet de `url#` : une table
-indique `Url`, une autre indique `Uri`, et `Uri` n’est déclaré nulle part — le
-vérificateur signale une méthode manquante « for type `Uri` » sur un type qui
-n’existe pas.
-
-À l’exception de `sh#"..."`, considérez le registre d’étiquettes ci-dessous
-comme la surface visée et construisez les valeurs typées via le constructeur
-propre de chaque type lors de l’exécution du code.
+À la différence des autres étiquettes — qui s’abaissent actuellement en simples constantes chaîne à l’exécution — **`sh#"..."` s’abaisse directement vers `core.shell.command.ShellCommand`** (`ShellCommand.new(...)`) avec échappement POSIX automatique sur `${expr}` via `Escaper.posix` et insertions explicites non échappées `$unsafe{expr}` aussi bien au Niveau 0 qu’en AOT de Niveau 1 (voir [Mode script → littéraux `sh#`](/fr/docs/getting-started/script-mode#top-level-statements)). Pour les autres domaines dans du code exécutable, construisez les valeurs via le constructeur propre à chaque type de la bibliothèque standard (`Regex.new`, `Url.parse`, `Uuid.parse`, etc.).
 :::
 
 ### Identifiants {#identifiers}
 
 ```verum
-url#"..."      → Url             // RFC 3986
-uri#"..."      → Uri             // URI générique (sur-ensemble d’URL)
-email#"..."    → EmailAddress    // local+domaine RFC 5321
-path#"..."     → Path            // chemin du système de fichiers, adapté à la plateforme
+url#"..."      → Uri             // RFC 3986 (`Url` dans infer_tagged_literal_type)
+uri#"..."      → Uri             // URI générique (`Url` dans infer_tagged_literal_type)
+email#"..."    → Email           // alias : mail#
+path#"..."     → PathBuf         // chemin du système de fichiers
 mime#"..."     → MimeType        // RFC 6838
-uuid#"..."     → Uuid            // RFC 4122 (v1–v8)
+uuid#"..."     → Uuid            // alias : guid#
 urn#"..."      → Urn
 ```
 
 ### Temporel {#temporal}
 
 ```verum
-d#"2026-04-17"                → Date
+d#"2026-04-17"                → DateTime   // alias : date#, datetime#, dt#
 d#"2026-04-17T12:00:00Z"      → DateTime
-d#"12:00:00"                  → Time
-dur#"2h30m"                   → Duration
-tz#"Europe/Warsaw"            → TimeZone
+time#"12:00:00"                → Time
+dur#"2h30m"                   → Duration   // alias : duration#
+tz#"Europe/Warsaw"            → Timezone   // alias : timezone#
 ```
 
-Alias : `date#`, `time#`, `datetime#`. Le compilateur lève l’ambiguïté de
-`d#"..."` en inspectant le contenu — aucun genre explicite n’est nécessaire.
+Tous les littéraux `d#`, `date#`, `datetime#` et `dt#` attribuent le type nominal `DateTime` ; utilisez `time#` pour `Time`, `dur#`/`duration#` pour `Duration` et `tz#`/`timezone#` pour `Timezone`.
 
 ### Réseau {#networking}
 
 ```verum
-ip#"192.168.1.1"              → IpAddress    // v4 ou v6
-ip#"2001:db8::1"              → IpAddress
-cidr#"10.0.0.0/8"             → CidrBlock
-mac#"aa:bb:cc:dd:ee:ff"       → MacAddress
-host#"api.example.com"        → HostName
+ip#"192.168.1.1"              → IpAddr     // v4 ou v6
+ip#"2001:db8::1"              → IpAddr
+cidr#"10.0.0.0/8"             → CidrRange
+mac#"aa:bb:cc:dd:ee:ff"       → MacAddr
+host#"api.example.com"        → Hostname   // `Host` dans infer_tagged_literal_type
 ```
 
 ### Gestion de versions, encodage {#versioning-encoding}
 
 ```verum
-ver#"1.2.3"                   → SemVer        // alias : semver#
-b64#"SGVsbG8="                → Bytes         // validé en base64
-hex#"deadbeef"                → Bytes
-pct#"Hello%20World"           → Text          // encodé en pourcentage → Text
+ver#"1.2.3"                   → Version    // alias : semver#, version#
+b64#"SGVsbG8="                → Base64     // alias : base64#
+hex#"deadbeef"                → HexBytes
+pct#"Hello%20World"           → PercentEncoded // alias : percent#
 ```
 
 ### Structuré {#structured}
 
 ```verum
-mat#"1 2; 3 4"                → Matrix        // matrice en ordre ligne majeure
-vec#"1, 2, 3"                 → Vector
+mat#"1 2; 3 4"                → Matrix     // alias : matrix#
+vec#"1, 2, 3"                 → Vector     // alias : vector#
 interval#"[0, 1)"             → Interval
-ratio#"3/4"                   → Ratio
-tensor#"..."                  → Tensor
+ratio#"3/4"                   → Text       // `Ratio` dans infer_tagged_literal_type
+tensor#"[[1, 2], [3, 4]]"     → Tensor<Int, [2, 2]>
 ```
 
 ### Code / script {#code-script}
 
 ```verum
-sh#"..."                      → ShellCommand  // échappement POSIX `${expr}` + insertion `$unsafe{expr}`
-css#"..."                     → CssDoc
+sh#"..."                      → ShellCommand  // alias : shell#, bash# ; `${expr}` échappé POSIX + `$unsafe{expr}`
+css#"..."                     → CssStyles     // alias : style# (`CssStylesheet` dans infer_tagged_literal_type)
 lua#"..."                     → LuaScript
-asm#"..."                     → AsmBlock
-contract#"..."                → Contract      // spécification formelle
+asm#"..."                     → Assembly
+contract#"..."                → Text          // littéral de spécification formelle (`LiteralKind::Contract`)
 ```
 
 ### Scientifique {#scientific}
 
 ```verum
-chem#"H2O"                    → ChemFormula
-music#"C major"               → MusicExpr
-geo#"POINT(-74.006 40.7128)"  → GeoShape      // WKT
+chem#"H2O"                    → ChemicalFormula  // alias : chemical#, formula#
+music#"C major"               → MusicNotation    // alias : note#, melody#
+geo#"40.7128,-74.0060"        → GeoCoord         // `GeoPoint` dans infer_tagged_literal_type
 ```
 
 ## Interpolation : `${expr}` dans les littéraux étiquetés {#interpolation-expr-inside-tagged-literals}
 
-Les littéraux étiquetés prennent en charge l’interpolation d’expressions avec une substitution
-**sûre vis-à-vis de la capture**. La séquence d’échappement est toujours `${expr}` — un `$` isolé est littéral.
+Les littéraux étiquetés prennent en charge l’interpolation d’expressions avec `${expr}` — un `$` isolé est littéral.
+
+Dans `sh#"..."`, le générateur de code VBC abaisse directement les insertions `${expr}` au Niveau 0 comme en AOT de Niveau 1, en échappant chaque valeur interpolée via `core.shell.escape.Escaper.posix` (tandis que `$unsafe{expr}` insère explicitement du texte non échappé) :
+
+```verum
+let dir = "/tmp/my reports";
+let cmd = sh#"ls -la ${dir}";
+```
+
+Dans `sql#` et `json#`, `${expr}` marque des positions d’insertion de paramètres ou de valeurs pour l’analyseur du domaine :
 
 ```verum
 let table = "users";
@@ -289,14 +229,6 @@ let q = sql#"""
     WHERE id = ${id}
 """;
 ```
-
-Le SQL généré est **paramétré** — aucune concaténation de chaînes
-n’a lieu. `${table}` est interprété par le validateur SQL comme une position
-d’identifiant ; `${id}` est inféré comme un paramètre. C’est ainsi que les littéraux
-étiquetés neutralisent les injections : c’est le validateur, et non le programmeur, qui
-décide où les insertions sont sûres.
-
-Pour JSON :
 
 ```verum
 let user = User { id: 42, email: "a@b" };
@@ -310,39 +242,37 @@ let payload = json#"""
 """;
 ```
 
-Le validateur JSON exige des insertions `${...}` aux positions où une valeur JSON
-est attendue ; insérer des octets bruts dans une position de clé est une erreur :
-
-```verum
-// Erreur : ${user.field_name} en position de clé JSON
-let bad = json#"{\"${user.field_name}\": 1}";
-```
+Notez que l’extraction des emplacements de paramètres `sql#` s’exécute dans `LiteralRegistry` (`MacroExpansionPhase`), tandis que dans le pipeline CLI par défaut, seul `sh#` effectue actuellement l’abaissement complet de `${expr}` à l’exécution.
 
 ## Guillemets simples ou triples {#single-vs-triple-quotes}
 
-| Forme                | Échappements ? | Multiligne ? | Règle de doublement pour `"""` |
-|----------------------|----------------|--------------|-------------------------------|
-| `tag#"..."`          | oui            | non          | s. o.                         |
-| `tag#"""..."""`      | non            | oui          | `""""..."""" `                |
+| Forme                | Échappements ? | Multiligne ? | Règle de guillemet fermant |
+|----------------------|----------------|--------------|----------------------------|
+| `tag#"..."`          | oui            | non          | `"` ferme le littéral ; échappez les guillemets internes avec `\"` |
+| `tag#"""..."""`      | non            | oui          | `"` et `""` internes sont littéraux ; `N >= 3` guillemets `"` consécutifs ferment le littéral en conservant `N - 3` guillemets finaux littéraux |
 
-Le contenu entre triples guillemets est **brut** — pas de `\n`, pas de `\t`. La seule séquence d’échappement est
-la règle du quadruple guillemet : un `"""` dans le contenu s’écrit `""""`.
+Le contenu entre triples guillemets est **brut** — pas de `\n`, pas de `\t`. Les guillemets simples `"` et doubles `""` à l’intérieur du corps n’ont pas besoin d’être échappés ; une séquence de trois guillemets `"` consécutifs ou plus ferme le littéral en conservant `N - 3` guillemets à la fin du contenu :
 
 ```verum
-let literal = rx#""""bar"""";   // regex qui reconnaît la chaîne bar"""
+let quoted = rx#""""bar"""";    // le motif est "bar" (4 guillemets fermants -> 1 " littéral + """)
 ```
 
 L’interpolation (`${expr}`) fonctionne aussi bien sous la forme simple que sous la forme triple.
 
 ## Étiquettes personnalisées {#custom-tags}
 
-Le registre des étiquettes est fermé pour les validateurs du compilateur, mais ouvert au
-code utilisateur. Une macro définie par l’utilisateur (`meta fn foo`) dont le nom correspond à une
-étiquette inconnue intercepte le littéral au moment de l’analyse syntaxique :
+Les gestionnaires de littéraux étiquetés définis par l’utilisateur sont déclarés en attachant `@tagged_literal("tag")` à une `meta fn` à un seul paramètre dotée d’un type de retour explicite :
 
 ```verum
-meta fn kdl(input: tt) -> meta TokenStream {
-    // analyser du KDL à la compilation, émettre un KdlDoc
+mount core.meta.contexts.CompileDiag;
+mount core.meta.span.MetaSpan;
+mount core.meta.token.TokenStream;
+
+@tagged_literal("kdl")
+public meta fn kdl(raw: Text) -> TokenStream
+    using [CompileDiag]
+{
+    // analyser du KDL à la compilation et émettre les jetons construisant un KdlDoc
 }
 
 let doc = kdl#"""
@@ -352,50 +282,43 @@ let doc = kdl#"""
 """;
 ```
 
-Règles pour les étiquettes personnalisées :
+Règles imposées durant la passe 1 (`MetaRegistryPhase`) :
 
-1. La macro **doit** être déclarée `meta fn` et retourner un `TokenStream`.
-2. Le nom de la macro est l’étiquette.
-3. Le corps reçoit le contenu du littéral sous forme de `tt` (arbre de jetons — octets
-   UTF-8 bruts encapsulés).
-4. Les erreurs de validation sont signalées via `@error(...)` ; la compilation
-   s’interrompt avec le diagnostic de la macro.
+1. Le gestionnaire **doit** porter `@tagged_literal("tag")` sur une `meta fn`.
+2. Il **doit** prendre exactement un paramètre (le contenu du littéral) et déclarer un type de retour explicite.
+3. Les erreurs de validation sont signalées via `CompileDiag.emit_error(...)` (ou `@error(...)` en position d’expression).
+
+Consultez **[Gestionnaires de littéraux](/fr/docs/language/meta/literal-handlers)** pour l’état complet de l’enregistrement et de la répartition (`ParsedLiteral::Custom` vs analyseurs `LiteralRegistry` intégrés).
 
 ## Les littéraux étiquetés dans le système de types {#tagged-literals-in-the-type-system}
 
-Le type résultat d’un littéral étiqueté interagit avec l’ensemble du système de types :
+Le type nominal d’un littéral étiqueté se compose avec les raffinements et les déclarations `const` :
 
 ```verum
-// Littéral étiqueté raffiné :
+// Valeur raffinée :
 let even: Int { self % 2 == 0 } = 42;
 
-// Une expression régulière à longueur raffinée (à la compilation) :
-let short_id: Regex { self.as_str().len() <= 16 } = rx#"[A-Z]{4}";
-
-// Littéraux étiquetés en contexte const :
-const ROUTE: Url = url#"https://verum-lang.org/docs";
+// Littéral étiqueté avec son type nominal :
+const ROUTE: Uri = url#"https://verum-lang.org/docs";
 ```
-
-Les raffinements sur le résultat sont vérifiés après la validation.
 
 ## Interaction avec `@verify` {#interaction-with-verify}
 
-Les littéraux étiquetés sont particulièrement précieux pour le code vérifié par SMT :
+Lors de la vérification de code qui effectue une correspondance sur des expressions régulières, construisez un `Regex` compilé avec `Regex.new(...)` et appelez `.is_match(text)` (`Text.matches` est un itérateur de sous-chaînes, et non un prédicat regex) :
 
 ```verum
+mount core.text.regex.Regex;
+
 @verify(formal)
-fn route(req: Request) -> Response
+fn route(req: Request, users_re: &Regex) -> Response
     where ensures result.status != 400
 {
     match req.path {
-        p if p.matches(rx#"/api/v1/users/\d+") => user_handler(req),
+        p if users_re.is_match(p) => user_handler(req),
         _ => Response.not_found(),
     }
 }
 ```
-
-L’expression régulière est compilée une seule fois au moment de la vérification. Le moteur SMT
-raisonne sur l’ensemble des motifs reconnus, et non sur des chaînes arbitraires.
 
 ## Grammaire {#grammar}
 
@@ -415,8 +338,8 @@ tagged_interpolation  = '${' , expression , '}' ;
 
 ## Voir aussi {#see-also}
 
-- **[Syntaxe](/fr/docs/language/syntax#tagged-literals)** — le registre lexical.
-- **[Métaprogrammation](/fr/docs/language/meta/overview)** — définir des étiquettes personnalisées.
+- **[Syntaxe](/fr/docs/language/syntax#tagged-literals)** — la surface lexicale.
+- **[Gestionnaires de littéraux](/fr/docs/language/meta/literal-handlers)** — `LiteralRegistry`, `@tagged_literal` et `@interpolation_handler`.
+- **[Métaprogrammation](/fr/docs/language/meta/overview)** — programmation à la compilation et enregistrement multipasse.
 - **[`text/regex`](/fr/docs/stdlib/text)** — l’API `Regex`.
-- **[Sécurité](/fr/docs/guides/security)** — les littéraux étiquetés comme défense
-  contre les injections.
+- **[Sécurité](/fr/docs/guides/security)** — interpolation sûre et défense contre les injections.

@@ -6,7 +6,7 @@ status: partial
 status_detail: "constant_time 在 core-tests/security/util/constant_time 中具有部分解释器与原生覆盖率；zeroize 在 core-tests/security/util/zeroize 中仍处于未验证状态（但在代码生成层面已固定 volatile-memset 保留行为）。"
 locale: "zh"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "c99480fe7cb30cf5"
+canonicalSha256: "e0a709fbb5c2b4ad"
 slug: "/zh/docs/stdlib/subtle"
 ---
 
@@ -16,7 +16,7 @@ slug: "/zh/docs/stdlib/subtle"
 
 普通代码由它计算出的值来规范。`core.subtle` 中的原语则由它在计算过程中**绝不能**发生的事情来规范——这正是为什么朴素的改写可以通过单元测试，却会在生产环境中泄露秘密。
 
-- `core.subtle.constant_time` —— 采用无分支位掩码而非短路 `==` 构造的字节切片相等性判断与三路比较。
+- `core.subtle.constant_time` —— 采用无分支位掩码而非短路 `==` 构造的字节切片相等性判断、UTF-8 `Text` 相等性判断与三路字节切片比较。
 - `core.subtle.zeroize` —— 能够跨优化级别抵御死存储消除（DSE）的易失性内存擦除（`secure_zero`、`secure_zero_text`、`secure_zero_bytes`）。
 
 随机数位于 [`core.random`](/zh/docs/stdlib/random)，在那里必须在 `mount` 行显式选择 CSPRNG（`core.random.secure`）或可复现生成器（`core.random.deterministic`）。
@@ -24,6 +24,7 @@ slug: "/zh/docs/stdlib/subtle"
 | 需求 | 会失败的朴素替代方案 | 应使用的原语 |
 |---|---|---|
 | 将秘密标签或密钥与不可信字节进行比较 | `==`（在首个不同字节处提前退出） | [`constant_time_eq`](#constant-time-equality) |
+| 比较秘密 UTF-8 字符串（十六进制摘要、Bearer 令牌、base64 MAC） | 对 `Text` 使用 `==`（在首个不同字节处短路） | [`constant_time_eq_text`](#constant-time-equality) |
 | 比较大整数或定长秘密字节数组 | 字典序 `<` / `==` 循环 | [`constant_time_compare`](#constant-time-equality) |
 | 在释放前擦除秘密字节或 `Text` | 普通赋值或非易失性 `memset`（会被 DSE 删除） | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
@@ -40,6 +41,7 @@ slug: "/zh/docs/stdlib/subtle"
 `core.subtle.constant_time` 在 Verum 源码层面避免了依赖秘密数据的分支以及依赖秘密数据的内存查表：
 
 - `constant_time_eq(a, b)` 先检查公开长度，然后遍历每一个字节累加 `diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32))`，最后在循环外一次性测试 `diff == 0`。
+- `constant_time_eq_text(a, b)` 直接委托给底层 UTF-8 字节切片上的 `constant_time_eq(a.as_bytes(), b.as_bytes())`，使秘密字符串比较共享同一套无分支累加器。
 - `constant_time_compare(a, b)` 遍历等长切片的每一个字节，并使用无分支零掩码 `let nonzero_mask = (diff | (0 - diff)) >> 63; let zero_mask = !nonzero_mask; diff = diff | (d & zero_mask);`，从而在循环内部不产生分支地锁存首个非零字节差异；仅在末尾对最终公开返回值（`-1`、`0` 或 `1`）进行分类。
 
 ### API 表面 {#api-surface}
@@ -47,11 +49,15 @@ slug: "/zh/docs/stdlib/subtle"
 ```verum
 mount core.subtle.constant_time.{
     constant_time_eq,
+    constant_time_eq_text,
     constant_time_compare,
 };
 
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
+
+@verify(constant_time)
+public fn constant_time_eq_text(a: &Text, b: &Text) -> Bool;
 
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
@@ -60,17 +66,18 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | 函数 | 返回值 | 长度不等时的行为 |
 |---|---|---|
 | `constant_time_eq(a: &[Byte], b: &[Byte])` | `Bool` | 立即返回 `false`；长度视为公开信息 |
+| `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | 立即返回 `false`；UTF-8 字节长度视为公开信息 |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int`（`-1`、`0`、`1`） | 立即比较长度（若 `a.len() < b.len()` 则返回 `-1`，否则返回 `1`） |
 
 :::warning{title="`@verify(constant_time)` 的当前代码生成边界"}
-两个函数在源码中均带有 `@verify(constant_time)` 以表明设计意图，并采用在源码级避免依赖秘密分支的纯 Verum 位掩码算法。**编译器/代码生成层面对常量时间机器码降级的自动验证尚未强制启用**：LLVM 优化遍目前尚未受 `@verify(constant_time)` 门控或自动审计以证明没有任何目标指令引入了依赖秘密数据的分支。在硬件级时序保证至关重要的场景中，请针对你的目标平台与优化级别检查生成的目标汇编代码。
+这三个函数在源码中均带有 `@verify(constant_time)` 以表明设计意图，并采用在源码级避免依赖秘密分支的纯 Verum 位掩码算法。**编译器/代码生成层面对常量时间机器码降级的自动验证尚未强制启用**：LLVM 优化遍目前尚未受 `@verify(constant_time)` 门控或自动审计以证明没有任何目标指令引入了依赖秘密数据的分支。在硬件级时序保证至关重要的场景中，请针对你的目标平台与优化级别检查生成的目标汇编代码。
 :::
 
 ### 何时使用 {#when-to-use}
 
-在比较以下数据时，请始终使用 `constant_time_eq` 而非 `==`：
+在比较以下数据时，请始终使用 `constant_time_eq`（针对字节切片）或 `constant_time_eq_text`（针对 UTF-8 `Text` 值），而不要使用 `==`：
 
-- HMAC、Poly1305 或带密钥 BLAKE3 认证标签。
+- HMAC、Poly1305 或带密钥 BLAKE3 认证标签（原始字节、十六进制或 base64）。
 - 口令哈希、Bearer 令牌、API 密钥与会话标识符。
 - 证书指纹与签名字节分量。
 
@@ -78,11 +85,15 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
-mount core.subtle.constant_time.{constant_time_eq};
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
 
 fn verify_tag(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
     constant_time_eq(&expected, tag)
+}
+
+fn verify_bearer_token(expected: &Text, provided: &Text) -> Bool {
+    constant_time_eq_text(expected, provided)
 }
 ```
 
@@ -142,7 +153,7 @@ fn use_ephemeral_secret() {
 | 文件 | 职责 |
 |---|---|
 | `core/subtle/mod.vr` | 导出 `constant_time` 与 `zeroize` 的伞形模块 |
-| `core/subtle/constant_time.vr` | `constant_time_eq` 与 `constant_time_compare` |
+| `core/subtle/constant_time.vr` | `constant_time_eq`、`constant_time_eq_text` 与 `constant_time_compare` |
 | `core/subtle/zeroize.vr` | `secure_zero`、`secure_zero_text` 与 `secure_zero_bytes` |
 
 ## 另请参阅 {#see-also}

@@ -5,7 +5,7 @@ description: "ATS-V アーキテクチャ型システムに対する 10 の明�
 slug: "/ja/docs/architecture-types/red-team"
 locale: "ja"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # 敵対的脅威モデリング — 閉鎖された攻撃ベクトル {#adversarial-threat-modelling-closed-attack-vectors}
@@ -30,7 +30,7 @@ canonicalSha256: "0a9bef37f537c458"
 module evil.cog;
 ```
 
-`core.architecture.types` では、カスタムケイパビリティは `Capability.CustomCapability(Text)` を使用し、カーネル側では `CapabilitySchema` レコード（`description`、`transfers_privilege`、`subsumed_by`）を伴う `Capability::Custom { tag, schema }` としてミラーリングされています。パース時には、`@arch_module(...)` が `Capability.Custom("admin")`（および認識されないケイパビリティ式）を保守的なスキーマデフォルト（`transfers_privilege: false`）を持つ `Capability::Custom` へとパースします。
+`core.architecture.types` では、カスタムケイパビリティは `Capability.CustomCapability(Text)` を使用し、カーネル側では `CapabilitySchema` レコード（`description`、`transfers_privilege`、`subsumed_by`）を伴う `verum_kernel::arch::Capability::Custom { tag, schema }` としてミラーリングされています。パース時には、`@arch_module(...)` が `Capability.Custom("admin")`（および認識されないケイパビリティ式）を保守的なスキーマデフォルト（`transfers_privilege: false`）を持つ `verum_kernel::arch::Capability::Custom` へとパースします。
 
 **閉包なしで成立する理由。** ソースがカスタムタグを指定した際、カーネルパーサは保守的なデフォルト値でスキーマを埋めますが、レジストリに対して `tag` を検証しません。合成検査 `B.requires ⊆ A.exposes` はカスタムケイパビリティをタグ名で照合するため、同じ未登録の `"admin"` タグを要求する下流の cog は問題なく合成されてしまい、任意のカスタムケイパビリティ名がオントロジレビューをすり抜けることになります。
 
@@ -220,7 +220,7 @@ fn institutional_shape() -> ModuleShape {
 
 **閉包なしで成立する理由。** [CVE 形式的アンカリング境界](./cve/overview.md#anchoring-disclosure)によれば、ある領域で形式的アンカリングが確立される前は方法論的 CVE が適用され、確立された後はアンカリングされた形式的 CVE が適用されます。明示的な `FormalAnchoring` がないと、カスタムの非 CHL `[T]` 成果物は、自身のアンカリング伝統を特定しないまま暗黙のうちにアンカリングされた形式的セマンティクスを主張してしまいます。
 
-**閉包。** [`AP-039 AnchoringOverextension`](./anti-patterns/articulation.md#ap-039)（カーネル検証 `kernel_arch_anchoring_overextension_check`、`check_anchoring_overextension` によって実装）は、基礎が 6 つの組み込み CHL バリアント（`ZfcTwoInacc`、`Cic`、`Mltt`、`Hott`、`Cubical`、`Eff`）の外側にある — すなわち `Foundation.CustomFoundation(...)` である — にもかかわらず `declarations.anchoring` が `Maybe.None` であるすべての `Lifecycle.Theorem(...)` Shape に対して発火します（`strict: true` では `Severity.Error`、`strict: false` では `Severity.Warning`）。なお、`arch_parse::parse_foundation` は現在 `@arch_module(...)` 上で 6 つの組み込み CHL バリアントのみをパースしますが、`AP-039` は `Foundation::Custom` Shape がカーネルのアンチパターン検査へ入るたびにこの境界を強制します。
+**閉包。** [`AP-039 AnchoringOverextension`](./anti-patterns/articulation.md#ap-039)（カーネル検証 `kernel_arch_anchoring_overextension_check`、`check_anchoring_overextension` によって実装）は、基礎が 6 つの組み込み CHL バリアント（`ZfcTwoInacc`、`Cic`、`Mltt`、`Hott`、`Cubical`、`Eff`）の外側にある — すなわち `Foundation.CustomFoundation(...)` である — にもかかわらず `declarations.anchoring` が `Maybe.None` であるすべての `Lifecycle.Theorem(...)` Shape に対して発火します（`strict: true` では `Severity.Error`、`strict: false` では `Severity.Warning`）。なお、`verum_kernel::arch_parse::parse_foundation` は現在 `@arch_module(...)` 上で 6 つの組み込み CHL バリアントのみをパースしますが、`AP-039` は `verum_kernel::arch::Foundation::Custom` Shape がカーネルのアンチパターン検査へ入るたびにこの境界を強制します。
 
 ## 新しいベクトルが追加される仕組み {#how-new-vectors-get-added}
 

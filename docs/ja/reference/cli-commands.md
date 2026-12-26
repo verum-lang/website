@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "bc888653b0e625ab"
+canonicalSha256: "220aa63b27801ba4"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -16,11 +16,25 @@ slug: "/ja/docs/reference/cli-commands"
 
 ### `verum new <name>` {#verum-new}
 
-新しいプロジェクトを作成します。
+新しい Verum プロジェクトを作成します。
 
-### `verum init [path]` {#verum-init-path}
+フラグ:
+- `-p, --profile <application|systems|research>` — 利用可能な機能を制御する言語プロファイル。
+- `-t, --template <binary|library|web-api|cli-app>` — スキャフォールドするプロジェクトテンプレート（デフォルト `binary`）。
+- `--lib` — ライブラリプロジェクトを作成します（`--template library` の短縮形）。
+- `--vcs <git|none>` — 初期化するバージョン管理システム（デフォルト `git`）。
+- `--path <DIR>` — `./<name>` の代わりにカスタムディレクトリにプロジェクトを作成します。
 
-既存のディレクトリを初期化します。
+### `verum init --profile <PROFILE>` {#verum-init-profile}
+
+現在のディレクトリで Verum プロジェクトを初期化します。
+
+フラグ:
+- `-p, --profile <application|systems|research>`（必須） — 利用可能な機能を制御する言語プロファイル。
+- `-t, --template <binary|library|web-api|cli-app>` — スキャフォールドするプロジェクトテンプレート（デフォルト `binary`）。
+- `--lib` — ライブラリプロジェクトを作成します（`--template library` の短縮形）。
+- `--force` — 既存の `verum.toml` を上書きします。
+- `--name <NAME>` — プロジェクト名を上書きします（デフォルト: カレントディレクトリ名）。
 
 ### `verum deps add <name>` {#verum-deps-add}
 
@@ -194,12 +208,13 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 - `--deny-warnings` — すべての警告をエラー扱いにします（CI ゲート）。
 - `--profile <NAME>` — `[lint.profiles.<NAME>]` を適用します。環境変数 `VERUM_LINT_PROFILE` でも選択できます。
 - `--explain <RULE>` — ルールのドキュメント、違反例、推奨される修正方法を出力します。
+- `--open` — ルールのオンラインドキュメントページをシステムブラウザで開きます（`--explain <RULE>` が必須）。
+- `--inspect` — 保存済みワークスペースソースを検査し、レビュー済み編集内容を含むリビジョン紐付き JSON レポートを出力します（標準 lint フラグとは排他的）。
 - `--list-rules` — 既知のすべてのルールとそのカテゴリ、デフォルトの重大度を一覧表示します。
 - `--validate-config` — 設定ローダーのバリデータのみを実行し、0 または非 0 で終了します。pre-commit フックで使用します。
 - `--since <GIT_REF>` — 指定した ref（`HEAD~1`、`origin/main`、`abc123` など）以降に変更されたファイルのみを lint します。
 - `--severity <LEVEL>` — 指定レベル以上のみを報告します（`error | warn | info | hint`）。
-- `--format <FMT>` — `pretty`（デフォルト） | `json` | `sarif` | `github-actions` | `tap`。
-- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — 単一ルールの上書き（deny / warn / allow / forbid）。ビルド時フラグと同じ規約です。
+- `--format <FMT>` — `pretty`（デフォルト） | `human` | `json` | `sarif` | `github-actions`（`gha`） | `tap`。
 - `--watch` — ファイル変更時に再 lint します。初回スキャンを実行した後、ウォッチャーが FS イベントをデバウンス（300 ms）してパイプラインを再実行します。バナー行（`Watching for changes`、`change detected`）は stderr に出力されます。
 - `--watch-clear` — `--watch` と同様ですが、各再実行の前に画面をクリアします（ANSI `2J` + カーソルホーム）。
 - `--threads <N>` — ファイル単位フェーズの rayon ワーカー数。`0` で逐次実行（デバッグ補助）。デフォルトは論理 CPU 数です。
@@ -209,8 +224,10 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 - `--write-baseline` — 現在の実行で検出された問題セットを `.verum/lint-baseline.json`（または `--baseline` で渡されたパス）にスナップショット保存し、問題件数にかかわらず終了コード 0 で終了します。
 - `--no-baseline` — デフォルトパスのファイルが存在する場合でも、ベースライン読み込み経路を無効化します。
 - `--max-warnings <N>` — 警告数が `N` を超えた場合に実行を失敗させます（両方指定時は `--deny-warnings` に優先し、`N=0` は `--deny-warnings` と同等です）。
-- `--new-only-since <GIT_REF>` — `--since` と同様ですが、さらに `<GIT_REF>` 時点でも存在していた問題を除外し、現在のブランチで新たに導入された問題のみを表示します。
-- `--list-groups` — すべてのプリセット / グループ（`verum.strict`、`verum.pedantic` など）と各グループに含まれるルールを一覧表示します。
+- `--new-only-since <GIT_REF>` — `--since` と同様ですが、さらに `<GIT_REF>` 時点でも存在していた問題を除外し、現在のブランチで新たに導入された問題のみを表示します（`--since` とは排他的）。
+- `--list-groups` — すべての lint グループ（`verum::correctness`、`verum::strict`、`verum::pedantic`、`verum::nursery`、`verum::deprecated`）と各グループに含まれるルールを一覧表示します。
+
+`verum lint` のルールごとの重大度上書きは、`verum.toml` の `[lint.severity]` またはソース内の `@allow` / `@warn` / `@deny` 属性で設定します。`-D` / `-W` / `-A` / `-F` フラグは、`verum lint` ではなく `verum build` のコンパイラ lint に適用されます。
 
 #### `--format json` での出力順序 {#output-ordering-with-format-json}
 

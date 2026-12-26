@@ -4,7 +4,7 @@ title: Von Go
 description: "Für Go-Entwickler — Übertragung von Idiomen nach Verum."
 locale: "de"
 canonicalId: "migrating/from-go"
-canonicalSha256: "7d5209bdcfe3c414"
+canonicalSha256: "bdf2e14196256f6b"
 slug: "/de/docs/migrating/from-go"
 ---
 
@@ -28,7 +28,7 @@ sind Werte – nur besser).
 | `chan T` (gepuffert) | `let (tx, rx) = bounded<T>(N)` |
 | `chan T` (ungepuffert) | am nächsten kommt `bounded<T>(1)` — die Kapazität muss positiv sein |
 | `go f()` | `spawn f()` |
-| `select { case ... }` | `select { arm.await => ... }` (Schlüsselwort-Ausdruck) |
+| `select { case ... }` | `select { v = arm.await => ... }` (Schlüsselwort-Ausdruck) |
 | `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
 | `sync.WaitGroup` | `WaitGroup` |
 | `sync.Once` | `Once`, `OnceLock<T>` |
@@ -38,7 +38,7 @@ sind Werte – nur besser).
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | `?`-Operator |
 | `errors.Is` / `errors.As` | Pattern Matching auf Fehler-Summentypen |
-| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Printf("x=%d", x)` | `print(f"x={x}")` |
 | `fmt.Sprintf(...)` | `f"..."`-Formatliteral |
 | `import "foo/bar"` | `mount foo.bar` |
 | `package foo` | Modulpfad wird durch die Verzeichnisstruktur bestimmt |
@@ -287,8 +287,8 @@ eine `[coherence]`-Warnung aus.
 type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
 
 match user.manager {
-    Maybe.Some(m) => print(&f"manager: {m.name}"),
-    Maybe.None    => print(&"top-level"),
+    Maybe.Some(m) => print(f"manager: {m.name}"),
+    Maybe.None    => print("top-level"),
 }
 ```
 
@@ -298,12 +298,13 @@ Konstruktionsbedingt keine `nil`-Pointer-Dereferenzierungen.
 
 ## Performance {#performance}
 
-- **CBGR-Referenzen (Capability-basierte Generationenreferenzen; 1,2–1,7 ns pro Prüfung)**
+- **CBGR-Referenzen (Capability-basierte Generationenreferenzen; `< 15 ns`
+  Design-Budget, typischerweise niedrige einstellige Nanosekunden pro Prüfung)**
   kosten etwa so viel wie ein Go-Bounds-Check — weitaus günstiger als ein
   Refcount-Bump. Die Escape-Analyse eliminiert die Prüfung vollständig
   für Referenzen, die zu `&checked T` hochgestuft werden können.
-- **Native Binärdateien über LLVM** mit aggressiver Optimierung —
-  erwarten Sie das 0,9–1,0-Fache der Geschwindigkeit von C.
+- **Native Binärdateien über LLVM** mit aggressiver Optimierung — zielt auf
+  Parität zu nativem C.
 - **Kein GC.** Speicherverwaltung über RAII + CBGR. Keine GC-Pausen.
 - **`Mutex<T>` ist OS-basiert (Futex)**: `core.sync.mutex.Mutex<T>`
   blockiert den OS-Thread bei Konflikten (Contention), mit geringem
@@ -327,7 +328,7 @@ Konstruktionsbedingt keine `nil`-Pointer-Dereferenzierungen.
 | `pprof` | `verum profile` (Compiler-Phasenzeitmessung und statisches CBGR-Kostenmodell) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (integriert) |
-| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `go test -coverprofile=cover.out` | `verum test --coverage` (instrumentiert Funktionszähler; Dateiexport noch nicht implementiert) |
 | `delve` (Debugger) | `verum dap` (DAP-Server) |
 
 ---

@@ -5,7 +5,7 @@ description: "每一个 ATS-V 制品都会同时面向两类受众呈现：简�
 slug: "/zh/docs/architecture-types/dual-audience"
 locale: "zh"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "17df7e775cb20c7b"
+canonicalSha256: "f2b518fb5d07fb75"
 ---
 
 # 双受众表层 {#dual-audience-surface}
@@ -108,7 +108,7 @@ error: [ATS-V ATS-V-AP-001] CapabilityEscalation (in `payment.settlement`): Capa
 note: cog declares
         @arch_module(requires: [Capability.Read(ResourceTag.Database("ledger"))])
 note: Suggested fix: Add to @arch_module(requires: [..., Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)])
-note: docs: https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001
+note: docs: https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001
 ```
 
 紧凑、精确指向代码跨度，并附带修复指引与稳定的文档链接。开发者可在数秒内完成修复。

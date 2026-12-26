@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: Hola, mundo
 description: "Tu primer programa en Verum: el print canónico, un tipo de refinamiento y SMT en acción."
 locale: "es"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "3ac82b1c5109c95a"
+canonicalSha256: "4f2acd12efc3ca86"
 slug: "/es/docs/getting-started/hello-world"
 ---
 
@@ -77,7 +77,7 @@ para ver el esquema completo del manifiesto.
 
 ```verum
 // hello — aplicación Verum
-// Perfil: application (seguro por defecto, sin bloques `unsafe`)
+// Perfil: application (seguro por defecto, sin @unsafe)
 
 mount core.base.{List, Text, Maybe};
 
@@ -116,8 +116,11 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp` compila a VBC (Verum Bytecode) y lo ejecuta sin enlazar un
-ejecutable nativo. La CLI también informa el tiempo de ejecución, que
+`--interp` (abreviatura de `--tier interpret`) compila a VBC (Verum Bytecode) y
+lo ejecuta de inmediato sin enlazar un ejecutable nativo. Aunque `verum new`
+enumera `verum build` y `verum run` como pasos siguientes, empezar con
+`--interp` omite la compilación inicial LLVM AOT cuando solo buscas
+retroalimentación rápida. La CLI también informa el tiempo de ejecución, que
 depende de tu máquina y del programa.
 
 Sin un modo explícito, la ejecución del proyecto sigue `[codegen].tier`
@@ -244,7 +247,7 @@ error: compilation failed with 1 error
 tiempo de ejecución para los refinamientos que la verificación estática
 no puede resolver. El punto de entrada independiente `verum verify`
 ejecuta el pipeline SMT dedicado —enrutado a través de
-`verum_smt.BackendSwitcher`, que selecciona un adaptador o un portafolio
+`verum_smt::SmtBackendSwitcher`, que selecciona un adaptador o un portafolio
 según la combinación de teorías del predicado. Los refinamientos que el
 solucionador demuestra se borran en tiempo de ejecución; los que no
 puede descargar pasan a aserciones en tiempo de ejecución bajo
@@ -357,5 +360,5 @@ Esa es toda la forma del trabajo diario con Verum. Todo programa:
   `verum.toml`, módulos, paquetes cog, disposición del espacio de trabajo.
 - **[Tutorial de herramienta CLI tipada](/es/docs/tutorials/cli-tool)** —
   construye un programa pequeño y real desde cero (30 min).
-- **[Filosofía](/es/docs/foundations/principles)** — los seis principios de
-  diseño que dan forma a cada decisión en Verum.
+- **[Principios de ingeniería](/es/docs/foundations/principles)** — los diez principios de
+  ingeniería que dan forma a cada decisión en Verum.

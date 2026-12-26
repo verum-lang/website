@@ -5,7 +5,7 @@ description: "ATS-V のコーパス側：CorpusInvariant バリアント、@arch
 slug: "/ja/docs/architecture-types/primitives/corpus"
 locale: "ja"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "2a1e3004ccda16be"
+canonicalSha256: "6b2ae6f8d740b01d"
 ---
 
 # Corpus — cog 横断プリミティブ {#corpus-cross-cog-primitives}
@@ -116,7 +116,7 @@ public fn corpus_report_is_load_bearing(r: CorpusReport) -> Bool {
 module my_app.root;
 ```
 
-`@arch_corpus(...)` に未認識のフィールド名を渡すと `ArchParseError::UnknownField` が発生します。`invariants` を省略した場合、デフォルトで正準の 4 不変条件一覧すべてが適用されます。
+`@arch_corpus(...)` に未認識のフィールド名を渡すと `ArchParseError.UnknownField` が発生します。`invariants` を省略した場合、デフォルトで正準の 4 不変条件一覧すべてが適用されます。
 
 ## 5. 推移的ピアウォーカー (AP-019 / AP-024) {#5-transitive-peer-walker-ap-019-ap-024}
 

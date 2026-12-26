@@ -4,7 +4,7 @@ title: Выражения включения
 description: Выражения включения для списков, потоков, отображений, множеств и генераторов с единым синтаксисом клауз.
 locale: "ru"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/ru/docs/language/comprehensions"
 ---
 
@@ -157,9 +157,10 @@ fn main() {
 Самая ленивая из контейнерных форм — без материализации и без потоковой
 обвязки, только протокол итератора. Выражение `gen{…}` вычисляется в
 `Generator<T>`; функция может возвращать его под этим конкретным именем
-либо скрывать за экзистенциальным типом `some I: Iterator<Item = T>` —
-в Verum нет синтаксического сахара наподобие `impl Trait` в возвращаемом
-типе, ключевым словом здесь является `some` (см.
+либо скрывать за каноническим экзистенциальным типом возвращаемого значения
+`some I: Iterator<Item = T>` (грамматика также допускает `implement Protocol`
+и `impl Protocol` для статических типов протокола, но идиоматической
+экзистенциальной формой является `some`; см.
 [Обобщения → Экзистенциальные типы](/ru/docs/language/generics#existential-types)).
 
 ```verum
@@ -181,7 +182,7 @@ let g = gen{ i * i for i in 0..5 };
 `Generator<T>`, выводимый для выражения `gen{...}`, пока не связывает
 диспетчеризацию методов `Iterator` в проверщике типов: вызов `.collect()` или
 `.next()` выдаёт `error<E400>`, а обход циклом `for` выдаёт `error<E405>`.
-Для работающих ленивых итераторов сегодня используйте конструкторы из
+Для работающих ленивых итераторов используйте конструкторы из
 `core.async.generator` (`Generator.from_fn`, `generator_from_fn`,
 `generator_unfold`, `generator_range`, `generator_repeat`,
 `generator_successors`) или определяйте функцию-генератор (`fn*`).
@@ -262,7 +263,7 @@ let inc    = stream[0..=100];            // ленивый отрезок [0, 10
 Потоковые литералы принимаются парсером (`stream_literal_expr`) и имеют
 понижение в VBC, но самостоятельный вывод типов для потоковых литералов в
 настоящее время требует дополнительного контекста типов. Для работающих
-потоков сегодня используйте конструкторы из `core.async.stream` (`iter`,
+потоков используйте конструкторы из `core.async.stream` (`iter`,
 `stream_once`, `stream_empty`, `stream_repeat`, `stream_repeat_n`,
 `stream_from_fn`, `stream_unfold`, `interval`; см.
 [`stdlib/async`](/ru/docs/stdlib/async)).

@@ -4,7 +4,7 @@ title: 解构
 description: 在 `let`、赋值与函数参数中进行元组、数组、记录及嵌套解构。
 locale: "zh"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/zh/docs/language/destructuring"
 ---
 
@@ -80,7 +80,7 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### 变体 {#variants}
 
-变体解构结合了记录形式与元组形式：
+变体解构结合了记录形式与元组形式。由于多变体和类型是**可反驳的（refutable）**，裸 `let` 会被拒绝——请使用 `let ... else`、`if let` 或 `match`：
 
 ```verum
 type Event is
@@ -88,10 +88,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // 元组变体
-let Event.Keypress { code, modifiers } = ev; // 记录变体
-let Event.Tick = ev;                         // 单元变体
+let Event.Click(pos) = ev else { return; };  // 可反驳元组变体
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+仅当类型是不可反驳的单变体类型时，才允许使用裸 `let`。
 
 ## 解构赋值 {#destructuring-assignment}
 
@@ -107,11 +113,13 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // 数组位置赋值
 ```
 
-记录解构赋值：
+记录解构赋值会为模式中命名的已有可变变量重新赋值：
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // 更新 timeout 字段
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // 为局部 `timeout` 重新赋值
+cfg.timeout = timeout;
 ```
 
 ### 带解构的复合赋值 {#compound-assignment-with-destructuring}
@@ -131,7 +139,7 @@ let mut scores = [10, 20, 30];
 当解构可能失败（即可反驳模式，refutable pattern）时，使用 `let else` 强制提供一个发散（diverging）的后备分支：
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -151,8 +159,8 @@ let [first, ..rest] = items else {
 多个可反驳模式可以在 `if`/`while` 中用 `&&` 串联：
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -164,7 +172,7 @@ if let Some(a) = ra
 `while let` 的工作方式相同：
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -191,19 +199,22 @@ for (i, item) in items.enumerate() {
 
 ## 函数参数中的解构 {#destructuring-in-function-parameters}
 
-函数参数的模式可以是任意不可反驳模式：
+函数参数的模式可以是任意**不可反驳**模式（元组、记录、定长数组）：
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// 被拒绝——多变体和类型的变体是可反驳的：
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
-参数上的模式必须是**不可反驳的（irrefutable）**——它们必须总是能够匹配成功。在参数位置使用可反驳模式（例如某个变体）会导致编译错误。当需要匹配可反驳形状时，请改为在函数体内使用 `match`。
+参数上的模式必须是**不可反驳的（irrefutable）**——它们必须总是能够匹配成功。在参数位置使用可反驳模式（例如多变体和类型的变体）会导致编译错误。当需要匹配可反驳形状时，请改为在函数体内使用 `match`。
 
 ## 剩余与忽略 {#rest-and-ignore}
 
@@ -237,13 +248,17 @@ let Shape {
 
 ## 模式上的属性 {#attributes-on-patterns}
 
-单个模式绑定可以携带属性，用于优化提示或文档标注：
+函数参数模式可以携带适用于参数的合法属性，例如 `@unused`、`@noescape` 或 `@no_alias`：
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+诸如 `@must_use` 和 `@cold` 这样作用于函数或类型的属性，应附加到函数或类型声明上，而不是单个参数（`W0401`）或 `let` 绑定上（`let` 语句不接受在 `let` 与模式之间放置属性）。
 
 ## 语法 {#grammar}
 

@@ -4,7 +4,7 @@ title: 模块系统
 description: 加载器、注册表、ID 分配器、关键字规则与方法解析如何在 Verum 编译过程中协同工作。
 locale: "zh"
 canonicalId: "architecture/module-system"
-canonicalSha256: "898638192468772b"
+canonicalSha256: "ee99ca772da501e1"
 slug: "/zh/docs/architecture/module-system"
 ---
 
@@ -36,7 +36,7 @@ slug: "/zh/docs/architecture/module-system"
   `module core.mesh.xds.resources;`
 - 从文件系统推导出的*相对*形式（加载器的根目录是 `core/`，因此从文件系统推导出的键是 `mesh.xds.resources`）。
 
-两者必须解析为同一个键。在 `ModuleLoader` 和 `ModuleRegistry` 上设置 `cog_name` 即可强制执行这一点：任何首段与 cog 名称匹配的路径都会通过剥离该首段来进行规范化。`Pipeline::new_core` 和 `Pipeline::new` 均在会话级注册表以及从该会话派生的每个加载器上固定 `cog_name = "core"`，因此每个加载器看到的规范化规则都是相同的。
+两者必须解析为同一个键。在 `ModuleLoader` 和 `ModuleRegistry` 上设置 `cog_name` 即可强制执行这一点：任何首段与 cog 名称匹配的路径都会通过剥离该首段来进行规范化。`CompilationPipeline::new_core` 和 `CompilationPipeline::new` 均在会话级注册表以及从该会话派生的每个加载器上固定 `cog_name = "core"`，因此每个加载器看到的规范化规则都是相同的。
 
 ## 统一 ID 分配 —— 确保不变量 #2 和 #3 {#unified-id-allocation-ensuring-invariants-2-and-3}
 
@@ -47,7 +47,7 @@ slug: "/zh/docs/architecture/module-system"
   - 权威的 `ModuleRegistry` 句柄，该句柄拥有用于 `ModuleId` 分配的 `ModuleRegistry::next_id: Shared<AtomicU32>`。
 - `ModuleLoader` 维护独立的 `next_file_id` 和 `next_module_id` 计数器，并通过 `set_file_id_allocator` 和 `set_module_id_allocator` 接受共享分配器。
 - `Session::create_module_loader` 会将两个共享分配器接入它创建的每一个加载器。
-- `Session::module_id_allocator()` 和 `Session::file_id_allocator()` 会将 `Shared<AtomicU32>` 句柄分发给在其他地方创建的次级加载器（例如 `Pipeline::new` 中的 `lazy_resolver`）。
+- `Session::module_id_allocator()` 和 `Session::file_id_allocator()` 会将 `Shared<AtomicU32>` 句柄分发给在其他地方创建的次级加载器（例如 `CompilationPipeline::new` 中的 `lazy_resolver`）。
 
 实践规则是：**编译期间创建的每一个 `ModuleLoader` 都必须通过 `session.create_module_loader()` 构造，或者必须通过 setter 显式挂载两个分配器**。孤立地调用 `ModuleLoader::new(path)` 会创建私有计数器，从而违反不变量 #2。
 

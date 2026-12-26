@@ -4,7 +4,7 @@ title: "検証パイプライン"
 description: "SMT 検証サブシステム — VCGen（検証条件生成）、ルーティング、ポートフォリオ、証明抽出およびリプレイ境界、キャッシング、信頼カーネル検証 API について解説します。"
 locale: "ja"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "35c91fec62bf29fd"
+canonicalSha256: "4d1275285d1ade5a"
 slug: "/ja/docs/architecture/verification-pipeline"
 ---
 
@@ -37,11 +37,11 @@ slug: "/ja/docs/architecture/verification-pipeline"
 | **5.4** | エグゼキュータ | 同期 / ポートフォリオ / クロス検証、義務ごとのタイムアウト |
 | **5.5** | 証明抽出とリプレイ境界 | 診断用ソルバログの抽出。カーネルは不透明な SMT トレースを拒否（`UnsupportedSmtCertificate`） |
 | **5.6** | キャッシング | SMT-LIB フィンガープリント → 結果、`target/smt-cache/` |
-| **5.7** | 境界除去と CBGR ヒント | 安全性が証明された配列アクセスおよび参照ティアを Phase 6 に通知 |
+| **5.7** | 境界除去と CBGR ヒント | 安全性が証明された配列アクセスおよび参照ティアを Phase 5 の VBC コード生成および Phase 6 の単相化に通知 |
 
 ```mermaid
 flowchart TD
-    IN[["検証済み HIR<br/>（Phase 4 より）"]]
+    IN[["TypedAST<br/>（Phase 4 より）"]]
     S1["5.1 · 義務の収集<br/><i>篩型, ensures/requires,<br/>ループ不変条件, CBGR ヒント</i>"]
     S2["5.2 · SMT エンコーディング<br/><i>expr_to_smtlib + リフレクト定義</i>"]
     S3["5.3 · ケイパビリティルーター<br/><i>理論分類 →<br/>アダプタ / ポートフォリオ</i>"]
@@ -49,14 +49,14 @@ flowchart TD
     S5["5.5 · 証明抽出とリプレイ境界<br/><i>ソルバログ抽出 · 明示的なカーネル境界</i>"]
     S6["5.6 · キャッシング<br/><i>SMT-LIB フィンガープリント → 結果</i>"]
     S7["5.7 · 境界チェック除去と CBGR ヒント<br/><i>安全な配列アクセス · ティア</i>"]
-    OUT[["アノテーション付き HIR + 検証エビデンス"]]
+    OUT[["アノテーション付き TypedAST + 検証エビデンス"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
 
 ## 5.1 — 証明義務の収集 {#5-1-obligation-collection}
 
-型付けされた HIR を走査し、成立すべき論理的主張ごとに 1 つの `VerificationObligation` を生成します。
+`TypedAST`（および降格されている場合は検証トラックの MIR）を走査し、成立すべき論理的主張ごとに 1 つの `VerificationObligation` を生成します。
 
 各 `VerificationObligation` は、識別子、種別、コンテキストを構成するスコープ内の束縛、ゴール述語、生成元のソーススパン、および検証モード（`runtime` / `static` / `smt` / `portfolio` / `certified`）を保持します。
 

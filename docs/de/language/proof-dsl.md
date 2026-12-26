@@ -4,7 +4,7 @@ title: Beweis-DSL
 description: Theoreme, Lemmata, Taktiken und Kalkulationsbeweise in Verum.
 locale: "de"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9a6fe738ec2768d2"
+canonicalSha256: "9622a75fcf4a809a"
 slug: "/de/docs/language/proof-dsl"
 ---
 
@@ -220,18 +220,24 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` ist keine dem Compiler bekannte Metafunktion"}
+:::warning{title="`@llm_oracle` ist keine registrierte Compiler-Metafunktion"}
 
-Der Name ist nirgendwo im Compiler deklariert, sodass der obige Aufruf
+Jedes `@name(...)` in Ausdrucksposition wird vor der Typinferenz gegen die
+einzige Autorität `verum_ast::meta_fn::REGISTRY` geprüft. Da `@llm_oracle`
+weder eine registrierte Compiler-Metafunktion noch eine im Gültigkeitsbereich
+befindliche `meta`-Deklaration ist, wird ihr Aufruf in geprüftem Code direkt mit
 
-    warning<E0410>: unknown meta-function `@llm_oracle`
+    error<E0410>: unknown meta-function `@llm_oracle`
 
-auslöst und der Ausdruck den Typ `Unit` erhält — der nicht mit
-`Giry<Prop>` unifiziert, weshalb das Beispiel bei der Typprüfung stoppt.
-Die Standardbibliothek ruft ihn in `core/math/tactics.vr` ebenfalls auf,
-hinter einem `@cfg(feature = "llm_oracle")`-Gate, das standardmäßig
-deaktiviert ist. Lesen Sie den Block als die beabsichtigte Form einer
-Orakel-Taktik, nicht als ausführbaren Code.
+abgewiesen, statt als `Unit` typisiert oder zu `nil` abgesenkt zu werden
+(Aufrufe einer nicht expandierten lokalen `meta`-Deklaration werden ähnlich
+mit `error<E0441>` abgewiesen). Innerhalb eines `tactic`-Rumpfs dringt die
+Typprüfung nicht in den Rumpf vor (wie oben erwähnt), sodass dort nur die
+`E0410`-Warnung des Parsers greift. Die Standardbibliothek referenziert
+`@llm_oracle` in `core/math/tactics.vr` hinter einem
+`@cfg(feature = "llm_oracle")`-Gate, das standardmäßig deaktiviert ist.
+Lesen Sie den obigen Block als die beabsichtigte Form einer Orakel-Taktik
+und nicht als ausführbaren Code.
 :::
 
 Siehe **[reference/tactics — Benutzerdefinierte Taktiken](/de/docs/reference/tactics#user-defined-tactics)**
@@ -294,9 +300,11 @@ Ein Beweisterm — ein expliziter Ausdruck vom Typ der Aussage. Wird verwendet,
 wenn bereits ein konstruktiver Zeuge (*Witness*) vorliegt.
 
 ```verum
-theorem refl<T>(x: T) -> Path<T>(x, x)
+mount core.math.hott.{HottPath, refl};
+
+theorem eq_refl<T>(x: T) -> HottPath<T>(x, x)
 {
-    proof = path_refl(x)
+    proof = refl(x)
 }
 ```
 

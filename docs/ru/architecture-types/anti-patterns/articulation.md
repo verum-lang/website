@@ -5,7 +5,7 @@ description: "Антипаттерны онтологии границ, жизн
 slug: "/ru/docs/architecture-types/anti-patterns/articulation"
 locale: "ru"
 canonicalId: "architecture-types/anti-patterns/articulation"
-canonicalSha256: "82fb9658ea960b6e"
+canonicalSha256: "1ddb5d6f5c568d50"
 ---
 
 # Онтология границ / жизненного цикла / возможностей + гигиена артикуляции CVE (AP-011..AP-026 + AP-033..AP-040) {#boundary-lifecycle-capability-ontology-cve-articulation-hygiene-ap-011-ap-026-ap-033-ap-040}
@@ -567,21 +567,42 @@ module my_app.proof;
 институциональный дизайн) требует явного объявления, чтобы артефакт не
 унаследовал незаметно семантику CHL, которой он не удовлетворяет.
 
-**Исправление.** Добавьте `anchoring` в `@arch_module(declarations: ...)`:
+**Исправление.** Укажите `anchoring` внутри `ShapeDeclarations` всякий раз, когда
+ког `Lifecycle.Theorem(...)` работает под пользовательским фундаментом, отличным
+от CHL. Поскольку `verum_kernel::arch_parse::parse_foundation` сейчас принимает в
+`@arch_module(foundation: ...)` только шесть канонических голых вариантов CHL
+(`ZfcTwoInacc`, `Hott`, `Cubical`, `Cic`, `Mltt`, `Eff`) и отклоняет
+`CustomFoundation(...)` с ошибкой `ArchParseError.UnknownVariant`,
+пользовательский фундамент конструируется программно на `ModuleShape` (или
+цитируется через `@framework(<corpus>, "<citation>")` наряду с объявлением
+атрибута):
 
 ```verum
-@arch_module(
-    lifecycle: Lifecycle.Theorem("v1.0"),
-    foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
-    declarations: ShapeDeclarations {
-        anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
-        // ... или ControlTheory, DistributedProtocols, FunctionalSystems,
-        //     InstitutionalDesign, CustomAnchoring("...")
-        ..shape_declarations_empty()
-    },
-)
-module my_app.automaton;
+mount core.architecture.types.{
+    FormalAnchoring, Foundation, Lifecycle, ModuleShape,
+    ShapeDeclarations, shape_declarations_empty,
+    shape_default_for_unannotated,
+};
+
+public fn automaton_shape() -> ModuleShape {
+    ModuleShape {
+        lifecycle:  Lifecycle.Theorem("v1.0"),
+        foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
+        declarations: Maybe.Some(ShapeDeclarations {
+            anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
+            // ... или ControlTheory, DistributedProtocols, FunctionalSystems,
+            //     InstitutionalDesign, CustomAnchoring("...")
+            ..shape_declarations_empty()
+        }),
+        ..shape_default_for_unannotated()
+    }
+}
 ```
+
+При использовании `@arch_module(...)` для модуля, чей внешний корпус находится
+вне CHL, прикрепите `@framework(dfa_corpus, "...")` и объявите
+`declarations: ShapeDeclarations { anchoring: Maybe.Some(FormalAnchoring.AutomataTheory), ..shape_declarations_empty() }`
+непосредственно в атрибуте.
 
 ---
 

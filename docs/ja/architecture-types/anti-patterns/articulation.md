@@ -5,7 +5,7 @@ description: "境界、ライフサイクル、ケイパビリティ存在論の
 slug: "/ja/docs/architecture-types/anti-patterns/articulation"
 locale: "ja"
 canonicalId: "architecture-types/anti-patterns/articulation"
-canonicalSha256: "82fb9658ea960b6e"
+canonicalSha256: "1ddb5d6f5c568d50"
 ---
 
 # 境界 / ライフサイクル / ケイパビリティ存在論 + CVE 分節衛生（AP-011..AP-026 + AP-033..AP-040） {#boundary-lifecycle-capability-ontology-cve-articulation-hygiene-ap-011-ap-026-ap-033-ap-040}
@@ -364,21 +364,31 @@ CHL ドメインは `{ZfcTwoInacc, Cic, Mltt, Hott, Cubical, Eff}` です。`Cus
 
 **重要な理由.** [cve-architecture 仕様 §4.5](../cve/overview.md#anchoring-disclosure) に従い、CVE 法をカリー・ハワード・ローヴェア（Curry-Howard-Lawvere）アンカリングの範囲外（オートマトン理論、制御理論、分散プロトコル、機能システム、制度設計）へ拡張するには明示的な宣言が必要です。これにより、成果物が自身の満たしていない CHL セマンティクスを暗黙のうちに継承することを防ぎます。
 
-**是正策.** `@arch_module(declarations: ...)` に `anchoring` を追加します。
+**是正策.** `Lifecycle.Theorem(...)` cog が非 CHL カスタム基盤のもとで動作する場合は、常に `ShapeDeclarations` 内に `anchoring` を指定します。現在 `verum_kernel::arch_parse::parse_foundation` は `@arch_module(foundation: ...)` において 6 つの正規 CHL 裸バリアント（`ZfcTwoInacc`、`Hott`、`Cubical`、`Cic`、`Mltt`、`Eff`）のみを受理し、`CustomFoundation(...)` を `ArchParseError.UnknownVariant` として拒否するため、カスタム基盤は `ModuleShape` 上でプログラム的に構築します（または属性宣言と並べて `@framework(<corpus>, "<citation>")` で引用します）。
 
 ```verum
-@arch_module(
-    lifecycle: Lifecycle.Theorem("v1.0"),
-    foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
-    declarations: ShapeDeclarations {
-        anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
-        // ... または ControlTheory, DistributedProtocols, FunctionalSystems,
-        //     InstitutionalDesign, CustomAnchoring("...")
-        ..shape_declarations_empty()
-    },
-)
-module my_app.automaton;
+mount core.architecture.types.{
+    FormalAnchoring, Foundation, Lifecycle, ModuleShape,
+    ShapeDeclarations, shape_declarations_empty,
+    shape_default_for_unannotated,
+};
+
+public fn automaton_shape() -> ModuleShape {
+    ModuleShape {
+        lifecycle:  Lifecycle.Theorem("v1.0"),
+        foundation: Foundation.CustomFoundation("automata", "dfa_corpus"),
+        declarations: Maybe.Some(ShapeDeclarations {
+            anchoring: Maybe.Some(FormalAnchoring.AutomataTheory),
+            // ... または ControlTheory, DistributedProtocols, FunctionalSystems,
+            //     InstitutionalDesign, CustomAnchoring("...")
+            ..shape_declarations_empty()
+        }),
+        ..shape_default_for_unannotated()
+    }
+}
 ```
+
+外部コーパスが CHL の外側にあるモジュールで `@arch_module(...)` を使用する場合は、`@framework(dfa_corpus, "...")` を付与し、属性上で直接 `declarations: ShapeDeclarations { anchoring: Maybe.Some(FormalAnchoring.AutomataTheory), ..shape_declarations_empty() }` を宣言してください。
 
 ---
 

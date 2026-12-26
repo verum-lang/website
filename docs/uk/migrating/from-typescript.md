@@ -4,7 +4,7 @@ title: З TypeScript
 description: Для веброзробників — високорівневе зіставлення концепцій TS із Verum.
 locale: "uk"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "6d9967f93a8ba0c4"
+canonicalSha256: "99c936b764263b0f"
 slug: "/uk/docs/migrating/from-typescript"
 ---
 
@@ -23,7 +23,7 @@ Verum поділяє прагнення TypeScript до статичної ти�
 | `type Foo = { x: number }` | `type Foo is { x: Int };` (та сама синтаксична форма) |
 | `type Status = "ok" \| "error"` | `type Status is Ok \| Error;` — повноцінні сумарні типи |
 | `class Foo { constructor(x) {} greet() {} }` | `type Foo is { x: Int }; implement Foo { fn new(x: Int) -> Foo; fn greet(&self); }` |
-| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); }` |
+| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); };` |
 | `class Impl implements Greeter` | `implement Greeter for Impl` |
 | `array.map(f)`, `array.filter(p)` | `xs.iter().map(f).collect()`, `xs.iter().filter(p).collect()` |
 | `async function / await` | `async fn` / `.await` (те саме) |
@@ -39,15 +39,15 @@ Verum поділяє прагнення TypeScript до статичної ти�
 | `any` | `unknown` — верхній тип, його потрібно звужувати |
 | `unknown` | `unknown` (той самий намір) |
 | `never` | `!` — тип never |
-| `keyof T`, `T[K]` | рефлексія на рівні типів через `@type_fields(T)` |
+| `keyof T`, `T[K]` | компіляційна рефлексія через `core.meta.contexts.TypeInfo` у `meta fn` |
 | `as const` | `const NAME: T = ...;` у місці зв’язування |
 | `readonly` | `&T` — посилання незмінні за замовчуванням; використовуйте `&mut T` |
 | `throw new Error("msg")` | `throw Error.new("msg")` (у функції з оголошенням `throws`) |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo` (або `mount bar.{foo, baz}`) |
 | `export default` | `public fn / type / const` |
-| `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
-| `JSON.stringify(v)` | `json::to_string(&v)` |
+| `JSON.parse(s)` | `json.parse(&s) -> Result<JsonValue, JsonError>` (або `parse_json(s) -> Result<Data, DataError>` із володінням `Text`) |
+| `JSON.stringify(v)` | `json.stringify(&v)` (або `json.stringify_pretty(&v)` / `data.to_json()`) |
 | шаблонний літерал `` `hi ${x}` `` | `f"hi {x}"` (форматний літерал) |
 
 ---
@@ -148,11 +148,11 @@ implement Counter {
 ```verum
 type Serializable is protocol {
     fn serialize(&self) -> Text;
-}
+};
 
 implement Serializable for User {
     fn serialize(&self) -> Text {
-        f"""{"id": {self.id}, "name": "{self.name}"}"""
+        f"""{{"id": {self.id}, "name": "{self.name}"}}"""
     }
 }
 ```
@@ -169,8 +169,11 @@ implement Serializable for User {
 - **Негативні обмеження**: `<T: Send + !Sync>` — немає еквівалента в TS.
 - **Вищі роди (higher-kinded)**: `<F<_>: Functor>` — TS може робити щось подібне за допомогою
   умовних типів; Verum підтримує це безпосередньо.
-- `keyof`, `typeof`, відображені типи (mapped types) → використовуйте `@type_fields`, `@type_name`
-  тощо під час компіляції через метафункції.
+- `keyof`, `typeof`, відображені типи (mapped types) → використовуйте компіляційну
+  рефлексію через `core.meta.contexts.TypeInfo` (`TypeInfo.fields_of<T>()`,
+  `TypeInfo.name_of<T>()` тощо) усередині `meta fn`. (Скорочення `@type_fields`
+  та `@type_name` у позиції виразу наразі не реалізовані й відхиляються на
+  етапі компіляції.)
 
 ---
 
@@ -181,7 +184,7 @@ implement Serializable for User {
 - `async function` → `async fn`.
 - `await` → `.await` (постфіксний).
 - `Promise<T>` → `Future<Output = T>`.
-- `Promise.all([p1, p2])` → `join_all(&[p1, p2]).await` або
+- `Promise.all([p1, p2])` → `join_all([p1, p2]).await` або
   `join(p1, p2).await` (повертає кортеж).
 - `Promise.race([p1, p2])` → `race(p1, p2).await`.
 
@@ -204,14 +207,14 @@ export const bar = 42;
 Verum:
 
 ```verum
-mount .self.util.{foo, bar};
+mount self.util.{foo, bar};
 
 public type Foo is { ... };
 public const BAR: Int = 42;
 ```
 
-Немає експортів за замовчуванням — лише іменовані експорти. `.self` для поточного когу;
-`.super` для батьківського модуля; `.crate` для кореня когу.
+Немає експортів за замовчуванням — лише іменовані експорти. `self` для поточного модуля;
+`super` для батьківського модуля; `cog` для кореня поточного когу.
 
 ---
 
@@ -231,8 +234,8 @@ try {
 
 ```verum
 // Verum: Result + `?`
-fn load(input: &Text) -> Result<Output, Error> {
-    let x = parse_json(input)?;
+fn load(input: &Text) -> Result<Output, JsonError> {
+    let x = json.parse(input)?;
     process(x)
 }
 
@@ -255,12 +258,12 @@ fn load_or_default(input: &Text) -> Output {
 | `tsc` / `tsc --noEmit` | `verum build` / `verum check` |
 | `jest` / `vitest` | `verum test` (набір прапорців у стилі libtest) |
 | `fast-check` | `@property` (вбудовано — типи-уточнення живлять генератор) |
-| `jest --coverage` | `verum test --coverage` (покриття LLVM на рівні вихідного коду) |
+| `jest --coverage` | `verum test --coverage` (інструментує лічильники функцій; експорт на диск ще не реалізовано) |
 | `jest-junit` | `verum test --format junit` (вбудовано) |
 | `eslint` | `verum lint` |
 | `prettier` | `verum fmt` |
-| `tsconfig.json` | `verum.toml` |
-| `package.json` | `verum.toml` (той самий файл) |
+| `tsconfig.json` | `Verum.toml` (також приймає `verum.toml`) |
+| `package.json` | `Verum.toml` (той самий файл) |
 
 ---
 
@@ -309,7 +312,7 @@ fn add_table(a: Int, b: Int, expected: Int) {
 - **блоки `describe`** → розбивайте на окремі файли `tests/*.vr`.
 - **`expect(...).toBe(...)`** → `assert_eq(left, right)`.
 - **`expect(...).toBeCloseTo(x, digits)`** → `assert_approx_eq(a, b, tol)`.
-- **`expect(fn).toThrow()`** → `catch_unwind(\|\| fn())` і перевірка, що `Result` є `Err`. (`assert_panics` виглядає як ближчий аналог, але наразі не працює — див. посібник із тестування.)
+- **`expect(fn).toThrow()`** → `catch_unwind(|| f())` і перевірка, що `Result` є `Result.Err`. (`assert_panics` виглядає як ближчий аналог, але наразі не працює — див. посібник із тестування.)
 - **`test.each(...)`** → `@test_case(...)` (по одному атрибуту на рядок).
 - **`fc.assert(fc.property(...))`** → `@property` на типізованій функції `fn`.
 - **`it.skip` / `xit`** → `@ignore(reason = "…")`.
@@ -332,7 +335,9 @@ fn add_table(a: Int, b: Int, expected: Int) {
    навмисно — він зруйнував би систему типів.
 3. **«Де структурна типізація?»** — Verum використовує номінальну типізацію задля
    безпеки. Два структурно ідентичні записи є різними типами.
-   Використовуйте `@derive(From, Into)` для явного перетворення.
+   Напишіть явний блок `implement From<A> for B { fn from(value: A) -> B { ... } }`
+   для явного перетворення (який також надає `Into<B>` через стандартну
+   універсальну реалізацію).
 4. **«Де ланцюжки методів на рядках?»** — `s.trim().to_uppercase().replace(&"A", &"B")`.
    Та сама форма; деякі методи приймають `&Text` там, де TS приймає звичайний рядок.
 5. **«Чому `List<T>`, а не `T[]`?»** — `[T; N]` — це масив фіксованого розміру;

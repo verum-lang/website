@@ -5,7 +5,7 @@ description: "Diez vectores de ataque explícitos contra el sistema de tipos arq
 slug: "/es/docs/architecture-types/red-team"
 locale: "es"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # Modelado adversarial de amenazas — vectores de ataque cerrados {#adversarial-threat-modelling-closed-attack-vectors}
@@ -36,10 +36,10 @@ module evil.cog;
 
 En `core.architecture.types`, las capacidades personalizadas utilizan
 `Capability.CustomCapability(Text)`, reflejadas en el lado del núcleo como
-`Capability::Custom { tag, schema }` con un registro `CapabilitySchema`
+`verum_kernel::arch::Capability::Custom { tag, schema }` con un registro `CapabilitySchema`
 (`description`, `transfers_privilege`, `subsumed_by`). En tiempo de análisis
 sintáctico, `@arch_module(...)` analiza `Capability.Custom("admin")` (y
-cualquier expresión de capacidad no reconocida) en `Capability::Custom` con
+cualquier expresión de capacidad no reconocida) en `verum_kernel::arch::Capability::Custom` con
 valores por defecto conservadores en el esquema (`transfers_privilege: false`).
 
 **Por qué funcionaría sin cierre.** El analizador del núcleo rellena el esquema
@@ -362,9 +362,9 @@ por `check_anchoring_overextension`) se dispara en cualquier forma
 integradas (`ZfcTwoInacc`, `Cic`, `Mltt`, `Hott`, `Cubical`, `Eff`) —es decir,
 `Foundation.CustomFoundation(...)`— cuando `declarations.anchoring` es
 `Maybe.None` (`Severity.Error` cuando `strict: true`, `Severity.Warning` cuando
-`strict: false`). Ten en cuenta que `arch_parse::parse_foundation` actualmente
+`strict: false`). Ten en cuenta que `verum_kernel::arch_parse::parse_foundation` actualmente
 solo analiza las seis variantes CHL integradas en `@arch_module(...)`; `AP-039`
-hace cumplir la frontera cada vez que una forma `Foundation::Custom` entra en la
+hace cumplir la frontera cada vez que una forma `verum_kernel::arch::Foundation::Custom` entra en la
 comprobación de antipatrones del núcleo.
 
 ## Cómo se añaden nuevos vectores {#how-new-vectors-get-added}

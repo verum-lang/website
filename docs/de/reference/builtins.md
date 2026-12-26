@@ -4,7 +4,7 @@ title: Eingebaute Funktionen
 description: Autoritatives Verzeichnis der vom Compiler bereitgestellten eingebauten Funktionen, primitiven Typen und makrolosen Sprachkonstrukte von Verum.
 locale: "de"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/de/docs/reference/builtins"
 ---
 
@@ -79,6 +79,21 @@ eprint(f"Error: could not open {path}");
 
 Für Stream-Handles auf niedrigerer Ebene (`stdout()`, `stderr()`, `stdin()`,
 `read_line()`) binden Sie `core.io.stdio` mit `mount` ein.
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+Formatiert `value` mithilfe seiner `Debug`-Implementierung, schreibt es gefolgt
+von einem Zeilenumbruch in die Standardfehlerausgabe und gibt `value`
+unverändert zurück, sodass der Aufruf direkt in einen Ausdruck eingefügt werden
+kann. Exportiert aus `core.base.panic` und in `core.prelude` enthalten.
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -253,8 +268,11 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // Eingebaute Compilerfunktion unterstützt 2+ Futures; core.async exportiert außerdem join3, join4, join5.
 ```
 
-Pollt alle Futures nebenläufig und löst sich zu einem Tupel ihrer Ergebnisse
-auf, sobald jedes Future abgeschlossen ist.
+`join(...)` ist eine vom Compiler behandelte **variadische** eingebaute Funktion:
+Sie akzeptiert zwei oder mehr Futures, pollt alle nebenläufig und löst sich zu
+einem Tupel ihrer Ergebnisse mit passender Stelligkeit auf, sobald jedes Future
+abgeschlossen ist (im Unterschied zu den Funktionen fester Stelligkeit `join3`,
+`join4` und `join5`, die von `core.async` exportiert werden).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -537,6 +555,6 @@ stattdessen Typeigenschaften (`T.name`, `T.size`, `T.alignment`, `T.id`).
 - **[Asynchronität & Nebenläufigkeit](/de/docs/language/async-concurrency)** —
   `select`, `nursery`, `spawn` und `core.async`.
 - **[Getaggte Literale](/de/docs/language/tagged-literals)** — `f"..."` und
-  zur Kompilierzeit validierte Literale (`json#"..."`, `sql#"..."`, `rx#"..."`).
+  getaggte Literale (`json#"..."`, `sql#"..."`, `rx#"..."`).
 - **[Grammatik (EBNF)](/de/docs/reference/grammar-ebnf)** — vollständige
   Syntaxspezifikation.

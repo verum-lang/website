@@ -4,7 +4,7 @@ title: "Інтерфейс зовнішніх функцій (FFI)"
 description: "Документація Verum: FFI (інтерфейс зовнішніх функцій)."
 locale: "uk"
 canonicalId: "language/ffi"
-canonicalSha256: "b1fe1ed7bf1c3859"
+canonicalSha256: "63a4b4137cae349a"
 slug: "/uk/docs/language/ffi"
 ---
 
@@ -77,8 +77,8 @@ extern "C" {
 fn win_api_call(x: Int) -> Int;
 ```
 
-Конвенції виклику: `C`, `stdcall`, `fastcall`, `aapcs`, `swiftcall`
-та `naked` (для взаємодії з асемблером).
+Конвенції виклику: `C`, `stdcall`, `fastcall`, `sysv64`, `system`,
+`interrupt` та `naked` (для взаємодії з асемблером).
 
 ## Експорт функцій Verum у C {#exposing-verum-to-c}
 
@@ -113,7 +113,7 @@ ffi MyLib {
     memory_effects = Writes(out);
     thread_safe   = true;
     errors_via    = ReturnCode(result < 0);
-    @ownership(transfer_to = "caller", borrow = [input])
+    @ownership(transfer_to = "caller")
 }
 ```
 
@@ -141,9 +141,10 @@ ffi MyLib {
     результат дорівнює `expr`, було сигналізовано про помилку. Додатковий
     суфікс `with Errno` вказує, що код помилки міститься в `errno`:
     `ReturnValue(null) with Errno`.
-  - `Exception` — виняток C++ (для `extern "C++"`).
-- **`@ownership(...)`** — хто володіє виділеною пам’яттю, що запозичується,
-  а що передається. Режими:
+  - `Exception` — зовнішня межа розкручування/винятків у граматиці
+    протоколу помилок FFI (`extern "C++"` сама по собі не підтримується;
+    обгортайте бібліотеки C++ у прошарок `extern "C"`).
+- **`@ownership(...)`** — оголошує єдиний режим володіння для межі:
   - `transfer_to = "caller"` — виклик повертає ресурс у володіння;
     сторона, що викликає, має його звільнити.
   - `transfer_from = "caller"` — виклик перебирає володіння аргументом;
@@ -218,7 +219,7 @@ type CStruct is {
   передавати чи повертати за значенням у сигнатурах зовнішніх функцій.
   Натомість передавайте вказівник або посилання: `&[T; N]`, `&mut [T; N]`,
   `&unsafe [T; N]`, `*const [T; N]` та `*mut [T; N]` залишаються допустимими
-  параметрами-вказівниками (`CType::Ptr`).
+  параметрами-вказівниками.
 
 На 64-бітних цільових платформах ARM та x86 сторона виклику AOT може
 позичити локально сконструйований плоский запис `@repr(C)` із булевих
@@ -299,12 +300,19 @@ fn compare_bytes(left: *const Byte, right: *const Byte) -> Int32 {
 `verum.toml`:
 
 ```toml
-[dependencies]
-openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+[linker]
+library_paths = ["/usr/local/lib"]
+libraries = ["ssl", "crypto"]
+extra_flags = ["-Wl,--as-needed"]
 
-[build]
-link-search = ["/usr/local/lib"]
-c-flags = ["-DOPENSSL_VERSION=3"]
+[linker.linux]
+libraries = ["ssl", "crypto"]
+
+[linker.macos]
+extra_flags = ["-framework", "Security"]
+
+[linker.windows]
+libraries = ["kernel32", "user32"]
 ```
 
 Або скористайтеся скриптом збірки для складних конфігурацій. Див.
@@ -344,7 +352,7 @@ ffi Sodium {
     memory_effects = Writes(ciphertext);
     thread_safe   = true;
     errors_via    = ReturnCode(result != 0);
-    @ownership(borrow = [message, nonce, key, ciphertext])
+    @ownership(borrow)
 }
 
 const KEY_BYTES:    Int = 32;
@@ -354,23 +362,23 @@ const MAC_BYTES:    Int = 16;
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce = [0u8; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
     unsafe {
-        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+        Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
     out.resize(message.len() + MAC_BYTES, 0);
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
             out.as_mut_ptr(), message.as_ptr(), message.len(),
-            nonce.as_ptr(), key.as_ptr(),
+            (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
     let mut framed = List.from(nonce);
-    framed.extend(out);
+    framed.extend(out.into_iter());
     framed
 }
 ```

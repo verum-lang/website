@@ -4,7 +4,7 @@ title: TypeScript からの移行
 description: "Web 開発者向け — TypeScript の概念を Verum へ大まかにマッピングします。"
 locale: "ja"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "6d9967f93a8ba0c4"
+canonicalSha256: "99c936b764263b0f"
 slug: "/ja/docs/migrating/from-typescript"
 ---
 
@@ -22,7 +22,7 @@ Verum は静的型を活用したいという TypeScript の発想を共有し�
 | `type Foo = { x: number }` | `type Foo is { x: Int };`（同じ構文形式） |
 | `type Status = "ok" \| "error"` | `type Status is Ok \| Error;` — 本格的な直和型 |
 | `class Foo { constructor(x) {} greet() {} }` | `type Foo is { x: Int }; implement Foo { fn new(x: Int) -> Foo; fn greet(&self); }` |
-| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); }` |
+| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); };` |
 | `class Impl implements Greeter` | `implement Greeter for Impl` |
 | `array.map(f)`, `array.filter(p)` | `xs.iter().map(f).collect()`, `xs.iter().filter(p).collect()` |
 | `async function / await` | `async fn` / `.await`（同じ） |
@@ -38,15 +38,15 @@ Verum は静的型を活用したいという TypeScript の発想を共有し�
 | `any` | `unknown` — トップ型、絞り込み（narrowing）が必須 |
 | `unknown` | `unknown`（同じ意図） |
 | `never` | `!` — never 型 |
-| `keyof T`, `T[K]` | `@type_fields(T)` による型レベルリフレクション |
+| `keyof T`, `T[K]` | `meta fn` 内での `core.meta.contexts.TypeInfo` を介したコンパイル時リフレクション |
 | `as const` | 束縛箇所で `const NAME: T = ...;` |
 | `readonly` | `&T` — 参照はデフォルトで不変；可変には `&mut T` を使用 |
 | `throw new Error("msg")` | `throw Error.new("msg")`（`throws` 宣言された関数内） |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo`（または `mount bar.{foo, baz}`） |
 | `export default` | `public fn / type / const` |
-| `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
-| `JSON.stringify(v)` | `json::to_string(&v)` |
+| `JSON.parse(s)` | `json.parse(&s) -> Result<JsonValue, JsonError>`（または所有権付き `Text` を渡す `parse_json(s) -> Result<Data, DataError>`） |
+| `JSON.stringify(v)` | `json.stringify(&v)`（または `json.stringify_pretty(&v)` / `data.to_json()`） |
 | テンプレートリテラル `` `hi ${x}` `` | `f"hi {x}"`（フォーマットリテラル） |
 
 ---
@@ -142,11 +142,11 @@ implement Counter {
 ```verum
 type Serializable is protocol {
     fn serialize(&self) -> Text;
-}
+};
 
 implement Serializable for User {
     fn serialize(&self) -> Text {
-        f"""{"id": {self.id}, "name": "{self.name}"}"""
+        f"""{{"id": {self.id}, "name": "{self.name}"}}"""
     }
 }
 ```
@@ -162,7 +162,7 @@ implement Serializable for User {
 - `<T extends Serializable & Clone>` → `<T: Serializable + Clone>`。
 - **否定境界**：`<T: Send + !Sync>` — TS には相当するものがありません。
 - **高カインド型**：`<F<_>: Functor>` — TS では条件型である程度模倣できますが、Verum は直接サポートしています。
-- `keyof`、`typeof`、マップ型 → コンパイル時にメタ関数経由で `@type_fields`、`@type_name` などを使用します。
+- `keyof`、`typeof`、マップ型 → `meta fn` 内で `core.meta.contexts.TypeInfo`（`TypeInfo.fields_of<T>()`、`TypeInfo.name_of<T>()` など）を介したコンパイル時リフレクションを使用します。（式位置の `@type_fields` および `@type_name` 短縮構文は現在未実装であり、コンパイル時に拒否されます。）
 
 ---
 
@@ -173,7 +173,7 @@ implement Serializable for User {
 - `async function` → `async fn`。
 - `await` → `.await`（後置）。
 - `Promise<T>` → `Future<Output = T>`。
-- `Promise.all([p1, p2])` → `join_all(&[p1, p2]).await` または `join(p1, p2).await`（タプルを返します）。
+- `Promise.all([p1, p2])` → `join_all([p1, p2]).await` または `join(p1, p2).await`（タプルを返します）。
 - `Promise.race([p1, p2])` → `race(p1, p2).await`。
 
 **新機能**：`nursery { ... }` による構造化並行性 — nursery スコープがすべての子タスクの待機またはキャンセルを保証するため、「unhandled rejection」警告が発生しません。
@@ -193,13 +193,13 @@ export const bar = 42;
 Verum：
 
 ```verum
-mount .self.util.{foo, bar};
+mount self.util.{foo, bar};
 
 public type Foo is { ... };
 public const BAR: Int = 42;
 ```
 
-デフォルトエクスポートはありません — 名前付きエクスポートのみです。`.self` は現在の cog、`.super` は親モジュール、`.crate` は cog ルートを指します。
+デフォルトエクスポートはありません — 名前付きエクスポートのみです。`self` は現在のモジュール、`super` は親モジュール、`cog` は現在の cog ルートを指します。
 
 ---
 
@@ -219,8 +219,8 @@ try {
 
 ```verum
 // Verum: Result + `?`
-fn load(input: &Text) -> Result<Output, Error> {
-    let x = parse_json(input)?;
+fn load(input: &Text) -> Result<Output, JsonError> {
+    let x = json.parse(input)?;
     process(x)
 }
 
@@ -243,12 +243,12 @@ fn load_or_default(input: &Text) -> Output {
 | `tsc` / `tsc --noEmit` | `verum build` / `verum check` |
 | `jest` / `vitest` | `verum test`（libtest 風のフラグセット） |
 | `fast-check` | `@property`（組み込み — 篩型がジェネレータへ情報を供給） |
-| `jest --coverage` | `verum test --coverage`（LLVM ソースベースカバレッジ） |
+| `jest --coverage` | `verum test --coverage`（関数カウンタを計装。ディスクへのエクスポートは未実装） |
 | `jest-junit` | `verum test --format junit`（組み込み） |
 | `eslint` | `verum lint` |
 | `prettier` | `verum fmt` |
-| `tsconfig.json` | `verum.toml` |
-| `package.json` | `verum.toml`（同一ファイル） |
+| `tsconfig.json` | `Verum.toml`（`verum.toml` も受理） |
+| `package.json` | `Verum.toml`（同一ファイル） |
 
 ---
 
@@ -295,7 +295,7 @@ fn add_table(a: Int, b: Int, expected: Int) {
 - **`describe` ブロック** → 別々の `tests/*.vr` ファイルに分割します。
 - **`expect(...).toBe(...)`** → `assert_eq(left, right)`。
 - **`expect(...).toBeCloseTo(x, digits)`** → `assert_approx_eq(a, b, tol)`。
-- **`expect(fn).toThrow()`** → `catch_unwind(\|\| fn())` を呼び出し、`Result` が `Err` であることをアサートします。（`assert_panics` はより近い名前に見えますが、現在動作しません — テストガイドを参照してください。）
+- **`expect(fn).toThrow()`** → `catch_unwind(|| f())` を呼び出し、`Result` が `Result.Err` であることをアサートします。（`assert_panics` はより近い名前に見えますが、現在動作しません — テストガイドを参照してください。）
 - **`test.each(...)`** → `@test_case(...)`（1 行につき 1 属性）。
 - **`fc.assert(fc.property(...))`** → 型付き関数上の `@property`。
 - **`it.skip` / `xit`** → `@ignore(reason = "…")`。
@@ -312,7 +312,7 @@ CI 出力：`verum test --format junit > results.xml` は `jest-junit` のドロ
 
 1. **「なぜそもそもコンパイルするのですか？」** — Verum は予測可能なパフォーマンスと強力な静的保証を実現するためにネイティブバイナリへコンパイルします。
 2. **「`any` はどこですか？」** — `unknown` がトップ型です。値は使用前に `match` や `is` で絞り込む必要があります。`any` は意図的に省かれています — 型システムを骨抜きにしてしまうからです。
-3. **「構造的型付けはどこですか？」** — Verum は安全性のために公称型付け（nominal typing）を採用しています。構造的に同一の 2 つのレコードであっても別の型になります。明示的に変換するには `@derive(From, Into)` を使ってください。
+3. **「構造的型付けはどこですか？」** — Verum は安全性のために公称型付け（nominal typing）を採用しています。構造的に同一の 2 つのレコードであっても別の型になります。明示的に変換するには `implement From<A> for B { fn from(value: A) -> B { ... } }` ブロックを記述してください（これにより標準のブランケット実装を介して `Into<B>` も提供されます）。
 4. **「文字列のメソッドチェーンはどこですか？」** — `s.trim().to_uppercase().replace(&"A", &"B")`。形式は同じですが、TS が素の文字列を受け取る箇所で一部のメソッドは `&Text` を受け取ります。
 5. **「なぜ `T[]` ではなく `List<T>` なのですか？」** — `[T; N]` は固定長配列で、`List<T>` が動的配列です。この二重の区別（「配列対タプル」）は TS より明確になっています。
 

@@ -4,7 +4,7 @@ title: Desde Go
 description: Para desarrolladores de Go — mapeo de modismos a Verum.
 locale: "es"
 canonicalId: "migrating/from-go"
-canonicalSha256: "7d5209bdcfe3c414"
+canonicalSha256: "bdf2e14196256f6b"
 slug: "/es/docs/migrating/from-go"
 ---
 
@@ -27,7 +27,7 @@ los tipos suma son reales, los errores son valores pero mejores).
 | `chan T` (con búfer) | `let (tx, rx) = bounded<T>(N)` |
 | `chan T` (sin búfer) | lo más cercano es `bounded<T>(1)` — la capacidad debe ser positiva |
 | `go f()` | `spawn f()` |
-| `select { case ... }` | `select { arm.await => ... }` (expresión de palabra clave) |
+| `select { case ... }` | `select { v = arm.await => ... }` (expresión de palabra clave) |
 | `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
 | `sync.WaitGroup` | `WaitGroup` |
 | `sync.Once` | `Once`, `OnceLock<T>` |
@@ -37,7 +37,7 @@ los tipos suma son reales, los errores son valores pero mejores).
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | operador `?` |
 | `errors.Is` / `errors.As` | coincidencia de patrones sobre tipos suma de error |
-| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Printf("x=%d", x)` | `print(f"x={x}")` |
 | `fmt.Sprintf(...)` | literal de formato `f"..."` |
 | `import "foo/bar"` | `mount foo.bar` |
 | `package foo` | ruta del módulo determinada por la estructura de directorios |
@@ -280,8 +280,8 @@ actualmente una advertencia `[coherence]`.
 type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
 
 match user.manager {
-    Maybe.Some(m) => print(&f"manager: {m.name}"),
-    Maybe.None    => print(&"top-level"),
+    Maybe.Some(m) => print(f"manager: {m.name}"),
+    Maybe.None    => print("top-level"),
 }
 ```
 
@@ -291,12 +291,13 @@ Sin desreferencias de punteros `nil` por construcción.
 
 ## Rendimiento {#performance}
 
-- **Referencias CBGR (referencias generacionales basadas en capacidades, 1.2–1.7 ns por comprobación)**: tienen aproximadamente
-  el coste de una comprobación de límites en Go — mucho más barato que incrementar un conteo de referencias.
-  El análisis de escape elimina la comprobación por completo en las referencias
-  que pueden promoverse a `&checked T`.
-- **Binarios nativos mediante LLVM** con optimización agresiva — espera
-  velocidades de 0.9–1.0× respecto a C.
+- **Referencias CBGR (presupuesto de diseño < 15 ns, normalmente unos pocos
+  nanosegundos por comprobación)**: tienen aproximadamente el coste de una
+  comprobación de límites en Go — mucho más barato que incrementar un conteo de
+  referencias. El análisis de escape elimina la comprobación por completo en las
+  referencias que pueden promoverse a `&checked T`.
+- **Binarios nativos mediante LLVM** con optimización agresiva — orientados a la
+  paridad nativa con C.
 - **Sin GC.** Gestión de memoria mediante RAII + CBGR. Sin pausas de recolección de basura.
 - **`Mutex<T>` está respaldado por el SO (futex)**: `core.sync.mutex.Mutex<T>`
   bloquea el hilo del sistema operativo en caso de contención, con baja sobrecarga
@@ -319,7 +320,7 @@ Sin desreferencias de punteros `nil` por construcción.
 | `pprof` | `verum profile` (tiempos de fases del compilador y modelo estático de costes CBGR) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (integrado) |
-| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `go test -coverprofile=cover.out` | `verum test --coverage` (instrumenta contadores de funciones; la exportación a archivo aún no está implementada) |
 | `delve` (depurador) | `verum dap` (servidor DAP) |
 
 ---

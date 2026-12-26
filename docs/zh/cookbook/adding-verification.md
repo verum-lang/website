@@ -1,9 +1,9 @@
 ---
-title: "为现有函数添加 `@verify(formal)`"
+title: "为现有函数添加 @verify(formal)"
 description: 逐步将普通函数沿着验证阶梯向上提升。
 locale: "zh"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "48523f2f151a94aa"
+canonicalSha256: "af1368222bbaf967"
 slug: "/zh/docs/cookbook/adding-verification"
 ---
 

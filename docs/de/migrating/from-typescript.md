@@ -4,7 +4,7 @@ title: Von TypeScript
 description: "Für Webentwickler — eine kompakte Gegenüberstellung von TS-Konzepten und Verum."
 locale: "de"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "6d9967f93a8ba0c4"
+canonicalSha256: "99c936b764263b0f"
 slug: "/de/docs/migrating/from-typescript"
 ---
 
@@ -23,7 +23,7 @@ nichts — sie werden nach der Verifikation vollständig gelöscht.
 | `type Foo = { x: number }` | `type Foo is { x: Int };` (gleiche syntaktische Form) |
 | `type Status = "ok" \| "error"` | `type Status is Ok \| Error;` — echte Summentypen |
 | `class Foo { constructor(x) {} greet() {} }` | `type Foo is { x: Int }; implement Foo { fn new(x: Int) -> Foo; fn greet(&self); }` |
-| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); }` |
+| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); };` |
 | `class Impl implements Greeter` | `implement Greeter for Impl` |
 | `array.map(f)`, `array.filter(p)` | `xs.iter().map(f).collect()`, `xs.iter().filter(p).collect()` |
 | `async function / await` | `async fn` / `.await` (identisch) |
@@ -39,15 +39,15 @@ nichts — sie werden nach der Verifikation vollständig gelöscht.
 | `any` | `unknown` — Top-Typ, muss eingegrenzt (narrowed) werden |
 | `unknown` | `unknown` (gleiche Absicht) |
 | `never` | `!` — der Never-Typ |
-| `keyof T`, `T[K]` | Reflection auf Typebene über `@type_fields(T)` |
+| `keyof T`, `T[K]` | Kompilierzeit-Reflection über `core.meta.contexts.TypeInfo` in einer `meta fn` |
 | `as const` | `const NAME: T = ...;` an der Bindungsstelle |
 | `readonly` | `&T` — Referenzen sind standardmäßig unveränderlich; verwenden Sie `&mut T` |
 | `throw new Error("msg")` | `throw Error.new("msg")` (in einer mit `throws` deklarierten Funktion) |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo` (oder `mount bar.{foo, baz}`) |
 | `export default` | `public fn / type / const` |
-| `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
-| `JSON.stringify(v)` | `json::to_string(&v)` |
+| `JSON.parse(s)` | `json.parse(&s) -> Result<JsonValue, JsonError>` (oder `parse_json(s) -> Result<Data, DataError>` mit besessenem `Text`) |
+| `JSON.stringify(v)` | `json.stringify(&v)` (oder `json.stringify_pretty(&v)` / `data.to_json()`) |
 | Template-Literal `` `hi ${x}` `` | `f"hi {x}"` (Formatliteral) |
 
 ---
@@ -149,11 +149,11 @@ implement Counter {
 ```verum
 type Serializable is protocol {
     fn serialize(&self) -> Text;
-}
+};
 
 implement Serializable for User {
     fn serialize(&self) -> Text {
-        f"""{"id": {self.id}, "name": "{self.name}"}"""
+        f"""{{"id": {self.id}, "name": "{self.name}"}}"""
     }
 }
 ```
@@ -171,8 +171,11 @@ Interfaces können andere Interfaces erweitern — `extends Base1 + Base2`.
 - **Höherstufige Typen (Higher-kinded)**: `<F<_>: Functor>` — TS kann
   dies gewissermaßen über Conditional Types nachbilden; Verum unterstützt
   es direkt.
-- `keyof`, `typeof`, Mapped Types → verwenden Sie `@type_fields`,
-  `@type_name` usw. zur Kompilierzeit über Meta-Funktionen.
+- `keyof`, `typeof`, Mapped Types → verwenden Sie Kompilierzeit-Reflection
+  über `core.meta.contexts.TypeInfo` (`TypeInfo.fields_of<T>()`,
+  `TypeInfo.name_of<T>()` usw.) innerhalb einer `meta fn`. (Kurzformen
+  wie `@type_fields` und `@type_name` in Ausdrucksposition sind derzeit
+  nicht implementiert und werden zur Kompilierzeit abgewiesen.)
 
 ---
 
@@ -183,7 +186,7 @@ Nahezu identisch:
 - `async function` → `async fn`.
 - `await` → `.await` (Postfix).
 - `Promise<T>` → `Future<Output = T>`.
-- `Promise.all([p1, p2])` → `join_all(&[p1, p2]).await` oder
+- `Promise.all([p1, p2])` → `join_all([p1, p2]).await` oder
   `join(p1, p2).await` (gibt ein Tupel zurück).
 - `Promise.race([p1, p2])` → `race(p1, p2).await`.
 
@@ -206,14 +209,14 @@ export const bar = 42;
 Verum:
 
 ```verum
-mount .self.util.{foo, bar};
+mount self.util.{foo, bar};
 
 public type Foo is { ... };
 public const BAR: Int = 42;
 ```
 
-Keine Default-Exports — nur benannte Exports. `.self` für das aktuelle
-Cog; `.super` für das übergeordnete Modul; `.crate` für das
+Keine Default-Exports — nur benannte Exports. `self` für das aktuelle
+Modul; `super` für das übergeordnete Modul; `cog` für das aktuelle
 Cog-Wurzelverzeichnis.
 
 ---
@@ -234,8 +237,8 @@ try {
 
 ```verum
 // Verum: Result + `?`
-fn load(input: &Text) -> Result<Output, Error> {
-    let x = parse_json(input)?;
+fn load(input: &Text) -> Result<Output, JsonError> {
+    let x = json.parse(input)?;
     process(x)
 }
 
@@ -258,12 +261,12 @@ fn load_or_default(input: &Text) -> Output {
 | `tsc` / `tsc --noEmit` | `verum build` / `verum check` |
 | `jest` / `vitest` | `verum test` (Flag-Satz im Stil von libtest) |
 | `fast-check` | `@property` (integriert — Verfeinerungstypen speisen den Generator) |
-| `jest --coverage` | `verum test --coverage` (LLVM-quellbasierte Coverage) |
+| `jest --coverage` | `verum test --coverage` (instrumentiert Funktionszähler; Export auf Festplatte noch nicht implementiert) |
 | `jest-junit` | `verum test --format junit` (integriert) |
 | `eslint` | `verum lint` |
 | `prettier` | `verum fmt` |
-| `tsconfig.json` | `verum.toml` |
-| `package.json` | `verum.toml` (dieselbe Datei) |
+| `tsconfig.json` | `Verum.toml` (akzeptiert auch `verum.toml`) |
+| `package.json` | `Verum.toml` (dieselbe Datei) |
 
 ---
 
@@ -313,7 +316,7 @@ Wichtige Zuordnungen:
 - **`describe`-Blöcke** → in separate `tests/*.vr`-Dateien aufteilen.
 - **`expect(...).toBe(...)`** → `assert_eq(left, right)`.
 - **`expect(...).toBeCloseTo(x, digits)`** → `assert_approx_eq(a, b, tol)`.
-- **`expect(fn).toThrow()`** → `catch_unwind(|| fn())` und prüfen, dass das `Result` ein `Err` ist. (`assert_panics` liest sich zwar als die nähere Entsprechung, funktioniert derzeit aber nicht — siehe Testleitfaden.)
+- **`expect(fn).toThrow()`** → `catch_unwind(|| f())` und prüfen, dass das `Result` ein `Result.Err` ist. (`assert_panics` liest sich zwar als die nähere Entsprechung, funktioniert derzeit aber nicht — siehe Testleitfaden.)
 - **`test.each(...)`** → `@test_case(...)` (ein Attribut pro Zeile).
 - **`fc.assert(fc.property(...))`** → `@property` an einer typisierten Funktion.
 - **`it.skip` / `xit`** → `@ignore(reason = "…")`.
@@ -337,8 +340,10 @@ Schritt-für-Schritt-Anleitung: **[Tutorials → Test-Walkthrough](/de/docs/tuto
    gibt absichtlich kein `any` — es würde das Typsystem aushebeln.
 3. **„Wo ist strukturelle Typisierung?“** — Verum verwendet aus
    Sicherheitsgründen nominale Typisierung. Zwei strukturell identische
-   Records sind unterschiedliche Typen. Verwenden Sie `@derive(From, Into)`,
-   um explizit zu konvertieren.
+   Records sind unterschiedliche Typen. Schreiben Sie einen expliziten
+   Block `implement From<A> for B { fn from(value: A) -> B { ... } }`,
+   um explizit zu konvertieren (was über die pauschale Standardimplementierung
+   auch `Into<B>` bereitstellt).
 4. **„Wo ist Method Chaining auf Strings?“** — `s.trim().to_uppercase().replace(&"A", &"B")`.
    Gleiche Form; manche Methoden erwarten ein `&Text`, wo TS einen
    einfachen String nimmt.

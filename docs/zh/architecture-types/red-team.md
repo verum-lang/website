@@ -5,7 +5,7 @@ description: "针对 ATS-V 架构类型系统的十种显式攻击向量（5 种
 slug: "/zh/docs/architecture-types/red-team"
 locale: "zh"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # 对抗性威胁建模——已封堵的攻击向量 {#adversarial-threat-modelling-closed-attack-vectors}
@@ -29,7 +29,7 @@ canonicalSha256: "0a9bef37f537c458"
 module evil.cog;
 ```
 
-在 `core.architecture.types` 中，自定义能力使用 `Capability.CustomCapability(Text)`，在内核侧镜像为 `Capability::Custom { tag, schema }` 并携带 `CapabilitySchema` 记录（`description`、`transfers_privilege`、`subsumed_by`）。在解析期，`@arch_module(...)` 会将 `Capability.Custom("admin")`（以及任何无法识别的能力表达式）解析为带有保守默认模式（`transfers_privilege: false`）的 `Capability::Custom`。
+在 `core.architecture.types` 中，自定义能力使用 `Capability.CustomCapability(Text)`，在内核侧镜像为 `verum_kernel::arch::Capability::Custom { tag, schema }` 并携带 `CapabilitySchema` 记录（`description`、`transfers_privilege`、`subsumed_by`）。在解析期，`@arch_module(...)` 会将 `Capability.Custom("admin")`（以及任何无法识别的能力表达式）解析为带有保守默认模式（`transfers_privilege: false`）的 `verum_kernel::arch::Capability::Custom`。
 
 **未封堵时为何能得逞。**
 当源码提供自定义标签时，内核解析器会为模式填入保守默认值，但不会对照注册表校验 `tag`。由于组合检查 `B.requires ⊆ A.exposes` 按标签名称匹配自定义能力，要求同一未注册 `"admin"` 标签的下游 cog 会毫无报错地通过组合检查，从而让任意自定义能力名称绕过本体审查。
@@ -248,7 +248,7 @@ fn institutional_shape() -> ModuleShape {
 依据 [CVE 形式化锚定边界](./cve/overview.md#anchoring-disclosure)，在某领域建立形式化锚定之前适用方法论 CVE，建立之后适用已锚定形式化 CVE。若缺少显式的 `FormalAnchoring`，自定义的非 CHL `[T]` 制品就会静默宣称已锚定形式化语义，却不指明其锚定传统。
 
 **封堵机制。**
-[`AP-039 AnchoringOverextension`](./anti-patterns/articulation.md#ap-039)（内核消解 `kernel_arch_anchoring_overextension_check`，由 `check_anchoring_overextension` 实现）会对任何基础位于六种内置 CHL 变体（`ZfcTwoInacc`、`Cic`、`Mltt`、`Hott`、`Cubical`、`Eff`）之外——即 `Foundation.CustomFoundation(...)`——且 `declarations.anchoring` 为 `Maybe.None` 的 `Lifecycle.Theorem(...)` Shape 触发（`strict: true` 时为 `Severity.Error`，`strict: false` 时为 `Severity.Warning`）。请注意，`arch_parse::parse_foundation` 目前在 `@arch_module(...)` 上仅解析六种内置 CHL 变体；每当 `Foundation::Custom` Shape 进入内核反模式检查时，`AP-039` 都会强制守住该边界。
+[`AP-039 AnchoringOverextension`](./anti-patterns/articulation.md#ap-039)（内核消解 `kernel_arch_anchoring_overextension_check`，由 `check_anchoring_overextension` 实现）会对任何基础位于六种内置 CHL 变体（`ZfcTwoInacc`、`Cic`、`Mltt`、`Hott`、`Cubical`、`Eff`）之外——即 `Foundation.CustomFoundation(...)`——且 `declarations.anchoring` 为 `Maybe.None` 的 `Lifecycle.Theorem(...)` Shape 触发（`strict: true` 时为 `Severity.Error`，`strict: false` 时为 `Severity.Warning`）。请注意，`verum_kernel::arch_parse::parse_foundation` 目前在 `@arch_module(...)` 上仅解析六种内置 CHL 变体；每当 `verum_kernel::arch::Foundation::Custom` Shape 进入内核反模式检查时，`AP-039` 都会强制守住该边界。
 
 ## 新向量的添加流程 {#how-new-vectors-get-added}
 

@@ -4,7 +4,7 @@ title: 属性
 description: "Verum におけるコンパイル時 `@name` アノテーション：導出、メモリレイアウト、検証、FFI、最適化、テスト、条件付きコンパイル。"
 locale: "ja"
 canonicalId: "language/attributes"
-canonicalSha256: "183935ec7d50e9d2"
+canonicalSha256: "09442f5a6bb944e1"
 slug: "/ja/docs/language/attributes"
 ---
 
@@ -72,15 +72,19 @@ type Flags is {
 ### 検証 — `@verify` {#verification-verify}
 
 ```verum
-@verify(runtime)      // 実行時アサーションのみ
-@verify(static)       // 静的な型レベルおよび CBGR チェック
-@verify(formal)       // 完全な SMT 検証（本番環境での推奨デフォルト）
-@verify(fast)         // 短いタイムアウト（難解なゴールでは中断する場合があります）
-@verify(proof)        // ユーザー提供のタクティク証明、証明カーネルによる再検証
-@verify(thorough)     // 延長タイムアウト＋停止性チェック付きのポートフォリオ競合
-@verify(reliable)     // thorough ＋ デュアルソルバによる全会一致合意
-@verify(certified)    // reliable ＋ 証明カーネル再検証済みのエクスポート可能な証明証明書
-@verify(synthesize)   // 仕様から項を合成
+@verify(runtime)           // 実行時アサーションのみ
+@verify(static)            // 静的な型レベルおよび CBGR チェック
+@verify(formal)            // 完全な SMT 検証（本番環境での推奨デフォルト）
+@verify(fast)              // 短いタイムアウト（難解なゴールでは中断する場合があります）
+@verify(proof)             // ユーザー提供のタクティク証明、証明カーネルによる再検証
+@verify(thorough)          // 延長タイムアウト＋停止性チェック付きのポートフォリオ競合
+@verify(reliable)          // thorough ＋ デュアルソルバによる全会一致合意
+@verify(certified)         // reliable ＋ 証明カーネル再検証済みのエクスポート可能な証明証明書
+@verify(synthesize)        // 仕様から項を合成
+@verify(complexity_typed)  // 有界算術の多項式時間検証
+@verify(coherent_static)   // 静的な運用コヒーレンス検査
+@verify(coherent_runtime)  // coherent_static ＋ 実行時モニタの出力
+@verify(coherent)          // 完全な双方向の静的＋実行時コヒーレンス検証
 ```
 
 戦略は**どのような保証を望むか**を制御し、ソルバサブシステムはケイパビリティルータを通じて**どのバックエンド**が義務を証明するかを選択します。
@@ -92,21 +96,30 @@ type Flags is {
 | `runtime` | — | n/a | — | — | 開発 / デバッグ時（実行時コストを許容） |
 | `static` | — | n/a | — | — | 構造的 / CBGR のみのチェック |
 | `formal` | ✓ | 1× | — | — | 篩の義務に対するデフォルト |
+| `proof` | ✓ / タクティク | 1× | カーネル再検証 | — | ユーザー提供のタクティク証明 |
 | `fast` | ✓ | 0.3× | — | — | IDE / 入力中の検証（部分的なカバレッジを許容） |
-| `thorough` | ✓ | 2× | ポートフォリオ | — | リリースビルド、網羅性の拡張 |
-| `certified` | ✓ | 3× | ポートフォリオ + カーネルリプレイ | ✓ | 証明証明書の出荷時 |
+| `thorough` | ✓ | 2× | ポートフォリオ | — | リリースビルド、必須の不変条件と停止性 |
+| `reliable` | ✓ | 2× | デュアルソルバ合意 | — | ソルバの合意を必要とする高保証コード |
+| `certified` | ✓ | 3× | ポートフォリオ + カーネルリプレイ | ✓ | エクスポート可能な証明証明書の出荷時 |
 | `synthesize` | ✓ | 5× | — | — | 仕様からの関数本体の導出 |
+| `complexity_typed` | ✓ | 有界 | — | — | 有界算術の多項式時間フラグメント |
+| `coherent_static` | ✓ | 1× | — | — | コンパイル時の運用コヒーレンス検査 |
+| `coherent_runtime` | ✓ | 1× | — | — | `coherent_static` ＋ 実行時モニタの出力 |
+| `coherent` | ✓ | 2× | 双方向 | — | 完全な静的＋実行時コヒーレンス検証 |
 
 ソルバ側の設定項目（タイムアウト、メモリ上限、量化子戦略、キャッシュ）は `verum.toml` の `[verify.solver]` に記述します — **[検証 → ソルバチューニング](/ja/docs/verification/solver-tuning)** および **[検証 → SMT ルーティング](/ja/docs/verification/smt-routing)** を参照してください。
 
 **優先順位**（高 → 低）：
 
-1. CLI フラグ（`verum verify --strategy thorough`）。
+1. CLI フラグ（`verum verify --mode thorough` または `-m thorough`）。
 2. `--verify-profile <name>` が指定されている場合は `[verify.profiles.<name>]`。
-3. そのモジュールサブツリー内の関数に対する `[verify.modules."<path>"]`。
-4. 要素に付与された `@verify(<strategy>)` 属性。
-5. トップレベルの `[verify].default_strategy`。
-6. 組み込みデフォルト（`formal`）。
+3. 要素に付与された `@verify(<strategy>)` 属性。
+4. トップレベルの `[verify].default_strategy`。
+5. 組み込みデフォルト（`formal`）。
+
+:::note{title="モジュール単位のマニフェスト上書き"}
+`[verify.modules."<path>"]` は `verum.toml` マニフェストパーサによって将来向けの予約済みセクションとして受理されますが、モジュール単位のディスパッチはまだ検証パイプラインに組み込まれていません。現在有効な上書きには、要素レベルの `@verify(...)` 属性、または `--verify-profile` と併用する名前付き `[verify.profiles.<name>]` プロファイルを使用してください。
+:::
 
 `@verify` は重複不可です（1 つの要素に 2 回重ねると `W0403` が発生します）。単一の属性内でフォールバック戦略を連鎖させることができます（`@verify([proof, static, runtime])`）：
 
@@ -117,13 +130,20 @@ fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
 }
 ```
 
-フェーズレベルの `VerificationConfig.mode`（`[verify]` 内）は、注釈のない関数に対するフォールバックとして機能します：
+プロジェクト全体のフォールバック検証は、`verum.toml` の `[verify].default_strategy`（検証パイプライン用）および `[profile.<name>].verification`（ビルドプロファイル用）を通じて設定します：
 
-| `[verify].mode` | `@verify` なしの `fn` への効果 |
-|---|---|
-| `runtime` | SMT を完全にスキップ（`@verify(runtime)` と同等） |
-| `auto` | SMT を実行（デフォルトの `formal` と同等） |
-| `proof` | タクティク証明 / カーネルリプレイへルーティング |
+```toml
+[verify]
+default_strategy = "formal"       # 文法上の 13 戦略のいずれか
+
+[profile.release]
+verification = "certified"        # 任意の戦略または "none"（小文字、アンダースコアなし）
+```
+
+| 設定 | デフォルト | 指定可能な値 |
+|---|---|---|
+| `[verify].default_strategy` | `"formal"` | 文法上の 13 戦略のいずれか（`runtime`、`static`、`formal`、`proof`、`fast`、`thorough`、`reliable`、`certified`、`synthesize`、`complexity_typed`、`coherent_static`、`coherent_runtime`、`coherent`）。 |
+| `[profile.<name>].verification` | `"runtime"` | `"none"` または小文字でシリアライズされた任意の検証レベル（`runtime`、`static`、`fast`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`synthesize`、`complexitytyped`、`coherentstatic`、`coherentruntime`、`coherent`）。 |
 
 ### 決定性 — `@deterministic_fp` {#determinism-deterministicfp}
 

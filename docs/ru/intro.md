@@ -5,7 +5,7 @@ description: Изучите языковую платформу Verum — язы
 slug: "/ru/docs/intro"
 locale: "ru"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # Языковая платформа Verum {#the-verum-language-platform}
@@ -46,7 +46,7 @@ fn main() {
 ```
 
 Сохраните этот код в файл `order.vr` и выполните `verum run --interp order.vr`
-(выведет `Order 1 paid: 42`) или `verum verify order.vr`, чтобы статически
+(`--interp` — сокращение для `--tier interpret`; выведет `Order 1 paid: 42`) или `verum verify order.vr`, чтобы статически
 закрыть типы-уточнения `Positive`. Единая форма `type ... is` охватывает
 типы-уточнения, типы-записи и суммы типов; `implement` привязывает методы;
 `match` проверяет исчерпываемость; `print(f"...")` форматирует и выводит текст
@@ -86,10 +86,11 @@ fn main() {
 программу. Для сравнения поведения используйте явные режимы:
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # сокращение: verum run --interp events.vr
+verum run --tier aot events.vr         # сокращение: verum run --aot events.vr
 ```
 
+`--interp` и `--aot` — сокращения для `--tier interpret` и `--tier aot`.
 Эти режимы разделяют общий язык и промежуточное представление, однако полноту
 их реализации необходимо оценивать применительно к вашей рабочей нагрузке.
 В [руководстве по среде исполнения](/ru/docs/architecture/runtime-tiers) описаны
@@ -142,7 +143,11 @@ API и поддерживаемые сценарии.
 ### Инструменты и цикл разработки {#tools-and-the-development-loop}
 
 CLI объединяет компиляцию и исполнение с командами форматирования, тестирования
-и анализа. Интеграция с редакторами опирается на языковой сервер. Начните с
+и анализа. Для работы в едином локальном рабочем пространстве с редактором,
+представлением архитектуры исходного кода и результатами запусков, привязанными к коду,
+запустите **Verum Studio** командой `verum studio .` (см.
+[обзор Studio](/ru/studio) и [руководство по Studio](/ru/docs/tooling/studio)).
+Интеграция с редакторами опирается на языковой сервер. Начните с
 [инструментов CLI](/ru/docs/tooling/cli),
 [поддержки редакторов](/ru/docs/tooling/lsp) или
 [справочника команд](/ru/docs/reference/cli-commands).

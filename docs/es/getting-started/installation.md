@@ -4,7 +4,7 @@ title: Instalación
 description: "Consulta la disponibilidad de la versión estable, instala una compilación dev para Linux, macOS o Windows o compila Verum desde el código fuente."
 locale: "es"
 canonicalId: "getting-started/installation"
-canonicalSha256: "3ea24fad92ff67ed"
+canonicalSha256: "47abd39a50aaace8"
 slug: "/es/docs/getting-started/installation"
 ---
 
@@ -346,15 +346,17 @@ extremo la primera vez:
   el árbol (~30–60 min en un equipo de 4 núcleos, completamente silenciosa
   salvo por líneas `warning:` de cargo);
 - cada crate del espacio de trabajo se compila con el conjunto completo
-  de características predeterminadas (`verification`,
-  `parallel-compilation`, `incremental`, `profiling`,
-  `distributed-cache`, `redis-cache`, `ipfs`).
+  de características predeterminadas (`default = ["runtime", "embedded-aot",
+  "embedded-studio"]`, donde `runtime` habilita `parallel-compilation`,
+  `incremental`, `profiling`, `verification`, `distributed-cache`,
+  `redis-cache` e `ipfs`).
 
-Toda capacidad visible para el usuario está ACTIVADA por defecto: no hay
-que recordar ningún `--features verification`. Desactiva características
-individuales solo si tienes una razón específica para distribuir un
-binario restringido (p. ej., `--no-default-features --features
-parallel-compilation` para una compilación sin verificación).
+Toda capacidad visible para el usuario —incluidos el motor SMT incluido
+(`verum_smt`), la generación de código LLVM AOT incrustada (`embedded-aot`)
+y Verum Studio incrustado (`embedded-studio`)— está ACTIVADA por defecto.
+Omitir `embedded-aot` o `embedded-studio` compila una CLI sin compilación AOT
+o Studio integrados, por lo que se requerirán los binarios complementarios
+`verum-aot` / `verum-studio` si aun así necesitas esas funciones.
 
 Cuenta con **10–25 minutos** para el espacio de trabajo de Rust en sí,
 además de la compilación única de LLVM. Las compilaciones posteriores
@@ -375,24 +377,31 @@ el resumen de componentes.
 
 ### Compilaciones personalizadas con características de Cargo {#custom-cargo-feature-builds}
 
-La compilación predeterminada habilita todas las capacidades opcionales de
-la CLI (`parallel-compilation`, `incremental`, `profiling`, `verification`,
-`distributed-cache`, `redis-cache`, `ipfs`). Tanto el backend de generación
-de código LLVM como el motor de verificación formal (`verum_smt`) son
-dependencias incondicionales de `verum_cli`. Para omitir características
-opcionales de caché o IPFS en una compilación mínima desde el código fuente,
-pasa `--no-default-features` y habilita únicamente las características que
-necesites:
+`verum_cli` define `default = ["runtime", "embedded-aot", "embedded-studio"]`,
+donde `runtime` habilita `parallel-compilation`, `incremental`, `profiling`,
+`verification`, `distributed-cache`, `redis-cache` e `ipfs`. El motor de
+verificación formal (`verum_smt`) es una dependencia incondicional de
+`verum_cli`, mientras que la generación de código LLVM AOT (`verum_codegen`,
+`verum_llvm`, `verum_llvm_sys`, `verum_compiler/aot`) es opcional tras
+`embedded-aot` y Verum Studio (`verum_workbench`) es opcional tras
+`embedded-studio`. Omitir `embedded-aot` o `embedded-studio` compila una CLI
+sin compilación AOT ni Studio integrados (lo que requiere los binarios
+hermanos `verum-aot` / `verum-studio` si usas esos flujos de trabajo).
+
+Para omitir las características opcionales de caché distribuida, Redis e IPFS
+manteniendo la generación de código AOT y Studio integrados, pasa
+`--no-default-features` y habilita exactamente las características que quieras:
 
 ```bash
 cargo build --release -p verum_cli \
     --no-default-features \
-    --features parallel-compilation,incremental,profiling
+    --features embedded-aot,embedded-studio,parallel-compilation,incremental,profiling
 ```
 
-Para omitir la compilación de LLVM incluida en el árbol al compilar desde
-el código fuente, apunta a una instalación precompilada de LLVM 23.1.8 mediante
-`VERUM_LLVM_DIR` o instala un archivo precompilado `dev`.
+Prescinde de `embedded-aot` si buscas intencionadamente una CLI de host
+únicamente con intérprete sin LLVM, o mantén `embedded-aot` y apunta
+`VERUM_LLVM_DIR` a una instalación precompilada de LLVM 23.1.8 para omitir
+la compilación de LLVM incluida en el árbol.
 
 ## Elegir una versión {#versioned-releases-once-tagged}
 
@@ -498,16 +507,23 @@ solver_timeout_ms = 5000
 # target_cpu = "generic-rv32"
 # target_features = "+m,+c"
 
-[build]
-# ajustes en tiempo de compilación
+[profile.release]
+# opt_level = 3
+# verification = "runtime"
 ```
 
-Otras secciones reales: `[dev_dependencies]`, `[build_dependencies]`,
+Otras secciones activas incluyen `[dev_dependencies]`, `[build_dependencies]`,
 `[features]`, `[profile]`, `[workspace]`, `[lsp]`, `[registry]`,
-`[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`, `[types]`,
+`[linker]` (incluido `[linker].lto = "thin" | "full"`), `[types]`,
 `[runtime]`, `[codegen]`, `[meta]`, `[protocols]`, `[context]`,
-`[safety]`, `[test]`, `[debug]`. Solo necesitan estar presentes los
+`[safety]`, `[test]` y `[debug]`. Solo necesitan estar presentes los
 campos que sobrescribas; los valores predeterminados vienen integrados.
+
+El analizador del manifiesto también acepta `[build]`, `[optimization]`,
+`[lto]`, `[pgo]` y `[cross_compile]` como secciones previstas para el futuro,
+pero actualmente son inertes en la generación de código: usa `[profile.*]`,
+`[llvm].target_triple` (o la opción `--target` de la CLI) y `[linker].lto`
+para los controles activos de optimización, destino y LTO.
 
 Fijar una versión específica de la cadena de herramientas `verum` dentro de
 `verum.toml` no está soportado: fija el binario en la capa de instalación.
@@ -676,10 +692,12 @@ Aumenta el tiempo límite por obligación en tu manifiesto:
 solver_timeout_ms = 10000
 ```
 
-o en una sola función:
+pasa un tiempo límite mayor en segundos en la CLI (`verum verify --timeout 180`,
+valor predeterminado `120` s), o anota una sola función con `timeout` (en
+milisegundos):
 
 ```verum
-@verify(formal, timeout_ms = 10000)
+@verify(formal, timeout = 10000)
 fn hard_to_prove() { ... }
 ```
 

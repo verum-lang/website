@@ -5,7 +5,7 @@ description: "Verum 侧 `core.architecture.*` 声明如何与 Rust 侧 `verum_ke
 slug: "/zh/docs/architecture-types/cross-side-pin"
 locale: "zh"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "73e287727d595b95"
+canonicalSha256: "6c1cfbf9019146ef"
 ---
 
 # 跨侧对齐 —— 内核 ↔ Verum 锚定测试 {#cross-side-alignment-kernel-verum-pin-tests}
@@ -15,7 +15,7 @@ ATS-V 将其实现拆分为两侧：
 - **Verum 侧**（`core/architecture/*.vr`）是各个 cog 在编写 `@arch_module(...)` 以及纯数据分析辅助函数时所见的表层接口，包含类型、变体、辅助函数以及 `@kernel_discharge(...)` 公理。
 - **内核侧**（`crates/verum_kernel/src/arch*.rs`）是实际的 Rust 实现，负责解析 `@arch_module(...)`、构建 `Shape`、运行 46 模式目录（`AP-001`..`AP-046`），并通过内建原语（intrinsic）消除架构不变量。
 
-两侧必须保持一致。解析器接收变体字符串 `"Check"` 来构造 `Tier::Check`；如果 Verum 侧类型被命名为 `Tier.TierCheck`，则没有任何 cog 能写出可解析的声明。跨侧锚定测试（pin test）套件消除了此类静默漂移。
+两侧必须保持一致。解析器接收变体字符串 `"Check"` 来构造 `verum_kernel::arch::Tier::Check`；如果 Verum 侧类型被命名为 `Tier.TierCheck`，则没有任何 cog 能写出可解析的声明。跨侧锚定测试（pin test）套件消除了此类静默漂移。
 
 ## 1. 保持同步的内容 {#1-what-stays-in-sync}
 
@@ -94,6 +94,8 @@ ATS-V 将其实现拆分为两侧：
 | `CorpusViolation` | `core.architecture.corpus.CorpusViolation` | `verum_kernel::arch_corpus::CorpusViolation` | 记录 |
 | `CorpusReport` | `core.architecture.corpus.CorpusReport` | `verum_kernel::arch_corpus::CorpusReport` | 记录 |
 
+在属性解析方面，`core.architecture.parse.ArchParseError` 镜像了 5 个规范的 Verum 错误变体（`UnknownField`、`InvalidValue`、`MissingRequired`、`UnknownVariant`、`NotAnArchModuleAttribute`），并实现了 `Display`、`Debug`、`PartialEq` 和 `Eq`；而 `verum_kernel::arch_parse::ArchParseError` 则额外增加了第 6 个仅限内核的 `DuplicateDeclaration` 变体，用于处理没有隐式覆盖优先级的重复声明或字段。
+
 ### 1.6 辅助函数对齐 {#1-6-helper-function-alignment}
 
 锚定测试套件强制要求，内核侧受锚定的 `tag()` / `code()` / `rank()` / 谓词方法在 `core/architecture/*.vr` 中都有对应的 Verum 侧 `public fn` 辅助函数：
@@ -142,7 +144,7 @@ ATS-V 将其实现拆分为两侧：
 
 ## 3. 为什么需要真实测试而不是注释 {#3-why-a-real-test-rather-than-a-comment}
 
-声称“跨侧对齐已锚定”而缺乏可执行测试的注释会造成*撒谎的不变量（lying invariant）*：Verum 侧声明可能会静默地与内核解析器分道扬镳（例如在 `arch_parse::parse_tier` 仅接受 `"Check"` 时声明了 `| TierCheck`）。`pin_tier_variants_aligned` 显式断言 `| Check` 存在且 `| TierCheck` 不存在，将对齐规则从散文描述转化为构建期强制执行的检查。
+声称“跨侧对齐已锚定”而缺乏可执行测试的注释会造成*撒谎的不变量（lying invariant）*：Verum 侧声明可能会静默地与内核解析器分道扬镳（例如在 `verum_kernel::arch_parse::parse_tier` 仅接受 `"Check"` 时声明了 `| TierCheck`）。`pin_tier_variants_aligned` 显式断言 `| Check` 存在且 `| TierCheck` 不存在，将对齐规则从散文描述转化为构建期强制执行的检查。
 
 ## 4. 添加新变体 —— 工作流程 {#4-adding-a-new-variant-the-workflow}
 
@@ -193,7 +195,7 @@ ATS-V 将其实现拆分为两侧：
 
 ### `pin_universal_arch_module_coverage_in_core` {#pinuniversalarchmodulecoverageincore}
 
-递归位于 `core/` 下（排除 `target/`）且以 `module core...;` 头部解析的每一个 `.vr` 文件，都必须携带可通过 `verum_fast_parser::FastParser` 与 `verum_kernel::arch_parse::declared_arch_shape_of_module` 验收的有效模块边界 `@arch_module(...)` 元数据。该项断言的是声明覆盖率（而非证明覆盖率或模块一致性），并锚定至少 1500 个带注解 cog 的合理性下限，以防范目录意外删除。不含 `module core...;` 头部的文件会被自动跳过。
+`core/` 标准库在所有包含模块的 `.vr` 文件中保持 **100% `@arch_module` 覆盖率**：递归位于 `core/` 下（排除 `target/`）且以 `module core...;` 头部解析的每一个 `.vr` 文件，都必须携带可通过 `verum_fast_parser::FastParser` 与 `verum_kernel::arch_parse::declared_arch_shape_of_module` 验收的有效模块边界 `@arch_module(...)` 元数据。该项断言的是完整声明覆盖率且没有任何未注解的含模块文件（而非证明覆盖率或模块一致性），并由 `k_arch_v_alignment.rs` 中的回归合理性下限（至少 1500 个带注解 cog）提供保障，以防范目录意外删除。不含 `module core...;` 头部的文件会被自动跳过。
 
 ### `pin_counterfactual_helpers_present` / `pin_adjunction_helpers_present` / `pin_yoneda_helpers_present` {#pincounterfactualhelperspresent-pinadjunctionhelperspresent-pinyonedahelperspresent}
 
@@ -273,7 +275,7 @@ ATS-V 将其实现拆分为两侧：
 | `anti_patterns.vr` ↔ `arch_anti_pattern.rs` | 4 | `AntiPatternCode`、`Severity`、`AntiPatternViolation`、`DiagnosticContext` |
 | `corpus.vr` ↔ `arch_corpus.rs` | 3 | `CorpusInvariant`、`CorpusViolation`、`CorpusReport` |
 | `composition.vr` ↔ `arch_composition.rs` | 1 | `CompositionResult` |
-| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` |
+| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError`（5 个实现 `Display`、`Debug`、`PartialEq`、`Eq` 的 Verum 变体；内核新增第 6 个 `DuplicateDeclaration` 变体） |
 | `phase.vr` ↔ `arch_phase.rs` | 4 | `ModuleArchResult`、`ArchPhaseReport`、`CompositionStep`、`CompositionVerificationReport` |
 | `mtac.vr` ↔ `arch_mtac.rs` | 11 | `TimePoint`、`DecisionOption`、`Decision`、`Observer`、`ArchProposition`、`ModalAssertion`、`ComplexityClass`、`Reversibility`、`ArchEvolution`、`CounterfactualPair`、`AdjunctionWitness` |
 | `counterfactual.vr` ↔ `arch_counterfactual.rs` | 6 | `ArchMetric`、`MetricValue`、`InvariantStatus`、`MetricComparison`、`InvariantEvaluation`、`CounterfactualReport` |

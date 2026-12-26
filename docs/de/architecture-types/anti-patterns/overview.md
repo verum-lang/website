@@ -5,7 +5,7 @@ description: "Sechsundvierzig kanonische Architekturdefekte, die ATS-V in fünf 
 slug: "/de/docs/architecture-types/anti-patterns"
 locale: "de"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "bf74eb65d35a8475"
+canonicalSha256: "0df0ac8837192807"
 ---
 
 # Anti-Pattern-Katalog — Überblick {#anti-pattern-catalog-overview}
@@ -142,7 +142,7 @@ tragen.
 
 **Behebung.** Ersetzen Sie bloße boolesche Zeugenfelder durch einen typisierten,
 vom Kernel prüfbaren Beweisterm oder klassifizieren Sie das Modul explizit als
-`MechanisationStatus::SkeletonOnly`.
+`verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly`.
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
 
@@ -168,7 +168,8 @@ beansprucht werden.
 
 **Behebung.** Spielen Sie den Beweisterm durch `verum_kernel::verify_full`
 erneut ab oder verzeichnen Sie die Abhängigkeit explizit als unverifizierte
-Zitation statt als `Evidence::Computed`.
+unverifizierte Zitation statt als
+`verum_kernel::intrinsic_dispatch::Evidence::Computed`.
 
 ### AP-046 — MissingNegativeControl {#ap-046}
 
@@ -216,7 +217,7 @@ Drei Eigenschaften sind tragend:
    sich auf den Code als dauerhaften Identifikator verlassen.
 2. **Das Prädikat ist veröffentlicht.** Jede von `check_all_anti_patterns`
    aufgerufene Prüfung entspricht einem registrierten Eintrag in
-   `AntiPatternCode::full_list()`.
+   `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`.
 3. **Jedes Muster besitzt eine ausführbare Probe.** `verum_kernel::arch_probe`
    paart jeden Code sowohl mit einem verletzenden Gegenbeispiel
    (Positivkontrolle) als auch mit der sauberen Standard-Baseline
@@ -239,7 +240,7 @@ Die Auswahl des Schweregrads ist pro `check_*`-Funktion in
 `verum_kernel::arch_anti_pattern` kodiert. Vier Prüfungen (`AP-001`, `AP-034`,
 `AP-039`, `AP-040`) eskalieren von `Warning` zu `Error`, sobald
 `@arch_module(strict: true)` gesetzt ist. `AP-010` (`CveIncomplete`) ist
-zusätzlich über `AntiPatternCode::is_unmet_obligation()` als unerfüllte
+zusätzlich über `verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()` als unerfüllte
 Verpflichtung klassifiziert: Die reguläre Kompilierung gibt es als Warnung
 unter demselben stabilen Code aus, sodass offene Beweisschulden nicht über
 abhängige Module kaskadieren, während `verum arch check --strict` und
@@ -249,22 +250,23 @@ abhängige Module kaskadieren, während `verum arch check --strict` und
 
 Muster lösen über drei architektonische Prüfphasen hinweg aus:
 
-- **arch-check** — während `phase_ats_v` (Phase 6.5 in der
-  Kompilierungspipeline), Cog für Cog. Kernprüfungen für Capabilities/CVE,
-  Ontologieprüfungen, lokale CVE-AH-Prüfungen und Prüfungen für
-  Beweisehrlichkeit lösen hier aus.
+- **arch-check** — während `phase_ats_v`
+  (`verum_compiler::pipeline::ats_v_phase`, aufgerufen nach dem Parsen jedes
+  Moduls über `on_module_parsed` und vor der Codegenerierung/Ausführung), Cog
+  für Cog. Kernprüfungen für Capabilities/CVE, Ontologieprüfungen, lokale
+  CVE-AH-Prüfungen und Prüfungen für Beweisehrlichkeit lösen hier aus.
 - **post-arch** — beim Durchlaufen der cog-übergreifenden Peer-Registry und des
   transitiven Abhängigkeitsgraphen (`AP-003`, `AP-005`, `AP-009`, `AP-012`,
   `AP-018`, `AP-019`, `AP-022`, `AP-023`, `AP-024`, `AP-033`, `AP-036`).
 - **bundle** — zur Audit-Zeit, wenn `verum audit --bundle` projektweite
-  modal-temporale Eingaben auswertet (`AP-027` .. `AP-032` über
-  `DiagnosticContext::temporal_samples`, `counterfactual_pairs`,
-  `refactorings_without_adjoint`, `claimed_universal_property`,
-  `declared_evolutions` und `yoneda_observer_diff`).
+  modal-temporale Eingaben auswertet (`AP-027` .. `AP-032` über die Felder
+  `temporal_samples`, `counterfactual_pairs`, `refactorings_without_adjoint`,
+  `claimed_universal_property`, `declared_evolutions` und
+  `yoneda_observer_diff` von `verum_kernel::arch_anti_pattern::DiagnosticContext`).
 
 ## 6. Explizite Brücken und Zeugen (keine stillen Unterdrückungen) {#6-suppressions-and-exceptions}
 
-ATS-V hat kein globales Unterdrückungs-Flag und keinen `#[allow(...)]`-Ausweg;
+ATS-V hat kein globales Unterdrückungs-Flag und keinen `@allow(...)`-Ausweg;
 Architekturdefekte bleiben in der Compiler- und Audit-Ausgabe beobachtbar. Wo
 eine Überschreitung oder ein strukturelles Muster beabsichtigt ist, deklariert
 der Autor statt der Unterdrückung der Diagnose die entsprechende typisierte
@@ -301,7 +303,8 @@ Der Katalog ist append-only:
 ## 8. Das Audit-Gate {#8-the-audit-gate}
 
 `verum audit --arch-discharges` führt die ATS-V-Kernel-Entlastungs-Intrinsics
-aus, zählt `AntiPatternCode::full_list()` auf und schreibt
+aus, zählt
+`verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()` auf und schreibt
 `target/audit-reports/arch-discharges.json`:
 
 ```json
@@ -324,7 +327,7 @@ aus, zählt `AntiPatternCode::full_list()` auf und schreibt
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -478,9 +481,10 @@ kanonische Gegenbeispiel des Musters gegen den aktiven Treiber
 - Das verletzende Gegenbeispiel muss mit dem Code dieses Musters gemeldet
   werden, sodass eine gelöschte, nicht verdrahtete oder vakuöse Prüfung
   fehlschlägt (`CheckerSilent`);
-- die saubere Baseline (`Shape::default_for_unannotated()` mit einem leeren
-  `DiagnosticContext`) muss stumm bleiben, sodass eine wahllos auslösende
-  Prüfung fehlschlägt (`CheckerIndiscriminate`).
+- die saubere Baseline
+  (`verum_kernel::arch::Shape::default_for_unannotated()` mit einem leeren
+  `verum_kernel::arch_anti_pattern::DiagnosticContext`) muss stumm bleiben,
+  so dass eine wahllos auslösende Prüfung fehlschlägt (`CheckerIndiscriminate`).
 
 Alle 46 Muster sind somit getrennt falsifizierbare Diagnoseproben. Das Urteil
 unterscheidet *berechnete* Diagnoseprüfungen von formalem Beweis-Replay — siehe

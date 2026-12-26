@@ -4,7 +4,7 @@ title: Sprachgesetze
 description: "Wohlgeformtheitsregeln, die ganze Fehlerklassen unausdrückbar machen – Sichtbarkeitshorizont von Konstruktoren und Klarheit bei boolescher Gleichheit."
 locale: "de"
 canonicalId: "language/language-laws"
-canonicalSha256: "6eb710511af9503b"
+canonicalSha256: "fa62a6d6a1f1e00c"
 slug: "/de/docs/language/language-laws"
 ---
 
@@ -215,14 +215,13 @@ set{ pair.1
 ### Warum {#why-2}
 
 Ein Muster, das nicht passt, bindet nichts, und nichts weist darauf hin.
-Der Parameterfall wurde zuerst gemessen: `fn handle(Event.Keypress(code):
-Event)`, aufgerufen mit `Event.Click(999)`, gab ein rohes Varianten-Handle
-aus einer Funktion zurück, die als Rückgabetyp `Int` deklarierte – keine
-Panic, nicht die Nutzlast, sondern ein falscher Wert des falschen Typs.
-Der Comprehension-Fall ist schlimmer, weil seine Absenkung eine
-unbedingte Bindung ohne Match-Test ist: Die Bindung hält einen
-ungeprüften Nutzlast-Slot und der erste Feldlesezugriff darauf
-dereferenziert `null`.
+In Parameterposition würde ein ungeprüfter Match wie
+`fn handle(Event.Keypress(code): Event)` beim Aufruf mit `Event.Click(999)`
+ein rohes Varianten-Handle als `Int` statt einer gültigen Nutzlast
+herausgeben. In einer Comprehension wird eine widerlegbare `let`-Klausel
+zu einer unbedingten Bindung ohne Match-Test abgesenkt, sodass die
+Bindung einen ungeprüften Nutzlast-Slot hält, dessen erster Feldlesezugriff
+eine ungültige Adresse dereferenziert.
 
 Anders als Gesetz 1 und 2 ist dieses nicht gestuft – `E429` ist an
 allen drei Positionen ein Fehler ohne Warnmodus, da es keine Lesart
@@ -231,22 +230,12 @@ gibt, unter der das Programm funktionieren sollte.
 :::caution{title="Die Varianten-Hälfte wird noch nicht erzwungen"}
 `let Maybe.Some(x) = v;` ohne `else` wird weiterhin akzeptiert und bindet
 weiterhin eine ungeprüfte Nutzlast. Die Entscheidung über die
-Widerlegbarkeit einer Variante benötigt den aufgelösten Typ – `let
+Widerlegbarkeit einer Variante erfordert den aufgelösten Typ – `let
 UserId(n) = id;` auf einem einvariantigen Newtype passt immer und muss
-zulässig bleiben –, während die Prüfung, die `E429` auslöst, die Syntax
-des Musters liest. Im Quellbaum gibt es überhaupt kein qualifiziertes
-`let Type.Variant(…)` ohne `else`, und die fünf Stellen, die eine
-destrukturieren, verwenden bereits `let … else`. Die Zählung ist eine
-Zeile lang, und die Zahl, die sie ausgibt, ist die entscheidende:
-
-```bash
-grep -rnE '^\s*let\s+[A-Z][A-Za-z0-9_]*\.[A-Z][A-Za-z0-9_]*\(' \
-     --include='*.vr' core vcs core-tests tests \
-  | tee /dev/stderr | grep -vc else
-```
-
-Fünf Zeilen auf `stderr` und `0` – keine davon ohne `else`. Schreiben
-Sie es immer so, sobald der Typ mehr als eine Variante hat.
+zulässig bleiben –, während die syntaktische Prüfung, die `E429`
+auslöst, ausschließlich die Mustersyntax inspiziert. Schreiben Sie immer
+`let Type.Variant(...) = v else { ... };`, sobald der Prüflingstyp mehr
+als eine Variante hat.
 :::
 
 ## Zusammenspiel mit der Verifikation {#interaction-with-verification}
@@ -254,8 +243,10 @@ Sie es immer so, sobald der Typ mehr als eine Variante hat.
 Gesetz 1 und 2 existieren in erster Linie für die Beweisoberfläche. Ein
 leeres (vakuoses) `ensures` ist schlimmer als ein fehlschlagendes; ein
 an den falschen Eigentümer gebundener Konstruktor stellt eine
-Verpflichtung über den falschen Typ auf. Unter `@verify(thorough)` und
-dem deterministischen Profil ist der strikte Modus dieser Gesetze
-impliziert. Gesetz 3 benötigt keine Abstufung – eine Bindung, die nicht
-stattgefunden hat, kann keine Beweisverpflichtung über ihren eigenen
-Wert tragen.
+Verpflichtung über den falschen Typ auf. Wenn Sie Code mit
+`@verify(thorough)` oder dem Profil `research` verifizieren, führen Sie
+ihn mit `VERUM_LANGUAGE_LAWS=strict` aus, sodass Verstöße gegen den
+Sichtbarkeitshorizont von Konstruktoren und boolesche Gleichheitsklarheit
+als harte Fehler abgewiesen werden. Gesetz 3 benötigt keine Abstufung –
+eine Bindung, die nicht stattgefunden hat, kann keine Beweisverpflichtung
+über ihren eigenen Wert tragen.

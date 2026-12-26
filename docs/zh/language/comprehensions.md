@@ -4,7 +4,7 @@ title: 推导式
 description: 统一子句语法下的列表、流、映射、集合与生成器推导式。
 locale: "zh"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/zh/docs/language/comprehensions"
 ---
 
@@ -140,7 +140,7 @@ fn main() {
 
 ## 生成器 —— `gen{expr for ... }` {#generators-gen-expr-for}
 
-这是最惰性的容器形式——没有实体化分配，没有流管道开销，纯粹基于迭代器协议。`gen{…}` 表达式求值为一个 `Generator<T>`；函数可以以该具体类型名返回它，也可以将其隐藏在存在类型 `some I: Iterator<Item = T>` 之后——Verum 没有返回位置上的 `impl Trait` 语法糖，`some` 才是真正的关键字（详见[泛型 → 存在类型](/zh/docs/language/generics#existential-types)）。
+这是最惰性的容器形式——没有实体化分配，没有流管道开销，纯粹基于迭代器协议。`gen{…}` 表达式求值为一个 `Generator<T>`；函数可以以该具体类型名返回它，也可以将其隐藏在规范的存在返回类型语法 `some I: Iterator<Item = T>` 之后（文法对于静态协议类型同样接受 `implement Protocol` 与 `impl Protocol`，而 `some` 是惯用的存在类型写法；详见[泛型 → 存在类型](/zh/docs/language/generics#existential-types)）。
 
 ```verum
 fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
@@ -156,7 +156,7 @@ let g = gen{ i * i for i in 0..5 };
 ```
 
 :::caution{title="`gen{...}` 表达式的当前限制"}
-尽管 `core.async.generator.Generator<T>` 实现了 `Iterator`，但 `gen{...}` 表达式推断出的泛型类型 `Generator<T>` 在类型检查器中尚未接入 `Iterator` 的方法分派：调用 `.collect()` 或 `.next()` 会产生 `error<E400>`，用 `for` 遍历会产生 `error<E405>`。当前如需可运行的惰性迭代器，请使用 `core.async.generator` 中的构造器（`Generator.from_fn`、`generator_from_fn`、`generator_unfold`、`generator_range`、`generator_repeat`、`generator_successors`），或定义生成器函数（`fn*`）。
+尽管 `core.async.generator.Generator<T>` 实现了 `Iterator`，但 `gen{...}` 表达式推断出的泛型类型 `Generator<T>` 在类型检查器中尚未接入 `Iterator` 的方法分派：调用 `.collect()` 或 `.next()` 会产生 `error<E400>`，用 `for` 遍历会产生 `error<E405>`。如需可运行的惰性迭代器，请使用 `core.async.generator` 中的构造器（`Generator.from_fn`、`generator_from_fn`、`generator_unfold`、`generator_range`、`generator_repeat`、`generator_successors`），或定义生成器函数（`fn*`）。
 :::
 
 有一点解析规则需要注意：直接放在可迭代位置上（`for v in gen{…}`）时，`{` 会被解析为循环体——请先将生成器绑定到 `let` 变量，或者用圆括号括起来 `(gen{…})`。这与在 `if` 条件中使用记录字面量时的消歧规则相同。
@@ -221,7 +221,7 @@ let lazy_r = stream[0..100];             // 惰性 [0, 100)
 let inc    = stream[0..=100];            // 惰性 [0, 100]
 ```
 
-流字面量已被解析器接受（`stream_literal_expr`）并具有 VBC 降级实现，但独立的流字面量类型推断目前需要额外的类型上下文。当前如需可运行的流，请使用 `core.async.stream` 中的构造器（`iter`、`stream_once`、`stream_empty`、`stream_repeat`、`stream_repeat_n`、`stream_from_fn`、`stream_unfold`、`interval`；见 [`stdlib/async`](/zh/docs/stdlib/async)）。
+流字面量已被解析器接受（`stream_literal_expr`）并具有 VBC 降级实现，但独立的流字面量类型推断目前需要额外的类型上下文。如需可运行的流，请使用 `core.async.stream` 中的构造器（`iter`、`stream_once`、`stream_empty`、`stream_repeat`、`stream_repeat_n`、`stream_from_fn`、`stream_unfold`、`interval`；见 [`stdlib/async`](/zh/docs/stdlib/async)）。
 
 ## 流模式 {#stream-patterns}
 

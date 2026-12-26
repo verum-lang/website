@@ -4,7 +4,7 @@ title: "Типи повноважень"
 description: "Типобезпечне звуження повноважень за допомогою `T with [Read, Write, ...]`."
 locale: "uk"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ed17863073773bb"
+canonicalSha256: "2579012bed96def0"
 slug: "/uk/docs/language/capability-types"
 ---
 
@@ -150,7 +150,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -181,32 +181,40 @@ fn page(req: Request) -> Response
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 `Mutation` не може прийняти `DatabaseReadOnly` — обмеження протоколу
 забороняє це.
 
-## Перевірка повноважень у точках виклику {#capability-assertion-at-call-sites}
+## Перевірка повноважень на межах {#capability-assertion-at-call-sites}
 
-Для міжмежових API (FFI, нетипізовані межі контекстів) інтринсик
-**`assert_capability`** виконує одноразову перевірку під час виконання
-та звужує тип:
+У звичайному коді Verum перевірка повноважень є суто статичною — типи
+параметрів функцій (`db: Database with [Read, Write]`) примусово забезпечують
+звуження під час компіляції без жодного макросу чи приведення типів часу виконання.
+
+На нетипізованих межах (таких як дескриптори FFI або зовнішні описувачі)
+обгорніть межу в перевірений конструктор, який валідує дозволи й повертає
+`Result` зі звуженим типом повноважень:
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // панікує, якщо бракує
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-У звичайному коді Verum цей аварійний вихід потрібен рідко — статичне
-відношення підтипізації проводить повноваження наскрізь.
+Після конструювання статичне відношення підтипізації автоматично проводить
+набір повноважень крізь кожен наступний виклик.
 
 ## Зв'язок із `&T`, `&mut T` і рівнями {#relationship-with-t-mut-t-and-tiers}
 

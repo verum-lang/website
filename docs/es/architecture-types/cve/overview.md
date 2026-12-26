@@ -5,7 +5,7 @@ description: "El marco universal de corrección que Verum aplica a toda proposic
 slug: "/es/docs/architecture-types/cve"
 locale: "es"
 canonicalId: "architecture-types/cve/overview"
-canonicalSha256: "17b08082fb368598"
+canonicalSha256: "f0e7b5a4d877ad8f"
 ---
 
 # CVE — Constructivo / Verificable / Ejecutable {#cve-constructive-verifiable-executable}
@@ -325,7 +325,7 @@ criterios de madurez. Compatibilidad, no concesión.
 | **`TraditionTransmitting`** | La identidad del artefacto reside en la reproducción multigeneracional. | CVE captura los invariantes articulables del linaje de transmisión. |
 
 El enum `CognitiveSubstrate` en el lado de Verum
-(`core/architecture/types.vr::CognitiveSubstrate`) expone los cuatro. En
+(`core.architecture.types.CognitiveSubstrate`) expone los cuatro. En
 cogs `[T]` en modo estricto, omitir una declaración explícita de sustrato
 desencadena
 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038):
@@ -420,7 +420,7 @@ en dos regímenes: **CVE metodológico** (antes del anclaje formal en
 un dominio) y **CVE formal anclado** (después). Un cog `[T]` Teorema
 bajo un fundamento distinto de CHL (`CustomFoundation`) sin un
 `FormalAnchoring` declarado
-(`core/architecture/types.vr::FormalAnchoring`) desencadena
+(`core.architecture.types.FormalAnchoring`) desencadena
 [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
 (`Error` en modo estricto, `Warning` en caso contrario; predicado
 `check_anchoring_overextension` en

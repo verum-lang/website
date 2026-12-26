@@ -1,10 +1,10 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: Sprachtour
 description: Eine zehnminütige Tour durch Verum – Typen, Protokolle, Verfeinerungen, Referenzen, Kontexte, Nebenläufigkeit, Verifikation und Metaprogrammierung.
 locale: "de"
 canonicalId: "getting-started/tour"
-canonicalSha256: "727f1ccede4af4bc"
+canonicalSha256: "7f8e5bc9dda4ef84"
 slug: "/de/docs/getting-started/tour"
 ---
 
@@ -85,7 +85,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 Verfeinerungsprädikate sind Teil des Typs. Sie werden an den
 Grenzen geprüft, an denen Werte von uneingeschränkten in verfeinerte Typen fließen, und
 zur Laufzeit entfernt, wenn der Beweis gelingt. Der SMT-Capability-Router
-(`verum_smt.BackendSwitcher`) wählt das Backend – einen einzelnen Adapter oder
+(`verum_smt::SmtBackendSwitcher`) wählt das Backend – einen einzelnen Adapter oder
 ein Portfolio – basierend auf dem Theorienmix des Prädikats.
 
 ## 5. Dreistufige Referenzen {#5-three-tier-references}
@@ -181,7 +181,9 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
   `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
   `reliable`, `certified`, `coherent_static`, `coherent_runtime`,
   `coherent` und `synthesize` – sowie den audit-verfolgten `assume`-Notausgang
-  (`verum audit --assumptions`). Siehe
+  (inspizieren Sie Beweis- und Axiomeninventare mit
+  `verum audit --proof-honesty` sowie externe Postulate mit
+  `verum audit --framework-axioms`). Siehe
   [Graduelle Verifikation](/de/docs/verification/gradual-verification).
 
 ## 9. Abhängige Typen und Theoreme {#9-dependent-types-and-theorems}

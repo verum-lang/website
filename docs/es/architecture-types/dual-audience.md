@@ -5,7 +5,7 @@ description: "Cada artefacto de ATS-V se renderiza simultáneamente para dos aud
 slug: "/es/docs/architecture-types/dual-audience"
 locale: "es"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "17df7e775cb20c7b"
+canonicalSha256: "f2b518fb5d07fb75"
 ---
 
 # Superficie para doble audiencia {#dual-audience-surface}
@@ -130,7 +130,7 @@ error: [ATS-V ATS-V-AP-001] CapabilityEscalation (in `payment.settlement`): Capa
 note: cog declares
         @arch_module(requires: [Capability.Read(ResourceTag.Database("ledger"))])
 note: Suggested fix: Add to @arch_module(requires: [..., Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)])
-note: docs: https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001
+note: docs: https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001
 ```
 
 Compacto, señalado por rango de texto, con guía de remediación y un

@@ -4,7 +4,7 @@ title: ケイパビリティ型
 description: "`T with [Read, Write, ...]` による型安全なケイパビリティ減衰。"
 locale: "ja"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ed17863073773bb"
+canonicalSha256: "2579012bed96def0"
 slug: "/ja/docs/language/capability-types"
 ---
 
@@ -125,7 +125,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -153,28 +153,34 @@ fn page(req: Request) -> Response
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 `Mutation` は `DatabaseReadOnly` を受け取ることができません — プロトコル境界がそれを禁止します。
 
-## 呼び出し箇所でのケイパビリティ表明 {#capability-assertion-at-call-sites}
+## 境界でのケイパビリティ検査 {#capability-assertion-at-call-sites}
 
-境界をまたぐ API（FFI や型なしコンテキスト境界）向けには、**`assert_capability`** 組み込み関数が一度限りの実行時チェックを行い、型を狭めます。
+通常の Verum コード内部では、ケイパビリティ検査は純粋に静的です — 関数のパラメータ型（`db: Database with [Read, Write]`）が、実行時マクロやキャストを一切使わずにコンパイル時に減衰を強制します。
+
+型なし境界（FFI ハンドルや外部記述子など）では、権限を検証して狭められたケイパビリティ型を持つ `Result` を返す検査付きコンストラクタで境界をラップします。
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // 欠落していればパニックする
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-通常の Verum コード内部では、このエスケープハッチが必要になることはほとんどありません — 静的な部分型関係がケイパビリティを伝播させるためです。
+構築された後は、静的な部分型関係が下流のすべての呼び出しへとケイパビリティ集合を自動的に伝播させます。
 
 ## `&T`、`&mut T`、およびティアとの関係 {#relationship-with-t-mut-t-and-tiers}
 

@@ -4,7 +4,7 @@ title: Commandes CLI
 description: "Documentation Verum : Commandes CLI."
 locale: "fr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "bc888653b0e625ab"
+canonicalSha256: "220aa63b27801ba4"
 slug: "/fr/docs/reference/cli-commands"
 ---
 
@@ -17,11 +17,25 @@ Référence complète des commandes `verum`. Pour une présentation axée sur l�
 
 ### `verum new <name>` {#verum-new}
 
-Crée un nouveau projet.
+Crée un nouveau projet Verum.
 
-### `verum init [path]` {#verum-init-path}
+Options :
+- `-p, --profile <application|systems|research>` — profil de langage contrôlant les fonctionnalités disponibles.
+- `-t, --template <binary|library|web-api|cli-app>` — modèle de projet à générer (par défaut `binary`).
+- `--lib` — crée un projet de bibliothèque (raccourci pour `--template library`).
+- `--vcs <git|none>` — système de gestion de versions à initialiser (par défaut `git`).
+- `--path <DIR>` — crée le projet dans un répertoire personnalisé plutôt que `./<name>`.
 
-Initialise un répertoire existant.
+### `verum init --profile <PROFILE>` {#verum-init-profile}
+
+Initialise un projet Verum dans le répertoire courant.
+
+Options :
+- `-p, --profile <application|systems|research>` (requis) — profil de langage contrôlant les fonctionnalités disponibles.
+- `-t, --template <binary|library|web-api|cli-app>` — modèle de projet à générer (par défaut `binary`).
+- `--lib` — crée un projet de bibliothèque (raccourci pour `--template library`).
+- `--force` — écrase un fichier `verum.toml` existant.
+- `--name <NAME>` — remplace le nom du projet (par défaut : nom du répertoire courant).
 
 ### `verum deps add <name>` {#verum-deps-add}
 
@@ -247,6 +261,11 @@ Options (étendant les options existantes `--fix` / `--deny-warnings`) :
   via la variable d’environnement `VERUM_LINT_PROFILE`.
 - `--explain <RULE>` — affiche la documentation de la règle, des exemples de
   violations et la correction recommandée.
+- `--open` — ouvre la page de documentation en ligne de la règle dans le
+  navigateur du système (requiert `--explain <RULE>`).
+- `--inspect` — inspecte les sources enregistrées de l’espace de travail et émet
+  un rapport JSON lié à la révision avec les modifications révisées
+  (mutuellement exclusif avec les options de lint standard).
 - `--list-rules` — chaque règle connue + sa catégorie et sa sévérité
   par défaut.
 - `--validate-config` — exécute uniquement le validateur du chargeur de configuration ;
@@ -255,11 +274,8 @@ Options (étendant les options existantes `--fix` / `--deny-warnings`) :
   (`HEAD~1`, `origin/main`, `abc123`, …).
 - `--severity <LEVEL>` — signale à ce niveau ou supérieur
   (`error | warn | info | hint`).
-- `--format <FMT>` — `pretty` (par défaut) | `json` | `sarif` |
-  `github-actions` | `tap`.
-- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — surcharge d’une règle unique
-  (refuser / avertir / autoriser / interdire). Même convention que les
-  options de compilation.
+- `--format <FMT>` — `pretty` (par défaut) | `human` | `json` | `sarif` |
+  `github-actions` (`gha`) | `tap`.
 - `--watch` — ré-analyse lors des modifications de fichiers. L’analyse initiale s’exécute, puis
   le surveillant regroupe les événements du système de fichiers (300 ms) et relance le
   pipeline. Les lignes de bannière (`Watching for changes`, `change detected`)
@@ -283,9 +299,16 @@ Options (étendant les options existantes `--fix` / `--deny-warnings`) :
   identique à `--deny-warnings`).
 - `--new-only-since <GIT_REF>` — comme `--since`, mais filtre en plus
   les problèmes qui étaient déjà présents à `<GIT_REF>` —
-  ne fait remonter que les problèmes introduits par la branche courante.
-- `--list-groups` — liste chaque préréglage / groupe (`verum.strict`,
-  `verum.pedantic`, etc.) et les règles que chacun contient.
+  ne fait remonter que les problèmes introduits par la branche courante
+  (mutuellement exclusif avec `--since`).
+- `--list-groups` — liste chaque groupe de lint (`verum::correctness`,
+  `verum::strict`, `verum::pedantic`, `verum::nursery`,
+  `verum::deprecated`) et les règles que chacun contient.
+
+Les surcharges de sévérité par règle pour `verum lint` se configurent dans
+`[lint.severity]` dans `verum.toml` ou avec les attributs en source
+`@allow` / `@warn` / `@deny` ; les options `-D` / `-W` / `-A` / `-F` s’appliquent
+aux lints du compilateur lors de `verum build` plutôt qu’à `verum lint`.
 
 #### Ordre de sortie avec `--format json` {#output-ordering-with-format-json}
 

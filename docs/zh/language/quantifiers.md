@@ -4,7 +4,7 @@ title: 量词
 description: "forall 与 exists —— 全称量化表达式与存在量化表达式。"
 locale: "zh"
 canonicalId: "language/quantifiers"
-canonicalSha256: "283790564a006eb0"
+canonicalSha256: "7e7194128ff50d6a"
 slug: "/zh/docs/language/quantifiers"
 ---
 
@@ -167,7 +167,7 @@ fn dedup<T: Eq>(xs: &List<T>) -> List<T>
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -228,7 +228,7 @@ Verum 不会尝试对它们求值——而是对其进行检查。
 几点经验法则：
 
 1. **优先使用有界域。** `forall i in 0..n. ...` 几乎总是比
-   `forall i: Int. 0 <= i < n => ...` 更容易求解。
+   `forall i: Int. (0 <= i && i < n) => ...` 更容易求解。
 2. **展开嵌套量词。** 当选择独立于 `i` 时，`forall i. exists j. P`
    比 `exists j. forall i. P` 更难求解。如果数学上允许，请调整顺序。
 3. **利用精化类型省略量词。** 像 `List<Int> { forall x in self. x > 0 }`

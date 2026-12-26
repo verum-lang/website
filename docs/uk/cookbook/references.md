@@ -1,9 +1,9 @@
 ---
-title: "Коли використовувати `&checked T`, `&T` чи `&unsafe T`"
+title: "Коли використовувати &checked T, &T чи &unsafe T"
 description: "Три рівні посилань — одне рішення."
 locale: "uk"
 canonicalId: "cookbook/references"
-canonicalSha256: "8099dc3ce2ef1268"
+canonicalSha256: "30efc9124dea6071"
 slug: "/uk/docs/cookbook/references"
 ---
 

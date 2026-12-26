@@ -4,7 +4,7 @@ title: Установка
 description: "Как узнать, доступна ли стабильная версия Verum, установить сборку dev для Linux, macOS или Windows и собрать Verum из исходников."
 locale: "ru"
 canonicalId: "getting-started/installation"
-canonicalSha256: "3ea24fad92ff67ed"
+canonicalSha256: "47abd39a50aaace8"
 slug: "/ru/docs/getting-started/installation"
 ---
 
@@ -328,14 +328,16 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc   # или ~/.zshrc
   проекта (~30–60 мин на 4-ядерной машине, полностью тихо, за исключением
   строк `warning:` от cargo);
 - каждый крейт рабочего пространства компилируется с полным набором возможностей
-  по умолчанию (`verification`, `parallel-compilation`, `incremental`,
-  `profiling`, `distributed-cache`, `redis-cache`, `ipfs`).
+  по умолчанию (`default = ["runtime", "embedded-aot", "embedded-studio"]`,
+  где `runtime` включает `parallel-compilation`, `incremental`,
+  `profiling`, `verification`, `distributed-cache`, `redis-cache` и `ipfs`).
 
-Все видимые пользователю возможности включены по умолчанию — запоминать флаг
-включения вроде `--features verification` не требуется. Отключайте отдельные
-возможности, только если у вас есть конкретная причина собрать урезанный
-бинарник (например, `--no-default-features --features parallel-compilation` для
-сборки без верификации).
+Все видимые пользователю возможности — включая встроенный движок SMT
+(`verum_smt`), встроенную AOT-кодогенерацию LLVM (`embedded-aot`) и встроенную
+среду Verum Studio (`embedded-studio`) — включены по умолчанию. Исключение
+`embedded-aot` или `embedded-studio` собирает CLI без встроенной AOT-компиляции
+или Studio, требуя сопутствующих бинарников `verum-aot` / `verum-studio`, если
+эти возможности вам по-прежнему нужны.
 
 На сборку самого рабочего пространства Rust потребуется **10–25 минут** сверх
 однократной сборки LLVM. Последующие сборки переиспользуют неизменившиеся зависимости.
@@ -355,23 +357,30 @@ verum info --all
 
 ### Настраиваемые сборки с Cargo-фичами {#custom-cargo-feature-builds}
 
-Сборка по умолчанию включает все опциональные возможности CLI
-(`parallel-compilation`, `incremental`, `profiling`, `verification`,
-`distributed-cache`, `redis-cache`, `ipfs`). Как бэкенд кодогенерации LLVM,
-так и движок формальной верификации (`verum_smt`) являются безусловными
-зависимостями `verum_cli`. Чтобы исключить опциональные возможности кэширования
-или IPFS в минимальной сборке из исходного кода, передайте
-`--no-default-features` и включите только необходимые фичи:
+`verum_cli` определяет `default = ["runtime", "embedded-aot", "embedded-studio"]`,
+где `runtime` включает `parallel-compilation`, `incremental`, `profiling`,
+`verification`, `distributed-cache`, `redis-cache` и `ipfs`. Движок
+формальной верификации (`verum_smt`) является безусловной зависимостью
+`verum_cli`, тогда как AOT-кодогенерация LLVM (`verum_codegen`, `verum_llvm`,
+`verum_llvm_sys`, `verum_compiler/aot`) опциональна за флагом `embedded-aot`,
+а Verum Studio (`verum_workbench`) опциональна за флагом `embedded-studio`.
+Исключение `embedded-aot` или `embedded-studio` собирает CLI без встроенной
+AOT-компиляции или Studio (потребуются сопутствующие бинарники `verum-aot` /
+`verum-studio`, если вы используете эти рабочие процессы).
+
+Чтобы исключить опциональные возможности распределённого кэша, Redis и IPFS,
+сохранив при этом встроенную AOT-кодогенерацию и Studio, передайте
+`--no-default-features` и включите именно нужные фичи:
 
 ```bash
 cargo build --release -p verum_cli \
     --no-default-features \
-    --features parallel-compilation,incremental,profiling
+    --features embedded-aot,embedded-studio,parallel-compilation,incremental,profiling
 ```
 
-Чтобы пропустить сборку встроенного LLVM при компиляции из исходного кода,
-укажите путь к предсобранной установке LLVM 23.1.8 через `VERUM_LLVM_DIR` или
-установите предсобранный `dev`-архив.
+Уберите `embedded-aot`, если вы намеренно хотите собрать хостовый CLI только с
+интерпретатором без LLVM, либо оставьте `embedded-aot` и укажите `VERUM_LLVM_DIR`
+на предсобранную установку LLVM 23.1.8, чтобы пропустить сборку встроенного LLVM.
 
 ## Как выбрать выпуск {#versioned-releases-once-tagged}
 
@@ -477,16 +486,23 @@ solver_timeout_ms = 5000
 # target_cpu = "generic-rv32"
 # target_features = "+m,+c"
 
-[build]
-# параметры сборки
+[profile.release]
+# opt_level = 3
+# verification = "runtime"
 ```
 
-Другие поддерживаемые секции: `[dev_dependencies]`, `[build_dependencies]`,
+Другие активные секции включают `[dev_dependencies]`, `[build_dependencies]`,
 `[features]`, `[profile]`, `[workspace]`, `[lsp]`, `[registry]`,
-`[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`, `[types]`,
+`[linker]` (включая `[linker].lto = "thin" | "full"`), `[types]`,
 `[runtime]`, `[codegen]`, `[meta]`, `[protocols]`, `[context]`,
-`[safety]`, `[test]`, `[debug]`. Указывать нужно только те поля, которые вы
+`[safety]`, `[test]` и `[debug]`. Указывать нужно только те поля, которые вы
 переопределяете; значения по умолчанию встроены.
+
+Парсер манифеста также принимает секции `[build]`, `[optimization]`, `[lto]`,
+`[pgo]` и `[cross_compile]` как перспективные на будущее, но в кодогенерации
+они сейчас неактивны — используйте `[profile.*]`, `[llvm].target_triple` (или
+флаг CLI `--target`) и `[linker].lto` для управления оптимизацией, целевой
+платформой и LTO.
 
 Фиксация конкретной версии инструментария `verum` внутри `verum.toml` не
 поддерживается — вместо этого фиксируйте бинарный файл на уровне установки.
@@ -647,10 +663,12 @@ GNU/Linux без отдельного артефакта musl. Зависимо�
 solver_timeout_ms = 10000
 ```
 
-или для отдельной функции:
+передайте более высокий таймаут через CLI в секундах (`verum verify --timeout 180`,
+по умолчанию `120` с) или аннотируйте отдельную функцию параметром `timeout`
+(в миллисекундах):
 
 ```verum
-@verify(formal, timeout_ms = 10000)
+@verify(formal, timeout = 10000)
 fn hard_to_prove() { ... }
 ```
 

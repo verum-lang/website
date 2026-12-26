@@ -4,7 +4,7 @@ title: 策略目录
 description: 所有内置策略——签名、语义以及各自适用场景。
 locale: "zh"
 canonicalId: "reference/tactics"
-canonicalSha256: "b5b69a0a81abae35"
+canonicalSha256: "5fca2f0e95bb888b"
 slug: "/zh/docs/reference/tactics"
 ---
 
@@ -63,8 +63,7 @@ theorem h(p: Bool) requires p ensures p { proof by assumption }
 
 ```verum
 theorem ex_falso(p: Bool)
-    given h: p
-    given nh: !p
+    requires p, !p
     ensures forall x: Int. x == x
 {
     proof by contradiction
@@ -98,9 +97,9 @@ proof {
 提供精确的证明项——当调用者手头已有见证（witness）时使用。
 
 ```verum
-theorem refl<T>(x: T): Path<T>(x, x)
+theorem refl_eq<T>(x: T): HottPath<T>(x, x)
 {
-    proof by exact(path_refl(x))
+    proof by exact(refl(x))
 }
 ```
 
@@ -119,7 +118,7 @@ proof {
 
 ### `simp` {#simp}
 
-基于重写的化简器。应用一组精选引理集——*simp 引理*——加上用户标记的重写规则（`@simp`），直至达到不动点。
+基于重写的化简器。应用内置的化简引理集以及作用域内的等式，直至达到不动点。
 
 ```text
 proof by simp
@@ -127,7 +126,7 @@ proof by simp
 
 对于代数恒等式、平凡容器以及标准库引理，`simp` 是首选尝试的策略。
 
-参数化形式：`simp(on = [lemma1, lemma2])` 限定使用的引理集；`simp(off = [lemma3])` 将特定引理从默认集合中排除。在能够检查特定假设的变换之前，策略后端会拒绝 `simp at hypothesis`；它不会用展开或目标化简来替代所请求的操作。
+Verum 没有命名参数调用语法；如需向化简提供额外引理，请使用 `simp_with([lemma1, lemma2])`。在能够检查特定假设的变换之前，策略后端会拒绝 `simp at hypothesis`；它不会用展开或目标化简来替代所请求的操作。
 
 ### `unfold(name)` {#unfold-name}
 
@@ -143,11 +142,12 @@ proof {
 
 ### `rewrite(eq)` {#rewrite-eq}
 
-使用给定等式对目标从左到右重写。从右到左使用 `rewrite(eq, ltr = false)`。
+使用给定等式对目标从左到右重写（`rewrite` 或其短别名 `rw`）。若要从右到左（反向）重写，请在等式项之前放置 `<`（`rewrite < eq`）。在证明后端支持的情况下，可使用可选的 `at hyp` 子句指定目标假设：
 
 ```text
 proof {
     rewrite add_comm(a, b);    // 将 `a + b` 替换为 `b + a`
+    rewrite < add_zero(a);     // 反向重写
     simp
 }
 ```
@@ -162,7 +162,7 @@ proof {
 
 ```text
 ensures 2 * (a + b) == 2 * a + 2 * b
-ensures forall i in 0..n. 0 <= i < n
+ensures forall i in 0..n. 0 <= i && i < n
 ```
 
 **不能**求解非线性目标（`a * b == b * a` 可能失败，`a * a >= 0` 会失败）。这类目标请使用 `ring`。
@@ -181,8 +181,8 @@ proof by ring          // 适用于 (a + b)² = a² + 2ab + b²
 
 ```verum
 theorem div_dist(a: Float, b: Float, c: Float)
-    given h: c != 0.0
-    ensures (a + b) / c == a/c + b/c
+    requires c != 0.0
+    ensures (a + b) / c == a / c + b / c
 {
     proof by field
 }
@@ -251,13 +251,13 @@ proof by smt
 
 ### `cubical` {#cubical}
 
-通过立方推理求解等式：立方类型论中的 `transport`、`hcomp` 以及相干律（coherence laws）。涉及 `Path<T>(a, b)` 路径的证明必须使用该策略。
+通过立方推理求解等式：立方类型论中的 `transport`、`hcomp` 以及相干律（coherence laws）。涉及 `HottPath<T>(a, b)` 路径的证明必须使用该策略。
 
 请参阅 [verification/cubical-hott](/zh/docs/verification/cubical-hott)。
 
 ```verum
-theorem loop_equiv<T>(p: Path<T>(a, b))
-    ensures transport(p, transport(p.inv(), x)) == x
+theorem transport_roundtrip<A, B>(p: HottPath<Type>(A, B), x: A)
+    ensures transport(sym_type(p), transport(p, x)) == x
 {
     proof by cubical
 }
@@ -270,7 +270,7 @@ theorem loop_equiv<T>(p: Path<T>(a, b))
 化简交换图与范畴恒等式。内置了 `id ; f = f`、`f ; (g ; h) = (f ; g) ; h`、函子律、单子律与伴随律。
 
 ```verum
-theorem unit_law<F: Monad>(m: F<T>)
+theorem unit_law<F<_>: Monad, T>(m: F<T>)
     ensures m.bind(F.pure) == m
 {
     proof by category_simp
@@ -432,13 +432,9 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` 并非编译器已知的元函数"}
+:::warning{title="`@llm_oracle` 并非已注册的元函数"}
 
-该名称在编译器中未作任何声明，因此上面代码块中的调用会触发
-
-    warning<E0410>: unknown meta-function `@llm_oracle`
-
-且该表达式的类型取为 `Unit`，无法与 `Giry<Prop>` 合一——于是该示例会在类型检查阶段停止。标准库在 `core/math/tactics.vr` 中也调用了它，但处于默认关闭的 `@cfg(feature = "llm_oracle")` 条件门控之后。请将该代码块视为 oracle 策略的预期形态；下方的参数种类表不受影响。
+`@llm_oracle` 未在 `verum_ast::meta_fn::REGISTRY` 中注册。在普通表达式位置调用未知的 `@name(...)` 会被拒绝并报错 `error<E0410>: unknown meta-function`。在 `tactic` 函数体内部（例如使用 `TacticProp` 的 `core/math/tactics.vr`），函数体仅经过解析而不进行类型检查。请将上面的代码块视为 oracle 策略的预期形态；下方的参数种类表不受影响。
 :::
 
 | 参数种类       | 含义                                                        |
@@ -497,9 +493,9 @@ tactic_stmt =
 | 多项式恒等式                                | `ring`          | `field`、`smt`     |
 | 有符号整数归纳                              | `induction`     | 在每个生成的义务上使用 `auto` |
 | 一次性情形拆分                              | `cases`         | `blast`            |
-| 按已知引理重写                              | `rewrite`       | `simp(on = [...])` |
+| 按已知引理重写                              | `rewrite`       | `simp_with([...])` |
 | 展开具名定义                                | `unfold`        | `simp`             |
-| 未知——通用 SMT 理论                         | `smt`           | `auto(depth = 12)` |
+| 未知——通用 SMT 理论                         | `smt`           | `auto`             |
 | 立方路径 / HoTT                             | `cubical`       | —                  |
 | 范畴 / 函子 / 单子律                        | `category_simp` | `category_law`     |
 | “我手头有见证”                              | `exact`         | `apply`            |

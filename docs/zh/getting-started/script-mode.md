@@ -1,10 +1,10 @@
 ---
-sidebar_position: 5
+sidebar_position: 7
 title: "脚本模式"
 description: "零样板单文件 Verum 脚本：支持内联求值、按需脚本 prelude、退出码传播、细粒度权限控制，以及解释器或原生 AOT 执行。"
 locale: "zh"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "d6689888bea60206"
+canonicalSha256: "6018053a3d247233"
 slug: "/zh/docs/getting-started/script-mode"
 ---
 
@@ -34,7 +34,7 @@ Verum 区分 `.vr` 源码可扮演的两种**角色**：
 | **解释器** | 脚本 | `verum file.vr [args…]` *或* `./file.vr` | 字节 0 处的 `#!` shebang |
 | **解释器** | 脚本 | `verum run [--interp] file.vr [-- args…]` | `#!` 或 `// /// script` |
 | **AOT** | 脚本 | `verum run --aot file.vr [-- args…]` | `#!` 或 `// /// script` |
-| **独立二进制** | 脚本 | `verum build file.vr [-o bin]` | `#!` 或 `// /// script` |
+| **独立二进制** | 脚本 | `verum build file.vr` | `#!` 或 `// /// script` |
 | **内联 / Stdin** | 脚本 | `verum -e '<code_or_expr>'` / `verum -` | 隐式脚本模式 |
 | **监听重跑** | 脚本 | `verum watch file.vr [--aot] [--clear] [-- args…]` | 保存时自动重跑 |
 
@@ -67,8 +67,10 @@ chmod +x hello.vr
 ./hello.vr                  # 操作系统 shebang 执行
 verum hello.vr              # 直接调用（Tier 0，缓存 VBC）
 verum run --aot hello.vr    # 原生二进制（Tier 1，带 execve 的缓存 AOT）
-verum build hello.vr -o hi  # 独立原生可执行文件
+verum build hello.vr        # 独立原生可执行文件
 ```
+
+（`verum build` 上的 `-o <FILE>` 专用于配合 `--emit-obj` 或 `--emit-asm` 进行终态产物输出；构建独立原生可执行文件时会写入 `verum build` 打印的默认输出路径。）
 
 编译后的字节码缓存在 `~/.verum/script-cache/`（LZ4 压缩并带自动 LRU 淘汰），编译后的原生二进制缓存在 `~/.verum/script-aot-cache/`。两套缓存都会对入口源码、编译器标识、执行标志、权限策略、语言特性、内置标准库摘要以及所有传递本地依赖进行哈希校验。
 

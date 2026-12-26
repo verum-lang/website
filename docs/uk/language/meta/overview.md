@@ -4,7 +4,7 @@ title: Метапрограмування
 description: Система метапрограмування Verum — єдина мова для часу компіляції та часу виконання, що об’єднує атрибути, виведення, макроси, цитування, обробники літералів і рефлексію часу компіляції.
 locale: "uk"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/uk/docs/language/meta/overview"
 ---
 
@@ -170,9 +170,15 @@ AST (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`,
 ### Обробники літералів {#literal-handlers}
 
 Теговані літерали (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`, `sh#"..."`)
-розбираються та перевіряються під час компіляції через `LiteralRegistry`
-компілятора. Користувацькі обробники оголошуються за допомогою
+призначають номінальні доменні типи у `verum_types` і поєднуються з парсерами
+часу компіляції в `LiteralRegistry` (викликається під час `MacroExpansionPhase` у
+`verum_compiler::api::compile_with_config`). У стандартному конвеєрі CLI
+`CompilationPipeline` (`verum check`, `verum run`, `verum build`) валідація
+вмісту через `LiteralRegistry` не виконується — `json#` та `sh#` проходять базові
+структурні перевірки під час парсингу, а `sh#` знижується безпосередньо до
+`ShellCommand.new(...)`. Користувацькі обробники оголошуються за допомогою
 `@tagged_literal("tag")` та `@interpolation_handler("name")`. Див.
+[Теговані літерали](/uk/docs/language/tagged-literals) та
 [Обробники літералів](./literal-handlers).
 
 ### Чотири види макросів {#the-four-macro-kinds}
@@ -247,7 +253,7 @@ Verum упорядковує генерацію синтаксису часу к
 | Додати `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord` або `Default` | `@derive(...)` |
 | Визначити користувацький обробник виведення | `@derive_macro("Name")` на `meta fn` |
 | Вбудувати обчислення часу компіляції в константу | `@const(expr)` або `meta fn` |
-| Перевірити типізований літерал SQL, regex, JSON, URI або оболонки | Вбудований тегований літерал (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| Записати доменно-типізований літерал SQL, regex, JSON, URI або оболонки | Вбудований тегований літерал (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
 | Додати предметно-орієнтований тегований літерал | `@tagged_literal("tag")` на `meta fn` |
 | Автоматично екранувати інтерпольовані значення | `@interpolation_handler("name")` на `meta fn` |
 | Переписати синтаксис за шаблоном у простіший синтаксис | Декларативний `meta name(params) { pattern => expr }` |

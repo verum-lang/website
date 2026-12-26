@@ -4,7 +4,7 @@ title: Propriétés des types
 description: "Métadonnées de type à la compilation via T.size, T.alignment, T.name et propriétés associées."
 locale: "fr"
 canonicalId: "language/type-properties"
-canonicalSha256: "092052cd335f30e2"
+canonicalSha256: "c319564898e16670"
 slug: "/fr/docs/language/type-properties"
 ---
 
@@ -15,7 +15,7 @@ Verum traite les types comme des valeurs de première classe à la compilation. 
 ```verum
 let s = Int.size;          // 8
 let a = Float.alignment;   // 8
-let m = u32.max;           // 4294967295
+let m = UInt32.max;        // 4294967295
 let n = Int.name;          // "Int"
 ```
 
@@ -52,9 +52,9 @@ Les propriétés applicables dépendent du type résolu. Les propriétés de dis
 ```verum
 // Primitives
 Int.size                       // 8
-i32.size                       // 4
-i32.bits                       // 32
-i32.max                        // 2147483647
+Int32.size                     // 4
+Int32.bits                     // 32
+Int32.max                      // 2147483647
 Float.alignment                // 8
 Bool.size                      // 1
 Char.size                      // 4 (valeur scalaire Unicode)
@@ -186,7 +186,7 @@ Les propriétés de type participent aux prédicats de raffinement et aux bornes
 
 ```verum
 type ChunkBuffer is [Byte; 4096]
-    where ensures self.len() % Int.size == 0;
+    where self.len() % Int.size == 0;
 
 fn pack(x: Int) -> [Byte; Int.size] { ... }
 
@@ -201,8 +201,14 @@ Comme les propriétés sont constantes, le solveur SMT les traite comme des litt
 ### Dimensionnement d’arène {#arena-sizing}
 
 ```verum
-fn arena_for<T>(n: Int) -> Arena<T> {
-    Arena.with_capacity(n * T.stride, T.alignment)
+mount core.mem.arena.GenerationalArena;
+
+fn arena_for<T>(n: Int) -> GenerationalArena {
+    GenerationalArena.new(n * T.stride)
+}
+
+fn alloc_slot<T>(arena: &mut GenerationalArena) -> Int {
+    arena.alloc_aligned(T.size, T.alignment)
 }
 ```
 
@@ -223,7 +229,7 @@ fn main() {
 ### Assertion à la compilation {#compile-time-assertion}
 
 ```verum
-const _: () = if Int.size != 8 { @error("Expected 8-byte Int") };
+const _CHECK_INT_SIZE: () = if Int.size != 8 { @error("Expected 8-byte Int") };
 ```
 
 ## Voir aussi {#see-also}

@@ -4,7 +4,7 @@ title: Rust からの移行
 description: "Rust から Verum へ移行する開発者のための概念別マッピング。"
 locale: "ja"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "75031d76dd7f4d02"
+canonicalSha256: "1b25d7d1f3b6bee8"
 slug: "/ja/docs/migrating/from-rust"
 ---
 
@@ -50,7 +50,7 @@ Verum は Rust 開発者にとって馴染み深く感じられるはずです�
 | `async fn f() -> T` | `async fn f() -> T`（同じ） |
 | `.await` | `.await`（同じ） |
 | `use std::collections::*;` | `mount core.collections.*;` |
-| `mod foo;` | `module foo;` |
+| `mod foo;` | `module foo;`（サブモジュール；ドット区切りの `module a.b;` は現在のファイルのモジュールパスを宣言する） |
 | `pub`, `pub(crate)`, `pub(super)` | `public`（`pub` も同義語として受理）、`public(cog)`、`public(super)` |
 | （相当なし） | `public(in path)` — 指定されたサブツリーに制限 |
 | （相当なし） | `protected` — アクセスチェッカにより定義モジュールに限定 |
@@ -77,7 +77,7 @@ Verum は Rust 開発者にとって馴染み深く感じられるはずです�
 
 **シグネチャにライフタイム注釈が不要です。** CBGR（ケイパビリティ付き世代参照）の実行時世代チェックが、Rust のライフタイム解析で静的に追跡していた内容を吸収します。構文自体は引き続き受理されます（`fn f<'a>(x: &'a T)` は構文解析されます）が、ライフタイム注釈は破棄され何も制約しないため、CBGR で表現できないケースの抜け道にはなりません。実行時チェックを必要とするコードをコンパイラに拒否させたい場合は、`&checked T` を使用してください。
 
-**3 つの参照ティア。** `&T` は CBGR チェック付きです（設計上のバジェットは 15 ns 未満、通常はデリファレンス 1 回あたり 1–2 ns — 単一のキャッシュラインローカルな世代 + エポック比較）。
+**3 つの参照ティア。** `&T` は CBGR チェック付きです（設計上のバジェットは 15 ns 未満、通常はデリファレンス 1 回あたり数ナノ秒台前半 — 単一のキャッシュラインローカルな世代 + エポック比較）。
 エスケープ解析により、ほとんどの `&T` はコンパイル時に `&checked T`（ゼロコスト）へと昇格します。そうでなければ実行時チェックを強制するようなコードをコンパイラに拒否させたい場合は、**明示的に** `&checked T` を使用してください。
 `&unsafe T` は FFI とプリミティブ向けです。
 
@@ -134,7 +134,7 @@ type Ord is protocol extends Eq {
 };
 ```
 
-**コヒーレンス**：Rust と同じ「孤児ルール（orphan rule）」に従います — 少なくともプロトコルか型のいずれかが、`implement` を提供する cog に属している必要があります。移植前に知っておくべき違いが 1 つあります：rustc がエラーにする違反に対して Verum は*警告*を出すため、`cargo` が拒否した孤児実装でもここではコンパイルが通ります。この警告は、解決すべきエラーとして扱ってください。
+**コヒーレンス**：Rust と同じ「孤児ルール（orphan rule）」に従います — 少なくともプロトコルか型のいずれかが、`implement` を提供する cog に属している必要があります。デフォルトの `strict` コヒーレンス下では、`@specialize` なしの重複実装はハードエラー（`error<E405>`）になります。一方、重複しない孤児実装は現在、コンパイルを失敗させるのではなく `[coherence]` 警告を出力します。この警告は、解決すべきエラーとして扱ってください（外部の型とプロトコルを橋渡しする場合はニュータイプラッパーを使用します）。
 
 ---
 
@@ -200,7 +200,7 @@ type Foo is { ... };            // 属性
 
 ## No-std / 組み込み開発 {#no-std-embedded}
 
-`verum.toml`:
+`Verum.toml`（`verum.toml` も受理）：
 
 ```toml
 [language]
@@ -263,21 +263,21 @@ fn sqrt(x: Float { self >= 0.0 }) -> Float
 | `cargo test` | `verum test`（libtest 互換のフラグセット；下記参照） |
 | `cargo bench` | `verum bench`（時間予算サンプリング、ベースライン） |
 | `proptest!` マクロ | `@property fn(args)` 属性 — 組み込み、クレート不要 |
-| `cargo-llvm-cov` | `verum test --coverage` + `llvm-cov` |
+| `cargo-llvm-cov` | `verum test --coverage`（関数カウンタを計測；ディスク／`llvm-cov` エクスポートは未実装） |
 | `cargo check` | `verum check` |
 | `cargo doc` | `verum doc` |
 | `cargo fmt` | `verum fmt` |
 | `cargo clippy` | `verum lint` |
 | `cargo publish` | `verum package publish` |
-| `Cargo.toml` | `verum.toml` |
-| `Cargo.lock` | `Verum.lock` |
+| `Cargo.toml` | `Verum.toml`（`verum.toml` も受理） |
+| `Cargo.lock` | `Verum.lock`（`verum.lock` も受理） |
 | `rustup` | 不要 — `verum` は単一の自己完結型バイナリ |
 
 ---
 
 ## テスト {#testing}
 
-Verum のテスト機能は `verum` バイナリに組み込まれています — `proptest`、`criterion`、`insta`、`cargo-llvm-cov` のような別クレートをインストールする必要はありません。メンタルモデルは概ね libtest に近く、プロパティテストがネイティブに組み込まれています：
+Verum のテスト機能は `verum` バイナリに組み込まれています — `proptest`、`criterion`、`insta` のような別クレートをインストールする必要はありません（`verum test --coverage` は基本的な関数カウンタ計測も追加しますが、ディスク／`llvm-cov` エクスポートはまだ実装されていません）。メンタルモデルは概ね libtest に近く、プロパティテストがネイティブに組み込まれています：
 
 ```rust
 // Rust — 別クレートを使用
@@ -339,5 +339,5 @@ fn add_commutes(a: Int { self >= 0 }, b: Int { self >= 0 }) {
 ## 関連項目 {#see-also}
 
 - **[言語ツアー](/ja/docs/getting-started/tour)** — 10 分間の速習コース。
-- **[哲学](/ja/docs/foundations/principles)** — なぜ Verum は異なる設計上の選択をしたのか。
+- **[エンジニアリング原則](/ja/docs/foundations/principles)** — なぜ Verum は異なる設計上の選択をしたのか。
 - **[検証スペクトラム](/ja/docs/verification/gradual-verification)** — Rust にはない機能。

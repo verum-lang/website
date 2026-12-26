@@ -4,7 +4,7 @@ title: Descripción general del lenguaje
 description: "El mapa de la superficie del lenguaje Verum: estructura léxica, tipos, memoria, contextos, propiedades computacionales, metaprogramación y pruebas."
 locale: "es"
 canonicalId: "language/overview"
-canonicalSha256: "4839127f4213048c"
+canonicalSha256: "ff0a61da47101f6e"
 slug: "/es/docs/language/overview"
 ---
 
@@ -105,10 +105,10 @@ una función*.
   niveles (`max`).
 - **[Polimorfismo de filas](/es/docs/language/row-polymorphism)** — tipos
   registro abiertos `{ x: Int | r }` y límites actuales de implementación.
-- **[Tipos tensor](/es/docs/language/tensor-types)** — arreglos
-  multidimensionales tipados por forma (`Tensor<Float32, [3, H, W]>`) con
-  comprobación de forma en tiempo de compilación y sobrecarga cero en tiempo de
-  ejecución para la forma.
+- **[Tipos tensor](/es/docs/language/tensor-types)** — tensores de CPU tipados
+  por forma (`tensor<3, 224, 224> Float32`) con comprobación de forma y
+  difusión (*broadcast*) en tiempo de compilación, junto con `Tensor<Float32>`
+  dinámico con forma en tiempo de ejecución en `core.math.tensor`.
 - **[Protocolos](/es/docs/language/protocols)** — las interfaces de Verum:
   métodos, tipos asociados, GAT, especialización y cotas negativas.
 - **[Genéricos](/es/docs/language/generics)** — parámetros de tipo, cotas,

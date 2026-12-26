@@ -3,7 +3,7 @@ title: Diagnosecodes
 description: Die Diagnosecodes, denen Sie am ehesten begegnen werden, was sie bedeuten und was sie normalerweise auslöst.
 locale: "de"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "824d8c73cf220b0c"
+canonicalSha256: "839e4065b619d9e3"
 slug: "/de/docs/reference/diagnostics"
 ---
 
@@ -61,7 +61,7 @@ ist ein **Speicher**-Fehler, kein Parse-Fehler.
 | `E01xx` | Speicher | 3 | `E0101` Use-after-Free erkannt |
 | `E02xx` | Typ | 5 | `E0203` Fehlertyp des `?`-Operanden lässt sich nicht konvertieren |
 | `E03xx` | Typ / Kontext / Verifikation | 19 | `E0307` erweiterte Protokollbedingung nicht erfüllt |
-| `E04xx` | Modul / Name / Parse / Typ | 9 | `E0401` Stdlib-Bootstrap konnte eine Moduloberfläche nicht auflösen |
+| `E04xx` | Modul / Name / Parse / Typ | 15 | `E0401` Stdlib-Bootstrap konnte eine Moduloberfläche nicht auflösen |
 | `E05xx` | Lint / Verifikation | 2 | `E0500` untersagter Lint (allgemein) |
 | `E06xx` | Typ | 2 | `E0601` nicht-erschöpfende Muster |
 | `E07xx` | Kontext / Intern | 3 | `E0700` VBC-Codegen erhielt die falsche Eingabeform |
@@ -98,11 +98,7 @@ Codes breit — ein Rust-Schlüsselwort (`E0E0`), ein Rust-Typname (`E0E1`),
 ein `name!(...)`-Makroaufruf (`E0E2`). Es sind die einzigen drei Codes im
 gesamten Verzeichnis, deren Beschreibung Rust überhaupt erwähnt.
 
-Das Verzeichnis enthält insgesamt 361 Codes — 202 dreistellige, 111
-vierstellige, 48 hexadezimale. Die folgenden Abschnitte behandeln die
-dreistelligen Familien, auf die gewöhnliche Programme treffen; für jeden
-Code in einem der drei Schemata gibt `verum explain <code>` seinen Eintrag
-aus, und für `E0E2` die gesamte Rust-zu-Verum-Zuordnungstabelle.
+Das Verzeichnis umfasst drei Fehlercodeschemata — dreistellige, vierstellige und hexadezimale Parse-Codes — sowie Warnungscodes (`W…`). Die folgenden Abschnitte behandeln die dreistelligen Familien, auf die gewöhnliche Programme treffen; für jeden Code in einem der drei Schemata gibt `verum explain <code>` seinen Eintrag aus, und für `E0E2` die vollständige Rust-zu-Verum-Zuordnungstabelle.
 
 ## Parse — `E0xx` {#parse-e0xx}
 
@@ -145,10 +141,10 @@ match s { ... }
 | `E105` | mehrdeutiger Name — er könnte sich auf mehrere Protokolle beziehen oder aus mehr als einem Modul importiert worden sein | ja |
 | `E106` | unaufgelöster Typ-Platzhalter | ja |
 
-`E104` hat keine Auslösestelle — eine Neudeklaration wird durch die Typcodes
-gemeldet. `E106` fehlte in dieser Tabelle und wird tatsächlich ausgelöst:
-Man erhält ihn, wenn ein Typ *referenziert, aber nie definiert* wurde, im
-Unterschied zu `E101` (undefinierter Typ an einer Verwendungsstelle).
+`E104` hat keine Auslösestelle — eine Neudeklaration wird unter den Typcodes
+gemeldet. `E106` wird ausgelöst, wenn ein Typ *referenziert, aber nie definiert*
+wurde, im Unterschied zu `E101` (ein undefinierter Typname an einer
+Verwendungsstelle).
 
 `E102` deckt auch den Aufruf einer Funktion mit zu wenigen Argumenten ab —
 die Meldung nennt die Stelligkeit:
@@ -281,22 +277,19 @@ set{ pair.1
      let pair = email.split_once(&"@").unwrap() }  // dann binden
 ```
 
-:::caution{title="Ein Variantenmuster wird noch nicht abgefangen"}
-`let Maybe.Some(x) = v;` ohne `else` wird weiterhin akzeptiert und bindet
+:::caution{title="Variantenmuster in einfachen let-Bindungen"}
+`let Maybe.Some(x) = v;` ohne `else` wird derzeit akzeptiert und bindet
 eine ungeprüfte Nutzlast — das Lesen eines Feldes von `x` dereferenziert
 dann null. Die Entscheidung über die Widerlegbarkeit einer Variante erfordert
-den aufgelösten Typ, und die Prüfung, die `E429` auslöst, arbeitet auf
-der Syntax des Musters: ein einvariantiger Newtype, der namentlich
-destrukturiert wird (`let UserId(n) = id;`), passt immer und muss zulässig
-bleiben. Bis diese Hälfte implementiert ist, schreiben Sie `let … else`,
-wann immer der Typ mehr als eine Variante hat.
+den aufgelösten Typ, während die Prüfung, die `E429` auslöst, die Mustersyntax
+inspiziert, damit die Destrukturierung eines einvariantigen Newtypes
+(`let UserId(n) = id;`) zulässig bleibt. Schreiben Sie immer `let … else`,
+wann immer der abgeglichene Typ mehr als eine Variante hat.
 :::
 
-Ein Code mit drei Bedeutungen lässt sich nicht so nachschlagen, wie diese
-Seite gedacht ist — Sie lesen die Meldung, nicht die Nummer. Diese
-Überladung ist der Grund, warum `E200`/`E203` oben tot sind: Ihre Bedingungen
-wurden in `E401`/`E402` zusammengeführt, während der Modul-Namensraum
-stehen blieb.
+Da `E401` und `E402` neben Typfehlern auch fehlgeschlagene Modulsuche melden,
+lesen Sie zusätzlich zum Code die Diagnosemeldung. `E200` und `E203` bleiben
+reservierte Verzeichniseinträge ohne Auslösestellen.
 
 Bei `E400` lesen Sie die Meldung, um festzustellen, welche Typinformationen
 verfügbar sind.
@@ -424,38 +417,14 @@ wird — die Übergabe von `left`, wo ein `&Tree` erwartet wird, ist ein
 | `E505` | korekursive Funktion ist nicht produktiv |
 | `E506` | Meta-Argument verletzt seine Verfeinerung |
 
-`E501` **ist** eine Zurückweisung Ihres Programms, und dieser Absatz
-behauptete früher das Gegenteil — dass dem Solver das Budget ausgegangen
-sei. Das war der Wortlaut des Verzeichnisses, nicht der des Compilers. Der
-Code besitzt genau zwei Auslösestellen, und keine davon erwähnt ein Timeout:
-
-```
-grep -rn 'invalid refinement predicate' crates/verum_types/src/lib.rs
-grep -rn 'must be pure but has side effects' crates/verum_types/src/lib.rs
-```
-
-Nach dem Code selbst zu suchen ist der naheliegende und der falsche Befehl:
-`.code("E501")` und die getragene Meldung stehen auf verschiedenen Zeilen,
-sodass eine zeilenorientierte Suche Ihnen den Code ohne Text oder den Text
-ohne Code zeigt. Die beiden obigen Meldungen sind das, was die
-Auslösestellen erzeugen.
-
-Lesen Sie es daher als „das Prädikat selbst ist keine gültige Verfeinerung“
-oder als Reinheitsverletzung in einer Metafunktion. Siehe
+`E501` weist das Programm zurück, wenn ein Verfeinerungsprädikat fehlerhaft
+geformt ist (`invalid refinement predicate`) oder wenn eine `meta fn`
+Seiteneffekte ausführt (`must be pure but has side effects`). Siehe
 [Verfeinerungstypen](../language/refinement-types.md).
 
-`E504` wurde im selben Durchlauf und aus demselben Grund korrigiert. Das
-Verzeichnis nennt ihn „Nachbedingung nicht nachgewiesen“; sein einziger
-Erzeuger im Typechecker meldet
-
-> `` `.await` can only be used inside an async context (async fn, async
-> block, or async closure) ``
-
-was ein Leser tatsächlich zu sehen bekommt. Dieser Fall ist für das
-Fehlercode-Gate der Website unsichtbar, weil die Meldung als
-`format!("E504: {}", message)` zusammengesetzt wird, wobei der Text von
-anderswo stammt — gut zu wissen, falls Sie sich darauf verlassen, dass
-dieses Gate diese Klasse abfängt.
+`E504` wird vom Typechecker ausgegeben, wenn `.await` außerhalb eines
+asynchronen Kontexts (`async fn`, `async`-Block oder `async`-Closure)
+auftritt.
 
 ## Kontext — `E6xx` {#context-e6xx}
 
@@ -480,20 +449,16 @@ dieses Gate diese Klasse abfängt.
 aus einem Gültigkeitsbereich ohne ein `provide` dafür aufgerufen wurde.
 Siehe [Kontextsystem](../language/context-system.md).
 
-`E601` und `E602` sind eher reserviert als aktiv. Beide wurden früher
-ausgelöst — jedoch für Bedingungen, die zu anderen Kategorien gehören:
-`E601` meldete eine Sichtbarkeitsverletzung und `E602` einen mehrdeutigen
-Namen, wobei keines von beiden ein Kontextfehler ist. Sie melden nun unter
-den Codes, die sie bereits bedeuteten, [`E202`](#module-e2xx) und
-[`E105`](#name-resolution-e1xx), sodass der Bereichsvertrag, mit dem diese
-Seite beginnt — `E1xx` ein Name, `E6xx` das Kontextsystem — auch für sie
-gilt. Nichts löst heute `E601` oder `E602` aus.
+`E601` und `E602` sind reservierte Verzeichniseinträge ohne aktive Auslösestellen.
+Sichtbarkeitsfehler werden unter [`E202`](#module-e2xx) gemeldet und mehrdeutige
+Namen unter [`E105`](#name-resolution-e1xx).
 
 ## Async — `E7xx`, FFI — `E8xx`, Intern — `E9xx` {#async-e7xx-ffi-e8xx-internal-e9xx}
 
-:::warning{title="Keiner dieser neun besitzt eine Auslösestelle"}
-Jeder unten aufgeführte Code ist ein Verzeichniseintrag, den kein Teil des
-Compilers erzeugt. Drei ganze Kategorien sind eher reserviert als aktiv.
+:::warning{title="Die meisten Codes in diesen Bereichen sind reserviert"}
+Nur drei Codes in dieser Tabelle (`E803`, `E804` und `E808`) werden aktiv
+vom Compiler ausgegeben. Die anderen neun (`E700`–`E702`, `E800`–`E802` und
+`E900`–`E902`) sind reservierte Verzeichniseinträge ohne Auslösestelle.
 
 | Code | Bedeutung | Ausgelöst? |
 |------|---------|----------|
@@ -510,14 +475,12 @@ Compilers erzeugt. Drei ganze Kategorien sind eher reserviert als aktiv.
 | `E901` | Compiler-Assertion fehlgeschlagen | nein |
 | `E902` | unerwarteter Compiler-Zustand | nein |
 
-Sie sind aufgeführt, weil das Verzeichnis sie enthält und `verum --explain`
-für sie antwortet — nicht, weil ein Programm einen davon provozieren kann.
-Ein Async-Missbrauch oder ein FFI-Fehler tritt heute als gewöhnlicher
-`E4xx`-Typfehler auf, und ein interner Fehler als Panik mit einem Backtrace
-statt als codierte Diagnose.
-
-`make check-doc-error-codes` hält dies bei vierzehn zitierten, aber nicht
-ausgelösten Codes, sodass die Liste nicht stillschweigend wachsen kann.
+Die reservierten Codes sind aufgeführt, weil sie im Diagnoseverzeichnis
+existieren und `verum explain <code>` sie dokumentiert. Async- und FFI-Fehler
+außerhalb von `E803`, `E804` und `E808` erscheinen als `E4xx`-Typfehler
+oder `E504` (`.await` außerhalb eines asynchronen Kontexts), und interne
+Compilerfehler brechen mit einem Backtrace ab statt mit einer codierten
+Diagnose.
 :::
 
 Ein `E9xx`, falls jemals einer erscheint, ist ein Compiler-Fehler und

@@ -4,7 +4,7 @@ title: CBGR 内部構造
 description: "Verum ドキュメント: CBGR 内部構造。"
 locale: "ja"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/ja/docs/architecture/cbgr-internals"
 ---
 
@@ -122,7 +122,7 @@ CBGR 検証のファストパスは、Tier 0 の参照外し 1 回あたり **`<
 
 1. `epoch_and_caps` 上の CAS ループによって 16 ビットエポックをアトミックにインクリメントします（上位 16 ビットのケイパビリティマスクは保持し、暗黙のラップアラウンドによる ABA エイリアシングの発生を防ぐため、`0xFFFF` での `UInt16` オーバーフロー時にはパニックします）。
 2. CAS によって `generation` を `GEN_INITIAL` にリセットします。
-3. グローバルエポックマネージャ（`core/mem/epoch.vr::notify_generation_wraparound`）に通知します。
+3. グローバルエポックマネージャ（`core/mem/epoch.vr` の `core.mem.epoch.notify_generation_wraparound`）に通知します。
 
 32 ビットの世代カウンタが再び同じ値に到達したとしても、前のエポックを保持している古い参照は、次回の参照外し時に検証に失敗します。
 

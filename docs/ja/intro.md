@@ -5,7 +5,7 @@ description: Verum 言語プラットフォーム（言語、実行、ライブ�
 slug: "/ja/docs/intro"
 locale: "ja"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # Verum 言語プラットフォーム {#the-verum-language-platform}
@@ -36,7 +36,7 @@ fn main() {
 }
 ```
 
-これを `order.vr` として保存し、`verum run --interp order.vr` を実行すると `Order 1 paid: 42` が出力されます。また、`verum verify order.vr` を実行すると `Positive` の篩型を静的に解消できます。統一された `type ... is` 構文ひとつで篩型・レコード・直和型を定義でき、`implement` でメソッドを関連付け、`match` で網羅性を検査し、`print(f"...")` でマクロ構文を使わずに整形出力を行えます。
+これを `order.vr` として保存し、`verum run --interp order.vr`（`--interp` は `--tier interpret` の短縮形です）を実行すると `Order 1 paid: 42` が出力されます。また、`verum verify order.vr` を実行すると `Positive` の篩型を静的に解消できます。統一された `type ... is` 構文ひとつで篩型・レコード・直和型を定義でき、`implement` でメソッドを関連付け、`match` で網羅性を検査し、`print(f"...")` でマクロ構文を使わずに整形出力を行えます。
 
 ## 出発点を選ぶ {#choose-a-starting-point}
 
@@ -63,11 +63,11 @@ fn main() {
 コンパイラはソースコードを Verum バイトコード（VBC）へ降下させます。インタープリタはそのバイトコードを直接実行し、LLVM AOT はネイティブプログラムへとコンパイルします。振る舞いを比較する際は、実行モードを明示的に指定してください。
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # 短縮形: verum run --interp events.vr
+verum run --tier aot events.vr         # 短縮形: verum run --aot events.vr
 ```
 
-各モードは同じ言語仕様と中間表現を共有していますが、実装のカバレッジは使用するワークロードに応じて評価する必要があります。モードの選択基準と制限事項については、[ランタイムガイド](/ja/docs/architecture/runtime-tiers)で説明しています。
+`--interp` と `--aot` は `--tier interpret` と `--tier aot` の短縮形です。各モードは同じ言語仕様と中間表現を共有していますが、実装のカバレッジは使用するワークロードに応じて評価する必要があります。モードの選択基準と制限事項については、[ランタイムガイド](/ja/docs/architecture/runtime-tiers)で説明しています。
 
 参照修飾子はアクセスおよび検査ポリシーを記述するものであり、実行モードや所有権・リソース解放とは独立しています。ライフタイム保証を表現するために参照修飾子に依存する前に、[参照ガイド](/ja/docs/language/references)をお読みください。
 
@@ -89,7 +89,7 @@ verum run --tier aot events.vr
 
 ### ツールと開発ループ {#tools-and-the-development-loop}
 
-CLI はコンパイルと実行に加え、フォーマット、テスト、解析のためのコマンドを統合して提供します。エディタ連携には Language Server を使用します。まずは [CLI ツール](/ja/docs/tooling/cli)、[エディタサポート](/ja/docs/tooling/lsp)、または[コマンドリファレンス](/ja/docs/reference/cli-commands)をご覧ください。
+CLI はコンパイルと実行に加え、フォーマット、テスト、解析のためのコマンドを統合して提供します。エディタ、ソースアーキテクチャビュー、およびソースに紐づいた実行結果を統合したローカルワークスペースを利用するには、`verum studio .` で **Verum Studio** を起動してください（[Studio 概要](/ja/studio)および [Studio マニュアル](/ja/docs/tooling/studio)を参照）。エディタ連携には Language Server を使用します。まずは [CLI ツール](/ja/docs/tooling/cli)、[エディタサポート](/ja/docs/tooling/lsp)、または[コマンドリファレンス](/ja/docs/reference/cli-commands)をご覧ください。
 
 ## 現在の実装状況 {#current-implementation}
 

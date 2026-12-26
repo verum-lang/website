@@ -5,7 +5,7 @@ description: "Die Korpus-Seite von ATS-V: CorpusInvariant-Varianten, @arch_corpu
 slug: "/de/docs/architecture-types/primitives/corpus"
 locale: "de"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "2a1e3004ccda16be"
+canonicalSha256: "6b2ae6f8d740b01d"
 ---
 
 # Corpus — Cog-übergreifende Primitive {#corpus-cross-cog-primitives}
@@ -199,7 +199,7 @@ module my_app.root;
 ```
 
 Die Übergabe nicht erkannter Feldnamen an `@arch_corpus(...)` erzeugt
-`ArchParseError::UnknownField`. Wird `invariants` ausgelassen, gilt
+`ArchParseError.UnknownField`. Wird `invariants` ausgelassen, gilt
 standardmäßig das vollständige kanonische 4-Invarianten-Register.
 
 ## 5. Transitiver Peer-Walker (AP-019 / AP-024) {#5-transitive-peer-walker-ap-019-ap-024}

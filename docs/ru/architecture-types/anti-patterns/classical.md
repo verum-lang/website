@@ -5,7 +5,7 @@ description: "Первые десять антипаттернов ATS-V: дис
 slug: "/ru/docs/architecture-types/anti-patterns/classical"
 locale: "ru"
 canonicalId: "architecture-types/anti-patterns/classical"
-canonicalSha256: "3b834e9daff1f655"
+canonicalSha256: "02f53a1acb3a9ed5"
 ---
 
 # Ядро возможностей и композиции (AP-001 .. AP-010) {#capability-composition-core-ap-001-ap-010}
@@ -306,14 +306,14 @@ ATS-V-AP-009 [error] in cog `my_app.checkout`:
     cve_closure: CveClosure {
         constructive:        Maybe.Some("explicit_constructor_path"),
         verifiable_strategy: Maybe.Some(VerifyStrategy.Certified),
-        executable:          Maybe.Some("verum extract --target=rust"),
+        executable:          Maybe.Some("verum build"),
     },
 )
 module my_app.checkout;
 ```
 
-либо плоскими полями `cve_closure_C: "…", cve_closure_V_strategy: Certified,
-cve_closure_E: "…"` (оба варианта записи формируют одну и ту же тройку) — **или**
+либо плоскими полями `cve_closure_C: "…", cve_closure_V_strategy:
+VerifyStrategy.Certified, cve_closure_E: "…"` (оба варианта записи формируют одну и ту же тройку) — **или**
 понизьте жизненный цикл до честного статуса (`Definition` / `Conditional` /
 `Postulate` / `Plan` / `Hypothesis`).
 

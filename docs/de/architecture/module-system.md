@@ -4,7 +4,7 @@ title: Modulsystem
 description: "Wie Loader, Registry, ID-Allokatoren, Schlüsselwortregeln und Methodenauflösung über Verum-Kompilierungen hinweg zusammenarbeiten."
 locale: "de"
 canonicalId: "architecture/module-system"
-canonicalSha256: "898638192468772b"
+canonicalSha256: "ee99ca772da501e1"
 slug: "/de/docs/architecture/module-system"
 ---
 
@@ -54,7 +54,8 @@ Dieselbe Datei kann unter zwei punktgetrennten Pfaden erscheinen:
 Beide müssen auf denselben Schlüssel aufgelöst werden. Das Setzen von `cog_name` auf
 `ModuleLoader` und `ModuleRegistry` erzwingt dies: Jeder Pfad, dessen
 erstes Segment mit dem Cog-Namen übereinstimmt, wird kanonisiert, indem dieses
-Segment entfernt wird. `Pipeline::new_core` und `Pipeline::new` pinnen beide
+Segment entfernt wird. `CompilationPipeline::new_core` und
+`CompilationPipeline::new` pinnen beide
 `cog_name = "core"` in der sessionweiten Registry und auf jedem von der Session
 abgeleiteten Loader, sodass jeder Loader dieselbe
 Kanonisierungsregel sieht.
@@ -75,7 +76,7 @@ sodass unabhängige Loader niemals kollidierende IDs ausgeben:
   jeden von ihr erstellten Loader.
 - `Session::module_id_allocator()` und `Session::file_id_allocator()`
   reichen die `Shared<AtomicU32>`-Handles an sekundäre Loader weiter,
-  die anderswo erstellt werden (wie etwa den `lazy_resolver` von `Pipeline::new`).
+  die anderswo erstellt werden (wie etwa den `lazy_resolver` von `CompilationPipeline::new`).
 
 Die praktische Regel: **Jeder während einer Kompilierung erstellte `ModuleLoader`
 muss über `session.create_module_loader()` konstruiert werden oder beide Allokatoren

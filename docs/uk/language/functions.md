@@ -4,7 +4,7 @@ title: "Функції"
 description: "Документація Verum: функції."
 locale: "uk"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/uk/docs/language/functions"
 ---
 
@@ -205,7 +205,7 @@ IO, не є неявно доступними оголошеннями конт�
 Шаблони параметрів, а не лише імена:
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -482,7 +482,8 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Кілька передумов об’єднуються через кому в одному рядку `requires`.
+Кілька передумов можна розділяти комою в одній клаузі `requires` або
+поєднувати повторенням ключового слова `requires` у різних рядках.
 
 ### `ensures` — післяумови {#ensures-postconditions}
 
@@ -495,12 +496,11 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Кожне ключове слово `ensures` приймає один булевий вираз; кілька клауз
-об’єднуються кон’юнкцією шляхом повторення ключового слова. `result`
-посилається на значення повернення. Див.
-**[верифікація → контракти](/uk/docs/verification/contracts)** для
-стислого огляду двох підводних каменів (без `where requires`; один
-`ensures` на клаузу).
+Кілька післяумов можна записувати через кому в одній клаузі `ensures` або
+повторюючи ключове слово `ensures`; також приймається `where ensures <expr>`
+(`where requires` не розбирається). `result` посилається на значення повернення.
+Повну граматику клауз див. у
+**[верифікація → контракти](/uk/docs/verification/contracts)**.
 
 ### `old(expr)` у післяумовах {#old-expr-in-postconditions}
 
@@ -511,7 +511,7 @@ fn abs(x: Int) -> Int
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -571,8 +571,10 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 
 - `?` поширює `Result.Err` або `Maybe.None` крізь перетворення
   повернення викликуваної сутності або її локальний обробник `try`.
-- `throw E` конструює та поширює помилку; допустимо лише тоді, коли
-  оголошено `throws(...)`.
+- `throw E` конструює та поширює помилку. Поза блоком `try ... recover`
+  використання `throw` у функції без відповідної клаузи `throws(...)` видає
+  попередження компілятора (оголосіть `throws(...)` у сигнатурі або обробіть
+  помилку в `try ... recover`).
 
 ## Замикання {#closures}
 
@@ -749,5 +751,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

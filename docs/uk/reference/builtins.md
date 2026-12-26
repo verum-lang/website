@@ -4,7 +4,7 @@ title: "Вбудовані функції"
 description: "Авторитетний реєстр вбудованих функцій, наданих компілятором Verum, примітивних типів і мовних конструкцій без макросів."
 locale: "uk"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/uk/docs/reference/builtins"
 ---
 
@@ -79,6 +79,21 @@ eprint(f"Error: could not open {path}");
 
 Для низькорівневих дескрипторів потоків (`stdout()`, `stderr()`, `stdin()`, `read_line()`)
 підключіть `core.io.stdio`.
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+Форматує `value` за допомогою його реалізації `Debug`, записує результат у
+стандартний потік помилок із переведенням рядка та повертає `value` без змін,
+щоб виклик можна було вставити безпосередньо у вираз. Експортується з
+`core.base.panic` і входить до `core.prelude`.
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -250,8 +265,10 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // Вбудований у компілятор виклик підтримує 2+ футури; core.async також експортує join3, join4, join5.
 ```
 
-Опитує всі футури конкурентно та повертає кортеж їхніх результатів після
-завершення кожної футури.
+`join(...)` — це **варіативна** вбудована функція компілятора: вона приймає дві або
+більше футур, опитує їх конкурентно та повертає кортеж їхніх результатів
+відповідної арності після завершення кожної футури (на відміну від функцій
+фіксованої арності `join3`, `join4` і `join5`, що експортуються з `core.async`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -528,5 +545,5 @@ type  = x | X | o | b | e | E | f | F | ?
 - **[Асинхронність і конкурентність](/uk/docs/language/async-concurrency)** — `select`,
   `nursery`, `spawn` і `core.async`.
 - **[Теговані літерали](/uk/docs/language/tagged-literals)** — `f"..."` та
-  літерали, що перевіряються під час компіляції (`json#"..."`, `sql#"..."`, `rx#"..."`).
+  теговані літерали (`json#"..."`, `sql#"..."`, `rx#"..."`).
 - **[Граматика (EBNF)](/uk/docs/reference/grammar-ebnf)** — повна специфікація синтаксису.

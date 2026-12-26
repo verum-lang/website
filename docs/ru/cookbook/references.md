@@ -1,9 +1,9 @@
 ---
-title: "Когда использовать `&checked T`, `&T` или `&unsafe T`"
+title: "Когда использовать &checked T, &T или &unsafe T"
 description: "Три уровня ссылок, одно решение."
 locale: "ru"
 canonicalId: "cookbook/references"
-canonicalSha256: "8099dc3ce2ef1268"
+canonicalSha256: "30efc9124dea6071"
 slug: "/ru/docs/cookbook/references"
 ---
 

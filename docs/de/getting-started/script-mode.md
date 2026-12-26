@@ -1,10 +1,10 @@
 ---
-sidebar_position: 5
+sidebar_position: 7
 title: Skriptmodus
 description: Einzeldatei-Verum-Skripte ohne Boilerplate, mit Inline-Auswertung, bedarfsgesteuertem Prelude, Exit-Code-Weitergabe, granularen Berechtigungen sowie Interpreter- oder nativer AOT-Ausführung.
 locale: "de"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "d6689888bea60206"
+canonicalSha256: "6018053a3d247233"
 slug: "/de/docs/getting-started/script-mode"
 ---
 
@@ -43,7 +43,7 @@ oder als kompiliertes natives Binary (Tier 1 AOT) läuft:
 | **Interpreter** | Skript | `verum file.vr [args…]` *oder* `./file.vr` | `#!`-Shebang an Byte 0 |
 | **Interpreter** | Skript | `verum run [--interp] file.vr [-- args…]` | `#!` oder `// /// script` |
 | **AOT** | Skript | `verum run --aot file.vr [-- args…]` | `#!` oder `// /// script` |
-| **Eigenständiges Binary** | Skript | `verum build file.vr [-o bin]` | `#!` oder `// /// script` |
+| **Eigenständiges Binary** | Skript | `verum build file.vr` | `#!` oder `// /// script` |
 | **Inline / Stdin** | Skript | `verum -e '<code_or_expr>'` / `verum -` | Impliziter Skriptmodus |
 | **Watch** | Skript | `verum watch file.vr [--aot] [--clear] [-- args…]` | Neustart beim Speichern |
 
@@ -77,8 +77,13 @@ chmod +x hello.vr
 ./hello.vr                  # Betriebssystem-Shebang-Ausführung
 verum hello.vr              # Direkter Aufruf (Tier 0, gecachter VBC)
 verum run --aot hello.vr    # Natives Binary (Tier 1, gecachtes AOT mit execve)
-verum build hello.vr -o hi  # Eigenständige native ausführbare Datei
+verum build hello.vr        # Eigenständige native ausführbare Datei
 ```
+
+(`-o <FILE>` bei `verum build` ist für Terminalausgaben mit `--emit-obj`
+oder `--emit-asm` reserviert; das Bauen einer eigenständigen nativen
+ausführbaren Datei schreibt in den von `verum build` ausgegebenen
+Standard-Ausgabepfad.)
 
 Kompilierter Bytecode wird in `~/.verum/script-cache/` zwischengespeichert
 (LZ4-komprimiert mit automatischer LRU-Bereinigung), kompilierte native Binaries

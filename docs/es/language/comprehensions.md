@@ -4,7 +4,7 @@ title: Comprensiones
 description: Comprensiones de listas, flujos, mapas, conjuntos y generadores con sintaxis de cláusulas unificada.
 locale: "es"
 canonicalId: "language/comprehensions"
-canonicalSha256: "b7ff7201a486f324"
+canonicalSha256: "94268bbabc1fcb68"
 slug: "/es/docs/language/comprehensions"
 ---
 
@@ -155,9 +155,10 @@ fn main() {
 La más perezosa de las formas de contenedor — sin materialización, sin fontanería
 de flujos, solo el protocolo de iterador. Una expresión `gen{…}` se evalúa
 a un `Generator<T>`; una función puede devolverlo bajo ese nombre concreto
-u ocultarlo detrás de un existencial `some I: Iterator<Item = T>` —
-Verum no tiene azúcar sintáctico `impl Trait` en posición de retorno, `some` es la
-palabra clave real (consulta
+u ocultarlo detrás de la sintaxis canónica de tipo de retorno existencial
+`some I: Iterator<Item = T>` (la gramática también acepta `implement Protocol`
+e `impl Protocol` para tipos de protocolo estáticos, mientras que `some` es la
+forma existencial idiomática; consulta
 [Genéricos → Tipos existenciales](/es/docs/language/generics#existential-types)).
 
 ```verum
@@ -179,7 +180,7 @@ Aunque `core.async.generator.Generator<T>` implementa `Iterator`, el tipo
 genérico `Generator<T>` inferido para una expresión `gen{...}` aún no conecta
 el despacho de métodos de `Iterator` en el comprobador de tipos: llamar a
 `.collect()` o `.next()` produce `error<E400>` y recorrerlo con `for` produce
-`error<E405>`. Para iteradores perezosos ejecutables hoy, usa los constructores
+`error<E405>`. Para iteradores perezosos ejecutables, usa los constructores
 de `core.async.generator` (`Generator.from_fn`, `generator_from_fn`,
 `generator_unfold`, `generator_range`, `generator_repeat`,
 `generator_successors`) o define una función generadora (`fn*`).
@@ -257,8 +258,8 @@ let inc    = stream[0..=100];            // perezoso [0, 100]
 
 El analizador acepta los literales de flujo (`stream_literal_expr`) y existe
 descenso a VBC, aunque la inferencia de tipos independiente para literales de
-flujo requiere actualmente contexto de tipo adicional. Para flujos ejecutables
-hoy, utiliza los constructores de `core.async.stream` (`iter`, `stream_once`,
+flujo requiere actualmente contexto de tipo adicional. Para flujos ejecutables,
+utiliza los constructores de `core.async.stream` (`iter`, `stream_once`,
 `stream_empty`, `stream_repeat`, `stream_repeat_n`, `stream_from_fn`,
 `stream_unfold`, `interval`; consulta [`stdlib/async`](/es/docs/stdlib/async)).
 

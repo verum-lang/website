@@ -4,7 +4,7 @@ title: 泛型
 description: 类型参数、约束边界、高阶类型（HKT）、存在类型、种类标注、上下文多态与宇宙多态。
 locale: "zh"
 canonicalId: "language/generics"
-canonicalSha256: "77ff4bb03b0e050f"
+canonicalSha256: "7281d6767fd877ba"
 slug: "/zh/docs/language/generics"
 ---
 
@@ -86,15 +86,15 @@ fn show_all<I: Iterator>(it: I)
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -143,14 +143,14 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 }
 ```
 
-一个函数上可叠加四种形式的子句——两种置于 `where` 之下（约束边界 / 元条件），另外两种作为独立签名行上的裸关键字（契约子句）：
+一个函数上可叠加四种形式的子句——两种置于 `where` 之下（约束边界 / 元条件），另外两种为契约子句（裸关键字，以及用于后置条件的 `where ensures`）：
 
 - `where T: Bound`——泛型约束（紧跟在 `where` 关键字之后）。
 - `where meta <expr>`——针对泛型的编译期谓词。
-- `requires <expr>`——运行时前置条件。裸写且独占一行签名行；多个前置条件需重复关键字（不可用逗号连接）。
-- `ensures <expr>`——运行时后置条件。裸写；每个子句使用一个关键字（不可用逗号连接）。
+- `requires <expr>`——前置条件子句。裸写且独占一行签名行；多个谓词可以用逗号分隔（`requires a, b`），也可以通过重复 `requires` 关键字来书写。
+- `ensures <expr>`——后置条件子句。裸写（`ensures p, q` 或重复 `ensures` 子句），或使用 `where ensures <expr>` 书写（以逗号分隔的 `ensures` 项）。
 
-将 `where` 前缀与契约关键字组合的 `where requires` / `where ensures` 形式目前**无法**通过解析——请使用裸写形式。
+`where requires` 目前**无法**解析——请始终使用裸写的 `requires` 关键字编写前置条件。
 
 完整文法参见[语言 → 函数](/zh/docs/language/functions#contracts)以及[验证 → 契约](/zh/docs/verification/contracts)。
 
@@ -280,7 +280,7 @@ fn make_iter() -> some I: Iterator<Item = Int> {
 调用方看到的是“*某个*产出 `Int` 的迭代器”——调用方可以对其迭代，但不知道具体类型。以下三者相关但截然不同：
 
 - `some I: P`（返回值位置）——存在类型本身：该函数在约束边界 `P` 之后隐藏了由函数选定的单一具体类型，对调用方不透明。
-- 普通泛型约束 `<T: P>`（参数位置）——由调用方选择具体类型；函数按具体类型进行单态化，与[静态分发与动态分发](/zh/docs/language/protocols#static-vs-dynamic-dispatch)相同。Verum 不提供类似参数位置 `impl Trait` 的语法糖。
+- 普通泛型约束 `<T: P>`（参数位置）——由调用方选择具体类型；函数按具体类型进行单态化，与[静态分发与动态分发](/zh/docs/language/protocols#static-vs-dynamic-dispatch)相同。显式的 `<T: P>` 参数是惯用风格，同时语法也接受写作 `implement P`（或上下文别名 `impl P`）的静态协议类型。
 - `dyn T`——通过虚表（vtable）实现的运行时多态；效率略低，但支持异构集合。
 
 存在类型别名：
@@ -296,9 +296,9 @@ type Plugin is some P: PluginInterface;
 在编译期由类型计算出类型：
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 右侧是使用参数编写的类型表达式；没有需要运行的函数体——编译器会在实例化时直接替换。

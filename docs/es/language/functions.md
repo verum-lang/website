@@ -4,7 +4,7 @@ title: Funciones
 description: "Documentación de Verum: Funciones."
 locale: "es"
 canonicalId: "language/functions"
-canonicalSha256: "30e954f9108fbd56"
+canonicalSha256: "71f5af3ab4411e53"
 slug: "/es/docs/language/functions"
 ---
 
@@ -202,7 +202,7 @@ contexto admitidas.
 Patrones de parámetro, no solo nombres:
 
 ```verum
-fn area({width, height}: &Rect) -> Float {
+fn area(Rect { width, height }: &Rect) -> Float {
     width * height
 }
 
@@ -473,7 +473,9 @@ fn divide(a: Int, b: Int) -> Int
 }
 ```
 
-Varias precondiciones se unen con comas en una sola línea `requires`.
+Varias precondiciones pueden separarse con comas en una sola cláusula
+`requires` o conjuntarse repitiendo la palabra clave `requires` en líneas
+separadas.
 
 ### `ensures` — poscondiciones {#ensures-postconditions}
 
@@ -486,11 +488,12 @@ fn abs(x: Int) -> Int
 }
 ```
 
-Cada palabra clave `ensures` toma una expresión booleana; varias cláusulas se
-conjuntan repitiendo la palabra clave. `result` hace referencia al valor de
-retorno. Véase **[verificación → contratos](/es/docs/verification/contracts)**
-para el resumen de las dos trampas habituales (no `where requires`; un
-`ensures` por cláusula).
+Varias poscondiciones pueden escribirse bien separadas con comas en una sola
+cláusula `ensures`, bien repitiendo la palabra clave `ensures`; también se acepta
+`where ensures <expr>` para poscondiciones (`where requires` no se analiza
+sintácticamente). `result` hace referencia al valor de retorno. Véase
+**[verificación → contratos](/es/docs/verification/contracts)** para la
+gramática completa de cláusulas.
 
 ### `old(expr)` en poscondiciones {#old-expr-in-postconditions}
 
@@ -501,7 +504,7 @@ contratos «delta»:
 fn push<T>(xs: &mut List<T>, x: T)
     ensures xs.len() == old(xs.len()) + 1
 {
-    xs.data.push(x);
+    xs.push(x);
 }
 ```
 
@@ -563,8 +566,10 @@ fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 
 - `?` propaga un `Result.Err` o `Maybe.None` a través de la conversión de
   retorno del invocable o de su manejador `try` local.
-- `throw E` construye y propaga un error; solo es válido cuando se declara
-  `throws(...)`.
+- `throw E` construye y propaga un error. Fuera de un bloque `try ... recover`,
+  usar `throw` en una función sin una cláusula `throws(...)` coincidente emite
+  una advertencia del compilador (declare `throws(...)` en la firma o maneje
+  el error en `try ... recover`).
 
 ## Clausuras {#closures}
 
@@ -737,5 +742,5 @@ extern "C" {
 
 type Describable is protocol {
     fn describe(&self) -> Text;
-}
+};
 ```

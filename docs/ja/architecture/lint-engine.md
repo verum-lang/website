@@ -4,7 +4,7 @@ title: Lint エンジン
 description: verum lint が、構文エラーに強いテキストスキャンエンジンと verum_fast_parser による AST パスエンジンを、宣言的なカスタムルールおよびファイルごとのダイジェストキャッシュとどのように組み合わせているかを解説します。
 locale: "ja"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "a18279a2a3e2b747"
+canonicalSha256: "21d6871e8d56f0dd"
 slug: "/ja/docs/architecture/lint-engine"
 ---
 
@@ -134,24 +134,16 @@ Lint 診断は与えられた `(source, LintConfig, verum_cli version)` に対�
 
 ## パフォーマンス契約 {#performance-contract}
 
-リンターには 3 つの明確なコストモデルがあり、レビューをすり抜けるのではなく将来のリグレッションで CI が確実に失敗するよう、それぞれテストで固定されています。
+リンターは、対話的な単一ファイル実行と並列リポジトリスキャンの双方において予測可能なレイテンシ予算を中心に設計されています。
 
-| シナリオ | 目標 | 検証場所 |
-|----------|------|----------|
-| 約 1 KLOC の 1 ファイル、全ルール有効 | < 5 ms | criterion ベンチマーク `lint_single_file` |
-| 100 ファイルのコールドスキャン、8 スレッド | < 500 ms | criterion ベンチマーク `lint_repo_parallel` + 統合テストで実測時間上限を 2 s に設定 |
-| 100 ファイルのウォームキャッシュスキャン、8 スレッド | < 50 ms | criterion ベンチマーク `lint_cache_hit` + 統合テストで実測時間上限を 1 s に設定 |
-| 200 ファイルでの並列ランナー対逐次実行 | ±50 % 以内 | `lint_perf_contract::parallel_speedup_is_at_least_1_5x`（破滅的リグレッションの下限） |
+| シナリオ | 目標 | コストプロファイル |
+|----------|------|------------------|
+| 単一ファイル（約 1,000 行、全ルール有効） | `< 5 ms` | 単一のソース読み込み、1 回の行ベースパス、および登録された全パスにわたる 1 回の共有 AST 走査 |
+| 100 ファイルのコールドリポジトリスキャン（8 スレッド） | `< 500 ms` | 可変な AST 状態を共有せずにワーカースレッド間でファイルごとの処理を分散 |
+| 100 ファイルのウォームキャッシュリポジトリスキャン（8 スレッド） | `< 50 ms` | 設定およびソースダイジェストの検査後、`target/lint-cache/` から提供 |
+| マルチファイル並列スケーリング（200 ファイル） | 逐次実行比 `>= 1.5x` の高速化 | ファイル数に対する線形スケーリングにより、意図しない二次時間（quadratic）スキャンを防止 |
 
-ベンチマークは以下のコマンドで実行します。
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-統合テストは `cargo test -p verum_cli` の一部として実行され、低速なランナーで不安定にならないよう実測時間の上限を意図的に criterion 目標の約 3 倍に設定しつつ、誰かが O(n²) の挙動を再導入したケースを確実に捕捉できるようにしています。
+CI では単一ファイルおよびマルチファイルのワークロード全体でこれらの予算を継続的にリグレッションテストしており、誤って `O(n²)` のリグレッションが混入した場合はリリース前に失敗するようになっています。
 
 ## 関連項目 {#see-also}
 

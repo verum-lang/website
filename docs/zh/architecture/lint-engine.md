@@ -4,7 +4,7 @@ title: Lint 引擎
 description: verum lint 如何将容错的文本扫描引擎与基于 verum_fast_parser 的 AST 遍历引擎结合起来，并支持声明式自定义规则与按文件摘要缓存。
 locale: "zh"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "a18279a2a3e2b747"
+canonicalSha256: "21d6871e8d56f0dd"
 slug: "/zh/docs/architecture/lint-engine"
 ---
 
@@ -134,24 +134,16 @@ Verum 的 span 是字节范围。编辑器需要 `(line, column)` 形式的 Lint
 
 ## 性能契约 {#performance-contract}
 
-Linter 具有三种不同的成本模型，每一种都有测试锁定，以便未来的性能退化会直接破坏 CI，而不会在评审中蒙混过关：
+Linter 围绕可预测的延迟预算而设计，兼顾交互式单文件运行与并行仓库扫描：
 
-| 场景 | 目标 | 验证位置 |
+| 场景 | 目标 | 开销特征 |
 |---|---|---|
-| 单个约 1 KLOC 文件，开启全部规则 | < 5 ms | criterion 基准测试 `lint_single_file` |
-| 100 个文件冷扫描，8 线程 | < 500 ms | criterion 基准测试 `lint_repo_parallel` + 集成测试将挂钟时间上限设为 2 s |
-| 100 个文件热缓存扫描，8 线程 | < 50 ms | criterion 基准测试 `lint_cache_hit` + 集成测试将挂钟时间上限设为 1 s |
-| 200 个文件下并行运行器对比串行 | 误差在 ±50% 以内 | `lint_perf_contract::parallel_speedup_is_at_least_1_5x`（灾难性退化下限） |
+| 单文件（约 1,000 行，启用全部规则） | `< 5 ms` | 单次源码读取、单遍逐行扫描，以及跨所有已注册 pass 的单次共享 AST 遍历 |
+| 100 个文件冷仓库扫描（8 线程） | `< 500 ms` | 将逐文件工作分发到各工作线程，无需共享可变 AST 状态 |
+| 100 个文件热缓存仓库扫描（8 线程） | `< 50 ms` | 经配置与源码摘要校验后直接由 `target/lint-cache/` 提供结果 |
+| 多文件并行扩展性（200 个文件） | 相对串行加速 `>= 1.5x` | 随文件数量线性扩展，防止意外引入平方级扫描 |
 
-使用以下命令运行基准测试：
-
-```bash
-cargo bench -p verum_cli --bench lint_throughput
-cargo bench -p verum_cli --bench lint_throughput -- --save-baseline main
-cargo bench -p verum_cli --bench lint_throughput -- --baseline main
-```
-
-集成测试作为 `cargo test -p verum_cli` 的一部分运行，其挂钟时间上限特意设为 criterion 目标的约 3 倍，既不会在较慢的运行器上产生抖动误报，又能捕获重新引入 `O(n²)` 行为的情况。
+CI 会持续针对单文件与多文件工作负载对这些预算进行回归测试，使意外的 `O(n²)` 性能退化在发布前即被拦截。
 
 ## 另请参阅 {#see-also}
 

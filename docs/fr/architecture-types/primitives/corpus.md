@@ -5,7 +5,7 @@ description: "Le versant corpus d’ATS-V : variantes CorpusInvariant, déclarat
 slug: "/fr/docs/architecture-types/primitives/corpus"
 locale: "fr"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "2a1e3004ccda16be"
+canonicalSha256: "6b2ae6f8d740b01d"
 ---
 
 # Corpus — primitives inter-cogs {#corpus-cross-cog-primitives}
@@ -196,7 +196,7 @@ module my_app.root;
 ```
 
 Passer des noms de champs non reconnus à `@arch_corpus(...)` produit
-`ArchParseError::UnknownField`. Lorsque `invariants` est omis, le répertoire
+`ArchParseError.UnknownField`. Lorsque `invariants` est omis, le répertoire
 canonique complet de 4 invariants s’applique par défaut.
 
 ## 5. Parcours transitif des pairs (AP-019 / AP-024) {#5-transitive-peer-walker-ap-019-ap-024}

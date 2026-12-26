@@ -4,7 +4,7 @@ title: Speichermodell
 description: Verums Speichermodell — Kopie-nach-Wert als Standard, optionale affine und lineare Eigentümerschaft, dreistufige CBGR-Referenzen, Value-Copy-Semantik und Allokator-Architektur.
 locale: "de"
 canonicalId: "language/memory-model"
-canonicalSha256: "c548c9c0c8b4aebd"
+canonicalSha256: "964dda46a5e55d23"
 slug: "/de/docs/language/memory-model"
 ---
 
@@ -380,15 +380,16 @@ Heap (thread-lokal)  →  Segment (32 MiB)  →  Page (64 KiB / 512 KiB)
   (`free`), verzögert-lokal (`local_free`) und thread-übergreifend (`xthread_free`,
   atomar).
 
-### 73 Größenklassen (12,5 % Abstand) {#73-size-classes-12-5-spacing}
+### 73 Größenklassen (4 Sub-Bins pro Oktave) {#73-size-classes-12-5-spacing}
 
 | Bereich          | Klassen | Abstand |
 |------------------|---------|---------|
 | 8 – 64 B         | 8       | exakte 8-Byte-Bins |
-| 80 – 1 024 B     | 16      | logarithmisch, 12,5 % |
-| 1 280 B – 64 KiB | 32      | logarithmisch |
-| 80 KiB – 4 MiB   | 16      | logarithmisch |
-| > 5 MiB          | 1       | `huge`-Bin — dediziertes Segment |
+| 80 – 1 024 B     | 16      | logarithmisch, 4 Bins pro Oktave |
+| 1 280 B – 64 KiB | 24      | logarithmisch, 4 Bins pro Oktave |
+| 80 KiB – 4 MiB   | 24      | logarithmisch, 4 Bins pro Oktave |
+| 5 MiB            | 1       | oberster regulärer Bin (`5 242 880` B) |
+| > 5 MiB          | —       | `huge`-Bin — dediziertes Segment |
 
 Allokationsklassen:
 
@@ -396,8 +397,8 @@ Allokationsklassen:
 |--------|-----------|------------|
 | small  | ≤ 8 KiB   | 64 KiB |
 | medium | ≤ 64 KiB  | 512 KiB |
-| large  | ≤ 16 MiB  | dediziert |
-| huge   | > 16 MiB  | dediziertes Segment |
+| large  | ≤ 5 MiB   | dediziert |
+| huge   | > 5 MiB   | dediziertes Segment |
 
 ### Fast Path (~7 Instruktionen) {#fast-path-7-instructions}
 

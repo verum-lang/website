@@ -1,9 +1,9 @@
 ---
-title: "`Shared<T>` и разрыв циклов с помощью `Weak<T>`"
+title: "Shared<T> и разрыв циклов с помощью Weak<T>"
 description: "Куча с общим владением, подсчёт ссылок, разрыв циклов без утечек."
 locale: "ru"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "0cc5b63b9288910b"
+canonicalSha256: "c52b1488619dd0c7"
 slug: "/ru/docs/cookbook/shared-ownership"
 ---
 

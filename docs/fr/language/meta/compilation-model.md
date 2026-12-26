@@ -4,7 +4,7 @@ title: Modèle de compilation
 description: Comment le compilateur Verum ordonnance la métaprogrammation — architecture multipasse, bac à sable méta, garanties de déterminisme et limites de ressources.
 locale: "fr"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/fr/docs/language/meta/compilation-model"
 ---
 
@@ -30,12 +30,18 @@ Les fichiers source du cog sont analysés en arbres syntaxiques abstraits (AST),
 
 ### Passe 2 — Expansion des macros {#pass-2-expand-macros}
 
-À partir des registres de la passe 1, la phase d’expansion des macros déploie les constructions évaluées à la compilation :
+À partir des registres de la passe 1, `MacroExpansionPhase` (`crates/verum_compiler/src/phases/macro_expansion.rs`, branchée dans `verum_compiler::api::compile_with_config`) déploie les constructions évaluées à la compilation :
 
 1. Les dérivations source intégrées (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`, ainsi que `Ord` et `Default` du projet) génèrent des blocs `implement` ordinaires.
-2. Les littéraux étiquetés sont analysés et validés via `LiteralRegistry`.
+2. Les littéraux étiquetés (`LiteralKind::Tagged`) sont analysés et validés via `LiteralRegistry`.
 3. `MetaLinter` analyse les fonctions méta à la recherche de motifs non sûrs (`@safe`/`@unsafe`).
 4. Les épissures de citation (`quote`) sont expansées sous le contrôle du système d’hygiène, suivies d’une vérification d’hygiène post-épissure pour détecter toute capture accidentelle.
+
+:::note{title="Pipeline CLI par défaut vs `MacroExpansionPhase`"}
+
+Le pipeline CLI par défaut `CompilationPipeline` (`verum check`, `verum run`, `verum build`) n’invoque pas `LiteralRegistry::parse_literal` sur les littéraux étiquetés : `verum_fast_parser` vérifie la structure de base pour `json#` et `sh#`, `verum_types` attribue les types nominaux des étiquettes et `verum_vbc` abaisse directement `sh#` vers `ShellCommand.new(...)`. Consultez **[Littéraux étiquetés](/fr/docs/language/tagged-literals)** et **[Gestionnaires de littéraux](./literal-handlers)** pour connaître la frontière exacte du pipeline.
+
+:::
 
 ### Passe 3 — Analyse sémantique {#pass-3-semantic-analysis}
 

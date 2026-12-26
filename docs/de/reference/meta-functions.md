@@ -4,7 +4,7 @@ title: Metafunktionen
 description: Vollständiges Verzeichnis der `@`-Präfix-Kompilierzeitfunktionen und Compiler-Primitive in Ausdrucksposition.
 locale: "de"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "56ea6db9093a4dc1"
+canonicalSha256: "6b0aa8b669945964"
 slug: "/de/docs/reference/meta-functions"
 ---
 
@@ -126,7 +126,7 @@ geprüften `Interval`-Operanden ausgeführt:
 
 ### `Glue` auf der leeren Seite {#empty-face-glue}
 
-`@builtin_glue_empty(@builtin_i0, family, evidence, base)` erzeugt einen Wert vom Typ `Glue<A>(@builtin_i0, family, evidence)`. Geben Sie den primitiven Endpunkt `@builtin_i0` direkt an. Eine Variable namens `i0` beweist nicht, dass die Seite leer ist. Der Compiler prüft `family: pure fn(I) -> Type`, `evidence: fn(i: I) -> Equiv<family(i), A>` und `base: A`. Auf der leeren Seite gibt es keine Wände, daher wird keine Abbildung der Äquivalenz angewendet.
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` erzeugt einen Wert vom Typ `Glue<A>(@builtin_i0, family, evidence)`. Geben Sie den primitiven Endpunkt `@builtin_i0` direkt an. Eine Variable namens `i0` beweist nicht, dass die Seite leer ist. Der Compiler prüft `family: pure fn(Interval) -> Type`, `evidence: fn(i: Interval) -> Equiv<family(i), A>` (wobei `core.math.hott.I` der Stdlib-Alias für `Interval` ist) und `base: A`. Auf der leeren Seite gibt es keine Wände, daher wird keine Abbildung der Äquivalenz angewendet.
 
 Die Projektion kann denselben Basiswert mehrfach zurückgeben. Deshalb weist `@builtin_glue_empty` einen affinen Basiswert oder eine exklusive Ausleihe mit dem Fehler `E405` zurück.
 
@@ -457,7 +457,7 @@ Alle Formen, die einen Typ entgegennehmen, übergeben den Typ als
   Typeigenschaften `T.size`, `T.alignment` und `T.id`.
 
 ```verum
-// Vorgesehene Reflektionsform innerhalb einer meta fn (verwenden Sie heute TypeInfo-Methoden):
+// Vorgesehene Reflektionsform innerhalb einer meta fn (unter Verwendung von TypeInfo-Methoden):
 meta fn describe<T>() using [TypeInfo] {
     for field in TypeInfo.fields_of<T>() {
         print(f"  {field.name}: {field.type_name}");
@@ -509,9 +509,9 @@ Asset-Verzeichnissen aufgelöst:
 ### Versionsstempel-Builtins (`ProjectInfo`) {#version-stamping-builtins-projectinfo}
 
 Die Pipeline befüllt Projektmetadaten (`Verum.toml`-Version, Git-Revision und
-Build-Zeitstempel) mit deterministischen Fallbacks für reproduzierbare Builds
-(`--no-version-stamp` ergibt `""` für die Git-Revision und `0` für die
-Build-Zeit):
+Build-Zeitstempel) in den Meta-Kontext. Wenn die Erfassung der Git-Revision oder
+der Systemuhr nicht verfügbar (oder im Meta-Kontext nicht befüllt) ist, fällt
+`project_git_revision()` auf `""` und `project_build_time_ms()` auf `0` zurück:
 
 | Builtin | Signatur | Fallback | `@`-Ausdrucksstatus |
 |---------|----------|----------|----------------------|
@@ -521,9 +521,10 @@ Build-Zeit):
 
 ## Vollständige Registerübersicht {#complete-registry-summary-all-66-rows-builtin}
 
-Jeder nachstehende Eintrag entspricht wörtlich
-`crates/verum_ast/src/meta_fn.rs::REGISTRY`. Mit **Nicht implementiert**
-gekennzeichnete Zeilen werden beim Aufruf mit `E0442` abgelehnt.
+Alle 68 nachstehenden registrierten Einträge entsprechen wörtlich
+`crates/verum_ast/src/meta_fn.rs::REGISTRY` (zuzüglich des offenen Namensraums
+`@builtin_*`). Mit **Nicht implementiert** gekennzeichnete Zeilen werden beim
+Aufruf mit `E0442` abgelehnt.
 
 | Metafunktion | Stelligkeit | Argumentarten | Grammatikliste | Rückgabe | Status |
 |--------------|-------------|---------------|----------------|----------|--------|

@@ -4,7 +4,7 @@ title: Comparaisons
 description: "Positionnement de Verum face à Rust, OCaml, Swift, Idris, Dafny et F*."
 locale: "fr"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "8db70bf71c9a68d7"
+canonicalSha256: "7b94c885ccd33bf0"
 slug: "/fr/docs/foundations/comparisons"
 ---
 
@@ -24,13 +24,13 @@ tâche, cette page le dit clairement.
 | Piloté par SMT                       | oui (routé)       | via kani      | non               | non             | LH (externe) | non          | oui          | oui         |
 | Propriété / emprunt                  | trois niveaux + CBGR | borrow-ck  | ARC               | non             | non          | opt. linéaire| GC           | F\*→C       |
 | Durées de vie dans les signatures    | non               | oui           | non               | non             | non          | non          | non          | non         |
-| Effets visibles dans la signature    | contextes + throws| non*          | throws            | effets (OCaml 5)| IO / types d’effets | effets | spécifications | effets   |
+| Effets de bord / dépendances dans la signature | contextes (`using`) + `throws` + propriétés computationnelles inférées (aucun effet algébrique) | non* | throws | effets (OCaml 5) | IO / types d’effets | effets | spécifications | effets |
 | Asynchrone de première classe        | oui               | oui           | oui               | oui (OCaml 5)   | IO           | non          | non          | non         |
 | Concurrence structurée (nursery)     | intégré           | crate tokio   | task groups       | lwt / eio       | stm          | non          | non          | non         |
 | Atténuation fondée sur les capacités | intégré           | non           | non               | non             | non          | non          | non          | non         |
 | Noms stdlib sémantiquement honnêtes  | oui               | `Vec` etc.    | `Array` etc.      | `list` / `array`| `[]`         | `List`       | `seq` etc.   | `list`      |
-| Mots-clés réservés                   | 3                 | 52            | 70+               | 42              | ~50          | ~40          | ~50          | ~40         |
-| Littéraux étiquetés (`sql#`, `rx#`)  | 40+ intégrés      | non           | non               | non             | TH           | non          | non          | non         |
+| Mots-clés réservés                   | 3 fondamentaux (54 non liables en position de liaison)‡ | 52 | 70+ | 42 | ~50 | ~40 | ~50 | ~40 |
+| Littéraux étiquetés (`sql#`, `rx#`)  | 40+ intégrés§     | non           | non               | non             | TH           | non          | non          | non         |
 | Sûreté à coût nul par défaut         | Niveau 1 automatique | debug_assert | élision ARC     | —               | —            | opt. linéaire| —            | —           |
 | Binaire natif via LLVM               | oui               | oui           | oui               | oui (flambda)   | GHC→LLVM     | moteur LLVM  | —            | extract→C   |
 | Certificats de preuve                | oui (stratégie cert) | non        | non               | non             | LH (externe) | oui          | non          | oui         |
@@ -46,6 +46,14 @@ et son fragment de type identité ; il ne vérifie pas les dérivations
 cubiques arbitraires. L’élaboration source, l’exportation de preuves et
 la couverture d’exécution doivent être évaluées séparément. Voir la
 [référence de la frontière du noyau](../architecture/trusted-kernel.md).
+
+‡ Seuls 3 mots-clés (`let`, `fn`, `is`) sont des mots-clés fondamentaux réservés partout, mais
+l’analyseur syntaxique rejette 54 jetons mots-clés en position de liaison de variable. Voir la
+[Référence des mots-clés](/fr/docs/reference/keywords).
+
+§ Le compilateur reconnaît lexicalement 71 orthographes d’étiquettes correspondant à 48 types cibles, dont
+16 ont actuellement des déclarations dans `core/` ; voir l’avertissement sous
+[Verum vs Rust](#verum-vs-rust).
 
 ---
 
@@ -64,7 +72,7 @@ l’exécution. Les équivalents les plus proches en Rust sont
 [`kani`](https://model-checking.github.io/kani/) et
 [`creusot`](https://github.com/creusot-rs/creusot).
 
-**Types dépendants.** `type Vec is n: Int, data: [Int; n];` exprime
+**Types dépendants.** `type SizedVec is n: Int, data: [Int; n];` exprime
 « longueur `n`, charge utile d’exactement `n` `Int` » — le compilateur
 peut prouver la sûreté des accès indexés. Rust dispose des génériques
 constants (*const generics*) avec d’importantes restrictions (pas de
@@ -78,7 +86,7 @@ solveurs derrière un routeur de capacités.) En Rust, la vérification fondée 
 SMT vit dans des outils externes qui ré-analysent le code source.
 
 **Références à trois niveaux.** Verum propose `&T` (gérée, vérifiée par
-CBGR — références générationnelles à capacités, **1,2–1,7 ns mesurées**),
+CBGR — références générationnelles à capacités, `< 15 ns` de budget de conception),
 `&checked T` (prouvée par le compilateur, 0 ns), `&unsafe T` (prouvée
 par le programmeur, 0 ns). Rust propose `&T` (vérifiée par le
 vérificateur d’emprunts, 0 ns) et `unsafe` (prouvée par le programmeur).
@@ -126,7 +134,7 @@ n’existent pas**. `d#"2026-04-17"` se type en `DateTime`, que
 appelée dessus ; `sql#"..."` se type en `SqlQuery`, également absent.
 Même pour les seize qui existent, le littéral stocke une simple chaîne
 à l’exécution, de sorte qu’un appel de méthode s’aiguille vers un
-`Text` — avec des conséquences mesurées dans
+`Text` — avec des conséquences documentées dans
 [cookbook/regex](/fr/docs/cookbook/regex).
 
 Trois des cinq formes citées dans ce paragraphe appartiennent à ce
@@ -176,8 +184,10 @@ protocoles.
 - **Vérification SMT.** Swift n’en possède aucune.
 - **Bibliothèque standard sémantiquement honnête.** `Array`, `String`,
   `Dictionary` en Swift relèvent plutôt de l’honnêteté opérationnelle.
-- **3 mots-clés réservés.** Swift en compte plus de 70 ; Verum en
-  compte 3.
+- **3 mots-clés fondamentaux réservés.** Swift en compte plus de 70 ; Verum
+  réserve 3 mots-clés fondamentaux (`let`, `fn`, `is`), tandis que 54 jetons
+  mots-clés sont non liables en position de liaison de variable (voir
+  [Référence des mots-clés](/fr/docs/reference/keywords)).
 
 ### Quand Swift est le bon choix {#when-swift-is-the-right-call}
 
@@ -200,7 +210,7 @@ d’abord fonctionnelle.
 - **Types de raffinement.** OCaml n’en possède aucun.
 - **Types dépendants.** OCaml possède les GADT mais pas de types
   Σ/Π/chemins.
-- **Effets.** OCaml 5 propose des effets algébriques avec gestionnaires
+- **Effets algébriques vs contextes.** OCaml 5 propose des effets algébriques avec gestionnaires
   reprenables et changement de pile par fibres. Verum propose un
   **système de contextes fondés sur des capacités** (`using [...]`)
   ainsi que `throws` explicite — une alternative délibérément plus
@@ -428,7 +438,9 @@ Ces mécanismes de Dafny sont spécifiés dans son
   allocateurs. Verum combine CBGR + trois niveaux.
 - **Asynchrone.** Zig a retiré l’asynchrone en 0.11 ; l’asynchrone de
   Verum est conçu d’abord autour de la concurrence structurée.
-- **Mots-clés réservés.** Verum 3, Zig ~40.
+- **Mots-clés réservés.** Verum réserve 3 mots-clés fondamentaux (54 non liables
+  en position de liaison ; voir
+  [Référence des mots-clés](/fr/docs/reference/keywords)) ; Zig ~40.
 
 ### Quand Zig est le bon choix {#when-zig-is-the-right-call}
 
@@ -483,8 +495,8 @@ en conséquence.
 
 ## Voir aussi {#see-also}
 
-- **[Principes de conception](/fr/docs/foundations/principles)** — les six
-  contraintes que Verum s’impose.
+- **[Principes d’ingénierie](/fr/docs/foundations/principles)** — les dix
+  principes d’ingénierie que Verum applique.
 - **[Honnêteté sémantique](/fr/docs/foundations/semantic-honesty)** — la
   philosophie de nommage qui façonne la bibliothèque standard.
 - **[Vérification graduelle](/fr/docs/foundations/gradual-verification)**

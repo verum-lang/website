@@ -5,7 +5,7 @@ description: "Verum がすべてのアーキテクチャ成果物の成熟度を
 slug: "/ja/docs/architecture-types/primitives/lifecycle"
 locale: "ja"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "2662ccca7e4bbf1b"
+canonicalSha256: "366f970ee2fd999e"
 ---
 
 # Lifecycle — CVE 7 シンボル分類体系 {#lifecycle-cve-7-symbol-taxonomy}
@@ -101,7 +101,7 @@ Theorem(6) > {Definition, Conditional}(5) > Postulate(4) > Plan(3)
 
 **E 軸の意味。** `[T]` Theorem は、[CVE 3 つの軸 §3.0](../cve/three-axes.md#three-senses) に従い、**`StructuralReadiness`** の意味での E を要求します。「現在本番で稼働中」（`CurrentExecution`）と「過去に実行された」（`PostFactumChronicle`）は異なる概念であり、これらを構造的準備完了と混同することはレジスタ衝突となります。
 
-**強制。** 完全に閉じた CVE 三つ組なしに `Lifecycle.Theorem(...)` を宣言すると、**`strict` フラグに関わらず** `verum_kernel::arch_anti_pattern` において `Error` 重大度で [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) が発火します（AT-2 閉包 `check_theorem_cve_required_v`）。`CveIncomplete` は未履行義務（`AntiPatternCode::is_unmet_obligation()`）として分類されるため、通常のコンパイルでは証明負債が依存先に連鎖しないよう `ATS-V-AP-010` を伴う警告として表面化させ、一方で `verum arch check --strict` および `verum audit` はこれを失敗エラーとして扱います（また `strict: true` ではパース時に 3 つの CVE フィールドすべてが必須となります）。標準ライブラリ自身のヘッダがデフォルトで `Lifecycle.Definition` になっているのはこのためです。定理を主張せずに自身のサーフェスを定義するモジュールはその旨を率直に示し、CVE 閉包が整った段階でともに `Theorem` へ昇格します。
+**強制。** 完全に閉じた CVE 三つ組なしに `Lifecycle.Theorem(...)` を宣言すると、**`strict` フラグに関わらず** `verum_kernel::arch_anti_pattern` において `Error` 重大度で [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) が発火します（AT-2 閉包 `check_theorem_cve_required_v`）。`CveIncomplete` は未履行義務（`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`）として分類されるため、通常のコンパイルでは証明負債が依存先に連鎖しないよう `ATS-V-AP-010` を伴う警告として表面化させ、一方で `verum arch check --strict` および `verum audit` はこれを失敗エラーとして扱います（また `strict: true` ではパース時に 3 つの CVE フィールドすべてが必須となります）。標準ライブラリ自身のヘッダがデフォルトで `Lifecycle.Definition` になっているのはこのためです。定理を主張せずに自身のサーフェスを定義するモジュールはその旨を率直に示し、CVE 閉包が整った段階でともに `Theorem` へ昇格します。
 
 **成熟パス：** なし — `[T]` は終端ステータスです。`[T]` を*撤回*するには、`Lifecycle.Retracted(reason, Maybe.Some(replacement))` へ遷移します。
 
@@ -271,7 +271,7 @@ module my_app.crypto.des_legacy;
 |-------|--------------|---------------|
 | 引用元の cog が引用先より厳密に高いランクを持つ | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009)（`ATS-V-AP-009`） | 直接引用時 |
 | 推移的連鎖（`depth ≥ 2`）がより低ランクの cog に到達する | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024)（`ATS-V-AP-024`） | 推移的ピア走査時 |
-| 完全な CVE 閉包を欠く `Lifecycle.Theorem(...)`（または CVE 軸が欠落した `strict: true`） | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010)（`ATS-V-AP-010`）/ `ArchParseError::MissingRequired` | 宣言 / arch-check 時 |
+| 完全な CVE 閉包を欠く `Lifecycle.Theorem(...)`（または CVE 軸が欠落した `strict: true`） | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010)（`ATS-V-AP-010`）/ `ArchParseError.MissingRequired` | 宣言 / arch-check 時 |
 | アクティブな cog が `[✗]` `Retracted` cog を引用する | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033)（`ATS-V-AP-033`） | 直接引用時 |
 | `@plan(...)` のない `[H]` `Hypothesis` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)（`ATS-V-AP-034`） | 宣言箇所 |
 | `strict: true` または成熟コーパス内の `[I]` `Interpretation` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)（`ATS-V-AP-035`） | 宣言箇所 |

@@ -4,7 +4,7 @@ title: FFI
 description: "Verum-Dokumentation: FFI."
 locale: "de"
 canonicalId: "language/ffi"
-canonicalSha256: "b1fe1ed7bf1c3859"
+canonicalSha256: "63a4b4137cae349a"
 slug: "/de/docs/language/ffi"
 ---
 
@@ -80,8 +80,8 @@ vor dem Aufruf selbst.
 fn win_api_call(x: Int) -> Int;
 ```
 
-Aufrufkonventionen: `C`, `stdcall`, `fastcall`, `aapcs`, `swiftcall`
-und `naked` (für Assembly-Interoperabilität).
+Aufrufkonventionen: `C`, `stdcall`, `fastcall`, `sysv64`, `system`,
+`interrupt` und `naked` (für Assembly-Interoperabilität).
 
 ## Verum für C bereitstellen {#exposing-verum-to-c}
 
@@ -116,7 +116,7 @@ ffi MyLib {
     memory_effects = Writes(out);
     thread_safe   = true;
     errors_via    = ReturnCode(result < 0);
-    @ownership(transfer_to = "caller", borrow = [input])
+    @ownership(transfer_to = "caller")
 }
 ```
 
@@ -145,9 +145,11 @@ Die Vertragsbestandteile:
     zurück; stimmt er mit `expr` überein, wurde ein Fehler signalisiert.
     Das optionale Suffix `with Errno` besagt, dass `errno` den Fehlercode
     trägt: `ReturnValue(null) with Errno`.
-  - `Exception` – C++-Ausnahme (für `extern "C++"`).
-- **`@ownership(...)`** – wem Allokationen gehören, was ausgeliehen wird
-  und was übertragen wird. Modi:
+  - `Exception` – fremde Unwind-/Ausnahmegrenze in der Grammatik für
+    FFI-Fehlerprotokolle (`extern "C++"` selbst wird nicht unterstützt;
+    wrappen Sie C++-Bibliotheken in einen `extern "C"`-Shim).
+- **`@ownership(...)`** – deklariert einen einzigen Eigentümermodus für
+  die Grenze:
   - `transfer_to = "caller"` – der Aufruf gibt eine eigene Ressource
     zurück; der Aufrufer muss sie freigeben.
   - `transfer_from = "caller"` – der Aufruf übernimmt die Eigentümerschaft
@@ -222,7 +224,7 @@ stillschweigend zeigergroße Felder zu erzeugen:
   Fremdfunktionssignaturen nicht per Wert übergeben oder zurückgegeben werden.
   Übergeben Sie stattdessen einen Zeiger oder eine Referenz: `&[T; N]`,
   `&mut [T; N]`, `&unsafe [T; N]`, `*const [T; N]` und `*mut [T; N]` bleiben
-  gültige Zeigerparameter (`CType::Ptr`).
+  gültige Zeigerparameter.
 
 Auf 64-Bit-ARM- und x86-Zielen kann ein AOT-Aufrufer einen lokal
 konstruierten, flachen `@repr(C)`-Record aus booleschen und
@@ -302,12 +304,19 @@ erfordern eine andere Schnittstelle.
 `verum.toml`:
 
 ```toml
-[dependencies]
-openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+[linker]
+library_paths = ["/usr/local/lib"]
+libraries = ["ssl", "crypto"]
+extra_flags = ["-Wl,--as-needed"]
 
-[build]
-link-search = ["/usr/local/lib"]
-c-flags = ["-DOPENSSL_VERSION=3"]
+[linker.linux]
+libraries = ["ssl", "crypto"]
+
+[linker.macos]
+extra_flags = ["-framework", "Security"]
+
+[linker.windows]
+libraries = ["kernel32", "user32"]
 ```
 
 Oder verwenden Sie ein Build-Skript für komplexe Setups. Siehe
@@ -347,7 +356,7 @@ ffi Sodium {
     memory_effects = Writes(ciphertext);
     thread_safe   = true;
     errors_via    = ReturnCode(result != 0);
-    @ownership(borrow = [message, nonce, key, ciphertext])
+    @ownership(borrow)
 }
 
 const KEY_BYTES:    Int = 32;
@@ -357,23 +366,23 @@ const MAC_BYTES:    Int = 16;
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce = [0u8; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
     unsafe {
-        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+        Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
     out.resize(message.len() + MAC_BYTES, 0);
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
             out.as_mut_ptr(), message.as_ptr(), message.len(),
-            nonce.as_ptr(), key.as_ptr(),
+            (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
     let mut framed = List.from(nonce);
-    framed.extend(out);
+    framed.extend(out.into_iter());
     framed
 }
 ```

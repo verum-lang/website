@@ -1,37 +1,45 @@
 ---
 sidebar_position: 8
 title: 字面量处理器
-description: '编译期带标签字面量（`sql#"..."`、`rx#"..."`、`json#"..."`、`sh#"..."`）、带标签插值（`${expr}`）、`@tagged_literal` 与 `@interpolation_handler`。'
+description: '带标签字面量（`sql#"..."`、`rx#"..."`、`json#"..."`、`sh#"..."`）、`LiteralRegistry` 解析器、带标签插值（`${expr}`）、`@tagged_literal` 与 `@interpolation_handler`。'
 locale: "zh"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "533381eef2b053bf"
+canonicalSha256: "b7e3db2704d6987b"
 slug: "/zh/docs/language/meta/literal-handlers"
 ---
 
 # 字面量处理器 {#literal-handlers}
 
-Verum 会在编译期校验领域特定字面量，而不是将 SQL 查询、正则表达式、日期、URI、JSON 文档或 Shell 命令留作未经检查的 `Text` 字符串。
+Verum 的字面量处理器架构通过名义领域类型与 `LiteralRegistry` 中的编译期解析器，将领域特定字面量——SQL 查询、正则表达式、日期、URI、JSON 文档以及 Shell 命令——与无类型的 `Text` 字符串区分开来。
 
 文法（`grammar/verum.ebnf`）支持：
 
 - **带标签字面量（Tagged literals）** — `tag#"content"`（支持转义的普通字符串）和 `tag#"""content"""`（原始多行字符串）。
-- **带标签插值字面量（Tagged interpolated literals）** — `tag#"prefix ${expr} suffix"` 和 `tag#"""... ${expr} ..."""`，将编译期领域解析与安全的 `${expr}` 插值结合起来。
+- **带标签插值字面量（Tagged interpolated literals）** — `tag#"prefix ${expr} suffix"` 和 `tag#"""... ${expr} ..."""`，将领域标签与 `${expr}` 插值结合起来。
 - **格式化字符串与安全插值处理器** — 内置的 `f"..."` / `fmt"..."`，以及使用 `@interpolation_handler("name")` 声明的自定义处理器。
+
+:::warning{title="流水线范围：`MacroExpansionPhase` 与默认 CLI"}
+
+通过 `LiteralRegistry::parse_literal` 进行的完整编译期解析会在 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）处理 `LiteralKind::Tagged` 节点时运行。
+
+默认的 CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）当前**不会**调用 `LiteralRegistry::parse_literal`：它仅在解析期对 `json#` 和 `sh#` 执行基础结构检查（`verum_fast_parser`），在 `verum_types` 中赋予名义标签类型，并将 `sh#` 直接降级为带 POSIX 转义（`Escaper.posix`）的 `core.shell.command.ShellCommand.new(...)`，而不会校验其他标签中的内容。完整的默认 CLI 类型表与降级行为请参阅 **[带标签字面量](/zh/docs/language/tagged-literals)**。
+
+:::
 
 ## 为什么需要字面量处理器 {#why-literal-handlers}
 
 ```verum
-// 不使用带标签字面量 —— 普通 Text，错误要等到运行期才暴露：
+// 普通 Text —— 无领域类型：
 let raw_sql: Text = "SELECT * FROM users WHERE id = ?";
 let raw_re: Text = """^[a-z]+@[a-z]+\.[a-z]+$""";
 
-// 使用带标签字面量 —— 在编译期完成解析与校验：
+// 带标签字面量 —— 名义领域类型，配有 LiteralRegistry 解析器：
 let q = sql#"SELECT * FROM users WHERE id = ${user_id}";
 let re = rx#"^[a-z]+@[a-z]+\.[a-z]+$";
 let created = d#"2025-01-15T10:30:00Z";
 ```
 
-带标签字面量内部的语法错误会在编译期报告，并附带该字面量的源码位置范围（span）。
+当 `MacroExpansionPhase` 调用 `LiteralRegistry::parse_literal` 时，受支持带标签字面量内部的语法错误会在编译期报告，并附带该字面量的源码位置范围（span）。
 
 ## 带标签字面量 {#tagged-literals}
 
@@ -47,7 +55,7 @@ tagged_interpolation = '${' , expression , '}' ;
 
 ### 多行形式 {#multi-line-form}
 
-三引号 `"""..."""` 表示原始多行字符串（不进行反斜杠转义处理；若需表示字面三引号请写作 `""""`），同时在带标签插值字面量中仍允许 `${expr}` 插值：
+三引号 `"""..."""` 表示原始多行字符串（不进行反斜杠转义处理；内嵌的 `"` 与 `""` 按字面处理，连续 `N >= 3` 个引号会结束该字面量并保留 `N - 3` 个末尾字面引号），同时在带标签插值字面量中仍允许 `${expr}` 插值：
 
 ```verum
 let payload = json#"""
@@ -65,25 +73,25 @@ let query = sql#"""
 """;
 ```
 
-### 编译器内置的带标签字面量 {#built-in-tagged-literals-shipped-with-the-compiler}
+### `LiteralRegistry` 中的内置带标签字面量 {#built-in-tagged-literals-shipped-with-the-compiler}
 
-编译器在 `LiteralRegistry`（`crates/verum_compiler/src/literal_registry.rs`）中预注册了以下内置带标签字面量解析器：
+`LiteralRegistry`（`crates/verum_compiler/src/literal_registry.rs`）为 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）预注册了以下内置带标签字面量解析器：
 
-| 标签 | 解析后的表示 | 说明 |
-|------|--------------|------|
+| 标签 | `ParsedLiteral` 变体 | 说明 |
+|------|----------------------|------|
 | `d#`、`date#`、`datetime#` | `DateTime`（Unix 时间戳） | ISO 8601 日期 / 日期时间（例如 `d#"2025-01-15T10:30:00Z"`） |
 | `duration#`、`dur#` | `Duration`（纳秒） | 时长字面量（例如 `dur#"500ms"`、`duration#"2h30m"`） |
-| `rx#`、`regex#` | `Regex` | 编译期校验的正则表达式 |
+| `rx#`、`regex#` | `Regex` | 正则表达式校验器 |
 | `interval#` | `Interval` | 带有闭/开边界的数值区间（例如 `interval#"[0, 100)"`） |
 | `mat#`、`matrix#` | `Matrix` | 按行主序排列的浮点矩阵（例如 `mat#"[[1, 2], [3, 4]]"`） |
-| `url#`、`uri#` | `Uri` | 符合 RFC 3986 校验的 URI / URL |
-| `email#` | `Email` | 经过校验的电子邮件地址 |
-| `uuid#`、`guid#` | `Uuid` | 经过校验和规范化的 UUID |
-| `json#` | `Json` | 编译期校验的 JSON 值 |
-| `xml#` | `Xml` | 编译期校验的 XML 文档 |
-| `yaml#`、`yml#` | `Yaml` | 编译期校验的 YAML 文档 |
-| `sql#`、`sql.postgres#`、`pg#`、`psql#`、`sql.sqlite#`、`sqlite#`、`sql.mysql#`、`mysql#` | `Sql` | 编译期校验的 SQL，附带方言标签、`${expr}` 参数槽位以及 64 位语句指纹 |
-| `sh#` | `ShellCmd` | Shell 命令模板，降级为 `core.shell.exec.sh()`，其中 `${expr}` 会通过 `core.shell.escape.Escaper.posix` 自动转义（在 `unsafe` 内可使用 `$unsafe{...}` 绕过转义） |
+| `url#`、`uri#` | `Uri` | RFC 3986 URI / URL 解析器 |
+| `email#` | `Email` | 电子邮件地址解析器 |
+| `uuid#`、`guid#` | `Uuid` | 规范化的 UUID 解析器 |
+| `json#` | `Json` | JSON 解析器（在默认 CLI 中也会在解析期执行结构检查） |
+| `xml#` | `Xml` | XML 文档解析器 |
+| `yaml#`、`yml#` | `Yaml` | YAML 文档解析器 |
+| `sql#`、`sql.postgres#`、`pg#`、`psql#`、`sql.sqlite#`、`sqlite#`、`sql.mysql#`、`mysql#` | `Sql` | SQL 解析器，附带方言标签、`${expr}` 参数槽位以及 64 位语句指纹 |
+| `sh#` | `ShellCmd` | Shell 命令模板；在 VBC 代码生成（`verum_vbc`）中直接降级为 `core.shell.command.ShellCommand.new(...)`，其中 `${expr}` 会通过 `core.shell.escape.Escaper.posix` 自动转义（`$unsafe{...}` 绕过转义） |
 
 此外，文法中还识别用于形式化验证契约注解的 `contract#"..."`。
 
@@ -116,9 +124,11 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="自定义 `@tagged_literal` 处理器的当前分发机制"}
+:::note{title="内置与自定义 `@tagged_literal` 处理器的当前分发机制"}
 
-上表列出的内置标签会在 `LiteralRegistry` 中运行完整的编译期解析器。用户定义的 `@tagged_literal("tag")` 处理器会在 Pass 1 期间在 `LiteralRegistry` 中完成校验与注册，而目前在编译期调用任意用户 Verum 处理函数时会产生 `ParsedLiteral::Custom`，而非内联执行用户函数体。
+在 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）中，上表列出的内置标签会针对 `LiteralKind::Tagged` 节点在 `LiteralRegistry` 中运行编译期解析器；而用户定义的 `@tagged_literal("tag")` 处理器会在 Pass 1 期间完成校验与注册，目前产生 `ParsedLiteral::Custom`，而非内联执行用户 Verum 函数体。
+
+在默认 CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）中，不会调用 `LiteralRegistry::parse_literal`：带标签字面量在 `verum_types` 中获得名义类型，对 `json#` 和 `sh#` 运行基础的解析期结构检查，且 `sh#` 直接降级为 `ShellCommand.new(...)`。请参阅 **[带标签字面量](/zh/docs/language/tagged-literals)**。
 
 :::
 
@@ -143,7 +153,7 @@ public meta fn sql_interpolate(template: &Text, args: &[MetaExpr]) -> TokenStrea
 }
 ```
 
-对于日常代码中的 SQL 与 Shell 模板，当前建议优先使用内置的带标签插值形式 `sql#"SELECT * FROM users WHERE id = ${id}"` 和 `sh#"ls -la ${dir}"`，它们会直接在编译器内完成编译期解析、参数化和 POSIX 转义。
+在默认 CLI 流水线的可执行代码中，`sh#"ls -la ${dir}"` 会在 Tier 0 和 Tier 1 AOT 下直接降级为带自动 POSIX `${expr}` 转义的 `ShellCommand.new(...)`；而 `sql#"SELECT * FROM users WHERE id = ${id}"` 的参数槽位解析则在 `MacroExpansionPhase` 下的 `LiteralRegistry` 中运行（在 `MacroExpansionPhase` 之外运行时执行查询，请使用 `core.database` 中的参数化查询 API）。
 
 ## Linter 安全注解（`@safe` / `@unsafe`） {#linter-safety-annotations-safe-unsafe}
 

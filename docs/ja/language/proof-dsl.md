@@ -4,7 +4,7 @@ title: 証明 DSL
 description: Verum における定理、補題、タクティク、計算証明。
 locale: "ja"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9a6fe738ec2768d2"
+canonicalSha256: "9622a75fcf4a809a"
 slug: "/ja/docs/language/proof-dsl"
 ---
 
@@ -181,13 +181,13 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` はコンパイラが認識するメタ関数ではない"}
+:::warning{title="`@llm_oracle` はコンパイラに登録されたメタ関数ではない"}
 
-この名前はコンパイラ内のどこにも宣言されていないため、上記の呼び出しでは
+式位置にあるすべての `@name(...)` は、型推論の前に単一の `verum_ast::meta_fn::REGISTRY` 権威に対して検査されます。`@llm_oracle` はコンパイラに登録されたメタ関数でもスコープ内の `meta` 宣言でもないため、検査対象コードで呼び出すと、`Unit` として型付けされたり `nil` にローワリングされたりするのではなく、即座に
 
-    warning<E0410>: unknown meta-function `@llm_oracle`
+    error<E0410>: unknown meta-function `@llm_oracle`
 
-が出力され、式の型は `Unit` になります。これは `Giry<Prop>` と単一化しないため、例は型検査の段階で停止します。標準ライブラリも `core/math/tactics.vr` 内でこれを呼び出していますが、デフォルトでオフになっている `@cfg(feature = "llm_oracle")` ゲートの背後に置かれています。このコードブロックは実行可能なものではなく、オラクルタクティクの意図された形を示すものとして読んでください。
+として拒否されます（未展開のローカル `meta` 宣言への呼び出しも同様に `error<E0441>` で拒否されます）。`tactic` 本体の内部では（上記のように）型検査が本体に入らないため、そこではパーサの `E0410` 警告のみが適用されます。標準ライブラリは `core/math/tactics.vr` 内で、デフォルトでオフになっている `@cfg(feature = "llm_oracle")` ゲートの背後で `@llm_oracle` を参照しています。上記のコードブロックは実行可能なコードではなく、オラクルタクティクの意図された形を示すものとして読んでください。
 :::
 
 完全な文法、パラメータ種別表、およびコンビネータのリファレンスについては **[reference/tactics — User-defined tactics](/ja/docs/reference/tactics#user-defined-tactics)** を参照してください。
@@ -224,9 +224,11 @@ theorem distributivity(a: Int, b: Int, c: Int)
 証明項 — 命題の型を持つ明示的な式です。すでに構成的な証人（constructive witness）を持っている場合に使用します。
 
 ```verum
-theorem refl<T>(x: T) -> Path<T>(x, x)
+mount core.math.hott.{HottPath, refl};
+
+theorem eq_refl<T>(x: T) -> HottPath<T>(x, x)
 {
-    proof = path_refl(x)
+    proof = refl(x)
 }
 ```
 

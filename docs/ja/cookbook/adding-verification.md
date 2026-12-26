@@ -1,9 +1,9 @@
 ---
-title: "既存関数への `@verify(formal)` の追加"
+title: "既存関数への @verify(formal) の追加"
 description: 通常の関数を検証ラダーの上位段階へ引き上げる手順を解説します。
 locale: "ja"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "48523f2f151a94aa"
+canonicalSha256: "af1368222bbaf967"
 slug: "/ja/docs/cookbook/adding-verification"
 ---
 

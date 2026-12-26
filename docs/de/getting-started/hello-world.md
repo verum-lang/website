@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+sidebar_position: 4
 title: "Hallo, Welt"
 description: "Ihr erstes Verum-Programm — das klassische print, ein Verfeinerungstyp und SMT in Aktion."
 locale: "de"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "3ac82b1c5109c95a"
+canonicalSha256: "4f2acd12efc3ca86"
 slug: "/de/docs/getting-started/hello-world"
 ---
 
@@ -76,7 +76,7 @@ Das vollständige Manifest-Schema finden Sie unter
 
 ```verum
 // hello — Verum-Anwendung
-// Profil: application (standardmäßig sicher, keine `unsafe`-Blöcke)
+// Profil: application (standardmäßig sicher, kein @unsafe)
 
 mount core.base.{List, Text, Maybe};
 
@@ -114,9 +114,12 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp` kompiliert in VBC (Verum Bytecode) und führt diesen ohne
-Linken einer nativen ausführbaren Datei aus. Die CLI gibt zudem die
-Laufzeit aus, die von Ihrem Rechner und Programm abhängt.
+`--interp` (Kurzform für `--tier interpret`) kompiliert in VBC-Bytecode und
+führt diesen sofort ohne Linken einer nativen ausführbaren Datei aus. Obwohl
+`verum new` als nächste Schritte `verum build` und `verum run` nennt,
+überspringt der Start mit `--interp` die anfängliche LLVM-AOT-Kompilierung,
+wenn Sie einfach schnelles Feedback möchten. Die CLI gibt zudem die Laufzeit
+aus, die von Ihrem Rechner und Programm abhängt.
 
 Ohne expliziten Modus richtet sich die Projektausführung nach
 `[codegen].tier` im Manifest; der Standardwert ist `"aot"`. Verwenden
@@ -241,7 +244,7 @@ error: compilation failed with 1 error
 `verum build` im Profil `application` greift für Verfeinerungen, die die
 statische Prüfung nicht erledigen kann, auf Laufzeitprüfungen zurück.
 Der separate Einstiegspunkt `verum verify` führt die dedizierte
-SMT-Pipeline aus — geroutet über `verum_smt.BackendSwitcher`, der je
+SMT-Pipeline aus — geroutet über `verum_smt::SmtBackendSwitcher`, der je
 nach Theorienmix des Prädikats einen Adapter oder ein Portfolio wählt.
 Verfeinerungen, die der Solver beweist, werden zur Laufzeit entfernt;
 Verfeinerungen, die er nicht entladen kann, fallen unter `application`
@@ -353,5 +356,5 @@ Das ist die Grundform des täglichen Arbeitens mit Verum. Jedes Programm:
   `verum.toml`, Module, Cog-Pakete, Workspace-Aufbau.
 - **[Tutorial: Typisiertes CLI-Werkzeug](/de/docs/tutorials/cli-tool)** —
   ein kleines, reales Programm von Grund auf erstellen (30 Min.).
-- **[Philosophie](/de/docs/foundations/principles)** — die sechs
-  Designprinzipien, die jede Entscheidung in Verum prägen.
+- **[Ingenieurprinzipien](/de/docs/foundations/principles)** — die zehn
+  Ingenieurprinzipien, die jede Entscheidung in Verum prägen.

@@ -5,7 +5,7 @@ description: "Comment les déclarations côté Verum `core.architecture.*` reste
 slug: "/fr/docs/architecture-types/cross-side-pin"
 locale: "fr"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "73e287727d595b95"
+canonicalSha256: "6c1cfbf9019146ef"
 ---
 
 # Alignement inter-côtés — tests d’épinglage noyau ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}
@@ -22,7 +22,7 @@ ATS-V répartit son implémentation entre deux côtés :
   décharge les invariants architecturaux via des intrinsèques.
 
 Les deux côtés doivent concorder. L’analyseur syntaxique accepte la
-chaîne de variante `"Check"` pour construire `Tier::Check` ; si le type
+chaîne de variante `"Check"` pour construire `verum_kernel::arch::Tier::Check` ; si le type
 côté Verum était nommé `Tier.TierCheck`, aucun cog ne pourrait produire
 une déclaration analysable. La suite de tests d’épinglage inter-côtés
 élimine cette catégorie de dérive silencieuse.
@@ -108,6 +108,8 @@ travers tous les modules `core/architecture/*.vr` et
 | `CorpusInvariant` | `core.architecture.corpus.CorpusInvariant` | `verum_kernel::arch_corpus::CorpusInvariant` | 4 |
 | `CorpusViolation` | `core.architecture.corpus.CorpusViolation` | `verum_kernel::arch_corpus::CorpusViolation` | enregistrement |
 | `CorpusReport` | `core.architecture.corpus.CorpusReport` | `verum_kernel::arch_corpus::CorpusReport` | enregistrement |
+
+Pour l’analyse syntaxique des attributs, `core.architecture.parse.ArchParseError` reflète les 5 variantes Verum canoniques d’erreur (`UnknownField`, `InvalidValue`, `MissingRequired`, `UnknownVariant`, `NotAnArchModuleAttribute`) et implémente `Display`, `Debug`, `PartialEq` et `Eq`, tandis que `verum_kernel::arch_parse::ArchParseError` ajoute une 6e variante propre au noyau `DuplicateDeclaration` pour les déclarations ou champs répétés sans priorité de surcharge implicite.
 
 ### 1.6 Alignement des fonctions d’assistance {#1-6-helper-function-alignment}
 
@@ -197,7 +199,7 @@ discordant.
 Les commentaires affirmant « l’alignement inter-côtés est épinglé » sans
 test exécutable créent un *invariant mensonger* : la déclaration côté
 Verum peut diverger silencieusement de l’analyseur du noyau (par
-exemple, en déclarant `| TierCheck` alors que `arch_parse::parse_tier`
+exemple, en déclarant `| TierCheck` alors que `verum_kernel::arch_parse::parse_tier`
 n’accepte que `"Check"`). `pin_tier_variants_aligned` affirme
 explicitement à la fois que `| Check` est présent et que `| TierCheck`
 est absent, transformant la règle d’alignement en un contrôle imposé à
@@ -302,16 +304,7 @@ Chaque fichier `.vr` situé directement sous `core/verify/` et
 
 ### `pin_universal_arch_module_coverage_in_core` {#pinuniversalarchmodulecoverageincore}
 
-Chaque fichier `.vr` récursivement sous `core/` (à l’exclusion de
-`target/`) qui s’analyse avec un en-tête `module core...;` doit porter
-des métadonnées de frontière de module `@arch_module(...)` valides
-acceptées par `verum_fast_parser::FastParser` et
-`verum_kernel::arch_parse::declared_arch_shape_of_module`. Cela vérifie
-la couverture déclarative (et non la couverture de preuves ou la
-conformité des modules) et fixe un plancher de sécurité d’au moins 1500
-cogs annotés contre toute suppression accidentelle de répertoire. Les
-fichiers dépourvus d’en-tête `module core...;` sont ignorés
-automatiquement.
+La bibliothèque standard `core/` maintient une **couverture `@arch_module` de 100 %** sur tous les fichiers `.vr` portant un module : chaque fichier `.vr` récursivement sous `core/` (à l’exclusion de `target/`) qui s’analyse avec un en-tête `module core...;` doit porter des métadonnées de frontière de module `@arch_module(...)` valides acceptées par `verum_fast_parser::FastParser` et `verum_kernel::arch_parse::declared_arch_shape_of_module`. Cela vérifie une couverture déclarative complète sans aucun fichier porteur de module non annoté (et non la couverture de preuves ou la conformité des modules), soutenue par le plancher de sécurité de non-régression dans `k_arch_v_alignment.rs` (au moins 1500 cogs annotés) contre toute suppression accidentelle de répertoire. Les fichiers dépourvus d’en-tête `module core...;` sont ignorés automatiquement.
 
 ### `pin_counterfactual_helpers_present` / `pin_adjunction_helpers_present` / `pin_yoneda_helpers_present` {#pincounterfactualhelperspresent-pinadjunctionhelperspresent-pinyonedahelperspresent}
 
@@ -478,7 +471,7 @@ modules appariés :
 | `anti_patterns.vr` ↔ `arch_anti_pattern.rs` | 4 | `AntiPatternCode`, `Severity`, `AntiPatternViolation`, `DiagnosticContext` |
 | `corpus.vr` ↔ `arch_corpus.rs` | 3 | `CorpusInvariant`, `CorpusViolation`, `CorpusReport` |
 | `composition.vr` ↔ `arch_composition.rs` | 1 | `CompositionResult` |
-| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` |
+| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` (5 variantes Verum implémentant `Display`, `Debug`, `PartialEq`, `Eq` ; le noyau ajoute une 6e variante `DuplicateDeclaration`) |
 | `phase.vr` ↔ `arch_phase.rs` | 4 | `ModuleArchResult`, `ArchPhaseReport`, `CompositionStep`, `CompositionVerificationReport` |
 | `mtac.vr` ↔ `arch_mtac.rs` | 11 | `TimePoint`, `DecisionOption`, `Decision`, `Observer`, `ArchProposition`, `ModalAssertion`, `ComplexityClass`, `Reversibility`, `ArchEvolution`, `CounterfactualPair`, `AdjunctionWitness` |
 | `counterfactual.vr` ↔ `arch_counterfactual.rs` | 6 | `ArchMetric`, `MetricValue`, `InvariantStatus`, `MetricComparison`, `InvariantEvaluation`, `CounterfactualReport` |

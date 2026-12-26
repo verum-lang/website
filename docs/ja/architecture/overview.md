@@ -4,7 +4,7 @@ title: "アーキテクチャ概要"
 description: "Verum コンパイラの階層型アーキテクチャ — VBC ファースト、ケイパビリティルーティング対応 SMT、および 2 つの意味の「ティア」の厳密な区別。"
 locale: "ja"
 canonicalId: "architecture/overview"
-canonicalSha256: "9b5528b41a43f182"
+canonicalSha256: "51110d0801c3e46c"
 slug: "/ja/docs/architecture/overview"
 ---
 
@@ -12,7 +12,7 @@ slug: "/ja/docs/architecture/overview"
 
 Verum は **VBC ファースト**のコンパイラです。すべてのプログラムは VBC（Verum バイトコード）へとローワリングされ、VBC は**2 つの本番実行ティア** — **Tier 0 VBC インタープリタ**または **Tier 1 LLVM AOT ネイティブコード** — によって実行されます。コンパニオンとなる **MLIR AOT** パスは、`@device(gpu)` カーネルを事前コンパイルして最終実行ファイルに埋め込まれる GPU バイナリを生成します。対話的な開発やホットリロードのために実験的な JIT エントリポイント（`verum_compiler::pipeline` の `execute_llvm_jit` および `run_mlir_jit`、それぞれ `CompilationMode::Jit` と `CompilationMode::MlirJit` でゲート制御）が存在しますが、JIT は本番実行ティアではありません。
 
-**「ティア（Tier）」という言葉はこのコードベースで 2 つの異なる意味を持っており、この 2 つを混同することが本ページにおける最もよくある誤読です。** 実行ティアとは Tier 0（VBC インタープリタ）と Tier 1（LLVM AOT ネイティブコンパイラ）を指します。一方、CBGR（ケイパビリティ付き世代参照）ティアとは 3 種類の参照 — `&T`（実行時チェックあり）、`&checked T` および `&unsafe T`（AOT 下で参照外しチェックのオーバーヘッドがゼロ） — を指し、`verum_vbc` における `CbgrTier::Tier0/1/2` はこちらを表しています。コンパイラは 5 つの層で構成される 42 メンバの Rust ワークスペースであり、さらに型システムと SMT バックエンド間の循環依存を防ぐため、共有プロトコル型定義のみを置く薄い Layer 1.5 が設けられています。
+**「ティア（Tier）」という言葉はこのコードベースで 2 つの異なる意味を持っており、この 2 つを混同することが本ページにおける最もよくある誤読です。** 実行ティアとは Tier 0（VBC インタープリタ）と Tier 1（LLVM AOT ネイティブコンパイラ）を指します。一方、CBGR（ケイパビリティ付き世代参照）ティアとは 3 種類の参照 — `&T`（実行時チェックあり）、`&checked T` および `&unsafe T`（AOT 下で参照外しチェックのオーバーヘッドがゼロ） — を指し、`verum_vbc` における `CbgrTier::Tier0/1/2` はこちらを表しています。コンパイラは 5 つの層で構成される 43 メンバの Rust ワークスペースであり、さらに型システムと SMT バックエンド間の循環依存を防ぐため、共有プロトコル型定義のみを置く薄い Layer 1.5 が設けられています。
 
 ## 読み方ガイド {#reading-paths}
 
@@ -106,6 +106,7 @@ flowchart TD
 - `verum_parser` — `verum_lsp`、`vtest`、および統合テストで使用されるロスレスかつインクリメンタルな IDE パーサ（`verum_fast_parser` を直接通るコンパイルパス上にはありません）
 - `verum_test_support`、`verum_integration_tests`
 - `crates/llvm/` 配下の 7 つのインツリー LLVM / MLIR バインディングクレート（`verum_llvm{,_sys,_derive}`、`verum_mlir{,_sys,_macro}`、`verum_tblgen`）— 本プロジェクトは `inkwell` や `melior` を使用しません
+- `verum_smt` の背後に配置された 2 つの内部 SMT ソルババインディングクレート（`cvc5-sys`、`z3-src`）
 - `vcs/` 配下の 5 つのランナークレート：`vtest`、`vbench`、`verum_vfuzz`（`vfuzz`）、`isabelle_graph_import`、`meta_engines`
 
 ワークスペース全体の完全なクレートマップと主要ファイル・エントリポイントについては、**[クレートマップ](/ja/docs/architecture/crate-map)** を参照してください。
@@ -155,7 +156,7 @@ MIR はメインパイプラインには**含まれません** — SMT 検証器
 ### 検証済み {#validated}
 
 - `@device(gpu)` によってトリガされる MLIR GPU AOT パス（`verum.tensor` → `linalg` → `gpu` → PTX / HSACO / SPIR-V / Metal）。
-- `verum-native/1` デュアル置換 + NbE リプレイ（`verum_proof`）および Coq / Lean / Isabelle / Agda エクスポートを備えた証明書付き VBC アーカイブ。
+- `verum-native/1` デュアル置換 + NbE リプレイ（`verum_proof`）を備えた証明書付き VBC アーカイブ。`verum export` は `typed-ir` と `owl2-fs` をサポートし、外部証明支援系の定理エクスポートをフェイルクローズで拒否する（終了コード `106`）一方、`verum audit --kernel-soundness` および `--external-prover-replay` は Lean、Coq、Isabelle（構造フラグメント）、および Agda（インベントリ）向けに抽象的な 38 ルールのカーネル健全性スキーマカタログをエクスポートします。
 - `@differentiable` 関数のための自動微分（VJP）生成。
 - 生産性解析を備えた余帰納型（coinductive types）。
 
@@ -228,7 +229,7 @@ fn small(n: Int) -> Int {
 
 Verum は直交する 2 つのメカニズムを明確に分離し、その両方をすべての関数シグネチャに露出させます。
 
-- **コンテキストシステム（実行時依存性注入）** — `context` で宣言し、`provide` で導入し、`using [Logger, Database, ...]` で要求します。`core/context/standard.vr` にある標準ライブラリコンテキスト（`Logger`、`Database`、`Clock`、`Metrics`、`RateLimiter`）およびユーザー定義コンテキストが暗黙的（ambient）になることはなく、呼び出し箇所では必要な実行時依存関係がすべてシグネチャ上に現れます。
+- **コンテキストシステム（実行時依存性注入）** — `context` で宣言し、`provide` で導入し、`using [Logger, Database, ...]` で要求します。`core/context/standard.vr` にある標準ライブラリコンテキスト（`Logger`、`Database`、`Auth`、`Config`、`Cache`、`Metrics`、`Tracer`、`Clock`、`FileSystem`、および `core/context/random.vr` から再エクスポートされる `Random`）およびユーザー定義コンテキストが暗黙的（ambient）になることはなく、呼び出し箇所では必要な実行時依存関係がすべてシグネチャ上に現れます。
 - **計算特性（コンパイル時副作用追跡）** — `Pure`、`IO`、`Async`、`Fallible`、および `Mutates` は、実行時オーバーヘッドゼロでコンパイル時に追跡され（`verum_types/src/computational_properties.rs`）、`async fn` や `throws(E)` などのシグネチャに現れます。
 
 `print`、`assert`、`panic` などの組み込みプリミティブは `using [...]` 節を必要としませんが、ユーザー定義コンテキストおよび標準ライブラリコンテキストは常にそれを必要とします。
@@ -318,4 +319,4 @@ flowchart TD
 - **[検証パイプライン](/ja/docs/architecture/verification-pipeline)** — Phase 3a + Phase 4 ソルバ内部構造。
 - **[インクリメンタルコンパイル](/ja/docs/architecture/incremental-compilation)** — フィンガープリントとキャッシュ戦略。
 - **[実行環境 (θ+)](/ja/docs/architecture/execution-environment)** — タスクごとの統合メモリ / ケイパビリティ / リカバリ / 並行性。
-- **[クレートマップ](/ja/docs/architecture/crate-map)** — 42 のワークスペースクレートすべての主要ファイルとビルド順序。
+- **[クレートマップ](/ja/docs/architecture/crate-map)** — 43 のワークスペースクレートすべての主要ファイルとビルド順序。

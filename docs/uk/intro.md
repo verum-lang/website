@@ -5,7 +5,7 @@ description: Ознайомтеся з мовною платформою Verum �
 slug: "/uk/docs/intro"
 locale: "uk"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # Мовна платформа Verum {#the-verum-language-platform}
@@ -43,7 +43,8 @@ fn main() {
 }
 ```
 
-Збережіть цей код як `order.vr` і запустіть `verum run --interp order.vr` (виведе
+Збережіть цей код як `order.vr` і запустіть `verum run --interp order.vr`
+(`--interp` — це скорочення для `--tier interpret`, що виводить
 `Order 1 paid: 42`) або `verum verify order.vr`, щоб статично довести виконання
 типу-уточнення `Positive`. Єдина уніфікована форма `type ... is`
 охоплює типи-уточнення, записи й сумарні типи; `implement` приєднує
@@ -84,12 +85,14 @@ fn main() {
 Використовуйте явні режими, коли порівнюєте поведінку:
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # скорочення: verum run --interp events.vr
+verum run --tier aot events.vr         # скорочення: verum run --aot events.vr
 ```
 
-Ці режими поділяють спільну мову й проміжне представлення, проте повноту їхньої
-реалізації потрібно оцінювати для конкретного робочого навантаження, яке ви використовуєте.
+`--interp` і `--aot` — це скорочення для `--tier interpret` і
+`--tier aot`. Ці режими поділяють спільну мову й проміжне представлення,
+проте повноту їхньої реалізації потрібно оцінювати для конкретного
+робочого навантаження, яке ви використовуєте.
 Посібник із [рівнів виконання](/uk/docs/architecture/runtime-tiers) пояснює вибір
 режиму та наявні обмеження.
 
@@ -135,10 +138,13 @@ verum run --tier aot events.vr
 ### Інструменти та цикл розроблення {#tools-and-the-development-loop}
 
 CLI поєднує компіляцію та виконання з командами для
-форматування, тестування й аналізу. Інтеграція з редактором використовує мовний
-сервер. Почніть з [інструментів CLI](/uk/docs/tooling/cli),
-[підтримки редакторів](/uk/docs/tooling/lsp) або
-[довідника команд](/uk/docs/reference/cli-commands).
+форматування, тестування й аналізу. Для інтегрованого локального робочого простору
+з редактором, поданням архітектури коду та прив'язаними до вихідного коду
+результатами запуску запустіть **Verum Studio** командою `verum studio .` (див.
+[огляд Studio](/uk/studio) і [посібник зі Studio](/uk/docs/tooling/studio)).
+Інтеграція з редактором використовує мовний сервер. Почніть з
+[інструментів CLI](/uk/docs/tooling/cli), [підтримки редакторів](/uk/docs/tooling/lsp)
+або [довідника команд](/uk/docs/reference/cli-commands).
 
 ## Поточна реалізація {#current-implementation}
 

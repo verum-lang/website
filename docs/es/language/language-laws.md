@@ -4,7 +4,7 @@ title: Leyes del lenguaje
 description: "Reglas de buena formación que vuelven inexpresables clases enteras de defectos: horizonte de visibilidad de constructores y claridad en la igualdad booleana."
 locale: "es"
 canonicalId: "language/language-laws"
-canonicalSha256: "6eb710511af9503b"
+canonicalSha256: "fa62a6d6a1f1e00c"
 slug: "/es/docs/language/language-laws"
 ---
 
@@ -208,44 +208,34 @@ set{ pair.1
 
 ### Por qué {#why-2}
 
-Un patrón que no coincide no enlaza nada, y nada lo advierte. El caso del
-parámetro se midió primero: `fn handle(Event.Keypress(code): Event)` llamada
-con `Event.Click(999)` devolvió un identificador de variante sin procesar desde
-una función declarada para devolver `Int` — ni un pánico, ni la carga útil,
-un valor erróneo del tipo erróneo. El caso de la comprensión es peor, porque su
-reducción es un enlace incondicional sin prueba de coincidencia: el enlace
-contiene una ranura de carga útil sin comprobar y la primera lectura de campo
-sobre él desreferencia nulo.
+Un patrón que no coincide no enlaza nada, y nada lo advierte. En
+posición de parámetro, una coincidencia sin comprobar como `fn handle(Event.Keypress(code): Event)`
+llamada con `Event.Click(999)` expondría un identificador de variante sin procesar como un
+`Int` en lugar de una carga útil válida. En una comprensión, una cláusula `let`
+refutable se reduce a un enlace incondicional sin prueba de coincidencia, dejando el
+enlace con una ranura de carga útil sin comprobar donde la primera lectura de campo
+desreferencia una dirección inválida.
 
-A diferencia de las Leyes 1 y 2, esta no tiene etapas — E429 es un error en
-las tres posiciones, sin modo de advertencia, porque no existe ninguna lectura
-bajo la cual el programa estuviera destinado a funcionar.
+A diferencia de las Leyes 1 y 2, esta no tiene etapas — `E429` es un error en
+las tres posiciones, sin modo de advertencia, porque no existe ninguna lectura bajo
+la cual el programa estuviera destinado a funcionar.
 
 :::caution{title="La mitad de variantes aún no se hace cumplir"}
-`let Maybe.Some(x) = v;` sin un `else` sigue aceptándose y sigue enlazando una
-carga útil sin comprobar. Decidir la refutabilidad de una variante necesita el
+`let Maybe.Some(x) = v;` sin un `else` sigue aceptándose y enlaza
+una carga útil sin comprobar. Decidir la refutabilidad de una variante requiere el
 tipo resuelto — `let UserId(n) = id;` sobre un *newtype* de una sola variante
-siempre coincide y debe seguir siendo legal — mientras que la comprobación que
-lanza E429 solo lee la sintaxis del patrón. El árbol no contiene ningún
-`let Type.Variant(…)` calificado sin `else` en absoluto, y los cinco lugares
-que desestructuran uno ya usan `let … else`. El censo ocupa una línea, y el
-número que imprime es el que importa:
-
-```bash
-grep -rnE '^\s*let\s+[A-Z][A-Za-z0-9_]*\.[A-Z][A-Za-z0-9_]*\(' \
-     --include='*.vr' core vcs core-tests tests \
-  | tee /dev/stderr | grep -vc else
-```
-
-Cinco líneas a stderr y `0` — ninguna de ellas sin un `else`. Escríbalo de
-ese modo siempre que el tipo tenga más de una variante.
+siempre coincide y debe seguir siendo legal — mientras que la comprobación sintáctica que
+lanza `E429` inspecciona únicamente la sintaxis del patrón. Escriba siempre
+`let Type.Variant(...) = v else { ... };` siempre que el tipo escrutado
+tenga más de una variante.
 :::
 
 ## Interacción con la verificación {#interaction-with-verification}
 
 Las Leyes 1 y 2 existen en primer lugar para la superficie de pruebas. Un
 `ensures` vacuo es peor que uno que falla; un constructor enlazado al
-propietario equivocado genera una obligación sobre el tipo equivocado. Bajo
-`@verify(thorough)` y el perfil determinista, el modo estricto de estas leyes
-queda implícito. La Ley 3 no necesita etapas — un enlace que no ocurrió no
-puede portar una obligación de prueba sobre su propio valor.
+propietario equivocado genera una obligación sobre el tipo equivocado. Al
+verificar código con `@verify(thorough)` o el perfil `research`, ejecute con
+`VERUM_LANGUAGE_LAWS=strict` para que las infracciones de horizonte de constructores
+y de igualdad booleana se rechacen como errores estrictos. La Ley 3 no necesita etapas —
+un enlace que no ocurrió no puede portar una obligación de prueba sobre su propio valor.

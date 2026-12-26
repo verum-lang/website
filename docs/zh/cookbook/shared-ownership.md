@@ -1,9 +1,9 @@
 ---
-title: "`Shared<T>` 与使用 `Weak<T>` 打破循环引用"
+title: "Shared<T> 与使用 Weak<T> 打破循环引用"
 description: "多所有权堆分配、引用计数与无泄漏打破循环引用。"
 locale: "zh"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "0cc5b63b9288910b"
+canonicalSha256: "c52b1488619dd0c7"
 slug: "/zh/docs/cookbook/shared-ownership"
 ---
 

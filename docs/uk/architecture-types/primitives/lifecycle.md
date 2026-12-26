@@ -5,7 +5,7 @@ description: "Як Verum кодує зрілість кожного архіте
 slug: "/uk/docs/architecture-types/primitives/lifecycle"
 locale: "uk"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "2662ccca7e4bbf1b"
+canonicalSha256: "366f970ee2fd999e"
 ---
 
 # Життєвий цикл (Lifecycle) — семисимвольна таксономія CVE {#lifecycle-cve-7-symbol-taxonomy}
@@ -168,7 +168,7 @@ CveClosure { ... }`, або пласкі поля `cve_closure_C` /
 серйозності `Error` у `verum_kernel::arch_anti_pattern` **незалежно від
 прапорця `strict`** (замикання AT-2 `check_theorem_cve_required_v`).
 Оскільки `CveIncomplete` класифікується як невиконане зобов'язання
-(`AntiPatternCode::is_unmet_obligation()`), звичайна компіляція виводить
+(`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`), звичайна компіляція виводить
 його як попередження з кодом `ATS-V-AP-010`, щоб борг доведень не
 поширювався каскадом на залежні модулі, тоді як `verum arch check --strict`
 і `verum audit` трактують його як критичну помилку (а `strict: true`
@@ -405,7 +405,7 @@ module my_app.crypto.des_legacy;
 |-----------|---------------|-----------------|
 | Ког, що цитує, має строго вищий ранг, ніж цитований ког | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) (`ATS-V-AP-009`) | пряме цитування |
 | Транзитивний ланцюг (`depth ≥ 2`) досягає кога нижчого рангу | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | транзитивний обхід сусідів |
-| `Lifecycle.Theorem(...)` без повного CVE-замикання (або `strict: true` з пропущеними осями CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError::MissingRequired` | оголошення / arch-check |
+| `Lifecycle.Theorem(...)` без повного CVE-замикання (або `strict: true` з пропущеними осями CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | оголошення / arch-check |
 | Активний ког цитує `[✗]` `Retracted`-ког | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | пряме цитування |
 | `[H]` `Hypothesis` без `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | місце оголошення |
 | `[I]` `Interpretation` у `strict: true` або зрілому корпусі | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | місце оголошення |

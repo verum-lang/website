@@ -5,7 +5,7 @@ description: "§20.4 自应用编年史 —— CVE 架构规范如何在批判�
 slug: "/zh/docs/architecture-types/cve/architectural-revisions"
 locale: "zh"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "96510ae4459d20de"
+canonicalSha256: "9c4751ecd15d0b2c"
 ---
 
 # CVE —— 架构修订编年史 {#cve-architectural-revisions-chronicle}
@@ -35,7 +35,7 @@ ShapeDeclarations {
 }
 ```
 
-`Lifecycle`：`[T]` 定理（本编年史自身的 §1 证明了该编年史产物的 CVE 闭包——见下文 §1）。`self_reference` 声明为非 `None`，因为本文档**正是**该算子作用于自身的不动点。
+`Lifecycle`：`[T]` 定理（本编年史自身的 §1 证明了该编年史产物的 CVE 闭包——见下文 §1）。`self_reference` 声明为非 `Maybe.None`，因为本文档**正是**该算子作用于自身的不动点。
 
 缺乏显式修订机制的 CVE-L4 架构律法，会以与其宿主知识系统演进相同的速率僵化为教条。为防止僵化，CVE 架构在 CVE-L4 携带了一套**显式修订程序**，与 CVE-L5 的审计编年史（见[七个层级](./seven-layers.md)）呈对称结构，但直接作用于架构律法本身。缺陷针对架构进行登记、按类型分类，并在恰当的层级予以解决：
 
@@ -53,7 +53,7 @@ ShapeDeclarations {
   1. **生产率（Productivity）。** 应用该原则是否能产出通过 CVE 审计的产物？如果依据 CVE 构建的语料库系统性地交付达到 `[T]` 成熟度的产物，则该原则展现了生产率。如果宣称遵循 CVE 的系统充斥着 `[I]` 违规者，则该原则并未被真正应用，或规范得不够清晰。
   2. **批判下的反脆弱性（Antifragility under critique）。** 在本编年史中记录的一系列独立审计与反驳尝试，必须使架构要么保持不变，要么在不破坏承重核心的前提下得到精化。如果每次批判都摧毁其主要部分，则该原则是不稳定的。
   3. **分层的极小性（Minimality of stratification）。** 七个层级与三条轴必须能够清晰地分离产物，而不产生跨层泄漏。如果缺陷系统性地无法定位到单一层级，则该原则包含冗余或缺失的类别。
-- **E（可执行性 / Executable）** —— 解决程序可通过 L3 元方法论派发执行：分类为 L4 修订的缺陷修改架构律法；分类为 L2 精化的缺陷修改方法论层而不触及 L4。Verum 侧的 [`AntiPatternCode` 名册](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)（`core/architecture/anti_patterns.vr::AntiPatternCode`）与 [`ArchitecturalDefect` 记录](#defect-record)（`core/architecture/types.vr::ArchitecturalDefect`）使该程序具备机器可处理性。
+- **E（可执行性 / Executable）** —— 解决程序可通过 L3 元方法论派发执行：分类为 L4 修订的缺陷修改架构律法；分类为 L2 精化的缺陷修改方法论层而不触及 L4。Verum 侧的 [`AntiPatternCode` 名册](../anti-patterns/articulation.md#cve-articulation-hygiene-band-ap-033--ap-040)（`core.architecture.anti_patterns.AntiPatternCode`）与 [`ArchitecturalDefect` 记录](#defect-record)（`core.architecture.types.ArchitecturalDefect`）使该程序具备机器可处理性。
 
 这闭合了架构律法的递归：它的演进由其自身支配，无需诉诸外部权威。
 
@@ -286,7 +286,7 @@ Rust 侧镜像为 `verum_kernel::arch::ArchitecturalDefect`，由 `crates/verum_
 1. **`FixpointClass`** —— 不动点定理的泛性质分类器，即记录 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$，包含三个组件枚举（`FixpointCategory`、`EndomorphismClass`、`FixpointTheorem`）与四个智能构造器（`fixpoint_class_banach`、`fixpoint_class_tarski`、`fixpoint_class_adamek`、`fixpoint_class_custom_fixpoint`）。见[表达卫生 §8.1](./articulation-hygiene.md#fixpoint-class-universal)。
 2. **`SelfReferenceWitness`** —— 记录 `{ operator, fixed_point, fixpoint_class }`，将算子 + 不动点配对打包为一等已声明属性。
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`** —— 将该见证与 `purpose`、`substrate`、`anchoring` 和 `e_sense` 一并打包。
-4. **`AP-040 SelfReferenceWithoutOperator`** —— 当 cog 的 `Shape` 展现出自我-X 模式（`composes_with` 中包含 `self_path`、`exposes`/`requires` 中的 `Read`/`Write` 资源标签或 `CustomCapability` 标签提及自身）而 `declarations.self_reference` 为 `None` 时触发（严格模式下为 `Error`，否则为 `Warning`）。
+4. **`AP-040 SelfReferenceWithoutOperator`** —— 当 cog 的 `Shape` 展现出自我-X 模式（`composes_with` 中包含 `self_path`、`exposes`/`requires` 中的 `Read`/`Write` 资源标签或 `CustomCapability` 标签提及自身）而 `declarations.self_reference` 为 `Maybe.None` 时触发（严格模式下为 `Error`，否则为 `Warning`）。
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —— 位于 `core/architecture/anti_patterns.vr` 的内核消除桥接。
 
 该关闭举措将 §16 从非正式审查规程提升为检查期强制执行的类型化 L4 架构属性。参见：

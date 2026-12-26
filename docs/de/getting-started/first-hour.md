@@ -1,10 +1,10 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: "Ihre erste Stunde"
 description: "Einen Studio-Workspace öffnen, ein Programm und ein Skript ausführen sowie einen begrenzten Funktionsvertrag verifizieren."
 locale: "de"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1186caea19151155"
+canonicalSha256: "9c039ec0d42d5b4d"
 slug: "/de/docs/getting-started/first-hour"
 ---
 
@@ -47,10 +47,13 @@ fn main() {
 }
 ```
 
-Wählen Sie **Check module** und anschließend **Run**. Das Programm gibt `49` aus. Bei fokussiertem Editor
-prüft Command/Ctrl + Umschalt + Eingabe das Modul und Command/Ctrl + Eingabe führt es aus. Beide Aktionen
-verwenden den eingereichten Editor-Puffer, sodass auch eine ungespeicherte Änderung ihr eigenes Ergebnis liefern
-kann. Command/Ctrl + S speichert den Quellcode auf der Festplatte.
+Wählen Sie **Check source** (die Schaltfläche **Check**) und anschließend
+**Run source** (**Run**). Das Programm gibt `49` aus. Bei fokussiertem Editor
+führt Command/Ctrl + Umschalt + Eingabe **Check source** aus und
+Command/Ctrl + Eingabe führt **Run source** aus. Beide Aktionen verwenden den
+eingereichten Editor-Puffer, sodass auch eine ungespeicherte Änderung ihr
+eigenes Ergebnis liefern kann. Command/Ctrl + S speichert den Quellcode auf der
+Festplatte.
 
 Die entsprechenden Terminalbefehle arbeiten mit der gespeicherten Datei:
 
@@ -74,7 +77,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-Wählen Sie **Run**, um `42` auszugeben. Die Shebang-Zeile aktiviert das Skript-Parsing und erlaubt
+Wählen Sie **Run source** (**Run**), um `42` auszugeben. Die Shebang-Zeile aktiviert das Skript-Parsing und erlaubt
 Top-Level-Anweisungen ohne `fn main()`. Dasselbe gespeicherte Skript lässt sich direkt ausführen:
 
 ```bash
@@ -111,8 +114,13 @@ Starten Sie die Verifikation dieser Funktion im Terminal:
 verum verify increment.vr --function increment --timeout 15
 ```
 
-Der Bericht sollte **1 proved, 0 failed, 0 timeout, 0 skipped** enthalten. Dies ist ein Ergebnis der
-formalen Verifikations-Engine für die ausgewählte Funktion und ihren angegebenen Vertrag unter dem Modell des Verifizierers. Es ist
+Die Zusammenfassungszeile meldet jede Ergebniskategorie getrennt — für diese
+Datei:
+`Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`
+(wobei `1 without obligations` für `main` steht). Prüfen Sie, dass `proved`
+gleich `1` ist und `failed`, `timeout` sowie `skipped` sämtlich `0` sind. Dies
+ist ein Ergebnis der formalen Verifikations-Engine für die ausgewählte Funktion
+und ihren angegebenen Vertrag unter dem Modell des Verifizierers. Es ist
 kein Beweis für die gesamte Anwendung, den Compiler oder jedes Laufzeitverhalten. Ein Timeout oder eine
 übersprungene Verpflichtung ist kein erfolgreicher Beweis.
 

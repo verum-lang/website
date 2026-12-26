@@ -5,7 +5,7 @@ description: "Die Sieben-Glyphen-Taxonomie, die jedes Verum-Artefakt klassifizie
 slug: "/de/docs/architecture-types/cve/seven-symbols"
 locale: "de"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "c33a0aa24808efe7"
+canonicalSha256: "f41d7e15ddce4f2e"
 ---
 
 # CVE — Sieben kanonische Symbole {#cve-seven-canonical-symbols}
@@ -75,7 +75,7 @@ die kanonische Begriffsklärung:
 | **Nachträgliche Chronik** | Angesammelte Historie vergangener Ausführungen | Material für die §15-Antifragilitätschronik, NICHT die E-Achse |
 
 Die Verum-seitige `ExecutabilitySense`-Enumeration
-(`core/architecture/types.vr::ExecutabilitySense`) stellt alle drei
+(`core.architecture.types.ExecutabilitySense`) stellt alle drei
 bereit; der Korrektheits-Pin `executability_sense_canonical_unique`
 (`core/architecture/types.vr`) erzwingt, dass genau eine
 (`StructuralReadiness`) CVE-E verankert. Eine Vermischung dieser
@@ -156,7 +156,7 @@ module my_app.crypto.aead;
 
 public fn encrypt(key: Key32, nonce: Nonce, plaintext: &Bytes)
     -> Bytes
-    where ensures (decrypt(key, nonce, result) == Some(plaintext))
+    where ensures (decrypt(key, nonce, result) == Maybe.Some(plaintext))
 { … }
 ```
 
@@ -221,7 +221,7 @@ nachgelagerte Auditoren sie an der Aufrufstelle verifizieren können.
 module my_app.fs.canonical;
 
 public fn canonicalise(path: &Text) -> Result<Text, Error>
-    where ensures (result is Ok(c) => is_absolute(c) && no_dotdot(c))
+    where ensures (result is Result.Ok(c) => is_absolute(c) && no_dotdot(c))
 { … }
 ```
 
@@ -360,11 +360,15 @@ Altvarianten existieren für die Migration.
 |---|---|
 | Quellcode (Verum) | `Lifecycle.Theorem("v1.0")` |
 | Diagnosemeldung | `[T]` |
-| Kernel `Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
+| Kernel `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | Audit-Korpus-JSON (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
 | LSP-Hover | `[T] theorem · since v1.0` |
-| Coq-Export | `Theorem … : … . Proof. … Qed.` |
-| Lean-Export | `theorem …` |
+
+`verum export` unterstützt ausschließlich `typed-ir` und `owl2-fs` und weist
+den Export von Theoremen für externe Beweisassistenten (`coq`, `lean`, `agda`,
+`dedukti`, `metamath`) fail-closed mit Exit-Code `106` zurück (lediglich der
+abstrakte Kernel-Regel-Schemakatalog wird separat über
+`verum audit --kernel-soundness` ausgegeben).
 
 Die Darstellungen sind über Versionen hinweg stabil. Die kanonischen
 Glyphen-Tokens sind `"T"`, `"D"`, `"C"`, `"P"`, `"H"`, `"I"`, `"✗"`
@@ -376,7 +380,7 @@ Glyphen-Tokens sind `"T"`, `"D"`, `"C"`, `"P"`, `"H"`, `"I"`, `"✗"`
 Auf der **Rust-Kernel-Seite** exponiert `verum_kernel::arch::Lifecycle`
 die Methoden `.cve_glyph() -> &'static str`, `.tag() -> &'static str`
 und `.rank() -> u8` (alle schlanke Projektionen über
-`Lifecycle::meta()`).
+`verum_kernel::arch::Lifecycle::meta()`).
 
 Auf der **Verum-Stdlib-Seite** exponiert `core.architecture.types` die
 passenden reinen Datenfunktionen `lifecycle_cve_glyph`, `lifecycle_tag`

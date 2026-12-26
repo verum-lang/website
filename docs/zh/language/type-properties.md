@@ -4,7 +4,7 @@ title: 类型属性
 description: "通过 T.size、T.alignment、T.name 等获取编译期类型元数据。"
 locale: "zh"
 canonicalId: "language/type-properties"
-canonicalSha256: "092052cd335f30e2"
+canonicalSha256: "c319564898e16670"
 slug: "/zh/docs/language/type-properties"
 ---
 
@@ -15,7 +15,7 @@ Verum 在编译期将类型视为一等值。任何类型表达式都携带一�
 ```verum
 let s = Int.size;          // 8
 let a = Float.alignment;   // 8
-let m = u32.max;           // 4294967295
+let m = UInt32.max;        // 4294967295
 let n = Int.name;          // "Int"
 ```
 
@@ -52,9 +52,9 @@ type_property_name = 'size' | 'alignment' | 'stride'
 ```verum
 // 基础类型
 Int.size                       // 8
-i32.size                       // 4
-i32.bits                       // 32
-i32.max                        // 2147483647
+Int32.size                     // 4
+Int32.bits                     // 32
+Int32.max                      // 2147483647
 Float.alignment                // 8
 Bool.size                      // 1
 Char.size                      // 4 (Unicode 标量值)
@@ -186,7 +186,7 @@ fn main() {
 
 ```verum
 type ChunkBuffer is [Byte; 4096]
-    where ensures self.len() % Int.size == 0;
+    where self.len() % Int.size == 0;
 
 fn pack(x: Int) -> [Byte; Int.size] { ... }
 
@@ -201,8 +201,14 @@ type AlignedPtr<T> is &checked T
 ### 区域内存大小计算 {#arena-sizing}
 
 ```verum
-fn arena_for<T>(n: Int) -> Arena<T> {
-    Arena.with_capacity(n * T.stride, T.alignment)
+mount core.mem.arena.GenerationalArena;
+
+fn arena_for<T>(n: Int) -> GenerationalArena {
+    GenerationalArena.new(n * T.stride)
+}
+
+fn alloc_slot<T>(arena: &mut GenerationalArena) -> Int {
+    arena.alloc_aligned(T.size, T.alignment)
 }
 ```
 
@@ -223,7 +229,7 @@ fn main() {
 ### 编译期断言 {#compile-time-assertion}
 
 ```verum
-const _: () = if Int.size != 8 { @error("Expected 8-byte Int") };
+const _CHECK_INT_SIZE: () = if Int.size != 8 { @error("Expected 8-byte Int") };
 ```
 
 ## 另请参阅 {#see-also}

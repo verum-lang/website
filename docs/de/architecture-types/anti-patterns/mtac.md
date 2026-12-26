@@ -5,7 +5,7 @@ description: "Das MTAC-Band: temporale Inkonsistenz, kontrafaktische Fragilität
 slug: "/de/docs/architecture-types/anti-patterns/mtac"
 locale: "de"
 canonicalId: "architecture-types/anti-patterns/mtac"
-canonicalSha256: "3b2324d7d1768f48"
+canonicalSha256: "fd3e684d0a69595b"
 ---
 
 # Modal-temporale Anti-Patterns (AP-027 .. AP-032) {#modal-temporal-anti-patterns-ap-027-ap-032}
@@ -159,7 +159,7 @@ kanonischen Beobachter (`EndUser`, `PeerCog`, `Stakeholder`, `Auditor`,
 **Warum das wichtig ist.** Nach dem architektonischen Yoneda-Prinzip sind zwei
 Architekturen genau dann Yoneda-äquivalent, wenn die Projektionen aller
 kanonischen Beobachter übereinstimmen (siehe
-[`core.architecture.yoneda`](../../verification/proofs)). Ein Refactoring, das
+[`core.architecture.yoneda`](../operationalisation.md#2-10-core-architecture-yoneda)). Ein Refactoring, das
 als Yoneda-äquivalent beansprucht wird, während es die Projektion für einen
 Beobachter verändert — oder kanonische Beobachter in der Prüfung auslässt —,
 ist eine unkorrekte Äquivalenzbehauptung.

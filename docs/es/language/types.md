@@ -4,7 +4,7 @@ title: Tipos
 description: Sistema de tipos unificado de Verum — primitivos, registros, tipos suma, tuplas, arreglos, slices, funciones, genéricos, refinamientos, tipos dependientes y tipos con capacidades.
 locale: "es"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/es/docs/language/types"
 ---
 
@@ -488,13 +488,18 @@ el tipo concreto se filtre en la firma.
 ## Objetos dinámicos (de protocolo) {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P` es un objeto de protocolo polimórfico en tiempo de ejecución. `List<T>` se
-construye directamente a partir de un literal de arreglo `[a, b, c]` — no se necesita
-ninguna macro de colección. Consulte **[Protocolos](/es/docs/language/protocols)** para saber cuándo
-preferir una cota genérica estática frente a `dyn`.
+`dyn P` es un objeto de protocolo sin tamaño conocido polimórfico en tiempo de
+ejecución, por lo que las colecciones heterogéneas almacenan manejadores propios en caja
+(`Heap<dyn P>`) o referencias prestadas (`&dyn P`) en lugar de valores sin caja.
+`List<T>` se construye directamente a partir de un literal de arreglo `[a, b, c]` —
+no se necesita ninguna macro de colección. Consulte **[Protocolos](/es/docs/language/protocols)**
+para saber cuándo preferir una cota genérica estática frente a `dyn`.
 
 ## Genéricos {#generics}
 

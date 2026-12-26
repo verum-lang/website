@@ -4,7 +4,7 @@ title: Differentieller Lean-Checker
 description: "Zertifikat-für-Zertifikat-Übereinstimmungs-Gate zwischen Verums Trusted-Base-Kernel und einer unabhängigen Lean-Ausführbaren (`verum_replay_checker`). Eine kanonische 24-Zertifikat-Batterie wird durch beide ausgeführt; die Urteile pro Zertifikat müssen übereinstimmen. Während das Tri-Prover-Replay die Metatheorie-Form des Korrektheitsexports prüft, prüft dieses Gate den operativen Kernel — dieselben Annahme-/Ablehnungsurteile wie bei einer Neuimplementierung."
 locale: "de"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "f2adbc41d72fc6b8"
+canonicalSha256: "759fc92cde047fa1"
 slug: "/de/docs/architecture/differential-lean-checker"
 ---
 
@@ -43,7 +43,7 @@ Fehlerklasse, die dieses Entwurfsmuster aufdeckt.
 | Kernel | Implementierung |
 |--------|-----------------|
 | **Trusted-Base** | Der bidirektionale Type-Checker des Kernels über einem De-Bruijn-`Term`-Kalkül. Die maßgebliche Instanz für das Urteil. |
-| **Lean-Referenz** | Unabhängige Neuimplementierung in Lean 4 (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`) über einem strukturell identischen `Term`-ADT. Spiegelt alle vier DEFECT-Korrekturen wider (η-Vollständigkeit, Universen-Überlaufschutz, WHNF-Fuel-Obergrenze, Validierung dass der beanspruchte Typ ein Typ ist). |
+| **Lean-Referenz** | Unabhängige Neuimplementierung in Lean 4 (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`) über einem strukturell identischen `Term`-ADT. Spiegelt die vier gehärteten Kernel-Invarianten wider: η-Vollständigkeit, Universen-Überlaufschutz, WHNF-Fuel-Obergrenze und Validierung des beanspruchten Typs. |
 
 Die beiden Implementierungen wurden getrennt voneinander gegen dieselbe
 Typregel-Spezifikation (`crates/verum_kernel/src/proof_tree.rs` und

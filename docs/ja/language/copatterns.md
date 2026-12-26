@@ -4,7 +4,7 @@ title: 余パターンと余帰納
 description: "観測による無限データ構造 — `cofix`、余パターン本体、および生産性。"
 locale: "ja"
 canonicalId: "language/copatterns"
-canonicalSha256: "a1a42f906734e5e2"
+canonicalSha256: "d0a0de884fc0b22e"
 slug: "/ja/docs/language/copatterns"
 ---
 
@@ -54,6 +54,9 @@ fn_keyword      = 'fn' , [ '*' ] ;
 function_modifiers = [ 'pure' ] , [ meta_modifier ] , [ 'async' ]
                    , [ 'cofix' ] , [ 'unsafe' ] | epsilon ;
 
+coinductive_def = ( 'coinductive' | 'codata' ) ,
+                  ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
+
 copattern_body  = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , '}' ;
 copattern_arm   = '.' , identifier , '=>' , expression ;
 ```
@@ -86,9 +89,9 @@ cofix fn bad() -> Stream<Int> {
 パーサーは余パターン本体を持つ `cofix` 関数を受理し、コンパイラには構造的な生産性チェック（`check_cofix_productivity`）が組み込まれていますが、`copattern body` 式の型推論は未完成であるため、生産性チェックが実行される前に生産的な定義と非生産的な定義の双方で `Type inference for expression kind 'copattern body' requires additional context` が報告されます。
 :::
 
-## 余帰納的プロトコル {#coinductive-protocols}
+## 余帰納的プロトコルと型 {#coinductive-protocols}
 
-`cofix` 関数が応答する対象のプロトコルは通常のプロトコルです。
+`cofix` 関数が応答する対象のプロトコルは、通常のプロトコルとして宣言できます。
 
 ```verum
 type Stream<T> is protocol {
@@ -103,7 +106,22 @@ type Conway is protocol {
 };
 ```
 
-メソッドが同じプロトコル（または別の余帰納的型）を返す任意のプロトコルは、`cofix` のターゲットとして許容されます。
+文法にはまた、観測によって型を直接宣言する（メソッドデストラクタまたはレコードフィールドとして宣言する）専用の `coinductive` および `codata` 型定義（`coinductive_def`）も用意されています。
+
+```verum
+type Stream<A> is coinductive {
+    fn head(&self) -> A;
+    fn tail(&self) -> Stream<A>;
+};
+
+// レコード形式の表記（`codata` は文脈依存識別子）:
+type StreamRecord<A> is codata {
+    head: A,
+    tail: StreamRecord<A>,
+};
+```
+
+観測が同じ型（または別の余帰納的型）を返す任意のプロトコルまたは余帰納的型は、`cofix` のターゲットとして許容されます。
 
 ## 実践例：ハミング数 {#worked-example-hamming-numbers}
 
@@ -148,8 +166,13 @@ cofix fn zip<A, B>(a: Stream<A>, b: Stream<B>) -> Stream<(A, B)> {
 }
 
 fn take<T>(s: Stream<T>, n: Int) -> List<T> {
-    if n == 0 { List.new() }
-    else      { List.prepend(s.head(), take(s.tail(), n - 1)) }
+    if n <= 0 {
+        List.new()
+    } else {
+        let mut rest = take(s.tail(), n - 1);
+        rest.insert(0, s.head());
+        rest
+    }
 }
 ```
 
@@ -167,7 +190,7 @@ fn take<T>(s: Stream<T>, n: Int) -> List<T> {
 
 ```verum
 async cofix fn readings() -> AsyncStream<Reading>
-    using [SensorBus]
+    using [bus: SensorBus]
 {
     .head => bus.read().await,
     .tail => readings(),

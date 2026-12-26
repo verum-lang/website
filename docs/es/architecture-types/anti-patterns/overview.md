@@ -5,7 +5,7 @@ description: "Cuarenta y seis defectos arquitectónicos canónicos que ATS-V det
 slug: "/es/docs/architecture-types/anti-patterns"
 locale: "es"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "bf74eb65d35a8475"
+canonicalSha256: "0df0ac8837192807"
 ---
 
 # Catálogo de antipatrones — descripción general {#anti-pattern-catalog-overview}
@@ -143,7 +143,7 @@ términos de prueba verificados por el núcleo.
 
 **Remediación.** Sustituye los campos testigo booleanos desnudos por un
 término de prueba tipado verificable por el núcleo, o clasifica el módulo
-explícitamente como `MechanisationStatus::SkeletonOnly`.
+explícitamente como `verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly`.
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
 
@@ -169,7 +169,8 @@ núcleo vinculada al enunciado.
 
 **Remediación.** Reproduce el término de prueba mediante
 `verum_kernel::verify_full`, o registra la dependencia explícitamente como
-una citación no verificada en lugar de `Evidence::Computed`.
+una citación no verificada en lugar de
+`verum_kernel::intrinsic_dispatch::Evidence::Computed`.
 
 ### AP-046 — MissingNegativeControl {#ap-046}
 
@@ -217,7 +218,7 @@ Tres propiedades son de carga portante:
    auditoría pueden confiar en el código como identificador permanente.
 2. **El predicado es público.** Toda comprobación invocada por
    `check_all_anti_patterns` corresponde a una entrada registrada en
-   `AntiPatternCode::full_list()`.
+   `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`.
 3. **Cada patrón tiene una sonda ejecutable.** `verum_kernel::arch_probe`
    empareja cada código tanto con un contraejemplo infractor (control
    positivo) como con la línea base limpia predeterminada (control negativo),
@@ -240,7 +241,8 @@ La selección de severidad está codificada por función `check_*` en
 `verum_kernel::arch_anti_pattern`. Cuatro comprobaciones (`AP-001`, `AP-034`,
 `AP-039`, `AP-040`) escalan de `Warning` a `Error` cuando se establece
 `@arch_module(strict: true)`. `AP-010` (`CveIncomplete`) se clasifica además
-como obligación no satisfecha mediante `AntiPatternCode::is_unmet_obligation()`:
+como obligación no satisfecha mediante
+`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`:
 la compilación ordinaria lo presenta como advertencia con el mismo código
 estable para que la deuda de prueba pendiente no se propague en cascada entre
 módulos dependientes, mientras que `verum arch check --strict` y `verum audit`
@@ -250,22 +252,25 @@ lo tratan como un error bloqueante.
 
 Los patrones se disparan en tres fases de comprobación arquitectónica:
 
-- **arch-check** — durante `phase_ats_v` (Fase 6.5 de la tubería de
-  compilación), cog por cog. Aquí se disparan las comprobaciones centrales de
+- **arch-check** — durante `phase_ats_v`
+  (`verum_compiler::pipeline::ats_v_phase`, invocada una vez analizado cada
+  módulo mediante `on_module_parsed` y antes de la generación de código y
+  ejecución), cog por cog. Aquí se disparan las comprobaciones centrales de
   capacidad/CVE, de ontología, de CVE-AH locales y de honestidad de pruebas.
 - **post-arch** — recorriendo el registro de pares entre cogs y el grafo de
   dependencias transitivas (`AP-003`, `AP-005`, `AP-009`, `AP-012`, `AP-018`,
   `AP-019`, `AP-022`, `AP-023`, `AP-024`, `AP-033`, `AP-036`).
 - **bundle** — en tiempo de auditoría, cuando `verum audit --bundle` ejercita
   las entradas modales-temporales a nivel de proyecto (`AP-027` .. `AP-032`
-  mediante `DiagnosticContext::temporal_samples`, `counterfactual_pairs`,
+  mediante los campos de `verum_kernel::arch_anti_pattern::DiagnosticContext`
+  `temporal_samples`, `counterfactual_pairs`,
   `refactorings_without_adjoint`, `claimed_universal_property`,
   `declared_evolutions` y `yoneda_observer_diff`).
 
 ## 6. Puentes y testigos explícitos (sin supresiones silenciosas) {#6-suppressions-and-exceptions}
 
 ATS-V carece de bandera global de supresión y de puerta trasera
-`#[allow(...)]`; los defectos arquitectónicos permanecen siempre observables
+`@allow(...)`; los defectos arquitectónicos permanecen siempre observables
 en la salida del compilador y de la auditoría. Cuando un cruce o un patrón
 estructural es intencional, el autor declara el puente o testigo tipado
 correspondiente en lugar de silenciar el diagnóstico:
@@ -301,7 +306,8 @@ El catálogo es solo de adición:
 ## 8. La puerta de auditoría {#8-the-audit-gate}
 
 `verum audit --arch-discharges` despacha los intrínsecos de descarga del
-núcleo de ATS-V, enumera `AntiPatternCode::full_list()` y escribe
+núcleo de ATS-V, enumera
+`verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`, y escribe
 `target/audit-reports/arch-discharges.json`:
 
 ```json
@@ -324,7 +330,7 @@ núcleo de ATS-V, enumera `AntiPatternCode::full_list()` y escribe
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -479,9 +485,11 @@ con ambos controles:
 - el contraejemplo infractor debe informarse con el código de ese patrón, de
   modo que una comprobación eliminada, desconectada o vacua falla
   (`CheckerSilent`);
-- la línea base limpia (`Shape::default_for_unannotated()` con un
-  `DiagnosticContext` vacío) debe permanecer en silencio, de modo que una
-  comprobación indiscriminada falla (`CheckerIndiscriminate`).
+- la línea base limpia
+  (`verum_kernel::arch::Shape::default_for_unannotated()` con un
+  `verum_kernel::arch_anti_pattern::DiagnosticContext` vacío) debe permanecer
+  en silencio, de modo que una comprobación indiscriminada falla
+  (`CheckerIndiscriminate`).
 
 Los 46 patrones son, por tanto, sondas de diagnóstico falsables por separado.
 El veredicto distingue las comprobaciones de diagnóstico *calculadas* de la

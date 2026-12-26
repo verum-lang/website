@@ -4,7 +4,7 @@ title: Типы-уточнения
 description: "Документация Verum: Типы-уточнения."
 locale: "ru"
 canonicalId: "language/refinement-types"
-canonicalSha256: "4ce93c7b70ae1474"
+canonicalSha256: "581995b2836653a9"
 slug: "/ru/docs/language/refinement-types"
 ---
 
@@ -43,6 +43,7 @@ type User is {
 - **Логические связки**: `&&`, `||`, `!`.
 - **Арифметика**: `+`, `-`, `*`, `/`, `%` (нелинейные выражения маршрутизируются на бэкенд с более сильным нелинейным ядром).
 - **Побитовые операции**: `&`, `|`, `^`, `<<`, `>>`.
+
 :::info{title="Как именуется значение и что происходит при опечатке"}
 Форма предиката определяет, какие имена связывают проверяемое значение:
 
@@ -225,17 +226,21 @@ type Octet        is Int   { 0 <= self && self <= 255 };
 ### Коллекции с уточнённой длиной {#length-refined-collections}
 
 ```verum
-type NonEmpty<T>          is List<T> { self.len() > 0 };
-type AtLeast<T, const N: Int>  is List<T> { self.len() >= N };
-type ExactLen<T, const N: Int> is List<T> { self.len() == N };
+type NonEmpty<T>              is List<T> { self.len() > 0 };
+type AtLeast<T, N: meta Int>  is List<T> { self.len() >= N };
+type ExactLen<T, N: meta Int> is List<T> { self.len() == N };
 ```
 
 ### Отсортированность / структура {#sortedness-structure}
 
 ```verum
-type Sorted<T: Ord>       is List<T> { self.is_sorted() };
-type Unique<T: Eq + Hash> is List<T> { self.is_unique() };
-type Palindrome           is Text   { self == self.reversed() };
+type Sorted<T: Ord> is List<T> { self.is_sorted() };
+type Unique<T: Eq>  is List<T> {
+    forall i in 0..self.len().
+        forall j in (i + 1)..self.len().
+            self[i] != self[j]
+};
+type Palindrome     is Text    { self == self.reverse() };
 ```
 
 ### Формат текста {#textual-shape}
@@ -426,11 +431,11 @@ public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
     forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
 }
 
-type Sorted<T: Ord> is List<T> { is_sorted(self) };
+type Sorted<T: Ord> is List<T> { is_sorted(&self) };
 
 @verify(formal)
 fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
-    where ensures is_sorted(result)
+    where ensures is_sorted(&result)
 {
     let mut out = xs.clone();
     let pos = out.partition_point(|y| *y < x);
@@ -445,7 +450,7 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 ## Связь с доверенным ядром {#relation-to-the-trusted-kernel}
 
 Типы-уточнения поступают в ядро доказательств как конструктор
-`Refine { base, binder, predicate }` в `verum_kernel.CoreTerm`. Правило ядра таково:
+`Refine { base, binder, predicate }` в `verum_kernel::CoreTerm`. Правило ядра таково:
 
 > `base` населяет некоторую вселенную `Universe(u)`; `predicate` хорошо типизирован
 > в расширенном контексте ctx ∪ `binder : base`; уточнение также принадлежит

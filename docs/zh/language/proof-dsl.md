@@ -4,7 +4,7 @@ title: 证明 DSL
 description: "Verum 中的定理、引理、策略与演算式证明。"
 locale: "zh"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9a6fe738ec2768d2"
+canonicalSha256: "9622a75fcf4a809a"
 slug: "/zh/docs/language/proof-dsl"
 ---
 
@@ -204,17 +204,13 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` 并非编译器已知的元函数"}
+:::warning{title="`@llm_oracle` 不是已注册的编译器元函数"}
 
-该名称在编译器中并未声明，因此上述调用会触发
+在类型推断之前，表达式位置上的每一个 `@name(...)` 都会依据单一的 `verum_ast::meta_fn::REGISTRY` 权威表进行检查。由于 `@llm_oracle` 既不是已注册的编译器元函数，也不是作用域内的 `meta` 声明，在受检代码中调用它将直接被拒绝并报错
 
-    warning<E0410>: unknown meta-function `@llm_oracle`
+    error<E0410>: unknown meta-function `@llm_oracle`
 
-且该表达式的类型为 `Unit`——无法与 `Giry<Prop>` 合一，因此
-该示例会在类型检查阶段停止。标准库在 `core/math/tactics.vr` 中
-也调用了它，但处于默认关闭的 `@cfg(feature = "llm_oracle")`
-开关之后。请将该代码块视为神谕策略（oracle tactic）的预期形态，
-而非可直接运行的策略。
+而不会被定型为 `Unit` 或降级为 `nil`（调用未展开的局部 `meta` 声明同样会被拒绝并报错 `error<E0441>`）。在 `tactic` 函数体内部，如上所述类型检查不会进入函数体，因此此处仅适用解析器的 `E0410` 警告。标准库在 `core/math/tactics.vr` 中也引用了 `@llm_oracle`，但处于默认关闭的 `@cfg(feature = "llm_oracle")` 门控之后。请将上方的代码块视为神谕策略（oracle tactic）的预期形态，而非可运行代码。
 :::
 
 完整语法、参数种类表与组合子参考见
@@ -271,9 +267,11 @@ induction）与良基归纳（well-founded induction）保留各自的独立
 使用此形式。
 
 ```verum
-theorem refl<T>(x: T) -> Path<T>(x, x)
+mount core.math.hott.{HottPath, refl};
+
+theorem eq_refl<T>(x: T) -> HottPath<T>(x, x)
 {
-    proof = path_refl(x)
+    proof = refl(x)
 }
 ```
 

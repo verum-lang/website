@@ -4,7 +4,7 @@ title: Переход с Go
 description: Для Go-разработчиков — сопоставление идиом с Verum.
 locale: "ru"
 canonicalId: "migrating/from-go"
-canonicalSha256: "7d5209bdcfe3c414"
+canonicalSha256: "bdf2e14196256f6b"
 slug: "/ru/docs/migrating/from-go"
 ---
 
@@ -27,7 +27,7 @@ Verum идёт дальше по оси системы типов (обобще�
 | `chan T` (буферизованный) | `let (tx, rx) = bounded<T>(N)` |
 | `chan T` (небуферизованный) | ближайший аналог — `bounded<T>(1)` (ёмкость должна быть положительной) |
 | `go f()` | `spawn f()` |
-| `select { case ... }` | `select { arm.await => ... }` (ключевое выражение) |
+| `select { case ... }` | `select { v = arm.await => ... }` (ключевое выражение) |
 | `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
 | `sync.WaitGroup` | `WaitGroup` |
 | `sync.Once` | `Once`, `OnceLock<T>` |
@@ -37,7 +37,7 @@ Verum идёт дальше по оси системы типов (обобще�
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | оператор `?` |
 | `errors.Is` / `errors.As` | сопоставление с образцом по суммам типов ошибок |
-| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Printf("x=%d", x)` | `print(f"x={x}")` |
 | `fmt.Sprintf(...)` | литерал форматирования `f"..."` |
 | `import "foo/bar"` | `mount foo.bar` |
 | `package foo` | путь модуля определяется структурой каталогов |
@@ -280,8 +280,8 @@ match result {
 type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
 
 match user.manager {
-    Maybe.Some(m) => print(&f"manager: {m.name}"),
-    Maybe.None    => print(&"top-level"),
+    Maybe.Some(m) => print(f"manager: {m.name}"),
+    Maybe.None    => print("top-level"),
 }
 ```
 
@@ -291,12 +291,13 @@ match user.manager {
 
 ## Производительность {#performance}
 
-- **Ссылки CBGR (ссылки с поколениями и возможностями; 1.2–1.7 нс на проверку)** обходятся примерно
-  во столько же, сколько проверка границ массива в Go — намного дешевле, чем инкремент счётчика ссылок.
+- **Ссылки CBGR (< 15 нс проектный бюджет, обычно считанные единицы
+  наносекунд на проверку)** обходятся примерно во столько же, сколько проверка
+  границ массива в Go — намного дешевле, чем инкремент счётчика ссылок.
   Анализ ускользания полностью устраняет проверку для ссылок,
   которые можно повысить до `&checked T`.
-- **Нативные бинарные файлы через LLVM** с агрессивной оптимизацией — ожидайте
-  скорость на уровне 0.9–1.0× от C.
+- **Нативные бинарные файлы через LLVM** с агрессивной оптимизацией — нацелено
+  на паритет с нативным C.
 - **Без GC.** Управление памятью через RAII + CBGR. Никаких пауз сборщика мусора.
 - **`Mutex<T>` опирается на ОС (futex)**: `core.sync.mutex.Mutex<T>`
   блокирует поток ОС при конкуренции, с малыми накладными расходами без
@@ -319,7 +320,7 @@ match user.manager {
 | `pprof` | `verum profile` (замер фаз компилятора и статическая модель стоимости CBGR) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (встроен) |
-| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `go test -coverprofile=cover.out` | `verum test --coverage` (инструментирует счётчики функций; экспорт файла пока не реализован) |
 | `delve` (отладчик) | `verum dap` (сервер DAP) |
 
 ---

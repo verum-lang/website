@@ -4,7 +4,7 @@ title: Copatrones y coinducción
 description: Estructuras de datos infinitas mediante observaciones — `cofix`, cuerpos de copatrones y productividad.
 locale: "es"
 canonicalId: "language/copatterns"
-canonicalSha256: "a1a42f906734e5e2"
+canonicalSha256: "d0a0de884fc0b22e"
 slug: "/es/docs/language/copatterns"
 ---
 
@@ -64,6 +64,9 @@ fn_keyword      = 'fn' , [ '*' ] ;
 function_modifiers = [ 'pure' ] , [ meta_modifier ] , [ 'async' ]
                    , [ 'cofix' ] , [ 'unsafe' ] | epsilon ;
 
+coinductive_def = ( 'coinductive' | 'codata' ) ,
+                  ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
+
 copattern_body  = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , '}' ;
 copattern_arm   = '.' , identifier , '=>' , expression ;
 ```
@@ -108,9 +111,10 @@ tanto para definiciones productivas como improductivas antes de que se ejecute
 la comprobación de productividad.
 :::
 
-## Protocolos coinductivos {#coinductive-protocols}
+## Protocolos y tipos coinductivos {#coinductive-protocols}
 
-El protocolo al que responde una función `cofix` es un protocolo ordinario:
+El protocolo al que responde una función `cofix` puede declararse como un
+protocolo ordinario:
 
 ```verum
 type Stream<T> is protocol {
@@ -125,8 +129,25 @@ type Conway is protocol {
 };
 ```
 
-Cualquier protocolo cuyos métodos devuelvan el mismo protocolo (u otro tipo
-coinductivo) es admisible como objetivo de `cofix`.
+La gramática también ofrece definiciones dedicadas de tipo `coinductive` y
+`codata` (`coinductive_def`) para declarar tipos directamente mediante sus
+observaciones (ya sea como destructores de método o como campos de registro):
+
+```verum
+type Stream<A> is coinductive {
+    fn head(&self) -> A;
+    fn tail(&self) -> Stream<A>;
+};
+
+// Forma de registro (`codata` es un identificador contextual):
+type StreamRecord<A> is codata {
+    head: A,
+    tail: StreamRecord<A>,
+};
+```
+
+Cualquier protocolo o tipo coinductivo cuyas observaciones devuelvan el mismo
+tipo (u otro tipo coinductivo) es admisible como objetivo de `cofix`.
 
 ## Ejemplo resuelto: números de Hamming {#worked-example-hamming-numbers}
 
@@ -177,8 +198,13 @@ cofix fn zip<A, B>(a: Stream<A>, b: Stream<B>) -> Stream<(A, B)> {
 }
 
 fn take<T>(s: Stream<T>, n: Int) -> List<T> {
-    if n == 0 { List.new() }
-    else      { List.prepend(s.head(), take(s.tail(), n - 1)) }
+    if n <= 0 {
+        List.new()
+    } else {
+        let mut rest = take(s.tail(), n - 1);
+        rest.insert(0, s.head());
+        rest
+    }
 }
 ```
 
@@ -205,7 +231,7 @@ igualdades de camino y la táctica `cubical`.
 
 ```verum
 async cofix fn readings() -> AsyncStream<Reading>
-    using [SensorBus]
+    using [bus: SensorBus]
 {
     .head => bus.read().await,
     .tail => readings(),

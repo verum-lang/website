@@ -5,7 +5,7 @@ description: "Универсальная рамка корректности, к
 slug: "/ru/docs/architecture-types/cve"
 locale: "ru"
 canonicalId: "architecture-types/cve/overview"
-canonicalSha256: "17b08082fb368598"
+canonicalSha256: "f0e7b5a4d877ad8f"
 ---
 
 # CVE — Конструктивность / Верифицируемость / Исполняемость {#cve-constructive-verifiable-executable}
@@ -316,7 +316,7 @@ CVE работает в определённом когнитивном режи
 | **`TraditionTransmitting`** | Идентичность артефакта заключена в многопоколенном воспроизведении. | CVE схватывает артикулируемые инварианты линии передачи. |
 
 Перечисление `CognitiveSubstrate` на стороне Verum
-(`core/architecture/types.vr::CognitiveSubstrate`) предоставляет все
+(`core.architecture.types.CognitiveSubstrate`) предоставляет все
 четыре варианта. В когах со строгим режимом `[T]` пропуск явной
 декларации субстрата вызывает
 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038):
@@ -407,7 +407,7 @@ CHL — эпоним, но **не** единственно допустимое 
 якорения в области) и **заякоренный формальный CVE** (после него).
 Ког со статусом `[T]` Theorem под не-CHL-основанием (`CustomFoundation`)
 без объявленного `FormalAnchoring`
-(`core/architecture/types.vr::FormalAnchoring`) вызывает
+(`core.architecture.types.FormalAnchoring`) вызывает
 [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
 (`Error` в строгом режиме, `Warning` в остальных случаях; предикат
 `check_anchoring_overextension` в

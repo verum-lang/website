@@ -1,10 +1,10 @@
 ---
-sidebar_position: 5
+sidebar_position: 7
 title: Режим скриптов
 description: Однофайловые скрипты Verum без шаблонного кода с inline-выполнением, прелюдией по требованию, кодами завершения, гранулярными правами и запуском в интерпретаторе или нативном AOT.
 locale: "ru"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "d6689888bea60206"
+canonicalSha256: "6018053a3d247233"
 slug: "/ru/docs/getting-started/script-mode"
 ---
 
@@ -43,7 +43,7 @@ Verum различает две **роли**, в которых может вы�
 | **Интерпретатор** | Скрипт | `verum file.vr [args…]` *или* `./file.vr` | `#!` в нулевом байте |
 | **Интерпретатор** | Скрипт | `verum run [--interp] file.vr [-- args…]` | `#!` или `// /// script` |
 | **AOT** | Скрипт | `verum run --aot file.vr [-- args…]` | `#!` или `// /// script` |
-| **Автономный бинарник** | Скрипт | `verum build file.vr [-o bin]` | `#!` или `// /// script` |
+| **Автономный бинарник** | Скрипт | `verum build file.vr` | `#!` или `// /// script` |
 | **Inline / Stdin** | Скрипт | `verum -e '<code_or_expr>'` / `verum -` | Неявный режим скрипта |
 | **Наблюдение** | Скрипт | `verum watch file.vr [--aot] [--clear] [-- args…]` | Перезапуск при сохранении |
 
@@ -77,8 +77,12 @@ chmod +x hello.vr
 ./hello.vr                  # запуск через OS shebang
 verum hello.vr              # прямой вызов (Tier 0, кеш VBC)
 verum run --aot hello.vr    # нативный запуск (Tier 1, кеш AOT через execve)
-verum build hello.vr -o hi  # автономный нативный бинарный файл
+verum build hello.vr        # автономный нативный бинарный файл
 ```
+
+(`-o <FILE>` в `verum build` зарезервирован для конечного вывода при
+`--emit-obj` или `--emit-asm`; сборка автономного нативного исполняемого файла
+записывает результат по стандартному пути вывода, который печатает `verum build`.)
 
 Скомпилированный байткод кешируется в `~/.verum/script-cache/` (сжатие LZ4 и
 автоматическое LRU-вытеснение), а нативные бинарники — в

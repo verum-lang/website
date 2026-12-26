@@ -4,7 +4,7 @@ title: 从 TypeScript 迁移
 description: 面向 Web 开发者 —— TS 概念到 Verum 的高层映射指南。
 locale: "zh"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "6d9967f93a8ba0c4"
+canonicalSha256: "99c936b764263b0f"
 slug: "/zh/docs/migrating/from-typescript"
 ---
 
@@ -20,7 +20,7 @@ Verum 与 TypeScript 一样崇尚借助静态类型来保障工程质量，但�
 | `type Foo = { x: number }` | `type Foo is { x: Int };`（相同语法形式） |
 | `type Status = "ok" \| "error"` | `type Status is Ok \| Error;` —— 原生和类型 |
 | `class Foo { constructor(x) {} greet() {} }` | `type Foo is { x: Int }; implement Foo { fn new(x: Int) -> Foo; fn greet(&self); }` |
-| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); }` |
+| `interface Greeter { greet(): void }` | `type Greeter is protocol { fn greet(&self); };` |
 | `class Impl implements Greeter` | `implement Greeter for Impl` |
 | `array.map(f)`, `array.filter(p)` | `xs.iter().map(f).collect()`, `xs.iter().filter(p).collect()` |
 | `async function / await` | `async fn` / `.await`（相同） |
@@ -36,15 +36,15 @@ Verum 与 TypeScript 一样崇尚借助静态类型来保障工程质量，但�
 | `any` | `unknown` —— 顶层类型，必须收窄后才能使用 |
 | `unknown` | `unknown`（相同意图） |
 | `never` | `!` —— never 类型 |
-| `keyof T`, `T[K]` | 通过 `@type_fields(T)` 实现类型级反射 |
+| `keyof T`, `T[K]` | 在 `meta fn` 中通过 `core.meta.contexts.TypeInfo` 实现编译期反射 |
 | `as const` | 在绑定位置使用 `const NAME: T = ...;` |
 | `readonly` | `&T` —— 引用默认不可变；可变引用使用 `&mut T` |
 | `throw new Error("msg")` | `throw Error.new("msg")`（在声明了 `throws` 的函数内） |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo`（或 `mount bar.{foo, baz}`） |
 | `export default` | `public fn / type / const` |
-| `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
-| `JSON.stringify(v)` | `json::to_string(&v)` |
+| `JSON.parse(s)` | `json.parse(&s) -> Result<JsonValue, JsonError>`（或使用带所有权 `Text` 的 `parse_json(s) -> Result<Data, DataError>`） |
+| `JSON.stringify(v)` | `json.stringify(&v)`（或 `json.stringify_pretty(&v)` / `data.to_json()`） |
 | 模板字面量 `` `hi ${x}` `` | `f"hi {x}"`（格式化字面量） |
 
 ---
@@ -140,11 +140,11 @@ implement Counter {
 ```verum
 type Serializable is protocol {
     fn serialize(&self) -> Text;
-}
+};
 
 implement Serializable for User {
     fn serialize(&self) -> Text {
-        f"""{"id": {self.id}, "name": "{self.name}"}"""
+        f"""{{"id": {self.id}, "name": "{self.name}"}}"""
     }
 }
 ```
@@ -160,7 +160,7 @@ implement Serializable for User {
 - `<T extends Serializable & Clone>` → `<T: Serializable + Clone>`。
 - **否定约束**：`<T: Send + !Sync>` —— TS 中没有等价特性。
 - **高阶类型**：`<F<_>: Functor>` —— TS 只能借助条件类型勉强模拟；Verum 原生支持。
-- `keyof`、`typeof`、映射类型 → 在编译期通过元函数使用 `@type_fields`、`@type_name` 等。
+- `keyof`、`typeof`、映射类型 → 在 `meta fn` 内部通过 `core.meta.contexts.TypeInfo`（`TypeInfo.fields_of<T>()`、`TypeInfo.name_of<T>()` 等）使用编译期反射。（表达式位置的 `@type_fields` 和 `@type_name` 简写形式目前尚未实现，会在编译期被拒绝。）
 
 ---
 
@@ -171,7 +171,7 @@ implement Serializable for User {
 - `async function` → `async fn`。
 - `await` → `.await`（后缀形式）。
 - `Promise<T>` → `Future<Output = T>`。
-- `Promise.all([p1, p2])` → `join_all(&[p1, p2]).await` 或 `join(p1, p2).await`（返回元组）。
+- `Promise.all([p1, p2])` → `join_all([p1, p2]).await` 或 `join(p1, p2).await`（返回元组）。
 - `Promise.race([p1, p2])` → `race(p1, p2).await`。
 
 **新特性**：通过 `nursery { ... }` 实现结构化并发 —— 不会再出现“unhandled rejection”警告，因为 `nursery` 作用域保证每个子任务都会被等待完成或取消。
@@ -191,13 +191,13 @@ export const bar = 42;
 Verum：
 
 ```verum
-mount .self.util.{foo, bar};
+mount self.util.{foo, bar};
 
 public type Foo is { ... };
 public const BAR: Int = 42;
 ```
 
-不支持默认导出 —— 仅支持具名导出。`.self` 表示当前 cog；`.super` 表示父模块；`.crate` 表示 cog 根模块。
+不支持默认导出 —— 仅支持具名导出。`self` 表示当前模块；`super` 表示父模块；`cog` 表示当前 cog 根模块。
 
 ---
 
@@ -217,8 +217,8 @@ try {
 
 ```verum
 // Verum：Result + `?`
-fn load(input: &Text) -> Result<Output, Error> {
-    let x = parse_json(input)?;
+fn load(input: &Text) -> Result<Output, JsonError> {
+    let x = json.parse(input)?;
     process(x)
 }
 
@@ -241,12 +241,12 @@ fn load_or_default(input: &Text) -> Output {
 | `tsc` / `tsc --noEmit` | `verum build` / `verum check` |
 | `jest` / `vitest` | `verum test`（libtest 风格的标志集） |
 | `fast-check` | `@property`（内置 —— 精化类型直接驱动生成器） |
-| `jest --coverage` | `verum test --coverage`（LLVM 基于源码的覆盖率） |
+| `jest --coverage` | `verum test --coverage`（对函数计数器进行插桩；磁盘导出尚未实现） |
 | `jest-junit` | `verum test --format junit`（内置） |
 | `eslint` | `verum lint` |
 | `prettier` | `verum fmt` |
-| `tsconfig.json` | `verum.toml` |
-| `package.json` | `verum.toml`（同一文件） |
+| `tsconfig.json` | `Verum.toml`（也接受 `verum.toml`） |
+| `package.json` | `Verum.toml`（同一文件） |
 
 ---
 
@@ -293,7 +293,7 @@ fn add_table(a: Int, b: Int, expected: Int) {
 - **`describe` 块** → 拆分为独立的 `tests/*.vr` 文件。
 - **`expect(...).toBe(...)`** → `assert_eq(left, right)`。
 - **`expect(...).toBeCloseTo(x, digits)`** → `assert_approx_eq(a, b, tol)`。
-- **`expect(fn).toThrow()`** → 使用 `catch_unwind(|| fn())` 并断言返回的 `Result` 为 `Err`。（`assert_panics` 看上去更像直接对应，但目前尚未生效 —— 请参阅测试指南。）
+- **`expect(fn).toThrow()`** → 使用 `catch_unwind(|| f())` 并断言返回的 `Result` 为 `Result.Err`。（`assert_panics` 看上去更像直接对应，但目前尚未生效 —— 请参阅测试指南。）
 - **`test.each(...)`** → `@test_case(...)`（每行一个属性）。
 - **`fc.assert(fc.property(...))`** → 在带类型的函数上使用 `@property`。
 - **`it.skip` / `xit`** → `@ignore(reason = "…")`。
@@ -310,7 +310,7 @@ CI 输出：`verum test --format junit > results.xml` 可直接替代 `jest-juni
 
 1. **“为什么非要编译不可？”** —— Verum 编译为原生二进制文件，以获得可预测的性能并支撑强静态保证。
 2. **“`any` 去哪了？”** —— `unknown` 是顶层类型；值必须先通过 `match` 或 `is` 收窄后才能使用。故意不提供 `any` —— 它会破坏整个类型系统。
-3. **“结构化类型去哪了？”** —— Verum 出于安全性采用名义类型（nominal typing）。两个结构完全相同的记录仍是不同的类型。如需显式转换，请使用 `@derive(From, Into)`。
+3. **“结构化类型去哪了？”** —— Verum 出于安全性采用名义类型（nominal typing）。两个结构完全相同的记录仍是不同的类型。如需显式转换，请编写显式的 `implement From<A> for B { fn from(value: A) -> B { ... } }` 代码块（同时还会通过标准 blanket 实现自动提供 `Into<B>`）。
 4. **“字符串上的方法链怎么写？”** —— `s.trim().to_uppercase().replace(&"A", &"B")`。写法一致，只是在 TS 中接收普通字符串的位置，Verum 中的部分方法接收 `&Text`。
 5. **“为什么是 `List<T>` 而不是 `T[]`？”** —— `[T; N]` 是定长数组；`List<T>` 是动态列表。“数组 vs. 元组”这一对概念的区分在 Verum 中比在 TS 中更加严格。
 

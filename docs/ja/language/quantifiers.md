@@ -4,7 +4,7 @@ title: 量化子
 description: "forall と exists — 全称量化式および存在量化式。"
 locale: "ja"
 canonicalId: "language/quantifiers"
-canonicalSha256: "283790564a006eb0"
+canonicalSha256: "7e7194128ff50d6a"
 slug: "/ja/docs/language/quantifiers"
 ---
 
@@ -149,7 +149,7 @@ SMT を用いた仕様チェックで使用します。
 fn all_positive(xs: &List<Int>) -> Bool
     where ensures result == (forall x in xs. x > 0)
 {
-    xs.iter().all(|x| x > 0)
+    xs.iter().all(|x| **x > 0)
 }
 ```
 
@@ -199,7 +199,7 @@ SMT ルータが証明を諦める場合は、`@verify(thorough)`（並列ポー
 
 経験則をいくつか挙げます。
 
-1. **有界な定義域を優先する。** `forall i in 0..n. ...` は、ほぼ常に `forall i: Int. 0 <= i < n => ...` よりも容易に解けます。
+1. **有界な定義域を優先する。** `forall i in 0..n. ...` は、ほぼ常に `forall i: Int. (0 <= i && i < n) => ...` よりも容易に解けます。
 2. **ネストした量化子を展開・並べ替える。** 選択が `i` に依存しない場合、`forall i. exists j. P` よりも `exists j. forall i. P` の方が扱いやすくなります。数学的に許容されるなら順序を入れ替えてください。
 3. **篩型を使って量化子を省略する。** `List<Int> { forall x in self. x > 0 }` のような型を使うと量化子を型境界に押し出すことができ、すべての呼び出し側で事前条件を省けます。
 4. **事後条件での `exists` を避ける。** `exists` を含む `ensures` は**スコーレム化（skolemisation）**を必要とし、ソルバは証人（witness）を生成しなければなりません。可能な場合は明示的な証人を提供してください。

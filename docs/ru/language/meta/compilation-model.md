@@ -4,7 +4,7 @@ title: Модель компиляции
 description: "Как компилятор Verum планирует метапрограммирование: многопроходная архитектура, песочница метапрограммирования, гарантии детерминизма и ограничения ресурсов."
 locale: "ru"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/ru/docs/language/meta/compilation-model"
 ---
 
@@ -44,18 +44,33 @@ Verum избегает этого конфликта с помощью **мно�
 
 ### Проход 2 — Раскрытие макросов {#pass-2-expand-macros}
 
-Используя реестры Прохода 1, фаза раскрытия макросов раскрывает конструкции
-времени компиляции:
+Используя реестры Прохода 1, `MacroExpansionPhase`
+(`crates/verum_compiler/src/phases/macro_expansion.rs`, подключённая к
+`verum_compiler::api::compile_with_config`) раскрывает конструкции времени
+компиляции:
 
 1. Встроенные реализации `@derive` в исходном коде (`Clone`, `PartialEq`, `Eq`,
    `Hash`, `TypedRow`, `MysqlTypedRow`, а также проектные `Ord` и `Default`)
    генерируют обычные блоки `implement`.
-2. Тегированные литералы разбираются и валидируются через `LiteralRegistry`.
+2. Тегированные литералы (`LiteralKind::Tagged`) разбираются и валидируются
+   через `LiteralRegistry`.
 3. `MetaLinter` анализирует метафункции на наличие небезопасных паттернов
    (`@safe`/`@unsafe`).
 4. Подстановки в `quote` раскрываются под управлением системы гигиены, после
    чего выполняется проверка гигиены после подстановки для отлова случайного
    захвата имён.
+
+:::note{title="Конвейер CLI по умолчанию и `MacroExpansionPhase`"}
+
+Конвейер CLI `CompilationPipeline` по умолчанию (`verum check`, `verum run`,
+`verum build`) не вызывает `LiteralRegistry::parse_literal` для тегированных
+литералов: `verum_fast_parser` проверяет базовую структуру для `json#` и
+`sh#`, `verum_types` назначает номинальные типы тегов, а `verum_vbc` понижает
+`sh#` напрямую в `ShellCommand.new(...)`. Точную границу конвейеров см. в
+разделах **[Тегированные литералы](/ru/docs/language/tagged-literals)** и
+**[Обработчики литералов](./literal-handlers)**.
+
+:::
 
 ### Проход 3 — Семантический анализ {#pass-3-semantic-analysis}
 

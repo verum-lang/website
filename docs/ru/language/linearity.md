@@ -4,7 +4,7 @@ title: Линейные и аффинные типы
 description: Ресурсы, потребляемые ровно один раз или не более одного раза на уровне типов, с проверкой на этапе компиляции и нулевыми накладными расходами во время выполнения.
 locale: "ru"
 canonicalId: "language/linearity"
-canonicalSha256: "822315a04c2d99d1"
+canonicalSha256: "e9465ba4cb3c9217"
 slug: "/ru/docs/language/linearity"
 ---
 
@@ -115,9 +115,7 @@ type_def        = visibility , 'type' , [ linearity_qualifier ] , identifier , [
                 , 'is' , type_definition_body ;
 ```
 
-Оба слова `linear` и `affine` являются **контекстными** ключевыми словами — тремя
-зарезервированными словами Verum остаются `let`, `fn`, `is`. Вы по-прежнему можете
-назвать переменную `linear`, если действительно этого хотите.
+Хотя Verum выделяет в качестве базовых ключевых слов только `let`, `fn` и `is`, оба слова `linear` и `affine` зарезервированы токенизатором лексера и отклоняются в позиции связывания переменных (`E071`).
 
 ### Примеры синтаксиса {#worked-syntax}
 
@@ -308,9 +306,9 @@ fn use_once<T>(f: fn(Linear) -> T) -> T { f(make()) }
 
 ## Линейность и асинхронность {#linearity-and-async}
 
-`async fn`, принимающая линейный параметр, полностью корректна — параметр
-потребляется не более одного раза на `Future`. Однако **ожидание (await) линейного future
-более одного раза** является ошибкой типов:
+`async fn`, принимающая линейный параметр, потребляет его один раз при вызове.
+Порождение задачи (`spawn`), захватывающей линейные данные, создаёт дескриптор задачи,
+который нельзя ожидать (`await`) или дублировать более одного раза:
 
 ```verum
 type linear AuthToken is { bytes: List<Byte> };
@@ -319,14 +317,15 @@ async fn fetch(tok: AuthToken) -> Response using [Net] {
     http_get_with(tok).await
 }
 
-fn bad(t: AuthToken) {
-    let fut = fetch(t);
-    let r1 = fut.await;
-    // let r2 = fut.await; // ОШИБКА: fut линеен, уже ожидался
+async fn bad(t: AuthToken) using [Net] {
+    let task = spawn fetch(t);
+    let r1 = task.await;
+    // let r2 = task.await; // ОШИБКА: task захватывает линейные данные и уже ожидался
 }
 ```
 
-`Future<T>` сам является линейным, если его задача захватывает линейные данные.
+Задача или `Future<T>`, захватывающие линейные данные, наследуют линейность и
+должны быть потреблены ровно один раз.
 
 ## Паттерны: канонические линейные API {#patterns-canonical-linear-apis}
 
@@ -360,10 +359,11 @@ implement Open {
 ### Строитель (builder) с полнотой на этапе компиляции {#builder-with-compile-time-completeness}
 
 ```verum
-type linear BuilderWithHost<S>    is { url: Text, host: Text };
-type linear BuilderWithAuth<S>    is { url: Text, host: Text, auth: Auth };
+type linear BuilderEmpty    is { url: Text };
+type linear BuilderWithHost is { url: Text, host: Text };
+type linear BuilderWithAuth is { url: Text, host: Text, auth: Auth };
 
-fn start() -> BuilderEmpty { ... }
+fn start(url: Text) -> BuilderEmpty { BuilderEmpty { url } }
 
 implement BuilderEmpty {
     fn host(self, h: Text) -> BuilderWithHost { ... }
@@ -388,10 +388,10 @@ type linear Receiver<T> is { ... };
 
 fn oneshot<T>() -> (Sender<T>, Receiver<T>) { ... }
 
-implement Sender<T> {
+implement<T> Sender<T> {
     fn send(self, value: T) { ... }  // потребляет Sender, нельзя отправить дважды
 }
-implement Receiver<T> {
+implement<T> Receiver<T> {
     async fn recv(self) -> T { ... }
 }
 ```
@@ -401,7 +401,7 @@ implement Receiver<T> {
 ```verum
 type linear Nonce is { bytes: [Byte; 12] };
 
-fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> [Byte] {
+fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> List<Byte> {
     // n потреблён; повторное использование невозможно
     ...
 }
@@ -430,8 +430,8 @@ type linear Buffer is { data: Heap<[Byte]>, len: Int }
 Линейное значение, проходящее через границу контекста, остаётся линейным:
 
 ```verum
-fn run<C>(action: fn(Tx) -> Result using C) -> Result
-    using [Database]
+fn run<T, E, using C>(action: fn(Tx) -> Result<T, E> using C) -> Result<T, E>
+    using [Database, C]
 {
     let tx = db_begin();
     action(tx)  // tx потребляется в action, либо action завершается ошибкой

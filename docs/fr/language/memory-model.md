@@ -4,7 +4,7 @@ title: Modèle mémoire
 description: "Modèle mémoire de Verum — copie par valeur par défaut, possession affine et linéaire optionnelle, références CBGR à trois niveaux, sémantique de copie de valeur et architecture de l’allocateur."
 locale: "fr"
 canonicalId: "language/memory-model"
-canonicalSha256: "c548c9c0c8b4aebd"
+canonicalSha256: "964dda46a5e55d23"
 slug: "/fr/docs/language/memory-model"
 ---
 
@@ -377,15 +377,16 @@ Heap (thread-local)  →  Segment (32 MiB)  →  Page (64 KiB / 512 KiB)
   locale au thread (`free`), locale différée (`local_free`) et
   inter-threads (`xthread_free`, atomique).
 
-### 73 classes de taille (espacement de 12,5 %) {#73-size-classes-12-5-spacing}
+### 73 classes de taille (4 sous-paliers par octave) {#73-size-classes-12-5-spacing}
 
 | Plage            | Classes | Espacement |
 |------------------|---------|------------|
 | 8 – 64 B         | 8       | paliers exacts de 8 octets |
-| 80 – 1 024 B     | 16      | logarithmique, 12,5 % |
-| 1 280 B – 64 KiB | 32      | logarithmique |
-| 80 KiB – 4 MiB   | 16      | logarithmique |
-| > 5 MiB          | 1       | palier `huge` — segment dédié |
+| 80 – 1 024 B     | 16      | logarithmique, 4 paliers par octave |
+| 1 280 B – 64 KiB | 24      | logarithmique, 4 paliers par octave |
+| 80 KiB – 4 MiB   | 24      | logarithmique, 4 paliers par octave |
+| 5 MiB            | 1       | palier régulier supérieur (`5 242 880` B) |
+| > 5 MiB          | —       | palier `huge` — segment dédié |
 
 Classes d’allocation :
 
@@ -393,8 +394,8 @@ Classes d’allocation :
 |--------|-----------|----------------|
 | small  | ≤ 8 KiB   | 64 KiB |
 | medium | ≤ 64 KiB  | 512 KiB |
-| large  | ≤ 16 MiB  | dédiée |
-| huge   | > 16 MiB  | segment dédié |
+| large  | ≤ 5 MiB   | dédiée |
+| huge   | > 5 MiB   | segment dédié |
 
 ### Chemin rapide (~7 instructions) {#fast-path-7-instructions}
 

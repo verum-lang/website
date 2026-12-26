@@ -4,7 +4,7 @@ title: Lint 配置
 description: "Verum 文档：Lint 配置。"
 locale: "zh"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "6dc0d45c19e06867"
+canonicalSha256: "49127def75c18460"
 slug: "/zh/docs/reference/lint-configuration"
 ---
 
@@ -128,7 +128,7 @@ report-glob-imports      = true         # 未匹配任何内容的 `mount foo.*`
 [lint.rules.missing-error-context]
 required-fns        = ["?", "Result.context"]
 
-[lint.rules.public-api-must-have-doc]
+[lint.rules.public-must-have-doc]
 require-since-tag    = false
 require-example-block = false
 ```
@@ -181,10 +181,10 @@ strict_layering = true                 # 任何被禁止的导入均报错
 report_metrics  = true                 # 输出扇入（fan-in）/ 扇出（fan-out）提示
 
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
-ui      = { allow_imports = ["core", "std", "domain", "adapter", "ui"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
+ui      = { allow_imports = ["core", "domain", "adapter", "ui"] }
 
 [lint.architecture.bans]
 # 方向感知：“X 不能从 Y 导入”
@@ -258,13 +258,14 @@ allow_io_in_pure_modules = false
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
+measurements     = "target/cbgr-profile.json"
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
 "core.runtime.*" = { max_check_ns = 0 }    # 0 ⇒ 必须使用 &checked / &unsafe
 ```
 
-由 `cbgr-hotspot` 读取。当存在性能分析数据（`target/profile/last.json`）时，lint 会将实测开销与预算对比；否则回退到静态估算。
+由 `cbgr-budget-exceeded` 读取。当通过 `measurements` 配置了有效的性能分析文件时，lint 会将记录的 `deref_ns_p99` 值与预算进行对比；否则回退到每次解引用 15 ns 的静态估算值。
 
 ### `[lint.verification_policy]` {#lint-verificationpolicy}
 
@@ -308,7 +309,7 @@ emit_disabled_summary     = true
 error_on_unknown_rule     = true           # 拼写错误防护
 
 [lint.output]
-format     = "pretty"        # pretty | json | sarif | github-actions | tap
+format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
 colour     = "auto"
 file       = ""              # "" = stdout
 ```
@@ -404,26 +405,27 @@ error[deprecated-syntax]: Use 'Heap.new(x)' instead of 'Box::new(x)'
 
 ## 源码内属性 {#in-source-attributes}
 
-无需修改 `verum.toml`，即可针对单个条目进行覆盖：
+无需修改 `verum.toml`，即可针对单个条目进行覆盖。kebab-case 风格的规则名称必须作为字符串字面量加引号（不加引号时，`unused-import` 会被解析为减法 `unused - import`）：
 
 ```verum
-@allow(unused-import, reason = "needed by derive macro")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "needed by derive macro")
+mount core.base.protocols.*;
 
-@deny(todo-in-code)
-public fn ship_critical() { … }
+@deny("todo-in-code")
+public fn ship_critical() { /* ... */ }
 
-@warn(deprecated-syntax)
-fn experiment() { … }
+@warn("deprecated-syntax")
+fn experiment() { /* ... */ }
 ```
 
 当 `require_allow_reason = true`（`strict` 预设下的默认值）时，必须提供 `reason = "..."`。该原因会写入 `--format json` 的输出中，以便审阅者了解*为何*静默某条 lint。
 
 属性作用域：
 
-- 位于 `fn` 上 → 覆盖该函数体
-- 位于 `type` 上 → 覆盖该类型及其关联的所有 `implement` 块
-- 位于 `module` 声明上 → 覆盖该文件中的每一个条目
+- 位于 `fn` 上 → 覆盖该函数的源码跨度（span）
+- 位于 `type` 上 → 覆盖该类型声明的源码跨度
+- 位于 `theorem`、`lemma`、`corollary` 或 `axiom` 上 → 覆盖该声明的源码跨度
+- 位于模块（文件）级别 → 覆盖该文件中的每一行
 
 ## 规则弃用与迁移 {#rule-deprecations-migration}
 
@@ -573,29 +575,30 @@ kind = "unsafe_block"
 
 ## 优先级栈 {#precedence-stack}
 
-当 linter 为 `(rule, file, item)` 解析有效严重级别时，会按以下列表自上而下依次匹配——最高层级的匹配规则胜出：
+当 `verum lint` 为 `(rule, file, item)` 解析有效严重级别时，会按以下顺序应用规则——优先级高的在前：
 
-1. **CLI 标志** — `-D rule`、`-W rule`、`-A rule`、`-F rule`。
-2. **源码内属性** — 位于该条目或任意外层作用域上的 `@allow`、`@deny`、`@warn`。
-3. **当前激活的配置文件** — 通过 `--profile <name>` 选择。
-4. **按文件覆盖** — `[lint.per_file_overrides]`。
-5. **按规则严重级别** — `[lint.severity]`。
-6. **Allow / deny / warn / disable 列表** — 顶层 `[lint]`。
-7. **Extends 预设** — `recommended` / `strict` 等。
-8. **内置默认值** — 规则的固有级别。
+1. **源码内属性** — 位于该条目或外层文件上的 `@allow("rule")`、`@deny("rule")`、`@warn("rule")`（匹配到的最小行跨度胜出）。`@allow` 会在配置严重级别查找运行前直接丢弃匹配的诊断；`@deny` 和 `@warn` 会设置该条目的诊断级别，除非被文件或规则配置条目覆盖。
+2. **当前激活的配置文件** — 通过 `--profile <name>` 或 `$VERUM_LINT_PROFILE`（`[lint.profiles.<name>]`）选择，合并覆盖在基础配置之上。
+3. **按文件覆盖** — `[lint.per_file_overrides]`（匹配到的最长 glob 模式胜出）。
+4. **按规则严重级别** — `[lint.severity]`。
+5. **Allow / deny / warn / disable 列表** — 顶层 `[lint]`（`disabled`、`allowed`、`denied`、`warned`）。
+6. **Extends 预设或规则组** — `recommended` / `strict` / `minimal` / `relaxed` 或 `verum::<group>`。
+7. **内置默认值** — 规则的固有级别。
 
-空值或未设置的条目会向下穿透；显式的 `off` 会在对应层级终止级联匹配。
+空值或未设置的条目会向下穿透；显式的 `off`（或 `allow` / `disable`）会在对应层级抑制该规则。在按规则解析出严重级别之后，CLI 运行时选项随即生效：`--severity <level>` 将输出过滤为该阈值及以上的诊断，`--baseline` 静默基线中的已有问题，而 `--deny-warnings` / `--max-warnings <N>` 控制退出状态码。
 
 ## CLI 接口 {#cli-surface}
 
-除已有的 `--fix` 与 `--deny-warnings` 外：
+除 `--fix` 与 `--deny-warnings` 外：
 
 ```bash
 verum lint --profile ci                  # 当前激活的配置文件
 verum lint --explain unused-import       # 单条规则的文档与示例
 verum lint --list-rules                  # 所有已知规则与类别
+verum lint --list-groups                 # 所有 lint 规则组与成员规则
 verum lint --validate-config             # 仅校验配置，退出码 0 / 非 0
 verum lint --since origin/main           # 仅检查相对引用发生变更的文件
+verum lint --new-only-since origin/main  # 仅报告相对引用新引入的问题
 verum lint --severity error              # 报告该级别及以上的诊断
 verum lint --format human                # 带源码跨度下划线的人类可读输出
 verum lint --format sarif > x.sarif      # 机器可读格式
@@ -607,7 +610,7 @@ verum lint --watch                       # 监听变更，保存时重新 lint
 verum lint --threads 4                   # 工作线程数（0 = 顺序执行）
 ```
 
-来自 `verum build` 的 `-D`、`-W`、`-A`、`-F` 仍可作为单规则覆盖标志继续使用。
+`verum lint` **不接受** `-D`、`-W`、`-A` 或 `-F` 标志——这些标志属于 `verum build`，用于编译器构建期 lint（例如 `missing_intrinsic`、`missing_docs`、`missing_param_docs` 与 `doc_integrity`）。要调整单条 `verum lint` 规则，请使用 `[lint.severity]`、`[lint.per_file_overrides]`、`[lint.profiles.*]` 或源码内 `@allow` / `@deny` / `@warn` 属性。
 
 ### `--max-warnings N` 预算 — `verum lint` {#--max-warnings-n-budget}
 
@@ -675,9 +678,9 @@ require_cap_for_ffi    = true
 [lint.architecture]
 strict_layering = true
 [lint.architecture.layers]
-core    = { allow_imports = ["core", "std"] }
-domain  = { allow_imports = ["core", "std", "domain"] }
-adapter = { allow_imports = ["core", "std", "domain", "adapter"] }
+core    = { allow_imports = ["core"] }
+domain  = { allow_imports = ["core", "domain"] }
+adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
 public_must_have_doc     = true

@@ -1,10 +1,10 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: "言語ツアー"
 description: "10 分で巡る Verum ツアー — 型、プロトコル、篩型、参照、コンテキスト、並行処理、検証、メタプログラミング。"
 locale: "ja"
 canonicalId: "getting-started/tour"
-canonicalSha256: "727f1ccede4af4bc"
+canonicalSha256: "7f8e5bc9dda4ef84"
 slug: "/ja/docs/getting-started/tour"
 ---
 
@@ -76,7 +76,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 }
 ```
 
-篩述語は型の一部です。制約のない値から篩型へ値が流れる境界で検査され、証明が成功すれば実行時には消去されます。SMT ケイパビリティルーター（`verum_smt.BackendSwitcher`）が、述語の理論の組み合わせに基づいてバックエンド（単一のアダプタまたはポートフォリオ）を選択します。
+篩述語は型の一部です。制約のない値から篩型へ値が流れる境界で検査され、証明が成功すれば実行時には消去されます。SMT ケイパビリティルーター（`verum_smt::SmtBackendSwitcher`）が、述語の理論の組み合わせに基づいてバックエンド（単一のアダプタまたはポートフォリオ）を選択します。
 
 ## 5. 3 段階参照 {#5-three-tier-references}
 
@@ -160,7 +160,7 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
 
 - `where ensures ...` は事後条件です。
 - `invariant` と `decreases` により、ループが自動的に検証・解消されます。
-- `@verify(formal)` は SMT レベルの検証を要求します。Verum は単調な階層に沿って **13 種類の検証戦略**（`runtime`、`static`、`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent`、`synthesize`）と、監査で追跡されるエスケープハッチ `assume`（`verum audit --assumptions`）を提供しています。[段階的検証](/ja/docs/verification/gradual-verification)を参照してください。
+- `@verify(formal)` は SMT レベルの検証を要求します。Verum は単調な階層に沿って **13 種類の検証戦略**（`runtime`、`static`、`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent`、`synthesize`）と、監査で追跡されるエスケープハッチ `assume`（証明および公理インベントリは `verum audit --proof-honesty`、外部公準は `verum audit --framework-axioms` で確認可能）を提供しています。[段階的検証](/ja/docs/verification/gradual-verification)を参照してください。
 
 ## 9. 依存型と定理 {#9-dependent-types-and-theorems}
 

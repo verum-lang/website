@@ -5,7 +5,7 @@ description: "反哲学的罠から CVE フレームワークを保護する規�
 slug: "/ja/docs/architecture-types/cve/articulation-hygiene"
 locale: "ja"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE — 分節衛生（L6） {#cve-articulation-hygiene-l6}
@@ -199,7 +199,7 @@ $$
         \exists\, \mathrm{Fix}(\mathcal{T})\bigr).
 $$
 
-Verum 側の `FixpointClass`（`core/architecture/types.vr::FixpointClass`、`verum_kernel::arch::FixpointClass` にミラーリング）は、この普遍分類器に直接棲息しています。すなわち、各構成要素が独立した列挙型であるレコード型 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$ です。
+Verum 側の `FixpointClass`（`core.architecture.types.FixpointClass`、`verum_kernel::arch::FixpointClass` にミラーリング）は、この普遍分類器に直接棲息しています。すなわち、各構成要素が独立した列挙型であるレコード型 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$ です。
 
 ```verum
 public type FixpointCategory is
@@ -236,13 +236,13 @@ public type FixpointClass is {
 | `fixpoint_class_adamek()` | (`CocompleteCategory`, `ContinuousFunctor`, `Adamek`) | 標準同型を除いて一意（始代数） |
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | 引用に従う |
 
-証人は `fixpoint_class_banach()`（カーネル側の `FixpointClass::banach()` に対応）を呼び出すことでエルゴノミクスに構築できる一方、圏と自己射クラスを平坦なタグの内側に隠蔽するのではなく、第一級の問い合わせ可能なフィールドとして公開します。
+証人は `fixpoint_class_banach()`（カーネル側の `verum_kernel::arch::FixpointClass::banach()` に対応）を呼び出すことでエルゴノミクスに構築できる一方、圏と自己射クラスを平坦なタグの内側に隠蔽するのではなく、第一級の問い合わせ可能なフィールドとして公開します。
 
 この三つ組は**オープン**です。他の名前付き定理（束バリアントのクナスター＝タルスキ定理、dcpo 上のクリーネの不動点定理、コンパクト凸集合の連続自己写像に対するブラウワーの定理、代数的位相写像に対するレフシェッツの定理など）は、`@framework(...)` 引用を伴う `fixpoint_class_custom_fixpoint(citation)` を通じて許容され、`verum audit --framework-axioms` によって列挙可能です。プロジェクトのフレームワークレジストリに新しい不動点定理が追加されても、普遍分類器はいずれの列挙型も変更することなく拡張されます。
 
 クロスサイドの整合性（Cross-side parity）：すべてのスマートコンストラクタとすべての構成要素列挙型のバリアントは、`crates/verum_kernel/tests/k_arch_v_alignment.rs` の `pin_fixpoint_class_four_canonical` によってピンテストされています。
 
-**`SelfReferenceWitness`**（`core/architecture/types.vr::SelfReferenceWitness`）は、作用素＋不動点のペアと、引用される不動点クラスをパッケージ化します。
+**`SelfReferenceWitness`**（`core.architecture.types.SelfReferenceWitness`）は、作用素＋不動点のペアと、引用される不動点クラスをパッケージ化します。
 
 ```verum
 public type SelfReferenceWitness is {
@@ -252,7 +252,7 @@ public type SelfReferenceWitness is {
 };
 ```
 
-この証拠は、`purpose`、`substrate`、`anchoring`、`e_sense` と並んで `ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`（`core/architecture/types.vr::ShapeDeclarations`）に格納されます。`crates/verum_kernel/src/arch_anti_pattern.rs` にある `AP-040` の述語 `check_self_reference_without_operator` は、その `Shape` が自己 X パターンを示す任意の cog が非 `None` の証拠を保持することを強制します。
+この証拠は、`purpose`、`substrate`、`anchoring`、`e_sense` と並んで `ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`（`core.architecture.types.ShapeDeclarations`）に格納されます。`crates/verum_kernel/src/arch_anti_pattern.rs` にある `AP-040` の述語 `check_self_reference_without_operator` は、その `Shape` が自己 X パターンを示す任意の cog が非 `None` の証拠を保持することを強制します。
 
 ### 8.2 検出規則（AP-040） {#8-2-the-detection-rule-ap-040}
 

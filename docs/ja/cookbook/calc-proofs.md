@@ -1,9 +1,9 @@
 ---
-title: "`calc` を使った小規模な証明の記述"
+title: "calc を使った小規模な証明の記述"
 description: 代数計算のようにステップごとに読める等式証明。
 locale: "ja"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/ja/docs/cookbook/calc-proofs"
 ---
 

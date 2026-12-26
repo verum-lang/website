@@ -4,7 +4,7 @@ title: 线性类型与仿射类型
 description: 在类型层面上实现精确一次和至多一次的资源约束，在编译期强制执行且零运行时开销。
 locale: "zh"
 canonicalId: "language/linearity"
-canonicalSha256: "822315a04c2d99d1"
+canonicalSha256: "e9465ba4cb3c9217"
 slug: "/zh/docs/language/linearity"
 ---
 
@@ -87,7 +87,7 @@ type_def        = visibility , 'type' , [ linearity_qualifier ] , identifier , [
                 , 'is' , type_definition_body ;
 ```
 
-`linear` 和 `affine` 都是**上下文关键字**——Verum 的三个核心保留字仍然是 `let`、`fn`、`is`。如果你确实愿意，依然可以把一个变量命名为 `linear`。
+尽管 Verum 仅将 `let`、`fn` 和 `is` 指定为其核心词汇表关键字，但 `linear` 和 `affine` 均属于词法分析器中的保留词法单元，在变量绑定位置会被拒绝（`E071`）。
 
 ### 语法示例 {#worked-syntax}
 
@@ -249,7 +249,7 @@ fn use_once<T>(f: fn(Linear) -> T) -> T { f(make()) }
 
 ## 线性性与 async {#linearity-and-async}
 
-接受线性参数的 `async fn` 是完全合法的——该参数在每个 `Future` 中至多被消耗一次。但是**对同一个线性 future 进行多次 await** 会触发类型错误：
+接受线性参数的 `async fn` 会在调用时消耗该参数一次。派生（spawn）一个捕获线性数据的任务会产生一个只能被 await 或使用一次而不能被复制的任务句柄：
 
 ```verum
 type linear AuthToken is { bytes: List<Byte> };
@@ -258,14 +258,14 @@ async fn fetch(tok: AuthToken) -> Response using [Net] {
     http_get_with(tok).await
 }
 
-fn bad(t: AuthToken) {
-    let fut = fetch(t);
-    let r1 = fut.await;
-    // let r2 = fut.await; // 错误：fut 是线性的，已被 await
+async fn bad(t: AuthToken) using [Net] {
+    let task = spawn fetch(t);
+    let r1 = task.await;
+    // let r2 = task.await; // 错误：task 捕获了线性数据且已被 await
 }
 ```
 
-当 `Future<T>` 的任务捕获了线性数据时，它本身也是线性的。
+捕获了线性数据的任务或 `Future<T>` 会继承线性性，必须被消费一次。
 
 ## 模式：规范的线性 API {#patterns-canonical-linear-apis}
 
@@ -297,10 +297,11 @@ implement Open {
 ### 具备编译期完整性的构建器 {#builder-with-compile-time-completeness}
 
 ```verum
-type linear BuilderWithHost<S>    is { url: Text, host: Text };
-type linear BuilderWithAuth<S>    is { url: Text, host: Text, auth: Auth };
+type linear BuilderEmpty    is { url: Text };
+type linear BuilderWithHost is { url: Text, host: Text };
+type linear BuilderWithAuth is { url: Text, host: Text, auth: Auth };
 
-fn start() -> BuilderEmpty { ... }
+fn start(url: Text) -> BuilderEmpty { BuilderEmpty { url } }
 
 implement BuilderEmpty {
     fn host(self, h: Text) -> BuilderWithHost { ... }
@@ -323,10 +324,10 @@ type linear Receiver<T> is { ... };
 
 fn oneshot<T>() -> (Sender<T>, Receiver<T>) { ... }
 
-implement Sender<T> {
+implement<T> Sender<T> {
     fn send(self, value: T) { ... }  // 消耗 Sender，无法发送两次
 }
-implement Receiver<T> {
+implement<T> Receiver<T> {
     async fn recv(self) -> T { ... }
 }
 ```
@@ -336,7 +337,7 @@ implement Receiver<T> {
 ```verum
 type linear Nonce is { bytes: [Byte; 12] };
 
-fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> [Byte] {
+fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> List<Byte> {
     // n 已被消耗；不可能被重用
     ...
 }
@@ -362,8 +363,8 @@ type linear Buffer is { data: Heap<[Byte]>, len: Int }
 跨越上下文边界流动的线性值依然保持线性：
 
 ```verum
-fn run<C>(action: fn(Tx) -> Result using C) -> Result
-    using [Database]
+fn run<T, E, using C>(action: fn(Tx) -> Result<T, E> using C) -> Result<T, E>
+    using [Database, C]
 {
     let tx = db_begin();
     action(tx)  // tx 被 action 消耗，或 action 报错

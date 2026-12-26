@@ -1,9 +1,9 @@
 ---
-title: Добавление `@verify(formal)` к существующей функции
+title: "Добавление @verify(formal) к существующей функции"
 description: Пошаговое повышение уровня верификации обычной функции.
 locale: "ru"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "48523f2f151a94aa"
+canonicalSha256: "af1368222bbaf967"
 slug: "/ru/docs/cookbook/adding-verification"
 ---
 

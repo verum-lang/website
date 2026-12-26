@@ -4,7 +4,7 @@ title: 依赖类型
 description: "Verum 文档：依赖类型。"
 locale: "zh"
 canonicalId: "language/dependent-types"
-canonicalSha256: "d140ff99a80e2c05"
+canonicalSha256: "093fa3fb48e8283a"
 slug: "/zh/docs/language/dependent-types"
 ---
 
@@ -48,9 +48,7 @@ fn main() { let x: Int = wrap(7); }
 
 这种拒绝恰恰在通过 `@builtin_path` 声明的类型上失效了，原因出在类型检查器而不是代码生成阶段。`@builtin_*` 是一个开放命名空间，其含义位于标准库声明处，因此类型推断会为该命名空间下的任何名称分配一个*全新类型变量（fresh type variable）*——该变量会与 `Int`、与 `Wrapped`、与外围签名恰巧声明的任何类型合一。
 
-过去伴随这些调用出现的 `warning<E0410>: unknown meta-function` 如今已经消失，而且它原本也从来不是正确的诊断：解析器缺少了类型检查器和属性验证器都具备的前缀规则，因此误报了编译器刻意接受的名称。取而代之的诊断仅在没有任何实现匹配某个名称时发出，并且是在知道这一点的代码生成阶段发出。
-
-因此，现在的**值**是真实存在的——`@builtin_refl(x)` 会到达它的 `CubicalExtended` 分支，而不是编译为 `nil`。但**类型**仍然是上述的新鲜类型变量，这也是为什么下面示例能通过本不该通过的类型检查。请将其提供的保证——而非编译器的放行——视为设计意图。
+尽管 `@builtin_refl(x)` 无需触发 `E0410` 即可编译至其 `CubicalExtended` 字节码分支，类型推断仍会为 `@builtin_*` 调用分配上述全新类型变量——因此诸如 `let x: Int = myrefl(7);` 这样不匹配的签名在类型检查期不会被拒绝。在 `@builtin_*` 的类型推导接入其标准库声明之前，请将下文 HoTT 示例中的类型级保证视为设计意图。
 :::
 
 ## Sigma 类型（依赖对） {#sigma-types-dependent-pairs}
@@ -84,7 +82,7 @@ fn main() {
 
 ### Π 的两种表面语法形式 {#the-two-surface-forms-of-π}
 
-Verum 允许你用两种等价的方式编写依赖函数。二者都会在内核中繁饰（elaborate）为同一个核心依赖函数（`Π`）类型，且在写入本文档前均已实际编译通过。
+Verum 允许你用两种等价的方式编写依赖函数。二者都会在内核中繁饰（elaborate）为同一个核心依赖函数（`Π`）类型。
 
 **1. 值依赖的 `fn` 签名** —— 日常最常用的形式：
 
@@ -94,13 +92,16 @@ fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
 }
 ```
 
-**2. `where` / `ensures` 子句** —— 当关系较复杂，或需要为证明单独命名时更为适用：
+**2. `requires` / `ensures` 契约子句** —— 当关系较复杂，或需要显式关联输入与输出时更为适用：
 
 ```verum
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v.clone();
+    out.push(x);
+    out
+}
 ```
 
 :::caution{title="不存在显式的 `Pi` 表面语法"}
@@ -134,10 +135,10 @@ fn lookup<K, V>(m: Map<K, V>) -> Maybe<V> { Maybe.None }
 ```verum
 type Apply<F<_>, A> is F<A>;
 
-type Matrix<const R: Int, const C: Int, T> is
+type Matrix<R: meta Int, C: meta Int, T> is
     { data: [[T; C]; R] };
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     m1: &Matrix<A, B, T>,
     m2: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -177,10 +178,10 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 
 ## 区间类型 {#interval-type}
 
-区间 `I` 是路径的定义域：`I` 具有两个端点 `i0, i1` 以及连续结构。
+内置基本类型 `Interval`（在 `core.math.hott` 中别名为 `I`）是路径的定义域：它具有两个端点 `i0` 和 `i1` 以及连续的德摩根代数（De Morgan algebra）结构。
 
 ```verum
-type PathLike<A> is fn(i: I) -> A;
+type PathLike<A> is fn(i: Interval) -> A;
 // 其中 p(i0) = a 且 p(i1) = b
 ```
 
@@ -207,7 +208,7 @@ type Interval is
     | Seg()  = Zero..One;
 ```
 
-**类型注解形式**则与数学上的 `Path<C>(a, b)` 记法一致，也是整个 `core/math/hott.vr` 所采用的写法：
+**类型注解形式**则与数学上的 `Path<C>(a, b)` 记法一致（在 `core/math/hott.vr` 中使用 `HottPath<...>`，如 `Pushout` 所示）：
 
 ```verum
 type S1 is
@@ -222,7 +223,7 @@ type Susp<A> is
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
-    | push(c: C): Path<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
+    | push(c: C): HottPath<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
 ```
 
 两种形式都会降级为变体上相同的 `PathConstructor` 元数据，并且二者均支持在构造器上携带单元、元组和记录载荷。变体名称可以取自 Verum 的关键字空间（如 `loop`、`merid` 等）——变体构造器生活在独立命名空间中，绝不会与保留标识符冲突。
@@ -236,21 +237,21 @@ Verum 的立方正规化器（cubical normaliser）实现了**计算单价性（
 `ua` 被公理化为一条 Verum 公理（标准的单价性公设），位于 `core/math/hott.vr`：
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> Path<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
 ```
 
 由于它是公理而非元内建原语，任何对 `ua` 的使用对下游可信边界工具都是可见的。有了具体等价之后，便可以沿其传输：
 
 ```verum
 // 现在我们可以沿等价传输一个值：
-let p: Path<Type>(A, B) = ua(e);
+let p: HottPath<Type>(A, B) = ua(e);
 let b: B = transport(p, a);
 // 立方正规化器会直接计算 transport 的结果——
 //   transport(ua(e), x)       ↦ e.forward(x)
 //   transport(sym(ua(e)), x)  ↦ e.inverse(x)
 //   transport(refl, x)        ↦ x
 // ——因此不存在运行时代理；等价在计算过程中
-// 由 verum_smt.cubical_tactic 中的立方归约规则直接消去。
+// 由 verum_types::cubical 与 verum_smt::cubical_tactic 中的立方归约规则直接消去。
 ```
 
 ## 证明擦除 {#proof-erasure}
@@ -266,64 +267,73 @@ let b: B = transport(p, a);
 - **形状至关重要的数组运算**：矩阵乘法、张量重塑（reshape）、静态广播（broadcasting）。
 - **协议不变量**：“此状态机必须先回到 `Idle`，才能接受下一个请求”。
 - **零开销校验**：将长度编码在类型中的 `Vec` 意味着完全不需要运行时越界检查。
-- **HoTT 风格推理**：商类型（quotient types）、局部化（localisations），以及表示为等价的效应处理程序。
+- **HoTT 风格推理**：商类型（quotient types）、局部化（localisations），以及在等价意义下表述的代数结构。
 
 ## 何时不使用 {#when-not-to}
 
 - 普通的 CRUD 代码。精化类型通常已经足够。
 - 初次阅读或上手 Verum。请先从精化类型开始，有明确需求时再升级到依赖类型。
 
-## 张量——类型中的形状 {#tensors-shape-in-the-type}
+## 张量——静态与运行时形状 {#tensors-shape-in-the-type}
 
-标准库中的 `Tensor<T: Numeric, meta Shape: [USize]>` 是依赖类型的生产级应用。形状是一个编译期的维度列表；编译器会针对它检查每一次运算。
+Verum 将编译期形状追踪与运行时定形的 N 维张量计算划分到三个层面：
+
+1. **语言级 CPU 张量字面量**（`tensor<D1, D2> Float32 { ... }`）——具体维度范围由编译器直接追踪，在执行前标记广播（broadcasting）不匹配（请参阅**[张量类型](/zh/docs/language/tensor-types)**）。
+2. **编译期定形的数组与矩阵**（`[T; N]`，以及 `core.math.linalg` 中的 `StaticVector<T, N>` 和 `StaticMatrix<T, M, N>`）——维度是 `meta` 参数（`N: meta USize`），用户代码可以构建由 `Shape: meta [USize]` 参数化的静态定形包装器。
+3. **运行时定形的 N 维张量**（`core.math.tensor`）——`public type Tensor<T> is DynTensor<T>;` 接收单个元素类型参数，并暴露自由函数操作（`matmul`、`transpose`、`permute`、`softmax`、`reshape`）在运行时动态校验形状。
+
+基于 `core.math.tensor.Tensor<T>` 的缩放点积注意力内核使用这些运行时定形的自由函数：
 
 ```verum
-mount core.math.tensor.{Tensor, matmul, softmax, reshape};
+mount core.math.tensor.{Tensor, matmul, permute, softmax};
 
-fn attention<
-    T: Numeric,
-    const B: USize,          // batch（批大小）
-    const H: USize,          // heads（注意力头数）
-    const L: USize,          // sequence length（序列长度）
-    const D: USize,          // per-head dimension（每头维度）
->(
-    q: &Tensor<T, [B, H, L, D]>,
-    k: &Tensor<T, [B, H, L, D]>,
-    v: &Tensor<T, [B, H, L, D]>,
-) -> Tensor<T, [B, H, L, D]> {
-    let kt = k.transpose<[0, 1, 3, 2]>();              // [B, H, D, L]
-    let scores: Tensor<T, [B, H, L, L]> = matmul(q, &kt);
-    let probs = softmax<_, _, 3>(&scores);             // 在最后一维做 softmax
-    matmul(&probs, v)
+fn attention(
+    q: &Tensor<Float>,   // 形状 [B, H, L, D]
+    k: &Tensor<Float>,   // 形状 [B, H, L, D]
+    v: &Tensor<Float>,   // 形状 [B, H, L, D]
+) -> Tensor<Float> {
+    let kt = permute(k, &[0, 1, 3, 2]);          // [B, H, D, L]
+    let scores = matmul(q, &kt);                 // [B, H, L, L]
+    let probs = softmax(&scores, 3);             // 在最后一轴做 softmax
+    matmul(&probs, v)                            // [B, H, L, D]
 }
 ```
 
-所有关键约束都在*类型检查阶段*完成验证：
+当希望跨自定义 N 阶包装器静态检查形状不变量时，可使用规范的 `name: meta Type` 语法对包装器类型进行参数化，并附加 `where meta` 约束：
 
-- `matmul(a: [M, K], b: [K, N]) -> [M, N]` —— 维度不匹配会在编译期报错，而不是在运行时抛出 `DimensionError`。
-- `transpose<Perm>` 带有约束 `where meta Perm.is_permutation_of(0..ndim)`。
-- `softmax<_, _, Dim>` 带有约束 `where meta Dim < ndim`。
-- `reshape<NewShape>` 带有约束 `where meta Shape.product() == NewShape.product()`。
+```verum
+type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
+    inner: Tensor<T>,
+};
 
-同一个 `Tensor` 类型同时也是 CPU SIMD、GPU（MLIR）以及自动微分（`@differentiable`）的统一代码路径。降级到运行时形状是显式的——在边界处使用 `DynTensor<T>` 及其 `try_static<Shape>() -> Maybe<Tensor<T, Shape>>` 转换。
+fn reshape_static<
+    T: Numeric,
+    OldShape: meta [USize],
+    NewShape: meta [USize],
+>(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
+    where meta OldShape.product() == NewShape.product()
+{
+    ShapedTensor { inner: reshape(&t.inner, &NewShape) }
+}
+```
 
 ## 综合示例——形状安全的矩阵 API {#worked-example-a-shape-safe-matrix-api}
 
 ```verum
-type Matrix<const R: Int, const C: Int, T: Numeric> is
+type Matrix<R: meta Int, C: meta Int, T: Numeric> is
     { data: [[T; C]; R] };
 
-fn zeros<const R: Int, const C: Int, T: Numeric>() -> Matrix<R, C, T> {
+fn zeros<R: meta Int, C: meta Int, T: Numeric>() -> Matrix<R, C, T> {
     Matrix { data: [[T.zero(); C]; R] }
 }
 
-fn identity<const N: Int, T: Numeric>() -> Matrix<N, N, T> {
+fn identity<N: meta Int, T: Numeric>() -> Matrix<N, N, T> {
     let mut m = zeros<N, N, T>();
     for i in 0..N { m.data[i][i] = T.one(); }
     m
 }
 
-fn mul<const A: Int, const B: Int, const C: Int, T: Numeric>(
+fn mul<A: meta Int, B: meta Int, C: meta Int, T: Numeric>(
     x: &Matrix<A, B, T>,
     y: &Matrix<B, C, T>,
 ) -> Matrix<A, C, T> {
@@ -346,7 +356,7 @@ fn caller() {
 }
 ```
 
-形状错误会表现为类型不匹配，而不是运行时 `DimensionError`。关于将该模式泛化的标准库 `Tensor<Dims, T>`，请参阅 **[实践指南 → 形状安全张量](/zh/docs/cookbook/shape-safe)**。
+形状错误会表现为类型不匹配，而不是运行时 `DimensionError`。关于 `core.math.linalg` 中的 `StaticMatrix<T, M, N>` 以及 `core.math.tensor` 中运行时定形的 `DynTensor<T>` / `Tensor<T>`，请参阅 **[实践指南 → 形状安全张量](/zh/docs/cookbook/shape-safe)**。
 
 ## 与可信内核的关系 {#relation-to-the-trusted-kernel}
 

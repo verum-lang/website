@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum 文档：CBGR（基于能力与代际的引用）。"
 locale: "zh"
 canonicalId: "language/cbgr"
-canonicalSha256: "4045b81ce4a3b72c"
+canonicalSha256: "ddaa91b5cbf15823"
 slug: "/zh/docs/language/cbgr"
 ---
 
@@ -38,20 +38,21 @@ Verum 希望同时兼得控制权*与*安全性。CBGR 正是这一权衡的产�
 
 ## 头部的结构 {#what-a-header-looks-like}
 
-**`AllocationHeader` —— 32 字节，缓存行（32 字节）对齐，紧邻放置于对象负载之前：**
+**`AllocationHeader` —— 32 字节，`@repr(C, align(32))`，紧邻放置于对象负载之前（`core/mem/header.vr`）：**
 
-| 偏移量 | 大小  | 字段            | 用途                                 |
-|-------:|------:|-----------------|--------------------------------------|
-|      0 | `u32` | `size`          | 负载大小（字节）                     |
-|      4 | `u32` | `align`         | 负载对齐要求                         |
-|      8 | `u32` | `generation`    | 在释放/吊销时递增                    |
-|     12 | `u16` | `epoch`         | 作用域纪元                           |
-|     14 | `u16` | `capabilities`  | 能力标志位                           |
-|     16 | `u32` | `type_id`       | 运行时类型标识符                     |
-|     20 | `u32` | `flags`         | 标记/固定/冻结位                     |
-|     24 | `u64` | `reserved`      | 保留供未来使用                       |
+| 偏移量 | 类型 | 字段 | 用途 |
+|-------:|------|------|------|
+| 0 | `UInt32` | `size` | 负载大小（字节，不含头部） |
+| 4 | `UInt16` | `alignment` | 请求的用户对齐方式（校验 ≤ 4096） |
+| 6 | `UInt16` | `base_offset` | 头部地址 − malloc 基地址（前部对齐余量） |
+| 8 | `UInt32` | `generation` | 当前代际计数器（原子字段；释放/吊销时递增） |
+| 12 | `UInt32` | `epoch_and_caps` | 打包原子字：`UInt16` 纪元（偏移 12，低 16 位）+ `UInt16` 能力位（偏移 14，高 16 位） |
+| 16 | `UInt32` | `type_id` | 运行时类型标识符 |
+| 20 | `UInt32` | `flags` | 分配状态标志位 |
+| 24 | `UInt32` | `ref_count` | 原子引用计数（初始为 1） |
+| 28 | `UInt32` | `total` | 完整 malloc 跨度（前部余量 + 32 字节头部 + 用户大小） |
 
-`generation`（u32）与 `epoch`（u16）的布局经过精心编排，使它们在快速路径上可以合并为单次 64 位原子加载；释放对象时会以 `Release` 内存序递增该字，而每个读取者在比较前都会执行一次 `Acquire` 加载。确切的位布局请参阅**[架构 → CBGR 内部原理](/zh/docs/architecture/cbgr-internals#allocationheader)**。
+`generation`（偏移 8 处的 `UInt32`）与 `epoch_and_caps`（偏移 12 处的 `UInt32`）在 8 字节边界上紧邻排布，使它们在热路径上可以合并为单次 64 位 `Acquire` 原子加载；释放或吊销对象时会以 `Release` / `AcqRel` 内存序更新它们。确切的位布局请参阅**[架构 → CBGR 内部原理](/zh/docs/architecture/cbgr-internals#allocationheader)**。
 
 ## 检查过程 {#the-check}
 
@@ -65,7 +66,7 @@ fn deref(r: ThinRef<T>) -> &T {
 }
 ```
 
-三次加载、一次比较、一次条件分支。在 `production_targets` 基准测试（x86_64，release 构建）上，该操作实测仅需 **1.2–1.7 ns**——远低于 ≤ 15 ns 的设计目标，该目标记载于项目自身的 [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)（三层引用模型）中。机制本身则详细描述于[架构 → CBGR 内部原理](../architecture/cbgr-internals.md)。
+三次加载、一次比较、一次条件分支——使 Tier 0 校验充分控制在 Verum 的 `< 15 ns` 设计预算内（三层引用模型）。机制本身则详细描述于[架构 → CBGR 内部原理](/zh/docs/architecture/cbgr-internals)。
 
 在 Tier 1 原生 AOT 中，运行时校验（`verum_cbgr_validate_ref`、`verum_cbgr_check`、`verum_cbgr_check_write`、`verum_cbgr_check_fat`）与撤销（`verum_cbgr_invalidate`）在读取代数、纪元或能力字段之前，会先在分配注册表的桶锁保护下验证活跃分配成员资格。这可防止访问未映射或已释放分配（包括已被操作系统解除映射的大页）引发故障，并在无需信号屏蔽或校验后未受检查头部读取的情况下消除并发回收 TOCTOU 竞态。
 
@@ -96,7 +97,7 @@ fn deref(r: ThinRef<T>) -> &T {
 
 这就是 `Database with [Read]` 在运行时成为具体值的方式——`Database` 引用的 `Write` 位被清零，因此调用 `Database.write(...)` 时会触发一次仅由一条 AND 指令加一条分支指令构成的能力检查（约 1 ns）并失败。
 
-在编译期会对方向性进行检查，并且正反两种情况都经过了对照验证：
+在编译期，能力子类型（capability subtyping）仅在一个方向上强制执行单调衰减：
 
     在需要 [Read] 处传入 [ReadWrite] 值        允许
     在需要 [ReadWrite] 处传入 [Read] 值        error<E411>
@@ -107,7 +108,7 @@ fn deref(r: ThinRef<T>) -> &T {
 
 ## 何时会省略检查 {#when-the-check-is-elided}
 
-编译器会为 `&T` 生成完整的 CBGR 检查（1.2–1.7 ns）。而对于 `&checked T`，它**不会生成任何检查**——逃逸分析（`verum_cbgr` 中十一项编译期分析之一）已经证明该检查是不必要的。证明结果会记录在编译产物中；你可以通过以下命令查看哪些引用获得了提升：
+编译器会为 `&T` 生成完整的 CBGR 检查（目标开销 `< 15 ns`）。而对于 `&checked T`，它**不会生成任何检查**——逃逸分析（`verum_cbgr` 中十一项编译期分析之一）已经证明该检查是不必要的。证明结果会记录在编译产物中；你可以通过以下命令查看哪些引用获得了提升：
 
 ```bash
 $ verum analyze --escape ./src/main.vr
@@ -124,7 +125,7 @@ tight_loop      8       0       8       0           8/8  (100%)
 
 ## 性能数据 {#performance-numbers}
 
-在 Apple M3 Max 上以启用 LTO 的 release 构建测得：
+现代 64 位硬件上的代表性开销分布（启用 LTO 的 release 构建）：
 
 | 操作 | 周期数 | 纳秒 |
 |------|--------|------|
@@ -138,7 +139,7 @@ tight_loop      8       0       8       0           8/8  (100%)
 
 ## 心智模型 {#mental-model}
 
-可以把 CBGR 理解为**用每次引用解引用时微小的常数级开销，换取整整一类 CVE 漏洞的彻底根除**。在 1.2–1.7 ns 的开销下，它在绝大多数代码中几乎不可察觉。对于热点循环，逃逸分析会省略检查。对于逃逸分析无法证明安全的代码，你可以显式要求使用 `&checked T`，并让编译器告诉你需要重构哪些地方。
+可以把 CBGR 理解为**用每次引用解引用时微小的常数级开销，换取整整一类 CVE 漏洞的彻底根除**。在每次检查仅需数纳秒的开销下，它在绝大多数代码中几乎不可察觉。对于热点循环，逃逸分析会省略检查。对于逃逸分析无法证明安全的代码，你可以显式要求使用 `&checked T`，并让编译器告诉你需要重构哪些地方。
 
 ## 另请参阅 {#see-also}
 

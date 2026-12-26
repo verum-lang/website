@@ -4,7 +4,7 @@ title: Visión general de la arquitectura
 description: "La arquitectura por capas del compilador de Verum: VBC como representación principal, SMT enrutado por capacidades y la distinción entre los dos sentidos de «nivel»."
 locale: "es"
 canonicalId: "architecture/overview"
-canonicalSha256: "9b5528b41a43f182"
+canonicalSha256: "51110d0801c3e46c"
 slug: "/es/docs/architecture/overview"
 ---
 
@@ -12,7 +12,7 @@ slug: "/es/docs/architecture/overview"
 
 Verum es un compilador centrado en **VBC** (*VBC-first*): todo programa se reduce a Verum Bytecode (VBC), y VBC se ejecuta mediante **dos niveles de ejecución de producción**: el **intérprete de VBC de Nivel 0** o el **código nativo LLVM AOT de Nivel 1**. Una ruta complementaria **MLIR AOT** compila de forma anticipada los kernels `@device(gpu)` en binarios de GPU incrustados en el ejecutable final. Existen puntos de entrada JIT experimentales (`execute_llvm_jit` y `run_mlir_jit` en `verum_compiler::pipeline`, habilitados mediante `CompilationMode::Jit` y `CompilationMode::MlirJit`) para desarrollo interactivo y recarga en caliente (*hot-reload*), pero JIT no es un nivel de ejecución de producción.
 
-**«Nivel» (*tier*) significa dos cosas distintas en esta base de código, y confundirlas es el error de lectura más habitual de esta página.** Los niveles de ejecución son Nivel 0 (intérprete de VBC) y Nivel 1 (compilador nativo LLVM AOT). Los niveles de CBGR (referencias generacionales basadas en capacidades) son las tres clases de referencia —`&T` (comprobada en tiempo de ejecución), `&checked T` y `&unsafe T` (sin sobrecarga de comprobación al desreferenciar bajo AOT)—, y son lo que nombra `CbgrTier::Tier0/1/2` en `verum_vbc`. El compilador es un espacio de trabajo (*workspace*) de Rust de 42 miembros organizado en cinco capas, más una capa delgada 1.5 de definiciones compartidas de tipos de protocolo para romper lo que de otro modo sería una dependencia circular entre el sistema de tipos y el backend SMT.
+**«Nivel» (*tier*) significa dos cosas distintas en esta base de código, y confundirlas es el error de lectura más habitual de esta página.** Los niveles de ejecución son Nivel 0 (intérprete de VBC) y Nivel 1 (compilador nativo LLVM AOT). Los niveles de CBGR (referencias generacionales basadas en capacidades) son las tres clases de referencia —`&T` (comprobada en tiempo de ejecución), `&checked T` y `&unsafe T` (sin sobrecarga de comprobación al desreferenciar bajo AOT)—, y son lo que nombra `CbgrTier::Tier0/1/2` en `verum_vbc`. El compilador es un espacio de trabajo (*workspace*) de Rust de 43 miembros organizado en cinco capas, más una capa delgada 1.5 de definiciones compartidas de tipos de protocolo para romper lo que de otro modo sería una dependencia circular entre el sistema de tipos y el backend SMT.
 
 ## Rutas de lectura {#reading-paths}
 
@@ -118,6 +118,8 @@ La tabla destaca los componentes principales. Los crates auxiliares incluyen:
 - los siete crates internos de enlaces LLVM / MLIR bajo `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`): el proyecto no usa `inkwell` ni `melior`;
+- dos crates internos de enlaces a solucionadores SMT (`cvc5-sys`, `z3-src`)
+  detrás de `verum_smt`;
 - los cinco crates ejecutores bajo `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
@@ -202,7 +204,12 @@ SMT y a pases avanzados de optimización. Detalle completo de fases:
 - Ruta MLIR GPU AOT (`verum.tensor` → `linalg` → `gpu` → PTX / HSACO /
   SPIR-V / Metal) activada mediante `@device(gpu)`.
 - Archivos VBC portadores de pruebas con reproducción de sustitución dual +
-  NbE `verum-native/1` (`verum_proof`) y exportación a Coq / Lean / Isabelle / Agda.
+  NbE `verum-native/1` (`verum_proof`). `verum export` admite `typed-ir` y
+  `owl2-fs` y rechaza a prueba de fallos la exportación de teoremas a asistentes
+  de demostración externos (código de salida `106`), mientras que
+  `verum audit --kernel-soundness` y `--external-prover-replay` exportan el
+  catálogo abstracto de 38 reglas de solidez del núcleo para Lean, Coq, Isabelle
+  (fragmento estructural) y Agda (inventario).
 - Generación de diferenciación automática (VJP) para funciones `@differentiable`.
 - Tipos coinductivos con análisis de productividad.
 
@@ -310,8 +317,10 @@ signatura de función:
 - **Sistema de contextos (inyección de dependencias en tiempo de ejecución)**:
   declarado con `context`, instalado con `provide` y solicitado mediante
   `using [Logger, Database, ...]`. Los contextos de la biblioteca estándar en
-  `core/context/standard.vr` (`Logger`, `Database`, `Clock`, `Metrics`,
-  `RateLimiter`) y los contextos definidos por el usuario nunca son ambientales; cada
+  `core/context/standard.vr` (`Logger`, `Database`, `Auth`, `Config`,
+  `Cache`, `Metrics`, `Tracer`, `Clock`, `FileSystem`, más el `Random`
+  reexportado desde `core/context/random.vr`) y los contextos definidos por el
+  usuario nunca son ambientales; cada
   punto de llamada ve en la signatura toda dependencia en tiempo de ejecución requerida.
 - **Propiedades computacionales (seguimiento de efectos secundarios en tiempo de compilación)**:
   `Pure`, `IO`, `Async`, `Fallible` y `Mutates` se rastrean en tiempo de
@@ -460,5 +469,5 @@ más fácil de razonar que implementaciones de fases repartidas por crate.
   huellas digitales y estrategia de caché.
 - **[Entorno de ejecución (θ+)](/es/docs/architecture/execution-environment)**:
   memoria unificada por tarea / capacidades / recuperación / concurrencia.
-- **[Mapa de crates](/es/docs/architecture/crate-map)**: los 42 crates del workspace
+- **[Mapa de crates](/es/docs/architecture/crate-map)**: los 43 crates del workspace
   con archivos clave y orden de compilación.

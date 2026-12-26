@@ -5,7 +5,7 @@ description: "ATS-V типізує саму себе. Кожен приміти�
 slug: "/uk/docs/architecture-types/self-application"
 locale: "uk"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "7d20239788255388"
+canonicalSha256: "5a5f1591e3582329"
 ---
 
 # Самозастосування — ATS-V, анотована самою ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -39,7 +39,7 @@ ATS-V є **самозастосовною**. Кожен примітив арх�
 )
 module core.architecture.types;
 
-// `Bool`, `Int`, `Maybe`, `List` і `Text` — вбудовані типи прелюдії.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -78,9 +78,13 @@ public type Lifecycle is
 (`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`,
 `counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`,
 `phase`, `parse`) — декларує себе як `Lifecycle.Definition`,
-`Foundation.ZfcTwoInacc` і `MsfsStratum.LFnd`. Компілятор перевіряє
-ці твердження відносно модуля так само, як і для будь-якого іншого анотованого
-кога.
+`Foundation.ZfcTwoInacc` і `MsfsStratum.LFnd`. Ця дисципліна самозасвідчення
+поширюється на всю стандартну бібліотеку: **100%** файлів `.vr` із модулями
+під `core/` містять декларації `@arch_module(...)`, що структурно забезпечується
+тестом `pin_universal_arch_module_coverage_in_core` у
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`. Компілятор перевіряє
+ці твердження відносно кожного модуля так само, як і для будь-якого іншого
+анотованого кога.
 
 ## 2. Дисципліна — без привілейованого обходу {#2-the-discipline-no-privileged-escape}
 

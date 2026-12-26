@@ -4,7 +4,7 @@ title: 语言对比
 description: "Verum 与 Rust、OCaml、Swift、Idris、Dafny 及 F* 的定位对比。"
 locale: "zh"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "8db70bf71c9a68d7"
+canonicalSha256: "7b94c885ccd33bf0"
 slug: "/zh/docs/foundations/comparisons"
 ---
 
@@ -21,13 +21,13 @@ slug: "/zh/docs/foundations/comparisons"
 | SMT 驱动验证                           | 是（路由调度）      | 通过 kani      | 否                | 否              | LH（外部）| 否           | 是          | 是         |
 | 所有权 / 借用                   | 三层模型 + CBGR | 借用检查器     | ARC               | 否              | 否           | 线性可选  | GC           | F\*→C       |
 | 签名中的生命周期标注              | 否                | 是           | 否                | 否              | 否           | 否           | 否          | 否         |
-| 签名中可见的效应 / 上下文         | 上下文 + throws | 否\*           | throws            | 效应（OCaml 5）| IO / 效应类型 | 效应      | 规约        | 效应     |
+| 签名中可见的副作用 / 依赖 | 上下文（`using`）+ `throws` + 推导出的计算属性（无代数效应） | 否\* | throws | 效应（OCaml 5） | IO / 效应类型 | 效应 | 规约 | 效应 |
 | 一等异步               | 是               | 是           | 是               | 是（OCaml 5）   | IO           | 否           | 否          | 否         |
 | 结构化并发（nursery）     | 内置          | tokio crate   | 任务组       | lwt / eio       | stm          | 否           | 否          | 否         |
 | 基于能力的权限衰减         | 内置          | 否            | 否                | 否              | 否           | 否           | 否          | 否         |
 | 语义诚实的标准库命名         | 是               | `Vec` 等    | `Array` 等      | `list` / `array`| `[]`         | `List`       | `seq` 等   | `list`      |
-| 保留关键字数量                    | 3                 | 52            | 70+               | 42              | ~50          | ~40          | ~50          | ~40         |
-| 带标签字面量（`sql#`、`rx#`）      | 内置 40+ 种      | 否            | 否                | 否              | TH           | 否           | 否          | 否         |
+| 保留关键字数量                    | 3 个核心（绑定位置中有 54 个不可绑定）‡ | 52 | 70+ | 42 | ~50 | ~40 | ~50 | ~40 |
+| 带标签字面量（`sql#`、`rx#`）      | 内置 40+ 种§     | 否            | 否                | 否              | TH           | 否           | 否          | 否         |
 | 安全性的默认零成本         | Tier 1 自动降级  | debug_assert  | ARC 消除       | —               | —            | 线性可选  | —            | —          |
 | 基于 LLVM 生成原生二进制               | 是               | 是           | 是               | 是（flambda）   | GHC→LLVM     | LLVM 后端 | —            | 提取→C   |
 | 证明证书                   | 是（cert 策略）  | 否            | 否                | 否              | LH（外部）| 是          | 否          | 是         |
@@ -36,6 +36,10 @@ slug: "/zh/docs/foundations/comparisons"
 \* Rust 通过 `async fn` 标记异步、通过 `const fn` 标记纯度，但没有能够涵盖 IO、状态等的一等**效应**注解。
 
 † Verum 更广义的 `CoreTerm` 可表示立方/路径操作。极简的 `.vproof` 演算支持 Π/Σ 及其恒等类型片段；它不检查任意立方推导。源码详化、证明导出与执行覆盖率必须分开评估。请参阅[可信内核边界参考](../architecture/trusted-kernel.md)。
+
+‡ 全局保留的核心关键字仅有 3 个（`let`、`fn`、`is`），但解析器会在变量绑定位置拒绝 54 个关键字标记。请参阅[关键字参考](/zh/docs/reference/keywords)。
+
+§ 编译器会词法分析 71 种标签拼写并映射到 48 种目标类型，其中目前仅有 16 种在 `core/` 中有声明；请参阅 [Verum 与 Rust](#verum-vs-rust) 下的警告说明。
 
 ---
 
@@ -47,11 +51,11 @@ slug: "/zh/docs/foundations/comparisons"
 
 **精化类型是一等公民。** `Int { self > 0 }` 是一个真正的类型，而非依赖运行时检查的新类型（newtype）包装。Rust 中最接近的替代品是 `typed-builder`、运行时 `assert!`，或 [`kani`](https://model-checking.github.io/kani/) 与 [`creusot`](https://github.com/creusot-rs/creusot) 等外部工具。
 
-**依值类型。** `type Vec is n: Int, data: [Int; n];` 表达了“长度为 `n`，载荷恰好包含 `n` 个 `Int`”——编译器能够证明索引访问的安全性。Rust 虽有常量泛型（const generics），但存在显著限制（不支持依值返回类型，也无法与精化类型交互）。
+**依值类型。** `type SizedVec is n: Int, data: [Int; n];` 表达了“长度为 `n`，载荷恰好包含 `n` 个 `Int`”——编译器能够证明索引访问的安全性。Rust 虽有常量泛型（const generics），但存在显著限制（不支持依值返回类型，也无法与精化类型交互）。
 
 **作为编译器阶段的 SMT 验证。** Verum 将 SMT 后端集成作为一等编译阶段；`@verify(formal)` 是语法本身的组成部分，而非外部工具钩子。（实现通过能力路由器将证明义务分派给背后的求解器适配器。）在 Rust 中，基于 SMT 的验证依赖于需要重新解析源码的外部工具。
 
-**三层引用。** Verum 提供 `&T`（受管引用，受 CBGR（基于能力与代际的引用）检查，**实测 1.2–1.7 ns**）、`&checked T`（编译器证明安全，0 ns）和 `&unsafe T`（程序员证明安全，0 ns）。Rust 只有 `&T`（借用检查，0 ns）和 `unsafe`（程序员证明）。Rust 的单层模型在源码层面更为严格——CBGR 允许许多 Rust 借用检查器会拒绝的模式。同时，Rust 的单层模型也更简单。
+**三层引用。** Verum 提供 `&T`（受管引用，受 CBGR（基于能力与代际的引用）检查，`< 15 ns` 设计预算）、`&checked T`（编译器证明安全，0 ns）和 `&unsafe T`（程序员证明安全，0 ns）。Rust 只有 `&T`（借用检查，0 ns）和 `unsafe`（程序员证明）。Rust 的单层模型在源码层面更为严格——CBGR 允许许多 Rust 借用检查器会拒绝的模式。同时，Rust 的单层模型也更简单。
 
 **签名中无需生命周期参数。** CBGR 的代际计数器吸收了大部分原本需要生命周期标注来编码的信息。`fn head<T>(xs: &List<T>) -> &T` —— 无需 `'a`。这简化了函数签名，也使高阶泛型代码更容易编写。其代价是 CBGR 的运行时检查（Tier 0）。
 
@@ -67,7 +71,7 @@ slug: "/zh/docs/foundations/comparisons"
 
 :::warning{title="其中大多数尚不能生成可用的值"}
 
-编译器目前能够识别 71 种标签拼写并映射到 48 种不同类型，但**其中只有 16 种类型存在于 `core/` 中——其余 32 种尚不存在**。`d#"2026-04-17"` 的定型结果是 `DateTime`，而 `core/time/` 并未声明该类型，因此无法对其调用任何方法；`sql#"..."` 定型为 `SqlQuery`，同样缺失。即便对于那 16 种已存在的类型，字面量在运行时存储的也只是一个普通字符串，因此方法调用实际上会分派到 `Text` 上——其实际影响已在 [cookbook/regex](/zh/docs/cookbook/regex) 中给出实测说明。
+编译器目前能够识别 71 种标签拼写并映射到 48 种不同类型，但**其中只有 16 种类型存在于 `core/` 中——其余 32 种尚不存在**。`d#"2026-04-17"` 的定型结果是 `DateTime`，而 `core/time/` 并未声明该类型，因此无法对其调用任何方法；`sql#"..."` 定型为 `SqlQuery`，同样缺失。即便对于那 16 种已存在的类型，字面量在运行时存储的也只是一个普通字符串，因此方法调用实际上会分派到 `Text` 上——其实际影响已在 [cookbook/regex](/zh/docs/cookbook/regex) 中给出记录说明。
 
 上文列举的五种写法中有三种就属于这一情况。你可以用同样的方法核验其中任何一种——这两条命令就能说明全部事实：
 
@@ -99,7 +103,7 @@ grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
 - **类型抽象与依赖关系。** Swift 的 `some P` 在保留底层具体类型身份的同时隐藏该类型；`any P` 是一个底层类型可变的 existential 容器。二者都不应与 Verum 的值索引 Π/Σ 构造混为一谈。它们是不同的机制，而非强弱等级关系。请参阅 [Swift 的不透明与装箱协议类型](https://docs.swift.org/latest/documentation/the-swift-programming-language/opaquetypes/)。
 - **SMT 验证。** Swift 不支持 SMT 验证。
 - **语义诚实的标准库。** Swift 的 `Array`、`String`、`Dictionary` 更偏向操作型命名。
-- **3 个保留关键字。** Swift 有 70 多个关键字，而 Verum 的核心保留关键字只有 3 个。
+- **3 个核心保留关键字。** Swift 有 70 多个关键字；Verum 保留 3 个核心关键字（`let`、`fn`、`is`），同时在变量绑定位置有 54 个关键字标记不可绑定（参见[关键字参考](/zh/docs/reference/keywords)）。
 
 ### 何时应选择 Swift {#when-swift-is-the-right-call}
 
@@ -117,7 +121,7 @@ grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
 - **所有权与引用。** OCaml 采用统一的 GC；Verum 采用无 GC 的三层引用模型。
 - **精化类型。** OCaml 不支持精化类型。
 - **依值类型。** OCaml 支持 GADT，但没有 Σ/Π/路径类型。
-- **效应。** OCaml 5 提供了带有可恢复处理器（resumable handlers）和基于纤程栈切换的代数效应。Verum 则提供**基于能力的上下文**（`using [...]`）加显式 `throws`——这是一种刻意设计的轻量级替代方案。上下文通过任务局部存储上的虚表分派实现（约 5–30 ns）；它不支持 `resume`，但也无需在每次调用时承担效应操作的开销。关于这一权衡的详细解释，请参阅[语言特性 → 上下文系统 → 上下文*不是*什么](/zh/docs/language/context-system#what-contexts-are-not-a-deliberate-alternative-to-algebraic-effects)。
+- **代数效应对比上下文。** OCaml 5 提供了带有可恢复处理器（resumable handlers）和基于纤程栈切换的代数效应。Verum 则提供**基于能力的上下文**（`using [...]`）加显式 `throws`——这是一种刻意设计的轻量级替代方案。上下文通过任务局部存储上的虚表分派实现（约 5–30 ns）；它不支持 `resume`，但也无需在每次调用时承担效应操作的开销。关于这一权衡的详细解释，请参阅[语言特性 → 上下文系统 → 上下文*不是*什么](/zh/docs/language/context-system#what-contexts-are-not-a-deliberate-alternative-to-algebraic-effects)。
 - **并发。** Verum 原生内置结构化并发（`nursery`）和 `select`；OCaml 依赖 `eio` / `lwt` 库。
 - **证明 DSL。** OCaml 没有内置证明 DSL；Verum 集成了定理与策略（tactics）。
 
@@ -229,7 +233,7 @@ Verum 旨在将系统编程、内存/引用规范、契约与证明产物连接�
 - **验证。** Verum 将 SMT 验证作为编译阶段；Zig 依赖运行时测试与 `unreachable`。
 - **所有权。** Zig 没有所有权系统；由程序员显式管理分配器。Verum 拥有 CBGR + 三层引用模型。
 - **异步。** Zig 在 0.11 中移除了 async；Verum 的异步以结构化并发为一等公民。
-- **保留关键字。** Verum 有 3 个，Zig 约 40 个。
+- **保留关键字。** Verum 保留 3 个核心关键字（绑定位置中有 54 个不可绑定；参见[关键字参考](/zh/docs/reference/keywords)），Zig 约 40 个。
 
 ### 何时应选择 Zig {#when-zig-is-the-right-call}
 
@@ -267,7 +271,7 @@ Verum 并不与这些语言直接竞争。它们面向不同的优先级——�
 
 ## 延伸阅读 {#see-also}
 
-- **[工程原则](/zh/docs/foundations/principles)** —— Verum 自我施加的核心约束。
+- **[工程原则](/zh/docs/foundations/principles)** —— Verum 强制实施的十项工程原则。
 - **[语义诚实](/zh/docs/foundations/semantic-honesty)** —— 塑造标准库的命名哲学。
 - **[渐进式验证](/zh/docs/foundations/gradual-verification)** —— 将 Verum 与 Rust 及 Coq 区分开来的十三级策略阶梯。
 - **[从 Rust / TypeScript / Go 迁移](/zh/docs/migrating/from-rust)** —— 具体的语法与范式迁移指南。

@@ -5,7 +5,7 @@ description: "ATS-V se type lui-même. Chaque primitive du système de types arc
 slug: "/fr/docs/architecture-types/self-application"
 locale: "fr"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "7d20239788255388"
+canonicalSha256: "5a5f1591e3582329"
 ---
 
 # Auto-application — ATS-V annoté par ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -40,7 +40,7 @@ sont les suivants :
 )
 module core.architecture.types;
 
-// `Bool`, `Int`, `Maybe`, `List` et `Text` sont des types intégrés du prélude.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -78,9 +78,14 @@ public type Lifecycle is
 `core.architecture.types` — comme chaque module sous `core/architecture/`
 (`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`,
 `counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`, `phase`,
-`parse`) — se déclare en `Lifecycle.Definition`, `Foundation.ZfcTwoInacc` et
-`MsfsStratum.LFnd`. Le compilateur vérifie ces revendications par rapport au
-module exactement comme il vérifie tout autre cog annoté.
+`parse`) — se déclare en `Lifecycle.Definition`, `Foundation.ZfcTwoInacc` et `MsfsStratum.LFnd`. Cette discipline
+d'auto-attestation s'étend à toute la bibliothèque standard : **100 %** des
+fichiers `.vr` portant un module sous `core/` comportent des déclarations
+`@arch_module(...)`, imposées structurellement par
+`pin_universal_arch_module_coverage_in_core` dans
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`. Le compilateur vérifie ces
+revendications par rapport à chaque module exactement comme il vérifie tout
+autre cog annoté.
 
 ## 2. La discipline — aucune échappatoire privilégiée {#2-the-discipline-no-privileged-escape}
 

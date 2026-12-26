@@ -4,7 +4,7 @@ title: 内置函数
 description: Verum 编译器提供的内置函数、基础类型与无宏语言构造的权威注册表。
 locale: "zh"
 canonicalId: "reference/builtins"
-canonicalSha256: "57f5fcdb2775c993"
+canonicalSha256: "4bc485b5129f36be"
 slug: "/zh/docs/reference/builtins"
 ---
 
@@ -67,6 +67,18 @@ eprint(f"Error: could not open {path}");
 ```
 
 如需更底层的流句柄（`stdout()`、`stderr()`、`stdin()`、`read_line()`），请导入 `core.io.stdio`。
+
+### `dbg` {#dbg}
+
+```verum
+public fn dbg<T: Debug>(value: T) -> T;
+```
+
+使用其 `Debug` 实现格式化 `value`，写入标准错误输出并换行，随后原样返回 `value`，以便直接插入表达式中。由 `core.base.panic` 导出并包含在 `core.prelude` 中。
+
+```verum
+let total = dbg(a + b) * 2;
+```
 
 ---
 
@@ -206,7 +218,7 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
 // 编译器内置实现支持 2 个及以上 future；core.async 还导出了 join3、join4、join5。
 ```
 
-并发轮询所有 future，并在每个 future 都完成后解析为包含其输出结果的元组。
+`join(...)` 是编译器处理的**可变参数**内置函数：它接受两个或更多个 future，并发轮询它们，并在每个 future 都完成后解析为具有对应元数（arity）的输出结果元组（不同于 `core.async` 导出的定长元数 `join3`、`join4` 和 `join5` 函数）。
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
@@ -437,5 +449,5 @@ type  = x | X | o | b | e | E | f | F | ?
 
 - **[元函数](/zh/docs/reference/meta-functions)** — `@` 前缀的编译期对应项（`@const`、`@cfg`、`@stringify`、`@concat`、`@file`、`@line`）以及完整的 `meta_fn::REGISTRY` 状态表。
 - **[异步与并发](/zh/docs/language/async-concurrency)** — `select`、`nursery`、`spawn` 与 `core.async`。
-- **[标签字面量](/zh/docs/language/tagged-literals)** — `f"..."` 以及编译期校验字面量（`json#"..."`、`sql#"..."`、`rx#"..."`）。
+- **[标签字面量](/zh/docs/language/tagged-literals)** — `f"..."` 以及带标签字面量（`json#"..."`、`sql#"..."`、`rx#"..."`）。
 - **[语法 (EBNF)](/zh/docs/reference/grammar-ebnf)** — 完整语法规范。

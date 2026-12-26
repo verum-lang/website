@@ -5,7 +5,7 @@ description: "Verum 的架构类型系统——将架构本身打造为带类型
 slug: "/zh/docs/architecture-types"
 locale: "zh"
 canonicalId: "architecture-types/index"
-canonicalSha256: "09a19f9e02cd3370"
+canonicalSha256: "d0a7d2a2cc3d39e7"
 ---
 
 # 架构即类型（ATS-V） {#architecture-as-types-ats-v}
@@ -224,7 +224,7 @@ $ verum arch query --at src/checkout.vr --json # 推断能力行与锚定能力�
 $ verum audit --arch-discharges                # 46 种反模式 + 内核架构内建项
 $ verum audit --counterfactual                 # 若替换某个决策会发生什么变化？
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
-$ verum audit --differential-kernel            # 两个独立内核意见一致
+$ verum audit --differential-kernel            # 3 槽位检查：代换 + NbE + kernel_v0 策略包装器
 $ verum audit --reflection-tower               # 序数索引的元可靠性
 $ verum audit --bundle                         # 当前门禁执行诊断；不作汇总证明断言
 ```

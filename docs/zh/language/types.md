@@ -4,7 +4,7 @@ title: 类型
 description: "Verum 的统一类型系统——基本类型、记录类型、和类型、元组、数组、切片、函数、泛型、精化类型、依赖类型与能力类型。"
 locale: "zh"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/zh/docs/language/types"
 ---
 
@@ -335,10 +335,13 @@ fn make_iter() -> some I: Iterator<Item = Int> { 0..100 }
 ## 动态（协议）对象 {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P` 是运行时多态的协议对象。`List<T>` 直接由数组字面量 `[a, b, c]` 构造——无需集合宏。关于何时应优先使用静态泛型约束而非 `dyn`，请参见 **[协议](/zh/docs/language/protocols)**。
+`dyn P` 是不定长（unsized）的运行时多态协议对象，因此异构集合存储的是装箱的所有权句柄（`Heap<dyn P>`）或借用引用（`&dyn P`），而非未装箱的值。`List<T>` 直接由数组字面量 `[a, b, c]` 构造——无需集合宏。关于何时应优先使用静态泛型约束而非 `dyn`，请参见 **[协议](/zh/docs/language/protocols)**。
 
 ## 泛型 {#generics}
 

@@ -5,7 +5,7 @@ description: "Quarante-six défauts architecturaux canoniques qu’ATS-V détect
 slug: "/fr/docs/architecture-types/anti-patterns"
 locale: "fr"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "bf74eb65d35a8475"
+canonicalSha256: "0df0ac8837192807"
 ---
 
 # Catalogue des anti-patrons — vue d’ensemble {#anti-pattern-catalog-overview}
@@ -143,7 +143,7 @@ preuve vérifiés par le noyau.
 
 **Remédiation.** Remplacez les champs témoins booléens nus par un terme de
 preuve typé vérifiable par le noyau, ou classez explicitement le module comme
-`MechanisationStatus::SkeletonOnly`.
+`verum_kernel::mechanisation_roadmap::MechanisationStatus::SkeletonOnly`.
 
 ### AP-044 — MissingNonVacuityWitness {#ap-044}
 
@@ -167,7 +167,7 @@ autorité de preuve sans vérification ou rejeu par le noyau lié à l’énonc�
 
 **Remédiation.** Rejouez le terme de preuve via `verum_kernel::verify_full`, ou
 consignez explicitement la dépendance comme citation non vérifiée plutôt que
-comme `Evidence::Computed`.
+comme `verum_kernel::intrinsic_dispatch::Evidence::Computed`.
 
 ### AP-046 — MissingNegativeControl {#ap-046}
 
@@ -215,7 +215,7 @@ Trois propriétés sont portantes :
    s’appuyer sur ce code comme identifiant permanent.
 2. **Le prédicat est publié.** Chaque vérification invoquée par
    `check_all_anti_patterns` correspond à une entrée enregistrée dans
-   `AntiPatternCode::full_list()`.
+   `verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()`.
 3. **Chaque patron dispose d’une sonde exécutable.** `verum_kernel::arch_probe`
    apparie chaque code à la fois à un contre-exemple en infraction (contrôle
    positif) et à la ligne de base propre par défaut (contrôle négatif),
@@ -240,34 +240,37 @@ Le choix de la sévérité est encodé par fonction `check_*` dans
 `AP-039`, `AP-040`) passent de `Warning` à `Error` lorsque
 `@arch_module(strict: true)` est défini. `AP-010` (`CveIncomplete`) est en outre
 classé comme obligation non satisfaite via
-`AntiPatternCode::is_unmet_obligation()` : la compilation ordinaire le remonte
-sous forme d’avertissement avec le même code stable afin que la dette de preuve
-due ne se propage pas en cascade aux modules dépendants, tandis que
-`verum arch check --strict` et `verum audit` le traitent comme une erreur
-bloquante.
+`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()` : la
+compilation ordinaire le remonte sous forme d’avertissement avec le même code
+stable afin que la dette de preuve due ne se propage pas en cascade aux
+modules dépendants, tandis que `verum arch check --strict` et `verum audit` le
+traitent comme une erreur bloquante.
 
 ## 5. Phases {#5-phases}
 
 Les patrons se déclenchent au cours de trois phases de vérification
 architecturale :
 
-- **arch-check** — durant `phase_ats_v` (Phase 6.5 du pipeline de compilation),
-  cog par cog. Les vérifications fondamentales de capacités/CVE, les
-  vérifications ontologiques, les vérifications locales CVE-AH et les
-  vérifications d’honnêteté des preuves se déclenchent ici.
+- **arch-check** — durant `phase_ats_v`
+  (`verum_compiler::pipeline::ats_v_phase`, invoquée dès qu’un module est
+  analysé syntaxiquement via `on_module_parsed` et avant la génération de code
+  ou l’exécution), cog par cog. Les vérifications fondamentales de
+  capacités/CVE, les vérifications ontologiques, les vérifications locales
+  CVE-AH et les vérifications d’honnêteté des preuves se déclenchent ici.
 - **post-arch** — lors du parcours du registre des pairs inter-cogs et du graphe
   de dépendances transitif (`AP-003`, `AP-005`, `AP-009`, `AP-012`, `AP-018`,
   `AP-019`, `AP-022`, `AP-023`, `AP-024`, `AP-033`, `AP-036`).
 - **bundle** — au moment de l’audit, lorsque `verum audit --bundle` exerce les
   entrées modales-temporelles à l’échelle du projet (`AP-027` .. `AP-032` via
-  `DiagnosticContext::temporal_samples`, `counterfactual_pairs`,
+  les champs `temporal_samples`, `counterfactual_pairs`,
   `refactorings_without_adjoint`, `claimed_universal_property`,
-  `declared_evolutions` et `yoneda_observer_diff`).
+  `declared_evolutions` et `yoneda_observer_diff` de
+  `verum_kernel::arch_anti_pattern::DiagnosticContext`).
 
 ## 6. Ponts et témoins explicites (pas de suppressions silencieuses) {#6-suppressions-and-exceptions}
 
 ATS-V ne comporte aucun drapeau de suppression global ni aucune échappatoire
-`#[allow(...)]` ; les défauts architecturaux restent observables dans la sortie
+`@allow(...)` ; les défauts architecturaux restent observables dans la sortie
 du compilateur et de l’audit. Lorsqu’une traversée ou un motif structurel est
 intentionnel, l’auteur déclare le pont ou le témoin typé correspondant plutôt
 que de réduire le diagnostic au silence :
@@ -303,7 +306,8 @@ Le catalogue est en ajout seul :
 ## 8. La porte d’audit {#8-the-audit-gate}
 
 `verum audit --arch-discharges` répartit les intrinsèques de décharge noyau
-ATS-V, énumère `AntiPatternCode::full_list()` et écrit
+ATS-V, énumère
+`verum_kernel::arch_anti_pattern::AntiPatternCode::full_list()` et écrit
 `target/audit-reports/arch-discharges.json` :
 
 ```json
@@ -326,7 +330,7 @@ ATS-V, énumère `AntiPatternCode::full_list()` et écrit
       {
         "code": "ATS-V-AP-001",
         "name": "CapabilityEscalation",
-        "docs_url": "https://verum.lang/docs/architecture-types/anti-patterns/classical#ap-001",
+        "docs_url": "https://verum-lang.org/docs/architecture-types/anti-patterns/classical/#ap-001",
         "is_mtac": false,
         "stability": "v1.0"
       }
@@ -481,9 +485,11 @@ deux contrôles :
 - le contre-exemple en infraction doit être signalé avec le code de ce patron,
   afin qu’une vérification supprimée, débranchée ou vacueuse échoue
   (`CheckerSilent`) ;
-- la ligne de base propre (`Shape::default_for_unannotated()` avec un
-  `DiagnosticContext` vide) doit rester silencieuse, afin qu’une vérification
-  qui se déclenche sans discernement échoue (`CheckerIndiscriminate`).
+- la ligne de base propre
+  (`verum_kernel::arch::Shape::default_for_unannotated()` avec un
+  `verum_kernel::arch_anti_pattern::DiagnosticContext` vide) doit rester
+  silencieuse, afin qu’une vérification qui se déclenche sans discernement
+  échoue (`CheckerIndiscriminate`).
 
 Les 46 patrons constituent ainsi des sondes de diagnostic falsifiables
 séparément. Le verdict distingue les vérifications de diagnostic *calculées* du

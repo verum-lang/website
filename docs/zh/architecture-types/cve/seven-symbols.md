@@ -5,7 +5,7 @@ description: "对每一项 Verum 制品进行分类的七符号分类体系：[T
 slug: "/zh/docs/architecture-types/cve/seven-symbols"
 locale: "zh"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "c33a0aa24808efe7"
+canonicalSha256: "f41d7e15ddce4f2e"
 ---
 
 # CVE — 七个规范符号 {#cve-seven-canonical-symbols}
@@ -57,7 +57,7 @@ CVE-E 轴消除了“可执行（executable）”在操作层面上的三种不�
 | **当前执行（Current execution）** | 制品目前正在生产环境中运行 | 更强 — 刻画 L0 成熟度，而非 E 轴 |
 | **事后编年史（Post-factum chronicle）** | 过往执行的累积历史记录 | §15 反脆弱编年史的素材，而非 E 轴 |
 
-Verum 侧的 `ExecutabilitySense` 枚举（`core/architecture/types.vr::ExecutabilitySense`）暴露了全部三种语义；可靠性锚点 `executability_sense_canonical_unique`（`core/architecture/types.vr`）强制要求有且仅有一种语义（`StructuralReadiness`）锚定 CVE-E。混淆这些语义属于语域冲突（register collision），并会产生静默的审计编年史缺陷（审计读作“可执行”，但制品却无法部署，反之亦然）。
+Verum 侧的 `ExecutabilitySense` 枚举（`core.architecture.types.ExecutabilitySense`）暴露了全部三种语义；可靠性锚点 `executability_sense_canonical_unique`（`core/architecture/types.vr`）强制要求有且仅有一种语义（`StructuralReadiness`）锚定 CVE-E。混淆这些语义属于语域冲突（register collision），并会产生静默的审计编年史缺陷（审计读作“可执行”，但制品却无法部署，反之亦然）。
 
 七符号分类体系采用**结构就绪语义**下的 E：`[T]` 定理要求制品是可部署的，而不仅仅是“今天在运行”或“昨天运行过”。
 
@@ -114,7 +114,7 @@ module my_app.crypto.aead;
 
 public fn encrypt(key: Key32, nonce: Nonce, plaintext: &Bytes)
     -> Bytes
-    where ensures (decrypt(key, nonce, result) == Some(plaintext))
+    where ensures (decrypt(key, nonce, result) == Maybe.Some(plaintext))
 { … }
 ```
 
@@ -160,7 +160,7 @@ public type DatabaseUrl is Text { self.starts_with("postgres://") };
 module my_app.fs.canonical;
 
 public fn canonicalise(path: &Text) -> Result<Text, Error>
-    where ensures (result is Ok(c) => is_absolute(c) && no_dotdot(c))
+    where ensures (result is Result.Ok(c) => is_absolute(c) && no_dotdot(c))
 { … }
 ```
 
@@ -246,17 +246,17 @@ module my_app.experimental.zk_proof;
 |---|---|
 | 源代码（Verum） | `Lifecycle.Theorem("v1.0")` |
 | 诊断消息 | `[T]` |
-| 内核 `Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
+| 内核 `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | 审计语料库 JSON（`--arch-corpus`） | `"lifecycle_tag": "theorem"` |
 | LSP 悬停提示 | `[T] theorem · since v1.0` |
-| Coq 导出 | `Theorem … : … . Proof. … Qed.` |
-| Lean 导出 | `theorem …` |
+
+`verum export` 仅支持 `typed-ir` 与 `owl2-fs`，且对于外部证明助手定理导出（`coq`、`lean`、`agda`、`dedukti`、`metamath`）会采用故障安全（fail-closed）策略予以拒绝并返回退出码 `106`（仅抽象内核规则模式目录由 `verum audit --kernel-soundness` 单独输出）。
 
 各版本的呈现方式保持稳定。规范的字形记号为 `"T"`、`"D"`、`"C"`、`"P"`、`"H"`、`"I"`、`"✗"`（Unicode 叉号 ballot X，U+2717），另加用于遗留 `Obsolete` 的 `"O"` 以及用于遗留 `Plan` 的 `"Plan"`。
 
 ## 6. 以编程方式访问 cog 的 CVE 符号 {#6-programmatic-access-to-a-cog-s-cve-glyph}
 
-在 **Rust 内核侧**，`verum_kernel::arch::Lifecycle` 暴露了 `.cve_glyph() -> &'static str`、`.tag() -> &'static str` 以及 `.rank() -> u8`（均为 `Lifecycle::meta()` 之上的轻量投影）。
+在 **Rust 内核侧**，`verum_kernel::arch::Lifecycle` 暴露了 `.cve_glyph() -> &'static str`、`.tag() -> &'static str` 以及 `.rank() -> u8`（均为 `verum_kernel::arch::Lifecycle::meta()` 之上的轻量投影）。
 
 在 **Verum 标准库侧**，`core.architecture.types` 针对 `ModuleShape.lifecycle` 暴露了配套的纯数据函数 `lifecycle_cve_glyph`、`lifecycle_tag` 与 `lifecycle_rank`：
 

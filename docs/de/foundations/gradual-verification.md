@@ -4,7 +4,7 @@ title: Graduelle Verifikation
 description: Die dreizehnstufige Leiter von Laufzeitzusicherungen bis zu kreuzvalidierten Beweiszertifikaten und Kohärenzprüfungen.
 locale: "de"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "ba086265d329a12f"
+canonicalSha256: "a4dab0a845208391"
 slug: "/de/docs/foundations/gradual-verification"
 ---
 
@@ -72,11 +72,13 @@ fn experimental(x: Int) -> Int
 - CBGR: Referenzstufen (siehe [language/cbgr](/de/docs/language/cbgr)).
 - Verfeinerungstypisierung, sofern das Prädikat SMT-nativ und entscheidbar ist.
 - Für nicht-triviale Verpflichtungen läuft kein Solver — diese werden zu Laufzeitprüfungen.
-- Kosten: nur Kompilierungszeit; der Standard für *nicht annotierten* Code.
+- Kosten: nur Kompilierungszeit; aktivierbar über `@verify(static)`,
+  `[verify].default_strategy = "static"` oder `verification = "static"` in
+  einem Build-Profil.
 - Einsatz: überall dort, wo die statischen Prüfungen des Compilers ausreichen.
 
 ```verum
-// Implizites @verify(static) für jede fn ohne @verify-Annotation:
+@verify(static)
 fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
     a / b                // keine Prüfung auf Division durch null nötig
 }
@@ -87,7 +89,9 @@ fn safe_div(a: Int, b: Int { self != 0 }) -> Int {
 **Absicht**: „jede Verpflichtung mit der SMT-Engine beweisen“.
 
 - Alle SMT-entladbaren Ziele werden an den Solver gesendet.
-- Der Solver läuft mit dem Standard-Timeout (standardmäßig 500 ms pro Verpflichtung; pro Build konfigurierbar).
+- Der Solver läuft mit dem konfigurierten Timeout (`[verify].solver_timeout_ms`
+  beträgt standardmäßig 10 000 ms in `verum.toml`; `verum verify --timeout`
+  verwendet auf der CLI standardmäßig 120 s).
 - Unerfüllbare Ziele werden zu Kompilierungsfehlern mit einem Gegenbeispiel.
 - Kosten: 10 ms – 10 s pro Verpflichtung.
 - Einsatz: Geschäftslogik, Domäneninvarianten, kritische Funktionen in regulären Diensten.
@@ -118,9 +122,9 @@ Historisch ein Alias von `formal`; heute eine **eigenständige** Strategie:
 
 **Absicht**: „beweise schnell so viel wie möglich; stufe den Rest zur Laufzeitprüfung herab“.
 
-- SMT mit engem Timeout (standardmäßig 100 ms pro Verpflichtung).
+- SMT mit engem Timeout (`0,3×` des Basiswerts `[verify].solver_timeout_ms`).
 - Verpflichtungen, die das Timeout überschreiten, werden stillschweigend zu Laufzeitprüfungen herabgestuft.
-- Der Compiler protokolliert, welche herabgestuft wurden (siehe `verum verify --report`).
+- Der Compiler protokolliert Verifikationszeiten und Kostenaufschlüsselungen (siehe `verum verify --profile --show-cost`).
 - Kosten: 3× schneller als `formal` bei der Kompilierung; null zusätzliche Laufzeitkosten für bewiesene Verpflichtungen, geringe Kosten für herabgestufte.
 - Einsatz: iterative Entwicklungsschleifen, CI auf Branches, wenig kritischer Code, bei dem die Build-Zeit den Hauptengpass bildet.
 
@@ -173,7 +177,7 @@ Der [Export fremder Projektbeweise](/de/docs/verification/proof-export) bleibt n
 Die Kohärenzfamilie prüft zwei Artefakte gegeneinander — das statische α-Zertifikat und die ε-Seite (die Behauptung über das Laufzeitverhalten, die bei `@enact(epsilon = ...)` angebracht ist):
 
 - **`coherent_static`** — die α-Seite wird im `certified`-Stil verifiziert, die ε-Seite wird über die *symbolische* ε-Behauptung entladen; kein Laufzeitmonitor. Polynomiell; CI-Budget ≤ 60 s (ν = ω·2 + 3).
-- **`coherent_runtime`** — α-Seite `certified`, ε-Seite zur Laufzeit geprüft über den durch `core.action.coherence_monitor` verdrahteten Monitor. Trace-beschränkt; CI-Budget ≤ 5 min (ν = ω·2 + 4).
+- **`coherent_runtime`** — α-Seite `certified`, ε-Seite zur Laufzeit geprüft über die Laufzeit-ε-Monitorschicht (beachten Sie, dass `verum audit --coherent` derzeit einen ausstehenden Status meldet, während die vollständige Kernel-Verifikation der Kohärenzregel abgeschlossen wird). Trace-beschränkt; CI-Budget ≤ 5 min (ν = ω·2 + 4).
 - **`coherent`** — die strenge Form: **sowohl** die α-Artikulation als auch die ε-Koordinate werden zur Kompilierungszeit entladen und der Kernel prüft beide Zertifikate nach. Einfach-exponentiell; CI-Budget ≤ 30 min (ν = ω·2 + 5).
 
 Gestützt durch die Kohärenzmaschinerie `verum_kernel::eps_mu` (siehe [Aktisches Dual](../verification/actic-dual.md) und [graduelle Verifikation im Abschnitt Verifikation](../verification/gradual-verification.md)). Einsatz: Beweiskorpora und Kernel, bei denen eine statisch bewiesene Behauptung nachweislich zur ausführbaren Semantik passen muss und nicht bloß neben ihr existiert.
@@ -203,15 +207,21 @@ Die Synthese-Engine ist begrenzt; komplexe Syntheseziele (mit Existenzquantoren 
 
 ## Standard ohne `@verify`-Annotation {#default-without-a-verify-annotation}
 
-Eine nicht annotierte Funktion läuft standardmäßig unter **`static`**. Sie erhalten Datenfluss, CBGR und Verfeinerungstypisierung kostenlos; SMT-entladene `ensures`-Klauseln erhalten Sie *nicht*, bis Sie sich dafür entscheiden.
+Nicht annotierte Funktionen folgen dem aktiven Projektprofil und den
+Manifest-Vorgaben: Die Profile `application` und `systems` verwenden sowohl in
+`dev` als auch in `release` standardmäßig **`runtime`**, während das Profil
+`research` standardmäßig **`formal`** (`dev` / `test`) und **`certified`**
+(`release`) verwendet. Unabhängig davon ist `[verify].default_strategy` in
+`verum.toml` standardmäßig auf **`"formal"`** eingestellt (mit
+`solver_timeout_ms = 10000`).
 
-Um den projektweiten Standard zu ändern:
+Um die projektweiten Verifikationsstandards explizit zu konfigurieren:
 
 ```toml
 # verum.toml
 [verify]
 default_strategy = "formal"
-default_timeout_ms = 500
+solver_timeout_ms = 10000
 ```
 
 ## Eine realistische Mischung {#a-realistic-mixture}
@@ -230,7 +240,7 @@ public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
-// Gewöhnlicher Code — standardmäßig static
+// Gewöhnlicher Code — folgt dem Standard des aktiven Profils
 public fn format_duration(d: Duration) -> Text { ... }
 
 // Prototyp-Code; später verfeinern
@@ -245,8 +255,8 @@ Jede Annotation ist explizit. Beim Review können Sie nach Strategielabels scann
 Der Aufstieg ist **mechanisch**:
 
 1. Beginnen Sie bei `runtime`. Schreiben Sie Zusicherungen. Testen Sie.
-2. Prüfen Sie `verum verify --report` — es zeigt, welche Laufzeitzusicherungen statisch entladbar wären.
-3. Annotieren Sie diese mit Verfeinerungstypen oder `ensures`-Klauseln.
+2. Prüfen Sie `verum verify --profile --show-cost` (oder `verum verify --ladder`) — es meldet Laufzeiten pro Funktion, Kostenaufschlüsselungen und Urteile je Strategie.
+3. Annotieren Sie heiße Invarianten mit Verfeinerungstypen oder `ensures`-Klauseln.
 4. Steigen Sie auf `@verify(formal)` um; der Compiler erzeugt SMT-Verpflichtungen.
 5. Eskalieren Sie für den kritischen Ausschnitt auf `@verify(thorough)` oder `@verify(certified)`.
 
@@ -278,7 +288,7 @@ Graduelle Verifikation bedeutet nicht „mehr zahlen, um mehr zu bekommen“. SM
 
 Was Sie bezahlen, sind Kompilierungszeit und der kognitive Aufwand, die Invariante zu formulieren. Das *Produkt* — die Binärdatei — wird oft **kleiner**, wenn mehr bewiesen ist, weil redundante Laufzeitprüfungen wegfallen.
 
-Graduell bedeutet auch keine **Kontinuität** des Vertrauens: Eine `runtime`-Funktion wird von einem `formal`-Aufrufer nicht teilweise vertraut. Die eigene `formal`-Annotation des Aufrufers bedeutet „beweise deine Verpflichtungen“; stammen einige davon aus einem `runtime`-Aufrufziel, betrachtet der Solver sie als Axiome — was in der Beweisausgabe und im `.verum-cert`-Zertifikat klar markiert ist.
+Graduell bedeutet auch keine **Kontinuität** des Vertrauens: Eine `runtime`-Funktion wird von einem `formal`-Aufrufer nicht teilweise vertraut. Die eigene `formal`-Annotation des Aufrufers bedeutet „beweise deine Verpflichtungen“; stammen einige davon aus einem `runtime`-Aufrufziel, betrachtet der Solver sie als Axiome — was in der Beweisausgabe und in jedem elaborierten `.vproof`-Zertifikat klar markiert ist (nachgeprüft über `verum check-proof`).
 
 ## Zusammenspiel von `@verify`-Strategien über Aufrufgrenzen hinweg {#interaction-with-verify-strategies-across-call-boundaries}
 
@@ -291,16 +301,16 @@ Dies ist die einzige Stelle, an der Strategien nicht strikt additiv sind — abe
 
 ## Werkzeuge {#tooling}
 
-- **`verum check`** — führt den Verifikator mit der aktuellen Strategie aus.
-- **`verum check --strategy formal`** — stuft vorübergehend alle nicht annotierten Funktionen hoch.
-- **`verum verify --report`** — gibt Verifikationsstatus pro Funktion, Solver-Zeiten und Upgrade-Vorschläge aus.
+- **`verum check`** — Typprüfung und statische Prüfungen unter der aktiven Konfiguration ausführen.
+- **`verum check -Z verify.default_strategy=formal`** (oder **`verum build --verify formal`**) — die Standard-Verifikationsstrategie vorübergehend über die CLI überschreiben.
+- **`verum verify --profile` / `--show-cost` / `--ladder`** — Verifikationszeiten pro Funktion, Kostenaufschlüsselungen und Urteile der 13-Strategien-Leiter melden (`--export <PATH>` übergeben, um JSON zu speichern).
 - **[Natives Beweis-Replay](/de/docs/tooling/native-proof-replay)** — prüft ein exaktes natives Urteil oder eine unterstützte Quelldeklaration unter einem expliziten Profil.
 
 Siehe [tooling/cli](/de/docs/tooling/cli) für die vollständige Befehlsübersicht.
 
 ## Siehe auch {#see-also}
 
-- **[Designprinzipien](/de/docs/foundations/principles)** — Prinzip 2.
+- **[Ingenieurprinzipien](/de/docs/foundations/principles)** — Prinzip 4.
 - **[verification/gradual-verification](/de/docs/verification/gradual-verification)** — die Mechanik, wie Strategien sich zusammensetzen.
 - **[verification/smt-routing](/de/docs/verification/smt-routing)** — wie der Router Backends auswählt.
 - **[verification/proofs](/de/docs/verification/proofs)** — ein durchgearbeitetes Beispiel, das eine Funktion die Leiter hinaufstuft.

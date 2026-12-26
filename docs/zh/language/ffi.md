@@ -4,7 +4,7 @@ title: FFI（外部函数接口）
 description: "Verum 文档：外部函数接口（FFI）。"
 locale: "zh"
 canonicalId: "language/ffi"
-canonicalSha256: "b1fe1ed7bf1c3859"
+canonicalSha256: "63a4b4137cae349a"
 slug: "/zh/docs/language/ffi"
 ---
 
@@ -60,7 +60,7 @@ extern "C" {
 fn win_api_call(x: Int) -> Int;
 ```
 
-支持的调用约定包括：`C`、`stdcall`、`fastcall`、`aapcs`、`swiftcall` 以及 `naked`（用于汇编互操作）。
+支持的调用约定包括：`C`、`stdcall`、`fastcall`、`sysv64`、`system`、`interrupt` 以及 `naked`（用于汇编互操作）。
 
 ## 向 C 暴露 Verum 函数 {#exposing-verum-to-c}
 
@@ -93,7 +93,7 @@ ffi MyLib {
     memory_effects = Writes(out);
     thread_safe   = true;
     errors_via    = ReturnCode(result < 0);
-    @ownership(transfer_to = "caller", borrow = [input])
+    @ownership(transfer_to = "caller")
 }
 ```
 
@@ -114,8 +114,8 @@ ffi MyLib {
   - `Errno`——线程局部的 `errno`。
   - `ReturnCode(pattern)`——哨兵返回值。该模式指明何种返回值视为错误：`ReturnCode(result < 0)` 表示“负返回值代表错误”。
   - `ReturnValue(expr)`——调用返回一个特定区分值；若返回值等于 `expr`，则表示发生了错误。可选的 `with Errno` 后缀表示由 `errno` 携带错误码：`ReturnValue(null) with Errno`。
-  - `Exception`——C++ 异常（用于 `extern "C++"`）。
-- **`@ownership(...)`**——谁拥有分配的内存、哪些是借用的、哪些发生了转移。模式包括：
+  - `Exception`——FFI 错误协议文法中的外部栈展开 / 异常边界（`extern "C++"` 本身不受支持；请将 C++ 库封装在 `extern "C"` 垫片中）。
+- **`@ownership(...)`**——为边界声明单一的所有权模式：
   - `transfer_to = "caller"`——调用返回一个拥有所有权的资源；调用方必须负责释放。
   - `transfer_from = "caller"`——调用接管某个参数的所有权；调用方不得再使用它。
   - `borrow`——所有权不变；调用方保留所有权。
@@ -158,7 +158,7 @@ type CStruct is {
 
 - 数组长度必须解析为不超过布局大小上限的正常量，且聚合类型嵌套与类型别名展开均受深度限制（最多 8 层）。
 - 不支持的非 C 字段类型——`Tuple`、非定长 `Slice`、`Text`、泛型类型、未解析的类型路径、未显式指定整数 `@repr(...)` 的和类型、循环或过深的类型别名，以及按值递归的记录——均会在编译期报错。
-- 外部函数签名中不能按值传递或返回定长数组 `[T; N]`（无论直接使用还是通过类型别名）。请改用指针或引用：`&[T; N]`、`&mut [T; N]`、`&unsafe [T; N]`、`*const [T; N]` 和 `*mut [T; N]` 均为合法的指针参数（`CType::Ptr`）。
+- 外部函数签名中不能按值传递或返回定长数组 `[T; N]`（无论直接使用还是通过类型别名）。请改用指针或引用：`&[T; N]`、`&mut [T; N]`、`&unsafe [T; N]`、`*const [T; N]` 和 `*mut [T; N]` 均为合法的指针参数。
 
 在 64 位 ARM 和 x86 目标平台上，AOT 调用方可以将局部构造的、仅包含布尔和整数字段的扁平 `@repr(C)` 记录借用给具有固定签名的外部函数。编译器会按声明的 C 偏移量布局每个字段。对于可变参数，它会在调用返回后将字段复制回原处。例如，Darwin 的 `kevent` 会在管道中存在四个字节时报告四个可用字节，其带符号的 filter 以及完整指针大小的 user 值都能准确传回调用方。
 
@@ -209,12 +209,19 @@ fn compare_bytes(left: *const Byte, right: *const Byte) -> Int32 {
 `verum.toml`：
 
 ```toml
-[dependencies]
-openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+[linker]
+library_paths = ["/usr/local/lib"]
+libraries = ["ssl", "crypto"]
+extra_flags = ["-Wl,--as-needed"]
 
-[build]
-link-search = ["/usr/local/lib"]
-c-flags = ["-DOPENSSL_VERSION=3"]
+[linker.linux]
+libraries = ["ssl", "crypto"]
+
+[linker.macos]
+extra_flags = ["-framework", "Security"]
+
+[linker.windows]
+libraries = ["kernel32", "user32"]
 ```
 
 对于复杂配置，也可以使用构建脚本。参见 **[构建系统](/zh/docs/tooling/build-system)**。
@@ -249,7 +256,7 @@ ffi Sodium {
     memory_effects = Writes(ciphertext);
     thread_safe   = true;
     errors_via    = ReturnCode(result != 0);
-    @ownership(borrow = [message, nonce, key, ciphertext])
+    @ownership(borrow)
 }
 
 const KEY_BYTES:    Int = 32;
@@ -259,23 +266,23 @@ const MAC_BYTES:    Int = 16;
 public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
     assert(Sodium.sodium_init() >= 0);
 
-    let mut nonce = [0u8; NONCE_BYTES];
+    let mut nonce: [Byte; NONCE_BYTES] = [0; NONCE_BYTES];
     unsafe {
-        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+        Sodium.randombytes_buf((&mut nonce[..]).as_mut_ptr(), NONCE_BYTES);
     }
 
-    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    let mut out: List<Byte> = List.with_capacity(message.len() + MAC_BYTES);
     out.resize(message.len() + MAC_BYTES, 0);
     let rc = unsafe {
         Sodium.crypto_secretbox_easy(
             out.as_mut_ptr(), message.as_ptr(), message.len(),
-            nonce.as_ptr(), key.as_ptr(),
+            (&nonce[..]).as_ptr(), (&key[..]).as_ptr(),
         )
     };
     assert(rc == 0);
 
     let mut framed = List.from(nonce);
-    framed.extend(out);
+    framed.extend(out.into_iter());
     framed
 }
 ```

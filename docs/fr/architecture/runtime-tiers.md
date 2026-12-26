@@ -4,7 +4,7 @@ title: "Niveaux et profils d’exécution"
 description: "Modes d’exécution (interpréteur vs AOT), niveaux de sûreté CBGR et les six profils d’exécution selon lesquels la stdlib est organisée — avec indication de ce qui est implémenté sur chaque axe."
 locale: "fr"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "05f27f8680f1f112"
+canonicalSha256: "3a6db56e33902c4a"
 slug: "/fr/docs/architecture/runtime-tiers"
 ---
 
@@ -143,8 +143,8 @@ flowchart TD
     VBC[["Bytecode VBC"]]
     CPU["Chemin CPU<br/>VBC → LLVM IR → natif x86_64 / aarch64"]
     GPU["Chemin GPU<br/>VBC → MLIR (verum.tensor → linalg → gpu → …)<br/>→ PTX / HSACO / SPIR-V / Metal"]
-    CPUIMPL[/"pipeline.rs::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
-    GPUIMPL[/"pipeline.rs::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>déclencheur :</b> @device(GPU) ou seuil d’op. tensorielles"/]
+    CPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
+    GPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>déclencheur :</b> @device(GPU) ou seuil d’op. tensorielles"/]
 
     VBC --> CPU --> CPUIMPL
     VBC --> GPU --> GPUIMPL

@@ -4,7 +4,7 @@ title: コード生成
 description: "Verum ドキュメント: コード生成。"
 locale: "ja"
 canonicalId: "architecture/codegen"
-canonicalSha256: "17c6cfa27dc65590"
+canonicalSha256: "044698797fa78a9e"
 slug: "/ja/docs/architecture/codegen"
 ---
 
@@ -65,6 +65,7 @@ Verum 言語および標準ライブラリのプリミティブを実装しま�
 | `static_initialization.ll` | モジュール static 変数の一回限り初期化の調整 | `static_initialization.rs` |
 | `recording_guards.ll` | 自動微分勾配記録ガード | `recording_guards.rs` |
 | `dense_hessian.ll` | 密ヘシアン自動微分ヘルパー | `dense_hessian.rs` |
+| `reverse_tape.ll` | スカラー逆伝播モード自動微分テープの記録および VJP リプレイ | `dense_hessian.rs` |
 
 組み込み関数ディスパッチの権限、返却参照のキャリア規則、および FFI バイトバッファ契約の全体像については、
 **[組み込み関数および ABI 契約](/ja/docs/architecture/intrinsic-and-abi-contracts)**
@@ -159,7 +160,7 @@ LLVM IR 出力におけるプラットフォームごとのすべての判断 �
 ### インラインアセンブリ {#inline-assembly}
 
 `asm.rs` は、型付き制約オペランド（`in("reg")`、`out("reg")`、`inout("reg")`、`sym`）
-およびオプション（`nostack`、`nomem`、`preserves_flags`、`noreturn`、`att_syntax`、`raw`）を用いて、
+およびオプション（`pure`、`volatile`、`nostack`、`nomem`、`readonly`、`preserves_flags`、`noreturn`、`may_unwind`、`intel` / `att_syntax`、`raw`）を用いて、
 Verum の `@asm(...)` 式をカーネルやドライバ向けの LLVM インラインアセンブリへ直接ローワリングします。
 
 ```verum
@@ -223,7 +224,10 @@ flowchart TD
 
 すべてのテンソル操作は主オペコード `TensorExtended`（`0xFC`）を通り、
 `crates/verum_vbc/src/instruction.rs` で定義された 2 バイト目の `TensorSubOpcode`
-（または `TensorExtSubOpcode` オーバーフローサブオペコード）でディスパッチされます。
+でディスパッチされます。`TensorExtSubOpcode` 内のオーバーフロー操作は、
+長さプレフィックス付きエンベロープ（`[0xFC, 0xFF, varint(1 + payload_len), ext_sub_op, payload...]`。
+以下ではオペコードプレフィックス `0xFC 0xFF <ext_sub_op>` として表記）内で
+予約済みエスケープバイト `TENSOR_EXT_ESCAPE_SUB_OP = 0xFF` を使用します：
 
 | VBC サブオペコード（`TensorExtended`, `0xFC`） | エンコーディング | `verum.tensor` / MLIR オペレーション | ターゲットローワリング |
 |-------------------------------------------|----------|--------------------------|-----------------|
@@ -233,11 +237,11 @@ flowchart TD
 | `TensorSubOpcode::Einsum` | `0xFC 0xF7` | `linalg.generic` | ターゲット固有の縮約 |
 | `TensorSubOpcode::Softmax` | `0xFC 0xFD` | `scf.for` + `arith` | オンライン softmax |
 | `TensorSubOpcode::LayerNorm` | `0xFC 0xFE` | カスタム | 融合カーネル |
-| `TensorSubOpcode::BatchNorm` | `0xFC 0xFF` | カスタム | 融合カーネル |
-| `TensorExtSubOpcode::RmsNorm` | `0xFC 0x00` | カスタム | 融合カーネル |
-| `TensorExtSubOpcode::FlashAttention` | `0xFC 0x01` | `verum.tensor.flash_attention` | ベンダー組み込み関数 |
+| `TensorSubOpcode::BatchNorm` | `0xFC 0xB9` | カスタム | 融合カーネル |
+| `TensorExtSubOpcode::RmsNorm` | `0xFC 0xFF 0x00` | カスタム | 融合カーネル |
+| `TensorExtSubOpcode::FlashAttention` | `0xFC 0xFF 0x01` | `verum.tensor.flash_attention` | ベンダー組み込み関数 |
 
-Flash attention（`TensorExtSubOpcode::FlashAttention`、`0xFC 0x01`）は
+Flash attention（`TensorExtSubOpcode::FlashAttention`、`0xFC 0xFF 0x01`）は
 ターゲットまで単一の `verum.tensor.flash_attention` オペレーションとして維持されます —
 ローワリングは `linalg` からパターンを再構築するのではなく、ベンダー組み込み関数を直接出力します。
 

@@ -4,7 +4,7 @@ title: Tipos lineales y afines
 description: Recursos de exactamente una vez y de a lo sumo una vez a nivel de tipos, aplicados en tiempo de compilación sin costo en tiempo de ejecución.
 locale: "es"
 canonicalId: "language/linearity"
-canonicalSha256: "822315a04c2d99d1"
+canonicalSha256: "e9465ba4cb3c9217"
 slug: "/es/docs/language/linearity"
 ---
 
@@ -116,9 +116,9 @@ type_def        = visibility , 'type' , [ linearity_qualifier ] , identifier , [
                 , 'is' , type_definition_body ;
 ```
 
-Tanto `linear` como `affine` son palabras clave **contextuales** — las tres
-palabras reservadas de Verum siguen siendo `let`, `fn`, `is`. Aún puedes
-llamar a una variable `linear` si realmente lo deseas.
+Aunque Verum designa únicamente a `let`, `fn` e `is` como palabras clave de su
+vocabulario central, tanto `linear` como `affine` son tokens reservados en el
+analizador léxico y se rechazan en posición de enlace de variable (`E071`).
 
 ### Sintaxis aplicada {#worked-syntax}
 
@@ -308,9 +308,9 @@ hacen que surja la clase correcta por sí sola.
 
 ## Linealidad y `async` {#linearity-and-async}
 
-Una `async fn` que toma un parámetro lineal es válida — el parámetro se
-consume a lo sumo una vez por cada `Future`. Pero **esperar un futuro lineal
-más de una vez** con `.await` es un error de tipo:
+Una `async fn` que toma un parámetro lineal lo consume una vez al ser llamada.
+Lanzar una tarea que captura datos lineales produce un identificador de tarea
+que no puede esperarse ni duplicarse más de una vez:
 
 ```verum
 type linear AuthToken is { bytes: List<Byte> };
@@ -319,14 +319,15 @@ async fn fetch(tok: AuthToken) -> Response using [Net] {
     http_get_with(tok).await
 }
 
-fn bad(t: AuthToken) {
-    let fut = fetch(t);
-    let r1 = fut.await;
-    // let r2 = fut.await; // ERROR: fut es lineal, ya fue esperado con await
+async fn bad(t: AuthToken) using [Net] {
+    let task = spawn fetch(t);
+    let r1 = task.await;
+    // let r2 = task.await; // ERROR: task captura datos lineales y ya fue esperada con await
 }
 ```
 
-`Future<T>` es en sí mismo lineal cuando su tarea captura datos lineales.
+Una tarea o `Future<T>` que captura datos lineales hereda la linealidad y debe
+consumirse una sola vez.
 
 ## Patrones: APIs lineales canónicas {#patterns-canonical-linear-apis}
 
@@ -360,10 +361,11 @@ conexión cerrada ni cerrar dos veces.
 ### Constructor (*builder*) con completitud en tiempo de compilación {#builder-with-compile-time-completeness}
 
 ```verum
-type linear BuilderWithHost<S>    is { url: Text, host: Text };
-type linear BuilderWithAuth<S>    is { url: Text, host: Text, auth: Auth };
+type linear BuilderEmpty    is { url: Text };
+type linear BuilderWithHost is { url: Text, host: Text };
+type linear BuilderWithAuth is { url: Text, host: Text, auth: Auth };
 
-fn start() -> BuilderEmpty { ... }
+fn start(url: Text) -> BuilderEmpty { BuilderEmpty { url } }
 
 implement BuilderEmpty {
     fn host(self, h: Text) -> BuilderWithHost { ... }
@@ -388,10 +390,10 @@ type linear Receiver<T> is { ... };
 
 fn oneshot<T>() -> (Sender<T>, Receiver<T>) { ... }
 
-implement Sender<T> {
+implement<T> Sender<T> {
     fn send(self, value: T) { ... }  // consume Sender, no puede enviar dos veces
 }
-implement Receiver<T> {
+implement<T> Receiver<T> {
     async fn recv(self) -> T { ... }
 }
 ```
@@ -401,7 +403,7 @@ implement Receiver<T> {
 ```verum
 type linear Nonce is { bytes: [Byte; 12] };
 
-fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> [Byte] {
+fn encrypt(n: Nonce, plaintext: &[Byte], key: &Key) -> List<Byte> {
     // n consumido; imposible reutilizarlo
     ...
 }
@@ -430,8 +432,8 @@ rastreador de recursos. Ninguno subsume al otro.
 Un valor lineal que fluye a través de una frontera de contexto sigue siendo lineal:
 
 ```verum
-fn run<C>(action: fn(Tx) -> Result using C) -> Result
-    using [Database]
+fn run<T, E, using C>(action: fn(Tx) -> Result<T, E> using C) -> Result<T, E>
+    using [Database, C]
 {
     let tx = db_begin();
     action(tx)  // tx consumido por action, o action falla

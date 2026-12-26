@@ -6,7 +6,7 @@ status: partial
 status_detail: "constant_time имеет частичное покрытие в интерпретаторе и нативном бэкенде в core-tests/security/util/constant_time; zeroize остаётся в статусе unverified в core-tests/security/util/zeroize (с сохранением volatile-memset на уровне кодогенерации)."
 locale: "ru"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "c99480fe7cb30cf5"
+canonicalSha256: "e0a709fbb5c2b4ad"
 slug: "/ru/docs/stdlib/subtle"
 ---
 
@@ -19,9 +19,9 @@ slug: "/ru/docs/stdlib/subtle"
 именно поэтому наивное переписывание проходит модульные тесты, но допускает
 утечку секретов в промышленной эксплуатации.
 
-- `core.subtle.constant_time` — сравнение байтовых срезов на равенство и
-  трёхвариантное сравнение, построенные с помощью битовых масок без ветвлений
-  вместо короткозамкнутого `==`.
+- `core.subtle.constant_time` — сравнение байтовых срезов, равенство строк
+  `Text` в UTF-8 и трёхвариантное сравнение байтовых срезов, построенные с
+  помощью битовых масок без ветвлений вместо короткозамкнутого `==`.
 - `core.subtle.zeroize` — энергонезависимая (volatile) очистка памяти
   (`secure_zero`, `secure_zero_text`, `secure_zero_bytes`), переживающая
   удаление мёртвых записей (DSE) на всех уровнях оптимизации.
@@ -33,6 +33,7 @@ slug: "/ru/docs/stdlib/subtle"
 | Задача | Наивный вариант, который подводит | Используйте вместо него |
 |---|---|---|
 | Сравнить секретный тег или ключ с недоверенными байтами | `==` (выходит на первом отличающемся байте) | [`constant_time_eq`](#constant-time-equality) |
+| Сравнить секретные строки UTF-8 (hex-дайджесты, bearer-токены, base64 MAC) | `==` для `Text` (прерывается на первом отличающемся байте) | [`constant_time_eq_text`](#constant-time-equality) |
 | Сравнить длинные целые или секретные байтовые массивы фиксированной длины | Лексикографический цикл `<` / `==` | [`constant_time_compare`](#constant-time-equality) |
 | Стереть секретные байты или `Text` перед освобождением | Обычное присваивание или не-volatile `memset` (удаляется DSE) | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
@@ -56,6 +57,10 @@ slug: "/ru/docs/stdlib/subtle"
   в цикле по каждому байту, накапливая
   `diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32))`, и один раз после
   цикла проверяет `diff == 0`.
+- `constant_time_eq_text(a, b)` напрямую делегирует вызов в
+  `constant_time_eq(a.as_bytes(), b.as_bytes())` над базовыми байтовыми
+  срезами UTF-8, благодаря чему сравнение секретных строк использует тот же
+  аккумулятор без ветвлений.
 - `constant_time_compare(a, b)` проходит по всем байтам срезов равной длины и
   использует маску нуля без ветвлений
   `let nonzero_mask = (diff | (0 - diff)) >> 63; let zero_mask = !nonzero_mask; diff = diff | (d & zero_mask);`,
@@ -68,11 +73,15 @@ slug: "/ru/docs/stdlib/subtle"
 ```verum
 mount core.subtle.constant_time.{
     constant_time_eq,
+    constant_time_eq_text,
     constant_time_compare,
 };
 
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
+
+@verify(constant_time)
+public fn constant_time_eq_text(a: &Text, b: &Text) -> Bool;
 
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
@@ -81,10 +90,11 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | Функция | Возвращаемое значение | Поведение при неравных длинах |
 |---|---|---|
 | `constant_time_eq(a: &[Byte], b: &[Byte])` | `Bool` | Немедленно возвращает `false`; длина считается публичной |
+| `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Немедленно возвращает `false`; длина в байтах UTF-8 считается публичной |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Немедленно сравнивает длины (`-1`, если `a.len() < b.len()`, иначе `1`) |
 
 :::warning{title="Текущая граница кодогенерации для `@verify(constant_time)`"}
-Обе функции в исходном коде помечены атрибутом `@verify(constant_time)` для
+Все три функции в исходном коде помечены атрибутом `@verify(constant_time)` для
 документирования намерения и используют алгоритмы с битовыми масками на чистом
 Verum, избегающие ветвлений, зависящих от секрета, на уровне исходного кода.
 **Автоматическая верификация компилятором/кодогенератором машинной трансляции с
@@ -98,9 +108,10 @@ Verum, избегающие ветвлений, зависящих от секр
 
 ### Когда использовать {#when-to-use}
 
-Всегда используйте `constant_time_eq` вместо `==` при сравнении:
+Всегда используйте `constant_time_eq` (для байтовых срезов) или
+`constant_time_eq_text` (для значений `Text` в UTF-8) вместо `==` при сравнении:
 
-- Тегов аутентификации HMAC, Poly1305 или BLAKE3 с ключом.
+- Тегов аутентификации HMAC, Poly1305 или BLAKE3 с ключом (сырые байты, hex или base64).
 - Хешей паролей, bearer-токенов, API-ключей и идентификаторов сессий.
 - Отпечатков сертификатов и байтовых компонент подписи.
 
@@ -111,11 +122,15 @@ Verum, избегающие ветвлений, зависящих от секр
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
-mount core.subtle.constant_time.{constant_time_eq};
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
 
 fn verify_tag(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
     constant_time_eq(&expected, tag)
+}
+
+fn verify_bearer_token(expected: &Text, provided: &Text) -> Bool {
+    constant_time_eq_text(expected, provided)
 }
 ```
 
@@ -191,7 +206,7 @@ fn use_ephemeral_secret() {
 | Файл | Назначение |
 |---|---|
 | `core/subtle/mod.vr` | Зонтичный модуль, экспортирующий `constant_time` и `zeroize` |
-| `core/subtle/constant_time.vr` | `constant_time_eq` и `constant_time_compare` |
+| `core/subtle/constant_time.vr` | `constant_time_eq`, `constant_time_eq_text` и `constant_time_compare` |
 | `core/subtle/zeroize.vr` | `secure_zero`, `secure_zero_text` и `secure_zero_bytes` |
 
 ## См. также {#see-also}

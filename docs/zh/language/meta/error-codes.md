@@ -4,13 +4,13 @@ title: 元系统诊断
 description: "元系统错误码（`M0xx`–`M6xx`）、表达式位置元函数错误（`E0410`、`E0441`–`E0446`）、属性警告（`W0400`–`W0403`）、阶段警告（`W1000`–`W1002`）以及元代码检查器提示的完整参考。"
 locale: "zh"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "534e82bf1741bd90"
+canonicalSha256: "a43a6c0e2b1c6031"
 slug: "/zh/docs/language/meta/error-codes"
 ---
 
 # 元子系统诊断 {#meta-subsystem-diagnostics}
 
-元编程子系统通过标准的编译器诊断管线（`verum build`、`verum check`、LSP 以及 `--format json`）发出结构化诊断信息。
+元编程子系统通过标准的编译器诊断管线（`verum build`、`verum check` 与 LSP）发出结构化诊断信息。
 
 本页记录由以下模块发出的全部诊断码：
 
@@ -31,7 +31,7 @@ slug: "/zh/docs/language/meta/error-codes"
 | `E0444` | 元函数参数违反其 `ArgKind`（`TextLiteral`、`Ident`、`Numeric`、`Float`、`Interval`），或在值位置使用了立方类型标记。 |
 | `E0445` | 由程序自身的 `@error("...")` 调用引发的编译期错误。 |
 | `E0446` | 非零元数元函数未加括号而以裸名称引用（不能直接作为值传递；请包裹在 lambda 中）。 |
-| `E0000` / `W0000` | 由编译期代码直接引发的诊断（`@compile_error` / `@compile_warning`）。 |
+| `E0000` / `W0000` | 在 `meta fn` 内部通过 `compile_error` / `compile_warning` 内建函数（`using [CompileDiag]`）引发的诊断；在表达式位置，请使用 `@error("...")`（`E0445`）或 `@warning("...")`。 |
 
 ## 声明属性、派生与阶段警告 {#declaration-attribute-derive-and-stage-warnings}
 
@@ -185,7 +185,7 @@ error[M402]: Hygiene violation for 'x': accidental capture of caller binding
    = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-向 `verum build` 或 `verum check` 传入 `--format json` 会输出机器可读的 JSON 诊断对象，适用于编辑器工具与 CI 流水线。
+`verum build` 与 `verum check` 会在标准错误输出（stderr）上以人类可读的格式渲染诊断信息（这两个命令当前均不接受 `--format json` 标志）。机器可读的 JSON 诊断信息可通过 LSP 以及支持 JSON 输出的命令获取，例如 `verum lint --format json`、`verum test --format json`、`verum bench --format json`、`verum audit --format json` 和 `verum verify --lsp-mode`。
 
 ## 另请参阅 {#see-also}
 

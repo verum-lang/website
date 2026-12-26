@@ -4,7 +4,7 @@ title: 内存模型
 description: Verum 的内存模型 —— 默认按值复制、可选的仿射与线性所有权、三层 CBGR 引用、值复制语义以及分配器架构。
 locale: "zh"
 canonicalId: "language/memory-model"
-canonicalSha256: "c548c9c0c8b4aebd"
+canonicalSha256: "964dda46a5e55d23"
 slug: "/zh/docs/language/memory-model"
 ---
 
@@ -251,15 +251,16 @@ Heap (thread-local)  →  Segment (32 MiB)  →  Page (64 KiB / 512 KiB)
 - **Segment** —— 32 MiB 大块，由单次 `mmap`（Linux）/ `mach_vm_allocate`（macOS）/ `VirtualAlloc`（Windows）支撑。追踪其 512 × 64 KiB 切片中哪些已提交、哪些已调度待回收。
 - **Page** —— 每个页对应单一大小级别。包含三条空闲链表：线程局部（`free`）、延迟局部（`local_free`）和跨线程（`xthread_free`，原子操作）。
 
-### 73 个大小级别（12.5 % 间距） {#73-size-classes-12-5-spacing}
+### 73 个大小级别（每倍频程 4 个子分箱） {#73-size-classes-12-5-spacing}
 
 | 范围 | 级别数 | 间距 |
 |------------------|---------|---------|
 | 8 – 64 B | 8 | 精确 8 字节分箱 |
-| 80 – 1 024 B | 16 | 对数分布，12.5 % |
-| 1 280 B – 64 KiB | 32 | 对数分布 |
-| 80 KiB – 4 MiB | 16 | 对数分布 |
-| > 5 MiB | 1 | `huge` 分箱 —— 专用段 |
+| 80 – 1 024 B | 16 | 对数分布，每倍频程 4 个分箱 |
+| 1 280 B – 64 KiB | 24 | 对数分布，每倍频程 4 个分箱 |
+| 80 KiB – 4 MiB | 24 | 对数分布，每倍频程 4 个分箱 |
+| 5 MiB | 1 | 最高常规分箱（`5 242 880` B） |
+| > 5 MiB | — | `huge` 分箱 —— 专用段 |
 
 分配分类：
 
@@ -267,8 +268,8 @@ Heap (thread-local)  →  Segment (32 MiB)  →  Page (64 KiB / 512 KiB)
 |--------|-----------|-----------|
 | small | ≤ 8 KiB | 64 KiB |
 | medium | ≤ 64 KiB | 512 KiB |
-| large | ≤ 16 MiB | 专用 |
-| huge | > 16 MiB | 专用段 |
+| large | ≤ 5 MiB | 专用 |
+| huge | > 5 MiB | 专用段 |
 
 ### 快速路径（约 7 条指令） {#fast-path-7-instructions}
 

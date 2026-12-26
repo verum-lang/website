@@ -4,7 +4,7 @@ title: Mécanismes internes de CBGR
 description: "Documentation Verum : mécanismes internes de CBGR."
 locale: "fr"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/fr/docs/architecture/cbgr-internals"
 ---
 
@@ -201,7 +201,7 @@ atteint `GEN_MAX`, il :
    que de boucler silencieusement et de créer un aliasing ABA).
 2. Réinitialise `generation` à `GEN_INITIAL` via CAS.
 3. Notifie le gestionnaire d’époque global
-   (`core/mem/epoch.vr::notify_generation_wraparound`).
+   (`core.mem.epoch.notify_generation_wraparound` dans `core/mem/epoch.vr`).
 
 Toute référence obsolète portant l’époque précédente échoue à la
 validation lors de son prochain déréférencement, même si le compteur de

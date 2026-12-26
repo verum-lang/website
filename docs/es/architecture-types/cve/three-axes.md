@@ -5,7 +5,7 @@ description: "Constructivo / Verificable / Ejecutable: las tres dimensiones inde
 slug: "/es/docs/architecture-types/cve/three-axes"
 locale: "es"
 canonicalId: "architecture-types/cve/three-axes"
-canonicalSha256: "1a142ef71235c21f"
+canonicalSha256: "511a058c73c26184"
 ---
 
 # CVE — tres ejes (C / V / E) {#cve-three-axes-c-v-e}
@@ -55,7 +55,7 @@ clase.
 | Modo | Significado | Superficie en Verum |
 |------|-------------|---------------------|
 | **Presente** | Constructor realizado; testigo computable. | `fn id<T>(x: T) -> T { x }` — la identidad polimórfica es un constructor. |
-| **Parcial** | Constructor formulado; el tipo testigo existe pero no se exhibe ningún habitante. | `type Halts(p: Program);` (sin constructor) |
+| **Parcial** | Constructor formulado; el tipo testigo existe pero no se exhibe ningún habitante. | `type Halts is (Program);` (sin constructor) |
 | **Ausente** | Ningún constructor, ni siquiera parcial; la afirmación es puramente descriptiva. | «Este problema es difícil.» |
 
 ### 1.2 Por qué importa la constructividad {#1-2-why-constructiveness-matters}
@@ -69,10 +69,13 @@ verificación, la distinción tiene consecuencias reales:
 - Una prueba no constructiva le indica al programa que el testigo
   existe, pero no ofrece forma alguna de obtenerlo.
 
-La canalización `verum extract` + extracción de programas de Verum se
-apoya en la constructividad. Un Teorema `[T]` con contenido de prueba
-únicamente clásico se extrae hacia la metateoría, pero no hacia código
-ejecutable.
+El diseño de `verum extract` + extracción de programas de Verum se apoya en la
+constructividad (`verum extract` actualmente emite esqueletos fuente por
+objetivo —`.vr`, `.ml`, `.lean`, `.v`— a partir de atributos `@extract` /
+`@extract_witness` / `@extract_contract` en lugar de realizar una extracción
+completa de términos de prueba elaborados). Un Teorema `[T]` con contenido de
+prueba únicamente clásico permanece en el nivel metateórico en lugar de
+reducirse a código ejecutable.
 
 ### 1.3 Constructividad frente a relevancia de prueba {#1-3-constructiveness-vs-proof-relevance}
 
@@ -160,7 +163,7 @@ operacionalmente distintos. Confundirlos es una fuente habitual de
 juicios poco claros que ocultan el estado real de un artefacto. El eje
 CVE-E descansa en **uno** de estos sentidos y debe distinguirlo de sus
 vecinos. La enumeración `ExecutabilitySense` de Verum
-(`core/architecture/types.vr::ExecutabilitySense`) expone los tres; el
+(`core.architecture.types.ExecutabilitySense`) expone los tres; el
 anclaje de solidez `executability_sense_canonical_unique`
 (`core/architecture/types.vr`) exige que exactamente uno de ellos
 (`StructuralReadiness`) ancle CVE-E.
@@ -193,7 +196,7 @@ el punto de entrada típico para la colisión de registros
 auditoría que lee «ejecutable» cuando el artefacto no es redesplegable.
 
 El auxiliar de Verum `executability_sense_is_canonical_e` (espejo del
-método del núcleo `ExecutabilitySense::is_canonical_e`) confirma que,
+método del núcleo `verum_kernel::arch::ExecutabilitySense::is_canonical_e`) confirma que,
 entre sus tres constructores, únicamente `StructuralReadiness` es
 canónico-E:
 
@@ -235,8 +238,11 @@ C, V y E positivos porque son las que se distribuyen.
 
 Esta es también la razón por la que la [canalización de extracción de
 programas](../../verification/program-extraction.md) de Verum es un
-subsistema de primera clase en lugar de una característica secundaria:
-la extracción *es* el eje E hecho operacional.
+subsistema de primera clase en lugar de una característica secundaria: la
+extracción está diseñada para hacer operacional el eje E (con `verum extract`
+emitiendo actualmente esqueletos fuente por objetivo `.vr`, `.ml`, `.lean` y
+`.v` a partir de atributos `@extract`, mientras que la reducción completa de
+términos de prueba elaborados sigue siendo independiente).
 
 ### 3.3 Ejecutabilidad frente a eficiencia {#3-3-executability-vs-efficiency}
 

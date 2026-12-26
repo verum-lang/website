@@ -1,10 +1,10 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: Обзор языка
 description: Десятиминутный обзор Verum — типы, протоколы, уточнения, ссылки, контексты, конкурентность, верификация и метапрограммирование.
 locale: "ru"
 canonicalId: "getting-started/tour"
-canonicalSha256: "727f1ccede4af4bc"
+canonicalSha256: "7f8e5bc9dda4ef84"
 slug: "/ru/docs/getting-started/tour"
 ---
 
@@ -85,7 +85,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 Предикаты уточнения являются частью типа. Они проверяются на
 границах, где значения переходят из неограниченных в уточнённые, и стираются
 во время выполнения при успешном доказательстве. Маршрутизатор возможностей SMT
-(`verum_smt.BackendSwitcher`) выбирает бэкенд — одиночный адаптер или
+(`verum_smt::SmtBackendSwitcher`) выбирает бэкенд — одиночный адаптер или
 портфель решателей — на основе сочетания теорий в предикате.
 
 ## 5. Трёхуровневые ссылки {#5-three-tier-references}
@@ -181,7 +181,9 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
   `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
   `reliable`, `certified`, `coherent_static`, `coherent_runtime`,
   `coherent` и `synthesize` — плюс отслеживаемый аудитом обходной путь `assume`
-  (`verum audit --assumptions`). См.
+  (просматривайте реестры доказательств и аксиом с помощью
+  `verum audit --proof-honesty`, а внешние постулаты — с помощью
+  `verum audit --framework-axioms`). См.
   [Постепенная верификация](/ru/docs/verification/gradual-verification).
 
 ## 9. Зависимые типы и теоремы {#9-dependent-types-and-theorems}

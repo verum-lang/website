@@ -5,7 +5,7 @@ description: "Уровень корпуса в ATS-V: варианты CorpusInv
 slug: "/ru/docs/architecture-types/primitives/corpus"
 locale: "ru"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "2a1e3004ccda16be"
+canonicalSha256: "6b2ae6f8d740b01d"
 ---
 
 # Corpus — межмодульные примитивы {#corpus-cross-cog-primitives}
@@ -195,7 +195,7 @@ module my_app.root;
 ```
 
 Передача нераспознанных имён полей в `@arch_corpus(...)` вызывает
-`ArchParseError::UnknownField`. Если `invariants` опущено, по умолчанию
+`ArchParseError.UnknownField`. Если `invariants` опущено, по умолчанию
 применяется полный канонический перечень из 4 инвариантов.
 
 ## 5. Транзитивный обходчик смежных модулей (AP-019 / AP-024) {#5-transitive-peer-walker-ap-019-ap-024}

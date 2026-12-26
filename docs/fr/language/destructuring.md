@@ -4,7 +4,7 @@ title: "Déstructuration"
 description: "Déstructuration de tuples, tableaux, enregistrements et motifs imbriqués dans `let`, l'affectation et les paramètres."
 locale: "fr"
 canonicalId: "language/destructuring"
-canonicalSha256: "1d92d4f71d4b32d5"
+canonicalSha256: "12bb3abfc69a6817"
 slug: "/fr/docs/language/destructuring"
 ---
 
@@ -87,7 +87,7 @@ let Circle { center: Point { x, y, .. }, radius } = disc();
 
 ### Variantes {#variants}
 
-La déstructuration de variantes combine les formes d'enregistrement et de tuple :
+La déstructuration de variantes combine les formes d'enregistrement et de tuple. Comme un type somme à plusieurs variantes est **réfutable**, un `let` nu est rejeté — utilisez `let ... else`, `if let` ou `match` :
 
 ```verum
 type Event is
@@ -95,10 +95,16 @@ type Event is
     | Keypress { code: Int, modifiers: Modifiers }
     | Tick;
 
-let Event.Click(pos) = ev;                   // variante tuple
-let Event.Keypress { code, modifiers } = ev; // variante enregistrement
-let Event.Tick = ev;                         // variante unité
+let Event.Click(pos) = ev else { return; };  // variante tuple réfutable
+
+match ev {
+    Event.Click(pos)                   => handle_click(pos),
+    Event.Keypress { code, modifiers } => handle_key(code, modifiers),
+    Event.Tick                         => handle_tick(),
+}
 ```
+
+Un `let` nu n'est valide que pour un type irréfutable à une seule variante.
 
 ## Affectation par déstructuration {#destructuring-assignment}
 
@@ -114,11 +120,13 @@ let mut xs = [0, 0, 0, 0];
 [xs[0], xs[1]] = [42, 43];                   // affectation par position de tableau
 ```
 
-Affectation par déstructuration d'enregistrement :
+L'affectation par déstructuration d'enregistrement réaffecte les variables mutables existantes nommées par le motif :
 
 ```verum
 let mut cfg = Config.default();
-Config { timeout, .. } = load_override();    // mettre à jour le champ timeout
+let mut timeout = cfg.timeout;
+Config { timeout, .. } = load_override();    // réaffecte la variable locale `timeout`
+cfg.timeout = timeout;
 ```
 
 ### Affectation composée avec déstructuration {#compound-assignment-with-destructuring}
@@ -138,7 +146,7 @@ let mut scores = [10, 20, 30];
 Lorsqu'une déstructuration peut échouer — un motif réfutable — utilisez `let else` pour imposer une branche de repli divergente :
 
 ```verum
-let Some(user) = registry.find(id) else {
+let Maybe.Some(user) = registry.find(id) else {
     return Response.not_found();
 };
 
@@ -158,8 +166,8 @@ Les valeurs temporaires examinées dans `let ... else` restent possédées penda
 Plusieurs motifs réfutables peuvent s'enchaîner avec `&&` dans `if`/`while` :
 
 ```verum
-if let Some(a) = ra
-   && let Some(b) = rb
+if let Maybe.Some(a) = ra
+   && let Maybe.Some(b) = rb
    && a + b > threshold
 {
     process(a, b);
@@ -171,7 +179,7 @@ Les liaisons s'accumulent : `a` est dans la portée lors de l'évaluation du mot
 `while let` fonctionne de la même façon :
 
 ```verum
-while let Some(line) = reader.next_line()
+while let Maybe.Some(line) = reader.next_line()
       && !line.starts_with("# ")
 {
     process(line);
@@ -198,19 +206,22 @@ for (i, item) in items.enumerate() {
 
 ## Déstructuration dans les paramètres de fonction {#destructuring-in-function-parameters}
 
-Le motif d'un paramètre est un motif quelconque :
+Le motif d'un paramètre peut être n'importe quel motif **irréfutable** (tuples, enregistrements, tableaux de longueur fixe) :
 
 ```verum
 fn manhattan((x, y): (Int, Int)) -> Int {
     x.abs() + y.abs()
 }
 
-fn handle(Event.Keypress { code, .. }: &Event) {
-    if code == 27 { exit_app(); }
+fn area(Rect { width, height }: &Rect) -> Float {
+    width * height
 }
+
+// Rejeté — une variante d'un type somme à plusieurs variantes est réfutable :
+// fn handle(Event.Keypress { code, .. }: &Event) { ... }
 ```
 
-Les motifs sur les paramètres doivent être **irréfutables** — ils doivent toujours correspondre. Un motif réfutable (par exemple une variante) en position de paramètre est une erreur de compilation. Utilisez `match` dans le corps lorsqu'une forme réfutable est nécessaire.
+Les motifs sur les paramètres doivent être **irréfutables** — ils doivent toujours correspondre. Un motif réfutable (comme une variante d'un type somme à plusieurs variantes) en position de paramètre est une erreur de compilation. Utilisez `match` dans le corps lorsqu'une forme réfutable est nécessaire.
 
 ## Reste et ignorance {#rest-and-ignore}
 
@@ -244,13 +255,17 @@ La déstructuration, l'affectation et `let else` prennent tous en charge les for
 
 ## Attributs sur les motifs {#attributes-on-patterns}
 
-Les liaisons individuelles de motifs peuvent porter des attributs, pour des indications d'optimisation ou de la documentation :
+Les motifs de paramètres de fonction peuvent porter des attributs valides pour les paramètres, tels que `@unused`, `@noescape` ou `@no_alias` :
 
 ```verum
-fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+@must_use
+fn process(@unused x: Int, @noescape input: &Buffer) -> Out { ... }
 
-let @cold (fallback, recovery) = disaster_path();
+@cold
+fn disaster_path() -> (Fallback, Recovery) { ... }
 ```
+
+Les attributs ciblant les fonctions ou les types, tels que `@must_use` et `@cold`, s'attachent à la déclaration de fonction ou de type plutôt qu'aux paramètres individuels (`W0401`) ou aux liaisons `let` (les instructions `let` n'acceptent pas d'attributs entre `let` et le motif).
 
 ## Grammaire {#grammar}
 

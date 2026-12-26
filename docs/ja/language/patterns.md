@@ -4,7 +4,7 @@ title: パターン
 description: "Verum ドキュメント: パターン。"
 locale: "ja"
 canonicalId: "language/patterns"
-canonicalSha256: "11d9814ce6b69f31"
+canonicalSha256: "3179396253e29700"
 slug: "/ja/docs/language/patterns"
 ---
 
@@ -204,7 +204,7 @@ match value {
 }
 ```
 
-`x is T` は、コンパイル時型 `T` の値にマッチし、束縛を絞り込むパターンです。これは真偽値述語としての式としても存在します。
+`x is T` は、実行時型が `T` である値にマッチし、束縛を絞り込むパターンです。これは真偽値述語としての式としても存在します。
 
 ```verum
 if value is Maybe.Some(x) && x > 0 { ... }
@@ -239,11 +239,11 @@ match n {
 
 ```verum
 fn parse_int(s: Text) -> Maybe<Int> { ... }
-pattern ParseInt(n: Int)(s: Text) = parse_int(s);
+pattern ParseInt(s: Text) -> Maybe<Int> = parse_int(s);
 
 match input {
-    ParseInt(n) => f"got {n}",
-    _           => "not a number",
+    ParseInt()(n) => f"got {n}",
+    _             => "not a number",
 }
 ```
 
@@ -301,10 +301,10 @@ match n {
 
 ### SMT によるガード検証 {#guard-verification-with-smt}
 
-`@verify(exhaustiveness)` を使用して、真偽値／算術ガードの SMT 検証をオプトインします。
+SMT ガード検証が有効になっている場合、`@verify(formal)` を使用して真偽値および算術ガードの形式的 SMT 検証をオプトインします。
 
 ```verum
-@verify(exhaustiveness)
+@verify(formal)
 fn classify(n: Int) -> Text {
     match n {
         x if x > 0   => "pos",
@@ -360,7 +360,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ### 設定オプション {#configuration-knobs}
 
-網羅性チェッカーは 4 つの設定サーフェスを公開しています。ドキュメント化された各フィールドはコンシューマによってすべて尊重されます（機能しないダミー設定はありません）。ユーザー向けの契約は「フィールドを設定すれば違いが観測できる」ことです。メインの `ExhaustivenessConfig` と依存パターン版のバリアントは同じ出力セマンティクスを共有しており、`warn_all_guarded` や `max_witnesses` を切り替えると、オーケストレータがどちらのチェッカーを経由させても同一の観測可能な効果を生じます。
+網羅性チェッカーは 4 つの設定サーフェスを公開しており、その各フィールドが解析挙動を直接制御します。メインの `ExhaustivenessConfig` と依存パターン版のバリアントは同じ出力セマンティクスを共有しており、`warn_all_guarded` や `max_witnesses` を切り替えると、どちらのチェッカーを経由しても同じ観測可能な挙動を生じます。
 
 #### `ExhaustivenessConfig`（メインパス） {#exhaustivenessconfig-main-path}
 
@@ -391,7 +391,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `check_redundancy` | `true` | 行列に対する冗長性パスを切り替えます。 |
 | `warn_all_guarded` | `true` | すべてのパターンにガードが付いている場合、W0603 `AllGuarded` 診断を出力します。`warn_all_guarded_enabled()` を通じて参照されます。 |
 | `use_smt_for_guards` | `false` | `use_smt_for_guards_enabled()` を通じて参照されます。チェッカーを `SmtGuardVerifier`（`verum_smt` 由来）でラップする下流オーケストレータは、match を網羅的と宣言する前にガード付きパターンを SMT に渡すかどうかを判断するためにこれを参照します。 |
-| `track_index_refinements` | `true` | フェーズ 4（パターンごとのインデックス篩の計算）。 |
+| `track_index_refinements` | `true` | 依存および添字付き検査対象に対してパターンごとのインデックス篩を追跡します。 |
 
 #### `SmtGuardConfig`（`verum_types` インターフェース、`verum_smt` 実装） {#smtguardconfig-verumtypes-interface-verumsmt-implementation}
 

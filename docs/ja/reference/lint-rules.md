@@ -4,7 +4,7 @@ title: Lint ルール
 description: "Verum ドキュメント: Lint ルール。"
 locale: "ja"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "f5e2e25bb7860810"
+canonicalSha256: "b81fe942cf397830"
 slug: "/ja/docs/reference/lint-rules"
 ---
 
@@ -199,19 +199,29 @@ write_to_disk(&buf)?;                 // 伝播
 
 ### `missing-cleanup` — *warn* {#missing-cleanup-warn}
 
-リソース（ファイル、ソケット、ロック、メモリ確保）を保持する型に `Cleanup` プロトコル実装がありません。`Cleanup` がないと、明示的に解放しない限りリソースがリークします — 明示的な `close()` 呼び出しをユーザーが忘れないことに頼るのは、まさに RAII / `Cleanup` が防ぐために作られたバグパターンです。
+手動のリソース解放メソッド（`close()` や `free()`）を定義している型に自動デストラクタ実装がありません。呼び出し側が明示的な `close()` 呼び出しを忘れないことに依存すると、早期リターンやエラーパスでリソースがリークします。
+
+`core.base.protocols` にある Verum の標準ライブラリデストラクタプロトコルは `Drop`（`fn drop(&mut self)`）であり、所有された値がスコープを抜けるとランタイムによって自動的に呼び出されます。
 
 ```verum
-// 発火する
+// 発火する — デストラクタプロトコルがない手動の close()
 type FileHandle is { fd: Int };
 
-// 抑制される — 破棄時に FD を自動的に解放する
+implement FileHandle {
+    public fn close(&mut self) { close_fd(self.fd); }
+}
+
+// core.base.protocols.Drop を用いた慣用的な RAII クリーンアップ
 type FileHandle is { fd: Int };
 
-implement Cleanup for FileHandle {
-    fn cleanup(self) { close_fd(self.fd); }
+implement Drop for FileHandle {
+    fn drop(&mut self) { close_fd(self.fd); }
 }
 ```
+
+:::note{title="現在のテキストスキャン検査"}
+`missing-cleanup` のテキストスキャンパスは現在、`implement Drop for <Type>` ではなく `implement Cleanup for <Type>` ヘッダを検査します。リソース型が `Drop` を実装しているにもかかわらず `missing-cleanup` が発火する場合は、宣言に `@allow("missing-cleanup", reason = "implements Drop")` を付けて抑制してください。
+:::
 
 ### `missing-timeout` — *warn* {#missing-timeout-warn}
 
@@ -308,7 +318,7 @@ fn render(scene: &Scene) { … }        // 抑制される
 
 ### `cbgr-hotspot` — *info* {#cbgr-hotspot-info}
 
-CBGR（ケイパビリティ付き世代参照）で管理された参照の間接参照を多数含むタイトなループです。1 回の間接参照ごとに約 15 ns のコストがかかりますが、コンパイラが安全性を証明できる `&checked` に昇格させると 0 ns に削減されます。しきい値は設定項目の `--cbgr-hotspot.loop-iteration-threshold` です。
+CBGR（ケイパビリティ付き世代参照）で管理された参照の間接参照を多数含むタイトなループです。1 回の間接参照ごとに約 15 ns のコストがかかりますが、コンパイラが安全性を証明できる `&checked` に昇格させると 0 ns に削減されます。しきい値は設定項目の `[lint.rules.cbgr-hotspot].loop-iteration-threshold` です。
 
 ```verum
 let n = vec.len();
@@ -348,19 +358,19 @@ fn greet(name: Text) {
 
 ### `cbgr-budget-exceeded` — *warn* {#cbgr-budget-exceeded-warn}
 
-静的およびプロファイル駆動の CBGR バジェット強制ルールです。`[lint.cbgr_budgets]` で宣言されたモジュールごとのバジェットを、静的な管理間接参照あたり 15 ns の推定値（デフォルト）またはプロファイルファイルの実測 `deref_ns_p99` と比較します。
+`[lint.cbgr_budgets]` で宣言されたモジュールごとの CBGR 間接参照コストのバジェットを強制します。実効の間接参照あたりコストが `max_check_ns` バジェットを上回るモジュール内で管理された CBGR 参照（`&` / `&mut`）を使用するとこのルールが発火します。ホットな参照を `&checked`（コンパイラ証明済み、0 ns）または `&unsafe`（手動の安全性証明、0 ns）に昇格させてください。
 
 ```toml
 [lint.cbgr_budgets]
 default_check_ns = 15
-measurements     = "target/cbgr-profile.json"
+measurements     = "target/cbgr-profile.json"   # オプションのプロファイル JSON
 
 [lint.cbgr_budgets.modules]
 "app.handlers.*" = { max_check_ns = 30 }
-"core.runtime"   = { max_check_ns = 0 }   # 0 = 管理参照を禁止
+"core.runtime.*" = { max_check_ns = 0 }         # 0 = 管理参照を禁止
 ```
 
-プロファイルファイルの形式（`verum bench --emit-cbgr-profile` から出力）：
+解決時は最も具体的なモジュールパターンが選択され、該当しない場合は `default_check_ns` にフォールバックします。`measurements` が以下のスキーマに一致する読み取り可能な JSON プロファイルを指している場合、モジュールに記録された `deref_ns_p99` が `max_check_ns` と比較されます（`max_check_ns < deref_ns_p99` の場合に発火します）。
 
 ```json
 {
@@ -371,21 +381,7 @@ measurements     = "target/cbgr-profile.json"
 }
 ```
 
-モジュールがプロファイルに含まれている場合はその実測コストが優先され、`max_check_ns < deref_ns_p99` のときにルールが発火します。プロファイルが見つからないかパースできない場合は静的フォールバックが適用され、stderr に警告が出力されます。
-
-
-`[lint.cbgr_budgets].max_check_ns` バジェットが静的な間接参照あたりコストを下回るモジュール内で、管理された CBGR 参照（`&` / `&mut`、間接参照あたり約 15 ns）が使用されています。`&checked`（コンパイラ証明済み、0 ns）または `&unsafe`（手動の安全性保証、0 ns）に昇格してください。
-
-```toml
-[lint.cbgr_budgets]
-default_check_ns = 15            # デフォルト: 仕様に一致
-
-[lint.cbgr_budgets.modules]
-"app.handlers.*" = { max_check_ns = 30 }
-"core.runtime.*" = { max_check_ns = 0 }    # 0 = 管理参照を禁止
-```
-
-解決方法：最も具体的なモジュールパターンが優先され、該当がなければ `default_check_ns` にフォールバックします。強制は**静的**に行われます。設定されたバジェットが `15 ns`（最も安価な単一間接参照のコスト）未満であれば、一致するモジュール内のすべての管理 `&` 参照で発火します。このチェックはトリップワイヤとして機能します — ホットモジュールにバジェットを設定しておけば、プロファイルを実行する前であってもそのバジェットを満たせ*ない*参照形状をリンターが警告します。
+`measurements` が省略された場合、存在しない場合、またはパースできない場合は、静的な間接参照あたり 15 ns の推定値を用いて強制されます（設定されたファイルのパースに失敗した場合は stderr に警告が出力されます）。バジェットが 15 ns 未満のモジュールでは、すべての管理 `&` / `&mut` 参照に対して静的にフラグが立てられます。
 
 ## スタイル {#style}
 
@@ -528,8 +524,8 @@ public fn yes_doc() -> Int { 0 }   // 抑制される
 
 ```toml
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "stdlib"] }
-domain = { allow_imports = ["core", "stdlib", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.architecture.bans]
 "core.crypto" = ["core.testing"]
@@ -648,7 +644,7 @@ enabled = true
 
 ### `mount-cycle-via-stdlib` — *warn* {#mount-cycle-via-stdlib-warn}
 
-ユーザーコーパスのファイルが、最初の非 stdlib セグメントがトップレベルのユーザー名前空間と重なる stdlib パス（`stdlib.X` または `core.X`）をマウントしています。標準ライブラリがリンターからはブラックボックスに見えるために `circular-import` が見逃してしまう往復循環を捕捉します。誤検出はまれですが発生し得るため、stdlib パスが別名への正当なフォワードである場合は `@allow("mount-cycle-via-stdlib")` で抑制してください。
+ユーザーコーパスのファイルが、プレフィックスの後の最初のセグメントがトップレベルのユーザー名前空間と重なる標準ライブラリパス（`core.X`、またはレガシーな `stdlib.X`）をマウントしています。標準ライブラリがリンターからはブラックボックスに見えるために `circular-import` が見逃してしまう往復循環を捕捉します。誤検出はまれですが発生し得るため、そのパスが別名への正当なフォワードである場合は `@allow("mount-cycle-via-stdlib")` で抑制してください。
 
 ### `pub-exports-unsafe` — *warn* {#pub-exports-unsafe-warn}
 
@@ -699,13 +695,13 @@ AST 駆動ルール（`verum_ast.Visitor` 上に構築）はその関心領域�
 
 ## コンパイラ内部の Lint ファミリー {#compiler-internal-lint-families}
 
-上記の Lint は**ケバブケース（kebab-case）**の識別子を使用し、ユーザーソース上で発火します。第 2 層の Lint はコンパイラ内部から発火するもので、ユーザーコードと組み込み（intrinsic） / ステージドメタ（staged-meta） / stdlib サブシステムとの間の乖離を捕捉します。これらは**スネークケース（snake_case）**の識別子（`verum lint -D <name>`、`[lint.severity]`、`@allow / @deny / @warn` で期待されるワイヤ形式）と、3 つの予約範囲から割り当てられた `Wxxxx` / `Exxxx` コードを使用します。
+上記のスタンドアロンな `verum lint` ルールは**ケバブケース（kebab-case）**の識別子を使用し、`verum lint --list-rules` によって列挙されます。これとは別に、組み込み（intrinsic）、ステージドメタ（staged-meta）、および標準ライブラリサブシステムにおける乖離を捕捉するため、コンパイル時（`verum build`）に発火するコンパイラ内部の Lint 群（`verum_compiler::lint` で定義）が存在します。これらは**スネークケース（snake_case）**の識別子と、3 つの予約範囲から割り当てられた `Wxxxx` / `Exxxx` コードを使用します。
 
-  * `09xx` — 組み込み呼び出し診断。
-  * `10xx` — ステージドメタ評価診断。
-  * `11xx` — stdlib API ハザード。
+* `09xx` — 組み込み呼び出し診断（`W0900`–`W0903`、`E0900`–`E0906`）。
+* `10xx` — ステージドメタ評価診断（`W1000`–`W1002`、`E1000`–`E1005`）。
+* `05xx` — stdlib API ハザード（`W0505` / `E0500`）。
 
-上記のケバブケースのルールと同じ方法（CLI フラグ、設定ファイル、属性）で適用できます — リンターは同じインターフェースでどちらのワイヤ形式も受け付けます。
+`verum build` では、`-D <name>`、`-W <name>`、`-A <name>`、および `-F <name>` によって `verum_compiler::lint::LintConfig` が受け付けるビルド Lint（すべての `intrinsic_*` / `missing_intrinsic` ルール、`missing_docs`、`missing_param_docs`、`doc_integrity`、および `warnings`）を設定できます。これらのコンパイラ内部ファミリーは `verum lint` カタログとは別個のものであり、`verum lint --list-rules` には表示されません。
 
 ### `intrinsic_*` — 組み込み呼び出し診断 {#intrinsic-intrinsic-call-diagnostics}
 
@@ -724,25 +720,23 @@ AST 駆動ルール（`verum_ast.Visitor` 上に構築）はその関心領域�
 
 ### ステージドメタ診断 {#staged-meta-diagnostics}
 
-ステージ規律に違反したときにステージドメタ評価器（`@meta` / `@const` / `@derive` / `@cfg` 時評価パス）から発火します。
+ステージ規律に違反したときにステージドメタ評価器（`meta fn` / `meta(N)` / `@const` / `@derive` / `@cfg` 時評価パス）から発火します。
 
 | ルール | デフォルト | Warn / Error コード | 発火条件 |
 |-------------------------|---------|-------------------|----------------------------------------------------------------------------------------------|
-| `stage_mismatch` | error | `W1000` / `E1001` | 実行時ステージの式が `@meta` 本体から参照されている（またはその逆）。 |
-| `cross_stage_call` | error | `W1000` / `E1002` | ステージブリッジ属性なしで、`@meta fn` が実行時関数から呼ばれている（またはその逆）。 |
-| `stage_overflow` | error | `W1000` / `E1003` | ステージインデックスが設定されたステージタワーの深さを超えています。 |
-| `cyclic_stage` | error | `W1000` / `E1004` | ステージ呼び出しグラフに循環が含まれています（`@const` 時に停止しなくなります）。 |
-| `invalid_stage_escape` | error | `W1000` / `E1005` | `@const` エスケープ（例：`escape! { ... }`）がそのステージが未束縛の文脈で使用されています。 |
-| `unused_stage` | warn | `W1001` / `E1000` | `@meta` インポートがスコープに持ち込まれていますが、どのメタ評価箇所でもインスタンス化されていません。 |
-| `stage_downgrade` | warn | `W1002` / `E1000` | 属性経由でステージが明示的にダウングレードされています。監査パスでその選択をレビューできるようフラグを立てます。 |
+| `stage_mismatch` | error | `W1000` / `E1001` | `meta` / `meta(N)` 関数内の `quote { ... }` が誤ったステージのコードを生成している（Stage N は Stage N−1 を生成しなければならない）。 |
+| `cross_stage_call` | error | `W1000` / `E1002` | 高ステージの `meta` 関数が、下位ステージを呼び出すコードを生成する代わりに下位ステージ関数を直接呼び出している。 |
+| `stage_overflow` | error | `W1000` / `E1003` | 関数が `Verum.toml` で設定された `max_stage_level` を超えるステージを宣言している。 |
+| `cyclic_stage` | error | `W1000` / `E1004` | `meta` 関数間のステージ呼び出しグラフに循環が含まれている（コンパイル時に停止しなくなる）。 |
+| `invalid_stage_escape` | error | `W1000` / `E1005` | ステージエスケープ `$(stage N){ expr }`（または `lift(expr)`）が無効または未束縛のステージを指定している。 |
+| `unused_stage` | warn | `W1001` / `E1000` | `meta(N)` 関数が定義されているが、コンパイル中に一度も呼び出されていない。 |
+| `stage_downgrade` | warn | `W1002` / `E1000` | `meta(N)` 関数が Stage N−2 以下のコードしか生成せず、より低いステージへダウングレードできる。 |
 
 ### Stdlib API ハザード {#stdlib-api-hazards}
 
 | ルール | デフォルト | Warn / Error コード | 発火条件 |
 |-------------------|---------|-------------------|-------------------------------------------------------------------------------------------------|
 | `map_get_hazard` | warn | `W0505` / `E0500` | `Map.get_or(key, default)` または `Maybe` 戻り値に対するパターンマッチが推奨されるイディオムである箇所で `Map.get(key)` が使用されています。 |
-
-このセクションに記載された名前は `verum lint --list-rules` によってそのまま出力され、他のすべてのルールと同じ深刻度制御を受け付けます。
 
 ## ルール深刻度の制御方法 {#how-to-control-rule-severity}
 
@@ -761,20 +755,20 @@ extends = "strict"           # safety/verification の警告をエラーに昇�
 # 3. カテゴリ別 — 上記のプリセット表を通じて暗黙的に指定。
 ```
 
-さらにソース自体の中での呼び出し箇所制御も可能です — 最も具体的なスコープが優先され、`[lint.severity]` と CLI フラグの双方に勝ちます。
+さらにソース自体の中での呼び出し箇所制御も可能です — ケバブケースのルール名は文字列リテラルとしてクォートする必要があります（クォートなしでは `unused-import` は減算としてパースされます）。重複する場合は最も具体的なソーススパンが優先され、`@allow` は設定の深刻度ルックアップが実行される前に一致する診断を抑制します。
 
 ```verum
-@allow(unused-import, reason = "needed by derive macro to see it")
-mount stdlib.derive.*;
+@allow("unused-import", reason = "needed by derive macro to see it")
+mount core.base.protocols.*;
 
-@deny(unused-result)
+@deny("unused-result")
 fn must_use_result() -> Result<Int, Error> { /* ... */ }
 
-@warn(redundant-clone)
+@warn("redundant-clone")
 type LegacyShim is { /* この型をより厳しいチェックに戻す */ };
 ```
 
-`@allow / @deny / @warn` に渡すルール名は、`verum lint --list-rules` に表示される識別子と同じものです。
+`@allow` / `@deny` / `@warn` に渡すルール名は、`verum lint --list-rules` に表示されるケバブケース識別子と同じものです。
 
 ## 関連項目 {#see-also}
 

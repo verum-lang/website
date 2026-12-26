@@ -1,9 +1,9 @@
 ---
-title: "Написання невеликого доведення за допомогою `calc`"
+title: "Написання невеликого доведення за допомогою calc"
 description: "Екваціональні доведення, що читаються як алгебра — крок за кроком."
 locale: "uk"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "cf0ede26c53089dc"
+canonicalSha256: "00d8ad2b730f1345"
 slug: "/uk/docs/cookbook/calc-proofs"
 ---
 

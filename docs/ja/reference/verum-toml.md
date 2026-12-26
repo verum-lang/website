@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum ドキュメント: Verum.toml。"
 locale: "ja"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "81b896d6daae94af"
+canonicalSha256: "c75b162bbdf55100"
 slug: "/ja/docs/reference/verum-toml"
 ---
 
@@ -51,9 +51,9 @@ profile = "application"          # application | systems | research
 
 | プロファイル | Unsafe | 依存型 | 対象ユーザー |
 |---------|--------|-----------------|-----------------|
-| `application`（デフォルト） | — | オプトイン | ユーザーの約 80% — `unsafe` なし、篩型 + 実行時チェック |
+| `application`（デフォルト） | ✗ | オプトイン | ユーザーの約 80% — `unsafe` なし、篩型 + 実行時チェック |
 | `systems`               | ✓ | ✓ | アロケータ、ドライバ、OS コード |
-| `research`              | ✓ | ✓ + 必須検証 | 証明中心のコード |
+| `research`              | ✗ | ✓ + 必須検証 | 証明中心のコード（形式証明、`unsafe` なし） |
 
 ## `[dependencies]`、`[dev_dependencies]`、`[build_dependencies]` {#dependencies-devdependencies-builddependencies}
 
@@ -105,15 +105,22 @@ CLI は `verum build --features gpu` および `--all-features` を受け付け�
 
 ```toml
 [build]
-target            = "native"         # またはターゲットトリプル
-opt_level         = 2                # 0-3
-incremental       = true
-lto               = false            # ここでは bool 値。戦略指定には [lto] を使用
-codegen_units     = 16
-panic             = "unwind"         # unwind | abort
+# 有効な設定
 windows_subsystem = "console"        # console | gui（Windows PE 専用。CLI の --windows-subsystem が優先）
 strict_codegen    = false            # バグ分類の寛容スキップをハードエラーへ昇格（--strict-codegen が優先）
+
+# 将来向け設定（パースおよび検証済み、ビルドパイプラインには未配線）
+target            = "native"         # 有効な制御手段: [llvm].target_triple または CLI --target
+opt_level         = 2                # 有効な制御手段: [profile.<dev|release>].opt_level または --release
+incremental       = true             # 将来向け
+lto               = false            # 有効な制御手段: [linker].lto または CLI --lto
+codegen_units     = 16               # 将来向け
+panic             = "unwind"         # 将来向け（unwind | abort）
 ```
+
+:::note{title="有効な `[build]` フィールドと将来向けフィールド"}
+`[build]` のうちビルドパイプラインに配線されているのは `windows_subsystem` と `strict_codegen` のみです。残りのフィールド（`target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic`）はマニフェストローダーによってパース・検証され、デフォルト以外の値が設定されるとデバッグ診断が出力されますが、コード生成にはまだ影響しません。有効な制御には `[llvm].target_triple` / `--target`、`[profile.<dev|release>].opt_level` / `--release`、および `[linker].lto` / `--lto` を使用してください。
+:::
 
 `windows_subsystem` は、Windows PE 実行ファイルが起動時にコンソールウィンドウを割り当てるかどうか（`/SUBSYSTEM:CONSOLE` 対 `/SUBSYSTEM:WINDOWS`）を制御し、Windows 以外のターゲットでは無視されます。優先順位は `--windows-subsystem`、`[build].windows_subsystem`、`fn main` 上のソースレベル属性 `@gui` / `@console`、`console` の順です。
 
@@ -139,27 +146,28 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 
 `tier` は、インタプリタモードとして文字列 `"0"`、`"interpreter"`、`"interp"` を、AOT として `"1"`、`"aot"`、`"release"`、`"native"` を受け付けます。`cbgr_checks` はケバブケースで記述し、[3 層参照モデル](/ja/docs/language/cbgr)に対応します。`optimized` はエスケープ解析が安全性を証明できる検査を省略し、`proven` は証明できなかった箇所のみを検査し、`audit-points` は境界ポイントのみに検査を限定します。すべてのキーおよびすべてのサブテーブルは省略可能であり、`[profile.release]` が存在しない場合はコンパイラのリリースデフォルトが使用されます。
 
-### 検証レベル — 14 段階の戦略ラダー {#verification-levels-fourteen-strategy-ladder}
+### 検証レベル — 13 段階の戦略ラダー {#verification-levels-fourteen-strategy-ladder}
 
-すべてのプロファイルの `verification` フィールド（および後述する `[verify]` の `default_strategy`）は、15 種類の小文字文字列のいずれかを受け付けます。内訳は、文法で認められた 14 の検証戦略と、ツール側専用の `none` センチネルです。各戦略は狭義単調増加の ν 順序数ラダー上に並んでいるため、昇格は常に一方向（緩い → 厳しい）で検査されます。
+すべての `[profile.*]` サブテーブルの `verification` フィールドは、14 種類の小文字文字列のいずれかを受け付けます。内訳は、文法で認められた 13 の検証戦略と、ツール側専用の `none` センチネルです。各戦略は狭義単調増加の ν 順序数ラダー上に並んでいるため、昇格は常に一方向（緩い → 厳しい）で検査されます。
 
-| 値                | ν 順序数      | 戦略                                                                                       | 選択する場面 |
-|----------------------|:--------------:|------------------------------------------------------------------------------------------------|--------------|
-| `none`               | —              | 未検査（ツール専用のセンチネル — `@verify(...)` 属性には対応しません）          | 自動選択されることはなく、明示的なオーバーライド時のみ使用します。 |
-| `runtime`            | 0              | 実行時アサーション。形式的証明なし                                                            | `application` プロファイルのデフォルトです。 |
-| `static`             | 1              | データフロー + CBGR（ケイパビリティ付き世代参照）                                                                                | SMT なしで自明に決定可能な篩型。 |
-| `fast`               | 2              | タイムアウトを短縮したケイパビリティルーター（目標あたり ≤ 100 ms）                                       | UNKNOWN を許容する反復的な開発時。 |
-| `complexity_typed`   | < ω (n)        | 有界算術検証（V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀）。多項式時間、CI ≤ 30 秒 | 暗号プロトコル、リアルタイム、組み込み向け。 |
-| `formal`             | ω              | 完全 SMT 検証（デフォルト戦略）                                                       | `research` プロファイルのデフォルト `dev`。 |
-| `proof`              | ω + 1          | ユーザータクティクブロック + 証明カーネル再検証（SMT を支配。帰納法を許容）                          | 定理や基礎的補題。 |
-| `thorough`           | ω · 2          | タイムアウト延長を伴うポートフォリオ競合。`decreases` / `invariant` / `frame` が必須             | 仕様の欠落を検出したいとき。 |
-| `reliable`           | ω · 2 + 1      | `thorough` + クロスソルバー合意（2 つのアダプタがともに UNSAT を返す必要あり）                       | 不一致時は UNKNOWN。 |
-| `certified`          | ω · 2 + 2      | `reliable` + 証明書の実体化 + マルチフォーマットエクスポート                                 | `research` プロファイルのデフォルト `release`。`.verum-cert` エクスポート（Coq / Lean / Dedukti / Metamath）に必須。 |
-| `coherent_static`    | ω · 2 + 3      | 弱運用コヒーレンス — α 証明書 + 記号的 ε 主張。`\|P\|·\|φ\|` の多項式時間、CI ≤ 60 秒 | コヒーレンス必須コードの本番フォールバック。 |
-| `coherent_runtime`   | ω · 2 + 4      | ハイブリッド運用コヒーレンス — α 証明書 + 実行時 ε モニタ。トレース有界、CI ≤ 5 分            | ハイブリッドコヒーレンス。実行時監視を許容する場合。 |
-| `coherent`           | ω · 2 + 5      | 厳密運用コヒーレンス — α/ε 双方向検査。単一指数時間、CI ≤ 30 分        | 完全な運用コヒーレンスを要する安全性クリティカルなコード。 |
-| `synthesize`         | ≤ ω · 3 + 1    | 逆証明探索（合成）。ホールはケイパビリティルーター経由の SyGuS アダプタで補完   | コストは非有界 — オプトイン専用です。 |
-| `assume`             | —              | **検証を一切行いません** — ラダーから外れる脱出口                                  | `verum audit --assumptions` で監査追跡されます。検証パイプライン外で義務が確立されている場合にのみ使用してください。 |
+`VerificationLevel` は（アンダースコアなしの）小文字のバリアント名でデシリアライズされるため、`[profile.*].verification` では 3 つの複数語戦略をアンダースコアなし（`complexitytyped`、`coherentstatic`、`coherentruntime`）で記述するのに対し、ソースレベルの `@verify(...)` 属性と `[verify].default_strategy` では文法のアンダースコア付き表記（`complexity_typed`、`coherent_static`、`coherent_runtime`）を使用します。
+
+| `[profile.*].verification` | `@verify(...)` 表記 | ν 順序数 | 戦略 | 選択する場面 |
+|----------------------------|-------------------------|:---------:|----------|--------------|
+| `none` | *(ツール専用)* | — | 未検査（ツール専用のセンチネル — `@verify(...)` 属性には対応しません） | 自動選択されることはなく、明示的なオーバーライド時のみ使用します。 |
+| `runtime` | `runtime` | 0 | 実行時アサーション。形式的証明なし | `application` プロファイルのデフォルトです。 |
+| `static` | `static` | 1 | データフロー + CBGR（ケイパビリティ付き世代参照） | SMT なしで自明に決定可能な篩型。 |
+| `fast` | `fast` | 2 | タイムアウトを短縮したケイパビリティルーター（目標あたり ≤ 100 ms） | UNKNOWN を許容する反復的な開発時。 |
+| `complexitytyped` | `complexity_typed` | < ω (n) | 有界算術検証（V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀）。多項式時間、CI ≤ 30 秒 | 暗号プロトコル、リアルタイム、組み込み向け。 |
+| `formal` | `formal` | ω | 完全 SMT 検証（デフォルト戦略） | `research` プロファイルのデフォルト `dev`。 |
+| `proof` | `proof` | ω + 1 | ユーザータクティクブロック + 証明カーネル再検証（SMT を支配。帰納法を許容） | 定理や基礎的補題。 |
+| `thorough` | `thorough` | ω · 2 | タイムアウト延長を伴うポートフォリオ競合。`decreases` / `invariant` / `frame` が必須 | 仕様の欠落を検出したいとき。 |
+| `reliable` | `reliable` | ω · 2 + 1 | `thorough` + クロスソルバー合意（2 つのアダプタがともに UNSAT を返す必要あり） | 不一致時は UNKNOWN。 |
+| `certified` | `certified` | ω · 2 + 2 | `reliable` + 証明書の実体化 + マルチフォーマットエクスポート | `research` プロファイルのデフォルト `release`。`.verum-cert` エクスポート（Coq / Lean / Dedukti / Metamath）に必須。 |
+| `coherentstatic` | `coherent_static` | ω · 2 + 3 | 弱運用コヒーレンス — α 証明書 + 記号的 ε 主張。`\|P\|·\|φ\|` の多項式時間、CI ≤ 60 秒 | コヒーレンス必須コードの本番フォールバック。 |
+| `coherentruntime` | `coherent_runtime` | ω · 2 + 4 | ハイブリッド運用コヒーレンス — α 証明書 + 実行時 ε モニタ。トレース有界、CI ≤ 5 分 | ハイブリッドコヒーレンス。実行時監視を許容する場合。 |
+| `coherent` | `coherent` | ω · 2 + 5 | 厳密運用コヒーレンス — α/ε 双方向検査。単一指数時間、CI ≤ 30 分 | 完全な運用コヒーレンスを要する安全性クリティカルなコード。 |
+| `synthesize` | `synthesize` | ≤ ω · 3 + 1 | 逆証明探索（合成）。ホールはケイパビリティルーター経由の SyGuS アダプタで補完 | コストは非有界 — オプトイン専用です。 |
 
 **方向性** — `@verify(runtime)` でコンパイルされる関数に対する `@verify(proof)` は常に受け入れられます（緩い → 厳しい、ν 順序数に関して単調）。逆方向は再証明が必要となり、レベル推論パスによって拒否されます。
 
@@ -170,12 +178,13 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 ```toml
 [verify]
 # 基本動作
-default_strategy      = "formal"          # runtime | static | formal | fast |
-                                          # thorough | certified | synthesize
+default_strategy      = "formal"          # runtime | static | fast | complexity_typed | formal |
+                                          # proof | thorough | reliable | certified |
+                                          # coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms     = 10_000
 enable_telemetry      = true              # .verum/state/smt-stats.json を書き出す
 persist_stats         = true
-fail_on_divergence    = true              # certified + クロス検証器間の不一致 = ビルド失敗
+fail_on_divergence    = true              # 将来向け: パースおよび検証済み、未配線
 
 # 予算／プロファイリング設定 — ワークフローについては `docs/verification/performance.md` と
 # `docs/verification/cli-workflow.md` を参照してください。
@@ -193,17 +202,16 @@ cache_ttl               = "30d"           # これより古いエントリを削
 distributed_cache       = "s3://my-bucket/verify-cache"
 distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
-# モジュール単位のオーバーライド: トップレベルの [verify] より狭いスコープ。
+# 将来向けのモジュール単位オーバーライド（パースおよび検証済み、ディスパッチには未配線）。
 [verify.modules."crypto.signing"]
 strategy                = "certified"
 solver_timeout_ms       = 60_000
 
 # 名前付きプロファイル — `verum verify --verify-profile <name>` で選択。
-# 継承順序: CLI フラグ > プロファイル > [verify] > デフォルト。
+# 有効な継承順序: CLI フラグ > プロファイル > [verify] > デフォルト。
 [verify.profiles.release]
 default_strategy        = "certified"
 solver_timeout_ms       = 300_000
-fail_on_divergence      = true
 
 [verify.profiles.ci]
 default_strategy        = "fast"
@@ -211,15 +219,20 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
+:::note{title="将来向けの `[verify]` フィールド"}
+`[verify.modules."<path>"]` および `[verify].fail_on_divergence` はマニフェストローダーによってパース・検証されますが（設定時にデバッグトレースが出力されます）、検証ディスパッチパイプラインにはまだ配線されていません。`[verify.profiles.<name>]` 配下の名前付きプロファイル、`default_strategy`、`solver_timeout_ms`、`enable_telemetry`、`persist_stats`、および `[verify.solver.*]` は有効です。
+:::
+
 戦略ごとのタイムアウト倍率: `fast 0.3×`、`thorough 2×`、`certified 3×`、`synthesize 5×`。
 
-優先順位（高い → 低い）:
+有効な優先順位（高い → 低い）:
 
 1. CLI フラグ（`--solver`、`--timeout`、`--budget`、`--distributed-cache`、…）。
 2. `--verify-profile <name>` が指定されている場合の有効な `[verify.profiles.<name>]`。
-3. `[verify.modules."module.path"]` のモジュール単位オーバーライド（そのモジュールおよび子孫モジュール内の関数に適用）。
-4. トップレベルの `[verify]`。
-5. 組み込みデフォルト。
+3. トップレベルの `[verify]`。
+4. 組み込みデフォルト。
+
+*(予約済みの `[verify.modules."module.path"]` テーブルはパースされますが、ディスパッチ時にはまだ参照されません。)*
 
 人間が読みやすい期間表記: `s`、`m`、`h`、`d` の接尾辞（または単位なしの整数 = 秒）。
 
@@ -539,48 +552,56 @@ strip             = true
 
 ## `[llvm]`、`[optimization]`、`[lto]`、`[pgo]`、`[cross_compile]` {#llvm-optimization-lto-pgo-crosscompile}
 
-LLVM バックエンドの微調整です。これらのセクションを使うと、`[build]` が公開している以上の粒度でネイティブコード生成器を制御できます。
+LLVM バックエンド設定および将来向けのネイティブビルドセクションです。コード生成によって実際に参照されるのは `[llvm]` のみであり、`[optimization]`、`[lto]`、`[pgo]`、および `[cross_compile]` はマニフェストローダーによってパースおよび検証されますが、ビルドパイプラインにはまだ配線されていません。
 
 ```toml
+# 有効: LLVM バックエンドが参照
 [llvm]
-target_triple    = "x86_64-unknown-linux-gnu"   # LLVM 向けに `[build].target` を上書き
+target_triple    = "x86_64-unknown-linux-gnu"   # LLVM コード生成のターゲットトリプル
 target_cpu       = "native"                     # "native" | "generic" | "znver3" | …
 target_features  = "+avx2,+fma"                 # カンマ区切り、`+`/`-` 接頭辞付き
 
+# 将来向け: パースおよび検証済み、コード生成には未配線
 [optimization]
-level    = 3           # 0–3。CLI の debug/release マッピングと
-size_opt = false       # 異なる設定にしたい場合に `[build].opt_level` と独立して指定
+level    = 3           # 有効な制御手段: [profile.<dev|release>].opt_level または --release
+size_opt = false
 inline   = true
 
 [lto]
-enabled = true
-mode    = "thin"       # "thin"（高速・適度な効果）| "full"（低速・最大の効果）
+enabled = true         # 有効な制御手段: [linker].lto = "thin" | "full" または --lto
+mode    = "thin"
 
 [pgo]
-enabled      = true
+enabled      = true    # LLVM/MLIR バックエンドには未配線
 profile_path = "target/pgo/default.profdata"
 
 [cross_compile]
-target  = "aarch64-apple-darwin"
-sysroot = "/opt/xcode-sdks/MacOSX.sdk"
-linker  = "clang"
+target  = "aarch64-apple-darwin"                # 有効な制御手段: [llvm].target_triple または --target
+sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # 未配線
+linker  = "clang"                               # 未配線
 ```
 
-**`[cross_compile]` はパースおよび検証されますが、`target` / `sysroot` / `linker` をツールチェーン呼び出しに配線する処理はまだ実装されていません** — 設定しても観測される（ビルド時に値を記したデバッグログが 1 行出力される）だけで、それ以外の効果はありません。有効なクロスコンパイル経路は `[llvm].target_triple` または `--target` CLI フラグです。`sysroot` と `linker` にはまだ動作するマニフェスト上の同等手段がないため、他のクロスコンパイルツールチェーンと同様にシステムリンカへ直接渡してください（[インストール → Verum プログラムのクロスコンパイル](/ja/docs/getting-started/installation#cross-compiling-verum-programs)を参照）。
+:::warning{title="将来向けセクション: `[optimization]`、`[lto]`、`[pgo]`、および `[cross_compile]`"}
+マニフェストローダーは `[optimization]`、`[lto]`、`[pgo]`、および `[cross_compile]` をパースおよび検証しますが（デフォルト以外の値が存在する場合に診断ログを出力します）、これら 4 つのセクションはいずれも現在ビルドまたはリンカのパイプラインへ供給されていません。代わりに有効な制御手段を使用してください。
 
-CLI の同等オプション（ビルド時）:
+- **ターゲットトリプル / クロスコンパイル:** `[llvm].target_triple` または `--target <TRIPLE>`（[インストール → Verum プログラムのクロスコンパイル](/ja/docs/getting-started/installation#cross-compiling-verum-programs)を参照）。
+- **最適化レベル:** `[profile.<dev|release>].opt_level` または `--release`。
+- **LTO:** `[linker].lto = "thin" | "full"`（または `[profile.release.linker].lto`）、あるいは `--lto thin|full`。
+- **PGO、カスタム sysroot、およびカスタムリンカドライバ:** `[linker].extra_flags` またはシステムリンカへプラットフォームフラグを直接渡してください。
+:::
 
-| TOML フィールド | CLI フラグ |
-|------------|----------|
-| `[build].target`、`[llvm].target_triple` | `--target TRIPLE` |
-| `[optimization].level`、`[build].opt_level` | `--release` (= 3) |
-| `[lto].enabled` + `[lto].mode` | `--lto thin\|full` |
-| `[build].incremental` | 有効時に `--timings` でレポートが出力される |
-| 静的リンク | `--static-link` |
-| シンボル削除 | `--strip` / `--strip-debug` |
+有効なマニフェスト制御と CLI の同等オプション（ビルド時）:
+
+| 有効な TOML フィールド | CLI フラグ |
+|-------------------|----------|
+| `[llvm].target_triple` | `--target TRIPLE` |
+| `[profile.release].opt_level` | `--release` (= 3) |
+| `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
+| `[linker].static_link` | `--static-link` |
+| `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |
 | 生成物の出力 | `--emit-asm`、`--emit-llvm`、`--emit-bc`、`--emit-types`、`--emit-vbc` |
 
-現在のビルドに対しては、CLI フラグが**常に**マニフェストより優先されます。`verum.toml` の値はプロジェクトのベースラインを記述するものです。`[cross_compile]` は例外であり、上記の注記のとおりビルドにはまだ反映されません。
+現在のビルドに対しては、CLI フラグが**常に**有効なマニフェスト制御より優先されます。`Verum.toml` の値はプロジェクトのベースラインを記述するものです。
 
 ## `[lint]` — リンターポリシー {#lint-linter-policy}
 
@@ -604,8 +625,8 @@ exempt-types         = ["UserId", "Hash"]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }
 
 [lint.architecture.layers]
-core   = { allow_imports = ["core", "std"] }
-domain = { allow_imports = ["core", "std", "domain"] }
+core   = { allow_imports = ["core"] }
+domain = { allow_imports = ["core", "domain"] }
 
 [lint.refinement_policy]
 public_api_must_refine_int   = true

@@ -4,7 +4,7 @@ title: Копатерни та коіндукція
 description: Нескінченні структури даних через спостереження — `cofix`, тіла з копатернами та продуктивність.
 locale: "uk"
 canonicalId: "language/copatterns"
-canonicalSha256: "a1a42f906734e5e2"
+canonicalSha256: "d0a0de884fc0b22e"
 slug: "/uk/docs/language/copatterns"
 ---
 
@@ -54,6 +54,9 @@ fn_keyword      = 'fn' , [ '*' ] ;
 function_modifiers = [ 'pure' ] , [ meta_modifier ] , [ 'async' ]
                    , [ 'cofix' ] , [ 'unsafe' ] | epsilon ;
 
+coinductive_def = ( 'coinductive' | 'codata' ) ,
+                  ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
+
 copattern_body  = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , '}' ;
 copattern_arm   = '.' , identifier , '=>' , expression ;
 ```
@@ -86,9 +89,10 @@ cofix fn bad() -> Stream<Int> {
 Парсер приймає функції `cofix` із тілами з копатернами, а компілятор підключає структурну перевірку продуктивності (`check_cofix_productivity`), проте виведення типів для виразів `copattern body` є неповним і повідомляє `Type inference for expression kind 'copattern body' requires additional context` як для продуктивних, так і для непродуктивних визначень ще до запуску перевірки продуктивності.
 :::
 
-## Коіндуктивні протоколи {#coinductive-protocols}
+## Коіндуктивні протоколи й типи {#coinductive-protocols}
 
-Протокол, якому відповідає функція `cofix`, є звичайним протоколом:
+Протокол, якому відповідає функція `cofix`, може бути оголошений як звичайний
+протокол:
 
 ```verum
 type Stream<T> is protocol {
@@ -103,7 +107,25 @@ type Conway is protocol {
 };
 ```
 
-Будь-який протокол, методи якого повертають той самий протокол (або інший коіндуктивний тип), є допустимим як ціль для `cofix`.
+Граматика також надає спеціальні визначення типів `coinductive` та `codata`
+(`coinductive_def`) для оголошення типів безпосередньо через їхні спостереження
+(як методи-деструктори або як поля запису):
+
+```verum
+type Stream<A> is coinductive {
+    fn head(&self) -> A;
+    fn tail(&self) -> Stream<A>;
+};
+
+// Записова форма (`codata` є контекстним ідентифікатором):
+type StreamRecord<A> is codata {
+    head: A,
+    tail: StreamRecord<A>,
+};
+```
+
+Будь-який протокол або коіндуктивний тип, спостереження якого повертають той
+самий тип (або інший коіндуктивний тип), є допустимим як ціль для `cofix`.
 
 ## Розібраний приклад: числа Геммінга {#worked-example-hamming-numbers}
 
@@ -148,8 +170,13 @@ cofix fn zip<A, B>(a: Stream<A>, b: Stream<B>) -> Stream<(A, B)> {
 }
 
 fn take<T>(s: Stream<T>, n: Int) -> List<T> {
-    if n == 0 { List.new() }
-    else      { List.prepend(s.head(), take(s.tail(), n - 1)) }
+    if n <= 0 {
+        List.new()
+    } else {
+        let mut rest = take(s.tail(), n - 1);
+        rest.insert(0, s.head());
+        rest
+    }
 }
 ```
 
@@ -167,7 +194,7 @@ fn take<T>(s: Stream<T>, n: Int) -> List<T> {
 
 ```verum
 async cofix fn readings() -> AsyncStream<Reading>
-    using [SensorBus]
+    using [bus: SensorBus]
 {
     .head => bus.read().await,
     .tail => readings(),

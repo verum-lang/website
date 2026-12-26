@@ -6,7 +6,7 @@ status: partial
 status_detail: "constant_time は core-tests/security/util/constant_time においてインタプリタおよびネイティブの partial カバレッジを持ちます。zeroize は core-tests/security/util/zeroize 上で unverified のままです（コード生成レベルでは volatile memset の保持が固定されています）。"
 locale: "ja"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "c99480fe7cb30cf5"
+canonicalSha256: "e0a709fbb5c2b4ad"
 slug: "/ja/docs/stdlib/subtle"
 ---
 
@@ -16,7 +16,7 @@ slug: "/ja/docs/stdlib/subtle"
 
 通常のコードは、それが計算する値によって仕様が決まります。`core.subtle` のプリミティブは、計算中に**起こってはならないこと**によって仕様が決まります — そのため、素朴な書き換えは単体テストに合格する一方で本番環境ではシークレットを漏洩してしまいます。
 
-- `core.subtle.constant_time` — 短絡評価する `==` ではなく分岐なしのビットマスキングで構成されたバイトスライスの等価比較および三方比較。
+- `core.subtle.constant_time` — 短絡評価する `==` ではなく分岐なしのビットマスキングで構成されたバイトスライスの等価比較、UTF-8 `Text` の等価比較、およびバイトスライスの三方比較。
 - `core.subtle.zeroize` — 最適化レベルを跨いでデッドストア除去（dead-store elimination）を生き延びる揮発性メモリ消去（`secure_zero`、`secure_zero_text`、`secure_zero_bytes`）。
 
 乱数は [`core.random`](/ja/docs/stdlib/random) に配置されており、CSPRNG（`core.random.secure`）と再現可能な生成器（`core.random.deterministic`）の選択は `mount` 行で明示的に行われます。
@@ -24,6 +24,7 @@ slug: "/ja/docs/stdlib/subtle"
 | 用途 | 失敗する素朴な代替手段 | 代わりに使用すべきもの |
 |---|---|---|
 | 秘密タグまたは鍵を信頼できないバイト列と比較する | `==`（最初の不一致バイトで終了） | [`constant_time_eq`](#constant-time-equality) |
+| 秘密の UTF-8 文字列（16 進ダイジェスト、ベアラー・トークン、base64 MAC）を比較する | `Text` 上の `==`（最初の不一致バイトで短絡評価） | [`constant_time_eq_text`](#constant-time-equality) |
 | 多倍長整数または固定長秘密バイト配列を比較する | 辞書順の `<` / `==` ループ | [`constant_time_compare`](#constant-time-equality) |
 | ドロップ前に秘密バイト列や `Text` を消去する | 通常の代入または非揮発性 `memset`（DSE で削除される） | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
@@ -40,6 +41,7 @@ slug: "/ja/docs/stdlib/subtle"
 `core.subtle.constant_time` は、Verum ソースレベルで秘密データに依存する分岐と秘密データでインデックスされるメモリアクセスを回避します。
 
 - `constant_time_eq(a, b)` はまず公開長さを検査し、その後すべてのバイトをループして `diff = diff | ((a[i] as UInt32) ^ (b[i] as UInt32))` を累算し、ループ後に一度だけ `diff == 0` を判定します。
+- `constant_time_eq_text(a, b)` は基盤となる UTF-8 バイトスライス上で `constant_time_eq(a.as_bytes(), b.as_bytes())` に直接委譲するため、秘密文字列の比較でも同じ分岐なしのアキュムレータを共有します。
 - `constant_time_compare(a, b)` は等長スライスの全バイトを走査し、分岐なしのゼロマスク `let nonzero_mask = (diff | (0 - diff)) >> 63; let zero_mask = !nonzero_mask; diff = diff | (d & zero_mask);` を使用して最初の非ゼロバイト差分をループ内分岐なしでラッチし、最後の公開戻り値（`-1`、`0`、または `1`）のみを末尾で分類します。
 
 ### API サーフェス {#api-surface}
@@ -47,11 +49,15 @@ slug: "/ja/docs/stdlib/subtle"
 ```verum
 mount core.subtle.constant_time.{
     constant_time_eq,
+    constant_time_eq_text,
     constant_time_compare,
 };
 
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
+
+@verify(constant_time)
+public fn constant_time_eq_text(a: &Text, b: &Text) -> Bool;
 
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
@@ -60,17 +66,18 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | 関数 | 戻り値 | 長さが異なる場合の挙動 |
 |---|---|---|
 | `constant_time_eq(a: &[Byte], b: &[Byte])` | `Bool` | 即座に `false` を返す。長さは公開情報として扱われる |
+| `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | 即座に `false` を返す。UTF-8 バイト長は公開情報として扱われる |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | 長さを即座に比較する（`a.len() < b.len()` なら `-1`、そうでなければ `1`） |
 
 :::warning{title="`@verify(constant_time)` に対する現在のコード生成境界"}
-どちらの関数も意図を文書化するためにソース上で `@verify(constant_time)` を持ち、ソースレベルで秘密依存分岐を避ける純粋 Verum ビットマスクアルゴリズムを使用しています。**定数時間機械語ローワリングの自動コンパイラ／コード生成検証はまだ強制されていません**：ターゲット命令が秘密依存分岐を導入しないことを証明するために、LLVM 最適化パスが現在 `@verify(constant_time)` によって自動的にゲートまたは監査されているわけではありません。ハードウェアレベルのタイミング保証が極めて重要な場合は、対象のプラットフォームと最適化レベルについて生成されたターゲットアセンブリを検査してください。
+これら 3 つの関数はいずれも意図を文書化するためにソース上で `@verify(constant_time)` を持ち、ソースレベルで秘密依存分岐を避ける純粋 Verum ビットマスクアルゴリズムを使用しています。**定数時間機械語ローワリングの自動コンパイラ／コード生成検証はまだ強制されていません**：ターゲット命令が秘密依存分岐を導入しないことを証明するために、LLVM 最適化パスが現在 `@verify(constant_time)` によって自動的にゲートまたは監査されているわけではありません。ハードウェアレベルのタイミング保証が極めて重要な場合は、対象のプラットフォームと最適化レベルについて生成されたターゲットアセンブリを検査してください。
 :::
 
 ### 使用すべき場面 {#when-to-use}
 
-以下を比較する際は、必ず `==` ではなく `constant_time_eq` を使用してください。
+以下を比較する際は、必ず `==` ではなく `constant_time_eq`（バイトスライス用）または `constant_time_eq_text`（UTF-8 `Text` 値用）を使用してください。
 
-- HMAC、Poly1305、または BLAKE3 鍵付き認証タグ。
+- HMAC、Poly1305、または BLAKE3 鍵付き認証タグ（生バイト列、16 進文字列、または base64）。
 - パスワードハッシュ、ベアラー・トークン、API キー、およびセッション識別子。
 - 証明書フィンガープリントおよび署名バイト構成要素。
 
@@ -78,11 +85,15 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
-mount core.subtle.constant_time.{constant_time_eq};
+mount core.subtle.constant_time.{constant_time_eq, constant_time_eq_text};
 
 fn verify_tag(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
     constant_time_eq(&expected, tag)
+}
+
+fn verify_bearer_token(expected: &Text, provided: &Text) -> Bool {
+    constant_time_eq_text(expected, provided)
 }
 ```
 
@@ -142,7 +153,7 @@ fn use_ephemeral_secret() {
 | ファイル | 役割 |
 |---|---|
 | `core/subtle/mod.vr` | `constant_time` と `zeroize` をエクスポートするアンブレラモジュール |
-| `core/subtle/constant_time.vr` | `constant_time_eq` と `constant_time_compare` |
+| `core/subtle/constant_time.vr` | `constant_time_eq`、`constant_time_eq_text`、および `constant_time_compare` |
 | `core/subtle/zeroize.vr` | `secure_zero`, `secure_zero_text`, および `secure_zero_bytes` |
 
 ## 関連項目 {#see-also}

@@ -4,7 +4,7 @@ title: Types de capacités
 description: Atténuation de capacités sûre par les types avec `T with [Read, Write, ...]`.
 locale: "fr"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ed17863073773bb"
+canonicalSha256: "2579012bed96def0"
 slug: "/fr/docs/language/capability-types"
 ---
 
@@ -151,7 +151,7 @@ public fn migrate(db: &mut DatabaseFull)
 {
     with_transaction(db, |c| {
         c.execute(&"ALTER TABLE ...".into())?;
-        Ok(())
+        Result.Ok(())
     })?;
 }
 ```
@@ -182,32 +182,41 @@ Le motif courant :
 ```verum
 type Query is protocol {
     fn run<D: Database with [Read]>(&self, db: D) -> Rows;
-}
+};
 
 type Mutation is protocol {
     fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
-}
+};
 ```
 
 Une `Mutation` ne peut pas accepter un `DatabaseReadOnly` — la contrainte du protocole
 l’interdit.
 
-## Assertion de capacité sur les sites d’appel {#capability-assertion-at-call-sites}
+## Contrôles de capacités aux frontières {#capability-assertion-at-call-sites}
 
-Pour les API transfrontières (FFI, frontières de contextes non typées), l’intrinsèque
-**`assert_capability`** effectue une vérification ponctuelle à l’exécution
-et restreint le type :
+À l’intérieur du code Verum normal, la vérification des capacités est purement
+statique — les types des paramètres de fonction (`db: Database with [Read, Write]`)
+imposent l’atténuation à la compilation sans aucune macro ni conversion à
+l’exécution.
+
+Aux frontières non typées (comme les descripteurs FFI ou les descripteurs
+externes), enveloppez la frontière dans un constructeur vérifié qui valide les
+permissions et renvoie un `Result` portant le type de capacité restreint :
 
 ```verum
-fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
-    let db = Database.from_raw(raw);
-    assert_capability!(db, [Read, Write]);   // panique si manquant
-    db
+type CapabilityError is
+    | MissingPermission(Text);
+
+fn from_ffi(raw: RawHandle) -> Result<Database with [Read, Write], CapabilityError> {
+    if !raw.has_read() || !raw.has_write() {
+        return Result.Err(CapabilityError.MissingPermission("Read, Write"));
+    }
+    Result.Ok(Database.from_raw(raw))
 }
 ```
 
-À l’intérieur du code Verum normal, cette porte de sortie est rarement nécessaire — la
-relation statique de sous-typage propage les capacités de bout en bout.
+Une fois construit, la relation statique de sous-typage propage automatiquement
+l’ensemble de capacités à travers chaque appel en aval.
 
 ## Relation avec `&T`, `&mut T` et les niveaux {#relationship-with-t-mut-t-and-tiers}
 

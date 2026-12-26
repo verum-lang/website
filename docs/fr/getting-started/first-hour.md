@@ -1,10 +1,10 @@
 ---
-sidebar_position: 6
+sidebar_position: 2
 title: "Votre première heure"
 description: "Ouvrir un espace de travail Studio, exécuter un programme et un script, et vérifier un contrat de fonction borné."
 locale: "fr"
 canonicalId: "getting-started/first-hour"
-canonicalSha256: "1186caea19151155"
+canonicalSha256: "9c039ec0d42d5b4d"
 slug: "/fr/docs/getting-started/first-hour"
 ---
 
@@ -40,7 +40,13 @@ fn main() {
 }
 ```
 
-Choisissez **Check module**, puis **Run**. Le programme affiche `49`. Lorsque l'éditeur a le focus, `Commande/Ctrl + Maj + Entrée` vérifie le module et `Commande/Ctrl + Entrée` l'exécute. Les deux actions utilisent le tampon soumis de l'éditeur, si bien qu'une modification non enregistrée peut avoir son propre résultat. `Commande/Ctrl + S` enregistre le source sur le disque.
+Choisissez **Check source** (le bouton **Check**), puis **Run source**
+(**Run**). Le programme affiche `49`. Lorsque l'éditeur a le focus,
+`Commande/Ctrl + Maj + Entrée` exécute **Check source** et
+`Commande/Ctrl + Entrée` exécute **Run source**. Les deux actions utilisent le
+tampon soumis de l'éditeur, si bien qu'une modification non enregistrée peut
+avoir son propre résultat. `Commande/Ctrl + S` enregistre le source sur le
+disque.
 
 Les commandes de terminal équivalentes utilisent le fichier enregistré :
 
@@ -61,7 +67,7 @@ let answer = 6 * 7;
 print(answer);
 ```
 
-Choisissez **Run** pour afficher `42`. Le shebang sélectionne l'analyse syntaxique en mode script, ce qui autorise les instructions au niveau supérieur sans `fn main()`. Le même script enregistré s'exécute directement :
+Choisissez **Run source** (**Run**) pour afficher `42`. Le shebang sélectionne l'analyse syntaxique en mode script, ce qui autorise les instructions au niveau supérieur sans `fn main()`. Le même script enregistré s'exécute directement :
 
 ```bash
 verum experiment.vr
@@ -93,7 +99,16 @@ La précondition limite les entrées acceptées à l'intervalle de `0` à `99`, 
 verum verify increment.vr --function increment --timeout 15
 ```
 
-Le rapport doit contenir **1 proved, 0 failed, 0 timeout, 0 skipped**. Il s'agit d'un résultat du moteur de vérification formelle pour la fonction sélectionnée et son contrat déclaré, selon le modèle du vérificateur. Ce n'est pas une preuve de l'application entière, du compilateur ou de tout le comportement à l'exécution. Un dépassement de délai ou une obligation ignorée ne constitue pas une preuve réussie.
+La ligne de synthèse indique séparément chaque catégorie de résultat — pour ce
+fichier :
+`Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 1 without obligations`
+(où `1 without obligations` correspond à `main`). Vérifiez que `proved` vaut
+`1` et que `failed`, `timeout` et `skipped` valent tous `0`. Il s'agit d'un
+résultat du moteur de vérification formelle pour la fonction sélectionnée et son
+contrat déclaré, selon le modèle du vérificateur. Ce n'est pas une preuve de
+l'application entière, du compilateur ou de tout le comportement à
+l'exécution. Un dépassement de délai ou une obligation ignorée ne constitue pas
+une preuve réussie.
 
 Remplacez `value + 1` par `value - 1` et exécutez la même commande de vérification. La postcondition échoue ; le rapport fournit un contre-exemple et la commande se termine avec un code d'échec. Rétablissez l'implémentation d'origine avant de continuer.
 

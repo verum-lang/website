@@ -4,7 +4,7 @@ title: Motifs actifs
 description: Motifs définis par l’utilisateur de style F# — totaux, partiels et paramétrés.
 locale: "fr"
 canonicalId: "language/active-patterns"
-canonicalSha256: "338e160592facad1"
+canonicalSha256: "272b4e3851b09d28"
 slug: "/fr/docs/language/active-patterns"
 ---
 
@@ -122,7 +122,7 @@ Un motif qui renvoie `Maybe<T>` est **partiel** : lorsqu’il correspond, il pro
 un `T` que la branche `match` peut lier :
 
 ```verum
-pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int();
+pattern ParseInt(s: &Text) -> Maybe<Int> = s.parse_int().ok();
 
 match input {
     ParseInt()(n) => print(f"parsed {n}"),
@@ -136,13 +136,18 @@ ordinaire qui lie ce que le motif partiel a extrait.
 Les motifs partiels paramétrés fonctionnent de la même façon :
 
 ```verum
+mount core.text.regex.Regex;
+
 pattern RegexMatch(re: Text)(s: &Text) -> Maybe<List<Text>> =
-    Regex.new(re).captures(s).map(|caps| caps.groups());
+    match Regex.new(re) {
+        Result.Ok(compiled) => compiled.captures(s.clone()),
+        Result.Err(_) => Maybe.None,
+    };
 
 fn describe(email: &Text) {
     match email {
         RegexMatch("^([^@]+)@([^@]+)$")(groups) =>
-            print(f"user = {groups[0]}, domain = {groups[1]}"),
+            print(f"user = {groups[1]}, domain = {groups[2]}"),
         _ => print("invalid email"),
     }
 }
@@ -153,7 +158,7 @@ Ou sous forme épurée sans paramètres :
 ```verum
 pattern HeadTail<T>(xs: &List<T>) -> Maybe<(T, List<T>)> =
     if xs.is_empty() { Maybe.None }
-    else { Maybe.Some((xs[0], xs.slice_from(1))) };
+    else { Maybe.Some((xs[0], xs.slice(1, xs.len()))) };
 
 match items {
     HeadTail()((h, t)) => process(h, t),
@@ -170,7 +175,7 @@ au niveau supérieur d’un `match` :
 let [Positive() & Even() & first, ..] = numbers
     else { fallback() };
 
-for (InRange(0, 255)(byte), offset) in stream.enumerate() {
+for (InRange(0, 255)() & byte, offset) in stream.enumerate() {
     write_at(offset, byte);
 }
 
@@ -206,19 +211,14 @@ plusieurs endroits ; privilégiez les gardes pour des vérifications ponctuelles
 
 ## Visibilité {#visibility}
 
-Un `public pattern` est exporté comme n’importe quel autre élément. Les motifs privés sont
-locaux au module. Les motifs peuvent être définis dans des blocs `implement` et héritent
-des paramètres génériques du type implémenté.
+Un `public pattern` est exporté comme n’importe quel autre élément de niveau supérieur. Les motifs privés sont locaux au module. Les motifs actifs sont toujours des déclarations de niveau supérieur — les blocs `implement` admettent des fonctions, des types associés, des constantes et des clauses de preuve, mais pas d’éléments `pattern` — aussi un motif rattaché à un type générique déclare-t-il ses propres paramètres de type :
 
 ```verum
-// Un motif est un élément de niveau supérieur : `impl_item` dans la grammaire
-// admet `fn`, un alias de type, un `const` et une clause de preuve — pas `pattern` —
-// donc un motif rattaché à un type porte lui-même son paramètre de type.
 public pattern Sorted<T: Ord>(xs: &List<T>) -> Bool =
-    forall i in 0..xs.len()-1. xs[i] <= xs[i+1];
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1];
 
 match numbers {
-    List.Sorted() => "already sorted",
+    Sorted() => "already sorted",
     _ => "needs sort",
 }
 ```
@@ -261,13 +261,13 @@ branches sont complètes dans une fonction `@verify(formal)` — voir
 
 ## Aide-mémoire des déclarations {#declaration-cheatsheet}
 
-| Forme                                | Déclaration                                               | Utilisation au filtrage  |
-|--------------------------------------|-----------------------------------------------------------|--------------------------|
-| Total, sans paramètres               | `pattern Even(n) -> Bool = n%2==0;`                       | `Even()`                 |
-| Total, avec paramètres               | `pattern InRange(lo, hi)(n) -> Bool = lo<=n<=hi;`          | `InRange(0, 100)()`      |
-| Partiel, sans paramètres             | `pattern Parse(s) -> Maybe<Int> = s.parse_int();`          | `Parse()(n)`             |
-| Partiel, avec paramètres             | `pattern Match(re)(s) -> Maybe<Text> = re.find(s);`        | `Match(rx#"...")(g)`     |
-| Partiel générique                    | `pattern First<T>(xs) -> Maybe<T> = xs.first();`           | `First()(h)`             |
+| Forme                                | Déclaration                                                               | Utilisation au filtrage  |
+|--------------------------------------|---------------------------------------------------------------------------|--------------------------|
+| Total, sans paramètres               | `pattern Even(n: Int) -> Bool = n % 2 == 0;`                              | `Even()`                 |
+| Total, avec paramètres               | `pattern InRange(lo: Int, hi: Int)(n: Int) -> Bool = lo <= n && n <= hi;` | `InRange(0, 100)()`      |
+| Partiel, sans paramètres             | `pattern Parse(s: &Text) -> Maybe<Int> = s.parse_int().ok();`             | `Parse()(n)`             |
+| Partiel, avec paramètres             | `pattern Match(re: Regex)(s: &Text) -> Maybe<Text> = re.find(s.clone());` | `Match(rx#"...")(g)`     |
+| Partiel générique                    | `pattern First<T>(xs: &List<T>) -> Maybe<T> = xs.first();`                | `First()(h)`             |
 
 ## Grammaire {#grammar}
 

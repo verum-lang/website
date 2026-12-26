@@ -5,7 +5,7 @@ description: "Как Verum кодирует зрелость каждого ар
 slug: "/ru/docs/architecture-types/primitives/lifecycle"
 locale: "ru"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "2662ccca7e4bbf1b"
+canonicalSha256: "366f970ee2fd999e"
 ---
 
 # Lifecycle — 7-символьная таксономия CVE {#lifecycle-cve-7-symbol-taxonomy}
@@ -167,7 +167,7 @@ cog `C` (ранг 2 `[H]`). Прямое ребро `A → B` удовлетво
 серьёзности `Error` в `verum_kernel::arch_anti_pattern` **независимо от
 флага `strict`** (замыкание AT-2 `check_theorem_cve_required_v`).
 Поскольку `CveIncomplete` классифицируется как невыполненное
-обязательство (`AntiPatternCode::is_unmet_obligation()`), обычная
+обязательство (`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`), обычная
 компиляция выводит его как предупреждение с кодом `ATS-V-AP-010`, чтобы
 долг по доказательствам не вызывал каскад ошибок в зависимых модулях,
 тогда как `verum arch check --strict` и `verum audit` трактуют его как
@@ -407,7 +407,7 @@ Retracted: артефакт продолжает работать на врем�
 |----------|--------------|-------------------|
 | Цитирующий cog имеет строго более высокий ранг, чем цитируемый cog | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) (`ATS-V-AP-009`) | прямое цитирование |
 | Транзитивная цепочка (`depth ≥ 2`) достигает cog более низкого ранга | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | транзитивный обход смежных модулей |
-| `Lifecycle.Theorem(...)` без полного замыкания CVE (или `strict: true` без осей CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError::MissingRequired` | объявление / arch-check |
+| `Lifecycle.Theorem(...)` без полного замыкания CVE (или `strict: true` без осей CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | объявление / arch-check |
 | Активный cog цитирует отозванный cog `[✗]` `Retracted` | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | прямое цитирование |
 | `[H]` `Hypothesis` без `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | место объявления |
 | `[I]` `Interpretation` в режиме `strict: true` или в зрелом корпусе | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | место объявления |

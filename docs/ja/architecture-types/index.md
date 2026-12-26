@@ -5,7 +5,7 @@ description: "Verum のアーキテクチャ型システム — アーキテク�
 slug: "/ja/docs/architecture-types"
 locale: "ja"
 canonicalId: "architecture-types/index"
-canonicalSha256: "09a19f9e02cd3370"
+canonicalSha256: "d0a7d2a2cc3d39e7"
 ---
 
 # 型としてのアーキテクチャ（ATS-V） {#architecture-as-types-ats-v}
@@ -224,7 +224,7 @@ $ verum arch query --at src/checkout.vr --json # 推論済み対固定済みケ�
 $ verum audit --arch-discharges                # 46 のアンチパターン + カーネルアーキテクチャ組み込み
 $ verum audit --counterfactual                 # 決定を入れ替えると何が変わるか？
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
-$ verum audit --differential-kernel            # 2 つの独立した証明カーネルが一致するか
+$ verum audit --differential-kernel            # 3 スロット検査: 代入 + NbE + kernel_v0 ポリシーラッパー
 $ verum audit --reflection-tower               # 順序数添字付きメタ健全性
 $ verum audit --bundle                         # 現在のゲート実行診断（集約証明の主張は含まない）
 ```

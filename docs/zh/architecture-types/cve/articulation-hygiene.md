@@ -5,7 +5,7 @@ description: "保护 CVE 框架免受反哲学陷阱侵害的规范：语域禁�
 slug: "/zh/docs/architecture-types/cve/articulation-hygiene"
 locale: "zh"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE —— 表述卫生（L6） {#cve-articulation-hygiene-l6}
@@ -200,7 +200,7 @@ $$
         \exists\, \mathrm{Fix}(\mathcal{T})\bigr).
 $$
 
-Verum 侧的 `FixpointClass`（`core/architecture/types.vr::FixpointClass`，内核侧镜像为 `verum_kernel::arch::FixpointClass`）直接居留于该泛分类器中：它是一个记录类型 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$，其中每个分量都是一个独立的枚举：
+Verum 侧的 `FixpointClass`（`core.architecture.types.FixpointClass`，内核侧镜像为 `verum_kernel::arch::FixpointClass`）直接居留于该泛分类器中：它是一个记录类型 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$，其中每个分量都是一个独立的枚举：
 
 ```verum
 public type FixpointCategory is
@@ -237,13 +237,13 @@ public type FixpointClass is {
 | `fixpoint_class_adamek()` | (`CocompleteCategory`, `ContinuousFunctor`, `Adamek`) | 在规范同构意义下唯一（初始代数） |
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | 按所引证定理 |
 
-调用 `fixpoint_class_banach()`（对应内核侧的 `FixpointClass::banach()`）即可便捷地构造见证，同时将范畴与自同态类暴露为可查询的一等字段，而非隐藏在扁平标签之中。
+调用 `fixpoint_class_banach()`（对应内核侧的 `verum_kernel::arch::FixpointClass::banach()`）即可便捷地构造见证，同时将范畴与自同态类暴露为可查询的一等字段，而非隐藏在扁平标签之中。
 
 该三元组是**开放的**：其他具名定理（Knaster–Tarski 格变体、dcpo 上的 Kleene 不动点、紧凸集上连续自映射的 Brouwer 不动点、代数拓扑映射的 Lefschetz 不动点等）可通过携带 `@framework(...)` 引文的 `fixpoint_class_custom_fixpoint(citation)` 予以采纳，并可通过 `verum audit --framework-axioms` 枚举。随着新的不动点定理被加入项目的框架注册表，泛分类器无需修改任何枚举即可扩展。
 
 跨侧一致性：每个智能构造器及每个分量枚举变体均由 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的 `pin_fixpoint_class_four_canonical` 锚定测试加以校验。
 
-**`SelfReferenceWitness`**（`core/architecture/types.vr::SelfReferenceWitness`）打包了算子 + 不动点对以及所引证的不动点类：
+**`SelfReferenceWitness`**（`core.architecture.types.SelfReferenceWitness`）打包了算子 + 不动点对以及所引证的不动点类：
 
 ```verum
 public type SelfReferenceWitness is {
@@ -253,7 +253,7 @@ public type SelfReferenceWitness is {
 };
 ```
 
-该见证与 `purpose`、`substrate`、`anchoring` 及 `e_sense` 一同位于 `ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`（`core/architecture/types.vr::ShapeDeclarations`）中。位于 `crates/verum_kernel/src/arch_anti_pattern.rs` 的 `AP-040` 谓词 `check_self_reference_without_operator` 强制要求：任何其 `Shape` 表现出自指 X 模式的 cog，都必须携带非 `None` 的见证。
+该见证与 `purpose`、`substrate`、`anchoring` 及 `e_sense` 一同位于 `ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`（`core.architecture.types.ShapeDeclarations`）中。位于 `crates/verum_kernel/src/arch_anti_pattern.rs` 的 `AP-040` 谓词 `check_self_reference_without_operator` 强制要求：任何其 `Shape` 表现出自指 X 模式的 cog，都必须携带非 `None` 的见证。
 
 ### 8.2 检测规则（AP-040） {#8-2-the-detection-rule-ap-040}
 

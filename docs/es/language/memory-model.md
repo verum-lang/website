@@ -4,7 +4,7 @@ title: Modelo de memoria
 description: "El modelo de memoria de Verum: valores predeterminados de copia por valor, propiedad afín y lineal opcional, referencias CBGR de tres niveles, semántica de copia de valores y arquitectura del asignador."
 locale: "es"
 canonicalId: "language/memory-model"
-canonicalSha256: "c548c9c0c8b4aebd"
+canonicalSha256: "964dda46a5e55d23"
 slug: "/es/docs/language/memory-model"
 ---
 
@@ -393,15 +393,16 @@ Heap (local al hilo)  →  Segment (32 MiB)  →  Page (64 KiB / 512 KiB)
   hilo (`free`), local diferida (`local_free`) y entre hilos (`xthread_free`,
   atómica).
 
-### 73 clases de tamaño (espaciado del 12.5 %) {#73-size-classes-12-5-spacing}
+### 73 clases de tamaño (4 subcontenedores por octava) {#73-size-classes-12-5-spacing}
 
 | Rango            | Clases | Espaciado |
 |------------------|--------|---------|
 | 8 – 64 B         | 8      | contenedores exactos de 8 bytes |
-| 80 – 1 024 B     | 16     | logarítmico, 12.5 % |
-| 1 280 B – 64 KiB | 32     | logarítmico |
-| 80 KiB – 4 MiB   | 16     | logarítmico |
-| > 5 MiB          | 1      | contenedor `huge` — segmento dedicado |
+| 80 – 1 024 B     | 16     | logarítmico, 4 contenedores por octava |
+| 1 280 B – 64 KiB | 24     | logarítmico, 4 contenedores por octava |
+| 80 KiB – 4 MiB   | 24     | logarítmico, 4 contenedores por octava |
+| 5 MiB            | 1      | contenedor regular superior (`5 242 880` B) |
+| > 5 MiB          | —      | contenedor `huge` — segmento dedicado |
 
 Clases de asignación:
 
@@ -409,8 +410,8 @@ Clases de asignación:
 |--------|-----------|------------------|
 | small  | ≤ 8 KiB   | 64 KiB |
 | medium | ≤ 64 KiB  | 512 KiB |
-| large  | ≤ 16 MiB  | dedicado |
-| huge   | > 16 MiB  | segmento dedicado |
+| large  | ≤ 5 MiB   | dedicado |
+| huge   | > 5 MiB   | segmento dedicado |
 
 ### Ruta rápida (~7 instrucciones) {#fast-path-7-instructions}
 

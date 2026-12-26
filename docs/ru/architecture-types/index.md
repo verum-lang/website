@@ -5,7 +5,7 @@ description: "Архитектурная система типов Verum — п�
 slug: "/ru/docs/architecture-types"
 locale: "ru"
 canonicalId: "architecture-types/index"
-canonicalSha256: "09a19f9e02cd3370"
+canonicalSha256: "d0a7d2a2cc3d39e7"
 ---
 
 # Архитектура как типы (ATS-V) {#architecture-as-types-ats-v}
@@ -355,7 +355,7 @@ $ verum arch query --at src/checkout.vr --json # выведенные проти
 $ verum audit --arch-discharges                # 46 антипаттернов + архитектурные интринсики ядра
 $ verum audit --counterfactual                 # что изменится при замене решения?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
-$ verum audit --differential-kernel            # согласие двух независимых ядер
+$ verum audit --differential-kernel            # 3-слотовая проверка: подстановка + NbE + обёртка политики kernel_v0
 $ verum audit --reflection-tower               # метакорректность, индексированная ординалами
 $ verum audit --bundle                         # текущая диагностика исполнения шлюзов; без агрегированного утверждения о доказательстве
 ```

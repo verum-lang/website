@@ -5,7 +5,7 @@ description: "La disciplina que protege al marco CVE frente a trampas antifilos�
 slug: "/es/docs/architecture-types/cve/articulation-hygiene"
 locale: "es"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE — higiene de articulación (L6) {#cve-articulation-hygiene-l6}
@@ -332,7 +332,7 @@ $$
 $$
 
 El tipo `FixpointClass` del lado de Verum
-(`core/architecture/types.vr::FixpointClass`, reflejado por
+(`core.architecture.types.FixpointClass`, reflejado por
 `verum_kernel::arch::FixpointClass`) habita directamente este
 clasificador universal: es el tipo registro
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$
@@ -377,7 +377,7 @@ canónicas $(\mathcal{C}, \mathcal{E}, \mathrm{Theorem})$:
 
 Un testigo se construye ergonómicamente llamando a
 `fixpoint_class_banach()` (en correspondencia con
-`FixpointClass::banach()` en el lado del núcleo), al tiempo que expone
+`verum_kernel::arch::FixpointClass::banach()` en el lado del núcleo), al tiempo que expone
 la categoría y la clase de endomorfismos como campos consultables de
 primera clase en lugar de ocultarlos dentro de una etiqueta plana.
 
@@ -397,7 +397,7 @@ enumeración componente está verificada mediante prueba de anclaje por
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 **`SelfReferenceWitness`**
-(`core/architecture/types.vr::SelfReferenceWitness`) empaqueta el par
+(`core.architecture.types.SelfReferenceWitness`) empaqueta el par
 operador + punto fijo más la clase de punto fijo citada:
 
 ```verum
@@ -410,7 +410,7 @@ public type SelfReferenceWitness is {
 
 El testigo reside en `ShapeDeclarations.self_reference:
 Maybe<SelfReferenceWitness>`
-(`core/architecture/types.vr::ShapeDeclarations`) junto con `purpose`,
+(`core.architecture.types.ShapeDeclarations`) junto con `purpose`,
 `substrate`, `anchoring` y `e_sense`. El predicado de `AP-040`
 `check_self_reference_without_operator` en
 `crates/verum_kernel/src/arch_anti_pattern.rs` exige que todo cog cuya

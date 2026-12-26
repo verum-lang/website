@@ -4,7 +4,7 @@ title: "Ключові слова"
 description: "Повний трирівневий довідник зарезервованих, неприв'язуваних і контекстних ключових слів Verum."
 locale: "uk"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/uk/docs/reference/keywords"
 ---
 
@@ -196,7 +196,7 @@ let is_ready = true;        // коректно
 | `ghost` | Префікс стираної клаузи контракту лише для доведень в оголошеннях `theorem` і `lemma`. |
 | `some` | Префікс екзистенційного типу (`some I: Iterator<Item = Int>`). |
 | `dyn` | Префікс типу динамічного об'єкта протоколу (`dyn Display`). |
-| `universe` | Параметр рівня всесвіту в узагальненнях (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `universe` | Параметр рівня всесвіту в узагальненнях (`fn retain_at<universe u>(value: Type(u)) -> Type(u)`). |
 | `Type` | Всесвіт типів (`Type`, `Type(0)`, `Type(u)`) та анотація сорту (`F: Type -> Type`). |
 | `Prop` | Всесвіт доведень-незалежних тверджень (`Prop : Type(1)`). |
 | `Level` | Анотація сорту рівня всесвіту (`u: Level`). |

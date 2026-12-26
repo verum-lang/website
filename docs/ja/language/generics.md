@@ -4,7 +4,7 @@ title: ジェネリクス
 description: "型パラメータ、境界、高階型（HKT）、存在型、カインド注釈、コンテキスト多相、ユニバース多相。"
 locale: "ja"
 canonicalId: "language/generics"
-canonicalSha256: "77ff4bb03b0e050f"
+canonicalSha256: "7281d6767fd877ba"
 slug: "/ja/docs/language/generics"
 ---
 
@@ -86,15 +86,15 @@ fn show_all<I: Iterator>(it: I)
 
 ```verum
 implement<T: Display> Display for List<T> {
-    fn fmt(&self, f: &mut Formatter) -> FmtResult {
-        f.write("[");
+    fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str("[")?;
         let mut first = true;
         for item in self.iter() {
-            if !first { f.write(", "); }
+            if !first { f.write_str(", ")?; }
             item.fmt(f)?;
             first = false;
         }
-        f.write("]")
+        f.write_str("]")
     }
 }
 ```
@@ -143,14 +143,14 @@ fn process<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U>
 }
 ```
 
-1 つの関数には 4 種類の節を重ねることができます — `where` の下に 2 種類（境界 / メタ）、そして独立したシグネチャ行に裸のキーワードとして 2 種類（コントラクト節）です。
+1 つの関数には 4 種類の節を重ねることができます — `where` の下に 2 種類（境界 / メタ）、そして 2 種類のコントラクト節（裸のキーワードに加えて、事後条件のための `where ensures`）です。
 
 - `where T: Bound` — ジェネリック制約（`where` キーワードの後）。
 - `where meta <expr>` — ジェネリクスに対するコンパイル時述語。
-- `requires <expr>` — 実行時事前条件。裸のキーワードで独立したシグネチャ行に記述します。複数の事前条件にはキーワードを繰り返します（カンマ連結は不可）。
-- `ensures <expr>` — 実行時事後条件。裸のキーワードで、1 節につき 1 キーワードです（カンマ連結は不可）。
+- `requires <expr>` — 事前条件節。裸のキーワードで独立したシグネチャ行に記述します。複数の述語はカンマ区切り（`requires a, b`）にするか、`requires` キーワードを繰り返して記述できます。
+- `ensures <expr>` — 事後条件節。裸の形式（`ensures p, q` または `ensures` 節の繰り返し）、あるいは `where ensures <expr>`（カンマ区切りの `ensures` 項目）で記述できます。
 
-`where` プレフィックスとコントラクトキーワードを組み合わせた `where requires` / `where ensures` 形式は現在構文解析**されません** — 裸の形式を使用してください。
+`where requires` は構文解析**されません** — 事前条件は常に裸の `requires` キーワードで記述してください。
 
 完全な文法については、[言語/関数](/ja/docs/language/functions#contracts)および[検証 → コントラクト](/ja/docs/verification/contracts)を参照してください。
 
@@ -280,7 +280,7 @@ fn make_iter() -> some I: Iterator<Item = Int> {
 呼び出し側には「`Int` の*ある*イテレータ」だけが見えます — 反復処理はできますが、具象型は知りません。関連しつつも異なる 3 つの仕組みがあります。
 
 - `some I: P`（戻り値位置）— 存在型そのもの。この関数は境界 `P` の背後に 1 つの具象型を隠蔽します。具象型は関数側が選び、呼び出し側には不透明（opaque）です。
-- 通常のジェネリック境界 `<T: P>`（パラメータ位置）— 呼び出し側が具象型を選びます。関数は型ごとに単相化（monomorphise）されます。[静的ディスパッチと動的ディスパッチ](/ja/docs/language/protocols#static-vs-dynamic-dispatch)と同じです。Verum にはこれに対する引数位置の `impl Trait` のような糖衣構文はありません。
+- 通常のジェネリック境界 `<T: P>`（パラメータ位置）— 呼び出し側が具象型を選びます。関数は型ごとに単相化（monomorphise）されます。[静的ディスパッチと動的ディスパッチ](/ja/docs/language/protocols#static-vs-dynamic-dispatch)と同じです。明示的な `<T: P>` パラメータが慣用的なスタイルですが、文法では `implement P`（または文脈上のエイリアス `impl P`）と書く静的プロトコル型も受理します。
 - `dyn T` — vtable を介した実行時多相。効率は下がりますが、異種混合コレクションが扱えます。
 
 存在型エイリアス：
@@ -296,9 +296,9 @@ type Plugin is some P: PluginInterface;
 コンパイル時に型から型を計算します。
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
-type ListOr<T> = List<Maybe<T>>;
+type ListOr<T> is List<Maybe<T>>;
 ```
 
 右辺はパラメータを用いた型式です。実行すべき関数本体はなく、コンパイラがインスタンス化時に代入を行います。

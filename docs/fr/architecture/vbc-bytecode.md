@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Documentation Verum : Bytecode VBC."
 locale: "fr"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "de2d03953c8d203d"
+canonicalSha256: "498264f38f3256c3"
 slug: "/fr/docs/architecture/vbc-bytecode"
 ---
 
@@ -193,8 +193,8 @@ promet pas de désérialisation sans copie (zero-copy).
 
 ### Compatibilité des archives et visibilité des champs {#archive-compatibility-and-field-visibility}
 
-La version courante du format binaire de module VBC est **`2.148`**
-(`VERSION_MAJOR = 2`, `VERSION_MINOR = 148` dans
+La version courante du format binaire de module VBC est **`2.155`**
+(`VERSION_MAJOR = 2`, `VERSION_MINOR = 155` dans
 `crates/verum_vbc/src/format.rs`). Le conteneur d’archive `.vbca` externe
 porte sa propre version, **`1.2`** (`ARCHIVE_VERSION_MAJOR = 1`,
 `ARCHIVE_VERSION_MINOR = 2` dans `crates/verum_vbc/src/archive.rs`), qui
@@ -250,7 +250,7 @@ d’appelable vérifie si un argument satisfait le contrat d’appel déclaré ;
 elle ne remplace pas l’identité de cet argument par la signature. VBC
 préserve cette distinction dans les déclarations de fonctions, de types et
 d’implémentations conservées (introduite dans VBC 2.64 et maintenue dans
-2.148). Les vecteurs plus anciens qui ne peuvent pas établir la distinction
+2.155). Les vecteurs plus anciens qui ne peuvent pas établir la distinction
 sont rejetés ; les déclarations non ambiguës et sans rapport ne nécessitent
 pas cette représentation source plus récente.
 

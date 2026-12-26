@@ -4,7 +4,7 @@ title: Typen
 description: Verums einheitliches Typsystem — Primitive, Records, Summentypen, Tupel, Arrays, Slices, Funktionen, Generics, Verfeinerungstypen, abhängige Typen und Capability-Typen.
 locale: "de"
 canonicalId: "language/types"
-canonicalSha256: "345a6561a5c82c3c"
+canonicalSha256: "c62fc860bf38143e"
 slug: "/de/docs/language/types"
 ---
 
@@ -503,10 +503,15 @@ ohne dass der konkrete Typ in die Signatur durchsickert.
 ## Dynamische (Protokoll-)Objekte {#dynamic-protocol-objects}
 
 ```verum
-let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
+let shapes: List<Heap<dyn Drawable>> = [
+    Heap.new(Circle { radius: 1.0 }),
+    Heap.new(Square { side: 2.0 }),
+];
 ```
 
-`dyn P` ist ein zur Laufzeit polymorphes Protokollobjekt. `List<T>` wird
+`dyn P` ist ein unsized, zur Laufzeit polymorphes Protokollobjekt, sodass
+heterogene Sammlungen geboxte besitzende Handles (`Heap<dyn P>`) oder
+geliehene Referenzen (`&dyn P`) statt ungeboxter Werte speichern. `List<T>` wird
 direkt aus einem Array-Literal `[a, b, c]` konstruiert — kein Sammlungs-Makro
 erforderlich. Wann eine statische generische Bindung gegenüber `dyn`
 vorzuziehen ist, finden Sie unter

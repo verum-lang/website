@@ -4,7 +4,7 @@ title: Depuis Go
 description: Pour les développeurs Go — correspondance des idiomes vers Verum.
 locale: "fr"
 canonicalId: "migrating/from-go"
-canonicalSha256: "7d5209bdcfe3c414"
+canonicalSha256: "bdf2e14196256f6b"
 slug: "/fr/docs/migrating/from-go"
 ---
 
@@ -27,7 +27,7 @@ les types somme sont natifs, les erreurs sont des valeurs, en mieux).
 | `chan T` (avec tampon) | `let (tx, rx) = bounded<T>(N)` |
 | `chan T` (sans tampon) | le plus proche est `bounded<T>(1)` — la capacité doit être positive |
 | `go f()` | `spawn f()` |
-| `select { case ... }` | `select { arm.await => ... }` (expression mot-clé) |
+| `select { case ... }` | `select { v = arm.await => ... }` (expression mot-clé) |
 | `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
 | `sync.WaitGroup` | `WaitGroup` |
 | `sync.Once` | `Once`, `OnceLock<T>` |
@@ -37,7 +37,7 @@ les types somme sont natifs, les erreurs sont des valeurs, en mieux).
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | opérateur `?` |
 | `errors.Is` / `errors.As` | filtrage par motif sur les types somme d'erreurs |
-| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Printf("x=%d", x)` | `print(f"x={x}")` |
 | `fmt.Sprintf(...)` | littéral de formatage `f"..."` |
 | `import "foo/bar"` | `mount foo.bar` |
 | `package foo` | chemin de module déterminé par la structure des répertoires |
@@ -280,8 +280,8 @@ orphelines sans chevauchement émettent actuellement un avertissement `[coherenc
 type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
 
 match user.manager {
-    Maybe.Some(m) => print(&f"manager: {m.name}"),
-    Maybe.None    => print(&"top-level"),
+    Maybe.Some(m) => print(f"manager: {m.name}"),
+    Maybe.None    => print("top-level"),
 }
 ```
 
@@ -291,12 +291,13 @@ Aucun déréférencement de pointeur `nil` par construction.
 
 ## Performances {#performance}
 
-- **Les références CBGR (1,2–1,7 ns par vérification)** coûtent à peu près
-  autant qu'une vérification de bornes en Go — bien moins cher qu'une incrémentation de compteur de références.
+- **Les références CBGR (budget de conception < 15 ns, généralement quelques
+  nanosecondes par vérification)** coûtent à peu près autant qu'une vérification
+  de bornes en Go — bien moins cher qu'une incrémentation de compteur de références.
   L'analyse d'échappement élimine entièrement la vérification pour les références
   pouvant être promues en `&checked T`.
-- **Binaires natifs via LLVM** avec optimisation agressive — attendez-vous à
-  0,9–1,0× la vitesse du C.
+- **Binaires natifs via LLVM** avec optimisation agressive — visant la parité
+  avec le C natif.
 - **Pas de ramasse-miettes.** Gestion mémoire via RAII + CBGR. Aucune pause de GC.
 - **`Mutex<T>` repose sur l'OS (futex)** : `core.sync.mutex.Mutex<T>` bloque
   le thread système en cas de contention, avec un faible surcoût sans contention
@@ -319,7 +320,7 @@ Aucun déréférencement de pointeur `nil` par construction.
 | `pprof` | `verum profile` (mesure des phases du compilateur et modèle de coût CBGR statique) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (intégré) |
-| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `go test -coverprofile=cover.out` | `verum test --coverage` (instrumente les compteurs de fonctions ; export de fichier pas encore implémenté) |
 | `delve` (débogueur) | `verum dap` (serveur DAP) |
 
 ---

@@ -5,7 +5,7 @@ description: Explorez la plateforme du langage Verum — langage, exécution, bi
 slug: "/fr/docs/intro"
 locale: "fr"
 canonicalId: "intro"
-canonicalSha256: "803a76aaeb51e77e"
+canonicalSha256: "a3f5f1c54f15e378"
 ---
 
 # La plateforme du langage Verum {#the-verum-language-platform}
@@ -44,7 +44,8 @@ fn main() {
 }
 ```
 
-Enregistrez ce code sous le nom `order.vr` et exécutez `verum run --interp order.vr` (affiche
+Enregistrez ce code sous le nom `order.vr` et exécutez `verum run --interp order.vr`
+(`--interp` est un raccourci pour `--tier interpret`, ce qui affiche
 `Order 1 paid: 42`) ou `verum verify order.vr` pour décharger statiquement les
 raffinements `Positive`. Une forme unifiée `type ... is`
 couvre les types de raffinement, les enregistrements et les types sommes ; `implement` attache
@@ -85,14 +86,16 @@ directement ce bytecode, tandis que l’AOT LLVM le compile en un programme nati
 Utilisez des modes explicites pour comparer les comportements :
 
 ```bash
-verum run --tier interpret events.vr
-verum run --tier aot events.vr
+verum run --tier interpret events.vr   # raccourci : verum run --interp events.vr
+verum run --tier aot events.vr         # raccourci : verum run --aot events.vr
 ```
 
-Les modes partagent un même langage et une même représentation intermédiaire, mais leur
-couverture d’implémentation doit être évaluée pour la charge de travail que vous utilisez.
-Le [guide d’exécution](/fr/docs/architecture/runtime-tiers) explique la sélection
-des modes et leurs limitations.
+`--interp` et `--aot` sont des raccourcis pour `--tier interpret` et
+`--tier aot`. Les modes partagent un même langage et une même
+représentation intermédiaire, mais leur couverture d’implémentation doit
+être évaluée pour la charge de travail que vous utilisez. Le
+[guide d’exécution](/fr/docs/architecture/runtime-tiers) explique la
+sélection des modes et leurs limitations.
 
 Les qualificateurs de référence décrivent la politique d’accès et de vérification. Ils sont
 distincts du mode d’exécution ainsi que de la propriété ou de la libération des ressources.
@@ -136,8 +139,12 @@ et leur statut de cycle de vie rendent la structure visée inspectable.
 ### Outils et boucle de développement {#tools-and-the-development-loop}
 
 La CLI rassemble compilation et exécution avec des commandes de
-formatage, de test et d’analyse. L’intégration dans l’éditeur utilise le serveur
-de langage. Commencez par les [outils CLI](/fr/docs/tooling/cli),
+formatage, de test et d’analyse. Pour disposer d’un espace de travail
+local intégré réunissant un éditeur, une vue d’architecture des sources et
+des résultats d’exécution liés aux sources, lancez **Verum Studio** avec
+`verum studio .` (voir la [présentation de Studio](/fr/studio) et le
+[manuel de Studio](/fr/docs/tooling/studio)). L’intégration dans l’éditeur
+utilise le serveur de langage. Commencez par les [outils CLI](/fr/docs/tooling/cli),
 le [support d’éditeur](/fr/docs/tooling/lsp), ou la
 [référence des commandes](/fr/docs/reference/cli-commands).
 

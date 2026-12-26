@@ -4,7 +4,7 @@ title: コンパイルモデル
 description: Verum のコンパイラがメタプログラミングをどのようにスケジュールするか — マルチパスアーキテクチャ、メタサンドボックス、決定性保証、およびリソース制限。
 locale: "ja"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "d97802a170fc0c2c"
+canonicalSha256: "a2260fa7e1f708ca"
 slug: "/ja/docs/language/meta/compilation-model"
 ---
 
@@ -30,12 +30,18 @@ cog 内のソースファイルが AST にパースされ、メタレジスト�
 
 ### パス 2 — マクロ展開 {#pass-2-expand-macros}
 
-パス 1 のレジストリを使用して、マクロ展開フェーズがコンパイル時構文を展開します：
+パス 1 のレジストリを使用して、`MacroExpansionPhase`（`crates/verum_compiler/src/phases/macro_expansion.rs`。`verum_compiler::api::compile_with_config` に組み込まれています）がコンパイル時構文を展開します：
 
 1. 組み込みソース導出（`Clone`、`PartialEq`、`Eq`、`Hash`、`TypedRow`、`MysqlTypedRow`、およびプロジェクトの `Ord` と `Default`）が通常の `implement` ブロックを生成します。
-2. タグ付きリテラルが `LiteralRegistry` を通じてパースおよび検証されます。
+2. タグ付きリテラル（`LiteralKind::Tagged`）が `LiteralRegistry` を通じてパースおよび検証されます。
 3. `MetaLinter` がメタ関数を安全でないパターン（`@safe`/`@unsafe`）について解析します。
 4. クォートのスプライスが健全性（hygiene）システムの下で展開され、続いて意図しない捕捉を検出するためのスプライス後健全性チェックが実行されます。
+
+:::note{title="デフォルトの CLI パイプラインと MacroExpansionPhase"}
+
+デフォルトの CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）は、タグ付きリテラルに対して `LiteralRegistry::parse_literal` を呼び出しません。`verum_fast_parser` が `json#` と `sh#` の基本構造をチェックし、`verum_types` が公称タグ型を割り当て、`verum_vbc` が `sh#` を `ShellCommand.new(...)` へ直接ローワリングします。正確なパイプライン境界については、**[タグ付きリテラル](/ja/docs/language/tagged-literals)** および **[リテラルハンドラ](./literal-handlers)** を参照してください。
+
+:::
 
 ### パス 3 — 意味解析 {#pass-3-semantic-analysis}
 

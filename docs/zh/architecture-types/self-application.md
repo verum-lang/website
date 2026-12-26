@@ -5,7 +5,7 @@ description: "ATS-V 为自身定型。架构类型系统的每一个原语都声
 slug: "/zh/docs/architecture-types/self-application"
 locale: "zh"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "7d20239788255388"
+canonicalSha256: "5a5f1591e3582329"
 ---
 
 # 自应用——由 ATS-V 注解的 ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -28,7 +28,7 @@ ATS-V 的原语位于 `core.architecture.types`。其在 `core/architecture/type
 )
 module core.architecture.types;
 
-// `Bool`、`Int`、`Maybe`、`List` 和 `Text` 均为内建预置类型。
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -63,7 +63,7 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-`core.architecture.types` 与 `core/architecture/` 下的每一个模块（`mod`、`types`、`capability_ontology`、`anti_patterns`、`mtac`、`counterfactual`、`adjunction`、`yoneda`、`composition`、`corpus`、`phase`、`parse`）一样，将自身声明为 `Lifecycle.Definition`、`Foundation.ZfcTwoInacc` 与 `MsfsStratum.LFnd`。编译器会像检查其他任何带注解的 cog 一样，对照模块主体校验这些声明。
+`core.architecture.types` 与 `core/architecture/` 下的每一个模块（`mod`、`types`、`capability_ontology`、`anti_patterns`、`mtac`、`counterfactual`、`adjunction`、`yoneda`、`composition`、`corpus`、`phase`、`parse`）一样，将自身声明为 `Lifecycle.Definition`、`Foundation.ZfcTwoInacc` 与 `MsfsStratum.LFnd`。这种自证规范延伸至整个标准库：`core/` 下 **100%** 承载模块的 `.vr` 文件都带有 `@arch_module(...)` 声明，并在结构上由 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的 `pin_universal_arch_module_coverage_in_core` 强制检查。编译器会像检查其他任何带注解的 cog 一样，对照各个模块主体校验这些声明。
 
 ## 2. 核心原则——无特权逃逸通道 {#2-the-discipline-no-privileged-escape}
 

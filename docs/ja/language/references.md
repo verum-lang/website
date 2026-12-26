@@ -4,7 +4,7 @@ title: 参照
 description: "Verum ドキュメント: 参照。"
 locale: "ja"
 canonicalId: "language/references"
-canonicalSha256: "cb7a34ca29486f30"
+canonicalSha256: "bc4548f1ae7e579c"
 slug: "/ja/docs/language/references"
 ---
 
@@ -30,7 +30,7 @@ Verum には3つの参照ティアと生ポインタがあります。参照構�
 
 非サイズ確定型（スライス、`dyn Protocol`）の場合、参照は追加の長さまたは仮想関数テーブルポインタを保持する 32 バイトの `FatRef<T>` になります。
 
-**各参照外し（dereference）**では、オブジェクトのヘッダに対する1回の CBGR チェックが実行されます — `production_targets` ベンチマーク（x86_64、リリースビルド）で 1.2〜1.7 ns と計測されており、設計目標である ≤ 15 ns を十分に下回っています。世代が進んでいた場合、チェックは `UseAfterFreeError` でアボートします。
+**各参照外し（dereference）**では、オブジェクトのヘッダに対する1回の CBGR チェックが実行され、設計目標予算は `< 15 ns` です（エスケープ解析により参照が `&checked T` に昇格した場合は `0 ns` に省略されます）。世代が進んでいた場合、チェックは `UseAfterFreeError` でアボートします。
 
 ```verum
 fn first<T>(xs: &List<T>) -> &T { &xs[0] }
@@ -53,7 +53,7 @@ fn tight_loop(data: &checked List<Int>) -> Int {
 `&checked T` はコンパイラによって証明された参照への要件を表します。ライフタイムとエイリアシングの事実が解析で利用可能な境界で有用です。任意のメモリを安全にするキャストではなく、ポインタがアンセーフコードに由来する場合に呼び出し側の義務を取り除くものでもありません。
 
 `&checked T` は通常、次の場合に使用されます。
-- 参照外し1回あたり 1.2〜1.7 ns でも積み重なって計測可能なオーバーヘッドになるホットパス（フレームあたり数十億回の反復）
+- 参照外し1回ごとの CBGR チェックでも積み重なって計測可能なオーバーヘッドになるホットパス（フレームあたり数十億回の反復）
 - 呼び出し側が自然に短寿命の参照を提供する関数境界
 - コンパイラのエスケープ解析が堅牢に機能するジェネリックな数値／イテレータコード
 
@@ -241,7 +241,7 @@ fn probe_scopes() -> Int {
 - `Cell<T>` — コピーベースの内部可変性、`!Sync`。
 - `RefCell<T>` — ランタイムで借用検査される、`!Sync`。
 - `OnceCell<T>` — 1回のみ書き込み可能、`!Sync`。
-- `AtomicCell<T>` — アトミック、`Sync`。
+- `AtomicInt`, `AtomicBool`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64`, `AtomicPtr<T>` — ロックフリーのアトミック型（`core.sync.atomic`）、`Sync`。
 - `Mutex<T>` / `RwLock<T>` — ロック保護、`Sync`。
 
 これらの型はミューテーション API を提供しつつ、外部からの参照は `&T` のままです。
@@ -349,10 +349,10 @@ let u: &unsafe Int  = &unsafe x;    // 明示的
 
 | オペコード | Hex | ティア | ランタイムでの振る舞い |
 |------------|-----|--------|------------------------|
-| `Ref` | 0x70 | 0 | CBGR 検証付き参照外し（1.2〜1.7 ns） |
-| `RefMut` | 0x71 | 0 | ミュータブル CBGR 検証付き |
-| `Deref` | 0x72 | — | 検証付き参照外し |
-| `DerefMut` | 0x73 | — | 検証付きミュータブル参照外し |
+| `Ref` | 0x70 | 0 | Tier 0 マネージド参照の生成（`&src`） |
+| `RefMut` | 0x71 | 0 | Tier 0 ミュータブルマネージド参照の生成（`&mut src`） |
+| `Deref` | 0x72 | — | CBGR 検証付き参照外し（`< 15 ns` 目標） |
+| `DerefMut` | 0x73 | — | CBGR 検証付きミュータブル参照外し |
 | `ChkRef` | 0x74 | — | 明示的検証ガード |
 | `RefChecked` | 0x75 | 1 | 0 ns — コンパイラによる安全証明済み |
 | `RefUnsafe` | 0x76 | 2 | 0 ns — アンセーフ、ユーザー証明 |
@@ -362,7 +362,7 @@ let u: &unsafe Int  = &unsafe x;    // 明示的
 
 ## エスケープ解析による昇格モデル {#escape-analysis-promotion-model}
 
-コンパイラの 11 モジュール解析スイート（`verum_cbgr`）は、すべての参照を 4 つのエスケープ状態のいずれかに分類します。
+コンパイラのエスケープ解析スイート（`verum_cbgr`）は、すべての参照を 4 つのエスケープ状態のいずれかに分類します。
 
 | 状態 | 意味 | ティア決定 |
 |------|------|------------|
@@ -376,7 +376,7 @@ let u: &unsafe Int  = &unsafe x;    // 明示的
 ## 実践例 — 3つのティアすべて {#worked-example-all-three-tiers}
 
 ```verum
-fn process_batch(data: &List<Record>) using [Database, Logger] {
+fn process_batch(data: &List<Record>) -> Result<(), DbError> using [Database, Logger] {
     // Tier 0 (&T): 参照 `data` は Logger にエスケープする可能性がある
     Logger.info(f"processing {data.len()} records");
 
@@ -384,16 +384,18 @@ fn process_batch(data: &List<Record>) using [Database, Logger] {
         // Tier 1 (&checked): コンパイラが `record` がループ本体から
         // エスケープできないことを証明。CBGR オーバーヘッドなし。
         let id: &checked Int = &checked record.id;
-        insert_record(*id);
+        insert_record(*id)?;
     }
+    Result.Ok(())
 }
 
-fn insert_record(id: Int) using [Database] {
+fn insert_record(id: Int) -> Result<(), DbError> using [Database] {
     // Tier 2 (&unsafe): メモリマップドバッファへの生ポインタ。
     // 呼び出し側が mmap ガードを保持しているため、バッファがこの呼び出しより
     // 長生きすることが分かっている。
     let buf: &unsafe Byte = unsafe { mmap_region.as_ptr() };
     Database.execute("INSERT INTO log(id) VALUES($1)", [f"{id}"])?;
+    Result.Ok(())
 }
 ```
 

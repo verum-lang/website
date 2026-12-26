@@ -4,7 +4,7 @@ title: Aspectos internos de CBGR
 description: "Documentación de Verum: Aspectos internos de CBGR."
 locale: "es"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "cf15cece95c4488d"
+canonicalSha256: "ea956d34d45d3499"
 slug: "/es/docs/architecture/cbgr-internals"
 ---
 
@@ -122,7 +122,7 @@ Las generaciones son de 32 bits (`GEN_INITIAL = 1` hasta `GEN_MAX = 0xFFFF_FFFE`
 
 1. Incrementa atómicamente la época de 16 bits mediante un bucle CAS sobre `epoch_and_caps` (preservando la máscara de capacidades de los 16 bits superiores y entrando en pánico ante un desbordamiento de `UInt16` en `0xFFFF` en lugar de envolverse silenciosamente y crear alias ABA).
 2. Restablece `generation` a `GEN_INITIAL` mediante CAS.
-3. Notifica al gestor global de épocas (`core/mem/epoch.vr::notify_generation_wraparound`).
+3. Notifica al gestor global de épocas (`core.mem.epoch.notify_generation_wraparound` en `core/mem/epoch.vr`).
 
 Cualquier referencia obsoleta que porte la época anterior falla la validación en su siguiente desreferencia incluso si el contador de generación de 32 bits vuelve a alcanzar el mismo valor.
 

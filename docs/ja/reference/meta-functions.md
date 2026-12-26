@@ -4,7 +4,7 @@ title: メタ関数
 description: "`@` 接頭辞のコンパイル時関数および式位置のコンパイラプリミティブの完全なレジストリ。"
 locale: "ja"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "56ea6db9093a4dc1"
+canonicalSha256: "6b0aa8b669945964"
 slug: "/ja/docs/reference/meta-functions"
 ---
 
@@ -119,7 +119,7 @@ type Buffer is [Byte; @const(64 * 4)];
 
 ### 空の面における `Glue` {#empty-face-glue}
 
-`@builtin_glue_empty(@builtin_i0, family, evidence, base)` は型 `Glue<A>(@builtin_i0, family, evidence)` の値を構成します。端点を表すプリミティブ `@builtin_i0` を直接指定してください。変数名が `i0` であることだけでは、面が空であることを証明できません。コンパイラは `family: pure fn(I) -> Type`、`evidence: fn(i: I) -> Equiv<family(i), A>`、`base: A` を検査します。空の面には壁がないため、同値写像は適用されません。
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` は型 `Glue<A>(@builtin_i0, family, evidence)` の値を構成します。端点を表すプリミティブ `@builtin_i0` を直接指定してください。変数名が `i0` であることだけでは、面が空であることを証明できません。コンパイラは `family: pure fn(Interval) -> Type`、`evidence: fn(i: Interval) -> Equiv<family(i), A>`（`core.math.hott.I` は `Interval` の標準ライブラリエイリアスです）、および `base: A` を検査します。空の面には壁がないため、同値写像は適用されません。
 
 射影を繰り返すと、同じ基底値を何度も取り出せます。そのため、`@builtin_glue_empty` は基底値がアフィン型の値または排他的借用の場合、エラー `E405` で拒否します。
 
@@ -436,7 +436,7 @@ let name = @type_name(Int);
   `T.alignment`、および `T.id` によって置き換えられました。
 
 ```verum
-// meta fn 内における想定リフレクション形式（現在は TypeInfo メソッドを使用してください）：
+// meta fn 内における想定リフレクション形式（TypeInfo メソッドを使用）：
 meta fn describe<T>() using [TypeInfo] {
     for field in TypeInfo.fields_of<T>() {
         print(f"  {field.name}: {field.type_name}");
@@ -484,10 +484,10 @@ meta fn describe<T>() using [TypeInfo] {
 
 ### バージョン埋め込み用組み込み関数（`ProjectInfo`） {#version-stamping-builtins-projectinfo}
 
-パイプラインは再現可能なビルドのための決定論的フォールバックを伴って、プロジェクト
-メタデータ（`Verum.toml` のバージョン、Git リビジョン、およびビルドタイムスタンプ）
-を設定します（`--no-version-stamp` を指定すると、Git リビジョンは `""`、ビルド
-時刻は `0` になります）：
+パイプラインはプロジェクトメタデータ（`Verum.toml` のバージョン、Git リビジョン、およびビルドタイムスタンプ）を
+メタコンテキストに設定します。Git リビジョンまたはシステムクロックの取得が利用できない
+（またはメタコンテキストに設定されていない）場合、`project_git_revision()` は `""` に、
+`project_build_time_ms()` は `0` にフォールバックします：
 
 | 組み込み関数 | シグネチャ | フォールバック | `@` 式の状態 |
 |--------------|-----------|----------------|--------------|
@@ -497,8 +497,9 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## 完全なレジストリ一覧 {#complete-registry-summary-all-66-rows-builtin}
 
-以下の各エントリは `crates/verum_ast/src/meta_fn.rs::REGISTRY` と厳密に一致します。
-**未実装** と記された行は呼び出し時に `E0442` で拒否されます。
+以下の登録済み全 68 エントリは `crates/verum_ast/src/meta_fn.rs::REGISTRY` と厳密に一致します
+（これに加えてオープンな `@builtin_*` 名前空間があります）。**未実装** と記された行は
+呼び出し時に `E0442` で拒否されます。
 
 | メタ関数 | アリティ | 引数の種類 | 文法リスト | 戻り値 | 状態 |
 |----------|----------|------------|------------|--------|------|

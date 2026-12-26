@@ -4,7 +4,7 @@ title: "Система модулів"
 description: "Як завантажувач, реєстр, алокатори ідентифікаторів, правила ключових слів і розв'язання методів взаємодіють під час компіляції Verum."
 locale: "uk"
 canonicalId: "architecture/module-system"
-canonicalSha256: "898638192468772b"
+canonicalSha256: "ee99ca772da501e1"
 slug: "/uk/docs/architecture/module-system"
 ---
 
@@ -54,7 +54,8 @@ slug: "/uk/docs/architecture/module-system"
 Обидві форми мають розв'язуватися до одного й того самого ключа. Встановлення `cog_name`
 на `ModuleLoader` і `ModuleRegistry` гарантує це: будь-який шлях, перший
 сегмент якого збігається з назвою cog, канонізується шляхом відкидання
-цього сегмента. І `Pipeline::new_core`, і `Pipeline::new` фіксують
+цього сегмента. І `CompilationPipeline::new_core`, і
+`CompilationPipeline::new` фіксують
 `cog_name = "core"` у загальносесійному реєстрі та в кожному завантажувачі,
 отриманому від сесії, тож кожен завантажувач бачить те саме правило
 канонізації.
@@ -75,7 +76,7 @@ slug: "/uk/docs/architecture/module-system"
   кожного створеного нею завантажувача.
 - `Session::module_id_allocator()` і `Session::file_id_allocator()`
   видають дескриптори `Shared<AtomicU32>` вторинним завантажувачам,
-  створеним в інших місцях (наприклад, `lazy_resolver` у `Pipeline::new`).
+  створеним в інших місцях (наприклад, `lazy_resolver` у `CompilationPipeline::new`).
 
 Практичне правило: **кожен `ModuleLoader`, створений під час компіляції,
 має конструюватися через `session.create_module_loader()` або повинен явно

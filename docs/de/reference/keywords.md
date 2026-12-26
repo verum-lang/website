@@ -4,7 +4,7 @@ title: Schlüsselwörter
 description: Vollständige dreistufige Referenz der reservierten, nicht bindbaren und kontextuellen Schlüsselwörter von Verum.
 locale: "de"
 canonicalId: "reference/keywords"
-canonicalSha256: "0d71e405a1ddb553"
+canonicalSha256: "9bfc11ff4bf7587a"
 slug: "/de/docs/reference/keywords"
 ---
 
@@ -205,7 +205,7 @@ Parameter- und Funktionsnamen verwendbar sind:
 | `ghost` | Nur für Beweise verwendetes, zur Laufzeit gelöschtes Vertragsklauselpräfix in `theorem`- und `lemma`-Deklarationen. |
 | `some` | Präfix für Existenztypen (`some I: Iterator<Item = Int>`). |
 | `dyn` | Präfix für dynamische Protokollobjekttypen (`dyn Display`). |
-| `universe` | Universumsstufen-Parameter in Generics (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `universe` | Universumsstufen-Parameter in Generics (`fn retain_at<universe u>(value: Type(u)) -> Type(u)`). |
 | `Type` | Typuniversum (`Type`, `Type(0)`, `Type(u)`) und Kind-Annotation (`F: Type -> Type`). |
 | `Prop` | Universum beweisirrelevanter Propositionen (`Prop : Type(1)`). |
 | `Level` | Kind-Annotation der Universumsstufe (`u: Level`). |

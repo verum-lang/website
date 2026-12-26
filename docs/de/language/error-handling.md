@@ -4,7 +4,7 @@ title: Fehlerbehandlung
 description: "Verum-Dokumentation: Fehlerbehandlung."
 locale: "de"
 canonicalId: "language/error-handling"
-canonicalSha256: "29c73e213663aea1"
+canonicalSha256: "319eef3518946566"
 slug: "/de/docs/language/error-handling"
 ---
 
@@ -139,22 +139,37 @@ Es gibt keinen `Err(DivByZero)`-Fall, weil `b` nicht null sein kann — es ist e
 
 ## Supervision {#supervision}
 
-Für langlebige nebenläufige Systeme startet `Supervisor` fehlgeschlagene Tasks gemäß einer Richtlinie neu:
+Für langlebige nebenläufige Systeme überwacht `SupervisorHandle` (als
+Implementierung des `Supervisor`-Protokolls in `core.runtime.supervisor`)
+fehlgeschlagene Kind-Tasks und startet sie gemäß einer
+`SupervisionStrategy` neu:
 
 ```verum
-let sup = Supervisor.new(SupervisionStrategy.OneForOne);
-sup.spawn(ChildSpec {
-    name: "worker",
-    task: worker_loop(),
-    restart: RestartPolicy.Permanent,
-});
-sup.run().await;
+mount core.runtime.supervisor.{
+    ChildSpec,
+    SupervisorConfig,
+    SupervisorError,
+    SupervisorHandle,
+};
+
+async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
+    let sup = SupervisorHandle.new(SupervisorConfig.one_for_one("workers"));
+    sup.supervise(worker_loop, ChildSpec.permanent("worker")).await?;
+    Result.Ok(sup)
+}
 ```
 
-Richtlinien:
-- `OneForOne` — den fehlgeschlagenen Task neu starten, Geschwister-Tasks weiterlaufen lassen.
-- `OneForAll` — den fehlgeschlagenen Task und alle seine Geschwister-Tasks neu starten.
-- `RestForOne` — den fehlgeschlagenen Task und alle danach gestarteten Tasks neu starten.
+`supervise` akzeptiert eine Future-Fabrik (`fn() -> F`), sodass der
+Supervisor bei jedem Neustart ein frisches Future erzeugen kann, gepaart
+mit einer `ChildSpec`, die mit einer `SupervisorRestartStrategy`
+(`Permanent`, `Transient` oder `Temporary`) konfiguriert ist. Rufen Sie
+`sup.shutdown().await` auf, um den Supervisor und alle überwachten
+Kind-Tasks sauber zu beenden.
+
+Supervisions-Strategien (`SupervisionStrategy`):
+- `OneForOne` — nur den fehlgeschlagenen Kind-Task neu starten, Geschwister-Tasks weiterlaufen lassen.
+- `OneForAll` — den fehlgeschlagenen Kind-Task und alle seine Geschwister-Tasks neu starten.
+- `RestForOne` — den fehlgeschlagenen Kind-Task und alle danach gestarteten Kind-Tasks neu starten.
 
 ## Circuit Breaker {#circuit-breakers}
 
@@ -261,9 +276,8 @@ async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
         else               { breaker.record_failure(); }
 
         match outcome {
-            Result.Ok(_)                  => Logger.info(&f"sent {ev.id}"),
-            Result.Err(Error.CircuitOpen) => return Result.Err(Error.CircuitOpen),
-            Result.Err(e)                 => return Result.Err(Error.Exhausted),
+            Result.Ok(_)  => Logger.info(&f"sent {ev.id}"),
+            Result.Err(_) => return Result.Err(Error.Exhausted),
         }
     }
     Result.Ok(())

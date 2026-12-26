@@ -5,7 +5,7 @@ description: "構成的（Constructive）/ 検証可能（Verifiable）/ 実行�
 slug: "/ja/docs/architecture-types/cve/three-axes"
 locale: "ja"
 canonicalId: "architecture-types/cve/three-axes"
-canonicalSha256: "1a142ef71235c21f"
+canonicalSha256: "511a058c73c26184"
 ---
 
 # CVE — 3 つの軸（C / V / E） {#cve-three-axes-c-v-e}
@@ -42,7 +42,7 @@ ShapeDeclarations {
 | モード | 意味 | Verum における表現 |
 |------|---------|---------------|
 | **存在（Present）** | 構成子が実現されており、証人が計算可能である。 | `fn id<T>(x: T) -> T { x }` — 多相恒等関数は構成子である。 |
-| **部分的（Partial）** | 構成子は定式化されているが、証人の型は存在してもその住人（inhabitant）が提示されていない。 | `type Halts(p: Program);`（構成子なし） |
+| **部分的（Partial）** | 構成子は定式化されているが、証人の型は存在してもその住人（inhabitant）が提示されていない。 | `type Halts is (Program);`（構成子なし） |
 | **不在（Absent）** | 部分的なものも含め構成子が存在せず、主張は純粋に記述的である。 | 「この問題は難しい。」 |
 
 ### 1.2 構成性が重要である理由 {#1-2-why-constructiveness-matters}
@@ -52,7 +52,7 @@ ShapeDeclarations {
 - `∃ x. P(x)` の構成的証明があれば、プログラムはその証人を*利用*——抽出して配布し、実行する——ことができます。
 - 非構成的証明は証人が存在することをプログラムに伝えるのみで、それを取得する手段を提供しません。
 
-Verum の `verum extract` およびプログラム抽出パイプラインは構成性に依拠しています。古典的内容のみを含む `[T]` 定理はメタ理論へと抽出することはできても、実行可能なコードへと抽出することはできません。
+Verum の `verum extract` およびプログラム抽出設計は構成性に依拠しています（現在 `verum extract` は、完全にエラボレートされた証明項の抽出を実行するのではなく、`@extract` / `@extract_witness` / `@extract_contract` 属性からターゲットごとのソーススキャフォールド — `.vr`、`.ml`、`.lean`、`.v` — を出力します）。古典的内容のみを含む `[T]` 定理は、実行可能なコードへ簡約されるのではなくメタ理論上にとどまります。
 
 ### 1.3 構成性と証明関連性 {#1-3-constructiveness-vs-proof-relevance}
 
@@ -103,7 +103,7 @@ Verum の `[T]` 定理ステータスが C と V の両方を要求する理由�
 
 ### 3.0 実行可能性の 3 つの意味 {#three-senses}
 
-日常的な用法における「実行可能（executable）」という語には、運用上異なるいくつかの意味が含まれています。それらを混同することは、成果物の真の状態を覆い隠す不明瞭な判断の典型的な原因となります。CVE-E 軸はこれらのうち**1 つだけ**の意味に基づいており、近縁の意味と明確に区別されなければなりません。Verum の `ExecutabilitySense` 列挙型（`core/architecture/types.vr::ExecutabilitySense`）は 3 つすべてを公開しており、健全性ピン `executability_sense_canonical_unique`（`core/architecture/types.vr`）によって、そのうちの厳密に 1 つ（`StructuralReadiness`）だけが CVE-E の基盤となることが強制されています。
+日常的な用法における「実行可能（executable）」という語には、運用上異なるいくつかの意味が含まれています。それらを混同することは、成果物の真の状態を覆い隠す不明瞭な判断の典型的な原因となります。CVE-E 軸はこれらのうち**1 つだけ**の意味に基づいており、近縁の意味と明確に区別されなければなりません。Verum の `ExecutabilitySense` 列挙型（`core.architecture.types.ExecutabilitySense`）は 3 つすべてを公開しており、健全性ピン `executability_sense_canonical_unique`（`core/architecture/types.vr`）によって、そのうちの厳密に 1 つ（`StructuralReadiness`）だけが CVE-E の基盤となることが強制されています。
 
 | 意味 | 運用上の意味 | CVE-E における正規の意味か？ |
 |-------|---------------------|----------------------|
@@ -117,7 +117,7 @@ E 軸の CVE 監査では常に**第 1 の意味**を検査します。すなわ
 
 この正規性は構造的な支えとなっています。`[T]` 定理が要求するのは**構造的準備完了**であり、「現在稼働中であること」や「過去に実行されたこと」ではありません。過去の実行を E の証拠として引用することは、[`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037) のレジスタ衝突——成果物が再配備不能であるにもかかわらず監査が「実行可能」と読み取ってしまう事態——の典型的な入り口となります。
 
-Verum ヘルパー `executability_sense_is_canonical_e`（カーネルのメソッド `ExecutabilitySense::is_canonical_e` に対応）は、3 つの構成子のうち正規の E に該当するのが `StructuralReadiness` のみであることを確認します。
+Verum ヘルパー `executability_sense_is_canonical_e`（カーネルのメソッド `verum_kernel::arch::ExecutabilitySense::is_canonical_e` に対応）は、3 つの構成子のうち正規の E に該当するのが `StructuralReadiness` のみであることを確認します。
 
 | 構成子              | `is_canonical_e()` |
 |--------------------------|:-----------------:|
@@ -151,7 +151,7 @@ module my_app.cog;
 
 実行可能性こそが、検証を*本番環境へ着地させる*要素です。実行可能コードへ簡約されない証明証明書は証明コーパスの中に永遠にとどまり、稼働中のプログラムには一切影響を与えません。Verum が C・V・E のすべてが正である証明を積極的に選好するのは、それこそが出荷されるコードだからです。
 
-Verum の[プログラム抽出パイプライン](../../verification/program-extraction.md)が傍流の機能ではなく第一級のサブシステムである理由もここにあります。抽出*そのもの*が、運用化された E 軸なのです。
+Verum の[プログラム抽出パイプライン](../../verification/program-extraction.md)が傍流の機能ではなく第一級のサブシステムである理由もここにあります。抽出は E 軸を運用可能にするように設計されています（現在、`verum extract` は `@extract` 属性からターゲットごとの `.vr`、`.ml`、`.lean`、`.v` ソーススキャフォールドを出力し、完全にエラボレートされた証明項のローワリングは別個のものとなっています）。
 
 ### 3.3 実行可能性と効率性 {#3-3-executability-vs-efficiency}
 

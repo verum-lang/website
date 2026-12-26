@@ -4,7 +4,7 @@ title: Граматика (EBNF)
 description: Повна лексична та синтаксична граматика Verum — авторитетна специфікація.
 locale: "uk"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "6feed61f0e788e74"
+canonicalSha256: "fd7dd244a03e82ab"
 slug: "/uk/docs/reference/grammar-ebnf"
 ---
 
@@ -232,7 +232,7 @@ tagged_interpolated  = format_tag , '#' , tagged_interpolated_content ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 
-Тег формату вмикає **валідацію вмісту під час компіляції** за категорією:
+Тег формату призначає виділений номінальний семантичний тип за категорією:
 
 | Категорія | Теги |
 |---|---|
@@ -248,10 +248,14 @@ tagged_interpolation = '${' , expression , '}' ;
 | Наукові | `chem`, `music`, `geo` |
 | Користувацькі | будь-який `identifier` |
 
-`json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` — парсер передає керування
-валідатору відповідного тегу та конструює відповідний семантичний тип
-(`JsonValue`, `SqlQuery`, `Regex`, `Url`, …) під час компіляції. Невалідний
-вміст є **помилкою компіляції**, а не винятком часу виконання.
+Під час перевірки типів теги на кшталт `json#"…"`, `sql#"""…"""`, `rx#"…"`
+та `url#"…"` отримують відповідні семантичні типи (`JsonValue`,
+`SqlQuery`, `Regex`, `Url`, …) замість `Text`. Валідація вмісту під час
+компіляції через `LiteralRegistry` виконується у `MacroExpansionPhase`
+(`verum_compiler::api::compile_with_config`), тоді як стандартний конвеєр CLI
+`verum check` / `verum run` наразі призначає номінальний тип без
+перевірки вмісту літерала; див.
+[Теговані літерали](/uk/docs/language/tagged-literals).
 
 #### 1.4.5 Складені та контекстно-адаптивні літерали {#1-4-5-composite-context-adaptive-literals}
 
@@ -400,10 +404,7 @@ verify_strategy      =
 `@verify([proof, static, runtime])` спершу запускає `proof`; у разі невдачі
 переходить до `static`, а потім до `runtime`. Ланцюжки записуються від
 найбільш довіреної стратегії до найменш довіреної; ядро відхиляє ланцюжки, що порушують
-монотонність, як-от `@verify([runtime, proof])`. `assume` — це аварійний вихід
-поза шкалою: його використання в ланцюжку вимикає верифікацію для
-решти ланцюжка та відстежується аудитом через
-`verum audit --assumptions`.
+монотонність, як-от `@verify([runtime, proof])`.
 
 #### Класифікація атрибутів {#attribute-classification}
 
@@ -674,7 +675,7 @@ copattern_arm       = '.' , identifier , '=>' , expression ;
 |---|---|
 | `pure` | Перевірена компілятором чиста обчислювальна властивість (без вводу/виводу та зовнішніх мутацій) |
 | `meta`, `meta(N)` | Виконання під час компіляції; поетапне на рівні `N` |
-| `async` | Повертає `Future<T>` |
+| `async` | Асинхронний контекст функції, що дозволяє `.await` у її тілі (виклики виконуються негайно й повертають оголошений тип результату; для відкладеного виконання використовуйте `spawn` або явні значення `Future<Output = T>`) |
 | `cofix` | Коіндуктивна нерухома точка; тіло має бути `copattern_body` |
 | `unsafe` | Дозволяє небезпечні операції, що потребують ручного доведення безпеки |
 
@@ -836,10 +837,13 @@ type_binding             = identifier , '=' , type_expr ;
 ```verum
 fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] { [x; n] }
 
-fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
-    where n: Nat
-    ensures |result| == |v| + 1
-{ ... }
+fn push<T>(v: List<T>, x: T) -> List<T>
+    ensures result.len() == v.len() + 1
+{
+    let mut out = v;
+    out.push(x);
+    out
+}
 ```
 
 Обидві форми перетворюються на той самий вузол `Ty::Pi`. `type X is Pi (n: Int) . T;`
@@ -861,18 +865,18 @@ universe_level_expr = integer_lit | identifier
 
 Див. [language/universes.md](../language/universes.md).
 
-#### Тензорні типи (масиви з типізованою формою) {#tensor-types-shape-typed-arrays}
+#### Тензорні літерали та тензори стандартної бібліотеки {#tensor-literals-and-standard-library-tensors}
 
-У позиції типу тензори використовують канонічний узагальнений синтаксис типу
-`Tensor<Element, [Shape]>`, де кожен вимір форми є цілочисельним літералом,
-зв'язаним ідентифікатором виміру або метаарифметичним виразом. *Значення* тензорів
-можна конструювати за допомогою виразу-літерала `tensor<shape> Element { ... }`
-(`tensor_literal_expr`, §2.11):
+Фіксовані за формою CPU-літерали тензорів використовують продукцію виразу
+`tensor<shape> Element { ... }` (`tensor_literal_expr`, §2.11), де конкретні
+розмірності виводяться й перевіряються на узгодженість форм у зв'язуваннях
+`let` та поелементних операціях. Динамічно типізовані за формою тензори у
+стандартній бібліотеці використовують `core.math.tensor.Tensor<T>` (псевдонім
+`DynTensor<T>`):
 
 ```verum
-let weights: Tensor<Float, [N, M]> = ...;
-let image: Tensor<Float32, [3, 224, 224]> = ...;
-let vec3: Tensor<Float, [3]> = tensor<3> Float { 1.0, 2.0, 3.0 };
+let vec3 = tensor<3> Float { 1.0, 2.0, 3.0 };
+let matrix = tensor<2, 3> Float32 { { 1.0, 2.0, 3.0 }, { 4.0, 5.0, 6.0 } };
 ```
 
 Див. [language/tensor-types.md](../language/tensor-types.md).

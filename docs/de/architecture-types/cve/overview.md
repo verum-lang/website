@@ -5,7 +5,7 @@ description: "Der universelle Korrektheitsrahmen, den Verum auf jede Aussage anw
 slug: "/de/docs/architecture-types/cve"
 locale: "de"
 canonicalId: "architecture-types/cve/overview"
-canonicalSha256: "17b08082fb368598"
+canonicalSha256: "f0e7b5a4d877ad8f"
 ---
 
 # CVE — Konstruktiv / Verifizierbar / Ausführbar {#cve-constructive-verifiable-executable}
@@ -324,7 +324,7 @@ Reifekriterien. Kompatibilität, kein Zugeständnis.
 | **`TraditionTransmitting`** | Die Identität des Artefakts liegt in der mehrgenerationalen Reproduktion. | CVE erfasst die artikulierbaren Invarianten der Überlieferungslinie. |
 
 Das Verum-seitige Enum `CognitiveSubstrate`
-(`core/architecture/types.vr::CognitiveSubstrate`) stellt alle vier bereit. In
+(`core.architecture.types.CognitiveSubstrate`) stellt alle vier bereit. In
 `[T]`-Cogs im strikten Modus löst das Weglassen einer expliziten Substrat-Deklaration
 [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) aus:
 operational ununterscheidbar von einem leeren Universalitätsanspruch.
@@ -417,7 +417,7 @@ CHL ist der Namensgeber, **nicht** die einzig gültige Verankerung. CVE gilt
 in zwei Regimen: **methodologisches CVE** (vor formaler Verankerung in
 einer Domäne) und **verankert-formales CVE** (danach). Ein `[T]`-Theorem-Cog
 unter einer Nicht-CHL-Fundierung (`CustomFoundation`) ohne deklariertes
-`FormalAnchoring` (`core/architecture/types.vr::FormalAnchoring`)
+`FormalAnchoring` (`core.architecture.types.FormalAnchoring`)
 löst [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
 aus (`Error` im strikten Modus, sonst `Warning`; Prädikat
 `check_anchoring_overextension` in

@@ -5,7 +5,7 @@ description: "Comment Verum code la maturité de chaque artefact architectural :
 slug: "/fr/docs/architecture-types/primitives/lifecycle"
 locale: "fr"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "2662ccca7e4bbf1b"
+canonicalSha256: "366f970ee2fd999e"
 ---
 
 # Lifecycle — taxonomie CVE à 7 symboles {#lifecycle-cve-7-symbol-taxonomy}
@@ -170,7 +170,7 @@ entièrement clos déclenche
 `Error` dans `verum_kernel::arch_anti_pattern` **indépendamment de
 l’indicateur `strict`** (clôture AT-2 `check_theorem_cve_required_v`). Comme
 `CveIncomplete` est classé parmi les obligations non satisfaites
-(`AntiPatternCode::is_unmet_obligation()`), la compilation ordinaire le
+(`verum_kernel::arch_anti_pattern::AntiPatternCode::is_unmet_obligation()`), la compilation ordinaire le
 remonte sous forme d’avertissement portant `ATS-V-AP-010` afin que la dette
 de preuve ne se propage pas en cascade aux dépendants, tandis que
 `verum arch check --strict` et `verum audit` le traitent comme une erreur
@@ -407,7 +407,7 @@ Le vérificateur de types architecturaux applique les vérifications liées à
 |--------------|---------------|-------------------------|
 | Le cog citant a un rang strictement supérieur à celui du cog cité | [`AP-009 LifecycleRegression`](../anti-patterns/classical.md#ap-009) (`ATS-V-AP-009`) | citation directe |
 | Une chaîne transitive (`depth ≥ 2`) atteint un cog de rang inférieur | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | parcours transitif des pairs |
-| `Lifecycle.Theorem(...)` sans clôture CVE complète (ou `strict: true` sans axes CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError::MissingRequired` | déclaration / arch-check |
+| `Lifecycle.Theorem(...)` sans clôture CVE complète (ou `strict: true` sans axes CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | déclaration / arch-check |
 | Un cog actif cite un cog `Retracted` `[✗]` | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | citation directe |
 | `Hypothesis` `[H]` sans `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | site de déclaration |
 | `Interpretation` `[I]` en `strict: true` ou corpus mature | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | site de déclaration |

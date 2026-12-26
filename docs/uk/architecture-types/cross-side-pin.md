@@ -5,7 +5,7 @@ description: "Як оголошення `core.architecture.*` на боці Veru
 slug: "/uk/docs/architecture-types/cross-side-pin"
 locale: "uk"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "73e287727d595b95"
+canonicalSha256: "6c1cfbf9019146ef"
 ---
 
 # Міжстороннє узгодження — `pin`-тести ядро ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}
@@ -22,7 +22,7 @@ ATS-V розділяє свою реалізацію між двома стор�
   і розвантажує архітектурні інваріанти через інтринсики.
 
 Обидві сторони мають збігатися. Парсер приймає рядок варіанта
-`"Check"`, щоб побудувати `Tier::Check`; якби на боці Verum тип
+`"Check"`, щоб побудувати `verum_kernel::arch::Tier::Check`; якби на боці Verum тип
 мав назву `Tier.TierCheck`, жоден `cog` не зміг би створити
 оголошення, придатне до розбору. Набір міжсторонніх `pin`-тестів
 усуває цю категорію тихих розбіжностей.
@@ -108,6 +108,14 @@ ATS-V розділяє свою реалізацію між двома стор�
 | `CorpusInvariant` | `core.architecture.corpus.CorpusInvariant` | `verum_kernel::arch_corpus::CorpusInvariant` | 4 |
 | `CorpusViolation` | `core.architecture.corpus.CorpusViolation` | `verum_kernel::arch_corpus::CorpusViolation` | запис |
 | `CorpusReport` | `core.architecture.corpus.CorpusReport` | `verum_kernel::arch_corpus::CorpusReport` | запис |
+
+Для розбору атрибутів `core.architecture.parse.ArchParseError` віддзеркалює
+5 канонічних варіантів помилок Verum (`UnknownField`, `InvalidValue`,
+`MissingRequired`, `UnknownVariant`, `NotAnArchModuleAttribute`) і реалізує
+`Display`, `Debug`, `PartialEq` та `Eq`, тоді як
+`verum_kernel::arch_parse::ArchParseError` додає 6-й доступний лише в ядрі
+варіант `DuplicateDeclaration` для повторюваних оголошень або полів без
+неявного пріоритету перевизначення.
 
 ### 1.6 Узгодження допоміжних функцій {#1-6-helper-function-alignment}
 
@@ -197,7 +205,7 @@ ATS-V розділяє свою реалізацію між двома стор�
 Коментарі зі ствердженням «міжстороннє узгодження закріплено» без
 виконуваного тесту створюють *брехливий інваріант*: оголошення на
 боці Verum може тихо розійтися з парсером ядра (наприклад,
-оголошення `| TierCheck`, коли `arch_parse::parse_tier` приймає
+оголошення `| TierCheck`, коли `verum_kernel::arch_parse::parse_tier` приймає
 лише `"Check"`). Тест `pin_tier_variants_aligned` явно перевіряє
 водночас наявність `| Check` і відсутність `| TierCheck`,
 перетворюючи правило узгодження на перевірку, яку забезпечує
@@ -302,16 +310,17 @@ ATS-V розділяє свою реалізацію між двома стор�
 
 ### `pin_universal_arch_module_coverage_in_core` {#pinuniversalarchmodulecoverageincore}
 
-Кожен файл `.vr` рекурсивно в `core/` (за винятком `target/`), що
-розбирається із заголовком `module core...;`, повинен нести
-валідні метадані межі модуля `@arch_module(...)`, які приймають
-`verum_fast_parser::FastParser` і
-`verum_kernel::arch_parse::declared_arch_shape_of_module`. Це
-перевіряє покриття оголошеннями (а не покриття доведеннями чи
-відповідність модулів) і фіксує нижній поріг здорового глузду
-щонайменше в 1500 анотованих `cog`-ів для захисту від випадкового
-видалення каталогу. Файли без заголовка `module core...;`
-пропускаються автоматично.
+Стандартна бібліотека `core/` підтримує **100% покриття `@arch_module`**
+для всіх файлів `.vr`, що містять модулі: кожен файл `.vr` рекурсивно в
+`core/` (за винятком `target/`), який розбирається із заголовком
+`module core...;`, повинен нести валідні метадані межі модуля
+`@arch_module(...)`, які приймають `verum_fast_parser::FastParser` і
+`verum_kernel::arch_parse::declared_arch_shape_of_module`. Це перевіряє
+повне покриття оголошеннями з нулем неанотованих файлів із модулями (а не
+покриття доведеннями чи відповідність модулів), підкріплене регресійним
+нижнім порогом здорового глузду в `k_arch_v_alignment.rs` (щонайменше
+1500 анотованих `cog`-ів) для захисту від випадкового видалення каталогу.
+Файли без заголовка `module core...;` пропускаються автоматично.
 
 ### `pin_counterfactual_helpers_present` / `pin_adjunction_helpers_present` / `pin_yoneda_helpers_present` {#pincounterfactualhelperspresent-pinadjunctionhelperspresent-pinyonedahelperspresent}
 
@@ -479,7 +488,7 @@ CVE-AH** (`kernel_arch_retracted_citation_check`,
 | `anti_patterns.vr` ↔ `arch_anti_pattern.rs` | 4 | `AntiPatternCode`, `Severity`, `AntiPatternViolation`, `DiagnosticContext` |
 | `corpus.vr` ↔ `arch_corpus.rs` | 3 | `CorpusInvariant`, `CorpusViolation`, `CorpusReport` |
 | `composition.vr` ↔ `arch_composition.rs` | 1 | `CompositionResult` |
-| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` |
+| `parse.vr` ↔ `arch_parse.rs` | 1 | `ArchParseError` (5 варіантів Verum із реалізаціями `Display`, `Debug`, `PartialEq`, `Eq`; ядро додає 6-й варіант `DuplicateDeclaration`) |
 | `phase.vr` ↔ `arch_phase.rs` | 4 | `ModuleArchResult`, `ArchPhaseReport`, `CompositionStep`, `CompositionVerificationReport` |
 | `mtac.vr` ↔ `arch_mtac.rs` | 11 | `TimePoint`, `DecisionOption`, `Decision`, `Observer`, `ArchProposition`, `ModalAssertion`, `ComplexityClass`, `Reversibility`, `ArchEvolution`, `CounterfactualPair`, `AdjunctionWitness` |
 | `counterfactual.vr` ↔ `arch_counterfactual.rs` | 6 | `ArchMetric`, `MetricValue`, `InvariantStatus`, `MetricComparison`, `InvariantEvaluation`, `CounterfactualReport` |

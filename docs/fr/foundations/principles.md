@@ -4,7 +4,7 @@ title: Principes d'ingénierie
 description: Les principes d'ingénierie qui façonnent chaque décision dans Verum — ne payer que ce que l'on utilise, honnêteté sémantique, clôture sur trois axes, zéro runtime caché et les principes permettant à une source unique d'aller du firmware embarqué aux corpus de théorèmes vérifiés.
 locale: "fr"
 canonicalId: "foundations/principles"
-canonicalSha256: "926a5db62f70a94f"
+canonicalSha256: "450770dbc6c9bdd2"
 slug: "/fr/docs/foundations/principles"
 ---
 
@@ -195,7 +195,7 @@ théorèmes de recherche (`@verify(proof)` sur tout le module) — *dans le
 même projet*. **Voir [Vérification → vérification
 graduelle](/fr/docs/verification/gradual-verification).**
 
-## 5. Aucun état caché, aucun effet caché {#5-no-hidden-state-no-hidden-effects}
+## 5. Aucun état caché, aucune dépendance cachée {#5-no-hidden-state-no-hidden-dependencies}
 
 Chaque dépendance est **explicite**. Une fonction ayant besoin d'une
 `Database` déclare `using [Database]`. Une fonction ayant besoin d'un
@@ -314,8 +314,8 @@ d'ingénierie visible dans la chronique d'audit. Retirer un axiome cité
 réduit de manière mesurable la base de confiance. Promouvoir une règle
 admise avec reconnaissance de dette vers une règle déchargée par le
 cadre constitue une amélioration concrète et attribuable. **Voir
-[Vérification → noyau de
-confiance](/fr/docs/verification/trusted-kernel).**
+[Architecture → noyau de
+confiance](/fr/docs/architecture/trusted-kernel).**
 
 ## 8. Source unique, aucune bifurcation de dialectes {#8-single-source-no-fork-between-dialects}
 
@@ -390,7 +390,8 @@ Le langage offre :
   les prédicats aux sites d'appel ; le runtime ne voit jamais le
   raffinement.
 - **Types dépendants** avec Σ, Π, types d'identité et chemins cubiques.
-  Un tableau indexé par sa longueur `[T; n]` (ou `List<T, n>`) dont la
+  Un tableau indexé par sa longueur `[T; n]` (ou une paire dépendante
+  `type SizedVec is n: Int, data: [Int; n];`) dont la
   longueur est un entier au niveau des types se compose avec les appels
   génériques ordinaires. Un chemin `Path<A>(a, b)` entre deux valeurs
   constitue une preuve de première classe de leur égalité.

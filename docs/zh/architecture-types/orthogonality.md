@@ -5,7 +5,7 @@ description: "为何 Verum 携带三个相互独立的静态跟踪维度、各�
 slug: "/zh/docs/architecture-types/orthogonality"
 locale: "zh"
 canonicalId: "architecture-types/orthogonality"
-canonicalSha256: "ce610216623ad7e1"
+canonicalSha256: "640b4e8855328911"
 ---
 
 # 三条正交轴——能力、属性、上下文 {#three-orthogonal-axes-capability-property-context}
@@ -57,7 +57,7 @@ fn log_result(x: Int) -> Int
 }
 ```
 
-- **能力：** *cog* 在锚定其架构能力表面时，在其 `requires` 中声明 `Capability.Read(ResourceTag.Logger)`（或规范自定义标签 `Capability.Custom("logger")`）。函数本身并不引入新的架构声明。
+- **能力：** *cog* 在锚定其架构能力表面时，在其 `requires` 中声明 `Capability.Read(ResourceTag.Logger)`（或在 `@arch_module(...)` 内拼写为 `Capability.Custom("logger")` 的规范自定义能力，对应 `core.architecture.types.Capability` 中的 Verum 变体 `Capability.CustomCapability("logger")`）。函数本身并不引入新的架构声明。
 - **属性：** `{IO}` —— 函数体通过 `Logger` 执行 I/O。
 - **上下文：** `using [Logger]` —— 运行时必须注入一个 `Logger` 提供者。
 
@@ -94,7 +94,7 @@ async fn fetch_score(user: UserId) -> Result<FraudScore, Error>
 }
 ```
 
-- **能力：** cog 锚定 `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`（用于出站 gRPC）、`Capability.Read(ResourceTag.Logger)`，以及 `Capability.Custom("tracing")`（源自 `core.architecture.capability_ontology` 中的规范能力本体）。
+- **能力：** cog 锚定 `Capability.Network(NetProtocol.Grpc, NetDirection.Outbound)`（用于出站 gRPC）、`Capability.Read(ResourceTag.Logger)`，以及 `@arch_module(...)` 中的 `Capability.Custom("tracing")`（在 Verum `Capability` 枚举上表示为 `Capability.CustomCapability("tracing")`，并注册于 `core.architecture.capability_ontology`）。
 - **属性：** `{Async, Fallible, IO}`。
 - **上下文：** `using [FraudClient, Logger, Tracer]`。
 
@@ -287,7 +287,7 @@ public async fn score_user(uid: UserId) -> Result<FraudScore, Error>
 
 ### “`using [Logger]` 不就已经是一种能力了吗？” {#isn-t-using-logger-already-a-capability}
 
-不是。`using [Logger]` 是一种*运行时依赖注入绑定*——必须在调用点通过 `provide` 提供一个 `Logger` 提供者。与之对应的架构能力是 `Capability.Read(ResourceTag.Logger)`（或 `Capability.Custom("logger")`），它是 `@arch_module(...)` 中的编译期架构权限。二者位于不同层级，回答不同问题。
+不是。`using [Logger]` 是一种*运行时依赖注入绑定*——必须在调用点通过 `provide` 提供一个 `Logger` 提供者。与之对应的架构能力是 `Capability.Read(ResourceTag.Logger)`（或在 `@arch_module(...)` 中拼写为 `Capability.Custom("logger")`，在 `core.architecture.types.Capability` 中表示为 `Capability.CustomCapability("logger")`），它是 `@arch_module(...)` 中的编译期架构权限。二者位于不同层级，回答不同问题。
 
 ### “代数效应不就是干这个的吗？” {#aren-t-algebraic-effects-exactly-this}
 

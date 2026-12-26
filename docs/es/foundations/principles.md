@@ -4,7 +4,7 @@ title: Principios de ingeniería
 description: Los principios de ingeniería que moldean cada decisión en Verum — pagar solo por lo que se usa, honestidad semántica, cierre en tres ejes, sin runtime oculto y los principios que permiten que una sola fuente abarque desde firmware de microcontroladores hasta corpus de teoremas verificados.
 locale: "es"
 canonicalId: "foundations/principles"
-canonicalSha256: "926a5db62f70a94f"
+canonicalSha256: "450770dbc6c9bdd2"
 slug: "/es/docs/foundations/principles"
 ---
 
@@ -201,7 +201,7 @@ invariante de partida doble) y un corpus de teoremas de investigación
 [Verificación → verificación
 gradual](/es/docs/verification/gradual-verification).**
 
-## 5. Sin estado oculto, sin efectos ocultos {#5-no-hidden-state-no-hidden-effects}
+## 5. Sin estado oculto, sin dependencias ocultas {#5-no-hidden-state-no-hidden-dependencies}
 
 Toda dependencia es **explícita**. Una función que necesita una
 `Database` declara `using [Database]`. Una función que necesita un
@@ -320,8 +320,8 @@ y auditar exige enumeración.
 ingeniería visible en la crónica de auditoría. Eliminar un axioma citado
 reduce de forma medible la base de confianza. Promover una regla
 admitida con obligación pendiente a descargada por el marco constituye
-una mejora concreta y atribuible. **Véase [Verificación → núcleo de
-confianza](/es/docs/verification/trusted-kernel).**
+una mejora concreta y atribuible. **Véase [Arquitectura → núcleo
+confiable](/es/docs/architecture/trusted-kernel).**
 
 ## 8. Una única fuente, sin bifurcación entre dialectos {#8-single-source-no-fork-between-dialects}
 
@@ -401,7 +401,8 @@ su lugar». El lenguaje admite:
   los predicados en los puntos de uso; el runtime nunca ve el
   refinamiento.
 - **Tipos dependientes** con Σ, Π, tipos de identidad y caminos cúbicos.
-  Un arreglo indexado por longitud `[T; n]` (o `List<T, n>`) cuya
+  Un arreglo indexado por longitud `[T; n]` (o un par dependiente
+  `type SizedVec is n: Int, data: [Int; n];`) cuya
   longitud es un entero a nivel de tipo se compone con llamadas
   genéricas ordinarias. Un camino `Path<A>(a, b)` entre dos valores es
   una prueba de primera clase de su igualdad.

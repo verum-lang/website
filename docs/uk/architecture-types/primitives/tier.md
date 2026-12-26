@@ -5,7 +5,7 @@ description: "Примітив Tier: де виконується код кога
 slug: "/uk/docs/architecture-types/primitives/tier"
 locale: "uk"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "b3ecf7ebb457b5ef"
+canonicalSha256: "4bb5518d00d76ae0"
 ---
 
 # Tier — розміщення виконання {#tier-execution-placement}
@@ -40,7 +40,7 @@ public type Tier is
 :::note{title="Узгодженість обох сторін"}
 Варіант лише для перевірки записується як `Tier.Check` і в
 `core.architecture.types.Tier`, і у `verum_kernel::arch::Tier::Check`,
-та розбирається функцією `arch_parse::parse_tier`. Будь-яка нерозпізнана назва варіанта
+та розбирається функцією `verum_kernel::arch_parse::parse_tier`. Будь-яка нерозпізнана назва варіанта
 завершує розбір із помилкою `ArchParseError.UnknownVariant`. Див.
 [тест узгодженості обох сторін](../cross-side-pin.md), щоб ознайомитися з дисципліною
 вирівнювання.
@@ -136,7 +136,8 @@ public type Tier is
 Рівні 1 (для продакшну) — декларує `Tier.MultiTier([Tier.Interp,
 Tier.Aot])`.
 
-За правилом `tier_compatible_with` (і `Tier::compatible_with` у ядрі)
+За правилом `tier_compatible_with` (і в ядрі
+`verum_kernel::arch::Tier::compatible_with`)
 ког `MultiTier` компонується напряму з будь-яким когом, чий рівень входить до
 його дозволеного списку, не викликаючи `AP-004`. Коли дві форми `MultiTier`
 компонуються за `A ⊗ B`, їхні списки дозволених рівнів перетинаються.
@@ -187,7 +188,7 @@ public fn dump(tx: Text) -> () {
 `@bridge_tier(...)` розбирається і валідується як архітектурні метадані,
 але компілятор не синтезує автоматично перехідний thunk часу виконання з AOT до інтерпретатора
 в точці виклику, а `check_tier_mixing` перевіряє
-`Tier::compatible_with` для задекларованих форм модулів і розв'язаних суміжних
+`verum_kernel::arch::Tier::compatible_with` для задекларованих форм модулів і розв'язаних суміжних
 `callee_tiers`. Для коду, спільного між інтерпретатором і нативними збірками,
 віддавайте перевагу `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 :::
@@ -242,7 +243,8 @@ Tier та [Foundation](./foundation.md) є ортогональними — бу
 ## 11. Перехресні посилання {#11-cross-references}
 
 - [Примітив Stratum](./stratum.md) — страта логічної
-  допустимості, що бере участь у `AP-006 RegisterMixing`.
+  допустимості, яку забезпечує `AP-011 AbsoluteBoundaryAttempt` (і
+  `CorpusInvariant.NoLAbsClaim`).
 - [Примітив Lifecycle](./lifecycle.md) — таксономія з 7 символів CVE,
   що взаємодіє з Tier.
 - [Примітив Foundation](./foundation.md) — метатеоретичний

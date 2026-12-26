@@ -4,7 +4,7 @@ title: З Go
 description: Для розробників на Go — зіставлення ідіом із Verum.
 locale: "uk"
 canonicalId: "migrating/from-go"
-canonicalSha256: "7d5209bdcfe3c414"
+canonicalSha256: "bdf2e14196256f6b"
 slug: "/uk/docs/migrating/from-go"
 ---
 
@@ -27,7 +27,7 @@ Verum іде далі на осі системи типів (узагальне�
 | `chan T` (буферизований) | `let (tx, rx) = bounded<T>(N)` |
 | `chan T` (небуферизований) | найближчий аналог — `bounded<T>(1)` — місткість має бути додатною |
 | `go f()` | `spawn f()` |
-| `select { case ... }` | `select { arm.await => ... }` (вираз із ключовим словом) |
+| `select { case ... }` | `select { v = arm.await => ... }` (вираз із ключовим словом) |
 | `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
 | `sync.WaitGroup` | `WaitGroup` |
 | `sync.Once` | `Once`, `OnceLock<T>` |
@@ -37,7 +37,7 @@ Verum іде далі на осі системи типів (узагальне�
 | `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
 | `if err != nil { return err }` | оператор `?` |
 | `errors.Is` / `errors.As` | зіставлення зі зразком на сумарних типах помилок |
-| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Printf("x=%d", x)` | `print(f"x={x}")` |
 | `fmt.Sprintf(...)` | форматний літерал `f"..."` |
 | `import "foo/bar"` | `mount foo.bar` |
 | `package foo` | шлях модуля визначається структурою каталогів |
@@ -280,8 +280,8 @@ match result {
 type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
 
 match user.manager {
-    Maybe.Some(m) => print(&f"manager: {m.name}"),
-    Maybe.None    => print(&"top-level"),
+    Maybe.Some(m) => print(f"manager: {m.name}"),
+    Maybe.None    => print("top-level"),
 }
 ```
 
@@ -291,12 +291,13 @@ match user.manager {
 
 ## Продуктивність {#performance}
 
-- **CBGR-посилання (1.2–1.7 нс на перевірку)** коштують приблизно
-  стільки ж, скільки перевірка меж масиву в Go — набагато дешевше за збільшення лічильника посилань.
-  Аналіз втечі (escape analysis) повністю усуває перевірку для посилань,
-  які можна підвищити до `&checked T`.
-- **Нативні двійкові файли через LLVM** з агресивною оптимізацією — очікуйте
-  швидкість на рівні 0.9–1.0× C.
+- **CBGR-посилання (проєктний бюджет < 15 нс, зазвичай одиниці наносекунд на
+  перевірку)** коштують приблизно стільки ж, скільки перевірка меж масиву в Go
+  — набагато дешевше за збільшення лічильника посилань. Аналіз втечі
+  (escape analysis) повністю усуває перевірку для посилань, які можна підвищити
+  до `&checked T`.
+- **Нативні двійкові файли через LLVM** з агресивною оптимізацією — націлені
+  на паритет із нативним C.
 - **Без GC.** Керування пам’яттю через RAII + CBGR. Жодних пауз збирача сміття.
 - **`Mutex<T>` базується на ОС (futex)**: `core.sync.mutex.Mutex<T>`
   блокує потік ОС при конкуренції, з низькими накладними витратами без
@@ -319,7 +320,7 @@ match user.manager {
 | `pprof` | `verum profile` (вимірювання фаз компілятора та статична модель вартості CBGR) |
 | `go test -bench` | `verum bench` |
 | `testing/quick`, `gopter` | `@property` (вбудовано) |
-| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `go test -coverprofile=cover.out` | `verum test --coverage` (інструментує лічильники функцій; експорт у файл ще не реалізовано) |
 | `delve` (налагоджувач) | `verum dap` (сервер DAP) |
 
 ---

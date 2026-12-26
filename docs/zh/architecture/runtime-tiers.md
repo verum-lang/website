@@ -4,7 +4,7 @@ title: 运行时层级与配置文件
 description: "执行模式（解释器 vs AOT）、CBGR 安全层级，以及标准库按其组织的六种运行时配置文件 —— 并标明各维度当前的已实现状态。"
 locale: "zh"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "05f27f8680f1f112"
+canonicalSha256: "3a6db56e33902c4a"
 slug: "/zh/docs/architecture/runtime-tiers"
 ---
 
@@ -90,8 +90,8 @@ flowchart TD
     VBC[["VBC 字节码"]]
     CPU["CPU 路径<br/>VBC → LLVM IR → 原生 x86_64 / aarch64"]
     GPU["GPU 路径<br/>VBC → MLIR (verum.tensor → linalg → gpu → …)<br/>→ PTX / HSACO / SPIR-V / Metal"]
-    CPUIMPL[/"pipeline.rs::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
-    GPUIMPL[/"pipeline.rs::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>触发条件：</b> @device(GPU) 或张量运算阈值"/]
+    CPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
+    GPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>触发条件：</b> @device(GPU) 或张量运算阈值"/]
 
     VBC --> CPU --> CPUIMPL
     VBC --> GPU --> GPUIMPL

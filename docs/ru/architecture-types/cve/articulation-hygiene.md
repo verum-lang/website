@@ -5,7 +5,7 @@ description: "Дисциплина, защищающая фреймворк CVE 
 slug: "/ru/docs/architecture-types/cve/articulation-hygiene"
 locale: "ru"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "730a5e3becee5eb1"
+canonicalSha256: "22babf54fe0021b1"
 ---
 
 # CVE — гигиена артикуляции (L6) {#cve-articulation-hygiene-l6}
@@ -329,7 +329,7 @@ $$
 $$
 
 Тип `FixpointClass` на стороне Verum
-(`core/architecture/types.vr::FixpointClass`, отражённый как
+(`core.architecture.types.FixpointClass`, отражённый как
 `verum_kernel::arch::FixpointClass`) непосредственно населяет этот
 универсальный классификатор: это тип-запись
 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$,
@@ -373,7 +373,7 @@ public type FixpointClass is {
 | `fixpoint_class_custom_fixpoint(citation)` | (`CustomCategory(citation)`, `CustomEndomorphismClass(citation)`, `Custom(citation)`) | согласно ссылке |
 
 Свидетель конструируется эргономично вызовом `fixpoint_class_banach()`
-(соответствующим `FixpointClass::banach()` на стороне ядра), при этом
+(соответствующим `verum_kernel::arch::FixpointClass::banach()` на стороне ядра), при этом
 категория и класс эндоморфизмов раскрываются как запрашиваемые поля
 первого класса, а не скрываются внутри плоского тега.
 
@@ -393,7 +393,7 @@ public type FixpointClass is {
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`.
 
 **`SelfReferenceWitness`**
-(`core/architecture/types.vr::SelfReferenceWitness`) упаковывает пару
+(`core.architecture.types.SelfReferenceWitness`) упаковывает пару
 оператор + неподвижная точка плюс указанный класс неподвижной точки:
 
 ```verum
@@ -406,7 +406,7 @@ public type SelfReferenceWitness is {
 
 Свидетель хранится в `ShapeDeclarations.self_reference:
 Maybe<SelfReferenceWitness>`
-(`core/architecture/types.vr::ShapeDeclarations`) наряду с `purpose`,
+(`core.architecture.types.ShapeDeclarations`) наряду с `purpose`,
 `substrate`, `anchoring` и `e_sense`. Предикат `AP-040`
 `check_self_reference_without_operator` в
 `crates/verum_kernel/src/arch_anti_pattern.rs` гарантирует,

@@ -4,7 +4,7 @@ title: "架构概览"
 description: "Verum 编译器的分层架构——以 VBC（Verum 字节码）为核心、基于能力路由的 SMT，以及对“层级”两种含义的严格区分。"
 locale: "zh"
 canonicalId: "architecture/overview"
-canonicalSha256: "9b5528b41a43f182"
+canonicalSha256: "51110d0801c3e46c"
 slug: "/zh/docs/architecture/overview"
 ---
 
@@ -12,7 +12,7 @@ slug: "/zh/docs/architecture/overview"
 
 Verum 是一个**以 VBC（Verum 字节码）为核心（VBC-first）**的编译器：每个程序都会降级为 Verum 字节码（VBC），并通过**两个生产级执行层级**来运行——**Tier 0 VBC 解释器**或 **Tier 1 LLVM AOT 原生代码**。配套的 **MLIR AOT** 路径会将 `@device(gpu)` 内核提前编译为 GPU 二进制代码，并嵌入最终的可执行文件中。此外，还存在用于交互式开发与热重载的实验性 JIT 入口点（位于 `verum_compiler::pipeline` 中的 `execute_llvm_jit` 和 `run_mlir_jit`，受 `CompilationMode::Jit` 与 `CompilationMode::MlirJit` 控制），但 JIT 并非生产级执行层级。
 
-**“层级”（Tier）在本代码库中有两种不同的含义，将两者混淆是阅读本页时最常见的误解。** 执行层级是指 Tier 0（VBC 解释器）与 Tier 1（LLVM AOT 原生编译器）。CBGR（基于能力与代际的引用）层级则指三种引用类型——`&T`（运行时检查）、`&checked T` 和 `&unsafe T`（在 AOT 下解引用检查开销为零）——这正是 `verum_vbc` 中 `CbgrTier::Tier0/1/2` 所命名的内容。该编译器是一个包含 42 个成员的 Rust 工作区，按五层结构组织，外加一个轻量的第 1.5 层（共享协议类型定义），用于打破类型系统与 SMT 后端之间原本会出现的循环依赖。
+**“层级”（Tier）在本代码库中有两种不同的含义，将两者混淆是阅读本页时最常见的误解。** 执行层级是指 Tier 0（VBC 解释器）与 Tier 1（LLVM AOT 原生编译器）。CBGR（基于能力与代际的引用）层级则指三种引用类型——`&T`（运行时检查）、`&checked T` 和 `&unsafe T`（在 AOT 下解引用检查开销为零）——这正是 `verum_vbc` 中 `CbgrTier::Tier0/1/2` 所命名的内容。该编译器是一个包含 43 个成员的 Rust 工作区，按五层结构组织，外加一个轻量的第 1.5 层（共享协议类型定义），用于打破类型系统与 SMT 后端之间原本会出现的循环依赖。
 
 ## 阅读路径 {#reading-paths}
 
@@ -113,6 +113,7 @@ flowchart TD
 - `verum_parser`——供 `verum_lsp`、`vtest` 和集成测试使用的无损增量 IDE 解析器（不在编译路径上，编译路径直接经过 `verum_fast_parser`）；
 - `verum_test_support`、`verum_integration_tests`；
 - 位于 `crates/llvm/` 下的七个树内 LLVM / MLIR 绑定 crate（`verum_llvm{,_sys,_derive}`、`verum_mlir{,_sys,_macro}`、`verum_tblgen`）——本项目不使用 `inkwell` 或 `melior`；
+- 位于 `verum_smt` 之后的两个内部 SMT 求解器绑定 crate（`cvc5-sys`、`z3-src`）；
 - 位于 `vcs/` 下的五个运行器 crate：`vtest`、`vbench`、`verum_vfuzz`（`vfuzz`）、`isabelle_graph_import`、`meta_engines`。
 
 有关完整的工作区 crate 分布图及其关键文件和入口点，请参阅 **[Crate 分布图](/zh/docs/architecture/crate-map)**。
@@ -162,7 +163,7 @@ MIR **不在**主流水线中——它仅用于服务 SMT 验证器及高级优�
 ### 已验证 {#validated}
 
 - 由 `@device(gpu)` 触发的 MLIR GPU AOT 路径（`verum.tensor` → `linalg` → `gpu` → PTX / HSACO / SPIR-V / Metal）。
-- 带有 `verum-native/1` 双重替换 + NbE 证明回放（`verum_proof`）以及 Coq / Lean / Isabelle / Agda 导出的携证明 VBC 归档。
+- 带有 `verum-native/1` 双重替换 + NbE 证明回放（`verum_proof`）的携证明 VBC 归档。`verum export` 支持 `typed-ir` 和 `owl2-fs`，并以失败关闭策略拒绝外部证明助手定理导出（退出码 `106`），而 `verum audit --kernel-soundness` 与 `--external-prover-replay` 则会为 Lean、Coq、Isabelle（结构片段）和 Agda（清单）导出抽象的 38 条内核可靠性模式目录。
 - 针对 `@differentiable` 函数的自动微分（VJP）生成。
 - 带有生产力分析的余归纳类型。
 
@@ -235,7 +236,7 @@ fn small(n: Int) -> Int {
 
 Verum 将两种正交机制区分开来，并在每个函数签名中同时显式暴露：
 
-- **上下文系统（运行时依赖注入）**——通过 `context` 声明，使用 `provide` 安装，并通过 `using [Logger, Database, ...]` 请求。位于 `core/context/standard.vr` 中的标准库上下文（`Logger`、`Database`、`Clock`、`Metrics`、`RateLimiter`）以及用户自定义上下文绝非隐式环境；调用点可在签名中看到每一个所需的运行时依赖。
+- **上下文系统（运行时依赖注入）**——通过 `context` 声明，使用 `provide` 安装，并通过 `using [Logger, Database, ...]` 请求。位于 `core/context/standard.vr` 中的标准库上下文（`Logger`、`Database`、`Auth`、`Config`、`Cache`、`Metrics`、`Tracer`、`Clock`、`FileSystem`，加上从 `core/context/random.vr` 重新导出的 `Random`）以及用户自定义上下文绝非隐式环境；调用点可在签名中看到每一个所需的运行时依赖。
 - **计算属性（编译期副作用跟踪）**——`Pure`、`IO`、`Async`、`Fallible` 与 `Mutates` 在编译期以零运行时开销进行跟踪（`verum_types/src/computational_properties.rs`），并体现在诸如 `async fn` 和 `throws(E)` 等签名中。
 
 诸如 `print`、`assert` 和 `panic` 等内置原语不需要 `using [...]` 子句，而用户自定义上下文与标准库上下文则始终需要。
@@ -325,4 +326,4 @@ flowchart TD
 - **[验证流水线](/zh/docs/architecture/verification-pipeline)**——第 3a 阶段 + 第 4 阶段求解器内部机制。
 - **[增量编译](/zh/docs/architecture/incremental-compilation)**——指纹识别与缓存策略。
 - **[执行环境 (θ+)](/zh/docs/architecture/execution-environment)**——每任务统一内存 / 能力 / 恢复 / 并发模型。
-- **[Crate 分布图](/zh/docs/architecture/crate-map)**——全部 42 个工作区 crate 及其关键文件与构建顺序。
+- **[Crate 分布图](/zh/docs/architecture/crate-map)**——全部 43 个工作区 crate 及其关键文件与构建顺序。

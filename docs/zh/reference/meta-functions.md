@@ -4,7 +4,7 @@ title: 元函数
 description: "`@` 前缀编译期函数与表达式位置编译器原语的完整注册表。"
 locale: "zh"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "56ea6db9093a4dc1"
+canonicalSha256: "6b0aa8b669945964"
 slug: "/zh/docs/reference/meta-functions"
 ---
 
@@ -103,7 +103,7 @@ type Buffer is [Byte; @const(64 * 4)];
 
 ### 空面上的 `Glue` {#empty-face-glue}
 
-`@builtin_glue_empty(@builtin_i0, family, evidence, base)` 构造类型为 `Glue<A>(@builtin_i0, family, evidence)` 的值。请直接传入端点原语 `@builtin_i0`。变量名为 `i0` 并不能证明该面为空。编译器检查 `family: pure fn(I) -> Type`、`evidence: fn(i: I) -> Equiv<family(i), A>` 和 `base: A`。空面没有侧壁，因此不会调用等价映射。
+`@builtin_glue_empty(@builtin_i0, family, evidence, base)` 构造类型为 `Glue<A>(@builtin_i0, family, evidence)` 的值。请直接传入端点原语 `@builtin_i0`。变量名为 `i0` 并不能证明该面为空。编译器检查 `family: pure fn(Interval) -> Type`、`evidence: fn(i: Interval) -> Equiv<family(i), A>`（其中 `core.math.hott.I` 是 `Interval` 的标准库别名）以及 `base: A`。空面没有侧壁，因此不会调用等价映射。
 
 多次投影可以取回同一个基值。因此，若基值为仿射类型的值或独占借用，`@builtin_glue_empty` 会报错 `E405`。
 
@@ -382,7 +382,7 @@ let name = @type_name(Int);
 - **`@size_of(T)` / `@align_of(T)` / `@type_id(T)`** — 已由类型属性 `T.size`、`T.alignment` 和 `T.id` 取代。
 
 ```verum
-// meta fn 中预期的反射形态（当前请使用 TypeInfo 方法）：
+// meta fn 中预期的反射形态（使用 TypeInfo 方法）：
 meta fn describe<T>() using [TypeInfo] {
     for field in TypeInfo.fields_of<T>() {
         print(f"  {field.name}: {field.type_name}");
@@ -421,7 +421,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ### 版本戳记内置函数（`ProjectInfo`） {#version-stamping-builtins-projectinfo}
 
-编译流水线会填充项目元数据（`Verum.toml` 版本、git 修订版本以及构建时间戳），并为可重现构建提供确定性回退值（`--no-version-stamp` 会使 git 修订版本返回 `""`，构建时间返回 `0`）：
+编译流水线会将项目元数据（`Verum.toml` 版本、git 修订版本以及构建时间戳）填充到元上下文中。当 git 修订版本或系统时钟获取不可用（或未在元上下文中填充）时，`project_git_revision()` 回退为 `""`，`project_build_time_ms()` 回退为 `0`：
 
 | 内置函数 | 签名 | 回退值 | `@` 表达式状态 |
 |---------|-----------|----------|-----------------|
@@ -431,7 +431,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## 完整注册表汇总 {#complete-registry-summary-all-66-rows-builtin}
 
-下表中的每一项均与 `crates/verum_ast/src/meta_fn.rs::REGISTRY` 完全一致。标记为**未实现**的行在调用时会报错 `E0442` 并被拒绝。
+下表中的全部 68 个已注册条目均与 `crates/verum_ast/src/meta_fn.rs::REGISTRY` 完全一致（外加开放的 `@builtin_*` 命名空间）。标记为**未实现**的行在调用时会报错 `E0442` 并被拒绝。
 
 | 元函数 | 元数 | 参数种类 | 语法列表 | 返回值 | 状态 |
 |---------------|-------|-----------|--------------|---------|--------|

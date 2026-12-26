@@ -4,7 +4,7 @@ title: Asynchronität & Nebenläufigkeit
 description: "Verum-Dokumentation: Asynchronität & Nebenläufigkeit."
 locale: "de"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/de/docs/language/async-concurrency"
 ---
 
@@ -69,7 +69,7 @@ Der Abschluss eines Handles und explizites `Future.poll` sind vom Eager-Lowering
 
 Die Bibliothek `core.async.task.JoinHandle<T>` deklariert ein `Future.Output` vom Typ `Result<T, JoinError>`. Die Task-Repräsentation des Schlüsselworts und dieser Bibliotheks-Record teilen keinen gemeinsamen geprüften Abschlusspfad: Ein inferiertes Schlüsselwort-Handle kann direkt `T` liefern. Eine Typannotation aus der Bibliothek begründet weder Abbruchunterstützung noch fügt sie eine Join-Error-Schicht ein. Siehe [Task-Ergebnisgrenzen](/de/docs/cookbook/async-basics#task-results-and-join-errors) für die Unterscheidung, insbesondere wenn `T` selbst ein `Result` ist.
 
-**Bekannte Einschränkung:** Das zweimalige Awaiten desselben Handles wurde akzeptiert. Verlassen Sie sich nicht darauf, dass die Prüfung eine Single-Consumer-Handle-Disziplin erzwingt. Konsumieren Sie Handles per Wert (by value), wenn Sie Task-Ergebnisse einsammeln.
+**Bekannte Einschränkung:** Das zweimalige Awaiten desselben Handles wird derzeit akzeptiert. Verlassen Sie sich nicht darauf, dass die Prüfung eine Single-Consumer-Handle-Disziplin erzwingt. Konsumieren Sie Handles per Wert (by value), wenn Sie Task-Ergebnisse einsammeln.
 
 ### Kontext-Weiterleitung {#context-forwarding}
 
@@ -300,8 +300,11 @@ Der Ausführungsmodus wird separat über `[codegen].tier` oder die CLI-Flags gew
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

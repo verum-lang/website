@@ -1,9 +1,9 @@
 ---
-title: "Додавання `@verify(formal)` до наявної функції"
+title: "Додавання @verify(formal) до наявної функції"
 description: "Поступове підняття звичайної функції щаблями верифікації."
 locale: "uk"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "48523f2f151a94aa"
+canonicalSha256: "af1368222bbaf967"
 slug: "/uk/docs/cookbook/adding-verification"
 ---
 

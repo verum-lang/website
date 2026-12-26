@@ -5,7 +5,7 @@ description: "Архітектурна система типів Verum — пе�
 slug: "/uk/docs/architecture-types"
 locale: "uk"
 canonicalId: "architecture-types/index"
-canonicalSha256: "09a19f9e02cd3370"
+canonicalSha256: "d0a7d2a2cc3d39e7"
 ---
 
 # Архітектура як типи (ATS-V) {#architecture-as-types-ats-v}
@@ -352,7 +352,7 @@ $ verum arch query --at src/checkout.vr --json # виведені vs зафік�
 $ verum audit --arch-discharges                # 46 антипатернів + архітектурні інтринсики ядра
 $ verum audit --counterfactual                 # що зміниться, якщо підмінити рішення?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
-$ verum audit --differential-kernel            # узгодженість двох незалежних ядер
+$ verum audit --differential-kernel            # 3-слотова перевірка: підстановка + NbE + обгортка політики kernel_v0
 $ verum audit --reflection-tower               # метакоректність, індексована ординалами
 $ verum audit --bundle                         # діагностика поточного виконання гейтів; без сукупного доказу доведення
 ```

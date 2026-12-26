@@ -5,7 +5,7 @@ description: "ATS-V типизирует саму себя. Каждый при�
 slug: "/ru/docs/architecture-types/self-application"
 locale: "ru"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "7d20239788255388"
+canonicalSha256: "5a5f1591e3582329"
 ---
 
 # Самоприменение — ATS-V, аннотированная самой ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -40,7 +40,7 @@ ATS-V является **самоприменимой**. Каждый прими
 )
 module core.architecture.types;
 
-// `Bool`, `Int`, `Maybe`, `List` и `Text` — встроенные типы прелюдии.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -80,8 +80,13 @@ public type Lifecycle is
 `anti_patterns`, `mtac`, `counterfactual`, `adjunction`, `yoneda`,
 `composition`, `corpus`, `phase`, `parse`) — объявляет себя со статусом
 `Lifecycle.Definition`, основанием `Foundation.ZfcTwoInacc` и стратой
-`MsfsStratum.LFnd`. Компилятор проверяет эти заявления относительно
-модуля точно так же, как и для любого другого аннотированного cog.
+`MsfsStratum.LFnd`. Эта дисциплина самоаттестации распространяется на всю
+стандартную библиотеку: **100%** файлов `.vr` с модулями в каталоге `core/`
+содержат объявления `@arch_module(...)`, что структурно обеспечивается тестом
+`pin_universal_arch_module_coverage_in_core` в
+`crates/verum_kernel/tests/k_arch_v_alignment.rs`. Компилятор проверяет эти
+заявления относительно каждого модуля точно так же, как и для любого другого
+аннотированного cog.
 
 ## 2. Дисциплина — без привилегированного обходного пути {#2-the-discipline-no-privileged-escape}
 

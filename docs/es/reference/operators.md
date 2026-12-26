@@ -4,7 +4,7 @@ title: Operadores
 description: "Tabla completa de operadores — precedencia, asociatividad y protocolo de sobrecarga."
 locale: "es"
 canonicalId: "reference/operators"
-canonicalSha256: "bebc81aaae2a6599"
+canonicalSha256: "401c915f3074a7ea"
 slug: "/es/docs/reference/operators"
 ---
 
@@ -19,25 +19,34 @@ De **mayor vinculación** (evaluado primero) a **menor vinculación**.
 
 | Prec | Operadores                                                       | Asociatividad | Protocolo de sobrecarga   |
 |-----:|------------------------------------------------------------------|---------------|---------------------------|
-| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | izquierda     | —                         |
-| 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&unsafe x`, `*x` | prefijo       | `Neg`, `Not`, `BitNot` / `Deref` |
-| 3    | `as` (conversión)                                                | izquierda     | `From`, `Into`            |
-| 4    | `**` (exponente)                                                 | derecha       | `Pow`                     |
+| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | izquierda     | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | prefijo | `Neg`, `Not`, `Deref` |
+| 3    | `as` (conversión)                                                | izquierda     | — (conversión comprobada por el compilador) |
+| 4    | `**` (exponente)                                                 | derecha       | — (numérico integrado)    |
 | 5    | `*`, `/`, `%`                                                    | izquierda     | `Mul`, `Div`, `Rem`       |
 | 6    | `+`, `-`                                                         | izquierda     | `Add`, `Sub`              |
 | 7    | `<<`, `>>`                                                       | izquierda     | `Shl`, `Shr`              |
 | 8    | `&` (AND bit a bit)                                              | izquierda     | `BitAnd`                  |
 | 9    | `^` (XOR bit a bit)                                              | izquierda     | `BitXor`                  |
 | 10   | `\|` (OR bit a bit)                                              | izquierda     | `BitOr`                   |
-| 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is`                     | izquierda     | `Eq`, `Ord` / `PartialOrd`|
+| 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`          | izquierda     | `Eq` / `PartialEq`, `Ord` / `PartialOrd` |
 | 12   | `&&` (AND lógico)                                                | izquierda     | cortocircuito             |
 | 13   | `\|\|` (OR lógico)                                               | izquierda     | cortocircuito             |
-| 14   | `??`, `..`, `..=`, `->` / `implies`, `=>`, `<->` / `iff`         | derecha       | —                         |
-| 15   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | derecha     | `AddAssign`, `SubAssign`, …|
-| 16   | `\|>` (tubería)                                                  | izquierda     | —                         |
+| 14   | `..`, `..=` (rango)                                              | no asociativo | —                         |
+| 15   | `??` (coalescencia nula)                                         | derecha       | —                         |
+| 16   | `->` / `implies`, `=>`, `<->` / `iff` (implicación / bicondicional) | derecha    | —                         |
+| 17   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | derecha     | `AddAssign`, `SubAssign`, … |
+| 18   | `\|>` (tubería)                                                  | izquierda     | —                         |
 
 **Número menor = vinculación más estrecha.** `a + b * c` se analiza como
 `a + (b * c)` porque `*` (5) enlaza más estrechamente que `+` (6).
+
+**Los rangos, la coalescencia nula y la implicación ocupan tres niveles distintos**
+(14, 15 y 16): `..` / `..=` enlaza más estrechamente que `??`, que enlaza
+más estrechamente que `->` / `implies` / `=>` / `<->` / `iff`. Tanto `??` como los
+operadores de implicación son asociativos a la derecha (`a ?? b ?? c` se agrupa como
+`a ?? (b ?? c)` y `P implies Q implies R` se agrupa como
+`P implies (Q implies R)`).
 
 **Los tres operadores bit a bit ocupan tres niveles, no uno** — `&`
 enlaza más estrechamente que `^`, y este más que `|`, igual que en C. Así, `a | b & c` es
@@ -50,7 +59,7 @@ rechazadas por el verificador de tipos (un `Bool` comparado con un número); esc
 `a < b && b < c` en su lugar. `is` e `in` también se sitúan en este nivel.
 
 **La asignación toma todo el lado derecho**: `x = a ?? b` es
-`x = (a ?? b)`. Solo la tubería `|>` es más laxa, de modo que `x = a |> f`
+`x = (a ?? b)`. Solo la tubería `|>` (nivel 18) es más laxa, de modo que `x = a |> f`
 se agrupa como `(x = a) |> f` — use paréntesis si pretendía canalizar el
 valor: `x = (a |> f)`.
 
@@ -68,10 +77,8 @@ Implemente el protocolo indicado para que un operador funcione en su tipo.
 | `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
 | `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
 | `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
-| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
 | `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
-| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
-| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `!a`, `~a`     | `Not`                    | `fn not(self) -> Self.Output`                         |
 | `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
 | `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
 | `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
@@ -81,7 +88,7 @@ Implemente el protocolo indicado para que un operador funcione en su tipo.
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
 | (de forma similar para `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`) |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
-| `a < b`        | `Ord`, `PartialOrd`      | mediante `cmp(&Self) -> Ordering`                     |
+| `a < b`        | `Ord`, `PartialOrd`      | `fn cmp(&self, other: &Self) -> Ordering` / `fn partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
@@ -118,6 +125,7 @@ Estos operadores tienen semántica fija:
 |-----------|-------------------------------------------------------------------------|
 | `&&`      | AND lógico, en cortocircuito (se omite el lado derecho si el izquierdo es falso). |
 | `\|\|`    | OR lógico, en cortocircuito.                                            |
+| `**`      | Exponenciación (operación numérica integrada; asociativa a la derecha). |
 | `=`       | Asignación.                                                             |
 | `..`      | Rango exclusivo.                                                        |
 | `..=`     | Rango inclusivo.                                                        |
@@ -154,7 +162,7 @@ su tipo de elemento.
 ## Operadores unarios de referencia {#unary-reference-operators}
 
 ```verum
-&x              // gestionada de Nivel 0 (CBGR 1.2–1.7 ns)
+&x              // gestionada de Nivel 0 (objetivo CBGR < 15 ns)
 &checked x      // demostrada por el compilador de Nivel 1 (0 ns)
 &unsafe x       // demostrada por el programador de Nivel 2 (0 ns), requiere bloque `unsafe`
 &mut x          // referencia mutable
@@ -192,7 +200,7 @@ la expresión de prueba donde sean accesibles.
 :::note{title="`is` no admite guarda y la prueba de tipo es un patrón"}
 
 **Una guarda después del patrón es un error de análisis sintáctico.** No existe `is P if cond`;
-`matches!(x, P if cond)` pasa a ser un `match` con una rama con guarda.
+una prueba de patrón con guarda debe escribirse como un `match` con una rama con guarda.
 
     if v is Some2(n) if n > 0 { ... }
     error<E018>: Parse error: unexpected keyword `if`, expected `{`
@@ -214,17 +222,23 @@ Véase [language/patterns](/es/docs/language/patterns) y
 
 ## El operador `as` {#the-as-operator}
 
-`as` realiza una **conversión de valor** — no una reinterpretación cruda:
+`as` realiza una **conversión comprobada por el compilador** entre tipos
+primitivos, numéricos, de carácter, booleanos, punteros, referencias y
+objetos de protocolo compatibles:
 
 ```verum
-let n: Int = 3.7 as Int;        // trunca a 3 (mediante Float.to_int)
-let s: Int = "42" as Int;       // analiza — error en tiempo de compilación si es imposible
+let n: Int = 3.7 as Int;        // trunca hacia cero a 3 (con advertencia de truncamiento)
+let code: Int = 'A' as Int;     // valor escalar Unicode (65)
 let p: &unsafe Byte = slice.as_ptr();
 let b: Byte = n as Byte;
 ```
 
-`as` despacha al protocolo `From`/`Into` cuando está implementado, o
-a una conversión integrada en el compilador para tipos primitivos.
+`as` **no** despacha a los protocolos `From` / `Into` y no puede
+analizar `Text` (escribir `"42" as Int` es un error de tipo). Para analizar texto,
+use `Text.parse_int()` o `FromStr.from_str` (por ejemplo,
+`"42".parse_int()` o `Int.from_str(&"42")`). Para conversiones de tipos definidos
+por el usuario, llame a `From.from(...)`, `.into()`, `TryFrom.try_from(...)`
+o `.try_into()`.
 
 ## Tubería `|>` y tubería de método `|> .method()` {#pipe-and-method-pipe-method}
 
@@ -273,7 +287,7 @@ let name = preferred ?? default ?? "anonymous";
 ```
 
 `a ?? b` devuelve `a.unwrap()` si `a.is_some()`, de lo contrario `b`. Se encadena
-de forma asociativa a la izquierda.
+de forma asociativa a la derecha (`a ?? b ?? c` se agrupa como `a ?? (b ?? c)`).
 
 ## Propagación de errores `?` {#error-propagation}
 

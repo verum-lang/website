@@ -4,7 +4,7 @@ title: Sistema de contextos
 description: "Documentación de Verum: Sistema de contextos."
 locale: "es"
 canonicalId: "language/context-system"
-canonicalSha256: "68a7821bd4325b8f"
+canonicalSha256: "c5aa409ab416952c"
 slug: "/es/docs/language/context-system"
 ---
 
@@ -319,14 +319,17 @@ fn maybe_log(msg: &Text)
            Metrics if cfg.metrics_enabled]
 {
     Logger.info(msg);
-    if cfg.analytics_enabled { Analytics.track(msg); }
-    if cfg.metrics_enabled   { Metrics.increment("msgs"); }
+    @cfg(feature = "analytics_enabled") { Analytics.track(msg); }
+    @cfg(feature = "metrics_enabled")   { Metrics.increment("msgs"); }
 }
 ```
 
-`cfg.flag` es un booleano en tiempo de compilación procedente de las
-características (*features*) de `Verum.toml`. Compilar con `--features analytics`
-habilita la capacidad condicional; sin ella, el contexto no se requiere ni se emite.
+Dentro de `using [...]`, `cfg.<flag>` es una condición en tiempo de compilación
+respaldada por `[features]` en `Verum.toml`; dentro de los cuerpos de función,
+usa `@cfg(feature = "...")` (consulta
+[Atributos → Compilación condicional](/es/docs/language/attributes#conditional-compilation-cfg)).
+Compilar con `--features analytics_enabled` habilita la capacidad condicional;
+sin ella, el contexto no se requiere ni se emite.
 
 La condición también puede ser:
 
@@ -548,7 +551,7 @@ y `SystemClock` (mediante
 `core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
-fn main() {
+async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
             Clock    = SystemClock.new(),
@@ -558,15 +561,16 @@ fn main() {
         let mut server = HttpServer.bind(&":8080").await?;
         server.serve(|req| handle(req)).await?;
     }
+    Result.Ok(())
 }
 
-async fn handle(req: Request) -> Response
+async fn handle(req: Request) -> Result<Response, AppError>
     using [Database, Logger, Clock, Metrics]
 {
     let now = Clock.now();
     Logger.info(&f"req {req.path} at {now}");
     Metrics.increment("requests.total");
-    ok_response(&Database.find_user(req.auth)?)
+    Result.Ok(ok_response(&Database.find_user(req.auth)?))
 }
 ```
 
@@ -606,7 +610,7 @@ async fn test_handler() {
             Clock    = FakeClock.at(epoch()),
             Metrics  = NullMetrics.new() {
         let req = Request.get("/users/42");
-        let resp = handle(req).await;
+        let resp = handle(req).await.unwrap();
         assert_eq(resp.status.code(), 200);
     }
 }
@@ -628,8 +632,10 @@ type NullMetrics is {};
 ```
 :::
 
-Sin *framework* de *mocking*. Sin contenedor de DI. Los contextos son simplemente
-tipos; `provide` es simplemente asignación; el compilador hace el resto.
+Sin *framework* de *mocking*. Sin contenedor de DI. Los contextos son
+interfaces de capacidad declaradas (no tipos de valor ordinarios); `provide`
+enlaza una implementación concreta para un ámbito léxico y el compilador
+verifica el resto.
 
 Compilación completa en [tutorial de servicio HTTP](/es/docs/tutorials/http-service).
 

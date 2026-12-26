@@ -4,13 +4,13 @@ title: Карта крейтів
 description: "Документація Verum: Карта крейтів."
 locale: "uk"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "0943567185e683e6"
+canonicalSha256: "7711ae75592d62ee"
 slug: "/uk/docs/architecture/crate-map"
 ---
 
 # Карта крейтів {#crate-map}
 
-Усі крейти робочого простору компілятора Verum — усі 42 учасники, оголошені в
+Усі крейти робочого простору компілятора Verum — усі 43 учасники, оголошені в
 кореневому `Cargo.toml`, — з їхньою роллю та типовими точками входу.
 Робочий простір є єдиним робочим простором Cargo в корені репозиторію; поділ на
 `Шар 0 → Шар 4` нижче відображає порядок залежностей збирання,
@@ -49,7 +49,7 @@ slug: "/uk/docs/architecture/crate-map"
 | `verum_smt`          | Шар SMT із маршрутизацією за можливостями: портфельний виконавець над підключуваним трейтом адаптера розв'язувача, сховище сертифікатів, міст відтворення доведень, бекенди уточнень / залежних типів / вичерпності, кубічні тактики, міст ядра розділення. Інтерфейс бекенду не залежить від конкретного розв'язувача; конкретні адаптери розміщені за прапорцями функцій (feature flags). | `capability_router.rs`, `portfolio_executor.rs`, `solver_adapters.rs`, `solver_capability.rs`, `proof_search.rs`, `cubical_tactic.rs`, `cert_store.rs`, `refinement_backend.rs`, `dependent_backend.rs`, `exhaustiveness_backend.rs`, `separation_kernel_bridge.rs` |
 | `verum_verification` | Логіка Гоара, VCGen, рівні поступової верифікації, обчислення тактик, верифікатор залежностей, відтворення сертифікатів, точка входу повторної перевірки ядром. | `hoare_logic.rs`, `vcgen.rs`, `level.rs`, `proof_validator.rs`, `tactic_evaluation.rs`, `dependent_verification.rs`, `cert_replay.rs`, `kernel_recheck.rs`, `passes/` |
 | `verum_proof`        | Портативний перевіряльник термів доведень із `#![forbid(unsafe_code)]` без жодних залежностей від компілятора чи SMT-розв'язувача. Володіє подвійними перевіряльниками сертифікатів `verum-native/1` (та `verum-native-funext/1`) на основі підстановки (`proof_checker.rs`) + NbE (`proof_checker_nbe.rs`), обмеженим допуском до відтворення й ізоляцією робочих процесів, експортом у Lean та окремим бінарним файлом `verum-proof`. | `proof_checker.rs`, `proof_checker_nbe.rs`, `admission.rs`, `derivation.rs`, `limits.rs`, `process.rs`, `lean_export.rs`, `main.rs` |
-| `verum_kernel`       | **Довірене ядро доведень у стилі LCF.** Реекспортує подвійні перевіряльники підстановки + NbE з `verum_proof` (`proof_checker.rs`, `proof_checker_nbe.rs`) та надає перевіряльник підняття всесвітів метарівня, дерева доведень, реєстр аксіом, канонічну батарею правил, диференційний реєстр ядер, диспетчеризацію інтринсиків, перевірку архітектурних типів ATS-V, логіку розділення та експортери коректності для Lean / Coq / Isabelle / Agda. Бюджет аудиту: один рецензент за одну сесію. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
+| `verum_kernel`       | **Довірене ядро доведень у стилі LCF.** Реекспортує подвійні перевіряльники підстановки + NbE з `verum_proof` (`proof_checker.rs`, `proof_checker_nbe.rs`) та надає перевіряльник підняття всесвітів метарівня, дерева доведень, реєстр аксіом, канонічну батарею правил, диференційний реєстр ядер, диспетчеризацію інтринсиків, перевірку архітектурних типів ATS-V, логіку розділення та експортери схем коректності, які виводять абстрактний 38-правильний каталог схем коректності ядра для Lean, Coq, Isabelle (структурний фрагмент) та Agda (інвентар) — на відміну від `verum export`, який відхиляє експорт теорем у зовнішні асистенти доведення за принципом fail-closed із кодом виходу `106`. Бюджет аудиту: один рецензент за одну сесію. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
 | `verum_source_proof` | Позапроцесна верифікація доведень вихідного коду та локалізоване опрацювання (бінарний файл `verum-source-replay`). Опрацьовує точний вихідний код Verum через `verum_fast_parser` у портативні судження `verum_proof` і запускає недовірене відтворення всередині хостового робочого процесу з обмеженими ресурсами. | `lib.rs`, `main.rs`, `profile.rs`, `scoped.rs`, `finite.rs` |
 | `verum_core`         | Типізоване проміжне представлення конвеєра — стабільний контракт між `verum_ast` і `verum_kernel`, виокремлений так, щоб етапи верифікації використовували спільне IR замість повторного виведення фактів із сирих вузлів AST. | `expr.rs`, `ty.rs`, `module.rs`, `obligation.rs` |
 | `verum_diagnostics`  | Форматування помилок, діапазони (spans), мітки, фрагменти коду та розширені рендерери діагностики. | `diagnostic.rs`, `renderer.rs`, `rich_renderer.rs` |
@@ -68,7 +68,7 @@ slug: "/uk/docs/architecture/crate-map"
 |-------|-------------|---------------|
 | `verum_compiler`    | Оркестрація конвеєра компіляції: фази, похідні реалізації (derives), гігієна, завантажувач контексту архівів, початкове завантаження вбудованої stdlib, завантаження супутніх метаданих `VRMETA2`, контентно-адресоване сховище, інкрементальний компілятор, одномодульний шлях, поетапний конвеєр, рушій лінтера, семантичні запити, специфікація цілі, конфігурація компонувальника, система профілів. | `pipeline.rs`, `pipeline/`, `phases/`, `derives/`, `hygiene/`, `passes/`, `archive_ctx_loader.rs`, `archive_metadata.rs`, `embedded_stdlib.rs`, `embedded_stdlib_metadata.rs`, `core_source.rs`, `core_compiler.rs`, `core_cache.rs`, `precompile.rs`, `incremental_compiler.rs`, `staged_pipeline.rs`, `linker_config.rs`, `lint.rs`, `quote.rs` |
 | `verum_stdlib_precompiler` | Окремий виконуваний файл, який створює `target/precompiled-stdlib/runtime.vbca` та супутній файл метаданих `VRMETA2`. Викликається з `verum_compiler/build.rs`, коли контрольна сума BLAKE3 кешованого архіву застаріла. Винесений поза `verum_cli`, щоб уникнути замкненого кола, коли CLI потребує вбудованого архіву для власного збирання. | `main.rs` |
-| `verum_lsp`         | Реалізація Language Server Protocol (LSP 3.17): автодоповнення, діагностика, підказки при наведенні, дії над кодом, семантичні токени, валідація уточнень, підказки вичерпності, підказки CBGR, вбудовані значення, ієрархія типів, індекс робочого простору, парсинг у режимі скрипту. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `script/` |
+| `verum_lsp`         | Реалізація Language Server Protocol (LSP 3.17): автодоповнення, діагностика, підказки при наведенні, дії над кодом, семантичні токени, валідація уточнень, підказки вичерпності, підказки CBGR, вбудовані значення, ієрархія типів, індекс робочого простору, парсинг у режимі скрипту. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `source_parsing.rs`, `project_context.rs` |
 | `verum_dap`         | Сервер Debug Adapter Protocol. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
 | `verum_workbench`   | Хост Verum Studio, аналіз проєкту, рецензовані операції агентів, позапроцесна інтеграція доведень вихідного коду та вебінтерфейс робочого простору в браузері. | `src/`, `ui/` |
 | `verum_cli`         | Інтерфейс командного рядка (бінарний файл `verum`). Містить усі підкоманди: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
@@ -105,9 +105,12 @@ LLVM/MLIR підтримується безпосередньо в репози�
 | `verum_mlir_macro`    | Процедурні макроси для `verum_mlir`. |
 | `verum_tblgen`        | Безпечні прив'язки Rust до TableGen. |
 
-Прив'язки до базових рушіїв верифікації є внутрішніми для `verum_smt`;
-публічний шар верифікації не залежить від конкретного розв'язувача й не
-прив'язує семантику мови до жодного зовнішнього постачальника розв'язувачів.
+Два додаткові учасники робочого простору (`crates/cvc5-sys` та
+`crates/z3-src`, які доводять загальну кількість учасників робочого простору
+до 43 поряд із 41 крейтом, переліченим у таблицях вище) надають внутрішні
+прив'язки до SMT-розв'язувачів, які споживає виключно `verum_smt`.
+Публічний шар верифікації залишається незалежним від конкретного розв'язувача й
+не прив'язує семантику мови до жодного зовнішнього постачальника розв'язувачів.
 
 ## Порядок збирання {#build-order}
 
@@ -142,8 +145,10 @@ LLVM/MLIR підтримується безпосередньо в репози�
   — фази в порядку виконання.
 - **[Довірене ядро](/uk/docs/architecture/trusted-kernel)** —
   що входить і що не входить до TCB, і як `verum_proof` та `verum_kernel`
-  зберігають ядро перевірки компактним, підтримуючи повторну перевірку в
-  Lean / Coq / Isabelle / Agda.
+  зберігають ядро перевірки компактним, експортуючи абстрактний 38-правильний
+  каталог схем коректності ядра для Lean, Coq, Isabelle (структурний фрагмент)
+  та Agda (інвентар) (на відміну від `verum export`, який відхиляє експорт
+  теорем у зовнішні асистенти доведення з кодом виходу `106`).
 - **[Внутрішня будова CBGR](/uk/docs/architecture/cbgr-internals)** —
   набір аналізів усередині `verum_cbgr`.
 - **[Байткод VBC](/uk/docs/architecture/vbc-bytecode)** —

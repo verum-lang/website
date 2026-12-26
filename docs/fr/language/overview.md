@@ -4,7 +4,7 @@ title: "Vue d’ensemble du langage"
 description: "La carte de la surface du langage Verum — structure lexicale, types, mémoire, contextes, propriétés computationnelles, métaprogrammation et preuves."
 locale: "fr"
 canonicalId: "language/overview"
-canonicalSha256: "4839127f4213048c"
+canonicalSha256: "ff0a61da47101f6e"
 slug: "/fr/docs/language/overview"
 ---
 
@@ -108,10 +108,10 @@ qu’une fonction effectue*.
 - **[Polymorphisme de rangées](/fr/docs/language/row-polymorphism)** —
   types enregistrement ouverts `{ x: Int | r }` et limites actuelles
   d’implémentation.
-- **[Types tenseurs](/fr/docs/language/tensor-types)** — tableaux
-  multidimensionnels typés par forme (`Tensor<Float32, [3, H, W]>`) avec
-  vérification de forme à la compilation et zéro surcoût à l’exécution
-  pour la forme.
+- **[Types tenseurs](/fr/docs/language/tensor-types)** — tenseurs CPU
+  typés par forme (`tensor<3, 224, 224> Float32`) avec vérification de
+  forme et de diffusion à la compilation, parallèlement aux
+  `Tensor<Float32>` à forme dynamique à l’exécution dans `core.math.tensor`.
 - **[Protocoles](/fr/docs/language/protocols)** — les interfaces de
   Verum : méthodes, types associés, GAT, spécialisation et bornes
   négatives.

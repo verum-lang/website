@@ -4,7 +4,7 @@ title: "语法"
 description: "Verum 完整的词法与句法表层结构。"
 locale: "zh"
 canonicalId: "language/syntax"
-canonicalSha256: "fa86ee8600cf201f"
+canonicalSha256: "96b8c9db9f03730f"
 slug: "/zh/docs/language/syntax"
 ---
 
@@ -64,9 +64,9 @@ let   fn   is
 | **契约** | `requires`、`ensures`、`invariant`、`decreases`、`result`、`some` |
 | **证明** | `theorem`、`lemma`、`axiom`、`corollary`、`proof`、`calc`、`have`、`show`、`suffices`、`obtain`、`by`、`qed`、`induction`、`cases`、`contradiction`、`forall`、`exists`、`implies`、`tactic` |
 | **类型** | `affine`、`linear`、`inductive`、`coinductive`、`stream`、`tensor`、`dyn`、`checked`、`view`、`with`、`unknown`、`typeof`、`Self`、`Type`、`Prop`、`Level`、`universe` |
-| **值** | `true`、`false`、`null` |
+| **值** | `true`、`false` |
 
-完整的枚举具有规范性，位于**[关键字](/zh/docs/reference/keywords)**。
+Verum 没有 `null` 关键字或字面量；值的缺失由 `Maybe.None` 表示。完整的枚举具有规范性，位于**[关键字](/zh/docs/reference/keywords)**。
 
 ### 标识符 {#identifiers}
 
@@ -176,11 +176,12 @@ format("escaped {{ and }}")        // ≡  f"escaped {{ and }}"
 `f"{31415.9:e}"` 打印的是 `31415.9`，而非 `3.14159e4`——该说明符在解析后会被直接丢弃而非报错，因此请求科学计数法的程序会收到普通十进制输出且没有任何诊断提示。`LowerExp` 和 `UpperExp` 协议已存在于 `core/text/format.vr` 中，但格式说明符降级尚未分派到它们。
 :::
 
-原始多行字符串（`"""..."""`）不处理转义序列也不进行插值；内容中的字面量 `"""` 通过翻倍写作 `""""` 进行转义：
+原始多行字符串（`"""..."""`）不处理转义序列也不进行插值。嵌入其中的 `"` 与 `""` 无需转义；连续三个或更多个 `"` 会闭合字面量，超出闭合 `"""` 的多余引号将保留为字面量末尾引号：
 
 ```verum
-let r1 = """content with " inside""";        // 单双引号无需转义
-let r2 = """""value""""";                    // 字面量 """ 翻倍为 """"
+let r1 = """content with " inside""";        // content with " inside
+let r2 = """"quoted value"""";               // "quoted value"（4 个闭合引号 -> 1 个字面量 " + """）
+let r3 = """""double-quoted""""";            // ""double-quoted""（5 个闭合引号 -> 2 个字面量 "" + """）
 ```
 
 对于带插值的多行字符串，请使用 `f"""..."""`（包含 `{expr}` 拼接与原始字面量片段）或带标签的多行字面量，例如 `sql#"""..."""`（支持 `${expr}` 插值）。
@@ -193,7 +194,7 @@ rx#"[0-9]+"            url#"https://example.com"
 d#"2026-04-17"         ip#"2001:db8::1"
 ```
 
-带标签字面量会按照标签对应的语法进行**编译期校验**，并生成类型化的值（`JsonValue`、`SqlQuery`、`Regex`、`Url`、`DateTime`、`IpAddress` 等）。完整注册表见**[带标签字面量](/zh/docs/language/tagged-literals)**。
+带标签字面量带有领域标签，为其分配名义类型（`Json`、`SqlQuery`、`Regex`、`Uri`、`DateTime`、`IpAddr`、`ShellCommand` 等），而非普通 `Text`。在默认 CLI 流水线中，`json#` 与 `sh#` 会接收解析期结构检查，且 `sh#` 会直接降级为 `ShellCommand`；通过 `LiteralRegistry` 进行的完整编译期内容解析运行在 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）中。完整注册表与当前校验边界请参阅**[带标签字面量](/zh/docs/language/tagged-literals)**。
 
 ### 字符字面量 {#character-literals}
 

@@ -5,7 +5,7 @@ description: "可构造性（Constructive）/ 可验证性（Verifiable）/ 可�
 slug: "/zh/docs/architecture-types/cve/three-axes"
 locale: "zh"
 canonicalId: "architecture-types/cve/three-axes"
-canonicalSha256: "1a142ef71235c21f"
+canonicalSha256: "511a058c73c26184"
 ---
 
 # CVE —— 三个维度（C / V / E） {#cve-three-axes-c-v-e}
@@ -42,7 +42,7 @@ ShapeDeclarations {
 | 模式 | 含义 | Verum 语法表层 |
 |------|------|----------------|
 | **存在（Present）** | 构造器已实现；见证可计算。 | `fn id<T>(x: T) -> T { x }` —— 多态恒等函数本身就是一个构造器。 |
-| **部分（Partial）** | 构造器已形式化陈述；见证类型存在，但尚未给出具体居留项（inhabitant）。 | `type Halts(p: Program);`（无构造器） |
+| **部分（Partial）** | 构造器已形式化陈述；见证类型存在，但尚未给出具体居留项（inhabitant）。 | `type Halts is (Program);`（无构造器） |
 | **缺失（Absent）** | 不存在构造器，甚至连部分构造器也没有；该命题纯属描述性陈述。 | “这个问题很难。” |
 
 ### 1.2 为何可构造性至关重要 {#1-2-why-constructiveness-matters}
@@ -52,7 +52,7 @@ ShapeDeclarations {
 - 对 `∃ x. P(x)` 的可构造性证明使程序能够*使用*该见证——将其提取、交付并运行。
 - 非可构造性证明只告诉程序见证存在，却不提供任何获取它的方法。
 
-Verum 的 `verum extract` 与程序提取管线依赖于可构造性。仅包含经典证明内容的 `[T]` 定理可以提取到元理论中，但无法提取为可运行代码。
+Verum 的 `verum extract` 与程序提取设计依赖于可构造性（目前 `verum extract` 根据 `@extract` / `@extract_witness` / `@extract_contract` 属性输出各目标源码脚手架——`.vr`、`.ml`、`.lean`、`.v`，而非执行完整的繁饰证明项提取）。仅包含经典证明内容的 `[T]` 定理仍留在元理论层面，而不会归约为可运行代码。
 
 ### 1.3 可构造性 vs 证明相关性 {#1-3-constructiveness-vs-proof-relevance}
 
@@ -103,7 +103,7 @@ Verum 在 `core.architecture.types` 中的 `VerifyStrategy` 阶梯（九种严�
 
 ### 3.0 可执行性的三种语义 {#three-senses}
 
-日常用法中的“可执行”一词包含几种在操作上截然不同的含义。将它们混为一谈往往会产生模糊的判断，从而掩盖制品的真实状态。CVE-E 维度只立足于其中**一种**语义，并且必须将其与相邻语义严格区分开来。Verum 的 `ExecutabilitySense` 枚举（`core/architecture/types.vr::ExecutabilitySense`）公开了全部三种语义；而可靠性锚点 `executability_sense_canonical_unique`（`core/architecture/types.vr`）则强制规定其中有且仅有一种语义（`StructuralReadiness`）锚定 CVE-E。
+日常用法中的“可执行”一词包含几种在操作上截然不同的含义。将它们混为一谈往往会产生模糊的判断，从而掩盖制品的真实状态。CVE-E 维度只立足于其中**一种**语义，并且必须将其与相邻语义严格区分开来。Verum 的 `ExecutabilitySense` 枚举（`core.architecture.types.ExecutabilitySense`）公开了全部三种语义；而可靠性锚点 `executability_sense_canonical_unique`（`core/architecture/types.vr`）则强制规定其中有且仅有一种语义（`StructuralReadiness`）锚定 CVE-E。
 
 | 语义 | 操作含义 | 是否为 CVE-E 规范语义？ |
 |------|----------|-------------------------|
@@ -117,7 +117,7 @@ Verum 在 `core.architecture.types` 中的 `VerifyStrategy` 阶梯（九种严�
 
 这种规范性（canonicality）具有实质承重作用：`[T]` 定理要求的是**结构性就绪度（structural readiness）**，而非“当前正在运行”或“过去曾运行过”。把过往执行记录当作 E 的证据，正是触发 [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037) 语域冲突的典型入口——审计口头上写着“可执行”，但制品实际上却无法重新部署。
 
-Verum 辅助函数 `executability_sense_is_canonical_e`（镜像了内核方法 `ExecutabilitySense::is_canonical_e`）确认了在其三个构造器中，只有 `StructuralReadiness` 属于规范 E 语义：
+Verum 辅助函数 `executability_sense_is_canonical_e`（镜像了内核方法 `verum_kernel::arch::ExecutabilitySense::is_canonical_e`）确认了在其三个构造器中，只有 `StructuralReadiness` 属于规范 E 语义：
 
 | 构造器 | `is_canonical_e()` |
 |--------|:------------------:|
@@ -151,7 +151,7 @@ module my_app.cog;
 
 可执行性让验证真正*落地到生产环境*。一个无法归约为可执行代码的证明证书会永远停留在证明语料库中，却永远无法影响实际运行的程序。Verum 积极偏好同时满足 C、V、E 为正的证明，因为只有它们才能交付上线。
 
-这也是为什么 Verum 的[程序提取管线](../../verification/program-extraction.md)是一个一等子系统，而非附属功能：提取过程本身*就是*将 E 维度转化为可操作现实的机制。
+这也是为什么 Verum 的[程序提取管线](../../verification/program-extraction.md)是一个一等子系统，而非附属功能：提取过程的设计目标就是将 E 维度转化为可操作现实（目前 `verum extract` 根据 `@extract` 属性输出各目标的 `.vr`、`.ml`、`.lean` 和 `.v` 源码脚手架，而完整的繁饰证明项降级仍独立演进）。
 
 ### 3.3 可执行性 vs 效率 {#3-3-executability-vs-efficiency}
 

@@ -4,7 +4,7 @@ title: 元编程
 description: "Verum 元编程系统——在编译期与运行期使用同一种语言，统一属性、派生、宏、引用模板、字面量处理器与编译期反射。"
 locale: "zh"
 canonicalId: "language/meta/overview"
-canonicalSha256: "e5bd01354b810fbf"
+canonicalSha256: "e8b666ddce9c2f1a"
 slug: "/zh/docs/language/meta/overview"
 ---
 
@@ -127,7 +127,7 @@ quote {
 
 ### 字面量处理器 {#literal-handlers}
 
-带标签字面量（`d#"..."`、`rx#"..."`、`json#"..."`、`sql#"..."`、`sh#"..."`）会在编译期通过编译器的 `LiteralRegistry` 进行解析和校验。用户自定义处理器使用 `@tagged_literal("tag")` 与 `@interpolation_handler("name")` 声明。请参阅[字面量处理器](./literal-handlers)。
+带标签字面量（`d#"..."`、`rx#"..."`、`json#"..."`、`sql#"..."`、`sh#"..."`）会在 `verum_types` 中分配名义领域类型，并与 `LiteralRegistry` 中的编译期解析器配对（在 `verum_compiler::api::compile_with_config` 的 `MacroExpansionPhase` 期间调用）。在默认的 CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）中，不会运行 `LiteralRegistry` 内容校验——`json#` 与 `sh#` 会接收基本的解析期结构检查，且 `sh#` 会直接降级为 `ShellCommand.new(...)`。用户自定义处理器使用 `@tagged_literal("tag")` 与 `@interpolation_handler("name")` 声明。请参阅[带标签字面量](/zh/docs/language/tagged-literals)与[字面量处理器](./literal-handlers)。
 
 ### 四种宏的种类 {#the-four-macro-kinds}
 
@@ -185,7 +185,7 @@ Verum 将编译期语法生成组织为四种表层形式（请参阅[宏的种�
 | 添加 `Clone`、`PartialEq`、`Eq`、`Hash`、`Ord` 或 `Default` | `@derive(...)` |
 | 定义自定义派生处理器 | 在 `meta fn` 上使用 `@derive_macro("Name")` |
 | 将编译期求值内联为常量 | `@const(expr)` 或 `meta fn` |
-| 校验带类型的 SQL、正则、JSON、URI 或 Shell 字面量 | 内置带标签字面量（`sql#`、`rx#`、`json#`、`uri#`、`sh#`） |
+| 编写领域类型化的 SQL、正则、JSON、URI 或 Shell 字面量 | 内置带标签字面量（`sql#`、`rx#`、`json#`、`uri#`、`sh#`） |
 | 添加领域特定的带标签字面量 | 在 `meta fn` 上使用 `@tagged_literal("tag")` |
 | 自动转义插值值 | 在 `meta fn` 上使用 `@interpolation_handler("name")` |
 | 将语法模式匹配并重写为更简单的语法 | 声明式 `meta name(params) { pattern => expr }` |

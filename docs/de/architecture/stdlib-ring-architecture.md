@@ -4,7 +4,7 @@ title: Ring-Architektur der Standardbibliothek
 description: "Die azyklische Neun-Ring-Abhängigkeitsarchitektur von Verum core/, kohäsive Ringe, Laufzeitprofile und das vorkompilierte .vbca-Archiv."
 locale: "de"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "10d723951ab7b933"
+canonicalSha256: "1f8cb63cbc315c92"
 slug: "/de/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -71,12 +71,12 @@ Die Schichtung von `core/` wird als Datenstruktur in `core/rings.toml` deklarier
 
 ```mermaid
 flowchart BT
-    R0["Ring 0 · primitive (kohäsiv)<br/>base, types, intrinsics, collections.{list,map,set}, text.text"]
+    R0["Ring 0 · primitive (kohäsiv)<br/>base, types, intrinsics, collections.{list,map,set,slice}, text.{text,char,binary64}"]
     R05["Ring 0.5 · contract<br/>context.random, base.serde"]
-    R1["Ring 1 · platform (kohäsiv)<br/>sys, mem, sync.atomic, intrinsics.lowlevel, net.addr, base.env"]
+    R1["Ring 1 · platform (kohäsiv)<br/>sys, mem, target, sync.atomic, intrinsics.lowlevel, simd, net.addr, base.env"]
     R15["Ring 1.5 · byte-primitive<br/>hash, mac, random, subtle, security.{ecc,cipher,aead,kdf.hkdf,kdf.pbkdf2}"]
-    R2["Ring 2 · data<br/>collections, text, encoding, math, simd, logic, io, time, sync, configuration, id, ..."]
-    R3["Ring 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, cache, action, eval, ..."]
+    R2["Ring 2 · data<br/>collections, text, encoding, math, simd.bytes, logic, io, time, sync, net.url, sys.interrupt, configuration, id, ..."]
+    R3["Ring 3 · runtime<br/>async, concurrency, runtime, context, control, tracing, metrics, signal, sys.signal, cache, action, eval, ..."]
     R4["Ring 4 · language-services<br/>meta, cog, proof, verify, archive, script, diagnostics"]
     R5["Ring 5 · domain<br/>database, net, security, term, shell, cli, mesh, storage, redis, protobuf, search, compress, money, ..."]
     R55["Ring 5.5 · integration-client<br/>security.{sigstore,tuf,oidc,secrets,transparency_log,spiffe.workload_api,x509.{crl,ocsp,verifier}}, mesh.{xds.client,k8s}"]
@@ -97,12 +97,12 @@ Jedes in `core/rings.toml` deklarierte Standardbibliotheks-Modul und jede Submod
 
 | Ring | Name | Kohäsiv | Deklarierte Module (`core/rings.toml`) | Architektonische Rolle |
 |---|---|---|---|---|
-| `0` | `primitive` | Ja (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `text.text` | Sprachvokabular, das von Grammatik, Typechecker, `@derive` und Prelude benannt wird |
+| `0` | `primitive` | Ja (`inherited_budget = 40`) | `base`, `types`, `intrinsics`, `collections.list`, `collections.map`, `collections.set`, `collections.slice`, `text.text`, `text.char`, `text.binary64` | Sprachvokabular, das von Grammatik, Typechecker, `@derive` und Prelude benannt wird |
 | `0.5` | `contract` | Nein | `context.random`, `base.serde` | Reine Protokoll- und `context`-Verträge, die nur von Ring `0` abhängen, ohne Plattform- oder I/O-Implementierung |
-| `1` | `platform` | Ja | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` | Grenze zu Hardware, Syscalls, CBGR-Allocator, Speicherordnung, Prozessumgebung und Adresswerten |
+| `1` | `platform` | Ja | `sys`, `mem`, `target`, `sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` | Grenze zu Hardware, Target-Metadaten, SIMD-Primitiven, Syscalls, CBGR-Allocator, Speicherordnung, Prozessumgebung und Adresswerten |
 | `1.5` | `byte-primitive` | Nein | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.hkdf`, `security.kdf.pbkdf2`, `security.cipher`, `security.aead` | Reine Berechnungen auf Bytes: Digests, MACs mit Schlüssel, Entropie, zeitkonstante Operationen, elliptische Kurven, KDFs, Chiffren und AEADs |
-| `2` | `data` | Nein | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Container, Formatierung, Serialisierung, algebraische Mathematik, SIMD, synchrone I/O, Wand-/monotone Uhren, Locks und Wert-Algorithmen |
-| `3` | `runtime` | Nein | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Ausführungsdienste: Async-Executoren, Tasks, Channels, strukturierte Supervision, DI-Kontext-Scopes, Observability und laufzeitgestützte Mathematik |
+| `2` | `data` | Nein | `collections`, `text`, `encoding`, `math`, `simd.bytes`, `logic`, `io`, `time`, `sync`, `net.url`, `sys.interrupt`, `configuration`, `math.frameworks.msfs.key_symbols`, `id`, `base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive` | Container, Formatierung, Serialisierung, algebraische Mathematik, byteweise SIMD-Helfer, URL-Parsing, Interrupt-Helfer, synchrone I/O, Wand-/monotone Uhren, Locks und Wert-Algorithmen |
+| `3` | `runtime` | Nein | `async`, `concurrency`, `runtime`, `context`, `control`, `tracing`, `metrics`, `signal`, `sys.signal`, `cache`, `action`, `eval`, `math.distributed`, `math.random_vec`, `math.stack_model`, `theory_interop.coord`, `runtime.thread`, `runtime.pool` | Ausführungsdienste: Async-Executoren, Tasks, Channels, strukturierte Supervision, DI-Kontext-Scopes, Signal-Watches, Observability und laufzeitgestützte Mathematik |
 | `4` | `language-services` | Nein | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` | Compile-Time-Metaprogrammierung, Paketmanifeste/-signierung, Beweiskernel-Brücken, Verifikations-APIs, eingebettetes Scripting und Diagnostik |
 | `5` | `domain` | Nein | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `math.frameworks`, `math.foundations`, `cache.adapters`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop` | Vollständige Anwendungssubsysteme: SQLite/Postgres/MySQL-Clients, HTTP/TLS/QUIC-Netzwerk, X.509/Policy-Sicherheit, TUI, CLI/Shell-DSLs, Adapter |
 | `5.5` | `integration-client` | Nein | `security.spiffe.workload_api`, `security.x509.crl_client`, `security.x509.ocsp_client`, `security.x509.verifier`, `security.sigstore`, `security.tuf`, `security.oidc`, `security.transparency_log`, `security.secrets`, `mesh.xds.client`, `mesh.k8s` | Netzwerkaufrufende Integrationsclients, die strikt oberhalb von `net` (Ring `5`) angesiedelt sind |
@@ -148,8 +148,8 @@ Die Zyklusprüfung überspringt *ausschließlich* Ringe, die explizit als `cohes
 
 Der Ring einer Datei wird durch das **längste deklarierte Präfix** in `core/rings.toml` bestimmt. Dadurch kann ein einzelnes benutzerorientiertes Verzeichnis sauber mehrere Ringe überspannen:
 
-- **Herabgestufte Überschreibungen**: `collections.list`, `collections.map`, `collections.set` und `text.text` sinken auf Ring `0`, während spezialisierte Container (`deque`, `btree`, `bloom`) sowie Regex/Formatierung in Ring `2` bleiben; `sync.atomic` und `net.addr` sinken auf Ring `1`, während Mutexe in Ring `2` und DNS-Auflösung (`net.resolve`) in Ring `5` bleiben.
-- **Heraufgestufte Überschreibungen**: `base.serde` steigt auf Ring `0.5` (Serialisierungsprotokolle, die von Ring `0` nicht genutzt werden), `base.env` steigt auf Ring `1` (Abfragen der OS-Umgebung), und Wert-Algorithmen (`base.semver`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) steigen auf Ring `2`.
+- **Herabgestufte Überschreibungen**: `collections.{list,map,set,slice}` und `text.{text,char,binary64}` sinken auf Ring `0`, während spezialisierte Container (`deque`, `btree`, `bloom`) sowie Regex/Formatierung in Ring `2` bleiben; `sync.atomic` und `net.addr` sinken auf Ring `1`, während Mutexe in Ring `2` und DNS-Auflösung (`net.resolve`) in Ring `5` bleiben; `net.url` sinkt auf Ring `2`.
+- **Heraufgestufte Überschreibungen**: `base.serde` steigt auf Ring `0.5` (Serialisierungsprotokolle, die von Ring `0` nicht genutzt werden), `base.env` steigt auf Ring `1` (Abfragen der OS-Umgebung), `simd.bytes`, `sys.interrupt` und Wert-Algorithmen (`base.semver`, `base.semver_constraint`, `base.glob`, `base.string_distance`, `base.data`, `base.log`, `base.retry`, `base.coinductive`) steigen auf Ring `2`, und `sys.signal` steigt neben `signal` auf Ring `3`.
 
 Da die Präfixauflösung Dachmodule an ihrem eigenen Ring sieht, müssen Ring-`0`-Dateien definierende Submodule importieren (`mount core.collections.list.List;`) statt des Ring-`2`-Dachmoduls (`mount core.collections.List;`), da Letzteres eine Aufwärtsabhängigkeit einführen würde.
 

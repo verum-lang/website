@@ -5,7 +5,7 @@ description: "Примитив Tier: где исполняется код cog (I
 slug: "/ru/docs/architecture-types/primitives/tier"
 locale: "ru"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "b3ecf7ebb457b5ef"
+canonicalSha256: "4bb5518d00d76ae0"
 ---
 
 # Tier — размещение исполнения {#tier-execution-placement}
@@ -40,7 +40,7 @@ Cog объявляет свой уровень через `@arch_module(at_tier:
 :::note{title="Согласование между сторонами"}
 Вариант «только проверка» записывается как `Tier.Check` и в
 `core.architecture.types.Tier`, и в `verum_kernel::arch::Tier::Check`,
-и разбирается функцией `arch_parse::parse_tier`. Любое нераспознанное
+и разбирается функцией `verum_kernel::arch_parse::parse_tier`. Любое нераспознанное
 имя варианта приводит к ошибке разбора `ArchParseError.UnknownVariant`.
 Подробнее о дисциплине согласования см.
 [тест перекрёстной фиксации сторон](../cross-side-pin.md).
@@ -141,7 +141,8 @@ Cog, который законно нацелен на несколько уро
 в REPL), и на Уровне 1 (в продакшене), — объявляет
 `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 
-Согласно `tier_compatible_with` (и `Tier::compatible_with` в ядре),
+Согласно `tier_compatible_with` (и
+`verum_kernel::arch::Tier::compatible_with` в ядре),
 cog с `MultiTier` напрямую компонуется с любым cog, чей уровень входит
 в его список допустимых, не вызывая `AP-004`. При композиции двух форм
 `MultiTier` по `A ⊗ B` их списки допустимых уровней пересекаются.
@@ -193,7 +194,7 @@ public fn dump(tx: Text) -> () {
 `@bridge_tier(...)` разбирается и валидируется как архитектурные
 метаданные, но компилятор не синтезирует автоматически переходник
 времени исполнения из AOT в интерпретатор в точке вызова, а
-`check_tier_mixing` проверяет `Tier::compatible_with` по объявленным
+`check_tier_mixing` проверяет `verum_kernel::arch::Tier::compatible_with` по объявленным
 формам модулей и разрешённым уровням вызываемых модулей
 `callee_tiers`. Для кода, разделяемого между интерпретатором и
 нативными сборками, отдавайте предпочтение
@@ -252,7 +253,8 @@ AOT для HoTT (извлечение поддерживает конструк�
 ## 11. Перекрёстные ссылки {#11-cross-references}
 
 - [Примитив Stratum](./stratum.md) — страта логической допустимости,
-  участвующая в `AP-006 RegisterMixing`.
+  обеспечиваемая `AP-011 AbsoluteBoundaryAttempt` (и
+  `CorpusInvariant.NoLAbsClaim`).
 - [Примитив Lifecycle](./lifecycle.md) — 7-символьная таксономия CVE,
   взаимодействующая с Tier.
 - [Примитив Foundation](./foundation.md) — метатеоретический профиль,

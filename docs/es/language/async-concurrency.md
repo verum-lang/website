@@ -4,7 +4,7 @@ title: Asincronía y concurrencia
 description: "Documentación de Verum: Asincronía y concurrencia."
 locale: "es"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "c479ce3fcb461abc"
+canonicalSha256: "fdc9d4b3fb3e92a2"
 slug: "/es/docs/language/async-concurrency"
 ---
 
@@ -109,7 +109,7 @@ soporte de cancelación ni inserta una capa de error de unión (*join error*). C
 para conocer la distinción, especialmente cuando `T` es en sí mismo un `Result`.
 
 **Limitación conocida:** esperar dos veces el mismo manejador
-era aceptado. No confíes en el verificador para hacer cumplir una disciplina de manejador
+se acepta actualmente. No confíes en el verificador para hacer cumplir una disciplina de manejador
 de un solo consumidor. Consume los manejadores por valor al recopilar resultados de tareas.
 
 ### Reenvío de contextos {#context-forwarding}
@@ -423,8 +423,11 @@ banderas de CLI. Los perfiles de ejecución propuestos se describen en
 ```verum
 mount core.async.semaphore.AsyncSemaphore;
 
-async fn process_bounded<T, U>(items: List<T>, workers: Int,
-                               f: fn(T) -> Future<Output=U>) -> List<U>
+async fn process_bounded<T, U, F: Future<Output = U>>(
+    items: List<T>,
+    workers: Int,
+    f: fn(T) -> F,
+) -> List<U>
 {
     let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {

@@ -4,7 +4,7 @@ title: 验证管线
 description: "SMT 验证子系统 — VCGen（验证条件生成）、路由、组合求解、证明提取与回放边界、缓存以及可信内核检查 API。"
 locale: "zh"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "35c91fec62bf29fd"
+canonicalSha256: "4d1275285d1ade5a"
 slug: "/zh/docs/architecture/verification-pipeline"
 ---
 
@@ -43,11 +43,11 @@ slug: "/zh/docs/architecture/verification-pipeline"
 | **5.4** | 执行器 | 同步 / 组合求解 / 交叉验证、单条验证义务超时控制 |
 | **5.5** | 证明提取与回放边界 | 诊断性求解器日志提取；内核拒绝不透明 SMT 轨迹（`UnsupportedSmtCertificate`） |
 | **5.6** | 缓存 | SMT-LIB 指纹 → 结果，`target/smt-cache/` |
-| **5.7** | 边界消除与 CBGR 提示 | 向 Phase 6 通报可证明安全的数组访问与引用层级 |
+| **5.7** | 边界消除与 CBGR 提示 | 向 Phase 5 VBC 代码生成和 Phase 6 单态化通报可证明安全的数组访问与引用层级 |
 
 ```mermaid
 flowchart TD
-    IN[["已验证 HIR<br/>（来自 Phase 4）"]]
+    IN[["TypedAST<br/>（来自 Phase 4）"]]
     S1["5.1 · 验证义务收集<br/><i>精化类型、ensures/requires、<br/>循环不变量、CBGR 提示</i>"]
     S2["5.2 · SMT 编码<br/><i>expr_to_smtlib + 反射定义</i>"]
     S3["5.3 · 能力路由器<br/><i>理论分类 →<br/>适配器 / 组合求解</i>"]
@@ -55,14 +55,14 @@ flowchart TD
     S5["5.5 · 证明提取与回放边界<br/><i>求解器日志提取 · 显式内核边界</i>"]
     S6["5.6 · 缓存<br/><i>SMT-LIB 指纹 → 结果</i>"]
     S7["5.7 · 边界消除与 CBGR 提示<br/><i>安全数组访问 · 引用层级</i>"]
-    OUT[["带注解 HIR + 验证证据"]]
+    OUT[["带注解 TypedAST + 验证证据"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
 
 ## 5.1 — 验证义务收集 {#5-1-obligation-collection}
 
-遍历已类型化的 HIR，并为每一条必须成立的逻辑断言发出一个
+遍历 `TypedAST`（以及在降级时遍历验证路径 MIR），并为每一条必须成立的逻辑断言发出一个
 `VerificationObligation`：
 
 每个 `VerificationObligation` 携带一个标识符、一个种类、构成其上下文的作用域

@@ -5,7 +5,7 @@ description: "Десять явних векторів атак проти ар�
 slug: "/uk/docs/architecture-types/red-team"
 locale: "uk"
 canonicalId: "architecture-types/red-team"
-canonicalSha256: "0a9bef37f537c458"
+canonicalSha256: "38ef85c6c9fc530c"
 ---
 
 # Змагальне моделювання загроз — закриті вектори атак {#adversarial-threat-modelling-closed-attack-vectors}
@@ -37,10 +37,10 @@ module evil.cog;
 
 У `core.architecture.types` користувацькі можливості використовують
 `Capability.CustomCapability(Text)`, що на стороні ядра відображається як
-`Capability::Custom { tag, schema }` із записом `CapabilitySchema`
+`verum_kernel::arch::Capability::Custom { tag, schema }` із записом `CapabilitySchema`
 (`description`, `transfers_privilege`, `subsumed_by`). Під час розбору
 `@arch_module(...)` розбирає `Capability.Custom("admin")` (і будь-який
-нерозпізнаний вираз можливості) у `Capability::Custom` із
+нерозпізнаний вираз можливості) у `verum_kernel::arch::Capability::Custom` із
 консервативними значеннями схеми за замовчуванням (`transfers_privilege: false`).
 
 **Чому це спрацювало б без замикання.** Парсер ядра заповнює
@@ -364,9 +364,9 @@ fn institutional_shape() -> ModuleShape {
 `Eff`) — тобто `Foundation.CustomFoundation(...)` — коли
 `declarations.anchoring` дорівнює `Maybe.None` (`Severity.Error` при
 `strict: true`, `Severity.Warning` при `strict: false`). Зауважте, що
-`arch_parse::parse_foundation` наразі розбирає лише шість вбудованих
+`verum_kernel::arch_parse::parse_foundation` наразі розбирає лише шість вбудованих
 варіантів CHL в `@arch_module(...)`; `AP-039` забезпечує дотримання цієї межі
-щоразу, коли форма `Foundation::Custom` потрапляє на перевірку антипатернів у ядрі.
+щоразу, коли форма `verum_kernel::arch::Foundation::Custom` потрапляє на перевірку антипатернів у ядрі.
 
 ## Як додаються нові вектори {#how-new-vectors-get-added}
 

@@ -4,7 +4,7 @@ title: "ランタイムティアとプロファイル"
 description: "実行モード（インタープリタ vs AOT）、CBGR 安全性ティア、および標準ライブラリを分類する 6 つのランタイムプロファイル — 各軸で実装済みの事項を明記。"
 locale: "ja"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "05f27f8680f1f112"
+canonicalSha256: "3a6db56e33902c4a"
 slug: "/ja/docs/architecture/runtime-tiers"
 ---
 
@@ -90,8 +90,8 @@ flowchart TD
     VBC[["VBC バイトコード"]]
     CPU["CPU パス<br/>VBC → LLVM IR → ネイティブ x86_64 / aarch64"]
     GPU["GPU パス<br/>VBC → MLIR (verum.tensor → linalg → gpu → …)<br/>→ PTX / HSACO / SPIR-V / Metal"]
-    CPUIMPL[/"pipeline.rs::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
-    GPUIMPL[/"pipeline.rs::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>トリガ:</b> @device(GPU) またはテンソル演算しきい値"/]
+    CPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_native_compilation<br/>verum_codegen::llvm::VbcToLlvmLowering"/]
+    GPUIMPL[/"verum_compiler::pipeline::CompilationPipeline::run_mlir_aot<br/>verum_codegen::mlir::VbcToMlirGpuLowering<br/><b>トリガ:</b> @device(GPU) またはテンソル演算しきい値"/]
 
     VBC --> CPU --> CPUIMPL
     VBC --> GPU --> GPUIMPL

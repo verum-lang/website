@@ -4,7 +4,7 @@ title: Pipeline de compilation
 description: "Phases de bout en bout du compilateur VBC-first de Verum — analyse syntaxique directe vers l'AST, enregistrement méta, vérification, analyse sémantique, abaissement VBC, monomorphisation, exécution et édition de liens."
 locale: "fr"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "fe90c9dad5a7bf50"
+canonicalSha256: "8dae2e57ec498785"
 slug: "/fr/docs/architecture/compilation-pipeline"
 ---
 
@@ -13,7 +13,7 @@ slug: "/fr/docs/architecture/compilation-pipeline"
 Le compilateur adopte une **architecture VBC-first** : chaque programme
 est abaissé en bytecode VBC (Verum Bytecode), puis le VBC est soit
 interprété (Niveau 0), soit compilé en code natif via LLVM (Niveau 1).
-L'orchestration réside dans `verum_compiler::pipeline::Pipeline`.
+L'orchestration réside dans `verum_compiler::pipeline::CompilationPipeline`.
 
 ## Vue d'ensemble {#high-level-shape}
 
@@ -72,6 +72,7 @@ flowchart TD
 | 3a  | Vérification des contrats (SMT)            | par obligation         | `phases/contract_verification.rs` (+ `contract_verification_diagnostics.rs`) |
 | 3b  | Re-vérification de la barrière de sûreté   | par module             | Même contrôle qu'en 2.9, ré-exécuté dans `phase_type_check` par défense en profondeur |
 | 4   | Analyse sémantique (types + CBGR)          | par module             | `verum_types::infer`, `phases/semantic_analysis.rs` |
+| 4 (ATS-V) | Vérification des types architecturaux | par module            | `pipeline/ats_v_phase.rs` (`CompilationPipeline::phase_ats_v`) — vérifie les déclarations `@arch_module(...)` via `verum_kernel::arch_phase` |
 | 4a  | Compilation autodiff                       | par `@differentiable`  | `phases/autodiff_compilation.rs` |
 | 4b  | Validation du système de contextes         | par fonction           | `phases/context_validation.rs` — conditionnée par `[context].enabled` |
 | 4c  | Validation Send/Sync                       | par module             | `phases/send_sync_validation.rs` |
@@ -86,8 +87,8 @@ flowchart TD
 | 6   | Monomorphisation VBC                       | par spécialisation     | `phases/vbc_mono.rs` |
 | 6a  | Optimisation (piste de vérification)       | par fonction           | `phases/optimization.rs` sur le MIR de `phases/mir_lowering.rs` — l'élimination de bornes / CBGR / obligations VC-SMT vivent ici, PAS sur le chemin principal |
 | 6b  | Phase de vérification                      | par obligation         | `phases/verification_phase.rs` — pilote le gradient de vérification graduelle + le routeur de capacités |
-| 7   | Exécution — Niveau 0 (interprétation)      | par cible              | `pipeline::phase_interpret` |
-| 7   | Exécution — Niveau 1 (AOT)                 | par cible              | `pipeline::run_native_compilation`, `phases/codegen_tiers.rs` |
+| 7   | Exécution — Niveau 0 (interprétation)      | par cible              | `CompilationPipeline::phase_interpret` (`pipeline/interpreter.rs`) |
+| 7   | Exécution — Niveau 1 (AOT)                 | par cible              | `CompilationPipeline::run_native_compilation` (`pipeline/interpreter.rs`), `phases/codegen_tiers.rs` |
 | 7.5 | Édition de liens finale                    | séquentiel             | `phases/linking.rs` + LLD embarqué |
 
 :::note{title="Le MIR n'est *pas* dans le pipeline principal"}
