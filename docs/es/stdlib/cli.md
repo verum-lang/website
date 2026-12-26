@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — marco declarativo de CLI"
 description: "Construya herramientas de línea de comandos al estilo Verum: protocolos de argumentos tipados (FromArg / ValueEnum), constructor fluido AppBuilder, analizador de combinadores, diagnósticos estructurados, códigos de salida alineados con sysexits, completados de shell, páginas man, esquema JSON, resolución de configuración, seguimiento de contaminación, anfitrión REPL y verificación SAT/estructural de gramáticas."
 status: regression-only
-status_detail: "Las pruebas unitarias del intérprete cubren ExitCode, ParseErrorKind y ParseDiagnostic en core.cli.error. Los submódulos builder, parser, help, verification, completion, manpage, config, REPL y auxiliares cuentan con suites sin verificar o carecen de cobertura de extremo a extremo, y la pasada de macro derive @command aún no está conectada en la canalización del compilador."
+status_detail: "Las pruebas unitarias del intérprete cubren ExitCode, ParseErrorKind y ParseDiagnostic en core.cli.error. Los submódulos builder, parser, help, verification, completion, manpage, config, REPL y auxiliares cuentan con suites sin verificar o carecen de cobertura de extremo a extremo; las derivaciones @command sobre tipos de registro generan __cli_spec_for_<TypeName>, mientras que los subcomandos de tipos suma siguen sin implementarse."
 slug: "/es/docs/stdlib/cli"
 locale: "es"
 canonicalId: "stdlib/cli"
-canonicalSha256: "321e2db4fd9836e2"
+canonicalSha256: "7623520588688341"
 ---
 
 # `core.cli` — marco declarativo de CLI {#core-cli-declarative-cli-framework}
@@ -17,6 +17,15 @@ canonicalSha256: "321e2db4fd9836e2"
 `core.cli` es el conjunto de herramientas de la biblioteca estándar de Verum para construir interfaces de línea de comandos. Modela una CLI como un árbol `CommandSpec` tipado por valor —argumentos, banderas, subcomandos, grupos relacionales, refinamientos, alternativas de entorno y ejemplos— a partir del cual se derivan el análisis, el renderizado adaptativo de ayuda, los completados de shell, las páginas `man(1)`, la exportación a esquema JSON, el despacho REPL y la verificación estática de gramática desde una única definición.
 
 Elija `core.cli` cuando construya herramientas con múltiples banderas o basadas en subcomandos que se beneficien de especificaciones tipadas, generación de ayuda/completados/páginas man y verificación de gramática. Para scripts ligeros de automatización en un solo archivo que solo inspeccionan `args()` posicionales o ejecutan procesos externos, prefiera [`core.shell.script`](./shell.md#script).
+
+### Elegir un estilo de API {#choosing-an-api-style}
+
+| Enfoque | Módulo / Característica | Ideal para |
+|---|---|---|
+| **`AppBuilder` fluido + `HandlerContext`** | `core.cli.builder` + `core.cli.runtime` | CLIs de producción con múltiples subcomandos, ayuda completa, completados, páginas man y esquema JSON |
+| **Derivación `@command` sobre tipos de registro** | `core.cli.derive` (`__cli_spec_for_<Type>`) | Generar un `CommandSpec` directamente a partir de un registro tipado de banderas y argumentos |
+| **Analizador de combinadores** | `core.cli.parser` | Gramáticas de argumentos personalizadas o incrustar el análisis de banderas sin despacho de `App` |
+| **Script de shell ligero** | [`core.shell.script`](./shell.md#script) | Scripts DevOps y de automatización en un solo archivo que leen `args()` e invocan herramientas |
 
 ## Inicio rápido {#quick-start}
 

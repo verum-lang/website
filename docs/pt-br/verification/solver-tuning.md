@@ -4,7 +4,7 @@ title: Ajuste do Solucionador
 description: "Referência completa para ajustar o motor de verificação formal do Verum — orçamentos agnósticos ao solucionador, estratégias, perfis, substituições por módulo, parâmetros de subsistemas e receitas de fluxo de trabalho."
 locale: "pt-br"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "44e5bd22e6b31f08"
+canonicalSha256: "bd423fd067080e9d"
 slug: "/pt-br/docs/verification/solver-tuning"
 ---
 
@@ -27,6 +27,17 @@ As implementações subjacentes dos solucionadores são detalhes internos
 do compilador; manifestos públicos e flags de CLI expõem controles em
 nível de estratégia e de subsistema, em vez de tabelas específicas de
 fornecedores de backend.
+
+## Receitas rápidas — do sintoma ao ajuste {#symptom-to-knob}
+
+| Sintoma | Primeiro ajuste a alterar | Onde |
+|---|---|---|
+| Uma função difícil expira por tempo limite | `@verify(thorough)` (2× tempo limite + corrida em portfólio) | Atributo da função |
+| Inspecionar consultas geradas ou tempos por cláusula | `verum verify --dump-smt <DIR>` / `--profile-obligation` | Flag de CLI |
+| Build de CI gastando tempo demais na verificação | `--timeout <SECS>` ou `[verify] total_budget` | CLI / `verum.toml` |
+| Laços de quantificadores / `forall` retornando `Unknown` | Ajustar eliminação de quantificadores / limites de MBQI / E-matching | `[verify.quantifiers]` |
+| Prova de nível de auditoria exigindo verificação cruzada | `@verify(certified)` ou `verum verify --mode certified` | Atributo / CLI |
+| Iteração rápida durante prototipagem | `@verify(runtime)` ou `verum verify --mode runtime` | Atributo / CLI |
 
 ---
 

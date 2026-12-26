@@ -5,7 +5,7 @@ status: partial
 status_detail: "Pierścień 5 (domain). Wspólne moduły błędów/typów/migracji oraz wybrane moduły protokołu sieciowego i uwierzytelniania MySQL/PostgreSQL mają pokrycie w interpreterze w core-tests/database; natywny silnik SQLite oraz ścieżki wielobackendowe na żywo pozostają częściowe lub niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/database"
-canonicalSha256: "ae6e6a9cd7b4534b"
+canonicalSha256: "00c138e458fea899"
 slug: "/pl/docs/stdlib/database"
 ---
 
@@ -27,6 +27,15 @@ trzy backendy bazodanowe napisane w czystym Verum w jednej przestrzeni nazw:
 Niniejsza strona dokumentuje zarówno abstrakcje międzybackendowe **Spindle**
 (pule połączeń, uchwyty uprawnień, ponawianie operacji, migracje i parytet
 między dostawcami), jak i API wbudowanego silnika **loom** (`core.database.sqlite.native`).
+
+## Wybór backendu {#choosing-a-backend}
+
+| Backend | Ścieżka importu (`mount`) | Model wdrożenia | Typ błędu |
+|---|---|---|---|
+| **SQLite („loom”)** | `core.database.sqlite` | Wbudowany silnik wewnątrzprocesowy w czystym Verum (bez C / `libsqlite3`) | `SqliteApiDbError` (mapowany na `DbError` na granicy Spindle) |
+| **PostgreSQL** | `core.database.postgres` | Sieciowy protokół przewodowy PostgreSQL v3 (`PgAdapter` / `PgPool`, bez `libpq`) | `DbError` |
+| **MySQL** | `core.database.mysql` | Sieciowy protokół binarny MySQL 8 (bez `libmysqlclient`) | `DbError` |
+| **Kod niezależny od backendu** | `core.database.common` | Generyczny względem protokołów `Adapter` / `Connection` / `Pool<Mode>` | `DbError` |
 
 ## Wbudowany silnik SQLite („loom”) {#embedded-sqlite-engine-loom}
 

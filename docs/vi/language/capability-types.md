@@ -4,7 +4,7 @@ title: Kiểu quyền năng
 description: "Thu hẹp quyền năng an toàn kiểu với `T with [Read, Write, ...]`."
 locale: "vi"
 canonicalId: "language/capability-types"
-canonicalSha256: "d483fb716adbfc75"
+canonicalSha256: "2ef6a6d838dcb945"
 slug: "/vi/docs/language/capability-types"
 ---
 
@@ -16,6 +16,14 @@ Verum có hai cơ chế tiêm phụ thuộc (dependency-injection) bổ trợ ch
 - **Quyền năng (Capabilities)** (`Database with [Read]`) — một hàm được phép làm *những gì* với một tài nguyên mà nó đã có sẵn.
 
 Các kiểu quyền năng thu hẹp API hiệu dụng của một kiểu ngay ở cấp độ kiểu, trước bất kỳ vị trí gọi hàm nào. Một giá trị `Database with [Read]` **không thể** gọi `.write(...)` — không phải vì kiểm tra lúc chạy, mà vì bộ phân giải phương thức từ chối tìm thấy ký hiệu đó.
+
+## So sánh ba lớp quyền năng {#three-capability-layers-compared}
+
+| Cơ chế | Cú pháp / Mô-đun | Thời điểm thực thi kiểm tra | Phạm vi kiểm soát |
+|---|---|---|---|
+| **Hệ thống ngữ cảnh (DI)** | `using [Database, Logger]` + `provide` | Nối kết lúc biên dịch + tra cứu cục bộ theo tác vụ | Hàm có thể tiếp cận *những* phụ thuộc dịch vụ nào |
+| **Kiểu quyền năng** | `Database with [Read]` | Phân giải phương thức lúc biên dịch (0 ns) | *Những thao tác nào* hiển thị trên một tay cầm đã có trong phạm vi (chỉ thu hẹp quyền) |
+| **CBGR `epoch_caps` & `PermissionRouter`** | Các bit quyền năng `ThinRef` / `core.security.permission` | Kiểm tra ranh giới bộ nhớ/HĐH lúc chạy | Quyền đọc/ghi/ủy quyền con trỏ và chính sách tài nguyên HĐH chủ |
 
 ## Cú pháp {#syntax}
 

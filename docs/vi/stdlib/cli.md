@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — framework CLI khai báo"
 description: "Xây dựng công cụ dòng lệnh theo cách của Verum: giao thức tham số định kiểu (FromArg / ValueEnum), AppBuilder chuỗi mượt, bộ phân tích tổ hợp tử, chẩn đoán có cấu trúc, mã thoát chuẩn sysexits, hoàn thiện lệnh shell, trang man, lược đồ JSON, phân giải cấu hình, theo dõi vết nhiễm, máy chủ REPL và xác minh văn phạm SAT/cấu trúc."
 status: regression-only
-status_detail: "Các kiểm thử đơn vị dưới trình thông dịch bao phủ ExitCode, ParseErrorKind và ParseDiagnostic trong core.cli.error. Các mô-đun con builder, parser, help, verification, completion, manpage, config, REPL và mô-đun phụ mang các bộ kiểm thử chưa được xác minh hoặc thiếu độ bao phủ đầu-cuối, và pha macro dẫn xuất @command chưa được nối vào đường ống trình biên dịch."
+status_detail: "Các kiểm thử đơn vị dưới trình thông dịch bao phủ ExitCode, ParseErrorKind và ParseDiagnostic trong core.cli.error. Các mô-đun con builder, parser, help, verification, completion, manpage, config, REPL và mô-đun phụ mang các bộ kiểm thử chưa được xác minh hoặc thiếu độ bao phủ đầu-cuối; dẫn xuất @command trên kiểu bản ghi sinh ra __cli_spec_for_<TypeName>, trong khi lệnh con dạng kiểu tổng vẫn chưa được triển khai."
 slug: "/vi/docs/stdlib/cli"
 locale: "vi"
 canonicalId: "stdlib/cli"
-canonicalSha256: "321e2db4fd9836e2"
+canonicalSha256: "7623520588688341"
 ---
 
 # `core.cli` — framework CLI khai báo {#core-cli-declarative-cli-framework}
@@ -17,6 +17,15 @@ canonicalSha256: "321e2db4fd9836e2"
 `core.cli` là bộ công cụ thư viện chuẩn của Verum để xây dựng giao diện dòng lệnh. Mô-đun này mô hình hóa một CLI thành cây `CommandSpec` định kiểu giá trị — gồm tham số, cờ, lệnh con, nhóm quan hệ, tinh chỉnh, giá trị dự phòng từ biến môi trường và ví dụ — từ đó việc phân tích cú pháp, kết xuất trợ giúp thích ứng, hoàn thiện lệnh shell, trang `man(1)`, xuất lược đồ JSON, điều phối REPL và xác minh văn phạm tĩnh đều được suy dẫn từ một định nghĩa duy nhất.
 
 Hãy chọn `core.cli` khi xây dựng các công cụ có nhiều cờ hoặc vận hành theo lệnh con cần đặc tả định kiểu, tự sinh trợ giúp/hoàn thiện lệnh/trang man và xác minh văn phạm. Với các tập lệnh tự động hóa gọn nhẹ trong một tệp chỉ đọc `args()` theo vị trí hoặc chạy tiến trình ngoài, hãy ưu tiên [`core.shell.script`](./shell.md#script).
+
+### Chọn phong cách API {#choosing-an-api-style}
+
+| Hướng tiếp cận | Mô-đun / Tính năng | Phù hợp nhất cho |
+|---|---|---|
+| **`AppBuilder` mượt + `HandlerContext`** | `core.cli.builder` + `core.cli.runtime` | Các CLI đa lệnh con cấp sản xuất với đầy đủ trợ giúp, hoàn thiện lệnh shell, trang man và lược đồ JSON |
+| **Dẫn xuất `@command` trên kiểu bản ghi** | `core.cli.derive` (`__cli_spec_for_<Type>`) | Sinh trực tiếp một `CommandSpec` từ bản ghi cờ/tham số định kiểu |
+| **Bộ phân tích tổ hợp tử** | `core.cli.parser` | Văn phạm tham số tùy chỉnh hoặc nhúng phân tích cờ mà không qua điều phối `App` |
+| **Tập lệnh shell gọn nhẹ** | [`core.shell.script`](./shell.md#script) | Tập lệnh DevOps/tự động hóa đơn tệp đọc `args()` và gọi công cụ ngoài |
 
 ## Khởi động nhanh {#quick-start}
 

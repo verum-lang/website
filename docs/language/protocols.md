@@ -11,6 +11,15 @@ associated-type signatures that a type can implement. Protocols are
 the bridge between the static polymorphism you ask for and the
 dispatch the compiler arranges.
 
+## Dispatch forms at a glance {#dispatch-forms-at-a-glance}
+
+| Form | Syntax | Dispatch | Best used for |
+|---|---|---|---|
+| **Static generic bound** | `fn f<T: Display>(x: &T)` | Monomorphised (0 ns) | Hot paths, collections, zero-overhead abstractions |
+| **Existential return** | `fn items() -> some I: Iterator<Item = Int>` | Static concrete type hidden behind protocol | Returning complex iterator/future adapters cleanly |
+| **Dynamic protocol object** | `&dyn Widget`, `Heap<dyn Shape>` | Vtable indirection | Heterogeneous collections, plugins, runtime extensibility |
+| **Context protocol** | `context type Logger is protocol { ... }` | Task-local DI (`using [Logger]` / `provide`) | Swappable services (DB, Clock, Logger, HTTP) across call trees |
+
 ## Defining a protocol
 
 ```verum

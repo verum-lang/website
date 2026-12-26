@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 스위트는 List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache(complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList 및 ByteTrie를 포괄하며, BTree, TtlCache 및 AliasSampler는 regression-only 상태이고 Reservoir/Toposort/UnionFind는 INVENTORY.md에서 unverified 상태로 남아 있습니다."
 locale: "ko"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9ec975cd8064a444"
+canonicalSha256: "4b9c4a540ba57e96"
 slug: "/ko/docs/stdlib/collections"
 ---
 
@@ -29,6 +29,19 @@ fn main() {
     assert_eq(heap.pop(), Maybe.Some(9));
 }
 ```
+
+### 컨테이너 선택하기 {#choosing-a-container}
+
+| 컨테이너 | 정렬 / 순서 | 조회 | 삽입 / 푸시 | 적합한 용도 |
+|---|---|---|---|---|
+| `List<T>` | 삽입 / 인덱스 순서 | 인덱스 기준 `O(1)` | 분할 상환 `O(1)` 푸시 | 기본 동적 시퀀스 (`core.prelude`) |
+| `Deque<T>` | 삽입 / 링 버퍼 | 인덱스 기준 `O(1)` | 양끝 `O(1)` | FIFO 큐, 슬라이딩 윈도우, 작업 목록 |
+| `Map<K, V>` | 비정렬 (해시) | 평균 `O(1)` | 평균 `O(1)` | 빠른 키-값 조회 (`core.prelude`) |
+| `BTreeMap<K, V>` | `K: Ord` 기준 정렬 | `O(log n)` | `O(log n)` | 범위 스캔, 결정론적 정렬 순회 |
+| `Set<T>` | 비정렬 (해시) | 평균 `O(1)` | 평균 `O(1)` | 중복 제거 및 멤버십 테스트 (`core.prelude`) |
+| `BTreeSet<T>` | `T: Ord` 기준 정렬 | `O(log n)` | `O(log n)` | 정렬된 고유 집합 및 최솟값/최댓값 질의 |
+| `BinaryHeap<T>` | 최대 힙 (최소 힙은 `Reverse<T>`) | 피크 `O(1)` | `O(log n)` | 우선순위 큐, 스케줄러, 다익스트라 |
+| `LruCache<K, V>` | 최근 사용 순서 | `O(1)` | 축출 포함 `O(1)` | 고정 용량 제한 캐시 |
 
 ### 마운트 요약표 — 루트 재내보내기 vs 하위 모듈 마운트 {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

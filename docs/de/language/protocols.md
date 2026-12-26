@@ -4,7 +4,7 @@ title: Protokolle
 description: "Verum-Dokumentation: Protokolle."
 locale: "de"
 canonicalId: "language/protocols"
-canonicalSha256: "86b2e5709d15b59d"
+canonicalSha256: "9232ebaa10c64b21"
 slug: "/de/docs/language/protocols"
 ---
 
@@ -14,6 +14,15 @@ Ein **Protokoll** ist Verums Schnittstellenmechanismus — eine Menge von
 Methoden- und assoziierten Typ-Signaturen, die ein Typ implementieren kann.
 Protokolle bilden die Brücke zwischen dem statischen Polymorphismus, den Sie
 anfordern, und dem Dispatch, den der Compiler einrichtet.
+
+## Dispatch-Formen auf einen Blick {#dispatch-forms-at-a-glance}
+
+| Form | Syntax | Dispatch | Am besten geeignet für |
+|---|---|---|---|
+| **Statische generische Schranke** | `fn f<T: Display>(x: &T)` | Monomorphisiert (0 ns) | Hot Paths, Sammlungen, Zero-Overhead-Abstraktionen |
+| **Existentieller Rückgabetyp** | `fn items() -> some I: Iterator<Item = Int>` | Statischer konkreter Typ hinter Protokoll verborgen | Saubere Rückgabe komplexer Iterator-/Future-Adapter |
+| **Dynamisches Protokollobjekt** | `&dyn Widget`, `Heap<dyn Shape>` | Vtable-Indirektion | Heterogene Sammlungen, Plugins, Erweiterbarkeit zur Laufzeit |
+| **Kontext-Protokoll** | `context type Logger is protocol { ... }` | Task-lokale DI (`using [Logger]` / `provide`) | Austauschbare Dienste (DB, Clock, Logger, HTTP) über Aufrufbäume hinweg |
 
 ## Ein Protokoll definieren {#defining-a-protocol}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les suites de conformité dans l’interpréteur couvrent List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList et ByteTrie ; BTree, TtlCache et AliasSampler sont regression-only, et Reservoir/Toposort/UnionFind restent unverified dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9ec975cd8064a444"
+canonicalSha256: "4b9c4a540ba57e96"
 slug: "/fr/docs/stdlib/collections"
 ---
 
@@ -29,6 +29,19 @@ fn main() {
     assert_eq(heap.pop(), Maybe.Some(9));
 }
 ```
+
+### Choisir un conteneur {#choosing-a-container}
+
+| Conteneur | Ordre | Recherche | Insertion / Empilement | Cas d’usage idéal |
+|---|---|---|---|---|
+| `List<T>` | Insertion / index | `O(1)` par index | `O(1)` amorti en fin | Séquence dynamique par défaut (`core.prelude`) |
+| `Deque<T>` | Insertion / anneau | `O(1)` par index | `O(1)` aux deux extrémités | Files FIFO, fenêtres glissantes, listes de travail |
+| `Map<K, V>` | Non ordonné (hachage) | `O(1)` moy. | `O(1)` moy. | Recherche clé-valeur rapide (`core.prelude`) |
+| `BTreeMap<K, V>` | Trié par `K: Ord` | `O(log n)` | `O(log n)` | Parcours par intervalles, itération triée déterministe |
+| `Set<T>` | Non ordonné (hachage) | `O(1)` moy. | `O(1)` moy. | Déduplication et tests d’appartenance (`core.prelude`) |
+| `BTreeSet<T>` | Trié par `T: Ord` | `O(log n)` | `O(log n)` | Ensembles uniques ordonnés et requêtes min/max |
+| `BinaryHeap<T>` | Tas max (`Reverse<T>` pour min) | `O(1)` sommet | `O(log n)` | Files de priorité, ordonnanceurs, Dijkstra |
+| `LruCache<K, V>` | Ordre de récence | `O(1)` | `O(1)` avec éviction | Caches bornés à capacité fixe |
 
 ### Aide-mémoire des imports — réexportations à la racine vs sous-modules {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

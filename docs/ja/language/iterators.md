@@ -3,7 +3,7 @@ title: イテレータ
 description: "Iterator プロトコル、遅延アダプタ、終端操作、そしてクロージャ引数に必要な * の数を決める参照ルール。"
 locale: "ja"
 canonicalId: "language/iterators"
-canonicalSha256: "b8c269ccbaa29bb9"
+canonicalSha256: "7c1699156e0c91fe"
 slug: "/ja/docs/language/iterators"
 ---
 
@@ -216,3 +216,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## 関連項目 {#see-also}
+
+- **[内包表記](/ja/docs/language/comprehensions)** — `[expr for x in xs if cond]`、`map{...}`、`set{...}`、および `gen{...}`。
+- **[ジェネレータ関数](/ja/docs/language/functions#generator-functions)** — `yield` を用いる `fn*` と `async fn*`。
+- **[`core.collections`](/ja/docs/stdlib/collections)** — `List`、`Deque`、`Map`、`Set`、およびコレクションイテレータメソッド。

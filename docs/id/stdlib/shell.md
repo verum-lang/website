@@ -7,7 +7,7 @@ status_detail: "Uji kesesuaian interpreter mencakup core-tests/shell/escape (com
 slug: /id/docs/stdlib/shell
 locale: "id"
 canonicalId: "stdlib/shell"
-canonicalSha256: "32e710665b6f65be"
+canonicalSha256: "a56129f3ae0c042a"
 ---
 
 # `core.shell` — skrip shell bertipe {#core-shell-typed-shell-scripting}
@@ -28,6 +28,17 @@ mengorkestrasi proses dan berkas. Pilih [`core.cli`](./cli.md) saat merancang
 antarmuka argumen bendera/subperintah yang kompleks, dan
 [`core.script`](./script.md) saat menyematkan interpreter skrip runtime di
 dalam aplikasi host Verum.
+
+### Memilih antarmuka shell {#choosing-a-shell-interface}
+
+| Antarmuka | Contoh | Paling cocok untuk |
+|---|---|---|
+| **Literal bertag `sh#"..."`** | `sh#"rg ${pat} src".run_check().await?` | Perintah ringkas dengan pelolosan injeksi-shell otomatis |
+| **`run` / `run_check` / `sh_with_cancel`** | `core.shell.exec` | Eksekusi proses langsung dengan pembatalan eksplisit dan pemeriksaan status keluar |
+| **`Executor` + `ShellRetryPolicy`** | `Executor.new().with_retry(...).with_timeout(dur#"30s")` | Langkah jaringan/CI yang tidak stabil dan butuh percobaan ulang, backoff, dan batas waktu |
+| **`Pipeline` + transduser** | `pipeline(...).pipe(...).run()` | Perintah multi-tahap yang saling bertautan dan transformasi baris dalam-proses |
+| **DSL bertipe (`git`, `docker`, `kubectl`)** | `core.shell.dsl.*` | Masukan tersaring (`GitUrl`, `DockerImage`, `KubeName`) yang menolak argumen cacat sejak awal |
+| **Bawaan murni** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Langkah berkas/jalur lintas platform tanpa memunculkan biner eksternal |
 
 ## Mulai cepat {#quick-start}
 

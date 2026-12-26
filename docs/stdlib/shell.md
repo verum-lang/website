@@ -15,6 +15,17 @@ slug: /docs/stdlib/shell
 
 Choose `core.shell` for automation, build, deployment, and DevOps scripts that orchestrate processes and files. Choose [`core.cli`](./cli.md) when designing complex flag/subcommand argument interfaces, and [`core.script`](./script.md) when embedding a runtime script interpreter inside a Verum host application.
 
+### Choosing a shell interface {#choosing-a-shell-interface}
+
+| Interface | Example | Best used for |
+|---|---|---|
+| **`sh#"..."` tagged literal** | `sh#"rg ${pat} src".run_check().await?` | Concise commands with automatic shell-injection escaping |
+| **`run` / `run_check` / `sh_with_cancel`** | `core.shell.exec` | Direct process execution with explicit cancellation and exit-status checks |
+| **`Executor` + `ShellRetryPolicy`** | `Executor.new().with_retry(...).with_timeout(dur#"30s")` | Flaky network/CI steps needing retries, backoff, and timeouts |
+| **`Pipeline` + transducers** | `pipeline(...).pipe(...).run()` | Interleaved multi-stage command and in-process line transformations |
+| **Typed DSLs (`git`, `docker`, `kubectl`)** | `core.shell.dsl.*` | Refined inputs (`GitUrl`, `DockerImage`, `KubeName`) rejecting malformed args early |
+| **Pure built-ins** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Cross-platform file/path steps without spawning external binaries |
+
 ## Quick start
 
 ```verum

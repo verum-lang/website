@@ -3,7 +3,7 @@ title: "Bộ lặp"
 description: "Giao thức Iterator, các bộ điều hợp lười, bộ kết thúc và các quy tắc tham chiếu quyết định số dấu sao cần dùng cho tham số closure."
 locale: "vi"
 canonicalId: "language/iterators"
-canonicalSha256: "b8c269ccbaa29bb9"
+canonicalSha256: "7c1699156e0c91fe"
 slug: "/vi/docs/language/iterators"
 ---
 
@@ -216,3 +216,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## Xem thêm {#see-also}
+
+- **[Biểu thức tổng hợp (Comprehensions)](/vi/docs/language/comprehensions)** — `[expr for x in xs if cond]`, `map{...}`, `set{...}`, và `gen{...}`.
+- **[Hàm sinh (Generator)](/vi/docs/language/functions#generator-functions)** — `fn*` và `async fn*` với `yield`.
+- **[`core.collections`](/vi/docs/stdlib/collections)** — `List`, `Deque`, `Map`, `Set`, và các phương thức bộ lặp trên tập hợp.

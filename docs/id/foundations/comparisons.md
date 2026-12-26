@@ -4,7 +4,7 @@ title: "Perbandingan"
 description: "Bagaimana posisi Verum dibandingkan dengan Rust, OCaml, Swift, Idris, Dafny, dan F*."
 locale: "id"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "7b94c885ccd33bf0"
+canonicalSha256: "a9bf16962eae2af8"
 slug: "/id/docs/foundations/comparisons"
 ---
 
@@ -14,6 +14,16 @@ Pemosisian terhadap bahasa-bahasa yang idenya diadopsi oleh Verum dan
 yang penggunanya paling mungkin tertarik pada Verum. Posisi ini disusun secara jujur:
 ketika bahasa pesaing merupakan pilihan yang tepat untuk suatu tugas, halaman ini
 menyatakan hal tersebut secara terbuka.
+
+## Pemilih cepat: bahasa mana untuk beban kerja mana {#which-language-for-which-workload}
+
+| Beban kerja | Pilihan terkuat | Alasan |
+|---|---|---|
+| Layanan sistem terverifikasi, API, pengurai, mesin DB/kripto tanpa anotasi lifetime | **Verum** | AOT LLVM asli + keamanan CBGR + penyempurnaan kelas satu, konteks, dan verifikasi SMT bertahap |
+| Kode real-time keras / kernel yang membutuhkan ekosistem borrow-checker matang saat ini | **Rust** | Ekosistem `crates.io` yang matang dan perkakas borrow-checker yang teruji |
+| Aplikasi platform Apple dan kerangka kerja UI | **Swift** | Integrasi Cocoa/SwiftUI asli dan perkakas Apple SDK |
+| Matematika murni terverifikasi mesin & pembuktian teorema interaktif terlebih dahulu | **Lean 4 / Idris 2 / F\*** | Ekosistem asisten bukti dan pustaka taktik khusus |
+| Pengajaran atau verifikasi algoritma mandiri tanpa I/O sistem asli | **Dafny** | Bahasa berfokus verifikasi yang ringan dan menargetkan runtime terkelola |
 
 ## Tabel ringkasan {#tl-dr-table}
 

@@ -4,7 +4,7 @@ title: 参照
 description: "Verum ドキュメント: 参照。"
 locale: "ja"
 canonicalId: "language/references"
-canonicalSha256: "d57b8298e1cfa7d0"
+canonicalSha256: "6ad37895b7478252"
 slug: "/ja/docs/language/references"
 ---
 
@@ -19,6 +19,18 @@ Verum には3つの参照ティアと生ポインタがあります。参照構�
 | `&unsafe T` / `&unsafe mut T` | プログラマが有効性に対して責任を負います。 |
 
 これらはインタプリタ／ネイティブの[実行モード](/ja/docs/architecture/runtime-tiers)とは独立しています。以下のレイアウトは CBGR ランタイム構造を説明するものであり、ローワリングされたすべての参照に対する安定した外部関数 ABI ではありません。
+
+## 所有権と借用一覧 {#ownership-and-borrowing-at-a-glance}
+
+| 形式 | 所有権 | 安全性チェック | 主な用途 |
+|---|---|---|---|
+| `T` | 所有値（値コピー / `affine` はムーブ） | コンパイル時 | デフォルトのデータ受け渡しとローカル値 |
+| `&T` / `&mut T` | 借用されたマネージド参照 | CBGR ヘッダチェック（約 1.2–1.7 ns、予算 `< 15 ns`） | あらゆる場面でのデフォルトの借用 |
+| `&checked T` / `&checked mut T` | 借用された静的参照 | コンパイラのエスケープ証明（0 ns） | 局所性が証明されたホットループ |
+| `&unsafe T` / `&unsafe mut T` | 借用された未検証参照 | プログラマによる安全性証明（0 ns） | 監査済みの unsafe 内部実装・カーネル |
+| `Heap<T>` | 一意のヒープ割り当て | CBGR ヘッダ + 決定的ドロップ | 再帰型、安定した固定アドレス |
+| `Shared<T>` | アトミック参照カウント付きヒープ所有者 | アトミック参照カウント + CBGR | タスク間で共有される不変・内部可変状態 |
+| `*const T` / `*mut T` | 生の C-ABI ポインタ | 参照外しには `unsafe` が必須 | FFI 境界（`extern "C"`）および MMIO |
 
 ## Tier 0 — `&T`（マネージド） {#tier-0-t-managed}
 

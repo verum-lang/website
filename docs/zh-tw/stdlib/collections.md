@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試套件涵蓋 List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList 與 ByteTrie；BTree、TtlCache 與 AliasSampler 為 regression-only，而 Reservoir/Toposort/UnionFind 在 INVENTORY.md 中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9ec975cd8064a444"
+canonicalSha256: "4b9c4a540ba57e96"
 slug: "/zh-tw/docs/stdlib/collections"
 ---
 
@@ -28,6 +28,19 @@ fn main() {
     assert_eq(heap.pop(), Maybe.Some(9));
 }
 ```
+
+### 選擇容器 {#choosing-a-container}
+
+| 容器 | 排序特性 | 查詢 | 插入／推入 | 最適合用於 |
+|---|---|---|---|---|
+| `List<T>` | 插入順序／索引 | `O(1)` 依索引 | `O(1)` 均攤推入 | 預設動態序列（`core.prelude`） |
+| `Deque<T>` | 插入順序／環形 | `O(1)` 依索引 | `O(1)` 兩端 | FIFO 佇列、滑動視窗、工作清單 |
+| `Map<K, V>` | 無序（雜湊） | `O(1)` 平均 | `O(1)` 平均 | 快速鍵值查詢（`core.prelude`） |
+| `BTreeMap<K, V>` | 依 `K: Ord` 排序 | `O(log n)` | `O(log n)` | 範圍掃描、確定性有序迭代 |
+| `Set<T>` | 無序（雜湊） | `O(1)` 平均 | `O(1)` 平均 | 去重與成員測試（`core.prelude`） |
+| `BTreeSet<T>` | 依 `T: Ord` 排序 | `O(log n)` | `O(log n)` | 有序唯一集合與最小／最大查詢 |
+| `BinaryHeap<T>` | 最大堆積（最小堆積可用 `Reverse<T>`） | `O(1)` 查看頂端 | `O(log n)` | 優先佇列、排程器、Dijkstra 演算法 |
+| `LruCache<K, V>` | 最近使用順序 | `O(1)` | `O(1)` 含汰除 | 固定容量的有界快取 |
 
 ### 掛載速查表 — 根目錄重新匯出與子模組掛載 {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

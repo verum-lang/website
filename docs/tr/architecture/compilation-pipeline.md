@@ -4,7 +4,7 @@ title: Derleme Hattı
 description: "Verum'un VBC öncelikli derleyicisinin uçtan uca aşamaları — doğrudan AST'ye ayrıştırma, meta kaydı, doğrulama, anlamsal analiz, VBC alçaltma, tekbiçimlendirme, yürütme ve bağlama."
 locale: "tr"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "36abc5de3571f32d"
+canonicalSha256: "815f35106f611177"
 slug: "/tr/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,18 @@ Derleyici **VBC öncelikli bir mimariye** sahiptir: her program
 VBC (Verum bayt kodu) biçimine alçaltılır ve VBC ya yorumlanır (Katman 0)
 ya da LLVM aracılığıyla yerel koda derlenir (Katman 1). Orkestrasyon
 `verum_compiler::pipeline::CompilationPipeline` içinde yer alır.
+
+## Aşamaya göre hata ayıklama {#debugging-by-phase}
+
+| Hata belirtisi | Derleme hattı aşaması | Sorumlu sandık (crate) | Tanılama komutu / bayrağı |
+|---|---|---|---|
+| Sözdizimi / beklenmeyen belirteç / ayrılmış sözcük (`E071`) | Aşama 1 (Sözlüksel ve Ayrıştırma) | `verum_lexer`, `verum_fast_parser` | `verum check --parse-only` |
+| Bilinmeyen `@macro`, meta değerlendirmesi veya etiketli sabit | Aşamalar 2–3 (Meta) | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| İyileştirme / `requires` / `ensures` hatası (`E500`) | Aşama 3a (Doğrulama) | `verum_verification`, `verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| Tür uyuşmazlığı (`E400`), protokol (`E405`) veya ödünç alma (`E312`) | Aşama 4 (Anlamsal) | `verum_types`, `verum_cbgr` | `verum check` / `verum explain E####` |
+| `&checked T` kaçış hatası (`E310`) veya beklenmeyen CBGR denetimi | Aşama 4 (CBGR kaçış) | `verum_cbgr` | `verum analyze --escape` |
+| Tanımsız bağlam (`E605`) veya `Send`/`Sync` reddi | Aşamalar 4b–4c | `verum_types` | `verum check` |
+| VBC alçaltma / yorumlayıcı tuzağı veya AOT LLVM kod üretimi | Aşamalar 5–7 (Arka Uç) | `verum_vbc`, `verum_codegen` | `verum run --interp` vs `verum build --timings` |
 
 ## Üst düzey yapı {#high-level-shape}
 

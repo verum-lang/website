@@ -4,7 +4,7 @@ title: Capability-Typen
 description: "Typsichere Capability-Abschwächung mit `T with [Read, Write, ...]`."
 locale: "de"
 canonicalId: "language/capability-types"
-canonicalSha256: "d483fb716adbfc75"
+canonicalSha256: "2ef6a6d838dcb945"
 slug: "/de/docs/language/capability-types"
 ---
 
@@ -16,6 +16,14 @@ Verum bietet zwei komplementäre Mechanismen zur Abhängigkeitsinjektion:
 - **Capabilities** (`Database with [Read]`) — *was* eine Funktion mit einer bereits vorhandenen Ressource tun darf.
 
 Capability-Typen schränken die effektive API eines Typs bereits auf Typebene ein, noch vor jeder Aufrufstelle. Ein `Database with [Read]` **kann** `.write(...)` nicht aufrufen — nicht wegen einer Laufzeitprüfung, sondern weil die Methodenauflösung das Symbol gar nicht erst findet.
+
+## Drei Capability-Ebenen im Vergleich {#three-capability-layers-compared}
+
+| Mechanismus | Syntax / Modul | Durchsetzung | Was er steuert |
+|---|---|---|---|
+| **Kontextsystem (DI)** | `using [Database, Logger]` + `provide` | Kompilierzeit-Verdrahtung + Task-lokaler Lookup | *Welche* Dienstabhängigkeiten eine Funktion erreichen kann |
+| **Capability-Typen** | `Database with [Read]` | Methodenauflösung zur Kompilierzeit (0 ns) | *Welche Operationen* auf einem bereits im Gültigkeitsbereich liegenden Handle sichtbar sind (nur Abschwächung) |
+| **CBGR `epoch_caps` & `PermissionRouter`** | `ThinRef`-Capability-Bits / `core.security.permission` | Laufzeitprüfung an Speicher-/OS-Grenzen | Lese-/Schreib-/Delegationsrechte auf Zeigern und Host-OS-Ressourcenrichtlinien |
 
 ## Syntax {#syntax}
 

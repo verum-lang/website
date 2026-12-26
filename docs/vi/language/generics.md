@@ -4,13 +4,24 @@ title: "Kiểu tổng quát (Generics)"
 description: "Tham số kiểu, ràng buộc, HKT, kiểu tồn tại, chú thích loại (kind), đa hình ngữ cảnh, đa hình vũ trụ."
 locale: "vi"
 canonicalId: "language/generics"
-canonicalSha256: "7281d6767fd877ba"
+canonicalSha256: "2e9f4828891724e1"
 slug: "/vi/docs/language/generics"
 ---
 
 # Kiểu tổng quát (Generics) {#generics}
 
 Kiểu tổng quát trong Verum tham số hóa các thành phần theo **kiểu**, **giá trị tại thời điểm biên dịch**, **loại (kind)**, **ngữ cảnh**, và (hiếm khi) **cấp độ vũ trụ**. Trang này đi qua từng dạng thức đó.
+
+## Tổng quan các loại tham số {#parameter-kinds-at-a-glance}
+
+| Loại tham số | Cú pháp | Thời điểm phân giải | Chi phí lúc chạy |
+|---|---|---|---|
+| **Kiểu** | `<T: Ord>` | Đơn hình hóa lúc biên dịch | 0 ns |
+| **Giá trị meta / hằng** | `<N: meta USize>` | Hằng số lúc biên dịch | 0 ns |
+| **Bậc cao hơn (HKT)** | `<F<_>: Functor>` | Hàm tạo kiểu lúc biên dịch | 0 ns |
+| **Đa hình ngữ cảnh** | `<using C>` | Tập DI được kế thừa / truyền lan | 0–30 ns |
+| **Hàm đa hình bậc 2** | `fn<R>(Reducer<B, R>) -> Reducer<A, R>` | Lượng từ hóa bên trong kiểu hàm | Điều phối tại điểm gọi |
+| **Cấp độ vũ trụ** | `<universe u>` | Phân tầng lúc biên dịch (chứng minh) | 0 ns (được xóa bỏ) |
 
 ## Tham số kiểu {#type-parameters}
 

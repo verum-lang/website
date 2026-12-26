@@ -4,7 +4,7 @@ title: 能力类型
 description: "使用 `T with [Read, Write, ...]` 实现类型安全的能力衰减。"
 locale: "zh"
 canonicalId: "language/capability-types"
-canonicalSha256: "d483fb716adbfc75"
+canonicalSha256: "2ef6a6d838dcb945"
 slug: "/zh/docs/language/capability-types"
 ---
 
@@ -16,6 +16,14 @@ Verum 提供了两种互补的依赖注入与权限控制机制：
 - **能力（Capabilities）**（`Database with [Read]`）—— 允许函数对已持有的资源执行*什么*操作。
 
 能力类型在任何调用点之前，就在类型层面上收窄了某个类型的有效 API。一个 `Database with [Read]` **无法**调用 `.write(...)`——并非依赖运行时检查，而是因为方法解析根本不会查找该符号。
+
+## 三层能力机制对比 {#three-capability-layers-compared}
+
+| 机制 | 语法 / 模块 | 何时强制执行 | 控制范围 |
+|---|---|---|---|
+| **上下文系统（DI）** | `using [Database, Logger]` + `provide` | 编译期连线 + 任务局部查找 | 函数可以触及*哪些*服务依赖 |
+| **能力类型** | `Database with [Read]` | 编译期方法解析（0 ns） | 作用域内已有句柄上*哪些操作*可见（仅做权限衰减） |
+| **CBGR `epoch_caps` 与 `PermissionRouter`** | `ThinRef` 能力位 / `core.security.permission` | 运行时内存/操作系统边界检查 | 指针读写/委托权限与宿主操作系统资源策略 |
 
 ## 语法 {#syntax}
 

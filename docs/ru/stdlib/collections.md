@@ -6,7 +6,7 @@ status: partial
 status_detail: "Наборы тестов соответствия в интерпретаторе покрывают List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList и ByteTrie; BTree, TtlCache и AliasSampler имеют статус regression-only, а Reservoir/Toposort/UnionFind остаются в статусе unverified в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9ec975cd8064a444"
+canonicalSha256: "4b9c4a540ba57e96"
 slug: "/ru/docs/stdlib/collections"
 ---
 
@@ -29,6 +29,19 @@ fn main() {
     assert_eq(heap.pop(), Maybe.Some(9));
 }
 ```
+
+### Выбор контейнера {#choosing-a-container}
+
+| Контейнер | Порядок | Поиск | Вставка / Добавление | Когда лучше применять |
+|---|---|---|---|---|
+| `List<T>` | По вставке / индексу | `O(1)` по индексу | `O(1)` амортиз. в конец | Динамическая последовательность по умолчанию (`core.prelude`) |
+| `Deque<T>` | По вставке / кольцевой буфер | `O(1)` по индексу | `O(1)` с обоих концов | Очереди FIFO, скользящие окна, рабочие списки |
+| `Map<K, V>` | Неупорядочен (хеш) | `O(1)` в среднем | `O(1)` в среднем | Быстрый поиск ключ-значение (`core.prelude`) |
+| `BTreeMap<K, V>` | Отсортирован по `K: Ord` | `O(log n)` | `O(log n)` | Диапазонные запросы, детерминированный обход в порядке сортировки |
+| `Set<T>` | Неупорядочен (хеш) | `O(1)` в среднем | `O(1)` в среднем | Дедупликация и проверка принадлежности (`core.prelude`) |
+| `BTreeSet<T>` | Отсортирован по `T: Ord` | `O(log n)` | `O(log n)` | Упорядоченные уникальные множества и запросы минимума/максимума |
+| `BinaryHeap<T>` | Max-куча (`Reverse<T>` для min) | `O(1)` просмотр вершины | `O(log n)` | Очереди с приоритетом, планировщики, алгоритм Дейкстры |
+| `LruCache<K, V>` | По давности использования | `O(1)` | `O(1)` с вытеснением | Ограниченные кэши фиксированной ёмкости |
 
 ### Шпаргалка по импорту — корневые реэкспорты и импорт из подмодулей {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

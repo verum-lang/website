@@ -4,7 +4,7 @@ title: Конвеєр компіляції
 description: Наскрізні фази компілятора Verum з архітектурою VBC-first — парсинг безпосередньо в AST, реєстрація метаданих, верифікація, семантичний аналіз, зниження до VBC, мономорфізація, виконання та компонування.
 locale: "uk"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "36abc5de3571f32d"
+canonicalSha256: "815f35106f611177"
 slug: "/uk/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,18 @@ slug: "/uk/docs/architecture/compilation-pipeline"
 знижується до байткоду VBC, після чого VBC або інтерпретується (Рівень 0),
 або компілюється в машинний код через LLVM (Рівень 1). Оркестрація
 міститься у `verum_compiler::pipeline::CompilationPipeline`.
+
+## Відлагодження за фазами {#debugging-by-phase}
+
+| Симптом збою | Фаза конвеєра | Відповідальний крейт | Діагностична команда / прапорець |
+|---|---|---|---|
+| Синтаксична помилка / неочікуваний токен / зарезервоване слово (`E071`) | Фаза 1 (Лексинг і парсинг) | `verum_lexer`, `verum_fast_parser` | `verum check --parse-only` |
+| Невідомий `@macro`, метаобчислення або тегований літерал | Фази 2–3 (Мета) | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| Порушення уточнення / `requires` / `ensures` (`E500`) | Фаза 3a (Верифікація) | `verum_verification`, `verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| Невідповідність типів (`E400`), протоколу (`E405`) або запозичення (`E312`) | Фаза 4 (Семантика) | `verum_types`, `verum_cbgr` | `verum check` / `verum explain E####` |
+| Помилка втечі `&checked T` (`E310`) або неочікувана перевірка CBGR | Фаза 4 (Аналіз втечі CBGR) | `verum_cbgr` | `verum analyze --escape` |
+| Невизначений контекст (`E605`) або відхилення `Send`/`Sync` | Фази 4b–4c | `verum_types` | `verum check` |
+| Зниження до VBC / пастка інтерпретатора або AOT-кодогенерація LLVM | Фази 5–7 (Бекенд) | `verum_vbc`, `verum_codegen` | `verum run --interp` проти `verum build --timings` |
 
 ## Загальна структура {#high-level-shape}
 

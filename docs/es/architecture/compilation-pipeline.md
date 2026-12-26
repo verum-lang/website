@@ -4,7 +4,7 @@ title: Canalización de compilación
 description: "Fases de extremo a extremo del compilador VBC-first de Verum: análisis sintáctico directo a AST, registro de meta, verificación, análisis semántico, reducción a VBC, monomorfización, ejecución y enlazado."
 locale: "es"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "36abc5de3571f32d"
+canonicalSha256: "815f35106f611177"
 slug: "/es/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,18 @@ El compilador tiene una **arquitectura VBC-first**: todo programa se reduce
 a bytecode VBC (Verum Bytecode), y el VBC se interpreta (Nivel 0) o se compila
 a código nativo mediante LLVM (Nivel 1). La orquestación reside en
 `verum_compiler::pipeline::CompilationPipeline`.
+
+## Depuración por fase {#debugging-by-phase}
+
+| Síntoma del fallo | Fase de la canalización | Crate propietario | Comando / bandera de diagnóstico |
+|---|---|---|---|
+| Sintaxis / token inesperado / palabra reservada (`E071`) | Fase 1 (Léxico y sintaxis) | `verum_lexer`, `verum_fast_parser` | `verum check --parse-only` |
+| `@macro` desconocida, evaluación meta o literal etiquetado | Fases 2–3 (Meta) | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| Fallo de refinamiento / `requires` / `ensures` (`E500`) | Fase 3a (Verificación) | `verum_verification`, `verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| Discordancia de tipos (`E400`), protocolo (`E405`) o préstamo (`E312`) | Fase 4 (Semántica) | `verum_types`, `verum_cbgr` | `verum check` / `verum explain E####` |
+| Error de escape de `&checked T` (`E310`) o comprobación CBGR inesperada | Fase 4 (Escape CBGR) | `verum_cbgr` | `verum analyze --escape` |
+| Contexto indefinido (`E605`) o rechazo de `Send`/`Sync` | Fases 4b–4c | `verum_types` | `verum check` |
+| Reducción a VBC / trampa del intérprete o generación LLVM AOT | Fases 5–7 (Backend) | `verum_vbc`, `verum_codegen` | `verum run --interp` frente a `verum build --timings` |
 
 ## Estructura de alto nivel {#high-level-shape}
 

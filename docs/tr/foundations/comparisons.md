@@ -4,7 +4,7 @@ title: Karşılaştırmalar
 description: "Verum'un Rust, OCaml, Swift, Idris, Dafny ve F* karşısındaki konumu."
 locale: "tr"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "7b94c885ccd33bf0"
+canonicalSha256: "a9bf16962eae2af8"
 slug: "/tr/docs/foundations/comparisons"
 ---
 
@@ -14,6 +14,16 @@ Verum'un fikirlerini ödünç aldığı ve kullanıcılarını çekme olasılı�
 en yüksek olan dillere göre konumlandırılması. Konumlar dürüsttür: bir
 görev için rakip bir dil doğru tercih olduğunda, bu sayfa bunu açıkça
 söyler.
+
+## Hızlı seçici: hangi iş yükü için hangi dil {#which-language-for-which-workload}
+
+| İş yükü | En güçlü uyum | Neden |
+|---|---|---|
+| Yaşam süresi açıklamaları olmadan doğrulanmış sistem servisleri, API'ler, ayrıştırıcılar, DB/kripto motorları | **Verum** | Yerel LLVM AOT + CBGR güvenliği + birinci sınıf iyileştirmeler, bağlamlar ve kademeli SMT doğrulaması |
+| Bugün olgun ödünç alma denetleyicisi ekosistemi gerektiren sert gerçek zamanlı / çekirdek kodu | **Rust** | Olgun `crates.io` ekosistemi ve sahada sınanmış borrow-checker araç zinciri |
+| Apple platformu uygulamaları ve arayüz çerçeveleri | **Swift** | Yerel Cocoa/SwiftUI tümleşimi ve Apple SDK araçları |
+| Öncelikli olarak makine denetimli saf matematik ve etkileşimli teorem kanıtlama | **Lean 4 / Idris 2 / F\*** | Özel kanıt yardımcısı ekosistemleri ve taktik kütüphaneleri |
+| Yerel sistem G/Ç'si olmadan öğretim veya tek başına algoritma doğrulama | **Dafny** | Yönetilen çalışma zamanlarını hedefleyen hafif, doğrulama odaklı dil |
 
 ## Özet tablosu {#tl-dr-table}
 

@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — 선언형 CLI 프레임워크"
 description: "Verum 방식으로 커맨드라인 도구를 구축합니다: 타입이 지정된 인자 프로토콜(FromArg / ValueEnum), 플루언트 AppBuilder, 콤비네이터 기반 파서, 구조화된 진단, sysexits 규격 종료 코드, 셸 자동 완성, 매뉴얼 페이지, JSON 스키마, 설정 해석, 오염 추적(taint tracking), REPL 호스트 및 SAT/구조적 문법 검증을 제공합니다."
 status: regression-only
-status_detail: "인터프리터 단위 테스트는 core.cli.error의 ExitCode, ParseErrorKind, ParseDiagnostic을 다룹니다. builder, parser, help, verification, completion, manpage, config, REPL 및 보조 하위 모듈은 unverified 스위트를 보유하거나 종단 간 커버리지가 부족하며, @command 파생 매크로 패스는 아직 컴파일러 파이프라인에 연결되지 않았습니다."
+status_detail: "인터프리터 단위 테스트는 core.cli.error의 ExitCode, ParseErrorKind, ParseDiagnostic을 다룹니다. builder, parser, help, verification, completion, manpage, config, REPL 및 보조 하위 모듈은 unverified 스위트를 보유하거나 종단 간 커버리지가 부족하며, 레코드 타입의 @command 파생은 __cli_spec_for_<TypeName>을 생성하는 반면 합 타입 하위 명령은 아직 구현되지 않았습니다."
 slug: "/ko/docs/stdlib/cli"
 locale: "ko"
 canonicalId: "stdlib/cli"
-canonicalSha256: "321e2db4fd9836e2"
+canonicalSha256: "7623520588688341"
 ---
 
 # `core.cli` — 선언형 CLI 프레임워크 {#core-cli-declarative-cli-framework}
@@ -24,6 +24,15 @@ CLI를 값 타입의 `CommandSpec` 트리 — 인자, 플래그, 하위 명령, 
 다중 플래그 또는 하위 명령 기반 도구를 구축할 때는 `core.cli`를 선택하십시오. 위치 인자
 `args()`만 검사하거나 외부 프로세스만 실행하는 경량 단일 파일 자동화 스크립트의 경우에는
 [`core.shell.script`](./shell.md#script)를 권장합니다.
+
+### API 스타일 선택하기 {#choosing-an-api-style}
+
+| 접근 방식 | 모듈 / 기능 | 적합한 용도 |
+|---|---|---|
+| **플루언트 `AppBuilder` + `HandlerContext`** | `core.cli.builder` + `core.cli.runtime` | 전체 도움말, 자동 완성, 매뉴얼 페이지, JSON 스키마를 갖춘 프로덕션 다중 하위 명령 CLI |
+| **레코드 타입의 `@command` 파생** | `core.cli.derive` (`__cli_spec_for_<Type>`) | 타입이 지정된 플래그/인자 레코드에서 `CommandSpec` 직접 생성 |
+| **콤비네이터 파서** | `core.cli.parser` | 사용자 정의 인자 문법 또는 `App` 디스패치 없이 플래그 파싱 임베딩 |
+| **경량 셸 스크립트** | [`core.shell.script`](./shell.md#script) | `args()`를 읽고 도구를 호출하는 단일 파일 DevOps/자동화 스크립트 |
 
 ## 빠른 시작 {#quick-start}
 

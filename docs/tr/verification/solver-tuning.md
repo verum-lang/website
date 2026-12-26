@@ -4,7 +4,7 @@ title: Çözücü Ayarlaması
 description: "Verum'un biçimsel doğrulama motorunu ayarlamak için eksiksiz başvuru kılavuzu — çözücüden bağımsız bütçeler, stratejiler, profiller, modül bazlı geçersiz kılmalar, alt sistem parametreleri ve iş akışı tarifleri."
 locale: "tr"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "44e5bd22e6b31f08"
+canonicalSha256: "bd423fd067080e9d"
 slug: "/tr/docs/verification/solver-tuning"
 ---
 
@@ -26,6 +26,17 @@ gerekiyorsa, yer imlerine eklemeniz gereken sayfa budur.
 Altta yatan çözücü uygulamaları derleyicinin iç detaylarıdır; genel
 manifestler ve CLI bayrakları, üreticiye özgü arka uç tabloları yerine
 strateji düzeyinde ve alt sistem düzeyinde denetimler sunar.
+
+## Hızlı tarifler — belirtiden düğmeye {#symptom-to-knob}
+
+| Belirti | Ayarlanacak ilk düğme | Nerede |
+|---|---|---|
+| Tek bir zor işlev zaman aşımına uğruyor | `@verify(thorough)` (2× zaman aşımı + portföy yarışı) | İşlev özniteliği |
+| Üretilen çözücü sorgularını veya madde başı süreleri inceleme | `verum verify --dump-smt <DIR>` / `--profile-obligation` | CLI bayrağı |
+| CI derlemesi doğrulamada çok uzun sürüyor | `--timeout <SECS>` veya `[verify] total_budget` | CLI / `verum.toml` |
+| Niceleyici döngüleri / `forall` `Unknown` döndürüyor | Niceleyici eleme / MBQI / E-matching sınırlarını ayarlayın | `[verify.quantifiers]` |
+| Çapraz denetim gerektiren denetim düzeyinde kanıt | `@verify(certified)` veya `verum verify --mode certified` | Öznitelik / CLI |
+| Prototipleme sırasında hızlı yineleme | `@verify(runtime)` veya `verum verify --mode runtime` | Öznitelik / CLI |
 
 ---
 

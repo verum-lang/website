@@ -7,7 +7,7 @@ status_detail: "Interpreter-Konformitätstests decken core-tests/shell/escape (c
 slug: "/de/docs/stdlib/shell"
 locale: "de"
 canonicalId: "stdlib/shell"
-canonicalSha256: "32e710665b6f65be"
+canonicalSha256: "a56129f3ae0c042a"
 ---
 
 # `core.shell` — Typisiertes Shell-Scripting {#core-shell-typed-shell-scripting}
@@ -28,6 +28,17 @@ DevOps-Skripte, die Prozesse und Dateien orchestrieren. Wählen Sie
 [`core.cli`](./cli.md) beim Entwurf komplexer Flag-/Unterbefehl-Schnittstellen
 und [`core.script`](./script.md), wenn Sie einen Laufzeit-Skriptinterpreter in
 eine Verum-Host-Anwendung einbetten.
+
+### Auswahl einer Shell-Schnittstelle {#choosing-a-shell-interface}
+
+| Schnittstelle | Beispiel | Am besten geeignet für |
+|---|---|---|
+| **`sh#"..."` getaggtes Literal** | `sh#"rg ${pat} src".run_check().await?` | Prägnante Befehle mit automatischer Shell-Injection-Maskierung |
+| **`run` / `run_check` / `sh_with_cancel`** | `core.shell.exec` | Direkte Prozessausführung mit explizitem Abbruch und Exit-Status-Prüfung |
+| **`Executor` + `ShellRetryPolicy`** | `Executor.new().with_retry(...).with_timeout(dur#"30s")` | Instabile Netzwerk-/CI-Schritte, die Retries, Backoff und Timeouts benötigen |
+| **`Pipeline` + Transducer** | `pipeline(...).pipe(...).run()` | Verzahnte mehrstufige Befehle und prozessinterne Zeilentransformationen |
+| **Typisierte DSLs (`git`, `docker`, `kubectl`)** | `core.shell.dsl.*` | Verfeinerte Eingaben (`GitUrl`, `DockerImage`, `KubeName`), die fehlerhafte Argumente früh ablehnen |
+| **Reine Built-ins** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Plattformübergreifende Datei-/Pfad-Schritte ohne Start externer Binärdateien |
 
 ## Schnellstart {#quick-start}
 

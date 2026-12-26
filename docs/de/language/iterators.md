@@ -3,7 +3,7 @@ title: Iteratoren
 description: "Das Protokoll Iterator, verzögerte Adapter, Terminatoren und die Referenzregeln, die bestimmen, wie viele Sterne ein Closure-Parameter benötigt."
 locale: "de"
 canonicalId: "language/iterators"
-canonicalSha256: "b8c269ccbaa29bb9"
+canonicalSha256: "7c1699156e0c91fe"
 slug: "/de/docs/language/iterators"
 ---
 
@@ -216,3 +216,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## Siehe auch {#see-also}
+
+- **[Comprehensions](/de/docs/language/comprehensions)** — `[expr for x in xs if cond]`, `map{...}`, `set{...}` und `gen{...}`.
+- **[Generatorfunktionen](/de/docs/language/functions#generator-functions)** — `fn*` und `async fn*` mit `yield`.
+- **[`core.collections`](/de/docs/stdlib/collections)** — `List`, `Deque`, `Map`, `Set` und Iterator-Methoden der Sammlungen.

@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (domain)。共通エラー／型／マイグレーションおよび一部の MySQL／PostgreSQL ワイヤ／認証モジュールは core-tests/database でインタープリタカバレッジを持ちます。ネイティブ SQLite エンジンおよびライブなマルチバックエンド経路は部分的または未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "ae6e6a9cd7b4534b"
+canonicalSha256: "00c138e458fea899"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -23,6 +23,15 @@ slug: "/ja/docs/stdlib/database"
 | `core.database.mysql` | 純粋 Verum MySQL 8 バイナリプロトコルドライバ（`libmysqlclient` 不要） | [`core.database.mysql`](./database-mysql) |
 
 このページでは、バックエンド横断の **Spindle** 抽象化（コネクションプール、ケイパビリティハンドル、リトライ、マイグレーション、ベンダー間のパリティ）と、組み込みの **loom**（`core.database.sqlite.native`）エンジン API の両方を解説します。
+
+## バックエンドの選択 {#choosing-a-backend}
+
+| バックエンド | マウントパス | デプロイモデル | エラー型 |
+|---|---|---|---|
+| **SQLite（「loom」）** | `core.database.sqlite` | インプロセス純粋 Verum 組み込みエンジン（C / `libsqlite3` 不要） | `SqliteApiDbError`（Spindle 境界で `DbError` へマップ） |
+| **PostgreSQL** | `core.database.postgres` | ネットワーク越しの PostgreSQL v3 ワイヤプロトコル（`PgAdapter` / `PgPool`、`libpq` 不要） | `DbError` |
+| **MySQL** | `core.database.mysql` | ネットワーク越しの MySQL 8 バイナリプロトコル（`libmysqlclient` 不要） | `DbError` |
+| **バックエンド非依存コード** | `core.database.common` | `Adapter` / `Connection` / `Pool<Mode>` プロトコルに対するジェネリック実装 | `DbError` |
 
 ## 組み込み SQLite エンジン（「loom」） {#embedded-sqlite-engine-loom}
 

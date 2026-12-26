@@ -4,7 +4,7 @@ title: Kompilierungspipeline
 description: "Durchgängige Phasen des VBC-first-Compilers von Verum — Direkt-zu-AST-Parsing, Meta-Registrierung, Verifikation, semantische Analyse, VBC-Lowering, Monomorphisierung, Ausführung und Linking."
 locale: "de"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "36abc5de3571f32d"
+canonicalSha256: "815f35106f611177"
 slug: "/de/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,18 @@ Der Compiler besitzt eine **VBC-first-Architektur**: Jedes Programm wird
 auf VBC-Bytecode abgesenkt, und VBC wird entweder interpretiert (Stufe 0)
 oder über LLVM zu nativem Code kompiliert (Stufe 1). Die Orchestrierung
 befindet sich in `verum_compiler::pipeline::CompilationPipeline`.
+
+## Fehlersuche nach Phase {#debugging-by-phase}
+
+| Fehlersymptom | Pipeline-Phase | Zuständiges Crate | Diagnosebefehl / Flag |
+|---|---|---|---|
+| Syntax / unerwartetes Token / reserviertes Wort (`E071`) | Phase 1 (Lex & Parse) | `verum_lexer`, `verum_fast_parser` | `verum check --parse-only` |
+| Unbekanntes `@macro`, Meta-Auswertung oder getaggtes Literal | Phasen 2–3 (Meta) | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| Verfeinerungs- / `requires`- / `ensures`-Fehlschlag (`E500`) | Phase 3a (Verifikation) | `verum_verification`, `verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| Typfehler (`E400`), Protokoll (`E405`) oder Borrow (`E312`) | Phase 4 (Semantik) | `verum_types`, `verum_cbgr` | `verum check` / `verum explain E####` |
+| `&checked T`-Escape-Fehler (`E310`) oder unerwartete CBGR-Prüfung | Phase 4 (CBGR-Escape) | `verum_cbgr` | `verum analyze --escape` |
+| Undefinierter Kontext (`E605`) oder `Send`/`Sync`-Zurückweisung | Phasen 4b–4c | `verum_types` | `verum check` |
+| VBC-Lowering / Interpreter-Trap oder AOT-LLVM-Codegen | Phasen 5–7 (Backend) | `verum_vbc`, `verum_codegen` | `verum run --interp` vs. `verum build --timings` |
 
 ## Grober Aufbau {#high-level-shape}
 

@@ -4,13 +4,25 @@ title: 編譯管線
 description: "Verum VBC 優先編譯器的端對端階段——直接轉為 AST 的剖析、中繼註冊、驗證、語意分析、VBC 降階、單態化、執行與連結。"
 locale: "zh-tw"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "36abc5de3571f32d"
+canonicalSha256: "815f35106f611177"
 slug: "/zh-tw/docs/architecture/compilation-pipeline"
 ---
 
 # 編譯管線 {#compilation-pipeline}
 
 編譯器採用 **VBC 優先架構**：每個程式都會降階為 VBC（Verum 位元組碼），再由直譯器執行（Tier 0）或透過 LLVM 編譯為原生機器碼（Tier 1）。整個管線的編排位於 `verum_compiler::pipeline::CompilationPipeline`。
+
+## 依階段除錯 {#debugging-by-phase}
+
+| 失敗症狀 | 管線階段 | 負責 Crate | 診斷指令／旗標 |
+|---|---|---|---|
+| 語法錯誤／未預期詞符／保留字（`E071`） | 階段 1（詞法分析與剖析） | `verum_lexer`、`verum_fast_parser` | `verum check --parse-only` |
+| 未知的 `@macro`、中繼求值或標籤字面值 | 階段 2–3（中繼處理） | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| 精化／`requires`／`ensures` 驗證失敗（`E500`） | 階段 3a（驗證） | `verum_verification`、`verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| 型別不符（`E400`）、協定（`E405`）或借用（`E312`） | 階段 4（語意分析） | `verum_types`、`verum_cbgr` | `verum check` / `verum explain E####` |
+| `&checked T` 逃逸錯誤（`E310`）或非預期的 CBGR 檢查 | 階段 4（CBGR 逃逸分析） | `verum_cbgr` | `verum analyze --escape` |
+| 未定義上下文（`E605`）或 `Send`/`Sync` 拒絕 | 階段 4b–4c | `verum_types` | `verum check` |
+| VBC 降階／直譯器陷阱或 AOT LLVM 程式碼產生 | 階段 5–7（後端） | `verum_vbc`、`verum_codegen` | `verum run --interp` vs `verum build --timings` |
 
 ## 高階架構 {#high-level-shape}
 

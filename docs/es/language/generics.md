@@ -4,7 +4,7 @@ title: Genéricos
 description: "Parámetros de tipo, restricciones, HKT, existenciales, anotaciones de kind, polimorfismo de contextos y polimorfismo de universos."
 locale: "es"
 canonicalId: "language/generics"
-canonicalSha256: "7281d6767fd877ba"
+canonicalSha256: "2e9f4828891724e1"
 slug: "/es/docs/language/generics"
 ---
 
@@ -13,6 +13,17 @@ slug: "/es/docs/language/generics"
 Los genéricos en Verum parametrizan elementos mediante **tipos**, **valores en
 tiempo de compilación**, **kinds**, **contextos** y (en raras ocasiones)
 **niveles de universo**. Esta página recorre cada forma.
+
+## Clases de parámetros de un vistazo {#parameter-kinds-at-a-glance}
+
+| Clase de parámetro | Sintaxis | Resolución | Costo en tiempo de ejecución |
+|---|---|---|---|
+| **Tipo** | `<T: Ord>` | Monomorfizado en tiempo de compilación | 0 ns |
+| **Valor meta / constante** | `<N: meta USize>` | Constante en tiempo de compilación | 0 ns |
+| **Orden superior (HKT)** | `<F<_>: Functor>` | Constructor de tipos en tiempo de compilación | 0 ns |
+| **Polimorfismo de contextos** | `<using C>` | Conjunto DI heredado / propagado | 0–30 ns |
+| **Función polimórfica de rango 2** | `fn<R>(Reducer<B, R>) -> Reducer<A, R>` | Cuantificado dentro del tipo de función | Despacho en el punto de llamada |
+| **Nivel de universo** | `<universe u>` | Estratificación en tiempo de compilación (pruebas) | 0 ns (borrado) |
 
 ## Parámetros de tipo {#type-parameters}
 

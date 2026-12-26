@@ -4,7 +4,7 @@ title: Test Etme
 description: "Verum belgeleri: Test Etme."
 locale: "tr"
 canonicalId: "tooling/testing"
-canonicalSha256: "52b4e628c3c691ad"
+canonicalSha256: "1717ae3029882166"
 slug: "/tr/docs/tooling/testing"
 ---
 
@@ -29,6 +29,16 @@ verum test --list             # çalıştırma, yalnızca keşfedilenleri yazdı
 verum test --format junit     # CI için JUnit XML çıktısı üret
 verum bench                   # tüm @bench ögelerini zaman bütçeli örnekleme ile çalıştır
 ```
+
+## Test veya doğrulama stili seçimi {#choosing-a-testing-style}
+
+| Mekanizma | Kapsam | Ne zaman kullanılır |
+|---|---|---|
+| `@test` | Somut örnek / gerileme testi | `tests/` altındaki belirli senaryolar, uç durumlar, tümleştirme akışları |
+| `@test_case(...)` | Parametreli tablo | Seçilmiş girdi/çıktı satırları üzerinde tek bir doğrulama gövdesi çalıştırma |
+| `@property` | Rastgeleleştirilmiş (varsayılan `256` durum + küçültme) | Geniş girdi alanları üzerinde cebirsel yasalar, gidiş-dönüş (round-trip) ve değişmezler |
+| `@bench` | Zaman bütçeli istatistiksel örnekleme | `verum bench` ile başarım takibi ve temel çizgi karşılaştırmaları |
+| `verum verify` | Kapsamlı SMT kanıtı | *Tüm* girdiler üzerinde matematiksel güvenceler (`requires`, `ensures`, iyileştirmeler) |
 
 ## Keşif {#discovery}
 

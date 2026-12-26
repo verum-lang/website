@@ -4,7 +4,7 @@ title: Types de capacités
 description: Atténuation de capacités sûre par les types avec `T with [Read, Write, ...]`.
 locale: "fr"
 canonicalId: "language/capability-types"
-canonicalSha256: "d483fb716adbfc75"
+canonicalSha256: "2ef6a6d838dcb945"
 slug: "/fr/docs/language/capability-types"
 ---
 
@@ -21,6 +21,14 @@ Les types de capacités restreignent l’API effective d’un type au niveau du 
 avant tout site d’appel. Un `Database with [Read]` **ne peut pas** appeler
 `.write(...)` — non pas à cause d’une vérification à l’exécution, mais parce que la résolution
 de méthodes refuse de trouver le symbole.
+
+## Les trois couches de capacités comparées {#three-capability-layers-compared}
+
+| Mécanisme | Syntaxe / Module | Appliqué quand | Ce qu’il contrôle |
+|---|---|---|---|
+| **Système de contextes (DI)** | `using [Database, Logger]` + `provide` | Câblage à la compilation + recherche locale à la tâche | *Quelles* dépendances de service une fonction peut atteindre |
+| **Types de capacités** | `Database with [Read]` | Résolution de méthodes à la compilation (0 ns) | *Quelles opérations* sont visibles sur un descripteur déjà dans la portée (atténuation uniquement) |
+| **CBGR `epoch_caps` et `PermissionRouter`** | Bits de capacité `ThinRef` / `core.security.permission` | Vérification à l’exécution aux frontières mémoire/OS | Droits de lecture/écriture/délégation de pointeur et politique de ressources de l’OS hôte |
 
 ## Syntaxe {#syntax}
 

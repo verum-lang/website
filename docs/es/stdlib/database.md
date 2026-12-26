@@ -5,7 +5,7 @@ status: partial
 status_detail: "Anillo 5 (dominio). Los módulos comunes de errores, tipos y migraciones, así como módulos seleccionados de protocolo de red y autenticación de MySQL y PostgreSQL, cuentan con cobertura en el intérprete en core-tests/database; el motor SQLite nativo y las rutas activas multimotor siguen siendo parciales o sin verificar."
 locale: "es"
 canonicalId: "stdlib/database"
-canonicalSha256: "ae6e6a9cd7b4534b"
+canonicalSha256: "00c138e458fea899"
 slug: "/es/docs/stdlib/database"
 ---
 
@@ -27,6 +27,15 @@ de datos en Verum puro bajo un mismo espacio de nombres:
 Esta página documenta tanto las abstracciones multimotor de **Spindle**
 (grupos de conexiones, manejadores de capacidades, reintentos, migraciones y paridad
 entre proveedores) como la API del motor embebido **loom** (`core.database.sqlite.native`).
+
+## Elegir un backend {#choosing-a-backend}
+
+| Backend | Ruta de importación | Modelo de despliegue | Tipo de error |
+|---|---|---|---|
+| **SQLite («loom»)** | `core.database.sqlite` | Motor embebido en proceso en Verum puro (cero C / `libsqlite3`) | `SqliteApiDbError` (se mapea a `DbError` en la frontera de Spindle) |
+| **PostgreSQL** | `core.database.postgres` | Protocolo de red PostgreSQL v3 (`PgAdapter` / `PgPool`, sin `libpq`) | `DbError` |
+| **MySQL** | `core.database.mysql` | Protocolo binario MySQL 8 por red (sin `libmysqlclient`) | `DbError` |
+| **Código independiente del backend** | `core.database.common` | Genérico sobre los protocolos `Adapter` / `Connection` / `Pool<Mode>` | `DbError` |
 
 ## Motor SQLite embebido («loom») {#embedded-sqlite-engine-loom}
 

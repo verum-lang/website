@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — bildirimsel CLI çerçevesi"
 description: "Verum tarzında komut satırı araçları oluşturun: tipli argüman protokolleri (FromArg / ValueEnum), akıcı AppBuilder, birleştirici ayrıştırıcı, yapılandırılmış tanılar, sysexits uyumlu çıkış kodları, kabuk tamamlamaları, man sayfaları, JSON şeması, yapılandırma çözümleme, leke izleme, REPL sunucusu ve SAT/yapısal dilbilgisi doğrulaması."
 status: regression-only
-status_detail: "Yorumlayıcı birim testleri core.cli.error içindeki ExitCode, ParseErrorKind ve ParseDiagnostic öğelerini kapsar. Oluşturucu, ayrıştırıcı, yardım, doğrulama, tamamlama, man sayfası, yapılandırma, REPL ve yardımcı alt modüller doğrulanmamış (unverified) paketler taşır veya uçtan uca kapsamdan yoksundur; @command türetme makrosu geçişi henüz derleyici hattına bağlanmamıştır."
+status_detail: "Yorumlayıcı birim testleri core.cli.error içindeki ExitCode, ParseErrorKind ve ParseDiagnostic öğelerini kapsar. Oluşturucu, ayrıştırıcı, yardım, doğrulama, tamamlama, man sayfası, yapılandırma, REPL ve yardımcı alt modüller doğrulanmamış (unverified) paketler taşır veya uçtan uca kapsamdan yoksundur; kayıt türü @command türetmeleri __cli_spec_for_<TypeName> üretirken toplam tür alt komutları henüz uygulanmamıştır."
 slug: "/tr/docs/stdlib/cli"
 locale: "tr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "321e2db4fd9836e2"
+canonicalSha256: "7623520588688341"
 ---
 
 # `core.cli` — bildirimsel CLI çerçevesi {#core-cli-declarative-cli-framework}
@@ -26,6 +26,15 @@ doğrulamasından yararlanan çok bayraklı veya alt komut güdümlü araçlar
 oluştururken `core.cli` seçin. Yalnızca konumsal `args()` inceleyen veya harici
 süreçler çalıştıran hafif tek dosyalı otomasyon betikleri için
 [`core.shell.script`](./shell.md#script) tercih edin.
+
+### API stili seçimi {#choosing-an-api-style}
+
+| Yaklaşım | Modül / Özellik | En iyi kullanım alanı |
+|---|---|---|
+| **Akıcı `AppBuilder` + `HandlerContext`** | `core.cli.builder` + `core.cli.runtime` | Tam yardım, tamamlamalar, man sayfaları ve JSON şeması içeren üretim çoklu alt komutlu CLI'lar |
+| **Kayıt türlerinde `@command` türetmesi** | `core.cli.derive` (`__cli_spec_for_<Type>`) | Doğrudan tipli bir bayrak/argüman kaydından `CommandSpec` üretmek |
+| **Birleştirici ayrıştırıcı** | `core.cli.parser` | Özel argüman dilbilgileri veya `App` dağıtımı olmadan bayrak ayrıştırmayı gömmek |
+| **Hafif kabuk betiği** | [`core.shell.script`](./shell.md#script) | `args()` okuyan ve araçları çağıran tek dosyalı DevOps/otomasyon betikleri |
 
 ## Hızlı başlangıç {#quick-start}
 

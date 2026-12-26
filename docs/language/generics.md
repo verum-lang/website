@@ -10,6 +10,17 @@ Generics in Verum parameterise items by **types**, **compile-time values**,
 **kinds**, **contexts**, and (rarely) **universe levels**. This page
 walks through every form.
 
+## Parameter kinds at a glance {#parameter-kinds-at-a-glance}
+
+| Parameter kind | Syntax | Resolved | Runtime cost |
+|---|---|---|---|
+| **Type** | `<T: Ord>` | Monomorphised at compile time | 0 ns |
+| **Meta / const value** | `<N: meta USize>` | Compile-time constant | 0 ns |
+| **Higher-kinded (HKT)** | `<F<_>: Functor>` | Compile-time type constructor | 0 ns |
+| **Context polymorphism** | `<using C>` | Inherited / propagated DI set | 0–30 ns |
+| **Rank-2 polymorphic fn** | `fn<R>(Reducer<B, R>) -> Reducer<A, R>` | Quantified inside function type | Call-site dispatch |
+| **Universe level** | `<universe u>` | Compile-time stratification (proofs) | 0 ns (erased) |
+
 ## Type parameters
 
 ```verum

@@ -4,7 +4,7 @@ title: Referensi
 description: "Dokumentasi Verum: Referensi."
 locale: "id"
 canonicalId: "language/references"
-canonicalSha256: "d57b8298e1cfa7d0"
+canonicalSha256: "6ad37895b7478252"
 slug: "/id/docs/language/references"
 ---
 
@@ -23,6 +23,18 @@ atau memindahkan kepemilikan nilai yang direferensikan.
 Hal ini terlepas dari [mode eksekusi](/id/docs/architecture/runtime-tiers) interpreter/asli.
 Tata letak di bawah ini menjelaskan struktur runtime CBGR (referensi generasional berbasis kapabilitas), bukan ABI
 fungsi asing yang stabil untuk setiap referensi yang diturunkan.
+
+## Kepemilikan dan peminjaman sekilas {#ownership-and-borrowing-at-a-glance}
+
+| Bentuk | Kepemilikan | Pemeriksaan keamanan | Penggunaan umum |
+|---|---|---|---|
+| `T` | Nilai dimiliki (salin-berdasar-nilai / pindah untuk `affine`) | Waktu kompilasi | Pengiriman data bawaan dan nilai lokal |
+| `&T` / `&mut T` | Referensi terkelola yang dipinjam | Pemeriksaan header CBGR (~1.2–1.7 ns; anggaran `< 15 ns`) | Peminjaman bawaan di mana saja |
+| `&checked T` / `&checked mut T` | Referensi statis yang dipinjam | Bukti pelolosan kompilator (0 ns) | Loop panas yang terbukti lokal |
+| `&unsafe T` / `&unsafe mut T` | Referensi tak diperiksa yang dipinjam | Bukti keamanan pemrogram (0 ns) | Internal unsafe teraudit & kernel |
+| `Heap<T>` | Alokasi heap unik | Header CBGR + drop deterministik | Tipe rekursif, alamat tersemat yang stabil |
+| `Shared<T>` | Pemilik heap terhitung-referensi atomik | Refcount atomik + CBGR | State tak-mutabel / bermutasi-internal bersama lintas tugas |
+| `*const T` / `*mut T` | Pointer C-ABI mentah | `unsafe` wajib untuk dereferensi | Batas FFI (`extern "C"`) dan MMIO |
 
 ## Tingkat 0 — `&T` (terkelola) {#tier-0-t-managed}
 

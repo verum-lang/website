@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — kerangka kerja CLI deklaratif"
 description: "Bangun alat baris perintah ala Verum: protokol argumen bertipe (FromArg / ValueEnum), AppBuilder yang fasih, pengurai kombinator, diagnostik terstruktur, kode keluar selaras sysexits, pelengkapan shell, halaman manual, skema JSON, resolusi konfigurasi, pelacakan taint, host REPL, dan verifikasi tata bahasa SAT/struktural."
 status: regression-only
-status_detail: "Pengujian unit interpreter mencakup ExitCode, ParseErrorKind, dan ParseDiagnostic di core.cli.error. Submodul builder, parser, help, verifikasi, completion, manpage, config, REPL, dan submodul bantu memiliki rangkaian yang belum terverifikasi atau belum memiliki cakupan ujung-ke-ujung, dan pass makro derivasi @command belum terhubung ke alur kompilator."
+status_detail: "Pengujian unit interpreter mencakup ExitCode, ParseErrorKind, dan ParseDiagnostic di core.cli.error. Submodul builder, parser, help, verifikasi, completion, manpage, config, REPL, dan submodul bantu memiliki rangkaian yang belum terverifikasi atau belum memiliki cakupan ujung-ke-ujung; derivasi @command pada tipe rekaman menghasilkan __cli_spec_for_<TypeName>, sementara subperintah tipe jumlah (sum-type) belum diimplementasikan."
 slug: "/id/docs/stdlib/cli"
 locale: "id"
 canonicalId: "stdlib/cli"
-canonicalSha256: "321e2db4fd9836e2"
+canonicalSha256: "7623520588688341"
 ---
 
 # `core.cli` — kerangka kerja CLI deklaratif {#core-cli-declarative-cli-framework}
@@ -27,6 +27,15 @@ bantuan/pelengkapan/halaman manual otomatis, dan verifikasi tata bahasa. Untuk
 skrip otomasi berkas-tunggal yang ringan yang hanya memeriksa `args()`
 posisional atau menjalankan proses eksternal, utamakan
 [`core.shell.script`](/id/docs/stdlib/shell#script).
+
+### Memilih gaya API {#choosing-an-api-style}
+
+| Pendekatan | Modul / Fitur | Paling cocok untuk |
+|---|---|---|
+| **`AppBuilder` fasih + `HandlerContext`** | `core.cli.builder` + `core.cli.runtime` | CLI multi-subperintah produksi dengan bantuan lengkap, pelengkapan, halaman man, dan skema JSON |
+| **Derivasi `@command` pada tipe rekaman** | `core.cli.derive` (`__cli_spec_for_<Type>`) | Menghasilkan `CommandSpec` langsung dari rekaman flag/arg bertipe |
+| **Pengurai kombinator** | `core.cli.parser` | Tata bahasa argumen kustom atau penyematan penguraian flag tanpa pengiriman `App` |
+| **Skrip shell ringan** | [`core.shell.script`](./shell.md#script) | Skrip DevOps/otomasi berkas-tunggal yang membaca `args()` dan memanggil alat |
 
 ## Mulai cepat {#quick-start}
 

@@ -4,13 +4,23 @@ title: 語言比較
 description: "Verum 與 Rust、OCaml、Swift、Idris、Dafny 及 F* 的定位比較。"
 locale: "zh-tw"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "7b94c885ccd33bf0"
+canonicalSha256: "a9bf16962eae2af8"
 slug: "/zh-tw/docs/foundations/comparisons"
 ---
 
 # Verum 與其他語言的比較 {#how-verum-compares}
 
 這份文件說明 Verum 相對於其借鏡理念的語言，以及最有可能被 Verum 吸引的開發者族群之間的定位。我們的立場保持誠實：當某項任務更適合使用其他競爭語言時，本頁會直接指出。
+
+## 快速選型：不同工作負載適合哪種語言 {#which-language-for-which-workload}
+
+| 工作負載 | 最適合的選擇 | 原因 |
+|---|---|---|
+| 需經驗證的系統服務、API、剖析器、資料庫／加密引擎（且無需生命週期標註） | **Verum** | 原生 LLVM AOT + CBGR 記憶體安全 + 一等精化型別、上下文與漸進式 SMT 驗證 |
+| 目前就需要成熟借用檢查生態系的硬即時／核心程式碼 | **Rust** | 成熟的 `crates.io` 生態系與經過實戰驗證的借用檢查器工具鏈 |
+| Apple 平台應用程式與 UI 框架 | **Swift** | 原生 Cocoa/SwiftUI 整合與 Apple SDK 工具鏈 |
+| 以機器檢查純數學與互動式定理證明為首要目標 | **Lean 4 / Idris 2 / F\*** | 專用的證明輔助工具生態系與策略（tactic）程式庫 |
+| 無需原生系統 I/O 的教學或獨立演算法驗證 | **Dafny** | 針對託管執行期設計的輕量級驗證優先語言 |
 
 ## 速覽比較表 {#tl-dr-table}
 

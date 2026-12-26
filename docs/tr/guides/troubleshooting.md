@@ -4,7 +4,7 @@ title: Sorun giderme
 description: "Yaygın hatalar ve çözüm yolları."
 locale: "tr"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "6a166db2ae730ee5"
+canonicalSha256: "7aef87050477d609"
 slug: "/tr/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,17 @@ slug: "/tr/docs/guides/troubleshooting"
 Yaygın hatalar için kısa çözüm reçeteleri. Belirli bir tanılama kodu
 için `verum explain E####` komutunu çalıştırın (örneğin,
 `verum explain E310` veya `verum explain E0601`).
+
+## Hızlı ön inceleme — belirtiden komuta {#symptom-to-command}
+
+| Belirti | Çalıştırılacak ilk komut | Size ne söyler |
+|---|---|---|
+| Sözdizimi, `mount` veya tür hatası | `verum check` | Kod üretimi veya bağlama olmadan hızlı ön uç tanıları |
+| Tanıdık olmayan hata kodu (`E####` / `W####`) | `verum explain E####` | Kural açıklaması, en küçük yineleyici örnek ve çözüm örüntüsü |
+| İyileştirme / `requires` / `ensures` hatası | `verum verify` (veya `verum verify --dump-smt <DIR>`) | Somut çözücü karşı örneklerini yazdırır ve isteğe bağlı olarak `.smt2` sorgularını döker |
+| `&checked T` kaçış hatası (`E310`) veya beklenmeyen CBGR denetimi | `verum analyze --escape` | Bir referansın neden Katman 0'da kaldığını gösteren kaçış analizi raporu |
+| Derleyici çökmesi veya iç hata raporu | `verum diagnose show` | Yakalanan yerel çökme paketini ve iz sürme kırıntılarını inceler |
+| Araç zinciri, bağlayıcı veya hedef ortam sorunu | `verum doctor` | Araç zinciri sağlığını, hedefleri ve ortam yollarını denetler |
 
 ## Derleme hataları {#build-errors}
 

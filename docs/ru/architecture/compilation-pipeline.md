@@ -4,7 +4,7 @@ title: Конвейер компиляции
 description: Сквозные фазы VBC-ориентированного компилятора Verum — разбор напрямую в AST, метарегистрация, верификация, семантический анализ, понижение в VBC, мономорфизация, выполнение и компоновка.
 locale: "ru"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "36abc5de3571f32d"
+canonicalSha256: "815f35106f611177"
 slug: "/ru/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,18 @@ slug: "/ru/docs/architecture/compilation-pipeline"
 в байткод VBC (байткод Verum), после чего VBC либо интерпретируется (Уровень 0), либо компилируется
 в нативный код через LLVM (Уровень 1). Оркестрация реализована в
 `verum_compiler::pipeline::CompilationPipeline`.
+
+## Отладка по фазам {#debugging-by-phase}
+
+| Симптом сбоя | Фаза конвейера | Ответственный крейт | Команда / флаг диагностики |
+|---|---|---|---|
+| Синтаксическая ошибка / неожиданный токен / зарезервированное слово (`E071`) | Фаза 1 (Лексический анализ и разбор) | `verum_lexer`, `verum_fast_parser` | `verum check --parse-only` |
+| Неизвестный `@macro`, метавычисление или тегированный литерал | Фазы 2–3 (Мета) | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| Ошибка уточнения / `requires` / `ensures` (`E500`) | Фаза 3a (Верификация) | `verum_verification`, `verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| Несовпадение типов (`E400`), нарушение протокола (`E405`) или заимствования (`E312`) | Фаза 4 (Семантика) | `verum_types`, `verum_cbgr` | `verum check` / `verum explain E####` |
+| Ошибка ускользания `&checked T` (`E310`) или неожиданная проверка CBGR | Фаза 4 (Анализ ускользания CBGR) | `verum_cbgr` | `verum analyze --escape` |
+| Неопределённый контекст (`E605`) или отклонение `Send`/`Sync` | Фазы 4b–4c | `verum_types` | `verum check` |
+| Понижение в VBC / ловушка интерпретатора или AOT-кодогенерация LLVM | Фазы 5–7 (Бэкенд) | `verum_vbc`, `verum_codegen` | `verum run --interp` против `verum build --timings` |
 
 ## Общая схема {#high-level-shape}
 

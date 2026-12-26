@@ -4,13 +4,24 @@ title: 泛型
 description: "型別參數、約束邊界、高階型別 (HKT)、存在型別、kind 標註、上下文多型與宇宙多型。"
 locale: "zh-tw"
 canonicalId: "language/generics"
-canonicalSha256: "7281d6767fd877ba"
+canonicalSha256: "2e9f4828891724e1"
 slug: "/zh-tw/docs/language/generics"
 ---
 
 # 泛型 {#generics}
 
 Verum 中的泛型可以依照**型別**、**編譯期數值**、**kind**、**上下文**以及（極少見的）**宇宙層級（universe levels）**來對項目進行參數化。本頁將逐一介紹每一種形式。
+
+## 參數種類一覽 {#parameter-kinds-at-a-glance}
+
+| 參數種類 | 語法 | 解析時機 | 執行期成本 |
+|---|---|---|---|
+| **型別** | `<T: Ord>` | 編譯期單態化 | 0 ns |
+| **中繼／常數值** | `<N: meta USize>` | 編譯期常數 | 0 ns |
+| **高階型別（HKT）** | `<F<_>: Functor>` | 編譯期型別建構子 | 0 ns |
+| **上下文多型** | `<using C>` | 繼承／傳播的 DI 集合 | 0–30 ns |
+| **二階多型函式（Rank-2）** | `fn<R>(Reducer<B, R>) -> Reducer<A, R>` | 在函式型別內部進行量化 | 呼叫端分派 |
+| **宇宙層級** | `<universe u>` | 編譯期分層（用於證明） | 0 ns（已擦除） |
 
 ## 型別參數 {#type-parameters}
 

@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (domain)。通用错误/类型/迁移模块以及部分 MySQL/PostgreSQL 线协议与认证模块在 core-tests/database 中具备解释器测试覆盖；原生 SQLite 引擎及实时多后端路径仍处于部分覆盖或未验证状态。"
 locale: "zh"
 canonicalId: "stdlib/database"
-canonicalSha256: "ae6e6a9cd7b4534b"
+canonicalSha256: "00c138e458fea899"
 slug: "/zh/docs/stdlib/database"
 ---
 
@@ -23,6 +23,15 @@ slug: "/zh/docs/stdlib/database"
 | `core.database.mysql` | 纯 Verum MySQL 8 二进制协议驱动（不依赖 `libmysqlclient`） | [`core.database.mysql`](./database-mysql) |
 
 本页同时介绍跨后端的 **Spindle** 抽象（连接池、能力句柄、重试、迁移以及跨厂商对等能力）与嵌入式 **loom**（`core.database.sqlite.native`）引擎 API。
+
+## 选择后端 {#choosing-a-backend}
+
+| 后端 | 挂载路径 | 部署模型 | 错误类型 |
+|---|---|---|---|
+| **SQLite（"loom"）** | `core.database.sqlite` | 进程内纯 Verum 嵌入式引擎（零 C / `libsqlite3`） | `SqliteApiDbError`（在 Spindle 边界映射为 `DbError`） |
+| **PostgreSQL** | `core.database.postgres` | 网络化 PostgreSQL v3 线协议（`PgAdapter` / `PgPool`，零 `libpq`） | `DbError` |
+| **MySQL** | `core.database.mysql` | 网络化 MySQL 8 二进制协议（零 `libmysqlclient`） | `DbError` |
+| **后端无关代码** | `core.database.common` | 基于 `Adapter` / `Connection` / `Pool<Mode>` 协议的泛型代码 | `DbError` |
 
 ## 嵌入式 SQLite 引擎（"loom"） {#embedded-sqlite-engine-loom}
 

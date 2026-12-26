@@ -4,7 +4,7 @@ title: Porównania
 description: Jak Verum pozycjonuje się względem języków Rust, OCaml, Swift, Idris, Dafny i F*.
 locale: "pl"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "7b94c885ccd33bf0"
+canonicalSha256: "a9bf16962eae2af8"
 slug: "/pl/docs/foundations/comparisons"
 ---
 
@@ -14,6 +14,16 @@ Pozycjonowanie względem języków, z których Verum czerpie idee oraz
 których użytkowników najprawdopodobniej przyciągnie. Oceny są uczciwe:
 gdy konkurujący język jest właściwym wyborem do danego zadania, ta strona
 mówi o tym wprost.
+
+## Szybki wybór: który język do jakiego zastosowania {#which-language-for-which-workload}
+
+| Zastosowanie | Najlepsze dopasowanie | Dlaczego |
+|---|---|---|
+| Weryfikowane usługi systemowe, API, parsery, silniki baz danych/kryptografii bez adnotacji czasów życia | **Verum** | Natywny LLVM AOT + bezpieczeństwo CBGR + pierwszoklasowe uściślenia, konteksty i stopniowa weryfikacja SMT |
+| Kod czasu rzeczywistego / jądra wymagający dziś dojrzałego ekosystemu z borrow-checkerem | **Rust** | Dojrzały ekosystem `crates.io` i sprawdzony w boju zestaw narzędzi borrow-checkera |
+| Aplikacje na platformy Apple i frameworki UI | **Swift** | Natywna integracja z Cocoa/SwiftUI oraz narzędzia Apple SDK |
+| Przede wszystkim weryfikowana maszynowo matematyka czysta i interaktywne dowodzenie twierdzeń | **Lean 4 / Idris 2 / F\*** | Dedykowane ekosystemy asystentów dowodzenia i biblioteki taktyk |
+| Nauczanie lub samodzielna weryfikacja algorytmów bez natywnego systemowego WE/WY | **Dafny** | Lekki język ukierunkowany na weryfikację, kompilujący do zarządzanych środowisk uruchomieniowych |
 
 ## Tabela TL;DR {#tl-dr-table}
 

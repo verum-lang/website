@@ -4,7 +4,7 @@ title: 권한 타입
 description: "`T with [Read, Write, ...]`를 사용한 타입 안전한 권한 감쇠."
 locale: "ko"
 canonicalId: "language/capability-types"
-canonicalSha256: "d483fb716adbfc75"
+canonicalSha256: "2ef6a6d838dcb945"
 slug: "/ko/docs/language/capability-types"
 ---
 
@@ -20,6 +20,14 @@ Verum에는 서로 보완적인 두 가지 의존성 주입 메커니즘이 있�
 권한 타입은 호출 지점보다 앞선 타입 수준에서 타입의 유효 API를 좁힙니다.
 `Database with [Read]`는 `.write(...)`를 호출할 수 **없습니다** — 런타임 검사
 때문이 아니라 메서드 해석 단계에서 해당 심볼을 찾지 못하도록 거부하기 때문입니다.
+
+## 세 가지 권한 계층 비교 {#three-capability-layers-compared}
+
+| 메커니즘 | 문법 / 모듈 | 강제 시점 | 제어 대상 |
+|---|---|---|---|
+| **컨텍스트 시스템 (DI)** | `using [Database, Logger]` + `provide` | 컴파일 타임 연결 + 태스크 로컬 조회 | 함수가 도달할 수 있는 서비스 의존성 *종류* |
+| **권한 타입 (Capability types)** | `Database with [Read]` | 컴파일 타임 메서드 해석 (0 ns) | 이미 스코프에 있는 핸들에서 *어떤 연산*이 보이는지 (감쇠 전용) |
+| **CBGR `epoch_caps` & `PermissionRouter`** | `ThinRef` 권한 비트 / `core.security.permission` | 런타임 메모리/OS 경계 검사 | 포인터 읽기/쓰기/위임 권한 및 호스트 OS 리소스 정책 |
 
 ## 문법 {#syntax}
 

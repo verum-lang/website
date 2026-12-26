@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk paketleri List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList ve ByteTrie yapılarını kapsar; BTree, TtlCache ve AliasSampler regression-only durumundadır ve Reservoir/Toposort/UnionFind INVENTORY.md içinde unverified olarak kalmaktadır."
 locale: "tr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9ec975cd8064a444"
+canonicalSha256: "4b9c4a540ba57e96"
 slug: "/tr/docs/stdlib/collections"
 ---
 
@@ -29,6 +29,19 @@ fn main() {
     assert_eq(heap.pop(), Maybe.Some(9));
 }
 ```
+
+### Kapsayıcı seçimi {#choosing-a-container}
+
+| Kapsayıcı | Sıralama | Arama | Ekleme / İtme | En iyi kullanım alanı |
+|---|---|---|---|---|
+| `List<T>` | Ekleme / dizin | Dizinle `O(1)` | Amortize `O(1)` itme | Varsayılan dinamik dizi (`core.prelude`) |
+| `Deque<T>` | Ekleme / halka | Dizinle `O(1)` | İki uçta `O(1)` | FIFO kuyrukları, kayan pencereler, iş listeleri |
+| `Map<K, V>` | Sırasız (hash) | Ortalama `O(1)` | Ortalama `O(1)` | Hızlı anahtar-değer araması (`core.prelude`) |
+| `BTreeMap<K, V>` | `K: Ord` ile sıralı | `O(log n)` | `O(log n)` | Aralık taramaları, deterministik sıralı yineleme |
+| `Set<T>` | Sırasız (hash) | Ortalama `O(1)` | Ortalama `O(1)` | Tekilleştirme ve üyelik sınamaları (`core.prelude`) |
+| `BTreeSet<T>` | `T: Ord` ile sıralı | `O(log n)` | `O(log n)` | Sıralı benzersiz kümeler ve min/maks sorguları |
+| `BinaryHeap<T>` | Maks-yığın (min için `Reverse<T>`) | `O(1)` tepeye bakma | `O(log n)` | Öncelik kuyrukları, zamanlayıcılar, Dijkstra |
+| `LruCache<K, V>` | Son kullanım sırası | `O(1)` | Çıkarma ile `O(1)` | Sabit kapasiteli sınırlı önbellekler |
 
 ### İçe aktarma (mount) özet tablosu — kök yeniden dışa aktarımları ve alt modül bağlantıları {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

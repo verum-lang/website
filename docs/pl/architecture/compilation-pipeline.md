@@ -4,13 +4,25 @@ title: Potok kompilacji
 description: "Kompleksowe fazy kompilatora Verum w architekturze VBC-first — parsowanie bezpośrednio do AST, rejestracja meta-funkcji, weryfikacja, analiza semantyczna, obniżanie do VBC, monomorfizacja, wykonywanie oraz konsolidacja."
 locale: "pl"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "36abc5de3571f32d"
+canonicalSha256: "815f35106f611177"
 slug: "/pl/docs/architecture/compilation-pipeline"
 ---
 
 # Potok kompilacji {#compilation-pipeline}
 
 Kompilator ma architekturę **VBC-first** (opartą w pierwszej kolejności na kodzie bajtowym Verum): każdy program jest obniżany do kodu bajtowego VBC, a VBC jest albo interpretowany (Poziom 0), albo kompilowany do kodu natywnego przez LLVM (Poziom 1). Orkiestracja znajduje się w `verum_compiler::pipeline::CompilationPipeline`.
+
+## Debugowanie według fazy {#debugging-by-phase}
+
+| Objaw błędu | Faza potoku | Odpowiedzialny crate | Polecenie / flaga diagnostyczna |
+|---|---|---|---|
+| Błąd składni / nieoczekiwany token / słowo zarezerwowane (`E071`) | Faza 1 (Lekser i parser) | `verum_lexer`, `verum_fast_parser` | `verum check --parse-only` |
+| Nieznane makro `@macro`, ewaluacja meta lub literał znakowany | Fazy 2–3 (Meta) | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| Niespełniony typ uściślający / `requires` / `ensures` (`E500`) | Faza 3a (Weryfikacja) | `verum_verification`, `verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| Niezgodność typów (`E400`), protokół (`E405`) lub zapożyczenie (`E312`) | Faza 4 (Semantyka) | `verum_types`, `verum_cbgr` | `verum check` / `verum explain E####` |
+| Błąd ucieczki `&checked T` (`E310`) lub nieoczekiwane sprawdzenie CBGR | Faza 4 (Analiza ucieczki CBGR) | `verum_cbgr` | `verum analyze --escape` |
+| Niezdefiniowany kontekst (`E605`) lub odrzucenie `Send`/`Sync` | Fazy 4b–4c | `verum_types` | `verum check` |
+| Pułapka obniżania VBC / interpretera lub generowanie kodu AOT LLVM | Fazy 5–7 (Backend) | `verum_vbc`, `verum_codegen` | `verum run --interp` vs `verum build --timings` |
 
 ## Ogólny kształt {#high-level-shape}
 

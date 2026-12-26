@@ -4,7 +4,7 @@ title: 測試
 description: "Verum 文件：測試。"
 locale: "zh-tw"
 canonicalId: "tooling/testing"
-canonicalSha256: "52b4e628c3c691ad"
+canonicalSha256: "1717ae3029882166"
 slug: "/zh-tw/docs/tooling/testing"
 ---
 
@@ -21,6 +21,16 @@ verum test --list             # 不執行，僅印出探索到的測試項目
 verum test --format junit     # 輸出供 CI 使用的 JUnit XML
 verum bench                   # 以時間預算取樣執行所有 @bench
 ```
+
+## 選擇測試或驗證風格 {#choosing-a-testing-style}
+
+| 機制 | 涵蓋範圍 | 適用時機 |
+|---|---|---|
+| `@test` | 具體範例／迴歸測試 | `tests/` 下的特定情境、邊界案例與整合流程 |
+| `@test_case(...)` | 參數化測試表 | 針對精選的輸入／輸出資料列執行同一組斷言主體 |
+| `@property` | 隨機測試（預設 `256` 組案例 + 縮減） | 涵蓋廣泛輸入域的代數定律、往返轉換（round-trip）與不變量 |
+| `@bench` | 時間預算統計取樣 | 透過 `verum bench` 進行效能追蹤與基準比較 |
+| `verum verify` | 窮舉式 SMT 證明 | 對*所有*輸入提供數學保證（`requires`、`ensures`、精化型別） |
 
 ## 測試探索 {#discovery}
 

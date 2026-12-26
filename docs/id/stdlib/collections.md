@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian uji kesesuaian interpreter mencakup List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList, dan ByteTrie; BTree, TtlCache, dan AliasSampler berstatus regression-only, serta Reservoir/Toposort/UnionFind tetap berstatus unverified dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9ec975cd8064a444"
+canonicalSha256: "4b9c4a540ba57e96"
 slug: "/id/docs/stdlib/collections"
 ---
 
@@ -29,6 +29,19 @@ fn main() {
     assert_eq(heap.pop(), Maybe.Some(9));
 }
 ```
+
+### Memilih wadah {#choosing-a-container}
+
+| Wadah | Pengurutan | Pencarian | Sisip / Dorong | Paling cocok untuk |
+|---|---|---|---|---|
+| `List<T>` | Urutan sisip / indeks | `O(1)` per indeks | `O(1)` diamortisasi di akhir | Urutan dinamis bawaan (`core.prelude`) |
+| `Deque<T>` | Urutan sisip / cincin | `O(1)` per indeks | `O(1)` kedua ujung | Antrean FIFO, jendela geser, daftar kerja |
+| `Map<K, V>` | Tak terurut (hash) | `O(1)` rata-rata | `O(1)` rata-rata | Pencarian kunci-nilai cepat (`core.prelude`) |
+| `BTreeMap<K, V>` | Terurut menurut `K: Ord` | `O(log n)` | `O(log n)` | Pemindaian rentang, iterasi terurut deterministik |
+| `Set<T>` | Tak terurut (hash) | `O(1)` rata-rata | `O(1)` rata-rata | Deduplikasi dan uji keanggotaan (`core.prelude`) |
+| `BTreeSet<T>` | Terurut menurut `T: Ord` | `O(log n)` | `O(log n)` | Himpunan unik terurut dan kueri min/maks |
+| `BinaryHeap<T>` | Max-heap (`Reverse<T>` untuk min) | `O(1)` intip | `O(log n)` | Antrean prioritas, penjadwal, Dijkstra |
+| `LruCache<K, V>` | Urutan keterbaruan | `O(1)` | `O(1)` dengan pengusiran | Cache berkapasitas tetap terbatas |
 
 ### Panduan ringkas mount — ekspor ulang root vs mount submodul {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

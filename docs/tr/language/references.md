@@ -4,7 +4,7 @@ title: Referanslar
 description: "Verum dokümantasyonu: Referanslar."
 locale: "tr"
 canonicalId: "language/references"
-canonicalSha256: "d57b8298e1cfa7d0"
+canonicalSha256: "6ad37895b7478252"
 slug: "/tr/docs/language/references"
 ---
 
@@ -24,6 +24,18 @@ Bunlar yorumlayıcı/doğal [yürütme kiplerinden](/tr/docs/architecture/runtim
 bağımsızdır. Aşağıdaki bellek yerleşimleri her indirgenmiş referans için
 kararlı bir yabancı işlev ABI’sini değil, CBGR çalışma zamanı yapılarını
 tanımlar.
+
+## Bir bakışta sahiplik ve ödünç alma {#ownership-and-borrowing-at-a-glance}
+
+| Biçim | Sahiplik | Güvenlik denetimi | Tipik kullanım |
+|---|---|---|---|
+| `T` | Sahip olunan değer (değer-ile-kopyalama / `affine` için taşıma) | Derleme zamanı | Varsayılan veri aktarımı ve yerel değerler |
+| `&T` / `&mut T` | Ödünç alınan yönetilen referans | CBGR başlık denetimi (~1.2–1.7 ns; `< 15 ns` bütçe) | Her yerde varsayılan ödünç alma |
+| `&checked T` / `&checked mut T` | Ödünç alınan statik referans | Derleyici kaçış kanıtı (0 ns) | Yerelliği kanıtlanmış sıcak döngüler |
+| `&unsafe T` / `&unsafe mut T` | Ödünç alınan denetimsiz referans | Programcı güvenlik kanıtı (0 ns) | Denetlenmiş güvensiz iç yapılar ve çekirdekler |
+| `Heap<T>` | Tekil yığın ayırması | CBGR başlığı + deterministik düşürme (drop) | Özyinelemeli türler, kararlı sabitlenmiş adresler |
+| `Shared<T>` | Atomik referans sayımlı yığın sahibi | Atomik refcount + CBGR | Görevler arasında paylaşılan değişmez / iç-değişebilir durum |
+| `*const T` / `*mut T` | Ham C-ABI işaretçisi | Çözmek için `unsafe` gereklidir | FFI sınırları (`extern "C"`) ve MMIO |
 
 ## Katman 0 — `&T` (yönetilen) {#tier-0-t-managed}
 

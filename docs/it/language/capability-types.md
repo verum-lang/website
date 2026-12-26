@@ -4,7 +4,7 @@ title: Tipi di capability
 description: "Attenuazione delle capability type-safe con `T with [Read, Write, ...]`."
 locale: "it"
 canonicalId: "language/capability-types"
-canonicalSha256: "d483fb716adbfc75"
+canonicalSha256: "2ef6a6d838dcb945"
 slug: "/it/docs/language/capability-types"
 ---
 
@@ -22,6 +22,14 @@ tipo, prima di qualsiasi punto di chiamata. Un `Database with [Read]`
 **non può** chiamare `.write(...)` — non a causa di un controllo a
 runtime, ma perché la risoluzione dei metodi rifiuta di trovare il
 simbolo.
+
+## I tre livelli di capability a confronto {#three-capability-layers-compared}
+
+| Meccanismo | Sintassi / Modulo | Applicato quando | Cosa controlla |
+|---|---|---|---|
+| **Sistema di contesti (DI)** | `using [Database, Logger]` + `provide` | Collegamento a tempo di compilazione + lookup task-local | *Quali* dipendenze di servizio può raggiungere una funzione |
+| **Tipi di capability** | `Database with [Read]` | Risoluzione dei metodi a tempo di compilazione (0 ns) | *Quali operazioni* sono visibili su un handle già nello scope (solo attenuazione) |
+| **CBGR `epoch_caps` & `PermissionRouter`** | Bit di capability `ThinRef` / `core.security.permission` | Controllo a runtime sul confine memoria/OS | Diritti di lettura/scrittura/delega del puntatore e policy delle risorse dell'OS host |
 
 ## Sintassi {#syntax}
 

@@ -3,7 +3,7 @@ title: Iteradores
 description: "O protocolo Iterator, adaptadores preguiçosos, terminadores e as regras de referência que determinam quantos asteriscos um parâmetro de closure exige."
 locale: "pt-br"
 canonicalId: "language/iterators"
-canonicalSha256: "b8c269ccbaa29bb9"
+canonicalSha256: "7c1699156e0c91fe"
 slug: "/pt-br/docs/language/iterators"
 ---
 
@@ -249,3 +249,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## Veja também {#see-also}
+
+- **[Compreensões](/pt-br/docs/language/comprehensions)** — `[expr for x in xs if cond]`, `map{...}`, `set{...}` e `gen{...}`.
+- **[Funções geradoras](/pt-br/docs/language/functions#generator-functions)** — `fn*` e `async fn*` com `yield`.
+- **[`core.collections`](/pt-br/docs/stdlib/collections)** — `List`, `Deque`, `Map`, `Set` e métodos de iteradores em coleções.

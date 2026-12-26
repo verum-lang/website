@@ -3,7 +3,7 @@ title: 迭代器
 description: "Iterator 協定、延遲轉接器、終結器，以及決定閉包參數需要幾個星號的參考規則。"
 locale: "zh-tw"
 canonicalId: "language/iterators"
-canonicalSha256: "b8c269ccbaa29bb9"
+canonicalSha256: "7c1699156e0c91fe"
 slug: "/zh-tw/docs/language/iterators"
 ---
 
@@ -216,3 +216,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## 延伸閱讀 {#see-also}
+
+- **[推導式](/zh-tw/docs/language/comprehensions)** — `[expr for x in xs if cond]`、`map{...}`、`set{...}` 與 `gen{...}`。
+- **[產生器函式](/zh-tw/docs/language/functions#generator-functions)** — 搭配 `yield` 使用的 `fn*` 與 `async fn*`。
+- **[`core.collections`](/zh-tw/docs/stdlib/collections)** — `List`、`Deque`、`Map`、`Set` 以及集合的迭代器方法。

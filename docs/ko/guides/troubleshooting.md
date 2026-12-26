@@ -4,13 +4,24 @@ title: 문제 해결
 description: 자주 발생하는 오류와 해결 방법.
 locale: "ko"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "6a166db2ae730ee5"
+canonicalSha256: "7aef87050477d609"
 slug: "/ko/docs/guides/troubleshooting"
 ---
 
 # 문제 해결 {#troubleshooting}
 
 자주 발생하는 실패 사례에 대한 간단한 해결 레시피입니다. 특정 진단 코드에 대해서는 `verum explain E####`(예: `verum explain E310` 또는 `verum explain E0601`)를 실행하십시오.
+
+## 빠른 분류 — 증상별 실행 명령 {#symptom-to-command}
+
+| 증상 | 먼저 실행할 명령 | 확인할 수 있는 내용 |
+|---|---|---|
+| 구문, `mount` 또는 타입 오류 | `verum check` | 코드 생성이나 링킹 없이 빠른 프론트엔드 진단 출력 |
+| 생소한 오류 코드 (`E####` / `W####`) | `verum explain E####` | 규칙 설명, 최소 재현 예제 및 수정 패턴 |
+| 정제 / `requires` / `ensures` 실패 | `verum verify` (또는 `verum verify --dump-smt <DIR>`) | 구체적인 솔버 반례를 출력하고 선택적으로 `.smt2` 쿼리를 덤프 |
+| `&checked T` 이스케이프 오류 (`E310`) 또는 예기치 않은 CBGR 검사 | `verum analyze --escape` | 참조가 Tier 0에 머문 이유를 보여 주는 이스케이프 분석 보고서 |
+| 컴파일러 크래시 또는 내부 오류 보고 | `verum diagnose show` | 로컬에 수집된 크래시 번들과 브레드크럼(breadcrumbs) 점검 |
+| 도구 체인, 링커 또는 타깃 환경 문제 | `verum doctor` | 도구 체인 상태, 타깃 및 환경 경로 점검 |
 
 ## 빌드 오류 {#build-errors}
 

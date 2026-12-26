@@ -4,13 +4,24 @@ title: Generici
 description: "Parametri di tipo, vincoli, HKT, esistenziali, annotazioni di kind, polimorfismo di contesto, polimorfismo di universo."
 locale: "it"
 canonicalId: "language/generics"
-canonicalSha256: "7281d6767fd877ba"
+canonicalSha256: "2e9f4828891724e1"
 slug: "/it/docs/language/generics"
 ---
 
 # Generici {#generics}
 
 I generici in Verum parametrizzano gli elementi per **tipi**, **valori a tempo di compilazione**, **kind**, **contesti** e (raramente) **livelli di universo**. Questa pagina esamina ogni forma.
+
+## Forme dei parametri in sintesi {#parameter-kinds-at-a-glance}
+
+| Tipo di parametro | Sintassi | Risoluzione | Costo a runtime |
+|---|---|---|---|
+| **Tipo** | `<T: Ord>` | Monomorfizzato a tempo di compilazione | 0 ns |
+| **Valore meta / costante** | `<N: meta USize>` | Costante a tempo di compilazione | 0 ns |
+| **Higher-kinded (HKT)** | `<F<_>: Functor>` | Costruttore di tipo a tempo di compilazione | 0 ns |
+| **Polimorfismo di contesto** | `<using C>` | Insieme DI ereditato / propagato | 0–30 ns |
+| **Funzione polimorfica rank-2** | `fn<R>(Reducer<B, R>) -> Reducer<A, R>` | Quantificato all'interno del tipo funzione | Dispatch al sito di chiamata |
+| **Livello di universo** | `<universe u>` | Stratificazione a tempo di compilazione (dimostrazioni) | 0 ns (cancellato) |
 
 ## Parametri di tipo {#type-parameters}
 

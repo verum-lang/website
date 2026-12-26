@@ -4,7 +4,7 @@ title: 참조
 description: "Verum 문서: 참조."
 locale: "ko"
 canonicalId: "language/references"
-canonicalSha256: "d57b8298e1cfa7d0"
+canonicalSha256: "6ad37895b7478252"
 slug: "/ko/docs/language/references"
 ---
 
@@ -19,6 +19,18 @@ Verum은 세 가지 참조 티어와 원시 포인터(raw pointer)를 제공합�
 | `&unsafe T` / `&unsafe mut T` | 프로그래머가 유효성에 대한 책임을 집니다. |
 
 이는 인터프리터/네이티브 [실행 모드](/ko/docs/architecture/runtime-tiers)와 독립적입니다. 아래에 설명된 레이아웃은 CBGR 런타임 구조를 기술한 것이지, 로어링된 모든 참조에 대한 안정적인 외부 함수 ABI를 뜻하지는 않습니다.
+
+## 소유권과 대여 한눈에 보기 {#ownership-and-borrowing-at-a-glance}
+
+| 형태 | 소유권 | 안전성 검사 | 주요 용도 |
+|---|---|---|---|
+| `T` | 소유 값 (값 복사 / `affine`의 경우 이동) | 컴파일 타임 | 기본 데이터 전달 및 지역 값 |
+| `&T` / `&mut T` | 대여된 관리 참조 | CBGR 헤더 검사 (~1.2–1.7 ns; `< 15 ns` 예산) | 모든 곳의 기본 대여 방식 |
+| `&checked T` / `&checked mut T` | 대여된 정적 참조 | 컴파일러 이스케이프 증명 (0 ns) | 지역성이 증명된 핫 루프 |
+| `&unsafe T` / `&unsafe mut T` | 대여된 비검사 참조 | 프로그래머 안전성 증명 (0 ns) | 감사를 거친 unsafe 내부 구현 및 커널 |
+| `Heap<T>` | 고유 힙 할당 | CBGR 헤더 + 결정론적 drop | 재귀 타입, 고정된 안정적 주소 |
+| `Shared<T>` | 원자적 참조 카운팅 힙 소유자 | 원자적 참조 카운트 + CBGR | 태스크 간 공유 불변 / 내부 가변 상태 |
+| `*const T` / `*mut T` | 원시 C-ABI 포인터 | 역참조 시 `unsafe` 필요 | FFI 경계 (`extern "C"`) 및 MMIO |
 
 ## Tier 0 — `&T`(관리 참조) {#tier-0-t-managed}
 

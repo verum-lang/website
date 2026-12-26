@@ -4,7 +4,7 @@ title: Fehlerbehebung
 description: Häufige Fehler und wie Sie sie beheben.
 locale: "de"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "6a166db2ae730ee5"
+canonicalSha256: "7aef87050477d609"
 slug: "/de/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,17 @@ slug: "/de/docs/guides/troubleshooting"
 Kurze Lösungsrezepte für häufige Fehler. Für einen bestimmten Diagnosecode führen Sie
 `verum explain E####` aus (zum Beispiel `verum explain E310` oder
 `verum explain E0601`).
+
+## Schnelldiagnose — vom Symptom zum Befehl {#symptom-to-command}
+
+| Symptom | Erster auszuführender Befehl | Was er Ihnen zeigt |
+|---|---|---|
+| Syntax-, Mount- oder Typfehler | `verum check` | Schnelle Frontend-Diagnosen ohne Codegen oder Linking |
+| Unbekannter Fehlercode (`E####` / `W####`) | `verum explain E####` | Regelerklärung, minimales Reproduktionsbeispiel und Lösungsmuster |
+| Verfeinerungs- / `requires`- / `ensures`-Fehlschlag | `verum verify` (oder `verum verify --dump-smt <DIR>`) | Gibt konkrete Solver-Gegenbeispiele aus und exportiert optional `.smt2`-Anfragen |
+| `&checked T`-Escape-Fehler (`E310`) oder unerwartete CBGR-Prüfung | `verum analyze --escape` | Escape-Analyse-Bericht, der zeigt, warum eine Referenz auf Tier 0 geblieben ist |
+| Compiler-Absturz oder interner Fehlerbericht | `verum diagnose show` | Untersucht das erfasste lokale Absturzpaket und Breadcrumbs |
+| Problem mit Toolchain, Linker oder Zielumgebung | `verum doctor` | Prüft Toolchain-Status, Targets und Umgebungspfade |
 
 ## Build-Fehler {#build-errors}
 

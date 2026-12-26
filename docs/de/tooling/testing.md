@@ -4,7 +4,7 @@ title: Testen
 description: "Verum-Dokumentation: Testen."
 locale: "de"
 canonicalId: "tooling/testing"
-canonicalSha256: "52b4e628c3c691ad"
+canonicalSha256: "1717ae3029882166"
 slug: "/de/docs/tooling/testing"
 ---
 
@@ -21,6 +21,16 @@ verum test --list             # nicht ausführen, nur Gefundenes ausgeben
 verum test --format junit     # JUnit-XML für die CI ausgeben
 verum bench                   # jeden @bench mit Zeitbudget-Sampling ausführen
 ```
+
+## Auswahl eines Test- oder Verifikationsstils {#choosing-a-testing-style}
+
+| Mechanismus | Umfang | Wann verwenden |
+|---|---|---|
+| `@test` | Konkretes Beispiel / Regression | Bestimmte Szenarien, Grenzfälle, Integrationsabläufe unter `tests/` |
+| `@test_case(...)` | Parametrisierte Tabelle | Ausführen eines einzelnen Assertion-Rumpfs über kuratierte Eingabe-/Ausgabezeilen |
+| `@property` | Zufallsbasiert (Standard: `256` Fälle + Shrinking) | Algebraische Gesetze, Round-Trips, Invarianten über breite Eingabebereiche |
+| `@bench` | Statistische Zeitbudget-Stichproben | Performance-Tracking und Baseline-Vergleiche via `verum bench` |
+| `verum verify` | Erschöpfender SMT-Beweis | Mathematische Garantien (`requires`, `ensures`, Verfeinerungen) über *alle* Eingaben |
 
 ## Testsuche {#discovery}
 

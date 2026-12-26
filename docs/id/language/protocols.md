@@ -4,7 +4,7 @@ title: Protokol
 description: "Dokumentasi Verum: Protokol."
 locale: "id"
 canonicalId: "language/protocols"
-canonicalSha256: "86b2e5709d15b59d"
+canonicalSha256: "9232ebaa10c64b21"
 slug: "/id/docs/language/protocols"
 ---
 
@@ -14,6 +14,15 @@ slug: "/id/docs/language/protocols"
 metode dan tipe terkait yang dapat diimplementasikan oleh suatu tipe.
 Protokol merupakan jembatan antara polimorfisme statis yang Anda minta
 dan pengiriman (*dispatch*) yang diatur oleh kompiler.
+
+## Bentuk pengiriman (*dispatch*) sekilas {#dispatch-forms-at-a-glance}
+
+| Bentuk | Sintaks | Pengiriman | Paling cocok untuk |
+|---|---|---|---|
+| **Batasan generik statis** | `fn f<T: Display>(x: &T)` | Dimonomorfisasi (0 ns) | Jalur panas, koleksi, abstraksi tanpa overhead |
+| **Kembalian eksistensial** | `fn items() -> some I: Iterator<Item = Int>` | Tipe konkret statis tersembunyi di balik protokol | Mengembalikan adaptor iterator/future kompleks secara rapi |
+| **Objek protokol dinamis** | `&dyn Widget`, `Heap<dyn Shape>` | Indireksi vtable | Koleksi heterogen, plugin, ekstensibilitas runtime |
+| **Protokol konteks** | `context type Logger is protocol { ... }` | DI lokal-tugas (`using [Logger]` / `provide`) | Layanan yang dapat ditukar (DB, Clock, Logger, HTTP) lintas pohon pemanggilan |
 
 ## Mendefinisikan protokol {#defining-a-protocol}
 

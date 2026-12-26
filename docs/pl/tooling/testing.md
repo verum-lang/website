@@ -4,7 +4,7 @@ title: Testowanie
 description: "Dokumentacja języka Verum: Testowanie."
 locale: "pl"
 canonicalId: "tooling/testing"
-canonicalSha256: "52b4e628c3c691ad"
+canonicalSha256: "1717ae3029882166"
 slug: "/pl/docs/tooling/testing"
 ---
 
@@ -29,6 +29,16 @@ verum test --list             # nie uruchamiaj, wypisz tylko wykryte testy
 verum test --format junit     # wygeneruj JUnit XML dla CI
 verum bench                   # uruchom wszystkie @bench z próbkowaniem ograniczonym czasowo
 ```
+
+## Wybór stylu testowania lub weryfikacji {#choosing-a-testing-style}
+
+| Mechanizm | Zakres | Kiedy używać |
+|---|---|---|
+| `@test` | Konkretny przykład / test regresyjny | Konkretne scenariusze, przypadki brzegowe, przepływy integracyjne w katalogu `tests/` |
+| `@test_case(...)` | Tabela parametryzowana | Uruchamianie jednego ciała asercji dla wybranych wierszy wejście/wyjście |
+| `@property` | Losowy (domyślnie `256` przypadków + upraszczanie) | Prawa algebraiczne, testy tam-i-z-powrotem (round-trip), niezmienniki dla szerokich dziedzin wejściowych |
+| `@bench` | Próbkowanie statystyczne z budżetem czasu | Śledzenie wydajności i porównania z punktem odniesienia przez `verum bench` |
+| `verum verify` | Wyczerpujący dowód SMT | Gwarancje matematyczne (`requires`, `ensures`, typy uściślające) dla *wszystkich* danych wejściowych |
 
 ## Wykrywanie testów {#discovery}
 

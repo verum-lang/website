@@ -26,6 +26,19 @@ fn main() {
 }
 ```
 
+### Choosing a container {#choosing-a-container}
+
+| Container | Ordering | Lookup | Insert / Push | Best used for |
+|---|---|---|---|---|
+| `List<T>` | Insertion / index | `O(1)` by index | `O(1)` amortized push | Default dynamic sequence (`core.prelude`) |
+| `Deque<T>` | Insertion / ring | `O(1)` by index | `O(1)` both ends | FIFO queues, sliding windows, worklists |
+| `Map<K, V>` | Unordered (hash) | `O(1)` avg | `O(1)` avg | Fast key-value lookup (`core.prelude`) |
+| `BTreeMap<K, V>` | Sorted by `K: Ord` | `O(log n)` | `O(log n)` | Range scans, deterministic sorted iteration |
+| `Set<T>` | Unordered (hash) | `O(1)` avg | `O(1)` avg | Deduplication and membership tests (`core.prelude`) |
+| `BTreeSet<T>` | Sorted by `T: Ord` | `O(log n)` | `O(log n)` | Ordered unique sets and min/max queries |
+| `BinaryHeap<T>` | Max-heap (`Reverse<T>` for min) | `O(1)` peek | `O(log n)` | Priority queues, schedulers, Dijkstra |
+| `LruCache<K, V>` | Recency order | `O(1)` | `O(1)` with eviction | Fixed-capacity bounded caches |
+
 ### Mount cheat sheet — root re-exports vs submodule mounts
 
 `core/collections/mod.vr` re-exports the core containers and several sketches at the `core.collections` root, while specialized structures must be mounted from their defining submodule:

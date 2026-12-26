@@ -4,7 +4,7 @@ title: Referencias
 description: "Documentación de Verum: Referencias."
 locale: "es"
 canonicalId: "language/references"
-canonicalSha256: "d57b8298e1cfa7d0"
+canonicalSha256: "6ad37895b7478252"
 slug: "/es/docs/language/references"
 ---
 
@@ -24,6 +24,18 @@ Estos niveles son independientes de los [modos de ejecución](/es/docs/architect
 intérprete/nativo. Las disposiciones descritas abajo corresponden a las
 estructuras en tiempo de ejecución de CBGR, no a una ABI estable de función
 externa para toda referencia descendida.
+
+## Propiedad y préstamo de un vistazo {#ownership-and-borrowing-at-a-glance}
+
+| Forma | Propiedad | Comprobación de seguridad | Uso habitual |
+|---|---|---|---|
+| `T` | Valor en propiedad (copia por valor / movimiento para `affine`) | Tiempo de compilación | Paso de datos por defecto y valores locales |
+| `&T` / `&mut T` | Referencia gestionada prestada | Comprobación de cabecera CBGR (~1.2–1.7 ns; presupuesto `< 15 ns`) | Préstamo por defecto en todas partes |
+| `&checked T` / `&checked mut T` | Referencia estática prestada | Prueba de escape del compilador (0 ns) | Bucles críticos demostrablemente locales |
+| `&unsafe T` / `&unsafe mut T` | Referencia sin comprobación prestada | Prueba de seguridad del programador (0 ns) | Internos `unsafe` auditados y núcleos |
+| `Heap<T>` | Asignación única en el montículo | Cabecera CBGR + liberación determinista | Tipos recursivos, direcciones estables fijadas |
+| `Shared<T>` | Propietario en el montículo con conteo atómico de referencias | Conteo atómico + CBGR | Estado compartido inmutable / con mutabilidad interior entre tareas |
+| `*const T` / `*mut T` | Puntero sin procesar de ABI de C | Requiere `unsafe` para desreferenciar | Fronteras FFI (`extern "C"`) y MMIO |
 
 ## Nivel 0 — `&T` (gestionado) {#tier-0-t-managed}
 

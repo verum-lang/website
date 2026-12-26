@@ -24,6 +24,15 @@ This page documents both the cross-backend **Spindle** abstractions
 (connection pools, capability handles, retries, migrations, and cross-vendor
 parity) and the embedded **loom** (`core.database.sqlite.native`) engine API.
 
+## Choosing a backend {#choosing-a-backend}
+
+| Backend | Mount path | Deployment model | Error type |
+|---|---|---|---|
+| **SQLite ("loom")** | `core.database.sqlite` | In-process pure-Verum embedded engine (zero C / `libsqlite3`) | `SqliteApiDbError` (maps to `DbError` at Spindle boundary) |
+| **PostgreSQL** | `core.database.postgres` | Networked PostgreSQL v3 wire protocol (`PgAdapter` / `PgPool`, zero `libpq`) | `DbError` |
+| **MySQL** | `core.database.mysql` | Networked MySQL 8 binary protocol (zero `libmysqlclient`) | `DbError` |
+| **Backend-agnostic code** | `core.database.common` | Generic over `Adapter` / `Connection` / `Pool<Mode>` protocols | `DbError` |
+
 ## Embedded SQLite engine ("loom")
 
 `core.database.sqlite.native` — codename **loom** — is the pure-Verum

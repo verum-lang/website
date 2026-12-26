@@ -4,13 +4,22 @@ title: "協定"
 description: "Verum 文件：協定（Protocols）。"
 locale: "zh-tw"
 canonicalId: "language/protocols"
-canonicalSha256: "86b2e5709d15b59d"
+canonicalSha256: "9232ebaa10c64b21"
 slug: "/zh-tw/docs/language/protocols"
 ---
 
 # 協定 {#protocols}
 
 **協定（protocol）**是 Verum 的介面機制——一組型別可以實作的方法與關聯型別簽章。協定是你所要求的靜態多型與編譯器所安排之分派之間的橋樑。
+
+## 分派形式一覽 {#dispatch-forms-at-a-glance}
+
+| 形式 | 語法 | 分派方式 | 最適合用於 |
+|---|---|---|---|
+| **靜態泛型約束** | `fn f<T: Display>(x: &T)` | 單態化（0 ns） | 熱路徑、集合、零開銷抽象 |
+| **存在型別回傳** | `fn items() -> some I: Iterator<Item = Int>` | 隱藏於協定背後的靜態具體型別 | 簡潔地回傳複雜的迭代器／future 轉接器 |
+| **動態協定物件** | `&dyn Widget`、`Heap<dyn Shape>` | 虛擬方法表（vtable）間接呼叫 | 異質集合、外掛程式、執行期擴充性 |
+| **上下文協定** | `context type Logger is protocol { ... }` | 任務區域 DI（`using [Logger]` / `provide`） | 跨呼叫樹的可抽換服務（DB、Clock、Logger、HTTP） |
 
 ## 定義協定 {#defining-a-protocol}
 

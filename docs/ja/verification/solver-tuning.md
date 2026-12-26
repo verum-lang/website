@@ -4,7 +4,7 @@ title: ソルバチューニング
 description: Verum の形式検証エンジンをチューニングするための完全リファレンス — ソルバ非依存の予算、戦略、プロファイル、モジュールごとのオーバーライド、サブシステムパラメータ、およびワークフローレシピ。
 locale: "ja"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "44e5bd22e6b31f08"
+canonicalSha256: "bd423fd067080e9d"
 slug: "/ja/docs/verification/solver-tuning"
 ---
 
@@ -15,6 +15,17 @@ slug: "/ja/docs/verification/solver-tuning"
 関数単位の予算を引き上げたいだけであれば、`@verify(thorough)` を使えば十分であり、これ以上読む必要はありません。CI でメモリを制限したり、量化子除去や補間をチューニングしたり、停止した証明をデバッグしたりする必要がある場合は、このページをブックマークしてください。
 
 基盤となるソルバ実装はコンパイラ内部の要素です。公開マニフェストおよび CLI フラグは、ベンダー固有のバックエンドテーブルではなく、戦略レベルおよびサブシステムレベルの制御を公開します。
+
+## クイックレシピ — 症状から調整ノブへ {#symptom-to-knob}
+
+| 症状 | 最初に調整するノブ | 設定場所 |
+|---|---|---|
+| 単一の難しい関数がタイムアウトする | `@verify(thorough)`（タイムアウト 2 倍 + ポートフォリオ競争） | 関数属性 |
+| 生成されたソルバクエリや節ごとの所要時間を確認する | `verum verify --dump-smt <DIR>` / `--profile-obligation` | CLI フラグ |
+| CI ビルドの検証時間が長すぎる | `--timeout <SECS>` または `[verify] total_budget` | CLI / `verum.toml` |
+| 量化子ループ / `forall` が `Unknown` を返す | 量化子除去 / MBQI / E-matching の上限を調整 | `[verify.quantifiers]` |
+| クロスチェックを必要とする監査グレードの証明 | `@verify(certified)` または `verum verify --mode certified` | 属性 / CLI |
+| プロトタイピング中の高速な反復 | `@verify(runtime)` または `verum verify --mode runtime` | 属性 / CLI |
 
 ---
 

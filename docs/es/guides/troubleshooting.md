@@ -4,7 +4,7 @@ title: Solución de problemas
 description: Errores comunes y cómo resolverlos.
 locale: "es"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "6a166db2ae730ee5"
+canonicalSha256: "7aef87050477d609"
 slug: "/es/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,17 @@ slug: "/es/docs/guides/troubleshooting"
 Recetas breves para fallos comunes. Para un código de diagnóstico específico, ejecuta
 `verum explain E####` (por ejemplo, `verum explain E310` o
 `verum explain E0601`).
+
+## Triaje rápido — del síntoma al comando {#symptom-to-command}
+
+| Síntoma | Primer comando a ejecutar | Qué te indica |
+|---|---|---|
+| Error de sintaxis, `mount` o tipos | `verum check` | Diagnósticos rápidos del frontend sin generación de código ni enlazado |
+| Código de error desconocido (`E####` / `W####`) | `verum explain E####` | Explicación de la regla, reproductor mínimo y patrón de corrección |
+| Fallo de refinamiento / `requires` / `ensures` | `verum verify` (o `verum verify --dump-smt <DIR>`) | Imprime contraejemplos concretos del solucionador y opcionalmente vuelca consultas `.smt2` |
+| Error de escape de `&checked T` (`E310`) o comprobación CBGR inesperada | `verum analyze --escape` | Informe de análisis de escape que muestra por qué una referencia permaneció en el Nivel 0 |
+| Caída del compilador o informe de error interno | `verum diagnose show` | Inspecciona el paquete de fallos local capturado y los rastros de ejecución |
+| Problema de cadena de herramientas, enlazador o entorno de destino | `verum doctor` | Comprueba el estado de la cadena de herramientas, los destinos y las rutas del entorno |
 
 ## Errores de compilación {#build-errors}
 

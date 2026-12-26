@@ -3,7 +3,7 @@ title: Iterator
 description: "Protokol Iterator, adaptor malas (lazy), terminator, dan aturan referensi yang menentukan berapa banyak tanda bintang yang dibutuhkan parameter closure."
 locale: "id"
 canonicalId: "language/iterators"
-canonicalSha256: "b8c269ccbaa29bb9"
+canonicalSha256: "7c1699156e0c91fe"
 slug: "/id/docs/language/iterators"
 ---
 
@@ -249,3 +249,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## Lihat juga {#see-also}
+
+- **[Komprehensi](/id/docs/language/comprehensions)** — `[expr for x in xs if cond]`, `map{...}`, `set{...}`, dan `gen{...}`.
+- **[Fungsi generator](/id/docs/language/functions#generator-functions)** — `fn*` dan `async fn*` dengan `yield`.
+- **[`core.collections`](/id/docs/stdlib/collections)** — `List`, `Deque`, `Map`, `Set`, dan metode iterator koleksi.

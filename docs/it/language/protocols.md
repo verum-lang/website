@@ -4,7 +4,7 @@ title: Protocolli
 description: "Documentazione di Verum: Protocolli."
 locale: "it"
 canonicalId: "language/protocols"
-canonicalSha256: "86b2e5709d15b59d"
+canonicalSha256: "9232ebaa10c64b21"
 slug: "/it/docs/language/protocols"
 ---
 
@@ -14,6 +14,15 @@ Un **protocollo** è il meccanismo di interfaccia di Verum — un insieme di
 firme di metodi e tipi associati che un tipo può implementare. I protocolli
 costituiscono il ponte tra il polimorfismo statico che richiedi e il dispatch
 che il compilatore predispone.
+
+## Forme di dispatch in sintesi {#dispatch-forms-at-a-glance}
+
+| Forma | Sintassi | Dispatch | Ideale per |
+|---|---|---|---|
+| **Vincolo generico statico** | `fn f<T: Display>(x: &T)` | Monomorfizzato (0 ns) | Percorsi critici, collezioni, astrazioni a costo zero |
+| **Ritorno esistenziale** | `fn items() -> some I: Iterator<Item = Int>` | Tipo concreto statico nascosto dietro il protocollo | Restituire in modo pulito adattatori complessi di iteratori/future |
+| **Oggetto protocollo dinamico** | `&dyn Widget`, `Heap<dyn Shape>` | Indirezione tramite vtable | Collezioni eterogenee, plugin, estensibilità a runtime |
+| **Protocollo di contesto** | `context type Logger is protocol { ... }` | DI task-local (`using [Logger]` / `provide`) | Servizi sostituibili (DB, Clock, Logger, HTTP) lungo gli alberi di chiamata |
 
 ## Definizione di un protocollo {#defining-a-protocol}
 

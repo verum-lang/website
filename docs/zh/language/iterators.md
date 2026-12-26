@@ -3,7 +3,7 @@ title: 迭代器
 description: "Iterator 协议、惰性适配器、终止器，以及决定闭包参数需要多少个星号的引用规则。"
 locale: "zh"
 canonicalId: "language/iterators"
-canonicalSha256: "b8c269ccbaa29bb9"
+canonicalSha256: "7c1699156e0c91fe"
 slug: "/zh/docs/language/iterators"
 ---
 
@@ -216,3 +216,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## 另请参阅 {#see-also}
+
+- **[推导式](/zh/docs/language/comprehensions)** —— `[expr for x in xs if cond]`、`map{...}`、`set{...}` 与 `gen{...}`。
+- **[生成器函数](/zh/docs/language/functions#generator-functions)** —— 使用 `yield` 的 `fn*` 与 `async fn*`。
+- **[`core.collections`](/zh/docs/stdlib/collections)** —— `List`、`Deque`、`Map`、`Set` 及集合迭代器方法。

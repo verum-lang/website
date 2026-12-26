@@ -4,7 +4,7 @@ title: 參考
 description: "Verum 文件：參考。"
 locale: "zh-tw"
 canonicalId: "language/references"
-canonicalSha256: "d57b8298e1cfa7d0"
+canonicalSha256: "6ad37895b7478252"
 slug: "/zh-tw/docs/language/references"
 ---
 
@@ -19,6 +19,18 @@ Verum 具有三個參考層級，外加原始指標。參考語法選擇的是�
 | `&unsafe T` / `&unsafe mut T` | 由程式設計師負責確保有效性。 |
 
 這些層級獨立於直譯器／原生[執行模式](/zh-tw/docs/architecture/runtime-tiers)。以下說明的配置描述的是 CBGR 執行期結構，並非每個降階參考的穩定外部函式 ABI。
+
+## 所有權與借用一覽 {#ownership-and-borrowing-at-a-glance}
+
+| 形式 | 所有權 | 安全檢查 | 典型用途 |
+|---|---|---|---|
+| `T` | 擁有的值（傳值複製／針對 `affine` 則為移動） | 編譯期 | 預設的資料傳遞與區域值 |
+| `&T` / `&mut T` | 借用的受控參考 | CBGR 標頭檢查（約 1.2–1.7 ns；`< 15 ns` 預算） | 各處預設的借用方式 |
+| `&checked T` / `&checked mut T` | 借用的靜態參考 | 編譯器逃逸證明（0 ns） | 經證明為區域性的熱迴圈 |
+| `&unsafe T` / `&unsafe mut T` | 借用的未檢查參考 | 由程式設計師保證安全（0 ns） | 經稽核的不安全內部實作與核心模組 |
+| `Heap<T>` | 獨佔的堆積配置 | CBGR 標頭 + 確定性釋放 | 遞迴型別、穩定釘選的記憶體位址 |
+| `Shared<T>` | 原子參考計數的堆積擁有者 | 原子參考計數 + CBGR | 跨任務共享的不可變／內部可變狀態 |
+| `*const T` / `*mut T` | 原始 C-ABI 指標 | 解參考時需要 `unsafe` | FFI 邊界（`extern "C"`）與 MMIO |
 
 ## Tier 0 — `&T`（受控） {#tier-0-t-managed}
 

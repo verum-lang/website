@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı uyumluluk testleri core-tests/shell/escape (comple
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "32e710665b6f65be"
+canonicalSha256: "a56129f3ae0c042a"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}
@@ -17,6 +17,17 @@ canonicalSha256: "32e710665b6f65be"
 `core.shell`, Verum'un kabuk betikleme çerçevesidir. Kabuk ergonomisini (`sh#"..."` etiketli sabitler, ardışık düzenler, glob kalıpları, dosya izleyiciler, istemler, sinyaller ve süreç içi dosya/metin yerleşikleri) sistem dili güvenceleriyle birleştirir: otomatik kaçışlanan komut aradeğerlemesi, türlendirilmiş `ShellResult` / `ShellError` değerleri, afin CBGR yönetimli işletim sistemi kaynakları (`ShellFd`, `TempFile`, `FileLock`), yetkinlik ilkeleri (`PermissionSet`) ve `git`, `docker`, `kubectl` için türlendirilmiş komut DSL'leri.
 
 Süreçleri ve dosyaları düzenleyen otomasyon, derleme, dağıtım ve DevOps betikleri için `core.shell` seçin. Karmaşık bayrak/alt komut argüman arayüzleri tasarlarken [`core.cli`](./cli.md), bir Verum konak uygulamasının içine çalışma zamanı betik yorumlayıcısı gömerken ise [`core.script`](./script.md) seçin.
+
+### Kabuk arayüzü seçimi {#choosing-a-shell-interface}
+
+| Arayüz | Örnek | En iyi kullanım alanı |
+|---|---|---|
+| **`sh#"..."` etiketli sabiti** | `sh#"rg ${pat} src".run_check().await?` | Otomatik kabuk enjeksiyonu kaçışlaması ile özlü komutlar |
+| **`run` / `run_check` / `sh_with_cancel`** | `core.shell.exec` | Açık iptal ve çıkış durumu denetimleriyle doğrudan süreç yürütme |
+| **`Executor` + `ShellRetryPolicy`** | `Executor.new().with_retry(...).with_timeout(dur#"30s")` | Yeniden deneme, bekleme (backoff) ve zaman aşımı gerektiren kararsız ağ/CI adımları |
+| **`Pipeline` + dönüştürücüler (transducers)** | `pipeline(...).pipe(...).run()` | İç içe geçmiş çok aşamalı komut ve süreç içi satır dönüşümleri |
+| **Tipli DSL'ler (`git`, `docker`, `kubectl`)** | `core.shell.dsl.*` | Hatalı biçimlendirilmiş argümanları erkenden reddeden iyileştirilmiş girdiler (`GitUrl`, `DockerImage`, `KubeName`) |
+| **Saf yerleşikler** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Harici ikili dosya başlatmadan platformlar arası dosya/yol adımları |
 
 ## Hızlı başlangıç {#quick-start}
 

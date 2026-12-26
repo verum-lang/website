@@ -4,13 +4,24 @@ title: Genel Türler
 description: "Tür parametreleri, sınırlar, yüksek mertebeli türler (HKT), varoluşsal türler, kind açıklamaları, bağlam çok biçimliliği ve evren çok biçimliliği."
 locale: "tr"
 canonicalId: "language/generics"
-canonicalSha256: "7281d6767fd877ba"
+canonicalSha256: "2e9f4828891724e1"
 slug: "/tr/docs/language/generics"
 ---
 
 # Genel Türler {#generics}
 
 Verum'daki genel türler (generics), öğeleri **türler**, **derleme zamanı değerleri**, **kind'lar**, **bağlamlar** ve (nadiren) **evren düzeyleri** ile parametrelendirir. Bu sayfa her biçimi tek tek ele alır.
+
+## Bir bakışta parametre türleri {#parameter-kinds-at-a-glance}
+
+| Parametre türü | Sözdizimi | Çözümlenme zamanı | Çalışma zamanı maliyeti |
+|---|---|---|---|
+| **Tür** | `<T: Ord>` | Derleme zamanında tekbiçimlendirilir | 0 ns |
+| **Meta / sabit değer** | `<N: meta USize>` | Derleme zamanı sabiti | 0 ns |
+| **Yüksek mertebeli (HKT)** | `<F<_>: Functor>` | Derleme zamanı tür kurucusu | 0 ns |
+| **Bağlam çok biçimliliği** | `<using C>` | Kalıtılan / yayılan DI kümesi | 0–30 ns |
+| **2. derece çok biçimli işlev** | `fn<R>(Reducer<B, R>) -> Reducer<A, R>` | İşlev türü içinde nicelenmiş | Çağrı noktası gönderimi |
+| **Evren düzeyi** | `<universe u>` | Derleme zamanı katmanlaması (kanıtlar) | 0 ns (silinir) |
 
 ## Tür parametreleri {#type-parameters}
 

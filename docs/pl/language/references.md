@@ -4,7 +4,7 @@ title: Referencje
 description: "Dokumentacja języka Verum: Referencje."
 locale: "pl"
 canonicalId: "language/references"
-canonicalSha256: "d57b8298e1cfa7d0"
+canonicalSha256: "6ad37895b7478252"
 slug: "/pl/docs/language/references"
 ---
 
@@ -24,6 +24,18 @@ Są one niezależne od [trybów wykonania](/pl/docs/architecture/runtime-tiers)
 (interpreter / kod natywny). Poniższe układy w pamięci opisują struktury
 środowiska uruchomieniowego CBGR, a nie stabilne ABI funkcji obcych dla
 każdej obniżonej referencji.
+
+## Przegląd własności i zapożyczeń {#ownership-and-borrowing-at-a-glance}
+
+| Forma | Własność | Kontrola bezpieczeństwa | Typowe zastosowanie |
+|---|---|---|---|
+| `T` | Wartość na własność (kopia przez wartość / przeniesienie dla `affine`) | Czas kompilacji | Domyślne przekazywanie danych i wartości lokalne |
+| `&T` / `&mut T` | Pożyczona referencja zarządzana | Sprawdzenie nagłówka CBGR (~1.2–1.7 ns; budżet `< 15 ns`) | Domyślne zapożyczanie w całym kodzie |
+| `&checked T` / `&checked mut T` | Pożyczona referencja statyczna | Dowód analizy ucieczki kompilatora (0 ns) | Gorące pętle dowodliwie lokalne |
+| `&unsafe T` / `&unsafe mut T` | Pożyczona referencja niesprawdzana | Dowód bezpieczeństwa programisty (0 ns) | Audytowane wnętrza `unsafe` i jądra |
+| `Heap<T>` | Wyłączna alokacja na stercie | Nagłówek CBGR + deterministyczne zwalnianie | Typy rekurencyjne, stabilne przypięte adresy |
+| `Shared<T>` | Współdzielony właściciel na stercie z licznikiem atomowym | Atomowy licznik referencji + CBGR | Stan współdzielony niemutowalny / z mutowalnością wewnętrzną między zadaniami |
+| `*const T` / `*mut T` | Surowy wskaźnik ABI C | Wymaga `unsafe` do dereferencji | Granice FFI (`extern "C"`) i MMIO |
 
 ## Poziom 0 — `&T` (zarządzana) {#tier-0-t-managed}
 

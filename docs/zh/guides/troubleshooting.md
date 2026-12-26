@@ -4,7 +4,7 @@ title: 故障排除
 description: 常见错误及其解决方法。
 locale: "zh"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "6a166db2ae730ee5"
+canonicalSha256: "7aef87050477d609"
 slug: "/zh/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,17 @@ slug: "/zh/docs/guides/troubleshooting"
 常见故障的简明排查方案。如需查看特定诊断码，请运行
 `verum explain E####`（例如 `verum explain E310` 或
 `verum explain E0601`）。
+
+## 快速分诊——从症状到命令 {#symptom-to-command}
+
+| 症状 | 首选运行命令 | 返回信息 |
+|---|---|---|
+| 语法、挂载（mount）或类型错误 | `verum check` | 无需代码生成或链接的快速前端诊断 |
+| 不熟悉的错误码（`E####` / `W####`） | `verum explain E####` | 规则说明、最小复现示例与修复模式 |
+| 精化类型 / `requires` / `ensures` 失败 | `verum verify`（或 `verum verify --dump-smt <DIR>`） | 打印具体的求解器反例，并可选导出 `.smt2` 查询 |
+| `&checked T` 逃逸错误（`E310`）或意外的 CBGR 检查 | `verum analyze --escape` | 逃逸分析报告，说明引用为何停留在 Tier 0 |
+| 编译器崩溃或内部错误报告 | `verum diagnose show` | 查看捕获的本地崩溃诊断包与轨迹记录 |
+| 工具链、链接器或目标环境问题 | `verum doctor` | 检查工具链健康状况、编译目标与环境路径 |
 
 ## 构建错误 {#build-errors}
 

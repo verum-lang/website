@@ -4,13 +4,23 @@ title: 他言語との比較
 description: "Rust、OCaml、Swift、Idris、Dafny、F* に対する Verum の位置づけ。"
 locale: "ja"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "7b94c885ccd33bf0"
+canonicalSha256: "a9bf16962eae2af8"
 slug: "/ja/docs/foundations/comparisons"
 ---
 
 # Verum の比較 {#how-verum-compares}
 
 Verum がアイデアを借りてきた言語、そして Verum が最もユーザーを引きつける可能性が高い言語に対する位置づけです。この評価は率直であり、特定のタスクにおいて競合言語の方が適切な選択である場合は、このページでその旨を明記しています。
+
+## クイックセレクター：ワークロード別言語選択 {#which-language-for-which-workload}
+
+| ワークロード | 最適な選択 | 理由 |
+|---|---|---|
+| ライフタイム注釈なしでの検証済みシステムサービス、API、パーサー、DB・暗号エンジン | **Verum** | ネイティブ LLVM AOT + CBGR 安全性 + 第一級の篩型、コンテキスト、段階的 SMT 検証 |
+| 今すぐ成熟した借用チェッカのエコシステムを必要とするハードリアルタイム / カーネルコード | **Rust** | 成熟した `crates.io` エコシステムと実戦投入済みの借用チェッカツールチェーン |
+| Apple プラットフォーム向けアプリと UI フレームワーク | **Swift** | ネイティブな Cocoa/SwiftUI 統合と Apple SDK ツール群 |
+| 機械検証された純粋数学および対話的定理証明を最優先 | **Lean 4 / Idris 2 / F\*** | 専用の証明支援系エコシステムとタクティックライブラリ |
+| ネイティブシステム I/O なしの教育用途や単体アルゴリズム検証 | **Dafny** | マネージドランタイムをターゲットとする軽量な検証ファースト言語 |
 
 ## 要点一覧表 {#tl-dr-table}
 

@@ -4,13 +4,24 @@ title: "疑難排解"
 description: "常見錯誤與解決方法。"
 locale: "zh-tw"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "6a166db2ae730ee5"
+canonicalSha256: "7aef87050477d609"
 slug: "/zh-tw/docs/guides/troubleshooting"
 ---
 
 # 疑難排解 {#troubleshooting}
 
 常見失敗情境的簡明排除指引。若要查詢特定診斷代碼的詳細說明，請執行 `verum explain E####`（例如 `verum explain E310` 或 `verum explain E0601`）。
+
+## 快速分流 —— 從症狀到指令 {#symptom-to-command}
+
+| 症狀 | 首要執行的指令 | 能提供什麼資訊 |
+|---|---|---|
+| 語法、`mount` 或型別錯誤 | `verum check` | 不需程式碼產生或連結即可快速取得前端診斷訊息 |
+| 不熟悉的錯誤代碼（`E####` / `W####`） | `verum explain E####` | 規則說明、最小重現範例與修正模式 |
+| 精化／`requires`／`ensures` 驗證失敗 | `verum verify`（或 `verum verify --dump-smt <DIR>`） | 印出具體的求解器反例，並可選擇傾印 `.smt2` 查詢檔 |
+| `&checked T` 逃逸錯誤（`E310`）或非預期的 CBGR 檢查 | `verum analyze --escape` | 逃逸分析報告，說明為何參考停留在 Tier 0 |
+| 編譯器當機或內部錯誤報告 | `verum diagnose show` | 檢視擷取到的本機當機診斷套件與追蹤線索 |
+| 工具鏈、連結器或目標環境問題 | `verum doctor` | 檢查工具鏈健康狀態、目標平台與環境路徑 |
 
 ## 建置錯誤 {#build-errors}
 

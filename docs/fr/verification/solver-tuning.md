@@ -4,7 +4,7 @@ title: "Réglage du solveur"
 description: "Référence complète pour le réglage du moteur de vérification formelle de Verum — budgets, stratégies, profils, surcharges par module, paramètres de sous-systèmes indépendants du solveur et recettes de flux de travail."
 locale: "fr"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "44e5bd22e6b31f08"
+canonicalSha256: "bd423fd067080e9d"
 slug: "/fr/docs/verification/solver-tuning"
 ---
 
@@ -26,6 +26,17 @@ Les implémentations de solveurs sous-jacentes sont des composants internes du
 compilateur ; les manifestes publics et les options CLI exposent des contrôles
 au niveau des stratégies et des sous-systèmes plutôt que des tables propres à
 un éditeur de solveur.
+
+## Recettes rapides — du symptôme au réglage {#symptom-to-knob}
+
+| Symptôme | Premier paramètre à ajuster | Emplacement |
+|---|---|---|
+| Une seule fonction difficile expire | `@verify(thorough)` (délai ×2 + course en portefeuille) | Attribut de fonction |
+| Inspecter les requêtes de solveur générées ou les temps par clause | `verum verify --dump-smt <DIR>` / `--profile-obligation` | Option CLI |
+| Le build CI passe trop de temps à vérifier | `--timeout <SECS>` ou `[verify] total_budget` | CLI / `verum.toml` |
+| Boucles de quantificateurs / `forall` renvoyant `Unknown` | Régler l’élimination de quantificateurs / limites MBQI / E-matching | `[verify.quantifiers]` |
+| Preuve de niveau audit exigeant une contre-vérification | `@verify(certified)` ou `verum verify --mode certified` | Attribut / CLI |
+| Itération rapide pendant le prototypage | `@verify(runtime)` ou `verum verify --mode runtime` | Attribut / CLI |
 
 ---
 

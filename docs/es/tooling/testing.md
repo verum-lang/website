@@ -4,7 +4,7 @@ title: Pruebas
 description: "Documentación de Verum: Pruebas."
 locale: "es"
 canonicalId: "tooling/testing"
-canonicalSha256: "52b4e628c3c691ad"
+canonicalSha256: "1717ae3029882166"
 slug: "/es/docs/tooling/testing"
 ---
 
@@ -28,6 +28,16 @@ verum test --list             # no ejecuta, solo imprime lo descubierto
 verum test --format junit     # emite JUnit XML para CI
 verum bench                   # ejecuta cada @bench con muestreo por presupuesto de tiempo
 ```
+
+## Elegir un estilo de prueba o verificación {#choosing-a-testing-style}
+
+| Mecanismo | Alcance | Cuándo usarlo |
+|---|---|---|
+| `@test` | Ejemplo concreto / regresión | Escenarios específicos, casos límite y flujos de integración bajo `tests/` |
+| `@test_case(...)` | Tabla parametrizada | Ejecutar un mismo cuerpo de aserción sobre filas seleccionadas de entrada/salida |
+| `@property` | Aleatorizado (`256` casos por defecto + reducción) | Leyes algebraicas, idas y vueltas e invariantes sobre dominios amplios de entrada |
+| `@bench` | Muestreo estadístico por presupuesto de tiempo | Seguimiento de rendimiento y comparaciones contra línea base mediante `verum bench` |
+| `verum verify` | Prueba SMT exhaustiva | Garantías matemáticas (`requires`, `ensures`, refinamientos) para *todas* las entradas |
 
 ## Descubrimiento {#discovery}
 

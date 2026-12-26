@@ -3,7 +3,7 @@ sidebar_position: 30
 title: "core.cli — declarative CLI framework"
 description: "Build command-line tools the Verum way: typed argument protocols (FromArg / ValueEnum), fluent AppBuilder, combinator parser, structured diagnostics, sysexits-aligned exit codes, shell completions, man pages, JSON schema, config resolution, taint tracking, REPL host, and SAT/structural grammar verification."
 status: regression-only
-status_detail: "Interpreter unit tests cover ExitCode, ParseErrorKind, and ParseDiagnostic in core.cli.error. Builder, parser, help, verification, completion, manpage, config, REPL, and auxiliary submodules carry unverified suites or lack end-to-end coverage, and the @command derive macro pass is not yet wired into the compiler pipeline."
+status_detail: "Interpreter unit tests cover ExitCode, ParseErrorKind, and ParseDiagnostic in core.cli.error. Builder, parser, help, verification, completion, manpage, config, REPL, and auxiliary submodules carry unverified suites or lack end-to-end coverage; record-type @command derives generate __cli_spec_for_<TypeName>, while sum-type subcommands remain unimplemented."
 slug: /docs/stdlib/cli
 ---
 
@@ -14,6 +14,15 @@ slug: /docs/stdlib/cli
 `core.cli` is Verum's standard-library toolkit for building command-line interfaces. It models a CLI as a value-typed `CommandSpec` tree—arguments, flags, subcommands, relational groups, refinements, environment fallbacks, and examples—from which parsing, adaptive help rendering, shell completions, `man(1)` pages, JSON schema export, REPL dispatch, and static grammar verification are all derived from one definition.
 
 Choose `core.cli` when building multi-flag or subcommand-driven tools that benefit from typed specs, generated help/completions/manpages, and grammar verification. For lightweight single-file automation scripts that only inspect positional `args()` or run external processes, prefer [`core.shell.script`](./shell.md#script).
+
+### Choosing an API style {#choosing-an-api-style}
+
+| Approach | Module / Feature | Best used for |
+|---|---|---|
+| **Fluent `AppBuilder` + `HandlerContext`** | `core.cli.builder` + `core.cli.runtime` | Production multi-subcommand CLIs with full help, completions, man pages, and JSON schema |
+| **`@command` derive on record types** | `core.cli.derive` (`__cli_spec_for_<Type>`) | Generating a `CommandSpec` directly from a typed flag/arg record |
+| **Combinator parser** | `core.cli.parser` | Custom argument grammars or embedding flag parsing without `App` dispatch |
+| **Lightweight shell script** | [`core.shell.script`](./shell.md#script) | Single-file DevOps/automation scripts reading `args()` and invoking tools |
 
 ## Quick start
 

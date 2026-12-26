@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — декларативний фреймворк CLI"
 description: "Створення інструментів командного рядка у стилі Verum: типізовані протоколи аргументів (FromArg / ValueEnum), плавний конструктор AppBuilder, парсер на комбінаторах, структурована діагностика, коди виходу за стандартом sysexits, автодоповнення оболонки, man-сторінки, JSON Schema, розв'язання конфігурації, відстеження забрудненості (taint), хост REPL та верифікація граматики через SAT/структурні перевірки."
 status: regression-only
-status_detail: "Модульні тести інтерпретатора покривають ExitCode, ParseErrorKind і ParseDiagnostic у core.cli.error. Підмодулі builder, parser, help, verification, completion, manpage, config, REPL та допоміжні підмодулі мають неверифіковані набори або не мають наскрізного покриття, а прохід макросу @command derive ще не підключено до конвеєра компілятора."
+status_detail: "Модульні тести інтерпретатора покривають ExitCode, ParseErrorKind і ParseDiagnostic у core.cli.error. Підмодулі builder, parser, help, verification, completion, manpage, config, REPL та допоміжні підмодулі мають неверифіковані набори або не мають наскрізного покриття; derive-макрос @command для типів записів генерує __cli_spec_for_<TypeName>, тоді як підкоманди для сум-типів залишаються нереалізованими."
 slug: "/uk/docs/stdlib/cli"
 locale: "uk"
 canonicalId: "stdlib/cli"
-canonicalSha256: "321e2db4fd9836e2"
+canonicalSha256: "7623520588688341"
 ---
 
 # `core.cli` — декларативний фреймворк CLI {#core-cli-declarative-cli-framework}
@@ -26,6 +26,15 @@ canonicalSha256: "321e2db4fd9836e2"
 верифікація граматики. Для легких однофайлових скриптів автоматизації, що лише
 переглядають позиційні `args()` або запускають зовнішні процеси, надавайте перевагу
 [`core.shell.script`](./shell.md#script).
+
+### Вибір стилю API {#choosing-an-api-style}
+
+| Підхід | Модуль / Можливість | Для чого найкраще підходить |
+|---|---|---|
+| **Плавний `AppBuilder` + `HandlerContext`** | `core.cli.builder` + `core.cli.runtime` | Продакшн-CLI з багатьма підкомандами, повною довідкою, автодоповненням, man-сторінками та JSON Schema |
+| **Derive `@command` на типах записів** | `core.cli.derive` (`__cli_spec_for_<Type>`) | Генерація `CommandSpec` безпосередньо з типізованого запису прапорців і аргументів |
+| **Парсер на комбінаторах** | `core.cli.parser` | Власні граматики аргументів або вбудовування розбору прапорців без диспетчеризації `App` |
+| **Легкий скрипт оболонки** | [`core.shell.script`](./shell.md#script) | Однофайлові DevOps-/автоматизаційні скрипти, що читають `args()` і викликають утиліти |
 
 ## Швидкий старт {#quick-start}
 

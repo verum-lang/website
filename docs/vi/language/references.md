@@ -4,7 +4,7 @@ title: "Tham chiếu"
 description: "Tài liệu Verum: Tham chiếu."
 locale: "vi"
 canonicalId: "language/references"
-canonicalSha256: "d57b8298e1cfa7d0"
+canonicalSha256: "6ad37895b7478252"
 slug: "/vi/docs/language/references"
 ---
 
@@ -24,6 +24,18 @@ Các tầng này độc lập với các [chế độ thực thi](/vi/docs/archi
 thông dịch / bản địa (native). Các bố cục dưới đây mô tả cấu trúc lúc
 chạy của CBGR, không phải một ABI hàm ngoại ổn định cho mọi tham chiếu
 đã hạ bậc (lowered).
+
+## Tổng quan sở hữu và mượn {#ownership-and-borrowing-at-a-glance}
+
+| Dạng | Quyền sở hữu | Kiểm tra an toàn | Công dụng điển hình |
+|---|---|---|---|
+| `T` | Giá trị sở hữu (sao chép theo giá trị / di chuyển với `affine`) | Lúc biên dịch | Truyền dữ liệu mặc định và biến cục bộ |
+| `&T` / `&mut T` | Tham chiếu mượn được quản lý | Kiểm tra đầu CBGR (~1.2–1.7 ns; ngân sách `< 15 ns`) | Mượn mặc định ở mọi nơi |
+| `&checked T` / `&checked mut T` | Tham chiếu mượn tĩnh | Bằng chứng thoát từ trình biên dịch (0 ns) | Vòng lặp nóng đã chứng minh cục bộ |
+| `&unsafe T` / `&unsafe mut T` | Tham chiếu mượn không kiểm tra | Bằng chứng an toàn của lập trình viên (0 ns) | Nội bộ unsafe đã kiểm toán & kernel |
+| `Heap<T>` | Cấp phát heap duy nhất | Đầu CBGR + hủy xác định | Kiểu đệ quy, địa chỉ ghim ổn định |
+| `Shared<T>` | Chủ sở hữu heap đếm tham chiếu nguyên tử | Đếm tham chiếu nguyên tử + CBGR | Trạng thái dùng chung bất biến / khả biến nội tại giữa các tác vụ |
+| `*const T` / `*mut T` | Con trỏ ABI C thô | Cần `unsafe` để giải tham chiếu | Ranh giới FFI (`extern "C"`) và MMIO |
 
 ## Tầng 0 — `&T` (được quản lý) {#tier-0-t-managed}
 

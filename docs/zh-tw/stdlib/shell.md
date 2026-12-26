@@ -7,7 +7,7 @@ status_detail: "直譯器一致性測試涵蓋 core-tests/shell/escape（complet
 slug: "/zh-tw/docs/stdlib/shell"
 locale: "zh-tw"
 canonicalId: "stdlib/shell"
-canonicalSha256: "32e710665b6f65be"
+canonicalSha256: "a56129f3ae0c042a"
 ---
 
 # `core.shell` — 型別化 Shell 指令碼 {#core-shell-typed-shell-scripting}
@@ -17,6 +17,17 @@ canonicalSha256: "32e710665b6f65be"
 `core.shell` 是 Verum 的 Shell 指令碼框架。它結合了 Shell 的人體工學（`sh#"..."` 標籤字面值、管線、glob 匹配、檔案監視器、互動提示、訊號以及行程內檔案／文字內建操作）與系統語言的保證：自動跳脫的指令插值、具型別的 `ShellResult` / `ShellError` 值、受 CBGR（基於權能與世代的參考）管理的仿射 OS 資源（`ShellFd`、`TempFile`、`FileLock`）、權能原則（`PermissionSet`），以及針對 `git`、`docker` 與 `kubectl` 的型別化指令 DSL。
 
 針對編排程序與檔案的自動化、建置、部署及 DevOps 指令碼，請選擇 `core.shell`。設計複雜的旗標／子命令引數介面時請選擇 [`core.cli`](./cli.md)，而要在 Verum 宿主應用程式中內嵌執行期指令碼直譯器時則請選擇 [`core.script`](./script.md)。
+
+### 選擇 Shell 介面 {#choosing-a-shell-interface}
+
+| 介面 | 範例 | 最適合用於 |
+|---|---|---|
+| **`sh#"..."` 標籤字面值** | `sh#"rg ${pat} src".run_check().await?` | 具備自動 Shell 注入跳脫的簡潔指令 |
+| **`run` / `run_check` / `sh_with_cancel`** | `core.shell.exec` | 具備明確取消與結束狀態檢查的直接程序執行 |
+| **`Executor` + `ShellRetryPolicy`** | `Executor.new().with_retry(...).with_timeout(dur#"30s")` | 需要重試、退避與逾時控制的不穩定網路／CI 步驟 |
+| **`Pipeline` + 轉導器** | `pipeline(...).pipe(...).run()` | 交錯執行多階段指令與行程內逐行轉換 |
+| **型別化 DSL（`git`、`docker`、`kubectl`）** | `core.shell.dsl.*` | 透過精化輸入（`GitUrl`、`DockerImage`、`KubeName`）提早拒絕格式錯誤的引數 |
+| **純內建操作** | `core.shell.builtins`（`cp`、`mkdir_p`、`cat`、`which`） | 無須衍生外部二進位檔的跨平台檔案／路徑步驟 |
 
 ## 快速入門 {#quick-start}
 

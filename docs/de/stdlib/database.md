@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (domain). Allgemeine Fehler-, Typ- und Migrationsmodule sowie ausgewählte MySQL-/PostgreSQL-Wire- und Authentifizierungsmodule verfügen über Interpreter-Abdeckung in core-tests/database; die native SQLite-Engine und Live-Multi-Backend-Pfade bleiben teilweise oder unverifiziert."
 locale: "de"
 canonicalId: "stdlib/database"
-canonicalSha256: "ae6e6a9cd7b4534b"
+canonicalSha256: "00c138e458fea899"
 slug: "/de/docs/stdlib/database"
 ---
 
@@ -26,6 +26,15 @@ Diese Seite dokumentiert sowohl die Backend-übergreifenden **Spindle**-Abstrakt
 (Verbindungspools, Capability-Handles, Wiederholungsversuche, Migrationen und
 herstellerübergreifende Parität) als auch die API der eingebetteten
 **loom**-Engine (`core.database.sqlite.native`).
+
+## Auswahl eines Backends {#choosing-a-backend}
+
+| Backend | Mount-Pfad | Einsatzmodell | Fehlertyp |
+|---|---|---|---|
+| **SQLite („loom“)** | `core.database.sqlite` | Eingebettete, rein in Verum geschriebene In-Process-Engine (ohne C / `libsqlite3`) | `SqliteApiDbError` (wird an der Spindle-Grenze auf `DbError` abgebildet) |
+| **PostgreSQL** | `core.database.postgres` | Vernetztes PostgreSQL-v3-Wire-Protokoll (`PgAdapter` / `PgPool`, ohne `libpq`) | `DbError` |
+| **MySQL** | `core.database.mysql` | Vernetztes MySQL-8-Binärprotokoll (ohne `libmysqlclient`) | `DbError` |
+| **Backend-agnostischer Code** | `core.database.common` | Generisch über `Adapter`- / `Connection`- / `Pool<Mode>`-Protokolle | `DbError` |
 
 ## Eingebettete SQLite-Engine („loom“) {#embedded-sqlite-engine-loom}
 

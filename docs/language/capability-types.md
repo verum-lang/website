@@ -18,6 +18,14 @@ before any call site. A `Database with [Read]` **cannot** call
 `.write(...)` — not because of a runtime check, but because the method
 resolution refuses to find the symbol.
 
+## Three capability layers compared {#three-capability-layers-compared}
+
+| Mechanism | Syntax / Module | Enforced when | What it controls |
+|---|---|---|---|
+| **Context System (DI)** | `using [Database, Logger]` + `provide` | Compile-time wiring + task-local lookup | *Which* service dependencies a function can reach |
+| **Capability types** | `Database with [Read]` | Compile-time method resolution (0 ns) | *Which operations* are visible on a handle already in scope (attenuation only) |
+| **CBGR `epoch_caps` & `PermissionRouter`** | `ThinRef` capability bits / `core.security.permission` | Runtime memory/OS boundary check | Pointer read/write/delegate rights and host OS resource policy |
+
 ## Syntax
 
 ```ebnf

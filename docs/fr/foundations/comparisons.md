@@ -4,7 +4,7 @@ title: Comparaisons
 description: "Positionnement de Verum face à Rust, OCaml, Swift, Idris, Dafny et F*."
 locale: "fr"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "7b94c885ccd33bf0"
+canonicalSha256: "a9bf16962eae2af8"
 slug: "/fr/docs/foundations/comparisons"
 ---
 
@@ -14,6 +14,16 @@ Un positionnement face aux langages dont Verum emprunte les idées et
 dont il est le plus susceptible d’attirer les utilisateurs. Les positions
 sont honnêtes : lorsqu’un langage concurrent est le bon choix pour une
 tâche, cette page le dit clairement.
+
+## Sélecteur rapide : quel langage pour quelle charge de travail {#which-language-for-which-workload}
+
+| Charge de travail | Meilleur choix | Pourquoi |
+|---|---|---|
+| Services système vérifiés, API, parseurs, moteurs BD/crypto sans annotations de durée de vie | **Verum** | AOT LLVM natif + sûreté CBGR + raffinements de première classe, contextes et vérification SMT graduelle |
+| Code temps réel dur / noyau nécessitant dès aujourd’hui un écosystème mature à borrow-checker | **Rust** | Écosystème `crates.io` mature et chaîne d’outils borrow-checker éprouvée |
+| Applications pour l’écosystème Apple et frameworks d’interface | **Swift** | Intégration native Cocoa/SwiftUI et outillage du SDK Apple |
+| Mathématiques pures vérifiées mécaniquement et preuve interactive de théorèmes avant tout | **Lean 4 / Idris 2 / F\*** | Écosystèmes dédiés aux assistants de preuve et bibliothèques de tactiques |
+| Enseignement ou vérification d’algorithmes autonomes sans E/S système natives | **Dafny** | Langage léger axé sur la vérification ciblant des environnements d’exécution managés |
 
 ## Tableau récapitulatif {#tl-dr-table}
 

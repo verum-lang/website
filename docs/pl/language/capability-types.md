@@ -4,7 +4,7 @@ title: Typy uprawnień
 description: "Bezpieczne typowo osłabianie uprawnień za pomocą `T with [Read, Write, ...]`."
 locale: "pl"
 canonicalId: "language/capability-types"
-canonicalSha256: "d483fb716adbfc75"
+canonicalSha256: "2ef6a6d838dcb945"
 slug: "/pl/docs/language/capability-types"
 ---
 
@@ -21,6 +21,14 @@ Typy uprawnień zawężają efektywne API typu na poziomie typów, zanim
 dojdzie do jakiegokolwiek wywołania. `Database with [Read]` **nie może**
 wywołać `.write(...)` — nie z powodu sprawdzenia w czasie wykonania, lecz
 dlatego, że rozwiązywanie metod odmawia odnalezienia tego symbolu.
+
+## Porównanie trzech warstw uprawnień {#three-capability-layers-compared}
+
+| Mechanizm | Składnia / Moduł | Kiedy egzekwowany | Co kontroluje |
+|---|---|---|---|
+| **System kontekstów (DI)** | `using [Database, Logger]` + `provide` | Wiązanie w czasie kompilacji + odczyt w przestrzeni zadania | *Do jakich* zależności usługowych funkcja ma dostęp |
+| **Typy uprawnień** | `Database with [Read]` | Rozwiązywanie metod w czasie kompilacji (0 ns) | *Jakie operacje* są widoczne na uchwycie będącym już w zakresie (wyłącznie zawężanie) |
+| **`epoch_caps` CBGR i `PermissionRouter`** | Bity uprawnień `ThinRef` / `core.security.permission` | Sprawdzenie w czasie wykonania na granicy pamięci/OS | Prawa odczytu/zapisu/delegacji wskaźnika oraz polityka zasobów systemu operacyjnego |
 
 ## Składnia {#syntax}
 

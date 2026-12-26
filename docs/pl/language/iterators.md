@@ -3,7 +3,7 @@ title: Iteratory
 description: "Protokół Iterator, leniwe adaptery, terminatory oraz reguły referencji decydujące o liczbie gwiazdek potrzebnych przy parametrze domknięcia."
 locale: "pl"
 canonicalId: "language/iterators"
-canonicalSha256: "b8c269ccbaa29bb9"
+canonicalSha256: "7c1699156e0c91fe"
 slug: "/pl/docs/language/iterators"
 ---
 
@@ -216,3 +216,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## Zobacz też {#see-also}
+
+- **[Wyrażenia komprehensyjne](/pl/docs/language/comprehensions)** — `[expr for x in xs if cond]`, `map{...}`, `set{...}` oraz `gen{...}`.
+- **[Funkcje generatorowe](/pl/docs/language/functions#generator-functions)** — `fn*` oraz `async fn*` z `yield`.
+- **[`core.collections`](/pl/docs/stdlib/collections)** — `List`, `Deque`, `Map`, `Set` oraz metody iteratorów na kolekcjach.

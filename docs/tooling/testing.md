@@ -24,6 +24,16 @@ verum test --format junit     # emit JUnit XML for CI
 verum bench                   # run every @bench with time-budget sampling
 ```
 
+## Choosing a testing or verification style {#choosing-a-testing-style}
+
+| Mechanism | Scope | When to use |
+|---|---|---|
+| `@test` | Concrete example / regression | Specific scenarios, edge cases, integration flows under `tests/` |
+| `@test_case(...)` | Parametrised table | Running one assertion body across curated input/output rows |
+| `@property` | Randomised (default `256` cases + shrinking) | Algebraic laws, round-trips, invariants over broad input domains |
+| `@bench` | Time-budget statistical sampling | Performance tracking and baseline comparisons via `verum bench` |
+| `verum verify` | Exhaustive SMT proof | Mathematical guarantees (`requires`, `ensures`, refinements) over *all* inputs |
+
 ## Discovery
 
 `verum test` walks `tests/*.vr` (recursively) and collects:

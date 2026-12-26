@@ -4,7 +4,7 @@ title: 權能型別
 description: "透過 `T with [Read, Write, ...]` 實現型別安全的權能衰減。"
 locale: "zh-tw"
 canonicalId: "language/capability-types"
-canonicalSha256: "d483fb716adbfc75"
+canonicalSha256: "2ef6a6d838dcb945"
 slug: "/zh-tw/docs/language/capability-types"
 ---
 
@@ -16,6 +16,14 @@ Verum 具備兩種互補的相依性注入機制：
 - **權能（Capabilities）**（`Database with [Read]`）— 函式被允許對已經擁有的資源做*什麼*。
 
 權能型別會在任何呼叫點之前，於型別層級限縮型別的有效 API。`Database with [Read]` **無法**呼叫 `.write(...)` — 這並非因為執行期檢查，而是因為方法解析器拒絕尋找該符號。
+
+## 三層權能機制比較 {#three-capability-layers-compared}
+
+| 機制 | 語法／模組 | 何時強制執行 | 控制範圍 |
+|---|---|---|---|
+| **上下文系統（DI）** | `using [Database, Logger]` + `provide` | 編譯期接線 + 任務區域查找 | 函式可以觸及*哪些*服務相依性 |
+| **權能型別** | `Database with [Read]` | 編譯期方法解析（0 ns） | 已在作用域內的控制代碼上可見*哪些操作*（僅限衰減） |
+| **CBGR `epoch_caps` 與 `PermissionRouter`** | `ThinRef` 權能位元 / `core.security.permission` | 執行期記憶體／OS 邊界檢查 | 指標的讀取／寫入／委派權限與宿主 OS 資源原則 |
 
 ## 語法 {#syntax}
 

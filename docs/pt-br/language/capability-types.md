@@ -4,7 +4,7 @@ title: Tipos de Capacidade
 description: "Atenuação de capacidades com segurança de tipos via `T with [Read, Write, ...]`."
 locale: "pt-br"
 canonicalId: "language/capability-types"
-canonicalSha256: "d483fb716adbfc75"
+canonicalSha256: "2ef6a6d838dcb945"
 slug: "/pt-br/docs/language/capability-types"
 ---
 
@@ -16,6 +16,14 @@ Verum possui dois mecanismos complementares de injeção de dependência:
 - **Capacidades** (`Database with [Read]`) — *o que* uma função tem permissão para fazer com um recurso que ela já possui.
 
 Tipos de capacidade restringem a API efetiva de um tipo no nível de tipos, antes de qualquer local de chamada. Um `Database with [Read]` **não pode** chamar `.write(...)` — não por causa de uma verificação em tempo de execução, mas porque a resolução de métodos se recusa a encontrar o símbolo.
+
+## As três camadas de capacidade comparadas {#three-capability-layers-compared}
+
+| Mecanismo | Sintaxe / Módulo | Aplicado quando | O que controla |
+|---|---|---|---|
+| **Sistema de Contextos (DI)** | `using [Database, Logger]` + `provide` | Ligação em tempo de compilação + consulta local à tarefa | *Quais* dependências de serviço uma função pode alcançar |
+| **Tipos de capacidade** | `Database with [Read]` | Resolução de métodos em tempo de compilação (0 ns) | *Quais operações* ficam visíveis em um handle já em escopo (apenas atenuação) |
+| **`epoch_caps` do CBGR e `PermissionRouter`** | Bits de capacidade de `ThinRef` / `core.security.permission` | Verificação de fronteira de memória/SO em tempo de execução | Direitos de leitura/escrita/delegação do ponteiro e política de recursos do SO hospedeiro |
 
 ## Sintaxe {#syntax}
 

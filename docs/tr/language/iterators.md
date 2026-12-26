@@ -3,7 +3,7 @@ title: Yineleyiciler
 description: "Iterator protokolü, tembel bağdaştırıcılar, sonlandırıcılar ve bir kapanış parametresinin kaç yıldız gerektirdiğini belirleyen referans kuralları."
 locale: "tr"
 canonicalId: "language/iterators"
-canonicalSha256: "b8c269ccbaa29bb9"
+canonicalSha256: "7c1699156e0c91fe"
 slug: "/tr/docs/language/iterators"
 ---
 
@@ -216,3 +216,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## Ayrıca bakınız {#see-also}
+
+- **[Kavramalar (Comprehensions)](/tr/docs/language/comprehensions)** — `[expr for x in xs if cond]`, `map{...}`, `set{...}` ve `gen{...}`.
+- **[Üreteç işlevleri](/tr/docs/language/functions#generator-functions)** — `yield` ile `fn*` ve `async fn*`.
+- **[`core.collections`](/tr/docs/stdlib/collections)** — `List`, `Deque`, `Map`, `Set` ve koleksiyon yineleyici yöntemleri.

@@ -4,7 +4,7 @@ title: 引用
 description: "Verum 文档：引用。"
 locale: "zh"
 canonicalId: "language/references"
-canonicalSha256: "d57b8298e1cfa7d0"
+canonicalSha256: "6ad37895b7478252"
 slug: "/zh/docs/language/references"
 ---
 
@@ -22,6 +22,18 @@ Verum 提供三个引用层级以及裸指针。引用语法用于选择安全�
 这些层级独立于解释器/原生的[执行模式](/zh/docs/architecture/runtime-tiers)。
 下文给出的布局描述的是 CBGR 运行时结构，而非面向每一个降级后引用的
 稳定外部函数 ABI。
+
+## 所有权与借用一览 {#ownership-and-borrowing-at-a-glance}
+
+| 形式 | 所有权 | 安全性检查 | 典型用途 |
+|---|---|---|---|
+| `T` | 拥有值（按值复制 / `affine` 类型则移动） | 编译期 | 默认的数据传递与局部值 |
+| `&T` / `&mut T` | 借用的托管引用 | CBGR 头检查（约 1.2–1.7 ns；预算 `< 15 ns`） | 随处可用的默认借用 |
+| `&checked T` / `&checked mut T` | 借用的静态引用 | 编译器逃逸证明（0 ns） | 已证明局部的热循环 |
+| `&unsafe T` / `&unsafe mut T` | 借用的未检查引用 | 程序员安全性证明（0 ns） | 经审计的 unsafe 内部实现与内核 |
+| `Heap<T>` | 独占堆分配 | CBGR 头 + 确定性析构（drop） | 递归类型、稳定的固定地址 |
+| `Shared<T>` | 原子引用计数堆所有者 | 原子引用计数 + CBGR | 跨任务共享的不可变 / 内部可变状态 |
+| `*const T` / `*mut T` | 裸 C-ABI 指针 | 解引用需要 `unsafe` | FFI 边界（`extern "C"`）与 MMIO |
 
 ## Tier 0 —— `&T`（托管引用） {#tier-0-t-managed}
 

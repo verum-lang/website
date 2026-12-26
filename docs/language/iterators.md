@@ -245,3 +245,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## See also {#see-also}
+
+- **[Comprehensions](/docs/language/comprehensions)** — `[expr for x in xs if cond]`, `map{...}`, `set{...}`, and `gen{...}`.
+- **[Generator functions](/docs/language/functions#generator-functions)** — `fn*` and `async fn*` with `yield`.
+- **[`core.collections`](/docs/stdlib/collections)** — `List`, `Deque`, `Map`, `Set`, and collection iterator methods.

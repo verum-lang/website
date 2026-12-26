@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — 声明式 CLI 框架"
 description: "以 Verum 方式构建命令行工具：类型化参数协议（FromArg / ValueEnum）、流式 AppBuilder、组合子解析器、结构化诊断、符合 sysexits 的退出码、Shell 补全、man 手册页、JSON Schema、配置解析、污点追踪、REPL 宿主以及 SAT/结构语法验证。"
 status: regression-only
-status_detail: "解释器单元测试覆盖了 core.cli.error 中的 ExitCode、ParseErrorKind 与 ParseDiagnostic。builder、parser、help、verify、completion、manpage、config、repl 及辅助子模块目前带有未验证的测试套件或缺少端到端覆盖，且 @command 派生宏尚未接入编译器管线。"
+status_detail: "解释器单元测试覆盖了 core.cli.error 中的 ExitCode、ParseErrorKind 与 ParseDiagnostic。builder、parser、help、verification、completion、manpage、config、repl 及辅助子模块目前带有未验证的测试套件或缺少端到端覆盖；记录类型的 @command 派生会生成 __cli_spec_for_<TypeName>，而和类型子命令仍未实现。"
 slug: "/zh/docs/stdlib/cli"
 locale: "zh"
 canonicalId: "stdlib/cli"
-canonicalSha256: "321e2db4fd9836e2"
+canonicalSha256: "7623520588688341"
 ---
 
 # `core.cli` — 声明式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -17,6 +17,15 @@ canonicalSha256: "321e2db4fd9836e2"
 `core.cli` 是 Verum 用于构建命令行界面的标准库工具包。它将 CLI 建模为一棵值类型的 `CommandSpec` 树——包含参数、标志、子命令、关系组、精化约束、环境变量回退与示例——由此单一定义派生出参数解析、自适应帮助渲染、Shell 补全脚本、`man(1)` 手册页、JSON Schema 导出、REPL 分派与静态语法验证。
 
 当构建受益于类型化规范、自动生成的帮助/补全/手册页以及语法验证的多标志或子命令驱动工具时，请选用 `core.cli`。对于仅检查位置参数 `args()` 或运行外部进程的轻量级单文件自动化脚本，优先选择 [`core.shell.script`](./shell.md#script)。
+
+### 选择 API 风格 {#choosing-an-api-style}
+
+| 方式 | 模块 / 特性 | 最适用场景 |
+|---|---|---|
+| **流式 `AppBuilder` + `HandlerContext`** | `core.cli.builder` + `core.cli.runtime` | 具备完整帮助、补全、手册页与 JSON Schema 的生产级多子命令 CLI |
+| **记录类型上的 `@command` 派生** | `core.cli.derive`（`__cli_spec_for_<Type>`） | 直接从类型化的标志/参数记录生成 `CommandSpec` |
+| **组合子解析器** | `core.cli.parser` | 自定义参数语法或在不借助 `App` 分派的情况下嵌入标志解析 |
+| **轻量级 Shell 脚本** | [`core.shell.script`](./shell.md#script) | 读取 `args()` 并调用外部工具的单文件 DevOps/自动化脚本 |
 
 ## 快速开始 {#quick-start}
 

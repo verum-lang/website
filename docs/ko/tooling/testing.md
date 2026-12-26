@@ -4,7 +4,7 @@ title: 테스트
 description: "Verum 문서: 테스트."
 locale: "ko"
 canonicalId: "tooling/testing"
-canonicalSha256: "52b4e628c3c691ad"
+canonicalSha256: "1717ae3029882166"
 slug: "/ko/docs/tooling/testing"
 ---
 
@@ -27,6 +27,16 @@ verum test --list             # don't run, just print what was discovered
 verum test --format junit     # emit JUnit XML for CI
 verum bench                   # run every @bench with time-budget sampling
 ```
+
+## 테스트 또는 검증 방식 선택하기 {#choosing-a-testing-style}
+
+| 메커니즘 | 범위 | 사용 시점 |
+|---|---|---|
+| `@test` | 구체적 예제 / 회귀 테스트 | `tests/` 아래의 특정 시나리오, 엣지 케이스, 통합 흐름 |
+| `@test_case(...)` | 매개변수화 테이블 | 선별된 입력/출력 행에 대해 하나의 단언문 본문을 반복 실행 |
+| `@property` | 무작위 입력 (기본 `256`회 + 축소) | 넓은 입력 도메인에 걸친 대수 법칙, 왕복 변환, 불변식 |
+| `@bench` | 시간 예산 기반 통계 샘플링 | `verum bench`를 통한 성능 추적 및 기준선 비교 |
+| `verum verify` | 전수 SMT 증명 | *모든* 입력에 대한 수학적 보장 (`requires`, `ensures`, 정제 타입) |
 
 ## 탐색 {#discovery}
 

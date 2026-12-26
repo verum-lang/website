@@ -5,7 +5,7 @@ status: partial
 status_detail: "Cincin 5 (domain). Modul error/types/migrations umum serta sejumlah modul wire dan autentikasi MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; mesin SQLite natif dan jalur multi-backend langsung masih bersifat parsial atau belum terverifikasi."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "ae6e6a9cd7b4534b"
+canonicalSha256: "00c138e458fea899"
 slug: "/id/docs/stdlib/database"
 ---
 
@@ -27,6 +27,15 @@ basis data murni-Verum di bawah satu namespace:
 Halaman ini mendokumentasikan baik abstraksi lintas-backend **Spindle**
 (pool koneksi, handle kapabilitas, percobaan ulang, migrasi, dan paritas
 lintas-vendor) maupun API mesin tertanam **loom** (`core.database.sqlite.native`).
+
+## Memilih backend {#choosing-a-backend}
+
+| Backend | Jalur mount | Model deployment | Tipe galat |
+|---|---|---|---|
+| **SQLite ("loom")** | `core.database.sqlite` | Mesin tertanam murni-Verum dalam-proses (tanpa C / `libsqlite3`) | `SqliteApiDbError` (dipetakan ke `DbError` di batas Spindle) |
+| **PostgreSQL** | `core.database.postgres` | Protokol wire PostgreSQL v3 jaringan (`PgAdapter` / `PgPool`, tanpa `libpq`) | `DbError` |
+| **MySQL** | `core.database.mysql` | Protokol biner MySQL 8 jaringan (tanpa `libmysqlclient`) | `DbError` |
+| **Kode netral-backend** | `core.database.common` | Generik atas protokol `Adapter` / `Connection` / `Pool<Mode>` | `DbError` |
 
 ## Mesin SQLite tertanam ("loom") {#embedded-sqlite-engine-loom}
 

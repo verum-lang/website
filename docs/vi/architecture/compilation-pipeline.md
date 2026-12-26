@@ -4,7 +4,7 @@ title: "Quy trình biên dịch"
 description: "Các pha từ đầu đến cuối của trình biên dịch ưu tiên VBC trong Verum — phân tích cú pháp trực tiếp thành AST, đăng ký meta, kiểm chứng, phân tích ngữ nghĩa, hạ bậc VBC, đơn hình hóa, thực thi và liên kết."
 locale: "vi"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "36abc5de3571f32d"
+canonicalSha256: "815f35106f611177"
 slug: "/vi/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,18 @@ Trình biên dịch có **kiến trúc ưu tiên VBC** (VBC — mã byte Verum):
 mọi chương trình đều được hạ bậc xuống mã byte VBC, và VBC được thông
 dịch (Tầng 0) hoặc biên dịch thành mã máy gốc thông qua LLVM (Tầng 1).
 Việc điều phối nằm trong `verum_compiler::pipeline::CompilationPipeline`.
+
+## Gỡ lỗi theo pha {#debugging-by-phase}
+
+| Triệu chứng lỗi | Pha của đường ống | Crate phụ trách | Lệnh / cờ chẩn đoán |
+|---|---|---|---|
+| Lỗi cú pháp / token bất ngờ / từ khóa dành riêng (`E071`) | Pha 1 (Từ vựng & Cú pháp) | `verum_lexer`, `verum_fast_parser` | `verum check --parse-only` |
+| `@macro` không xác định, ước lượng meta hoặc literal gắn thẻ | Pha 2–3 (Meta) | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| Lỗi tinh chỉnh / `requires` / `ensures` (`E500`) | Pha 3a (Kiểm chứng) | `verum_verification`, `verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| Sai lệch kiểu (`E400`), giao thức (`E405`) hoặc mượn (`E312`) | Pha 4 (Ngữ nghĩa) | `verum_types`, `verum_cbgr` | `verum check` / `verum explain E####` |
+| Lỗi thoát `&checked T` (`E310`) hoặc kiểm tra CBGR ngoài ý muốn | Pha 4 (Phân tích thoát CBGR) | `verum_cbgr` | `verum analyze --escape` |
+| Ngữ cảnh chưa định nghĩa (`E605`) hoặc từ chối `Send`/`Sync` | Pha 4b–4c | `verum_types` | `verum check` |
+| Hạ bậc VBC / bẫy trình thông dịch hoặc sinh mã LLVM AOT | Pha 5–7 (Backend) | `verum_vbc`, `verum_codegen` | `verum run --interp` so với `verum build --timings` |
 
 ## Hình thái tổng thể {#high-level-shape}
 

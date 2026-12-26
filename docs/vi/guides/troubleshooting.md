@@ -4,7 +4,7 @@ title: Xử lý sự cố
 description: Các lỗi thường gặp và cách khắc phục.
 locale: "vi"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "6a166db2ae730ee5"
+canonicalSha256: "7aef87050477d609"
 slug: "/vi/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,17 @@ slug: "/vi/docs/guides/troubleshooting"
 Các hướng dẫn ngắn gọn cho những lỗi thường gặp. Để tra cứu một mã chẩn đoán cụ thể, hãy chạy
 `verum explain E####` (ví dụ: `verum explain E310` hoặc
 `verum explain E0601`).
+
+## Phân loại nhanh — từ triệu chứng đến lệnh {#symptom-to-command}
+
+| Triệu chứng | Lệnh đầu tiên cần chạy | Thông tin nhận được |
+|---|---|---|
+| Lỗi cú pháp, mount hoặc kiểu dữ liệu | `verum check` | Chẩn đoán frontend nhanh, không sinh mã hay liên kết |
+| Mã lỗi lạ (`E####` / `W####`) | `verum explain E####` | Giải thích quy tắc, ví dụ tái hiện tối giản và mẫu sửa lỗi |
+| Lỗi tinh chỉnh / `requires` / `ensures` | `verum verify` (hoặc `verum verify --dump-smt <DIR>`) | In phản ví dụ cụ thể từ bộ giải và tùy chọn xuất các truy vấn `.smt2` |
+| Lỗi thoát `&checked T` (`E310`) hoặc kiểm tra CBGR ngoài ý muốn | `verum analyze --escape` | Báo cáo phân tích thoát chỉ ra vì sao tham chiếu vẫn giữ ở Tầng 0 |
+| Trình biên dịch sập hoặc báo lỗi nội bộ | `verum diagnose show` | Kiểm tra gói sự cố cục bộ đã ghi lại cùng dấu vết thực thi |
+| Sự cố chuỗi công cụ, trình liên kết hoặc môi trường đích | `verum doctor` | Kiểm tra tình trạng chuỗi công cụ, target và đường dẫn môi trường |
 
 ## Lỗi biên dịch {#build-errors}
 

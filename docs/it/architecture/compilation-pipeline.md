@@ -4,7 +4,7 @@ title: Pipeline di compilazione
 description: "Fasi end-to-end del compilatore VBC-first di Verum: parsing diretto su AST, registrazione meta, verifica, analisi semantica, lowering a VBC, monomorfizzazione, esecuzione e linking."
 locale: "it"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "36abc5de3571f32d"
+canonicalSha256: "815f35106f611177"
 slug: "/it/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,18 @@ Il compilatore adotta un'**architettura VBC-first**: ogni programma
 esegue il lowering verso il bytecode VBC, e il VBC viene interpretato
 (Livello 0) oppure compilato in codice nativo tramite LLVM (Livello 1).
 L'orchestrazione risiede in `verum_compiler::pipeline::CompilationPipeline`.
+
+## Debug per fase {#debugging-by-phase}
+
+| Sintomo dell'errore | Fase della pipeline | Crate proprietario | Comando / flag diagnostico |
+|---|---|---|---|
+| Errore di sintassi / token inatteso / parola riservata (`E071`) | Fase 1 (Lex & Parse) | `verum_lexer`, `verum_fast_parser` | `verum check --parse-only` |
+| `@macro` sconosciuta, valutazione meta o letterale taggato | Fasi 2–3 (Meta) | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| Fallimento di raffinamento / `requires` / `ensures` (`E500`) | Fase 3a (Verifica) | `verum_verification`, `verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| Mancata corrispondenza di tipo (`E400`), protocollo (`E405`) o borrow (`E312`) | Fase 4 (Semantica) | `verum_types`, `verum_cbgr` | `verum check` / `verum explain E####` |
+| Errore di escape `&checked T` (`E310`) o controllo CBGR inatteso | Fase 4 (Escape CBGR) | `verum_cbgr` | `verum analyze --escape` |
+| Contesto non definito (`E605`) o rifiuto `Send`/`Sync` | Fasi 4b–4c | `verum_types` | `verum check` |
+| Lowering VBC / trap dell'interprete o codegen AOT LLVM | Fasi 5–7 (Backend) | `verum_vbc`, `verum_codegen` | `verum run --interp` vs `verum build --timings` |
 
 ## Struttura ad alto livello {#high-level-shape}
 

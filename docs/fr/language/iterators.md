@@ -3,7 +3,7 @@ title: Itérateurs
 description: "Le protocole Iterator, les adaptateurs paresseux, les terminateurs et les règles de références qui déterminent le nombre d'étoiles requis par un paramètre de fermeture."
 locale: "fr"
 canonicalId: "language/iterators"
-canonicalSha256: "b8c269ccbaa29bb9"
+canonicalSha256: "7c1699156e0c91fe"
 slug: "/fr/docs/language/iterators"
 ---
 
@@ -216,3 +216,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## Voir aussi {#see-also}
+
+- **[Compréhensions](/fr/docs/language/comprehensions)** — `[expr for x in xs if cond]`, `map{...}`, `set{...}` et `gen{...}`.
+- **[Fonctions génératrices](/fr/docs/language/functions#generator-functions)** — `fn*` et `async fn*` avec `yield`.
+- **[`core.collections`](/fr/docs/stdlib/collections)** — `List`, `Deque`, `Map`, `Set` et méthodes d’itérateurs des collections.

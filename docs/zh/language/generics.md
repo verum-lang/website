@@ -4,13 +4,24 @@ title: 泛型
 description: 类型参数、约束边界、高阶类型（HKT）、存在类型、种类标注、上下文多态与宇宙多态。
 locale: "zh"
 canonicalId: "language/generics"
-canonicalSha256: "7281d6767fd877ba"
+canonicalSha256: "2e9f4828891724e1"
 slug: "/zh/docs/language/generics"
 ---
 
 # 泛型 {#generics}
 
 Verum 中的泛型按**类型**、**编译期值**、**种类（kind）**、**上下文**以及（极少数情况下的）**宇宙层级（universe level）**对语言项进行参数化。本页将逐一介绍每一种形式。
+
+## 参数种类一览 {#parameter-kinds-at-a-glance}
+
+| 参数种类 | 语法 | 解析时机 | 运行时开销 |
+|---|---|---|---|
+| **类型参数** | `<T: Ord>` | 编译期单态化 | 0 ns |
+| **元编程 / 常量值** | `<N: meta USize>` | 编译期常量 | 0 ns |
+| **高阶类型（HKT）** | `<F<_>: Functor>` | 编译期类型构造器 | 0 ns |
+| **上下文多态** | `<using C>` | 继承 / 传播的依赖注入集合 | 0–30 ns |
+| **二阶多态函数** | `fn<R>(Reducer<B, R>) -> Reducer<A, R>` | 在函数类型内部量化 | 调用点分派 |
+| **宇宙层级** | `<universe u>` | 编译期分层（证明用途） | 0 ns（已擦除） |
 
 ## 类型参数 {#type-parameters}
 

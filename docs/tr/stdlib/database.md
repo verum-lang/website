@@ -5,7 +5,7 @@ status: partial
 status_detail: "Halka 5 (alan). Ortak hata/tür/göç modülleri ile seçili MySQL/PostgreSQL hat ve kimlik doğrulama modülleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; yerel SQLite motoru ve canlı çoklu arka uç yolları kısmi veya doğrulanmamış kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "ae6e6a9cd7b4534b"
+canonicalSha256: "00c138e458fea899"
 slug: "/tr/docs/stdlib/database"
 ---
 
@@ -28,6 +28,15 @@ Bu sayfa hem arka uçlar arası **Spindle** soyutlamalarını (bağlantı
 havuzları, yetki tutamaçları, yeniden denemeler, göçler ve satıcılar arası
 eşdeğerlik) hem de gömülü **loom** (`core.database.sqlite.native`) motoru
 API'sini belgeler.
+
+## Arka uç seçimi {#choosing-a-backend}
+
+| Arka uç | Bağlama (mount) yolu | Dağıtım modeli | Hata türü |
+|---|---|---|---|
+| **SQLite ("loom")** | `core.database.sqlite` | Süreç içi saf Verum gömülü motor (sıfır C / `libsqlite3`) | `SqliteApiDbError` (Spindle sınırında `DbError` türüne eşlenir) |
+| **PostgreSQL** | `core.database.postgres` | Ağ üzerinden PostgreSQL v3 hat protokolü (`PgAdapter` / `PgPool`, sıfır `libpq`) | `DbError` |
+| **MySQL** | `core.database.mysql` | Ağ üzerinden MySQL 8 ikili protokolü (sıfır `libmysqlclient`) | `DbError` |
+| **Arka uçtan bağımsız kod** | `core.database.common` | `Adapter` / `Connection` / `Pool<Mode>` protokolleri üzerinde genel | `DbError` |
 
 ## Gömülü SQLite motoru ("loom") {#embedded-sqlite-engine-loom}
 

@@ -3,7 +3,7 @@ title: 반복자
 description: "Iterator 프로토콜, 지연 어댑터, 종료자, 그리고 클로저 매개변수에 필요한 역참조(`*`) 개수를 결정하는 참조 규칙을 설명합니다."
 locale: "ko"
 canonicalId: "language/iterators"
-canonicalSha256: "b8c269ccbaa29bb9"
+canonicalSha256: "7c1699156e0c91fe"
 slug: "/ko/docs/language/iterators"
 ---
 
@@ -216,3 +216,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## 참고 항목 {#see-also}
+
+- **[컴프리헨션](/ko/docs/language/comprehensions)** — `[expr for x in xs if cond]`, `map{...}`, `set{...}`, `gen{...}`.
+- **[제너레이터 함수](/ko/docs/language/functions#generator-functions)** — `yield`를 사용하는 `fn*` 및 `async fn*`.
+- **[`core.collections`](/ko/docs/stdlib/collections)** — `List`, `Deque`, `Map`, `Set` 및 컬렉션 반복자 메서드.

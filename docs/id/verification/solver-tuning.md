@@ -4,7 +4,7 @@ title: Penyetelan Solver
 description: "Referensi lengkap untuk menyetel mesin verifikasi formal Verum — anggaran agnostik-solver, strategi, profil, penimpaan per modul, parameter subsistem, dan resep alur kerja."
 locale: "id"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "44e5bd22e6b31f08"
+canonicalSha256: "bd423fd067080e9d"
 slug: "/id/docs/verification/solver-tuning"
 ---
 
@@ -25,6 +25,17 @@ untuk ditandai.
 Implementasi solver yang mendasarinya merupakan komponen internal
 kompilator; manifes publik dan flag CLI mengekspos kontrol tingkat
 strategi dan tingkat subsistem alih-alih tabel backend khusus vendor.
+
+## Resep cepat — gejala ke kenop {#symptom-to-knob}
+
+| Gejala | Kenop pertama yang disesuaikan | Di mana |
+|---|---|---|
+| Satu fungsi berat kehabisan waktu | `@verify(thorough)` (batas waktu 2× + balapan portofolio) | Atribut fungsi |
+| Memeriksa kueri solver yang dihasilkan atau pewaktuan per klausa | `verum verify --dump-smt <DIR>` / `--profile-obligation` | Flag CLI |
+| Build CI menghabiskan waktu terlalu lama untuk memverifikasi | `--timeout <SECS>` atau `[verify] total_budget` | CLI / `verum.toml` |
+| Loop kuantor / `forall` mengembalikan `Unknown` | Setel batas eliminasi kuantor / MBQI / E-matching | `[verify.quantifiers]` |
+| Bukti tingkat audit yang memerlukan pemeriksaan silang | `@verify(certified)` atau `verum verify --mode certified` | Atribut / CLI |
+| Iterasi cepat selama pembuatan prototipe | `@verify(runtime)` atau `verum verify --mode runtime` | Atribut / CLI |
 
 ---
 

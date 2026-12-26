@@ -4,7 +4,7 @@ title: Referências
 description: "Documentação do Verum: Referências."
 locale: "pt-br"
 canonicalId: "language/references"
-canonicalSha256: "d57b8298e1cfa7d0"
+canonicalSha256: "6ad37895b7478252"
 slug: "/pt-br/docs/language/references"
 ---
 
@@ -23,6 +23,18 @@ nem transfere a posse do valor referenciado.
 Estes são independentes dos [modos de execução](/pt-br/docs/architecture/runtime-tiers) interpretador/nativo.
 Os layouts abaixo descrevem as estruturas de tempo de execução do CBGR, não uma
 ABI estável de função estrangeira para toda referência rebaixada.
+
+## Posse e empréstimo em resumo {#ownership-and-borrowing-at-a-glance}
+
+| Forma | Posse | Verificação de segurança | Uso típico |
+|---|---|---|---|
+| `T` | Valor possuído (cópia por valor / movimentação para `affine`) | Tempo de compilação | Passagem padrão de dados e valores locais |
+| `&T` / `&mut T` | Referência gerenciada emprestada | Verificação de cabeçalho CBGR (~1,2–1,7 ns; orçamento `< 15 ns`) | Empréstimo padrão em qualquer lugar |
+| `&checked T` / `&checked mut T` | Referência estática emprestada | Prova de escape do compilador (0 ns) | Laços críticos comprovadamente locais |
+| `&unsafe T` / `&unsafe mut T` | Referência não verificada emprestada | Prova de segurança do programador (0 ns) | Partes internas `unsafe` auditadas e kernels |
+| `Heap<T>` | Alocação única no heap | Cabeçalho CBGR + descarte determinístico | Tipos recursivos, endereços fixos estáveis |
+| `Shared<T>` | Proprietário no heap com contagem de referências atômica | Contagem de referências atômica + CBGR | Estado compartilhado imutável / com mutabilidade interior entre tarefas |
+| `*const T` / `*mut T` | Ponteiro bruto da ABI C | `unsafe` obrigatório para desreferenciar | Fronteiras FFI (`extern "C"`) e MMIO |
 
 ## Nível 0 — `&T` (gerenciada) {#tier-0-t-managed}
 

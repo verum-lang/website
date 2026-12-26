@@ -4,7 +4,7 @@ title: 求解器调优
 description: "Verum 形式化验证引擎调优完整参考——涵盖求解器无关的预算、策略、配置档、按模块覆盖、子系统参数以及常见工作流配置方案。"
 locale: "zh"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "44e5bd22e6b31f08"
+canonicalSha256: "bd423fd067080e9d"
 slug: "/zh/docs/verification/solver-tuning"
 ---
 
@@ -15,6 +15,17 @@ slug: "/zh/docs/verification/solver-tuning"
 如果你只想提高单函数的验证预算，使用 `@verify(thorough)` 即可，无需继续阅读。如果你需要在 CI 中限制内存、调优量词消去或插值，或调试卡住的证明，本页正是值得收藏的参考指南。
 
 底层求解器实现属于编译器内部细节；公开的清单与 CLI 标志暴露的是策略级与子系统级控制项，而非特定于厂商的后端配置表。
+
+## 快速配方——从症状到旋钮 {#symptom-to-knob}
+
+| 症状 | 首选调整旋钮 | 配置位置 |
+|---|---|---|
+| 单个复杂函数超时 | `@verify(thorough)`（2 倍超时 + 组合求解竞速） | 函数属性 |
+| 检查生成的求解器查询或各子句耗时 | `verum verify --dump-smt <DIR>` / `--profile-obligation` | CLI 标志 |
+| CI 构建验证耗时过长 | `--timeout <SECS>` 或 `[verify] total_budget` | CLI / `verum.toml` |
+| 量词循环 / `forall` 返回 `Unknown` | 调优量词消去 / MBQI / E-matching 限制 | `[verify.quantifiers]` |
+| 需要交叉检验的审计级证明 | `@verify(certified)` 或 `verum verify --mode certified` | 属性 / CLI |
+| 原型开发期间快速迭代 | `@verify(runtime)` 或 `verum verify --mode runtime` | 属性 / CLI |
 
 ---
 

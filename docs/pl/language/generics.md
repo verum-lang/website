@@ -4,13 +4,24 @@ title: Typy generyczne
 description: "Parametry typowe, ograniczenia, HKT, typy egzystencjalne, adnotacje rodzajów, polimorfizm kontekstów oraz polimorfizm uniwersów."
 locale: "pl"
 canonicalId: "language/generics"
-canonicalSha256: "7281d6767fd877ba"
+canonicalSha256: "2e9f4828891724e1"
 slug: "/pl/docs/language/generics"
 ---
 
 # Typy generyczne {#generics}
 
 Typy generyczne w Verum parametryzują elementy przez **typy**, **wartości czasu kompilacji**, **rodzaje (kinds)**, **konteksty** oraz (rzadko) **poziomy uniwersów**. Niniejsza strona omawia każdą z tych form.
+
+## Przegląd rodzajów parametrów {#parameter-kinds-at-a-glance}
+
+| Rodzaj parametru | Składnia | Kiedy rozwiązywany | Koszt w czasie wykonania |
+|---|---|---|---|
+| **Typ** | `<T: Ord>` | Monomorfizowany w czasie kompilacji | 0 ns |
+| **Wartość meta / stała** | `<N: meta USize>` | Stała czasu kompilacji | 0 ns |
+| **Wyższego rzędu (HKT)** | `<F<_>: Functor>` | Konstruktor typów czasu kompilacji | 0 ns |
+| **Polimorfizm kontekstów** | `<using C>` | Dziedziczony / propagowany zbiór DI | 0–30 ns |
+| **Funkcja polimorficzna rzędu 2** | `fn<R>(Reducer<B, R>) -> Reducer<A, R>` | Kwantyfikowany wewnątrz typu funkcji | Dyspozycja w miejscu wywołania |
+| **Poziom uniwersum** | `<universe u>` | Stratyfikacja czasu kompilacji (dowody) | 0 ns (wymazywany) |
 
 ## Parametry typowe {#type-parameters}
 

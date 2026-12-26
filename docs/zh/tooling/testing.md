@@ -4,7 +4,7 @@ title: 测试
 description: "Verum 文档：测试。"
 locale: "zh"
 canonicalId: "tooling/testing"
-canonicalSha256: "52b4e628c3c691ad"
+canonicalSha256: "1717ae3029882166"
 slug: "/zh/docs/tooling/testing"
 ---
 
@@ -21,6 +21,16 @@ verum test --list             # 仅打印发现的测试，不执行
 verum test --format junit     # 输出用于 CI 的 JUnit XML
 verum bench                   # 使用时间预算采样运行所有 @bench
 ```
+
+## 选择测试或验证风格 {#choosing-a-testing-style}
+
+| 机制 | 范围 | 何时使用 |
+|---|---|---|
+| `@test` | 具体示例 / 回归测试 | `tests/` 下的特定场景、边界情况与集成流程 |
+| `@test_case(...)` | 参数化表格 | 对一组精选输入/输出行运行同一个断言体 |
+| `@property` | 随机化（默认 `256` 组用例 + 收缩） | 宽泛输入域上的代数定律、往返一致性与不变式 |
+| `@bench` | 时间预算统计采样 | 通过 `verum bench` 进行性能追踪与基线对比 |
+| `verum verify` | 穷尽式 SMT 证明 | 针对*所有*输入的数学保证（`requires`、`ensures`、精化类型） |
 
 ## 测试发现 {#discovery}
 

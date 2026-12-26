@@ -4,13 +4,23 @@ title: 비교
 description: "Verum이 Rust, OCaml, Swift, Idris, Dafny, F*와 비교해 어떤 위치에 있는지 설명합니다."
 locale: "ko"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "7b94c885ccd33bf0"
+canonicalSha256: "a9bf16962eae2af8"
 slug: "/ko/docs/foundations/comparisons"
 ---
 
 # Verum과 다른 언어의 비교 {#how-verum-compares}
 
 Verum이 아이디어를 차용했거나 사용자를 끌어들일 가능성이 가장 높은 언어들과의 포지셔닝을 비교합니다. 각 비교는 솔직하게 서술합니다. 특정 작업에 경쟁 언어가 더 적합한 선택이라면 이 문서에서 그 사실을 분명히 밝힙니다.
+
+## 빠른 선택 가이드: 작업 유형별 적합한 언어 {#which-language-for-which-workload}
+
+| 작업 유형 | 가장 적합한 언어 | 이유 |
+|---|---|---|
+| 라이프타임 어노테이션 없는 검증된 시스템 서비스, API, 파서, DB/암호화 엔진 | **Verum** | 네이티브 LLVM AOT + CBGR 안전성 + 일급 정제 타입, 컨텍스트, 점진적 SMT 검증 |
+| 성숙한 대여 검사기(borrow-checker) 생태계가 당장 필요한 하드 리얼타임 / 커널 코드 | **Rust** | 성숙한 `crates.io` 생태계와 실전에서 검증된 대여 검사 도구 체인 |
+| Apple 플랫폼 앱 및 UI 프레임워크 | **Swift** | 네이티브 Cocoa/SwiftUI 통합과 Apple SDK 도구 |
+| 기계 검증 순수 수학 및 대화형 정리 증명 중심 작업 | **Lean 4 / Idris 2 / F\*** | 전용 증명 보조기 생태계와 택틱(tactic) 라이브러리 |
+| 네이티브 시스템 I/O 없는 교육용 또는 독립형 알고리즘 검증 | **Dafny** | 관리형 런타임을 대상으로 하는 경량 검증 우선 언어 |
 
 ## 요약 비교표 {#tl-dr-table}
 

@@ -4,7 +4,7 @@ title: Génériques
 description: Paramètres de type, bornes, HKT, types existentiels, annotations de sorte, polymorphisme de contexte, polymorphisme d’univers.
 locale: "fr"
 canonicalId: "language/generics"
-canonicalSha256: "7281d6767fd877ba"
+canonicalSha256: "2e9f4828891724e1"
 slug: "/fr/docs/language/generics"
 ---
 
@@ -13,6 +13,17 @@ slug: "/fr/docs/language/generics"
 Les génériques en Verum paramètrent des éléments par **types**, **valeurs à
 la compilation**, **sortes (kinds)**, **contextes** et (rarement) **niveaux
 d’univers**. Cette page passe en revue chaque forme.
+
+## Les sortes de paramètres en un coup d’œil {#parameter-kinds-at-a-glance}
+
+| Sorte de paramètre | Syntaxe | Résolution | Coût à l’exécution |
+|---|---|---|---|
+| **Type** | `<T: Ord>` | Monomorphisé à la compilation | 0 ns |
+| **Valeur méta / constante** | `<N: meta USize>` | Constante à la compilation | 0 ns |
+| **Ordre supérieur (HKT)** | `<F<_>: Functor>` | Constructeur de type à la compilation | 0 ns |
+| **Polymorphisme de contexte** | `<using C>` | Ensemble DI hérité / propagé | 0–30 ns |
+| **Fonction polymorphe de rang 2** | `fn<R>(Reducer<B, R>) -> Reducer<A, R>` | Quantifié à l’intérieur du type fonction | Répartition au site d’appel |
+| **Niveau d’univers** | `<universe u>` | Stratification à la compilation (preuves) | 0 ns (effacé) |
 
 ## Paramètres de type {#type-parameters}
 

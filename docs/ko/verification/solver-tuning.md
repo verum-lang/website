@@ -4,7 +4,7 @@ title: "솔버 튜닝"
 description: "Verum 정형 검증 엔진 튜닝의 완전한 레퍼런스 — 솔버 비의존 예산, 전략, 프로파일, 모듈별 재정의, 하위 시스템 매개변수 및 워크플로 레시피를 다룹니다."
 locale: "ko"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "44e5bd22e6b31f08"
+canonicalSha256: "bd423fd067080e9d"
 slug: "/ko/docs/verification/solver-tuning"
 ---
 
@@ -15,6 +15,17 @@ slug: "/ko/docs/verification/solver-tuning"
 함수별 예산만 높이고 싶다면 `@verify(thorough)`를 사용하고 더 이상 읽지 않으셔도 됩니다. 반대로 CI에서 메모리를 제한하거나, 양화사 제거 또는 보간을 튜닝하거나, 멈춘 증명을 디버깅해야 한다면 이 페이지를 북마크해 두시기 바랍니다.
 
 기저 솔버 구현은 컴파일러 내부 세부 사항이며, 공개 매니페스트와 CLI 플래그는 벤더별 백엔드 테이블이 아닌 전략 수준 및 하위 시스템 수준의 제어를 노출합니다.
+
+## 빠른 레시피 — 증상별 조정 항목 {#symptom-to-knob}
+
+| 증상 | 먼저 조정할 항목 | 설정 위치 |
+|---|---|---|
+| 단일 복잡한 함수에서 시간 초과 발생 | `@verify(thorough)` (2× 타임아웃 + 포트폴리오 경쟁) | 함수 어트리뷰트 |
+| 생성된 솔버 쿼리 또는 절별 소요 시간 검사 | `verum verify --dump-smt <DIR>` / `--profile-obligation` | CLI 플래그 |
+| CI 빌드의 검증 시간이 너무 오래 걸림 | `--timeout <SECS>` 또는 `[verify] total_budget` | CLI / `verum.toml` |
+| 양화사 루프 / `forall`에서 `Unknown` 반환 | 양화사 제거 / MBQI / E-matching 제한 조정 | `[verify.quantifiers]` |
+| 교차 검증이 필요한 감사 등급 증명 | `@verify(certified)` 또는 `verum verify --mode certified` | 어트리뷰트 / CLI |
+| 프로토타이핑 중 빠른 반복 실행 | `@verify(runtime)` 또는 `verum verify --mode runtime` | 어트리뷰트 / CLI |
 
 ---
 

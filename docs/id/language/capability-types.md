@@ -4,7 +4,7 @@ title: "Tipe Kapabilitas"
 description: "Atenuasi kapabilitas yang aman terhadap tipe dengan `T with [Read, Write, ...]`."
 locale: "id"
 canonicalId: "language/capability-types"
-canonicalSha256: "d483fb716adbfc75"
+canonicalSha256: "2ef6a6d838dcb945"
 slug: "/id/docs/language/capability-types"
 ---
 
@@ -21,6 +21,14 @@ Tipe kapabilitas mempersempit API efektif suatu tipe pada tingkat tipe,
 sebelum situs pemanggilan mana pun. `Database with [Read]` **tidak dapat** memanggil
 `.write(...)` — bukan karena pemeriksaan *runtime*, melainkan karena resolusi
 metode menolak menemukan simbol tersebut.
+
+## Perbandingan tiga lapisan kapabilitas {#three-capability-layers-compared}
+
+| Mekanisme | Sintaks / Modul | Diterapkan kapan | Apa yang dikendalikan |
+|---|---|---|---|
+| **Sistem Konteks (DI)** | `using [Database, Logger]` + `provide` | Pengkabelan waktu-kompilasi + pencarian lokal-tugas | Dependensi layanan *mana* yang dapat dijangkau fungsi |
+| **Tipe kapabilitas** | `Database with [Read]` | Resolusi metode waktu-kompilasi (0 ns) | *Operasi mana* yang terlihat pada handle yang sudah ada dalam cakupan (hanya atenuasi) |
+| **CBGR `epoch_caps` & `PermissionRouter`** | Bit kapabilitas `ThinRef` / `core.security.permission` | Pemeriksaan batas memori/OS saat runtime | Hak baca/tulis/delegasi pointer dan kebijakan sumber daya OS host |
 
 ## Sintaks {#syntax}
 

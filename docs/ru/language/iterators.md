@@ -3,7 +3,7 @@ title: Итераторы
 description: "Протокол Iterator, ленивые адаптеры, терминаторы и правила работы со ссылками, определяющие, сколько звёздочек требуется параметру замыкания."
 locale: "ru"
 canonicalId: "language/iterators"
-canonicalSha256: "b8c269ccbaa29bb9"
+canonicalSha256: "7c1699156e0c91fe"
 slug: "/ru/docs/language/iterators"
 ---
 
@@ -216,3 +216,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## См. также {#see-also}
+
+- **[Выражения включения](/ru/docs/language/comprehensions)** — `[expr for x in xs if cond]`, `map{...}`, `set{...}` и `gen{...}`.
+- **[Функции-генераторы](/ru/docs/language/functions#generator-functions)** — `fn*` и `async fn*` с `yield`.
+- **[`core.collections`](/ru/docs/stdlib/collections)** — `List`, `Deque`, `Map`, `Set` и методы итераторов коллекций.

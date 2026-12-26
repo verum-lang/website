@@ -4,7 +4,7 @@ title: Solver-Tuning
 description: "Vollständige Referenz zum Tuning der formalen Verifikations-Engine von Verum — solver-agnostische Budgets, Strategien, Profile, modulbezogene Überschreibungen, Subsystem-Parameter und Arbeitsablauf-Rezepte."
 locale: "de"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "44e5bd22e6b31f08"
+canonicalSha256: "bd423fd067080e9d"
 slug: "/de/docs/verification/solver-tuning"
 ---
 
@@ -25,6 +25,17 @@ diese Seite als Lesezeichen speichern.
 Die zugrunde liegenden Solver-Implementierungen sind Compiler-Interna;
 öffentliche Manifeste und CLI-Flags legen strategie- und subsystembezogene
 Steuerelemente statt anbieterspezifischer Backend-Tabellen offen.
+
+## Schnelle Rezepte — vom Symptom zur Stellschraube {#symptom-to-knob}
+
+| Symptom | Erste anzupassende Stellschraube | Wo |
+|---|---|---|
+| Einzelne schwierige Funktion läuft ins Timeout | `@verify(thorough)` (2× Timeout + Portfolio-Race) | Funktionsattribut |
+| Generierte Solver-Anfragen oder Klausel-Timings untersuchen | `verum verify --dump-smt <DIR>` / `--profile-obligation` | CLI-Flag |
+| CI-Build verbringt zu viel Zeit mit Verifikation | `--timeout <SECS>` oder `[verify] total_budget` | CLI / `verum.toml` |
+| Quantoren-Schleifen / `forall` liefert `Unknown` | Quantorenelimination / MBQI / E-Matching-Limits abstimmen | `[verify.quantifiers]` |
+| Audit-tauglicher Beweis mit Kreuzprüfung erforderlich | `@verify(certified)` oder `verum verify --mode certified` | Attribut / CLI |
+| Schnelle Iteration während des Prototypings | `@verify(runtime)` oder `verum verify --mode runtime` | Attribut / CLI |
 
 ---
 

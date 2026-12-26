@@ -4,13 +4,22 @@ title: プロトコル
 description: "Verum ドキュメント: プロトコル。"
 locale: "ja"
 canonicalId: "language/protocols"
-canonicalSha256: "86b2e5709d15b59d"
+canonicalSha256: "9232ebaa10c64b21"
 slug: "/ja/docs/language/protocols"
 ---
 
 # プロトコル {#protocols}
 
 **プロトコル（protocol）**は Verum のインターフェース機構であり、型が実装できるメソッドおよび関連型シグネチャの集合です。プロトコルは、ユーザーが求める静的ポリモーフィズムとコンパイラが構成するディスパッチとの橋渡しをします。
+
+## ディスパッチ形式一覧 {#dispatch-forms-at-a-glance}
+
+| 形式 | 構文 | ディスパッチ | 最適な用途 |
+|---|---|---|---|
+| **静的ジェネリック境界** | `fn f<T: Display>(x: &T)` | 単相化（0 ns） | ホットパス、コレクション、ゼロオーバーヘッド抽象化 |
+| **存在型戻り値** | `fn items() -> some I: Iterator<Item = Int>` | プロトコル背後に隠蔽された静的具体型 | 複雑なイテレータやフューチャーアダプタを簡潔に返す場合 |
+| **動的プロトコルオブジェクト** | `&dyn Widget`, `Heap<dyn Shape>` | vtable 間接参照 | 異種混合コレクション、プラグイン、実行時拡張性 |
+| **コンテキストプロトコル** | `context type Logger is protocol { ... }` | タスクローカル DI（`using [Logger]` / `provide`） | 呼び出しツリー全体で差し替え可能なサービス（DB、Clock、Logger、HTTP） |
 
 ## プロトコルの定義 {#defining-a-protocol}
 

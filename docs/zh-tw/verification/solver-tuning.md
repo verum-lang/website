@@ -4,7 +4,7 @@ title: 求解器調校
 description: "Verum 形式化驗證引擎調校完整參考手冊——與求解器無關的預算、策略、設定檔、各模組覆寫、子系統參數與工作流程配方。"
 locale: "zh-tw"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "44e5bd22e6b31f08"
+canonicalSha256: "bd423fd067080e9d"
 slug: "/zh-tw/docs/verification/solver-tuning"
 ---
 
@@ -15,6 +15,17 @@ slug: "/zh-tw/docs/verification/solver-tuning"
 如果你只想提高單一函式的預算，使用 `@verify(thorough)` 即可不必繼續閱讀。如果你需要在 CI 中限制記憶體用量、調校量詞消去或插值，或為卡住的證明除錯，請將本頁加入書籤。
 
 底層求解器實作屬於編譯器內部細節；公開的清單檔（manifest）與 CLI 旗標暴露的是策略層級與子系統層級的控制項，而非特定廠商的後端設定表。
+
+## 快速配方 —— 從症狀到調校旋鈕 {#symptom-to-knob}
+
+| 症狀 | 首要調整的旋鈕 | 設定位置 |
+|---|---|---|
+| 單一困難函式驗證逾時 | `@verify(thorough)`（2× 逾時時間 + 投資組合競速） | 函式屬性 |
+| 檢視產生的求解器查詢或逐子句耗時 | `verum verify --dump-smt <DIR>` / `--profile-obligation` | CLI 旗標 |
+| CI 建置花費過多時間在驗證上 | `--timeout <SECS>` 或 `[verify] total_budget` | CLI / `verum.toml` |
+| 量詞迴圈／`forall` 回傳 `Unknown` | 調校量詞消去／MBQI／E-matching 上限 | `[verify.quantifiers]` |
+| 需要交叉檢查的稽核級證明 | `@verify(certified)` 或 `verum verify --mode certified` | 屬性／CLI |
+| 原型開發期間的快速疊代 | `@verify(runtime)` 或 `verum verify --mode runtime` | 屬性／CLI |
 
 ---
 

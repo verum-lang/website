@@ -4,7 +4,7 @@ title: Protocoles
 description: "Documentation Verum : Protocoles."
 locale: "fr"
 canonicalId: "language/protocols"
-canonicalSha256: "86b2e5709d15b59d"
+canonicalSha256: "9232ebaa10c64b21"
 slug: "/fr/docs/language/protocols"
 ---
 
@@ -14,6 +14,15 @@ Un **protocole** est le mécanisme d'interface de Verum — un ensemble de signa
 de méthodes et de types associés qu'un type peut implémenter. Les protocoles constituent
 le pont entre le polymorphisme statique que vous demandez et la répartition
 que le compilateur organise.
+
+## Les formes de répartition en un coup d'œil {#dispatch-forms-at-a-glance}
+
+| Forme | Syntaxe | Répartition | Cas d'usage idéal |
+|---|---|---|---|
+| **Borne générique statique** | `fn f<T: Display>(x: &T)` | Monomorphisée (0 ns) | Chemins critiques, collections, abstractions sans surcoût |
+| **Retour existentiel** | `fn items() -> some I: Iterator<Item = Int>` | Type concret statique masqué derrière un protocole | Renvoyer proprement des adaptateurs d'itérateurs ou de futures complexes |
+| **Objet protocole dynamique** | `&dyn Widget`, `Heap<dyn Shape>` | Indirection par table virtuelle | Collections hétérogènes, greffons, extensibilité à l'exécution |
+| **Protocole de contexte** | `context type Logger is protocol { ... }` | DI locale à la tâche (`using [Logger]` / `provide`) | Services interchangeables (DB, Clock, Logger, HTTP) à travers les arbres d'appels |
 
 ## Définir un protocole {#defining-a-protocol}
 

@@ -4,7 +4,7 @@ title: Generik
 description: "Parameter tipe, batasan (bounds), HKT, tipe eksistensial, anotasi kind, polimorfisme konteks, polimorfisme semesta (universe)."
 locale: "id"
 canonicalId: "language/generics"
-canonicalSha256: "7281d6767fd877ba"
+canonicalSha256: "2e9f4828891724e1"
 slug: "/id/docs/language/generics"
 ---
 
@@ -13,6 +13,17 @@ slug: "/id/docs/language/generics"
 Generik di Verum memparameterisasi item berdasarkan **tipe**, **nilai waktu-kompilasi**,
 **kind**, **konteks**, dan (jarang) **tingkat semesta** (*universe levels*). Halaman ini
 membahas setiap bentuknya.
+
+## Jenis parameter sekilas {#parameter-kinds-at-a-glance}
+
+| Jenis parameter | Sintaks | Diselesaikan | Biaya runtime |
+|---|---|---|---|
+| **Tipe** | `<T: Ord>` | Dimonomorfisasi pada waktu kompilasi | 0 ns |
+| **Nilai meta / konstan** | `<N: meta USize>` | Konstanta waktu kompilasi | 0 ns |
+| **Higher-kinded (HKT)** | `<F<_>: Functor>` | Konstruktor tipe waktu kompilasi | 0 ns |
+| **Polimorfisme konteks** | `<using C>` | Set DI yang diwariskan / disebarkan | 0–30 ns |
+| **Fungsi polimorfik Rank-2** | `fn<R>(Reducer<B, R>) -> Reducer<A, R>` | Dikuantifikasi di dalam tipe fungsi | Pengiriman di situs pemanggilan |
+| **Tingkat semesta (*universe level*)** | `<universe u>` | Stratifikasi waktu kompilasi (bukti) | 0 ns (dihapus) |
 
 ## Parameter tipe {#type-parameters}
 

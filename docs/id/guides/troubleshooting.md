@@ -4,7 +4,7 @@ title: Pemecahan masalah
 description: Kesalahan umum dan cara menyelesaikannya.
 locale: "id"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "6a166db2ae730ee5"
+canonicalSha256: "7aef87050477d609"
 slug: "/id/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,17 @@ slug: "/id/docs/guides/troubleshooting"
 Resep singkat untuk kegagalan yang sering ditemui. Untuk kode diagnostik
 tertentu, jalankan `verum explain E####` (misalnya, `verum explain E310`
 atau `verum explain E0601`).
+
+## Triase cepat — gejala ke perintah {#symptom-to-command}
+
+| Gejala | Perintah pertama yang dijalankan | Informasi yang diberikan |
+|---|---|---|
+| Galat sintaks, mount, atau tipe | `verum check` | Diagnostik frontend cepat tanpa pembangkitan kode atau penautan |
+| Kode galat tidak dikenal (`E####` / `W####`) | `verum explain E####` | Penjelasan aturan, reproduksi minimal, dan pola perbaikan |
+| Kegagalan penyempurnaan / `requires` / `ensures` | `verum verify` (atau `verum verify --dump-smt <DIR>`) | Mencetak contoh penyangkal solver konkret dan secara opsional membuang kueri `.smt2` |
+| Galat pelolosan `&checked T` (`E310`) atau pemeriksaan CBGR tak terduga | `verum analyze --escape` | Laporan analisis pelolosan yang menunjukkan alasan referensi tetap di Tingkat 0 |
+| Crash kompilator atau laporan galat internal | `verum diagnose show` | Memeriksa bundel crash lokal yang tertangkap dan jejak (*breadcrumb*) |
+| Masalah toolchain, linker, atau lingkungan target | `verum doctor` | Memeriksa kesehatan toolchain, target, dan jalur lingkungan |
 
 ## Kesalahan kompilasi {#build-errors}
 

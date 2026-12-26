@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätssuiten decken List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList und ByteTrie ab; BTree, TtlCache und AliasSampler sind regression-only, und Reservoir/Toposort/UnionFind bleiben in INVENTORY.md unverified."
 locale: "de"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9ec975cd8064a444"
+canonicalSha256: "4b9c4a540ba57e96"
 slug: "/de/docs/stdlib/collections"
 ---
 
@@ -29,6 +29,19 @@ fn main() {
     assert_eq(heap.pop(), Maybe.Some(9));
 }
 ```
+
+### Auswahl eines Containers {#choosing-a-container}
+
+| Container | Ordnung | Suche | Einfügen / Push | Am besten geeignet für |
+|---|---|---|---|---|
+| `List<T>` | Einfügereihenfolge / Index | `O(1)` per Index | `O(1)` amortisiertes Push | Standard-Sequenz mit dynamischer Größe (`core.prelude`) |
+| `Deque<T>` | Einfügereihenfolge / Ring | `O(1)` per Index | `O(1)` an beiden Enden | FIFO-Warteschlangen, Sliding Windows, Worklists |
+| `Map<K, V>` | Ungeordnet (Hash) | `O(1)` im Mittel | `O(1)` im Mittel | Schneller Schlüssel-Wert-Lookup (`core.prelude`) |
+| `BTreeMap<K, V>` | Sortiert nach `K: Ord` | `O(log n)` | `O(log n)` | Bereichssuchen, deterministische sortierte Iteration |
+| `Set<T>` | Ungeordnet (Hash) | `O(1)` im Mittel | `O(1)` im Mittel | Deduplizierung und Mitgliedschaftstests (`core.prelude`) |
+| `BTreeSet<T>` | Sortiert nach `T: Ord` | `O(log n)` | `O(log n)` | Geordnete eindeutige Mengen und Min-/Max-Abfragen |
+| `BinaryHeap<T>` | Max-Heap (`Reverse<T>` für Min) | `O(1)` Peek | `O(log n)` | Prioritätswarteschlangen, Scheduler, Dijkstra |
+| `LruCache<K, V>` | Zugriffsreihenfolge | `O(1)` | `O(1)` mit Verdrängung | Begrenzte Caches mit fester Kapazität |
 
 ### Mount-Spickzettel — Re-Exporte an der Wurzel vs. Submodul-Mounts {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

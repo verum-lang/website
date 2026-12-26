@@ -21,6 +21,17 @@ Underlying solver implementations are compiler internals; public
 manifests and CLI flags expose strategy-level and subsystem-level controls
 rather than vendor-specific backend tables.
 
+## Quick recipes — symptom to knob {#symptom-to-knob}
+
+| Symptom | First knob to adjust | Where |
+|---|---|---|
+| Single hard function times out | `@verify(thorough)` (2× timeout + portfolio race) | Function attribute |
+| Inspect generated solver queries or per-clause timings | `verum verify --dump-smt <DIR>` / `--profile-obligation` | CLI flag |
+| CI build spending too long verifying | `--timeout <SECS>` or `[verify] total_budget` | CLI / `verum.toml` |
+| Quantifier loops / `forall` returning `Unknown` | Tune quantifier elimination / MBQI / E-matching limits | `[verify.quantifiers]` |
+| Audit-grade proof requiring cross-check | `@verify(certified)` or `verum verify --mode certified` | Attribute / CLI |
+| Fast iteration during prototyping | `@verify(runtime)` or `verum verify --mode runtime` | Attribute / CLI |
+
 ---
 
 ## How to read this page

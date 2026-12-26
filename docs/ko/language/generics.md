@@ -4,13 +4,24 @@ title: 제네릭
 description: "타입 매개변수, 바운드, 고계 타입(HKT), 존재 타입, 카인드 어노테이션, 컨텍스트 다형성, 우주 다형성."
 locale: "ko"
 canonicalId: "language/generics"
-canonicalSha256: "7281d6767fd877ba"
+canonicalSha256: "2e9f4828891724e1"
 slug: "/ko/docs/language/generics"
 ---
 
 # 제네릭 {#generics}
 
 Verum의 제네릭은 항목을 **타입**, **컴파일 타임 값**, **카인드(kind)**, **컨텍스트**, 그리고 (드물게) **우주 레벨(universe level)**에 대해 매개변수화합니다. 이 문서는 모든 형태를 차례대로 살펴봅니다.
+
+## 매개변수 종류 한눈에 보기 {#parameter-kinds-at-a-glance}
+
+| 매개변수 종류 | 문법 | 해석 시점 | 런타임 비용 |
+|---|---|---|---|
+| **타입** | `<T: Ord>` | 컴파일 타임에 단형화(monomorphise) | 0 ns |
+| **메타 / 상수 값** | `<N: meta USize>` | 컴파일 타임 상수 | 0 ns |
+| **고계 타입 (HKT)** | `<F<_>: Functor>` | 컴파일 타임 타입 생성자 | 0 ns |
+| **컨텍스트 다형성** | `<using C>` | 상속 / 전파되는 DI 집합 | 0–30 ns |
+| **랭크-2 다형 함수** | `fn<R>(Reducer<B, R>) -> Reducer<A, R>` | 함수 타입 내부에서 전칭 양화 | 호출 지점 디스패치 |
+| **우주 레벨** | `<universe u>` | 컴파일 타임 계층화 (증명용) | 0 ns (소거됨) |
 
 ## 타입 매개변수 {#type-parameters}
 

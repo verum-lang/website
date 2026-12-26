@@ -4,13 +4,25 @@ title: コンパイルパイプライン
 description: Verum の VBC ファーストコンパイラのエンドツーエンドフェーズ — AST への直接構文解析、メタ登録、検証、意味解析、VBC 降格、単相化、実行、およびリンク。
 locale: "ja"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "36abc5de3571f32d"
+canonicalSha256: "815f35106f611177"
 slug: "/ja/docs/architecture/compilation-pipeline"
 ---
 
 # コンパイルパイプライン {#compilation-pipeline}
 
 コンパイラは **VBC ファーストアーキテクチャ** を採用しています。すべてのプログラムは VBC（Verum バイトコード）へ降格され、VBC はインタプリタ実行（Tier 0）されるか、LLVM 経由でネイティブコードへコンパイル（Tier 1）されます。オーケストレーションは `verum_compiler::pipeline::CompilationPipeline` に置かれています。
+
+## フェーズ別のデバッグ {#debugging-by-phase}
+
+| 失敗の症状 | パイプラインフェーズ | 担当クレート | 診断コマンド / フラグ |
+|---|---|---|---|
+| 構文エラー / 予期しないトークン / 予約語（`E071`） | Phase 1（字句解析・構文解析） | `verum_lexer`, `verum_fast_parser` | `verum check --parse-only` |
+| 不明な `@macro`、メタ評価、またはタグ付きリテラル | Phases 2–3（メタ） | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| 篩型 / `requires` / `ensures` 検証失敗（`E500`） | Phase 3a（検証） | `verum_verification`, `verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| 型の不一致（`E400`）、プロトコル（`E405`）、または借用（`E312`） | Phase 4（意味解析） | `verum_types`, `verum_cbgr` | `verum check` / `verum explain E####` |
+| `&checked T` エスケープエラー（`E310`）または意図しない CBGR チェック | Phase 4（CBGR エスケープ） | `verum_cbgr` | `verum analyze --escape` |
+| 未定義コンテキスト（`E605`）または `Send`/`Sync` 拒否 | Phases 4b–4c | `verum_types` | `verum check` |
+| VBC 降格 / インタプリタトラップまたは AOT LLVM コード生成 | Phases 5–7（バックエンド） | `verum_vbc`, `verum_codegen` | `verum run --interp` vs `verum build --timings` |
 
 ## 全体像 {#high-level-shape}
 

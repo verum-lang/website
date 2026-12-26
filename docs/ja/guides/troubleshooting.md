@@ -4,13 +4,24 @@ title: トラブルシューティング
 description: よくあるエラーとその解決方法。
 locale: "ja"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "6a166db2ae730ee5"
+canonicalSha256: "7aef87050477d609"
 slug: "/ja/docs/guides/troubleshooting"
 ---
 
 # トラブルシューティング {#troubleshooting}
 
 よくある失敗に対する簡潔な対処法です。特定の診断コードについては `verum explain E####`（たとえば `verum explain E310` や `verum explain E0601`）を実行してください。
+
+## クイックトリアージ — 症状からコマンドへ {#symptom-to-command}
+
+| 症状 | 最初に実行するコマンド | 得られる情報 |
+|---|---|---|
+| 構文、mount、または型エラー | `verum check` | コード生成やリンクなしの高速なフロントエンド診断 |
+| 見慣れないエラーコード（`E####` / `W####`） | `verum explain E####` | ルール解説、最小再現コード、修正パターン |
+| 篩条件 / `requires` / `ensures` 違反 | `verum verify`（または `verum verify --dump-smt <DIR>`） | 具体的なソルバ反例を表示し、必要に応じて `.smt2` クエリをダンプ |
+| `&checked T` エスケープエラー（`E310`）または意図しない CBGR チェック | `verum analyze --escape` | 参照が Tier 0 に留まった理由を示すエスケープ解析レポート |
+| コンパイラのクラッシュまたは内部エラー報告 | `verum diagnose show` | キャプチャされたローカルのクラッシュバンドルとブレッドクラムを調査 |
+| ツールチェーン、リンカ、またはターゲット環境の問題 | `verum doctor` | ツールチェーンの健全性、ターゲット、環境パスをチェック |
 
 ## ビルドエラー {#build-errors}
 

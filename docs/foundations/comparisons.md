@@ -11,6 +11,16 @@ whose users Verum is most likely to attract. Positions are honest:
 when a competing language is the right choice for a task, this page
 says so.
 
+## Quick selector: which language for which workload {#which-language-for-which-workload}
+
+| Workload | Strongest fit | Why |
+|---|---|---|
+| Verified systems services, APIs, parsers, DB/crypto engines without lifetime annotations | **Verum** | Native LLVM AOT + CBGR safety + first-class refinements, contexts, and gradual SMT verification |
+| Hard-real-time / kernel code requiring mature borrow-checked ecosystem today | **Rust** | Mature `crates.io` ecosystem and battle-tested borrow-checker toolchain |
+| Apple-platform apps and UI frameworks | **Swift** | Native Cocoa/SwiftUI integration and Apple SDK tooling |
+| Machine-checked pure mathematics & interactive theorem proving first | **Lean 4 / Idris 2 / F\*** | Dedicated proof-assistant ecosystems and tactic libraries |
+| Teaching or standalone algorithm verification without native systems I/O | **Dafny** | Lightweight verification-first language targeting managed runtimes |
+
 ## TL;DR table
 
 | Feature / Concern                    | Verum             | Rust          | Swift             | OCaml           | Haskell      | Idris 2      | Dafny        | F\*         |

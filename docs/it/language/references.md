@@ -4,7 +4,7 @@ title: Riferimenti
 description: "Documentazione di Verum: Riferimenti."
 locale: "it"
 canonicalId: "language/references"
-canonicalSha256: "d57b8298e1cfa7d0"
+canonicalSha256: "6ad37895b7478252"
 slug: "/it/docs/language/references"
 ---
 
@@ -23,6 +23,18 @@ il backend di esecuzione né trasferisce l'ownership del valore riferito.
 Questi sono indipendenti dalle [modalità di esecuzione](/it/docs/architecture/runtime-tiers)
 interprete/nativo. I layout seguenti descrivono le strutture runtime CBGR, non
 un'ABI FFI stabile per ogni riferimento abbassato.
+
+## Ownership e prestito in sintesi {#ownership-and-borrowing-at-a-glance}
+
+| Forma | Ownership | Controllo di sicurezza | Uso tipico |
+|---|---|---|---|
+| `T` | Valore posseduto (copia per valore / move per `affine`) | Tempo di compilazione | Passaggio dati predefinito e valori locali |
+| `&T` / `&mut T` | Riferimento gestito in prestito | Controllo intestazione CBGR (~1.2–1.7 ns; budget `< 15 ns`) | Prestito predefinito ovunque |
+| `&checked T` / `&checked mut T` | Riferimento statico in prestito | Prova di escape del compilatore (0 ns) | Cicli caldi dimostrabilmente locali |
+| `&unsafe T` / `&unsafe mut T` | Riferimento non controllato in prestito | Prova di sicurezza del programmatore (0 ns) | Parti interne `unsafe` verificate e kernel |
+| `Heap<T>` | Allocazione heap univoca | Intestazione CBGR + drop deterministico | Tipi ricorsivi, indirizzi fissi stabili |
+| `Shared<T>` | Proprietario heap con conteggio atomico dei riferimenti | Refcount atomico + CBGR | Stato condiviso immutabile / con mutabilità interna tra task |
+| `*const T` / `*mut T` | Puntatore grezzo ABI C | `unsafe` richiesto per la dereferenziazione | Confini FFI (`extern "C"`) e MMIO |
 
 ## Livello 0 — `&T` (gestito) {#tier-0-t-managed}
 

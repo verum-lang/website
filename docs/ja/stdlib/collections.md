@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性スイートは List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList、および ByteTrie をカバーしています。BTree、TtlCache、および AliasSampler は regression-only であり、Reservoir/Toposort/UnionFind は INVENTORY.md において unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9ec975cd8064a444"
+canonicalSha256: "4b9c4a540ba57e96"
 slug: "/ja/docs/stdlib/collections"
 ---
 
@@ -28,6 +28,19 @@ fn main() {
     assert_eq(heap.pop(), Maybe.Some(9));
 }
 ```
+
+### コンテナの選択 {#choosing-a-container}
+
+| コンテナ | 順序付け | 検索 | 挿入 / プッシュ | 最適な用途 |
+|---|---|---|---|---|
+| `List<T>` | 挿入順 / インデックス | インデックスで `O(1)` | 償却 `O(1)` プッシュ | デフォルトの動的シーケンス（`core.prelude`） |
+| `Deque<T>` | 挿入順 / リング | インデックスで `O(1)` | 両端とも `O(1)` | FIFO キュー、スライディングウィンドウ、ワークリスト |
+| `Map<K, V>` | 非順序（ハッシュ） | 平均 `O(1)` | 平均 `O(1)` | 高速なキー・バリュー検索（`core.prelude`） |
+| `BTreeMap<K, V>` | `K: Ord` によるソート順 | `O(log n)` | `O(log n)` | 範囲スキャン、決定的なソート済み反復 |
+| `Set<T>` | 非順序（ハッシュ） | 平均 `O(1)` | 平均 `O(1)` | 重複排除と所属判定（`core.prelude`） |
+| `BTreeSet<T>` | `T: Ord` によるソート順 | `O(log n)` | `O(log n)` | 順序付き一意集合と最小 / 最大クエリ |
+| `BinaryHeap<T>` | 最大ヒープ（最小は `Reverse<T>`） | 先頭参照 `O(1)` | `O(log n)` | 優先度付きキュー、スケジューラ、ダイクストラ法 |
+| `LruCache<K, V>` | 最近使用順 | `O(1)` | 追い出し付き `O(1)` | 固定容量の有界キャッシュ |
 
 ### マウント早見表 — ルート再エクスポートとサブモジュールマウント {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

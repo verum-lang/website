@@ -4,7 +4,7 @@ title: テスト
 description: "Verum ドキュメント: テスト。"
 locale: "ja"
 canonicalId: "tooling/testing"
-canonicalSha256: "52b4e628c3c691ad"
+canonicalSha256: "1717ae3029882166"
 slug: "/ja/docs/tooling/testing"
 ---
 
@@ -21,6 +21,16 @@ verum test --list             # 実行せず、検出されたテストのみを
 verum test --format junit     # CI 向けに JUnit XML を出力
 verum bench                   # 時間予算サンプリングで @bench を実行
 ```
+
+## テスト・検証スタイルの選択 {#choosing-a-testing-style}
+
+| 機構 | スコープ | 使いどころ |
+|---|---|---|
+| `@test` | 具体例 / リグレッション | `tests/` 配下での特定シナリオ、エッジケース、統合フロー |
+| `@test_case(...)` | パラメータ化テーブル | 厳選された入出力行に対して単一のアサーション本体を実行 |
+| `@property` | ランダム化（デフォルト `256` ケース + シュリンク） | 広い入力ドメインにわたる代数的法則、ラウンドトリップ、不変条件 |
+| `@bench` | 時間予算による統計的サンプリング | `verum bench` を用いたパフォーマンス追跡とベースライン比較 |
+| `verum verify` | 網羅的 SMT 証明 | *すべて*の入力に対する数学的保証（`requires`、`ensures`、篩型） |
 
 ## テスト検出 {#discovery}
 

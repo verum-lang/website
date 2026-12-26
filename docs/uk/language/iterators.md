@@ -3,7 +3,7 @@ title: "Ітератори"
 description: "Протокол Iterator, ліниві адаптери, термінатори та правила посилань, які визначають, скільки зірочок потрібно параметру замикання."
 locale: "uk"
 canonicalId: "language/iterators"
-canonicalSha256: "b8c269ccbaa29bb9"
+canonicalSha256: "7c1699156e0c91fe"
 slug: "/uk/docs/language/iterators"
 ---
 
@@ -216,3 +216,9 @@ fn next_back(&mut self) -> Maybe<B> {
     m.map(self.f)
 }
 ```
+
+## Дивіться також {#see-also}
+
+- **[Вирази включення](/uk/docs/language/comprehensions)** — `[expr for x in xs if cond]`, `map{...}`, `set{...}` та `gen{...}`.
+- **[Функції-генератори](/uk/docs/language/functions#generator-functions)** — `fn*` та `async fn*` із `yield`.
+- **[`core.collections`](/uk/docs/stdlib/collections)** — `List`, `Deque`, `Map`, `Set` та ітераторні методи колекцій.

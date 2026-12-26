@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — 宣言的 CLI フレームワーク"
 description: "Verum 流のコマンドラインツール構築：型付き引数プロトコル（FromArg / ValueEnum）、流暢な AppBuilder、コンビネータパーサー、構造化診断、sysexits 準拠の終了コード、シェル補完、man ページ、JSON スキーマ、設定解決、テイント追跡、REPL ホスト、および SAT/構造的文法検証。"
 status: regression-only
-status_detail: "インタプリタの単体テストは core.cli.error 内の ExitCode、ParseErrorKind、および ParseDiagnostic をカバーしています。ビルダー、パーサー、ヘルプ、検証、補完、man ページ、設定、REPL、および補助サブモジュールは unverified のスイートまたはエンドツーエンドカバレッジ欠如の状態にあり、@command 導出マクロパスはまだコンパイラパイプラインに組み込まれていません。"
+status_detail: "インタプリタの単体テストは core.cli.error 内の ExitCode、ParseErrorKind、および ParseDiagnostic をカバーしています。ビルダー、パーサー、ヘルプ、検証、補完、man ページ、設定、REPL、および補助サブモジュールは unverified のスイートまたはエンドツーエンドカバレッジ欠如の状態にあり、レコード型の @command 導出は __cli_spec_for_<TypeName> を生成しますが、直和型サブコマンドは未実装のままです。"
 slug: "/ja/docs/stdlib/cli"
 locale: "ja"
 canonicalId: "stdlib/cli"
-canonicalSha256: "321e2db4fd9836e2"
+canonicalSha256: "7623520588688341"
 ---
 
 # `core.cli` — 宣言的 CLI フレームワーク {#core-cli-declarative-cli-framework}
@@ -17,6 +17,15 @@ canonicalSha256: "321e2db4fd9836e2"
 `core.cli` はコマンドラインインターフェースを構築するための Verum の標準ライブラリツールキットです。CLI を値型付きの `CommandSpec` ツリー（引数、フラグ、サブコマンド、関係グループ、篩型制約、環境変数フォールバック、使用例）としてモデル化し、単一の定義からパース、適応的ヘルプ出力、シェル補完、`man(1)` ページ、JSON スキーマ出力、REPL ディスパッチ、静的文法検証をすべて導出します。
 
 型付き仕様、生成されるヘルプ/補完/man ページ、および文法検証の恩恵を受けられるマルチフラグやサブコマンド駆動のツールを構築する際は `core.cli` を選択してください。位置指定の `args()` を調べるだけ、あるいは外部プロセスを実行するだけの軽量な単一ファイル自動化スクリプトには [`core.shell.script`](./shell.md#script) を優先してください。
+
+### API スタイルの選択 {#choosing-an-api-style}
+
+| アプローチ | モジュール / 機能 | 最適な用途 |
+|---|---|---|
+| **流暢な `AppBuilder` + `HandlerContext`** | `core.cli.builder` + `core.cli.runtime` | ヘルプ、補完、man ページ、JSON スキーマを備えた本番向けマルチサブコマンド CLI |
+| **レコード型上の `@command` 導出** | `core.cli.derive`（`__cli_spec_for_<Type>`） | 型付きフラグ / 引数レコードから直接 `CommandSpec` を生成する場合 |
+| **コンビネータパーサー** | `core.cli.parser` | カスタム引数文法、または `App` ディスパッチを使わずにフラグ解析を組み込む場合 |
+| **軽量シェルスクリプト** | [`core.shell.script`](./shell.md#script) | `args()` を読み取り外部ツールを呼び出す単一ファイルの DevOps / 自動化スクリプト |
 
 ## クイックスタート {#quick-start}
 

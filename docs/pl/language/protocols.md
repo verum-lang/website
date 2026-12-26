@@ -4,7 +4,7 @@ title: "Protokoły"
 description: "Dokumentacja Verum: Protokoły."
 locale: "pl"
 canonicalId: "language/protocols"
-canonicalSha256: "86b2e5709d15b59d"
+canonicalSha256: "9232ebaa10c64b21"
 slug: "/pl/docs/language/protocols"
 ---
 
@@ -14,6 +14,15 @@ slug: "/pl/docs/language/protocols"
 metod i typów stowarzyszonych, które typ może zaimplementować. Protokoły
 stanowią pomost między polimorfizmem statycznym, o który prosisz, a
 dyspozycją (dispatch), którą organizuje kompilator.
+
+## Przegląd form dyspozycji {#dispatch-forms-at-a-glance}
+
+| Forma | Składnia | Dyspozycja (dispatch) | Najlepsze zastosowanie |
+|---|---|---|---|
+| **Statyczne ograniczenie generyczne** | `fn f<T: Display>(x: &T)` | Monomorfizacja (0 ns) | Gorące ścieżki, kolekcje, abstrakcje bez narzutu |
+| **Zwracany typ egzystencjalny** | `fn items() -> some I: Iterator<Item = Int>` | Statyczny typ konkretny ukryty za protokołem | Zgrabne zwracanie złożonych adapterów iteratorów/future |
+| **Dynamiczny obiekt protokołu** | `&dyn Widget`, `Heap<dyn Shape>` | Pośrednictwo przez vtable | Kolekcje heterogeniczne, wtyczki, rozszerzalność w czasie wykonania |
+| **Protokół kontekstu** | `context type Logger is protocol { ... }` | DI w przestrzeni zadania (`using [Logger]` / `provide`) | Wymienne usługi (DB, Clock, Logger, HTTP) w drzewach wywołań |
 
 ## Definiowanie protokołu {#defining-a-protocol}
 

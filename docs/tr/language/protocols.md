@@ -4,7 +4,7 @@ title: Protokoller
 description: "Verum belgeleri: Protokoller."
 locale: "tr"
 canonicalId: "language/protocols"
-canonicalSha256: "86b2e5709d15b59d"
+canonicalSha256: "9232ebaa10c64b21"
 slug: "/tr/docs/language/protocols"
 ---
 
@@ -14,6 +14,15 @@ slug: "/tr/docs/language/protocols"
 yöntem ve ilişkili tür imzaları kümesidir. Protokoller, istediğiniz statik
 çok biçimlilik ile derleyicinin düzenlediği gönderim (dispatch) arasındaki
 köprüdür.
+
+## Bir bakışta gönderim biçimleri {#dispatch-forms-at-a-glance}
+
+| Biçim | Sözdizimi | Gönderim (Dispatch) | En iyi kullanım alanı |
+|---|---|---|---|
+| **Statik genel sınır** | `fn f<T: Display>(x: &T)` | Tekbiçimlendirilmiş (0 ns) | Sıcak yollar, koleksiyonlar, sıfır ek yüklü soyutlamalar |
+| **Varoluşsal dönüş** | `fn items() -> some I: Iterator<Item = Int>` | Protokol arkasına gizlenmiş statik somut tür | Karmaşık yineleyici/future bağdaştırıcılarını temiz biçimde döndürmek |
+| **Dinamik protokol nesnesi** | `&dyn Widget`, `Heap<dyn Shape>` | Vtable dolaylı yönlendirmesi | Heterojen koleksiyonlar, eklentiler, çalışma zamanı genişletilebilirliği |
+| **Bağlam protokolü** | `context type Logger is protocol { ... }` | Görev-yerel DI (`using [Logger]` / `provide`) | Çağrı ağaçları boyunca değiştirilebilir servisler (DB, Clock, Logger, HTTP) |
 
 ## Protokol tanımlama {#defining-a-protocol}
 

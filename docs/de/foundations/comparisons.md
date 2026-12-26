@@ -4,7 +4,7 @@ title: Vergleiche
 description: Wie sich Verum gegenüber Rust, OCaml, Swift, Idris, Dafny und F* positioniert.
 locale: "de"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "7b94c885ccd33bf0"
+canonicalSha256: "a9bf16962eae2af8"
 slug: "/de/docs/foundations/comparisons"
 ---
 
@@ -14,6 +14,16 @@ Eine Einordnung gegenüber den Sprachen, deren Ideen Verum aufgreift und
 deren Nutzerinnen und Nutzer Verum am ehesten ansprechen dürfte. Die
 Positionierungen sind ehrlich: Wenn eine konkurrierende Sprache für eine
 Aufgabe die richtige Wahl ist, spricht diese Seite das offen aus.
+
+## Schnellauswahl: Welche Sprache für welchen Anwendungsfall {#which-language-for-which-workload}
+
+| Anwendungsfall | Passendste Wahl | Begründung |
+|---|---|---|
+| Verifizierte Systemdienste, APIs, Parser, DB-/Krypto-Engines ohne Lebensdauer-Annotationen | **Verum** | Natives LLVM-AOT + CBGR-Sicherheit + First-Class-Verfeinerungen, Kontexte und graduelle SMT-Verifikation |
+| Harte Echtzeit / Kernel-Code, der heute ein ausgereiftes Borrow-Checker-Ökosystem erfordert | **Rust** | Ausgereiftes `crates.io`-Ökosystem und praxiserprobte Borrow-Checker-Toolchain |
+| Apple-Plattform-Apps und UI-Frameworks | **Swift** | Native Cocoa-/SwiftUI-Integration und Apple-SDK-Werkzeuge |
+| Maschinengeprüfte reine Mathematik & interaktives Theorembeweisen im Fokus | **Lean 4 / Idris 2 / F\*** | Spezialisierte Beweisassistenten-Ökosysteme und Taktik-Bibliotheken |
+| Lehre oder eigenständige Algorithmenverifikation ohne native System-I/O | **Dafny** | Leichtgewichtige, verifikationsorientierte Sprache für verwaltete Laufzeitumgebungen |
 
 ## Kurzübersicht {#tl-dr-table}
 

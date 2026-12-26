@@ -7,7 +7,7 @@ status_detail: "Các kiểm thử tuân thủ trên trình thông dịch bao ph�
 slug: "/vi/docs/stdlib/shell"
 locale: "vi"
 canonicalId: "stdlib/shell"
-canonicalSha256: "32e710665b6f65be"
+canonicalSha256: "a56129f3ae0c042a"
 ---
 
 # `core.shell` — viết script shell định kiểu {#core-shell-typed-shell-scripting}
@@ -17,6 +17,17 @@ canonicalSha256: "32e710665b6f65be"
 `core.shell` là khung viết script shell của Verum. Nó kết hợp tính tiện dụng của shell (chuỗi literal có thẻ `sh#"..."`, đường ống, mẫu glob, trình theo dõi tệp, lời nhắc tương tác, tín hiệu và các hàm dựng sẵn xử lý tệp/văn bản nội tiến trình) với các bảo đảm của ngôn ngữ hệ thống: nội suy lệnh tự động thoát ký tự, giá trị `ShellResult` / `ShellError` định kiểu, tài nguyên hệ điều hành affine được quản lý bởi CBGR (`ShellFd`, `TempFile`, `FileLock`), chính sách năng lực (`PermissionSet`), và các DSL lệnh định kiểu cho `git`, `docker` và `kubectl`.
 
 Hãy chọn `core.shell` cho các script tự động hóa, dựng phần mềm, triển khai và DevOps điều phối tiến trình và tệp. Chọn [`core.cli`](./cli.md) khi thiết kế giao diện tham số cờ/lệnh con phức tạp, và [`core.script`](./script.md) khi nhúng một trình thông dịch script thời gian chạy vào bên trong một ứng dụng chủ Verum.
+
+### Chọn giao diện shell {#choosing-a-shell-interface}
+
+| Giao diện | Ví dụ | Phù hợp nhất cho |
+|---|---|---|
+| **Literal gắn thẻ `sh#"..."`** | `sh#"rg ${pat} src".run_check().await?` | Câu lệnh ngắn gọn có tự động thoát ký tự chống chèn lệnh shell |
+| **`run` / `run_check` / `sh_with_cancel`** | `core.shell.exec` | Thực thi tiến trình trực tiếp với hủy bỏ tường minh và kiểm tra mã thoát |
+| **`Executor` + `ShellRetryPolicy`** | `Executor.new().with_retry(...).with_timeout(dur#"30s")` | Các bước mạng/CI chập chờn cần thử lại, backoff và giới hạn thời gian |
+| **`Pipeline` + bộ biến đổi (transducer)** | `pipeline(...).pipe(...).run()` | Xen kẽ lệnh nhiều giai đoạn và biến đổi theo dòng nội tiến trình |
+| **DSL định kiểu (`git`, `docker`, `kubectl`)** | `core.shell.dsl.*` | Đầu vào được tinh chỉnh (`GitUrl`, `DockerImage`, `KubeName`) từ chối sớm tham số sai dạng |
+| **Hàm dựng sẵn thuần túy** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Thao tác tệp/đường dẫn đa nền tảng không cần sinh tiến trình nhị phân ngoài |
 
 ## Bắt đầu nhanh {#quick-start}
 

@@ -4,7 +4,7 @@ title: 协议
 description: "Verum 文档：协议。"
 locale: "zh"
 canonicalId: "language/protocols"
-canonicalSha256: "86b2e5709d15b59d"
+canonicalSha256: "9232ebaa10c64b21"
 slug: "/zh/docs/language/protocols"
 ---
 
@@ -12,6 +12,15 @@ slug: "/zh/docs/language/protocols"
 
 **协议（protocol）**是 Verum 的接口机制——一组可由类型实现的方法签名与
 关联类型签名。协议是你所请求的静态多态与编译器所安排的分派之间的桥梁。
+
+## 分派形式一览 {#dispatch-forms-at-a-glance}
+
+| 形式 | 语法 | 分派方式 | 最适用场景 |
+|---|---|---|---|
+| **静态泛型约束** | `fn f<T: Display>(x: &T)` | 单态化（0 ns） | 热路径、集合、零开销抽象 |
+| **存在类型返回** | `fn items() -> some I: Iterator<Item = Int>` | 隐藏在协议背后的静态具体类型 | 简洁地返回复杂的迭代器/Future 适配器 |
+| **动态协议对象** | `&dyn Widget`, `Heap<dyn Shape>` | 虚表（vtable）间接调用 | 异构集合、插件、运行时可扩展性 |
+| **上下文协议** | `context type Logger is protocol { ... }` | 任务局部依赖注入（`using [Logger]` / `provide`） | 跨调用树的可替换服务（DB、Clock、Logger、HTTP） |
 
 ## 定义协议 {#defining-a-protocol}
 

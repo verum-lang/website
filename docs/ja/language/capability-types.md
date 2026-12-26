@@ -4,7 +4,7 @@ title: ケイパビリティ型
 description: "`T with [Read, Write, ...]` による型安全なケイパビリティ減衰。"
 locale: "ja"
 canonicalId: "language/capability-types"
-canonicalSha256: "d483fb716adbfc75"
+canonicalSha256: "2ef6a6d838dcb945"
 slug: "/ja/docs/language/capability-types"
 ---
 
@@ -16,6 +16,14 @@ Verum には相補的な 2 つの依存性注入メカニズムがあります�
 - **ケイパビリティ**（`Database with [Read]`）— すでに保有しているリソースに対して、関数が*何を*行うことを許されているか。
 
 ケイパビリティ型は、呼び出し箇所に到達する前の型レベルで、型の実効的な API を狭めます。`Database with [Read]` は `.write(...)` を呼び出すことが**できません**。これは実行時チェックによるものではなく、メソッド解決がそのシンボルを見つけること自体を拒否するためです。
+
+## 3 つのケイパビリティ層の比較 {#three-capability-layers-compared}
+
+| メカニズム | 構文 / モジュール | 強制されるタイミング | 制御対象 |
+|---|---|---|---|
+| **コンテキストシステム（DI）** | `using [Database, Logger]` + `provide` | コンパイル時の配線 + タスクローカル参照 | 関数が*どの*サービス依存関係に到達できるか |
+| **ケイパビリティ型** | `Database with [Read]` | コンパイル時のメソッド解決（0 ns） | スコープ内の既存ハンドル上で*どの操作*が可視か（減衰のみ） |
+| **CBGR `epoch_caps` & `PermissionRouter`** | `ThinRef` ケイパビリティビット / `core.security.permission` | 実行時のメモリ / OS 境界チェック | ポインタの読み書き・委譲権限とホスト OS リソースポリシー |
 
 ## 構文 {#syntax}
 

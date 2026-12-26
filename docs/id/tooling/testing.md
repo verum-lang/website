@@ -4,7 +4,7 @@ title: Pengujian
 description: "Dokumentasi Verum: Pengujian."
 locale: "id"
 canonicalId: "tooling/testing"
-canonicalSha256: "52b4e628c3c691ad"
+canonicalSha256: "1717ae3029882166"
 slug: "/id/docs/tooling/testing"
 ---
 
@@ -27,6 +27,16 @@ verum test --list             # jangan jalankan, cukup cetak apa yang ditemukan
 verum test --format junit     # keluarkan JUnit XML untuk CI
 verum bench                   # jalankan setiap @bench dengan pengambilan sampel anggaran waktu
 ```
+
+## Memilih gaya pengujian atau verifikasi {#choosing-a-testing-style}
+
+| Mekanisme | Cakupan | Kapan digunakan |
+|---|---|---|
+| `@test` | Contoh konkret / regresi | Skenario spesifik, kasus tepi, alur integrasi di bawah `tests/` |
+| `@test_case(...)` | Tabel berparameter | Menjalankan satu badan asersi di seluruh baris masukan/keluaran terkurasi |
+| `@property` | Teracak (bawaan `256` kasus + penyusutan) | Hukum aljabar, bolak-balik (*round-trip*), invarian pada domain masukan luas |
+| `@bench` | Pengambilan sampel statistik anggaran waktu | Pelacakan performa dan perbandingan baseline melalui `verum bench` |
+| `verum verify` | Pembuktian SMT menyeluruh | Jaminan matematis (`requires`, `ensures`, penyempurnaan) atas *semua* masukan |
 
 ## Penemuan pengujian {#discovery}
 

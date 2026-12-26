@@ -4,7 +4,7 @@ title: Yetki Türleri
 description: "`T with [Read, Write, ...]` ile tür güvenli yetki daraltma."
 locale: "tr"
 canonicalId: "language/capability-types"
-canonicalSha256: "d483fb716adbfc75"
+canonicalSha256: "2ef6a6d838dcb945"
 slug: "/tr/docs/language/capability-types"
 ---
 
@@ -21,6 +21,14 @@ Yetki türleri, herhangi bir çağrı noktasından önce tür düzeyinde bir tü
 etkin API'sini daraltır. Bir `Database with [Read]` değeri `.write(...)`
 çağrısı **yapamaz** — bir çalışma zamanı denetimi nedeniyle değil, yöntem
 çözümlemesinin sembolü bulmayı reddetmesi nedeniyle.
+
+## Üç yetki katmanının karşılaştırması {#three-capability-layers-compared}
+
+| Mekanizma | Sözdizimi / Modül | Ne zaman zorlanır | Neyi denetler |
+|---|---|---|---|
+| **Bağlam Sistemi (DI)** | `using [Database, Logger]` + `provide` | Derleme zamanı bağlama + görev-yerel arama | Bir işlevin *hangi* servis bağımlılıklarına erişebileceğini |
+| **Yetki türleri** | `Database with [Read]` | Derleme zamanı yöntem çözümlemesi (0 ns) | Kapsamda zaten bulunan bir tutamaçta *hangi işlemlerin* görünür olduğunu (yalnızca daraltma) |
+| **CBGR `epoch_caps` ve `PermissionRouter`** | `ThinRef` yetki bitleri / `core.security.permission` | Çalışma zamanı bellek/işletim sistemi sınır denetimi | İşaretçi okuma/yazma/devretme hakları ve konak işletim sistemi kaynak politikası |
 
 ## Sözdizimi {#syntax}
 

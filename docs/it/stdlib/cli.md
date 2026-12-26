@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — framework CLI dichiarativo"
 description: "Costruisci strumenti a riga di comando alla maniera di Verum: protocolli per argomenti tipizzati (FromArg / ValueEnum), AppBuilder fluido, parser a combinatori, diagnostica strutturata, codici di uscita allineati a sysexits, completamenti shell, pagine man, schema JSON, risoluzione della configurazione, tracciamento taint, host REPL e verifica statica/SAT della grammatica."
 status: regression-only
-status_detail: "I test unitari nell'interprete coprono ExitCode, ParseErrorKind e ParseDiagnostic in core.cli.error. I sottomoduli builder, parser, help, verification, completion, manpage, config, REPL e ausiliari hanno suite non verificate o mancano di copertura end-to-end, e il passo della macro derive @command non è ancora collegato nella pipeline del compilatore."
+status_detail: "I test unitari nell'interprete coprono ExitCode, ParseErrorKind e ParseDiagnostic in core.cli.error. I sottomoduli builder, parser, help, verification, completion, manpage, config, REPL e ausiliari hanno suite non verificate o mancano di copertura end-to-end; i derive @command su tipi record generano __cli_spec_for_<TypeName>, mentre i sottocomandi su tipi somma restano non implementati."
 slug: "/it/docs/stdlib/cli"
 locale: "it"
 canonicalId: "stdlib/cli"
-canonicalSha256: "321e2db4fd9836e2"
+canonicalSha256: "7623520588688341"
 ---
 
 # `core.cli` — framework CLI dichiarativo {#core-cli-declarative-cli-framework}
@@ -28,6 +28,15 @@ guida/completamenti/pagine man e verifica della grammatica. Per script di
 automazione leggeri in un singolo file che ispezionano soltanto `args()`
 posizionali o eseguono processi esterni, preferisci
 [`core.shell.script`](./shell.md#script).
+
+### Scegliere uno stile di API {#choosing-an-api-style}
+
+| Approccio | Modulo / Funzionalità | Ideale per |
+|---|---|---|
+| **`AppBuilder` fluido + `HandlerContext`** | `core.cli.builder` + `core.cli.runtime` | CLI di produzione con più sottocomandi con guida completa, completamenti, pagine man e schema JSON |
+| **Derive `@command` su tipi record** | `core.cli.derive` (`__cli_spec_for_<Type>`) | Generare un `CommandSpec` direttamente da un record tipizzato di flag/argomenti |
+| **Parser a combinatori** | `core.cli.parser` | Grammatiche di argomenti personalizzate o integrazione del parsing dei flag senza dispatch `App` |
+| **Script shell leggero** | [`core.shell.script`](./shell.md#script) | Script DevOps/di automazione in un singolo file che leggono `args()` ed eseguono strumenti |
 
 ## Avvio rapido {#quick-start}
 

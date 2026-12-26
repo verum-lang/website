@@ -4,7 +4,7 @@ title: Pipeline de compilation
 description: "Phases de bout en bout du compilateur VBC-first de Verum — analyse syntaxique directe vers l'AST, enregistrement méta, vérification, analyse sémantique, abaissement VBC, monomorphisation, exécution et édition de liens."
 locale: "fr"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "36abc5de3571f32d"
+canonicalSha256: "815f35106f611177"
 slug: "/fr/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,18 @@ Le compilateur adopte une **architecture VBC-first** : chaque programme
 est abaissé en bytecode VBC (Verum Bytecode), puis le VBC est soit
 interprété (Niveau 0), soit compilé en code natif via LLVM (Niveau 1).
 L'orchestration réside dans `verum_compiler::pipeline::CompilationPipeline`.
+
+## Débogage par phase {#debugging-by-phase}
+
+| Symptôme d'échec | Phase du pipeline | Crate responsable | Commande / option de diagnostic |
+|---|---|---|---|
+| Erreur de syntaxe / jeton inattendu / mot réservé (`E071`) | Phase 1 (Lex & Parse) | `verum_lexer`, `verum_fast_parser` | `verum check --parse-only` |
+| `@macro` inconnu, évaluation méta ou littéral étiqueté | Phases 2–3 (Méta) | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| Échec de raffinement / `requires` / `ensures` (`E500`) | Phase 3a (Vérification) | `verum_verification`, `verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| Incompatibilité de type (`E400`), protocole (`E405`) ou emprunt (`E312`) | Phase 4 (Sémantique) | `verum_types`, `verum_cbgr` | `verum check` / `verum explain E####` |
+| Erreur d'échappement `&checked T` (`E310`) ou vérification CBGR inattendue | Phase 4 (Échappement CBGR) | `verum_cbgr` | `verum analyze --escape` |
+| Contexte non défini (`E605`) ou rejet `Send`/`Sync` | Phases 4b–4c | `verum_types` | `verum check` |
+| Abaissement VBC / piège de l'interpréteur ou génération LLVM AOT | Phases 5–7 (Backend) | `verum_vbc`, `verum_codegen` | `verum run --interp` vs `verum build --timings` |
 
 ## Vue d'ensemble {#high-level-shape}
 

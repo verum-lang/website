@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — 宣告式 CLI 框架"
 description: "以 Verum 的方式建構命令列工具：具型別引數協定（FromArg / ValueEnum）、流暢的 AppBuilder、組合子剖析器、結構化診斷訊息、對齊 sysexits 的結束代碼、Shell 自動補全、man 手冊頁、JSON Schema、組態解析、汙點追蹤、REPL 主機，以及 SAT／結構化文法驗證。"
 status: regression-only
-status_detail: "直譯器單元測試涵蓋了 core.cli.error 中的 ExitCode、ParseErrorKind 與 ParseDiagnostic。建構器、剖析器、說明文字、驗證、補全、man 手冊頁、組態、REPL 與輔助子模組仍保有未驗證的測試套件或缺乏端對端覆蓋率，且 @command 衍生巨集階段尚未接入編譯器管線。"
+status_detail: "直譯器單元測試涵蓋了 core.cli.error 中的 ExitCode、ParseErrorKind 與 ParseDiagnostic。建構器、剖析器、說明文字、驗證、補全、man 手冊頁、組態、REPL 與輔助子模組仍保有未驗證的測試套件或缺乏端對端覆蓋率；記錄型別的 @command 衍生會產生 __cli_spec_for_<TypeName>，而和型別子命令則尚未實作。"
 slug: "/zh-tw/docs/stdlib/cli"
 locale: "zh-tw"
 canonicalId: "stdlib/cli"
-canonicalSha256: "321e2db4fd9836e2"
+canonicalSha256: "7623520588688341"
 ---
 
 # `core.cli` — 宣告式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -17,6 +17,15 @@ canonicalSha256: "321e2db4fd9836e2"
 `core.cli` 是 Verum 用於建構命令列介面的標準程式庫工具套件。它將 CLI 建模為具值型別（value-typed）的 `CommandSpec` 樹——包含位置引數、旗標、子命令、關聯群組、精化約束、環境變數後備與使用範例——並從這單一定義推導出剖析、自適應說明文字渲染、Shell 自動補全、`man(1)` 手冊頁、JSON Schema 匯出、REPL 分派與靜態文法驗證。
 
 當你需要建構多旗標或子命令驅動的工具，並希望獲得具型別規格、自動產生的說明／補全／man 手冊頁與文法驗證時，請選用 `core.cli`。若為僅檢視位置引數 `args()` 或執行外部程序的輕量級單檔自動化指令碼，請優先選用 [`core.shell.script`](./shell.md#script)。
+
+### 選擇 API 風格 {#choosing-an-api-style}
+
+| 方式 | 模組／功能 | 最適合用於 |
+|---|---|---|
+| **流暢式 `AppBuilder` + `HandlerContext`** | `core.cli.builder` + `core.cli.runtime` | 具備完整說明文字、自動補全、man 手冊頁與 JSON Schema 的正式環境多子命令 CLI |
+| **記錄型別上的 `@command` 衍生** | `core.cli.derive`（`__cli_spec_for_<Type>`） | 直接從具型別旗標／引數記錄產生 `CommandSpec` |
+| **組合子剖析器** | `core.cli.parser` | 自訂引數文法，或在不使用 `App` 分派的情況下內嵌旗標剖析 |
+| **輕量級 Shell 指令碼** | [`core.shell.script`](./shell.md#script) | 讀取 `args()` 並呼叫外部工具的單檔 DevOps／自動化指令碼 |
 
 ## 快速開始 {#quick-start}
 

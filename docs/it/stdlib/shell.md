@@ -7,7 +7,7 @@ status_detail: "I test di conformità dell'interprete coprono core-tests/shell/e
 slug: "/it/docs/stdlib/shell"
 locale: "it"
 canonicalId: "stdlib/shell"
-canonicalSha256: "32e710665b6f65be"
+canonicalSha256: "a56129f3ae0c042a"
 ---
 
 # `core.shell` — scripting di shell tipizzato {#core-shell-typed-shell-scripting}
@@ -17,6 +17,17 @@ canonicalSha256: "32e710665b6f65be"
 `core.shell` è il framework di scripting di shell di Verum. Abbina l'ergonomia di shell (letterali etichettati `sh#"..."`, pipeline, glob, watcher di file, prompt, segnali e funzioni integrate in-process su file e testo) alle garanzie di un linguaggio di sistema: interpolazione dei comandi con escape automatico, valori tipizzati `ShellResult` / `ShellError`, risorse del sistema operativo affini gestite da CBGR (`ShellFd`, `TempFile`, `FileLock`), policy di capability (`PermissionSet`) e DSL tipizzati per `git`, `docker` e `kubectl`.
 
 Scegli `core.shell` per script di automazione, compilazione, distribuzione e DevOps che orchestrano processi e file. Scegli [`core.cli`](./cli.md) quando progetti interfacce complesse per flag e sottocomandi da riga di comando, e [`core.script`](./script.md) quando incorpori un interprete di script a runtime all'interno di un'applicazione host Verum.
+
+### Scegliere un'interfaccia shell {#choosing-a-shell-interface}
+
+| Interfaccia | Esempio | Ideale per |
+|---|---|---|
+| **Letterale taggato `sh#"..."`** | `sh#"rg ${pat} src".run_check().await?` | Comandi concisi con escape automatico contro shell injection |
+| **`run` / `run_check` / `sh_with_cancel`** | `core.shell.exec` | Esecuzione diretta di processi con cancellazione esplicita e controlli sullo stato di uscita |
+| **`Executor` + `ShellRetryPolicy`** | `Executor.new().with_retry(...).with_timeout(dur#"30s")` | Passaggi di rete/CI instabili che richiedono retry, backoff e timeout |
+| **`Pipeline` + trasduttori** | `pipeline(...).pipe(...).run()` | Comandi multi-stadio intercalati e trasformazioni di riga in-process |
+| **DSL tipizzati (`git`, `docker`, `kubectl`)** | `core.shell.dsl.*` | Input raffinati (`GitUrl`, `DockerImage`, `KubeName`) che rifiutano subito argomenti malformati |
+| **Funzioni integrate pure** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Operazioni multipiattaforma su file/percorsi senza avviare binari esterni |
 
 ## Avvio rapido {#quick-start}
 

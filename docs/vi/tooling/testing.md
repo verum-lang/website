@@ -4,7 +4,7 @@ title: Kiểm thử
 description: "Tài liệu Verum: Kiểm thử."
 locale: "vi"
 canonicalId: "tooling/testing"
-canonicalSha256: "52b4e628c3c691ad"
+canonicalSha256: "1717ae3029882166"
 slug: "/vi/docs/tooling/testing"
 ---
 
@@ -27,6 +27,16 @@ verum test --list             # không chạy, chỉ in những gì đã khám p
 verum test --format junit     # xuất JUnit XML cho CI
 verum bench                   # chạy mọi @bench với lấy mẫu theo ngân sách thời gian
 ```
+
+## Chọn phong cách kiểm thử hoặc kiểm chứng {#choosing-a-testing-style}
+
+| Cơ chế | Phạm vi | Khi nào nên dùng |
+|---|---|---|
+| `@test` | Ví dụ cụ thể / hồi quy | Các kịch bản cụ thể, trường hợp biên, luồng tích hợp trong `tests/` |
+| `@test_case(...)` | Bảng tham số hóa | Chạy một thân khẳng định qua các hàng đầu vào/đầu ra được tuyển chọn |
+| `@property` | Ngẫu nhiên hóa (mặc định `256` ca + thu gọn) | Định luật đại số, kiểm tra khứ hồi (round-trip), bất biến trên miền đầu vào rộng |
+| `@bench` | Lấy mẫu thống kê theo ngân sách thời gian | Theo dõi hiệu năng và so sánh cơ sở qua `verum bench` |
+| `verum verify` | Chứng minh SMT vét cạn | Bảo đảm toán học (`requires`, `ensures`, kiểu tinh chỉnh) trên *mọi* đầu vào |
 
 ## Khám phá kiểm thử {#discovery}
 

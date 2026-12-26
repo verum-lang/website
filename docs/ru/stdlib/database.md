@@ -5,7 +5,7 @@ status: partial
 status_detail: "Кольцо 5 (domain). Общие модули ошибок, типов и миграций, а также отдельные модули протокола и аутентификации MySQL и PostgreSQL покрыты тестами интерпретатора в core-tests/database; нативный движок SQLite и рабочие мультибэкендные пути остаются частичными или непроверенными."
 locale: "ru"
 canonicalId: "stdlib/database"
-canonicalSha256: "ae6e6a9cd7b4534b"
+canonicalSha256: "00c138e458fea899"
 slug: "/ru/docs/stdlib/database"
 ---
 
@@ -27,6 +27,15 @@ Verum в одном пространстве имён:
 На этой странице описаны как кросс-бэкендные абстракции **Spindle**
 (пулы соединений, дескрипторы полномочий, повторные попытки, миграции и межуровневый
 паритет между СУБД), так и API встроенного движка **loom** (`core.database.sqlite.native`).
+
+## Выбор бэкенда {#choosing-a-backend}
+
+| Бэкенд | Путь импорта | Модель развёртывания | Тип ошибки |
+|---|---|---|---|
+| **SQLite («loom»)** | `core.database.sqlite` | Встроенный внутрипроцессный движок на чистом Verum (без C / `libsqlite3`) | `SqliteApiDbError` (преобразуется в `DbError` на границе Spindle) |
+| **PostgreSQL** | `core.database.postgres` | Сетевой протокол PostgreSQL v3 (`PgAdapter` / `PgPool`, без `libpq`) | `DbError` |
+| **MySQL** | `core.database.mysql` | Сетевой бинарный протокол MySQL 8 (без `libmysqlclient`) | `DbError` |
+| **Бэкенд-независимый код** | `core.database.common` | Обобщённый код поверх протоколов `Adapter` / `Connection` / `Pool<Mode>` | `DbError` |
 
 ## Встроенный движок SQLite («loom») {#embedded-sqlite-engine-loom}
 

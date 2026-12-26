@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (도메인). 공통 오류/타입/마이그레이션 및 일부 MySQL/PostgreSQL 와이어·인증 모듈은 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 네이티브 SQLite 엔진과 라이브 다중 백엔드 경로는 부분적이거나 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/database"
-canonicalSha256: "ae6e6a9cd7b4534b"
+canonicalSha256: "00c138e458fea899"
 slug: "/ko/docs/stdlib/database"
 ---
 
@@ -23,6 +23,15 @@ slug: "/ko/docs/stdlib/database"
 | `core.database.mysql` | 순수 Verum MySQL 8 바이너리 프로토콜 드라이버(`libmysqlclient` 미사용) | [`core.database.mysql`](./database-mysql) |
 
 이 문서는 백엔드 공통 **Spindle** 추상화(커넥션 풀, 역량(capability) 핸들, 재시도, 마이그레이션, 벤더 간 동등성)와 임베디드 **loom**(`core.database.sqlite.native`) 엔진 API를 모두 설명합니다.
+
+## 백엔드 선택하기 {#choosing-a-backend}
+
+| 백엔드 | 마운트 경로 | 배포 모델 | 오류 타입 |
+|---|---|---|---|
+| **SQLite ("loom")** | `core.database.sqlite` | 인프로세스 순수 Verum 임베디드 엔진 (C / `libsqlite3` 없음) | `SqliteApiDbError` (Spindle 경계에서 `DbError`로 매핑) |
+| **PostgreSQL** | `core.database.postgres` | 네트워크 기반 PostgreSQL v3 와이어 프로토콜 (`PgAdapter` / `PgPool`, `libpq` 없음) | `DbError` |
+| **MySQL** | `core.database.mysql` | 네트워크 기반 MySQL 8 바이너리 프로토콜 (`libmysqlclient` 없음) | `DbError` |
+| **백엔드 비의존 코드** | `core.database.common` | `Adapter` / `Connection` / `Pool<Mode>` 프로토콜 기반 제네릭 | `DbError` |
 
 ## 임베디드 SQLite 엔진("loom") {#embedded-sqlite-engine-loom}
 

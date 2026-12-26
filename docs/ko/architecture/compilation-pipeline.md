@@ -4,13 +4,25 @@ title: "컴파일 파이프라인"
 description: "직접 AST 파싱, 메타 등록, 검증, 의미 분석, VBC(Verum 바이트코드) 하강, 단형화, 실행 및 링킹에 이르는 Verum VBC 우선 컴파일러의 종단 간 단계를 설명합니다."
 locale: "ko"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "36abc5de3571f32d"
+canonicalSha256: "815f35106f611177"
 slug: "/ko/docs/architecture/compilation-pipeline"
 ---
 
 # 컴파일 파이프라인 {#compilation-pipeline}
 
 컴파일러는 **VBC(Verum 바이트코드) 우선 아키텍처**를 따릅니다. 모든 프로그램은 VBC 바이트코드로 하강(lowering)되며, VBC는 인터프리터로 실행되거나(Tier 0) LLVM을 통해 네이티브 코드로 컴파일됩니다(Tier 1). 오케스트레이션은 `verum_compiler::pipeline::CompilationPipeline`에서 담당합니다.
+
+## 단계별 디버깅 {#debugging-by-phase}
+
+| 실패 증상 | 파이프라인 단계 | 담당 크레이트 | 진단 명령 / 플래그 |
+|---|---|---|---|
+| 구문 오류 / 예상치 못한 토큰 / 예약어 (`E071`) | Phase 1 (어휘 분석 및 파싱) | `verum_lexer`, `verum_fast_parser` | `verum check --parse-only` |
+| 알 수 없는 `@macro`, 메타 평가 또는 태그 리터럴 | Phases 2–3 (메타) | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| 정제 / `requires` / `ensures` 실패 (`E500`) | Phase 3a (검증) | `verum_verification`, `verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| 타입 불일치 (`E400`), 프로토콜 (`E405`) 또는 대여 (`E312`) | Phase 4 (의미 분석) | `verum_types`, `verum_cbgr` | `verum check` / `verum explain E####` |
+| `&checked T` 이스케이프 오류 (`E310`) 또는 예기치 않은 CBGR 검사 | Phase 4 (CBGR 이스케이프) | `verum_cbgr` | `verum analyze --escape` |
+| 정의되지 않은 컨텍스트 (`E605`) 또는 `Send`/`Sync` 거부 | Phases 4b–4c | `verum_types` | `verum check` |
+| VBC 하강 / 인터프리터 트랩 또는 AOT LLVM 코드 생성 | Phases 5–7 (백엔드) | `verum_vbc`, `verum_codegen` | `verum run --interp` vs `verum build --timings` |
 
 ## 전체 구조 {#high-level-shape}
 

@@ -4,7 +4,7 @@ title: 프로토콜
 description: "Verum 문서: 프로토콜."
 locale: "ko"
 canonicalId: "language/protocols"
-canonicalSha256: "86b2e5709d15b59d"
+canonicalSha256: "9232ebaa10c64b21"
 slug: "/ko/docs/language/protocols"
 ---
 
@@ -12,6 +12,15 @@ slug: "/ko/docs/language/protocols"
 
 **프로토콜**(protocol)은 Verum의 인터페이스 메커니즘으로, 타입이 구현할 수 있는 메서드 및 연관 타입 시그니처의 집합입니다.
 프로토콜은 개발자가 요청하는 정적 다형성과 컴파일러가 구성하는 디스패치 사이의 다리 역할을 합니다.
+
+## 디스패치 형태 한눈에 보기 {#dispatch-forms-at-a-glance}
+
+| 형태 | 문법 | 디스패치 | 적합한 용도 |
+|---|---|---|---|
+| **정적 제네릭 바운드** | `fn f<T: Display>(x: &T)` | 단형화 (0 ns) | 핫 패스, 컬렉션, 제로 오버헤드 추상화 |
+| **존재 반환 타입** | `fn items() -> some I: Iterator<Item = Int>` | 프로토콜 뒤에 숨겨진 정적 구체 타입 | 복잡한 반복자/퓨처 어댑터를 깔끔하게 반환 |
+| **동적 프로토콜 객체** | `&dyn Widget`, `Heap<dyn Shape>` | vtable 간접 참조 | 이질적 컬렉션, 플러그인, 런타임 확장성 |
+| **컨텍스트 프로토콜** | `context type Logger is protocol { ... }` | 태스크 로컬 DI (`using [Logger]` / `provide`) | 호출 트리 전반에서 교체 가능한 서비스(DB, Clock, Logger, HTTP) |
 
 ## 프로토콜 정의하기 {#defining-a-protocol}
 

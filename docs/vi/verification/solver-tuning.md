@@ -4,7 +4,7 @@ title: "Tinh chỉnh bộ giải"
 description: "Tài liệu tham chiếu đầy đủ về tinh chỉnh công cụ kiểm chứng hình thức của Verum — ngân sách độc lập bộ giải, chiến lược, hồ sơ cấu hình, ghi đè theo mô-đun, tham số hệ thống con và các công thức quy trình làm việc."
 locale: "vi"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "44e5bd22e6b31f08"
+canonicalSha256: "bd423fd067080e9d"
 slug: "/vi/docs/verification/solver-tuning"
 ---
 
@@ -23,6 +23,17 @@ gỡ lỗi một chứng minh bị kẹt, đây chính là trang cần đánh d�
 Các bản cài đặt bộ giải bên dưới là thành phần nội bộ của trình biên dịch;
 tệp kê khai công khai và cờ CLI chỉ phơi bày các điều khiển ở mức chiến lược
 và mức hệ thống con thay vì các bảng backend gắn với nhà cung cấp cụ thể.
+
+## Công thức nhanh — từ triệu chứng đến nút tinh chỉnh {#symptom-to-knob}
+
+| Triệu chứng | Nút đầu tiên cần điều chỉnh | Nơi thiết lập |
+|---|---|---|
+| Một hàm khó đơn lẻ bị quá thời gian | `@verify(thorough)` (gấp 2× thời gian chờ + đua danh mục chiến lược) | Thuộc tính hàm |
+| Kiểm tra truy vấn bộ giải đã sinh hoặc thời gian từng mệnh đề | `verum verify --dump-smt <DIR>` / `--profile-obligation` | Cờ CLI |
+| Bản dựng CI tốn quá nhiều thời gian kiểm chứng | `--timeout <SECS>` hoặc `[verify] total_budget` | CLI / `verum.toml` |
+| Vòng lặp lượng từ / `forall` trả về `Unknown` | Tinh chỉnh giới hạn khử lượng từ / MBQI / E-matching | `[verify.quantifiers]` |
+| Chứng minh chuẩn kiểm toán cần kiểm tra chéo | `@verify(certified)` hoặc `verum verify --mode certified` | Thuộc tính / CLI |
+| Lặp nhanh trong giai đoạn tạo mẫu thử | `@verify(runtime)` hoặc `verum verify --mode runtime` | Thuộc tính / CLI |
 
 ---
 

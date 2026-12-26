@@ -11,6 +11,18 @@ to VBC bytecode, and VBC is either interpreted (Tier 0) or compiled
 to native code via LLVM (Tier 1). Orchestration lives in
 `verum_compiler::pipeline::CompilationPipeline`.
 
+## Debugging by phase {#debugging-by-phase}
+
+| Failure symptom | Pipeline phase | Owning crate | Diagnostic command / flag |
+|---|---|---|---|
+| Syntax / unexpected token / reserved word (`E071`) | Phase 1 (Lex & Parse) | `verum_lexer`, `verum_fast_parser` | `verum check --parse-only` |
+| Unknown `@macro`, meta evaluation, or tagged literal | Phases 2–3 (Meta) | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| Refinement / `requires` / `ensures` failure (`E500`) | Phase 3a (Verification) | `verum_verification`, `verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| Type mismatch (`E400`), protocol (`E405`), or borrow (`E312`) | Phase 4 (Semantic) | `verum_types`, `verum_cbgr` | `verum check` / `verum explain E####` |
+| `&checked T` escape error (`E310`) or unexpected CBGR check | Phase 4 (CBGR escape) | `verum_cbgr` | `verum analyze --escape` |
+| Undefined context (`E605`) or `Send`/`Sync` rejection | Phases 4b–4c | `verum_types` | `verum check` |
+| VBC lowering / interpreter trap or AOT LLVM codegen | Phases 5–7 (Backend) | `verum_vbc`, `verum_codegen` | `verum run --interp` vs `verum build --timings` |
+
 ## High-level shape
 
 ```mermaid

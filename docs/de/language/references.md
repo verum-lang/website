@@ -4,7 +4,7 @@ title: Referenzen
 description: "Verum-Dokumentation: Referenzen."
 locale: "de"
 canonicalId: "language/references"
-canonicalSha256: "d57b8298e1cfa7d0"
+canonicalSha256: "6ad37895b7478252"
 slug: "/de/docs/language/references"
 ---
 
@@ -23,6 +23,18 @@ und überträgt auch nicht das Eigentum (*Ownership*) am referenzierten Wert.
 Diese sind unabhängig von den Interpreter-/Native-[Ausführungsmodi](/de/docs/architecture/runtime-tiers).
 Die nachfolgenden Layouts beschreiben die CBGR-Laufzeitstrukturen, nicht eine
 stabile Fremdfunktions-ABI für jede abgesenkte Referenz.
+
+## Eigentum und Borrowing auf einen Blick {#ownership-and-borrowing-at-a-glance}
+
+| Form | Ownership | Sicherheitsprüfung | Typische Verwendung |
+|---|---|---|---|
+| `T` | Eigentümer-Wert (Kopie bei Wertübergabe / Move bei `affine`) | Kompilierzeit | Standard für Datenübergabe und lokale Werte |
+| `&T` / `&mut T` | Ausgeliehene verwaltete Referenz | CBGR-Header-Prüfung (~1.2–1.7 ns; `< 15 ns`-Budget) | Standard-Borrowing überall |
+| `&checked T` / `&checked mut T` | Ausgeliehene statische Referenz | Escape-Beweis des Compilers (0 ns) | Nachweislich lokale Hot Loops |
+| `&unsafe T` / `&unsafe mut T` | Ausgeliehene ungeprüfte Referenz | Sicherheitsbeweis durch Programmierer (0 ns) | Geprüfte Unsafe-Interna & Kernel |
+| `Heap<T>` | Eindeutige Heap-Allokation | CBGR-Header + deterministisches Drop | Rekursive Typen, stabile gepinnte Adressen |
+| `Shared<T>` | Atomar referenzgezählter Heap-Eigentümer | Atomarer Referenzzähler + CBGR | Geteilter unveränderlicher / innenveränderlicher Zustand über Tasks hinweg |
+| `*const T` / `*mut T` | Roher C-ABI-Zeiger | `unsafe` für Dereferenzierung erforderlich | FFI-Grenzen (`extern "C"`) und MMIO |
 
 ## Stufe 0 — `&T` (verwaltet) {#tier-0-t-managed}
 

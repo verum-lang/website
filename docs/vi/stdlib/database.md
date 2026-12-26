@@ -5,7 +5,7 @@ status: partial
 status_detail: "Vòng 5 (domain). Các mô-đun lỗi/kiểu/di trú dùng chung cùng một số mô-đun giao thức dây và xác thực MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; engine SQLite thuần Verum và các đường dẫn đa backend trực tiếp vẫn ở mức một phần hoặc chưa kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/database"
-canonicalSha256: "ae6e6a9cd7b4534b"
+canonicalSha256: "00c138e458fea899"
 slug: "/vi/docs/stdlib/database"
 ---
 
@@ -28,6 +28,15 @@ Trang này trình bày cả các trừu tượng hóa liên backend của **Spin
 (pool kết nối, tay cầm quyền năng, thử lại, di trú lược đồ và mức độ tương
 đương giữa các nhà cung cấp) lẫn API của engine nhúng **loom**
 (`core.database.sqlite.native`).
+
+## Chọn backend {#choosing-a-backend}
+
+| Backend | Đường dẫn mount | Mô hình triển khai | Kiểu lỗi |
+|---|---|---|---|
+| **SQLite ("loom")** | `core.database.sqlite` | Engine nhúng nội tiến trình thuần Verum (không dùng C / `libsqlite3`) | `SqliteApiDbError` (ánh xạ sang `DbError` tại ranh giới Spindle) |
+| **PostgreSQL** | `core.database.postgres` | Giao thức dây mạng PostgreSQL v3 (`PgAdapter` / `PgPool`, không dùng `libpq`) | `DbError` |
+| **MySQL** | `core.database.mysql` | Giao thức nhị phân mạng MySQL 8 (không dùng `libmysqlclient`) | `DbError` |
+| **Mã độc lập backend** | `core.database.common` | Tổng quát hóa trên các giao thức `Adapter` / `Connection` / `Pool<Mode>` | `DbError` |
 
 ## Engine SQLite nhúng ("loom") {#embedded-sqlite-engine-loom}
 

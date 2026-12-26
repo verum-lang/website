@@ -4,7 +4,7 @@ title: Références
 description: "Documentation Verum : Références."
 locale: "fr"
 canonicalId: "language/references"
-canonicalSha256: "d57b8298e1cfa7d0"
+canonicalSha256: "6ad37895b7478252"
 slug: "/fr/docs/language/references"
 ---
 
@@ -23,6 +23,18 @@ d'exécution et ne transfère pas la propriété de la valeur référencée.
 Ces formes sont indépendantes des [modes d'exécution](/fr/docs/architecture/runtime-tiers)
 interpréteur/natif. Les dispositions ci-dessous décrivent les structures d'exécution CBGR,
 et non une ABI de fonctions étrangères stable pour chaque référence abaissée.
+
+## Propriété et emprunt en un coup d'œil {#ownership-and-borrowing-at-a-glance}
+
+| Forme | Propriété | Vérification de sûreté | Usage typique |
+|---|---|---|---|
+| `T` | Valeur possédée (copie par valeur / déplacement pour `affine`) | À la compilation | Passage de données et valeurs locales par défaut |
+| `&T` / `&mut T` | Référence empruntée gérée | Vérification d'en-tête CBGR (~1.2–1.7 ns ; budget `< 15 ns`) | Emprunt par défaut partout |
+| `&checked T` / `&checked mut T` | Référence empruntée statique | Preuve d'échappement du compilateur (0 ns) | Boucles critiques prouvées locales |
+| `&unsafe T` / `&unsafe mut T` | Référence empruntée non vérifiée | Preuve de sûreté du programmeur (0 ns) | Internes `unsafe` audités et noyaux |
+| `Heap<T>` | Allocation sur le tas unique | En-tête CBGR + libération déterministe | Types récursifs, adresses épinglées stables |
+| `Shared<T>` | Propriétaire sur le tas à comptage de références atomique | Comptage de références atomique + CBGR | État partagé immuable / à mutabilité interne entre tâches |
+| `*const T` / `*mut T` | Pointeur brut ABI C | `unsafe` requis pour déréférencer | Frontières FFI (`extern "C"`) et MMIO |
 
 ## Niveau 0 — `&T` (gérée) {#tier-0-t-managed}
 

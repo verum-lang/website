@@ -4,7 +4,7 @@ title: Rozwiązywanie problemów
 description: Najczęstsze błędy i sposoby ich rozwiązywania.
 locale: "pl"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "6a166db2ae730ee5"
+canonicalSha256: "7aef87050477d609"
 slug: "/pl/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,17 @@ slug: "/pl/docs/guides/troubleshooting"
 Krótkie recepty na typowe błędy. Aby uzyskać opis konkretnego kodu diagnostycznego,
 uruchom `verum explain E####` (na przykład `verum explain E310` lub
 `verum explain E0601`).
+
+## Szybka diagnoza — od objawu do polecenia {#symptom-to-command}
+
+| Objaw | Pierwsze polecenie do uruchomienia | Co pokazuje |
+|---|---|---|
+| Błąd składni, importu (`mount`) lub typu | `verum check` | Szybka diagnostyka frontendu bez generowania kodu i linkowania |
+| Nieznany kod błędu (`E####` / `W####`) | `verum explain E####` | Wyjaśnienie reguły, minimalny przykład odtwarzający i wzorzec poprawki |
+| Niespełniony typ uściślający / `requires` / `ensures` | `verum verify` (lub `verum verify --dump-smt <DIR>`) | Wypisuje konkretne kontrprzykłady solvera i opcjonalnie zrzuca zapytania `.smt2` |
+| Błąd ucieczki `&checked T` (`E310`) lub nieoczekiwane sprawdzenie CBGR | `verum analyze --escape` | Raport analizy ucieczki pokazujący, dlaczego referencja pozostała na Poziomie 0 |
+| Awaria kompilatora lub zgłoszenie błędu wewnętrznego | `verum diagnose show` | Pozwala przejrzeć zapisany lokalny pakiet diagnostyczny awarii i ślad kroków |
+| Problem z zestawem narzędzi, linkerem lub środowiskiem docelowym | `verum doctor` | Sprawdza stan zestawu narzędzi, cele kompilacji oraz ścieżki środowiskowe |
 
 ## Błędy kompilacji {#build-errors}
 

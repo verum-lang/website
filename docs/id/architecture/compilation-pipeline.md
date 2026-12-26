@@ -4,7 +4,7 @@ title: "Pipeline Kompilasi"
 description: "Fase menyeluruh dari kompilator Verum yang mengutamakan VBC (VBC-first) — penguraian langsung ke AST, registrasi meta, verifikasi, analisis semantik, penurunan VBC, monomorfisasi, eksekusi, dan penautan."
 locale: "id"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "36abc5de3571f32d"
+canonicalSha256: "815f35106f611177"
 slug: "/id/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,18 @@ Kompilator memiliki **arsitektur yang mengutamakan VBC (VBC-first)**: setiap pro
 ke bytecode Verum (VBC), dan VBC tersebut diinterpretasikan (Tingkat 0) atau dikompilasi
 menjadi kode native melalui LLVM (Tingkat 1). Orkestrasi berada di
 `verum_compiler::pipeline::CompilationPipeline`.
+
+## Debugging berdasarkan fase {#debugging-by-phase}
+
+| Gejala kegagalan | Fase pipeline | Crate pemilik | Perintah / flag diagnostik |
+|---|---|---|---|
+| Sintaks / token tak terduga / kata cadangan (`E071`) | Fase 1 (Leksing & Penguraian) | `verum_lexer`, `verum_fast_parser` | `verum check --parse-only` |
+| `@macro` tidak dikenal, evaluasi meta, atau literal bertag | Fase 2–3 (Meta) | `verum_compiler::meta` | `verum check` + `CompileDiag` |
+| Kegagalan penyempurnaan / `requires` / `ensures` (`E500`) | Fase 3a (Verifikasi) | `verum_verification`, `verum_smt` | `verum verify --dump-smt <DIR>` / `--profile-obligation` |
+| Ketidakcocokan tipe (`E400`), protokol (`E405`), atau peminjaman (`E312`) | Fase 4 (Semantik) | `verum_types`, `verum_cbgr` | `verum check` / `verum explain E####` |
+| Galat pelolosan `&checked T` (`E310`) atau pemeriksaan CBGR tak terduga | Fase 4 (Pelolosan CBGR) | `verum_cbgr` | `verum analyze --escape` |
+| Konteks tak terdefinisi (`E605`) atau penolakan `Send`/`Sync` | Fase 4b–4c | `verum_types` | `verum check` |
+| Penurunan VBC / trap interpreter atau pembangkitan kode LLVM AOT | Fase 5–7 (Backend) | `verum_vbc`, `verum_codegen` | `verum run --interp` vs `verum build --timings` |
 
 ## Bentuk tingkat tinggi {#high-level-shape}
 

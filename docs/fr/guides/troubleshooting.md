@@ -4,7 +4,7 @@ title: Dépannage
 description: Erreurs courantes et comment les résoudre.
 locale: "fr"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "6a166db2ae730ee5"
+canonicalSha256: "7aef87050477d609"
 slug: "/fr/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,17 @@ slug: "/fr/docs/guides/troubleshooting"
 Recettes courtes pour les erreurs courantes. Pour un code de diagnostic spécifique, exécutez
 `verum explain E####` (par exemple, `verum explain E310` ou
 `verum explain E0601`).
+
+## Triage rapide — du symptôme à la commande {#symptom-to-command}
+
+| Symptôme | Première commande à exécuter | Ce qu’elle vous indique |
+|---|---|---|
+| Erreur de syntaxe, d’import (`mount`) ou de type | `verum check` | Diagnostics frontend rapides sans génération de code ni édition de liens |
+| Code d’erreur inconnu (`E####` / `W####`) | `verum explain E####` | Explication de la règle, exemple minimal reproductible et modèle de correction |
+| Échec de raffinement / `requires` / `ensures` | `verum verify` (ou `verum verify --dump-smt <DIR>`) | Affiche les contre-exemples concrets du solveur et extrait en option les requêtes `.smt2` |
+| Erreur d’échappement `&checked T` (`E310`) ou vérification CBGR inattendue | `verum analyze --escape` | Rapport d’analyse d’échappement expliquant pourquoi une référence est restée au Niveau 0 |
+| Plantage du compilateur ou rapport d’erreur interne | `verum diagnose show` | Inspecte le paquet de plantage local capturé et les traces de contexte |
+| Problème d’outillage, d’éditeur de liens ou d’environnement cible | `verum doctor` | Vérifie l’état de la chaîne d’outils, des cibles et des chemins d’environnement |
 
 ## Erreurs de compilation {#build-errors}
 

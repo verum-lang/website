@@ -4,7 +4,7 @@ title: "Strojenie solvera"
 description: "Kompletna dokumentacja referencyjna strojenia niezależnego od solvera silnika weryfikacji formalnej Verum — budżety, strategie, profile, nadpisania dla poszczególnych modułów, parametry podsystemów oraz przepisy przepływów pracy."
 locale: "pl"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "44e5bd22e6b31f08"
+canonicalSha256: "bd423fd067080e9d"
 slug: "/pl/docs/verification/solver-tuning"
 ---
 
@@ -27,6 +27,17 @@ Właściwe implementacje solverów należą do wewnętrznych mechanizmów
 kompilatora; publiczne manifesty oraz flagi CLI udostępniają kontrolki na
 poziomie strategii i podsystemów, a nie tabele specyficzne dla
 konkretnych dostawców backendu.
+
+## Szybkie recepty — od objawu do pokrętła {#symptom-to-knob}
+
+| Objaw | Pierwsze pokrętło do regulacji | Gdzie |
+|---|---|---|
+| Pojedyncza trudna funkcja przekracza limit czasu | `@verify(thorough)` (2× limit czasu + wyścig portfeli) | Atrybut funkcji |
+| Inspekcja wygenerowanych zapytań solvera lub czasów klauzul | `verum verify --dump-smt <DIR>` / `--profile-obligation` | Flaga CLI |
+| Budowanie w CI spędza zbyt dużo czasu na weryfikacji | `--timeout <SECS>` lub `[verify] total_budget` | CLI / `verum.toml` |
+| Pętle kwantyfikatorów / `forall` zwracające `Unknown` | Dostrojenie eliminacji kwantyfikatorów / limitów MBQI / E-matchingu | `[verify.quantifiers]` |
+| Dowód klasy audytowej wymagający weryfikacji krzyżowej | `@verify(certified)` lub `verum verify --mode certified` | Atrybut / CLI |
+| Szybkie iteracje podczas prototypowania | `@verify(runtime)` lub `verum verify --mode runtime` | Atrybut / CLI |
 
 ---
 

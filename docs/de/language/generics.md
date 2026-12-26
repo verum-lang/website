@@ -4,7 +4,7 @@ title: Generics
 description: "Typparameter, Schranken, HKT, Existenztypen, Kind-Annotationen, Kontextpolymorphie, Universumspolymorphie."
 locale: "de"
 canonicalId: "language/generics"
-canonicalSha256: "7281d6767fd877ba"
+canonicalSha256: "2e9f4828891724e1"
 slug: "/de/docs/language/generics"
 ---
 
@@ -13,6 +13,17 @@ slug: "/de/docs/language/generics"
 Generics in Verum parametrisieren Elemente über **Typen**,
 **Kompilierzeitwerte**, **Kinds**, **Kontexte** und (selten)
 **Universumsstufen**. Diese Seite führt durch jede Form.
+
+## Parameterarten auf einen Blick {#parameter-kinds-at-a-glance}
+
+| Parameterart | Syntax | Aufgelöst | Laufzeitkosten |
+|---|---|---|---|
+| **Typ** | `<T: Ord>` | Zur Kompilierzeit monomorphisiert | 0 ns |
+| **Meta- / Konstanter Wert** | `<N: meta USize>` | Kompilierzeit-Konstante | 0 ns |
+| **Higher-Kinded (HKT)** | `<F<_>: Functor>` | Typkonstruktor zur Kompilierzeit | 0 ns |
+| **Kontextpolymorphie** | `<using C>` | Vererbtes / propagiertes DI-Set | 0–30 ns |
+| **Rang-2-polymorphe Funktion** | `fn<R>(Reducer<B, R>) -> Reducer<A, R>` | Innerhalb des Funktionstyps quantifiziert | Dispatch an der Aufrufstelle |
+| **Universumsstufe** | `<universe u>` | Kompilierzeit-Stratifizierung (Beweise) | 0 ns (gelöscht) |
 
 ## Typparameter {#type-parameters}
 

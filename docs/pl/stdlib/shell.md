@@ -7,7 +7,7 @@ status_detail: "Testy zgodności interpretera obejmują core-tests/shell/escape 
 slug: "/pl/docs/stdlib/shell"
 locale: "pl"
 canonicalId: "stdlib/shell"
-canonicalSha256: "32e710665b6f65be"
+canonicalSha256: "a56129f3ae0c042a"
 ---
 
 # `core.shell` — typowane skrypty powłoki {#core-shell-typed-shell-scripting}
@@ -28,6 +28,17 @@ orkiestrujących procesy i pliki. Wybierz [`core.cli`](/pl/docs/stdlib/cli) przy
 projektowaniu złożonych interfejsów flag i podpoleceń, a
 [`core.script`](/pl/docs/stdlib/script) przy osadzaniu interpretera skryptów
 czasu wykonania wewnątrz aplikacji hosta w Verum.
+
+### Wybór interfejsu powłoki {#choosing-a-shell-interface}
+
+| Interfejs | Przykład | Najlepsze zastosowanie |
+|---|---|---|
+| **Literał znakowany `sh#"..."`** | `sh#"rg ${pat} src".run_check().await?` | Zwięzłe polecenia z automatycznym eskejpowaniem chroniącym przed wstrzyknięciem powłoki |
+| **`run` / `run_check` / `sh_with_cancel`** | `core.shell.exec` | Bezpośrednie uruchamianie procesów z jawnym anulowaniem i sprawdzaniem kodu wyjścia |
+| **`Executor` + `ShellRetryPolicy`** | `Executor.new().with_retry(...).with_timeout(dur#"30s")` | Niestabilne kroki sieciowe/CI wymagające ponawiania, opóźnienia (backoff) i limitów czasu |
+| **`Pipeline` + transduktory** | `pipeline(...).pipe(...).run()` | Przeplatane wieloetapowe polecenia oraz wewnątrzprocesowe transformacje wierszy |
+| **Typowane DSL-e (`git`, `docker`, `kubectl`)** | `core.shell.dsl.*` | Uściślone dane wejściowe (`GitUrl`, `DockerImage`, `KubeName`) wcześnie odrzucające błędne argumenty |
+| **Czyste funkcje wbudowane** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Wieloplatformowe operacje na plikach/ścieżkach bez uruchamiania zewnętrznych plików binarnych |
 
 ## Szybki start {#quick-start}
 

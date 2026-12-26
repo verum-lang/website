@@ -10,6 +10,17 @@ Short recipes for common failures. For a specific diagnostic code, run
 `verum explain E####` (for example, `verum explain E310` or
 `verum explain E0601`).
 
+## Quick triage — symptom to command {#symptom-to-command}
+
+| Symptom | First command to run | What it tells you |
+|---|---|---|
+| Syntax, mount, or type error | `verum check` | Fast frontend diagnostics without codegen or linking |
+| Unfamiliar error code (`E####` / `W####`) | `verum explain E####` | Rule explanation, minimal reproducer, and fix pattern |
+| Refinement / `requires` / `ensures` failure | `verum verify` (or `verum verify --dump-smt <DIR>`) | Prints concrete solver counterexamples and optionally dumps `.smt2` queries |
+| `&checked T` escape error (`E310`) or unexpected CBGR check | `verum analyze --escape` | Escape-analysis report showing why a reference stayed at Tier 0 |
+| Compiler crash or internal error report | `verum diagnose show` | Inspects the captured local crash bundle and breadcrumbs |
+| Toolchain, linker, or target environment issue | `verum doctor` | Checks toolchain health, targets, and environment paths |
+
 ## Build errors
 
 ### Refinement or contract violation

@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — deklaratives CLI-Framework"
 description: "Kommandozeilenwerkzeuge auf Verum-Art bauen: typisierte Argument-Protokolle (FromArg / ValueEnum), fließender AppBuilder, Kombinator-Parser, strukturierte Diagnosen, sysexits-konforme Exit-Codes, Shell-Vervollständigungen, Manpages, JSON-Schema, Konfigurationsauflösung, Taint-Tracking, REPL-Host sowie SAT-/strukturelle Grammatikverifikation."
 status: regression-only
-status_detail: "Interpreter-Unit-Tests decken ExitCode, ParseErrorKind und ParseDiagnostic in core.cli.error ab. Builder, Parser, Hilfe, Verifikation, Vervollständigung, Manpage, Konfiguration, REPL und Hilfs-Submodule verfügen über unverified-Suiten oder entbehren einer End-to-End-Abdeckung, und der @command-Derive-Makro-Pass ist noch nicht in die Compiler-Pipeline eingebunden."
+status_detail: "Interpreter-Unit-Tests decken ExitCode, ParseErrorKind und ParseDiagnostic in core.cli.error ab. Builder, Parser, Hilfe, Verifikation, Vervollständigung, Manpage, Konfiguration, REPL und Hilfs-Submodule verfügen über unverified-Suiten oder entbehren einer End-to-End-Abdeckung; Record-Typ-@command-Derives erzeugen __cli_spec_for_<TypeName>, während Sum-Typ-Unterbefehle weiterhin unimplementiert sind."
 slug: "/de/docs/stdlib/cli"
 locale: "de"
 canonicalId: "stdlib/cli"
-canonicalSha256: "321e2db4fd9836e2"
+canonicalSha256: "7623520588688341"
 ---
 
 # `core.cli` — deklaratives CLI-Framework {#core-cli-declarative-cli-framework}
@@ -27,6 +27,15 @@ Werkzeuge, die von typisierten Spezifikationen, generierter Hilfe/Vervollständi
 und Grammatikverifikation profitieren. Für schlanke Ein-Datei-Automatisierungsskripte,
 die lediglich positionales `args()` prüfen oder externe Prozesse ausführen,
 bevorzugen Sie [`core.shell.script`](./shell.md#script).
+
+### Auswahl des API-Stils {#choosing-an-api-style}
+
+| Ansatz | Modul / Feature | Am besten geeignet für |
+|---|---|---|
+| **Fließender `AppBuilder` + `HandlerContext`** | `core.cli.builder` + `core.cli.runtime` | Produktive Multi-Unterbefehl-CLIs mit vollständiger Hilfe, Vervollständigungen, Manpages und JSON-Schema |
+| **`@command`-Derive auf Record-Typen** | `core.cli.derive` (`__cli_spec_for_<Type>`) | Direktes Erzeugen einer `CommandSpec` aus einem typisierten Flag-/Argument-Record |
+| **Kombinator-Parser** | `core.cli.parser` | Eigene Argumentgrammatiken oder Einbetten von Flag-Parsing ohne `App`-Dispatch |
+| **Schlankes Shell-Skript** | [`core.shell.script`](./shell.md#script) | Ein-Datei-DevOps-/Automatisierungsskripte, die `args()` lesen und Werkzeuge aufrufen |
 
 ## Schnellstart {#quick-start}
 

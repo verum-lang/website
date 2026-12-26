@@ -7,7 +7,7 @@ status_detail: "인터프리터 적합성 테스트는 core-tests/shell/escape(c
 slug: "/ko/docs/stdlib/shell"
 locale: "ko"
 canonicalId: "stdlib/shell"
-canonicalSha256: "32e710665b6f65be"
+canonicalSha256: "a56129f3ae0c042a"
 ---
 
 # `core.shell` — 타입 안전 셸 스크립팅 {#core-shell-typed-shell-scripting}
@@ -17,6 +17,17 @@ canonicalSha256: "32e710665b6f65be"
 `core.shell`은 Verum의 셸 스크립팅 프레임워크입니다. 셸의 인체공학적 편의성(`sh#"..."` 태그 리터럴, 파이프라인, 글롭, 파일 감시자, 프롬프트, 시그널 및 프로세스 내 파일/텍스트 내장 유틸리티)에 시스템 언어의 보장(자동 이스케이프 명령 보간, 타입이 지정된 `ShellResult` / `ShellError` 값, 아핀 CBGR 관리 OS 리소스(`ShellFd`, `TempFile`, `FileLock`), 캐퍼빌리티 정책(`PermissionSet`), 그리고 `git`, `docker`, `kubectl`용 타입 지정 명령 DSL)을 결합합니다.
 
 프로세스와 파일을 조율하는 자동화, 빌드, 배포, DevOps 스크립트에는 `core.shell`을 선택하십시오. 복잡한 플래그/하위 명령 인자 인터페이스를 설계할 때는 [`core.cli`](./cli.md)를, 호스트 Verum 애플리케이션 내부에 런타임 스크립트 인터프리터를 내장할 때는 [`core.script`](./script.md)를 선택하십시오.
+
+### 셸 인터페이스 선택하기 {#choosing-a-shell-interface}
+
+| 인터페이스 | 예제 | 적합한 용도 |
+|---|---|---|
+| **`sh#"..."` 태그 리터럴** | `sh#"rg ${pat} src".run_check().await?` | 셸 인젝션 자동 이스케이프가 적용된 간결한 명령 실행 |
+| **`run` / `run_check` / `sh_with_cancel`** | `core.shell.exec` | 명시적 취소 및 종료 상태 검사가 필요한 직접 프로세스 실행 |
+| **`Executor` + `ShellRetryPolicy`** | `Executor.new().with_retry(...).with_timeout(dur#"30s")` | 재시도, 백오프, 타임아웃이 필요한 불안정한 네트워크/CI 단계 |
+| **`Pipeline` + 트랜스듀서** | `pipeline(...).pipe(...).run()` | 다단계 명령과 인프로세스 라인 변환의 결합 실행 |
+| **타입 지정 DSL (`git`, `docker`, `kubectl`)** | `core.shell.dsl.*` | 잘못된 인자를 조기에 거부하는 정제 입력 (`GitUrl`, `DockerImage`, `KubeName`) |
+| **순수 내장 유틸리티** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | 외부 바이너리를 실행하지 않는 크로스 플랫폼 파일/경로 작업 |
 
 ## 빠른 시작 {#quick-start}
 

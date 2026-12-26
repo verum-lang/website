@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch bao phủ List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList và ByteTrie; BTree, TtlCache và AliasSampler ở mức regression-only, còn Reservoir/Toposort/UnionFind vẫn ở trạng thái unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9ec975cd8064a444"
+canonicalSha256: "4b9c4a540ba57e96"
 slug: "/vi/docs/stdlib/collections"
 ---
 
@@ -29,6 +29,19 @@ fn main() {
     assert_eq(heap.pop(), Maybe.Some(9));
 }
 ```
+
+### Chọn vùng chứa dữ liệu {#choosing-a-container}
+
+| Vùng chứa | Thứ tự | Tra cứu | Chèn / Đẩy | Phù hợp nhất cho |
+|---|---|---|---|---|
+| `List<T>` | Theo thứ tự chèn / chỉ số | `O(1)` theo chỉ số | `O(1)` khấu hao khi đẩy | Chuỗi động mặc định (`core.prelude`) |
+| `Deque<T>` | Theo thứ tự chèn / vòng | `O(1)` theo chỉ số | `O(1)` ở cả hai đầu | Hàng đợi FIFO, cửa sổ trượt, danh sách việc |
+| `Map<K, V>` | Không thứ tự (băm) | `O(1)` trung bình | `O(1)` trung bình | Tra cứu khóa-giá trị nhanh (`core.prelude`) |
+| `BTreeMap<K, V>` | Sắp xếp theo `K: Ord` | `O(log n)` | `O(log n)` | Quét khoảng, duyệt có thứ tự tất định |
+| `Set<T>` | Không thứ tự (băm) | `O(1)` trung bình | `O(1)` trung bình | Khử trùng lặp và kiểm tra thành viên (`core.prelude`) |
+| `BTreeSet<T>` | Sắp xếp theo `T: Ord` | `O(log n)` | `O(log n)` | Tập hợp duy nhất có thứ tự và truy vấn min/max |
+| `BinaryHeap<T>` | Max-heap (`Reverse<T>` cho min) | `O(1)` xem đỉnh | `O(log n)` | Hàng đợi ưu tiên, bộ lập lịch, Dijkstra |
+| `LruCache<K, V>` | Thứ tự gần đây nhất | `O(1)` | `O(1)` có đẩy ra | Bộ nhớ đệm giới hạn dung lượng cố định |
 
 ### Bảng tra cứu mount — tái xuất ở gốc so với mount từ mô-đun con {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 

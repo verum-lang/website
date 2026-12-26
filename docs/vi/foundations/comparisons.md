@@ -4,7 +4,7 @@ title: So sánh với các ngôn ngữ khác
 description: Vị thế của Verum khi đặt cạnh Rust, OCaml, Swift, Idris, Dafny và F*.
 locale: "vi"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "7b94c885ccd33bf0"
+canonicalSha256: "a9bf16962eae2af8"
 slug: "/vi/docs/foundations/comparisons"
 ---
 
@@ -14,6 +14,16 @@ Bản định vị Verum khi đặt cạnh những ngôn ngữ mà Verum kế th
 và thu hút nhiều người dùng nhất. Các đánh giá ở đây mang tính thẳng thắn:
 khi một ngôn ngữ khác là lựa chọn phù hợp hơn cho một bài toán cụ thể,
 trang này sẽ nói rõ điều đó.
+
+## Bộ chọn nhanh: ngôn ngữ nào cho khối lượng công việc nào {#which-language-for-which-workload}
+
+| Khối lượng công việc | Lựa chọn phù hợp nhất | Lý do |
+|---|---|---|
+| Dịch vụ hệ thống được kiểm chứng, API, bộ phân tích cú pháp, engine DB/mật mã không cần chú thích thời gian sống | **Verum** | LLVM AOT gốc + an toàn CBGR + kiểu tinh chỉnh hạng nhất, ngữ cảnh và kiểm chứng SMT từng phần |
+| Mã thời gian thực cứng / nhân hệ điều hành đòi hỏi hệ sinh thái kiểm tra mượn trưởng thành ngay hôm nay | **Rust** | Hệ sinh thái `crates.io` trưởng thành và chuỗi công cụ borrow-checker đã được tôi luyện qua thực chiến |
+| Ứng dụng và framework giao diện trên nền tảng Apple | **Swift** | Tích hợp gốc với Cocoa/SwiftUI và bộ công cụ Apple SDK |
+| Toán học thuần túy kiểm chứng bằng máy & chứng minh định lý tương tác là ưu tiên hàng đầu | **Lean 4 / Idris 2 / F\*** | Hệ sinh thái trợ lý chứng minh chuyên dụng và thư viện chiến thuật phong phú |
+| Giảng dạy hoặc kiểm chứng thuật toán độc lập không cần I/O hệ thống gốc | **Dafny** | Ngôn ngữ ưu tiên kiểm chứng gọn nhẹ, hướng tới các runtime được quản lý |
 
 ## Bảng tóm tắt {#tl-dr-table}
 

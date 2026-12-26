@@ -7,7 +7,7 @@ status_detail: "インタプリタ適合性テストは core-tests/shell/escape�
 slug: "/ja/docs/stdlib/shell"
 locale: "ja"
 canonicalId: "stdlib/shell"
-canonicalSha256: "32e710665b6f65be"
+canonicalSha256: "a56129f3ae0c042a"
 ---
 
 # `core.shell` — 型付きシェルスクリプト {#core-shell-typed-shell-scripting}
@@ -17,6 +17,17 @@ canonicalSha256: "32e710665b6f65be"
 `core.shell` は Verum のシェルスクリプトフレームワークです。シェルの使い勝手（`sh#"..."` タグ付きリテラル、パイプライン、glob、ファイルウォッチャ、プロンプト、シグナル、およびプロセス内ファイル／テキスト組み込み関数）とシステム言語としての保証（自動エスケープされるコマンド補間、型付き `ShellResult` / `ShellError` 値、CBGR で管理されるアフィン OS リソース（`ShellFd`、`TempFile`、`FileLock`）、ケイパビリティポリシー（`PermissionSet`）、および `git`、`docker`、`kubectl` 向けの型付きコマンド DSL）を組み合わせています。
 
 プロセスやファイルをオーケストレーションする自動化・ビルド・デプロイ・DevOps スクリプトには `core.shell` を選択してください。複雑なフラグ・サブコマンド引数インターフェースを設計する場合は [`core.cli`](./cli.md) を、Verum ホストアプリケーション内に実行時スクリプトインタプリタを組み込む場合は [`core.script`](./script.md) を選択してください。
+
+### シェルインターフェースの選択 {#choosing-a-shell-interface}
+
+| インターフェース | 例 | 最適な用途 |
+|---|---|---|
+| **`sh#"..."` タグ付きリテラル** | `sh#"rg ${pat} src".run_check().await?` | 自動シェルインジェクションエスケープを備えた簡潔なコマンド実行 |
+| **`run` / `run_check` / `sh_with_cancel`** | `core.shell.exec` | 明示的なキャンセルと終了ステータスチェックを伴う直接的なプロセス実行 |
+| **`Executor` + `ShellRetryPolicy`** | `Executor.new().with_retry(...).with_timeout(dur#"30s")` | リトライ、バックオフ、タイムアウトが必要な不安定なネットワーク / CI ステップ |
+| **`Pipeline` + トランスデューサ** | `pipeline(...).pipe(...).run()` | 多段コマンドとインプロセス行変換のインターリーブ処理 |
+| **型付き DSL（`git`、`docker`、`kubectl`）** | `core.shell.dsl.*` | 不正な引数を早期に弾く篩付き入力（`GitUrl`、`DockerImage`、`KubeName`） |
+| **純粋組み込み関数** | `core.shell.builtins`（`cp`、`mkdir_p`、`cat`、`which`） | 外部バイナリを起動しないクロスプラットフォームなファイル / パス操作 |
 
 ## クイックスタート {#quick-start}
 

@@ -20,6 +20,18 @@ These are independent of the interpreter/native [execution modes](/docs/architec
 The layouts below describe the CBGR runtime structures, not a stable
 foreign-function ABI for every lowered reference.
 
+## Ownership and borrowing at a glance {#ownership-and-borrowing-at-a-glance}
+
+| Form | Ownership | Safety check | Typical use |
+|---|---|---|---|
+| `T` | Owned value (copy-by-value / move for `affine`) | Compile-time | Default data passing and local values |
+| `&T` / `&mut T` | Borrowed managed reference | CBGR header check (~1.2–1.7 ns; `< 15 ns` budget) | Default borrowing everywhere |
+| `&checked T` / `&checked mut T` | Borrowed static reference | Compiler escape proof (0 ns) | Proven-local hot loops |
+| `&unsafe T` / `&unsafe mut T` | Borrowed unchecked reference | Programmer safety proof (0 ns) | Audited unsafe internals & kernels |
+| `Heap<T>` | Unique heap allocation | CBGR header + deterministic drop | Recursive types, stable pinned addresses |
+| `Shared<T>` | Atomic ref-counted heap owner | Atomic refcount + CBGR | Shared immutable / interior-mutable state across tasks |
+| `*const T` / `*mut T` | Raw C-ABI pointer | `unsafe` required to dereference | FFI boundaries (`extern "C"`) and MMIO |
+
 ## Tier 0 — `&T` (managed)
 
 The default. A 16-byte reference (`ThinRef<T>`) consisting of:

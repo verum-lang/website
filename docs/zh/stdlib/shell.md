@@ -7,7 +7,7 @@ status_detail: "解释器一致性测试覆盖了 core-tests/shell/escape（comp
 slug: "/zh/docs/stdlib/shell"
 locale: "zh"
 canonicalId: "stdlib/shell"
-canonicalSha256: "32e710665b6f65be"
+canonicalSha256: "a56129f3ae0c042a"
 ---
 
 # `core.shell` — 类型化 Shell 脚本编程 {#core-shell-typed-shell-scripting}
@@ -17,6 +17,17 @@ canonicalSha256: "32e710665b6f65be"
 `core.shell` 是 Verum 的 Shell 脚本框架。它将 Shell 的工程人体工学（`sh#"..."` 标记字面量、管道、通配符匹配、文件监听、交互提示、信号处理以及进程内文件/文本内置命令）与系统级语言的保证结合在一起：自动转义的命令插值、强类型的 `ShellResult` / `ShellError` 值、受 CBGR 管理的仿射操作系统资源（`ShellFd`、`TempFile`、`FileLock`）、能力策略（`PermissionSet`），以及面向 `git`、`docker` 和 `kubectl` 的类型化命令 DSL。
 
 在编写用于编排进程和文件的自动化、构建、部署及运维脚本时，请选用 `core.shell`。在设计复杂的标志/子命令命令行参数接口时，请选用 [`core.cli`](/zh/docs/stdlib/cli)；在 Verum 宿主应用内嵌运行时脚本解释器时，请选用 [`core.script`](/zh/docs/stdlib/script)。
+
+### 选择 Shell 接口 {#choosing-a-shell-interface}
+
+| 接口 | 示例 | 最适用场景 |
+|---|---|---|
+| **`sh#"..."` 标记字面量** | `sh#"rg ${pat} src".run_check().await?` | 自动防 Shell 注入转义的简洁命令 |
+| **`run` / `run_check` / `sh_with_cancel`** | `core.shell.exec` | 带显式取消与退出状态检查的直接进程执行 |
+| **`Executor` + `ShellRetryPolicy`** | `Executor.new().with_retry(...).with_timeout(dur#"30s")` | 需要重试、退避与超时的不稳定网络/CI 步骤 |
+| **`Pipeline` + 变换器（transducers）** | `pipeline(...).pipe(...).run()` | 多阶段命令与进程内行变换的交替流水线 |
+| **类型化 DSL（`git`、`docker`、`kubectl`）** | `core.shell.dsl.*` | 使用精化输入（`GitUrl`、`DockerImage`、`KubeName`）提前拒绝畸形参数 |
+| **纯内置工具** | `core.shell.builtins`（`cp`、`mkdir_p`、`cat`、`which`） | 无需派生外部二进制文件的跨平台文件/路径步骤 |
 
 ## 快速开始 {#quick-start}
 

@@ -7,7 +7,7 @@ status_detail: "Les tests de conformité de l'interpréteur couvrent core-tests/
 slug: "/fr/docs/stdlib/shell"
 locale: "fr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "32e710665b6f65be"
+canonicalSha256: "a56129f3ae0c042a"
 ---
 
 # `core.shell` — scripts shell typés {#core-shell-typed-shell-scripting}
@@ -29,6 +29,17 @@ Choisissez [`core.cli`](./cli.md) pour concevoir des interfaces d'arguments à
 drapeaux et sous-commandes complexes, et [`core.script`](./script.md) pour
 embarquer un interpréteur de scripts à l'exécution dans une application hôte
 Verum.
+
+### Choisir une interface shell {#choosing-a-shell-interface}
+
+| Interface | Exemple | Cas d'usage idéal |
+|---|---|---|
+| **Littéral étiqueté `sh#"..."`** | `sh#"rg ${pat} src".run_check().await?` | Commandes concises avec échappement automatique contre l'injection shell |
+| **`run` / `run_check` / `sh_with_cancel`** | `core.shell.exec` | Exécution directe de processus avec annulation explicite et vérification du code de sortie |
+| **`Executor` + `ShellRetryPolicy`** | `Executor.new().with_retry(...).with_timeout(dur#"30s")` | Étapes réseau/CI instables nécessitant nouvelles tentatives, temporisation exponentielle et délais |
+| **`Pipeline` + transducteurs** | `pipeline(...).pipe(...).run()` | Commandes multi-étapes entrelacées et transformations de lignes en processus |
+| **DSL typés (`git`, `docker`, `kubectl`)** | `core.shell.dsl.*` | Entrées raffinées (`GitUrl`, `DockerImage`, `KubeName`) rejetant tôt les arguments malformés |
+| **Utilitaires intégrés purs** | `core.shell.builtins` (`cp`, `mkdir_p`, `cat`, `which`) | Opérations multiplateformes sur fichiers/chemins sans lancer de binaires externes |
 
 ## Démarrage rapide {#quick-start}
 

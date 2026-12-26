@@ -4,13 +4,24 @@ title: ジェネリクス
 description: "型パラメータ、境界、高階型（HKT）、存在型、カインド注釈、コンテキスト多相、ユニバース多相。"
 locale: "ja"
 canonicalId: "language/generics"
-canonicalSha256: "7281d6767fd877ba"
+canonicalSha256: "2e9f4828891724e1"
 slug: "/ja/docs/language/generics"
 ---
 
 # ジェネリクス {#generics}
 
 Verum のジェネリクスは、**型**、**コンパイル時値**、**カインド**、**コンテキスト**、および（まれに）**ユニバースレベル**によって要素をパラメータ化します。このページではすべての形式を順に解説します。
+
+## パラメータの種類一覧 {#parameter-kinds-at-a-glance}
+
+| パラメータの種類 | 構文 | 解決タイミング | 実行時コスト |
+|---|---|---|---|
+| **型** | `<T: Ord>` | コンパイル時に単相化 | 0 ns |
+| **メタ / 定数値** | `<N: meta USize>` | コンパイル時定数 | 0 ns |
+| **高階型（HKT）** | `<F<_>: Functor>` | コンパイル時の型コンストラクタ | 0 ns |
+| **コンテキスト多相** | `<using C>` | 継承 / 伝播される DI セット | 0–30 ns |
+| **ランク 2 多相関数** | `fn<R>(Reducer<B, R>) -> Reducer<A, R>` | 関数型内で全称量化 | 呼び出し元ディスパッチ |
+| **ユニバースレベル** | `<universe u>` | コンパイル時階層化（証明） | 0 ns（消去） |
 
 ## 型パラメータ {#type-parameters}
 

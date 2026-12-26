@@ -4,7 +4,7 @@ title: "Ottimizzazione del solver"
 description: "Riferimento completo per la configurazione del motore di verifica formale di Verum — budget indipendenti dal solver, strategie, profili, override per modulo, parametri dei sottosistemi e ricette operative."
 locale: "it"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "44e5bd22e6b31f08"
+canonicalSha256: "bd423fd067080e9d"
 slug: "/it/docs/verification/solver-tuning"
 ---
 
@@ -27,6 +27,17 @@ Le implementazioni sottostanti del solver sono dettagli interni del
 compilatore; i manifest pubblici e i flag CLI espongono controlli a
 livello di strategia e di sottosistema anziché tabelle di backend
 specifiche di un singolo fornitore.
+
+## Ricette rapide — dal sintomo alla manopola {#symptom-to-knob}
+
+| Sintomo | Prima manopola da regolare | Dove |
+|---|---|---|
+| Una singola funzione complessa va in timeout | `@verify(thorough)` (timeout 2× + gara portfolio) | Attributo di funzione |
+| Ispezionare le query generate dal solver o i tempi per clausola | `verum verify --dump-smt <DIR>` / `--profile-obligation` | Flag CLI |
+| La build CI impiega troppo tempo nella verifica | `--timeout <SECS>` o `[verify] total_budget` | CLI / `verum.toml` |
+| Cicli di quantificatori / `forall` che restituiscono `Unknown` | Regolare i limiti di eliminazione quantificatori / MBQI / E-matching | `[verify.quantifiers]` |
+| Dimostrazione di livello audit che richiede controllo incrociato | `@verify(certified)` o `verum verify --mode certified` | Attributo / CLI |
+| Iterazione rapida durante la prototipazione | `@verify(runtime)` o `verum verify --mode runtime` | Attributo / CLI |
 
 ---
 

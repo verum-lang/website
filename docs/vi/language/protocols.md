@@ -4,7 +4,7 @@ title: "Giao thức"
 description: "Tài liệu Verum: Giao thức."
 locale: "vi"
 canonicalId: "language/protocols"
-canonicalSha256: "86b2e5709d15b59d"
+canonicalSha256: "9232ebaa10c64b21"
 slug: "/vi/docs/language/protocols"
 ---
 
@@ -14,6 +14,15 @@ slug: "/vi/docs/language/protocols"
 kiểu liên kết mà một kiểu có thể triển khai. Giao thức là
 cầu nối giữa tính đa hình tĩnh mà bạn yêu cầu và cơ chế
 điều phối mà trình biên dịch sắp xếp.
+
+## Tổng quan các dạng điều phối {#dispatch-forms-at-a-glance}
+
+| Dạng | Cú pháp | Điều phối | Phù hợp nhất cho |
+|---|---|---|---|
+| **Ràng buộc tổng quát tĩnh** | `fn f<T: Display>(x: &T)` | Đơn hình hóa (0 ns) | Đường dẫn nóng, tập hợp, trừu tượng hóa không chi phí |
+| **Kiểu trả về tồn tại** | `fn items() -> some I: Iterator<Item = Int>` | Kiểu cụ thể tĩnh được ẩn sau giao thức | Trả về các bộ điều hợp iterator/future phức tạp một cách gọn gàng |
+| **Đối tượng giao thức động** | `&dyn Widget`, `Heap<dyn Shape>` | Gián tiếp qua vtable | Tập hợp đa dạng kiểu, plugin, khả năng mở rộng lúc chạy |
+| **Giao thức ngữ cảnh** | `context type Logger is protocol { ... }` | DI cục bộ theo tác vụ (`using [Logger]` / `provide`) | Dịch vụ có thể tráo đổi (DB, Clock, Logger, HTTP) xuyên suốt cây lời gọi |
 
 ## Định nghĩa một giao thức {#defining-a-protocol}
 

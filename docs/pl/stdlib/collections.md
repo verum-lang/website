@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zestawy testów zgodności w interpreterze obejmują List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList oraz ByteTrie; BTree, TtlCache i AliasSampler mają status regression-only, a Reservoir/Toposort/UnionFind pozostają niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/collections"
-canonicalSha256: "9ec975cd8064a444"
+canonicalSha256: "4b9c4a540ba57e96"
 slug: "/pl/docs/stdlib/collections"
 ---
 
@@ -29,6 +29,19 @@ fn main() {
     assert_eq(heap.pop(), Maybe.Some(9));
 }
 ```
+
+### Wybór kontenera {#choosing-a-container}
+
+| Kontener | Kolejność | Wyszukiwanie | Wstawianie / Push | Najlepsze zastosowanie |
+|---|---|---|---|---|
+| `List<T>` | Kolejność wstawiania / indeks | `O(1)` po indeksie | `O(1)` zamortyzowane push | Domyślna sekwencja dynamiczna (`core.prelude`) |
+| `Deque<T>` | Kolejność wstawiania / bufor kołowy | `O(1)` po indeksie | `O(1)` z obu końców | Kolejki FIFO, okna przesuwne, listy zadań |
+| `Map<K, V>` | Nieuporządkowana (hash) | `O(1)` śr. | `O(1)` śr. | Szybkie wyszukiwanie klucz-wartość (`core.prelude`) |
+| `BTreeMap<K, V>` | Posortowana po `K: Ord` | `O(log n)` | `O(log n)` | Skanowanie zakresów, deterministyczna iteracja posortowana |
+| `Set<T>` | Nieuporządkowany (hash) | `O(1)` śr. | `O(1)` śr. | Deduplikacja i sprawdzanie przynależności (`core.prelude`) |
+| `BTreeSet<T>` | Posortowany po `T: Ord` | `O(log n)` | `O(log n)` | Uporządkowane zbiory unikalnych elementów i zapytania min/max |
+| `BinaryHeap<T>` | Kopiec max (`Reverse<T>` dla min) | `O(1)` podgląd (`peek`) | `O(log n)` | Kolejki priorytetowe, harmonogramy, algorytm Dijkstry |
+| `LruCache<K, V>` | Kolejność ostatniego użycia | `O(1)` | `O(1)` z eksmisją | Ograniczone rozmiarem pamięci podręczne o stałej pojemności |
 
 ### Ściągawka importów — reeksporty główne a importy podmodułów {#mount-cheat-sheet-root-re-exports-vs-submodule-mounts}
 
