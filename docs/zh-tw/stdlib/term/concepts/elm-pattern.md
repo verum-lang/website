@@ -4,7 +4,7 @@ title: "Elm 模式"
 description: "Verum 中的 Model / update / view / subscriptions，具備完整的非同步整合。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "2ca7c0be08c31d84"
+canonicalSha256: "4cc1b862fcafc1c4"
 slug: "/zh-tw/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "core.term.app 的 Model / Command / Subscription 架構概念指南；core-tests/term/app/command 為 stable 且 core-tests/term/app/accessibility 為 complete，而完整事件迴圈與提示輸入於 INVENTORY.md 中仍為 unverified。"
@@ -66,7 +66,7 @@ public type Model is protocol {
 
 ### `subscriptions` {#subscriptions}
 
-宣告式地描述執行時期應為你維持運作的訊息來源：計時器、串流、訊號處理常式。每個回傳的 `Subscription` 都會提升為獨立任務，並觀察全域 `CancellationToken`。
+宣告式地描述執行時期應於每個影格輪詢的訊息來源：計時器（`interval`、`every`、`once`）與自訂 `AppStream<Msg>` 配接器（`sub_from_stream`）。迴圈會在其協作式 `AppPlan` 佇列中追蹤作用中的訂閱，並在結束時自動將其卸除（drop）。
 
 ### `on_quit` {#onquit}
 
@@ -91,7 +91,7 @@ public type Command<Msg> is
 |---|---|
 | `none()` | `none()` |
 | `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
-| `task(fut)` | `task(async { fetch(url).await })` |
+| `task(fut)` | `task(FetchUsersTask.new(url))`（`fut: F where F: AppFuture<Msg>`） |
 | `batch([a, b])` | 平行觸發兩者 |
 | `sequence([a, b])` | `a` 完成後才開始 `b` |
 | `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | 一次性觸發 |
@@ -125,8 +125,10 @@ public type Subscription<Msg> is
 若要結合時鐘與檔案系統監聽器，請將監聽器擁有所有權的串流傳給訂閱。
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn clock_and_watcher<Msg>(
-    watcher: Heap<dyn Stream<Item = Msg>>,
+    watcher: Heap<dyn AppStream<Msg>>,
     on_clock: fn(Instant) -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -138,23 +140,23 @@ fn clock_and_watcher<Msg>(
 
 ## 執行模型 {#execution-model}
 
-在內部，`run(model)` 會執行 `block_on(run_async(model))`。非同步版本會建立一個 `CancellationTokenSource`、一個無界的 `Msg` MPSC 通道，在執行時期上產生初始命令，然後進入事件迴圈：
+`run(model)` 與 `run_async(model)` 皆會驅動同一個協作式 `run_loop(model)`（`core/term/app/app.vr`）。該迴圈會以 `model.init()` 與 `model.subscriptions()` 播種（seed）一個作用中的 `List<AppPlan<M.Msg>>` 佇列，隨後重複執行：
 
 ```mermaid
 flowchart LR
-    R["繪製"] --> D["汲取<br/>try_recv ×N"]
-    D --> P["事件輪詢<br/>16ms 預算"]
+    R["繪製影格"] --> S["步進 AppPlans<br/>每個計畫 ≤64 步"]
+    S --> U["model.update → 加入 AppPlan 佇列"]
+    U --> P["事件輪詢<br/>16ms 預算"]
     P --> R
-    P --> U["依 Event→Msg 呼叫 update"]
-    U --> Disp["分派 Cmd"]
-    Disp --> D
+    P --> E["handle_event → update"]
+    E --> S
 ```
 
-每次 tick 的汲取數量皆有上限（預設為 64 則訊息），以防止訊息洪峰使繪製作業飢餓。影格預算預設為 16 ms（約 60 FPS）。
+每個作用中的 `AppPlan` 會在每次 tick 以 `noop_context()` 最多輪詢 64 步（防止訊息洪峰使繪製作業飢餓），並以 16 ms 影格預算（約 60 FPS）輪詢終端機輸入。
 
-在結束時——無論是因為 `Command.Quit`、`Ctrl+C`，還是 `view` 引發異常——執行時期都會：
+在結束時——無論是因為 `Command.Quit`、`Ctrl+C`、輸入 EOF 或終端機 I/O 錯誤——執行時期都會：
 
-1. 取消 `CancellationToken`（所有訂閱與非同步命令皆會甦醒，並在下一次檢查時觀察到取消狀態）；
+1. 離開迴圈並卸除所有剩餘的 `AppPlan` 節點；
 2. 呼叫 `model.on_quit()`；
 3. 還原終端機狀態（離開替代螢幕、關閉原始模式、顯示游標）；
 4. 將迴圈的 `IoResult<()>` 回傳給呼叫端。

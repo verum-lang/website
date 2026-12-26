@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ環境において core-tests/term/raw/capabilities および core-tests/term/app/accessibility は complete、core-tests/term/app/command は stable、core-tests/term/raw/escape および core-tests/term/layout/constraint は partial カバレッジを、core-tests/term/style/color は regression-only カバレッジを持ちます。残りのイベント、レンダリング、ウィジェット、およびアプリループスイートは unverified です。"
 locale: "ja"
 canonicalId: "stdlib/term"
-canonicalSha256: "e73556ee2a15b01a"
+canonicalSha256: "1210c590fca814c4"
 slug: "/ja/docs/stdlib/term"
 ---
 
@@ -279,7 +279,7 @@ public type Styled is protocol {
 };
 ```
 
-`Widget.render` は `&self` を借用するのに対し、`StatefulWidget.render` は `self` を消費して `&mut Self.State` とともに `&mut Buffer` に書き込む点に注意してください。`Frame` を使用する場合は、ステートレスウィジェットには `frame.render_widget(&widget, area)` を、ステートフルウィジェットには `widget.render(area, &mut frame.buffer, &mut state)` を呼び出してください。
+`Widget.render` は `&self` を借用するのに対し、`StatefulWidget.render` は `self` を消費して `&mut Self.State` とともに `&mut Buffer` に書き込む点に注意してください。`Model.view(&self, frame: &mut Frame)` の内部では、ステートレスウィジェットには `frame.render_widget(&widget, area)` を呼び出してください（`Frame.buffer` は非公開です。ステートフルウィジェットはテストやカスタムパイプラインで `Buffer` に対して直接描画するか、`Widget` アダプタでラップしてください）。
 
 ### 全 19 種類の組み込みウィジェット {#all-19-built-in-widgets}
 
@@ -365,12 +365,15 @@ implement Model for Counter {
 
     fn handle_event(&self, e: Event) -> Maybe<Msg> {
         match e {
-            Event.Key(k) => match k.code() {
-                KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
-                KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
-                KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
-                _ => Maybe.None,
-            },
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
+                    KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
             _ => Maybe.None,
         }
     }

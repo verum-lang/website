@@ -4,7 +4,7 @@ title: セキュリティ
 description: 安全な Verum プログラムの構築と、注意すべきポイント。
 locale: "ja"
 canonicalId: "guides/security"
-canonicalSha256: "5c70bb8f32515d46"
+canonicalSha256: "f0ba7d78685ee741"
 slug: "/ja/docs/guides/security"
 ---
 
@@ -48,7 +48,7 @@ Verum の型システムと検証パイプラインは、脆弱性のクラス�
 ## 依然として規律が求められる領域 {#what-still-requires-discipline}
 
 - **暗号の正確性** — 認証付き暗号には [`core.security`](/ja/docs/stdlib/security/overview) 配下の精査された標準ライブラリプリミティブを使用してください（認証付き暗号には [`aead`](/ja/docs/stdlib/security/aead)、X25519 には [`ecc`](/ja/docs/stdlib/security/ecc)、ML-KEM / ML-DSA には [`pq`](/ja/docs/stdlib/security/pq)、HKDF には [`kdf`](/ja/docs/stdlib/security/kdf)）。独自の暗号プリミティブを自作してはなりません。モード選択の誤りやタグの切り詰めはセキュリティを壊滅的に弱体化させます。
-- **定数時間コード** — コンパイラはデフォルトではサイドチャネル耐性を保証しません。標準ライブラリの暗号プリミティブは設計上定数時間であり、秘密バイト列の比較には [`core.subtle.constant_time_eq`](/ja/docs/stdlib/subtle) の使用が必須です。自身のコード内で秘密バイトに基づく分岐を行わないでください。
+- **定数時間コード** — コンパイラはデフォルトではサイドチャネル耐性を保証しません。標準ライブラリの暗号プリミティブは設計上定数時間であり、秘密バイト列の比較には [`core.subtle.constant_time.constant_time_eq`](/ja/docs/stdlib/subtle) の使用が必須です。自身のコード内で秘密バイトに基づく分岐を行わないでください。
 - **サプライチェーンの信頼** — cog の署名とセキュリティアドバイザリについては [トラストモデル](/ja/docs/tooling/cog-packages#trust-model) を参照してください。
 - **リソース枯渇** — メモリ、オープン中の FD、タスクキューを通じた DoS。有界チャネル、セマフォ、`nursery` の上限を活用してください。
 - **ビジネスロジックのバグ** — 検証が証明するのは*あなたが記述した仕様*です。仕様そのものが間違っていれば証明は助けになりません。検証済みコードと良質なテストを組み合わせてください。

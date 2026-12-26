@@ -4,7 +4,7 @@ title: Tipe Penyempurnaan
 description: "Dokumentasi Verum: Tipe Penyempurnaan."
 locale: "id"
 canonicalId: "language/refinement-types"
-canonicalSha256: "581995b2836653a9"
+canonicalSha256: "c8e24e12044d80aa"
 slug: "/id/docs/language/refinement-types"
 ---
 
@@ -460,10 +460,9 @@ yang diturunkan kembali oleh `replay_smt_cert` milik kernel menjadi saksi
 Lihat **[Arsitektur → kernel tepercaya](/id/docs/architecture/trusted-kernel)**
 untuk aturan `Refine` dan kisah kepercayaan di sekitarnya.
 
-## Tombol konfigurasi {#configuration-knobs}
+## Tombol konfigurasi kompilator (internal crate Rust) {#configuration-knobs}
 
-`RefinementConfig` (diteruskan ke `RefinementChecker::new`) mengekspos empat
-bidang konfigurasi, yang semuanya dipatuhi oleh pemeriksa:
+Di dalam crate `verum_types` milik kompilator, `RefinementConfig` (diteruskan ke `RefinementChecker::new`) mengekspos empat bidang konfigurasi, yang semuanya dipatuhi oleh pemeriksa:
 
 | Bidang           | Bawaan  | Yang dikendalikannya                                    |
 |------------------|---------|---------------------------------------------------------|
@@ -472,11 +471,7 @@ bidang konfigurasi, yang semuanya dipatuhi oleh pemeriksa:
 | `enable_cache`   | `true`  | Memoisasi kondisi verifikasi (VC). Kunci cache adalah `hash(predicate, value)`; kewajiban yang identik langsung dipintas. |
 | `max_cache_size` | `10000` | Mengeluarkan 1/10 bagian terbawah saat cache mencapai jumlah entri ini (pemangkasan bergaya LRU). |
 
-Backend kustom mengimplementasikan trait `SmtBackend` dan dapat
-mengesampingkan `set_timeout_ms` untuk meneruskan anggaran per kueri.
-Backend yang tidak mengesampingkannya mewarisi bawaan tanpa operasi — perluasan
-trait ini sengaja dibuat kompatibel secara sumber agar pengimplementasi
-eksternal tetap terkompilasi tanpa modifikasi ketika gerbang baru ditambahkan.
+Adaptor solver kustom di dalam kompilator mengimplementasikan trait Rust `SmtBackend` di `verum_smt` dan dapat mengesampingkan `set_timeout_ms` untuk meneruskan anggaran per kueri (atau mewarisi bawaan tanpa operasi yang kompatibel secara sumber).
 
 ## Referensi silang {#cross-references}
 

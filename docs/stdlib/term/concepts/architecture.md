@@ -159,7 +159,7 @@ Every widget implements either `Widget` (stateless —
 `render(&self, area: Rect, buf: &mut Buffer)`) or `StatefulWidget` (with an
 associated `type State` and
 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). The
-library ships twenty widgets; see the [widget index](../widgets/overview.md)
+library ships 19 built-in widgets; see the [widget index](../widgets/overview.md)
 for the full list.
 
 ## Layer 6 — App framework

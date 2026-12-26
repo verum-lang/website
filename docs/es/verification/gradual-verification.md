@@ -4,7 +4,7 @@ title: Verificación gradual
 description: "Documentación de Verum: Verificación gradual."
 locale: "es"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "76f195c6927bff58"
+canonicalSha256: "ffba309da42b105c"
 slug: "/es/docs/verification/gradual-verification"
 ---
 
@@ -115,9 +115,8 @@ escalera lineal: devuelve un par `(GoalShape, WitnessShape)` en lugar de un
 veredicto Bool, por lo que su ν es una **cota superior**, no un valor fijo. Una
 síntesis exitosa colapsa al ν de la estrategia del testigo (según MSFS Thm 4.4).
 
-`formal` es el valor predeterminado recomendado y es lo que `verum verify`
-selecciona cuando no se pasa `--mode`; `@verify` sin argumento se comporta de
-la misma manera.
+`proof` es lo que `verum verify` selecciona cuando no se pasa `--mode`;
+`@verify` sin argumento toma `formal` por defecto (descarga SMT completa).
 
 ### Dónde reside el despacho {#where-the-dispatch-lives}
 
@@ -164,8 +163,8 @@ verum verify --mode cubical      # prueba enfocada en tácticas cúbicas
 verum verify --mode dependent    # prueba enfocada en tipos dependientes
 ```
 
-A nivel de proyecto, establece un valor predeterminado y anulaciones por módulo
-en la sección `[verify]` de `verum.toml`:
+A nivel de proyecto, establece valores predeterminados en la sección `[verify]` de `verum.toml`
+(nota: las anulaciones por módulo `[verify.modules."..."]` son analizadas por el esquema del manifiesto como claves con visión de futuro y aún no están conectadas al despacho de verificación):
 
 ```toml
 [verify]

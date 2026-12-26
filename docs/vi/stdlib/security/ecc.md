@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (nguyên thủy byte). Các bản cài đặt thuần Verum cho Ed25519, NIST P-256, X25519, ECVRF và BLS12-381. Các bộ kiểm thử tuân thủ dưới core-tests/security/ecc/* vẫn chưa được xác minh trong bảng kiểm kê; X25519 tái tạo lại các vector RFC 7748 dưới trình thông dịch và BLS12-381 thực thi nguyên bản trong AOT Tầng 1."
 locale: "vi"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "1dfd361837922c22"
+canonicalSha256: "f940b641dd7f3f9f"
 slug: "/vi/docs/stdlib/security/ecc"
 ---
 
@@ -453,7 +453,7 @@ Các giá trị này lấy từ RFC 7748 và đưa ra các kết quả kỳ vọ
 
 - [`core.security.pq.ml_kem`](/vi/docs/stdlib/security/pq) — ghép cặp với X25519 cho lai hậu lượng tử `X25519MLKEM768`.
 - [`core.security.kdf.hkdf`](/vi/docs/stdlib/security/kdf) — luôn hậu xử lý bí mật chung thông qua HKDF.
-- [`core.subtle`](/vi/docs/stdlib/subtle) — `zeroise` để xóa sạch bộ nhớ vô hướng; `constant_time_eq` nếu bạn so sánh các khóa công khai.
+- [`core.subtle`](/vi/docs/stdlib/subtle) — `core.subtle.zeroize.secure_zero` để xóa sạch bộ nhớ vô hướng; `core.subtle.constant_time.constant_time_eq` nếu bạn so sánh các khóa công khai.
 - [`core.net.tls`](/vi/docs/stdlib/net/tls/) — tiêu thụ X25519 trong `key_share` bắt tay TLS 1.3.
 
 ## Tài liệu tham khảo {#references}

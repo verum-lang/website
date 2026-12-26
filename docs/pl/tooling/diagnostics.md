@@ -4,7 +4,7 @@ title: Diagnostyka awarii
 description: Jak łańcuch narzędzi Verum przechwytuje paniki i sygnały krytyczne oraz jak analizować generowane ustrukturyzowane raporty awarii.
 locale: "pl"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/pl/docs/tooling/diagnostics"
 ---
 
@@ -147,7 +147,7 @@ Typowe fazy:
 
 Kod zewnętrzny osadzający `verum_compiler` / `verum_vbc` może rejestrować
 własne etapy, pozyskując strażnika zakresu (scoped guard) z wywołania
-`verum_error.breadcrumb.enter("mytool.stage", file_path)`. Strażnik jest
+`verum_error::breadcrumb::enter("mytool.stage", file_path)` (API crate'u Rust kompilatora). Strażnik jest
 automatycznie zdejmowany ze stosu przy wyjściu z zakresu, dzięki czemu wpis nie
 może przetrwać dłużej niż otaczająca go operacja.
 

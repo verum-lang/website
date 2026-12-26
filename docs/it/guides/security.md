@@ -4,7 +4,7 @@ title: Sicurezza
 description: "Scrivere programmi Verum sicuri — e a cosa prestare attenzione."
 locale: "it"
 canonicalId: "guides/security"
-canonicalSha256: "5c70bb8f32515d46"
+canonicalSha256: "f0ba7d78685ee741"
 slug: "/it/docs/guides/security"
 ---
 
@@ -63,7 +63,7 @@ primitiva e viene aggiornata man mano che i difetti vengono risolti.
 - **Codice a tempo costante** — il compilatore non garantisce per impostazione
   predefinita la resistenza ai side-channel. Le primitive crittografiche della
   stdlib sono a tempo costante per costruzione, e
-  [`core.subtle.constant_time_eq`](/it/docs/stdlib/subtle)
+  [`core.subtle.constant_time.constant_time_eq`](/it/docs/stdlib/subtle)
   è obbligatoria per qualsiasi confronto di byte segreti. Non creare rami
   condizionali su byte segreti nel tuo codice.
 - **Fiducia nella supply chain** — vedi il

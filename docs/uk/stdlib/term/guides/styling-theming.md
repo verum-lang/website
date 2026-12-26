@@ -4,7 +4,7 @@ title: "Стилізація та теми"
 description: "Кольори, модифікатори, теми та перцептивне зменшення палітри для 16-колірних терміналів."
 locale: "uk"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "9e9f2bf835d7c00d"
+canonicalSha256: "1c5d817e981540d1"
 slug: "/uk/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Посібник із core.term.style; core-tests/term/style/color має лише регресійне покриття, тоді як набори тестів modifier, theme та profile залишаються неперевіреними."
@@ -96,7 +96,7 @@ flowchart LR
 
 :::caution{title="Профіль неможливо задати примусово"}
 
-Методу `set_color_profile` не існує. `Terminal` фіксує `color_profile: ColorProfile.TrueColor` під час конструювання (`core/term/render/frame.vr:81`) і надає лише ГЕТТЕР — `t.color_profile() -> ColorProfile` у рядку :154. Отже, програма може дізнатися, під яким профілем вона рендериться, але не може обрати його.
+`Terminal.new()` автоматично визначає `color_profile` за допомогою `detect_capabilities(...)` (`core/term/render/frame.vr`) і надає лише геттер — `t.color_profile() -> ColorProfile`. Сеттера `set_color_profile` немає, тому програма може дізнатися, який профіль було виявлено, але не може перевизначити його на екземплярі `Terminal`.
 
 Для розробки й тестування виконуйте деградацію палітри на місці використання: зчитуйте `t.color_profile()` та добирайте власну палітру відповідно до нього або рендерьте через `Style`, зібраний під цільову глибину кольору. Примусово перевести термінал у режим Base16 наразі неможливо.
 
@@ -144,21 +144,22 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
-    Block.new()
+    let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(Style.new().fg(t.border).bg(t.surface))
-        .render(f.size(), f.buffer);
+        .style(t.surface)
+        .border_style(t.border);
+    f.render_widget(&block, f.size());
 }
 ```
 
-Для власної теми:
+Для власної теми (кожне поле ролі є `Style`, а не голим `Color`):
 
 ```verum
 let corporate = Theme {
-    surface: Color.TrueColor(Rgb.new(18, 18, 24)),
-    primary: Color.TrueColor(Rgb.new(230, 230, 240)),
-    accent:  hex("00b4d8"),
+    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
     ..Theme.dark()
 };
 ```
@@ -186,8 +187,14 @@ let line = Line.from([
 
 ## Гіперпосилання {#hyperlinks}
 
+Гіперпосилання прикріплюються до значень `TextSpan` через `TextSpan.hyperlink(uri)` (`core.term.style.hyperlink`), повертаючи `HyperlinkSpan`:
+
 ```verum
-style.hyperlink("https://verum-lang.org")
+mount core.term.style.hyperlink;
+mount core.term.widget.paragraph.TextSpan;
+
+let link = TextSpan.styled("Verum", Style.new().fg(Color.Blue).underlined())
+    .hyperlink("https://verum-lang.org");
 ```
 
 Під капотом використовує OSC 8. Термінали, які не підтримують OSC 8, ігнорують цю послідовність і рендерять текст без змін.

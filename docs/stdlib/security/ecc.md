@@ -543,8 +543,8 @@ multiplication. The available clamping operation can be exercised separately.
   X25519 for PQ-hybrid `X25519MLKEM768`.
 - [`core.security.kdf.hkdf`](/docs/stdlib/security/kdf) — always
   post-process the shared secret through HKDF.
-- [`core.subtle`](/docs/stdlib/subtle) — `zeroise`
-  for clearing scalar memory; `constant_time_eq` if you compare
+- [`core.subtle`](/docs/stdlib/subtle) — `core.subtle.zeroize.secure_zero`
+  for clearing scalar memory; `core.subtle.constant_time.constant_time_eq` if you compare
   public keys.
 - [`core.net.tls`](/docs/stdlib/net/tls/) — consumes X25519 in the
   TLS 1.3 handshake key_share.

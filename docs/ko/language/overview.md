@@ -4,7 +4,7 @@ title: 언어 개요
 description: "Verum 언어 표면의 전체 지도 — 어휘 구조, 타입, 메모리, 컨텍스트, 계산 속성, 메타프로그래밍 및 증명."
 locale: "ko"
 canonicalId: "language/overview"
-canonicalSha256: "ff0a61da47101f6e"
+canonicalSha256: "1fe1156f81ac165c"
 slug: "/ko/docs/language/overview"
 ---
 
@@ -295,11 +295,15 @@ fn read_config(path: &Path) throws(IoError) -> Config
 
 ```verum
 meta fn derive_serialize<T>() -> TokenStream using TypeInfo {
+    let type_ident = Token.ident(TypeInfo.simple_name_of<T>());
     let fields = TypeInfo.fields_of<T>();
     quote {
-        implement Serialize for $T {
+        implement Serialize for $type_ident {
             fn write(&self, out: &mut Writer) {
-                $[for f in fields { out.write(self.${f.name}); }]
+                $[for f in fields {
+                    let fname = Token.ident(f.name.clone());
+                    out.write(self.$fname);
+                }]
             }
         }
     }

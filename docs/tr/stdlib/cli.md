@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı birim testleri core.cli.error içindeki ExitCode, 
 slug: "/tr/docs/stdlib/cli"
 locale: "tr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "690e208b498297eb"
+canonicalSha256: "321e2db4fd9836e2"
 ---
 
 # `core.cli` — bildirimsel CLI çerçevesi {#core-cli-declarative-cli-framework}
@@ -205,6 +205,7 @@ Bir işleyici içinde `HandlerContext` şunları sağlar:
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -233,10 +234,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## Bildirimsel API — `@command` türetmesi {#declarative-api-command-derive}
 
 :::caution{title="Bildirimsel öznitelik indirme durumu"}
-Derleyici henüz `@command` üzerinden bir komut ayrıştırıcısı veya `CommandSpec`
-fabrikası üretmemektedir. Çalıştırılabilir belirtimleri `AppBuilder` ile
-oluşturun ve `&HandlerContext` alan işleyiciler ekleyin. Özel bir `Args` kaydı
-`fn main` parametresi olarak kullanılamaz.
+`@command`, **kayıt türleri** için derleyicinin `DeriveCommand` geçişinde bağlanmıştır ve bir `__cli_spec_for_<TypeName>() -> CommandSpec` fabrikası üretir. Toplam türü alt komut numaralandırmaları ve doğrudan `fn main` üzerindeki özel `Args` parametreleri henüz bağlanmamıştır; tam alt komut ağaçları ve özel dağıtım için belirtimleri `AppBuilder` ile oluşturun ve `&HandlerContext` alan işleyiciler kaydedin.
 :::
 
 `core.cli.derive`, `core/cli/derive_example.vr` içinde gösterilen öznitelik
@@ -603,6 +601,7 @@ anlık görüntü karşılaştırması (`try_parse`, `argv_of`, `fuzz_one`,
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.ArgSpec;
 mount core.cli.testing.{try_parse, argv_of, fuzz_one};
 

@@ -4,7 +4,7 @@ title: Async komutlar ve abonelikler
 description: "Verum usulü yan etkiler — somutlaştırılmış, iptal edilebilir, eşzamansız (async)."
 locale: "tr"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "02bfb8d41f5a4fd1"
+canonicalSha256: "23992e840bdb5442"
 slug: "/tr/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "core.term.app içindeki Command ve Subscription kılavuzu; core-tests/term/app/command stable durumdadır, abonelikler ve tam olay döngüsü yürütmesi ise INVENTORY.md'de doğrulanmamış durumdadır."
@@ -22,22 +22,34 @@ tutmasının yoludur. Bu sayfa bir çalışma rehberidir; türlerin kendisi içi
 | İstediğiniz… | Bunu kullanın |
 |---|---|
 | Eşzamanlı bir thunk çalıştırıp dönüş değerini `Msg`'ye dönüştürmek | `perform(thunk)` |
-| Eşzamansız (async) bir future başlatıp sonucunu `Msg` olarak teslim etmek | `task(future)` |
+| Bir `AppFuture<Msg>` görevi başlatıp sonucunu `Msg` olarak teslim etmek | `task(app_future)` |
 | Birkaç komutu paralel olarak yürütmek | `batch([c1, c2, c3])` |
 | Birkaç komutu sırayla yürütmek | `sequence([c1, c2, c3])` |
 | Tek seferlik zamanlayıcı → `d` sonrasında Msg | `tick(d, \|\| Msg.Timeout)` |
 | Periyodik tik | `interval(d, \|\| Msg.Tick)` |
 | Zaman damgalı tik | `every(d, \|t\| Msg.Clock(t))` |
-| Sahip olunan bir `Heap<dyn Stream<Item = Msg>>` akışından almak | `sub_from_stream(stream)` |
+| Sahip olunan bir `Heap<dyn AppStream<Msg>>` akışından almak | `sub_from_stream(stream)` |
 | Çıkış | `quit()` |
 
-Tüm async işler uygulamanın küresel `CancellationToken` yapısını gözlemler
-— kullanıcı çıktığında mevcut her future bilgilendirilir ve temiz biçimde
-sonlanır.
+Uygulama döngüsü (`core.term.app.run_loop`), komutları ve abonelikleri her karede `noop_context()` ile yoklanan tek bir `AppPlan` kuyruğunda işbirlikçi olarak yürütür (tik başına plan başına en fazla 64 adım). Model `Command.Quit` yaydığında veya kullanıcı `Ctrl+C` tuşlarına bastığında döngü sonlanır, kalan etkin planları düşürür, `model.on_quit()` işlevini çağırır ve terminali geri yükler.
 
 ## Örnek: veri getir {#example-fetch-data}
 
+`task(fut)` işlevi, çıplak bir `async { ... }` bloğunu değil `AppFuture<Msg>` (`fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>`) uygulayan herhangi bir türü kabul eder (`Future`'dan `AppFuture`'a genel bir uygulama yoktur):
+
 ```verum
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.term.app.command.{AppFuture, Command, none, task};
+
+type FetchUsersTask is { done: Bool };
+
+implement AppFuture<Msg> for FetchUsersTask {
+    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+        Poll.Ready(Msg.Loaded(fetch_users_sync()))
+    }
+}
+
 type State is {
     loading: Bool,
     users: List<User>,
@@ -52,7 +64,7 @@ implement Model for State {
     type Msg = Msg;
 
     fn init(&self) -> Command<Msg> {
-        task(async { Msg.Loaded(fetch_users().await) })
+        task(FetchUsersTask { done: false })
     }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
@@ -60,7 +72,7 @@ implement Model for State {
             Load => {
                 self.loading = true;
                 self.error = None;
-                task(async { Msg.Loaded(fetch_users().await) })
+                task(FetchUsersTask { done: false })
             }
             Loaded(Ok(users)) => {
                 self.loading = false;
@@ -104,8 +116,10 @@ implement Model for ClockApp {
 ## Örnek: zamanlayıcı + akış birleştirme {#example-combining-timer-stream}
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn timer_and_stream<Msg>(
-    log_stream: Heap<dyn Stream<Item = Msg>>,
+    log_stream: Heap<dyn AppStream<Msg>>,
     on_tick: fn() -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -115,39 +129,26 @@ fn timer_and_stream<Msg>(
 }
 ```
 
-İkisi de eşzamanlı çalışır; döngü mesajları sırayla (round-robin) boşaltır.
+İkisi de her karede etkin `AppPlan` kuyruğu içinde işbirlikçi olarak adımlanır.
 
-## İptal {#cancellation}
+## İptal ve kapatma {#cancellation}
 
-`Command.Async`, `Command.Tick` ve her `Subscription` varyantından
-başlatılan tüm görevler uygulamanın `CancellationToken` yapısını gözlemler.
-Çıkışta:
+`run_loop` her etkin `AppPlan`'a doğrudan UI döngüsü üzerinde sahip olduğundan (ayrık arka plan görevleri veya bir MPSC kanalı başlatmadan), kapatma belirlenimcidir:
 
-1. Döngü kırılır (`Ok(())` veya oluşan hatayı döndürür).
-2. `cancel_src.cancel()` belirteci (token) çevirir.
-3. Çalışan her görev `token.is_cancelled()` denetimi yapar ve erkenden döner.
-4. `Sender<Msg>` kopyaları düşürülür (drop edilir), böylece kanal kapatılır.
-5. `model.on_quit()` çalışır; terminal geri yüklenir.
+1. `Command.Quit`, `Ctrl+C`, girdi EOF veya bir terminal G/Ç hatası döngüden çıkar.
+2. Etkin `AppFuture`, `Tick` ve `Subscription` düğümleri dahil bekleyen `AppPlan` öğelerinin yoklanması durdurulur ve `run_loop` döndüğünde bunlar düşürülür.
+3. `model.on_quit()` çalışır.
+4. `terminal.restore()` ham moddan çıkar ve ekranı geri yükler.
 
-Nadiren açık iptal yönetimi yazmanız gerekir; her şey hazırdır. Olağan dışı
-bir şey yapıyorsanız (örneğin arayüz çıktıktan sonra bir TCP bağlantısını
-açık tutmak gibi), kendi görevinizi `Command` sistemi dışında
-`core.async.spawn` ile başlatın.
+Engellemesiz arka plan G/Ç'sine ihtiyacınız varsa (örneğin UI tikini durdurmaması gereken ağ istekleri), sınırlı bir kanal üzerinden iletişim kuran `core.async.spawn` ile kendi görevinizi çalıştırın ve bir `AppFuture` veya `AppStream` bağdaştırıcısı içinde `try_recv()` yoklaması yapın.
 
 ## Geri basınç (Backpressure) {#backpressure}
 
-Mesaj kanalı sınırsızdır. Döngünün `update` edebileceğinden daha hızlı
-üreten bir akış, bellek baskısı oluşana dek kanal arabelleğini büyütecektir.
-İki çözüm:
+Her etkin `AppPlan` **kare başına en fazla 64 kez** adımlanır, böylece hızlı üreten bir `AppStream` çizmeyi veya klavye girdisini aç bırakamaz. Yine de `AppStream` uygulamalarınızı sınırlı tutun:
 
-1. **Kaynağında hız sınırlama / sıçrama önleme (throttle / debounce).**
-   ```verum
-   let throttled = raw.throttle(1, Duration.from_millis(50));
-   ```
-
-   Abonelik tarafından kabul edilen akış türü için [Geri basınç (Backpressure)](../concepts/event-loop.md#backpressure) bölümüne bakın.
-2. **`update` içinde yinelenenleri atma.** En yeni `Msg` eskilerinin yerini
-   alıyorsa, bayat durum geçişini doğrudan göz ardı edin.
+1. Geçerli karenin bütçesi harcandığında `poll_msg_next` işlevinin `Poll.Pending` döndürmesi için **`AppStream` bağdaştırıcısı içinde hız sınırlayın veya birleştirin** (ya da sınırlı bir kanaldan okuyun).
+   İşbirlikçi yoklama döngüsüyle ilgili ayrıntılar için [Geri basınç (Backpressure)](../concepts/event-loop.md#backpressure) bölümüne bakın.
+2. **`update` içinde yinelenenleri atın.** En yeni `Msg` eskilerinin yerini alıyorsa, bekleyen durumu doğrudan üzerine yazın.
 
 ## Async komutları test etme {#testing-async-commands}
 

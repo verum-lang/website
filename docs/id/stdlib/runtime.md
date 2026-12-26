@@ -8,7 +8,7 @@ status_defects:
   - area: "thread native di interpreter"
     summary: "Pembuatan, join, dan detach pthread ditolak secara eksplisit. Interpreter tidak menyediakan eksekusi konkuren terisolasi untuk callback thread native."
   - area: "pool thread"
-    summary: "Pengiriman dan penggabungan pekerjaan berjalan di bawah interpreter. Pengambilan nilai melalui handle tugas belum diimplementasikan; kirim hasil melalui kanal sebagai gantinya."
+    summary: "Pengiriman pekerjaan dan penggabungan hasil bilangan bulat melalui PoolTaskHandle.join berjalan di bawah interpreter; nilai kembalian bertipe generik masih mengirim hasil melalui kanal."
   - area: "jembatan konteks"
     summary: "Slot konteks dibaca dan ditulis dengan benar dari satu tugas. Dua tugas yang menulis ke slot yang sama secara paralel tidak koheren; batasi konteks hanya pada tugas yang menyediakannya."
   - area: "alokasi tumpukan"
@@ -19,7 +19,7 @@ status_defects:
     summary: "Pengukuran waktu berlalu melintasi jeda sleep tidak andal di bawah interpreter. Baca jam secara langsung di kedua sisi sebagai gantinya."
 locale: "id"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "ea4f787d96622cda"
+canonicalSha256: "208e8094b482b715"
 slug: "/id/docs/stdlib/runtime"
 ---
 

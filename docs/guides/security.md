@@ -58,7 +58,7 @@ measurement and is updated as the defects close.
 - **Constant-time code** — the compiler doesn't guarantee side-
   channel resistance by default. The stdlib crypto primitives are
   constant-time by construction, and
-  [`core.subtle.constant_time_eq`](/docs/stdlib/subtle)
+  [`core.subtle.constant_time.constant_time_eq`](/docs/stdlib/subtle)
   is mandatory for any secret-byte comparison. Don't branch on
   secret bytes in your own code.
 - **Supply-chain trust** — see the [trust model](/docs/tooling/cog-packages#trust-model)

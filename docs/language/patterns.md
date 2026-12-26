@@ -428,7 +428,7 @@ checker.
 | `use_refinement`  | `true`  | Routes refined types (`Int{x: x > 0}` etc.) through the refinement-aware analysis that eliminates impossible cases. |
 | `use_smt_guards`  | `false` | Master switch over the SMT-backed guard verification path. The path also requires `guard_verifier` to be `Some` (callers inject from `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
 | `solver_timeout_ms` | `100`   | Forwarded into `SmtGuardConfig.timeout_ms` when formal guard verification runs. |
-| `guard_verifier`  | `None`  | Optional injected `&dyn GuardVerifier`. The trait lives in `verum_types`; concrete adapter implementations live in `verum_smt`. |
+| `guard_verifier`  | `None`  | Optional injected `&dyn GuardVerifier` (compiler-internal Rust trait in `verum_types`; concrete adapter implementations live in `verum_smt`). |
 
 #### `CacheConfig`
 

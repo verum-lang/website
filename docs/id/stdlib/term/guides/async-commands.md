@@ -4,7 +4,7 @@ title: Perintah asinkron & langganan
 description: Efek samping dengan cara Verum — tereifikasi, dapat dibatalkan, asinkron.
 locale: "id"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "02bfb8d41f5a4fd1"
+canonicalSha256: "23992e840bdb5442"
 slug: "/id/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Panduan Command dan Subscription di core.term.app; core-tests/term/app/command berstatus stable, sementara langganan dan eksekusi event-loop penuh masih unverified di INVENTORY.md."
@@ -22,21 +22,34 @@ aliran. Halaman ini adalah panduan praktis; untuk tipe-tipenya sendiri, lihat
 | Anda ingin… | Gunakan ini |
 |---|---|
 | Menjalankan thunk sinkron dan mengubah nilai kembaliannya menjadi `Msg` | `perform(thunk)` |
-| Menjalankan future asinkron, mengirimkan hasilnya sebagai `Msg` | `task(future)` |
+| Menjalankan tugas `AppFuture<Msg>`, mengirimkan hasilnya sebagai `Msg` | `task(app_future)` |
 | Beberapa perintah secara paralel | `batch([c1, c2, c3])` |
 | Beberapa perintah secara berurutan | `sequence([c1, c2, c3])` |
 | Pewaktu satu kali → Msg setelah `d` | `tick(d, \|\| Msg.Timeout)` |
 | Tik berkala | `interval(d, \|\| Msg.Tick)` |
 | Tik dengan stempel waktu | `every(d, \|t\| Msg.Clock(t))` |
-| Menerima dari `Heap<dyn Stream<Item = Msg>>` yang dimiliki | `sub_from_stream(stream)` |
+| Menerima dari `Heap<dyn AppStream<Msg>>` yang dimiliki | `sub_from_stream(stream)` |
 | Keluar | `quit()` |
 
-Semua pekerjaan asinkron mengamati `CancellationToken` global milik aplikasi — ketika
-pengguna keluar, setiap future yang tersedia diberi tahu dan berhenti dengan rapi.
+Loop aplikasi (`core.term.app.run_loop`) mengeksekusi perintah dan langganan secara kooperatif dalam satu antrean `AppPlan` yang di-poll dengan `noop_context()` pada setiap bingkai (hingga 64 langkah per plan per tik). Saat model memancarkan `Command.Quit` atau pengguna menekan `Ctrl+C`, loop keluar, melepaskan plan aktif yang tersisa, memanggil `model.on_quit()`, dan memulihkan terminal.
 
 ## Contoh: mengambil data {#example-fetch-data}
 
+`task(fut)` menerima tipe apa pun yang mengimplementasikan `AppFuture<Msg>` (`fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>`), bukan blok `async { ... }` polos (tidak ada implementasi selimut dari `Future` ke `AppFuture`):
+
 ```verum
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.term.app.command.{AppFuture, Command, none, task};
+
+type FetchUsersTask is { done: Bool };
+
+implement AppFuture<Msg> for FetchUsersTask {
+    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+        Poll.Ready(Msg.Loaded(fetch_users_sync()))
+    }
+}
+
 type State is {
     loading: Bool,
     users: List<User>,
@@ -51,7 +64,7 @@ implement Model for State {
     type Msg = Msg;
 
     fn init(&self) -> Command<Msg> {
-        task(async { Msg.Loaded(fetch_users().await) })
+        task(FetchUsersTask { done: false })
     }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
@@ -59,7 +72,7 @@ implement Model for State {
             Load => {
                 self.loading = true;
                 self.error = None;
-                task(async { Msg.Loaded(fetch_users().await) })
+                task(FetchUsersTask { done: false })
             }
             Loaded(Ok(users)) => {
                 self.loading = false;
@@ -103,8 +116,10 @@ implement Model for ClockApp {
 ## Contoh: menggabungkan pewaktu + aliran {#example-combining-timer-stream}
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn timer_and_stream<Msg>(
-    log_stream: Heap<dyn Stream<Item = Msg>>,
+    log_stream: Heap<dyn AppStream<Msg>>,
     on_tick: fn() -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -114,38 +129,26 @@ fn timer_and_stream<Msg>(
 }
 ```
 
-Keduanya berjalan secara konkuren; loop menguras pesan secara bergiliran (round-robin).
+Keduanya dijalankan secara kooperatif di dalam antrean `AppPlan` aktif pada setiap bingkai.
 
-## Pembatalan {#cancellation}
+## Pembatalan dan penutupan {#cancellation}
 
-Semua tugas yang dijalankan dari `Command.Async`, `Command.Tick`, dan setiap
-varian `Subscription` mengamati `CancellationToken` milik aplikasi. Saat keluar:
+Karena `run_loop` memiliki setiap `AppPlan` aktif secara langsung di loop UI (tanpa memunculkan tugas latar belakang terpisah atau saluran MPSC), penutupan bersifat deterministik:
 
-1. Loop berhenti (mengembalikan `Ok(())` atau galat apa pun yang terjadi).
-2. `cancel_src.cancel()` membalikkan token.
-3. Setiap tugas yang berjalan memeriksa `token.is_cancelled()` dan kembali lebih awal.
-4. Klona `Sender<Msg>` mereka dilepaskan, menutup saluran.
-5. `model.on_quit()` berjalan; terminal dipulihkan.
+1. `Command.Quit`, `Ctrl+C`, EOF masukan, atau galat I/O terminal menghentikan loop.
+2. `AppPlan` yang tertunda — termasuk simpul `AppFuture`, `Tick`, dan `Subscription` yang aktif — berhenti di-poll dan dilepaskan saat `run_loop` kembali.
+3. `model.on_quit()` berjalan.
+4. `terminal.restore()` keluar dari mode mentah dan memulihkan layar.
 
-Anda jarang perlu menulis penanganan pembatalan secara eksplisit; semuanya sudah terhubung.
-Jika Anda melakukan sesuatu yang tidak biasa (mis. menjaga koneksi TCP tetap terbuka
-setelah UI keluar), jalankan tugas Anda sendiri dengan `core.async.spawn` di luar
-sistem Command.
+Jika Anda memerlukan I/O latar belakang non-pemblokiran (seperti permintaan jaringan yang tidak boleh menghambat tik UI), jalankan tugas Anda sendiri dengan `core.async.spawn` yang berkomunikasi melalui saluran berbatas dan poll `try_recv()` di dalam adaptor `AppFuture` atau `AppStream`.
 
 ## Tekanan balik {#backpressure}
 
-Saluran pesan tidak terbatas. Aliran yang memproduksi lebih cepat daripada kecepatan
-loop memproses `update` akan menumbuhkan penyangga saluran hingga terjadi tekanan memori.
-Dua solusi:
+Setiap `AppPlan` aktif dijalankan paling banyak **64 kali per bingkai** sehingga `AppStream` yang memproduksi cepat tidak dapat membuat render atau masukan papan ketik kelaparan. Meski demikian, jaga agar implementasi `AppStream` Anda tetap terbatas:
 
-1. **Batasi / debounce di sumbernya.**
-   ```verum
-   let throttled = raw.throttle(1, Duration.from_millis(50));
-   ```
-
-   Untuk tipe aliran yang diterima oleh langganan, lihat [Tekanan balik](../concepts/event-loop.md#backpressure).
-2. **Buang duplikat di `update`.** Jika Msg terbaru menggantikan yang lebih
-   lama, cukup abaikan transisi status yang usang.
+1. **Batasi atau gabungkan di dalam adaptor `AppStream`** (atau baca dari saluran berbatas) sehingga `poll_msg_next` mengembalikan `Poll.Pending` setelah anggaran bingkai saat ini habis.
+   Untuk detail tentang loop polling kooperatif, lihat [Tekanan balik](../concepts/event-loop.md#backpressure).
+2. **Buang duplikat di `update`.** Jika `Msg` terbaru menggantikan yang lebih lama, timpa status yang tertunda secara langsung.
 
 ## Menguji perintah asinkron {#testing-async-commands}
 

@@ -796,7 +796,7 @@ async fn* stream_events(url: &Text) -> Event using [Http] {
     }
 }
 
-for await event in stream_events("wss://…") using [Http] {
+for await event in stream_events("wss://…") {
     handle(event);
 }
 ```
@@ -1183,7 +1183,7 @@ current_runtime() -> Maybe<&AsyncRuntime>
 Single-threaded executor for `!Send` futures:
 
 ```verum
-let exec = LocalExecutor.new();
+let mut exec = LocalExecutor.new();
 exec.spawn_local(future);
 exec.spawn_local(main_future);
 // `run_until_complete(&mut self) -> Int` takes NO future and returns the

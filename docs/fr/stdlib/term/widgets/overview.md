@@ -4,7 +4,7 @@ title: "Catalogue des widgets"
 description: "Tous les widgets intégrés en un coup d'œil, accompagnés d'un exemple minimal pour chacun."
 locale: "fr"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "da158b1d9b532c36"
+canonicalSha256: "94b297c2bf2ebb38"
 slug: "/fr/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Catalogue des 19 widgets intégrés dans core.term.widget ; les suites de tests des widgets sous core-tests/term/widget/ sont actuellement non vérifiées dans INVENTORY.md."
@@ -52,6 +52,8 @@ Paragraph.new()
 
 ## Listes et tableaux {#lists-tables}
 
+Les widgets à état effectuent leur rendu dans un `&mut Buffer` (`buf`) aux côtés de `&mut state` (`Frame.buffer` est privé ; à l'intérieur de `Model.view`, utilisez `frame.render_widget(&widget, area)` pour les widgets sans état ou un adaptateur `Widget`).
+
 ### `SelectableList` {#selectablelist}
 Liste défilante à sélection unique. `new` et `highlight_symbol` prennent des valeurs possédées (`List<Line>` et `Text`).
 
@@ -60,7 +62,7 @@ SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Table` {#table}
@@ -71,7 +73,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
                  LayoutConstraint.Percentage(60)])
     .header(TableRow.new(["Name", "Value"]))
     .highlight_spacing(HighlightSpacing.WhenSelected)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Tree<T>` {#tree}
@@ -81,7 +83,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Saisie {#input}
@@ -93,7 +95,7 @@ Tree.new(items)
 TextInput.new()
     .block(Block.new().title("Search"))
     .placeholder("type here…")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `TextArea` {#textarea}
@@ -103,7 +105,7 @@ TextInput.new()
 TextArea.new()
     .line_numbers(true)
     .wrap(WrapMode.NoWrap)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Dropdown<T>` {#dropdown}
@@ -113,7 +115,7 @@ Widget de sélection avec recherche incrémentale facultative.
 Dropdown.new(items, |x| x.name.clone())
     .searchable(true)
     .max_visible(8)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Menu` {#menu}
@@ -152,7 +154,7 @@ TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
 Animation image par image (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`, ainsi que `SpinnerFrames.dots_pulse()` via `Spinner.new`).
 
 ```verum
-Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+Spinner.dots().label_text("Loading…").render(area, &mut buf, &mut state);
 ```
 
 ### `Notification` {#notification}
@@ -169,7 +171,7 @@ Barre de défilement fine (verticale ou horizontale).
 // Orientation picks the constructor; there is no `Scrollbar.new`, and
 // `ScrollbarOrientation` has two variants — Vertical and Horizontal.
 Scrollbar.vertical()
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Graphiques {#charts}

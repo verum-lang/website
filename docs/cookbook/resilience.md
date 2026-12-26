@@ -87,7 +87,7 @@ mount core.net.weft.handler.{WeftRequest};
 mount core.time.{Duration, Instant};
 
 context Deadline {
-    fn get() -> Instant;
+    fn get(&self) -> Instant;
 }
 
 type FixedDeadline is {
@@ -95,7 +95,7 @@ type FixedDeadline is {
 };
 
 implement Deadline for FixedDeadline {
-    fn get() -> Instant { self.at }
+    fn get(&self) -> Instant { self.at }
 }
 
 async fn handle(req: WeftRequest) -> Result<Response, ServiceError>

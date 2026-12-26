@@ -6,7 +6,7 @@ status: partial
 status_detail: "Los enlaces de llamadas al sistema de plataforma, los puentes de tiempo/proceso/memoria del SO y las abstracciones V-LLSI cuentan con cobertura partial en intérprete y nativo en Linux, macOS y Windows; los módulos embedded y no-runtime están restringidos por compilación y se prueban por separado."
 locale: "es"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4ed2fba89bcf821c"
+canonicalSha256: "ecfcd68b37100f0f"
 slug: "/es/docs/stdlib/sys"
 ---
 
@@ -79,11 +79,10 @@ reciente entre plataformas. Lea cada fila junto con la página de su módulo y l
 auditoría enlazada. Que un conjunto de pruebas pase en el intérprete no demuestra
 compatibilidad nativa ni en Windows. En particular:
 
-* La capa de archivos de Windows está incompleta. Por ejemplo, `core.io.file`
-  selecciona las constantes de posición de archivo de Windows, pero sigue dependiendo
-  de operaciones de archivo que carecen de implementación en Windows. Windows dispone de
-  un iterador de directorios y enlaces para rutas anchas. Su comportamiento en tiempo de
-  ejecución en Windows sigue sin verificarse. Véase [E/S de archivos](./io.md) para más detalles.
+* Los enlaces de llamadas al sistema de Windows (`core.sys.windows.*`) y los envoltorios
+  de directorios y rutas anchas de `core.io.file` / `core.io.fs` superan la admisión de
+  código fuente `@cfg(target_os = "windows")`, pero el comportamiento en tiempo de
+  ejecución en hosts Windows sigue sin verificarse en CI. Véase [E/S de archivos](./io.md) para más detalles.
 * Varias superficies de `core.sys` solo son alcanzables a través del intérprete;
   la ruta de compilación anticipada (AOT) para programas que montan un submódulo de la
   biblioteca estándar es una cuestión aparte que esta página no responde.

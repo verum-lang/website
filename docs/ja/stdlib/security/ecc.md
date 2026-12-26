@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5（バイトプリミティブ）。純粋 Verum 製の Ed25519、NIST P-256、X25519、ECVRF、および BLS12-381 実装。core-tests/security/ecc/* 配下の適合性スイートはインベントリ上では未検証のままであり、X25519 はインタプリタ下で RFC 7748 ベクトルを再現し、BLS12-381 は Tier 1 AOT でネイティブ実行されます。"
 locale: "ja"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "1dfd361837922c22"
+canonicalSha256: "f940b641dd7f3f9f"
 slug: "/ja/docs/stdlib/security/ecc"
 ---
 
@@ -443,7 +443,7 @@ shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
 
 - [`core.security.pq.ml_kem`](/ja/docs/stdlib/security/pq) — 耐量子ハイブリッド `X25519MLKEM768` のために X25519 と組み合わせて使用。
 - [`core.security.kdf.hkdf`](/ja/docs/stdlib/security/kdf) — 共有シークレットは必ず HKDF で後処理してください。
-- [`core.subtle`](/ja/docs/stdlib/subtle) — スカラーメモリの消去用 `zeroise`、および公開鍵を比較する場合の `constant_time_eq`。
+- [`core.subtle`](/ja/docs/stdlib/subtle) — スカラーメモリの消去用 `core.subtle.zeroize.secure_zero`、および公開鍵を比較する場合の `core.subtle.constant_time.constant_time_eq`。
 - [`core.net.tls`](/ja/docs/stdlib/net/tls/) — TLS 1.3 ハンドシェイクの key_share で X25519 を利用。
 
 ## 参考文献 {#references}

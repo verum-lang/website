@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5 (integration-client); AwsCredentials condiviso risiede in core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol resta non verificato nell'inventario, e i client Vault/AWS/GCP richiedono accesso di rete asincrono a un endpoint live o locale."
 locale: "it"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "d502a8f5a696bcd1"
+canonicalSha256: "0e7289376060e3f5"
 slug: "/it/docs/stdlib/security/secrets"
 ---
 
@@ -80,13 +80,13 @@ un dettaglio di configurazione, non una modifica al codice.
 
 ```verum
 public type SecretError is
-    | NotFound { name: Text }
+    | NotFound { public(in super) name: Text }
     | PermissionDenied(Text)                   // 403 / IAM negato
     | Unavailable(Text)                         // 5xx / rete
     | AuthenticationFailed(Text)                // autenticazione locale mancante/scaduta
     | Malformed(Text)                           // formato del payload non valido
-    | RateLimited { retry_after: Duration }     // il backend ha chiesto un backoff
-    | VersionNotFound { name: Text, version: SecretVersion }
+    | RateLimited { public(in super) retry_after: Duration }     // il backend ha chiesto un backoff
+    | VersionNotFound { public(in super) name: Text, public(in super) version: SecretVersion }
     | CryptoError(Text)                         // unwrap / decifratura KMS fallita
     | Backend(Text);                            // catch-all specifico del backend
 ```
@@ -280,15 +280,18 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
+// I campi sono privati; `Debug` produce `"AwsCredentials([redacted])"`.
+// `AwsCredentials` non implementa attualmente l'azzeramento in `Drop`.
 public type AwsCredentials is {
     access_key_id: Text,
-    secret_access_key: Text,   // sensibile — azzerare al drop
+    secret_access_key: Text,
     session_token: Maybe<Text>,
 };
 
 implement AwsCredentials {
     public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
     public fn with_session_token(mut self, t: Text) -> AwsCredentials;
+    public fn access_key_id(&self) -> &Text;
 }
 
 public type AwsCredentialProvider is
@@ -486,16 +489,18 @@ implement CachedSecret {
 }
 ```
 
-### Azzerare al drop {#zeroise-on-drop}
+### Azzerare i buffer derivati al drop {#zeroise-on-drop}
 
-I segreti in `Secret.data` e i loro derivati devono essere cancellati dalla
-memoria quando non sono più necessari:
+`Secret` mantiene privati i campi del payload (esposti in sola lettura tramite `secret.data()`, `secret.as_text()` e `secret.reference()`). Ogni volta che il vostro codice copia materiale segreto in un buffer di byte mutabile o in una struct chiave, azzerate la slice con `core.subtle.zeroize.secure_zero(&mut [Byte])` al termine:
 
 ```verum
-implement Drop for Secret {
+mount core.subtle.zeroize.secure_zero;
+
+type DerivedKey is { bytes: [Byte; 32] };
+
+implement Drop for DerivedKey {
     fn drop(&mut self) {
-        // Cancella i byte segreti usando core.subtle.zeroize
-        core.subtle.zeroize.secure_zero(&mut self.data);
+        secure_zero(&mut self.bytes[..]);
     }
 }
 ```
@@ -503,8 +508,8 @@ implement Drop for Secret {
 ### Non registrare mai i segreti nei log {#never-log-secrets}
 
 Il tipo `Secret` non implementa `Debug`. Se vi serve un
-identificatore adatto ai log, registrate il **riferimento** (`secret.reference.name`)
-— metadati sicuri.
+identificatore adatto ai log, registrate i metadati di **riferimento** (`secret.reference()`)
+anziché `secret.data()` o `secret.as_text()`.
 
 ### Ruotare i segreti, ruotare gli accessi {#rotate-secrets-rotate-access}
 

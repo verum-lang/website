@@ -7,7 +7,7 @@ status_detail: "Les tests unitaires sous l’interpréteur couvrent ExitCode, Pa
 slug: "/fr/docs/stdlib/cli"
 locale: "fr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "690e208b498297eb"
+canonicalSha256: "321e2db4fd9836e2"
 ---
 
 # `core.cli` — framework CLI déclaratif {#core-cli-declarative-cli-framework}
@@ -169,6 +169,7 @@ Un exécutable natif macOS rejette l’UTF-8 invalide avant d’invoquer `main(a
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -197,7 +198,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## API déclarative — dérivation `@command` {#declarative-api-command-derive}
 
 :::caution{title="Statut de l’abaissement de l’attribut déclaratif"}
-Le compilateur ne génère pas encore d’analyseur de commande ni de fabrique `CommandSpec` à partir de `@command`. Construisez des spécifications exécutables avec `AppBuilder` et attachez des gestionnaires prenant `&HandlerContext`. Un enregistrement `Args` personnalisé ne peut pas servir de paramètre à `fn main`.
+`@command` est câblé dans la passe `DeriveCommand` du compilateur pour les **types enregistrement**, générant une fabrique `__cli_spec_for_<TypeName>() -> CommandSpec`. Les énumérations de sous-commandes à type somme et les paramètres `Args` personnalisés directement sur `fn main` ne sont pas encore câblés ; pour des arbres complets de sous-commandes et une répartition personnalisée, construisez des spécifications avec `AppBuilder` et enregistrez des gestionnaires prenant `&HandlerContext`.
 :::
 
 `core.cli.derive` définit les assistants d’abaissement (`FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref`) ciblant la syntaxe d’attributs illustrée dans `core/cli/derive_example.vr` :
@@ -488,6 +489,7 @@ assert(check_command(&cmd, &List.from([Permission.FilesystemWrite]), &policy).is
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.ArgSpec;
 mount core.cli.testing.{try_parse, argv_of, fuzz_one};
 

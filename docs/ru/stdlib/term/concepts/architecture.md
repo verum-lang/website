@@ -4,7 +4,7 @@ title: Архитектура
 description: Семиуровневая архитектура TUI-фреймворка Verum и причины такой организации.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/ru/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Архитектурное концептуальное руководство по core.term; соответствие по отдельным модулям отслеживается на справочных страницах core.term."
@@ -166,7 +166,7 @@ ANSI (от `Black` до `White`, плюс `DarkGrey` и `Grey`), `Ansi256(Int)`,
 `render(&self, area: Rect, buf: &mut Buffer)`), либо `StatefulWidget` (со
 связанным `type State` и
 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). В поставку
-библиотеки входит двадцать виджетов; полный список см. в
+библиотеки входит 19 встроенных виджетов; полный список см. в
 [указателе виджетов](../widgets/overview.md).
 
 ## Уровень 6 — Каркас приложения {#layer-6-app-framework}

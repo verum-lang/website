@@ -4,7 +4,7 @@ title: Architektur
 description: "Die siebenschichtige Architektur des Verum-TUI-Frameworks und warum sie so aufgebaut ist."
 locale: "de"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/de/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Architektur-Konzeptleitfaden für core.term; die Konformität pro Modul wird auf den Referenzseiten zu core.term nachverfolgt."
@@ -168,7 +168,7 @@ Jedes Widget implementiert entweder `Widget` (zustandslos —
 `render(&self, area: Rect, buf: &mut Buffer)`) oder `StatefulWidget` (mit
 einem assoziierten `type State` und
 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). Die
-Bibliothek umfasst zwanzig Widgets; siehe den
+Bibliothek umfasst 19 eingebaute Widgets; siehe den
 [Widget-Index](../widgets/overview.md) für die vollständige Liste.
 
 ## Schicht 6 — Anwendungs-Framework {#layer-6-app-framework}

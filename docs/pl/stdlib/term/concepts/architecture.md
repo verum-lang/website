@@ -4,7 +4,7 @@ title: Architektura
 description: Siedmiowarstwowa architektura szkieletu TUI w języku Verum i powody takiego podziału.
 locale: "pl"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/pl/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Przewodnik po koncepcjach architektonicznych core.term; zgodność poszczególnych modułów jest śledzona na stronach referencyjnych core.term."
@@ -163,7 +163,7 @@ Każdy widżet implementuje protokół `Widget` (bezstanowy —
 `render(&self, area: Rect, buf: &mut Buffer)`) albo `StatefulWidget` (z powiązanym
 typem `type State` oraz metodą
 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). Biblioteka
-dostarcza dwadzieścia widżetów; pełną listę zawiera [indeks widżetów](../widgets/overview.md).
+dostarcza 19 wbudowanych widżetów; pełną listę zawiera [indeks widżetów](../widgets/overview.md).
 
 ## Warstwa 6 — Szkielet aplikacji {#layer-6-app-framework}
 

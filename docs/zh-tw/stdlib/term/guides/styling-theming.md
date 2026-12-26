@@ -4,7 +4,7 @@ title: 樣式與佈景主題
 description: 色彩、修飾符、佈景主題，以及針對 16 色終端機的感知降採樣。
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "9e9f2bf835d7c00d"
+canonicalSha256: "1c5d817e981540d1"
 slug: "/zh-tw/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "core.term.style 的使用指南；core-tests/term/style/color 僅具迴歸測試涵蓋率，而 modifier、theme 與 profile 測試套件仍未驗證。"
@@ -96,7 +96,7 @@ CIELAB 步驟之所以重要，是因為在非常暗或高飽和度的輸入下�
 
 :::caution{title="無法強制指定色彩設定檔"}
 
-系統中沒有 `set_color_profile`。`Terminal` 在建構時會將 `color_profile` 固定為 `ColorProfile.TrueColor`（`core/term/render/frame.vr:81`），且僅公開讀取方法（GETTER）——位於第 154 行的 `t.color_profile() -> ColorProfile`。因此程式可以查詢目前正在哪種色彩設定檔下算繪，但無法自行選擇設定檔。
+`Terminal.new()` 會從 `detect_capabilities(...)`（`core/term/render/frame.vr`）自動偵測 `color_profile`，且僅公開讀取方法（getter）——`t.color_profile() -> ColorProfile`。系統中沒有 `set_color_profile` 設定函式，因此程式可以檢視偵測到哪種設定檔，但無法在 `Terminal` 執行個體上覆寫它。
 
 若要進行開發或測試，請在使用點進行降階：讀取 `t.color_profile()` 並據此挑選自己的調色盤，或是透過針對目標色深建構的 `Style` 來算繪。目前尚未提供強制將終端機切換至 Base16 的功能。
 
@@ -144,21 +144,22 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
-    Block.new()
+    let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(Style.new().fg(t.border).bg(t.surface))
-        .render(f.size(), f.buffer);
+        .style(t.surface)
+        .border_style(t.border);
+    f.render_widget(&block, f.size());
 }
 ```
 
-自訂佈景主題：
+自訂佈景主題（每個角色欄位皆為 `Style`，而非單純的 `Color`）：
 
 ```verum
 let corporate = Theme {
-    surface: Color.TrueColor(Rgb.new(18, 18, 24)),
-    primary: Color.TrueColor(Rgb.new(230, 230, 240)),
-    accent:  hex("00b4d8"),
+    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
     ..Theme.dark()
 };
 ```
@@ -186,8 +187,14 @@ let line = Line.from([
 
 ## 超連結 {#hyperlinks}
 
+超連結透過 `TextSpan.hyperlink(uri)`（`core.term.style.hyperlink`）附加至 `TextSpan` 值，並回傳一個 `HyperlinkSpan`：
+
 ```verum
-style.hyperlink("https://verum-lang.org")
+mount core.term.style.hyperlink;
+mount core.term.widget.paragraph.TextSpan;
+
+let link = TextSpan.styled("Verum", Style.new().fg(Color.Blue).underlined())
+    .hyperlink("https://verum-lang.org");
 ```
 
 底層使用 OSC 8 序列。不支援 OSC 8 的終端機將會忽略該序列並原封不動地算繪文字。

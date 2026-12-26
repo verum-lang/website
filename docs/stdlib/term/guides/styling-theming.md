@@ -104,11 +104,11 @@ close). CIELAB is designed to be approximately perceptually uniform.
 
 :::caution{title="The profile cannot be forced"}
 
-There is no `set_color_profile`. `Terminal` fixes
-`color_profile: ColorProfile.TrueColor` when it is constructed
-(`core/term/render/frame.vr:81`) and exposes a GETTER only —
-`t.color_profile() -> ColorProfile` at :154. So a program can ask which
-profile it is rendering under, and cannot choose one.
+`Terminal.new()` auto-detects `color_profile` from `detect_capabilities(...)`
+(`core/term/render/frame.vr`) and exposes a getter only —
+`t.color_profile() -> ColorProfile`. There is no `set_color_profile` setter,
+so a program can inspect which profile was detected, but cannot override it
+on a `Terminal` instance.
 
 For dev/testing, degrade at the point of use: read
 `t.color_profile()` and pick your own palette from it, or render
@@ -163,21 +163,22 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
-    Block.new()
+    let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(Style.new().fg(t.border).bg(t.surface))
-        .render(f.size(), f.buffer);
+        .style(t.surface)
+        .border_style(t.border);
+    f.render_widget(&block, f.size());
 }
 ```
 
-For your own theme:
+For your own theme (every role field is a `Style`, not a bare `Color`):
 
 ```verum
 let corporate = Theme {
-    surface: Color.TrueColor(Rgb.new(18, 18, 24)),
-    primary: Color.TrueColor(Rgb.new(230, 230, 240)),
-    accent:  hex("00b4d8"),
+    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
     ..Theme.dark()
 };
 ```
@@ -208,8 +209,14 @@ for their resulting modifiers and foreground colours.
 
 ## Hyperlinks
 
+Hyperlinks are attached to `TextSpan` values via `TextSpan.hyperlink(uri)` (`core.term.style.hyperlink`), returning a `HyperlinkSpan`:
+
 ```verum
-style.hyperlink("https://verum-lang.org")
+mount core.term.style.hyperlink;
+mount core.term.widget.paragraph.TextSpan;
+
+let link = TextSpan.styled("Verum", Style.new().fg(Color.Blue).underlined())
+    .hyperlink("https://verum-lang.org");
 ```
 
 Uses OSC 8 under the hood. Terminals that don't support OSC 8 ignore it and

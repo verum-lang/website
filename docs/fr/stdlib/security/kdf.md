@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF et PBKDF2 siègent dans l’Anneau 1.5 (primitive d’octets) ; Argon2id siège dans l’Anneau 5 (domaine). Tous trois sont des implémentations en Verum pur dont les suites sous core-tests/security/kdf/* restent non vérifiées dans l’inventaire de conformité."
 locale: "fr"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "2532e1b5ced1bd3d"
+canonicalSha256: "34021b1c644665d4"
 slug: "/fr/docs/stdlib/security/kdf"
 ---
 
@@ -199,11 +199,11 @@ fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     // de négociation, identifiant de protocole — tout convient. Ici une étiquette constante.
     let salt = b"my-protocol-v1";
 
-    hkdf_sha256(salt, &shared.as_slice(), b"aead key",
+    hkdf_sha256(salt, shared.as_slice(), b"aead key",
                 32, &mut aead_key)?;
-    hkdf_sha256(salt, &shared.as_slice(), b"mac key",
+    hkdf_sha256(salt, shared.as_slice(), b"mac key",
                 32, &mut mac_key)?;
-    hkdf_sha256(salt, &shared.as_slice(), b"nonce iv",
+    hkdf_sha256(salt, shared.as_slice(), b"nonce iv",
                 12, &mut nonce_iv)?;
 
     Result.Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })

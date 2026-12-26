@@ -4,7 +4,7 @@ title: Weryfikacja stopniowalna
 description: "Dokumentacja Verum: Weryfikacja stopniowalna."
 locale: "pl"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "76f195c6927bff58"
+canonicalSha256: "ffba309da42b105c"
 slug: "/pl/docs/verification/gradual-verification"
 ---
 
@@ -117,9 +117,8 @@ ortogonalna* względem drabiny liniowej: zwraca parę
 **ograniczeniem górnym**, a nie stałą wartością. Pomyślna synteza
 zapada się do ν strategii świadka (zgodnie z MSFS Tw. 4.4).
 
-Zalecanym ustawieniem domyślnym jest `formal` — to je wybiera
-`verum verify`, gdy nie podano `--mode`; `@verify` bez argumentu działa
-tak samo.
+`proof` jest tym, co `verum verify` wybiera, gdy nie podano `--mode`;
+`@verify` bez argumentu domyślnie przyjmuje `formal` (pełne rozstrzyganie SMT).
 
 ### Gdzie znajduje się dyspozycja {#where-the-dispatch-lives}
 
@@ -168,8 +167,8 @@ verum verify --mode cubical      # dowód ukierunkowany na taktyki kubiczne
 verum verify --mode dependent    # dowód ukierunkowany na typy zależne
 ```
 
-Na poziomie projektu ustaw wartość domyślną oraz nadpisania modułowe w
-sekcji `[verify]` pliku `verum.toml`:
+Na poziomie projektu ustaw wartości domyślne w sekcji `[verify]` pliku `verum.toml`
+(uwaga: nadpisania dla poszczególnych modułów `[verify.modules."..."]` są parsowane przez schemat manifestu jako klucze przyszłościowe i nie są jeszcze podpięte do dyspozycji weryfikacji):
 
 ```toml
 [verify]

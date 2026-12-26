@@ -7,7 +7,7 @@ status_detail: "I test unitari nell'interprete coprono ExitCode, ParseErrorKind 
 slug: "/it/docs/stdlib/cli"
 locale: "it"
 canonicalId: "stdlib/cli"
-canonicalSha256: "690e208b498297eb"
+canonicalSha256: "321e2db4fd9836e2"
 ---
 
 # `core.cli` — framework CLI dichiarativo {#core-cli-declarative-cli-framework}
@@ -218,6 +218,7 @@ All'interno di un handler, `HandlerContext` fornisce:
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -246,10 +247,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## API dichiarativa — derive `@command` {#declarative-api-command-derive}
 
 :::caution{title="Stato del lowering dell'attributo dichiarativo"}
-Il compilatore non genera ancora un parser di comandi o una factory
-`CommandSpec` a partire da `@command`. Costruisci le specifiche eseguibili con
-`AppBuilder` e collega handler che ricevono `&HandlerContext`. Un record
-`Args` personalizzato non può fungere da parametro di `fn main`.
+`@command` è collegato nel pass `DeriveCommand` del compilatore per i **tipi record**, generando una factory `__cli_spec_for_<TypeName>() -> CommandSpec`. Gli enum di sottocomandi su tipi somma e i parametri `Args` personalizzati direttamente su `fn main` non sono ancora collegati; per alberi completi di sottocomandi e dispatch personalizzato, costruisci le specifiche con `AppBuilder` e registra handler che ricevono `&HandlerContext`.
 :::
 
 `core.cli.derive` definisce gli helper di lowering (`FieldKindHint`,

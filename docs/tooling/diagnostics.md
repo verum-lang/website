@@ -138,7 +138,7 @@ Typical phases:
 
 Third-party code that embeds `verum_compiler` / `verum_vbc` can
 push its own breadcrumbs by acquiring a scoped guard from
-`verum_error.breadcrumb.enter("mytool.stage", file_path)`. The
+`verum_error::breadcrumb::enter("mytool.stage", file_path)` (Rust compiler crate API). The
 guard is automatically popped on scope exit, so a breadcrumb
 cannot outlive its surrounding work.
 

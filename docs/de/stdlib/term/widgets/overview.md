@@ -4,7 +4,7 @@ title: "Widget-Katalog"
 description: "Alle integrierten Widgets im Überblick, jeweils mit einem Minimalbeispiel."
 locale: "de"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "da158b1d9b532c36"
+canonicalSha256: "94b297c2bf2ebb38"
 slug: "/de/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Katalog der 19 integrierten Widgets in core.term.widget; die Widget-Testsuiten unter core-tests/term/widget/ sind in INVENTORY.md derzeit unverifiziert."
@@ -52,6 +52,8 @@ Paragraph.new()
 
 ## Listen & Tabellen {#lists-tables}
 
+Zustandsbehaftete Widgets rendern zusammen mit `&mut state` in ein `&mut Buffer` (`buf`) (`Frame.buffer` ist privat; verwenden Sie innerhalb von `Model.view` `frame.render_widget(&widget, area)` für zustandslose Widgets oder einen `Widget`-Adapter).
+
 ### `SelectableList` {#selectablelist}
 Scrollbare Liste mit Einzelauswahl. `new` und `highlight_symbol` nehmen besessene Werte (`List<Line>` und `Text`).
 
@@ -60,7 +62,7 @@ SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Table` {#table}
@@ -71,7 +73,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
                  LayoutConstraint.Percentage(60)])
     .header(TableRow.new(["Name", "Value"]))
     .highlight_spacing(HighlightSpacing.WhenSelected)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Tree<T>` {#tree}
@@ -81,7 +83,7 @@ Verschachtelte Einträge mit Auf-/Zuklappen, Verbindungslinien und pfadbasierter
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Eingabe {#input}
@@ -93,7 +95,7 @@ Einzeiliger Editor mit Auswahl, Rückgängig/Wiederholen, Zwischenablage, Graphe
 TextInput.new()
     .block(Block.new().title("Search"))
     .placeholder("type here…")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `TextArea` {#textarea}
@@ -103,7 +105,7 @@ Mehrzeiliger Editor mit Zeilenarray-Speicherung, Zeilennummern und Tab-Expansion
 TextArea.new()
     .line_numbers(true)
     .wrap(WrapMode.NoWrap)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Dropdown<T>` {#dropdown}
@@ -113,7 +115,7 @@ Auswahl-Widget mit optionaler inkrementeller Suche.
 Dropdown.new(items, |x| x.name.clone())
     .searchable(true)
     .max_visible(8)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Menu` {#menu}
@@ -152,7 +154,7 @@ TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
 Frame-basierte Animation (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks` sowie `SpinnerFrames.dots_pulse()` über `Spinner.new`).
 
 ```verum
-Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+Spinner.dots().label_text("Loading…").render(area, &mut buf, &mut state);
 ```
 
 ### `Notification` {#notification}
@@ -169,7 +171,7 @@ Schmale Bildlaufleiste (vertikal oder horizontal).
 // Orientation picks the constructor; there is no `Scrollbar.new`, and
 // `ScrollbarOrientation` has two variants — Vertical and Horizontal.
 Scrollbar.vertical()
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Diagramme {#charts}

@@ -75,11 +75,10 @@ cross-platform revalidation. Read each row alongside its module page and
 linked audit. A passing interpreter suite does not establish native or
 Windows support. In particular:
 
-* The Windows file layer is incomplete. For example, `core.io.file`
-  selects the Windows file-position constants but still depends on file
-  operations that lack Windows implementations. Windows has a directory
-  iterator and wide path bindings. Their runtime behavior on Windows
-  remains unverified. See [file I/O](./io.md) for details.
+* Windows syscall bindings (`core.sys.windows.*`) and `core.io.file` /
+  `core.io.fs` directory and wide-path wrappers pass `@cfg(target_os = "windows")`
+  source admission, but runtime behavior on Windows hosts remains unverified
+  in CI. See [file I/O](./io.md) for details.
 * Several `core.sys` surfaces are reachable only through the
   interpreter; the ahead-of-time path for programmes that mount a
   standard-library submodule is a separate question this page does not

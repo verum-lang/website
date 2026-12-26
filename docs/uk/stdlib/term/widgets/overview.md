@@ -4,7 +4,7 @@ title: Каталог віджетів
 description: "Усі вбудовані віджети з першого погляду з мінімальним прикладом для кожного."
 locale: "uk"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "da158b1d9b532c36"
+canonicalSha256: "94b297c2bf2ebb38"
 slug: "/uk/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Каталог 19 вбудованих віджетів у core.term.widget; набори тестів віджетів у core-tests/term/widget/ наразі неперевірені в INVENTORY.md."
@@ -52,6 +52,8 @@ Paragraph.new()
 
 ## Списки й таблиці {#lists-tables}
 
+Віджети зі станом рендерять у `&mut Buffer` (`buf`) разом із `&mut state` (`Frame.buffer` є приватним; усередині `Model.view` використовуйте `frame.render_widget(&widget, area)` для віджетів без стану або адаптер `Widget`).
+
 ### `SelectableList` {#selectablelist}
 Прокручуваний список з одиничним вибором. `new` і `highlight_symbol` приймають власні значення (`List<Line>` і `Text`).
 
@@ -60,7 +62,7 @@ SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Table` {#table}
@@ -71,7 +73,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
                  LayoutConstraint.Percentage(60)])
     .header(TableRow.new(["Name", "Value"]))
     .highlight_spacing(HighlightSpacing.WhenSelected)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Tree<T>` {#tree}
@@ -81,7 +83,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Введення {#input}
@@ -93,7 +95,7 @@ Tree.new(items)
 TextInput.new()
     .block(Block.new().title("Search"))
     .placeholder("type here…")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `TextArea` {#textarea}
@@ -103,7 +105,7 @@ TextInput.new()
 TextArea.new()
     .line_numbers(true)
     .wrap(WrapMode.NoWrap)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Dropdown<T>` {#dropdown}
@@ -113,7 +115,7 @@ TextArea.new()
 Dropdown.new(items, |x| x.name.clone())
     .searchable(true)
     .max_visible(8)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Menu` {#menu}
@@ -152,7 +154,7 @@ TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
 Покадрова анімація (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`, а також `SpinnerFrames.dots_pulse()` через `Spinner.new`).
 
 ```verum
-Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+Spinner.dots().label_text("Loading…").render(area, &mut buf, &mut state);
 ```
 
 ### `Notification` {#notification}
@@ -169,7 +171,7 @@ Notification.success("Saved!").title("IO").width(40).render(area, buf);
 // Orientation picks the constructor; there is no `Scrollbar.new`, and
 // `ScrollbarOrientation` has two variants — Vertical and Horizontal.
 Scrollbar.vertical()
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Діаграми {#charts}

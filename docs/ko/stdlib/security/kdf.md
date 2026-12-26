@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF와 PBKDF2는 Ring 1.5(바이트 프리미티브)에, Argon2id는 Ring 5(도메인)에 위치합니다. 세 함수 모두 순수 Verum 구현이며 core-tests/security/kdf/* 아래의 스위트는 적합성 인벤토리에서 아직 검증되지 않았습니다."
 locale: "ko"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "2532e1b5ced1bd3d"
+canonicalSha256: "34021b1c644665d4"
 slug: "/ko/docs/stdlib/security/kdf"
 ---
 
@@ -191,11 +191,11 @@ fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     // 프로토콜 식별자 모두 유효). 여기서는 상수 레이블을 사용합니다.
     let salt = b"my-protocol-v1";
 
-    hkdf_sha256(salt, &shared.as_slice(), b"aead key",
+    hkdf_sha256(salt, shared.as_slice(), b"aead key",
                 32, &mut aead_key)?;
-    hkdf_sha256(salt, &shared.as_slice(), b"mac key",
+    hkdf_sha256(salt, shared.as_slice(), b"mac key",
                 32, &mut mac_key)?;
-    hkdf_sha256(salt, &shared.as_slice(), b"nonce iv",
+    hkdf_sha256(salt, shared.as_slice(), b"nonce iv",
                 12, &mut nonce_iv)?;
 
     Result.Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })

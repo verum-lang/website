@@ -4,7 +4,7 @@ title: Elm örüntüsü
 description: "Tam async entegrasyonuyla Verum'da Model / update / view / subscriptions."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "2ca7c0be08c31d84"
+canonicalSha256: "4cc1b862fcafc1c4"
 slug: "/tr/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "core.term.app'in Model / Command / Subscription mimarisine yönelik kavramsal kılavuz; core-tests/term/app/command stable ve core-tests/term/app/accessibility complete durumdadır, tam olay döngüsü ve istemler ise INVENTORY.md'de doğrulanmamış durumdadır."
@@ -81,10 +81,7 @@ filtrelemek için de doğru yerdir — örneğin uygulamanız yalnızca klavye i
 
 ### `subscriptions` {#subscriptions}
 
-Çalışma zamanının sizin için canlı tutması gereken mesaj kaynaklarını
-bildirimsel olarak tanımlar: zamanlayıcılar, akışlar, sinyal işleyicileri.
-Döndürülen her `Subscription`, küresel `CancellationToken`'ı gözlemleyen
-ayrık bir göreve yükseltilir.
+Çalışma zamanının her karede yoklaması gereken mesaj kaynaklarını bildirimsel olarak tanımlar: zamanlayıcılar (`interval`, `every`, `once`) ve özel `AppStream<Msg>` bağdaştırıcıları (`sub_from_stream`). Döngü etkin abonelikleri işbirlikçi `AppPlan` kuyruğu içinde izler ve çıkışta bunları otomatik olarak düşürür.
 
 ### `on_quit` {#onquit}
 
@@ -110,7 +107,7 @@ public type Command<Msg> is
 |---|---|
 | `none()` | `none()` |
 | `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
-| `task(fut)` | `task(async { fetch(url).await })` |
+| `task(fut)` | `task(FetchUsersTask.new(url))` (`fut: F where F: AppFuture<Msg>`) |
 | `batch([a, b])` | ikisini paralel olarak başlatır |
 | `sequence([a, b])` | `b` başlamadan önce `a` tamamlanır |
 | `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | tek seferlik |
@@ -148,8 +145,10 @@ Bir saat ile bir dosya sistemi izleyicisini birleştirmek için izleyicinin sahi
 olunan akışını aboneliğe geçirin.
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn clock_and_watcher<Msg>(
-    watcher: Heap<dyn Stream<Item = Msg>>,
+    watcher: Heap<dyn AppStream<Msg>>,
     on_clock: fn(Instant) -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -161,29 +160,23 @@ fn clock_and_watcher<Msg>(
 
 ## Yürütme modeli {#execution-model}
 
-Dahili olarak `run(model)` çağrısı `block_on(run_async(model))` yapar. Async
-sürüm bir `CancellationTokenSource` ve sınırsız bir `Msg` MPSC kanalı
-oluşturur, ilk komutu çalışma zamanı üzerinde başlatır ve olay döngüsüne girer:
+Hem `run(model)` hem de `run_async(model)` aynı işbirlikçi `run_loop(model)` (`core/term/app/app.vr`) işlevini sürer. Döngü etkin `List<AppPlan<M.Msg>>` kuyruğunu `model.init()` ve `model.subscriptions()` ile tohumlar, ardından şunu yineler:
 
 ```mermaid
 flowchart LR
-    R["Çizim (Render)"] --> D["Boşalt<br/>try_recv ×N"]
-    D --> P["Olay yoklama<br/>16ms bütçe"]
+    R["Kare Çizimi (Render Frame)"] --> S["AppPlan Adımla<br/>≤64 adım / plan"]
+    S --> U["model.update → AppPlan kuyruğa al"]
+    U --> P["Olay yoklama<br/>16ms bütçe"]
     P --> R
-    P --> U["Event→Msg üzerinde update"]
-    U --> Disp["Cmd Dağıt"]
-    Disp --> D
+    P --> E["handle_event → update"]
+    E --> S
 ```
 
-Mesaj taşmasının çizimi aç bırakmasını önlemek için boşaltma (drain) işlemi
-tik başına sınırlandırılmıştır (varsayılan 64 mesaj). Kare bütçesi
-varsayılan olarak 16 ms'dir (≈ 60 FPS).
+Her etkin `AppPlan`, `noop_context()` ile tik başına en fazla 64 adım yoklanır (mesaj taşmasının çizimi aç bırakmasını önleyerek) ve terminal girdisi 16 ms'lik bir kare bütçesiyle (≈ 60 FPS) yoklanır.
 
-Çıkışta — `Command.Quit`, `Ctrl+C` veya hata fırlatan bir `view` durumunda —
-çalışma zamanı:
+Çıkışta — `Command.Quit`, `Ctrl+C`, girdi EOF veya bir terminal G/Ç hatası durumunda — çalışma zamanı:
 
-1. `CancellationToken`'ı iptal eder (tüm abonelikler/async komutlar uyanır ve
-   bir sonraki kontrollerinde iptali görür);
+1. döngüden çıkar ve kalan tüm `AppPlan` düğümlerini düşürür;
 2. `model.on_quit()` işlevini çağırır;
 3. terminal durumunu geri yükler (alternatif ekrandan çıkış, ham mod kapalı, imleci göster);
 4. döngünün `IoResult<()>` sonucunu çağırana döndürür.

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе покрывают чистые структуры данных во всех модулях core.meta (частичное покрытие для attribute, quote, span, token и contexts; только регрессионные тесты для mod, reflection, tactic, oracle, diakrisis_attrs и framework_hygiene). Контекстные диспетчеры, предоставляемые компилятором, выполняются внутри метавычислителя компилятора на этапе компиляции, а не в автономных библиотеках времени выполнения."
 locale: "ru"
 canonicalId: "stdlib/meta"
-canonicalSha256: "7db1f2c2d94b7d92"
+canonicalSha256: "87af4e31cd9b388e"
 slug: "/ru/docs/stdlib/meta"
 ---
 
@@ -110,9 +110,10 @@ mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
 
 ```verum
 mount core.meta.{TokenStream, TypeKind};
+mount core.meta.token.Token;
 mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
 
-@derive_macro
+@derive_macro("Debug")
 meta fn derive_debug<T>() -> TokenStream using MetaDerive {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
@@ -123,18 +124,20 @@ meta fn derive_debug<T>() -> TokenStream using MetaDerive {
         return TokenStream.empty();
     }
 
-    let name = TypeInfo.simple_name_of<T>();
+    let type_name_text = TypeInfo.simple_name_of<T>();
+    let type_ident = Token.ident(type_name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     quote {
-        implement Debug for $name {
+        implement Debug for $type_ident {
             fn fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError> {
-                f.write_str(${name})?;
+                f.write_str(${type_name_text})?;
                 f.write_str(" { ")?;
                 $[for field in fields {
+                    let fname = Token.ident(field.name.clone());
                     f.write_str(${field.name})?;
                     f.write_str(": ")?;
-                    f.write_str(f"{self.${field.name}:?}")?;
+                    f.write_str(f"{self.$fname:?}")?;
                     f.write_str(", ")?;
                 }]
                 f.write_str("}")
@@ -329,14 +332,14 @@ meta fn make_pair_tokens(lhs: Int, rhs: Int) -> TokenStream {
 
 ### Синтаксис интерполяции `quote { ... }` {#quote-interpolation-syntax}
 
-Языковая форма `quote { ... }` компилируется в `__quote_impl(parts: List<QuotePart>, span: MetaSpan) -> TokenStream` с использованием `QuotePart.{Literal, Interpolate, Repeat}`.
+Парсер разбирает `quote { ... }` непосредственно в `ExprKind::Quote`, а мета-вычислитель разворачивает подстановки во время компиляции в `TokenStream`. Обратите внимание, что подстановка значения `Text` порождает токен строкового литерала; оборачивайте имена идентификаторов в `Token.ident(...)` при подстановке в позиции имени типа или поля.
 
 | Синтаксис | Значение | Пример |
 |---|---|---|
 | `$ident` | Интерполировать переменную из области видимости | `let $name = 0;` |
 | `${expr}` | Вычислить мета-выражение и подставить его токены | `fn ${fn_name}() -> Int { ${value} }` |
-| `$[for x in iter { ... }]` | Повторить цитируемые токены по итератору | `$[for f in fields { self.${f.name}, }]` |
-| `$$` | Вывести буквальный токен `$` | `let label = "$$100";` |
+| `$[for x in iter { ... }]` | Повторить цитируемые токены по итератору | `$[for f in fields { let n = Token.ident(f.name); self.$n, }]` |
+| `$$` / `$$$` | Многоэтапная подстановка, адресующая объемлющие уровни цитирования (`N-2`, `N-3`) | `quote { quote { $$outer_expr } }` |
 
 ### Протокол `ToTokens` {#totokens-protocol}
 

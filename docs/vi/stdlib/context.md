@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kiểm thử tuân thủ trên trình thông dịch bao phủ core.context.{scope,error,provider,standard,mod} (với các trường hợp provider và mod được chọn đã xác minh hai tầng); việc kết hợp tầng kết nối (layer) được hạ bậc bởi trình biên dịch và kiểm thử trong bộ kiểm thử tuân thủ ngôn ngữ."
 locale: "vi"
 canonicalId: "stdlib/context"
-canonicalSha256: "6f4465868e4a119b"
+canonicalSha256: "ce7791c09da360f9"
 slug: "/vi/docs/stdlib/context"
 ---
 
@@ -61,8 +61,8 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
-    let err = ContextError.NotFound("Database");
-    assert(err is ContextError.NotFound(_));
+    let err = ContextError.NotFound { context_name: "Database" };
+    assert(err is ContextError.NotFound { .. });
 }
 ```
 

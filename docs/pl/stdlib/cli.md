@@ -7,7 +7,7 @@ status_detail: "Testy jednostkowe interpretera pokrywają ExitCode, ParseErrorKi
 slug: "/pl/docs/stdlib/cli"
 locale: "pl"
 canonicalId: "stdlib/cli"
-canonicalSha256: "690e208b498297eb"
+canonicalSha256: "321e2db4fd9836e2"
 ---
 
 # `core.cli` — deklaratywny framework CLI {#core-cli-declarative-cli-framework}
@@ -169,6 +169,7 @@ Wewnątrz handlera `HandlerContext` udostępnia:
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -197,7 +198,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## API deklaratywne — makro `@command` {#declarative-api-command-derive}
 
 :::caution{title="Status obniżania atrybutu deklaratywnego"}
-Kompilator nie generuje jeszcze parsera poleceń ani fabryki `CommandSpec` z `@command`. Buduj uruchamialne specyfikacje za pomocą `AppBuilder` i podpinaj handlery przyjmujące `&HandlerContext`. Własny rekord `Args` nie może służyć jako parametr `fn main`.
+`@command` jest podpięte w przebiegu `DeriveCommand` kompilatora dla **typów rekordowych** i generuje fabrykę `__cli_spec_for_<TypeName>() -> CommandSpec`. Warianty podpoleceń w typach sumarycznych oraz własne parametry `Args` bezpośrednio w `fn main` nie są jeszcze podpięte; dla pełnych drzew podpoleceń i własnego rozsyłania buduj specyfikacje za pomocą `AppBuilder` i rejestruj handlery przyjmujące `&HandlerContext`.
 :::
 
 `core.cli.derive` definiuje helpery obniżania (`FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref`) przeznaczone dla składni atrybutów pokazanej w `core/cli/derive_example.vr`:

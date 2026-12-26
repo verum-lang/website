@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5（integration-client）；共用的 AwsCredentials 位於 core.security.aws_credentials（Ring 5）。core-tests/security/secrets/core_protocol 在清單中仍為 unverified，且 Vault/AWS/GCP 用戶端需要對即時或本機端點進行非同步網路存取。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "d502a8f5a696bcd1"
+canonicalSha256: "0e7289376060e3f5"
 slug: "/zh-tw/docs/stdlib/security/secrets"
 ---
 
@@ -53,13 +53,13 @@ slug: "/zh-tw/docs/stdlib/security/secrets"
 
 ```verum
 public type SecretError is
-    | NotFound { name: Text }
+    | NotFound { public(in super) name: Text }
     | PermissionDenied(Text)                   // 403 / IAM 拒絕存取
     | Unavailable(Text)                         // 5xx / 網路問題
     | AuthenticationFailed(Text)                // 本機驗證憑證遺失或過期
     | Malformed(Text)                           // 酬載格式錯誤
-    | RateLimited { retry_after: Duration }     // 後端要求退避重試
-    | VersionNotFound { name: Text, version: SecretVersion }
+    | RateLimited { public(in super) retry_after: Duration }     // 後端要求退避重試
+    | VersionNotFound { public(in super) name: Text, public(in super) version: SecretVersion }
     | CryptoError(Text)                         // KMS 解封裝或解密失敗
     | Backend(Text);                            // 後端專屬的通用錯誤
 ```
@@ -244,15 +244,18 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
+// 欄位為私有；`Debug` 會輸出 `"AwsCredentials([redacted])"`。
+// `AwsCredentials` 目前未實作 `Drop` 歸零。
 public type AwsCredentials is {
     access_key_id: Text,
-    secret_access_key: Text,   // 敏感資料——釋放時歸零
+    secret_access_key: Text,
     session_token: Maybe<Text>,
 };
 
 implement AwsCredentials {
     public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
     public fn with_session_token(mut self, t: Text) -> AwsCredentials;
+    public fn access_key_id(&self) -> &Text;
 }
 
 public type AwsCredentialProvider is
@@ -439,22 +442,25 @@ implement CachedSecret {
 }
 ```
 
-### 釋放時歸零 {#zeroise-on-drop}
+### 釋放衍生緩衝區時歸零 {#zeroise-on-drop}
 
-`Secret.data` 中的機密內容及其衍生資料在不再需要時，應立即從記憶體中清除：
+`Secret` 將其酬載欄位設為私有（僅透過 `secret.data()`、`secret.as_text()` 與 `secret.reference()` 提供唯讀存取）。每當您的程式碼將機密資料複製到可變位元組緩衝區或金鑰結構中時，請在完成後使用 `core.subtle.zeroize.secure_zero(&mut [Byte])` 清除該切片：
 
 ```verum
-implement Drop for Secret {
+mount core.subtle.zeroize.secure_zero;
+
+type DerivedKey is { bytes: [Byte; 32] };
+
+implement Drop for DerivedKey {
     fn drop(&mut self) {
-        // 使用 core.subtle.zeroize 清除機密位元組
-        core.subtle.zeroize.secure_zero(&mut self.data);
+        secure_zero(&mut self.bytes[..]);
     }
 }
 ```
 
 ### 絕不記錄機密內容 {#never-log-secrets}
 
-`Secret` 型別未實作 `Debug`。如果您需要一個可安全寫入日誌的識別資訊，請記錄其**參考名稱**（`secret.reference.name`）——這屬於安全的中繼資料。
+`Secret` 型別未實作 `Debug`。如果您需要一個可安全寫入日誌的識別資訊，請記錄其**參考**中繼資料（`secret.reference()`），而非 `secret.data()` 或 `secret.as_text()`。
 
 ### 輪替機密，也輪替存取權限 {#rotate-secrets-rotate-access}
 

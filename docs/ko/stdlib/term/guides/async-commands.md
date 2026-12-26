@@ -4,7 +4,7 @@ title: 비동기 명령과 구독
 description: "Verum 방식의 부수 효과 처리 — 구체화되고, 취소 가능하며, 비동기로 동작합니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "02bfb8d41f5a4fd1"
+canonicalSha256: "23992e840bdb5442"
 slug: "/ko/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "core.term.app의 Command 및 Subscription 가이드입니다. core-tests/term/app/command는 stable 상태이지만, 구독과 전체 이벤트 루프 실행은 INVENTORY.md에서 미검증 상태로 남아 있습니다."
@@ -21,21 +21,38 @@ status_detail: "core.term.app의 Command 및 Subscription 가이드입니다. co
 | 원하는 작업 | 사용할 API |
 |---|---|
 | 동기 성크(thunk)를 실행하고 반환값을 `Msg`로 변환 | `perform(thunk)` |
-| 비동기 퓨처를 시작하고 결과를 `Msg`로 전달 | `task(future)` |
+| `AppFuture<Msg>` 태스크를 시작하고 결과를 `Msg`로 전달 | `task(app_future)` |
 | 여러 명령을 병렬로 실행 | `batch([c1, c2, c3])` |
 | 여러 명령을 순차적으로 실행 | `sequence([c1, c2, c3])` |
 | `d` 후 `Msg`를 보내는 일회성 타이머 | `tick(d, \|\| Msg.Timeout)` |
 | 주기적인 틱 | `interval(d, \|\| Msg.Tick)` |
 | 타임스탬프가 포함된 틱 | `every(d, \|t\| Msg.Clock(t))` |
-| 소유된 `Heap<dyn Stream<Item = Msg>>`에서 수신 | `sub_from_stream(stream)` |
+| 소유된 `Heap<dyn AppStream<Msg>>`에서 수신 | `sub_from_stream(stream)` |
 | 종료 | `quit()` |
 
-모든 비동기 작업은 앱의 전역 `CancellationToken`을 관찰합니다. 사용자가 종료하면
-대기 중인 모든 퓨처가 알림을 받고 깔끔하게 정리됩니다.
+애플리케이션 루프(`core.term.app.run_loop`)는 매 프레임마다 `noop_context()`로
+폴링되는 단일 `AppPlan` 큐에서 명령과 구독을 협력적으로 실행합니다(틱당 플랜별
+최대 64스텝). 모델이 `Command.Quit`을 방출하거나 사용자가 `Ctrl+C`를 누르면
+루프가 종료되고 남은 활성 플랜을 드롭한 뒤 `model.on_quit()`를 호출하고 터미널을
+복원합니다.
 
 ## 예제: 데이터 가져오기 {#example-fetch-data}
 
+`task(fut)`는 단순한 `async { ... }` 블록이 아니라 `AppFuture<Msg>`(`fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>`)를 구현하는 타입을 받습니다(`Future`에서 `AppFuture`로의 일괄 구현(blanket impl)은 없습니다):
+
 ```verum
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.term.app.command.{AppFuture, Command, none, task};
+
+type FetchUsersTask is { done: Bool };
+
+implement AppFuture<Msg> for FetchUsersTask {
+    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+        Poll.Ready(Msg.Loaded(fetch_users_sync()))
+    }
+}
+
 type State is {
     loading: Bool,
     users: List<User>,
@@ -50,7 +67,7 @@ implement Model for State {
     type Msg = Msg;
 
     fn init(&self) -> Command<Msg> {
-        task(async { Msg.Loaded(fetch_users().await) })
+        task(FetchUsersTask { done: false })
     }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
@@ -58,7 +75,7 @@ implement Model for State {
             Load => {
                 self.loading = true;
                 self.error = None;
-                task(async { Msg.Loaded(fetch_users().await) })
+                task(FetchUsersTask { done: false })
             }
             Loaded(Ok(users)) => {
                 self.loading = false;
@@ -101,8 +118,10 @@ implement Model for ClockApp {
 ## 예제: 타이머 + 스트림 결합 {#example-combining-timer-stream}
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn timer_and_stream<Msg>(
-    log_stream: Heap<dyn Stream<Item = Msg>>,
+    log_stream: Heap<dyn AppStream<Msg>>,
     on_tick: fn() -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -112,36 +131,26 @@ fn timer_and_stream<Msg>(
 }
 ```
 
-두 구독은 동시에 실행되며, 루프가 메시지를 라운드 로빈으로 드레인합니다.
+두 구독 모두 매 프레임마다 활성 `AppPlan` 큐 내부에서 협력적으로 스텝 실행됩니다.
 
-## 취소 {#cancellation}
+## 취소 및 종료 {#cancellation}
 
-`Command.Async`, `Command.Tick`, 그리고 모든 `Subscription` 배리언트에서 스폰된
-태스크는 앱의 `CancellationToken`을 관찰합니다. 종료 시 다음 순서로 진행됩니다:
+`run_loop`가 모든 활성 `AppPlan`을 UI 루프에서 직접 소유하므로(분리된 백그라운드 태스크나 MPSC 채널을 스폰하지 않음) 종료 동작은 결정론적입니다:
 
-1. 루프가 빠져나옵니다(`Ok(())` 또는 발생한 오류 반환).
-2. `cancel_src.cancel()`이 토큰을 취소 상태로 전환합니다.
-3. 실행 중인 모든 태스크가 `token.is_cancelled()`를 확인하고 조기 반환합니다.
-4. 각 태스크의 `Sender<Msg>` 복제본이 드롭되면서 채널이 닫힙니다.
-5. `model.on_quit()`가 실행되고 터미널이 복원됩니다.
+1. `Command.Quit`, `Ctrl+C`, 입력 EOF, 또는 터미널 I/O 오류가 루프를 빠져나옵니다.
+2. 대기 중인 `AppPlan`들 — 활성 `AppFuture`, `Tick`, `Subscription` 노드 포함 — 은 폴링이 중단되고 `run_loop`가 반환될 때 드롭됩니다.
+3. `model.on_quit()`가 실행됩니다.
+4. `terminal.restore()`가 원시 모드를 해제하고 화면을 복원합니다.
 
-명시적인 취소 처리를 직접 작성할 일은 거의 없습니다. 모든 연결이 자동으로
-구성되어 있습니다. 예외적인 작업(예: UI 종료 후에도 TCP 연결 유지)이 필요하다면
-Command 시스템 바깥에서 `core.async.spawn`으로 직접 태스크를 스폰하십시오.
+UI 틱을 멈추지 않아야 하는 네트워크 요청 같은 논블로킹 백그라운드 I/O가 필요하다면, `core.async.spawn`으로 별도 태스크를 실행해 유계 채널로 통신하고 `AppFuture` 또는 `AppStream` 어댑터 내부에서 `try_recv()`를 폴링하십시오.
 
 ## 배압(Backpressure) {#backpressure}
 
-메시지 채널은 크기가 제한되어 있지 않습니다. 루프가 `update`를 처리하는 속도보다
-빠르게 메시지를 생성하는 스트림은 메모리 압박이 발생할 때까지 채널 버퍼를 키웁니다.
-이를 방지하는 두 가지 방법이 있습니다:
+각 활성 `AppPlan`은 **프레임당 최대 64회** 스텝 실행되므로, 빠르게 메시지를 생성하는 `AppStream`도 렌더링이나 키보드 입력을 기아 상태에 빠뜨릴 수 없습니다. 그래도 `AppStream` 구현은 유계(bounded) 상태로 유지하십시오:
 
-1. **소스에서 쓰로틀 / 디바운스 적용.**
-   ```verum
-   let throttled = raw.throttle(1, Duration.from_millis(50));
-   ```
-
-   구독이 허용하는 스트림 타입에 대해서는 [배압(Backpressure)](../concepts/event-loop.md#backpressure)을 참고하십시오.
-2. **`update`에서 중복 항목 버리기.** 최신 `Msg`가 이전 메시지를 대체한다면 오래된 상태 전이는 그냥 무시하십시오.
+1. **`AppStream` 어댑터 내부에서 쓰로틀 / 디바운스 적용**(또는 유계 채널에서 읽기)하여 현재 프레임 예산이 소진되면 `poll_msg_next`가 `Poll.Pending`을 반환하도록 하십시오.
+   협력적 폴링 루프에 대한 자세한 내용은 [배압(Backpressure)](../concepts/event-loop.md#backpressure)을 참고하십시오.
+2. **`update`에서 중복 항목 버리기.** 최신 `Msg`가 이전 메시지를 대체한다면 대기 중인 상태를 직접 덮어쓰십시오.
 
 ## 비동기 명령 테스트 {#testing-async-commands}
 

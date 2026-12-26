@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities i core-tests/term/app/accessibility mają status complete, core-tests/term/app/command ma status stable, core-tests/term/raw/escape i core-tests/term/layout/constraint mają częściowe pokrycie, a core-tests/term/style/color ma pokrycie regression-only w interpreterze; pozostałe zestawy zdarzeń, renderowania, widżetów i pętli aplikacji pozostają niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/term"
-canonicalSha256: "e73556ee2a15b01a"
+canonicalSha256: "1210c590fca814c4"
 slug: "/pl/docs/stdlib/term"
 ---
 
@@ -297,9 +297,8 @@ public type Styled is protocol {
 
 Zwróć uwagę, że `Widget.render` zapożycza `&self`, podczas gdy
 `StatefulWidget.render` konsumuje `self` i zapisuje do `&mut Buffer` obok
-`&mut Self.State`. Korzystając z `Frame`, wywołaj `frame.render_widget(&widget, area)`
-dla widżetów bezstanowych albo wywołaj `widget.render(area, &mut frame.buffer, &mut state)`
-dla widżetów stanowych.
+`&mut Self.State`. Wewnątrz `Model.view(&self, frame: &mut Frame)` wywołaj `frame.render_widget(&widget, area)`
+dla widżetów bezstanowych (`Frame.buffer` jest prywatne; widżety stanowe renderuj bezpośrednio do `Buffer` w testach lub własnych potokach albo opakuj je w adapter `Widget`).
 
 ### Wszystkie 19 wbudowanych widżetów {#all-19-built-in-widgets}
 
@@ -387,12 +386,15 @@ implement Model for Counter {
 
     fn handle_event(&self, e: Event) -> Maybe<Msg> {
         match e {
-            Event.Key(k) => match k.code() {
-                KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
-                KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
-                KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
-                _ => Maybe.None,
-            },
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
+                    KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
             _ => Maybe.None,
         }
     }

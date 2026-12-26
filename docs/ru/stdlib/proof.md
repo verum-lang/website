@@ -6,7 +6,7 @@ status: partial
 status_detail: "Модуль core.proof.pcc стабилен в интерпретаторе; core.proof.reflection имеет статус unverified в инвентаре соответствия; contracts_old, tactics и kernel_bridge не проходили аудит. Контейнеры доказательств времени выполнения хранят артефакты и сами по себе не устанавливают логического принятия."
 locale: "ru"
 canonicalId: "stdlib/proof"
-canonicalSha256: "b562f9fb74302b51"
+canonicalSha256: "9fb25fb941f208ec"
 slug: "/ru/docs/stdlib/proof"
 ---
 
@@ -484,8 +484,8 @@ theorem sum_positive(a: Int, b: Int)
 
 `core.proof.kernel_bridge` предоставляет объявления аксиом `@framework`,
 сопоставленные алгоритмическим диспетчерам ядра в `crates/verum_kernel/`
-(инспектируется через `verum audit --kernel-bridge` и
-`verum audit --kernel-intrinsics`).
+(инспектируется через `verum audit --kernel-intrinsics` и
+`verum audit --kernel-discharged-axioms`).
 
 :::warning{title="Граница доверия"}
 Каждое объявление в `core.proof.kernel_bridge` — это аксиома `@framework`, а не

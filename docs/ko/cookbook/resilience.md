@@ -3,7 +3,7 @@ title: "타임아웃, 재시도, 서킷 브레이커, 벌크헤드"
 description: "불안정한 원격 서비스에 맞서 우아하게 실패를 처리하기 위한 패턴 — 타임아웃, 지수 백오프, 서킷 브레이커, 벌크헤드, 유계 키별 속도 제한기."
 locale: "ko"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "d74fe7e7c05cf188"
+canonicalSha256: "3ca54bb2e2a6eb4a"
 slug: "/ko/docs/cookbook/resilience"
 ---
 
@@ -82,7 +82,7 @@ mount core.net.weft.handler.{WeftRequest};
 mount core.time.{Duration, Instant};
 
 context Deadline {
-    fn get() -> Instant;
+    fn get(&self) -> Instant;
 }
 
 type FixedDeadline is {
@@ -90,7 +90,7 @@ type FixedDeadline is {
 };
 
 implement Deadline for FixedDeadline {
-    fn get() -> Instant { self.at }
+    fn get(&self) -> Instant { self.at }
 }
 
 async fn handle(req: WeftRequest) -> Result<Response, ServiceError>

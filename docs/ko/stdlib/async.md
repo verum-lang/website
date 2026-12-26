@@ -6,7 +6,7 @@ status: partial
 status_detail: "적합성 커버리지는 API와 백엔드에 따라 다릅니다. 일부 비동기 프로그램은 네이티브로 컴파일되고 실행되지만, 이것이 모든 실행기, 데드라인, 취소 또는 정리 경로의 동등성을 보장하지는 않습니다. 이 문서에서 설명하는 LocalExecutor 호출 순서는 구동할 태스크가 생기는 즉시 패닉하며, block_on 역시 실패합니다. spawn 호출 후 핸들을 await하는 방식은 동작하므로 LocalExecutor 섹션을 참고하시기 바랍니다."
 locale: "ko"
 canonicalId: "stdlib/async"
-canonicalSha256: "01ff3df53cbeff78"
+canonicalSha256: "0eca2a41e9b0c396"
 slug: "/ko/docs/stdlib/async"
 ---
 
@@ -808,7 +808,7 @@ async fn* stream_events(url: &Text) -> Event using [Http] {
     }
 }
 
-for await event in stream_events("wss://…") using [Http] {
+for await event in stream_events("wss://…") {
     handle(event);
 }
 ```
@@ -1216,7 +1216,7 @@ current_runtime() -> Maybe<&AsyncRuntime>
 `!Send` Future를 위한 단일 스레드 실행기:
 
 ```verum
-let exec = LocalExecutor.new();
+let mut exec = LocalExecutor.new();
 exec.spawn_local(future);
 exec.spawn_local(main_future);
 // `run_until_complete(&mut self) -> Int`는 Future를 인수로 받지 않으며

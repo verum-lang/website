@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc ist unter dem Interpreter stabil; core.proof.reflection ist im Konformitätsinventar unverifiziert; contracts_old, tactics und kernel_bridge sind ungeprüft. Laufzeit-Beweiscontainer bewahren Artefakte auf und begründen selbst keine logische Akzeptanz."
 locale: "de"
 canonicalId: "stdlib/proof"
-canonicalSha256: "b562f9fb74302b51"
+canonicalSha256: "9fb25fb941f208ec"
 slug: "/de/docs/stdlib/proof"
 ---
 
@@ -488,8 +488,8 @@ theorem sum_positive(a: Int, b: Int)
 
 `core.proof.kernel_bridge` stellt `@framework`-Axiomdeklarationen bereit, die
 mit algorithmischen Kernel-Dispatchern in `crates/verum_kernel/` gepaart sind
-(inspiziert über `verum audit --kernel-bridge` und
-`verum audit --kernel-intrinsics`).
+(inspiziert über `verum audit --kernel-intrinsics` und
+`verum audit --kernel-discharged-axioms`).
 
 :::warning{title="Vertrauensgrenze"}
 Jede Deklaration in `core.proof.kernel_bridge` ist ein `@framework`-Axiom und

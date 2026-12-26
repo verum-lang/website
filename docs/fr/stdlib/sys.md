@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les liaisons d'appels système de plateforme, les passerelles temps/processus/mémoire de l'OS et les abstractions V-LLSI disposent d'une couverture partielle en interpréteur et en natif sur Linux, macOS et Windows ; les modules embarqués et no-runtime sont conditionnés à la compilation et testés séparément."
 locale: "fr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4ed2fba89bcf821c"
+canonicalSha256: "ecfcd68b37100f0f"
 slug: "/fr/docs/stdlib/sys"
 ---
 
@@ -81,11 +81,10 @@ en parallèle avec la page de son module et l'audit associé. Une suite
 d'interpréteur réussie n'établit pas la prise en charge native ni celle de
 Windows. En particulier :
 
-* La couche fichier Windows est incomplète. Par exemple, `core.io.file`
-  sélectionne les constantes de position de fichier Windows mais dépend encore
-  d'opérations sur fichiers dépourvues d'implémentation Windows. Windows dispose
-  d'un itérateur de répertoires et de liaisons pour chemins larges. Leur
-  comportement à l'exécution sur Windows reste non vérifié. Voir
+* Les liaisons d'appels système Windows (`core.sys.windows.*`) et les enveloppes de
+  répertoires et de chemins larges `core.io.file` / `core.io.fs` passent
+  l'admission des sources `@cfg(target_os = "windows")`, mais le comportement à
+  l'exécution sur des hôtes Windows reste non vérifié en CI. Voir
   [les E/S de fichiers](./io.md) pour plus de détails.
 * Plusieurs surfaces de `core.sys` ne sont accessibles qu'à travers
   l'interpréteur ; le chemin ahead-of-time pour les programmes qui montent un

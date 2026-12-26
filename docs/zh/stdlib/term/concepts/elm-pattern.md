@@ -4,7 +4,7 @@ title: "Elm 模式"
 description: "Verum 中的 Model / update / view / subscriptions，具备完整的异步集成。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "2ca7c0be08c31d84"
+canonicalSha256: "4cc1b862fcafc1c4"
 slug: "/zh/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "core.term.app 中 Model / Command / Subscription 架构的概念指南；core-tests/term/app/command 为 stable 且 core-tests/term/app/accessibility 为 complete，而完整事件循环与提示框在 INVENTORY.md 中仍处于 unverified 状态。"
@@ -66,7 +66,7 @@ public type Model is protocol {
 
 ### `subscriptions` {#subscriptions}
 
-声明式地描述运行时应为你持续维护的消息源：定时器、流、信号处理器。每个返回的 `Subscription` 都会被提升为一个独立任务，并监听全局的 `CancellationToken`。
+声明式地描述运行时在每一帧应轮询的消息源：定时器（`interval`、`every`、`once`）以及自定义的 `AppStream<Msg>` 适配器（`sub_from_stream`）。事件循环会在其协作式 `AppPlan` 队列中跟踪活跃订阅，并在退出时自动释放它们。
 
 ### `on_quit` {#onquit}
 
@@ -91,7 +91,7 @@ public type Command<Msg> is
 |---|---|
 | `none()` | `none()` |
 | `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
-| `task(fut)` | `task(async { fetch(url).await })` |
+| `task(fut)` | `task(FetchUsersTask.new(url))`（`fut: F where F: AppFuture<Msg>`） |
 | `batch([a, b])` | 并行触发两者 |
 | `sequence([a, b])` | `a` 完成后再启动 `b` |
 | `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | 一次性定时器 |
@@ -125,8 +125,10 @@ public type Subscription<Msg> is
 若需将时钟与文件系统监听器组合，请将该监听器拥有的流传递给订阅。
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn clock_and_watcher<Msg>(
-    watcher: Heap<dyn Stream<Item = Msg>>,
+    watcher: Heap<dyn AppStream<Msg>>,
     on_clock: fn(Instant) -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -138,23 +140,23 @@ fn clock_and_watcher<Msg>(
 
 ## 执行模型 {#execution-model}
 
-在内部，`run(model)` 会执行 `block_on(run_async(model))`。异步版本会创建一个 `CancellationTokenSource` 以及一个无界的 `Msg` 多生产者单消费者（MPSC）通道，在运行时上派生初始命令，然后进入事件循环：
+`run(model)` 与 `run_async(model)` 均驱动同一个协作式 `run_loop(model)`（`core/term/app/app.vr`）。该循环使用 `model.init()` 与 `model.subscriptions()` 初始化一个活跃的 `List<AppPlan<M.Msg>>` 队列，然后重复执行：
 
 ```mermaid
 flowchart LR
-    R["渲染"] --> D["排空<br/>try_recv ×N"]
-    D --> P["事件轮询<br/>16ms 预算"]
+    R["渲染帧"] --> S["步进 AppPlans<br/>≤64 步 / 计划"]
+    S --> U["model.update → 入队 AppPlan"]
+    U --> P["事件轮询<br/>16ms 预算"]
     P --> R
-    P --> U["对 Event→Msg 执行 update"]
-    U --> Disp["分发 Cmd"]
-    Disp --> D
+    P --> E["handle_event → update"]
+    E --> S
 ```
 
-每次 tick 的排空（drain）数量存在上限（默认为 64 条消息），以防止消息洪峰饿死渲染。每帧预算默认为 16 ms（≈ 60 FPS）。
+每个活跃的 `AppPlan` 都会使用 `noop_context()` 在每次 tick 中最多轮询 64 步（防止消息洪峰饿死渲染），终端输入则按 16 ms 的帧预算（≈ 60 FPS）进行轮询。
 
-在退出时——无论是通过 `Command.Quit`、`Ctrl+C` 还是 `view` 引发异常——运行时会执行以下步骤：
+在退出时——无论是通过 `Command.Quit`、`Ctrl+C`、输入 EOF 还是终端 I/O 错误——运行时会执行以下步骤：
 
-1. 取消 `CancellationToken`（所有订阅和异步命令都会被唤醒，并在下一次检查时感知到取消状态）；
+1. 退出循环并释放所有剩余的 `AppPlan` 节点；
 2. 调用 `model.on_quit()`；
 3. 恢复终端状态（离开备用屏幕、关闭原始模式、显示光标）；
 4. 将事件循环的 `IoResult<()>` 返回给调用方。

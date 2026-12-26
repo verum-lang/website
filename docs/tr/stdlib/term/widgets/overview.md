@@ -4,7 +4,7 @@ title: "Bileşen kataloğu"
 description: "Her yerleşik bileşene (widget) tek bakışta genel görünüm ve her biri için en küçük örnek."
 locale: "tr"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "da158b1d9b532c36"
+canonicalSha256: "94b297c2bf2ebb38"
 slug: "/tr/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget içindeki 19 yerleşik widget'ın kataloğu; core-tests/term/widget/ altındaki widget test paketleri şu anda INVENTORY.md'de doğrulanmamış durumdadır."
@@ -62,6 +62,8 @@ Paragraph.new()
 
 ## Listeler ve tablolar {#lists-tables}
 
+Durumlu bileşenler `&mut state` ile birlikte bir `&mut Buffer` (`buf`) içine işlenir (`Frame.buffer` özeldir; `Model.view` içinde durumsuz bileşenler için `frame.render_widget(&widget, area)` veya bir `Widget` bağdaştırıcısı kullanın).
+
 ### `SelectableList` {#selectablelist}
 Kaydırılabilir tekli seçim listesi. `new` ve `highlight_symbol` sahiplenilmiş
 değerler alır (`List<Line>` ve `Text`).
@@ -71,7 +73,7 @@ SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Table` {#table}
@@ -84,7 +86,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
                  LayoutConstraint.Percentage(60)])
     .header(TableRow.new(["Name", "Value"]))
     .highlight_spacing(HighlightSpacing.WhenSelected)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Tree<T>` {#tree}
@@ -94,7 +96,7 @@ Genişletme/daraltma, bağlayıcılar ve yol tabanlı seçim içeren iç içe ö
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Girdi {#input}
@@ -107,7 +109,7 @@ satırlık düzenleyici.
 TextInput.new()
     .block(Block.new().title("Search"))
     .placeholder("type here…")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `TextArea` {#textarea}
@@ -118,7 +120,7 @@ düzenleyici.
 TextArea.new()
     .line_numbers(true)
     .wrap(WrapMode.NoWrap)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Dropdown<T>` {#dropdown}
@@ -128,7 +130,7 @@ TextArea.new()
 Dropdown.new(items, |x| x.name.clone())
     .searchable(true)
     .max_visible(8)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Menu` {#menu}
@@ -170,7 +172,7 @@ Kare tabanlı animasyon (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`,
 ayrıca `Spinner.new` üzerinden `SpinnerFrames.dots_pulse()`).
 
 ```verum
-Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+Spinner.dots().label_text("Loading…").render(area, &mut buf, &mut state);
 ```
 
 ### `Notification` {#notification}
@@ -187,7 +189,7 @@ Notification.success("Saved!").title("IO").width(40).render(area, buf);
 // Yönelim kurucuyu seçer; `Scrollbar.new` yoktur ve
 // `ScrollbarOrientation` iki varyanta sahiptir — Vertical ve Horizontal.
 Scrollbar.vertical()
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Grafikler {#charts}

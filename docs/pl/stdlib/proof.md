@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc jest stabilne w interpreterze; core.proof.reflection jest niezweryfikowane w inwentarzu zgodności; contracts_old, tactics i kernel_bridge nie przeszły audytu. Kontenery dowodowe czasu wykonania przechowują artefakty i same w sobie nie ustanawiają akceptacji logicznej."
 locale: "pl"
 canonicalId: "stdlib/proof"
-canonicalSha256: "b562f9fb74302b51"
+canonicalSha256: "9fb25fb941f208ec"
 slug: "/pl/docs/stdlib/proof"
 ---
 
@@ -487,8 +487,8 @@ theorem sum_positive(a: Int, b: Int)
 
 `core.proof.kernel_bridge` udostępnia deklaracje aksjomatów `@framework`
 sparowane z algorytmicznymi dyspozytorami jądra w `crates/verum_kernel/`
-(inspekcjonowane za pomocą `verum audit --kernel-bridge` oraz
-`verum audit --kernel-intrinsics`).
+(inspekcjonowane za pomocą `verum audit --kernel-intrinsics` oraz
+`verum audit --kernel-discharged-axioms`).
 
 :::warning{title="Granica zaufania"}
 Każda deklaracja w `core.proof.kernel_bridge` jest aksjomatem `@framework`,

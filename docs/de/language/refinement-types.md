@@ -4,7 +4,7 @@ title: Verfeinerungstypen
 description: "Verum-Dokumentation: Verfeinerungstypen."
 locale: "de"
 canonicalId: "language/refinement-types"
-canonicalSha256: "581995b2836653a9"
+canonicalSha256: "c8e24e12044d80aa"
 slug: "/de/docs/language/refinement-types"
 ---
 
@@ -461,10 +461,9 @@ das `replay_smt_cert` des Kernels wieder zu einem prüfbaren
 Siehe **[Architektur → Vertrauenswürdiger Kernel](/de/docs/architecture/trusted-kernel)**
 für die `Refine`-Regel und die zugehörige Vertrauensarchitektur.
 
-## Konfigurationsschalter {#configuration-knobs}
+## Compiler-Konfigurationsschalter (Interna der Rust-Crates) {#configuration-knobs}
 
-`RefinementConfig` (übergeben an `RefinementChecker::new`) stellt vier
-Konfigurationsfelder bereit, die allesamt vom Prüfer berücksichtigt werden:
+In der `verum_types`-Crate des Compilers stellt `RefinementConfig` (übergeben an `RefinementChecker::new`) vier Konfigurationsfelder bereit, die allesamt vom Prüfer berücksichtigt werden:
 
 | Feld             | Standard | Was es steuert                                          |
 |------------------|---------|---------------------------------------------------------|
@@ -473,12 +472,7 @@ Konfigurationsfelder bereit, die allesamt vom Prüfer berücksichtigt werden:
 | `enable_cache`   | `true`  | Memoisierung von Verifikationsbedingungen. Cache-Schlüssel ist `hash(predicate, value)`; identische Verpflichtungen werden abgekürzt. |
 | `max_cache_size` | `10000` | Verdrängt das unterste Zehntel, sobald der Cache diese Anzahl an Einträgen erreicht (LRU-artige Bereinigung). |
 
-Benutzerdefinierte Backends implementieren das Trait `SmtBackend` und können
-`set_timeout_ms` überschreiben, um das Budget pro Abfrage weiterzureichen.
-Backends, die es nicht überschreiben, erben einen No-Op-Standard — die
-Trait-Erweiterung ist bewusst quellkompatibel, sodass externe
-Implementierer ohne Anpassung kompilieren, wenn neue Schalter
-hinzugefügt werden.
+Benutzerdefinierte Solver-Adapter im Compiler implementieren das Rust-Trait `SmtBackend` in `verum_smt` und können `set_timeout_ms` überschreiben, um das Budget pro Abfrage weiterzureichen (andernfalls erben sie einen quellkompatiblen No-Op-Standard).
 
 ## Querverweise {#cross-references}
 

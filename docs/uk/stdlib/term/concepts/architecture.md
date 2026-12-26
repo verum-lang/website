@@ -4,7 +4,7 @@ title: "Архітектура"
 description: "Семирівнева архітектура TUI-фреймворку Verum і чому вона організована саме так."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/uk/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Архітектурний концептуальний посібник для core.term; відповідність за окремими модулями відстежується на довідкових сторінках core.term."
@@ -164,7 +164,7 @@ escape-послідовності й надають читання сирих б
 `render(&self, area: Rect, buf: &mut Buffer)`), або `StatefulWidget` (із
 пов'язаним `type State` та
 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`).
-Бібліотека постачається з двадцятьма віджетами; повний перелік див. у
+Бібліотека містить 19 вбудованих віджетів; повний перелік див. у
 [покажчику віджетів](../widgets/overview.md).
 
 ## Рівень 6 — Каркас застосунку {#layer-6-app-framework}

@@ -3,7 +3,7 @@ title: "使用間隔計時器與 cron 排程工作"
 description: "週期性計時器（TimerInterval、Interval、AsyncInterval）、cron 排程、抖動（jitter）與期限堆積（deadline heap）。"
 locale: "zh-tw"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "5f8517aacdabf1b1"
+canonicalSha256: "58754de4db4095da"
 slug: "/zh-tw/docs/cookbook/scheduler"
 ---
 
@@ -183,7 +183,7 @@ mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
 async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse((deadline, task_id))) = queue.pop() {
+    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
         sleep_until(deadline).await;
         fire_timeout(task_id).await;
     }

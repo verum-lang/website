@@ -4,7 +4,7 @@ title: Catálogo de widgets
 description: Visão geral de cada widget integrado, com um exemplo mínimo para cada um.
 locale: "pt-br"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "da158b1d9b532c36"
+canonicalSha256: "94b297c2bf2ebb38"
 slug: "/pt-br/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Catálogo dos 19 widgets integrados em core.term.widget; as suítes de teste de widgets em core-tests/term/widget/ estão atualmente não verificadas em INVENTORY.md."
@@ -61,6 +61,8 @@ Paragraph.new()
 
 ## Listas e tabelas {#lists-tables}
 
+Widgets com estado renderizam em um `&mut Buffer` (`buf`) junto com `&mut state` (`Frame.buffer` é privado; dentro de `Model.view`, use `frame.render_widget(&widget, area)` para widgets sem estado ou um adaptador `Widget`).
+
 ### `SelectableList` {#selectablelist}
 Lista rolável de seleção única. `new` e `highlight_symbol` recebem valores com posse
 (`List<Line>` e `Text`).
@@ -70,7 +72,7 @@ SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Table` {#table}
@@ -83,7 +85,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
                  LayoutConstraint.Percentage(60)])
     .header(TableRow.new(["Name", "Value"]))
     .highlight_spacing(HighlightSpacing.WhenSelected)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Tree<T>` {#tree}
@@ -93,7 +95,7 @@ Itens aninhados com expandir/recolher, conectores e seleção baseada em caminho
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Entrada {#input}
@@ -106,7 +108,7 @@ atalhos Emacs.
 TextInput.new()
     .block(Block.new().title("Search"))
     .placeholder("type here…")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `TextArea` {#textarea}
@@ -116,7 +118,7 @@ Editor multilinha com armazenamento em array de linhas, números de linha e expa
 TextArea.new()
     .line_numbers(true)
     .wrap(WrapMode.NoWrap)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Dropdown<T>` {#dropdown}
@@ -126,7 +128,7 @@ Widget de seleção com busca incremental opcional.
 Dropdown.new(items, |x| x.name.clone())
     .searchable(true)
     .max_visible(8)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Menu` {#menu}
@@ -167,7 +169,7 @@ Animação baseada em quadros (`dots`, `line`, `moon`, `earth`, `arrows`, `block
 `SpinnerFrames.dots_pulse()` via `Spinner.new`).
 
 ```verum
-Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+Spinner.dots().label_text("Loading…").render(area, &mut buf, &mut state);
 ```
 
 ### `Notification` {#notification}
@@ -184,7 +186,7 @@ Indicador fino de rolagem (vertical ou horizontal).
 // A orientação escolhe o construtor; não há `Scrollbar.new`, e
 // `ScrollbarOrientation` tem duas variantes — Vertical e Horizontal.
 Scrollbar.vertical()
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Gráficos {#charts}

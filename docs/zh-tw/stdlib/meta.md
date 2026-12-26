@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試涵蓋了 core.meta 的純資料介面（attribute、quote、span、token 與 contexts 為 partial；mod、reflection、tactic、oracle、diakrisis_attrs 與 framework_hygiene 為 regression-only）。編譯器提供的上下文分派器會在編譯器的編譯期元求值器內部執行，而非透過獨立的執行階段程式庫。"
 locale: "zh-tw"
 canonicalId: "stdlib/meta"
-canonicalSha256: "7db1f2c2d94b7d92"
+canonicalSha256: "87af4e31cd9b388e"
 slug: "/zh-tw/docs/stdlib/meta"
 ---
 
@@ -79,9 +79,10 @@ mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
 
 ```verum
 mount core.meta.{TokenStream, TypeKind};
+mount core.meta.token.Token;
 mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
 
-@derive_macro
+@derive_macro("Debug")
 meta fn derive_debug<T>() -> TokenStream using MetaDerive {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
@@ -92,18 +93,20 @@ meta fn derive_debug<T>() -> TokenStream using MetaDerive {
         return TokenStream.empty();
     }
 
-    let name = TypeInfo.simple_name_of<T>();
+    let type_name_text = TypeInfo.simple_name_of<T>();
+    let type_ident = Token.ident(type_name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     quote {
-        implement Debug for $name {
+        implement Debug for $type_ident {
             fn fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError> {
-                f.write_str(${name})?;
+                f.write_str(${type_name_text})?;
                 f.write_str(" { ")?;
                 $[for field in fields {
+                    let fname = Token.ident(field.name.clone());
                     f.write_str(${field.name})?;
                     f.write_str(": ")?;
-                    f.write_str(f"{self.${field.name}:?}")?;
+                    f.write_str(f"{self.$fname:?}")?;
                     f.write_str(", ")?;
                 }]
                 f.write_str("}")
@@ -276,14 +279,14 @@ meta fn make_pair_tokens(lhs: Int, rhs: Int) -> TokenStream {
 
 ### `quote { ... }` 插值語法 {#quote-interpolation-syntax}
 
-`quote { ... }` 語言形式會編譯為 `__quote_impl(parts: List<QuotePart>, span: MetaSpan) -> TokenStream`，並使用 `QuotePart.{Literal, Interpolate, Repeat}`。
+剖析器會將 `quote { ... }` 直接剖析為 `ExprKind::Quote`，並由元求值器在編譯時期求值過程中將拼接項目展開為 `TokenStream`。請注意，拼接 `Text` 值時會輸出字串字面值語彙記號；當要拼接到型別或欄位名稱位置時，請使用 `Token.ident(...)` 包裝識別碼名稱。
 
 | 語法 | 意義 | 範例 |
 |---|---|---|
 | `$ident` | 插入目前作用域中的變數 | `let $name = 0;` |
 | `${expr}` | 求值元運算式並拼接其語彙記號 | `fn ${fn_name}() -> Int { ${value} }` |
-| `$[for x in iter { ... }]` | 依迭代器重複引用語彙記號 | `$[for f in fields { self.${f.name}, }]` |
-| `$$` | 輸出字面 `$` 記號 | `let label = "$$100";` |
+| `$[for x in iter { ... }]` | 依迭代器重複引用語彙記號 | `$[for f in fields { let n = Token.ident(f.name); self.$n, }]` |
+| `$$` / `$$$` | 針對外層引用層級（`N-2`、`N-3`）的多階段拼接 | `quote { quote { $$outer_expr } }` |
 
 ### `ToTokens` 協定 {#totokens-protocol}
 

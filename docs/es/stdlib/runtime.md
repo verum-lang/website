@@ -8,7 +8,7 @@ status_defects:
   - area: "hilos nativos en el intérprete"
     summary: "La creación, unión (join) y desvinculación (detach) con pthread se rechazan explícitamente. El intérprete no proporciona ejecución concurrente aislada de callbacks de hilos nativos."
   - area: "grupo de hilos"
-    summary: "El envío y la unión de trabajo se ejecutan bajo el intérprete. La recuperación de un valor a través de un identificador de tarea no está implementada; utilice un canal para transportar el resultado en su lugar."
+    summary: "El envío de trabajo y la unión de resultados enteros mediante PoolTaskHandle.join se ejecutan bajo el intérprete; los valores de retorno con tipos genéricos siguen pasando sus resultados a través de un canal."
   - area: "puente de contextos"
     summary: "Las ranuras de contexto leen y escriben correctamente desde una sola tarea. Dos tareas escribiendo en la misma ranura en paralelo no es coherente; confine un contexto a la tarea que lo proporcionó."
   - area: "asignación en pila"
@@ -19,7 +19,7 @@ status_defects:
     summary: "Medir el tiempo transcurrido durante una suspensión (sleep) no es fiable bajo el intérprete. Lea el reloj directamente en ambos extremos en su lugar."
 locale: "es"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "ea4f787d96622cda"
+canonicalSha256: "208e8094b482b715"
 slug: "/es/docs/stdlib/runtime"
 ---
 

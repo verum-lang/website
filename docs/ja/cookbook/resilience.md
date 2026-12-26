@@ -3,7 +3,7 @@ title: "タイムアウト、リトライ、サーキットブレーカー、バ
 description: "不安定なリモートサービスに対して優雅に失敗処理を行うためのパターン — タイムアウト、指数バックオフ、サーキットブレーカー、バルクヘッド、および有界なキー単位レートリミッター。"
 locale: "ja"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "d74fe7e7c05cf188"
+canonicalSha256: "3ca54bb2e2a6eb4a"
 slug: "/ja/docs/cookbook/resilience"
 ---
 
@@ -82,7 +82,7 @@ mount core.net.weft.handler.{WeftRequest};
 mount core.time.{Duration, Instant};
 
 context Deadline {
-    fn get() -> Instant;
+    fn get(&self) -> Instant;
 }
 
 type FixedDeadline is {
@@ -90,7 +90,7 @@ type FixedDeadline is {
 };
 
 implement Deadline for FixedDeadline {
-    fn get() -> Instant { self.at }
+    fn get(&self) -> Instant { self.at }
 }
 
 async fn handle(req: WeftRequest) -> Result<Response, ServiceError>

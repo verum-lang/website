@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (바이트 프리미티브). 순수 Verum Ed25519, NIST P-256, X25519, ECVRF 및 BLS12-381 구현을 제공합니다. core-tests/security/ecc/*의 적합성 스위트는 인벤토리에서 아직 미검증(unverified) 상태이며, X25519는 인터프리터에서 RFC 7748 벡터를 재현하고 BLS12-381은 Tier 1 AOT에서 네이티브로 실행됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "1dfd361837922c22"
+canonicalSha256: "f940b641dd7f3f9f"
 slug: "/ko/docs/stdlib/security/ecc"
 ---
 
@@ -524,7 +524,7 @@ shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
 - [`core.security.kdf.hkdf`](/ko/docs/stdlib/security/kdf) — 공유 비밀을
   항상 HKDF를 통해 후처리하십시오.
 - [`core.subtle`](/ko/docs/stdlib/subtle) — 스칼라 메모리를 지우기 위한
-  `zeroise`, 공개 키 비교 시 사용할 `constant_time_eq`.
+  `core.subtle.zeroize.secure_zero`, 공개 키 비교 시 사용할 `core.subtle.constant_time.constant_time_eq`.
 - [`core.net.tls`](/ko/docs/stdlib/net/tls/) — TLS 1.3 핸드셰이크
   `key_share`에서 X25519를 사용합니다.
 

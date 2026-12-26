@@ -4,7 +4,7 @@ title: 组件目录
 description: "一览所有内置终端组件，并附带每个组件的最小示例。"
 locale: "zh"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "da158b1d9b532c36"
+canonicalSha256: "94b297c2bf2ebb38"
 slug: "/zh/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget 中 19 个内置组件的目录概览；core-tests/term/widget/ 下的组件测试套件在 INVENTORY.md 中当前处于未验证状态。"
@@ -52,6 +52,8 @@ Paragraph.new()
 
 ## 列表与表格 {#lists-tables}
 
+有状态控件会连同 `&mut state` 一起渲染到 `&mut Buffer`（`buf`）中（`Frame.buffer` 为私有字段；在 `Model.view` 内部，无状态控件请使用 `frame.render_widget(&widget, area)`，或者使用 `Widget` 适配器）。
+
 ### `SelectableList` {#selectablelist}
 可滚动的单选列表。`new` 和 `highlight_symbol` 接收拥有所有权的值（`List<Line>` 和 `Text`）。
 
@@ -60,7 +62,7 @@ SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Table` {#table}
@@ -71,7 +73,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
                  LayoutConstraint.Percentage(60)])
     .header(TableRow.new(["Name", "Value"]))
     .highlight_spacing(HighlightSpacing.WhenSelected)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Tree<T>` {#tree}
@@ -81,7 +83,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## 输入 {#input}
@@ -93,7 +95,7 @@ Tree.new(items)
 TextInput.new()
     .block(Block.new().title("Search"))
     .placeholder("type here…")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `TextArea` {#textarea}
@@ -103,7 +105,7 @@ TextInput.new()
 TextArea.new()
     .line_numbers(true)
     .wrap(WrapMode.NoWrap)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Dropdown<T>` {#dropdown}
@@ -113,7 +115,7 @@ TextArea.new()
 Dropdown.new(items, |x| x.name.clone())
     .searchable(true)
     .max_visible(8)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Menu` {#menu}
@@ -152,7 +154,7 @@ TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
 基于帧序列的加载动画（`dots`、`line`、`moon`、`earth`、`arrows`、`blocks`，另可通过 `Spinner.new` 使用 `SpinnerFrames.dots_pulse()`）。
 
 ```verum
-Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+Spinner.dots().label_text("Loading…").render(area, &mut buf, &mut state);
 ```
 
 ### `Notification` {#notification}
@@ -169,7 +171,7 @@ Notification.success("Saved!").title("IO").width(40).render(area, buf);
 // Orientation picks the constructor; there is no `Scrollbar.new`, and
 // `ScrollbarOrientation` has two variants — Vertical and Horizontal.
 Scrollbar.vertical()
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## 图表 {#charts}

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Wiązania wywołań systemowych platformy, pomosty czasu/procesów/pamięci systemu operacyjnego oraz abstrakcje V-LLSI mają częściowe pokrycie w interpreterze i kodzie natywnym w systemach Linux, macOS oraz Windows; moduły wbudowane (embedded) i bez środowiska uruchomieniowego (no-runtime) są bramkowane przy kompilacji i testowane osobno."
 locale: "pl"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4ed2fba89bcf821c"
+canonicalSha256: "ecfcd68b37100f0f"
 slug: "/pl/docs/stdlib/sys"
 ---
 
@@ -63,7 +63,7 @@ Moduł parasolowy `core.sys` wraz ze wszystkimi modułami platformowymi dla syst
 
 Poniższa tabela podsumowuje zarejestrowane audyty modułów; nie stanowi świeżej ponownej walidacji międzyplatformowej. Każdy wiersz należy czytać łącznie ze stroną danego modułu oraz powiązanym audytem. Przejście zestawu testów w interpreterze nie dowodzi obsługi natywnej ani obsługi systemu Windows. W szczególności:
 
-* Warstwa plikowa dla systemu Windows jest niekompletna. Przykładowo, `core.io.file` wybiera stałe pozycji w pliku dla Windows, ale nadal zależy od operacji plikowych pozbawionych implementacji dla Windows. Windows ma iterator katalogów oraz powiązania dla ścieżek szerokoznakowych. Ich zachowanie w czasie wykonania na Windows pozostaje niezweryfikowane. Zobacz [we/wy plików](./io.md), aby uzyskać szczegóły.
+* Powiązania wywołań systemowych dla systemu Windows (`core.sys.windows.*`) oraz opakowania katalogów i ścieżek szerokoznakowych z `core.io.file` / `core.io.fs` przechodzą weryfikację źródłową `@cfg(target_os = "windows")`, ale zachowanie w czasie wykonania na hostach Windows pozostaje niezweryfikowane w CI. Zobacz [we/wy plików](./io.md), aby uzyskać szczegóły.
 * Kilka interfejsów `core.sys` jest osiągalnych wyłącznie przez interpreter; ścieżka kompilacji wyprzedzającej (AOT) dla programów montujących podmoduł biblioteki standardowej jest osobnym zagadnieniem, na które ta strona nie odpowiada.
 
 :::

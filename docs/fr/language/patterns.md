@@ -4,7 +4,7 @@ title: "Motifs"
 description: "Documentation Verum : Motifs."
 locale: "fr"
 canonicalId: "language/patterns"
-canonicalSha256: "3179396253e29700"
+canonicalSha256: "78903bbcd81869e8"
 slug: "/fr/docs/language/patterns"
 ---
 
@@ -445,7 +445,7 @@ vérificateur.
 | `use_refinement`   | `true`  | Achemine les types raffinés (`Int{x: x > 0}`, etc.) via l’analyse sensible aux raffinements qui élimine les cas impossibles. |
 | `use_smt_guards`   | `false` | Interrupteur principal du chemin de vérification des gardes adossé à SMT. Ce chemin exige également que `guard_verifier` soit `Some` (les appelants injectent depuis `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
 | `solver_timeout_ms` | `100`   | Transmis à `SmtGuardConfig.timeout_ms` lors de la vérification formelle des gardes. |
-| `guard_verifier`   | `None`  | `&dyn GuardVerifier` injecté en option. Le trait vit dans `verum_types` ; les implémentations d’adaptateurs concrètes vivent dans `verum_smt`. |
+| `guard_verifier`   | `None`  | `&dyn GuardVerifier` injecté en option (trait Rust interne au compilateur dans `verum_types` ; les implémentations d’adaptateurs concrètes vivent dans `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
 

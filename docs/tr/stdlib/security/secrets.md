@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Katman 5.5 (integration-client); paylaşılan AwsCredentials core.security.aws_credentials (Katman 5) içinde yer alır. core-tests/security/secrets/core_protocol envanterde doğrulanmamış durumdadır ve Vault/AWS/GCP istemcileri canlı veya yerel bir uç noktaya asenkron ağ erişimi gerektirir."
 locale: "tr"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "d502a8f5a696bcd1"
+canonicalSha256: "0e7289376060e3f5"
 slug: "/tr/docs/stdlib/security/secrets"
 ---
 
@@ -80,13 +80,13 @@ değişikliği değil, bir yapılandırma ayrıntısı hâline gelir.
 
 ```verum
 public type SecretError is
-    | NotFound { name: Text }
+    | NotFound { public(in super) name: Text }
     | PermissionDenied(Text)                   // 403 / IAM reddedildi
     | Unavailable(Text)                         // 5xx / ağ
     | AuthenticationFailed(Text)                // yerel kimlik doğrulama eksik/süresi dolmuş
     | Malformed(Text)                           // hatalı yük biçimi
-    | RateLimited { retry_after: Duration }     // arka uç beklememizi söyledi
-    | VersionNotFound { name: Text, version: SecretVersion }
+    | RateLimited { public(in super) retry_after: Duration }     // arka uç beklememizi söyledi
+    | VersionNotFound { public(in super) name: Text, public(in super) version: SecretVersion }
     | CryptoError(Text)                         // KMS açma / şifre çözme başarısız
     | Backend(Text);                            // arka uca özgü genel hata
 ```
@@ -280,15 +280,18 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
+// Alanlar özeldir; `Debug` `"AwsCredentials([redacted])"` olarak işler.
+// `AwsCredentials` şu anda `Drop` sıfırlamasını uygulamamaktadır.
 public type AwsCredentials is {
     access_key_id: Text,
-    secret_access_key: Text,   // hassas — drop sırasında sıfırlayın
+    secret_access_key: Text,
     session_token: Maybe<Text>,
 };
 
 implement AwsCredentials {
     public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
     public fn with_session_token(mut self, t: Text) -> AwsCredentials;
+    public fn access_key_id(&self) -> &Text;
 }
 
 public type AwsCredentialProvider is
@@ -484,16 +487,18 @@ implement CachedSecret {
 }
 ```
 
-### Bırakıldığında sıfırla {#zeroise-on-drop}
+### Bırakıldığında türetilmiş arabellekleri sıfırla {#zeroise-on-drop}
 
-`Secret.data` ve türevlerindeki sırlar artık gerekmediğinde bellekten
-silinmelidir:
+`Secret` yük alanlarını özel tutar (`secret.data()`, `secret.as_text()` ve `secret.reference()` aracılığıyla salt okunur olarak dışa açılır). Kodunuz gizli materyali değiştirilebilir bir bayt arabelleğine veya anahtar yapısına kopyaladığında, işiniz bittiğinde dilimi `core.subtle.zeroize.secure_zero(&mut [Byte])` ile temizleyin:
 
 ```verum
-implement Drop for Secret {
+mount core.subtle.zeroize.secure_zero;
+
+type DerivedKey is { bytes: [Byte; 32] };
+
+implement Drop for DerivedKey {
     fn drop(&mut self) {
-        // core.subtle.zeroize kullanarak gizli baytları sil
-        core.subtle.zeroize.secure_zero(&mut self.data);
+        secure_zero(&mut self.bytes[..]);
     }
 }
 ```
@@ -501,8 +506,8 @@ implement Drop for Secret {
 ### Sırları asla günlüğe kaydetme {#never-log-secrets}
 
 `Secret` türü `Debug` gerçekleştirmez. Günlüğe yazılabilir bir tanımlayıcıya
-ihtiyacınız varsa **referansı** (`secret.reference.name`) günlüğe kaydedin — bu
-güvenli meta veridir.
+ihtiyacınız varsa `secret.data()` veya `secret.as_text()` yerine **referans**
+üst verisini (`secret.reference()`) günlüğe kaydedin.
 
 ### Sırları döndür, erişimi döndür {#rotate-secrets-rotate-access}
 

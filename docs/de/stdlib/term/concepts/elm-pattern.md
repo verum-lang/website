@@ -4,7 +4,7 @@ title: Das Elm-Muster
 description: "Model / update / view / subscriptions in Verum, mit vollständiger Async-Integration."
 locale: "de"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "2ca7c0be08c31d84"
+canonicalSha256: "4cc1b862fcafc1c4"
 slug: "/de/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Konzeptleitfaden zur Architektur (Model / Command / Subscription) von core.term.app; core-tests/term/app/command ist stable und core-tests/term/app/accessibility ist complete, während die vollständige Event-Loop und Prompts in INVENTORY.md weiterhin unverified sind."
@@ -82,10 +82,11 @@ um irrelevante Ereignisse herauszufiltern — etwa indem Sie `None` für
 
 ### `subscriptions` {#subscriptions}
 
-Beschreibt deklarativ Nachrichtenquellen, welche die Laufzeitumgebung für Sie
-aktiv halten soll: Timer, Streams, Signal-Handler. Jede zurückgegebene
-`Subscription` wird in einen abgekoppelten (detached) Task ausgelagert, der
-das globale `CancellationToken` überwacht.
+Beschreibt deklarativ Nachrichtenquellen, welche die Laufzeitumgebung bei jedem
+Frame abfragen soll: Timer (`interval`, `every`, `once`) und benutzerdefinierte
+`AppStream<Msg>`-Adapter (`sub_from_stream`). Die Schleife verfolgt aktive
+Subscriptions in ihrer kooperativen `AppPlan`-Warteschlange und verwirft sie
+beim Beenden automatisch.
 
 ### `on_quit` {#onquit}
 
@@ -112,7 +113,7 @@ public type Command<Msg> is
 |---|---|
 | `none()` | `none()` |
 | `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
-| `task(fut)` | `task(async { fetch(url).await })` |
+| `task(fut)` | `task(FetchUsersTask.new(url))` (`fut: F where F: AppFuture<Msg>`) |
 | `batch([a, b])` | startet beide parallel |
 | `sequence([a, b])` | `a` wird abgeschlossen, bevor `b` startet |
 | `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | einmalig |
@@ -150,8 +151,10 @@ und einen Dateisystem-Watcher zu kombinieren, übergeben Sie den besessenen
 (owned) Stream des Watchers an die Subscription.
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn clock_and_watcher<Msg>(
-    watcher: Heap<dyn Stream<Item = Msg>>,
+    watcher: Heap<dyn AppStream<Msg>>,
     on_clock: fn(Instant) -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -163,30 +166,30 @@ fn clock_and_watcher<Msg>(
 
 ## Ausführungsmodell {#execution-model}
 
-Intern führt `run(model)` den Aufruf `block_on(run_async(model))` aus. Die
-asynchrone Variante erzeugt eine `CancellationTokenSource` sowie einen
-unbegrenzten MPSC-Kanal für `Msg`, startet das initiale Command auf der
-Laufzeitumgebung und tritt in die Event-Loop ein:
+Sowohl `run(model)` als auch `run_async(model)` treiben dieselbe kooperative
+`run_loop(model)` (`core/term/app/app.vr`). Die Schleife initialisiert eine
+aktive `List<AppPlan<M.Msg>>`-Warteschlange mit `model.init()` und
+`model.subscriptions()` und wiederholt dann:
 
 ```mermaid
 flowchart LR
-    R[Render] --> D["Drain<br/>try_recv ×N"]
-    D --> P["Event-Poll<br/>16 ms Budget"]
+    R["Frame rendern"] --> S["AppPlans schrittweise ausführen<br/>≤64 Schritte / Plan"]
+    S --> U["model.update → AppPlan einreihen"]
+    U --> P["Event-Poll<br/>16 ms Budget"]
     P --> R
-    P --> U["update bei Event→Msg"]
-    U --> Disp["Cmd dispatchen"]
-    Disp --> D
+    P --> E["handle_event → update"]
+    E --> S
 ```
 
-Das Leeren (Drain) ist pro Tick begrenzt (standardmäßig 64 Nachrichten), um zu
-verhindern, dass eine Nachrichtenflut das Rendering aushungert. Das Frame-Budget
-beträgt standardmäßig 16 ms (≈ 60 FPS).
+Jeder aktive `AppPlan` wird mit `noop_context()` bis zu 64 Schritte pro Tick
+abgefragt (um zu verhindern, dass eine Nachrichtenflut das Rendering
+aushungert), und die Terminaleingabe wird mit einem Frame-Budget von 16 ms
+(≈ 60 FPS) abgefragt.
 
-Beim Beenden — durch `Command.Quit`, `Ctrl+C` oder ein `view`, das einen Fehler
-ausgelöst hat — führt die Laufzeitumgebung folgende Schritte aus:
+Beim Beenden — durch `Command.Quit`, `Ctrl+C`, Eingabe-EOF oder einen
+Terminal-I/O-Fehler — führt die Laufzeitumgebung folgende Schritte aus:
 
-1. bricht das `CancellationToken` ab (alle Subscriptions und asynchronen
-   Commands wachen auf und erkennen den Abbruch bei ihrer nächsten Prüfung);
+1. verlässt die Schleife und verwirft alle verbleibenden `AppPlan`-Knoten;
 2. ruft `model.on_quit()` auf;
 3. stellt den Terminalzustand wieder her (Alt-Screen verlassen, Raw-Modus aus,
    Cursor anzeigen);

@@ -4,7 +4,7 @@ title: Asynchrone Commands & Subscriptions
 description: "Seiteneffekte auf Verum-Art — reifiziert, abbrechbar, asynchron."
 locale: "de"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "02bfb8d41f5a4fd1"
+canonicalSha256: "23992e840bdb5442"
 slug: "/de/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Leitfaden zu Command und Subscription in core.term.app; core-tests/term/app/command ist stable, während Subscriptions und die vollständige Event-Loop-Ausführung in INVENTORY.md weiterhin unverified sind."
@@ -22,22 +22,39 @@ selbst finden Sie unter [das Elm-Muster](../concepts/elm-pattern.md).
 | Sie möchten… | Verwenden Sie |
 |---|---|
 | Einen synchronen Thunk ausführen und den Rückgabewert in eine `Msg` umwandeln | `perform(thunk)` |
-| Ein asynchrones Future starten und sein Ergebnis als `Msg` liefern | `task(future)` |
+| Eine `AppFuture<Msg>`-Aufgabe starten und ihr Ergebnis als `Msg` liefern | `task(app_future)` |
 | Mehrere Commands parallel ausführen | `batch([c1, c2, c3])` |
 | Mehrere Commands sequenziell ausführen | `sequence([c1, c2, c3])` |
 | Einmaliger Timer → Msg nach `d` | `tick(d, \|\| Msg.Timeout)` |
 | Periodischer Tick | `interval(d, \|\| Msg.Tick)` |
 | Tick mit Zeitstempel | `every(d, \|t\| Msg.Clock(t))` |
-| Aus einem besessenen `Heap<dyn Stream<Item = Msg>>` empfangen | `sub_from_stream(stream)` |
+| Aus einem besessenen `Heap<dyn AppStream<Msg>>` empfangen | `sub_from_stream(stream)` |
 | Beenden | `quit()` |
 
-Alle asynchrone Arbeit beachtet das globale `CancellationToken` der App —
-wenn der Benutzer beendet, wird jedes verfügbare Future benachrichtigt und
-beendet sich sauber.
+Die Anwendungsschleife (`core.term.app.run_loop`) führt Commands und
+Subscriptions kooperativ in einer einzigen `AppPlan`-Warteschlange aus, die bei
+jedem Frame mit `noop_context()` abgefragt wird (bis zu 64 Schritte pro Plan und
+Tick). Wenn das Modell `Command.Quit` ausgibt oder der Benutzer `Ctrl+C` drückt,
+wird die Schleife beendet, verwirft verbleibende aktive Pläne, ruft
+`model.on_quit()` auf und stellt das Terminal wieder her.
 
 ## Beispiel: Daten abrufen {#example-fetch-data}
 
+`task(fut)` akzeptiert jeden Typ, der `AppFuture<Msg>` (`fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>`) implementiert, jedoch keinen bloßen `async { ... }`-Block (es gibt keine Blanket-Implementierung von `Future` zu `AppFuture`):
+
 ```verum
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.term.app.command.{AppFuture, Command, none, task};
+
+type FetchUsersTask is { done: Bool };
+
+implement AppFuture<Msg> for FetchUsersTask {
+    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+        Poll.Ready(Msg.Loaded(fetch_users_sync()))
+    }
+}
+
 type State is {
     loading: Bool,
     users: List<User>,
@@ -52,7 +69,7 @@ implement Model for State {
     type Msg = Msg;
 
     fn init(&self) -> Command<Msg> {
-        task(async { Msg.Loaded(fetch_users().await) })
+        task(FetchUsersTask { done: false })
     }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
@@ -60,7 +77,7 @@ implement Model for State {
             Load => {
                 self.loading = true;
                 self.error = None;
-                task(async { Msg.Loaded(fetch_users().await) })
+                task(FetchUsersTask { done: false })
             }
             Loaded(Ok(users)) => {
                 self.loading = false;
@@ -104,8 +121,10 @@ implement Model for ClockApp {
 ## Beispiel: Timer + Stream kombinieren {#example-combining-timer-stream}
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn timer_and_stream<Msg>(
-    log_stream: Heap<dyn Stream<Item = Msg>>,
+    log_stream: Heap<dyn AppStream<Msg>>,
     on_tick: fn() -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -115,40 +134,43 @@ fn timer_and_stream<Msg>(
 }
 ```
 
-Beide laufen nebenläufig; die Schleife leert Nachrichten im Round-Robin-Verfahren.
+Beide werden bei jedem Frame kooperativ in der aktiven `AppPlan`-Warteschlange
+schrittweise ausgeführt.
 
-## Abbruch (Cancellation) {#cancellation}
+## Abbruch und Herunterfahren {#cancellation}
 
-Alle Tasks, die von `Command.Async`, `Command.Tick` und jeder
-`Subscription`-Variante gestartet werden, beachten das `CancellationToken` der
-App. Beim Beenden:
+Da `run_loop` jeden aktiven `AppPlan` direkt auf der UI-Schleife besitzt (ohne
+abgekoppelte Hintergrund-Tasks oder einen MPSC-Kanal zu starten), ist das
+Herunterfahren deterministisch:
 
-1. Die Schleife bricht aus (gibt `Ok(())` oder einen etwaigen Fehler zurück).
-2. `cancel_src.cancel()` schaltet das Token um.
-3. Jeder laufende Task prüft `token.is_cancelled()` und kehrt vorzeitig zurück.
-4. Ihre `Sender<Msg>`-Klone werden gedroppt und schließen den Kanal.
-5. `model.on_quit()` läuft; das Terminal wird wiederhergestellt.
+1. `Command.Quit`, `Ctrl+C`, Eingabe-EOF oder ein Terminal-I/O-Fehler beendet
+   die Schleife.
+2. Ausstehende `AppPlan`s — einschließlich aktiver `AppFuture`-, `Tick`- und
+   `Subscription`-Knoten — werden nicht mehr abgefragt und verworfen, sobald
+   `run_loop` zurückkehrt.
+3. `model.on_quit()` wird ausgeführt.
+4. `terminal.restore()` verlässt den Raw-Modus und stellt den Bildschirm wieder
+   her.
 
-Sie müssen nur selten explizite Abbruchlogik schreiben; alles ist bereits
-verdrahtet. Wenn Sie etwas Außergewöhnliches tun (z. B. eine TCP-Verbindung
-nach dem Beenden der UI offen halten), starten Sie Ihren eigenen Task mit
-`core.async.spawn` außerhalb des Command-Systems.
+Wenn Sie nicht-blockierende Hintergrund-I/O benötigen (etwa Netzwerkanfragen,
+die den UI-Tick nicht blockieren dürfen), starten Sie mit `core.async.spawn`
+Ihren eigenen Task, der über einen begrenzten Kanal kommuniziert, und fragen
+Sie `try_recv()` innerhalb eines `AppFuture`- oder `AppStream`-Adapters ab.
 
 ## Backpressure {#backpressure}
 
-Der Nachrichtenkanal ist unbegrenzt. Ein Stream, der schneller produziert, als
-die Schleife `update` verarbeiten kann, lässt den Kanalpuffer bis zum
-Speicherdruck anwachsen. Zwei Gegenmaßnahmen:
+Jeder aktive `AppPlan` wird pro Frame höchstens **64-mal schrittweise
+ausgeführt**, sodass ein schnell produzierender `AppStream` weder das Rendering
+noch die Tastatureingabe aushungern kann. Halten Sie Ihre
+`AppStream`-Implementierungen dennoch begrenzt:
 
-1. **An der Quelle drosseln / entprellen (Throttle / Debounce).**
-   ```verum
-   let throttled = raw.throttle(1, Duration.from_millis(50));
-   ```
-
-   Für den von der Subscription akzeptierten Stream-Typ siehe
+1. **Innerhalb des `AppStream`-Adapters drosseln oder zusammenführen** (oder
+   aus einem begrenzten Kanal lesen), sodass `poll_msg_next` `Poll.Pending`
+   zurückgibt, sobald das Budget des aktuellen Frames aufgebraucht ist.
+   Details zur kooperativen Abfrageschleife finden Sie unter
    [Backpressure](../concepts/event-loop.md#backpressure).
 2. **Duplikate in `update` verwerfen.** Wenn die neueste `Msg` ältere
-   überholt, verwerfen Sie einfach den veralteten Zustandsübergang.
+   überholt, überschreiben Sie den ausstehenden Zustand direkt.
 
 ## Asynchrone Commands testen {#testing-async-commands}
 

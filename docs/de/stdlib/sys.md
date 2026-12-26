@@ -6,7 +6,7 @@ status: partial
 status_detail: "Plattform-Syscall-Bindungen, OS-Zeit-/Prozess-/Speicherbrücken und V-LLSI-Abstraktionen verfügen über partielle Interpreter- und native Abdeckung unter Linux, macOS und Windows; Embedded- und No-Runtime-Module sind Build-gesteuert und werden separat getestet."
 locale: "de"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4ed2fba89bcf821c"
+canonicalSha256: "ecfcd68b37100f0f"
 slug: "/de/docs/stdlib/sys"
 ---
 
@@ -67,7 +67,11 @@ Laufzeitverhalten auf Zielhosts wird unten je Modul separat verfolgt.
 
 Die folgende Tabelle fasst dokumentierte Modulaudits zusammen; sie ist keine erneute plattformübergreifende Revalidierung. Lesen Sie jede Zeile zusammen mit der jeweiligen Modulseite und dem verlinkten Audit. Eine bestandene Interpreter-Suite belegt weder native Unterstützung noch Windows-Unterstützung. Insbesondere gilt:
 
-* Die Windows-Dateischicht ist unvollständig. Beispielsweise wählt `core.io.file` die Windows-Konstanten für Dateipositionen aus, hängt aber weiterhin von Dateioperationen ab, für die keine Windows-Implementierungen vorliegen. Windows verfügt über einen Verzeichnis-Iterator und Wide-Path-Bindungen. Deren Laufzeitverhalten unter Windows ist weiterhin nicht verifiziert. Details finden Sie unter [Datei-I/O](./io.md).
+* Windows-Syscall-Bindungen (`core.sys.windows.*`) sowie die Verzeichnis- und
+  Wide-Path-Wrapper in `core.io.file` / `core.io.fs` bestehen die
+  `@cfg(target_os = "windows")`-Quellcode-Zulassung, aber das Laufzeitverhalten
+  auf Windows-Hosts bleibt in der CI weiterhin nicht verifiziert. Details finden
+  Sie unter [Datei-I/O](./io.md).
 * Mehrere Schnittstellen von `core.sys` sind nur über den Interpreter erreichbar; der Ahead-of-Time-Pfad für Programme, die ein Untermodul der Standardbibliothek einbinden, ist eine eigene Fragestellung, die auf dieser Seite nicht beantwortet wird.
 
 :::

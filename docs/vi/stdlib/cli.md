@@ -7,7 +7,7 @@ status_detail: "Các kiểm thử đơn vị dưới trình thông dịch bao ph
 slug: "/vi/docs/stdlib/cli"
 locale: "vi"
 canonicalId: "stdlib/cli"
-canonicalSha256: "690e208b498297eb"
+canonicalSha256: "321e2db4fd9836e2"
 ---
 
 # `core.cli` — framework CLI khai báo {#core-cli-declarative-cli-framework}
@@ -169,6 +169,7 @@ Bên trong một handler, `HandlerContext` cung cấp:
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -197,7 +198,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## API khai báo — dẫn xuất `@command` {#declarative-api-command-derive}
 
 :::caution{title="Trạng thái hạ bậc thuộc tính khai báo"}
-Trình biên dịch hiện chưa sinh bộ phân tích lệnh hoặc hàm khởi tạo `CommandSpec` từ `@command`. Hãy dựng các đặc tả chạy được bằng `AppBuilder` và gắn các handler nhận `&HandlerContext`. Một bản ghi `Args` tùy chỉnh không thể dùng làm tham số cho `fn main`.
+`@command` đã được kết nối trong lượt xử lý `DeriveCommand` của trình biên dịch cho **các kiểu bản ghi**, tạo ra hàm khởi tạo `__cli_spec_for_<TypeName>() -> CommandSpec`. Các enum lệnh con dạng kiểu tổng (sum-type) và các tham số `Args` tùy chỉnh trực tiếp trên `fn main` hiện chưa được kết nối; đối với cây lệnh con đầy đủ và cơ chế điều phối tùy chỉnh, hãy dựng đặc tả bằng `AppBuilder` và đăng ký các handler nhận `&HandlerContext`.
 :::
 
 `core.cli.derive` định nghĩa các hàm trợ giúp hạ bậc (`FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref`) nhắm tới cú pháp thuộc tính được minh họa trong `core/cli/derive_example.vr`:
@@ -488,6 +489,7 @@ assert(check_command(&cmd, &List.from([Permission.FilesystemWrite]), &policy).is
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.ArgSpec;
 mount core.cli.testing.{try_parse, argv_of, fuzz_one};
 

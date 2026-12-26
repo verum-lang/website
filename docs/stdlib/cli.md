@@ -166,6 +166,7 @@ Inside a handler, `HandlerContext` provides:
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -194,7 +195,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## Declarative API — `@command` derive
 
 :::caution{title="Declarative attribute lowering status"}
-The compiler does not yet generate a command parser or `CommandSpec` factory from `@command`. Build runnable specs with `AppBuilder` and attach handlers taking `&HandlerContext`. A custom `Args` record cannot serve as the parameter of `fn main`.
+`@command` is wired in the compiler's `DeriveCommand` pass for **record types**, generating a `__cli_spec_for_<TypeName>() -> CommandSpec` factory. Sum-type subcommand enums and custom `Args` parameters directly on `fn main` are not yet wired; for full subcommand trees and custom dispatch, build specs with `AppBuilder` and register handlers taking `&HandlerContext`.
 :::
 
 `core.cli.derive` defines the lowering helpers (`FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref`) targeting the attribute syntax demonstrated in `core/cli/derive_example.vr`:

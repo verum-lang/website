@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluğu core.context.{scope,error,provider,standard,mod} modüllerini kapsar (seçili provider ve mod durumları çift katmanlı olarak doğrulanmıştır); katman birleştirme derleyici tarafından indirgenir ve dil uyumluluk paketinde test edilir."
 locale: "tr"
 canonicalId: "stdlib/context"
-canonicalSha256: "6f4465868e4a119b"
+canonicalSha256: "ce7791c09da360f9"
 slug: "/tr/docs/stdlib/context"
 ---
 
@@ -62,8 +62,8 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
-    let err = ContextError.NotFound("Database");
-    assert(err is ContextError.NotFound(_));
+    let err = ContextError.NotFound { context_name: "Database" };
+    assert(err is ContextError.NotFound { .. });
 }
 ```
 

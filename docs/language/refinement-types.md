@@ -457,10 +457,9 @@ that the kernel's `replay_smt_cert` re-derives into a checkable
 See **[Architecture → trusted kernel](/docs/architecture/trusted-kernel)**
 for the `Refine` rule and the surrounding trust story.
 
-## Configuration knobs
+## Compiler configuration knobs (Rust crate internals) {#configuration-knobs}
 
-`RefinementConfig` (passed to `RefinementChecker::new`) exposes four
-configuration fields, all of which are honoured by the checker:
+In the compiler's `verum_types` crate, `RefinementConfig` (passed to `RefinementChecker::new`) exposes four configuration fields, all of which are honoured by the checker:
 
 | Field            | Default | What it gates                                           |
 |------------------|---------|---------------------------------------------------------|
@@ -469,12 +468,7 @@ configuration fields, all of which are honoured by the checker:
 | `enable_cache`   | `true`  | Verification-condition memoization. Cache key is `hash(predicate, value)`; identical obligations short-circuit. |
 | `max_cache_size` | `10000` | Evicts the lowest-1/10th when the cache reaches this many entries (LRU-style trim). |
 
-Custom backends implement the `SmtBackend` trait and may
-override `set_timeout_ms` to forward the per-query budget.
-Backends that don't override it inherit a no-op default — the
-trait extension is intentionally source-compatible so external
-implementors compile without modification when new gates are
-added.
+Custom solver adapters inside the compiler implement the Rust `SmtBackend` trait in `verum_smt` and may override `set_timeout_ms` to forward the per-query budget (inheriting a source-compatible no-op default otherwise).
 
 ## Cross-references
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengikatan syscall platform, jembatan waktu/proses/memori OS, dan abstraksi V-LLSI memiliki cakupan interpreter dan natif berstatus partial di Linux, macOS, serta Windows; modul tertanam dan tanpa-runtime bergerbang-build dan diuji secara terpisah."
 locale: "id"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4ed2fba89bcf821c"
+canonicalSha256: "ecfcd68b37100f0f"
 slug: "/id/docs/stdlib/sys"
 ---
 
@@ -78,11 +78,10 @@ lintas platform yang baru. Baca setiap baris bersama halaman modul dan
 audit tertautnya. Rangkaian pengujian interpreter yang lulus tidak membuktikan dukungan native maupun
 Windows. Secara khusus:
 
-* Lapisan berkas Windows belum lengkap. Sebagai contoh, `core.io.file`
-  memilih konstanta posisi-berkas Windows tetapi masih bergantung pada operasi
-  berkas yang belum memiliki implementasi Windows. Windows memiliki iterator
-  direktori dan binding path lebar (wide path). Perilaku runtime-nya di Windows
-  masih belum terverifikasi. Lihat [I/O berkas](./io.md) untuk detailnya.
+* Binding syscall Windows (`core.sys.windows.*`) serta pembungkus direktori
+  dan path lebar `core.io.file` / `core.io.fs` lolos penerimaan sumber
+  `@cfg(target_os = "windows")`, tetapi perilaku runtime pada host Windows
+  masih belum terverifikasi di CI. Lihat [I/O berkas](./io.md) untuk detailnya.
 * Sejumlah permukaan `core.sys` hanya dapat dijangkau melalui
   interpreter; jalur ahead-of-time untuk program yang melakukan mount
   submodul pustaka standar adalah persoalan terpisah yang tidak dijawab oleh

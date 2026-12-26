@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc はインタプリタ下で安定しています。core.proof.reflection は適合性インベントリ上では未検証であり、contracts_old、tactics、および kernel_bridge は未監査です。実行時証明コンテナは成果物を保持するものであり、それ自体は論理的受容を確立するものではありません。"
 locale: "ja"
 canonicalId: "stdlib/proof"
-canonicalSha256: "b562f9fb74302b51"
+canonicalSha256: "9fb25fb941f208ec"
 slug: "/ja/docs/stdlib/proof"
 ---
 
@@ -419,7 +419,7 @@ theorem sum_positive(a: Int, b: Int)
 
 ## カーネルブリッジ — `kernel_bridge.vr` {#kernel-bridge-kernelbridge-vr}
 
-`core.proof.kernel_bridge` は、`crates/verum_kernel/` 内のアルゴリズム的カーネルディスパッチャと対になる `@framework` 公理宣言を公開します（`verum audit --kernel-bridge` および `verum audit --kernel-intrinsics` 経由で検査されます）。
+`core.proof.kernel_bridge` は、`crates/verum_kernel/` 内のアルゴリズム的カーネルディスパッチャと対になる `@framework` 公理宣言を公開します（`verum audit --kernel-intrinsics` および `verum audit --kernel-discharged-axioms` 経由で検査されます）。
 
 :::warning{title="信頼境界"}
 `core.proof.kernel_bridge` 内のすべての宣言は独立した Verum 証明本体ではなく `@framework` 公理です。ブリッジ公理を引用すると監査グラフに対応する Rust カーネルモジュールへの依存関係が記録されますが、具象意味モデルを構築したり独立した定理の前提を証明除去したりするものではありません。

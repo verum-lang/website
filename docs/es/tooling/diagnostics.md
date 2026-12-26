@@ -4,7 +4,7 @@ title: Diagnóstico de fallos
 description: "Cómo la cadena de herramientas de Verum captura los pánicos y las señales fatales, y cómo inspeccionar los informes de fallo estructurados que genera."
 locale: "es"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/es/docs/tooling/diagnostics"
 ---
 
@@ -142,7 +142,7 @@ Fases típicas:
 
 El código de terceros que integra `verum_compiler` / `verum_vbc` puede
 registrar sus propias migas de pan adquiriendo un guardia de ámbito desde
-`verum_error.breadcrumb.enter("mytool.stage", file_path)`. El
+`verum_error::breadcrumb::enter("mytool.stage", file_path)` (API del crate de Rust del compilador). El
 guardia se desapila automáticamente al salir del ámbito, por lo que una miga de pan
 no puede sobrevivir al trabajo que la rodea.
 

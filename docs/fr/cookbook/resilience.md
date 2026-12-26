@@ -3,7 +3,7 @@ title: "Délais d'expiration, nouvelles tentatives, disjoncteurs, cloisonnements
 description: "Modèles pour gérer gracieusement les défaillances face à des services distants instables — délais d'expiration, recul exponentiel, disjoncteurs, cloisonnements et limiteurs de débit bornés par clé."
 locale: "fr"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "d74fe7e7c05cf188"
+canonicalSha256: "3ca54bb2e2a6eb4a"
 slug: "/fr/docs/cookbook/resilience"
 ---
 
@@ -94,7 +94,7 @@ mount core.net.weft.handler.{WeftRequest};
 mount core.time.{Duration, Instant};
 
 context Deadline {
-    fn get() -> Instant;
+    fn get(&self) -> Instant;
 }
 
 type FixedDeadline is {
@@ -102,7 +102,7 @@ type FixedDeadline is {
 };
 
 implement Deadline for FixedDeadline {
-    fn get() -> Instant { self.at }
+    fn get(&self) -> Instant { self.at }
 }
 
 async fn handle(req: WeftRequest) -> Result<Response, ServiceError>

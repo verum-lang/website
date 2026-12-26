@@ -4,7 +4,7 @@ title: Зразки
 description: "Документація Verum: Зразки."
 locale: "uk"
 canonicalId: "language/patterns"
-canonicalSha256: "3179396253e29700"
+canonicalSha256: "78903bbcd81869e8"
 slug: "/uk/docs/language/patterns"
 ---
 
@@ -377,7 +377,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `use_refinement` | `true` | Спрямовує типи-уточнення (`Int{x: x > 0}` тощо) через чутливий до уточнень аналіз, що відкидає неможливі випадки. |
 | `use_smt_guards` | `false` | Головний перемикач шляху верифікації умов-вартових через SMT. Цей шлях також вимагає, щоб `guard_verifier` мав значення `Some` (викликачі підставляють його з `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
 | `solver_timeout_ms` | `100` | Передається у `SmtGuardConfig.timeout_ms`, коли виконується формальна верифікація умов-вартових. |
-| `guard_verifier` | `None` | Опціонально впроваджений `&dyn GuardVerifier`. Трейт розташовано в `verum_types`; конкретні реалізації-адаптери містяться в `verum_smt`. |
+| `guard_verifier` | `None` | Опціонально впроваджений `&dyn GuardVerifier` (внутрішній трейт компілятора на Rust у `verum_types`; конкретні реалізації-адаптери містяться в `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "La conformità dell'interprete copre core.context.{scope,error,provider,standard,mod} (con casi selezionati di provider e mod verificati su entrambi i livelli); la composizione dei layer è abbassata dal compilatore e testata nella suite di conformità del linguaggio."
 locale: "it"
 canonicalId: "stdlib/context"
-canonicalSha256: "6f4465868e4a119b"
+canonicalSha256: "ce7791c09da360f9"
 slug: "/it/docs/stdlib/context"
 ---
 
@@ -63,8 +63,8 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
-    let err = ContextError.NotFound("Database");
-    assert(err is ContextError.NotFound(_));
+    let err = ContextError.NotFound { context_name: "Database" };
+    assert(err is ContextError.NotFound { .. });
 }
 ```
 

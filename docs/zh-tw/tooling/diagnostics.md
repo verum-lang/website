@@ -4,7 +4,7 @@ title: 崩潰診斷
 description: Verum 工具鏈如何擷取 panic 與致命訊號，以及如何檢查產生的結構化崩潰報告。
 locale: "zh-tw"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/zh-tw/docs/tooling/diagnostics"
 ---
 
@@ -140,7 +140,7 @@ Environment (filtered):
 | `compiler.phase.interpret` | Tier 0（VBC 直譯器） |
 
 內嵌 `verum_compiler` / `verum_vbc` 的第三方程式碼，可透過
-`verum_error.breadcrumb.enter("mytool.stage", file_path)` 取得
+`verum_error::breadcrumb::enter("mytool.stage", file_path)`（Rust 編譯器 crate API） 取得
 作用域守衛（scoped guard）來推送自己的麵包屑。該守衛會在離開
 作用域時自動彈出，因此麵包屑不會超出其所屬工作的生命週期。
 

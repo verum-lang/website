@@ -6,7 +6,7 @@ status: partial
 status_detail: "在解释器下，core-tests/term/raw/capabilities 与 core-tests/term/app/accessibility 已为 complete，core-tests/term/app/command 为 stable，core-tests/term/raw/escape 与 core-tests/term/layout/constraint 具备 partial 覆盖，core-tests/term/style/color 仅具 regression-only 覆盖；其余事件、渲染、组件与应用循环测试套件处于 unverified 状态。"
 locale: "zh"
 canonicalId: "stdlib/term"
-canonicalSha256: "e73556ee2a15b01a"
+canonicalSha256: "1210c590fca814c4"
 slug: "/zh/docs/stdlib/term"
 ---
 
@@ -279,7 +279,7 @@ public type Styled is protocol {
 };
 ```
 
-注意：`Widget.render` 借用 `&self`，而 `StatefulWidget.render` 消耗 `self` 并连同 `&mut Self.State` 一起写入 `&mut Buffer`。使用 `Frame` 时，无状态组件请调用 `frame.render_widget(&widget, area)`，有状态组件请调用 `widget.render(area, &mut frame.buffer, &mut state)`。
+注意：`Widget.render` 借用 `&self`，而 `StatefulWidget.render` 消耗 `self` 并连同 `&mut Self.State` 一起写入 `&mut Buffer`。在 `Model.view(&self, frame: &mut Frame)` 中，无状态组件请调用 `frame.render_widget(&widget, area)`（`Frame.buffer` 为私有字段；如需渲染有状态组件，请在测试或自定义管线中直接对 `Buffer` 调用，或将其包装在 `Widget` 适配器中）。
 
 ### 全部 19 种内置组件 {#all-19-built-in-widgets}
 
@@ -365,12 +365,15 @@ implement Model for Counter {
 
     fn handle_event(&self, e: Event) -> Maybe<Msg> {
         match e {
-            Event.Key(k) => match k.code() {
-                KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
-                KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
-                KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
-                _ => Maybe.None,
-            },
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
+                    KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
             _ => Maybe.None,
         }
     }

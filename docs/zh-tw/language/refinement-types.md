@@ -4,7 +4,7 @@ title: 精化型別
 description: "Verum 文件：精化型別。"
 locale: "zh-tw"
 canonicalId: "language/refinement-types"
-canonicalSha256: "581995b2836653a9"
+canonicalSha256: "c8e24e12044d80aa"
 slug: "/zh-tw/docs/language/refinement-types"
 ---
 
@@ -324,9 +324,9 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 
 有關 `Refine` 規則與相關信任架構，請參見 **[架構 → 可信核心](/zh-tw/docs/architecture/trusted-kernel)**。
 
-## 組態旋鈕 {#configuration-knobs}
+## 編譯器組態旋鈕（Rust crate 內部機制） {#configuration-knobs}
 
-`RefinementConfig`（傳遞給 `RefinementChecker::new`）公開了四個組態欄位，檢查器皆會遵守這些設定：
+在編譯器的 `verum_types` crate 中，`RefinementConfig`（傳遞給 `RefinementChecker::new`）公開了四個組態欄位，檢查器皆會遵守這些設定：
 
 | 欄位 | 預設值 | 所控制的功能 |
 |---|---|---|
@@ -335,7 +335,7 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 | `enable_cache` | `true` | 驗證條件 (VC) 記憶化。快取鍵值為 `hash(predicate, value)`；相同的義務會直接短路回傳。 |
 | `max_cache_size` | `10000` | 當快取達到此項目數時，驅逐最低的 1/10（類似 LRU 的修剪）。 |
 
-自訂後端實作 `SmtBackend` 特質，並可覆寫 `set_timeout_ms` 以轉發每次查詢的預算。未覆寫它的後端會繼承無操作預設實作 —— 此特質擴充刻意保持原始碼相容性，使外部實作者在新增閘道時無需修改即可編譯。
+編譯器內部的自訂求解器配接器實作位於 `verum_smt` 的 Rust `SmtBackend` trait，並可覆寫 `set_timeout_ms` 以轉發每次查詢的預算（否則會繼承具原始碼相容性的無操作預設實作）。
 
 ## 交叉參考 {#cross-references}
 

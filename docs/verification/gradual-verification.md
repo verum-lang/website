@@ -111,9 +111,8 @@ pair rather than a Bool verdict, so its ν is an **upper bound**,
 not a fixed value. A successful synthesis collapses to the
 witness-strategy's ν (per MSFS Thm 4.4).
 
-`formal` is the recommended default and is what `verum verify`
-selects when no `--mode` is passed; `@verify` without an argument
-behaves the same.
+`proof` is what `verum verify` selects when no `--mode` is passed;
+`@verify` without an argument defaults to `formal` (full SMT discharge).
 
 ### Where the dispatch lives
 
@@ -160,8 +159,8 @@ verum verify --mode cubical      # cubical-tactic focused proof
 verum verify --mode dependent    # dependent-type focused proof
 ```
 
-At the project level, set a default and per-module overrides in the
-`[verify]` section of `verum.toml`:
+At the project level, set defaults in the `[verify]` section of `verum.toml`
+(note: per-module `[verify.modules."..."]` overrides are parsed by the manifest schema as forward-looking keys and are not yet wired into verification dispatch):
 
 ```toml
 [verify]

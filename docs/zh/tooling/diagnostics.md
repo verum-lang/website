@@ -4,7 +4,7 @@ title: 崩溃诊断
 description: Verum 工具链如何捕获 panic 与致命信号，以及如何检查它生成的结构化崩溃报告。
 locale: "zh"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/zh/docs/tooling/diagnostics"
 ---
 
@@ -123,7 +123,7 @@ Environment (filtered):
 | `compiler.codegen.vbc_to_llvm` | 内部 VBC（Verum 字节码）→ LLVM 降级 |
 | `compiler.phase.interpret` | Tier 0（VBC 解释器） |
 
-嵌入了 `verum_compiler` / `verum_vbc` 的第三方代码可以通过从 `verum_error.breadcrumb.enter("mytool.stage", file_path)` 获取作用域守卫来推入自己的面包屑。守卫在离开作用域时会自动弹出，因此面包屑的生命周期不会超出其所属的工作范围。
+嵌入了 `verum_compiler` / `verum_vbc` 的第三方代码可以通过从 `verum_error::breadcrumb::enter("mytool.stage", file_path)`（Rust 编译器 crate API）获取作用域守卫来推入自己的面包屑。守卫在离开作用域时会自动弹出，因此面包屑的生命周期不会超出其所属的工作范围。
 
 该轨迹容量有界（64 条），并会镜像到跨线程快照中，从而即使故障线程的 TLS 不可访问，信号处理器也依然能够包含它。
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ligações de syscalls de plataforma, pontes de tempo/processo/memória do SO e abstrações V-LLSI possuem cobertura parcial no interpretador e em código nativo no Linux, macOS e Windows; módulos embedded e no-runtime são restritos por build e testados separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4ed2fba89bcf821c"
+canonicalSha256: "ecfcd68b37100f0f"
 slug: "/pt-br/docs/stdlib/sys"
 ---
 
@@ -79,12 +79,11 @@ revalidação multiplataforma recente. Leia cada linha em conjunto com a página
 do respectivo módulo e a auditoria vinculada. Uma suíte que passa no
 interpretador não estabelece suporte nativo nem em Windows. Em particular:
 
-* A camada de arquivos do Windows está incompleta. Por exemplo, `core.io.file`
-  seleciona as constantes de posição de arquivo do Windows, mas ainda depende
-  de operações de arquivo sem implementação no Windows. O Windows possui um
-  iterador de diretórios e vinculações de caminhos largos (wide paths). O
-  comportamento desses recursos em tempo de execução no Windows permanece não
-  verificado. Consulte [E/S de arquivos](./io.md) para detalhes.
+* Vinculações de chamadas de sistema do Windows (`core.sys.windows.*`) e os wrappers
+  de diretório e caminhos largos de `core.io.file` / `core.io.fs` passam na
+  admissão de código-fonte `@cfg(target_os = "windows")`, mas o comportamento
+  em tempo de execução em hosts Windows permanece não verificado na CI.
+  Consulte [E/S de arquivos](./io.md) para detalhes.
 * Diversas superfícies de `core.sys` são alcançáveis apenas por meio do
   interpretador; o caminho ahead-of-time para programas que montam um submódulo
   da biblioteca padrão é uma questão separada que esta página não responde.

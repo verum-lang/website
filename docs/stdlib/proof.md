@@ -470,7 +470,7 @@ theorem sum_positive(a: Int, b: Int)
 
 `core.proof.kernel_bridge` exposes `@framework` axiom declarations paired with
 algorithmic kernel dispatchers in `crates/verum_kernel/` (inspected via
-`verum audit --kernel-bridge` and `verum audit --kernel-intrinsics`).
+`verum audit --kernel-intrinsics` and `verum audit --kernel-discharged-axioms`).
 
 :::warning{title="Trust boundary"}
 Every declaration in `core.proof.kernel_bridge` is a `@framework` axiom, not a

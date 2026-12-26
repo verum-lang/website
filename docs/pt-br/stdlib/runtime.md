@@ -8,7 +8,7 @@ status_defects:
   - area: "threads nativas no interpretador"
     summary: "A criação, junção e desvinculação via pthread recusam explicitamente. O interpretador não fornece execução concorrente isolada de callbacks de threads nativas."
   - area: "pool de threads"
-    summary: "O envio e a junção de trabalho executam no interpretador. A obtenção de um valor por meio de um handle de tarefa não está implementada; passe resultados por um canal em vez disso."
+    summary: "O envio de trabalho e a junção de resultados inteiros via PoolTaskHandle.join executam no interpretador; valores de retorno tipados genéricos ainda passam resultados por um canal."
   - area: "ponte de contexto"
     summary: "Os slots de contexto leem e escrevem corretamente a partir de uma única tarefa. Duas tarefas escrevendo no mesmo slot em paralelo não é coerente; confine um contexto à tarefa que o forneceu."
   - area: "alocação em pilha"
@@ -19,7 +19,7 @@ status_defects:
     summary: "Medir o tempo decorrido durante um sleep não é confiável no interpretador. Leia o relógio diretamente em ambos os lados em vez disso."
 locale: "pt-br"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "ea4f787d96622cda"
+canonicalSha256: "208e8094b482b715"
 slug: "/pt-br/docs/stdlib/runtime"
 ---
 

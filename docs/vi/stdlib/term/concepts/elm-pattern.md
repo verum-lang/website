@@ -4,7 +4,7 @@ title: Mẫu kiến trúc Elm
 description: "Model / update / view / subscriptions trong Verum, với tích hợp bất đồng bộ đầy đủ."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "2ca7c0be08c31d84"
+canonicalSha256: "4cc1b862fcafc1c4"
 slug: "/vi/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Hướng dẫn khái niệm về kiến trúc Model / Command / Subscription của core.term.app; core-tests/term/app/command ở mức stable và core-tests/term/app/accessibility đã complete, trong khi vòng lặp sự kiện đầy đủ và prompts vẫn ở trạng thái unverified trong INVENTORY.md."
@@ -67,7 +67,7 @@ Phải **thuần túy** và **tất định** theo `self`. Được gọi tối 
 
 ### `subscriptions` {#subscriptions}
 
-Mô tả theo lối khai báo các nguồn thông điệp mà runtime cần duy trì cho bạn: bộ hẹn giờ, luồng dữ liệu, trình xử lý tín hiệu. Mỗi `Subscription` trả về được nâng lên thành một tác vụ tách biệt có theo dõi `CancellationToken` toàn cục.
+Mô tả theo lối khai báo các nguồn thông điệp mà runtime cần thăm dò trên mỗi khung hình: bộ hẹn giờ (`interval`, `every`, `once`) và các bộ điều hợp `AppStream<Msg>` tùy chỉnh (`sub_from_stream`). Vòng lặp theo dõi các đăng ký đang hoạt động bên trong hàng đợi `AppPlan` hợp tác của nó và tự động hủy chúng khi thoát.
 
 ### `on_quit` {#onquit}
 
@@ -92,7 +92,7 @@ public type Command<Msg> is
 |---|---|
 | `none()` | `none()` |
 | `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
-| `task(fut)` | `task(async { fetch(url).await })` |
+| `task(fut)` | `task(FetchUsersTask.new(url))` (`fut: F where F: AppFuture<Msg>`) |
 | `batch([a, b])` | kích hoạt cả hai song song |
 | `sequence([a, b])` | `a` hoàn tất trước khi `b` bắt đầu |
 | `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | chạy một lần |
@@ -126,8 +126,10 @@ public type Subscription<Msg> is
 Để kết hợp đồng hồ và bộ theo dõi hệ thống tệp, hãy truyền luồng thuộc quyền sở hữu của bộ theo dõi vào đăng ký.
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn clock_and_watcher<Msg>(
-    watcher: Heap<dyn Stream<Item = Msg>>,
+    watcher: Heap<dyn AppStream<Msg>>,
     on_clock: fn(Instant) -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -139,23 +141,23 @@ fn clock_and_watcher<Msg>(
 
 ## Mô hình thực thi {#execution-model}
 
-Bên trong, `run(model)` gọi `block_on(run_async(model))`. Phiên bản bất đồng bộ tạo một `CancellationTokenSource`, một kênh MPSC không giới hạn cho `Msg`, khởi chạy lệnh ban đầu trên runtime và đi vào vòng lặp sự kiện:
+Cả `run(model)` và `run_async(model)` đều điều khiển cùng một `run_loop(model)` hợp tác (`core/term/app/app.vr`). Vòng lặp khởi tạo một hàng đợi `List<AppPlan<M.Msg>>` đang hoạt động với `model.init()` và `model.subscriptions()`, rồi lặp lại:
 
 ```mermaid
 flowchart LR
-    R[Kết xuất] --> D[Rút hàng đợi<br/>try_recv ×N]
-    D --> P[Thăm dò sự kiện<br/>ngân sách 16ms]
+    R[Kết xuất khung hình] --> S[Bước AppPlan<br/>≤64 bước / kế hoạch]
+    S --> U[model.update → đưa vào AppPlan]
+    U --> P[Thăm dò sự kiện<br/>ngân sách 16ms]
     P --> R
-    P --> U[update khi Event→Msg]
-    U --> Disp[Điều phối Cmd]
-    Disp --> D
+    P --> E[handle_event → update]
+    E --> S
 ```
 
-Số lượng rút hàng đợi bị giới hạn ở mỗi nhịp (mặc định 64 thông điệp) để tránh tình trạng ngập thông điệp làm nghẽn việc kết xuất. Ngân sách khung hình mặc định là 16 ms (≈ 60 FPS).
+Mỗi `AppPlan` đang hoạt động được thăm dò với `noop_context()` tối đa 64 bước mỗi nhịp (ngăn tình trạng ngập thông điệp làm nghẽn việc kết xuất), và đầu vào terminal được thăm dò với ngân sách khung hình 16 ms (≈ 60 FPS).
 
-Khi thoát — do `Command.Quit`, `Ctrl+C`, hoặc một hàm `view` phát sinh lỗi — runtime thực hiện:
+Khi thoát — do `Command.Quit`, `Ctrl+C`, EOF đầu vào, hoặc lỗi I/O terminal — runtime thực hiện:
 
-1. hủy `CancellationToken` (tất cả subscription/lệnh bất đồng bộ thức dậy và nhận biết trạng thái hủy ở lần kiểm tra kế tiếp);
+1. thoát vòng lặp và hủy toàn bộ các nút `AppPlan` còn lại;
 2. gọi `model.on_quit()`;
 3. khôi phục trạng thái terminal (rời màn hình phụ, tắt chế độ thô, hiện lại con trỏ);
 4. trả `IoResult<()>` của vòng lặp về cho bên gọi.

@@ -3,7 +3,7 @@ title: Cómo llamar a una biblioteca C
 description: 'Bloques extern "C", contratos de frontera y serialización de tipos.'
 locale: "es"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "4965692dc670c980"
+canonicalSha256: "c4d59469b85ca44b"
 slug: "/es/docs/cookbook/ffi"
 ---
 
@@ -163,7 +163,7 @@ extern "C" {
 
 let a = CPoint { x: 0.0, y: 0.0 };
 let b = CPoint { x: 3.0, y: 4.0 };
-let d = unsafe { distance(&a, &b) };     // 5.0
+let d = unsafe { distance(&a as *const CPoint, &b as *const CPoint) };     // 5.0
 ```
 
 `@repr(C)` garantiza:

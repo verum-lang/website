@@ -4,7 +4,7 @@ title: 安全性
 description: 建構安全的 Verum 程式——以及需要注意的事項。
 locale: "zh-tw"
 canonicalId: "guides/security"
-canonicalSha256: "5c70bb8f32515d46"
+canonicalSha256: "f0ba7d78685ee741"
 slug: "/zh-tw/docs/guides/security"
 ---
 
@@ -51,7 +51,7 @@ Verum 的型別系統與驗證管線從根本上消除了整類安全漏洞。�
   下經過嚴格審查的標準程式庫密碼學原語：以 [`aead`](/zh-tw/docs/stdlib/security/aead)
   進行認證加密、[`ecc`](/zh-tw/docs/stdlib/security/ecc) 進行 X25519 金鑰交換、[`pq`](/zh-tw/docs/stdlib/security/pq)
   進行 ML-KEM / ML-DSA 運算、[`kdf`](/zh-tw/docs/stdlib/security/kdf) 進行 HKDF。切勿自行實作密碼學原語——選錯模式或截斷驗證標籤會造成災難性的安全性削弱。
-- **常數時間（Constant-time）程式碼** —— 編譯器預設不保證抗旁通道攻擊。標準程式庫的密碼學原語在建構上即為常數時間執行，而比對任何機密位元組時，都必須強制使用 [`core.subtle.constant_time_eq`](/zh-tw/docs/stdlib/subtle)。切勿在自己的程式碼中依據機密位元組進行條件分支。
+- **常數時間（Constant-time）程式碼** —— 編譯器預設不保證抗旁通道攻擊。標準程式庫的密碼學原語在建構上即為常數時間執行，而比對任何機密位元組時，都必須強制使用 [`core.subtle.constant_time.constant_time_eq`](/zh-tw/docs/stdlib/subtle)。切勿在自己的程式碼中依據機密位元組進行條件分支。
 - **供應鏈信任** —— 關於 cog 簽章與安全公告，請參閱[信任模型](/zh-tw/docs/tooling/cog-packages#trust-model)。
 - **資源耗盡** —— 透過記憶體、開啟的檔案描述符（FD）或任務佇列發動的阻斷服務（DoS）攻擊。請使用有界通道、號誌（semaphore）與 `nursery` 限制。
 - **商業邏輯臭蟲** —— 驗證能證明*你所寫的規格*；如果規格本身就寫錯了，證明也無能為力。請將經過驗證的程式碼與完善的測試搭配使用。

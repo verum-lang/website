@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5（位元組原語）。純 Verum 的 Ed25519、NIST P-256、X25519、ECVRF 與 BLS12-381 實作。core-tests/security/ecc/* 底下的一致性測試套件在清冊中仍為 unverified；X25519 在直譯器下可重現 RFC 7748 向量，而 BLS12-381 可在 Tier 1 AOT 原生執行。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "1dfd361837922c22"
+canonicalSha256: "f940b641dd7f3f9f"
 slug: "/zh-tw/docs/stdlib/security/ecc"
 ---
 
@@ -443,7 +443,7 @@ shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
 
 - [`core.security.pq.ml_kem`](/zh-tw/docs/stdlib/security/pq) — 與 X25519 配對以構成後量子混合 `X25519MLKEM768`。
 - [`core.security.kdf.hkdf`](/zh-tw/docs/stdlib/security/kdf) — 務必將共享秘密透過 HKDF 進行後處理。
-- [`core.subtle`](/zh-tw/docs/stdlib/subtle) — 用於清除純量記憶體的 `zeroise`；若需比較公鑰請使用 `constant_time_eq`。
+- [`core.subtle`](/zh-tw/docs/stdlib/subtle) — 用於清除純量記憶體的 `core.subtle.zeroize.secure_zero`；若需比較公鑰請使用 `core.subtle.constant_time.constant_time_eq`。
 - [`core.net.tls`](/zh-tw/docs/stdlib/net/tls/) — 在 TLS 1.3 交握的 key_share 中使用 X25519。
 
 ## 參考資料 {#references}

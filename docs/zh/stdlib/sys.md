@@ -6,7 +6,7 @@ status: partial
 status_detail: "平台系统调用绑定、操作系统时间/进程/内存桥接以及 V-LLSI 抽象在 Linux、macOS 与 Windows 上具有部分（partial）解释器与原生覆盖率；嵌入式与无运行时（no-runtime）模块受构建条件限制并单独测试。"
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4ed2fba89bcf821c"
+canonicalSha256: "ecfcd68b37100f0f"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -63,7 +63,7 @@ slug: "/zh/docs/stdlib/sys"
 
 下表汇总了已记录的模块审计结果，并非最新的跨平台重新验证。请结合对应模块页面及链接的审计报告一同阅读各行内容。解释器测试套件通过并不代表原生或 Windows 平台已经受支持。具体而言：
 
-* Windows 文件层不完整。例如，`core.io.file` 选择了 Windows 文件位置常量，但仍依赖于缺少 Windows 实现的文件操作。Windows 上已有目录迭代器和宽路径绑定，但其在 Windows 上的运行时行为未经验证。详情请参阅[文件 I/O](./io.md)。
+* Windows 系统调用绑定（`core.sys.windows.*`）以及 `core.io.file` / `core.io.fs` 的目录与宽路径包装器已通过 `@cfg(target_os = "windows")` 源码准入，但其在 Windows 主机上的运行时行为在 CI 中仍未验证。详情请参阅[文件 I/O](./io.md)。
 * 部分 `core.sys` 接口仅能通过解释器访问；对于挂载标准库子模块的程序，其预先编译（AOT）路径则是另一回事，本页面不作回答。
 
 :::

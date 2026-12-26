@@ -4,7 +4,7 @@ title: Sicherheit
 description: Sichere Verum-Programme entwickeln – und worauf Sie achten müssen.
 locale: "de"
 canonicalId: "guides/security"
-canonicalSha256: "5c70bb8f32515d46"
+canonicalSha256: "f0ba7d78685ee741"
 slug: "/de/docs/guides/security"
 ---
 
@@ -62,7 +62,7 @@ und wird aktualisiert, sobald die Defekte geschlossen sind.
 - **Konstantzeit-Code** — der Compiler garantiert standardmäßig keine
   Seitenkanal-Resistenz. Die Krypto-Primitiven der Standardbibliothek sind
   konstruktionsbedingt konstantzeitig, und
-  [`core.subtle.constant_time_eq`](/de/docs/stdlib/subtle)
+  [`core.subtle.constant_time.constant_time_eq`](/de/docs/stdlib/subtle)
   ist für jeden Vergleich geheimer Bytes zwingend erforderlich. Verzweigen Sie in Ihrem eigenen Code
   nicht anhand geheimer Bytes.
 - **Supply-Chain-Vertrauen** — siehe das [Vertrauensmodell](/de/docs/tooling/cog-packages#trust-model)

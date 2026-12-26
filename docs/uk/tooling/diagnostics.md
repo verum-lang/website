@@ -4,7 +4,7 @@ title: Діагностика аварійних завершень
 description: "Як інструментарій Verum перехоплює паніки й фатальні сигнали та як аналізувати структуровані звіти про аварійні завершення."
 locale: "uk"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/uk/docs/tooling/diagnostics"
 ---
 
@@ -142,7 +142,7 @@ Environment (filtered):
 
 Сторонній код, що вбудовує `verum_compiler` / `verum_vbc`, може
 додавати власні мітки, отримуючи обмежувач області видимості (scoped guard) через
-`verum_error.breadcrumb.enter("mytool.stage", file_path)`. Обмежувач
+`verum_error::breadcrumb::enter("mytool.stage", file_path)` (API Rust-крейта компілятора). Обмежувач
 автоматично знімається при виході з області видимості, тому мітка
 не може пережити операцію, яку вона супроводжує.
 

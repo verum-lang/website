@@ -7,7 +7,7 @@ status_detail: "인터프리터 단위 테스트는 core.cli.error의 ExitCode, 
 slug: "/ko/docs/stdlib/cli"
 locale: "ko"
 canonicalId: "stdlib/cli"
-canonicalSha256: "690e208b498297eb"
+canonicalSha256: "321e2db4fd9836e2"
 ---
 
 # `core.cli` — 선언형 CLI 프레임워크 {#core-cli-declarative-cli-framework}
@@ -176,6 +176,7 @@ CLI 프로그램은 `CommandSpec` 노드의 트리입니다. 각 명령은 위�
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -204,9 +205,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## 선언형 API — `@command` 파생 매크로 {#declarative-api-command-derive}
 
 :::caution{title="선언형 애트리뷰트 로어링(lowering) 상태"}
-컴파일러는 아직 `@command`로부터 명령 파서나 `CommandSpec` 팩토리를 생성하지 않습니다.
-실행 가능한 명세는 `AppBuilder`로 구축하고 `&HandlerContext`를 받는 핸들러를 연결하십시오.
-사용자 정의 `Args` 레코드는 `fn main`의 매개변수로 사용할 수 없습니다.
+`@command`는 컴파일러의 `DeriveCommand` 패스에서 **레코드 타입**에 대해 연결되어 `__cli_spec_for_<TypeName>() -> CommandSpec` 팩토리를 생성합니다. 합 타입(sum-type) 서브커맨드 열거형과 `fn main`에 직접 전달하는 사용자 정의 `Args` 매개변수는 아직 연결되지 않았습니다. 전체 서브커맨드 트리와 사용자 정의 디스패치에는 `AppBuilder`로 명세를 구축하고 `&HandlerContext`를 받는 핸들러를 등록하십시오.
 :::
 
 `core.cli.derive`는 `core/cli/derive_example.vr`에 시연된 애트리뷰트 구문을 대상으로 하는

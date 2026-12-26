@@ -4,7 +4,7 @@ title: Pola Elm
 description: Model / update / view / subscriptions di Verum, dengan integrasi asinkron penuh.
 locale: "id"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "2ca7c0be08c31d84"
+canonicalSha256: "4cc1b862fcafc1c4"
 slug: "/id/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Panduan konseptual untuk arsitektur Model / Command / Subscription pada core.term.app; core-tests/term/app/command berstatus stable dan core-tests/term/app/accessibility berstatus complete, sementara loop event penuh dan prompt masih unverified di INVENTORY.md."
@@ -78,9 +78,7 @@ ketika aplikasi Anda khusus papan ketik.
 
 ### `subscriptions` {#subscriptions}
 
-Secara deklaratif mendeskripsikan sumber pesan yang harus tetap dijalankan runtime
-untuk Anda: pewaktu, aliran, penangan sinyal. Setiap `Subscription` yang dikembalikan
-diangkat menjadi tugas terpisah yang mengamati `CancellationToken` global.
+Secara deklaratif mendeskripsikan sumber pesan yang harus di-poll runtime pada setiap bingkai: pewaktu (`interval`, `every`, `once`) dan adaptor `AppStream<Msg>` kustom (`sub_from_stream`). Loop melacak langganan aktif di dalam antrean `AppPlan` kooperatifnya dan melepaskannya secara otomatis saat keluar.
 
 ### `on_quit` {#onquit}
 
@@ -106,7 +104,7 @@ public type Command<Msg> is
 |---|---|
 | `none()` | `none()` |
 | `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
-| `task(fut)` | `task(async { fetch(url).await })` |
+| `task(fut)` | `task(FetchUsersTask.new(url))` (`fut: F where F: AppFuture<Msg>`) |
 | `batch([a, b])` | menjalankan keduanya secara paralel |
 | `sequence([a, b])` | `a` selesai sebelum `b` dimulai |
 | `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | satu kali |
@@ -143,8 +141,10 @@ Untuk menggabungkan jam dan pemantau sistem berkas, teruskan aliran yang dimilik
 pemantau tersebut ke langganan.
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn clock_and_watcher<Msg>(
-    watcher: Heap<dyn Stream<Item = Msg>>,
+    watcher: Heap<dyn AppStream<Msg>>,
     on_clock: fn(Instant) -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -156,27 +156,23 @@ fn clock_and_watcher<Msg>(
 
 ## Model eksekusi {#execution-model}
 
-Secara internal, `run(model)` memanggil `block_on(run_async(model))`. Versi asinkronnya
-membuat `CancellationTokenSource`, saluran MPSC tak terbatas untuk `Msg`,
-menjalankan perintah awal di runtime, dan memasuki loop event:
+Baik `run(model)` maupun `run_async(model)` menggerakkan `run_loop(model)` kooperatif yang sama (`core/term/app/app.vr`). Loop menyemai antrean `List<AppPlan<M.Msg>>` aktif dengan `model.init()` dan `model.subscriptions()`, lalu berulang:
 
 ```mermaid
 flowchart LR
-    R[Render] --> D[Kuras<br/>try_recv ×N]
-    D --> P[Poll event<br/>anggaran 16ms]
+    R[Render Bingkai] --> S[Jalankan AppPlan<br/>≤64 langkah / plan]
+    S --> U[model.update → antrekan AppPlan]
+    U --> P[Poll event<br/>anggaran 16ms]
     P --> R
-    P --> U[update pada Event→Msg]
-    U --> Disp[Kirim Cmd]
-    Disp --> D
+    P --> E[handle_event → update]
+    E --> S
 ```
 
-Pengurasan dibatasi per tik (bawaan 64 pesan) untuk mencegah banjir pesan
-membuat render kelaparan. Anggaran bingkai bawaan adalah 16 ms (≈ 60 FPS).
+Setiap `AppPlan` aktif di-poll dengan `noop_context()` hingga 64 langkah per tik (mencegah banjir pesan membuat render kelaparan), dan masukan terminal di-poll dengan anggaran bingkai 16 ms (≈ 60 FPS).
 
-Saat keluar — `Command.Quit`, `Ctrl+C`, atau `view` yang melempar galat — runtime:
+Saat keluar — `Command.Quit`, `Ctrl+C`, EOF masukan, atau galat I/O terminal — runtime:
 
-1. membatalkan `CancellationToken` (semua langganan/perintah asinkron bangun
-   dan mengamati pembatalan pada pemeriksaan berikutnya);
+1. keluar dari loop dan melepaskan semua simpul `AppPlan` yang tersisa;
 2. memanggil `model.on_quit()`;
 3. memulihkan status terminal (keluar layar alternatif, matikan mode mentah, tampilkan kursor);
 4. mengembalikan `IoResult<()>` milik loop ke pemanggil.

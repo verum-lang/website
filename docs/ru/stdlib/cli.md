@@ -7,7 +7,7 @@ status_detail: "Модульные тесты в интерпретаторе п
 slug: "/ru/docs/stdlib/cli"
 locale: "ru"
 canonicalId: "stdlib/cli"
-canonicalSha256: "690e208b498297eb"
+canonicalSha256: "321e2db4fd9836e2"
 ---
 
 # `core.cli` — декларативный фреймворк для CLI {#core-cli-declarative-cli-framework}
@@ -206,6 +206,7 @@ CLI-программа — это дерево узлов `CommandSpec`. Каж�
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -234,10 +235,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## Декларативный API — derive `@command` {#declarative-api-command-derive}
 
 :::caution{title="Статус понижения декларативных атрибутов"}
-Компилятор пока не генерирует парсер команд или фабрику `CommandSpec` из
-`@command`. Стройте исполняемые спецификации с помощью `AppBuilder` и
-подключайте обработчики, принимающие `&HandlerContext`. Пользовательская
-запись `Args` не может выступать параметром `fn main`.
+`@command` подключён в проходе компилятора `DeriveCommand` для **типов-записей** и генерирует фабрику `__cli_spec_for_<TypeName>() -> CommandSpec`. Перечисления подкоманд на основе сумм-типов и пользовательские параметры `Args` непосредственно в `fn main` пока не подключены; для полноценных деревьев подкоманд и пользовательской диспетчеризации стройте спецификации с помощью `AppBuilder` и регистрируйте обработчики, принимающие `&HandlerContext`.
 :::
 
 `core.cli.derive` определяет вспомогательные средства понижения

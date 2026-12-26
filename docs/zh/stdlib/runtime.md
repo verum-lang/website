@@ -8,7 +8,7 @@ status_defects:
   - area: "解释器中的原生线程"
     summary: "pthread 的创建、join 与 detach 会显式拒绝执行。解释器不提供原生线程回调的隔离并发执行。"
   - area: "线程池"
-    summary: "在解释器下支持提交任务和 join 等待任务完成。通过任务句柄获取返回值的功能尚未实现；请使用通道（channel）传递结果。"
+    summary: "在解释器下支持提交任务以及通过 PoolTaskHandle.join 获取整数结果；泛型类型返回值仍需通过通道（channel）传递。"
   - area: "上下文桥接"
     summary: "在单个任务中读取与写入上下文槽位可正常工作。两个任务并行写入同一槽位不保证一致性；请将上下文限制在提供它的任务内部使用。"
   - area: "栈分配"
@@ -19,7 +19,7 @@ status_defects:
     summary: "在解释器下跨休眠（sleep）测量经过的时间并不可靠。请改为直接在两端读取时钟。"
 locale: "zh"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "ea4f787d96622cda"
+canonicalSha256: "208e8094b482b715"
 slug: "/zh/docs/stdlib/runtime"
 ---
 

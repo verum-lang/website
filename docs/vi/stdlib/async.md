@@ -6,7 +6,7 @@ status: partial
 status_detail: "Phạm vi kiểm thử tuân thủ khác nhau tùy theo API và backend. Một số chương trình bất đồng bộ biên dịch và chạy ở chế độ native, nhưng điều này không chứng minh sự tương đồng cho mọi bộ thực thi, thời hạn, đường dẫn hủy bỏ hay dọn dẹp tài nguyên. Chuỗi lệnh LocalExecutor được mô tả trên trang này sẽ gây panic ngay khi có tác vụ cần điều phối, và block_on cũng thất bại; sử dụng spawn kết hợp await trên handle thì hoạt động — xem mục LocalExecutor."
 locale: "vi"
 canonicalId: "stdlib/async"
-canonicalSha256: "01ff3df53cbeff78"
+canonicalSha256: "0eca2a41e9b0c396"
 slug: "/vi/docs/stdlib/async"
 ---
 
@@ -789,7 +789,7 @@ async fn* stream_events(url: &Text) -> Event using [Http] {
     }
 }
 
-for await event in stream_events("wss://…") using [Http] {
+for await event in stream_events("wss://…") {
     handle(event);
 }
 ```
@@ -1176,7 +1176,7 @@ current_runtime() -> Maybe<&AsyncRuntime>
 Bộ thực thi đơn luồng cho các future `!Send`:
 
 ```verum
-let exec = LocalExecutor.new();
+let mut exec = LocalExecutor.new();
 exec.spawn_local(future);
 exec.spawn_local(main_future);
 // `run_until_complete(&mut self) -> Int` KHÔNG nhận future và trả về

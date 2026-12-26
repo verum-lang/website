@@ -4,7 +4,7 @@ title: Dile Genel Bakış
 description: "Verum dil yüzeyinin haritası — sözlüksel yapı, türler, bellek, bağlamlar, hesaplama özellikleri, metaprogramlama ve kanıtlar."
 locale: "tr"
 canonicalId: "language/overview"
-canonicalSha256: "ff0a61da47101f6e"
+canonicalSha256: "1fe1156f81ac165c"
 slug: "/tr/docs/language/overview"
 ---
 
@@ -309,11 +309,15 @@ olarak çıkarsar.
 
 ```verum
 meta fn derive_serialize<T>() -> TokenStream using TypeInfo {
+    let type_ident = Token.ident(TypeInfo.simple_name_of<T>());
     let fields = TypeInfo.fields_of<T>();
     quote {
-        implement Serialize for $T {
+        implement Serialize for $type_ident {
             fn write(&self, out: &mut Writer) {
-                $[for f in fields { out.write(self.${f.name}); }]
+                $[for f in fields {
+                    let fname = Token.ident(f.name.clone());
+                    out.write(self.$fname);
+                }]
             }
         }
     }

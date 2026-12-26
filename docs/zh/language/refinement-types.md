@@ -4,7 +4,7 @@ title: "精化类型"
 description: "Verum 文档：精化类型。"
 locale: "zh"
 canonicalId: "language/refinement-types"
-canonicalSha256: "581995b2836653a9"
+canonicalSha256: "c8e24e12044d80aa"
 slug: "/zh/docs/language/refinement-types"
 ---
 
@@ -322,9 +322,9 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 
 关于 `Refine` 规则及其周围的信任体系，请参阅 **[架构 → 可信内核](/zh/docs/architecture/trusted-kernel)**。
 
-## 配置项 {#configuration-knobs}
+## 编译器配置项（Rust crate 内部实现） {#configuration-knobs}
 
-`RefinementConfig`（传递给 `RefinementChecker::new`）公开了四个配置字段，检查器均会实际遵从：
+在编译器的 `verum_types` crate 中，`RefinementConfig`（传递给 `RefinementChecker::new`）公开了四个配置字段，检查器均会实际遵从：
 
 | 字段             | 默认值  | 所控制的行为                                            |
 |------------------|---------|---------------------------------------------------------|
@@ -333,7 +333,7 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 | `enable_cache`   | `true`  | 验证条件 (VC) 记忆化缓存。缓存键为 `hash(predicate, value)`；相同义务将短路返回。 |
 | `max_cache_size` | `10000` | 当缓存条目数达到此上限时，驱逐最低的 1/10（类 LRU 裁剪）。 |
 
-自定义后端实现 `SmtBackend` trait，并可重写 `set_timeout_ms` 以转发单次查询预算。未重写它的后端会继承一个空操作的默认实现——该 trait 扩展特意保持源码兼容，以便外部实现者在新增开关时无需修改即可编译。
+编译器内部的自定义求解器适配器实现 `verum_smt` 中的 Rust `SmtBackend` trait，并可重写 `set_timeout_ms` 以转发单次查询预算（未重写时继承源码兼容的空操作默认实现）。
 
 ## 交叉参考 {#cross-references}
 

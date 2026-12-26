@@ -4,7 +4,7 @@ title: Styling & Themes
 description: "Farben, Modifikatoren, Themes und wahrnehmungsgerechtes Downsampling für 16-Farben-Terminals."
 locale: "de"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "9e9f2bf835d7c00d"
+canonicalSha256: "1c5d817e981540d1"
 slug: "/de/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Leitfaden zu core.term.style; core-tests/term/style/color besitzt nur eine Regressionsabdeckung, während die Suiten modifier, theme und profile weiterhin unverifiziert sind."
@@ -111,11 +111,11 @@ ausgelegt, annähernd wahrnehmungsgleichförmig zu sein.
 
 :::caution{title="Das Profil kann nicht erzwungen werden"}
 
-Es gibt kein `set_color_profile`. `Terminal` legt
-`color_profile: ColorProfile.TrueColor` bei der Konstruktion fest
-(`core/term/render/frame.vr:81`) und stellt ausschließlich einen GETTER
-bereit — `t.color_profile() -> ColorProfile` in Zeile :154. Ein Programm kann
-also abfragen, unter welchem Profil es rendert, aber keines auswählen.
+`Terminal.new()` erkennt `color_profile` automatisch über `detect_capabilities(...)`
+(`core/term/render/frame.vr`) und stellt ausschließlich einen Getter bereit —
+`t.color_profile() -> ColorProfile`. Es gibt keinen Setter `set_color_profile`,
+sodass ein Programm zwar prüfen kann, welches Profil erkannt wurde, dieses auf
+einer `Terminal`-Instanz jedoch nicht überschreiben kann.
 
 Für Entwicklung und Tests sollten Sie am Ort der Verwendung herabstufen:
 lesen Sie `t.color_profile()` aus und wählen Sie daraus Ihre eigene Palette,
@@ -171,21 +171,22 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
-    Block.new()
+    let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(Style.new().fg(t.border).bg(t.surface))
-        .render(f.size(), f.buffer);
+        .style(t.surface)
+        .border_style(t.border);
+    f.render_widget(&block, f.size());
 }
 ```
 
-Für ein eigenes Theme:
+Für ein eigenes Theme (jedes Rollenfeld ist ein `Style`, keine bloße `Color`):
 
 ```verum
 let corporate = Theme {
-    surface: Color.TrueColor(Rgb.new(18, 18, 24)),
-    primary: Color.TrueColor(Rgb.new(230, 230, 240)),
-    accent:  hex("00b4d8"),
+    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
     ..Theme.dark()
 };
 ```
@@ -218,8 +219,14 @@ Vordergrundfarben.
 
 ## Hyperlinks {#hyperlinks}
 
+Hyperlinks werden über `TextSpan.hyperlink(uri)` (`core.term.style.hyperlink`) an `TextSpan`-Werte angehängt und geben ein `HyperlinkSpan` zurück:
+
 ```verum
-style.hyperlink("https://verum-lang.org")
+mount core.term.style.hyperlink;
+mount core.term.widget.paragraph.TextSpan;
+
+let link = TextSpan.styled("Verum", Style.new().fg(Color.Blue).underlined())
+    .hyperlink("https://verum-lang.org");
 ```
 
 Nutzt im Hintergrund OSC 8. Terminals, die OSC 8 nicht unterstützen, ignorieren

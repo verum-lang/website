@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anneau 1.5 (byte-primitive). Implémentations en Verum pur de Ed25519, NIST P-256, X25519, ECVRF et BLS12-381. Les suites de conformité sous core-tests/security/ecc/* restent non vérifiées dans l'inventaire ; X25519 reproduit les vecteurs de la RFC 7748 sous l'interpréteur et BLS12-381 s'exécute nativement en Niveau 1 AOT."
 locale: "fr"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "1dfd361837922c22"
+canonicalSha256: "f940b641dd7f3f9f"
 slug: "/fr/docs/stdlib/security/ecc"
 ---
 
@@ -560,8 +560,8 @@ exercée séparément.
   X25519 pour l’hybride post-quantique `X25519MLKEM768`.
 - [`core.security.kdf.hkdf`](/fr/docs/stdlib/security/kdf) — post-traitez
   toujours le secret partagé via HKDF.
-- [`core.subtle`](/fr/docs/stdlib/subtle) — `zeroise` pour effacer la mémoire
-  des scalaires ; `constant_time_eq` si vous comparez des clés publiques.
+- [`core.subtle`](/fr/docs/stdlib/subtle) — `core.subtle.zeroize.secure_zero` pour effacer la mémoire
+  des scalaires ; `core.subtle.constant_time.constant_time_eq` si vous comparez des clés publiques.
 - [`core.net.tls`](/fr/docs/stdlib/net/tls/) — consomme X25519 dans le
   `key_share` de négociation TLS 1.3.
 

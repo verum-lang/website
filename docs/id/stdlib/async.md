@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cakupan kesesuaian bervariasi menurut API dan backend. Beberapa program asinkron dikompilasi dan berjalan secara natif, tetapi ini tidak menetapkan paritas untuk setiap eksekutor, tenggat waktu, pembatalan, atau jalur pembersihan. Urutan LocalExecutor yang dijelaskan halaman ini mengalami panic segera setelah memiliki tugas untuk dijalankan, dan block_on juga gagal; spawn disertai menunggu handle-nya berfungsi — lihat bagian LocalExecutor."
 locale: "id"
 canonicalId: "stdlib/async"
-canonicalSha256: "01ff3df53cbeff78"
+canonicalSha256: "0eca2a41e9b0c396"
 slug: "/id/docs/stdlib/async"
 ---
 
@@ -801,7 +801,7 @@ async fn* stream_events(url: &Text) -> Event using [Http] {
     }
 }
 
-for await event in stream_events("wss://…") using [Http] {
+for await event in stream_events("wss://…") {
     handle(event);
 }
 ```
@@ -1188,7 +1188,7 @@ current_runtime() -> Maybe<&AsyncRuntime>
 Eksekutor ber-thread tunggal untuk future `!Send`:
 
 ```verum
-let exec = LocalExecutor.new();
+let mut exec = LocalExecutor.new();
 exec.spawn_local(future);
 exec.spawn_local(main_future);
 // `run_until_complete(&mut self) -> Int` takes NO future and returns the

@@ -4,7 +4,7 @@ title: Kiến trúc
 description: Kiến trúc bảy tầng của khung TUI Verum và lý do thiết kế theo cấu trúc đó.
 locale: "vi"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/vi/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Hướng dẫn khái niệm kiến trúc cho core.term; mức độ tuân thủ theo từng mô-đun được theo dõi trên các trang tham chiếu của core.term."
@@ -127,7 +127,7 @@ Ba bộ máy bố cục, mỗi bộ phù hợp với một lớp bài toán khá
 
 Mô-đun: `core.term.widget`
 
-Mọi widget đều triển khai `Widget` (không trạng thái — `render(&self, area: Rect, buf: &mut Buffer)`) hoặc `StatefulWidget` (có kiểu liên kết `type State` và `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). Thư viện cung cấp sẵn hai mươi widget; xem [danh mục widget](../widgets/overview.md) để biết danh sách đầy đủ.
+Mọi widget đều triển khai `Widget` (không trạng thái — `render(&self, area: Rect, buf: &mut Buffer)`) hoặc `StatefulWidget` (có kiểu liên kết `type State` và `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). Thư viện cung cấp sẵn 19 widget tích hợp; xem [danh mục widget](../widgets/overview.md) để biết danh sách đầy đủ.
 
 ## Tầng 6 — Khung ứng dụng {#layer-6-app-framework}
 

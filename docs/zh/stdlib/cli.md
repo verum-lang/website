@@ -7,7 +7,7 @@ status_detail: "解释器单元测试覆盖了 core.cli.error 中的 ExitCode、
 slug: "/zh/docs/stdlib/cli"
 locale: "zh"
 canonicalId: "stdlib/cli"
-canonicalSha256: "690e208b498297eb"
+canonicalSha256: "321e2db4fd9836e2"
 ---
 
 # `core.cli` — 声明式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -169,6 +169,7 @@ fn main() {
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -197,7 +198,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## 声明式 API — `@command` 派生 {#declarative-api-command-derive}
 
 :::caution{title="声明式属性降级状态"}
-编译器尚未支持从 `@command` 自动生成命令解析器或 `CommandSpec` 工厂。请使用 `AppBuilder` 构建可运行的规范，并绑定接收 `&HandlerContext` 的处理函数。自定义的 `Args` 记录不能作为 `fn main` 的参数。
+`@command` 已在编译器的 `DeriveCommand` 遍中为**记录类型**接入，会生成 `__cli_spec_for_<TypeName>() -> CommandSpec` 工厂函数。和类型子命令枚举以及直接在 `fn main` 上使用自定义 `Args` 参数尚不支持；如需完整的子命令树与自定义分派，请使用 `AppBuilder` 构建规范并注册接收 `&HandlerContext` 的处理函数。
 :::
 
 `core.cli.derive` 定义了针对 `core/cli/derive_example.vr` 中所演示属性语法的降级辅助函数（`FieldKindHint`、`flag_from_meta`、`arg_from_meta`、`handler_ref`）：
@@ -488,6 +489,7 @@ assert(check_command(&cmd, &List.from([Permission.FilesystemWrite]), &policy).is
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.ArgSpec;
 mount core.cli.testing.{try_parse, argv_of, fuzz_one};
 

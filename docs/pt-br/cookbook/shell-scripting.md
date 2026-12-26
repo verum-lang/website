@@ -3,7 +3,7 @@ title: Scripts de shell
 description: Scripts de shell com qualidade de produção, escape com segurança de tipos, concorrência estruturada, DSLs tipadas de comandos e verificação.
 locale: "pt-br"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "9ded5bfbd692ab14"
+canonicalSha256: "c3f0c2151e21b6e9"
 slug: "/pt-br/docs/cookbook/shell-scripting"
 ---
 
@@ -164,8 +164,8 @@ stream.for_each(|line| {
 ### Cancelamento com período de carência {#cancellation-with-grace-period}
 
 ```verum
-let token = CancellationToken.with_timeout(d#"30s");
-match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
+let token = CancellationToken.with_timeout(dur#"30s");
+match sh_with_cancel(&"./long-task.sh".into(), &token, dur#"5s").await {
     Result.Ok(r)  => print(r.text()),
     Result.Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
     Result.Err(e) => die(&f"{e}", 1),
@@ -180,7 +180,7 @@ e então escala para `SIGKILL` — seguindo as convenções padrão de encerrame
 ```verum
 let exec = Executor.new()
     .with_retry(ShellRetryPolicy.simple(5))
-    .with_timeout(d#"30s");
+    .with_timeout(dur#"30s");
 let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
 ```
 

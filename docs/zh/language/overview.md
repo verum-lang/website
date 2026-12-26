@@ -4,7 +4,7 @@ title: "语言概览"
 description: "Verum 语言全貌图谱——词法结构、类型、内存、上下文、计算属性、元编程与证明。"
 locale: "zh"
 canonicalId: "language/overview"
-canonicalSha256: "ff0a61da47101f6e"
+canonicalSha256: "1fe1156f81ac165c"
 slug: "/zh/docs/language/overview"
 ---
 
@@ -222,11 +222,15 @@ fn read_config(path: &Path) throws(IoError) -> Config
 
 ```verum
 meta fn derive_serialize<T>() -> TokenStream using TypeInfo {
+    let type_ident = Token.ident(TypeInfo.simple_name_of<T>());
     let fields = TypeInfo.fields_of<T>();
     quote {
-        implement Serialize for $T {
+        implement Serialize for $type_ident {
             fn write(&self, out: &mut Writer) {
-                $[for f in fields { out.write(self.${f.name}); }]
+                $[for f in fields {
+                    let fname = Token.ident(f.name.clone());
+                    out.write(self.$fname);
+                }]
             }
         }
     }

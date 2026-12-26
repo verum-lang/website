@@ -4,7 +4,7 @@ title: "Verificação Gradual"
 description: "Documentação do Verum: Verificação Gradual."
 locale: "pt-br"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "76f195c6927bff58"
+canonicalSha256: "ffba309da42b105c"
 slug: "/pt-br/docs/verification/gradual-verification"
 ---
 
@@ -119,9 +119,8 @@ de um veredicto booleano, portanto seu ν é um **limite superior**, não
 um valor fixo. Uma síntese bem-sucedida colapsa para o ν da estratégia
 da testemunha (conforme MSFS Thm 4.4).
 
-`formal` é o padrão recomendado e é o que `verum verify` seleciona
-quando nenhum `--mode` é passado; `@verify` sem argumento comporta-se da
-mesma forma.
+`proof` é o que `verum verify` seleciona quando nenhum `--mode` é passado;
+`@verify` sem argumento assume `formal` por padrão (descarga SMT completa).
 
 ### Onde fica o despacho {#where-the-dispatch-lives}
 
@@ -168,8 +167,8 @@ verum verify --mode cubical      # prova focada em táticas cúbicas
 verum verify --mode dependent    # prova focada em tipos dependentes
 ```
 
-No nível do projeto, defina um padrão e sobrescritas por módulo na seção
-`[verify]` de `verum.toml`:
+No nível do projeto, defina padrões na seção `[verify]` de `verum.toml`
+(observação: sobrescritas por módulo `[verify.modules."..."]` são analisadas pelo esquema de manifesto como chaves prospectivas e ainda não estão conectadas ao despacho de verificação):
 
 ```toml
 [verify]

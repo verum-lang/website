@@ -4,7 +4,7 @@ title: "Безпека"
 description: "Створення безпечних програм на Verum — і на що варто звернути увагу."
 locale: "uk"
 canonicalId: "guides/security"
-canonicalSha256: "5c70bb8f32515d46"
+canonicalSha256: "f0ba7d78685ee741"
 slug: "/uk/docs/guides/security"
 ---
 
@@ -62,7 +62,7 @@ slug: "/uk/docs/guides/security"
 - **Код сталого часу (constant-time)** — компілятор не гарантує стійкості до
   атак сторонніми каналами за замовчуванням. Криптопримітиви стандартної бібліотеки
   мають сталий час виконання за побудовою, а
-  [`core.subtle.constant_time_eq`](/uk/docs/stdlib/subtle)
+  [`core.subtle.constant_time.constant_time_eq`](/uk/docs/stdlib/subtle)
   є обов’язковою для будь-якого порівняння секретних байтів. Не робіть розгалужень
   на основі секретних байтів у власному коді.
 - **Довіра до ланцюга постачання** — див. [модель довіри](/uk/docs/tooling/cog-packages#trust-model)

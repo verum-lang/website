@@ -6,7 +6,7 @@ status: partial
 status_detail: "平台系統呼叫繫結、作業系統時間／行程／記憶體橋接，以及 V-LLSI 抽象在 Linux、macOS 與 Windows 上具備直譯器與原生的 partial 涵蓋率；嵌入式與無執行期（no-runtime）模組則受建置閘控並單獨測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4ed2fba89bcf821c"
+canonicalSha256: "ecfcd68b37100f0f"
 slug: "/zh-tw/docs/stdlib/sys"
 ---
 
@@ -63,7 +63,7 @@ slug: "/zh-tw/docs/stdlib/sys"
 
 下表彙整了已記錄的模組稽核結果，並非最新的跨平台重新驗證。請將每一列與其對應的模組頁面及連結稽核紀錄一併閱讀。直譯器測試套件通過並不代表原生或 Windows 平台已獲完整支援。特別須注意：
 
-* Windows 檔案層尚未完成。例如，`core.io.file` 雖選用了 Windows 檔案位置常數，但仍依賴尚未實作 Windows 版本的檔案操作。Windows 具備目錄疊代器與寬字元路徑繫結，但其在 Windows 上的執行期行為仍未經實測驗證。詳情請參閱[檔案 I/O](./io.md)。
+* Windows 系統呼叫繫結（`core.sys.windows.*`）與 `core.io.file` / `core.io.fs` 目錄及寬字元路徑包裝已通過 `@cfg(target_os = "windows")` 原始碼准入檢查，但其在 Windows 主機上的執行期行為在 CI 中仍未經實測驗證。詳情請參閱[檔案 I/O](./io.md)。
 * 部分 `core.sys` 介面目前僅可透過直譯器存取；針對掛載標準程式庫子模組之程式的提前編譯（AOT）路徑，屬於本頁未涵蓋的獨立議題。
 
 :::

@@ -3,7 +3,7 @@ title: 逾時、重試、斷路器與艙壁隔離
 description: 針對不穩定遠端服務的優雅降級與容錯模式 — 逾時、指數退避、斷路器、艙壁隔離與有界鍵控速率限制器。
 locale: "zh-tw"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "d74fe7e7c05cf188"
+canonicalSha256: "3ca54bb2e2a6eb4a"
 slug: "/zh-tw/docs/cookbook/resilience"
 ---
 
@@ -82,7 +82,7 @@ mount core.net.weft.handler.{WeftRequest};
 mount core.time.{Duration, Instant};
 
 context Deadline {
-    fn get() -> Instant;
+    fn get(&self) -> Instant;
 }
 
 type FixedDeadline is {
@@ -90,7 +90,7 @@ type FixedDeadline is {
 };
 
 implement Deadline for FixedDeadline {
-    fn get() -> Instant { self.at }
+    fn get(&self) -> Instant { self.at }
 }
 
 async fn handle(req: WeftRequest) -> Result<Response, ServiceError>

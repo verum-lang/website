@@ -3,7 +3,7 @@ title: Shell 指令碼撰寫
 description: "具備型別安全跳脫、結構化並行、具型別命令 DSL 與驗證機制的生產級 Shell 指令碼。"
 locale: "zh-tw"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "9ded5bfbd692ab14"
+canonicalSha256: "c3f0c2151e21b6e9"
 slug: "/zh-tw/docs/cookbook/shell-scripting"
 ---
 
@@ -142,8 +142,8 @@ stream.for_each(|line| {
 ### 含寬限期的取消機制 {#cancellation-with-grace-period}
 
 ```verum
-let token = CancellationToken.with_timeout(d#"30s");
-match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
+let token = CancellationToken.with_timeout(dur#"30s");
+match sh_with_cancel(&"./long-task.sh".into(), &token, dur#"5s").await {
     Result.Ok(r)  => print(r.text()),
     Result.Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
     Result.Err(e) => die(&f"{e}", 1),
@@ -157,7 +157,7 @@ match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
 ```verum
 let exec = Executor.new()
     .with_retry(ShellRetryPolicy.simple(5))
-    .with_timeout(d#"30s");
+    .with_timeout(dur#"30s");
 let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
 ```
 

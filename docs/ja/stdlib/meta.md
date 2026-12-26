@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタプリタ適合性テストでは core.meta 全体の純粋データサーフェスをカバーしています（attribute、quote、span、token、contexts は partial、mod、reflection、tactic、oracle、diakrisis_attrs、framework_hygiene は regression-only）。コンパイラ提供のコンテキストディスパッチャは、独立したランタイムライブラリではなくコンパイラのコンパイル時メタ評価器内で実行されます。"
 locale: "ja"
 canonicalId: "stdlib/meta"
-canonicalSha256: "7db1f2c2d94b7d92"
+canonicalSha256: "87af4e31cd9b388e"
 slug: "/ja/docs/stdlib/meta"
 ---
 
@@ -79,9 +79,10 @@ mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
 
 ```verum
 mount core.meta.{TokenStream, TypeKind};
+mount core.meta.token.Token;
 mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
 
-@derive_macro
+@derive_macro("Debug")
 meta fn derive_debug<T>() -> TokenStream using MetaDerive {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
@@ -92,18 +93,20 @@ meta fn derive_debug<T>() -> TokenStream using MetaDerive {
         return TokenStream.empty();
     }
 
-    let name = TypeInfo.simple_name_of<T>();
+    let type_name_text = TypeInfo.simple_name_of<T>();
+    let type_ident = Token.ident(type_name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     quote {
-        implement Debug for $name {
+        implement Debug for $type_ident {
             fn fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError> {
-                f.write_str(${name})?;
+                f.write_str(${type_name_text})?;
                 f.write_str(" { ")?;
                 $[for field in fields {
+                    let fname = Token.ident(field.name.clone());
                     f.write_str(${field.name})?;
                     f.write_str(": ")?;
-                    f.write_str(f"{self.${field.name}:?}")?;
+                    f.write_str(f"{self.$fname:?}")?;
                     f.write_str(", ")?;
                 }]
                 f.write_str("}")
@@ -276,14 +279,14 @@ meta fn make_pair_tokens(lhs: Int, rhs: Int) -> TokenStream {
 
 ### `quote { ... }` 補間構文 {#quote-interpolation-syntax}
 
-`quote { ... }` 言語構文は、`QuotePart.{Literal, Interpolate, Repeat}` を使用して `__quote_impl(parts: List<QuotePart>, span: MetaSpan) -> TokenStream` にコンパイルされます。
+パーサは `quote { ... }` を直接 `ExprKind::Quote` としてパースし、メタ評価器がコンパイル時評価中にスプライスを展開して `TokenStream` を生成します。なお、`Text` 値をスプライスすると文字列リテラルトークンが出力されるため、型位置やフィールド名位置にスプライスする場合は `Token.ident(...)` で識別子名をラップしてください。
 
 | 構文 | 意味 | 例 |
 |---|---|---|
 | `$ident` | スコープ内の変数を補間 | `let $name = 0;` |
 | `${expr}` | メタ式を評価しそのトークンをスプライス | `fn ${fn_name}() -> Int { ${value} }` |
-| `$[for x in iter { ... }]` | イテレータ上でクォート内トークンを反復展開 | `$[for f in fields { self.${f.name}, }]` |
-| `$$` | リテラル `$` トークンを出力 | `let label = "$$100";` |
+| `$[for x in iter { ... }]` | イテレータ上でクォート内トークンを反復展開 | `$[for f in fields { let n = Token.ident(f.name); self.$n, }]` |
+| `$$` / `$$$` | 外側のクォートレベル（`N-2`、`N-3`）を対象とするマルチステージスプライス | `quote { quote { $$outer_expr } }` |
 
 ### `ToTokens` プロトコル {#totokens-protocol}
 

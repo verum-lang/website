@@ -8,7 +8,7 @@ status_defects:
   - area: "yorumlayıcıda yerel iş parçacıkları"
     summary: "pthread oluşturma, birleştirme (join) ve ayırma (detach) açıkça reddedilir. Yorumlayıcı, yerel iş parçacığı geri çağrılarının yalıtılmış eşzamanlı yürütmesini sağlamaz."
   - area: "iş parçacığı havuzu"
-    summary: "İş gönderme ve birleştirme yorumlayıcı altında çalışır. Bir görev tutamacı üzerinden değer alma uygulanmamıştır; bunun yerine sonuçları bir kanal üzerinden aktarın."
+    summary: "İş gönderme ve PoolTaskHandle.join aracılığıyla tamsayı sonuçları birleştirme yorumlayıcı altında çalışır; genel tipli dönüş değerleri için sonuçlar hâlâ bir kanal üzerinden aktarılır."
   - area: "bağlam köprüsü"
     summary: "Bağlam yuvaları tek bir görevden doğru biçimde okunur ve yazılır. İki görevin aynı yuvaya paralel olarak yazması tutarlı değildir; bir bağlamı onu sağlayan görevle sınırlandırın."
   - area: "yığın ayırma"
@@ -19,7 +19,7 @@ status_defects:
     summary: "Bir uyku (sleep) boyunca geçen süreyi ölçmek yorumlayıcı altında güvenilir değildir. Bunun yerine her iki tarafta doğrudan saati okuyun."
 locale: "tr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "ea4f787d96622cda"
+canonicalSha256: "208e8094b482b715"
 slug: "/tr/docs/stdlib/runtime"
 ---
 

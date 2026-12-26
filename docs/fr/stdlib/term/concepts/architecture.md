@@ -4,7 +4,7 @@ title: Architecture
 description: "L’architecture en sept couches du framework TUI de Verum et les raisons de cette organisation."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/fr/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Guide conceptuel d'architecture pour core.term ; la conformité par module est suivie sur les pages de référence de core.term."
@@ -170,7 +170,7 @@ Chaque widget implémente soit `Widget` (sans état —
 `render(&self, area: Rect, buf: &mut Buffer)`), soit `StatefulWidget` (avec un
 type associé `type State` et
 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). La
-bibliothèque comprend vingt widgets ; consultez
+bibliothèque comprend 19 widgets intégrés ; consultez
 [l'index des widgets](../widgets/overview.md) pour la liste complète.
 
 ## Couche 6 — Framework d’application {#layer-6-app-framework}

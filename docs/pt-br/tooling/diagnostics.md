@@ -4,7 +4,7 @@ title: Diagnósticos de falha
 description: Como o conjunto de ferramentas Verum captura pânicos e sinais fatais, e como inspecionar os relatórios estruturados de falha que ele produz.
 locale: "pt-br"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/pt-br/docs/tooling/diagnostics"
 ---
 
@@ -149,7 +149,7 @@ Fases típicas:
 
 Código de terceiros que embute `verum_compiler` / `verum_vbc` pode
 empilhar seus próprios breadcrumbs adquirindo um guard com escopo de
-`verum_error.breadcrumb.enter("mytool.stage", file_path)`. O guard é
+`verum_error::breadcrumb::enter("mytool.stage", file_path)` (API da crate Rust do compilador). O guard é
 automaticamente removido na saída do escopo, de modo que um breadcrumb
 não pode sobreviver ao trabalho que o envolve.
 

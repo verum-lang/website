@@ -4,7 +4,7 @@ title: "Образцы"
 description: "Документация Verum: образцы."
 locale: "ru"
 canonicalId: "language/patterns"
-canonicalSha256: "3179396253e29700"
+canonicalSha256: "78903bbcd81869e8"
 slug: "/ru/docs/language/patterns"
 ---
 
@@ -440,7 +440,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `use_refinement`  | `true`       | Направляет уточнённые типы (`Int{x: x > 0}` и т. п.) через анализ с учётом уточнений, отсекающий невозможные случаи. |
 | `use_smt_guards`  | `false`      | Главный переключатель пути верификации стражей через SMT. Этот путь также требует, чтобы `guard_verifier` был `Some` (вызывающий код внедряет его из `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
 | `solver_timeout_ms` | `100`        | Передаётся в `SmtGuardConfig.timeout_ms` при запуске формальной верификации стражей. |
-| `guard_verifier`  | `None`       | Необязательный внедрённый `&dyn GuardVerifier`. Типаж описан в `verum_types`; конкретные реализации адаптера находятся в `verum_smt`. |
+| `guard_verifier`  | `None`       | Необязательный внедрённый `&dyn GuardVerifier` (внутренний Rust-типаж компилятора в `verum_types`; конкретные реализации адаптера находятся в `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
 

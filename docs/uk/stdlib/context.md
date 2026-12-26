@@ -6,7 +6,7 @@ status: partial
 status_detail: "Відповідність в інтерпретаторі охоплює core.context.{scope,error,provider,standard,mod} (при цьому окремі випадки provider і mod верифіковано на обох рівнях); композиція шарів знижується компілятором і тестується в мовному наборі відповідності."
 locale: "uk"
 canonicalId: "stdlib/context"
-canonicalSha256: "6f4465868e4a119b"
+canonicalSha256: "ce7791c09da360f9"
 slug: "/uk/docs/stdlib/context"
 ---
 
@@ -48,8 +48,8 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
-    let err = ContextError.NotFound("Database");
-    assert(err is ContextError.NotFound(_));
+    let err = ContextError.NotFound { context_name: "Database" };
+    assert(err is ContextError.NotFound { .. });
 }
 ```
 

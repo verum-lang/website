@@ -159,7 +159,7 @@ extern "C" {
 
 let a = CPoint { x: 0.0, y: 0.0 };
 let b = CPoint { x: 3.0, y: 4.0 };
-let d = unsafe { distance(&a, &b) };     // 5.0
+let d = unsafe { distance(&a as *const CPoint, &b as *const CPoint) };     // 5.0
 ```
 
 `@repr(C)` guarantees:

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities와 core-tests/term/app/accessibility는 complete 상태이고, core-tests/term/app/command는 stable 상태이며, 인터프리터에서 core-tests/term/raw/escape와 core-tests/term/layout/constraint는 partial 커버리지를, core-tests/term/style/color는 regression-only 커버리지를 보유합니다. 나머지 이벤트, 렌더링, 위젯 및 앱 루프 스위트는 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/term"
-canonicalSha256: "e73556ee2a15b01a"
+canonicalSha256: "1210c590fca814c4"
 slug: "/ko/docs/stdlib/term"
 ---
 
@@ -286,8 +286,10 @@ public type Styled is protocol {
 
 `Widget.render`는 `&self`를 차용하는 반면 `StatefulWidget.render`는 `self`를
 소비하고 `&mut Self.State`와 함께 `&mut Buffer`에 기록한다는 점에 유의하십시오.
-`Frame`을 사용할 때는 무상태 위젯에 대해 `frame.render_widget(&widget, area)`를
-호출하거나, 상태 유지 위젯에 대해 `widget.render(area, &mut frame.buffer, &mut state)`를
+`Model.view(&self, frame: &mut Frame)` 내부에서는 무상태 위젯에 대해
+`frame.render_widget(&widget, area)`를 호출하십시오(`Frame.buffer`는 비공개이므로,
+테스트나 사용자 정의 파이프라인에서 상태 유지 위젯을 `Buffer`에 직접 렌더링하거나
+`Widget` 어댑터로 감싸야 합니다).
 호출하십시오.
 
 ### 내장 위젯 19종 전체 {#all-19-built-in-widgets}
@@ -379,12 +381,15 @@ implement Model for Counter {
 
     fn handle_event(&self, e: Event) -> Maybe<Msg> {
         match e {
-            Event.Key(k) => match k.code() {
-                KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
-                KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
-                KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
-                _ => Maybe.None,
-            },
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
+                    KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
             _ => Maybe.None,
         }
     }

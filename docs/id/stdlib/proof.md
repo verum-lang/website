@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc stabil di bawah interpreter; core.proof.reflection belum terverifikasi dalam inventaris kesesuaian; contracts_old, tactics, dan kernel_bridge belum diaudit. Kontainer bukti runtime menyimpan artefak dan tidak dengan sendirinya menetapkan penerimaan logis."
 locale: "id"
 canonicalId: "stdlib/proof"
-canonicalSha256: "b562f9fb74302b51"
+canonicalSha256: "9fb25fb941f208ec"
 slug: "/id/docs/stdlib/proof"
 ---
 
@@ -483,8 +483,8 @@ theorem sum_positive(a: Int, b: Int)
 
 `core.proof.kernel_bridge` mengekspos deklarasi aksioma `@framework` yang
 dipasangkan dengan pengirim kernel algoritmik di `crates/verum_kernel/`
-(diperiksa melalui `verum audit --kernel-bridge` dan
-`verum audit --kernel-intrinsics`).
+(diperiksa melalui `verum audit --kernel-intrinsics` dan
+`verum audit --kernel-discharged-axioms`).
 
 :::warning{title="Batas kepercayaan"}
 Setiap deklarasi di `core.proof.kernel_bridge` adalah aksioma `@framework`,

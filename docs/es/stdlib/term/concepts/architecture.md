@@ -4,7 +4,7 @@ title: Arquitectura
 description: "La arquitectura de siete capas del framework TUI de Verum y por qué está organizada así."
 locale: "es"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/es/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Guía conceptual de arquitectura para core.term; la conformidad por módulo se registra en las páginas de referencia de core.term."
@@ -167,7 +167,7 @@ Cada widget implementa `Widget` (sin estado —
 `render(&self, area: Rect, buf: &mut Buffer)`) o `StatefulWidget` (con un tipo
 asociado `type State` y
 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). La
-biblioteca incluye veinte widgets; consulte el
+biblioteca incluye 19 widgets integrados; consulte el
 [índice de widgets](../widgets/overview.md) para ver la lista completa.
 
 ## Capa 6 — Framework de aplicaciones {#layer-6-app-framework}

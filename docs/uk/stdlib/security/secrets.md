@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Рівень 5.5 (інтеграційний клієнт); спільний AwsCredentials міститься в core.security.aws_credentials (Рівень 5). Набір core-tests/security/secrets/core_protocol залишається неперевіреним в інвентарі, а клієнти Vault/AWS/GCP потребують асинхронного мережевого доступу до живого або локального ендпоінта."
 locale: "uk"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "d502a8f5a696bcd1"
+canonicalSha256: "0e7289376060e3f5"
 slug: "/uk/docs/stdlib/security/secrets"
 ---
 
@@ -83,13 +83,13 @@ Manager, GCP Secret Manager, Kubernetes Secrets (із CSI-драйверами),
 
 ```verum
 public type SecretError is
-    | NotFound { name: Text }
+    | NotFound { public(in super) name: Text }
     | PermissionDenied(Text)                   // 403 / відмова IAM
     | Unavailable(Text)                         // 5xx / мережа
     | AuthenticationFailed(Text)                // локальна автентифікація відсутня/прострочена
     | Malformed(Text)                           // хибна форма корисного навантаження
-    | RateLimited { retry_after: Duration }     // бекенд попросив зачекати
-    | VersionNotFound { name: Text, version: SecretVersion }
+    | RateLimited { public(in super) retry_after: Duration }     // бекенд попросив зачекати
+    | VersionNotFound { public(in super) name: Text, public(in super) version: SecretVersion }
     | CryptoError(Text)                         // помилка розгортання / розшифрування KMS
     | Backend(Text);                            // загальна помилка конкретного бекенду
 ```
@@ -285,15 +285,18 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
+// Поля приватні; `Debug` виводить `"AwsCredentials([redacted])"`.
+// `AwsCredentials` наразі не реалізує занулення через `Drop`.
 public type AwsCredentials is {
     access_key_id: Text,
-    secret_access_key: Text,   // чутливе — зануляти при drop
+    secret_access_key: Text,
     session_token: Maybe<Text>,
 };
 
 implement AwsCredentials {
     public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
     public fn with_session_token(mut self, t: Text) -> AwsCredentials;
+    public fn access_key_id(&self) -> &Text;
 }
 
 public type AwsCredentialProvider is
@@ -492,16 +495,18 @@ implement CachedSecret {
 }
 ```
 
-### Занулення при звільненні (drop) {#zeroise-on-drop}
+### Занулення похідних буферів при звільненні (drop) {#zeroise-on-drop}
 
-Секрети у `Secret.data` та похідних даних потрібно затирати в пам’яті,
-коли вони більше не потрібні:
+`Secret` зберігає свої поля корисного навантаження приватними (вони доступні лише для читання через `secret.data()`, `secret.as_text()` і `secret.reference()`). Щоразу, коли ваш код копіює секретний матеріал у змінний буфер байтів або структуру ключа, очищуйте зріз за допомогою `core.subtle.zeroize.secure_zero(&mut [Byte])` після завершення роботи:
 
 ```verum
-implement Drop for Secret {
+mount core.subtle.zeroize.secure_zero;
+
+type DerivedKey is { bytes: [Byte; 32] };
+
+implement Drop for DerivedKey {
     fn drop(&mut self) {
-        // Очищення байтів секрету за допомогою core.subtle.zeroize
-        core.subtle.zeroize.secure_zero(&mut self.data);
+        secure_zero(&mut self.bytes[..]);
     }
 }
 ```
@@ -509,8 +514,8 @@ implement Drop for Secret {
 ### Ніколи не записуйте секрети в журнали {#never-log-secrets}
 
 Тип `Secret` не реалізує `Debug`. Якщо вам потрібен придатний для журналу
-ідентифікатор, записуйте **посилання** (`secret.reference.name`) — безпечні
-метадані.
+ідентифікатор, записуйте метадані **посилання** (`secret.reference()`),
+а не `secret.data()` чи `secret.as_text()`.
 
 ### Здійснюйте ротацію секретів, здійснюйте ротацію доступу {#rotate-secrets-rotate-access}
 

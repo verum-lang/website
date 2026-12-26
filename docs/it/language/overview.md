@@ -4,7 +4,7 @@ title: Panoramica del linguaggio
 description: La mappa della superficie linguistica di Verum — struttura lessicale, tipi, memoria, contesti, proprietà computazionali, metaprogrammazione e prove.
 locale: "it"
 canonicalId: "language/overview"
-canonicalSha256: "ff0a61da47101f6e"
+canonicalSha256: "1fe1156f81ac165c"
 slug: "/it/docs/language/overview"
 ---
 
@@ -306,11 +306,15 @@ compilatore inferisce separatamente le proprietà computazionali a tempo di comp
 
 ```verum
 meta fn derive_serialize<T>() -> TokenStream using TypeInfo {
+    let type_ident = Token.ident(TypeInfo.simple_name_of<T>());
     let fields = TypeInfo.fields_of<T>();
     quote {
-        implement Serialize for $T {
+        implement Serialize for $type_ident {
             fn write(&self, out: &mut Writer) {
-                $[for f in fields { out.write(self.${f.name}); }]
+                $[for f in fields {
+                    let fname = Token.ident(f.name.clone());
+                    out.write(self.$fname);
+                }]
             }
         }
     }

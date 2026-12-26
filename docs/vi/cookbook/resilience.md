@@ -3,7 +3,7 @@ title: "Thời gian chờ, thử lại, cầu dao ngắt mạch, vách ngăn"
 description: "Các mẫu thiết kế xử lý lỗi mượt mà khi làm việc với dịch vụ từ xa không ổn định — thời gian chờ, chờ giãn dần theo hàm mũ, cầu dao ngắt mạch, vách ngăn và bộ giới hạn tốc độ có giới hạn theo khóa."
 locale: "vi"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "d74fe7e7c05cf188"
+canonicalSha256: "3ca54bb2e2a6eb4a"
 slug: "/vi/docs/cookbook/resilience"
 ---
 
@@ -82,7 +82,7 @@ mount core.net.weft.handler.{WeftRequest};
 mount core.time.{Duration, Instant};
 
 context Deadline {
-    fn get() -> Instant;
+    fn get(&self) -> Instant;
 }
 
 type FixedDeadline is {
@@ -90,7 +90,7 @@ type FixedDeadline is {
 };
 
 implement Deadline for FixedDeadline {
-    fn get() -> Instant { self.at }
+    fn get(&self) -> Instant { self.at }
 }
 
 async fn handle(req: WeftRequest) -> Result<Response, ServiceError>

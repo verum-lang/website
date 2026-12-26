@@ -4,7 +4,7 @@ title: "架構"
 description: "Verum TUI 框架的七層架構與其設計考量。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/zh-tw/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "core.term 的架構概念指南；各模組的一致性狀態追蹤於 core.term 參考頁面。"
@@ -127,7 +127,7 @@ flowchart TB
 
 模組：`core.term.widget`
 
-每個元件都實作 `Widget`（無狀態——`render(&self, area: Rect, buf: &mut Buffer)`）或 `StatefulWidget`（帶有相關型別 `type State` 與 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`）。程式庫隨附二十種元件；完整清單請參閱[元件索引](../widgets/overview.md)。
+每個元件都實作 `Widget`（無狀態——`render(&self, area: Rect, buf: &mut Buffer)`）或 `StatefulWidget`（帶有相關型別 `type State` 與 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`）。程式庫隨附 19 種內建元件；完整清單請參閱[元件索引](../widgets/overview.md)。
 
 ## Layer 6 — 應用程式框架 {#layer-6-app-framework}
 

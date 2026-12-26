@@ -7,7 +7,7 @@ status_detail: "インタプリタの単体テストは core.cli.error 内の Ex
 slug: "/ja/docs/stdlib/cli"
 locale: "ja"
 canonicalId: "stdlib/cli"
-canonicalSha256: "690e208b498297eb"
+canonicalSha256: "321e2db4fd9836e2"
 ---
 
 # `core.cli` — 宣言的 CLI フレームワーク {#core-cli-declarative-cli-framework}
@@ -169,6 +169,7 @@ CLI プログラムは `CommandSpec` ノードのツリーです。各コマン�
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -197,7 +198,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## 宣言的 API — `@command` 導出 {#declarative-api-command-derive}
 
 :::caution{title="宣言的属性ローワリングの状況"}
-コンパイラはまだ `@command` からコマンドパーサーや `CommandSpec` ファクトリを生成しません。実行可能な仕様は `AppBuilder` で構築し、`&HandlerContext` を受け取るハンドラを登録してください。カスタムの `Args` レコードを `fn main` のパラメータとして使用することはできません。
+`@command` はコンパイラの `DeriveCommand` パスにおいて**レコード型**向けに組み込まれており、`__cli_spec_for_<TypeName>() -> CommandSpec` ファクトリを生成します。直和型のサブコマンド列挙型や `fn main` への直接のカスタム `Args` パラメータはまだ組み込まれていません。完全なサブコマンドツリーやカスタムディスパッチを行う場合は、`AppBuilder` で仕様を構築し、`&HandlerContext` を受け取るハンドラを登録してください。
 :::
 
 `core.cli.derive` は `core/cli/derive_example.vr` に示されている属性構文を対象とするローワリングヘルパー（`FieldKindHint`、`flag_from_meta`、`arg_from_meta`、`handler_ref`）を定義しています。

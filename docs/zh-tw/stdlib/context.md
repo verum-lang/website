@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試涵蓋 core.context.{scope,error,provider,standard,mod}（其中精選的 provider 與 mod 案例已通過雙執行層驗證）；層（layer）的組合由編譯器降階並於語言一致性測試套件中測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/context"
-canonicalSha256: "6f4465868e4a119b"
+canonicalSha256: "ce7791c09da360f9"
 slug: "/zh-tw/docs/stdlib/context"
 ---
 
@@ -48,8 +48,8 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
-    let err = ContextError.NotFound("Database");
-    assert(err is ContextError.NotFound(_));
+    let err = ContextError.NotFound { context_name: "Database" };
+    assert(err is ContextError.NotFound { .. });
 }
 ```
 

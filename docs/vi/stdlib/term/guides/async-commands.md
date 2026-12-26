@@ -4,7 +4,7 @@ title: Lệnh bất đồng bộ & đăng ký
 description: Tác dụng phụ theo cách của Verum — vật thể hóa, hủy được, bất đồng bộ.
 locale: "vi"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "02bfb8d41f5a4fd1"
+canonicalSha256: "23992e840bdb5442"
 slug: "/vi/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Hướng dẫn sử dụng Command và Subscription trong core.term.app; core-tests/term/app/command ở mức stable, trong khi các subscription và việc thực thi vòng lặp sự kiện đầy đủ vẫn ở trạng thái unverified trong INVENTORY.md."
@@ -19,20 +19,34 @@ Cặp đối ngẫu `Command` / `Subscription` là cách một ứng dụng TUI 
 | Bạn muốn… | Hãy dùng |
 |---|---|
 | Chạy một thunk đồng bộ và biến giá trị trả về thành `Msg` | `perform(thunk)` |
-| Khởi chạy một future bất đồng bộ, trả kết quả về dưới dạng `Msg` | `task(future)` |
+| Khởi chạy một tác vụ `AppFuture<Msg>`, trả kết quả về dưới dạng `Msg` | `task(app_future)` |
 | Chạy nhiều lệnh song song | `batch([c1, c2, c3])` |
 | Chạy nhiều lệnh tuần tự | `sequence([c1, c2, c3])` |
 | Hẹn giờ một lần → phát `Msg` sau `d` | `tick(d, \|\| Msg.Timeout)` |
 | Nhịp định kỳ | `interval(d, \|\| Msg.Tick)` |
 | Nhịp định kỳ kèm dấu thời gian | `every(d, \|t\| Msg.Clock(t))` |
-| Nhận từ một `Heap<dyn Stream<Item = Msg>>` thuộc quyền sở hữu | `sub_from_stream(stream)` |
+| Nhận từ một `Heap<dyn AppStream<Msg>>` thuộc quyền sở hữu | `sub_from_stream(stream)` |
 | Thoát | `quit()` |
 
-Mọi tác vụ bất đồng bộ đều theo dõi `CancellationToken` toàn cục của ứng dụng — khi người dùng thoát, mọi future đang hoạt động đều nhận được thông báo và dừng lại gọn gàng.
+Vòng lặp ứng dụng (`core.term.app.run_loop`) thực thi các lệnh và đăng ký một cách hợp tác trong một hàng đợi `AppPlan` duy nhất được thăm dò với `noop_context()` trên mỗi khung hình (tối đa 64 bước cho mỗi kế hoạch trên mỗi nhịp). Khi mô hình phát ra `Command.Quit` hoặc người dùng nhấn `Ctrl+C`, vòng lặp thoát ra, hủy các kế hoạch đang hoạt động còn lại, gọi `model.on_quit()`, và khôi phục terminal.
 
 ## Ví dụ: nạp dữ liệu {#example-fetch-data}
 
+`task(fut)` chấp nhận bất kỳ kiểu nào hiện thực `AppFuture<Msg>` (`fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>`), chứ không phải một khối `async { ... }` trần (không có cài đặt phủ mặc định từ `Future` sang `AppFuture`):
+
 ```verum
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.term.app.command.{AppFuture, Command, none, task};
+
+type FetchUsersTask is { done: Bool };
+
+implement AppFuture<Msg> for FetchUsersTask {
+    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+        Poll.Ready(Msg.Loaded(fetch_users_sync()))
+    }
+}
+
 type State is {
     loading: Bool,
     users: List<User>,
@@ -47,7 +61,7 @@ implement Model for State {
     type Msg = Msg;
 
     fn init(&self) -> Command<Msg> {
-        task(async { Msg.Loaded(fetch_users().await) })
+        task(FetchUsersTask { done: false })
     }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
@@ -55,7 +69,7 @@ implement Model for State {
             Load => {
                 self.loading = true;
                 self.error = None;
-                task(async { Msg.Loaded(fetch_users().await) })
+                task(FetchUsersTask { done: false })
             }
             Loaded(Ok(users)) => {
                 self.loading = false;
@@ -98,8 +112,10 @@ implement Model for ClockApp {
 ## Ví dụ: kết hợp bộ hẹn giờ + luồng {#example-combining-timer-stream}
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn timer_and_stream<Msg>(
-    log_stream: Heap<dyn Stream<Item = Msg>>,
+    log_stream: Heap<dyn AppStream<Msg>>,
     on_tick: fn() -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -109,31 +125,26 @@ fn timer_and_stream<Msg>(
 }
 ```
 
-Cả hai chạy đồng thời; vòng lặp rút thông điệp theo lượt vòng tròn (round-robin).
+Cả hai được điều phối từng bước một cách hợp tác bên trong hàng đợi `AppPlan` đang hoạt động trên mỗi khung hình.
 
-## Hủy bỏ {#cancellation}
+## Hủy bỏ và tắt ứng dụng {#cancellation}
 
-Mọi tác vụ được khởi chạy từ `Command.Async`, `Command.Tick` và mọi biến thể `Subscription` đều theo dõi `CancellationToken` của ứng dụng. Khi thoát:
+Vì `run_loop` trực tiếp sở hữu mọi `AppPlan` đang hoạt động ngay trên vòng lặp giao diện (không sinh tác vụ nền tách biệt hay kênh MPSC), quá trình tắt diễn ra hoàn toàn tất định:
 
-1. Vòng lặp thoát ra (trả về `Ok(())` hoặc lỗi tương ứng).
-2. `cancel_src.cancel()` lật trạng thái của token.
-3. Mọi tác vụ đang chạy kiểm tra `token.is_cancelled()` và trả về sớm.
-4. Các bản sao `Sender<Msg>` của chúng bị hủy, đóng kênh lại.
-5. `model.on_quit()` chạy; terminal được khôi phục.
+1. `Command.Quit`, `Ctrl+C`, EOF đầu vào, hoặc lỗi I/O terminal làm ngắt vòng lặp.
+2. Các `AppPlan` đang chờ — bao gồm các nút `AppFuture`, `Tick`, và `Subscription` đang hoạt động — ngừng được thăm dò và bị hủy khi `run_loop` trả về.
+3. `model.on_quit()` chạy.
+4. `terminal.restore()` rời chế độ thô và khôi phục màn hình.
 
-Bạn hiếm khi cần tự viết mã xử lý hủy bỏ tường minh; mọi thứ đã được nối sẵn. Nếu bạn làm điều gì đặc biệt (chẳng hạn giữ một kết nối TCP mở sau khi giao diện đã thoát), hãy tự khởi chạy tác vụ bằng `core.async.spawn` bên ngoài hệ thống `Command`.
+Nếu bạn cần I/O nền không chặn (chẳng hạn các yêu cầu mạng không được làm khựng nhịp giao diện), hãy tự khởi chạy tác vụ bằng `core.async.spawn` giao tiếp qua một kênh có giới hạn và thăm dò `try_recv()` bên trong một bộ điều hợp `AppFuture` hoặc `AppStream`.
 
 ## Điều tiết áp lực ngược {#backpressure}
 
-Kênh thông điệp là không giới hạn. Một luồng phát nhanh hơn tốc độ `update` của vòng lặp sẽ làm bộ đệm kênh phình to cho đến khi gây áp lực bộ nhớ. Có hai cách xử lý:
+Mỗi `AppPlan` đang hoạt động được bước tối đa **64 lần mỗi khung hình** để một `AppStream` phát nhanh không thể làm đói quá trình kết xuất hay nhập liệu bàn phím. Tuy vậy, hãy giữ cho các cài đặt `AppStream` của bạn có giới hạn:
 
-1. **Tiết lưu / chống dội ngay tại nguồn.**
-   ```verum
-   let throttled = raw.throttle(1, Duration.from_millis(50));
-   ```
-
-   Để xem kiểu luồng được đăng ký chấp nhận, hãy xem [Điều tiết áp lực ngược](../concepts/event-loop.md#backpressure).
-2. **Bỏ qua bản trùng lặp trong `update`.** Nếu `Msg` mới nhất thay thế các thông điệp cũ hơn, chỉ cần bỏ qua bước chuyển trạng thái đã lỗi thời.
+1. **Tiết lưu hoặc gộp ngay bên trong bộ điều hợp `AppStream`** (hoặc đọc từ một kênh có giới hạn) để `poll_msg_next` trả về `Poll.Pending` ngay khi ngân sách của khung hình hiện tại đã dùng hết.
+   Để biết chi tiết về vòng lặp thăm dò hợp tác, hãy xem [Điều tiết áp lực ngược](../concepts/event-loop.md#backpressure).
+2. **Bỏ qua bản trùng lặp trong `update`.** Nếu `Msg` mới nhất thay thế các thông điệp cũ hơn, hãy ghi đè trực tiếp lên trạng thái đang chờ.
 
 ## Kiểm thử lệnh bất đồng bộ {#testing-async-commands}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc ổn định dưới trình thông dịch; core.proof.reflection chưa được xác minh trong bảng kiểm kê tuân thủ; contracts_old, tactics và kernel_bridge chưa được kiểm toán. Các vật chứa chứng minh tại thời gian chạy lưu giữ tạo phẩm và tự thân chúng không thiết lập sự chấp nhận về mặt logic."
 locale: "vi"
 canonicalId: "stdlib/proof"
-canonicalSha256: "b562f9fb74302b51"
+canonicalSha256: "9fb25fb941f208ec"
 slug: "/vi/docs/stdlib/proof"
 ---
 
@@ -482,7 +482,7 @@ theorem sum_positive(a: Int, b: Int)
 
 `core.proof.kernel_bridge` phơi bày các khai báo tiên đề `@framework` ghép cặp
 với các bộ điều phối nhân thuật toán trong `crates/verum_kernel/` (được kiểm tra
-qua `verum audit --kernel-bridge` và `verum audit --kernel-intrinsics`).
+qua `verum audit --kernel-intrinsics` và `verum audit --kernel-discharged-axioms`).
 
 :::warning{title="Biên tin cậy"}
 Mọi khai báo trong `core.proof.kernel_bridge` đều là tiên đề `@framework`,

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Implementazioni in puro Verum di Ed25519, NIST P-256, X25519, ECVRF e BLS12-381. Le suite di conformità sotto core-tests/security/ecc/* restano non verificate nell'inventario; X25519 riproduce i vettori RFC 7748 sotto l'interprete e BLS12-381 viene eseguito nativamente in AOT di Livello 1."
 locale: "it"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "1dfd361837922c22"
+canonicalSha256: "f940b641dd7f3f9f"
 slug: "/it/docs/stdlib/security/ecc"
 ---
 
@@ -553,8 +553,8 @@ verificata separatamente.
   X25519 per l'ibrido PQ `X25519MLKEM768`.
 - [`core.security.kdf.hkdf`](/it/docs/stdlib/security/kdf) — post-elabora
   sempre il segreto condiviso tramite HKDF.
-- [`core.subtle`](/it/docs/stdlib/subtle) — `zeroise`
-  per azzerare la memoria degli scalari; `constant_time_eq` se confronti
+- [`core.subtle`](/it/docs/stdlib/subtle) — `core.subtle.zeroize.secure_zero`
+  per azzerare la memoria degli scalari; `core.subtle.constant_time.constant_time_eq` se confronti
   chiavi pubbliche.
 - [`core.net.tls`](/it/docs/stdlib/net/tls/) — utilizza X25519 nel `key_share`
   dell'handshake TLS 1.3.

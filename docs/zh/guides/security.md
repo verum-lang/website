@@ -4,7 +4,7 @@ title: 安全性
 description: 构建安全的 Verum 程序——以及需要注意的事项。
 locale: "zh"
 canonicalId: "guides/security"
-canonicalSha256: "5c70bb8f32515d46"
+canonicalSha256: "f0ba7d78685ee741"
 slug: "/zh/docs/guides/security"
 ---
 
@@ -48,7 +48,7 @@ Verum 的类型系统与验证管线在构造层面消除了整类安全漏洞�
 ## 仍需工程纪律把关的事项 {#what-still-requires-discipline}
 
 - **密码学正确性** —— 使用 [`core.security`](/zh/docs/stdlib/security/overview) 下经过审查的标准库密码学原语：用于认证加密的 [`aead`](/zh/docs/stdlib/security/aead)、用于 X25519 的 [`ecc`](/zh/docs/stdlib/security/ecc)、用于 ML-KEM / ML-DSA 的 [`pq`](/zh/docs/stdlib/security/pq)、用于 HKDF 的 [`kdf`](/zh/docs/stdlib/security/kdf)。切勿自行手写密码原语——选错分组模式或截断认证标签都会灾难性地削弱安全性。
-- **恒定时间代码** —— 编译器默认不保证抗侧信道攻击能力。标准库密码原语在构造上满足恒定时间特性，且任何秘密字节比较都必须使用 [`core.subtle.constant_time_eq`](/zh/docs/stdlib/subtle)。不要在你自己的代码中基于秘密字节进行分支跳转。
+- **恒定时间代码** —— 编译器默认不保证抗侧信道攻击能力。标准库密码原语在构造上满足恒定时间特性，且任何秘密字节比较都必须使用 [`core.subtle.constant_time.constant_time_eq`](/zh/docs/stdlib/subtle)。不要在你自己的代码中基于秘密字节进行分支跳转。
 - **供应链信任** —— 有关 cog 签名与安全公告，请参阅[信任模型](/zh/docs/tooling/cog-packages#trust-model)。
 - **资源耗尽** —— 防范通过内存、打开文件描述符或任务队列发起的拒绝服务（DoS）攻击。请使用有界通道、信号量与 `nursery` 限流。
 - **业务逻辑缺陷** —— 验证证明的是*你写下的规范*；如果规范本身有误，证明也无能为力。请将经过验证的代码与充分的测试结合使用。

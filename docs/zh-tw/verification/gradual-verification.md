@@ -4,7 +4,7 @@ title: "漸進式驗證"
 description: "Verum 文件：漸進式驗證。"
 locale: "zh-tw"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "76f195c6927bff58"
+canonicalSha256: "ffba309da42b105c"
 slug: "/zh-tw/docs/verification/gradual-verification"
 ---
 
@@ -64,7 +64,7 @@ Diakrisis ν-不變量存在於可數序數層級；Verum 的 `verum_smt::verify
 
 **Synthesize 的正交性。** `synthesize` 與線性階梯呈現*模態正交*：它回傳 `(GoalShape, WitnessShape)` 配對而非布林判定，因此其 ν 值為**上界**而非固定值。成功的合成會收斂至其見證策略（witness-strategy）的 ν 值（依 MSFS 定理 4.4）。
 
-`formal` 是建議的預設值，也是未傳入 `--mode` 時 `verum verify` 所選用的模式；不帶引數的 `@verify` 行為亦同。
+`proof` 是未傳入 `--mode` 時 `verum verify` 所選用的模式；不帶引數的 `@verify` 則預設為 `formal`（完整 SMT 消解）。
 
 ### 分派邏輯所在位置 {#where-the-dispatch-lives}
 
@@ -103,7 +103,7 @@ verum verify --mode cubical      # cubical-tactic focused proof
 verum verify --mode dependent    # dependent-type focused proof
 ```
 
-在專案層級中，可於 `verum.toml` 的 `[verify]` 區段設定預設值與各模組覆寫規則：
+在專案層級中，可於 `verum.toml` 的 `[verify]` 區段設定預設值（注意：各模組 `[verify.modules."..."]` 覆寫鍵雖由清單結構描述剖析作為前瞻性欄位，目前尚未串接至驗證分派）：
 
 ```toml
 [verify]

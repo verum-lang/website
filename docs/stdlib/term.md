@@ -275,7 +275,7 @@ public type Styled is protocol {
 };
 ```
 
-Note that `Widget.render` borrows `&self` while `StatefulWidget.render` consumes `self` and writes into `&mut Buffer` alongside `&mut Self.State`. When using `Frame`, call `frame.render_widget(&widget, area)` for stateless widgets or call `widget.render(area, &mut frame.buffer, &mut state)` for stateful widgets.
+Note that `Widget.render` borrows `&self` while `StatefulWidget.render` consumes `self` and writes into `&mut Buffer` alongside `&mut Self.State`. Inside `Model.view(&self, frame: &mut Frame)`, call `frame.render_widget(&widget, area)` for stateless widgets (`Frame.buffer` is private; render stateful widgets against a `Buffer` directly in tests/custom pipelines or wrap them in a `Widget` adapter).
 
 ### All 19 built-in widgets
 
@@ -361,12 +361,15 @@ implement Model for Counter {
 
     fn handle_event(&self, e: Event) -> Maybe<Msg> {
         match e {
-            Event.Key(k) => match k.code() {
-                KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
-                KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
-                KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
-                _ => Maybe.None,
-            },
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
+                    KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
             _ => Maybe.None,
         }
     }

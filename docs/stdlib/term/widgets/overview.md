@@ -57,6 +57,8 @@ Paragraph.new()
 
 ## Lists & tables
 
+Stateful widgets render into an `&mut Buffer` (`buf`) alongside `&mut state` (`Frame.buffer` is private; inside `Model.view`, use `frame.render_widget(&widget, area)` for stateless widgets or a `Widget` adapter).
+
 ### `SelectableList`
 Scrollable single-select list. `new` and `highlight_symbol` take owned values
 (`List<Line>` and `Text`).
@@ -66,7 +68,7 @@ SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Table`
@@ -79,7 +81,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
                  LayoutConstraint.Percentage(60)])
     .header(TableRow.new(["Name", "Value"]))
     .highlight_spacing(HighlightSpacing.WhenSelected)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Tree<T>`
@@ -89,7 +91,7 @@ Nested items with expand/collapse, connectors, and path-based selection.
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Input
@@ -102,7 +104,7 @@ Emacs bindings.
 TextInput.new()
     .block(Block.new().title("Search"))
     .placeholder("type here…")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `TextArea`
@@ -112,7 +114,7 @@ Multi-line editor with line-array storage, line numbers, and tab expansion.
 TextArea.new()
     .line_numbers(true)
     .wrap(WrapMode.NoWrap)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Dropdown<T>`
@@ -122,7 +124,7 @@ Select widget with optional incremental search.
 Dropdown.new(items, |x| x.name.clone())
     .searchable(true)
     .max_visible(8)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Menu`
@@ -163,7 +165,7 @@ Frame-based animation (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`, plus
 `SpinnerFrames.dots_pulse()` via `Spinner.new`).
 
 ```verum
-Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+Spinner.dots().label_text("Loading…").render(area, &mut buf, &mut state);
 ```
 
 ### `Notification`
@@ -180,7 +182,7 @@ Thin scroll indicator (vertical or horizontal).
 // Orientation picks the constructor; there is no `Scrollbar.new`, and
 // `ScrollbarOrientation` has two variants — Vertical and Horizontal.
 Scrollbar.vertical()
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Charts

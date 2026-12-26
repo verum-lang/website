@@ -8,7 +8,7 @@ status_defects:
   - area: "Native Threads im Interpreter"
     summary: "pthread-Erstellung, join und detach lehnen explizit ab. Der Interpreter bietet keine isolierte nebenläufige Ausführung nativer Thread-Callbacks."
   - area: "Thread-Pool"
-    summary: "Das Einreichen und Abwarten (join) von Arbeit läuft unter dem Interpreter. Das Abrufen eines Wertes über ein Task-Handle ist nicht implementiert; übergeben Sie Ergebnisse stattdessen über einen Channel."
+    summary: "Das Einreichen von Arbeit und das Abwarten (join) von Ganzzahlergebnissen über PoolTaskHandle.join laufen unter dem Interpreter; generische typisierte Rückgabewerte übergeben Ergebnisse weiterhin über einen Channel."
   - area: "Kontext-Brücke"
     summary: "Kontext-Slots lesen und schreiben aus einem einzelnen Task heraus korrekt. Das parallele Schreiben zweier Tasks in denselben Slot ist nicht kohärent; beschränken Sie einen Kontext auf den Task, der ihn bereitgestellt hat."
   - area: "Stack-Allokation"
@@ -19,7 +19,7 @@ status_defects:
     summary: "Das Messen der verstrichenen Zeit über ein sleep hinweg ist unter dem Interpreter unzuverlässig. Lesen Sie stattdessen die Uhr auf beiden Seiten direkt aus."
 locale: "de"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "ea4f787d96622cda"
+canonicalSha256: "208e8094b482b715"
 slug: "/de/docs/stdlib/runtime"
 ---
 

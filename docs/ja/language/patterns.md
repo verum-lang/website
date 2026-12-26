@@ -4,7 +4,7 @@ title: パターン
 description: "Verum ドキュメント: パターン。"
 locale: "ja"
 canonicalId: "language/patterns"
-canonicalSha256: "3179396253e29700"
+canonicalSha256: "78903bbcd81869e8"
 slug: "/ja/docs/language/patterns"
 ---
 
@@ -372,7 +372,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `use_refinement` | `true` | 篩型（`Int{x: x > 0}` など）を、不可能なケースを排除する篩対応解析へルーティングします。 |
 | `use_smt_guards` | `false` | SMT バックエンドによるガード検証パスのマスタースイッチ。このパスには `guard_verifier` が `Some` であることも必要です（呼び出し元は `verum_smt::exhaustiveness_backend::SmtGuardVerifier` から注入します）。 |
 | `solver_timeout_ms` | `100` | 形式ガード検証の実行時に `SmtGuardConfig.timeout_ms` へ転送されます。 |
-| `guard_verifier` | `None` | オプショナルで注入される `&dyn GuardVerifier`。トレイトは `verum_types` に、具象アダプタ実装は `verum_smt` に存在します。 |
+| `guard_verifier` | `None` | オプショナルで注入される `&dyn GuardVerifier`（`verum_types` 内のコンパイラ内部 Rust トレイト。具象アダプタ実装は `verum_smt` に存在します）。 |
 
 #### `CacheConfig` {#cacheconfig}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5 (клиент интеграций); общий тип AwsCredentials находится в core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol остаётся непроверенным в реестре, а клиентам Vault/AWS/GCP требуется асинхронный сетевой доступ к живому или локальному эндпоинту."
 locale: "ru"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "d502a8f5a696bcd1"
+canonicalSha256: "0e7289376060e3f5"
 slug: "/ru/docs/stdlib/security/secrets"
 ---
 
@@ -81,13 +81,13 @@ AWS Secrets Manager, GCP Secret Manager, Kubernetes Secrets (с CSI-драйве
 
 ```verum
 public type SecretError is
-    | NotFound { name: Text }
+    | NotFound { public(in super) name: Text }
     | PermissionDenied(Text)                   // 403 / отказ IAM
     | Unavailable(Text)                         // 5xx / сеть
     | AuthenticationFailed(Text)                // локальная аутентификация отсутствует или истекла
     | Malformed(Text)                           // некорректная структура полезной нагрузки
-    | RateLimited { retry_after: Duration }     // бэкенд попросил снизить частоту запросов
-    | VersionNotFound { name: Text, version: SecretVersion }
+    | RateLimited { public(in super) retry_after: Duration }     // бэкенд попросил снизить частоту запросов
+    | VersionNotFound { public(in super) name: Text, public(in super) version: SecretVersion }
     | CryptoError(Text)                         // ошибка расшифровки или снятия обёртки KMS
     | Backend(Text);                            // общая ошибка конкретного бэкенда
 ```
@@ -282,15 +282,18 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
+// Поля приватные; `Debug` выводит `"AwsCredentials([redacted])"`.
+// `AwsCredentials` в настоящее время не реализует затирание в `Drop`.
 public type AwsCredentials is {
     access_key_id: Text,
-    secret_access_key: Text,   // чувствительное поле — затирать при drop
+    secret_access_key: Text,
     session_token: Maybe<Text>,
 };
 
 implement AwsCredentials {
     public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
     public fn with_session_token(mut self, t: Text) -> AwsCredentials;
+    public fn access_key_id(&self) -> &Text;
 }
 
 public type AwsCredentialProvider is
@@ -490,16 +493,18 @@ implement CachedSecret {
 }
 ```
 
-### Затирание при освобождении {#zeroise-on-drop}
+### Затирание производных буферов при освобождении {#zeroise-on-drop}
 
-Секреты в `Secret.data` и производных структурах должны стираться из памяти,
-когда больше не нужны:
+`Secret` хранит свои поля с данными приватными (доступными только для чтения через `secret.data()`, `secret.as_text()` и `secret.reference()`). Всякий раз, когда ваш код копирует секретные данные в изменяемый буфер байтов или структуру ключа, очищайте срез с помощью `core.subtle.zeroize.secure_zero(&mut [Byte])` по завершении работы:
 
 ```verum
-implement Drop for Secret {
+mount core.subtle.zeroize.secure_zero;
+
+type DerivedKey is { bytes: [Byte; 32] };
+
+implement Drop for DerivedKey {
     fn drop(&mut self) {
-        // Очистка байтов секрета с помощью core.subtle.zeroize
-        core.subtle.zeroize.secure_zero(&mut self.data);
+        secure_zero(&mut self.bytes[..]);
     }
 }
 ```
@@ -507,8 +512,8 @@ implement Drop for Secret {
 ### Никогда не логируйте секреты {#never-log-secrets}
 
 Тип `Secret` не реализует `Debug`. Если вам нужен безопасный для журналов
-идентификатор, логируйте **ссылку** (`secret.reference.name`) — безопасные
-метаданные.
+идентификатор, логируйте метаданные **ссылки** (`secret.reference()`),
+а не `secret.data()` или `secret.as_text()`.
 
 ### Ротируйте секреты, ротируйте доступ {#rotate-secrets-rotate-access}
 

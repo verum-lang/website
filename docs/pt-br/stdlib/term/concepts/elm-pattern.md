@@ -4,7 +4,7 @@ title: O padrão Elm
 description: Model / update / view / subscriptions em Verum, com integração assíncrona completa.
 locale: "pt-br"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "2ca7c0be08c31d84"
+canonicalSha256: "4cc1b862fcafc1c4"
 slug: "/pt-br/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Guia conceitual da arquitetura Model / Command / Subscription de core.term.app; core-tests/term/app/command está stable e core-tests/term/app/accessibility está complete, enquanto o loop completo de eventos e prompts permanecem não verificados em INVENTORY.md."
@@ -79,10 +79,11 @@ aplicação usa apenas teclado.
 
 ### `subscriptions` {#subscriptions}
 
-Descreve declarativamente fontes de mensagens que o runtime deve manter ativas
-para você: temporizadores, streams, tratadores de sinal. Cada `Subscription`
-retornada é elevada a uma tarefa destacada que observa o `CancellationToken`
-global.
+Descreve declarativamente fontes de mensagens que o runtime deve sondar a cada
+frame: temporizadores (`interval`, `every`, `once`) e adaptadores
+`AppStream<Msg>` personalizados (`sub_from_stream`). O loop rastreia assinaturas
+ativas dentro de sua fila cooperativa `AppPlan` e as descarta automaticamente
+ao sair.
 
 ### `on_quit` {#onquit}
 
@@ -109,7 +110,7 @@ public type Command<Msg> is
 |---|---|
 | `none()` | `none()` |
 | `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
-| `task(fut)` | `task(async { fetch(url).await })` |
+| `task(fut)` | `task(FetchUsersTask.new(url))` (`fut: F where F: AppFuture<Msg>`) |
 | `batch([a, b])` | dispara ambos em paralelo |
 | `sequence([a, b])` | `a` conclui antes de `b` começar |
 | `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | disparo único |
@@ -146,8 +147,10 @@ Para combinar um relógio e um observador de sistema de arquivos, passe o stream
 com posse do observador para a assinatura.
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn clock_and_watcher<Msg>(
-    watcher: Heap<dyn Stream<Item = Msg>>,
+    watcher: Heap<dyn AppStream<Msg>>,
     on_clock: fn(Instant) -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -159,28 +162,29 @@ fn clock_and_watcher<Msg>(
 
 ## Modelo de execução {#execution-model}
 
-Internamente, `run(model)` executa `block_on(run_async(model))`. A versão
-assíncrona cria um `CancellationTokenSource`, um canal MPSC ilimitado de `Msg`,
-inicia o comando inicial no runtime e entra no loop de eventos:
+Tanto `run(model)` quanto `run_async(model)` conduzem o mesmo `run_loop(model)`
+cooperativo (`core/term/app/app.vr`). O loop inicializa uma fila ativa
+`List<AppPlan<M.Msg>>` com `model.init()` e `model.subscriptions()`, e então
+repete:
 
 ```mermaid
 flowchart LR
-    R[Renderizar] --> D[Drenar<br/>try_recv ×N]
-    D --> P[Sondagem de eventos<br/>orçamento de 16ms]
+    R[Renderizar frame] --> S[Avançar AppPlans<br/>≤64 passos / plano]
+    S --> U[model.update → enfileirar AppPlan]
+    U --> P[Sondagem de eventos<br/>orçamento de 16ms]
     P --> R
-    P --> U[update em Event→Msg]
-    U --> Disp[Despachar Cmd]
-    Disp --> D
+    P --> E[handle_event → update]
+    E --> S
 ```
 
-A drenagem é limitada por tick (padrão de 64 mensagens) para evitar que uma
-enxurrada de mensagens impeça a renderização. O orçamento de frame tem como
-padrão 16 ms (≈ 60 FPS).
+Cada `AppPlan` ativo é sondado com `noop_context()` por até 64 passos por tick
+(evitando que uma enxurrada de mensagens impeça a renderização), e a entrada do
+terminal é sondada com um orçamento de frame de 16 ms (≈ 60 FPS).
 
-Ao sair — `Command.Quit`, `Ctrl+C` ou uma exceção em `view` — o runtime:
+Ao sair — `Command.Quit`, `Ctrl+C`, EOF na entrada ou um erro de E/S do terminal
+— o runtime:
 
-1. cancela o `CancellationToken` (todas as assinaturas e comandos assíncronos
-   despertam e observam o cancelamento na verificação seguinte);
+1. sai do loop e descarta todos os nós `AppPlan` restantes;
 2. invoca `model.on_quit()`;
 3. restaura o estado do terminal (sai da tela alternativa, desativa o modo raw e
    exibe o cursor);

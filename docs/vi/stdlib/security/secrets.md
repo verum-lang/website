@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5 (client tích hợp); AwsCredentials dùng chung nằm trong core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol vẫn ở trạng thái chưa xác minh trong bảng kiểm kê, và các client Vault/AWS/GCP đòi hỏi truy cập mạng bất đồng bộ tới điểm cuối trực tiếp hoặc cục bộ."
 locale: "vi"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "d502a8f5a696bcd1"
+canonicalSha256: "0e7289376060e3f5"
 slug: "/vi/docs/stdlib/security/secrets"
 ---
 
@@ -80,13 +80,13 @@ một chi tiết cấu hình, không phải thay đổi mã nguồn.
 
 ```verum
 public type SecretError is
-    | NotFound { name: Text }
+    | NotFound { public(in super) name: Text }
     | PermissionDenied(Text)                   // 403 / IAM từ chối
     | Unavailable(Text)                         // 5xx / mạng
     | AuthenticationFailed(Text)                // xác thực cục bộ thiếu/hết hạn
     | Malformed(Text)                           // cấu trúc dữ liệu sai
-    | RateLimited { retry_after: Duration }     // backend yêu cầu lùi lại
-    | VersionNotFound { name: Text, version: SecretVersion }
+    | RateLimited { public(in super) retry_after: Duration }     // backend yêu cầu lùi lại
+    | VersionNotFound { public(in super) name: Text, public(in super) version: SecretVersion }
     | CryptoError(Text)                         // giải bọc KMS / giải mã thất bại
     | Backend(Text);                            // lỗi tổng hợp đặc thù backend
 ```
@@ -280,15 +280,18 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
+// Các trường đều riêng tư; `Debug` hiển thị `"AwsCredentials([redacted])"`.
+// `AwsCredentials` hiện chưa triển khai `Drop` để xóa sạch bộ nhớ.
 public type AwsCredentials is {
     access_key_id: Text,
-    secret_access_key: Text,   // nhạy cảm — xóa về 0 khi hủy (drop)
+    secret_access_key: Text,
     session_token: Maybe<Text>,
 };
 
 implement AwsCredentials {
     public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
     public fn with_session_token(mut self, t: Text) -> AwsCredentials;
+    public fn access_key_id(&self) -> &Text;
 }
 
 public type AwsCredentialProvider is
@@ -486,16 +489,18 @@ implement CachedSecret {
 }
 ```
 
-### Xóa sạch về 0 khi hủy (drop) {#zeroise-on-drop}
+### Xóa sạch các bộ đệm dẫn xuất về 0 khi hủy (drop) {#zeroise-on-drop}
 
-Các bí mật trong `Secret.data` và các giá trị dẫn xuất nên được xóa khỏi
-bộ nhớ khi không còn cần thiết nữa:
+`Secret` giữ các trường dữ liệu tải của nó ở chế độ riêng tư (chỉ cho phép đọc thông qua `secret.data()`, `secret.as_text()`, và `secret.reference()`). Bất cứ khi nào mã của bạn sao chép dữ liệu bí mật vào một bộ đệm byte có thể thay đổi hoặc struct khóa, hãy xóa sạch slice đó bằng `core.subtle.zeroize.secure_zero(&mut [Byte])` khi dùng xong:
 
 ```verum
-implement Drop for Secret {
+mount core.subtle.zeroize.secure_zero;
+
+type DerivedKey is { bytes: [Byte; 32] };
+
+implement Drop for DerivedKey {
     fn drop(&mut self) {
-        // Xóa sạch các byte bí mật bằng core.subtle.zeroize
-        core.subtle.zeroize.secure_zero(&mut self.data);
+        secure_zero(&mut self.bytes[..]);
     }
 }
 ```
@@ -503,8 +508,8 @@ implement Drop for Secret {
 ### Không bao giờ ghi log bí mật {#never-log-secrets}
 
 Kiểu `Secret` không hiện thực `Debug`. Nếu bạn cần một
-định danh thân thiện với log, hãy ghi log **tham chiếu** (`secret.reference.name`)
-— siêu dữ liệu an toàn.
+định danh thân thiện với log, hãy ghi log siêu dữ liệu **tham chiếu** (`secret.reference()`)
+thay vì `secret.data()` hay `secret.as_text()`.
 
 ### Xoay vòng bí mật, xoay vòng quyền truy cập {#rotate-secrets-rotate-access}
 

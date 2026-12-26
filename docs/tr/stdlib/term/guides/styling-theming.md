@@ -4,7 +4,7 @@ title: Stil ve temalar
 description: "16 renkli terminaller için renkler, niteleyiciler, temalar ve algısal alt örnekleme."
 locale: "tr"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "9e9f2bf835d7c00d"
+canonicalSha256: "1c5d817e981540d1"
 slug: "/tr/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "core.term.style kılavuzu; core-tests/term/style/color yalnızca regresyon kapsamı taşırken modifier, theme ve profile paketleri doğrulanmamış durumdadır."
@@ -110,11 +110,7 @@ yakın olabilir). CIELAB yaklaşık olarak algısal düzeyde tekdüze olacak
 
 :::caution{title="Profil zorlanamaz"}
 
-`set_color_profile` yoktur. `Terminal`, oluşturulduğunda
-`color_profile: ColorProfile.TrueColor` değerini sabitler
-(`core/term/render/frame.vr:81`) ve yalnızca bir OKUYUCU (getter) sunar —
-`:154` satırındaki `t.color_profile() -> ColorProfile`. Yani bir program hangi
-profil altında işlediğini sorabilir, ancak bir profil seçemez.
+`Terminal.new()`, `color_profile` değerini `detect_capabilities(...)` (`core/term/render/frame.vr`) üzerinden otomatik algılar ve yalnızca bir okuyucu (getter) sunar — `t.color_profile() -> ColorProfile`. Bir `set_color_profile` ayarlayıcısı yoktur; bu nedenle bir program hangi profilin algılandığını inceleyebilir, ancak bir `Terminal` örneği üzerinde bunu geçersiz kılamaz.
 
 Geliştirme/test için indirgemeyi kullanım noktasında yapın: `t.color_profile()`
 değerini okuyup buna göre kendi paletinizi seçin veya hedef derinlik için
@@ -169,21 +165,22 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
-    Block.new()
+    let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(Style.new().fg(t.border).bg(t.surface))
-        .render(f.size(), f.buffer);
+        .style(t.surface)
+        .border_style(t.border);
+    f.render_widget(&block, f.size());
 }
 ```
 
-Kendi temanız için:
+Kendi temanız için (her rol alanı yalın bir `Color` değil, bir `Style`'dır):
 
 ```verum
 let corporate = Theme {
-    surface: Color.TrueColor(Rgb.new(18, 18, 24)),
-    primary: Color.TrueColor(Rgb.new(230, 230, 240)),
-    accent:  hex("00b4d8"),
+    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
     ..Theme.dark()
 };
 ```
@@ -215,8 +212,14 @@ bunların ürettiği niteleyiciler ve ön plan renkleri için denetimleri kayded
 
 ## Köprüler {#hyperlinks}
 
+Köprüler `TextSpan` değerlerine `TextSpan.hyperlink(uri)` (`core.term.style.hyperlink`) aracılığıyla eklenir ve bir `HyperlinkSpan` döndürür:
+
 ```verum
-style.hyperlink("https://verum-lang.org")
+mount core.term.style.hyperlink;
+mount core.term.widget.paragraph.TextSpan;
+
+let link = TextSpan.styled("Verum", Style.new().fg(Color.Blue).underlined())
+    .hyperlink("https://verum-lang.org");
 ```
 
 Arka planda OSC 8 kullanır. OSC 8'i desteklemeyen terminaller bunu yoksayar

@@ -4,7 +4,7 @@ title: Padrões
 description: "Documentação do Verum: Padrões."
 locale: "pt-br"
 canonicalId: "language/patterns"
-canonicalSha256: "3179396253e29700"
+canonicalSha256: "78903bbcd81869e8"
 slug: "/pt-br/docs/language/patterns"
 ---
 
@@ -432,7 +432,7 @@ verificadores.
 | `use_refinement`    | `true`  | Roteia tipos refinados (`Int{x: x > 0}` etc.) pela análise sensível a refinamentos que elimina casos impossíveis. |
 | `use_smt_guards`    | `false` | Chave mestra sobre o caminho de verificação de guardas apoiado por SMT. O caminho também exige que `guard_verifier` seja `Some` (os chamadores injetam a partir de `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
 | `solver_timeout_ms` | `100`   | Encaminhado para `SmtGuardConfig.timeout_ms` quando a verificação formal de guardas é executada. |
-| `guard_verifier`    | `None`  | `&dyn GuardVerifier` injetado opcionalmente. O trait reside em `verum_types`; implementações concretas de adaptadores residem em `verum_smt`. |
+| `guard_verifier`    | `None`  | `&dyn GuardVerifier` injetado opcionalmente (trait Rust interno ao compilador em `verum_types`; implementações concretas de adaptadores residem em `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
 

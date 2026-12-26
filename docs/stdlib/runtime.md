@@ -8,7 +8,7 @@ status_defects:
   - area: "native threads in the interpreter"
     summary: "pthread creation, join and detach refuse explicitly. The interpreter does not provide isolated concurrent execution of native thread callbacks."
   - area: "thread pool"
-    summary: "Submitting and joining work runs under the interpreter. Retrieving a value through a task handle is unimplemented; pass results through a channel instead."
+    summary: "Submitting work and joining integer results via PoolTaskHandle.join run under the interpreter; generic typed return values still pass results through a channel."
   - area: "context bridge"
     summary: "Context slots read and write correctly from one task. Two tasks writing the same slot in parallel is not coherent; confine a context to the task that provided it."
   - area: "stack allocation"

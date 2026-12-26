@@ -4,7 +4,7 @@ title: Tipos de refinamiento
 description: "Documentación de Verum: Tipos de refinamiento."
 locale: "es"
 canonicalId: "language/refinement-types"
-canonicalSha256: "581995b2836653a9"
+canonicalSha256: "c8e24e12044d80aa"
 slug: "/es/docs/language/refinement-types"
 ---
 
@@ -489,9 +489,9 @@ falso.
 Véase **[Arquitectura → núcleo confiable](/es/docs/architecture/trusted-kernel)**
 para la regla `Refine` y la historia de confianza que la rodea.
 
-## Opciones de configuración {#configuration-knobs}
+## Opciones de configuración del compilador (aspectos internos del crate en Rust) {#configuration-knobs}
 
-`RefinementConfig` (pasado a `RefinementChecker::new`) expone cuatro campos de
+En el crate `verum_types` del compilador, `RefinementConfig` (pasado a `RefinementChecker::new`) expone cuatro campos de
 configuración, todos los cuales son respetados por el comprobador:
 
 | Campo            | Predeterminado | Qué controla                                            |
@@ -501,12 +501,7 @@ configuración, todos los cuales son respetados por el comprobador:
 | `enable_cache`   | `true`         | Memoización de condiciones de verificación. La clave de caché es `hash(predicate, value)`; las obligaciones idénticas hacen cortocircuito. |
 | `max_cache_size` | `10000`        | Desaloja la décima parte inferior cuando la caché alcanza este número de entradas (recorte estilo LRU). |
 
-Los backends personalizados implementan el rasgo `SmtBackend` y pueden
-sobrescribir `set_timeout_ms` para reenviar el presupuesto por consulta.
-Los backends que no lo sobrescriben heredan un comportamiento predeterminado
-sin operación —la extensión del rasgo es intencionalmente compatible a nivel
-de código fuente para que los implementadores externos compilen sin
-modificaciones cuando se añadan nuevas puertas.
+Los adaptadores de solucionador personalizados dentro del compilador implementan el rasgo de Rust `SmtBackend` en `verum_smt` y pueden sobrescribir `set_timeout_ms` para reenviar el presupuesto por consulta (heredando de lo contrario un comportamiento predeterminado sin operación compatible a nivel de código fuente).
 
 ## Referencias cruzadas {#cross-references}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities et core-tests/term/app/accessibility sont complete, core-tests/term/app/command est stable, core-tests/term/raw/escape et core-tests/term/layout/constraint disposent d’une couverture partielle, et core-tests/term/style/color dispose d’une couverture regression-only sous l’interpréteur ; les autres suites d’événements, de rendu, de widgets et de boucle d’application restent non vérifiées."
 locale: "fr"
 canonicalId: "stdlib/term"
-canonicalSha256: "e73556ee2a15b01a"
+canonicalSha256: "1210c590fca814c4"
 slug: "/fr/docs/stdlib/term"
 ---
 
@@ -279,7 +279,7 @@ public type Styled is protocol {
 };
 ```
 
-Notez que `Widget.render` emprunte `&self` tandis que `StatefulWidget.render` consomme `self` et écrit dans `&mut Buffer` aux côtés de `&mut Self.State`. Avec `Frame`, appelez `frame.render_widget(&widget, area)` pour les widgets sans état ou `widget.render(area, &mut frame.buffer, &mut state)` pour les widgets à état.
+Notez que `Widget.render` emprunte `&self` tandis que `StatefulWidget.render` consomme `self` et écrit dans `&mut Buffer` aux côtés de `&mut Self.State`. Dans `Model.view(&self, frame: &mut Frame)`, appelez `frame.render_widget(&widget, area)` pour les widgets sans état (`Frame.buffer` est privé ; effectuez le rendu des widgets à état directement dans un `Buffer` dans les tests ou pipelines personnalisés, ou enveloppez-les dans un adaptateur `Widget`).
 
 ### Les 19 widgets intégrés {#all-19-built-in-widgets}
 
@@ -365,12 +365,15 @@ implement Model for Counter {
 
     fn handle_event(&self, e: Event) -> Maybe<Msg> {
         match e {
-            Event.Key(k) => match k.code() {
-                KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
-                KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
-                KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
-                _ => Maybe.None,
-            },
+            Event.Key(ke) => {
+                let k: KeyEvent = ke;
+                match k.code() {
+                    KeyCode.Char('+') | KeyCode.Up     => Maybe.Some(Msg.Increment),
+                    KeyCode.Char('-') | KeyCode.Down   => Maybe.Some(Msg.Decrement),
+                    KeyCode.Char('q') | KeyCode.Escape => Maybe.Some(Msg.Quit),
+                    _ => Maybe.None,
+                }
+            }
             _ => Maybe.None,
         }
     }

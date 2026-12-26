@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF dan PBKDF2 berada di Ring 1.5 (primitif-bita); Argon2id berada di Ring 5 (domain). Ketiganya merupakan implementasi Verum murni yang rangkaiannya di bawah core-tests/security/kdf/* masih berstatus unverified dalam inventaris kesesuaian."
 locale: "id"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "2532e1b5ced1bd3d"
+canonicalSha256: "34021b1c644665d4"
 slug: "/id/docs/stdlib/security/kdf"
 ---
 
@@ -191,11 +191,11 @@ fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     // pengenal protokol — semuanya valid. Di sini kita pakai label konstan.
     let salt = b"my-protocol-v1";
 
-    hkdf_sha256(salt, &shared.as_slice(), b"aead key",
+    hkdf_sha256(salt, shared.as_slice(), b"aead key",
                 32, &mut aead_key)?;
-    hkdf_sha256(salt, &shared.as_slice(), b"mac key",
+    hkdf_sha256(salt, shared.as_slice(), b"mac key",
                 32, &mut mac_key)?;
-    hkdf_sha256(salt, &shared.as_slice(), b"nonce iv",
+    hkdf_sha256(salt, shared.as_slice(), b"nonce iv",
                 12, &mut nonce_iv)?;
 
     Result.Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })

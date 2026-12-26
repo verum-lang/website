@@ -7,7 +7,7 @@ status_detail: "直譯器單元測試涵蓋了 core.cli.error 中的 ExitCode、
 slug: "/zh-tw/docs/stdlib/cli"
 locale: "zh-tw"
 canonicalId: "stdlib/cli"
-canonicalSha256: "690e208b498297eb"
+canonicalSha256: "321e2db4fd9836e2"
 ---
 
 # `core.cli` — 宣告式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -169,6 +169,7 @@ macOS 原生執行檔會在呼叫 `main(args)` 前拒絕無效的 UTF-8。Window
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -197,7 +198,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## 宣告式 API — `@command` 衍生巨集 {#declarative-api-command-derive}
 
 :::caution{title="宣告式屬性降階狀態"}
-編譯器目前尚未從 `@command` 自動產生命令剖析器或 `CommandSpec` 工廠函式。請使用 `AppBuilder` 建構可執行的規格，並附加接收 `&HandlerContext` 的處理常式。自訂的 `Args` 記錄尚不能作為 `fn main` 的參數。
+`@command` 已串接至編譯器的 `DeriveCommand` 遍歷通道以支援**記錄型別（record types）**，會產生 `__cli_spec_for_<TypeName>() -> CommandSpec` 工廠函式。和型別（sum-type）子命令列舉與直接作為 `fn main` 參數的自訂 `Args` 記錄目前尚未串接；若需完整的子命令樹與自訂分派，請使用 `AppBuilder` 建構規格並註冊接收 `&HandlerContext` 的處理常式。
 :::
 
 `core.cli.derive` 定義了對應 `core/cli/derive_example.vr` 所示屬性語法的降階輔助函式（`FieldKindHint`、`flag_from_meta`、`arg_from_meta`、`handler_ref`）：

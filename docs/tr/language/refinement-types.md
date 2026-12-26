@@ -4,7 +4,7 @@ title: İyileştirme Türleri
 description: "Verum dokümantasyonu: İyileştirme Türleri."
 locale: "tr"
 canonicalId: "language/refinement-types"
-canonicalSha256: "581995b2836653a9"
+canonicalSha256: "c8e24e12044d80aa"
 slug: "/tr/docs/language/refinement-types"
 ---
 
@@ -474,11 +474,9 @@ yeniden türetir. Bir çözücü hatası yanlış bir iyileştirmeyi kabul edeme
 **[Mimari → güvenilir çekirdek](/tr/docs/architecture/trusted-kernel)**
 sayfasına bakın.
 
-## Yapılandırma düğmeleri {#configuration-knobs}
+## Derleyici yapılandırma düğmeleri (Rust sandığı iç yapısı) {#configuration-knobs}
 
-`RefinementConfig` (`RefinementChecker::new` işlevine geçirilir) dört
-yapılandırma alanı sunar ve bunların tamamı denetleyici tarafından
-dikkate alınır:
+Derleyicinin `verum_types` sandığında `RefinementConfig` (`RefinementChecker::new` işlevine geçirilir) dört yapılandırma alanı sunar ve bunların tamamı denetleyici tarafından dikkate alınır:
 
 | Alan             | Varsayılan | Neyi denetler                                           |
 |------------------|------------|---------------------------------------------------------|
@@ -487,11 +485,7 @@ dikkate alınır:
 | `enable_cache`   | `true`     | Doğrulama koşulu (VC) önbelleklemesi. Önbellek anahtarı `hash(predicate, value)` değeridir; özdeş yükümlülükler kısa devre yapar. |
 | `max_cache_size` | `10000`    | Önbellek bu girdi sayısına ulaştığında en düşük 1/10’luk kısmı çıkarır (LRU tarzı kırpma). |
 
-Özel arka uçlar `SmtBackend` özelliğini uygular ve sorgu başına bütçeyi
-iletmek için `set_timeout_ms` metodunu geçersiz kılabilir. Bunu geçersiz
-kılmayan arka uçlar etkisiz (no-op) bir varsayılanı devralır — özellik
-genişletmesi kasıtlı olarak kaynak uyumludur, böylece yeni geçitler
-eklendiğinde dış uygulayıcılar değişiklik yapmadan derlenir.
+Derleyici içindeki özel çözücü bağdaştırıcıları `verum_smt` içindeki Rust `SmtBackend` niteliğini uygular ve sorgu başına bütçeyi iletmek için `set_timeout_ms` metodunu geçersiz kılabilir (aksi takdirde kaynak uyumlu etkisiz (no-op) bir varsayılanı devralır).
 
 ## Çapraz başvurular {#cross-references}
 

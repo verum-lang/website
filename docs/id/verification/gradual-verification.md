@@ -4,7 +4,7 @@ title: "Verifikasi Bertahap"
 description: "Dokumentasi Verum: Verifikasi Bertahap."
 locale: "id"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "76f195c6927bff58"
+canonicalSha256: "ffba309da42b105c"
 slug: "/id/docs/verification/gradual-verification"
 ---
 
@@ -115,9 +115,8 @@ alih-alih vonis Bool, sehingga nilai ν-nya adalah **batas atas**,
 bukan nilai tetap. Sintesis yang berhasil menyusut menjadi
 nilai ν strategi saksi (*witness-strategy*) (sesuai MSFS Thm 4.4).
 
-`formal` adalah bawaan yang direkomendasikan dan merupakan pilihan `verum verify`
-ketika tidak ada `--mode` yang diberikan; `@verify` tanpa argumen
-berperilaku sama.
+`proof` adalah pilihan `verum verify` ketika tidak ada `--mode` yang diberikan;
+`@verify` tanpa argumen secara bawaan menggunakan `formal` (pelepasan SMT penuh).
 
 ### Di mana pengiriman berada {#where-the-dispatch-lives}
 
@@ -164,8 +163,8 @@ verum verify --mode cubical      # bukti berfokus taktik kubikal
 verum verify --mode dependent    # bukti berfokus tipe dependen
 ```
 
-Di tingkat proyek, tetapkan bawaan dan penimpaan per modul di
-bagian `[verify]` pada `verum.toml`:
+Di tingkat proyek, tetapkan bawaan di bagian `[verify]` pada `verum.toml`
+(catatan: penimpaan per modul `[verify.modules."..."]` diurai oleh skema manifes sebagai kunci berorientasi masa depan dan belum terhubung ke pengiriman verifikasi):
 
 ```toml
 [verify]

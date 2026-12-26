@@ -4,7 +4,7 @@ title: Каталог виджетов
 description: "Все встроенные виджеты в одном обзоре с минимальным примером для каждого."
 locale: "ru"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "da158b1d9b532c36"
+canonicalSha256: "94b297c2bf2ebb38"
 slug: "/ru/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Каталог 19 встроенных виджетов в core.term.widget; наборы тестов виджетов в core-tests/term/widget/ в настоящее время не проверены в INVENTORY.md."
@@ -52,6 +52,8 @@ Paragraph.new()
 
 ## Списки и таблицы {#lists-tables}
 
+Виджеты с состоянием рендерятся в `&mut Buffer` (`buf`) вместе с `&mut state` (`Frame.buffer` приватно; внутри `Model.view` используйте `frame.render_widget(&widget, area)` для виджетов без состояния или адаптер `Widget`).
+
 ### `SelectableList` {#selectablelist}
 Прокручиваемый список с одиночным выбором. `new` и `highlight_symbol` принимают владеемые значения (`List<Line>` и `Text`).
 
@@ -60,7 +62,7 @@ SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Table` {#table}
@@ -71,7 +73,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
                  LayoutConstraint.Percentage(60)])
     .header(TableRow.new(["Name", "Value"]))
     .highlight_spacing(HighlightSpacing.WhenSelected)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Tree<T>` {#tree}
@@ -81,7 +83,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Ввод {#input}
@@ -93,7 +95,7 @@ Tree.new(items)
 TextInput.new()
     .block(Block.new().title("Search"))
     .placeholder("type here…")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `TextArea` {#textarea}
@@ -103,7 +105,7 @@ TextInput.new()
 TextArea.new()
     .line_numbers(true)
     .wrap(WrapMode.NoWrap)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Dropdown<T>` {#dropdown}
@@ -113,7 +115,7 @@ TextArea.new()
 Dropdown.new(items, |x| x.name.clone())
     .searchable(true)
     .max_visible(8)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Menu` {#menu}
@@ -152,7 +154,7 @@ TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
 Покадровая анимация (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`, а также `SpinnerFrames.dots_pulse()` через `Spinner.new`).
 
 ```verum
-Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+Spinner.dots().label_text("Loading…").render(area, &mut buf, &mut state);
 ```
 
 ### `Notification` {#notification}
@@ -169,7 +171,7 @@ Notification.success("Saved!").title("IO").width(40).render(area, buf);
 // Orientation picks the constructor; there is no `Scrollbar.new`, and
 // `ScrollbarOrientation` has two variants — Vertical and Horizontal.
 Scrollbar.vertical()
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Графики {#charts}

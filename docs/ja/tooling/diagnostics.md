@@ -4,7 +4,7 @@ title: クラッシュ診断
 description: Verum ツールチェーンがパニックや致命的シグナルを捕捉する仕組みと、生成される構造化クラッシュレポートの確認方法。
 locale: "ja"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/ja/docs/tooling/diagnostics"
 ---
 
@@ -123,7 +123,7 @@ Environment (filtered):
 | `compiler.codegen.vbc_to_llvm` | 内部 VBC（Verum バイトコード）→ LLVM ローワリング |
 | `compiler.phase.interpret` | Tier 0（VBC インタプリタ） |
 
-`verum_compiler` / `verum_vbc` を組み込むサードパーティコードは、`verum_error.breadcrumb.enter("mytool.stage", file_path)` からスコープガードを取得することで独自のパンくずをプッシュできます。ガードはスコープ終了時に自動的にポップされるため、パンくずがそれを囲む処理の寿命を超えて残ることはありません。
+`verum_compiler` / `verum_vbc` を組み込むサードパーティコードは、`verum_error::breadcrumb::enter("mytool.stage", file_path)`（Rust コンパイラクレート API）からスコープガードを取得することで独自のパンくずをプッシュできます。ガードはスコープ終了時に自動的にポップされるため、パンくずがそれを囲む処理の寿命を超えて残ることはありません。
 
 トレイルは上限付き（64 エントリ）であり、スレッド間スナップショットにミラーリングされているため、障害を起こしたスレッドの TLS に到達できない場合でもシグナルハンドラがトレイルを含めることができます。
 

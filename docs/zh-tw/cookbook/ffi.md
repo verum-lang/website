@@ -3,7 +3,7 @@ title: 呼叫 C 程式庫
 description: 'extern "C" 區塊、邊界合約與型別封送處理。'
 locale: "zh-tw"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "4965692dc670c980"
+canonicalSha256: "c4d59469b85ca44b"
 slug: "/zh-tw/docs/cookbook/ffi"
 ---
 
@@ -152,7 +152,7 @@ extern "C" {
 
 let a = CPoint { x: 0.0, y: 0.0 };
 let b = CPoint { x: 3.0, y: 4.0 };
-let d = unsafe { distance(&a, &b) };     // 5.0
+let d = unsafe { distance(&a as *const CPoint, &b as *const CPoint) };     // 5.0
 ```
 
 `@repr(C)` 保證：

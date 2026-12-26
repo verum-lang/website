@@ -3,7 +3,7 @@ title: Batas waktu, percobaan ulang, pemutus sirkuit, sekat isolasi
 description: "Pola untuk kegagalan yang anggun terhadap layanan jarak jauh yang tidak stabil — batas waktu, backoff eksponensial, pemutus sirkuit, sekat isolasi, dan pembatas laju berkunci terbatas."
 locale: "id"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "d74fe7e7c05cf188"
+canonicalSha256: "3ca54bb2e2a6eb4a"
 slug: "/id/docs/cookbook/resilience"
 ---
 
@@ -82,7 +82,7 @@ mount core.net.weft.handler.{WeftRequest};
 mount core.time.{Duration, Instant};
 
 context Deadline {
-    fn get() -> Instant;
+    fn get(&self) -> Instant;
 }
 
 type FixedDeadline is {
@@ -90,7 +90,7 @@ type FixedDeadline is {
 };
 
 implement Deadline for FixedDeadline {
-    fn get() -> Instant { self.at }
+    fn get(&self) -> Instant { self.at }
 }
 
 async fn handle(req: WeftRequest) -> Result<Response, ServiceError>

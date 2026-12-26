@@ -3,7 +3,7 @@ title: "Zaman aşımları, yeniden denemeler, devre kesiciler, bölmeler"
 description: "Kararsız uzak servislere karşı zarif hata yönetimi örüntüleri — zaman aşımları, üstel geri çekilme, devre kesiciler, bölmeler ve sınırlı anahtarlı hız sınırlayıcılar."
 locale: "tr"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "d74fe7e7c05cf188"
+canonicalSha256: "3ca54bb2e2a6eb4a"
 slug: "/tr/docs/cookbook/resilience"
 ---
 
@@ -82,7 +82,7 @@ mount core.net.weft.handler.{WeftRequest};
 mount core.time.{Duration, Instant};
 
 context Deadline {
-    fn get() -> Instant;
+    fn get(&self) -> Instant;
 }
 
 type FixedDeadline is {
@@ -90,7 +90,7 @@ type FixedDeadline is {
 };
 
 implement Deadline for FixedDeadline {
-    fn get() -> Instant { self.at }
+    fn get(&self) -> Instant { self.at }
 }
 
 async fn handle(req: WeftRequest) -> Result<Response, ServiceError>

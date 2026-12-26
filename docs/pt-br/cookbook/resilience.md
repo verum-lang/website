@@ -3,7 +3,7 @@ title: Timeouts, retentativas, circuit breakers e bulkheads
 description: Padrões para falha graciosa diante de serviços remotos instáveis — timeouts, backoff exponencial, circuit breakers, bulkheads e limitadores de taxa limitados por chave.
 locale: "pt-br"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "d74fe7e7c05cf188"
+canonicalSha256: "3ca54bb2e2a6eb4a"
 slug: "/pt-br/docs/cookbook/resilience"
 ---
 
@@ -91,7 +91,7 @@ mount core.net.weft.handler.{WeftRequest};
 mount core.time.{Duration, Instant};
 
 context Deadline {
-    fn get() -> Instant;
+    fn get(&self) -> Instant;
 }
 
 type FixedDeadline is {
@@ -99,7 +99,7 @@ type FixedDeadline is {
 };
 
 implement Deadline for FixedDeadline {
-    fn get() -> Instant { self.at }
+    fn get(&self) -> Instant { self.at }
 }
 
 async fn handle(req: WeftRequest) -> Result<Response, ServiceError>

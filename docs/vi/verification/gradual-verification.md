@@ -4,7 +4,7 @@ title: Kiểm chứng tiệm tiến
 description: "Tài liệu Verum: Kiểm chứng tiệm tiến."
 locale: "vi"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "76f195c6927bff58"
+canonicalSha256: "ffba309da42b105c"
 slug: "/vi/docs/verification/gradual-verification"
 ---
 
@@ -114,9 +114,8 @@ thay vì một phán quyết Bool, nên ν của nó là một **cận trên**,
 chứ không phải giá trị cố định. Một phép tổng hợp thành công thu gọn về
 ν của chiến lược chứng nhân (theo MSFS Thm 4.4).
 
-`formal` là mặc định được khuyến nghị và là lựa chọn mà `verum verify`
-sử dụng khi không truyền `--mode`; `@verify` không có đối số
-cũng hoạt động tương tự.
+`proof` là lựa chọn mà `verum verify` sử dụng khi không truyền `--mode`;
+`@verify` không có đối số mặc định là `formal` (giải quyết SMT đầy đủ).
 
 ### Nơi diễn ra việc điều phối {#where-the-dispatch-lives}
 
@@ -163,8 +162,8 @@ verum verify --mode cubical      # chứng minh tập trung vào chiến thuật
 verum verify --mode dependent    # chứng minh tập trung vào kiểu phụ thuộc
 ```
 
-Ở cấp dự án, thiết lập mặc định và các ghi đè theo mô-đun trong mục
-`[verify]` của tệp `verum.toml`:
+Ở cấp dự án, thiết lập các giá trị mặc định trong mục `[verify]` của tệp `verum.toml`
+(lưu ý: các ghi đè theo mô-đun `[verify.modules."..."]` được lược đồ manifest phân tích dưới dạng khóa định hướng tương lai và hiện chưa được nối vào bộ điều phối kiểm chứng):
 
 ```toml
 [verify]

@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 테스트는 core.meta 전반의 순수 데이터 표면을 다룹니다(attribute, quote, span, token, contexts는 partial; mod, reflection, tactic, oracle, diakrisis_attrs, framework_hygiene는 regression-only). 컴파일러가 제공하는 컨텍스트 디스패처는 독립 실행형 런타임 라이브러리가 아니라 컴파일러의 컴파일 타임 메타 평가기 내부에서 실행됩니다."
 locale: "ko"
 canonicalId: "stdlib/meta"
-canonicalSha256: "7db1f2c2d94b7d92"
+canonicalSha256: "87af4e31cd9b388e"
 slug: "/ko/docs/stdlib/meta"
 ---
 
@@ -91,9 +91,10 @@ mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
 
 ```verum
 mount core.meta.{TokenStream, TypeKind};
+mount core.meta.token.Token;
 mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
 
-@derive_macro
+@derive_macro("Debug")
 meta fn derive_debug<T>() -> TokenStream using MetaDerive {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
@@ -104,18 +105,20 @@ meta fn derive_debug<T>() -> TokenStream using MetaDerive {
         return TokenStream.empty();
     }
 
-    let name = TypeInfo.simple_name_of<T>();
+    let type_name_text = TypeInfo.simple_name_of<T>();
+    let type_ident = Token.ident(type_name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     quote {
-        implement Debug for $name {
+        implement Debug for $type_ident {
             fn fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError> {
-                f.write_str(${name})?;
+                f.write_str(${type_name_text})?;
                 f.write_str(" { ")?;
                 $[for field in fields {
+                    let fname = Token.ident(field.name.clone());
                     f.write_str(${field.name})?;
                     f.write_str(": ")?;
-                    f.write_str(f"{self.${field.name}:?}")?;
+                    f.write_str(f"{self.$fname:?}")?;
                     f.write_str(", ")?;
                 }]
                 f.write_str("}")
@@ -306,15 +309,14 @@ meta fn make_pair_tokens(lhs: Int, rhs: Int) -> TokenStream {
 
 ### `quote { ... }` 보간 구문 {#quote-interpolation-syntax}
 
-`quote { ... }` 언어 구문은 `QuotePart.{Literal, Interpolate, Repeat}`를 사용하는
-`__quote_impl(parts: List<QuotePart>, span: MetaSpan) -> TokenStream`으로 컴파일됩니다.
+파서는 `quote { ... }`를 `ExprKind::Quote`로 직접 파싱하며, 메타 평가기는 컴파일 타임 평가 중에 스플라이스를 `TokenStream`으로 확장합니다. `Text` 값을 스플라이스하면 문자열 리터럴 토큰이 방출되므로, 타입이나 필드 이름 위치에 스플라이스할 때는 식별자 이름을 `Token.ident(...)`로 감싸야 합니다.
 
 | 구문 | 의미 | 예제 |
 |---|---|---|
 | `$ident` | 스코프 내 변수 보간 | `let $name = 0;` |
 | `${expr}` | 메타 표현식을 평가하고 토큰을 스플라이스(splice) | `fn ${fn_name}() -> Int { ${value} }` |
-| `$[for x in iter { ... }]` | 이터레이터를 순회하며 인용된 토큰 반복 생성 | `$[for f in fields { self.${f.name}, }]` |
-| `$$` | 리터럴 `$` 토큰 방출 | `let label = "$$100";` |
+| `$[for x in iter { ... }]` | 이터레이터를 순회하며 인용된 토큰 반복 생성 | `$[for f in fields { let n = Token.ident(f.name); self.$n, }]` |
+| `$$` / `$$$` | 바깥쪽 quote 계층(`N-2`, `N-3`)을 대상으로 하는 다단계 스플라이스 | `quote { quote { $$outer_expr } }` |
 
 ### `ToTokens` 프로토콜 {#totokens-protocol}
 

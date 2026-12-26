@@ -4,7 +4,7 @@ title: 元件目錄
 description: 所有內建元件一覽，並為每個元件提供最小範例。
 locale: "zh-tw"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "da158b1d9b532c36"
+canonicalSha256: "94b297c2bf2ebb38"
 slug: "/zh-tw/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget 中 19 個內建元件的目錄總覽；core-tests/term/widget/ 下的元件測試套件目前於 INVENTORY.md 中尚未驗證。"
@@ -52,6 +52,8 @@ Paragraph.new()
 
 ## 清單與表格 {#lists-tables}
 
+有狀態小工具會連同 `&mut state` 一同算繪至 `&mut Buffer`（`buf`）（`Frame.buffer` 為私有欄位；在 `Model.view` 內部，對無狀態小工具請使用 `frame.render_widget(&widget, area)`，或使用 `Widget` 配接器）。
+
 ### `SelectableList` {#selectablelist}
 可捲動的單選清單。`new` 與 `highlight_symbol` 皆接受擁有所有權的值（`List<Line>` 與 `Text`）。
 
@@ -60,7 +62,7 @@ SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Table` {#table}
@@ -71,7 +73,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
                  LayoutConstraint.Percentage(60)])
     .header(TableRow.new(["Name", "Value"]))
     .highlight_spacing(HighlightSpacing.WhenSelected)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Tree<T>` {#tree}
@@ -81,7 +83,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## 輸入 {#input}
@@ -93,7 +95,7 @@ Tree.new(items)
 TextInput.new()
     .block(Block.new().title("Search"))
     .placeholder("type here…")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `TextArea` {#textarea}
@@ -103,7 +105,7 @@ TextInput.new()
 TextArea.new()
     .line_numbers(true)
     .wrap(WrapMode.NoWrap)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Dropdown<T>` {#dropdown}
@@ -113,7 +115,7 @@ TextArea.new()
 Dropdown.new(items, |x| x.name.clone())
     .searchable(true)
     .max_visible(8)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Menu` {#menu}
@@ -152,7 +154,7 @@ TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
 影格動畫指示器（`dots`、`line`、`moon`、`earth`、`arrows`、`blocks`，亦可透過 `Spinner.new` 使用 `SpinnerFrames.dots_pulse()`）。
 
 ```verum
-Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+Spinner.dots().label_text("Loading…").render(area, &mut buf, &mut state);
 ```
 
 ### `Notification` {#notification}
@@ -169,7 +171,7 @@ Notification.success("Saved!").title("IO").width(40).render(area, buf);
 // 依方向選擇建構函式；沒有 `Scrollbar.new`，且
 // `ScrollbarOrientation` 僅有兩個變體 — Vertical 與 Horizontal。
 Scrollbar.vertical()
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## 圖表 {#charts}

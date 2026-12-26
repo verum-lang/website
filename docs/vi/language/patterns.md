@@ -4,7 +4,7 @@ title: Mẫu
 description: "Tài liệu Verum: Mẫu."
 locale: "vi"
 canonicalId: "language/patterns"
-canonicalSha256: "3179396253e29700"
+canonicalSha256: "78903bbcd81869e8"
 slug: "/vi/docs/language/patterns"
 ---
 
@@ -426,7 +426,7 @@ Bộ kiểm tra tính vét cạn cung cấp bốn bề mặt cấu hình, mà m�
 | `use_refinement` | `true` | Định tuyến các kiểu tinh chỉnh (`Int{x: x > 0}` v.v.) qua phân tích có nhận thức tinh chỉnh để loại bỏ các trường hợp bất khả thi. |
 | `use_smt_guards` | `false` | Công tắc chính cho nhánh kiểm chứng biểu thức bảo vệ dùng SMT. Nhánh này cũng yêu cầu `guard_verifier` là `Some` (bên gọi truyền vào từ `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
 | `solver_timeout_ms` | `100` | Được chuyển tiếp vào `SmtGuardConfig.timeout_ms` khi chạy kiểm chứng biểu thức bảo vệ hình thức. |
-| `guard_verifier` | `None` | `&dyn GuardVerifier` tùy chọn được tiêm vào. Trait này nằm trong `verum_types`; các cài đặt bộ điều hợp cụ thể nằm trong `verum_smt`. |
+| `guard_verifier` | `None` | `&dyn GuardVerifier` tùy chọn được tiêm vào (trait Rust nội bộ của trình biên dịch nằm trong `verum_types`; các cài đặt bộ điều hợp cụ thể nằm trong `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
 

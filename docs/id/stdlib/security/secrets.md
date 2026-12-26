@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5 (integration-client); AwsCredentials bersama berada di core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol masih berstatus unverified dalam inventaris, dan klien Vault/AWS/GCP memerlukan akses jaringan asinkron ke titik akhir langsung atau lokal."
 locale: "id"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "d502a8f5a696bcd1"
+canonicalSha256: "0e7289376060e3f5"
 slug: "/id/docs/stdlib/security/secrets"
 ---
 
@@ -80,13 +80,13 @@ detail konfigurasi, bukan perubahan kode.
 
 ```verum
 public type SecretError is
-    | NotFound { name: Text }
+    | NotFound { public(in super) name: Text }
     | PermissionDenied(Text)                   // 403 / IAM ditolak
     | Unavailable(Text)                         // 5xx / jaringan
     | AuthenticationFailed(Text)                // auth lokal hilang/kedaluwarsa
     | Malformed(Text)                           // bentuk payload buruk
-    | RateLimited { retry_after: Duration }     // backend meminta kita memperlambat
-    | VersionNotFound { name: Text, version: SecretVersion }
+    | RateLimited { public(in super) retry_after: Duration }     // backend meminta kita memperlambat
+    | VersionNotFound { public(in super) name: Text, public(in super) version: SecretVersion }
     | CryptoError(Text)                         // pembukaan KMS / dekripsi gagal
     | Backend(Text);                            // penampung umum khusus backend
 ```
@@ -280,15 +280,18 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
+// Field bersifat privat; `Debug` merender `"AwsCredentials([redacted])"`.
+// `AwsCredentials` saat ini belum mengimplementasikan penolan `Drop`.
 public type AwsCredentials is {
     access_key_id: Text,
-    secret_access_key: Text,   // sensitif — nolkan saat drop
+    secret_access_key: Text,
     session_token: Maybe<Text>,
 };
 
 implement AwsCredentials {
     public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
     public fn with_session_token(mut self, t: Text) -> AwsCredentials;
+    public fn access_key_id(&self) -> &Text;
 }
 
 public type AwsCredentialProvider is
@@ -486,16 +489,18 @@ implement CachedSecret {
 }
 ```
 
-### Nolkan saat drop {#zeroise-on-drop}
+### Nolkan penyangga turunan saat drop {#zeroise-on-drop}
 
-Rahasia di `Secret.data` dan turunannya harus dihapus dari
-memori ketika tidak lagi diperlukan:
+`Secret` menjaga field payload-nya tetap privat (diekspos baca-saja melalui `secret.data()`, `secret.as_text()`, dan `secret.reference()`). Setiap kali kode Anda menyalin materi rahasia ke dalam penyangga bita yang dapat dimutasi atau struct kunci, bersihkan slice tersebut dengan `core.subtle.zeroize.secure_zero(&mut [Byte])` setelah selesai:
 
 ```verum
-implement Drop for Secret {
+mount core.subtle.zeroize.secure_zero;
+
+type DerivedKey is { bytes: [Byte; 32] };
+
+implement Drop for DerivedKey {
     fn drop(&mut self) {
-        // Hapus bita rahasia menggunakan core.subtle.zeroize
-        core.subtle.zeroize.secure_zero(&mut self.data);
+        secure_zero(&mut self.bytes[..]);
     }
 }
 ```
@@ -503,8 +508,8 @@ implement Drop for Secret {
 ### Jangan pernah mencatat rahasia ke log {#never-log-secrets}
 
 Tipe `Secret` tidak mengimplementasikan `Debug`. Jika Anda memerlukan
-pengenal yang aman dicatat ke log, catat **referensinya** (`secret.reference.name`)
-— metadata yang aman.
+pengenal yang aman dicatat ke log, catat metadata **referensinya** (`secret.reference()`)
+alih-alih `secret.data()` atau `secret.as_text()`.
 
 ### Rotasi rahasia, rotasi akses {#rotate-secrets-rotate-access}
 

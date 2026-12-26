@@ -6,7 +6,7 @@ status: partial
 status_detail: "Tuân thủ trên trình thông dịch bao phủ các bề mặt dữ liệu thuần trên core.meta (một phần trên attribute, quote, span, token và contexts; chỉ hồi quy trên mod, reflection, tactic, oracle, diakrisis_attrs và framework_hygiene). Các bộ điều phối ngữ cảnh do trình biên dịch cung cấp thực thi bên trong bộ đánh giá meta tại thời điểm biên dịch của trình biên dịch thay vì thư viện runtime độc lập."
 locale: "vi"
 canonicalId: "stdlib/meta"
-canonicalSha256: "7db1f2c2d94b7d92"
+canonicalSha256: "87af4e31cd9b388e"
 slug: "/vi/docs/stdlib/meta"
 ---
 
@@ -102,9 +102,10 @@ Các mô-đun con chuyên biệt (`core.meta.quote`, `core.meta.tactic`,
 
 ```verum
 mount core.meta.{TokenStream, TypeKind};
+mount core.meta.token.Token;
 mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
 
-@derive_macro
+@derive_macro("Debug")
 meta fn derive_debug<T>() -> TokenStream using MetaDerive {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
@@ -115,18 +116,20 @@ meta fn derive_debug<T>() -> TokenStream using MetaDerive {
         return TokenStream.empty();
     }
 
-    let name = TypeInfo.simple_name_of<T>();
+    let type_name_text = TypeInfo.simple_name_of<T>();
+    let type_ident = Token.ident(type_name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     quote {
-        implement Debug for $name {
+        implement Debug for $type_ident {
             fn fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError> {
-                f.write_str(${name})?;
+                f.write_str(${type_name_text})?;
                 f.write_str(" { ")?;
                 $[for field in fields {
+                    let fname = Token.ident(field.name.clone());
                     f.write_str(${field.name})?;
                     f.write_str(": ")?;
-                    f.write_str(f"{self.${field.name}:?}")?;
+                    f.write_str(f"{self.$fname:?}")?;
                     f.write_str(", ")?;
                 }]
                 f.write_str("}")
@@ -319,14 +322,14 @@ meta fn make_pair_tokens(lhs: Int, rhs: Int) -> TokenStream {
 
 ### Cú pháp nội suy `quote { ... }` {#quote-interpolation-syntax}
 
-Dạng ngôn ngữ `quote { ... }` được biên dịch thành `__quote_impl(parts: List<QuotePart>, span: MetaSpan) -> TokenStream` sử dụng `QuotePart.{Literal, Interpolate, Repeat}`.
+Trình phân tích cú pháp phân tích trực tiếp `quote { ... }` thành `ExprKind::Quote` và bộ đánh giá meta mở rộng các phần ghép nối (splice) trong quá trình đánh giá tại thời điểm biên dịch thành một `TokenStream`. Lưu ý rằng việc ghép nối một giá trị `Text` sẽ phát ra một token hằng chuỗi; hãy bọc tên định danh bằng `Token.ident(...)` khi ghép nối vào vị trí tên kiểu hoặc tên trường.
 
 | Cú pháp | Ý nghĩa | Ví dụ |
 |---|---|---|
 | `$ident` | Nội suy một biến đang có trong phạm vi | `let $name = 0;` |
 | `${expr}` | Đánh giá một biểu thức meta và ghép các token của nó | `fn ${fn_name}() -> Int { ${value} }` |
-| `$[for x in iter { ... }]` | Lặp lại các token được trích dẫn trên một trình duyệt | `$[for f in fields { self.${f.name}, }]` |
-| `$$` | Phát ra một token `$` nguyên văn | `let label = "$$100";` |
+| `$[for x in iter { ... }]` | Lặp lại các token được trích dẫn trên một trình duyệt | `$[for f in fields { let n = Token.ident(f.name); self.$n, }]` |
+| `$$` / `$$$` | Ghép nối đa tầng nhắm tới các mức quote bao ngoài (`N-2`, `N-3`) | `quote { quote { $$outer_expr } }` |
 
 ### Giao thức `ToTokens` {#totokens-protocol}
 

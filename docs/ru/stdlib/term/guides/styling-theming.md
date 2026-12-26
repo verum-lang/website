@@ -4,7 +4,7 @@ title: Стилизация и темы
 description: Цвета, модификаторы, темы и перцептивное понижение палитры для 16-цветных терминалов.
 locale: "ru"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "9e9f2bf835d7c00d"
+canonicalSha256: "1c5d817e981540d1"
 slug: "/ru/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Руководство по core.term.style; core-tests/term/style/color покрыт только регрессионными тестами, тогда как наборы тестов modifier, theme и profile остаются непроверенными."
@@ -96,7 +96,7 @@ flowchart LR
 
 :::caution{title="Профиль нельзя задать принудительно"}
 
-Метода `set_color_profile` не существует. `Terminal` фиксирует `color_profile: ColorProfile.TrueColor` при создании (`core/term/render/frame.vr:81`) и предоставляет только ГЕТТЕР — `t.color_profile() -> ColorProfile` в строке `:154`. Таким образом, программа может узнать, под каким профилем она рисует, но не может выбрать его сама.
+`Terminal.new()` автоматически определяет `color_profile` с помощью `detect_capabilities(...)` (`core/term/render/frame.vr`) и предоставляет только геттер — `t.color_profile() -> ColorProfile`. Сеттера `set_color_profile` не существует, поэтому программа может узнать, какой профиль был обнаружен, но не может переопределить его для экземпляра `Terminal`.
 
 Для разработки и тестирования понижайте палитру на стороне использования: прочитайте `t.color_profile()` и выберите подходящую палитру вручную, либо рендерьте через `Style`, собранный под целевую глубину цвета. Принудительное переключение терминала в режим Base16 сейчас недоступно.
 
@@ -144,21 +144,22 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
-    Block.new()
+    let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(Style.new().fg(t.border).bg(t.surface))
-        .render(f.size(), f.buffer);
+        .style(t.surface)
+        .border_style(t.border);
+    f.render_widget(&block, f.size());
 }
 ```
 
-Для создания собственной темы:
+Для создания собственной темы (каждое поле роли имеет тип `Style`, а не голый `Color`):
 
 ```verum
 let corporate = Theme {
-    surface: Color.TrueColor(Rgb.new(18, 18, 24)),
-    primary: Color.TrueColor(Rgb.new(230, 230, 240)),
-    accent:  hex("00b4d8"),
+    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
     ..Theme.dark()
 };
 ```
@@ -186,8 +187,14 @@ let line = Line.from([
 
 ## Гиперссылки {#hyperlinks}
 
+Гиперссылки прикрепляются к значениям `TextSpan` через `TextSpan.hyperlink(uri)` (`core.term.style.hyperlink`), возвращая `HyperlinkSpan`:
+
 ```verum
-style.hyperlink("https://verum-lang.org")
+mount core.term.style.hyperlink;
+mount core.term.widget.paragraph.TextSpan;
+
+let link = TextSpan.styled("Verum", Style.new().fg(Color.Blue).underlined())
+    .hyperlink("https://verum-lang.org");
 ```
 
 Под капотом используется OSC 8. Терминалы без поддержки OSC 8 игнорируют эту последовательность и выводят текст без изменений.

@@ -8,7 +8,7 @@ status_defects:
   - area: "直譯器中的原生執行緒"
     summary: "pthread 建立、join 與 detach 會明確拒絕執行。直譯器不提供原生執行緒回呼的隔離並行執行。"
   - area: "執行緒池"
-    summary: "提交與 join 工作可在直譯器下執行。透過任務控制代碼取得回傳值尚未實作；請改用通道傳遞結果。"
+    summary: "在直譯器下可執行提交工作與透過 PoolTaskHandle.join 取得整數結果；泛型具型別回傳值仍須透過通道傳遞結果。"
   - area: "上下文橋接"
     summary: "從單一任務讀寫上下文插槽可正常運作。兩個任務同時寫入同一個插槽不具一致性；請將上下文限制於提供該上下文的任務中。"
   - area: "堆疊配置"
@@ -19,7 +19,7 @@ status_defects:
     summary: "在直譯器下跨 sleep 測量經過時間並不可靠。請改為在兩端直接讀取時鐘。"
 locale: "zh-tw"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "ea4f787d96622cda"
+canonicalSha256: "208e8094b482b715"
 slug: "/zh-tw/docs/stdlib/runtime"
 ---
 

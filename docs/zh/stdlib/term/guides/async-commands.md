@@ -4,7 +4,7 @@ title: "异步命令与订阅"
 description: "以 Verum 的方式处理副作用——具象化、可取消、全异步。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "02bfb8d41f5a4fd1"
+canonicalSha256: "23992e840bdb5442"
 slug: "/zh/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "core.term.app 中 Command 与 Subscription 的使用指南；core-tests/term/app/command 为 stable，而订阅与完整事件循环执行在 INVENTORY.md 中仍处于 unverified 状态。"
@@ -19,20 +19,34 @@ status_detail: "core.term.app 中 Command 与 Subscription 的使用指南；cor
 | 如果你想…… | 请使用 |
 |---|---|
 | 运行同步 thunk 并将其返回值转为 `Msg` | `perform(thunk)` |
-| 启动异步 future 并将其结果投递为 `Msg` | `task(future)` |
+| 启动一个 `AppFuture<Msg>` 任务并将其结果投递为 `Msg` | `task(app_future)` |
 | 并行执行多个命令 | `batch([c1, c2, c3])` |
 | 按顺序依次执行多个命令 | `sequence([c1, c2, c3])` |
 | 一次性定时器 → 在 `d` 后产生 Msg | `tick(d, \|\| Msg.Timeout)` |
 | 周期性定时器 | `interval(d, \|\| Msg.Tick)` |
 | 带时间戳的周期性定时器 | `every(d, \|t\| Msg.Clock(t))` |
-| 从拥有所有权的 `Heap<dyn Stream<Item = Msg>>` 接收消息 | `sub_from_stream(stream)` |
+| 从拥有所有权的 `Heap<dyn AppStream<Msg>>` 接收消息 | `sub_from_stream(stream)` |
 | 退出应用 | `quit()` |
 
-所有异步任务都会监听应用的全局 `CancellationToken`——当用户退出时，每一个运行中的 future 都会收到通知并干净地退出。
+应用循环（`core.term.app.run_loop`）会在单个 `AppPlan` 队列中以协作方式执行命令与订阅，每帧使用 `noop_context()` 进行轮询（每个计划每次 tick 最多 64 步）。当模型发出 `Command.Quit` 或用户按下 `Ctrl+C` 时，循环退出、释放剩余的活跃计划、调用 `model.on_quit()`，并恢复终端状态。
 
 ## 示例：获取数据 {#example-fetch-data}
 
+`task(fut)` 接受任何实现了 `AppFuture<Msg>`（`fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>`）的类型，而不接受裸 `async { ... }` 块（从 `Future` 到 `AppFuture` 没有覆盖式实现）：
+
 ```verum
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.term.app.command.{AppFuture, Command, none, task};
+
+type FetchUsersTask is { done: Bool };
+
+implement AppFuture<Msg> for FetchUsersTask {
+    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+        Poll.Ready(Msg.Loaded(fetch_users_sync()))
+    }
+}
+
 type State is {
     loading: Bool,
     users: List<User>,
@@ -47,7 +61,7 @@ implement Model for State {
     type Msg = Msg;
 
     fn init(&self) -> Command<Msg> {
-        task(async { Msg.Loaded(fetch_users().await) })
+        task(FetchUsersTask { done: false })
     }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
@@ -55,7 +69,7 @@ implement Model for State {
             Load => {
                 self.loading = true;
                 self.error = None;
-                task(async { Msg.Loaded(fetch_users().await) })
+                task(FetchUsersTask { done: false })
             }
             Loaded(Ok(users)) => {
                 self.loading = false;
@@ -98,8 +112,10 @@ implement Model for ClockApp {
 ## 示例：组合定时器与流 {#example-combining-timer-stream}
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn timer_and_stream<Msg>(
-    log_stream: Heap<dyn Stream<Item = Msg>>,
+    log_stream: Heap<dyn AppStream<Msg>>,
     on_tick: fn() -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -109,31 +125,26 @@ fn timer_and_stream<Msg>(
 }
 ```
 
-两者会并发运行；事件循环按轮询顺序依次排空消息。
+两者都会在每帧的活跃 `AppPlan` 队列中被协作式步进。
 
-## 取消机制 {#cancellation}
+## 取消与关闭 {#cancellation}
 
-由 `Command.Async`、`Command.Tick` 以及任意 `Subscription` 变体派生的所有任务都会监听应用的 `CancellationToken`。退出时：
+由于 `run_loop` 直接在 UI 循环上拥有每个活跃的 `AppPlan`（无需派生分离的后台任务或 MPSC 通道），因此关闭过程是确定性的：
 
-1. 事件循环跳出（返回 `Ok(())` 或相应错误）。
-2. `cancel_src.cancel()` 翻转令牌状态。
-3. 每个运行中的任务检查 `token.is_cancelled()` 并提前返回。
-4. 它们持有的 `Sender<Msg>` 克隆被销毁，从而关闭通道。
-5. 运行 `model.on_quit()`；随后恢复终端状态。
+1. `Command.Quit`、`Ctrl+C`、输入 EOF 或终端 I/O 错误会跳出事件循环。
+2. 挂起的 `AppPlan`——包括活跃的 `AppFuture`、`Tick` 与 `Subscription` 节点——将停止轮询，并在 `run_loop` 返回时被释放。
+3. 运行 `model.on_quit()`。
+4. `terminal.restore()` 退出原始模式并恢复屏幕。
 
-你几乎不需要手写显式的取消处理逻辑；一切均已自动接好。如果你确实在做非常规操作（例如在 UI 退出后仍需保持某个 TCP 连接打开），请在 Command 系统之外使用 `core.async.spawn` 自行派生任务。
+如果你需要非阻塞的后台 I/O（例如不能阻塞 UI tick 的网络请求），请使用 `core.async.spawn` 自行派生任务并通过有界通道通信，然后在 `AppFuture` 或 `AppStream` 适配器内部轮询 `try_recv()`。
 
 ## 背压 {#backpressure}
 
-消息通道是无界的。若某个流产生消息的速度快于事件循环调用 `update` 的速度，通道缓冲区就会不断增长直到触发内存压力。有两种应对方法：
+每个活跃的 `AppPlan` 每帧最多步进 **64 次**，因此高速产生消息的 `AppStream` 不会饿死渲染或键盘输入。尽管如此，仍请保持你的 `AppStream` 实现是有界的：
 
-1. **在源头进行节流 / 防抖。**
-   ```verum
-   let throttled = raw.throttle(1, Duration.from_millis(50));
-   ```
-
-   关于订阅所接收的流类型，请参阅[背压](../concepts/event-loop.md#backpressure)。
-2. **在 `update` 中丢弃重复消息。** 如果最新的 `Msg` 会覆盖旧消息的状态，直接丢弃陈旧的状态转换即可。
+1. **在 `AppStream` 适配器内部进行节流或合并**（或从有界通道读取），以便在当前帧的预算耗尽后 `poll_msg_next` 返回 `Poll.Pending`。
+   关于协作式轮询循环的详情，请参阅[背压](../concepts/event-loop.md#backpressure)。
+2. **在 `update` 中丢弃重复消息。** 如果最新的 `Msg` 会覆盖旧消息，请直接覆盖待处理状态。
 
 ## 测试异步命令 {#testing-async-commands}
 

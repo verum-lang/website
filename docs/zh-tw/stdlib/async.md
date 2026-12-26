@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性涵蓋率依 API 與後端而異。部分非同步程式可編譯並在原生環境執行，但這並不代表每個執行器、期限、取消或資源清理路徑皆已達到同等支援。本頁所列的 LocalExecutor 呼叫順序一旦有任務需要驅動便會觸發 panic，且 block_on 亦會失敗；使用 spawn 並對控制代碼執行 await 則可正常運作——詳見 LocalExecutor 一節。"
 locale: "zh-tw"
 canonicalId: "stdlib/async"
-canonicalSha256: "01ff3df53cbeff78"
+canonicalSha256: "0eca2a41e9b0c396"
 slug: "/zh-tw/docs/stdlib/async"
 ---
 
@@ -605,7 +605,7 @@ async fn* stream_events(url: &Text) -> Event using [Http] {
     }
 }
 
-for await event in stream_events("wss://…") using [Http] {
+for await event in stream_events("wss://…") {
     handle(event);
 }
 ```
@@ -961,7 +961,7 @@ current_runtime() -> Maybe<&AsyncRuntime>
 適用於 `!Send` Future 的單執行緒執行器：
 
 ```verum
-let exec = LocalExecutor.new();
+let mut exec = LocalExecutor.new();
 exec.spawn_local(future);
 exec.spawn_local(main_future);
 // `run_until_complete(&mut self) -> Int` 不接受任何 Future，並回傳

@@ -6,7 +6,7 @@ status: partial
 status_detail: "I binding alle syscall di piattaforma, i bridge OS per tempo/processi/memoria e le astrazioni V-LLSI dispongono di copertura partial su interprete e nativo su Linux, macOS e Windows; i moduli embedded e no-runtime sono filtrati a build-time e testati separatamente."
 locale: "it"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4ed2fba89bcf821c"
+canonicalSha256: "ecfcd68b37100f0f"
 slug: "/it/docs/stdlib/sys"
 ---
 
@@ -79,11 +79,10 @@ rivalidazione multipiattaforma. Leggi ogni riga insieme alla pagina del rispetti
 all'audit collegato. Il superamento di una suite sotto interprete non dimostra il supporto nativo o
 Windows. In particolare:
 
-* Lo strato file per Windows è incompleto. Ad esempio, `core.io.file`
-  seleziona le costanti di posizionamento su file di Windows ma dipende ancora da operazioni
-  su file prive di implementazione Windows. Windows dispone di un iteratore di directory
-  e di binding per percorsi wide. Il loro comportamento a runtime su Windows
-  rimane non verificato. Vedi [I/O su file](./io.md) per i dettagli.
+* I binding delle syscall per Windows (`core.sys.windows.*`) e i wrapper per
+  directory e percorsi wide di `core.io.file` / `core.io.fs` superano l'ammissione
+  dei sorgenti `@cfg(target_os = "windows")`, ma il comportamento a runtime su host
+  Windows rimane non verificato in CI. Vedi [I/O su file](./io.md) per i dettagli.
 * Diverse superfici di `core.sys` sono raggiungibili solo tramite
   l'interprete; il percorso ahead-of-time per i programmi che montano un
   sottomodulo della libreria standard è una questione separata cui questa pagina non

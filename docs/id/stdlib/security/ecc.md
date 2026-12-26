@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Implementasi pure-Verum untuk Ed25519, NIST P-256, X25519, ECVRF, dan BLS12-381. Suite kesesuaian di bawah core-tests/security/ecc/* belum terverifikasi dalam inventaris; X25519 mereproduksi vektor RFC 7748 di bawah interpreter dan BLS12-381 berjalan secara natif di AOT Tingkat 1."
 locale: "id"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "1dfd361837922c22"
+canonicalSha256: "f940b641dd7f3f9f"
 slug: "/id/docs/stdlib/security/ecc"
 ---
 
@@ -543,8 +543,8 @@ perkalian skalar. Operasi *clamping* yang tersedia dapat diuji secara terpisah.
   X25519 untuk PQ-hibrid `X25519MLKEM768`.
 - [`core.security.kdf.hkdf`](/id/docs/stdlib/security/kdf) — selalu proses
   lanjutan rahasia bersama melalui HKDF.
-- [`core.subtle`](/id/docs/stdlib/subtle) — `zeroise` untuk membersihkan
-  memori skalar; `constant_time_eq` jika Anda membandingkan kunci publik.
+- [`core.subtle`](/id/docs/stdlib/subtle) — `core.subtle.zeroize.secure_zero` untuk membersihkan
+  memori skalar; `core.subtle.constant_time.constant_time_eq` jika Anda membandingkan kunci publik.
 - [`core.net.tls`](/id/docs/stdlib/net/tls/) — memakai X25519 pada key_share
   *handshake* TLS 1.3.
 

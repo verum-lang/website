@@ -7,7 +7,7 @@ status_detail: "Interpreter-Unit-Tests decken ExitCode, ParseErrorKind und Parse
 slug: "/de/docs/stdlib/cli"
 locale: "de"
 canonicalId: "stdlib/cli"
-canonicalSha256: "690e208b498297eb"
+canonicalSha256: "321e2db4fd9836e2"
 ---
 
 # `core.cli` — deklaratives CLI-Framework {#core-cli-declarative-cli-framework}
@@ -217,6 +217,7 @@ Innerhalb eines Handlers stellt `HandlerContext` Folgendes bereit:
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -245,10 +246,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## Deklarative API — `@command`-Derive {#declarative-api-command-derive}
 
 :::caution{title="Status des deklarativen Attribut-Lowerings"}
-Der Compiler generiert aus `@command` noch keinen Kommando-Parser und keine
-`CommandSpec`-Factory. Erstellen Sie ausführbare Spezifikationen mit
-`AppBuilder` und hängen Sie Handler mit `&HandlerContext` an. Ein
-benutzerdefinierter `Args`-Record kann nicht als Parameter von `fn main` dienen.
+`@command` ist im `DeriveCommand`-Pass des Compilers für **Record-Typen** verdrahtet und generiert eine `__cli_spec_for_<TypeName>() -> CommandSpec`-Factory. Sum-Type-Unterkommando-Enums sowie benutzerdefinierte `Args`-Parameter direkt an `fn main` sind noch nicht verdrahtet; für vollständige Unterkommandobäume und benutzerdefiniertes Dispatching erstellen Sie Spezifikationen mit `AppBuilder` und registrieren Handler, die `&HandlerContext` entgegennehmen.
 :::
 
 `core.cli.derive` definiert die Lowering-Helfer (`FieldKindHint`,

@@ -188,11 +188,11 @@ fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     // protocol identifier — all work. Here we use a constant label.
     let salt = b"my-protocol-v1";
 
-    hkdf_sha256(salt, &shared.as_slice(), b"aead key",
+    hkdf_sha256(salt, shared.as_slice(), b"aead key",
                 32, &mut aead_key)?;
-    hkdf_sha256(salt, &shared.as_slice(), b"mac key",
+    hkdf_sha256(salt, shared.as_slice(), b"mac key",
                 32, &mut mac_key)?;
-    hkdf_sha256(salt, &shared.as_slice(), b"nonce iv",
+    hkdf_sha256(salt, shared.as_slice(), b"nonce iv",
                 12, &mut nonce_iv)?;
 
     Result.Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })

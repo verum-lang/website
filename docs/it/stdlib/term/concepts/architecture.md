@@ -4,7 +4,7 @@ title: Architettura
 description: L'architettura a sette livelli del framework TUI di Verum e il perché di questa organizzazione.
 locale: "it"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/it/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Guida concettuale all'architettura di core.term; la conformità per modulo è tracciata nelle pagine di riferimento di core.term."
@@ -163,7 +163,7 @@ Ogni widget implementa `Widget` (senza stato —
 `render(&self, area: Rect, buf: &mut Buffer)`) oppure `StatefulWidget` (con un
 `type State` associato e
 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). La
-libreria include venti widget; si veda l'[indice dei widget](../widgets/overview.md)
+libreria include 19 widget integrati; si veda l'[indice dei widget](../widgets/overview.md)
 per l'elenco completo.
 
 ## Livello 6 — Framework applicativo {#layer-6-app-framework}

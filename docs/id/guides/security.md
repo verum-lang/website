@@ -4,7 +4,7 @@ title: Keamanan
 description: "Membangun program Verum yang aman — dan hal-hal yang perlu diwaspadai."
 locale: "id"
 canonicalId: "guides/security"
-canonicalSha256: "5c70bb8f32515d46"
+canonicalSha256: "f0ba7d78685ee741"
 slug: "/id/docs/guides/security"
 ---
 
@@ -61,7 +61,7 @@ pengukuran per primitif dan diperbarui seiring ditutupnya cacat yang ada.
 - **Kode waktu-konstan** — kompilator tidak menjamin ketahanan saluran-samping
   (side-channel) secara bawaan. Primitif kriptografi stdlib bersifat waktu-konstan
   secara konstruksi, dan
-  [`core.subtle.constant_time_eq`](/id/docs/stdlib/subtle)
+  [`core.subtle.constant_time.constant_time_eq`](/id/docs/stdlib/subtle)
   wajib untuk setiap perbandingan byte rahasia. Jangan melakukan percabangan
   berdasarkan byte rahasia di kode Anda sendiri.
 - **Kepercayaan rantai pasok** — lihat [model kepercayaan](/id/docs/tooling/cog-packages#trust-model)

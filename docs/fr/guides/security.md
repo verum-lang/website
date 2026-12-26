@@ -4,7 +4,7 @@ title: Sécurité
 description: Construire des programmes Verum sûrs — et les points de vigilance.
 locale: "fr"
 canonicalId: "guides/security"
-canonicalSha256: "5c70bb8f32515d46"
+canonicalSha256: "f0ba7d78685ee741"
 slug: "/fr/docs/guides/security"
 ---
 
@@ -62,7 +62,7 @@ par primitive et est mise à jour à mesure que les défauts sont résolus.
 - **Code à temps constant** — le compilateur ne garantit pas par défaut
   la résistance aux canaux auxiliaires. Les primitives cryptographiques de la bibliothèque standard sont
   à temps constant par construction, et
-  [`core.subtle.constant_time_eq`](/fr/docs/stdlib/subtle)
+  [`core.subtle.constant_time.constant_time_eq`](/fr/docs/stdlib/subtle)
   est obligatoire pour toute comparaison d'octets secrets. Ne faites jamais de branchement sur
   des octets secrets dans votre propre code.
 - **Confiance dans la chaîne d'approvisionnement** — voir le [modèle de confiance](/fr/docs/tooling/cog-packages#trust-model)

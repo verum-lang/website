@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pokrycie testami zgodności zależy od API i backendu. Niektóre programy asynchroniczne kompilują się i działają natywnie, ale nie dowodzi to równorzędności dla każdego egzekutora, terminu (deadline), ścieżki anulowania czy zwalniania zasobów. Sekwencja LocalExecutor opisana na tej stronie wywołuje panikę, gdy tylko otrzyma zadanie do wykonania, a block_on również zawodzi; spawn wraz z oczekiwaniem na uchwyt działa — zobacz sekcję LocalExecutor."
 locale: "pl"
 canonicalId: "stdlib/async"
-canonicalSha256: "01ff3df53cbeff78"
+canonicalSha256: "0eca2a41e9b0c396"
 slug: "/pl/docs/stdlib/async"
 ---
 
@@ -804,7 +804,7 @@ async fn* stream_events(url: &Text) -> Event using [Http] {
     }
 }
 
-for await event in stream_events("wss://…") using [Http] {
+for await event in stream_events("wss://…") {
     handle(event);
 }
 ```
@@ -1191,7 +1191,7 @@ current_runtime() -> Maybe<&AsyncRuntime>
 Jednowątkowy egzekutor dla futures `!Send`:
 
 ```verum
-let exec = LocalExecutor.new();
+let mut exec = LocalExecutor.new();
 exec.spawn_local(future);
 exec.spawn_local(main_future);
 // `run_until_complete(&mut self) -> Int` nie przyjmuje żadnego future i zwraca

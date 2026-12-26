@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các liên kết lời gọi hệ thống nền tảng, cầu nối thời gian/tiến trình/bộ nhớ của hệ điều hành và các lớp trừu tượng V-LLSI có độ bao phủ một phần trên trình thông dịch và native trên Linux, macOS và Windows; các mô-đun embedded và no-runtime được kiểm soát bằng cờ biên dịch và kiểm thử riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4ed2fba89bcf821c"
+canonicalSha256: "ecfcd68b37100f0f"
 slug: "/vi/docs/stdlib/sys"
 ---
 
@@ -77,10 +77,10 @@ một lần tái xác thực chéo nền tảng mới. Hãy đọc từng hàng 
 và bản kiểm tra được liên kết. Một bộ kiểm thử trình thông dịch chạy đạt không chứng minh
 cho hỗ trợ native hoặc Windows. Cụ thể:
 
-* Tầng tệp trên Windows chưa hoàn chỉnh. Ví dụ, `core.io.file` chọn các hằng số
-  vị trí tệp của Windows nhưng vẫn phụ thuộc vào các thao tác tệp chưa có phần triển khai
-  trên Windows. Windows đã có bộ lặp thư mục và các ràng buộc đường dẫn wide-char.
-  Hành vi runtime của chúng trên Windows vẫn chưa được kiểm chứng. Xem [I/O tệp](./io.md) để biết chi tiết.
+* Các liên kết syscall trên Windows (`core.sys.windows.*`) cùng các lớp bao thư mục
+  và đường dẫn wide-char của `core.io.file` / `core.io.fs` vượt qua bước tiếp nhận mã
+  nguồn `@cfg(target_os = "windows")`, nhưng hành vi runtime trên máy chủ Windows
+  vẫn chưa được kiểm chứng trong CI. Xem [I/O tệp](./io.md) để biết chi tiết.
 * Một số bề mặt của `core.sys` chỉ có thể tiếp cận thông qua trình thông dịch;
   đường dẫn biên dịch trước (AOT) cho các chương trình nạp một mô-đun con của thư viện
   chuẩn là một vấn đề riêng mà trang này không đề cập.

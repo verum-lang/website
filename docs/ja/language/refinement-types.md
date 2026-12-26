@@ -4,7 +4,7 @@ title: 篩型
 description: "Verum ドキュメント: 篩型。"
 locale: "ja"
 canonicalId: "language/refinement-types"
-canonicalSha256: "581995b2836653a9"
+canonicalSha256: "c8e24e12044d80aa"
 slug: "/ja/docs/language/refinement-types"
 ---
 
@@ -318,9 +318,9 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 
 `Refine` 規則とそれを囲む信頼モデルの全体像については、**[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel)**を参照してください。
 
-## 設定項目 {#configuration-knobs}
+## コンパイラ設定項目（Rust クレート内部） {#configuration-knobs}
 
-`RefinementConfig`（`RefinementChecker::new` に渡されます）は 4 つの設定フィールドを公開しており、すべてチェッカによって尊重されます。
+コンパイラの `verum_types` クレートにおいて、`RefinementConfig`（`RefinementChecker::new` に渡されます）は 4 つの設定フィールドを公開しており、すべてチェッカによって尊重されます。
 
 | フィールド       | デフォルト | 制御対象                                                |
 |------------------|------------|---------------------------------------------------------|
@@ -329,7 +329,7 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 | `enable_cache`   | `true`     | 検証条件 (VC) のメモ化。キャッシュキーは `hash(predicate, value)` であり、同一の検証義務は短絡評価されます。 |
 | `max_cache_size` | `10000`    | キャッシュがこのエントリ数に達すると、下位 1/10 を退避させます（LRU スタイルのトリミング）。 |
 
-カスタムバックエンドは `SmtBackend` トレイトを実装し、クエリごとの時間予算を転送するために `set_timeout_ms` をオーバーライドできます。オーバーライドしないバックエンドはデフォルトの no-op 実装を継承します。このトレイト拡張は意図的にソース互換性を保っており、新しいゲートが追加されても外部実装者が変更なしでコンパイルできるようになっています。
+コンパイラ内部のカスタムソルバアダプタは `verum_smt` 内の Rust `SmtBackend` トレイトを実装し、クエリごとの時間予算を転送するために `set_timeout_ms` をオーバーライドできます（オーバーライドしない場合はソース互換のデフォルトの no-op 実装を継承します）。
 
 ## 相互参照 {#cross-references}
 

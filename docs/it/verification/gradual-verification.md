@@ -4,7 +4,7 @@ title: Verifica graduale
 description: "Documentazione di Verum: Verifica graduale."
 locale: "it"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "76f195c6927bff58"
+canonicalSha256: "ffba309da42b105c"
 slug: "/it/docs/verification/gradual-verification"
 ---
 
@@ -115,9 +115,8 @@ anziché un verdetto Bool, per cui il suo ν è un **limite superiore**,
 non un valore fisso. Una sintesi riuscita collassa al ν della strategia del
 testimone (secondo MSFS Thm 4.4).
 
-`formal` è il valore predefinito consigliato ed è ciò che `verum verify`
-seleziona quando non viene passato `--mode`; `@verify` senza argomento
-si comporta allo stesso modo.
+`proof` è ciò che `verum verify` seleziona quando non viene passato `--mode`;
+`@verify` senza argomento utilizza per impostazione predefinita `formal` (scarico SMT completo).
 
 ### Dove risiede l'instradamento {#where-the-dispatch-lives}
 
@@ -164,8 +163,8 @@ verum verify --mode cubical      # prova focalizzata sulle tattiche cubiche
 verum verify --mode dependent    # prova focalizzata sui tipi dipendenti
 ```
 
-A livello di progetto, imposta un valore predefinito e le sovrascritture per
-modulo nella sezione `[verify]` di `verum.toml`:
+A livello di progetto, imposta i valori predefiniti nella sezione `[verify]` di `verum.toml`
+(nota: le sovrascritture per modulo `[verify.modules."..."]` vengono analizzate dallo schema del manifest come chiavi predisposte per il futuro e non sono ancora collegate all'instradamento della verifica):
 
 ```toml
 [verify]

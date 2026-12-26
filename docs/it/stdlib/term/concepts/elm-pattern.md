@@ -4,7 +4,7 @@ title: Il pattern Elm
 description: Model / update / view / subscriptions in Verum, con integrazione asincrona completa.
 locale: "it"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "2ca7c0be08c31d84"
+canonicalSha256: "4cc1b862fcafc1c4"
 slug: "/it/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Guida concettuale all'architettura Model / Command / Subscription di core.term.app; core-tests/term/app/command è stable e core-tests/term/app/accessibility è complete, mentre il ciclo degli eventi completo e i prompt rimangono non verificati in INVENTORY.md."
@@ -78,9 +78,7 @@ solo la tastiera.
 
 ### `subscriptions` {#subscriptions}
 
-Descrive in modo dichiarativo le sorgenti di messaggi che il runtime deve mantenere attive per
-te: timer, stream, gestori di segnali. Ogni `Subscription` restituita viene
-elevata a un task separato che osserva il `CancellationToken` globale.
+Descrive in modo dichiarativo le sorgenti di messaggi su cui il runtime deve eseguire il poll ad ogni frame: timer (`interval`, `every`, `once`) e adattatori `AppStream<Msg>` personalizzati (`sub_from_stream`). Il ciclo traccia le sottoscrizioni attive all'interno della propria coda cooperativa `AppPlan` e le rilascia automaticamente all'uscita.
 
 ### `on_quit` {#onquit}
 
@@ -106,7 +104,7 @@ public type Command<Msg> is
 |---|---|
 | `none()` | `none()` |
 | `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
-| `task(fut)` | `task(async { fetch(url).await })` |
+| `task(fut)` | `task(FetchUsersTask.new(url))` (`fut: F where F: AppFuture<Msg>`) |
 | `batch([a, b])` | avvia entrambi in parallelo |
 | `sequence([a, b])` | `a` completa prima che `b` inizi |
 | `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | una tantum |
@@ -142,8 +140,10 @@ a `interval(Duration.from_millis(60), on_tick)`.
 Per combinare un orologio e un osservatore del filesystem, passa alla sottoscrizione lo stream posseduto dall'osservatore.
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn clock_and_watcher<Msg>(
-    watcher: Heap<dyn Stream<Item = Msg>>,
+    watcher: Heap<dyn AppStream<Msg>>,
     on_clock: fn(Instant) -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -155,27 +155,23 @@ fn clock_and_watcher<Msg>(
 
 ## Modello di esecuzione {#execution-model}
 
-Internamente, `run(model)` esegue `block_on(run_async(model))`. La versione asincrona
-crea un `CancellationTokenSource`, un canale MPSC illimitato di `Msg`,
-avvia il comando iniziale sul runtime ed entra nel ciclo degli eventi:
+Sia `run(model)` sia `run_async(model)` guidano lo stesso ciclo cooperativo `run_loop(model)` (`core/term/app/app.vr`). Il ciclo inizializza una coda attiva `List<AppPlan<M.Msg>>` con `model.init()` e `model.subscriptions()`, poi ripete:
 
 ```mermaid
 flowchart LR
-    R[Render] --> D["Svuotamento<br/>try_recv ×N"]
-    D --> P["Poll eventi<br/>budget 16 ms"]
+    R[Render Frame] --> S["Step AppPlan<br/>≤64 passi / plan"]
+    S --> U["model.update → accoda AppPlan"]
+    U --> P["Poll eventi<br/>budget 16 ms"]
     P --> R
-    P --> U["update su Event→Msg"]
-    U --> Disp[Invio Cmd]
-    Disp --> D
+    P --> E["handle_event → update"]
+    E --> S
 ```
 
-Lo svuotamento è limitato per tick (predefinito a 64 messaggi) per evitare che un'inondazione di messaggi
-mandi in starvation il rendering. Il budget per frame è predefinito a 16 ms (≈ 60 FPS).
+Ogni `AppPlan` attivo viene interrogato con `noop_context()` fino a 64 passi per tick (impedendo a un'inondazione di messaggi di mandare in starvation il rendering), e l'input del terminale viene interrogato con un budget di frame di 16 ms (≈ 60 FPS).
 
-All'uscita — `Command.Quit`, `Ctrl+C` o una `view` che ha sollevato un errore — il runtime:
+All'uscita — `Command.Quit`, `Ctrl+C`, EOF in ingresso o un errore di I/O del terminale — il runtime:
 
-1. cancella il `CancellationToken` (tutte le sottoscrizioni e i comandi asincroni si
-   risvegliano e rilevano la cancellazione al controllo successivo);
+1. esce dal ciclo e rilascia tutti i nodi `AppPlan` rimanenti;
 2. invoca `model.on_quit()`;
 3. ripristina lo stato del terminale (uscita dallo schermo alternativo, disattivazione modalità raw, visualizzazione cursore);
 4. restituisce l'`IoResult<()>` del ciclo al chiamante.

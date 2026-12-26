@@ -4,7 +4,7 @@ title: Types de raffinement
 description: "Documentation Verum : Types de raffinement."
 locale: "fr"
 canonicalId: "language/refinement-types"
-canonicalSha256: "581995b2836653a9"
+canonicalSha256: "c8e24e12044d80aa"
 slug: "/fr/docs/language/refinement-types"
 ---
 
@@ -461,10 +461,9 @@ vérifiable. Un bogue du solveur ne peut pas faire accepter un faux raffinement.
 Voir **[Architecture → noyau de confiance](/fr/docs/architecture/trusted-kernel)**
 pour la règle `Refine` et l’architecture de confiance associée.
 
-## Paramètres de configuration {#configuration-knobs}
+## Paramètres de configuration du compilateur (internes aux crates Rust) {#configuration-knobs}
 
-`RefinementConfig` (passé à `RefinementChecker::new`) expose quatre champs de
-configuration, tous honorés par le vérificateur :
+Dans le crate `verum_types` du compilateur, `RefinementConfig` (passé à `RefinementChecker::new`) expose quatre champs de configuration, tous honorés par le vérificateur :
 
 | Champ            | Défaut  | Ce qu’il contrôle                                       |
 |------------------|---------|---------------------------------------------------------|
@@ -473,12 +472,7 @@ configuration, tous honorés par le vérificateur :
 | `enable_cache`   | `true`  | Mémoïsation des conditions de vérification (VC). La clé de cache est `hash(predicate, value)` ; les obligations identiques court-circuitent. |
 | `max_cache_size` | `10000` | Évince le dixième le plus bas lorsque le cache atteint ce nombre d’entrées (élagage de style LRU). |
 
-Les backends personnalisés implémentent le trait `SmtBackend` et peuvent
-surcharger `set_timeout_ms` pour transmettre le budget par requête.
-Les backends qui ne le surchargent pas héritent d’une implémentation par défaut sans effet — l’extension
-du trait est volontairement compatible au niveau source afin que les implémentations
-externes compilent sans modification lorsque de nouveaux verrous sont
-ajoutés.
+Les adaptateurs de solveur personnalisés dans le compilateur implémentent le trait Rust `SmtBackend` dans `verum_smt` et peuvent surcharger `set_timeout_ms` pour transmettre le budget par requête (héritant sinon d’une implémentation par défaut sans effet, compatible au niveau source).
 
 ## Références croisées {#cross-references}
 

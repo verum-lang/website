@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성은 core.context.{scope,error,provider,standard,mod}를 포괄하며(선택된 provider 및 mod 사례는 이중 티어로 검증됨), 레이어 합성은 컴파일러에서 로어링되어 언어 적합성 스위트에서 테스트됩니다."
 locale: "ko"
 canonicalId: "stdlib/context"
-canonicalSha256: "6f4465868e4a119b"
+canonicalSha256: "ce7791c09da360f9"
 slug: "/ko/docs/stdlib/context"
 ---
 
@@ -48,8 +48,8 @@ fn main() {
     let nested = root.enter();
     assert_eq(nested.current_depth(), 1);
 
-    let err = ContextError.NotFound("Database");
-    assert(err is ContextError.NotFound(_));
+    let err = ContextError.NotFound { context_name: "Database" };
+    assert(err is ContextError.NotFound { .. });
 }
 ```
 

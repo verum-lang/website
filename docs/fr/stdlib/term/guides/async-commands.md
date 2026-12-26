@@ -4,7 +4,7 @@ title: Commandes asynchrones et abonnements
 description: "Les effets de bord à la manière de Verum — réifiés, annulables, asynchrones."
 locale: "fr"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "02bfb8d41f5a4fd1"
+canonicalSha256: "23992e840bdb5442"
 slug: "/fr/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Guide sur Command et Subscription dans core.term.app ; core-tests/term/app/command est stable, tandis que les abonnements et l'exécution complète de la boucle d'événements restent non vérifiés dans INVENTORY.md."
@@ -21,21 +21,34 @@ un guide pratique ; pour les types eux-mêmes, consultez [le motif Elm](../conce
 | Vous voulez… | Utilisez ceci |
 |---|---|
 | Exécuter un thunk synchrone et transformer sa valeur de retour en `Msg` | `perform(thunk)` |
-| Lancer une future asynchrone et livrer son résultat sous forme de `Msg` | `task(future)` |
+| Lancer une tâche `AppFuture<Msg>` et livrer son résultat sous forme de `Msg` | `task(app_future)` |
 | Plusieurs commandes en parallèle | `batch([c1, c2, c3])` |
 | Plusieurs commandes séquentiellement | `sequence([c1, c2, c3])` |
 | Minuteur unique → Msg après `d` | `tick(d, \|\| Msg.Timeout)` |
 | Tick périodique | `interval(d, \|\| Msg.Tick)` |
 | Tick avec horodatage | `every(d, \|t\| Msg.Clock(t))` |
-| Recevoir depuis un `Heap<dyn Stream<Item = Msg>>` possédé | `sub_from_stream(stream)` |
+| Recevoir depuis un `Heap<dyn AppStream<Msg>>` possédé | `sub_from_stream(stream)` |
 | Quitter | `quit()` |
 
-Tout travail asynchrone observe le `CancellationToken` global de l'application — lorsque
-l'utilisateur quitte, chaque future disponible est notifiée et se termine proprement.
+La boucle d'application (`core.term.app.run_loop`) exécute les commandes et les abonnements de manière coopérative dans une unique file `AppPlan` interrogée avec `noop_context()` à chaque trame (jusqu'à 64 pas par plan et par tick). Lorsque le modèle émet `Command.Quit` ou que l'utilisateur appuie sur `Ctrl+C`, la boucle se termine, libère les plans actifs restants, invoque `model.on_quit()` et restaure le terminal.
 
 ## Exemple : récupérer des données {#example-fetch-data}
 
+`task(fut)` accepte tout type implémentant `AppFuture<Msg>` (`fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>`), et non un simple bloc `async { ... }` (il n'existe pas d'implémentation générique de `Future` vers `AppFuture`) :
+
 ```verum
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.term.app.command.{AppFuture, Command, none, task};
+
+type FetchUsersTask is { done: Bool };
+
+implement AppFuture<Msg> for FetchUsersTask {
+    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+        Poll.Ready(Msg.Loaded(fetch_users_sync()))
+    }
+}
+
 type State is {
     loading: Bool,
     users: List<User>,
@@ -50,7 +63,7 @@ implement Model for State {
     type Msg = Msg;
 
     fn init(&self) -> Command<Msg> {
-        task(async { Msg.Loaded(fetch_users().await) })
+        task(FetchUsersTask { done: false })
     }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
@@ -58,7 +71,7 @@ implement Model for State {
             Load => {
                 self.loading = true;
                 self.error = None;
-                task(async { Msg.Loaded(fetch_users().await) })
+                task(FetchUsersTask { done: false })
             }
             Loaded(Ok(users)) => {
                 self.loading = false;
@@ -102,8 +115,10 @@ implement Model for ClockApp {
 ## Exemple : combiner minuteur et flux {#example-combining-timer-stream}
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn timer_and_stream<Msg>(
-    log_stream: Heap<dyn Stream<Item = Msg>>,
+    log_stream: Heap<dyn AppStream<Msg>>,
     on_tick: fn() -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -113,38 +128,26 @@ fn timer_and_stream<Msg>(
 }
 ```
 
-Les deux s'exécutent de manière concurrente ; la boucle draine les messages en tourniquet (round-robin).
+Les deux sont avancés de manière coopérative dans la file `AppPlan` active à chaque trame.
 
-## Annulation {#cancellation}
+## Annulation et arrêt {#cancellation}
 
-Toutes les tâches lancées depuis `Command.Async`, `Command.Tick` et chaque variante
-de `Subscription` observent le `CancellationToken` de l'application. À la sortie :
+Parce que `run_loop` possède directement chaque `AppPlan` actif dans la boucle d'interface (sans lancer de tâches d'arrière-plan détachées ni de canal MPSC), l'arrêt est déterministe :
 
-1. La boucle sort (retourne `Ok(())` ou l'erreur survenue).
-2. `cancel_src.cancel()` bascule le jeton.
-3. Chaque tâche en cours vérifie `token.is_cancelled()` et retourne de manière anticipée.
-4. Leurs clones de `Sender<Msg>` sont libérés, fermant le canal.
-5. `model.on_quit()` s'exécute ; le terminal est restauré.
+1. `Command.Quit`, `Ctrl+C`, une fin de fichier en entrée (EOF) ou une erreur d'E/S du terminal provoque la sortie de la boucle.
+2. Les `AppPlan` en attente — y compris les nœuds `AppFuture`, `Tick` et `Subscription` actifs — cessent d'être interrogés et sont libérés lorsque `run_loop` retourne.
+3. `model.on_quit()` s'exécute.
+4. `terminal.restore()` quitte le mode brut et restaure l'écran.
 
-Vous n'avez presque jamais besoin d'écrire une gestion explicite de l'annulation ; tout est déjà câblé.
-Si vous faites quelque chose d'exceptionnel (par ex. maintenir une connexion TCP ouverte
-après la sortie de l'interface), lancez votre propre tâche avec `core.async.spawn` en dehors
-du système de commandes.
+Si vous avez besoin d'E/S non bloquantes en arrière-plan (telles que des requêtes réseau qui ne doivent pas bloquer le tick d'interface), exécutez votre propre tâche avec `core.async.spawn` communiquant via un canal borné et interrogez `try_recv()` à l'intérieur d'un adaptateur `AppFuture` ou `AppStream`.
 
 ## Contre-pression {#backpressure}
 
-Le canal de messages est non borné. Un flux qui produit plus vite que la boucle
-ne peut exécuter `update` fera croître le tampon du canal jusqu'à exercer une pression mémoire.
-Deux remèdes :
+Chaque `AppPlan` actif est avancé au plus **64 fois par trame**, de sorte qu'un `AppStream` produisant rapidement ne puisse pas affamer le rendu ou la saisie clavier. Gardez toutefois vos implémentations de `AppStream` bornées :
 
-1. **Limiter / lisser à la source.**
-   ```verum
-   let throttled = raw.throttle(1, Duration.from_millis(50));
-   ```
-
-   Pour le type de flux accepté par l'abonnement, voir [Contre-pression](../concepts/event-loop.md#backpressure).
-2. **Ignorer les doublons dans `update`.** Si le plus récent `Msg` remplace les
-   précédents, ignorez simplement la transition d'état obsolète.
+1. **Limitez ou regroupez à l'intérieur de l'adaptateur `AppStream`** (ou lisez depuis un canal borné) afin que `poll_msg_next` retourne `Poll.Pending` une fois le budget de la trame courante épuisé.
+   Pour plus de détails sur la boucle d'interrogation coopérative, voir [Contre-pression](../concepts/event-loop.md#backpressure).
+2. **Ignorez les doublons dans `update`.** Si le `Msg` le plus récent remplace les précédents, écrasez directement l'état en attente.
 
 ## Tester les commandes asynchrones {#testing-async-commands}
 

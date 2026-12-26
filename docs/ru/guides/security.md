@@ -4,7 +4,7 @@ title: Безопасность
 description: Создание защищённых программ на Verum — и на что обращать внимание.
 locale: "ru"
 canonicalId: "guides/security"
-canonicalSha256: "5c70bb8f32515d46"
+canonicalSha256: "f0ba7d78685ee741"
 slug: "/ru/docs/guides/security"
 ---
 
@@ -62,7 +62,7 @@ slug: "/ru/docs/guides/security"
 - **Код с постоянным временем (constant-time)** — компилятор по умолчанию не
   гарантирует устойчивость к атакам по сторонним каналам. Криптопримитивы stdlib
   построены с постоянным временем выполнения, а для любого сравнения секретных байтов
-  обязательна функция [`core.subtle.constant_time_eq`](/ru/docs/stdlib/subtle).
+  обязательна функция [`core.subtle.constant_time.constant_time_eq`](/ru/docs/stdlib/subtle).
   Не допускайте ветвлений по секретным байтам в собственном коде.
 - **Доверие к цепочке поставок** — см. [модель доверия](/ru/docs/tooling/cog-packages#trust-model)
   для подписей когов и бюллетеней безопасности.

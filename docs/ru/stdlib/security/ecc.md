@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Реализации Ed25519, NIST P-256, X25519, ECVRF и BLS12-381 на чистом Verum. Наборы тестов соответствия в core-tests/security/ecc/* в инвентаре отмечены как unverified; X25519 воспроизводит векторы RFC 7748 в интерпретаторе, а BLS12-381 выполняется нативно на Уровне 1 AOT."
 locale: "ru"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "1dfd361837922c22"
+canonicalSha256: "f940b641dd7f3f9f"
 slug: "/ru/docs/stdlib/security/ecc"
 ---
 
@@ -549,8 +549,8 @@ shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
   X25519 для постквантово-гибридного `X25519MLKEM768`.
 - [`core.security.kdf.hkdf`](/ru/docs/stdlib/security/kdf) — всегда
   обрабатывайте общий секрет через HKDF.
-- [`core.subtle`](/ru/docs/stdlib/subtle) — `zeroise`
-  для очистки памяти со скалярами; `constant_time_eq` при сравнении
+- [`core.subtle`](/ru/docs/stdlib/subtle) — `core.subtle.zeroize.secure_zero`
+  для очистки памяти со скалярами; `core.subtle.constant_time.constant_time_eq` при сравнении
   открытых ключей.
 - [`core.net.tls`](/ru/docs/stdlib/net/tls/) — использует X25519 в
   расширении `key_share` рукопожатия TLS 1.3.

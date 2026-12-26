@@ -4,7 +4,7 @@ title: "段階的検証"
 description: "Verum ドキュメント: 段階的検証"
 locale: "ja"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "76f195c6927bff58"
+canonicalSha256: "ffba309da42b105c"
 slug: "/ja/docs/verification/gradual-verification"
 ---
 
@@ -64,7 +64,7 @@ Diakrisis の ν 不変量は可算順序数のレベルに存在します。Ver
 
 **`synthesize` の直交性。** `synthesize` は線形ラダーに対して*様相的に直交*しています。Bool 判定ではなく `(GoalShape, WitnessShape)` ペアを返すため、その ν は固定値ではなく**上界**となります。合成が成功すると、証人戦略の ν へと畳み込まれます（MSFS 定理 4.4 に準拠）。
 
-推奨されるデフォルトは `formal` であり、`--mode` を渡さずに `verum verify` を実行した場合に選択されます。引数のない `@verify` も同様に振る舞います。
+`--mode` を渡さずに `verum verify` を実行した場合に選択されるのは `proof` であり、引数のない `@verify` はデフォルトで `formal`（完全な SMT 解消）になります。
 
 ### ディスパッチの実装箇所 {#where-the-dispatch-lives}
 
@@ -103,7 +103,7 @@ verum verify --mode cubical      # キュービカルタクティク重視の証
 verum verify --mode dependent    # 依存型重視の証明
 ```
 
-プロジェクトレベルでは、`verum.toml` の `[verify]` セクションでデフォルト値とモジュールごとの上書きを設定します。
+プロジェクトレベルでは、`verum.toml` の `[verify]` セクションでデフォルト値を設定します（注：モジュールごとの `[verify.modules."..."]` 上書きは将来向けのキーとしてマニフェストスキーマによりパースされますが、検証ディスパッチにはまだ組み込まれていません）：
 
 ```toml
 [verify]

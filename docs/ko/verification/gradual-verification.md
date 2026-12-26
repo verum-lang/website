@@ -4,7 +4,7 @@ title: 점진적 검증
 description: "Verum 문서: 점진적 검증."
 locale: "ko"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "76f195c6927bff58"
+canonicalSha256: "ffba309da42b105c"
 slug: "/ko/docs/verification/gradual-verification"
 ---
 
@@ -102,8 +102,8 @@ Bool 판정 대신 `(GoalShape, WitnessShape)` 쌍을 반환하므로, 그 ν는
 아니라 **상한(upper bound)**입니다. 성공적인 합성은 증인 전략의 ν로 붕괴합니다
 (MSFS 정리 4.4 기준).
 
-`formal`이 권장 기본값이며 `--mode`를 전달하지 않을 때 `verum verify`가
-선택하는 전략입니다. 인자 없는 `@verify`도 동일하게 동작합니다.
+`proof`가 `--mode`를 전달하지 않을 때 `verum verify`가 선택하는 전략이며,
+인자 없는 `@verify`는 기본적으로 `formal`(전체 SMT 해소)로 동작합니다.
 
 ### 디스패치 위치 {#where-the-dispatch-lives}
 
@@ -148,8 +148,8 @@ verum verify --mode cubical      # 큐비컬 전술 중심 증명
 verum verify --mode dependent    # 의존 타입 중심 증명
 ```
 
-프로젝트 수준에서는 `verum.toml`의 `[verify]` 섹션에 기본값과 모듈별
-재정의를 설정합니다.
+프로젝트 수준에서는 `verum.toml`의 `[verify]` 섹션에 기본값을 설정합니다
+(참고: 모듈별 `[verify.modules."..."]` 재정의는 매니페스트 스키마에서 향후 확장용 키로 파싱되며 아직 검증 디스패치에는 연결되어 있지 않습니다):
 
 ```toml
 [verify]

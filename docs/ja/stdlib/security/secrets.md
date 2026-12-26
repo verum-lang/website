@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5（integration-client）。共有 AwsCredentials は core.security.aws_credentials（Ring 5）に配置されています。core-tests/security/secrets/core_protocol はインベントリにおいて unverified のままであり、Vault/AWS/GCP クライアントにはライブまたはローカルのエンドポイントへの非同期ネットワークアクセスが必要です。"
 locale: "ja"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "d502a8f5a696bcd1"
+canonicalSha256: "0e7289376060e3f5"
 slug: "/ja/docs/stdlib/security/secrets"
 ---
 
@@ -53,13 +53,13 @@ slug: "/ja/docs/stdlib/security/secrets"
 
 ```verum
 public type SecretError is
-    | NotFound { name: Text }
+    | NotFound { public(in super) name: Text }
     | PermissionDenied(Text)                   // 403 / IAM 拒否
     | Unavailable(Text)                         // 5xx / ネットワーク
     | AuthenticationFailed(Text)                // ローカル認証の欠如・期限切れ
     | Malformed(Text)                           // 不正なペイロード形状
-    | RateLimited { retry_after: Duration }     // バックエンドからのバックオフ指示
-    | VersionNotFound { name: Text, version: SecretVersion }
+    | RateLimited { public(in super) retry_after: Duration }     // バックエンドからのバックオフ指示
+    | VersionNotFound { public(in super) name: Text, public(in super) version: SecretVersion }
     | CryptoError(Text)                         // KMS アンラップ / 復号失敗
     | Backend(Text);                            // バックエンド固有のその他エラー
 ```
@@ -244,15 +244,18 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
+// フィールドは非公開です。`Debug` は `"AwsCredentials([redacted])"` を出力します。
+// `AwsCredentials` は現在 `Drop` によるゼロ化を実装していません。
 public type AwsCredentials is {
     access_key_id: Text,
-    secret_access_key: Text,   // 機密 — drop 時にゼロ化
+    secret_access_key: Text,
     session_token: Maybe<Text>,
 };
 
 implement AwsCredentials {
     public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
     public fn with_session_token(mut self, t: Text) -> AwsCredentials;
+    public fn access_key_id(&self) -> &Text;
 }
 
 public type AwsCredentialProvider is
@@ -439,22 +442,25 @@ implement CachedSecret {
 }
 ```
 
-### Drop 時にゼロ化する {#zeroise-on-drop}
+### Drop 時に派生バッファをゼロ化する {#zeroise-on-drop}
 
-`Secret.data` およびその派生データ内のシークレットは、不要になった時点でメモリから消去する必要があります。
+`Secret` はペイロードフィールドを非公開に保ちます（`secret.data()`、`secret.as_text()`、`secret.reference()` を通じて読み取り専用で公開）。コード内でシークレットデータを可変バイトバッファや鍵構造体へコピーした場合は、使用後に `core.subtle.zeroize.secure_zero(&mut [Byte])` でスライスを消去してください：
 
 ```verum
-implement Drop for Secret {
+mount core.subtle.zeroize.secure_zero;
+
+type DerivedKey is { bytes: [Byte; 32] };
+
+implement Drop for DerivedKey {
     fn drop(&mut self) {
-        // core.subtle.zeroize を用いてシークレットのバイト列を消去する
-        core.subtle.zeroize.secure_zero(&mut self.data);
+        secure_zero(&mut self.bytes[..]);
     }
 }
 ```
 
 ### シークレットを決してログに出力しない {#never-log-secrets}
 
-`Secret` 型は `Debug` を実装していません。ログ出力に適した識別子が必要な場合は、安全なメタデータである**参照**（`secret.reference.name`）をログに出力してください。
+`Secret` 型は `Debug` を実装していません。ログ出力に適した識別子が必要な場合は、`secret.data()` や `secret.as_text()` ではなく**参照**メタデータ（`secret.reference()`）をログに出力してください。
 
 ### シークレットをローテーションし、アクセスもローテーションする {#rotate-secrets-rotate-access}
 

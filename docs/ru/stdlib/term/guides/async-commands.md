@@ -4,7 +4,7 @@ title: Асинхронные команды и подписки
 description: Побочные эффекты в стиле Verum — овеществлённые, отменяемые, асинхронные.
 locale: "ru"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "02bfb8d41f5a4fd1"
+canonicalSha256: "23992e840bdb5442"
 slug: "/ru/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Руководство по Command и Subscription в core.term.app; core-tests/term/app/command стабилен, тогда как подписки и полное выполнение цикла событий остаются непроверенными в INVENTORY.md."
@@ -19,20 +19,34 @@ status_detail: "Руководство по Command и Subscription в core.term
 | Вам нужно… | Используйте |
 |---|---|
 | Выполнить синхронный thunk и превратить результат в `Msg` | `perform(thunk)` |
-| Запустить асинхронное future, доставив результат как `Msg` | `task(future)` |
+| Запустить задачу `AppFuture<Msg>`, доставив её результат как `Msg` | `task(app_future)` |
 | Несколько команд параллельно | `batch([c1, c2, c3])` |
 | Несколько команд последовательно | `sequence([c1, c2, c3])` |
 | Однократный таймер → Msg через `d` | `tick(d, \|\| Msg.Timeout)` |
 | Периодический тик | `interval(d, \|\| Msg.Tick)` |
 | Тик с отметкой времени | `every(d, \|t\| Msg.Clock(t))` |
-| Получение данных из владеемого `Heap<dyn Stream<Item = Msg>>` | `sub_from_stream(stream)` |
+| Получение данных из владеемого `Heap<dyn AppStream<Msg>>` | `sub_from_stream(stream)` |
 | Выход | `quit()` |
 
-Вся асинхронная работа отслеживает глобальный `CancellationToken` приложения — когда пользователь выходит, каждая доступная future-задача получает уведомление и корректно завершается.
+Цикл приложения (`core.term.app.run_loop`) выполняет команды и подписки кооперативно в единой очереди `AppPlan`, опрашиваемой с `noop_context()` на каждом кадре (до 64 шагов на план за тик). Когда модель выдаёт `Command.Quit` или пользователь нажимает `Ctrl+C`, цикл завершается, освобождает оставшиеся активные планы, вызывает `model.on_quit()` и восстанавливает терминал.
 
 ## Пример: загрузка данных {#example-fetch-data}
 
+`task(fut)` принимает любой тип, реализующий `AppFuture<Msg>` (`fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>`), а не голый блок `async { ... }` (автоматической реализации `AppFuture` для произвольного `Future` нет):
+
 ```verum
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.term.app.command.{AppFuture, Command, none, task};
+
+type FetchUsersTask is { done: Bool };
+
+implement AppFuture<Msg> for FetchUsersTask {
+    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+        Poll.Ready(Msg.Loaded(fetch_users_sync()))
+    }
+}
+
 type State is {
     loading: Bool,
     users: List<User>,
@@ -47,7 +61,7 @@ implement Model for State {
     type Msg = Msg;
 
     fn init(&self) -> Command<Msg> {
-        task(async { Msg.Loaded(fetch_users().await) })
+        task(FetchUsersTask { done: false })
     }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
@@ -55,7 +69,7 @@ implement Model for State {
             Load => {
                 self.loading = true;
                 self.error = None;
-                task(async { Msg.Loaded(fetch_users().await) })
+                task(FetchUsersTask { done: false })
             }
             Loaded(Ok(users)) => {
                 self.loading = false;
@@ -98,8 +112,10 @@ implement Model for ClockApp {
 ## Пример: объединение таймера и потока {#example-combining-timer-stream}
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn timer_and_stream<Msg>(
-    log_stream: Heap<dyn Stream<Item = Msg>>,
+    log_stream: Heap<dyn AppStream<Msg>>,
     on_tick: fn() -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -109,31 +125,26 @@ fn timer_and_stream<Msg>(
 }
 ```
 
-Оба источника работают конкурентно; цикл опустошает сообщения по очереди (round-robin).
+Оба источника пошагово выполняются кооперативно внутри активной очереди `AppPlan` на каждом кадре.
 
-## Отмена {#cancellation}
+## Отмена и завершение работы {#cancellation}
 
-Все задачи, запущенные через `Command.Async`, `Command.Tick` и любой вариант `Subscription`, отслеживают `CancellationToken` приложения. При выходе:
+Поскольку `run_loop` владеет каждым активным `AppPlan` напрямую в цикле UI (без запуска отсоединённых фоновых задач или MPSC-канала), завершение работы детерминировано:
 
-1. Цикл прерывается (возвращает `Ok(())` или возникшую ошибку).
-2. `cancel_src.cancel()` переводит токен в состояние отмены.
-3. Каждая запущенная задача проверяет `token.is_cancelled()` и завершается досрочно.
-4. Их клоны `Sender<Msg>` уничтожаются, закрывая канал.
-5. Выполняется `model.on_quit()`; терминал восстанавливается.
+1. `Command.Quit`, `Ctrl+C`, конец входного потока (EOF) или ошибка терминального ввода-вывода прерывают цикл.
+2. Ожидающие `AppPlan` — включая активные узлы `AppFuture`, `Tick` и `Subscription` — перестают опрашиваться и освобождаются при возврате из `run_loop`.
+3. Выполняется `model.on_quit()`.
+4. `terminal.restore()` выходит из raw-режима и восстанавливает экран.
 
-Писать явную обработку отмены приходится редко — всё уже связано. Если вы делаете что-то нестандартное (например, оставляете TCP-соединение открытым после закрытия интерфейса), запустите собственную задачу через `core.async.spawn` вне системы `Command`.
+Если вам нужен неблокирующий фоновый ввод-вывод (например, сетевые запросы, которые не должны тормозить тик UI), запустите собственную задачу через `core.async.spawn`, взаимодействующую через ограниченный канал, и опрашивайте `try_recv()` внутри адаптера `AppFuture` или `AppStream`.
 
 ## Обратное давление {#backpressure}
 
-Канал сообщений не ограничен. Поток, порождающий данные быстрее, чем цикл успевает вызывать `update`, будет растить буфер канала до нехватки памяти. Два решения:
+Каждый активный `AppPlan` делает не более **64 шагов за кадр**, поэтому быстро порождающий сообщения `AppStream` не может вызвать голодание рендера или обработки клавиатурного ввода. Тем не менее старайтесь делать ваши реализации `AppStream` ограниченными:
 
-1. **Троттлинг / подавление дребезга (debounce) у источника.**
-   ```verum
-   let throttled = raw.throttle(1, Duration.from_millis(50));
-   ```
-
-   Подробности о типе потока, принимаемого подпиской, см. в разделе [Обратное давление](../concepts/event-loop.md#backpressure).
-2. **Отбрасывание дубликатов в `update`.** Если новейшее `Msg` заменяет более старые, просто игнорируйте устаревший переход состояния.
+1. **Выполняйте троттлинг или объединение событий внутри адаптера `AppStream`** (или читайте из ограниченного канала), чтобы `poll_msg_next` возвращал `Poll.Pending`, как только бюджет текущего кадра исчерпан.
+   Подробности о кооперативном цикле опроса см. в разделе [Обратное давление](../concepts/event-loop.md#backpressure).
+2. **Отбрасывайте дубликаты в `update`.** Если новейшее `Msg` замещает более старые, просто перезаписывайте ожидающее состояние напрямую.
 
 ## Тестирование асинхронных команд {#testing-async-commands}
 

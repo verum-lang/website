@@ -4,7 +4,7 @@ title: Absturzdiagnose
 description: Wie die Verum-Toolchain Panics und fatale Signale erfasst und wie die erzeugten strukturierten Absturzberichte inspiziert werden.
 locale: "de"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/de/docs/tooling/diagnostics"
 ---
 
@@ -143,7 +143,7 @@ Typische Phasen:
 
 Drittanbieter-Code, der `verum_compiler` / `verum_vbc` einbettet, kann eigene
 Breadcrumbs ablegen, indem er einen bereichsgebundenen Guard über
-`verum_error.breadcrumb.enter("mytool.stage", file_path)` anfordert. Der Guard
+`verum_error::breadcrumb::enter("mytool.stage", file_path)` (Rust-Compiler-Crate-API) anfordert. Der Guard
 wird beim Verlassen des Gültigkeitsbereichs automatisch entfernt, sodass ein
 Breadcrumb niemals länger lebt als die zugehörige Arbeit.
 

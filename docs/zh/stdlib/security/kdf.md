@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF 和 PBKDF2 位于 Ring 1.5（字节原语层）；Argon2id 位于 Ring 5（领域层）。三者均为纯 Verum 实现，core-tests/security/kdf/* 下对应的测试套件在一致性清单中仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "2532e1b5ced1bd3d"
+canonicalSha256: "34021b1c644665d4"
 slug: "/zh/docs/stdlib/security/kdf"
 ---
 
@@ -164,11 +164,11 @@ fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     // Salt：任意非保密数据；会话 ID、握手记录、协议标识符均可。此处使用常量标签。
     let salt = b"my-protocol-v1";
 
-    hkdf_sha256(salt, &shared.as_slice(), b"aead key",
+    hkdf_sha256(salt, shared.as_slice(), b"aead key",
                 32, &mut aead_key)?;
-    hkdf_sha256(salt, &shared.as_slice(), b"mac key",
+    hkdf_sha256(salt, shared.as_slice(), b"mac key",
                 32, &mut mac_key)?;
-    hkdf_sha256(salt, &shared.as_slice(), b"nonce iv",
+    hkdf_sha256(salt, shared.as_slice(), b"nonce iv",
                 12, &mut nonce_iv)?;
 
     Result.Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })

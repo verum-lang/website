@@ -3,7 +3,7 @@ title: "Timeout, retry, circuit breaker e bulkhead"
 description: "Pattern per gestire con eleganza i guasti di servizi remoti instabili — timeout, backoff esponenziale, circuit breaker, bulkhead e rate limiter con chiave a capacità limitata."
 locale: "it"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "d74fe7e7c05cf188"
+canonicalSha256: "3ca54bb2e2a6eb4a"
 slug: "/it/docs/cookbook/resilience"
 ---
 
@@ -92,7 +92,7 @@ mount core.net.weft.handler.{WeftRequest};
 mount core.time.{Duration, Instant};
 
 context Deadline {
-    fn get() -> Instant;
+    fn get(&self) -> Instant;
 }
 
 type FixedDeadline is {
@@ -100,7 +100,7 @@ type FixedDeadline is {
 };
 
 implement Deadline for FixedDeadline {
-    fn get() -> Instant { self.at }
+    fn get(&self) -> Instant { self.at }
 }
 
 async fn handle(req: WeftRequest) -> Result<Response, ServiceError>

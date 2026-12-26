@@ -6,7 +6,7 @@ status: partial
 status_detail: "Platform sistem çağrısı bağlamaları, işletim sistemi zaman/süreç/bellek köprüleri ve V-LLSI soyutlamaları Linux, macOS ve Windows genelinde partial yorumlayıcı ve yerel kapsama sahiptir; gömülü ve no-runtime modülleri derleme kapılıdır ve ayrı test edilir."
 locale: "tr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4ed2fba89bcf821c"
+canonicalSha256: "ecfcd68b37100f0f"
 slug: "/tr/docs/stdlib/sys"
 ---
 
@@ -79,11 +79,10 @@ yeniden doğrulaması değildir. Her satırı kendi modül sayfası ve bağlant�
 denetimi ile birlikte okuyun. Geçen bir yorumlayıcı paketi, yerel veya
 Windows desteğini tek başına kanıtlamaz. Özellikle:
 
-* Windows dosya katmanı eksiktir. Örneğin `core.io.file` Windows dosya konumu
-  sabitlerini seçer ancak yine de Windows uygulaması bulunmayan dosya
-  işlemlerine bağımlıdır. Windows’un bir dizin yineleyicisi ve geniş yol
-  bağlamaları vardır. Bunların Windows üzerindeki çalışma zamanı davranışı
-  hâlâ doğrulanmamıştır. Ayrıntılar için bkz. [dosya G/Ç](./io.md).
+* Windows sistem çağrısı bağlamaları (`core.sys.windows.*`) ile `core.io.file` /
+  `core.io.fs` dizin ve geniş yol sarmalayıcıları `@cfg(target_os = "windows")`
+  kaynak kabulünü geçer, ancak Windows ana bilgisayarlarındaki çalışma zamanı
+  davranışı CI’da henüz doğrulanmamıştır. Ayrıntılar için bkz. [dosya G/Ç](./io.md).
 * Çeşitli `core.sys` yüzeylerine yalnızca yorumlayıcı aracılığıyla
   erişilebilir; bir standart kütüphane alt modülünü bağlayan programlar için
   önceden derleme (AOT) yolu bu sayfanın yanıtlamadığı ayrı bir sorudur.

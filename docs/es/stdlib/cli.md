@@ -7,7 +7,7 @@ status_detail: "Las pruebas unitarias del intérprete cubren ExitCode, ParseErro
 slug: "/es/docs/stdlib/cli"
 locale: "es"
 canonicalId: "stdlib/cli"
-canonicalSha256: "690e208b498297eb"
+canonicalSha256: "321e2db4fd9836e2"
 ---
 
 # `core.cli` — marco declarativo de CLI {#core-cli-declarative-cli-framework}
@@ -169,6 +169,7 @@ Dentro de un manejador, `HandlerContext` proporciona:
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -197,7 +198,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## API declarativa — derive `@command` {#declarative-api-command-derive}
 
 :::caution{title="Estado del descenso del atributo declarativo"}
-El compilador aún no genera un analizador de comandos ni una fábrica de `CommandSpec` a partir de `@command`. Construya especificaciones ejecutables con `AppBuilder` y adjunte manejadores que reciban `&HandlerContext`. Un registro `Args` personalizado no puede servir como parámetro de `fn main`.
+`@command` está conectado en la pasada `DeriveCommand` del compilador para **tipos registro**, generando una fábrica `__cli_spec_for_<TypeName>() -> CommandSpec`. Las enumeraciones de subcomandos de tipo suma y los parámetros `Args` personalizados directamente en `fn main` aún no están conectados; para árboles completos de subcomandos y despacho personalizado, construya especificaciones con `AppBuilder` y registre manejadores que reciban `&HandlerContext`.
 :::
 
 `core.cli.derive` define los auxiliares de descenso (`FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref`) orientados a la sintaxis de atributos demostrada en `core/cli/derive_example.vr`:

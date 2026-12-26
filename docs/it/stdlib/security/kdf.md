@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF e PBKDF2 risiedono nel Ring 1.5 (primitive su byte); Argon2id risiede nel Ring 5 (dominio). Tutti e tre sono implementazioni in Verum puro le cui suite sotto core-tests/security/kdf/* restano non verificate nell'inventario di conformità."
 locale: "it"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "2532e1b5ced1bd3d"
+canonicalSha256: "34021b1c644665d4"
 slug: "/it/docs/stdlib/security/kdf"
 ---
 
@@ -193,11 +193,11 @@ fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     // dell'handshake, identificatore di protocollo vanno bene. Qui usiamo un'etichetta costante.
     let salt = b"my-protocol-v1";
 
-    hkdf_sha256(salt, &shared.as_slice(), b"aead key",
+    hkdf_sha256(salt, shared.as_slice(), b"aead key",
                 32, &mut aead_key)?;
-    hkdf_sha256(salt, &shared.as_slice(), b"mac key",
+    hkdf_sha256(salt, shared.as_slice(), b"mac key",
                 32, &mut mac_key)?;
-    hkdf_sha256(salt, &shared.as_slice(), b"nonce iv",
+    hkdf_sha256(salt, shared.as_slice(), b"nonce iv",
                 12, &mut nonce_iv)?;
 
     Result.Ok(SessionKeys { aead: aead_key, mac: mac_key, iv: nonce_iv })

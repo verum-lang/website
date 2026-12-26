@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kesesuaian interpreter mencakup permukaan data murni di seluruh core.meta (parsial pada attribute, quote, span, token, dan contexts; hanya regresi pada mod, reflection, tactic, oracle, diakrisis_attrs, dan framework_hygiene). Dispatcher konteks yang disediakan kompilator dieksekusi di dalam evaluator meta waktu-kompilasi milik kompilator, bukan pustaka runtime mandiri."
 locale: "id"
 canonicalId: "stdlib/meta"
-canonicalSha256: "7db1f2c2d94b7d92"
+canonicalSha256: "87af4e31cd9b388e"
 slug: "/id/docs/stdlib/meta"
 ---
 
@@ -110,9 +110,10 @@ terkualifikasi.
 
 ```verum
 mount core.meta.{TokenStream, TypeKind};
+mount core.meta.token.Token;
 mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
 
-@derive_macro
+@derive_macro("Debug")
 meta fn derive_debug<T>() -> TokenStream using MetaDerive {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
@@ -123,18 +124,20 @@ meta fn derive_debug<T>() -> TokenStream using MetaDerive {
         return TokenStream.empty();
     }
 
-    let name = TypeInfo.simple_name_of<T>();
+    let type_name_text = TypeInfo.simple_name_of<T>();
+    let type_ident = Token.ident(type_name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     quote {
-        implement Debug for $name {
+        implement Debug for $type_ident {
             fn fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError> {
-                f.write_str(${name})?;
+                f.write_str(${type_name_text})?;
                 f.write_str(" { ")?;
                 $[for field in fields {
+                    let fname = Token.ident(field.name.clone());
                     f.write_str(${field.name})?;
                     f.write_str(": ")?;
-                    f.write_str(f"{self.${field.name}:?}")?;
+                    f.write_str(f"{self.$fname:?}")?;
                     f.write_str(", ")?;
                 }]
                 f.write_str("}")
@@ -328,16 +331,14 @@ meta fn make_pair_tokens(lhs: Int, rhs: Int) -> TokenStream {
 
 ### Sintaksis interpolasi `quote { ... }` {#quote-interpolation-syntax}
 
-Bentuk bahasa `quote { ... }` dikompilasi menjadi
-`__quote_impl(parts: List<QuotePart>, span: MetaSpan) -> TokenStream` menggunakan
-`QuotePart.{Literal, Interpolate, Repeat}`.
+Parser mengurai `quote { ... }` secara langsung menjadi `ExprKind::Quote` dan evaluator meta memperluas sambungan (*splice*) selama evaluasi waktu kompilasi menjadi `TokenStream`. Perhatikan bahwa menyambung nilai `Text` memancarkan token literal string; bungkus nama pengenal dengan `Token.ident(...)` saat menyambung ke posisi nama tipe atau field.
 
 | Sintaksis | Arti | Contoh |
 |---|---|---|
 | `$ident` | Menginterpolasi variabel dalam cakupan | `let $name = 0;` |
 | `${expr}` | Mengevaluasi ekspresi meta dan menyisipkan tokennya | `fn ${fn_name}() -> Int { ${value} }` |
-| `$[for x in iter { ... }]` | Mengulang token terkuotasi melintasi iterator | `$[for f in fields { self.${f.name}, }]` |
-| `$$` | Memancarkan token `$` literal | `let label = "$$100";` |
+| `$[for x in iter { ... }]` | Mengulang token terkuotasi melintasi iterator | `$[for f in fields { let n = Token.ident(f.name); self.$n, }]` |
+| `$$` / `$$$` | Sambungan multi-tahap yang menargetkan tingkat quote pembungkus (`N-2`, `N-3`) | `quote { quote { $$outer_expr } }` |
 
 ### Protokol `ToTokens` {#totokens-protocol}
 

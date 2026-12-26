@@ -6,7 +6,7 @@ status: partial
 status_detail: "플랫폼 시스템 콜 바인딩, OS 시간/프로세스/메모리 브리지 및 V-LLSI 추상화는 Linux, macOS 및 Windows 전반에서 부분적인 인터프리터 및 네이티브 커버리지를 보유하며, 임베디드 및 no-runtime 모듈은 빌드 게이트로 구분되어 별도로 테스트됩니다."
 locale: "ko"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4ed2fba89bcf821c"
+canonicalSha256: "ecfcd68b37100f0f"
 slug: "/ko/docs/stdlib/sys"
 ---
 
@@ -80,11 +80,11 @@ Windows(`core.sys.windows.*`) 플랫폼 모듈과 함께 각 타깃 트리플
 주십시오. 인터프리터 테스트 스위트를 통과했다고 해서 네이티브 또는
 Windows 지원이 확립되는 것은 아닙니다. 특히 다음 사항에 유의하십시오.
 
-* Windows 파일 계층은 아직 불완전합니다. 예를 들어 `core.io.file`은
-  Windows 파일 위치 상수를 선택하지만 여전히 Windows 구현이 없는
-  파일 연산에 의존합니다. Windows에는 디렉터리 반복자와 와이드 경로
-  바인딩이 있으나, Windows에서의 런타임 동작은 아직 검증되지 않았습니다.
-  자세한 내용은 [파일 I/O](./io.md)를 참조하십시오.
+* Windows 시스템 호출 바인딩(`core.sys.windows.*`)과 `core.io.file` /
+  `core.io.fs` 디렉터리 및 와이드 경로 래퍼는 `@cfg(target_os = "windows")`
+  소스 수락(source admission)을 통과하지만, Windows 호스트에서의 런타임
+  동작은 CI에서 아직 검증되지 않았습니다. 자세한 내용은 [파일 I/O](./io.md)를
+  참조하십시오.
 * 여러 `core.sys` 인터페이스는 인터프리터를 통해서만 도달할 수 있습니다.
   표준 라이브러리 하위 모듈을 마운트하는 프로그램의 AOT(Ahead-of-Time)
   경로는 이 페이지에서 다루지 않는 별개의 문제입니다.

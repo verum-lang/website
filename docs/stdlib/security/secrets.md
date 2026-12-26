@@ -76,13 +76,13 @@ a configuration detail, not a code change.
 
 ```verum
 public type SecretError is
-    | NotFound { name: Text }
+    | NotFound { public(in super) name: Text }
     | PermissionDenied(Text)                   // 403 / IAM denied
     | Unavailable(Text)                         // 5xx / network
     | AuthenticationFailed(Text)                // local auth missing/expired
     | Malformed(Text)                           // bad payload shape
-    | RateLimited { retry_after: Duration }     // backend told us to back off
-    | VersionNotFound { name: Text, version: SecretVersion }
+    | RateLimited { public(in super) retry_after: Duration }     // backend told us to back off
+    | VersionNotFound { public(in super) name: Text, public(in super) version: SecretVersion }
     | CryptoError(Text)                         // KMS unwrap / decrypt failed
     | Backend(Text);                            // backend-specific catch-all
 ```
@@ -277,15 +277,18 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
+// Fields are private; `Debug` renders `"AwsCredentials([redacted])"`.
+// `AwsCredentials` does not currently implement `Drop` zeroisation.
 public type AwsCredentials is {
     access_key_id: Text,
-    secret_access_key: Text,   // sensitive — zeroise on drop
+    secret_access_key: Text,
     session_token: Maybe<Text>,
 };
 
 implement AwsCredentials {
     public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
     public fn with_session_token(mut self, t: Text) -> AwsCredentials;
+    public fn access_key_id(&self) -> &Text;
 }
 
 public type AwsCredentialProvider is
@@ -483,16 +486,18 @@ implement CachedSecret {
 }
 ```
 
-### Zeroise on drop
+### Zeroise derived buffers on drop {#zeroise-on-drop}
 
-Secrets in `Secret.data` and derivatives should be wiped from
-memory when no longer needed:
+`Secret` keeps its payload fields private (exposed read-only through `secret.data()`, `secret.as_text()`, and `secret.reference()`). Whenever your code copies secret material into a mutable byte buffer or key struct, wipe the slice with `core.subtle.zeroize.secure_zero(&mut [Byte])` when done:
 
 ```verum
-implement Drop for Secret {
+mount core.subtle.zeroize.secure_zero;
+
+type DerivedKey is { bytes: [Byte; 32] };
+
+implement Drop for DerivedKey {
     fn drop(&mut self) {
-        // Wipe secret bytes using core.subtle.zeroize
-        core.subtle.zeroize.secure_zero(&mut self.data);
+        secure_zero(&mut self.bytes[..]);
     }
 }
 ```
@@ -500,8 +505,8 @@ implement Drop for Secret {
 ### Never log secrets
 
 The `Secret` type does not implement `Debug`. If you need a
-log-friendly identifier, log the **reference** (`secret.reference.name`)
-— safe metadata.
+log-friendly identifier, log the **reference** metadata (`secret.reference()`)
+rather than `secret.data()` or `secret.as_text()`.
 
 ### Rotate secrets, rotate access
 

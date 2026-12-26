@@ -4,7 +4,7 @@ title: Tổng quan ngôn ngữ
 description: "Bản đồ bề mặt ngôn ngữ Verum — cấu trúc từ vựng, kiểu, bộ nhớ, ngữ cảnh, thuộc tính tính toán, siêu lập trình và chứng minh."
 locale: "vi"
 canonicalId: "language/overview"
-canonicalSha256: "ff0a61da47101f6e"
+canonicalSha256: "1fe1156f81ac165c"
 slug: "/vi/docs/language/overview"
 ---
 
@@ -305,11 +305,15 @@ trình biên dịch suy diễn riêng các thuộc tính tính toán tại thờ
 
 ```verum
 meta fn derive_serialize<T>() -> TokenStream using TypeInfo {
+    let type_ident = Token.ident(TypeInfo.simple_name_of<T>());
     let fields = TypeInfo.fields_of<T>();
     quote {
-        implement Serialize for $T {
+        implement Serialize for $type_ident {
             fn write(&self, out: &mut Writer) {
-                $[for f in fields { out.write(self.${f.name}); }]
+                $[for f in fields {
+                    let fname = Token.ident(f.name.clone());
+                    out.write(self.$fname);
+                }]
             }
         }
     }

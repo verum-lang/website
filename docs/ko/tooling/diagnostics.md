@@ -4,7 +4,7 @@ title: 크래시 진단
 description: Verum 도구 체인이 패닉과 치명적 시그널을 포착하는 방법과 생성되는 구조화된 크래시 보고서를 검사하는 방법을 설명합니다.
 locale: "ko"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/ko/docs/tooling/diagnostics"
 ---
 
@@ -140,7 +140,7 @@ Environment (filtered):
 | `compiler.phase.interpret` | Tier 0 (VBC 인터프리터) |
 
 `verum_compiler` / `verum_vbc`를 임베딩하는 서드파티 코드는
-`verum_error.breadcrumb.enter("mytool.stage", file_path)`에서 스코프 가드를
+`verum_error::breadcrumb::enter("mytool.stage", file_path)` (Rust 컴파일러 크레이트 API)에서 스코프 가드를
 획득하여 자체 브레드크럼을 푸시할 수 있습니다. 가드는 스코프를 벗어날 때
 자동으로 pop되므로, 브레드크럼이 주변 작업보다 오래 남을 수 없습니다.
 

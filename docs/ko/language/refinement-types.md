@@ -4,7 +4,7 @@ title: 정제 타입
 description: "Verum 문서: 정제 타입."
 locale: "ko"
 canonicalId: "language/refinement-types"
-canonicalSha256: "581995b2836653a9"
+canonicalSha256: "c8e24e12044d80aa"
 slug: "/ko/docs/language/refinement-types"
 ---
 
@@ -324,9 +324,9 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 
 `Refine` 규칙과 이를 둘러싼 신뢰 구조에 대해서는 **[아키텍처 → 신뢰 커널](/ko/docs/architecture/trusted-kernel)**을 참고하십시오.
 
-## 설정 옵션 {#configuration-knobs}
+## 컴파일러 설정 옵션(Rust 크레이트 내부) {#configuration-knobs}
 
-(`RefinementChecker::new`에 전달되는) `RefinementConfig`는 네 개의 설정 필드를 제공하며, 모두 검사기에서 그대로 반영됩니다:
+컴파일러의 `verum_types` 크레이트에서 (`RefinementChecker::new`에 전달되는) `RefinementConfig`는 네 개의 설정 필드를 제공하며, 모두 검사기에서 그대로 반영됩니다:
 
 | 필드 | 기본값 | 제어 대상 |
 |---|---|---|
@@ -335,7 +335,7 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 | `enable_cache` | `true` | 검증 조건(VC) 메모이제이션입니다. 캐시 키는 `hash(predicate, value)`이며, 동일한 의무는 즉시 단락 평가(short-circuit)됩니다. |
 | `max_cache_size` | `10000` | 캐시가 이 항목 수에 도달하면 가장 오래되거나 빈도가 낮은 1/10을 제거합니다(LRU 방식 정리). |
 
-사용자 정의 백엔드는 `SmtBackend` 트레이트를 구현하며, 쿼리당 예산을 전달하기 위해 `set_timeout_ms`를 오버라이드할 수 있습니다. 이를 오버라이드하지 않는 백엔드는 아무 동작도 하지 않는 기본 구현(no-op default)을 상속받습니다 — 이 트레이트 확장은 새로운 게이트가 추가될 때 외부 구현체가 수정 없이 컴파일될 수 있도록 의도적으로 소스 호환성을 유지하도록 설계되었습니다.
+컴파일러 내부의 사용자 정의 솔버 어댑터는 `verum_smt`에 정의된 Rust `SmtBackend` 트레이트를 구현하며, 쿼리당 예산을 전달하기 위해 `set_timeout_ms`를 오버라이드할 수 있습니다(오버라이드하지 않으면 소스 호환성을 유지하는 no-op 기본 구현을 상속받습니다).
 
 ## 상호 참조 {#cross-references}
 

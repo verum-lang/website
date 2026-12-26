@@ -8,7 +8,7 @@ status_defects:
   - area: "natywne wątki w interpreterze"
     summary: "Tworzenie, dołączanie (join) i odłączanie (detach) wątków pthread są jawnie odrzucane. Interpreter nie zapewnia izolowanego, współbieżnego wykonywania natywnych wywołań zwrotnych wątków."
   - area: "pula wątków"
-    summary: "Zlecanie i dołączanie zadań działa w interpreterze. Pobieranie wartości przez uchwyt zadania nie jest zaimplementowane; zamiast tego przekazuj wyniki przez kanał."
+    summary: "Zlecanie zadań i pobieranie wyników całkowitoliczbowych przez PoolTaskHandle.join działa w interpreterze; ogólne typowane wartości zwracane nadal przekazuje się przez kanał."
   - area: "mostek kontekstów"
     summary: "Sloty kontekstów działają poprawnie przy odczycie i zapisie z jednego zadania. Równoległy zapis dwóch zadań do tego samego slotu nie jest spójny; ogranicz kontekst do zadania, które go dostarczyło."
   - area: "alokacja na stosie"
@@ -19,7 +19,7 @@ status_defects:
     summary: "Pomiar czasu upływającego podczas uśpienia jest w interpreterze zawodny. Zamiast tego odczytuj zegar bezpośrednio po obu stronach."
 locale: "pl"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "ea4f787d96622cda"
+canonicalSha256: "208e8094b482b715"
 slug: "/pl/docs/stdlib/runtime"
 ---
 

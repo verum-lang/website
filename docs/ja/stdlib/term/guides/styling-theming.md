@@ -4,7 +4,7 @@ title: スタイリングとテーマ
 description: カラー、修飾子、テーマ、および 16 色端末向けの知覚的ダウンサンプリング。
 locale: "ja"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "9e9f2bf835d7c00d"
+canonicalSha256: "1c5d817e981540d1"
 slug: "/ja/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "core.term.style のガイドです。core-tests/term/style/color はリグレッションテストのみがカバーされており、modifier、theme、profile スイートは未検証のままとなっています。"
@@ -96,7 +96,7 @@ CIELAB のステップが重要なのは、RGB ユークリッド距離では非
 
 :::caution{title="プロファイルは強制できません"}
 
-`set_color_profile` は存在しません。`Terminal` は構築時に `color_profile: ColorProfile.TrueColor` を固定し（`core/term/render/frame.vr:81`）、ゲッターである `t.color_profile() -> ColorProfile`（:154）のみを公開しています。したがって、プログラムはどのプロファイル下で描画されているかを照会することはできますが、プロファイルを選択することはできません。
+`Terminal.new()` は `detect_capabilities(...)`（`core/term/render/frame.vr`）から `color_profile` を自動検出し、ゲッターである `t.color_profile() -> ColorProfile` のみを公開します。`set_color_profile` セッターは存在しないため、プログラムはどのプロファイルが検出されたかを検査することはできますが、`Terminal` インスタンス上でプロファイルを上書きすることはできません。
 
 開発やテストで色数を落としたい場合は、使用する側で対応してください。`t.color_profile()` を読み取って独自のパレットを選ぶか、ターゲットの色深度向けに構築した `Style` を通じて描画してください。端末を強制的に Base16 モードにすることは現在できません。
 
@@ -144,21 +144,22 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
-    Block.new()
+    let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(Style.new().fg(t.border).bg(t.surface))
-        .render(f.size(), f.buffer);
+        .style(t.surface)
+        .border_style(t.border);
+    f.render_widget(&block, f.size());
 }
 ```
 
-独自のテーマを作成するには次のようにします：
+独自のテーマを作成するには次のようにします（各ロールフィールドは生の `Color` ではなく `Style` です）：
 
 ```verum
 let corporate = Theme {
-    surface: Color.TrueColor(Rgb.new(18, 18, 24)),
-    primary: Color.TrueColor(Rgb.new(230, 230, 240)),
-    accent:  hex("00b4d8"),
+    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
     ..Theme.dark()
 };
 ```
@@ -186,8 +187,14 @@ let line = Line.from([
 
 ## ハイパーリンク {#hyperlinks}
 
+ハイパーリンクは `TextSpan.hyperlink(uri)`（`core.term.style.hyperlink`）を通じて `TextSpan` 値に付与し、`HyperlinkSpan` を返します：
+
 ```verum
-style.hyperlink("https://verum-lang.org")
+mount core.term.style.hyperlink;
+mount core.term.widget.paragraph.TextSpan;
+
+let link = TextSpan.styled("Verum", Style.new().fg(Color.Blue).underlined())
+    .hyperlink("https://verum-lang.org");
 ```
 
 内部では OSC 8 を使用します。OSC 8 をサポートしていない端末はこれを無視し、テキストをそのまま描画します。

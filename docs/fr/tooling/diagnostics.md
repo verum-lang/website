@@ -4,7 +4,7 @@ title: "Diagnostics de plantage"
 description: "Comment la chaîne d’outils Verum capture les paniques et les signaux fatals, et comment inspecter les rapports de plantage structurés qu’elle produit."
 locale: "fr"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/fr/docs/tooling/diagnostics"
 ---
 
@@ -148,7 +148,7 @@ plantage. Phases typiques :
 
 Le code tiers qui embarque `verum_compiler` / `verum_vbc` peut ajouter
 ses propres repères en acquérant une garde de portée via
-`verum_error.breadcrumb.enter("mytool.stage", file_path)`. La garde est
+`verum_error::breadcrumb::enter("mytool.stage", file_path)` (API de crate Rust du compilateur). La garde est
 automatiquement dépilée à la sortie de la portée, de sorte qu’un repère
 ne peut jamais survivre au travail qu’il encadre.
 

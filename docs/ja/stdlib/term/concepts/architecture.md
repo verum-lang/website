@@ -4,7 +4,7 @@ title: "アーキテクチャ"
 description: "Verum TUI フレームワークの 7 層アーキテクチャと、その構成理由。"
 locale: "ja"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/ja/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "core.term のアーキテクチャ概念ガイドです。モジュールごとの適合性は core.term リファレンスページで追跡されています。"
@@ -127,7 +127,7 @@ flowchart TB
 
 モジュール: `core.term.widget`
 
-すべてのウィジェットは `Widget`（状態なし — `render(&self, area: Rect, buf: &mut Buffer)`）または `StatefulWidget`（関連型 `type State` と `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`）のいずれかを実装します。ライブラリには 20 種類のウィジェットが含まれます。一覧は [ウィジェットカタログ](../widgets/overview.md) を参照してください。
+すべてのウィジェットは `Widget`（状態なし — `render(&self, area: Rect, buf: &mut Buffer)`）または `StatefulWidget`（関連型 `type State` と `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`）のいずれかを実装します。ライブラリには 19 種類の組み込みウィジェットが含まれます。一覧は [ウィジェットカタログ](../widgets/overview.md) を参照してください。
 
 ## レイヤー 6 — アプリケーションフレームワーク {#layer-6-app-framework}
 

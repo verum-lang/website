@@ -4,7 +4,7 @@ title: El patrón Elm
 description: Model / update / view / subscriptions en Verum, con integración asíncrona completa.
 locale: "es"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "2ca7c0be08c31d84"
+canonicalSha256: "4cc1b862fcafc1c4"
 slug: "/es/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Guía conceptual sobre la arquitectura Model / Command / Subscription de core.term.app; core-tests/term/app/command es stable y core-tests/term/app/accessibility es complete, mientras que el bucle de eventos completo y los avisos interactivos permanecen unverified en INVENTORY.md."
@@ -79,9 +79,7 @@ admite teclado.
 
 ### `subscriptions` {#subscriptions}
 
-Describe de forma declarativa las fuentes de mensajes que el runtime debe mantener activas
-para usted: temporizadores, flujos (*streams*) y manejadores de señales. Cada `Subscription` devuelta se
-eleva a una tarea desacoplada que observa el `CancellationToken` global.
+Describe de forma declarativa las fuentes de mensajes que el runtime debe sondear en cada fotograma: temporizadores (`interval`, `every`, `once`) y adaptadores `AppStream<Msg>` personalizados (`sub_from_stream`). El bucle realiza el seguimiento de las suscripciones activas dentro de su cola cooperativa `AppPlan` y las libera automáticamente al salir.
 
 ### `on_quit` {#onquit}
 
@@ -107,7 +105,7 @@ public type Command<Msg> is
 |---|---|
 | `none()` | `none()` |
 | `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
-| `task(fut)` | `task(async { fetch(url).await })` |
+| `task(fut)` | `task(FetchUsersTask.new(url))` (`fut: F where F: AppFuture<Msg>`) |
 | `batch([a, b])` | lanza ambos en paralelo |
 | `sequence([a, b])` | `a` termina antes de que comience `b` |
 | `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | disparo único |
@@ -143,8 +141,10 @@ a `interval(Duration.from_millis(60), on_tick)`.
 Para combinar un reloj y un observador del sistema de archivos, pase el flujo propio del observador a la suscripción.
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn clock_and_watcher<Msg>(
-    watcher: Heap<dyn Stream<Item = Msg>>,
+    watcher: Heap<dyn AppStream<Msg>>,
     on_clock: fn(Instant) -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -156,27 +156,23 @@ fn clock_and_watcher<Msg>(
 
 ## Modelo de ejecución {#execution-model}
 
-Internamente, `run(model)` ejecuta `block_on(run_async(model))`. La versión asíncrona
-crea un `CancellationTokenSource`, un canal MPSC no acotado de `Msg`,
-lanza el comando inicial en el runtime y entra en el bucle de eventos:
+Tanto `run(model)` como `run_async(model)` impulsan el mismo `run_loop(model)` cooperativo (`core/term/app/app.vr`). El bucle inicializa una cola activa `List<AppPlan<M.Msg>>` con `model.init()` y `model.subscriptions()`, y luego repite:
 
 ```mermaid
 flowchart LR
-    R[Renderizado] --> D["Drenado<br/>try_recv ×N"]
-    D --> P["Sondeo de eventos<br/>presupuesto de 16 ms"]
+    R[Renderizar fotograma] --> S["Avanzar AppPlans<br/>≤64 pasos / plan"]
+    S --> U["model.update → encolar AppPlan"]
+    U --> P["Sondeo de eventos<br/>presupuesto de 16 ms"]
     P --> R
-    P --> U["update en Event→Msg"]
-    U --> Disp["Despachar Cmd"]
-    Disp --> D
+    P --> E["handle_event → update"]
+    E --> S
 ```
 
-El drenado está acotado por tick (64 mensajes por defecto) para evitar que una inundación de mensajes
-deje sin tiempo al renderizado. El presupuesto de fotograma es de 16 ms por defecto (≈ 60 FPS).
+Cada `AppPlan` activo se sondea con `noop_context()` hasta 64 pasos por tick (evitando que una inundación de mensajes deje sin tiempo al renderizado), y la entrada de terminal se sondea con un presupuesto de fotograma de 16 ms (≈ 60 FPS).
 
-Al salir —por `Command.Quit`, `Ctrl+C` o una función `view` que lanzó una excepción—, el runtime:
+Al salir —por `Command.Quit`, `Ctrl+C`, fin de archivo (EOF) de entrada o un error de E/S de terminal—, el runtime:
 
-1. cancela el `CancellationToken` (todas las suscripciones y comandos asíncronos se despiertan
-   y observan la cancelación en su siguiente comprobación);
+1. sale del bucle y libera todos los nodos `AppPlan` restantes;
 2. invoca `model.on_quit()`;
 3. restaura el estado del terminal (sale de la pantalla alternativa, desactiva el modo raw, muestra el cursor);
 4. devuelve el `IoResult<()>` del bucle al llamador.

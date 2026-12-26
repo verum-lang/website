@@ -4,7 +4,7 @@ title: "Güvenlik"
 description: "Güvenli Verum programları oluşturma — ve dikkat edilmesi gerekenler."
 locale: "tr"
 canonicalId: "guides/security"
-canonicalSha256: "5c70bb8f32515d46"
+canonicalSha256: "f0ba7d78685ee741"
 slug: "/tr/docs/guides/security"
 ---
 
@@ -63,7 +63,7 @@ kapandıkça güncellenir.
 - **Sabit zamanlı kod** — derleyici varsayılan olarak yan kanal
   dayanıklılığı garanti etmez. Standart kütüphane kripto ilkelleri yapı
   gereği sabit zamanlıdır ve herhangi bir gizli bayt karşılaştırması için
-  [`core.subtle.constant_time_eq`](/tr/docs/stdlib/subtle)
+  [`core.subtle.constant_time.constant_time_eq`](/tr/docs/stdlib/subtle)
   zorunludur. Kendi kodunuzda gizli baytlar üzerinde dallanma yapmayın.
 - **Tedarik zinciri güveni** — cog imzaları ve danışma bildirimleri için
   [güven modeline](/tr/docs/tooling/cog-packages#trust-model) bakın.

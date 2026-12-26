@@ -4,7 +4,7 @@ title: Örüntüler
 description: "Verum dokümantasyonu: Örüntüler."
 locale: "tr"
 canonicalId: "language/patterns"
-canonicalSha256: "3179396253e29700"
+canonicalSha256: "78903bbcd81869e8"
 slug: "/tr/docs/language/patterns"
 ---
 
@@ -435,7 +435,7 @@ denetleyicide de aynı gözlemlenebilir davranışı üretir.
 | `use_refinement`  | `true`     | İyileştirilmiş türleri (`Int{x: x > 0}` vb.), imkansız durumları eleyen iyileştirme-farkındalıklı analiz üzerinden yönlendirir. |
 | `use_smt_guards`  | `false`    | SMT destekli koruma doğrulama yolu üzerindeki ana anahtar. Bu yol ayrıca `guard_verifier` alanının `Some` olmasını gerektirir (çağıranlar `verum_smt::exhaustiveness_backend::SmtGuardVerifier` üzerinden enjekte eder). |
 | `solver_timeout_ms` | `100`    | Biçimsel koruma doğrulaması çalıştığında `SmtGuardConfig.timeout_ms` içine iletilir. |
-| `guard_verifier`  | `None`     | İsteğe bağlı enjekte edilmiş `&dyn GuardVerifier`. Nitelik (trait) `verum_types` içinde; somut bağdaştırıcı gerçekleştirimleri `verum_smt` içinde yer alır. |
+| `guard_verifier`  | `None`     | İsteğe bağlı enjekte edilmiş `&dyn GuardVerifier` (`verum_types` içindeki derleyiciye özgü Rust niteliği; somut bağdaştırıcı gerçekleştirimleri `verum_smt` içinde yer alır). |
 
 #### `CacheConfig` {#cacheconfig}
 

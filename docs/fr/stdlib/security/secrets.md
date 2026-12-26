@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anneau 5.5 (client d’intégration) ; le type partagé AwsCredentials vit dans core.security.aws_credentials (Anneau 5). core-tests/security/secrets/core_protocol reste non vérifié dans l’inventaire, et les clients Vault/AWS/GCP nécessitent un accès réseau asynchrone à un point de terminaison en direct ou local."
 locale: "fr"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "d502a8f5a696bcd1"
+canonicalSha256: "0e7289376060e3f5"
 slug: "/fr/docs/stdlib/security/secrets"
 ---
 
@@ -68,13 +68,13 @@ Cette abstraction signifie : écrivez votre application contre `SecretStore`, ch
 
 ```verum
 public type SecretError is
-    | NotFound { name: Text }
+    | NotFound { public(in super) name: Text }
     | PermissionDenied(Text)                   // 403 / refus IAM
     | Unavailable(Text)                         // 5xx / réseau
     | AuthenticationFailed(Text)                // auth locale manquante/expirée
     | Malformed(Text)                           // format de charge utile invalide
-    | RateLimited { retry_after: Duration }     // le backend demande de temporiser
-    | VersionNotFound { name: Text, version: SecretVersion }
+    | RateLimited { public(in super) retry_after: Duration }     // le backend demande de temporiser
+    | VersionNotFound { public(in super) name: Text, public(in super) version: SecretVersion }
     | CryptoError(Text)                         // échec KMS unwrap / déchiffrement
     | Backend(Text);                            // fourre-tout spécifique au backend
 ```
@@ -261,15 +261,18 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
+// Les champs sont privés ; `Debug` affiche `"AwsCredentials([redacted])"`.
+// `AwsCredentials` n’implémente pas actuellement la mise à zéro dans `Drop`.
 public type AwsCredentials is {
     access_key_id: Text,
-    secret_access_key: Text,   // sensible — mettre à zéro à la destruction
+    secret_access_key: Text,
     session_token: Maybe<Text>,
 };
 
 implement AwsCredentials {
     public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
     public fn with_session_token(mut self, t: Text) -> AwsCredentials;
+    public fn access_key_id(&self) -> &Text;
 }
 
 public type AwsCredentialProvider is
@@ -459,22 +462,25 @@ implement CachedSecret {
 }
 ```
 
-### Mettre à zéro à la destruction {#zeroise-on-drop}
+### Mettre à zéro les tampons dérivés à la destruction {#zeroise-on-drop}
 
-Les secrets dans `Secret.data` et leurs dérivés doivent être effacés de la mémoire lorsqu’ils ne sont plus nécessaires :
+`Secret` garde ses champs de charge utile privés (exposés en lecture seule via `secret.data()`, `secret.as_text()` et `secret.reference()`). Chaque fois que votre code copie des données secrètes dans un tampon d’octets mutable ou une structure de clé, effacez la tranche avec `core.subtle.zeroize.secure_zero(&mut [Byte])` une fois terminé :
 
 ```verum
-implement Drop for Secret {
+mount core.subtle.zeroize.secure_zero;
+
+type DerivedKey is { bytes: [Byte; 32] };
+
+implement Drop for DerivedKey {
     fn drop(&mut self) {
-        // Effacer les octets secrets à l'aide de core.subtle.zeroize
-        core.subtle.zeroize.secure_zero(&mut self.data);
+        secure_zero(&mut self.bytes[..]);
     }
 }
 ```
 
 ### Ne jamais journaliser les secrets {#never-log-secrets}
 
-Le type `Secret` n’implémente pas `Debug`. Si vous avez besoin d’un identifiant compatible avec les journaux, journalisez la **référence** (`secret.reference.name`) — une métadonnée sûre.
+Le type `Secret` n’implémente pas `Debug`. Si vous avez besoin d’un identifiant compatible avec les journaux, journalisez les métadonnées de **référence** (`secret.reference()`) plutôt que `secret.data()` ou `secret.as_text()`.
 
 ### Renouveler les secrets, renouveler les accès {#rotate-secrets-rotate-access}
 

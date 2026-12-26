@@ -4,7 +4,7 @@ title: Vérification graduelle
 description: "Documentation Verum : Vérification graduelle."
 locale: "fr"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "76f195c6927bff58"
+canonicalSha256: "ffba309da42b105c"
 slug: "/fr/docs/verification/gradual-verification"
 ---
 
@@ -115,9 +115,8 @@ plutôt qu’un verdict Bool, de sorte que son ν est une **borne supérieure**,
 et non une valeur fixe. Une synthèse réussie s’effondre vers le
 ν de la stratégie témoin (selon MSFS Thm 4.4).
 
-`formal` est la valeur par défaut recommandée et c’est celle que `verum verify`
-sélectionne lorsqu’aucun `--mode` n’est passé ; `@verify` sans argument
-se comporte de la même manière.
+`proof` est ce que `verum verify` sélectionne lorsqu’aucun `--mode` n’est passé ;
+`@verify` sans argument utilise `formal` par défaut (décharge SMT complète).
 
 ### Où réside le routage {#where-the-dispatch-lives}
 
@@ -164,8 +163,8 @@ verum verify --mode cubical      # preuve axée sur les tactiques cubiques
 verum verify --mode dependent    # preuve axée sur les types dépendants
 ```
 
-Au niveau du projet, définissez une valeur par défaut et des surcharges par module dans la
-section `[verify]` de `verum.toml` :
+Au niveau du projet, définissez des valeurs par défaut dans la section `[verify]` de `verum.toml`
+(remarque : les surcharges par module `[verify.modules."..."]` sont analysées par le schéma de manifeste comme des clés prospectives et ne sont pas encore câblées dans le routage de vérification) :
 
 ```toml
 [verify]

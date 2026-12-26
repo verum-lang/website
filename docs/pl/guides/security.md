@@ -4,7 +4,7 @@ title: Bezpieczeństwo
 description: Tworzenie bezpiecznych programów w języku Verum — oraz na co należy zwracać uwagę.
 locale: "pl"
 canonicalId: "guides/security"
-canonicalSha256: "5c70bb8f32515d46"
+canonicalSha256: "f0ba7d78685ee741"
 slug: "/pl/docs/guides/security"
 ---
 
@@ -61,7 +61,7 @@ tam pomiary dla poszczególnych prymitywów aktualizowane w miarę zamykania luk
 - **Kod stałoczasowy** — kompilator nie gwarantuje domyślnie odporności na
   ataki kanałem bocznym. Prymitywy kryptograficzne biblioteki standardowej są
   stałoczasowe z konstrukcji, a funkcja
-  [`core.subtle.constant_time_eq`](/pl/docs/stdlib/subtle) jest obowiązkowa przy
+  [`core.subtle.constant_time.constant_time_eq`](/pl/docs/stdlib/subtle) jest obowiązkowa przy
   każdym porównaniu tajnych bajtów. Nie wykonuj rozgałęzień zależnych od tajnych
   bajtów we własnym kodzie.
 - **Zaufanie w łańcuchu dostaw** — zobacz [model zaufania](/pl/docs/tooling/cog-packages#trust-model)

@@ -8,7 +8,7 @@ status_defects:
   - area: "인터프리터 내 네이티브 스레드"
     summary: "pthread 생성, join, detach는 명시적으로 거부됩니다. 인터프리터는 네이티브 스레드 콜백의 격리된 동시 실행을 제공하지 않습니다."
   - area: "스레드 풀"
-    summary: "작업 제출 및 join은 인터프리터에서 실행됩니다. 태스크 핸들을 통해 값을 조회하는 기능은 구현되지 않았으므로 대신 채널을 통해 결과를 전달하십시오."
+    summary: "작업 제출 및 PoolTaskHandle.join을 통한 정수 결과 join은 인터프리터에서 실행됩니다. 제네릭 타입 반환값은 여전히 채널을 통해 결과를 전달해야 합니다."
   - area: "컨텍스트 브리지"
     summary: "단일 태스크에서 컨텍스트 슬롯을 읽고 쓰는 동작은 정상 작동합니다. 두 태스크가 동일한 슬롯에 병렬로 쓰는 동작은 일관성이 보장되지 않으므로, 컨텍스트를 제공한 태스크 내부로 한정하여 사용하십시오."
   - area: "스택 할당"
@@ -19,7 +19,7 @@ status_defects:
     summary: "슬립 전후로 경과 시간을 측정하는 동작은 인터프리터에서 신뢰할 수 없습니다. 대신 양쪽에서 클록을 직접 읽으십시오."
 locale: "ko"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "ea4f787d96622cda"
+canonicalSha256: "208e8094b482b715"
 slug: "/ko/docs/stdlib/runtime"
 ---
 

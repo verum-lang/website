@@ -4,7 +4,7 @@ title: Kademeli Doğrulama
 description: "Verum dokümantasyonu: Kademeli Doğrulama."
 locale: "tr"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "76f195c6927bff58"
+canonicalSha256: "ffba309da42b105c"
 slug: "/tr/docs/verification/gradual-verification"
 ---
 
@@ -116,9 +116,7 @@ kullanılan tam Cantor normal biçim kodlaması adına bkz.
 sınırdır**. Başarılı bir sentez, tanık-stratejinin ν değerine çöker
 (MSFS Teorem 4.4 uyarınca).
 
-`formal` önerilen varsayılandır ve herhangi bir `--mode` geçirilmediğinde
-`verum verify` tarafından seçilen stratejidir; argümansız `@verify` de
-aynı şekilde davranır.
+Herhangi bir `--mode` geçirilmediğinde `verum verify` tarafından seçilen strateji `proof` kipidir; argümansız `@verify` ise varsayılan olarak `formal` (tam SMT çözümlemesi) kipini kullanır.
 
 ### Dağıtımın bulunduğu yer {#where-the-dispatch-lives}
 
@@ -166,8 +164,8 @@ verum verify --mode cubical      # kübik taktik odaklı kanıt
 verum verify --mode dependent    # bağımlı tür odaklı kanıt
 ```
 
-Proje düzeyinde, `verum.toml` içindeki `[verify]` bölümünde bir
-varsayılan ve modül bazlı geçersiz kılmalar ayarlayın:
+Proje düzeyinde, `verum.toml` içindeki `[verify]` bölümünde varsayılanları ayarlayın
+(not: modül bazlı `[verify.modules."..."]` geçersiz kılmaları bildirim şeması tarafından ileriye dönük anahtarlar olarak ayrıştırılır ve henüz doğrulama dağıtımına bağlanmamıştır):
 
 ```toml
 [verify]

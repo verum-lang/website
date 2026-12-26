@@ -4,7 +4,7 @@ title: Tipos de refinamento
 description: "Documentação do Verum: Tipos de refinamento."
 locale: "pt-br"
 canonicalId: "language/refinement-types"
-canonicalSha256: "581995b2836653a9"
+canonicalSha256: "c8e24e12044d80aa"
 slug: "/pt-br/docs/language/refinement-types"
 ---
 
@@ -460,10 +460,9 @@ que `replay_smt_cert` do núcleo rederiva em uma testemunha verificável
 Veja **[Arquitetura → núcleo confiável](/pt-br/docs/architecture/trusted-kernel)**
 para a regra `Refine` e a história de confiança ao redor dela.
 
-## Opções de configuração {#configuration-knobs}
+## Opções de configuração do compilador (internos das crates Rust) {#configuration-knobs}
 
-`RefinementConfig` (passado para `RefinementChecker::new`) expõe quatro
-campos de configuração, todos respeitados pelo verificador:
+Na crate `verum_types` do compilador, `RefinementConfig` (passado para `RefinementChecker::new`) expõe quatro campos de configuração, todos respeitados pelo verificador:
 
 | Campo            | Padrão  | O que ele controla                                       |
 |------------------|---------|----------------------------------------------------------|
@@ -472,12 +471,7 @@ campos de configuração, todos respeitados pelo verificador:
 | `enable_cache`   | `true`  | Memoização de condições de verificação (VC). A chave de cache é `hash(predicate, value)`; obrigações idênticas fazem curto-circuito. |
 | `max_cache_size` | `10000` | Descarta o 1/10 menos recente quando o cache atinge essa quantidade de entradas (corte estilo LRU). |
 
-Backends personalizados implementam o trait `SmtBackend` e podem
-sobrescrever `set_timeout_ms` para encaminhar o orçamento por consulta.
-Backends que não o sobrescrevem herdam um padrão no-op — a
-extensão do trait é intencionalmente compatível em código-fonte para que implementadores
-externos compilem sem modificação quando novos portões forem
-adicionados.
+Adaptadores de solucionador personalizados dentro do compilador implementam o trait Rust `SmtBackend` em `verum_smt` e podem sobrescrever `set_timeout_ms` para encaminhar o orçamento por consulta (herdando um padrão no-op compatível em código-fonte caso contrário).
 
 ## Referências cruzadas {#cross-references}
 

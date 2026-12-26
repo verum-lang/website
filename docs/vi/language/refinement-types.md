@@ -4,7 +4,7 @@ title: "Kiểu tinh chỉnh"
 description: "Tài liệu Verum: Kiểu tinh chỉnh."
 locale: "vi"
 canonicalId: "language/refinement-types"
-canonicalSha256: "581995b2836653a9"
+canonicalSha256: "c8e24e12044d80aa"
 slug: "/vi/docs/language/refinement-types"
 ---
 
@@ -338,9 +338,9 @@ Khi vị từ không tầm thường về mặt cú pháp, việc giải quyết
 Xem **[Kiến trúc → nhân tin cậy](/vi/docs/architecture/trusted-kernel)**
 để biết quy tắc `Refine` và bức tranh tin cậy xung quanh.
 
-## Các tham số cấu hình {#configuration-knobs}
+## Các tham số cấu hình trình biên dịch (nội bộ crate Rust) {#configuration-knobs}
 
-`RefinementConfig` (truyền vào `RefinementChecker::new`) phơi bày bốn trường cấu hình, tất cả đều được trình kiểm tra tuân thủ:
+Trong crate `verum_types` của trình biên dịch, `RefinementConfig` (truyền vào `RefinementChecker::new`) phơi bày bốn trường cấu hình, tất cả đều được trình kiểm tra tuân thủ:
 
 | Trường           | Mặc định | Nó kiểm soát gì                                           |
 |------------------|----------|---------------------------------------------------------|
@@ -349,7 +349,7 @@ Xem **[Kiến trúc → nhân tin cậy](/vi/docs/architecture/trusted-kernel)**
 | `enable_cache`   | `true`   | Ghi nhớ (memoization) điều kiện kiểm chứng (VC). Khóa cache là `hash(predicate, value)`; các nghĩa vụ giống hệt nhau được trả kết quả tắt. |
 | `max_cache_size` | `10000`  | Loại bỏ 1/10 số mục thấp nhất khi cache đạt số lượng mục này (cắt tỉa theo kiểu LRU). |
 
-Các backend tùy chỉnh triển khai trait `SmtBackend` và có thể ghi đè `set_timeout_ms` để chuyển tiếp ngân sách cho mỗi truy vấn. Các backend không ghi đè sẽ kế thừa triển khai mặc định không làm gì (no-op) — phần mở rộng trait này tương thích mã nguồn một cách có chủ đích để các bên triển khai ngoài biên dịch không cần sửa đổi khi thêm cổng mới.
+Các bộ điều hợp bộ giải tùy chỉnh bên trong trình biên dịch triển khai trait Rust `SmtBackend` trong `verum_smt` và có thể ghi đè `set_timeout_ms` để chuyển tiếp ngân sách cho mỗi truy vấn (nếu không ghi đè sẽ kế thừa triển khai mặc định không làm gì tương thích mã nguồn).
 
 ## Tham chiếu chéo {#cross-references}
 

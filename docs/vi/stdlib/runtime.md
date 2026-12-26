@@ -8,7 +8,7 @@ status_defects:
   - area: "luồng gốc trong trình thông dịch"
     summary: "Các thao tác tạo, join và detach pthread đều từ chối một cách tường minh. Trình thông dịch không cung cấp cơ chế thực thi đồng thời cô lập cho các hàm gọi lại của luồng gốc."
   - area: "nhóm luồng"
-    summary: "Việc gửi và join tác vụ chạy được dưới trình thông dịch. Việc lấy giá trị thông qua handle của tác vụ chưa được triển khai; hãy truyền kết quả qua kênh (channel) thay thế."
+    summary: "Việc gửi tác vụ và join kết quả số nguyên thông qua PoolTaskHandle.join chạy được dưới trình thông dịch; các giá trị trả về kiểu tổng quát vẫn truyền kết quả qua kênh (channel)."
   - area: "cầu nối ngữ cảnh"
     summary: "Các khe ngữ cảnh (context slot) đọc và ghi đúng từ một tác vụ. Hai tác vụ ghi song song vào cùng một khe không đảm bảo tính nhất quán; hãy giới hạn ngữ cảnh trong phạm vi tác vụ đã cung cấp nó."
   - area: "cấp phát ngăn xếp"
@@ -19,7 +19,7 @@ status_defects:
     summary: "Việc đo thời gian trôi qua trong khoảng tạm ngủ (sleep) không đáng tin cậy dưới trình thông dịch. Hãy đọc trực tiếp đồng hồ ở cả hai đầu thay thế."
 locale: "vi"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "ea4f787d96622cda"
+canonicalSha256: "208e8094b482b715"
 slug: "/vi/docs/stdlib/runtime"
 ---
 

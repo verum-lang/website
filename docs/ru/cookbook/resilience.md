@@ -3,7 +3,7 @@ title: "Таймауты, повторы, автоматические выкл�
 description: "Паттерны корректной обработки сбоев при работе с нестабильными удалёнными сервисами — таймауты, экспоненциальная задержка, автоматические выключатели, переборки и ограниченные ограничители скорости по ключам."
 locale: "ru"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "d74fe7e7c05cf188"
+canonicalSha256: "3ca54bb2e2a6eb4a"
 slug: "/ru/docs/cookbook/resilience"
 ---
 
@@ -93,7 +93,7 @@ mount core.net.weft.handler.{WeftRequest};
 mount core.time.{Duration, Instant};
 
 context Deadline {
-    fn get() -> Instant;
+    fn get(&self) -> Instant;
 }
 
 type FixedDeadline is {
@@ -101,7 +101,7 @@ type FixedDeadline is {
 };
 
 implement Deadline for FixedDeadline {
-    fn get() -> Instant { self.at }
+    fn get(&self) -> Instant { self.at }
 }
 
 async fn handle(req: WeftRequest) -> Result<Response, ServiceError>

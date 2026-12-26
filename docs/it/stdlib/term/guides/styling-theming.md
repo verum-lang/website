@@ -4,7 +4,7 @@ title: Stili e temi
 description: "Colori, modificatori, temi e riduzione cromatica percettiva per terminali a 16 colori."
 locale: "it"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "9e9f2bf835d7c00d"
+canonicalSha256: "1c5d817e981540d1"
 slug: "/it/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Guida a core.term.style; core-tests/term/style/color ha copertura solo di regressione, mentre le suite modifier, theme e profile rimangono non verificate."
@@ -108,11 +108,11 @@ vicini). CIELAB è progettato per essere approssimativamente uniforme sul piano 
 
 :::caution{title="Il profilo non può essere forzato"}
 
-Non esiste `set_color_profile`. `Terminal` fissa
-`color_profile: ColorProfile.TrueColor` al momento della costruzione
-(`core/term/render/frame.vr:81`) ed espone solo un GETTER —
-`t.color_profile() -> ColorProfile` alla riga 154. Quindi un programma può chiedere con
-quale profilo sta eseguendo il rendering, ma non può sceglierne uno.
+`Terminal.new()` rileva automaticamente `color_profile` tramite `detect_capabilities(...)`
+(`core/term/render/frame.vr`) ed espone solo un getter —
+`t.color_profile() -> ColorProfile`. Non esiste alcun setter `set_color_profile`,
+quindi un programma può ispezionare quale profilo è stato rilevato, ma non può forzarlo
+su un'istanza `Terminal`.
 
 Per sviluppo o test, degrada nel punto d'uso: leggi
 `t.color_profile()` e scegli la tua tavolozza in base a quello, oppure renderizza
@@ -167,21 +167,22 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
-    Block.new()
+    let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(Style.new().fg(t.border).bg(t.surface))
-        .render(f.size(), f.buffer);
+        .style(t.surface)
+        .border_style(t.border);
+    f.render_widget(&block, f.size());
 }
 ```
 
-Per un tuo tema personalizzato:
+Per un tuo tema personalizzato (ogni campo di ruolo è uno `Style`, non un semplice `Color`):
 
 ```verum
 let corporate = Theme {
-    surface: Color.TrueColor(Rgb.new(18, 18, 24)),
-    primary: Color.TrueColor(Rgb.new(230, 230, 240)),
-    accent:  hex("00b4d8"),
+    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
     ..Theme.dark()
 };
 ```
@@ -212,8 +213,14 @@ i controlli per i relativi modificatori e colori di primo piano risultanti.
 
 ## Collegamenti ipertestuali {#hyperlinks}
 
+I collegamenti ipertestuali vengono associati ai valori `TextSpan` tramite `TextSpan.hyperlink(uri)` (`core.term.style.hyperlink`), restituendo un `HyperlinkSpan`:
+
 ```verum
-style.hyperlink("https://verum-lang.org")
+mount core.term.style.hyperlink;
+mount core.term.widget.paragraph.TextSpan;
+
+let link = TextSpan.styled("Verum", Style.new().fg(Color.Blue).underlined())
+    .hyperlink("https://verum-lang.org");
 ```
 
 Usa OSC 8 internamente. I terminali che non supportano OSC 8 lo ignorano e

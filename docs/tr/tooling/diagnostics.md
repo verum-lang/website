@@ -4,7 +4,7 @@ title: Çökme tanılaması
 description: "Verum araç zincirinin panikleri ve ölümcül sinyalleri nasıl yakaladığı ve ürettiği yapılandırılmış çökme raporlarının nasıl inceleneceği."
 locale: "tr"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/tr/docs/tooling/diagnostics"
 ---
 
@@ -141,7 +141,7 @@ Tipik aşamalar:
 | `compiler.phase.interpret` | Katman 0 (VBC yorumlayıcısı) |
 
 `verum_compiler` / `verum_vbc` bileşenlerini gömen üçüncü taraf kodlar,
-`verum_error.breadcrumb.enter("mytool.stage", file_path)` çağrısından kapsamlı
+`verum_error::breadcrumb::enter("mytool.stage", file_path)` (Rust derleyici sandığı API'si) çağrısından kapsamlı
 bir koruyucu (scoped guard) alarak kendi iz kırıntılarını ekleyebilir.
 Koruyucu, kapsamdan çıkıldığında otomatik olarak yığından çıkarılır; bu
 nedenle bir iz kırıntısı içinde bulunduğu çalışmadan daha uzun yaşayamaz.

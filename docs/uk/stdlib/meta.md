@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності інтерпретатора охоплюють чисті інтерфейси даних у core.meta (partial для attribute, quote, span, token і contexts; regression-only для mod, reflection, tactic, oracle, diakrisis_attrs та framework_hygiene). Диспетчери контекстів, що надаються компілятором, виконуються всередині компіляторного мета-обчислювача часу компіляції, а не в окремих бібліотеках часу виконання."
 locale: "uk"
 canonicalId: "stdlib/meta"
-canonicalSha256: "7db1f2c2d94b7d92"
+canonicalSha256: "87af4e31cd9b388e"
 slug: "/uk/docs/stdlib/meta"
 ---
 
@@ -107,9 +107,10 @@ mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
 
 ```verum
 mount core.meta.{TokenStream, TypeKind};
+mount core.meta.token.Token;
 mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
 
-@derive_macro
+@derive_macro("Debug")
 meta fn derive_debug<T>() -> TokenStream using MetaDerive {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
@@ -120,18 +121,20 @@ meta fn derive_debug<T>() -> TokenStream using MetaDerive {
         return TokenStream.empty();
     }
 
-    let name = TypeInfo.simple_name_of<T>();
+    let type_name_text = TypeInfo.simple_name_of<T>();
+    let type_ident = Token.ident(type_name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     quote {
-        implement Debug for $name {
+        implement Debug for $type_ident {
             fn fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError> {
-                f.write_str(${name})?;
+                f.write_str(${type_name_text})?;
                 f.write_str(" { ")?;
                 $[for field in fields {
+                    let fname = Token.ident(field.name.clone());
                     f.write_str(${field.name})?;
                     f.write_str(": ")?;
-                    f.write_str(f"{self.${field.name}:?}")?;
+                    f.write_str(f"{self.$fname:?}")?;
                     f.write_str(", ")?;
                 }]
                 f.write_str("}")
@@ -325,14 +328,14 @@ meta fn make_pair_tokens(lhs: Int, rhs: Int) -> TokenStream {
 
 ### Синтаксис інтерполяції `quote { ... }` {#quote-interpolation-syntax}
 
-Мовна конструкція `quote { ... }` компілюється у `__quote_impl(parts: List<QuotePart>, span: MetaSpan) -> TokenStream` за допомогою `QuotePart.{Literal, Interpolate, Repeat}`.
+Парсер розбирає `quote { ... }` безпосередньо в `ExprKind::Quote`, а мета-обчислювач розгортає вставки під час обчислення на етапі компіляції в `TokenStream`. Зверніть увагу, що вставлення значення `Text` генерує токен рядкового літерала; обгортайте імена ідентифікаторів за допомогою `Token.ident(...)`, коли вставляєте їх у позиції імен типів або полів.
 
 | Синтаксис | Значення | Приклад |
 |---|---|---|
 | `$ident` | Інтерполювати змінну з області видимості | `let $name = 0;` |
 | `${expr}` | Обчислити мета-вираз і вклеїти його токени | `fn ${fn_name}() -> Int { ${value} }` |
-| `$[for x in iter { ... }]` | Повторити цитовані токени по ітератору | `$[for f in fields { self.${f.name}, }]` |
-| `$$` | Згенерувати буквальний токен `$` | `let label = "$$100";` |
+| `$[for x in iter { ... }]` | Повторити цитовані токени по ітератору | `$[for f in fields { let n = Token.ident(f.name); self.$n, }]` |
+| `$$` / `$$$` | Багаторівнева вставка, що адресує охоплюючі рівні цитування (`N-2`, `N-3`) | `quote { quote { $$outer_expr } }` |
 
 ### Протокол `ToTokens` {#totokens-protocol}
 

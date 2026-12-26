@@ -74,9 +74,7 @@ keyboard-only.
 
 ### `subscriptions`
 
-Declaratively describes message sources the runtime should keep alive for
-you: timers, streams, signal handlers. Each returned `Subscription` is
-hoisted to a detached task that observes the global `CancellationToken`.
+Declaratively describes message sources the runtime should poll on each frame: timers (`interval`, `every`, `once`) and custom `AppStream<Msg>` adapters (`sub_from_stream`). The loop tracks active subscriptions inside its cooperative `AppPlan` queue and drops them automatically on exit.
 
 ### `on_quit`
 
@@ -102,7 +100,7 @@ public type Command<Msg> is
 |---|---|
 | `none()` | `none()` |
 | `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
-| `task(fut)` | `task(async { fetch(url).await })` |
+| `task(fut)` | `task(FetchUsersTask.new(url))` (`fut: F where F: AppFuture<Msg>`) |
 | `batch([a, b])` | kicks both in parallel |
 | `sequence([a, b])` | `a` completes before `b` starts |
 | `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | one-shot |
@@ -138,8 +136,10 @@ to `interval(Duration.from_millis(60), on_tick)`.
 To combine a clock and a filesystem watcher, pass the watcher's owned stream to the subscription.
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn clock_and_watcher<Msg>(
-    watcher: Heap<dyn Stream<Item = Msg>>,
+    watcher: Heap<dyn AppStream<Msg>>,
     on_clock: fn(Instant) -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -151,27 +151,23 @@ fn clock_and_watcher<Msg>(
 
 ## Execution model
 
-Internally, `run(model)` does `block_on(run_async(model))`. The async version
-creates a `CancellationTokenSource`, an unbounded MPSC channel of `Msg`,
-spawns the initial command on the runtime, and enters the event loop:
+Both `run(model)` and `run_async(model)` drive the same cooperative `run_loop(model)` (`core/term/app/app.vr`). The loop seeds an active `List<AppPlan<M.Msg>>` queue with `model.init()` and `model.subscriptions()`, then repeats:
 
 ```mermaid
 flowchart LR
-    R[Render] --> D[Drain<br/>try_recv ×N]
-    D --> P[Event poll<br/>16ms budget]
+    R[Render Frame] --> S[Step AppPlans<br/>≤64 steps / plan]
+    S --> U[model.update → enqueue AppPlan]
+    U --> P[Event poll<br/>16ms budget]
     P --> R
-    P --> U[update on Event→Msg]
-    U --> Disp[Dispatch Cmd]
-    Disp --> D
+    P --> E[handle_event → update]
+    E --> S
 ```
 
-Drain is bounded per tick (default 64 messages) to prevent a message flood
-from starving render. Frame budget defaults to 16 ms (≈ 60 FPS).
+Each active `AppPlan` is polled with `noop_context()` up to 64 steps per tick (preventing a message flood from starving render), and terminal input is polled with a 16 ms frame budget (≈ 60 FPS).
 
-On exit — `Command.Quit`, `Ctrl+C`, or a `view` that raised — the runtime:
+On exit — `Command.Quit`, `Ctrl+C`, input EOF, or a terminal I/O error — the runtime:
 
-1. cancels the `CancellationToken` (all subscriptions/async commands wake
-   up and observe cancellation on their next check);
+1. exits the loop and drops all remaining `AppPlan` nodes;
 2. invokes `model.on_quit()`;
 3. restores terminal state (alt-screen leave, raw mode off, cursor show);
 4. returns the loop's `IoResult<()>` to the caller.

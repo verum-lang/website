@@ -4,7 +4,7 @@ title: 아키텍처
 description: Verum TUI 프레임워크의 7계층 아키텍처와 이러한 구조로 설계된 이유를 설명합니다.
 locale: "ko"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/ko/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "core.term의 아키텍처 개념 가이드이며, 모듈별 적합성은 core.term 레퍼런스 페이지에서 추적됩니다."
@@ -157,7 +157,7 @@ diff 알고리즘에는 세 가지 빠른 경로(fast path)가 있습니다:
 
 모든 위젯은 `Widget`(상태 없음 — `render(&self, area: Rect, buf: &mut Buffer)`)
 또는 `StatefulWidget`(연관 `type State` 및 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`)
-프로토콜 중 하나를 구현합니다. 라이브러리는 20종의 위젯을 기본 제공합니다.
+프로토콜 중 하나를 구현합니다. 라이브러리는 19종의 위젯을 기본 제공합니다.
 전체 목록은 [위젯 색인](../widgets/overview.md)을 참고하십시오.
 
 ## 계층 6 — 앱 프레임워크 {#layer-6-app-framework}

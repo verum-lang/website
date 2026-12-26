@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc 在解释器下已稳定；core.proof.reflection 在一致性清单中为未验证（unverified）；contracts_old、tactics 与 kernel_bridge 尚未经过审计（unaudited）。运行时证明容器仅保存产物，其本身并不确立逻辑上的认可。"
 locale: "zh"
 canonicalId: "stdlib/proof"
-canonicalSha256: "b562f9fb74302b51"
+canonicalSha256: "9fb25fb941f208ec"
 slug: "/zh/docs/stdlib/proof"
 ---
 
@@ -419,7 +419,7 @@ theorem sum_positive(a: Int, b: Int)
 
 ## 内核桥接 — `kernel_bridge.vr` {#kernel-bridge-kernelbridge-vr}
 
-`core.proof.kernel_bridge` 公开了与 `crates/verum_kernel/` 中的算法型内核分发器配对的 `@framework` 公理声明（可通过 `verum audit --kernel-bridge` 与 `verum audit --kernel-intrinsics` 检查）。
+`core.proof.kernel_bridge` 公开了与 `crates/verum_kernel/` 中的算法型内核分发器配对的 `@framework` 公理声明（可通过 `verum audit --kernel-intrinsics` 与 `verum audit --kernel-discharged-axioms` 检查）。
 
 :::warning{title="信任边界"}
 `core.proof.kernel_bridge` 中的每个声明都是 `@framework` 公理，而非独立的 Verum 证明体。引用桥接公理只会在审计图中记录对相应 Rust 内核模块的依赖；它既不构造具体的语义模型，也不消解独立的定理前提。

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anel 1.5 (primitiva de bytes). Implementações em Verum puro de Ed25519, NIST P-256, X25519, ECVRF e BLS12-381. As suítes de conformidade em core-tests/security/ecc/* permanecem não verificadas no inventário; X25519 reproduz vetores da RFC 7748 no interpretador e BLS12-381 executa nativamente no Nível 1 AOT."
 locale: "pt-br"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "1dfd361837922c22"
+canonicalSha256: "f940b641dd7f3f9f"
 slug: "/pt-br/docs/stdlib/security/ecc"
 ---
 
@@ -559,8 +559,8 @@ exercitada separadamente.
   com X25519 para o híbrido pós-quântico `X25519MLKEM768`.
 - [`core.security.kdf.hkdf`](/pt-br/docs/stdlib/security/kdf) — sempre
   pós-processe o segredo compartilhado por meio de HKDF.
-- [`core.subtle`](/pt-br/docs/stdlib/subtle) — `zeroise` para limpar a
-  memória do escalar; `constant_time_eq` se você comparar chaves
+- [`core.subtle`](/pt-br/docs/stdlib/subtle) — `core.subtle.zeroize.secure_zero` para limpar a
+  memória do escalar; `core.subtle.constant_time.constant_time_eq` se você comparar chaves
   públicas.
 - [`core.net.tls`](/pt-br/docs/stdlib/net/tls/) — consome X25519 no
   `key_share` do handshake TLS 1.3.

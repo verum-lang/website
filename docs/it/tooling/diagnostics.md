@@ -4,7 +4,7 @@ title: Diagnostica dei crash
 description: Come la toolchain Verum cattura panic e segnali fatali e come ispezionare i report strutturati dei crash generati.
 locale: "it"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/it/docs/tooling/diagnostics"
 ---
 
@@ -142,7 +142,7 @@ Fasi tipiche:
 
 Codice di terze parti che incorpora `verum_compiler` / `verum_vbc` può
 inserire i propri breadcrumb acquisendo una guardia scoped da
-`verum_error.breadcrumb.enter("mytool.stage", file_path)`. La
+`verum_error::breadcrumb::enter("mytool.stage", file_path)` (API del crate Rust del compilatore). La
 guardia viene automaticamente rimossa all'uscita dallo scope, così un breadcrumb
 non può sopravvivere al lavoro circostante.
 

@@ -17,21 +17,39 @@ a working guide; for the types themselves see [the Elm pattern](../concepts/elm-
 | You want… | Use this |
 |---|---|
 | Run a sync thunk and turn its return value into a `Msg` | `perform(thunk)` |
-| Kick an async future, deliver its result as a `Msg` | `task(future)` |
+| Kick an `AppFuture<Msg>` task, deliver its result as a `Msg` | `task(app_future)` |
 | Several commands in parallel | `batch([c1, c2, c3])` |
 | Several commands sequentially | `sequence([c1, c2, c3])` |
 | One-shot timer → Msg after `d` | `tick(d, \|\| Msg.Timeout)` |
 | Periodic tick | `interval(d, \|\| Msg.Tick)` |
 | Tick with timestamp | `every(d, \|t\| Msg.Clock(t))` |
-| Receive from an owned `Heap<dyn Stream<Item = Msg>>` | `sub_from_stream(stream)` |
+| Receive from an owned `Heap<dyn AppStream<Msg>>` | `sub_from_stream(stream)` |
 | Quit | `quit()` |
 
-All async work observes the app's global `CancellationToken` — when the
-user quits, every available future is notified and bows out cleanly.
+The application loop (`core.term.app.run_loop`) executes commands and
+subscriptions cooperatively in a single `AppPlan` queue polled with
+`noop_context()` on each frame (up to 64 steps per plan per tick). When
+the model emits `Command.Quit` or the user presses `Ctrl+C`, the loop exits,
+drops remaining active plans, invokes `model.on_quit()`, and restores the
+terminal.
 
 ## Example: fetch data
 
+`task(fut)` accepts any type implementing `AppFuture<Msg>` (`fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>`), not a bare `async { ... }` block (there is no blanket impl from `Future` to `AppFuture`):
+
 ```verum
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.term.app.command.{AppFuture, Command, none, task};
+
+type FetchUsersTask is { done: Bool };
+
+implement AppFuture<Msg> for FetchUsersTask {
+    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+        Poll.Ready(Msg.Loaded(fetch_users_sync()))
+    }
+}
+
 type State is {
     loading: Bool,
     users: List<User>,
@@ -46,7 +64,7 @@ implement Model for State {
     type Msg = Msg;
 
     fn init(&self) -> Command<Msg> {
-        task(async { Msg.Loaded(fetch_users().await) })
+        task(FetchUsersTask { done: false })
     }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
@@ -54,7 +72,7 @@ implement Model for State {
             Load => {
                 self.loading = true;
                 self.error = None;
-                task(async { Msg.Loaded(fetch_users().await) })
+                task(FetchUsersTask { done: false })
             }
             Loaded(Ok(users)) => {
                 self.loading = false;
@@ -98,8 +116,10 @@ implement Model for ClockApp {
 ## Example: combining timer + stream
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn timer_and_stream<Msg>(
-    log_stream: Heap<dyn Stream<Item = Msg>>,
+    log_stream: Heap<dyn AppStream<Msg>>,
     on_tick: fn() -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -109,38 +129,26 @@ fn timer_and_stream<Msg>(
 }
 ```
 
-Both run concurrently; the loop drains messages round-robin.
+Both are stepped cooperatively inside the active `AppPlan` queue on each frame.
 
-## Cancellation
+## Cancellation and shutdown {#cancellation}
 
-All tasks spawned from `Command.Async`, `Command.Tick`, and every
-`Subscription` variant observe the app's `CancellationToken`. On quit:
+Because `run_loop` owns every active `AppPlan` directly on the UI loop (without spawning detached background tasks or an MPSC channel), shutdown is deterministic:
 
-1. Loop breaks out (returns `Ok(())` or whatever error).
-2. `cancel_src.cancel()` flips the token.
-3. Every running task checks `token.is_cancelled()` and returns early.
-4. Their `Sender<Msg>` clones drop, closing the channel.
-5. `model.on_quit()` runs; terminal is restored.
+1. `Command.Quit`, `Ctrl+C`, input EOF, or a terminal I/O error breaks out of the loop.
+2. Pending `AppPlan`s — including active `AppFuture`, `Tick`, and `Subscription` nodes — stop being polled and are dropped when `run_loop` returns.
+3. `model.on_quit()` runs.
+4. `terminal.restore()` leaves raw mode and restores the screen.
 
-You rarely need to write explicit cancellation handling; it is all wired.
-If you're doing something exceptional (e.g. keeping a TCP connection open
-after the UI exits), spawn your own task with `core.async.spawn` outside
-the Command system.
+If you need non-blocking background I/O (such as network requests that must not stall the UI tick), run your own task with `core.async.spawn` communicating through a bounded channel and poll `try_recv()` inside an `AppFuture` or `AppStream` adapter.
 
 ## Backpressure
 
-The message channel is unbounded. A stream that produces faster than the
-loop can `update` will grow the channel buffer until memory pressure.
-Two remedies:
+Each active `AppPlan` is stepped at most **64 times per frame** so a fast-producing `AppStream` cannot starve rendering or keyboard input. Still, keep your `AppStream` implementations bounded:
 
-1. **Throttle / debounce at the source.**
-   ```verum
-   let throttled = raw.throttle(1, Duration.from_millis(50));
-   ```
-
-   For the stream type accepted by the subscription, see [Backpressure](../concepts/event-loop.md#backpressure).
-2. **Drop duplicates in `update`.** If the newest Msg supersedes older
-   ones, just discard the stale state transition.
+1. **Throttle or coalesce inside the `AppStream` adapter** (or read from a bounded channel) so `poll_msg_next` returns `Poll.Pending` once the current frame's budget is spent.
+   For details on the cooperative polling loop, see [Backpressure](../concepts/event-loop.md#backpressure).
+2. **Drop duplicates in `update`.** If the newest `Msg` supersedes older ones, overwrite the pending state directly.
 
 ## Testing async commands
 

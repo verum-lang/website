@@ -3,7 +3,7 @@ title: "Aufgabenplanung mit Intervallen und Cron"
 description: "Periodische Timer (TimerInterval, Interval, AsyncInterval), Cron-Zeitpläne, Jitter und Deadline-Heaps."
 locale: "de"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "5f8517aacdabf1b1"
+canonicalSha256: "58754de4db4095da"
 slug: "/de/docs/cookbook/scheduler"
 ---
 
@@ -217,7 +217,7 @@ mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
 async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse((deadline, task_id))) = queue.pop() {
+    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
         sleep_until(deadline).await;
         fire_timeout(task_id).await;
     }

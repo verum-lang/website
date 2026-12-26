@@ -4,7 +4,7 @@ title: 渐进式验证
 description: "Verum 文档：渐进式验证。"
 locale: "zh"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "76f195c6927bff58"
+canonicalSha256: "ffba309da42b105c"
 slug: "/zh/docs/verification/gradual-verification"
 ---
 
@@ -97,8 +97,8 @@ Verum 的 `verum_smt::verify_strategy::NuOrdinal` 枚举精确编码了这十三
 因此它的 ν 是一个**上界**，而不是固定值。
 一次成功的合成会坍缩到见证策略的 ν（依据 MSFS 定理 4.4）。
 
-`formal` 是推荐的默认策略，也是在未传入 `--mode` 时
-`verum verify` 所选择的策略；不带参数的 `@verify` 行为相同。
+`proof` 是在未传入 `--mode` 时 `verum verify` 所选择的策略；
+不带参数的 `@verify` 默认为 `formal`（完整 SMT 消解）。
 
 ### 调度发生的位置 {#where-the-dispatch-lives}
 
@@ -140,7 +140,8 @@ verum verify --mode cubical      # 聚焦立方策略（cubical-tactic）的证�
 verum verify --mode dependent    # 聚焦依赖类型的证明
 ```
 
-在项目级别，可在 `verum.toml` 的 `[verify]` 节中设置默认值和按模块覆盖：
+在项目级别，可在 `verum.toml` 的 `[verify]` 节中设置默认值
+（注意：按模块覆盖的 `[verify.modules."..."]` 键会被清单模式作为前瞻性配置项解析，但尚未接入验证调度）：
 
 ```toml
 [verify]

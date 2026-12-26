@@ -4,7 +4,7 @@ title: Tipi di raffinamento
 description: "Documentazione di Verum: Tipi di raffinamento."
 locale: "it"
 canonicalId: "language/refinement-types"
-canonicalSha256: "581995b2836653a9"
+canonicalSha256: "c8e24e12044d80aa"
 slug: "/it/docs/language/refinement-types"
 ---
 
@@ -481,10 +481,9 @@ verificabile. Un bug del solver non può far accettare un raffinamento falso.
 Vedi **[Architettura → kernel fidato](/it/docs/architecture/trusted-kernel)**
 per la regola `Refine` e la relativa architettura della fiducia.
 
-## Parametri di configurazione {#configuration-knobs}
+## Parametri di configurazione del compilatore (interni dei crate Rust) {#configuration-knobs}
 
-`RefinementConfig` (passato a `RefinementChecker::new`) espone quattro campi
-di configurazione, tutti rispettati dal checker:
+Nel crate `verum_types` del compilatore, `RefinementConfig` (passato a `RefinementChecker::new`) espone quattro campi di configurazione, tutti rispettati dal checker:
 
 | Campo            | Predefinito | Cosa controlla                                           |
 |------------------|-------------|----------------------------------------------------------|
@@ -493,12 +492,7 @@ di configurazione, tutti rispettati dal checker:
 | `enable_cache`   | `true`      | Memoizzazione delle condizioni di verifica. La chiave di cache è `hash(predicate, value)`; obblighi identici vengono risolti immediatamente. |
 | `max_cache_size` | `10000`     | Rimuove il decimo inferiore quando la cache raggiunge questo numero di voci (ridimensionamento in stile LRU). |
 
-I backend personalizzati implementano il trait `SmtBackend` e possono
-sovrascrivere `set_timeout_ms` per inoltrare il budget per singola
-interrogazione. I backend che non lo sovrascrivono ereditano un'implementazione
-predefinita nulla — l'estensione del trait è intenzionalmente compatibile a
-livello di sorgente così che gli implementatori esterni compilino senza
-modifiche quando vengono aggiunti nuovi controlli.
+Gli adattatori personalizzati per i solver all'interno del compilatore implementano il trait Rust `SmtBackend` in `verum_smt` e possono sovrascrivere `set_timeout_ms` per inoltrare il budget per singola interrogazione (ereditando altrimenti un comportamento predefinito no-op compatibile a livello sorgente).
 
 ## Riferimenti incrociati {#cross-references}
 

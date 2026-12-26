@@ -4,7 +4,7 @@ title: Graduelle Verifikation
 description: "Verum-Dokumentation: Graduelle Verifikation."
 locale: "de"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "76f195c6927bff58"
+canonicalSha256: "ffba309da42b105c"
 slug: "/de/docs/verification/gradual-verification"
 ---
 
@@ -115,9 +115,8 @@ statt eines Bool-Urteils, daher ist sein ν eine **obere Schranke** und
 kein fester Wert. Eine erfolgreiche Synthese kollabiert auf das ν der
 Zeugen-Strategie (gemäß MSFS Thm 4.4).
 
-`formal` ist die empfohlene Standardeinstellung und wird von `verum verify`
-gewählt, wenn kein `--mode` übergeben wird; `@verify` ohne Argument
-verhält sich genauso.
+`proof` ist das, was `verum verify` wählt, wenn kein `--mode` übergeben wird;
+`@verify` ohne Argument hat standardmäßig `formal` (vollständige SMT-Entladung).
 
 ### Wo der Dispatch stattfindet {#where-the-dispatch-lives}
 
@@ -164,8 +163,7 @@ verum verify --mode cubical      # auf kubische Taktiken fokussierter Beweis
 verum verify --mode dependent    # auf abhängige Typen fokussierter Beweis
 ```
 
-Auf Projektebene lassen sich ein Standardwert und modulweise Überschreibungen im
-Abschnitt `[verify]` der `verum.toml` festlegen:
+Auf Projektebene lassen sich Standardwerte im Abschnitt `[verify]` der `verum.toml` festlegen (Hinweis: modulweise Überschreibungen unter `[verify.modules."..."]` werden vom Manifest-Schema als vorausschauende Schlüssel geparst und sind noch nicht in den Verifikations-Dispatch eingebunden):
 
 ```toml
 [verify]

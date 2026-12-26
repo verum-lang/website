@@ -4,7 +4,7 @@ title: Bảo mật
 description: Xây dựng chương trình Verum an toàn — và những điều cần lưu ý.
 locale: "vi"
 canonicalId: "guides/security"
-canonicalSha256: "5c70bb8f32515d46"
+canonicalSha256: "f0ba7d78685ee741"
 slug: "/vi/docs/guides/security"
 ---
 
@@ -62,7 +62,7 @@ nguyên thủy và được cập nhật khi các khiếm khuyết được đó
 - **Mã thời gian hằng (constant-time)** — trình biên dịch không bảo đảm khả năng chống tấn công kênh kề
   theo mặc định. Các nguyên thủy mật mã của thư viện chuẩn có tính
   thời gian hằng ngay từ cấu trúc, và
-  [`core.subtle.constant_time_eq`](/vi/docs/stdlib/subtle)
+  [`core.subtle.constant_time.constant_time_eq`](/vi/docs/stdlib/subtle)
   là bắt buộc cho mọi phép so sánh byte bí mật. Đừng rẽ nhánh dựa trên
   các byte bí mật trong mã của chính bạn.
 - **Tin cậy chuỗi cung ứng** — xem [mô hình tin cậy](/vi/docs/tooling/cog-packages#trust-model)

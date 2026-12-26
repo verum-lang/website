@@ -3,7 +3,7 @@ title: C 라이브러리 호출하기
 description: 'extern "C" 블록, 경계 계약, 타입 마샬링.'
 locale: "ko"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "4965692dc670c980"
+canonicalSha256: "c4d59469b85ca44b"
 slug: "/ko/docs/cookbook/ffi"
 ---
 
@@ -152,7 +152,7 @@ extern "C" {
 
 let a = CPoint { x: 0.0, y: 0.0 };
 let b = CPoint { x: 3.0, y: 4.0 };
-let d = unsafe { distance(&a, &b) };     // 5.0
+let d = unsafe { distance(&a as *const CPoint, &b as *const CPoint) };     // 5.0
 ```
 
 `@repr(C)`는 다음을 보장합니다:

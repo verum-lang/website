@@ -4,7 +4,7 @@ title: Typy uściślające
 description: "Dokumentacja języka Verum: Typy uściślające."
 locale: "pl"
 canonicalId: "language/refinement-types"
-canonicalSha256: "581995b2836653a9"
+canonicalSha256: "c8e24e12044d80aa"
 slug: "/pl/docs/language/refinement-types"
 ---
 
@@ -485,11 +485,11 @@ się poza TCB: `verum_smt` tworzy `SmtCertificate`, który funkcja
 Zobacz **[Architektura → zaufane jądro](/pl/docs/architecture/trusted-kernel)**,
 aby poznać regułę `Refine` oraz otaczającą ją architekturę zaufania.
 
-## Opcje konfiguracji {#configuration-knobs}
+## Opcje konfiguracji kompilatora (elementy wewnętrzne crate'ów Rust) {#configuration-knobs}
 
-`RefinementConfig` (przekazywane do `RefinementChecker::new`) udostępnia
-cztery pola konfiguracyjne, z których wszystkie są respektowane przez
-kontroler:
+W crate'cie `verum_types` kompilatora `RefinementConfig` (przekazywane do
+`RefinementChecker::new`) udostępnia cztery pola konfiguracyjne, z których
+wszystkie są respektowane przez kontroler:
 
 | Pole             | Domyślnie | Co kontroluje                                            |
 |------------------|-----------|----------------------------------------------------------|
@@ -498,11 +498,10 @@ kontroler:
 | `enable_cache`   | `true`    | Memoizacja warunków weryfikacyjnych. Kluczem pamięci podręcznej jest `hash(predicate, value)`; identyczne zobowiązania są rozstrzygane natychmiastowo. |
 | `max_cache_size` | `10000`   | Usuwa najniższą 1/10 wpisów, gdy pamięć podręczna osiągnie tę liczbę pozycji (przycinanie w stylu LRU). |
 
-Własne backendy implementują cechę `SmtBackend` i mogą nadpisać
-`set_timeout_ms`, aby przekazywać budżet czasu na zapytanie. Backendy,
-które jej nie nadpisują, dziedziczą domyślną implementację pustą —
-rozszerzenie cechy jest celowo zgodne źródłowo, dzięki czemu zewnętrzne
-implementacje kompilują się bez modyfikacji po dodaniu nowych bramek.
+Własne adaptery solwerów wewnątrz kompilatora implementują cechę `SmtBackend`
+języka Rust w `verum_smt` i mogą nadpisać `set_timeout_ms`, aby przekazywać
+budżet czasu na zapytanie (w przeciwnym razie dziedziczą źródłowo zgodną
+domyślną implementację pustą).
 
 ## Odsyłacze {#cross-references}
 

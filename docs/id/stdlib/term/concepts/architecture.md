@@ -4,7 +4,7 @@ title: Arsitektur
 description: Arsitektur tujuh lapisan dari kerangka kerja TUI Verum dan alasan pengorganisasiannya.
 locale: "id"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/id/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Panduan konsep arsitektur untuk core.term; konformans per modul dilacak di halaman referensi core.term."
@@ -165,7 +165,7 @@ Setiap widget mengimplementasikan `Widget` (tanpa state —
 `render(&self, area: Rect, buf: &mut Buffer)`) atau `StatefulWidget` (dengan
 `type State` terkait dan
 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). Pustaka ini
-menyertakan dua puluh widget; lihat [indeks widget](../widgets/overview.md)
+menyertakan 19 widget bawaan; lihat [indeks widget](../widgets/overview.md)
 untuk daftar lengkapnya.
 
 ## Lapisan 6 — Kerangka kerja aplikasi {#layer-6-app-framework}

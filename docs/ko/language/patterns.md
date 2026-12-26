@@ -4,7 +4,7 @@ title: 패턴
 description: "Verum 문서: 패턴."
 locale: "ko"
 canonicalId: "language/patterns"
-canonicalSha256: "3179396253e29700"
+canonicalSha256: "78903bbcd81869e8"
 slug: "/ko/docs/language/patterns"
 ---
 
@@ -425,7 +425,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `use_refinement` | `true` | 정제 타입(`Int{x: x > 0}` 등)을 정제 인식 분석으로 라우팅하여 불가능한 경우를 제거합니다. |
 | `use_smt_guards` | `false` | SMT 기반 가드 검증 경로의 마스터 스위치입니다. 이 경로를 사용하려면 `guard_verifier`도 `Some`이어야 합니다(호출자는 `verum_smt::exhaustiveness_backend::SmtGuardVerifier`에서 주입함). |
 | `solver_timeout_ms` | `100` | 정형 가드 검증이 실행될 때 `SmtGuardConfig.timeout_ms`로 전달됩니다. |
-| `guard_verifier` | `None` | 선택적으로 주입되는 `&dyn GuardVerifier`입니다. 트레이트는 `verum_types`에 있고, 구체 어댑터 구현은 `verum_smt`에 있습니다. |
+| `guard_verifier` | `None` | 선택적으로 주입되는 `&dyn GuardVerifier`입니다(`verum_types`의 컴파일러 내부 Rust 트레이트이며, 구체 어댑터 구현은 `verum_smt`에 있습니다). |
 
 #### `CacheConfig` {#cacheconfig}
 

@@ -4,7 +4,7 @@ title: Pattern
 description: "Documentazione di Verum: Pattern."
 locale: "it"
 canonicalId: "language/patterns"
-canonicalSha256: "3179396253e29700"
+canonicalSha256: "78903bbcd81869e8"
 slug: "/it/docs/language/patterns"
 ---
 
@@ -432,7 +432,7 @@ comportamento osservabile attraverso entrambi i verificatori.
 | `use_refinement`    | `true`      | Instrada i tipi raffinati (`Int{x: x > 0}` ecc.) attraverso l'analisi sensibile ai raffinamenti che elimina i casi impossibili. |
 | `use_smt_guards`    | `false`     | Interruttore generale sul percorso di verifica delle guardie basato su SMT. Il percorso richiede inoltre che `guard_verifier` sia `Some` (i chiamanti iniettano da `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
 | `solver_timeout_ms` | `100`       | Inoltrato in `SmtGuardConfig.timeout_ms` quando viene eseguita la verifica formale delle guardie. |
-| `guard_verifier`    | `None`      | `&dyn GuardVerifier` iniettato opzionalmente. Il trait risiede in `verum_types`; le implementazioni concrete dell'adattatore risiedono in `verum_smt`. |
+| `guard_verifier`    | `None`      | `&dyn GuardVerifier` iniettato opzionalmente (trait Rust interno al compilatore in `verum_types`; le implementazioni concrete dell'adattatore risiedono in `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
 

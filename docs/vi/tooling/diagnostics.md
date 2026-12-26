@@ -4,7 +4,7 @@ title: Chẩn đoán sự cố
 description: Cách bộ công cụ Verum ghi nhận các panic và tín hiệu nghiêm trọng, cũng như cách kiểm tra các báo cáo sự cố có cấu trúc mà nó tạo ra.
 locale: "vi"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/vi/docs/tooling/diagnostics"
 ---
 
@@ -142,7 +142,7 @@ Các pha tiêu biểu:
 
 Mã nguồn bên thứ ba nhúng `verum_compiler` / `verum_vbc` có thể
 đẩy dấu vết ngữ cảnh của riêng mình bằng cách lấy một guard theo phạm vi từ
-`verum_error.breadcrumb.enter("mytool.stage", file_path)`. Guard
+`verum_error::breadcrumb::enter("mytool.stage", file_path)` (API crate Rust của trình biên dịch). Guard
 tự động được giải phóng khi thoát phạm vi, nhờ đó dấu vết ngữ cảnh
 không thể tồn tại lâu hơn tác vụ bao quanh nó.
 

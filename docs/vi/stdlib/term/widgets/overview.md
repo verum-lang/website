@@ -4,7 +4,7 @@ title: Danh mục widget
 description: Tổng quan nhanh mọi widget tích hợp sẵn, kèm ví dụ tối giản cho từng widget.
 locale: "vi"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "da158b1d9b532c36"
+canonicalSha256: "94b297c2bf2ebb38"
 slug: "/vi/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Danh mục 19 widget tích hợp sẵn trong core.term.widget; các bộ kiểm thử widget dưới core-tests/term/widget/ hiện chưa được xác minh trong INVENTORY.md."
@@ -61,6 +61,8 @@ Paragraph.new()
 
 ## Danh sách & bảng {#lists-tables}
 
+Các widget có trạng thái kết xuất vào một `&mut Buffer` (`buf`) cùng với `&mut state` (`Frame.buffer` là riêng tư; bên trong `Model.view`, hãy dùng `frame.render_widget(&widget, area)` cho widget không trạng thái hoặc một bộ điều hợp `Widget`).
+
 ### `SelectableList` {#selectablelist}
 Danh sách cuộn chọn đơn. `new` và `highlight_symbol` nhận các giá trị sở hữu
 (`List<Line>` và `Text`).
@@ -70,7 +72,7 @@ SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Table` {#table}
@@ -83,7 +85,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
                  LayoutConstraint.Percentage(60)])
     .header(TableRow.new(["Name", "Value"]))
     .highlight_spacing(HighlightSpacing.WhenSelected)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Tree<T>` {#tree}
@@ -93,7 +95,7 @@ Các mục lồng nhau hỗ trợ mở rộng/thu gọn, đường nối và l�
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Nhập liệu {#input}
@@ -106,7 +108,7 @@ phím tắt Emacs.
 TextInput.new()
     .block(Block.new().title("Search"))
     .placeholder("type here…")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `TextArea` {#textarea}
@@ -116,7 +118,7 @@ Trình soạn thảo nhiều dòng lưu trữ dạng mảng dòng, có số dòn
 TextArea.new()
     .line_numbers(true)
     .wrap(WrapMode.NoWrap)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Dropdown<T>` {#dropdown}
@@ -126,7 +128,7 @@ Widget chọn có tùy chọn tìm kiếm gia tăng.
 Dropdown.new(items, |x| x.name.clone())
     .searchable(true)
     .max_visible(8)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Menu` {#menu}
@@ -167,7 +169,7 @@ Hoạt ảnh theo khung hình (`dots`, `line`, `moon`, `earth`, `arrows`, `block
 `SpinnerFrames.dots_pulse()` qua `Spinner.new`).
 
 ```verum
-Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+Spinner.dots().label_text("Loading…").render(area, &mut buf, &mut state);
 ```
 
 ### `Notification` {#notification}
@@ -184,7 +186,7 @@ Thanh chỉ báo cuộn mảnh (dọc hoặc ngang).
 // Hướng quyết định hàm tạo; không có `Scrollbar.new`, và
 // `ScrollbarOrientation` có hai biến thể — Vertical và Horizontal.
 Scrollbar.vertical()
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Biểu đồ {#charts}

@@ -6,7 +6,7 @@ status: partial
 status_detail: "プラットフォームのシステムコールバインディング、OS 時刻／プロセス／メモリブリッジ、および V-LLSI 抽象化は Linux、macOS、および Windows 全体でインタプリタおよびネイティブの partial カバレッジを持ちます。embedded および no-runtime モジュールはビルドゲートで保護され、個別にテストされています。"
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4ed2fba89bcf821c"
+canonicalSha256: "ecfcd68b37100f0f"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -63,7 +63,7 @@ slug: "/ja/docs/stdlib/sys"
 
 以下の表は記録されたモジュール監査をまとめたものであり、最新のクロスプラットフォーム再検証ではありません。各行は、対応するモジュールページおよびリンクされた監査とあわせてお読みください。インタプリタスイートが成功しても、ネイティブや Windows のサポートが確立されたことにはなりません。特に次の点にご注意ください。
 
-* Windows のファイルレイヤは不完全です。たとえば `core.io.file` は Windows のファイル位置定数を選択しますが、依然として Windows 実装を欠くファイル操作に依存しています。Windows にはディレクトリイテレータとワイドパスバインディングがありますが、Windows 上での実行時動作は未検証のままです。詳細は[ファイル I/O](./io.md) を参照してください。
+* Windows システムコールバインディング（`core.sys.windows.*`）および `core.io.file` / `core.io.fs` のディレクトリ・ワイドパスラッパーは `@cfg(target_os = "windows")` のソースアドミッションを通過していますが、Windows ホスト上での実行時動作は CI で未検証のままです。詳細は[ファイル I/O](./io.md) を参照してください。
 * いくつかの `core.sys` サーフェスはインタプリタ経由でのみ到達可能です。標準ライブラリのサブモジュールをマウントするプログラムに対する先行コンパイル（AOT）パスについては、このページでは扱わない別の問題となります。
 
 :::

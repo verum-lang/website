@@ -4,7 +4,7 @@ title: Wzorzec Elm
 description: Model / update / view / subscriptions w języku Verum z pełną integracją asynchroniczności.
 locale: "pl"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "2ca7c0be08c31d84"
+canonicalSha256: "4cc1b862fcafc1c4"
 slug: "/pl/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Przewodnik koncepcyjny po architekturze Model / Command / Subscription modułu core.term.app; core-tests/term/app/command ma status stable, a core-tests/term/app/accessibility ma status complete, natomiast pełna pętla zdarzeń i monity pozostają niezweryfikowane w INVENTORY.md."
@@ -77,9 +77,7 @@ interesują — np. zwrócenie `None` dla `Event.Mouse(_)`, gdy aplikacja obsłu
 
 ### `subscriptions` {#subscriptions}
 
-Deklaratywnie opisuje źródła komunikatów, które środowisko uruchomieniowe powinno utrzymywać przy życiu:
-timery, strumienie, procedury obsługi sygnałów. Każda zwrócona wartość `Subscription` jest
-wynoszona do odłączonego zadania obserwującego globalny `CancellationToken`.
+Deklaratywnie opisuje źródła komunikatów, które środowisko uruchomieniowe powinno odpytywać w każdej klatce: timery (`interval`, `every`, `once`) oraz własne adaptery `AppStream<Msg>` (`sub_from_stream`). Pętla śledzi aktywne subskrypcje w swojej kooperatywnej kolejce `AppPlan` i zwalnia je automatycznie przy wyjściu.
 
 ### `on_quit` {#onquit}
 
@@ -105,7 +103,7 @@ public type Command<Msg> is
 |---|---|
 | `none()` | `none()` |
 | `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
-| `task(fut)` | `task(async { fetch(url).await })` |
+| `task(fut)` | `task(FetchUsersTask.new(url))` (`fut: F where F: AppFuture<Msg>`) |
 | `batch([a, b])` | uruchamia oba równolegle |
 | `sequence([a, b])` | `a` kończy się przed startem `b` |
 | `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | jednorazowe |
@@ -141,8 +139,10 @@ do `interval(Duration.from_millis(60), on_tick)`.
 Aby połączyć zegar z obserwatorem systemu plików, przekaż do subskrypcji posiadany strumień obserwatora.
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn clock_and_watcher<Msg>(
-    watcher: Heap<dyn Stream<Item = Msg>>,
+    watcher: Heap<dyn AppStream<Msg>>,
     on_clock: fn(Instant) -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -154,27 +154,23 @@ fn clock_and_watcher<Msg>(
 
 ## Model wykonania {#execution-model}
 
-Wewnętrznie `run(model)` wykonuje `block_on(run_async(model))`. Wersja asynchroniczna
-tworzy `CancellationTokenSource`, nieograniczony kanał MPSC komunikatów `Msg`,
-uruchamia początkowe polecenie w środowisku uruchomieniowym i wchodzi do pętli zdarzeń:
+Zarówno `run(model)`, jak i `run_async(model)` napędzają tę samą kooperatywną pętlę `run_loop(model)` (`core/term/app/app.vr`). Pętla inicjuje aktywną kolejkę `List<AppPlan<M.Msg>>` za pomocą `model.init()` oraz `model.subscriptions()`, a następnie powtarza cykl:
 
 ```mermaid
 flowchart LR
-    R["Renderowanie"] --> D["Opróżnianie<br/>try_recv ×N"]
-    D --> P["Odpytywanie zdarzeń<br/>budżet 16 ms"]
+    R["Renderowanie klatki"] --> S["Krok AppPlan<br/>≤64 kroków / plan"]
+    S --> U["model.update → kolejkowanie AppPlan"]
+    U --> P["Odpytywanie zdarzeń<br/>budżet 16 ms"]
     P --> R
-    P --> U["update po Event→Msg"]
-    U --> Disp["Rozsyłanie Cmd"]
-    Disp --> D
+    P --> E["handle_event → update"]
+    E --> S
 ```
 
-Opróżnianie kolejki na jedno tyknięcie jest ograniczone (domyślnie do 64 komunikatów), aby zalew komunikatów
-nie zagłodził renderowania. Budżet klatki wynosi domyślnie 16 ms (≈ 60 FPS).
+Każdy aktywny `AppPlan` jest odpytywany z `noop_context()` maksymalnie 64 razy na tyknięcie (co zapobiega zagłodzeniu renderowania przez zalew komunikatów), a wejście terminala jest odpytywane w 16-milisekundowym budżecie klatki (≈ 60 FPS).
 
-Przy wyjściu — `Command.Quit`, `Ctrl+C` lub rzucenie wyjątku w `view` — środowisko uruchomieniowe:
+Przy wyjściu — `Command.Quit`, `Ctrl+C`, końcu wejścia (EOF) lub błędzie I/O terminala — środowisko uruchomieniowe:
 
-1. anuluje `CancellationToken` (wszystkie subskrypcje i polecenia asynchroniczne budzą się
-   i wykrywają anulowanie przy najbliższym sprawdzeniu);
+1. opuszcza pętlę i zwalnia wszystkie pozostałe węzły `AppPlan`;
 2. wywołuje `model.on_quit()`;
 3. przywraca stan terminala (opuszczenie ekranu alternatywnego, wyłączenie trybu surowego, pokazanie kursora);
 4. zwraca wynik pętli `IoResult<()>` wywołującemu.

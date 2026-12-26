@@ -4,7 +4,7 @@ title: "스타일링 및 테마"
 description: "16색 터미널을 위한 색상, 수정자(modifier), 테마 및 지각적 다운샘플링을 다룹니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "9e9f2bf835d7c00d"
+canonicalSha256: "1c5d817e981540d1"
 slug: "/ko/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "core.term.style 가이드이며, core-tests/term/style/color는 회귀 테스트 전용 커버리지만 갖추고 있고 modifier, theme, profile 스위트는 미검증 상태입니다."
@@ -96,7 +96,10 @@ CIELAB 단계가 중요한 이유는 RGB 유클리드 거리가 매우 어둡거
 
 :::caution{title="프로파일을 강제로 설정할 수 없습니다"}
 
-`set_color_profile`은 존재하지 않습니다. `Terminal`은 생성 시 `color_profile: ColorProfile.TrueColor`로 고정되며(`core/term/render/frame.vr:81`), `t.color_profile() -> ColorProfile`이라는 게터(:154)만 노출합니다. 따라서 프로그램은 자신이 어떤 프로파일로 렌더링되고 있는지 조회할 수는 있지만, 프로파일을 직접 선택할 수는 없습니다.
+`Terminal.new()`는 `detect_capabilities(...)`(`core/term/render/frame.vr`)로부터
+`color_profile`을 자동 감지하며 게터인 `t.color_profile() -> ColorProfile`만
+노출합니다. `set_color_profile` 세터는 없으므로 프로그램은 감지된 프로파일을
+조회할 수는 있지만 `Terminal` 인스턴스에서 이를 재정의할 수는 없습니다.
 
 개발 또는 테스트 중에는 사용하는 지점에서 색상을 낮춰야 합니다. 즉, `t.color_profile()`을 읽어 이에 맞는 팔레트를 직접 선택하거나, 대상 색 깊이에 맞게 구성한 `Style`을 통해 렌더링하십시오. 현재 터미널을 강제로 Base16 모드로 전환하는 기능은 제공되지 않습니다.
 
@@ -144,21 +147,22 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
-    Block.new()
+    let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(Style.new().fg(t.border).bg(t.surface))
-        .render(f.size(), f.buffer);
+        .style(t.surface)
+        .border_style(t.border);
+    f.render_widget(&block, f.size());
 }
 ```
 
-사용자 지정 테마를 만들려면 다음과 같이 작성합니다:
+사용자 지정 테마를 만들려면 다음과 같이 작성합니다(모든 역할 필드는 단순 `Color`가 아니라 `Style`입니다):
 
 ```verum
 let corporate = Theme {
-    surface: Color.TrueColor(Rgb.new(18, 18, 24)),
-    primary: Color.TrueColor(Rgb.new(230, 230, 240)),
-    accent:  hex("00b4d8"),
+    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
     ..Theme.dark()
 };
 ```
@@ -186,8 +190,14 @@ let line = Line.from([
 
 ## 하이퍼링크 {#hyperlinks}
 
+하이퍼링크는 `TextSpan.hyperlink(uri)`(`core.term.style.hyperlink`)를 통해 `TextSpan` 값에 연결하며 `HyperlinkSpan`을 반환합니다:
+
 ```verum
-style.hyperlink("https://verum-lang.org")
+mount core.term.style.hyperlink;
+mount core.term.widget.paragraph.TextSpan;
+
+let link = TextSpan.styled("Verum", Style.new().fg(Color.Blue).underlined())
+    .hyperlink("https://verum-lang.org");
 ```
 
 내부적으로 OSC 8을 사용합니다. OSC 8을 지원하지 않는 터미널은 이를 무시하고 텍스트를 그대로 렌더링합니다.

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc yorumlayıcı altında kararlıdır; core.proof.reflection uyumluluk envanterinde doğrulanmamıştır; contracts_old, tactics ve kernel_bridge denetlenmemiştir. Çalışma zamanı kanıt kapsayıcıları yapıtları tutar ve kendi başlarına mantıksal kabul sağlamaz."
 locale: "tr"
 canonicalId: "stdlib/proof"
-canonicalSha256: "b562f9fb74302b51"
+canonicalSha256: "9fb25fb941f208ec"
 slug: "/tr/docs/stdlib/proof"
 ---
 
@@ -485,7 +485,7 @@ theorem sum_positive(a: Int, b: Int)
 
 `core.proof.kernel_bridge`, `crates/verum_kernel/` içindeki algoritmik
 çekirdek dağıtıcılarıyla eşleştirilmiş `@framework` aksiyom bildirimlerini
-sunar (`verum audit --kernel-bridge` ve `verum audit --kernel-intrinsics` ile
+sunar (`verum audit --kernel-intrinsics` ve `verum audit --kernel-discharged-axioms` ile
 incelenir).
 
 :::warning{title="Güven sınırı"}

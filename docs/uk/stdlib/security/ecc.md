@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Реалізації Ed25519, NIST P-256, X25519, ECVRF та BLS12-381 чистою мовою Verum. Набори тестів відповідності в core-tests/security/ecc/* залишаються неверифікованими в інвентарі; X25519 відтворює тестові вектори RFC 7748 під інтерпретатором, а BLS12-381 виконується нативно на Рівні 1 AOT."
 locale: "uk"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "1dfd361837922c22"
+canonicalSha256: "f940b641dd7f3f9f"
 slug: "/uk/docs/stdlib/security/ecc"
 ---
 
@@ -544,8 +544,8 @@ shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
   X25519 для постквантово-гібридного `X25519MLKEM768`.
 - [`core.security.kdf.hkdf`](/uk/docs/stdlib/security/kdf) — завжди
   виконуйте постобробку спільного секрету через HKDF.
-- [`core.subtle`](/uk/docs/stdlib/subtle) — `zeroise` для очищення
-  пам’яті скалярів; `constant_time_eq`, якщо порівнюєте відкриті ключі.
+- [`core.subtle`](/uk/docs/stdlib/subtle) — `core.subtle.zeroize.secure_zero` для очищення
+  пам’яті скалярів; `core.subtle.constant_time.constant_time_eq`, якщо порівнюєте відкриті ключі.
 - [`core.net.tls`](/uk/docs/stdlib/net/tls/) — використовує X25519 у
   `key_share` рукостискання TLS 1.3.
 

@@ -4,7 +4,7 @@ title: Elm 패턴
 description: "완전한 비동기 통합을 갖춘 Verum의 Model / update / view / 구독 구조입니다."
 locale: "ko"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "2ca7c0be08c31d84"
+canonicalSha256: "4cc1b862fcafc1c4"
 slug: "/ko/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "core.term.app의 Model / Command / Subscription 아키텍처 개념 가이드입니다. core-tests/term/app/command는 stable 상태이고 core-tests/term/app/accessibility는 complete 상태이지만, 전체 이벤트 루프와 프롬프트는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
@@ -75,9 +75,10 @@ public type Model is protocol {
 
 ### `subscriptions` {#subscriptions}
 
-타이머, 스트림, 시그널 핸들러 등 런타임이 계속 유지해야 할 메시지 소스를
-선언적으로 기술합니다. 반환된 각 `Subscription`은 전역 `CancellationToken`을
-관찰하는 분리된 태스크로 끌어올려집니다.
+런타임이 매 프레임 폴링해야 하는 메시지 소스인 타이머(`interval`, `every`,
+`once`) 및 사용자 정의 `AppStream<Msg>` 어댑터(`sub_from_stream`)를 선언적으로
+기술합니다. 루프는 활성 구독을 협력적 `AppPlan` 큐 내부에서 추적하며 종료 시
+자동으로 드롭합니다.
 
 ### `on_quit` {#onquit}
 
@@ -103,7 +104,7 @@ public type Command<Msg> is
 |---|---|
 | `none()` | `none()` |
 | `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
-| `task(fut)` | `task(async { fetch(url).await })` |
+| `task(fut)` | `task(FetchUsersTask.new(url))` (`fut: F where F: AppFuture<Msg>`) |
 | `batch([a, b])` | 두 명령을 병렬로 실행 |
 | `sequence([a, b])` | `a`가 완료된 후 `b` 시작 |
 | `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | 일회성 타이머 |
@@ -139,8 +140,10 @@ public type Subscription<Msg> is
 시계와 파일시스템 감시자를 결합하려면 감시자의 소유된 스트림을 구독에 전달하십시오.
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn clock_and_watcher<Msg>(
-    watcher: Heap<dyn Stream<Item = Msg>>,
+    watcher: Heap<dyn AppStream<Msg>>,
     on_clock: fn(Instant) -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -152,26 +155,26 @@ fn clock_and_watcher<Msg>(
 
 ## 실행 모델 {#execution-model}
 
-내부적으로 `run(model)`은 `block_on(run_async(model))`을 실행합니다.
-비동기 버전은 `CancellationTokenSource`와 `Msg`의 무제한 MPSC 채널을 생성하고,
-초기 명령을 런타임에 스폰한 뒤 이벤트 루프에 진입합니다:
+`run(model)`과 `run_async(model)` 모두 동일한 협력적 `run_loop(model)`(`core/term/app/app.vr`)을
+구동합니다. 루프는 `model.init()`과 `model.subscriptions()`로 활성 `List<AppPlan<M.Msg>>`
+큐를 초기화한 뒤 다음을 반복합니다:
 
 ```mermaid
 flowchart LR
-    R["렌더링"] --> D["드레인<br/>try_recv ×N"]
-    D --> P["이벤트 폴링<br/>16ms 예산"]
+    R["프레임 렌더링"] --> S["AppPlan 스텝 실행<br/>플랜당 ≤64 스텝"]
+    S --> U["model.update → AppPlan 큐 적재"]
+    U --> P["이벤트 폴링<br/>16ms 예산"]
     P --> R
-    P --> U["Event→Msg 시 update"]
-    U --> Disp["Cmd 디스패치"]
-    Disp --> D
+    P --> E["handle_event → update"]
+    E --> S
 ```
 
-드레인은 메시지 폭주로 인해 렌더링이 기아 상태에 빠지는 것을 막기 위해 틱당
-일정 개수(기본 64개 메시지)로 제한됩니다. 프레임 예산의 기본값은 16 ms(≈ 60 FPS)입니다.
+각 활성 `AppPlan`은 틱당 최대 64스텝까지 `noop_context()`로 폴링되어 메시지 폭주로 인한
+렌더링 기아를 방지하며, 터미널 입력은 16 ms 프레임 예산(≈ 60 FPS)으로 폴링됩니다.
 
-`Command.Quit`, `Ctrl+C`, 또는 `view`에서 발생한 예외로 종료될 때 런타임은 다음을 수행합니다:
+`Command.Quit`, `Ctrl+C`, 입력 EOF, 또는 터미널 I/O 오류로 종료될 때 런타임은 다음을 수행합니다:
 
-1. `CancellationToken`을 취소합니다(모든 구독과 비동기 명령이 깨어나 다음 검사에서 취소를 확인합니다).
+1. 루프를 빠져나가고 남은 모든 `AppPlan` 노드를 드롭합니다.
 2. `model.on_quit()`를 호출합니다.
 3. 터미널 상태를 복원합니다(대체 화면 종료, 원시 모드 해제, 커서 표시).
 4. 루프의 `IoResult<()>`를 호출자에게 반환합니다.

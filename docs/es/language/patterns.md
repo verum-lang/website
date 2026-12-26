@@ -4,7 +4,7 @@ title: Patrones
 description: "Documentación de Verum: Patrones."
 locale: "es"
 canonicalId: "language/patterns"
-canonicalSha256: "3179396253e29700"
+canonicalSha256: "78903bbcd81869e8"
 slug: "/es/docs/language/patterns"
 ---
 
@@ -438,7 +438,7 @@ cualquiera de los dos comprobadores.
 | `use_refinement`  | `true`            | Enruta tipos refinados (`Int{x: x > 0}`, etc.) a través del análisis consciente de refinamientos que elimina casos imposibles. |
 | `use_smt_guards`  | `false`           | Interruptor principal sobre la ruta de verificación de guardas respaldada por SMT. La ruta también requiere que `guard_verifier` sea `Some` (los invocadores inyectan desde `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
 | `solver_timeout_ms` | `100`             | Reenviado a `SmtGuardConfig.timeout_ms` cuando se ejecuta la verificación formal de guardas. |
-| `guard_verifier`  | `None`            | `&dyn GuardVerifier` inyectado opcional. El rasgo reside en `verum_types`; las implementaciones de adaptador concretas residen en `verum_smt`. |
+| `guard_verifier`  | `None`            | `&dyn GuardVerifier` inyectado opcional (rasgo de Rust interno del compilador en `verum_types`; las implementaciones de adaptador concretas residen en `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
 

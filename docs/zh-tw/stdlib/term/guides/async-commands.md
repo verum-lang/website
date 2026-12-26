@@ -4,7 +4,7 @@ title: "非同步命令與訂閱"
 description: "以 Verum 方式處理副作用 — 具象化、可取消、非同步。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "02bfb8d41f5a4fd1"
+canonicalSha256: "23992e840bdb5442"
 slug: "/zh-tw/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "core.term.app 中 Command 與 Subscription 的使用指南；core-tests/term/app/command 為 stable，而訂閱與完整事件迴圈執行於 INVENTORY.md 中仍為 unverified。"
@@ -19,20 +19,34 @@ status_detail: "core.term.app 中 Command 與 Subscription 的使用指南；cor
 | 你的需求… | 使用這個 |
 |---|---|
 | 執行同步 thunk 並將其回傳值轉為 `Msg` | `perform(thunk)` |
-| 啟動非同步 future，並將其結果作為 `Msg` 送達 | `task(future)` |
+| 啟動 `AppFuture<Msg>` 任務，並將其結果作為 `Msg` 送達 | `task(app_future)` |
 | 平行執行多個命令 | `batch([c1, c2, c3])` |
 | 循序執行多個命令 | `sequence([c1, c2, c3])` |
 | 一次性計時器 → 在 `d` 之後送出 Msg | `tick(d, \|\| Msg.Timeout)` |
 | 週期性 tick | `interval(d, \|\| Msg.Tick)` |
 | 附帶時間戳記的 tick | `every(d, \|t\| Msg.Clock(t))` |
-| 從擁有所有權的 `Heap<dyn Stream<Item = Msg>>` 接收資料 | `sub_from_stream(stream)` |
+| 從擁有所有權的 `Heap<dyn AppStream<Msg>>` 接收資料 | `sub_from_stream(stream)` |
 | 離開 | `quit()` |
 
-所有非同步工作都會觀察應用程式的全域 `CancellationToken`——當使用者離開時，每個可用的 future 都會收到通知並乾淨地退出。
+應用程式迴圈（`core.term.app.run_loop`）會在單一 `AppPlan` 佇列中協作式地執行命令與訂閱，每個影格以 `noop_context()` 輪詢一次（每次 tick 每個計畫最多執行 64 步）。當模型發出 `Command.Quit` 或使用者按下 `Ctrl+C` 時，迴圈便會結束、卸除剩餘的作用中計畫、呼叫 `model.on_quit()` 並還原終端機。
 
 ## 範例：擷取資料 {#example-fetch-data}
 
+`task(fut)` 接受任何實作 `AppFuture<Msg>`（`fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>`）的型別，而非單純的 `async { ... }` 區塊（`Future` 至 `AppFuture` 之間沒有覆蓋實作）：
+
 ```verum
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.term.app.command.{AppFuture, Command, none, task};
+
+type FetchUsersTask is { done: Bool };
+
+implement AppFuture<Msg> for FetchUsersTask {
+    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+        Poll.Ready(Msg.Loaded(fetch_users_sync()))
+    }
+}
+
 type State is {
     loading: Bool,
     users: List<User>,
@@ -47,7 +61,7 @@ implement Model for State {
     type Msg = Msg;
 
     fn init(&self) -> Command<Msg> {
-        task(async { Msg.Loaded(fetch_users().await) })
+        task(FetchUsersTask { done: false })
     }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
@@ -55,7 +69,7 @@ implement Model for State {
             Load => {
                 self.loading = true;
                 self.error = None;
-                task(async { Msg.Loaded(fetch_users().await) })
+                task(FetchUsersTask { done: false })
             }
             Loaded(Ok(users)) => {
                 self.loading = false;
@@ -98,8 +112,10 @@ implement Model for ClockApp {
 ## 範例：結合計時器與串流 {#example-combining-timer-stream}
 
 ```verum
+mount core.term.app.subscription.AppStream;
+
 fn timer_and_stream<Msg>(
-    log_stream: Heap<dyn Stream<Item = Msg>>,
+    log_stream: Heap<dyn AppStream<Msg>>,
     on_tick: fn() -> Msg,
 ) -> Subscription<Msg> {
     sub_batch([
@@ -109,31 +125,26 @@ fn timer_and_stream<Msg>(
 }
 ```
 
-兩者並行運作；迴圈會以輪詢（round-robin）方式汲取訊息。
+兩者會在每個影格於作用中的 `AppPlan` 佇列內協作式地步進執行。
 
-## 取消機制 {#cancellation}
+## 取消與關閉機制 {#cancellation}
 
-從 `Command.Async`、`Command.Tick` 以及每種 `Subscription` 變體產生的所有任務，都會觀察應用程式的 `CancellationToken`。結束時：
+由於 `run_loop` 直接在 UI 迴圈上擁有每個作用中的 `AppPlan`（不產生分離的背景任務或 MPSC 通道），關閉行為具備確定性：
 
-1. 迴圈跳出（回傳 `Ok(())` 或發生的任何錯誤）。
-2. `cancel_src.cancel()` 翻轉權杖狀態。
-3. 每個執行中的任務檢查 `token.is_cancelled()` 並提早返回。
-4. 它們所持有的 `Sender<Msg>` 複製體被釋放，進而關閉通道。
-5. 執行 `model.on_quit()`；還原終端機。
+1. `Command.Quit`、`Ctrl+C`、輸入 EOF 或終端機 I/O 錯誤會跳出迴圈。
+2. 待處理的 `AppPlan`（包含作用中的 `AppFuture`、`Tick` 與 `Subscription` 節點）將停止輪詢，並在 `run_loop` 返回時被卸除。
+3. 執行 `model.on_quit()`。
+4. `terminal.restore()` 會離開原始模式並還原螢幕。
 
-你很少需要手動撰寫明確的取消處理邏輯；一切都已接線完成。如果你正在做某些特殊操作（例如在 UI 結束後仍維持 TCP 連線開啟），請在 Command 系統之外使用 `core.async.spawn` 自行產生任務。
+如果您需要非阻塞的背景 I/O（例如不得使 UI tick 停滯的網路請求），請使用 `core.async.spawn` 自行執行任務，透過有界通道進行通訊，並在 `AppFuture` 或 `AppStream` 配接器內部輪詢 `try_recv()`。
 
 ## 背壓控制 {#backpressure}
 
-訊息通道是無界的。若串流的產生速度快於迴圈執行 `update` 的速度，通道緩衝區將會持續增長直到產生記憶體壓力。有兩種解決辦法：
+每個作用中的 `AppPlan` **每個影格最多步進 64 次**，因此高速產生的 `AppStream` 不會使繪製作業或鍵盤輸入飢餓。不過，仍請確保您的 `AppStream` 實作具有界限：
 
-1. **在來源處進行節流／去抖動（Throttle / debounce）。**
-   ```verum
-   let throttled = raw.throttle(1, Duration.from_millis(50));
-   ```
-
-   關於訂閱所接受的串流型別，請參閱[背壓控制](../concepts/event-loop.md#backpressure)。
-2. **在 `update` 中捨棄重複訊息。** 如果最新的 Msg 可以取代較舊的訊息，直接忽略過時的狀態轉換即可。
+1. **在 `AppStream` 配接器內部進行節流或合併**（或從有界通道讀取），以便在耗盡目前影格預算後讓 `poll_msg_next` 回傳 `Poll.Pending`。
+   關於協作式輪詢迴圈的詳細資訊，請參閱[背壓控制](../concepts/event-loop.md#backpressure)。
+2. **在 `update` 中捨棄重複訊息。** 如果最新的 `Msg` 可以取代較舊的訊息，直接覆寫待處理狀態即可。
 
 ## 測試非同步命令 {#testing-async-commands}
 

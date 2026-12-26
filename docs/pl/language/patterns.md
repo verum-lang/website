@@ -4,7 +4,7 @@ title: "Wzorce"
 description: "Dokumentacja Verum: Wzorce."
 locale: "pl"
 canonicalId: "language/patterns"
-canonicalSha256: "3179396253e29700"
+canonicalSha256: "78903bbcd81869e8"
 slug: "/pl/docs/language/patterns"
 ---
 
@@ -431,7 +431,7 @@ takie samo obserwowalne zachowanie w obu mechanizmach sprawdzających.
 | `use_refinement`  | `true`           | Kieruje typy uściślające (`Int{x: x > 0}` itd.) przez analizę świadomą uściśleń, która eliminuje przypadki niemożliwe. |
 | `use_smt_guards`  | `false`          | Główny przełącznik ścieżki weryfikacji strażników wspieranej przez SMT. Ścieżka wymaga również ustawienia `guard_verifier` na `Some` (wywołujący wstrzykują z `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
 | `solver_timeout_ms` | `100`          | Przekazywane do `SmtGuardConfig.timeout_ms`, gdy uruchamiana jest formalna weryfikacja strażników. |
-| `guard_verifier`  | `None`           | Opcjonalny wstrzykiwany `&dyn GuardVerifier`. Cecha (trait) znajduje się w `verum_types`; konkretne implementacje adapterów znajdują się w `verum_smt`. |
+| `guard_verifier`  | `None`           | Opcjonalny wstrzykiwany `&dyn GuardVerifier` (wewnętrzna cecha (trait) kompilatora w języku Rust w `verum_types`; konkretne implementacje adapterów znajdują się w `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
 

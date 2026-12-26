@@ -4,7 +4,7 @@ title: "위젯 카탈로그"
 description: "모든 내장 위젯의 한눈에 보기와 최소 사용 예제입니다."
 locale: "ko"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "da158b1d9b532c36"
+canonicalSha256: "94b297c2bf2ebb38"
 slug: "/ko/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget의 19개 내장 위젯 카탈로그이며, core-tests/term/widget/ 하위의 위젯 테스트 스위트는 현재 INVENTORY.md에서 미검증 상태입니다."
@@ -61,6 +61,8 @@ Paragraph.new()
 
 ## 목록 및 표 {#lists-tables}
 
+상태 유지 위젯은 `&mut state`와 함께 `&mut Buffer`(`buf`)에 렌더링합니다(`Frame.buffer`는 비공개이므로, `Model.view` 내부에서는 무상태 위젯용 `frame.render_widget(&widget, area)` 또는 `Widget` 어댑터를 사용하십시오).
+
 ### `SelectableList` {#selectablelist}
 스크롤 가능한 단일 선택 목록입니다. `new`와 `highlight_symbol`은 소유된 값
 (`List<Line>`과 `Text`)을 받습니다.
@@ -70,7 +72,7 @@ SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Table` {#table}
@@ -83,7 +85,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
                  LayoutConstraint.Percentage(60)])
     .header(TableRow.new(["Name", "Value"]))
     .highlight_spacing(HighlightSpacing.WhenSelected)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Tree<T>` {#tree}
@@ -93,7 +95,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## 입력 {#input}
@@ -106,7 +108,7 @@ Tree.new(items)
 TextInput.new()
     .block(Block.new().title("Search"))
     .placeholder("type here…")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `TextArea` {#textarea}
@@ -116,7 +118,7 @@ TextInput.new()
 TextArea.new()
     .line_numbers(true)
     .wrap(WrapMode.NoWrap)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Dropdown<T>` {#dropdown}
@@ -126,7 +128,7 @@ TextArea.new()
 Dropdown.new(items, |x| x.name.clone())
     .searchable(true)
     .max_visible(8)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Menu` {#menu}
@@ -167,7 +169,7 @@ TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
 `Spinner.new`를 통한 `SpinnerFrames.dots_pulse()` 지원).
 
 ```verum
-Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+Spinner.dots().label_text("Loading…").render(area, &mut buf, &mut state);
 ```
 
 ### `Notification` {#notification}
@@ -184,7 +186,7 @@ Notification.success("Saved!").title("IO").width(40).render(area, buf);
 // 방향에 따라 생성자를 선택합니다. `Scrollbar.new`는 없으며,
 // `ScrollbarOrientation`에는 Vertical과 Horizontal 두 배리언트가 있습니다.
 Scrollbar.vertical()
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## 차트 {#charts}

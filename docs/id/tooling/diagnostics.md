@@ -4,7 +4,7 @@ title: Diagnostik crash
 description: Bagaimana toolchain Verum menangkap panic dan sinyal fatal, serta cara memeriksa laporan crash terstruktur yang dihasilkannya.
 locale: "id"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/id/docs/tooling/diagnostics"
 ---
 
@@ -142,7 +142,7 @@ Fase umum:
 
 Kode pihak ketiga yang menanamkan `verum_compiler` / `verum_vbc` dapat
 mendorong breadcrumb-nya sendiri dengan memperoleh penjaga bercakupan dari
-`verum_error.breadcrumb.enter("mytool.stage", file_path)`. Penjaga
+`verum_error::breadcrumb::enter("mytool.stage", file_path)` (API crate Rust kompilator). Penjaga
 tersebut otomatis dikeluarkan saat keluar cakupan, sehingga breadcrumb
 tidak dapat melampaui masa hidup pekerjaan di sekitarnya.
 

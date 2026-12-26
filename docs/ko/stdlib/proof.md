@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc는 인터프리터에서 안정적입니다. core.proof.reflection은 적합성 인벤토리에서 아직 미검증 상태이며, contracts_old, tactics, kernel_bridge는 감사 전(unaudited) 상태입니다. 런타임 증명 컨테이너는 아티팩트를 보관할 뿐 그 자체로 논리적 수용을 확립하지는 않습니다."
 locale: "ko"
 canonicalId: "stdlib/proof"
-canonicalSha256: "b562f9fb74302b51"
+canonicalSha256: "9fb25fb941f208ec"
 slug: "/ko/docs/stdlib/proof"
 ---
 
@@ -470,8 +470,8 @@ theorem sum_positive(a: Int, b: Int)
 ## 커널 브리지 — `kernel_bridge.vr` {#kernel-bridge-kernelbridge-vr}
 
 `core.proof.kernel_bridge`는 `crates/verum_kernel/`의 알고리즘적 커널
-디스패처와 짝을 이루는 `@framework` 공리 선언을 노출합니다(`verum audit --kernel-bridge`
-및 `verum audit --kernel-intrinsics`로 검사 가능).
+디스패처와 짝을 이루는 `@framework` 공리 선언을 노출합니다(`verum audit --kernel-intrinsics`
+및 `verum audit --kernel-discharged-axioms`로 검사 가능).
 
 :::warning{title="신뢰 경계"}
 `core.proof.kernel_bridge`의 모든 선언은 독립형 Verum 증명 본문이 아닌

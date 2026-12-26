@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluğu core.meta genelindeki saf veri yüzeylerini kapsar (attribute, quote, span, token ve contexts üzerinde partial; mod, reflection, tactic, oracle, diakrisis_attrs ve framework_hygiene üzerinde regression-only). Derleyici tarafından sağlanan bağlam dağıtıcıları bağımsız çalışma zamanı kütüphaneleri yerine derleyicinin derleme zamanı meta değerlendiricisi içinde yürütülür."
 locale: "tr"
 canonicalId: "stdlib/meta"
-canonicalSha256: "7db1f2c2d94b7d92"
+canonicalSha256: "87af4e31cd9b388e"
 slug: "/tr/docs/stdlib/meta"
 ---
 
@@ -107,9 +107,10 @@ mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
 
 ```verum
 mount core.meta.{TokenStream, TypeKind};
+mount core.meta.token.Token;
 mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
 
-@derive_macro
+@derive_macro("Debug")
 meta fn derive_debug<T>() -> TokenStream using MetaDerive {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
@@ -120,18 +121,20 @@ meta fn derive_debug<T>() -> TokenStream using MetaDerive {
         return TokenStream.empty();
     }
 
-    let name = TypeInfo.simple_name_of<T>();
+    let type_name_text = TypeInfo.simple_name_of<T>();
+    let type_ident = Token.ident(type_name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     quote {
-        implement Debug for $name {
+        implement Debug for $type_ident {
             fn fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError> {
-                f.write_str(${name})?;
+                f.write_str(${type_name_text})?;
                 f.write_str(" { ")?;
                 $[for field in fields {
+                    let fname = Token.ident(field.name.clone());
                     f.write_str(${field.name})?;
                     f.write_str(": ")?;
-                    f.write_str(f"{self.${field.name}:?}")?;
+                    f.write_str(f"{self.$fname:?}")?;
                     f.write_str(", ")?;
                 }]
                 f.write_str("}")
@@ -325,16 +328,14 @@ meta fn make_pair_tokens(lhs: Int, rhs: Int) -> TokenStream {
 
 ### `quote { ... }` ara değerleme sözdizimi {#quote-interpolation-syntax}
 
-`quote { ... }` dil biçimi, `QuotePart.{Literal, Interpolate, Repeat}`
-kullanarak `__quote_impl(parts: List<QuotePart>, span: MetaSpan) -> TokenStream`
-çağrısına derlenir.
+Ayrıştırıcı `quote { ... }` ifadesini doğrudan `ExprKind::Quote` içine ayrıştırır ve meta değerlendirici derleme zamanı değerlendirmesi sırasında eklemeleri bir `TokenStream` içine genişletir. Bir `Text` değerini eklemenin bir dize değişmezi belirteci ürettiğine dikkat edin; tür veya alan adı konumlarına ekleme yaparken tanımlayıcı adlarını `Token.ident(...)` ile sarmalayın.
 
 | Sözdizimi | Anlam | Örnek |
 |---|---|---|
 | `$ident` | Kapsamdaki bir değişkeni ara değerle | `let $name = 0;` |
 | `${expr}` | Bir meta ifadeyi değerlendir ve belirteçlerini ekle | `fn ${fn_name}() -> Int { ${value} }` |
-| `$[for x in iter { ... }]` | Bir yineleyici üzerinden alıntılanan belirteçleri tekrarla | `$[for f in fields { self.${f.name}, }]` |
-| `$$` | Düz bir `$` belirteci üret | `let label = "$$100";` |
+| `$[for x in iter { ... }]` | Bir yineleyici üzerinden alıntılanan belirteçleri tekrarla | `$[for f in fields { let n = Token.ident(f.name); self.$n, }]` |
+| `$$` / `$$$` | Kapsayan alıntı düzeylerini (`N-2`, `N-3`) hedefleyen çok aşamalı ekleme | `quote { quote { $$outer_expr } }` |
 
 ### `ToTokens` protokolü {#totokens-protocol}
 

@@ -4,7 +4,7 @@ title: "Katalog widget"
 description: "Sekilas tentang setiap widget bawaan, disertai contoh minimal untuk masing-masing."
 locale: "id"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "da158b1d9b532c36"
+canonicalSha256: "94b297c2bf2ebb38"
 slug: "/id/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Katalog 19 widget bawaan di core.term.widget; suite pengujian widget di bawah core-tests/term/widget/ saat ini belum terverifikasi di INVENTORY.md."
@@ -61,6 +61,8 @@ Paragraph.new()
 
 ## Daftar & tabel {#lists-tables}
 
+Widget berstatus merender ke `&mut Buffer` (`buf`) bersama `&mut state` (`Frame.buffer` bersifat privat; di dalam `Model.view`, gunakan `frame.render_widget(&widget, area)` untuk widget tanpa status atau adaptor `Widget`).
+
 ### `SelectableList` {#selectablelist}
 Daftar pilihan tunggal yang dapat digulir. `new` dan `highlight_symbol` menerima nilai milik sendiri
 (`List<Line>` dan `Text`).
@@ -70,7 +72,7 @@ SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Table` {#table}
@@ -83,7 +85,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
                  LayoutConstraint.Percentage(60)])
     .header(TableRow.new(["Name", "Value"]))
     .highlight_spacing(HighlightSpacing.WhenSelected)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Tree<T>` {#tree}
@@ -93,7 +95,7 @@ Item bersarang dengan perluas/ciutkan, penghubung, dan pemilihan berbasis jalur.
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Masukan {#input}
@@ -106,7 +108,7 @@ pengikatan tombol Emacs.
 TextInput.new()
     .block(Block.new().title("Search"))
     .placeholder("type here…")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `TextArea` {#textarea}
@@ -116,7 +118,7 @@ Editor multibaris dengan penyimpanan larik baris, nomor baris, dan ekspansi tab.
 TextArea.new()
     .line_numbers(true)
     .wrap(WrapMode.NoWrap)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Dropdown<T>` {#dropdown}
@@ -126,7 +128,7 @@ Widget pilihan dengan pencarian inkremental opsional.
 Dropdown.new(items, |x| x.name.clone())
     .searchable(true)
     .max_visible(8)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Menu` {#menu}
@@ -167,7 +169,7 @@ Animasi berbasis bingkai (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`, s
 `SpinnerFrames.dots_pulse()` melalui `Spinner.new`).
 
 ```verum
-Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+Spinner.dots().label_text("Loading…").render(area, &mut buf, &mut state);
 ```
 
 ### `Notification` {#notification}
@@ -184,7 +186,7 @@ Indikator gulir tipis (vertikal atau horizontal).
 // Orientasi menentukan konstruktor; tidak ada `Scrollbar.new`, dan
 // `ScrollbarOrientation` memiliki dua varian — Vertical dan Horizontal.
 Scrollbar.vertical()
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Bagan {#charts}

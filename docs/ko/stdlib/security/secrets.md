@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5(통합 클라이언트); 공유 AwsCredentials는 core.security.aws_credentials(Ring 5)에 위치합니다. core-tests/security/secrets/core_protocol은 인벤토리에서 미검증 상태이며, Vault/AWS/GCP 클라이언트는 실제 또는 로컬 엔드포인트로의 비동기 네트워크 접근이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "d502a8f5a696bcd1"
+canonicalSha256: "0e7289376060e3f5"
 slug: "/ko/docs/stdlib/security/secrets"
 ---
 
@@ -53,13 +53,13 @@ slug: "/ko/docs/stdlib/security/secrets"
 
 ```verum
 public type SecretError is
-    | NotFound { name: Text }
+    | NotFound { public(in super) name: Text }
     | PermissionDenied(Text)                   // 403 / IAM 거부
     | Unavailable(Text)                         // 5xx / 네트워크
     | AuthenticationFailed(Text)                // 로컬 인증 누락/만료
     | Malformed(Text)                           // 잘못된 페이로드 구조
-    | RateLimited { retry_after: Duration }     // 백엔드가 백오프를 요청함
-    | VersionNotFound { name: Text, version: SecretVersion }
+    | RateLimited { public(in super) retry_after: Duration }     // 백엔드가 백오프를 요청함
+    | VersionNotFound { public(in super) name: Text, public(in super) version: SecretVersion }
     | CryptoError(Text)                         // KMS 언래핑 / 복호화 실패
     | Backend(Text);                            // 백엔드별 포괄 오류
 ```
@@ -244,15 +244,18 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
+// 필드는 비공개이며 `Debug`는 `"AwsCredentials([redacted])"`로 렌더링합니다.
+// `AwsCredentials`는 현재 `Drop` 영점화를 구현하지 않습니다.
 public type AwsCredentials is {
     access_key_id: Text,
-    secret_access_key: Text,   // 민감 정보 — 드롭 시 영점화
+    secret_access_key: Text,
     session_token: Maybe<Text>,
 };
 
 implement AwsCredentials {
     public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
     public fn with_session_token(mut self, t: Text) -> AwsCredentials;
+    public fn access_key_id(&self) -> &Text;
 }
 
 public type AwsCredentialProvider is
@@ -440,22 +443,27 @@ implement CachedSecret {
 }
 ```
 
-### 드롭 시 영점화 {#zeroise-on-drop}
+### 드롭 시 파생 버퍼 영점화 {#zeroise-on-drop}
 
-`Secret.data`와 파생 값에 담긴 비밀 정보는 더 이상 필요하지 않을 때 메모리에서 지워져야 합니다:
+`Secret`은 페이로드 필드를 비공개로 유지하며(`secret.data()`, `secret.as_text()`, `secret.reference()`를 통해 읽기 전용으로 노출), 코드에서 비밀 데이터를 가변 바이트 버퍼나 키 구조체로 복사할 때마다 사용이 끝난 뒤 `core.subtle.zeroize.secure_zero(&mut [Byte])`로 슬라이스를 지워야 합니다:
 
 ```verum
-implement Drop for Secret {
+mount core.subtle.zeroize.secure_zero;
+
+type DerivedKey is { bytes: [Byte; 32] };
+
+implement Drop for DerivedKey {
     fn drop(&mut self) {
-        // core.subtle.zeroize를 사용하여 비밀 바이트 지우기
-        core.subtle.zeroize.secure_zero(&mut self.data);
+        secure_zero(&mut self.bytes[..]);
     }
 }
 ```
 
 ### 비밀 정보를 절대 로깅하지 말 것 {#never-log-secrets}
 
-`Secret` 타입은 `Debug`를 구현하지 않습니다. 로그 친화적인 식별자가 필요하다면 안전한 메타데이터인 **참조**(`secret.reference.name`)를 로깅하십시오.
+`Secret` 타입은 `Debug`를 구현하지 않습니다. 로그 친화적인 식별자가 필요하다면
+`secret.data()`나 `secret.as_text()` 대신 **참조** 메타데이터(`secret.reference()`)를
+로깅하십시오.
 
 ### 비밀 정보 순환, 접근 권한 순환 {#rotate-secrets-rotate-access}
 

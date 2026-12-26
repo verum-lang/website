@@ -4,7 +4,7 @@ title: Диагностика сбоев
 description: Как инструментарий Verum перехватывает паники и фатальные сигналы, а также как инспектировать создаваемые структурированные отчёты о сбоях.
 locale: "ru"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "de78e3e3b8a52177"
+canonicalSha256: "cbe85b1a303517e6"
 slug: "/ru/docs/tooling/diagnostics"
 ---
 
@@ -142,7 +142,7 @@ Environment (filtered):
 
 Сторонний код, встраивающий `verum_compiler` / `verum_vbc`, может
 добавлять собственные хлебные крошки, получая scoped-охранник через
-`verum_error.breadcrumb.enter("mytool.stage", file_path)`. Охранник
+`verum_error::breadcrumb::enter("mytool.stage", file_path)` (API Rust-крейта компилятора). Охранник
 автоматически извлекается при выходе из области видимости, поэтому хлебная крошка
 не может пережить окружающую её работу.
 

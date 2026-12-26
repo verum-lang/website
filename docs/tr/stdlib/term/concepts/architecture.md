@@ -4,7 +4,7 @@ title: Mimari
 description: "Verum TUI çatısının yedi katmanlı mimarisi ve bu şekilde düzenlenmesinin nedenleri."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/tr/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "core.term için mimari kavram kılavuzu; modül başına uyumluluk core.term başvuru sayfalarında takip edilmektedir."
@@ -164,7 +164,7 @@ Modül: `core.term.widget`
 Her bileşen ya `Widget` (durumsuz — `render(&self, area: Rect, buf: &mut Buffer)`)
 ya da `StatefulWidget` (ilişkili bir `type State` ve
 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)` ile)
-protokolünü uygular. Kütüphane yirmi bileşenle birlikte gelir; tam liste için
+protokolünü uygular. Kütüphane 19 yerleşik bileşenle birlikte gelir; tam liste için
 [bileşen dizinine](../widgets/overview.md) bakın.
 
 ## Katman 6 — Uygulama çatısı {#layer-6-app-framework}

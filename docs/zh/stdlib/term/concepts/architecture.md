@@ -4,7 +4,7 @@ title: 架构
 description: "Verum TUI 框架的七层架构及其设计原因。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "e8167b110310da3f"
+canonicalSha256: "714d219b8c5506b7"
 slug: "/zh/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "core.term 的架构概念指南；各模块的一致性状态跟踪于 core.term 参考页面中。"
@@ -127,7 +127,7 @@ flowchart TB
 
 模块：`core.term.widget`
 
-每个控件都实现 `Widget`（无状态 —— `render(&self, area: Rect, buf: &mut Buffer)`）或 `StatefulWidget`（带关联 `type State` 与 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`）。标准库内置二十个控件；完整列表见[控件索引](../widgets/overview.md)。
+每个控件都实现 `Widget`（无状态 —— `render(&self, area: Rect, buf: &mut Buffer)`）或 `StatefulWidget`（带关联 `type State` 与 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`）。标准库内置 19 个控件；完整列表见[控件索引](../widgets/overview.md)。
 
 ## 第 6 层 — 应用框架 {#layer-6-app-framework}
 

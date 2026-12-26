@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc 在直譯器下穩定；core.proof.reflection 在一致性清冊中為 unverified；contracts_old、tactics 與 kernel_bridge 為 unaudited。執行期證明容器僅保留產物，本身並不構成邏輯上的採信。"
 locale: "zh-tw"
 canonicalId: "stdlib/proof"
-canonicalSha256: "b562f9fb74302b51"
+canonicalSha256: "9fb25fb941f208ec"
 slug: "/zh-tw/docs/stdlib/proof"
 ---
 
@@ -419,7 +419,7 @@ theorem sum_positive(a: Int, b: Int)
 
 ## 核心橋接 — `kernel_bridge.vr` {#kernel-bridge-kernelbridge-vr}
 
-`core.proof.kernel_bridge` 公開了與 `crates/verum_kernel/` 中演算法核心分派器配對的 `@framework` 公理宣告（可透過 `verum audit --kernel-bridge` 與 `verum audit --kernel-intrinsics` 檢視）。
+`core.proof.kernel_bridge` 公開了與 `crates/verum_kernel/` 中演算法核心分派器配對的 `@framework` 公理宣告（可透過 `verum audit --kernel-intrinsics` 與 `verum audit --kernel-discharged-axioms` 檢視）。
 
 :::warning{title="信任邊界"}
 `core.proof.kernel_bridge` 中的每個宣告皆為 `@framework` 公理，而非獨立的 Verum 證明主體。引用橋接公理會在稽核圖中記錄對相應 Rust 核心模組的相依性；它並不會建構具體語意模型，也不會消解獨立的定理前提。

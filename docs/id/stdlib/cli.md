@@ -7,7 +7,7 @@ status_detail: "Pengujian unit interpreter mencakup ExitCode, ParseErrorKind, da
 slug: "/id/docs/stdlib/cli"
 locale: "id"
 canonicalId: "stdlib/cli"
-canonicalSha256: "690e208b498297eb"
+canonicalSha256: "321e2db4fd9836e2"
 ---
 
 # `core.cli` — kerangka kerja CLI deklaratif {#core-cli-declarative-cli-framework}
@@ -205,6 +205,7 @@ Di dalam penangan, `HandlerContext` menyediakan:
 
 ```verum
 mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.error.{ExitCode, ParseError};
 mount core.cli.spec.{ArgSpec, FlagSpec, CommandSpec};
 mount core.cli.runtime.{App};
 mount core.cli.json_schema;
@@ -233,7 +234,7 @@ let compact: Text = json_schema.render_compact(&spec);
 ## API deklaratif — derivasi `@command` {#declarative-api-command-derive}
 
 :::caution{title="Status penurunan atribut deklaratif"}
-Kompilator belum menghasilkan pengurai perintah atau pabrik `CommandSpec` dari `@command`. Bangun spesifikasi yang dapat dijalankan dengan `AppBuilder` dan lampirkan penangan yang menerima `&HandlerContext`. Rekaman `Args` kustom tidak dapat berperan sebagai parameter `fn main`.
+`@command` terhubung di pass `DeriveCommand` milik kompilator untuk **tipe rekaman**, menghasilkan pabrik `__cli_spec_for_<TypeName>() -> CommandSpec`. Enum subperintah tipe-jumlah (sum-type) dan parameter `Args` kustom langsung pada `fn main` belum terhubung; untuk pohon subperintah lengkap dan pengiriman kustom, bangun spesifikasi dengan `AppBuilder` dan daftarkan penangan yang menerima `&HandlerContext`.
 :::
 
 `core.cli.derive` mendefinisikan pembantu penurunan (`FieldKindHint`,

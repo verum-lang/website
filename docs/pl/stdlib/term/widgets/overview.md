@@ -4,7 +4,7 @@ title: "Katalog widżetów"
 description: "Przegląd wszystkich wbudowanych widżetów wraz z minimalnym przykładem dla każdego z nich."
 locale: "pl"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "da158b1d9b532c36"
+canonicalSha256: "94b297c2bf2ebb38"
 slug: "/pl/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Katalog 19 wbudowanych widżetów w core.term.widget; zestawy testów widżetów w core-tests/term/widget/ są obecnie niezweryfikowane w INVENTORY.md."
@@ -61,6 +61,8 @@ Paragraph.new()
 
 ## Listy i tabele {#lists-tables}
 
+Widżety stanowe renderują do `&mut Buffer` (`buf`) obok `&mut state` (`Frame.buffer` jest prywatne; wewnątrz `Model.view` użyj `frame.render_widget(&widget, area)` dla widżetów bezstanowych lub adaptera `Widget`).
+
 ### `SelectableList` {#selectablelist}
 Przewijalna lista jednokrotnego wyboru. `new` oraz `highlight_symbol` przyjmują wartości na własność
 (`List<Line>` i `Text`).
@@ -70,7 +72,7 @@ SelectableList.new(items)
     .block(Block.new().title("Files"))
     .highlight_style(Style.new().reversed())
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Table` {#table}
@@ -83,7 +85,7 @@ Table.new(rows, [LayoutConstraint.Percentage(40),
                  LayoutConstraint.Percentage(60)])
     .header(TableRow.new(["Name", "Value"]))
     .highlight_spacing(HighlightSpacing.WhenSelected)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Tree<T>` {#tree}
@@ -93,7 +95,7 @@ Zagnieżdżone elementy z rozwijaniem/zwijaniem, łącznikami oraz wyborem opart
 Tree.new(items)
     .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
     .highlight_symbol("> ")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Wprowadzanie danych {#input}
@@ -106,7 +108,7 @@ skrótami Emacsa.
 TextInput.new()
     .block(Block.new().title("Search"))
     .placeholder("type here…")
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `TextArea` {#textarea}
@@ -116,7 +118,7 @@ Edytor wielowierszowy przechowujący tablicę wierszy, z numeracją wierszy i ro
 TextArea.new()
     .line_numbers(true)
     .wrap(WrapMode.NoWrap)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Dropdown<T>` {#dropdown}
@@ -126,7 +128,7 @@ Widżet wyboru z opcjonalnym wyszukiwaniem przyrostowym.
 Dropdown.new(items, |x| x.name.clone())
     .searchable(true)
     .max_visible(8)
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ### `Menu` {#menu}
@@ -167,7 +169,7 @@ Animacja oparta na klatkach (`dots`, `line`, `moon`, `earth`, `arrows`, `blocks`
 `SpinnerFrames.dots_pulse()` poprzez `Spinner.new`).
 
 ```verum
-Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+Spinner.dots().label_text("Loading…").render(area, &mut buf, &mut state);
 ```
 
 ### `Notification` {#notification}
@@ -184,7 +186,7 @@ Wąski wskaźnik przewijania (pionowy lub poziomy).
 // Orientacja wybiera konstruktor; nie ma `Scrollbar.new`, a
 // `ScrollbarOrientation` ma dwa warianty — Vertical oraz Horizontal.
 Scrollbar.vertical()
-    .render(area, f.buffer, &mut state);
+    .render(area, &mut buf, &mut state);
 ```
 
 ## Wykresy {#charts}

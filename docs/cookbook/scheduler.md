@@ -210,7 +210,7 @@ mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
 async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse((deadline, task_id))) = queue.pop() {
+    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
         sleep_until(deadline).await;
         fire_timeout(task_id).await;
     }

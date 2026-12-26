@@ -4,7 +4,7 @@ title: "样式与主题"
 description: "颜色、修饰符、主题，以及面向 16 色终端的感知降采样。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "9e9f2bf835d7c00d"
+canonicalSha256: "1c5d817e981540d1"
 slug: "/zh/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "core.term.style 使用指南；core-tests/term/style/color 仅具有回归测试覆盖，而 modifier、theme 和 profile 测试套件仍处于未验证状态。"
@@ -96,7 +96,7 @@ CIELAB 转换步骤十分重要，因为对于极暗或高饱和度的输入，R
 
 :::caution{title="无法强制指定色彩配置"}
 
-不存在 `set_color_profile` 方法。`Terminal` 在构造时会固定设置 `color_profile: ColorProfile.TrueColor`（`core/term/render/frame.vr:81`），并且仅在 `:154` 处暴露了一个只读访问器（GETTER）——`t.color_profile() -> ColorProfile`。因此程序只能查询当前正在使用的色彩配置，而无法手动指定。
+`Terminal.new()` 会通过 `detect_capabilities(...)`（`core/term/render/frame.vr`）自动检测 `color_profile`，并且仅暴露了一个只读访问器（getter）——`t.color_profile() -> ColorProfile`。不存在 `set_color_profile` 设置器，因此程序只能查询检测到的色彩配置，而无法在 `Terminal` 实例上覆盖它。
 
 在开发或测试降级效果时，请在消费端自行处理降级：读取 `t.color_profile()` 并据此挑选自己的调色板，或使用针对目标色深构建的 `Style` 进行渲染。目前尚不支持强制终端进入 Base16 模式。
 
@@ -144,21 +144,22 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
-    Block.new()
+    let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(Style.new().fg(t.border).bg(t.surface))
-        .render(f.size(), f.buffer);
+        .style(t.surface)
+        .border_style(t.border);
+    f.render_widget(&block, f.size());
 }
 ```
 
-定义自己的主题：
+定义自己的主题（每个角色字段都是 `Style`，而不是裸 `Color`）：
 
 ```verum
 let corporate = Theme {
-    surface: Color.TrueColor(Rgb.new(18, 18, 24)),
-    primary: Color.TrueColor(Rgb.new(230, 230, 240)),
-    accent:  hex("00b4d8"),
+    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
     ..Theme.dark()
 };
 ```
@@ -186,8 +187,14 @@ let line = Line.from([
 
 ## 超链接 {#hyperlinks}
 
+超链接通过 `TextSpan.hyperlink(uri)`（`core.term.style.hyperlink`）附加到 `TextSpan` 值上，返回一个 `HyperlinkSpan`：
+
 ```verum
-style.hyperlink("https://verum-lang.org")
+mount core.term.style.hyperlink;
+mount core.term.widget.paragraph.TextSpan;
+
+let link = TextSpan.styled("Verum", Style.new().fg(Color.Blue).underlined())
+    .hyperlink("https://verum-lang.org");
 ```
 
 底层使用 OSC 8 转义序列。不支持 OSC 8 的终端会忽略它并原样渲染文本。

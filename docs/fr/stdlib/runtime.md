@@ -8,7 +8,7 @@ status_defects:
   - area: "threads natifs dans l’interpréteur"
     summary: "La création, la jonction et le détachement pthread sont explicitement refusés. L’interpréteur ne fournit pas d’exécution concurrente isolée pour les rappels de threads natifs."
   - area: "pool de threads"
-    summary: "La soumission et la jonction de tâches fonctionnent sous l’interpréteur. La récupération d’une valeur via un handle de tâche n’est pas implémentée ; passez plutôt le résultat par un canal."
+    summary: "La soumission de tâches et la jonction de résultats entiers via PoolTaskHandle.join fonctionnent sous l’interpréteur ; les valeurs de retour génériques typées passent toujours les résultats par un canal."
   - area: "pont de contextes"
     summary: "Les emplacements de contexte se lisent et s’écrivent correctement depuis une tâche. L’écriture parallèle du même emplacement par deux tâches n’est pas cohérente ; confinez un contexte à la tâche qui l’a fourni."
   - area: "allocation sur la pile"
@@ -19,7 +19,7 @@ status_defects:
     summary: "La mesure du temps écoulé à travers un sleep n’est pas fiable sous l’interpréteur. Lisez directement l’horloge de part et d’autre à la place."
 locale: "fr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "ea4f787d96622cda"
+canonicalSha256: "208e8094b482b715"
 slug: "/fr/docs/stdlib/runtime"
 ---
 

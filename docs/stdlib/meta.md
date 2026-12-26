@@ -102,9 +102,10 @@ Specialized submodules (`core.meta.quote`, `core.meta.tactic`,
 
 ```verum
 mount core.meta.{TokenStream, TypeKind};
+mount core.meta.token.Token;
 mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
 
-@derive_macro
+@derive_macro("Debug")
 meta fn derive_debug<T>() -> TokenStream using MetaDerive {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
@@ -115,18 +116,20 @@ meta fn derive_debug<T>() -> TokenStream using MetaDerive {
         return TokenStream.empty();
     }
 
-    let name = TypeInfo.simple_name_of<T>();
+    let type_name_text = TypeInfo.simple_name_of<T>();
+    let type_ident = Token.ident(type_name_text.clone());
     let fields = TypeInfo.fields_of<T>();
 
     quote {
-        implement Debug for $name {
+        implement Debug for $type_ident {
             fn fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError> {
-                f.write_str(${name})?;
+                f.write_str(${type_name_text})?;
                 f.write_str(" { ")?;
                 $[for field in fields {
+                    let fname = Token.ident(field.name.clone());
                     f.write_str(${field.name})?;
                     f.write_str(": ")?;
-                    f.write_str(f"{self.${field.name}:?}")?;
+                    f.write_str(f"{self.$fname:?}")?;
                     f.write_str(", ")?;
                 }]
                 f.write_str("}")
@@ -320,14 +323,14 @@ meta fn make_pair_tokens(lhs: Int, rhs: Int) -> TokenStream {
 
 ### `quote { ... }` interpolation syntax
 
-The `quote { ... }` language form compiles down to `__quote_impl(parts: List<QuotePart>, span: MetaSpan) -> TokenStream` using `QuotePart.{Literal, Interpolate, Repeat}`.
+The parser parses `quote { ... }` directly into `ExprKind::Quote` and the meta evaluator expands splices during compile-time evaluation into a `TokenStream`. Note that splicing a `Text` value emits a string literal token; wrap identifier names with `Token.ident(...)` when splicing into type or field-name positions.
 
 | Syntax | Meaning | Example |
 |---|---|---|
 | `$ident` | Interpolate a variable in scope | `let $name = 0;` |
 | `${expr}` | Evaluate a meta expression and splice its tokens | `fn ${fn_name}() -> Int { ${value} }` |
-| `$[for x in iter { ... }]` | Repeat quoted tokens over an iterator | `$[for f in fields { self.${f.name}, }]` |
-| `$$` | Emit a literal `$` token | `let label = "$$100";` |
+| `$[for x in iter { ... }]` | Repeat quoted tokens over an iterator | `$[for f in fields { let n = Token.ident(f.name); self.$n, }]` |
+| `$$` / `$$$` | Multi-stage splice targeting enclosing quote levels (`N-2`, `N-3`) | `quote { quote { $$outer_expr } }` |
 
 ### `ToTokens` protocol
 

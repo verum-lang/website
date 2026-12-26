@@ -4,7 +4,7 @@ title: 보안
 description: 안전한 Verum 프로그램 구축 방법과 주의해야 할 사항입니다.
 locale: "ko"
 canonicalId: "guides/security"
-canonicalSha256: "5c70bb8f32515d46"
+canonicalSha256: "f0ba7d78685ee741"
 slug: "/ko/docs/guides/security"
 ---
 
@@ -60,7 +60,7 @@ Verum의 타입 시스템과 검증 파이프라인은 취약점의 전체 범�
   잘라내면 보안이 치명적으로 약화됩니다.
 - **상수 시간 코드** — 컴파일러는 기본적으로 부채널 공격 저항성을
   보장하지 않습니다. 표준 라이브러리 암호 원시 연산은 구조적으로 상수 시간으로
-  동작하며, 모든 비밀 바이트 비교에는 [`core.subtle.constant_time_eq`](/ko/docs/stdlib/subtle)를
+  동작하며, 모든 비밀 바이트 비교에는 [`core.subtle.constant_time.constant_time_eq`](/ko/docs/stdlib/subtle)를
   반드시 사용해야 합니다. 직접 작성한 코드에서 비밀 바이트에 따라 분기하지 마세요.
 - **공급망 신뢰** — cog 서명과 보안 권고에 대해서는
   [신뢰 모델](/ko/docs/tooling/cog-packages#trust-model)을 참고하세요.

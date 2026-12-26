@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (bayt ilkeli). Saf Verum Ed25519, NIST P-256, X25519, ECVRF ve BLS12-381 uygulamaları. core-tests/security/ecc/* altındaki uyumluluk paketleri envanterde henüz doğrulanmamıştır; X25519 yorumlayıcı altında RFC 7748 vektörlerini yeniden üretir ve BLS12-381 Katman 1 AOT'de yerel olarak yürütülür."
 locale: "tr"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "1dfd361837922c22"
+canonicalSha256: "f940b641dd7f3f9f"
 slug: "/tr/docs/stdlib/security/ecc"
 ---
 
@@ -443,7 +443,7 @@ Bu değerler RFC 7748'den alınmıştır ve skaler çarpma için beklenen sonuç
 
 - [`core.security.pq.ml_kem`](/tr/docs/stdlib/security/pq) — kuantum sonrası hibrit `X25519MLKEM768` için X25519 ile eşleştirin.
 - [`core.security.kdf.hkdf`](/tr/docs/stdlib/security/kdf) — paylaşılan sırrı her zaman HKDF ile sonradan işleyin.
-- [`core.subtle`](/tr/docs/stdlib/subtle) — skaler belleği temizlemek için `zeroise`; genel anahtarları karşılaştırıyorsanız `constant_time_eq`.
+- [`core.subtle`](/tr/docs/stdlib/subtle) — skaler belleği temizlemek için `core.subtle.zeroize.secure_zero`; genel anahtarları karşılaştırıyorsanız `core.subtle.constant_time.constant_time_eq`.
 - [`core.net.tls`](/tr/docs/stdlib/net/tls/) — TLS 1.3 el sıkışması key_share içinde X25519 tüketir.
 
 ## Kaynaklar {#references}

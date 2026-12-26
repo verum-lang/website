@@ -4,7 +4,7 @@ title: Styles et thèmes
 description: "Couleurs, modificateurs, thèmes et sous-échantillonnage perceptuel pour les terminaux 16 couleurs."
 locale: "fr"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "9e9f2bf835d7c00d"
+canonicalSha256: "1c5d817e981540d1"
 slug: "/fr/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Guide de core.term.style ; core-tests/term/style/color ne comporte qu'une couverture de non-régression tandis que les suites modifier, theme et profile restent non vérifiées."
@@ -108,11 +108,11 @@ proches). CIELAB est conçu pour être approximativement uniforme sur le plan pe
 
 :::caution{title="Le profil ne peut pas être forcé"}
 
-Il n'existe pas de `set_color_profile`. `Terminal` fixe
-`color_profile: ColorProfile.TrueColor` lors de sa construction
-(`core/term/render/frame.vr:81`) et expose uniquement un ACCESSEUR en lecture —
-`t.color_profile() -> ColorProfile` à la ligne :154. Ainsi, un programme peut demander sous quel
-profil il effectue le rendu, mais ne peut pas en choisir un.
+`Terminal.new()` détecte automatiquement `color_profile` via `detect_capabilities(...)`
+(`core/term/render/frame.vr`) et expose uniquement un accesseur en lecture —
+`t.color_profile() -> ColorProfile`. Il n'existe pas de modificateur `set_color_profile` :
+un programme peut donc inspecter quel profil a été détecté, mais ne peut pas le remplacer
+sur une instance `Terminal`.
 
 Pour le développement et les tests, dégradez au point d'utilisation : lisez
 `t.color_profile()` et choisissez votre propre palette en conséquence, ou effectuez le rendu
@@ -167,21 +167,22 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
-    Block.new()
+    let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(Style.new().fg(t.border).bg(t.surface))
-        .render(f.size(), f.buffer);
+        .style(t.surface)
+        .border_style(t.border);
+    f.render_widget(&block, f.size());
 }
 ```
 
-Pour votre propre thème :
+Pour votre propre thème (chaque champ de rôle est un `Style`, et non une simple `Color`) :
 
 ```verum
 let corporate = Theme {
-    surface: Color.TrueColor(Rgb.new(18, 18, 24)),
-    primary: Color.TrueColor(Rgb.new(230, 230, 240)),
-    accent:  hex("00b4d8"),
+    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
     ..Theme.dark()
 };
 ```
@@ -212,8 +213,14 @@ pour les modificateurs et couleurs de premier plan qui en résultent.
 
 ## Hyperliens {#hyperlinks}
 
+Les hyperliens sont attachés aux valeurs `TextSpan` via `TextSpan.hyperlink(uri)` (`core.term.style.hyperlink`), retournant un `HyperlinkSpan` :
+
 ```verum
-style.hyperlink("https://verum-lang.org")
+mount core.term.style.hyperlink;
+mount core.term.widget.paragraph.TextSpan;
+
+let link = TextSpan.styled("Verum", Style.new().fg(Color.Blue).underlined())
+    .hyperlink("https://verum-lang.org");
 ```
 
 Utilise OSC 8 sous le capot. Les terminaux qui ne prennent pas en charge OSC 8 l'ignorent et
