@@ -4,7 +4,7 @@ title: "Hello, World"
 description: "Votre premier programme Verum — le print canonique, un type de raffinement et le solveur SMT en action."
 locale: "fr"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/fr/docs/getting-started/hello-world"
 ---
 
@@ -179,33 +179,27 @@ le satisfaire — vérifié à la compilation.
 Mettez à jour `src/main.vr` :
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting` est un `Text` contraint par un prédicat de raffinement, et `name`
-est borné à `self.len() <= 50`. Borner le paramètre d’entrée est ce qui rend
-le contrat de retour prouvable : avec un `Text` arbitraire non borné,
-`"Hello, " + name + "!"` pourrait dépasser 100 octets et aucun solveur ne
-pourrait prouver `Greeting`. Avec `name.len() <= 50`, chaque valeur retournée
-a une longueur comprise entre 8 et 58, donc
-`!self.is_empty() && self.len() < 100` est toujours vérifié.
-
-Lorsqu’un raffinement relève du fragment décidable du solveur, le backend SMT
-décharge l’obligation statiquement et **aucune vérification à l’exécution
-n’est émise**. Sous le profil `application`, toute vérification que le
-solveur ne peut pas décharger statiquement se replie sur une assertion à
-l’exécution.
+`Port` est un `Int` contraint par le prédicat de raffinement
+`self >= 1 && self <= 65535`. Comme `8080` et `443` satisfont les bornes
+statiquement, le backend SMT décharge les deux obligations aux sites d’appel
+à la compilation (`verum verify` prouve `format_endpoint` en quelques
+millisecondes) et **aucune vérification à l’exécution n’est émise**. Sous le
+profil `application`, toute obligation de raffinement que le solveur ne peut
+pas décharger statiquement se replie sur une assertion à l’exécution.
 
 ## Voir le compilateur rejeter un raffinement impossible {#seeing-the-compiler-reject-an-impossible-refinement}
 

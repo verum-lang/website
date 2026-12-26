@@ -220,7 +220,7 @@ refused with a diagnosis (exit 1), never guessed at.
 ## Verification & analysis
 
 ```bash
-verum verify FILE [--mode auto|runtime|proof|thorough|certified|compare|cubical|dependent] \
+verum verify FILE [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
                   [--function NAME] [--profile-obligation] [--export PATH] \
                   [--solver auto|portfolio|capability] [--timeout SECONDS] \
                   [--smt-proof-preference FORMAT] [--show-cost] [--profile] \

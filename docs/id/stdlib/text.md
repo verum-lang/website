@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` adalah modul terlemah dalam pohon — negasi pada penerima bilangan bulat tidak terkirim (dispatch), dan kegagalan di hilirnya berasal dari hal tersebut. `bigint` sudah lengkap."
 locale: "id"
 canonicalId: "stdlib/text"
-canonicalSha256: "4bb4f28371832dd5"
+canonicalSha256: "347ef8cbc138554b"
 slug: "/id/docs/stdlib/text"
 ---
 
@@ -49,7 +49,7 @@ fn main() {
     let greeting = b.into_text();
 
     let re = Regex.new("v[a-z]+").unwrap();
-    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+    assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
 
@@ -207,36 +207,15 @@ s.substring(start_char, end_char) -> Text      // rentang char
 s.split_at(mid: Int) -> (Text, Text)           // pisah byte
 ```
 
-:::warning
-
-**Batasan yang diketahui:** `slice` tidak menegakkan
-kontrak batasnya sendiri saat diinterpretasikan. Tubuh yang dideklarasikan melakukan assert —
-`assert(end >= start && end <= len, "slice end out of bounds")` — tetapi
-interpreter melakukan penjepitan (clamp) secara diam-diam sebagai gantinya:
+`slice(start_byte, end_byte)` memvalidasi baik rentang byte (`0 <= start <= end <= s.len()`) maupun batas karakter UTF-8 pada kedua titik ujung, dan panik jika salah satu indeks berada di luar batas atau jatuh di dalam titik kode multi-byte:
 
 ```verum
 fn main() {
     let s: Text = "hello";
-    print(f"1..3  -> {s.slice(1, 3)}");
-    print(f"1..99 -> {s.slice(1, 99)}");
-    print(f"9..99 -> {s.slice(9, 99)}");
-    print(f"3..1  -> {s.slice(3, 1)}");
+    assert_eq(s.slice(1, 3), "el");
+    assert_eq(s.slice(0, s.len()), "hello");
 }
 ```
-
-```text
-1..3  -> el
-1..99 -> ello
-9..99 ->
-3..1  ->
-```
-
-Tiga baris terakhir semuanya berada di luar batas dan tidak satu pun yang melaporkannya. Periksa
-indeks terhadap `s.len()` sendiri alih-alih mengandalkan assert untuk
-menangkap kesalahan — irisan yang diam-diam mengembalikan lebih sedikit dari yang Anda minta
-adalah mode kegagalan yang perlu diantisipasi, bukan panik.
-
-:::
 
 ### Predikat {#predicates}
 

@@ -4,7 +4,7 @@ title: 函数
 description: "Verum 文档：函数。"
 locale: "zh"
 canonicalId: "language/functions"
-canonicalSha256: "62ce9219b1b6ccb0"
+canonicalSha256: "387560e6d70810a1"
 slug: "/zh/docs/language/functions"
 ---
 
@@ -33,11 +33,12 @@ public async fn invoke(callback: async fn(&mut Int) -> Int,
 
 ## 函数修饰符 {#function-modifiers}
 
-顺序很重要。以下为文法（`verum.ebnf` 中的 `function_modifiers`）给出的完整列表：
+可见性位于函数修饰符之前（`visibility` 与 `function_modifiers` 在 `verum.ebnf` 中是两个独立的产生式）。可见性形式包括 `public`（或其简写 `pub`）、`public(cog)`、`public(super)`、`public(in path)`、`internal`（目前仅限定义模块内部）、`protected` 以及 `private`（省略时的默认值）。
+
+`function_modifiers` 的顺序很重要：
 
 | 修饰符 | 含义 | 蕴含语义 |
 |----------|---------|---------|
-| `pub` / `internal` / `pub(super)` / `pub(in path)` | 可见性 | — |
 | `pure` | 请求检查推断出的计算属性 | 不展开上下文子句；参见下文限制 |
 | `meta` / `meta(N)` | 可在编译期第 N 阶段执行 | `pure`；仅可 `using` 元上下文（meta contexts） |
 | `async` | 及早执行并返回声明的结果 | 若需独立任务请使用 `spawn`；显式 future 拥有独立的轮询契约 |

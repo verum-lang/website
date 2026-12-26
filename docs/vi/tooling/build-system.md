@@ -4,7 +4,7 @@ title: Hệ thống dựng
 description: "Tài liệu Verum: Hệ thống dựng."
 locale: "vi"
 canonicalId: "tooling/build-system"
-canonicalSha256: "7ad4569d9e75f585"
+canonicalSha256: "fe8f6b13aefdc589"
 slug: "/vi/docs/tooling/build-system"
 ---
 
@@ -18,21 +18,20 @@ tăng dần và song song.
 
 Ba hồ sơ dựng (profile) tích hợp sẵn:
 
-- **`dev`** (mặc định) — biên dịch nhanh, kèm thông tin gỡ lỗi, bật CBGR, `@verify(static)`.
-- **`release`** — LLVM -O3, LTO, lược bỏ ký hiệu (stripped), thăng hạng CBGR tích cực.
-- **`bench`** — giống `release` + gợi ý định hướng hồ sơ (profile-guided hints), giữ lại ký hiệu gỡ lỗi.
+- **`dev`** (mặc định) — biên dịch nhanh, kèm thông tin gỡ lỗi, bật CBGR, `@verify(runtime)`.
+- **`release`** — LLVM `-O3`, LTO, thăng hạng CBGR tích cực (`cbgr_checks = "optimized"`).
+- **`bench`** — tối ưu hóa bản release nhưng giữ lại ký hiệu gỡ lỗi phục vụ đo hiệu năng (profiling).
 
-Tùy chỉnh trong `verum.toml`:
+Tùy chỉnh trong `verum.toml` (các trường `[profile.<name>]` từ `Profile`):
 
 ```toml
 [profile.release]
-optimize = "aggressive"        # none | balanced | aggressive
-lto      = "thin"              # off | thin | full
-codegen-units = 1              # ít hơn = tối ưu hóa tốt hơn, biên dịch chậm hơn
-strip    = true
-panic    = "abort"             # abort | unwind
-debug    = false
-incremental = false            # buộc dựng sạch sau mỗi thay đổi
+opt_level     = 3              # 0 | 1 | 2 | 3
+lto           = true           # true | false
+codegen_units = 1              # ít hơn = tối ưu hóa tốt hơn, biên dịch chậm hơn
+debug         = false
+incremental   = false          # buộc dựng sạch sau mỗi thay đổi
+cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
 
 [verify]
 default_strategy  = "formal"

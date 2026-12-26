@@ -4,7 +4,7 @@ title: Comandi CLI
 description: "Documentazione di Verum: Comandi CLI."
 locale: "it"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "080b5ba08a1dfb50"
+canonicalSha256: "5739c502866d1d00"
 slug: "/it/docs/reference/cli-commands"
 ---
 
@@ -241,7 +241,7 @@ Flag:
 - `--stdin` — legge il sorgente dallo standard input e scrive l'output formattato su stdout.
 - `--stdin-filename <PATH>` — nome file usato per la diagnostica durante la lettura da `--stdin`.
 - `--threads <N>` — numero di thread worker per la formattazione multi-file.
-- `--on-parse-error <MODE>` — comportamento quando il parsing di un file fallisce (skip o error).
+- `--on-parse-error <MODE>` — comportamento quando il parsing di un file fallisce (`fallback`, `skip` o `error`; predefinito `fallback`).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -370,9 +370,12 @@ progetto, quando `FILE` è omesso). Consulta anche
 **[Verifica → Flusso di lavoro CLI](/it/docs/verification/cli-workflow)**.
 
 **Strategia**:
-- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal |
-  fast | thorough | certified | synthesize` (alias: `none → runtime`,
-  `proof → formal`). **Predefinito `proof`** (= `formal`).
+- `--mode <strategy>` / `-m <strategy>` — `runtime | proof | thorough |
+  certified | compare | cubical | dependent`. **Predefinito `proof`**.
+  (`runtime` esegue solo controlli a runtime; `thorough` impone invarianti di ciclo e
+  misure di terminazione; `certified` ricontrolla la formazione nel kernel di prova
+  prima dell'SMT; `compare` confronta il costo runtime rispetto alla prova; `cubical`
+  e `dependent` abilitano pipeline di tattiche dedicate.)
 - `--solver <auto|portfolio|capability>` — predefinito `auto`.
   Seleziona la modalità di dispatch della verifica (`auto`, `portfolio` parallelo o
   instradamento `capability`). Valori sconosciuti generano un errore con l'elenco dei valori accettati.

@@ -4,7 +4,7 @@ title: CLI
 description: "Verum 문서: CLI."
 locale: "ko"
 canonicalId: "tooling/cli"
-canonicalSha256: "987ff1ed9a97ec59"
+canonicalSha256: "11e3b94b075e0213"
 slug: "/ko/docs/tooling/cli"
 ---
 
@@ -138,7 +138,7 @@ verum inspect BINARY [--json]         # 이 바이너리는 무엇을 수행한�
 ## 검증 및 분석 {#verification-analysis}
 
 ```bash
-verum verify FILE [--mode auto|runtime|proof|thorough|certified|compare|cubical|dependent] \
+verum verify FILE [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
                   [--function NAME] [--profile-obligation] [--export PATH] \
                   [--solver auto|portfolio|capability] [--timeout SECONDS] \
                   [--smt-proof-preference FORMAT] [--show-cost] [--profile] \

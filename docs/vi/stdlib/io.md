@@ -6,11 +6,9 @@ status: partial
 status_detail: "Kiểm thử tuân thủ trên trình thông dịch bao phủ các đường dẫn chỉ xử lý dữ liệu và khởi tạo qua các mô-đun con I/O. Các thao tác đọc/ghi/tìm vị trí của Reader, Writer, Cursor và File vẫn bị giới hạn bởi cơ chế điều phối phương thức nhận biết phạm vi mount. I/O trực tiếp và thực thi tiến trình đòi hỏi vùng phủ kiểm thử riêng biệt."
 status_defects:
   - area: "io.protocols"
-    summary: "Sink.write / EmptyReader.read / Cursor.read có thể điều phối nhầm sang sys_read/sys_write khi bị che khuất tên trần"
-  - area: "io.protocols"
-    summary: "Toán tử `?` trên IoResult<T> làm mất StreamError.kind qua lan truyền Err"
+    summary: "Điều phối bộ điều hợp Read/Write mặc định và các hồi quy bí danh Cursor đều đạt dưới trình thông dịch; tính tương đương Tầng 1 gốc vẫn đang chờ kiểm chứng đầy đủ"
   - area: "io.file"
-    summary: "Các lớp bao File.open/read/write trên Windows hiện chưa khả dụng (core.io.fs cung cấp các lớp bao thư mục, siêu dữ liệu và ReadDir trên Windows)"
+    summary: "Các lời gọi hệ thống File trên Windows gắn kết các lớp bao kernel32/common ở mức mã nguồn; thực thi runtime gốc trên các runner Windows vẫn chưa được kiểm chứng"
   - area: "io.fs"
     summary: "FileType chỉ công khai 4 biến thể (File, Dir, Symlink, Unknown) thay vì toàn bộ các loại tệp đặc biệt POSIX"
   - area: "io.process"
@@ -19,7 +17,7 @@ status_defects:
     summary: "Thăm dò I/O bất đồng bộ qua IoEngine.poll vẫn mới hoàn thiện một phần trên các nền tảng"
 locale: "vi"
 canonicalId: "stdlib/io"
-canonicalSha256: "7ff2d966db50edfa"
+canonicalSha256: "8c3869ed27070bf7"
 slug: "/vi/docs/stdlib/io"
 ---
 
@@ -82,7 +80,7 @@ fn main() {
 | `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — các hằng số dung lượng bộ đệm (`DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64`) và khởi tạo `FdReader`, `BufferCursor` (`Cursor<T>`), `BufReader`, `BufWriter`. |
 | `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — bề mặt bất biến của `Path` (`parent`, `file_name`, `file_stem`, `extension`, `starts_with`, `ends_with`, `strip_prefix`), các biến thể `Component`, cùng khởi tạo và thay đổi `push` của `PathBuf`. |
 | `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — các hàm nhà máy (`stdin`/`stdout`/`stderr`), các lớp bao khóa và `print`/`println`/`eprint`/`eprintln`; các lớp bao khóa hoạt động như tay cầm đánh dấu mà không khóa loại trừ lẫn nhau. |
-| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — các hằng số `O_*`, trình dựng fluent `OpenOptions` và hàm nhà máy `File.options`; các lớp bao mở, đọc và ghi tệp trên Windows hiện chưa khả dụng. |
+| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — các hằng số `O_*`, trình dựng fluent `OpenOptions`, hàm nhà máy `File.options`, và các gắn kết lời gọi hệ thống đa nền tảng Linux/macOS/Windows (các bài kiểm thử runtime hiện thực thi trên máy chủ POSIX). |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 biến thể), chuyển đổi hai chiều mode của `Permissions`, và các thao tác thư mục/siêu dữ liệu/`ReadDir` trên POSIX cũng như Windows. |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 biến thể), `ExitStatus` trên mã hóa `waitpid` của POSIX và trình dựng fluent `Command`. |
 | `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — Khởi tạo future đọc, ghi và xả đệm, cộng với thăm dò `WriteFuture<W>.await` sở hữu qua các trạng thái đang chờ, tiến triển một phần, bộ đệm rỗng, `WriteZero` và lỗi I/O. |
@@ -689,8 +687,8 @@ type FileType is
 type Permissions is { mode: Int };
 
 Permissions.from_mode(mode: Int) -> Permissions
-p.mode() -> Int                          // che mặt nạ bit theo PERM_MASK
-p.readonly() -> Bool                     // không có bit ghi nào được bật
+p.mode() -> Int                          // che mặt nạ bit theo PERM_MASK (0o7777)
+p.readonly() -> Bool                     // bit ghi của chủ sở hữu (S_IWUSR) chưa bật
 p.set_readonly(readonly: Bool)
 ```
 
@@ -889,17 +887,17 @@ Các giới hạn sau áp dụng trên toàn bộ `core.io`:
 | `ExitStatus` (Windows) | Lưu trực tiếp mã thoát tiến trình thô của Windows (`is_exited()` luôn là `true`; `is_signaled()` luôn là `false`, `signal()` là `0`). |
 | `IoEngine` | Bộ ghép kênh I/O bất đồng bộ đa nền tảng (`io_uring` / `kqueue` / IOCP) vẫn mới hoàn thiện một phần. |
 
-:::danger{title="Windows `File` I/O hiện chưa khả dụng"}
+:::caution{title="Độ phủ runtime của `File` I/O trên Windows"}
 
-Trong khi việc phân tích cú pháp `Path` / `PathBuf` hoạt động trên mọi nền tảng và `core/io/fs.vr`
-liên kết các thao tác thư mục, siêu dữ liệu, xóa, đổi tên, liên kết cứng, chuẩn hóa đường dẫn,
-thư mục hiện hành và `ReadDir` của Windows thông qua `core.sys.windows.kernel32`,
-**`core/io/file.vr` không cung cấp các lớp bao `File.open`, `read`, `write`,
-`seek`, hoặc `sync` trên Windows**. Trên Windows, `core/io/file.vr` chỉ liên kết
-`safe_close`, `Stat` và các hằng số gốc tìm vị trí.
-
-Do đó, các thao tác tay cầm tệp (`File.open`, `File.create`, `OpenOptions.open`,
-`read_to_string`, `write`) nhắm tới **Linux và macOS**.
+`core/io/file.vr` gắn kết các thao tác tệp trên Windows (`windows_open_file`,
+`windows_close_file`, `read_descriptor`, `write_descriptor`,
+`windows_seek_file`, `windows_duplicate_file`, `file_size`, `full_fsync`,
+và `truncate`) thông qua `core.sys.windows.kernel32` và `core.sys.common`,
+còn `core/io/fs.vr` gắn kết các thao tác thư mục, siêu dữ liệu, xóa, đổi tên,
+liên kết cứng, chuẩn hóa đường dẫn, thư mục hiện hành và `ReadDir` trên Windows.
+Tuy nhiên, kiểm thử tuân thủ runtime đầu-cuối trực tiếp cho `File` và `fs` hiện
+đang thực thi trên **Linux và macOS**; việc thực thi runtime trên Windows vẫn
+chưa được kiểm chứng trên các runner CI.
 
 :::
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätssuiten bestehen über alle Submodule von core.base hinweg (wobei base/env und base/coercion in INVENTORY.md als complete und Kerntypen als partial markiert sind); native AOT-Parität sowie verbleibende Randfälle bei Iterator, Data und Display werden weiterhin pro Submodul verfolgt."
 locale: "de"
 canonicalId: "stdlib/base"
-canonicalSha256: "c0d58d00374a8dab"
+canonicalSha256: "1cfb1e6e91a71860"
 slug: "/de/docs/stdlib/base"
 ---
 
@@ -646,7 +646,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -955,7 +958,7 @@ Der von `intersperse(separator)` zurückgegebene Cursor klont seinen gespeichert
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // erste Primzahl > 1000
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // sortierte Liste deduplizieren und mit Kommas verbinden
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1244,9 +1247,9 @@ let owned: &mut List<Int> = c.to_mut();   // klont, falls Borrowed
 
 ### `Pin<T>` {#pin}
 
-`pin.set(value)` erfordert `T: Unpin`. Es speichert den Ersatz und gibt den vorherigen Wert zurück. Der Aufrufer übernimmt den Besitz dieses Werts und muss ihn konsumieren, wenn `T` linear ist. Der Aufruf von `pin.into_inner()` überträgt den Ersatz an den Aufrufer.
+`Pin<T>` (`public type affine Pin<T> is { storage: Heap<T> }`) besitzt seine Payload in einer `Heap<T>`-Allokation an einer über Verschiebungen des Wrappers hinweg stabilen Adresse. Geteilter Zugriff über `get_ref()` / `as_ref()` belässt die Payload für jedes `T` an Ort und Stelle.
 
-Die Payload liegt inline im Wrapper. Das Verschieben des Wrappers kann die Adresse der Payload ändern.
+`pin.set(value)` erfordert `T: Unpin`. Es speichert den Ersatz und gibt den vorherigen Wert zurück. Der Aufrufer übernimmt die Eigentümerschaft dieses Werts und muss ihn konsumieren, wenn `T` linear ist. Der Aufruf von `pin.into_inner()` extrahiert die Payload (erfordert ebenfalls `T: Unpin`).
 
 ### Hilfsfunktionen für Rohzeiger und Speicher {#raw-pointer-and-memory-helpers}
 

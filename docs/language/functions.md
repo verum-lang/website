@@ -35,12 +35,16 @@ See [context injection](./context-system.md),
 
 ## Function modifiers
 
-Order matters. The full list, from the grammar
-(`function_modifiers` in `verum.ebnf`):
+Visibility precedes function modifiers (`visibility` and `function_modifiers`
+are separate productions in `verum.ebnf`). Visibility forms are `public` (or
+shorthand `pub`), `public(cog)`, `public(super)`, `public(in path)`,
+`internal` (currently restricted to the defining module), `protected`, and
+`private` (default when omitted).
+
+Order matters for `function_modifiers`:
 
 | Modifier | Meaning | Implies |
 |----------|---------|---------|
-| `pub` / `internal` / `pub(super)` / `pub(in path)` | visibility | — |
 | `pure` | requests a check of inferred computational properties | no context-clause expansion; see the limitations below |
 | `meta` / `meta(N)` | compile-time executable at stage N | `pure`; may `using` meta contexts only |
 | `async` | executes eagerly and returns the declared result | use `spawn` for a separate task; explicit futures have their own polling contract |

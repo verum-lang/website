@@ -4,7 +4,7 @@ title: Test
 description: "Documentazione di Verum: Test."
 locale: "it"
 canonicalId: "tooling/testing"
-canonicalSha256: "46e7e9e7b58de0d7"
+canonicalSha256: "52b4e628c3c691ad"
 slug: "/it/docs/tooling/testing"
 ---
 
@@ -213,7 +213,7 @@ assert_ok(result);
 assert_err(result);
 
 // Aggiunte per test di qualità di riferimento
-assert_approx_eq(left, right, tolerance = 1e-9);  // Confronto Float
+assert_approx_eq(left, right, 1e-9);              // Confronto Float (tolleranza posizionale)
 assert_between(value, lo, hi);                    // intervallo inclusivo
 assert_is_sorted(&list);                          // ordine crescente
 assert_contains(&list, &needle);                  // appartenenza
@@ -248,7 +248,7 @@ intercetta.
 I test basati su proprietà accettano parametri tipizzati. L'harness sintetizza
 generatori a partire dai tipi dei parametri (inclusi i **tipi di raffinamento**
 — così `Int{ it > 0 && it < 1024 }` viene generato automaticamente entro i
-limiti), esegue la funzione 100 volte per impostazione predefinita e riduce
+limiti), esegue la funzione 256 volte per impostazione predefinita (`[test].proptest_cases = 256`) e riduce
 (shrink) qualsiasi fallimento a un controesempio minimo.
 
 ```verum

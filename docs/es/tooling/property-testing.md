@@ -4,7 +4,7 @@ title: Pruebas basadas en propiedades
 description: "Documentación de Verum: Pruebas basadas en propiedades."
 locale: "es"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "4bb7b53e7bc312b2"
+canonicalSha256: "dadb2f7a1d011432"
 slug: "/es/docs/tooling/property-testing"
 ---
 
@@ -12,7 +12,7 @@ slug: "/es/docs/tooling/property-testing"
 
 Verum incluye pruebas basadas en propiedades de primera clase. Marca una función
 con `@property`, asígnale parámetros tipados y el arnés le suministrará
-entradas aleatorias —100 de forma predeterminada— aplicando reducción integrada
+entradas aleatorias —256 de forma predeterminada (`[test].proptest_cases = 256`)— aplicando reducción integrada
 (*shrinking*) en caso de fallo. Sin crates externos. Sin código repetitivo de
 `Arbitrary`. Los tipos de refinamiento actúan además como especificaciones de
 generador: `Int{ it > 0 && it <= 100 }` se genera dentro de los límites sin
@@ -79,7 +79,7 @@ generador para cada parámetro y ejecuta el intérprete VBC en el mismo proceso:
 ```
 @property descubierta  →   leer tipos de parámetros del AST
                        →   elegir Generator por parámetro
-                       →   bucle N veces (100 por defecto):
+                       →   bucle N veces (256 por defecto):
                              ├─  nueva semilla SplitMix64 por iteración
                              ├─  muestrear cada parámetro independientemente
                              ├─  codificar → VBC Value, llamar a la función
@@ -248,7 +248,7 @@ fn thorough(x: Int) { ... }
 
 | Clave | Tipo | Predeterminado | Significado |
 |-------|------|----------------|-------------|
-| `runs` | `Int` | `100` | Número positivo de iteraciones. Anulación por propiedad aplicada a esa única propiedad. |
+| `runs` | `Int` | `256` | Número positivo de iteraciones. Anulación por propiedad aplicada a esa única propiedad (toma por defecto `[test].proptest_cases`). |
 | `seed` | `Int` | aleatorio | Fija la ejecución a una sola semilla. Con esto configurado, el arnés realiza exactamente una iteración, convirtiendo la propiedad en la práctica en una `@test` con entrada fija. Se usa para bloquear regresiones en CI. |
 
 Coloca `@ignore` sobre una propiedad para omitirla igual que una `@test` normal:

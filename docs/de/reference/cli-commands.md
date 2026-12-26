@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "080b5ba08a1dfb50"
+canonicalSha256: "5739c502866d1d00"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -246,7 +246,7 @@ Flags:
 - `--stdin` — liest Quelltext von der Standardeingabe und gibt die formatierte Ausgabe auf stdout aus.
 - `--stdin-filename <PATH>` — Dateiname für Diagnosen beim Lesen von `--stdin`.
 - `--threads <N>` — Anzahl der Worker-Threads für die Formatierung mehrerer Dateien.
-- `--on-parse-error <MODE>` — Verhalten, wenn eine Datei nicht geparst werden kann (skip oder error).
+- `--on-parse-error <MODE>` — Verhalten, wenn eine Datei nicht geparst werden kann (`fallback`, `skip` oder `error`; Standard `fallback`).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -375,9 +375,13 @@ Projekt, wenn `FILE` weggelassen wird). Siehe auch
 **[Verifikation → CLI-Workflow](/de/docs/verification/cli-workflow)**.
 
 **Strategie**:
-- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal |
-  fast | thorough | certified | synthesize` (Aliase: `none → runtime`,
-  `proof → formal`). **Standard `proof`** (= `formal`).
+- `--mode <strategy>` / `-m <strategy>` — `runtime | proof | thorough |
+  certified | compare | cubical | dependent`. **Standard `proof`**.
+  (`runtime` führt nur Laufzeitprüfungen aus; `thorough` erzwingt
+  Schleifeninvarianten und Terminierungsmaße; `certified` prüft vor SMT
+  nochmals die Beweiskern-Bildung; `compare` stellt Laufzeit- und
+  Beweiskosten gegenüber; `cubical` und `dependent` aktivieren dedizierte
+  Taktik-Pipelines.)
 - `--solver <auto|portfolio|capability>` — Standard `auto`.
   Wählt den Verifikations-Dispatch-Modus (`auto`, paralleles `portfolio` oder
   `capability`-Routing). Unbekannte Werte führen zu einem Fehler mit der Liste

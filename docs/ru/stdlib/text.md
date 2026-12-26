@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` — наиболее слабый модуль в дереве: отрицание на целочисленном получателе не диспетчеризуется, из чего следуют остальные сбои ниже по цепочке. Модуль `bigint` завершён."
 locale: "ru"
 canonicalId: "stdlib/text"
-canonicalSha256: "4bb4f28371832dd5"
+canonicalSha256: "347ef8cbc138554b"
 slug: "/ru/docs/stdlib/text"
 ---
 
@@ -39,7 +39,7 @@ fn main() {
     let greeting = b.into_text();
 
     let re = Regex.new("v[a-z]+").unwrap();
-    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+    assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
 
@@ -197,35 +197,15 @@ s.substring(start_char, end_char) -> Text      // диапазон символ�
 s.split_at(mid: Int) -> (Text, Text)           // разбиение по байту
 ```
 
-:::warning
-
-**Известное ограничение:** `slice` не обеспечивает соблюдение
-собственного контракта границ при интерпретации. Объявленное тело содержит утверждение —
-`assert(end >= start && end <= len, "slice end out of bounds")`, — но
-интерпретатор вместо этого молча усекает индексы:
+`slice(start_byte, end_byte)` проверяет как диапазон байтов (`0 <= start <= end <= s.len()`), так и границы символов UTF-8 на обоих концах, вызывая панику, если любой из индексов выходит за пределы границ или попадает внутрь многобайтовой кодовой точки:
 
 ```verum
 fn main() {
     let s: Text = "hello";
-    print(f"1..3  -> {s.slice(1, 3)}");
-    print(f"1..99 -> {s.slice(1, 99)}");
-    print(f"9..99 -> {s.slice(9, 99)}");
-    print(f"3..1  -> {s.slice(3, 1)}");
+    assert_eq(s.slice(1, 3), "el");
+    assert_eq(s.slice(0, s.len()), "hello");
 }
 ```
-
-```text
-1..3  -> el
-1..99 -> ello
-9..99 ->
-3..1  ->
-```
-
-Последние три вызова выходят за пределы границ, и ни один из них об этом не сообщает. Проверяйте
-индексы относительно `s.len()` самостоятельно, не полагаясь на то, что `assert`
-перехватит ошибку: следует ожидать молчаливого возврата меньшего фрагмента, чем запрошено, а не паники.
-
-:::
 
 ### Предикаты {#predicates}
 

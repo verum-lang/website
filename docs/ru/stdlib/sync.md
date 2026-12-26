@@ -13,7 +13,7 @@ status_defects:
     summary: "Нативная компиляция может отклонять вызовы через обобщённый инициализатор. Обёртка, перенаправляющая ссылку на сохранённую запись, может завершиться сбоем, когда вызывающий код читает поле."
 locale: "ru"
 canonicalId: "stdlib/sync"
-canonicalSha256: "565690a8eed93ea3"
+canonicalSha256: "4e8b5f4548baff25"
 slug: "/ru/docs/stdlib/sync"
 ---
 
@@ -45,6 +45,20 @@ slug: "/ru/docs/stdlib/sync"
 
 Все блокировки в этом модуле **построены на futex**: при конкуренции поток
 (или задача в асинхронной среде выполнения) паркуется, а не выполняет активное ожидание.
+
+### Выбор примитива синхронизации {#choosing-a-primitive}
+
+| Задача | Примитив | Примечания |
+|---|---|---|
+| Одиночный неблокирующий счётчик, флаг или указатель | `AtomicInt` / `AtomicU*` / `AtomicBool` / `AtomicPtr<T>` | Минимальные накладные расходы; задавайте явный `MemoryOrdering`. |
+| Взаимное исключение для разделяемого изменяемого состояния | `Mutex<T>` | Эксклюзивный доступ; рекомендательное отравление (`mutex.poison()`). |
+| Разделяемое состояние с преобладанием чтений и редкими записями | `RwLock<T>` | Конкурентные читатели, эксклюзивная запись с приоритетом писателей. |
+| Однократная ленивая инициализация | `Once` / `OnceLock<T>` | Запускает инициализатор один раз; `OnceLock<T>` сохраняет результат. |
+| Ограниченное число разрешений на параллелизм | `Semaphore` / `SemaphoreGuard` | Счётчик разрешений; `Semaphore.binary()` эквивалентен `new(1)`. |
+| Ожидание выполнения предиката | `Condvar` + `Mutex<T>` | Повторно проверяйте предикат в цикле через `wait_while`. |
+| Рандеву фиксированного числа N потоков / фазы | `Barrier` / `Phaser` / `CountDownLatch` | Ровно один `is_leader()` на поколение `Barrier`. |
+| Ожидание завершения динамической группы задач | `WaitGroup` | `add(n)` до запуска, `done()` в каждом воркере, `wait()` для ожидания. |
+| Неблокирующие асинхронные задачи на исполнителе | [`core.async`](/ru/docs/stdlib/async) | Предпочитайте асинхронные каналы, `AsyncSemaphore` и `Nursery` вместо блокировки потоков ОС. |
 
 ## Статус модулей {#module-status}
 
@@ -193,7 +207,10 @@ m.into_inner() -> LockResult<T>          // поглощает мьютекс
 
 ```verum
 {
-    let mut g = config.lock().unwrap_or_else(|p| p.into_inner());
+    let mut g = match config.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     g.apply(update);
 }   // предполагаемая точка освобождения; см. ограничение времени жизни выше
 ```
@@ -308,7 +325,7 @@ cv.waiter_count() -> Int
 
 `wait_timeout` возвращает `LockResult<(MutexGuard<T>, Bool)>`: повторно захваченный страж в паре с логическим флагом таймаута (`true` при истечении времени ожидания, `false` при уведомлении или ложном пробуждении). Неположительная длительность запрашивает немедленный повторный захват. Отравленный мьютекс возвращает `PoisonError<(MutexGuard<T>, Bool)>`, содержащую и страж, и флаг таймаута.
 
-Интерпретатор сравнивает порядковый номер и регистрирует ожидающий поток под одной блокировкой очереди. Пробуждение по пустому адресу возвращает ноль. Широковещательное уведомление достигает только потоков, зарегистрированных по этому адресу. Обработчик `ThreadBuilder.spawn`, вызывающий `Mutex.lock` или `Condvar.notify_one`, может быть отклонён, поскольку компилятору не хватает подтверждения синхронного свойства для импортированного метода. Нативная блокировка также зависит от очистки стража и реализации futex на целевой платформе. Нативный генератор futex генерирует операции Darwin без выбора целевой ОС. [Реализация парковки в интерпретаторе](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Нативная реализация futex](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
+Интерпретатор сравнивает порядковый номер и регистрирует ожидающий поток под одной блокировкой очереди. Пробуждение по пустому адресу возвращает ноль. Широковещательное уведомление достигает только потоков, зарегистрированных по этому адресу. Обработчик `ThreadBuilder.spawn`, вызывающий `Mutex.lock` или `Condvar.notify_one`, может быть отклонён, поскольку компилятору не хватает подтверждения синхронного свойства для импортированного метода. Нативная блокировка также зависит от очистки стража и реализации futex на целевой платформе (выбирая операции Darwin `__ulock_wait`/`__ulock_wake` на macOS и прямой `SYS_futex` на Linux через проверки target-triple `target_is_darwin` / `target_is_linux`). [Реализация парковки в интерпретаторе](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Нативная реализация futex](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
 ```verum
 // `producer_consumer_pair<T>(initial: T) -> (Mutex<T>, Condvar)` принимает
@@ -317,13 +334,19 @@ cv.waiter_count() -> Int
 let (mu, cv) = producer_consumer_pair(Deque.new());
 // Производитель
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q.push_back(msg);
     cv.notify_one();
 }
 // Потребитель
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q = cv.wait_while(q, |q| q.is_empty()).unwrap();
     let msg = q.pop_front().unwrap();          // FIFO: спереди, а не сзади
 }

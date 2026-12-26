@@ -4,7 +4,7 @@ title: Tiện ích mở rộng VS Code
 description: "Verum cho VS Code — tô sáng cú pháp, LSP, gợi ý nội dòng, trình gỡ lỗi, bảng điều khiển hồ sơ hiệu năng."
 locale: "vi"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "f1e374f23bbb6881"
+canonicalSha256: "254ca5c16c4a1e46"
 slug: "/vi/docs/tooling/vscode-extension"
 ---
 
@@ -208,9 +208,9 @@ TextMate tương ứng. Các điểm chính:
 
 - **Từ khóa**. Cả bốn tầng — từ khóa dành riêng (`let` / `fn` / `is`), từ khóa
   chính (`type` / `where` / `using`), luồng điều khiển, bất đồng bộ, chứng
-  minh — đều được khớp toàn diện. Các từ khóa kiểu Rust như `struct` / `enum` /
-  `trait` / `impl` / `ref` / `move` / `drop` **không** phải cú pháp Verum và
-  không được tô sáng.
+  minh, và bổ từ quyền sở hữu (`ref` / `move`) — đều được khớp toàn diện.
+  Các khai báo kiểu Rust như `struct` / `enum` / `trait` và macro `!`
+  **không** phải cú pháp Verum và không được tô sáng như từ khóa Verum.
 - **Chuỗi**. Chuỗi ba dấu ngoặc kép `"""..."""` (luôn là chuỗi thô, luôn nhiều
   dòng), chuỗi byte `b"..."`, chuỗi nội suy `f"..."` / `f"""..."""` (có phạm vi
   đặc tả định dạng `{expr:format}` bên trong), hằng ký tự `'x'`.

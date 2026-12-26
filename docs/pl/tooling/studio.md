@@ -4,7 +4,7 @@ title: Verum Studio
 description: Przeglądarkowy graficzny obszar roboczy do lokalnej i zdalnej edycji kodu Verum, interaktywnego debugowania VBC, podglądu dowodów Proof Infoview, promocji referencji CBGR, punktów kontrolnych oraz nadzorowanej współpracy z agentami.
 locale: "pl"
 canonicalId: "tooling/studio"
-canonicalSha256: "349fb258db019346"
+canonicalSha256: "bf3e1868e7a14922"
 slug: "/pl/docs/tooling/studio"
 ---
 
@@ -196,7 +196,8 @@ paska narzędzi korzystają z tych samych akcji i sprawdzeń dostępności.
 | Wyszukiwanie w obszarze roboczym | Command/Ctrl + Shift + F |
 | Przejdź do wiersza | Alt + G |
 | Przejdź do definicji | F12 |
-| Przejdź do implementacji | Alt + F12 |
+| Podgląd definicji | Alt + F12 |
+| Przejdź do implementacji | Alt + Shift + F12 |
 | Znajdź wszystkie odwołania | Shift + F12 |
 | Symbole dokumentu / Symbole obszaru roboczego | Command/Ctrl + Shift + O / Alt + Shift + O |
 | Hierarchia wywołań | Alt + Shift + H |
@@ -208,8 +209,8 @@ paska narzędzi korzystają z tych samych akcji i sprawdzeń dostępności.
 | Żądaj uzupełnienia | Ctrl + Space |
 | Przełącz punkt przerwania | F9 |
 | Debugger: kontynuuj / krok nad / krok do / krok z / zatrzymaj | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
-| Otwórz Proof Infoview | Alt + Shift + P |
-| Przełącz mapę cieplną referencji CBGR | Alt + Shift + E |
+| Otwórz Proof Infoview i mapę cieplną CBGR | Alt + Shift + P |
+| Inspekcja analizy ucieczki CBGR | Alt + Shift + E |
 | Awansuj bezpieczną referencję CBGR (`&T` → `&checked T`) | Alt + Shift + C |
 | Wyślij wiadomość do agenta (gdy fokus jest w edytorze wiadomości) | Command/Ctrl + Enter |
 
@@ -720,7 +721,7 @@ działające na żywo panele metod formalnych zasilane analizą kompilatora:
   ostrzeżenia o **aksjomatach przechodnich** lub **nieudowodnionych
   zależnościach** (`admit` / `sorry` / niezweryfikowani wywoływani) wpływających
   na deklarację.
-- **Mapa cieplna referencji CBGR** (**Alt + Shift + E**): Nakłada poziomy
+- **Analiza ucieczki i mapa cieplna referencji CBGR** (**Alt + Shift + E** dla analizy ucieczki; **Alt + Shift + P** dla Proof Infoview i mapy cieplnej CBGR): Nakłada poziomy
   analizy ucieczki (escape analysis) bezpośrednio w edytorze, dzięki czemu można
   jednym rzutem oka odróżnić domyślne referencje `&T` (Poziom 0), udowodnione
   przez kompilator `&checked T` (Poziom 1) oraz `&unsafe T` (Poziom 2). Dla

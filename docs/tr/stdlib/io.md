@@ -6,11 +6,9 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluğu, G/Ç alt modülleri genelindeki yalnızca veri ve oluşturma yollarını kapsar. Reader, Writer, Cursor ve File üzerindeki read/write/seek işlemleri, bağlama kapsamına duyarlı yöntem yönlendirmesi nedeniyle hâlâ sınırlıdır. Canlı G/Ç ve süreç yürütme ayrı fikstür kapsamı gerektirir."
 status_defects:
   - area: "io.protocols"
-    summary: "Sink.write / EmptyReader.read / Cursor.read, yalın ad gölgelemesi altında sys_read/sys_write işlevlerine yanlış yönlendirilebilir"
-  - area: "io.protocols"
-    summary: "IoResult<T> üzerindeki `?` işleci Err yayılımı sırasında StreamError.kind bilgisini kaybeder"
+    summary: "Varsayılan Read/Write bağdaştırıcı yönlendirmesi ve Cursor takma ad gerilemeleri yorumlayıcı altında geçer; yerel Katman-1 eşdeğerliği tam doğrulama beklemektedir"
   - area: "io.file"
-    summary: "Windows File.open/read/write sarmalayıcıları kullanılamaz (core.io.fs Windows dizin, üstveri ve ReadDir sarmalayıcılarını sağlar)"
+    summary: "Windows File sistem çağrıları kaynak düzeyinde kernel32/common sarmalayıcılarına bağlanır; Windows çalıştırıcılarında yerel çalışma zamanı yürütmesi doğrulanmamıştır"
   - area: "io.fs"
     summary: "FileType tüm POSIX özel dosya türleri yerine 4 varyant (File, Dir, Symlink, Unknown) sunar"
   - area: "io.process"
@@ -19,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll aracılığıyla eşzamansız G/Ç yoklaması platformlar genelinde kısmi kalmaktadır"
 locale: "tr"
 canonicalId: "stdlib/io"
-canonicalSha256: "7ff2d966db50edfa"
+canonicalSha256: "8c3869ed27070bf7"
 slug: "/tr/docs/stdlib/io"
 ---
 
@@ -83,7 +81,7 @@ fn main() {
 | `buffer.vr` | **kısmi** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — arabellek kapasite sabitleri (`DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64`) ve `FdReader`, `BufferCursor` (`Cursor<T>`), `BufReader`, `BufWriter` oluşturma. |
 | `path.vr` | **kısmi** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — `Path` değişmez yüzeyi (`parent`, `file_name`, `file_stem`, `extension`, `starts_with`, `ends_with`, `strip_prefix`), `Component` varyantları ve `PathBuf` oluşturma ile `push` mutasyonu. |
 | `stdio.vr` | **kısmi** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — fabrika işlevleri (`stdin`/`stdout`/`stderr`), kilit sarmalayıcıları ve `print`/`println`/`eprint`/`eprintln`; kilit sarmalayıcıları karşılıklı dışlama olmadan işaretçi tanıtıcılar olarak işlev görür. |
-| `file.vr` | **kısmi** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` sabitleri, `OpenOptions` akıcı oluşturucu ve `File.options` fabrikası; Windows dosya açma, okuma ve yazma sarmalayıcıları kullanılamaz. |
+| `file.vr` | **kısmi** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` sabitleri, `OpenOptions` akıcı oluşturucu, `File.options` fabrikası ve platformlar arası Linux/macOS/Windows sistem çağrısı bağlamaları (çalışma zamanı testleri şu anda POSIX konaklarında yürütülmektedir). |
 | `fs.vr` | **kısmi** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 varyant), `Permissions` kip gidiş-dönüşü ve POSIX artı Windows dizin/üstveri/`ReadDir` işlemleri. |
 | `process.vr` | **kısmi** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 varyant), POSIX `waitpid` kodlaması üzerinde `ExitStatus` ve `Command` akıcı oluşturucu. |
 | `core.async.io_protocols` | **kısmi** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — Okuma, yazma ve boşaltma geleceği (future) oluşturma, ayrıca beklemede, kısmi ilerleme, boş arabellekler, `WriteZero` ve G/Ç hataları genelinde sahip olunan `WriteFuture<W>.await` yoklaması. |
@@ -708,8 +706,8 @@ type FileType is
 type Permissions is { mode: Int };
 
 Permissions.from_mode(mode: Int) -> Permissions
-p.mode() -> Int                          // bit düzeyinde PERM_MASK ile maskelenir
-p.readonly() -> Bool                     // hiç yazma biti ayarlı değil
+p.mode() -> Int                          // bit düzeyinde PERM_MASK (0o7777) ile maskelenir
+p.readonly() -> Bool                     // sahip yazma biti (S_IWUSR) ayarlı değil
 p.set_readonly(readonly: Bool)
 ```
 
@@ -906,18 +904,17 @@ Aşağıdaki sınırlamalar `core.io` genelinde geçerlidir:
 | `ExitStatus` (Windows) | Ham Windows süreç çıkış kodunu doğrudan depolar (`is_exited()` her zaman `true` değerindedir; `is_signaled()` her zaman `false` ve `signal()` ise `0` değerindedir). |
 | `IoEngine` | Platformlar arası eşzamansız G/Ç çoklama (`io_uring` / `kqueue` / IOCP) kısmi kalmaktadır. |
 
-:::danger{title="Windows `File` G/Ç kullanılamaz"}
+:::caution{title="Windows `File` G/Ç çalışma zamanı kapsamı"}
 
-`Path` / `PathBuf` ayrıştırması tüm platformlarda çalışsa ve `core/io/fs.vr`,
-Windows dizin, üstveri, silme, yeniden adlandırma, sabit bağlantı, kurallılaştırma,
-geçerli dizin ve `ReadDir` işlemlerini `core.sys.windows.kernel32` üzerinden
-bağlasa da **`core/io/file.vr` Windows `File.open`, `read`, `write`, `seek`
-veya `sync` sarmalayıcılarını sağlamaz**. Windows üzerinde `core/io/file.vr`
-yalnızca `safe_close`, `Stat` ve arama-başlangıcı (seek-origin) sabitlerini
-bağlar.
-
-Dolayısıyla dosya tanıtıcısı işlemleri (`File.open`, `File.create`,
-`OpenOptions.open`, `read_to_string`, `write`) **Linux ve macOS**'u hedefler.
+`core/io/file.vr` Windows dosya işlemlerini (`windows_open_file`,
+`windows_close_file`, `read_descriptor`, `write_descriptor`,
+`windows_seek_file`, `windows_duplicate_file`, `file_size`, `full_fsync`
+ve `truncate`) `core.sys.windows.kernel32` ve `core.sys.common` üzerinden,
+`core/io/fs.vr` ise Windows dizin, üstveri, silme, yeniden adlandırma,
+sabit bağlantı, kurallılaştırma, geçerli dizin ve `ReadDir` işlemlerini
+bağlar. Ancak `File` ve `fs` için canlı uçtan uca çalışma zamanı uyumluluğu
+şu anda **Linux ve macOS** üzerinde yürütülmektedir; Windows çalışma zamanı
+yürütmesi CI çalıştırıcılarında doğrulanmamıştır.
 
 :::
 

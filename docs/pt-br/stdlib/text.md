@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` é o módulo mais frágil da árvore — a negação em um receptor inteiro não é despachada, e as falhas subsequentes decorrem disso. `bigint` está completo."
 locale: "pt-br"
 canonicalId: "stdlib/text"
-canonicalSha256: "4bb4f28371832dd5"
+canonicalSha256: "347ef8cbc138554b"
 slug: "/pt-br/docs/stdlib/text"
 ---
 
@@ -50,7 +50,7 @@ fn main() {
     let greeting = b.into_text();
 
     let re = Regex.new("v[a-z]+").unwrap();
-    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+    assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
 
@@ -208,36 +208,15 @@ s.substring(start_char, end_char) -> Text      // intervalo em caracteres
 s.split_at(mid: Int) -> (Text, Text)           // divisão por byte
 ```
 
-:::warning
-
-**Limitação conhecida:** `slice` não impõe seu
-próprio contrato de limites quando interpretado. O corpo declarado declara uma asserção —
-`assert(end >= start && end <= len, "slice end out of bounds")` — mas o
-interpretador faz truncamento silencioso em vez disso:
+`slice(start_byte, end_byte)` valida tanto o intervalo em bytes (`0 <= start <= end <= s.len()`) quanto os limites de caracteres UTF-8 em ambas as extremidades, entrando em pânico se qualquer índice estiver fora dos limites ou cair dentro de um ponto de código multibyte:
 
 ```verum
 fn main() {
     let s: Text = "hello";
-    print(f"1..3  -> {s.slice(1, 3)}");
-    print(f"1..99 -> {s.slice(1, 99)}");
-    print(f"9..99 -> {s.slice(9, 99)}");
-    print(f"3..1  -> {s.slice(3, 1)}");
+    assert_eq(s.slice(1, 3), "el");
+    assert_eq(s.slice(0, s.len()), "hello");
 }
 ```
-
-```text
-1..3  -> el
-1..99 -> ello
-9..99 ->
-3..1  ->
-```
-
-Os três últimos estão todos fora dos limites e nenhum deles sinaliza isso. Verifique
-os índices contra `s.len()` por conta própria em vez de confiar na asserção para
-capturar um erro — uma fatia que retorna silenciosamente menos do que você pediu
-é o modo de falha esperado, não um pânico.
-
-:::
 
 ### Predicados {#predicates}
 

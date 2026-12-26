@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — diagnostik, pelengkapan, hover, contoh penyangkal penyempurnaan, petunjuk CBGR.
 locale: "id"
 canonicalId: "tooling/lsp"
-canonicalSha256: "cd6d86c966da07cc"
+canonicalSha256: "82eb777b12ff0591"
 slug: "/id/docs/tooling/lsp"
 ---
 
@@ -190,17 +190,19 @@ setiap diagnostik parser yang dipulihkan dipancarkan pada span token bermasalahn
 - **Pemformatan berkas penuh, rentang, dan saat mengetik** (dipicu pada `}`, `;`, `\n`, dan
   `>` untuk pipeline `|>`) melalui `verum fmt` (dengan cadangan dalam-LSP ketika
   `fmt.enabled` bernilai `false`).
-- Dapat dikonfigurasi melalui `.verumfmt.toml`:
+- Dapat dikonfigurasi melalui `[fmt]` (atau `[format]`) di `verum.toml` atau `.verum.toml`:
 
 ```toml
-# .verumfmt.toml
-[formatter]
-indent            = 4                # 2 | 4 | "tab"
-max_line_length   = 100
-trailing_comma    = "always"         # never | smart | always
-align_refinements = true             # sejajarkan predikat { self... }
-align_where       = true
-space_around_arrow = true
+# verum.toml
+[fmt]
+max_width      = 100
+indent_size    = 4
+use_spaces     = true
+trailing_comma = true
+sort_imports   = true
+
+[fmt.policy]
+on_parse_error = "fallback"  # fallback | skip | error
 ```
 
 ### Pemfaktoran ulang {#refactoring}
@@ -405,6 +407,7 @@ Di luar LSP 3.17 standar, server Verum mengarahkan metode JSON-RPC berikut:
 
 | Metode                       | Tujuan                                                                                                      |
 |------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `verum/stdlibSource`         | Mengembalikan teks sumber pustaka standar tertanam untuk URI modul `core.*` (digunakan untuk pergi-ke-definisi ke dalam stdlib). |
 | `verum/validateRefinement`   | Memvalidasi penyempurnaan pada posisi kursor; mengembalikan `{ status, valid, diagnostics, performance_ms }` dengan contoh penyangkal dan suntingan perbaikan cepat. |
 | `verum/promoteToChecked`     | Meningkatkan `&T` → `&checked T` dengan komentar bukti; mengembalikan `TextEdit` untuk diterapkan.          |
 | `verum/inferRefinement`      | Menginferensi tipe penyempurnaan terketat untuk suatu simbol dari penggunaannya; mengembalikan `{ inferred_type, confidence, usages, edits }`. |
@@ -517,7 +520,7 @@ tanpa crash, bahkan pada:
 - **Byte NUL** di tengah sumber.
 
 Primitif teks aman-UTF-8 milik server berada di
-`verum_common.text_utf8` dan dibagikan di seluruh LSP, REPL,
+`verum_common::text_utf8` dan dibagikan di seluruh LSP, REPL,
 diagnostik, serta disassembler bytecode:
 
 - `clamp_to_char_boundary(text, byte_offset)` — membulatkan offset

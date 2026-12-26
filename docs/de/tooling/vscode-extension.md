@@ -4,7 +4,7 @@ title: VS-Code-Erweiterung
 description: Verum-Sprachunterstützung für Visual Studio Code — Syntax, LSP, Inlay-Hinweise, Debugger, Profil-Dashboard.
 locale: "de"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "f1e374f23bbb6881"
+canonicalSha256: "254ca5c16c4a1e46"
 slug: "/de/docs/tooling/vscode-extension"
 ---
 
@@ -211,10 +211,11 @@ Literalform und jede Attributform in der
 TextMate-Muster. Wichtige Punkte:
 
 - **Schlüsselwörter**. Alle vier Ebenen — reserviert (`let` / `fn` / `is`),
-  primär (`type` / `where` / `using`), Kontrollfluss, Async, Beweise — werden
-  vollständig erkannt. Rust-artige Schlüsselwörter wie `struct` / `enum` /
-  `trait` / `impl` / `ref` / `move` / `drop` sind **keine** Verum-Syntax und
-  werden nicht hervorgehoben.
+  primär (`type` / `where` / `using`), Kontrollfluss, Async, Beweise sowie
+  Eigentümerschafts-Modifikatoren (`ref` / `move`) — werden vollständig
+  erkannt. Rust-artige `struct`- / `enum`- / `trait`-Deklarationen und
+  `!`-Makros sind **keine** Verum-Syntax und werden nicht als
+  Verum-Schlüsselwörter hervorgehoben.
 - **Zeichenketten**. Dreifache Anführungszeichen `"""..."""` (immer raw, immer
   mehrzeilig), Byte-Strings `b"..."`, interpolierte Strings `f"..."` /
   `f"""..."""` (mit `{expr:format}`-Formatspezifikations-Scope im Inneren),

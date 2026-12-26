@@ -4,7 +4,7 @@ title: VS Code 扩展
 description: "Visual Studio Code 的 Verum 语言支持——语法高亮、LSP、内联提示、调试器与性能剖析仪表盘。"
 locale: "zh"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "f1e374f23bbb6881"
+canonicalSha256: "254ca5c16c4a1e46"
 slug: "/zh/docs/tooling/vscode-extension"
 ---
 
@@ -162,7 +162,7 @@ ${verum.lsp.serverPath} lsp --transport stdio
 
 高亮语法由**文法驱动**：[EBNF 规范](../reference/grammar-ebnf.md)中的每一个关键字、字面量形式和属性形态都有对应的 TextMate 模式。核心要点如下：
 
-- **关键字**。所有四个层级——保留字（`let` / `fn` / `is`）、主关键字（`type` / `where` / `using`）、控制流、异步与证明关键字——均被详尽匹配。Rust 风格的 `struct` / `enum` / `trait` / `impl` / `ref` / `move` / `drop` **不是** Verum 语法，因此不会高亮。
+- **关键字**。所有四个层级——保留字（`let` / `fn` / `is`）、主关键字（`type` / `where` / `using`）、控制流、异步与证明关键字，以及所有权修饰符（`ref` / `move`）——均被详尽匹配。Rust 风格的 `struct` / `enum` / `trait` 声明与 `!` 宏**不是** Verum 语法，因此不会作为 Verum 关键字高亮。
 - **字符串**。三引号 `"""..."""`（始终为原始且支持多行）、字节串 `b"..."`、插值字符串 `f"..."` / `f"""..."""`（内部支持 `{expr:format}` 格式说明符作用域）、字符字面量 `'x'`。
 - **标签字面量**。`sql#"""..."""` 及其约 40 种格式标签（`json`、`json5`、`yaml`、`toml`、`xml`、`html`、`csv`、`rx`、`url`、`d`、`dur`、`ip`、`b64`、`hex`、`sh`、`css`、`lua`、`asm` 等），在适用的标签内提供对应语言的内嵌作用域，并支持 `${expr}` 插值。
 - **精化谓词**。类型引用之后的 `{ self > 0 && self <= 100 }` 形态会被启发式识别，并划入 `meta.refinement.verum` 作用域，其中 `self` 会作为语言变量高亮。

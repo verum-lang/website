@@ -4,7 +4,7 @@ title: Hello, World
 description: "你的第一個 Verum 程式——經典的印出範例、精化型別，以及 SMT 實際運作展示。"
 locale: "zh-tw"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/zh-tw/docs/getting-started/hello-world"
 ---
 
@@ -144,23 +144,21 @@ Hello, Verum v1!
 更新 `src/main.vr`：
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting` 是受精化述詞約束的 `Text`，而 `name` 被限制為 `self.len() <= 50`。限制輸入參數的範圍正是讓回傳合約得以被證明的關鍵：若 `Text` 沒有上界，`"Hello, " + name + "!"` 的長度可能會超過 100 位元組，任何求解器都無法證明 `Greeting`。加上 `name.len() <= 50` 後，每個回傳值的長度必定介於 8 到 58 之間，因此 `!self.is_empty() && self.len() < 100` 永遠成立。
-
-當精化條件落在求解器的可判定片段（decidable fragment）內時，SMT 後端會靜態解除該驗證義務，且**不會產生任何執行期檢查**。在 `application` 設定檔下，凡是求解器無法靜態證明的檢查，都會退回為執行期斷言。
+`Port` 是受精化述詞 `self >= 1 && self <= 65535` 約束的 `Int`。由於 `8080` 與 `443` 在靜態時期即滿足邊界條件，SMT 後端會在編譯期解除這兩個呼叫點的驗證義務（`verum verify` 可在數毫秒內證明 `format_endpoint`），且**不會產生任何執行期檢查**。在 `application` 設定檔下，凡是求解器無法靜態解除的精化義務，都會退回為執行期斷言。
 
 ## 觀察編譯器拒絕不可能成立的精化條件 {#seeing-the-compiler-reject-an-impossible-refinement}
 

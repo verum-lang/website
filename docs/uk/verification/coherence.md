@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Носії стандартної бібліотеки, тризначні вердикти розв'язності та рівні верифікації для операційної когерентності alpha-cert / epsilon-cert."
 locale: "uk"
 canonicalId: "verification/coherence"
-canonicalSha256: "57d4b9c9585abee3"
+canonicalSha256: "a308a357c9b4cc85"
 slug: "/uk/docs/verification/coherence"
 ---
 
@@ -20,7 +20,7 @@ MSFS §10 та Diakrisis 18.T₁ / 18.T₂ / 18.T₃). Поки повне пр�
 
 ## Когерентні стратегії на драбині верифікації {#coherent-strategies-on-the-verification-ladder}
 
-Три стратегії операційної когерентності однаково визначені в AST компілятора
+Три стратегії операційної когерентності є спільними для AST компілятора
 (`verum_ast::attr::VerificationMode`) та у стандартній бібліотеці
 (`core.verify.level.VerificationLevel`):
 
@@ -30,9 +30,11 @@ MSFS §10 та Diakrisis 18.T₁ / 18.T₂ / 18.T₃). Поки повне пр�
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + монітор ε часу виконання. Обмеження за трасою; ≤ 5 хв |
 | `@verify(coherent)` | ω·2+5 | Двонапрямлена перевірка α/ε (сувора). Одноекспоненційний час; ≤ 30 хв |
 
-Обидві сторони відкривають усі 12 варіантів рівнів верифікації (`Runtime`,
+`core.verify.level.VerificationLevel` відкриває 12 варіантів (`Runtime`,
 `Static`, `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
-`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`).
+`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), тоді як AST
+компілятора `verum_ast::attr::VerificationMode` визначає 13 варіантів (ті самі
+12 плюс `ComplexityTyped` для `@verify(complexity_typed)`).
 
 Предикат `requires_coherence_checker(level)` повертає `true` тоді і тільки
 тоді, коли `level` належить до одного з трьох варіантів Coherent, що дозволяє

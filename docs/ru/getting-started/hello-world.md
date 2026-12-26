@@ -4,7 +4,7 @@ title: Привет, мир
 description: "Ваша первая программа на Verum — канонический вывод, тип-уточнение и SMT в действии."
 locale: "ru"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/ru/docs/getting-started/hello-world"
 ---
 
@@ -172,32 +172,27 @@ Hello, Verum v1!
 Обновите `src/main.vr`:
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting` — это `Text`, ограниченный предикатом уточнения, а `name`
-ограничен условием `self.len() <= 50`. Ограничение входного параметра делает
-контракт возвращаемого значения доказуемым: для произвольного неограниченного `Text`
-выражение `"Hello, " + name + "!"` могло бы превысить 100 байт, и ни один решатель
-не смог бы доказать `Greeting`. При `name.len() <= 50` длина каждого возвращаемого
-значения находится в пределах от 8 до 58, поэтому `!self.is_empty() && self.len() < 100`
-всегда выполняется.
-
-Там, где уточнение попадает в разрешимый фрагмент решателя, SMT-бэкенд
-снимает обязательство статически и **проверка времени выполнения не генерируется**.
-В профиле `application` любая проверка, которую решатель не может доказать статически,
-переходит в проверку времени выполнения.
+`Port` — это `Int`, ограниченный предикатом уточнения
+`self >= 1 && self <= 65535`. Поскольку `8080` и `443` удовлетворяют
+границам статически, SMT-бэкенд снимает оба обязательства в местах вызова
+на этапе компиляции (`verum verify` доказывает `format_endpoint` за
+миллисекунды) и **проверка времени выполнения не генерируется**. В профиле
+`application` любое обязательство уточнения, которое решатель не может
+доказать статически, переходит в проверку времени выполнения.
 
 ## Как компилятор отклоняет невыполнимое уточнение {#seeing-the-compiler-reject-an-impossible-refinement}
 

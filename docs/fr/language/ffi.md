@@ -4,7 +4,7 @@ title: FFI
 description: "Documentation Verum : FFI."
 locale: "fr"
 canonicalId: "language/ffi"
-canonicalSha256: "054986943d1a2907"
+canonicalSha256: "9ed28380ae66931b"
 slug: "/fr/docs/language/ffi"
 ---
 
@@ -123,7 +123,7 @@ Les composants du contrat :
 - **`ensures`** — postconditions que la bibliothèque promet.
 - **`memory_effects`** — ce que l’appel lit, écrit, alloue ou désalloue.
   Options :
-  - `Pure` — aucun effet.
+  - `Pure` — aucun effet de bord mémoire (aucune lecture, écriture, allocation ni désallocation).
   - `Reads(path)` — lit dans la région mémoire donnée.
   - `Writes(path)` — écrit dans la région mémoire donnée.
   - `Allocates` — alloue de la nouvelle mémoire sur le tas (l’appelant en

@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 診斷、自動完成、懸停資訊、精化型別反例、CBGR 提示。
 locale: "zh-tw"
 canonicalId: "tooling/lsp"
-canonicalSha256: "cd6d86c966da07cc"
+canonicalSha256: "82eb777b12ff0591"
 slug: "/zh-tw/docs/tooling/lsp"
 ---
 
@@ -139,17 +139,19 @@ slug: "/zh-tw/docs/tooling/lsp"
 
 - 透過 `verum fmt` 提供**全檔案、範圍與輸入時格式化**（於 `}`、`;`、`\n` 以及 `|>` 管線的 `>` 時觸發）
   （當 `fmt.enabled` 為 `false` 時改用 LSP 內建備援格式化器）。
-- 可透過 `.verumfmt.toml` 設定：
+- 可透過 `verum.toml` 或 `.verum.toml` 中的 `[fmt]`（或 `[format]`）設定：
 
 ```toml
-# .verumfmt.toml
-[formatter]
-indent            = 4                # 2 | 4 | "tab"
-max_line_length   = 100
-trailing_comma    = "always"         # never | smart | always
-align_refinements = true             # align { self... } predicates
-align_where       = true
-space_around_arrow = true
+# verum.toml
+[fmt]
+max_width      = 100
+indent_size    = 4
+use_spaces     = true
+trailing_comma = true
+sort_imports   = true
+
+[fmt.policy]
+on_parse_error = "fallback"  # fallback | skip | error
 ```
 
 ### 重構 {#refactoring}
@@ -336,6 +338,7 @@ args = ["lsp"]
 
 | 方法                         | 用途                                                                                                        |
 |------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `verum/stdlibSource`         | 傳回 `core.*` 模組 URI 的內嵌標準程式庫原始碼文字（用於跳轉定義至標準程式庫）。                           |
 | `verum/validateRefinement`   | 驗證游標位置處的精化型別；傳回包含反例與快速修正編輯的 `{ status, valid, diagnostics, performance_ms }`。 |
 | `verum/promoteToChecked`     | 附帶證明註解將 `&T` → `&checked T` 升級；傳回要套用的 `TextEdit` 清單。                                     |
 | `verum/inferRefinement`      | 從符號的使用處推論出最緊緻的精化型別；傳回 `{ inferred_type, confidence, usages, edits }`。                 |
@@ -424,7 +427,7 @@ Verum 的 LSP 遵守嚴格的**任何輸入皆不 panic（no-panic-on-any-input�
 - **格式錯誤的跳脫序列** — 字串與字元常值中的錯誤跳脫，包含未終止的形式。
 - **原始碼中間的 NUL 位元組**。
 
-伺服器的 UTF-8 安全文字原語位於 `verum_common.text_utf8`，並在 LSP、REPL、
+伺服器的 UTF-8 安全文字原語位於 `verum_common::text_utf8`，並在 LSP、REPL、
 診斷系統與位元組碼反組譯器之間共用：
 
 - `clamp_to_char_boundary(text, byte_offset)` — 將位元組偏移量**向下**捨入至

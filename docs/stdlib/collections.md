@@ -1066,9 +1066,9 @@ For "min by custom key", wrap values in `Reverse<T>`:
 
 ```verum
 let mut h: BinaryHeap<Reverse<(Int, Text)>> = BinaryHeap.new();
-h.push(Reverse((3, "three".to_string())));
-h.push(Reverse((1, "one".to_string())));
-let Reverse((k, v)) = h.pop().unwrap();  // (1, "one")
+h.push(Reverse.new((3, "three".to_string())));
+h.push(Reverse.new((1, "one".to_string())));
+let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 ```
 
 ### Protocol implementations

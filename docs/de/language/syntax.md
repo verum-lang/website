@@ -4,7 +4,7 @@ title: Syntax
 description: Die vollständige lexikalische und syntaktische Oberfläche von Verum.
 locale: "de"
 canonicalId: "language/syntax"
-canonicalSha256: "622f1f6496bd26cb"
+canonicalSha256: "df27f9ddb35f0ae8"
 slug: "/de/docs/language/syntax"
 ---
 
@@ -298,16 +298,19 @@ true   false
 
 ### Kontextadaptive Literale {#context-adaptive-literals}
 
-Eine kleine Gruppe nicht-textueller Literale besitzt eine eigene Syntax:
+Hex-Farbliterale besitzen eine eigene eigenständige Literalsyntax:
 
 ```verum
 #FF0000             // Hex-Farbe (RGB — 6 Hex-Ziffern)
 #FF0000FF           // Hex-Farbe (RGBA — 8 Hex-Ziffern)
-@tag                // At-Literal (Tag-Wert)
-$identifier         // Dollar-Literal (Shell-/Makrovariable)
 ```
 
-Hex-Farbliterale nehmen 6 (RGB) oder 8 (RGBA) Hex-Ziffern ohne Typsuffix entgegen.
+Hex-Farbliterale nehmen 6 (RGB) oder 8 (RGBA) Hex-Ziffern ohne Typsuffix
+entgegen. Andere Sigil-Formen gehören zu bestimmten syntaktischen Kontexten
+statt zu eigenständigen Literalen: `@name(...)` ruft eine
+Compile-Time-Meta-Funktion auf (unbekannte Namen lösen `E0410` aus), und
+`$ident` / `${expr}` sind Staging-Splices, die nur innerhalb von
+`quote { ... }`- / `meta`-Rümpfen gültig sind (außerhalb `M401`).
 
 ### Kommentare {#comments}
 

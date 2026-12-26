@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` est le module le plus fragile de l’arborescence — la négation sur un récepteur entier ne se dispatche pas, et les échecs en aval en découlent. `bigint` est complet."
 locale: "fr"
 canonicalId: "stdlib/text"
-canonicalSha256: "4bb4f28371832dd5"
+canonicalSha256: "347ef8cbc138554b"
 slug: "/fr/docs/stdlib/text"
 ---
 
@@ -49,7 +49,7 @@ fn main() {
     let greeting = b.into_text();
 
     let re = Regex.new("v[a-z]+").unwrap();
-    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+    assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
 
@@ -207,36 +207,15 @@ s.substring(start_char, end_char) -> Text      // plage de caractères
 s.split_at(mid: Int) -> (Text, Text)           // découpe par octet
 ```
 
-:::warning
-
-**Limitation connue :** `slice` n’applique pas son
-propre contrat de bornes lorsqu’elle est interprétée. Le corps déclaré affirme —
-`assert(end >= start && end <= len, "slice end out of bounds")` — mais
-l’interpréteur borne silencieusement à la place :
+`slice(start_byte, end_byte)` valide à la fois la plage d’octets (`0 <= start <= end <= s.len()`) et les frontières de caractères UTF-8 aux deux extrémités, en paniquant si l’un des indices est hors bornes ou tombe à l’intérieur d’un point de code multi-octets :
 
 ```verum
 fn main() {
     let s: Text = "hello";
-    print(f"1..3  -> {s.slice(1, 3)}");
-    print(f"1..99 -> {s.slice(1, 99)}");
-    print(f"9..99 -> {s.slice(9, 99)}");
-    print(f"3..1  -> {s.slice(3, 1)}");
+    assert_eq(s.slice(1, 3), "el");
+    assert_eq(s.slice(0, s.len()), "hello");
 }
 ```
-
-```text
-1..3  -> el
-1..99 -> ello
-9..99 ->
-3..1  ->
-```
-
-Les trois derniers cas sont tous hors bornes et aucun ne le signale. Vérifiez
-vous-même les indices par rapport à `s.len()` plutôt que de compter sur l’assertion pour
-attraper une erreur — une tranche qui renvoie silencieusement moins que demandé
-est le mode de défaillance à anticiper, et non une panique.
-
-:::
 
 ### Prédicats {#predicates}
 

@@ -4,7 +4,7 @@ title: Extensão do VS Code
 description: "Verum para VS Code — realce de sintaxe, LSP, dicas embutidas (inlay hints), depurador e painel de perfil."
 locale: "pt-br"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "f1e374f23bbb6881"
+canonicalSha256: "254ca5c16c4a1e46"
 slug: "/pt-br/docs/tooling/vscode-extension"
 ---
 
@@ -204,10 +204,10 @@ formato de atributo na [especificação EBNF](../reference/grammar-ebnf.md)
 possui um padrão TextMate correspondente. Pontos principais:
 
 - **Palavras-chave**. Todos os quatro níveis — reservadas (`let` / `fn` / `is`),
-  primárias (`type` / `where` / `using`), controle de fluxo, assíncrono, prova —
-  são reconhecidos de forma exaustiva. Termos no estilo Rust como `struct` / `enum` / `trait` /
-  `impl` / `ref` / `move` / `drop` **não** são sintaxe de Verum e não
-  são realçados.
+  primárias (`type` / `where` / `using`), controle de fluxo, assíncrono, prova e
+  modificadores de propriedade (`ref` / `move`) — são reconhecidos de forma exaustiva.
+  Declarações no estilo Rust como `struct` / `enum` / `trait` e macros com `!`
+  **não** são sintaxe de Verum e não são realçados como palavras-chave do Verum.
 - **Strings**. Aspas triplas `"""..."""` (sempre brutas, sempre
   multilinha), strings de bytes `b"..."`, interpoladas `f"..."` /
   `f"""..."""` (com escopo de especificador de formato `{expr:format}` interno) e

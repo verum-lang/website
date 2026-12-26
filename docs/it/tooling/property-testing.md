@@ -4,7 +4,7 @@ title: Test basato su proprietà
 description: "Documentazione di Verum: Test basato su proprietà."
 locale: "it"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "4bb7b53e7bc312b2"
+canonicalSha256: "dadb2f7a1d011432"
 slug: "/it/docs/tooling/property-testing"
 ---
 
@@ -13,7 +13,7 @@ slug: "/it/docs/tooling/property-testing"
 Verum include un supporto di prima classe per il test basato su
 proprietà (property-based testing). Contrassegnando una funzione con
 `@property` e fornendole parametri tipizzati, l'harness le passa input
-casuali — 100 per impostazione predefinita — eseguendo uno shrinking
+casuali — 256 per impostazione predefinita (`[test].proptest_cases = 256`) — eseguendo uno shrinking
 integrato in caso di fallimento. Nessuna crate esterna. Nessun
 boilerplate `Arbitrary`. I tipi di raffinamento fungono direttamente da
 specifiche dei generatori: `Int{ it > 0 && it <= 100 }` viene prodotto
@@ -82,7 +82,7 @@ generatore per ciascun parametro e pilota l'interprete VBC in-process:
 ```
 @property discovered   →   read param types from AST
                        →   pick Generator per parameter
-                       →   loop N times (default 100):
+                       →   loop N times (default 256):
                              ├─  fresh SplitMix64 seed per iteration
                              ├─  sample each parameter independently
                              ├─  encode → VBC Value, call function
@@ -254,7 +254,7 @@ fn thorough(x: Int) { ... }
 
 | Chiave | Tipo | Predefinito | Significato |
 |--------|------|-------------|-------------|
-| `runs` | `Int` | `100` | Conteggio positivo delle iterazioni. Sovrascrittura per singola proprietà applicata a quella proprietà. |
+| `runs` | `Int` | `256` | Conteggio positivo delle iterazioni. Sovrascrittura per singola proprietà applicata a quella proprietà (usa `[test].proptest_cases` come valore predefinito). |
 | `seed` | `Int` | casuale | Fissa l'esecuzione a un singolo seed. Con questa impostazione, l'harness esegue esattamente un'iterazione, rendendo la proprietà di fatto un `@test` con input fisso. Usato per bloccare le regressioni in CI. |
 
 Applicare `@ignore` su una proprietà per saltarla proprio come un

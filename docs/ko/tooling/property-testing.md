@@ -4,7 +4,7 @@ title: "속성 테스팅"
 description: "Verum 문서: 속성 테스팅."
 locale: "ko"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "4bb7b53e7bc312b2"
+canonicalSha256: "dadb2f7a1d011432"
 slug: "/ko/docs/tooling/property-testing"
 ---
 
@@ -12,7 +12,7 @@ slug: "/ko/docs/tooling/property-testing"
 
 Verum은 속성 기반 테스팅(property-based testing)을 일급 기능으로
 기본 제공합니다. 함수에 `@property`를 표시하고 타입이 지정된 매개변수를
-부여하면 테스트 하네스가 무작위 입력(기본값 100회)을 공급하고 실패 시
+부여하면 테스트 하네스가 무작위 입력(기본값 256회, `[test].proptest_cases = 256`)을 공급하고 실패 시
 통합 축소(integrated shrinking)를 수행합니다. 외부 크레이트도,
 `Arbitrary` 상용구(boilerplate)도 필요 없습니다. 정제 타입이 생성기
 명세의 역할까지 겸하므로 `Int{ it > 0 && it <= 100 }`는 별도 설정 없이
@@ -79,7 +79,7 @@ test result: ok. 3 passed; 0 failed; 0 ignored
 ```text
 @property 발견         →   AST에서 매개변수 타입 읽기
                        →   매개변수별 Generator 선택
-                       →   N회 반복(기본값 100):
+                       →   N회 반복(기본값 256):
                              ├─  반복마다 새로운 SplitMix64 시드 생성
                              ├─  각 매개변수를 독립적으로 샘플링
                              ├─  VBC Value로 인코딩하여 함수 호출
@@ -242,7 +242,7 @@ fn thorough(x: Int) { ... }
 
 | 키 | 타입 | 기본값 | 의미 |
 |-----|------|---------|---------|
-| `runs` | `Int` | `100` | 양의 정수인 반복 횟수. 해당 속성 하나에 적용되는 속성별 재정의 값입니다. |
+| `runs` | `Int` | `256` | 양의 정수인 반복 횟수. 해당 속성 하나에 적용되는 속성별 재정의 값입니다(기본값 `[test].proptest_cases`). |
 | `seed` | `Int` | 무작위 | 실행을 단일 시드로 고정합니다. 이를 설정하면 하네스가 정확히 1회만 반복하므로 사실상 하드코딩된 입력을 갖는 `@test`처럼 동작합니다. CI 회귀 고정용으로 사용됩니다. |
 
 일반 `@test`와 마찬가지로 속성을 건너뛰려면 `@ignore`를 붙입니다.

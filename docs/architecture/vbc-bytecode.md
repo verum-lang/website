@@ -185,8 +185,8 @@ deserialisation.
 
 ### Archive compatibility and field visibility
 
-The current VBC binary module format is **`2.155`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 155` in `crates/verum_vbc/src/format.rs`). The outer
+The current VBC binary module format is **`2.156`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 156` in `crates/verum_vbc/src/format.rs`). The outer
 `.vbca` archive container carries its own version, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` in
 `crates/verum_vbc/src/archive.rs`), which adds compressed shared

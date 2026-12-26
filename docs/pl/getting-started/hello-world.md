@@ -4,7 +4,7 @@ title: Hello, World
 description: "Twój pierwszy program w Verum — kanoniczne print, typ uściślający oraz SMT w akcji."
 locale: "pl"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/pl/docs/getting-started/hello-world"
 ---
 
@@ -171,31 +171,26 @@ co jest sprawdzane w czasie kompilacji.
 Zaktualizuj `src/main.vr`:
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting` jest typem `Text` ograniczonym predykatem uściślającym, a parametr
-`name` jest ograniczony warunkiem `self.len() <= 50`. Ograniczenie parametru
-wejściowego sprawia, że kontrakt zwracanej wartości daje się udowodnić: przy
-dowolnym nieograniczonym typie `Text` wyrażenie `"Hello, " + name + "!"`
-mogłoby przekroczyć 100 bajtów i żaden solver nie mógłby udowodnić `Greeting`.
-Gdy `name.len() <= 50`, każda zwracana wartość ma długość od 8 do 58, więc
-warunek `!self.is_empty() && self.len() < 100` zawsze zachodzi.
-
-Tam, gdzie uściślenie mieści się w rozstrzygalnym fragmencie solvera, backend
-SMT zamyka zobowiązanie statycznie i **nie emituje żadnego sprawdzenia w czasie
-wykonania**. W profilu `application` każde sprawdzenie, którego solver nie
+`Port` jest typem `Int` ograniczonym predykatem uściślającym
+`self >= 1 && self <= 65535`. Ponieważ `8080` i `443` spełniają te
+ograniczenia statycznie, backend SMT zamyka oba zobowiązania w miejscach
+wywołania w czasie kompilacji (`verum verify` dowodzi `format_endpoint`
+w milisekundy) i **nie emituje żadnego sprawdzenia w czasie wykonania**.
+W profilu `application` każde zobowiązanie uściślenia, którego solver nie
 potrafi rozstrzygnąć statycznie, przechodzi w asercję w czasie wykonania.
 
 ## Odrzucenie niemożliwego uściślenia przez kompilator {#seeing-the-compiler-reject-an-impossible-refinement}

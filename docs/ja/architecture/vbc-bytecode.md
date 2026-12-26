@@ -4,7 +4,7 @@ title: VBC バイトコード
 description: "Verum ドキュメント: VBC バイトコード。"
 locale: "ja"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "498264f38f3256c3"
+canonicalSha256: "3bb0d167c9a43d88"
 slug: "/ja/docs/architecture/vbc-bytecode"
 ---
 
@@ -184,8 +184,8 @@ metadata:            モジュールレベルの属性
 
 ### アーカイブ互換性とフィールド可視性 {#archive-compatibility-and-field-visibility}
 
-現在の VBC バイナリモジュール形式は **`2.155`**（`crates/verum_vbc/src/format.rs` の
-`VERSION_MAJOR = 2`、`VERSION_MINOR = 155`）です。外側の `.vbca` アーカイブコンテナは
+現在の VBC バイナリモジュール形式は **`2.156`**（`crates/verum_vbc/src/format.rs` の
+`VERSION_MAJOR = 2`、`VERSION_MINOR = 156`）です。外側の `.vbca` アーカイブコンテナは
 独自のバージョン **`1.2`**（`crates/verum_vbc/src/archive.rs` の
 `ARCHIVE_VERSION_MAJOR = 1`、`ARCHIVE_VERSION_MINOR = 2`）を保持しており、
 アーカイブ内のモジュールが同一バイトを再保存せずに共通のテーブルプレフィックスを再利用できるよう、

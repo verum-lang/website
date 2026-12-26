@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` 是代码树中最薄弱的模块——整数接收器上的取反（negation）未能分派，其下游的失败均由此引发。`bigint` 已完整实现。"
 locale: "zh"
 canonicalId: "stdlib/text"
-canonicalSha256: "4bb4f28371832dd5"
+canonicalSha256: "347ef8cbc138554b"
 slug: "/zh/docs/stdlib/text"
 ---
 
@@ -44,7 +44,7 @@ fn main() {
     let greeting = b.into_text();
 
     let re = Regex.new("v[a-z]+").unwrap();
-    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+    assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
 
@@ -193,33 +193,15 @@ s.substring(start_char, end_char) -> Text      // 字符范围
 s.split_at(mid: Int) -> (Text, Text)           // 字节切分
 ```
 
-:::warning
-
-**已知限制：** 在解释执行时，`slice` 并未强制执行其自身的边界契约。
-声明的函数体断言——`assert(end >= start && end <= len, "slice end out of bounds")`——
-但解释器却改为静默截断（clamp）：
+`slice(start_byte, end_byte)` 会同时校验字节范围（`0 <= start <= end <= s.len()`）以及两端的 UTF-8 字符边界；如果任一索引越界或落在多字节码点内部，则会触发 panic：
 
 ```verum
 fn main() {
     let s: Text = "hello";
-    print(f"1..3  -> {s.slice(1, 3)}");
-    print(f"1..99 -> {s.slice(1, 99)}");
-    print(f"9..99 -> {s.slice(9, 99)}");
-    print(f"3..1  -> {s.slice(3, 1)}");
+    assert_eq(s.slice(1, 3), "el");
+    assert_eq(s.slice(0, s.len()), "hello");
 }
 ```
-
-```text
-1..3  -> el
-1..99 -> ello
-9..99 ->
-3..1  ->
-```
-
-后三项均已越界，却均未报错。请自行对照 `s.len()` 检查索引，
-切勿依赖该断言捕获错误——越界切片会静默返回少于预期的内容，而非触发 panic。
-
-:::
 
 ### 谓词 {#predicates}
 

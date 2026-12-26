@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zestawy testów zgodności w interpreterze przechodzą w podmodułach core.base (z base/env i base/coercion oznaczonymi jako complete oraz typami podstawowymi jako partial w INVENTORY.md); parytet natywnego AOT oraz pozostałe przypadki brzegowe iteratorów, danych i wyświetlania pozostają śledzone dla poszczególnych podmodułów."
 locale: "pl"
 canonicalId: "stdlib/base"
-canonicalSha256: "c0d58d00374a8dab"
+canonicalSha256: "1cfb1e6e91a71860"
 slug: "/pl/docs/stdlib/base"
 ---
 
@@ -666,7 +666,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -1148,7 +1151,7 @@ samym typie elementu tworzą połączony kursor. Na przykład przeplatanie
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // pierwsza liczba pierwsza > 1000
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // usuń duplikaty z posortowanej listy i połącz przecinkami
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1439,13 +1442,15 @@ let owned: &mut List<Int> = c.to_mut();   // klonuje, jeśli Borrowed
 
 ### `Pin<T>` {#pin}
 
+`Pin<T>` (`public type affine Pin<T> is { storage: Heap<T> }`) posiada swój
+ładunek w alokacji `Heap<T>` pod stabilnym adresem przy przenoszeniu
+opakowania. Dostęp współdzielony przez `get_ref()` / `as_ref()` utrzymuje
+ładunek na miejscu dla dowolnego `T`.
+
 `pin.set(value)` wymaga `T: Unpin`. Zapisuje zamiennik i zwraca poprzednią
 wartość. Wywołujący przejmuje własność tej wartości i musi ją skonsumować,
-gdy `T` jest liniowe. Wywołanie `pin.into_inner()` przenosi zamiennik do
-wywołującego.
-
-Ładunek mieszka bezpośrednio (inline) w opakowaniu. Przeniesienie opakowania
-może zmienić adres ładunku.
+gdy `T` jest liniowe. Wywołanie `pin.into_inner()` wydobywa ładunek
+(również wymagając `T: Unpin`).
 
 ### Pomocniki surowych wskaźników i pamięci {#raw-pointer-and-memory-helpers}
 

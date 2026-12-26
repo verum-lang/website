@@ -4,7 +4,7 @@ title: Testes
 description: "Documentação do Verum: Testes."
 locale: "pt-br"
 canonicalId: "tooling/testing"
-canonicalSha256: "46e7e9e7b58de0d7"
+canonicalSha256: "52b4e628c3c691ad"
 slug: "/pt-br/docs/tooling/testing"
 ---
 
@@ -213,7 +213,7 @@ assert_ok(result);
 assert_err(result);
 
 // Adicionadas para testes com qualidade de referência
-assert_approx_eq(left, right, tolerance = 1e-9);  // Comparação de Float
+assert_approx_eq(left, right, 1e-9);              // Comparação de Float (tolerância posicional)
 assert_between(value, lo, hi);                    // intervalo inclusivo
 assert_is_sorted(&list);                          // ordem crescente
 assert_contains(&list, &needle);                  // pertinência
@@ -246,7 +246,7 @@ realizar unwinding, portanto `catch_unwind` não as intercepta.
 Testes de propriedades recebem parâmetros tipados. O harness sintetiza
 geradores a partir dos tipos dos parâmetros (incluindo **tipos de refinamento**
 — assim, `Int{ it > 0 && it < 1024 }` é gerado dentro do intervalo gratuitamente),
-executa a função 100 vezes por padrão e reduz qualquer falha para um
+executa a função 256 vezes por padrão (`[test].proptest_cases = 256`) e reduz qualquer falha para um
 contraexemplo mínimo.
 
 ```verum

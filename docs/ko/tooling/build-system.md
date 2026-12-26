@@ -4,7 +4,7 @@ title: 빌드 시스템
 description: "Verum 문서: 빌드 시스템."
 locale: "ko"
 canonicalId: "tooling/build-system"
-canonicalSha256: "7ad4569d9e75f585"
+canonicalSha256: "fe8f6b13aefdc589"
 slug: "/ko/docs/tooling/build-system"
 ---
 
@@ -17,21 +17,20 @@ slug: "/ko/docs/tooling/build-system"
 
 세 가지 내장 프로파일:
 
-- **`dev`** (기본값) — 빠른 컴파일, 디버그 정보, CBGR(권한 기반 세대 참조) 활성화, `@verify(static)`.
-- **`release`** — LLVM -O3, LTO, 심볼 제거(stripped), 공격적인 CBGR 승격.
-- **`bench`** — release + 프로파일 기반 힌트, 디버그 심볼 유지.
+- **`dev`** (기본값) — 빠른 컴파일, 디버그 정보, CBGR(권한 기반 세대 참조) 활성화, `@verify(runtime)`.
+- **`release`** — LLVM `-O3`, LTO, 공격적인 CBGR 승격(`cbgr_checks = "optimized"`).
+- **`bench`** — 프로파일링을 위해 디버그 심볼을 유지하는 릴리스 최적화.
 
-`verum.toml`에서 사용자 지정 설정을 구성할 수 있습니다:
+`verum.toml`에서 사용자 지정 설정을 구성할 수 있습니다(`Profile`의 `[profile.<name>]` 필드):
 
 ```toml
 [profile.release]
-optimize = "aggressive"        # none | balanced | aggressive
-lto      = "thin"              # off | thin | full
-codegen-units = 1              # fewer = better optimisation, slower compile
-strip    = true
-panic    = "abort"             # abort | unwind
-debug    = false
-incremental = false            # force clean build per change
+opt_level     = 3              # 0 | 1 | 2 | 3
+lto           = true           # true | false
+codegen_units = 1              # fewer = better optimisation, slower compile
+debug         = false
+incremental   = false          # force clean build per change
+cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
 
 [verify]
 default_strategy  = "formal"

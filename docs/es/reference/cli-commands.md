@@ -4,7 +4,7 @@ title: Comandos de la CLI
 description: "Documentación de Verum: Comandos de la CLI."
 locale: "es"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "080b5ba08a1dfb50"
+canonicalSha256: "5739c502866d1d00"
 slug: "/es/docs/reference/cli-commands"
 ---
 
@@ -244,7 +244,7 @@ Opciones:
 - `--stdin` — lee el código fuente desde la entrada estándar y escribe la salida formateada en stdout.
 - `--stdin-filename <PATH>` — nombre de archivo usado para diagnósticos al leer desde `--stdin`.
 - `--threads <N>` — número de hilos de trabajo para formateo de múltiples archivos.
-- `--on-parse-error <MODE>` — comportamiento cuando un archivo falla al analizarse sintácticamente (skip o error).
+- `--on-parse-error <MODE>` — comportamiento cuando un archivo falla al analizarse sintácticamente (`fallback`, `skip` o `error`; predeterminado `fallback`).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -373,9 +373,13 @@ proyecto, cuando se omite `FILE`). Consulte también
 **[Verificación → Flujo de trabajo CLI](/es/docs/verification/cli-workflow)**.
 
 **Estrategia**:
-- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal |
-  fast | thorough | certified | synthesize` (alias: `none → runtime`,
-  `proof → formal`). **Predeterminado `proof`** (= `formal`).
+- `--mode <strategy>` / `-m <strategy>` — `runtime | proof | thorough |
+  certified | compare | cubical | dependent`. **Predeterminado `proof`**.
+  (`runtime` ejecuta solo comprobaciones en tiempo de ejecución; `thorough` hace
+  cumplir invariantes de bucle y medidas de terminación; `certified` vuelve a
+  comprobar la formación en el núcleo de pruebas antes de SMT; `compare`
+  contrasta el coste en tiempo de ejecución frente al de demostración; `cubical`
+  y `dependent` habilitan canalizaciones de tácticas dedicadas.)
 - `--solver <auto|portfolio|capability>` — predeterminado `auto`.
   Selecciona el modo de despacho de verificación (`auto`, `portfolio` en paralelo o
   enrutamiento `capability`). Los valores desconocidos devuelven un error con la lista de valores aceptados.

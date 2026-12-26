@@ -4,7 +4,7 @@ title: 함수
 description: "Verum 문서: 함수."
 locale: "ko"
 canonicalId: "language/functions"
-canonicalSha256: "62ce9219b1b6ccb0"
+canonicalSha256: "387560e6d70810a1"
 slug: "/ko/docs/language/functions"
 ---
 
@@ -33,11 +33,12 @@ public async fn invoke(callback: async fn(&mut Int) -> Int,
 
 ## 함수 수식어 {#function-modifiers}
 
-순서가 중요합니다. 문법(`verum.ebnf`의 `function_modifiers`)에 정의된 전체 목록은 다음과 같습니다:
+가시성은 함수 수식어 앞에 위치합니다(`visibility`와 `function_modifiers`는 `verum.ebnf`에서 별도의 생성 규칙입니다). 가시성 형식은 `public`(또는 축약형 `pub`), `public(cog)`, `public(super)`, `public(in path)`, `internal`(현재 정의한 모듈로 제한됨), `protected`, 그리고 `private`(생략 시 기본값)입니다.
+
+`function_modifiers`는 순서가 중요합니다:
 
 | 수식어 | 의미 | 함의 |
 |--------|------|------|
-| `pub` / `internal` / `pub(super)` / `pub(in path)` | 가시성 | — |
 | `pure` | 추론된 계산 속성 검사를 요청 | 컨텍스트 절 확장 없음; 아래 제한 사항 참조 |
 | `meta` / `meta(N)` | 스테이지 N에서 컴파일 타임 실행 가능 | `pure`; meta 컨텍스트만 `using` 가능 |
 | `async` | 즉시 실행되어 선언된 결과를 반환 | 별도 태스크에는 `spawn` 사용; 명시적 퓨처는 자체 폴링(polling) 계약을 가짐 |

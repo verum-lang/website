@@ -6,11 +6,9 @@ status: partial
 status_detail: "解释器一致性测试覆盖了 I/O 各子模块中的纯数据与构造路径。Reader、Writer、Cursor 和 File 的读/写/定位操作仍受限于基于 mount 作用域感知的方法分发。实时 I/O 与进程执行需要单独的测试夹具覆盖。"
 status_defects:
   - area: "io.protocols"
-    summary: "Sink.write / EmptyReader.read / Cursor.read 在裸名称遮蔽下可能错误分发到 sys_read/sys_write"
-  - area: "io.protocols"
-    summary: "在 IoResult<T> 上使用 `?` 运算符通过 Err 传播时会丢失 StreamError.kind"
+    summary: "默认 Read/Write 适配器分发与 Cursor 别名回归测试在解释器下已通过；Tier-1 原生对等性尚待完整验证"
   - area: "io.file"
-    summary: "Windows 平台 File.open/read/write 包装器不可用（core.io.fs 已提供 Windows 目录、元数据与 ReadDir 包装器）"
+    summary: "Windows File 系统调用在源码层面已绑定 kernel32/common 包装器；Windows 运行器上的原生运行时执行尚未经过验证"
   - area: "io.fs"
     summary: "FileType 暴露 4 个变体（File、Dir、Symlink、Unknown），而非全部 POSIX 特殊文件类型"
   - area: "io.process"
@@ -19,7 +17,7 @@ status_defects:
     summary: "通过 IoEngine.poll 进行的异步 I/O 轮询在各平台上仍为部分支持"
 locale: "zh"
 canonicalId: "stdlib/io"
-canonicalSha256: "7ff2d966db50edfa"
+canonicalSha256: "8c3869ed27070bf7"
 slug: "/zh/docs/stdlib/io"
 ---
 
@@ -77,7 +75,7 @@ fn main() {
 | `buffer.vr` | **部分实现（partial）** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) —— 缓冲区容量常量（`DEFAULT_BUF_CAPACITY=8192`、`MIN_BUF_CAPACITY=64`）以及 `FdReader`、`BufferCursor`（`Cursor<T>`）、`BufReader`、`BufWriter` 的构造。 |
 | `path.vr` | **部分实现（partial）** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) —— `Path` 不可变接口（`parent`、`file_name`、`file_stem`、`extension`、`starts_with`、`ends_with`、`strip_prefix`）、`Component` 变体，以及 `PathBuf` 的构造与 `push` 变更操作。 |
 | `stdio.vr` | **部分实现（partial）** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) —— 工厂函数（`stdin`/`stdout`/`stderr`）、锁包装器及 `print`/`println`/`eprint`/`eprintln`；锁包装器作为标记句柄，不提供互斥保护。 |
-| `file.vr` | **部分实现（partial）** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) —— `O_*` 常量、`OpenOptions` 流式构造器与 `File.options` 工厂函数；Windows 文件打开、读取与写入包装器不可用。 |
+| `file.vr` | **部分实现（partial）** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) —— `O_*` 常量、`OpenOptions` 流式构造器、`File.options` 工厂函数，以及跨 Linux/macOS/Windows 的系统调用绑定（运行时测试目前在 POSIX 主机上执行）。 |
 | `fs.vr` | **部分实现（partial）** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) —— `FileType`（4 个变体）、`Permissions` 模式往返转换，以及 POSIX 与 Windows 下的目录、元数据与 `ReadDir` 操作。 |
 | `process.vr` | **部分实现（partial）** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) —— `Stdio`（3 个变体）、基于 POSIX `waitpid` 编码的 `ExitStatus` 及 `Command` 流式构造器。 |
 | `core.async.io_protocols` | **部分实现（partial）** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) —— 读、写与刷新 Future 的构造，以及所有权型 `WriteFuture<W>.await` 在挂起、部分进展、空缓冲区、`WriteZero` 与 I/O 错误上的轮询。 |
@@ -621,8 +619,8 @@ type FileType is
 type Permissions is { mode: Int };
 
 Permissions.from_mode(mode: Int) -> Permissions
-p.mode() -> Int                          // 按位掩码屏蔽至 PERM_MASK
-p.readonly() -> Bool                     // 未设置任何写权限位
+p.mode() -> Int                          // 按位掩码屏蔽至 PERM_MASK (0o7777)
+p.readonly() -> Bool                     // 所有者写权限位 (S_IWUSR) 未设置
 p.set_readonly(readonly: Bool)
 ```
 
@@ -813,17 +811,16 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 | `ExitStatus`（Windows） | 直接存储原始 Windows 进程退出码（`is_exited()` 恒为 `true`；`is_signaled()` 恒为 `false`，`signal()` 为 `0`）。 |
 | `IoEngine` | 跨平台异步 I/O 多路复用（`io_uring` / `kqueue` / IOCP）仍为部分支持。 |
 
-:::danger{title="Windows 平台 `File` I/O 不可用"}
+:::caution{title="Windows 平台 `File` I/O 运行时覆盖情况"}
 
-尽管 `Path` / `PathBuf` 路径解析可在所有平台上正常工作，且 `core/io/fs.vr`
-已通过 `core.sys.windows.kernel32` 绑定了 Windows 下的目录、元数据、删除、
-重命名、硬链接、规范化、当前目录与 `ReadDir` 操作，但**`core/io/file.vr`
-不提供 Windows 下的 `File.open`、`read`、`write`、`seek` 或 `sync`
-包装器**。在 Windows 上，`core/io/file.vr` 仅绑定了 `safe_close`、`Stat`
-以及定位起点常量。
-
-因此，文件句柄操作（`File.open`、`File.create`、`OpenOptions.open`、
-`read_to_string`、`write`）面向 **Linux 与 macOS**。
+`core/io/file.vr` 已通过 `core.sys.windows.kernel32` 和 `core.sys.common`
+绑定了 Windows 文件操作（`windows_open_file`、`windows_close_file`、
+`read_descriptor`、`write_descriptor`、`windows_seek_file`、
+`windows_duplicate_file`、`file_size`、`full_fsync` 与 `truncate`），
+且 `core/io/fs.vr` 已绑定 Windows 下的目录、元数据、删除、重命名、
+硬链接、规范化、当前目录与 `ReadDir` 操作。然而，`File` 与 `fs` 的
+端到端实时运行时一致性测试目前仅在 **Linux 与 macOS** 上执行；
+Windows 运行时执行在 CI 运行器上尚未经过验证。
 
 :::
 

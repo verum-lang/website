@@ -4,7 +4,7 @@ title: Hola, mundo
 description: "Tu primer programa en Verum: el print canónico, un tipo de refinamiento y SMT en acción."
 locale: "es"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/es/docs/getting-started/hello-world"
 ---
 
@@ -180,33 +180,28 @@ debe satisfacerlo, y se comprueba en tiempo de compilación.
 Actualiza `src/main.vr`:
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting` es un `Text` restringido por un predicado de refinamiento, y
-`name` está acotado a `self.len() <= 50`. Acotar el parámetro de entrada
-es lo que hace demostrable el contrato de retorno: con un `Text`
-arbitrario sin cota, `"Hello, " + name + "!"` podría superar los 100 bytes
-y ningún solucionador podría demostrar `Greeting`. Con `name.len() <= 50`,
-todo valor devuelto tiene una longitud entre 8 y 58, de modo que
-`!self.is_empty() && self.len() < 100` siempre se cumple.
-
-Cuando un refinamiento cae dentro del fragmento decidible del
-solucionador, el backend SMT descarga la obligación de forma estática y
-**no se emite ninguna comprobación en tiempo de ejecución**. Bajo el perfil
-`application`, cualquier comprobación que el solucionador no pueda
-descargar estáticamente recurre a una aserción en tiempo de ejecución.
+`Port` es un `Int` restringido por el predicado de refinamiento
+`self >= 1 && self <= 65535`. Como `8080` y `443` satisfacen los límites
+de forma estática, el backend SMT descarga ambas obligaciones en el sitio de
+llamada en tiempo de compilación (`verum verify` demuestra `format_endpoint`
+en milisegundos) y **no se emite ninguna comprobación en tiempo de ejecución**.
+Bajo el perfil `application`, cualquier obligación de refinamiento que el
+solucionador no pueda descargar estáticamente recurre a una aserción en
+tiempo de ejecución.
 
 ## Ver al compilador rechazar un refinamiento imposible {#seeing-the-compiler-reject-an-impossible-refinement}
 

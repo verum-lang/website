@@ -4,7 +4,7 @@ title: Команди CLI
 description: "Документація Verum: Команди CLI."
 locale: "uk"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "080b5ba08a1dfb50"
+canonicalSha256: "5739c502866d1d00"
 slug: "/uk/docs/reference/cli-commands"
 ---
 
@@ -251,7 +251,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--stdin` — зчитувати вихідний код зі стандартного вводу й виводити відформатований результат у stdout.
 - `--stdin-filename <PATH>` — ім'я файлу, що використовується в діагностиці при читанні з `--stdin`.
 - `--threads <N>` — кількість робочих потоків для форматування кількох файлів.
-- `--on-parse-error <MODE>` — поведінка, коли файл не вдається розібрати (`skip` або `error`).
+- `--on-parse-error <MODE>` — поведінка, коли файл не вдається розібрати (`fallback`, `skip` або `error`; типово `fallback`).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -380,9 +380,13 @@ sarif / tap / gha), а також шляхи з базовою лінією чи
 **[Верифікація → Робочий процес CLI](/uk/docs/verification/cli-workflow)**.
 
 **Стратегія**:
-- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal |
-  fast | thorough | certified | synthesize` (псевдоніми: `none → runtime`,
-  `proof → formal`). **Типово `proof`** (= `formal`).
+- `--mode <strategy>` / `-m <strategy>` — `runtime | proof | thorough |
+  certified | compare | cubical | dependent`. **Типово `proof`**.
+  (`runtime` запускає лише перевірки часу виконання; `thorough` забезпечує
+  інваріанти циклів і міри завершуваності; `certified` повторно перевіряє
+  формування ядра доведення перед SMT; `compare` зіставляє вартість часу
+  виконання та доведення; `cubical` і `dependent` вмикають спеціалізовані
+  конвеєри тактик.)
 - `--solver <auto|portfolio|capability>` — типово `auto`.
   Обирає режим диспетчеризації верифікації (`auto`, паралельний `portfolio` або
   маршрутизація за можливостями `capability`). Невідомі значення викликають

@@ -4,7 +4,7 @@ title: 测试
 description: "Verum 文档：测试。"
 locale: "zh"
 canonicalId: "tooling/testing"
-canonicalSha256: "46e7e9e7b58de0d7"
+canonicalSha256: "52b4e628c3c691ad"
 slug: "/zh/docs/tooling/testing"
 ---
 
@@ -165,7 +165,7 @@ assert_ok(result);
 assert_err(result);
 
 // 为参考级测试质量而新增的断言
-assert_approx_eq(left, right, tolerance = 1e-9);  // 浮点数比较
+assert_approx_eq(left, right, 1e-9);              // 浮点数比较（位置参数容差）
 assert_between(value, lo, hi);                    // 闭区间检查
 assert_is_sorted(&list);                          // 升序检查
 assert_contains(&list, &needle);                  // 成员包含检查
@@ -188,7 +188,7 @@ assert(r.is_err());
 
 ## 基于属性的测试 {#property-based-testing}
 
-属性测试接收带类型的参数。测试框架会从参数类型（包括**精化类型**——因此 `Int{ it > 0 && it < 1024 }` 会自动在界内生成）合成生成器，默认将函数运行 100 次，并在出现失败时将输入收缩为最小反例。
+属性测试接收带类型的参数。测试框架会从参数类型（包括**精化类型**——因此 `Int{ it > 0 && it < 1024 }` 会自动在界内生成）合成生成器，默认将函数运行 256 次（`[test].proptest_cases = 256`），并在出现失败时将输入收缩为最小反例。
 
 ```verum
 @property

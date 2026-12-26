@@ -6,11 +6,9 @@ status: partial
 status_detail: "Die Interpreter-Konformität deckt reine Daten- und Konstruktionspfade über die I/O-Submodule hinweg ab. Read, Write und Seek auf Reader, Writer, Cursor und File bleiben durch die Mount-Scope-abhängige Methodendispatsch-Auflösung eingeschränkt. Live-I/O und Prozessausführung erfordern eine eigene Fixture-Abdeckung."
 status_defects:
   - area: "io.protocols"
-    summary: "Sink.write / EmptyReader.read / Cursor.read können bei Überdeckung durch unqualifizierte Namen fälschlich an sys_read/sys_write dispatchen"
-  - area: "io.protocols"
-    summary: "Der `?`-Operator auf IoResult<T> verliert StreamError.kind bei der Err-Weitergabe"
+    summary: "Standardmäßiges Read/Write-Adapter-Dispatching und Cursor-Alias-Regressionen bestehen unter dem Interpreter; die native Tier-1-Parität steht noch unter vollständiger Verifikation aus"
   - area: "io.file"
-    summary: "Windows-Wrapper für File.open/read/write sind nicht verfügbar (core.io.fs stellt Windows-Wrapper für Verzeichnisse, Metadaten und ReadDir bereit)"
+    summary: "Windows-File-Syscalls binden kernel32/common-Wrapper auf Quellebene; die native Laufzeitausführung auf Windows-Runnern bleibt unverifiziert"
   - area: "io.fs"
     summary: "FileType stellt 4 Varianten (File, Dir, Symlink, Unknown) statt aller speziellen POSIX-Dateitypen bereit"
   - area: "io.process"
@@ -19,7 +17,7 @@ status_defects:
     summary: "Asynchrones I/O-Polling über IoEngine.poll bleibt plattformübergreifend teilweise"
 locale: "de"
 canonicalId: "stdlib/io"
-canonicalSha256: "7ff2d966db50edfa"
+canonicalSha256: "8c3869ed27070bf7"
 slug: "/de/docs/stdlib/io"
 ---
 
@@ -83,7 +81,7 @@ fn main() {
 | `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — Pufferkapazitätskonstanten (`DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64`) sowie Konstruktion von `FdReader`, `BufferCursor` (`Cursor<T>`), `BufReader` und `BufWriter`. |
 | `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — unveränderliche `Path`-Oberfläche (`parent`, `file_name`, `file_stem`, `extension`, `starts_with`, `ends_with`, `strip_prefix`), `Component`-Varianten sowie `PathBuf`-Konstruktion und `push`-Mutation. |
 | `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — Factory-Funktionen (`stdin`/`stdout`/`stderr`), Lock-Wrapper und `print`/`println`/`eprint`/`eprintln`; die Lock-Wrapper fungieren als Marker-Handles ohne wechselseitige Ausschließung. |
-| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*`-Konstanten, Fluent-Builder `OpenOptions` und Factory `File.options`; Windows-Wrapper zum Öffnen, Lesen und Schreiben von Dateien sind nicht verfügbar. |
+| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*`-Konstanten, Fluent-Builder `OpenOptions`, Factory `File.options` sowie plattformübergreifende Linux-/macOS-/Windows-Syscall-Bindings (Laufzeittests werden derzeit auf POSIX-Hosts ausgeführt). |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 Varianten), `Permissions`-Modus-Roundtrip sowie POSIX- und Windows-Operationen für Verzeichnisse, Metadaten und `ReadDir`. |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 Varianten), `ExitStatus` über POSIX-`waitpid`-Kodierung und Fluent-Builder `Command`. |
 | `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — Konstruktion von Read-, Write- und Flush-Futures sowie Polling besitzender `WriteFuture<W>.await` für Pending, Teilfortschritt, leere Puffer, `WriteZero` und I/O-Fehler. |
@@ -690,8 +688,8 @@ type FileType is
 type Permissions is { mode: Int };
 
 Permissions.from_mode(mode: Int) -> Permissions
-p.mode() -> Int                          // bitweise mit PERM_MASK maskiert
-p.readonly() -> Bool                     // keine Schreib-Bits gesetzt
+p.mode() -> Int                          // bitweise mit PERM_MASK (0o7777) maskiert
+p.readonly() -> Bool                     // Eigentümer-Schreibbit (S_IWUSR) nicht gesetzt
 p.set_readonly(readonly: Bool)
 ```
 
@@ -893,18 +891,17 @@ In `core.io` gelten die folgenden Einschränkungen:
 | `ExitStatus` (Windows) | Speichert den rohen Windows-Prozess-Exit-Code direkt (`is_exited()` ist stets `true`; `is_signaled()` ist stets `false`, `signal()` ist `0`). |
 | `IoEngine` | Plattformübergreifendes asynchrones I/O-Multiplexing (`io_uring` / `kqueue` / IOCP) bleibt teilweise. |
 
-:::danger{title="Windows-`File`-I/O ist nicht verfügbar"}
+:::caution{title="Laufzeitabdeckung für Windows-`File`-I/O"}
 
-Während das `Path`-/`PathBuf`-Parsing auf allen Plattformen funktioniert und
-`core/io/fs.vr` Windows-Operationen für Verzeichnisse, Metadaten, Löschen,
-Umbenennen, Hardlinks, Kanonisierung, aktuelles Verzeichnis und `ReadDir` über
-`core.sys.windows.kernel32` einbindet, **stellt `core/io/file.vr` keine
-Windows-Wrapper für `File.open`, `read`, `write`, `seek` oder `sync` bereit**.
-Unter Windows bindet `core/io/file.vr` nur `safe_close`, `Stat` und
-Seek-Ursprungskonstanten.
-
-Dateihandle-Operationen (`File.open`, `File.create`, `OpenOptions.open`,
-`read_to_string`, `write`) zielen daher auf **Linux und macOS** ab.
+`core/io/file.vr` bindet Windows-Dateioperationen (`windows_open_file`,
+`windows_close_file`, `read_descriptor`, `write_descriptor`,
+`windows_seek_file`, `windows_duplicate_file`, `file_size`, `full_fsync`
+und `truncate`) über `core.sys.windows.kernel32` und `core.sys.common` ein,
+und `core/io/fs.vr` bindet Windows-Operationen für Verzeichnisse,
+Metadaten, Löschen, Umbenennen, Hardlinks, Kanonisierung, aktuelles
+Verzeichnis und `ReadDir` ein. Die End-to-End-Laufzeitkonformität für
+`File` und `fs` läuft derzeit jedoch auf **Linux und macOS**; die
+Windows-Laufzeitausführung bleibt auf CI-Runnern unverifiziert.
 
 :::
 

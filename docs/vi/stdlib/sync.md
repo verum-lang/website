@@ -13,7 +13,7 @@ status_defects:
     summary: "Quá trình biên dịch gốc có thể từ chối các lời gọi qua bộ khởi tạo tổng quát. Một lớp bao bọc chuyển tiếp tham chiếu tới bản ghi đã lưu trữ có thể thất bại khi bên gọi đọc một trường."
 locale: "vi"
 canonicalId: "stdlib/sync"
-canonicalSha256: "565690a8eed93ea3"
+canonicalSha256: "4e8b5f4548baff25"
 slug: "/vi/docs/stdlib/sync"
 ---
 
@@ -45,6 +45,20 @@ và các giao thức đánh dấu `Send`/`Sync`.
 
 Mọi khóa trong mô-đun này đều được **hậu thuẫn bởi futex**: khi xảy ra tranh chấp, luồng sẽ tạm dừng
 (hoặc tác vụ trên runtime bất đồng bộ) thay vì quay vòng bận (busy-spinning).
+
+### Lựa chọn cơ chế đồng bộ {#choosing-a-primitive}
+
+| Nhu cầu | Cơ chế nguyên thủy | Ghi chú |
+|---|---|---|
+| Bộ đếm, cờ hoặc con trỏ không khóa đơn lẻ | `AtomicInt` / `AtomicU*` / `AtomicBool` / `AtomicPtr<T>` | Chi phí phụ trội thấp nhất; chọn `MemoryOrdering` tường minh. |
+| Loại trừ lẫn nhau trên trạng thái khả biến dùng chung | `Mutex<T>` | Truy cập độc quyền; nhiễm độc mang tính khuyến cáo (`mutex.poison()`). |
+| Trạng thái dùng chung đọc nhiều với ít bên ghi | `RwLock<T>` | Nhiều bên đọc đồng thời, ghi độc quyền ưu tiên bên ghi. |
+| Khởi tạo lười một lần | `Once` / `OnceLock<T>` | Chạy bộ khởi tạo một lần; `OnceLock<T>` lưu trữ kết quả. |
+| Giấy phép đồng thời có giới hạn | `Semaphore` / `SemaphoreGuard` | Giấy phép đếm; `Semaphore.binary()` tương đương `new(1)`. |
+| Chờ cho đến khi một vị từ trở thành đúng | `Condvar` + `Mutex<T>` | Kiểm tra lại vị từ trong vòng lặp qua `wait_while`. |
+| Điểm hẹn / các pha N luồng kích thước cố định | `Barrier` / `Phaser` / `CountDownLatch` | Một `is_leader()` cho mỗi thế hệ `Barrier`. |
+| Chờ một nhóm tác vụ động hoàn thành | `WaitGroup` | `add(n)` trước khi khởi chạy, `done()` mỗi worker, `wait()` để hội tụ. |
+| Các tác vụ bất đồng bộ không chặn trên bộ thực thi | [`core.async`](/vi/docs/stdlib/async) | Ưu tiên kênh bất đồng bộ, `AsyncSemaphore` và `Nursery` thay vì chặn luồng OS. |
 
 ## Trạng thái mô-đun {#module-status}
 
@@ -196,7 +210,10 @@ dự kiến sau đây như một bảo đảm đồng bộ hóa đã được ki
 
 ```verum
 {
-    let mut g = config.lock().unwrap_or_else(|p| p.into_inner());
+    let mut g = match config.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     g.apply(update);
 }   // điểm giải phóng dự kiến; xem giới hạn thời gian sống ở trên
 ```
@@ -311,7 +328,7 @@ Một bên chờ chụp nhanh chuỗi 32-bit trong khi đang giữ mutex, giải
 
 `wait_timeout` trả về `LockResult<(MutexGuard<T>, Bool)>`: guard đã lấy lại được ghép trực tiếp với một cờ boolean hết thời gian chờ (`true` khi hết thời gian chờ, `false` khi được thông báo hoặc thức dậy giả). Thời lượng không dương yêu cầu lấy lại ngay lập tức. Một mutex bị nhiễm độc trả về `PoisonError<(MutexGuard<T>, Bool)>` mang theo cả guard lẫn cờ hết thời gian chờ.
 
-Trình thông dịch so sánh chuỗi và đăng ký bên chờ dưới một khóa hàng đợi duy nhất. Đánh thức một địa chỉ rỗng trả về không. Lệnh phát quảng bá (broadcast) chỉ chạm tới các luồng đã đăng ký tại địa chỉ đó. Một hàm gọi lại `ThreadBuilder.spawn` gọi `Mutex.lock` hoặc `Condvar.notify_one` có thể bị từ chối vì trình biên dịch thiếu bằng chứng thuộc tính đồng bộ cho phương thức được nhập khẩu. Thao tác chặn gốc cũng phụ thuộc vào việc dọn dẹp guard và phần triển khai futex của nền tảng đích. Bộ phát futex gốc sinh ra các phép toán Darwin mà không chọn hệ điều hành đích. [Triển khai tạm dừng của trình thông dịch](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Triển khai futex gốc](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
+Trình thông dịch so sánh chuỗi và đăng ký bên chờ dưới một khóa hàng đợi duy nhất. Đánh thức một địa chỉ rỗng trả về không. Lệnh phát quảng bá (broadcast) chỉ chạm tới các luồng đã đăng ký tại địa chỉ đó. Một hàm gọi lại `ThreadBuilder.spawn` gọi `Mutex.lock` hoặc `Condvar.notify_one` có thể bị từ chối vì trình biên dịch thiếu bằng chứng thuộc tính đồng bộ cho phương thức được nhập khẩu. Thao tác chặn gốc cũng phụ thuộc vào việc dọn dẹp guard và phần triển khai futex của nền tảng đích (chọn `__ulock_wait`/`__ulock_wake` của Darwin trên macOS và `SYS_futex` trực tiếp trên Linux thông qua kiểm tra target-triple). [Triển khai tạm dừng của trình thông dịch](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Triển khai futex gốc](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
 ```verum
 // `producer_consumer_pair<T>(initial: T) -> (Mutex<T>, Condvar)` nhận
@@ -320,13 +337,19 @@ Trình thông dịch so sánh chuỗi và đăng ký bên chờ dưới một kh
 let (mu, cv) = producer_consumer_pair(Deque.new());
 // Bên sản xuất
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q.push_back(msg);
     cv.notify_one();
 }
 // Bên tiêu thụ
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q = cv.wait_while(q, |q| q.is_empty()).unwrap();
     let msg = q.pop_front().unwrap();          // FIFO: đầu trước (front), không phải cuối (back)
 }

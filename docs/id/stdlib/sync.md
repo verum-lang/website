@@ -13,7 +13,7 @@ status_defects:
     summary: "Kompilasi asli dapat menolak pemanggilan melalui penginisialisasi generik. Pembungkus yang meneruskan referensi ke rekaman tersimpan dapat gagal ketika pemanggilnya membaca suatu bidang."
 locale: "id"
 canonicalId: "stdlib/sync"
-canonicalSha256: "565690a8eed93ea3"
+canonicalSha256: "4e8b5f4548baff25"
 slug: "/id/docs/stdlib/sync"
 ---
 
@@ -45,6 +45,20 @@ dan protokol penanda `Send`/`Sync`.
 
 Semua kunci dalam modul ini **didukung oleh futex**: persaingan memarkirkan utas
 (atau tugas pada runtime asinkron) alih-alih melakukan busy-spinning.
+
+### Memilih primitif sinkronisasi {#choosing-a-primitive}
+
+| Kebutuhan | Primitif | Catatan |
+|---|---|---|
+| Penghitung, bendera, atau pointer tunggal bebas-kunci | `AtomicInt` / `AtomicU*` / `AtomicBool` / `AtomicPtr<T>` | Overhead terendah; pilih `MemoryOrdering` secara eksplisit. |
+| Eksklusi mutual atas keadaan mutable bersama | `Mutex<T>` | Akses eksklusif; peracunan bersifat anjuran (`mutex.poison()`). |
+| Keadaan bersama yang banyak dibaca dengan penulis sesekali | `RwLock<T>` | Pembaca konkuren, penulisan eksklusif yang mengutamakan penulis. |
+| Inisialisasi malas satu kali | `Once` / `OnceLock<T>` | Menjalankan penginisialisasi sekali; `OnceLock<T>` menyimpan hasilnya. |
+| Izin konkurensi terbatas | `Semaphore` / `SemaphoreGuard` | Menghitung izin; `Semaphore.binary()` setara dengan `new(1)`. |
+| Menunggu hingga suatu predikat bernilai benar | `Condvar` + `Mutex<T>` | Periksa ulang predikat dalam perulangan melalui `wait_while`. |
+| Titik temu / fase N-utas berukuran tetap | `Barrier` / `Phaser` / `CountDownLatch` | Satu `is_leader()` per generasi `Barrier`. |
+| Menunggu sekumpulan tugas dinamis selesai | `WaitGroup` | `add(n)` sebelum peluncuran, `done()` per pekerja, `wait()` untuk bergabung. |
+| Tugas asinkron non-pemblokiran pada eksekutor | [`core.async`](/id/docs/stdlib/async) | Utamakan kanal asinkron, `AsyncSemaphore`, dan `Nursery` alih-alih memblokir utas OS. |
 
 ## Status modul {#module-status}
 
@@ -196,7 +210,10 @@ yang dimaksudkan berikut sebagai jaminan sinkronisasi yang terverifikasi.
 
 ```verum
 {
-    let mut g = config.lock().unwrap_or_else(|p| p.into_inner());
+    let mut g = match config.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     g.apply(update);
 }   // titik pelepasan yang dimaksud; lihat keterbatasan masa hidup di atas
 ```
@@ -312,7 +329,7 @@ Penunggu mengambil cuplikan urutan 32-bit sambil memegang mutex, melepaskan penj
 
 `wait_timeout` mengembalikan `LockResult<(MutexGuard<T>, Bool)>`: penjaga yang diperoleh kembali dipasangkan langsung dengan bendera batas waktu boolean (`true` saat batas waktu habis, `false` saat notifikasi atau bangun palsu). Durasi nonpositif meminta perolehan kembali segera. Mutex yang teracuni mengembalikan `PoisonError<(MutexGuard<T>, Bool)>` yang membawa penjaga sekaligus bendera batas waktu.
 
-Interpreter membandingkan urutan dan mendaftarkan penunggu di bawah satu kunci antrean. Membangunkan alamat kosong mengembalikan nol. Siaran (broadcast) hanya menjangkau utas yang terdaftar pada alamat tersebut. Callback `ThreadBuilder.spawn` yang memanggil `Mutex.lock` atau `Condvar.notify_one` dapat ditolak karena kompilator kekurangan bukti properti sinkron untuk metode yang diimpor. Pemblokiran asli juga bergantung pada pembersihan penjaga dan implementasi futex target. Pemancar futex asli menghasilkan operasi Darwin tanpa memilih OS target. [Implementasi pemarkiran interpreter](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Implementasi futex asli](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
+Interpreter membandingkan urutan dan mendaftarkan penunggu di bawah satu kunci antrean. Membangunkan alamat kosong mengembalikan nol. Siaran (broadcast) hanya menjangkau utas yang terdaftar pada alamat tersebut. Callback `ThreadBuilder.spawn` yang memanggil `Mutex.lock` atau `Condvar.notify_one` dapat ditolak karena kompilator kekurangan bukti properti sinkron untuk metode yang diimpor. Pemblokiran asli juga bergantung pada pembersihan penjaga dan implementasi futex target (memilih `__ulock_wait`/`__ulock_wake` Darwin di macOS dan `SYS_futex` langsung di Linux melalui pemeriksaan target-triple). [Implementasi pemarkiran interpreter](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Implementasi futex asli](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
 ```verum
 // `producer_consumer_pair<T>(initial: T) -> (Mutex<T>, Condvar)` menerima
@@ -321,13 +338,19 @@ Interpreter membandingkan urutan dan mendaftarkan penunggu di bawah satu kunci a
 let (mu, cv) = producer_consumer_pair(Deque.new());
 // Produsen
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q.push_back(msg);
     cv.notify_one();
 }
 // Konsumen
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q = cv.wait_while(q, |q| q.is_empty()).unwrap();
     let msg = q.pop_front().unwrap();          // FIFO: depan, bukan belakang
 }

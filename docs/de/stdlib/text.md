@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` ist das schwächste Modul im Baum — die Negation auf einem Ganzzahl-Empfänger wird nicht dispatcht, und die nachgelagerten Fehler ergeben sich daraus. `bigint` ist vollständig."
 locale: "de"
 canonicalId: "stdlib/text"
-canonicalSha256: "4bb4f28371832dd5"
+canonicalSha256: "347ef8cbc138554b"
 slug: "/de/docs/stdlib/text"
 ---
 
@@ -50,7 +50,7 @@ fn main() {
     let greeting = b.into_text();
 
     let re = Regex.new("v[a-z]+").unwrap();
-    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+    assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
 
@@ -208,36 +208,15 @@ s.substring(start_char, end_char) -> Text      // Zeichenbereich
 s.split_at(mid: Int) -> (Text, Text)           // Byte-Aufteilung
 ```
 
-:::warning
-
-**Bekannte Einschränkung:** `slice` setzt seinen
-eigenen Bereichsvertrag bei der Interpretation nicht durch. Der deklarierte Rumpf prüft per Assert —
-`assert(end >= start && end <= len, "slice end out of bounds")` — aber der
-Interpreter klammert stattdessen stillschweigend:
+`slice(start_byte, end_byte)` validiert sowohl den Byte-Bereich (`0 <= start <= end <= s.len()`) als auch die UTF-8-Zeichengrenzen an beiden Endpunkten und löst eine Panic aus, wenn einer der Indizes außerhalb des gültigen Bereichs liegt oder in einen Mehrbyte-Codepunkt fällt:
 
 ```verum
 fn main() {
     let s: Text = "hello";
-    print(f"1..3  -> {s.slice(1, 3)}");
-    print(f"1..99 -> {s.slice(1, 99)}");
-    print(f"9..99 -> {s.slice(9, 99)}");
-    print(f"3..1  -> {s.slice(3, 1)}");
+    assert_eq(s.slice(1, 3), "el");
+    assert_eq(s.slice(0, s.len()), "hello");
 }
 ```
-
-```text
-1..3  -> el
-1..99 -> ello
-9..99 ->
-3..1  ->
-```
-
-Die letzten drei liegen alle außerhalb des gültigen Bereichs, und keiner davon meldet dies. Prüfen Sie
-Indizes selbst gegen `s.len()`, statt sich darauf zu verlassen, dass die Assertion
-einen Fehler abfängt — ein Slice, der stillschweigend weniger zurückgibt als angefordert,
-ist der erwartete Fehlermodus, keine Panic.
-
-:::
 
 ### Prädikate {#predicates}
 

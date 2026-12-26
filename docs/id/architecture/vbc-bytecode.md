@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Dokumentasi Verum: Bytecode VBC."
 locale: "id"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "498264f38f3256c3"
+canonicalSha256: "3bb0d167c9a43d88"
 slug: "/id/docs/architecture/vbc-bytecode"
 ---
 
@@ -189,8 +189,8 @@ deserialisasi zero-copy.
 
 ### Kompatibilitas arsip dan visibilitas bidang {#archive-compatibility-and-field-visibility}
 
-Format modul biner VBC saat ini adalah **`2.155`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 155` di `crates/verum_vbc/src/format.rs`). Kontainer
+Format modul biner VBC saat ini adalah **`2.156`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 156` di `crates/verum_vbc/src/format.rs`). Kontainer
 arsip `.vbca` bagian luar membawa versinya sendiri, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` di
 `crates/verum_vbc/src/archive.rs`), yang menambahkan halaman rentang byte

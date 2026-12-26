@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal`은 트리에서 가장 취약한 모듈입니다. 정수 수신자(receiver)에 대한 부정(negation) 연산이 디스패치되지 않으며, 그 하위 실패 사례들은 모두 이 문제에서 비롯됩니다. `bigint`는 완료되었습니다."
 locale: "ko"
 canonicalId: "stdlib/text"
-canonicalSha256: "4bb4f28371832dd5"
+canonicalSha256: "347ef8cbc138554b"
 slug: "/ko/docs/stdlib/text"
 ---
 
@@ -48,7 +48,7 @@ fn main() {
     let greeting = b.into_text();
 
     let re = Regex.new("v[a-z]+").unwrap();
-    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+    assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
 
@@ -205,36 +205,15 @@ s.substring(start_char, end_char) -> Text      // 문자 범위
 s.split_at(mid: Int) -> (Text, Text)           // 바이트 분할
 ```
 
-:::warning
-
-**알려진 제한 사항:** `slice`는 인터프리터에서 실행될 때 자체 경계 계약을
-강제하지 않습니다. 선언된 본문에는
-`assert(end >= start && end <= len, "slice end out of bounds")`라는 어설션이
-있지만, 인터프리터는 대신 암묵적으로 값을 잘라(clamp) 처리합니다:
+`slice(start_byte, end_byte)`는 바이트 범위(`0 <= start <= end <= s.len()`)와 양 끝단의 UTF-8 문자 경계를 모두 검증하며, 어느 인덱스라도 범위를 벗어나거나 멀티바이트 코드 포인트 내부에 위치하면 패닉을 일으킵니다:
 
 ```verum
 fn main() {
     let s: Text = "hello";
-    print(f"1..3  -> {s.slice(1, 3)}");
-    print(f"1..99 -> {s.slice(1, 99)}");
-    print(f"9..99 -> {s.slice(9, 99)}");
-    print(f"3..1  -> {s.slice(3, 1)}");
+    assert_eq(s.slice(1, 3), "el");
+    assert_eq(s.slice(0, s.len()), "hello");
 }
 ```
-
-```text
-1..3  -> el
-1..99 -> ello
-9..99 ->
-3..1  ->
-```
-
-뒤의 세 호출은 모두 범위를 벗어났지만 어느 것도 오류를 알리지 않습니다.
-어설션이 실수를 잡아줄 것이라 기대하지 말고 `s.len()`과 대조하여 인덱스를
-직접 확인하십시오. 패닉이 아니라 요청한 것보다 적은 문자열을 조용히 반환하는
-것이 예상해야 할 실패 모드입니다.
-
-:::
 
 ### 술어 {#predicates}
 

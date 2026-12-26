@@ -4,7 +4,7 @@ title: Funkcje
 description: "Dokumentacja Verum: Funkcje."
 locale: "pl"
 canonicalId: "language/functions"
-canonicalSha256: "62ce9219b1b6ccb0"
+canonicalSha256: "387560e6d70810a1"
 slug: "/pl/docs/language/functions"
 ---
 
@@ -39,12 +39,16 @@ Zobacz [wstrzykiwanie kontekstu](./context-system.md),
 
 ## Modyfikatory funkcji {#function-modifiers}
 
-Kolejność ma znaczenie. Pełna lista z gramatyki
-(`function_modifiers` w `verum.ebnf`):
+Widoczność poprzedza modyfikatory funkcji (`visibility` oraz
+`function_modifiers` są osobnymi produkcjami w `verum.ebnf`). Formy
+widoczności to `public` (lub skrót `pub`), `public(cog)`, `public(super)`,
+`public(in path)`, `internal` (obecnie ograniczona do modułu definiującego),
+`protected` oraz `private` (domyślna po pominięciu).
+
+Kolejność ma znaczenie dla `function_modifiers`:
 
 | Modyfikator | Znaczenie | Implikuje |
 |-------------|-----------|-----------|
-| `pub` / `internal` / `pub(super)` / `pub(in path)` | widoczność | — |
 | `pure` | żąda sprawdzenia wywnioskowanych własności obliczeniowych | brak rozwijania klauzuli kontekstu; zobacz ograniczenia poniżej |
 | `meta` / `meta(N)` | wykonywalna w czasie kompilacji na etapie N | `pure`; może używać `using` wyłącznie dla metakontekstów |
 | `async` | wykonuje się zachłannie i zwraca zadeklarowany wynik | użyj `spawn` dla osobnego zadania; jawne obiekty future mają własny kontrakt odpytywania (polling) |

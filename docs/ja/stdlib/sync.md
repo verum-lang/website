@@ -13,7 +13,7 @@ status_defects:
     summary: "ネイティブコンパイルがジェネリック初期化子を介した呼び出しを拒否する場合があります。格納されたレコードへの参照を転送するラッパーでは、呼び出し元がフィールドを読み取る際に失敗することがあります。"
 locale: "ja"
 canonicalId: "stdlib/sync"
-canonicalSha256: "565690a8eed93ea3"
+canonicalSha256: "4e8b5f4548baff25"
 slug: "/ja/docs/stdlib/sync"
 ---
 
@@ -43,6 +43,20 @@ slug: "/ja/docs/stdlib/sync"
 | `mod.vr` | Ring 2 | トップレベル再エクスポート + `Send`/`Sync` マーカープロトコル実装 + `prelude` |
 
 このモジュールのすべてのロックは **futex ベース** です。競合時にはビジーウェイトを行わず、スレッド（または非同期ランタイム上のタスク）をパーク（待機）させます。
+
+### 同期プリミティブの選択 {#choosing-a-primitive}
+
+| 用途 | プリミティブ | 備考 |
+|---|---|---|
+| 単一のロックフリーカウンタ、フラグ、またはポインタ | `AtomicInt` / `AtomicU*` / `AtomicBool` / `AtomicPtr<T>` | 最小のオーバーヘッド。明示的に `MemoryOrdering` を選択。 |
+| 共有された可変状態に対する相互排他 | `Mutex<T>` | 排他的アクセス。推奨的（advisory）ポイズニング（`mutex.poison()`）。 |
+| 読み取りが多く書き込みが少ない共有状態 | `RwLock<T>` | 並行リーダー、排他的なライター優先の書き込み。 |
+| 1 回限りの遅延初期化 | `Once` / `OnceLock<T>` | 初期化子を 1 回実行。`OnceLock<T>` は結果を格納。 |
+| 有界の並行許可数（パーミット） | `Semaphore` / `SemaphoreGuard` | 計数パーミット。`Semaphore.binary()` は `new(1)` と等価。 |
+| 述語が真になるまで待機 | `Condvar` + `Mutex<T>` | `wait_while` を介してループ内で述語を再確認。 |
+| 固定サイズ N スレッドのランデブー / フェーズ | `Barrier` / `Phaser` / `CountDownLatch` | `Barrier` の世代ごとに `is_leader()` は 1 つ。 |
+| 動的なタスク群の完了待機 | `WaitGroup` | 起動前に `add(n)`、ワーカーごとに `done()`、`wait()` で合流。 |
+| エグゼキュータ上のノンブロッキング非同期タスク | [`core.async`](/ja/docs/stdlib/async) | OS スレッドをブロックする代わりに非同期チャネル、`AsyncSemaphore`、`Nursery` を優先使用。 |
 
 ## モジュールステータス {#module-status}
 
@@ -161,7 +175,10 @@ m.into_inner() -> LockResult<T>          // 消費
 
 ```verum
 {
-    let mut g = config.lock().unwrap_or_else(|p| p.into_inner());
+    let mut g = match config.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     g.apply(update);
 }   // 意図された解放ポイント。上記のライフタイム制限を参照
 ```
@@ -268,7 +285,7 @@ cv.waiter_count() -> Int
 
 `wait_timeout` は `LockResult<(MutexGuard<T>, Bool)>` を返します。これは再取得されたガードとブール値のタイムアウトフラグ（タイムアウト時は `true`、通知またはスプリアスウェイクアップ時は `false`）を直接ペアにしたものです。0 以下の期間を指定すると即時の再取得が要求されます。ポイズン状態のミューテックスの場合は、ガードとタイムアウトフラグの両方を保持した `PoisonError<(MutexGuard<T>, Bool)>` を返します。
 
-インタープリタは 1 つのキューロックの下でシーケンス番号を比較し、待機側を登録します。空のアドレスへの起床は 0 を返します。ブロードキャストはそのアドレスに登録されたスレッドにのみ到達します。`Mutex.lock` または `Condvar.notify_one` を呼び出す `ThreadBuilder.spawn` コールバックは、インポートされたメソッドに対する同期プロパティの証拠をコンパイラが欠いているため拒否される場合があります。ネイティブ側のブロッキングも、ガードのクリーンアップおよびターゲットの futex 実装に依存します。ネイティブの futex エミッタは、ターゲット OS を選択せずに Darwin 向けの操作を生成します。[インタープリタのパーク実装](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [ネイティブ futex 実装](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
+インタープリタは 1 つのキューロックの下でシーケンス番号を比較し、待機側を登録します。空のアドレスへの起床は 0 を返します。ブロードキャストはそのアドレスに登録されたスレッドにのみ到達します。`Mutex.lock` または `Condvar.notify_one` を呼び出す `ThreadBuilder.spawn` コールバックは、インポートされたメソッドに対する同期プロパティの証拠をコンパイラが欠いているため拒否される場合があります。ネイティブ側のブロッキングも、ガードのクリーンアップおよびターゲットの futex 実装に依存します（ターゲットトリプル検査により macOS では Darwin の `__ulock_wait`/`__ulock_wake`、Linux では直接 `SYS_futex` を選択します）。[インタープリタのパーク実装](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [ネイティブ futex 実装](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
 ```verum
 // `producer_consumer_pair<T>(initial: T) -> (Mutex<T>, Condvar)` は
@@ -277,13 +294,19 @@ cv.waiter_count() -> Int
 let (mu, cv) = producer_consumer_pair(Deque.new());
 // プロデューサー
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q.push_back(msg);
     cv.notify_one();
 }
 // コンシューマー
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q = cv.wait_while(q, |q| q.is_empty()).unwrap();
     let msg = q.pop_front().unwrap();          // FIFO: 末尾ではなく先頭から取得
 }

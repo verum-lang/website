@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` es el módulo más débil del árbol: la negación sobre un receptor entero no se despacha, y los fallos posteriores derivan de ello. `bigint` está completo."
 locale: "es"
 canonicalId: "stdlib/text"
-canonicalSha256: "4bb4f28371832dd5"
+canonicalSha256: "347ef8cbc138554b"
 slug: "/es/docs/stdlib/text"
 ---
 
@@ -49,7 +49,7 @@ fn main() {
     let greeting = b.into_text();
 
     let re = Regex.new("v[a-z]+").unwrap();
-    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+    assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
 
@@ -207,36 +207,15 @@ s.substring(start_char, end_char) -> Text      // rango de caracteres
 s.split_at(mid: Int) -> (Text, Text)           // división por byte
 ```
 
-:::warning
-
-**Limitación conocida:** `slice` no hace cumplir su
-propio contrato de límites cuando se interpreta. El cuerpo declarado afirma —
-`assert(end >= start && end <= len, "slice end out of bounds")` — pero el
-intérprete recorta los límites silenciosamente en su lugar:
+`slice(start_byte, end_byte)` valida tanto el rango de bytes (`0 <= start <= end <= s.len()`) como los límites de carácter UTF-8 en ambos extremos, entrando en pánico si cualquiera de los índices está fuera de rango o cae dentro de un punto de código multibyte:
 
 ```verum
 fn main() {
     let s: Text = "hello";
-    print(f"1..3  -> {s.slice(1, 3)}");
-    print(f"1..99 -> {s.slice(1, 99)}");
-    print(f"9..99 -> {s.slice(9, 99)}");
-    print(f"3..1  -> {s.slice(3, 1)}");
+    assert_eq(s.slice(1, 3), "el");
+    assert_eq(s.slice(0, s.len()), "hello");
 }
 ```
-
-```text
-1..3  -> el
-1..99 -> ello
-9..99 ->
-3..1  ->
-```
-
-Los últimos tres están todos fuera de rango y ninguno lo indica. Compruebe
-los índices frente a `s.len()` por su cuenta en lugar de confiar en que el `assert`
-detecte un error: el modo de fallo esperado es un segmento que devuelve en silencio menos de lo solicitado,
-no un pánico.
-
-:::
 
 ### Predicados {#predicates}
 

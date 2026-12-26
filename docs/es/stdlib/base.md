@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las suites de conformidad del intérprete pasan en los submódulos de core.base (con base/env y base/coercion marcados como complete y los tipos básicos como partial en INVENTORY.md); la paridad nativa AOT y los casos límite residuales de iterator/data/display siguen bajo seguimiento por submódulo."
 locale: "es"
 canonicalId: "stdlib/base"
-canonicalSha256: "c0d58d00374a8dab"
+canonicalSha256: "1cfb1e6e91a71860"
 slug: "/es/docs/stdlib/base"
 ---
 
@@ -635,7 +635,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -944,7 +947,7 @@ El cursor devuelto por `intersperse(separator)` clona su separador almacenado un
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // primer primo > 1000
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // deduplicar una lista ordenada y unir con comas
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1231,9 +1234,9 @@ let owned: &mut List<Int> = c.to_mut();   // clona si es Borrowed
 
 ### `Pin<T>` {#pin}
 
-`pin.set(value)` requiere `T: Unpin`. Almacena el reemplazo y devuelve el valor anterior. Quien llama toma posesión de ese valor y debe consumirlo cuando `T` es lineal. Llamar a `pin.into_inner()` transfiere el reemplazo a quien llama.
+`Pin<T>` (`public type affine Pin<T> is { storage: Heap<T> }`) posee su carga útil en una asignación de `Heap<T>` en una dirección estable entre movimientos del envoltorio. El acceso compartido mediante `get_ref()` / `as_ref()` mantiene la carga útil en su sitio para cualquier `T`.
 
-La carga útil vive en línea dentro del envoltorio. Mover el envoltorio puede cambiar la dirección de la carga útil.
+`pin.set(value)` requiere `T: Unpin`. Almacena el reemplazo y devuelve el valor anterior. Quien llama toma posesión de ese valor y debe consumirlo cuando `T` es lineal. Llamar a `pin.into_inner()` extrae la carga útil (también requiere `T: Unpin`).
 
 ### Helpers de punteros sin procesar y de memoria {#raw-pointer-and-memory-helpers}
 

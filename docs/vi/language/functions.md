@@ -4,7 +4,7 @@ title: "Hàm"
 description: "Tài liệu Verum: Hàm."
 locale: "vi"
 canonicalId: "language/functions"
-canonicalSha256: "62ce9219b1b6ccb0"
+canonicalSha256: "387560e6d70810a1"
 slug: "/vi/docs/language/functions"
 ---
 
@@ -39,12 +39,16 @@ không thiết lập tính thuần túy. Xem [tiêm ngữ cảnh](./context-syst
 
 ## Bổ từ của hàm {#function-modifiers}
 
-Thứ tự rất quan trọng. Danh sách đầy đủ, trích từ văn phạm
-(`function_modifiers` trong `verum.ebnf`):
+Phạm vi hiển thị đứng trước các bổ từ của hàm (`visibility` và `function_modifiers`
+là hai quy tắc tách biệt trong `verum.ebnf`). Các dạng phạm vi hiển thị gồm `public`
+(hoặc viết tắt `pub`), `public(cog)`, `public(super)`, `public(in path)`,
+`internal` (hiện bị giới hạn trong mô-đun định nghĩa), `protected`, và
+`private` (mặc định khi bỏ qua).
+
+Thứ tự rất quan trọng đối với `function_modifiers`:
 
 | Bổ từ | Ý nghĩa | Kéo theo |
 |-------|---------|----------|
-| `pub` / `internal` / `pub(super)` / `pub(in path)` | phạm vi hiển thị | — |
 | `pure` | yêu cầu kiểm tra các thuộc tính tính toán được suy diễn | không mở rộng mệnh đề ngữ cảnh; xem các giới hạn bên dưới |
 | `meta` / `meta(N)` | thực thi ở thời điểm biên dịch tại tầng N | `pure`; chỉ có thể `using` các ngữ cảnh meta |
 | `async` | thực thi háo hức và trả về kết quả đã khai báo | dùng `spawn` cho tác vụ riêng biệt; future tường minh có khế ước thăm dò (polling) riêng |

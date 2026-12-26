@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "080b5ba08a1dfb50"
+canonicalSha256: "5739c502866d1d00"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -198,7 +198,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--stdin` — 从标准输入读取源码并将格式化后的输出写入标准输出。
 - `--stdin-filename <PATH>` — 从 `--stdin` 读取时用于诊断信息的文件名。
 - `--threads <N>` — 多文件格式化的工作线程数。
-- `--on-parse-error <MODE>` — 文件解析失败时的行为（跳过或报错）。
+- `--on-parse-error <MODE>` — 文件解析失败时的行为（`fallback`、`skip` 或 `error`；默认为 `fallback`）。
 - `--verbose`。
 
 ### `verum lint` {#verum-lint}
@@ -277,7 +277,7 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 对给定文件（若省略 `FILE`，则针对整个项目）运行形式化验证流水线。另请参阅 **[验证 → CLI 工作流](/zh/docs/verification/cli-workflow)**。
 
 **策略**：
-- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal | fast | thorough | certified | synthesize`（别名：`none → runtime`，`proof → formal`）。**默认为 `proof`**（即 `formal`）。
+- `--mode <strategy>` / `-m <strategy>` — `runtime | proof | thorough | certified | compare | cubical | dependent`。**默认为 `proof`**。（`runtime` 仅执行运行时检查；`thorough` 强制检查循环不变量与终止度量；`certified` 在送交 SMT 前会重新检验证明内核构造；`compare` 对比运行时检查与证明的开销；`cubical` 与 `dependent` 启用专用策略流水线。）
 - `--solver <auto|portfolio|capability>` — 默认 `auto`。选择验证分派模式（`auto`、并行 `portfolio` 或 `capability` 路由）。未知值会报错并列出可接受的值列表。
 - `--timeout <SECONDS>` — 基础求解器超时时间（默认 `120`）。不同策略会应用特定乘数：`fast 0.3×`、`thorough 2×`、`certified 3×`、`synthesize 5×`。
 - `--smt-proof-preference <FORMAT>` — `Certified` 策略导出证明轨迹时偏好的证明证书格式（`verum-native | canonical | alethe`）。默认为 `verum-native`。仅影响证书导出；不改变由哪个内部引擎消解证明义务。

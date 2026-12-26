@@ -4,7 +4,7 @@ title: "Sintassi"
 description: "La superficie lessicale e sintattica completa di Verum."
 locale: "it"
 canonicalId: "language/syntax"
-canonicalSha256: "622f1f6496bd26cb"
+canonicalSha256: "df27f9ddb35f0ae8"
 slug: "/it/docs/language/syntax"
 ---
 
@@ -296,17 +296,19 @@ true   false
 
 ### Letterali adattivi al contesto {#context-adaptive-literals}
 
-Un piccolo insieme di letterali non-stringa dispone di sintassi dedicata:
+I letterali colore esadecimali dispongono di una sintassi letterale autonoma dedicata:
 
 ```verum
 #FF0000             // colore esadecimale (RGB — 6 cifre esadecimali)
 #FF0000FF           // colore esadecimale (RGBA — 8 cifre esadecimali)
-@tag                // letterale at (valore tag)
-$identifier         // letterale dollar (variabile shell/macro)
 ```
 
 I letterali colore esadecimali accettano 6 (RGB) o 8 (RGBA) cifre esadecimali senza suffisso
-di tipo.
+di tipo. Altre forme con sigillo appartengono a contesti sintattici specifici
+anziché essere letterali autonomi: `@name(...)` invoca una meta-funzione a tempo
+di compilazione (i nomi sconosciuti generano `E0410`), e `$ident` / `${expr}`
+sono splice di staging validi soltanto all'interno di corpi `quote { ... }` /
+`meta` (`M401` al di fuori).
 
 ### Commenti {#comments}
 

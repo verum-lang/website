@@ -4,7 +4,7 @@ title: Özellik tabanlı test
 description: "Verum belgeleri: Özellik tabanlı test."
 locale: "tr"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "4bb7b53e7bc312b2"
+canonicalSha256: "dadb2f7a1d011432"
 slug: "/tr/docs/tooling/property-testing"
 ---
 
@@ -13,7 +13,7 @@ slug: "/tr/docs/tooling/property-testing"
 Verum, birinci sınıf özellik tabanlı test (property-based testing)
 özelliğiyle birlikte gelir. Bir işlevi `@property` ile işaretleyin,
 ona türlendirilmiş parametreler verin; test koşum takımı işleve
-varsayılan olarak 100 adet rastgele girdi besler ve başarısızlık
+varsayılan olarak 256 adet rastgele girdi (`[test].proptest_cases = 256`) besler ve başarısızlık
 durumunda tümleşik küçültme (shrinking) gerçekleştirir. Harici bir
 paket yok. `Arbitrary` basmakalıp kodu yok. İyileştirme türleri
 aynı zamanda üreteç belirtimi işlevi görür: `Int{ it > 0 && it <= 100 }`
@@ -83,7 +83,7 @@ kodu) yorumlayıcısını sürer:
 ```
 @property keşfedildi   →   AST'den parametre türlerini oku
                        →   her parametre için Generator seç
-                       →   N kez döngü (varsayılan 100):
+                       →   N kez döngü (varsayılan 256):
                              ├─  yineleme başına yeni SplitMix64 tohumu
                              ├─  her parametreyi bağımsız örnekle
                              ├─  kodla → VBC Value, işlevi çağır
@@ -257,7 +257,7 @@ fn thorough(x: Int) { ... }
 
 | Anahtar | Tür | Varsayılan | Anlam |
 |---------|-----|------------|-------|
-| `runs` | `Int` | `100` | Pozitif yineleme sayısı. Yalnızca o tek özelliğe uygulanan özellik başına geçersiz kılma. |
+| `runs` | `Int` | `256` | Pozitif yineleme sayısı. Yalnızca o tek özelliğe uygulanan özellik başına geçersiz kılma (varsayılanı `[test].proptest_cases`). |
 | `seed` | `Int` | rastgele | Yürütmeyi tek bir tohuma sabitle. Bu ayarlandığında koşum takımı tam olarak bir yineleme gerçekleştirir ve özelliği etkili biçimde sabit kodlanmış girdili bir `@test`e dönüştürür. CI gerileme kilitlemesi için kullanılır. |
 
 Tıpkı normal bir `@test` gibi atlamak için bir özelliğin üzerine

@@ -4,7 +4,7 @@ title: "语法"
 description: "Verum 完整的词法与句法表层结构。"
 locale: "zh"
 canonicalId: "language/syntax"
-canonicalSha256: "622f1f6496bd26cb"
+canonicalSha256: "df27f9ddb35f0ae8"
 slug: "/zh/docs/language/syntax"
 ---
 
@@ -237,16 +237,14 @@ true   false
 
 ### 上下文自适应字面量 {#context-adaptive-literals}
 
-少数非字符串字面量拥有专用语法：
+十六进制颜色字面量拥有专用的独立字面量语法：
 
 ```verum
 #FF0000             // 十六进制颜色（RGB — 6 位十六进制数字）
 #FF0000FF           // 十六进制颜色（RGBA — 8 位十六进制数字）
-@tag                // at 字面量（标签值）
-$identifier         // dollar 字面量（shell/宏变量）
 ```
 
-十六进制颜色字面量接受 6 位（RGB）或 8 位（RGBA）十六进制数字，且不带类型后缀。
+十六进制颜色字面量接受 6 位（RGB）或 8 位（RGBA）十六进制数字，且不带类型后缀。其他前缀符号形式属于特定语法上下文，而非独立字面量：`@name(...)` 调用编译期元函数（未知名称会报 `E0410`），而 `$ident` / `${expr}` 是阶段拼接（staging splice），仅在 `quote { ... }` / `meta` 函数体内部有效（在外部使用会报 `M401`）。
 
 ### 注释 {#comments}
 

@@ -4,7 +4,7 @@ title: Testes baseados em propriedades
 description: "Documentação do Verum: Testes baseados em propriedades."
 locale: "pt-br"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "4bb7b53e7bc312b2"
+canonicalSha256: "dadb2f7a1d011432"
 slug: "/pt-br/docs/tooling/property-testing"
 ---
 
@@ -13,7 +13,7 @@ slug: "/pt-br/docs/tooling/property-testing"
 Verum oferece testes baseados em propriedades (*property-based testing*)
 de primeira classe. Marque uma função com `@property`, forneça
 parâmetros tipados e o executor alimenta a função com entradas aleatórias
-— 100 por padrão — realizando encolhimento integrado (*shrinking*) em
+— 256 por padrão (`[test].proptest_cases = 256`) — realizando encolhimento integrado (*shrinking*) em
 caso de falha. Sem crate externo. Sem código repetitivo de `Arbitrary`.
 Tipos de refinamento atuam como especificações de geradores:
 `Int{ it > 0 && it <= 100 }` é produzido dentro dos limites
@@ -82,7 +82,7 @@ próprio processo:
 ```
 @property descoberto   →   ler tipos dos parâmetros na AST
                        →   escolher Generator por parâmetro
-                       →   repetir N vezes (padrão 100):
+                       →   repetir N vezes (padrão 256):
                              ├─  nova semente SplitMix64 por iteração
                              ├─  amostrar cada parâmetro independentemente
                              ├─  codificar → Value VBC, chamar função
@@ -255,7 +255,7 @@ fn thorough(x: Int) { ... }
 
 | Chave | Tipo | Padrão | Significado |
 |-------|------|--------|-------------|
-| `runs` | `Int` | `100` | Contagem positiva de iterações. Substituição por propriedade aplicada a essa única propriedade. |
+| `runs` | `Int` | `256` | Contagem positiva de iterações. Substituição por propriedade aplicada a essa única propriedade (padrão em `[test].proptest_cases`). |
 | `seed` | `Int` | aleatória | Fixa a execução a uma única semente. Com isso definido, o executor realiza exatamente uma iteração, tornando a propriedade efetivamente um `@test` com uma entrada fixa. Usado para travar regressões na CI. |
 
 Coloque `@ignore` em uma propriedade para ignorá-la exatamente como um

@@ -6,11 +6,9 @@ status: partial
 status_detail: "Interpreter conformance covers data-only and construction paths across the I/O submodules. Reader, Writer, Cursor and File read/write/seek remain limited by mount-scope-aware method dispatch. Live I/O and process execution require separate fixture coverage."
 status_defects:
   - area: "io.protocols"
-    summary: "Sink.write / EmptyReader.read / Cursor.read can misdispatch to sys_read/sys_write under bare-name shadowing"
-  - area: "io.protocols"
-    summary: "`?` operator on IoResult<T> loses StreamError.kind through Err propagation"
+    summary: "Default Read/Write adapter dispatch and Cursor alias regressions pass under the interpreter; native Tier-1 parity remains pending full verification"
   - area: "io.file"
-    summary: "Windows File.open/read/write wrappers are unavailable (core.io.fs provides Windows directory, metadata, and ReadDir wrappers)"
+    summary: "Windows File syscalls bind kernel32/common wrappers at source level; native runtime execution on Windows runners remains unverified"
   - area: "io.fs"
     summary: "FileType exposes 4 variants (File, Dir, Symlink, Unknown) rather than all POSIX special file types"
   - area: "io.process"
@@ -79,7 +77,7 @@ fn main() {
 | `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — buffer capacity constants (`DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64`) and `FdReader`, `BufferCursor` (`Cursor<T>`), `BufReader`, `BufWriter` construction. |
 | `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — `Path` immutable surface (`parent`, `file_name`, `file_stem`, `extension`, `starts_with`, `ends_with`, `strip_prefix`), `Component` variants, and `PathBuf` construction and `push` mutation. |
 | `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — factory functions (`stdin`/`stdout`/`stderr`), lock wrappers, and `print`/`println`/`eprint`/`eprintln`; lock wrappers act as marker handles without mutual exclusion. |
-| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` constants, `OpenOptions` fluent builder, and `File.options` factory; Windows file open, read, and write wrappers are unavailable. |
+| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` constants, `OpenOptions` fluent builder, `File.options` factory, and cross-platform Linux/macOS/Windows syscall bindings (runtime tests currently execute on POSIX hosts). |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 variants), `Permissions` mode round-trip, and POSIX plus Windows directory/metadata/`ReadDir` operations. |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 variants), `ExitStatus` over POSIX `waitpid` encoding, and `Command` fluent builder. |
 | `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — Read, write and flush future construction, plus owned `WriteFuture<W>.await` polling across pending, partial progress, empty buffers, `WriteZero`, and I/O errors. |
@@ -686,8 +684,8 @@ type FileType is
 type Permissions is { mode: Int };
 
 Permissions.from_mode(mode: Int) -> Permissions
-p.mode() -> Int                          // bitwise-masked to PERM_MASK
-p.readonly() -> Bool                     // no write bits set
+p.mode() -> Int                          // bitwise-masked to PERM_MASK (0o7777)
+p.readonly() -> Bool                     // owner write bit (S_IWUSR) unset
 p.set_readonly(readonly: Bool)
 ```
 
@@ -882,17 +880,17 @@ The following limitations apply across `core.io`:
 | `ExitStatus` (Windows) | Stores the raw Windows process exit code directly (`is_exited()` is always `true`; `is_signaled()` is always `false`, `signal()` is `0`). |
 | `IoEngine` | Cross-platform async I/O multiplexing (`io_uring` / `kqueue` / IOCP) remains partial. |
 
-:::danger{title="Windows `File` I/O is unavailable"}
+:::caution{title="Windows `File` I/O runtime coverage"}
 
-While `Path` / `PathBuf` parsing works on all platforms and `core/io/fs.vr`
-binds Windows directory, metadata, delete, rename, hard-link, canonicalize,
-current-directory, and `ReadDir` operations through `core.sys.windows.kernel32`,
-**`core/io/file.vr` does not provide Windows `File.open`, `read`, `write`,
-`seek`, or `sync` wrappers**. On Windows, `core/io/file.vr` binds
-only `safe_close`, `Stat`, and seek-origin constants.
-
-File-handle operations (`File.open`, `File.create`, `OpenOptions.open`,
-`read_to_string`, `write`) therefore target **Linux and macOS**.
+`core/io/file.vr` binds Windows file operations (`windows_open_file`,
+`windows_close_file`, `read_descriptor`, `write_descriptor`,
+`windows_seek_file`, `windows_duplicate_file`, `file_size`, `full_fsync`,
+and `truncate`) through `core.sys.windows.kernel32` and `core.sys.common`,
+and `core/io/fs.vr` binds Windows directory, metadata, delete, rename,
+hard-link, canonicalize, current-directory, and `ReadDir` operations.
+However, live end-to-end runtime conformance for `File` and `fs` currently
+executes on **Linux and macOS**; Windows runtime execution remains
+unverified on CI runners.
 
 :::
 

@@ -4,7 +4,7 @@ title: CLI 명령어
 description: "Verum 문서: CLI 명령어."
 locale: "ko"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "080b5ba08a1dfb50"
+canonicalSha256: "5739c502866d1d00"
 slug: "/ko/docs/reference/cli-commands"
 ---
 
@@ -238,7 +238,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--stdin` — 표준 입력에서 소스를 읽고 포맷팅된 출력을 표준 출력으로 씁니다.
 - `--stdin-filename <PATH>` — `--stdin`에서 읽을 때 진단에 사용할 파일 이름입니다.
 - `--threads <N>` — 다중 파일 포맷팅을 위한 워커 스레드 수입니다.
-- `--on-parse-error <MODE>` — 파일 파싱 실패 시 동작(skip 또는 error)입니다.
+- `--on-parse-error <MODE>` — 파일 파싱 실패 시 동작(`fallback`, `skip` 또는 `error`; 기본값 `fallback`)입니다.
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -357,9 +357,11 @@ baseline / fix 경로는 기존 정렬 순서대로 단일 블록으로 버퍼�
 실행합니다. **[검증 → CLI 워크플로](/ko/docs/verification/cli-workflow)**도 함께 참고하시기 바랍니다.
 
 **전략**:
-- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal |
-  fast | thorough | certified | synthesize`(별칭: `none → runtime`,
-  `proof → formal`). **기본값 `proof`**(= `formal`).
+- `--mode <strategy>` / `-m <strategy>` — `runtime | proof | thorough |
+  certified | compare | cubical | dependent`. **기본값 `proof`**.
+  (`runtime`은 런타임 검사만 실행하고, `thorough`는 루프 불변식과 종료 측도를 강제하며,
+  `certified`는 SMT 이전에 증명 커널 구성을 재검사합니다. `compare`는 런타임 대비
+  증명 비용을 대조하며, `cubical`과 `dependent`는 전용 전술 파이프라인을 활성화합니다.)
 - `--solver <auto|portfolio|capability>` — 기본값 `auto`.
   검증 디스패치 모드(`auto`, 병렬 `portfolio`, 또는 `capability` 라우팅)를
   선택합니다. 알 수 없는 값은 허용되는 값 목록과 함께 오류를 발생시킵니다.

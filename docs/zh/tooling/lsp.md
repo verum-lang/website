@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 诊断、补全、悬停、精化反例、CBGR 提示。
 locale: "zh"
 canonicalId: "tooling/lsp"
-canonicalSha256: "cd6d86c966da07cc"
+canonicalSha256: "82eb777b12ff0591"
 slug: "/zh/docs/tooling/lsp"
 ---
 
@@ -77,17 +77,19 @@ slug: "/zh/docs/tooling/lsp"
 ### 格式化 {#formatting}
 
 - 通过 `verum fmt` 实现**整文件、选区与键入时格式化**（在输入 `}`、`;`、`\n` 以及用于 `|>` 管道的 `>` 时触发；当 `fmt.enabled` 为 `false` 时回退到 LSP 内置格式化器）。
-- 可通过 `.verumfmt.toml` 配置：
+- 可通过 `verum.toml` 或 `.verum.toml` 中的 `[fmt]`（或 `[format]`）配置：
 
 ```toml
-# .verumfmt.toml
-[formatter]
-indent            = 4                # 2 | 4 | "tab"
-max_line_length   = 100
-trailing_comma    = "always"         # never | smart | always
-align_refinements = true             # 对齐 { self... } 谓词
-align_where       = true
-space_around_arrow = true
+# verum.toml
+[fmt]
+max_width      = 100
+indent_size    = 4
+use_spaces     = true
+trailing_comma = true
+sort_imports   = true
+
+[fmt.policy]
+on_parse_error = "fallback"  # fallback | skip | error
 ```
 
 ### 重构 {#refactoring}
@@ -258,6 +260,7 @@ args = ["lsp"]
 
 | 方法                         | 用途                                                                                                        |
 |------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `verum/stdlibSource`         | 返回 `core.*` 模块 URI 对应的内嵌标准库源码文本（用于跳转到标准库中的定义）。                               |
 | `verum/validateRefinement`   | 验证光标位置处的精化；返回 `{ status, valid, diagnostics, performance_ms }`，附带反例和快速修复编辑。 |
 | `verum/promoteToChecked`     | 附带证明注释将 `&T` 升级为 `&checked T`；返回要应用的 `TextEdit` 列表。                                     |
 | `verum/inferRefinement`      | 从使用点推导某个符号的最紧精化类型；返回 `{ inferred_type, confidence, usages, edits }`。                   |
@@ -314,7 +317,7 @@ LSP 运行在编辑器进程内或作为长生命周期服务器子进程运行�
 - **格式错误的转义序列** —— 字符串与字符字面量中的畸形转义，包括未闭合形式。
 - 源码中间出现的 **NUL 字节**。
 
-服务器具备 UTF-8 安全性的文本原语位于 `verum_common.text_utf8` 中，并在 LSP、REPL、诊断系统及字节码反汇编器之间共享：
+服务器具备 UTF-8 安全性的文本原语位于 `verum_common::text_utf8` 中，并在 LSP、REPL、诊断系统及字节码反汇编器之间共享：
 
 - `clamp_to_char_boundary(text, byte_offset)` —— 将字节偏移量向下（DOWN）舍入至最近的前导字符边界。
 - `safe_prefix(text, byte_offset)` —— UTF-8 安全的 `&text[..n]` 替代方案。

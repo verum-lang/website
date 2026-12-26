@@ -4,7 +4,7 @@ title: 테스트
 description: "Verum 문서: 테스트."
 locale: "ko"
 canonicalId: "tooling/testing"
-canonicalSha256: "46e7e9e7b58de0d7"
+canonicalSha256: "52b4e628c3c691ad"
 slug: "/ko/docs/tooling/testing"
 ---
 
@@ -212,7 +212,7 @@ assert_ok(result);
 assert_err(result);
 
 // 레퍼런스 품질 테스트를 위해 추가된 단언문
-assert_approx_eq(left, right, tolerance = 1e-9);  // Float 비교
+assert_approx_eq(left, right, 1e-9);              // Float 비교 (위치 기반 허용 오차)
 assert_between(value, lo, hi);                    // 양 끝 포함 범위
 assert_is_sorted(&list);                          // 오름차순 정렬 확인
 assert_contains(&list, &needle);                  // 원소 포함 여부
@@ -245,7 +245,7 @@ assert(r.is_err());
 속성 테스트는 타입이 지정된 매개변수를 받습니다. 하네스는 매개변수 타입으로부터
 생성기(generator)를 자동으로 합성하며(**정제 타입** 포함 — 따라서
 `Int{ it > 0 && it < 1024 }`는 별도 설정 없이 범위 내에서 생성됩니다),
-기본적으로 함수를 100회 실행하고 실패 시 최소 반례(counterexample)로 축소합니다.
+기본적으로 함수를 256회(`[test].proptest_cases = 256`) 실행하고 실패 시 최소 반례(counterexample)로 축소합니다.
 
 ```verum
 @property

@@ -176,7 +176,8 @@ toolbar buttons use the same actions and availability checks.
 | Workspace Search | Command/Ctrl + Shift + F |
 | Go to line | Alt + G |
 | Go to definition | F12 |
-| Go to implementation | Alt + F12 |
+| Peek definition | Alt + F12 |
+| Go to implementation | Alt + Shift + F12 |
 | Find all references | Shift + F12 |
 | Document symbols / Workspace symbols | Command/Ctrl + Shift + O / Alt + Shift + O |
 | Call hierarchy | Alt + Shift + H |
@@ -188,8 +189,8 @@ toolbar buttons use the same actions and availability checks.
 | Request completion | Ctrl + Space |
 | Toggle breakpoint | F9 |
 | Debugger continue / step over / step into / step out / stop | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
-| Open Proof Infoview | Alt + Shift + P |
-| Toggle CBGR Reference Heatmap | Alt + Shift + E |
+| Open Proof Infoview & CBGR Heatmap | Alt + Shift + P |
+| Inspect CBGR escape analysis | Alt + Shift + E |
 | Promote safe CBGR reference (`&T` → `&checked T`) | Alt + Shift + C |
 | Send agent message, with the composer focused | Command/Ctrl + Enter |
 
@@ -633,7 +634,7 @@ driven by compiler analysis:
   modifying the buffer, while honesty banners surface any **transitive axiom**
   or **unproved-dependency** warnings (`admit` / `sorry` / unverified callees)
   affecting the declaration.
-- **CBGR Reference Heatmap** (**Alt + Shift + E**): Overlays escape-analysis
+- **CBGR Escape Analysis & Reference Heatmap** (**Alt + Shift + E** for escape analysis; **Alt + Shift + P** for the Proof Infoview & CBGR Heatmap): Overlays escape-analysis
   tiers directly in the editor so you can distinguish default `&T` (Tier 0),
   compiler-proven `&checked T` (Tier 1), and `&unsafe T` (Tier 2) references at
   a glance. For references proved escape-safe by the compiler, press

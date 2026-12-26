@@ -4,7 +4,7 @@ title: Mã byte VBC
 description: "Tài liệu Verum: Mã byte VBC."
 locale: "vi"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "498264f38f3256c3"
+canonicalSha256: "3bb0d167c9a43d88"
 slug: "/vi/docs/architecture/vbc-bytecode"
 ---
 
@@ -197,8 +197,8 @@ không sao chép (zero-copy deserialisation).
 
 ### Tính tương thích kho lưu trữ và phạm vi hiển thị trường {#archive-compatibility-and-field-visibility}
 
-Định dạng mô-đun nhị phân VBC hiện tại là **`2.155`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 155` trong `crates/verum_vbc/src/format.rs`). Vỏ chứa
+Định dạng mô-đun nhị phân VBC hiện tại là **`2.156`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 156` trong `crates/verum_vbc/src/format.rs`). Vỏ chứa
 kho lưu trữ `.vbca` bên ngoài mang phiên bản riêng của nó, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` trong
 `crates/verum_vbc/src/archive.rs`), bổ sung các trang dải byte hằng

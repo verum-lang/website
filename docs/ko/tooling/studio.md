@@ -4,7 +4,7 @@ title: Verum Studio
 description: "로컬 및 원격 노드 Verum 편집, 대화형 VBC(Verum 바이트코드) 디버깅, Proof Infoview, CBGR(권한 기반 세대 참조) 승격, 체크포인트 및 검토된 에이전트 협업을 위한 브라우저 기반 그래픽 워크스페이스입니다."
 locale: "ko"
 canonicalId: "tooling/studio"
-canonicalSha256: "349fb258db019346"
+canonicalSha256: "bf3e1868e7a14922"
 slug: "/ko/docs/tooling/studio"
 ---
 
@@ -188,7 +188,8 @@ Enter로 실행하십시오. Escape를 누르면 팔레트가 닫히고 포커�
 | 워크스페이스 검색(Workspace Search) | Command/Ctrl + Shift + F |
 | 줄로 이동 | Alt + G |
 | 정의로 이동 | F12 |
-| 구현으로 이동 | Alt + F12 |
+| 정의 미리보기(Peek definition) | Alt + F12 |
+| 구현으로 이동 | Alt + Shift + F12 |
 | 모든 참조 찾기 | Shift + F12 |
 | 문서 심볼 / 워크스페이스 심볼 | Command/Ctrl + Shift + O / Alt + Shift + O |
 | 호출 계층 구조 | Alt + Shift + H |
@@ -200,8 +201,8 @@ Enter로 실행하십시오. Escape를 누르면 팔레트가 닫히고 포커�
 | 자동 완성 요청 | Ctrl + Space |
 | 중단점 토글 | F9 |
 | 디버거 계속 / 프로시저 단위 실행 / 한 단계씩 코드 실행 / 프로시저 나가기 / 중지 | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
-| Proof Infoview 열기 | Alt + Shift + P |
-| CBGR(권한 기반 세대 참조) 참조 히트맵 토글 | Alt + Shift + E |
+| Proof Infoview 및 CBGR 히트맵 열기 | Alt + Shift + P |
+| CBGR 이스케이프 분석 검사 | Alt + Shift + E |
 | 안전한 CBGR 참조 승격(`&T` → `&checked T`) | Alt + Shift + C |
 | 작성기에 포커스가 있을 때 에이전트 메시지 전송 | Command/Ctrl + Enter |
 
@@ -670,7 +671,7 @@ Studio는 연결된 세션 내에서 문서별로 증명 범위와 선택 항목
   영향을 미치는 **전이적 공리(transitive axiom)** 또는 **미증명
   의존성(unproved-dependency)** 경고(`admit` / `sorry` / 미검증 피호출자)를
   표시합니다.
-- **CBGR 참조 히트맵** (**Alt + Shift + E**): 편집기에 이스케이프 분석 티어를
+- **CBGR 이스케이프 분석 및 참조 히트맵**(이스케이프 분석은 **Alt + Shift + E**, Proof Infoview 및 CBGR 히트맵은 **Alt + Shift + P**): 편집기에 이스케이프 분석 티어를
   직접 오버레이하여 기본 `&T`(Tier 0), 컴파일러가 증명한 `&checked T`(Tier 1)
   및 `&unsafe T`(Tier 2) 참조를 한눈에 구분할 수 있습니다. 컴파일러가
   이스케이프 안전성을 증명한 참조의 경우 **Alt + Shift + C**를 누르거나 인라인

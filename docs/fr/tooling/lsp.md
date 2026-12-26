@@ -4,7 +4,7 @@ title: "LSP"
 description: "Language Server Protocol 3.17 — diagnostics, complétion, survol, contre-exemples de raffinement, indications CBGR."
 locale: "fr"
 canonicalId: "tooling/lsp"
-canonicalSha256: "cd6d86c966da07cc"
+canonicalSha256: "82eb777b12ff0591"
 slug: "/fr/docs/tooling/lsp"
 ---
 
@@ -231,17 +231,19 @@ d’analyseur récupéré est émis sur la plage exacte du jeton fautif.
 - **Formatage complet du fichier, de plages et à la frappe** (déclenché sur `}`,
   `;`, `\n` et `>` pour les pipelines `|>`) via `verum fmt` (avec repli sur le
   formateur intégré au LSP lorsque `fmt.enabled` vaut `false`).
-- Configurable via `.verumfmt.toml` :
+- Configurable via `[fmt]` (ou `[format]`) dans `verum.toml` ou `.verum.toml` :
 
 ```toml
-# .verumfmt.toml
-[formatter]
-indent            = 4                # 2 | 4 | "tab"
-max_line_length   = 100
-trailing_comma    = "always"         # never | smart | always
-align_refinements = true             # aligner les prédicats { self... }
-align_where       = true
-space_around_arrow = true
+# verum.toml
+[fmt]
+max_width      = 100
+indent_size    = 4
+use_spaces     = true
+trailing_comma = true
+sort_imports   = true
+
+[fmt.policy]
+on_parse_error = "fallback"  # fallback | skip | error
 ```
 
 ### Refactoring {#refactoring}
@@ -458,6 +460,7 @@ JSON-RPC :
 
 | Méthode                      | Rôle                                                                                                        |
 |------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `verum/stdlibSource`         | Renvoyer le texte source embarqué de la bibliothèque standard pour un URI de module `core.*` (utilisé pour l’accès à la définition dans la stdlib). |
 | `verum/validateRefinement`   | Valider le raffinement à une position du curseur ; renvoie `{ status, valid, diagnostics, performance_ms }` avec contre-exemples et modifications de correction rapide. |
 | `verum/promoteToChecked`     | Promouvoir `&T` → `&checked T` avec commentaire de preuve ; renvoie les `TextEdit` à appliquer.             |
 | `verum/inferRefinement`      | Inférer le type de raffinement le plus serré pour un symbole d’après ses usages ; renvoie `{ inferred_type, confidence, usages, edits }`. |
@@ -583,7 +586,7 @@ planter, même sur :
 - **Octets NUL** au milieu de la source.
 
 Les primitives texte sûres pour UTF-8 du serveur résident dans
-`verum_common.text_utf8` et sont partagées entre le LSP, le REPL, les
+`verum_common::text_utf8` et sont partagées entre le LSP, le REPL, les
 diagnostics et le désassembleur de bytecode :
 
 - `clamp_to_char_boundary(text, byte_offset)` — arrondit un décalage en

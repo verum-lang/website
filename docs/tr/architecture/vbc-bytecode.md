@@ -4,7 +4,7 @@ title: VBC Bayt Kodu
 description: "Verum belgeleri: VBC Bayt Kodu."
 locale: "tr"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "498264f38f3256c3"
+canonicalSha256: "3bb0d167c9a43d88"
 slug: "/tr/docs/architecture/vbc-bytecode"
 ---
 
@@ -196,9 +196,9 @@ seriden çıkarmayı (zero-copy deserialisation) garanti etmez.
 
 ### Arşiv uyumluluğu ve alan görünürlüğü {#archive-compatibility-and-field-visibility}
 
-Geçerli VBC ikili modül biçimi **`2.155`** sürümüdür
+Geçerli VBC ikili modül biçimi **`2.156`** sürümüdür
 (`crates/verum_vbc/src/format.rs` içinde `VERSION_MAJOR = 2`,
-`VERSION_MINOR = 155`). Dış `.vbca` arşiv kapsayıcısı kendi sürümü olan
+`VERSION_MINOR = 156`). Dış `.vbca` arşiv kapsayıcısı kendi sürümü olan
 **`1.2`** sürümünü taşır (`crates/verum_vbc/src/archive.rs` içinde
 `ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2`); bu sürüm,
 bir arşiv içindeki modüllerin özdeş baytları yeniden saklamadan ortak

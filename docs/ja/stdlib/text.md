@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` はツリー内で最も脆弱なモジュールです — 整数レシーバに対する負符号（negation）がディスパッチされず、それに起因して下流の失敗が連鎖しています。`bigint` は完全です。"
 locale: "ja"
 canonicalId: "stdlib/text"
-canonicalSha256: "4bb4f28371832dd5"
+canonicalSha256: "347ef8cbc138554b"
 slug: "/ja/docs/stdlib/text"
 ---
 
@@ -44,7 +44,7 @@ fn main() {
     let greeting = b.into_text();
 
     let re = Regex.new("v[a-z]+").unwrap();
-    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+    assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
 
@@ -187,30 +187,15 @@ s.substring(start_char, end_char) -> Text      // 文字範囲
 s.split_at(mid: Int) -> (Text, Text)           // バイト位置で分割
 ```
 
-:::warning
-
-**既知の制限事項:** `slice` はインタプリタで実行された際、自身の境界契約を強制しません。宣言された本体では `assert(end >= start && end <= len, "slice end out of bounds")` とアサートしていますが、インタプリタでは代わりに暗黙的にクランプ処理が行われます。
+`slice(start_byte, end_byte)` はバイト範囲（`0 <= start <= end <= s.len()`）と両端点の UTF-8 文字境界の両方を検証し、どちらかのインデックスが範囲外であるかマルチバイトコードポイントの途中に位置する場合はパニックします。
 
 ```verum
 fn main() {
     let s: Text = "hello";
-    print(f"1..3  -> {s.slice(1, 3)}");
-    print(f"1..99 -> {s.slice(1, 99)}");
-    print(f"9..99 -> {s.slice(9, 99)}");
-    print(f"3..1  -> {s.slice(3, 1)}");
+    assert_eq(s.slice(1, 3), "el");
+    assert_eq(s.slice(0, s.len()), "hello");
 }
 ```
-
-```text
-1..3  -> el
-1..99 -> ello
-9..99 ->
-3..1  ->
-```
-
-後半の 3 つはいずれも範囲外ですが、いずれもエラーを報告しません。アサートが誤りを検出してくれると期待するのではなく、自分自身でインデックスを `s.len()` と照合して確認してください — パニックではなく、指定より短い文字列が暗黙的に返されるのが想定すべき失敗モードです。
-
-:::
 
 ### 述語 {#predicates}
 

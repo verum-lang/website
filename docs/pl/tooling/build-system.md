@@ -4,7 +4,7 @@ title: System budowania
 description: "Dokumentacja Verum: System budowania."
 locale: "pl"
 canonicalId: "tooling/build-system"
-canonicalSha256: "7ad4569d9e75f585"
+canonicalSha256: "fe8f6b13aefdc589"
 slug: "/pl/docs/tooling/build-system"
 ---
 
@@ -18,21 +18,20 @@ i równoległym.
 
 Trzy wbudowane profile:
 
-- **`dev`** (domyślny) — szybka kompilacja, informacje debugowania, włączony CBGR, `@verify(static)`.
-- **`release`** — LLVM -O3, LTO, usunięte symbole (`stripped`), agresywna promocja CBGR.
-- **`bench`** — `release` + wskazówki PGO (profile-guided hints), zachowane symbole debugowania.
+- **`dev`** (domyślny) — szybka kompilacja, informacje debugowania, włączony CBGR, `@verify(runtime)`.
+- **`release`** — LLVM `-O3`, LTO, agresywna promocja CBGR (`cbgr_checks = "optimized"`).
+- **`bench`** — optymalizacje wydaniowe z zachowanymi symbolami debugowania do profilowania.
 
-Konfiguracja w pliku `verum.toml`:
+Konfiguracja w pliku `verum.toml` (pola `[profile.<name>]` z `Profile`):
 
 ```toml
 [profile.release]
-optimize = "aggressive"        # none | balanced | aggressive
-lto      = "thin"              # off | thin | full
-codegen-units = 1              # mniej = lepsza optymalizacja, wolniejsza kompilacja
-strip    = true
-panic    = "abort"             # abort | unwind
-debug    = false
-incremental = false            # wymuś czyste budowanie po każdej zmianie
+opt_level     = 3              # 0 | 1 | 2 | 3
+lto           = true           # true | false
+codegen_units = 1              # mniej = lepsza optymalizacja, wolniejsza kompilacja
+debug         = false
+incremental   = false          # wymuś czyste budowanie po każdej zmianie
+cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
 
 [verify]
 default_strategy  = "formal"

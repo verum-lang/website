@@ -6,11 +6,9 @@ status: partial
 status_detail: "インタプリタの適合性テストでは、I/O サブモジュール全体におけるデータのみのパスと構築パスをカバーしています。Reader、Writer、Cursor、および File の read/write/seek は、マウントスコープを考慮したメソッドディスパッチの制限を依然として受けています。実 I/O およびプロセス実行には個別のフィクスチャによるカバレッジが必要です。"
 status_defects:
   - area: "io.protocols"
-    summary: "Sink.write / EmptyReader.read / Cursor.read は bare-name シャドウにより sys_read/sys_write に誤ディスパッチする場合がある"
-  - area: "io.protocols"
-    summary: "IoResult<T> に対する `?` 演算子が Err 伝播時に StreamError.kind を失う"
+    summary: "デフォルトの Read/Write アダプタディスパッチおよび Cursor エイリアスの回帰テストはインタプリタ下で合格。ネイティブ Tier-1 のパリティは完全検証待ち"
   - area: "io.file"
-    summary: "Windows 向け File.open/read/write ラッパーは利用不可（core.io.fs が Windows 向けディレクトリ・メタデータ・ReadDir ラッパーを提供）"
+    summary: "Windows の File システムコールはソースレベルで kernel32/common ラッパーをバインド済み。Windows ランナー上でのネイティブ実行時動作は未検証"
   - area: "io.fs"
     summary: "FileType は POSIX 特殊ファイル種別全体ではなく 4 バリアント（File、Dir、Symlink、Unknown）を公開"
   - area: "io.process"
@@ -19,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll による非同期 I/O ポーリングはプラットフォーム間で引き続き部分的"
 locale: "ja"
 canonicalId: "stdlib/io"
-canonicalSha256: "7ff2d966db50edfa"
+canonicalSha256: "8c3869ed27070bf7"
 slug: "/ja/docs/stdlib/io"
 ---
 
@@ -77,7 +75,7 @@ fn main() {
 | `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — バッファ容量定数（`DEFAULT_BUF_CAPACITY=8192`、`MIN_BUF_CAPACITY=64`）および `FdReader`、`BufferCursor`（`Cursor<T>`）、`BufReader`、`BufWriter` の構築。 |
 | `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — `Path` のイミュータブルなサーフェス（`parent`、`file_name`、`file_stem`、`extension`、`starts_with`、`ends_with`、`strip_prefix`）、`Component` バリアント、および `PathBuf` の構築と `push` 変更操作。 |
 | `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — ファクトリ関数（`stdin`/`stdout`/`stderr`）、ロックラッパー、および `print`/`println`/`eprint`/`eprintln`。ロックラッパーは相互排他のないマーカーハンドルとして動作します。 |
-| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` 定数、`OpenOptions` 流暢ビルダー、および `File.options` ファクトリ。Windows 向けファイルのオープン・読み取り・書き込みラッパーは利用できません。 |
+| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` 定数、`OpenOptions` 流暢ビルダー、および `File.options` ファクトリ、ならびにクロスプラットフォームの Linux/macOS/Windows システムコールバインディング（現在、実行時テストは POSIX ホスト上で実行）。 |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType`（4 バリアント）、`Permissions` モードのラウンドトリップ、ならびに POSIX および Windows のディレクトリ・メタデータ・`ReadDir` 操作。 |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio`（3 バリアント）、POSIX `waitpid` エンコーディングに基づく `ExitStatus`、および `Command` 流暢ビルダー。 |
 | `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — read、write、flush フューチャーの構築、および所有型 `WriteFuture<W>.await` の保留・部分進捗・空バッファ・`WriteZero`・I/O エラーにわたるポーリング。 |
@@ -616,8 +614,8 @@ type FileType is
 type Permissions is { mode: Int };
 
 Permissions.from_mode(mode: Int) -> Permissions
-p.mode() -> Int                          // PERM_MASK でビットマスク済み
-p.readonly() -> Bool                     // 書き込みビットが一切セットされていない
+p.mode() -> Int                          // PERM_MASK (0o7777) でビットマスク済み
+p.readonly() -> Bool                     // 所有者の書き込みビット (S_IWUSR) が未設定
 p.set_readonly(readonly: Bool)
 ```
 
@@ -806,11 +804,9 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 | `ExitStatus`（Windows） | Windows プロセスの生終了コードを直接格納します（`is_exited()` は常に `true`、`is_signaled()` は常に `false`、`signal()` は `0`）。 |
 | `IoEngine` | クロスプラットフォームな非同期 I/O 多重化（`io_uring` / `kqueue` / IOCP）は引き続き部分的です。 |
 
-:::danger{title="Windows 向け `File` I/O は利用できません"}
+:::caution{title="Windows 向け `File` I/O の実行時カバレッジ"}
 
-`Path` / `PathBuf` のパースはすべてのプラットフォームで動作し、`core/io/fs.vr` は `core.sys.windows.kernel32` を通じて Windows のディレクトリ、メタデータ、削除、リネーム、ハードリンク、正規化、カレントディレクトリ、および `ReadDir` 操作をバインドしていますが、**`core/io/file.vr` は Windows 向けの `File.open`、`read`、`write`、`seek`、`sync` ラッパーを提供していません**。Windows 上で `core/io/file.vr` がバインドしているのは、`safe_close`、`Stat`、およびシーク起点定数のみです。
-
-したがって、ファイルハンドル操作（`File.open`、`File.create`、`OpenOptions.open`、`read_to_string`、`write`）は **Linux および macOS** を対象としています。
+`core/io/file.vr` は `core.sys.windows.kernel32` および `core.sys.common` を通じて Windows のファイル操作（`windows_open_file`、`windows_close_file`、`read_descriptor`、`write_descriptor`、`windows_seek_file`、`windows_duplicate_file`、`file_size`、`full_fsync`、および `truncate`）をバインドしており、`core/io/fs.vr` は Windows のディレクトリ、メタデータ、削除、リネーム、ハードリンク、正規化、カレントディレクトリ、および `ReadDir` 操作をバインドしています。ただし、`File` と `fs` のライブなエンドツーエンド実行時適合性テストは現在 **Linux および macOS** 上で実行されており、Windows での実行時動作は CI ランナー上で未検証のままです。
 
 :::
 

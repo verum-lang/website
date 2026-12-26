@@ -4,7 +4,7 @@ title: Test Etme
 description: "Verum belgeleri: Test Etme."
 locale: "tr"
 canonicalId: "tooling/testing"
-canonicalSha256: "46e7e9e7b58de0d7"
+canonicalSha256: "52b4e628c3c691ad"
 slug: "/tr/docs/tooling/testing"
 ---
 
@@ -223,7 +223,7 @@ assert_ok(result);
 assert_err(result);
 
 // Referans düzeyinde test için eklendi
-assert_approx_eq(left, right, tolerance = 1e-9);  // Float karşılaştırması
+assert_approx_eq(left, right, 1e-9);              // Float karşılaştırması (konumsal tolerans)
 assert_between(value, lo, hi);                    // kapsayıcı aralık
 assert_is_sorted(&list);                          // artan sıralama
 assert_contains(&list, &needle);                  // üyelik
@@ -257,7 +257,7 @@ nedenle `catch_unwind` bunları yakalamaz.
 Özellik testleri türlendirilmiş parametreler alır. Test koşucusu parametre
 türlerinden (**iyileştirme türleri** dahil — dolayısıyla `Int{ it > 0 && it < 1024 }`
 türü kendiliğinden sınır içinde üretilir) üreteçler sentezler, işlevi
-varsayılan olarak 100 kez çalıştırır ve her başarısızlığı en küçük karşı
+varsayılan olarak 256 kez çalıştırır (`[test].proptest_cases = 256`) ve her başarısızlığı en küçük karşı
 örneğe kadar küçültür (shrink).
 
 ```verum

@@ -4,7 +4,7 @@ title: Funções
 description: "Documentação do Verum: Funções."
 locale: "pt-br"
 canonicalId: "language/functions"
-canonicalSha256: "62ce9219b1b6ccb0"
+canonicalSha256: "387560e6d70810a1"
 slug: "/pt-br/docs/language/functions"
 ---
 
@@ -39,12 +39,16 @@ não estabelece pureza. Consulte [injeção de contexto](./context-system.md),
 
 ## Modificadores de função {#function-modifiers}
 
-A ordem importa. A lista completa, a partir da gramática
-(`function_modifiers` em `verum.ebnf`):
+A visibilidade precede os modificadores de função (`visibility` e
+`function_modifiers` são produções separadas em `verum.ebnf`). As formas de
+visibilidade são `public` (ou a abreviação `pub`), `public(cog)`,
+`public(super)`, `public(in path)`, `internal` (atualmente restrito ao módulo
+de definição), `protected` e `private` (padrão quando omitido).
+
+A ordem importa para `function_modifiers`:
 
 | Modificador | Significado | Implica |
 |-------------|-------------|---------|
-| `pub` / `internal` / `pub(super)` / `pub(in path)` | visibilidade | — |
 | `pure` | solicita uma verificação das propriedades computacionais inferidas | sem expansão de cláusula de contexto; veja as limitações abaixo |
 | `meta` / `meta(N)` | executável em tempo de compilação no estágio N | `pure`; pode usar `using` apenas com meta-contextos |
 | `async` | executa de forma ávida e retorna o resultado declarado | use `spawn` para uma tarefa separada; futures explícitos têm seu próprio contrato de sondagem |

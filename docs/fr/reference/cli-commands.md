@@ -4,7 +4,7 @@ title: Commandes CLI
 description: "Documentation Verum : Commandes CLI."
 locale: "fr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "080b5ba08a1dfb50"
+canonicalSha256: "5739c502866d1d00"
 slug: "/fr/docs/reference/cli-commands"
 ---
 
@@ -245,7 +245,7 @@ Options :
 - `--stdin` — lit la source depuis l’entrée standard et écrit la sortie formatée sur stdout.
 - `--stdin-filename <PATH>` — nom de fichier utilisé pour les diagnostics lors de la lecture depuis `--stdin`.
 - `--threads <N>` — nombre de threads de travail pour le formatage multi-fichiers.
-- `--on-parse-error <MODE>` — comportement lorsqu’un fichier échoue à l’analyse syntaxique (skip ou error).
+- `--on-parse-error <MODE>` — comportement lorsqu’un fichier échoue à l’analyse syntaxique (`fallback`, `skip` ou `error` ; par défaut `fallback`).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -374,9 +374,13 @@ du projet, lorsque `FILE` est omis). Voir aussi
 **[Vérification → Flux de travail CLI](/fr/docs/verification/cli-workflow)**.
 
 **Stratégie** :
-- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal |
-  fast | thorough | certified | synthesize` (alias : `none → runtime`,
-  `proof → formal`). **Par défaut `proof`** (= `formal`).
+- `--mode <strategy>` / `-m <strategy>` — `runtime | proof | thorough |
+  certified | compare | cubical | dependent`. **Par défaut `proof`**.
+  (`runtime` n’exécute que les vérifications à l’exécution ; `thorough` applique
+  les invariants de boucle et les mesures de terminaison ; `certified`
+  revérifie la formation du noyau de preuve avant le solveur SMT ; `compare`
+  met en contraste le coût entre exécution et preuve ; `cubical` et
+  `dependent` activent des pipelines de tactiques dédiés.)
 - `--solver <auto|portfolio|capability>` — par défaut `auto`.
   Sélectionne le mode de répartition de la vérification (`auto`, `portfolio` parallèle
   ou routage `capability`). Les valeurs inconnues échouent en affichant la liste des

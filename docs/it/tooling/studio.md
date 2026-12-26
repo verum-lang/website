@@ -4,7 +4,7 @@ title: Verum Studio
 description: Uno spazio di lavoro grafico basato su browser per la modifica di codice Verum in locale e su nodi remoti, debugging interattivo VBC, Proof Infoview, promozione CBGR, checkpoint e collaborazione revisionata con agenti.
 locale: "it"
 canonicalId: "tooling/studio"
-canonicalSha256: "349fb258db019346"
+canonicalSha256: "bf3e1868e7a14922"
 slug: "/it/docs/tooling/studio"
 ---
 
@@ -195,7 +195,8 @@ di disponibilità.
 | Ricerca nello spazio di lavoro | Command/Ctrl + Shift + F |
 | Vai alla riga | Alt + G |
 | Vai alla definizione | F12 |
-| Vai all'implementazione | Alt + F12 |
+| Anteprima definizione | Alt + F12 |
+| Vai all'implementazione | Alt + Shift + F12 |
 | Trova tutti i riferimenti | Shift + F12 |
 | Simboli del documento / Simboli dello spazio di lavoro | Command/Ctrl + Shift + O / Alt + Shift + O |
 | Gerarchia delle chiamate | Alt + Shift + H |
@@ -207,8 +208,8 @@ di disponibilità.
 | Richiedi completamento | Ctrl + Spazio |
 | Attiva/disattiva breakpoint | F9 |
 | Debugger: continua / passo oltre / passo dentro / passo fuori / arresta | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
-| Apri Proof Infoview | Alt + Shift + P |
-| Attiva/disattiva Mappa termica dei riferimenti CBGR | Alt + Shift + E |
+| Apri Proof Infoview e mappa termica CBGR | Alt + Shift + P |
+| Ispeziona analisi di escape CBGR | Alt + Shift + E |
 | Promuovi riferimento CBGR sicuro (`&T` → `&checked T`) | Alt + Shift + C |
 | Invia messaggio agente, con il compositore attivo | Command/Ctrl + Invio |
 
@@ -721,7 +722,7 @@ metodi formali guidati dall'analisi del compilatore:
   il buffer, mentre i banner di onestà segnalano eventuali avvisi su **assiomi
   transitivi** o **dipendenze non dimostrate** (`admit` / `sorry` / chiamati non
   verificati) che interessano la dichiarazione.
-- **Mappa termica dei riferimenti CBGR** (**Alt + Shift + E**): sovrappone
+- **Analisi di escape CBGR e mappa termica dei riferimenti** (**Alt + Shift + E** per l'analisi di escape; **Alt + Shift + P** per Proof Infoview e mappa termica CBGR): sovrappone
   direttamente nell'editor i livelli dell'analisi di escape affinché tu possa
   distinguere a colpo d'occhio i riferimenti predefiniti `&T` (Livello 0),
   `&checked T` dimostrati dal compilatore (Livello 1) e `&unsafe T` (Livello 2).

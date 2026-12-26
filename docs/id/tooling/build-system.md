@@ -4,7 +4,7 @@ title: Sistem Build
 description: "Dokumentasi Verum: Sistem Build."
 locale: "id"
 canonicalId: "tooling/build-system"
-canonicalSha256: "7ad4569d9e75f585"
+canonicalSha256: "fe8f6b13aefdc589"
 slug: "/id/docs/tooling/build-system"
 ---
 
@@ -18,21 +18,20 @@ dan paralel.
 
 Tiga profil bawaan:
 
-- **`dev`** (bawaan) — kompilasi cepat, info debug, CBGR aktif, `@verify(static)`.
-- **`release`** — LLVM -O3, LTO, di-strip, promosi CBGR agresif.
-- **`bench`** — rilis + petunjuk berbasis profil (*profile-guided hints*), simbol debug dipertahankan.
+- **`dev`** (bawaan) — kompilasi cepat, info debug, CBGR aktif, `@verify(runtime)`.
+- **`release`** — LLVM `-O3`, LTO, promosi CBGR agresif (`cbgr_checks = "optimized"`).
+- **`bench`** — optimasi rilis dengan simbol debug dipertahankan untuk pemrofilan.
 
-Sesuaikan di `verum.toml`:
+Sesuaikan di `verum.toml` (bidang `[profile.<name>]` dari `Profile`):
 
 ```toml
 [profile.release]
-optimize = "aggressive"        # none | balanced | aggressive
-lto      = "thin"              # off | thin | full
-codegen-units = 1              # fewer = better optimisation, slower compile
-strip    = true
-panic    = "abort"             # abort | unwind
-debug    = false
-incremental = false            # force clean build per change
+opt_level     = 3              # 0 | 1 | 2 | 3
+lto           = true           # true | false
+codegen_units = 1              # lebih sedikit = optimasi lebih baik, kompilasi lebih lambat
+debug         = false
+incremental   = false          # paksa build bersih di setiap perubahan
+cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
 
 [verify]
 default_strategy  = "formal"

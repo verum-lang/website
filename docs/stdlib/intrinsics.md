@@ -212,9 +212,9 @@ dedicated VBC opcodes (`checked_rem`, `checked_shl`/`shr`,
 are implemented directly as pure Verum bodies in `core/intrinsics/arithmetic.vr`.
 Explicit `mount X.{name}` declarations bind the mounted intrinsic name directly
 without colliding with unmounted overloads. The generic free functions `min`,
-`max`, and `clamp` use floating-point `minnum` and `maxnum` in their source
-definitions; for exact integer ordering, use the receiver methods `x.min(y)`,
-`x.max(y)`, and `x.clamp(lo, hi)`.
+`max`, and `clamp` lower through the generic comparison intrinsics (`le` / `ge`)
+for exact ordering across integer and floating-point types (matching `x.min(y)`,
+`x.max(y)`, and `x.clamp(lo, hi)`).
 
 **Known limitation:**
 

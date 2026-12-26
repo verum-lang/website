@@ -8,7 +8,7 @@ description: "Verum documentation: Property testing."
 
 Verum ships with first-class property-based testing. Mark a function
 with `@property`, give it typed parameters, and the harness feeds it
-random inputs — 100 by default — performing integrated shrinking on
+random inputs — 256 by default (`[test].proptest_cases = 256`) — performing integrated shrinking on
 failure. No external crate. No `Arbitrary` boilerplate. Refinement
 types double as generator specifications: `Int{ it > 0 && it <= 100 }`
 is produced within bound for free.
@@ -74,7 +74,7 @@ generator per parameter, and drives the VBC interpreter in-process:
 ```
 @property discovered   →   read param types from AST
                        →   pick Generator per parameter
-                       →   loop N times (default 100):
+                       →   loop N times (default 256):
                              ├─  fresh SplitMix64 seed per iteration
                              ├─  sample each parameter independently
                              ├─  encode → VBC Value, call function
@@ -240,7 +240,7 @@ fn thorough(x: Int) { ... }
 
 | Key | Type | Default | Meaning |
 |-----|------|---------|---------|
-| `runs` | `Int` | `100` | Positive iteration count. Per-property override applied to that one property. |
+| `runs` | `Int` | `256` | Positive iteration count. Per-property override applied to that one property (defaults to `[test].proptest_cases`). |
 | `seed` | `Int` | random | Pin execution to a single seed. With this set, the harness performs exactly one iteration, making the property effectively a `@test` with a hardcoded input. Used for CI regression-locking. |
 
 Put `@ignore` on a property to skip it just like a regular `@test`:

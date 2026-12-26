@@ -4,7 +4,7 @@ title: Pruebas
 description: "Documentación de Verum: Pruebas."
 locale: "es"
 canonicalId: "tooling/testing"
-canonicalSha256: "46e7e9e7b58de0d7"
+canonicalSha256: "52b4e628c3c691ad"
 slug: "/es/docs/tooling/testing"
 ---
 
@@ -224,7 +224,7 @@ assert_ok(result);
 assert_err(result);
 
 // Añadidas para pruebas de calidad de referencia
-assert_approx_eq(left, right, tolerance = 1e-9);  // comparación Float
+assert_approx_eq(left, right, 1e-9);              // comparación Float (tolerancia posicional)
 assert_between(value, lo, hi);                    // rango inclusivo
 assert_is_sorted(&list);                          // orden ascendente
 assert_contains(&list, &needle);                  // pertenencia
@@ -258,7 +258,7 @@ por lo que `catch_unwind` no las intercepta.
 Las pruebas de propiedades aceptan parámetros tipados. El arnés sintetiza
 generadores a partir de los tipos de los parámetros (incluidos **tipos de
 refinamiento**, de modo que `Int{ it > 0 && it < 1024 }` se genera dentro de los
-límites automáticamente), ejecuta la función 100 veces por defecto y reduce
+límites automáticamente), ejecuta la función 256 veces por defecto (`[test].proptest_cases = 256`) y reduce
 cualquier fallo hasta un contraejemplo mínimo.
 
 ```verum

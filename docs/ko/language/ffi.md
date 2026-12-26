@@ -4,7 +4,7 @@ title: FFI
 description: "Verum 문서: FFI."
 locale: "ko"
 canonicalId: "language/ffi"
-canonicalSha256: "054986943d1a2907"
+canonicalSha256: "9ed28380ae66931b"
 slug: "/ko/docs/language/ffi"
 ---
 
@@ -102,7 +102,7 @@ ffi MyLib {
 - **`requires`** — 호출자가 반드시 보장해야 하는 선행 조건(precondition)입니다.
 - **`ensures`** — 라이브러리가 약속하는 후행 조건(postcondition)입니다.
 - **`memory_effects`** — 호출이 읽고, 쓰고, 할당하고, 해제하는 대상입니다. 옵션:
-  - `Pure` — 부수 효과 없음.
+  - `Pure` — 메모리 부수 효과 없음(읽기, 쓰기, 할당 또는 해제 없음).
   - `Reads(path)` — 지정된 메모리 영역에서 읽음.
   - `Writes(path)` — 지정된 메모리 영역에 씀.
   - `Allocates` — 새 힙 메모리를 할당함(호출자가 소유권을 가짐).

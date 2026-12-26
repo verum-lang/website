@@ -4,7 +4,7 @@ title: VS Code 擴充功能
 description: "Verum for VS Code —— 語法突顯、LSP、內嵌提示、偵錯工具、效能剖析儀表板。"
 locale: "zh-tw"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "f1e374f23bbb6881"
+canonicalSha256: "254ca5c16c4a1e46"
 slug: "/zh-tw/docs/tooling/vscode-extension"
 ---
 
@@ -157,7 +157,7 @@ ${verum.lsp.serverPath} lsp --transport stdio
 
 語法定義採用**文法驅動（grammar-driven）**：[EBNF 規格](../reference/grammar-ebnf.md) 中的每一個關鍵字、字面值形式與屬性形態都有對應的 TextMate 模式。重點如下：
 
-- **關鍵字**。所有四個層級 —— 保留字（`let`／`fn`／`is`）、主要關鍵字（`type`／`where`／`using`）、控制流程、非同步、證明 —— 皆被詳盡比對。Rust 風格的 `struct`／`enum`／`trait`／`impl`／`ref`／`move`／`drop` **並非** Verum 語法，因此不會被突顯。
+- **關鍵字**。所有四個層級 —— 保留字（`let`／`fn`／`is`）、主要關鍵字（`type`／`where`／`using`）、控制流程、非同步、證明，以及所有權修飾詞（`ref`／`move`）—— 皆被詳盡比對。Rust 風格的 `struct`／`enum`／`trait` 宣告與 `!` 巨集**並非** Verum 語法，因此不會被突顯為 Verum 關鍵字。
 - **字串**。三引號 `"""..."""`（一律為原始且多行）、位元組字串 `b"..."`、插值字串 `f"..."`／`f"""..."""`（內部包含 `{expr:format}` 格式規範作用域）、字元字面值 `'x'`。
 - **標籤字面值**。`sql#"""..."""` 及其約 40 種格式標籤夥伴（`json`、`json5`、`yaml`、`toml`、`xml`、`html`、`csv`、`rx`、`url`、`d`、`dur`、`ip`、`b64`、`hex`、`sh`、`css`、`lua`、`asm` 等），在適當時具備特定語言的內嵌作用域，並支援 `${expr}` 插值。
 - **精化述詞**。位於型別參考之後的 `{ self > 0 && self <= 100 }` 形態會透過啟發式方式偵測並標記為 `meta.refinement.verum` 作用域，其中的 `self` 會被突顯為語言變數。

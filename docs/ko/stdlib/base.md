@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.base 하위 모듈 전반에서 인터프리터 적합성 스위트가 통과하며(INVENTORY.md에서 base/env 및 base/coercion은 complete로, 핵심 타입은 partial로 표시됨), 네이티브 AOT 동등성과 남은 iterator/data/display 경계 사례는 하위 모듈별로 계속 추적되고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/base"
-canonicalSha256: "c0d58d00374a8dab"
+canonicalSha256: "1cfb1e6e91a71860"
 slug: "/ko/docs/stdlib/base"
 ---
 
@@ -574,7 +574,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -854,7 +857,7 @@ let high = match l.iter().max_by_key(|x| *(*x)) { Maybe.Some(v) => *v, Maybe.Non
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // 1000보다 큰 첫 번째 소수
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // 정렬된 리스트에서 중복을 제거하고 쉼표로 연결
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1102,9 +1105,9 @@ let owned: &mut List<Int> = c.to_mut();   // clones if Borrowed
 
 ### `Pin<T>` {#pin}
 
-`pin.set(value)`에는 `T: Unpin`이 필요합니다. 이는 교체값을 저장하고 이전 값을 반환합니다. 호출자는 그 값의 소유권을 넘겨받으며 `T`가 선형(linear) 타입일 때 반드시 소비해야 합니다. `pin.into_inner()`를 호출하면 교체값이 호출자에게 이전됩니다.
+`Pin<T>`(`public type affine Pin<T> is { storage: Heap<T> }`)는 래퍼가 이동하더라도 주소가 변하지 않는 `Heap<T>` 할당 안에 페이로드를 소유합니다. `get_ref()` / `as_ref()`를 통한 공유 접근은 모든 `T`에 대해 페이로드를 제자리에 유지합니다.
 
-페이로드는 래퍼 내부에 인라인으로 저장됩니다. 래퍼를 이동하면 페이로드의 주소가 바뀔 수 있습니다.
+`pin.set(value)`에는 `T: Unpin`이 필요합니다. 이는 교체값을 저장하고 이전 값을 반환합니다. 호출자는 그 값의 소유권을 넘겨받으며 `T`가 선형(linear) 타입일 때 반드시 소비해야 합니다. `pin.into_inner()`를 호출하면 페이로드를 추출합니다(역시 `T: Unpin` 필요).
 
 ### 원시 포인터 및 메모리 헬퍼 {#raw-pointer-and-memory-helpers}
 

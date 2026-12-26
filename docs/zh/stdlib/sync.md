@@ -13,7 +13,7 @@ status_defects:
     summary: "原生编译可能会拒绝通过泛型初始化器发起的调用。当调用方读取字段时，转发指向已存储记录的引用的包装器可能会失败。"
 locale: "zh"
 canonicalId: "stdlib/sync"
-canonicalSha256: "565690a8eed93ea3"
+canonicalSha256: "4e8b5f4548baff25"
 slug: "/zh/docs/stdlib/sync"
 ---
 
@@ -43,6 +43,20 @@ slug: "/zh/docs/stdlib/sync"
 | `mod.vr` | Ring 2 | 顶层重导出 + `Send`/`Sync` 标记协议实现 + `prelude` |
 
 本模块中的所有锁均**基于 futex 实现**：发生竞争时会挂起线程（或在异步运行时上挂起任务），而非忙等自旋。
+
+### 选择同步原语 {#choosing-a-primitive}
+
+| 需求 | 原语 | 说明 |
+|---|---|---|
+| 单个无锁计数器、标志位或指针 | `AtomicInt` / `AtomicU*` / `AtomicBool` / `AtomicPtr<T>` | 开销最低；请显式选择 `MemoryOrdering`。 |
+| 共享可变状态的互斥访问 | `Mutex<T>` | 独占访问；建议性中毒机制（`mutex.poison()`）。 |
+| 读多写少的共享状态 | `RwLock<T>` | 支持并发读者，写者优先的独占写入。 |
+| 一次性延迟初始化 | `Once` / `OnceLock<T>` | 仅运行一次初始化器；`OnceLock<T>` 存储初始化结果。 |
+| 有界并发许可数控制 | `Semaphore` / `SemaphoreGuard` | 计数许可；`Semaphore.binary()` 等价于 `new(1)`。 |
+| 等待直到某谓词为真 | `Condvar` + `Mutex<T>` | 通过 `wait_while` 在循环中重新检查谓词。 |
+| 固定大小 N 线程汇合 / 阶段同步 | `Barrier` / `Phaser` / `CountDownLatch` | 每个 `Barrier` 代次恰好有一个线程满足 `is_leader()`。 |
+| 等待一组动态数量的任务完成 | `WaitGroup` | 启动前调用 `add(n)`，每个工作线程结束调用 `done()`，主线程 `wait()` 汇合。 |
+| 执行器上的非阻塞异步任务 | [`core.async`](/zh/docs/stdlib/async) | 优先使用异步通道、`AsyncSemaphore` 和 `Nursery`，避免阻塞 OS 线程。 |
 
 ## 模块状态 {#module-status}
 
@@ -161,7 +175,10 @@ m.into_inner() -> LockResult<T>          // 消耗所有权
 
 ```verum
 {
-    let mut g = config.lock().unwrap_or_else(|p| p.into_inner());
+    let mut g = match config.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     g.apply(update);
 }   // 预期的释放点；参见上方的生命周期限制说明
 ```
@@ -268,7 +285,7 @@ cv.waiter_count() -> Int
 
 `wait_timeout` 返回 `LockResult<(MutexGuard<T>, Bool)>`：重新获取的守卫与直接配对的布尔超时标志（超时为 `true`，被通知或虚假唤醒为 `false`）。非正数的超时时长会请求立即重新获取锁。如果互斥锁处于中毒状态，则会返回携带守卫与超时标志的 `PoisonError<(MutexGuard<T>, Bool)>`。
 
-解释器会在同一个队列锁的保护下比较序列号并注册等待方。唤醒空地址会返回零。广播仅会触达已注册在该地址上的线程。调用 `Mutex.lock` 或 `Condvar.notify_one` 的 `ThreadBuilder.spawn` 回调可能会被拒绝，因为编译器缺乏所导入方法的同步计算属性证明。原生阻塞同样依赖于守卫清理以及目标平台的 futex 实现；原生 futex 生成器目前未按目标操作系统选择而直接生成 Darwin 操作。请参阅[解释器挂起实现](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [原生 futex 实现](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)。
+解释器会在同一个队列锁的保护下比较序列号并注册等待方。唤醒空地址会返回零。广播仅会触达已注册在该地址上的线程。调用 `Mutex.lock` 或 `Condvar.notify_one` 的 `ThreadBuilder.spawn` 回调可能会被拒绝，因为编译器缺乏所导入方法的同步计算属性证明。原生阻塞同样依赖于守卫清理以及目标平台的 futex 实现（通过目标三元组检查在 macOS 上选择 Darwin `__ulock_wait`/`__ulock_wake`，在 Linux 上选择直接 `SYS_futex` 系统调用）。请参阅[解释器挂起实现](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [原生 futex 实现](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)。
 
 ```verum
 // `producer_consumer_pair<T>(initial: T) -> (Mutex<T>, Condvar)` 接收
@@ -277,13 +294,19 @@ cv.waiter_count() -> Int
 let (mu, cv) = producer_consumer_pair(Deque.new());
 // 生产者
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q.push_back(msg);
     cv.notify_one();
 }
 // 消费者
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q = cv.wait_while(q, |q| q.is_empty()).unwrap();
     let msg = q.pop_front().unwrap();          // FIFO：从队头（front）而非队尾（back）取出
 }

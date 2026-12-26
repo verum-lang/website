@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试套件已覆盖 List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList 与 ByteTrie；BTree、TtlCache 与 AliasSampler 为 regression-only，而 Reservoir/Toposort/UnionFind 在 INVENTORY.md 中仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/collections"
-canonicalSha256: "1793794d4e95f820"
+canonicalSha256: "9ec975cd8064a444"
 slug: "/zh/docs/stdlib/collections"
 ---
 
@@ -922,9 +922,9 @@ assert_eq(heap.pop().unwrap(), 5);
 
 ```verum
 let mut h: BinaryHeap<Reverse<(Int, Text)>> = BinaryHeap.new();
-h.push(Reverse((3, "three".to_string())));
-h.push(Reverse((1, "one".to_string())));
-let Reverse((k, v)) = h.pop().unwrap();  // (1, "one")
+h.push(Reverse.new((3, "three".to_string())));
+h.push(Reverse.new((1, "one".to_string())));
+let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 ```
 
 ### 协议实现 {#protocol-implementations-2}

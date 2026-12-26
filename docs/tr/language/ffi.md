@@ -4,7 +4,7 @@ title: FFI
 description: "Verum dokümantasyonu: FFI."
 locale: "tr"
 canonicalId: "language/ffi"
-canonicalSha256: "054986943d1a2907"
+canonicalSha256: "9ed28380ae66931b"
 slug: "/tr/docs/language/ffi"
 ---
 
@@ -122,7 +122,7 @@ Sözleşme bileşenleri:
 - **`ensures`** — kütüphanenin vaat ettiği sonkoşullar.
 - **`memory_effects`** — çağrının ne okuduğu, yazdığı, ayırdığı, serbest
   bıraktığı. Seçenekler:
-  - `Pure` — etki yok.
+  - `Pure` — bellek yan etkisi yok (okuma, yazma, ayırma veya serbest bırakma içermez).
   - `Reads(path)` — verilen bellek bölgesinden okur.
   - `Writes(path)` — verilen bellek bölgesine yazar.
   - `Allocates` — yeni yığın belleği ayırır (sahipliği çağıran alır).

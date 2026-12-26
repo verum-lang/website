@@ -4,7 +4,7 @@ title: Testowanie
 description: "Dokumentacja języka Verum: Testowanie."
 locale: "pl"
 canonicalId: "tooling/testing"
-canonicalSha256: "46e7e9e7b58de0d7"
+canonicalSha256: "52b4e628c3c691ad"
 slug: "/pl/docs/tooling/testing"
 ---
 
@@ -224,7 +224,7 @@ assert_ok(result);
 assert_err(result);
 
 // Dodane z myślą o testowaniu o jakości referencyjnej
-assert_approx_eq(left, right, tolerance = 1e-9);  // porównanie Float
+assert_approx_eq(left, right, 1e-9);              // porównanie Float (tolerancja pozycyjna)
 assert_between(value, lo, hi);                    // przedział domknięty
 assert_is_sorted(&list);                          // porządek rosnący
 assert_contains(&list, &needle);                  // przynależność
@@ -258,7 +258,7 @@ więc `catch_unwind` ich nie przechwytuje.
 Testy własności przyjmują typowane parametry. Środowisko testowe syntetyzuje
 generatory na podstawie typów parametrów (włącznie z **typami uściślającymi** —
 zatem `Int{ it > 0 && it < 1024 }` jest automatycznie generowane w zadanych
-granicach), domyślnie uruchamia funkcję 100 razy i redukuje (shrink) każdą
+granicach), domyślnie uruchamia funkcję 256 razy (`[test].proptest_cases = 256`) i redukuje (shrink) każdą
 porażkę do minimalnego kontrprzykładu.
 
 ```verum

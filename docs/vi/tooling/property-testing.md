@@ -4,13 +4,13 @@ title: Kiểm thử dựa trên thuộc tính
 description: "Tài liệu Verum: Kiểm thử dựa trên thuộc tính."
 locale: "vi"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "4bb7b53e7bc312b2"
+canonicalSha256: "dadb2f7a1d011432"
 slug: "/vi/docs/tooling/property-testing"
 ---
 
 # Kiểm thử dựa trên thuộc tính {#property-based-testing}
 
-Verum tích hợp sẵn khả năng kiểm thử dựa trên thuộc tính (property-based testing) như một tính năng hạng nhất. Đánh dấu một hàm với `@property`, cung cấp các tham số định kiểu, và bộ khung kiểm thử (harness) sẽ truyền cho hàm các đầu vào ngẫu nhiên — mặc định 100 lần — đồng thời thực hiện thu gọn tích hợp (integrated shrinking) khi thất bại. Không cần crate bên ngoài. Không cần mã mẫu `Arbitrary` rườm rà. Các kiểu tinh chỉnh (refinement types) đóng vai trò luôn là đặc tả bộ sinh: `Int{ it > 0 && it <= 100 }` tự động được sinh trong giới hạn mà không tốn thêm công sức.
+Verum tích hợp sẵn khả năng kiểm thử dựa trên thuộc tính (property-based testing) như một tính năng hạng nhất. Đánh dấu một hàm với `@property`, cung cấp các tham số định kiểu, và bộ khung kiểm thử (harness) sẽ truyền cho hàm các đầu vào ngẫu nhiên — mặc định 256 lần (`[test].proptest_cases = 256`) — đồng thời thực hiện thu gọn tích hợp (integrated shrinking) khi thất bại. Không cần crate bên ngoài. Không cần mã mẫu `Arbitrary` rườm rà. Các kiểu tinh chỉnh (refinement types) đóng vai trò luôn là đặc tả bộ sinh: `Int{ it > 0 && it <= 100 }` tự động được sinh trong giới hạn mà không tốn thêm công sức.
 
 :::tip{title="Mọi đoạn mã trên trang này đều vượt qua `verum check`"}
 Các ví dụ trên trang này sử dụng các thuộc tính, bộ sinh và khẳng định được `verum check` và `verum test` hỗ trợ (`@property`, `@property(runs = N, seed = 0x…)`, các bộ sinh dựng sẵn, giới hạn `Int{…}` dẫn xuất từ kiểu tinh chỉnh, và các khẳng định từ `core.base.panic`). Bạn có thể sao chép bất kỳ ví dụ nào vào `tests/*.vr` để chạy trực tiếp.
@@ -67,7 +67,7 @@ Bộ khung kiểm thử phản chiếu (reflect) các kiểu AST của tham số
 ```
 @property discovered   →   read param types from AST
                        →   pick Generator per parameter
-                       →   loop N times (default 100):
+                       →   loop N times (default 256):
                              ├─  fresh SplitMix64 seed per iteration
                              ├─  sample each parameter independently
                              ├─  encode → VBC Value, call function
@@ -203,7 +203,7 @@ fn thorough(x: Int) { ... }
 
 | Khóa | Kiểu | Mặc định | Ý nghĩa |
 |-----|------|---------|---------|
-| `runs` | `Int` | `100` | Số lần lặp dương. Ghi đè riêng cho thuộc tính đó. |
+| `runs` | `Int` | `256` | Số lần lặp dương. Ghi đè riêng cho thuộc tính đó (mặc định là `[test].proptest_cases`). |
 | `seed` | `Int` | ngẫu nhiên | Ghim thực thi vào một hạt giống duy nhất. Khi đặt giá trị này, bộ khung chỉ thực hiện đúng một lần lặp, biến thuộc tính thành một `@test` với đầu vào cố định. Dùng để khóa hồi quy trên CI. |
 
 Đặt `@ignore` lên một thuộc tính để bỏ qua giống như một `@test` thông thường:

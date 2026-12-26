@@ -4,7 +4,7 @@ title: "命令列介面 (CLI)"
 description: "Verum 文件：命令列介面 (CLI)。"
 locale: "zh-tw"
 canonicalId: "tooling/cli"
-canonicalSha256: "987ff1ed9a97ec59"
+canonicalSha256: "11e3b94b075e0213"
 slug: "/zh-tw/docs/tooling/cli"
 ---
 
@@ -138,7 +138,7 @@ verum inspect BINARY [--json]         # 此二進位檔宣稱能執行哪些操�
 ## 驗證與分析 {#verification-analysis}
 
 ```bash
-verum verify FILE [--mode auto|runtime|proof|thorough|certified|compare|cubical|dependent] \
+verum verify FILE [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
                   [--function NAME] [--profile-obligation] [--export PATH] \
                   [--solver auto|portfolio|capability] [--timeout SECONDS] \
                   [--smt-proof-preference FORMAT] [--show-cost] [--profile] \

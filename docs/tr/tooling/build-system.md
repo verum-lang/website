@@ -4,7 +4,7 @@ title: "Derleme Sistemi"
 description: "Verum dokümantasyonu: Derleme Sistemi."
 locale: "tr"
 canonicalId: "tooling/build-system"
-canonicalSha256: "7ad4569d9e75f585"
+canonicalSha256: "fe8f6b13aefdc589"
 slug: "/tr/docs/tooling/build-system"
 ---
 
@@ -18,21 +18,20 @@ yürütmeyle çalıştırır.
 
 Üç yerleşik profil vardır:
 
-- **`dev`** (varsayılan) — hızlı derleme, hata ayıklama bilgisi, CBGR etkin, `@verify(static)`.
-- **`release`** — LLVM -O3, LTO, semboller sıyrılmış, agresif CBGR yükseltme.
-- **`bench`** — release + profil güdümlü ipuçları, hata ayıklama sembolleri korunur.
+- **`dev`** (varsayılan) — hızlı derleme, hata ayıklama bilgisi, CBGR etkin, `@verify(runtime)`.
+- **`release`** — LLVM `-O3`, LTO, agresif CBGR yükseltme (`cbgr_checks = "optimized"`).
+- **`bench`** — profilleme için hata ayıklama sembolleri korunan release eniyilemeleri.
 
-`verum.toml` içinde özelleştirin:
+`verum.toml` içinde özelleştirin (`Profile` içindeki `[profile.<name>]` alanları):
 
 ```toml
 [profile.release]
-optimize = "aggressive"        # none | balanced | aggressive
-lto      = "thin"              # off | thin | full
-codegen-units = 1              # daha az = daha iyi eniyileme, daha yavaş derleme
-strip    = true
-panic    = "abort"             # abort | unwind
-debug    = false
-incremental = false            # her değişiklikte temiz derlemeye zorla
+opt_level     = 3              # 0 | 1 | 2 | 3
+lto           = true           # true | false
+codegen_units = 1              # daha az = daha iyi eniyileme, daha yavaş derleme
+debug         = false
+incremental   = false          # her değişiklikte temiz derlemeye zorla
+cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
 
 [verify]
 default_strategy  = "formal"

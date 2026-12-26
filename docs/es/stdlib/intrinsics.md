@@ -6,7 +6,7 @@ status: partial
 status_detail: "La cobertura de conformidad en intérprete y nativo abarca los intrínsecos arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor y gpu, con brechas documentadas por submódulo en AOT de nivel 1 bajo seguimiento en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "bcb83fe23f436972"
+canonicalSha256: "ecb832176be5b915"
 slug: "/es/docs/stdlib/intrinsics"
 ---
 
@@ -221,9 +221,9 @@ están implementadas directamente como cuerpos en Verum puro en
 `core/intrinsics/arithmetic.vr`. Las declaraciones explícitas `mount X.{name}`
 enlazan directamente el nombre del intrínseco montado sin colisionar con
 sobrecargas no montadas. Las funciones libres genéricas `min`, `max` y `clamp`
-utilizan `minnum` y `maxnum` de punto flotante en sus definiciones fuente; para
-un ordenamiento entero exacto, utilice los métodos de receptor `x.min(y)`,
-`x.max(y)` y `x.clamp(lo, hi)`.
+se reducen mediante los intrínsecos de comparación genéricos (`le` / `ge`) para
+lograr un ordenamiento exacto en tipos enteros y de punto flotante (equivalente
+a `x.min(y)`, `x.max(y)` y `x.clamp(lo, hi)`).
 
 **Limitación conocida:**
 

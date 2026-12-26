@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Vật mang thư viện chuẩn, phán quyết khả quyết ba giá trị và các mức kiểm chứng cho tính nhất quán vận hành alpha-cert / epsilon-cert."
 locale: "vi"
 canonicalId: "verification/coherence"
-canonicalSha256: "57d4b9c9585abee3"
+canonicalSha256: "a308a357c9b4cc85"
 slug: "/vi/docs/verification/coherence"
 ---
 
@@ -19,7 +19,7 @@ bề mặt mức kiểm chứng mà cả mã người dùng lẫn bộ duyệt k
 
 ## Các chiến lược nhất quán trên thang kiểm chứng {#coherent-strategies-on-the-verification-ladder}
 
-Ba chiến lược nhất quán vận hành được định nghĩa giống hệt nhau trong AST của
+Ba chiến lược nhất quán vận hành được dùng chung giữa AST của
 trình biên dịch (`verum_ast::attr::VerificationMode`) và trong thư viện chuẩn
 (`core.verify.level.VerificationLevel`):
 
@@ -29,9 +29,11 @@ trình biên dịch (`verum_ast::attr::VerificationMode`) và trong thư viện 
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + bộ giám sát ε lúc chạy. Giới hạn theo vết; ≤ 5 phút |
 | `@verify(coherent)` | ω·2+5 | Kiểm tra hai chiều α/ε (nghiêm ngặt). Thời gian mũ đơn; ≤ 30 phút |
 
-Cả hai phía đều cung cấp đầy đủ 12 biến thể mức kiểm chứng (`Runtime`, `Static`,
+`core.verify.level.VerificationLevel` công khai 12 biến thể (`Runtime`, `Static`,
 `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
-`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`).
+`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), trong khi
+`verum_ast::attr::VerificationMode` của AST trình biên dịch định nghĩa 13 biến thể
+(12 biến thể trên cộng thêm `ComplexityTyped` cho `@verify(complexity_typed)`).
 
 Vị từ `requires_coherence_checker(level)` trả về `true` khi và chỉ khi `level`
 là một trong ba biến thể Coherent, cho phép bộ điều phối kiểm chứng

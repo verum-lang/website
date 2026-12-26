@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch vượt qua trên các mô-đun con core.base (với base/env và base/coercion được đánh dấu complete và các kiểu lõi ở mức partial trong INVENTORY.md); sự tương đương native AOT và các trường hợp biên còn sót của iterator/data/display vẫn đang được theo dõi theo từng mô-đun con."
 locale: "vi"
 canonicalId: "stdlib/base"
-canonicalSha256: "c0d58d00374a8dab"
+canonicalSha256: "1cfb1e6e91a71860"
 slug: "/vi/docs/stdlib/base"
 ---
 
@@ -642,7 +642,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -950,7 +953,7 @@ Con trỏ lặp do `intersperse(separator)` trả về nhân bản dấu phân t
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // số nguyên tố đầu tiên > 1000
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // khử trùng lặp một danh sách đã sắp xếp và nối bằng dấu phẩy
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1235,9 +1238,9 @@ let owned: &mut List<Int> = c.to_mut();   // nhân bản nếu đang ở trạng
 
 ### `Pin<T>` {#pin}
 
-`pin.set(value)` yêu cầu `T: Unpin`. Nó lưu giá trị thay thế và trả về giá trị trước đó. Bên gọi nhận quyền sở hữu giá trị đó và phải tiêu thụ nó khi `T` là tuyến tính. Gọi `pin.into_inner()` chuyển giao giá trị thay thế cho bên gọi.
+`Pin<T>` (`public type affine Pin<T> is { storage: Heap<T> }`) sở hữu phần tải của nó trong một vùng cấp phát `Heap<T>` tại địa chỉ ổn định xuyên suốt các phép di chuyển lớp bọc. Truy cập dùng chung qua `get_ref()` / `as_ref()` giữ nguyên phần tải tại chỗ cho mọi `T`.
 
-Phần tải nằm nội tuyến trong lớp bọc. Di chuyển lớp bọc có thể làm thay đổi địa chỉ của phần tải.
+`pin.set(value)` yêu cầu `T: Unpin`. Nó lưu giá trị thay thế và trả về giá trị trước đó. Bên gọi nhận quyền sở hữu giá trị đó và phải tiêu thụ nó khi `T` là tuyến tính. Gọi `pin.into_inner()` trích xuất phần tải (cũng yêu cầu `T: Unpin`).
 
 ### Hàm trợ giúp con trỏ thô và bộ nhớ {#raw-pointer-and-memory-helpers}
 

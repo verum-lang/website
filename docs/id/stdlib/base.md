@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian uji kesesuaian interpreter lulus di seluruh submodul core.base (dengan base/env dan base/coercion berstatus complete serta tipe inti berstatus partial dalam INVENTORY.md); paritas AOT natif dan kasus tepi iterator/data/display yang tersisa tetap dilacak per submodul."
 locale: "id"
 canonicalId: "stdlib/base"
-canonicalSha256: "c0d58d00374a8dab"
+canonicalSha256: "1cfb1e6e91a71860"
 slug: "/id/docs/stdlib/base"
 ---
 
@@ -644,7 +644,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -1124,7 +1127,7 @@ kursor fused. Misalnya, menyelingi `1, 2, 3` dengan `7` menghasilkan `1, 7, 2, 3
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // bilangan prima pertama > 1000
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // hapus duplikat daftar terurut dan gabungkan dengan koma
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1411,13 +1414,12 @@ let owned: &mut List<Int> = c.to_mut();   // mengkloning jika Borrowed
 
 ### `Pin<T>` {#pin}
 
+`Pin<T>` (`public type affine Pin<T> is { storage: Heap<T> }`) memiliki muatannya di dalam alokasi `Heap<T>` pada alamat yang stabil di seluruh pemindahan pembungkus. Akses bersama melalui `get_ref()` / `as_ref()` mempertahankan muatan di tempatnya untuk `T` apa pun.
+
 `pin.set(value)` mensyaratkan `T: Unpin`. Metode ini menyimpan pengganti dan
 mengembalikan nilai sebelumnya. Pemanggil mengambil kepemilikan nilai tersebut
 dan harus mengonsumsinya apabila `T` bersifat linear. Pemanggilan
-`pin.into_inner()` mentransfer pengganti tersebut ke pemanggil.
-
-Muatannya berada secara sebaris (inline) di dalam pembungkus. Memindahkan
-pembungkus dapat mengubah alamat muatannya.
+`pin.into_inner()` mengekstrak muatan tersebut (juga mensyaratkan `T: Unpin`).
 
 ### Pembantu pointer mentah dan memori {#raw-pointer-and-memory-helpers}
 

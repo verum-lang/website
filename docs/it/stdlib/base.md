@@ -6,7 +6,7 @@ status: partial
 status_detail: "Le suite di conformità dell'interprete superano i test nei sottomoduli di core.base (con base/env e base/coercion contrassegnati come complete e i tipi principali come partial in INVENTORY.md); la parità nativa AOT e i casi limite residui di iterator/data/display restano tracciati per singolo sottomodulo."
 locale: "it"
 canonicalId: "stdlib/base"
-canonicalSha256: "c0d58d00374a8dab"
+canonicalSha256: "1cfb1e6e91a71860"
 slug: "/it/docs/stdlib/base"
 ---
 
@@ -661,7 +661,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -1154,7 +1157,7 @@ producono un cursore fused. Ad esempio, intercalare `1, 2, 3` con `7` produce
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // primo numero primo > 1000
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // deduplica una lista ordinata e unisce con virgole
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1445,13 +1448,12 @@ let owned: &mut List<Int> = c.to_mut();   // clona se Borrowed
 
 ### `Pin<T>` {#pin}
 
+`Pin<T>` (`public type affine Pin<T> is { storage: Heap<T> }`) possiede il proprio payload in un'allocazione `Heap<T>` a un indirizzo stabile attraverso gli spostamenti del wrapper. L'accesso condiviso tramite `get_ref()` / `as_ref()` mantiene il payload in posizione per qualsiasi `T`.
+
 `pin.set(value)` richiede `T: Unpin`. Memorizza la sostituzione e restituisce
 il valore precedente. Il chiamante assume la proprietà di tale valore e deve
-consumarlo quando `T` è lineare. La chiamata a `pin.into_inner()` trasferisce
-la sostituzione al chiamante.
-
-Il payload risiede inline nel wrapper. Spostare il wrapper può modificare
-l'indirizzo del payload.
+consumarlo quando `T` è lineare. La chiamata a `pin.into_inner()` estrae il
+payload (richiedendo anch'essa `T: Unpin`).
 
 ### Helper per puntatori grezzi e memoria {#raw-pointer-and-memory-helpers}
 

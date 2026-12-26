@@ -4,7 +4,7 @@ title: Pengujian
 description: "Dokumentasi Verum: Pengujian."
 locale: "id"
 canonicalId: "tooling/testing"
-canonicalSha256: "46e7e9e7b58de0d7"
+canonicalSha256: "52b4e628c3c691ad"
 slug: "/id/docs/tooling/testing"
 ---
 
@@ -213,7 +213,7 @@ assert_ok(result);
 assert_err(result);
 
 // Ditambahkan untuk pengujian berkualitas referensi
-assert_approx_eq(left, right, tolerance = 1e-9);  // Perbandingan Float
+assert_approx_eq(left, right, 1e-9);              // Perbandingan Float (toleransi posisional)
 assert_between(value, lo, hi);                    // rentang inklusif
 assert_is_sorted(&list);                          // urutan menaik
 assert_contains(&list, &needle);                  // keanggotaan
@@ -246,7 +246,7 @@ melakukan unwind, sehingga `catch_unwind` tidak menangkapnya.
 Pengujian properti menerima parameter bertipe. Harness mensintesis
 generator dari tipe parameter (termasuk **tipe penyempurnaan**
 — sehingga `Int{ it > 0 && it < 1024 }` dihasilkan dalam batas secara otomatis),
-menjalankan fungsi sebanyak 100 kali secara bawaan, dan menyusutkan setiap kegagalan ke
+menjalankan fungsi sebanyak 256 kali secara bawaan (`[test].proptest_cases = 256`), dan menyusutkan setiap kegagalan ke
 contoh penyangkal minimal.
 
 ```verum

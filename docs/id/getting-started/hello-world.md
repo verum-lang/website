@@ -4,7 +4,7 @@ title: "Halo, Dunia"
 description: "Program Verum pertama Anda — pemanggilan print kanonis, tipe penyempurnaan, dan SMT dalam praktik."
 locale: "id"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/id/docs/getting-started/hello-world"
 ---
 
@@ -174,32 +174,27 @@ memenuhinya — diperiksa pada waktu kompilasi.
 Perbarui `src/main.vr`:
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting` adalah sebuah `Text` yang dibatasi oleh predikat penyempurnaan, dan `name`
-dibatasi hingga `self.len() <= 50`. Membatasi parameter masukan inilah yang
-membuat kontrak nilai kembalian dapat dibuktikan: dengan `Text` tak terbatas sembarang,
-`"Hello, " + name + "!"` dapat melampaui 100 bita dan tidak ada pemecah yang dapat
-membuktikan `Greeting`. Dengan `name.len() <= 50`, setiap nilai kembalian memiliki panjang
-antara 8 dan 58, sehingga `!self.is_empty() && self.len() < 100` selalu
-terpenuhi.
-
-Jika suatu penyempurnaan berada di dalam fragmen yang dapat diputuskan oleh pemecah, backend
-SMT melunasi kewajiban tersebut secara statis dan **tidak ada pemeriksaan waktu jalan yang
-dipancarkan**. Di bawah profil `application`, setiap pemeriksaan yang tidak dapat dilunasi
-pemecah secara statis akan beralih ke asersi waktu jalan.
+`Port` adalah sebuah `Int` yang dibatasi oleh predikat penyempurnaan
+`self >= 1 && self <= 65535`. Karena `8080` dan `443` memenuhi batas tersebut
+secara statis, backend SMT melunasi kedua kewajiban titik pemanggilan pada
+waktu kompilasi (`verum verify` membuktikan `format_endpoint` dalam hitungan milidetik)
+dan **tidak ada pemeriksaan waktu jalan yang dipancarkan**. Di bawah profil `application`,
+setiap kewajiban penyempurnaan yang tidak dapat dilunasi pemecah secara statis
+akan beralih ke asersi waktu jalan.
 
 ## Melihat kompiler menolak penyempurnaan yang mustahil {#seeing-the-compiler-reject-an-impossible-refinement}
 

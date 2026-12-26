@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter- und native Konformitätsabdeckung umfasst arithmetic-, bitwise-, conversion-, float-, memory-, atomic-, control-, type_info-, simd-, tensor- und gpu-Intrinsics, mit dokumentierten Tier-1-AOT-Lücken pro Submodul in INVENTORY.md."
 locale: "de"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "bcb83fe23f436972"
+canonicalSha256: "ecb832176be5b915"
 slug: "/de/docs/stdlib/intrinsics"
 ---
 
@@ -218,11 +218,10 @@ dedizierte VBC-Opcodes (`checked_rem`, `checked_shl`/`shr`,
 `is_power_of_two`, `checked_next_power_of_two`, `wrapping_next_power_of_two`)
 sind direkt als reine Verum-Rümpfe in `core/intrinsics/arithmetic.vr`
 implementiert. Explizite `mount X.{name}`-Deklarationen binden den gemounteten
-Intrinsic-Namen direkt ohne Kollision mit nicht gemounteten Überladungen. Die
-generischen freien Funktionen `min`, `max` und `clamp` nutzen in ihren
-Quelldefinitionen die Gleitkommafunktionen `minnum` und `maxnum`; für eine
-exakte Ganzzahlordnung verwenden Sie die Empfängermethoden `x.min(y)`,
-`x.max(y)` und `x.clamp(lo, hi)`.
+Intrinsic-Namen direkt ohne Kollision mit nicht gemounteten Überladungen. Die generischen freien Funktionen `min`, `max` und `clamp` werden über die
+generischen Vergleichs-Intrinsics (`le` / `ge`) für eine exakte Ordnung über
+Ganzzahl- und Gleitkommatypen hinweg abgesenkt (entsprechend `x.min(y)`,
+`x.max(y)` und `x.clamp(lo, hi)`).
 
 **Bekannte Einschränkung:**
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 스위트는 List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache(complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList 및 ByteTrie를 포괄하며, BTree, TtlCache 및 AliasSampler는 regression-only 상태이고 Reservoir/Toposort/UnionFind는 INVENTORY.md에서 unverified 상태로 남아 있습니다."
 locale: "ko"
 canonicalId: "stdlib/collections"
-canonicalSha256: "1793794d4e95f820"
+canonicalSha256: "9ec975cd8064a444"
 slug: "/ko/docs/stdlib/collections"
 ---
 
@@ -1066,9 +1066,9 @@ assert_eq(heap.pop().unwrap(), 5);
 
 ```verum
 let mut h: BinaryHeap<Reverse<(Int, Text)>> = BinaryHeap.new();
-h.push(Reverse((3, "three".to_string())));
-h.push(Reverse((1, "one".to_string())));
-let Reverse((k, v)) = h.pop().unwrap();  // (1, "one")
+h.push(Reverse.new((3, "three".to_string())));
+h.push(Reverse.new((1, "one".to_string())));
+let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 ```
 
 ### 프로토콜 구현 {#protocol-implementations-2}

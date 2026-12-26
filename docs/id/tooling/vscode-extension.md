@@ -4,7 +4,7 @@ title: Ekstensi VS Code
 description: Verum untuk VS Code — penyorotan sintaks, LSP, inlay hint, debugger, dasbor profil.
 locale: "id"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "f1e374f23bbb6881"
+canonicalSha256: "254ca5c16c4a1e46"
 slug: "/id/docs/tooling/vscode-extension"
 ---
 
@@ -203,10 +203,10 @@ bentuk atribut dalam [spesifikasi EBNF](../reference/grammar-ebnf.md)
 memiliki pola TextMate yang sesuai. Poin utama:
 
 - **Kata kunci**. Keempat tingkatannya — cadangan (`let` / `fn` / `is`),
-  primer (`type` / `where` / `using`), alur kendali, async, bukti —
-  dicocokkan secara menyeluruh. Gaya Rust `struct` / `enum` / `trait` /
-  `impl` / `ref` / `move` / `drop` **bukan** sintaks Verum dan
-  tidak disorot.
+  primer (`type` / `where` / `using`), alur kendali, async, bukti, dan
+  pengubah kepemilikan (`ref` / `move`) — dicocokkan secara menyeluruh.
+  Deklarasi bergaya Rust `struct` / `enum` / `trait` dan makro `!`
+  **bukan** sintaks Verum dan tidak disorot sebagai kata kunci Verum.
 - **String**. Kutip rangkap tiga `"""..."""` (selalu mentah, selalu
   multibaris), string byte `b"..."`, terinterpolasi `f"..."` /
   `f"""..."""` (dengan cakupan penentu format `{expr:format}` di dalamnya),

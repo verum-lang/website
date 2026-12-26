@@ -209,7 +209,7 @@ assert_ok(result);
 assert_err(result);
 
 // Added for reference-quality testing
-assert_approx_eq(left, right, tolerance = 1e-9);  // Float compare
+assert_approx_eq(left, right, 1e-9);              // Float compare (positional tolerance)
 assert_between(value, lo, hi);                    // inclusive range
 assert_is_sorted(&list);                          // ascending order
 assert_contains(&list, &needle);                  // membership
@@ -242,7 +242,7 @@ unwinding, so `catch_unwind` does not intercept them.
 Property tests take typed parameters. The harness synthesises
 generators from the parameter types (including **refinement types**
 — so `Int{ it > 0 && it < 1024 }` is generated within bound for free),
-runs the function 100 times by default, and shrinks any failure to a
+runs the function 256 times by default (`[test].proptest_cases = 256`), and shrinks any failure to a
 minimal counterexample.
 
 ```verum

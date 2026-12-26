@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Yerel ve uzak düğümlerde Verum düzenleme, etkileşimli VBC hata ayıklama, Proof Infoview, CBGR yükseltmesi, kontrol noktaları ve denetimli ajan iş birliği için tarayıcı tabanlı grafik çalışma alanı."
 locale: "tr"
 canonicalId: "tooling/studio"
-canonicalSha256: "349fb258db019346"
+canonicalSha256: "bf3e1868e7a14922"
 slug: "/tr/docs/tooling/studio"
 ---
 
@@ -190,7 +190,8 @@ ve kullanılabilirlik denetimlerini kullanır.
 | Çalışma Alanı Araması | Command/Ctrl + Shift + F |
 | Satıra git | Alt + G |
 | Tanıma git | F12 |
-| Uygulamaya git | Alt + F12 |
+| Tanıma göz at | Alt + F12 |
+| Uygulamaya git | Alt + Shift + F12 |
 | Tüm başvuruları bul | Shift + F12 |
 | Belge sembolleri / Çalışma alanı sembolleri | Command/Ctrl + Shift + O / Alt + Shift + O |
 | Çağrı hiyerarşisi | Alt + Shift + H |
@@ -202,8 +203,8 @@ ve kullanılabilirlik denetimlerini kullanır.
 | Tamamlama iste | Ctrl + Space |
 | Kesme noktasını aç/kapat | F9 |
 | Hata ayıklayıcı devam et / üzerinden atla / içine gir / dışına çık / durdur | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
-| Proof Infoview'i aç | Alt + Shift + P |
-| CBGR Referans Isı Haritasını aç/kapat | Alt + Shift + E |
+| Proof Infoview ve CBGR Isı Haritasını aç | Alt + Shift + P |
+| CBGR kaçış analizini incele | Alt + Shift + E |
 | Güvenli CBGR referansını yükselt (`&T` → `&checked T`) | Alt + Shift + C |
 | Oluşturucu odaktayken ajan iletisi gönder | Command/Ctrl + Enter |
 
@@ -672,7 +673,7 @@ yönlendirilen iki canlı biçimsel yöntem paneli sunar:
   hedefe karşı aday taktikleri sınamanıza olanak tanır; dürüstlük başlıkları
   ise bildirimi etkileyen **geçişli aksiyom** veya **kanıtlanmamış bağımlılık**
   uyarılarını (`admit` / `sorry` / doğrulanmamış çağrılanlar) yüzeye çıkarır.
-- **CBGR Referans Isı Haritası** (**Alt + Shift + E**): Varsayılan `&T`
+- **CBGR Kaçış Analizi ve Referans Isı Haritası** (kaçış analizi için **Alt + Shift + E**; Proof Infoview ve CBGR Isı Haritası için **Alt + Shift + P**): Varsayılan `&T`
   (Katman 0), derleyici tarafından kanıtlanmış `&checked T` (Katman 1) ve
   `&unsafe T` (Katman 2) referanslarını bir bakışta ayırt edebilmeniz için
   kaçış analizi (escape analysis) katmanlarını doğrudan düzenleyici üzerinde

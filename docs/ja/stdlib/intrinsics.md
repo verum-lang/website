@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタおよびネイティブの適合性カバレッジは arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor、および gpu 組み込み関数に及び、サブモジュールごとの Tier-1 AOT ギャップは INVENTORY.md に記録・追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "bcb83fe23f436972"
+canonicalSha256: "ecb832176be5b915"
 slug: "/ja/docs/stdlib/intrinsics"
 ---
 
@@ -152,7 +152,7 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 
 スイート: `core-tests/intrinsics/arithmetic/`。
 
-**`--interp` 下でのカバー範囲:** `add`、`sub`、`mul`、`div`、`rem`、`neg`、`abs`、`abs_signed`、`signum`、`checked_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`（および `_u64`）、`add_overflow`、`sub_overflow`、`mul_overflow` および `overflowing_add`/`sub`/`mul`/`neg`/`shl`/`shr`、`wrapping_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`（`Int`）および幅固有の `wrapping_*_u8`/`_i8`/`_u32`、`saturating_add`/`sub`/`mul`/`div`/`neg`/`abs` および `saturating_*_u8`/`_i8`/`_u16`/`_i16`/`_u32`/`_i32`/`_i64`、`widening_mul`、`widening_mul_signed`、`carrying_add`、`borrowing_sub`、比較ラッパー（`eq`/`ne`/`lt`/`le`/`gt`/`ge`）、ならびに整数ユーティリティ（`leading_sign_bits`、`ilog2`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）。専用の VBC オペコードを持たない演算（`checked_rem`、`checked_shl`/`shr`、`overflowing_neg`/`shl`/`shr`、`saturating_div`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`leading_sign_bits`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）は、`core/intrinsics/arithmetic.vr` 内で純粋な Verum 本体として直接実装されています。明示的な `mount X.{name}` 宣言は、未マウントのオーバーロードと衝突することなくマウントされた組み込み関数名を直接束縛します。ジェネリック自由関数 `min`、`max`、`clamp` はソース定義内で浮動小数点の `minnum` と `maxnum` を使用しているため、正確な整数順序付けにはレシーバメソッド `x.min(y)`、`x.max(y)`、`x.clamp(lo, hi)` を使用してください。
+**`--interp` 下でのカバー範囲:** `add`、`sub`、`mul`、`div`、`rem`、`neg`、`abs`、`abs_signed`、`signum`、`checked_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`（および `_u64`）、`add_overflow`、`sub_overflow`、`mul_overflow` および `overflowing_add`/`sub`/`mul`/`neg`/`shl`/`shr`、`wrapping_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`（`Int`）および幅固有の `wrapping_*_u8`/`_i8`/`_u32`、`saturating_add`/`sub`/`mul`/`div`/`neg`/`abs` および `saturating_*_u8`/`_i8`/`_u16`/`_i16`/`_u32`/`_i32`/`_i64`、`widening_mul`、`widening_mul_signed`、`carrying_add`、`borrowing_sub`、比較ラッパー（`eq`/`ne`/`lt`/`le`/`gt`/`ge`）、ならびに整数ユーティリティ（`leading_sign_bits`、`ilog2`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）。専用の VBC オペコードを持たない演算（`checked_rem`、`checked_shl`/`shr`、`overflowing_neg`/`shl`/`shr`、`saturating_div`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`leading_sign_bits`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）は、`core/intrinsics/arithmetic.vr` 内で純粋な Verum 本体として直接実装されています。明示的な `mount X.{name}` 宣言は、未マウントのオーバーロードと衝突することなくマウントされた組み込み関数名を直接束縛します。ジェネリック自由関数 `min`、`max`、`clamp` は、整数型と浮動小数点型全体で正確な順序付けを行うためにジェネリック比較組み込み関数（`le` / `ge`）を通じてローワリングされます（`x.min(y)`、`x.max(y)`、`x.clamp(lo, hi)` と一致）。
 
 **既知の制限:**
 

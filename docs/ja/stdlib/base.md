@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性スイートが core.base サブモジュール全体で通過しています（INVENTORY.md では base/env と base/coercion が complete、コア型が partial に分類されています）。ネイティブ AOT パリティおよび残りのイテレータ・data・display のエッジケースはサブモジュールごとに追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/base"
-canonicalSha256: "c0d58d00374a8dab"
+canonicalSha256: "1cfb1e6e91a71860"
 slug: "/ja/docs/stdlib/base"
 ---
 
@@ -574,7 +574,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -854,7 +857,7 @@ let high = match l.iter().max_by_key(|x| *(*x)) { Maybe.Some(v) => *v, Maybe.Non
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // 1000 より大きい最初の素数
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // ソート済みリストの重複を除去してカンマで結合
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1098,9 +1101,9 @@ let owned: &mut List<Int> = c.to_mut();   // Borrowed の場合はクローン�
 
 ### `Pin<T>` {#pin}
 
-`pin.set(value)` には `T: Unpin` が必要です。置き換え用の値を格納し、以前の値を返します。呼び出し側はその値の所有権を受け取り、`T` が線形型の場合はそれを消費しなければなりません。`pin.into_inner()` を呼び出すと、置き換えられた値が呼び出し側へ移転されます。
+`Pin<T>`（`public type affine Pin<T> is { storage: Heap<T> }`）は、ラッパーがムーブされても安定したアドレスを持つ `Heap<T>` アロケーション内にペイロードを所有します。`get_ref()` / `as_ref()` による共有アクセスは、任意の `T` に対してペイロードをその場に保持します。
 
-ペイロードはラッパー内にインラインで配置されます。ラッパーをムーブするとペイロードのアドレスが変わる可能性があります。
+`pin.set(value)` には `T: Unpin` が必要です。置き換え用の値を格納し、以前の値を返します。呼び出し側はその値の所有権を受け取り、`T` が線形型の場合はそれを消費しなければなりません。`pin.into_inner()` を呼び出すとペイロードが取り出されます（同様に `T: Unpin` が必要です）。
 
 ### 生ポインタとメモリヘルパー {#raw-pointer-and-memory-helpers}
 

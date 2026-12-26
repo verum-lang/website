@@ -4,7 +4,7 @@ title: Pengujian properti
 description: "Dokumentasi Verum: Pengujian properti."
 locale: "id"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "4bb7b53e7bc312b2"
+canonicalSha256: "dadb2f7a1d011432"
 slug: "/id/docs/tooling/property-testing"
 ---
 
@@ -12,7 +12,7 @@ slug: "/id/docs/tooling/property-testing"
 
 Verum hadir dengan pengujian berbasis properti kelas satu. Tandai sebuah
 fungsi dengan `@property`, berikan parameter bertipe, dan harness akan
-mengumpankannya masukan acak — 100 secara bawaan — sambil melakukan
+mengumpankannya masukan acak — 256 secara bawaan (`[test].proptest_cases = 256`) — sambil melakukan
 penyusutan (*shrinking*) terintegrasi saat terjadi kegagalan. Tanpa
 crate eksternal. Tanpa boilerplate `Arbitrary`. Tipe penyempurnaan
 berfungsi ganda sebagai spesifikasi generator:
@@ -82,7 +82,7 @@ parameter, dan menggerakkan penerjemah VBC (bytecode Verum) dalam proses:
 ```
 @property discovered   →   read param types from AST
                        →   pick Generator per parameter
-                       →   loop N times (default 100):
+                       →   loop N times (default 256):
                              ├─  fresh SplitMix64 seed per iteration
                              ├─  sample each parameter independently
                              ├─  encode → VBC Value, call function
@@ -256,7 +256,7 @@ fn thorough(x: Int) { ... }
 
 | Kunci | Tipe | Bawaan | Arti |
 |-------|------|--------|------|
-| `runs` | `Int` | `100` | Jumlah iterasi positif. Penggantian per properti yang diterapkan pada satu properti tersebut. |
+| `runs` | `Int` | `256` | Jumlah iterasi positif. Penggantian per properti yang diterapkan pada satu properti tersebut (bawaannya `[test].proptest_cases`). |
 | `seed` | `Int` | acak | Kunci eksekusi pada satu benih tunggal. Dengan ini ditetapkan, harness melakukan tepat satu iterasi, menjadikan properti ini efektif seperti `@test` dengan masukan berkode keras. Digunakan untuk penguncian regresi CI. |
 
 Pasang `@ignore` pada sebuah properti untuk melewatinya sama seperti

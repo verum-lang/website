@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 진단, 자동 완성, 호버, 정제 반례, CBGR 힌트.
 locale: "ko"
 canonicalId: "tooling/lsp"
-canonicalSha256: "cd6d86c966da07cc"
+canonicalSha256: "82eb777b12ff0591"
 slug: "/ko/docs/tooling/lsp"
 ---
 
@@ -180,17 +180,19 @@ VS Code의 Architecture 뷰 및 검토된 에이전트 도구에 노출합니다
 - `verum fmt`를 통한 **전체 파일, 범위 및 입력 시(on-type) 포매팅**
   (`}`, `;`, `\n` 및 `|>` 파이프라인용 `>` 입력 시 트리거되며, `fmt.enabled`가
   `false`인 경우 LSP 내장 포매터로 폴백).
-- `.verumfmt.toml`로 구성 가능:
+- `verum.toml` 또는 `.verum.toml`의 `[fmt]`(또는 `[format]`)로 구성 가능:
 
 ```toml
-# .verumfmt.toml
-[formatter]
-indent            = 4                # 2 | 4 | "tab"
-max_line_length   = 100
-trailing_comma    = "always"         # never | smart | always
-align_refinements = true             # { self... } 술어 정렬
-align_where       = true
-space_around_arrow = true
+# verum.toml
+[fmt]
+max_width      = 100
+indent_size    = 4
+use_spaces     = true
+trailing_comma = true
+sort_imports   = true
+
+[fmt.policy]
+on_parse_error = "fallback"  # fallback | skip | error
 ```
 
 ### 리팩터링 {#refactoring}
@@ -389,6 +391,7 @@ args = ["lsp"]
 
 | 메서드 | 용도 |
 |---|---|
+| `verum/stdlibSource` | `core.*` 모듈 URI에 대해 내장 표준 라이브러리 소스 텍스트를 반환합니다(표준 라이브러리로의 정의 이동에 사용). |
 | `verum/validateRefinement` | 커서 위치의 정제를 검증합니다. 반례 및 빠른 수정 편집과 함께 `{ status, valid, diagnostics, performance_ms }`를 반환합니다. |
 | `verum/promoteToChecked` | 증명 주석과 함께 `&T` → `&checked T`로 업그레이드합니다. 적용할 `TextEdit` 목록을 반환합니다. |
 | `verum/inferRefinement` | 사용처로부터 심볼의 가장 엄격한 정제 타입을 추론합니다. `{ inferred_type, confidence, usages, edits }`를 반환합니다. |
@@ -492,7 +495,7 @@ LSP는 편집기 프로세스 내부나 장기 실행 서버 하위 프로세스
   포함).
 - 소스 중간의 **NUL 바이트**.
 
-서버의 UTF-8 안전 텍스트 기본 연산은 `verum_common.text_utf8`에 있으며
+서버의 UTF-8 안전 텍스트 기본 연산은 `verum_common::text_utf8`에 있으며
 LSP, REPL, 진단 및 바이트코드 역어셈블러 전반에서 공유됩니다:
 
 - `clamp_to_char_boundary(text, byte_offset)` — 바이트 오프셋을 가장

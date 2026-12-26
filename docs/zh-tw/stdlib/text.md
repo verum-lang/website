@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` 是目前樹狀結構中最薄弱的模組——對整數接收者取負號無法正確分派，其下游的失敗皆源自於此。`bigint` 則已完整。"
 locale: "zh-tw"
 canonicalId: "stdlib/text"
-canonicalSha256: "4bb4f28371832dd5"
+canonicalSha256: "347ef8cbc138554b"
 slug: "/zh-tw/docs/stdlib/text"
 ---
 
@@ -43,7 +43,7 @@ fn main() {
     let greeting = b.into_text();
 
     let re = Regex.new("v[a-z]+").unwrap();
-    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+    assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
 
@@ -177,30 +177,15 @@ s.substring(start_char, end_char) -> Text      // 字元範圍
 s.split_at(mid: Int) -> (Text, Text)           // 位元組分割
 ```
 
-:::warning
-
-**已知限制：**在直譯器模式下執行時，`slice` 並不會強制執行自身的邊界合約。宣告的函式主體中有斷言——`assert(end >= start && end <= len, "slice end out of bounds")`——但直譯器實際上會靜默截斷（clamp）：
+`slice(start_byte, end_byte)` 會同時驗證位元組範圍（`0 <= start <= end <= s.len()`）與兩端點的 UTF-8 字元邊界，若任一索引超出邊界或落在多位元組碼點內部則會觸發 panic：
 
 ```verum
 fn main() {
     let s: Text = "hello";
-    print(f"1..3  -> {s.slice(1, 3)}");
-    print(f"1..99 -> {s.slice(1, 99)}");
-    print(f"9..99 -> {s.slice(9, 99)}");
-    print(f"3..1  -> {s.slice(3, 1)}");
+    assert_eq(s.slice(1, 3), "el");
+    assert_eq(s.slice(0, s.len()), "hello");
 }
 ```
-
-```text
-1..3  -> el
-1..99 -> ello
-9..99 ->
-3..1  ->
-```
-
-後三個皆超出邊界，但沒有任何一個發出錯誤訊息。請自行對照 `s.len()` 檢查索引，不要依賴斷言來捕捉錯誤——請預期失敗時切片會靜默回傳比預期更短的結果，而不是觸發 panic。
-
-:::
 
 ### 述詞 {#predicates}
 

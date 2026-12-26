@@ -4,7 +4,7 @@ title: FFI（外部函数接口）
 description: "Verum 文档：外部函数接口（FFI）。"
 locale: "zh"
 canonicalId: "language/ffi"
-canonicalSha256: "054986943d1a2907"
+canonicalSha256: "9ed28380ae66931b"
 slug: "/zh/docs/language/ffi"
 ---
 
@@ -102,7 +102,7 @@ ffi MyLib {
 - **`requires`**——调用方必须保证的前置条件。
 - **`ensures`**——库承诺的后置条件。
 - **`memory_effects`**——调用所进行的读取、写入、分配和释放操作。可选项包括：
-  - `Pure`——无副作用。
+  - `Pure`——无内存副作用（不进行读取、写入、分配或释放）。
   - `Reads(path)`——从指定内存区域读取。
   - `Writes(path)`——向指定内存区域写入。
   - `Allocates`——分配新的堆内存（由调用方取得所有权）。

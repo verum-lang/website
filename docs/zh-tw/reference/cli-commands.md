@@ -4,7 +4,7 @@ title: CLI 指令
 description: "Verum 文件：CLI 指令。"
 locale: "zh-tw"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "080b5ba08a1dfb50"
+canonicalSha256: "5739c502866d1d00"
 slug: "/zh-tw/docs/reference/cli-commands"
 ---
 
@@ -234,7 +234,7 @@ AOT；無論設定為何，屬性測試一律透過直譯器執行
 - `--stdin` — 從標準輸入讀取原始碼並將格式化後的輸出寫至標準輸出。
 - `--stdin-filename <PATH>` — 從 `--stdin` 讀取時用於診斷訊息的檔案名稱。
 - `--threads <N>` — 多檔案格式化時使用的工作執行緒數。
-- `--on-parse-error <MODE>` — 檔案剖析失敗時的行為（略過或報錯）。
+- `--on-parse-error <MODE>` — 檔案剖析失敗時的行為（`fallback`、`skip` 或 `error`；預設為 `fallback`）。
 - `--verbose`。
 
 ### `verum lint` {#verum-lint}
@@ -355,9 +355,11 @@ Verum 的靜態分析套件。可透過 `verum.toml` 中的 `[lint]` 區塊進�
 另請參閱 **[驗證 → CLI 工作流程](/zh-tw/docs/verification/cli-workflow)**。
 
 **策略**：
-- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal |
-  fast | thorough | certified | synthesize`（別名：`none → runtime`、
-  `proof → formal`）。**預設為 `proof`**（= `formal`）。
+- `--mode <strategy>` / `-m <strategy>` — `runtime | proof | thorough |
+  certified | compare | cubical | dependent`。**預設為 `proof`**。
+  （`runtime` 僅執行執行期檢查；`thorough` 強制驗證迴圈不變量與終止量測；
+  `certified` 會在 SMT 之前重新檢查證明核心形成規則；`compare` 對比執行期與證明成本；
+  `cubical` 與 `dependent` 則啟用專用的策略管線。）
 - `--solver <auto|portfolio|capability>` — 預設為 `auto`。
   選擇驗證分派模式（`auto`、平行 `portfolio` 或 `capability` 路由）。
   未知的值會回傳錯誤並列出可接受的值清單。

@@ -4,7 +4,7 @@ title: LSP
 description: Giao thức Máy chủ Ngôn ngữ 3.17 — chẩn đoán, hoàn thành mã, hiển thị thông tin khi di chuột, phản ví dụ kiểu tinh chỉnh, gợi ý CBGR.
 locale: "vi"
 canonicalId: "tooling/lsp"
-canonicalSha256: "cd6d86c966da07cc"
+canonicalSha256: "82eb777b12ff0591"
 slug: "/vi/docs/tooling/lsp"
 ---
 
@@ -186,17 +186,19 @@ mọi chẩn đoán phục hồi của trình phân tích cú pháp được ph�
 - **Định dạng toàn tệp, vùng chọn, và khi đang gõ** (kích hoạt khi gõ `}`, `;`, `\n`, và
   `>` cho pipeline `|>`) thông qua `verum fmt` (với cơ chế dự phòng trong LSP khi
   `fmt.enabled` là `false`).
-- Cấu hình được qua `.verumfmt.toml`:
+- Cấu hình được qua `[fmt]` (hoặc `[format]`) trong `verum.toml` hoặc `.verum.toml`:
 
 ```toml
-# .verumfmt.toml
-[formatter]
-indent            = 4                # 2 | 4 | "tab"
-max_line_length   = 100
-trailing_comma    = "always"         # never | smart | always
-align_refinements = true             # căn lề các vị từ { self... }
-align_where       = true
-space_around_arrow = true
+# verum.toml
+[fmt]
+max_width      = 100
+indent_size    = 4
+use_spaces     = true
+trailing_comma = true
+sort_imports   = true
+
+[fmt.policy]
+on_parse_error = "fallback"  # fallback | skip | error
 ```
 
 ### Tái cấu trúc (Refactoring) {#refactoring}
@@ -401,6 +403,7 @@ Ngoài chuẩn LSP 3.17, máy chủ Verum định tuyến các phương thức J
 
 | Phương thức | Mục đích |
 |------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `verum/stdlibSource`         | Trả về mã nguồn thư viện chuẩn nhúng cho một URI mô-đun `core.*` (dùng cho đi-tới-định-nghĩa vào thư viện chuẩn). |
 | `verum/validateRefinement`   | Xác thực kiểu tinh chỉnh tại vị trí con trỏ; trả về `{ status, valid, diagnostics, performance_ms }` kèm phản ví dụ và các chỉnh sửa sửa nhanh. |
 | `verum/promoteToChecked`     | Nâng cấp `&T` → `&checked T` kèm chú thích chứng minh; trả về các `TextEdit` cần áp dụng. |
 | `verum/inferRefinement`      | Suy luận kiểu tinh chỉnh chặt nhất cho một ký hiệu từ các lần sử dụng; trả về `{ inferred_type, confidence, usages, edits }`. |
@@ -513,7 +516,7 @@ mà không sập, ngay cả với:
 - **Byte NUL** giữa mã nguồn.
 
 Các phần tử cơ bản xử lý văn bản an toàn UTF-8 của máy chủ nằm trong
-`verum_common.text_utf8` và được dùng chung trên LSP, REPL,
+`verum_common::text_utf8` và được dùng chung trên LSP, REPL,
 chẩn đoán, và trình dịch ngược mã byte:
 
 - `clamp_to_char_boundary(text, byte_offset)` — làm tròn một độ dời byte

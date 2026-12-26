@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pokrycie zgodności w interpreterze i kodzie natywnym obejmuje intrynzyki arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor oraz gpu, z udokumentowanymi dla poszczególnych podmodułów brakami Poziomu 1 AOT śledzonymi w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "bcb83fe23f436972"
+canonicalSha256: "ecb832176be5b915"
 slug: "/pl/docs/stdlib/intrinsics"
 ---
 
@@ -224,9 +224,10 @@ dedykowanych kodów operacji VBC (`checked_rem`, `checked_shl`/`shr`,
 są zaimplementowane bezpośrednio jako ciała w czystym Verum w `core/intrinsics/arithmetic.vr`.
 Jawne deklaracje `mount X.{name}` wiążą zamontowaną nazwę funkcji wbudowanej
 bezpośrednio, bez kolizji z niezamontowanymi przeciążeniami. Generyczne funkcje
-wolne `min`, `max` i `clamp` używają w swoich definicjach źródłowych
-zmiennoprzecinkowych `minnum` i `maxnum`; dla dokładnego porządku liczb
-całkowitych należy używać metod odbiorcy `x.min(y)`, `x.max(y)` oraz `x.clamp(lo, hi)`.
+wolne `min`, `max` i `clamp` są obniżane poprzez generyczne funkcje
+wbudowane porównania (`le` / `ge`), zapewniając dokładny porządek w typach
+całkowitych i zmiennoprzecinkowych (zgodnie z `x.min(y)`, `x.max(y)` oraz
+`x.clamp(lo, hi)`).
 
 **Znane ograniczenie:**
 

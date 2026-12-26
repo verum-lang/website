@@ -4,7 +4,7 @@ title: "Cú pháp"
 description: "Toàn bộ bề mặt từ vựng và cú pháp của Verum."
 locale: "vi"
 canonicalId: "language/syntax"
-canonicalSha256: "622f1f6496bd26cb"
+canonicalSha256: "df27f9ddb35f0ae8"
 slug: "/vi/docs/language/syntax"
 ---
 
@@ -237,16 +237,19 @@ true   false
 
 ### Literal thích ứng ngữ cảnh {#context-adaptive-literals}
 
-Một tập nhỏ các literal không phải chuỗi có cú pháp riêng:
+Literal màu hex có cú pháp literal độc lập chuyên biệt:
 
 ```verum
 #FF0000             // màu hex (RGB — 6 chữ số hex)
 #FF0000FF           // màu hex (RGBA — 8 chữ số hex)
-@tag                // literal @ (giá trị thẻ)
-$identifier         // literal $ (biến shell/macro)
 ```
 
 Literal màu hex nhận 6 (RGB) hoặc 8 (RGBA) chữ số hex và không có hậu tố kiểu.
+Các dạng ký hiệu đầu (sigil) khác thuộc về những ngữ cảnh cú pháp cụ thể thay vì
+là literal độc lập: `@name(...)` triệu gọi một siêu hàm (meta-function) ở thời điểm
+biên dịch (tên không xác định gây lỗi `E0410`), còn `$ident` / `${expr}` là các
+phép nối tầng (staging splice) chỉ hợp lệ bên trong thân `quote { ... }` / `meta`
+(lỗi `M401` khi dùng bên ngoài).
 
 ### Chú thích {#comments}
 

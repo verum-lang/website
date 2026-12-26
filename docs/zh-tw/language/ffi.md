@@ -4,7 +4,7 @@ title: 外部函式介面（FFI）
 description: "Verum 文件：外部函式介面（FFI）。"
 locale: "zh-tw"
 canonicalId: "language/ffi"
-canonicalSha256: "054986943d1a2907"
+canonicalSha256: "9ed28380ae66931b"
 slug: "/zh-tw/docs/language/ffi"
 ---
 
@@ -102,7 +102,7 @@ ffi MyLib {
 - **`requires`** —— 呼叫端必須保證的前置條件。
 - **`ensures`** —— 程式庫承諾的後置條件。
 - **`memory_effects`** —— 該呼叫會讀取、寫入、配置或釋放的對象。選項包含：
-  - `Pure` —— 無任何副作用。
+  - `Pure` —— 無記憶體副作用（不會進行讀取、寫入、配置或釋放）。
   - `Reads(path)` —— 從指定的記憶體區域讀取。
   - `Writes(path)` —— 寫入至指定的記憶體區域。
   - `Allocates` —— 配置新的堆積記憶體（由呼叫端取得所有權）。

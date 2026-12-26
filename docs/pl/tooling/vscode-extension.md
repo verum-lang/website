@@ -4,7 +4,7 @@ title: Rozszerzenie VS Code
 description: "Verum dla VS Code — podświetlanie składni, LSP, podpowiedzi w treści, debugger, panel profilowania."
 locale: "pl"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "f1e374f23bbb6881"
+canonicalSha256: "254ca5c16c4a1e46"
 slug: "/pl/docs/tooling/vscode-extension"
 ---
 
@@ -208,9 +208,10 @@ odpowiadający wzorzec TextMate. Najważniejsze cechy:
 
 - **Słowa kluczowe**. Wszystkie cztery poziomy — zastrzeżone (`let` / `fn` /
   `is`), podstawowe (`type` / `where` / `using`), sterowania przepływem,
-  asynchroniczne, dowodowe — są dopasowywane wyczerpująco. Słowa w stylu Rusta
-  `struct` / `enum` / `trait` / `impl` / `ref` / `move` / `drop` **nie** należą
-  do składni Verum i nie są podświetlane.
+  asynchroniczne, dowodowe oraz modyfikatory własności (`ref` / `move`) — są
+  dopasowywane wyczerpująco. Deklaracje w stylu Rusta `struct` / `enum` /
+  `trait` oraz makra z `!` **nie** należą do składni Verum i nie są
+  podświetlane jako słowa kluczowe Verum.
 - **Napisy**. Potrójne cudzysłowy `"""..."""` (zawsze surowe, zawsze
   wielowierszowe), napisy bajtowe `b"..."`, napisy interpolowane `f"..."` /
   `f"""..."""` (z zakresem specyfikatora formatu `{expr:format}` wewnątrz),

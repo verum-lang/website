@@ -6,7 +6,7 @@ status: partial
 status_detail: "Покрытие тестами соответствия в интерпретаторе и нативном бэкенде охватывает интринсики arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor и gpu, при этом задокументированные пробелы Tier-1 AOT по каждому подмодулю отслеживаются в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "bcb83fe23f436972"
+canonicalSha256: "ecb832176be5b915"
 slug: "/ru/docs/stdlib/intrinsics"
 ---
 
@@ -226,9 +226,9 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 реализованы напрямую в виде чисто-Verum тел в `core/intrinsics/arithmetic.vr`.
 Явные объявления `mount X.{name}` связывают смонтированное имя интринсика
 напрямую без конфликта с несмонтированными перегрузками. Обобщённые свободные
-функции `min`, `max` и `clamp` используют `minnum` и `maxnum` с плавающей
-точкой в своих исходных определениях; для точного целочисленного упорядочения
-используйте методы получателя `x.min(y)`, `x.max(y)` и `x.clamp(lo, hi)`.
+функции `min`, `max` и `clamp` понижаются через обобщённые интринсики сравнения
+(`le` / `ge`) для точного упорядочения как целочисленных типов, так и типов с
+плавающей точкой (в соответствии с `x.min(y)`, `x.max(y)` и `x.clamp(lo, hi)`).
 
 **Известное ограничение:**
 

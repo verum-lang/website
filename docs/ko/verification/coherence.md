@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "alpha-cert / epsilon-cert 연산 정합성을 위한 표준 라이브러리 전달자, 3치 결정 가능성 판정 및 검증 수준입니다."
 locale: "ko"
 canonicalId: "verification/coherence"
-canonicalSha256: "57d4b9c9585abee3"
+canonicalSha256: "a308a357c9b4cc85"
 slug: "/ko/docs/verification/coherence"
 ---
 
@@ -19,8 +19,7 @@ VVA Part B의 **VVA-6** 장에서는 α-인증서와 ε-인증서를 연관 짓�
 ## 검증 사다리의 Coherent 전략 {#coherent-strategies-on-the-verification-ladder}
 
 세 가지 연산 정합성 전략은 컴파일러 AST(`verum_ast::attr::VerificationMode`)와
-표준 라이브러리(`core.verify.level.VerificationLevel`)에 동일하게 정의되어
-있습니다:
+표준 라이브러리(`core.verify.level.VerificationLevel`) 전반에 공유됩니다:
 
 | 전략 | ν | 동작 |
 |---|:-:|---|
@@ -28,9 +27,11 @@ VVA Part B의 **VVA-6** 장에서는 α-인증서와 ε-인증서를 연관 짓�
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + 런타임 ε-모니터. 트레이스 유계; ≤ 5 min |
 | `@verify(coherent)` | ω·2+5 | α/ε 양방향 검사(엄격). 단일 지수 시간; ≤ 30 min |
 
-양쪽 모두 12개의 검증 수준 배리언트(`Runtime`, `Static`, `Fast`, `Formal`,
-`Proof`, `Thorough`, `Reliable`, `Certified`, `CoherentStatic`,
-`CoherentRuntime`, `Coherent`, `Synthesize`)를 모두 노출합니다.
+`core.verify.level.VerificationLevel`은 12개의 배리언트(`Runtime`, `Static`,
+`Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
+`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`)를 노출하는 반면,
+컴파일러 AST `verum_ast::attr::VerificationMode`는 13개의 배리언트(동일한 12개에
+`@verify(complexity_typed)`용 `ComplexityTyped` 추가)를 정의합니다.
 
 술어 `requires_coherence_checker(level)`은 `level`이 세 가지 Coherent
 배리언트 중 하나일 때만 `true`를 반환하므로, 검증 디스패치(`verum_smt::coherence`)가

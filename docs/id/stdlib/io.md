@@ -6,11 +6,9 @@ status: partial
 status_detail: "Kesesuaian interpreter mencakup jalur khusus-data dan jalur konstruksi di seluruh submodul I/O. Operasi baca/tulis/geser pada Reader, Writer, Cursor, dan File masih dibatasi oleh pengiriman metode yang peka terhadap cakupan mount. I/O langsung dan eksekusi proses memerlukan cakupan pengujian terpisah."
 status_defects:
   - area: "io.protocols"
-    summary: "Sink.write / EmptyReader.read / Cursor.read dapat salah kirim ke sys_read/sys_write di bawah pembayangan nama polos (bare-name shadowing)"
-  - area: "io.protocols"
-    summary: "Operator `?` pada IoResult<T> kehilangan StreamError.kind melalui propagasi Err"
+    summary: "Pengiriman adaptor Read/Write bawaan dan regresi alias Cursor lulus di bawah interpreter; kesetaraan Tier-1 asli masih menunggu verifikasi penuh"
   - area: "io.file"
-    summary: "Pembungkus File.open/read/write Windows tidak tersedia (core.io.fs menyediakan pembungkus direktori, metadata, dan ReadDir Windows)"
+    summary: "Syscall File Windows mengikat pembungkus kernel32/common pada tingkat sumber; eksekusi waktu jalan asli pada runner Windows belum terverifikasi"
   - area: "io.fs"
     summary: "FileType mengekspos 4 varian (File, Dir, Symlink, Unknown) alih-alih seluruh tipe berkas khusus POSIX"
   - area: "io.process"
@@ -19,7 +17,7 @@ status_defects:
     summary: "Polling I/O asinkron melalui IoEngine.poll masih bersifat parsial di berbagai platform"
 locale: "id"
 canonicalId: "stdlib/io"
-canonicalSha256: "7ff2d966db50edfa"
+canonicalSha256: "8c3869ed27070bf7"
 slug: "/id/docs/stdlib/io"
 ---
 
@@ -82,7 +80,7 @@ fn main() {
 | `buffer.vr` | **parsial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — konstanta kapasitas buffer (`DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64`) dan konstruksi `FdReader`, `BufferCursor` (`Cursor<T>`), `BufReader`, `BufWriter`. |
 | `path.vr` | **parsial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — antarmuka tak-berubah `Path` (`parent`, `file_name`, `file_stem`, `extension`, `starts_with`, `ends_with`, `strip_prefix`), varian `Component`, serta konstruksi `PathBuf` dan mutasi `push`. |
 | `stdio.vr` | **parsial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — fungsi pabrik (`stdin`/`stdout`/`stderr`), pembungkus kunci, dan `print`/`println`/`eprint`/`eprintln`; pembungkus kunci bertindak sebagai pegangan penanda tanpa eksklusi mutual. |
-| `file.vr` | **parsial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — konstanta `O_*`, pembangun fasih `OpenOptions`, dan pabrik `File.options`; pembungkus buka, baca, dan tulis berkas Windows tidak tersedia. |
+| `file.vr` | **parsial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — konstanta `O_*`, pembangun fasih `OpenOptions`, pabrik `File.options`, dan pengikatan syscall lintas platform Linux/macOS/Windows (pengujian waktu jalan saat ini berjalan pada host POSIX). |
 | `fs.vr` | **parsial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 varian), bolak-balik mode `Permissions`, serta operasi direktori/metadata/`ReadDir` POSIX dan Windows. |
 | `process.vr` | **parsial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 varian), `ExitStatus` di atas pengkodean `waitpid` POSIX, dan pembangun fasih `Command`. |
 | `core.async.io_protocols` | **parsial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — Konstruksi future baca, tulis, dan flush, serta polling `WriteFuture<W>.await` termiliki di berbagai kondisi tertunda, progres parsial, buffer kosong, `WriteZero`, dan galat I/O. |
@@ -689,8 +687,8 @@ type FileType is
 type Permissions is { mode: Int };
 
 Permissions.from_mode(mode: Int) -> Permissions
-p.mode() -> Int                          // dimasking-bit terhadap PERM_MASK
-p.readonly() -> Bool                     // tidak ada bit tulis yang aktif
+p.mode() -> Int                          // dimasking-bit terhadap PERM_MASK (0o7777)
+p.readonly() -> Bool                     // bit tulis pemilik (S_IWUSR) tidak aktif
 p.set_readonly(readonly: Bool)
 ```
 
@@ -886,17 +884,17 @@ Keterbatasan berikut berlaku di seluruh `core.io`:
 | `ExitStatus` (Windows) | Menyimpan kode keluar proses Windows mentah secara langsung (`is_exited()` selalu `true`; `is_signaled()` selalu `false`, `signal()` adalah `0`). |
 | `IoEngine` | Multipleksing I/O asinkron lintas platform (`io_uring` / `kqueue` / IOCP) masih bersifat parsial. |
 
-:::danger{title="I/O `File` Windows tidak tersedia"}
+:::caution{title="Cakupan waktu jalan I/O `File` Windows"}
 
-Meskipun penguraian `Path` / `PathBuf` bekerja di semua platform dan `core/io/fs.vr`
-mengikat operasi direktori, metadata, penghapusan, penggantian nama, tautan-keras, kanonikalisasi,
-direktori kerja saat ini, dan `ReadDir` Windows melalui `core.sys.windows.kernel32`,
-**`core/io/file.vr` tidak menyediakan pembungkus `File.open`, `read`, `write`,
-`seek`, atau `sync` Windows**. Di Windows, `core/io/file.vr` hanya mengikat
-`safe_close`, `Stat`, dan konstanta asal-geser (*seek-origin*).
-
-Oleh karena itu, operasi pegangan-berkas (`File.open`, `File.create`, `OpenOptions.open`,
-`read_to_string`, `write`) menargetkan **Linux dan macOS**.
+`core/io/file.vr` mengikat operasi berkas Windows (`windows_open_file`,
+`windows_close_file`, `read_descriptor`, `write_descriptor`,
+`windows_seek_file`, `windows_duplicate_file`, `file_size`, `full_fsync`,
+dan `truncate`) melalui `core.sys.windows.kernel32` dan `core.sys.common`,
+serta `core/io/fs.vr` mengikat operasi direktori, metadata, penghapusan,
+penggantian nama, tautan-keras, kanonikalisasi, direktori kerja saat ini,
+dan `ReadDir` Windows. Namun, kesesuaian waktu jalan ujung-ke-ujung langsung
+untuk `File` dan `fs` saat ini berjalan pada **Linux dan macOS**; eksekusi
+waktu jalan Windows belum terverifikasi pada runner CI.
 
 :::
 

@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Portadores da biblioteca padrão, vereditos de decidibilidade em três valores e níveis de verificação para coerência operacional alpha-cert / epsilon-cert."
 locale: "pt-br"
 canonicalId: "verification/coherence"
-canonicalSha256: "57d4b9c9585abee3"
+canonicalSha256: "a308a357c9b4cc85"
 slug: "/pt-br/docs/verification/coherence"
 ---
 
@@ -20,8 +20,8 @@ tanto pelo código do usuário quanto pelo caminhante de auditoria.
 
 ## Estratégias coerentes na escada de verificação {#coherent-strategies-on-the-verification-ladder}
 
-As três estratégias de coerência operacional são definidas de forma idêntica na
-AST do compilador (`verum_ast::attr::VerificationMode`) e na biblioteca padrão
+As três estratégias de coerência operacional são compartilhadas entre a
+AST do compilador (`verum_ast::attr::VerificationMode`) e a biblioteca padrão
 (`core.verify.level.VerificationLevel`):
 
 | Estratégia | ν | Comportamento |
@@ -30,9 +30,11 @@ AST do compilador (`verum_ast::attr::VerificationMode`) e na biblioteca padrão
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + monitor ε em tempo de execução. Limitado por rastro; ≤ 5 min |
 | `@verify(coherent)` | ω·2+5 | Verificação bidirecional α/ε (estrita). Exponencial simples; ≤ 30 min |
 
-Ambos os lados expõem todas as 12 variantes de nível de verificação
-(`Runtime`, `Static`, `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`,
-`Certified`, `CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`).
+`core.verify.level.VerificationLevel` expõe 12 variantes (`Runtime`, `Static`,
+`Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
+`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), enquanto a
+AST do compilador `verum_ast::attr::VerificationMode` define 13 variantes (as
+mesmas 12 mais `ComplexityTyped` para `@verify(complexity_typed)`).
 
 O predicado `requires_coherence_checker(level)` retorna `true` sse `level` for
 uma das três variantes Coherent, permitindo que o despacho de verificação

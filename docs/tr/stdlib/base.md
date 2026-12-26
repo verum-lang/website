@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk paketleri core.base alt modülleri genelinde geçer (INVENTORY.md içinde base/env ve base/coercion complete, çekirdek türler ise partial olarak işaretlenmiştir); yerel AOT denkliği ile kalan yineleyici/veri/görüntüleme uç durumları alt modül bazında izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/base"
-canonicalSha256: "c0d58d00374a8dab"
+canonicalSha256: "1cfb1e6e91a71860"
 slug: "/tr/docs/stdlib/base"
 ---
 
@@ -575,7 +575,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -857,7 +860,7 @@ Bir döngü (`cycle`) oluşturmak imlecin `clone()` yöntemini çağırır ve ko
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // first prime > 1000
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // dedupe a sorted list and join with commas
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1109,9 +1112,9 @@ let owned: &mut List<Int> = c.to_mut();   // clones if Borrowed
 
 ### `Pin<T>` {#pin}
 
-`pin.set(value)` yöntemi `T: Unpin` gerektirir. Yerine koyma değerini depolar ve önceki değeri döndürür. Çağıran o değerin sahipliğini alır ve `T` doğrusal olduğunda onu tüketmelidir. `pin.into_inner()` çağrısı yerine koyma değerini çağırana aktarır.
+`Pin<T>` (`public type affine Pin<T> is { storage: Heap<T> }`), sarmalayıcının taşınmaları boyunca kararlı bir adresteki `Heap<T>` tahsisinde yükünün sahipliğini elinde tutar. `get_ref()` / `as_ref()` üzerinden paylaşılan erişim, her `T` için yükü yerinde tutar.
 
-Yük sarmalayıcının içinde satır içi yaşar. Sarmalayıcıyı taşımak yükün adresini değiştirebilir.
+`pin.set(value)` yöntemi `T: Unpin` gerektirir. Yerine koyma değerini depolar ve önceki değeri döndürür. Çağıran o değerin sahipliğini alır ve `T` doğrusal olduğunda onu tüketmelidir. `pin.into_inner()` çağrısı yükü çıkarır (bu da `T: Unpin` gerektirir).
 
 ### Ham işaretçi ve bellek yardımcıları {#raw-pointer-and-memory-helpers}
 

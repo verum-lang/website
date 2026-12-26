@@ -4,7 +4,7 @@ title: 구문
 description: "Verum의 전체 어휘 및 구문 표면 사양."
 locale: "ko"
 canonicalId: "language/syntax"
-canonicalSha256: "622f1f6496bd26cb"
+canonicalSha256: "df27f9ddb35f0ae8"
 slug: "/ko/docs/language/syntax"
 ---
 
@@ -238,16 +238,14 @@ true   false
 
 ### 문맥 적응형 리터럴 {#context-adaptive-literals}
 
-소수의 비문자열 리터럴은 전용 구문을 가집니다:
+16진수 색상 리터럴은 전용 단독 리터럴 구문을 가집니다:
 
 ```verum
 #FF0000             // hex colour (RGB — 6 hex digits)
 #FF0000FF           // hex colour (RGBA — 8 hex digits)
-@tag                // at-literal (tag value)
-$identifier         // dollar literal (shell/macro variable)
 ```
 
-16진수 색상 리터럴은 타입 접미사 없이 6자리(RGB) 또는 8자리(RGBA) 16진수 숫자를 취합니다.
+16진수 색상 리터럴은 타입 접미사 없이 6자리(RGB) 또는 8자리(RGBA) 16진수 숫자를 취합니다. 다른 시질(sigil) 형태는 단독 리터럴이 아니라 특정 구문 문맥에 속합니다. `@name(...)`은 컴파일 타임 메타 함수를 호출하며(알 수 없는 이름은 `E0410`을 발생시킴), `$ident` / `${expr}`은 `quote { ... }` / `meta` 본문 내부에서만 유효한 스테이징 스플라이스(staging splice)입니다(외부에서는 `M401`).
 
 ### 주석 {#comments}
 

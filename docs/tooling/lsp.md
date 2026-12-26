@@ -186,17 +186,19 @@ every recovered parser diagnostic is emitted at its exact offending token span.
 - **Full-file, range, and on-type formatting** (triggered on `}`, `;`, `\n`, and
   `>` for `|>` pipelines) via `verum fmt` (with in-LSP fallback when
   `fmt.enabled` is `false`).
-- Configurable via `.verumfmt.toml`:
+- Configurable via `[fmt]` (or `[format]`) in `verum.toml` or `.verum.toml`:
 
 ```toml
-# .verumfmt.toml
-[formatter]
-indent            = 4                # 2 | 4 | "tab"
-max_line_length   = 100
-trailing_comma    = "always"         # never | smart | always
-align_refinements = true             # align { self... } predicates
-align_where       = true
-space_around_arrow = true
+# verum.toml
+[fmt]
+max_width      = 100
+indent_size    = 4
+use_spaces     = true
+trailing_comma = true
+sort_imports   = true
+
+[fmt.policy]
+on_parse_error = "fallback"  # fallback | skip | error
 ```
 
 ### Refactoring
@@ -400,6 +402,7 @@ Beyond standard LSP 3.17, the Verum server routes these JSON-RPC methods:
 
 | Method                       | Purpose                                                                                                     |
 |------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `verum/stdlibSource`         | Return embedded standard-library source text for a `core.*` module URI (used for go-to-definition into stdlib). |
 | `verum/validateRefinement`   | Validate the refinement at a cursor position; returns `{ status, valid, diagnostics, performance_ms }` with counter-examples and quick-fix edits. |
 | `verum/promoteToChecked`     | Upgrade `&T` → `&checked T` with proof comment; returns the `TextEdit`s to apply.                           |
 | `verum/inferRefinement`      | Infer the tightest refinement type for a symbol from its usages; returns `{ inferred_type, confidence, usages, edits }`. |
@@ -512,7 +515,7 @@ without crashing, even on:
 - **NUL bytes** mid-source.
 
 The server's UTF-8-safe text primitives live in
-`verum_common.text_utf8` and are shared across LSP, REPL,
+`verum_common::text_utf8` and are shared across LSP, REPL,
 diagnostics, and the bytecode disassembler:
 
 - `clamp_to_char_boundary(text, byte_offset)` — round a byte

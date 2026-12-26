@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Un espace de travail graphique dans le navigateur pour l'édition Verum en local et sur nœud distant, le débogage VBC interactif, Proof Infoview, la promotion CBGR, les points de contrôle et la collaboration supervisée avec des agents."
 locale: "fr"
 canonicalId: "tooling/studio"
-canonicalSha256: "349fb258db019346"
+canonicalSha256: "bf3e1868e7a14922"
 slug: "/fr/docs/tooling/studio"
 ---
 
@@ -187,7 +187,8 @@ les mêmes vérifications de disponibilité.
 | Recherche dans l'espace de travail | Command/Ctrl + Maj + F |
 | Aller à la ligne | Alt + G |
 | Aller à la définition | F12 |
-| Aller à l'implémentation | Alt + F12 |
+| Aperçu de la définition | Alt + F12 |
+| Aller à l'implémentation | Alt + Maj + F12 |
 | Rechercher toutes les références | Maj + F12 |
 | Symboles du document / Symboles de l'espace de travail | Command/Ctrl + Maj + O / Alt + Maj + O |
 | Hiérarchie des appels | Alt + Maj + H |
@@ -199,8 +200,8 @@ les mêmes vérifications de disponibilité.
 | Demander la complétion | Ctrl + Espace |
 | Activer/désactiver un point d'arrêt | F9 |
 | Débogueur : continuer / pas principal / pas détaillé / sortir / arrêter | F5 / F10 / F11 / Maj + F11 / Maj + F5 |
-| Ouvrir Proof Infoview | Alt + Maj + P |
-| Afficher/masquer la carte thermique des références CBGR | Alt + Maj + E |
+| Ouvrir Proof Infoview et la carte thermique CBGR | Alt + Maj + P |
+| Inspecter l'analyse d'échappement CBGR | Alt + Maj + E |
 | Promouvoir une référence CBGR sûre (`&T` → `&checked T`) | Alt + Maj + C |
 | Envoyer un message à l'agent, avec le focus sur le compositeur | Command/Ctrl + Entrée |
 
@@ -674,7 +675,7 @@ direct pilotés par l'analyse du compilateur :
   courant sans modifier le tampon, tandis que des bannières d'honnêteté signalent tout
   avertissement d'**axiome transitif** ou de **dépendance non prouvée** (`admit` / `sorry`
   / appelés non vérifiés) affectant la déclaration.
-- **Carte thermique des références CBGR** (**Alt + Maj + E**) : superpose directement les
+- **Analyse d'échappement et carte thermique des références CBGR** (**Alt + Maj + E** pour l'analyse d'échappement ; **Alt + Maj + P** pour le Proof Infoview et la carte thermique CBGR) : superpose directement les
   niveaux d'analyse d'échappement dans l'éditeur afin que vous puissiez distinguer d'un
   coup d'œil les références par défaut `&T` (Niveau 0), les références `&checked T`
   prouvées par le compilateur (Niveau 1) et les références `&unsafe T` (Niveau 2). Pour

@@ -4,7 +4,7 @@ title: Kiểm thử
 description: "Tài liệu Verum: Kiểm thử."
 locale: "vi"
 canonicalId: "tooling/testing"
-canonicalSha256: "46e7e9e7b58de0d7"
+canonicalSha256: "52b4e628c3c691ad"
 slug: "/vi/docs/tooling/testing"
 ---
 
@@ -217,7 +217,7 @@ assert_ok(result);
 assert_err(result);
 
 // Bổ sung cho kiểm thử chất lượng tham chiếu
-assert_approx_eq(left, right, tolerance = 1e-9);  // So sánh Float
+assert_approx_eq(left, right, 1e-9);              // So sánh Float (dung sai theo vị trí)
 assert_between(value, lo, hi);                    // khoảng đóng [lo, hi]
 assert_is_sorted(&list);                          // thứ tự tăng dần
 assert_contains(&list, &needle);                  // kiểm tra phần tử thuộc tập
@@ -250,8 +250,8 @@ không chặn được chúng.
 
 Kiểm thử thuộc tính nhận các tham số có kiểu. Khung kiểm thử tổng hợp các bộ
 sinh dữ liệu từ kiểu tham số (bao gồm cả **kiểu tinh chỉnh** — nhờ vậy
-`Int{ it > 0 && it < 1024 }` được tự động sinh trong đúng cận), chạy hàm 100
-lần theo mặc định và thu gọn mọi lỗi thành một phản ví dụ tối tiểu.
+`Int{ it > 0 && it < 1024 }` được tự động sinh trong đúng cận), chạy hàm 256
+lần theo mặc định (`[test].proptest_cases = 256`) và thu gọn mọi lỗi thành một phản ví dụ tối tiểu.
 
 ```verum
 @property

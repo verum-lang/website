@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "α-cert / ε-cert の運用上のコヒーレンスに向けた標準ライブラリキャリア、3 値の決定可能性判定、および検証レベル。"
 locale: "ja"
 canonicalId: "verification/coherence"
-canonicalSha256: "57d4b9c9585abee3"
+canonicalSha256: "a308a357c9b4cc85"
 slug: "/ja/docs/verification/coherence"
 ---
 
@@ -14,7 +14,7 @@ VVA Part B の **VVA-6** 章では、α-証明書（α-cert）と ε-証明書�
 
 ## 検証ラダー上のコヒーレント戦略 {#coherent-strategies-on-the-verification-ladder}
 
-3 つの運用コヒーレンス戦略は、コンパイラの AST（`verum_ast::attr::VerificationMode`）と標準ライブラリ（`core.verify.level.VerificationLevel`）で同一に定義されています。
+3 つの運用コヒーレンス戦略は、コンパイラの AST（`verum_ast::attr::VerificationMode`）と標準ライブラリ（`core.verify.level.VerificationLevel`）で共有されています。
 
 | 戦略 | ν | 振る舞い |
 |---|:-:|---|
@@ -22,7 +22,7 @@ VVA Part B の **VVA-6** 章では、α-証明書（α-cert）と ε-証明書�
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + 実行時 ε-モニター。トレース境界付き。≤ 5 分 |
 | `@verify(coherent)` | ω·2+5 | α/ε 双方向チェック（厳密）。単一指数時間。≤ 30 分 |
 
-両側とも 12 個の検証レベルバリアントすべて（`Runtime`、`Static`、`Fast`、`Formal`、`Proof`、`Thorough`、`Reliable`、`Certified`、`CoherentStatic`、`CoherentRuntime`、`Coherent`、`Synthesize`）を公開しています。
+`core.verify.level.VerificationLevel` は 12 個のバリアント（`Runtime`、`Static`、`Fast`、`Formal`、`Proof`、`Thorough`、`Reliable`、`Certified`、`CoherentStatic`、`CoherentRuntime`、`Coherent`、`Synthesize`）を公開しており、コンパイラ AST の `verum_ast::attr::VerificationMode` は 13 個のバリアント（同じ 12 個に加えて `@verify(complexity_typed)` 用の `ComplexityTyped`）を定義しています。
 
 述語 `requires_coherence_checker(level)` は、`level` が 3 つの Coherent バリアントのいずれかである場合にのみ `true` を返します。これにより、検証ディスパッチ（`verum_smt::coherence`）は標準の SMT ポートフォリオとは別に運用コヒーレンスの証明義務をルーティングできます。
 

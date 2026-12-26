@@ -4,13 +4,13 @@ title: Eigenschaftsbasiertes Testen
 description: "Verum-Dokumentation: Eigenschaftsbasiertes Testen."
 locale: "de"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "4bb7b53e7bc312b2"
+canonicalSha256: "dadb2f7a1d011432"
 slug: "/de/docs/tooling/property-testing"
 ---
 
 # Eigenschaftsbasiertes Testen {#property-based-testing}
 
-Verum bietet erstklassiges eigenschaftsbasiertes Testen (Property-based Testing, PBT). Markieren Sie eine Funktion mit `@property`, geben Sie ihr typisierte Parameter, und das Testgerüst füttert sie mit zufälligen Eingaben — standardmäßig 100 — und führt bei einem Fehlschlag ein integriertes Shrinking durch. Kein externes Crate. Kein `Arbitrary`-Boilerplate. Verfeinerungstypen dienen zugleich als Generatorspezifikationen: `Int{ it > 0 && it <= 100 }` wird ohne Zusatzaufwand innerhalb der Grenzen erzeugt.
+Verum bietet erstklassiges eigenschaftsbasiertes Testen (Property-based Testing, PBT). Markieren Sie eine Funktion mit `@property`, geben Sie ihr typisierte Parameter, und das Testgerüst füttert sie mit zufälligen Eingaben — standardmäßig 256 (`[test].proptest_cases = 256`) — und führt bei einem Fehlschlag ein integriertes Shrinking durch. Kein externes Crate. Kein `Arbitrary`-Boilerplate. Verfeinerungstypen dienen zugleich als Generatorspezifikationen: `Int{ it > 0 && it <= 100 }` wird ohne Zusatzaufwand innerhalb der Grenzen erzeugt.
 
 :::tip{title="Alle Codebeispiele auf dieser Seite bestehen `verum check`"}
 Beispiele auf dieser Seite verwenden Attribute, Generatoren und Assertions, die von `verum check` und `verum test` unterstützt werden (`@property`, `@property(runs = N, seed = 0x…)`, eingebaute Generatoren, verfeinerungsgetriebene `Int{…}`-Schranken und Assertions aus `core.base.panic`). Kopieren Sie beliebige davon in `tests/*.vr`, um sie direkt auszuführen.
@@ -67,7 +67,7 @@ Das Testgerüst inspiziert die Parameter-AST-Typen der Funktion, wählt pro Para
 ```
 @property entdeckt     →   Parametertypen aus dem AST lesen
                        →   Generator pro Parameter wählen
-                       →   N-mal iterieren (Standard 100):
+                       →   N-mal iterieren (Standard 256):
                              ├─  frischer SplitMix64-Seed pro Iteration
                              ├─  jeden Parameter unabhängig samplen
                              ├─  kodieren → VBC-Value, Funktion aufrufen
@@ -203,7 +203,7 @@ fn thorough(x: Int) { ... }
 
 | Schlüssel | Typ | Standard | Bedeutung |
 |---|---|---|---|
-| `runs` | `Int` | `100` | Positive Iterationsanzahl. Gilt als Überschreibung pro Property für genau dieses eine Property. |
+| `runs` | `Int` | `256` | Positive Iterationsanzahl. Gilt als Überschreibung pro Property für genau dieses eine Property (Standard: `[test].proptest_cases`). |
 | `seed` | `Int` | zufällig | Fixiert die Ausführung auf einen einzelnen Seed. Ist dies gesetzt, führt das Testgerüst genau eine Iteration aus, wodurch das Property faktisch zu einem `@test` mit fest kodierter Eingabe wird. Wird zur CI-Regressionssicherung eingesetzt. |
 
 Setzen Sie `@ignore` auf ein Property, um es genau wie einen regulären `@test` zu überspringen:

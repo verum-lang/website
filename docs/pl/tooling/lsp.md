@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — diagnostyka, uzupełnianie kodu, podgląd (hover), kontrprzykłady uściśleń, podpowiedzi CBGR.
 locale: "pl"
 canonicalId: "tooling/lsp"
-canonicalSha256: "cd6d86c966da07cc"
+canonicalSha256: "82eb777b12ff0591"
 slug: "/pl/docs/tooling/lsp"
 ---
 
@@ -208,17 +208,19 @@ tokenu.
 - **Formatowanie całego pliku, zakresu oraz podczas pisania** (wyzwalane po
   `}`, `;`, `\n` oraz `>` dla potoków `|>`) za pomocą `verum fmt` (z rezerwowym
   formatowaniem wewnątrz LSP, gdy `fmt.enabled` ma wartość `false`).
-- Konfigurowalne przez `.verumfmt.toml`:
+- Konfigurowalne przez `[fmt]` (lub `[format]`) w `verum.toml` lub `.verum.toml`:
 
 ```toml
-# .verumfmt.toml
-[formatter]
-indent            = 4                # 2 | 4 | "tab"
-max_line_length   = 100
-trailing_comma    = "always"         # never | smart | always
-align_refinements = true             # wyrównuj predykaty { self... }
-align_where       = true
-space_around_arrow = true
+# verum.toml
+[fmt]
+max_width      = 100
+indent_size    = 4
+use_spaces     = true
+trailing_comma = true
+sort_imports   = true
+
+[fmt.policy]
+on_parse_error = "fallback"  # fallback | skip | error
 ```
 
 ### Refaktoryzacja {#refactoring}
@@ -432,6 +434,7 @@ metody JSON-RPC:
 
 | Metoda | Przeznaczenie |
 |---|---|
+| `verum/stdlibSource` | Zwraca wbudowany kod źródłowy biblioteki standardowej dla URI modułu `core.*` (używane przy przejściu do definicji w stdlib). |
 | `verum/validateRefinement` | Waliduje uściślenie na pozycji kursora; zwraca `{ status, valid, diagnostics, performance_ms }` wraz z kontrprzykładami i edycjami szybkich poprawek. |
 | `verum/promoteToChecked` | Podnosi `&T` → `&checked T` z komentarzem dowodu; zwraca obiekty `TextEdit` do zastosowania. |
 | `verum/inferRefinement` | Wnioskuje najściślejszy typ uściślający dla symbolu na podstawie jego użyć; zwraca `{ inferred_type, confidence, usages, edits }`. |
@@ -559,7 +562,7 @@ działanie bez awarii, nawet dla:
 - **Bajtów NUL** w środku źródła.
 
 Bezpieczne dla UTF-8 prymitywy tekstowe serwera znajdują się w
-`verum_common.text_utf8` i są współdzielone między LSP, REPL, diagnostyką
+`verum_common::text_utf8` i są współdzielone między LSP, REPL, diagnostyką
 oraz dezasemblerem kodu bajtowego:
 
 - `clamp_to_char_boundary(text, byte_offset)` — zaokrągla przesunięcie

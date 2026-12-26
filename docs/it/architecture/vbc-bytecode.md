@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Documentazione di Verum: Bytecode VBC."
 locale: "it"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "498264f38f3256c3"
+canonicalSha256: "3bb0d167c9a43d88"
 slug: "/it/docs/architecture/vbc-bytecode"
 ---
 
@@ -189,8 +189,8 @@ zero-copy.
 
 ### Compatibilità degli archivi e visibilità dei campi {#archive-compatibility-and-field-visibility}
 
-L'attuale formato binario dei moduli VBC è **`2.155`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 155` in `crates/verum_vbc/src/format.rs`). Il contenitore
+L'attuale formato binario dei moduli VBC è **`2.156`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 156` in `crates/verum_vbc/src/format.rs`). Il contenitore
 esterno dell'archivio `.vbca` reca una propria versione, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` in
 `crates/verum_vbc/src/archive.rs`), che aggiunge pagine compresse condivise di

@@ -6,11 +6,9 @@ status: partial
 status_detail: "인터프리터 적합성 검증은 I/O 하위 모듈 전반의 데이터 전용 경로 및 생성 경로를 다룹니다. Reader, Writer, Cursor 및 File의 read/write/seek는 마운트 스코프를 인식하는 메서드 디스패치에 의해 여전히 제한됩니다. 실제 I/O 및 프로세스 실행에는 별도의 픽스처 커버리지가 필요합니다."
 status_defects:
   - area: "io.protocols (I/O 프로토콜)"
-    summary: "단순 이름 가림(bare-name shadowing) 환경에서 Sink.write / EmptyReader.read / Cursor.read가 sys_read/sys_write로 잘못 디스패치될 수 있습니다"
-  - area: "io.protocols (I/O 프로토콜)"
-    summary: "IoResult<T>에 대한 `?` 연산자가 Err 전파 과정에서 StreamError.kind를 손실합니다"
+    summary: "기본 Read/Write 어댑터 디스패치 및 Cursor 별칭 회귀 테스트는 인터프리터에서 통과하며, 네이티브 Tier-1 동등성은 전체 검증 대기 중입니다"
   - area: "io.file (파일 I/O)"
-    summary: "Windows용 File.open/read/write 래퍼는 제공되지 않습니다(core.io.fs에서 Windows 디렉터리, 메타데이터 및 ReadDir 래퍼를 제공합니다)"
+    summary: "Windows File 시스템 콜은 소스 수준에서 kernel32/common 래퍼를 바인딩하며, Windows 러너에서의 네이티브 런타임 실행은 아직 검증되지 않았습니다"
   - area: "io.fs (파일시스템)"
     summary: "FileType이 모든 POSIX 특수 파일 타입 대신 4가지 배리언트(File, Dir, Symlink, Unknown)만 노출합니다"
   - area: "io.process (프로세스)"
@@ -19,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll을 통한 비동기 I/O 폴링은 여러 플랫폼에서 여전히 부분적으로만 지원됩니다"
 locale: "ko"
 canonicalId: "stdlib/io"
-canonicalSha256: "7ff2d966db50edfa"
+canonicalSha256: "8c3869ed27070bf7"
 slug: "/ko/docs/stdlib/io"
 ---
 
@@ -83,7 +81,7 @@ fn main() {
 | `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — 버퍼 용량 상수(`DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64`)와 `FdReader`, `BufferCursor`(`Cursor<T>`), `BufReader`, `BufWriter` 생성을 다룹니다. |
 | `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — `Path` 불변 인터페이스(`parent`, `file_name`, `file_stem`, `extension`, `starts_with`, `ends_with`, `strip_prefix`), `Component` 배리언트, 그리고 `PathBuf` 생성 및 `push` 변경을 다룹니다. |
 | `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — 팩토리 함수(`stdin`/`stdout`/`stderr`), 잠금 래퍼 및 `print`/`println`/`eprint`/`eprintln`을 다룹니다. 잠금 래퍼는 상호 배제 없이 마커 핸들로 동작합니다. |
-| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` 상수, `OpenOptions` 플루언트 빌더 및 `File.options` 팩토리를 다룹니다. Windows 파일 열기, 읽기 및 쓰기 래퍼는 사용할 수 없습니다. |
+| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` 상수, `OpenOptions` 플루언트 빌더, `File.options` 팩토리, 그리고 크로스 플랫폼 Linux/macOS/Windows 시스템 콜 바인딩을 다룹니다(런타임 테스트는 현재 POSIX 호스트에서 실행됨). |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType`(4개 배리언트), `Permissions` 모드 왕복 변환, 그리고 POSIX 및 Windows 디렉터리/메타데이터/`ReadDir` 연산을 다룹니다. |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio`(3개 배리언트), POSIX `waitpid` 인코딩 기반 `ExitStatus` 및 `Command` 플루언트 빌더를 다룹니다. |
 | `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — 읽기, 쓰기 및 플러시 퓨처 생성과, 대기(pending), 부분 진행, 빈 버퍼, `WriteZero` 및 I/O 오류 전반에 걸친 소유된 `WriteFuture<W>.await` 폴링을 다룹니다. |
@@ -623,8 +621,8 @@ type FileType is
 type Permissions is { mode: Int };
 
 Permissions.from_mode(mode: Int) -> Permissions
-p.mode() -> Int                          // PERM_MASK로 비트 마스킹됨
-p.readonly() -> Bool                     // 쓰기 비트가 설정되지 않음
+p.mode() -> Int                          // PERM_MASK(0o7777)로 비트 마스킹됨
+p.readonly() -> Bool                     // 소유자 쓰기 비트(S_IWUSR)가 해제됨
 p.set_readonly(readonly: Bool)
 ```
 
@@ -813,11 +811,10 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 | `ExitStatus` (Windows) | 원시 Windows 프로세스 종료 코드를 직접 저장합니다(`is_exited()`는 항상 `true`, `is_signaled()`는 항상 `false`, `signal()`은 `0`). |
 | `IoEngine` | 크로스 플랫폼 비동기 I/O 멀티플렉싱(`io_uring` / `kqueue` / IOCP)은 여전히 부분적으로만 지원됩니다. |
 
-:::danger{title="Windows `File` I/O는 사용할 수 없습니다"}
+:::caution{title="Windows `File` I/O 런타임 커버리지"}
 
-`Path` / `PathBuf` 파싱은 모든 플랫폼에서 동작하고 `core/io/fs.vr`은 `core.sys.windows.kernel32`를 통해 Windows 디렉터리, 메타데이터, 삭제, 이름 변경, 하드 링크, 정규화(`canonicalize`), 현재 디렉터리 및 `ReadDir` 연산을 바인딩하지만, **`core/io/file.vr`은 Windows용 `File.open`, `read`, `write`, `seek` 또는 `sync` 래퍼를 제공하지 않습니다**. Windows에서 `core/io/file.vr`은 `safe_close`, `Stat` 및 seek-origin 상수만 바인딩합니다.
-
-따라서 파일 핸들 연산(`File.open`, `File.create`, `OpenOptions.open`, `read_to_string`, `write`)은 **Linux와 macOS**를 대상으로 합니다.
+`core/io/file.vr`은 `core.sys.windows.kernel32` 및 `core.sys.common`을 통해 Windows 파일 연산(`windows_open_file`, `windows_close_file`, `read_descriptor`, `write_descriptor`, `windows_seek_file`, `windows_duplicate_file`, `file_size`, `full_fsync`, `truncate`)을 바인딩하며, `core/io/fs.vr`은 Windows 디렉터리, 메타데이터, 삭제, 이름 변경, 하드 링크, 정규화(`canonicalize`), 현재 디렉터리 및 `ReadDir` 연산을 바인딩합니다.
+그러나 `File`과 `fs`에 대한 실제 종단 간 런타임 적합성 테스트는 현재 **Linux와 macOS**에서 실행되며, Windows 런타임 실행은 CI 러너에서 아직 검증되지 않았습니다.
 
 :::
 

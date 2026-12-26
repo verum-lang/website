@@ -4,7 +4,7 @@ title: 語法
 description: Verum 的完整詞法與語法表層結構。
 locale: "zh-tw"
 canonicalId: "language/syntax"
-canonicalSha256: "622f1f6496bd26cb"
+canonicalSha256: "df27f9ddb35f0ae8"
 slug: "/zh-tw/docs/language/syntax"
 ---
 
@@ -237,16 +237,14 @@ true   false
 
 ### 上下文自適應字面值 {#context-adaptive-literals}
 
-一小組非字串字面值擁有專屬語法：
+十六進位色彩字面值擁有專屬的獨立字面值語法：
 
 ```verum
 #FF0000             // 十六進位色彩（RGB — 6 位十六進位數字）
 #FF0000FF           // 十六進位色彩（RGBA — 8 位十六進位數字）
-@tag                // at 字面值（標籤值）
-$identifier         // 錢號字面值（shell/巨集變數）
 ```
 
-十六進位色彩字面值接受 6 位（RGB）或 8 位（RGBA）十六進位數字，且不帶型別後綴。
+十六進位色彩字面值接受 6 位（RGB）或 8 位（RGBA）十六進位數字，且不帶型別後綴。其他前置符號形式皆屬於特定語法上下文，而非獨立字面值：`@name(...)` 用於呼叫編譯期元函式（未知名稱會引發 `E0410`），而 `$ident`／`${expr}` 則是僅在 `quote { ... }`／`meta` 主體內有效的階段拼接（staging splice；於其外部使用會引發 `M401`）。
 
 ### 註解 {#comments}
 

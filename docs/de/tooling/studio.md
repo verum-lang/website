@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Ein browserbasierter grafischer Arbeitsbereich für lokales und Remote-Node-Editing von Verum, interaktives VBC-Debugging, Proof Infoview, CBGR-Heraufstufung, Checkpoints und geprüfte Agenten-Zusammenarbeit."
 locale: "de"
 canonicalId: "tooling/studio"
-canonicalSha256: "349fb258db019346"
+canonicalSha256: "bf3e1868e7a14922"
 slug: "/de/docs/tooling/studio"
 ---
 
@@ -196,7 +196,8 @@ dieselben Aktionen und Verfügbarkeitsprüfungen.
 | Arbeitsbereichssuche | Command/Strg + Umschalt + F |
 | Gehe zu Zeile | Alt + G |
 | Gehe zu Definition | F12 |
-| Gehe zu Implementierung | Alt + F12 |
+| Definition vorschauen (Peek) | Alt + F12 |
+| Gehe zu Implementierung | Alt + Umschalt + F12 |
 | Alle Referenzen finden | Umschalt + F12 |
 | Dokumentsymbole / Arbeitsbereichssymbole | Command/Strg + Umschalt + O / Alt + Umschalt + O |
 | Aufrufhierarchie | Alt + Umschalt + H |
@@ -208,8 +209,8 @@ dieselben Aktionen und Verfügbarkeitsprüfungen.
 | Vervollständigung anfordern | Strg + Leertaste |
 | Haltepunkt umschalten | F9 |
 | Debugger: Fortsetzen / Schritt über / Schritt in / Schritt aus / Stopp | F5 / F10 / F11 / Umschalt + F11 / Umschalt + F5 |
-| Proof Infoview öffnen | Alt + Umschalt + P |
-| CBGR-Referenz-Heatmap umschalten | Alt + Umschalt + E |
+| Proof Infoview & CBGR-Heatmap öffnen | Alt + Umschalt + P |
+| CBGR-Escape-Analyse untersuchen | Alt + Umschalt + E |
 | Sichere CBGR-Referenz heraufstufen (`&T` → `&checked T`) | Alt + Umschalt + C |
 | Agenten-Nachricht senden, bei fokussiertem Eingabefeld | Command/Strg + Eingabe |
 
@@ -731,7 +732,7 @@ angetriebene Live-Panels für formale Methoden bereit:
   während Redlichkeitsbanner auf **transitive Axiome** oder Warnungen vor
   **unbewiesenen Abhängigkeiten** (`admit` / `sorry` / unverifizierte
   Aufrufziele) hinweisen, welche die Deklaration betreffen.
-- **CBGR-Referenz-Heatmap** (**Alt + Umschalt + E**): Blendet die Stufen der
+- **CBGR-Escape-Analyse & Referenz-Heatmap** (**Alt + Umschalt + E** für die Escape-Analyse; **Alt + Umschalt + P** für Proof Infoview & CBGR-Heatmap): Blendet die Stufen der
   Escape-Analyse direkt im Editor ein, sodass Sie Standard-`&T` (Stufe 0),
   vom Compiler bewiesene `&checked T` (Stufe 1) und `&unsafe T` (Stufe 2) auf
   einen Blick unterscheiden können. Für Referenzen, die der Compiler als

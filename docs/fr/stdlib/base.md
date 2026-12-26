@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les suites de conformité dans l’interpréteur passent sur les sous-modules de core.base (avec base/env et base/coercion marqués complete et les types de base marqués partial dans INVENTORY.md) ; la parité AOT native et les cas limites résiduels d’iterator/data/display restent suivis par sous-module."
 locale: "fr"
 canonicalId: "stdlib/base"
-canonicalSha256: "c0d58d00374a8dab"
+canonicalSha256: "1cfb1e6e91a71860"
 slug: "/fr/docs/stdlib/base"
 ---
 
@@ -574,7 +574,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -856,7 +859,7 @@ Le curseur retourné par `intersperse(separator)` clone son séparateur stocké 
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // premier nombre premier > 1000
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // dédupliquer une liste triée et joindre avec des virgules
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1104,9 +1107,9 @@ let owned: &mut List<Int> = c.to_mut();   // clone si Borrowed
 
 ### `Pin<T>` {#pin}
 
-`pin.set(value)` exige `T: Unpin`. Elle stocke le remplacement et retourne la valeur précédente. L'appelant prend possession de cette valeur et doit la consommer lorsque `T` est linéaire. Appeler `pin.into_inner()` transfère le remplacement à l'appelant.
+`Pin<T>` (`public type affine Pin<T> is { storage: Heap<T> }`) possède sa charge utile dans une allocation `Heap<T>` à une adresse stable à travers les déplacements de l'enveloppe. L'accès partagé via `get_ref()` / `as_ref()` maintient la charge utile en place pour tout `T`.
 
-La charge utile réside en ligne dans l'enveloppe. Déplacer l'enveloppe peut changer l'adresse de la charge utile.
+`pin.set(value)` exige `T: Unpin`. Elle stocke le remplacement et retourne la valeur précédente. L'appelant prend possession de cette valeur et doit la consommer lorsque `T` est linéaire. Appeler `pin.into_inner()` extrait la charge utile (en exigeant également `T: Unpin`).
 
 ### Utilitaires pour pointeurs bruts et mémoire {#raw-pointer-and-memory-helpers}
 

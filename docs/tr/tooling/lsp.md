@@ -4,7 +4,7 @@ title: LSP
 description: "Dil Sunucusu Protokolü 3.17 — tanılamalar, tamamlama, üzerine gelme (hover), iyileştirme karşı örnekleri, CBGR ipuçları."
 locale: "tr"
 canonicalId: "tooling/lsp"
-canonicalSha256: "cd6d86c966da07cc"
+canonicalSha256: "82eb777b12ff0591"
 slug: "/tr/docs/tooling/lsp"
 ---
 
@@ -207,17 +207,19 @@ ayrıştırıcı tanılaması hataya yol açan tam belirteç aralığında yayı
 - `verum fmt` aracılığıyla (`fmt.enabled` değeri `false` olduğunda LSP içi
   geri dönüşle) **tam dosya, aralık ve yazarken biçimlendirme** (`}`, `;`,
   `\n` ve `|>` boru hatları için `>` üzerine tetiklenir).
-- `.verumfmt.toml` üzerinden yapılandırılabilir:
+- `verum.toml` veya `.verum.toml` içindeki `[fmt]` (veya `[format]`) üzerinden yapılandırılabilir:
 
 ```toml
-# .verumfmt.toml
-[formatter]
-indent            = 4                # 2 | 4 | "tab"
-max_line_length   = 100
-trailing_comma    = "always"         # never | smart | always
-align_refinements = true             # { self... } yüklemlerini hizala
-align_where       = true
-space_around_arrow = true
+# verum.toml
+[fmt]
+max_width      = 100
+indent_size    = 4
+use_spaces     = true
+trailing_comma = true
+sort_imports   = true
+
+[fmt.policy]
+on_parse_error = "fallback"  # fallback | skip | error
 ```
 
 ### Yeniden düzenleme {#refactoring}
@@ -427,6 +429,7 @@ yönlendirir:
 
 | Yöntem                       | Amaç                                                                                                        |
 |------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `verum/stdlibSource`         | Bir `core.*` modül URI'si için gömülü standart kütüphane kaynak metnini döndürür (standart kütüphanede tanıma gitme için kullanılır). |
 | `verum/validateRefinement`   | Bir imleç konumundaki iyileştirmeyi doğrular; karşı örnekler ve hızlı düzeltme düzenlemeleriyle birlikte `{ status, valid, diagnostics, performance_ms }` döndürür. |
 | `verum/promoteToChecked`     | Kanıt yorumuyla birlikte `&T` → `&checked T` yükseltmesi yapar; uygulanacak `TextEdit` listesini döndürür. |
 | `verum/inferRefinement`      | Bir sembol için kullanımlarından en dar iyileştirme türünü çıkarımlar; `{ inferred_type, confidence, usages, edits }` döndürür. |
@@ -541,7 +544,7 @@ konumu alan her giriş noktası, şu durumlarda bile çökmeden sonlanmalıdır:
   dahil olmak üzere dize ve karakter sabitlerinde.
 - Kaynak ortasında **NUL baytları**.
 
-Sunucunun UTF-8 güvenli metin ilkelleri `verum_common.text_utf8` içinde yer
+Sunucunun UTF-8 güvenli metin ilkelleri `verum_common::text_utf8` içinde yer
 alır ve LSP, REPL, tanılamalar ile bayt kodu ayrıştırıcısı (disassembler)
 arasında paylaşılır:
 

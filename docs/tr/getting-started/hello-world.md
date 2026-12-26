@@ -4,7 +4,7 @@ title: "Merhaba, Dünya"
 description: "İlk Verum programınız — klasik çıktı yazdırma, bir iyileştirme türü ve iş başında SMT."
 locale: "tr"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/tr/docs/getting-started/hello-world"
 ---
 
@@ -176,32 +176,28 @@ gerekir — derleme zamanında denetlenir.
 `src/main.vr` dosyasını güncelleyin:
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting`, bir iyileştirme yüklemiyle kısıtlanmış bir `Text` türüdür ve `name`
-girdisi `self.len() <= 50` ile sınırlandırılmıştır. Girdi parametresini
-sınırlandırmak, dönüş sözleşmesini kanıtlanabilir kılar: keyfi bir sınırız
-`Text` ile `"Hello, " + name + "!"` 100 baytı aşabilir ve hiçbir çözücü
-`Greeting` türünü kanıtlayamazdı. `name.len() <= 50` olduğunda her dönüş değeri
-8 ile 58 arasında bir uzunluğa sahip olur; dolayısıyla
-`!self.is_empty() && self.len() < 100` her zaman sağlanır.
-
-Bir iyileştirmenin çözücünün karar verilebilir parçası içinde kaldığı durumlarda
-SMT arka ucu yükümlülüğü durağan olarak yerine getirir ve **hiçbir çalışma
-zamanı denetimi üretilmez**. `application` profili altında, çözücünün durağan
-olarak gideremediği her denetim çalışma zamanı doğrulamasına düşer.
+`Port`, `self >= 1 && self <= 65535` iyileştirme yüklemiyle kısıtlanmış
+bir `Int` türüdür. `8080` ve `443` değerleri bu sınırları durağan olarak
+sağladığından, SMT arka ucu her iki çağrı yeri yükümlülüğünü de derleme
+zamanında yerine getirir (`verum verify`, `format_endpoint` işlevini
+milisaniyeler içinde kanıtlar) ve **hiçbir çalışma zamanı denetimi
+üretilmez**. `application` profili altında, çözücünün durağan olarak
+gideremediği her iyileştirme yükümlülüğü çalışma zamanı doğrulamasına
+düşer.
 
 ## Derleyicinin imkansız bir iyileştirmeyi reddetmesini görmek {#seeing-the-compiler-reject-an-impossible-refinement}
 

@@ -4,7 +4,7 @@ title: Testen
 description: "Verum-Dokumentation: Testen."
 locale: "de"
 canonicalId: "tooling/testing"
-canonicalSha256: "46e7e9e7b58de0d7"
+canonicalSha256: "52b4e628c3c691ad"
 slug: "/de/docs/tooling/testing"
 ---
 
@@ -171,7 +171,7 @@ assert_ok(result);
 assert_err(result);
 
 // Für Tests in Referenzqualität hinzugefügt
-assert_approx_eq(left, right, tolerance = 1e-9);  // Float-Vergleich
+assert_approx_eq(left, right, 1e-9);              // Float-Vergleich (positionale Toleranz)
 assert_between(value, lo, hi);                    // inklusiver Bereich
 assert_is_sorted(&list);                          // aufsteigende Reihenfolge
 assert_contains(&list, &needle);                  // Zugehörigkeit
@@ -194,7 +194,7 @@ Der Closure-Rumpf muss einen konkreten Ausdruckstyp liefern. Ein Block, der mit 
 
 ## Eigenschaftsbasiertes Testen {#property-based-testing}
 
-Property-Tests nehmen typisierte Parameter entgegen. Das Testgerüst synthetisiert Generatoren aus den Parametertypen (einschließlich **Verfeinerungstypen** — `Int{ it > 0 && it < 1024 }` wird also ohne Zusatzaufwand innerhalb der Schranken erzeugt), führt die Funktion standardmäßig 100-mal aus und shrinkt jeden Fehlschlag auf ein minimales Gegenbeispiel.
+Property-Tests nehmen typisierte Parameter entgegen. Das Testgerüst synthetisiert Generatoren aus den Parametertypen (einschließlich **Verfeinerungstypen** — `Int{ it > 0 && it < 1024 }` wird also ohne Zusatzaufwand innerhalb der Schranken erzeugt), führt die Funktion standardmäßig 256-mal aus (`[test].proptest_cases = 256`) und shrinkt jeden Fehlschlag auf ein minimales Gegenbeispiel.
 
 ```verum
 @property

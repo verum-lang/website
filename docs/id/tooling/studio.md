@@ -4,7 +4,7 @@ title: Verum Studio
 description: Ruang kerja grafis berbasis peramban untuk penyuntingan Verum lokal dan simpul jarak jauh, penelusuran kesalahan VBC interaktif, Proof Infoview, promosi CBGR, titik pemeriksaan, dan kolaborasi agen yang ditinjau.
 locale: "id"
 canonicalId: "tooling/studio"
-canonicalSha256: "349fb258db019346"
+canonicalSha256: "bf3e1868e7a14922"
 slug: "/id/docs/tooling/studio"
 ---
 
@@ -180,7 +180,8 @@ tombol bilah alat menggunakan tindakan serta pemeriksaan ketersediaan yang sama.
 | Pencarian Ruang Kerja (Workspace Search) | Command/Ctrl + Shift + F |
 | Pergi ke baris | Alt + G |
 | Pergi ke definisi | F12 |
-| Pergi ke implementasi | Alt + F12 |
+| Intip definisi | Alt + F12 |
+| Pergi ke implementasi | Alt + Shift + F12 |
 | Cari semua referensi | Shift + F12 |
 | Simbol dokumen / Simbol ruang kerja | Command/Ctrl + Shift + O / Alt + Shift + O |
 | Hierarki pemanggilan | Alt + Shift + H |
@@ -192,8 +193,8 @@ tombol bilah alat menggunakan tindakan serta pemeriksaan ketersediaan yang sama.
 | Minta pelengkapan kode (completion) | Ctrl + Space |
 | Alihkan titik henti (breakpoint) | F9 |
 | Debugger lanjutkan / lewati langkah / masuk ke langkah / keluar dari langkah / hentikan | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
-| Buka Proof Infoview | Alt + Shift + P |
-| Alihkan Peta Panas Referensi CBGR | Alt + Shift + E |
+| Buka Proof Infoview & Peta Panas CBGR | Alt + Shift + P |
+| Periksa analisis pelolosan CBGR | Alt + Shift + E |
 | Promosikan referensi CBGR yang aman (`&T` → `&checked T`) | Alt + Shift + C |
 | Kirim pesan agen, saat penyusun pesan difokuskan | Command/Ctrl + Enter |
 
@@ -637,7 +638,7 @@ yang digerakkan oleh analisis kompilator:
   mengubah buffer, sementara spanduk kejujuran memunculkan peringatan **aksioma transitif**
   atau **dependensi tak terbukti** (`admit` / `sorry` / pemanggil tak terverifikasi)
   apa pun yang memengaruhi deklarasi tersebut.
-- **Peta Panas Referensi CBGR** (**Alt + Shift + E**): Melapiskan tingkat analisis pelolosan
+- **Analisis Pelolosan & Peta Panas Referensi CBGR** (**Alt + Shift + E** untuk analisis pelolosan; **Alt + Shift + P** untuk Proof Infoview & Peta Panas CBGR): Melapiskan tingkat analisis pelolosan
   (escape analysis) langsung di editor sehingga Anda dapat membedakan referensi bawaan `&T` (Tingkat 0),
   `&checked T` yang dibuktikan kompilator (Tingkat 1), dan `&unsafe T` (Tingkat 2)
   sekilas. Untuk referensi yang terbukti aman dari pelolosan oleh kompilator, tekan

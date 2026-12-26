@@ -171,32 +171,27 @@ satisfy it — checked at compile time.
 Update `src/main.vr`:
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting` is a `Text` constrained by a refinement predicate, and `name`
-is bounded to `self.len() <= 50`. Bounding the input parameter is what
-makes the return contract provable: with an arbitrary unbounded `Text`,
-`"Hello, " + name + "!"` could exceed 100 bytes and no solver could
-prove `Greeting`. With `name.len() <= 50`, every return value has length
-between 8 and 58, so `!self.is_empty() && self.len() < 100` always
-holds.
-
-Where a refinement falls within the solver's decidable fragment, the SMT
-backend discharges the obligation statically and **no runtime check is
-emitted**. Under the `application` profile, any check the solver cannot
-discharge statically falls back to a runtime assertion.
+`Port` is an `Int` constrained by the refinement predicate
+`self >= 1 && self <= 65535`. Because `8080` and `443` satisfy the
+bounds statically, the SMT backend discharges both call-site obligations
+at compile time (`verum verify` proves `format_endpoint` in milliseconds)
+and **no runtime check is emitted**. Under the `application` profile, any
+refinement obligation the solver cannot discharge statically falls back
+to a runtime assertion.
 
 ## Seeing the compiler reject an impossible refinement
 

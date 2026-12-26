@@ -4,7 +4,7 @@ title: VS Code 拡張機能
 description: "Visual Studio Code 用 Verum 言語サポート — シンタックス、LSP、インレイヒント、デバッガー、プロファイルダッシュボード。"
 locale: "ja"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "f1e374f23bbb6881"
+canonicalSha256: "254ca5c16c4a1e46"
 slug: "/ja/docs/tooling/vscode-extension"
 ---
 
@@ -157,7 +157,7 @@ ${verum.lsp.serverPath} lsp --transport stdio
 
 文法は**文法駆動（grammar-driven）**です。[EBNF 仕様](../reference/grammar-ebnf.md)にあるすべてのキーワード、リテラル形式、属性形式に対応する TextMate パターンが用意されています。主なポイントは以下のとおりです：
 
-- **キーワード**。4 つのティアすべて — 予約語（`let` / `fn` / `is`）、主要キーワード（`type` / `where` / `using`）、制御フロー、非同期、証明 — が網羅的にマッチされます。Rust スタイルの `struct` / `enum` / `trait` / `impl` / `ref` / `move` / `drop` は Verum 構文**ではなく**、ハイライトされません。
+- **キーワード**。4 つのティアすべて — 予約語（`let` / `fn` / `is`）、主要キーワード（`type` / `where` / `using`）、制御フロー、非同期、証明、および所有権修飾子（`ref` / `move`） — が網羅的にマッチされます。Rust スタイルの `struct` / `enum` / `trait` 宣言および `!` マクロは Verum 構文**ではなく**、Verum のキーワードとしてはハイライトされません。
 - **文字列**。三重引用符 `"""..."""`（常に生文字列、常に複数行）、バイト文字列 `b"..."`、補間文字列 `f"..."` / `f"""..."""`（内部に `{expr:format}` の書式指定スコープあり）、文字リテラル `'x'`。
 - **タグ付きリテラル**。`sql#"""..."""` および約 40 種類のフォーマットタグ仲間（`json`、`json5`、`yaml`、`toml`、`xml`、`html`、`csv`、`rx`、`url`、`d`、`dur`、`ip`、`b64`、`hex`、`sh`、`css`、`lua`、`asm` など）に対して適切な箇所では言語固有の埋め込みスコープを適用し、さらに `${expr}` 補間をサポートします。
 - **篩述語**。型参照の直後にある `{ self > 0 && self <= 100 }` の形式をヒューリスティックに検出し、`meta.refinement.verum` としてスコープ付けし、`self` を言語変数としてハイライトします。

@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试套件已通过 core.base 各子模块（其中 INVENTORY.md 将 base/env 与 base/coercion 标记为 complete，核心类型标记为 partial）；原生 AOT 对等性以及剩余的 iterator/data/display 边界情况仍在各子模块中跟进。"
 locale: "zh"
 canonicalId: "stdlib/base"
-canonicalSha256: "c0d58d00374a8dab"
+canonicalSha256: "1cfb1e6e91a71860"
 slug: "/zh/docs/stdlib/base"
 ---
 
@@ -574,7 +574,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -853,7 +856,7 @@ let high = match l.iter().max_by_key(|x| *(*x)) { Maybe.Some(v) => *v, Maybe.Non
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // 大于 1000 的第一个质数
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // 对已排序列表去重并以逗号拼接
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1097,9 +1100,9 @@ let owned: &mut List<Int> = c.to_mut();   // 若处于 Borrowed 状态则克隆
 
 ### `Pin<T>` {#pin}
 
-`pin.set(value)` 要求 `T: Unpin`。它写入新值并返回旧值。调用方接管旧值的所有权，且当 `T` 为线性类型时必须消费它。调用 `pin.into_inner()` 会将内部值的所有权转移给调用方。
+`Pin<T>`（`public type affine Pin<T> is { storage: Heap<T> }`）在 `Heap<T>` 堆分配中持有其载荷，即使包装器被移动，载荷的地址也保持稳定。对于任意 `T`，通过 `get_ref()` / `as_ref()` 进行共享访问均会将载荷保持在原位。
 
-载荷内联存储在包装器中；移动包装器可能会改变载荷的地址。
+`pin.set(value)` 要求 `T: Unpin`。它写入新值并返回旧值。调用方接管旧值的所有权，且当 `T` 为线性类型时必须消费它。调用 `pin.into_inner()` 会提取载荷（同样要求 `T: Unpin`）。
 
 ### 裸指针与内存辅助函数 {#raw-pointer-and-memory-helpers}
 

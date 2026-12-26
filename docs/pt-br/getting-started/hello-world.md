@@ -4,7 +4,7 @@ title: Olá, Mundo
 description: Seu primeiro programa em Verum — o print canônico, um tipo de refinamento e SMT em ação.
 locale: "pt-br"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/pt-br/docs/getting-started/hello-world"
 ---
 
@@ -174,33 +174,27 @@ satisfazê-lo — verificado em tempo de compilação.
 Atualize `src/main.vr`:
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting` é um `Text` restringido por um predicado de refinamento, e `name`
-é limitado a `self.len() <= 50`. Limitar o parâmetro de entrada é o que torna
-o contrato de retorno provável: com um `Text` arbitrário e ilimitado,
-`"Hello, " + name + "!"` poderia exceder 100 bytes e nenhum solucionador
-conseguiria provar `Greeting`. Com `name.len() <= 50`, todo valor de retorno
-tem comprimento entre 8 e 58, de modo que `!self.is_empty() && self.len() < 100`
-sempre se sustenta.
-
-Quando um refinamento recai no fragmento decidível do solucionador, o backend
-SMT descarrega a obrigação estaticamente e **nenhuma verificação em tempo de
-execução é emitida**. Sob o perfil `application`, qualquer verificação que o
-solucionador não consiga descarregar estaticamente recorre a uma asserção em
-tempo de execução.
+`Port` é um `Int` restringido pelo predicado de refinamento
+`self >= 1 && self <= 65535`. Como `8080` e `443` satisfazem os limites
+estaticamente, o backend SMT descarrega ambas as obrigações no ponto de chamada
+em tempo de compilação (`verum verify` prova `format_endpoint` em milissegundos)
+e **nenhuma verificação em tempo de execução é emitida**. Sob o perfil
+`application`, qualquer obrigação de refinamento que o solucionador não consiga
+descarregar estaticamente recorre a uma asserção em tempo de execução.
 
 ## Vendo o compilador rejeitar um refinamento impossível {#seeing-the-compiler-reject-an-impossible-refinement}
 

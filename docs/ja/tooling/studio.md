@@ -4,7 +4,7 @@ title: Verum Studio
 description: "ローカルおよびリモートノードでの Verum 編集、インタラクティブ VBC デバッグ、Proof Infoview、CBGR 昇格、チェックポイント、およびレビュー済みエージェント協働のためのブラウザーベースのグラフィカルワークスペース。"
 locale: "ja"
 canonicalId: "tooling/studio"
-canonicalSha256: "349fb258db019346"
+canonicalSha256: "bf3e1868e7a14922"
 slug: "/ja/docs/tooling/studio"
 ---
 
@@ -153,7 +153,8 @@ Escape でパレットを閉じてフォーカスを戻します。
 | ワークスペース検索 | Command/Ctrl + Shift + F |
 | 指定行へ移動 | Alt + G |
 | 定義へ移動 | F12 |
-| 実装へ移動 | Alt + F12 |
+| 定義をピーク | Alt + F12 |
+| 実装へ移動 | Alt + Shift + F12 |
 | すべての参照を検索 | Shift + F12 |
 | ドキュメントシンボル / ワークスペースシンボル | Command/Ctrl + Shift + O / Alt + Shift + O |
 | コール階層 | Alt + Shift + H |
@@ -165,8 +166,8 @@ Escape でパレットを閉じてフォーカスを戻します。
 | 補完をリクエスト | Ctrl + Space |
 | ブレークポイントの切り替え | F9 |
 | デバッガーの続行 / ステップオーバー / ステップイン / ステップアウト / 停止 | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
-| Proof Infoview を開く | Alt + Shift + P |
-| CBGR リファレンスヒートマップの切り替え | Alt + Shift + E |
+| Proof Infoview と CBGR ヒートマップを開く | Alt + Shift + P |
+| CBGR エスケープ解析を検査 | Alt + Shift + E |
 | 安全な CBGR 参照を昇格（`&T` → `&checked T`） | Alt + Shift + C |
 | エージェントメッセージを送信（コンポーザーにフォーカス時） | Command/Ctrl + Enter |
 
@@ -540,7 +541,7 @@ Studio は通常のスタック上で有界な反復 JSON エンベロープ検�
 ソースに紐付いたリプレイと並行して、Studio はコンパイラ解析によって駆動される 2 つのライブ形式手法パネルを提供します。
 
 - **インタラクティブ Proof Infoview**（**Alt + Shift + P**）: 定理、補題、およびコントラクト付き関数の内部でカーソルに追従し、未解消の証明ゴール、仮定、およびソルバー非依存のタクティク提案を表示します。インラインの **タクティク試行 REPL** を使うと、バッファーを変更せずに現在のゴールに対して候補タクティクを試行できます。また、誠実性バナーによって、その宣言に影響する **推移的公理** や **未証明依存関係** の警告（`admit` / `sorry` / 未検証の呼び出し先）が明示されます。
-- **CBGR リファレンスヒートマップ**（**Alt + Shift + E**）: エスケープ解析のティアをエディター上に直接オーバーレイ表示し、デフォルトの `&T`（Tier 0）、コンパイラによって安全性が証明された `&checked T`（Tier 1）、および `&unsafe T`（Tier 2）の参照を一目で区別できます。コンパイラによってエスケープ安全と証明された参照については、**Alt + Shift + C** を押す（またはインラインのコードアクションを使用する）ことで、`&T` から `&checked T` へワンクリックで安全に昇格できます。
+- **CBGR エスケープ解析とリファレンスヒートマップ**（エスケープ解析は **Alt + Shift + E**、Proof Infoview と CBGR ヒートマップは **Alt + Shift + P**）: エスケープ解析のティアをエディター上に直接オーバーレイ表示し、デフォルトの `&T`（Tier 0）、コンパイラによって安全性が証明された `&checked T`（Tier 1）、および `&unsafe T`（Tier 2）の参照を一目で区別できます。コンパイラによってエスケープ安全と証明された参照については、**Alt + Shift + C** を押す（またはインラインのコードアクションを使用する）ことで、`&T` から `&checked T` へワンクリックで安全に昇格できます。
 
 ## エージェントとの協働 {#work-with-an-agent}
 

@@ -4,7 +4,7 @@ title: Fonctions
 description: "Documentation Verum : Fonctions."
 locale: "fr"
 canonicalId: "language/functions"
-canonicalSha256: "62ce9219b1b6ccb0"
+canonicalSha256: "387560e6d70810a1"
 slug: "/fr/docs/language/functions"
 ---
 
@@ -36,12 +36,17 @@ Voir [injection de contexte](./context-system.md),
 
 ## Modificateurs de fonction {#function-modifiers}
 
-L’ordre compte. La liste complète, issue de la grammaire
-(`function_modifiers` dans `verum.ebnf`) :
+La visibilité précède les modificateurs de fonction (`visibility` et
+`function_modifiers` sont des productions distinctes dans `verum.ebnf`). Les
+formes de visibilité sont `public` (ou le raccourci `pub`), `public(cog)`,
+`public(super)`, `public(in path)`, `internal` (actuellement restreint au
+module de définition), `protected` et `private` (par défaut en cas
+d’omission).
+
+L’ordre compte pour `function_modifiers` :
 
 | Modificateur | Signification | Implique |
 |--------------|---------------|----------|
-| `pub` / `internal` / `pub(super)` / `pub(in path)` | visibilité | — |
 | `pure` | demande une vérification des propriétés computationnelles inférées | aucune expansion de clause de contexte ; voir les limitations ci-dessous |
 | `meta` / `meta(N)` | exécutable à la compilation au niveau N | `pure` ; ne peut utiliser `using` qu’avec des méta-contextes |
 | `async` | s’exécute de manière gloutonne et renvoie le résultat déclaré | utilisez `spawn` pour une tâche distincte ; les futures explicites ont leur propre contrat d’attente active (polling) |

@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "α-cert / ε-cert 操作一致性的标准库载体、三值可判定性裁决以及验证级别。"
 locale: "zh"
 canonicalId: "verification/coherence"
-canonicalSha256: "57d4b9c9585abee3"
+canonicalSha256: "a308a357c9b4cc85"
 slug: "/zh/docs/verification/coherence"
 ---
 
@@ -14,7 +14,7 @@ VVA Part B 的 **VVA-6** 章节规范了一种操作一致性纪律，用于关�
 
 ## 验证阶梯上的一致性策略 {#coherent-strategies-on-the-verification-ladder}
 
-三种操作一致性策略在编译器 AST（`verum_ast::attr::VerificationMode`）与标准库（`core.verify.level.VerificationLevel`）中的定义完全一致：
+三种操作一致性策略由编译器 AST（`verum_ast::attr::VerificationMode`）与标准库（`core.verify.level.VerificationLevel`）共同提供：
 
 | 策略 | ν | 行为 |
 |---|:-:|---|
@@ -22,7 +22,7 @@ VVA Part B 的 **VVA-6** 章节规范了一种操作一致性纪律，用于关�
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + 运行时 ε-监视器。迹有界（trace-bounded）；≤ 5 min |
 | `@verify(coherent)` | ω·2+5 | α/ε 双向检查（严格）。单指数时间；≤ 30 min |
 
-两侧均公开了全部 12 个验证级别变体（`Runtime`、`Static`、`Fast`、`Formal`、`Proof`、`Thorough`、`Reliable`、`Certified`、`CoherentStatic`、`CoherentRuntime`、`Coherent`、`Synthesize`）。
+`core.verify.level.VerificationLevel` 公开了 12 个变体（`Runtime`、`Static`、`Fast`、`Formal`、`Proof`、`Thorough`、`Reliable`、`Certified`、`CoherentStatic`、`CoherentRuntime`、`Coherent`、`Synthesize`），而编译器 AST `verum_ast::attr::VerificationMode` 定义了 13 个变体（除上述 12 个外，还包含用于 `@verify(complexity_typed)` 的 `ComplexityTyped`）。
 
 谓词 `requires_coherence_checker(level)` 当且仅当 `level` 为三个 Coherent 变体之一时返回 `true`，从而使验证调度（`verum_smt::coherence`）能够将操作一致性验证义务与标准 SMT 组合调度器分开路由。
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cakupan kesesuaian interpreter dan natif meliputi intrinsik arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor, dan gpu, dengan kesenjangan AOT Tingkat-1 per submodul yang terdokumentasi serta dilacak dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "bcb83fe23f436972"
+canonicalSha256: "ecb832176be5b915"
 slug: "/id/docs/stdlib/intrinsics"
 ---
 
@@ -223,9 +223,9 @@ diimplementasikan langsung sebagai tubuh Verum murni di
 `core/intrinsics/arithmetic.vr`. Deklarasi eksplisit `mount X.{name}` mengikat
 nama intrinsik yang dipasang secara langsung tanpa bertabrakan dengan overload
 yang tidak dipasang. Fungsi bebas generik `min`, `max`, dan `clamp`
-menggunakan `minnum` dan `maxnum` floating-point dalam definisi sumbernya;
-untuk pengurutan bilangan bulat yang presisi, gunakan metode penerima
-`x.min(y)`, `x.max(y)`, dan `x.clamp(lo, hi)`.
+diturunkan melalui intrinsik perbandingan generik (`le` / `ge`) untuk
+pengurutan yang presisi di seluruh tipe bilangan bulat maupun floating-point
+(setara dengan `x.min(y)`, `x.max(y)`, dan `x.clamp(lo, hi)`).
 
 **Keterbatasan yang diketahui:**
 

@@ -4,7 +4,7 @@ title: "Привіт, світе"
 description: "Ваша перша програма на Verum — канонічний print, тип-уточнення та SMT у дії."
 locale: "uk"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/uk/docs/getting-started/hello-world"
 ---
 
@@ -176,33 +176,27 @@ Hello, Verum v1!
 Оновіть `src/main.vr`:
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting` — це `Text`, обмежений предикатом уточнення, а `name`
-обмежено умовою `self.len() <= 50`. Обмеження вхідного параметра саме
-й робить контракт повернення довідним: з довільним необмеженим `Text`
-вираз `"Hello, " + name + "!"` міг би перевищити 100 байтів, і жоден
-розв’язувач не зміг би довести `Greeting`. За умови `name.len() <= 50`
-кожне повернене значення має довжину від 8 до 58, тому
-`!self.is_empty() && self.len() < 100` виконується завжди.
-
-Там, де уточнення потрапляє у розв’язний фрагмент розв’язувача, SMT-бекенд
-знімає зобов’язання статично, і **перевірка під час виконання не
-генерується**. У профілі `application` будь-яка перевірка, яку
-розв’язувач не може довести статично, перетворюється на твердження під час
-виконання.
+`Port` — це `Int`, обмежений предикатом уточнення
+`self >= 1 && self <= 65535`. Оскільки `8080` і `443` задовольняють межі
+статично, SMT-бекенд знімає обидва зобов’язання в місцях виклику під час
+компіляції (`verum verify` доводить `format_endpoint` за мілісекунди), і
+**перевірка під час виконання не генерується**. У профілі `application`
+будь-яке зобов’язання уточнення, яке розв’язувач не може довести статично,
+переходить у твердження часу виконання.
 
 ## Як компілятор відхиляє неможливе уточнення {#seeing-the-compiler-reject-an-impossible-refinement}
 

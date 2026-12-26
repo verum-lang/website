@@ -4,7 +4,7 @@ title: Fonksiyonlar
 description: "Verum dokümantasyonu: Fonksiyonlar."
 locale: "tr"
 canonicalId: "language/functions"
-canonicalSha256: "62ce9219b1b6ccb0"
+canonicalSha256: "387560e6d70810a1"
 slug: "/tr/docs/language/functions"
 ---
 
@@ -41,12 +41,16 @@ saflığı tesis etmez. Bkz. [bağlam enjeksiyonu](./context-system.md),
 
 ## Fonksiyon Değiştiricileri {#function-modifiers}
 
-Sıra önemlidir. Dilbilgisinden tam liste (`verum.ebnf` içindeki
-`function_modifiers`):
+Görünürlük, fonksiyon değiştiricilerinden önce gelir (`visibility` ve
+`function_modifiers`, `verum.ebnf` içinde ayrı üretimlerdir). Görünürlük
+biçimleri `public` (veya kısaltması `pub`), `public(cog)`, `public(super)`,
+`public(in path)`, `internal` (şu anda tanımlayıcı modülle sınırlıdır),
+`protected` ve `private` (belirtilmediğinde varsayılan) biçimleridir.
+
+`function_modifiers` için sıra önemlidir:
 
 | Değiştirici | Anlamı | Gerektirdiği / İma Ettiği |
 |-------------|--------|---------------------------|
-| `pub` / `internal` / `pub(super)` / `pub(in path)` | görünürlük | — |
 | `pure` | çıkarılan hesaplama özelliklerinin denetlenmesini ister | bağlam tümceciği genişletmesi yoktur; aşağıdaki sınırlamalara bakın |
 | `meta` / `meta(N)` | N aşamasında derleme zamanında çalıştırılabilir | `pure`; yalnızca meta bağlamlarla `using` kullanabilir |
 | `async` | hevesli biçimde çalışır ve bildirilen sonucu döndürür | ayrı bir görev için `spawn` kullanın; açık future’ların kendi yoklama (polling) sözleşmesi vardır |

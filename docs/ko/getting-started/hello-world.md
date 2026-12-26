@@ -4,7 +4,7 @@ title: "Hello, World"
 description: "첫 번째 Verum 프로그램 — 표준 출력, 정제 타입, 그리고 실제 동작하는 SMT 검증을 살펴봅니다."
 locale: "ko"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/ko/docs/getting-started/hello-world"
 ---
 
@@ -144,23 +144,21 @@ Hello, Verum v1!
 `src/main.vr`을 다음과 같이 수정하세요.
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting`은 정제 술어로 제약된 `Text`이며, `name`은 `self.len() <= 50`으로 상한이 정해져 있습니다. 입력 매개변수에 상한을 두었기 때문에 반환 계약을 증명할 수 있습니다. 제약 없는 임의의 `Text`였다면 `"Hello, " + name + "!"`의 길이가 100바이트를 넘을 수 있어 어떤 솔버도 `Greeting`을 증명할 수 없었을 것입니다. `name.len() <= 50`이면 모든 반환값의 길이가 8에서 58 사이가 되므로 `!self.is_empty() && self.len() < 100`이 항상 성립합니다.
-
-정제 조건이 솔버의 결정 가능(decidable) 단편 안에 속하는 경우 SMT 백엔드가 의무를 정적으로 해소하며 **런타임 검사가 전혀 생성되지 않습니다**. `application` 프로파일에서는 솔버가 정적으로 해소하지 못한 모든 검사가 런타임 단언으로 폴백됩니다.
+`Port`는 정제 술어 `self >= 1 && self <= 65535`로 제약된 `Int`입니다. `8080`과 `443`은 이 경계를 정적으로 만족하므로 SMT 백엔드가 두 호출 지점의 의무를 컴파일 타임에 해소하며(`verum verify`는 `format_endpoint`를 밀리초 단위로 증명합니다) **런타임 검사가 전혀 생성되지 않습니다**. `application` 프로파일에서는 솔버가 정적으로 해소하지 못한 모든 정제 의무가 런타임 단언으로 폴백됩니다.
 
 ## 불가능한 정제에 대한 컴파일러 거부 확인하기 {#seeing-the-compiler-reject-an-impossible-refinement}
 

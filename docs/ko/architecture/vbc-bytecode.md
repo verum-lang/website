@@ -4,7 +4,7 @@ title: "VBC 바이트코드"
 description: "Verum 문서: VBC 바이트코드."
 locale: "ko"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "498264f38f3256c3"
+canonicalSha256: "3bb0d167c9a43d88"
 slug: "/ko/docs/architecture/vbc-bytecode"
 ---
 
@@ -180,8 +180,8 @@ metadata:            module-level attributes
 
 ### 아카이브 호환성 및 필드 가시성 {#archive-compatibility-and-field-visibility}
 
-현재 VBC 바이너리 모듈 포맷은 **`2.155`**(`crates/verum_vbc/src/format.rs`의
-`VERSION_MAJOR = 2`, `VERSION_MINOR = 155`)입니다. 외부 `.vbca` 아카이브
+현재 VBC 바이너리 모듈 포맷은 **`2.156`**(`crates/verum_vbc/src/format.rs`의
+`VERSION_MAJOR = 2`, `VERSION_MINOR = 156`)입니다. 외부 `.vbca` 아카이브
 컨테이너는 자체 버전인 **`1.2`**(`crates/verum_vbc/src/archive.rs`의
 `ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2`)를 가지며,
 가역 바이트 예측기 델타 런(delta run)을 사용하는 압축 공유 상수/타입

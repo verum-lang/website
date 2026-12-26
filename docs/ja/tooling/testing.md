@@ -4,7 +4,7 @@ title: テスト
 description: "Verum ドキュメント: テスト。"
 locale: "ja"
 canonicalId: "tooling/testing"
-canonicalSha256: "46e7e9e7b58de0d7"
+canonicalSha256: "52b4e628c3c691ad"
 slug: "/ja/docs/tooling/testing"
 ---
 
@@ -165,7 +165,7 @@ assert_ok(result);
 assert_err(result);
 
 // リファレンス品質テストのために追加
-assert_approx_eq(left, right, tolerance = 1e-9);  // Float 比較
+assert_approx_eq(left, right, 1e-9);              // Float 比較（位置引数による許容誤差）
 assert_between(value, lo, hi);                    // 閉区間範囲
 assert_is_sorted(&list);                          // 昇順ソート済み
 assert_contains(&list, &needle);                  // 要素の包含
@@ -188,7 +188,7 @@ assert(r.is_err());
 
 ## プロパティベーステスト {#property-based-testing}
 
-プロパティテストは型付きパラメータを取ります。ハーネスはパラメータ型からジェネレータを自動合成し（**篩型**を含みます — そのため `Int{ it > 0 && it < 1024 }` は追加記述なしで範囲内の値として生成されます）、デフォルトで関数を 100 回実行し、失敗した場合は最小の反例へとシュリンクします。
+プロパティテストは型付きパラメータを取ります。ハーネスはパラメータ型からジェネレータを自動合成し（**篩型**を含みます — そのため `Int{ it > 0 && it < 1024 }` は追加記述なしで範囲内の値として生成されます）、デフォルトで関数を 256 回実行し（`[test].proptest_cases = 256`）、失敗した場合は最小の反例へとシュリンクします。
 
 ```verum
 @property

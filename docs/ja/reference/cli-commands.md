@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "080b5ba08a1dfb50"
+canonicalSha256: "5739c502866d1d00"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -199,7 +199,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--stdin` — 標準入力からソースを読み込み、フォーマット済み出力を標準出力へ書き出します。
 - `--stdin-filename <PATH>` — `--stdin` から読み込む際の診断表示に使用するファイル名です。
 - `--threads <N>` — 複数ファイルフォーマット時のワーカースレッド数です。
-- `--on-parse-error <MODE>` — ファイルの構文解析が失敗した際の挙動（スキップまたはエラー）です。
+- `--on-parse-error <MODE>` — ファイルの構文解析が失敗した際の挙動（`fallback`、`skip`、または `error`。デフォルトは `fallback`）です。
 - `--verbose`。
 
 ### `verum lint` {#verum-lint}
@@ -278,7 +278,7 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 指定したファイル（`FILE` を省略した場合はプロジェクト全体）に対して形式検証パイプラインを実行します。**[検証 → CLI ワークフロー](/ja/docs/verification/cli-workflow)** も参照してください。
 
 **戦略**:
-- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal | fast | thorough | certified | synthesize`（エイリアス: `none → runtime`、`proof → formal`）。**デフォルトは `proof`**（= `formal`）。
+- `--mode <strategy>` / `-m <strategy>` — `runtime | proof | thorough | certified | compare | cubical | dependent`。**デフォルトは `proof`** です。（`runtime` は実行時チェックのみを実行、`thorough` はループ不変条件と停止性測度を強制、`certified` は SMT 前に証明カーネル構成を再チェック、`compare` は実行時コストと証明コストを比較、`cubical` および `dependent` は専用のタクティクパイプラインを有効にします。）
 - `--solver <auto|portfolio|capability>` — デフォルト `auto`。検証ディスパッチモード（`auto`、並列 `portfolio`、または `capability` ルーティング）を選択します。未知の値を指定すると、受け入れ可能な値一覧を添えてエラーになります。
 - `--timeout <SECONDS>` — 基本ソルバータイムアウト（デフォルト `120`）。戦略ごとの倍率が適用されます: `fast 0.3×`、`thorough 2×`、`certified 3×`、`synthesize 5×`。
 - `--smt-proof-preference <FORMAT>` — `Certified` 戦略で証明トレースをエクスポートする際の優先証明証明書形式（`verum-native | canonical | alethe`）。デフォルトは `verum-native` です。証明書のエクスポートのみに影響し、どの内部エンジンが検証義務を解消するかは変更しません。

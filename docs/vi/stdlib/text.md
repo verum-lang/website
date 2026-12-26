@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` là mô-đun yếu nhất trong cây mã nguồn — phép phủ định dấu trên một receiver kiểu số nguyên không điều phối (dispatch) được, và các lỗi phía sau đều bắt nguồn từ đó. `bigint` đã hoàn chỉnh."
 locale: "vi"
 canonicalId: "stdlib/text"
-canonicalSha256: "4bb4f28371832dd5"
+canonicalSha256: "347ef8cbc138554b"
 slug: "/vi/docs/stdlib/text"
 ---
 
@@ -49,7 +49,7 @@ fn main() {
     let greeting = b.into_text();
 
     let re = Regex.new("v[a-z]+").unwrap();
-    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+    assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
 
@@ -207,36 +207,15 @@ s.substring(start_char, end_char) -> Text      // dải ký tự
 s.split_at(mid: Int) -> (Text, Text)           // tách theo byte
 ```
 
-:::warning
-
-**Hạn chế đã biết:** `slice` không thực thi hợp đồng biên của chính nó
-khi chạy qua trình thông dịch. Phần thân đã khai báo có câu lệnh xác nhận —
-`assert(end >= start && end <= len, "slice end out of bounds")` — nhưng
-trình thông dịch lại tự động kẹp giá trị một cách âm thầm:
+`slice(start_byte, end_byte)` kiểm tra tính hợp lệ của cả dải byte (`0 <= start <= end <= s.len()`) lẫn ranh giới ký tự UTF-8 ở cả hai đầu mút, gây panic nếu một trong hai chỉ số nằm ngoài biên hoặc rơi vào giữa một điểm mã đa byte:
 
 ```verum
 fn main() {
     let s: Text = "hello";
-    print(f"1..3  -> {s.slice(1, 3)}");
-    print(f"1..99 -> {s.slice(1, 99)}");
-    print(f"9..99 -> {s.slice(9, 99)}");
-    print(f"3..1  -> {s.slice(3, 1)}");
+    assert_eq(s.slice(1, 3), "el");
+    assert_eq(s.slice(0, s.len()), "hello");
 }
 ```
-
-```text
-1..3  -> el
-1..99 -> ello
-9..99 ->
-3..1  ->
-```
-
-Ba lời gọi cuối đều nằm ngoài biên nhưng không có lời gọi nào báo lỗi. Hãy tự kiểm tra
-các chỉ số với `s.len()` thay vì dựa vào `assert` để
-bắt nhầm lẫn — một lát cắt âm thầm trả về ít hơn những gì bạn yêu cầu
-chính là chế độ lỗi cần lường trước, chứ không phải một cú panic.
-
-:::
 
 ### Vị từ (Predicates) {#predicates}
 

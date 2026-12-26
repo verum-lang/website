@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk paketleri List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList ve ByteTrie yapılarını kapsar; BTree, TtlCache ve AliasSampler regression-only durumundadır ve Reservoir/Toposort/UnionFind INVENTORY.md içinde unverified olarak kalmaktadır."
 locale: "tr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "1793794d4e95f820"
+canonicalSha256: "9ec975cd8064a444"
 slug: "/tr/docs/stdlib/collections"
 ---
 
@@ -1116,9 +1116,9 @@ assert_eq(heap.pop().unwrap(), 5);
 
 ```verum
 let mut h: BinaryHeap<Reverse<(Int, Text)>> = BinaryHeap.new();
-h.push(Reverse((3, "three".to_string())));
-h.push(Reverse((1, "one".to_string())));
-let Reverse((k, v)) = h.pop().unwrap();  // (1, "one")
+h.push(Reverse.new((3, "three".to_string())));
+h.push(Reverse.new((1, "one".to_string())));
+let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 ```
 
 ### Protokol gerçeklemeleri {#protocol-implementations-2}

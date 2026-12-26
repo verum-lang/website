@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 및 네이티브 적합성 커버리지는 arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor 및 gpu 인트린직에 걸쳐 있으며, 문서화된 하위 모듈별 Tier-1 AOT 공백은 INVENTORY.md에서 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "bcb83fe23f436972"
+canonicalSha256: "ecb832176be5b915"
 slug: "/ko/docs/stdlib/intrinsics"
 ---
 
@@ -152,7 +152,7 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 
 스위트: `core-tests/intrinsics/arithmetic/`.
 
-**`--interp`에서 지원되는 범위:** `add`, `sub`, `mul`, `div`, `rem`, `neg`, `abs`, `abs_signed`, `signum`; `checked_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`(및 `_u64`); `add_overflow`, `sub_overflow`, `mul_overflow`, `overflowing_add`/`sub`/`mul`/`neg`/`shl`/`shr`; `wrapping_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`(`Int`) 및 폭 지정 `wrapping_*_u8`/`_i8`/`_u32`; `saturating_add`/`sub`/`mul`/`div`/`neg`/`abs` 및 `saturating_*_u8`/`_i8`/`_u16`/`_i16`/`_u32`/`_i32`/`_i64`; `widening_mul`, `widening_mul_signed`, `carrying_add`, `borrowing_sub`; 비교 래퍼(`eq`/`ne`/`lt`/`le`/`gt`/`ge`); 정수 유틸리티(`leading_sign_bits`, `ilog2`, `ilog10`, `is_power_of_two`, `checked_next_power_of_two`, `wrapping_next_power_of_two`). 전용 VBC opcode가 없는 연산(`checked_rem`, `checked_shl`/`shr`, `overflowing_neg`/`shl`/`shr`, `saturating_div`, `widening_mul[_signed]`, `carrying_add`, `borrowing_sub`, `leading_sign_bits`, `ilog10`, `is_power_of_two`, `checked_next_power_of_two`, `wrapping_next_power_of_two`)은 `core/intrinsics/arithmetic.vr`에 순수 Verum 본문으로 직접 구현되어 있습니다. 명시적 `mount X.{name}` 선언은 마운트되지 않은 오버로드와 충돌하지 않고 마운트된 내장 함수 이름을 직접 바인딩합니다. 제네릭 자유 함수 `min`, `max`, `clamp`는 소스 정의에서 부동 소수점 `minnum`과 `maxnum`을 사용하므로, 정확한 정수 순서 비교에는 수신자 메서드 `x.min(y)`, `x.max(y)`, `x.clamp(lo, hi)`를 사용하십시오.
+**`--interp`에서 지원되는 범위:** `add`, `sub`, `mul`, `div`, `rem`, `neg`, `abs`, `abs_signed`, `signum`; `checked_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`(및 `_u64`); `add_overflow`, `sub_overflow`, `mul_overflow`, `overflowing_add`/`sub`/`mul`/`neg`/`shl`/`shr`; `wrapping_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`(`Int`) 및 폭 지정 `wrapping_*_u8`/`_i8`/`_u32`; `saturating_add`/`sub`/`mul`/`div`/`neg`/`abs` 및 `saturating_*_u8`/`_i8`/`_u16`/`_i16`/`_u32`/`_i32`/`_i64`; `widening_mul`, `widening_mul_signed`, `carrying_add`, `borrowing_sub`; 비교 래퍼(`eq`/`ne`/`lt`/`le`/`gt`/`ge`); 정수 유틸리티(`leading_sign_bits`, `ilog2`, `ilog10`, `is_power_of_two`, `checked_next_power_of_two`, `wrapping_next_power_of_two`). 전용 VBC opcode가 없는 연산(`checked_rem`, `checked_shl`/`shr`, `overflowing_neg`/`shl`/`shr`, `saturating_div`, `widening_mul[_signed]`, `carrying_add`, `borrowing_sub`, `leading_sign_bits`, `ilog10`, `is_power_of_two`, `checked_next_power_of_two`, `wrapping_next_power_of_two`)은 `core/intrinsics/arithmetic.vr`에 순수 Verum 본문으로 직접 구현되어 있습니다. 명시적 `mount X.{name}` 선언은 마운트되지 않은 오버로드와 충돌하지 않고 마운트된 내장 함수 이름을 직접 바인딩합니다. 제네릭 자유 함수 `min`, `max`, `clamp`는 정수 및 부동 소수점 타입 전반에 걸친 정확한 순서 비교를 위해 제네릭 비교 내장 함수(`le` / `ge`)를 통해 로어링됩니다(`x.min(y)`, `x.max(y)`, `x.clamp(lo, hi)`와 일치).
 
 **알려진 제한 사항:**
 

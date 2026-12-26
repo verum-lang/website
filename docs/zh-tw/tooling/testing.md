@@ -4,7 +4,7 @@ title: 測試
 description: "Verum 文件：測試。"
 locale: "zh-tw"
 canonicalId: "tooling/testing"
-canonicalSha256: "46e7e9e7b58de0d7"
+canonicalSha256: "52b4e628c3c691ad"
 slug: "/zh-tw/docs/tooling/testing"
 ---
 
@@ -166,7 +166,7 @@ assert_ok(result);
 assert_err(result);
 
 // 為參考品質測試所新增的斷言
-assert_approx_eq(left, right, tolerance = 1e-9);  // Float 比較
+assert_approx_eq(left, right, 1e-9);              // Float 比較（位置參數容許誤差）
 assert_between(value, lo, hi);                    // 含端點區間
 assert_is_sorted(&list);                          // 遞增順序
 assert_contains(&list, &needle);                  // 成員包含
@@ -189,7 +189,7 @@ assert(r.is_err());
 
 ## 屬性測試 {#property-based-testing}
 
-屬性測試接受具型別參數。測試架構會依據參數型別（包含**精化型別** —— 因此 `Int{ it > 0 && it < 1024 }` 會自動在範圍內產生測資）合成產生器（generator），預設執行該函式 100 次，並將任何失敗縮減至最小的反例。
+屬性測試接受具型別參數。測試架構會依據參數型別（包含**精化型別** —— 因此 `Int{ it > 0 && it < 1024 }` 會自動在範圍內產生測資）合成產生器（generator），預設執行該函式 256 次（`[test].proptest_cases = 256`），並將任何失敗縮減至最小的反例。
 
 ```verum
 @property

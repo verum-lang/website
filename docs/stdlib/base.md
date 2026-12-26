@@ -638,7 +638,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -947,7 +950,7 @@ The cursor returned by `intersperse(separator)` clones its stored separator once
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // first prime > 1000
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // dedupe a sorted list and join with commas
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1234,9 +1237,9 @@ let owned: &mut List<Int> = c.to_mut();   // clones if Borrowed
 
 ### `Pin<T>`
 
-`pin.set(value)` requires `T: Unpin`. It stores the replacement and returns the previous value. The caller takes ownership of that value and must consume it when `T` is linear. Calling `pin.into_inner()` transfers the replacement to the caller.
+`Pin<T>` (`public type affine Pin<T> is { storage: Heap<T> }`) owns its payload in a `Heap<T>` allocation at a stable address across moves of the wrapper. Shared access via `get_ref()` / `as_ref()` keeps the payload in place for any `T`.
 
-The payload lives inline in the wrapper. Moving the wrapper can change the payload's address.
+`pin.set(value)` requires `T: Unpin`. It stores the replacement and returns the previous value. The caller takes ownership of that value and must consume it when `T` is linear. Calling `pin.into_inner()` extracts the payload (also requiring `T: Unpin`).
 
 ### Raw pointer and memory helpers
 

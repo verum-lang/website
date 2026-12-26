@@ -239,7 +239,7 @@ Flags:
 - `--stdin` — read source from standard input and write formatted output to stdout.
 - `--stdin-filename <PATH>` — filename used for diagnostics when reading from `--stdin`.
 - `--threads <N>` — worker thread count for multi-file formatting.
-- `--on-parse-error <MODE>` — behavior when a file fails to parse (skip or error).
+- `--on-parse-error <MODE>` — behavior when a file fails to parse (`fallback`, `skip`, or `error`; default `fallback`).
 - `--verbose`.
 
 ### `verum lint`
@@ -368,9 +368,12 @@ project, when `FILE` is omitted). See also
 **[Verification → CLI workflow](/docs/verification/cli-workflow)**.
 
 **Strategy**:
-- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal |
-  fast | thorough | certified | synthesize` (aliases: `none → runtime`,
-  `proof → formal`). **Default `proof`** (= `formal`).
+- `--mode <strategy>` / `-m <strategy>` — `runtime | proof | thorough |
+  certified | compare | cubical | dependent`. **Default `proof`**.
+  (`runtime` runs runtime checks only; `thorough` enforces loop invariants and
+  termination measures; `certified` re-checks proof-kernel formation before SMT;
+  `compare` contrasts runtime vs proof cost; `cubical` and `dependent` enable
+  dedicated tactic pipelines.)
 - `--solver <auto|portfolio|capability>` — default `auto`.
   Selects the verification dispatch mode (`auto`, parallel `portfolio`, or
   `capability` routing). Unknown values error with the accepted-values list.

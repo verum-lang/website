@@ -13,7 +13,7 @@ status_defects:
     summary: "原生編譯可能會拒絕透過泛型初始化函式的呼叫。轉送已儲存記錄參考的包裝器，在呼叫端讀取欄位時可能會失敗。"
 locale: "zh-tw"
 canonicalId: "stdlib/sync"
-canonicalSha256: "565690a8eed93ea3"
+canonicalSha256: "4e8b5f4548baff25"
 slug: "/zh-tw/docs/stdlib/sync"
 ---
 
@@ -43,6 +43,20 @@ slug: "/zh-tw/docs/stdlib/sync"
 | `mod.vr` | Ring 2 | 頂層重新匯出 + `Send`/`Sync` 標記協定實作 + `prelude` |
 
 本模組中的所有鎖皆由 **futex 支援**：發生競爭時會暫停（park）執行緒（或在非同步執行階段上暫停任務），而非忙碌自旋（busy-spinning）。
+
+### 選擇同步原語 {#choosing-a-primitive}
+
+| 需求 | 原語 | 備註 |
+|---|---|---|
+| 單一無鎖計數器、旗標或指標 | `AtomicInt` / `AtomicU*` / `AtomicBool` / `AtomicPtr<T>` | 負擔最低；請選擇明確的 `MemoryOrdering`。 |
+| 對共享可變狀態進行互斥存取 | `Mutex<T>` | 獨占存取；建議性質毒化（`mutex.poison()`）。 |
+| 以讀取為主、偶爾寫入的共享狀態 | `RwLock<T>` | 並行讀取者、寫入者優先的獨占寫入。 |
+| 單次延遲初始化 | `Once` / `OnceLock<T>` | 僅執行一次初始化函式；`OnceLock<T>` 會儲存結果。 |
+| 有界並行許可證 | `Semaphore` / `SemaphoreGuard` | 計數許可證；`Semaphore.binary()` 等同於 `new(1)`。 |
+| 等待直到述詞變為真 | `Condvar` + `Mutex<T>` | 透過 `wait_while` 在迴圈中重新檢查述詞。 |
+| 固定數量 N 個執行緒的會合點／階段 | `Barrier` / `Phaser` / `CountDownLatch` | 每個 `Barrier` 世代恰有一個 `is_leader()`。 |
+| 等待動態數量的任務完成 | `WaitGroup` | 啟動前呼叫 `add(n)`，每個工作者呼叫 `done()`，並以 `wait()` 匯合。 |
+| 在執行器上的非阻塞非同步任務 | [`core.async`](/zh-tw/docs/stdlib/async) | 請優先使用非同步通道、`AsyncSemaphore` 與 `Nursery`，而非阻塞 OS 執行緒。 |
 
 ## 模組狀態 {#module-status}
 
@@ -161,7 +175,10 @@ m.into_inner() -> LockResult<T>          // 消耗所有權
 
 ```verum
 {
-    let mut g = config.lock().unwrap_or_else(|p| p.into_inner());
+    let mut g = match config.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     g.apply(update);
 }   // 預期的釋放點；請參閱上方的生命週期限制
 ```
@@ -268,7 +285,7 @@ cv.waiter_count() -> Int
 
 `wait_timeout` 會回傳 `LockResult<(MutexGuard<T>, Bool)>`：重新取得的守衛直接與布林逾時旗標配對（逾時為 `true`，收到通知或虛假喚醒為 `false`）。非正數的持續時間會請求立即重新取得。已毒化的互斥鎖會回傳同時攜帶守衛與逾時旗標的 `PoisonError<(MutexGuard<T>, Bool)>`。
 
-直譯器會在單一佇列鎖下比較序號並註冊等待者。喚醒空位址會回傳零。廣播僅會觸及註冊在該位址上的執行緒。呼叫 `Mutex.lock` 或 `Condvar.notify_one` 的 `ThreadBuilder.spawn` 回呼可能會遭到拒絕，因為編譯器缺乏該匯入方法的同步屬性證據。原生阻塞亦取決於守衛清理與目標平台的 futex 實作。原生 futex 發射器會產生 Darwin 操作而不依目標作業系統進行選擇。[直譯器暫停實作](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [原生 futex 實作](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
+直譯器會在單一佇列鎖下比較序號並註冊等待者。喚醒空位址會回傳零。廣播僅會觸及註冊在該位址上的執行緒。呼叫 `Mutex.lock` 或 `Condvar.notify_one` 的 `ThreadBuilder.spawn` 回呼可能會遭到拒絕，因為編譯器缺乏該匯入方法的同步屬性證據。原生阻塞亦取決於守衛清理與目標平台的 futex 實作（透過目標三元組檢查在 macOS 上選擇 Darwin `__ulock_wait`/`__ulock_wake`，在 Linux 上則使用直接 `SYS_futex`）。[直譯器暫停實作](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [原生 futex 實作](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
 ```verum
 // `producer_consumer_pair<T>(initial: T) -> (Mutex<T>, Condvar)` 接受
@@ -277,13 +294,19 @@ cv.waiter_count() -> Int
 let (mu, cv) = producer_consumer_pair(Deque.new());
 // 生產者
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q.push_back(msg);
     cv.notify_one();
 }
 // 消費者
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q = cv.wait_while(q, |q| q.is_empty()).unwrap();
     let msg = q.pop_front().unwrap();          // FIFO：從前端取出，而非後端
 }

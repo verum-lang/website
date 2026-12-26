@@ -13,7 +13,7 @@ status_defects:
     summary: "Die native Kompilierung kann Aufrufe über einen generischen Initialisierer ablehnen. Ein Wrapper, der eine Referenz auf einen gespeicherten Record weiterleitet, kann fehlschlagen, wenn der Aufrufer ein Feld liest."
 locale: "de"
 canonicalId: "stdlib/sync"
-canonicalSha256: "565690a8eed93ea3"
+canonicalSha256: "4e8b5f4548baff25"
 slug: "/de/docs/stdlib/sync"
 ---
 
@@ -46,6 +46,20 @@ die Marker-Protokolle `Send`/`Sync`.
 Alle Sperren in diesem Modul sind **futex-basiert**: Bei Konkurrenz wird
 der Thread (oder Task auf asynchronen Laufzeiten) geparkt, anstatt aktives
 Warten (Busy-Spinning) zu betreiben.
+
+### Synchronisationsprimitiv auswählen {#choosing-a-primitive}
+
+| Bedarf | Primitiv | Hinweise |
+|---|---|---|
+| Einzelner lock-freier Zähler, Flag oder Zeiger | `AtomicInt` / `AtomicU*` / `AtomicBool` / `AtomicPtr<T>` | Geringster Overhead; explizite `MemoryOrdering` wählen. |
+| Wechselseitiger Ausschluss für gemeinsamen veränderlichen Zustand | `Mutex<T>` | Exklusiver Zugriff; hinweisendes Poisoning (`mutex.poison()`). |
+| Leseintensiver gemeinsamer Zustand mit gelegentlichen Schreibern | `RwLock<T>` | Nebenläufige Leser, exklusive schreiberbevorzugte Schreibzugriffe. |
+| Einmalige verzögerte Initialisierung | `Once` / `OnceLock<T>` | Führt einen Initialisierer einmal aus; `OnceLock<T>` speichert das Ergebnis. |
+| Begrenzte Nebenläufigkeits-Berechtigungen | `Semaphore` / `SemaphoreGuard` | Zählende Berechtigungen; `Semaphore.binary()` entspricht `new(1)`. |
+| Warten, bis ein Prädikat wahr wird | `Condvar` + `Mutex<T>` | Prädikat in einer Schleife über `wait_while` erneut prüfen. |
+| N-Thread-Rendezvous fester Größe / Phasen | `Barrier` / `Phaser` / `CountDownLatch` | Ein `is_leader()` pro `Barrier`-Generation. |
+| Warten auf den Abschluss einer dynamischen Task-Gruppe | `WaitGroup` | `add(n)` vor dem Start, `done()` pro Worker, `wait()` zum Zusammenführen. |
+| Nicht-blockierende asynchrone Tasks auf einem Executor | [`core.async`](/de/docs/stdlib/async) | Bevorzugen Sie asynchrone Kanäle, `AsyncSemaphore` und `Nursery` statt blockierender OS-Threads. |
 
 ## Modulstatus {#module-status}
 
@@ -204,7 +218,10 @@ Synchronisationsgarantie.
 
 ```verum
 {
-    let mut g = config.lock().unwrap_or_else(|p| p.into_inner());
+    let mut g = match config.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     g.apply(update);
 }   // beabsichtigter Freigabepunkt; siehe Lebensdauer-Einschränkung oben
 ```
@@ -366,8 +383,9 @@ sind. Ein `ThreadBuilder.spawn`-Callback, der `Mutex.lock` oder
 `Condvar.notify_one` aufruft, kann abgelehnt werden, weil dem Compiler der
 Nachweis synchroner Eigenschaften für die importierte Methode fehlt.
 Natives Blockieren hängt außerdem von der Guard-Bereinigung und der
-Futex-Implementierung des Ziels ab. Der native Futex-Emitter erzeugt
-Darwin-Operationen, ohne das Zielbetriebssystem auszuwählen.
+Futex-Implementierung des Ziels ab (wobei über Target-Triple-Prüfungen unter
+macOS Darwin-`__ulock_wait`/`__ulock_wake` und unter Linux direktes
+`SYS_futex` ausgewählt wird).
 [Interpreter-Parking-Implementierung](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Native Futex-Implementierung](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
 ```verum
@@ -377,13 +395,19 @@ Darwin-Operationen, ohne das Zielbetriebssystem auszuwählen.
 let (mu, cv) = producer_consumer_pair(Deque.new());
 // Erzeuger
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q.push_back(msg);
     cv.notify_one();
 }
 // Verbraucher
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q = cv.wait_while(q, |q| q.is_empty()).unwrap();
     let msg = q.pop_front().unwrap();          // FIFO: vorne, nicht hinten
 }

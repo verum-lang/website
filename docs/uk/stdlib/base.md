@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набори тестів відповідності в інтерпретаторі проходять для підмодулів core.base (при цьому base/env та base/coercion позначені як complete, а базові типи як partial в INVENTORY.md); паритет із нативним AOT та залишкові крайові випадки ітераторів/даних/відображення відстежуються окремо за підмодулями."
 locale: "uk"
 canonicalId: "stdlib/base"
-canonicalSha256: "c0d58d00374a8dab"
+canonicalSha256: "1cfb1e6e91a71860"
 slug: "/uk/docs/stdlib/base"
 ---
 
@@ -649,7 +649,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -959,7 +962,7 @@ let high = match l.iter().max_by_key(|x| *(*x)) { Maybe.Some(v) => *v, Maybe.Non
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // перше просте число > 1000
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // видалити послідовні дублікати у відсортованому списку та об'єднати комами
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1246,9 +1249,9 @@ let owned: &mut List<Int> = c.to_mut();   // клонує, якщо Borrowed
 
 ### `Pin<T>` {#pin}
 
-`pin.set(value)` вимагає `T: Unpin`. Він зберігає заміну та повертає попереднє значення. Викликач бере на себе володіння цим значенням і повинен спожити його, коли `T` є лінійним. Виклик `pin.into_inner()` передає заміну викликачеві.
+`Pin<T>` (`public type affine Pin<T> is { storage: Heap<T> }`) володіє своїм корисним навантаженням в алокації `Heap<T>` за стабільною адресою при переміщеннях обгортки. Спільний доступ через `get_ref()` / `as_ref()` зберігає корисне навантаження на місці для будь-якого `T`.
 
-Корисне навантаження міститься безпосередньо в обгортці. Переміщення обгортки може змінити адресу корисного навантаження.
+`pin.set(value)` вимагає `T: Unpin`. Він зберігає заміну та повертає попереднє значення. Викликач бере на себе володіння цим значенням і повинен спожити його, коли `T` є лінійним. Виклик `pin.into_inner()` видобуває корисне навантаження (також вимагає `T: Unpin`).
 
 ### Допоміжні функції для сирих вказівників і пам’яті {#raw-pointer-and-memory-helpers}
 

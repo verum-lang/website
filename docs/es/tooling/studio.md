@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Un espacio de trabajo gráfico basado en navegador para edición local y en nodo remoto de Verum, depuración interactiva de VBC, Proof Infoview, promoción CBGR, puntos de control y colaboración revisada con agentes."
 locale: "es"
 canonicalId: "tooling/studio"
-canonicalSha256: "349fb258db019346"
+canonicalSha256: "bf3e1868e7a14922"
 slug: "/es/docs/tooling/studio"
 ---
 
@@ -182,7 +182,8 @@ botones de la barra de herramientas usan las mismas acciones y comprobaciones de
 | Búsqueda en el espacio de trabajo | Command/Ctrl + Shift + F |
 | Ir a la línea | Alt + G |
 | Ir a la definición | F12 |
-| Ir a la implementación | Alt + F12 |
+| Inspeccionar definición | Alt + F12 |
+| Ir a la implementación | Alt + Shift + F12 |
 | Buscar todas las referencias | Shift + F12 |
 | Símbolos del documento / Símbolos del espacio de trabajo | Command/Ctrl + Shift + O / Alt + Shift + O |
 | Jerarquía de llamadas | Alt + Shift + H |
@@ -194,8 +195,8 @@ botones de la barra de herramientas usan las mismas acciones y comprobaciones de
 | Solicitar autocompletado | Ctrl + Space |
 | Alternar punto de interrupción | F9 |
 | Depurador: continuar / paso sobre / entrar en / salir de / detener | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
-| Abrir Proof Infoview | Alt + Shift + P |
-| Alternar mapa de calor de referencias CBGR | Alt + Shift + E |
+| Abrir Proof Infoview y mapa de calor CBGR | Alt + Shift + P |
+| Inspeccionar análisis de escape de CBGR | Alt + Shift + E |
 | Promover referencia CBGR segura (`&T` → `&checked T`) | Alt + Shift + C |
 | Enviar mensaje al agente, con el compositor enfocado | Command/Ctrl + Enter |
 
@@ -641,7 +642,7 @@ métodos formales impulsados por el análisis del compilador:
   búfer, mientras los avisos de honestidad destacan cualquier advertencia de **axioma
   transitivo** o **dependencia no demostrada** (`admit` / `sorry` / funciones llamadas no
   verificadas) que afecte a la declaración.
-- **Mapa de calor de referencias CBGR** (**Alt + Shift + E**): superpone los niveles del
+- **Análisis de escape y mapa de calor de referencias CBGR** (**Alt + Shift + E** para el análisis de escape; **Alt + Shift + P** para Proof Infoview y el mapa de calor CBGR): superpone los niveles del
   análisis de escape directamente en el editor para distinguir de un vistazo las referencias
   predeterminadas `&T` (Nivel 0), `&checked T` demostradas por el compilador (Nivel 1) y
   `&unsafe T` (Nivel 2). Para referencias demostradas seguras frente a escape por el

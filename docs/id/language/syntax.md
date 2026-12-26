@@ -4,7 +4,7 @@ title: Sintaks
 description: Permukaan leksikal dan sintaksis lengkap dari Verum.
 locale: "id"
 canonicalId: "language/syntax"
-canonicalSha256: "622f1f6496bd26cb"
+canonicalSha256: "df27f9ddb35f0ae8"
 slug: "/id/docs/language/syntax"
 ---
 
@@ -298,17 +298,19 @@ true   false
 
 ### Literal adaptif-konteks {#context-adaptive-literals}
 
-Sejumlah kecil literal non-string memiliki sintaks khusus:
+Literal warna heksadesimal memiliki sintaks literal mandiri khusus:
 
 ```verum
 #FF0000             // warna heksadesimal (RGB — 6 digit heksadesimal)
 #FF0000FF           // warna heksadesimal (RGBA — 8 digit heksadesimal)
-@tag                // at-literal (nilai tag)
-$identifier         // literal dolar (variabel shell/makro)
 ```
 
 Literal warna heksadesimal menerima 6 (RGB) atau 8 (RGBA) digit heksadesimal
-tanpa akhiran tipe.
+tanpa akhiran tipe. Bentuk sigil lainnya termasuk dalam konteks sintaksis
+tertentu alih-alih sebagai literal mandiri: `@name(...)` memanggil meta-fungsi
+waktu kompilasi (nama yang tidak dikenal memunculkan `E0410`), dan `$ident` /
+`${expr}` adalah penyambungan penahapan (*staging splices*) yang hanya valid
+di dalam badan `quote { ... }` / `meta` (`M401` di luarnya).
 
 ### Komentar {#comments}
 

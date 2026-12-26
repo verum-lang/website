@@ -4,7 +4,7 @@ title: Tests par propriétés
 description: "Documentation Verum : Tests par propriétés."
 locale: "fr"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "4bb7b53e7bc312b2"
+canonicalSha256: "dadb2f7a1d011432"
 slug: "/fr/docs/tooling/property-testing"
 ---
 
@@ -12,7 +12,7 @@ slug: "/fr/docs/tooling/property-testing"
 
 Verum intègre nativement les tests fondés sur les propriétés (*property-based testing*).
 Marquez une fonction avec `@property`, donnez-lui des paramètres typés, et le
-harnais lui fournit des entrées aléatoires — 100 par défaut — tout en effectuant
+harnais lui fournit des entrées aléatoires — 256 par défaut (`[test].proptest_cases = 256`) — tout en effectuant
 une réduction (*shrinking*) intégrée en cas d’échec. Aucune dépendance externe.
 Aucun code passe-partout `Arbitrary`. Les types de raffinement servent directement
 de spécifications de générateurs : `Int{ it > 0 && it <= 100 }` est produit dans
@@ -81,7 +81,7 @@ même processus :
 ```
 @property détecté      →   lecture des types de paramètres depuis l’AST
                        →   sélection d’un Generator par paramètre
-                       →   boucle N fois (100 par défaut) :
+                       →   boucle N fois (256 par défaut) :
                              ├─  nouvelle graine SplitMix64 à chaque itération
                              ├─  échantillonnage indépendant de chaque paramètre
                              ├─  encodage → VBC Value, appel de la fonction
@@ -250,7 +250,7 @@ fn thorough(x: Int) { ... }
 
 | Clé | Type | Défaut | Signification |
 |-----|------|--------|---------------|
-| `runs` | `Int` | `100` | Nombre positif d’itérations. Surcharge par propriété appliquée uniquement à celle-ci. |
+| `runs` | `Int` | `256` | Nombre positif d’itérations. Surcharge par propriété appliquée uniquement à celle-ci (par défaut `[test].proptest_cases`). |
 | `seed` | `Int` | aléatoire | Fige l’exécution sur une unique graine. Lorsqu’il est défini, le harnais effectue exactement une itération, transformant de fait la propriété en un `@test` avec une entrée codée en dur. Utilisé pour verrouiller les régressions en CI. |
 
 Placez `@ignore` sur une propriété pour l’ignorer exactement comme un `@test`

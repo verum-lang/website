@@ -13,7 +13,7 @@ status_defects:
     summary: "La compilation native peut rejeter les appels passant par un initialiseur générique. Un wrapper qui transmet une référence vers un enregistrement stocké peut échouer lorsque son appelant lit un champ."
 locale: "fr"
 canonicalId: "stdlib/sync"
-canonicalSha256: "565690a8eed93ea3"
+canonicalSha256: "4e8b5f4548baff25"
 slug: "/fr/docs/stdlib/sync"
 ---
 
@@ -45,6 +45,20 @@ et protocoles marqueurs `Send`/`Sync`.
 
 Tous les verrous de ce module sont **adossés à futex** : la contention met le thread en attente
 (ou la tâche sur les moteurs d'exécution asynchrones) plutôt que d'effectuer une attente active.
+
+### Choisir une primitive de synchronisation {#choosing-a-primitive}
+
+| Besoin | Primitive | Notes |
+|---|---|---|
+| Compteur, drapeau ou pointeur unique sans verrou | `AtomicInt` / `AtomicU*` / `AtomicBool` / `AtomicPtr<T>` | Surcoût minimal ; choisissez explicitement `MemoryOrdering`. |
+| Exclusion mutuelle sur un état mutable partagé | `Mutex<T>` | Accès exclusif ; empoisonnement consultatif (`mutex.poison()`). |
+| État partagé à lectures fréquentes et écritures occasionnelles | `RwLock<T>` | Lecteurs concurrents, écritures exclusives avec priorité aux rédacteurs. |
+| Initialisation paresseuse unique | `Once` / `OnceLock<T>` | Exécute un initialiseur une seule fois ; `OnceLock<T>` stocke le résultat. |
+| Permis de concurrence bornée | `Semaphore` / `SemaphoreGuard` | Comptage de permis ; `Semaphore.binary()` équivaut à `new(1)`. |
+| Attendre qu'un prédicat devienne vrai | `Condvar` + `Mutex<T>` | Revérifiez le prédicat en boucle via `wait_while`. |
+| Rendez-vous à N threads / phases à taille fixe | `Barrier` / `Phaser` / `CountDownLatch` | Un seul `is_leader()` par génération de `Barrier`. |
+| Attendre la fin d'un groupe dynamique de tâches | `WaitGroup` | `add(n)` avant le lancement, `done()` par travailleur, `wait()` pour joindre. |
+| Tâches asynchrones non bloquantes sur un exécuteur | [`core.async`](/fr/docs/stdlib/async) | Préférez les canaux asynchrones, `AsyncSemaphore` et `Nursery` plutôt que de bloquer des threads OS. |
 
 ## État des modules {#module-status}
 
@@ -196,7 +210,10 @@ prévu comme à une garantie de synchronisation vérifiée.
 
 ```verum
 {
-    let mut g = config.lock().unwrap_or_else(|p| p.into_inner());
+    let mut g = match config.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     g.apply(update);
 }   // point de libération prévu ; voir la limitation de durée de vie ci-dessus
 ```
@@ -311,7 +328,7 @@ Un thread en attente capture un instantané d'une séquence sur 32 bits tout en 
 
 `wait_timeout` renvoie `LockResult<(MutexGuard<T>, Bool)>` : le garde réacquis apparié directement à un indicateur booléen d’expiration (`true` en cas d’expiration, `false` lors d’une notification ou d’un réveil intempestif). Une durée non positive demande une réacquisition immédiate. Un mutex empoisonné renvoie une `PoisonError<(MutexGuard<T>, Bool)>` contenant à la fois le garde et l’indicateur d’expiration.
 
-L'interpréteur compare la séquence et enregistre le thread en attente sous un seul verrou de file d'attente. Réveiller une adresse vide renvoie zéro. Une diffusion n'atteint que les threads enregistrés à cette adresse. Un rappel `ThreadBuilder.spawn` qui appelle `Mutex.lock` ou `Condvar.notify_one` peut être rejeté parce que le compilateur manque de preuve de propriété synchrone pour la méthode importée. Le blocage natif dépend également du nettoyage du garde et de l'implémentation futex de la cible. L'émetteur futex natif génère des opérations Darwin sans sélectionner le système d'exploitation cible. [Implémentation du parcage dans l'interpréteur](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Implémentation futex native](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
+L'interpréteur compare la séquence et enregistre le thread en attente sous un seul verrou de file d'attente. Réveiller une adresse vide renvoie zéro. Une diffusion n'atteint que les threads enregistrés à cette adresse. Un rappel `ThreadBuilder.spawn` qui appelle `Mutex.lock` ou `Condvar.notify_one` peut être rejeté parce que le compilateur manque de preuve de propriété synchrone pour la méthode importée. Le blocage natif dépend également du nettoyage du garde et de l'implémentation futex de la cible (sélectionnant `__ulock_wait`/`__ulock_wake` de Darwin sous macOS et `SYS_futex` direct sous Linux via des vérifications de triplet cible). [Implémentation du parcage dans l'interpréteur](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Implémentation futex native](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
 ```verum
 // `producer_consumer_pair<T>(initial: T) -> (Mutex<T>, Condvar)` prend
@@ -320,13 +337,19 @@ L'interpréteur compare la séquence et enregistre le thread en attente sous un 
 let (mu, cv) = producer_consumer_pair(Deque.new());
 // Producteur
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q.push_back(msg);
     cv.notify_one();
 }
 // Consommateur
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q = cv.wait_while(q, |q| q.is_empty()).unwrap();
     let msg = q.pop_front().unwrap();          // FIFO : en tête, pas en queue
 }

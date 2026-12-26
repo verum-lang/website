@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch bao phủ List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList và ByteTrie; BTree, TtlCache và AliasSampler ở mức regression-only, còn Reservoir/Toposort/UnionFind vẫn ở trạng thái unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/collections"
-canonicalSha256: "1793794d4e95f820"
+canonicalSha256: "9ec975cd8064a444"
 slug: "/vi/docs/stdlib/collections"
 ---
 
@@ -1068,9 +1068,9 @@ Cho nhu cầu "min theo khóa tùy chỉnh", hãy bọc giá trị trong `Revers
 
 ```verum
 let mut h: BinaryHeap<Reverse<(Int, Text)>> = BinaryHeap.new();
-h.push(Reverse((3, "three".to_string())));
-h.push(Reverse((1, "one".to_string())));
-let Reverse((k, v)) = h.pop().unwrap();  // (1, "one")
+h.push(Reverse.new((3, "three".to_string())));
+h.push(Reverse.new((1, "one".to_string())));
+let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 ```
 
 ### Cài đặt giao thức {#protocol-implementations-2}

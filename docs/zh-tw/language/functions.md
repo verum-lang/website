@@ -4,7 +4,7 @@ title: 函式
 description: "Verum 文件：函式。"
 locale: "zh-tw"
 canonicalId: "language/functions"
-canonicalSha256: "62ce9219b1b6ccb0"
+canonicalSha256: "387560e6d70810a1"
 slug: "/zh-tw/docs/language/functions"
 ---
 
@@ -33,11 +33,12 @@ public async fn invoke(callback: async fn(&mut Int) -> Int,
 
 ## 函式修飾符 {#function-modifiers}
 
-順序至關重要。完整清單來自文法規格（`verum.ebnf` 中的 `function_modifiers`）：
+可見性置於函式修飾符之前（在 `verum.ebnf` 中，`visibility` 與 `function_modifiers` 為分開的產生式）。可見性形式包含 `public`（或簡寫 `pub`）、`public(cog)`、`public(super)`、`public(in path)`、`internal`（目前僅限於定義該項目的模組）、`protected`，以及 `private`（省略時為預設值）。
+
+`function_modifiers` 的順序至關重要：
 
 | 修飾符 | 意義 | 隱含效果 |
 |--------|------|----------|
-| `pub` / `internal` / `pub(super)` / `pub(in path)` | 可見性 | — |
 | `pure` | 要求檢查推論出的計算屬性 | 不做上下文子句展開；請見下方限制 |
 | `meta` / `meta(N)` | 可於第 N 階段（stage N）編譯時期執行 | `pure`；僅能 `using` meta 上下文 |
 | `async` | 即時執行並回傳宣告的結果 | 需另建任務時請用 `spawn`；明確的 future 擁有自身的輪詢合約 |

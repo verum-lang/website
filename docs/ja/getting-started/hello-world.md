@@ -4,7 +4,7 @@ title: Hello, World
 description: 初めての Verum プログラム — 基本的な print、篩型、そして SMT の動作を体験します。
 locale: "ja"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/ja/docs/getting-started/hello-world"
 ---
 
@@ -142,23 +142,21 @@ Hello, Verum v1!
 `src/main.vr` を更新します。
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting` は篩述語によって制約された `Text` であり、`name` は `self.len() <= 50` に制限されています。入力パラメータを制限しているからこそ、戻り値の契約を証明可能にできます。任意の無制限な `Text` では `"Hello, " + name + "!"` が 100 バイトを超える可能性があり、どのソルバも `Greeting` を証明できません。`name.len() <= 50` であれば、すべての戻り値の長さは 8 以上 58 以下となるため、`!self.is_empty() && self.len() < 100` が常に成り立ちます。
-
-篩がソルバの決定可能フラグメント内に収まる場合、SMT バックエンドは検証義務を静的に解消し、**実行時チェックは生成されません**。`application` プロファイルでは、ソルバが静的に解消できないチェックは実行時アサーションにフォールバックします。
+`Port` は篩述語 `self >= 1 && self <= 65535` によって制約された `Int` です。`8080` と `443` は静的に境界を満たすため、SMT バックエンドは両方の呼び出し箇所の検証義務をコンパイル時に解消し（`verum verify` は `format_endpoint` を数ミリ秒で証明します）、**実行時チェックは生成されません**。`application` プロファイルでは、ソルバが静的に解消できない篩の検証義務は実行時アサーションにフォールバックします。
 
 ## コンパイラが充足不可能な篩を拒否する様子を見る {#seeing-the-compiler-reject-an-impossible-refinement}
 

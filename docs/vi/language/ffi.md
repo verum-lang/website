@@ -4,7 +4,7 @@ title: "FFI"
 description: "Tài liệu Verum: FFI."
 locale: "vi"
 canonicalId: "language/ffi"
-canonicalSha256: "054986943d1a2907"
+canonicalSha256: "9ed28380ae66931b"
 slug: "/vi/docs/language/ffi"
 ---
 
@@ -120,7 +120,7 @@ Các thành phần của khế ước:
 - **`requires`** — tiền điều kiện mà bên gọi phải đảm bảo.
 - **`ensures`** — hậu điều kiện mà thư viện cam kết.
 - **`memory_effects`** — những gì lời gọi đọc, ghi, cấp phát, giải phóng. Các tùy chọn:
-  - `Pure` — không có tác động bộ nhớ.
+  - `Pure` — không có tác dụng phụ bộ nhớ (không đọc, ghi, cấp phát hoặc giải phóng).
   - `Reads(path)` — đọc từ vùng nhớ đã cho.
   - `Writes(path)` — ghi vào vùng nhớ đã cho.
   - `Allocates` — cấp phát bộ nhớ heap mới (bên gọi nhận quyền sở hữu).

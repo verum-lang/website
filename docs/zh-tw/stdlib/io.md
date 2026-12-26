@@ -6,11 +6,9 @@ status: partial
 status_detail: "直譯器一致性測試涵蓋各 I/O 子模組中僅涉及資料與建構的路徑。Reader、Writer、Cursor 與 File 的 read/write/seek 仍受限於需考量掛載作用域的方法分派機制。即時 I/O 與程序執行則需額外的測試治具涵蓋。"
 status_defects:
   - area: "io.protocols（I/O 協定）"
-    summary: "在裸名稱遮蔽（bare-name shadowing）的情況下，Sink.write / EmptyReader.read / Cursor.read 可能會錯誤分派至 sys_read/sys_write"
-  - area: "io.protocols（I/O 協定）"
-    summary: "對 IoResult<T> 使用 `?` 運算子時，透過 Err 傳播會遺失 StreamError.kind"
+    summary: "預設 Read/Write 配接器分派與 Cursor 別名回歸測試已於直譯器下通過；原生 Tier-1 對等性仍待完整驗證"
   - area: "io.file（檔案）"
-    summary: "Windows 的 File.open/read/write 包裝函式尚未提供（core.io.fs 則有提供 Windows 目錄、中繼資料與 ReadDir 包裝函式）"
+    summary: "Windows 的 File 系統呼叫已在原始碼層級繫結 kernel32/common 包裝函式；Windows 執行器上的原生執行期執行仍未驗證"
   - area: "io.fs（檔案系統）"
     summary: "FileType 僅公開 4 個變體（File、Dir、Symlink、Unknown），而非所有 POSIX 特殊檔案型別"
   - area: "io.process（程序）"
@@ -19,7 +17,7 @@ status_defects:
     summary: "透過 IoEngine.poll 進行的非同步 I/O 輪詢在各平台上仍屬部分支援"
 locale: "zh-tw"
 canonicalId: "stdlib/io"
-canonicalSha256: "7ff2d966db50edfa"
+canonicalSha256: "8c3869ed27070bf7"
 slug: "/zh-tw/docs/stdlib/io"
 ---
 
@@ -77,7 +75,7 @@ fn main() {
 | `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — 緩衝區容量常數（`DEFAULT_BUF_CAPACITY=8192`、`MIN_BUF_CAPACITY=64`）與 `FdReader`、`BufferCursor`（`Cursor<T>`）、`BufReader`、`BufWriter` 的建構。 |
 | `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — `Path` 不可變介面（`parent`、`file_name`、`file_stem`、`extension`、`starts_with`、`ends_with`、`strip_prefix`）、`Component` 變體，以及 `PathBuf` 建構與 `push` 可變操作。 |
 | `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — 工廠函式（`stdin`/`stdout`/`stderr`）、鎖定包裝器與 `print`/`println`/`eprint`/`eprintln`；鎖定包裝器目前僅作為標記控制代碼，不提供互斥鎖定。 |
-| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` 常數、`OpenOptions` 流暢建構器（fluent builder）與 `File.options` 工廠；Windows 檔案開啟、讀取與寫入包裝函式尚未提供。 |
+| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` 常數、`OpenOptions` 流暢建構器（fluent builder）、`File.options` 工廠，以及跨平台 Linux／macOS／Windows 系統呼叫繫結（執行期測試目前於 POSIX 主機執行）。 |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType`（4 個變體）、`Permissions` 權限模式往返轉換，以及 POSIX 與 Windows 的目錄／中繼資料／`ReadDir` 操作。 |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio`（3 個變體）、基於 POSIX `waitpid` 編碼的 `ExitStatus`，以及 `Command` 流暢建構器。 |
 | `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — 讀取、寫入與排清（flush）Future 的建構，以及擁有的 `WriteFuture<W>.await` 在等待中（pending）、部分進度、空緩衝區、`WriteZero` 與 I/O 錯誤下的輪詢。 |
@@ -617,8 +615,8 @@ type FileType is
 type Permissions is { mode: Int };
 
 Permissions.from_mode(mode: Int) -> Permissions
-p.mode() -> Int                          // 經 PERM_MASK 位元遮罩處理
-p.readonly() -> Bool                     // 未設定任何寫入位元
+p.mode() -> Int                          // 經 PERM_MASK (0o7777) 位元遮罩處理
+p.readonly() -> Bool                     // 未設定擁有者寫入位元 (S_IWUSR)
 p.set_readonly(readonly: Bool)
 ```
 
@@ -807,11 +805,9 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 | `ExitStatus`（Windows） | 直接儲存原始的 Windows 程序結束碼（`is_exited()` 永遠為 `true`；`is_signaled()` 永遠為 `false`，`signal()` 為 `0`）。 |
 | `IoEngine` | 跨平台非同步 I/O 多工處理（`io_uring` / `kqueue` / IOCP）仍屬部分支援。 |
 
-:::danger{title="Windows 的 `File` I/O 尚未提供"}
+:::caution{title="Windows 的 `File` I/O 執行期涵蓋範圍"}
 
-雖然 `Path` / `PathBuf` 剖析可在所有平台上運作，且 `core/io/fs.vr` 已透過 `core.sys.windows.kernel32` 繫結了 Windows 的目錄、中繼資料、刪除、重新命名、硬連結、正規化、目前目錄以及 `ReadDir` 操作，**但 `core/io/file.vr` 尚未提供 Windows 的 `File.open`、`read`、`write`、`seek` 或 `sync` 包裝函式**。在 Windows 上，`core/io/file.vr` 僅繫結了 `safe_close`、`Stat` 與 seek 原點常數。
-
-因此，檔案控制代碼操作（`File.open`、`File.create`、`OpenOptions.open`、`read_to_string`、`write`）目前僅支援 **Linux 與 macOS**。
+`core/io/file.vr` 已透過 `core.sys.windows.kernel32` 與 `core.sys.common` 繫結了 Windows 檔案操作（`windows_open_file`、`windows_close_file`、`read_descriptor`、`write_descriptor`、`windows_seek_file`、`windows_duplicate_file`、`file_size`、`full_fsync` 與 `truncate`），而 `core/io/fs.vr` 亦已繫結 Windows 的目錄、中繼資料、刪除、重新命名、硬連結、正規化、目前目錄以及 `ReadDir` 操作。然而，`File` 與 `fs` 的即時端對端執行期一致性測試目前僅於 **Linux 與 macOS** 上執行；Windows 執行期執行在 CI 執行器上仍屬未驗證狀態。
 
 :::
 

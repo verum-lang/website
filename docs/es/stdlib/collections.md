@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las suites de conformidad del intérprete cubren List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList y ByteTrie; BTree, TtlCache y AliasSampler son regression-only, y Reservoir/Toposort/UnionFind permanecen unverified en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/collections"
-canonicalSha256: "1793794d4e95f820"
+canonicalSha256: "9ec975cd8064a444"
 slug: "/es/docs/stdlib/collections"
 ---
 
@@ -1063,9 +1063,9 @@ Para «mínimo por clave personalizada», envuelva los valores en `Reverse<T>`:
 
 ```verum
 let mut h: BinaryHeap<Reverse<(Int, Text)>> = BinaryHeap.new();
-h.push(Reverse((3, "three".to_string())));
-h.push(Reverse((1, "one".to_string())));
-let Reverse((k, v)) = h.pop().unwrap();  // (1, "one")
+h.push(Reverse.new((3, "three".to_string())));
+h.push(Reverse.new((1, "one".to_string())));
+let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 ```
 
 ### Implementaciones de protocolos {#protocol-implementations-2}

@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — diagnósticos, autocompletar, hover, contraexemplos de refinamento, dicas de CBGR.
 locale: "pt-br"
 canonicalId: "tooling/lsp"
-canonicalSha256: "cd6d86c966da07cc"
+canonicalSha256: "82eb777b12ff0591"
 slug: "/pt-br/docs/tooling/lsp"
 ---
 
@@ -208,17 +208,19 @@ emitido no span exato do token ofensor.
 - **Formatação de arquivo inteiro, de intervalo e ao digitar** (acionada em
   `}`, `;`, `\n` e `>` para pipelines `|>`) via `verum fmt` (com fallback
   interno no LSP quando `fmt.enabled` for `false`).
-- Configurável via `.verumfmt.toml`:
+- Configurável via `[fmt]` (ou `[format]`) em `verum.toml` ou `.verum.toml`:
 
 ```toml
-# .verumfmt.toml
-[formatter]
-indent            = 4                # 2 | 4 | "tab"
-max_line_length   = 100
-trailing_comma    = "always"         # never | smart | always
-align_refinements = true             # alinha predicados { self... }
-align_where       = true
-space_around_arrow = true
+# verum.toml
+[fmt]
+max_width      = 100
+indent_size    = 4
+use_spaces     = true
+trailing_comma = true
+sort_imports   = true
+
+[fmt.policy]
+on_parse_error = "fallback"  # fallback | skip | error
 ```
 
 ### Refatoração {#refactoring}
@@ -427,6 +429,7 @@ Além do LSP 3.17 padrão, o servidor Verum roteia estes métodos JSON-RPC:
 
 | Método | Finalidade |
 |---|---|
+| `verum/stdlibSource` | Retorna o código-fonte embutido da biblioteca padrão para uma URI de módulo `core.*` (usado para ir para definição na stdlib). |
 | `verum/validateRefinement` | Valida o refinamento em uma posição do cursor; retorna `{ status, valid, diagnostics, performance_ms }` com contraexemplos e edições de correção rápida. |
 | `verum/promoteToChecked` | Promove `&T` → `&checked T` com comentário de prova; retorna os `TextEdit`s a aplicar. |
 | `verum/inferRefinement` | Infere o tipo de refinamento mais restrito para um símbolo a partir de seus usos; retorna `{ inferred_type, confidence, usages, edits }`. |
@@ -548,7 +551,7 @@ deve terminar sem falhar, mesmo diante de:
 - **Bytes NUL** no meio do código-fonte.
 
 As primitivas de texto seguras para UTF-8 do servidor residem em
-`verum_common.text_utf8` e são compartilhadas entre LSP, REPL, diagnósticos e
+`verum_common::text_utf8` e são compartilhadas entre LSP, REPL, diagnósticos e
 o desmontador de bytecode:
 
 - `clamp_to_char_boundary(text, byte_offset)` — arredonda um deslocamento em

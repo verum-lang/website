@@ -4,7 +4,7 @@ title: Sistema de build
 description: "Documentação do Verum: Sistema de build."
 locale: "pt-br"
 canonicalId: "tooling/build-system"
-canonicalSha256: "7ad4569d9e75f585"
+canonicalSha256: "fe8f6b13aefdc589"
 slug: "/pt-br/docs/tooling/build-system"
 ---
 
@@ -18,21 +18,20 @@ incremental e paralela.
 
 Três perfis integrados:
 
-- **`dev`** (padrão) — compilação rápida, informações de depuração, CBGR ativo, `@verify(static)`.
-- **`release`** — LLVM -O3, LTO, símbolos removidos, promoção agressiva de CBGR.
-- **`bench`** — release + dicas guiadas por perfil, símbolos de depuração mantidos.
+- **`dev`** (padrão) — compilação rápida, informações de depuração, CBGR ativo, `@verify(runtime)`.
+- **`release`** — LLVM `-O3`, LTO, promoção agressiva de CBGR (`cbgr_checks = "optimized"`).
+- **`bench`** — otimizações de release com símbolos de depuração mantidos para profiling.
 
-Personalize em `verum.toml`:
+Personalize em `verum.toml` (campos de `[profile.<name>]` de `Profile`):
 
 ```toml
 [profile.release]
-optimize = "aggressive"        # none | balanced | aggressive
-lto      = "thin"              # off | thin | full
-codegen-units = 1              # menos = melhor otimização, compilação mais lenta
-strip    = true
-panic    = "abort"             # abort | unwind
-debug    = false
-incremental = false            # força build limpo a cada alteração
+opt_level     = 3              # 0 | 1 | 2 | 3
+lto           = true           # true | false
+codegen_units = 1              # menos = melhor otimização, compilação mais lenta
+debug         = false
+incremental   = false          # força build limpo a cada alteração
+cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
 
 [verify]
 default_strategy  = "formal"

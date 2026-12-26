@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器与原生一致性覆盖范围涵盖 arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor 与 gpu 内建函数，各子模块已记录的 Tier-1 AOT 差距在 INVENTORY.md 中跟进。"
 locale: "zh"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "bcb83fe23f436972"
+canonicalSha256: "ecb832176be5b915"
 slug: "/zh/docs/stdlib/intrinsics"
 ---
 
@@ -159,7 +159,7 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 `wrapping_*_u8`/`_i8`/`_u32`；`saturating_add`/`sub`/`mul`/`div`/`neg`/`abs` 及
 `saturating_*_u8`/`_i8`/`_u16`/`_i16`/`_u32`/`_i32`/`_i64`；
 `widening_mul`、`widening_mul_signed`、`carrying_add`、`borrowing_sub`；
-比较包装器（`eq`/`ne`/`lt`/`le`/`gt`/`ge`）；以及整数工具函数（`leading_sign_bits`、`ilog2`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）。没有专用 VBC 操作码的运算（`checked_rem`、`checked_shl`/`shr`、`overflowing_neg`/`shl`/`shr`、`saturating_div`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`leading_sign_bits`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）在 `core/intrinsics/arithmetic.vr` 中直接以纯 Verum 函数体实现。显式 `mount X.{name}` 声明会直接绑定所挂载的内建名称，不会与未挂载的重载发生冲突。泛型自由函数 `min`、`max` 和 `clamp` 在源码定义中使用了浮点的 `minnum` 和 `maxnum`；若需精确的整数序比较，请使用接收者方法 `x.min(y)`、`x.max(y)` 和 `x.clamp(lo, hi)`。
+比较包装器（`eq`/`ne`/`lt`/`le`/`gt`/`ge`）；以及整数工具函数（`leading_sign_bits`、`ilog2`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）。没有专用 VBC 操作码的运算（`checked_rem`、`checked_shl`/`shr`、`overflowing_neg`/`shl`/`shr`、`saturating_div`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`leading_sign_bits`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）在 `core/intrinsics/arithmetic.vr` 中直接以纯 Verum 函数体实现。显式 `mount X.{name}` 声明会直接绑定所挂载的内建名称，不会与未挂载的重载发生冲突。泛型自由函数 `min`、`max` 和 `clamp` 通过泛型比较内建函数（`le` / `ge`）降级实现，从而在整数与浮点类型上均保持精确有序性（与 `x.min(y)`、`x.max(y)` 和 `x.clamp(lo, hi)` 一致）。
 
 **已知限制：**
 

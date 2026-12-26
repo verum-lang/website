@@ -13,7 +13,7 @@ status_defects:
     summary: "Yerel derleme, genel bir başlatıcı üzerinden yapılan çağrıları reddedebilir. Saklanan bir kayda referans ileten bir sarmalayıcı, çağrıcı bir alanı okuduğunda başarısız olabilir."
 locale: "tr"
 canonicalId: "stdlib/sync"
-canonicalSha256: "565690a8eed93ea3"
+canonicalSha256: "4e8b5f4548baff25"
 slug: "/tr/docs/stdlib/sync"
 ---
 
@@ -46,6 +46,20 @@ Atomik işlemler, kilitleme türleri, koşul değişkenleri, bariyerler ve
 Bu modüldeki tüm kilitler **futex desteklidir**: çekişme durumunda iş
 parçacığı (veya asenkron çalışma zamanlarında görev) meşgul-döngüye
 girmek yerine park edilir.
+
+### Bir eşzamanlama ilkelinin seçilmesi {#choosing-a-primitive}
+
+| Gereksinim | İlkel | Notlar |
+|---|---|---|
+| Tek kilitsiz sayaç, bayrak veya işaretçi | `AtomicInt` / `AtomicU*` / `AtomicBool` / `AtomicPtr<T>` | En düşük ek yük; açık `MemoryOrdering` seçin. |
+| Paylaşılan değiştirilebilir durum üzerinde karşılıklı dışlama | `Mutex<T>` | Özel erişim; tavsiye niteliğinde zehirlenme (`mutex.poison()`). |
+| Seyrek yazıcılarla okuma ağırlıklı paylaşılan durum | `RwLock<T>` | Eşzamanlı okuyucular, özel yazıcı öncelikli yazmalar. |
+| Tek seferlik tembel başlatma | `Once` / `OnceLock<T>` | Bir başlatıcıyı bir kez çalıştırır; `OnceLock<T>` sonucu depolar. |
+| Sınırlı eşzamanlılık izinleri | `Semaphore` / `SemaphoreGuard` | Sayma izinleri; `Semaphore.binary()`, `new(1)` ile eşdeğerdir. |
+| Bir yüklem doğru olana dek bekleme | `Condvar` + `Mutex<T>` | `wait_while` aracılığıyla bir döngüde yüklemi yeniden denetleyin. |
+| Sabit boyutlu N iş parçacıklı buluşma / aşamalar | `Barrier` / `Phaser` / `CountDownLatch` | `Barrier` nesli başına bir `is_leader()`. |
+| Dinamik bir görev grubunun bitmesini bekleme | `WaitGroup` | Başlatmadan önce `add(n)`, çalışan başına `done()`, katılmak için `wait()`. |
+| Bir yürütücü üzerinde engellemeyen asenkron görevler | [`core.async`](/tr/docs/stdlib/async) | İşletim sistemi iş parçacıklarını engellemek yerine asenkron kanalları, `AsyncSemaphore` ve `Nursery` yapılarını tercih edin. |
 
 ## Modül durumu {#module-status}
 
@@ -204,7 +218,10 @@ güvenmeyin.
 
 ```verum
 {
-    let mut g = config.lock().unwrap_or_else(|p| p.into_inner());
+    let mut g = match config.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     g.apply(update);
 }   // amaçlanan serbest bırakma noktası; yukarıdaki yaşam süresi sınırlamasına bakın
 ```
@@ -364,9 +381,9 @@ bekleyeni kaydeder. Boş bir adresi uyandırmak sıfır döndürür. Bir yayın
 `Mutex.lock` veya `Condvar.notify_one` çağıran bir `ThreadBuilder.spawn`
 geri çağrısı, derleyici içe aktarılan yöntem için eşzamanlı özellik
 kanıtından yoksun olduğundan reddedilebilir. Yerel engelleme ayrıca
-koruyucu temizliğine ve hedefin futex uygulamasına bağlıdır. Yerel futex
-yayıcısı (emitter) hedef işletim sistemini seçmeden Darwin işlemlerini
-üretir. [Yorumlayıcı park etme uygulaması](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Yerel futex uygulaması](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
+koruyucu temizliğine ve hedefin futex uygulamasına bağlıdır (hedef-üçlüsü
+denetimleri aracılığıyla macOS'ta Darwin `__ulock_wait`/`__ulock_wake` ve
+Linux'ta doğrudan `SYS_futex` seçilir). [Yorumlayıcı park etme uygulaması](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Yerel futex uygulaması](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
 ```verum
 // `producer_consumer_pair<T>(initial: T) -> (Mutex<T>, Condvar)` korunmasını
@@ -375,13 +392,19 @@ yayıcısı (emitter) hedef işletim sistemini seçmeden Darwin işlemlerini
 let (mu, cv) = producer_consumer_pair(Deque.new());
 // Üretici
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q.push_back(msg);
     cv.notify_one();
 }
 // Tüketici
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q = cv.wait_while(q, |q| q.is_empty()).unwrap();
     let msg = q.pop_front().unwrap();          // FIFO: arka değil, ön
 }

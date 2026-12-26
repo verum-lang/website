@@ -4,7 +4,7 @@ title: VS Code 확장
 description: "Verum for VS Code — 구문 강조, LSP, 인레이 힌트, 디버거, 프로파일 대시보드."
 locale: "ko"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "f1e374f23bbb6881"
+canonicalSha256: "254ca5c16c4a1e46"
 slug: "/ko/docs/tooling/vscode-extension"
 ---
 
@@ -197,9 +197,9 @@ SMT 계층은 전용 `verum-smt-worker` OS 스레드 뒤에 격리되어 핸들�
 어트리뷰트 형태가 대응하는 TextMate 패턴을 가집니다. 핵심 사항은 다음과 같습니다:
 
 - **키워드**. 예약어(`let` / `fn` / `is`), 기본 키워드(`type` / `where` / `using`),
-  제어 흐름, 비동기, 증명 등 네 개 티어 전체를 빠짐없이 매칭합니다. Rust 스타일의
-  `struct` / `enum` / `trait` / `impl` / `ref` / `move` / `drop`은 Verum 구문이
-  **아니며** 강조되지 않습니다.
+  제어 흐름, 비동기, 증명 및 소유권 수식어(`ref` / `move`) 등 네 개 티어 전체를
+  빠짐없이 매칭합니다. Rust 스타일의 `struct` / `enum` / `trait` 선언과
+  `!` 매크로는 Verum 구문이 **아니며** Verum 키워드로 강조되지 않습니다.
 - **문자열**. 삼중 따옴표 `"""..."""`(항상 원시(raw)이며 항상 여러 줄), 바이트
   문자열 `b"..."`, 보간 문자열 `f"..."` / `f"""..."""`(내부에 `{expr:format}`
   형식 지정자 스코프 포함), 문자 리터럴 `'x'`.

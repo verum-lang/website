@@ -4,7 +4,7 @@ title: "Kod bajtowy VBC"
 description: "Dokumentacja Verum: Kod bajtowy VBC."
 locale: "pl"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "498264f38f3256c3"
+canonicalSha256: "3bb0d167c9a43d88"
 slug: "/pl/docs/architecture/vbc-bytecode"
 ---
 
@@ -188,8 +188,8 @@ typu zero-copy.
 
 ### Zgodność archiwów i widoczność pól {#archive-compatibility-and-field-visibility}
 
-Bieżący format binarny modułu VBC to **`2.155`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 155` w `crates/verum_vbc/src/format.rs`). Zewnętrzny
+Bieżący format binarny modułu VBC to **`2.156`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 156` w `crates/verum_vbc/src/format.rs`). Zewnętrzny
 kontener archiwum `.vbca` ma własną wersję **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` w
 `crates/verum_vbc/src/archive.rs`), która dodaje skompresowane strony

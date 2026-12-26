@@ -6,11 +6,9 @@ status: partial
 status_detail: "La conformidad del intérprete cubre las rutas de solo datos y construcción en todos los submódulos de E/S. La lectura, escritura y búsqueda en Reader, Writer, Cursor y File siguen limitadas por el despacho de métodos sensible al ámbito de mount. La E/S en vivo y la ejecución de procesos requieren cobertura de pruebas con fixtures independientes."
 status_defects:
   - area: "E/S: protocolos"
-    summary: "Sink.write / EmptyReader.read / Cursor.read pueden despacharse erróneamente a sys_read/sys_write por sombreado de nombre simple"
-  - area: "E/S: protocolos"
-    summary: 'El operador `?` sobre IoResult<T> pierde StreamError.kind al propagar Err'
+    summary: "El despacho por defecto de adaptadores Read/Write y las regresiones de alias de Cursor pasan bajo el intérprete; la paridad nativa de Nivel 1 sigue pendiente de verificación completa"
   - area: "E/S: archivos"
-    summary: "Los envoltorios File.open/read/write para Windows no están disponibles (core.io.fs proporciona envoltorios de directorios, metadatos y ReadDir para Windows)"
+    summary: "Las llamadas al sistema File de Windows enlazan envoltorios de kernel32/common a nivel de código fuente; la ejecución nativa en tiempo de ejecución en ejecutores de Windows sigue sin verificarse"
   - area: "E/S: sistema de archivos"
     summary: "FileType expone 4 variantes (File, Dir, Symlink, Unknown) en lugar de todos los tipos de archivo especiales de POSIX"
   - area: "E/S: procesos"
@@ -19,7 +17,7 @@ status_defects:
     summary: "El sondeo de E/S asíncrona mediante IoEngine.poll sigue siendo parcial entre plataformas"
 locale: "es"
 canonicalId: "stdlib/io"
-canonicalSha256: "7ff2d966db50edfa"
+canonicalSha256: "8c3869ed27070bf7"
 slug: "/es/docs/stdlib/io"
 ---
 
@@ -83,7 +81,7 @@ fn main() {
 | `buffer.vr` | **parcial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — constantes de capacidad de búfer (`DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64`) y construcción de `FdReader`, `BufferCursor` (`Cursor<T>`), `BufReader`, `BufWriter`. |
 | `path.vr` | **parcial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — superficie inmutable de `Path` (`parent`, `file_name`, `file_stem`, `extension`, `starts_with`, `ends_with`, `strip_prefix`), variantes de `Component`, y construcción y mutación `push` de `PathBuf`. |
 | `stdio.vr` | **parcial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — funciones de fábrica (`stdin`/`stdout`/`stderr`), envoltorios de bloqueo y `print`/`println`/`eprint`/`eprintln`; los envoltorios de bloqueo actúan como manejadores marcadores sin exclusión mutua. |
-| `file.vr` | **parcial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — constantes `O_*`, constructor fluido `OpenOptions` y fábrica `File.options`; los envoltorios de apertura, lectura y escritura de archivos para Windows no están disponibles. |
+| `file.vr` | **parcial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — constantes `O_*`, constructor fluido `OpenOptions`, fábrica `File.options` y enlaces de llamadas al sistema multiplataforma para Linux/macOS/Windows (las pruebas en tiempo de ejecución se ejecutan actualmente en anfitriones POSIX). |
 | `fs.vr` | **parcial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 variantes), conversión de ida y vuelta de modo `Permissions`, y operaciones de directorios, metadatos y `ReadDir` en POSIX y Windows. |
 | `process.vr` | **parcial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 variantes), `ExitStatus` sobre la codificación `waitpid` de POSIX y constructor fluido `Command`. |
 | `core.async.io_protocols` | **parcial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — construcción de futuros de lectura, escritura y vaciado, junto con el sondeo de `WriteFuture<W>.await` propio sobre estado pendiente, progreso parcial, búferes vacíos, `WriteZero` y errores de E/S. |
@@ -691,8 +689,8 @@ type FileType is
 type Permissions is { mode: Int };
 
 Permissions.from_mode(mode: Int) -> Permissions
-p.mode() -> Int                          // enmascarado bit a bit con PERM_MASK
-p.readonly() -> Bool                     // sin bits de escritura activos
+p.mode() -> Int                          // enmascarado bit a bit con PERM_MASK (0o7777)
+p.readonly() -> Bool                     // bit de escritura del propietario (S_IWUSR) desactivado
 p.set_readonly(readonly: Bool)
 ```
 
@@ -888,19 +886,18 @@ Se aplican las siguientes limitaciones en `core.io`:
 | `ExitStatus` (Windows) | Almacena directamente el código de salida sin procesar del proceso de Windows (`is_exited()` es siempre `true`; `is_signaled()` es siempre `false`, `signal()` es `0`). |
 | `IoEngine` | El multiplexado de E/S asíncrona multiplataforma (`io_uring` / `kqueue` / IOCP) sigue siendo parcial. |
 
-:::danger{title="La E/S de `File` en Windows no está disponible"}
+:::caution{title="Cobertura en tiempo de ejecución de la E/S de `File` en Windows"}
 
-Aunque el análisis de rutas `Path` / `PathBuf` funciona en todas las plataformas
-y `core/io/fs.vr` enlaza operaciones de Windows para directorios, metadatos,
-borrado, renombrado, enlaces duros, canonización, directorio actual y `ReadDir`
-a través de `core.sys.windows.kernel32`, **`core/io/file.vr` no proporciona
-envoltorios de Windows para `File.open`, `read`, `write`, `seek` o `sync`**. En
-Windows, `core/io/file.vr` solo enlaza `safe_close`, `Stat` y las
-constantes de origen de búsqueda.
-
-Por tanto, las operaciones con descriptores de archivo (`File.open`,
-`File.create`, `OpenOptions.open`, `read_to_string`, `write`) están dirigidas
-a **Linux y macOS**.
+`core/io/file.vr` enlaza las operaciones de archivos de Windows
+(`windows_open_file`, `windows_close_file`, `read_descriptor`,
+`write_descriptor`, `windows_seek_file`, `windows_duplicate_file`,
+`file_size`, `full_fsync` y `truncate`) a través de
+`core.sys.windows.kernel32` y `core.sys.common`, y `core/io/fs.vr` enlaza
+operaciones de directorios, metadatos, borrado, renombrado, enlaces duros,
+canonización, directorio actual y `ReadDir` en Windows. Sin embargo, la
+conformidad en tiempo de ejecución de extremo a extremo en vivo para `File` y
+`fs` se ejecuta actualmente en **Linux y macOS**; la ejecución en tiempo de
+ejecución en Windows sigue sin verificarse en los ejecutores de CI.
 
 :::
 

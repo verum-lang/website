@@ -4,7 +4,7 @@ title: Funktionen
 description: "Verum-Dokumentation: Funktionen."
 locale: "de"
 canonicalId: "language/functions"
-canonicalSha256: "62ce9219b1b6ccb0"
+canonicalSha256: "387560e6d70810a1"
 slug: "/de/docs/language/functions"
 ---
 
@@ -42,12 +42,17 @@ Siehe [Kontextinjektion](./context-system.md),
 
 ## Funktionsmodifikatoren {#function-modifiers}
 
-Die Reihenfolge ist entscheidend. Die vollständige Liste aus der
-Grammatik (`function_modifiers` in `verum.ebnf`):
+Sichtbarkeit steht vor den Funktionsmodifikatoren (`visibility` und
+`function_modifiers` sind in `verum.ebnf` getrennte Produktionen).
+Sichtbarkeitsformen sind `public` (oder Kurzform `pub`), `public(cog)`,
+`public(super)`, `public(in path)`, `internal` (derzeit auf das
+definierende Modul beschränkt), `protected` und `private` (Standard, wenn
+weggelassen).
+
+Die Reihenfolge ist entscheidend für `function_modifiers`:
 
 | Modifikator | Bedeutung | Impliziert |
 |-------------|-----------|------------|
-| `pub` / `internal` / `pub(super)` / `pub(in path)` | Sichtbarkeit | — |
 | `pure` | verlangt eine Prüfung der inferierten Berechnungseigenschaften | keine Kontextklausel-Erweiterung; siehe Einschränkungen unten |
 | `meta` / `meta(N)` | zur Kompilierzeit auf Stufe N ausführbar | `pure`; darf in `using` nur Meta-Kontexte verwenden |
 | `async` | wird eager ausgeführt und gibt das deklarierte Ergebnis zurück | verwenden Sie `spawn` für einen separaten Task; explizite Futures haben ihren eigenen Polling-Vertrag |

@@ -4,7 +4,7 @@ title: Extension VS Code
 description: Support du langage Verum pour Visual Studio Code — syntaxe, LSP, indicateurs contextuels (inlay hints), débogueur, tableau de bord de profilage.
 locale: "fr"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "f1e374f23bbb6881"
+canonicalSha256: "254ca5c16c4a1e46"
 slug: "/fr/docs/tooling/vscode-extension"
 ---
 
@@ -203,10 +203,10 @@ forme d’attribut de la [spécification EBNF](../reference/grammar-ebnf.md)
 dispose d’un motif TextMate correspondant. Points clés :
 
 - **Mots-clés**. Les quatre niveaux — réservés (`let` / `fn` / `is`),
-  principaux (`type` / `where` / `using`), flux de contrôle, asynchrone, preuve —
-  sont reconnus de manière exhaustive. Les mots-clés de style Rust `struct` / `enum` / `trait` /
-  `impl` / `ref` / `move` / `drop` ne sont **pas** de la syntaxe Verum et ne sont
-  pas colorés.
+  principaux (`type` / `where` / `using`), flux de contrôle, asynchrone, preuve et
+  modificateurs de propriété (`ref` / `move`) — sont reconnus de manière exhaustive.
+  Les déclarations de style Rust `struct` / `enum` / `trait` et les macros `!` ne sont
+  **pas** de la syntaxe Verum et ne sont pas colorés comme des mots-clés Verum.
 - **Chaînes**. Chaînes à triples guillemets `"""..."""` (toujours brutes, toujours
   multilignes), chaînes d’octets `b"..."`, chaînes interpolées `f"..."` /
   `f"""..."""` (avec portée de spécificateur de format `{expr:format}` à l’intérieur),

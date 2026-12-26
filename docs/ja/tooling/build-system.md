@@ -4,7 +4,7 @@ title: ビルドシステム
 description: "Verum ドキュメント：ビルドシステム。"
 locale: "ja"
 canonicalId: "tooling/build-system"
-canonicalSha256: "7ad4569d9e75f585"
+canonicalSha256: "fe8f6b13aefdc589"
 slug: "/ja/docs/tooling/build-system"
 ---
 
@@ -17,21 +17,20 @@ slug: "/ja/docs/tooling/build-system"
 
 3 つの組み込みプロファイルがあります：
 
-- **`dev`**（デフォルト） — 高速なコンパイル、デバッグ情報あり、CBGR（ケイパビリティ付き世代参照）有効、`@verify(static)`。
-- **`release`** — LLVM -O3、LTO、シンボル除去（strip）、積極的な CBGR 昇格（プロモーション）。
-- **`bench`** — release 相当＋プロファイルガイド付きヒント、デバッグシンボル保持。
+- **`dev`**（デフォルト） — 高速なコンパイル、デバッグ情報あり、CBGR（ケイパビリティ付き世代参照）有効、`@verify(runtime)`。
+- **`release`** — LLVM `-O3`、LTO、積極的な CBGR 昇格（`cbgr_checks = "optimized"`）。
+- **`bench`** — プロファイリング用にデバッグシンボルを保持した release 最適化。
 
-`verum.toml` でカスタマイズできます：
+`verum.toml` でカスタマイズできます（`Profile` からの `[profile.<name>]` フィールド）：
 
 ```toml
 [profile.release]
-optimize = "aggressive"        # none | balanced | aggressive
-lto      = "thin"              # off | thin | full
-codegen-units = 1              # 少ないほど最適化が効くがコンパイルは遅くなる
-strip    = true
-panic    = "abort"             # abort | unwind
-debug    = false
-incremental = false            # 変更ごとにクリーンビルドを強制
+opt_level     = 3              # 0 | 1 | 2 | 3
+lto           = true           # true | false
+codegen_units = 1              # 少ないほど最適化が効くがコンパイルは遅くなる
+debug         = false
+incremental   = false          # 変更ごとにクリーンビルドを強制
+cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
 
 [verify]
 default_strategy  = "formal"

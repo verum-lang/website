@@ -15,7 +15,7 @@ verification-level surface that both user code and the audit walker consume.
 
 ## Coherent strategies on the verification ladder
 
-The three operational-coherence strategies are defined identically in the
+The three operational-coherence strategies are shared across the
 compiler AST (`verum_ast::attr::VerificationMode`) and the standard library
 (`core.verify.level.VerificationLevel`):
 
@@ -25,9 +25,11 @@ compiler AST (`verum_ast::attr::VerificationMode`) and the standard library
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + runtime ε-monitor. Trace-bounded; ≤ 5 min |
 | `@verify(coherent)` | ω·2+5 | α/ε bidirectional check (strict). Single-exponential; ≤ 30 min |
 
-Both sides expose all 12 verification-level variants (`Runtime`, `Static`,
+`core.verify.level.VerificationLevel` exposes 12 variants (`Runtime`, `Static`,
 `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
-`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`).
+`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), while the
+compiler AST `verum_ast::attr::VerificationMode` defines 13 variants (the same
+12 plus `ComplexityTyped` for `@verify(complexity_typed)`).
 
 The predicate `requires_coherence_checker(level)` returns `true` iff `level` is
 one of the three Coherent variants, allowing verification dispatch

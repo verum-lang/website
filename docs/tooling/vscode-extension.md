@@ -200,10 +200,10 @@ attribute shape in the [EBNF specification](../reference/grammar-ebnf.md)
 has a corresponding TextMate pattern. Key points:
 
 - **Keywords**. All four tiers — reserved (`let` / `fn` / `is`),
-  primary (`type` / `where` / `using`), control-flow, async, proof —
-  are matched exhaustively. Rust-style `struct` / `enum` / `trait` /
-  `impl` / `ref` / `move` / `drop` are **not** Verum syntax and are
-  not highlighted.
+  primary (`type` / `where` / `using`), control-flow, async, proof, and
+  ownership modifiers (`ref` / `move`) — are matched exhaustively.
+  Rust-style `struct` / `enum` / `trait` declarations and `!` macros are
+  **not** Verum syntax and are not highlighted as Verum keywords.
 - **Strings**. Triple-quoted `"""..."""` (always raw, always
   multiline), byte strings `b"..."`, interpolated `f"..."` /
   `f"""..."""` (with `{expr:format}` format-spec scope inside),

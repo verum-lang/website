@@ -4,7 +4,7 @@ title: Система сборки
 description: "Документация Verum: система сборки."
 locale: "ru"
 canonicalId: "tooling/build-system"
-canonicalSha256: "7ad4569d9e75f585"
+canonicalSha256: "fe8f6b13aefdc589"
 slug: "/ru/docs/tooling/build-system"
 ---
 
@@ -16,21 +16,20 @@ slug: "/ru/docs/tooling/build-system"
 
 Три встроенных профиля:
 
-- **`dev`** (по умолчанию) — быстрая компиляция, отладочная информация, CBGR (ссылки с поколениями и возможностями) включён, `@verify(static)`.
-- **`release`** — LLVM `-O3`, LTO, удаление отладочных символов (`strip`), агрессивное продвижение ссылок CBGR.
-- **`bench`** — `release` + подсказки PGO (profile-guided), отладочные символы сохраняются.
+- **`dev`** (по умолчанию) — быстрая компиляция, отладочная информация, CBGR (ссылки с поколениями и возможностями) включён, `@verify(runtime)`.
+- **`release`** — LLVM `-O3`, LTO, агрессивное продвижение ссылок CBGR (`cbgr_checks = "optimized"`).
+- **`bench`** — оптимизации `release` с сохранением отладочных символов для профилирования.
 
-Настройка в `verum.toml`:
+Настройка в `verum.toml` (поля `[profile.<name>]` из `Profile`):
 
 ```toml
 [profile.release]
-optimize = "aggressive"        # none | balanced | aggressive
-lto      = "thin"              # off | thin | full
-codegen-units = 1              # меньше = лучше оптимизация, дольше компиляция
-strip    = true
-panic    = "abort"             # abort | unwind
-debug    = false
-incremental = false            # принудительная чистая сборка при каждом изменении
+opt_level     = 3              # 0 | 1 | 2 | 3
+lto           = true           # true | false
+codegen_units = 1              # меньше = лучше оптимизация, дольше компиляция
+debug         = false
+incremental   = false          # принудительная чистая сборка при каждом изменении
+cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
 
 [verify]
 default_strategy  = "formal"

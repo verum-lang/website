@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı ve yerel uyumluluk kapsamı arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor ve gpu yerleşik işlevlerine uzanır; alt modül başına belgelenen Katman-1 AOT boşlukları INVENTORY.md içinde izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "bcb83fe23f436972"
+canonicalSha256: "ecb832176be5b915"
 slug: "/tr/docs/stdlib/intrinsics"
 ---
 
@@ -219,10 +219,10 @@ olmayan işlemler (`checked_rem`, `checked_shl`/`shr`,
 `is_power_of_two`, `checked_next_power_of_two`, `wrapping_next_power_of_two`)
 doğrudan `core/intrinsics/arithmetic.vr` içinde saf Verum gövdeleri olarak
 uygulanmıştır. Açık `mount X.{name}` bildirimleri, bağlanmamış aşırı yüklemelerle
-çakışmadan bağlanan yerleşik işlev adını doğrudan bağlar. Genel serbest işlevler
-`min`, `max` ve `clamp`, kaynak tanımlarında kayan noktalı `minnum` ve `maxnum`
-kullanır; kesin tamsayı sıralaması için `x.min(y)`, `x.max(y)` ve
-`x.clamp(lo, hi)` alıcı yöntemlerini kullanın.
+çakışmadan bağlanan yerleşik işlev adını doğrudan bağlar. Genel serbest işlevler `min`, `max` ve `clamp`, tamsayı ve kayan noktalı
+türler genelinde kesin sıralama için genel karşılaştırma yerleşikleri (`le` /
+`ge`) üzerinden indirgenir (`x.min(y)`, `x.max(y)` ve `x.clamp(lo, hi)` ile
+eşleşir).
 
 **Bilinen sınırlama:**
 

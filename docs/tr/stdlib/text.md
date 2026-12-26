@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` ağaçtaki en zayıf modüldür — bir tam sayı alıcısı üzerindeki negasyon dağıtılmaz ve bunun ardından gelen hatalar bundan kaynaklanır. `bigint` tamdır."
 locale: "tr"
 canonicalId: "stdlib/text"
-canonicalSha256: "4bb4f28371832dd5"
+canonicalSha256: "347ef8cbc138554b"
 slug: "/tr/docs/stdlib/text"
 ---
 
@@ -51,7 +51,7 @@ fn main() {
     let greeting = b.into_text();
 
     let re = Regex.new("v[a-z]+").unwrap();
-    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+    assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
 
@@ -213,36 +213,15 @@ s.substring(start_char, end_char) -> Text      // karakter aralığı
 s.split_at(mid: Int) -> (Text, Text)           // bayt bölmesi
 ```
 
-:::warning
-
-**Bilinen kısıtlama:** `slice`, yorumlanırken kendi sınır sözleşmesini
-uygulamaz. Bildirilen gövde doğrulama yapar —
-`assert(end >= start && end <= len, "slice end out of bounds")` — ancak
-yorumlayıcı bunun yerine sessizce kırpar:
+`slice(start_byte, end_byte)` hem bayt aralığını (`0 <= start <= end <= s.len()`) hem de her iki uç noktada UTF-8 karakter sınırlarını doğrular; dizinlerden biri sınır dışındaysa veya çok baytlı bir kod noktasının içine denk gelirse panikler:
 
 ```verum
 fn main() {
     let s: Text = "hello";
-    print(f"1..3  -> {s.slice(1, 3)}");
-    print(f"1..99 -> {s.slice(1, 99)}");
-    print(f"9..99 -> {s.slice(9, 99)}");
-    print(f"3..1  -> {s.slice(3, 1)}");
+    assert_eq(s.slice(1, 3), "el");
+    assert_eq(s.slice(0, s.len()), "hello");
 }
 ```
-
-```text
-1..3  -> el
-1..99 -> ello
-9..99 ->
-3..1  ->
-```
-
-Son üçü sınır dışıdır ve hiçbiri bunu bildirmez. Bir hatayı yakalamak için
-`assert`'e güvenmek yerine dizinleri `s.len()` değerine göre kendiniz denetleyin —
-beklenecek başarısızlık kipi panik değil, sessizce istediğinizden daha azını
-döndüren bir dilimdir.
-
-:::
 
 ### Yüklemler {#predicates}
 

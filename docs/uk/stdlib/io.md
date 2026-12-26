@@ -6,11 +6,9 @@ status: partial
 status_detail: "Відповідність в інтерпретаторі покриває шляхи, пов’язані лише з даними та конструюванням, у підмодулях введення-виведення. Операції read/write/seek для Reader, Writer, Cursor та File залишаються обмеженими диспетчеризацією методів з урахуванням області видимості mount. Живе введення-виведення та виконання процесів потребують окремого тестового покриття з фікстурами."
 status_defects:
   - area: "Протоколи (io.protocols)"
-    summary: "Sink.write / EmptyReader.read / Cursor.read можуть помилково диспетчеризуватися до sys_read/sys_write за перекриття простим іменем"
-  - area: "Протоколи (io.protocols)"
-    summary: "Оператор `?` для IoResult<T> втрачає StreamError.kind під час поширення Err"
+    summary: "Диспетчеризація типових адаптерів Read/Write та регресії псевдоніма Cursor проходять в інтерпретаторі; нативний паритет Tier-1 очікує повної верифікації"
   - area: "Файли (io.file)"
-    summary: "Обгортки File.open/read/write для Windows недоступні (core.io.fs надає обгортки каталогів, метаданих і ReadDir для Windows)"
+    summary: "Системні виклики File для Windows прив'язують обгортки kernel32/common на рівні вихідного коду; нативне виконання на раннерах Windows залишається неверифікованим"
   - area: "Файлова система (io.fs)"
     summary: "FileType надає 4 варіанти (File, Dir, Symlink, Unknown), а не всі спеціальні типи файлів POSIX"
   - area: "Процеси (io.process)"
@@ -19,7 +17,7 @@ status_defects:
     summary: "Асинхронне опитування введення-виведення через IoEngine.poll залишається частковим на різних платформах"
 locale: "uk"
 canonicalId: "stdlib/io"
-canonicalSha256: "7ff2d966db50edfa"
+canonicalSha256: "8c3869ed27070bf7"
 slug: "/uk/docs/stdlib/io"
 ---
 
@@ -77,7 +75,7 @@ fn main() {
 | `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — константи місткості буфера (`DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64`) і конструювання `FdReader`, `BufferCursor` (`Cursor<T>`), `BufReader`, `BufWriter`. |
 | `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — незмінна поверхня `Path` (`parent`, `file_name`, `file_stem`, `extension`, `starts_with`, `ends_with`, `strip_prefix`), варіанти `Component`, а також конструювання `PathBuf` і мутація `push`. |
 | `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — фабричні функції (`stdin`/`stdout`/`stderr`), обгортки блокувань і `print`/`println`/`eprint`/`eprintln`; обгортки блокувань працюють як маркерні дескриптори без взаємного виключення. |
-| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — константи `O_*`, текучий будівник `OpenOptions` і фабрика `File.options`; обгортки відкриття, читання та запису файлів для Windows недоступні. |
+| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — константи `O_*`, текучий будівник `OpenOptions`, фабрика `File.options` і кросплатформні прив’язки системних викликів для Linux/macOS/Windows (тести часу виконання наразі виконуються на хостах POSIX). |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 варіанти), двостороннє перетворення режиму `Permissions`, а також операції каталогів, метаданих і `ReadDir` для POSIX і Windows. |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 варіанти), `ExitStatus` поверх кодування POSIX `waitpid` і текучий будівник `Command`. |
 | `core.async.io_protocols` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — конструювання майбутніх значень читання, запису та скидання буфера, а також опитування `WriteFuture<W>.await` у володінні для станів очікування, часткового прогресу, порожніх буферів, `WriteZero` і помилок введення-виведення. |
@@ -631,8 +629,8 @@ type FileType is
 type Permissions is { mode: Int };
 
 Permissions.from_mode(mode: Int) -> Permissions
-p.mode() -> Int                          // побітова маска PERM_MASK
-p.readonly() -> Bool                     // жоден біт запису не встановлений
+p.mode() -> Int                          // побітова маска PERM_MASK (0o7777)
+p.readonly() -> Bool                     // біт запису власника (S_IWUSR) скинутий
 p.set_readonly(readonly: Bool)
 ```
 
@@ -824,19 +822,17 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 | `ExitStatus` (Windows) | Зберігає сирий код завершення процесу Windows напряму (`is_exited()` завжди `true`; `is_signaled()` завжди `false`, `signal()` дорівнює `0`). |
 | `IoEngine` | Кросплатформне асинхронне мультиплексування введення-виведення (`io_uring` / `kqueue` / IOCP) залишається частковим. |
 
-:::danger{title="Файлове введення-виведення `File` для Windows недоступне"}
+:::caution{title="Покриття часу виконання для файлового введення-виведення `File` у Windows"}
 
-Хоча розбір шляхів `Path` / `PathBuf` працює на всіх платформах, а `core/io/fs.vr`
-прив’язує операції каталогів, метаданих, видалення, перейменування, жорстких
-посилань, канонізації, поточного каталогу та `ReadDir` у Windows через
-`core.sys.windows.kernel32`, **`core/io/file.vr` не надає обгорток
-`File.open`, `read`, `write`, `seek` і `sync` для Windows**. На Windows
-`core/io/file.vr` прив’язує лише `safe_close`, `Stat` і константи початку
-відліку позиціонування.
-
-Тому операції з файловими дескрипторами (`File.open`, `File.create`,
-`OpenOptions.open`, `read_to_string`, `write`) орієнтовані на **Linux і
-macOS**.
+`core/io/file.vr` прив’язує файлові операції Windows (`windows_open_file`,
+`windows_close_file`, `read_descriptor`, `write_descriptor`,
+`windows_seek_file`, `windows_duplicate_file`, `file_size`, `full_fsync`
+і `truncate`) через `core.sys.windows.kernel32` та `core.sys.common`,
+а `core/io/fs.vr` прив’язує операції каталогів, метаданих, видалення,
+перейменування, жорстких посилань, канонізації, поточного каталогу й
+`ReadDir` для Windows. Проте наскрізна відповідність під час виконання
+для `File` і `fs` наразі виконується на **Linux і macOS**; виконання під
+час роботи на Windows залишається неверифікованим на раннерах CI.
 
 :::
 

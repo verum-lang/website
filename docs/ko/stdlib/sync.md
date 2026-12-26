@@ -13,7 +13,7 @@ status_defects:
     summary: "네이티브 컴파일이 제네릭 초기화 함수를 통한 호출을 거부할 수 있습니다. 저장된 레코드에 대한 참조를 전달하는 래퍼는 호출자가 필드를 읽을 때 실패할 수 있습니다."
 locale: "ko"
 canonicalId: "stdlib/sync"
-canonicalSha256: "565690a8eed93ea3"
+canonicalSha256: "4e8b5f4548baff25"
 slug: "/ko/docs/stdlib/sync"
 ---
 
@@ -43,6 +43,20 @@ slug: "/ko/docs/stdlib/sync"
 | `mod.vr` | Ring 2 | 최상위 재내보내기 + `Send`/`Sync` 마커 프로토콜 구현 + `prelude` |
 
 이 모듈의 모든 잠금은 **futex 기반**입니다. 경합이 발생하면 바쁜 대기(busy-spinning) 대신 스레드(또는 비동기 런타임의 태스크)를 파킹(park)합니다.
+
+### 동기화 프리미티브 선택하기 {#choosing-a-primitive}
+
+| 용도 | 프리미티브 | 참고 |
+|---|---|---|
+| 단일 락프리(lock-free) 카운터, 플래그 또는 포인터 | `AtomicInt` / `AtomicU*` / `AtomicBool` / `AtomicPtr<T>` | 오버헤드가 가장 낮음; 명시적 `MemoryOrdering`을 선택하십시오. |
+| 공유 가변 상태에 대한 상호 배제 | `Mutex<T>` | 배타적 접근; 권고적 포이즈닝(`mutex.poison()`). |
+| 쓰기가 간헐적인 읽기 위주 공유 상태 | `RwLock<T>` | 동시 리더 허용, 배타적 쓰기 우선 쓰기. |
+| 일회성 지연 초기화 | `Once` / `OnceLock<T>` | 초기화 함수를 한 번 실행; `OnceLock<T>`는 결과를 저장합니다. |
+| 제한된 동시성 퍼밋 | `Semaphore` / `SemaphoreGuard` | 카운팅 퍼밋; `Semaphore.binary()`는 `new(1)`과 동일합니다. |
+| 술어가 참이 될 때까지 대기 | `Condvar` + `Mutex<T>` | `wait_while`을 통해 루프에서 술어를 재검사하십시오. |
+| 고정 크기 N-스레드 랑데부 / 페이즈 | `Barrier` / `Phaser` / `CountDownLatch` | `Barrier` 세대당 하나의 `is_leader()`. |
+| 동적 태스크 그룹의 완료 대기 | `WaitGroup` | 실행 전 `add(n)`, 워커당 `done()`, 합류 시 `wait()`. |
+| 실행기(executor) 위의 논블로킹 비동기 태스크 | [`core.async`](/ko/docs/stdlib/async) | OS 스레드를 블로킹하는 대신 비동기 채널, `AsyncSemaphore` 및 `Nursery`를 우선 사용하십시오. |
 
 ## 모듈 상태 {#module-status}
 
@@ -161,7 +175,10 @@ m.into_inner() -> LockResult<T>          // 소유권 소비
 
 ```verum
 {
-    let mut g = config.lock().unwrap_or_else(|p| p.into_inner());
+    let mut g = match config.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     g.apply(update);
 }   // 의도된 해제 지점; 위의 수명 제한 사항을 참고하십시오
 ```
@@ -267,7 +284,7 @@ cv.waiter_count() -> Int
 
 `wait_timeout`은 `LockResult<(MutexGuard<T>, Bool)>`를 반환합니다. 즉, 다시 획득한 가드와 불리언 타임아웃 플래그(`true`는 타임아웃, `false`는 알림 또는 허위 기상)의 쌍을 직접 반환합니다. 양수가 아닌 기간을 전달하면 즉시 재획득을 요청합니다. 포이즈닝된 뮤텍스는 가드와 타임아웃 플래그를 모두 담은 `PoisonError<(MutexGuard<T>, Bool)>`를 반환합니다.
 
-인터프리터는 하나의 큐 잠금 아래에서 시퀀스를 비교하고 대기자를 등록합니다. 빈 주소를 깨우면 0을 반환합니다. 브로드캐스트는 해당 주소에 등록된 스레드에만 도달합니다. `Mutex.lock` 또는 `Condvar.notify_one`을 호출하는 `ThreadBuilder.spawn` 콜백은 컴파일러가 임포트된 메서드에 대한 동기 속성 증거를 갖추지 못해 거부될 수 있습니다. 네이티브 블로킹 역시 가드 정리와 타깃의 futex 구현에 의존합니다. 네이티브 futex 방출기(emitter)는 타깃 OS를 선택하지 않고 Darwin 연산을 생성합니다. [인터프리터 파킹 구현](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [네이티브 futex 구현](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
+인터프리터는 하나의 큐 잠금 아래에서 시퀀스를 비교하고 대기자를 등록합니다. 빈 주소를 깨우면 0을 반환합니다. 브로드캐스트는 해당 주소에 등록된 스레드에만 도달합니다. `Mutex.lock` 또는 `Condvar.notify_one`을 호출하는 `ThreadBuilder.spawn` 콜백은 컴파일러가 임포트된 메서드에 대한 동기 속성 증거를 갖추지 못해 거부될 수 있습니다. 네이티브 블로킹 역시 가드 정리와 타깃의 futex 구현에 의존합니다(타깃 트리플 검사를 통해 macOS에서는 Darwin `__ulock_wait`/`__ulock_wake`를, Linux에서는 직접 `SYS_futex`를 선택). [인터프리터 파킹 구현](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [네이티브 futex 구현](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
 ```verum
 // `producer_consumer_pair<T>(initial: T) -> (Mutex<T>, Condvar)`는 보호하고자 하는
@@ -275,13 +292,19 @@ cv.waiter_count() -> Int
 let (mu, cv) = producer_consumer_pair(Deque.new());
 // 생산자
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q.push_back(msg);
     cv.notify_one();
 }
 // 소비자
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q = cv.wait_while(q, |q| q.is_empty()).unwrap();
     let msg = q.pop_front().unwrap();          // FIFO: back이 아니라 front
 }

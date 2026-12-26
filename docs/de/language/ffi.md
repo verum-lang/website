@@ -4,7 +4,7 @@ title: FFI
 description: "Verum-Dokumentation: FFI."
 locale: "de"
 canonicalId: "language/ffi"
-canonicalSha256: "054986943d1a2907"
+canonicalSha256: "9ed28380ae66931b"
 slug: "/de/docs/language/ffi"
 ---
 
@@ -126,7 +126,7 @@ Die Vertragsbestandteile:
 - **`ensures`** – Nachbedingungen, die die Bibliothek zusichert.
 - **`memory_effects`** – was der Aufruf liest, schreibt, allokiert oder
   freigibt. Optionen:
-  - `Pure` – keine Effekte.
+  - `Pure` – keine Speicher-Nebeneffekte (weder Lese-, noch Schreibvorgänge, Allokationen oder Freigaben).
   - `Reads(path)` – liest aus dem angegebenen Speicherbereich.
   - `Writes(path)` – schreibt in den angegebenen Speicherbereich.
   - `Allocates` – allokiert neuen Heap-Speicher (der Aufrufer übernimmt

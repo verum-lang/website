@@ -42,6 +42,20 @@ and `Send`/`Sync` marker protocols.
 All locks in this module are **futex-backed**: contention parks the thread
 (or task on async runtimes) rather than busy-spinning.
 
+### Choosing a synchronisation primitive {#choosing-a-primitive}
+
+| Need | Primitive | Notes |
+|---|---|---|
+| Single lock-free counter, flag, or pointer | `AtomicInt` / `AtomicU*` / `AtomicBool` / `AtomicPtr<T>` | Lowest overhead; pick explicit `MemoryOrdering`. |
+| Mutual exclusion over shared mutable state | `Mutex<T>` | Exclusive access; advisory poisoning (`mutex.poison()`). |
+| Read-heavy shared state with occasional writers | `RwLock<T>` | Concurrent readers, exclusive writer-preferring writes. |
+| One-time lazy initialisation | `Once` / `OnceLock<T>` | Runs an initialiser once; `OnceLock<T>` stores the result. |
+| Bounded concurrency permits | `Semaphore` / `SemaphoreGuard` | Counting permits; `Semaphore.binary()` equals `new(1)`. |
+| Wait until a predicate becomes true | `Condvar` + `Mutex<T>` | Re-check predicate in a loop via `wait_while`. |
+| Fixed-size N-thread rendezvous / phases | `Barrier` / `Phaser` / `CountDownLatch` | One `is_leader()` per `Barrier` generation. |
+| Wait for a dynamic group of tasks to finish | `WaitGroup` | `add(n)` before launch, `done()` per worker, `wait()` to join. |
+| Non-blocking async tasks on an executor | [`core.async`](/docs/stdlib/async) | Prefer async channels, `AsyncSemaphore`, and `Nursery` instead of blocking OS threads. |
+
 ## Module status
 
 Each `core.sync.*` module carries an explicit conformance status — same
@@ -192,7 +206,10 @@ scope-exit pattern as a verified synchronization guarantee.
 
 ```verum
 {
-    let mut g = config.lock().unwrap_or_else(|p| p.into_inner());
+    let mut g = match config.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     g.apply(update);
 }   // intended release point; see the lifetime limitation above
 ```
@@ -307,7 +324,7 @@ A waiter snapshots a 32-bit sequence while holding the mutex, releases the guard
 
 `wait_timeout` returns `LockResult<(MutexGuard<T>, Bool)>`: the reacquired guard paired directly with a boolean timeout flag (`true` on timeout, `false` on notification or spurious wakeup). A nonpositive duration requests immediate reacquisition. A poisoned mutex returns `PoisonError<(MutexGuard<T>, Bool)>` carrying both the guard and the timeout flag.
 
-The interpreter compares the sequence and registers the waiter under one queue lock. Waking an empty address returns zero. A broadcast reaches only threads registered at that address. A `ThreadBuilder.spawn` callback that calls `Mutex.lock` or `Condvar.notify_one` can be rejected because the compiler lacks synchronous property evidence for the imported method. Native blocking also depends on guard cleanup and the target's futex implementation. The native futex emitter generates Darwin operations without selecting the target OS. [Interpreter parking implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Native futex implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
+The interpreter compares the sequence and registers the waiter under one queue lock. Waking an empty address returns zero. A broadcast reaches only threads registered at that address. A `ThreadBuilder.spawn` callback that calls `Mutex.lock` or `Condvar.notify_one` can be rejected because the compiler lacks synchronous property evidence for the imported method. Native blocking also depends on guard cleanup and the target's futex implementation (selecting Darwin `__ulock_wait`/`__ulock_wake` on macOS and direct `SYS_futex` on Linux via target-triple checks). [Interpreter parking implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Native futex implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
 ```verum
 // `producer_consumer_pair<T>(initial: T) -> (Mutex<T>, Condvar)` takes
@@ -316,13 +333,19 @@ The interpreter compares the sequence and registers the waiter under one queue l
 let (mu, cv) = producer_consumer_pair(Deque.new());
 // Producer
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q.push_back(msg);
     cv.notify_one();
 }
 // Consumer
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q = cv.wait_while(q, |q| q.is_empty()).unwrap();
     let msg = q.pop_front().unwrap();          // FIFO: front, not back
 }

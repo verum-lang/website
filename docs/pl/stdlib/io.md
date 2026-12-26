@@ -6,11 +6,9 @@ status: partial
 status_detail: "Zgodność w interpreterze obejmuje ścieżki czysto danych oraz konstrukcji w podmodułach wejścia/wyjścia. Operacje odczytu, zapisu i pozycjonowania na typach Reader, Writer, Cursor i File pozostają ograniczone przez dyspozycję metod zależną od zakresu dyrektywy mount. Rzeczywiste operacje wejścia/wyjścia oraz uruchamianie procesów wymagają osobnego pokrycia testami z dedykowanym środowiskiem."
 status_defects:
   - area: "protokoły (io.protocols)"
-    summary: "Metody Sink.write / EmptyReader.read / Cursor.read mogą zostać błędnie zdysponowane do sys_read/sys_write w warunkach przesłaniania nazw prostych"
-  - area: "protokoły (io.protocols)"
-    summary: "Operator `?` na typie IoResult<T> gubi pole StreamError.kind podczas propagacji wariantu Err"
+    summary: "Domyślna dyspozycja adapterów Read/Write oraz testy regresyjne aliasu Cursor przechodzą w interpreterze; natywny parytet Poziomu 1 oczekuje na pełną weryfikację"
   - area: "pliki (io.file)"
-    summary: "Wrappery File.open/read/write dla systemu Windows są niedostępne (moduł core.io.fs udostępnia wrappery katalogów, metadanych i ReadDir dla Windows)"
+    summary: "Wywołania systemowe File dla Windows wiążą wrappery kernel32/common na poziomie źródła; natywne wykonanie w czasie uruchomienia na runnerach Windows pozostaje niezweryfikowane"
   - area: "system plików (io.fs)"
     summary: "Typ FileType udostępnia 4 warianty (File, Dir, Symlink, Unknown) zamiast wszystkich specjalnych typów plików POSIX"
   - area: "procesy (io.process)"
@@ -19,7 +17,7 @@ status_defects:
     summary: "Asynchroniczne odpytywanie wejścia/wyjścia przez IoEngine.poll pozostaje częściowe na poszczególnych platformach"
 locale: "pl"
 canonicalId: "stdlib/io"
-canonicalSha256: "7ff2d966db50edfa"
+canonicalSha256: "8c3869ed27070bf7"
 slug: "/pl/docs/stdlib/io"
 ---
 
@@ -84,7 +82,7 @@ fn main() {
 | `buffer.vr` | **częściowy** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — stałe pojemności buforów (`DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64`) oraz konstrukcja `FdReader`, `BufferCursor` (`Cursor<T>`), `BufReader`, `BufWriter`. |
 | `path.vr` | **częściowy** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — niemodyfikowalny interfejs `Path` (`parent`, `file_name`, `file_stem`, `extension`, `starts_with`, `ends_with`, `strip_prefix`), warianty `Component` oraz konstrukcja i mutacja `push` dla `PathBuf`. |
 | `stdio.vr` | **częściowy** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — funkcje fabrykujące (`stdin`/`stdout`/`stderr`), wrappery blokad oraz `print`/`println`/`eprint`/`eprintln`; wrappery blokad działają jako uchwyty znacznikowe bez wzajemnego wykluczania. |
-| `file.vr` | **częściowy** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — stałe `O_*`, płynny konstruktor `OpenOptions` oraz fabryka `File.options`; wrappery otwierania, odczytu i zapisu plików dla Windows są niedostępne. |
+| `file.vr` | **częściowy** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — stałe `O_*`, płynny konstruktor `OpenOptions`, fabryka `File.options` oraz wieloplatformowe powiązania wywołań systemowych Linux/macOS/Windows (testy uruchomieniowe działają obecnie na hostach POSIX). |
 | `fs.vr` | **częściowy** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 warianty), konwersja trybów `Permissions` w obie strony oraz operacje na katalogach, metadanych i `ReadDir` dla systemów POSIX oraz Windows. |
 | `process.vr` | **częściowy** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 warianty), `ExitStatus` oparty na kodowaniu POSIX `waitpid` oraz płynny konstruktor `Command`. |
 | `core.async.io_protocols` | **częściowy** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — konstrukcja obiektów future do odczytu, zapisu i opróżniania bufora, a także odpytywanie własnościowego `WriteFuture<W>.await` dla stanu oczekiwania, postępu częściowego, pustych buforów, `WriteZero` oraz błędów wejścia/wyjścia. |
@@ -716,8 +714,8 @@ type FileType is
 type Permissions is { mode: Int };
 
 Permissions.from_mode(mode: Int) -> Permissions
-p.mode() -> Int                          // zamaskowane bitowo przez PERM_MASK
-p.readonly() -> Bool                     // brak ustawionych bitów zapisu
+p.mode() -> Int                          // zamaskowane bitowo przez PERM_MASK (0o7777)
+p.readonly() -> Bool                     // bit zapisu właściciela (S_IWUSR) nieustawiony
 p.set_readonly(readonly: Bool)
 ```
 
@@ -918,20 +916,18 @@ Poniższe ograniczenia dotyczą modułu `core.io`:
 | `ExitStatus` (Windows) | Przechowuje bezpośrednio surowy kod zakończenia procesu Windows (`is_exited()` zawsze zwraca `true`; `is_signaled()` zawsze zwraca `false`, a `signal()` zwraca `0`). |
 | `IoEngine` | Wieloplatformowe multipleksowanie asynchronicznego wejścia/wyjścia (`io_uring` / `kqueue` / IOCP) pozostaje częściowe. |
 
-:::danger{title="Wejście/wyjście plików `File` w systemie Windows jest niedostępne"}
+:::caution{title="Pokrycie uruchomieniowe wejścia/wyjścia plików `File` w systemie Windows"}
 
-Choć parsowanie `Path` / `PathBuf` działa na wszystkich platformach,
-a `core/io/fs.vr` wiąże operacje katalogowe, metadanych, usuwania,
-zmiany nazwy, dowiązań twardych, kanonizacji, bieżącego katalogu oraz
-`ReadDir` w systemie Windows poprzez `core.sys.windows.kernel32`,
-**moduł `core/io/file.vr` nie udostępnia wrapperów `File.open`, `read`,
-`write`, `seek` ani `sync` dla systemu Windows**. W systemie Windows
-`core/io/file.vr` wiąże wyłącznie `safe_close`, `Stat` oraz stałe
-pozycjonowania.
-
-Operacje na uchwytach plików (`File.open`, `File.create`,
-`OpenOptions.open`, `read_to_string`, `write`) są zatem przeznaczone
-dla systemów **Linux i macOS**.
+Moduł `core/io/file.vr` wiąże operacje plikowe dla systemu Windows
+(`windows_open_file`, `windows_close_file`, `read_descriptor`,
+`write_descriptor`, `windows_seek_file`, `windows_duplicate_file`,
+`file_size`, `full_fsync` oraz `truncate`) poprzez `core.sys.windows.kernel32`
+i `core.sys.common`, a `core/io/fs.vr` wiąże operacje katalogowe,
+metadanych, usuwania, zmiany nazwy, dowiązań twardych, kanonizacji,
+bieżącego katalogu oraz `ReadDir` dla systemu Windows. Jednak bieżąca
+zgodność uruchomieniowa end-to-end dla `File` i `fs` wykonuje się
+obecnie w systemach **Linux i macOS**; wykonanie uruchomieniowe w
+systemie Windows pozostaje niezweryfikowane na runnerach CI.
 
 :::
 

@@ -4,7 +4,7 @@ title: 関数
 description: "Verum ドキュメント: 関数。"
 locale: "ja"
 canonicalId: "language/functions"
-canonicalSha256: "62ce9219b1b6ccb0"
+canonicalSha256: "387560e6d70810a1"
 slug: "/ja/docs/language/functions"
 ---
 
@@ -33,11 +33,12 @@ public async fn invoke(callback: async fn(&mut Int) -> Int,
 
 ## 関数修飾子 {#function-modifiers}
 
-順序は重要です。文法（`verum.ebnf` の `function_modifiers`）からの完全な一覧は次のとおりです。
+可視性は関数修飾子に先行します（`visibility` と `function_modifiers` は `verum.ebnf` において別の生成規則です）。可視性の形式には `public`（または短縮形 `pub`）、`public(cog)`、`public(super)`、`public(in path)`、`internal`（現在は定義元モジュールに制限）、`protected`、および `private`（省略時のデフォルト）があります。
+
+`function_modifiers` では順序が重要です。
 
 | 修飾子 | 意味 | 含意 |
 |----------|---------|---------|
-| `pub` / `internal` / `pub(super)` / `pub(in path)` | 可視性 | — |
 | `pure` | 推論された計算特性の検査を要求する | コンテキスト節の展開なし。下記の制限事項を参照 |
 | `meta` / `meta(N)` | ステージ N でコンパイル時実行可能 | `pure`。メタコンテキストのみを `using` 可能 |
 | `async` | 先行評価で実行し、宣言された結果を返す | 別タスクには `spawn` を使用。明示的な future は独自のポーリングコントラクトを持つ |

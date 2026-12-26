@@ -117,7 +117,7 @@ The contract components:
 - **`ensures`** — postconditions the library promises.
 - **`memory_effects`** — what the call reads, writes, allocates,
   deallocates. Options:
-  - `Pure` — no effects.
+  - `Pure` — no memory side effects (reads, writes, allocations, or deallocations).
   - `Reads(path)` — reads from the given memory region.
   - `Writes(path)` — writes to the given memory region.
   - `Allocates` — allocates new heap memory (caller takes ownership).

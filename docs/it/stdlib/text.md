@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` è il modulo più debole dell'albero — la negazione su un ricevitore intero non effettua il dispatch e i fallimenti a valle derivano da questo. `bigint` è completo."
 locale: "it"
 canonicalId: "stdlib/text"
-canonicalSha256: "4bb4f28371832dd5"
+canonicalSha256: "347ef8cbc138554b"
 slug: "/it/docs/stdlib/text"
 ---
 
@@ -49,7 +49,7 @@ fn main() {
     let greeting = b.into_text();
 
     let re = Regex.new("v[a-z]+").unwrap();
-    assert_eq(re.find(&greeting), Maybe.Some("verum".clone()));
+    assert_eq(re.find(greeting), Maybe.Some("verum".clone()));
 }
 ```
 
@@ -207,36 +207,15 @@ s.substring(start_char, end_char) -> Text      // intervallo di caratteri
 s.split_at(mid: Int) -> (Text, Text)           // suddivisione per byte
 ```
 
-:::warning
-
-**Limitazione nota:** `slice` non fa rispettare il proprio
-contratto sui limiti quando è interpretato. Il corpo dichiarato esegue un'asserzione —
-`assert(end >= start && end <= len, "slice end out of bounds")` — ma
-l'interprete applica invece un clamping silenzioso:
+`slice(start_byte, end_byte)` convalida sia l'intervallo di byte (`0 <= start <= end <= s.len()`) sia i confini dei caratteri UTF-8 su entrambe le estremità, andando in panic se uno degli indici è fuori dai limiti o cade all'interno di un code point multi-byte:
 
 ```verum
 fn main() {
     let s: Text = "hello";
-    print(f"1..3  -> {s.slice(1, 3)}");
-    print(f"1..99 -> {s.slice(1, 99)}");
-    print(f"9..99 -> {s.slice(9, 99)}");
-    print(f"3..1  -> {s.slice(3, 1)}");
+    assert_eq(s.slice(1, 3), "el");
+    assert_eq(s.slice(0, s.len()), "hello");
 }
 ```
-
-```text
-1..3  -> el
-1..99 -> ello
-9..99 ->
-3..1  ->
-```
-
-Gli ultimi tre sono tutti fuori dai limiti e nessuno di essi lo segnala. Verificare
-personalmente gli indici rispetto a `s.len()` invece di affidarsi all'asserzione per
-intercettare un errore — una slice che restituisce silenziosamente meno di quanto richiesto
-è la modalità di guasto da aspettarsi, non un panic.
-
-:::
 
 ### Predicati {#predicates}
 

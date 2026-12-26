@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Pembawa pustaka standar, putusan desidabilitas bernilai tiga, dan tingkat verifikasi untuk koherensi operasional alpha-cert / epsilon-cert."
 locale: "id"
 canonicalId: "verification/coherence"
-canonicalSha256: "57d4b9c9585abee3"
+canonicalSha256: "a308a357c9b4cc85"
 slug: "/id/docs/verification/coherence"
 ---
 
@@ -20,7 +20,7 @@ pengguna maupun penelusur audit.
 
 ## Strategi koheren pada tangga verifikasi {#coherent-strategies-on-the-verification-ladder}
 
-Ketiga strategi koherensi operasional didefinisikan secara identik di dalam
+Ketiga strategi koherensi operasional dibagikan di seluruh
 AST kompilator (`verum_ast::attr::VerificationMode`) dan pustaka standar
 (`core.verify.level.VerificationLevel`):
 
@@ -30,9 +30,11 @@ AST kompilator (`verum_ast::attr::VerificationMode`) dan pustaka standar
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + pemantau-ε runtime. Terbatas jejak; ≤ 5 menit |
 | `@verify(coherent)` | ω·2+5 | pemeriksaan dua arah α/ε (ketat). Eksponensial tunggal; ≤ 30 menit |
 
-Kedua sisi memaparkan seluruh 12 varian tingkat verifikasi (`Runtime`, `Static`,
+`core.verify.level.VerificationLevel` memaparkan 12 varian (`Runtime`, `Static`,
 `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
-`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`).
+`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), sedangkan
+AST kompilator `verum_ast::attr::VerificationMode` mendefinisikan 13 varian (12
+varian yang sama ditambah `ComplexityTyped` untuk `@verify(complexity_typed)`).
 
 Predikat `requires_coherence_checker(level)` mengembalikan `true` jikka `level`
 merupakan salah satu dari tiga varian Coherent, sehingga pengiriman verifikasi

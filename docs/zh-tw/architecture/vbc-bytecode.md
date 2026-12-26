@@ -4,7 +4,7 @@ title: VBC 位元組碼
 description: "Verum 文件：VBC 位元組碼。"
 locale: "zh-tw"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "498264f38f3256c3"
+canonicalSha256: "3bb0d167c9a43d88"
 slug: "/zh-tw/docs/architecture/vbc-bytecode"
 ---
 
@@ -188,9 +188,9 @@ metadata:            module-level attributes
 
 ### 封存相容性與欄位可見性 {#archive-compatibility-and-field-visibility}
 
-目前的 VBC 二進位模組格式為 **`2.155`**
+目前的 VBC 二進位模組格式為 **`2.156`**
 （`crates/verum_vbc/src/format.rs` 中的 `VERSION_MAJOR = 2`、
-`VERSION_MINOR = 155`）。外層 `.vbca` 封存容器則攜帶自己的版本
+`VERSION_MINOR = 156`）。外層 `.vbca` 封存容器則攜帶自己的版本
 **`1.2`**（`crates/verum_vbc/src/archive.rs` 中的
 `ARCHIVE_VERSION_MAJOR = 1`、`ARCHIVE_VERSION_MINOR = 2`），
 其中加入了具可逆位元組預測差值行程編碼（delta runs）的壓縮共用

@@ -4,7 +4,7 @@ title: Система збирання
 description: "Документація Verum: Система збирання."
 locale: "uk"
 canonicalId: "tooling/build-system"
-canonicalSha256: "7ad4569d9e75f585"
+canonicalSha256: "fe8f6b13aefdc589"
 slug: "/uk/docs/tooling/build-system"
 ---
 
@@ -16,21 +16,20 @@ slug: "/uk/docs/tooling/build-system"
 
 Три вбудовані профілі:
 
-- **`dev`** (за замовчуванням) — швидка компіляція, налагоджувальна інформація, CBGR увімкнено, `@verify(static)`.
-- **`release`** — LLVM -O3, LTO, видалення символів (strip), агресивне підвищення рівня CBGR.
-- **`bench`** — release + підказки на основі профілювання, налагоджувальні символи збережено.
+- **`dev`** (за замовчуванням) — швидка компіляція, налагоджувальна інформація, CBGR увімкнено, `@verify(runtime)`.
+- **`release`** — LLVM `-O3`, LTO, агресивне підвищення рівня CBGR (`cbgr_checks = "optimized"`).
+- **`bench`** — оптимізації release зі збереженням налагоджувальних символів для профілювання.
 
-Налаштування у `verum.toml`:
+Налаштування у `verum.toml` (поля `[profile.<name>]` із `Profile`):
 
 ```toml
 [profile.release]
-optimize = "aggressive"        # none | balanced | aggressive
-lto      = "thin"              # off | thin | full
-codegen-units = 1              # менше = краща оптимізація, повільніша компіляція
-strip    = true
-panic    = "abort"             # abort | unwind
-debug    = false
-incremental = false            # примусове чисте збирання після кожної зміни
+opt_level     = 3              # 0 | 1 | 2 | 3
+lto           = true           # true | false
+codegen_units = 1              # менше = краща оптимізація, повільніша компіляція
+debug         = false
+incremental   = false          # примусове чисте збирання після кожної зміни
+cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
 
 [verify]
 default_strategy  = "formal"

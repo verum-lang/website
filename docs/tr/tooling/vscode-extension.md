@@ -4,7 +4,7 @@ title: "VS Code Eklentisi"
 description: "VS Code için Verum — sözdizimi vurgulama, LSP, satır içi ipuçları, hata ayıklayıcı, profil panosu."
 locale: "tr"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "f1e374f23bbb6881"
+canonicalSha256: "254ca5c16c4a1e46"
 slug: "/tr/docs/tooling/vscode-extension"
 ---
 
@@ -215,8 +215,9 @@ sahiptir. Temel noktalar:
 
 - **Anahtar sözcükler**. Dört katmanın tamamı — ayrılmış (`let` / `fn` / `is`),
   birincil (`type` / `where` / `using`), denetim akışı, eşzamansız (async), kanıt
-  — eksiksiz biçimde eşleştirilir. Rust tarzı `struct` / `enum` / `trait` /
-  `impl` / `ref` / `move` / `drop` Verum sözdizimi **değildir** ve vurgulanmaz.
+  ve sahiplik değiştiricileri (`ref` / `move`) — eksiksiz biçimde eşleştirilir.
+  Rust tarzı `struct` / `enum` / `trait` bildirimleri ve `!` makroları Verum
+  sözdizimi **değildir** ve Verum anahtar sözcükleri olarak vurgulanmaz.
 - **Dizeler**. Üç tırnaklı `"""..."""` (her zaman ham, her zaman çok satırlı),
   bayt dizeleri `b"..."`, ara değerlemeli (interpolated) `f"..."` / `f"""..."""`
   (içinde `{expr:format}` biçim belirtimi kapsamıyla), karakter değişmezleri

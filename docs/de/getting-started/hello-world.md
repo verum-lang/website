@@ -4,7 +4,7 @@ title: "Hallo, Welt"
 description: "Ihr erstes Verum-Programm — das klassische print, ein Verfeinerungstyp und SMT in Aktion."
 locale: "de"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/de/docs/getting-started/hello-world"
 ---
 
@@ -178,33 +178,28 @@ es erfüllen — geprüft zur Kompilierzeit.
 Aktualisieren Sie `src/main.vr`:
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting` ist ein durch ein Verfeinerungsprädikat eingeschränkter
-`Text`, und `name` ist auf `self.len() <= 50` begrenzt. Die Begrenzung
-des Eingabeparameters macht den Rückgabevertrag überhaupt erst beweisbar:
-Bei einem beliebig unbegrenzten `Text` könnte `"Hello, " + name + "!"`
-100 Bytes überschreiten und kein Solver könnte `Greeting` beweisen. Mit
-`name.len() <= 50` hat jeder Rückgabewert eine Länge zwischen 8 und 58,
-sodass `!self.is_empty() && self.len() < 100` stets gilt.
-
-Liegt eine Verfeinerung innerhalb des entscheidbaren Fragments des
-Solvers, entlädt das SMT-Backend die Verifikationsverpflichtung statisch
-und es wird **keine Laufzeitprüfung emittiert**. Im Profil `application`
-fällt jede Prüfung, die der Solver nicht statisch entladen kann, auf eine
-Laufzeit-Assertion zurück.
+`Port` ist ein `Int`, der durch das Verfeinerungsprädikat
+`self >= 1 && self <= 65535` eingeschränkt ist. Da `8080` und `443` die
+Schranken statisch erfüllen, entlädt das SMT-Backend beide
+Aufrufstellen-Verpflichtungen zur Kompilierzeit (`verum verify` beweist
+`format_endpoint` in Millisekunden) und es wird **keine Laufzeitprüfung
+emittiert**. Im Profil `application` fällt jede Verfeinerungsverpflichtung,
+die der Solver nicht statisch entladen kann, auf eine Laufzeit-Assertion
+zurück.
 
 ## Beobachten, wie der Compiler eine unmögliche Verfeinerung ablehnt {#seeing-the-compiler-reject-an-impossible-refinement}
 

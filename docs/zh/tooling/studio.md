@@ -4,7 +4,7 @@ title: Verum Studio
 description: 面向本地与远程节点 Verum 编辑、交互式 VBC 调试、Proof Infoview、CBGR 提升、检查点以及经审核智能体协作的浏览器图形化工作区。
 locale: "zh"
 canonicalId: "tooling/studio"
-canonicalSha256: "349fb258db019346"
+canonicalSha256: "bf3e1868e7a14922"
 slug: "/zh/docs/tooling/studio"
 ---
 
@@ -149,7 +149,8 @@ verum studio /srv/project \
 | 工作区搜索（Workspace Search） | Command/Ctrl + Shift + F |
 | 跳转到行 | Alt + G |
 | 跳转到定义 | F12 |
-| 跳转到实现 | Alt + F12 |
+| 查看定义（Peek） | Alt + F12 |
+| 跳转到实现 | Alt + Shift + F12 |
 | 查找所有引用 | Shift + F12 |
 | 文档符号 / 工作区符号 | Command/Ctrl + Shift + O / Alt + Shift + O |
 | 调用层次结构 | Alt + Shift + H |
@@ -161,8 +162,8 @@ verum studio /srv/project \
 | 请求代码补全 | Ctrl + Space |
 | 切换断点 | F9 |
 | 调试器继续 / 单步跳过 / 单步步入 / 单步步出 / 停止 | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
-| 打开 Proof Infoview | Alt + Shift + P |
-| 切换 CBGR 引用热图 | Alt + Shift + E |
+| 打开 Proof Infoview 与 CBGR 热图 | Alt + Shift + P |
+| 检查 CBGR 逃逸分析 | Alt + Shift + E |
 | 提升安全 CBGR 引用（`&T` → `&checked T`） | Alt + Shift + C |
 | 发送智能体消息（当输入框获得焦点时） | Command/Ctrl + Enter |
 
@@ -519,7 +520,7 @@ Studio 在普通线程栈上通过有界迭代式 JSON 信封检查来解码工�
 除源码绑定回放之外，Studio 还提供两个由编译器分析驱动的实时形式化方法面板：
 
 - **交互式 Proof Infoview**（**Alt + Shift + P**）：在定理、引理与带契约函数内跟随光标移动，展示尚未闭合的证明目标、假设以及与求解器无关的策略建议。内置的**策略试运行 REPL（tactic try REPL）**允许在不修改缓冲区的情况下针对当前目标试运行候选策略，而诚实性横幅会显式暴露影响该声明的任何**传递公理**或**未证明依赖**警告（`admit` / `sorry` / 未验证的被调用方）。
-- **CBGR 引用热图**（**Alt + Shift + E**）：直接在编辑器中叠加显示逃逸分析层级，让你一眼区分默认的 `&T`（Tier 0）、编译器证明安全的 `&checked T`（Tier 1）以及 `&unsafe T`（Tier 2）引用。对于编译器已证明逃逸安全的引用，按 **Alt + Shift + C**（或使用内联代码操作）即可一键安全地从 `&T` 提升为 `&checked T`。
+- **CBGR 逃逸分析与引用热图**（**Alt + Shift + E** 查看逃逸分析；**Alt + Shift + P** 打开 Proof Infoview 与 CBGR 热图）：直接在编辑器中叠加显示逃逸分析层级，让你一眼区分默认的 `&T`（Tier 0）、编译器证明安全的 `&checked T`（Tier 1）以及 `&unsafe T`（Tier 2）引用。对于编译器已证明逃逸安全的引用，按 **Alt + Shift + C**（或使用内联代码操作）即可一键安全地从 `&T` 提升为 `&checked T`。
 
 ## 与智能体协作 {#work-with-an-agent}
 

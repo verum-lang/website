@@ -14,21 +14,20 @@ and parallel execution.
 
 Three built-in profiles:
 
-- **`dev`** (default) — fast compile, debug info, CBGR on, `@verify(static)`.
-- **`release`** — LLVM -O3, LTO, stripped, aggressive CBGR promotion.
-- **`bench`** — release + profile-guided hints, debug symbols kept.
+- **`dev`** (default) — fast compile, debug info, CBGR on, `@verify(runtime)`.
+- **`release`** — LLVM `-O3`, LTO, aggressive CBGR promotion (`cbgr_checks = "optimized"`).
+- **`bench`** — release optimisations with debug symbols kept for profiling.
 
-Customise in `verum.toml`:
+Customise in `verum.toml` (`[profile.<name>]` fields from `Profile`):
 
 ```toml
 [profile.release]
-optimize = "aggressive"        # none | balanced | aggressive
-lto      = "thin"              # off | thin | full
-codegen-units = 1              # fewer = better optimisation, slower compile
-strip    = true
-panic    = "abort"             # abort | unwind
-debug    = false
-incremental = false            # force clean build per change
+opt_level     = 3              # 0 | 1 | 2 | 3
+lto           = true           # true | false
+codegen_units = 1              # fewer = better optimisation, slower compile
+debug         = false
+incremental   = false          # force clean build per change
+cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
 
 [verify]
 default_strategy  = "formal"

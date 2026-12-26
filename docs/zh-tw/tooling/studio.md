@@ -4,7 +4,7 @@ title: Verum Studio
 description: "以瀏覽器為基礎的圖形化工作區，用於本機與遠端節點的 Verum 編輯、互動式 VBC 除錯、Proof Infoview、CBGR 升級、檢查點，以及經審查的代理協作。"
 locale: "zh-tw"
 canonicalId: "tooling/studio"
-canonicalSha256: "349fb258db019346"
+canonicalSha256: "bf3e1868e7a14922"
 slug: "/zh-tw/docs/tooling/studio"
 ---
 
@@ -173,7 +173,8 @@ System（系統）、Light（淺色）與 Dark（深色）；System 會跟隨您
 | 工作區搜尋 | Command/Ctrl + Shift + F |
 | 前往行數 | Alt + G |
 | 前往定義 | F12 |
-| 前往實作 | Alt + F12 |
+| 窺視定義 | Alt + F12 |
+| 前往實作 | Alt + Shift + F12 |
 | 尋找所有參考 | Shift + F12 |
 | 文件符號 / 工作區符號 | Command/Ctrl + Shift + O / Alt + Shift + O |
 | 呼叫階層 | Alt + Shift + H |
@@ -185,8 +186,8 @@ System（系統）、Light（淺色）與 Dark（深色）；System 會跟隨您
 | 請求自動補全 | Ctrl + Space |
 | 切換中斷點 | F9 |
 | 除錯器繼續 / 步過 / 步入 / 步出 / 停止 | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
-| 開啟 Proof Infoview | Alt + Shift + P |
-| 切換 CBGR 參考熱度圖 | Alt + Shift + E |
+| 開啟 Proof Infoview 與 CBGR 熱度圖 | Alt + Shift + P |
+| 檢查 CBGR 逃逸分析 | Alt + Shift + E |
 | 升級安全 CBGR 參考（`&T` → `&checked T`） | Alt + Shift + C |
 | 傳送代理訊息（當訊息編輯區聚焦時） | Command/Ctrl + Enter |
 
@@ -587,7 +588,7 @@ obligations）及其擁有者與被呼叫端。展開
   會揭露任何影響該宣告的**遞移公理（transitive axiom）**或
   **未證明相依性（unproved-dependency）**警告（`admit` / `sorry` / 未驗證的
   被呼叫端）。
-- **CBGR 參考熱度圖**（**Alt + Shift + E**）：直接在編輯器中疊加顯示逃逸分析
+- **CBGR 逃逸分析與參考熱度圖**（**Alt + Shift + E** 開啟逃逸分析；**Alt + Shift + P** 開啟 Proof Infoview 與 CBGR 熱度圖）：直接在編輯器中疊加顯示逃逸分析
   層級，讓您一眼區分預設的 `&T`（Tier 0）、編譯器證明的 `&checked T`（Tier
   1）與 `&unsafe T`（Tier 2）參考。對於經編譯器證明具逃逸安全性的參考，按下
   **Alt + Shift + C**（或使用行內程式碼動作）即可一鍵將 `&T` 安全升級為

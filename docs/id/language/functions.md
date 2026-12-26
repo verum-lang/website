@@ -4,7 +4,7 @@ title: Fungsi
 description: "Dokumentasi Verum: Fungsi."
 locale: "id"
 canonicalId: "language/functions"
-canonicalSha256: "62ce9219b1b6ccb0"
+canonicalSha256: "387560e6d70810a1"
 slug: "/id/docs/language/functions"
 ---
 
@@ -39,12 +39,16 @@ Lihat [injeksi konteks](./context-system.md),
 
 ## Pengubah fungsi {#function-modifiers}
 
-Urutan penting. Daftar lengkapnya, dari tata bahasa
-(`function_modifiers` dalam `verum.ebnf`):
+Visibilitas mendahului pengubah fungsi (`visibility` dan `function_modifiers`
+merupakan produksi terpisah dalam `verum.ebnf`). Bentuk visibilitas meliputi
+`public` (atau singkatan `pub`), `public(cog)`, `public(super)`, `public(in path)`,
+`internal` (saat ini dibatasi pada modul yang mendefinisikannya), `protected`, dan
+`private` (bawaan jika dihilangkan).
+
+Urutan penting untuk `function_modifiers`:
 
 | Pengubah | Arti | Implikasi |
 |----------|------|-----------|
-| `pub` / `internal` / `pub(super)` / `pub(in path)` | visibilitas | — |
 | `pure` | meminta pemeriksaan properti komputasional yang disimpulkan | tanpa perluasan klausa konteks; lihat batasan di bawah |
 | `meta` / `meta(N)` | dapat dieksekusi pada waktu kompilasi di tahap N | `pure`; hanya boleh `using` konteks meta |
 | `async` | dieksekusi secara *eager* dan mengembalikan hasil yang dideklarasikan | gunakan `spawn` untuk tugas terpisah; *future* eksplisit memiliki kontrak *polling*-nya sendiri |

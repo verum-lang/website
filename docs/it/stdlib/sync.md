@@ -13,7 +13,7 @@ status_defects:
     summary: "La compilazione nativa può rifiutare chiamate tramite un inizializzatore generico. Un wrapper che inoltra un riferimento a un record memorizzato può fallire quando il chiamante legge un campo."
 locale: "it"
 canonicalId: "stdlib/sync"
-canonicalSha256: "565690a8eed93ea3"
+canonicalSha256: "4e8b5f4548baff25"
 slug: "/it/docs/stdlib/sync"
 ---
 
@@ -45,6 +45,20 @@ e protocolli marcatori `Send`/`Sync`.
 
 Tutti i lock in questo modulo sono **basati su futex**: in caso di contesa il thread viene sospeso
 (o il task sui runtime asincroni) anziché eseguire busy-spinning.
+
+### Scelta di una primitiva di sincronizzazione {#choosing-a-primitive}
+
+| Esigenza | Primitiva | Note |
+|---|---|---|
+| Singolo contatore, flag o puntatore lock-free | `AtomicInt` / `AtomicU*` / `AtomicBool` / `AtomicPtr<T>` | Overhead minimo; scegliere esplicitamente `MemoryOrdering`. |
+| Mutua esclusione su stato mutabile condiviso | `Mutex<T>` | Accesso esclusivo; poisoning consultivo (`mutex.poison()`). |
+| Stato condiviso a prevalenza di lettura con scrittori occasionali | `RwLock<T>` | Lettori concorrenti, scritture esclusive con precedenza agli scrittori. |
+| Inizializzazione lazy una tantum | `Once` / `OnceLock<T>` | Esegue un inizializzatore una sola volta; `OnceLock<T>` memorizza il risultato. |
+| Permessi di concorrenza limitata | `Semaphore` / `SemaphoreGuard` | Conteggio di permessi; `Semaphore.binary()` equivale a `new(1)`. |
+| Attesa finché un predicato non diventa vero | `Condvar` + `Mutex<T>` | Ricontrollare il predicato in un ciclo tramite `wait_while`. |
+| Rendezvous / fasi di N thread a dimensione fissa | `Barrier` / `Phaser` / `CountDownLatch` | Un solo `is_leader()` per generazione di `Barrier`. |
+| Attesa del completamento di un gruppo dinamico di task | `WaitGroup` | `add(n)` prima dell'avvio, `done()` per ciascun worker, `wait()` per attendere il termine. |
+| Task asincroni non bloccanti su un esecutore | [`core.async`](/it/docs/stdlib/async) | Preferire i canali asincroni, `AsyncSemaphore` e `Nursery` invece di bloccare i thread del sistema operativo. |
 
 ## Stato del modulo {#module-status}
 
@@ -196,7 +210,10 @@ previsto di uscita dallo scope come garanzia di sincronizzazione verificata.
 
 ```verum
 {
-    let mut g = config.lock().unwrap_or_else(|p| p.into_inner());
+    let mut g = match config.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     g.apply(update);
 }   // punto di rilascio previsto; vedi la limitazione sulla durata di vita sopra
 ```
@@ -311,7 +328,7 @@ Un waiter acquisisce un'istantanea di una sequenza a 32 bit mentre detiene il mu
 
 `wait_timeout` restituisce `LockResult<(MutexGuard<T>, Bool)>`: il guard riacquisito abbinato direttamente a un flag booleano di timeout (`true` alla scadenza, `false` in caso di notifica o risveglio spurio). Una durata non positiva richiede il riacquisto immediato. Un mutex avvelenato restituisce `PoisonError<(MutexGuard<T>, Bool)>` contenente sia il guard sia il flag di timeout.
 
-L'interprete confronta la sequenza e registra il waiter sotto un unico lock di coda. Svegliare un indirizzo vuoto restituisce zero. Un broadcast raggiunge solo i thread registrati a quell'indirizzo. Una callback `ThreadBuilder.spawn` che chiama `Mutex.lock` o `Condvar.notify_one` può essere rifiutata perché il compilatore manca di evidenza delle proprietà sincrone per il metodo importato. Il blocco nativo dipende inoltre dalla pulizia del guard e dall'implementazione futex del target. L'emettitore futex nativo genera operazioni Darwin senza selezionare il sistema operativo target. [Implementazione del parking nell'interprete](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Implementazione futex nativa](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
+L'interprete confronta la sequenza e registra il waiter sotto un unico lock di coda. Svegliare un indirizzo vuoto restituisce zero. Un broadcast raggiunge solo i thread registrati a quell'indirizzo. Una callback `ThreadBuilder.spawn` che chiama `Mutex.lock` o `Condvar.notify_one` può essere rifiutata perché il compilatore manca di evidenza delle proprietà sincrone per il metodo importato. Il blocco nativo dipende inoltre dalla pulizia del guard e dall'implementazione futex del target (selezionando `__ulock_wait`/`__ulock_wake` di Darwin su macOS e `SYS_futex` diretto su Linux tramite controlli sul target-triple). [Implementazione del parking nell'interprete](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Implementazione futex nativa](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
 ```verum
 // `producer_consumer_pair<T>(initial: T) -> (Mutex<T>, Condvar)` accetta
@@ -320,13 +337,19 @@ L'interprete confronta la sequenza e registra il waiter sotto un unico lock di c
 let (mu, cv) = producer_consumer_pair(Deque.new());
 // Produttore
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q.push_back(msg);
     cv.notify_one();
 }
 // Consumatore
 {
-    let mut q = mu.lock().unwrap_or_else(|p| p.into_inner());
+    let mut q = match mu.lock() {
+        Result.Ok(guard) => guard,
+        Result.Err(poison) => poison.into_inner(),
+    };
     q = cv.wait_while(q, |q| q.is_empty()).unwrap();
     let msg = q.pop_front().unwrap();          // FIFO: davanti, non dietro
 }

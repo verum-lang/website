@@ -4,7 +4,7 @@ title: Syntaxe
 description: "La surface lexicale et syntaxique complète de Verum."
 locale: "fr"
 canonicalId: "language/syntax"
-canonicalSha256: "622f1f6496bd26cb"
+canonicalSha256: "df27f9ddb35f0ae8"
 slug: "/fr/docs/language/syntax"
 ---
 
@@ -306,18 +306,21 @@ true   false
 
 ### Littéraux adaptatifs au contexte {#context-adaptive-literals}
 
-Un petit ensemble de littéraux non textuels dispose d’une syntaxe
-dédiée :
+Les littéraux de couleur hexadécimale disposent d’une syntaxe littérale
+autonome dédiée :
 
 ```verum
 #FF0000             // couleur hexadécimale (RGB — 6 chiffres hexadécimaux)
 #FF0000FF           // couleur hexadécimale (RGBA — 8 chiffres hexadécimaux)
-@tag                // littéral-at (valeur d’étiquette)
-$identifier         // littéral-dollar (variable shell/macro)
 ```
 
 Les littéraux de couleur hexadécimale prennent 6 (RGB) ou 8 (RGBA)
-chiffres hexadécimaux sans suffixe de type.
+chiffres hexadécimaux sans suffixe de type. Les autres formes à sigille
+appartiennent à des contextes syntaxiques spécifiques plutôt qu’à des
+littéraux autonomes : `@name(...)` invoque une méta-fonction à la
+compilation (les noms inconnus déclenchent `E0410`), et `$ident` / `${expr}`
+sont des épissures de génération (*staging splices*) valides uniquement à
+l’intérieur des blocs `quote { ... }` / `meta` (`M401` en dehors).
 
 ### Commentaires {#comments}
 

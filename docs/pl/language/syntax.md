@@ -4,7 +4,7 @@ title: Składnia
 description: Kompletna powierzchnia leksykalna i składniowa języka Verum.
 locale: "pl"
 canonicalId: "language/syntax"
-canonicalSha256: "622f1f6496bd26cb"
+canonicalSha256: "df27f9ddb35f0ae8"
 slug: "/pl/docs/language/syntax"
 ---
 
@@ -296,17 +296,20 @@ true   false
 
 ### Literały kontekstowo-adaptacyjne {#context-adaptive-literals}
 
-Niewielki zbiór literałów nienapisowych ma dedykowaną składnię:
+Literały kolorów szesnastkowych mają dedykowaną samodzielną składnię literału:
 
 ```verum
 #FF0000             // kolor szesnastkowy (RGB — 6 cyfr hex)
 #FF0000FF           // kolor szesnastkowy (RGBA — 8 cyfr hex)
-@tag                // at-literał (wartość znacznika)
-$identifier         // literał dolarowy (zmienna powłoki/makra)
 ```
 
 Literały kolorów szesnastkowych przyjmują 6 (RGB) lub 8 (RGBA) cyfr
-szesnastkowych bez sufiksu typu.
+szesnastkowych bez sufiksu typu. Pozostałe formy z sygilem należą do
+określonych kontekstów składniowych, a nie są samodzielnymi literałami:
+`@name(...)` wywołuje metafunkcję czasu kompilacji (nieznane nazwy
+zgłaszają `E0410`), a `$ident` / `${expr}` są wstawieniami etapowania
+(staging splices) prawidłowymi wyłącznie wewnątrz bloków `quote { ... }` /
+ciał `meta` (`M401` poza nimi).
 
 ### Komentarze {#comments}
 

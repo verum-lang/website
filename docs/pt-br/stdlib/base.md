@@ -6,7 +6,7 @@ status: partial
 status_detail: "Suítes de conformidade do interpretador passam nos submódulos de core.base (com base/env e base/coercion marcados como complete e os tipos centrais como partial em INVENTORY.md); a paridade AOT nativa e casos de borda residuais de iterator/data/display permanecem rastreados por submódulo."
 locale: "pt-br"
 canonicalId: "stdlib/base"
-canonicalSha256: "c0d58d00374a8dab"
+canonicalSha256: "1cfb1e6e91a71860"
 slug: "/pt-br/docs/stdlib/base"
 ---
 
@@ -642,7 +642,10 @@ type ErrorProtocol is protocol extends ErrorSource {
     fn message(&self) -> Text;
     fn backtrace(&self) -> Maybe<Backtrace>;
 }
-type FromStr  is protocol { fn from_str(s: &Text) -> Result<Self, ParseError>; }
+type FromStr  is protocol {
+    type ParseError;
+    fn from_str(s: &Text) -> Result<Self, Self.ParseError>;
+}
 type ToString is protocol { fn to_string(&self) -> Text; }
 ```
 
@@ -951,7 +954,7 @@ O cursor retornado por `intersperse(separator)` clona seu separador armazenado u
 let s: Int = (0..100).filter(|x| x % 2 == 1).map(|x| x * x).sum();
 
 // primeiro primo > 1000
-let p = (1001..).find(|n| is_prime(n));
+let p = count_from(1001).find(|n| is_prime(n));
 
 // remove duplicatas de uma lista ordenada e junta com vírgulas
 let csv: Text = sorted.iter().dedup().map(|x| x.to_string())
@@ -1235,9 +1238,9 @@ let owned: &mut List<Int> = c.to_mut();   // clona se for Borrowed
 
 ### `Pin<T>` {#pin}
 
-`pin.set(value)` requer `T: Unpin`. Ele armazena a substituição e retorna o valor anterior. O chamador assume a propriedade desse valor e deve consumi-lo quando `T` for linear. Chamar `pin.into_inner()` transfere a substituição para o chamador.
+`Pin<T>` (`public type affine Pin<T> is { storage: Heap<T> }`) detém a posse de sua carga em uma alocação `Heap<T>` em um endereço estável através de movimentações do invólucro. O acesso compartilhado via `get_ref()` / `as_ref()` mantém a carga no lugar para qualquer `T`.
 
-O payload reside inline no invólucro. Mover o invólucro pode alterar o endereço do payload.
+`pin.set(value)` requer `T: Unpin`. Ele armazena a substituição e retorna o valor anterior. O chamador assume a propriedade desse valor e deve consumi-lo quando `T` for linear. Chamar `pin.into_inner()` extrai a carga (também requerendo `T: Unpin`).
 
 ### Auxiliares de ponteiro bruto e de memória {#raw-pointer-and-memory-helpers}
 

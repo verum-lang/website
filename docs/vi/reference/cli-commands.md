@@ -4,7 +4,7 @@ title: "Các lệnh CLI"
 description: "Tài liệu Verum: Các lệnh CLI."
 locale: "vi"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "080b5ba08a1dfb50"
+canonicalSha256: "5739c502866d1d00"
 slug: "/vi/docs/reference/cli-commands"
 ---
 
@@ -242,7 +242,7 @@ Các cờ:
 - `--stdin` — đọc mã nguồn từ đầu vào chuẩn và ghi kết quả đã định dạng ra stdout.
 - `--stdin-filename <PATH>` — tên tệp dùng cho chẩn đoán khi đọc từ `--stdin`.
 - `--threads <N>` — số lượng luồng worker khi định dạng nhiều tệp.
-- `--on-parse-error <MODE>` — hành vi khi một tệp không thể phân tích cú pháp (skip hoặc error).
+- `--on-parse-error <MODE>` — hành vi khi một tệp không thể phân tích cú pháp (`fallback`, `skip` hoặc `error`; mặc định `fallback`).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -369,9 +369,12 @@ dự án khi bỏ qua `FILE`). Xem thêm
 **[Kiểm chứng → Quy trình CLI](/vi/docs/verification/cli-workflow)**.
 
 **Chiến lược**:
-- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal |
-  fast | thorough | certified | synthesize` (bí danh: `none → runtime`,
-  `proof → formal`). **Mặc định `proof`** (= `formal`).
+- `--mode <strategy>` / `-m <strategy>` — `runtime | proof | thorough |
+  certified | compare | cubical | dependent`. **Mặc định `proof`**.
+  (`runtime` chỉ chạy các kiểm tra khi chạy; `thorough` cưỡng chế bất biến vòng lặp và
+  thước đo dừng; `certified` kiểm tra lại cấu thành của nhân chứng minh trước SMT;
+  `compare` đối chiếu chi phí khi chạy với chi phí chứng minh; `cubical` và `dependent`
+  bật các đường ống chiến thuật chuyên biệt.)
 - `--solver <auto|portfolio|capability>` — mặc định `auto`.
   Chọn chế độ điều phối kiểm chứng (`auto`, `portfolio` song song, hoặc
   định tuyến theo năng lực `capability`). Giá trị không xác định sẽ báo lỗi kèm danh sách giá trị được chấp nhận.

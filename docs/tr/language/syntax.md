@@ -4,7 +4,7 @@ title: Sözdizimi
 description: Verum'un eksiksiz sözcüksel ve sözdizimsel yüzeyi.
 locale: "tr"
 canonicalId: "language/syntax"
-canonicalSha256: "622f1f6496bd26cb"
+canonicalSha256: "df27f9ddb35f0ae8"
 slug: "/tr/docs/language/syntax"
 ---
 
@@ -296,17 +296,19 @@ true   false
 
 ### Bağlama uyarlanabilir değişmezler {#context-adaptive-literals}
 
-Küçük bir dizge-dışı değişmez kümesi özel sözdizimine sahiptir:
+Onaltılık renk değişmezleri özel tek başına değişmez sözdizimine sahiptir:
 
 ```verum
 #FF0000             // onaltılık renk (RGB — 6 onaltılık basamak)
 #FF0000FF           // onaltılık renk (RGBA — 8 onaltılık basamak)
-@tag                // at-değişmezi (etiket değeri)
-$identifier         // dolar değişmezi (kabuk/makro değişkeni)
 ```
 
 Onaltılık renk değişmezleri tür soneki olmadan 6 (RGB) veya 8 (RGBA) onaltılık
-basamak alır.
+basamak alır. Diğer mühür (sigil) biçimleri tek başına değişmezler yerine
+belirli sözdizimsel bağlamlara aittir: `@name(...)` bir derleme zamanı meta
+işlevini çağırır (bilinmeyen adlar `E0410` hatası verir) ve `$ident` / `${expr}`
+yalnızca `quote { ... }` / `meta` gövdeleri içinde geçerli olan aşamalama
+eklemeleridir (staging splices; dışarıda `M401`).
 
 ### Yorumlar {#comments}
 

@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 診断、補完、ホバー、篩型の反例、CBGR ヒント。
 locale: "ja"
 canonicalId: "tooling/lsp"
-canonicalSha256: "cd6d86c966da07cc"
+canonicalSha256: "82eb777b12ff0591"
 slug: "/ja/docs/tooling/lsp"
 ---
 
@@ -77,17 +77,19 @@ slug: "/ja/docs/tooling/lsp"
 ### フォーマット {#formatting}
 
 - `verum fmt` による**ファイル全体、選択範囲、および入力時フォーマット**（`}`、`;`、`\n`、および `|>` パイプライン向けの `>` でトリガー。`fmt.enabled` が `false` の場合は LSP 内蔵フォーマッタにフォールバック）。
-- `.verumfmt.toml` による設定が可能：
+- `verum.toml` または `.verum.toml` の `[fmt]`（または `[format]`）による設定が可能：
 
 ```toml
-# .verumfmt.toml
-[formatter]
-indent            = 4                # 2 | 4 | "tab"
-max_line_length   = 100
-trailing_comma    = "always"         # never | smart | always
-align_refinements = true             # { self... } 述語を揃える
-align_where       = true
-space_around_arrow = true
+# verum.toml
+[fmt]
+max_width      = 100
+indent_size    = 4
+use_spaces     = true
+trailing_comma = true
+sort_imports   = true
+
+[fmt.policy]
+on_parse_error = "fallback"  # fallback | skip | error
 ```
 
 ### リファクタリング {#refactoring}
@@ -258,6 +260,7 @@ args = ["lsp"]
 
 | メソッド | 用途 |
 |------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `verum/stdlibSource` | `core.*` モジュール URI に対して埋め込み標準ライブラリのソーステキストを返します（標準ライブラリへの定義ジャンプで使用）。 |
 | `verum/validateRefinement` | カーソル位置の篩型を検証します。反例とクイックフィックス編集を含む `{ status, valid, diagnostics, performance_ms }` を返します。 |
 | `verum/promoteToChecked` | 証明コメント付きで `&T` → `&checked T` にアップグレードします。適用すべき `TextEdit` 一覧を返します。 |
 | `verum/inferRefinement` | シンボルの使用箇所から最もタイトな篩型を推論します。`{ inferred_type, confidence, usages, edits }` を返します。 |
@@ -314,7 +317,7 @@ LSP はエディタのプロセス内、または長寿命のサーバーサブ�
 - **不正なエスケープシーケンス** — 終端されていない形式を含む、文字列リテラルおよび文字リテラル内の不正なエスケープ。
 - **ソース途中の NUL バイト**。
 
-サーバーの UTF-8 セーフなテキストプリミティブは `verum_common.text_utf8` に置かれており、LSP、REPL、診断システム、およびバイトコード逆アセンブラ間で共有されています。
+サーバーの UTF-8 セーフなテキストプリミティブは `verum_common::text_utf8` に置かれており、LSP、REPL、診断システム、およびバイトコード逆アセンブラ間で共有されています。
 
 - `clamp_to_char_boundary(text, byte_offset)` — バイトオフセットを直前の文字境界へ切り下げます。
 - `safe_prefix(text, byte_offset)` — UTF-8 セーフな `&text[..n]` の代替です。

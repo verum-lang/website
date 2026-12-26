@@ -4,13 +4,13 @@ title: 属性测试
 description: "Verum 文档：属性测试。"
 locale: "zh"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "4bb7b53e7bc312b2"
+canonicalSha256: "dadb2f7a1d011432"
 slug: "/zh/docs/tooling/property-testing"
 ---
 
 # 基于属性的测试 {#property-based-testing}
 
-Verum 原生提供一流的基于属性的测试（property-based testing）能力。只需用 `@property` 标注函数并为其提供带类型的参数，测试框架就会向其输入随机数据——默认 100 次——并在失败时自动执行集成收缩（integrated shrinking）。无需外部 crate，也无需编写 `Arbitrary` 样板代码。精化类型本身即可兼作生成器规格：`Int{ it > 0 && it <= 100 }` 会自动在界内生成值。
+Verum 原生提供一流的基于属性的测试（property-based testing）能力。只需用 `@property` 标注函数并为其提供带类型的参数，测试框架就会向其输入随机数据——默认 256 次（`[test].proptest_cases = 256`）——并在失败时自动执行集成收缩（integrated shrinking）。无需外部 crate，也无需编写 `Arbitrary` 样板代码。精化类型本身即可兼作生成器规格：`Int{ it > 0 && it <= 100 }` 会自动在界内生成值。
 
 :::tip{title="本页中的所有代码片段均可通过 `verum check`"}
 本页示例使用的是 `verum check` 与 `verum test` 支持的属性、生成器和断言（`@property`、`@property(runs = N, seed = 0x…)`、内置生成器、精化类型驱动的 `Int{…}` 边界，以及 `core.base.panic` 中的断言）。将其中任意示例复制到 `tests/*.vr` 即可直接运行。
@@ -67,7 +67,7 @@ test result: ok. 3 passed; 0 failed; 0 ignored
 ```
 @property discovered   →   read param types from AST
                        →   pick Generator per parameter
-                       →   loop N times (default 100):
+                       →   loop N times (default 256):
                              ├─  fresh SplitMix64 seed per iteration
                              ├─  sample each parameter independently
                              ├─  encode → VBC Value, call function
@@ -203,7 +203,7 @@ fn thorough(x: Int) { ... }
 
 | 键 | 类型 | 默认值 | 含义 |
 |-----|------|---------|---------|
-| `runs` | `Int` | `100` | 正整数迭代次数。仅对该条属性生效的局部覆盖。 |
+| `runs` | `Int` | `256` | 正整数迭代次数。仅对该条属性生效的局部覆盖（默认读取 `[test].proptest_cases`）。 |
 | `seed` | `Int` | 随机 | 将执行固定到单个种子。设置后，测试框架仅执行一次迭代，使该属性实质上等效于一个带硬编码输入的 `@test`。用于 CI 回归锁定。 |
 
 为属性加上 `@ignore` 即可像常规 `@test` 一样跳过它：

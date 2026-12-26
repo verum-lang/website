@@ -4,7 +4,7 @@ title: "Hello, World"
 description: "Chương trình Verum đầu tiên của bạn — lệnh print kinh điển, một kiểu tinh chỉnh và bộ giải SMT trong thực tế."
 locale: "vi"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/vi/docs/getting-started/hello-world"
 ---
 
@@ -156,23 +156,27 @@ Kiểu tinh chỉnh gắn một vị từ vào một kiểu dữ liệu. Mọi g
 Cập nhật `src/main.vr`:
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting` là một kiểu `Text` bị ràng buộc bởi một vị từ tinh chỉnh, còn `name` bị chặn ở mức `self.len() <= 50`. Việc chặn độ dài tham số đầu vào chính là yếu tố giúp hợp đồng trả về có thể chứng minh được: với một giá trị `Text` không bị chặn tùy ý, `"Hello, " + name + "!"` có thể vượt quá 100 byte và không bộ giải nào chứng minh được `Greeting`. Với `name.len() <= 50`, mọi giá trị trả về đều có độ dài từ 8 đến 58, do đó `!self.is_empty() && self.len() < 100` luôn đúng.
-
-Khi một biểu thức tinh chỉnh nằm trong mảnh quyết định được (decidable fragment) của bộ giải, backend SMT sẽ giải trừ nghĩa vụ chứng minh ở pha tĩnh và **không phát sinh bất kỳ kiểm tra khi chạy nào**. Dưới hồ sơ `application`, mọi kiểm tra mà bộ giải không thể giải trừ tĩnh sẽ chuyển về kiểm tra khẳng định khi chạy.
+`Port` là một kiểu `Int` bị ràng buộc bởi vị từ tinh chỉnh
+`self >= 1 && self <= 65535`. Vì `8080` và `443` thỏa mãn các cận
+ở pha tĩnh, backend SMT giải trừ cả hai nghĩa vụ tại điểm gọi
+ở thời điểm biên dịch (`verum verify` chứng minh `format_endpoint` chỉ trong vài mili-giây)
+và **không phát sinh kiểm tra khi chạy nào**. Dưới hồ sơ `application`, mọi
+nghĩa vụ tinh chỉnh mà bộ giải không thể giải trừ tĩnh sẽ chuyển về
+kiểm tra khẳng định khi chạy.
 
 ## Quan sát trình biên dịch từ chối kiểu tinh chỉnh bất khả thi {#seeing-the-compiler-reject-an-impossible-refinement}
 

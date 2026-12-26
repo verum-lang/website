@@ -6,7 +6,7 @@ status: partial
 status_detail: "La couverture de conformité en interpréteur et en natif couvre les intrinsèques arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor et gpu, avec des lacunes documentées en Tier-1 AOT par sous-module suivies dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "bcb83fe23f436972"
+canonicalSha256: "ecb832176be5b915"
 slug: "/fr/docs/stdlib/intrinsics"
 ---
 
@@ -228,9 +228,9 @@ opcode VBC dédié (`checked_rem`, `checked_shl`/`shr`,
 sont implémentées directement sous forme de corps Verum pur dans `core/intrinsics/arithmetic.vr`.
 Les déclarations explicites `mount X.{name}` lient directement le nom de l'intrinsèque monté
 sans collision avec des surcharges non montées. Les fonctions libres génériques `min`,
-`max` et `clamp` utilisent `minnum` et `maxnum` flottants dans leurs définitions sources ;
-pour un ordre entier exact, utilisez les méthodes sur récepteur `x.min(y)`, `x.max(y)` et
-`x.clamp(lo, hi)`.
+`max` et `clamp` s'abaissent via les intrinsèques de comparaison génériques (`le` / `ge`)
+pour assurer un ordre exact sur les types entiers comme flottants (en accord avec
+`x.min(y)`, `x.max(y)` et `x.clamp(lo, hi)`).
 
 **Limitation connue :**
 

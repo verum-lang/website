@@ -4,7 +4,7 @@ title: "構文"
 description: "Verum の字句構造および構文の全体像。"
 locale: "ja"
 canonicalId: "language/syntax"
-canonicalSha256: "622f1f6496bd26cb"
+canonicalSha256: "df27f9ddb35f0ae8"
 slug: "/ja/docs/language/syntax"
 ---
 
@@ -237,16 +237,14 @@ true   false
 
 ### 文脈適応リテラル {#context-adaptive-literals}
 
-少数の非文字列リテラルには専用の構文があります。
+16 進カラーリテラルには専用の独立したリテラル構文があります。
 
 ```verum
-#FF0000             // 16 進カラー（RGB — 16 進 6 桁）
-#FF0000FF           // 16 進カラー（RGBA — 16 進 8 桁）
-@tag                // at-リテラル（タグ値）
-$identifier         // dollar-リテラル（シェル / マクロ変数）
+#FF0000             // 16 進カラー（RGB — 6 桁の 16 進数）
+#FF0000FF           // 16 進カラー（RGBA — 8 桁の 16 進数）
 ```
 
-16 進カラーリテラルは型サフィックスなしの 6 桁（RGB）または 8 桁（RGBA）の 16 進数字を取ります。
+16 進カラーリテラルは型サフィックスなしの 6 桁（RGB）または 8 桁（RGBA）の 16 進数字を取ります。その他のシジル形式は独立したリテラルではなく特定の構文コンテキストに属します。`@name(...)` はコンパイル時メタ関数を呼び出し（未知の名前は `E0410` を発生）、`$ident` / `${expr}` は `quote { ... }` / `meta` 本体内部でのみ有効なステージングスプライスです（外部では `M401`）。
 
 ### コメント {#comments}
 

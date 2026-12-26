@@ -4,7 +4,7 @@ title: "Функції"
 description: "Документація Verum: функції."
 locale: "uk"
 canonicalId: "language/functions"
-canonicalSha256: "62ce9219b1b6ccb0"
+canonicalSha256: "387560e6d70810a1"
 slug: "/uk/docs/language/functions"
 ---
 
@@ -40,12 +40,16 @@ public async fn invoke(callback: async fn(&mut Int) -> Int,
 
 ## Модифікатори функцій {#function-modifiers}
 
-Порядок має значення. Повний список із граматики
-(`function_modifiers` у `verum.ebnf`):
+Видимість передує модифікаторам функцій (`visibility` і `function_modifiers`
+є окремими продукціями в `verum.ebnf`). Форми видимості: `public` (або
+скорочення `pub`), `public(cog)`, `public(super)`, `public(in path)`,
+`internal` (наразі обмежена визначальним модулем), `protected` і
+`private` (типово, коли опущено).
+
+Порядок має значення для `function_modifiers`:
 
 | Модифікатор | Значення | Передбачає |
 |-------------|----------|------------|
-| `pub` / `internal` / `pub(super)` / `pub(in path)` | видимість | — |
 | `pure` | вимагає перевірки виведених обчислювальних властивостей | без розширення клаузи контексту; див. обмеження нижче |
 | `meta` / `meta(N)` | виконується під час компіляції на етапі N | `pure`; може використовувати через `using` лише метаконтексти |
 | `async` | виконується енергійно й повертає оголошений результат | використовуйте `spawn` для окремої задачі; явні future мають власний контракт опитування (polling) |

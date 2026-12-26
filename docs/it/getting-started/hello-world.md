@@ -4,7 +4,7 @@ title: Hello, World
 description: "Il tuo primo programma Verum: la stampa canonica, un tipo di raffinamento e l'SMT in azione."
 locale: "it"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "4f2acd12efc3ca86"
+canonicalSha256: "21840992d10967d3"
 slug: "/it/docs/getting-started/hello-world"
 ---
 
@@ -176,32 +176,27 @@ soddisfarlo — verificato in fase di compilazione.
 Aggiorna `src/main.vr`:
 
 ```verum
-type Greeting is Text { !self.is_empty() && self.len() < 100 };
+type Port is Int { self >= 1 && self <= 65535 };
 
-fn greet(name: Text { self.len() <= 50 }) -> Greeting {
-    let msg = f"Hello, {name}!";
-    print(msg);
-    msg
+fn format_endpoint(host: Text, port: Port) -> Text {
+    let addr = f"{host}:{port}";
+    print(addr);
+    addr
 }
 
 fn main() {
-    greet("World");
-    greet("Verum");
+    format_endpoint("localhost", 8080);
+    format_endpoint("verum-lang.org", 443);
 }
 ```
 
-`Greeting` è un `Text` vincolato da un predicato di raffinamento, e `name` è
-limitato a `self.len() <= 50`. Limitare il parametro di input è ciò che rende
-dimostrabile il contratto di ritorno: con un `Text` arbitrario illimitato,
-`"Hello, " + name + "!"` potrebbe superare i 100 byte e nessun risolutore
-potrebbe dimostrare `Greeting`. Con `name.len() <= 50`, ogni valore restituito
-ha lunghezza compresa tra 8 e 58, quindi `!self.is_empty() && self.len() < 100`
-vale sempre.
-
-Quando un raffinamento rientra nel frammento decidibile del risolutore, il
-backend SMT assolve l'obbligo staticamente e **non viene emesso alcun controllo a
-runtime**. Sotto il profilo `application`, qualsiasi controllo che il risolutore
-non riesce a risolvere staticamente ricade in un'asserzione a runtime.
+`Port` è un `Int` vincolato dal predicato di raffinamento
+`self >= 1 && self <= 65535`. Poiché `8080` e `443` soddisfano i limiti
+staticamente, il backend SMT assolve entrambi gli obblighi ai siti di chiamata
+in fase di compilazione (`verum verify` dimostra `format_endpoint` in millisecondi)
+e **non viene emesso alcun controllo a runtime**. Sotto il profilo `application`,
+qualsiasi obbligo di raffinamento che il risolutore non riesce a risolvere
+staticamente ricade in un'asserzione a runtime.
 
 ## Vedere il compilatore rifiutare un raffinamento impossibile {#seeing-the-compiler-reject-an-impossible-refinement}
 

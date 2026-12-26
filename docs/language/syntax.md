@@ -291,17 +291,18 @@ true   false
 
 ### Context-adaptive literals
 
-A small set of non-string literals have dedicated syntax:
+Hex colour literals have dedicated standalone literal syntax:
 
 ```verum
 #FF0000             // hex colour (RGB — 6 hex digits)
 #FF0000FF           // hex colour (RGBA — 8 hex digits)
-@tag                // at-literal (tag value)
-$identifier         // dollar literal (shell/macro variable)
 ```
 
 Hex color literals take 6 (RGB) or 8 (RGBA) hex digits with no type
-suffix.
+suffix. Other sigil forms belong to specific syntactic contexts rather than
+standalone literals: `@name(...)` invokes a compile-time meta-function
+(unknown names raise `E0410`), and `$ident` / `${expr}` are staging splices
+valid only inside `quote { ... }` / `meta` bodies (`M401` outside).
 
 ### Comments
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器與原生一致性測試涵蓋 arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor 與 gpu 內建函式，各子模組已記錄的 Tier-1 AOT 落差則於 INVENTORY.md 中追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "bcb83fe23f436972"
+canonicalSha256: "ecb832176be5b915"
 slug: "/zh-tw/docs/stdlib/intrinsics"
 ---
 
@@ -152,7 +152,7 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 
 測試套件：`core-tests/intrinsics/arithmetic/`。
 
-**`--interp` 涵蓋範圍：** `add`、`sub`、`mul`、`div`、`rem`、`neg`、`abs`、`abs_signed`、`signum`；`checked_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`（含 `_u64`）；`add_overflow`、`sub_overflow`、`mul_overflow` 及 `overflowing_add`/`sub`/`mul`/`neg`/`shl`/`shr`；`wrapping_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`（`Int`）及特定位寬 `wrapping_*_u8`/`_i8`/`_u32`；`saturating_add`/`sub`/`mul`/`div`/`neg`/`abs` 及 `saturating_*_u8`/`_i8`/`_u16`/`_i16`/`_u32`/`_i32`/`_i64`；`widening_mul`、`widening_mul_signed`、`carrying_add`、`borrowing_sub`；比較包裝函式（`eq`/`ne`/`lt`/`le`/`gt`/`ge`）；以及整數工具函式（`leading_sign_bits`、`ilog2`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）。沒有專用 VBC 操作碼的操作（`checked_rem`、`checked_shl`/`shr`、`overflowing_neg`/`shl`/`shr`、`saturating_div`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`leading_sign_bits`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）皆在 `core/intrinsics/arithmetic.vr` 中直接以純 Verum 主體實作。明確的 `mount X.{name}` 宣告會直接繫結所掛載的內建函式名稱，而不會與未掛載的重載發生衝突。泛型自由函式 `min`、`max` 與 `clamp` 在其原始定義中使用浮點數 `minnum` 與 `maxnum`；若需精確的整數排序，請使用接收者方法 `x.min(y)`、`x.max(y)` 與 `x.clamp(lo, hi)`。
+**`--interp` 涵蓋範圍：** `add`、`sub`、`mul`、`div`、`rem`、`neg`、`abs`、`abs_signed`、`signum`；`checked_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`（含 `_u64`）；`add_overflow`、`sub_overflow`、`mul_overflow` 及 `overflowing_add`/`sub`/`mul`/`neg`/`shl`/`shr`；`wrapping_add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`shl`/`shr`（`Int`）及特定位寬 `wrapping_*_u8`/`_i8`/`_u32`；`saturating_add`/`sub`/`mul`/`div`/`neg`/`abs` 及 `saturating_*_u8`/`_i8`/`_u16`/`_i16`/`_u32`/`_i32`/`_i64`；`widening_mul`、`widening_mul_signed`、`carrying_add`、`borrowing_sub`；比較包裝函式（`eq`/`ne`/`lt`/`le`/`gt`/`ge`）；以及整數工具函式（`leading_sign_bits`、`ilog2`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）。沒有專用 VBC 操作碼的操作（`checked_rem`、`checked_shl`/`shr`、`overflowing_neg`/`shl`/`shr`、`saturating_div`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`leading_sign_bits`、`ilog10`、`is_power_of_two`、`checked_next_power_of_two`、`wrapping_next_power_of_two`）皆在 `core/intrinsics/arithmetic.vr` 中直接以純 Verum 主體實作。明確的 `mount X.{name}` 宣告會直接繫結所掛載的內建函式名稱，而不會與未掛載的重載發生衝突。泛型自由函式 `min`、`max` 與 `clamp` 會透過泛型比較內建函式（`le`／`ge`）降階，在整數與浮點數型別上皆能提供精確排序（與 `x.min(y)`、`x.max(y)` 與 `x.clamp(lo, hi)` 相同）。
 
 **已知限制：**
 

@@ -4,7 +4,7 @@ title: Sintaxe
 description: A superfície léxica e sintática completa de Verum.
 locale: "pt-br"
 canonicalId: "language/syntax"
-canonicalSha256: "622f1f6496bd26cb"
+canonicalSha256: "df27f9ddb35f0ae8"
 slug: "/pt-br/docs/language/syntax"
 ---
 
@@ -295,17 +295,18 @@ true   false
 
 ### Literais adaptativos ao contexto {#context-adaptive-literals}
 
-Um pequeno conjunto de literais que não são strings possui sintaxe dedicada:
+Literais de cor hexadecimal possuem sintaxe dedicada para literais autônomos:
 
 ```verum
 #FF0000             // hex colour (RGB — 6 hex digits)
 #FF0000FF           // hex colour (RGBA — 8 hex digits)
-@tag                // at-literal (tag value)
-$identifier         // dollar literal (shell/macro variable)
 ```
 
 Literais de cor hexadecimal recebem 6 (RGB) ou 8 (RGBA) dígitos hexadecimais sem sufixo
-de tipo.
+de tipo. Outras formas com sigilo pertencem a contextos sintáticos específicos, e não a
+literais autônomos: `@name(...)` invoca uma metafunção em tempo de compilação (nomes
+desconhecidos geram `E0410`), e `$ident` / `${expr}` são emendas (*splices*) de estágio
+válidas apenas dentro de blocos `quote { ... }` / corpos `meta` (`M401` fora deles).
 
 ### Comentários {#comments}
 

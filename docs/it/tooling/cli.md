@@ -4,7 +4,7 @@ title: CLI
 description: "Documentazione di Verum: CLI."
 locale: "it"
 canonicalId: "tooling/cli"
-canonicalSha256: "987ff1ed9a97ec59"
+canonicalSha256: "11e3b94b075e0213"
 slug: "/it/docs/tooling/cli"
 ---
 
@@ -224,7 +224,7 @@ rifiutato con una diagnosi (uscita 1), mai interpretato per tentativi.
 ## Verifica e analisi {#verification-analysis}
 
 ```bash
-verum verify FILE [--mode auto|runtime|proof|thorough|certified|compare|cubical|dependent] \
+verum verify FILE [--mode runtime|proof|thorough|certified|compare|cubical|dependent] \
                   [--function NAME] [--profile-obligation] [--export PATH] \
                   [--solver auto|portfolio|capability] [--timeout SECONDS] \
                   [--smt-proof-preference FORMAT] [--show-cost] [--profile] \

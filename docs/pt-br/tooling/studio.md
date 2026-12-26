@@ -4,7 +4,7 @@ title: Verum Studio
 description: Uma área de trabalho gráfica no navegador para edição Verum local e em nós remotos, depuração interativa de VBC, Proof Infoview, promoção de CBGR, checkpoints e colaboração com agentes sob revisão.
 locale: "pt-br"
 canonicalId: "tooling/studio"
-canonicalSha256: "349fb258db019346"
+canonicalSha256: "bf3e1868e7a14922"
 slug: "/pt-br/docs/tooling/studio"
 ---
 
@@ -191,7 +191,8 @@ usam as mesmas ações e verificações de disponibilidade.
 | Busca na área de trabalho | Command/Ctrl + Shift + F |
 | Ir para linha | Alt + G |
 | Ir para definição | F12 |
-| Ir para implementação | Alt + F12 |
+| Espiar definição | Alt + F12 |
+| Ir para implementação | Alt + Shift + F12 |
 | Encontrar todas as referências | Shift + F12 |
 | Símbolos do documento / Símbolos da área de trabalho | Command/Ctrl + Shift + O / Alt + Shift + O |
 | Hierarquia de chamadas | Alt + Shift + H |
@@ -203,8 +204,8 @@ usam as mesmas ações e verificações de disponibilidade.
 | Solicitar autocompletar | Ctrl + Espaço |
 | Alternar ponto de interrupção | F9 |
 | Depurador continuar / avançar / entrar / sair / parar | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
-| Abrir Proof Infoview | Alt + Shift + P |
-| Alternar mapa de calor de referências CBGR | Alt + Shift + E |
+| Abrir Proof Infoview e mapa de calor CBGR | Alt + Shift + P |
+| Inspecionar análise de escape CBGR | Alt + Shift + E |
 | Promover referência CBGR segura (`&T` → `&checked T`) | Alt + Shift + C |
 | Enviar mensagem ao agente, com o compositor em foco | Command/Ctrl + Enter |
 
@@ -698,7 +699,7 @@ Junto à reprodução de provas vinculada ao código-fonte, o Studio oferece doi
 painéis ao vivo de métodos formais conduzidos pela análise do compilador:
 
 - **Proof Infoview interativo** (**Alt + Shift + P**): Acompanha o cursor dentro de teoremas, lemas e funções com contrato para exibir objetivos de prova abertos, hipóteses e sugestões de táticas independentes de solver. Um **REPL de teste de táticas** em linha permite testar táticas candidatas contra o objetivo atual sem modificar o buffer, enquanto banners de honestidade exibem quaisquer avisos de **axioma transitivo** ou **dependência não provada** (`admit` / `sorry` / chamados não verificados) que afetam a declaração.
-- **Mapa de calor de referências CBGR** (**Alt + Shift + E**): Sobrepõe níveis da análise de escape diretamente no editor para que você distinga rapidamente referências padrão `&T` (Nível 0), `&checked T` comprovadas pelo compilador (Nível 1) e `&unsafe T` (Nível 2). Para referências comprovadamente seguras quanto a escape pelo compilador, pressione **Alt + Shift + C** (ou use a ação de código em linha) para promoção segura em um clique de `&T` para `&checked T`.
+- **Análise de escape e mapa de calor de referências CBGR** (**Alt + Shift + E** para análise de escape; **Alt + Shift + P** para Proof Infoview e mapa de calor CBGR): Sobrepõe níveis da análise de escape diretamente no editor para que você distinga rapidamente referências padrão `&T` (Nível 0), `&checked T` comprovadas pelo compilador (Nível 1) e `&unsafe T` (Nível 2). Para referências comprovadamente seguras quanto a escape pelo compilador, pressione **Alt + Shift + C** (ou use a ação de código em linha) para promoção segura em um clique de `&T` para `&checked T`.
 
 ## Trabalhar com um agente {#work-with-an-agent}
 

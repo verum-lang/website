@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Không gian làm việc đồ họa trên trình duyệt để chỉnh sửa mã Verum cục bộ và trên nút từ xa, gỡ lỗi VBC tương tác, Proof Infoview, thăng cấp CBGR, điểm kiểm tra và cộng tác tác nhân được xét duyệt."
 locale: "vi"
 canonicalId: "tooling/studio"
-canonicalSha256: "349fb258db019346"
+canonicalSha256: "bf3e1868e7a14922"
 slug: "/vi/docs/tooling/studio"
 ---
 
@@ -192,7 +192,8 @@ và kiểm tra tính khả dụng.
 | Tìm kiếm toàn không gian làm việc | Command/Ctrl + Shift + F |
 | Đi tới dòng | Alt + G |
 | Đi tới định nghĩa | F12 |
-| Đi tới triển khai | Alt + F12 |
+| Xem nhanh định nghĩa (Peek definition) | Alt + F12 |
+| Đi tới triển khai | Alt + Shift + F12 |
 | Tìm tất cả tham chiếu | Shift + F12 |
 | Ký hiệu tài liệu / Ký hiệu không gian làm việc | Command/Ctrl + Shift + O / Alt + Shift + O |
 | Phân cấp lời gọi (Call hierarchy) | Alt + Shift + H |
@@ -204,8 +205,8 @@ và kiểm tra tính khả dụng.
 | Yêu cầu tự động hoàn thành | Ctrl + Space |
 | Bật/tắt điểm dừng (breakpoint) | F9 |
 | Trình gỡ lỗi tiếp tục / bước qua / bước vào / bước ra / dừng | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
-| Mở Proof Infoview | Alt + Shift + P |
-| Bật/tắt bản đồ nhiệt tham chiếu CBGR | Alt + Shift + E |
+| Mở Proof Infoview & Bản đồ nhiệt CBGR | Alt + Shift + P |
+| Kiểm tra phân tích thoát CBGR | Alt + Shift + E |
 | Thăng cấp tham chiếu CBGR an toàn (`&T` → `&checked T`) | Alt + Shift + C |
 | Gửi tin nhắn tác nhân, khi khung soạn thảo đang được tập trung | Command/Ctrl + Enter |
 
@@ -724,7 +725,7 @@ pháp hình thức trực tiếp được dẫn động bởi phân tích của 
   ngữ trung thực làm nổi bật mọi cảnh báo **tiên đề bắc cầu** hoặc
   **phần phụ thuộc chưa được chứng minh** (`admit` / `sorry` / bên được gọi
   chưa kiểm chứng) đang ảnh hưởng tới khai báo.
-- **Bản đồ nhiệt tham chiếu CBGR** (**Alt + Shift + E**): Phủ các tầng phân
+- **Phân tích thoát & Bản đồ nhiệt tham chiếu CBGR** (**Alt + Shift + E** cho phân tích thoát; **Alt + Shift + P** cho Proof Infoview & Bản đồ nhiệt CBGR): Phủ các tầng phân
   tích thoát (escape analysis) trực tiếp lên trình soạn thảo để bạn phân biệt
   ngay lập tức tham chiếu mặc định `&T` (Tầng 0), `&checked T` đã được trình
   biên dịch chứng minh (Tầng 1) và `&unsafe T` (Tầng 2). Với các tham chiếu đã

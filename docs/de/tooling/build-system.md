@@ -4,7 +4,7 @@ title: "Build-System"
 description: "Verum-Dokumentation: Build-System."
 locale: "de"
 canonicalId: "tooling/build-system"
-canonicalSha256: "7ad4569d9e75f585"
+canonicalSha256: "fe8f6b13aefdc589"
 slug: "/de/docs/tooling/build-system"
 ---
 
@@ -18,21 +18,20 @@ und paralleler Ausführung aus.
 
 Drei integrierte Profile:
 
-- **`dev`** (Standard) — schnelle Kompilierung, Debug-Informationen, CBGR aktiv, `@verify(static)`.
-- **`release`** — LLVM -O3, LTO, gestrippt, aggressive CBGR-Promotion.
-- **`bench`** — Release + profilgestützte Hinweise, Debug-Symbole bleiben erhalten.
+- **`dev`** (Standard) — schnelle Kompilierung, Debug-Informationen, CBGR aktiv, `@verify(runtime)`.
+- **`release`** — LLVM `-O3`, LTO, aggressive CBGR-Promotion (`cbgr_checks = "optimized"`).
+- **`bench`** — Release-Optimierungen mit beibehaltenen Debug-Symbolen für das Profiling.
 
-Anpassung in `verum.toml`:
+Anpassung in `verum.toml` (`[profile.<name>]`-Felder aus `Profile`):
 
 ```toml
 [profile.release]
-optimize = "aggressive"        # none | balanced | aggressive
-lto      = "thin"              # off | thin | full
-codegen-units = 1              # weniger = bessere Optimierung, langsamere Kompilierung
-strip    = true
-panic    = "abort"             # abort | unwind
-debug    = false
-incremental = false            # sauberen Build bei jeder Änderung erzwingen
+opt_level     = 3              # 0 | 1 | 2 | 3
+lto           = true           # true | false
+codegen_units = 1              # weniger = bessere Optimierung, langsamere Kompilierung
+debug         = false
+incremental   = false          # sauberen Build bei jeder Änderung erzwingen
+cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
 
 [verify]
 default_strategy  = "formal"

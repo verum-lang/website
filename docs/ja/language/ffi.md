@@ -4,7 +4,7 @@ title: FFI（外部関数インタフェース）
 description: "Verum ドキュメント: FFI（外部関数インタフェース）。"
 locale: "ja"
 canonicalId: "language/ffi"
-canonicalSha256: "054986943d1a2907"
+canonicalSha256: "9ed28380ae66931b"
 slug: "/ja/docs/language/ffi"
 ---
 
@@ -102,7 +102,7 @@ ffi MyLib {
 - **`requires`** — 呼び出し側が保証しなければならない事前条件。
 - **`ensures`** — ライブラリが約束する事後条件。
 - **`memory_effects`** — 呼び出しが何の読み取り、書き込み、割り当て、解放を行うか。選択肢は次のとおりです。
-  - `Pure` — 副作用なし。
+  - `Pure` — メモリ副作用（読み取り、書き込み、割り当て、解放）なし。
   - `Reads(path)` — 指定されたメモリ領域から読み取る。
   - `Writes(path)` — 指定されたメモリ領域に書き込む。
   - `Allocates` — 新しいヒープメモリを割り当てる（呼び出し側が所有権を受け取る）。

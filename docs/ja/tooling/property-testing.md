@@ -4,13 +4,13 @@ title: プロパティテスト
 description: "Verum ドキュメント: プロパティテスト。"
 locale: "ja"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "4bb7b53e7bc312b2"
+canonicalSha256: "dadb2f7a1d011432"
 slug: "/ja/docs/tooling/property-testing"
 ---
 
 # プロパティベーステスト {#property-based-testing}
 
-Verum はファーストクラスのプロパティベーステストを標準で備えています。関数に `@property` を付け、型付きパラメータを与えるだけで、テストハーネスがランダムな入力（デフォルトで 100 回）を供給し、失敗時には統合シュリンク（integrated shrinking）を実行します。外部クレートも、`Arbitrary` のボイラープレートも不要です。さらに篩型がそのままジェネレータ仕様として機能するため、`Int{ it > 0 && it <= 100 }` は追加記述なしで範囲内の値として生成されます。
+Verum はファーストクラスのプロパティベーステストを標準で備えています。関数に `@property` を付け、型付きパラメータを与えるだけで、テストハーネスがランダムな入力（デフォルトで 256 回、`[test].proptest_cases = 256`）を供給し、失敗時には統合シュリンク（integrated shrinking）を実行します。外部クレートも、`Arbitrary` のボイラープレートも不要です。さらに篩型がそのままジェネレータ仕様として機能するため、`Int{ it > 0 && it <= 100 }` は追加記述なしで範囲内の値として生成されます。
 
 :::tip{title="このページのすべてのスニペットは `verum check` を通過します"}
 このページの例は、`verum check` および `verum test` でサポートされている属性、ジェネレータ、アサーション（`@property`、`@property(runs = N, seed = 0x…)`、組み込みジェネレータ、篩駆動の `Int{…}` 境界、`core.base.panic` のアサーション）を使用しています。いずれの例も `tests/*.vr` にコピーしてそのまま実行できます。
@@ -67,7 +67,7 @@ test result: ok. 3 passed; 0 failed; 0 ignored
 ```
 @property discovered   →   read param types from AST
                        →   pick Generator per parameter
-                       →   loop N times (default 100):
+                       →   loop N times (default 256):
                              ├─  fresh SplitMix64 seed per iteration
                              ├─  sample each parameter independently
                              ├─  encode → VBC Value, call function
@@ -203,7 +203,7 @@ fn thorough(x: Int) { ... }
 
 | キー | 型 | デフォルト | 意味 |
 |-----|------|---------|---------|
-| `runs` | `Int` | `100` | 正の反復回数。その特定のプロパティに対する個別の上書き設定です。 |
+| `runs` | `Int` | `256` | 正の反復回数。その特定のプロパティに対する個別の上書き設定です（デフォルトは `[test].proptest_cases`）。 |
 | `seed` | `Int` | ランダム | 実行を単一のシードに固定します。これを設定するとハーネスは 1 回だけ反復を実行するため、実質的にハードコードされた入力を持つ `@test` として動作します。CI での回帰固定に使用します。 |
 
 通常の `@test` と同様にスキップするには、`@property` に `@ignore` を付けます。

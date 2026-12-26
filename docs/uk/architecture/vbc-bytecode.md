@@ -4,7 +4,7 @@ title: Байткод VBC
 description: "Документація Verum: байткод VBC."
 locale: "uk"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "498264f38f3256c3"
+canonicalSha256: "3bb0d167c9a43d88"
 slug: "/uk/docs/architecture/vbc-bytecode"
 ---
 
@@ -186,8 +186,8 @@ metadata:            атрибути рівня модуля
 
 ### Сумісність архівів та видимість полів {#archive-compatibility-and-field-visibility}
 
-Поточна версія бінарного формату модуля VBC — **`2.155`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 155` у `crates/verum_vbc/src/format.rs`). Зовнішній
+Поточна версія бінарного формату модуля VBC — **`2.156`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 156` у `crates/verum_vbc/src/format.rs`). Зовнішній
 контейнер-архів `.vbca` має власну версію — **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` у
 `crates/verum_vbc/src/archive.rs`), що додає стиснені спільні сторінки

@@ -4,7 +4,7 @@ title: Testowanie własnościowe
 description: "Dokumentacja Verum: Testowanie własnościowe."
 locale: "pl"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "4bb7b53e7bc312b2"
+canonicalSha256: "dadb2f7a1d011432"
 slug: "/pl/docs/tooling/property-testing"
 ---
 
@@ -13,7 +13,7 @@ slug: "/pl/docs/tooling/property-testing"
 Verum dostarcza wbudowane, pierwszoplanowe testowanie oparte na
 własnościach. Oznacz funkcję atrybutem `@property`, nadaj jej typowane
 parametry, a środowisko uruchomieniowe poda jej losowe dane wejściowe —
-domyślnie 100 razy — wykonując zintegrowane kurczenie (shrinking) w razie
+domyślnie 256 razy (`[test].proptest_cases = 256`) — wykonując zintegrowane kurczenie (shrinking) w razie
 niepowodzenia. Bez zewnętrznych pakietów. Bez szablonowego kodu
 `Arbitrary`. Typy uściślające służą jednocześnie jako specyfikacje
 generatorów: `Int{ it > 0 && it <= 100 }` jest automatycznie generowany
@@ -82,7 +82,7 @@ dla każdego parametru i napędza interpreter VBC wewnątrz procesu:
 ```
 @property discovered   →   read param types from AST
                        →   pick Generator per parameter
-                       →   loop N times (default 100):
+                       →   loop N times (default 256):
                              ├─  fresh SplitMix64 seed per iteration
                              ├─  sample each parameter independently
                              ├─  encode → VBC Value, call function
@@ -257,7 +257,7 @@ fn thorough(x: Int) { ... }
 
 | Klucz | Typ | Domyślnie | Znaczenie |
 |-------|-----|-----------|-----------|
-| `runs` | `Int` | `100` | Dodatnia liczba iteracji. Nadpisanie stosowane wyłącznie do tej jednej własności. |
+| `runs` | `Int` | `256` | Dodatnia liczba iteracji. Nadpisanie stosowane wyłącznie do tej jednej własności (domyślnie `[test].proptest_cases`). |
 | `seed` | `Int` | losowy | Przypięcie wykonania do pojedynczego ziarna. Gdy jest ustawione, środowisko wykonuje dokładnie jedną iterację, czyniąc z własności w praktyce test `@test` ze sztywno zakodowanym wejściem. Używane do blokowania regresji w CI. |
 
 Umieść `@ignore` na własności, aby pominąć ją tak jak zwykły test `@test`:

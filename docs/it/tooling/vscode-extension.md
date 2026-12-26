@@ -4,7 +4,7 @@ title: Estensione per VS Code
 description: "Verum per VS Code — evidenziazione della sintassi, LSP, suggerimenti inline, debugger, dashboard di profilazione."
 locale: "it"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "f1e374f23bbb6881"
+canonicalSha256: "254ca5c16c4a1e46"
 slug: "/it/docs/tooling/vscode-extension"
 ---
 
@@ -208,10 +208,11 @@ letterale e struttura di attributo nella [specifica EBNF](../reference/grammar-e
 ha un corrispondente pattern TextMate. Punti chiave:
 
 - **Parole chiave**. Tutti e quattro i livelli — riservate (`let` / `fn` / `is`),
-  primarie (`type` / `where` / `using`), controllo di flusso, async, prove —
-  sono riconosciuti in modo esaustivo. Parole in stile Rust come `struct` /
-  `enum` / `trait` / `impl` / `ref` / `move` / `drop` **non** sono sintassi
-  Verum e non vengono evidenziate.
+  primarie (`type` / `where` / `using`), controllo di flusso, async, prove e
+  modificatori di proprietà (`ref` / `move`) — sono riconosciuti in modo
+  esaustivo. Le dichiarazioni in stile Rust come `struct` / `enum` / `trait`
+  e le macro con `!` **non** sono sintassi Verum e non vengono evidenziate
+  come parole chiave Verum.
 - **Stringhe**. Con triple virgolette `"""..."""` (sempre grezze, sempre
   multilinea), stringhe di byte `b"..."`, interpolate `f"..."` / `f"""..."""`
   (con scope interno di specifica di formato `{expr:format}`), letterali di

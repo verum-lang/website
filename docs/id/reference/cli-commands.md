@@ -4,7 +4,7 @@ title: Perintah CLI
 description: "Dokumentasi Verum: Perintah CLI."
 locale: "id"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "080b5ba08a1dfb50"
+canonicalSha256: "5739c502866d1d00"
 slug: "/id/docs/reference/cli-commands"
 ---
 
@@ -243,7 +243,7 @@ Flag:
 - `--stdin` — membaca sumber dari masukan standar dan menulis keluaran terformat ke stdout.
 - `--stdin-filename <PATH>` — nama berkas yang digunakan untuk diagnostik saat membaca dari `--stdin`.
 - `--threads <N>` — jumlah utas worker untuk pemformatan multi-berkas.
-- `--on-parse-error <MODE>` — perilaku saat berkas gagal diurai (lewati atau galat).
+- `--on-parse-error <MODE>` — perilaku saat berkas gagal diurai (`fallback`, `skip`, atau `error`; bawaan `fallback`).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -372,9 +372,13 @@ proyek, jika `FILE` dihilangkan). Lihat juga
 **[Verifikasi → Alur kerja CLI](/id/docs/verification/cli-workflow)**.
 
 **Strategi**:
-- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal |
-  fast | thorough | certified | synthesize` (alias: `none → runtime`,
-  `proof → formal`). **Bawaan `proof`** (= `formal`).
+- `--mode <strategy>` / `-m <strategy>` — `runtime | proof | thorough |
+  certified | compare | cubical | dependent`. **Bawaan `proof`**.
+  (`runtime` hanya menjalankan pemeriksaan waktu jalan; `thorough` menegakkan
+  invarian perulangan dan ukuran terminasi; `certified` memeriksa ulang
+  pembentukan kernel-bukti sebelum SMT; `compare` membandingkan biaya waktu
+  jalan vs pembuktian; `cubical` dan `dependent` mengaktifkan pipeline taktik
+  khusus.)
 - `--solver <auto|portfolio|capability>` — bawaan `auto`.
   Memilih mode pengiriman verifikasi (`auto`, `portfolio` paralel, atau
   perutean `capability`). Nilai yang tidak dikenal menghasilkan galat beserta daftar nilai yang diterima.

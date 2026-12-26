@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "α-cert / ε-cert işlemsel tutarlılığı için standart kütüphane taşıyıcıları, üç değerli karar verilebilirlik hükümleri ve doğrulama düzeyleri."
 locale: "tr"
 canonicalId: "verification/coherence"
-canonicalSha256: "57d4b9c9585abee3"
+canonicalSha256: "a308a357c9b4cc85"
 slug: "/tr/docs/verification/coherence"
 ---
 
@@ -20,9 +20,9 @@ hükmünü ve doğrulama düzeyi yüzeyini sunar.
 
 ## Doğrulama merdivenindeki tutarlı stratejiler {#coherent-strategies-on-the-verification-ladder}
 
-Üç işlemsel tutarlılık stratejisi, derleyici AST'sinde
-(`verum_ast::attr::VerificationMode`) ve standart kütüphanede
-(`core.verify.level.VerificationLevel`) özdeş biçimde tanımlanmıştır:
+Üç işlemsel tutarlılık stratejisi, derleyici AST'si
+(`verum_ast::attr::VerificationMode`) ile standart kütüphane
+(`core.verify.level.VerificationLevel`) arasında paylaşılmaktadır:
 
 | Strateji | ν | Davranış |
 |---|:-:|---|
@@ -30,9 +30,11 @@ hükmünü ve doğrulama düzeyi yüzeyini sunar.
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + çalışma zamanı ε-izleyicisi. İz sınırlı; ≤ 5 dk |
 | `@verify(coherent)` | ω·2+5 | α/ε çift yönlü denetim (katı). Tekil üstel; ≤ 30 dk |
 
-Her iki taraf da 12 doğrulama düzeyi varyantının tamamını sunar (`Runtime`,
+`core.verify.level.VerificationLevel` 12 varyant sunarken (`Runtime`,
 `Static`, `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
-`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`).
+`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), derleyici
+AST'si `verum_ast::attr::VerificationMode` 13 varyant tanımlar (aynı 12
+varyanta ek olarak `@verify(complexity_typed)` için `ComplexityTyped`).
 
 `requires_coherence_checker(level)` yüklemi, yalnızca `level` üç Coherent
 varyanttan biriyse `true` döndürür ve doğrulama dağıtımının

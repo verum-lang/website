@@ -4,7 +4,7 @@ title: 构建系统
 description: "Verum 文档：构建系统。"
 locale: "zh"
 canonicalId: "tooling/build-system"
-canonicalSha256: "7ad4569d9e75f585"
+canonicalSha256: "fe8f6b13aefdc589"
 slug: "/zh/docs/tooling/build-system"
 ---
 
@@ -16,21 +16,20 @@ slug: "/zh/docs/tooling/build-system"
 
 三种内置配置：
 
-- **`dev`**（默认）—— 快速编译、包含调试信息、启用 CBGR（基于能力与代际的引用）、`@verify(static)`。
-- **`release`** —— LLVM -O3、LTO、剥离符号、激进的 CBGR 提升优化。
-- **`bench`** —— release 配置加上面向剖析的提示，保留调试符号。
+- **`dev`**（默认）—— 快速编译、包含调试信息、启用 CBGR（基于能力与代际的引用）、`@verify(runtime)`。
+- **`release`** —— LLVM `-O3`、LTO、激进的 CBGR 提升优化（`cbgr_checks = "optimized"`）。
+- **`bench`** —— 开启 release 优化并保留调试符号以便性能剖析。
 
-可在 `verum.toml` 中自定义：
+可在 `verum.toml` 中自定义（`[profile.<name>]` 字段来自 `Profile`）：
 
 ```toml
 [profile.release]
-optimize = "aggressive"        # none | balanced | aggressive
-lto      = "thin"              # off | thin | full
-codegen-units = 1              # 越少则优化越好，但编译更慢
-strip    = true
-panic    = "abort"             # abort | unwind
-debug    = false
-incremental = false            # 每次变更强制全新构建
+opt_level     = 3              # 0 | 1 | 2 | 3
+lto           = true           # true | false
+codegen_units = 1              # 越少则优化越好，但编译更慢
+debug         = false
+incremental   = false          # 每次变更强制全新构建
+cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
 
 [verify]
 default_strategy  = "formal"

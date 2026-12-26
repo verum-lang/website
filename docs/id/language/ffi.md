@@ -4,7 +4,7 @@ title: FFI
 description: "Dokumentasi Verum: FFI."
 locale: "id"
 canonicalId: "language/ffi"
-canonicalSha256: "054986943d1a2907"
+canonicalSha256: "9ed28380ae66931b"
 slug: "/id/docs/language/ffi"
 ---
 
@@ -121,7 +121,7 @@ Komponen kontrak:
 - **`ensures`** — pascakondisi yang dijanjikan oleh pustaka.
 - **`memory_effects`** — apa yang dibaca, ditulis, dialokasikan, atau
   didealokasikan oleh pemanggilan. Opsi:
-  - `Pure` — tanpa efek.
+  - `Pure` — tanpa efek samping memori (pembacaan, penulisan, alokasi, atau dealokasi).
   - `Reads(path)` — membaca dari wilayah memori yang diberikan.
   - `Writes(path)` — menulis ke wilayah memori yang diberikan.
   - `Allocates` — mengalokasikan memori *heap* baru (pemanggil mengambil alih kepemilikan).

@@ -4,7 +4,7 @@ title: Тестування
 description: "Документація Verum: тестування."
 locale: "uk"
 canonicalId: "tooling/testing"
-canonicalSha256: "46e7e9e7b58de0d7"
+canonicalSha256: "52b4e628c3c691ad"
 slug: "/uk/docs/tooling/testing"
 ---
 
@@ -217,7 +217,7 @@ assert_ok(result);
 assert_err(result);
 
 // Додано для тестування еталонної якості
-assert_approx_eq(left, right, tolerance = 1e-9);  // порівняння Float
+assert_approx_eq(left, right, 1e-9);              // порівняння Float (позиційний допуск)
 assert_between(value, lo, hi);                    // включний діапазон
 assert_is_sorted(&list);                          // зростаючий порядок
 assert_contains(&list, &needle);                  // належність
@@ -251,7 +251,7 @@ assert(r.is_err());
 Тести властивостей приймають типізовані параметри. Обв’язка синтезує
 генератори з типів параметрів (включно з **типами-уточненнями** — тому
 `Int{ it > 0 && it < 1024 }` автоматично генерується в заданих межах),
-запускає функцію 100 разів за замовчуванням і звужує будь-який збій до
+запускає функцію 256 разів за замовчуванням (`[test].proptest_cases = 256`) і звужує будь-який збій до
 мінімального контрприкладу.
 
 ```verum

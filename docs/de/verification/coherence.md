@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Standardbibliotheks-Träger, dreiwertige Entscheidbarkeitsverdikte und Verifikationsstufen für operative α-cert-/ε-cert-Kohärenz."
 locale: "de"
 canonicalId: "verification/coherence"
-canonicalSha256: "57d4b9c9585abee3"
+canonicalSha256: "a308a357c9b4cc85"
 slug: "/de/docs/verification/coherence"
 ---
 
@@ -21,9 +21,9 @@ der Audit-Walker nutzen.
 
 ## Kohärente Strategien auf der Verifikationsleiter {#coherent-strategies-on-the-verification-ladder}
 
-Die drei Strategien für operative Kohärenz sind im Compiler-AST
-(`verum_ast::attr::VerificationMode`) und in der Standardbibliothek
-(`core.verify.level.VerificationLevel`) identisch definiert:
+Die drei Strategien für operative Kohärenz werden gemeinsam vom Compiler-AST
+(`verum_ast::attr::VerificationMode`) und der Standardbibliothek
+(`core.verify.level.VerificationLevel`) genutzt:
 
 | Strategie | ν | Verhalten |
 |---|:-:|---|
@@ -31,9 +31,11 @@ Die drei Strategien für operative Kohärenz sind im Compiler-AST
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + Laufzeit-ε-Monitor. Trace-beschränkt; ≤ 5 Min |
 | `@verify(coherent)` | ω·2+5 | Bidirektionale α/ε-Prüfung (strikt). Einfach-exponentiell; ≤ 30 Min |
 
-Beide Seiten stellen alle 12 Varianten der Verifikationsstufe bereit
-(`Runtime`, `Static`, `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`,
-`Certified`, `CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`).
+`core.verify.level.VerificationLevel` stellt 12 Varianten bereit (`Runtime`,
+`Static`, `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
+`CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), während der
+Compiler-AST `verum_ast::attr::VerificationMode` 13 Varianten definiert
+(dieselben 12 plus `ComplexityTyped` für `@verify(complexity_typed)`).
 
 Das Prädikat `requires_coherence_checker(level)` gibt genau dann `true` zurück,
 wenn `level` eine der drei Coherent-Varianten ist, wodurch der

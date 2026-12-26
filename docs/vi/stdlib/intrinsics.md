@@ -6,7 +6,7 @@ status: partial
 status_detail: "Độ bao phủ tuân thủ trên trình thông dịch và native trải rộng trên các hàm nội tại arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor và gpu, với các khoảng trống Tier-1 AOT theo từng mô-đun con đã được ghi nhận và theo dõi trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "bcb83fe23f436972"
+canonicalSha256: "ecb832176be5b915"
 slug: "/vi/docs/stdlib/intrinsics"
 ---
 
@@ -218,10 +218,9 @@ có mã thao tác VBC chuyên dụng (`checked_rem`, `checked_shl`/`shr`,
 được triển khai trực tiếp dưới dạng thân hàm Verum thuần túy trong
 `core/intrinsics/arithmetic.vr`. Các khai báo `mount X.{name}` tường minh gắn
 trực tiếp tên hàm nội tại đã nạp mà không xung đột với các hàm nạp chồng chưa
-nạp. Các hàm tự do tổng quát `min`, `max` và `clamp` dùng `minnum` và `maxnum`
-dấu phẩy động trong định nghĩa nguồn; để có thứ tự số nguyên chính xác, hãy
-dùng các phương thức trên đối tượng nhận `x.min(y)`, `x.max(y)` và
-`x.clamp(lo, hi)`.
+nạp. Các hàm tự do tổng quát `min`, `max` và `clamp` hạ tầng qua các hàm nội tại
+so sánh tổng quát (`le` / `ge`) để có thứ tự chính xác trên cả kiểu số nguyên
+lẫn dấu phẩy động (khớp với `x.min(y)`, `x.max(y)` và `x.clamp(lo, hi)`).
 
 **Hạn chế đã biết:**
 

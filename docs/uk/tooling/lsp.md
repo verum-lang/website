@@ -4,7 +4,7 @@ title: LSP
 description: "Language Server Protocol 3.17 — діагностика, автодоповнення, підказки при наведенні, контрприклади уточнень, підказки CBGR."
 locale: "uk"
 canonicalId: "tooling/lsp"
-canonicalSha256: "cd6d86c966da07cc"
+canonicalSha256: "82eb777b12ff0591"
 slug: "/uk/docs/tooling/lsp"
 ---
 
@@ -189,17 +189,19 @@ URI вихідного файлу та SHA-256 окремо від діагно�
 ### Форматування {#formatting}
 
 - **Форматування всього файлу, діапазону та під час введення** (спрацьовує на `}`, `;`, `\n` і `>` для конвеєрів `|>`) через `verum fmt` (із запасним вбудованим у LSP форматувальником, коли `fmt.enabled` має значення `false`).
-- Налаштовується через `.verumfmt.toml`:
+- Налаштовується через `[fmt]` (або `[format]`) у `verum.toml` або `.verum.toml`:
 
 ```toml
-# .verumfmt.toml
-[formatter]
-indent            = 4                # 2 | 4 | "tab"
-max_line_length   = 100
-trailing_comma    = "always"         # never | smart | always
-align_refinements = true             # вирівнювати предикати { self... }
-align_where       = true
-space_around_arrow = true
+# verum.toml
+[fmt]
+max_width      = 100
+indent_size    = 4
+use_spaces     = true
+trailing_comma = true
+sort_imports   = true
+
+[fmt.policy]
+on_parse_error = "fallback"  # fallback | skip | error
 ```
 
 ### Рефакторинг {#refactoring}
@@ -404,6 +406,7 @@ args = ["lsp"]
 
 | Метод                        | Призначення                                                                                                 |
 |------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `verum/stdlibSource`         | Повернути вбудований вихідний код стандартної бібліотеки для URI модуля `core.*` (використовується для переходу до визначення в stdlib). |
 | `verum/validateRefinement`   | Валідувати уточнення в позиції курсора; повертає `{ status, valid, diagnostics, performance_ms }` із контрприкладами та правками швидкого виправлення. |
 | `verum/promoteToChecked`     | Підвищити `&T` → `&checked T` із коментарем-доведенням; повертає `TextEdit` для застосування.               |
 | `verum/inferRefinement`      | Вивести найтісніший тип-уточнення для символу за його використаннями; повертає `{ inferred_type, confidence, usages, edits }`. |
@@ -519,7 +522,7 @@ LSP працює у процесі редактора або як довгожи
 - **Байтах NUL** посеред вихідного коду.
 
 UTF-8-безпечні текстові примітиви сервера містяться у
-`verum_common.text_utf8` і спільно використовуються в LSP, REPL,
+`verum_common::text_utf8` і спільно використовуються в LSP, REPL,
 діагностиці та дизасемблері байткоду:
 
 - `clamp_to_char_boundary(text, byte_offset)` — округляє байтовий

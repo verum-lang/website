@@ -4,7 +4,7 @@ title: Extensión de VS Code
 description: "Soporte del lenguaje Verum para Visual Studio Code: sintaxis, LSP, sugerencias integradas, depurador y panel de perfilado."
 locale: "es"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "f1e374f23bbb6881"
+canonicalSha256: "254ca5c16c4a1e46"
 slug: "/es/docs/tooling/vscode-extension"
 ---
 
@@ -208,10 +208,11 @@ literal y estructura de atributo en la [especificación EBNF](../reference/gramm
 tiene su patrón TextMate correspondiente. Puntos clave:
 
 - **Palabras clave**. Los cuatro niveles —reservadas (`let` / `fn` / `is`),
-  primarias (`type` / `where` / `using`), flujo de control, asincronía y prueba—
-  se reconocen exhaustivamente. Las palabras al estilo de Rust `struct` /
-  `enum` / `trait` / `impl` / `ref` / `move` / `drop` **no** forman parte de la
-  sintaxis de Verum y no se resaltan.
+  primarias (`type` / `where` / `using`), flujo de control, asincronía, prueba y
+  modificadores de propiedad (`ref` / `move`)— se reconocen exhaustivamente.
+  Las declaraciones al estilo de Rust `struct` / `enum` / `trait` y las macros
+  con `!` **no** forman parte de la sintaxis de Verum y no se resaltan como
+  palabras clave de Verum.
 - **Cadenas**. Comillas triples `"""..."""` (siempre sin escape y siempre
   multilínea), cadenas de bytes `b"..."`, interpoladas `f"..."` / `f"""..."""`
   (con ámbito interno para especificaciones de formato `{expr:format}`) y

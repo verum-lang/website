@@ -4,7 +4,7 @@ title: CLI Komutları
 description: "Verum dokümantasyonu: CLI Komutları."
 locale: "tr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "080b5ba08a1dfb50"
+canonicalSha256: "5739c502866d1d00"
 slug: "/tr/docs/reference/cli-commands"
 ---
 
@@ -213,7 +213,7 @@ Bayraklar:
 - `--stdin` — kaynağı standart girdiden okur ve biçimlendirilmiş çıktıyı stdout'a yazar.
 - `--stdin-filename <PATH>` — `--stdin` üzerinden okuma yapılırken tanılama için kullanılan dosya adı.
 - `--threads <N>` — çok dosyalı biçimlendirme için çalışan iş parçacığı sayısı.
-- `--on-parse-error <MODE>` — bir dosya ayrıştırılamadığında davranış (skip veya error).
+- `--on-parse-error <MODE>` — bir dosya ayrıştırılamadığında davranış (`fallback`, `skip` veya `error`; varsayılan `fallback`).
 - `--verbose`.
 
 ### `verum lint` {#verum-lint}
@@ -293,7 +293,13 @@ Belirtilen dosya üzerinde (veya `FILE` atlandığında tüm proje üzerinde) bi
 **[Doğrulama → CLI iş akışı](/tr/docs/verification/cli-workflow)**.
 
 **Strateji**:
-- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal | fast | thorough | certified | synthesize` (takma adlar: `none → runtime`, `proof → formal`). **Varsayılan `proof`** (= `formal`).
+- `--mode <strategy>` / `-m <strategy>` — `runtime | proof | thorough |
+  certified | compare | cubical | dependent`. **Varsayılan `proof`**.
+  (`runtime` yalnızca çalışma zamanı denetimlerini çalıştırır; `thorough` döngü
+  değişmezlerini ve sonlanma ölçütlerini zorunlu kılar; `certified` SMT öncesinde
+  kanıt çekirdeği oluşumunu yeniden denetler; `compare` çalışma zamanı ile kanıt
+  maliyetini karşılaştırır; `cubical` ve `dependent` özel taktik hatlarını
+  etkinleştirir.)
 - `--solver <auto|portfolio|capability>` — varsayılan `auto`.
   Doğrulama yönlendirme kipini seçer (`auto`, paralel `portfolio` veya `capability` yönlendirmesi). Bilinmeyen değerler kabul edilen değerler listesiyle hata verir.
 - `--timeout <SECONDS>` — temel çözücü zaman aşımı (varsayılan `120`).
