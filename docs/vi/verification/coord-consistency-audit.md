@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Tài liệu Verum: Kiểm toán nhất quán tọa độ + tính đúng đắn khuôn khổ."
 locale: "vi"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "ca8fd70c6dd1c336"
+canonicalSha256: "9aeecfc863a41167"
 slug: "/vi/docs/verification/coord-consistency-audit"
 ---
 
@@ -99,16 +99,16 @@ có mệnh đề là `true` chỉ chứng minh được `true`. Trước khi kh�
 
 ## `verum audit --coord-consistency` {#verum-audit-coord-consistency}
 
-Thu thập tọa độ theo từng khai báo từ các trích dẫn khuôn khổ và chú
-thích kiểm chứng bằng `invert_to_per_theorem`. Nó so sánh mỗi tọa độ
-được báo cáo với tọa độ trần của khuôn khổ được trích dẫn và phân loại
-các trích dẫn bị thiếu:
+Trong kết quả `verum audit --coord --format json` (lược đồ 3), `frameworks[].origin` cho biết nguồn gốc của từng nhãn. Nếu mọi tham chiếu đều có nguồn `catalogue`, `per_theorem[].dependency_max` chứa giá trị ν lớn nhất trong các tham chiếu dưới dạng chuỗi. `inferred_nu` còn tính cả `@verify` khi lấy giá trị lớn nhất. `inferred_tau` là phép hội của các giá trị τ được tham chiếu.
+
+Chỉ cần một tham chiếu có nguồn `unregistered` hoặc `meta_classifier` thì cả ba trường đều có giá trị `null`, ngay cả khi có `@verify`. `--coord-consistency` chỉ tính mỗi hàng vào một bộ đếm.
 
 | Phân loại | Định nghĩa | Ý nghĩa |
 |---|---|---|
-| `consistent` | `inferred_nu` khớp với ν trần của khuôn khổ được trích dẫn cao nhất | ν của định lý hoàn toàn đến từ các trích dẫn khuôn khổ |
-| `verify-lift` | `inferred_nu` khác với tọa độ trần của khuôn khổ được suy diễn | Báo cáo sai khác tọa độ suy ra từ chú thích; không kiểm tra chứng minh |
-| `missing-framework` | Định lý có `@verify(...)` nhưng **không có** trích dẫn `@framework(...)` | **Vi phạm** — khẳng định của định lý không có phả hệ khuôn khổ được ghi nhận |
+| `consistent` | `dependency_max ≠ null`, `inferred_nu = dependency_max` | Chiến lược giữ nguyên giá trị lớn nhất |
+| `verify_lift` | `inferred_nu > dependency_max` | Chiến lược làm tăng giá trị lớn nhất |
+| `unclassified` | `unregistered` / `meta_classifier` | Chỉ để tham khảo. Hãy kiểm tra các nhãn được trích dẫn |
+| `missing_framework` | Định lý có `@verify(...)` nhưng **không có** trích dẫn `@framework(...)` | **Vi phạm** — khẳng định của định lý không có phả hệ khuôn khổ được ghi nhận |
 
 Phần kiểm toán siêu dữ liệu vẫn tách biệt khỏi việc kiểm tra chứng minh.
 `infer_with_full_context` trong `crates/verum_kernel/src/infer.rs` mang
@@ -122,13 +122,52 @@ tính hợp lệ của chứng minh.
 
 ### Đầu ra minh họa {#coord-consistency-output}
 
-```text
-$ verum audit --coord-consistency
---> Coord-consistency audit (corpus-side supremum-of-cited-coords gate)
-scanned 33 files, 219 per-theorem-coord rows + 0 no-citation @verify items
-  consistent           84
-  verify_lift          135
-  missing_framework    0
+Các trường trích từ hai báo cáo
+
+`verum audit --coord --format json`
+
+```json
+{
+  "schema_version": 3,
+  "frameworks": [
+    {"framework": "diakrisis", "origin": "meta_classifier"},
+    {"framework": "owl2_fs", "origin": "catalogue"}
+  ],
+  "per_theorem": [
+    {
+      "frameworks_cited": ["owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": "1",
+      "inferred_nu": "2",
+      "inferred_tau": true,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    },
+    {
+      "frameworks_cited": ["diakrisis", "owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": null,
+      "inferred_nu": null,
+      "inferred_tau": null,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    }
+  ]
+}
+```
+
+`verum audit --coord-consistency --format json`
+
+```json
+{
+  "schema_version": 2,
+  "totals": {
+    "consistent": 0,
+    "verify_lift": 1,
+    "unclassified": 1,
+    "missing_framework": 0
+  }
+}
 ```
 
 Trình duyệt thoát với mã 1 nếu tìm thấy bất kỳ hàng `missing_framework`
@@ -136,15 +175,9 @@ nào.
 
 ### Đọc các phân loại {#reading-the-classifications}
 
-- `consistent` có nghĩa là tọa độ được báo cáo khớp với tọa độ trần của
-  khuôn khổ được trích dẫn. Đây không phải là kết quả xác nhận tính hợp
-  lệ của định lý.
-- `verify-lift` ghi nhận một sai khác tọa độ gắn với chiến lược kiểm
-  chứng. Chỉ riêng chú thích không giải quyết được các nghĩa vụ chứng
-  minh của nó.
-- `missing-framework` có nghĩa là một khai báo có chú thích kiểm chứng
-  nhưng không có trích dẫn khuôn khổ. Đây là vi phạm chính sách phả hệ,
-  không phải bằng chứng cho thấy mệnh đề là sai.
+Mỗi hàng trong `per_theorem` đều có `minimum_depth: null` và `minimum_status: "unproven"`. Để xác nhận độ sâu nhỏ nhất, cần có một nhân chứng chung ở độ sâu đó và chứng minh rằng không có nhân chứng chung ở bất kỳ độ sâu nào nhỏ hơn.
+
+Cho `k` là số tự nhiên bất kỳ, `n` là độ sâu và `w` là giá trị Boolean. Đặt `P(n,w) = (w = false ∨ k ≤ n)` và `Q(n,w) = (w = true)`. Ở độ sâu 0, `false` thỏa mãn P và `true` thỏa mãn Q. Chỉ `true` mới có thể là nhân chứng chung, do đó độ sâu chung nhỏ nhất là `k`, kể cả khi `k = 0`.
 
 ## Mẫu cổng CI {#ci-gate-pattern}
 

@@ -143,6 +143,10 @@ postcondition. Unsupported constructs are refused even in unused arguments or
 unreachable branches. Exhausting an input, proof, process or output budget is
 inconclusive; it never establishes a proof or a counterexample.
 
+Run `verum-source-replay --supervised < request.json` to monitor the child process's elapsed time and resident memory. Use `--supervised --check-requires` to check the entry conditions too. The `verum-source-supervised/1` receipt records the requested limits in `worker.requested` and the confirmed OS limits in `worker.installed`. Without confirmation, `worker.installed` is `null`.
+
+Read the overall `outcome` first. The supervisor distinguishes `resource_exhausted` from `rejected` and `unsupported`. An incomplete entry check prevents `accepted` even if the contract itself holds. When available, `report` contains the direct result. Native checking runs inside the source worker, so `report.native.worker` is `null`. To obtain a separate native receipt, submit `report.judgment` to `verum-proof`.
+
 The [transition fixture](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)
 expresses invariant preservation and pointwise refinement as ordinary Verum
 functions. The [contracted-call fixture](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/contracted_transition.vr)

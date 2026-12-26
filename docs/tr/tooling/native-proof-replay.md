@@ -4,7 +4,7 @@ title: Yerel kanıt yeniden oynatma
 description: "Verum belgeleri: Yerel kanıt yeniden oynatma."
 locale: "tr"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/tr/docs/tooling/native-proof-replay"
 ---
 
@@ -176,6 +176,10 @@ sözleşmesini tanımlar. Seçilen fonksiyonun açık bir sonkoşulu olmalıdır
 yapılar kullanılmayan argümanlarda veya erişilemeyen dallarda bile reddedilir. Bir girdi,
 kanıt, süreç veya çıktı bütçesinin tükenmesi sonuçsuzdur (`inconclusive`); hiçbir zaman
 bir kanıt veya karşı örnek oluşturmaz.
+
+Alt sürecin çalışma süresini ve fiziksel bellekte kapladığı alanı izlemek için `verum-source-replay --supervised < request.json` komutunu çalıştırın. Önkoşulları da denetlemek için `--supervised --check-requires` kullanın. `verum-source-supervised/1` kaydında `worker.requested` istenen sınırları, `worker.installed` ise işletim sisteminin doğruladığı sınırları gösterir. Doğrulama yoksa `worker.installed` değeri `null` olur.
+
+Önce `outcome` alanındaki genel sonucu okuyun. Gözetmen, kaynak tükenmesi (`resource_exhausted`), ret (`rejected`) ve desteklenmeyen durumlar (`unsupported`) arasında ayrım yapar. Sözleşme kanıtlanmış olsa bile önkoşul denetimi tamamlanmazsa sonuç `accepted` olamaz. Doğrudan denetimin sonucu varsa `report` alanında yer alır. Yerel denetim kaynak kodunu denetleyen süreçte yapıldığından `report.native.worker` değeri `null` olur. Ayrı bir yerel denetim kaydı almak için `report.judgment` değerini `verum-proof` programına iletin.
 
 [Geçiş düzeneği (transition fixture)](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)
 değişmez korunumunu ve noktasal iyileştirmeyi sıradan Verum fonksiyonları olarak ifade

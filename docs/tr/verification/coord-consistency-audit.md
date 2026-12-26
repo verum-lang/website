@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Verum belgeleri: Koordinat tutarlılığı + çerçeve sağlamlığı denetimleri."
 locale: "tr"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "ca8fd70c6dd1c336"
+canonicalSha256: "9aeecfc863a41167"
 slug: "/tr/docs/verification/coord-consistency-audit"
 ---
 
@@ -95,15 +95,16 @@ ve denetlenmiş kanıt ya da açık, gözden geçirilmiş bir varsayım sağlay�
 
 ## `verum audit --coord-consistency` {#verum-audit-coord-consistency}
 
-`invert_to_per_theorem` kullanarak çerçeve atıflarından ve doğrulama ek açıklamalarından
-bildirim başına koordinatları toplar. Bildirilen her koordinatı atıf yapılan çerçevenin
-yalın koordinatıyla karşılaştırır ve eksik atıfları sınıflandırır:
+`verum audit --coord --format json` çıktısında (şema 3) `frameworks[].origin` her etiketin kaynağını gösterir. Tüm başvuruların kaynağı `catalogue` ise `per_theorem[].dependency_max` başvurulardaki en büyük ν değerini dize olarak verir. `inferred_nu` en büyük değeri hesaplarken `@verify` bilgisini de kullanır. `inferred_tau` ise başvurulardaki tüm τ değerlerinin mantıksal VE işleminden elde edilir.
+
+Tek bir başvurunun kaynağı `unregistered` veya `meta_classifier` ise `@verify` bulunsa bile üç alan da `null` olur. `--coord-consistency` her satırı yalnızca bir sayaçta sayar.
 
 | Sınıflandırma | Tanım | Anlamı |
 |---|---|---|
-| `consistent` | `inferred_nu`, en yüksek atıflı çerçevenin yalın ν değeriyle eşleşir | Teoremin ν değeri yalnızca çerçeve atıflarından gelir |
-| `verify-lift` | `inferred_nu`, çıkarılan çerçevenin yalın koordinatından farklıdır | Ek açıklamadan türetilen koordinat farkını bildirir; bir kanıtı denetlemez |
-| `missing-framework` | Teoremde `@verify(...)` vardır ancak `@framework(...)` atfı **yoktur** | **İhlal** — teoremin iddiasının kayıtlı bir çerçeve soyu yoktur |
+| `consistent` | `dependency_max ≠ null`, `inferred_nu = dependency_max` | Strateji en büyük değeri değiştirmez |
+| `verify_lift` | `inferred_nu > dependency_max` | Strateji en büyük değeri yükseltir |
+| `unclassified` | `unregistered` / `meta_classifier` | Bilgi amaçlıdır. Başvurulan etiketleri kontrol edin |
+| `missing_framework` | Teoremde `@verify(...)` vardır ancak `@framework(...)` atfı **yoktur** | **İhlal** — teoremin iddiasının kayıtlı bir çerçeve soyu yoktur |
 
 Üstveri denetimi, kanıt denetiminden ayrı kalır. `crates/verum_kernel/src/infer.rs`
 içindeki `infer_with_full_context`, teorem koordinatını özyinelemeli türleme
@@ -115,26 +116,61 @@ tek başına bir denetim sınıflandırması kanıt geçerliliğini kurmaz.
 
 ### Örnek çıktı {#coord-consistency-output}
 
-```text
-$ verum audit --coord-consistency
---> Coord-consistency audit (corpus-side supremum-of-cited-coords gate)
-scanned 33 files, 219 per-theorem-coord rows + 0 no-citation @verify items
-  consistent           84
-  verify_lift          135
-  missing_framework    0
+İki rapordan seçilmiş alanlar
+
+`verum audit --coord --format json`
+
+```json
+{
+  "schema_version": 3,
+  "frameworks": [
+    {"framework": "diakrisis", "origin": "meta_classifier"},
+    {"framework": "owl2_fs", "origin": "catalogue"}
+  ],
+  "per_theorem": [
+    {
+      "frameworks_cited": ["owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": "1",
+      "inferred_nu": "2",
+      "inferred_tau": true,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    },
+    {
+      "frameworks_cited": ["diakrisis", "owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": null,
+      "inferred_nu": null,
+      "inferred_tau": null,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    }
+  ]
+}
+```
+
+`verum audit --coord-consistency --format json`
+
+```json
+{
+  "schema_version": 2,
+  "totals": {
+    "consistent": 0,
+    "verify_lift": 1,
+    "unclassified": 1,
+    "missing_framework": 0
+  }
+}
 ```
 
 Gezgin, herhangi bir `missing_framework` satırı bulunursa 1 çıkış koduyla sonlanır.
 
 ### Sınıflandırmaları okuma {#reading-the-classifications}
 
-- `consistent`, bildirilen koordinatın atıf yapılan çerçevenin yalın koordinatıyla
-  eşleştiği anlamına gelir. Bir teorem geçerliliği sonucu değildir.
-- `verify-lift`, doğrulama stratejisiyle ilişkili bir koordinat farkını kaydeder.
-  Tek başına bir ek açıklama kanıt yükümlülüklerini çözmez.
-- `missing-framework`, bir bildirimin çerçeve atfı olmaksızın bir doğrulama ek
-  açıklamasına sahip olduğu anlamına gelir. Bu bir soy-ilkesi ihlalidir, önermenin
-  yanlış olduğunun bir gösterimi değildir.
+`per_theorem` içindeki her satırda `minimum_depth: null` ve `minimum_status: "unproven"` yer alır. En küçük derinliği doğrulamak için o derinlikte ortak bir tanık ve daha küçük hiçbir derinlikte böyle bir tanık bulunmadığının kanıtı gerekir.
+
+`k` herhangi bir doğal sayı, `n` derinlik ve `w` bir Boole değeri olsun. `P(n,w) = (w = false ∨ k ≤ n)` ve `Q(n,w) = (w = true)` olarak tanımlayalım. Sıfır derinliğinde `false` P koşulunu, `true` ise Q koşulunu sağlar. Ortak tanık yalnızca `true` olabileceğinden en küçük ortak derinlik `k` olur. Bu sonuç `k = 0` için de geçerlidir.
 
 ## CI geçit kalıbı {#ci-gate-pattern}
 

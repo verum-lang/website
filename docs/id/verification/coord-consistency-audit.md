@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Dokumentasi Verum: Audit konsistensi koordinat + kesahihan kerangka kerja."
 locale: "id"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "ca8fd70c6dd1c336"
+canonicalSha256: "9aeecfc863a41167"
 slug: "/id/docs/verification/coord-consistency-audit"
 ---
 
@@ -97,16 +97,16 @@ dan sertakan bukti yang diperiksa atau asumsi eksplisit yang telah ditinjau.
 
 ## `verum audit --coord-consistency` {#verum-audit-coord-consistency}
 
-Mengumpulkan koordinat per deklarasi dari sitasi kerangka kerja dan anotasi
-verifikasi menggunakan `invert_to_per_theorem`. Perintah ini membandingkan
-setiap koordinat yang dilaporkan dengan koordinat polos kerangka kerja yang
-disitir dan mengklasifikasikan sitasi yang hilang:
+Dalam keluaran `verum audit --coord --format json` (skema 3), `frameworks[].origin` menunjukkan asal setiap label. Jika semua rujukan berasal dari `catalogue`, `per_theorem[].dependency_max` memuat nilai ν terbesar dari semua rujukan dalam bentuk string. `inferred_nu` juga memperhitungkan `@verify` saat menentukan nilai maksimum. `inferred_tau` adalah konjungsi semua nilai τ yang dirujuk.
+
+Satu rujukan dengan asal `unregistered` atau `meta_classifier` membuat ketiga kolom bernilai `null`, meskipun ada `@verify`. Dalam `--coord-consistency`, setiap baris hanya menambah satu penghitung.
 
 | Klasifikasi | Definisi | Artinya |
 |---|---|---|
-| `consistent` | `inferred_nu` cocok dengan ν polos dari kerangka kerja yang paling tinggi disitir | ν teorema semata-mata berasal dari sitasi kerangka kerja |
-| `verify-lift` | `inferred_nu` berbeda dari koordinat polos kerangka kerja yang disimpulkan | Melaporkan selisih koordinat yang diturunkan dari anotasi; tidak memeriksa bukti |
-| `missing-framework` | Teorema memiliki `@verify(...)` tetapi **tidak** memiliki sitasi `@framework(...)` | **Pelanggaran** — klaim teorema tidak memiliki silsilah kerangka kerja yang tercatat |
+| `consistent` | `dependency_max ≠ null`, `inferred_nu = dependency_max` | Strategi mempertahankan nilai maksimum |
+| `verify_lift` | `inferred_nu > dependency_max` | Strategi menaikkan nilai maksimum |
+| `unclassified` | `unregistered` / `meta_classifier` | Hanya sebagai informasi. Periksa label yang dirujuk |
+| `missing_framework` | Teorema memiliki `@verify(...)` tetapi **tidak** memiliki sitasi `@framework(...)` | **Pelanggaran** — klaim teorema tidak memiliki silsilah kerangka kerja yang tercatat |
 
 Audit metadata tetap terpisah dari pemeriksaan bukti.
 `infer_with_full_context` di `crates/verum_kernel/src/infer.rs` membawa
@@ -119,13 +119,52 @@ klasifikasi audit saja tidak menetapkan keabsahan bukti.
 
 ### Keluaran ilustratif {#coord-consistency-output}
 
-```text
-$ verum audit --coord-consistency
---> Coord-consistency audit (corpus-side supremum-of-cited-coords gate)
-scanned 33 files, 219 per-theorem-coord rows + 0 no-citation @verify items
-  consistent           84
-  verify_lift          135
-  missing_framework    0
+Cuplikan kedua laporan
+
+`verum audit --coord --format json`
+
+```json
+{
+  "schema_version": 3,
+  "frameworks": [
+    {"framework": "diakrisis", "origin": "meta_classifier"},
+    {"framework": "owl2_fs", "origin": "catalogue"}
+  ],
+  "per_theorem": [
+    {
+      "frameworks_cited": ["owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": "1",
+      "inferred_nu": "2",
+      "inferred_tau": true,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    },
+    {
+      "frameworks_cited": ["diakrisis", "owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": null,
+      "inferred_nu": null,
+      "inferred_tau": null,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    }
+  ]
+}
+```
+
+`verum audit --coord-consistency --format json`
+
+```json
+{
+  "schema_version": 2,
+  "totals": {
+    "consistent": 0,
+    "verify_lift": 1,
+    "unclassified": 1,
+    "missing_framework": 0
+  }
+}
 ```
 
 Penelusur keluar dengan kode 1 jika ditemukan baris `missing_framework`
@@ -133,13 +172,9 @@ apa pun.
 
 ### Membaca klasifikasi {#reading-the-classifications}
 
-- `consistent` berarti koordinat yang dilaporkan cocok dengan koordinat polos
-  kerangka kerja yang disitir. Ini bukan hasil keabsahan teorema.
-- `verify-lift` mencatat selisih koordinat yang terkait dengan strategi
-  verifikasi. Anotasi saja tidak menuntaskan kewajiban pembuktiannya.
-- `missing-framework` berarti deklarasi memiliki anotasi verifikasi tanpa
-  sitasi kerangka kerja. Ini merupakan pelanggaran kebijakan silsilah, bukan
-  demonstrasi bahwa proposisinya salah.
+Setiap baris `per_theorem` memuat `minimum_depth: null` dan `minimum_status: "unproven"`. Untuk membuktikan kedalaman minimum, diperlukan saksi bersama pada kedalaman itu dan bukti bahwa saksi bersama tidak ada pada kedalaman yang lebih kecil.
+
+Misalkan `k` bilangan asli sembarang, `n` kedalaman dan `w` nilai Boolean. Definisikan `P(n,w) = (w = false ∨ k ≤ n)` dan `Q(n,w) = (w = true)`. Pada kedalaman nol, `false` memenuhi P dan `true` memenuhi Q. Hanya `true` yang dapat menjadi saksi bersama, sehingga kedalaman bersama minimum adalah `k`, termasuk saat `k = 0`.
 
 ## Pola gerbang CI {#ci-gate-pattern}
 

@@ -4,7 +4,7 @@ title: 네이티브 증명 리플레이
 description: "Verum 문서: 네이티브 증명 리플레이."
 locale: "ko"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/ko/docs/tooling/native-proof-replay"
 ---
 
@@ -180,6 +180,10 @@ target/debug/verum-source-replay --worker < request.json
 있어야 합니다. 지원되지 않는 구문은 사용되지 않는 인자나 도달할 수 없는 분기에서도
 거부됩니다. 입력, 증명, 프로세스 또는 출력 예산을 소진하면 결과는
 미결(inconclusive)이 되며, 증명이나 반례를 절대 확립하지 않습니다.
+
+자식 프로세스의 경과 시간과 상주 메모리 사용량을 감시하려면 `verum-source-replay --supervised < request.json`을 실행합니다. 사전 조건도 검사하려면 `--supervised --check-requires`를 사용합니다. `verum-source-supervised/1` 형식의 기록에서 `worker.requested`는 요청한 제한을, `worker.installed`는 운영 체제에서 확인한 제한을 나타냅니다. 확인할 수 없으면 `worker.installed`는 `null`입니다.
+
+먼저 전체 판정인 `outcome`을 확인하십시오. 자원 소진은 `resource_exhausted`, 거부는 `rejected`, 미지원은 `unsupported`로 표시됩니다. 계약 자체가 증명되었더라도 사전 조건 검사가 끝나지 않으면 `accepted`가 될 수 없습니다. 직접 검사 결과가 있으면 `report`에 담깁니다. 네이티브 검사는 소스 코드 검사 프로세스 안에서 실행되므로 `report.native.worker`는 `null`입니다. 별도의 네이티브 검사 기록을 얻으려면 `report.judgment`를 `verum-proof`에 전달합니다.
 
 [전이 픽스처](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)는
 불변식 보존과 점별 정제(pointwise refinement)를 일반 Verum 함수로 표현합니다.

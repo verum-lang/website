@@ -4,7 +4,7 @@ title: Rejeu de preuves natif
 description: "Documentation Verum : Rejeu de preuves natif."
 locale: "fr"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/fr/docs/tooling/native-proof-replay"
 ---
 
@@ -179,6 +179,10 @@ doit posséder une postcondition explicite. Les constructions non prises en char
 refusées même dans les arguments inutilisés ou les branches inatteignables. L’épuisement
 d’un budget d’entrées, de preuve, de processus ou de sortie est non concluant ; il
 n’établit jamais une preuve ni un contre-exemple.
+
+Exécutez `verum-source-replay --supervised < request.json` pour surveiller le temps écoulé et la mémoire résidente du processus enfant. Utilisez `--supervised --check-requires` pour vérifier aussi les préconditions. Le reçu `verum-source-supervised/1` indique les limites demandées dans `worker.requested` et celles que le système d’exploitation a confirmées dans `worker.installed`. Sans confirmation, `worker.installed` vaut `null`.
+
+Consultez d’abord le résultat global `outcome`. Le superviseur distingue l’épuisement des ressources (`resource_exhausted`), le rejet (`rejected`) et l’absence de prise en charge (`unsupported`). Une vérification incomplète des préconditions exclut `accepted`, même si le contrat est démontré. Le champ `report` contient le résultat direct lorsqu’il est disponible. La vérification native s’effectue dans le processus qui vérifie le code source, donc `report.native.worker` vaut `null`. Pour obtenir un reçu natif distinct, transmettez `report.judgment` à `verum-proof`.
 
 La
 [fixture de transition](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)

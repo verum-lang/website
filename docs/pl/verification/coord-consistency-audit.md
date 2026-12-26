@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Dokumentacja języka Verum: Audyty spójności współrzędnych i poprawności ram."
 locale: "pl"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "ca8fd70c6dd1c336"
+canonicalSha256: "9aeecfc863a41167"
 slug: "/pl/docs/verification/coord-consistency-audit"
 ---
 
@@ -100,16 +100,16 @@ lub jawne, poddane przeglądowi założenie.
 
 ## `verum audit --coord-consistency` {#verum-audit-coord-consistency}
 
-Zbiera współrzędne dla poszczególnych deklaracji z cytowań ram oraz
-adnotacji weryfikacyjnych przy użyciu `invert_to_per_theorem`. Porównuje
-każdą zaraportowaną współrzędną z gołą współrzędną cytowanej ramy
-i klasyfikuje brakujące cytowania:
+W wyniku `verum audit --coord --format json` (schemat 3) pole `frameworks[].origin` podaje pochodzenie każdej etykiety. Jeśli wszystkie odwołania mają wartość `catalogue`, `per_theorem[].dependency_max` zawiera największe cytowane ν jako ciąg znaków. `inferred_nu` uwzględnia w maksimum także `@verify`. `inferred_tau` to koniunkcja cytowanych wartości τ.
+
+Wystarczy jedno odwołanie z wartością `unregistered` lub `meta_classifier`, aby wszystkie trzy pola przyjęły wartość `null`, nawet przy `@verify`. W `--coord-consistency` każdy wiersz zwiększa tylko jeden licznik.
 
 | Klasyfikacja | Definicja | Co oznacza |
 |---|---|---|
-| `consistent` | `inferred_nu` odpowiada gołemu ν maksymalnie cytowanej ramy | Wartość ν twierdzenia pochodzi wyłącznie z cytowań ram |
-| `verify-lift` | `inferred_nu` różni się od gołej współrzędnej wywnioskowanej ramy | Raportuje różnicę współrzędnych wynikającą z adnotacji; nie sprawdza dowodu |
-| `missing-framework` | Twierdzenie ma `@verify(...)`, ale **nie** ma cytowania `@framework(...)` | **Naruszenie** — twierdzenie nie ma zarejestrowanego rodowodu ramy |
+| `consistent` | `dependency_max ≠ null`, `inferred_nu = dependency_max` | Strategia zachowuje maksimum |
+| `verify_lift` | `inferred_nu > dependency_max` | Strategia podnosi maksimum |
+| `unclassified` | `unregistered` / `meta_classifier` | Informacja pomocnicza. Sprawdź cytowane etykiety |
+| `missing_framework` | Twierdzenie ma `@verify(...)`, ale **nie** ma cytowania `@framework(...)` | **Naruszenie** — twierdzenie nie ma zarejestrowanego rodowodu ramy |
 
 Audyt metadanych pozostaje oddzielony od sprawdzania dowodów.
 `infer_with_full_context` w `crates/verum_kernel/src/infer.rs` przenosi
@@ -123,13 +123,52 @@ audytowa nie ustanawia poprawności dowodu.
 
 ### Przykładowe wyjście {#coord-consistency-output}
 
-```text
-$ verum audit --coord-consistency
---> Coord-consistency audit (corpus-side supremum-of-cited-coords gate)
-scanned 33 files, 219 per-theorem-coord rows + 0 no-citation @verify items
-  consistent           84
-  verify_lift          135
-  missing_framework    0
+Wybrane pola z obu raportów
+
+`verum audit --coord --format json`
+
+```json
+{
+  "schema_version": 3,
+  "frameworks": [
+    {"framework": "diakrisis", "origin": "meta_classifier"},
+    {"framework": "owl2_fs", "origin": "catalogue"}
+  ],
+  "per_theorem": [
+    {
+      "frameworks_cited": ["owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": "1",
+      "inferred_nu": "2",
+      "inferred_tau": true,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    },
+    {
+      "frameworks_cited": ["diakrisis", "owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": null,
+      "inferred_nu": null,
+      "inferred_tau": null,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    }
+  ]
+}
+```
+
+`verum audit --coord-consistency --format json`
+
+```json
+{
+  "schema_version": 2,
+  "totals": {
+    "consistent": 0,
+    "verify_lift": 1,
+    "unclassified": 1,
+    "missing_framework": 0
+  }
+}
 ```
 
 Przebieg kończy się kodem wyjścia 1, jeśli znaleziono jakikolwiek wiersz
@@ -137,14 +176,9 @@ Przebieg kończy się kodem wyjścia 1, jeśli znaleziono jakikolwiek wiersz
 
 ### Interpretacja klasyfikacji {#reading-the-classifications}
 
-- `consistent` oznacza, że zaraportowana współrzędna odpowiada gołej
-  współrzędnej cytowanej ramy. Nie jest to wynik potwierdzający ważność
-  twierdzenia.
-- `verify-lift` rejestruje różnicę współrzędnych powiązaną ze strategią
-  weryfikacji. Sama adnotacja nie rozstrzyga swoich zobowiązań dowodowych.
-- `missing-framework` oznacza, że deklaracja posiada adnotację
-  weryfikacyjną bez cytowania ramy. Jest to naruszenie polityki rodowodu,
-  a nie wykazanie, że propozycja jest fałszywa.
+Każdy wiersz w `per_theorem` zawiera `minimum_depth: null` i `minimum_status: "unproven"`. Wykazanie minimalności wymaga wspólnego świadka na danej głębokości oraz dowodu, że na żadnej mniejszej głębokości taki świadek nie istnieje.
+
+Niech `k` będzie dowolną liczbą naturalną, `n` głębokością, a `w` wartością logiczną. Przyjmijmy `P(n,w) = (w = false ∨ k ≤ n)` oraz `Q(n,w) = (w = true)`. Na głębokości zero `false` spełnia P, a `true` spełnia Q. Wspólnym świadkiem może być tylko `true`, więc najmniejsza wspólna głębokość wynosi `k`, także dla `k = 0`.
 
 ## Wzorzec bramki CI {#ci-gate-pattern}
 

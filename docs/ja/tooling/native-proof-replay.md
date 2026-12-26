@@ -4,7 +4,7 @@ title: "ネイティブ証明リプレイ"
 description: "Verum ドキュメント: ネイティブ証明リプレイ。"
 locale: "ja"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/ja/docs/tooling/native-proof-replay"
 ---
 
@@ -149,6 +149,10 @@ target/debug/verum-source-replay --worker < request.json
 選択された関数は明示的な事後条件を持たなければなりません。
 サポートされていない構文は、未使用の引数や到達不能な分岐内にあっても拒否されます。
 入力、証明、プロセス、または出力のバジェットを使い果たした場合は判定不能（inconclusive）となり、証明や反例を確立することはありません。
+
+子プロセスの経過時間と常駐メモリ量を監視するには、`verum-source-replay --supervised < request.json` を実行します。事前条件も確認するには `--supervised --check-requires` を使います。`verum-source-supervised/1` 形式の記録では、要求した制限値を `worker.requested` に、OS で確認できた制限値を `worker.installed` に格納します。確認できなかった場合、`worker.installed` は `null` です。
+
+最初に全体の判定 `outcome` を確認してください。リソースの枯渇は `resource_exhausted`、拒否は `rejected`、未対応は `unsupported` です。契約自体が証明されていても、事前条件の確認が完了しなければ `accepted` にはなりません。直接の検証結果が得られた場合は `report` に入ります。ネイティブ検証はソースコードの検証プロセス内で行われるため、`report.native.worker` は `null` です。独立したネイティブ検証の記録を得るには、`report.judgment` を `verum-proof` に渡します。
 
 [遷移フィクスチャ](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)は、不変条件の保存と点ごとの詳細化（pointwise refinement）を通常の Verum 関数として表現します。
 [コントラクト付き呼び出しフィクスチャ](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/contracted_transition.vr)は、ネストしたヘルパーとガード付き呼び出しを追加します。

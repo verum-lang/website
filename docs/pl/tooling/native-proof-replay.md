@@ -4,7 +4,7 @@ title: Natywne odtwarzanie dowodów
 description: "Dokumentacja Verum: Natywne odtwarzanie dowodów."
 locale: "pl"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/pl/docs/tooling/native-proof-replay"
 ---
 
@@ -153,6 +153,10 @@ składnik wskazuje wywołanie lub kontrakt funkcji w diagnostycznym zakresie
 konstrukcje są odrzucane nawet w nieużywanych argumentach lub nieosiągalnych
 gałęziach. Wyczerpanie budżetu wejścia, dowodu, procesu lub wyjścia jest
 nierozstrzygające; nigdy nie ustanawia dowodu ani kontrprzykładu.
+
+Uruchom `verum-source-replay --supervised < request.json`, aby monitorować czas działania procesu potomnego i wielkość jego pamięci rezydentnej. Użyj `--supervised --check-requires`, aby dodatkowo sprawdzić warunki wstępne. W potwierdzeniu `verum-source-supervised/1` pole `worker.requested` zawiera żądane limity, a `worker.installed` limity potwierdzone przez system operacyjny. W razie braku potwierdzenia `worker.installed` ma wartość `null`.
+
+Najpierw sprawdź wynik ogólny w polu `outcome`. Nadzorca rozróżnia wyczerpanie zasobów (`resource_exhausted`), odrzucenie (`rejected`) i brak obsługi (`unsupported`). Niedokończona kontrola warunków wstępnych wyklucza `accepted`, nawet jeśli udowodniono sam kontrakt. Pole `report` zawiera bezpośredni wynik, jeśli jest dostępny. Kontrola natywna odbywa się w procesie weryfikacji kodu źródłowego, więc `report.native.worker` ma wartość `null`. Aby uzyskać osobne potwierdzenie kontroli natywnej, przekaż `report.judgment` do `verum-proof`.
 
 [Przykład testowy przejścia](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)
 wyraża zachowanie niezmiennika i punktowe uściślanie jako zwykłe funkcje Verum.

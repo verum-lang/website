@@ -4,7 +4,7 @@ title: "原生證明重播"
 description: "Verum 文件：原生證明重播。"
 locale: "zh-tw"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/zh-tw/docs/tooling/native-proof-replay"
 ---
 
@@ -152,6 +152,10 @@ target/debug/verum-source-replay --worker < request.json
 所選函式必須具備明確的後置條件。
 即使是不支援的建構出現在未使用的引數或不可達分支中，也會遭到拒絕。
 耗盡輸入、證明、程序或輸出預算皆屬無定論（inconclusive）；它永遠不會確立證明或反例。
+
+執行 `verum-source-replay --supervised < request.json` 可監控子行程的執行時間與常駐記憶體用量。若要一併檢查前置條件，請使用 `--supervised --check-requires`。在 `verum-source-supervised/1` 回執中，`worker.requested` 記錄要求的限制，`worker.installed` 記錄作業系統確認的限制。無法確認時，`worker.installed` 為 `null`。
+
+請先查看整體結果 `outcome`。資源耗盡、拒絕和不支援分別對應 `resource_exhausted`、`rejected` 和 `unsupported`。即使已證明契約本身成立，只要前置條件檢查尚未完成，結果就不會是 `accepted`。若取得直接驗證的結果，`report` 會包含該結果。原生驗證在驗證原始碼的行程內執行，因此 `report.native.worker` 為 `null`。若要取得獨立的原生驗證回執，請將 `report.judgment` 傳給 `verum-proof`。
 
 [轉移測試案例](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)將不變量維持與逐點精化表達為一般的 Verum 函式。
 [契約呼叫測試案例](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/contracted_transition.vr)則加入了巢狀輔助函式與受防衛的呼叫。

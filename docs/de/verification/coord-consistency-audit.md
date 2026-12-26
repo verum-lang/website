@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Verum-Dokumentation: Audits für Koordinatenkonsistenz + Framework-Korrektheit."
 locale: "de"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "ca8fd70c6dd1c336"
+canonicalSha256: "9aeecfc863a41167"
 slug: "/de/docs/verification/coord-consistency-audit"
 ---
 
@@ -98,16 +98,16 @@ an und liefern Sie geprüfte Evidenz oder eine explizite, begutachtete Annahme.
 
 ## `verum audit --coord-consistency` {#verum-audit-coord-consistency}
 
-Sammelt Deklarationskoordinaten aus Framework-Zitaten und
-Verifikationsannotationen mittels `invert_to_per_theorem`. Es vergleicht jede
-gemeldete Koordinate mit der reinen Koordinate des zitierten Frameworks und
-klassifiziert fehlende Zitate:
+In der Ausgabe von `verum audit --coord --format json` (Schema 3) gibt `frameworks[].origin` die Herkunft jeder Kennzeichnung an. Haben alle Verweise den Wert `catalogue`, enthält `per_theorem[].dependency_max` das größte zitierte ν als Zeichenkette. `inferred_nu` berücksichtigt für das Maximum auch `@verify`. `inferred_tau` ist die Konjunktion aller zitierten τ-Werte.
+
+Ein einziger Verweis mit `unregistered` oder `meta_classifier` setzt alle drei Felder auf `null`, auch mit `@verify`. In `--coord-consistency` erhöht jede Zeile genau einen Zähler.
 
 | Klassifikation | Definition | Bedeutung |
 |---|---|---|
-| `consistent` | `inferred_nu` stimmt mit dem reinen ν des maximal zitierten Frameworks überein | Das ν des Theorems stammt ausschließlich aus Framework-Zitaten |
-| `verify-lift` | `inferred_nu` unterscheidet sich von der reinen Koordinate des inferierten Frameworks | Meldet die aus der Annotation abgeleitete Koordinatendifferenz; prüft keinen Beweis |
-| `missing-framework` | Theorem hat `@verify(...)`, aber **keine** `@framework(...)`-Zitation | **Verstoß** — die Behauptung des Theorems hat keine aufgezeichnete Framework-Abstammung |
+| `consistent` | `dependency_max ≠ null`, `inferred_nu = dependency_max` | Die Strategie lässt das Maximum unverändert |
+| `verify_lift` | `inferred_nu > dependency_max` | Die Strategie erhöht das Maximum |
+| `unclassified` | `unregistered` / `meta_classifier` | Nur ein Hinweis. Prüfen Sie die zitierten Kennzeichnungen |
+| `missing_framework` | Theorem hat `@verify(...)`, aber **keine** `@framework(...)`-Zitation | **Verstoß** — die Behauptung des Theorems hat keine aufgezeichnete Framework-Abstammung |
 
 Das Metadaten-Audit bleibt von der Beweisprüfung getrennt.
 `infer_with_full_context` in `crates/verum_kernel/src/infer.rs` führt die
@@ -120,13 +120,52 @@ eine Audit-Klassifikation allein begründet keine Beweisgültigkeit.
 
 ### Beispielhafte Ausgabe {#coord-consistency-output}
 
-```text
-$ verum audit --coord-consistency
---> Coord-consistency audit (corpus-side supremum-of-cited-coords gate)
-scanned 33 files, 219 per-theorem-coord rows + 0 no-citation @verify items
-  consistent           84
-  verify_lift          135
-  missing_framework    0
+Auszüge aus beiden Berichten
+
+`verum audit --coord --format json`
+
+```json
+{
+  "schema_version": 3,
+  "frameworks": [
+    {"framework": "diakrisis", "origin": "meta_classifier"},
+    {"framework": "owl2_fs", "origin": "catalogue"}
+  ],
+  "per_theorem": [
+    {
+      "frameworks_cited": ["owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": "1",
+      "inferred_nu": "2",
+      "inferred_tau": true,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    },
+    {
+      "frameworks_cited": ["diakrisis", "owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": null,
+      "inferred_nu": null,
+      "inferred_tau": null,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    }
+  ]
+}
+```
+
+`verum audit --coord-consistency --format json`
+
+```json
+{
+  "schema_version": 2,
+  "totals": {
+    "consistent": 0,
+    "verify_lift": 1,
+    "unclassified": 1,
+    "missing_framework": 0
+  }
+}
 ```
 
 Der Walker beendet sich mit Exit-Code 1, wenn mindestens eine
@@ -134,15 +173,9 @@ Der Walker beendet sich mit Exit-Code 1, wenn mindestens eine
 
 ### Klassifikationen lesen {#reading-the-classifications}
 
-- `consistent` bedeutet, dass die gemeldete Koordinate mit der reinen Koordinate
-  des zitierten Frameworks übereinstimmt. Dies ist kein
-  Theorem-Gültigkeitsergebnis.
-- `verify-lift` hält eine Koordinatendifferenz fest, die mit der
-  Verifikationsstrategie zusammenhängt. Eine Annotation allein entlädt keine
-  Beweisverpflichtungen.
-- `missing-framework` bedeutet, dass eine Deklaration eine
-  Verifikationsannotation ohne Framework-Zitat trägt. Dies ist ein Verstoß gegen
-  die Abstammungsrichtlinie, kein Nachweis dafür, dass die Aussage falsch ist.
+Jede Zeile in `per_theorem` enthält `minimum_depth: null` und `minimum_status: "unproven"`. Der Nachweis eines Minimums erfordert einen gemeinsamen Zeugen auf dieser Tiefe und den Beweis, dass es auf keiner geringeren Tiefe einen solchen Zeugen gibt.
+
+Sei `k` eine beliebige natürliche Zahl, `n` die Tiefe und `w` ein boolescher Wert. Setze `P(n,w) = (w = false ∨ k ≤ n)` und `Q(n,w) = (w = true)`. Auf Tiefe null erfüllt `false` die Bedingung P und `true` die Bedingung Q. Als gemeinsamer Zeuge kommt nur `true` infrage. Die kleinste gemeinsame Tiefe ist daher `k`, auch für `k = 0`.
 
 ## CI-Gate-Muster {#ci-gate-pattern}
 

@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Documentación de Verum: Auditorías de consistencia de coordenadas + solidez de marcos."
 locale: "es"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "ca8fd70c6dd1c336"
+canonicalSha256: "9aeecfc863a41167"
 slug: "/es/docs/verification/coord-consistency-audit"
 ---
 
@@ -95,15 +95,16 @@ y revisada.
 
 ## `verum audit --coord-consistency` {#verum-audit-coord-consistency}
 
-Recopila coordenadas por declaración a partir de citas de marco y anotaciones de
-verificación usando `invert_to_per_theorem`. Compara cada coordenada informada
-con la coordenada base del marco citado y clasifica las citas faltantes:
+En `verum audit --coord --format json` (esquema 3), `frameworks[].origin` indica el origen de cada etiqueta. Si todas las referencias tienen el valor `catalogue`, `per_theorem[].dependency_max` contiene el mayor ν citado como cadena. `inferred_nu` incluye también `@verify` en el máximo. `inferred_tau` es la conjunción de los valores τ citados.
+
+Una sola referencia con `unregistered` o `meta_classifier` deja los tres campos en `null`, incluso con `@verify`. En `--coord-consistency` cada fila incrementa un único contador.
 
 | Clasificación | Definición | Qué significa |
 |---|---|---|
-| `consistent` | `inferred_nu` coincide con el ν base del marco máximo citado | El ν del teorema proviene puramente de las citas de marco |
-| `verify-lift` | `inferred_nu` difiere de la coordenada base del marco inferido | Informa la diferencia de coordenada derivada de la anotación; no comprueba una prueba |
-| `missing-framework` | El teorema tiene `@verify(...)` pero **ninguna** cita `@framework(...)` | **Violación** — la afirmación del teorema carece de linaje de marco registrado |
+| `consistent` | `dependency_max ≠ null`, `inferred_nu = dependency_max` | La estrategia mantiene el máximo |
+| `verify_lift` | `inferred_nu > dependency_max` | La estrategia eleva el máximo |
+| `unclassified` | `unregistered` / `meta_classifier` | Solo informativo. Revise las etiquetas citadas |
+| `missing_framework` | El teorema tiene `@verify(...)` pero **ninguna** cita `@framework(...)` | **Violación** — la afirmación del teorema carece de linaje de marco registrado |
 
 La auditoría de metadatos permanece separada de la comprobación de pruebas.
 `infer_with_full_context` en `crates/verum_kernel/src/infer.rs` propaga la coordenada
@@ -116,26 +117,61 @@ la validez de una prueba.
 
 ### Salida ilustrativa {#coord-consistency-output}
 
-```text
-$ verum audit --coord-consistency
---> Coord-consistency audit (corpus-side supremum-of-cited-coords gate)
-scanned 33 files, 219 per-theorem-coord rows + 0 no-citation @verify items
-  consistent           84
-  verify_lift          135
-  missing_framework    0
+Selección de campos de ambos informes
+
+`verum audit --coord --format json`
+
+```json
+{
+  "schema_version": 3,
+  "frameworks": [
+    {"framework": "diakrisis", "origin": "meta_classifier"},
+    {"framework": "owl2_fs", "origin": "catalogue"}
+  ],
+  "per_theorem": [
+    {
+      "frameworks_cited": ["owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": "1",
+      "inferred_nu": "2",
+      "inferred_tau": true,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    },
+    {
+      "frameworks_cited": ["diakrisis", "owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": null,
+      "inferred_nu": null,
+      "inferred_tau": null,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    }
+  ]
+}
+```
+
+`verum audit --coord-consistency --format json`
+
+```json
+{
+  "schema_version": 2,
+  "totals": {
+    "consistent": 0,
+    "verify_lift": 1,
+    "unclassified": 1,
+    "missing_framework": 0
+  }
+}
 ```
 
 El rastreador finaliza con código de salida 1 si se encuentra alguna fila `missing_framework`.
 
 ### Lectura de las clasificaciones {#reading-the-classifications}
 
-- `consistent` significa que la coordenada informada coincide con la coordenada base
-  del marco citado. No es un resultado de validez del teorema.
-- `verify-lift` registra una diferencia de coordenada asociada con la estrategia de
-  verificación. Una anotación por sí sola no descarga sus obligaciones de prueba.
-- `missing-framework` significa que una declaración tiene una anotación de verificación sin
-  una cita de marco. Es una violación de política de linaje, no una demostración
-  de que la proposición sea falsa.
+Todas las filas de `per_theorem` llevan `minimum_depth: null` y `minimum_status: "unproven"`. Certificar el mínimo exige un testigo común a esa profundidad y una prueba de que no existe ninguno a menor profundidad.
+
+Sean `k` un número natural cualquiera, `n` la profundidad y `w` un booleano. Definimos `P(n,w) = (w = false ∨ k ≤ n)` y `Q(n,w) = (w = true)`. A profundidad cero, `false` satisface P y `true` satisface Q. El único testigo común posible es `true`, así que la profundidad mínima conjunta es `k`, incluso si `k = 0`.
 
 ## Patrón de compuerta en CI {#ci-gate-pattern}
 

@@ -4,7 +4,7 @@ title: Pemutaran ulang bukti asli
 description: "Dokumentasi Verum: Pemutaran ulang bukti asli."
 locale: "id"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/id/docs/tooling/native-proof-replay"
 ---
 
@@ -146,6 +146,10 @@ eksplisit. Konstruksi yang tidak didukung ditolak bahkan dalam argumen yang tida
 atau cabang yang tidak dapat dijangkau. Habisnya anggaran masukan, bukti, proses, atau
 keluaran bersifat tidak meyakinkan; hal itu tidak pernah menetapkan bukti maupun contoh
 penyangkal.
+
+Jalankan `verum-source-replay --supervised < request.json` untuk memantau waktu berjalan dan penggunaan memori residen proses anak. Gunakan `--supervised --check-requires` untuk memeriksa prakondisi juga. Dalam tanda terima `verum-source-supervised/1`, `worker.requested` mencatat batas yang diminta dan `worker.installed` mencatat batas yang dikonfirmasi oleh sistem operasi. Jika belum ada konfirmasi, `worker.installed` bernilai `null`.
+
+Baca hasil keseluruhan di `outcome` terlebih dahulu. Pengawas membedakan kehabisan sumber daya (`resource_exhausted`), penolakan (`rejected`), dan fitur yang tidak didukung (`unsupported`). Jika pemeriksaan prakondisi belum selesai, hasilnya tidak dapat berupa `accepted` meskipun kontrak itu sendiri sudah terbukti. Kolom `report` memuat hasil langsung jika tersedia. Pemeriksaan asli berjalan di dalam proses pemeriksaan kode sumber sehingga `report.native.worker` bernilai `null`. Untuk memperoleh tanda terima pemeriksaan asli terpisah, kirimkan `report.judgment` ke `verum-proof`.
 
 [Perlengkapan transisi](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)
 mengekspresikan pelestarian invarian dan penyempurnaan titik-demi-titik sebagai fungsi Verum

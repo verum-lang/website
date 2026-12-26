@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Verum 文档：坐标一致性与框架可靠性审计。"
 locale: "zh"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "ca8fd70c6dd1c336"
+canonicalSha256: "9aeecfc863a41167"
 slug: "/zh/docs/verification/coord-consistency-audit"
 ---
 
@@ -80,34 +80,76 @@ trivial-placeholder axioms (consider strengthening or promoting to theorem):
 
 ## `verum audit --coord-consistency` {#verum-audit-coord-consistency}
 
-使用 `invert_to_per_theorem` 从框架引用与验证注解中收集逐声明的坐标。它将每个报告的坐标与所引用框架的裸坐标（bare coordinate）进行比较，并对缺失引用进行分类：
+在 `verum audit --coord --format json` 的输出（模式版本 3）中，`frameworks[].origin` 表示每个标签的来源。若所有引用的来源均为 `catalogue`，`per_theorem[].dependency_max` 以字符串形式给出所引用的 ν 的最大值。`inferred_nu` 取最大值时还会考虑 `@verify`，`inferred_tau` 则是所引用的全部 τ 值的逻辑与。
+
+只要有一个引用的来源是 `unregistered` 或 `meta_classifier`，即使标有 `@verify`，这三个字段也都是 `null`。`--coord-consistency` 将每行只计入一个类别。
 
 | 分类 | 定义 | 含义 |
 |---|---|---|
-| `consistent` | `inferred_nu` 与最大引用框架的裸 ν 一致 | 定理的 ν 完全源自框架引用 |
-| `verify-lift` | `inferred_nu` 与推断框架的裸坐标不同 | 报告由注解推导出的坐标差异；不检查证明本身 |
-| `missing-framework` | 定理带有 `@verify(...)`，但**没有** `@framework(...)` 引用 | **违规** —— 该定理的声明缺乏记录在案的框架谱系 |
+| `consistent` | `dependency_max ≠ null`, `inferred_nu = dependency_max` | 验证策略未改变最大值 |
+| `verify_lift` | `inferred_nu > dependency_max` | 验证策略提高了最大值 |
+| `unclassified` | `unregistered` / `meta_classifier` | 仅供参考。请检查引用的标签 |
+| `missing_framework` | 定理带有 `@verify(...)`，但**没有** `@framework(...)` 引用 | **违规** —— 该定理的声明缺乏记录在案的框架谱系 |
 
 元数据审计与证明检查相互独立。`crates/verum_kernel/src/infer.rs` 中的 `infer_with_full_context` 会沿着递归定型义务传递定理坐标，并在双方坐标均可用时检查每一处公理引用。透明定义（transparent definitions）会保留其类型与函数体中最强的引用要求，因此别名无法擦除该要求。未加注解的公理以及没有定理坐标的调用方不受此坐标策略检查约束；单凭审计分类结果本身并不能确立证明的有效性。
 
 ### 示例输出 {#coord-consistency-output}
 
-```text
-$ verum audit --coord-consistency
---> Coord-consistency audit (corpus-side supremum-of-cited-coords gate)
-scanned 33 files, 219 per-theorem-coord rows + 0 no-citation @verify items
-  consistent           84
-  verify_lift          135
-  missing_framework    0
+两份报告的部分字段
+
+`verum audit --coord --format json`
+
+```json
+{
+  "schema_version": 3,
+  "frameworks": [
+    {"framework": "diakrisis", "origin": "meta_classifier"},
+    {"framework": "owl2_fs", "origin": "catalogue"}
+  ],
+  "per_theorem": [
+    {
+      "frameworks_cited": ["owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": "1",
+      "inferred_nu": "2",
+      "inferred_tau": true,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    },
+    {
+      "frameworks_cited": ["diakrisis", "owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": null,
+      "inferred_nu": null,
+      "inferred_tau": null,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    }
+  ]
+}
+```
+
+`verum audit --coord-consistency --format json`
+
+```json
+{
+  "schema_version": 2,
+  "totals": {
+    "consistent": 0,
+    "verify_lift": 1,
+    "unclassified": 1,
+    "missing_framework": 0
+  }
+}
 ```
 
 若发现任何 `missing_framework` 行，遍历器将以退出码 1 退出。
 
 ### 解读分类结果 {#reading-the-classifications}
 
-- `consistent` 表示报告坐标与所引用框架的裸坐标一致。它不是定理有效性的判定结果。
-- `verify-lift` 记录与验证策略相关的坐标差异。仅凭注解本身无法消解其证明义务。
-- `missing-framework` 表示某个声明带有验证注解却缺少框架引用。这是一项谱系策略违规，而非证明该命题为假。
+`per_theorem` 中的每行都包含 `minimum_depth: null` 和 `minimum_status: "unproven"`。要证明深度最小，既要给出该深度上的共同见证，也要证明在所有更小的深度上都不存在共同见证。
+
+设 `k` 为任意自然数，`n` 为深度，`w` 为布尔值。定义 `P(n,w) = (w = false ∨ k ≤ n)` 和 `Q(n,w) = (w = true)`。深度为 0 时，`false` 满足 P，`true` 满足 Q。只有 `true` 可能同时满足两者，所以存在共同见证的最小深度为 `k`，包括 `k = 0` 的情况。
 
 ## CI 门禁模式 {#ci-gate-pattern}
 

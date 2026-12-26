@@ -4,7 +4,7 @@ title: Replay nativo delle prove
 description: "Documentazione Verum: Replay nativo delle prove."
 locale: "it"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/it/docs/tooling/native-proof-replay"
 ---
 
@@ -196,6 +196,10 @@ deve avere una postcondizione esplicita. I costrutti non supportati vengono
 rifiutati anche in argomenti inutilizzati o rami irraggiungibili. L'esaurimento
 di un budget di input, di prova, di processo o di output è inconcludente; non
 stabilisce mai né una prova né un controesempio.
+
+Eseguire `verum-source-replay --supervised < request.json` per monitorare il tempo trascorso e la memoria residente del processo figlio. Usare `--supervised --check-requires` per verificare anche le precondizioni. La ricevuta `verum-source-supervised/1` riporta i limiti richiesti in `worker.requested` e quelli confermati dal sistema operativo in `worker.installed`. In assenza di conferma, `worker.installed` vale `null`.
+
+Consultare prima il risultato complessivo in `outcome`. Il supervisore distingue tra esaurimento delle risorse (`resource_exhausted`), rifiuto (`rejected`) e mancato supporto (`unsupported`). Una verifica incompleta delle precondizioni esclude `accepted` anche se il contratto è dimostrato. Il campo `report` contiene il risultato diretto quando disponibile. La verifica nativa avviene nel processo che verifica il codice sorgente, quindi `report.native.worker` vale `null`. Per ottenere una ricevuta nativa separata, inviare `report.judgment` a `verum-proof`.
 
 La [fixture di transizione](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)
 esprime la preservazione dell'invariante e il raffinamento puntuale come

@@ -4,7 +4,7 @@ title: "Нативне відтворення доведень"
 description: "Документація Verum: нативне відтворення доведень."
 locale: "uk"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/uk/docs/tooling/native-proof-replay"
 ---
 
@@ -181,6 +181,10 @@ target/debug/verum-source-replay --worker < request.json
 недосяжних гілках. Вичерпання бюджету вхідних даних, доведення, процесу чи виводу
 є непереконливим результатом; воно ніколи не встановлює ані доведення, ані
 контрприклад.
+
+Запустіть `verum-source-replay --supervised < request.json`, щоб контролювати час роботи дочірнього процесу й обсяг резидентної пам’яті. Щоб додатково перевірити передумови, використовуйте `--supervised --check-requires`. У квитанції `verum-source-supervised/1` поле `worker.requested` містить запитані обмеження, а `worker.installed` — підтверджені обмеження ОС. Без підтвердження `worker.installed` має значення `null`.
+
+Спершу перевірте загальний результат `outcome`. Вичерпання ресурсів (`resource_exhausted`), відхилення (`rejected`) і відсутність підтримки (`unsupported`) мають різні коди. Незавершена перевірка передумов виключає `accepted`, навіть якщо сам контракт доведено. Прямий результат міститься в `report`, якщо його отримано. Нативна перевірка відбувається в процесі перевірки вихідного коду, тому `report.native.worker` має значення `null`. Для окремої нативної квитанції передайте `report.judgment` програмі `verum-proof`.
 
 [Тестовий приклад переходу](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)
 виражає збереження інваріанта та поточкове уточнення як звичайні функції Verum.

@@ -4,7 +4,7 @@ title: Phát lại chứng minh gốc
 description: "Tài liệu Verum: Phát lại chứng minh gốc."
 locale: "vi"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/vi/docs/tooling/native-proof-replay"
 ---
 
@@ -191,6 +191,10 @@ chối ngay cả trong đối số không dùng tới hoặc nhánh không thể
 kiệt ngân sách đầu vào, chứng minh, tiến trình hoặc đầu ra đều là bất phân thắng
 bại (inconclusive); nó không bao giờ thiết lập một chứng minh hay một phản ví
 dụ.
+
+Chạy `verum-source-replay --supervised < request.json` để theo dõi thời gian chạy và lượng bộ nhớ thường trú của tiến trình con. Dùng `--supervised --check-requires` để kiểm tra cả các tiền điều kiện. Trong biên nhận `verum-source-supervised/1`, trường `worker.requested` ghi các giới hạn được yêu cầu và `worker.installed` ghi các giới hạn mà hệ điều hành đã xác nhận. Nếu chưa có xác nhận, `worker.installed` có giá trị `null`.
+
+Trước tiên, hãy đọc kết quả tổng thể trong `outcome`. Trình giám sát phân biệt giữa cạn tài nguyên (`resource_exhausted`), bị từ chối (`rejected`) và không được hỗ trợ (`unsupported`). Nếu chưa kiểm tra xong các tiền điều kiện thì kết quả không thể là `accepted`, ngay cả khi đã chứng minh được khế ước. Trường `report` chứa kết quả kiểm tra trực tiếp nếu có. Quá trình kiểm tra gốc diễn ra trong tiến trình kiểm tra mã nguồn nên `report.native.worker` có giá trị `null`. Để nhận biên nhận riêng cho lần kiểm tra gốc, hãy gửi `report.judgment` cho `verum-proof`.
 
 [Mẫu thử chuyển tiếp](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)
 diễn đạt sự bảo toàn bất biến và tinh chế từng điểm dưới dạng các hàm Verum

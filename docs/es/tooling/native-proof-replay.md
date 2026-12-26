@@ -4,7 +4,7 @@ title: Reproducción nativa de pruebas
 description: "Documentación de Verum: Reproducción nativa de pruebas."
 locale: "es"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/es/docs/tooling/native-proof-replay"
 ---
 
@@ -157,6 +157,10 @@ postcondición explícita. Las construcciones no admitidas se rechazan incluso e
 argumentos sin uso o en ramas inalcanzables. Agotar un presupuesto de entrada,
 prueba, proceso o salida es inconcluso; nunca establece una prueba ni un
 contraejemplo.
+
+Ejecute `verum-source-replay --supervised < request.json` para supervisar el tiempo transcurrido y la memoria residente del proceso hijo. Use `--supervised --check-requires` para comprobar también las precondiciones. El comprobante `verum-source-supervised/1` recoge los límites solicitados en `worker.requested` y los límites confirmados del sistema operativo en `worker.installed`. Si falta la confirmación, `worker.installed` vale `null`.
+
+Consulte primero el resultado global `outcome`. El supervisor distingue entre el agotamiento de recursos (`resource_exhausted`), el rechazo (`rejected`) y la falta de soporte (`unsupported`). Una comprobación incompleta de las precondiciones impide obtener `accepted`, aunque se haya demostrado el contrato. El campo `report` contiene el resultado directo cuando está disponible. La comprobación nativa se ejecuta en el proceso que verifica el código fuente, por lo que `report.native.worker` vale `null`. Para obtener un comprobante nativo aparte, envíe `report.judgment` a `verum-proof`.
 
 El [fixture de transición](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)
 expresa la preservación de invariantes y el refinamiento puntual como funciones

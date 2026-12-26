@@ -4,7 +4,7 @@ title: Нативный реплей доказательств
 description: "Документация Verum: Нативный реплей доказательств."
 locale: "ru"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/ru/docs/tooling/native-proof-replay"
 ---
 
@@ -169,6 +169,10 @@ target/debug/verum-source-replay --worker < request.json
 конструкции отклоняются даже в неиспользуемых аргументах или недостижимых ветвях. Исчерпание
 бюджета входов, доказательства, процесса или вывода считается неопределённым результатом
 (inconclusive); оно никогда не устанавливает ни доказательство, ни контрпример.
+
+Запустите `verum-source-replay --supervised < request.json`, чтобы контролировать время работы дочернего процесса и объём резидентной памяти. Для дополнительной проверки предусловий используйте `--supervised --check-requires`. В квитанции `verum-source-supervised/1` поле `worker.requested` содержит запрошенные ограничения, а `worker.installed` — подтверждённые ограничения ОС. Без подтверждения `worker.installed` равно `null`.
+
+Сначала проверьте общий результат `outcome`. Исчерпание ресурсов (`resource_exhausted`), отказ (`rejected`) и отсутствие поддержки (`unsupported`) имеют разные коды. Незавершённая проверка предусловий исключает `accepted`, даже если сам контракт доказан. Прямой результат доступен в `report`, если он получен. Нативная проверка выполняется внутри процесса проверки исходного кода, поэтому `report.native.worker` равно `null`. Для отдельной нативной квитанции передайте `report.judgment` программе `verum-proof`.
 
 [Тестовый пример перехода](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)
 выражает сохранение инварианта и поточечное уточнение как обычные функции Verum.

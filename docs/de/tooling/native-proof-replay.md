@@ -4,7 +4,7 @@ title: Natives Beweis-Replay
 description: "Verum-Dokumentation: Natives Beweis-Replay."
 locale: "de"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/de/docs/tooling/native-proof-replay"
 ---
 
@@ -159,6 +159,10 @@ Nachbedingung besitzen. Nicht unterstützte Konstrukte werden selbst in
 ungenutzten Argumenten oder unerreichbaren Zweigen abgelehnt. Das Ausschöpfen
 eines Eingabe-, Beweis-, Prozess- oder Ausgabebudgets ist ergebnislos; es
 liefert niemals einen Beweis oder ein Gegenbeispiel.
+
+Mit `verum-source-replay --supervised < request.json` überwachen Sie die Laufzeit und den residenten Speicher des Kindprozesses. Mit `--supervised --check-requires` prüfen Sie zusätzlich die Vorbedingungen. Der Nachweis `verum-source-supervised/1` enthält die angeforderten Grenzwerte in `worker.requested` und die vom Betriebssystem bestätigten Grenzwerte in `worker.installed`. Ohne Bestätigung hat `worker.installed` den Wert `null`.
+
+Lesen Sie zuerst das Gesamtergebnis `outcome`. Die Überwachung unterscheidet zwischen erschöpften Ressourcen (`resource_exhausted`), Ablehnung (`rejected`) und fehlender Unterstützung (`unsupported`). Eine unvollständige Prüfung der Vorbedingungen schließt `accepted` auch bei bewiesenem Vertrag aus. Das direkte Ergebnis steht, falls verfügbar, in `report`. Die native Prüfung läuft im Prozess der Quellcodeprüfung, daher hat `report.native.worker` den Wert `null`. Für einen separaten nativen Nachweis übergeben Sie `report.judgment` an `verum-proof`.
 
 Die [Transitions-Fixture](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)
 drückt Invariantenerhaltung und punktweise Verfeinerung als gewöhnliche

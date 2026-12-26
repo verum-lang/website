@@ -91,15 +91,16 @@ reviewed assumption.
 
 ## `verum audit --coord-consistency`
 
-Collects per-declaration coordinates from framework citations and verification
-annotations using `invert_to_per_theorem`. It compares each reported coordinate
-with the cited framework's bare coordinate and classifies missing citations:
+In `verum audit --coord --format json` (schema 3), `frameworks[].origin` identifies the source of each label. When all cited labels come from `catalogue`, `per_theorem[].dependency_max` gives the largest cited ordinal ν as a string. `inferred_nu` also includes the `@verify` strategy in that maximum. `inferred_tau` is the conjunction of the cited τ values.
+
+A single `unregistered` or `meta_classifier` citation sets all three fields to `null`, even with `@verify`. Each declaration in the audit contributes to just one total in `--coord-consistency`.
 
 | Classification | Definition | What it means |
 |---|---|---|
-| `consistent` | `inferred_nu` matches the bare ν of the maximum-cited framework | Theorem's ν is purely from framework citations |
-| `verify-lift` | `inferred_nu` differs from the inferred framework's bare coordinate | Reports the annotation-derived coordinate difference; does not check a proof |
-| `missing-framework` | Theorem has `@verify(...)` but **no** `@framework(...)` citation | **Violation** — the theorem's claim has no recorded framework lineage |
+| `consistent` | `dependency_max ≠ null`, `inferred_nu = dependency_max` | The strategy leaves the maximum unchanged |
+| `verify_lift` | `inferred_nu > dependency_max` | The strategy raises the maximum |
+| `unclassified` | `unregistered` / `meta_classifier` | Informational only. Check the cited labels |
+| `missing_framework` | Theorem has `@verify(...)` but **no** `@framework(...)` citation | **Violation** — the theorem's claim has no recorded framework lineage |
 
 The metadata audit remains separate from proof checking.
 `infer_with_full_context` in `crates/verum_kernel/src/infer.rs` carries the theorem
@@ -112,26 +113,61 @@ validity.
 
 ### Illustrative output {#coord-consistency-output}
 
-```text
-$ verum audit --coord-consistency
---> Coord-consistency audit (corpus-side supremum-of-cited-coords gate)
-scanned 33 files, 219 per-theorem-coord rows + 0 no-citation @verify items
-  consistent           84
-  verify_lift          135
-  missing_framework    0
+Selected fields from both reports
+
+`verum audit --coord --format json`
+
+```json
+{
+  "schema_version": 3,
+  "frameworks": [
+    {"framework": "diakrisis", "origin": "meta_classifier"},
+    {"framework": "owl2_fs", "origin": "catalogue"}
+  ],
+  "per_theorem": [
+    {
+      "frameworks_cited": ["owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": "1",
+      "inferred_nu": "2",
+      "inferred_tau": true,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    },
+    {
+      "frameworks_cited": ["diakrisis", "owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": null,
+      "inferred_nu": null,
+      "inferred_tau": null,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    }
+  ]
+}
+```
+
+`verum audit --coord-consistency --format json`
+
+```json
+{
+  "schema_version": 2,
+  "totals": {
+    "consistent": 0,
+    "verify_lift": 1,
+    "unclassified": 1,
+    "missing_framework": 0
+  }
+}
 ```
 
 The walker exits with code 1 if any `missing_framework` rows are found.
 
 ### Reading the classifications
 
-- `consistent` means the reported coordinate matches the cited framework's
-  bare coordinate. It is not a theorem-validity result.
-- `verify-lift` records a coordinate difference associated with the verification
-  strategy. An annotation alone does not discharge its proof obligations.
-- `missing-framework` means a declaration has a verification annotation without
-  a framework citation. This is a lineage-policy violation, not a demonstration
-  that the proposition is false.
+Each `per_theorem` row has `minimum_depth: null` and `minimum_status: "unproven"`. Certifying a minimum requires a shared witness at that depth and a proof that no earlier depth admits one.
+
+Take any natural number `k`, a depth `n` and a Boolean `w`. Let `P(n,w) = (w = false ∨ k ≤ n)` and `Q(n,w) = (w = true)`. At depth zero, `false` satisfies P and `true` satisfies Q. A shared witness must be `true`, so the first joint depth is `k`, including when `k = 0`.
 
 ## CI gate pattern
 

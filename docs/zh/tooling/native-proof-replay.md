@@ -4,7 +4,7 @@ title: 原生证明回放
 description: "Verum 文档：原生证明回放。"
 locale: "zh"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "034be242b6eeb46d"
+canonicalSha256: "682d21aacda0d8c9"
 slug: "/zh/docs/tooling/native-proof-replay"
 ---
 
@@ -146,6 +146,10 @@ target/debug/verum-source-replay --worker < request.json
 失败组件会在诊断源码范围中标出对应的调用或函数契约。所选函数必须具有显式的后置条件。
 即使用于未使用的参数或不可达分支中，不受支持的构造也会被拒绝。
 耗尽输入、证明、进程或输出预算属于不确定（inconclusive）结果，绝不构成证明或反例。
+
+运行 `verum-source-replay --supervised < request.json` 可监控子进程的运行时间和常驻内存。要同时检查前置条件，请使用 `--supervised --check-requires`。在 `verum-source-supervised/1` 回执中，`worker.requested` 记录请求的限制，`worker.installed` 记录操作系统确认的限制。无法确认时，`worker.installed` 为 `null`。
+
+请先查看总体结果 `outcome`。资源耗尽、拒绝和不支持分别对应 `resource_exhausted`、`rejected` 和 `unsupported`。即便契约本身已得到证明，只要前置条件检查尚未完成，结果就不会是 `accepted`。如果取得了直接验证结果，`report` 会包含该结果。原生验证在源代码验证进程内执行，因此 `report.native.worker` 为 `null`。要取得单独的原生验证回执，请将 `report.judgment` 传给 `verum-proof`。
 
 [transition 测试夹具](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/finite_transition.vr)将不变式保持与逐点精化表达为普通的 Verum 函数。
 [contracted-call 测试夹具](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/tests/fixtures/contracted_transition.vr)在此基础上增加了嵌套辅助函数和带守卫调用。

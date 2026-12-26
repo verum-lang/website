@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Documentação do Verum: Auditorias de consistência de coordenadas e solidez de frameworks."
 locale: "pt-br"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "ca8fd70c6dd1c336"
+canonicalSha256: "9aeecfc863a41167"
 slug: "/pt-br/docs/verification/coord-consistency-audit"
 ---
 
@@ -95,15 +95,16 @@ revisada.
 
 ## `verum audit --coord-consistency` {#verum-audit-coord-consistency}
 
-Coleta coordenadas por declaração a partir de citações de framework e anotações de verificação
-usando `invert_to_per_theorem`. Compara cada coordenada relatada
-com a coordenada nua do framework citado e classifica citações ausentes:
+Na saída de `verum audit --coord --format json` (esquema 3), `frameworks[].origin` indica a origem de cada rótulo. Se todas as referências têm o valor `catalogue`, `per_theorem[].dependency_max` contém o maior ν citado em formato de texto. `inferred_nu` também considera `@verify` no cálculo do máximo. `inferred_tau` é a conjunção dos valores τ citados.
+
+Uma única referência com `unregistered` ou `meta_classifier` define os três campos como `null`, mesmo com `@verify`. Em `--coord-consistency`, cada linha incrementa apenas um contador.
 
 | Classificação | Definição | O que significa |
 |---|---|---|
-| `consistent` | `inferred_nu` corresponde ao ν nu do framework citado máximo | O ν do teorema vem puramente de citações de framework |
-| `verify-lift` | `inferred_nu` difere da coordenada nua do framework inferido | Relata a diferença de coordenada derivada da anotação; não verifica uma prova |
-| `missing-framework` | O teorema tem `@verify(...)`, mas **nenhuma** citação `@framework(...)` | **Violação** — a afirmação do teorema não tem linhagem de framework registrada |
+| `consistent` | `dependency_max ≠ null`, `inferred_nu = dependency_max` | A estratégia mantém o máximo |
+| `verify_lift` | `inferred_nu > dependency_max` | A estratégia eleva o máximo |
+| `unclassified` | `unregistered` / `meta_classifier` | Apenas informativo. Confira os rótulos citados |
+| `missing_framework` | O teorema tem `@verify(...)`, mas **nenhuma** citação `@framework(...)` | **Violação** — a afirmação do teorema não tem linhagem de framework registrada |
 
 A auditoria de metadados permanece separada da verificação de provas.
 `infer_with_full_context` em `crates/verum_kernel/src/infer.rs` propaga a coordenada do teorema
@@ -115,26 +116,61 @@ verificação de política de coordenadas; uma classificação de auditoria por 
 
 ### Saída ilustrativa {#coord-consistency-output}
 
-```text
-$ verum audit --coord-consistency
---> Coord-consistency audit (corpus-side supremum-of-cited-coords gate)
-scanned 33 files, 219 per-theorem-coord rows + 0 no-citation @verify items
-  consistent           84
-  verify_lift          135
-  missing_framework    0
+Campos selecionados dos dois relatórios
+
+`verum audit --coord --format json`
+
+```json
+{
+  "schema_version": 3,
+  "frameworks": [
+    {"framework": "diakrisis", "origin": "meta_classifier"},
+    {"framework": "owl2_fs", "origin": "catalogue"}
+  ],
+  "per_theorem": [
+    {
+      "frameworks_cited": ["owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": "1",
+      "inferred_nu": "2",
+      "inferred_tau": true,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    },
+    {
+      "frameworks_cited": ["diakrisis", "owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": null,
+      "inferred_nu": null,
+      "inferred_tau": null,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    }
+  ]
+}
+```
+
+`verum audit --coord-consistency --format json`
+
+```json
+{
+  "schema_version": 2,
+  "totals": {
+    "consistent": 0,
+    "verify_lift": 1,
+    "unclassified": 1,
+    "missing_framework": 0
+  }
+}
 ```
 
 O analisador encerra com código de saída 1 se qualquer linha `missing_framework` for encontrada.
 
 ### Lendo as classificações {#reading-the-classifications}
 
-- `consistent` significa que a coordenada relatada corresponde à coordenada nua
-  do framework citado. Não é um resultado de validade do teorema.
-- `verify-lift` registra uma diferença de coordenada associada à estratégia de
-  verificação. Uma anotação por si só não descarrega suas obrigações de prova.
-- `missing-framework` significa que uma declaração tem uma anotação de verificação sem
-  uma citação de framework. Trata-se de uma violação de política de linhagem, não uma demonstração
-  de que a proposição seja falsa.
+Cada linha de `per_theorem` contém `minimum_depth: null` e `minimum_status: "unproven"`. Certificar o mínimo exige uma testemunha comum nessa profundidade e uma prova de que não existe tal testemunha em profundidade menor.
+
+Considere um número natural qualquer `k`, a profundidade `n` e um valor booleano `w`. Defina `P(n,w) = (w = false ∨ k ≤ n)` e `Q(n,w) = (w = true)`. Na profundidade zero, `false` satisfaz P e `true` satisfaz Q. A única testemunha comum possível é `true`, portanto a profundidade mínima conjunta é `k`, inclusive quando `k = 0`.
 
 ## Padrão de portão de CI {#ci-gate-pattern}
 

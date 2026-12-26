@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Документація Verum: аудити узгодженості координат і обґрунтованості каркасів."
 locale: "uk"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "ca8fd70c6dd1c336"
+canonicalSha256: "9aeecfc863a41167"
 slug: "/uk/docs/verification/coord-consistency-audit"
 ---
 
@@ -96,16 +96,16 @@ trivial-placeholder axioms (consider strengthening or promoting to theorem):
 
 ## `verum audit --coord-consistency` {#verum-audit-coord-consistency}
 
-Збирає пооголошеннєві координати з цитувань каркасів та анотацій верифікації
-за допомогою `invert_to_per_theorem`. Він порівнює кожну повідомлену
-координату з базовою координатою цитованого каркаса та класифікує відсутні
-цитування:
+У виводі `verum audit --coord --format json` (схема 3) поле `frameworks[].origin` вказує походження кожної мітки. Якщо всі посилання мають значення `catalogue`, `per_theorem[].dependency_max` містить найбільше з їхніх ν у вигляді рядка. `inferred_nu` враховує в цьому максимумі й `@verify`. `inferred_tau` дорівнює кон’юнкції всіх зазначених τ.
+
+Досить одного посилання з `unregistered` або `meta_classifier`, щоб усі три поля отримали значення `null`, навіть за наявності `@verify`. У `--coord-consistency` кожен рядок збільшує лише один лічильник.
 
 | Класифікація | Визначення | Що це означає |
 |---|---|---|
-| `consistent` | `inferred_nu` збігається з базовим ν максимально цитованого каркаса | ν теореми походить суто з цитувань каркасів |
-| `verify-lift` | `inferred_nu` відрізняється від базової координати виведеного каркаса | Повідомляє різницю координат, зумовлену анотацією; не перевіряє доведення |
-| `missing-framework` | Теорема має `@verify(...)`, але **не має** цитування `@framework(...)` | **Порушення** — твердження теореми не має зафіксованого походження каркаса |
+| `consistent` | `dependency_max ≠ null`, `inferred_nu = dependency_max` | Стратегія зберігає максимум |
+| `verify_lift` | `inferred_nu > dependency_max` | Стратегія підвищує максимум |
+| `unclassified` | `unregistered` / `meta_classifier` | Інформаційний рядок. Перевірте мітки посилань |
+| `missing_framework` | Теорема має `@verify(...)`, але **не має** цитування `@framework(...)` | **Порушення** — твердження теореми не має зафіксованого походження каркаса |
 
 Аудит метаданих залишається відокремленим від перевірки доведень.
 `infer_with_full_context` у `crates/verum_kernel/src/infer.rs` переносить
@@ -118,13 +118,52 @@ trivial-placeholder axioms (consider strengthening or promoting to theorem):
 
 ### Ілюстративний вивід {#coord-consistency-output}
 
-```text
-$ verum audit --coord-consistency
---> Coord-consistency audit (corpus-side supremum-of-cited-coords gate)
-scanned 33 files, 219 per-theorem-coord rows + 0 no-citation @verify items
-  consistent           84
-  verify_lift          135
-  missing_framework    0
+Вибрані поля обох звітів
+
+`verum audit --coord --format json`
+
+```json
+{
+  "schema_version": 3,
+  "frameworks": [
+    {"framework": "diakrisis", "origin": "meta_classifier"},
+    {"framework": "owl2_fs", "origin": "catalogue"}
+  ],
+  "per_theorem": [
+    {
+      "frameworks_cited": ["owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": "1",
+      "inferred_nu": "2",
+      "inferred_tau": true,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    },
+    {
+      "frameworks_cited": ["diakrisis", "owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": null,
+      "inferred_nu": null,
+      "inferred_tau": null,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    }
+  ]
+}
+```
+
+`verum audit --coord-consistency --format json`
+
+```json
+{
+  "schema_version": 2,
+  "totals": {
+    "consistent": 0,
+    "verify_lift": 1,
+    "unclassified": 1,
+    "missing_framework": 0
+  }
+}
 ```
 
 Обхідник завершується з кодом 1, якщо знайдено будь-які рядки
@@ -132,13 +171,9 @@ scanned 33 files, 219 per-theorem-coord rows + 0 no-citation @verify items
 
 ### Читання класифікацій {#reading-the-classifications}
 
-- `consistent` означає, що повідомлена координата збігається з базовою
-  координатою цитованого каркаса. Це не є результатом істинності теореми.
-- `verify-lift` фіксує різницю координат, пов'язану зі стратегією
-  верифікації. Сама по собі анотація не розв'язує свої зобов'язання доведення.
-- `missing-framework` означає, що оголошення має анотацію верифікації без
-  цитування каркаса. Це порушення політики походження, а не демонстрація
-  того, що твердження є хибним.
+У кожному рядку `per_theorem` вказано `minimum_depth: null` та `minimum_status: "unproven"`. Щоб підтвердити мінімум, потрібні спільний свідок на вказаній глибині й доказ того, що на жодній меншій глибині спільного свідка немає.
+
+Нехай `k` — довільне натуральне число, `n` — глибина, а `w` — булеве значення. Задамо `P(n,w) = (w = false ∨ k ≤ n)` та `Q(n,w) = (w = true)`. На глибині нуль для P підходить `false`, а для Q підходить `true`. Спільним свідком може бути лише `true`, тому найменша спільна глибина дорівнює `k`, включно з випадком `k = 0`.
 
 ## Шаблон шлюзу CI {#ci-gate-pattern}
 

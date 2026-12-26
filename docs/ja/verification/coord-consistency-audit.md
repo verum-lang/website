@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Verum ドキュメント: 座標整合性およびフレームワーク健全性監査。"
 locale: "ja"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "ca8fd70c6dd1c336"
+canonicalSha256: "9aeecfc863a41167"
 slug: "/ja/docs/verification/coord-consistency-audit"
 ---
 
@@ -80,34 +80,76 @@ trivial-placeholder axioms (consider strengthening or promoting to theorem):
 
 ## `verum audit --coord-consistency` {#verum-audit-coord-consistency}
 
-`invert_to_per_theorem` を用いて、フレームワーク引用と検証アノテーションから宣言ごとの座標を収集します。報告された各座標を、引用フレームワークの素座標（bare coordinate）と比較し、欠落した引用を分類します。
+`verum audit --coord --format json`（スキーマ 3）の `frameworks[].origin` は各ラベルの出所を示します。すべての参照が `catalogue` の場合、`per_theorem[].dependency_max` は参照先の ν の最大値を文字列で表します。`inferred_nu` は `@verify` も含めた最大値で、`inferred_tau` は参照先の τ の論理積です。
+
+`unregistered` または `meta_classifier` の参照が 1 つでもあれば、`@verify` があっても 3 項目はすべて `null` になります。`--coord-consistency` では各行を 1 つの区分だけに集計します。
 
 | 分類 | 定義 | 意味 |
 |---|---|---|
-| `consistent` | `inferred_nu` が最大引用フレームワークの素 ν と一致する | 定理の ν が純粋にフレームワーク引用に由来する |
-| `verify-lift` | `inferred_nu` が推論されたフレームワークの素座標と異なる | アノテーション由来の座標差分を報告する。証明はチェックしない |
-| `missing-framework` | 定理に `@verify(...)` があるが `@framework(...)` 引用が**ない** | **違反** — 定理の主張にフレームワーク系譜が記録されていない |
+| `consistent` | `dependency_max ≠ null`, `inferred_nu = dependency_max` | 検証戦略を含めても最大値は変わりません |
+| `verify_lift` | `inferred_nu > dependency_max` | 検証戦略によって最大値が上がります |
+| `unclassified` | `unregistered` / `meta_classifier` | 参考情報です。参照先のラベルを確認してください |
+| `missing_framework` | 定理に `@verify(...)` があるが `@framework(...)` 引用が**ない** | **違反** — 定理の主張にフレームワーク系譜が記録されていない |
 
 このメタデータ監査は証明チェックとは分離されています。`crates/verum_kernel/src/infer.rs` の `infer_with_full_context` は、再帰的な型付け証明義務を通じて定理座標を伝播させ、双方の座標が利用可能な場合は各公理参照をチェックします。透過的（transparent）定義は型と本体のうち最も強い引用要件を保持するため、エイリアスによってそれを消去することはできません。アノテーションのない公理や定理座標を持たない呼び出し元は、この座標ポリシーチェックの対象になりません。監査分類だけでは証明の妥当性は確立されません。
 
 ### 出力例 {#coord-consistency-output}
 
-```text
-$ verum audit --coord-consistency
---> Coord-consistency audit (corpus-side supremum-of-cited-coords gate)
-scanned 33 files, 219 per-theorem-coord rows + 0 no-citation @verify items
-  consistent           84
-  verify_lift          135
-  missing_framework    0
+両レポートの抜粋
+
+`verum audit --coord --format json`
+
+```json
+{
+  "schema_version": 3,
+  "frameworks": [
+    {"framework": "diakrisis", "origin": "meta_classifier"},
+    {"framework": "owl2_fs", "origin": "catalogue"}
+  ],
+  "per_theorem": [
+    {
+      "frameworks_cited": ["owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": "1",
+      "inferred_nu": "2",
+      "inferred_tau": true,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    },
+    {
+      "frameworks_cited": ["diakrisis", "owl2_fs"],
+      "verify_strategy": "fast",
+      "dependency_max": null,
+      "inferred_nu": null,
+      "inferred_tau": null,
+      "minimum_depth": null,
+      "minimum_status": "unproven"
+    }
+  ]
+}
+```
+
+`verum audit --coord-consistency --format json`
+
+```json
+{
+  "schema_version": 2,
+  "totals": {
+    "consistent": 0,
+    "verify_lift": 1,
+    "unclassified": 1,
+    "missing_framework": 0
+  }
+}
 ```
 
 `missing_framework` 行が 1 件でも見つかった場合、ウォーカーは終了コード 1 で終了します。
 
 ### 分類の読み方 {#reading-the-classifications}
 
-- `consistent` は、報告された座標が引用フレームワークの素座標と一致していることを意味します。定理の妥当性に関する結果ではありません。
-- `verify-lift` は、検証戦略に関連する座標の差分を記録します。アノテーションだけではその証明義務は解決されません。
-- `missing-framework` は、宣言に検証アノテーションがあるにもかかわらずフレームワーク引用がないことを意味します。これは系譜ポリシー違反であり、命題が偽であることの証明ではありません。
+`per_theorem` の各行には `minimum_depth: null` と `minimum_status: "unproven"` が出力されます。最小性を示すには、その深さでの共通の証人と、それより浅いどの深さにも共通の証人が存在しないことの証明が必要です。
+
+任意の自然数 `k`、深さ `n`、ブール値 `w` に対して、`P(n,w) = (w = false ∨ k ≤ n)`、`Q(n,w) = (w = true)` とします。深さ 0 では `false` が P を満たし、`true` が Q を満たします。共通の証人になり得るのは `true` だけなので、両方を満たす最小の深さは `k` です。`k = 0` の場合も同じです。
 
 ## CI ゲートパターン {#ci-gate-pattern}
 
