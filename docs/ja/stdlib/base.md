@@ -5,7 +5,7 @@ description: "Verum プレリュード — Maybe、Result、Iterator、演算子
 status: partial
 locale: "ja"
 canonicalId: "stdlib/base"
-canonicalSha256: "802d15e6e6acdc73"
+canonicalSha256: "cf3fd74f5a934442"
 slug: "/ja/docs/stdlib/base"
 ---
 
@@ -511,13 +511,14 @@ type FromResidual<R> is protocol {
 | `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | 暗黙コピー | `Clone` を拡張；マーカーのみ |
 | `Default` | `T.default()` | `default() -> Self` |
-| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
-| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> FmtResult` |
+| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
+| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> Result<(), FormatError>` |
 | `Drop` | スコープ終了時 | `drop(&mut self)` |
 | `Add<Rhs>` | `a + b` | `add(self, rhs: Rhs) -> Self.Output` |
 | `Sub`, `Mul`, `Div`, `Rem`, `Neg` | 算術演算 | 同様 |
 | `BitAnd`, `BitOr`, `BitXor`, `Not`, `Shl`, `Shr` | ビット演算 | 同様 |
-| `AddAssign`..`ShrAssign` | `a += b` など | インプレース複合代入 |
+| `AddAssign`, `SubAssign`, `MulAssign`, `DivAssign`, `RemAssign`, `BitAndAssign`, `BitOrAssign`, `BitXorAssign`, `ShlAssign`, `ShrAssign` | `a += b`, `a -= b`, … | インプレース複合代入 |
+| `Length` | `len(x)`, `is_empty(x)` | コンテナ長プロトコル + UFCS ヘルパー |
 | `Index<Idx>` | `xs[i]` | `index(&self, i: Idx) -> &Self.Output` |
 | `IndexMut<Idx>` | `xs[i] = …` | `index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `Deref` | 自動参照外し | `deref(&self) -> &Self.Target` |
@@ -925,6 +926,10 @@ fn main() {
 
 イテレータは `Clone` を実装していない限り 1 回限りの使用です。イテレータの一部だけを消費し、後で反復を続けたい場合は `.by_ref()` を使用してください。
 
+### イテレータコンストラクタと逆順アダプタ {#iterator-constructors-and-reverse-adapter}
+
+`core.base` は、`core.base.iterator` から独立したイテレータコンストラクタおよび型を再エクスポートします：`range`、`range_inclusive`、`empty`、`once`、`once_with`（`OnceWith`）、`repeat`、`repeat_n`、`repeat_with`（`RepeatWith`）、`count_from`、`from_fn`、`unfold`、`successors`、および両端逆順アダプタ `Rev`。
+
 ---
 
 ## セル（内部可変性） {#cells-interior-mutability}
@@ -1096,13 +1101,21 @@ let owned: &mut List<Int> = c.to_mut();   // Borrowed の場合はクローン�
 
 ペイロードはラッパー内にインラインで配置されます。ラッパーをムーブするとペイロードのアドレスが変わる可能性があります。
 
-### 生ポインタヘルパー {#raw-pointer-helpers}
+### 生ポインタとメモリヘルパー {#raw-pointer-and-memory-helpers}
 
 ```verum
 ptr_read(p)        ptr_write(p, value)         // unsafe
 drop_in_place(p)   forget(value)               // メモリリークする
 is_null(p)         null_ptr<T>()
 ptr_offset(p, n)
+swap(&mut a, &mut b)                           // 値をインプレースで交換
+copy(dst, src, count)                          // 重複安全なコピー
+copy_nonoverlapping(dst, src, count)           // 非重複コピー
+memcmp(a, b, count)                            // 生バイト比較
+slice_from_raw_parts(ptr, len)                 // unsafe &[T]
+slice_from_raw_parts_mut(ptr, len)             // unsafe &mut [T]
+try_alloc(layout)  try_alloc_zeroed(layout)    // 失敗可能な割り当て
+try_realloc(ptr, old_layout, new_size)
 ```
 
 ### プロトコル実装 — Display は透過的、Debug はラップ形式 {#protocol-implementations-display-is-transparent-debug-is-wrapped}
@@ -1239,7 +1252,7 @@ let total = dbg(items.iter().filter(|x| x.is_active()).count());
 
 `args()` はプログラム名とそれに続く引数を `List<Text>` として返します。インタプリタではインデックス 0 は入力パスです。ネイティブ実行ファイルでは、オペレーティングシステムから供給されるプログラム名になります。プログラムに渡された空の引数およびリテラル `--` 値もそれぞれ 1 つの位置を占めます。
 
-`args_count()` はエントリ数を返します。`arg(i)` は 1 つのエントリを `Maybe<Text>` として読み取り、リスト範囲外のインデックスに対しては `Maybe.None` を返します。`args_os()` は同じエントリをテキストとして反復します。OS 境界では、不正な UTF-8 は標準の置換文字でデコードされます。
+`args_count()` はエントリ数を返します。`arg(i)` は 1 つのエントリを `Maybe<Text>` として読み取り、リスト範囲外のインデックスに対しては `Maybe.None` を返します。`args_os()` は同じエントリをテキストとして反復する `Args` イテレータを返します。OS 境界では、不正な UTF-8 は標準の置換文字でデコードされます。
 
 ### 環境変数 {#environment-variables}
 
@@ -1762,6 +1775,12 @@ fn main() {
     assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
 }
 ```
+
+---
+
+## ルート結果エイリアスとバージョン定数 {#root-result-aliases-and-version-constants}
+
+`core.base` はまた、便利な結果エイリアス `TextResult<T>`（`Result<T, Text>`）および `StdResult<T>`（`Result<T, Error>`）に加え、標準ライブラリバージョン定数 `VERSION`（`&Text`）、`VERSION_MAJOR` / `MAJOR_VERSION`、`VERSION_MINOR` / `MINOR_VERSION`、および `VERSION_PATCH` / `PATCH_VERSION` をエクスポートします。
 
 ---
 

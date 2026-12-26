@@ -6,7 +6,7 @@ status: partial
 status_detail: "Парасолькові реекспорти, URL, CIDR, кеш HTTP, діапазони HTTP та модулі шаблонів URI верифіковано в інтерпретаторі; набори тестів TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket мають часткове (partial) або регресійне (regression-only) покриття до завершення повноцінних міжрівневих і сокетних стендів."
 locale: "uk"
 canonicalId: "stdlib/net"
-canonicalSha256: "e7db8f8155d7621b"
+canonicalSha256: "6dc3013b90c810c9"
 slug: "/uk/docs/stdlib/net"
 ---
 
@@ -49,6 +49,8 @@ slug: "/uk/docs/stdlib/net"
 | Заголовки Link | `core.net.link_header` | RFC 8288 `LinkEntry`, `parse`, `find_rel`, `format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | Шаблони URI | `core.net.uri_template` | RFC 6570 `UriTemplate.parse`, `expand`, `TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | Канонічний IPv6 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
+
+Два додаткові внутрішні модулі (`public(in core.net)`) підтримують наведені вище транспорти й кодеки без розширення зовнішнього API: `core.net.header_huffman` реалізує спільний кодер/декодер Гаффмана за RFC 7541 §5.2, який використовують і HTTP/2 HPACK, і HTTP/3 QPACK, а `core.net.readiness` надає неблокувальний футур готовності дескриптора `AsyncIoReady`, спільний для сокетних транспортів.
 
 ## Вибір потрібного шару {#choosing-the-right-layer}
 

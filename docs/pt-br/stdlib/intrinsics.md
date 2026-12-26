@@ -5,7 +5,7 @@ description: "Intrínsecos do compilador — aritmética, operações bit a bit,
 status: partial
 locale: "pt-br"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "49fc92b63e75fd0e"
+canonicalSha256: "27253e9fc5e98698"
 slug: "/pt-br/docs/stdlib/intrinsics"
 ---
 
@@ -492,6 +492,7 @@ slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
 slice_get_unchecked<T>(s: &[T], i: Int) -> &T
 slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
 slice_subslice<T>(s: &[T], start, end) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
 slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
 slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
 
@@ -1147,11 +1148,18 @@ bem-sucedida podem ser inferidos a partir dessas operações brutas. Use a
 interface tipada `Future` para polling; APIs de recuperação exigem sua própria
 implementação e validação.
 
-Outras declarações brutas incluem `spawn_with_env`, `executor_spawn`,
-`executor_block_on`, `default_executor`, `spawn_supervised` e
-`supervisor_set_parent`. Seus contratos usam os tipos de handle `Raw*`
-declarados no módulo. Consulte [async](/pt-br/docs/stdlib/async) e
-[runtime](/pt-br/docs/stdlib/runtime) para as APIs tipadas e suas limitações.
+Outras declarações brutas reexportadas de `core.intrinsics` incluem
+`spawn_with_env`, `executor_spawn`, `executor_block_on`, `default_executor`,
+`default_io_driver`, `global_allocator`, `middleware_chain_empty`,
+`single_thread_block_on`, `async_sleep_ms`, `async_sleep_ns`,
+`spawn_supervised`, `supervisor_log_escalation` e `supervisor_set_parent`,
+junto com `RecoveryError` (reexportado de `RawRecoveryError`) e os invólucros
+de handle opacos `RawJoinHandleOpaque`, `RawExecutorHandle`, `RawFutureHandle`,
+`RawSupervisorHandleOpaque`, `RawChildSpecOpaque`, `RawExecutionEnvOpaque`,
+`RawRecoveryContextOpaque`, `RawCircuitBreakerOpaque`, `RawIODriverHandle`,
+`RawMiddlewareChainOpaque` e `RawSingleThreadExecutorOpaque`. Consulte
+[async](/pt-br/docs/stdlib/async) e [runtime](/pt-br/docs/stdlib/runtime)
+para as APIs tipadas e suas limitações.
 
 ### TLS (`runtime/tls.vr`) {#tls-runtime-tls-vr}
 
@@ -1343,6 +1351,8 @@ em tempo de execução.
 | `int_to_text(Int)`, `float_to_text(Float)` | `Text` próprio (*owned*) |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | `Char` e `(Char, Int)` para uma fatia de bytes |
 | `char_encode_utf8(ch, buf)` | Número de bytes UTF-8 gravados na fatia de bytes mutável |
+| `char_is_alphabetic`, `char_is_numeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | Predicados de classificação de caracteres Unicode (`Char -> Bool`) |
+| `char_to_uppercase`, `char_to_lowercase`, `char_escape_debug`, `char_general_category` | Mapeamento de caixa, escape para depuração e consulta de categoria geral Unicode |
 
 ### Nível de execução (`runtime/tier.vr`) {#execution-tier-runtime-tier-vr}
 

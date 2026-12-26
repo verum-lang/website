@@ -5,7 +5,7 @@ description: Registro de teorías, traducción mediante extensión de Kan, audit
 status: partial
 locale: "es"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "13634c4c31a68fc3"
+canonicalSha256: "9cfcb4b82efccaea"
 slug: "/es/docs/stdlib/theory-interop"
 ---
 
@@ -319,7 +319,9 @@ Opera sobre `Articulation` y `Enactment` de `core.action`:
 
 `Ordinal` codifica ordinales numerables de la forma `ω · n + k` por debajo de
 `ε_0` usando `{ omega_coefficient: Int, finite_offset: Int }`, ordenados
-lexicográficamente.
+lexicográficamente. Ambos componentes deben ser no negativos; los constructores
+conservan las entradas `Int` sin procesar para diagnósticos, mientras que los pares
+negativos inválidos no tienen orden ordinal ni etiqueta válida.
 
 | Función | Firma | Semántica |
 | --- | --- | --- |
@@ -329,45 +331,61 @@ lexicográficamente.
 | `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
 | `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
 | `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
-| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Orden estricto lexicográfico (`omega_coefficient` y luego `finite_offset`) |
-| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Igualdad componente a componente |
-| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Máximo lexicográfico |
-| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
-| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
-| `ord_as_text` | `fn(o: Ordinal) -> Text` | Renderiza `"0"`, `"2"`, `"ω"`, `"ω+1"`, `"ω·2+1"`, etc. (los desplazamientos de un dígito se renderizan literalmente; los desplazamientos fuera de `0..=9` se renderizan como `"n"`) |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Orden estricto lexicográfico (`omega_coefficient` y luego `finite_offset`); `false` si cualquiera de los operandos tiene un componente negativo |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Igualdad estructural componente a componente (incluidos los pares inválidos) |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Máximo lexicográfico; propaga un operando inválido si un lado es inválido |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `true` si y solo si `o` es válido y `o.omega_coefficient == 0` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `true` si y solo si `o` es válido y `o.omega_coefficient > 0` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | Renderiza `"0"`, `"2"`, `"12"`, `"ω"`, `"ω+1"`, `"ω·2+1"`, etc., o `"invalid"` cuando cualquiera de los componentes es negativo |
 
-### `MsfsCoord` y `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+### `MsfsLabel`, `MsfsCoordOrigin`, `MsfsCoord` y `MsfsTheoremCoord` {#msfslabel-msfscoordorigin-msfscoord-and-msfstheoremcoord}
 
-`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }` registra el rango
-de profundidad `ν` de un marco y la bandera de intensionalidad `τ` (`true` =
-intensional, `false` = extensional). `coord_of(articulation)` resuelve el nombre
-del marco frente a la tabla canónica siguiente (ignorando cita/linaje).
-`auto_induced_epsilon_coord(c)` preserva la misma terna `(framework, ν, τ)`
-(verificado por `auto_induced_epsilon_coord_preserves(c)`).
+Las declaraciones de coordenadas distinguen la procedencia de la etiqueta `(ν, τ)`
+de un marco (`tau == true` para intensional, `false` para extensional) en lugar de
+fabricar una etiqueta de respaldo para marcos desconocidos:
 
-| Marco | ν | τ |
+- `MsfsLabel { public ordinal: Ordinal, public tau: Bool }` — una etiqueta de
+  coordenada `(ν, τ)` válida.
+- `MsfsCoordOrigin` — `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`.
+- `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }` — empareja el nombre de
+  un marco con su procedencia (`msfs_coord(framework, ordinal, tau)` construye una
+  entrada `MsfsCoordOrigin.Supplied`; `coord_of(articulation)` busca el marco de la
+  articulación en el catálogo integrado).
+- Accesores: `coord_framework(c) -> Text`,
+  `coord_origin(c) -> MsfsCoordOrigin`,
+  `coord_label(c) -> Maybe<MsfsLabel>` (devuelve `Maybe.None` para
+  `Unregistered`, `MetaClassifier` o ordinales negativos inválidos
+  suministrados), `coord_as_text(c) -> Text` y `coord_eq(a, b) -> Bool`.
+- `auto_induced_epsilon_coord(c)` preserva el mismo `MsfsCoord`
+  (verificado por `auto_induced_epsilon_coord_preserves(c)`).
+
+| Marco | Origen / ν | τ |
 | --- | --- | --- |
-| `actic.raw` | `0` | extensional (`false`) |
-| `owl2_fs` | `1` | intensional (`true`) |
-| `petz_classification` | `2` | extensional (`false`) |
-| `arnold_catastrophe` | `2` | intensional (`true`) |
-| `lurie_htt` | `ω` | intensional (`true`) |
-| `connes_reconstruction` | `ω` | extensional (`false`) |
-| `baez_dolan` | `ω + 1` | intensional (`true`) |
-| `schreiber_dcct` | `ω + 2` | intensional (`true`) |
-| Cualquier otro nombre de marco | `0` | intensional (`true`) |
+| `diakrisis` | `MetaClassifier` (etiqueta no aplicable) | — |
+| `actic.raw`, `zfc_two_inacc`, `hott`, `cubical`, `mltt`, `cic`, `eff`, `diakrisis_*`, `msfs_*` | `Catalogue(0)` | extensional (`false`) |
+| `bounded_arithmetic_v_0` .. `bounded_arithmetic_i_delta_0` | `Catalogue(0)` .. `Catalogue(5)` | extensional (`false`) |
+| `owl2_fs` | `Catalogue(1)` | intensional (`true`) |
+| `petz_classification` | `Catalogue(2)` | extensional (`false`) |
+| `arnold_catastrophe` | `Catalogue(2)` | intensional (`true`) |
+| `lurie_htt` | `Catalogue(ω)` | intensional (`true`) |
+| `connes_reconstruction` | `Catalogue(ω)` | extensional (`false`) |
+| `baez_dolan` | `Catalogue(ω + 1)` | intensional (`true`) |
+| `schreiber_dcct` | `Catalogue(ω + 2)` | intensional (`true`) |
+| Cualquier otro nombre de marco | `Unregistered` (`coord_label` devuelve `Maybe.None`) | — |
 
-`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }`
+`MsfsTheoremCoord { dependencies: List<MsfsCoord>, dependency_max: Maybe<MsfsLabel> }`
 agrega las dependencias multimarco de un teorema mediante
 `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` y las renderiza
 mediante `theorem_coord_as_text(t)`:
 
-- `frameworks` conserva los nombres de marco de entrada en orden de inserción.
-- `ordinal` toma el supremo mediante `ord_max` (`ord_zero()` cuando está vacío).
-- `tau` es `true` (intensional) si y solo si cada coordenada de entrada es intensional (`true` de forma vacua cuando está vacío).
-
-Ayudantes adicionales de coordenadas: `msfs_coord(framework, ordinal, tau)`,
-`coord_as_text(c)` y `coord_eq(a, b)`.
+- `dependency_coords(t) -> List<MsfsCoord>` devuelve las coordenadas de entrada
+  en orden (incluidas repeticiones y procedencia).
+- `dependency_label(t) -> Maybe<MsfsLabel>` devuelve `Maybe.Some` con el máximo
+  ordinal (`ord_max`) y la conjunción de `tau` sobre todas las entradas cuando
+  `coords` no es vacía y cada dependencia tiene un `coord_label` válido; las
+  entradas vacías o cualquier dependencia sin etiqueta o inválida producen
+  `Maybe.None`. Este pliegue calcula una cota superior de dependencia y nunca
+  establece un mínimo de juicio (`minimum_status=unproven`).
 
 ### `TranslationVerdict` {#translationverdict}
 

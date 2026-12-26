@@ -5,7 +5,7 @@ description: "Intrinsik kompilator — aritmetika, bitwise, float, memori, atomi
 status: partial
 locale: "id"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "49fc92b63e75fd0e"
+canonicalSha256: "27253e9fc5e98698"
 slug: "/id/docs/stdlib/intrinsics"
 ---
 
@@ -487,6 +487,7 @@ slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
 slice_get_unchecked<T>(s: &[T], i: Int) -> &T
 slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
 slice_subslice<T>(s: &[T], start, end) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
 slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
 slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
 
@@ -1135,11 +1136,18 @@ berhasil tidak boleh disimpulkan dari operasi mentah ini. Gunakan antarmuka
 Future bertipe untuk polling; API pemulihan memerlukan implementasi dan
 validasinya sendiri.
 
-Deklarasi mentah lainnya mencakup `spawn_with_env`, `executor_spawn`,
-`executor_block_on`, `default_executor`, `spawn_supervised`, dan
-`supervisor_set_parent`. Kontraknya menggunakan tipe handle `Raw*` yang
-dideklarasikan dalam modul tersebut. Lihat [async](/id/docs/stdlib/async) dan
-[runtime](/id/docs/stdlib/runtime) untuk API bertipe beserta keterbatasannya.
+Deklarasi mentah lainnya yang diekspor ulang dari `core.intrinsics` mencakup
+`spawn_with_env`, `executor_spawn`, `executor_block_on`, `default_executor`,
+`default_io_driver`, `global_allocator`, `middleware_chain_empty`,
+`single_thread_block_on`, `async_sleep_ms`, `async_sleep_ns`,
+`spawn_supervised`, `supervisor_log_escalation`, dan `supervisor_set_parent`,
+bersama `RecoveryError` (diekspor ulang dari `RawRecoveryError`) serta pembungkus
+handle buram `RawJoinHandleOpaque`, `RawExecutorHandle`, `RawFutureHandle`,
+`RawSupervisorHandleOpaque`, `RawChildSpecOpaque`, `RawExecutionEnvOpaque`,
+`RawRecoveryContextOpaque`, `RawCircuitBreakerOpaque`, `RawIODriverHandle`,
+`RawMiddlewareChainOpaque`, dan `RawSingleThreadExecutorOpaque`. Lihat
+[async](/id/docs/stdlib/async) dan [runtime](/id/docs/stdlib/runtime) untuk API
+bertipe beserta keterbatasannya.
 
 ### TLS (`runtime/tls.vr`) {#tls-runtime-tls-vr}
 
@@ -1330,6 +1338,8 @@ termasuk nilai yang dibuat saat runtime.
 | `int_to_text(Int)`, `float_to_text(Float)` | `Text` yang dimiliki |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | `Char` dan `(Char, Int)` untuk sebuah slice byte |
 | `char_encode_utf8(ch, buf)` | Jumlah byte UTF-8 yang ditulis ke slice byte mutable |
+| `char_is_alphabetic`, `char_is_numeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | Predikat klasifikasi karakter Unicode (`Char -> Bool`) |
+| `char_to_uppercase`, `char_to_lowercase`, `char_escape_debug`, `char_general_category` | Pemetaan huruf kapital/kecil, escape debug, dan pencarian kategori umum Unicode |
 
 
 ### Tingkat eksekusi (`runtime/tier.vr`) {#execution-tier-runtime-tier-vr}

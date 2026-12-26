@@ -5,7 +5,7 @@ description: 基于能力与代际的引用（CBGR）—— Heap、Shared、分�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/mem"
-canonicalSha256: "417f97548e4a9ae1"
+canonicalSha256: "f29d3821f86f1779"
 slug: "/zh/docs/stdlib/mem"
 ---
 
@@ -385,7 +385,7 @@ fn with_global_allocator() -> Result<Int, AllocError> {
 
 ### Slab 堆统计信息 {#slab-heap-statistics}
 
-`AllocatorLocalHeap.new(thread_id)` 创建一个显式堆。其 `stats()` 快照统计成功分配次数、释放次数、直接大块映射次数、累计请求字节数以及当前已映射的 slab 页数。进程范围的 `mapped_slab_pages()` 统计这些堆中已映射的 slab 数量。空页可以保持映射状态以供复用。在所有者上调用 `release_empty_pages()` 可回收已归还的槽位并取消映射空页，成功时返回所释放的页数。
+`AllocatorLocalHeap.new(thread_id)` 创建一个显式堆（与 `TieredAllocator`、`SimpleAllocator` 及 `MemStackAllocator` 并列）。其 `stats() -> AllocStats` 快照统计成功分配次数、释放次数、直接大块映射次数、累计请求字节数以及当前已映射的 slab 页数。进程范围的 `mapped_slab_pages()` 统计这些堆中已映射的 slab 数量。空页可以保持映射状态以供复用。在所有者上调用 `release_empty_pages()` 可回收已归还的槽位并取消映射空页，成功时返回所释放的页数。
 
 对于直接从 `cbgr_alloc` 或 `cbgr_realloc` 获得的存活内存块，不安全的 `get_header_from_ptr` 可读取其内联 CBGR 头部。
 
@@ -532,6 +532,10 @@ type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
 fn get_thread_epoch_cache() -> &mut EpochCache;
 fn cached_epoch() -> UInt64;
 fn invalidate_epoch_cache();
+
+// 仅用于测试的确定性纪元控制
+fn reset_for_tests();
+fn increment_epoch_for_tests() -> UInt64;
 ```
 
 ---
@@ -751,9 +755,10 @@ fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
 fn segment_free(seg: &mut MemSegment);
 fn segment_abandon(seg: &mut MemSegment);
 fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+fn get_segment_stats() -> SegmentStats;   // 与单切片 SliceInfo 配合使用
 ```
 
-分配按约 12.5% 的间隔划分为 73 个尺寸分级（参见 `size_class.vr`）。小对象通过 `segment_alloc` 来自线程本地段；中型和大型分配则单独记账管理。
+分配按约 12.5% 的间隔划分为 `BIN_COUNT`（73）个尺寸分级（见 `size_class.vr` 中的 `SIZE_CLASSES`、`BIN_HUGE`、`BIN_FULL`、`QUEUE_COUNT`、`SMALL_SIZE_MAX`、`MEDIUM_SIZE_MAX`、`LARGE_SIZE_MAX`、`HUGE_SIZE_THRESHOLD`、`PageKind`、`SizeClassStats`，以及辅助函数 `size_to_bin`、`bin_to_size`、`slices_for_bin`、`page_size_for_bin`、`blocks_per_page`、`aligned_size`、`is_small_size`、`is_medium_size`、`is_large_size`、`is_huge_size`、`page_kind_for_bin`、`optimal_bin` 和 `fragmentation_percent`）。小对象通过 `segment_alloc` 来自线程本地段；中型和大型分配则单独记账管理。
 
 ---
 
@@ -839,7 +844,7 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 
 每个线程拥有自己的堆。跨线程释放会将归还的内存块添加到其所属页的原子链表中。
 
-每个 slab 页为其头部保留 128 字节。其连续的块存储区之后紧跟每个块一个字节的代数记录。`blocks_per_page(bin)` 同时计入了这两个区域。一个 64 KiB 的页可容纳 7,267 个 8 字节块。
+每个 slab 页为其 `HeapPageHeader` 保留 128 字节（`PAGE_HEADER_SIZE`）。其连续的块存储区之后紧跟每个块一个字节的代数记录。`blocks_per_page(bin)` 同时计入了这两个区域。一个 64 KiB 的页可容纳 7,267 个 8 字节块。
 
 `PageQueue.peek()` 返回队首页的映射地址。不安全方法 `push_front`、`push_back` 和 `remove` 要求独占拥有队列。已链接的页在被移除前必须始终映射在同一地址上。移除属于另一个队列的页会返回 `false` 并保持两个队列不变。
 
@@ -993,6 +998,8 @@ commit(event: CapEvent) -> UInt64                // 写入器的共享尾指针
 
 `recent(n)` 最多检查 256 个槽位，并按序号升序返回事件。非正数请求返回空列表。读取方在复制负载时会占用一个槽位，并跳过正在被占用或已被覆写的槽位。每个返回的事件都是独立快照，因此后续提交或测试重置都不会破坏已返回的内容。
 
+在伞形模块根路径 `core.mem` 下，这些无前缀的环形缓冲区辅助函数被重导出为 `commit_cap_event`、`recent_cap_events`、`cap_event_count`、`enable_cap_audit`、`disable_cap_audit` 与 `cap_audit_is_enabled`。
+
 ---
 
 ## 只读诊断接口 {#read-only-diagnostics}
@@ -1035,6 +1042,7 @@ implement CallFrame {
 ### 函数 {#functions}
 
 ```verum
+header_view_of(header: &AllocationHeader) -> MemHeaderView
 live_allocations() -> List<MemHeaderView>
 live_allocation_count() -> Int
 current_call_stack(skip: Int) -> List<CallFrame>
@@ -1079,9 +1087,23 @@ fn strcmp(a: Int, b: Int) -> Int
 ## 常量 {#constants-3}
 
 ```verum
+// AllocationHeader 布局与标志位（core.mem.header）
+const HEADER_SIZE:     Int    = 32;
+const HEADER_ALIGN:    Int    = 32;
 const GEN_INITIAL:     UInt32 = 1;
 const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
 const GEN_UNALLOCATED: UInt32 = 0;
+
+// AllocationFlags 位常量
+const FLAG_PINNED:      UInt32 = 1 << 0;
+const FLAG_LEAKED:      UInt32 = 1 << 1;
+const FLAG_SHARED:      UInt32 = 1 << 2;
+const FLAG_WEAK:        UInt32 = 1 << 3;
+const FLAG_CAPABILITY:  UInt32 = 1 << 4;
+const FLAG_ARENA:       UInt32 = 1 << 5;
+const FLAG_NUMA_PINNED: UInt32 = 1 << 6;
+const FLAG_LARGE:       UInt32 = 1 << 7;
+const FLAG_BORROWED:    UInt32 = 1 << 8;
 
 const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
 const DEFAULT_SYNC_INTERVAL: Int = 1000;      // 纪元缓存重同步周期

@@ -5,7 +5,7 @@ description: "Biblioteca del Sistema de Tipos Arquitectónicos ATS-V — primiti
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "59f8bbf8112d29f9"
+canonicalSha256: "d5456be468e133ba"
 slug: "/es/docs/stdlib/architecture"
 ---
 
@@ -479,7 +479,10 @@ y `AdjunctionVerdict` (`Accepted`, `BrokenAdjointPair`,
 `PreservationFailure`, `GainClaimFailure`). Las cadenas secuenciales se componen
 mediante `RefactoringChain` y `ChainAnalysis`; las cadenas vacías son rechazadas
 por `chain_acceptance_predicate` (fijado por `empty_chain_rejected_pin`
-y `verdict_acceptance_uniqueness_pin`).
+y `verdict_acceptance_uniqueness_pin`). Auxiliares puros:
+`canonical_adjunction_tag`, `refactoring_direction_tag`,
+`adjunction_verdict_tag`, `adjunction_verdict_is_accepted`,
+`all_preservation_holds` y `all_gain_holds`.
 
 ## Verificador de equivalencia de Yoneda (`yoneda.vr`) {#yoneda-equivalence-checker-yoneda-vr}
 
@@ -501,7 +504,10 @@ public type YonedaVerdict is {
 no es vacía y se cumple `all_agreements_agree`; `count_disagreements`
 contabiliza las entradas `Disagree`, y el puente del núcleo
 `kernel_arch_yoneda_canonical_roster_complete` exige que esté presente la lista
-completa de cinco observadores.
+completa de cinco observadores. Auxiliares y anclajes de soporte:
+`observation_observer_tag`, `agreement_status_tag`,
+`empty_agreements_not_equivalent_pin` y
+`agreement_status_disjoint_pin`.
 
 ## Composición (`composition.vr`) {#composition-composition-vr}
 
@@ -527,7 +533,8 @@ a través del grafo de dependencias montado (devueltas por
 - `CapabilityClosure` (`"capability_closure"`) — cada capacidad requerida es expuesta por un cog productor o está registrada con `transfers_privilege: true` en `capability_ontology`.
 
 `CorpusReport` agrega `total_cogs` y `violations: List<CorpusViolation>`
-con los auxiliares `corpus_report_empty()` y `corpus_report_is_load_bearing`.
+con los auxiliares `corpus_invariant_tag`, `corpus_invariant_name`,
+`corpus_report_empty()` y `corpus_report_is_load_bearing`.
 
 ## Orquestador de fase (`phase.vr`) {#phase-orchestrator-phase-vr}
 

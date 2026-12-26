@@ -315,7 +315,9 @@ Operates on `Articulation` and `Enactment` from `core.action`:
 
 `Ordinal` encodes countable ordinals of the form `ω · n + k` below
 `ε_0` using `{ omega_coefficient: Int, finite_offset: Int }`, ordered
-lexicographically.
+lexicographically. Both components must be nonnegative; constructors
+preserve raw `Int` inputs for diagnostics, while invalid negative
+pairs have no ordinal order or valid label.
 
 | Function | Signature | Semantics |
 | --- | --- | --- |
@@ -325,47 +327,61 @@ lexicographically.
 | `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
 | `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
 | `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
-| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Lexicographic strict order (`omega_coefficient` then `finite_offset`) |
-| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Component-wise equality |
-| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Lexicographic maximum |
-| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
-| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
-| `ord_as_text` | `fn(o: Ordinal) -> Text` | Renders `"0"`, `"2"`, `"ω"`, `"ω+1"`, `"ω·2+1"`, etc. (single-digit offsets render literally; offsets outside `0..=9` render as `"n"`) |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Lexicographic strict order (`omega_coefficient` then `finite_offset`); `false` if either operand has a negative component |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Structural component-wise equality (including invalid pairs) |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Lexicographic maximum; propagates an invalid operand if one side is invalid |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `true` iff `o` is valid and `o.omega_coefficient == 0` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `true` iff `o` is valid and `o.omega_coefficient > 0` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | Renders `"0"`, `"2"`, `"12"`, `"ω"`, `"ω+1"`, `"ω·2+1"`, etc., or `"invalid"` when either component is negative |
 
-### `MsfsCoord` and `MsfsTheoremCoord`
+### `MsfsLabel`, `MsfsCoordOrigin`, `MsfsCoord`, and `MsfsTheoremCoord`
 
-`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }` records a
-framework's depth rank `ν` and intensionality flag `τ` (`true` =
-intensional, `false` = extensional). `coord_of(articulation)` resolves
-the framework name against the canonical table below (ignoring
-citation/lineage). `auto_induced_epsilon_coord(c)` preserves the same
-`(framework, ν, τ)` triple (verified by
-`auto_induced_epsilon_coord_preserves(c)`).
+Coordinate declarations distinguish the provenance of a framework's
+`(ν, τ)` label (`tau == true` for intensional, `false` for extensional)
+instead of fabricating a fallback label for unknown frameworks:
 
-| Framework | ν | τ |
+- `MsfsLabel { public ordinal: Ordinal, public tau: Bool }` — a valid
+  `(ν, τ)` coordinate label.
+- `MsfsCoordOrigin` — `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`.
+- `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }` — pairs a
+  framework name with its provenance (`msfs_coord(framework, ordinal, tau)`
+  constructs a `MsfsCoordOrigin.Supplied` entry; `coord_of(articulation)`
+  looks up the articulation's framework in the built-in catalogue).
+- Accessors: `coord_framework(c) -> Text`,
+  `coord_origin(c) -> MsfsCoordOrigin`,
+  `coord_label(c) -> Maybe<MsfsLabel>` (returns `Maybe.None` for
+  `Unregistered`, `MetaClassifier`, or supplied invalid negative
+  ordinals), `coord_as_text(c) -> Text`, and `coord_eq(a, b) -> Bool`.
+- `auto_induced_epsilon_coord(c)` preserves the same `MsfsCoord`
+  (verified by `auto_induced_epsilon_coord_preserves(c)`).
+
+| Framework | Origin / ν | τ |
 | --- | --- | --- |
-| `actic.raw` | `0` | extensional (`false`) |
-| `owl2_fs` | `1` | intensional (`true`) |
-| `petz_classification` | `2` | extensional (`false`) |
-| `arnold_catastrophe` | `2` | intensional (`true`) |
-| `lurie_htt` | `ω` | intensional (`true`) |
-| `connes_reconstruction` | `ω` | extensional (`false`) |
-| `baez_dolan` | `ω + 1` | intensional (`true`) |
-| `schreiber_dcct` | `ω + 2` | intensional (`true`) |
-| Any other framework name | `0` | intensional (`true`) |
+| `diakrisis` | `MetaClassifier` (label not applicable) | — |
+| `actic.raw`, `zfc_two_inacc`, `hott`, `cubical`, `mltt`, `cic`, `eff`, `diakrisis_*`, `msfs_*` | `Catalogue(0)` | extensional (`false`) |
+| `bounded_arithmetic_v_0` .. `bounded_arithmetic_i_delta_0` | `Catalogue(0)` .. `Catalogue(5)` | extensional (`false`) |
+| `owl2_fs` | `Catalogue(1)` | intensional (`true`) |
+| `petz_classification` | `Catalogue(2)` | extensional (`false`) |
+| `arnold_catastrophe` | `Catalogue(2)` | intensional (`true`) |
+| `lurie_htt` | `Catalogue(ω)` | intensional (`true`) |
+| `connes_reconstruction` | `Catalogue(ω)` | extensional (`false`) |
+| `baez_dolan` | `Catalogue(ω + 1)` | intensional (`true`) |
+| `schreiber_dcct` | `Catalogue(ω + 2)` | intensional (`true`) |
+| Any other framework name | `Unregistered` (`coord_label` returns `Maybe.None`) | — |
 
-`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }`
+`MsfsTheoremCoord { dependencies: List<MsfsCoord>, dependency_max: Maybe<MsfsLabel> }`
 aggregates a theorem's multi-framework dependencies via
 `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` and
 renders them via `theorem_coord_as_text(t)`:
 
-- `frameworks` retains the input framework names in insertion order.
-- `ordinal` takes the supremum via `ord_max` (`ord_zero()` when empty).
-- `tau` is `true` (intensional) iff every input coordinate is
-  intensional (`true` vacuously when empty).
-
-Additional coordinate helpers: `msfs_coord(framework, ordinal, tau)`,
-`coord_as_text(c)`, and `coord_eq(a, b)`.
+- `dependency_coords(t) -> List<MsfsCoord>` returns the input
+  coordinates in order (including repetitions and provenance).
+- `dependency_label(t) -> Maybe<MsfsLabel>` returns `Maybe.Some` with
+  the ordinal maximum (`ord_max`) and `tau` conjunction across all
+  inputs when `coords` is nonempty and every dependency has a valid
+  `coord_label`; empty inputs or any unlabeled/invalid dependency yield
+  `Maybe.None`. This fold computes a dependency upper bound and never
+  establishes a judgment minimum (`minimum_status=unproven`).
 
 ### `TranslationVerdict`
 

@@ -5,7 +5,7 @@ description: "Duration, Instant, SystemTime, RFC 3339, cron, süre ayrıştırma
 status: partial
 locale: "tr"
 canonicalId: "stdlib/time"
-canonicalSha256: "99211e86116beeda"
+canonicalSha256: "3fc8759742d05553"
 slug: "/tr/docs/stdlib/time"
 ---
 
@@ -25,6 +25,7 @@ bulunur.
 | `duration.vr` | `Duration` — işaretli nanosaniye zaman aralığı + son ek `Int` kurucuları |
 | `duration_parse.vr` | İnsan tarafından okunabilir süre dizgesi ayrıştırıcısı (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — zamanda monotonik nokta |
+| `stopwatch.vr` | `Stopwatch` — duraklatılabilir monotonik kronometre (`start`, `stop`, `lap`, `elapsed`, `restart`) |
 | `system_time.vr` | `SystemTime`, `SystemTimeError`, Unix dönemi yardımcıları (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | RFC 3339 zaman damgası ayrıştırıcısı ve yazdırıcısı |
 | `cron.vr` | POSIX 5 alanlı crontab ayrıştırıcısı ve sonraki tetikleme zamanlayıcısı |
@@ -54,6 +55,7 @@ tablosudur. Katmanlar arasındaki uyumsuzluk kendi başına bir test başarısı
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — kayıt tabanlı kurucular/erişimciler, işaretli ayrıştırma, negatif Debug çıktısı ve `Int.MIN × -1` çarpma koruması gerileme kapsamına sahiptir. Kayıtları sıralama ve test ardışık düzeni `d / Int` sabitlenmiş sınırlamalar olarak kalır. Daha geniş yerel yeniden doğrulama beklemektedir. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — yorumlayıcı altında geçer ve yapılandırılmış hata yollarıyla birlikte insan tarafından okunabilir ve ISO 8601 süre ayrıştırmasını kapsar; daha geniş AOT denkliği doğrulaması izlenmektedir. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` ve `Time.monotonic`, `core.intrinsics.runtime.time.monotonic_nanos` kullanır. İşaretli aritmetik ve kayıt gidiş-dönüşleri odaklanmış denetimlere sahiptir; kayıt sıralama sabitlenmiş olarak kalır. Saat süreç-görelidir, bu nedenle çıkarma denetimleri sıfırdan uzakta başlamalıdır. |
+| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `monotonic_nanos` ve `Duration` ile desteklenen, `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap` ve `is_running` işlemlerini kapsayan çapraz platform `Stopwatch`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `nanos ∈ [0, 1e9)` koşulunu koruyan elde-normalleştirilmiş işaretli `checked_add`/`checked_sub`, `Maybe.None` değerinin `Int64` taşmasını işaret ettiği ve dönem öncesi zaman damgalarının geçerli kaldığı işaretli zaman çizelgesi semantiği (`from_timestamp(-100)` ile tutarlı) ve `from_timestamp_millis` içinde taban-normalleştirilmiş negatif girdiler. Kayıt sıralama bilinen bir sınırlama olarak kalır. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — yorumlayıcı kapsamı UTC ve kaydırma biçimlendirmesini, 1970 öncesi Öklid gün bölmeyi ve gidiş-dönüş ayrıştırmayı içerir. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — yorumlayıcı kapsamı `decompose` işleminin taban semantiğini ve dönem öncesi anlar için dakika hizalamasını içerir. |
@@ -183,6 +185,47 @@ print(f"took {elapsed.as_millis()} ms");
 
 ---
 
+## `Stopwatch` — duraklatılabilir monotonik zamanlama {#stopwatch}
+
+`Instant` ve `Duration` ile aynı tek bildirim (single-declaration) örüntüsünü
+izleyen çapraz platform monotonik kronometre. Saat okumaları
+`core.intrinsics.runtime.time.monotonic_nanos` işlevine devredilir ve geçen
+süre aralıkları kanonik `Duration` değerleri döndürür. `Clone` ve `Copy`
+protokollerini uygular.
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+Stopwatch.new() -> Stopwatch        // çalışır durumda oluşturulur
+Stopwatch.started() -> Stopwatch    // new() için açık takma ad
+Stopwatch.stopped() -> Stopwatch    // 0 ns değerinde duraklatılmış olarak oluşturulur
+
+sw.start()                          // sürdür (çalışıyorsa etkisiz işlem)
+sw.stop()                           // biriken geçen süreyi koruyarak duraklat
+sw.reset()                          // geçen süreyi temizle ve durdur
+sw.restart()                        // geçen süreyi temizle ve hemen başlat
+sw.elapsed() -> Duration            // toplam biriken + mevcut çalışma süresi
+sw.lap() -> Duration                // geçen süreyi döndür ve sayacı sıfırla (çalışma durumunu korur)
+sw.is_running() -> Bool
+```
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+fn measure_phases() -> (Duration, Duration) {
+    let mut sw = Stopwatch.started();
+    let phase1 = sw.lap();
+    sw.stop();
+    let paused = sw.elapsed();
+    sw.start();
+    let phase2 = sw.elapsed();
+    assert(paused >= Duration.zero());
+    (phase1, phase2)
+}
+```
+
+---
+
 ## `SystemTime` — duvar saati zamanı {#systemtime-wall-clock-time}
 
 Gerçek dünya zamanına bağlıdır. Ayarlamalara (NTP, DST, artık saniyeler)
@@ -230,6 +273,7 @@ let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
 | Gereksinim | Kullanılacak |
 |---|---|
 | Geçen süreyi ölçme | `Instant` |
+| Duraklatma / sürdürme / tur zamanlaması | `Stopwatch` |
 | Gelecek işi zamanlama | `Instant.now() + duration` |
 | Günlükler, kullanıcı görünümü için zaman damgası | `SystemTime` |
 | Dosya sistemi `mtime` ile karşılaştırma | `SystemTime` |
@@ -341,11 +385,15 @@ edilir, unix-saniye çıktısında `:59` değerine indirgenir.
 ## `cron` — crontab ifadesi değerlendiricisi {#cron-crontab-expression-evaluator}
 
 ```verum
-mount core.time.cron.{CronExpr};
+mount core.time.cron.{CronExpr, CronError};
 
 let c = CronExpr.parse(&Text.from("*/5 8-18 * * MON-FRI"))?;
 let next_unix = c.next_after_unix(now_unix)?;
 ```
+
+Hatalı biçimlendirilmiş zamanlamalar `CronError` döndürür
+(`WrongFieldCount(Int) | InvalidField(Text) | ValueOutOfRange(Text)`;
+`Display`, `Debug`, `PartialEq` ve `Eq` uygular).
 
 POSIX 5 alanlı crontab biçimini ayrıştırır:
 

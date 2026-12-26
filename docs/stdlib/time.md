@@ -19,6 +19,7 @@ scheduling, human-readable duration parsing, and Julian Day conversions.
 | `duration.vr` | `Duration` — signed nanosecond time span + postfix `Int` constructors |
 | `duration_parse.vr` | Human-readable duration string parser (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — monotonic point in time |
+| `stopwatch.vr` | `Stopwatch` — pausable monotonic stopwatch (`start`, `stop`, `lap`, `elapsed`, `restart`) |
 | `system_time.vr` | `SystemTime`, `SystemTimeError`, Unix epoch helpers (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | RFC 3339 timestamp parser and printer |
 | `cron.vr` | POSIX 5-field crontab parser and next-fire scheduler |
@@ -48,6 +49,7 @@ the truth-table over the module's public API exercised by
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — record-based constructors/accessors, signed decomposition, negative Debug output and the `Int.MIN × -1` multiplication guard have regression coverage. Sorting records and test-pipeline `d / Int` remain pinned limitations. Broader native revalidation is pending. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — passes under the interpreter and covers human-readable and ISO 8601 duration parsing along with structured error paths; broader AOT parity validation remains tracked. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` and `Time.monotonic` use `core.intrinsics.runtime.time.monotonic_nanos`. Signed arithmetic and record round-trips have focused controls; record sorting remains pinned. The clock is process-relative, so subtraction controls must start away from zero. |
+| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — cross-platform `Stopwatch` backed by `monotonic_nanos` and `Duration`, covering `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap`, and `is_running`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — carry-normalised signed `checked_add`/`checked_sub` preserving `nanos ∈ [0, 1e9)`, signed-timeline semantics where `Maybe.None` signals `Int64` overflow while pre-epoch timestamps remain valid (consistent with `from_timestamp(-100)`), and floor-normalised negative inputs in `from_timestamp_millis`. Record sorting remains a known limitation. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — interpreter coverage includes UTC and offset formatting, Euclidean pre-1970 day splitting, and round-trip parsing. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — interpreter coverage includes the floor semantics of `decompose` and minute alignment for instants before the epoch. |
@@ -176,6 +178,46 @@ print(f"took {elapsed.as_millis()} ms");
 
 ---
 
+## `Stopwatch` — pausable monotonic timing {#stopwatch}
+
+Cross-platform monotonic stopwatch following the same single-declaration
+pattern as `Instant` and `Duration`. Clock reads delegate to
+`core.intrinsics.runtime.time.monotonic_nanos`, and elapsed spans return
+canonical `Duration` values. Implements `Clone` and `Copy`.
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+Stopwatch.new() -> Stopwatch        // created running
+Stopwatch.started() -> Stopwatch    // explicit alias for new()
+Stopwatch.stopped() -> Stopwatch    // created paused at 0 ns
+
+sw.start()                          // resume (no-op if running)
+sw.stop()                           // pause, preserving accumulated elapsed time
+sw.reset()                          // clear elapsed time and stop
+sw.restart()                        // clear elapsed time and start immediately
+sw.elapsed() -> Duration            // total accumulated + current run duration
+sw.lap() -> Duration                // return elapsed time and zero counter (keeps running state)
+sw.is_running() -> Bool
+```
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+fn measure_phases() -> (Duration, Duration) {
+    let mut sw = Stopwatch.started();
+    let phase1 = sw.lap();
+    sw.stop();
+    let paused = sw.elapsed();
+    sw.start();
+    let phase2 = sw.elapsed();
+    assert(paused >= Duration.zero());
+    (phase1, phase2)
+}
+```
+
+---
+
 ## `SystemTime` — wall-clock time
 
 Tied to real-world time. Subject to adjustments (NTP, DST, leap seconds).
@@ -220,6 +262,7 @@ let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
 | Need | Use |
 |---|---|
 | Measure elapsed time | `Instant` |
+| Pause / resume / lap timing | `Stopwatch` |
 | Schedule future work | `Instant.now() + duration` |
 | Timestamp for logs, user display | `SystemTime` |
 | Compare with filesystem `mtime` | `SystemTime` |
@@ -329,11 +372,13 @@ accepted on parse, collapsed to `:59` in the unix-seconds output.
 ## `cron` — crontab expression evaluator
 
 ```verum
-mount core.time.cron.{CronExpr};
+mount core.time.cron.{CronExpr, CronError};
 
 let c = CronExpr.parse(&Text.from("*/5 8-18 * * MON-FRI"))?;
 let next_unix = c.next_after_unix(now_unix)?;
 ```
+
+Malformed schedules return `CronError` (`WrongFieldCount(Int) | InvalidField(Text) | ValueOutOfRange(Text)`, implementing `Display`, `Debug`, `PartialEq`, and `Eq`).
 
 Parses the POSIX 5-field crontab:
 

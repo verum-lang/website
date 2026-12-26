@@ -5,7 +5,7 @@ description: "Phần mở đầu (prelude) của Verum — Maybe, Result, Iterat
 status: partial
 locale: "vi"
 canonicalId: "stdlib/base"
-canonicalSha256: "802d15e6e6acdc73"
+canonicalSha256: "cf3fd74f5a934442"
 slug: "/vi/docs/stdlib/base"
 ---
 
@@ -574,13 +574,14 @@ tương ứng. Từ `protocols.vr`:
 | `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | sao chép ngầm định | mở rộng `Clone`; chỉ đánh dấu |
 | `Default` | `T.default()` | `default() -> Self` |
-| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
-| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> FmtResult` |
+| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
+| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> Result<(), FormatError>` |
 | `Drop` | thoát phạm vi | `drop(&mut self)` |
 | `Add<Rhs>` | `a + b` | `add(self, rhs: Rhs) -> Self.Output` |
 | `Sub`, `Mul`, `Div`, `Rem`, `Neg` | số học | tương tự |
 | `BitAnd`, `BitOr`, `BitXor`, `Not`, `Shl`, `Shr` | thao tác bit | tương tự |
-| `AddAssign`..`ShrAssign` | `a += b` v.v. | gán kết hợp tại chỗ |
+| `AddAssign`, `SubAssign`, `MulAssign`, `DivAssign`, `RemAssign`, `BitAndAssign`, `BitOrAssign`, `BitXorAssign`, `ShlAssign`, `ShrAssign` | `a += b`, `a -= b`, … | gán kết hợp tại chỗ |
+| `Length` | `len(x)`, `is_empty(x)` | giao thức độ dài vật chứa + các hàm trợ giúp UFCS |
 | `Index<Idx>` | `xs[i]` | `index(&self, i: Idx) -> &Self.Output` |
 | `IndexMut<Idx>` | `xs[i] = …` | `index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `Deref` | tự động giải tham chiếu | `deref(&self) -> &Self.Target` |
@@ -1022,6 +1023,14 @@ fn main() {
 Iterator chỉ dùng một lần trừ khi chúng cài đặt `Clone`. Dùng `.by_ref()`
 khi bạn chỉ muốn tiêu thụ một phần của iterator rồi tiếp tục lặp sau đó.
 
+### Các hàm tạo iterator và bộ điều hợp đảo ngược {#iterator-constructors-and-reverse-adapter}
+
+`core.base` tái xuất các hàm tạo và kiểu iterator độc lập từ
+`core.base.iterator`: `range`, `range_inclusive`, `empty`, `once`,
+`once_with` (`OnceWith`), `repeat`, `repeat_n`, `repeat_with`
+(`RepeatWith`), `count_from`, `from_fn`, `unfold`, `successors` và
+bộ điều hợp đảo ngược hai đầu `Rev`.
+
 ---
 
 ## Cell (khả biến nội tại) {#cells-interior-mutability}
@@ -1229,13 +1238,21 @@ let owned: &mut List<Int> = c.to_mut();   // nhân bản nếu đang ở trạng
 
 Phần tải nằm nội tuyến trong lớp bọc. Di chuyển lớp bọc có thể làm thay đổi địa chỉ của phần tải.
 
-### Hàm trợ giúp con trỏ thô {#raw-pointer-helpers}
+### Hàm trợ giúp con trỏ thô và bộ nhớ {#raw-pointer-and-memory-helpers}
 
 ```verum
 ptr_read(p)        ptr_write(p, value)         // unsafe
 drop_in_place(p)   forget(value)               // rò rỉ bộ nhớ
 is_null(p)         null_ptr<T>()
 ptr_offset(p, n)
+swap(&mut a, &mut b)                           // hoán đổi giá trị tại chỗ
+copy(dst, src, count)                          // sao chép an toàn khi chồng lấn
+copy_nonoverlapping(dst, src, count)           // sao chép không chồng lấn
+memcmp(a, b, count)                            // so sánh byte thô
+slice_from_raw_parts(ptr, len)                 // unsafe &[T]
+slice_from_raw_parts_mut(ptr, len)             // unsafe &mut [T]
+try_alloc(layout)  try_alloc_zeroed(layout)    // cấp phát có thể lỗi
+try_realloc(ptr, old_layout, new_size)
 ```
 
 ### Cài đặt giao thức — Display trong suốt, Debug có bọc {#protocol-implementations-display-is-transparent-debug-is-wrapped}
@@ -1400,7 +1417,7 @@ là tên chương trình do hệ điều hành cung cấp. Các tham số rỗng
 
 `args_count()` trả về số lượng mục. `arg(i)` đọc một mục dưới dạng
 `Maybe<Text>` và trả về `Maybe.None` cho chỉ số nằm ngoài danh sách.
-`args_os()` lặp qua chính các mục đó dưới dạng văn bản. Tại ranh giới hệ điều hành,
+`args_os()` trả về một iterator `Args` qua chính các mục đó dưới dạng văn bản. Tại ranh giới hệ điều hành,
 UTF-8 sai định dạng được giải mã bằng ký tự thay thế chuẩn.
 
 ### Biến môi trường {#environment-variables}
@@ -2002,6 +2019,16 @@ fn main() {
     assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
 }
 ```
+
+---
+
+## Bí danh kết quả ở gốc và hằng số phiên bản {#root-result-aliases-and-version-constants}
+
+`core.base` cũng xuất khẩu các bí danh kết quả tiện ích `TextResult<T>`
+(`Result<T, Text>`) và `StdResult<T>` (`Result<T, Error>`), cùng các hằng
+số phiên bản thư viện chuẩn `VERSION` (`&Text`), `VERSION_MAJOR` /
+`MAJOR_VERSION`, `VERSION_MINOR` / `MINOR_VERSION` và `VERSION_PATCH` /
+`PATCH_VERSION`.
 
 ---
 

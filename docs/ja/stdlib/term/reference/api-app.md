@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Model、Command、Subscription、run、run_async、プロンプト、および OSC 133 アクセシビリティヘルパーは core.term.app に実装されています。core-tests/term/app/prompt は現在 INVENTORY.md 上で unverified です。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "2e5a9a3b9762d095"
+canonicalSha256: "78e4803247645bc4"
 slug: "/ja/docs/stdlib/term/reference/api-app"
 ---
 
@@ -27,6 +27,18 @@ public type Model is protocol {
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
+```
+
+## `AppMessage<Msg>` {#appmessage}
+
+ランタイムループへ配信される内部メッセージエンベロープ（ユーザーの `Model` 実装が観測するのは `Self.Msg` のみです）：
+
+```verum
+public type AppMessage<Msg> is
+    | User(Msg)
+    | TermEvent(Event)
+    | Tick(Instant)
+    | Quit;
 ```
 
 ## `Command<Msg>` {#command}

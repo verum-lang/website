@@ -5,7 +5,7 @@ description: "Verum 预导入模块（prelude）—— Maybe、Result、Iterator
 status: partial
 locale: "zh"
 canonicalId: "stdlib/base"
-canonicalSha256: "802d15e6e6acdc73"
+canonicalSha256: "cf3fd74f5a934442"
 slug: "/zh/docs/stdlib/base"
 ---
 
@@ -511,13 +511,14 @@ type FromResidual<R> is protocol {
 | `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | 隐式按位复制 | 继承自 `Clone`；仅作标记 |
 | `Default` | `T.default()` | `default() -> Self` |
-| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
-| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> FmtResult` |
+| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
+| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> Result<(), FormatError>` |
 | `Drop` | 离开作用域 | `drop(&mut self)` |
 | `Add<Rhs>` | `a + b` | `add(self, rhs: Rhs) -> Self.Output` |
 | `Sub`、`Mul`、`Div`、`Rem`、`Neg` | 算术运算 | 同理 |
 | `BitAnd`、`BitOr`、`BitXor`、`Not`、`Shl`、`Shr` | 位运算 | 同理 |
-| `AddAssign`..`ShrAssign` | `a += b` 等 | 原地复合赋值 |
+| `AddAssign`、`SubAssign`、`MulAssign`、`DivAssign`、`RemAssign`、`BitAndAssign`、`BitOrAssign`、`BitXorAssign`、`ShlAssign`、`ShrAssign` | `a += b`、`a -= b`、… | 原地复合赋值 |
+| `Length` | `len(x)`、`is_empty(x)` | 容器长度协议 + UFCS 辅助函数 |
 | `Index<Idx>` | `xs[i]` | `index(&self, i: Idx) -> &Self.Output` |
 | `IndexMut<Idx>` | `xs[i] = …` | `index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `Deref` | 自动解引用 | `deref(&self) -> &Self.Target` |
@@ -924,6 +925,10 @@ fn main() {
 
 除非实现了 `Clone`，否则迭代器只能消费一次。若只想消费迭代器的一部分并在之后继续迭代，请使用 `.by_ref()`。
 
+### 迭代器构造器与反向适配器 {#iterator-constructors-and-reverse-adapter}
+
+`core.base` 从 `core.base.iterator` 重导出了独立的迭代器构造器与类型：`range`、`range_inclusive`、`empty`、`once`、`once_with`（`OnceWith`）、`repeat`、`repeat_n`、`repeat_with`（`RepeatWith`）、`count_from`、`from_fn`、`unfold`、`successors` 以及双端反向适配器 `Rev`。
+
 ---
 
 ## Cell（内部可变性） {#cells-interior-mutability}
@@ -1095,13 +1100,21 @@ let owned: &mut List<Int> = c.to_mut();   // 若处于 Borrowed 状态则克隆
 
 载荷内联存储在包装器中；移动包装器可能会改变载荷的地址。
 
-### 裸指针辅助函数 {#raw-pointer-helpers}
+### 裸指针与内存辅助函数 {#raw-pointer-and-memory-helpers}
 
 ```verum
 ptr_read(p)        ptr_write(p, value)         // unsafe
 drop_in_place(p)   forget(value)               // 内存泄漏
 is_null(p)         null_ptr<T>()
 ptr_offset(p, n)
+swap(&mut a, &mut b)                           // 原地交换两个值
+copy(dst, src, count)                          // 支持重叠内存的拷贝
+copy_nonoverlapping(dst, src, count)           // 非重叠内存拷贝
+memcmp(a, b, count)                            // 原始字节比较
+slice_from_raw_parts(ptr, len)                 // unsafe &[T]
+slice_from_raw_parts_mut(ptr, len)             // unsafe &mut [T]
+try_alloc(layout)  try_alloc_zeroed(layout)    // 可失败分配
+try_realloc(ptr, old_layout, new_size)
 ```
 
 ### 协议实现 — Display 透明转发，Debug 保留包装 {#protocol-implementations-display-is-transparent-debug-is-wrapped}
@@ -1238,7 +1251,7 @@ let total = dbg(items.iter().filter(|x| x.is_active()).count());
 
 `args()` 以 `List<Text>` 形式返回程序名称及其后的参数列表。在解释器中，索引 0 为输入文件路径；在原生可执行文件中，它是由操作系统提供的程序名。传入程序的空参数与字面量 `--` 各自占据一个位置。
 
-`args_count()` 返回条目数量。`arg(i)` 以 `Maybe<Text>` 读取单个条目，索引越界时返回 `Maybe.None`。`args_os()` 以文本形式迭代相同的条目；在操作系统边界处，非法的 UTF-8 序列会使用标准替换字符解码。
+`args_count()` 返回条目数量。`arg(i)` 以 `Maybe<Text>` 读取单个条目，索引越界时返回 `Maybe.None`。`args_os()` 返回一个以文本形式遍历相同条目的 `Args` 迭代器；在操作系统边界处，非法的 UTF-8 序列会使用标准替换字符解码。
 
 ### 环境变量 {#environment-variables}
 
@@ -1761,6 +1774,12 @@ fn main() {
     assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
 }
 ```
+
+---
+
+## 根路径 Result 别名与版本常量 {#root-result-aliases-and-version-constants}
+
+`core.base` 还导出了便捷结果别名 `TextResult<T>`（`Result<T, Text>`）与 `StdResult<T>`（`Result<T, Error>`），以及标准库版本常量 `VERSION`（`&Text`）、`VERSION_MAJOR` / `MAJOR_VERSION`、`VERSION_MINOR` / `MINOR_VERSION` 与 `VERSION_PATCH` / `PATCH_VERSION`。
 
 ---
 

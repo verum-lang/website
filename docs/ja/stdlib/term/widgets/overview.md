@@ -4,7 +4,7 @@ title: "ウィジェットカタログ"
 description: "すべての組み込みウィジェットの概要と最小使用例の一覧。"
 locale: "ja"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "296891debac9a3da"
+canonicalSha256: "da158b1d9b532c36"
 slug: "/ja/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget にある 19 種類の組み込みウィジェットのカタログです。INVENTORY.md では core-tests/term/widget/ 配下のウィジェットテストスイートは現在未検証となっています。"
@@ -156,7 +156,7 @@ Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
 ```
 
 ### `Notification` {#notification}
-レベル（`Info`、`Warning`、`Error`、`Success`）付きのトースト通知です。
+重大度 `NotificationLevel`（`Info`、`Warning`、`Error`、`Success`）付きのトースト通知です。
 
 ```verum
 Notification.success("Saved!").title("IO").width(40).render(area, buf);

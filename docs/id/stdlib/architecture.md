@@ -5,7 +5,7 @@ description: "Pustaka Sistem Tipe Arsitektural ATS-V — primitif kanonis, konst
 status: regression-only
 locale: "id"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "59f8bbf8112d29f9"
+canonicalSha256: "d5456be468e133ba"
 slug: "/id/docs/stdlib/architecture"
 ---
 
@@ -477,7 +477,10 @@ mengembalikan `AdjunctionAnalysis` yang membawa `PreservedCoverage`,
 `PreservationFailure`, `GainClaimFailure`). Rantai sekuensial dikomposisikan
 melalui `RefactoringChain` dan `ChainAnalysis`; rantai kosong ditolak oleh
 `chain_acceptance_predicate` (disematkan oleh `empty_chain_rejected_pin` dan
-`verdict_acceptance_uniqueness_pin`).
+`verdict_acceptance_uniqueness_pin`). Pembantu murni:
+`canonical_adjunction_tag`, `refactoring_direction_tag`,
+`adjunction_verdict_tag`, `adjunction_verdict_is_accepted`,
+`all_preservation_holds`, dan `all_gain_holds`.
 
 ## Pemeriksa kesetaraan-Yoneda (`yoneda.vr`) {#yoneda-equivalence-checker-yoneda-vr}
 
@@ -499,7 +502,10 @@ public type YonedaVerdict is {
 `agreements` tidak kosong dan `all_agreements_agree` berlaku;
 `count_disagreements` menghitung entri `Disagree`, dan jembatan kernel
 `kernel_arch_yoneda_canonical_roster_complete` mensyaratkan kehadiran daftar
-lima pengamat secara lengkap.
+lima pengamat secara lengkap. Pembantu dan pin pendukung:
+`observation_observer_tag`, `agreement_status_tag`,
+`empty_agreements_not_equivalent_pin`, dan
+`agreement_status_disjoint_pin`.
 
 ## Komposisi (`composition.vr`) {#composition-composition-vr}
 
@@ -525,7 +531,8 @@ seluruh graf dependensi yang ter-mount (dikembalikan oleh
 - `CapabilityClosure` (`"capability_closure"`) — setiap kapabilitas yang diperlukan diekspos oleh cog produsen atau terdaftar dengan `transfers_privilege: true` di `capability_ontology`.
 
 `CorpusReport` mengagregasi `total_cogs` dan `violations: List<CorpusViolation>`
-dengan pembantu `corpus_report_empty()` dan `corpus_report_is_load_bearing`.
+dengan pembantu `corpus_invariant_tag`, `corpus_invariant_name`,
+`corpus_report_empty()`, dan `corpus_report_is_load_bearing`.
 
 ## Orkestrator fase (`phase.vr`) {#phase-orchestrator-phase-vr}
 

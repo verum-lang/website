@@ -5,7 +5,7 @@ description: "Duration, Instant, SystemTime, RFC 3339, cron, parsowanie czasu tr
 status: partial
 locale: "pl"
 canonicalId: "stdlib/time"
-canonicalSha256: "99211e86116beeda"
+canonicalSha256: "3fc8759742d05553"
 slug: "/pl/docs/stdlib/time"
 ---
 
@@ -24,6 +24,7 @@ cykliczne liczniki czasu (`Interval` oraz `AsyncInterval`) znajdują się w
 | `duration.vr` | `Duration` — przedział czasu ze znakiem w nanosekundach + przyrostkowe konstruktory `Int` |
 | `duration_parse.vr` | Parser czytelnych dla człowieka napisów czasu trwania (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — monotoniczny punkt w czasie |
+| `stopwatch.vr` | `Stopwatch` — wstrzymywalny stoper monotoniczny (`start`, `stop`, `lap`, `elapsed`, `restart`) |
 | `system_time.vr` | `SystemTime`, `SystemTimeError`, pomocniki epoki Uniksa (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | Parser i formater znaczników czasu RFC 3339 |
 | `cron.vr` | Parser 5-polowego crontaba POSIX i harmonogram następnego uruchomienia |
@@ -53,6 +54,7 @@ tabelę prawdy dla publicznego API modułu testowanego przez
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — konstruktory/akcesory oparte na rekordach, dekompozycja ze znakiem, wyjście Debug dla wartości ujemnych oraz strażnik mnożenia `Int.MIN × -1` mają pokrycie regresyjne. Sortowanie rekordów oraz `d / Int` w potoku testowym pozostają odnotowanymi ograniczeniami. Szersza rewalidacja natywna jest w toku. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — przechodzi w interpreterze i obejmuje parsowanie czasów trwania czytelnych dla człowieka oraz ISO 8601 wraz ze strukturalnymi ścieżkami błędów; szersza walidacja parytetu AOT pozostaje śledzona. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` oraz `Time.monotonic` korzystają z `core.intrinsics.runtime.time.monotonic_nanos`. Arytmetyka ze znakiem oraz konwersje tam i z powrotem na rekordach mają dedykowane testy kontrolne; sortowanie rekordów pozostaje przypiętym ograniczeniem. Zegar jest relatywny względem procesu, więc testy odejmowania muszą zaczynać się powyżej zera. |
+| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — wieloplatformowy `Stopwatch` oparty na `monotonic_nanos` i `Duration`, obejmujący `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap` oraz `is_running`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — znormalizowane z przeniesieniem operacje ze znakiem `checked_add`/`checked_sub` zachowujące `nanos ∈ [0, 1e9)`, semantyka osi czasu ze znakiem, gdzie `Maybe.None` sygnalizuje przepełnienie `Int64`, podczas gdy znaczniki czasu sprzed epoki pozostają poprawne (spójne z `from_timestamp(-100)`), oraz znormalizowane funkcją podłogi wejścia ujemne w `from_timestamp_millis`. Sortowanie rekordów pozostaje znanym ograniczeniem. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — pokrycie w interpreterze obejmuje formatowanie UTC i z przesunięciem strefy, euklidesowy podział dni sprzed 1970 roku oraz parsowanie tam i z powrotem. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — pokrycie w interpreterze obejmuje semantykę podłogi w `decompose` oraz wyrównywanie do minut dla chwil sprzed epoki. |
@@ -181,6 +183,46 @@ print(f"took {elapsed.as_millis()} ms");
 
 ---
 
+## `Stopwatch` — wstrzymywalny pomiar czasu monotonicznego {#stopwatch}
+
+Wieloplatformowy stoper monotoniczny stosujący ten sam wzorzec pojedynczej
+deklaracji co `Instant` i `Duration`. Odczyty zegara delegują do
+`core.intrinsics.runtime.time.monotonic_nanos`, a zmierzone przedziały czasu
+zwracają kanoniczne wartości `Duration`. Implementuje `Clone` oraz `Copy`.
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+Stopwatch.new() -> Stopwatch        // utworzony jako uruchomiony
+Stopwatch.started() -> Stopwatch    // jawny alias dla new()
+Stopwatch.stopped() -> Stopwatch    // utworzony jako wstrzymany na 0 ns
+
+sw.start()                          // wznowienie (brak efektu, jeśli już działa)
+sw.stop()                           // wstrzymanie z zachowaniem zgromadzonego czasu
+sw.reset()                          // wyzerowanie czasu i zatrzymanie
+sw.restart()                        // wyzerowanie czasu i natychmiastowe uruchomienie
+sw.elapsed() -> Duration            // łączny zgromadzony czas + bieżący odcinek pracy
+sw.lap() -> Duration                // zwraca czas upływu i zeruje licznik (zachowuje stan pracy)
+sw.is_running() -> Bool
+```
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+fn measure_phases() -> (Duration, Duration) {
+    let mut sw = Stopwatch.started();
+    let phase1 = sw.lap();
+    sw.stop();
+    let paused = sw.elapsed();
+    sw.start();
+    let phase2 = sw.elapsed();
+    assert(paused >= Duration.zero());
+    (phase1, phase2)
+}
+```
+
+---
+
 ## `SystemTime` — czas zegara ściennego {#systemtime-wall-clock-time}
 
 Powiązany z rzeczywistym czasem. Podlega korektom (NTP, czas letni/zimowy, sekundy przestępne).
@@ -228,6 +270,7 @@ let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
 | Potrzeba | Użyj |
 |---|---|
 | Pomiar czasu wykonania | `Instant` |
+| Pomiar ze wstrzymywaniem / wznawianiem / okrążeniami | `Stopwatch` |
 | Planowanie przyszłych zadań | `Instant.now() + duration` |
 | Znacznik czasu dla logów, wyświetlania użytkownikowi | `SystemTime` |
 | Porównanie z `mtime` systemu plików | `SystemTime` |
@@ -342,11 +385,13 @@ akceptowane podczas parsowania i sprowadzane do `:59` w wyniku sekund uniksowych
 ## `cron` — ewaluator wyrażeń crontab {#cron-crontab-expression-evaluator}
 
 ```verum
-mount core.time.cron.{CronExpr};
+mount core.time.cron.{CronExpr, CronError};
 
 let c = CronExpr.parse(&Text.from("*/5 8-18 * * MON-FRI"))?;
 let next_unix = c.next_after_unix(now_unix)?;
 ```
+
+Niepoprawnie sformułowane harmonogramy zwracają `CronError` (`WrongFieldCount(Int) | InvalidField(Text) | ValueOutOfRange(Text)`, implementujący `Display`, `Debug`, `PartialEq` oraz `Eq`).
 
 Parsuje 5-polowy format crontab POSIX:
 

@@ -5,7 +5,7 @@ description: "ATS-V Mimari Tür Sistemi kütüphanesi — kanonik ilkeller, akı
 status: regression-only
 locale: "tr"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "59f8bbf8112d29f9"
+canonicalSha256: "d5456be468e133ba"
 slug: "/tr/docs/stdlib/architecture"
 ---
 
@@ -479,7 +479,10 @@ olarak modeller. Çözümleme, `PreservedCoverage`, `GainedCoverage` ve
 zincirler `RefactoringChain` ve `ChainAnalysis` üzerinden birleşir; boş
 zincirler `chain_acceptance_predicate` tarafından reddedilir
 (`empty_chain_rejected_pin` ve `verdict_acceptance_uniqueness_pin` ile
-sabitlenmiştir).
+sabitlenmiştir). Saf yardımcılar: `canonical_adjunction_tag`,
+`refactoring_direction_tag`, `adjunction_verdict_tag`,
+`adjunction_verdict_is_accepted`, `all_preservation_holds` ve
+`all_gain_holds`.
 
 ## Yoneda denkliği denetleyicisi (`yoneda.vr`) {#yoneda-equivalence-checker-yoneda-vr}
 
@@ -501,7 +504,9 @@ public type YonedaVerdict is {
 değilse ve `all_agreements_agree` sağlanıyorsa `true` döndürür;
 `count_disagreements` `Disagree` girdilerini sayar ve çekirdek köprüsü
 `kernel_arch_yoneda_canonical_roster_complete` tam beş gözlemcili listenin
-bulunmasını gerektirir.
+bulunmasını gerektirir. Destekleyici yardımcılar ve sabitlemeler:
+`observation_observer_tag`, `agreement_status_tag`,
+`empty_agreements_not_equivalent_pin` ve `agreement_status_disjoint_pin`.
 
 ## Bileşim (`composition.vr`) {#composition-composition-vr}
 
@@ -526,9 +531,9 @@ denetler:
 - `NoLAbsClaim` (`"no_l_abs_claim"`) — hiçbir cog `MsfsStratum.LAbs` bildirmez.
 - `CapabilityClosure` (`"capability_closure"`) — gereken her yetkinlik bir üretici cog tarafından dışa aktarılır veya `capability_ontology` içinde `transfers_privilege: true` ile kayıtlıdır.
 
-`CorpusReport`, `corpus_report_empty()` ve `corpus_report_is_load_bearing`
-yardımcılarıyla `total_cogs` ile `violations: List<CorpusViolation>` alanlarını
-toplar.
+`CorpusReport`, `corpus_invariant_tag`, `corpus_invariant_name`,
+`corpus_report_empty()` ve `corpus_report_is_load_bearing` yardımcılarıyla
+`total_cogs` ile `violations: List<CorpusViolation>` alanlarını toplar.
 
 ## Aşama orkestratörü (`phase.vr`) {#phase-orchestrator-phase-vr}
 

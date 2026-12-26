@@ -5,7 +5,7 @@ description: "Libreria dell'Architectural Type System ATS-V — primitive canoni
 status: regression-only
 locale: "it"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "59f8bbf8112d29f9"
+canonicalSha256: "d5456be468e133ba"
 slug: "/it/docs/stdlib/architecture"
 ---
 
@@ -479,7 +479,10 @@ su quattro riconoscitori canonici (`InlineExtract`, `SpecialiseGeneralise`,
 `GainClaimFailure`). Le catene sequenziali si compongono tramite
 `RefactoringChain` e `ChainAnalysis`; le catene vuote sono rifiutate da
 `chain_acceptance_predicate` (fissato da `empty_chain_rejected_pin` e
-`verdict_acceptance_uniqueness_pin`).
+`verdict_acceptance_uniqueness_pin`). Helper puri:
+`canonical_adjunction_tag`, `refactoring_direction_tag`,
+`adjunction_verdict_tag`, `adjunction_verdict_is_accepted`,
+`all_preservation_holds` e `all_gain_holds`.
 
 ## Verificatore di equivalenza di Yoneda (`yoneda.vr`) {#yoneda-equivalence-checker-yoneda-vr}
 
@@ -501,7 +504,10 @@ public type YonedaVerdict is {
 `agreements` non è vuoto e `all_agreements_agree` vale; `count_disagreements`
 conteggia le voci `Disagree`, mentre il ponte del kernel
 `kernel_arch_yoneda_canonical_roster_complete` richiede la presenza dell'intero
-elenco dei cinque osservatori.
+elenco dei cinque osservatori. Helper di supporto e pin:
+`observation_observer_tag`, `agreement_status_tag`,
+`empty_agreements_not_equivalent_pin` e
+`agreement_status_disjoint_pin`.
 
 ## Composizione (`composition.vr`) {#composition-composition-vr}
 
@@ -527,7 +533,8 @@ La verifica trasversale tra cog controlla quattro regole canoniche
 - `CapabilityClosure` (`"capability_closure"`) — ogni capability richiesta è esposta da un cog produttore oppure registrata con `transfers_privilege: true` in `capability_ontology`.
 
 `CorpusReport` aggrega `total_cogs` e `violations: List<CorpusViolation>` con gli
-helper `corpus_report_empty()` e `corpus_report_is_load_bearing`.
+helper `corpus_invariant_tag`, `corpus_invariant_name`,
+`corpus_report_empty()` e `corpus_report_is_load_bearing`.
 
 ## Orchestratore di fase (`phase.vr`) {#phase-orchestrator-phase-vr}
 

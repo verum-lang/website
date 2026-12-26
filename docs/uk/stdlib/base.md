@@ -5,7 +5,7 @@ description: "Прелюдія Verum — Maybe, Result, Iterator, протоко
 status: partial
 locale: "uk"
 canonicalId: "stdlib/base"
-canonicalSha256: "802d15e6e6acdc73"
+canonicalSha256: "cf3fd74f5a934442"
 slug: "/uk/docs/stdlib/base"
 ---
 
@@ -580,13 +580,14 @@ type FromResidual<R> is protocol {
 | `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | неявне копіювання | розширює `Clone`; лише маркер |
 | `Default` | `T.default()` | `default() -> Self` |
-| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
-| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> FmtResult` |
+| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
+| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> Result<(), FormatError>` |
 | `Drop` | вихід з області | `drop(&mut self)` |
 | `Add<Rhs>` | `a + b` | `add(self, rhs: Rhs) -> Self.Output` |
 | `Sub`, `Mul`, `Div`, `Rem`, `Neg` | арифметичні | аналогічно |
 | `BitAnd`, `BitOr`, `BitXor`, `Not`, `Shl`, `Shr` | побітові | аналогічно |
-| `AddAssign`..`ShrAssign` | `a += b` тощо | складене присвоєння на місці |
+| `AddAssign`, `SubAssign`, `MulAssign`, `DivAssign`, `RemAssign`, `BitAndAssign`, `BitOrAssign`, `BitXorAssign`, `ShlAssign`, `ShrAssign` | `a += b`, `a -= b`, … | складене присвоєння на місці |
+| `Length` | `len(x)`, `is_empty(x)` | протокол довжини контейнера + допоміжні функції UFCS |
 | `Index<Idx>` | `xs[i]` | `index(&self, i: Idx) -> &Self.Output` |
 | `IndexMut<Idx>` | `xs[i] = …` | `index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `Deref` | авторозіменування | `deref(&self) -> &Self.Target` |
@@ -1032,6 +1033,14 @@ fn main() {
 коли хочете спожити лише частину ітератора й продовжити ітерування
 пізніше.
 
+### Конструктори ітераторів та адаптер зворотного порядку {#iterator-constructors-and-reverse-adapter}
+
+`core.base` реекспортує окремі конструктори ітераторів і типи з
+`core.base.iterator`: `range`, `range_inclusive`, `empty`, `once`,
+`once_with` (`OnceWith`), `repeat`, `repeat_n`, `repeat_with`
+(`RepeatWith`), `count_from`, `from_fn`, `unfold`, `successors`, а також
+двосторонній адаптер зворотного порядку `Rev`.
+
 ---
 
 ## Комірки (внутрішня мутабельність) {#cells-interior-mutability}
@@ -1240,13 +1249,21 @@ let owned: &mut List<Int> = c.to_mut();   // клонує, якщо Borrowed
 
 Корисне навантаження міститься безпосередньо в обгортці. Переміщення обгортки може змінити адресу корисного навантаження.
 
-### Допоміжні функції для сирих вказівників {#raw-pointer-helpers}
+### Допоміжні функції для сирих вказівників і пам’яті {#raw-pointer-and-memory-helpers}
 
 ```verum
 ptr_read(p)        ptr_write(p, value)         // unsafe
 drop_in_place(p)   forget(value)               // витік пам'яті
 is_null(p)         null_ptr<T>()
 ptr_offset(p, n)
+swap(&mut a, &mut b)                           // обмін значень на місці
+copy(dst, src, count)                          // копіювання з урахуванням перекриття
+copy_nonoverlapping(dst, src, count)           // копіювання без перекриття
+memcmp(a, b, count)                            // побайтове порівняння
+slice_from_raw_parts(ptr, len)                 // unsafe &[T]
+slice_from_raw_parts_mut(ptr, len)             // unsafe &mut [T]
+try_alloc(layout)  try_alloc_zeroed(layout)    // алокація з можливою помилкою
+try_realloc(ptr, old_layout, new_size)
 ```
 
 ### Реалізації протоколів — Display прозорий, Debug обгорнутий {#protocol-implementations-display-is-transparent-debug-is-wrapped}
@@ -1412,7 +1429,7 @@ let total = dbg(items.iter().filter(|x| x.is_active()).count());
 
 `args_count()` повертає кількість записів. `arg(i)` читає один запис як
 `Maybe<Text>` і повертає `Maybe.None` для індексу поза межами списку.
-`args_os()` ітерує по тих самих записах як по тексту. На межі ОС
+`args_os()` повертає ітератор `Args` по тих самих записах як по тексту. На межі ОС
 некоректний UTF-8 декодується стандартним символом заміни.
 
 ### Змінні середовища {#environment-variables}
@@ -2017,6 +2034,16 @@ fn main() {
     assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
 }
 ```
+
+---
+
+## Кореневі псевдоніми результату та константи версії {#root-result-aliases-and-version-constants}
+
+`core.base` також експортує зручні псевдоніми результатів `TextResult<T>`
+(`Result<T, Text>`) та `StdResult<T>` (`Result<T, Error>`), а також константи
+версії стандартної бібліотеки `VERSION` (`&Text`), `VERSION_MAJOR` /
+`MAJOR_VERSION`, `VERSION_MINOR` / `MINOR_VERSION` і `VERSION_PATCH` /
+`PATCH_VERSION`.
 
 ---
 

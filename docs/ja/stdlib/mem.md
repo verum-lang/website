@@ -5,7 +5,7 @@ description: "CBGR（ケイパビリティ付き世代参照） — Heap、Share
 status: partial
 locale: "ja"
 canonicalId: "stdlib/mem"
-canonicalSha256: "417f97548e4a9ae1"
+canonicalSha256: "f29d3821f86f1779"
 slug: "/ja/docs/stdlib/mem"
 ---
 
@@ -386,7 +386,7 @@ fn with_global_allocator() -> Result<Int, AllocError> {
 
 ### スラブヒープ統計 {#slab-heap-statistics}
 
-`AllocatorLocalHeap.new(thread_id)` は明示的なヒープを作成します。その `stats()` スナップショットは、成功した割り当て数、解放数、直接の大規模マッピング数、累積要求バイト数、および現在マップされているスラブページ数をカウントします。プロセス全体の `mapped_slab_pages()` は、これらのヒープ全体にわたるスラブマッピングをカウントします。空のページは再利用のためにマップされたまま残ることがあります。返却されたスロットを回収して空のページをアンマップするには、所有者に対して `release_empty_pages()` を呼び出してください。成功時の結果は解放されたページ数を返します。
+`AllocatorLocalHeap.new(thread_id)` は明示的なヒープを作成します（`TieredAllocator`、`SimpleAllocator`、`MemStackAllocator` と並びます）。その `stats() -> AllocStats` スナップショットは、成功した割り当て数、解放数、直接の大規模マッピング数、累積要求バイト数、および現在マップされているスラブページ数をカウントします。プロセス全体の `mapped_slab_pages()` は、これらのヒープ全体にわたるスラブマッピングをカウントします。空のページは再利用のためにマップされたまま残ることがあります。返却されたスロットを回収して空のページをアンマップするには、所有者に対して `release_empty_pages()` を呼び出してください。成功時の結果は解放されたページ数を返します。
 
 `cbgr_alloc` または `cbgr_realloc` から直接取得した生存ブロックについては、unsafe な `get_header_from_ptr` がそのインライン CBGR ヘッダを読み取ります。
 
@@ -533,6 +533,10 @@ type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
 fn get_thread_epoch_cache() -> &mut EpochCache;
 fn cached_epoch() -> UInt64;
 fn invalidate_epoch_cache();
+
+// 決定的なテスト専用エポック制御
+fn reset_for_tests();
+fn increment_epoch_for_tests() -> UInt64;
 ```
 
 ---
@@ -752,9 +756,10 @@ fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
 fn segment_free(seg: &mut MemSegment);
 fn segment_abandon(seg: &mut MemSegment);
 fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+fn get_segment_stats() -> SegmentStats;   // スライスごとの SliceInfo と並ぶ
 ```
 
-割り当ては約 12.5% 間隔で区切られた 73 個のサイズクラスにグループ化されます（`size_class.vr` を参照）。小さなオブジェクトは `segment_alloc` を通じてスレッドローカルセグメントから取得され、中規模・大規模の割り当ては別途管理されます。
+割り当ては約 12.5% 間隔で区切られた `BIN_COUNT`（73）個のサイズクラスにグループ化されます（`size_class.vr` 内の `SIZE_CLASSES`、`BIN_HUGE`、`BIN_FULL`、`QUEUE_COUNT`、`SMALL_SIZE_MAX`、`MEDIUM_SIZE_MAX`、`LARGE_SIZE_MAX`、`HUGE_SIZE_THRESHOLD`、`PageKind`、`SizeClassStats`、およびヘルパー `size_to_bin`、`bin_to_size`、`slices_for_bin`、`page_size_for_bin`、`blocks_per_page`、`aligned_size`、`is_small_size`、`is_medium_size`、`is_large_size`、`is_huge_size`、`page_kind_for_bin`、`optimal_bin`、`fragmentation_percent`）。小さなオブジェクトは `segment_alloc` を通じてスレッドローカルセグメントから取得され、中規模・大規模の割り当ては別途管理されます。
 
 ---
 
@@ -840,7 +845,7 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 
 各スレッドは自身のヒープを所有します。スレッドをまたいだ解放では、返却されたブロックが所有ページのアトミックリストに追加されます。
 
-各スラブページはヘッダ用に 128 バイトを予約します。その連続したブロックストレージの後には、ブロックごとに 1 バイトの世代領域が続きます。`blocks_per_page(bin)` は両方の領域を考慮します。64 KiB のページには 7,267 個の 8 バイトブロックが収まります。
+各スラブページは `HeapPageHeader` 用に 128 バイト（`PAGE_HEADER_SIZE`）を予約します。その連続したブロックストレージの後には、ブロックごとに 1 バイトの世代領域が続きます。`blocks_per_page(bin)` は両方の領域を考慮します。64 KiB のページには 7,267 個の 8 バイトブロックが収まります。
 
 `PageQueue.peek()` は先頭ページのマップ済みアドレスを返します。unsafe メソッド `push_front`、`push_back`、および `remove` には排他的に所有されたキューが必要です。リンクされたページは、削除されるまで同じアドレスにマップされ続けなければなりません。別のキューに属するページを削除しようとすると `false` を返し、両方のキューをそのまま保持します。
 
@@ -996,6 +1001,8 @@ commit(event: CapEvent) -> UInt64                // ライター共通の末尾�
 
 `recent(n)` は最大 256 スロットを検査し、シーケンス昇順でイベントを返します。非正の要求では空のリストを返します。リーダーはペイロードをコピーしながらスロットを取得し、占有中または上書きされたスロットをスキップします。返された各イベントは独立したスナップショットであるため、その後のコミットやテストリセットによっても既に返された内容は保持されます。
 
+アンブレラルート `core.mem` では、プレフィックスなしのリングヘルパーが `commit_cap_event`、`recent_cap_events`、`cap_event_count`、`enable_cap_audit`、`disable_cap_audit`、および `cap_audit_is_enabled` として再エクスポートされます。
+
 ---
 
 ## 読み取り専用診断 {#read-only-diagnostics}
@@ -1038,6 +1045,7 @@ implement CallFrame {
 ### 関数 {#functions}
 
 ```verum
+header_view_of(header: &AllocationHeader) -> MemHeaderView
 live_allocations() -> List<MemHeaderView>
 live_allocation_count() -> Int
 current_call_stack(skip: Int) -> List<CallFrame>
@@ -1082,9 +1090,23 @@ fn strcmp(a: Int, b: Int) -> Int
 ## 定数 {#constants-3}
 
 ```verum
+// AllocationHeader のレイアウトとフラグ（core.mem.header）
+const HEADER_SIZE:     Int    = 32;
+const HEADER_ALIGN:    Int    = 32;
 const GEN_INITIAL:     UInt32 = 1;
 const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
 const GEN_UNALLOCATED: UInt32 = 0;
+
+// AllocationFlags のビット定数
+const FLAG_PINNED:      UInt32 = 1 << 0;
+const FLAG_LEAKED:      UInt32 = 1 << 1;
+const FLAG_SHARED:      UInt32 = 1 << 2;
+const FLAG_WEAK:        UInt32 = 1 << 3;
+const FLAG_CAPABILITY:  UInt32 = 1 << 4;
+const FLAG_ARENA:       UInt32 = 1 << 5;
+const FLAG_NUMA_PINNED: UInt32 = 1 << 6;
+const FLAG_LARGE:       UInt32 = 1 << 7;
+const FLAG_BORROWED:    UInt32 = 1 << 8;
 
 const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
 const DEFAULT_SYNC_INTERVAL: Int = 1000;      // エポックキャッシュ再同期周期

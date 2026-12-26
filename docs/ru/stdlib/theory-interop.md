@@ -5,7 +5,7 @@ description: "Реестр теорий, трансляция расширени
 status: partial
 locale: "ru"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "13634c4c31a68fc3"
+canonicalSha256: "9cfcb4b82efccaea"
 slug: "/ru/docs/stdlib/theory-interop"
 ---
 
@@ -313,7 +313,10 @@ OWL 2 для разрешимого фрагмента DL. Оба моста о�
 
 `Ordinal` кодирует счётные ординалы вида `ω · n + k` ниже `ε_0` через
 `{ omega_coefficient: Int, finite_offset: Int }`, упорядоченные
-лексикографически.
+лексикографически. Оба компонента должны быть неотрицательными; конструкторы
+сохраняют сырые входные значения `Int` для диагностики, тогда как
+некорректные пары с отрицательными значениями не имеют ординального порядка
+и допустимого текстового представления.
 
 | Функция | Сигнатура | Семантика |
 | --- | --- | --- |
@@ -323,46 +326,63 @@ OWL 2 для разрешимого фрагмента DL. Оба моста о�
 | `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
 | `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
 | `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
-| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Лексикографический строгий порядок (`omega_coefficient`, затем `finite_offset`) |
-| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Покомпонентное равенство |
-| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Лексикографический максимум |
-| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
-| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
-| `ord_as_text` | `fn(o: Ordinal) -> Text` | Форматирует `"0"`, `"2"`, `"ω"`, `"ω+1"`, `"ω·2+1"` и т. д. (однозначные смещения выводятся буквально; смещения вне `0..=9` выводятся как `"n"`) |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Лексикографический строгий порядок (`omega_coefficient`, затем `finite_offset`); `false`, если у любого из операндов есть отрицательный компонент |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Структурное покомпонентное равенство (включая некорректные пары) |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Лексикографический максимум; распространяет некорректный операнд, если одна из сторон некорректна |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `true` тогда и только тогда, когда `o` корректен и `o.omega_coefficient == 0` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `true` тогда и только тогда, когда `o` корректен и `o.omega_coefficient > 0` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | Форматирует `"0"`, `"2"`, `"12"`, `"ω"`, `"ω+1"`, `"ω·2+1"` и т. д., либо `"invalid"`, если любой из компонентов отрицателен |
 
-### `MsfsCoord` и `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+### `MsfsLabel`, `MsfsCoordOrigin`, `MsfsCoord` и `MsfsTheoremCoord` {#msfslabel-msfscoordorigin-msfscoord-and-msfstheoremcoord}
 
-`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }` фиксирует ранг
-глубины фреймворка `ν` и флаг интенсиональности `τ` (`true` = интенсиональный,
-`false` = экстенсиональный). `coord_of(articulation)` разрешает имя
-фреймворка по канонической таблице ниже (игнорируя цитирование/происхождение).
-`auto_induced_epsilon_coord(c)` сохраняет ту же тройку `(framework, ν, τ)`
-(верифицировано функцией `auto_induced_epsilon_coord_preserves(c)`).
+Объявления координат различают происхождение метки `(ν, τ)` фреймворка
+(`tau == true` для интенсионального, `false` для экстенсионального) вместо
+синтеза запасной метки для неизвестных фреймворков:
 
-| Фреймворк | ν | τ |
+- `MsfsLabel { public ordinal: Ordinal, public tau: Bool }` — корректная
+  координатная метка `(ν, τ)`.
+- `MsfsCoordOrigin` — `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`.
+- `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }` — связывает имя
+  фреймворка с его происхождением (`msfs_coord(framework, ordinal, tau)`
+  конструирует запись `MsfsCoordOrigin.Supplied`; `coord_of(articulation)`
+  ищет фреймворк артикуляции во встроенном каталоге).
+- Аксессоры: `coord_framework(c) -> Text`,
+  `coord_origin(c) -> MsfsCoordOrigin`,
+  `coord_label(c) -> Maybe<MsfsLabel>` (возвращает `Maybe.None` для
+  `Unregistered`, `MetaClassifier` или переданных некорректных
+  отрицательных ординалов), `coord_as_text(c) -> Text` и
+  `coord_eq(a, b) -> Bool`.
+- `auto_induced_epsilon_coord(c)` сохраняет тот же `MsfsCoord`
+  (верифицировано функцией `auto_induced_epsilon_coord_preserves(c)`).
+
+| Фреймворк | Происхождение / ν | τ |
 | --- | --- | --- |
-| `actic.raw` | `0` | экстенсиональный (`false`) |
-| `owl2_fs` | `1` | интенсиональный (`true`) |
-| `petz_classification` | `2` | экстенсиональный (`false`) |
-| `arnold_catastrophe` | `2` | интенсиональный (`true`) |
-| `lurie_htt` | `ω` | интенсиональный (`true`) |
-| `connes_reconstruction` | `ω` | экстенсиональный (`false`) |
-| `baez_dolan` | `ω + 1` | интенсиональный (`true`) |
-| `schreiber_dcct` | `ω + 2` | интенсиональный (`true`) |
-| Любое другое имя фреймворка | `0` | интенсиональный (`true`) |
+| `diakrisis` | `MetaClassifier` (метка неприменима) | — |
+| `actic.raw`, `zfc_two_inacc`, `hott`, `cubical`, `mltt`, `cic`, `eff`, `diakrisis_*`, `msfs_*` | `Catalogue(0)` | экстенсиональный (`false`) |
+| `bounded_arithmetic_v_0` .. `bounded_arithmetic_i_delta_0` | `Catalogue(0)` .. `Catalogue(5)` | экстенсиональный (`false`) |
+| `owl2_fs` | `Catalogue(1)` | интенсиональный (`true`) |
+| `petz_classification` | `Catalogue(2)` | экстенсиональный (`false`) |
+| `arnold_catastrophe` | `Catalogue(2)` | интенсиональный (`true`) |
+| `lurie_htt` | `Catalogue(ω)` | интенсиональный (`true`) |
+| `connes_reconstruction` | `Catalogue(ω)` | экстенсиональный (`false`) |
+| `baez_dolan` | `Catalogue(ω + 1)` | интенсиональный (`true`) |
+| `schreiber_dcct` | `Catalogue(ω + 2)` | интенсиональный (`true`) |
+| Любое другое имя фреймворка | `Unregistered` (`coord_label` возвращает `Maybe.None`) | — |
 
-`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }`
+`MsfsTheoremCoord { dependencies: List<MsfsCoord>, dependency_max: Maybe<MsfsLabel> }`
 агрегирует межфреймворковые зависимости теоремы через
 `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` и отображает их с
 помощью `theorem_coord_as_text(t)`:
 
-- `frameworks` сохраняет имена входных фреймворков в порядке вставки.
-- `ordinal` берёт супремум через `ord_max` (`ord_zero()` для пустого списка).
-- `tau` равен `true` (интенсиональный) тогда и только тогда, когда каждая
-  входная координата интенсиональна (`true` пустотно при пустом списке).
-
-Дополнительные вспомогательные функции координат: `msfs_coord(framework,
-ordinal, tau)`, `coord_as_text(c)` и `coord_eq(a, b)`.
+- `dependency_coords(t) -> List<MsfsCoord>` возвращает входные координаты
+  по порядку (включая повторения и происхождение).
+- `dependency_label(t) -> Maybe<MsfsLabel>` возвращает `Maybe.Some` с
+  ординальным максимумом (`ord_max`) и конъюнкцией `tau` по всем входным
+  данным, когда `coords` непуст и каждая зависимость имеет корректную
+  метку `coord_label`; пустой список или любая неразмеченная/некорректная
+  зависимость дают `Maybe.None`. Эта свёртка вычисляет верхнюю границу
+  зависимостей и никогда не устанавливает минимум суждения
+  (`minimum_status=unproven`).
 
 ### `TranslationVerdict` {#translationverdict}
 

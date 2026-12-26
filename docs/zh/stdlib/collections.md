@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet ——
 status: partial
 locale: "zh"
 canonicalId: "stdlib/collections"
-canonicalSha256: "133b1ef06cf1ead6"
+canonicalSha256: "9bbceb8122e8edbc"
 slug: "/zh/docs/stdlib/collections"
 ---
 
@@ -36,7 +36,7 @@ fn main() {
 |---|---|
 | `core.prelude` *(自动)* | `List`、`Map`、`Set` |
 | `mount core.collections.prelude.*;` | `List`、`list`、`Map`、`map`、`Set`、`set`、`Deque`、`deque`、`BinaryHeap`、`BTreeMap`、`BTreeSet` |
-| `mount core.collections.{...};` *(根重导出)* | `List`（及迭代器、`Drain`、`list`）、`SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`、`Map`（及 `MapEntry`、`OccupiedEntry`、`VacantEntry`、迭代器、`map`）、`Set`（及迭代器、`set`）、`Multiset`（及迭代器）、`Deque`（及迭代器、`deque`）、`BinaryHeap`、`MinHeap`、`Reverse`、`heap`、`min_heap`、`list_heap_sort`、`BTreeMap`、`BTreeSet`（及条目、迭代器、`RangeBounds`）、`TtlCache`/`TtlCacheConfig`/`TtlCacheStats`、`BloomFilter`/`BloomConfig`、`ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`、`HyperLogLog`/`HllError`/`*_PRECISION`、`CountMinSketch`/`CountMinError`、常量 `DEFAULT_CAPACITY`（`4`）与 `GROWTH_FACTOR`（`2`） |
+| `mount core.collections.{...};` *(根重导出)* | `List`（及迭代器、`Drain`、`list`）、`SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`、`Map`（及 `MapEntry`、`OccupiedEntry`、`VacantEntry`、迭代器、`map`）、`Set`（及迭代器、`set`）、`Multiset`（及迭代器）、`Deque`（及迭代器、`deque`）、`BinaryHeap`、`MinHeap`、`Reverse`、`heap`、`min_heap`、`list_heap_sort`、`BTreeMap`、`BTreeSet`（及条目、迭代器、`RangeBounds`）、`TtlCache`/`TtlCacheConfig`/`TtlCacheStats`、`BloomFilter`/`BloomConfig`、`ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`、`HyperLogLog`/`HllError`/`MIN_PRECISION`/`MAX_PRECISION`/`DEFAULT_PRECISION`、`CountMinSketch`/`CountMinError`、常量 `DEFAULT_CAPACITY`（`4`）与 `GROWTH_FACTOR`（`2`） |
 | **需要子模块挂载** *(未在根路径重导出)* | `core.collections.lru.LruCache`、`core.collections.reservoir.Reservoir`、`core.collections.trie.Trie`、`core.collections.graph.{Edge, UEdge}`、`core.collections.adjacency_list.AdjacencyList`、`core.collections.toposort.{TopoGraph, TopoError}`、`core.collections.union_find.{UnionFindInt, UnionFind}`、`core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## 模块状态 {#module-status}
@@ -1243,7 +1243,7 @@ merged.merge(&other)?;
 ```
 
 采用 Flajolet 等人（2007）算法并带有小范围线性计数修正。
-精度 $p \in [4, 16]$ 控制内存与精度之间的权衡：$p=14$ 即 Redis `PFCOUNT` 的默认值。
+精度 `p ∈ [MIN_PRECISION, MAX_PRECISION]`（`4..=16`）控制内存与精度之间的权衡；`DEFAULT_PRECISION`（`14`）与 Redis `PFCOUNT` 默认值一致。
 
 ### `CountMinSketch` {#countminsketch}
 

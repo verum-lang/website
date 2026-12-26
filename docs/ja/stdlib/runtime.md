@@ -19,7 +19,7 @@ status_defects:
     summary: "sleep を跨いだ経過時間の計測はインタプリタ下で信頼性がありません。代わりに両側で直接クロックを読み取ってください。"
 locale: "ja"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "cc81ad49c01eb345"
+canonicalSha256: "c0ed3ea13ff58b06"
 slug: "/ja/docs/stdlib/runtime"
 ---
 
@@ -87,7 +87,7 @@ runtime モジュールは、言語がオペレーティングシステムと接
 
 ## 実行環境 — `runtime.env` {#execution-environment-runtime-env}
 
-`ExecutionEnv.new()` はアロケータ・エグゼキュータ・I/O ドライバが接続されていない独立したルートを作成します。`root.fork()` はケイパビリティバインディング、リトライポリシー、および構成済みランタイムサービスを継承しつつ、新しい ID、世代トラッカ、サーキットブレーカテーブル、および遅延スタックを持つ子を作成します。`ExecutionEnv` は `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()`、および `cleanup()`（`Drop` によって自動実行）を公開しています。
+`ExecutionEnv.new()` はアロケータ・エグゼキュータ・I/O ドライバが接続されていない独立したルートを作成します。`root.fork()` はケイパビリティバインディング、リトライポリシー、および構成済みランタイムサービスを継承しつつ、新しい ID、世代トラッカ、サーキットブレーカテーブル、および遅延スタックを持つ子を作成します。その 4 つの柱は `MemoryContext`（`ExecutionTier` を保持）、`CapabilityContext`、`RecoveryContext`（`RuntimeRestartPolicy` を含む）、および `ConcurrencyContext`（`EnvIsolationLevel` を保持）です。`ExecutionEnv` は `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()`、および `cleanup()`（`Drop` によって自動実行）を公開しています。
 
 環境を同期操作にスコープするには `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>` を呼び出すか、`RuntimeOperation` プロトコル（`fn apply(self, env: &mut ExecutionEnv)`）を実装して値を `run_operation` に渡します。スコープ付きエントリはスレッドローカルコンテキストフレームをプッシュしてそのフレームトークンを `RUNTIME_SCOPE_SLOT`（スロット `12_u8`）に記録するため、`core.runtime.is_initialized()` は呼び出し元スレッドがアクティブなランタイムスコープ内にあるかを報告します。環境自体は暗黙のグローバルアクセサ経由ではなく、`&mut ExecutionEnv` として明示的にコールバックへ渡されます。ネストされた呼び出しは独立したフレームをプッシュし、個別の環境を受け取ります。内部のアフィンガード `RuntimeFrame` がドロップされると、インタプリタでは通常リターン時・アンワインド時の双方でフレームがポップされます。初期化やコンテキストフレームの失敗は `RuntimeScopeError`（`Initialization(RuntimeInitError) | Context(SysContextError)`）を返します。ネイティブコールバックのエントリは、所有値のコピー中に失敗する可能性があります。
 
@@ -117,7 +117,7 @@ fn main() {
 - **サーキットブレーカ（`EnvCircuitBreakers`）：** 8 つの 64 バイトインラインスロット `EnvInlineCircuitBreaker` に、最大 24 UTF-8 バイトの名前かつ `failures_to_open <= 65535`、`trial_limit <= 65535`、`cooldown_ms <= 4294967295` を満たすサービスを格納します。より広いポリシー、より長い名前、および 9 件目以降のエントリはヒープ上のオーバーフローマップ（`overflow: Maybe<Map<Text, CircuitBreaker>>`）へ退避します。コンパクト上限を超えるパラメータで既存のインラインサービスを再登録すると、インラインスロットから削除されて `overflow` へ移行します。登録と照会は `register_circuit_breaker(name, config)` と `get_circuit_breaker(&name)` で行います。
 - **リトライポリシーと遅延処理：** 4 つの 32 バイトインラインスロット `EnvInlineRetryPolicy` とオプションの `retry_policies_overflow: Maybe<Map<TypeId, RecoveryRetryPolicy>>`、さらに `push_defer` / `run_defers` で駆動される LIFO の `defer_stack`（`Drop` 時に `ExecutionEnv.cleanup` が自動実行）を保持します。
 
-`SupervisorSpawnConfig.with_context(&holder)` は同じ種類のバインディングを `apply_to_env(parent.fork())` に供給します。デタッチされた `spawn_with` は `Send` な出力を持つ `Send` Future を受け取り、`Result` を返します。成功値はアクティブなエグゼキュータの型付きジョインハンドルです。各エラーは入力 Future を所有します。`NoActiveExecutor` はエグゼキュータの不在を、`ScopedEnvironment` は明示的にアクティブな借用済み環境を、`UnsupportedConfiguration` はエグゼキュータがポーリングを跨いで保持できないオーバーライドをそれぞれ報告します。[環境フィールドと fork セマンティクス](/ja/docs/architecture/execution-environment)を参照してください。
+`SupervisorSpawnConfig.with_context(&holder)`（タスクの `PriorityLevel` を指定して `SpawnConfigBuilder` 経由でも構築可能）は同じ種類のバインディングを `apply_to_env(parent.fork())` に供給します。デタッチされた `spawn_with` は `Send` な出力を持つ `Send` Future を受け取り、`Result` を返します。成功値はアクティブなエグゼキュータの型付きジョインハンドルです。各エラーは入力 Future を所有します。`NoActiveExecutor` はエグゼキュータの不在を、`ScopedEnvironment` は明示的にアクティブな借用済み環境を、`UnsupportedConfiguration` はエグゼキュータがポーリングを跨いで保持できないオーバーライドをそれぞれ報告します。[環境フィールドと fork セマンティクス](/ja/docs/architecture/execution-environment)を参照してください。
 
 ## ランタイム設定 {#runtime-configuration}
 
@@ -129,7 +129,7 @@ fn main() {
 
 プロファイルは `allocator_ref()`、`executor_handle()`、および `io_driver_ref()` を通じて自身のサービスを貸与します。これらを呼び出すには `RuntimeConfig` をマウントしてください。これらのメソッドは、アプリケーションがパッケージ機能を一切有効にしていない場合でも、すべてのプロファイルにおけるプロトコルの一部です。カスタムプロファイルはこれら 3 つのアクセサをすべて実装します。同期プロファイルは `NoopExecutor` を、組み込みプロファイルは `NoopDriver` を返すことができます。どの操作が機能するかは具象サービスによって決まります。
 
-リクエストを準備するには、`core.runtime.config` から `IoOp` をマウントします。各バリアントは構築に必要なフィールドを公開しています。`Read` と `Write` は記述子、借用バッファ、およびオフセットを受け取ります。`Connect` は記述子と借用ソケットアドレスを受け取ります。`Accept` と `Close` は記述子を受け取ります。リクエストを構築しただけでは I/O は実行されません。
+リクエストを準備するには、`core.runtime.config` から `IoOp` をマウントします（ドライバは `RuntimeIoDriver` を実装し、`IoCompletion` を返し、`RuntimeIoError` で失敗を報告します）。各バリアントは構築に必要なフィールドを公開しています。`Read` と `Write` は記述子、借用バッファ、およびオフセットを受け取ります。`Connect` は記述子と借用ソケットアドレスを受け取ります。`Accept` と `Close` は記述子を受け取ります。リクエストを構築しただけでは I/O は実行されません。
 
 `full` プロファイルのドライバは `submit` 中に操作を実行し、呼び出し元をブロックすることがあります。投入が成功すると不透明な `IoHandle` が返されます。同じドライバ上の `wait` にそれを渡して結果を一度だけ消費します。投入が成功しても操作自体が失敗する場合があります。
 
@@ -194,6 +194,8 @@ implement Runtime {
 `Runtime` ファサードの各メソッドは、`0` を返す（`current_epoch`、`memory_usage`、`allocation_count`）か何もしない（`advance_epoch`、`validate_all`）プレースホルダアクセサです。
 
 反復ベースの計測用に、`core.runtime` は `Bencher`（`new`、`iter`、`ns_per_iter`、`elapsed`、`with_iterations`）、ヘルパ `benchmark(name, f) -> BenchmarkResult`、`BenchmarkResult`（`name`、`ns_per_iter`、`iterations`、`total_ns`）、および `Benchmark` コンテキスト（`new`、`run`、`report`）を提供します。
+
+`core.runtime` はまた、エグゼキュータおよびスーパーバイザの配線向けに `core.intrinsics` から低レベルランタイム組み込み関数を再エクスポートしています：`global_allocator`、`default_executor`、`default_io_driver`、`middleware_chain_empty`、`single_thread_block_on`、`exec_with_recovery`、`spawn_supervised`、`supervisor_log_escalation`、および `supervisor_set_parent`。
 
 ## スーパービジョン — `runtime.supervisor` {#supervision-runtime-supervisor}
 

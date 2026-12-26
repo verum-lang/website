@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Model, Command, Subscription, run, run_async, lời nhắc và các hàm trợ giúp trợ năng OSC 133 được cài đặt trong core.term.app; core-tests/term/app/prompt hiện chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "2e5a9a3b9762d095"
+canonicalSha256: "78e4803247645bc4"
 slug: "/vi/docs/stdlib/term/reference/api-app"
 ---
 
@@ -27,6 +27,19 @@ public type Model is protocol {
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
+```
+
+## `AppMessage<Msg>` {#appmessage}
+
+Phong bì thông điệp nội bộ được chuyển đến vòng lặp runtime (các phần cài đặt `Model`
+của người dùng chỉ quan sát `Self.Msg`):
+
+```verum
+public type AppMessage<Msg> is
+    | User(Msg)
+    | TermEvent(Event)
+    | Tick(Instant)
+    | Quit;
 ```
 
 ## `Command<Msg>` {#command}

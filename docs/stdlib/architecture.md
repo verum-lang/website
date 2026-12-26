@@ -476,7 +476,10 @@ and `AdjunctionVerdict` (`Accepted`, `BrokenAdjointPair`,
 `PreservationFailure`, `GainClaimFailure`). Sequential chains compose
 via `RefactoringChain` and `ChainAnalysis`; empty chains are rejected
 by `chain_acceptance_predicate` (pinned by `empty_chain_rejected_pin`
-and `verdict_acceptance_uniqueness_pin`).
+and `verdict_acceptance_uniqueness_pin`). Pure helpers:
+`canonical_adjunction_tag`, `refactoring_direction_tag`,
+`adjunction_verdict_tag`, `adjunction_verdict_is_accepted`,
+`all_preservation_holds`, and `all_gain_holds`.
 
 ## Yoneda-equivalence checker (`yoneda.vr`)
 
@@ -499,7 +502,10 @@ public type YonedaVerdict is {
 is non-empty and `all_agreements_agree` holds; `count_disagreements`
 tallies `Disagree` entries, and the kernel bridge
 `kernel_arch_yoneda_canonical_roster_complete` requires the full
-five-observer roster to be present.
+five-observer roster to be present. Supporting helpers and pins:
+`observation_observer_tag`, `agreement_status_tag`,
+`empty_agreements_not_equivalent_pin`, and
+`agreement_status_disjoint_pin`.
 
 ## Composition (`composition.vr`)
 
@@ -525,7 +531,8 @@ across the mounted dependency graph (returned by
 - `CapabilityClosure` (`"capability_closure"`) — every required capability is exposed by a producer cog or registered with `transfers_privilege: true` in `capability_ontology`.
 
 `CorpusReport` aggregates `total_cogs` and `violations: List<CorpusViolation>`
-with helpers `corpus_report_empty()` and `corpus_report_is_load_bearing`.
+with helpers `corpus_invariant_tag`, `corpus_invariant_name`,
+`corpus_report_empty()`, and `corpus_report_is_load_bearing`.
 
 ## Phase orchestrator (`phase.vr`)
 

@@ -5,7 +5,7 @@ description: "Sổ đăng ký lý thuyết, dịch mở rộng Kan, kiểm toán
 status: partial
 locale: "vi"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "13634c4c31a68fc3"
+canonicalSha256: "9cfcb4b82efccaea"
 slug: "/vi/docs/stdlib/theory-interop"
 ---
 
@@ -241,7 +241,7 @@ Thao tác trên `Articulation` và `Enactment` từ `core.action`:
 
 ### `Ordinal` {#ordinal}
 
-`Ordinal` mã hóa các số thứ tự đếm được dạng `ω · n + k` nhỏ hơn `ε_0` bằng `{ omega_coefficient: Int, finite_offset: Int }`, được sắp xếp theo thứ tự từ điển.
+`Ordinal` mã hóa các số thứ tự đếm được dạng `ω · n + k` nhỏ hơn `ε_0` bằng `{ omega_coefficient: Int, finite_offset: Int }`, được sắp xếp theo thứ tự từ điển. Cả hai thành phần đều phải không âm; các hàm tạo bảo toàn đầu vào `Int` thô cho mục đích chẩn đoán, trong khi các cặp âm không hợp lệ không có thứ tự số thứ tự hay nhãn hợp lệ.
 
 | Hàm | Chữ ký | Ngữ nghĩa |
 | --- | --- | --- |
@@ -251,36 +251,48 @@ Thao tác trên `Articulation` và `Enactment` từ `core.action`:
 | `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
 | `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
 | `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
-| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Thứ tự nghiêm ngặt theo từ điển (`omega_coefficient` rồi `finite_offset`) |
-| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Bằng nhau theo từng thành phần |
-| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Giá trị lớn nhất theo thứ tự từ điển |
-| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
-| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
-| `ord_as_text` | `fn(o: Ordinal) -> Text` | Kết xuất `"0"`, `"2"`, `"ω"`, `"ω+1"`, `"ω·2+1"`, v.v. (độ lệch một chữ số kết xuất nguyên văn; độ lệch ngoài `0..=9` kết xuất thành `"n"`) |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Thứ tự nghiêm ngặt theo từ điển (`omega_coefficient` rồi `finite_offset`); `false` nếu một trong hai toán hạng có thành phần âm |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Bằng nhau cấu trúc theo từng thành phần (bao gồm cả các cặp không hợp lệ) |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Giá trị lớn nhất theo thứ tự từ điển; lan truyền toán hạng không hợp lệ nếu một bên không hợp lệ |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `true` khi và chỉ khi `o` hợp lệ và `o.omega_coefficient == 0` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `true` khi và chỉ khi `o` hợp lệ và `o.omega_coefficient > 0` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | Kết xuất `"0"`, `"2"`, `"12"`, `"ω"`, `"ω+1"`, `"ω·2+1"`, v.v., hoặc `"invalid"` khi một trong hai thành phần là số âm |
 
-### `MsfsCoord` và `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+### `MsfsLabel`, `MsfsCoordOrigin`, `MsfsCoord` và `MsfsTheoremCoord` {#msfslabel-msfscoordorigin-msfscoord-and-msfstheoremcoord}
 
-`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }` ghi nhận hạng độ sâu `ν` và cờ nội hàm `τ` (`true` = nội hàm/intensional, `false` = ngoại diên/extensional) của một khung lý thuyết. `coord_of(articulation)` phân giải tên khung dựa trên bảng chuẩn tắc dưới đây (bỏ qua trích dẫn/phả hệ). `auto_induced_epsilon_coord(c)` bảo toàn cùng bộ ba `(framework, ν, τ)` (được kiểm chứng bởi `auto_induced_epsilon_coord_preserves(c)`).
+Các khai báo tọa độ phân biệt nguồn gốc nhãn `(ν, τ)` của một khung lý thuyết (`tau == true` là nội hàm/intensional, `false` là ngoại diên/extensional) thay vì tự tạo nhãn dự phòng cho các khung không xác định:
 
-| Khung | ν | τ |
+- `MsfsLabel { public ordinal: Ordinal, public tau: Bool }` — một nhãn tọa độ `(ν, τ)` hợp lệ.
+- `MsfsCoordOrigin` — `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`.
+- `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }` — ghép cặp tên khung với nguồn gốc của nó (`msfs_coord(framework, ordinal, tau)` tạo một mục `MsfsCoordOrigin.Supplied`; `coord_of(articulation)` tra cứu khung của phát biểu trong danh mục dựng sẵn).
+- Hàm truy cập: `coord_framework(c) -> Text`,
+  `coord_origin(c) -> MsfsCoordOrigin`,
+  `coord_label(c) -> Maybe<MsfsLabel>` (trả về `Maybe.None` cho
+  `Unregistered`, `MetaClassifier` hoặc các số thứ tự âm không hợp lệ được truyền vào), `coord_as_text(c) -> Text` và `coord_eq(a, b) -> Bool`.
+- `auto_induced_epsilon_coord(c)` bảo toàn cùng `MsfsCoord`
+  (được kiểm chứng bởi `auto_induced_epsilon_coord_preserves(c)`).
+
+| Khung | Nguồn gốc / ν | τ |
 | --- | --- | --- |
-| `actic.raw` | `0` | ngoại diên (`false`) |
-| `owl2_fs` | `1` | nội hàm (`true`) |
-| `petz_classification` | `2` | ngoại diên (`false`) |
-| `arnold_catastrophe` | `2` | nội hàm (`true`) |
-| `lurie_htt` | `ω` | nội hàm (`true`) |
-| `connes_reconstruction` | `ω` | ngoại diên (`false`) |
-| `baez_dolan` | `ω + 1` | nội hàm (`true`) |
-| `schreiber_dcct` | `ω + 2` | nội hàm (`true`) |
-| Bất kỳ tên khung nào khác | `0` | nội hàm (`true`) |
+| `diakrisis` | `MetaClassifier` (không áp dụng nhãn) | — |
+| `actic.raw`, `zfc_two_inacc`, `hott`, `cubical`, `mltt`, `cic`, `eff`, `diakrisis_*`, `msfs_*` | `Catalogue(0)` | ngoại diên (`false`) |
+| `bounded_arithmetic_v_0` .. `bounded_arithmetic_i_delta_0` | `Catalogue(0)` .. `Catalogue(5)` | ngoại diên (`false`) |
+| `owl2_fs` | `Catalogue(1)` | nội hàm (`true`) |
+| `petz_classification` | `Catalogue(2)` | ngoại diên (`false`) |
+| `arnold_catastrophe` | `Catalogue(2)` | nội hàm (`true`) |
+| `lurie_htt` | `Catalogue(ω)` | nội hàm (`true`) |
+| `connes_reconstruction` | `Catalogue(ω)` | ngoại diên (`false`) |
+| `baez_dolan` | `Catalogue(ω + 1)` | nội hàm (`true`) |
+| `schreiber_dcct` | `Catalogue(ω + 2)` | nội hàm (`true`) |
+| Bất kỳ tên khung nào khác | `Unregistered` (`coord_label` trả về `Maybe.None`) | — |
 
-`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }` tổng hợp các phụ thuộc đa khung của một định lý thông qua `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` và kết xuất chúng qua `theorem_coord_as_text(t)`:
+`MsfsTheoremCoord { dependencies: List<MsfsCoord>, dependency_max: Maybe<MsfsLabel> }`
+tổng hợp các phụ thuộc đa khung của một định lý thông qua
+`theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` và kết xuất chúng qua
+`theorem_coord_as_text(t)`:
 
-- `frameworks` giữ nguyên các tên khung đầu vào theo thứ tự chèn.
-- `ordinal` lấy cận trên đúng qua `ord_max` (`ord_zero()` khi rỗng).
-- `tau` là `true` (nội hàm) khi và chỉ khi mọi tọa độ đầu vào đều là nội hàm (`true` một cách rỗng khi danh sách rỗng).
-
-Các hàm trợ giúp tọa độ bổ sung: `msfs_coord(framework, ordinal, tau)`, `coord_as_text(c)` và `coord_eq(a, b)`.
+- `dependency_coords(t) -> List<MsfsCoord>` trả về các tọa độ đầu vào theo thứ tự (bao gồm cả trùng lặp và nguồn gốc).
+- `dependency_label(t) -> Maybe<MsfsLabel>` trả về `Maybe.Some` chứa giá trị lớn nhất theo thứ tự (`ord_max`) và phép hội `tau` trên mọi đầu vào khi `coords` khác rỗng và mọi phụ thuộc đều có `coord_label` hợp lệ; đầu vào rỗng hoặc bất kỳ phụ thuộc nào chưa có nhãn/không hợp lệ sẽ cho ra `Maybe.None`. Phép gập này tính một cận trên phụ thuộc và không bao giờ thiết lập một cận dưới phán đoán (`minimum_status=unproven`).
 
 ### `TranslationVerdict` {#translationverdict}
 

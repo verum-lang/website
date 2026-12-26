@@ -5,7 +5,7 @@ description: "Preludium Verum — Maybe, Result, Iterator, protokoły operatoró
 status: partial
 locale: "pl"
 canonicalId: "stdlib/base"
-canonicalSha256: "802d15e6e6acdc73"
+canonicalSha256: "cf3fd74f5a934442"
 slug: "/pl/docs/stdlib/base"
 ---
 
@@ -589,13 +589,14 @@ Z pliku `protocols.vr`:
 | `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | niejawne kopiowanie | rozszerza `Clone`; tylko znacznik |
 | `Default` | `T.default()` | `default() -> Self` |
-| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
-| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> FmtResult` |
+| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
+| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> Result<(), FormatError>` |
 | `Drop` | wyjście z zakresu | `drop(&mut self)` |
 | `Add<Rhs>` | `a + b` | `add(self, rhs: Rhs) -> Self.Output` |
 | `Sub`, `Mul`, `Div`, `Rem`, `Neg` | arytmetyka | analogicznie |
 | `BitAnd`, `BitOr`, `BitXor`, `Not`, `Shl`, `Shr` | operacje bitowe | analogicznie |
-| `AddAssign`..`ShrAssign` | `a += b` itd. | złożone w miejscu |
+| `AddAssign`, `SubAssign`, `MulAssign`, `DivAssign`, `RemAssign`, `BitAndAssign`, `BitOrAssign`, `BitXorAssign`, `ShlAssign`, `ShrAssign` | `a += b`, `a -= b`, … | przypisanie złożone w miejscu |
+| `Length` | `len(x)`, `is_empty(x)` | protokół długości kontenera + funkcje pomocnicze UFCS |
 | `Index<Idx>` | `xs[i]` | `index(&self, i: Idx) -> &Self.Output` |
 | `IndexMut<Idx>` | `xs[i] = …` | `index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `Deref` | auto-dereferencja | `deref(&self) -> &Self.Target` |
@@ -1224,6 +1225,14 @@ fn main() {
 Iteratory są jednorazowe, chyba że implementują `Clone`. Użyj `.by_ref()`,
 gdy chcesz skonsumować tylko część iteratora i kontynuować iterację później.
 
+### Konstruktory iteratorów i adapter odwracający {#iterator-constructors-and-reverse-adapter}
+
+`core.base` reeksportuje samodzielne konstruktory i typy iteratorów z
+`core.base.iterator`: `range`, `range_inclusive`, `empty`, `once`,
+`once_with` (`OnceWith`), `repeat`, `repeat_n`, `repeat_with`
+(`RepeatWith`), `count_from`, `from_fn`, `unfold`, `successors` oraz
+dwukierunkowy adapter odwracający `Rev`.
+
 ---
 
 ## Komórki (mutowalność wewnętrzna) {#cells-interior-mutability}
@@ -1437,13 +1446,21 @@ wywołującego.
 Ładunek mieszka bezpośrednio (inline) w opakowaniu. Przeniesienie opakowania
 może zmienić adres ładunku.
 
-### Pomocniki surowych wskaźników {#raw-pointer-helpers}
+### Pomocniki surowych wskaźników i pamięci {#raw-pointer-and-memory-helpers}
 
 ```verum
 ptr_read(p)        ptr_write(p, value)         // unsafe
 drop_in_place(p)   forget(value)               // wycieki pamięci
 is_null(p)         null_ptr<T>()
 ptr_offset(p, n)
+swap(&mut a, &mut b)                           // zamiana wartości w miejscu
+copy(dst, src, count)                          // kopiowanie bezpieczne przy nakładaniu
+copy_nonoverlapping(dst, src, count)           // kopiowanie bez nakładania
+memcmp(a, b, count)                            // surowe porównanie bajtów
+slice_from_raw_parts(ptr, len)                 // unsafe &[T]
+slice_from_raw_parts_mut(ptr, len)             // unsafe &mut [T]
+try_alloc(layout)  try_alloc_zeroed(layout)    // alokacja zawodna
+try_realloc(ptr, old_layout, new_size)
 ```
 
 ### Implementacje protokołów — Display jest przezroczyste, Debug jest opakowane {#protocol-implementations-display-is-transparent-debug-is-wrapped}
@@ -1613,7 +1630,7 @@ po jednej pozycji.
 
 `args_count()` zwraca liczbę wpisów. `arg(i)` odczytuje jeden wpis jako
 `Maybe<Text>` i zwraca `Maybe.None` dla indeksu spoza listy. `args_os()`
-iteruje po tych samych wpisach jako tekście. Na granicy systemu operacyjnego
+zwraca iterator `Args` po tych samych wpisach jako tekście. Na granicy systemu operacyjnego
 niepoprawny UTF-8 jest dekodowany za pomocą standardowego znaku zastępczego.
 
 ### Zmienne środowiskowe {#environment-variables}
@@ -2230,6 +2247,16 @@ fn main() {
     assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
 }
 ```
+
+---
+
+## Główne aliasy wyników i stałe wersji {#root-result-aliases-and-version-constants}
+
+`core.base` eksportuje również pomocnicze aliasy wyników `TextResult<T>`
+(`Result<T, Text>`) oraz `StdResult<T>` (`Result<T, Error>`), a także stałe
+wersji biblioteki standardowej: `VERSION` (`&Text`), `VERSION_MAJOR` /
+`MAJOR_VERSION`, `VERSION_MINOR` / `MINOR_VERSION` i `VERSION_PATCH` /
+`PATCH_VERSION`.
 
 ---
 

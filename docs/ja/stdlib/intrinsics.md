@@ -5,7 +5,7 @@ description: "コンパイラ組み込み関数 — 算術、ビット演算、�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "49fc92b63e75fd0e"
+canonicalSha256: "27253e9fc5e98698"
 slug: "/ja/docs/stdlib/intrinsics"
 ---
 
@@ -346,6 +346,7 @@ slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
 slice_get_unchecked<T>(s: &[T], i: Int) -> &T
 slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
 slice_subslice<T>(s: &[T], start, end) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
 slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
 slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
 
@@ -801,7 +802,7 @@ gpu_marker_pop()
 
 生の `@intrinsic("future_poll_sync")` および `@intrinsic("exec_with_recovery")` 操作には実装がありません。これらの宣言への呼び出しは VM によって拒否され、AOT ローワリングも到達可能な未対応宣言を拒否します。これらの生操作から pending 結果や回復の成功を推論することはできません。ポーリングには型付き Future インターフェースを使用し、回復 API には独自の実装と検証が必要です。
 
-その他の生宣言には、`spawn_with_env`、`executor_spawn`、`executor_block_on`、`default_executor`、`spawn_supervised`、`supervisor_set_parent` があります。これらのコントラクトはモジュール内で宣言された `Raw*` ハンドル型を使用します。型付き API とその制限については [async](/ja/docs/stdlib/async) および [runtime](/ja/docs/stdlib/runtime) を参照してください。
+`core.intrinsics` から再エクスポートされるその他の生宣言には、`spawn_with_env`、`executor_spawn`、`executor_block_on`、`default_executor`、`default_io_driver`、`global_allocator`、`middleware_chain_empty`、`single_thread_block_on`、`async_sleep_ms`、`async_sleep_ns`、`spawn_supervised`、`supervisor_log_escalation`、および `supervisor_set_parent` に加え、`RecoveryError`（`RawRecoveryError` から再エクスポート）と不透明ハンドルラッパー `RawJoinHandleOpaque`、`RawExecutorHandle`、`RawFutureHandle`、`RawSupervisorHandleOpaque`、`RawChildSpecOpaque`、`RawExecutionEnvOpaque`、`RawRecoveryContextOpaque`、`RawCircuitBreakerOpaque`、`RawIODriverHandle`、`RawMiddlewareChainOpaque`、`RawSingleThreadExecutorOpaque` があります。型付き API とその制限については [async](/ja/docs/stdlib/async) および [runtime](/ja/docs/stdlib/runtime) を参照してください。
 
 ### TLS（`runtime/tls.vr`） {#tls-runtime-tls-vr}
 
@@ -970,6 +971,8 @@ fn snapshot(source: &Text) -> (Text, Int) {
 | `int_to_text(Int)`, `float_to_text(Float)` | 所有権付き `Text` |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | バイトスライスに対する `Char` および `(Char, Int)` |
 | `char_encode_utf8(ch, buf)` | 可変バイトスライスへ書き込まれた UTF-8 バイト数 |
+| `char_is_alphabetic`, `char_is_numeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | Unicode 文字分類述語（`Char -> Bool`） |
+| `char_to_uppercase`, `char_to_lowercase`, `char_escape_debug`, `char_general_category` | 大文字・小文字変換、デバッグエスケープ、および Unicode 一般カテゴリ参照 |
 
 
 ### 実行 Tier（`runtime/tier.vr`） {#execution-tier-runtime-tier-vr}

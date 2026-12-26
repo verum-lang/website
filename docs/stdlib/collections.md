@@ -33,7 +33,7 @@ fn main() {
 |---|---|
 | `core.prelude` *(automatic)* | `List`, `Map`, `Set` |
 | `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
-| `mount core.collections.{...};` *(root re-exports)* | `List` (+ iterators, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, iterators, `map`), `Set` (+ iterators, `set`), `Multiset` (+ iterators), `Deque` (+ iterators, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ entries, iterators, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, constants `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| `mount core.collections.{...};` *(root re-exports)* | `List` (+ iterators, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, iterators, `map`), `Set` (+ iterators, `set`), `Multiset` (+ iterators), `Deque` (+ iterators, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ entries, iterators, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`MIN_PRECISION`/`MAX_PRECISION`/`DEFAULT_PRECISION`, `CountMinSketch`/`CountMinError`, constants `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
 | **Submodule mount required** *(not re-exported at root)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## Module status
@@ -1447,8 +1447,9 @@ merged.merge(&other)?;
 ```
 
 Flajolet et al. 2007 with small-range linear-counting correction.
-Precision `p ∈ [4, 16]` controls memory/accuracy: p=14 is the
-Redis PFCOUNT default.
+Precision `p ∈ [MIN_PRECISION, MAX_PRECISION]` (`4..=16`) controls
+memory and accuracy; `DEFAULT_PRECISION` (`14`) matches the Redis
+`PFCOUNT` default.
 
 ### `CountMinSketch`
 

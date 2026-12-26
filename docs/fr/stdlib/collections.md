@@ -5,7 +5,7 @@ description: List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — toutes le
 status: partial
 locale: "fr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "133b1ef06cf1ead6"
+canonicalSha256: "9bbceb8122e8edbc"
 slug: "/fr/docs/stdlib/collections"
 ---
 
@@ -37,7 +37,7 @@ fn main() {
 |---|---|
 | `core.prelude` *(automatique)* | `List`, `Map`, `Set` |
 | `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
-| `mount core.collections.{...};` *(réexportations à la racine)* | `List` (+ itérateurs, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, itérateurs, `map`), `Set` (+ itérateurs, `set`), `Multiset` (+ itérateurs), `Deque` (+ itérateurs, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ entrées, itérateurs, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, constantes `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| `mount core.collections.{...};` *(réexportations à la racine)* | `List` (+ itérateurs, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, itérateurs, `map`), `Set` (+ itérateurs, `set`), `Multiset` (+ itérateurs), `Deque` (+ itérateurs, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ entrées, itérateurs, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`MIN_PRECISION`/`MAX_PRECISION`/`DEFAULT_PRECISION`, `CountMinSketch`/`CountMinError`, constantes `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
 | **Importation de sous-module requise** *(non réexportés à la racine)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## Statut des modules {#module-status}
@@ -1185,7 +1185,7 @@ let merged = HyperLogLog.new_with_key(p, shared_key);
 merged.merge(&other)?;
 ```
 
-Flajolet et al. 2007 avec correction par comptage linéaire sur les petites plages. La précision `p ∈ [4, 16]` contrôle le compromis mémoire/précision : p=14 est la valeur par défaut de `PFCOUNT` dans Redis.
+Flajolet et al. 2007 avec correction par comptage linéaire sur les petites plages. La précision `p ∈ [MIN_PRECISION, MAX_PRECISION]` (`4..=16`) contrôle le compromis mémoire et précision ; `DEFAULT_PRECISION` (`14`) correspond à la valeur par défaut de `PFCOUNT` dans Redis.
 
 ### `CountMinSketch` {#countminsketch}
 

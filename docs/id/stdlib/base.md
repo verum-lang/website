@@ -5,7 +5,7 @@ description: "Prelud Verum — Maybe, Result, Iterator, protokol operator, panic
 status: partial
 locale: "id"
 canonicalId: "stdlib/base"
-canonicalSha256: "802d15e6e6acdc73"
+canonicalSha256: "cf3fd74f5a934442"
 slug: "/id/docs/stdlib/base"
 ---
 
@@ -575,13 +575,14 @@ yang sesuai. Dari `protocols.vr`:
 | `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | salinan implisit | memperluas `Clone`; penanda saja |
 | `Default` | `T.default()` | `default() -> Self` |
-| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
-| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> FmtResult` |
+| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
+| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> Result<(), FormatError>` |
 | `Drop` | keluar cakupan | `drop(&mut self)` |
 | `Add<Rhs>` | `a + b` | `add(self, rhs: Rhs) -> Self.Output` |
 | `Sub`, `Mul`, `Div`, `Rem`, `Neg` | aritmetika | analog |
 | `BitAnd`, `BitOr`, `BitXor`, `Not`, `Shl`, `Shr` | bitwise | analog |
-| `AddAssign`..`ShrAssign` | `a += b` dll. | majemuk di tempat |
+| `AddAssign`, `SubAssign`, `MulAssign`, `DivAssign`, `RemAssign`, `BitAndAssign`, `BitOrAssign`, `BitXorAssign`, `ShlAssign`, `ShrAssign` | `a += b`, `a -= b`, … | penugasan majemuk di tempat |
+| `Length` | `len(x)`, `is_empty(x)` | protokol panjang wadah + pembantu UFCS |
 | `Index<Idx>` | `xs[i]` | `index(&self, i: Idx) -> &Self.Output` |
 | `IndexMut<Idx>` | `xs[i] = …` | `index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `Deref` | auto-deref | `deref(&self) -> &Self.Target` |
@@ -1197,6 +1198,14 @@ Iterator hanya untuk sekali pakai kecuali mengimplementasikan `Clone`. Gunakan
 `.by_ref()` ketika Anda ingin mengonsumsi sebagian iterator saja dan tetap
 melakukan iterasi nanti.
 
+### Konstruktor iterator dan adaptor balik {#iterator-constructors-and-reverse-adapter}
+
+`core.base` mengekspor ulang konstruktor dan tipe iterator mandiri dari
+`core.base.iterator`: `range`, `range_inclusive`, `empty`, `once`,
+`once_with` (`OnceWith`), `repeat`, `repeat_n`, `repeat_with`
+(`RepeatWith`), `count_from`, `from_fn`, `unfold`, `successors`, serta
+adaptor balik dua arah `Rev`.
+
 ---
 
 ## Sel (mutabilitas internal) {#cells-interior-mutability}
@@ -1409,13 +1418,21 @@ dan harus mengonsumsinya apabila `T` bersifat linear. Pemanggilan
 Muatannya berada secara sebaris (inline) di dalam pembungkus. Memindahkan
 pembungkus dapat mengubah alamat muatannya.
 
-### Pembantu pointer mentah {#raw-pointer-helpers}
+### Pembantu pointer mentah dan memori {#raw-pointer-and-memory-helpers}
 
 ```verum
 ptr_read(p)        ptr_write(p, value)         // tidak aman (unsafe)
 drop_in_place(p)   forget(value)               // kebocoran memori
 is_null(p)         null_ptr<T>()
 ptr_offset(p, n)
+swap(&mut a, &mut b)                           // tukar nilai di tempat
+copy(dst, src, count)                          // salin aman tumpang tindih
+copy_nonoverlapping(dst, src, count)           // salin tidak tumpang tindih
+memcmp(a, b, count)                            // perbandingan byte mentah
+slice_from_raw_parts(ptr, len)                 // &[T] tidak aman (unsafe)
+slice_from_raw_parts_mut(ptr, len)             // &mut [T] tidak aman (unsafe)
+try_alloc(layout)  try_alloc_zeroed(layout)    // alokasi yang dapat gagal
+try_realloc(ptr, old_layout, new_size)
 ```
 
 ### Implementasi protokol — Display transparan, Debug terbungkus {#protocol-implementations-display-is-transparent-debug-is-wrapped}
@@ -1584,7 +1601,7 @@ nilai literal `--` yang diteruskan ke program masing-masing menempati satu posis
 
 `args_count()` mengembalikan jumlah entri. `arg(i)` membaca satu entri sebagai
 `Maybe<Text>` dan mengembalikan `Maybe.None` untuk indeks di luar daftar.
-`args_os()` melakukan iterasi atas entri yang sama sebagai teks. Pada batas OS,
+`args_os()` mengembalikan iterator `Args` atas entri yang sama sebagai teks. Pada batas OS,
 UTF-8 yang tidak terbentuk dengan baik didekode menggunakan karakter pengganti
 standar.
 
@@ -2198,6 +2215,16 @@ fn main() {
     assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
 }
 ```
+
+---
+
+## Alias result root dan konstanta versi {#root-result-aliases-and-version-constants}
+
+`core.base` juga mengekspor alias result praktis `TextResult<T>`
+(`Result<T, Text>`) dan `StdResult<T>` (`Result<T, Error>`), ditambah
+konstanta versi pustaka standar `VERSION` (`&Text`), `VERSION_MAJOR` /
+`MAJOR_VERSION`, `VERSION_MINOR` / `MINOR_VERSION`, dan `VERSION_PATCH` /
+`PATCH_VERSION`.
 
 ---
 

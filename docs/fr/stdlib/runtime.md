@@ -19,7 +19,7 @@ status_defects:
     summary: "La mesure du temps écoulé à travers un sleep n’est pas fiable sous l’interpréteur. Lisez directement l’horloge de part et d’autre à la place."
 locale: "fr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "cc81ad49c01eb345"
+canonicalSha256: "c0ed3ea13ff58b06"
 slug: "/fr/docs/stdlib/runtime"
 ---
 
@@ -115,7 +115,10 @@ incomplets. Voir [limitations des mutex](./sync.md#mutex) et
 pilote d’E/S attachés ; `root.fork()` crée un enfant doté d’un identifiant,
 d’un suivi de générations, d’une table de disjoncteurs et d’une pile `defer`
 neufs tout en héritant des liaisons de capacités, des politiques de nouvelle
-tentative et des services runtime configurés. `ExecutionEnv` expose `id()`,
+tentative et des services runtime configurés. Ses quatre piliers sont
+`MemoryContext` (portant `ExecutionTier`), `CapabilityContext`,
+`RecoveryContext` (incluant `RuntimeRestartPolicy`) et
+`ConcurrencyContext` (portant `EnvIsolationLevel`). `ExecutionEnv` expose `id()`,
 `parent_id()`, `age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
 `capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
 `concurrency()` / `concurrency_mut()` et `cleanup()` (appelé automatiquement
@@ -183,7 +186,8 @@ tâche afin d’éviter toute allocation sur le tas dans le chemin critique :
   optionnel, plus une pile LIFO `defer_stack` pilotée par `push_defer` /
   `run_defers` (exécutée automatiquement par `ExecutionEnv.cleanup` dans `Drop`).
 
-`SupervisorSpawnConfig.with_context(&holder)` fournit le même type de liaison
+`SupervisorSpawnConfig.with_context(&holder)` (également constructible via
+`SpawnConfigBuilder` avec un `PriorityLevel` de tâche) fournit le même type de liaison
 à `apply_to_env(parent.fork())`. `spawn_with` détaché accepte une future
 `Send` avec une sortie `Send` et renvoie un `Result`. Sa valeur en cas de
 succès est le handle de jonction typé de l’exécuteur actif. Chaque erreur
@@ -224,7 +228,9 @@ synchrones peuvent renvoyer `NoopExecutor` et les profils embarqués peuvent
 renvoyer `NoopDriver`. Le service concret détermine quelles opérations
 fonctionnent.
 
-Pour préparer une requête, importez `IoOp` depuis `core.runtime.config`.
+Pour préparer une requête, importez `IoOp` depuis `core.runtime.config` (les
+pilotes implémentent `RuntimeIoDriver`, produisent `IoCompletion` et signalent
+les échecs via `RuntimeIoError`).
 Chaque variante expose les champs nécessaires à sa construction. `Read` et
 `Write` prennent un descripteur, un tampon emprunté et un décalage. `Connect`
 prend un descripteur et une adresse de socket empruntée. `Accept` et `Close`
@@ -328,6 +334,12 @@ Pour les mesures itératives, `core.runtime` fournit `Bencher` (`new`, `iter`,
 `benchmark(name, f) -> BenchmarkResult`, `BenchmarkResult` (`name`,
 `ns_per_iter`, `iterations`, `total_ns`) ainsi que le contexte `Benchmark`
 (`new`, `run`, `report`).
+
+`core.runtime` réexporte également des intrinsèques runtime de bas niveau depuis
+`core.intrinsics` pour le câblage de l’exécuteur et du superviseur :
+`global_allocator`, `default_executor`, `default_io_driver`,
+`middleware_chain_empty`, `single_thread_block_on`, `exec_with_recovery`,
+`spawn_supervised`, `supervisor_log_escalation` et `supervisor_set_parent`.
 
 ## Supervision — `runtime.supervisor` {#supervision-runtime-supervisor}
 

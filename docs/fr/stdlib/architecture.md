@@ -5,7 +5,7 @@ description: Bibliothèque du Système de Types Architecturaux ATS-V — primiti
 status: regression-only
 locale: "fr"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "59f8bbf8112d29f9"
+canonicalSha256: "d5456be468e133ba"
 slug: "/fr/docs/stdlib/architecture"
 ---
 
@@ -488,6 +488,10 @@ Modélise les refactorisations comme des paires de foncteurs adjoints
 composent via `RefactoringChain` et `ChainAnalysis` ; les chaînes vides
 sont rejetées par `chain_acceptance_predicate` (figé par
 `empty_chain_rejected_pin` et `verdict_acceptance_uniqueness_pin`).
+Fonctions auxiliaires pures : `canonical_adjunction_tag`,
+`refactoring_direction_tag`, `adjunction_verdict_tag`,
+`adjunction_verdict_is_accepted`, `all_preservation_holds` et
+`all_gain_holds`.
 
 ## Vérificateur d’équivalence de Yoneda (`yoneda.vr`) {#yoneda-equivalence-checker-yoneda-vr}
 
@@ -510,7 +514,9 @@ public type YonedaVerdict is {
 non vide et `all_agreements_agree` est vrai ; `count_disagreements`
 décompte les entrées `Disagree`, et le pont vers le noyau
 `kernel_arch_yoneda_canonical_roster_complete` exige que la liste complète
-des cinq observateurs soit présente.
+des cinq observateurs soit présente. Fonctions auxiliaires et garde-fous
+associés : `observation_observer_tag`, `agreement_status_tag`,
+`empty_agreements_not_equivalent_pin` et `agreement_status_disjoint_pin`.
 
 ## Composition (`composition.vr`) {#composition-composition-vr}
 
@@ -537,7 +543,8 @@ La vérification inter-cogs contrôle quatre règles canoniques
 - `CapabilityClosure` (`"capability_closure"`) — chaque capacité requise est exposée par un cog producteur ou enregistrée avec `transfers_privilege: true` dans `capability_ontology`.
 
 `CorpusReport` agrège `total_cogs` et `violations: List<CorpusViolation>`
-avec les fonctions auxiliaires `corpus_report_empty()` et
+avec les fonctions auxiliaires `corpus_invariant_tag`,
+`corpus_invariant_name`, `corpus_report_empty()` et
 `corpus_report_is_load_bearing`.
 
 ## Orchestrateur de phase (`phase.vr`) {#phase-orchestrator-phase-vr}

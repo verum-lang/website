@@ -5,7 +5,7 @@ description: "보안 표준 라이브러리 — 암호화 프리미티브, 런�
 status: partial
 locale: "ko"
 canonicalId: "stdlib/security"
-canonicalSha256: "f3d5d7e27e694bf2"
+canonicalSha256: "a8db167dc67ec1bd"
 slug: "/ko/docs/stdlib/security"
 ---
 
@@ -174,6 +174,39 @@ Verum TUF 프로파일은 RFC 8785 JSON 정규화 스키마(JCS)를 사용합니
 캐시 내용을 새 항목으로 교체합니다.
 
 소스: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+
+## 자격 증명, OIDC 및 투명성 로그 {#credentials-oidc-transparency-log}
+
+세 개의 상위 계층 보안 모듈이 `core.storage`, `core.cog`, `core.security` 전반에 걸쳐 자격 증명, 연합 신원 검증 및 추가 전용(append-only) 감사 가능성을 공유합니다:
+
+| 모듈 | 역할 | 주요 공개 API |
+|---|---|---|
+| `core.security.aws_credentials` | `core.security.secrets.aws`와 `core.storage.s3.signing`이 공유하는 AWS IAM / STS 자격 증명 자료의 단일 권위 모듈 (Ring 5) | `AwsCredentials.new`, `.with_session_token`, `.access_key_id`; `Debug`는 항상 `AwsCredentials([redacted])`를 출력 |
+| `core.security.oidc` | OpenID Connect 디스커버리(`/.well-known/openid-configuration`), TTL 캐시 기반 JWKS 조회 및 RFC 8725 JWT 검증 (Ring 5.5) | `OidcProviderConfig`, `DiscoveryError`, `Jwks`, `decode_jwks`, `jwks_lookup`, `JwksCache`, `jwks_cache_new`, `OidcAudience`, `OidcVerifyOptions`, `verify_options_default`, `OidcVerifier`, `well_known_issuer`, `ISSUER_GITHUB_ACTIONS`, `ISSUER_GITLAB_CI`, `ISSUER_SIGSTORE_PUBLIC`, `ISSUER_GOOGLE`, `ISSUER_BUILDKITE`, `ISSUER_CIRCLECI` |
+| `core.security.transparency_log` | Ed25519 `SignedTreeHead` 커밋먼트 및 일관성 증명을 갖춘 RFC 6962 / RFC 9162 타일 주소 지정 추가 전용 투명성 로그 (Ring 5.5) | `TILE_SIZE` (256), `LogLeaf`, `SignedTreeHead`, `TileCoord`, `Tile`, `LogError`, `TransparencyLog`, `new`, `append`, `sign_current_tree_head`, `verify_sth`, `inclusion_proof`, `verify_inclusion`, `consistency_proof`, `verify_consistency`, `tiles_for_inclusion`, `tile_at`, `canonical_sth_message` |
+
+```verum
+mount core.security.aws_credentials.{AwsCredentials};
+mount core.security.oidc.{
+    OidcAudience, verify_options_default, well_known_issuer, ISSUER_GITHUB_ACTIONS,
+};
+mount core.security.x509.oid.{Oid};
+
+fn configure_identity() {
+    // Secrets Manager와 S3 SigV4가 공유하는 마스킹된(redacted) AWS 자격 증명 컨테이너.
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-material")
+        .with_session_token("sts-session-token");
+    assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
+
+    // 신뢰할 수 있는 배포(trusted publishing)를 위한 OIDC 검증기 옵션 (발급자 + 대상 정확 일치).
+    let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
+    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+
+    // X.509 OID 값 동등성 및 해싱.
+    let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);
+    assert_eq(sha256_rsa, Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]));
+}
+```
 
 ## 빠른 링크 {#quick-links}
 

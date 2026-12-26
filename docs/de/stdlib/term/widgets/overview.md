@@ -4,7 +4,7 @@ title: "Widget-Katalog"
 description: "Alle integrierten Widgets im Überblick, jeweils mit einem Minimalbeispiel."
 locale: "de"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "296891debac9a3da"
+canonicalSha256: "da158b1d9b532c36"
 slug: "/de/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Katalog der 19 integrierten Widgets in core.term.widget; die Widget-Testsuiten unter core-tests/term/widget/ sind in INVENTORY.md derzeit unverifiziert."
@@ -156,7 +156,7 @@ Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
 ```
 
 ### `Notification` {#notification}
-Benachrichtigung mit Stufe (`Info`, `Warning`, `Error`, `Success`).
+Benachrichtigung mit Schweregrad `NotificationLevel` (`Info`, `Warning`, `Error`, `Success`).
 
 ```verum
 Notification.success("Saved!").title("IO").width(40).render(area, buf);

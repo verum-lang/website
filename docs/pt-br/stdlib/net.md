@@ -6,7 +6,7 @@ status: partial
 status_detail: "Reexportações agregadas, URL, CIDR, cache HTTP, intervalos HTTP e modelos de URI são verificados no interpretador; as suítes de TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket possuem cobertura partial ou regression-only enquanto aguardam harnesses completos entre camadas e com sockets reais."
 locale: "pt-br"
 canonicalId: "stdlib/net"
-canonicalSha256: "e7db8f8155d7621b"
+canonicalSha256: "6dc3013b90c810c9"
 slug: "/pt-br/docs/stdlib/net"
 ---
 
@@ -49,6 +49,8 @@ Importe tipos comuns diretamente de `core.net` ou dos submódulos dedicados abai
 | Cabeçalhos Link | `core.net.link_header` | `LinkEntry`, `parse`, `find_rel`, `format_link_header` da RFC 8288 | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | Modelos de URI | `core.net.uri_template` | `UriTemplate.parse`, `expand`, `TemplateValue` da RFC 6570 | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | IPv6 canônico | `core.net.ipv6_canonical` | `format_ipv6`, `canonicalize`, `equal_addresses` da RFC 5952 | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
+
+Dois módulos internos adicionais (`public(in core.net)`) dão suporte aos transportes e codecs acima sem ampliar a API externa. `core.net.header_huffman` implementa o codificador/decodificador Huffman compartilhado da RFC 7541 §5.2 usado tanto pelo HPACK do HTTP/2 quanto pelo QPACK do HTTP/3, enquanto `core.net.readiness` fornece o futuro não bloqueante `AsyncIoReady` de prontidão de descritores compartilhado pelos transportes de socket.
 
 ## Escolhendo a camada certa {#choosing-the-right-layer}
 

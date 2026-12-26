@@ -19,7 +19,7 @@ status_defects:
     summary: "슬립 전후로 경과 시간을 측정하는 동작은 인터프리터에서 신뢰할 수 없습니다. 대신 양쪽에서 클록을 직접 읽으십시오."
 locale: "ko"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "cc81ad49c01eb345"
+canonicalSha256: "c0ed3ea13ff58b06"
 slug: "/ko/docs/stdlib/runtime"
 ---
 
@@ -111,7 +111,10 @@ slug: "/ko/docs/stdlib/runtime"
 `ExecutionEnv.new()`는 할당기, 실행기, I/O 드라이버가 연결되지 않은 독립 루트
 환경을 생성합니다. `root.fork()`는 권한 바인딩, 재시도 정책, 구성된 런타임
 서비스를 상속하면서 새로운 ID, 세대 추적기, 서킷 브레이커 테이블, defer 스택을
-가진 자식 환경을 생성합니다. `ExecutionEnv`는 `id()`, `parent_id()`,
+가진 자식 환경을 생성합니다. 이 환경의 네 가지 기둥은 `MemoryContext`
+(`ExecutionTier` 포함), `CapabilityContext`, `RecoveryContext`
+(`RuntimeRestartPolicy` 포함), 그리고 `ConcurrencyContext`
+(`EnvIsolationLevel` 포함)입니다. `ExecutionEnv`는 `id()`, `parent_id()`,
 `age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
 `capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
 `concurrency()` / `concurrency_mut()`, 그리고 `cleanup()`(`Drop` 시 자동 호출)을
@@ -174,7 +177,8 @@ fn main() {
   `run_defers`로 구동되는 LIFO `defer_stack`을 포함합니다(`Drop` 시
   `ExecutionEnv.cleanup`이 자동으로 실행합니다).
 
-`SupervisorSpawnConfig.with_context(&holder)`는 동일한 종류의 바인딩을
+`SupervisorSpawnConfig.with_context(&holder)`(태스크 `PriorityLevel`과 함께
+`SpawnConfigBuilder`로도 구성 가능)는 동일한 종류의 바인딩을
 `apply_to_env(parent.fork())`에 제공합니다. 분리된 `spawn_with`는 `Send` 출력을
 가진 `Send` 퓨처를 받아 `Result`를 반환합니다. 성공 값은 활성 실행기의 타입 지정
 조인 핸들입니다. 각 오류는 입력 퓨처의 소유권을 가집니다. `NoActiveExecutor`는
@@ -212,7 +216,9 @@ fn main() {
 `NoopDriver`를 반환할 수 있습니다. 실제 동작하는 연산은 구체 서비스에 의해
 결정됩니다.
 
-요청을 준비하려면 `core.runtime.config`에서 `IoOp`를 마운트하십시오. 각 배리언트는
+요청을 준비하려면 `core.runtime.config`에서 `IoOp`를 마운트하십시오(드라이버는
+`RuntimeIoDriver`를 구현하고, `IoCompletion`을 산출하며, `RuntimeIoError`로
+실패를 보고합니다). 각 배리언트는
 이를 생성하는 데 필요한 필드를 노출합니다. `Read`와 `Write`는 디스크립터, 빌린
 버퍼, 오프셋을 받습니다. `Connect`는 디스크립터와 빌린 소켓 주소를 받습니다.
 `Accept`와 `Close`는 디스크립터를 받습니다. 요청을 생성하는 것만으로는 I/O가
@@ -311,6 +317,12 @@ implement Runtime {
 `ns_per_iter`, `elapsed`, `with_iterations`), `benchmark(name, f) -> BenchmarkResult`
 헬퍼, `BenchmarkResult`(`name`, `ns_per_iter`, `iterations`, `total_ns`),
 그리고 `Benchmark` 컨텍스트(`new`, `run`, `report`)를 제공합니다.
+
+`core.runtime`은 또한 실행기와 슈퍼바이저 연결을 위해 `core.intrinsics`의
+저수준 런타임 인트린직을 재내보내기합니다: `global_allocator`,
+`default_executor`, `default_io_driver`, `middleware_chain_empty`,
+`single_thread_block_on`, `exec_with_recovery`, `spawn_supervised`,
+`supervisor_log_escalation`, `supervisor_set_parent`.
 
 ## 슈퍼비전 — `runtime.supervisor` {#supervision-runtime-supervisor}
 

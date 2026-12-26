@@ -471,6 +471,7 @@ slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
 slice_get_unchecked<T>(s: &[T], i: Int) -> &T
 slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
 slice_subslice<T>(s: &[T], start, end) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
 slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
 slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
 
@@ -1089,11 +1090,18 @@ recovery may be inferred from these raw operations. Use the typed Future
 interface for polling; recovery APIs require their own implementation and
 validation.
 
-Other raw declarations include `spawn_with_env`, `executor_spawn`,
-`executor_block_on`, `default_executor`, `spawn_supervised`, and
-`supervisor_set_parent`. Their contracts use the `Raw*` handle types declared
-in the module. See [async](/docs/stdlib/async) and
-[runtime](/docs/stdlib/runtime) for the typed APIs and their limitations.
+Other raw declarations re-exported from `core.intrinsics` include
+`spawn_with_env`, `executor_spawn`, `executor_block_on`, `default_executor`,
+`default_io_driver`, `global_allocator`, `middleware_chain_empty`,
+`single_thread_block_on`, `async_sleep_ms`, `async_sleep_ns`,
+`spawn_supervised`, `supervisor_log_escalation`, and `supervisor_set_parent`,
+along with `RecoveryError` (re-exported from `RawRecoveryError`) and the opaque
+handle wrappers `RawJoinHandleOpaque`, `RawExecutorHandle`, `RawFutureHandle`,
+`RawSupervisorHandleOpaque`, `RawChildSpecOpaque`, `RawExecutionEnvOpaque`,
+`RawRecoveryContextOpaque`, `RawCircuitBreakerOpaque`, `RawIODriverHandle`,
+`RawMiddlewareChainOpaque`, and `RawSingleThreadExecutorOpaque`. See
+[async](/docs/stdlib/async) and [runtime](/docs/stdlib/runtime) for the typed
+APIs and their limitations.
 
 ### TLS (`runtime/tls.vr`)
 
@@ -1278,6 +1286,8 @@ The copy owns its UTF-8 bytes and preserves embedded NULs. The length counts byt
 | `int_to_text(Int)`, `float_to_text(Float)` | Owned `Text` |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | `Char` and `(Char, Int)` for a byte slice |
 | `char_encode_utf8(ch, buf)` | Number of UTF-8 bytes written to the mutable byte slice |
+| `char_is_alphabetic`, `char_is_numeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | Unicode character classification predicates (`Char -> Bool`) |
+| `char_to_uppercase`, `char_to_lowercase`, `char_escape_debug`, `char_general_category` | Case mapping, debug escaping, and Unicode general-category lookup |
 
 
 ### Execution tier (`runtime/tier.vr`)

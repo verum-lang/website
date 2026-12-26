@@ -5,7 +5,7 @@ description: "编译器内建函数——算术、位运算、浮点、内存、
 status: partial
 locale: "zh"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "49fc92b63e75fd0e"
+canonicalSha256: "27253e9fc5e98698"
 slug: "/zh/docs/stdlib/intrinsics"
 ---
 
@@ -353,6 +353,7 @@ slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
 slice_get_unchecked<T>(s: &[T], i: Int) -> &T
 slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
 slice_subslice<T>(s: &[T], start, end) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
 slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
 slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
 
@@ -807,7 +808,7 @@ gpu_marker_pop()
 
 原始的 `@intrinsic("future_poll_sync")` 和 `@intrinsic("exec_with_recovery")` 操作没有实现。对这些声明的调用会被虚拟机拒绝；AOT 降级也会拒绝可达的未受支持声明。既不能从这些原始操作推断出挂起结果，也不能推断出成功恢复。轮询请使用带类型的 Future 接口；恢复 API 则需要各自独立的实现与验证。
 
-其他原始声明包括 `spawn_with_env`、`executor_spawn`、`executor_block_on`、`default_executor`、`spawn_supervised` 以及 `supervisor_set_parent`。它们的契约使用模块中声明的 `Raw*` 句柄类型。关于带类型 API 及其限制，请参见 [async](/zh/docs/stdlib/async) 和 [runtime](/zh/docs/stdlib/runtime)。
+从 `core.intrinsics` 重导出的其他原始声明包括 `spawn_with_env`、`executor_spawn`、`executor_block_on`、`default_executor`、`default_io_driver`、`global_allocator`、`middleware_chain_empty`、`single_thread_block_on`、`async_sleep_ms`、`async_sleep_ns`、`spawn_supervised`、`supervisor_log_escalation` 与 `supervisor_set_parent`，以及 `RecoveryError`（从 `RawRecoveryError` 重导出）和不透明句柄包装类型 `RawJoinHandleOpaque`、`RawExecutorHandle`、`RawFutureHandle`、`RawSupervisorHandleOpaque`、`RawChildSpecOpaque`、`RawExecutionEnvOpaque`、`RawRecoveryContextOpaque`、`RawCircuitBreakerOpaque`、`RawIODriverHandle`、`RawMiddlewareChainOpaque` 与 `RawSingleThreadExecutorOpaque`。关于带类型 API 及其限制，请参见 [async](/zh/docs/stdlib/async) 和 [runtime](/zh/docs/stdlib/runtime)。
 
 ### TLS（`runtime/tls.vr`） {#tls-runtime-tls-vr}
 
@@ -976,6 +977,8 @@ fn snapshot(source: &Text) -> (Text, Int) {
 | `int_to_text(Int)`、`float_to_text(Float)` | 拥有所有权的 `Text` |
 | `utf8_decode_char(bytes, byte_idx)`、`utf8_decode_char_len(bytes, byte_idx)` | 针对字节切片返回 `Char` 与 `(Char, Int)` |
 | `char_encode_utf8(ch, buf)` | 写入可变字节切片的 UTF-8 字节数 |
+| `char_is_alphabetic`、`char_is_numeric`、`char_is_whitespace`、`char_is_control`、`char_is_uppercase`、`char_is_lowercase` | Unicode 字符分类谓词（`Char -> Bool`） |
+| `char_to_uppercase`、`char_to_lowercase`、`char_escape_debug`、`char_general_category` | 大小写映射、调试转义与 Unicode 通用类别查询 |
 
 
 ### 执行层级（`runtime/tier.vr`） {#execution-tier-runtime-tier-vr}

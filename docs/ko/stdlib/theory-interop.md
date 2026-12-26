@@ -5,7 +5,7 @@ description: "이론 레지스트리, Kan 확장 번역, 하강 일관성 감사
 status: partial
 locale: "ko"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "13634c4c31a68fc3"
+canonicalSha256: "9cfcb4b82efccaea"
 slug: "/ko/docs/stdlib/theory-interop"
 ---
 
@@ -241,7 +241,7 @@ public type AuditResult is {
 
 ### `Ordinal` {#ordinal}
 
-`Ordinal`은 사전순으로 정렬된 `{ omega_coefficient: Int, finite_offset: Int }`를 사용하여 `ε_0` 미만의 `ω · n + k` 형식의 가산 순서수를 인코딩합니다.
+`Ordinal`은 사전순으로 정렬된 `{ omega_coefficient: Int, finite_offset: Int }`를 사용하여 `ε_0` 미만의 `ω · n + k` 형식의 가산 순서수를 인코딩합니다. 두 성분은 모두 음수가 아니어야 하며, 생성자는 진단을 위해 원시 `Int` 입력을 보존하는 반면 유효하지 않은 음수 쌍에는 순서수 순서나 유효한 레이블이 없습니다.
 
 | 함수 | 시그니처 | 의미 |
 | --- | --- | --- |
@@ -251,36 +251,41 @@ public type AuditResult is {
 | `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
 | `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
 | `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
-| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 사전순 엄격 순서 (`omega_coefficient` 다음 `finite_offset`) |
-| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 성분별 동등성 |
-| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | 사전순 최댓값 |
-| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
-| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
-| `ord_as_text` | `fn(o: Ordinal) -> Text` | `"0"`, `"2"`, `"ω"`, `"ω+1"`, `"ω·2+1"` 등으로 렌더링 (한 자리 오프셋은 그대로, `0..=9` 바깥의 오프셋은 `"n"`으로 렌더링) |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 사전순 엄격 순서 (`omega_coefficient` 다음 `finite_offset`); 어느 한 피연산자에 음수 성분이 있으면 `false` |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 구조적 성분별 동등성 (유효하지 않은 쌍 포함) |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | 사전순 최댓값; 한쪽이 유효하지 않으면 유효하지 않은 피연산자를 전파 |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o`가 유효하고 `o.omega_coefficient == 0`일 때만 `true` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o`가 유효하고 `o.omega_coefficient > 0`일 때만 `true` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | `"0"`, `"2"`, `"12"`, `"ω"`, `"ω+1"`, `"ω·2+1"` 등으로 렌더링, 또는 어느 한 성분이 음수이면 `"invalid"` |
 
-### `MsfsCoord` 및 `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+### `MsfsLabel`, `MsfsCoordOrigin`, `MsfsCoord` 및 `MsfsTheoremCoord` {#msfslabel-msfscoordorigin-msfscoord-and-msfstheoremcoord}
 
-`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }`는 프레임워크의 깊이 순위 `ν`와 내포성(intensionality) 플래그 `τ`(`true` = 내포적, `false` = 외연적)를 기록합니다. `coord_of(articulation)`은 아래의 정식 표에 대해 프레임워크 이름을 해석합니다(인용/계보는 무시). `auto_induced_epsilon_coord(c)`는 동일한 `(framework, ν, τ)` 세 쌍을 보존합니다(`auto_induced_epsilon_coord_preserves(c)`로 검증됨).
+좌표 선언은 알 수 없는 프레임워크에 대해 폴백 레이블을 만들어 내는 대신 프레임워크의 `(ν, τ)` 레이블(`tau == true`이면 내포적, `false`이면 외연적)의 출처(provenance)를 구분합니다:
 
-| 프레임워크 | ν | τ |
+- `MsfsLabel { public ordinal: Ordinal, public tau: Bool }` — 유효한 `(ν, τ)` 좌표 레이블.
+- `MsfsCoordOrigin` — `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`.
+- `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }` — 프레임워크 이름과 출처를 쌍으로 묶습니다(`msfs_coord(framework, ordinal, tau)`는 `MsfsCoordOrigin.Supplied` 항목을 생성하고, `coord_of(articulation)`은 내장 카탈로그에서 articulation의 프레임워크를 조회합니다).
+- 접근자: `coord_framework(c) -> Text`, `coord_origin(c) -> MsfsCoordOrigin`, `coord_label(c) -> Maybe<MsfsLabel>` (`Unregistered`, `MetaClassifier` 또는 제공된 유효하지 않은 음수 순서수에 대해서는 `Maybe.None` 반환), `coord_as_text(c) -> Text`, `coord_eq(a, b) -> Bool`.
+- `auto_induced_epsilon_coord(c)`는 동일한 `MsfsCoord`를 보존합니다(`auto_induced_epsilon_coord_preserves(c)`로 검증됨).
+
+| 프레임워크 | 출처 / ν | τ |
 | --- | --- | --- |
-| `actic.raw` | `0` | 외연적 (`false`) |
-| `owl2_fs` | `1` | 내포적 (`true`) |
-| `petz_classification` | `2` | 외연적 (`false`) |
-| `arnold_catastrophe` | `2` | 내포적 (`true`) |
-| `lurie_htt` | `ω` | 내포적 (`true`) |
-| `connes_reconstruction` | `ω` | 외연적 (`false`) |
-| `baez_dolan` | `ω + 1` | 내포적 (`true`) |
-| `schreiber_dcct` | `ω + 2` | 내포적 (`true`) |
-| 기타 프레임워크 이름 | `0` | 내포적 (`true`) |
+| `diakrisis` | `MetaClassifier` (레이블 해당 없음) | — |
+| `actic.raw`, `zfc_two_inacc`, `hott`, `cubical`, `mltt`, `cic`, `eff`, `diakrisis_*`, `msfs_*` | `Catalogue(0)` | 외연적 (`false`) |
+| `bounded_arithmetic_v_0` .. `bounded_arithmetic_i_delta_0` | `Catalogue(0)` .. `Catalogue(5)` | 외연적 (`false`) |
+| `owl2_fs` | `Catalogue(1)` | 내포적 (`true`) |
+| `petz_classification` | `Catalogue(2)` | 외연적 (`false`) |
+| `arnold_catastrophe` | `Catalogue(2)` | 내포적 (`true`) |
+| `lurie_htt` | `Catalogue(ω)` | 내포적 (`true`) |
+| `connes_reconstruction` | `Catalogue(ω)` | 외연적 (`false`) |
+| `baez_dolan` | `Catalogue(ω + 1)` | 내포적 (`true`) |
+| `schreiber_dcct` | `Catalogue(ω + 2)` | 내포적 (`true`) |
+| 기타 프레임워크 이름 | `Unregistered` (`coord_label`이 `Maybe.None` 반환) | — |
 
-`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }`는 `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord`를 통해 정리의 다중 프레임워크 의존성을 집계하고 `theorem_coord_as_text(t)`를 통해 렌더링합니다:
+`MsfsTheoremCoord { dependencies: List<MsfsCoord>, dependency_max: Maybe<MsfsLabel> }`는 `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord`를 통해 정리의 다중 프레임워크 의존성을 집계하고 `theorem_coord_as_text(t)`를 통해 렌더링합니다:
 
-- `frameworks`는 입력 프레임워크 이름을 삽입 순서대로 유지합니다.
-- `ordinal`은 `ord_max`를 통해 상한(supremum)을 취합니다(비어 있으면 `ord_zero()`).
-- `tau`는 모든 입력 좌표가 내포적일 때만 `true`(내포적)입니다(비어 있으면 공허하게 `true`).
-
-추가 좌표 헬퍼: `msfs_coord(framework, ordinal, tau)`, `coord_as_text(c)`, `coord_eq(a, b)`.
+- `dependency_coords(t) -> List<MsfsCoord>`는 입력 좌표를 순서대로 반환합니다(중복과 출처 포함).
+- `dependency_label(t) -> Maybe<MsfsLabel>`은 `coords`가 비어 있지 않고 모든 의존성이 유효한 `coord_label`을 가질 때 모든 입력에 걸친 순서수 최댓값(`ord_max`)과 `tau` 논리곱을 담은 `Maybe.Some`을 반환하며, 빈 입력이나 레이블이 없거나 유효하지 않은 의존성이 하나라도 있으면 `Maybe.None`을 반환합니다. 이 접기(fold) 연산은 의존성 상한을 계산할 뿐 판정 하한(`minimum_status=unproven`)을 확립하지는 않습니다.
 
 ### `TranslationVerdict` {#translationverdict}
 

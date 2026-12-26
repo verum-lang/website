@@ -5,7 +5,7 @@ description: "Yetki Tabanlı Nesil Referansları (CBGR) — Heap, Shared, ayır�
 status: partial
 locale: "tr"
 canonicalId: "stdlib/mem"
-canonicalSha256: "417f97548e4a9ae1"
+canonicalSha256: "f29d3821f86f1779"
 slug: "/tr/docs/stdlib/mem"
 ---
 
@@ -504,9 +504,11 @@ izinlerini sürdürür.
 
 ### Slab yığını istatistikleri {#slab-heap-statistics}
 
-`AllocatorLocalHeap.new(thread_id)` açık bir yığın oluşturur. `stats()` anlık
-görüntüsü başarılı ayırmaları, serbest bırakmaları, doğrudan büyük eşlemeleri,
-kümülatif istenen baytları ve o anda eşlenmiş slab sayfalarını sayar. Süreç
+`AllocatorLocalHeap.new(thread_id)` açık bir yığın oluşturur
+(`TieredAllocator`, `SimpleAllocator` ve `MemStackAllocator` yanında).
+`stats() -> AllocStats` anlık görüntüsü başarılı ayırmaları, serbest
+bırakmaları, doğrudan büyük eşlemeleri, kümülatif istenen baytları ve o anda
+eşlenmiş slab sayfalarını sayar. Süreç
 genelindeki `mapped_slab_pages()`, bu yığınlardaki slab eşlemelerini sayar. Boş
 bir sayfa yeniden kullanım için eşlenmiş kalabilir. Geri dönen yuvaları toplamak
 ve boş sayfaların eşlemesini kaldırmak için sahip üzerinde `release_empty_pages()`
@@ -702,6 +704,10 @@ type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
 fn get_thread_epoch_cache() -> &mut EpochCache;
 fn cached_epoch() -> UInt64;
 fn invalidate_epoch_cache();
+
+// Deterministic test-only epoch controls
+fn reset_for_tests();
+fn increment_epoch_for_tests() -> UInt64;
 ```
 
 ---
@@ -969,11 +975,19 @@ fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
 fn segment_free(seg: &mut MemSegment);
 fn segment_abandon(seg: &mut MemSegment);
 fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+fn get_segment_stats() -> SegmentStats;   // alongside per-slice SliceInfo
 ```
 
-Ayırmalar ~%12,5 aralıklarla yerleştirilmiş 73 boyut sınıfına gruplanır
-(bkz. `size_class.vr`). Küçük nesneler `segment_alloc` aracılığıyla iş parçacığı
-yerel segmentlerden gelir; orta / büyük ayırmalar ayrıca defterleştirilir.
+Ayırmalar ~%12,5 aralıklarla yerleştirilmiş `BIN_COUNT` (73) boyut sınıfına
+gruplanır (`size_class.vr` içinde `SIZE_CLASSES`, `BIN_HUGE`, `BIN_FULL`,
+`QUEUE_COUNT`, `SMALL_SIZE_MAX`, `MEDIUM_SIZE_MAX`, `LARGE_SIZE_MAX`,
+`HUGE_SIZE_THRESHOLD`, `PageKind`, `SizeClassStats` ve yardımcılar
+`size_to_bin`, `bin_to_size`, `slices_for_bin`, `page_size_for_bin`,
+`blocks_per_page`, `aligned_size`, `is_small_size`, `is_medium_size`,
+`is_large_size`, `is_huge_size`, `page_kind_for_bin`, `optimal_bin`,
+`fragmentation_percent`). Küçük nesneler `segment_alloc` aracılığıyla iş
+parçacığı yerel segmentlerden gelir; orta / büyük ayırmalar ayrıca
+defterleştirilir.
 
 ---
 
@@ -1078,9 +1092,10 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 Her iş parçacığı kendi yığınına sahiptir. İş parçacıkları arası bir serbest
 bırakma, döndürülen bloğu sahip olan sayfanın atomik listesine ekler.
 
-Her slab sayfası başlığı için 128 bayt ayırır. Bitişik blok depolamasını
-blok başına bir nesil baytı izler. `blocks_per_page(bin)` her iki bölgeyi de
-hesaba katar. 64 KiB'lık bir sayfa 7.267 adet sekiz baytlık blok tutar.
+Her slab sayfası `HeapPageHeader` başlığı için 128 bayt (`PAGE_HEADER_SIZE`)
+ayırır. Bitişik blok depolamasını blok başına bir nesil baytı izler.
+`blocks_per_page(bin)` her iki bölgeyi de hesaba katar. 64 KiB'lık bir sayfa
+7.267 adet sekiz baytlık blok tutar.
 
 `PageQueue.peek()` ön sayfanın eşlenmiş adresini döndürür. Güvensiz `push_front`,
 `push_back` ve `remove` yöntemleri münhasıran sahip olunan bir kuyruk gerektirir.
@@ -1260,6 +1275,10 @@ kopyalarken bir yuvayı alır ve dolu veya üzerine yazılmış bir yuvayı atla
 Döndürülen her olay bağımsız bir anlık görüntüdür; bu nedenle sonraki işlemeler
 ve bir test sıfırlaması önceden döndürülen içeriği korur.
 
+`core.mem` şemsiye kökünde ön eksiz halka yardımcıları `commit_cap_event`,
+`recent_cap_events`, `cap_event_count`, `enable_cap_audit`,
+`disable_cap_audit` ve `cap_audit_is_enabled` olarak yeniden dışa aktarılır.
+
 ---
 
 ## Salt okunur tanılama {#read-only-diagnostics}
@@ -1304,6 +1323,7 @@ implement CallFrame {
 ### İşlevler {#functions}
 
 ```verum
+header_view_of(header: &AllocationHeader) -> MemHeaderView
 live_allocations() -> List<MemHeaderView>
 live_allocation_count() -> Int
 current_call_stack(skip: Int) -> List<CallFrame>
@@ -1364,9 +1384,23 @@ eder. Sayı negatif olmamalıdır ve toplam bayt sayısı `Int` içine sığmal�
 ## Sabitler {#constants-3}
 
 ```verum
+// AllocationHeader layout and flags (core.mem.header)
+const HEADER_SIZE:     Int    = 32;
+const HEADER_ALIGN:    Int    = 32;
 const GEN_INITIAL:     UInt32 = 1;
 const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
 const GEN_UNALLOCATED: UInt32 = 0;
+
+// AllocationFlags bit constants
+const FLAG_PINNED:      UInt32 = 1 << 0;
+const FLAG_LEAKED:      UInt32 = 1 << 1;
+const FLAG_SHARED:      UInt32 = 1 << 2;
+const FLAG_WEAK:        UInt32 = 1 << 3;
+const FLAG_CAPABILITY:  UInt32 = 1 << 4;
+const FLAG_ARENA:       UInt32 = 1 << 5;
+const FLAG_NUMA_PINNED: UInt32 = 1 << 6;
+const FLAG_LARGE:       UInt32 = 1 << 7;
+const FLAG_BORROWED:    UInt32 = 1 << 8;
 
 const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
 const DEFAULT_SYNC_INTERVAL: Int = 1000;      // epoch-cache resync period

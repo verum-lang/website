@@ -5,7 +5,7 @@ description: "Стандартна бібліотека безпеки — кр�
 status: partial
 locale: "uk"
 canonicalId: "stdlib/security"
-canonicalSha256: "f3d5d7e27e694bf2"
+canonicalSha256: "a8db167dc67ec1bd"
 slug: "/uk/docs/stdlib/security"
 ---
 
@@ -187,6 +187,39 @@ snapshot і верхньорівневих targets. `download_target(&state, &re
 вміст новим записом.
 
 Джерело: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+
+## Облікові дані, OIDC і журнали прозорості {#credentials-oidc-transparency-log}
+
+Три модулі безпеки вищого рівня спільно забезпечують облікові дані, верифікацію федеративної ідентичності та аудит із дописуванням лише в кінець (append-only) у `core.storage`, `core.cog` і `core.security`:
+
+| Модуль | Роль | Ключовий публічний інтерфейс |
+|---|---|---|
+| `core.security.aws_credentials` | Єдине джерело істини для облікових даних AWS IAM / STS, яке спільно використовують `core.security.secrets.aws` і `core.storage.s3.signing` (Кільце 5) | `AwsCredentials.new`, `.with_session_token`, `.access_key_id`; `Debug` завжди виводить `AwsCredentials([redacted])` |
+| `core.security.oidc` | Виявлення OpenID Connect (`/.well-known/openid-configuration`), завантаження JWKS із кешуванням за TTL та валідація JWT за RFC 8725 (Кільце 5.5) | `OidcProviderConfig`, `DiscoveryError`, `Jwks`, `decode_jwks`, `jwks_lookup`, `JwksCache`, `jwks_cache_new`, `OidcAudience`, `OidcVerifyOptions`, `verify_options_default`, `OidcVerifier`, `well_known_issuer`, `ISSUER_GITHUB_ACTIONS`, `ISSUER_GITLAB_CI`, `ISSUER_SIGSTORE_PUBLIC`, `ISSUER_GOOGLE`, `ISSUER_BUILDKITE`, `ISSUER_CIRCLECI` |
+| `core.security.transparency_log` | Журнал прозорості з тайловою адресацією та дописуванням лише в кінець за RFC 6962 / RFC 9162, із зобов'язаннями `SignedTreeHead` на базі Ed25519 та доведеннями узгодженості (Кільце 5.5) | `TILE_SIZE` (256), `LogLeaf`, `SignedTreeHead`, `TileCoord`, `Tile`, `LogError`, `TransparencyLog`, `new`, `append`, `sign_current_tree_head`, `verify_sth`, `inclusion_proof`, `verify_inclusion`, `consistency_proof`, `verify_consistency`, `tiles_for_inclusion`, `tile_at`, `canonical_sth_message` |
+
+```verum
+mount core.security.aws_credentials.{AwsCredentials};
+mount core.security.oidc.{
+    OidcAudience, verify_options_default, well_known_issuer, ISSUER_GITHUB_ACTIONS,
+};
+mount core.security.x509.oid.{Oid};
+
+fn configure_identity() {
+    // Прихований контейнер облікових даних AWS, спільний для Secrets Manager та S3 SigV4.
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-material")
+        .with_session_token("sts-session-token");
+    assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
+
+    // Параметри верифікатора OIDC для довіреної публікації (точний збіг видавця та аудиторії).
+    let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
+    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+
+    // Рівність значень і гешування X.509 OID.
+    let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);
+    assert_eq(sha256_rsa, Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]));
+}
+```
 
 ## Швидкі посилання {#quick-links}
 

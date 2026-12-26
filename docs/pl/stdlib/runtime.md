@@ -19,7 +19,7 @@ status_defects:
     summary: "Pomiar czasu upływającego podczas uśpienia jest w interpreterze zawodny. Zamiast tego odczytuj zegar bezpośrednio po obu stronach."
 locale: "pl"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "cc81ad49c01eb345"
+canonicalSha256: "c0ed3ea13ff58b06"
 slug: "/pl/docs/stdlib/runtime"
 ---
 
@@ -112,7 +112,10 @@ pozostają niekompletne. Zobacz [ograniczenia muteksu](./sync.md#mutex) oraz
 egzekutora ani sterownika I/O; `root.fork()` tworzy potomka ze świeżym identyfikatorem,
 śledzeniem generacji, tablicą wyłączników obwodowych i stosem odroczeń (defer stack),
 dziedzicząc powiązania uprawnień, polityki ponowień i skonfigurowane usługi
-środowiska wykonawczego. `ExecutionEnv` udostępnia `id()`, `parent_id()`,
+środowiska wykonawczego. Jego cztery filary to `MemoryContext` (przenoszący
+`ExecutionTier`), `CapabilityContext`, `RecoveryContext` (zawierający
+`RuntimeRestartPolicy`) oraz `ConcurrencyContext` (przenoszący
+`EnvIsolationLevel`). `ExecutionEnv` udostępnia `id()`, `parent_id()`,
 `age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` / `capabilities_mut()`,
 `error_recovery()` / `error_recovery_mut()`, `concurrency()` /
 `concurrency_mut()` oraz `cleanup()` (wywoływane automatycznie przez `Drop`).
@@ -176,7 +179,9 @@ fn main() {
   oraz stosem LIFO `defer_stack` obsługiwanym przez `push_defer` / `run_defers`
   (uruchamianym automatycznie przez `ExecutionEnv.cleanup` przy `Drop`).
 
-`SupervisorSpawnConfig.with_context(&holder)` dostarcza ten sam rodzaj
+`SupervisorSpawnConfig.with_context(&holder)` (możliwy do zbudowania także
+przez `SpawnConfigBuilder` z priorytetem zadania `PriorityLevel`) dostarcza ten
+sam rodzaj
 powiązania do `apply_to_env(parent.fork())`. Odłączone `spawn_with` przyjmuje
 obiekt future typu `Send` o wyniku typu `Send` i zwraca `Result`. Jego wartością
 sukcesu jest typowany uchwyt dołączenia (join handle) aktywnego egzekutora. Każdy
@@ -213,7 +218,9 @@ cech (features) pakietu. Własne profile implementują wszystkie trzy akcesory.
 Profile synchroniczne mogą zwracać `NoopExecutor`, a profile wbudowane mogą
 zwracać `NoopDriver`. Konkretna usługa decyduje o tym, które operacje działają.
 
-Aby przygotować żądanie, zamontuj `IoOp` z `core.runtime.config`.
+Aby przygotować żądanie, zamontuj `IoOp` z `core.runtime.config` (sterowniki
+implementują `RuntimeIoDriver`, zwracają `IoCompletion` i zgłaszają błędy przez
+`RuntimeIoError`).
 Każdy wariant udostępnia pola potrzebne do jego skonstruowania. `Read` i `Write`
 przyjmują deskryptor, zapożyczony bufor i przesunięcie. `Connect` przyjmuje
 deskryptor i zapożyczony adres gniazda. `Accept` i `Close` przyjmują deskryptor.
@@ -314,6 +321,12 @@ Do pomiaru czasu opartego na iteracjach `core.runtime` udostępnia `Bencher`
 `benchmark(name, f) -> BenchmarkResult`, typ `BenchmarkResult` (`name`,
 `ns_per_iter`, `iterations`, `total_ns`) oraz kontekst `Benchmark` (`new`, `run`,
 `report`).
+
+`core.runtime` reeksportuje również niskopoziomowe funkcje wewnętrzne środowiska
+wykonawczego z `core.intrinsics` na potrzeby łączenia egzekutora i nadzorcy:
+`global_allocator`, `default_executor`, `default_io_driver`,
+`middleware_chain_empty`, `single_thread_block_on`, `exec_with_recovery`,
+`spawn_supervised`, `supervisor_log_escalation` oraz `supervisor_set_parent`.
 
 ## Nadzór — `runtime.supervisor` {#supervision-runtime-supervisor}
 

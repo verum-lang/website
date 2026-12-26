@@ -5,7 +5,7 @@ description: "Derleyici yerleşik işlevleri — aritmetik, bit düzeyi, kayan n
 status: partial
 locale: "tr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "49fc92b63e75fd0e"
+canonicalSha256: "27253e9fc5e98698"
 slug: "/tr/docs/stdlib/intrinsics"
 ---
 
@@ -484,6 +484,7 @@ slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
 slice_get_unchecked<T>(s: &[T], i: Int) -> &T
 slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
 slice_subslice<T>(s: &[T], start, end) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
 slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
 slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
 
@@ -1126,12 +1127,19 @@ Bu ham işlemlerden ne bekleyen bir sonuç ne de başarılı bir kurtarma
 çıkarılabilir. Yoklama için türlenmiş `Future` arayüzünü kullanın; kurtarma
 API'leri kendi uygulamalarını ve doğrulamalarını gerektirir.
 
-Diğer ham bildirimler arasında `spawn_with_env`, `executor_spawn`,
-`executor_block_on`, `default_executor`, `spawn_supervised` ve
-`supervisor_set_parent` bulunur. Sözleşmeleri modülde bildirilen `Raw*` tutamaç
-türlerini kullanır. Türlenmiş API'ler ve sınırlamaları için
-[async](/tr/docs/stdlib/async) ve [runtime](/tr/docs/stdlib/runtime)
-sayfalarına bakın.
+`core.intrinsics` tarafından yeniden dışa aktarılan diğer ham bildirimler
+arasında `spawn_with_env`, `executor_spawn`, `executor_block_on`,
+`default_executor`, `default_io_driver`, `global_allocator`,
+`middleware_chain_empty`, `single_thread_block_on`, `async_sleep_ms`,
+`async_sleep_ns`, `spawn_supervised`, `supervisor_log_escalation` ve
+`supervisor_set_parent` ile `RecoveryError` (`RawRecoveryError` üzerinden
+yeniden dışa aktarılır) ve opak tutamaç sarmalayıcıları `RawJoinHandleOpaque`,
+`RawExecutorHandle`, `RawFutureHandle`, `RawSupervisorHandleOpaque`,
+`RawChildSpecOpaque`, `RawExecutionEnvOpaque`, `RawRecoveryContextOpaque`,
+`RawCircuitBreakerOpaque`, `RawIODriverHandle`, `RawMiddlewareChainOpaque`
+ve `RawSingleThreadExecutorOpaque` bulunur. Türlenmiş API'ler ve
+sınırlamaları için [async](/tr/docs/stdlib/async) ve
+[runtime](/tr/docs/stdlib/runtime) sayfalarına bakın.
 
 ### TLS (`runtime/tls.vr`) {#tls-runtime-tls-vr}
 
@@ -1323,6 +1331,8 @@ baytları sayar. Her iki işlem de çalışma zamanında oluşturulan değerler 
 | `int_to_text(Int)`, `float_to_text(Float)` | Sahipli `Text` |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | Bir bayt dilimi için `Char` ve `(Char, Int)` |
 | `char_encode_utf8(ch, buf)` | Değişebilir bayt dilimine yazılan UTF-8 bayt sayısı |
+| `char_is_alphabetic`, `char_is_numeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | Unicode karakter sınıflandırma yüklemleri (`Char -> Bool`) |
+| `char_to_uppercase`, `char_to_lowercase`, `char_escape_debug`, `char_general_category` | Büyük/küçük harf eşleme, hata ayıklama kaçışı ve Unicode genel kategori araması |
 
 
 ### Yürütme katmanı (`runtime/tier.vr`) {#execution-tier-runtime-tier-vr}

@@ -6,7 +6,7 @@ status: partial
 status_detail: "アンブレラ再エクスポート、URL、CIDR、HTTP キャッシュ、HTTP レンジ、および URI テンプレートモジュールはインタプリタで検証済みです。TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket スイートは、完全なクロスティアおよび実ソケットテストハーネスの整備待ちのため partial または regression-only カバレッジとなっています。"
 locale: "ja"
 canonicalId: "stdlib/net"
-canonicalSha256: "e7db8f8155d7621b"
+canonicalSha256: "6dc3013b90c810c9"
 slug: "/ja/docs/stdlib/net"
 ---
 
@@ -49,6 +49,8 @@ slug: "/ja/docs/stdlib/net"
 | Link ヘッダ | `core.net.link_header` | RFC 8288 `LinkEntry`, `parse`, `find_rel`, `format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | URI テンプレート | `core.net.uri_template` | RFC 6570 `UriTemplate.parse`, `expand`, `TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | IPv6 正規化 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
+
+外部 API を広げることなく上記のトランスポートとコーデックを支えるために、さらに 2 つの内部モジュール（`public(in core.net)`）が存在します。`core.net.header_huffman` は HTTP/2 HPACK と HTTP/3 QPACK の両方で使われる共通の RFC 7541 §5.2 ハフマンエンコーダ／デコーダを実装し、`core.net.readiness` はソケットトランスポート間で共有されるノンブロッキングの `AsyncIoReady` 記述子レディネス Future を提供します。
 
 ## 適切なレイヤーの選択 {#choosing-the-right-layer}
 

@@ -19,7 +19,7 @@ status_defects:
     summary: "Việc đo thời gian trôi qua trong khoảng tạm ngủ (sleep) không đáng tin cậy dưới trình thông dịch. Hãy đọc trực tiếp đồng hồ ở cả hai đầu thay thế."
 locale: "vi"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "cc81ad49c01eb345"
+canonicalSha256: "c0ed3ea13ff58b06"
 slug: "/vi/docs/stdlib/runtime"
 ---
 
@@ -115,7 +115,10 @@ và [vòng đời tài nguyên](/vi/docs/language/references#resource-lifetime).
 bộ thực thi hoặc trình điều khiển I/O; `root.fork()` tạo một môi trường con
 với ID mới, bộ theo dõi thế hệ, bảng bộ ngắt mạch và ngăn xếp defer mới
 trong khi kế thừa các ràng buộc quyền năng, chính sách thử lại và các dịch
-vụ runtime đã cấu hình. `ExecutionEnv` cung cấp `id()`, `parent_id()`,
+vụ runtime đã cấu hình. Bốn trụ cột của nó là `MemoryContext` (mang `ExecutionTier`),
+`CapabilityContext`, `RecoveryContext` (bao gồm `RuntimeRestartPolicy`),
+và `ConcurrencyContext` (mang `EnvIsolationLevel`).
+`ExecutionEnv` cung cấp `id()`, `parent_id()`,
 `age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
 `capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
 `concurrency()` / `concurrency_mut()`, và `cleanup()` (được gọi tự động bởi
@@ -185,7 +188,8 @@ nhằm tránh cấp phát heap trên đường dẫn nóng:
   `push_defer` / `run_defers` (được thực thi tự động bởi
   `ExecutionEnv.cleanup` khi `Drop`).
 
-`SupervisorSpawnConfig.with_context(&holder)` cung cấp cùng loại ràng buộc
+`SupervisorSpawnConfig.with_context(&holder)` (cũng có thể dựng qua
+`SpawnConfigBuilder` với mức ưu tiên tác vụ `PriorityLevel`) cung cấp cùng loại ràng buộc
 đó cho `apply_to_env(parent.fork())`. Hàm tách rời `spawn_with` nhận một
 future `Send` có đầu ra `Send` và trả về một `Result`. Giá trị thành công
 của nó là join handle có kiểu của bộ thực thi đang hoạt động. Mỗi biến thể
@@ -226,7 +230,9 @@ hồ sơ tùy chỉnh triển khai cả ba hàm truy cập. Các hồ sơ đồn
 về `NoopExecutor` và các hồ sơ nhúng có thể trả về `NoopDriver`. Dịch vụ cụ
 thể sẽ quyết định những thao tác nào hoạt động.
 
-Để chuẩn bị một yêu cầu, hãy mount `IoOp` từ `core.runtime.config`. Mỗi
+Để chuẩn bị một yêu cầu, hãy mount `IoOp` từ `core.runtime.config` (các trình
+điều khiển triển khai `RuntimeIoDriver`, trả về `IoCompletion` và báo cáo lỗi
+qua `RuntimeIoError`). Mỗi
 biến thể cung cấp các trường cần thiết để khởi tạo nó. `Read` và `Write`
 nhận một bộ mô tả (descriptor), một bộ đệm mượn và một độ dời (offset).
 `Connect` nhận một bộ mô tả và một địa chỉ socket mượn. `Accept` và
@@ -330,6 +336,12 @@ hiện các lệnh gọi không tác dụng (`advance_epoch`, `validate_all`).
 `benchmark(name, f) -> BenchmarkResult`, `BenchmarkResult` (`name`,
 `ns_per_iter`, `iterations`, `total_ns`), và ngữ cảnh `Benchmark` (`new`,
 `run`, `report`).
+
+`core.runtime` cũng tái xuất các hàm nội tại runtime cấp thấp từ
+`core.intrinsics` để kết nối bộ thực thi và supervisor: `global_allocator`,
+`default_executor`, `default_io_driver`, `middleware_chain_empty`,
+`single_thread_block_on`, `exec_with_recovery`, `spawn_supervised`,
+`supervisor_log_escalation` và `supervisor_set_parent`.
 
 ## Giám sát — `runtime.supervisor` {#supervision-runtime-supervisor}
 

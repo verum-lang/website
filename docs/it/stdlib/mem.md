@@ -5,7 +5,7 @@ description: Riferimenti generazionali basati su capability — Heap, Shared, al
 status: partial
 locale: "it"
 canonicalId: "stdlib/mem"
-canonicalSha256: "417f97548e4a9ae1"
+canonicalSha256: "f29d3821f86f1779"
 slug: "/it/docs/stdlib/mem"
 ---
 
@@ -512,8 +512,9 @@ concessioni di scrittura delle allocazioni trattenute attraverso `retain_copy`.
 
 ### Statistiche dell'heap a slab {#slab-heap-statistics}
 
-`AllocatorLocalHeap.new(thread_id)` crea un heap esplicito. Il relativo snapshot
-`stats()` conteggia allocazioni riuscite, deallocazioni, mappature dirette di
+`AllocatorLocalHeap.new(thread_id)` crea un heap esplicito (insieme a
+`TieredAllocator`, `SimpleAllocator` e `MemStackAllocator`). Il relativo snapshot
+`stats() -> AllocStats` conteggia allocazioni riuscite, deallocazioni, mappature dirette di
 grandi dimensioni, byte richiesti cumulativi e pagine slab attualmente mappate.
 La funzione a livello di processo `mapped_slab_pages()` conta le mappature slab
 tra questi heap. Una pagina vuota può rimanere mappata per il riutilizzo. Chiamare
@@ -714,6 +715,10 @@ type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
 fn get_thread_epoch_cache() -> &mut EpochCache;
 fn cached_epoch() -> UInt64;
 fn invalidate_epoch_cache();
+
+// Controlli deterministici dell'epoca riservati ai test
+fn reset_for_tests();
+fn increment_epoch_for_tests() -> UInt64;
 ```
 
 ---
@@ -981,12 +986,18 @@ fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
 fn segment_free(seg: &mut MemSegment);
 fn segment_abandon(seg: &mut MemSegment);
 fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+fn get_segment_stats() -> SegmentStats;   // insieme a SliceInfo per ogni slice
 ```
 
-Le allocazioni sono raggruppate in 73 classi di dimensione spaziate a intervalli
-di ~12,5% (vedere `size_class.vr`). I piccoli oggetti provengono da segmenti
-thread-local tramite `segment_alloc`; le allocazioni medie e grandi sono tracciate
-separatamente.
+Le allocazioni sono raggruppate in `BIN_COUNT` (73) classi di dimensione spaziate
+a intervalli di ~12,5% (`SIZE_CLASSES`, `BIN_HUGE`, `BIN_FULL`, `QUEUE_COUNT`,
+`SMALL_SIZE_MAX`, `MEDIUM_SIZE_MAX`, `LARGE_SIZE_MAX`, `HUGE_SIZE_THRESHOLD`,
+`PageKind`, `SizeClassStats` e gli helper `size_to_bin`, `bin_to_size`,
+`slices_for_bin`, `page_size_for_bin`, `blocks_per_page`, `aligned_size`,
+`is_small_size`, `is_medium_size`, `is_large_size`, `is_huge_size`,
+`page_kind_for_bin`, `optimal_bin`, `fragmentation_percent` in `size_class.vr`).
+I piccoli oggetti provengono da segmenti thread-local tramite `segment_alloc`;
+le allocazioni medie e grandi sono tracciate separatamente.
 
 ---
 
@@ -1092,8 +1103,8 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 Ogni thread possiede il proprio heap. Una deallocazione cross-thread aggiunge il
 blocco restituito alla lista atomica della rispettiva pagina proprietaria.
 
-Ogni pagina slab riserva 128 byte per la propria intestazione. Il relativo spazio
-contiguo per i blocchi è seguito da un byte di generazione per blocco.
+Ogni pagina slab riserva 128 byte (`PAGE_HEADER_SIZE`) per la propria
+`HeapPageHeader`. Il relativo spazio contiguo per i blocchi è seguito da un byte di generazione per blocco.
 `blocks_per_page(bin)` tiene conto di entrambe le regioni. Una pagina da 64 KiB
 contiene 7.267 blocchi da otto byte.
 
@@ -1278,6 +1289,10 @@ lettore acquisisce uno slot mentre ne copia il payload e salta gli slot occupati
 sovrascritti. Ogni evento restituito è uno snapshot indipendente, per cui commit
 successivi e un reset di test preservano il contenuto già restituito.
 
+Alla radice ombrello `core.mem`, gli helper dell'anello senza prefisso sono
+riesportati come `commit_cap_event`, `recent_cap_events`, `cap_event_count`,
+`enable_cap_audit`, `disable_cap_audit` e `cap_audit_is_enabled`.
+
 ---
 
 ## Diagnostica in sola lettura {#read-only-diagnostics}
@@ -1322,6 +1337,7 @@ implement CallFrame {
 ### Funzioni {#functions}
 
 ```verum
+header_view_of(header: &AllocationHeader) -> MemHeaderView
 live_allocations() -> List<MemHeaderView>
 live_allocation_count() -> Int
 current_call_stack(skip: Int) -> List<CallFrame>
@@ -1384,9 +1400,23 @@ eseguirne i distruttori.
 ## Costanti {#constants-3}
 
 ```verum
+// Layout e flag di AllocationHeader (core.mem.header)
+const HEADER_SIZE:     Int    = 32;
+const HEADER_ALIGN:    Int    = 32;
 const GEN_INITIAL:     UInt32 = 1;
 const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
 const GEN_UNALLOCATED: UInt32 = 0;
+
+// Costanti di bit per AllocationFlags
+const FLAG_PINNED:      UInt32 = 1 << 0;
+const FLAG_LEAKED:      UInt32 = 1 << 1;
+const FLAG_SHARED:      UInt32 = 1 << 2;
+const FLAG_WEAK:        UInt32 = 1 << 3;
+const FLAG_CAPABILITY:  UInt32 = 1 << 4;
+const FLAG_ARENA:       UInt32 = 1 << 5;
+const FLAG_NUMA_PINNED: UInt32 = 1 << 6;
+const FLAG_LARGE:       UInt32 = 1 << 7;
+const FLAG_BORROWED:    UInt32 = 1 << 8;
 
 const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
 const DEFAULT_SYNC_INTERVAL: Int = 1000;      // periodo di risincronizzazione della epoch-cache

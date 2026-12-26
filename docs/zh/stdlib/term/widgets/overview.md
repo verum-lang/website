@@ -4,7 +4,7 @@ title: 组件目录
 description: "一览所有内置终端组件，并附带每个组件的最小示例。"
 locale: "zh"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "296891debac9a3da"
+canonicalSha256: "da158b1d9b532c36"
 slug: "/zh/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget 中 19 个内置组件的目录概览；core-tests/term/widget/ 下的组件测试套件在 INVENTORY.md 中当前处于未验证状态。"
@@ -156,7 +156,7 @@ Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
 ```
 
 ### `Notification` {#notification}
-带级别（`Info`、`Warning`、`Error`、`Success`）的轻提示通知。
+带有严重级别 `NotificationLevel`（`Info`、`Warning`、`Error`、`Success`）的轻提示通知。
 
 ```verum
 Notification.success("Saved!").title("IO").width(40).render(area, buf);

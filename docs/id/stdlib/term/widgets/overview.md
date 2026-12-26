@@ -4,7 +4,7 @@ title: "Katalog widget"
 description: "Sekilas tentang setiap widget bawaan, disertai contoh minimal untuk masing-masing."
 locale: "id"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "296891debac9a3da"
+canonicalSha256: "da158b1d9b532c36"
 slug: "/id/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Katalog 19 widget bawaan di core.term.widget; suite pengujian widget di bawah core-tests/term/widget/ saat ini belum terverifikasi di INVENTORY.md."
@@ -171,7 +171,7 @@ Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
 ```
 
 ### `Notification` {#notification}
-Notifikasi toast dengan tingkat (`Info`, `Warning`, `Error`, `Success`).
+Notifikasi toast dengan tingkat keparahan `NotificationLevel` (`Info`, `Warning`, `Error`, `Success`).
 
 ```verum
 Notification.success("Saved!").title("IO").width(40).render(area, buf);

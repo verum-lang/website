@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Model、Command、Subscription、run、run_async、交互式提示与 OSC 133 无障碍辅助函数已在 core.term.app 中实现；INVENTORY.md 中 core-tests/term/app/prompt 目前处于未验证状态。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "2e5a9a3b9762d095"
+canonicalSha256: "78e4803247645bc4"
 slug: "/zh/docs/stdlib/term/reference/api-app"
 ---
 
@@ -27,6 +27,18 @@ public type Model is protocol {
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
+```
+
+## `AppMessage<Msg>`
+
+投递给运行时循环的内部消息信封（用户 `Model` 实现仅能观察到 `Self.Msg`）：
+
+```verum
+public type AppMessage<Msg> is
+    | User(Msg)
+    | TermEvent(Event)
+    | Tick(Instant)
+    | Quit;
 ```
 
 ## `Command<Msg>` {#command}

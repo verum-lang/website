@@ -5,7 +5,7 @@ description: "Pustaka standar keamanan — primitif kriptografi, tag klasifikasi
 status: partial
 locale: "id"
 canonicalId: "stdlib/security"
-canonicalSha256: "f3d5d7e27e694bf2"
+canonicalSha256: "a8db167dc67ec1bd"
 slug: "/id/docs/stdlib/security"
 ---
 
@@ -179,6 +179,39 @@ timestamp penyisipan, atau dari kunci yang teracuni menghasilkan `Maybe.None`. P
 pertama yang memulihkan cache teracuni mengganti isinya dengan entri baru.
 
 Sumber: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+
+## Kredensial, OIDC, dan log transparansi {#credentials-oidc-transparency-log}
+
+Tiga modul keamanan lapisan atas berbagi kredensial, verifikasi identitas terfederasi, dan auditabilitas append-only di seluruh `core.storage`, `core.cog`, dan `core.security`:
+
+| Modul | Peran | Permukaan publik utama |
+|---|---|---|
+| `core.security.aws_credentials` | Otoritas tunggal untuk materi kredensial AWS IAM / STS yang digunakan bersama oleh `core.security.secrets.aws` dan `core.storage.s3.signing` (Ring 5) | `AwsCredentials.new`, `.with_session_token`, `.access_key_id`; `Debug` selalu merender `AwsCredentials([redacted])` |
+| `core.security.oidc` | Penemuan OpenID Connect (`/.well-known/openid-configuration`), pengambilan JWKS ber-cache TTL, dan validasi JWT RFC 8725 (Ring 5.5) | `OidcProviderConfig`, `DiscoveryError`, `Jwks`, `decode_jwks`, `jwks_lookup`, `JwksCache`, `jwks_cache_new`, `OidcAudience`, `OidcVerifyOptions`, `verify_options_default`, `OidcVerifier`, `well_known_issuer`, `ISSUER_GITHUB_ACTIONS`, `ISSUER_GITLAB_CI`, `ISSUER_SIGSTORE_PUBLIC`, `ISSUER_GOOGLE`, `ISSUER_BUILDKITE`, `ISSUER_CIRCLECI` |
+| `core.security.transparency_log` | Log transparansi append-only beralamat ubin (tile) RFC 6962 / RFC 9162 dengan komitmen `SignedTreeHead` Ed25519 dan bukti konsistensi (Ring 5.5) | `TILE_SIZE` (256), `LogLeaf`, `SignedTreeHead`, `TileCoord`, `Tile`, `LogError`, `TransparencyLog`, `new`, `append`, `sign_current_tree_head`, `verify_sth`, `inclusion_proof`, `verify_inclusion`, `consistency_proof`, `verify_consistency`, `tiles_for_inclusion`, `tile_at`, `canonical_sth_message` |
+
+```verum
+mount core.security.aws_credentials.{AwsCredentials};
+mount core.security.oidc.{
+    OidcAudience, verify_options_default, well_known_issuer, ISSUER_GITHUB_ACTIONS,
+};
+mount core.security.x509.oid.{Oid};
+
+fn configure_identity() {
+    // Kontainer kredensial AWS yang disunting dan digunakan bersama oleh Secrets Manager dan S3 SigV4.
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-material")
+        .with_session_token("sts-session-token");
+    assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
+
+    // Opsi pemverifikasi OIDC untuk penerbitan tepercaya (kecocokan tepat penerbit + audiens).
+    let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
+    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+
+    // Kesetaraan nilai dan hashing OID X.509.
+    let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);
+    assert_eq(sha256_rsa, Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]));
+}
+```
 
 ## Tautan cepat {#quick-links}
 

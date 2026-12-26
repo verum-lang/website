@@ -5,7 +5,7 @@ description: "Duration, Instant, SystemTime, RFC 3339, cron, penguraian durasi, 
 status: partial
 locale: "id"
 canonicalId: "stdlib/time"
-canonicalSha256: "99211e86116beeda"
+canonicalSha256: "3fc8759742d05553"
 slug: "/id/docs/stdlib/time"
 ---
 
@@ -23,6 +23,7 @@ crontab POSIX, penguraian durasi yang dapat dibaca manusia, dan konversi Hari Ju
 | `duration.vr` | `Duration` — rentang waktu nanodetik bertanda + konstruktor postfix `Int` |
 | `duration_parse.vr` | Pengurai string durasi yang dapat dibaca manusia (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — titik waktu monotonik |
+| `stopwatch.vr` | `Stopwatch` — stopwatch monotonik yang dapat dijeda (`start`, `stop`, `lap`, `elapsed`, `restart`) |
 | `system_time.vr` | `SystemTime`, `SystemTimeError`, pembantu epoch Unix (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | Pengurai dan pencetak stempel waktu RFC 3339 |
 | `cron.vr` | Pengurai crontab 5-kolom POSIX dan penjadwal eksekusi berikutnya |
@@ -52,6 +53,7 @@ tabel kebenaran atas API publik modul tersebut yang diuji oleh
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — konstruktor/aksesor berbasis rekaman, dekomposisi bertanda, keluaran Debug negatif, dan penjaga perkalian `Int.MIN × -1` memiliki cakupan regresi. Pengurutan rekaman dan `d / Int` pada jalur uji tetap menjadi keterbatasan yang dipatok. Validasi ulang native yang lebih luas masih tertunda. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — lulus di bawah interpreter dan mencakup penguraian durasi yang dapat dibaca manusia serta ISO 8601 beserta jalur galat terstruktur; validasi paritas AOT yang lebih luas masih dilacak. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` dan `Time.monotonic` menggunakan `core.intrinsics.runtime.time.monotonic_nanos`. Aritmetika bertanda dan bolak-balik rekaman memiliki kontrol terfokus; pengurutan rekaman tetap dipatok. Jam ini bersifat relatif terhadap proses, sehingga kontrol pengurangan harus dimulai jauh dari nol. |
+| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `Stopwatch` lintas platform yang didukung oleh `monotonic_nanos` dan `Duration`, mencakup `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap`, dan `is_running`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `checked_add`/`checked_sub` bertanda ternormalisasi-bawa yang menjaga `nanos ∈ [0, 1e9)`, semantik garis waktu bertanda di mana `Maybe.None` menandakan luapan `Int64` sementara stempel waktu pra-epoch tetap valid (konsisten dengan `from_timestamp(-100)`), dan masukan negatif ternormalisasi-floor pada `from_timestamp_millis`. Pengurutan rekaman tetap menjadi keterbatasan yang diketahui. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — cakupan interpreter mencakup pemformatan UTC dan offset, pemecahan hari Euklides pra-1970, dan penguraian bolak-balik. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — cakupan interpreter mencakup semantik floor pada `decompose` dan penyelarasan menit untuk instan sebelum epoch. |
@@ -179,6 +181,46 @@ print(f"took {elapsed.as_millis()} ms");
 
 ---
 
+## `Stopwatch` — pewaktuan monotonik yang dapat dijeda {#stopwatch}
+
+Stopwatch monotonik lintas platform yang mengikuti pola deklarasi tunggal
+yang sama seperti `Instant` dan `Duration`. Pembacaan jam didelegasikan ke
+`core.intrinsics.runtime.time.monotonic_nanos`, dan rentang waktu berlalu mengembalikan
+nilai `Duration` kanonik. Mengimplementasikan `Clone` dan `Copy`.
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+Stopwatch.new() -> Stopwatch        // dibuat dalam keadaan berjalan
+Stopwatch.started() -> Stopwatch    // alias eksplisit untuk new()
+Stopwatch.stopped() -> Stopwatch    // dibuat dalam keadaan dijeda pada 0 ns
+
+sw.start()                          // lanjutkan (no-op jika sedang berjalan)
+sw.stop()                           // jeda, mempertahankan akumulasi waktu berlalu
+sw.reset()                          // hapus waktu berlalu dan hentikan
+sw.restart()                        // hapus waktu berlalu dan langsung mulai
+sw.elapsed() -> Duration            // total waktu terakumulasi + durasi berjalan saat ini
+sw.lap() -> Duration                // kembalikan waktu berlalu dan nolkan penghitung (mempertahankan status berjalan)
+sw.is_running() -> Bool
+```
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+fn measure_phases() -> (Duration, Duration) {
+    let mut sw = Stopwatch.started();
+    let phase1 = sw.lap();
+    sw.stop();
+    let paused = sw.elapsed();
+    sw.start();
+    let phase2 = sw.elapsed();
+    assert(paused >= Duration.zero());
+    (phase1, phase2)
+}
+```
+
+---
+
 ## `SystemTime` — waktu jam dinding {#systemtime-wall-clock-time}
 
 Terikat pada waktu dunia nyata. Rentan terhadap penyesuaian (NTP, DST, detik kabisat).
@@ -223,6 +265,7 @@ let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
 | Kebutuhan | Gunakan |
 |---|---|
 | Mengukur waktu berlalu | `Instant` |
+| Pewaktuan jeda / lanjut / putaran (lap) | `Stopwatch` |
 | Menjadwalkan pekerjaan masa depan | `Instant.now() + duration` |
 | Stempel waktu untuk log, tampilan pengguna | `SystemTime` |
 | Membandingkan dengan `mtime` sistem berkas | `SystemTime` |
@@ -331,11 +374,13 @@ pra-2012 diterima saat penguraian dan diruntuhkan menjadi `:59` pada keluaran de
 ## `cron` — evaluator ekspresi crontab {#cron-crontab-expression-evaluator}
 
 ```verum
-mount core.time.cron.{CronExpr};
+mount core.time.cron.{CronExpr, CronError};
 
 let c = CronExpr.parse(&Text.from("*/5 8-18 * * MON-FRI"))?;
 let next_unix = c.next_after_unix(now_unix)?;
 ```
+
+Jadwal yang tidak terbentuk dengan baik mengembalikan `CronError` (`WrongFieldCount(Int) | InvalidField(Text) | ValueOutOfRange(Text)`, mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`).
 
 Mengurai crontab 5-kolom POSIX:
 

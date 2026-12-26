@@ -5,7 +5,7 @@ description: "Verum 前導模組 — Maybe、Result、Iterator、運算子協定
 status: partial
 locale: "zh-tw"
 canonicalId: "stdlib/base"
-canonicalSha256: "802d15e6e6acdc73"
+canonicalSha256: "cf3fd74f5a934442"
 slug: "/zh-tw/docs/stdlib/base"
 ---
 
@@ -511,13 +511,14 @@ type FromResidual<R> is protocol {
 | `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | 隱式複製 | 擴充 `Clone`；僅為標記 |
 | `Default` | `T.default()` | `default() -> Self` |
-| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
-| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> FmtResult` |
+| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
+| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> Result<(), FormatError>` |
 | `Drop` | 離開作用域 | `drop(&mut self)` |
 | `Add<Rhs>` | `a + b` | `add(self, rhs: Rhs) -> Self.Output` |
 | `Sub`、`Mul`、`Div`、`Rem`、`Neg` | 算術 | 類似 |
 | `BitAnd`、`BitOr`、`BitXor`、`Not`、`Shl`、`Shr` | 位元運算 | 類似 |
-| `AddAssign`..`ShrAssign` | `a += b` 等 | 就地複合指派 |
+| `AddAssign`、`SubAssign`、`MulAssign`、`DivAssign`、`RemAssign`、`BitAndAssign`、`BitOrAssign`、`BitXorAssign`、`ShlAssign`、`ShrAssign` | `a += b`、`a -= b`、… | 就地複合指派 |
+| `Length` | `len(x)`、`is_empty(x)` | 容器長度協定 + UFCS 輔助函式 |
 | `Index<Idx>` | `xs[i]` | `index(&self, i: Idx) -> &Self.Output` |
 | `IndexMut<Idx>` | `xs[i] = …` | `index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `Deref` | 自動解參考 | `deref(&self) -> &Self.Target` |
@@ -925,6 +926,10 @@ fn main() {
 
 除非實作了 `Clone`，否則迭代器皆為單次使用。當你只想消耗迭代器的前半部並在之後繼續迭代時，請使用 `.by_ref()`。
 
+### 迭代器建構子與反向配接器 {#iterator-constructors-and-reverse-adapter}
+
+`core.base` 從 `core.base.iterator` 重新匯出獨立的迭代器建構子與型別：`range`、`range_inclusive`、`empty`、`once`、`once_with`（`OnceWith`）、`repeat`、`repeat_n`、`repeat_with`（`RepeatWith`）、`count_from`、`from_fn`、`unfold`、`successors`，以及雙端反向配接器 `Rev`。
+
 ---
 
 ## Cell（內部可變性） {#cells-interior-mutability}
@@ -1096,13 +1101,21 @@ let owned: &mut List<Int> = c.to_mut();   // clones if Borrowed
 
 載荷直接內嵌儲存於包裝器中。移動包裝器可能會改變載荷的記憶體位址。
 
-### 原始指標輔助函式 {#raw-pointer-helpers}
+### 原始指標與記憶體輔助函式 {#raw-pointer-and-memory-helpers}
 
 ```verum
 ptr_read(p)        ptr_write(p, value)         // unsafe
 drop_in_place(p)   forget(value)               // mem leaks
 is_null(p)         null_ptr<T>()
 ptr_offset(p, n)
+swap(&mut a, &mut b)                           // 就地交換兩個值
+copy(dst, src, count)                          // 重疊安全複製
+copy_nonoverlapping(dst, src, count)           // 非重疊複製
+memcmp(a, b, count)                            // 原始位元組比較
+slice_from_raw_parts(ptr, len)                 // 不安全的 &[T]
+slice_from_raw_parts_mut(ptr, len)             // 不安全的 &mut [T]
+try_alloc(layout)  try_alloc_zeroed(layout)    // 可失敗配置
+try_realloc(ptr, old_layout, new_size)
 ```
 
 ### 協定實作 — `Display` 為透明、`Debug` 為包裝 {#protocol-implementations-display-is-transparent-debug-is-wrapped}
@@ -1241,7 +1254,7 @@ let total = dbg(items.iter().filter(|x| x.is_active()).count());
 
 `args()` 會以 `List<Text>` 回傳程式名稱及其後的引數。在直譯器中，索引 0 為輸入路徑；在原生可執行檔中，則為作業系統提供的程式名稱。傳給程式的空引數與字面 `--` 值各佔一個位置。
 
-`args_count()` 回傳項目總數。`arg(i)` 以 `Maybe<Text>` 讀取單一項目，超出串列範圍的索引則回傳 `Maybe.None`。`args_os()` 以文字形式迭代相同的項目。在作業系統邊界上，格式不正確的 UTF-8 會以標準替換字元解碼。
+`args_count()` 回傳項目總數。`arg(i)` 以 `Maybe<Text>` 讀取單一項目，超出串列範圍的索引則回傳 `Maybe.None`。`args_os()` 會回傳迭代相同文字項目的 `Args` 迭代器。在作業系統邊界上，格式不正確的 UTF-8 會以標準替換字元解碼。
 
 ### 環境變數 {#environment-variables}
 
@@ -1764,6 +1777,12 @@ fn main() {
     assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
 }
 ```
+
+---
+
+## 根層級結果別名與版本常數 {#root-result-aliases-and-version-constants}
+
+`core.base` 也匯出了便利結果別名 `TextResult<T>`（`Result<T, Text>`）與 `StdResult<T>`（`Result<T, Error>`），以及標準程式庫版本常數 `VERSION`（`&Text`）、`VERSION_MAJOR` / `MAJOR_VERSION`、`VERSION_MINOR` / `MINOR_VERSION` 與 `VERSION_PATCH` / `PATCH_VERSION`。
 
 ---
 

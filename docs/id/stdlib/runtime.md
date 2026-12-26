@@ -19,7 +19,7 @@ status_defects:
     summary: "Pengukuran waktu berlalu melintasi jeda sleep tidak andal di bawah interpreter. Baca jam secara langsung di kedua sisi sebagai gantinya."
 locale: "id"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "cc81ad49c01eb345"
+canonicalSha256: "c0ed3ea13ff58b06"
 slug: "/id/docs/stdlib/runtime"
 ---
 
@@ -114,6 +114,9 @@ belum lengkap. Lihat [keterbatasan mutex](./sync.md#mutex) dan
 atau driver I/O terpasang; `root.fork()` membuat anak dengan ID baru,
 pelacak generasi, tabel pemutus sirkuit, dan tumpukan defer sambil mewarisi
 ikatan kapabilitas, kebijakan coba ulang, dan layanan runtime yang dikonfigurasi.
+Keempat pilarnya adalah `MemoryContext` (membawa `ExecutionTier`),
+`CapabilityContext`, `RecoveryContext` (termasuk `RuntimeRestartPolicy`),
+dan `ConcurrencyContext` (membawa `EnvIsolationLevel`).
 `ExecutionEnv` mengekspos `id()`, `parent_id()`, `age_nanos()`,
 `memory()` / `memory_mut()`, `capabilities()` / `capabilities_mut()`,
 `error_recovery()` / `error_recovery_mut()`, `concurrency()` /
@@ -177,7 +180,8 @@ alokasi heap pada jalur panas (hot path):
   ditambah `defer_stack` LIFO yang digerakkan oleh `push_defer` / `run_defers` (dieksekusi
   secara otomatis oleh `ExecutionEnv.cleanup` saat `Drop`).
 
-`SupervisorSpawnConfig.with_context(&holder)` menyediakan jenis pengikatan yang sama
+`SupervisorSpawnConfig.with_context(&holder)` (juga dapat dibangun melalui
+`SpawnConfigBuilder` dengan `PriorityLevel` tugas) menyediakan jenis pengikatan yang sama
 ke `apply_to_env(parent.fork())`. `spawn_with` terlepas menerima future
 `Send` dengan keluaran `Send` dan mengembalikan `Result`. Nilai suksesnya
 adalah handle join bertipe milik eksekutor aktif. Setiap galat memiliki future masukan.
@@ -213,7 +217,9 @@ fitur paket apa pun. Profil kustom mengimplementasikan ketiga pengakses tersebut
 Profil sinkron dapat mengembalikan `NoopExecutor` dan profil terbenam dapat
 mengembalikan `NoopDriver`. Layanan konkret menentukan operasi mana yang berfungsi.
 
-Untuk menyiapkan permintaan, mount `IoOp` dari `core.runtime.config`.
+Untuk menyiapkan permintaan, mount `IoOp` dari `core.runtime.config` (driver
+mengimplementasikan `RuntimeIoDriver`, menghasilkan `IoCompletion`, dan melaporkan
+kegagalan melalui `RuntimeIoError`).
 Setiap varian mengekspos bidang yang diperlukan untuk membangunnya. `Read` dan `Write`
 menerima deskriptor, buffer pinjaman, dan offset. `Connect` menerima
 deskriptor dan alamat soket pinjaman. `Accept` dan `Close` menerima
@@ -312,6 +318,12 @@ Untuk pewaktuan berbasis iterasi, `core.runtime` menyediakan `Bencher` (`new`, `
 `ns_per_iter`, `elapsed`, `with_iterations`), pembantu `benchmark(name, f) -> BenchmarkResult`,
 `BenchmarkResult` (`name`, `ns_per_iter`, `iterations`, `total_ns`),
 dan konteks `Benchmark` (`new`, `run`, `report`).
+
+`core.runtime` juga mengekspor ulang intrinsik runtime tingkat rendah dari
+`core.intrinsics` untuk pengkabelan eksekutor dan supervisor: `global_allocator`,
+`default_executor`, `default_io_driver`, `middleware_chain_empty`,
+`single_thread_block_on`, `exec_with_recovery`, `spawn_supervised`,
+`supervisor_log_escalation`, dan `supervisor_set_parent`.
 
 ## Supervisi — `runtime.supervisor` {#supervision-runtime-supervisor}
 

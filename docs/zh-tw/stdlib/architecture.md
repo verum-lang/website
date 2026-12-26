@@ -5,7 +5,7 @@ description: "ATS-V 架構型別系統程式庫 — 正準原語、智慧建構�
 status: regression-only
 locale: "zh-tw"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "59f8bbf8112d29f9"
+canonicalSha256: "d5456be468e133ba"
 slug: "/zh-tw/docs/stdlib/architecture"
 ---
 
@@ -358,7 +358,7 @@ public type CounterfactualReport is {
 
 ## 伴隨分析器（`adjunction.vr`） {#adjunction-analyzer-adjunction-vr}
 
-將重構模型化為四種正準辨識器（`InlineExtract`、`SpecialiseGeneralise`、`DecomposeCompose`、`StrengthenWeaken`）加上 `CustomAdjunction(Text)` 與 `RefactoringDirection`（`Forward` 或 `Backward`）上的伴隨函子對 `F: Old → New ⊣ G: New → Old`。分析會回傳攜帶 `PreservedCoverage`、`GainedCoverage` 與 `AdjunctionVerdict`（`Accepted`、`BrokenAdjointPair`、`PreservationFailure`、`GainClaimFailure`）的 `AdjunctionAnalysis`。循序重構鏈透過 `RefactoringChain` 與 `ChainAnalysis` 組合；空鏈會被 `chain_acceptance_predicate` 拒絕（由 `empty_chain_rejected_pin` 與 `verdict_acceptance_uniqueness_pin` 釘選）。
+將重構模型化為四種正準辨識器（`InlineExtract`、`SpecialiseGeneralise`、`DecomposeCompose`、`StrengthenWeaken`）加上 `CustomAdjunction(Text)` 與 `RefactoringDirection`（`Forward` 或 `Backward`）上的伴隨函子對 `F: Old → New ⊣ G: New → Old`。分析會回傳攜帶 `PreservedCoverage`、`GainedCoverage` 與 `AdjunctionVerdict`（`Accepted`、`BrokenAdjointPair`、`PreservationFailure`、`GainClaimFailure`）的 `AdjunctionAnalysis`。循序重構鏈透過 `RefactoringChain` 與 `ChainAnalysis` 組合；空鏈會被 `chain_acceptance_predicate` 拒絕（由 `empty_chain_rejected_pin` 與 `verdict_acceptance_uniqueness_pin` 釘選）。純輔助函式：`canonical_adjunction_tag`、`refactoring_direction_tag`、`adjunction_verdict_tag`、`adjunction_verdict_is_accepted`、`all_preservation_holds` 與 `all_gain_holds`。
 
 ## 米田等價檢查器（`yoneda.vr`） {#yoneda-equivalence-checker-yoneda-vr}
 
@@ -373,7 +373,7 @@ public type YonedaVerdict is {
 };
 ```
 
-`yoneda_verdict_equivalent_predicate` 若且唯若 `agreements` 非空且 `all_agreements_agree` 成立時回傳 `true`；`count_disagreements` 統計 `Disagree` 項目數，而核心橋接 `kernel_arch_yoneda_canonical_roster_complete` 要求完整的五觀察者名冊皆必須存在。
+`yoneda_verdict_equivalent_predicate` 若且唯若 `agreements` 非空且 `all_agreements_agree` 成立時回傳 `true`；`count_disagreements` 統計 `Disagree` 項目數，而核心橋接 `kernel_arch_yoneda_canonical_roster_complete` 要求完整的五觀察者名冊皆必須存在。支援輔助函式與釘選：`observation_observer_tag`、`agreement_status_tag`、`empty_agreements_not_equivalent_pin` 與 `agreement_status_disjoint_pin`。
 
 ## 組合（`composition.vr`） {#composition-composition-vr}
 
@@ -388,7 +388,7 @@ public type YonedaVerdict is {
 - `NoLAbsClaim`（`"no_l_abs_claim"`）— 沒有 cog 宣告 `MsfsStratum.LAbs`。
 - `CapabilityClosure`（`"capability_closure"`）— 每項所需能力皆由某個生產者 cog 公開，或在 `capability_ontology` 中登錄為 `transfers_privilege: true`。
 
-`CorpusReport` 會彙總 `total_cogs` 與 `violations: List<CorpusViolation>`，附帶輔助函式 `corpus_report_empty()` 與 `corpus_report_is_load_bearing`。
+`CorpusReport` 會彙總 `total_cogs` 與 `violations: List<CorpusViolation>`，附帶輔助函式 `corpus_invariant_tag`、`corpus_invariant_name`、`corpus_report_empty()` 與 `corpus_report_is_load_bearing`。
 
 ## 階段編排器（`phase.vr`） {#phase-orchestrator-phase-vr}
 

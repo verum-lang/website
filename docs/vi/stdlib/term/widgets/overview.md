@@ -4,7 +4,7 @@ title: Danh mục widget
 description: Tổng quan nhanh mọi widget tích hợp sẵn, kèm ví dụ tối giản cho từng widget.
 locale: "vi"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "296891debac9a3da"
+canonicalSha256: "da158b1d9b532c36"
 slug: "/vi/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Danh mục 19 widget tích hợp sẵn trong core.term.widget; các bộ kiểm thử widget dưới core-tests/term/widget/ hiện chưa được xác minh trong INVENTORY.md."
@@ -171,7 +171,7 @@ Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
 ```
 
 ### `Notification` {#notification}
-Thông báo nhanh (toast) kèm mức độ (`Info`, `Warning`, `Error`, `Success`).
+Thông báo nhanh (toast) kèm mức nghiêm trọng `NotificationLevel` (`Info`, `Warning`, `Error`, `Success`).
 
 ```verum
 Notification.success("Saved!").title("IO").width(40).render(area, buf);

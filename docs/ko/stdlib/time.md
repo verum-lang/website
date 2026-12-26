@@ -5,7 +5,7 @@ description: "Duration, Instant, SystemTime, RFC 3339, cron, 기간 파싱 및 �
 status: partial
 locale: "ko"
 canonicalId: "stdlib/time"
-canonicalSha256: "99211e86116beeda"
+canonicalSha256: "3fc8759742d05553"
 slug: "/ko/docs/stdlib/time"
 ---
 
@@ -23,6 +23,7 @@ slug: "/ko/docs/stdlib/time"
 | `duration.vr` | `Duration` — 부호 있는 나노초 시간 간격 + 접미 `Int` 생성자 |
 | `duration_parse.vr` | 사람이 읽을 수 있는 기간 문자열 파서 (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — 단조 증가 시점 |
+| `stopwatch.vr` | `Stopwatch` — 일시정지 가능한 단조 스톱워치 (`start`, `stop`, `lap`, `elapsed`, `restart`) |
 | `system_time.vr` | `SystemTime`, `SystemTimeError`, Unix 에포크 도우미 (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | RFC 3339 타임스탬프 파서 및 프린터 |
 | `cron.vr` | POSIX 5필드 crontab 파서 및 다음 실행 시각 스케줄러 |
@@ -51,6 +52,7 @@ slug: "/ko/docs/stdlib/time"
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — 레코드 기반 생성자/접근자, 부호 있는 분해, 음수 Debug 출력 및 `Int.MIN × -1` 곱셈 가드에 대한 회귀 테스트가 마련되어 있습니다. 레코드 정렬과 테스트 파이프라인의 `d / Int`는 알려진 제한 사항으로 남아 있습니다. 더 넓은 범위의 네이티브 재검증이 대기 중입니다. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — 인터프리터에서 통과하며 사람이 읽을 수 있는 형식 및 ISO 8601 기간 파싱과 구조화된 오류 경로를 포괄합니다. 더 넓은 AOT 동등성 검증이 추적 중입니다. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now`와 `Time.monotonic`은 `core.intrinsics.runtime.time.monotonic_nanos`를 사용합니다. 부호 있는 산술과 레코드 왕복 변환에 대한 집중 대조군이 있으며, 레코드 정렬은 여전히 제한되어 있습니다. 이 시계는 프로세스 상대 시간이므로 뺄셈 대조군은 0보다 큰 값에서 시작해야 합니다. |
+| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `monotonic_nanos`와 `Duration` 기반의 크로스 플랫폼 `Stopwatch`로, `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap`, `is_running`을 포괄합니다. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `nanos ∈ [0, 1e9)`를 보존하는 자리올림 정규화된 부호 있는 `checked_add`/`checked_sub`, 에포크 이전 타임스탬프는 유효하게 유지하면서 `Int64` 오버플로 시 `Maybe.None`을 반환하는 부호 있는 타임라인 의미론(`from_timestamp(-100)`과 일관됨), 그리고 `from_timestamp_millis`의 내림(floor) 정규화된 음수 입력을 포괄합니다. 레코드 정렬은 알려진 제한 사항으로 남아 있습니다. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — 인터프리터 커버리지에 UTC 및 오프셋 포맷팅, 유클리드 방식의 1970년 이전 일수 분할 및 왕복 파싱이 포함됩니다. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — 인터프리터 커버리지에 `decompose`의 내림(floor) 의미론과 에포크 이전 시점의 분 단위 정렬이 포함됩니다. |
@@ -178,6 +180,46 @@ print(f"took {elapsed.as_millis()} ms");
 
 ---
 
+## `Stopwatch` — 일시정지 가능한 단조 시간 측정 {#stopwatch}
+
+`Instant` 및 `Duration`과 동일한 단일 선언 패턴을 따르는 크로스 플랫폼 단조
+스톱워치입니다. 시계 읽기는 `core.intrinsics.runtime.time.monotonic_nanos`에
+위임하며, 경과 간격은 표준 `Duration` 값을 반환합니다. `Clone`과 `Copy`를
+구현합니다.
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+Stopwatch.new() -> Stopwatch        // 실행 상태로 생성
+Stopwatch.started() -> Stopwatch    // new()의 명시적 별칭
+Stopwatch.stopped() -> Stopwatch    // 0 ns에서 일시정지 상태로 생성
+
+sw.start()                          // 재개 (실행 중이면 동작 없음)
+sw.stop()                           // 누적 경과 시간을 유지한 채 일시정지
+sw.reset()                          // 경과 시간을 초기화하고 정지
+sw.restart()                        // 경과 시간을 초기화하고 즉시 시작
+sw.elapsed() -> Duration            // 총 누적 시간 + 현재 실행 시간
+sw.lap() -> Duration                // 경과 시간을 반환하고 카운터를 0으로 초기화 (실행 상태 유지)
+sw.is_running() -> Bool
+```
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+fn measure_phases() -> (Duration, Duration) {
+    let mut sw = Stopwatch.started();
+    let phase1 = sw.lap();
+    sw.stop();
+    let paused = sw.elapsed();
+    sw.start();
+    let phase2 = sw.elapsed();
+    assert(paused >= Duration.zero());
+    (phase1, phase2)
+}
+```
+
+---
+
 ## `SystemTime` — 벽시계 시간 {#systemtime-wall-clock-time}
 
 실제 세계의 시각에 연동됩니다. 시간 조정(NTP, 서머타임, 윤초)의 영향을 받습니다.
@@ -224,6 +266,7 @@ let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
 | 목적 | 사용 타입 |
 |---|---|
 | 경과 시간 측정 | `Instant` |
+| 일시정지 / 재개 / 랩(lap) 시간 측정 | `Stopwatch` |
 | 미래 작업 예약 | `Instant.now() + duration` |
 | 로그용, 사용자 표시용 타임스탬프 | `SystemTime` |
 | 파일시스템 `mtime`과 비교 | `SystemTime` |
@@ -338,11 +381,13 @@ let tz = format_with_offset(t.unix_seconds, 0, 180);  // +03:00
 ## `cron` — crontab 표현식 평가기 {#cron-crontab-expression-evaluator}
 
 ```verum
-mount core.time.cron.{CronExpr};
+mount core.time.cron.{CronExpr, CronError};
 
 let c = CronExpr.parse(&Text.from("*/5 8-18 * * MON-FRI"))?;
 let next_unix = c.next_after_unix(now_unix)?;
 ```
+
+잘못된 형태의 스케줄은 `CronError`(`WrongFieldCount(Int) | InvalidField(Text) | ValueOutOfRange(Text)`이며 `Display`, `Debug`, `PartialEq`, `Eq`를 구현함)를 반환합니다.
 
 POSIX 5필드 crontab을 파싱합니다:
 

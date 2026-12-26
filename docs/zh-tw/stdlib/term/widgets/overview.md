@@ -4,7 +4,7 @@ title: 元件目錄
 description: 所有內建元件一覽，並為每個元件提供最小範例。
 locale: "zh-tw"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "296891debac9a3da"
+canonicalSha256: "da158b1d9b532c36"
 slug: "/zh-tw/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget 中 19 個內建元件的目錄總覽；core-tests/term/widget/ 下的元件測試套件目前於 INVENTORY.md 中尚未驗證。"
@@ -156,7 +156,7 @@ Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
 ```
 
 ### `Notification` {#notification}
-帶有等級（`Info`、`Warning`、`Error`、`Success`）的浮動通知訊息。
+帶有嚴重等級 `NotificationLevel`（`Info`、`Warning`、`Error`、`Success`）的浮動通知訊息。
 
 ```verum
 Notification.success("Saved!").title("IO").width(40).render(area, buf);

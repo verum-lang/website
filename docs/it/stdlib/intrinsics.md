@@ -5,7 +5,7 @@ description: "Intrinseci del compilatore — aritmetica, bitwise, virgola mobile
 status: partial
 locale: "it"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "49fc92b63e75fd0e"
+canonicalSha256: "27253e9fc5e98698"
 slug: "/it/docs/stdlib/intrinsics"
 ---
 
@@ -491,6 +491,7 @@ slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
 slice_get_unchecked<T>(s: &[T], i: Int) -> &T
 slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
 slice_subslice<T>(s: &[T], start, end) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
 slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
 slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
 
@@ -1147,12 +1148,18 @@ recupero riuscito possono essere dedotti da queste operazioni grezze. Usa
 l'interfaccia tipizzata `Future` per il polling; le API di recupero richiedono
 una propria implementazione e validazione.
 
-Altre dichiarazioni grezze includono `spawn_with_env`, `executor_spawn`,
-`executor_block_on`, `default_executor`, `spawn_supervised` e
-`supervisor_set_parent`. I loro contratti usano i tipi di handle `Raw*`
-dichiarati nel modulo. Vedi [async](/it/docs/stdlib/async) e
-[runtime](/it/docs/stdlib/runtime) per le API tipizzate e le relative
-limitazioni.
+Altre dichiarazioni grezze riesportate da `core.intrinsics` includono
+`spawn_with_env`, `executor_spawn`, `executor_block_on`, `default_executor`,
+`default_io_driver`, `global_allocator`, `middleware_chain_empty`,
+`single_thread_block_on`, `async_sleep_ms`, `async_sleep_ns`,
+`spawn_supervised`, `supervisor_log_escalation` e `supervisor_set_parent`,
+insieme a `RecoveryError` (riesportato da `RawRecoveryError`) e ai wrapper
+opachi per handle `RawJoinHandleOpaque`, `RawExecutorHandle`, `RawFutureHandle`,
+`RawSupervisorHandleOpaque`, `RawChildSpecOpaque`, `RawExecutionEnvOpaque`,
+`RawRecoveryContextOpaque`, `RawCircuitBreakerOpaque`, `RawIODriverHandle`,
+`RawMiddlewareChainOpaque` e `RawSingleThreadExecutorOpaque`. Vedi
+[async](/it/docs/stdlib/async) e [runtime](/it/docs/stdlib/runtime) per le API
+tipizzate e le relative limitazioni.
 
 ### TLS (`runtime/tls.vr`) {#tls-runtime-tls-vr}
 
@@ -1344,6 +1351,8 @@ prestito, inclusi i valori creati a runtime.
 | `int_to_text(Int)`, `float_to_text(Float)` | `Text` posseduto |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | `Char` e `(Char, Int)` per una slice di byte |
 | `char_encode_utf8(ch, buf)` | Numero di byte UTF-8 scritti nella slice di byte mutabile |
+| `char_is_alphabetic`, `char_is_numeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | Predicati di classificazione dei caratteri Unicode (`Char -> Bool`) |
+| `char_to_uppercase`, `char_to_lowercase`, `char_escape_debug`, `char_general_category` | Mappatura di maiuscole/minuscole, escaping di debug e ricerca della categoria generale Unicode |
 
 ### Livello di esecuzione (`runtime/tier.vr`) {#execution-tier-runtime-tier-vr}
 

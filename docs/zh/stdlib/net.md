@@ -6,7 +6,7 @@ status: partial
 status_detail: "伞形重导出、URL、CIDR、HTTP 缓存、HTTP 范围与 URI 模板模块已在解释器下完成验证；TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket 测试套件目前为 partial 或 regression-only 覆盖，有待完整的跨后端与实时套接字测试平台。"
 locale: "zh"
 canonicalId: "stdlib/net"
-canonicalSha256: "e7db8f8155d7621b"
+canonicalSha256: "6dc3013b90c810c9"
 slug: "/zh/docs/stdlib/net"
 ---
 
@@ -49,6 +49,8 @@ slug: "/zh/docs/stdlib/net"
 | Link 响应头 | `core.net.link_header` | RFC 8288 `LinkEntry`、`parse`、`find_rel`、`format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | URI 模板 | `core.net.uri_template` | RFC 6570 `UriTemplate.parse`、`expand`、`TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | IPv6 规范化 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`、`canonicalize`、`equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
+
+另外两个内部模块（`public(in core.net)`）在不扩大对外 API 范围的前提下支撑上述传输层与编解码器：`core.net.header_huffman` 实现了 HTTP/2 HPACK 与 HTTP/3 QPACK 共用的 RFC 7541 §5.2 Huffman 编解码器，`core.net.readiness` 则提供了套接字传输层共用的非阻塞 `AsyncIoReady` 描述符就绪 Future。
 
 ## 如何选择合适层级 {#choosing-the-right-layer}
 

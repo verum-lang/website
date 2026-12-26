@@ -19,7 +19,7 @@ status_defects:
     summary: "Medir o tempo decorrido durante um sleep não é confiável no interpretador. Leia o relógio diretamente em ambos os lados em vez disso."
 locale: "pt-br"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "cc81ad49c01eb345"
+canonicalSha256: "c0ed3ea13ff58b06"
 slug: "/pt-br/docs/stdlib/runtime"
 ---
 
@@ -117,6 +117,9 @@ ou driver de E/S anexado; `root.fork()` cria um filho com um novo ID,
 rastreador de geração, tabela de circuit breakers e pilha de defers,
 herdando vínculos de capacidade, políticas de retentativa e serviços de
 runtime configurados.
+Seus quatro pilares são `MemoryContext` (transportando `ExecutionTier`),
+`CapabilityContext`, `RecoveryContext` (incluindo `RuntimeRestartPolicy`) e
+`ConcurrencyContext` (transportando `EnvIsolationLevel`).
 `ExecutionEnv` expõe `id()`, `parent_id()`, `age_nanos()`,
 `memory()` / `memory_mut()`, `capabilities()` / `capabilities_mut()`,
 `error_recovery()` / `error_recovery_mut()`, `concurrency()` /
@@ -189,7 +192,8 @@ tarefa inline para evitar alocação em heap no caminho crítico:
   `push_defer` / `run_defers` (executada automaticamente por
   `ExecutionEnv.cleanup` em `Drop`).
 
-`SupervisorSpawnConfig.with_context(&holder)` fornece o mesmo tipo de
+`SupervisorSpawnConfig.with_context(&holder)` (também configurável via
+`SpawnConfigBuilder` com um `PriorityLevel` de tarefa) fornece o mesmo tipo de
 vínculo para `apply_to_env(parent.fork())`. O `spawn_with` desvinculado
 aceita um future `Send` com saída `Send` e retorna um `Result`. Seu
 valor de sucesso é o handle de junção tipado do executor ativo. Cada
@@ -230,7 +234,9 @@ personalizados implementam todos os três acessores. Perfis síncronos
 podem retornar `NoopExecutor` e perfis embarcados podem retornar
 `NoopDriver`. O serviço concreto determina quais operações funcionam.
 
-Para preparar uma requisição, monte `IoOp` de `core.runtime.config`.
+Para preparar uma requisição, monte `IoOp` de `core.runtime.config` (drivers
+implementam `RuntimeIoDriver`, produzem `IoCompletion` e relatam falhas por
+meio de `RuntimeIoError`).
 Cada variante expõe os campos necessários para construí-la. `Read` e
 `Write` recebem um descritor, um buffer emprestado e um deslocamento.
 `Connect` recebe um descritor e um endereço de socket emprestado.
@@ -335,6 +341,12 @@ Para medição de tempo baseada em iterações, `core.runtime` fornece
 o auxiliar `benchmark(name, f) -> BenchmarkResult`, `BenchmarkResult`
 (`name`, `ns_per_iter`, `iterations`, `total_ns`) e o contexto
 `Benchmark` (`new`, `run`, `report`).
+
+`core.runtime` também reexporta intrínsecas de runtime de baixo nível de
+`core.intrinsics` para conexão de executores e supervisores:
+`global_allocator`, `default_executor`, `default_io_driver`,
+`middleware_chain_empty`, `single_thread_block_on`, `exec_with_recovery`,
+`spawn_supervised`, `supervisor_log_escalation` e `supervisor_set_parent`.
 
 ## Supervisão — `runtime.supervisor` {#supervision-runtime-supervisor}
 

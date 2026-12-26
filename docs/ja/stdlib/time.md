@@ -5,7 +5,7 @@ description: "Duration、Instant、SystemTime、RFC 3339、cron、時間長パ�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/time"
-canonicalSha256: "99211e86116beeda"
+canonicalSha256: "3fc8759742d05553"
 slug: "/ja/docs/stdlib/time"
 ---
 
@@ -19,6 +19,7 @@ slug: "/ja/docs/stdlib/time"
 | `duration.vr` | `Duration` — 符号付きナノ秒時間幅 + 整数後置コンストラクタ |
 | `duration_parse.vr` | 人間が読める時間長文字列パーサー（`"1h30m"`、`"500ms"`、ISO 8601 `"PT…"`） |
 | `instant.vr` | `Instant` — 単調増加な時点 |
+| `stopwatch.vr` | `Stopwatch` — 一時停止可能な単調増加ストップウォッチ（`start`、`stop`、`lap`、`elapsed`、`restart`） |
 | `system_time.vr` | `SystemTime`、`SystemTimeError`、Unix エポックヘルパー（`now_unix_*`、`epoch_seconds`） |
 | `rfc3339.vr` | RFC 3339 タイムスタンプのパーサーおよびプリンター |
 | `cron.vr` | POSIX 5 フィールド crontab パーサーおよび次回発火スケジューラ |
@@ -46,6 +47,7 @@ Tier 0（インタプリタ）および Tier 1（AOT）の両方で `core-tests/
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — レコードベースのコンストラクタ／アクセサ、符号付き分解、負の値の Debug 出力、および `Int.MIN × -1` 乗算ガードにはリグレッションカバレッジがあります。レコードのソートとテストパイプラインの `d / Int` は既知の制限として固定されたままです。より広範なネイティブ再検証は保留中です。 |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — インタプリタで通過し、人間可読および ISO 8601 形式の時間長パースと構造化エラーパスをカバーしています。より広範な AOT パリティ検証は引き続き追跡中です。 |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` と `Time.monotonic` は `core.intrinsics.runtime.time.monotonic_nanos` を使用します。符号付き算術とレコードのラウンドトリップには重点的なコントロールがあり、レコードのソートは引き続き固定されています。クロックはプロセス相対であるため、減算コントロールはゼロから離れた値で開始する必要があります。 |
+| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `monotonic_nanos` と `Duration` に裏付けられたクロスプラットフォームの `Stopwatch` であり、`new`、`started`、`stopped`、`start`、`stop`、`reset`、`restart`、`elapsed`、`lap`、および `is_running` をカバーしています。 |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `nanos ∈ [0, 1e9)` を維持するキャリー正規化済み符号付き `checked_add`/`checked_sub`、`Maybe.None` が `Int64` オーバーフローを示す一方でエポック前のタイムスタンプも有効とする符号付きタイムライン意味論（`from_timestamp(-100)` と一貫）、および `from_timestamp_millis` での負入力のフロア正規化を備えます。レコードのソートは既知の制限事項のままです。 |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — インタプリタカバレッジには UTC およびオフセット形式のフォーマット、1970 年以前のユークリッド日分割、およびラウンドトリップパースが含まれます。 |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — インタプリタカバレッジには `decompose` のフロア意味論とエポック前の瞬間に対する分アライメントが含まれます。 |
@@ -169,6 +171,46 @@ print(f"took {elapsed.as_millis()} ms");
 
 ---
 
+## `Stopwatch` — 一時停止可能な単調増加タイミング {#stopwatch}
+
+`Instant` および `Duration` と同じ単一宣言パターンに従うクロスプラットフォームの
+単調増加ストップウォッチです。クロックの読み取りは
+`core.intrinsics.runtime.time.monotonic_nanos` に委譲され、経過時間幅は
+正規の `Duration` 値として返されます。`Clone` と `Copy` を実装しています。
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+Stopwatch.new() -> Stopwatch        // 計測中の状態で作成
+Stopwatch.started() -> Stopwatch    // new() の明示的な別名
+Stopwatch.stopped() -> Stopwatch    // 0 ns で一時停止状態で作成
+
+sw.start()                          // 再開（すでに計測中なら何もしない）
+sw.stop()                           // 累積経過時間を保持して一時停止
+sw.reset()                          // 経過時間をクリアして停止
+sw.restart()                        // 経過時間をクリアして即座に開始
+sw.elapsed() -> Duration            // 累積時間 + 現在の実行区間の合計時間長
+sw.lap() -> Duration                // 経過時間を返してカウンタをゼロ化（実行状態は維持）
+sw.is_running() -> Bool
+```
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+fn measure_phases() -> (Duration, Duration) {
+    let mut sw = Stopwatch.started();
+    let phase1 = sw.lap();
+    sw.stop();
+    let paused = sw.elapsed();
+    sw.start();
+    let phase2 = sw.elapsed();
+    assert(paused >= Duration.zero());
+    (phase1, phase2)
+}
+```
+
+---
+
 ## `SystemTime` — ウォールクロック時刻 {#systemtime-wall-clock-time}
 
 現実世界の時刻に結びついています。調整（NTP、夏時間、うるう秒）の対象となります。
@@ -213,6 +255,7 @@ let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
 | 用途 | 使用する型 |
 |---|---|
 | 経過時間の計測 | `Instant` |
+| 一時停止 / 再開 / ラップ計測 | `Stopwatch` |
 | 将来の処理のスケジューリング | `Instant.now() + duration` |
 | ログ用やユーザー表示用のタイムスタンプ | `SystemTime` |
 | ファイルシステムの `mtime` との比較 | `SystemTime` |
@@ -320,11 +363,13 @@ Howard Hinnant の civil-from-days 日付演算を用いた完全な RFC 3339 �
 ## `cron` — crontab 式評価器 {#cron-crontab-expression-evaluator}
 
 ```verum
-mount core.time.cron.{CronExpr};
+mount core.time.cron.{CronExpr, CronError};
 
 let c = CronExpr.parse(&Text.from("*/5 8-18 * * MON-FRI"))?;
 let next_unix = c.next_after_unix(now_unix)?;
 ```
+
+不正なスケジュールは `CronError`（`WrongFieldCount(Int) | InvalidField(Text) | ValueOutOfRange(Text)`、`Display`、`Debug`、`PartialEq`、および `Eq` を実装）を返します。
 
 POSIX 5 フィールドの crontab をパースします：
 

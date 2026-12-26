@@ -4,7 +4,7 @@ title: "Katalog widżetów"
 description: "Przegląd wszystkich wbudowanych widżetów wraz z minimalnym przykładem dla każdego z nich."
 locale: "pl"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "296891debac9a3da"
+canonicalSha256: "da158b1d9b532c36"
 slug: "/pl/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Katalog 19 wbudowanych widżetów w core.term.widget; zestawy testów widżetów w core-tests/term/widget/ są obecnie niezweryfikowane w INVENTORY.md."
@@ -171,7 +171,7 @@ Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
 ```
 
 ### `Notification` {#notification}
-Powiadomienie typu toast z poziomem (`Info`, `Warning`, `Error`, `Success`).
+Powiadomienie typu toast z poziomem ważności `NotificationLevel` (`Info`, `Warning`, `Error`, `Success`).
 
 ```verum
 Notification.success("Saved!").title("IO").width(40).render(area, buf);

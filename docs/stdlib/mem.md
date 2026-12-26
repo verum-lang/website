@@ -472,7 +472,14 @@ preserving retained allocation write grants across `retain_copy`.
 
 ### Slab heap statistics
 
-`AllocatorLocalHeap.new(thread_id)` creates an explicit heap. Its `stats()` snapshot counts successful allocations, deallocations, direct large mappings, cumulative requested bytes and currently mapped slab pages. The process-wide `mapped_slab_pages()` counts the slab mappings across these heaps. An empty page can remain mapped for reuse. Call `release_empty_pages()` on the owner to collect returned slots and unmap empty pages. The successful result gives the number of pages released.
+`AllocatorLocalHeap.new(thread_id)` creates an explicit heap (alongside
+`TieredAllocator`, `SimpleAllocator`, and `MemStackAllocator`). Its
+`stats() -> AllocStats` snapshot counts successful allocations, deallocations,
+direct large mappings, cumulative requested bytes and currently mapped slab
+pages. The process-wide `mapped_slab_pages()` counts the slab mappings across
+these heaps. An empty page can remain mapped for reuse. Call
+`release_empty_pages()` on the owner to collect returned slots and unmap empty
+pages. The successful result gives the number of pages released.
 
 For a live block obtained directly from `cbgr_alloc` or `cbgr_realloc`, the unsafe `get_header_from_ptr` reads its inline CBGR header.
 
@@ -631,6 +638,10 @@ type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
 fn get_thread_epoch_cache() -> &mut EpochCache;
 fn cached_epoch() -> UInt64;
 fn invalidate_epoch_cache();
+
+// Deterministic test-only epoch controls
+fn reset_for_tests();
+fn increment_epoch_for_tests() -> UInt64;
 ```
 
 ---
@@ -898,12 +909,19 @@ fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
 fn segment_free(seg: &mut MemSegment);
 fn segment_abandon(seg: &mut MemSegment);
 fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+fn get_segment_stats() -> SegmentStats;   // alongside per-slice SliceInfo
 ```
 
-Allocations are grouped into 73 size classes spaced at ~12.5%
-intervals (see `size_class.vr`). Small objects come from thread-local
-segments via `segment_alloc`; medium / large allocations are bookkept
-separately.
+Allocations are grouped into `BIN_COUNT` (73) size classes spaced at ~12.5%
+intervals (`SIZE_CLASSES`, `BIN_HUGE`, `BIN_FULL`, `QUEUE_COUNT`,
+`SMALL_SIZE_MAX`, `MEDIUM_SIZE_MAX`, `LARGE_SIZE_MAX`,
+`HUGE_SIZE_THRESHOLD`, `PageKind`, `SizeClassStats`, and helpers
+`size_to_bin`, `bin_to_size`, `slices_for_bin`, `page_size_for_bin`,
+`blocks_per_page`, `aligned_size`, `is_small_size`, `is_medium_size`,
+`is_large_size`, `is_huge_size`, `page_kind_for_bin`, `optimal_bin`,
+`fragmentation_percent` in `size_class.vr`). Small objects come from
+thread-local segments via `segment_alloc`; medium / large allocations are
+bookkept separately.
 
 ---
 
@@ -990,7 +1008,10 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 
 Each thread owns its heap. A cross-thread free adds the returned block to its owning page’s atomic list.
 
-Each slab page reserves 128 bytes for its header. Its contiguous block storage is followed by one generation byte per block. `blocks_per_page(bin)` accounts for both regions. A 64 KiB page holds 7,267 eight-byte blocks.
+Each slab page reserves 128 bytes (`PAGE_HEADER_SIZE`) for its
+`HeapPageHeader`. Its contiguous block storage is followed by one generation
+byte per block. `blocks_per_page(bin)` accounts for both regions. A 64 KiB page
+holds 7,267 eight-byte blocks.
 
 `PageQueue.peek()` returns the mapped address of the front page. The unsafe methods `push_front`, `push_back` and `remove` require an exclusively owned queue. A linked page must stay mapped at the same address until removal. Removing a page which belongs to another queue returns `false` and preserves both queues.
 
@@ -1163,6 +1184,10 @@ commit(event: CapEvent) -> UInt64                // the writers' shared tail
 
 `recent(n)` examines at most 256 slots and returns events in ascending sequence order. A nonpositive request returns an empty list. A reader takes a slot while copying its payload and skips an occupied or overwritten slot. Each returned event is an independent snapshot, so later commits and a test reset preserve the contents already returned.
 
+At the umbrella root `core.mem`, the non-prefixed ring helpers are re-exported
+as `commit_cap_event`, `recent_cap_events`, `cap_event_count`,
+`enable_cap_audit`, `disable_cap_audit`, and `cap_audit_is_enabled`.
+
 ---
 
 ## Read-only diagnostics
@@ -1207,6 +1232,7 @@ implement CallFrame {
 ### Functions
 
 ```verum
+header_view_of(header: &AllocationHeader) -> MemHeaderView
 live_allocations() -> List<MemHeaderView>
 live_allocation_count() -> Int
 current_call_stack(skip: Int) -> List<CallFrame>
@@ -1268,9 +1294,23 @@ destructors.
 ## Constants
 
 ```verum
+// AllocationHeader layout and flags (core.mem.header)
+const HEADER_SIZE:     Int    = 32;
+const HEADER_ALIGN:    Int    = 32;
 const GEN_INITIAL:     UInt32 = 1;
 const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
 const GEN_UNALLOCATED: UInt32 = 0;
+
+// AllocationFlags bit constants
+const FLAG_PINNED:      UInt32 = 1 << 0;
+const FLAG_LEAKED:      UInt32 = 1 << 1;
+const FLAG_SHARED:      UInt32 = 1 << 2;
+const FLAG_WEAK:        UInt32 = 1 << 3;
+const FLAG_CAPABILITY:  UInt32 = 1 << 4;
+const FLAG_ARENA:       UInt32 = 1 << 5;
+const FLAG_NUMA_PINNED: UInt32 = 1 << 6;
+const FLAG_LARGE:       UInt32 = 1 << 7;
+const FLAG_BORROWED:    UInt32 = 1 << 8;
 
 const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
 const DEFAULT_SYNC_INTERVAL: Int = 1000;      // epoch-cache resync period

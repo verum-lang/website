@@ -5,7 +5,7 @@ description: "安全性標準程式庫 — 密碼學原語、執行期分類標�
 status: partial
 locale: "zh-tw"
 canonicalId: "stdlib/security"
-canonicalSha256: "f3d5d7e27e694bf2"
+canonicalSha256: "a8db167dc67ec1bd"
 slug: "/zh-tw/docs/stdlib/security"
 ---
 
@@ -139,6 +139,39 @@ SHA-256 前綴。客戶端會在回傳位元組前檢查已下載目標的長度
 `Maybe.None`。第一個從中毒快取復原的寫入者會以新項目取代其內容。
 
 原始碼：[`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr)。
+
+## 憑證、OIDC 與透明度日誌 {#credentials-oidc-transparency-log}
+
+三個較高層級的安全性模組在 `core.storage`、`core.cog` 與 `core.security` 之間提供共用的憑證管理、聯邦身分驗證與僅附加（append-only）可稽核性：
+
+| 模組 | 角色 | 主要公開介面 |
+|---|---|---|
+| `core.security.aws_credentials` | 由 `core.security.secrets.aws` 與 `core.storage.s3.signing` 共用的 AWS IAM / STS 憑證材料單一權威來源（Ring 5） | `AwsCredentials.new`、`.with_session_token`、`.access_key_id`；`Debug` 一律輸出 `AwsCredentials([redacted])` |
+| `core.security.oidc` | OpenID Connect 探索（`/.well-known/openid-configuration`）、具 TTL 快取的 JWKS 擷取，以及 RFC 8725 JWT 驗證（Ring 5.5） | `OidcProviderConfig`、`DiscoveryError`、`Jwks`、`decode_jwks`、`jwks_lookup`、`JwksCache`、`jwks_cache_new`、`OidcAudience`、`OidcVerifyOptions`、`verify_options_default`、`OidcVerifier`、`well_known_issuer`、`ISSUER_GITHUB_ACTIONS`、`ISSUER_GITLAB_CI`、`ISSUER_SIGSTORE_PUBLIC`、`ISSUER_GOOGLE`、`ISSUER_BUILDKITE`、`ISSUER_CIRCLECI` |
+| `core.security.transparency_log` | 符合 RFC 6962 / RFC 9162 的圖磚定址（tile-addressed）僅附加透明度日誌，具備 Ed25519 `SignedTreeHead` 承諾與一致性證明（Ring 5.5） | `TILE_SIZE`（256）、`LogLeaf`、`SignedTreeHead`、`TileCoord`、`Tile`、`LogError`、`TransparencyLog`、`new`、`append`、`sign_current_tree_head`、`verify_sth`、`inclusion_proof`、`verify_inclusion`、`consistency_proof`、`verify_consistency`、`tiles_for_inclusion`、`tile_at`、`canonical_sth_message` |
+
+```verum
+mount core.security.aws_credentials.{AwsCredentials};
+mount core.security.oidc.{
+    OidcAudience, verify_options_default, well_known_issuer, ISSUER_GITHUB_ACTIONS,
+};
+mount core.security.x509.oid.{Oid};
+
+fn configure_identity() {
+    // 由 Secrets Manager 與 S3 SigV4 共用的遮罩式 AWS 憑證容器。
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-material")
+        .with_session_token("sts-session-token");
+    assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
+
+    // 用於信任發佈（trusted publishing）的 OIDC 驗證器選項（精確簽發者與受眾比對）。
+    let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
+    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+
+    // X.509 OID 值相等性與雜湊。
+    let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);
+    assert_eq(sha256_rsa, Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]));
+}
+```
 
 ## 快速連結 {#quick-links}
 

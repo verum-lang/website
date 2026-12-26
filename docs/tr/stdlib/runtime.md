@@ -19,7 +19,7 @@ status_defects:
     summary: "Bir uyku (sleep) boyunca geçen süreyi ölçmek yorumlayıcı altında güvenilir değildir. Bunun yerine her iki tarafta doğrudan saati okuyun."
 locale: "tr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "cc81ad49c01eb345"
+canonicalSha256: "c0ed3ea13ff58b06"
 slug: "/tr/docs/stdlib/runtime"
 ---
 
@@ -117,6 +117,9 @@ olmayan bağımsız bir kök oluşturur; `root.fork()` ise yetenek
 bağlamalarını, yeniden deneme politikalarını ve yapılandırılmış çalışma
 zamanı hizmetlerini devralırken yeni bir kimlik (ID), nesil izleyicisi,
 devre kesici tablosu ve erteleme (defer) yığını ile bir alt öğe oluşturur.
+Dört temel sütunu `MemoryContext` (`ExecutionTier` taşır),
+`CapabilityContext`, `RecoveryContext` (`RuntimeRestartPolicy` içerir) ve
+`ConcurrencyContext` (`EnvIsolationLevel` taşır) türleridir.
 `ExecutionEnv`; `id()`, `parent_id()`, `age_nanos()`,
 `memory()` / `memory_mut()`, `capabilities()` / `capabilities_mut()`,
 `error_recovery()` / `error_recovery_mut()`, `concurrency()` /
@@ -187,8 +190,10 @@ göreve yerel hata toleransı durumunu satır içi olarak gömer:
   (`Drop` üzerinde `ExecutionEnv.cleanup` tarafından otomatik olarak
   yürütülür).
 
-`SupervisorSpawnConfig.with_context(&holder)`, aynı türden bir bağlamayı
-`apply_to_env(parent.fork())` işlevine sağlar. Ayrık `spawn_with`, `Send`
+`SupervisorSpawnConfig.with_context(&holder)` (ayrıca bir görev
+`PriorityLevel` değeriyle `SpawnConfigBuilder` üzerinden de
+oluşturulabilir), aynı türden bir bağlamayı `apply_to_env(parent.fork())`
+işlevine sağlar. Ayrık `spawn_with`, `Send`
 çıktılı bir `Send` future kabul eder ve bir `Result` döndürür. Başarı
 değeri etkin yürütücünün türlenmiş birleştirme tutamacıdır. Her hata girdi
 future'ının sahipliğini alır. `NoActiveExecutor` eksik bir yürütücüyü,
@@ -230,7 +235,9 @@ profiller her üç erişimciyi de uygular. Senkron profiller `NoopExecutor`,
 gömülü profiller ise `NoopDriver` döndürebilir. Hangi işlemlerin
 çalışacağını somut hizmet belirler.
 
-Bir istek hazırlamak için `core.runtime.config` içinden `IoOp`'u bağlayın.
+Bir istek hazırlamak için `core.runtime.config` içinden `IoOp`'u bağlayın
+(sürücüler `RuntimeIoDriver` uygular, `IoCompletion` üretir ve hataları
+`RuntimeIoError` ile bildirir).
 Her varyant, kendisini oluşturmak için gereken alanları sunar. `Read` ve
 `Write` bir tanımlayıcı, ödünç alınmış bir tampon ve bir ofset alır.
 `Connect` bir tanımlayıcı ve ödünç alınmış bir soket adresi alır.
@@ -334,6 +341,12 @@ Yineleme tabanlı zamanlama için `core.runtime`; `Bencher` (`new`, `iter`,
 `ns_per_iter`, `elapsed`, `with_iterations`), `benchmark(name, f) -> BenchmarkResult`
 yardımcısı, `BenchmarkResult` (`name`, `ns_per_iter`, `iterations`,
 `total_ns`) ve `Benchmark` bağlamını (`new`, `run`, `report`) sağlar.
+
+`core.runtime`, yürütücü ve gözetmen bağlantısı için `core.intrinsics`
+modülünden düşük düzeyli çalışma zamanı içsel işlevlerini de yeniden dışa
+aktarır: `global_allocator`, `default_executor`, `default_io_driver`,
+`middleware_chain_empty`, `single_thread_block_on`, `exec_with_recovery`,
+`spawn_supervised`, `supervisor_log_escalation` ve `supervisor_set_parent`.
 
 ## Gözetim — `runtime.supervisor` {#supervision-runtime-supervisor}
 

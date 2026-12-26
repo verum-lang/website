@@ -4,7 +4,7 @@ title: Catalogo dei widget
 description: Ogni widget integrato a colpo d'occhio, con un esempio minimale per ciascuno.
 locale: "it"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "296891debac9a3da"
+canonicalSha256: "da158b1d9b532c36"
 slug: "/it/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Catalogo dei 19 widget integrati in core.term.widget; le suite di test dei widget in core-tests/term/widget/ risultano attualmente non verificate in INVENTORY.md."
@@ -173,7 +173,7 @@ Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
 ```
 
 ### `Notification` {#notification}
-Notifica toast con livello (`Info`, `Warning`, `Error`, `Success`).
+Notifica toast con livello di gravità `NotificationLevel` (`Info`, `Warning`, `Error`, `Success`).
 
 ```verum
 Notification.success("Saved!").title("IO").width(40).render(area, buf);

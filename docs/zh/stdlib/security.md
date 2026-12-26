@@ -5,7 +5,7 @@ description: "security 标准库 — 密码学原语、运行时分类标签、�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/security"
-canonicalSha256: "f3d5d7e27e694bf2"
+canonicalSha256: "a8db167dc67ec1bd"
 slug: "/zh/docs/stdlib/security"
 ---
 
@@ -85,6 +85,39 @@ Verum TUF 配置文件使用 RFC 8785 JSON 规范化方案（JCS）。`verify_on
 `repo_cache_insert` 存储字节列表及其插入时间。`repo_cache_lookup` 在条目处于其 TTL 范围内（含过期那一秒）时返回一份独立副本。在过期后读取、在插入时间戳之前读取或从受损锁读取均会产生 `Maybe.None`。第一个从受损缓存中恢复的写入者会用新条目替换其内容。
 
 源码：[`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr)。
+
+## 凭据、OIDC 与透明日志 {#credentials-oidc-transparency-log}
+
+三个高层安全模块在 `core.storage`、`core.cog` 与 `core.security` 之间共享凭据管理、联邦身份验证与只追加可审计性：
+
+| 模块 | 职责 | 核心公开接口 |
+|---|---|---|
+| `core.security.aws_credentials` | 由 `core.security.secrets.aws` 与 `core.storage.s3.signing` 共享的 AWS IAM / STS 凭据材料单一权威实现（Ring 5） | `AwsCredentials.new`、`.with_session_token`、`.access_key_id`；`Debug` 始终输出 `AwsCredentials([redacted])` |
+| `core.security.oidc` | OpenID Connect 服务发现（`/.well-known/openid-configuration`）、带 TTL 缓存的 JWKS 获取以及 RFC 8725 JWT 验证（Ring 5.5） | `OidcProviderConfig`、`DiscoveryError`、`Jwks`、`decode_jwks`、`jwks_lookup`、`JwksCache`、`jwks_cache_new`、`OidcAudience`、`OidcVerifyOptions`、`verify_options_default`、`OidcVerifier`、`well_known_issuer`、`ISSUER_GITHUB_ACTIONS`、`ISSUER_GITLAB_CI`、`ISSUER_SIGSTORE_PUBLIC`、`ISSUER_GOOGLE`、`ISSUER_BUILDKITE`、`ISSUER_CIRCLECI` |
+| `core.security.transparency_log` | 符合 RFC 6962 / RFC 9162 的按分片寻址（tile-addressed）只追加透明日志，支持 Ed25519 `SignedTreeHead` 承诺与一致性证明（Ring 5.5） | `TILE_SIZE`（256）、`LogLeaf`、`SignedTreeHead`、`TileCoord`、`Tile`、`LogError`、`TransparencyLog`、`new`、`append`、`sign_current_tree_head`、`verify_sth`、`inclusion_proof`、`verify_inclusion`、`consistency_proof`、`verify_consistency`、`tiles_for_inclusion`、`tile_at`、`canonical_sth_message` |
+
+```verum
+mount core.security.aws_credentials.{AwsCredentials};
+mount core.security.oidc.{
+    OidcAudience, verify_options_default, well_known_issuer, ISSUER_GITHUB_ACTIONS,
+};
+mount core.security.x509.oid.{Oid};
+
+fn configure_identity() {
+    // 由 Secrets Manager 与 S3 SigV4 共享的已脱敏 AWS 凭据容器。
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-material")
+        .with_session_token("sts-session-token");
+    assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
+
+    // 用于可信发布的 OIDC 验证器选项（精确匹配颁发者与受众）。
+    let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
+    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+
+    // X.509 OID 值相等性与哈希。
+    let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);
+    assert_eq(sha256_rsa, Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]));
+}
+```
 
 ## 快速链接 {#quick-links}
 

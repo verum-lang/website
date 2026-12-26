@@ -570,13 +570,14 @@ syntax. From `protocols.vr`:
 | `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | implicit copy | extends `Clone`; marker only |
 | `Default` | `T.default()` | `default() -> Self` |
-| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
-| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> FmtResult` |
+| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
+| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> Result<(), FormatError>` |
 | `Drop` | scope exit | `drop(&mut self)` |
 | `Add<Rhs>` | `a + b` | `add(self, rhs: Rhs) -> Self.Output` |
 | `Sub`, `Mul`, `Div`, `Rem`, `Neg` | arithmetic | analogous |
 | `BitAnd`, `BitOr`, `BitXor`, `Not`, `Shl`, `Shr` | bitwise | analogous |
-| `AddAssign`..`ShrAssign` | `a += b` etc. | in-place compound |
+| `AddAssign`, `SubAssign`, `MulAssign`, `DivAssign`, `RemAssign`, `BitAndAssign`, `BitOrAssign`, `BitXorAssign`, `ShlAssign`, `ShrAssign` | `a += b`, `a -= b`, … | in-place compound assignment |
+| `Length` | `len(x)`, `is_empty(x)` | container length protocol + UFCS helpers |
 | `Index<Idx>` | `xs[i]` | `index(&self, i: Idx) -> &Self.Output` |
 | `IndexMut<Idx>` | `xs[i] = …` | `index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `Deref` | auto-deref | `deref(&self) -> &Self.Target` |
@@ -1020,6 +1021,14 @@ Iterators are single-use unless they implement `Clone`. Use `.by_ref()`
 when you want to consume only part of an iterator and keep iterating
 later.
 
+### Iterator constructors and reverse adapter
+
+`core.base` re-exports standalone iterator constructors and types from
+`core.base.iterator`: `range`, `range_inclusive`, `empty`, `once`,
+`once_with` (`OnceWith`), `repeat`, `repeat_n`, `repeat_with`
+(`RepeatWith`), `count_from`, `from_fn`, `unfold`, `successors`, and
+the double-ended reverse adapter `Rev`.
+
 ---
 
 ## Cells (interior mutability)
@@ -1228,13 +1237,21 @@ let owned: &mut List<Int> = c.to_mut();   // clones if Borrowed
 
 The payload lives inline in the wrapper. Moving the wrapper can change the payload's address.
 
-### Raw pointer helpers
+### Raw pointer and memory helpers
 
 ```verum
 ptr_read(p)        ptr_write(p, value)         // unsafe
 drop_in_place(p)   forget(value)               // mem leaks
 is_null(p)         null_ptr<T>()
 ptr_offset(p, n)
+swap(&mut a, &mut b)                           // exchange values in place
+copy(dst, src, count)                          // overlap-safe copy
+copy_nonoverlapping(dst, src, count)           // non-overlapping copy
+memcmp(a, b, count)                            // raw byte comparison
+slice_from_raw_parts(ptr, len)                 // unsafe &[T]
+slice_from_raw_parts_mut(ptr, len)             // unsafe &mut [T]
+try_alloc(layout)  try_alloc_zeroed(layout)    // fallible allocation
+try_realloc(ptr, old_layout, new_size)
 ```
 
 ### Protocol implementations — Display is transparent, Debug is wrapped
@@ -1401,7 +1418,7 @@ literal `--` values passed to the program each occupy one position.
 
 `args_count()` returns the number of entries. `arg(i)` reads one entry as
 `Maybe<Text>` and returns `Maybe.None` for an index outside the list.
-`args_os()` iterates over the same entries as text. At the OS boundary,
+`args_os()` returns an `Args` iterator over the same entries as text. At the OS boundary,
 ill-formed UTF-8 is decoded with the standard replacement character.
 
 ### Environment variables
@@ -2003,6 +2020,16 @@ fn main() {
     assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
 }
 ```
+
+---
+
+## Root result aliases and version constants
+
+`core.base` also exports the convenience result aliases `TextResult<T>`
+(`Result<T, Text>`) and `StdResult<T>` (`Result<T, Error>`), plus the
+standard-library version constants `VERSION` (`&Text`), `VERSION_MAJOR` /
+`MAJOR_VERSION`, `VERSION_MINOR` / `MINOR_VERSION`, and `VERSION_PATCH` /
+`PATCH_VERSION`.
 
 ---
 

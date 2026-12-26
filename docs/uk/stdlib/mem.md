@@ -5,7 +5,7 @@ description: "CBGR (посилання з поколіннями та повно
 status: partial
 locale: "uk"
 canonicalId: "stdlib/mem"
-canonicalSha256: "417f97548e4a9ae1"
+canonicalSha256: "f29d3821f86f1779"
 slug: "/uk/docs/stdlib/mem"
 ---
 
@@ -468,7 +468,9 @@ fn with_global_allocator() -> Result<Int, AllocError> {
 
 ### Статистика слябової купи {#slab-heap-statistics}
 
-`AllocatorLocalHeap.new(thread_id)` створює явну купу. Її знімок `stats()` підраховує успішні алокації, деалокації, прямі великі відображення, сукупно запитані байти та поточно відображені сляб-сторінки. Загальнопроцесна функція `mapped_slab_pages()` підраховує відображення слябів у всіх цих купах. Порожня сторінка може залишатися відображеною для повторного використання. Викличте `release_empty_pages()` на власнику, щоб зібрати повернені слоти та зняти відображення порожніх сторінок. Успішний результат повертає кількість звільнених сторінок.
+`AllocatorLocalHeap.new(thread_id)` створює явну купу (поряд із
+`TieredAllocator`, `SimpleAllocator` та `MemStackAllocator`). Її знімок
+`stats() -> AllocStats` підраховує успішні алокації, деалокації, прямі великі відображення, сукупно запитані байти та поточно відображені сляб-сторінки. Загальнопроцесна функція `mapped_slab_pages()` підраховує відображення слябів у всіх цих купах. Порожня сторінка може залишатися відображеною для повторного використання. Викличте `release_empty_pages()` на власнику, щоб зібрати повернені слоти та зняти відображення порожніх сторінок. Успішний результат повертає кількість звільнених сторінок.
 
 Для живого блоку, отриманого безпосередньо з `cbgr_alloc` або `cbgr_realloc`, небезпечна функція `get_header_from_ptr` зчитує його вбудований заголовок CBGR.
 
@@ -627,6 +629,10 @@ type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
 fn get_thread_epoch_cache() -> &mut EpochCache;
 fn cached_epoch() -> UInt64;
 fn invalidate_epoch_cache();
+
+// Детерміновані тестові засоби керування епохами
+fn reset_for_tests();
+fn increment_epoch_for_tests() -> UInt64;
 ```
 
 ---
@@ -891,10 +897,17 @@ fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
 fn segment_free(seg: &mut MemSegment);
 fn segment_abandon(seg: &mut MemSegment);
 fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+fn get_segment_stats() -> SegmentStats;   // поряд із по-зрізовим SliceInfo
 ```
 
-Алокації групуються у 73 класи розмірів з інтервалами ~12.5%
-(див. `size_class.vr`). Малі об’єкти надходять із локальних для потоку
+Алокації групуються у `BIN_COUNT` (73) класів розмірів з інтервалами ~12.5%
+(`SIZE_CLASSES`, `BIN_HUGE`, `BIN_FULL`, `QUEUE_COUNT`,
+`SMALL_SIZE_MAX`, `MEDIUM_SIZE_MAX`, `LARGE_SIZE_MAX`,
+`HUGE_SIZE_THRESHOLD`, `PageKind`, `SizeClassStats`, а також допоміжні функції
+`size_to_bin`, `bin_to_size`, `slices_for_bin`, `page_size_for_bin`,
+`blocks_per_page`, `aligned_size`, `is_small_size`, `is_medium_size`,
+`is_large_size`, `is_huge_size`, `page_kind_for_bin`, `optimal_bin`,
+`fragmentation_percent` у `size_class.vr`). Малі об’єкти надходять із локальних для потоку
 сегментів через `segment_alloc`; середні / великі алокації обліковуються
 окремо.
 
@@ -983,7 +996,8 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 
 Кожен потік володіє власною купою. Звільнення з іншого потоку додає повернений блок до атомарного списку його сторінки-власника.
 
-Кожна слябова сторінка резервує 128 байтів для свого заголовка. За її неперервним сховищем блоків іде по одному байту покоління на блок. `blocks_per_page(bin)` враховує обидві області. Сторінка розміром 64 KiB вміщує 7 267 восьмибайтових блоків.
+Кожна слябова сторінка резервує 128 байтів (`PAGE_HEADER_SIZE`) для свого
+`HeapPageHeader`. За її неперервним сховищем блоків іде по одному байту покоління на блок. `blocks_per_page(bin)` враховує обидві області. Сторінка розміром 64 KiB вміщує 7 267 восьмибайтових блоків.
 
 `PageQueue.peek()` повертає відображену адресу передньої сторінки. Небезпечні методи `push_front`, `push_back` і `remove` вимагають ексклюзивно належної черги. Прив’язана сторінка має залишатися відображеною за тією самою адресою до видалення. Видалення сторінки, що належить іншій черзі, повертає `false` та зберігає обидві черги.
 
@@ -1156,6 +1170,10 @@ commit(event: CapEvent) -> UInt64                // спільний хвіст 
 
 `recent(n)` переглядає щонайбільше 256 слотів і повертає події в порядку зростання порядкового номера. Недодатний запит повертає порожній список. Читач захоплює слот під час копіювання корисного навантаження та пропускає зайнятий або перезаписаний слот. Кожна повернена подія є незалежним знімком, тому наступні фіксації та тестове скидання не змінюють уже поверненого вмісту.
 
+На корені парасолькового модуля `core.mem` допоміжні функції кільцевого буфера без префіксів
+реекспортуються як `commit_cap_event`, `recent_cap_events`, `cap_event_count`,
+`enable_cap_audit`, `disable_cap_audit` та `cap_audit_is_enabled`.
+
 ---
 
 ## Діагностика лише для читання {#read-only-diagnostics}
@@ -1200,6 +1218,7 @@ implement CallFrame {
 ### Функції {#functions}
 
 ```verum
+header_view_of(header: &AllocationHeader) -> MemHeaderView
 live_allocations() -> List<MemHeaderView>
 live_allocation_count() -> Int
 current_call_stack(skip: Int) -> List<CallFrame>
@@ -1261,9 +1280,23 @@ FFI або коли можете довести безпеку іншими за
 ## Константи {#constants-3}
 
 ```verum
+// Розмітка AllocationHeader і прапорці (core.mem.header)
+const HEADER_SIZE:     Int    = 32;
+const HEADER_ALIGN:    Int    = 32;
 const GEN_INITIAL:     UInt32 = 1;
 const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
 const GEN_UNALLOCATED: UInt32 = 0;
+
+// Бітові константи AllocationFlags
+const FLAG_PINNED:      UInt32 = 1 << 0;
+const FLAG_LEAKED:      UInt32 = 1 << 1;
+const FLAG_SHARED:      UInt32 = 1 << 2;
+const FLAG_WEAK:        UInt32 = 1 << 3;
+const FLAG_CAPABILITY:  UInt32 = 1 << 4;
+const FLAG_ARENA:       UInt32 = 1 << 5;
+const FLAG_NUMA_PINNED: UInt32 = 1 << 6;
+const FLAG_LARGE:       UInt32 = 1 << 7;
+const FLAG_BORROWED:    UInt32 = 1 << 8;
 
 const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
 const DEFAULT_SYNC_INTERVAL: Int = 1000;      // період ресинхронізації кешу епох

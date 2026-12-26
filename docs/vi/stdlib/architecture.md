@@ -5,7 +5,7 @@ description: "Thư viện Hệ thống Kiểu Kiến trúc ATS-V — các nguyê
 status: regression-only
 locale: "vi"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "59f8bbf8112d29f9"
+canonicalSha256: "d5456be468e133ba"
 slug: "/vi/docs/stdlib/architecture"
 ---
 
@@ -475,7 +475,10 @@ và `AdjunctionVerdict` (`Accepted`, `BrokenAdjointPair`,
 `PreservationFailure`, `GainClaimFailure`). Các chuỗi tuần tự hợp thành
 thông qua `RefactoringChain` và `ChainAnalysis`; chuỗi rỗng bị từ chối
 bởi `chain_acceptance_predicate` (được ghim bởi `empty_chain_rejected_pin`
-và `verdict_acceptance_uniqueness_pin`).
+và `verdict_acceptance_uniqueness_pin`). Các hàm trợ giúp thuần túy:
+`canonical_adjunction_tag`, `refactoring_direction_tag`,
+`adjunction_verdict_tag`, `adjunction_verdict_is_accepted`,
+`all_preservation_holds` và `all_gain_holds`.
 
 ## Bộ kiểm tra tương đương Yoneda (`yoneda.vr`) {#yoneda-equivalence-checker-yoneda-vr}
 
@@ -497,7 +500,10 @@ public type YonedaVerdict is {
 khác rỗng và `all_agreements_agree` thỏa mãn; `count_disagreements`
 kiểm đếm các mục `Disagree`, và cầu nối nhân
 `kernel_arch_yoneda_canonical_roster_complete` đòi hỏi phải có đủ
-danh sách năm người quan sát.
+danh sách năm người quan sát. Các hàm trợ giúp và ghim hỗ trợ:
+`observation_observer_tag`, `agreement_status_tag`,
+`empty_agreements_not_equivalent_pin` và
+`agreement_status_disjoint_pin`.
 
 ## Hợp thành (`composition.vr`) {#composition-composition-vr}
 
@@ -523,7 +529,8 @@ trên đồ thị phụ thuộc đã mount (trả về bởi
 - `CapabilityClosure` (`"capability_closure"`) — mọi năng lực được yêu cầu đều được công khai bởi một cog sản xuất hoặc được đăng ký với `transfers_privilege: true` trong `capability_ontology`.
 
 `CorpusReport` tổng hợp `total_cogs` và `violations: List<CorpusViolation>`
-với các hàm trợ giúp `corpus_report_empty()` và `corpus_report_is_load_bearing`.
+với các hàm trợ giúp `corpus_invariant_tag`, `corpus_invariant_name`,
+`corpus_report_empty()` và `corpus_report_is_load_bearing`.
 
 ## Bộ điều phối pha (`phase.vr`) {#phase-orchestrator-phase-vr}
 

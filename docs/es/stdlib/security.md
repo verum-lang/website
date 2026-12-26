@@ -5,7 +5,7 @@ description: La biblioteca estándar de seguridad — primitivas criptográficas
 status: partial
 locale: "es"
 canonicalId: "stdlib/security"
-canonicalSha256: "f3d5d7e27e694bf2"
+canonicalSha256: "a8db167dc67ec1bd"
 slug: "/es/docs/stdlib/security"
 ---
 
@@ -195,6 +195,39 @@ un bloqueo envenenado produce `Maybe.None`. El primer escritor que recupera
 una caché envenenada reemplaza su contenido con la nueva entrada.
 
 Fuente: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+
+## Credenciales, OIDC y registros de transparencia {#credentials-oidc-transparency-log}
+
+Tres módulos de seguridad de capa superior comparten credenciales, verificación de identidad federada y auditabilidad de solo adición entre `core.storage`, `core.cog` y `core.security`:
+
+| Módulo | Rol | Superficie pública clave |
+|---|---|---|
+| `core.security.aws_credentials` | Autoridad única para material de credenciales de AWS IAM / STS compartida por `core.security.secrets.aws` y `core.storage.s3.signing` (Anillo 5) | `AwsCredentials.new`, `.with_session_token`, `.access_key_id`; `Debug` siempre muestra `AwsCredentials([redacted])` |
+| `core.security.oidc` | Descubrimiento OpenID Connect (`/.well-known/openid-configuration`), obtención de JWKS con caché TTL y validación JWT RFC 8725 (Anillo 5.5) | `OidcProviderConfig`, `DiscoveryError`, `Jwks`, `decode_jwks`, `jwks_lookup`, `JwksCache`, `jwks_cache_new`, `OidcAudience`, `OidcVerifyOptions`, `verify_options_default`, `OidcVerifier`, `well_known_issuer`, `ISSUER_GITHUB_ACTIONS`, `ISSUER_GITLAB_CI`, `ISSUER_SIGSTORE_PUBLIC`, `ISSUER_GOOGLE`, `ISSUER_BUILDKITE`, `ISSUER_CIRCLECI` |
+| `core.security.transparency_log` | Registro de transparencia de solo adición direccionado por teselas RFC 6962 / RFC 9162 con compromisos `SignedTreeHead` en Ed25519 y pruebas de consistencia (Anillo 5.5) | `TILE_SIZE` (256), `LogLeaf`, `SignedTreeHead`, `TileCoord`, `Tile`, `LogError`, `TransparencyLog`, `new`, `append`, `sign_current_tree_head`, `verify_sth`, `inclusion_proof`, `verify_inclusion`, `consistency_proof`, `verify_consistency`, `tiles_for_inclusion`, `tile_at`, `canonical_sth_message` |
+
+```verum
+mount core.security.aws_credentials.{AwsCredentials};
+mount core.security.oidc.{
+    OidcAudience, verify_options_default, well_known_issuer, ISSUER_GITHUB_ACTIONS,
+};
+mount core.security.x509.oid.{Oid};
+
+fn configure_identity() {
+    // Contenedor de credenciales AWS redactado compartido por Secrets Manager y S3 SigV4.
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-material")
+        .with_session_token("sts-session-token");
+    assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
+
+    // Opciones del verificador OIDC para publicación de confianza (coincidencia exacta de emisor + audiencia).
+    let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
+    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+
+    // Igualdad por valor y hash de OID X.509.
+    let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);
+    assert_eq(sha256_rsa, Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]));
+}
+```
 
 ## Enlaces rápidos {#quick-links}
 

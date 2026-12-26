@@ -6,7 +6,7 @@ status: partial
 status_detail: "통합 재내보내기, URL, CIDR, HTTP 캐시, HTTP 범위 및 URI 템플릿 모듈은 인터프리터에서 검증되었습니다. TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket 스위트는 전체 계층 간 및 실제 소켓 하네스가 마련될 때까지 partial 또는 regression-only 커버리지를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/net"
-canonicalSha256: "e7db8f8155d7621b"
+canonicalSha256: "6dc3013b90c810c9"
 slug: "/ko/docs/stdlib/net"
 ---
 
@@ -58,6 +58,8 @@ Windows에서는 `kernel32.dll`/`ntdll.dll`/Winsock 시스템 ABI)를 준수해�
 | Link 헤더 | `core.net.link_header` | RFC 8288 `LinkEntry`, `parse`, `find_rel`, `format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | URI 템플릿 | `core.net.uri_template` | RFC 6570 `UriTemplate.parse`, `expand`, `TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | IPv6 정규화 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
+
+외부 API를 확장하지 않으면서 위의 전송 계층과 코덱을 지원하는 두 개의 추가 내부 모듈(`public(in core.net)`)이 있습니다. `core.net.header_huffman`은 HTTP/2 HPACK과 HTTP/3 QPACK 모두가 사용하는 공유 RFC 7541 §5.2 허프만 인코더/디코더를 구현하며, `core.net.readiness`는 소켓 전송 계층이 공유하는 논블로킹 `AsyncIoReady` 디스크립터 준비 상태 퓨처(future)를 제공합니다.
 
 ## 적절한 계층 선택하기 {#choosing-the-right-layer}
 

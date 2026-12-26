@@ -5,7 +5,7 @@ description: "컴파일러 내장 함수 — 산술, 비트 연산, 부동 소�
 status: partial
 locale: "ko"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "49fc92b63e75fd0e"
+canonicalSha256: "27253e9fc5e98698"
 slug: "/ko/docs/stdlib/intrinsics"
 ---
 
@@ -346,6 +346,7 @@ slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
 slice_get_unchecked<T>(s: &[T], i: Int) -> &T
 slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
 slice_subslice<T>(s: &[T], start, end) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
 slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
 slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
 
@@ -801,7 +802,18 @@ gpu_marker_pop()
 
 원시 `@intrinsic("future_poll_sync")` 및 `@intrinsic("exec_with_recovery")` 연산에는 구현이 없습니다. 이러한 선언에 대한 호출은 VM에 의해 거부되며, AOT 로어링은 도달 가능한 지원되지 않는 선언을 거부합니다. 이러한 원시 연산으로부터 대기 결과나 성공적인 복구를 추론해서는 안 됩니다. 폴링에는 타입 지정 Future 인터페이스를 사용하십시오. 복구 API에는 별도의 구현과 검증이 필요합니다.
 
-그 밖의 원시 선언에는 `spawn_with_env`, `executor_spawn`, `executor_block_on`, `default_executor`, `spawn_supervised`, `supervisor_set_parent`가 포함됩니다. 이들의 계약은 모듈에 선언된 `Raw*` 핸들 타입을 사용합니다. 타입 지정 API와 그 제한 사항은 [비동기](/ko/docs/stdlib/async) 및 [런타임](/ko/docs/stdlib/runtime)을 참조하십시오.
+`core.intrinsics`에서 재내보내기되는 그 밖의 원시 선언에는
+`spawn_with_env`, `executor_spawn`, `executor_block_on`, `default_executor`,
+`default_io_driver`, `global_allocator`, `middleware_chain_empty`,
+`single_thread_block_on`, `async_sleep_ms`, `async_sleep_ns`,
+`spawn_supervised`, `supervisor_log_escalation`, `supervisor_set_parent`가
+포함되며, `RecoveryError`(`RawRecoveryError`에서 재내보내기)와 불투명 핸들
+래퍼 `RawJoinHandleOpaque`, `RawExecutorHandle`, `RawFutureHandle`,
+`RawSupervisorHandleOpaque`, `RawChildSpecOpaque`, `RawExecutionEnvOpaque`,
+`RawRecoveryContextOpaque`, `RawCircuitBreakerOpaque`, `RawIODriverHandle`,
+`RawMiddlewareChainOpaque`, `RawSingleThreadExecutorOpaque`도 함께 제공됩니다.
+타입 지정 API와 그 제한 사항은 [비동기](/ko/docs/stdlib/async) 및
+[런타임](/ko/docs/stdlib/runtime)을 참조하십시오.
 
 ### TLS(`runtime/tls.vr`) {#tls-runtime-tls-vr}
 
@@ -970,6 +982,8 @@ fn snapshot(source: &Text) -> (Text, Int) {
 | `int_to_text(Int)`, `float_to_text(Float)` | 소유된 `Text` |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | 바이트 슬라이스에 대한 `Char` 및 `(Char, Int)` |
 | `char_encode_utf8(ch, buf)` | 가변 바이트 슬라이스에 기록된 UTF-8 바이트 수 |
+| `char_is_alphabetic`, `char_is_numeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | 유니코드 문자 분류 술어 (`Char -> Bool`) |
+| `char_to_uppercase`, `char_to_lowercase`, `char_escape_debug`, `char_general_category` | 대소문자 매핑, 디버그 이스케이프 및 유니코드 일반 범주 조회 |
 
 
 ### 실행 계층(`runtime/tier.vr`) {#execution-tier-runtime-tier-vr}

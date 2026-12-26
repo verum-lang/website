@@ -5,7 +5,7 @@ description: "Библиотека архитектурной системы т�
 status: regression-only
 locale: "ru"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "59f8bbf8112d29f9"
+canonicalSha256: "d5456be468e133ba"
 slug: "/ru/docs/stdlib/architecture"
 ---
 
@@ -482,7 +482,11 @@ public type CounterfactualReport is {
 `PreservationFailure`, `GainClaimFailure`). Последовательные цепочки
 компонуются через `RefactoringChain` и `ChainAnalysis`; пустые цепочки
 отклоняются предикатом `chain_acceptance_predicate` (закреплено через
-`empty_chain_rejected_pin` и `verdict_acceptance_uniqueness_pin`).
+`empty_chain_rejected_pin` и `verdict_acceptance_uniqueness_pin`). Чистые
+вспомогательные функции: `canonical_adjunction_tag`,
+`refactoring_direction_tag`, `adjunction_verdict_tag`,
+`adjunction_verdict_is_accepted`, `all_preservation_holds` и
+`all_gain_holds`.
 
 ## Проверка эквивалентности по Йонеде (`yoneda.vr`) {#yoneda-equivalence-checker-yoneda-vr}
 
@@ -504,7 +508,9 @@ public type YonedaVerdict is {
 тогда, когда `agreements` непуст и выполняется `all_agreements_agree`;
 `count_disagreements` подсчитывает записи `Disagree`, а мост ядра
 `kernel_arch_yoneda_canonical_roster_complete` требует присутствия полного
-реестра из пяти наблюдателей.
+реестра из пяти наблюдателей. Вспомогательные функции и закрепители (pins):
+`observation_observer_tag`, `agreement_status_tag`,
+`empty_agreements_not_equivalent_pin` и `agreement_status_disjoint_pin`.
 
 ## Композиция (`composition.vr`) {#composition-composition-vr}
 
@@ -531,7 +537,8 @@ public type YonedaVerdict is {
 - `CapabilityClosure` (`"capability_closure"`) — каждая требуемая возможность предоставляется пакетом-производителем или зарегистрирована с `transfers_privilege: true` в `capability_ontology`.
 
 `CorpusReport` агрегирует `total_cogs` и `violations: List<CorpusViolation>`
-со вспомогательными функциями `corpus_report_empty()` и
+со вспомогательными функциями `corpus_invariant_tag`,
+`corpus_invariant_name`, `corpus_report_empty()` и
 `corpus_report_is_load_bearing`.
 
 ## Оркестратор фазы (`phase.vr`) {#phase-orchestrator-phase-vr}

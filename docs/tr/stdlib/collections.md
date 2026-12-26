@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — anlam ba
 status: partial
 locale: "tr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "133b1ef06cf1ead6"
+canonicalSha256: "9bbceb8122e8edbc"
 slug: "/tr/docs/stdlib/collections"
 ---
 
@@ -37,7 +37,7 @@ fn main() {
 |---|---|
 | `core.prelude` *(otomatik)* | `List`, `Map`, `Set` |
 | `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
-| `mount core.collections.{...};` *(kök yeniden dışa aktarımları)* | `List` (+ yineleyiciler, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, yineleyiciler, `map`), `Set` (+ yineleyiciler, `set`), `Multiset` (+ yineleyiciler), `Deque` (+ yineleyiciler, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ girdiler, yineleyiciler, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, sabitler `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| `mount core.collections.{...};` *(kök yeniden dışa aktarımları)* | `List` (+ yineleyiciler, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, yineleyiciler, `map`), `Set` (+ yineleyiciler, `set`), `Multiset` (+ yineleyiciler), `Deque` (+ yineleyiciler, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ girdiler, yineleyiciler, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`MIN_PRECISION`/`MAX_PRECISION`/`DEFAULT_PRECISION`, `CountMinSketch`/`CountMinError`, sabitler `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
 | **Alt modül bağlantısı gerekli** *(kökte yeniden dışa aktarılmaz)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## Modül durumu {#module-status}
@@ -1531,7 +1531,8 @@ merged.merge(&other)?;
 ```
 
 Küçük aralık doğrusal sayım düzeltmeli Flajolet vd. 2007. Duyarlılık
-`p ∈ [4, 16]` bellek/doğruluğu denetler: p=14 Redis PFCOUNT varsayılanıdır.
+`p ∈ [MIN_PRECISION, MAX_PRECISION]` (`4..=16`) bellek ve doğruluğu denetler;
+`DEFAULT_PRECISION` (`14`) Redis `PFCOUNT` varsayılanıyla eşleşir.
 
 ### `CountMinSketch` {#countminsketch}
 

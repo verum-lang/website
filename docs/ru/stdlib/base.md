@@ -5,7 +5,7 @@ description: "Прелюдия Verum — Maybe, Result, Iterator, протоко
 status: partial
 locale: "ru"
 canonicalId: "stdlib/base"
-canonicalSha256: "802d15e6e6acdc73"
+canonicalSha256: "cf3fd74f5a934442"
 slug: "/ru/docs/stdlib/base"
 ---
 
@@ -510,13 +510,14 @@ type FromResidual<R> is protocol {
 | `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | неявное копирование | расширяет `Clone`; только маркер |
 | `Default` | `T.default()` | `default() -> Self` |
-| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
-| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> FmtResult` |
+| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
+| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> Result<(), FormatError>` |
 | `Drop` | выход из области видимости | `drop(&mut self)` |
 | `Add<Rhs>` | `a + b` | `add(self, rhs: Rhs) -> Self.Output` |
 | `Sub`, `Mul`, `Div`, `Rem`, `Neg` | арифметика | аналогично |
 | `BitAnd`, `BitOr`, `BitXor`, `Not`, `Shl`, `Shr` | побитовые | аналогично |
-| `AddAssign`..`ShrAssign` | `a += b` и т. д. | составные на месте |
+| `AddAssign`, `SubAssign`, `MulAssign`, `DivAssign`, `RemAssign`, `BitAndAssign`, `BitOrAssign`, `BitXorAssign`, `ShlAssign`, `ShrAssign` | `a += b`, `a -= b`, … | составное присваивание на месте |
+| `Length` | `len(x)`, `is_empty(x)` | протокол длины контейнера + UFCS-помощники |
 | `Index<Idx>` | `xs[i]` | `index(&self, i: Idx) -> &Self.Output` |
 | `IndexMut<Idx>` | `xs[i] = …` | `index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `Deref` | авторазыменование | `deref(&self) -> &Self.Target` |
@@ -927,6 +928,14 @@ fn main() {
 
 Итераторы одноразовые, если только они не реализуют `Clone`. Используйте `.by_ref()`, когда хотите потребить только часть итератора и продолжить итерацию позже.
 
+### Конструкторы итераторов и обратный адаптер {#iterator-constructors-and-reverse-adapter}
+
+`core.base` реэкспортирует автономные конструкторы и типы итераторов из
+`core.base.iterator`: `range`, `range_inclusive`, `empty`, `once`,
+`once_with` (`OnceWith`), `repeat`, `repeat_n`, `repeat_with`
+(`RepeatWith`), `count_from`, `from_fn`, `unfold`, `successors` и
+двусторонний обратный адаптер `Rev`.
+
 ---
 
 ## Ячейки (внутренняя мутабельность) {#cells-interior-mutability}
@@ -1098,13 +1107,21 @@ let owned: &mut List<Int> = c.to_mut();   // клонирует, если Borrow
 
 Полезная нагрузка размещается встроенно внутри обёртки. Перемещение обёртки может изменить адрес полезной нагрузки.
 
-### Вспомогательные функции для сырых указателей {#raw-pointer-helpers}
+### Вспомогательные функции для сырых указателей и памяти {#raw-pointer-and-memory-helpers}
 
 ```verum
 ptr_read(p)        ptr_write(p, value)         // unsafe
 drop_in_place(p)   forget(value)               // утечки памяти
 is_null(p)         null_ptr<T>()
 ptr_offset(p, n)
+swap(&mut a, &mut b)                           // обмен значений на месте
+copy(dst, src, count)                          // безопасное при перекрытии копирование
+copy_nonoverlapping(dst, src, count)           // неперекрывающееся копирование
+memcmp(a, b, count)                            // сырое побайтовое сравнение
+slice_from_raw_parts(ptr, len)                 // unsafe &[T]
+slice_from_raw_parts_mut(ptr, len)             // unsafe &mut [T]
+try_alloc(layout)  try_alloc_zeroed(layout)    // аллокация с возможным отказом
+try_realloc(ptr, old_layout, new_size)
 ```
 
 ### Реализации протоколов — Display прозрачен, Debug оборачивает {#protocol-implementations-display-is-transparent-debug-is-wrapped}
@@ -1243,7 +1260,7 @@ let total = dbg(items.iter().filter(|x| x.is_active()).count());
 
 `args()` возвращает имя программы, за которым следуют её аргументы, в виде `List<Text>`. В интерпретаторе нулевой индекс — путь к входному файлу. В нативном исполняемом файле это имя программы, переданное операционной системой. Пустые аргументы и литеральные значения `--`, переданные программе, занимают по одной позиции.
 
-`args_count()` возвращает количество записей. `arg(i)` читает одну запись как `Maybe<Text>` и возвращает `Maybe.None` для индекса за пределами списка. `args_os()` итерируется по тем же записям в виде текста. На границе с ОС некорректный UTF-8 декодируется стандартным символом замены.
+`args_count()` возвращает количество записей. `arg(i)` читает одну запись как `Maybe<Text>` и возвращает `Maybe.None` для индекса за пределами списка. `args_os()` возвращает итератор `Args` по тем же записям в виде текста. На границе с ОС некорректный UTF-8 декорируется стандартным символом замены.
 
 ### Переменные окружения {#environment-variables}
 
@@ -1783,6 +1800,16 @@ fn main() {
     assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
 }
 ```
+
+---
+
+## Корневые псевдонимы результатов и константы версии {#root-result-aliases-and-version-constants}
+
+`core.base` также экспортирует удобные псевдонимы результатов `TextResult<T>`
+(`Result<T, Text>`) и `StdResult<T>` (`Result<T, Error>`), а также
+константы версии стандартной библиотеки `VERSION` (`&Text`), `VERSION_MAJOR` /
+`MAJOR_VERSION`, `VERSION_MINOR` / `MINOR_VERSION` и `VERSION_PATCH` /
+`PATCH_VERSION`.
 
 ---
 

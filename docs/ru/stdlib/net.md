@@ -6,7 +6,7 @@ status: partial
 status_detail: "Зонтичные реэкспорты, модули URL, CIDR, HTTP-кэша, HTTP-диапазонов и URI-шаблонов проверены в интерпретаторе; наборы тестов для TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket имеют частичное покрытие или статус regression-only в ожидании полноценных межуровневых и сокетных тестовых стендов."
 locale: "ru"
 canonicalId: "stdlib/net"
-canonicalSha256: "e7db8f8155d7621b"
+canonicalSha256: "6dc3013b90c810c9"
 slug: "/ru/docs/stdlib/net"
 ---
 
@@ -62,6 +62,8 @@ DNS-резолвер на чистом Verum, стеки протоколов TL
 | Заголовки Link | `core.net.link_header` | `LinkEntry`, `parse`, `find_rel`, `format_link_header` по RFC 8288 | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | Шаблоны URI | `core.net.uri_template` | `UriTemplate.parse`, `expand`, `TemplateValue` по RFC 6570 | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | Канонический IPv6 | `core.net.ipv6_canonical` | `format_ipv6`, `canonicalize`, `equal_addresses` по RFC 5952 | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
+
+Два дополнительных внутренних модуля (`public(in core.net)`) поддерживают перечисленные выше транспорты и кодеки без расширения внешнего API: `core.net.header_huffman` реализует общий кодер/декодер Хаффмана по RFC 7541 §5.2, используемый как в HTTP/2 HPACK, так и в HTTP/3 QPACK, а `core.net.readiness` предоставляет неблокирующую футуру готовности дескриптора `AsyncIoReady`, общую для сокетных транспортов.
 
 ## Выбор подходящего уровня {#choosing-the-right-layer}
 

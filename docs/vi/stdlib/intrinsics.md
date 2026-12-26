@@ -5,7 +5,7 @@ description: "Các hàm nội tại trình biên dịch — số học, xử lý
 status: partial
 locale: "vi"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "49fc92b63e75fd0e"
+canonicalSha256: "27253e9fc5e98698"
 slug: "/vi/docs/stdlib/intrinsics"
 ---
 
@@ -481,6 +481,7 @@ slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
 slice_get_unchecked<T>(s: &[T], i: Int) -> &T
 slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
 slice_subslice<T>(s: &[T], start, end) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
 slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
 slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
 
@@ -1122,12 +1123,18 @@ hỗ trợ có thể đi tới được. Không thể suy ra kết quả đang c
 thành công từ các thao tác thô này. Hãy dùng giao diện `Future` có kiểu cho
 việc thăm dò; các API khôi phục cần phần triển khai và xác thực riêng.
 
-Các khai báo thô khác gồm `spawn_with_env`, `executor_spawn`,
-`executor_block_on`, `default_executor`, `spawn_supervised` và
-`supervisor_set_parent`. Hợp đồng của chúng sử dụng các kiểu handle `Raw*`
-được khai báo trong mô-đun. Xem [bất đồng bộ](/vi/docs/stdlib/async) và
-[thời gian chạy](/vi/docs/stdlib/runtime) để biết các API có kiểu và các hạn
-chế của chúng.
+Các khai báo thô khác được tái xuất từ `core.intrinsics` gồm `spawn_with_env`,
+`executor_spawn`, `executor_block_on`, `default_executor`, `default_io_driver`,
+`global_allocator`, `middleware_chain_empty`, `single_thread_block_on`,
+`async_sleep_ms`, `async_sleep_ns`, `spawn_supervised`,
+`supervisor_log_escalation` và `supervisor_set_parent`, cùng với
+`RecoveryError` (được tái xuất từ `RawRecoveryError`) và các kiểu bọc handle
+mờ đục `RawJoinHandleOpaque`, `RawExecutorHandle`, `RawFutureHandle`,
+`RawSupervisorHandleOpaque`, `RawChildSpecOpaque`, `RawExecutionEnvOpaque`,
+`RawRecoveryContextOpaque`, `RawCircuitBreakerOpaque`, `RawIODriverHandle`,
+`RawMiddlewareChainOpaque` và `RawSingleThreadExecutorOpaque`. Xem
+[bất đồng bộ](/vi/docs/stdlib/async) và [thời gian chạy](/vi/docs/stdlib/runtime)
+để biết các API có kiểu và các hạn chế của chúng.
 
 ### TLS (`runtime/tls.vr`) {#tls-runtime-tls-vr}
 
@@ -1317,6 +1324,8 @@ gồm các giá trị được tạo tại thời gian chạy.
 | `int_to_text(Int)`, `float_to_text(Float)` | `Text` có quyền sở hữu |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | `Char` và `(Char, Int)` cho một lát cắt byte |
 | `char_encode_utf8(ch, buf)` | Số byte UTF-8 đã ghi vào lát cắt byte khả biến |
+| `char_is_alphabetic`, `char_is_numeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | Vị từ phân loại ký tự Unicode (`Char -> Bool`) |
+| `char_to_uppercase`, `char_to_lowercase`, `char_escape_debug`, `char_general_category` | Ánh xạ chữ hoa/thường, thoát chuỗi gỡ lỗi và tra cứu phân loại tổng quát Unicode |
 
 
 ### Tầng thực thi (`runtime/tier.vr`) {#execution-tier-runtime-tier-vr}

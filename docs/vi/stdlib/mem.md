@@ -5,7 +5,7 @@ description: Tham chiếu thế hệ dựa trên quyền năng (CBGR) — Heap, 
 status: partial
 locale: "vi"
 canonicalId: "stdlib/mem"
-canonicalSha256: "417f97548e4a9ae1"
+canonicalSha256: "f29d3821f86f1779"
 slug: "/vi/docs/stdlib/mem"
 ---
 
@@ -475,7 +475,7 @@ bảo toàn quyền ghi cấp phát được giữ lại xuyên qua `retain_copy
 
 ### Thống kê heap dạng slab {#slab-heap-statistics}
 
-`AllocatorLocalHeap.new(thread_id)` tạo một heap tường minh. Bản chụp `stats()` của nó đếm các lượt cấp phát thành công, lượt giải phóng, lượt ánh xạ lớn trực tiếp, tổng số byte đã yêu cầu tích lũy và số trang slab đang được ánh xạ hiện tại. Hàm `mapped_slab_pages()` toàn tiến trình đếm các ánh xạ slab trên toàn bộ các heap này. Một trang trống có thể tiếp tục được giữ ánh xạ để tái sử dụng. Gọi `release_empty_pages()` trên chủ sở hữu để thu gom các ô đã trả về và hủy ánh xạ các trang trống. Kết quả thành công trả về số lượng trang đã được giải phóng.
+`AllocatorLocalHeap.new(thread_id)` tạo một heap tường minh (cùng với `TieredAllocator`, `SimpleAllocator` và `MemStackAllocator`). Bản chụp `stats() -> AllocStats` của nó đếm các lượt cấp phát thành công, lượt giải phóng, lượt ánh xạ lớn trực tiếp, tổng số byte đã yêu cầu tích lũy và số trang slab đang được ánh xạ hiện tại. Hàm `mapped_slab_pages()` toàn tiến trình đếm các ánh xạ slab trên toàn bộ các heap này. Một trang trống có thể tiếp tục được giữ ánh xạ để tái sử dụng. Gọi `release_empty_pages()` trên chủ sở hữu để thu gom các ô đã trả về và hủy ánh xạ các trang trống. Kết quả thành công trả về số lượng trang đã được giải phóng.
 
 Đối với khối còn sống lấy trực tiếp từ `cbgr_alloc` hoặc `cbgr_realloc`, hàm không an toàn `get_header_from_ptr` đọc tiêu đề CBGR nội tuyến của nó.
 
@@ -634,6 +634,10 @@ type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
 fn get_thread_epoch_cache() -> &mut EpochCache;
 fn cached_epoch() -> UInt64;
 fn invalidate_epoch_cache();
+
+// Điều khiển kỷ nguyên tất định chỉ dùng cho kiểm thử
+fn reset_for_tests();
+fn increment_epoch_for_tests() -> UInt64;
 ```
 
 ---
@@ -896,12 +900,19 @@ fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
 fn segment_free(seg: &mut MemSegment);
 fn segment_abandon(seg: &mut MemSegment);
 fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+fn get_segment_stats() -> SegmentStats;   // cùng với SliceInfo theo từng lát cắt
 ```
 
-Các lượt cấp phát được gom nhóm thành 73 lớp kích thước giãn cách theo khoảng ~12,5%
-(xem `size_class.vr`). Các đối tượng nhỏ được lấy từ phân đoạn cục bộ luồng
-thông qua `segment_alloc`; các cấp phát vừa / lớn được theo dõi sổ sách
-riêng biệt.
+Các lượt cấp phát được gom nhóm thành `BIN_COUNT` (73) lớp kích thước giãn cách theo khoảng ~12,5%
+(`SIZE_CLASSES`, `BIN_HUGE`, `BIN_FULL`, `QUEUE_COUNT`,
+`SMALL_SIZE_MAX`, `MEDIUM_SIZE_MAX`, `LARGE_SIZE_MAX`,
+`HUGE_SIZE_THRESHOLD`, `PageKind`, `SizeClassStats`, cùng các hàm trợ giúp
+`size_to_bin`, `bin_to_size`, `slices_for_bin`, `page_size_for_bin`,
+`blocks_per_page`, `aligned_size`, `is_small_size`, `is_medium_size`,
+`is_large_size`, `is_huge_size`, `page_kind_for_bin`, `optimal_bin`,
+`fragmentation_percent` trong `size_class.vr`). Các đối tượng nhỏ được lấy từ
+phân đoạn cục bộ luồng thông qua `segment_alloc`; các cấp phát vừa / lớn được
+theo dõi sổ sách riêng biệt.
 
 ---
 
@@ -988,7 +999,7 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 
 Mỗi luồng sở hữu heap riêng của mình. Một lượt giải phóng xuyên luồng thêm khối được trả lại vào danh sách nguyên tử của trang sở hữu nó.
 
-Mỗi trang slab dành riêng 128 byte cho tiêu đề của nó. Vùng lưu trữ khối liên tiếp theo sau bởi một byte thế hệ cho mỗi khối. `blocks_per_page(bin)` tính toán cho cả hai vùng này. Một trang 64 KiB chứa được 7.267 khối 8 byte.
+Mỗi trang slab dành riêng 128 byte (`PAGE_HEADER_SIZE`) cho `HeapPageHeader` của nó. Vùng lưu trữ khối liên tiếp theo sau bởi một byte thế hệ cho mỗi khối. `blocks_per_page(bin)` tính toán cho cả hai vùng này. Một trang 64 KiB chứa được 7.267 khối 8 byte.
 
 `PageQueue.peek()` trả về địa chỉ đã ánh xạ của trang đầu hàng đợi. Các phương thức không an toàn `push_front`, `push_back` và `remove` đòi hỏi một hàng đợi được sở hữu độc quyền. Một trang đã liên kết phải tiếp tục được ánh xạ tại cùng địa chỉ cho đến khi bị gỡ bỏ. Gỡ bỏ một trang thuộc về hàng đợi khác sẽ trả về `false` và giữ nguyên trạng thái của cả hai hàng đợi.
 
@@ -1161,6 +1172,10 @@ commit(event: CapEvent) -> UInt64                // phần đuôi dùng chung c�
 
 `recent(n)` kiểm tra tối đa 256 khe và trả về các sự kiện theo thứ tự tăng dần của số thứ tự. Một yêu cầu không dương trả về danh sách rỗng. Bên đọc giữ một khe trong khi sao chép dữ liệu của nó và bỏ qua khe đang bị chiếm hoặc đã bị ghi đè. Mỗi sự kiện trả về là một bản chụp độc lập, nên các lượt ghi nhận sau đó và thao tác đặt lại trong kiểm thử vẫn giữ nguyên nội dung đã trả về.
 
+Tại gốc bao quát `core.mem`, các hàm trợ giúp vòng không tiền tố được tái xuất dưới tên
+`commit_cap_event`, `recent_cap_events`, `cap_event_count`,
+`enable_cap_audit`, `disable_cap_audit` và `cap_audit_is_enabled`.
+
 ---
 
 ## Chẩn đoán chỉ đọc {#read-only-diagnostics}
@@ -1205,6 +1220,7 @@ implement CallFrame {
 ### Các hàm {#functions}
 
 ```verum
+header_view_of(header: &AllocationHeader) -> MemHeaderView
 live_allocations() -> List<MemHeaderView>
 live_allocation_count() -> Int
 current_call_stack(skip: Int) -> List<CallFrame>
@@ -1265,9 +1281,23 @@ giá trị. Số lượng phần tử phải không âm và tổng số byte ph�
 ## Hằng số {#constants-3}
 
 ```verum
+// Bố cục và cờ của AllocationHeader (core.mem.header)
+const HEADER_SIZE:     Int    = 32;
+const HEADER_ALIGN:    Int    = 32;
 const GEN_INITIAL:     UInt32 = 1;
 const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
 const GEN_UNALLOCATED: UInt32 = 0;
+
+// Các hằng số bit của AllocationFlags
+const FLAG_PINNED:      UInt32 = 1 << 0;
+const FLAG_LEAKED:      UInt32 = 1 << 1;
+const FLAG_SHARED:      UInt32 = 1 << 2;
+const FLAG_WEAK:        UInt32 = 1 << 3;
+const FLAG_CAPABILITY:  UInt32 = 1 << 4;
+const FLAG_ARENA:       UInt32 = 1 << 5;
+const FLAG_NUMA_PINNED: UInt32 = 1 << 6;
+const FLAG_LARGE:       UInt32 = 1 << 7;
+const FLAG_BORROWED:    UInt32 = 1 << 8;
 
 const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
 const DEFAULT_SYNC_INTERVAL: Int = 1000;      // chu kỳ đồng bộ lại bộ đệm kỷ nguyên

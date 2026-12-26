@@ -19,7 +19,7 @@ status_defects:
     summary: "在解释器下跨休眠（sleep）测量经过的时间并不可靠。请改为直接在两端读取时钟。"
 locale: "zh"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "cc81ad49c01eb345"
+canonicalSha256: "c0ed3ea13ff58b06"
 slug: "/zh/docs/stdlib/runtime"
 ---
 
@@ -87,7 +87,7 @@ slug: "/zh/docs/stdlib/runtime"
 
 ## 执行环境 — `runtime.env` {#execution-environment-runtime-env}
 
-`ExecutionEnv.new()` 创建一个不附带分配器、执行器或 I/O 驱动的独立根环境；`root.fork()` 会继承能力绑定、重试策略及已配置的运行时服务，同时为子环境分配新的 ID、代际追踪器、熔断器表和延迟栈。`ExecutionEnv` 提供 `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()` 以及 `cleanup()`（也会由 `Drop` 自动调用）。
+`ExecutionEnv.new()` 创建一个不附带分配器、执行器或 I/O 驱动的独立根环境；`root.fork()` 会继承能力绑定、重试策略及已配置的运行时服务，同时为子环境分配新的 ID、代际追踪器、熔断器表和延迟栈。它的四大支柱是 `MemoryContext`（携带 `ExecutionTier`）、`CapabilityContext`、`RecoveryContext`（包含 `RuntimeRestartPolicy`）以及 `ConcurrencyContext`（携带 `EnvIsolationLevel`）。`ExecutionEnv` 提供 `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()` 以及 `cleanup()`（也会由 `Drop` 自动调用）。
 
 若要将环境作用域限定于同步操作，请调用 `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>`，或实现 `RuntimeOperation` 协议（`fn apply(self, env: &mut ExecutionEnv)`）并将值传入 `run_operation`。进入带作用域的入口会压入一个线程局部上下文帧，并将其帧令牌写入 `RUNTIME_SCOPE_SLOT`（槽位 `12_u8`），因此 `core.runtime.is_initialized()` 可报告调用线程是否处于活跃的运行时作用域内；环境本身作为 `&mut ExecutionEnv` 显式传给回调，而不通过全局环境访问器获取。嵌套调用会压入独立帧并获得各自独立的环境；内部仿射守卫 `RuntimeFrame` 在析构时会弹出帧，从而在解释器下于正常返回与栈展开时均能恢复外层状态。初始化失败与上下文帧错误返回 `RuntimeScopeError`（`Initialization(RuntimeInitError) | Context(SysContextError)`）。原生回调入口在执行自有值复制时可能失败。
 
@@ -117,7 +117,7 @@ fn main() {
 - **熔断器（`EnvCircuitBreakers`）：** 八个 64 字节内联 `EnvInlineCircuitBreaker` 槽位用于存放名称不超过 24 UTF-8 字节且策略上限满足 `failures_to_open <= 65535`、`trial_limit <= 65535`、`cooldown_ms <= 4294967295` 的服务。更宽泛的策略、更长的名称以及超出八个的条目会溢出至自有堆映射（`overflow: Maybe<Map<Text, CircuitBreaker>>`）；使用超出紧凑上限的参数重新注册内联服务时，会移除其内联槽位并迁移到 `overflow`。通过 `register_circuit_breaker(name, config)` 与 `get_circuit_breaker(&name)` 注册和查询服务。
 - **重试策略与延迟栈：** 四个 32 字节内联 `EnvInlineRetryPolicy` 槽位配合可选的 `retry_policies_overflow: Maybe<Map<TypeId, RecoveryRetryPolicy>>`，外加由 `push_defer` / `run_defers` 驱动的 LIFO `defer_stack`（在 `Drop` 时由 `ExecutionEnv.cleanup` 自动执行）。
 
-`SupervisorSpawnConfig.with_context(&holder)` 为 `apply_to_env(parent.fork())` 提供同类绑定。分离式 `spawn_with` 接受输出类型为 `Send` 的 `Send` Future 并返回 `Result`。其成功值为活动执行器的类型化 join 句柄。每种错误变体均拥有输入 Future 的所有权。`NoActiveExecutor` 报告缺少执行器，`ScopedEnvironment` 报告存在显式激活的借用环境，`UnsupportedConfiguration` 报告执行器无法跨 poll 保留的覆盖配置。请参阅[环境字段与 fork 语义](/zh/docs/architecture/execution-environment)。
+`SupervisorSpawnConfig.with_context(&holder)`（也可通过带有任务 `PriorityLevel` 的 `SpawnConfigBuilder` 构建）为 `apply_to_env(parent.fork())` 提供同类绑定。分离式 `spawn_with` 接受输出类型为 `Send` 的 `Send` Future 并返回 `Result`。其成功值为活动执行器的类型化 join 句柄。每种错误变体均拥有输入 Future 的所有权。`NoActiveExecutor` 报告缺少执行器，`ScopedEnvironment` 报告存在显式激活的借用环境，`UnsupportedConfiguration` 报告执行器无法跨 poll 保留的覆盖配置。请参阅[环境字段与 fork 语义](/zh/docs/architecture/execution-environment)。
 
 ## 运行时配置 {#runtime-configuration}
 
@@ -129,7 +129,7 @@ fn main() {
 
 配置文件通过 `allocator_ref()`、`executor_handle()` 和 `io_driver_ref()` 借出自身服务。挂载 `RuntimeConfig` 即可调用它们。即使应用程序未启用任何包特性（feature），这些方法也属于每个配置文件协议的一部分。自定义配置文件需实现全部三个访问器。同步配置文件可返回 `NoopExecutor`，嵌入式配置文件可返回 `NoopDriver`。实际可用的操作取决于具体的服务实现。
 
-要准备 I/O 请求，请从 `core.runtime.config` 挂载 `IoOp`。每个变体都暴露构造它所需的字段。`Read` 和 `Write` 接收描述符、借用缓冲区与偏移量。`Connect` 接收描述符与借用套接字地址。`Accept` 和 `Close` 接收描述符。构造请求本身不会执行 I/O。
+要准备 I/O 请求，请从 `core.runtime.config` 挂载 `IoOp`（驱动实现 `RuntimeIoDriver`，产出 `IoCompletion`，并通过 `RuntimeIoError` 报告失败）。每个变体都暴露构造它所需的字段。`Read` 和 `Write` 接收描述符、借用缓冲区与偏移量。`Connect` 接收描述符与借用套接字地址。`Accept` 和 `Close` 接收描述符。构造请求本身不会执行 I/O。
 
 `full` 配置文件的驱动会在 `submit` 期间执行操作，并可能阻塞调用方。成功提交会返回一个不透明的 `IoHandle`。将其传入同一驱动的 `wait` 即可一次性消费结果。即使提交成功，操作本身仍有可能失败。
 
@@ -194,6 +194,8 @@ implement Runtime {
 `Runtime` 门面的方法均为占位访问器，报告 `0`（`current_epoch`、`memory_usage`、`allocation_count`）或执行空操作（`advance_epoch`、`validate_all`）。
 
 对于基于迭代的计时，`core.runtime` 提供 `Bencher`（`new`、`iter`、`ns_per_iter`、`elapsed`、`with_iterations`）、辅助函数 `benchmark(name, f) -> BenchmarkResult`、`BenchmarkResult`（`name`、`ns_per_iter`、`iterations`、`total_ns`）以及 `Benchmark` 上下文（`new`、`run`、`report`）。
+
+`core.runtime` 还从 `core.intrinsics` 重导出了用于执行器与监督器接入的底层运行时内建函数：`global_allocator`、`default_executor`、`default_io_driver`、`middleware_chain_empty`、`single_thread_block_on`、`exec_with_recovery`、`spawn_supervised`、`supervisor_log_escalation` 以及 `supervisor_set_parent`。
 
 ## 监督机制 — `runtime.supervisor` {#supervision-runtime-supervisor}
 

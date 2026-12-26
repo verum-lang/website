@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Model, Command, Subscription, run, run_async, интерактивные запросы ввода и вспомогательные функции доступности OSC 133 реализованы в core.term.app; набор core-tests/term/app/prompt в настоящее время имеет статус unverified в реестре соответствия."
 locale: "ru"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "2e5a9a3b9762d095"
+canonicalSha256: "78e4803247645bc4"
 slug: "/ru/docs/stdlib/term/reference/api-app"
 ---
 
@@ -27,6 +27,19 @@ public type Model is protocol {
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
+```
+
+## `AppMessage<Msg>` {#appmessage}
+
+Внутренний конверт сообщений, доставляемый циклу среды выполнения
+(пользовательские реализации `Model` видят только `Self.Msg`):
+
+```verum
+public type AppMessage<Msg> is
+    | User(Msg)
+    | TermEvent(Event)
+    | Tick(Instant)
+    | Quit;
 ```
 
 ## `Command<Msg>` {#command}

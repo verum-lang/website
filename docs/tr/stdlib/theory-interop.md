@@ -5,7 +5,7 @@ description: "Teori kayıt defteri, Kan uzantısı çevirisi, iniş tutarlılı�
 status: partial
 locale: "tr"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "13634c4c31a68fc3"
+canonicalSha256: "9cfcb4b82efccaea"
 slug: "/tr/docs/stdlib/theory-interop"
 ---
 
@@ -314,7 +314,9 @@ dışındaki daha yüksek HTT nesneleri yalnızca yaklaşıklanır.
 
 `Ordinal`, `{ omega_coefficient: Int, finite_offset: Int }` kullanarak
 `ε_0` altındaki `ω · n + k` biçimindeki sayılabilir sıra sayılarını sözlük
-sırasıyla kodlar.
+sırasıyla kodlar. Her iki bileşen de negatif olmamalıdır; kurucular
+tanılama için ham `Int` girdilerini korurken geçersiz negatif çiftlerin
+sıra sayısı düzeni veya geçerli etiketi yoktur.
 
 | İşlev | İmza | Anlambilim |
 | --- | --- | --- |
@@ -324,46 +326,62 @@ sırasıyla kodlar.
 | `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
 | `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
 | `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
-| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Sözlük sırasına göre kesin küçüklük (`omega_coefficient`, ardından `finite_offset`) |
-| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Bileşen bazlı eşitlik |
-| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Sözlük sırasına göre en büyük |
-| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
-| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
-| `ord_as_text` | `fn(o: Ordinal) -> Text` | `"0"`, `"2"`, `"ω"`, `"ω+1"`, `"ω·2+1"` vb. olarak işler (tek basamaklı ofsetler birebir; `0..=9` dışındaki ofsetler `"n"` olarak işlenir) |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Sözlük sırasına göre kesin küçüklük (`omega_coefficient`, ardından `finite_offset`); işlenenlerden birinde negatif bileşen varsa `false` |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Yapısal bileşen bazlı eşitlik (geçersiz çiftler dahil) |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Sözlük sırasına göre en büyük; bir taraf geçersizse geçersiz işleneni yayar |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | Ancak ve ancak `o` geçerli ve `o.omega_coefficient == 0` ise `true` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | Ancak ve ancak `o` geçerli ve `o.omega_coefficient > 0` ise `true` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | `"0"`, `"2"`, `"12"`, `"ω"`, `"ω+1"`, `"ω·2+1"` vb. olarak veya bileşenlerden biri negatifse `"invalid"` olarak işler |
 
-### `MsfsCoord` ve `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+### `MsfsLabel`, `MsfsCoordOrigin`, `MsfsCoord` ve `MsfsTheoremCoord` {#msfslabel-msfscoordorigin-msfscoord-and-msfstheoremcoord}
 
-`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }` bir çerçevenin
-derinlik derecesi `ν` ile içlemsellik bayrağı `τ` (`true` = içlemsel,
-`false` = dışlamsal) bilgisini kaydeder. `coord_of(articulation)` çerçeve
-adını aşağıdaki kanonik tabloya göre çözümler (atıf/soy çizgisini yok sayar).
-`auto_induced_epsilon_coord(c)` aynı `(framework, ν, τ)` üçlüsünü korur
-(`auto_induced_epsilon_coord_preserves(c)` ile doğrulanır).
+Koordinat bildirimleri, bilinmeyen çerçeveler için bir yedek etiket
+uydurmak yerine bir çerçevenin `(ν, τ)` etiketinin kökenini (`tau == true`
+içlemsel, `false` dışlamsal) ayırt eder:
 
-| Çerçeve | ν | τ |
+- `MsfsLabel { public ordinal: Ordinal, public tau: Bool }` — geçerli bir
+  `(ν, τ)` koordinat etiketi.
+- `MsfsCoordOrigin` — `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`.
+- `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }` — bir çerçeve
+  adını kökeniyle eşler (`msfs_coord(framework, ordinal, tau)` bir
+  `MsfsCoordOrigin.Supplied` girdisi oluşturur; `coord_of(articulation)`
+  eklemlenmenin çerçevesini yerleşik katalogda arar).
+- Erişiciler: `coord_framework(c) -> Text`,
+  `coord_origin(c) -> MsfsCoordOrigin`,
+  `coord_label(c) -> Maybe<MsfsLabel>` (`Unregistered`, `MetaClassifier`
+  veya sağlanan geçersiz negatif sıra sayıları için `Maybe.None` döndürür),
+  `coord_as_text(c) -> Text` ve `coord_eq(a, b) -> Bool`.
+- `auto_induced_epsilon_coord(c)` aynı `MsfsCoord` değerini korur
+  (`auto_induced_epsilon_coord_preserves(c)` ile doğrulanır).
+
+| Çerçeve | Köken / ν | τ |
 | --- | --- | --- |
-| `actic.raw` | `0` | dışlamsal (`false`) |
-| `owl2_fs` | `1` | içlemsel (`true`) |
-| `petz_classification` | `2` | dışlamsal (`false`) |
-| `arnold_catastrophe` | `2` | içlemsel (`true`) |
-| `lurie_htt` | `ω` | içlemsel (`true`) |
-| `connes_reconstruction` | `ω` | dışlamsal (`false`) |
-| `baez_dolan` | `ω + 1` | içlemsel (`true`) |
-| `schreiber_dcct` | `ω + 2` | içlemsel (`true`) |
-| Diğer herhangi bir çerçeve adı | `0` | içlemsel (`true`) |
+| `diakrisis` | `MetaClassifier` (etiket uygulanamaz) | — |
+| `actic.raw`, `zfc_two_inacc`, `hott`, `cubical`, `mltt`, `cic`, `eff`, `diakrisis_*`, `msfs_*` | `Catalogue(0)` | dışlamsal (`false`) |
+| `bounded_arithmetic_v_0` .. `bounded_arithmetic_i_delta_0` | `Catalogue(0)` .. `Catalogue(5)` | dışlamsal (`false`) |
+| `owl2_fs` | `Catalogue(1)` | içlemsel (`true`) |
+| `petz_classification` | `Catalogue(2)` | dışlamsal (`false`) |
+| `arnold_catastrophe` | `Catalogue(2)` | içlemsel (`true`) |
+| `lurie_htt` | `Catalogue(ω)` | içlemsel (`true`) |
+| `connes_reconstruction` | `Catalogue(ω)` | dışlamsal (`false`) |
+| `baez_dolan` | `Catalogue(ω + 1)` | içlemsel (`true`) |
+| `schreiber_dcct` | `Catalogue(ω + 2)` | içlemsel (`true`) |
+| Diğer herhangi bir çerçeve adı | `Unregistered` (`coord_label`, `Maybe.None` döndürür) | — |
 
-`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }`,
+`MsfsTheoremCoord { dependencies: List<MsfsCoord>, dependency_max: Maybe<MsfsLabel> }`,
 bir teoremin çok çerçeveli bağımlılıklarını
 `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` aracılığıyla
 birleştirir ve `theorem_coord_as_text(t)` ile işler:
 
-- `frameworks` girdi çerçeve adlarını ekleme sırasıyla korur.
-- `ordinal` `ord_max` üzerinden üst sınırı (supremum) alır (boşsa `ord_zero()`).
-- `tau`, ancak ve ancak her girdi koordinatı içlemsel olduğunda `true`
-  (içlemsel) olur (boş olduğunda boşluktan `true`).
-
-Ek koordinat yardımcıları: `msfs_coord(framework, ordinal, tau)`,
-`coord_as_text(c)` ve `coord_eq(a, b)`.
+- `dependency_coords(t) -> List<MsfsCoord>` girdi koordinatlarını sırayla
+  döndürür (tekrarlar ve köken dahil).
+- `dependency_label(t) -> Maybe<MsfsLabel>`, `coords` boş olmadığında ve
+  her bağımlılık geçerli bir `coord_label` taşıdığında tüm girdiler
+  üzerinden sıra sayısı en büyüğünü (`ord_max`) ve `tau` tümel evetlemesini
+  içeren `Maybe.Some` döndürür; boş girdiler veya etiketsiz/geçersiz
+  herhangi bir bağımlılık `Maybe.None` üretir. Bu katlama (fold) bir
+  bağımlılık üst sınırı hesaplar ve hiçbir zaman bir yargı alt sınırı
+  belirlemez (`minimum_status=unproven`).
 
 ### `TranslationVerdict` {#translationverdict}
 

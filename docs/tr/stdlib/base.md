@@ -5,7 +5,7 @@ description: "Verum başlangıç yüklemesi (prelude) — Maybe, Result, Iterato
 status: partial
 locale: "tr"
 canonicalId: "stdlib/base"
-canonicalSha256: "802d15e6e6acdc73"
+canonicalSha256: "cf3fd74f5a934442"
 slug: "/tr/docs/stdlib/base"
 ---
 
@@ -512,13 +512,14 @@ Bunları uygulamak, türünüzün karşılık gelen sözdizimiyle çalışmasın
 | `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | örtük kopya | `Clone` protokolünü genişletir; yalnızca işaretçi |
 | `Default` | `T.default()` | `default() -> Self` |
-| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
-| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> FmtResult` |
+| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
+| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> Result<(), FormatError>` |
 | `Drop` | kapsam çıkışı | `drop(&mut self)` |
 | `Add<Rhs>` | `a + b` | `add(self, rhs: Rhs) -> Self.Output` |
 | `Sub`, `Mul`, `Div`, `Rem`, `Neg` | aritmetik | benzer şekilde |
 | `BitAnd`, `BitOr`, `BitXor`, `Not`, `Shl`, `Shr` | bit düzeyinde | benzer şekilde |
-| `AddAssign`..`ShrAssign` | `a += b` vb. | yerinde bileşik |
+| `AddAssign`, `SubAssign`, `MulAssign`, `DivAssign`, `RemAssign`, `BitAndAssign`, `BitOrAssign`, `BitXorAssign`, `ShlAssign`, `ShrAssign` | `a += b`, `a -= b`, … | yerinde bileşik atama |
+| `Length` | `len(x)`, `is_empty(x)` | kapsayıcı uzunluk protokolü + UFCS yardımcıları |
 | `Index<Idx>` | `xs[i]` | `index(&self, i: Idx) -> &Self.Output` |
 | `IndexMut<Idx>` | `xs[i] = …` | `index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `Deref` | otomatik dereferans | `deref(&self) -> &Self.Target` |
@@ -928,6 +929,14 @@ fn main() {
 
 Yineleyiciler `Clone` uygulamadıkları sürece tek kullanımlıktır. Bir yineleyicinin yalnızca bir kısmını tüketmek ve daha sonra yinelemeye devam etmek istediğinizde `.by_ref()` kullanın.
 
+### Yineleyici kurucuları ve ters çevirme bağdaştırıcısı {#iterator-constructors-and-reverse-adapter}
+
+`core.base`, `core.base.iterator` modülünden bağımsız yineleyici
+kurucularını ve türlerini yeniden dışa aktarır: `range`, `range_inclusive`,
+`empty`, `once`, `once_with` (`OnceWith`), `repeat`, `repeat_n`,
+`repeat_with` (`RepeatWith`), `count_from`, `from_fn`, `unfold`,
+`successors` ve çift uçlu ters çevirme bağdaştırıcısı `Rev`.
+
 ---
 
 ## Hücreler (içsel değiştirilebilirlik) {#cells-interior-mutability}
@@ -1103,13 +1112,21 @@ let owned: &mut List<Int> = c.to_mut();   // clones if Borrowed
 
 Yük sarmalayıcının içinde satır içi yaşar. Sarmalayıcıyı taşımak yükün adresini değiştirebilir.
 
-### Ham işaretçi yardımcıları {#raw-pointer-helpers}
+### Ham işaretçi ve bellek yardımcıları {#raw-pointer-and-memory-helpers}
 
 ```verum
 ptr_read(p)        ptr_write(p, value)         // unsafe
 drop_in_place(p)   forget(value)               // mem leaks
 is_null(p)         null_ptr<T>()
 ptr_offset(p, n)
+swap(&mut a, &mut b)                           // exchange values in place
+copy(dst, src, count)                          // overlap-safe copy
+copy_nonoverlapping(dst, src, count)           // non-overlapping copy
+memcmp(a, b, count)                            // raw byte comparison
+slice_from_raw_parts(ptr, len)                 // unsafe &[T]
+slice_from_raw_parts_mut(ptr, len)             // unsafe &mut [T]
+try_alloc(layout)  try_alloc_zeroed(layout)    // fallible allocation
+try_realloc(ptr, old_layout, new_size)
 ```
 
 ### Protokol uygulamaları — Display şeffaftır, Debug sarmalanır {#protocol-implementations-display-is-transparent-debug-is-wrapped}
@@ -1248,7 +1265,7 @@ let total = dbg(items.iter().filter(|x| x.is_active()).count());
 
 `args()` program adını ve ardından argümanlarını bir `List<Text>` olarak döndürür. Yorumlayıcıda sıfır numaralı dizin giriş yoludur. Yerel bir çalıştırılabilir dosyada ise işletim sistemi tarafından sağlanan program adıdır. Boş argümanlar ve programa geçirilen düz `--` değerlerinin her biri bir konum kaplar.
 
-`args_count()` girdi sayısını döndürür. `arg(i)` bir girdiyi `Maybe<Text>` olarak okur ve liste dışındaki bir dizin için `Maybe.None` döndürür. `args_os()` aynı girdiler üzerinde metin olarak yineler. İşletim sistemi sınırında bozuk UTF-8, standart yerine koyma karakteriyle çözülür.
+`args_count()` girdi sayısını döndürür. `arg(i)` bir girdiyi `Maybe<Text>` olarak okur ve liste dışındaki bir dizin için `Maybe.None` döndürür. `args_os()` aynı girdiler üzerinde metin olarak yineleyen bir `Args` yineleyicisi döndürür. İşletim sistemi sınırında bozuk UTF-8, standart yerine koyma karakteriyle çözülür.
 
 ### Ortam değişkenleri {#environment-variables}
 
@@ -1771,6 +1788,16 @@ fn main() {
     assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
 }
 ```
+
+---
+
+## Kök sonuç takma adları ve sürüm sabitleri {#root-result-aliases-and-version-constants}
+
+`core.base` ayrıca kolaylık sağlayan sonuç takma adları `TextResult<T>`
+(`Result<T, Text>`) ve `StdResult<T>` (`Result<T, Error>`) ile standart
+kütüphane sürüm sabitleri `VERSION` (`&Text`), `VERSION_MAJOR` /
+`MAJOR_VERSION`, `VERSION_MINOR` / `MINOR_VERSION` ve `VERSION_PATCH` /
+`PATCH_VERSION` öğelerini de dışa aktarır.
 
 ---
 

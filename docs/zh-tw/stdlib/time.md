@@ -5,7 +5,7 @@ description: "Duration、Instant、SystemTime、RFC 3339、cron、持續時間�
 status: partial
 locale: "zh-tw"
 canonicalId: "stdlib/time"
-canonicalSha256: "99211e86116beeda"
+canonicalSha256: "3fc8759742d05553"
 slug: "/zh-tw/docs/stdlib/time"
 ---
 
@@ -18,6 +18,7 @@ slug: "/zh-tw/docs/stdlib/time"
 | `duration.vr` | `Duration` — 有號奈秒時間區間 + `Int` 後置建構函式 |
 | `duration_parse.vr` | 人類可讀持續時間字串解析器（`"1h30m"`、`"500ms"`、ISO 8601 `"PT…"`） |
 | `instant.vr` | `Instant` — 單調時間點 |
+| `stopwatch.vr` | `Stopwatch` — 可暫停的單調碼錶（`start`、`stop`、`lap`、`elapsed`、`restart`） |
 | `system_time.vr` | `SystemTime`、`SystemTimeError`、Unix 紀元輔助函式（`now_unix_*`、`epoch_seconds`） |
 | `rfc3339.vr` | RFC 3339 時間戳記解析器與輸出格式化器 |
 | `cron.vr` | POSIX 5 欄式 crontab 解析器與下次觸發排程器 |
@@ -42,6 +43,7 @@ slug: "/zh-tw/docs/stdlib/time"
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — 基於記錄的建構函式／存取器、有號分解、負值 Debug 輸出與 `Int.MIN × -1` 乘法防護已具迴歸測試覆蓋。記錄排序與測試管線中的 `d / Int` 仍為既定限制。更廣泛的原生重新驗證尚待進行。 |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — 在直譯器下通過測試，涵蓋人類可讀與 ISO 8601 持續時間解析以及結構化錯誤路徑；更廣泛的 AOT 一致性驗證仍在追蹤中。 |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` 與 `Time.monotonic` 使用 `core.intrinsics.runtime.time.monotonic_nanos`。有號算術與記錄往返已具重點對照測試；記錄排序仍為既定限制。由於該時鐘為行程相對時間，減法對照必須從非零值開始。 |
+| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — 以 `monotonic_nanos` 與 `Duration` 實作的跨平台 `Stopwatch`，涵蓋 `new`、`started`、`stopped`、`start`、`stop`、`reset`、`restart`、`elapsed`、`lap` 與 `is_running`。 |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — 具備進位正規化的有號 `checked_add`/`checked_sub`（維持 `nanos ∈ [0, 1e9)`）、有號時間軸語意（其中 `Maybe.None` 表示 `Int64` 溢位，而紀元前時間戳記仍屬有效，與 `from_timestamp(-100)` 一致），以及 `from_timestamp_millis` 中採向下取整正規化的負數輸入。記錄排序仍為已知限制。 |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — 直譯器覆蓋範圍包含 UTC 與時區偏移格式化、1970 年以前的歐幾里得天數分割，以及往返解析。 |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — 直譯器覆蓋範圍包含 `decompose` 的向下取整語意與紀元前時間點的分鐘對齊。 |
@@ -148,6 +150,43 @@ print(f"took {elapsed.as_millis()} ms");
 
 ---
 
+## `Stopwatch` — 可暫停的單調計時 {#stopwatch}
+
+跨平台單調碼錶，遵循與 `Instant` 及 `Duration` 相同的單一宣告模式。時鐘讀取委派給 `core.intrinsics.runtime.time.monotonic_nanos`，而經過的時間區間則回傳正準 `Duration` 值。實作 `Clone` 與 `Copy`。
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+Stopwatch.new() -> Stopwatch        // 建立時即開始計時
+Stopwatch.started() -> Stopwatch    // new() 的明確別名
+Stopwatch.stopped() -> Stopwatch    // 建立時暫停於 0 ns
+
+sw.start()                          // 繼續計時（若已在執行中則為空操作）
+sw.stop()                           // 暫停，並保留累計的經過時間
+sw.reset()                          // 清除經過時間並停止
+sw.restart()                        // 清除經過時間並立即開始
+sw.elapsed() -> Duration            // 累計總時間 + 目前執行區段時間
+sw.lap() -> Duration                // 回傳經過時間並歸零計數器（維持執行狀態）
+sw.is_running() -> Bool
+```
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+fn measure_phases() -> (Duration, Duration) {
+    let mut sw = Stopwatch.started();
+    let phase1 = sw.lap();
+    sw.stop();
+    let paused = sw.elapsed();
+    sw.start();
+    let phase2 = sw.elapsed();
+    assert(paused >= Duration.zero());
+    (phase1, phase2)
+}
+```
+
+---
+
 ## `SystemTime` — 掛鐘時間 {#systemtime-wall-clock-time}
 
 與真實世界時間連動。會受到系統時間調整（NTP、日光節約時間 DST、閏秒）影響。
@@ -192,6 +231,7 @@ let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
 | 需求 | 選用型別 |
 |---|---|
 | 量測經過時間 | `Instant` |
+| 暫停／繼續／分段計時 | `Stopwatch` |
 | 排程未來工作 | `Instant.now() + duration` |
 | 用於日誌與使用者顯示的時間戳記 | `SystemTime` |
 | 與檔案系統 `mtime` 比較 | `SystemTime` |
@@ -292,11 +332,13 @@ let tz = format_with_offset(t.unix_seconds, 0, 180);  // +03:00
 ## `cron` — crontab 運算式求值器 {#cron-crontab-expression-evaluator}
 
 ```verum
-mount core.time.cron.{CronExpr};
+mount core.time.cron.{CronExpr, CronError};
 
 let c = CronExpr.parse(&Text.from("*/5 8-18 * * MON-FRI"))?;
 let next_unix = c.next_after_unix(now_unix)?;
 ```
+
+格式錯誤的排程會回傳 `CronError`（`WrongFieldCount(Int) | InvalidField(Text) | ValueOutOfRange(Text)`，實作 `Display`、`Debug`、`PartialEq` 與 `Eq`）。
 
 解析 POSIX 5 欄式 crontab：
 

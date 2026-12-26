@@ -5,7 +5,7 @@ description: "Thư viện chuẩn bảo mật — các nguyên thủy mật mã,
 status: partial
 locale: "vi"
 canonicalId: "stdlib/security"
-canonicalSha256: "f3d5d7e27e694bf2"
+canonicalSha256: "a8db167dc67ec1bd"
 slug: "/vi/docs/stdlib/security"
 ---
 
@@ -178,6 +178,39 @@ dấu thời gian chèn, hoặc từ một khóa bị nhiễm độc sẽ trả 
 phục hồi một bộ nhớ đệm bị nhiễm độc sẽ thay thế nội dung của nó bằng mục mới.
 
 Mã nguồn: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+
+## Thông tin xác thực, OIDC và nhật ký minh bạch {#credentials-oidc-transparency-log}
+
+Ba mô-đun bảo mật tầng cao hơn chia sẻ thông tin xác thực, kiểm chứng định danh liên kết và khả năng kiểm toán chỉ-nối-thêm (append-only) trên `core.storage`, `core.cog` và `core.security`:
+
+| Mô-đun | Vai trò | Bề mặt công khai chính |
+|---|---|---|
+| `core.security.aws_credentials` | Nguồn thẩm quyền duy nhất cho dữ liệu thông tin xác thực AWS IAM / STS dùng chung bởi `core.security.secrets.aws` và `core.storage.s3.signing` (Ring 5) | `AwsCredentials.new`, `.with_session_token`, `.access_key_id`; `Debug` luôn hiển thị `AwsCredentials([redacted])` |
+| `core.security.oidc` | Khám phá OpenID Connect (`/.well-known/openid-configuration`), tải JWKS có bộ nhớ đệm theo TTL, và thẩm định JWT theo RFC 8725 (Ring 5.5) | `OidcProviderConfig`, `DiscoveryError`, `Jwks`, `decode_jwks`, `jwks_lookup`, `JwksCache`, `jwks_cache_new`, `OidcAudience`, `OidcVerifyOptions`, `verify_options_default`, `OidcVerifier`, `well_known_issuer`, `ISSUER_GITHUB_ACTIONS`, `ISSUER_GITLAB_CI`, `ISSUER_SIGSTORE_PUBLIC`, `ISSUER_GOOGLE`, `ISSUER_BUILDKITE`, `ISSUER_CIRCLECI` |
+| `core.security.transparency_log` | Nhật ký minh bạch chỉ-nối-thêm định địa chỉ theo ô (tile) chuẩn RFC 6962 / RFC 9162 với cam kết `SignedTreeHead` Ed25519 và bằng chứng nhất quán (Ring 5.5) | `TILE_SIZE` (256), `LogLeaf`, `SignedTreeHead`, `TileCoord`, `Tile`, `LogError`, `TransparencyLog`, `new`, `append`, `sign_current_tree_head`, `verify_sth`, `inclusion_proof`, `verify_inclusion`, `consistency_proof`, `verify_consistency`, `tiles_for_inclusion`, `tile_at`, `canonical_sth_message` |
+
+```verum
+mount core.security.aws_credentials.{AwsCredentials};
+mount core.security.oidc.{
+    OidcAudience, verify_options_default, well_known_issuer, ISSUER_GITHUB_ACTIONS,
+};
+mount core.security.x509.oid.{Oid};
+
+fn configure_identity() {
+    // Bộ chứa thông tin xác thực AWS đã được che thông tin nhạy cảm, dùng chung bởi Secrets Manager và S3 SigV4.
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-material")
+        .with_session_token("sts-session-token");
+    assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
+
+    // Tùy chọn trình kiểm chứng OIDC cho xuất bản tin cậy (khớp chính xác issuer + audience).
+    let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
+    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+
+    // Tính bằng nhau theo giá trị và hàm băm của X.509 OID.
+    let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);
+    assert_eq(sha256_rsa, Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]));
+}
+```
 
 ## Liên kết nhanh {#quick-links}
 

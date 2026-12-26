@@ -5,7 +5,7 @@ description: "理論レジストリ、Kan 拡張翻訳、降下整合性監査�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "13634c4c31a68fc3"
+canonicalSha256: "9cfcb4b82efccaea"
 slug: "/ja/docs/stdlib/theory-interop"
 ---
 
@@ -241,7 +241,7 @@ Morita 同値は閉世界仮定を注入することなく OWL 2 DL Direct Seman
 
 ### `Ordinal` {#ordinal}
 
-`Ordinal` は `{ omega_coefficient: Int, finite_offset: Int }` を用いて $\varepsilon_0$ 未満の `ω · n + k` 形式の可算順序数をエンコードし、辞書式順序で比較します。
+`Ordinal` は `{ omega_coefficient: Int, finite_offset: Int }` を用いて $\varepsilon_0$ 未満の `ω · n + k` 形式の可算順序数をエンコードし、辞書式順序で比較します。両成分とも非負でなければなりません。コンストラクタは診断用に生の `Int` 入力をそのまま保持する一方、無効な負のペアは順序数上の順序や有効なラベルを持ちません。
 
 | 関数 | シグネチャ | セマンティクス |
 | --- | --- | --- |
@@ -251,36 +251,41 @@ Morita 同値は閉世界仮定を注入することなく OWL 2 DL Direct Seman
 | `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
 | `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
 | `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
-| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 辞書式の狭義順序（`omega_coefficient` の次に `finite_offset`） |
-| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 成分ごとの等価性 |
-| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | 辞書式の最大値 |
-| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
-| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
-| `ord_as_text` | `fn(o: Ordinal) -> Text` | `"0"`, `"2"`, `"ω"`, `"ω+1"`, `"ω·2+1"` などを描画（1 桁オフセットはそのまま描画；`0..=9` 範囲外のオフセットは `"n"` として描画） |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 辞書式の狭義順序（`omega_coefficient` の次に `finite_offset`）；いずれかのオペランドが負の成分を持つ場合は `false` |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 構造的な成分ごとの等価性（無効なペアを含む） |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | 辞書式の最大値；片側が無効な場合は無効なオペランドを伝播 |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o` が有効かつ `o.omega_coefficient == 0` である場合に限り `true` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o` が有効かつ `o.omega_coefficient > 0` である場合に限り `true` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | `"0"`, `"2"`, `"12"`, `"ω"`, `"ω+1"`, `"ω·2+1"` などを描画、またはいずれかの成分が負の場合は `"invalid"` を描画 |
 
-### `MsfsCoord` と `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+### `MsfsLabel`、`MsfsCoordOrigin`、`MsfsCoord`、および `MsfsTheoremCoord` {#msfslabel-msfscoordorigin-msfscoord-and-msfstheoremcoord}
 
-`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }` はフレームワークの深さランク `ν` と内包的／外延的フラグ `τ`（`true` = 内包的、`false` = 外延的）を記録します。`coord_of(articulation)` は引用／系統を無視して下記の正規テーブルに対してフレームワーク名を解決します。`auto_induced_epsilon_coord(c)` は同じ `(framework, ν, τ)` 三つ組を保持します（`auto_induced_epsilon_coord_preserves(c)` により検証済み）。
+座標宣言は、未知のフレームワークに対してフォールバックラベルを捏造する代わりに、フレームワークの `(ν, τ)` ラベル（`tau == true` が内包的、`false` が外延的）の出所（provenance）を区別します：
 
-| フレームワーク | ν | τ |
+- `MsfsLabel { public ordinal: Ordinal, public tau: Bool }` — 有効な `(ν, τ)` 座標ラベル。
+- `MsfsCoordOrigin` — `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`。
+- `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }` — フレームワーク名とその出所を組み合わせます（`msfs_coord(framework, ordinal, tau)` は `MsfsCoordOrigin.Supplied` エントリを構築し、`coord_of(articulation)` は組み込みカタログからアーティキュレーションのフレームワークを検索します）。
+- アクセサ：`coord_framework(c) -> Text`、`coord_origin(c) -> MsfsCoordOrigin`、`coord_label(c) -> Maybe<MsfsLabel>`（`Unregistered`、`MetaClassifier`、または供給された無効な負の順序数に対しては `Maybe.None` を返します）、`coord_as_text(c) -> Text`、および `coord_eq(a, b) -> Bool`。
+- `auto_induced_epsilon_coord(c)` は同じ `MsfsCoord` を保持します（`auto_induced_epsilon_coord_preserves(c)` により検証済み）。
+
+| フレームワーク | Origin / ν | τ |
 | --- | --- | --- |
-| `actic.raw` | `0` | 外延的 (`false`) |
-| `owl2_fs` | `1` | 内包的 (`true`) |
-| `petz_classification` | `2` | 外延的 (`false`) |
-| `arnold_catastrophe` | `2` | 内包的 (`true`) |
-| `lurie_htt` | `ω` | 内包的 (`true`) |
-| `connes_reconstruction` | `ω` | 外延的 (`false`) |
-| `baez_dolan` | `ω + 1` | 内包的 (`true`) |
-| `schreiber_dcct` | `ω + 2` | 内包的 (`true`) |
-| その他のフレームワーク名 | `0` | 内包的 (`true`) |
+| `diakrisis` | `MetaClassifier`（ラベル非適用） | — |
+| `actic.raw`, `zfc_two_inacc`, `hott`, `cubical`, `mltt`, `cic`, `eff`, `diakrisis_*`, `msfs_*` | `Catalogue(0)` | 外延的 (`false`) |
+| `bounded_arithmetic_v_0` .. `bounded_arithmetic_i_delta_0` | `Catalogue(0)` .. `Catalogue(5)` | 外延的 (`false`) |
+| `owl2_fs` | `Catalogue(1)` | 内包的 (`true`) |
+| `petz_classification` | `Catalogue(2)` | 外延的 (`false`) |
+| `arnold_catastrophe` | `Catalogue(2)` | 内包的 (`true`) |
+| `lurie_htt` | `Catalogue(ω)` | 内包的 (`true`) |
+| `connes_reconstruction` | `Catalogue(ω)` | 外延的 (`false`) |
+| `baez_dolan` | `Catalogue(ω + 1)` | 内包的 (`true`) |
+| `schreiber_dcct` | `Catalogue(ω + 2)` | 内包的 (`true`) |
+| その他のフレームワーク名 | `Unregistered`（`coord_label` は `Maybe.None` を返す） | — |
 
-`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }` は `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` を通じて定理のマルチフレームワーク依存関係を集約し、`theorem_coord_as_text(t)` で文字列化します：
+`MsfsTheoremCoord { dependencies: List<MsfsCoord>, dependency_max: Maybe<MsfsLabel> }` は `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` を通じて定理のマルチフレームワーク依存関係を集約し、`theorem_coord_as_text(t)` で文字列化します：
 
-- `frameworks` は入力フレームワーク名を挿入順で保持します。
-- `ordinal` は `ord_max` により上限を取ります（空の場合は `ord_zero()`）。
-- `tau` はすべての入力座標が内包的である場合に限り `true`（内包的）です（空の場合は空虚に `true`）。
-
-その他の座標ヘルパー：`msfs_coord(framework, ordinal, tau)`、`coord_as_text(c)`、および `coord_eq(a, b)`。
+- `dependency_coords(t) -> List<MsfsCoord>` は入力座標を順序通りに（重複および出所を含めて）返します。
+- `dependency_label(t) -> Maybe<MsfsLabel>` は、`coords` が空でなく、すべての依存関係が有効な `coord_label` を持つ場合に、すべての入力にわたる順序数の最大値（`ord_max`）と `tau` の論理積を持つ `Maybe.Some` を返します。空の入力やラベルなし／無効な依存関係がある場合は `Maybe.None` を返します。この畳み込みは依存関係の上界を計算するものであり、判断の下界を確立するものではありません（`minimum_status=unproven`）。
 
 ### `TranslationVerdict` {#translationverdict}
 

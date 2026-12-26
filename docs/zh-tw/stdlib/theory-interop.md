@@ -5,7 +5,7 @@ description: "理論登錄表、Kan 擴展轉譯、下降同調性稽核、JSON-
 status: partial
 locale: "zh-tw"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "13634c4c31a68fc3"
+canonicalSha256: "9cfcb4b82efccaea"
 slug: "/zh-tw/docs/stdlib/theory-interop"
 ---
 
@@ -241,7 +241,7 @@ public type AuditResult is {
 
 ### `Ordinal` {#ordinal}
 
-`Ordinal` 使用 `{ omega_coefficient: Int, finite_offset: Int }` 編碼低於 `ε_0` 且形式為 `ω · n + k` 的可數序數，並採字典序排序。
+`Ordinal` 使用 `{ omega_coefficient: Int, finite_offset: Int }` 編碼低於 `ε_0` 且形式為 `ω · n + k` 的可數序數，並採字典序排序。兩個分量皆須為非負數；建構子會保留原始 `Int` 輸入以供診斷之用，而無效的負數配對則不具有序數順序或有效標籤。
 
 | 函式 | 簽章 | 語意 |
 | --- | --- | --- |
@@ -251,36 +251,41 @@ public type AuditResult is {
 | `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
 | `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
 | `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
-| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 字典序嚴格順序（先比 `omega_coefficient`，再比 `finite_offset`） |
-| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 逐分量等價性 |
-| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | 字典序最大值 |
-| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
-| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
-| `ord_as_text` | `fn(o: Ordinal) -> Text` | 呈現為 `"0"`、`"2"`、`"ω"`、`"ω+1"`、`"ω·2+1"` 等（個位數偏移量按字面呈現；超出 `0..=9` 的偏移量呈現為 `"n"`） |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 字典序嚴格順序（先比 `omega_coefficient`，再比 `finite_offset`）；若任一運算元包含負數分量則回傳 `false` |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | 結構性逐分量等價性（包含無效配對） |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | 字典序最大值；若其中一側為無效運算元則傳遞該無效運算元 |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | 當且僅當 `o` 有效且 `o.omega_coefficient == 0` 時為 `true` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | 當且僅當 `o` 有效且 `o.omega_coefficient > 0` 時為 `true` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | 呈現為 `"0"`、`"2"`、`"12"`、`"ω"`、`"ω+1"`、`"ω·2+1"` 等，若任一分量為負數則呈現為 `"invalid"` |
 
-### `MsfsCoord` 與 `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+### `MsfsLabel`、`MsfsCoordOrigin`、`MsfsCoord` 與 `MsfsTheoremCoord` {#msfslabel-msfscoordorigin-msfscoord-and-msfstheoremcoord}
 
-`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }` 記錄一個框架的深度等級 `ν` 與內涵性旗標 `τ`（`true` = 內涵性，`false` = 外延性）。`coord_of(articulation)` 依據下方的標準對照表解析框架名稱（忽略引文／譜系）。`auto_induced_epsilon_coord(c)` 保留相同的 `(framework, ν, τ)` 三元組（由 `auto_induced_epsilon_coord_preserves(c)` 驗證）。
+座標宣告會區分框架 `(ν, τ)` 標籤的來源出處（`tau == true` 表示內涵性，`false` 表示外延性），而不會為未知框架捏造後備標籤：
 
-| 框架 | ν | τ |
+- `MsfsLabel { public ordinal: Ordinal, public tau: Bool }` — 有效的 `(ν, τ)` 座標標籤。
+- `MsfsCoordOrigin` — `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`。
+- `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }` — 將框架名稱與其來源出處配對（`msfs_coord(framework, ordinal, tau)` 建構一個 `MsfsCoordOrigin.Supplied` 項目；`coord_of(articulation)` 則於內建目錄中查詢該 articulation 的框架）。
+- 存取子：`coord_framework(c) -> Text`、`coord_origin(c) -> MsfsCoordOrigin`、`coord_label(c) -> Maybe<MsfsLabel>`（對於 `Unregistered`、`MetaClassifier` 或所提供之無效負序數會回傳 `Maybe.None`）、`coord_as_text(c) -> Text` 與 `coord_eq(a, b) -> Bool`。
+- `auto_induced_epsilon_coord(c)` 會保留相同的 `MsfsCoord`（由 `auto_induced_epsilon_coord_preserves(c)` 驗證）。
+
+| 框架 | 來源出處 / ν | τ |
 | --- | --- | --- |
-| `actic.raw` | `0` | 外延性（`false`） |
-| `owl2_fs` | `1` | 內涵性（`true`） |
-| `petz_classification` | `2` | 外延性（`false`） |
-| `arnold_catastrophe` | `2` | 內涵性（`true`） |
-| `lurie_htt` | `ω` | 內涵性（`true`） |
-| `connes_reconstruction` | `ω` | 外延性（`false`） |
-| `baez_dolan` | `ω + 1` | 內涵性（`true`） |
-| `schreiber_dcct` | `ω + 2` | 內涵性（`true`） |
-| 任何其他框架名稱 | `0` | 內涵性（`true`） |
+| `diakrisis` | `MetaClassifier`（標籤不適用） | — |
+| `actic.raw`, `zfc_two_inacc`, `hott`, `cubical`, `mltt`, `cic`, `eff`, `diakrisis_*`, `msfs_*` | `Catalogue(0)` | 外延性（`false`） |
+| `bounded_arithmetic_v_0` .. `bounded_arithmetic_i_delta_0` | `Catalogue(0)` .. `Catalogue(5)` | 外延性（`false`） |
+| `owl2_fs` | `Catalogue(1)` | 內涵性（`true`） |
+| `petz_classification` | `Catalogue(2)` | 外延性（`false`） |
+| `arnold_catastrophe` | `Catalogue(2)` | 內涵性（`true`） |
+| `lurie_htt` | `Catalogue(ω)` | 內涵性（`true`） |
+| `connes_reconstruction` | `Catalogue(ω)` | 外延性（`false`） |
+| `baez_dolan` | `Catalogue(ω + 1)` | 內涵性（`true`） |
+| `schreiber_dcct` | `Catalogue(ω + 2)` | 內涵性（`true`） |
+| 任何其他框架名稱 | `Unregistered`（`coord_label` 回傳 `Maybe.None`） | — |
 
-`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }` 透過 `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` 彙總一個定理的多框架相依性，並透過 `theorem_coord_as_text(t)` 呈現：
+`MsfsTheoremCoord { dependencies: List<MsfsCoord>, dependency_max: Maybe<MsfsLabel> }` 透過 `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` 彙總一個定理的多框架相依性，並透過 `theorem_coord_as_text(t)` 呈現：
 
-- `frameworks` 依插入順序保留輸入的框架名稱。
-- `ordinal` 透過 `ord_max` 取上確界（空集合時為 `ord_zero()`）。
-- `tau` 為 `true`（內涵性）當且僅當每個輸入座標皆為內涵性（空集合時空真為 `true`）。
-
-其他座標輔助函式：`msfs_coord(framework, ordinal, tau)`、`coord_as_text(c)` 與 `coord_eq(a, b)`。
+- `dependency_coords(t) -> List<MsfsCoord>` 依序回傳輸入座標（包含重複項目與來源出處）。
+- `dependency_label(t) -> Maybe<MsfsLabel>` 當 `coords` 非空且每個相依項目皆具備有效的 `coord_label` 時，回傳帶有所有輸入之序數最大值（`ord_max`）與 `tau` 邏輯合取（conjunction）的 `Maybe.Some`；空輸入或任何未標記／無效的相依項目則產生 `Maybe.None`。此折疊計算的是相依性上界，絕不會確立判斷下界（`minimum_status=unproven`）。
 
 ### `TranslationVerdict` {#translationverdict}
 

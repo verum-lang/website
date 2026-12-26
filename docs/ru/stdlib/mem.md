@@ -5,7 +5,7 @@ description: "CBGR (ссылки с поколениями и возможнос
 status: partial
 locale: "ru"
 canonicalId: "stdlib/mem"
-canonicalSha256: "417f97548e4a9ae1"
+canonicalSha256: "f29d3821f86f1779"
 slug: "/ru/docs/stdlib/mem"
 ---
 
@@ -385,7 +385,16 @@ fn with_global_allocator() -> Result<Int, AllocError> {
 
 ### Статистика слэб-кучи {#slab-heap-statistics}
 
-`AllocatorLocalHeap.new(thread_id)` создаёт явную кучу. Снимок её `stats()` подсчитывает успешные аллокации, освобождения, прямые крупные отображения, суммарно запрошенные байты и отображённые в данный момент слэб-страницы. Глобальная для процесса функция `mapped_slab_pages()` подсчитывает слэб-отображения по этим кучам. Пустая страница может оставаться отображённой для повторного использования. Вызовите `release_empty_pages()` на владельце, чтобы собрать возвращённые слоты и снять отображение пустых страниц. При успехе возвращается количество освобождённых страниц.
+`AllocatorLocalHeap.new(thread_id)` создаёт явную кучу (наряду с
+`TieredAllocator`, `SimpleAllocator` и `MemStackAllocator`). Снимок её
+`stats() -> AllocStats` подсчитывает успешные аллокации, освобождения,
+прямые крупные отображения, суммарно запрошенные байты и отображённые в
+данный момент слэб-страницы. Глобальная для процесса функция
+`mapped_slab_pages()` подсчитывает слэб-отображения по этим кучам. Пустая
+страница может оставаться отображённой для повторного использования. Вызовите
+`release_empty_pages()` на владельце, чтобы собрать возвращённые слоты и
+снять отображение пустых страниц. При успехе возвращается количество
+освобождённых страниц.
 
 Для живого блока, полученного напрямую из `cbgr_alloc` или `cbgr_realloc`, небезопасная функция `get_header_from_ptr` считывает его встроенный заголовок CBGR.
 
@@ -532,6 +541,10 @@ type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
 fn get_thread_epoch_cache() -> &mut EpochCache;
 fn cached_epoch() -> UInt64;
 fn invalidate_epoch_cache();
+
+// Детерминированные средства управления эпохой только для тестов
+fn reset_for_tests();
+fn increment_epoch_for_tests() -> UInt64;
 ```
 
 ---
@@ -751,9 +764,18 @@ fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
 fn segment_free(seg: &mut MemSegment);
 fn segment_abandon(seg: &mut MemSegment);
 fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+fn get_segment_stats() -> SegmentStats;   // наряду с по-слайсовым SliceInfo
 ```
 
-Аллокации сгруппированы в 73 класса размеров с интервалами ~12,5% (см. `size_class.vr`). Мелкие объекты выделяются из локальных для потока сегментов через `segment_alloc`; средние / крупные аллокации учитываются отдельно.
+Аллокации сгруппированы в `BIN_COUNT` (73) класса размеров с интервалами ~12,5%
+(`SIZE_CLASSES`, `BIN_HUGE`, `BIN_FULL`, `QUEUE_COUNT`, `SMALL_SIZE_MAX`,
+`MEDIUM_SIZE_MAX`, `LARGE_SIZE_MAX`, `HUGE_SIZE_THRESHOLD`, `PageKind`,
+`SizeClassStats` и вспомогательные функции `size_to_bin`, `bin_to_size`,
+`slices_for_bin`, `page_size_for_bin`, `blocks_per_page`, `aligned_size`,
+`is_small_size`, `is_medium_size`, `is_large_size`, `is_huge_size`,
+`page_kind_for_bin`, `optimal_bin`, `fragmentation_percent` в `size_class.vr`).
+Мелкие объекты выделяются из локальных для потока сегментов через
+`segment_alloc`; средние / крупные аллокации учитываются отдельно.
 
 ---
 
@@ -839,7 +861,10 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 
 Каждый поток владеет своей кучей. Освобождение из другого потока добавляет возвращаемый блок в атомарный список его владеющей страницы.
 
-Каждая слэб-страница резервирует 128 байт под свой заголовок. За непрерывным хранилищем блоков следует по одному байту поколения на блок. `blocks_per_page(bin)` учитывает обе области. Страница размером 64 KiB вмещает 7 267 восьмибайтовых блоков.
+Каждая слэб-страница резервирует 128 байт (`PAGE_HEADER_SIZE`) под свой
+заголовок `HeapPageHeader`. За непрерывным хранилищем блоков следует по одному
+байту поколения на блок. `blocks_per_page(bin)` учитывает обе области.
+Страница размером 64 KiB вмещает 7 267 восьмибайтовых блоков.
 
 `PageQueue.peek()` возвращает отображённый адрес первой страницы. Небезопасные методы `push_front`, `push_back` и `remove` требуют эксклюзивно владеемой очереди. Связанная страница должна оставаться отображённой по тому же адресу до удаления. Удаление страницы, принадлежащей другой очереди, возвращает `false` и сохраняет обе очереди.
 
@@ -995,6 +1020,11 @@ commit(event: CapEvent) -> UInt64                // общий хвост для
 
 `recent(n)` просматривает не более 256 слотов и возвращает события в порядке возрастания порядкового номера. Неположительный запрос возвращает пустой список. Читатель захватывает слот на время копирования его полезной нагрузки и пропускает занятый или перезаписанный слот. Каждое возвращённое событие представляет собой независимый снимок, поэтому последующие фиксации и тестовый сброс не затрагивают уже возвращённое содержимое.
 
+В корне зонтичного модуля `core.mem` вспомогательные функции кольца без
+префикса реэкспортируются как `commit_cap_event`, `recent_cap_events`,
+`cap_event_count`, `enable_cap_audit`, `disable_cap_audit` и
+`cap_audit_is_enabled`.
+
 ---
 
 ## Диагностика только для чтения {#read-only-diagnostics}
@@ -1037,6 +1067,7 @@ implement CallFrame {
 ### Функции {#functions}
 
 ```verum
+header_view_of(header: &AllocationHeader) -> MemHeaderView
 live_allocations() -> List<MemHeaderView>
 live_allocation_count() -> Int
 current_call_stack(skip: Int) -> List<CallFrame>
@@ -1081,9 +1112,23 @@ fn strcmp(a: Int, b: Int) -> Int
 ## Константы {#constants-3}
 
 ```verum
+// Компоновка и флаги AllocationHeader (core.mem.header)
+const HEADER_SIZE:     Int    = 32;
+const HEADER_ALIGN:    Int    = 32;
 const GEN_INITIAL:     UInt32 = 1;
 const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
 const GEN_UNALLOCATED: UInt32 = 0;
+
+// Битовые константы AllocationFlags
+const FLAG_PINNED:      UInt32 = 1 << 0;
+const FLAG_LEAKED:      UInt32 = 1 << 1;
+const FLAG_SHARED:      UInt32 = 1 << 2;
+const FLAG_WEAK:        UInt32 = 1 << 3;
+const FLAG_CAPABILITY:  UInt32 = 1 << 4;
+const FLAG_ARENA:       UInt32 = 1 << 5;
+const FLAG_NUMA_PINNED: UInt32 = 1 << 6;
+const FLAG_LARGE:       UInt32 = 1 << 7;
+const FLAG_BORROWED:    UInt32 = 1 << 8;
 
 const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
 const DEFAULT_SYNC_INTERVAL: Int = 1000;      // период ресинхронизации кэша эпох

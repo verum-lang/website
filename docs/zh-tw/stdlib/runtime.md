@@ -19,7 +19,7 @@ status_defects:
     summary: "在直譯器下跨 sleep 測量經過時間並不可靠。請改為在兩端直接讀取時鐘。"
 locale: "zh-tw"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "cc81ad49c01eb345"
+canonicalSha256: "c0ed3ea13ff58b06"
 slug: "/zh-tw/docs/stdlib/runtime"
 ---
 
@@ -87,7 +87,7 @@ slug: "/zh-tw/docs/stdlib/runtime"
 
 ## 執行環境 — `runtime.env` {#execution-environment-runtime-env}
 
-`ExecutionEnv.new()` 會建立一個獨立的根環境，未附加配置器、執行器或 I/O 驅動程式；`root.fork()` 會建立一個具有新 ID、世代追蹤器、斷路器表與延遲堆疊（defer stack）的子環境，同時繼承權能繫結、重試策略與已組態的執行期服務。`ExecutionEnv` 提供 `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()` 與 `cleanup()`（由 `Drop` 自動呼叫）。
+`ExecutionEnv.new()` 會建立一個獨立的根環境，未附加配置器、執行器或 I/O 驅動程式；`root.fork()` 會建立一個具有新 ID、世代追蹤器、斷路器表與延遲堆疊（defer stack）的子環境，同時繼承權能繫結、重試策略與已組態的執行期服務。其四大支柱為 `MemoryContext`（攜帶 `ExecutionTier`）、`CapabilityContext`、`RecoveryContext`（包含 `RuntimeRestartPolicy`）與 `ConcurrencyContext`（攜帶 `EnvIsolationLevel`）。`ExecutionEnv` 提供 `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()` 與 `cleanup()`（由 `Drop` 自動呼叫）。
 
 若要將環境限定於單一同步操作的作用域，請呼叫 `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>`，或實作 `RuntimeOperation` 協定（`fn apply(self, env: &mut ExecutionEnv)`）並將值傳入 `run_operation`。進入作用域時會推入一個執行緒區域上下文框架，並將其框架權杖（frame token）記錄在 `RUNTIME_SCOPE_SLOT`（插槽 `12_u8`），因此 `core.runtime.is_initialized()` 可回報呼叫端執行緒是否正處於作用中的執行期作用域內；環境本身是以 `&mut ExecutionEnv` 明確傳遞給回呼，而非透過環境全域存取子取得。巢狀呼叫會推入各自獨立的框架並接收不同的環境；在直譯器中，無論是正常返回或展開（unwind），卸除（drop）內部的仿射（affine）`RuntimeFrame` 守衛都會彈出該框架。初始化與上下文框架失敗會回傳 `RuntimeScopeError`（`Initialization(RuntimeInitError) | Context(SysContextError)`）。原生回呼進入點在進行擁有值複製（owned-value copy）時可能會失敗。
 
@@ -117,7 +117,7 @@ fn main() {
 - **斷路器（`EnvCircuitBreakers`）：** 八個內嵌的 64 位元組 `EnvInlineCircuitBreaker` 插槽，用於儲存名稱長度不超過 24 個 UTF-8 位元組且策略邊界符合 `failures_to_open <= 65535`、`trial_limit <= 65535` 及 `cooldown_ms <= 4294967295` 的服務。更寬鬆的策略、更長的名稱以及超過八筆的項目會溢位至擁有的堆積映射（`overflow: Maybe<Map<Text, CircuitBreaker>>`）；若以超出精簡限制的參數重新註冊內嵌服務，會移除其內嵌插槽並移至 `overflow`。請透過 `register_circuit_breaker(name, config)` 與 `get_circuit_breaker(&name)` 註冊並查詢服務。
 - **重試策略與延遲操作（defer）：** 四個內嵌的 32 位元組 `EnvInlineRetryPolicy` 插槽，搭配選用的 `retry_policies_overflow: Maybe<Map<TypeId, RecoveryRetryPolicy>>`，以及一個由 `push_defer` / `run_defers` 驅動的後進先出（LIFO）`defer_stack`（在 `Drop` 時由 `ExecutionEnv.cleanup` 自動執行）。
 
-`SupervisorSpawnConfig.with_context(&holder)` 會將同類型的繫結提供給 `apply_to_env(parent.fork())`。分離式（detached）`spawn_with` 接受具有 `Send` 輸出的 `Send` future，並回傳 `Result`。成功值為作用中執行器的具型別 join 控制代碼。每個錯誤皆擁有輸入 future 的所有權。`NoActiveExecutor` 回報缺少執行器，`ScopedEnvironment` 回報明確處於作用中的借用環境，而 `UnsupportedConfiguration` 則回報執行器無法跨輪詢（poll）保留的覆寫設定。請參閱[環境欄位與 fork 語意](/zh-tw/docs/architecture/execution-environment)。
+`SupervisorSpawnConfig.with_context(&holder)`（亦可透過帶有任務 `PriorityLevel` 的 `SpawnConfigBuilder` 建構）會將同類型的繫結提供給 `apply_to_env(parent.fork())`。分離式（detached）`spawn_with` 接受具有 `Send` 輸出的 `Send` future，並回傳 `Result`。成功值為作用中執行器的具型別 join 控制代碼。每個錯誤皆擁有輸入 future 的所有權。`NoActiveExecutor` 回報缺少執行器，`ScopedEnvironment` 回報明確處於作用中的借用環境，而 `UnsupportedConfiguration` 則回報執行器無法跨輪詢（poll）保留的覆寫設定。請參閱[環境欄位與 fork 語意](/zh-tw/docs/architecture/execution-environment)。
 
 ## 執行期組態 {#runtime-configuration}
 
@@ -129,7 +129,7 @@ fn main() {
 
 組態會透過 `allocator_ref()`、`executor_handle()` 與 `io_driver_ref()` 借出自身的服務。掛載（mount）`RuntimeConfig` 即可呼叫這些方法。即使應用程式未啟用任何套件功能，這些方法仍是每個組態中協定的一部分。自訂組態必須實作這三個存取子。同步組態可回傳 `NoopExecutor`，嵌入式組態則可回傳 `NoopDriver`。具體的服務決定了哪些操作能夠正常運作。
 
-若要準備請求，請從 `core.runtime.config` 掛載 `IoOp`。每個變體都揭露了建構所需的欄位。`Read` 與 `Write` 接受描述子（descriptor）、借用緩衝區與偏移量。`Connect` 接受描述子與借用通訊端位址（socket address）。`Accept` 與 `Close` 接受描述子。建構請求本身不會執行 I/O。
+若要準備請求，請從 `core.runtime.config` 掛載 `IoOp`（驅動程式實作 `RuntimeIoDriver`、產生 `IoCompletion` 並透過 `RuntimeIoError` 回報失敗）。每個變體都揭露了建構所需的欄位。`Read` 與 `Write` 接受描述子（descriptor）、借用緩衝區與偏移量。`Connect` 接受描述子與借用通訊端位址（socket address）。`Accept` 與 `Close` 接受描述子。建構請求本身不會執行 I/O。
 
 完整組態（full profile）的驅動程式會在 `submit` 期間執行操作，並可能阻塞呼叫端。成功提交會回傳一個不透明的 `IoHandle`。將其傳給同一個驅動程式的 `wait` 即可消耗一次結果。即使提交成功，該操作仍有可能失敗。
 
@@ -194,6 +194,8 @@ implement Runtime {
 `Runtime` 外觀的方法目前是佔位存取子，會回報 `0`（`current_epoch`、`memory_usage`、`allocation_count`）或執行空操作（no-op）呼叫（`advance_epoch`、`validate_all`）。
 
 對於基於疊代次數的計時，`core.runtime` 提供了 `Bencher`（`new`、`iter`、`ns_per_iter`、`elapsed`、`with_iterations`）、`benchmark(name, f) -> BenchmarkResult` 輔助函式、`BenchmarkResult`（`name`、`ns_per_iter`、`iterations`、`total_ns`）與 `Benchmark` 上下文（`new`、`run`、`report`）。
+
+`core.runtime` 亦從 `core.intrinsics` 重新匯出用於執行器與監督器接線的低階執行期內建函式：`global_allocator`、`default_executor`、`default_io_driver`、`middleware_chain_empty`、`single_thread_block_on`、`exec_with_recovery`、`spawn_supervised`、`supervisor_log_escalation` 與 `supervisor_set_parent`。
 
 ## 監督 — `runtime.supervisor` {#supervision-runtime-supervisor}
 

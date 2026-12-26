@@ -4,7 +4,7 @@ title: Каталог віджетів
 description: "Усі вбудовані віджети з першого погляду з мінімальним прикладом для кожного."
 locale: "uk"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "296891debac9a3da"
+canonicalSha256: "da158b1d9b532c36"
 slug: "/uk/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Каталог 19 вбудованих віджетів у core.term.widget; набори тестів віджетів у core-tests/term/widget/ наразі неперевірені в INVENTORY.md."
@@ -156,7 +156,7 @@ Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
 ```
 
 ### `Notification` {#notification}
-Спливне сповіщення з рівнем (`Info`, `Warning`, `Error`, `Success`).
+Спливне сповіщення із серйозністю `NotificationLevel` (`Info`, `Warning`, `Error`, `Success`).
 
 ```verum
 Notification.success("Saved!").title("IO").width(40).render(area, buf);

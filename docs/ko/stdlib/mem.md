@@ -5,7 +5,7 @@ description: "CBGR(권한 기반 세대 참조) — Heap, Shared, 할당자, 원
 status: partial
 locale: "ko"
 canonicalId: "stdlib/mem"
-canonicalSha256: "417f97548e4a9ae1"
+canonicalSha256: "f29d3821f86f1779"
 slug: "/ko/docs/stdlib/mem"
 ---
 
@@ -482,11 +482,13 @@ Tier 0뿐만 아니라 Tier 1 AOT에서도 네이티브로 로컬 슬롯 쓰기 
 
 ### 슬랩 힙 통계 {#slab-heap-statistics}
 
-`AllocatorLocalHeap.new(thread_id)`는 명시적 힙을 생성합니다. 이 힙의 `stats()` 스냅샷은
-성공한 할당 수, 해제 수, 직접 대형 매핑 수, 누적 요청 바이트 및 현재 매핑된 슬랩 페이지 수를
-집계합니다. 프로세스 전체의 `mapped_slab_pages()`는 이러한 힙 전반에 걸쳐 슬랩 매핑 수를
-집계합니다. 빈 페이지는 재사용을 위해 매핑된 상태로 유지될 수 있습니다. 반환된 슬롯을 수집하고
-빈 페이지를 매핑 해제하려면 소유자에서 `release_empty_pages()`를 호출하십시오. 성공 결과는
+`AllocatorLocalHeap.new(thread_id)`는 명시적 힙을 생성합니다(`TieredAllocator`,
+`SimpleAllocator`, `MemStackAllocator`와 함께 제공됨). 이 힙의
+`stats() -> AllocStats` 스냅샷은 성공한 할당 수, 해제 수, 직접 대형 매핑 수,
+누적 요청 바이트 및 현재 매핑된 슬랩 페이지 수를 집계합니다. 프로세스 전체의
+`mapped_slab_pages()`는 이러한 힙 전반에 걸쳐 슬랩 매핑 수를 집계합니다. 빈 페이지는
+재사용을 위해 매핑된 상태로 유지될 수 있습니다. 반환된 슬롯을 수집하고 빈 페이지를
+매핑 해제하려면 소유자에서 `release_empty_pages()`를 호출하십시오. 성공 결과는
 해제된 페이지 수를 반환합니다.
 
 `cbgr_alloc` 또는 `cbgr_realloc`에서 직접 얻은 라이브 블록의 경우, 안전하지 않은
@@ -667,6 +669,10 @@ type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
 fn get_thread_epoch_cache() -> &mut EpochCache;
 fn cached_epoch() -> UInt64;
 fn invalidate_epoch_cache();
+
+// 결정론적 테스트 전용 에포크 제어
+fn reset_for_tests();
+fn increment_epoch_for_tests() -> UInt64;
 ```
 
 ---
@@ -924,11 +930,18 @@ fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
 fn segment_free(seg: &mut MemSegment);
 fn segment_abandon(seg: &mut MemSegment);
 fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+fn get_segment_stats() -> SegmentStats;   // 슬라이스별 SliceInfo와 함께 제공
 ```
 
-할당은 약 12.5% 간격으로 배치된 73개의 크기 클래스로 그룹화됩니다(`size_class.vr` 참조).
-작은 객체는 `segment_alloc`을 통해 스레드 로컬 세그먼트에서 할당되며, 중형/대형 할당은
-별도로 기록·관리됩니다.
+할당은 약 12.5% 간격으로 배치된 `BIN_COUNT` (73)개의 크기 클래스로
+그룹화됩니다(`size_class.vr`의 `SIZE_CLASSES`, `BIN_HUGE`, `BIN_FULL`,
+`QUEUE_COUNT`, `SMALL_SIZE_MAX`, `MEDIUM_SIZE_MAX`, `LARGE_SIZE_MAX`,
+`HUGE_SIZE_THRESHOLD`, `PageKind`, `SizeClassStats`, 그리고 헬퍼
+`size_to_bin`, `bin_to_size`, `slices_for_bin`, `page_size_for_bin`,
+`blocks_per_page`, `aligned_size`, `is_small_size`, `is_medium_size`,
+`is_large_size`, `is_huge_size`, `page_kind_for_bin`, `optimal_bin`,
+`fragmentation_percent`). 작은 객체는 `segment_alloc`을 통해 스레드 로컬
+세그먼트에서 할당되며, 중형/대형 할당은 별도로 기록·관리됩니다.
 
 ---
 
@@ -1028,7 +1041,8 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 각 스레드는 자체 힙을 소유합니다. 스레드 간(cross-thread) 해제는 반환된 블록을 해당 블록을
 소유한 페이지의 원자적 리스트에 추가합니다.
 
-각 슬랩 페이지는 헤더를 위해 128바이트를 예약합니다. 연속된 블록 저장소 뒤에는 블록당 1바이트의
+각 슬랩 페이지는 헤더를 위해 128바이트(`PAGE_HEADER_SIZE`)를 예약하여
+`HeapPageHeader`를 저장합니다. 연속된 블록 저장소 뒤에는 블록당 1바이트의
 세대 바이트가 뒤따릅니다. `blocks_per_page(bin)`은 두 영역을 모두 고려합니다. 64 KiB 페이지는
 8바이트 블록 7,267개를 수용합니다.
 
@@ -1205,6 +1219,10 @@ commit(event: CapEvent) -> UInt64                // 기록 함수들의 공통 �
 점유하며 점유 중이거나 덮어쓰여진 슬롯은 건너뜁니다. 반환된 각 이벤트는 독립적인
 스냅샷이므로 이후 커밋이나 테스트 리셋이 이미 반환된 내용을 변경하지 않습니다.
 
+`core.mem` 통합 루트에서는 접두사가 없는 링 헬퍼들이 `commit_cap_event`,
+`recent_cap_events`, `cap_event_count`, `enable_cap_audit`,
+`disable_cap_audit`, `cap_audit_is_enabled`로 재내보내기됩니다.
+
 ---
 
 ## 읽기 전용 진단 {#read-only-diagnostics}
@@ -1248,6 +1266,7 @@ implement CallFrame {
 ### 함수 {#functions}
 
 ```verum
+header_view_of(header: &AllocationHeader) -> MemHeaderView
 live_allocations() -> List<MemHeaderView>
 live_allocation_count() -> Int
 current_call_stack(skip: Int) -> List<CallFrame>
@@ -1304,9 +1323,23 @@ Tier 1 전반에 걸쳐 내보낸 백킹 범위를 추적하여(Verum 값 슬롯
 ## 상수 {#constants-3}
 
 ```verum
+// AllocationHeader 레이아웃 및 플래그 (core.mem.header)
+const HEADER_SIZE:     Int    = 32;
+const HEADER_ALIGN:    Int    = 32;
 const GEN_INITIAL:     UInt32 = 1;
 const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
 const GEN_UNALLOCATED: UInt32 = 0;
+
+// AllocationFlags 비트 상수
+const FLAG_PINNED:      UInt32 = 1 << 0;
+const FLAG_LEAKED:      UInt32 = 1 << 1;
+const FLAG_SHARED:      UInt32 = 1 << 2;
+const FLAG_WEAK:        UInt32 = 1 << 3;
+const FLAG_CAPABILITY:  UInt32 = 1 << 4;
+const FLAG_ARENA:       UInt32 = 1 << 5;
+const FLAG_NUMA_PINNED: UInt32 = 1 << 6;
+const FLAG_LARGE:       UInt32 = 1 << 7;
+const FLAG_BORROWED:    UInt32 = 1 << 8;
 
 const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
 const DEFAULT_SYNC_INTERVAL: Int = 1000;      // 에포크 캐시 재동기화 주기

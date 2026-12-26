@@ -5,7 +5,7 @@ description: Referensi Generasional Berbasis Kapabilitas — Heap, Shared, aloka
 status: partial
 locale: "id"
 canonicalId: "stdlib/mem"
-canonicalSha256: "417f97548e4a9ae1"
+canonicalSha256: "f29d3821f86f1779"
 slug: "/id/docs/stdlib/mem"
 ---
 
@@ -476,7 +476,15 @@ mempertahankan izin tulis alokasi yang disimpan di seluruh `retain_copy`.
 
 ### Statistik heap slab {#slab-heap-statistics}
 
-`AllocatorLocalHeap.new(thread_id)` membuat heap eksplisit. Cuplikan `stats()`-nya menghitung alokasi yang berhasil, dealokasi, pemetaan besar langsung, akumulasi byte yang diminta, dan halaman slab yang saat ini dipetakan. `mapped_slab_pages()` di seluruh proses menghitung pemetaan slab di seluruh heap ini. Halaman kosong dapat tetap dipetakan untuk digunakan kembali. Panggil `release_empty_pages()` pada pemilik untuk mengumpulkan slot yang dikembalikan dan melepas pemetaan halaman kosong. Hasil yang berhasil memberikan jumlah halaman yang dilepaskan.
+`AllocatorLocalHeap.new(thread_id)` membuat heap eksplisit (bersama
+`TieredAllocator`, `SimpleAllocator`, dan `MemStackAllocator`). Cuplikan
+`stats() -> AllocStats`-nya menghitung alokasi yang berhasil, dealokasi,
+pemetaan besar langsung, akumulasi byte yang diminta, dan halaman slab yang
+saat ini dipetakan. `mapped_slab_pages()` di seluruh proses menghitung pemetaan
+slab di seluruh heap ini. Halaman kosong dapat tetap dipetakan untuk digunakan
+kembali. Panggil `release_empty_pages()` pada pemilik untuk mengumpulkan slot
+yang dikembalikan dan melepas pemetaan halaman kosong. Hasil yang berhasil
+memberikan jumlah halaman yang dilepaskan.
 
 Untuk blok hidup yang diperoleh langsung dari `cbgr_alloc` atau `cbgr_realloc`, `get_header_from_ptr` yang tidak aman membaca header CBGR sebarisnya.
 
@@ -635,6 +643,10 @@ type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
 fn get_thread_epoch_cache() -> &mut EpochCache;
 fn cached_epoch() -> UInt64;
 fn invalidate_epoch_cache();
+
+// Kontrol epoch deterministik khusus pengujian
+fn reset_for_tests();
+fn increment_epoch_for_tests() -> UInt64;
 ```
 
 ---
@@ -902,12 +914,19 @@ fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
 fn segment_free(seg: &mut MemSegment);
 fn segment_abandon(seg: &mut MemSegment);
 fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+fn get_segment_stats() -> SegmentStats;   // bersama SliceInfo per-slice
 ```
 
-Alokasi dikelompokkan ke dalam 73 kelas ukuran yang berjarak ~12,5%
-(lihat `size_class.vr`). Objek kecil berasal dari segmen lokal thread
-melalui `segment_alloc`; alokasi sedang / besar dicatat
-secara terpisah.
+Alokasi dikelompokkan ke dalam `BIN_COUNT` (73) kelas ukuran yang berjarak
+~12,5% (`SIZE_CLASSES`, `BIN_HUGE`, `BIN_FULL`, `QUEUE_COUNT`,
+`SMALL_SIZE_MAX`, `MEDIUM_SIZE_MAX`, `LARGE_SIZE_MAX`,
+`HUGE_SIZE_THRESHOLD`, `PageKind`, `SizeClassStats`, dan pembantu
+`size_to_bin`, `bin_to_size`, `slices_for_bin`, `page_size_for_bin`,
+`blocks_per_page`, `aligned_size`, `is_small_size`, `is_medium_size`,
+`is_large_size`, `is_huge_size`, `page_kind_for_bin`, `optimal_bin`,
+`fragmentation_percent` di `size_class.vr`). Objek kecil berasal dari
+segmen lokal thread melalui `segment_alloc`; alokasi sedang / besar
+dicatat secara terpisah.
 
 ---
 
@@ -994,7 +1013,10 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 
 Setiap thread memiliki heap-nya sendiri. Pembebasan lintas thread menambahkan blok yang dikembalikan ke daftar atomik halaman pemiliknya.
 
-Setiap halaman slab mencadangkan 128 byte untuk header-nya. Penyimpanan bloknya yang bersebelahan diikuti oleh satu byte generasi per blok. `blocks_per_page(bin)` memperhitungkan kedua wilayah tersebut. Sebuah halaman 64 KiB menampung 7.267 blok delapan byte.
+Setiap halaman slab mencadangkan 128 byte (`PAGE_HEADER_SIZE`) untuk
+`HeapPageHeader`-nya. Penyimpanan bloknya yang bersebelahan diikuti oleh satu
+byte generasi per blok. `blocks_per_page(bin)` memperhitungkan kedua wilayah
+tersebut. Sebuah halaman 64 KiB menampung 7.267 blok delapan byte.
 
 `PageQueue.peek()` mengembalikan alamat terpetakan dari halaman depan. Metode tidak aman `push_front`, `push_back`, dan `remove` memerlukan antrean yang dimiliki secara eksklusif. Halaman yang tertaut harus tetap terpetakan pada alamat yang sama hingga penghapusan. Menghapus halaman yang termasuk dalam antrean lain mengembalikan `false` dan mempertahankan kedua antrean.
 
@@ -1167,6 +1189,10 @@ commit(event: CapEvent) -> UInt64                // ekor bersama para penulis
 
 `recent(n)` memeriksa paling banyak 256 slot dan mengembalikan kejadian dalam urutan sekuens menaik. Permintaan tidak positif mengembalikan daftar kosong. Pembaca mengambil slot sambil menyalin payload-nya dan melewati slot yang terisi atau tertimpa. Setiap kejadian yang dikembalikan adalah cuplikan independen, sehingga commit berikutnya dan reset pengujian tetap mempertahankan isi yang sudah dikembalikan.
 
+Pada root payung `core.mem`, pembantu ring tanpa prefiks diekspor ulang sebagai
+`commit_cap_event`, `recent_cap_events`, `cap_event_count`,
+`enable_cap_audit`, `disable_cap_audit`, dan `cap_audit_is_enabled`.
+
 ---
 
 ## Diagnostik baca-saja {#read-only-diagnostics}
@@ -1211,6 +1237,7 @@ implement CallFrame {
 ### Fungsi {#functions}
 
 ```verum
+header_view_of(header: &AllocationHeader) -> MemHeaderView
 live_allocations() -> List<MemHeaderView>
 live_allocation_count() -> Int
 current_call_stack(skip: Int) -> List<CallFrame>
@@ -1272,9 +1299,23 @@ destruktornya.
 ## Konstanta {#constants-3}
 
 ```verum
+// Tata letak dan bendera AllocationHeader (core.mem.header)
+const HEADER_SIZE:     Int    = 32;
+const HEADER_ALIGN:    Int    = 32;
 const GEN_INITIAL:     UInt32 = 1;
 const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
 const GEN_UNALLOCATED: UInt32 = 0;
+
+// Konstanta bit AllocationFlags
+const FLAG_PINNED:      UInt32 = 1 << 0;
+const FLAG_LEAKED:      UInt32 = 1 << 1;
+const FLAG_SHARED:      UInt32 = 1 << 2;
+const FLAG_WEAK:        UInt32 = 1 << 3;
+const FLAG_CAPABILITY:  UInt32 = 1 << 4;
+const FLAG_ARENA:       UInt32 = 1 << 5;
+const FLAG_NUMA_PINNED: UInt32 = 1 << 6;
+const FLAG_LARGE:       UInt32 = 1 << 7;
+const FLAG_BORROWED:    UInt32 = 1 << 8;
 
 const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
 const DEFAULT_SYNC_INTERVAL: Int = 1000;      // periode sinkronisasi ulang epoch-cache

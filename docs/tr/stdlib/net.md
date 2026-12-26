@@ -6,7 +6,7 @@ status: partial
 status_detail: "Şemsiye yeniden dışa aktarımları, URL, CIDR, HTTP önbelleği, HTTP aralığı ve URI şablonu modülleri yorumlayıcı altında doğrulanmıştır; TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket paketleri tam katmanlar arası ve canlı soket test düzenekleri beklenirken partial veya regression-only kapsam taşır."
 locale: "tr"
 canonicalId: "stdlib/net"
-canonicalSha256: "e7db8f8155d7621b"
+canonicalSha256: "6dc3013b90c810c9"
 slug: "/tr/docs/stdlib/net"
 ---
 
@@ -62,6 +62,8 @@ modüllerden bağlayın (`mount`).
 | Bağlantı başlıkları | `core.net.link_header` | RFC 8288 `LinkEntry`, `parse`, `find_rel`, `format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | URI şablonları | `core.net.uri_template` | RFC 6570 `UriTemplate.parse`, `expand`, `TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | Kanonik IPv6 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
+
+Yukarıdaki taşıma katmanlarını ve kodlayıcı/kod çözücüleri dış API'yi genişletmeden destekleyen iki ek dahili modül (`public(in core.net)`) bulunur. `core.net.header_huffman`, hem HTTP/2 HPACK hem de HTTP/3 QPACK tarafından kullanılan paylaşımlı RFC 7541 §5.2 Huffman kodlayıcı/kod çözücüsünü uygular; `core.net.readiness` ise soket taşımaları tarafından paylaşılan engellemeyen `AsyncIoReady` tanımlayıcı-hazırlık future'ını sağlar.
 
 ## Doğru katmanı seçme {#choosing-the-right-layer}
 

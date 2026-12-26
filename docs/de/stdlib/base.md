@@ -5,7 +5,7 @@ description: Das Verum-Präludium — Maybe, Result, Iterator, Operatorprotokoll
 status: partial
 locale: "de"
 canonicalId: "stdlib/base"
-canonicalSha256: "802d15e6e6acdc73"
+canonicalSha256: "cf3fd74f5a934442"
 slug: "/de/docs/stdlib/base"
 ---
 
@@ -578,13 +578,14 @@ Syntax. Aus `protocols.vr`:
 | `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | implizite Kopie | erweitert `Clone`; nur Marker |
 | `Default` | `T.default()` | `default() -> Self` |
-| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
-| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> FmtResult` |
+| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
+| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> Result<(), FormatError>` |
 | `Drop` | Verlassen des Gültigkeitsbereichs | `drop(&mut self)` |
 | `Add<Rhs>` | `a + b` | `add(self, rhs: Rhs) -> Self.Output` |
 | `Sub`, `Mul`, `Div`, `Rem`, `Neg` | Arithmetik | analog |
 | `BitAnd`, `BitOr`, `BitXor`, `Not`, `Shl`, `Shr` | bitweise | analog |
-| `AddAssign`..`ShrAssign` | `a += b` usw. | In-Place-Verbundoperatoren |
+| `AddAssign`, `SubAssign`, `MulAssign`, `DivAssign`, `RemAssign`, `BitAndAssign`, `BitOrAssign`, `BitXorAssign`, `ShlAssign`, `ShrAssign` | `a += b`, `a -= b`, … | In-Place-Verbundzuweisung |
+| `Length` | `len(x)`, `is_empty(x)` | Container-Längenprotokoll + UFCS-Hilfsfunktionen |
 | `Index<Idx>` | `xs[i]` | `index(&self, i: Idx) -> &Self.Output` |
 | `IndexMut<Idx>` | `xs[i] = …` | `index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `Deref` | Auto-Deref | `deref(&self) -> &Self.Target` |
@@ -1027,6 +1028,14 @@ fn main() {
 Iteratoren sind nur einmal verwendbar, sofern sie nicht `Clone` implementieren. Verwenden Sie `.by_ref()`,
 wenn Sie nur einen Teil eines Iterators konsumieren und später weiteriterieren möchten.
 
+### Iteratorkonstruktoren und Reverse-Adapter {#iterator-constructors-and-reverse-adapter}
+
+`core.base` re-exportiert eigenständige Iteratorkonstruktoren und -typen aus
+`core.base.iterator`: `range`, `range_inclusive`, `empty`, `once`,
+`once_with` (`OnceWith`), `repeat`, `repeat_n`, `repeat_with`
+(`RepeatWith`), `count_from`, `from_fn`, `unfold`, `successors` sowie
+den doppelseitigen Reverse-Adapter `Rev`.
+
 ---
 
 ## Zellen (innere Veränderbarkeit) {#cells-interior-mutability}
@@ -1238,13 +1247,21 @@ let owned: &mut List<Int> = c.to_mut();   // klont, falls Borrowed
 
 Die Payload liegt inline im Wrapper. Das Verschieben des Wrappers kann die Adresse der Payload ändern.
 
-### Hilfsfunktionen für Rohzeiger {#raw-pointer-helpers}
+### Hilfsfunktionen für Rohzeiger und Speicher {#raw-pointer-and-memory-helpers}
 
 ```verum
 ptr_read(p)        ptr_write(p, value)         // unsicher (unsafe)
 drop_in_place(p)   forget(value)               // erzeugt Speicherlecks
 is_null(p)         null_ptr<T>()
 ptr_offset(p, n)
+swap(&mut a, &mut b)                           // Werte direkt vor Ort tauschen
+copy(dst, src, count)                          // überlappungssichere Kopie
+copy_nonoverlapping(dst, src, count)           // nicht-überlappende Kopie
+memcmp(a, b, count)                            // roher Byte-Vergleich
+slice_from_raw_parts(ptr, len)                 // unsicheres &[T]
+slice_from_raw_parts_mut(ptr, len)             // unsicheres &mut [T]
+try_alloc(layout)  try_alloc_zeroed(layout)    // fehlbare Allokation
+try_realloc(ptr, old_layout, new_size)
 ```
 
 ### Protokollimplementierungen — Display ist transparent, Debug ist gekapselt {#protocol-implementations-display-is-transparent-debug-is-wrapped}
@@ -1411,7 +1428,7 @@ literale `--`-Werte, die an das Programm übergeben werden, belegen jeweils eine
 
 `args_count()` gibt die Anzahl der Einträge zurück. `arg(i)` liest einen Eintrag als
 `Maybe<Text>` und gibt `Maybe.None` für einen Index außerhalb der Liste zurück.
-`args_os()` iteriert über dieselben Einträge als Text. An der Betriebssystemgrenze
+`args_os()` gibt einen `Args`-Iterator über dieselben Einträge als Text zurück. An der Betriebssystemgrenze
 wird fehlerhaftes UTF-8 mit dem Standard-Ersetzungszeichen decodiert.
 
 ### Umgebungsvariablen {#environment-variables}
@@ -2018,6 +2035,16 @@ fn main() {
     assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
 }
 ```
+
+---
+
+## Wurzel-Result-Aliase und Versionskonstanten {#root-result-aliases-and-version-constants}
+
+`core.base` exportiert außerdem die Komfort-Result-Aliase `TextResult<T>`
+(`Result<T, Text>`) und `StdResult<T>` (`Result<T, Error>`) sowie die
+Standardbibliotheks-Versionskonstanten `VERSION` (`&Text`), `VERSION_MAJOR` /
+`MAJOR_VERSION`, `VERSION_MINOR` / `MINOR_VERSION` und `VERSION_PATCH` /
+`PATCH_VERSION`.
 
 ---
 

@@ -5,7 +5,7 @@ description: "Бібліотека архітектурної системи т�
 status: regression-only
 locale: "uk"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "59f8bbf8112d29f9"
+canonicalSha256: "d5456be468e133ba"
 slug: "/uk/docs/stdlib/architecture"
 ---
 
@@ -481,6 +481,9 @@ public type CounterfactualReport is {
 ланцюжки компонуються через `RefactoringChain` і `ChainAnalysis`; порожні
 ланцюжки відхиляються предикатом `chain_acceptance_predicate` (зафіксовано
 фіксаторами `empty_chain_rejected_pin` і `verdict_acceptance_uniqueness_pin`).
+Чисті допоміжні функції: `canonical_adjunction_tag`,
+`refactoring_direction_tag`, `adjunction_verdict_tag`,
+`adjunction_verdict_is_accepted`, `all_preservation_holds` та `all_gain_holds`.
 
 ## Перевіряльник еквівалентності Йонеди (`yoneda.vr`) {#yoneda-equivalence-checker-yoneda-vr}
 
@@ -502,7 +505,9 @@ public type YonedaVerdict is {
 коли `agreements` непорожній і виконується `all_agreements_agree`;
 `count_disagreements` підраховує записи `Disagree`, а міст ядра
 `kernel_arch_yoneda_canonical_roster_complete` вимагає присутності повного
-переліку з п’яти спостерігачів.
+переліку з п’яти спостерігачів. Допоміжні функції та фіксатори:
+`observation_observer_tag`, `agreement_status_tag`,
+`empty_agreements_not_equivalent_pin` та `agreement_status_disjoint_pin`.
 
 ## Композиція (`composition.vr`) {#composition-composition-vr}
 
@@ -528,7 +533,8 @@ public type YonedaVerdict is {
 - `CapabilityClosure` (`"capability_closure"`) — кожна потрібна спроможність відкрита пакетом-виробником або зареєстрована з `transfers_privilege: true` у `capability_ontology`.
 
 `CorpusReport` агрегує `total_cogs` та `violations: List<CorpusViolation>` із
-помічниками `corpus_report_empty()` і `corpus_report_is_load_bearing`.
+помічниками `corpus_invariant_tag`, `corpus_invariant_name`,
+`corpus_report_empty()` і `corpus_report_is_load_bearing`.
 
 ## Оркестратор фази (`phase.vr`) {#phase-orchestrator-phase-vr}
 

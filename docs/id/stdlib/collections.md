@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — setiap k
 status: partial
 locale: "id"
 canonicalId: "stdlib/collections"
-canonicalSha256: "133b1ef06cf1ead6"
+canonicalSha256: "9bbceb8122e8edbc"
 slug: "/id/docs/stdlib/collections"
 ---
 
@@ -37,7 +37,7 @@ fn main() {
 |---|---|
 | `core.prelude` *(otomatis)* | `List`, `Map`, `Set` |
 | `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
-| `mount core.collections.{...};` *(ekspor ulang root)* | `List` (+ iterator, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, iterator, `map`), `Set` (+ iterator, `set`), `Multiset` (+ iterator), `Deque` (+ iterator, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ entri, iterator, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, konstanta `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| `mount core.collections.{...};` *(ekspor ulang root)* | `List` (+ iterator, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, iterator, `map`), `Set` (+ iterator, `set`), `Multiset` (+ iterator), `Deque` (+ iterator, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ entri, iterator, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`MIN_PRECISION`/`MAX_PRECISION`/`DEFAULT_PRECISION`, `CountMinSketch`/`CountMinError`, konstanta `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
 | **Mount submodul wajib** *(tidak diekspor ulang di root)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## Status modul {#module-status}
@@ -1442,8 +1442,9 @@ merged.merge(&other)?;
 ```
 
 Flajolet dkk. 2007 dengan koreksi linear-counting rentang kecil.
-Presisi `p ∈ [4, 16]` mengontrol memori/akurasi: p=14 adalah bawaan
-Redis PFCOUNT.
+Presisi `p ∈ [MIN_PRECISION, MAX_PRECISION]` (`4..=16`) mengontrol
+memori dan akurasi; `DEFAULT_PRECISION` (`14`) cocok dengan bawaan
+`PFCOUNT` Redis.
 
 ### `CountMinSketch` {#countminsketch}
 

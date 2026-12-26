@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — mọi b�
 status: partial
 locale: "vi"
 canonicalId: "stdlib/collections"
-canonicalSha256: "133b1ef06cf1ead6"
+canonicalSha256: "9bbceb8122e8edbc"
 slug: "/vi/docs/stdlib/collections"
 ---
 
@@ -37,7 +37,7 @@ fn main() {
 |---|---|
 | `core.prelude` *(tự động)* | `List`, `Map`, `Set` |
 | `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
-| `mount core.collections.{...};` *(tái xuất ở gốc)* | `List` (+ trình duyệt, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, trình duyệt, `map`), `Set` (+ trình duyệt, `set`), `Multiset` (+ trình duyệt), `Deque` (+ trình duyệt, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ các mục nhập, trình duyệt, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, hằng số `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| `mount core.collections.{...};` *(tái xuất ở gốc)* | `List` (+ trình duyệt, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, trình duyệt, `map`), `Set` (+ trình duyệt, `set`), `Multiset` (+ trình duyệt), `Deque` (+ trình duyệt, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ các mục nhập, trình duyệt, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`MIN_PRECISION`/`MAX_PRECISION`/`DEFAULT_PRECISION`, `CountMinSketch`/`CountMinError`, hằng số `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
 | **Bắt buộc mount mô-đun con** *(không tái xuất ở gốc)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## Trạng thái mô-đun {#module-status}
@@ -1449,8 +1449,9 @@ merged.merge(&other)?;
 ```
 
 Flajolet và cộng sự 2007 kèm hiệu chỉnh đếm tuyến tính ở dải nhỏ.
-Độ chính xác `p ∈ [4, 16]` điều khiển bộ nhớ/độ chính xác: p=14 là
-mặc định của Redis PFCOUNT.
+Độ chính xác `p ∈ [MIN_PRECISION, MAX_PRECISION]` (`4..=16`) điều khiển
+bộ nhớ và độ chính xác; `DEFAULT_PRECISION` (`14`) khớp với mặc định
+`PFCOUNT` của Redis.
 
 ### `CountMinSketch` {#countminsketch}
 

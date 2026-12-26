@@ -5,7 +5,7 @@ description: "ATS-V アーキテクチャ型システムライブラリ — 正�
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "59f8bbf8112d29f9"
+canonicalSha256: "d5456be468e133ba"
 slug: "/ja/docs/stdlib/architecture"
 ---
 
@@ -358,7 +358,7 @@ public type CounterfactualReport is {
 
 ## 随伴解析器（`adjunction.vr`） {#adjunction-analyzer-adjunction-vr}
 
-リファクタリングを、4 つの正準認識器（`InlineExtract`、`SpecialiseGeneralise`、`DecomposeCompose`、`StrengthenWeaken`）と `CustomAdjunction(Text)` にわたる随伴関手ペア `F: Old → New ⊣ G: New → Old` および `RefactoringDirection`（`Forward` または `Backward`）としてモデル化します。解析は `PreservedCoverage`、`GainedCoverage`、および `AdjunctionVerdict`（`Accepted`、`BrokenAdjointPair`、`PreservationFailure`、`GainClaimFailure`）を保持する `AdjunctionAnalysis` を返します。逐次連鎖は `RefactoringChain` と `ChainAnalysis` を介して合成され、空の連鎖は `chain_acceptance_predicate` によって拒否されます（`empty_chain_rejected_pin` および `verdict_acceptance_uniqueness_pin` によって固定）。
+リファクタリングを、4 つの正準認識器（`InlineExtract`、`SpecialiseGeneralise`、`DecomposeCompose`、`StrengthenWeaken`）と `CustomAdjunction(Text)` にわたる随伴関手ペア `F: Old → New ⊣ G: New → Old` および `RefactoringDirection`（`Forward` または `Backward`）としてモデル化します。解析は `PreservedCoverage`、`GainedCoverage`、および `AdjunctionVerdict`（`Accepted`、`BrokenAdjointPair`、`PreservationFailure`、`GainClaimFailure`）を保持する `AdjunctionAnalysis` を返します。逐次連鎖は `RefactoringChain` と `ChainAnalysis` を介して合成され、空の連鎖は `chain_acceptance_predicate` によって拒否されます（`empty_chain_rejected_pin` および `verdict_acceptance_uniqueness_pin` によって固定）。純粋ヘルパー：`canonical_adjunction_tag`、`refactoring_direction_tag`、`adjunction_verdict_tag`、`adjunction_verdict_is_accepted`、`all_preservation_holds`、および `all_gain_holds`。
 
 ## 米田同値チェッカー（`yoneda.vr`） {#yoneda-equivalence-checker-yoneda-vr}
 
@@ -373,7 +373,7 @@ public type YonedaVerdict is {
 };
 ```
 
-`yoneda_verdict_equivalent_predicate` は `agreements` が空でなく `all_agreements_agree` が成り立つときに限り `true` を返し、`count_disagreements` は `Disagree` エントリを集計し、カーネルブリッジ `kernel_arch_yoneda_canonical_roster_complete` は 5 観測者一覧すべてが揃っていることを要求します。
+`yoneda_verdict_equivalent_predicate` は `agreements` が空でなく `all_agreements_agree` が成り立つときに限り `true` を返し、`count_disagreements` は `Disagree` エントリを集計し、カーネルブリッジ `kernel_arch_yoneda_canonical_roster_complete` は 5 観測者一覧すべてが揃っていることを要求します。補助ヘルパーとピン：`observation_observer_tag`、`agreement_status_tag`、`empty_agreements_not_equivalent_pin`、および `agreement_status_disjoint_pin`。
 
 ## 合成（`composition.vr`） {#composition-composition-vr}
 
@@ -388,7 +388,7 @@ cog 間検証は、マウントされた依存グラフ全体にわたって 4 �
 - `NoLAbsClaim`（`"no_l_abs_claim"`）— `MsfsStratum.LAbs` を宣言する cog が存在しないこと。
 - `CapabilityClosure`（`"capability_closure"`）— 要求されたすべてのケーパビリティがプロデューサー cog によって公開されているか、`capability_ontology` 内で `transfers_privilege: true` として登録されていること。
 
-`CorpusReport` はヘルパー `corpus_report_empty()` および `corpus_report_is_load_bearing` とともに `total_cogs` と `violations: List<CorpusViolation>` を集約します。
+`CorpusReport` はヘルパー `corpus_invariant_tag`、`corpus_invariant_name`、`corpus_report_empty()`、および `corpus_report_is_load_bearing` とともに `total_cogs` と `violations: List<CorpusViolation>` を集約します。
 
 ## フェーズオーケストレータ（`phase.vr`） {#phase-orchestrator-phase-vr}
 

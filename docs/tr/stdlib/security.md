@@ -5,7 +5,7 @@ description: "Güvenlik stdlib'i — kriptografik temeller, çalışma zamanı s
 status: partial
 locale: "tr"
 canonicalId: "stdlib/security"
-canonicalSha256: "f3d5d7e27e694bf2"
+canonicalSha256: "a8db167dc67ec1bd"
 slug: "/tr/docs/stdlib/security"
 ---
 
@@ -185,6 +185,41 @@ döndürür. Bozulmuş bir önbelleği kurtaran ilk yazıcı, içeriğini yeni g
 değiştirir.
 
 Kaynak: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+
+## Kimlik bilgileri, OIDC ve şeffaflık günlükleri {#credentials-oidc-transparency-log}
+
+Üç üst katman güvenlik modülü; `core.storage`, `core.cog` ve `core.security`
+genelinde kimlik bilgilerini, birleşik (federated) kimlik doğrulamasını ve
+yalnızca ekleme yapılabilen denetlenebilirliği paylaşır:
+
+| Modül | Görev | Temel genel yüzey |
+|---|---|---|
+| `core.security.aws_credentials` | `core.security.secrets.aws` ve `core.storage.s3.signing` tarafından paylaşılan AWS IAM / STS kimlik bilgisi materyali için tek yetkili kaynak (Halka 5) | `AwsCredentials.new`, `.with_session_token`, `.access_key_id`; `Debug` her zaman `AwsCredentials([redacted])` çıktısı üretir |
+| `core.security.oidc` | OpenID Connect keşfi (`/.well-known/openid-configuration`), TTL önbellekli JWKS getirme ve RFC 8725 JWT doğrulaması (Halka 5.5) | `OidcProviderConfig`, `DiscoveryError`, `Jwks`, `decode_jwks`, `jwks_lookup`, `JwksCache`, `jwks_cache_new`, `OidcAudience`, `OidcVerifyOptions`, `verify_options_default`, `OidcVerifier`, `well_known_issuer`, `ISSUER_GITHUB_ACTIONS`, `ISSUER_GITLAB_CI`, `ISSUER_SIGSTORE_PUBLIC`, `ISSUER_GOOGLE`, `ISSUER_BUILDKITE`, `ISSUER_CIRCLECI` |
+| `core.security.transparency_log` | Ed25519 `SignedTreeHead` taahhütleri ve tutarlılık kanıtları ile RFC 6962 / RFC 9162 döşeme adresli (tile-addressed) yalnızca eklenebilir şeffaflık günlüğü (Halka 5.5) | `TILE_SIZE` (256), `LogLeaf`, `SignedTreeHead`, `TileCoord`, `Tile`, `LogError`, `TransparencyLog`, `new`, `append`, `sign_current_tree_head`, `verify_sth`, `inclusion_proof`, `verify_inclusion`, `consistency_proof`, `verify_consistency`, `tiles_for_inclusion`, `tile_at`, `canonical_sth_message` |
+
+```verum
+mount core.security.aws_credentials.{AwsCredentials};
+mount core.security.oidc.{
+    OidcAudience, verify_options_default, well_known_issuer, ISSUER_GITHUB_ACTIONS,
+};
+mount core.security.x509.oid.{Oid};
+
+fn configure_identity() {
+    // Secrets Manager ve S3 SigV4 tarafından paylaşılan gizlenmiş AWS kimlik bilgisi kapsayıcısı.
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-material")
+        .with_session_token("sts-session-token");
+    assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
+
+    // Güvenilir yayımlama için OIDC doğrulayıcı seçenekleri (tam issuer + audience eşleşmesi).
+    let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
+    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+
+    // X.509 OID değer eşitliği ve özetleme.
+    let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);
+    assert_eq(sha256_rsa, Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]));
+}
+```
 
 ## Hızlı bağlantılar {#quick-links}
 

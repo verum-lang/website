@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Model, Command, Subscription, run, run_async, los avisos interactivos y los auxiliares de accesibilidad OSC 133 están implementados en core.term.app; core-tests/term/app/prompt figura actualmente como unverified en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "2e5a9a3b9762d095"
+canonicalSha256: "78e4803247645bc4"
 slug: "/es/docs/stdlib/term/reference/api-app"
 ---
 
@@ -27,6 +27,19 @@ public type Model is protocol {
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
+```
+
+## `AppMessage<Msg>`
+
+Sobre interno de mensajes entregado al bucle del tiempo de ejecución (las
+implementaciones de `Model` de usuario solo observan `Self.Msg`):
+
+```verum
+public type AppMessage<Msg> is
+    | User(Msg)
+    | TermEvent(Event)
+    | Tick(Instant)
+    | Quit;
 ```
 
 ## `Command<Msg>` {#command}

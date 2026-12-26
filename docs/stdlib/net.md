@@ -46,6 +46,8 @@ Mount common types directly from `core.net` or from the dedicated submodules bel
 | URI templates | `core.net.uri_template` | RFC 6570 `UriTemplate.parse`, `expand`, `TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | IPv6 canonical | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
 
+Two additional internal modules (`public(in core.net)`) support the transports and codecs above without widening the external API: `core.net.header_huffman` implements the shared RFC 7541 §5.2 Huffman encoder/decoder used by both HTTP/2 HPACK and HTTP/3 QPACK, and `core.net.readiness` provides the non-blocking `AsyncIoReady` descriptor-readiness future shared by socket transports.
+
 ## Choosing the right layer
 
 - **Raw byte streams or datagrams**: use `core.net.tcp` (`TcpStream`/`TcpListener`), `core.net.udp` (`UdpSocket`), or `core.net.unix` (`UnixStream`/`UnixListener`).

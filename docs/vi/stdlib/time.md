@@ -5,7 +5,7 @@ description: "Duration, Instant, SystemTime, RFC 3339, cron, phân tích chuỗi
 status: partial
 locale: "vi"
 canonicalId: "stdlib/time"
-canonicalSha256: "99211e86116beeda"
+canonicalSha256: "3fc8759742d05553"
 slug: "/vi/docs/stdlib/time"
 ---
 
@@ -23,6 +23,7 @@ phân tích chuỗi khoảng thời gian dễ đọc cho người và chuyển �
 | `duration.vr` | `Duration` — khoảng thời gian nano-giây có dấu + các hàm tạo hậu tố cho `Int` |
 | `duration_parse.vr` | Bộ phân tích chuỗi khoảng thời gian dễ đọc cho người (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — thời điểm đơn điệu |
+| `stopwatch.vr` | `Stopwatch` — đồng hồ bấm giờ đơn điệu có thể tạm dừng (`start`, `stop`, `lap`, `elapsed`, `restart`) |
 | `system_time.vr` | `SystemTime`, `SystemTimeError`, các hàm trợ giúp kỷ nguyên Unix (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | Bộ phân tích và định dạng dấu thời gian RFC 3339 |
 | `cron.vr` | Bộ phân tích crontab 5 trường POSIX và bộ lập lịch lần kích hoạt tiếp theo |
@@ -52,6 +53,7 @@ bảng chân trị trên API công khai của mô-đun được kiểm thử b�
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — các hàm tạo/truy cập dựa trên bản ghi, phân tách có dấu, đầu ra Debug âm và bộ bảo vệ phép nhân `Int.MIN × -1` đã có độ phủ hồi quy. Sắp xếp bản ghi và `d / Int` trong luồng kiểm thử vẫn là các hạn chế đã ghim. Đang chờ tái kiểm chứng native trên diện rộng. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — đạt dưới trình thông dịch và bao phủ phân tích khoảng thời gian dễ đọc cho người và ISO 8601 cùng với các nhánh lỗi có cấu trúc; việc kiểm chứng tương đương AOT trên diện rộng vẫn đang được theo dõi. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` và `Time.monotonic` sử dụng `core.intrinsics.runtime.time.monotonic_nanos`. Phép toán có dấu và khứ hồi bản ghi có các đối chứng trọng tâm; sắp xếp bản ghi vẫn bị ghim hạn chế. Đồng hồ có tính chất tương đối theo tiến trình, nên các đối chứng phép trừ phải bắt đầu cách xa giá trị không. |
+| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — `Stopwatch` đa nền tảng được hỗ trợ bởi `monotonic_nanos` và `Duration`, bao phủ `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap`, và `is_running`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `checked_add`/`checked_sub` có dấu được chuẩn hóa nhớ (carry) bảo toàn `nanos ∈ [0, 1e9)`, ngữ nghĩa trục thời gian có dấu trong đó `Maybe.None` báo hiệu tràn `Int64` trong khi các dấu thời gian trước kỷ nguyên vẫn hợp lệ (nhất quán với `from_timestamp(-100)`), và đầu vào âm được chuẩn hóa sàn (floor) trong `from_timestamp_millis`. Sắp xếp bản ghi vẫn là hạn chế đã biết. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — độ phủ trình thông dịch bao gồm định dạng UTC và phần bù múi giờ, tách ngày Euclid trước năm 1970, và phân tích khứ hồi. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — độ phủ trình thông dịch bao gồm ngữ nghĩa làm tròn sàn của `decompose` và căn chỉnh phút cho các thời điểm trước kỷ nguyên. |
@@ -178,6 +180,46 @@ print(f"took {elapsed.as_millis()} ms");
 
 ---
 
+## `Stopwatch` — đo thời gian đơn điệu có thể tạm dừng {#stopwatch}
+
+Đồng hồ bấm giờ đơn điệu đa nền tảng tuân theo cùng mẫu khai báo đơn nhất như
+`Instant` và `Duration`. Các lần đọc đồng hồ được ủy quyền cho
+`core.intrinsics.runtime.time.monotonic_nanos`, và các khoảng thời gian đã trôi qua trả về
+các giá trị `Duration` chuẩn tắc. Triển khai `Clone` và `Copy`.
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+Stopwatch.new() -> Stopwatch        // khởi tạo ở trạng thái đang chạy
+Stopwatch.started() -> Stopwatch    // bí danh tường minh cho new()
+Stopwatch.stopped() -> Stopwatch    // khởi tạo ở trạng thái tạm dừng tại 0 ns
+
+sw.start()                          // tiếp tục (không làm gì nếu đang chạy)
+sw.stop()                           // tạm dừng, giữ nguyên thời gian đã tích lũy
+sw.reset()                          // xóa thời gian đã trôi qua và dừng
+sw.restart()                        // xóa thời gian đã trôi qua và bắt đầu ngay lập tức
+sw.elapsed() -> Duration            // tổng thời gian tích lũy + thời lượng lượt chạy hiện tại
+sw.lap() -> Duration                // trả về thời gian đã trôi qua và đặt lại bộ đếm về không (giữ trạng thái đang chạy)
+sw.is_running() -> Bool
+```
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+fn measure_phases() -> (Duration, Duration) {
+    let mut sw = Stopwatch.started();
+    let phase1 = sw.lap();
+    sw.stop();
+    let paused = sw.elapsed();
+    sw.start();
+    let phase2 = sw.elapsed();
+    assert(paused >= Duration.zero());
+    (phase1, phase2)
+}
+```
+
+---
+
 ## `SystemTime` — thời gian đồng hồ thực {#systemtime-wall-clock-time}
 
 Gắn với thời gian thế giới thực. Chịu ảnh hưởng của các điều chỉnh (NTP, DST, giây nhuận).
@@ -222,6 +264,7 @@ let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
 | Nhu cầu | Sử dụng |
 |---|---|
 | Đo thời gian đã trôi qua | `Instant` |
+| Đo thời gian có tạm dừng / tiếp tục / bấm vòng (lap) | `Stopwatch` |
 | Lập lịch công việc tương lai | `Instant.now() + duration` |
 | Dấu thời gian cho nhật ký, hiển thị cho người dùng | `SystemTime` |
 | So sánh với `mtime` của hệ thống tệp | `SystemTime` |
@@ -331,11 +374,13 @@ về chuẩn UTC thực. Các trường vượt ngoài phạm vi được địn
 ## `cron` — trình đánh giá biểu thức crontab {#cron-crontab-expression-evaluator}
 
 ```verum
-mount core.time.cron.{CronExpr};
+mount core.time.cron.{CronExpr, CronError};
 
 let c = CronExpr.parse(&Text.from("*/5 8-18 * * MON-FRI"))?;
 let next_unix = c.next_after_unix(now_unix)?;
 ```
+
+Các lịch trình sai định dạng trả về `CronError` (`WrongFieldCount(Int) | InvalidField(Text) | ValueOutOfRange(Text)`, cài đặt `Display`, `Debug`, `PartialEq` và `Eq`).
 
 Phân tích crontab 5 trường POSIX:
 

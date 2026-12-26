@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — усі �
 status: partial
 locale: "uk"
 canonicalId: "stdlib/collections"
-canonicalSha256: "133b1ef06cf1ead6"
+canonicalSha256: "9bbceb8122e8edbc"
 slug: "/uk/docs/stdlib/collections"
 ---
 
@@ -37,7 +37,7 @@ fn main() {
 |---|---|
 | `core.prelude` *(автоматично)* | `List`, `Map`, `Set` |
 | `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
-| `mount core.collections.{...};` *(кореневі реекспорти)* | `List` (+ ітератори, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, ітератори, `map`), `Set` (+ ітератори, `set`), `Multiset` (+ ітератори), `Deque` (+ ітератори, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ записи, ітератори, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, константи `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| `mount core.collections.{...};` *(кореневі реекспорти)* | `List` (+ ітератори, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, ітератори, `map`), `Set` (+ ітератори, `set`), `Multiset` (+ ітератори), `Deque` (+ ітератори, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ записи, ітератори, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`MIN_PRECISION`/`MAX_PRECISION`/`DEFAULT_PRECISION`, `CountMinSketch`/`CountMinError`, константи `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
 | **Потрібне монтування підмодуля** *(не реекспортується на корені)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## Статус модулів {#module-status}
@@ -1447,8 +1447,9 @@ merged.merge(&other)?;
 ```
 
 Флажоле та ін. (2007) із корекцією лінійного підрахунку для малого діапазону.
-Точність `p ∈ [4, 16]` керує співвідношенням пам'яті й точності: p=14 є
-типовим значенням для Redis PFCOUNT.
+Точність `p ∈ [MIN_PRECISION, MAX_PRECISION]` (`4..=16`) керує співвідношенням
+пам'яті й точності; `DEFAULT_PRECISION` (`14`) відповідає типовому значенню
+для Redis `PFCOUNT`.
 
 ### `CountMinSketch` {#countminsketch}
 

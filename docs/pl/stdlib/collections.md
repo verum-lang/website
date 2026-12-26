@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — wszystki
 status: partial
 locale: "pl"
 canonicalId: "stdlib/collections"
-canonicalSha256: "133b1ef06cf1ead6"
+canonicalSha256: "9bbceb8122e8edbc"
 slug: "/pl/docs/stdlib/collections"
 ---
 
@@ -37,7 +37,7 @@ fn main() {
 |---|---|
 | `core.prelude` *(automatycznie)* | `List`, `Map`, `Set` |
 | `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
-| `mount core.collections.{...};` *(reeksporty główne)* | `List` (+ iteratory, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, iteratory, `map`), `Set` (+ iteratory, `set`), `Multiset` (+ iteratory), `Deque` (+ iteratory, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ wpisy, iteratory, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, stałe `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| `mount core.collections.{...};` *(reeksporty główne)* | `List` (+ iteratory, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, iteratory, `map`), `Set` (+ iteratory, `set`), `Multiset` (+ iteratory), `Deque` (+ iteratory, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ wpisy, iteratory, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`MIN_PRECISION`/`MAX_PRECISION`/`DEFAULT_PRECISION`, `CountMinSketch`/`CountMinError`, stałe `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
 | **Wymagany import z podmodułu** *(brak reeksportu głównego)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## Status modułów {#module-status}
@@ -1564,8 +1564,9 @@ merged.merge(&other)?;
 ```
 
 Flajolet i in. 2007 z korekcją zliczania liniowego dla małych zakresów.
-Precyzja `p ∈ [4, 16]` kontroluje relację pamięci do dokładności: p=14
-to wartość domyślna Redis PFCOUNT.
+Precyzja `p ∈ [MIN_PRECISION, MAX_PRECISION]` (`4..=16`) kontroluje pamięć
+i dokładność; `DEFAULT_PRECISION` (`14`) odpowiada wartości domyślnej Redis
+`PFCOUNT`.
 
 ### `CountMinSketch` {#countminsketch}
 

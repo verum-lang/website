@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — 모든 �
 status: partial
 locale: "ko"
 canonicalId: "stdlib/collections"
-canonicalSha256: "133b1ef06cf1ead6"
+canonicalSha256: "9bbceb8122e8edbc"
 slug: "/ko/docs/stdlib/collections"
 ---
 
@@ -37,7 +37,7 @@ fn main() {
 |---|---|
 | `core.prelude` *(자동)* | `List`, `Map`, `Set` |
 | `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
-| `mount core.collections.{...};` *(루트 재내보내기)* | `List` (+ 이터레이터, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, 이터레이터, `map`), `Set` (+ 이터레이터, `set`), `Multiset` (+ 이터레이터), `Deque` (+ 이터레이터, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ 엔트리, 이터레이터, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, 상수 `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| `mount core.collections.{...};` *(루트 재내보내기)* | `List` (+ 이터레이터, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, 이터레이터, `map`), `Set` (+ 이터레이터, `set`), `Multiset` (+ 이터레이터), `Deque` (+ 이터레이터, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ 엔트리, 이터레이터, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`MIN_PRECISION`/`MAX_PRECISION`/`DEFAULT_PRECISION`, `CountMinSketch`/`CountMinError`, 상수 `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
 | **하위 모듈 마운트 필요** *(루트에서 재내보내기되지 않음)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## 모듈 상태 {#module-status}
@@ -1467,7 +1467,9 @@ merged.merge(&other)?;
 ```
 
 소범위 선형 카운팅(linear-counting) 보정이 포함된 Flajolet et al. 2007 방식입니다.
-정밀도 `p ∈ [4, 16]`이 메모리/정확도를 제어하며, p=14가 Redis PFCOUNT 기본값입니다.
+정밀도 `p ∈ [MIN_PRECISION, MAX_PRECISION]` (`4..=16`)이 메모리와
+정확도를 제어하며, `DEFAULT_PRECISION` (`14`)은 Redis `PFCOUNT` 기본값과
+일치합니다.
 
 ### `CountMinSketch` {#countminsketch}
 

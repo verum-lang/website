@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — tutte le
 status: partial
 locale: "it"
 canonicalId: "stdlib/collections"
-canonicalSha256: "133b1ef06cf1ead6"
+canonicalSha256: "9bbceb8122e8edbc"
 slug: "/it/docs/stdlib/collections"
 ---
 
@@ -37,7 +37,7 @@ fn main() {
 |---|---|
 | `core.prelude` *(automatico)* | `List`, `Map`, `Set` |
 | `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
-| `mount core.collections.{...};` *(riesportazioni alla radice)* | `List` (+ iteratori, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, iteratori, `map`), `Set` (+ iteratori, `set`), `Multiset` (+ iteratori), `Deque` (+ iteratori, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ entry, iteratori, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`*_PRECISION`, `CountMinSketch`/`CountMinError`, costanti `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| `mount core.collections.{...};` *(riesportazioni alla radice)* | `List` (+ iteratori, `Drain`, `list`), `SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`, `Map` (+ `MapEntry`, `OccupiedEntry`, `VacantEntry`, iteratori, `map`), `Set` (+ iteratori, `set`), `Multiset` (+ iteratori), `Deque` (+ iteratori, `deque`), `BinaryHeap`, `MinHeap`, `Reverse`, `heap`, `min_heap`, `list_heap_sort`, `BTreeMap`, `BTreeSet` (+ entry, iteratori, `RangeBounds`), `TtlCache`/`TtlCacheConfig`/`TtlCacheStats`, `BloomFilter`/`BloomConfig`, `ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`, `HyperLogLog`/`HllError`/`MIN_PRECISION`/`MAX_PRECISION`/`DEFAULT_PRECISION`, `CountMinSketch`/`CountMinError`, costanti `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
 | **Mount dal sottomodulo richiesto** *(non riesportati alla radice)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## Stato dei moduli {#module-status}
@@ -1451,8 +1451,9 @@ merged.merge(&other)?;
 ```
 
 Flajolet et al. 2007 con correzione a conteggio lineare per intervalli ridotti.
-La precisione `p ∈ [4, 16]` controlla memoria e accuratezza: p=14 è il valore
-predefinito di Redis PFCOUNT.
+La precisione `p ∈ [MIN_PRECISION, MAX_PRECISION]` (`4..=16`) controlla
+memoria e accuratezza; `DEFAULT_PRECISION` (`14`) corrisponde al valore
+predefinito di Redis `PFCOUNT`.
 
 ### `CountMinSketch` {#countminsketch}
 

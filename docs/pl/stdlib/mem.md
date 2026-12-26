@@ -5,7 +5,7 @@ description: "Referencje generacyjne oparte na uprawnieniach (CBGR) — Heap, Sh
 status: partial
 locale: "pl"
 canonicalId: "stdlib/mem"
-canonicalSha256: "417f97548e4a9ae1"
+canonicalSha256: "f29d3821f86f1779"
 slug: "/pl/docs/stdlib/mem"
 ---
 
@@ -517,8 +517,9 @@ zachowaniu uprawnień zapisu zachowanych alokacji w ramach `retain_copy`.
 
 ### Statystyki sterty płytkowej (slab heap) {#slab-heap-statistics}
 
-`AllocatorLocalHeap.new(thread_id)` tworzy jawną stertę. Jej migawka
-`stats()` zlicza udane alokacje, dealokacje, bezpośrednie duże mapowania,
+`AllocatorLocalHeap.new(thread_id)` tworzy jawną stertę (obok
+`TieredAllocator`, `SimpleAllocator` i `MemStackAllocator`). Jej migawka
+`stats() -> AllocStats` zlicza udane alokacje, dealokacje, bezpośrednie duże mapowania,
 skumulowane żądane bajty oraz aktualnie zmapowane strony płytkowe (slab).
 Ogólnoprocesowa funkcja `mapped_slab_pages()` zlicza mapowania płytkowe we
 wszystkich tych stertach. Pusta strona może pozostać zmapowana do ponownego
@@ -727,6 +728,10 @@ type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
 fn get_thread_epoch_cache() -> &mut EpochCache;
 fn cached_epoch() -> UInt64;
 fn invalidate_epoch_cache();
+
+// Deterministyczne mechanizmy sterowania epoką wyłącznie do testów
+fn reset_for_tests();
+fn increment_epoch_for_tests() -> UInt64;
 ```
 
 ---
@@ -998,11 +1003,19 @@ fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
 fn segment_free(seg: &mut MemSegment);
 fn segment_abandon(seg: &mut MemSegment);
 fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+fn get_segment_stats() -> SegmentStats;   // obok per-wycinkowego SliceInfo
 ```
 
-Alokacje są pogrupowane w 73 klasy rozmiarów rozmieszczone w odstępach
-~12,5% (zob. `size_class.vr`). Małe obiekty pochodzą z lokalnych dla wątku
-segmentów przez `segment_alloc`; średnie i duże alokacje są rozliczane osobno.
+Alokacje są pogrupowane w `BIN_COUNT` (73) klasy rozmiarów rozmieszczone w
+odstępach ~12,5% (`SIZE_CLASSES`, `BIN_HUGE`, `BIN_FULL`, `QUEUE_COUNT`,
+`SMALL_SIZE_MAX`, `MEDIUM_SIZE_MAX`, `LARGE_SIZE_MAX`,
+`HUGE_SIZE_THRESHOLD`, `PageKind`, `SizeClassStats` oraz funkcje pomocnicze
+`size_to_bin`, `bin_to_size`, `slices_for_bin`, `page_size_for_bin`,
+`blocks_per_page`, `aligned_size`, `is_small_size`, `is_medium_size`,
+`is_large_size`, `is_huge_size`, `page_kind_for_bin`, `optimal_bin`,
+`fragmentation_percent` w `size_class.vr`). Małe obiekty pochodzą z lokalnych
+dla wątku segmentów przez `segment_alloc`; średnie i duże alokacje są
+rozliczane osobno.
 
 ---
 
@@ -1109,10 +1122,10 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 Każdy wątek jest właścicielem swojej sterty. Zwolnienie międzywątkowe dodaje
 zwrócony blok do atomowej listy jego macierzystej strony.
 
-Każda strona płytkowa rezerwuje 128 bajtów na swój nagłówek. Bezpośrednio
-za jej ciągłą pamięcią bloków znajduje się jeden bajt generacji na każdy
-blok. `blocks_per_page(bin)` uwzględnia oba obszary. Strona 64 KiB mieści
-7267 bloków ośmiobajtowych.
+Każda strona płytkowa rezerwuje 128 bajtów (`PAGE_HEADER_SIZE`) na swój
+nagłówek `HeapPageHeader`. Bezpośrednio za jej ciągłą pamięcią bloków znajduje
+się jeden bajt generacji na każdy blok. `blocks_per_page(bin)` uwzględnia oba
+obszary. Strona 64 KiB mieści 7267 bloków ośmiobajtowych.
 
 `PageQueue.peek()` zwraca zmapowany adres pierwszej strony. Niebezpieczne
 metody `push_front`, `push_back` i `remove` wymagają kolejki będącej pod
@@ -1296,6 +1309,11 @@ zajmuje slot na czas kopiowania jego ładunku i pomija slot zajęty lub
 nadpisany. Każde zwrócone zdarzenie jest niezależną migawką, więc późniejsze
 zatwierdzenia i reset testowy zachowują już zwróconą zawartość.
 
+W module nadrzędnym `core.mem` nieprefiksowane funkcje pomocnicze pierścienia
+są reeksportowane jako `commit_cap_event`, `recent_cap_events`,
+`cap_event_count`, `enable_cap_audit`, `disable_cap_audit` oraz
+`cap_audit_is_enabled`.
+
 ---
 
 ## Diagnostyka tylko do odczytu {#read-only-diagnostics}
@@ -1340,6 +1358,7 @@ implement CallFrame {
 ### Funkcje {#functions}
 
 ```verum
+header_view_of(header: &AllocationHeader) -> MemHeaderView
 live_allocations() -> List<MemHeaderView>
 live_allocation_count() -> Int
 current_call_stack(skip: Int) -> List<CallFrame>
@@ -1404,9 +1423,23 @@ ich destruktorów.
 ## Stałe {#constants-3}
 
 ```verum
+// Układ i flagi AllocationHeader (core.mem.header)
+const HEADER_SIZE:     Int    = 32;
+const HEADER_ALIGN:    Int    = 32;
 const GEN_INITIAL:     UInt32 = 1;
 const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
 const GEN_UNALLOCATED: UInt32 = 0;
+
+// Stałe bitowe AllocationFlags
+const FLAG_PINNED:      UInt32 = 1 << 0;
+const FLAG_LEAKED:      UInt32 = 1 << 1;
+const FLAG_SHARED:      UInt32 = 1 << 2;
+const FLAG_WEAK:        UInt32 = 1 << 3;
+const FLAG_CAPABILITY:  UInt32 = 1 << 4;
+const FLAG_ARENA:       UInt32 = 1 << 5;
+const FLAG_NUMA_PINNED: UInt32 = 1 << 6;
+const FLAG_LARGE:       UInt32 = 1 << 7;
+const FLAG_BORROWED:    UInt32 = 1 << 8;
 
 const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
 const DEFAULT_SYNC_INTERVAL: Int = 1000;      // okres ponownej synchronizacji pamięci podręcznej epoki

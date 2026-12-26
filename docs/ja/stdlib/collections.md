@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet — �
 status: partial
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "133b1ef06cf1ead6"
+canonicalSha256: "9bbceb8122e8edbc"
 slug: "/ja/docs/stdlib/collections"
 ---
 
@@ -36,7 +36,7 @@ fn main() {
 |---|---|
 | `core.prelude` *(自動)* | `List`, `Map`, `Set` |
 | `mount core.collections.prelude.*;` | `List`, `list`, `Map`, `map`, `Set`, `set`, `Deque`, `deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
-| `mount core.collections.{...};` *(ルート再エクスポート)* | `List`（+ イテレータ、`Drain`、`list`）、`SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`、`Map`（+ `MapEntry`、`OccupiedEntry`、`VacantEntry`、イテレータ、`map`）、`Set`（+ イテレータ、`set`）、`Multiset`（+ イテレータ）、`Deque`（+ イテレータ、`deque`）、`BinaryHeap`、`MinHeap`、`Reverse`、`heap`、`min_heap`、`list_heap_sort`、`BTreeMap`、`BTreeSet`（+ エントリ、イテレータ、`RangeBounds`）、`TtlCache`/`TtlCacheConfig`/`TtlCacheStats`、`BloomFilter`/`BloomConfig`、`ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`、`HyperLogLog`/`HllError`/`*_PRECISION`、`CountMinSketch`/`CountMinError`、定数 `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
+| `mount core.collections.{...};` *(ルート再エクスポート)* | `List`（+ イテレータ、`Drain`、`list`）、`SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`、`Map`（+ `MapEntry`、`OccupiedEntry`、`VacantEntry`、イテレータ、`map`）、`Set`（+ イテレータ、`set`）、`Multiset`（+ イテレータ）、`Deque`（+ イテレータ、`deque`）、`BinaryHeap`、`MinHeap`、`Reverse`、`heap`、`min_heap`、`list_heap_sort`、`BTreeMap`、`BTreeSet`（+ エントリ、イテレータ、`RangeBounds`）、`TtlCache`/`TtlCacheConfig`/`TtlCacheStats`、`BloomFilter`/`BloomConfig`、`ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`、`HyperLogLog`/`HllError`/`MIN_PRECISION`/`MAX_PRECISION`/`DEFAULT_PRECISION`、`CountMinSketch`/`CountMinError`、定数 `DEFAULT_CAPACITY` (`4`), `GROWTH_FACTOR` (`2`) |
 | **サブモジュールマウント必須** *(ルートでは再エクスポートされない)* | `core.collections.lru.LruCache`, `core.collections.reservoir.Reservoir`, `core.collections.trie.Trie`, `core.collections.graph.{Edge, UEdge}`, `core.collections.adjacency_list.AdjacencyList`, `core.collections.toposort.{TopoGraph, TopoError}`, `core.collections.union_find.{UnionFindInt, UnionFind}`, `core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## モジュールのステータス {#module-status}
@@ -1169,7 +1169,7 @@ let merged = HyperLogLog.new_with_key(p, shared_key);
 merged.merge(&other)?;
 ```
 
-小規模範囲向けの線形計数補正を備えた Flajolet ら（2007）のアルゴリズムです。精度 `p ∈ [4, 16]` によってメモリ量と精度を制御します。p=14 は Redis の PFCOUNT のデフォルト値です。
+小規模範囲向けの線形計数補正を備えた Flajolet ら（2007）のアルゴリズムです。精度 `p ∈ [MIN_PRECISION, MAX_PRECISION]`（`4..=16`）によってメモリ量と精度を制御します。`DEFAULT_PRECISION`（`14`）は Redis の `PFCOUNT` のデフォルト値と一致します。
 
 ### `CountMinSketch` {#countminsketch}
 

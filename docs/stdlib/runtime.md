@@ -110,6 +110,9 @@ incomplete. See [mutex limitations](./sync.md#mutex) and
 executor, or I/O driver; `root.fork()` creates a child with a fresh ID,
 generation tracker, circuit-breaker table, and defer stack while inheriting
 capability bindings, retry policies, and configured runtime services.
+Its four pillars are `MemoryContext` (carrying `ExecutionTier`),
+`CapabilityContext`, `RecoveryContext` (including `RuntimeRestartPolicy`),
+and `ConcurrencyContext` (carrying `EnvIsolationLevel`).
 `ExecutionEnv` exposes `id()`, `parent_id()`, `age_nanos()`,
 `memory()` / `memory_mut()`, `capabilities()` / `capabilities_mut()`,
 `error_recovery()` / `error_recovery_mut()`, `concurrency()` /
@@ -173,7 +176,8 @@ heap allocation on the hot path:
   plus a LIFO `defer_stack` driven by `push_defer` / `run_defers` (executed
   automatically by `ExecutionEnv.cleanup` on `Drop`).
 
-`SupervisorSpawnConfig.with_context(&holder)` supplies the same kind of
+`SupervisorSpawnConfig.with_context(&holder)` (also buildable via
+`SpawnConfigBuilder` with a task `PriorityLevel`) supplies the same kind of
 binding to `apply_to_env(parent.fork())`. Detached `spawn_with` accepts a
 `Send` future with a `Send` output and returns a `Result`. Its success value
 is the active executor's typed join handle. Each error owns the input future.
@@ -209,7 +213,9 @@ no package features. Custom profiles implement all three accessors.
 Synchronous profiles can return `NoopExecutor` and embedded profiles can
 return `NoopDriver`. The concrete service determines which operations work.
 
-To prepare a request, mount `IoOp` from `core.runtime.config`.
+To prepare a request, mount `IoOp` from `core.runtime.config` (drivers
+implement `RuntimeIoDriver`, yield `IoCompletion`, and report failures via
+`RuntimeIoError`).
 Each variant exposes the fields needed to construct it. `Read` and `Write`
 take a descriptor, a borrowed buffer and an offset. `Connect` takes a
 descriptor and a borrowed socket address. `Accept` and `Close` take a
@@ -308,6 +314,12 @@ For iteration-based timing, `core.runtime` provides `Bencher` (`new`, `iter`,
 `ns_per_iter`, `elapsed`, `with_iterations`), the `benchmark(name, f) -> BenchmarkResult`
 helper, `BenchmarkResult` (`name`, `ns_per_iter`, `iterations`, `total_ns`),
 and the `Benchmark` context (`new`, `run`, `report`).
+
+`core.runtime` also re-exports low-level runtime intrinsics from
+`core.intrinsics` for executor and supervisor wiring: `global_allocator`,
+`default_executor`, `default_io_driver`, `middleware_chain_empty`,
+`single_thread_block_on`, `exec_with_recovery`, `spawn_supervised`,
+`supervisor_log_escalation`, and `supervisor_set_parent`.
 
 ## Supervision — `runtime.supervisor`
 

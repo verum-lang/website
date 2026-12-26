@@ -5,7 +5,7 @@ description: "Références générationnelles à capacités (CBGR) — Heap, Sha
 status: partial
 locale: "fr"
 canonicalId: "stdlib/mem"
-canonicalSha256: "417f97548e4a9ae1"
+canonicalSha256: "f29d3821f86f1779"
 slug: "/fr/docs/stdlib/mem"
 ---
 
@@ -468,7 +468,11 @@ Les écritures brutes à largeur fixe (`store_byte`, `store_i32`, `store_i64` et
 
 ### Statistiques du tas de slabs {#slab-heap-statistics}
 
-`AllocatorLocalHeap.new(thread_id)` crée un tas explicite. Son instantané `stats()` compte les allocations réussies, les désallocations, les mappages directs de grande taille, les octets demandés cumulés et les pages de slabs actuellement mappées. La fonction à l’échelle du processus `mapped_slab_pages()` compte les mappages de slabs à travers ces tas. Une page vide peut rester mappée pour réutilisation. Appelez `release_empty_pages()` sur le propriétaire pour collecter les emplacements rendus et démappers les pages vides. Le résultat réussi indique le nombre de pages libérées.
+`AllocatorLocalHeap.new(thread_id)` crée un tas explicite (aux côtés de
+`TieredAllocator`, `SimpleAllocator` et `MemStackAllocator`). Son instantané
+`stats() -> AllocStats` compte les allocations réussies, les désallocations,
+les mappages directs de grande taille, les octets demandés cumulés et les pages
+de slabs actuellement mappées. La fonction à l’échelle du processus `mapped_slab_pages()` compte les mappages de slabs à travers ces tas. Une page vide peut rester mappée pour réutilisation. Appelez `release_empty_pages()` sur le propriétaire pour collecter les emplacements rendus et démappers les pages vides. Le résultat réussi indique le nombre de pages libérées.
 
 Pour un bloc actif obtenu directement via `cbgr_alloc` ou `cbgr_realloc`, la fonction non sûre `get_header_from_ptr` lit son en-tête CBGR en ligne.
 
@@ -627,6 +631,10 @@ type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
 fn get_thread_epoch_cache() -> &mut EpochCache;
 fn cached_epoch() -> UInt64;
 fn invalidate_epoch_cache();
+
+// Contrôles d’époque déterministes réservés aux tests
+fn reset_for_tests();
+fn increment_epoch_for_tests() -> UInt64;
 ```
 
 ---
@@ -891,12 +899,19 @@ fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
 fn segment_free(seg: &mut MemSegment);
 fn segment_abandon(seg: &mut MemSegment);
 fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+fn get_segment_stats() -> SegmentStats;   // aux côtés de SliceInfo par tranche
 ```
 
-Les allocations sont regroupées en 73 classes de taille espacées à des intervalles d’environ 12,5 %
-(voir `size_class.vr`). Les petits objets proviennent de segments locaux au thread
-via `segment_alloc` ; les allocations moyennes / grandes sont comptabilisées
-séparément.
+Les allocations sont regroupées en `BIN_COUNT` (73) classes de taille espacées
+à des intervalles d’environ 12,5 % (`SIZE_CLASSES`, `BIN_HUGE`, `BIN_FULL`,
+`QUEUE_COUNT`, `SMALL_SIZE_MAX`, `MEDIUM_SIZE_MAX`, `LARGE_SIZE_MAX`,
+`HUGE_SIZE_THRESHOLD`, `PageKind`, `SizeClassStats`, ainsi que les fonctions
+auxiliaires `size_to_bin`, `bin_to_size`, `slices_for_bin`, `page_size_for_bin`,
+`blocks_per_page`, `aligned_size`, `is_small_size`, `is_medium_size`,
+`is_large_size`, `is_huge_size`, `page_kind_for_bin`, `optimal_bin` et
+`fragmentation_percent` dans `size_class.vr`). Les petits objets proviennent de
+segments locaux au thread via `segment_alloc` ; les allocations moyennes /
+grandes sont comptabilisées séparément.
 
 ---
 
@@ -983,7 +998,10 @@ const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 
 Chaque thread possède son tas. Une libération inter-threads ajoute le bloc rendu à la liste atomique de sa page propriétaire.
 
-Chaque page de slab réserve 128 octets pour son en-tête. Son stockage contigu de blocs est suivi d’un octet de génération par bloc. `blocks_per_page(bin)` tient compte des deux régions. Une page de 64 Kio contient 7 267 blocs de huit octets.
+Chaque page de slab réserve 128 octets (`PAGE_HEADER_SIZE`) pour son
+`HeapPageHeader`. Son stockage contigu de blocs est suivi d’un octet de
+génération par bloc. `blocks_per_page(bin)` tient compte des deux régions. Une
+page de 64 Kio contient 7 267 blocs de huit octets.
 
 `PageQueue.peek()` renvoie l’adresse mappée de la page de tête. Les méthodes non sûres `push_front`, `push_back` et `remove` exigent une file possédée exclusivement. Une page chaînée doit rester mappée à la même adresse jusqu’à son retrait. Retirer une page qui appartient à une autre file renvoie `false` et préserve les deux files.
 
@@ -1156,6 +1174,11 @@ commit(event: CapEvent) -> UInt64                // queue partagée des écrivai
 
 `recent(n)` examine au plus 256 emplacements et renvoie les événements par ordre croissant de séquence. Une demande non positive renvoie une liste vide. Un lecteur acquiert un emplacement pendant la copie de sa charge utile et ignore un emplacement occupé ou écrasé. Chaque événement renvoyé est un instantané indépendant, de sorte que les validations ultérieures et une réinitialisation de test préservent le contenu déjà renvoyé.
 
+À la racine parapluie `core.mem`, les fonctions auxiliaires sans préfixe de
+l’anneau sont réexportées sous les noms `commit_cap_event`, `recent_cap_events`,
+`cap_event_count`, `enable_cap_audit`, `disable_cap_audit` et
+`cap_audit_is_enabled`.
+
 ---
 
 ## Diagnostics en lecture seule {#read-only-diagnostics}
@@ -1200,6 +1223,7 @@ implement CallFrame {
 ### Fonctions {#functions}
 
 ```verum
+header_view_of(header: &AllocationHeader) -> MemHeaderView
 live_allocations() -> List<MemHeaderView>
 live_allocation_count() -> Int
 current_call_stack(skip: Int) -> List<CallFrame>
@@ -1262,9 +1286,23 @@ destructeurs.
 ## Constantes {#constants-3}
 
 ```verum
+// Disposition et drapeaux d’AllocationHeader (core.mem.header)
+const HEADER_SIZE:     Int    = 32;
+const HEADER_ALIGN:    Int    = 32;
 const GEN_INITIAL:     UInt32 = 1;
 const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
 const GEN_UNALLOCATED: UInt32 = 0;
+
+// Constantes de bits d’AllocationFlags
+const FLAG_PINNED:      UInt32 = 1 << 0;
+const FLAG_LEAKED:      UInt32 = 1 << 1;
+const FLAG_SHARED:      UInt32 = 1 << 2;
+const FLAG_WEAK:        UInt32 = 1 << 3;
+const FLAG_CAPABILITY:  UInt32 = 1 << 4;
+const FLAG_ARENA:       UInt32 = 1 << 5;
+const FLAG_NUMA_PINNED: UInt32 = 1 << 6;
+const FLAG_LARGE:       UInt32 = 1 << 7;
+const FLAG_BORROWED:    UInt32 = 1 << 8;
 
 const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
 const DEFAULT_SYNC_INTERVAL: Int = 1000;      // période de resynchronisation du cache d’époque

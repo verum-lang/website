@@ -5,7 +5,7 @@ description: "ATS-V 아키텍처 타입 시스템 라이브러리 — 정규 프
 status: regression-only
 locale: "ko"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "59f8bbf8112d29f9"
+canonicalSha256: "d5456be468e133ba"
 slug: "/ko/docs/stdlib/architecture"
 ---
 
@@ -418,7 +418,10 @@ public type CounterfactualReport is {
 `PreservationFailure`, `GainClaimFailure`)를 담은 `AdjunctionAnalysis`를 반환합니다.
 순차적 체인은 `RefactoringChain`과 `ChainAnalysis`를 통해 합성되며, 빈 체인은
 `chain_acceptance_predicate`에 의해 거부됩니다(`empty_chain_rejected_pin` 및
-`verdict_acceptance_uniqueness_pin`으로 고정).
+`verdict_acceptance_uniqueness_pin`으로 고정). 순수 헬퍼:
+`canonical_adjunction_tag`, `refactoring_direction_tag`,
+`adjunction_verdict_tag`, `adjunction_verdict_is_accepted`,
+`all_preservation_holds` 및 `all_gain_holds`.
 
 ## 요네다 동치성 검사기 (`yoneda.vr`) {#yoneda-equivalence-checker-yoneda-vr}
 
@@ -438,7 +441,10 @@ public type YonedaVerdict is {
 `yoneda_verdict_equivalent_predicate`는 `agreements`가 비어 있지 않고
 `all_agreements_agree`가 성립할 때만 `true`를 반환합니다. `count_disagreements`는
 `Disagree` 항목을 집계하며, 커널 브리지 `kernel_arch_yoneda_canonical_roster_complete`는
-전체 5-관찰자 목록이 모두 존재할 것을 요구합니다.
+전체 5-관찰자 목록이 모두 존재할 것을 요구합니다. 보조 헬퍼 및 핀:
+`observation_observer_tag`, `agreement_status_tag`,
+`empty_agreements_not_equivalent_pin` 및
+`agreement_status_disjoint_pin`.
 
 ## 합성 (`composition.vr`) {#composition-composition-vr}
 
@@ -461,7 +467,8 @@ public type YonedaVerdict is {
 - `CapabilityClosure` (`"capability_closure"`) — 요구되는 모든 역량이 생산자 코그에 의해 노출되거나 `capability_ontology`에 `transfers_privilege: true`로 등록되어 있습니다.
 
 `CorpusReport`는 `total_cogs`와 `violations: List<CorpusViolation>`을 집계하며
-헬퍼 `corpus_report_empty()` 및 `corpus_report_is_load_bearing`을 제공합니다.
+헬퍼 `corpus_invariant_tag`, `corpus_invariant_name`,
+`corpus_report_empty()` 및 `corpus_report_is_load_bearing`을 제공합니다.
 
 ## 단계 오케스트레이터 (`phase.vr`) {#phase-orchestrator-phase-vr}
 

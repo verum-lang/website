@@ -176,6 +176,39 @@ writer that recovers a poisoned cache replaces its contents with the new entry.
 
 Source: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
 
+## Credentials, OIDC, and transparency logs {#credentials-oidc-transparency-log}
+
+Three higher-layer security modules share credentials, federated identity verification, and append-only auditability across `core.storage`, `core.cog`, and `core.security`:
+
+| Module | Role | Key public surface |
+|---|---|---|
+| `core.security.aws_credentials` | Single authority for AWS IAM / STS credential material shared by `core.security.secrets.aws` and `core.storage.s3.signing` (Ring 5) | `AwsCredentials.new`, `.with_session_token`, `.access_key_id`; `Debug` always renders `AwsCredentials([redacted])` |
+| `core.security.oidc` | OpenID Connect discovery (`/.well-known/openid-configuration`), TTL-cached JWKS fetching, and RFC 8725 JWT validation (Ring 5.5) | `OidcProviderConfig`, `DiscoveryError`, `Jwks`, `decode_jwks`, `jwks_lookup`, `JwksCache`, `jwks_cache_new`, `OidcAudience`, `OidcVerifyOptions`, `verify_options_default`, `OidcVerifier`, `well_known_issuer`, `ISSUER_GITHUB_ACTIONS`, `ISSUER_GITLAB_CI`, `ISSUER_SIGSTORE_PUBLIC`, `ISSUER_GOOGLE`, `ISSUER_BUILDKITE`, `ISSUER_CIRCLECI` |
+| `core.security.transparency_log` | RFC 6962 / RFC 9162 tile-addressed append-only transparency log with Ed25519 `SignedTreeHead` commitments and consistency proofs (Ring 5.5) | `TILE_SIZE` (256), `LogLeaf`, `SignedTreeHead`, `TileCoord`, `Tile`, `LogError`, `TransparencyLog`, `new`, `append`, `sign_current_tree_head`, `verify_sth`, `inclusion_proof`, `verify_inclusion`, `consistency_proof`, `verify_consistency`, `tiles_for_inclusion`, `tile_at`, `canonical_sth_message` |
+
+```verum
+mount core.security.aws_credentials.{AwsCredentials};
+mount core.security.oidc.{
+    OidcAudience, verify_options_default, well_known_issuer, ISSUER_GITHUB_ACTIONS,
+};
+mount core.security.x509.oid.{Oid};
+
+fn configure_identity() {
+    // Redacted AWS credential container shared by Secrets Manager and S3 SigV4.
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-material")
+        .with_session_token("sts-session-token");
+    assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
+
+    // OIDC verifier options for trusted publishing (exact issuer + audience match).
+    let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
+    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+
+    // X.509 OID value equality and hashing.
+    let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);
+    assert_eq(sha256_rsa, Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]));
+}
+```
+
 ## Quick links
 
 ### Foundational primitives (Ring 1.5 — outside `core.security`)

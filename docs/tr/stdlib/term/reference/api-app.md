@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Model, Command, Subscription, run, run_async, istemler ve OSC 133 erişilebilirlik yardımcıları core.term.app içinde uygulanmıştır; core-tests/term/app/prompt şu anda INVENTORY.md içinde unverified durumdadır."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "2e5a9a3b9762d095"
+canonicalSha256: "78e4803247645bc4"
 slug: "/tr/docs/stdlib/term/reference/api-app"
 ---
 
@@ -29,6 +29,19 @@ public type Model is protocol {
     fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
     fn on_quit(&mut self) {}
 };
+```
+
+## `AppMessage<Msg>`
+
+Çalışma zamanı döngüsüne iletilen dahili ileti zarfı (kullanıcı `Model`
+uygulamaları yalnızca `Self.Msg` gözlemler):
+
+```verum
+public type AppMessage<Msg> is
+    | User(Msg)
+    | TermEvent(Event)
+    | Tick(Instant)
+    | Quit;
 ```
 
 ## `Command<Msg>` {#command}

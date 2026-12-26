@@ -5,7 +5,7 @@ description: "Registri teori, translasi ekstensi-Kan, audit koherensi descent, p
 status: partial
 locale: "id"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "13634c4c31a68fc3"
+canonicalSha256: "9cfcb4b82efccaea"
 slug: "/id/docs/stdlib/theory-interop"
 ---
 
@@ -314,7 +314,9 @@ Beroperasi pada `Articulation` dan `Enactment` dari `core.action`:
 
 `Ordinal` mengodekan ordinal terhitung berbentuk `ω · n + k` di bawah `ε_0`
 menggunakan `{ omega_coefficient: Int, finite_offset: Int }`, diurutkan secara
-leksikografis.
+leksikografis. Kedua komponen harus non-negatif; konstruktor mempertahankan
+masukan `Int` mentah untuk diagnostik, sementara pasangan negatif yang tidak
+valid tidak memiliki urutan ordinal ataupun label yang valid.
 
 | Fungsi | Tanda tangan | Semantik |
 | --- | --- | --- |
@@ -324,46 +326,62 @@ leksikografis.
 | `ord_omega_plus` | `fn(k: Int) -> Ordinal` | `ω + k` |
 | `ord_omega_times` | `fn(n: Int) -> Ordinal` | `ω · n` |
 | `ord_omega_times_plus` | `fn(n: Int, k: Int) -> Ordinal` | `ω · n + k` |
-| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Urutan ketat leksikografis (`omega_coefficient` lalu `finite_offset`) |
-| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Kesetaraan per-komponen |
-| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Maksimum leksikografis |
-| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient == 0` |
-| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `o.omega_coefficient > 0` |
-| `ord_as_text` | `fn(o: Ordinal) -> Text` | Merender `"0"`, `"2"`, `"ω"`, `"ω+1"`, `"ω·2+1"`, dll. (offset satu digit dirender literal; offset di luar `0..=9` dirender sebagai `"n"`) |
+| `ord_lt` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Urutan ketat leksikografis (`omega_coefficient` lalu `finite_offset`); `false` jika salah satu operan memiliki komponen negatif |
+| `ord_eq` | `fn(a: Ordinal, b: Ordinal) -> Bool` | Kesetaraan struktural per-komponen (termasuk pasangan tidak valid) |
+| `ord_max` | `fn(a: Ordinal, b: Ordinal) -> Ordinal` | Maksimum leksikografis; merambatkan operan yang tidak valid jika salah satu sisi tidak valid |
+| `ord_is_finite` | `fn(o: Ordinal) -> Bool` | `true` jhj `o` valid dan `o.omega_coefficient == 0` |
+| `ord_is_transfinite` | `fn(o: Ordinal) -> Bool` | `true` jhj `o` valid dan `o.omega_coefficient > 0` |
+| `ord_as_text` | `fn(o: Ordinal) -> Text` | Merender `"0"`, `"2"`, `"12"`, `"ω"`, `"ω+1"`, `"ω·2+1"`, dll., atau `"invalid"` ketika salah satu komponen bernilai negatif |
 
-### `MsfsCoord` dan `MsfsTheoremCoord` {#msfscoord-and-msfstheoremcoord}
+### `MsfsLabel`, `MsfsCoordOrigin`, `MsfsCoord`, dan `MsfsTheoremCoord` {#msfslabel-msfscoordorigin-msfscoord-and-msfstheoremcoord}
 
-`MsfsCoord { framework: Text, ordinal: Ordinal, tau: Bool }` mencatat peringkat
-kedalaman `ν` suatu kerangka kerja dan bendera intensionalitas `τ` (`true` =
-intensional, `false` = ekstensional). `coord_of(articulation)` menyelesaikan nama
-kerangka kerja terhadap tabel kanonik di bawah ini (mengabaikan sitasi/garis
-keturunan). `auto_induced_epsilon_coord(c)` mempertahankan tripel `(framework, ν, τ)`
-yang sama (diverifikasi oleh `auto_induced_epsilon_coord_preserves(c)`).
+Deklarasi koordinat membedakan asal-usul label `(ν, τ)` suatu kerangka kerja
+(`tau == true` untuk intensional, `false` untuk ekstensional) alih-alih
+merekayasa label cadangan untuk kerangka kerja yang tidak dikenal:
 
-| Kerangka kerja | ν | τ |
+- `MsfsLabel { public ordinal: Ordinal, public tau: Bool }` — label koordinat
+  `(ν, τ)` yang valid.
+- `MsfsCoordOrigin` — `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`.
+- `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }` — memasangkan nama
+  kerangka kerja dengan asal-usulnya (`msfs_coord(framework, ordinal, tau)`
+  membangun entri `MsfsCoordOrigin.Supplied`; `coord_of(articulation)` mencari
+  kerangka kerja artikulasi tersebut di katalog bawaan).
+- Pengakses: `coord_framework(c) -> Text`,
+  `coord_origin(c) -> MsfsCoordOrigin`,
+  `coord_label(c) -> Maybe<MsfsLabel>` (mengembalikan `Maybe.None` untuk
+  `Unregistered`, `MetaClassifier`, atau ordinal negatif tidak valid yang
+  dipasok), `coord_as_text(c) -> Text`, dan `coord_eq(a, b) -> Bool`.
+- `auto_induced_epsilon_coord(c)` mempertahankan `MsfsCoord` yang sama
+  (diverifikasi oleh `auto_induced_epsilon_coord_preserves(c)`).
+
+| Kerangka kerja | Asal / ν | τ |
 | --- | --- | --- |
-| `actic.raw` | `0` | ekstensional (`false`) |
-| `owl2_fs` | `1` | intensional (`true`) |
-| `petz_classification` | `2` | ekstensional (`false`) |
-| `arnold_catastrophe` | `2` | intensional (`true`) |
-| `lurie_htt` | `ω` | intensional (`true`) |
-| `connes_reconstruction` | `ω` | ekstensional (`false`) |
-| `baez_dolan` | `ω + 1` | intensional (`true`) |
-| `schreiber_dcct` | `ω + 2` | intensional (`true`) |
-| Nama kerangka kerja lainnya | `0` | intensional (`true`) |
+| `diakrisis` | `MetaClassifier` (label tidak berlaku) | — |
+| `actic.raw`, `zfc_two_inacc`, `hott`, `cubical`, `mltt`, `cic`, `eff`, `diakrisis_*`, `msfs_*` | `Catalogue(0)` | ekstensional (`false`) |
+| `bounded_arithmetic_v_0` .. `bounded_arithmetic_i_delta_0` | `Catalogue(0)` .. `Catalogue(5)` | ekstensional (`false`) |
+| `owl2_fs` | `Catalogue(1)` | intensional (`true`) |
+| `petz_classification` | `Catalogue(2)` | ekstensional (`false`) |
+| `arnold_catastrophe` | `Catalogue(2)` | intensional (`true`) |
+| `lurie_htt` | `Catalogue(ω)` | intensional (`true`) |
+| `connes_reconstruction` | `Catalogue(ω)` | ekstensional (`false`) |
+| `baez_dolan` | `Catalogue(ω + 1)` | intensional (`true`) |
+| `schreiber_dcct` | `Catalogue(ω + 2)` | intensional (`true`) |
+| Nama kerangka kerja lainnya | `Unregistered` (`coord_label` mengembalikan `Maybe.None`) | — |
 
-`MsfsTheoremCoord { frameworks: List<Text>, ordinal: Ordinal, tau: Bool }`
+`MsfsTheoremCoord { dependencies: List<MsfsCoord>, dependency_max: Maybe<MsfsLabel> }`
 mengagregasi ketergantungan multi-kerangka-kerja suatu teorema melalui
 `theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord` dan merendernya
 melalui `theorem_coord_as_text(t)`:
 
-- `frameworks` mempertahankan nama kerangka kerja masukan dalam urutan penyisipan.
-- `ordinal` mengambil supremum melalui `ord_max` (`ord_zero()` bila kosong).
-- `tau` bernilai `true` (intensional) jhj setiap koordinat masukan bersifat
-  intensional (`true` secara hampa bila kosong).
-
-Pembantu koordinat tambahan: `msfs_coord(framework, ordinal, tau)`,
-`coord_as_text(c)`, dan `coord_eq(a, b)`.
+- `dependency_coords(t) -> List<MsfsCoord>` mengembalikan koordinat masukan
+  secara berurutan (termasuk pengulangan dan asal-usul).
+- `dependency_label(t) -> Maybe<MsfsLabel>` mengembalikan `Maybe.Some` dengan
+  maksimum ordinal (`ord_max`) dan konjungsi `tau` di seluruh masukan ketika
+  `coords` tidak kosong dan setiap ketergantungan memiliki `coord_label` yang
+  valid; masukan kosong atau ketergantungan apa pun yang tidak berlabel/tidak
+  valid menghasilkan `Maybe.None`. Lipatan ini menghitung batas atas
+  ketergantungan dan tidak pernah menetapkan batas minimum penilaian
+  (`minimum_status=unproven`).
 
 ### `TranslationVerdict` {#translationverdict}
 

@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet ——
 status: partial
 locale: "zh-tw"
 canonicalId: "stdlib/collections"
-canonicalSha256: "133b1ef06cf1ead6"
+canonicalSha256: "9bbceb8122e8edbc"
 slug: "/zh-tw/docs/stdlib/collections"
 ---
 
@@ -36,7 +36,7 @@ fn main() {
 |---|---|
 | `core.prelude` *（自動）* | `List`、`Map`、`Set` |
 | `mount core.collections.prelude.*;` | `List`、`list`、`Map`、`map`、`Set`、`set`、`Deque`、`deque`、`BinaryHeap`、`BTreeMap`、`BTreeSet` |
-| `mount core.collections.{...};` *（根目錄重新匯出）* | `List`（+ 迭代器、`Drain`、`list`）、`SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`、`Map`（+ `MapEntry`、`OccupiedEntry`、`VacantEntry`、迭代器、`map`）、`Set`（+ 迭代器、`set`）、`Multiset`（+ 迭代器）、`Deque`（+ 迭代器、`deque`）、`BinaryHeap`、`MinHeap`、`Reverse`、`heap`、`min_heap`、`list_heap_sort`、`BTreeMap`、`BTreeSet`（+ 項目、迭代器、`RangeBounds`）、`TtlCache`/`TtlCacheConfig`/`TtlCacheStats`、`BloomFilter`/`BloomConfig`、`ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`、`HyperLogLog`/`HllError`/`*_PRECISION`、`CountMinSketch`/`CountMinError`、常數 `DEFAULT_CAPACITY`（`4`）、`GROWTH_FACTOR`（`2`） |
+| `mount core.collections.{...};` *（根目錄重新匯出）* | `List`（+ 迭代器、`Drain`、`list`）、`SliceIter`/`SliceIterMut`/`SliceEnumerate`/`Chunks`/`ChunksExact`/`Windows`、`Map`（+ `MapEntry`、`OccupiedEntry`、`VacantEntry`、迭代器、`map`）、`Set`（+ 迭代器、`set`）、`Multiset`（+ 迭代器）、`Deque`（+ 迭代器、`deque`）、`BinaryHeap`、`MinHeap`、`Reverse`、`heap`、`min_heap`、`list_heap_sort`、`BTreeMap`、`BTreeSet`（+ 項目、迭代器、`RangeBounds`）、`TtlCache`/`TtlCacheConfig`/`TtlCacheStats`、`BloomFilter`/`BloomConfig`、`ConsistentHashRing`/`DEFAULT_VIRTUAL_NODES`、`HyperLogLog`/`HllError`/`MIN_PRECISION`/`MAX_PRECISION`/`DEFAULT_PRECISION`、`CountMinSketch`/`CountMinError`、常數 `DEFAULT_CAPACITY`（`4`）、`GROWTH_FACTOR`（`2`） |
 | **需指定子模組掛載** *（未於根目錄重新匯出）* | `core.collections.lru.LruCache`、`core.collections.reservoir.Reservoir`、`core.collections.trie.Trie`、`core.collections.graph.{Edge, UEdge}`、`core.collections.adjacency_list.AdjacencyList`、`core.collections.toposort.{TopoGraph, TopoError}`、`core.collections.union_find.{UnionFindInt, UnionFind}`、`core.collections.alias_sampler.{AliasSampler, AliasError}` |
 
 ## 模組狀態 {#module-status}
@@ -1170,7 +1170,7 @@ let merged = HyperLogLog.new_with_key(p, shared_key);
 merged.merge(&other)?;
 ```
 
-Flajolet 等人（2007）演算法搭配小範圍線性計數修正。精度 `p ∈ [4, 16]` 控制記憶體與精確度之間的權衡：p=14 為 Redis PFCOUNT 預設值。
+Flajolet 等人（2007）演算法搭配小範圍線性計數修正。精度 `p ∈ [MIN_PRECISION, MAX_PRECISION]`（`4..=16`）控制記憶體與精確度；`DEFAULT_PRECISION`（`14`）符合 Redis `PFCOUNT` 預設值。
 
 ### `CountMinSketch` {#countminsketch}
 

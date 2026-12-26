@@ -5,7 +5,7 @@ description: "Duration, Instant, SystemTime, RFC 3339, cron, розбір три
 status: partial
 locale: "uk"
 canonicalId: "stdlib/time"
-canonicalSha256: "99211e86116beeda"
+canonicalSha256: "3fc8759742d05553"
 slug: "/uk/docs/stdlib/time"
 ---
 
@@ -23,6 +23,7 @@ POSIX crontab, людинозрозумілий розбір тривалост�
 | `duration.vr` | `Duration` — знаковий наносекундний проміжок часу + постфіксні конструктори на `Int` |
 | `duration_parse.vr` | Парсер людинозрозумілих рядків тривалості (`"1h30m"`, `"500ms"`, ISO 8601 `"PT…"`) |
 | `instant.vr` | `Instant` — монотонна точка в часі |
+| `stopwatch.vr` | `Stopwatch` — монотонний секундомір із паузою (`start`, `stop`, `lap`, `elapsed`, `restart`) |
 | `system_time.vr` | `SystemTime`, `SystemTimeError`, допоміжні функції епохи Unix (`now_unix_*`, `epoch_seconds`) |
 | `rfc3339.vr` | Парсер і форматувальник часових міток RFC 3339 |
 | `cron.vr` | 5-польний POSIX-парсер crontab та планувальник наступного спрацювання |
@@ -52,6 +53,7 @@ POSIX crontab, людинозрозумілий розбір тривалост�
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — конструктори й аксесори на основі записів, знакове розкладання, від'ємний вивід `Debug` та захист множення `Int.MIN × -1` мають регресійне покриття. Сортування записів та `d / Int` у тестовому конвеєрі залишаються зафіксованими обмеженнями. Ширша нативна ревалідація очікує виконання. |
 | `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — проходить під інтерпретатором і покриває розбір людиночитаних тривалостей та ISO 8601 разом зі структурованими шляхами помилок; ширша валідація паритету з AOT відстежується окремо. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` та `Time.monotonic` використовують `core.intrinsics.runtime.time.monotonic_nanos`. Знакова арифметика та оборотні перетворення записів мають сфокусовані контрольні тести; сортування записів залишається зафіксованим. Годинник відлічується відносно процесу, тому контрольні тести віднімання мають починатися не з нуля. |
+| `stopwatch.vr` | **partial** | [core-tests/time/stopwatch](https://github.com/verum-lang/verum/tree/main/core-tests/time/stopwatch) — кросплатформний `Stopwatch` на основі `monotonic_nanos` і `Duration`, що охоплює `new`, `started`, `stopped`, `start`, `stop`, `reset`, `restart`, `elapsed`, `lap` та `is_running`. |
 | `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — нормалізовані з переносом знакові `checked_add`/`checked_sub` зі збереженням `nanos ∈ [0, 1e9)`, семантика знакової шкали часу, де `Maybe.None` сигналізує переповнення `Int64`, а доепохові мітки часу залишаються валідними (узгоджено з `from_timestamp(-100)`), та нормалізація від'ємних вхідних значень через `floor` у `from_timestamp_millis`. Сортування записів залишається відомим обмеженням. |
 | `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — покриття інтерпретатором включає форматування в UTC і зі зміщеннями, евклідове розбиття днів до 1970 року та оборотний розбір. |
 | `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — покриття інтерпретатором включає floor-семантику `decompose` та вирівнювання хвилин для моментів до епохи. |
@@ -181,6 +183,46 @@ print(f"took {elapsed.as_millis()} ms");
 
 ---
 
+## `Stopwatch` — монотонний секундомір із паузою {#stopwatch}
+
+Кросплатформний монотонний секундомір, що дотримується того самого патерну
+єдиного оголошення, як і `Instant` та `Duration`. Зчитування годинника
+делегується до `core.intrinsics.runtime.time.monotonic_nanos`, а витрачені
+інтервали повертаються як канонічні значення `Duration`. Реалізує `Clone` та `Copy`.
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+Stopwatch.new() -> Stopwatch        // створюється запущеним
+Stopwatch.started() -> Stopwatch    // явний псевдонім для new()
+Stopwatch.stopped() -> Stopwatch    // створюється на паузі з 0 нс
+
+sw.start()                          // відновити (без дії, якщо вже працює)
+sw.stop()                           // поставити на паузу, зберігши накопичений витрачений час
+sw.reset()                          // очистити витрачений час і зупинити
+sw.restart()                        // очистити витрачений час і одразу запустити
+sw.elapsed() -> Duration            // загальний накопичений час + тривалість поточного запуску
+sw.lap() -> Duration                // повернути витрачений час і обнулити лічильник (зберігає стан роботи)
+sw.is_running() -> Bool
+```
+
+```verum
+mount core.time.{Stopwatch, Duration};
+
+fn measure_phases() -> (Duration, Duration) {
+    let mut sw = Stopwatch.started();
+    let phase1 = sw.lap();
+    sw.stop();
+    let paused = sw.elapsed();
+    sw.start();
+    let phase2 = sw.elapsed();
+    assert(paused >= Duration.zero());
+    (phase1, phase2)
+}
+```
+
+---
+
 ## `SystemTime` — системний час {#systemtime-wall-clock-time}
 
 Прив'язаний до реального календарного часу. Підлягає коригуванням (NTP, літній/зимовий час, високосні секунди).
@@ -225,6 +267,7 @@ let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH())
 | Потреба | Що використовувати |
 |---|---|
 | Виміряти витрачений час | `Instant` |
+| Відлік із паузою / відновленням / колами (lap) | `Stopwatch` |
 | Запланувати майбутню роботу | `Instant.now() + duration` |
 | Часова мітка для журналів, показу користувачеві | `SystemTime` |
 | Порівняти з `mtime` файлової системи | `SystemTime` |
@@ -334,11 +377,13 @@ let tz = format_with_offset(t.unix_seconds, 0, 180);  // +03:00
 ## `cron` — обчислювач виразів crontab {#cron-crontab-expression-evaluator}
 
 ```verum
-mount core.time.cron.{CronExpr};
+mount core.time.cron.{CronExpr, CronError};
 
 let c = CronExpr.parse(&Text.from("*/5 8-18 * * MON-FRI"))?;
 let next_unix = c.next_after_unix(now_unix)?;
 ```
+
+Некоректні розклади повертають `CronError` (`WrongFieldCount(Int) | InvalidField(Text) | ValueOutOfRange(Text)`, що реалізує `Display`, `Debug`, `PartialEq` та `Eq`).
 
 Розбирає 5-польний POSIX crontab:
 

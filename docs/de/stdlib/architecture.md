@@ -5,7 +5,7 @@ description: "Bibliothek des ATS-V Architectural Type System — kanonische Prim
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "59f8bbf8112d29f9"
+canonicalSha256: "d5456be468e133ba"
 slug: "/de/docs/stdlib/architecture"
 ---
 
@@ -479,7 +479,10 @@ Modelliert Refactorings als adjungierte Funktorenpaare
 `BrokenAdjointPair`, `PreservationFailure`, `GainClaimFailure`). Sequentielle
 Ketten komponieren über `RefactoringChain` und `ChainAnalysis`; leere Ketten
 werden von `chain_acceptance_predicate` zurückgewiesen (fixiert durch
-`empty_chain_rejected_pin` und `verdict_acceptance_uniqueness_pin`).
+`empty_chain_rejected_pin` und `verdict_acceptance_uniqueness_pin`). Reine Hilfsfunktionen:
+`canonical_adjunction_tag`, `refactoring_direction_tag`,
+`adjunction_verdict_tag`, `adjunction_verdict_is_accepted`,
+`all_preservation_holds` und `all_gain_holds`.
 
 ## Yoneda-Äquivalenzprüfer (`yoneda.vr`) {#yoneda-equivalence-checker-yoneda-vr}
 
@@ -501,7 +504,10 @@ public type YonedaVerdict is {
 `agreements` nicht leer ist und `all_agreements_agree` gilt;
 `count_disagreements` zählt `Disagree`-Einträge, und die Kernel-Brücke
 `kernel_arch_yoneda_canonical_roster_complete` erfordert das Vorhandensein der
-vollständigen Fünf-Beobachter-Liste.
+vollständigen Fünf-Beobachter-Liste. Unterstützende Hilfsfunktionen und Pins:
+`observation_observer_tag`, `agreement_status_tag`,
+`empty_agreements_not_equivalent_pin` und
+`agreement_status_disjoint_pin`.
 
 ## Komposition (`composition.vr`) {#composition-composition-vr}
 
@@ -527,8 +533,8 @@ Cog-übergreifende Verifikation prüft vier kanonische `CorpusInvariant`-Regeln
 - `CapabilityClosure` (`"capability_closure"`) — jede benötigte Fähigkeit wird von einem Producer-Cog bereitgestellt oder ist mit `transfers_privilege: true` in `capability_ontology` registriert.
 
 `CorpusReport` aggregiert `total_cogs` und `violations: List<CorpusViolation>`
-mit den Hilfsfunktionen `corpus_report_empty()` und
-`corpus_report_is_load_bearing`.
+mit den Hilfsfunktionen `corpus_invariant_tag`, `corpus_invariant_name`,
+`corpus_report_empty()` und `corpus_report_is_load_bearing`.
 
 ## Phasen-Orchestrierung (`phase.vr`) {#phase-orchestrator-phase-vr}
 

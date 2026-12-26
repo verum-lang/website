@@ -19,7 +19,7 @@ status_defects:
     summary: "Вимірювання часу, що минув під час sleep, є ненадійним в інтерпретаторі. Натомість зчитуйте годинник напряму з обох боків."
 locale: "uk"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "cc81ad49c01eb345"
+canonicalSha256: "c0ed3ea13ff58b06"
 slug: "/uk/docs/stdlib/runtime"
 ---
 
@@ -114,7 +114,10 @@ slug: "/uk/docs/stdlib/runtime"
 виконавця чи драйвера вводу-виведення; `root.fork()` створює нащадка з новим
 ідентифікатором, трекером поколінь, таблицею запобіжників і стеком `defer`,
 успадковуючи прив’язки повноважень, політики повторних спроб і налаштовані
-сервіси середовища виконання. `ExecutionEnv` надає `id()`, `parent_id()`,
+сервіси середовища виконання. Його чотири стовпи — це `MemoryContext` (що несе
+`ExecutionTier`), `CapabilityContext`, `RecoveryContext` (включаючи
+`RuntimeRestartPolicy`) та `ConcurrencyContext` (що несе `EnvIsolationLevel`).
+`ExecutionEnv` надає `id()`, `parent_id()`,
 `age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
 `capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
 `concurrency()` / `concurrency_mut()` та `cleanup()` (автоматично викликається
@@ -182,7 +185,8 @@ fn main() {
   LIFO-стек `defer_stack`, яким керують `push_defer` / `run_defers` (виконується
   автоматично в `ExecutionEnv.cleanup` під час `Drop`).
 
-`SupervisorSpawnConfig.with_context(&holder)` надає таке саме
+`SupervisorSpawnConfig.with_context(&holder)` (також можна побудувати через
+`SpawnConfigBuilder` із пріоритетом задачі `PriorityLevel`) надає таке саме
 зв’язування для `apply_to_env(parent.fork())`. Від’єднаний `spawn_with` приймає
 футуру `Send` із результатом `Send` і повертає `Result`. Його значення успіху —
 це типізований дескриптор приєднання (join handle) активного виконавця. Кожна помилка володіє вхідною футурою.
@@ -218,7 +222,9 @@ fn main() {
 Синхронні профілі можуть повертати `NoopExecutor`, а вбудовані профілі можуть
 повертати `NoopDriver`. Конкретний сервіс визначає, які операції працюють.
 
-Щоб підготувати запит, імпортуйте `IoOp` з `core.runtime.config`.
+Щоб підготувати запит, імпортуйте `IoOp` з `core.runtime.config` (драйвери
+реалізують `RuntimeIoDriver`, повертають `IoCompletion` і повідомляють про збої
+через `RuntimeIoError`).
 Кожен варіант містить поля, необхідні для його конструювання. `Read` і `Write`
 приймають дескриптор, позичений буфер та зсув. `Connect` приймає
 дескриптор і позичену адресу сокета. `Accept` і `Close` приймають
@@ -318,6 +324,12 @@ implement Runtime {
 `benchmark(name, f) -> BenchmarkResult`, `BenchmarkResult` (`name`,
 `ns_per_iter`, `iterations`, `total_ns`) і контекст `Benchmark` (`new`, `run`,
 `report`).
+
+`core.runtime` також реекспортує низькорівневі інтринсики середовища виконання з
+`core.intrinsics` для підключення виконавця та супервізора: `global_allocator`,
+`default_executor`, `default_io_driver`, `middleware_chain_empty`,
+`single_thread_block_on`, `exec_with_recovery`, `spawn_supervised`,
+`supervisor_log_escalation` і `supervisor_set_parent`.
 
 ## Нагляд — `runtime.supervisor` {#supervision-runtime-supervisor}
 

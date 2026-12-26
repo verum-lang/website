@@ -5,7 +5,7 @@ description: "編譯器內建函式 — 算術、位元運算、浮點數、記�
 status: partial
 locale: "zh-tw"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "49fc92b63e75fd0e"
+canonicalSha256: "27253e9fc5e98698"
 slug: "/zh-tw/docs/stdlib/intrinsics"
 ---
 
@@ -346,6 +346,7 @@ slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
 slice_get_unchecked<T>(s: &[T], i: Int) -> &T
 slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
 slice_subslice<T>(s: &[T], start, end) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
 slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
 slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
 
@@ -801,7 +802,7 @@ gpu_marker_pop()
 
 原始的 `@intrinsic("future_poll_sync")` 與 `@intrinsic("exec_with_recovery")` 操作目前沒有實作。呼叫這些宣告會遭 VM 拒絕；AOT 降階也會拒絕可達的不支援宣告。絕不能從這些原始操作推論出待決結果或成功復原。請改用型別化的 Future 介面進行輪詢；復原 API 則需要各自獨立的實作與驗證。
 
-其他原始宣告包含 `spawn_with_env`、`executor_spawn`、`executor_block_on`、`default_executor`、`spawn_supervised` 與 `supervisor_set_parent`。其合約使用模組內宣告的 `Raw*` 控制代碼型別。關於型別化 API 及其限制，請參閱[非同步（async）](/zh-tw/docs/stdlib/async)與 [`runtime`](/zh-tw/docs/stdlib/runtime)。
+其他從 `core.intrinsics` 重新匯出的原始宣告包含 `spawn_with_env`、`executor_spawn`、`executor_block_on`、`default_executor`、`default_io_driver`、`global_allocator`、`middleware_chain_empty`、`single_thread_block_on`、`async_sleep_ms`、`async_sleep_ns`、`spawn_supervised`、`supervisor_log_escalation` 與 `supervisor_set_parent`，以及 `RecoveryError`（自 `RawRecoveryError` 重新匯出）和不透明控制代碼包裝器 `RawJoinHandleOpaque`、`RawExecutorHandle`、`RawFutureHandle`、`RawSupervisorHandleOpaque`、`RawChildSpecOpaque`、`RawExecutionEnvOpaque`、`RawRecoveryContextOpaque`、`RawCircuitBreakerOpaque`、`RawIODriverHandle`、`RawMiddlewareChainOpaque` 與 `RawSingleThreadExecutorOpaque`。關於型別化 API 及其限制，請參閱[非同步（async）](/zh-tw/docs/stdlib/async)與 [`runtime`](/zh-tw/docs/stdlib/runtime)。
 
 ### 執行緒區域儲存（TLS，`runtime/tls.vr`） {#tls-runtime-tls-vr}
 
@@ -969,6 +970,8 @@ fn snapshot(source: &Text) -> (Text, Int) {
 | `int_to_text(Int)`, `float_to_text(Float)` | 擁有的 `Text` |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | 針對位元組切片的 `Char` 與 `(Char, Int)` |
 | `char_encode_utf8(ch, buf)` | 寫入可變位元組切片的 UTF-8 位元組數 |
+| `char_is_alphabetic`, `char_is_numeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | Unicode 字元分類述詞（`Char -> Bool`） |
+| `char_to_uppercase`, `char_to_lowercase`, `char_escape_debug`, `char_general_category` | 大小寫映射、除錯跳脫與 Unicode 一般分類查詢 |
 
 
 ### 執行層級（`runtime/tier.vr`） {#execution-tier-runtime-tier-vr}

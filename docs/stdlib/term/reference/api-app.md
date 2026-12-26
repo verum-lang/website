@@ -25,6 +25,19 @@ public type Model is protocol {
 };
 ```
 
+## `AppMessage<Msg>`
+
+Internal message envelope delivered to the runtime loop (user `Model`
+implementations only observe `Self.Msg`):
+
+```verum
+public type AppMessage<Msg> is
+    | User(Msg)
+    | TermEvent(Event)
+    | Tick(Instant)
+    | Quit;
+```
+
 ## `Command<Msg>`
 
 ```verum

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ekspor ulang payung, URL, CIDR, cache HTTP, rentang HTTP, dan modul templat URI terverifikasi di bawah interpreter; rangkaian TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket memiliki cakupan parsial atau hanya regresi sembari menunggu harness lintas tingkat dan soket langsung yang lengkap."
 locale: "id"
 canonicalId: "stdlib/net"
-canonicalSha256: "e7db8f8155d7621b"
+canonicalSha256: "6dc3013b90c810c9"
 slug: "/id/docs/stdlib/net"
 ---
 
@@ -62,6 +62,8 @@ bawah ini.
 | Header tautan | `core.net.link_header` | `LinkEntry` RFC 8288, `parse`, `find_rel`, `format_link_header` | **partial** — [core-tests/net/link_header](https://github.com/verum-lang/verum/tree/main/core-tests/net/link_header) |
 | Templat URI | `core.net.uri_template` | `UriTemplate.parse` RFC 6570, `expand`, `TemplateValue` | **stable** — [core-tests/net/uri_template](https://github.com/verum-lang/verum/tree/main/core-tests/net/uri_template) |
 | IPv6 kanonis | `core.net.ipv6_canonical` | `format_ipv6` RFC 5952, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
+
+Dua modul internal tambahan (`public(in core.net)`) mendukung transpor dan kodek di atas tanpa memperluas API eksternal: `core.net.header_huffman` mengimplementasikan enkoder/dekoder Huffman RFC 7541 §5.2 bersama yang digunakan oleh HTTP/2 HPACK maupun HTTP/3 QPACK, dan `core.net.readiness` menyediakan future kesiapan-deskriptor `AsyncIoReady` non-pemblokiran yang digunakan bersama oleh transpor soket.
 
 ## Memilih lapisan yang tepat {#choosing-the-right-layer}
 

@@ -5,7 +5,7 @@ description: "Intrinsèques du compilateur — arithmétique, opérations bit à
 status: partial
 locale: "fr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "49fc92b63e75fd0e"
+canonicalSha256: "27253e9fc5e98698"
 slug: "/fr/docs/stdlib/intrinsics"
 ---
 
@@ -495,6 +495,7 @@ slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
 slice_get_unchecked<T>(s: &[T], i: Int) -> &T
 slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
 slice_subslice<T>(s: &[T], start, end) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
 slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
 slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
 
@@ -1158,10 +1159,17 @@ réussie ne peuvent être inférés depuis ces opérations brutes. Utilisez
 l'interface typée `Future` pour l'interrogation ; les API de récupération
 nécessitent leur propre implémentation et validation.
 
-Les autres déclarations brutes incluent `spawn_with_env`, `executor_spawn`,
-`executor_block_on`, `default_executor`, `spawn_supervised` et
-`supervisor_set_parent`. Leurs contrats utilisent les types de descripteurs
-`Raw*` déclarés dans le module. Voir [async](/fr/docs/stdlib/async) et
+Les autres déclarations brutes réexportées depuis `core.intrinsics` incluent
+`spawn_with_env`, `executor_spawn`, `executor_block_on`, `default_executor`,
+`default_io_driver`, `global_allocator`, `middleware_chain_empty`,
+`single_thread_block_on`, `async_sleep_ms`, `async_sleep_ns`,
+`spawn_supervised`, `supervisor_log_escalation` et `supervisor_set_parent`,
+ainsi que `RecoveryError` (réexporté depuis `RawRecoveryError`) et les
+enveloppes de descripteurs opaques `RawJoinHandleOpaque`, `RawExecutorHandle`,
+`RawFutureHandle`, `RawSupervisorHandleOpaque`, `RawChildSpecOpaque`,
+`RawExecutionEnvOpaque`, `RawRecoveryContextOpaque`, `RawCircuitBreakerOpaque`,
+`RawIODriverHandle`, `RawMiddlewareChainOpaque` et
+`RawSingleThreadExecutorOpaque`. Voir [async](/fr/docs/stdlib/async) et
 [runtime](/fr/docs/stdlib/runtime) pour les API typées et leurs limitations.
 
 ### TLS (`runtime/tls.vr`) {#tls-runtime-tls-vr}
@@ -1352,6 +1360,8 @@ compris des valeurs créées à l'exécution.
 | `int_to_text(Int)`, `float_to_text(Float)` | `Text` détenu |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | `Char` et `(Char, Int)` pour une tranche d'octets |
 | `char_encode_utf8(ch, buf)` | Nombre d'octets UTF-8 écrits dans la tranche d'octets mutable |
+| `char_is_alphabetic`, `char_is_numeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | Prédicats de classification de caractères Unicode (`Char -> Bool`) |
+| `char_to_uppercase`, `char_to_lowercase`, `char_escape_debug`, `char_general_category` | Conversion de casse, échappement de débogage et recherche de catégorie générale Unicode |
 
 
 ### Niveau d'exécution (`runtime/tier.vr`) {#execution-tier-runtime-tier-vr}

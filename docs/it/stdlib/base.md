@@ -5,7 +5,7 @@ description: Il preludio di Verum — Maybe, Result, Iterator, protocolli di ope
 status: partial
 locale: "it"
 canonicalId: "stdlib/base"
-canonicalSha256: "802d15e6e6acdc73"
+canonicalSha256: "cf3fd74f5a934442"
 slug: "/it/docs/stdlib/base"
 ---
 
@@ -583,13 +583,14 @@ sintassi corrispondente. Da `protocols.vr`:
 | `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | copia implicita | estende `Clone`; solo marcatore |
 | `Default` | `T.default()` | `default() -> Self` |
-| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
-| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> FmtResult` |
+| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
+| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> Result<(), FormatError>` |
 | `Drop` | uscita dallo scope | `drop(&mut self)` |
 | `Add<Rhs>` | `a + b` | `add(self, rhs: Rhs) -> Self.Output` |
 | `Sub`, `Mul`, `Div`, `Rem`, `Neg` | aritmetica | analogo |
 | `BitAnd`, `BitOr`, `BitXor`, `Not`, `Shl`, `Shr` | bit a bit | analogo |
-| `AddAssign`..`ShrAssign` | `a += b` ecc. | composto in-place |
+| `AddAssign`, `SubAssign`, `MulAssign`, `DivAssign`, `RemAssign`, `BitAndAssign`, `BitOrAssign`, `BitXorAssign`, `ShlAssign`, `ShrAssign` | `a += b`, `a -= b`, … | assegnamento composto in-place |
+| `Length` | `len(x)`, `is_empty(x)` | protocollo lunghezza contenitore + helper UFCS |
 | `Index<Idx>` | `xs[i]` | `index(&self, i: Idx) -> &Self.Output` |
 | `IndexMut<Idx>` | `xs[i] = …` | `index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `Deref` | auto-deref | `deref(&self) -> &Self.Target` |
@@ -1227,6 +1228,14 @@ Gli iteratori sono monouso a meno che non implementino `Clone`. Usare
 `.by_ref()` quando si vuole consumare solo una parte di un iteratore e
 continuare a iterare in seguito.
 
+### Costruttori di iteratori e adattatore inverso {#iterator-constructors-and-reverse-adapter}
+
+`core.base` riesporta costruttori di iteratori standalone e tipi da
+`core.base.iterator`: `range`, `range_inclusive`, `empty`, `once`,
+`once_with` (`OnceWith`), `repeat`, `repeat_n`, `repeat_with`
+(`RepeatWith`), `count_from`, `from_fn`, `unfold`, `successors` e
+l'adattatore inverso bidirezionale `Rev`.
+
 ---
 
 ## Celle (mutabilità interna) {#cells-interior-mutability}
@@ -1443,13 +1452,21 @@ la sostituzione al chiamante.
 Il payload risiede inline nel wrapper. Spostare il wrapper può modificare
 l'indirizzo del payload.
 
-### Helper per puntatori grezzi {#raw-pointer-helpers}
+### Helper per puntatori grezzi e memoria {#raw-pointer-and-memory-helpers}
 
 ```verum
 ptr_read(p)        ptr_write(p, value)         // unsafe
 drop_in_place(p)   forget(value)               // mem leak
 is_null(p)         null_ptr<T>()
 ptr_offset(p, n)
+swap(&mut a, &mut b)                           // scambia valori in place
+copy(dst, src, count)                          // copia sicura su sovrapposizione
+copy_nonoverlapping(dst, src, count)           // copia senza sovrapposizione
+memcmp(a, b, count)                            // confronto grezzo di byte
+slice_from_raw_parts(ptr, len)                 // &[T] unsafe
+slice_from_raw_parts_mut(ptr, len)             // &mut [T] unsafe
+try_alloc(layout)  try_alloc_zeroed(layout)    // allocazione fallibile
+try_realloc(ptr, old_layout, new_size)
 ```
 
 ### Implementazioni dei protocolli — Display è trasparente, Debug è avvolto {#protocol-implementations-display-is-transparent-debug-is-wrapped}
@@ -1619,7 +1636,7 @@ una posizione.
 
 `args_count()` restituisce il numero di voci. `arg(i)` legge una voce come
 `Maybe<Text>` e restituisce `Maybe.None` per un indice al di fuori della
-lista. `args_os()` itera sulle stesse voci come testo. Al confine del sistema
+lista. `args_os()` restituisce un iteratore `Args` sulle stesse voci come testo. Al confine del sistema
 operativo, l'UTF-8 malformato viene decodificato con il carattere di
 sostituzione standard.
 
@@ -2243,6 +2260,16 @@ fn main() {
     assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
 }
 ```
+
+---
+
+## Alias di risultato alla radice e costanti di versione {#root-result-aliases-and-version-constants}
+
+`core.base` esporta anche gli alias di risultato di comodità `TextResult<T>`
+(`Result<T, Text>`) e `StdResult<T>` (`Result<T, Error>`), oltre alle
+costanti di versione della libreria standard `VERSION` (`&Text`), `VERSION_MAJOR` /
+`MAJOR_VERSION`, `VERSION_MINOR` / `MINOR_VERSION` e `VERSION_PATCH` /
+`PATCH_VERSION`.
 
 ---
 

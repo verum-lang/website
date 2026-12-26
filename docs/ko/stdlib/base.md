@@ -5,7 +5,7 @@ description: "Verum 프렐류드 — Maybe, Result, Iterator, 연산자 프로�
 status: partial
 locale: "ko"
 canonicalId: "stdlib/base"
-canonicalSha256: "802d15e6e6acdc73"
+canonicalSha256: "cf3fd74f5a934442"
 slug: "/ko/docs/stdlib/base"
 ---
 
@@ -511,13 +511,14 @@ type FromResidual<R> is protocol {
 | `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | 암시적 복사 | `Clone` 확장; 마커 전용 |
 | `Default` | `T.default()` | `default() -> Self` |
-| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
-| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> FmtResult` |
+| `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
+| `Display` | `{}` | `fmt(&self, f: &mut Formatter) -> Result<(), FormatError>` |
 | `Drop` | 스코프 종료 | `drop(&mut self)` |
 | `Add<Rhs>` | `a + b` | `add(self, rhs: Rhs) -> Self.Output` |
 | `Sub`, `Mul`, `Div`, `Rem`, `Neg` | 산술 | 유사함 |
 | `BitAnd`, `BitOr`, `BitXor`, `Not`, `Shl`, `Shr` | 비트 연산 | 유사함 |
-| `AddAssign`..`ShrAssign` | `a += b` 등 | 제자리 복합 대입 |
+| `AddAssign`, `SubAssign`, `MulAssign`, `DivAssign`, `RemAssign`, `BitAndAssign`, `BitOrAssign`, `BitXorAssign`, `ShlAssign`, `ShrAssign` | `a += b`, `a -= b`, … | 제자리 복합 대입 |
+| `Length` | `len(x)`, `is_empty(x)` | 컨테이너 길이 프로토콜 + UFCS 헬퍼 |
 | `Index<Idx>` | `xs[i]` | `index(&self, i: Idx) -> &Self.Output` |
 | `IndexMut<Idx>` | `xs[i] = …` | `index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `Deref` | 자동 역참조 | `deref(&self) -> &Self.Target` |
@@ -925,6 +926,14 @@ fn main() {
 
 이터레이터는 `Clone`을 구현하지 않는 한 일회용입니다. 이터레이터의 일부만 소비하고 나중에 계속 순회하려면 `.by_ref()`를 사용하십시오.
 
+### 이터레이터 생성자와 역순 어댑터 {#iterator-constructors-and-reverse-adapter}
+
+`core.base`는 `core.base.iterator`의 독립 실행형 이터레이터 생성자와 타입들을
+재내보내기합니다: `range`, `range_inclusive`, `empty`, `once`,
+`once_with` (`OnceWith`), `repeat`, `repeat_n`, `repeat_with`
+(`RepeatWith`), `count_from`, `from_fn`, `unfold`, `successors` 및
+양방향 역순 어댑터 `Rev`.
+
 ---
 
 ## Cell (내부 가변성) {#cells-interior-mutability}
@@ -1096,13 +1105,21 @@ let owned: &mut List<Int> = c.to_mut();   // clones if Borrowed
 
 페이로드는 래퍼 내부에 인라인으로 저장됩니다. 래퍼를 이동하면 페이로드의 주소가 바뀔 수 있습니다.
 
-### 원시 포인터 헬퍼 {#raw-pointer-helpers}
+### 원시 포인터 및 메모리 헬퍼 {#raw-pointer-and-memory-helpers}
 
 ```verum
 ptr_read(p)        ptr_write(p, value)         // unsafe
 drop_in_place(p)   forget(value)               // mem leaks
 is_null(p)         null_ptr<T>()
 ptr_offset(p, n)
+swap(&mut a, &mut b)                           // 제자리에서 두 값 교환
+copy(dst, src, count)                          // 겹침 안전 복사
+copy_nonoverlapping(dst, src, count)           // 겹치지 않는 복사
+memcmp(a, b, count)                            // 원시 바이트 비교
+slice_from_raw_parts(ptr, len)                 // unsafe &[T]
+slice_from_raw_parts_mut(ptr, len)             // unsafe &mut [T]
+try_alloc(layout)  try_alloc_zeroed(layout)    // 실패 가능한 할당
+try_realloc(ptr, old_layout, new_size)
 ```
 
 ### 프로토콜 구현 — Display는 투명하고 Debug는 감싼다 {#protocol-implementations-display-is-transparent-debug-is-wrapped}
@@ -1239,7 +1256,7 @@ let total = dbg(items.iter().filter(|x| x.is_active()).count());
 
 `args()`는 프로그램 이름과 그 뒤를 잇는 인자들을 `List<Text>`로 반환합니다. 인터프리터에서 인덱스 0은 입력 경로입니다. 네이티브 실행 파일에서는 운영체제가 제공한 프로그램 이름입니다. 프로그램에 전달된 빈 인자와 리터럴 `--` 값도 각각 하나의 위치를 차지합니다.
 
-`args_count()`는 항목 개수를 반환합니다. `arg(i)`는 하나의 항목을 `Maybe<Text>`로 읽으며 리스트 범위를 벗어난 인덱스에 대해서는 `Maybe.None`을 반환합니다. `args_os()`는 동일한 항목들을 텍스트로 순회합니다. OS 경계에서 잘못된 형태의 UTF-8은 표준 대체 문자로 디코딩됩니다.
+`args_count()`는 항목 개수를 반환합니다. `arg(i)`는 하나의 항목을 `Maybe<Text>`로 읽으며 리스트 범위를 벗어난 인덱스에 대해서는 `Maybe.None`을 반환합니다. `args_os()`는 동일한 항목들을 텍스트로 순회하는 `Args` 이터레이터를 반환합니다. OS 경계에서 잘못된 형태의 UTF-8은 표준 대체 문자로 디코딩됩니다.
 
 ### 환경 변수 {#environment-variables}
 
@@ -1762,6 +1779,16 @@ fn main() {
     assert_eq(closest_text(&"cmmit", &cmds, 2), Maybe.Some("commit".clone()));
 }
 ```
+
+---
+
+## 루트 결과 별칭과 버전 상수 {#root-result-aliases-and-version-constants}
+
+`core.base`는 편의 결과 별칭 `TextResult<T>` (`Result<T, Text>`) 및
+`StdResult<T>` (`Result<T, Error>`)와 함께 표준 라이브러리 버전 상수
+`VERSION` (`&Text`), `VERSION_MAJOR` / `MAJOR_VERSION`,
+`VERSION_MINOR` / `MINOR_VERSION`, `VERSION_PATCH` / `PATCH_VERSION`도
+내보냅니다.
 
 ---
 
