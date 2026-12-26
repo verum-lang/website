@@ -4,7 +4,7 @@ title: Dari Go
 description: "Untuk pengembang Go — memetakan idiom ke Verum."
 locale: "id"
 canonicalId: "migrating/from-go"
-canonicalSha256: "bdf2e14196256f6b"
+canonicalSha256: "e5e27fb57a0c4cc2"
 slug: "/id/docs/migrating/from-go"
 ---
 
@@ -13,6 +13,14 @@ slug: "/id/docs/migrating/from-go"
 Go dan Verum memiliki selera yang sama terhadap inti bahasa yang ringkas dan dependensi yang eksplisit.
 Verum melangkah lebih jauh pada sumbu sistem tipe (generik merupakan warga kelas satu,
 tipe jumlah bersifat nyata, dan galat adalah nilai namun dengan desain yang lebih baik).
+
+:::tip{title="5 galat kompilator pertama yang sering ditemui pengembang Go"}
+1. **Literal string vs `&Text` (`E400`):** `"hello"` bertipe `Text`; kirimkan `&"hello"` saat fungsi mengharapkan `&Text`.
+2. **Tidak ada nilai nol implisit atau `nil`:** inisialisasi setiap field rekaman secara eksplisit, dan modelkan nilai yang absen dengan `Maybe<T>` (`Maybe.Some(v)` / `Maybe.None`).
+3. **Kata singkat tercadang (`E071`):** nama seperti `view`, `checked`, `is`, dan `match` tidak dapat digunakan sebagai pengidentifikasi variabel lokal.
+4. **Tanda tangan galat & dependensi eksplisit:** teruskan galat dengan `?` pada `Result<T, E>` dan deklarasikan dependensi waktu jalan melalui `using [Logger, Database]` alih-alih global tersembunyi.
+5. **Pengujian & verifikasi:** letakkan fungsi `@test` di `tests/*.vr` (`verum test`), dan jalankan `verum verify` untuk membuktikan klausa penyempurnaan serta kontrak.
+:::
 
 ## Referensi cepat {#quick-reference}
 

@@ -4,7 +4,7 @@ title: Bewährte Praktiken
 description: Muster, auf die sich die Standardbibliothek und produktiver Verum-Code einpendeln.
 locale: "de"
 canonicalId: "guides/best-practices"
-canonicalSha256: "eeaa67f1dcfd6845"
+canonicalSha256: "efe206b7997746bc"
 slug: "/de/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,18 @@ slug: "/de/docs/guides/best-practices"
 
 Idiome und Strukturierungsprinzipien, auf die sich erfahrene Anwender einpendeln.
 Kurz, meinungsstark und mit Begründung.
+
+## Vom Problem zum Verum-Idiom {#problem-to-idiom}
+
+| Problem | Idiomatisches Verum-Konstrukt | Mehr erfahren |
+|---|---|---|
+| Domäneninvarianten an Grenzen durchsetzen | Verfeinerungstypen (`Int { self > 0 }`) + Newtypes | [Kochbuch → Verfeinerungen](/de/docs/cookbook/refinements) |
+| Typisierte Fehler sauber propagieren | `Result<T, E>` + `?` + `throws(...)` | [Sprache → Fehlerbehandlung](/de/docs/language/error-handling) |
+| Austauschbare DB / Logger / Clock injizieren | `context` + `using [...]` + `provide` | [Sprache → Kontextsystem](/de/docs/language/context-system) |
+| Nebenläufige Tasks mit garantierter Bereinigung ausführen | `nursery { spawn ... }` + `join_all` | [Stdlib → `core.async`](/de/docs/stdlib/async) |
+| Gemeinsamen Zustand ohne Lifetimes sicher halten | `&T` (CBGR), `&checked T`, `Mutex<T>`, `Shared<T>` | [Kochbuch → Referenzen](/de/docs/cookbook/references) |
+| Gesetze & Randfälle systematisch testen | `@test`, `@test_case`, `@property` unter `tests/` | [Tooling → Testen](/de/docs/tooling/testing) |
+| Kritische Invarianten erschöpfend beweisen | `requires` / `ensures` / `invariant` + `verum verify` | [Verifikation → Verträge](/de/docs/verification/contracts) |
 
 ## Erst die Domäne modellieren, dann die Daten {#model-your-domain-then-your-data}
 

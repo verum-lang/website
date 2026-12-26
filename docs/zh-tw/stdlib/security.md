@@ -6,7 +6,7 @@ status: partial
 status_detail: "密碼學原語（KDF、加密演算法、AEAD、ECC、PQ、ZK）、JWT、安全標籤、權能、機密資訊、區域隔離、SPIFFE 與 X.509／供應鏈模組在 core-tests/security/* 中具備 partial 與 regression-only 涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/security"
-canonicalSha256: "9ca9869308baff09"
+canonicalSha256: "89bfbab6c996626b"
 slug: "/zh-tw/docs/stdlib/security"
 ---
 
@@ -30,6 +30,39 @@ slug: "/zh-tw/docs/stdlib/security"
 - **工作負載識別**（`spiffe` — SPIFFE / SPIRE）。
 - **機密資訊儲存庫**（`secrets` — HashiCorp Vault、AWS Secrets Manager、GCP Secret Manager）。
 - **基於區域的隔離**（`regions`）與執行期權能閘控（`permission`）。
+
+## 快速開始 {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+mount core.subtle.constant_time.constant_time_eq_text;
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+    assert_eq(join(pub_val.label, sec_val.label), Label.Secret);
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+    assert(constant_time_eq_text(&"sig_v1", &"sig_v1"));
+}
+```
+
+## 選擇安全性子模組 {#choosing-a-security-submodule}
+
+| 目標 | 子模組 | 指南 |
+|---|---|---|
+| 衍生金鑰或雜湊密碼 | `core.security.kdf.{hkdf, pbkdf2, argon2}`、`core.security.password_hash` | [`kdf`](./security/kdf) |
+| 驗證加密（AEAD） | `core.security.aead`（AES-GCM、ChaCha20-Poly1305）、`core.security.hpke` | [`aead`](./security/aead) |
+| 數位簽章與金鑰交換 | `core.security.ecc`（Ed25519、X25519、P-256、BLS12-381）、`core.security.pq`（ML-KEM、ML-DSA） | [`ecc`](./security/ecc) / [`pq`](./security/pq) |
+| 網頁 / API 權杖與身分驗證 | `core.security.{jwt, cose, otp, token, webauthn, oidc}` | [`auth-primitives`](./security/auth-primitives) |
+| 雲端機密與工作負載身分 | `core.security.secrets.{vault, aws, gcp}`、`core.security.spiffe` | [`secrets`](./security/secrets) / [`spiffe`](./security/spiffe) |
+| PKI、Merkle 日誌、供應鏈 | `core.security.{x509, merkle, transparency_log, provenance, tuf, sigstore}` | 見下文說明 |
+| 執行期標籤、區域與權限 | `core.security.{labels, regions, permission}` | [`labels`](./security/labels) / [`regions`](./security/regions) / [`capabilities`](./security/capabilities) |
+| 常數時間比較與記憶體零化 | `core.subtle.{constant_time, zeroize}`（Ring 1.5） | [`subtle`](./subtle) |
 
 :::info{title="雜湊、MAC、隨機數與常數時間原語位於 Ring 1.5"}
 位元組層級的摘要、MAC、熵源與常數時間／零化原語並**不**位於 `core.security` 之下，

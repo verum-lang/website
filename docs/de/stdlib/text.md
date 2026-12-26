@@ -3,7 +3,7 @@ sidebar_position: 3
 title: text
 description: "Text, Char, Format-Strings, Regex, Tagged Literals, Case-Folding, TextBuilder und numerische Textdarstellungen."
 status: partial
-status_detail: "Die Text- und Zeichen-APIs verfügen über eine teilweise Interpreter- und Native-Abdeckung. Zu den abgedeckten Modulbereichen gehören Kerntext, Zeichen, Case-Folding, der Builder, Formatierung, reguläre Ausdrücke, Tagged Literals, Bytes, Copy-on-Write und Speicherverwaltung. Numerische Formatierung und prozessübergreifende Regressionsfälle weisen weiterhin Einschränkungen auf. Slice-Aufrufe außerhalb des gültigen Bereichs klammern stillschweigend, statt den deklarierten Bereichsvertrag durchzusetzen; siehe den Abschnitt Slicing."
+status_detail: "Die Text- und Zeichen-APIs verfügen über eine teilweise Interpreter- und Native-Abdeckung. Zu den abgedeckten Modulbereichen gehören Kerntext, Zeichen, Case-Folding, der Builder, Formatierung, reguläre Ausdrücke, Tagged Literals, Bytes, Copy-on-Write und Speicherverwaltung. Numerische Formatierung und prozessübergreifende Regressionsfälle weisen weiterhin Einschränkungen auf."
 status_defects:
   - area: "Text"
     summary: "Zwei eingegrenzte Defekte verbleiben, und beide treten nur auf, wenn sich mehrere Tests einen Prozess teilen: das Sortieren über einen Vergleich, der Less zurückgibt, sowie ein Fold, der einen formatierten String aufbaut. Keiner von beiden lässt sich in einem eigenständigen Programm reproduzieren."
@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` ist das schwächste Modul im Baum — die Negation auf einem Ganzzahl-Empfänger wird nicht dispatcht, und die nachgelagerten Fehler ergeben sich daraus. `bigint` ist vollständig."
 locale: "de"
 canonicalId: "stdlib/text"
-canonicalSha256: "347ef8cbc138554b"
+canonicalSha256: "d5aa294fe9d57961"
 slug: "/de/docs/stdlib/text"
 ---
 
@@ -38,6 +38,17 @@ definieren kein portables externes ABI.
 
 - **Ring-Platzierung (`core/rings.toml`):** `text.text`, `text.char` und `text.binary64` (IEEE-754-Dezimal-zu-Binary64-Parsing) liegen in **Ring 0 (`primitive`)**, und `Text` wird automatisch über `core.prelude` re-exportiert. Das Umbrella-Modul `core.text` sowie `format`, `regex`, `builder`, `case_fold`, `tagged_literals` und `numeric` liegen in **Ring 2 (`data`)**.
 - **Mount-Pfad:** `Text` steht ohne Mount zur Verfügung; binden Sie zusätzliche Hilfsfunktionen aus `core.text.{...}`, `core.text.prelude.*` oder bestimmten Untermodulen (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`) ein.
+
+### Konvertierungen auf einen Blick {#text-conversions}
+
+| Von → Nach | Idiomatischer Ausdruck | Hinweise |
+|---|---|---|
+| `Text` → `&Text` | `&s` (oder `&"literal"`) | Zero-Copy-Borrow; erforderlich für `&Text`-Parameter |
+| `Text` → `&[Byte]` | `s.as_bytes()` | UTF-8-Byte-Slice ohne Allokation |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Validiert UTF-8 |
+| Wiederholte Konkatenation → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Vermeidet quadratische Reallokationen in Schleifen |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Geprüftes Parsing mit Rückgabe von `Result` |
+| Ganzzahlen / Dezimalzahlen beliebiger Genauigkeit | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) und `Decimal` |
 
 ```verum
 mount core.text.builder.TextBuilder;

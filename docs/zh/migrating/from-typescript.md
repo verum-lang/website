@@ -4,13 +4,21 @@ title: 从 TypeScript 迁移
 description: 面向 Web 开发者 —— TS 概念到 Verum 的高层映射指南。
 locale: "zh"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "99c936b764263b0f"
+canonicalSha256: "1c6d08fdd11a9a7d"
 slug: "/zh/docs/migrating/from-typescript"
 ---
 
 # 从 TypeScript 迁移 {#migrating-from-typescript}
 
 Verum 与 TypeScript 一样崇尚借助静态类型来保障工程质量，但走得更远：类型不仅由结构化类型系统检查，更由 SMT 求解器验证；并且这些约束在运行时不留任何残留 —— 验证完成后即被完全擦除。
+
+:::tip{title="TypeScript 开发者最常遇到的前 5 个编译器错误"}
+1. **借用型 `&Text` 参数（`E400`）：** `"hello"` 是拥有所有权的 `Text`；当函数签名期望 `&Text` 时，请传入 `&"hello"`。
+2. **没有 `null` 或 `undefined`：** 可选值请使用 `Maybe.Some(v)` / `Maybe.None`，可能失败的调用请返回 `Result.Ok(v)` / `Result.Err(e)` 并配合 `?` 使用。
+3. **保留短标识符（`E071`）：** `view`、`checked`、`is`、`match` 等词在变量位置不可绑定。
+4. **OS / 环境辅助函数需显式导入：** `List`、`Map`、`Set`、`Text`、`Maybe` 与 `Result` 位于 prelude 中，而 CLI 参数位于 `mount core.base.env;`。
+5. **运行 SMT 验证：** `verum check` 仅做类型检查；请运行 `verum verify` 证明精化类型与契约。
+:::
 
 ## 速查表 {#quick-reference}
 

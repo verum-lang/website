@@ -4,7 +4,7 @@ title: TypeScript からの移行
 description: "Web 開発者向け — TypeScript の概念を Verum へ大まかにマッピングします。"
 locale: "ja"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "99c936b764263b0f"
+canonicalSha256: "1c6d08fdd11a9a7d"
 slug: "/ja/docs/migrating/from-typescript"
 ---
 
@@ -13,6 +13,14 @@ slug: "/ja/docs/migrating/from-typescript"
 Verum は静的型を活用したいという TypeScript の発想を共有しつつ、さらに先へと進みます：
 型は単なる構造的型システムではなく SMT ソルバによって検査され、実行時には一切残りません —
 検証後は完全に消去されます。
+
+:::tip{title="TypeScript 開発者が最初に遭遇しやすい 5 つのコンパイルエラー"}
+1. **借用された `&Text` パラメータ（`E400`）:** `"hello"` は所有された `Text` です。関数シグネチャが `&Text` を期待する場合は `&"hello"` を渡してください。
+2. **`null` や `undefined` がない:** オプショナルな値には `Maybe.Some(v)` / `Maybe.None` を使用し、失敗しうる呼び出しは `Result.Ok(v)` / `Result.Err(e)` を返して `?` で処理します。
+3. **予約された短い識別子（`E071`）:** `view`、`checked`、`is`、`match` などの単語は変数位置に束縛できません。
+4. **OS / 環境変数ヘルパーの明示的インポート:** `List`、`Map`、`Set`、`Text`、`Maybe`、`Result` はプレリュードに含まれますが、CLI 引数ヘルパーは `mount core.base.env;` にあります。
+5. **SMT 検証の実行:** `verum check` は型のみを検査します。篩型と契約を証明するには `verum verify` を実行してください。
+:::
 
 ## クイックリファレンス {#quick-reference}
 

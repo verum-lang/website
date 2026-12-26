@@ -4,7 +4,7 @@ title: Receptury testowania
 description: "Dokumentacja Verum: Receptury testowania."
 locale: "pl"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "05542559ca4d96ee"
+canonicalSha256: "89507d45165506bd"
 slug: "/pl/docs/cookbook/testing-recipes"
 ---
 
@@ -13,6 +13,17 @@ slug: "/pl/docs/cookbook/testing-recipes"
 Krótkie fragmenty gotowe do skopiowania i wklejenia dla najczęstszych
 wzorców testowania. Obszerniejsze omówienie znajdziesz w
 **[Przewodniki → Najlepsze praktyki testowania](/pl/docs/guides/testing-best-practices)**.
+
+## Ściągawka atrybutów i asercji {#testing-cheat-sheet}
+
+| Konstrukcja | Zastosowanie |
+|---|---|
+| `@test` | Test jednostkowy lub integracyjny wykrywany w `tests/*.vr` |
+| `@test_case(a, b, expected)` | Parametryzowany wiersz testu tabelarycznego |
+| `@property` | Losowy test własnościowy (domyślnie `256` przypadków + kurczenie) |
+| `@should_panic` / `@ignore("reason")` | Sprawdzenie oczekiwanego `panic` / tymczasowo wyłączony test |
+| `assert(cond)` / `assert_eq(a, b)` / `assert_ne(a, b)` | Wbudowane asercje (bez przyrostka `!`) |
+| `assert_approx_eq(left, right, eps)` | Pozycyjna asercja tolerancji zmiennoprzecinkowej |
 
 ## Własność odwracalności (kodowanie → dekodowanie = identyczność) {#round-trip-property-encode-decode-identity}
 

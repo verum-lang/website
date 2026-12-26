@@ -16,6 +16,32 @@ value: `Labeled<Text>` carrying `Secret` and `Labeled<Text>` carrying
 `Public` have the same type. The wrapper does not automatically prevent
 information from reaching a log, response, or other output.
 
+## Quick start {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+}
+```
+
+### API summary {#api-summary}
+
+| Symbol | Signature | Role |
+|---|---|---|
+| `labeled` | `fn<T>(label: Label, value: T) -> Labeled<T>` | Attach a runtime classification tag (`public label`, `public value`) |
+| `flows_to` | `fn(lo: Label, hi: Label) -> Bool` | Check canonical ordering (`Public <= Internal <= Secret <= TopSecret`) or identical `Custom { name }` |
+| `join` | `fn(a: Label, b: Label) -> Label` | Least upper bound on canonical labels (incomparable custom labels fall back to `TopSecret`) |
+| `combine` | `fn<T, U>(a: Labeled<T>, b: Labeled<U>, op: fn(T, U) -> T) -> Labeled<T>` | Apply `op` to payloads and tag the result with `join(a.label, b.label)` |
+
 ## Labels and ordering
 
 ```verum
@@ -28,7 +54,7 @@ public type Label is
     | Internal
     | Secret
     | TopSecret
-    | Custom { name: Text };
+    | Custom { public name: Text };
 ```
 
 `flows_to(lo, hi)` returns a `Bool` according to this canonical ordering:

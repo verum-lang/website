@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı ve yerel uyumluluk kapsamı arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor ve gpu yerleşik işlevlerine uzanır; alt modül başına belgelenen Katman-1 AOT boşlukları INVENTORY.md içinde izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/tr/docs/stdlib/intrinsics"
 ---
 
@@ -16,6 +16,19 @@ Verum kodu ile CPU/çalışma zamanı işlemleri arasındaki derleyici tarafınd
 sağlanan köprüdür. Daha üst düzey standart kütüphane modülleri bunları güvenli
 API'lerle sarmalar; bu sayfa ise çalışma zamanı yazarları, sürücü geliştiricileri
 ve mikro-eniyileme uzmanları için ham arayüzü listeler.
+
+## Üst düzey stdlib API'lerini tercih edin {#prefer-high-level-apis}
+
+Çoğu uygulama kodu, doğrudan `core.intrinsics.*` çağırmak yerine güvenli üst düzey sarmalayıcıları bağlamalıdır (`mount`):
+
+| Yerleşik işlev alanı | Bunun yerine bu üst düzey modülü kullanın |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | [`core.base`](/tr/docs/stdlib/base) içindeki `Int`, `Float`, `UInt*`, `Int*` üzerindeki içsel yöntemler |
+| `float` (temel trigonometri, üstel, karekök, yuvarlama) | [`core.math`](/tr/docs/stdlib/math) |
+| `atomic` (yüklemeler, depolamalar, CAS, bariyerler) | [`core.sync`](/tr/docs/stdlib/sync) içindeki `AtomicInt`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering` |
+| `memory` (ayırma, kopyalama, ilklendirilmemiş) | [`core.base`](/tr/docs/stdlib/base) ve [`core.mem`](/tr/docs/stdlib/mem) içindeki `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` |
+| `simd` / `tensor` / `gpu` | [`core.simd`](/tr/docs/stdlib/simd), `core.math.tensor` ve [`core.math`](/tr/docs/stdlib/math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](/tr/docs/stdlib/sys) ve [`core.runtime`](/tr/docs/stdlib/runtime) |
 
 ### Halka katmanlaması: Ring 0 ve Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

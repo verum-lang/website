@@ -4,7 +4,7 @@ title: 테스팅 레시피
 description: "Verum 문서: 테스팅 레시피."
 locale: "ko"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "05542559ca4d96ee"
+canonicalSha256: "89507d45165506bd"
 slug: "/ko/docs/cookbook/testing-recipes"
 ---
 
@@ -13,6 +13,17 @@ slug: "/ko/docs/cookbook/testing-recipes"
 가장 자주 등장하는 테스트 패턴들을 바로 복사해 붙여넣을 수 있도록 짧게
 정리한 스니펫입니다. 더 긴 설명은 **[가이드 → 테스팅 모범
 사례](/ko/docs/guides/testing-best-practices)**를 참고하십시오.
+
+## 어트리뷰트 및 단언 치트 시트 {#testing-cheat-sheet}
+
+| 구문 | 용도 |
+|---|---|
+| `@test` | `tests/*.vr` 아래에서 탐색되는 단위 또는 통합 테스트 |
+| `@test_case(a, b, expected)` | 매개변수화된 테이블 기반 테스트 행 |
+| `@property` | 무작위 속성 테스트 (기본 `256`개 케이스 + 축소(shrinking)) |
+| `@should_panic` / `@ignore("reason")` | 예상 패닉 검사 / 일시적으로 고정(pin)된 테스트 |
+| `assert(cond)` / `assert_eq(a, b)` / `assert_ne(a, b)` | 내장 단언문 (`!` 접미사 없음) |
+| `assert_approx_eq(left, right, eps)` | 위치 기반 부동 소수점 허용 오차 단언문 |
 
 ## 왕복 속성 (encode → decode = 항등) {#round-trip-property-encode-decode-identity}
 

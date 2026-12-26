@@ -3,7 +3,7 @@ sidebar_position: 3
 title: "文本（text）"
 description: "Text、Char、格式化字符串、正则表达式、标记字面量、大小写折叠、TextBuilder 与数值文本表示。"
 status: partial
-status_detail: "文本与字符 API 在解释器与原生后端上具有部分覆盖率。已覆盖的模块控制项包括核心文本、字符、大小写折叠、构建器、格式化、正则表达式、标记字面量、字节、写时复制与存储。数值格式化与进程共享回归用例仍存在限制。越界切片调用会静默截断（clamp），而非强制执行已声明的边界契约；请参阅“切片”一节。"
+status_detail: "文本与字符 API 在解释器与原生后端上具有部分覆盖率。已覆盖的模块控制项包括核心文本、字符、大小写折叠、构建器、格式化、正则表达式、标记字面量、字节、写时复制与存储。数值格式化与进程共享回归用例仍存在限制。"
 status_defects:
   - area: "文本（text）"
     summary: "仍保留两个缺陷定位用例（pin），且两者仅在多个测试共享同一进程时出现：通过返回 Less 的比较进行排序，以及构建格式化字符串的折叠操作。两者均无法在独立运行的程序中复现。"
@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` 是代码树中最薄弱的模块——整数接收器上的取反（negation）未能分派，其下游的失败均由此引发。`bigint` 已完整实现。"
 locale: "zh"
 canonicalId: "stdlib/text"
-canonicalSha256: "347ef8cbc138554b"
+canonicalSha256: "d5aa294fe9d57961"
 slug: "/zh/docs/stdlib/text"
 ---
 
@@ -32,6 +32,17 @@ slug: "/zh/docs/stdlib/text"
 
 - **环层级放置（`core/rings.toml`）：** `text.text`、`text.char` 和 `text.binary64`（IEEE 754 十进制到 binary64 解析）位于 **Ring 0（`primitive`）**，`Text` 由 `core.prelude` 自动重导出。`core.text` 伞状模块以及 `format`、`regex`、`builder`、`case_fold`、`tagged_literals` 和 `numeric` 位于 **Ring 2（`data`）**。
 - **挂载路径：** `Text` 无需挂载即可直接使用；其他辅助项可从 `core.text.{...}`、`core.text.prelude.*` 或具体子模块（`core.text.regex`、`core.text.builder`、`core.text.case_fold`、`core.text.numeric.*`）挂载。
+
+### 转换速查 {#text-conversions}
+
+| 源类型 → 目标类型 | 惯用表达式 | 说明 |
+|---|---|---|
+| `Text` → `&Text` | `&s`（或 `&"literal"`） | 零拷贝借用；`&Text` 参数所必需 |
+| `Text` → `&[Byte]` | `s.as_bytes()` | 无分配 UTF-8 字节切片 |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | 校验 UTF-8 有效性 |
+| 重复拼接 → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | 避免循环中的二次方重分配 |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | 返回 `Result` 的受检解析 |
+| 任意精度整数 / 十进制数 | `core.text.numeric.{bigint, decimal}` | `BigInt`（`complete`）与 `Decimal` |
 
 ```verum
 mount core.text.builder.TextBuilder;

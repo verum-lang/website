@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las primitivas criptográficas (KDF, cifrados, AEAD, ECC, PQ, ZK), JWT, etiquetas de seguridad, capacidades, secretos, regiones, SPIFFE y los módulos X.509/cadena de suministro cuentan con cobertura partial y regression-only en core-tests/security/*."
 locale: "es"
 canonicalId: "stdlib/security"
-canonicalSha256: "9ca9869308baff09"
+canonicalSha256: "89bfbab6c996626b"
 slug: "/es/docs/stdlib/security"
 ---
 
@@ -38,6 +38,39 @@ aislamiento basado en regiones:
   Manager, GCP Secret Manager).
 - **Aislamiento basado en regiones** (`regions`) y control de capacidades en
   tiempo de ejecución (`permission`).
+
+## Inicio rápido {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+mount core.subtle.constant_time.constant_time_eq_text;
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+    assert_eq(join(pub_val.label, sec_val.label), Label.Secret);
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+    assert(constant_time_eq_text(&"sig_v1", &"sig_v1"));
+}
+```
+
+## Cómo elegir un submódulo de seguridad {#choosing-a-security-submodule}
+
+| Objetivo | Submódulo | Guía |
+|---|---|---|
+| Derivar claves o aplicar hash a contraseñas | `core.security.kdf.{hkdf, pbkdf2, argon2}`, `core.security.password_hash` | [`kdf`](./security/kdf) |
+| Cifrado autenticado (AEAD) | `core.security.aead` (AES-GCM, ChaCha20-Poly1305), `core.security.hpke` | [`aead`](./security/aead) |
+| Firmas digitales e intercambio de claves | `core.security.ecc` (Ed25519, X25519, P-256, BLS12-381), `core.security.pq` (ML-KEM, ML-DSA) | [`ecc`](./security/ecc) / [`pq`](./security/pq) |
+| Tokens web / de API y autenticación | `core.security.{jwt, cose, otp, token, webauthn, oidc}` | [`auth-primitives`](./security/auth-primitives) |
+| Secretos en la nube e identidad de cargas de trabajo | `core.security.secrets.{vault, aws, gcp}`, `core.security.spiffe` | [`secrets`](./security/secrets) / [`spiffe`](./security/spiffe) |
+| PKI, registros de Merkle, cadena de suministro | `core.security.{x509, merkle, transparency_log, provenance, tuf, sigstore}` | Cubierto abajo |
+| Etiquetas en tiempo de ejecución, regiones, permisos | `core.security.{labels, regions, permission}` | [`labels`](./security/labels) / [`regions`](./security/regions) / [`capabilities`](./security/capabilities) |
+| Comparación en tiempo constante y puesta a cero | `core.subtle.{constant_time, zeroize}` (Anillo 1.5) | [`subtle`](./subtle) |
 
 :::info{title="Los hashes, MAC, aleatoriedad y primitivas de tiempo constante viven en el Anillo 1.5"}
 Las primitivas de resumen a nivel de bytes, MAC, entropía y tiempo

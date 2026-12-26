@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "解释器回归覆盖测试了 core.verify.level（全部十二个 VerificationLevel 变体、规范解析、序数投影与能力谓词）。coherence、kernel_v0 与 kernel_soundness 在一致性清单中尚未验证；attempt、certificate、kernel_self_soundness、codegen_soundness 与 separation_soundness 尚未审计。"
 locale: "zh"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/zh/docs/stdlib/verify"
 ---
 
@@ -25,6 +25,17 @@ slug: "/zh/docs/stdlib/verify"
    - `core.verify.kernel_self_soundness`：直谓反射塔（predicative reflection-tower）消除公理。
    - `core.verify.codegen_soundness`：六趟编译器模拟消除公理。
    - `core.verify.separation_soundness`：分离逻辑接口对齐消除公理。
+
+## 将验证级别映射到属性与 CLI 模式 {#level-attribute-mapping}
+
+| `@verify(...)` 注解 | `core.verify.level.VerificationLevel` | `verum verify --mode` | 保证强度 |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | 仅运行时断言检查 |
+| `@verify(static)` | `Static` | `proof` | 无需重型 SMT 的快速语法 / 数据流消解 |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof`（默认） | 精化类型与契约的标准 SMT 验证 |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | 延长超时、多策略竞争、终止性与不变量验证 |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | 交叉验证证明义务 + 经内核复核的证明证书 |
+| `@verify(synthesize)` | `Synthesize` | `proof` | 见证合成（模态正交上界） |
 
 :::note{title="策略与认证接口，而非运行时求解器"}
 SMT 求解、证明提取、内核回放与证书签名均由编译器负责。`core.verify` 中的函数仅操作传递给库代码的纯策略与元数据值：调用 `evaluate_attempt`、`validate_schema` 或 `verify_alpha_epsilon_correspondence` 并不会调用 SMT 求解器，也不会伪造经内核检查的证明轨迹。

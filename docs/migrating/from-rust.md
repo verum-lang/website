@@ -10,6 +10,14 @@ Verum will feel familiar to Rust developers. The big-picture mapping
 below gets you writing code quickly; subtleties are flagged with
 **Differences**.
 
+:::tip{title="First 5 compiler errors Rust developers hit"}
+1. **String literal to `&Text` (`E400`):** `"hello"` has owned type `Text`; pass `&"hello"` where a function expects `&Text`.
+2. **Rust macros with `!`:** there is no `!` macro syntax — write `print(...)`, `assert(...)`, `assert_eq(a, b)`, `panic(...)`, `f"x={x}"`, and `@derive(...)`.
+3. **Reserved/unbindable short words (`E071`):** `view`, `checked`, `match`, `is`, `ref`, `move` cannot be used as variable names.
+4. **Paths use `.` not `::`:** write `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;` (never `::` in Verum source).
+5. **Contracts not failing under `verum check`:** `verum check` type-checks only; run `verum verify` to invoke the SMT solver on `requires`/`ensures`/refinements.
+:::
+
 ## Quick reference
 
 | Rust | Verum |

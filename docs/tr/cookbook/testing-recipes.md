@@ -4,7 +4,7 @@ title: Test tarifleri
 description: "Verum belgeleri: Test tarifleri."
 locale: "tr"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "05542559ca4d96ee"
+canonicalSha256: "89507d45165506bd"
 slug: "/tr/docs/cookbook/testing-recipes"
 ---
 
@@ -13,6 +13,17 @@ slug: "/tr/docs/cookbook/testing-recipes"
 En sık karşılaşılan test örüntüleri için kopyala-yapıştır kullanıma hazır
 kısa kod parçaları. Daha uzun anlatım için bkz. **[Kılavuzlar → En iyi test
 uygulamaları](/tr/docs/guides/testing-best-practices)**.
+
+## Öznitelikler ve doğrulamalar hızlı başvuru tablosu {#testing-cheat-sheet}
+
+| Yapı | Amaç |
+|---|---|
+| `@test` | `tests/*.vr` altında keşfedilen birim veya entegrasyon testi |
+| `@test_case(a, b, expected)` | Parametreli tablo güdümlü test satırı |
+| `@property` | Rastgeleleştirilmiş özellik testi (varsayılan `256` durum + küçültme) |
+| `@should_panic` / `@ignore("reason")` | Beklenen panik denetimi / geçici olarak sabitlenen test |
+| `assert(cond)` / `assert_eq(a, b)` / `assert_ne(a, b)` | Yerleşik doğrulamalar (`!` soneki yoktur) |
+| `assert_approx_eq(left, right, eps)` | Konumsal kayan nokta tolerans doğrulaması |
 
 ## Gidiş-dönüş özelliği (kodla → çöz = birim) {#round-trip-property-encode-decode-identity}
 

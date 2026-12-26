@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (alan). core-tests/security/labels, Label varyantları, Labeled oluşturma, flows_to sıralaması ve join üzerinde yorumlayıcı gerileme kapsamı taşır."
 locale: "tr"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3d56713f3c7c8179"
+canonicalSha256: "3f0c48aed5792b76"
 slug: "/tr/docs/stdlib/security/labels"
 ---
 
@@ -20,6 +20,32 @@ etiketleri karşılaştırmak ile birleştirmek için işlevler sunar. Etiket bi
 `Labeled<Text>` aynı türe sahiptir. Sarmalayıcı, bilginin bir günlüğe, yanıta
 veya başka bir çıktıya ulaşmasını otomatik olarak engellemez.
 
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+}
+```
+
+### API özeti {#api-summary}
+
+| Sembol | İmza | Rol |
+|---|---|---|
+| `labeled` | `fn<T>(label: Label, value: T) -> Labeled<T>` | Çalışma zamanı sınıflandırma etiketi ekler (`public label`, `public value`) |
+| `flows_to` | `fn(lo: Label, hi: Label) -> Bool` | Kurallı sıralamayı (`Public <= Internal <= Secret <= TopSecret`) veya özdeş `Custom { name }` değerini denetler |
+| `join` | `fn(a: Label, b: Label) -> Label` | Kurallı etiketler üzerinde en küçük üst sınır (karşılaştırılamayan özel etiketler `TopSecret` değerine düşer) |
+| `combine` | `fn<T, U>(a: Labeled<T>, b: Labeled<U>, op: fn(T, U) -> T) -> Labeled<T>` | Yüklere `op` uygular ve sonucu `join(a.label, b.label)` ile etiketler |
+
 ## Etiketler ve sıralama {#labels-and-ordering}
 
 ```verum
@@ -32,7 +58,7 @@ public type Label is
     | Internal
     | Secret
     | TopSecret
-    | Custom { name: Text };
+    | Custom { public name: Text };
 ```
 
 `flows_to(lo, hi)`, şu kurallı sıralamaya göre bir `Bool` döndürür:

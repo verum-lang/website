@@ -4,13 +4,21 @@ title: TypeScript에서 전환하기
 description: 웹 개발자를 위한 TypeScript 개념의 Verum 개괄적 대응 가이드.
 locale: "ko"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "99c936b764263b0f"
+canonicalSha256: "1c6d08fdd11a9a7d"
 slug: "/ko/docs/migrating/from-typescript"
 ---
 
 # TypeScript에서 마이그레이션 {#migrating-from-typescript}
 
 Verum은 정적 타입을 추구한다는 점에서 TypeScript와 맞닿아 있지만, 한 걸음 더 나아갑니다. 타입은 단순한 구조적 타입 시스템이 아니라 SMT 솔버로 검사되며, 런타임에는 아무것도 남기지 않습니다 — 검증이 끝나면 완전히 소거됩니다.
+
+:::tip{title="TypeScript 개발자가 가장 먼저 마주치는 5가지 컴파일러 오류"}
+1. **대여된 `&Text` 매개변수 (`E400`):** `"hello"`는 소유권을 가진 `Text`입니다. 함수 시그니처가 `&Text`를 기대할 때는 `&"hello"`를 전달하십시오.
+2. **`null` 및 `undefined` 없음:** 선택적 값에는 `Maybe.Some(v)` / `Maybe.None`을 사용하고, 실패 가능한 호출은 `?`와 함께 `Result.Ok(v)` / `Result.Err(e)`를 반환합니다.
+3. **예약된 짧은 식별자 (`E071`):** `view`, `checked`, `is`, `match` 같은 단어는 변수 위치에 바인딩할 수 없습니다.
+4. **OS / env 도우미의 명시적 임포트:** `List`, `Map`, `Set`, `Text`, `Maybe`, `Result`는 프렐루드(prelude)에 포함되어 있으며, CLI 인수는 `mount core.base.env;`에 있습니다.
+5. **SMT 검증 실행:** `verum check`는 타입만 검사합니다. 정제 타입과 계약을 증명하려면 `verum verify`를 실행하십시오.
+:::
 
 ## 빠른 참조 {#quick-reference}
 

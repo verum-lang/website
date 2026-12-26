@@ -4,13 +4,21 @@ title: "從 TypeScript 遷移"
 description: "寫給網頁開發者的指南 —— TypeScript 概念與 Verum 的高階對照。"
 locale: "zh-tw"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "99c936b764263b0f"
+canonicalSha256: "1c6d08fdd11a9a7d"
 slug: "/zh-tw/docs/migrating/from-typescript"
 ---
 
 # 從 TypeScript 遷移 {#migrating-from-typescript}
 
 Verum 與 TypeScript 同樣出於對靜態型別的直覺追求，但更進一步：型別是由 SMT 求解器進行檢查，而不僅止於結構化型別系統；且型別在執行期不會殘留任何成本 —— 驗證完成後即會被完全抹除。
+
+:::tip{title="TypeScript 開發者最常碰到的前 5 個編譯器錯誤"}
+1. **借用的 `&Text` 參數（`E400`）：** `"hello"` 是擁有所有權的 `Text`；當函式簽章預期 `&Text` 時，請傳入 `&"hello"`。
+2. **沒有 `null` 或 `undefined`：** 選用值請使用 `Maybe.Some(v)` / `Maybe.None`，而可能失敗的呼叫則回傳 `Result.Ok(v)` / `Result.Err(e)` 並搭配 `?`。
+3. **保留的短識別字（`E071`）：** 諸如 `view`、`checked`、`is` 與 `match` 等字詞在變數位置不可繫結。
+4. **OS / 環境輔助函式需明確匯入：** `List`、`Map`、`Set`、`Text`、`Maybe` 與 `Result` 已包含在 prelude 中，而 CLI 引數則位於 `mount core.base.env;`。
+5. **執行 SMT 驗證：** `verum check` 僅檢查型別；請執行 `verum verify` 以證明精化型別與契約。
+:::
 
 ## 快速參考 {#quick-reference}
 

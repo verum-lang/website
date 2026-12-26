@@ -4,7 +4,7 @@ title: "從 Go 遷移"
 description: "寫給 Go 開發者的指南 —— 將 Go 慣用語法對應至 Verum。"
 locale: "zh-tw"
 canonicalId: "migrating/from-go"
-canonicalSha256: "bdf2e14196256f6b"
+canonicalSha256: "e5e27fb57a0c4cc2"
 slug: "/zh-tw/docs/migrating/from-go"
 ---
 
@@ -12,6 +12,14 @@ slug: "/zh-tw/docs/migrating/from-go"
 
 Go 與 Verum 同樣偏愛精簡的核心與明確的相依性。
 Verum 在型別系統的維度上走得更遠（泛型是一等公民、和型別是貨真價實的語言特性、錯誤也是數值但更具表達力）。
+
+:::tip{title="Go 開發者最常碰到的前 5 個編譯器錯誤"}
+1. **字串字面值與 `&Text`（`E400`）：** `"hello"` 的型別是 `Text`；當函式預期 `&Text` 時，請傳入 `&"hello"`。
+2. **沒有隱式零值或 `nil`：** 必須明確初始化記錄中的每個欄位，並使用 `Maybe<T>`（`Maybe.Some(v)` / `Maybe.None`）來表示可能缺席的值。
+3. **保留短詞（`E071`）：** 諸如 `view`、`checked`、`is` 與 `match` 等名稱不能作為區域變數識別字使用。
+4. **明確的錯誤與相依性簽章：** 在 `Result<T, E>` 上使用 `?` 傳播錯誤，並透過 `using [Logger, Database]` 宣告執行期相依性，而非依賴隱藏的全域狀態。
+5. **測試與驗證：** 將 `@test` 函式置於 `tests/*.vr`（執行 `verum test`），並執行 `verum verify` 來證明精化型別與契約子句。
+:::
 
 ## 快速參考 {#quick-reference}
 

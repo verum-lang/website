@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5（domain）。core-tests/security/labels 携带了覆盖 Label 变体、Labeled 构造、flows_to 排序与 join 的解释器回归测试。"
 locale: "zh"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3d56713f3c7c8179"
+canonicalSha256: "3f0c48aed5792b76"
 slug: "/zh/docs/stdlib/security/labels"
 ---
 
@@ -15,6 +15,32 @@ slug: "/zh/docs/stdlib/security/labels"
 **Ring 5（`domain`）— 运行时信息流分类标签**
 
 `core.security.labels` 将值与分类标签配对，并提供用于比较和组合这些标签的函数。标签是一个运行时值：携带 `Secret` 的 `Labeled<Text>` 与携带 `Public` 的 `Labeled<Text>` 具有相同的类型。该包装器不会自动阻止信息流向日志、响应或其他输出。
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+}
+```
+
+### API 概览 {#api-summary}
+
+| 符号 | 签名 | 作用 |
+|---|---|---|
+| `labeled` | `fn<T>(label: Label, value: T) -> Labeled<T>` | 附加运行时分类标签（`public label`、`public value`） |
+| `flows_to` | `fn(lo: Label, hi: Label) -> Bool` | 检查规范排序（`Public <= Internal <= Secret <= TopSecret`）或同名 `Custom { name }` |
+| `join` | `fn(a: Label, b: Label) -> Label` | 规范标签上的最小上界（不可比的自定义标签回退为 `TopSecret`） |
+| `combine` | `fn<T, U>(a: Labeled<T>, b: Labeled<U>, op: fn(T, U) -> T) -> Labeled<T>` | 对载荷应用 `op` 并为结果附加 `join(a.label, b.label)` 标签 |
 
 ## 标签与排序 {#labels-and-ordering}
 
@@ -28,7 +54,7 @@ public type Label is
     | Internal
     | Secret
     | TopSecret
-    | Custom { name: Text };
+    | Custom { public name: Text };
 ```
 
 `flows_to(lo, hi)` 根据以下规范排序返回一个 `Bool`：

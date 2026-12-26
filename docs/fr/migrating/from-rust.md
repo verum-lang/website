@@ -4,7 +4,7 @@ title: Depuis Rust
 description: Correspondance concept par concept pour les développeurs Rust passant à Verum.
 locale: "fr"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1b25d7d1f3b6bee8"
+canonicalSha256: "1570cb93ad9a78ac"
 slug: "/fr/docs/migrating/from-rust"
 ---
 
@@ -13,6 +13,14 @@ slug: "/fr/docs/migrating/from-rust"
 Verum sera familier aux développeurs Rust. La table de correspondance ci-dessous
 vous permet d'écrire du code rapidement ; les subtilités sont signalées dans
 **Différences**.
+
+:::tip{title="Les 5 premières erreurs de compilation que rencontrent les développeurs Rust"}
+1. **Littéral de chaîne vers `&Text` (`E400`) :** `"hello"` possède le type possédé `Text` ; passez `&"hello"` lorsqu'une fonction attend `&Text`.
+2. **Macros Rust avec `!` :** il n'existe pas de syntaxe de macro en `!` — écrivez `print(...)`, `assert(...)`, `assert_eq(a, b)`, `panic(...)`, `f"x={x}"` et `@derive(...)`.
+3. **Mots courts réservés / non liables (`E071`) :** `view`, `checked`, `match`, `is`, `ref`, `move` ne peuvent pas être utilisés comme noms de variables.
+4. **Les chemins utilisent `.` et non `::` :** écrivez `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;` (jamais `::` dans du code Verum).
+5. **Contrats non vérifiés sous `verum check` :** `verum check` n'effectue que la vérification de types ; exécutez `verum verify` pour invoquer le solveur SMT sur `requires`/`ensures`/les raffinements.
+:::
 
 ## Référence rapide {#quick-reference}
 

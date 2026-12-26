@@ -4,7 +4,7 @@ title: Panduan gaya
 description: "Penamaan, pemformatan, impor, idiom — konvensi yang diikuti oleh stdlib."
 locale: "id"
 canonicalId: "guides/style-guide"
-canonicalSha256: "dd9ca5ee77cad33e"
+canonicalSha256: "08356a89531bbc36"
 slug: "/id/docs/guides/style-guide"
 ---
 
@@ -12,6 +12,17 @@ slug: "/id/docs/guides/style-guide"
 
 Konvensi yang digunakan oleh `core/` dan kompilator itu sendiri. Diterapkan
 oleh `verum fmt`; ditegakkan (dengan penimpaan) oleh `verum lint`.
+
+## Lembar contekan sekilas {#style-cheat-sheet}
+
+| Elemen | Konvensi | Contoh |
+|---|---|---|
+| Tipe, rekaman, varian jumlah, protokol | `UpperCamelCase` | `type UserId is (Int);`, `Maybe.Some(v)` |
+| Fungsi, metode, lokal, field, modul | `snake_case` | `fn parse_header(&self)`, `core.net.http` |
+| Konstanta & statik | `SCREAMING_SNAKE_CASE` | `const MAX_RETRIES: Int = 5;` |
+| Visibilitas | `public`, `public(cog)`, `public(super)`, privat bawaan | `public fn open(...)` |
+| Pemformatan (`verum.toml` `[fmt]`) | 4 spasi, `max_width = 100`, koma penutup, mount terurut | `verum fmt --check` |
+| Pengujian | `@test` / `@property` tingkat atas di bawah `tests/*.vr` | `verum test` |
 
 ## Penamaan {#naming}
 

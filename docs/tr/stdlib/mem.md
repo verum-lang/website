@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR ThinRef/FatRef bellek düzeni, yetki maskeleri, nesilsel arenalar, tehlike işaretçileri, çağ geri kazanımı ve ayırıcı boyut sınıfları core-tests/mem/* genelinde partial yorumlayıcı ve yerel kapsama sahiptir."
 locale: "tr"
 canonicalId: "stdlib/mem"
-canonicalSha256: "28325ed3ed4d9eff"
+canonicalSha256: "d2b6fe42891a92bf"
 slug: "/tr/docs/stdlib/mem"
 ---
 
@@ -35,6 +35,17 @@ fn main() {
     arena.destroy();
 }
 ```
+
+## Ayırma stratejisi seçimi {#choosing-an-allocation-strategy}
+
+| İhtiyaç | Tür / Modül | Kapsam ve ek yük |
+|---|---|---|
+| Tek bir yığın (heap) sahipli değer | `Heap<T>` (`core.base` / ön yükleme) | Benzersiz sahip, belirlenimci bırakma (drop), CBGR izlemeli |
+| Görevler arasında paylaşılan sahiplik | `Shared<T>` / `Weak<T>` (`core.base` / ön yükleme) | Atomik referans sayımı + döngü kıran zayıf referanslar |
+| Birlikte serbest bırakılan toplu istek/çerçeve ayırmaları | `GenerationalArena` (`core.mem.arena`) | Hızlı artış (bump) ayırması + tüm arenayı `reset()` |
+| Ertelenmiş serbest bırakmalı kilitsiz eşzamanlı okumalar | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Küresel kilitler olmadan güvenli kilitsiz geri kazanım |
+| Ham işaretçi okuma/yazma/devretme haklarını daraltma | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Açık yetki bit maskesi denetimleri |
+| Özel slab / boyut-sınıfı ayırması | `LocalHeap`, `Segment` (`core.mem.allocator`) | Çalışma zamanı iç yapıları için 73 Mimalloc tarzı boyut sınıfı |
 
 ## Modül durumu {#module-status}
 

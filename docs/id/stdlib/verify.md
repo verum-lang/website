@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Cakupan regresi interpreter menguji core.verify.level (seluruh dua belas varian VerificationLevel, penguraian kanonik, proyeksi ordinal, dan predikat kapabilitas). coherence, kernel_v0, dan kernel_soundness belum terverifikasi dalam inventaris kesesuaian; attempt, certificate, kernel_self_soundness, codegen_soundness, dan separation_soundness belum diaudit."
 locale: "id"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/id/docs/stdlib/verify"
 ---
 
@@ -38,6 +38,17 @@ terbagi secara rapi menjadi dua permukaan:
    - `core.verify.codegen_soundness`: enam aksioma pelepasan simulasi lintasan kompiler.
    - `core.verify.separation_soundness`: aksioma pelepasan penyelarasan permukaan
      logika pemisahan.
+
+## Memetakan tingkat ke atribut dan mode CLI {#level-attribute-mapping}
+
+| Anotasi `@verify(...)` | `core.verify.level.VerificationLevel` | `verum verify --mode` | Jaminan |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | Pemeriksaan asersi saat waktu jalan saja |
+| `@verify(static)` | `Static` | `proof` | Pelepasan sintaksis / aliran data cepat tanpa SMT berat |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (bawaan) | Verifikasi SMT standar untuk penyempurnaan dan kontrak |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Batas waktu diperpanjang, balapan portofolio, terminasi & invarian |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Kewajiban tervalidasi silang + sertifikat bukti yang diperiksa ulang kernel |
+| `@verify(synthesize)` | `Synthesize` | `proof` | Sintesis saksi (batas atas ortogonal secara modal) |
 
 :::note{title="Permukaan kebijakan dan atestasi, bukan solver runtime"}
 Kompiler memiliki kendali penuh atas pemecahan SMT, ekstraksi bukti, pemutaran

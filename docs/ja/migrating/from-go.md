@@ -4,7 +4,7 @@ title: Go からの移行
 description: "Go 開発者向け — イディオムを Verum へマッピングします。"
 locale: "ja"
 canonicalId: "migrating/from-go"
-canonicalSha256: "bdf2e14196256f6b"
+canonicalSha256: "e5e27fb57a0c4cc2"
 slug: "/ja/docs/migrating/from-go"
 ---
 
@@ -13,6 +13,14 @@ slug: "/ja/docs/migrating/from-go"
 Go と Verum は、小さなコアと明示的な依存関係を好むという設計思想を共有しています。
 Verum は型システムの軸でさらに踏み込んでいます（ジェネリクスは第一級であり、
 直和型は本物の機能として備わっており、エラーは値でありつつさらに洗練されています）。
+
+:::tip{title="Go 開発者が最初に遭遇しやすい 5 つのコンパイルエラー"}
+1. **文字列リテラルと `&Text`（`E400`）:** `"hello"` の型は `Text` です。関数が `&Text` を期待する場合は `&"hello"` を渡してください。
+2. **暗黙のゼロ値や `nil` がない:** すべてのレコードフィールドを明示的に初期化し、値の不在は `Maybe<T>`（`Maybe.Some(v)` / `Maybe.None`）で表現します。
+3. **予約された短い識別子（`E071`）:** `view`、`checked`、`is`、`match` などの名前はローカル変数識別子として使用できません。
+4. **明示的なエラーと依存関係のシグネチャ:** `Result<T, E>` に対して `?` でエラーを伝播させ、隠れたグローバル変数ではなく `using [Logger, Database]` で実行時依存関係を宣言します。
+5. **テストと検証:** `@test` 関数を `tests/*.vr` に配置し（`verum test`）、`verum verify` を実行して篩型や契約節を証明します。
+:::
 
 ## クイックリファレンス {#quick-reference}
 

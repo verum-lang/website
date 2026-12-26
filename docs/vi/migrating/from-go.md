@@ -4,7 +4,7 @@ title: "Từ Go"
 description: "Dành cho lập trình viên Go — ánh xạ các mẫu ngôn ngữ sang Verum."
 locale: "vi"
 canonicalId: "migrating/from-go"
-canonicalSha256: "bdf2e14196256f6b"
+canonicalSha256: "e5e27fb57a0c4cc2"
 slug: "/vi/docs/migrating/from-go"
 ---
 
@@ -13,6 +13,14 @@ slug: "/vi/docs/migrating/from-go"
 Go và Verum chia sẻ cùng tư duy ưu tiên lõi ngôn ngữ gọn nhẹ và các phụ thuộc tường minh.
 Verum tiến xa hơn trên trục hệ thống kiểu (generic là công dân hạng nhất,
 kiểu tổng là kiểu thực thụ, lỗi là giá trị nhưng chặt chẽ hơn).
+
+:::tip{title="5 lỗi trình biên dịch đầu tiên lập trình viên Go hay gặp"}
+1. **Literal chuỗi so với `&Text` (`E400`):** `"hello"` có kiểu `Text`; hãy truyền `&"hello"` khi hàm kỳ vọng `&Text`.
+2. **Không có giá trị 0 ngầm định hay `nil`:** khởi tạo tường minh mọi trường bản ghi và mô hình hóa giá trị vắng mặt bằng `Maybe<T>` (`Maybe.Some(v)` / `Maybe.None`).
+3. **Từ khóa ngắn bị đặt trước (`E071`):** các tên như `view`, `checked`, `is` và `match` không thể dùng làm tên biến cục bộ.
+4. **Chữ ký lỗi & phụ thuộc tường minh:** lan truyền lỗi bằng `?` trên `Result<T, E>` và khai báo phụ thuộc thời điểm chạy qua `using [Logger, Database]` thay cho biến toàn cục ẩn.
+5. **Kiểm thử & kiểm chứng:** đặt các hàm `@test` trong `tests/*.vr` (`verum test`), và chạy `verum verify` để chứng minh các mệnh đề tinh chỉnh và hợp đồng.
+:::
 
 ## Tra cứu nhanh {#quick-reference}
 

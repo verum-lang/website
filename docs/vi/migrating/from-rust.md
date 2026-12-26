@@ -4,7 +4,7 @@ title: "Từ Rust"
 description: "Ánh xạ từng khái niệm cho lập trình viên Rust chuyển sang Verum."
 locale: "vi"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1b25d7d1f3b6bee8"
+canonicalSha256: "1570cb93ad9a78ac"
 slug: "/vi/docs/migrating/from-rust"
 ---
 
@@ -13,6 +13,14 @@ slug: "/vi/docs/migrating/from-rust"
 Verum sẽ rất quen thuộc với các lập trình viên Rust. Bảng ánh xạ tổng quan
 dưới đây giúp bạn viết mã nhanh chóng; các sắc thái tinh tế được đánh dấu bằng
 **Điểm khác biệt**.
+
+:::tip{title="5 lỗi trình biên dịch đầu tiên lập trình viên Rust hay gặp"}
+1. **Literal chuỗi sang `&Text` (`E400`):** `"hello"` có kiểu sở hữu `Text`; hãy truyền `&"hello"` tại nơi hàm kỳ vọng `&Text`.
+2. **Macro Rust dùng `!`:** không có cú pháp macro `!` — hãy viết `print(...)`, `assert(...)`, `assert_eq(a, b)`, `panic(...)`, `f"x={x}"`, và `@derive(...)`.
+3. **Các từ ngắn bị đặt trước/không thể gán tên (`E071`):** `view`, `checked`, `match`, `is`, `ref`, `move` không thể dùng làm tên biến.
+4. **Đường dẫn dùng `.` thay vì `::`:** viết `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;` (không bao giờ dùng `::` trong mã nguồn Verum).
+5. **Hợp đồng không báo lỗi dưới `verum check`:** `verum check` chỉ kiểm tra kiểu; hãy chạy `verum verify` để gọi bộ giải SMT cho `requires`/`ensures`/kiểu tinh chỉnh.
+:::
 
 ## Tra cứu nhanh {#quick-reference}
 

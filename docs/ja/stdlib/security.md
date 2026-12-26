@@ -6,7 +6,7 @@ status: partial
 status_detail: "暗号プリミティブ（KDF、共通鍵暗号、AEAD、ECC、耐量子暗号、ZK）、JWT、セキュリティラベル、ケイパビリティ、シークレット、リージョン、SPIFFE、および X.509／サプライチェーンモジュールは、core-tests/security/* 全体で partial および regression-only カバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/security"
-canonicalSha256: "9ca9869308baff09"
+canonicalSha256: "89bfbab6c996626b"
 slug: "/ja/docs/stdlib/security"
 ---
 
@@ -35,6 +35,39 @@ slug: "/ja/docs/stdlib/security"
   GCP Secret Manager）。
 - **リージョンベース分離**（`regions`）および実行時ケイパビリティ制御
   （`permission`）。
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+mount core.subtle.constant_time.constant_time_eq_text;
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+    assert_eq(join(pub_val.label, sec_val.label), Label.Secret);
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+    assert(constant_time_eq_text(&"sig_v1", &"sig_v1"));
+}
+```
+
+## セキュリティサブモジュールの選択 {#choosing-a-security-submodule}
+
+| 目的 | サブモジュール | ガイド |
+|---|---|---|
+| 鍵導出またはパスワードハッシュ化 | `core.security.kdf.{hkdf, pbkdf2, argon2}`、`core.security.password_hash` | [`kdf`](./security/kdf) |
+| 認証付き暗号（AEAD） | `core.security.aead`（AES-GCM、ChaCha20-Poly1305）、`core.security.hpke` | [`aead`](./security/aead) |
+| デジタル署名と鍵交換 | `core.security.ecc`（Ed25519、X25519、P-256、BLS12-381）、`core.security.pq`（ML-KEM、ML-DSA） | [`ecc`](./security/ecc) / [`pq`](./security/pq) |
+| Web / API トークンと認証 | `core.security.{jwt, cose, otp, token, webauthn, oidc}` | [`auth-primitives`](./security/auth-primitives) |
+| クラウドシークレットとワークロードアイデンティティ | `core.security.secrets.{vault, aws, gcp}`、`core.security.spiffe` | [`secrets`](./security/secrets) / [`spiffe`](./security/spiffe) |
+| PKI、マークルログ、サプライチェーン | `core.security.{x509, merkle, transparency_log, provenance, tuf, sigstore}` | 以下で解説 |
+| 実行時ラベル、リージョン、権限 | `core.security.{labels, regions, permission}` | [`labels`](./security/labels) / [`regions`](./security/regions) / [`capabilities`](./security/capabilities) |
+| 定数時間比較とゼロ化 | `core.subtle.{constant_time, zeroize}`（Ring 1.5） | [`subtle`](./subtle) |
 
 :::info{title="ハッシュ、MAC、乱数、定数時間プリミティブは Ring 1.5 に配置されています"}
 バイト単位のダイジェスト、MAC、エントロピー、定数時間・ゼロ化プリミティブは

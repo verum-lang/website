@@ -4,7 +4,7 @@ title: Guia de estilo
 description: Nomenclatura, formatação, importações, idiomas — as convenções que a stdlib segue.
 locale: "pt-br"
 canonicalId: "guides/style-guide"
-canonicalSha256: "dd9ca5ee77cad33e"
+canonicalSha256: "08356a89531bbc36"
 slug: "/pt-br/docs/guides/style-guide"
 ---
 
@@ -12,6 +12,17 @@ slug: "/pt-br/docs/guides/style-guide"
 
 Convenções usadas por `core/` e pelo próprio compilador. Aplicadas por
 `verum fmt`; impostas (com sobrescritas) por `verum lint`.
+
+## Guia rápido em um relance {#style-cheat-sheet}
+
+| Elemento | Convenção | Exemplo |
+|---|---|---|
+| Tipos, registros, variantes de soma, protocolos | `UpperCamelCase` | `type UserId is (Int);`, `Maybe.Some(v)` |
+| Funções, métodos, variáveis locais, campos, módulos | `snake_case` | `fn parse_header(&self)`, `core.net.http` |
+| Constantes e estáticas | `SCREAMING_SNAKE_CASE` | `const MAX_RETRIES: Int = 5;` |
+| Visibilidade | `public`, `public(cog)`, `public(super)`, padrão privado | `public fn open(...)` |
+| Formatação (`verum.toml` `[fmt]`) | 4 espaços, `max_width = 100`, vírgulas finais, mounts ordenados | `verum fmt --check` |
+| Testes | `@test` / `@property` de nível superior em `tests/*.vr` | `verum test` |
 
 ## Nomenclatura {#naming}
 

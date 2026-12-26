@@ -4,7 +4,7 @@ title: "Go'dan"
 description: "Go geliştiricileri için — deyimlerin Verum'daki karşılıkları."
 locale: "tr"
 canonicalId: "migrating/from-go"
-canonicalSha256: "bdf2e14196256f6b"
+canonicalSha256: "e5e27fb57a0c4cc2"
 slug: "/tr/docs/migrating/from-go"
 ---
 
@@ -14,6 +14,14 @@ Go ve Verum, küçük çekirdekler ve açık bağımlılıklar konusundaki yakla
 paylaşır. Verum tür sistemi ekseninde daha ileri gider (jenerikler
 birinci sınıftır, toplam türleri gerçektir, hatalar değerdir ancak daha
 iyidir).
+
+:::tip{title="Go geliştiricilerinin karşılaştığı ilk 5 derleyici hatası"}
+1. **Dizgi değişmezleri vs `&Text` (`E400`):** `"hello"` ifadesi `Text` türündedir; bir işlev `&Text` beklediğinde `&"hello"` geçin.
+2. **Örtük sıfır değerleri veya `nil` yoktur:** her kayıt alanını açıkça başlatın ve bulunmayan değerleri `Maybe<T>` (`Maybe.Some(v)` / `Maybe.None`) ile modelleyin.
+3. **Ayrılmış kısa sözcükler (`E071`):** `view`, `checked`, `is` ve `match` gibi adlar yerel değişken tanımlayıcısı olarak kullanılamaz.
+4. **Açık hata ve bağımlılık imzaları:** hataları `Result<T, E>` üzerinde `?` ile yayın ve çalışma zamanı bağımlılıklarını gizli küresel değişkenler yerine `using [Logger, Database]` ile bildirin.
+5. **Test etme ve doğrulama:** `@test` işlevlerini `tests/*.vr` içine koyun (`verum test`) ve iyileştirme ile sözleşme tümcelerini kanıtlamak için `verum verify` çalıştırın.
+:::
 
 ## Hızlı başvuru {#quick-reference}
 

@@ -3,7 +3,7 @@ sidebar_position: 3
 title: "텍스트 (text)"
 description: "Text, Char, 포맷 문자열, 정규 표현식, 태그 리터럴, 대소문자 폴딩, TextBuilder, 수치 텍스트 표현."
 status: partial
-status_detail: "Text 및 문자 API는 인터프리터와 네이티브 백엔드에서 부분적인 지원 범위를 갖습니다. 지원되는 모듈 범위에는 핵심 텍스트, 문자, 대소문자 폴딩, 빌더, 포매팅, 정규 표현식, 태그 리터럴, 바이트, 쓰기 시 복사(copy-on-write) 및 저장소가 포함됩니다. 수치 포매팅과 프로세스 공유 회귀 테스트 사례에는 여전히 제한 사항이 있습니다. 범위를 벗어난 슬라이스 호출은 선언된 경계 계약을 강제하는 대신 암묵적으로 값을 잘라(clamp) 처리합니다. 자세한 내용은 슬라이싱 섹션을 참고하십시오."
+status_detail: "Text 및 문자 API는 인터프리터와 네이티브 백엔드에서 부분적인 지원 범위를 갖습니다. 지원되는 모듈 범위에는 핵심 텍스트, 문자, 대소문자 폴딩, 빌더, 포매팅, 정규 표현식, 태그 리터럴, 바이트, 쓰기 시 복사(copy-on-write) 및 저장소가 포함됩니다. 수치 포매팅과 프로세스 공유 회귀 테스트 사례에는 여전히 제한 사항이 있습니다."
 status_defects:
   - area: "텍스트"
     summary: "두 개의 고정 결함이 남아 있으며, 둘 다 여러 테스트가 하나의 프로세스를 공유할 때만 나타납니다. 즉, Less를 반환하는 비교를 통한 정렬과 포맷된 문자열을 생성하는 폴드(fold) 연산입니다. 두 경우 모두 단독 프로그램에서는 재현되지 않습니다."
@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal`은 트리에서 가장 취약한 모듈입니다. 정수 수신자(receiver)에 대한 부정(negation) 연산이 디스패치되지 않으며, 그 하위 실패 사례들은 모두 이 문제에서 비롯됩니다. `bigint`는 완료되었습니다."
 locale: "ko"
 canonicalId: "stdlib/text"
-canonicalSha256: "347ef8cbc138554b"
+canonicalSha256: "d5aa294fe9d57961"
 slug: "/ko/docs/stdlib/text"
 ---
 
@@ -36,6 +36,17 @@ slug: "/ko/docs/stdlib/text"
 
 - **링 배치(`core/rings.toml`):** `text.text`, `text.char`, `text.binary64`(IEEE 754 10진수-binary64 파싱)는 **Ring 0(`primitive`)**에 위치하며, `Text`는 `core.prelude`에 의해 자동으로 다시 내보내집니다. `core.text` 엄브렐러와 `format`, `regex`, `builder`, `case_fold`, `tagged_literals`, `numeric`은 **Ring 2(`data`)**에 위치합니다.
 - **마운트 경로:** `Text`는 마운트 없이 사용할 수 있습니다. 추가 도우미는 `core.text.{...}`, `core.text.prelude.*`, 또는 개별 하위 모듈(`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`)에서 마운트하십시오.
+
+### 한눈에 보는 변환 {#text-conversions}
+
+| 변환 방향 | 관용적 표현식 | 비고 |
+|---|---|---|
+| `Text` → `&Text` | `&s` (또는 `&"literal"`) | 제로 카피 대여; `&Text` 매개변수에 필요 |
+| `Text` → `&[Byte]` | `s.as_bytes()` | 할당 없는 UTF-8 바이트 슬라이스 |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | UTF-8 유효성 검증 |
+| 반복 연결 → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | 루프 내 2차 재할당 방지 |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | `Result`를 반환하는 검사된 파싱 |
+| 임의 정밀도 정수 / 십진수 | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) 및 `Decimal` |
 
 ```verum
 mount core.text.builder.TextBuilder;

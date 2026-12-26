@@ -4,7 +4,7 @@ title: Von TypeScript
 description: "Für Webentwickler — eine kompakte Gegenüberstellung von TS-Konzepten und Verum."
 locale: "de"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "99c936b764263b0f"
+canonicalSha256: "1c6d08fdd11a9a7d"
 slug: "/de/docs/migrating/from-typescript"
 ---
 
@@ -14,6 +14,14 @@ Verum teilt TypeScripts Instinkt, zu statischen Typen zu greifen, geht
 aber weiter: Typen werden von einem SMT-Solver geprüft, nicht nur von
 einem strukturellen Typsystem, und sie existieren zur Laufzeit als
 nichts — sie werden nach der Verifikation vollständig gelöscht.
+
+:::tip{title="Die ersten 5 Compilerfehler, auf die TypeScript-Entwickler stoßen"}
+1. **Entliehene `&Text`-Parameter (`E400`):** `"hello"` ist ein besessener `Text`; übergeben Sie `&"hello"`, wenn eine Funktionssignatur `&Text` erwartet.
+2. **Kein `null` oder `undefined`:** Optionale Werte verwenden `Maybe.Some(v)` / `Maybe.None`, und fehlbare Aufrufe liefern `Result.Ok(v)` / `Result.Err(e)` mit `?`.
+3. **Reservierte kurze Bezeichner (`E071`):** Wörter wie `view`, `checked`, `is` und `match` sind in Variablenposition nicht bindbar.
+4. **Explizite Importe für OS- / Env-Helfer:** `List`, `Map`, `Set`, `Text`, `Maybe` und `Result` befinden sich im Prelude, während CLI-Argumente in `mount core.base.env;` liegen.
+5. **SMT-Verifikation ausführen:** `verum check` prüft nur Typen; führen Sie `verum verify` aus, um Verfeinerungstypen und Verträge zu beweisen.
+:::
 
 ## Kurzreferenz {#quick-reference}
 

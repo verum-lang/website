@@ -4,7 +4,7 @@ title: Dobre praktyki
 description: Wzorce, do których zmierzają biblioteka standardowa oraz produkcyjny kod w języku Verum.
 locale: "pl"
 canonicalId: "guides/best-practices"
-canonicalSha256: "eeaa67f1dcfd6845"
+canonicalSha256: "efe206b7997746bc"
 slug: "/pl/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,18 @@ slug: "/pl/docs/guides/best-practices"
 
 Idiomy i zasady organizacji kodu, do których dochodzą doświadczeni użytkownicy.
 Krótko, konkretnie i z uzasadnieniem.
+
+## Od problemu do idiomu Verum {#problem-to-idiom}
+
+| Problem | Idiomatyczna konstrukcja Verum | Gdzie dowiedzieć się więcej |
+|---|---|---|
+| Wymuszanie niezmienników domenowych na granicach | Typy uściślające (`Int { self > 0 }`) + nowe typy (newtype) | [Receptury → Uściślenia](/pl/docs/cookbook/refinements) |
+| Czysta propagacja typowanych błędów | `Result<T, E>` + `?` + `throws(...)` | [Język → Obsługa błędów](/pl/docs/language/error-handling) |
+| Wstrzykiwanie zamienialnych DB / Logger / Clock | `context` + `using [...]` + `provide` | [Język → System kontekstów](/pl/docs/language/context-system) |
+| Uruchamianie współbieżnych zadań z gwarantowanym sprzątaniem | `nursery { spawn ... }` + `join_all` | [Biblioteka standardowa → `core.async`](/pl/docs/stdlib/async) |
+| Bezpieczny stan współdzielony bez czasów życia | `&T` (CBGR), `&checked T`, `Mutex<T>`, `Shared<T>` | [Receptury → Referencje](/pl/docs/cookbook/references) |
+| Systematyczne testowanie praw i przypadków brzegowych | `@test`, `@test_case`, `@property` w `tests/` | [Narzędzia → Testowanie](/pl/docs/tooling/testing) |
+| Wyczerpujące dowodzenie krytycznych niezmienników | `requires` / `ensures` / `invariant` + `verum verify` | [Weryfikacja → Kontrakty](/pl/docs/verification/contracts) |
 
 ## Najpierw zamodeluj domenę, potem dane {#model-your-domain-then-your-data}
 

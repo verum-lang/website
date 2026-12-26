@@ -6,13 +6,26 @@ status: partial
 status_detail: "直譯器與原生一致性測試涵蓋 arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor 與 gpu 內建函式，各子模組已記錄的 Tier-1 AOT 落差則於 INVENTORY.md 中追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/zh-tw/docs/stdlib/intrinsics"
 ---
 
 # `core.intrinsics` — 編譯器內建函式 {#core-intrinsics-compiler-intrinsics}
 
 由編譯器提供、銜接 Verum 程式碼與 CPU／執行期操作的橋樑。高階標準程式庫模組會將這些操作封裝為安全 API；本頁面為執行期開發者、驅動程式撰寫者與微最佳化專家列舉底層的原始介面。
+
+## 優先使用高階標準程式庫 API {#prefer-high-level-apis}
+
+大多數應用程式碼應掛載安全的高階封裝，而非直接呼叫 `core.intrinsics.*`：
+
+| 內建函式領域 | 請改用此高階模組 |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | 位於 [`core.base`](./base) 中 `Int`、`Float`、`UInt*`、`Int*` 的固有方法 |
+| `float`（基本三角函式、指數、平方根、捨入） | [`core.math`](./math) |
+| `atomic`（載入、儲存、CAS、記憶體柵欄） | 位於 [`core.sync`](./sync) 中的 `AtomicInt`、`AtomicBool`、`AtomicPtr`、`MemoryOrdering` |
+| `memory`（配置、複製、未初始化記憶體） | 位於 [`core.base`](./base) 與 [`core.mem`](./mem) 中的 `Heap<T>`、`Shared<T>`、`MaybeUninit<T>` |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd)、`core.math.tensor` 與 [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) 與 [`core.runtime`](./runtime) |
 
 ### 環層級分層：Ring 0 與 Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

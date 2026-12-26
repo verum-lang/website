@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter- und native Konformitätsabdeckung umfasst arithmetic-, bitwise-, conversion-, float-, memory-, atomic-, control-, type_info-, simd-, tensor- und gpu-Intrinsics, mit dokumentierten Tier-1-AOT-Lücken pro Submodul in INVENTORY.md."
 locale: "de"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/de/docs/stdlib/intrinsics"
 ---
 
@@ -15,6 +15,19 @@ slug: "/de/docs/stdlib/intrinsics"
 Die vom Compiler bereitgestellte Brücke zwischen Verum-Code und CPU-/Laufzeitoperationen.
 Höherwertige Stdlib-Module kapseln diese mit sicheren APIs; diese Seite listet die
 rohe Oberfläche für Laufzeitautoren, Treiberentwickler und Mikrooptimierungsspezialisten auf.
+
+## High-Level-Stdlib-APIs bevorzugen {#prefer-high-level-apis}
+
+Der Großteil des Anwendungscodes sollte die sicheren High-Level-Wrapper einbinden, statt `core.intrinsics.*` direkt aufzurufen:
+
+| Intrinsic-Bereich | Stattdessen dieses High-Level-Modul verwenden |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | Eigene Methoden auf `Int`, `Float`, `UInt*`, `Int*` in [`core.base`](./base) |
+| `float` (elementare Trigonometrie, exp, sqrt, Rundung) | [`core.math`](./math) |
+| `atomic` (Loads, Stores, CAS, Barrieren) | `AtomicInt`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering` in [`core.sync`](./sync) |
+| `memory` (Allokation, Kopie, uninit) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` in [`core.base`](./base) und [`core.mem`](./mem) |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` und [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) und [`core.runtime`](./runtime) |
 
 ### Ring-Schichtung: Ring 0 vs. Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

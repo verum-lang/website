@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5（ドメイン）。core-tests/security/labels は Label バリアント、Labeled 構築、flows_to 順序、および join に対するインタプリタ回帰カバレッジを保持しています。"
 locale: "ja"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3d56713f3c7c8179"
+canonicalSha256: "3f0c48aed5792b76"
 slug: "/ja/docs/stdlib/security/labels"
 ---
 
@@ -15,6 +15,32 @@ slug: "/ja/docs/stdlib/security/labels"
 **Ring 5（`domain`） — 実行時情報フロー分類タグ**
 
 `core.security.labels` は、値と分類タグをペアにし、それらのタグを比較および結合するための関数を提供します。ラベルは実行時の値です。`Secret` を保持する `Labeled<Text>` と `Public` を保持する `Labeled<Text>` は同じ型を持ちます。このラッパーは、情報がログ、レスポンス、その他の出力に到達するのを自動的に防ぐものではありません。
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+}
+```
+
+### API サマリー {#api-summary}
+
+| シンボル | シグネチャ | 役割 |
+|---|---|---|
+| `labeled` | `fn<T>(label: Label, value: T) -> Labeled<T>` | 実行時分類タグを付与する（`public label`、`public value`） |
+| `flows_to` | `fn(lo: Label, hi: Label) -> Bool` | 正規順序（`Public <= Internal <= Secret <= TopSecret`）または同一の `Custom { name }` かを検査する |
+| `join` | `fn(a: Label, b: Label) -> Label` | 正規ラベルの上限を求める（比較不能なカスタムラベルは `TopSecret` にフォールバック） |
+| `combine` | `fn<T, U>(a: Labeled<T>, b: Labeled<U>, op: fn(T, U) -> T) -> Labeled<T>` | ペイロードに `op` を適用し、結果に `join(a.label, b.label)` のタグを付ける |
 
 ## ラベルと順序 {#labels-and-ordering}
 
@@ -28,7 +54,7 @@ public type Label is
     | Internal
     | Secret
     | TopSecret
-    | Custom { name: Text };
+    | Custom { public name: Text };
 ```
 
 `flows_to(lo, hi)` は、次の正規順序に従って `Bool` を返します：

@@ -4,7 +4,7 @@ title: De Go
 description: Para desenvolvedores Go — mapeando expressões idiomáticas para Verum.
 locale: "pt-br"
 canonicalId: "migrating/from-go"
-canonicalSha256: "bdf2e14196256f6b"
+canonicalSha256: "e5e27fb57a0c4cc2"
 slug: "/pt-br/docs/migrating/from-go"
 ---
 
@@ -14,6 +14,14 @@ Go e Verum compartilham o apreço por núcleos enxutos e dependências
 explícitas. Verum vai além no eixo do sistema de tipos (genéricos são
 de primeira classe, tipos soma são reais, erros são valores, mas
 melhores).
+
+:::tip{title="Os 5 primeiros erros de compilação que desenvolvedores Go encontram"}
+1. **Literais de string vs `&Text` (`E400`):** `"hello"` tem tipo `Text`; passe `&"hello"` quando uma função esperar `&Text`.
+2. **Sem valores zero implícitos nem `nil`:** inicialize cada campo de registro explicitamente e modele valores ausentes com `Maybe<T>` (`Maybe.Some(v)` / `Maybe.None`).
+3. **Palavras curtas reservadas (`E071`):** nomes como `view`, `checked`, `is` e `match` não podem ser usados como identificadores de variáveis locais.
+4. **Assinaturas explícitas de erro e dependência:** propague erros com `?` em `Result<T, E>` e declare dependências de runtime via `using [Logger, Database]` em vez de globais ocultos.
+5. **Testes e verificação:** coloque funções `@test` em `tests/*.vr` (`verum test`) e execute `verum verify` para provar cláusulas de refinamento e contrato.
+:::
 
 ## Referência rápida {#quick-reference}
 

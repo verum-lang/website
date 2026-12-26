@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Anneau 5 (domain). core-tests/security/labels dispose d'une couverture de régression sous l'interpréteur sur les variantes de Label, la construction de Labeled, l'ordre flows_to et join."
 locale: "fr"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3d56713f3c7c8179"
+canonicalSha256: "3f0c48aed5792b76"
 slug: "/fr/docs/stdlib/security/labels"
 ---
 
@@ -21,6 +21,32 @@ est une valeur à l'exécution : un `Labeled<Text>` portant `Secret` et un
 automatiquement une information d'atteindre un journal, une réponse ou toute
 autre sortie.
 
+## Prise en main rapide {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+}
+```
+
+### Résumé de l'API {#api-summary}
+
+| Symbole | Signature | Rôle |
+|---|---|---|
+| `labeled` | `fn<T>(label: Label, value: T) -> Labeled<T>` | Attache une étiquette de classification à l'exécution (`public label`, `public value`) |
+| `flows_to` | `fn(lo: Label, hi: Label) -> Bool` | Vérifie l'ordre canonique (`Public <= Internal <= Secret <= TopSecret`) ou `Custom { name }` identique |
+| `join` | `fn(a: Label, b: Label) -> Label` | Borne supérieure minimale sur les étiquettes canoniques (les étiquettes personnalisées incomparables se replient sur `TopSecret`) |
+| `combine` | `fn<T, U>(a: Labeled<T>, b: Labeled<U>, op: fn(T, U) -> T) -> Labeled<T>` | Applique `op` aux charges utiles et étiquette le résultat avec `join(a.label, b.label)` |
+
 ## Étiquettes et ordre {#labels-and-ordering}
 
 ```verum
@@ -33,7 +59,7 @@ public type Label is
     | Internal
     | Secret
     | TopSecret
-    | Custom { name: Text };
+    | Custom { public name: Text };
 ```
 
 `flows_to(lo, hi)` renvoie un `Bool` selon cet ordre canonique :

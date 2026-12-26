@@ -4,7 +4,7 @@ title: "En iyi uygulamalar"
 description: "Standart kütüphanenin ve üretim düzeyindeki Verum kodlarının üzerinde birleştiği örüntüler."
 locale: "tr"
 canonicalId: "guides/best-practices"
-canonicalSha256: "eeaa67f1dcfd6845"
+canonicalSha256: "efe206b7997746bc"
 slug: "/tr/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,18 @@ slug: "/tr/docs/guides/best-practices"
 
 Deneyimli kullanıcıların üzerinde birleştiği deyimler ve düzenleme
 ilkeleri. Kısa, net ve gerekçeli.
+
+## Sorundan Verum deyimine {#problem-to-idiom}
+
+| Sorun | Deyimsel Verum yapısı | Daha fazla bilgi |
+|---|---|---|
+| Sınırlarda alan değişmezlerini zorunlu kılmak | İyileştirme türleri (`Int { self > 0 }`) + yeni türler | [Tarifler → İyileştirmeler](/tr/docs/cookbook/refinements) |
+| Türlenmiş hataları temiz biçimde yaymak | `Result<T, E>` + `?` + `throws(...)` | [Dil → Hata işleme](/tr/docs/language/error-handling) |
+| Taklit edilebilir (mock) DB / Logger / Clock enjekte etmek | `context` + `using [...]` + `provide` | [Dil → Bağlam sistemi](/tr/docs/language/context-system) |
+| Eşzamanlı görevleri garantili temizlikle çalıştırmak | `nursery { spawn ... }` + `join_all` | [Stdlib → `core.async`](/tr/docs/stdlib/async) |
+| Yaşam süreleri olmadan paylaşılan durumu güvenli tutmak | `&T` (CBGR), `&checked T`, `Mutex<T>`, `Shared<T>` | [Tarifler → Referanslar](/tr/docs/cookbook/references) |
+| Yasaları ve sınır durumlarını sistematik test etmek | `tests/` altında `@test`, `@test_case`, `@property` | [Araçlar → Test etme](/tr/docs/tooling/testing) |
+| Kritik değişmezleri kapsamlı biçimde kanıtlamak | `requires` / `ensures` / `invariant` + `verum verify` | [Doğrulama → Sözleşmeler](/tr/docs/verification/contracts) |
 
 ## Önce alanınızı, ardından verinizi modelleyin {#model-your-domain-then-your-data}
 

@@ -4,13 +4,24 @@ title: 風格指南
 description: 命名、格式化、匯入、慣用法——標準程式庫所遵循的慣例。
 locale: "zh-tw"
 canonicalId: "guides/style-guide"
-canonicalSha256: "dd9ca5ee77cad33e"
+canonicalSha256: "08356a89531bbc36"
 slug: "/zh-tw/docs/guides/style-guide"
 ---
 
 # 風格指南 {#style-guide}
 
 `core/` 與編譯器本身所採用的慣例。由 `verum fmt` 自動套用，並由 `verum lint`（支援局部覆寫）強制執行。
+
+## 風格速查表 {#style-cheat-sheet}
+
+| 項目 | 慣例 | 範例 |
+|---|---|---|
+| 型別、記錄、和型別變體、協定 | `UpperCamelCase` | `type UserId is (Int);`, `Maybe.Some(v)` |
+| 函式、方法、區域變數、欄位、模組 | `snake_case` | `fn parse_header(&self)`, `core.net.http` |
+| 常數與靜態變數 | `SCREAMING_SNAKE_CASE` | `const MAX_RETRIES: Int = 5;` |
+| 可見性 | `public`、`public(cog)`、`public(super)`、預設為私有 | `public fn open(...)` |
+| 格式化（`verum.toml` `[fmt]`） | 4 個空格、`max_width = 100`、尾隨逗號、排序後的掛載 | `verum fmt --check` |
+| 測試 | `tests/*.vr` 下的頂層 `@test` / `@property` | `verum test` |
 
 ## 命名 {#naming}
 

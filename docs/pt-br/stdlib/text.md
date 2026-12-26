@@ -3,7 +3,7 @@ sidebar_position: 3
 title: texto
 description: Text, Char, strings de formato, regex, literais marcados, dobramento de caixa, TextBuilder, representações numéricas de texto.
 status: partial
-status_detail: "As APIs de texto e caractere possuem cobertura parcial no interpretador e em código nativo. Os controles de módulos cobertos incluem texto central, caracteres, dobramento de caixa, o construtor, formatação, expressões regulares, literais marcados, bytes, copy-on-write e armazenamento. A formatação numérica e casos de regressão em processo compartilhado mantêm limitações. Chamadas de fatiamento fora dos limites fazem truncamento silencioso em vez de impor o contrato de limites declarado; veja a seção Fatiamento."
+status_detail: "As APIs de texto e caractere possuem cobertura parcial no interpretador e em código nativo. Os controles de módulos cobertos incluem texto central, caracteres, dobramento de caixa, o construtor, formatação, expressões regulares, literais marcados, bytes, copy-on-write e armazenamento. A formatação numérica e casos de regressão em processo compartilhado mantêm limitações."
 status_defects:
   - area: "texto"
     summary: "Restam duas marcações e ambas aparecem apenas quando vários testes compartilham um processo: ordenação por meio de uma comparação que retorna Less e um fold que constrói uma string formatada. Nenhuma se reproduz em um programa isolado."
@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` é o módulo mais frágil da árvore — a negação em um receptor inteiro não é despachada, e as falhas subsequentes decorrem disso. `bigint` está completo."
 locale: "pt-br"
 canonicalId: "stdlib/text"
-canonicalSha256: "347ef8cbc138554b"
+canonicalSha256: "d5aa294fe9d57961"
 slug: "/pt-br/docs/stdlib/text"
 ---
 
@@ -38,6 +38,17 @@ externa portável.
 
 - **Posicionamento de anel (`core/rings.toml`):** `text.text`, `text.char` e `text.binary64` (análise IEEE 754 decimal para binary64) ficam no **Anel 0 (`primitive`)**, e `Text` é reexportado automaticamente por `core.prelude`. O guarda-chuva `core.text` junto com `format`, `regex`, `builder`, `case_fold`, `tagged_literals` e `numeric` ficam no **Anel 2 (`data`)**.
 - **Caminho de mount:** `Text` está disponível sem mount; monte auxiliares adicionais de `core.text.{...}`, `core.text.prelude.*` ou submódulos específicos (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
+
+### Conversões em um relance {#text-conversions}
+
+| De → Para | Expressão idiomática | Notas |
+|---|---|---|
+| `Text` → `&Text` | `&s` (ou `&"literal"`) | Empréstimo com cópia zero; exigido por parâmetros `&Text` |
+| `Text` → `&[Byte]` | `s.as_bytes()` | Fatia de bytes UTF-8 sem alocação |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Valida UTF-8 |
+| Concatenação repetida → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Evita realocações quadráticas em laços |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Análise verificada retornando `Result` |
+| Inteiros / decimais de precisão arbitrária | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) e `Decimal` |
 
 ```verum
 mount core.text.builder.TextBuilder;

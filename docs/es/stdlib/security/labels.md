@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domain). core-tests/security/labels contiene cobertura de regresión en el intérprete sobre variantes de Label, construcción de Labeled, ordenamiento flows_to y join."
 locale: "es"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3d56713f3c7c8179"
+canonicalSha256: "3f0c48aed5792b76"
 slug: "/es/docs/stdlib/security/labels"
 ---
 
@@ -20,6 +20,32 @@ un valor en tiempo de ejecución: `Labeled<Text>` con `Secret` y `Labeled<Text>`
 con `Public` tienen el mismo tipo. El envoltorio no impide automáticamente que la
 información llegue a un registro (*log*), una respuesta u otra salida.
 
+## Inicio rápido {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+}
+```
+
+### Resumen de la API {#api-summary}
+
+| Símbolo | Firma | Función |
+|---|---|---|
+| `labeled` | `fn<T>(label: Label, value: T) -> Labeled<T>` | Adjunta una etiqueta de clasificación en tiempo de ejecución (`public label`, `public value`) |
+| `flows_to` | `fn(lo: Label, hi: Label) -> Bool` | Comprueba el ordenamiento canónico (`Public <= Internal <= Secret <= TopSecret`) o `Custom { name }` idénticos |
+| `join` | `fn(a: Label, b: Label) -> Label` | Cota superior mínima sobre etiquetas canónicas (etiquetas personalizadas incomparables recurren a `TopSecret`) |
+| `combine` | `fn<T, U>(a: Labeled<T>, b: Labeled<U>, op: fn(T, U) -> T) -> Labeled<T>` | Aplica `op` a las cargas útiles y etiqueta el resultado con `join(a.label, b.label)` |
+
 ## Etiquetas y ordenamiento {#labels-and-ordering}
 
 ```verum
@@ -32,7 +58,7 @@ public type Label is
     | Internal
     | Secret
     | TopSecret
-    | Custom { name: Text };
+    | Custom { public name: Text };
 ```
 
 `flows_to(lo, hi)` devuelve un `Bool` según este ordenamiento canónico:

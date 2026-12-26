@@ -4,13 +4,21 @@ title: 从 Rust 迁移
 description: 面向从 Rust 迁移至 Verum 开发者的逐概念对照指南。
 locale: "zh"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1b25d7d1f3b6bee8"
+canonicalSha256: "1570cb93ad9a78ac"
 slug: "/zh/docs/migrating/from-rust"
 ---
 
 # 从 Rust 迁移 {#migrating-from-rust}
 
 Rust 开发者会对 Verum 倍感亲切。下方的宏观对照表可以帮助你快速上手编写代码；细微差异均在**差异说明**中标出。
+
+:::tip{title="Rust 开发者最常遇到的前 5 个编译器错误"}
+1. **字符串字面量传给 `&Text`（`E400`）：** `"hello"` 拥有所有权类型 `Text`；当函数期望 `&Text` 时，请传入 `&"hello"`。
+2. **带有 `!` 的 Rust 宏：** Verum 中不存在 `!` 宏语法 —— 请改用 `print(...)`、`assert(...)`、`assert_eq(a, b)`、`panic(...)`、`f"x={x}"` 以及 `@derive(...)`。
+3. **保留/不可绑定的短词（`E071`）：** `view`、`checked`、`match`、`is`、`ref`、`move` 不能用作变量名。
+4. **路径分隔符使用 `.` 而非 `::`：** 请编写 `Maybe.Some(x)`、`Result.Ok(v)`、`mount core.base.env;`（Verum 源码中绝不使用 `::`）。
+5. **契约在 `verum check` 下未报错：** `verum check` 仅执行类型检查；请运行 `verum verify` 调用 SMT 求解器验证 `requires`/`ensures`/精化类型。
+:::
 
 ## 速查表 {#quick-reference}
 

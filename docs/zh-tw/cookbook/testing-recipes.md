@@ -4,13 +4,24 @@ title: 測試實戰範例
 description: "Verum 文件：測試實戰範例。"
 locale: "zh-tw"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "05542559ca4d96ee"
+canonicalSha256: "89507d45165506bd"
 slug: "/zh-tw/docs/cookbook/testing-recipes"
 ---
 
 # 測試實戰範例 {#testing-recipes}
 
 針對最常見測試模式的簡短、可複製貼上即用的程式碼片段。若需要更深入的解說，請參閱**[指南 → 測試最佳實務](/zh-tw/docs/guides/testing-best-practices)**。
+
+## 屬性與斷言速查表 {#testing-cheat-sheet}
+
+| 語法項目 | 用途 |
+|---|---|
+| `@test` | 探索於 `tests/*.vr` 下的單元測試或整合測試 |
+| `@test_case(a, b, expected)` | 參數化表格驅動（table-driven）測試列 |
+| `@property` | 隨機化性質測試（預設 `256` 個案例 + 自動縮減 shrinking） |
+| `@should_panic` / `@ignore("reason")` | 預期發生 panic 檢查 / 暫時擱置釘選的測試 |
+| `assert(cond)` / `assert_eq(a, b)` / `assert_ne(a, b)` | 內建斷言（無 `!` 後綴） |
+| `assert_approx_eq(left, right, eps)` | 位置參數式的浮點數容差斷言 |
 
 ## 往返性質（編碼 → 解碼 = 恆等） {#round-trip-property-encode-decode-identity}
 

@@ -3,7 +3,7 @@ sidebar_position: 3
 title: text
 description: "Text, Char, chuỗi định dạng, biểu thức chính quy (regex), literal có thẻ, gập chữ hoa/thường (case-fold), TextBuilder và biểu diễn văn bản số học."
 status: partial
-status_detail: "Các API văn bản và ký tự hiện có mức độ bao phủ một phần trên trình thông dịch và mã gốc (native). Các mô-đun được kiểm soát bao gồm văn bản cốt lõi, ký tự, gập chữ hoa/thường, trình xây dựng (builder), định dạng, biểu thức chính quy, literal có thẻ, byte, sao chép khi ghi (copy-on-write) và lưu trữ. Định dạng số học và các trường hợp hồi quy dùng chung tiến trình vẫn còn hạn chế. Các lời gọi cắt lát (slice) ngoài phạm vi sẽ tự động kẹp giá trị một cách âm thầm thay vì thực thi hợp đồng biên đã khai báo; xem mục Cắt lát (Slicing)."
+status_detail: "Các API văn bản và ký tự hiện có mức độ bao phủ một phần trên trình thông dịch và mã gốc (native). Các mô-đun được kiểm soát bao gồm văn bản cốt lõi, ký tự, gập chữ hoa/thường, trình xây dựng (builder), định dạng, biểu thức chính quy, literal có thẻ, byte, sao chép khi ghi (copy-on-write) và lưu trữ. Định dạng số học và các trường hợp hồi quy dùng chung tiến trình vẫn còn hạn chế."
 status_defects:
   - area: "văn bản (text)"
     summary: "Còn hai điểm ghim và cả hai chỉ xuất hiện khi nhiều bài kiểm thử dùng chung một tiến trình: sắp xếp thông qua phép so sánh trả về Less, và một phép fold xây dựng chuỗi đã định dạng. Không trường hợp nào tái hiện được trong một chương trình chạy độc lập."
@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` là mô-đun yếu nhất trong cây mã nguồn — phép phủ định dấu trên một receiver kiểu số nguyên không điều phối (dispatch) được, và các lỗi phía sau đều bắt nguồn từ đó. `bigint` đã hoàn chỉnh."
 locale: "vi"
 canonicalId: "stdlib/text"
-canonicalSha256: "347ef8cbc138554b"
+canonicalSha256: "d5aa294fe9d57961"
 slug: "/vi/docs/stdlib/text"
 ---
 
@@ -37,6 +37,17 @@ bộ đệm. Các trường này không định nghĩa một ABI ngoại tuyến
 
 - **Vị trí Ring (`core/rings.toml`):** `text.text`, `text.char` và `text.binary64` (phân tích thập phân sang binary64 theo IEEE 754) nằm ở **Ring 0 (`primitive`)**, và `Text` được tái xuất tự động bởi `core.prelude`. Mô-đun gộp `core.text` cùng `format`, `regex`, `builder`, `case_fold`, `tagged_literals` và `numeric` nằm ở **Ring 2 (`data`)**.
 - **Đường dẫn gắn kết (`mount`):** `Text` khả dụng không cần `mount`; có thể gắn thêm các hàm trợ giúp từ `core.text.{...}`, `core.text.prelude.*`, hoặc các mô-đun con cụ thể (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
+
+### Chuyển đổi thường dùng {#text-conversions}
+
+| Từ → Sang | Biểu thức chuẩn mực | Ghi chú |
+|---|---|---|
+| `Text` → `&Text` | `&s` (hoặc `&"literal"`) | Mượn không sao chép; bắt buộc cho tham số `&Text` |
+| `Text` → `&[Byte]` | `s.as_bytes()` | Lát cắt byte UTF-8 không cấp phát bộ nhớ |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Xác thực tính hợp lệ UTF-8 |
+| Nối chuỗi lặp lại → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Tránh tái cấp phát bậc hai trong vòng lặp |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Phân tích cú pháp có kiểm tra trả về `Result` |
+| Số nguyên / số thập phân độ chính xác tùy ý | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) và `Decimal` |
 
 ```verum
 mount core.text.builder.TextBuilder;

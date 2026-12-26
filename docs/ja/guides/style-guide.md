@@ -4,13 +4,24 @@ title: スタイルガイド
 description: 命名、フォーマット、インポート、イディオム — 標準ライブラリが準拠する規約集。
 locale: "ja"
 canonicalId: "guides/style-guide"
-canonicalSha256: "dd9ca5ee77cad33e"
+canonicalSha256: "08356a89531bbc36"
 slug: "/ja/docs/guides/style-guide"
 ---
 
 # スタイルガイド {#style-guide}
 
 `core/` およびコンパイラ自身で使われている規約です。`verum fmt` によって自動適用され、（オーバーライド設定付きで）`verum lint` によって強制されます。
+
+## スタイル早見表 {#style-cheat-sheet}
+
+| 要素 | 規約 | 例 |
+|---|---|---|
+| 型、レコード、直和バリアント、プロトコル | `UpperCamelCase` | `type UserId is (Int);`, `Maybe.Some(v)` |
+| 関数、メソッド、ローカル変数、フィールド、モジュール | `snake_case` | `fn parse_header(&self)`, `core.net.http` |
+| 定数および静的変数 | `SCREAMING_SNAKE_CASE` | `const MAX_RETRIES: Int = 5;` |
+| 可視性 | `public`、`public(cog)`、`public(super)`、デフォルトは非公開 | `public fn open(...)` |
+| フォーマット（`verum.toml` `[fmt]`） | インデント 4 スペース、`max_width = 100`、末尾カンマ、ソート済み `mount` | `verum fmt --check` |
+| テスト | `tests/*.vr` 配下のトップレベル `@test` / `@property` | `verum test` |
 
 ## 命名規則 {#naming}
 

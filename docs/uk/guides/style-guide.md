@@ -4,7 +4,7 @@ title: "Посібник зі стилю"
 description: "Іменування, форматування, імпорти, ідіоми — конвенції, яких дотримується стандартна бібліотека."
 locale: "uk"
 canonicalId: "guides/style-guide"
-canonicalSha256: "dd9ca5ee77cad33e"
+canonicalSha256: "08356a89531bbc36"
 slug: "/uk/docs/guides/style-guide"
 ---
 
@@ -12,6 +12,17 @@ slug: "/uk/docs/guides/style-guide"
 
 Конвенції, які використовують `core/` та сам компілятор. Застосовуються через
 `verum fmt`; контролюються (з перевизначеннями) через `verum lint`.
+
+## Швидка шпаргалка {#style-cheat-sheet}
+
+| Елемент | Конвенція | Приклад |
+|---|---|---|
+| Типи, записи, варіанти сум, протоколи | `UpperCamelCase` | `type UserId is (Int);`, `Maybe.Some(v)` |
+| Функції, методи, локальні змінні, поля, модулі | `snake_case` | `fn parse_header(&self)`, `core.net.http` |
+| Константи та статики | `SCREAMING_SNAKE_CASE` | `const MAX_RETRIES: Int = 5;` |
+| Видимість | `public`, `public(cog)`, `public(super)`, типово приватна | `public fn open(...)` |
+| Форматування (`verum.toml` `[fmt]`) | 4 пробіли, `max_width = 100`, кінцеві коми, відсортовані `mount` | `verum fmt --check` |
+| Тести | Функції верхнього рівня `@test` / `@property` у `tests/*.vr` | `verum test` |
 
 ## Іменування {#naming}
 

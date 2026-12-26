@@ -4,7 +4,7 @@ title: Test-Rezepte
 description: "Verum-Dokumentation: Test-Rezepte."
 locale: "de"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "05542559ca4d96ee"
+canonicalSha256: "89507d45165506bd"
 slug: "/de/docs/cookbook/testing-recipes"
 ---
 
@@ -13,6 +13,17 @@ slug: "/de/docs/cookbook/testing-recipes"
 Kurze, direkt kopierbare Snippets für die am häufigsten vorkommenden
 Testmuster. Eine ausführlichere Darstellung finden Sie unter
 **[Leitfäden → Best Practices für Tests](/de/docs/guides/testing-best-practices)**.
+
+## Spickzettel für Attribute und Assertions {#testing-cheat-sheet}
+
+| Konstrukt | Zweck |
+|---|---|
+| `@test` | Unit- oder Integrationstest, gefunden unter `tests/*.vr` |
+| `@test_case(a, b, expected)` | Parametrisierte Zeile eines tabellengesteuerten Tests |
+| `@property` | Randomisierter Property-Test (standardmäßig `256` Fälle + Shrinking) |
+| `@should_panic` / `@ignore("reason")` | Erwarteter Panic-Check / vorübergehend gepinnter Test |
+| `assert(cond)` / `assert_eq(a, b)` / `assert_ne(a, b)` | Eingebaute Assertions (ohne `!`-Suffix) |
+| `assert_approx_eq(left, right, eps)` | Positionale Gleitkomma-Toleranz-Assertion |
 
 ## Round-Trip-Eigenschaft (encode → decode = Identität) {#round-trip-property-encode-decode-identity}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "La copertura di conformità su interprete e nativo abbraccia gli intrinseci arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor e gpu, con lacune documentate di livello Tier-1 AOT per singolo sottomodulo tracciate in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/it/docs/stdlib/intrinsics"
 ---
 
@@ -16,6 +16,19 @@ Il ponte fornito dal compilatore tra il codice Verum e le operazioni della CPU
 e del runtime. I moduli di livello superiore della stdlib racchiudono queste
 primitive dietro API sicure; questa pagina elenca la superficie grezza per
 autori di runtime, sviluppatori di driver e specialisti di micro-ottimizzazione.
+
+## Preferisci le API di alto livello della stdlib {#prefer-high-level-apis}
+
+La maggior parte del codice applicativo dovrebbe importare i wrapper sicuri di livello superiore anziché chiamare direttamente `core.intrinsics.*`:
+
+| Area intrinseca | Usa invece questo modulo di alto livello |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | Metodi inerenti su `Int`, `Float`, `UInt*`, `Int*` in [`core.base`](./base) |
+| `float` (trigonometria elementare, exp, sqrt, arrotondamento) | [`core.math`](./math) |
+| `atomic` (load, store, CAS, barriere) | `AtomicInt`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering` in [`core.sync`](./sync) |
+| `memory` (allocazione, copia, uninit) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` in [`core.base`](./base) e [`core.mem`](./mem) |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` e [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) e [`core.runtime`](./runtime) |
 
 ### Suddivisione a livelli: Ring 0 vs Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

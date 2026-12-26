@@ -4,7 +4,7 @@ title: Лучшие практики
 description: Паттерны, к которым приходят стандартная библиотека и промышленный код на Verum.
 locale: "ru"
 canonicalId: "guides/best-practices"
-canonicalSha256: "eeaa67f1dcfd6845"
+canonicalSha256: "efe206b7997746bc"
 slug: "/ru/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,18 @@ slug: "/ru/docs/guides/best-practices"
 
 Идиомы и принципы организации кода, к которым приходят опытные разработчики.
 Коротко, по делу и с обоснованием.
+
+## От задачи к идиоме Verum {#problem-to-idiom}
+
+| Задача | Идиоматичная конструкция Verum | Где изучить подробнее |
+|---|---|---|
+| Обеспечить доменные инварианты на границах | Типы-уточнения (`Int { self > 0 }`) + ньютайпы | [Рецепты → Уточнения](/ru/docs/cookbook/refinements) |
+| Чисто пробрасывать типизированные ошибки | `Result<T, E>` + `?` + `throws(...)` | [Язык → Обработка ошибок](/ru/docs/language/error-handling) |
+| Внедрять подменяемые БД / логгер / часы | `context` + `using [...]` + `provide` | [Язык → Система контекстов](/ru/docs/language/context-system) |
+| Запускать конкурентные задачи с гарантированной очисткой | `nursery { spawn ... }` + `join_all` | [Stdlib → `core.async`](/ru/docs/stdlib/async) |
+| Безопасно разделять состояние без времён жизни | `&T` (CBGR), `&checked T`, `Mutex<T>`, `Shared<T>` | [Рецепты → Ссылки](/ru/docs/cookbook/references) |
+| Систематически проверять законы и граничные случаи | `@test`, `@test_case`, `@property` в `tests/` | [Инструменты → Тестирование](/ru/docs/tooling/testing) |
+| Исчерпывающе доказывать критические инварианты | `requires` / `ensures` / `invariant` + `verum verify` | [Верификация → Контракты](/ru/docs/verification/contracts) |
 
 ## Сначала моделируйте предметную область, затем данные {#model-your-domain-then-your-data}
 

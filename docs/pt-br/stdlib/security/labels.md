@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Anel 5 (domínio). core-tests/security/labels possui cobertura de regressão no interpretador sobre variantes de Label, construção de Labeled, ordenação flows_to e join."
 locale: "pt-br"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3d56713f3c7c8179"
+canonicalSha256: "3f0c48aed5792b76"
 slug: "/pt-br/docs/stdlib/security/labels"
 ---
 
@@ -20,6 +20,32 @@ execução: `Labeled<Text>` carregando `Secret` e `Labeled<Text>` carregando
 `Public` têm o mesmo tipo. O wrapper não impede automaticamente que informações
 cheguem a um log, resposta ou outra saída.
 
+## Início rápido {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+}
+```
+
+### Resumo da API {#api-summary}
+
+| Símbolo | Assinatura | Papel |
+|---|---|---|
+| `labeled` | `fn<T>(label: Label, value: T) -> Labeled<T>` | Anexa uma tag de classificação em tempo de execução (`public label`, `public value`) |
+| `flows_to` | `fn(lo: Label, hi: Label) -> Bool` | Verifica a ordenação canônica (`Public <= Internal <= Secret <= TopSecret`) ou `Custom { name }` idêntico |
+| `join` | `fn(a: Label, b: Label) -> Label` | Menor cota superior em rótulos canônicos (rótulos personalizados incomparáveis recaem em `TopSecret`) |
+| `combine` | `fn<T, U>(a: Labeled<T>, b: Labeled<U>, op: fn(T, U) -> T) -> Labeled<T>` | Aplica `op` às cargas úteis e marca o resultado com `join(a.label, b.label)` |
+
 ## Rótulos e ordenação {#labels-and-ordering}
 
 ```verum
@@ -32,7 +58,7 @@ public type Label is
     | Internal
     | Secret
     | TopSecret
-    | Custom { name: Text };
+    | Custom { public name: Text };
 ```
 
 `flows_to(lo, hi)` retorna um `Bool` de acordo com esta ordenação canônica:

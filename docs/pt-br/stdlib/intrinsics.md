@@ -6,7 +6,7 @@ status: partial
 status_detail: "A cobertura de conformidade no interpretador e em código nativo abrange intrínsecos de arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor e gpu, com lacunas documentadas de AOT de Nível 1 por submódulo rastreadas em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/pt-br/docs/stdlib/intrinsics"
 ---
 
@@ -17,6 +17,19 @@ CPU e do runtime. Módulos de mais alto nível da stdlib encapsulam esses
 recursos em APIs seguras; esta página enumera a superfície bruta para
 autores de runtime, desenvolvedores de drivers e especialistas em
 micro-otimização.
+
+## Prefira as APIs de alto nível da stdlib {#prefer-high-level-apis}
+
+A maior parte do código de aplicação deve montar os wrappers seguros de mais alto nível em vez de chamar `core.intrinsics.*` diretamente:
+
+| Área de intrínsecos | Use este módulo de alto nível no lugar |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | Métodos inerentes em `Int`, `Float`, `UInt*`, `Int*` em [`core.base`](./base) |
+| `float` (trigonometria elementar, exp, sqrt, arredondamento) | [`core.math`](./math) |
+| `atomic` (leituras, gravações, CAS, barreiras) | `AtomicInt`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering` em [`core.sync`](./sync) |
+| `memory` (alocação, cópia, uninit) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` em [`core.base`](./base) e [`core.mem`](./mem) |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` e [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) e [`core.runtime`](./runtime) |
 
 ### Camadas de anel: Anel 0 vs Anel 1 {#ring-layering-ring-0-vs-ring-1}
 

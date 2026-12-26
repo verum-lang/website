@@ -4,13 +4,21 @@ title: Rust에서 전환하기
 description: Verum으로 전환하는 Rust 개발자를 위한 개념별 대응 가이드.
 locale: "ko"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1b25d7d1f3b6bee8"
+canonicalSha256: "1570cb93ad9a78ac"
 slug: "/ko/docs/migrating/from-rust"
 ---
 
 # Rust에서 마이그레이션 {#migrating-from-rust}
 
 Rust 개발자에게 Verum은 금방 친숙하게 느껴질 것입니다. 아래의 전체적인 대응표를 보면 빠르게 코드를 작성할 수 있으며, 미묘한 차이점은 **차이점**으로 표시해 두었습니다.
+
+:::tip{title="Rust 개발자가 가장 먼저 마주치는 5가지 컴파일러 오류"}
+1. **문자열 리터럴과 `&Text` (`E400`):** `"hello"`는 소유권을 가진 `Text` 타입입니다. 함수가 `&Text`를 기대하는 곳에는 `&"hello"`를 전달하십시오.
+2. **`!`가 붙은 Rust 매크로:** `!` 매크로 문법은 없습니다 — `print(...)`, `assert(...)`, `assert_eq(a, b)`, `panic(...)`, `f"x={x}"`, `@derive(...)`로 작성하십시오.
+3. **예약어/바인딩 불가 짧은 단어 (`E071`):** `view`, `checked`, `match`, `is`, `ref`, `move`는 변수 이름으로 사용할 수 없습니다.
+4. **경로는 `::`가 아니라 `.`을 사용:** `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;`로 작성하십시오(Verum 소스에서는 `::`를 절대 사용하지 않습니다).
+5. **`verum check`에서 계약이 실패하지 않는 문제:** `verum check`는 타입 검사만 수행합니다. `requires`/`ensures`/정제 조건에 대해 SMT 솔버를 호출하려면 `verum verify`를 실행하십시오.
+:::
 
 ## 빠른 참조 {#quick-reference}
 

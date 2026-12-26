@@ -3,7 +3,7 @@ sidebar_position: 3
 title: text
 description: "Text, Char, chaînes de formatage, regex, littéraux étiquetés, pliage de casse, TextBuilder et représentations textuelles numériques."
 status: partial
-status_detail: "Les API de texte et de caractères disposent d’une couverture partielle dans l’interpréteur et en natif. Les contrôles de modules couverts incluent le texte principal, les caractères, le pliage de casse, le constructeur (builder), le formatage, les expressions régulières, les littéraux étiquetés, les octets, la copie sur écriture et le stockage. Le formatage numérique et les cas de régression en processus partagé conservent des limitations. Les appels de tranche hors bornes bornent silencieusement au lieu d’appliquer le contrat de bornes déclaré ; voir la section Tranchage."
+status_detail: "Les API de texte et de caractères disposent d’une couverture partielle dans l’interpréteur et en natif. Les contrôles de modules couverts incluent le texte principal, les caractères, le pliage de casse, le constructeur (builder), le formatage, les expressions régulières, les littéraux étiquetés, les octets, la copie sur écriture et le stockage. Le formatage numérique et les cas de régression en processus partagé conservent des limitations."
 status_defects:
   - area: "texte"
     summary: "Deux blocages subsistent et tous deux n’apparaissent que lorsque plusieurs tests partagent un même processus : le tri via une comparaison renvoyant Less, et un repli (fold) construisant une chaîne formatée. Aucun des deux ne se reproduit dans un programme isolé."
@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` est le module le plus fragile de l’arborescence — la négation sur un récepteur entier ne se dispatche pas, et les échecs en aval en découlent. `bigint` est complet."
 locale: "fr"
 canonicalId: "stdlib/text"
-canonicalSha256: "347ef8cbc138554b"
+canonicalSha256: "d5aa294fe9d57961"
 slug: "/fr/docs/stdlib/text"
 ---
 
@@ -37,6 +37,17 @@ de libérer le tampon. Ces champs ne définissent pas une ABI externe portable.
 
 - **Placement en anneaux (`core/rings.toml`) :** `text.text`, `text.char` et `text.binary64` (analyse décimale vers binary64 IEEE 754) résident dans l'**Anneau 0 (`primitive`)**, et `Text` est réexporté automatiquement par `core.prelude`. Le chapeau `core.text` ainsi que `format`, `regex`, `builder`, `case_fold`, `tagged_literals` et `numeric` résident dans l'**Anneau 2 (`data`)**.
 - **Chemin de montage :** `Text` est disponible sans montage ; montez les utilitaires supplémentaires depuis `core.text.{...}`, `core.text.prelude.*` ou des sous-modules spécifiques (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
+
+### Conversions en un coup d’œil {#text-conversions}
+
+| De → Vers | Expression idiomatique | Notes |
+|---|---|---|
+| `Text` → `&Text` | `&s` (ou `&"literal"`) | Emprunt sans copie ; requis par les paramètres `&Text` |
+| `Text` → `&[Byte]` | `s.as_bytes()` | Tranche d'octets UTF-8 sans allocation |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Valide l'encodage UTF-8 |
+| Concaténation répétée → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Évite les réallocations quadratiques dans les boucles |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Analyse vérifiée retournant un `Result` |
+| Entiers / décimaux à précision arbitraire | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) et `Decimal` |
 
 ```verum
 mount core.text.builder.TextBuilder;

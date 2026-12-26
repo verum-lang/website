@@ -32,6 +32,17 @@ fn main() {
 }
 ```
 
+## Choosing an allocation strategy {#choosing-an-allocation-strategy}
+
+| Need | Type / Module | Scope & overhead |
+|---|---|---|
+| Single heap-owned value | `Heap<T>` (`core.base` / prelude) | Unique owner, deterministic drop, CBGR-tracked |
+| Shared ownership across tasks | `Shared<T>` / `Weak<T>` (`core.base` / prelude) | Atomic refcount + cycle-breaking weak refs |
+| Bulk request/frame allocations freed together | `GenerationalArena` (`core.mem.arena`) | Fast bump allocation + whole-arena `reset()` |
+| Lock-free concurrent reads with deferred free | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Safe lock-free reclamation without global locks |
+| Attenuating raw pointer read/write/delegate rights | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Explicit capability bitmask checks |
+| Custom slab / size-class allocation | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 Mimalloc-style size classes for runtime internals |
+
 ## Module status
 
 Each `core.mem` source module carries an `@arch_module(..., lifecycle: Lifecycle.Definition)`

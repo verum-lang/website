@@ -6,7 +6,7 @@ status: partial
 status_detail: "Układ ThinRef/FatRef w CBGR, maski uprawnień, areny generacyjne, wskaźniki zagrożenia, odzyskiwanie pamięci oparte na epokach oraz klasy rozmiarów alokatora mają częściowe pokrycie w interpreterze i kodzie natywnym w core-tests/mem/*."
 locale: "pl"
 canonicalId: "stdlib/mem"
-canonicalSha256: "28325ed3ed4d9eff"
+canonicalSha256: "d2b6fe42891a92bf"
 slug: "/pl/docs/stdlib/mem"
 ---
 
@@ -35,6 +35,17 @@ fn main() {
     arena.destroy();
 }
 ```
+
+## Wybór strategii alokacji {#choosing-an-allocation-strategy}
+
+| Potrzeba | Typ / Moduł | Zakres i narzut |
+|---|---|---|
+| Pojedyncza wartość posiadana na stercie | `Heap<T>` (`core.base` / preludium) | Wyłączny właściciel, deterministyczne zwalnianie, śledzone przez CBGR |
+| Współdzielona własność między zadaniami | `Shared<T>` / `Weak<T>` (`core.base` / preludium) | Atomowy licznik referencji + słabe referencje przerywające cykle |
+| Masowe alokacje żądania/ramki zwalniane razem | `GenerationalArena` (`core.mem.arena`) | Szybka alokacja wskaźnikowa (bump) + `reset()` całej areny |
+| Bezblokadowe odczyty współbieżne z odroczonym zwalnianiem | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Bezpieczne odzyskiwanie bez blokad globalnych |
+| Ograniczanie praw odczytu/zapisu/delegacji surowego wskaźnika | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Jawne sprawdzenia maski bitowej uprawnień |
+| Własna alokacja płytowa / klas rozmiarów | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 klasy rozmiarów w stylu Mimalloc dla wnętrza środowiska uruchomieniowego |
 
 ## Status modułu {#module-status}
 

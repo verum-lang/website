@@ -4,7 +4,7 @@ title: Dari Rust
 description: "Pemetaan konsep demi konsep bagi pengembang Rust yang beralih ke Verum."
 locale: "id"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1b25d7d1f3b6bee8"
+canonicalSha256: "1570cb93ad9a78ac"
 slug: "/id/docs/migrating/from-rust"
 ---
 
@@ -13,6 +13,14 @@ slug: "/id/docs/migrating/from-rust"
 Verum akan terasa akrab bagi pengembang Rust. Pemetaan gambaran besar
 di bawah ini membantu Anda menulis kode dengan cepat; detail-detail halusnya ditandai dengan
 **Perbedaan**.
+
+:::tip{title="5 galat kompilator pertama yang sering ditemui pengembang Rust"}
+1. **Literal string ke `&Text` (`E400`):** `"hello"` bertipe `Text` yang dimiliki; kirimkan `&"hello"` saat fungsi mengharapkan `&Text`.
+2. **Makro Rust dengan `!`:** tidak ada sintaksis makro `!` — tulis `print(...)`, `assert(...)`, `assert_eq(a, b)`, `panic(...)`, `f"x={x}"`, dan `@derive(...)`.
+3. **Kata singkat tercadang/tidak dapat diikat (`E071`):** `view`, `checked`, `match`, `is`, `ref`, `move` tidak dapat digunakan sebagai nama variabel.
+4. **Jalur menggunakan `.` bukan `::`:** tulis `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;` (jangan pernah gunakan `::` dalam sumber Verum).
+5. **Kontrak tidak gagal di bawah `verum check`:** `verum check` hanya memeriksa tipe; jalankan `verum verify` untuk memanggil pemecah SMT pada `requires`/`ensures`/penyempurnaan.
+:::
 
 ## Referensi cepat {#quick-reference}
 

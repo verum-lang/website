@@ -6,13 +6,26 @@ status: partial
 status_detail: "인터프리터 및 네이티브 적합성 커버리지는 arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor 및 gpu 인트린직에 걸쳐 있으며, 문서화된 하위 모듈별 Tier-1 AOT 공백은 INVENTORY.md에서 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/ko/docs/stdlib/intrinsics"
 ---
 
 # `core.intrinsics` — 컴파일러 내장 함수 {#core-intrinsics-compiler-intrinsics}
 
 컴파일러가 제공하는 Verum 코드와 CPU/런타임 연산 간의 브리지입니다. 상위 수준 표준 라이브러리 모듈은 이를 안전한 API로 감싸며, 이 페이지는 런타임 작성자, 드라이버 개발자, 미세 최적화 전문가를 위해 원시 인터페이스를 나열합니다.
+
+## 고수준 표준 라이브러리 API 우선 사용 {#prefer-high-level-apis}
+
+대부분의 애플리케이션 코드는 `core.intrinsics.*`를 직접 호출하기보다 안전한 고수준 래퍼를 마운트해 사용하는 것이 좋습니다:
+
+| 내장 함수 영역 | 대신 사용할 고수준 모듈 |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | [`core.base`](./base)의 `Int`, `Float`, `UInt*`, `Int*` 고유 메서드 |
+| `float` (초등 삼각함수, 지수, 제곱근, 반올림) | [`core.math`](./math) |
+| `atomic` (로드, 스토어, CAS, 펜스) | [`core.sync`](./sync)의 `AtomicInt`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering` |
+| `memory` (할당, 복사, uninit) | [`core.base`](./base) 및 [`core.mem`](./mem)의 `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` 및 [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) 및 [`core.runtime`](./runtime) |
 
 ### 링 계층: Ring 0 대 Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

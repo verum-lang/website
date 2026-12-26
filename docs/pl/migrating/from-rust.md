@@ -4,7 +4,7 @@ title: Z Rusta
 description: "Mapowanie pojęcie po pojęciu dla programistów Rusta przechodzących na Verum."
 locale: "pl"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1b25d7d1f3b6bee8"
+canonicalSha256: "1570cb93ad9a78ac"
 slug: "/pl/docs/migrating/from-rust"
 ---
 
@@ -13,6 +13,14 @@ slug: "/pl/docs/migrating/from-rust"
 Programiści Rusta poczują się w Verum znajomo. Ogólne mapowanie
 poniżej pozwala szybko zacząć pisać kod; niuanse oznaczono jako
 **Różnice**.
+
+:::tip{title="Pierwsze 5 błędów kompilatora, na które trafiają programiści Rusta"}
+1. **Literał łańcuchowy jako `&Text` (`E400`):** `"hello"` ma posiadany typ `Text`; przekaż `&"hello"`, gdy funkcja oczekuje `&Text`.
+2. **Makra Rusta z `!`:** w Verum nie ma składni makr z `!` — pisz `print(...)`, `assert(...)`, `assert_eq(a, b)`, `panic(...)`, `f"x={x}"` oraz `@derive(...)`.
+3. **Zarezerwowane/niewiązalne krótkie słowa (`E071`):** `view`, `checked`, `match`, `is`, `ref`, `move` nie mogą służyć jako nazwy zmiennych.
+4. **Ścieżki używają `.`, a nie `::`:** pisz `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;` (nigdy `::` w kodzie źródłowym Verum).
+5. **Kontrakty nie zawodzą przy `verum check`:** `verum check` sprawdza wyłącznie typy; uruchom `verum verify`, aby wywołać solwer SMT dla `requires`/`ensures`/uściśleń.
+:::
 
 ## Szybkie zestawienie {#quick-reference}
 

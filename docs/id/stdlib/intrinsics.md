@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cakupan kesesuaian interpreter dan natif meliputi intrinsik arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor, dan gpu, dengan kesenjangan AOT Tingkat-1 per submodul yang terdokumentasi serta dilacak dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/id/docs/stdlib/intrinsics"
 ---
 
@@ -16,6 +16,19 @@ Jembatan yang disediakan kompilator antara kode Verum dan operasi CPU/runtime.
 Modul pustaka standar tingkat lebih tinggi membungkusnya dengan API yang aman;
 halaman ini merinci antarmuka mentah bagi penulis runtime, penulis driver,
 dan spesialis mikro-optimisasi.
+
+## Pilih API stdlib tingkat tinggi {#prefer-high-level-apis}
+
+Sebagian besar kode aplikasi sebaiknya me-mount pembungkus tingkat tinggi yang aman daripada memanggil `core.intrinsics.*` secara langsung:
+
+| Area intrinsik | Gunakan modul tingkat tinggi ini sebagai gantinya |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | Metode melekat pada `Int`, `Float`, `UInt*`, `Int*` di [`core.base`](./base) |
+| `float` (trigonometri elementer, exp, sqrt, pembulatan) | [`core.math`](./math) |
+| `atomic` (load, store, CAS, fence) | `AtomicInt`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering` di [`core.sync`](./sync) |
+| `memory` (alokasi, penyalinan, uninit) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` di [`core.base`](./base) dan [`core.mem`](./mem) |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor`, dan [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) dan [`core.runtime`](./runtime) |
 
 ### Pelapisan ring: Ring 0 vs Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

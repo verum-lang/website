@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "直譯器迴歸覆蓋測試涵蓋 core.verify.level（全部十二個 VerificationLevel 變體、標準剖析、序數投影與能力述詞）。coherence、kernel_v0 與 kernel_soundness 在一致性清單中仍未驗證；attempt、certificate、kernel_self_soundness、codegen_soundness 與 separation_soundness 尚未經稽核。"
 locale: "zh-tw"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/zh-tw/docs/stdlib/verify"
 ---
 
@@ -25,6 +25,17 @@ slug: "/zh-tw/docs/stdlib/verify"
    - `core.verify.kernel_self_soundness`：述詞式反射塔（predicative reflection-tower）解除公理。
    - `core.verify.codegen_soundness`：六條編譯器 pass 模擬解除公理。
    - `core.verify.separation_soundness`：分離邏輯（separation-logic）介面雙向對齊解除公理。
+
+## 驗證層級、屬性與 CLI 模式對照 {#level-attribute-mapping}
+
+| `@verify(...)` 標註 | `core.verify.level.VerificationLevel` | `verum verify --mode` | 保證程度 |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | 僅執行期斷言檢查 |
+| `@verify(static)` | `Static` | `proof` | 不啟用重度 SMT 的快速語法／資料流解除 |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof`（預設） | 針對精化型別與契約的標準 SMT 驗證 |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | 延長逾時、多策略並行競爭（portfolio race）、終止性與不變量 |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | 交叉驗證義務 + 核心重檢的證明憑證 |
+| `@verify(synthesize)` | `Synthesize` | `proof` | 見證合成（模態正交上界） |
 
 :::note{title="策略與認證介面，而非執行期求解器"}
 SMT 求解、證明擷取、核心重播與憑證簽章皆由編譯器負責。`core.verify` 中的函式僅操作傳遞給程式庫程式碼的純粹策略與中繼資料值：呼叫 `evaluate_attempt`、`validate_schema` 或 `verify_alpha_epsilon_correspondence` 並不會調用 SMT 求解器，也不會偽造經核心檢查的證明軌跡。

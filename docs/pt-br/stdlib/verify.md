@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "A cobertura de regressão no interpretador exercita core.verify.level (todas as doze variantes de VerificationLevel, análise canônica, projeção ordinal e predicados de capacidade). coherence, kernel_v0 e kernel_soundness não estão verificados no inventário de conformidade; attempt, certificate, kernel_self_soundness, codegen_soundness e separation_soundness não foram auditados."
 locale: "pt-br"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/pt-br/docs/stdlib/verify"
 ---
 
@@ -35,6 +35,17 @@ do Verum. Ele se divide claramente em duas superfícies:
    - `core.verify.kernel_self_soundness`: axiomas de descarga da torre de reflexão predicativa.
    - `core.verify.codegen_soundness`: seis axiomas de descarga de simulação de passos do compilador.
    - `core.verify.separation_soundness`: axioma de descarga de alinhamento da superfície de lógica de separação.
+
+## Mapeando níveis para atributos e modos de CLI {#level-attribute-mapping}
+
+| Anotação `@verify(...)` | `core.verify.level.VerificationLevel` | `verum verify --mode` | Garantia |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | Apenas verificações de asserção em tempo de execução |
+| `@verify(static)` | `Static` | `proof` | Descarga sintática / de fluxo de dados rápida sem SMT pesado |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (padrão) | Verificação SMT padrão de refinamentos e contratos |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Tempo limite estendido, corrida de portfólio, terminação e invariantes |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Obrigações com validação cruzada + certificados de prova reverificados pelo núcleo |
+| `@verify(synthesize)` | `Synthesize` | `proof` | Síntese de testemunhas (limite superior modalmente ortogonal) |
 
 :::note{title="Superfície de política e atestação, não um resolvedor em tempo de execução"}
 O compilador é responsável pela resolução SMT, extração de provas, reprodução

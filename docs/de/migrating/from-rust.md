@@ -4,7 +4,7 @@ title: Von Rust
 description: "Konzept-für-Konzept-Zuordnung für Rust-Entwickler, die zu Verum wechseln."
 locale: "de"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1b25d7d1f3b6bee8"
+canonicalSha256: "1570cb93ad9a78ac"
 slug: "/de/docs/migrating/from-rust"
 ---
 
@@ -13,6 +13,14 @@ slug: "/de/docs/migrating/from-rust"
 Rust-Entwicklern wird Verum vertraut vorkommen. Die folgende
 Gesamtübersicht hilft Ihnen, schnell Code zu schreiben; Feinheiten sind
 mit **Unterschiede** gekennzeichnet.
+
+:::tip{title="Die ersten 5 Compilerfehler, auf die Rust-Entwickler stoßen"}
+1. **String-Literal zu `&Text` (`E400`):** `"hello"` hat den besessenen Typ `Text`; übergeben Sie `&"hello"`, wo eine Funktion `&Text` erwartet.
+2. **Rust-Makros mit `!`:** Es gibt keine `!`-Makrosyntax — schreiben Sie `print(...)`, `assert(...)`, `assert_eq(a, b)`, `panic(...)`, `f"x={x}"` und `@derive(...)`.
+3. **Reservierte / nicht bindbare kurze Wörter (`E071`):** `view`, `checked`, `match`, `is`, `ref`, `move` können nicht als Variablennamen verwendet werden.
+4. **Pfade verwenden `.` statt `::`:** Schreiben Sie `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;` (niemals `::` in Verum-Quelltext).
+5. **Verträge schlagen unter `verum check` nicht fehl:** `verum check` prüft nur Typen; führen Sie `verum verify` aus, um den SMT-Solver für `requires`/`ensures`/Verfeinerungen aufzurufen.
+:::
 
 ## Kurzreferenz {#quick-reference}
 

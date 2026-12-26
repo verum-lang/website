@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "인터프리터 회귀 테스트는 core.verify.level(12개 VerificationLevel 배리언트 전체, 정식 파싱, 서수 투영 및 기능 술어)을 검증합니다. coherence, kernel_v0, kernel_soundness는 적합성 인벤토리에서 미검증 상태이며, attempt, certificate, kernel_self_soundness, codegen_soundness, separation_soundness는 미감사 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/ko/docs/stdlib/verify"
 ---
 
@@ -25,6 +25,17 @@ slug: "/ko/docs/stdlib/verify"
    - `core.verify.kernel_self_soundness`: 서술적 반사 탑(predicative reflection-tower) 해소(discharge) 공리.
    - `core.verify.codegen_soundness`: 6개 컴파일러 패스 시뮬레이션 해소 공리.
    - `core.verify.separation_soundness`: 분리 논리(separation-logic) 표면 정렬 해소 공리.
+
+## 수준을 어트리뷰트 및 CLI 모드에 매핑하기 {#level-attribute-mapping}
+
+| `@verify(...)` 어노테이션 | `core.verify.level.VerificationLevel` | `verum verify --mode` | 보장 수준 |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | 런타임 단언문 검사만 수행 |
+| `@verify(static)` | `Static` | `proof` | 무거운 SMT 없이 빠른 구문 / 데이터 흐름 해소 |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (기본값) | 정제 조건과 계약의 표준 SMT 검증 |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | 연장된 타임아웃, 포트폴리오 경합, 종료성 및 불변식 |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | 교차 검증된 의무 + 커널 재검증 증명 인증서 |
+| `@verify(synthesize)` | `Synthesize` | `proof` | 증인 합성 (양상적으로 직교하는 상한) |
 
 :::note{title="런타임 솔버가 아닌 정책 및 증명 표면"}
 SMT 풀이, 증명 추출, 커널 재실행(replay) 및 인증서 서명은 컴파일러가 소유합니다. `core.verify`의 함수들은 라이브러리 코드에 전달된 순수 정책 및 메타데이터 값에 대해 동작합니다. `evaluate_attempt`, `validate_schema` 또는 `verify_alpha_epsilon_correspondence`를 호출하더라도 SMT 솔버를 호출하거나 커널 검증 증명 추적을 위조하지는 않습니다.

@@ -3,7 +3,7 @@ sidebar_position: 3
 title: text
 description: "Text, Char, stringhe di formattazione, regex, letterali etichettati, case-fold, TextBuilder, rappresentazioni testuali numeriche."
 status: partial
-status_detail: "Le API per testo e caratteri dispongono di copertura parziale nell'interprete e in modalità nativa. I controlli sui moduli coperti includono testo di base, caratteri, case folding, builder, formattazione, espressioni regolari, letterali etichettati, byte, copy-on-write e archiviazione. La formattazione numerica e i casi di regressione condivisi tra processi mantengono alcune limitazioni. Le chiamate a slice fuori dai limiti applicano un clamping silenzioso invece di far rispettare il contratto di limiti dichiarato; vedere la sezione Slicing."
+status_detail: "Le API per testo e caratteri dispongono di copertura parziale nell'interprete e in modalità nativa. I controlli sui moduli coperti includono testo di base, caratteri, case folding, builder, formattazione, espressioni regolari, letterali etichettati, byte, copy-on-write e archiviazione. La formattazione numerica e i casi di regressione condivisi tra processi mantengono alcune limitazioni."
 status_defects:
   - area: "text"
     summary: "Restano due blocchi ed entrambi compaiono solo quando più test condividono un processo: l'ordinamento tramite un confronto che restituisce Less e un fold che costruisce una stringa formattata. Nessuno dei due si riproduce in un programma isolato."
@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` è il modulo più debole dell'albero — la negazione su un ricevitore intero non effettua il dispatch e i fallimenti a valle derivano da questo. `bigint` è completo."
 locale: "it"
 canonicalId: "stdlib/text"
-canonicalSha256: "347ef8cbc138554b"
+canonicalSha256: "d5aa294fe9d57961"
 slug: "/it/docs/stdlib/text"
 ---
 
@@ -37,6 +37,17 @@ consente di liberare il buffer. Questi campi non definiscono un ABI esterno port
 
 - **Collocazione negli anelli (`core/rings.toml`):** `text.text`, `text.char` e `text.binary64` (parsing IEEE 754 decimale-a-binary64) risiedono nel **Ring 0 (`primitive`)**, e `Text` viene riesportato automaticamente da `core.prelude`. Il modulo ombrello `core.text` insieme a `format`, `regex`, `builder`, `case_fold`, `tagged_literals` e `numeric` risiedono nel **Ring 2 (`data`)**.
 - **Percorso di mount:** `Text` è disponibile senza mount; importa helper aggiuntivi da `core.text.{...}`, `core.text.prelude.*` o da sottomoduli specifici (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
+
+### Conversioni in sintesi {#text-conversions}
+
+| Da → A | Espressione idiomatica | Note |
+|---|---|---|
+| `Text` → `&Text` | `&s` (oppure `&"literal"`) | Prestito zero-copy; richiesto dai parametri `&Text` |
+| `Text` → `&[Byte]` | `s.as_bytes()` | Slice di byte UTF-8 senza allocazione |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Valida l'UTF-8 |
+| Concatenazione ripetuta → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Evita riallocazioni quadratiche nei cicli |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Parsing controllato che restituisce `Result` |
+| Interi / decimali a precisione arbitraria | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) e `Decimal` |
 
 ```verum
 mount core.text.builder.TextBuilder;

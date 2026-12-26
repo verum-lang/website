@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domain). core-tests/security/labels cung cấp mức bao phủ hồi quy trên trình thông dịch cho các biến thể Label, khởi tạo Labeled, thứ tự flows_to và join."
 locale: "vi"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3d56713f3c7c8179"
+canonicalSha256: "3f0c48aed5792b76"
 slug: "/vi/docs/stdlib/security/labels"
 ---
 
@@ -20,6 +20,32 @@ chạy: `Labeled<Text>` mang `Secret` và `Labeled<Text>` mang `Public` có cùn
 một kiểu. Lớp bọc này không tự động ngăn thông tin đi tới nhật ký, phản hồi
 hoặc các đầu ra khác.
 
+## Khởi đầu nhanh {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+}
+```
+
+### Tóm tắt API {#api-summary}
+
+| Ký hiệu | Chữ ký | Vai trò |
+|---|---|---|
+| `labeled` | `fn<T>(label: Label, value: T) -> Labeled<T>` | Gắn thẻ phân loại thời điểm chạy (`public label`, `public value`) |
+| `flows_to` | `fn(lo: Label, hi: Label) -> Bool` | Kiểm tra thứ tự chuẩn tắc (`Public <= Internal <= Secret <= TopSecret`) hoặc `Custom { name }` trùng khớp |
+| `join` | `fn(a: Label, b: Label) -> Label` | Cận trên đúng trên các nhãn chuẩn tắc (nhãn tùy chỉnh không so sánh được trả về `TopSecret`) |
+| `combine` | `fn<T, U>(a: Labeled<T>, b: Labeled<U>, op: fn(T, U) -> T) -> Labeled<T>` | Áp dụng `op` lên dữ liệu và gắn thẻ kết quả bằng `join(a.label, b.label)` |
+
 ## Nhãn và thứ tự {#labels-and-ordering}
 
 ```verum
@@ -32,7 +58,7 @@ public type Label is
     | Internal
     | Secret
     | TopSecret
-    | Custom { name: Text };
+    | Custom { public name: Text };
 ```
 
 `flows_to(lo, hi)` trả về một `Bool` theo thứ tự chuẩn tắc sau:

@@ -6,7 +6,7 @@ status: partial
 status_detail: "암호화 프리미티브(KDF, 암호, AEAD, ECC, PQ, ZK), JWT, 보안 레이블, 역량(capability), 시크릿, 리전, SPIFFE 및 X.509/공급망 모듈은 core-tests/security/* 전반에서 partial 및 regression-only 커버리지를 보유합니다."
 locale: "ko"
 canonicalId: "stdlib/security"
-canonicalSha256: "9ca9869308baff09"
+canonicalSha256: "89bfbab6c996626b"
 slug: "/ko/docs/stdlib/security"
 ---
 
@@ -33,6 +33,39 @@ slug: "/ko/docs/stdlib/security"
 - **시크릿 저장소** (`secrets` — HashiCorp Vault, AWS Secrets Manager,
   GCP Secret Manager).
 - **리전 기반 격리** (`regions`) 및 런타임 기능(capability) 게이팅(`permission`).
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+mount core.subtle.constant_time.constant_time_eq_text;
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+    assert_eq(join(pub_val.label, sec_val.label), Label.Secret);
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+    assert(constant_time_eq_text(&"sig_v1", &"sig_v1"));
+}
+```
+
+## 보안 하위 모듈 선택하기 {#choosing-a-security-submodule}
+
+| 목적 | 하위 모듈 | 가이드 |
+|---|---|---|
+| 키 파생 또는 비밀번호 해싱 | `core.security.kdf.{hkdf, pbkdf2, argon2}`, `core.security.password_hash` | [`kdf`](./security/kdf) |
+| 인증된 암호화 (AEAD) | `core.security.aead` (AES-GCM, ChaCha20-Poly1305), `core.security.hpke` | [`aead`](./security/aead) |
+| 전자 서명 및 키 교환 | `core.security.ecc` (Ed25519, X25519, P-256, BLS12-381), `core.security.pq` (ML-KEM, ML-DSA) | [`ecc`](./security/ecc) / [`pq`](./security/pq) |
+| 웹 / API 토큰 및 인증 | `core.security.{jwt, cose, otp, token, webauthn, oidc}` | [`auth-primitives`](./security/auth-primitives) |
+| 클라우드 시크릿 및 워크로드 신원 | `core.security.secrets.{vault, aws, gcp}`, `core.security.spiffe` | [`secrets`](./security/secrets) / [`spiffe`](./security/spiffe) |
+| PKI, 머클 로그, 공급망 | `core.security.{x509, merkle, transparency_log, provenance, tuf, sigstore}` | 아래에서 다룸 |
+| 런타임 레이블, 리전, 권한 | `core.security.{labels, regions, permission}` | [`labels`](./security/labels) / [`regions`](./security/regions) / [`capabilities`](./security/capabilities) |
+| 상수 시간 비교 및 제로화 | `core.subtle.{constant_time, zeroize}` (Ring 1.5) | [`subtle`](./subtle) |
 
 :::info{title="해시, MAC, 난수 생성 및 상수 시간 프리미티브는 Ring 1.5에 있습니다"}
 바이트 수준의 다이제스트, MAC, 엔트로피 및 상수 시간/제로화(zeroization)

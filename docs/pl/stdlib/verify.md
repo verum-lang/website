@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Pokrycie regresyjne w interpreterze obejmuje core.verify.level (wszystkie dwanaście wariantów VerificationLevel, kanoniczne parsowanie, rzutowanie porządkowe i predykaty możliwości). coherence, kernel_v0 oraz kernel_soundness są niezweryfikowane w inwentarzu zgodności; attempt, certificate, kernel_self_soundness, codegen_soundness oraz separation_soundness pozostają niezaudytowane."
 locale: "pl"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/pl/docs/stdlib/verify"
 ---
 
@@ -38,6 +38,17 @@ kompilatora Verum. Dzieli się wyraźnie na dwie powierzchnie:
      przebiegów kompilatora.
    - `core.verify.separation_soundness`: aksjomat rozładowania wyrównania
      powierzchni logiki separacji.
+
+## Mapowanie poziomów na atrybuty i tryby CLI {#level-attribute-mapping}
+
+| Adnotacja `@verify(...)` | `core.verify.level.VerificationLevel` | `verum verify --mode` | Gwarancja |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | Wyłącznie sprawdzenia asercji w czasie wykonania |
+| `@verify(static)` | `Static` | `proof` | Szybkie rozładowanie składniowe / przepływu danych bez ciężkiego SMT |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (domyślnie) | Standardowa weryfikacja SMT uściśleń i kontraktów |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Wydłużony limit czasu, wyścig portfelowy (portfolio race), terminacja i niezmienniki |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Krzyżowo zwalidowane zobowiązania + certyfikaty dowodów ponownie sprawdzone przez jądro |
+| `@verify(synthesize)` | `Synthesize` | `proof` | Synteza świadków (modalnie ortogonalne ograniczenie górne) |
 
 :::note{title="Powierzchnia polityk i poświadczeń, a nie solwer czasu wykonania"}
 Kompilator zarządza rozwiązywaniem SMT, ekstrakcją dowodów, odtwarzaniem w jądrze

@@ -4,7 +4,7 @@ title: Bonnes pratiques
 description: Les schémas de conception vers lesquels convergent la bibliothèque standard et le code Verum en production.
 locale: "fr"
 canonicalId: "guides/best-practices"
-canonicalSha256: "eeaa67f1dcfd6845"
+canonicalSha256: "efe206b7997746bc"
 slug: "/fr/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,18 @@ slug: "/fr/docs/guides/best-practices"
 
 Idiomes et principes d'organisation vers lesquels convergent les utilisateurs expérimentés.
 Courts, assumés et justifiés.
+
+## Du problème à l'idiome Verum {#problem-to-idiom}
+
+| Problème | Construction Verum idiomatique | Pour en savoir plus |
+|---|---|---|
+| Imposer les invariants métier aux frontières | Types de raffinement (`Int { self > 0 }`) + newtypes | [Recettes → Raffinements](/fr/docs/cookbook/refinements) |
+| Propager proprement les erreurs typées | `Result<T, E>` + `?` + `throws(...)` | [Langage → Gestion des erreurs](/fr/docs/language/error-handling) |
+| Injecter DB / Logger / Clock simulables | `context` + `using [...]` + `provide` | [Langage → Système de contextes](/fr/docs/language/context-system) |
+| Exécuter des tâches concurrentes avec nettoyage garanti | `nursery { spawn ... }` + `join_all` | [Stdlib → `core.async`](/fr/docs/stdlib/async) |
+| Garder un état partagé sûr sans durées de vie | `&T` (CBGR), `&checked T`, `Mutex<T>`, `Shared<T>` | [Recettes → Références](/fr/docs/cookbook/references) |
+| Tester systématiquement lois et cas limites | `@test`, `@test_case`, `@property` sous `tests/` | [Outillage → Tests](/fr/docs/tooling/testing) |
+| Prouver exhaustivement les invariants critiques | `requires` / `ensures` / `invariant` + `verum verify` | [Vérification → Contrats](/fr/docs/verification/contracts) |
 
 ## Modélisez votre domaine, puis vos données {#model-your-domain-then-your-data}
 

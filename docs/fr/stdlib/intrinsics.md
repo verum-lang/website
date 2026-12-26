@@ -6,7 +6,7 @@ status: partial
 status_detail: "La couverture de conformité en interpréteur et en natif couvre les intrinsèques arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor et gpu, avec des lacunes documentées en Tier-1 AOT par sous-module suivies dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/fr/docs/stdlib/intrinsics"
 ---
 
@@ -17,6 +17,19 @@ du processeur ou de l'environnement d'exécution. Les modules de plus haut nivea
 de la bibliothèque standard encapsulent ces primitives derrière des API sûres ;
 cette page recense la surface brute destinée aux auteurs de l'environnement
 d'exécution, aux développeurs de pilotes et aux spécialistes de la micro-optimisation.
+
+## Privilégier les API de haut niveau de la bibliothèque standard {#prefer-high-level-apis}
+
+La plupart du code applicatif doit monter les enveloppes sûres de plus haut niveau plutôt que d'appeler directement `core.intrinsics.*` :
+
+| Domaine d'intrinsèques | Module de haut niveau à utiliser à la place |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | Méthodes propres sur `Int`, `Float`, `UInt*`, `Int*` dans [`core.base`](/fr/docs/stdlib/base) |
+| `float` (trigonométrie élémentaire, exp, sqrt, arrondi) | [`core.math`](/fr/docs/stdlib/math) |
+| `atomic` (chargements, écritures, CAS, barrières) | `AtomicInt`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering` dans [`core.sync`](/fr/docs/stdlib/sync) |
+| `memory` (allocation, copie, non initialisé) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` dans [`core.base`](/fr/docs/stdlib/base) et [`core.mem`](/fr/docs/stdlib/mem) |
+| `simd` / `tensor` / `gpu` | [`core.simd`](/fr/docs/stdlib/simd), `core.math.tensor` et [`core.math`](/fr/docs/stdlib/math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](/fr/docs/stdlib/sys) et [`core.runtime`](/fr/docs/stdlib/runtime) |
 
 ### Couches d'anneaux : Anneau 0 vs Anneau 1 {#ring-layering-ring-0-vs-ring-1}
 

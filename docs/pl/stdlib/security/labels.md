@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domena). Zestaw core-tests/security/labels posiada pokrycie regresyjne interpretera obejmujące warianty Label, konstrukcję Labeled, porządek flows_to oraz join."
 locale: "pl"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3d56713f3c7c8179"
+canonicalSha256: "3f0c48aed5792b76"
 slug: "/pl/docs/stdlib/security/labels"
 ---
 
@@ -20,6 +20,32 @@ czasu wykonania: wartość `Labeled<Text>` z etykietą `Secret` oraz wartość
 `Labeled<Text>` z etykietą `Public` mają ten sam typ. Opakowanie nie zapobiega
 automatycznie przedostaniu się informacji do dziennika, odpowiedzi ani innego wyjścia.
 
+## Szybki start {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+}
+```
+
+### Podsumowanie API {#api-summary}
+
+| Symbol | Sygnatura | Rola |
+|---|---|---|
+| `labeled` | `fn<T>(label: Label, value: T) -> Labeled<T>` | Dołącza znacznik klasyfikacji czasu wykonania (`public label`, `public value`) |
+| `flows_to` | `fn(lo: Label, hi: Label) -> Bool` | Sprawdza porządek kanoniczny (`Public <= Internal <= Secret <= TopSecret`) lub identyczne `Custom { name }` |
+| `join` | `fn(a: Label, b: Label) -> Label` | Kres górny na etykietach kanonicznych (nieporównywalne etykiety niestandardowe przechodzą w `TopSecret`) |
+| `combine` | `fn<T, U>(a: Labeled<T>, b: Labeled<U>, op: fn(T, U) -> T) -> Labeled<T>` | Stosuje `op` do wartości i oznacza wynik etykietą `join(a.label, b.label)` |
+
 ## Etykiety i porządek {#labels-and-ordering}
 
 ```verum
@@ -32,7 +58,7 @@ public type Label is
     | Internal
     | Secret
     | TopSecret
-    | Custom { name: Text };
+    | Custom { public name: Text };
 ```
 
 `flows_to(lo, hi)` zwraca wartość `Bool` zgodnie z następującym porządkiem kanonicznym:

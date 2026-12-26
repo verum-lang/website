@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Yorumlayıcı gerileme kapsamı core.verify.level modülünü çalıştırır (on iki VerificationLevel varyantının tamamı, kurallı ayrıştırma, sıra izdüşümü ve yetenek yüklemleri). coherence, kernel_v0 ve kernel_soundness uyumluluk envanterinde doğrulanmamış (unverified) durumdadır; attempt, certificate, kernel_self_soundness, codegen_soundness ve separation_soundness ise denetlenmemiş (unaudited) durumdadır."
 locale: "tr"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/tr/docs/stdlib/verify"
 ---
 
@@ -39,6 +39,17 @@ tamamlayıcısıdır. İki yüzeye net biçimde ayrılır:
      deşarj aksiyomu.
    - `core.verify.separation_soundness`: ayrım mantığı yüzey hizalama
      deşarj aksiyomu.
+
+## Düzeyleri özniteliklere ve CLI kiplerine eşleme {#level-attribute-mapping}
+
+| `@verify(...)` ek açıklaması | `core.verify.level.VerificationLevel` | `verum verify --mode` | Güvence |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | Yalnızca çalışma zamanı doğrulama denetimleri |
+| `@verify(static)` | `Static` | `proof` | Ağır SMT olmadan hızlı sözdizimsel / veri akışı deşarjı |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (varsayılan) | İyileştirmelerin ve sözleşmelerin standart SMT doğrulaması |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Genişletilmiş zaman aşımı, portföy yarışı, sonlanma ve değişmezler |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Çapraz doğrulanan yükümlülükler + çekirdekçe yeniden denetlenen kanıt sertifikaları |
+| `@verify(synthesize)` | `Synthesize` | `proof` | Tanık sentezi (kipli olarak dikgen üst sınır) |
 
 :::note{title="Çalışma zamanı çözücüsü değil, ilke ve doğrulama yüzeyi"}
 SMT çözümleme, kanıt çıkarımı, çekirdek yeniden oynatma ve sertifika

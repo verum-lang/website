@@ -4,13 +4,25 @@ title: 最佳實務
 description: 標準程式庫與生產環境 Verum 程式碼共同收斂出的慣用模式。
 locale: "zh-tw"
 canonicalId: "guides/best-practices"
-canonicalSha256: "eeaa67f1dcfd6845"
+canonicalSha256: "efe206b7997746bc"
 slug: "/zh-tw/docs/guides/best-practices"
 ---
 
 # 最佳實務 {#best-practices}
 
 資深開發者共同收斂出的慣用法與組織原則。簡潔、有明確立場，並附上原因說明。
+
+## 問題與 Verum 慣用法對照 {#problem-to-idiom}
+
+| 問題 | 慣用的 Verum 結構 | 延伸閱讀 |
+|---|---|---|
+| 在邊界處強制執行領域不變量 | 精化型別（`Int { self > 0 }`）+ 新類型（newtype） | [實戰範例 → 精化型別](/zh-tw/docs/cookbook/refinements) |
+| 簡潔地傳播具型別錯誤 | `Result<T, E>` + `?` + `throws(...)` | [語言規格 → 錯誤處理](/zh-tw/docs/language/error-handling) |
+| 注入可模擬的 DB / Logger / Clock | `context` + `using [...]` + `provide` | [語言規格 → 上下文系統](/zh-tw/docs/language/context-system) |
+| 執行具備清理保證的並行任務 | `nursery { spawn ... }` + `join_all` | [標準程式庫 → `core.async`](/zh-tw/docs/stdlib/async) |
+| 不需生命週期標註即可安全維護共享狀態 | `&T`（CBGR）、`&checked T`、`Mutex<T>`、`Shared<T>` | [實戰範例 → 參考](/zh-tw/docs/cookbook/references) |
+| 系統化地測試定律與邊界案例 | 位於 `tests/` 下的 `@test`、`@test_case`、`@property` | [工具鏈 → 測試](/zh-tw/docs/tooling/testing) |
+| 窮舉式證明關鍵不變量 | `requires` / `ensures` / `invariant` + `verum verify` | [驗證 → 契約](/zh-tw/docs/verification/contracts) |
 
 ## 先為領域建模，再為資料建模 {#model-your-domain-then-your-data}
 

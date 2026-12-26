@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Interpreter-Regressionstests decken core.verify.level ab (alle zwölf VerificationLevel-Varianten, kanonisches Parsing, Ordinalprojektion und Fähigkeitsprädikate). coherence, kernel_v0 und kernel_soundness sind im Konformitätsinventar unverifiziert; attempt, certificate, kernel_self_soundness, codegen_soundness und separation_soundness sind ungeprüft."
 locale: "de"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/de/docs/stdlib/verify"
 ---
 
@@ -40,6 +40,17 @@ Verifikationspipeline von Verum. Es gliedert sich sauber in zwei Oberflächen:
      Compiler-Pässe.
    - `core.verify.separation_soundness`: Entladungsaxiom für die Angleichung
      der Separationslogik-Oberfläche.
+
+## Zuordnung von Graden zu Attributen und CLI-Modi {#level-attribute-mapping}
+
+| `@verify(...)`-Annotation | `core.verify.level.VerificationLevel` | `verum verify --mode` | Garantie |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | Nur Laufzeit-Assertion-Prüfungen |
+| `@verify(static)` | `Static` | `proof` | Schnelle syntaktische / Datenfluss-Entladung ohne schweres SMT |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (Standard) | Standard-SMT-Verifikation von Verfeinerungen und Verträgen |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Erweitertes Timeout, Portfolio-Race, Terminierung & Invarianten |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Kreuzvalidierte Beweisverpflichtungen + kernelgeprüfte Beweiszertifikate |
+| `@verify(synthesize)` | `Synthesize` | `proof` | Zeugensynthese (modal orthogonale obere Schranke) |
 
 :::note{title="Richtlinien- und Attestierungsoberfläche, kein Laufzeit-Solver"}
 Der Compiler verantwortet SMT-Solving, Beweisextraktion, Kernel-Replay und

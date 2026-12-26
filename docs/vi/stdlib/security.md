@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các nguyên thủy mật mã (KDF, bộ mã hóa, AEAD, ECC, PQ, ZK), JWT, nhãn bảo mật, quyền năng, bí mật, vùng cô lập, SPIFFE và các mô-đun X.509/chuỗi cung ứng có độ bao phủ partial và regression-only trên core-tests/security/*."
 locale: "vi"
 canonicalId: "stdlib/security"
-canonicalSha256: "9ca9869308baff09"
+canonicalSha256: "89bfbab6c996626b"
 slug: "/vi/docs/stdlib/security"
 ---
 
@@ -35,6 +35,39 @@ phân loại thời điểm chạy và cô lập dựa trên vùng:
   GCP Secret Manager).
 - **Cô lập dựa trên vùng** (`regions`) và kiểm soát quyền năng thời điểm chạy
   (`permission`).
+
+## Khởi đầu nhanh {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+mount core.subtle.constant_time.constant_time_eq_text;
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+    assert_eq(join(pub_val.label, sec_val.label), Label.Secret);
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+    assert(constant_time_eq_text(&"sig_v1", &"sig_v1"));
+}
+```
+
+## Chọn mô-đun con bảo mật {#choosing-a-security-submodule}
+
+| Mục tiêu | Mô-đun con | Hướng dẫn |
+|---|---|---|
+| Dẫn xuất khóa hoặc băm mật khẩu | `core.security.kdf.{hkdf, pbkdf2, argon2}`, `core.security.password_hash` | [`kdf`](./security/kdf) |
+| Mã hóa xác thực (AEAD) | `core.security.aead` (AES-GCM, ChaCha20-Poly1305), `core.security.hpke` | [`aead`](./security/aead) |
+| Chữ ký số & trao đổi khóa | `core.security.ecc` (Ed25519, X25519, P-256, BLS12-381), `core.security.pq` (ML-KEM, ML-DSA) | [`ecc`](./security/ecc) / [`pq`](./security/pq) |
+| Token web / API & xác thực | `core.security.{jwt, cose, otp, token, webauthn, oidc}` | [`auth-primitives`](./security/auth-primitives) |
+| Bí mật đám mây & định danh workload | `core.security.secrets.{vault, aws, gcp}`, `core.security.spiffe` | [`secrets`](./security/secrets) / [`spiffe`](./security/spiffe) |
+| PKI, nhật ký Merkle, chuỗi cung ứng | `core.security.{x509, merkle, transparency_log, provenance, tuf, sigstore}` | Trình bày bên dưới |
+| Nhãn thời điểm chạy, vùng cô lập, quyền hạn | `core.security.{labels, regions, permission}` | [`labels`](./security/labels) / [`regions`](./security/regions) / [`capabilities`](./security/capabilities) |
+| So sánh thời gian hằng số & xóa trắng bộ nhớ | `core.subtle.{constant_time, zeroize}` (Ring 1.5) | [`subtle`](./subtle) |
 
 :::info{title="Hàm băm, MAC, số ngẫu nhiên và các nguyên thủy thời gian hằng số nằm ở Ring 1.5"}
 Các nguyên thủy cấp byte cho hàm băm rút gọn (digest), MAC, entropy và thao tác thời gian hằng số/xóa trắng bộ nhớ

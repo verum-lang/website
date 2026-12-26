@@ -4,13 +4,24 @@ title: "テストレシピ集"
 description: "Verum ドキュメント: テストレシピ集。"
 locale: "ja"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "05542559ca4d96ee"
+canonicalSha256: "89507d45165506bd"
 slug: "/ja/docs/cookbook/testing-recipes"
 ---
 
 # テストレシピ集 {#testing-recipes}
 
 最もよく登場するテストパターン向けの、コピー＆ペーストしてすぐ使える短いスニペット集です。より詳しい解説については **[ガイド → テストのベストプラクティス](/ja/docs/guides/testing-best-practices)** を参照してください。
+
+## 属性とアサーションのチートシート {#testing-cheat-sheet}
+
+| 構文・属性 | 目的 |
+|---|---|
+| `@test` | `tests/*.vr` 配下で検出される単体テストまたは統合テスト |
+| `@test_case(a, b, expected)` | パラメータ化されたテーブル駆動テストの 1 行 |
+| `@property` | ランダム化プロパティテスト（デフォルト `256` ケース＋シュリンキング） |
+| `@should_panic` / `@ignore("reason")` | パニック発生の検証 / 一時的にピン留めされたテスト |
+| `assert(cond)` / `assert_eq(a, b)` / `assert_ne(a, b)` | 組み込みアサーション（`!` 接尾辞なし） |
+| `assert_approx_eq(left, right, eps)` | 位置引数による浮動小数点数の許容誤差アサーション |
 
 ## ラウンドトリップ特性（エンコード → デコード = 恒等） {#round-trip-property-encode-decode-identity}
 

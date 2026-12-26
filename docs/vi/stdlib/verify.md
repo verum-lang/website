@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Độ phủ hồi quy trên trình thông dịch thực thi core.verify.level (cả mười hai biến thể VerificationLevel, phân tích cú pháp chuẩn tắc, phép chiếu thứ tự và các vị từ năng lực). coherence, kernel_v0 và kernel_soundness chưa được xác minh trong danh mục tuân thủ; attempt, certificate, kernel_self_soundness, codegen_soundness và separation_soundness chưa được kiểm toán."
 locale: "vi"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/vi/docs/stdlib/verify"
 ---
 
@@ -38,6 +38,17 @@ sở hữu. Mô-đun này tách rạch ròi thành hai bề mặt:
      của trình biên dịch.
    - `core.verify.separation_soundness`: tiên đề giải trừ căn chỉnh bề mặt
      logic tách (separation logic).
+
+## Ánh xạ mức độ với thuộc tính và chế độ CLI {#level-attribute-mapping}
+
+| Chú thích `@verify(...)` | `core.verify.level.VerificationLevel` | `verum verify --mode` | Đảm bảo |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | Chỉ kiểm tra khẳng định tại thời điểm chạy |
+| `@verify(static)` | `Static` | `proof` | Giải trừ cú pháp / luồng dữ liệu nhanh không cần SMT nặng |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (mặc định) | Kiểm chứng SMT tiêu chuẩn cho kiểu tinh chỉnh và hợp đồng |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Thời gian chờ mở rộng, chạy đua portfolio, kiểm chứng dừng & bất biến |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Nghĩa vụ kiểm chứng chéo + chứng chỉ chứng minh được nhân kiểm tra lại |
+| `@verify(synthesize)` | `Synthesize` | `proof` | Tổng hợp chứng nhân (cận trên trực giao theo phương thức) |
 
 :::note{title="Bề mặt chính sách và chứng thực, không phải bộ giải thời gian chạy"}
 Trình biên dịch sở hữu việc giải SMT, trích xuất chứng minh, phát lại bằng nhân

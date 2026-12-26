@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR-ThinRef/FatRef-Layout, Capability-Masken, generationale Arenen, Hazard-Pointer, Epochen-Rückgewinnung und Allokator-Größenklassen verfügen über partielle Interpreter- und native Abdeckung in core-tests/mem/*."
 locale: "de"
 canonicalId: "stdlib/mem"
-canonicalSha256: "28325ed3ed4d9eff"
+canonicalSha256: "d2b6fe42891a92bf"
 slug: "/de/docs/stdlib/mem"
 ---
 
@@ -35,6 +35,17 @@ fn main() {
     arena.destroy();
 }
 ```
+
+## Eine Allokationsstrategie wählen {#choosing-an-allocation-strategy}
+
+| Bedarf | Typ / Modul | Umfang & Overhead |
+|---|---|---|
+| Einzelner Heap-besessener Wert | `Heap<T>` (`core.base` / Prelude) | Eindeutiger Eigentümer, deterministischer Drop, CBGR-verfolgt |
+| Gemeinsame Eigentümerschaft über Tasks hinweg | `Shared<T>` / `Weak<T>` (`core.base` / Prelude) | Atomarer Refcount + zyklenbrechende schwache Referenzen |
+| Massenallokationen pro Request/Frame gemeinsam freigeben | `GenerationalArena` (`core.mem.arena`) | Schnelle Bump-Allokation + vollständiges Arena-`reset()` |
+| Sperrfreie nebenläufige Lesezugriffe mit verzögerter Freigabe | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Sichere sperrfreie Rückgewinnung ohne globale Locks |
+| Abschwächung von Lese-/Schreib-/Delegationsrechten auf Rohzeigern | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Explizite Capability-Bitmasken-Prüfungen |
+| Eigene Slab- / Größenklassen-Allokation | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 Größenklassen im Mimalloc-Stil für Laufzeit-Interna |
 
 ## Modulstatus {#module-status}
 

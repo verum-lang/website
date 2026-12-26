@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domain). Набор core-tests/security/labels содержит регрессионное покрытие интерпретатора для вариантов Label, конструирования Labeled, упорядочения flows_to и операции join."
 locale: "ru"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3d56713f3c7c8179"
+canonicalSha256: "3f0c48aed5792b76"
 slug: "/ru/docs/stdlib/security/labels"
 ---
 
@@ -20,6 +20,32 @@ slug: "/ru/docs/stdlib/security/labels"
 `Public` имеют один и тот же тип. Обёртка не предотвращает автоматически
 попадание информации в журнал, ответ или другой вывод.
 
+## Быстрый старт {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+}
+```
+
+### Сводка API {#api-summary}
+
+| Символ | Сигнатура | Роль |
+|---|---|---|
+| `labeled` | `fn<T>(label: Label, value: T) -> Labeled<T>` | Прикрепить тег классификации времени выполнения (`public label`, `public value`) |
+| `flows_to` | `fn(lo: Label, hi: Label) -> Bool` | Проверить канонический порядок (`Public <= Internal <= Secret <= TopSecret`) или одинаковые `Custom { name }` |
+| `join` | `fn(a: Label, b: Label) -> Label` | Точная верхняя грань для канонических меток (несравнимые пользовательские метки дают `TopSecret`) |
+| `combine` | `fn<T, U>(a: Labeled<T>, b: Labeled<U>, op: fn(T, U) -> T) -> Labeled<T>` | Применить `op` к значениям и пометить результат меткой `join(a.label, b.label)` |
+
 ## Метки и упорядочение {#labels-and-ordering}
 
 ```verum
@@ -32,7 +58,7 @@ public type Label is
     | Internal
     | Secret
     | TopSecret
-    | Custom { name: Text };
+    | Custom { public name: Text };
 ```
 
 `flows_to(lo, hi)` возвращает `Bool` в соответствии со следующим каноническим упорядочением:

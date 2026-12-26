@@ -3,7 +3,7 @@ sidebar_position: 3
 title: text
 description: "Text, Char, biçim dizgileri, düzenli ifadeler, etiketli sabitler, büyük/küçük harf katlama, TextBuilder, sayısal metin gösterimleri."
 status: partial
-status_detail: "Metin ve karakter API'leri kısmi yorumlayıcı ve yerel kapsamına sahiptir. Kapsanan modül kontrolleri çekirdek metin, karakterler, büyük/küçük harf katlama, oluşturucu (builder), biçimlendirme, düzenli ifadeler, etiketli sabitler, baytlar, yazma-anında-kopyalama (copy-on-write) ve depolamayı içerir. Sayısal biçimlendirme ve süreçler arası paylaşılan gerileme (regression) durumlarında kısıtlamalar sürmektedir. Aralık dışı dilimleme (slice) çağrıları bildirilen sınır sözleşmesini uygulamak yerine sessizce kırpar; Dilimleme bölümüne bakın."
+status_detail: "Metin ve karakter API'leri kısmi yorumlayıcı ve yerel kapsamına sahiptir. Kapsanan modül kontrolleri çekirdek metin, karakterler, büyük/küçük harf katlama, oluşturucu (builder), biçimlendirme, düzenli ifadeler, etiketli sabitler, baytlar, yazma-anında-kopyalama (copy-on-write) ve depolamayı içerir. Sayısal biçimlendirme ve süreçler arası paylaşılan gerileme (regression) durumlarında kısıtlamalar sürmektedir."
 status_defects:
   - area: "metin"
     summary: "İki sabitleme (pin) kalmıştır ve ikisi de yalnızca birden fazla test aynı süreci paylaştığında ortaya çıkar: Less yanıtı veren bir karşılaştırma üzerinden sıralama ve biçimlendirilmiş bir dizgi oluşturan bir katlama (fold). İkisi de tek başına çalışan bir programda yeniden üretilemez."
@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` ağaçtaki en zayıf modüldür — bir tam sayı alıcısı üzerindeki negasyon dağıtılmaz ve bunun ardından gelen hatalar bundan kaynaklanır. `bigint` tamdır."
 locale: "tr"
 canonicalId: "stdlib/text"
-canonicalSha256: "347ef8cbc138554b"
+canonicalSha256: "d5aa294fe9d57961"
 slug: "/tr/docs/stdlib/text"
 ---
 
@@ -39,6 +39,17 @@ vermez. Bu alanlar taşınabilir bir harici ABI tanımlamaz.
 
 - **Halka yerleşimi (`core/rings.toml`):** `text.text`, `text.char` ve `text.binary64` (IEEE 754 ondalık-binary64 ayrıştırması) **Ring 0 (`primitive`)** katmanında yer alır ve `Text`, `core.prelude` tarafından otomatik olarak yeniden dışa aktarılır. `core.text` şemsiyesi ile `format`, `regex`, `builder`, `case_fold`, `tagged_literals` ve `numeric` **Ring 2 (`data`)** katmanındadır.
 - **Bağlama (mount) yolu:** `Text` herhangi bir `mount` olmadan kullanılabilir; ek yardımcıları `core.text.{...}`, `core.text.prelude.*` veya belirli alt modüllerden (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`) bağlayın.
+
+### Bir bakışta dönüşümler {#text-conversions}
+
+| Kaynak → Hedef | Deyimsel ifade | Notlar |
+|---|---|---|
+| `Text` → `&Text` | `&s` (veya `&"literal"`) | Sıfır kopyalamalı ödünç alma; `&Text` parametreleri için gereklidir |
+| `Text` → `&[Byte]` | `s.as_bytes()` | Ayırma yapmadan UTF-8 bayt dilimi |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | UTF-8 doğrulaması yapar |
+| Yinelenen birleştirme → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Döngülerde karesel yeniden ayırmaları önler |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | `Result` döndüren denetimli ayrıştırma |
+| Keyfi duyarlıklı tamsayılar / ondalıklar | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) ve `Decimal` |
 
 ```verum
 mount core.text.builder.TextBuilder;

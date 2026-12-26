@@ -6,7 +6,7 @@ status: partial
 status_detail: "Покриття відповідності в інтерпретаторі та нативному виконанні охоплює арифметичні, побітові, конверсійні, з рухомою комою, пам'яттєві, атомарні, керувальні, type_info, simd, тензорні та gpu-інтринсики, із задокументованими прогалинами Tier-1 AOT за підмодулями в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/uk/docs/stdlib/intrinsics"
 ---
 
@@ -16,6 +16,19 @@ slug: "/uk/docs/stdlib/intrinsics"
 й середовища виконання. Вищорівневі модулі стандартної бібліотеки обгортають їх
 у безпечні API; на цій сторінці перелічено сиру поверхню для авторів
 середовища виконання, розробників драйверів та спеціалістів із мікрооптимізації.
+
+## Віддавайте перевагу високорівневим API стандартної бібліотеки {#prefer-high-level-apis}
+
+Більшість прикладного коду має підключати безпечні високорівневі обгортки замість прямих викликів `core.intrinsics.*`:
+
+| Група інтринсиків | Використовуйте цей високорівневий модуль |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | Власні методи на `Int`, `Float`, `UInt*`, `Int*` у [`core.base`](./base) |
+| `float` (елементарна тригонометрія, `exp`, `sqrt`, округлення) | [`core.math`](./math) |
+| `atomic` (завантаження, збереження, CAS, бар’єри) | `AtomicInt`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering` у [`core.sync`](./sync) |
+| `memory` (алокація, копіювання, `uninit`) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` у [`core.base`](./base) та [`core.mem`](./mem) |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` та [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) та [`core.runtime`](./runtime) |
 
 ### Розподіл за кільцями: Кільце 0 проти Кільця 1 {#ring-layering-ring-0-vs-ring-1}
 

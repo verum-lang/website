@@ -6,7 +6,7 @@ status: partial
 status_detail: "La disposición CBGR ThinRef/FatRef, las máscaras de capacidades, las arenas generacionales, los punteros de riesgo, la recuperación por épocas y las clases de tamaño del asignador cuentan con cobertura partial en intérprete y nativo en core-tests/mem/*."
 locale: "es"
 canonicalId: "stdlib/mem"
-canonicalSha256: "28325ed3ed4d9eff"
+canonicalSha256: "d2b6fe42891a92bf"
 slug: "/es/docs/stdlib/mem"
 ---
 
@@ -35,6 +35,17 @@ fn main() {
     arena.destroy();
 }
 ```
+
+## Cómo elegir una estrategia de asignación {#choosing-an-allocation-strategy}
+
+| Necesidad | Tipo / Módulo | Ámbito y sobrecarga |
+|---|---|---|
+| Valor único propiedad del montículo (*heap*) | `Heap<T>` (`core.base` / preludio) | Propietario único, liberación determinista, rastreado por CBGR |
+| Propiedad compartida entre tareas | `Shared<T>` / `Weak<T>` (`core.base` / preludio) | Conteo atómico de referencias + referencias débiles para romper ciclos |
+| Asignaciones masivas por petición o trama liberadas juntas | `GenerationalArena` (`core.mem.arena`) | Asignación rápida por puntero creciente (*bump*) + `reset()` de toda la arena |
+| Lecturas concurrentes libres de bloqueos con liberación diferida | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Recuperación segura libre de bloqueos sin bloqueos globales |
+| Atenuación de permisos de lectura/escritura/delegación en punteros crudos | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Comprobaciones explícitas mediante máscara de bits de capacidad |
+| Asignación personalizada por *slabs* / clases de tamaño | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 clases de tamaño estilo Mimalloc para internos del entorno de ejecución |
 
 ## Estado del módulo {#module-status}
 

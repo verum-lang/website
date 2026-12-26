@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Регрессионные тесты интерпретатора покрывают core.verify.level (все двенадцать вариантов VerificationLevel, канонический разбор, проекцию на ординалы и предикаты возможностей). Модули coherence, kernel_v0 и kernel_soundness не подтверждены в инвентаре соответствия; attempt, certificate, kernel_self_soundness, codegen_soundness и separation_soundness не прошли аудит."
 locale: "ru"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/ru/docs/stdlib/verify"
 ---
 
@@ -41,6 +41,17 @@ slug: "/ru/docs/stdlib/verify"
      проходов компилятора.
    - `core.verify.separation_soundness`: аксиома разгрузки согласования
      поверхности логики разделения.
+
+## Сопоставление уровней с атрибутами и режимами CLI {#level-attribute-mapping}
+
+| Аннотация `@verify(...)` | `core.verify.level.VerificationLevel` | `verum verify --mode` | Гарантия |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | Только проверки утверждений во время выполнения |
+| `@verify(static)` | `Static` | `proof` | Быстрое синтаксическое / dataflow-подтверждение без тяжёлого SMT |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (по умолчанию) | Стандартная SMT-верификация уточнений и контрактов |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Увеличенный таймаут, портфель решателей, завершаемость и инварианты |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Перекрёстно проверенные обязательства + перепроверенные ядром сертификаты доказательств |
+| `@verify(synthesize)` | `Synthesize` | `proof` | Синтез свидетелей (модально ортогональная верхняя граница) |
 
 :::note{title="Поверхность политик и аттестации, а не решатель времени выполнения"}
 Компилятор владеет SMT-решением, извлечением доказательств, воспроизведением в

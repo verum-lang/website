@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR ThinRef/FatRef 配置、權能遮罩、世代 arena、危險指標（hazard pointer）、epoch 回收機制與配置器大小分類在 core-tests/mem/* 中具備直譯器與原生的 partial 涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/mem"
-canonicalSha256: "28325ed3ed4d9eff"
+canonicalSha256: "d2b6fe42891a92bf"
 slug: "/zh-tw/docs/stdlib/mem"
 ---
 
@@ -35,6 +35,17 @@ fn main() {
     arena.destroy();
 }
 ```
+
+## 選擇配置策略 {#choosing-an-allocation-strategy}
+
+| 需求 | 型別 / 模組 | 適用範圍與開銷 |
+|---|---|---|
+| 單一堆積擁有的值 | `Heap<T>`（`core.base` / prelude） | 唯一擁有者、決定性釋放（drop）、受 CBGR 追蹤 |
+| 跨任務共享所有權 | `Shared<T>` / `Weak<T>`（`core.base` / prelude） | 原子參考計數 + 打破循環參照的弱參考 |
+| 成批配置並於請求／框架結束時一併釋放 | `GenerationalArena`（`core.mem.arena`） | 快速指標推進式配置 + 整個 arena 的 `reset()` |
+| 無鎖並行讀取搭配延遲釋放 | `HazardPointer` / `EpochManager`（`core.mem.{hazard, epoch}`） | 無需全域鎖的安全無鎖回收機制 |
+| 縮減原始指標的讀／寫／委派權限 | `CAP_*`、`delegate_capability`（`core.mem.capability`） | 明確的權能位元遮罩檢查 |
+| 自訂 slab / 大小分類配置 | `LocalHeap`、`Segment`（`core.mem.allocator`） | 供執行期內部使用的 73 種 Mimalloc 風格大小分類 |
 
 ## 模組狀態 {#module-status}
 

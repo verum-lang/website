@@ -4,7 +4,7 @@ title: Guide de style
 description: Nommage, formatage, importations, idiomes — les conventions suivies par la bibliothèque standard.
 locale: "fr"
 canonicalId: "guides/style-guide"
-canonicalSha256: "dd9ca5ee77cad33e"
+canonicalSha256: "08356a89531bbc36"
 slug: "/fr/docs/guides/style-guide"
 ---
 
@@ -12,6 +12,17 @@ slug: "/fr/docs/guides/style-guide"
 
 Conventions utilisées par `core/` et le compilateur lui-même. Appliquées par
 `verum fmt` ; imposées (avec surcharges possibles) par `verum lint`.
+
+## Aide-mémoire synthétique {#style-cheat-sheet}
+
+| Élément | Convention | Exemple |
+|---|---|---|
+| Types, enregistrements, variantes somme, protocoles | `UpperCamelCase` | `type UserId is (Int);`, `Maybe.Some(v)` |
+| Fonctions, méthodes, variables locales, champs, modules | `snake_case` | `fn parse_header(&self)`, `core.net.http` |
+| Constantes et variables statiques | `SCREAMING_SNAKE_CASE` | `const MAX_RETRIES: Int = 5;` |
+| Visibilité | `public`, `public(cog)`, `public(super)`, privé par défaut | `public fn open(...)` |
+| Formatage (`verum.toml` `[fmt]`) | 4 espaces, `max_width = 100`, virgules finales, `mount` triés | `verum fmt --check` |
+| Tests | `@test` / `@property` de premier niveau sous `tests/*.vr` | `verum test` |
 
 ## Nommage {#naming}
 

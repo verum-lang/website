@@ -4,7 +4,7 @@ title: Dari TypeScript
 description: "Untuk pengembang web — pemetaan tingkat tinggi konsep TS ke Verum."
 locale: "id"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "99c936b764263b0f"
+canonicalSha256: "1c6d08fdd11a9a7d"
 slug: "/id/docs/migrating/from-typescript"
 ---
 
@@ -14,6 +14,14 @@ Verum memiliki naluri yang sama dengan TypeScript dalam mengutamakan tipe statis
 lebih jauh: tipe diperiksa oleh pemecah SMT, bukan sekadar sistem tipe
 struktural, dan tipe tersebut tidak tersisa sama sekali saat waktu jalan — tipe dihapus
 sepenuhnya setelah verifikasi.
+
+:::tip{title="5 galat kompilator pertama yang sering ditemui pengembang TypeScript"}
+1. **Parameter `&Text` pinjaman (`E400`):** `"hello"` adalah `Text` yang dimiliki; kirimkan `&"hello"` ketika tanda tangan fungsi mengharapkan `&Text`.
+2. **Tidak ada `null` atau `undefined`:** nilai opsional menggunakan `Maybe.Some(v)` / `Maybe.None`, dan pemanggilan yang dapat gagal mengembalikan `Result.Ok(v)` / `Result.Err(e)` dengan `?`.
+3. **Pengidentifikasi singkat tercadang (`E071`):** kata-kata seperti `view`, `checked`, `is`, dan `match` tidak dapat diikat di posisi variabel.
+4. **Impor eksplisit untuk pembantu OS / env:** `List`, `Map`, `Set`, `Text`, `Maybe`, dan `Result` berada di prelude, sedangkan argumen CLI berada di `mount core.base.env;`.
+5. **Menjalankan verifikasi SMT:** `verum check` hanya memeriksa tipe; jalankan `verum verify` untuk membuktikan tipe penyempurnaan dan kontrak.
+:::
 
 ## Referensi cepat {#quick-reference}
 

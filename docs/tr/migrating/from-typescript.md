@@ -4,7 +4,7 @@ title: "TypeScript'ten"
 description: "Web geliştiricileri için — TS kavramlarının Verum'a üst düzey eşleştirilmesi."
 locale: "tr"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "99c936b764263b0f"
+canonicalSha256: "1c6d08fdd11a9a7d"
 slug: "/tr/docs/migrating/from-typescript"
 ---
 
@@ -14,6 +14,14 @@ Verum, TypeScript'in statik türlere yönelme içgüdüsünü paylaşır, ancak 
 ileri gider: türler yalnızca yapısal bir tür sistemi tarafından değil, bir
 SMT çözücüsü tarafından denetlenir ve çalışma zamanında hiçbir şey olarak
 kalmazlar — doğrulamadan sonra tamamen silinirler.
+
+:::tip{title="TypeScript geliştiricilerinin karşılaştığı ilk 5 derleyici hatası"}
+1. **Ödünç alınmış `&Text` parametreleri (`E400`):** `"hello"` sahipli `Text` türündedir; bir işlev imzası `&Text` beklediğinde `&"hello"` geçin.
+2. **`null` veya `undefined` yoktur:** isteğe bağlı değerler `Maybe.Some(v)` / `Maybe.None` kullanır ve hata verebilen çağrılar `?` ile `Result.Ok(v)` / `Result.Err(e)` döndürür.
+3. **Ayrılmış kısa tanımlayıcılar (`E071`):** `view`, `checked`, `is` ve `match` gibi sözcükler değişken konumunda bağlanamaz.
+4. **OS / env yardımcıları için açık içe aktarmalar:** `List`, `Map`, `Set`, `Text`, `Maybe` ve `Result` ön yüklemede (prelude) yer alırken CLI argümanları `mount core.base.env;` içinde bulunur.
+5. **SMT doğrulamasını çalıştırma:** `verum check` yalnızca türleri denetler; iyileştirme türlerini ve sözleşmeleri kanıtlamak için `verum verify` çalıştırın.
+:::
 
 ## Hızlı başvuru {#quick-reference}
 

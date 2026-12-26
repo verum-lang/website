@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Кільце 5 (domain). core-tests/security/labels містить регресійне покриття в інтерпретаторі для варіантів Label, конструювання Labeled, порядку flows_to та join."
 locale: "uk"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3d56713f3c7c8179"
+canonicalSha256: "3f0c48aed5792b76"
 slug: "/uk/docs/stdlib/security/labels"
 ---
 
@@ -20,6 +20,32 @@ slug: "/uk/docs/stdlib/security/labels"
 однаковий тип. Обгортка не запобігає автоматично потраплянню інформації
 в журнал, відповідь або інший вивід.
 
+## Швидкий старт {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+}
+```
+
+### Огляд API {#api-summary}
+
+| Символ | Сигнатура | Роль |
+|---|---|---|
+| `labeled` | `fn<T>(label: Label, value: T) -> Labeled<T>` | Прикріплює мітку класифікації часу виконання (`public label`, `public value`) |
+| `flows_to` | `fn(lo: Label, hi: Label) -> Bool` | Перевіряє канонічне впорядкування (`Public <= Internal <= Secret <= TopSecret`) або ідентичні `Custom { name }` |
+| `join` | `fn(a: Label, b: Label) -> Label` | Найменша верхня межа для канонічних міток (непорівнянні користувацькі мітки зводяться до `TopSecret`) |
+| `combine` | `fn<T, U>(a: Labeled<T>, b: Labeled<U>, op: fn(T, U) -> T) -> Labeled<T>` | Застосовує `op` до значень і позначає результат міткою `join(a.label, b.label)` |
+
 ## Мітки та порядок {#labels-and-ordering}
 
 ```verum
@@ -32,7 +58,7 @@ public type Label is
     | Internal
     | Secret
     | TopSecret
-    | Custom { name: Text };
+    | Custom { public name: Text };
 ```
 
 `flows_to(lo, hi)` повертає `Bool` відповідно до такого канонічного впорядкування:

@@ -3,7 +3,7 @@ sidebar_position: 3
 title: text
 description: Text, Char, format strings, regex, tagged literals, case-fold, TextBuilder, numeric text representations.
 status: partial
-status_detail: "Text and character APIs have partial interpreter and native coverage. Covered module controls include core text, characters, case folding, the builder, formatting, regular expressions, tagged literals, bytes, copy-on-write and storage. Numeric formatting and process-shared regression cases retain limitations. Out-of-range slice calls clamp silently instead of enforcing the declared bounds contract; see the Slicing section."
+status_detail: "Text and character APIs have partial interpreter and native coverage. Covered module controls include core text, characters, case folding, the builder, formatting, regular expressions, tagged literals, bytes, copy-on-write and storage. Numeric formatting and process-shared regression cases retain limitations."
 status_defects:
   - area: "text"
     summary: "Two pins remain and both appear only when several tests share a process: sorting through a comparison that answers Less, and a fold that builds a formatted string. Neither reproduces in a program of its own."
@@ -33,6 +33,17 @@ the buffer. These fields do not define a portable external ABI.
 
 - **Ring placement (`core/rings.toml`):** `text.text`, `text.char`, and `text.binary64` (IEEE 754 decimal-to-binary64 parsing) sit in **Ring 0 (`primitive`)**, and `Text` is re-exported automatically by `core.prelude`. The `core.text` umbrella along with `format`, `regex`, `builder`, `case_fold`, `tagged_literals`, and `numeric` sit in **Ring 2 (`data`)**.
 - **Mount path:** `Text` is available without a mount; mount additional helpers from `core.text.{...}`, `core.text.prelude.*`, or specific submodules (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
+
+### Conversions at a glance {#text-conversions}
+
+| From → To | Idiomatic expression | Notes |
+|---|---|---|
+| `Text` → `&Text` | `&s` (or `&"literal"`) | Zero-copy borrow; required by `&Text` parameters |
+| `Text` → `&[Byte]` | `s.as_bytes()` | UTF-8 byte slice without allocation |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Validates UTF-8 |
+| Repeated concatenation → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Avoids quadratic reallocations in loops |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Checked parsing returning `Result` |
+| Arbitrary-precision integers / decimals | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) and `Decimal` |
 
 ```verum
 mount core.text.builder.TextBuilder;

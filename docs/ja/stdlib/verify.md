@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "インタプリタのリグレッションカバレッジは core.verify.level（12 個すべての VerificationLevel バリアント、正規パース、順序数射影、およびケイパビリティ述語）をテストしています。coherence、kernel_v0、および kernel_soundness は適合性インベントリ上で未検証（unverified）であり、attempt、certificate、kernel_self_soundness、codegen_soundness、および separation_soundness は未監査（unaudited）です。"
 locale: "ja"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/ja/docs/stdlib/verify"
 ---
 
@@ -25,6 +25,17 @@ slug: "/ja/docs/stdlib/verify"
    - `core.verify.kernel_self_soundness`: 述語的リフレクションタワーの解消公理。
    - `core.verify.codegen_soundness`: 6 つのコンパイラパスシミュレーション解消公理。
    - `core.verify.separation_soundness`: 分離論理サーフェス整合性の解消公理。
+
+## 検証レベルと属性・CLI モードの対応 {#level-attribute-mapping}
+
+| `@verify(...)` アノテーション | `core.verify.level.VerificationLevel` | `verum verify --mode` | 保証内容 |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | 実行時アサーション検査のみ |
+| `@verify(static)` | `Static` | `proof` | 重い SMT を使わない高速な構文／データフロー解消 |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof`（デフォルト） | 篩型および契約の標準的な SMT 検証 |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | タイムアウト延長、ポートフォリオ競争、停止性および不変条件 |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | 交差検証済み証明責務＋カーネル再検証済み証明証明書 |
+| `@verify(synthesize)` | `Synthesize` | `proof` | ウィットネス合成（様相的に直交する上界） |
 
 :::note{title="ポリシーと証明（attestation）のサーフェスであり、実行時ソルバではありません"}
 SMT 解決、証明抽出、カーネルリプレイ、および証明書署名はコンパイラが所有しています。`core.verify` の関数はライブラリコードに渡された純粋なポリシー値およびメタデータ値に対して動作します。`evaluate_attempt`、`validate_schema`、または `verify_alpha_epsilon_correspondence` を呼び出しても、SMT ソルバが起動されたり、カーネル検証済みの証明トレースが偽造されたりすることはありません。

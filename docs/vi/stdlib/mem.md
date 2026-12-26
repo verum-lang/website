@@ -6,7 +6,7 @@ status: partial
 status_detail: "Bố cục ThinRef/FatRef của CBGR, mặt nạ quyền năng, arena theo thế hệ, con trỏ nguy hại (hazard pointer), thu hồi theo kỷ nguyên và các lớp kích thước bộ cấp phát có độ bao phủ một phần trên trình thông dịch và native trên core-tests/mem/*."
 locale: "vi"
 canonicalId: "stdlib/mem"
-canonicalSha256: "28325ed3ed4d9eff"
+canonicalSha256: "d2b6fe42891a92bf"
 slug: "/vi/docs/stdlib/mem"
 ---
 
@@ -35,6 +35,17 @@ fn main() {
     arena.destroy();
 }
 ```
+
+## Chọn chiến lược cấp phát bộ nhớ {#choosing-an-allocation-strategy}
+
+| Nhu cầu | Kiểu / Mô-đun | Phạm vi & chi phí |
+|---|---|---|
+| Giá trị sở hữu đơn lẻ trên heap | `Heap<T>` (`core.base` / prelude) | Chủ sở hữu duy nhất, hủy tất định, được theo dõi bởi CBGR |
+| Chia sẻ quyền sở hữu giữa các tác vụ | `Shared<T>` / `Weak<T>` (`core.base` / prelude) | Đếm tham chiếu nguyên tử + tham chiếu yếu phá chu trình |
+| Cấp phát hàng loạt theo yêu cầu/khung, giải phóng cùng lúc | `GenerationalArena` (`core.mem.arena`) | Cấp phát tăng nhanh + `reset()` toàn bộ arena |
+| Đọc đồng thời không khóa với giải phóng trì hoãn | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Thu hồi không khóa an toàn không cần khóa toàn cục |
+| Suy giảm quyền đọc/ghi/ủy quyền của con trỏ thô | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Kiểm tra mặt nạ bit quyền năng tường minh |
+| Cấp phát slab / lớp kích thước tùy chỉnh | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 lớp kích thước kiểu Mimalloc cho nội bộ runtime |
 
 ## Trạng thái mô-đun {#module-status}
 

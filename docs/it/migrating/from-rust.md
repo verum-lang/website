@@ -4,7 +4,7 @@ title: Da Rust
 description: Mappatura concetto per concetto per sviluppatori Rust che passano a Verum.
 locale: "it"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1b25d7d1f3b6bee8"
+canonicalSha256: "1570cb93ad9a78ac"
 slug: "/it/docs/migrating/from-rust"
 ---
 
@@ -13,6 +13,14 @@ slug: "/it/docs/migrating/from-rust"
 Verum risulterà familiare agli sviluppatori Rust. La mappatura generale qui
 sotto permette di iniziare a scrivere codice rapidamente; le sottigliezze
 sono segnalate come **Differenze**.
+
+:::tip{title="I primi 5 errori del compilatore che incontrano gli sviluppatori Rust"}
+1. **Letterale stringa verso `&Text` (`E400`):** `"hello"` ha tipo posseduto `Text`; passa `&"hello"` dove una funzione si aspetta `&Text`.
+2. **Macro Rust con `!`:** non esiste la sintassi delle macro con `!` — scrivi `print(...)`, `assert(...)`, `assert_eq(a, b)`, `panic(...)`, `f"x={x}"` e `@derive(...)`.
+3. **Parole brevi riservate/non associabili (`E071`):** `view`, `checked`, `match`, `is`, `ref`, `move` non possono essere usati come nomi di variabili.
+4. **I percorsi usano `.` anziché `::`:** scrivi `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;` (mai `::` nel codice sorgente Verum).
+5. **Contratti che non falliscono con `verum check`:** `verum check` esegue solo il type-checking; lancia `verum verify` per invocare il risolutore SMT su `requires`/`ensures`/raffinamenti.
+:::
 
 ## Riferimento rapido {#quick-reference}
 

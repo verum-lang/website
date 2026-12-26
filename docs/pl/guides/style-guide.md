@@ -4,7 +4,7 @@ title: Przewodnik stylu
 description: Nazewnictwo, formatowanie, importy, idiomy — konwencje stosowane w bibliotece standardowej.
 locale: "pl"
 canonicalId: "guides/style-guide"
-canonicalSha256: "dd9ca5ee77cad33e"
+canonicalSha256: "08356a89531bbc36"
 slug: "/pl/docs/guides/style-guide"
 ---
 
@@ -12,6 +12,17 @@ slug: "/pl/docs/guides/style-guide"
 
 Konwencje stosowane w `core/` i w samym kompilatorze. Nakładane przez
 `verum fmt`; egzekwowane (z możliwością nadpisania) przez `verum lint`.
+
+## Ściągawka w skrócie {#style-cheat-sheet}
+
+| Element | Konwencja | Przykład |
+|---|---|---|
+| Typy, rekordy, warianty sumaryczne, protokoły | `UpperCamelCase` | `type UserId is (Int);`, `Maybe.Some(v)` |
+| Funkcje, metody, zmienne lokalne, pola, moduły | `snake_case` | `fn parse_header(&self)`, `core.net.http` |
+| Stałe i zmienne statyczne | `SCREAMING_SNAKE_CASE` | `const MAX_RETRIES: Int = 5;` |
+| Widoczność | `public`, `public(cog)`, `public(super)`, domyślnie prywatna | `public fn open(...)` |
+| Formatowanie (`verum.toml` `[fmt]`) | 4 spacje, `max_width = 100`, końcowe przecinki, posortowane instrukcje `mount` | `verum fmt --check` |
+| Testy | Najwyższego poziomu `@test` / `@property` w `tests/*.vr` | `verum test` |
 
 ## Nazewnictwo {#naming}
 

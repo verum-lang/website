@@ -10,6 +10,14 @@ Go and Verum share a taste for small cores and explicit dependencies.
 Verum goes further on the type-system axis (generics are first-class,
 sum types are real, errors are values but better).
 
+:::tip{title="First 5 compiler errors Go developers hit"}
+1. **String literals vs `&Text` (`E400`):** `"hello"` has type `Text`; pass `&"hello"` when a function expects `&Text`.
+2. **No implicit zero values or `nil`:** initialise every record field explicitly, and model absent values with `Maybe<T>` (`Maybe.Some(v)` / `Maybe.None`).
+3. **Reserved short words (`E071`):** names like `view`, `checked`, `is`, and `match` cannot be used as local variable identifiers.
+4. **Explicit error & dependency signatures:** propagate errors with `?` on `Result<T, E>` and declare runtime dependencies via `using [Logger, Database]` rather than hidden globals.
+5. **Testing & verification:** put `@test` functions in `tests/*.vr` (`verum test`), and run `verum verify` to prove refinement and contract clauses.
+:::
+
 ## Quick reference
 
 | Go | Verum |

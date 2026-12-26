@@ -4,13 +4,21 @@ title: "從 Rust 遷移"
 description: "為轉向 Verum 的 Rust 開發者提供逐概念對照指南。"
 locale: "zh-tw"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1b25d7d1f3b6bee8"
+canonicalSha256: "1570cb93ad9a78ac"
 slug: "/zh-tw/docs/migrating/from-rust"
 ---
 
 # 從 Rust 遷移 {#migrating-from-rust}
 
 Rust 開發者對 Verum 會感到相當熟悉。下方的整體對照表能讓您迅速上手撰寫程式碼；細微差異則會標註於**差異**說明中。
+
+:::tip{title="Rust 開發者最常碰到的前 5 個編譯器錯誤"}
+1. **字串字面值轉為 `&Text`（`E400`）：** `"hello"` 屬於擁有所有權的 `Text` 型別；當函式預期 `&Text` 時，請傳入 `&"hello"`。
+2. **帶有 `!` 的 Rust 巨集：** Verum 沒有 `!` 巨集語法 —— 請改寫為 `print(...)`、`assert(...)`、`assert_eq(a, b)`、`panic(...)`、`f"x={x}"` 與 `@derive(...)`。
+3. **保留／不可繫結的短詞（`E071`）：** `view`、`checked`、`match`、`is`、`ref`、`move` 無法作為變數名稱使用。
+4. **路徑使用 `.` 而非 `::`：** 請寫作 `Maybe.Some(x)`、`Result.Ok(v)`、`mount core.base.env;`（Verum 原始碼中絕不使用 `::`）。
+5. **契約在 `verum check` 下未失敗：** `verum check` 僅執行型別檢查；請執行 `verum verify` 以調用 SMT 求解器驗證 `requires`/`ensures`/精化條件。
+:::
 
 ## 快速參考 {#quick-reference}
 

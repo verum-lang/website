@@ -4,13 +4,21 @@ title: 从 Go 迁移
 description: 面向 Go 开发者的指南 —— 将惯用法映射到 Verum。
 locale: "zh"
 canonicalId: "migrating/from-go"
-canonicalSha256: "bdf2e14196256f6b"
+canonicalSha256: "e5e27fb57a0c4cc2"
 slug: "/zh/docs/migrating/from-go"
 ---
 
 # 从 Go 迁移 {#migrating-from-go}
 
 Go 与 Verum 都偏好精简的核心与显式的依赖。但在类型系统维度上，Verum 走得更远（泛型是一等公民，和类型是原生支持的，错误同样作为值处理但表达力更强）。
+
+:::tip{title="Go 开发者最常遇到的前 5 个编译器错误"}
+1. **字符串字面量与 `&Text`（`E400`）：** `"hello"` 的类型为 `Text`；当函数期望 `&Text` 时，请传入 `&"hello"`。
+2. **没有隐式零值或 `nil`：** 必须显式初始化每一个记录字段，并使用 `Maybe<T>`（`Maybe.Some(v)` / `Maybe.None`）表示可能缺失的值。
+3. **保留短词（`E071`）：** `view`、`checked`、`is`、`match` 等名称不能用作局部变量标识符。
+4. **显式的错误与依赖签名：** 在 `Result<T, E>` 上使用 `?` 传播错误，并通过 `using [Logger, Database]` 声明运行时依赖，而不是依赖隐式全局状态。
+5. **测试与验证：** 将 `@test` 函数放在 `tests/*.vr` 中（`verum test`），并运行 `verum verify` 证明精化类型与契约子句。
+:::
 
 ## 速查表 {#quick-reference}
 

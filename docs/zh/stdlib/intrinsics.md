@@ -6,13 +6,26 @@ status: partial
 status_detail: "解释器与原生一致性覆盖范围涵盖 arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor 与 gpu 内建函数，各子模块已记录的 Tier-1 AOT 差距在 INVENTORY.md 中跟进。"
 locale: "zh"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/zh/docs/stdlib/intrinsics"
 ---
 
 # `core.intrinsics` — 编译器内建函数 {#core-intrinsics-compiler-intrinsics}
 
 编译器在 Verum 代码与 CPU/运行时操作之间提供的桥梁。更高层的标准库模块会使用安全 API 封装这些内建函数；本页面向运行时作者、驱动开发者及微优化专家，完整列举了底层原始接口。
+
+## 优先使用高层标准库 API {#prefer-high-level-apis}
+
+大多数应用程序代码应当挂载安全的高层封装，而不是直接调用 `core.intrinsics.*`：
+
+| 内建领域 | 请改用以下高层模块 |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | [`core.base`](./base) 中 `Int`、`Float`、`UInt*`、`Int*` 上的固有方法 |
+| `float`（初等三角函数、指数、平方根、舍入） | [`core.math`](./math) |
+| `atomic`（加载、存储、CAS、屏障） | [`core.sync`](./sync) 中的 `AtomicInt`、`AtomicBool`、`AtomicPtr`、`MemoryOrdering` |
+| `memory`（分配、复制、未初始化内存） | [`core.base`](./base) 与 [`core.mem`](./mem) 中的 `Heap<T>`、`Shared<T>`、`MaybeUninit<T>` |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd)、`core.math.tensor` 与 [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) 与 [`core.runtime`](./runtime) |
 
 ### 环层级划分：Ring 0 与 Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

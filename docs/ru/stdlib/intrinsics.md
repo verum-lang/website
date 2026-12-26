@@ -6,7 +6,7 @@ status: partial
 status_detail: "Покрытие тестами соответствия в интерпретаторе и нативном бэкенде охватывает интринсики arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor и gpu, при этом задокументированные пробелы Tier-1 AOT по каждому подмодулю отслеживаются в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/ru/docs/stdlib/intrinsics"
 ---
 
@@ -17,6 +17,19 @@ slug: "/ru/docs/stdlib/intrinsics"
 оборачивают их в безопасные API; на этой странице перечислен низкоуровневый
 интерфейс для разработчиков рантайма, авторов драйверов и специалистов по
 микрооптимизации.
+
+## Предпочитайте высокоуровневые API стандартной библиотеки {#prefer-high-level-apis}
+
+Большинству прикладного кода следует импортировать безопасные высокоуровневые обёртки, а не вызывать `core.intrinsics.*` напрямую:
+
+| Область интринсиков | Используйте этот высокоуровневый модуль |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | Собственные методы `Int`, `Float`, `UInt*`, `Int*` в [`core.base`](./base) |
+| `float` (элементарная тригонометрия, exp, sqrt, округление) | [`core.math`](./math) |
+| `atomic` (загрузки, записи, CAS, барьеры) | `AtomicInt`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering` в [`core.sync`](./sync) |
+| `memory` (аллокация, копирование, неинициализированная память) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` в [`core.base`](./base) и [`core.mem`](./mem) |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` и [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) и [`core.runtime`](./runtime) |
 
 ### Расслоение по кольцам: Ring 0 и Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

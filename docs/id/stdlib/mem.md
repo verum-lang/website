@@ -6,7 +6,7 @@ status: partial
 status_detail: "Tata letak ThinRef/FatRef CBGR, masker kapabilitas, arena generasional, pointer bahaya, reklamasi epoch, dan kelas ukuran alokator memiliki cakupan interpreter dan natif berstatus partial di seluruh core-tests/mem/*."
 locale: "id"
 canonicalId: "stdlib/mem"
-canonicalSha256: "28325ed3ed4d9eff"
+canonicalSha256: "d2b6fe42891a92bf"
 slug: "/id/docs/stdlib/mem"
 ---
 
@@ -35,6 +35,17 @@ fn main() {
     arena.destroy();
 }
 ```
+
+## Memilih strategi alokasi {#choosing-an-allocation-strategy}
+
+| Kebutuhan | Tipe / Modul | Cakupan & beban tambahan |
+|---|---|---|
+| Nilai tunggal milik heap | `Heap<T>` (`core.base` / prelude) | Pemilik tunggal, drop deterministik, dilacak CBGR |
+| Kepemilikan bersama lintas tugas | `Shared<T>` / `Weak<T>` (`core.base` / prelude) | Refcount atomik + referensi lemah pemecah siklus |
+| Alokasi massal per permintaan/frame yang dibebaskan bersama | `GenerationalArena` (`core.mem.arena`) | Alokasi bump cepat + `reset()` seluruh arena |
+| Pembacaan konkuren bebas-kunci dengan pembebasan tertunda | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Reklamasi bebas-kunci yang aman tanpa kunci global |
+| Atenuasi hak baca/tulis/delegasi pointer mentah | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Pemeriksaan bitmask kapabilitas eksplisit |
+| Alokasi slab / kelas ukuran kustom | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 kelas ukuran bergaya Mimalloc untuk internal runtime |
 
 ## Status modul {#module-status}
 

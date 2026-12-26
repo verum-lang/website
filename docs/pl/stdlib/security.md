@@ -6,7 +6,7 @@ status: partial
 status_detail: "Prymitywy kryptograficzne (KDF, szyfry, AEAD, ECC, PQ, ZK), JWT, etykiety bezpieczeństwa, uprawnienia, sekrety, regiony, SPIFFE oraz moduły X.509 i łańcucha dostaw mają pokrycie partial oraz regression-only w core-tests/security/*."
 locale: "pl"
 canonicalId: "stdlib/security"
-canonicalSha256: "9ca9869308baff09"
+canonicalSha256: "89bfbab6c996626b"
 slug: "/pl/docs/stdlib/security"
 ---
 
@@ -36,6 +36,39 @@ na regionach:
   GCP Secret Manager).
 - **Izolacja oparta na regionach** (`regions`) oraz bramkowanie uprawnień w czasie
   wykonania (`permission`).
+
+## Szybki start {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+mount core.subtle.constant_time.constant_time_eq_text;
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+    assert_eq(join(pub_val.label, sec_val.label), Label.Secret);
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+    assert(constant_time_eq_text(&"sig_v1", &"sig_v1"));
+}
+```
+
+## Wybór podmodułu bezpieczeństwa {#choosing-a-security-submodule}
+
+| Cel | Podmoduł | Przewodnik |
+|---|---|---|
+| Wyprowadzanie kluczy lub haszowanie haseł | `core.security.kdf.{hkdf, pbkdf2, argon2}`, `core.security.password_hash` | [`kdf`](./security/kdf) |
+| Szyfrowanie uwierzytelnione (AEAD) | `core.security.aead` (AES-GCM, ChaCha20-Poly1305), `core.security.hpke` | [`aead`](./security/aead) |
+| Podpisy cyfrowe i wymiana kluczy | `core.security.ecc` (Ed25519, X25519, P-256, BLS12-381), `core.security.pq` (ML-KEM, ML-DSA) | [`ecc`](./security/ecc) / [`pq`](./security/pq) |
+| Tokeny Web / API i uwierzytelnianie | `core.security.{jwt, cose, otp, token, webauthn, oidc}` | [`auth-primitives`](./security/auth-primitives) |
+| Sekrety chmurowe i tożsamość obciążenia roboczego | `core.security.secrets.{vault, aws, gcp}`, `core.security.spiffe` | [`secrets`](./security/secrets) / [`spiffe`](./security/spiffe) |
+| PKI, dzienniki Merkle, łańcuch dostaw | `core.security.{x509, merkle, transparency_log, provenance, tuf, sigstore}` | Omówione poniżej |
+| Etykiety czasu wykonania, regiony, uprawnienia | `core.security.{labels, regions, permission}` | [`labels`](./security/labels) / [`regions`](./security/regions) / [`capabilities`](./security/capabilities) |
+| Porównanie stałoczasowe i zerowanie | `core.subtle.{constant_time, zeroize}` (Pierścień 1.5) | [`subtle`](./subtle) |
 
 :::info{title="Funkcje skrótu, kody MAC, losowość i prymitywy stałoczasowe znajdują się w Pierścieniu 1.5"}
 Prymitywy bajtowe skrótów, kodów MAC, entropii oraz operacji stałoczasowych/zerowania

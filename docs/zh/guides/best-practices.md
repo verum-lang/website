@@ -4,13 +4,25 @@ title: 最佳实践
 description: 标准库与生产级 Verum 代码共同遵循的设计模式。
 locale: "zh"
 canonicalId: "guides/best-practices"
-canonicalSha256: "eeaa67f1dcfd6845"
+canonicalSha256: "efe206b7997746bc"
 slug: "/zh/docs/guides/best-practices"
 ---
 
 # 最佳实践 {#best-practices}
 
 经验丰富的开发者共同沉淀出的惯用法与组织原则。简明、明确，并附带理由。
+
+## 问题到 Verum 惯用法对照表 {#problem-to-idiom}
+
+| 问题 | 惯用 Verum 构造 | 延伸阅读 |
+|---|---|---|
+| 在边界处强制执行领域不变量 | 精化类型（`Int { self > 0 }`）+ 新类型 | [实战配方 → 精化类型](/zh/docs/cookbook/refinements) |
+| 清晰传播带类型的错误 | `Result<T, E>` + `?` + `throws(...)` | [语言特性 → 错误处理](/zh/docs/language/error-handling) |
+| 注入可模拟的 DB / Logger / Clock | `context` + `using [...]` + `provide` | [语言特性 → 上下文系统](/zh/docs/language/context-system) |
+| 运行并发任务并保证清理 | `nursery { spawn ... }` + `join_all` | [标准库 → `core.async`](/zh/docs/stdlib/async) |
+| 无需生命周期注解即可安全维护共享状态 | `&T`（CBGR）、`&checked T`、`Mutex<T>`、`Shared<T>` | [实战配方 → 引用](/zh/docs/cookbook/references) |
+| 系统化地测试定律与边界情况 | `tests/` 下的 `@test`、`@test_case`、`@property` | [工具链 → 测试](/zh/docs/tooling/testing) |
+| 穷尽式证明关键不变量 | `requires` / `ensures` / `invariant` + `verum verify` | [验证 → 契约](/zh/docs/verification/contracts) |
 
 ## 先对领域建模，再对数据建模 {#model-your-domain-then-your-data}
 

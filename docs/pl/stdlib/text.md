@@ -3,7 +3,7 @@ sidebar_position: 3
 title: text
 description: "Text, Char, łańcuchy formatujące, wyrażenia regularne, literały ze znacznikami, case-fold, TextBuilder, numeryczne reprezentacje tekstowe."
 status: partial
-status_detail: "Interfejsy API dla tekstu i znaków mają częściowe pokrycie w interpreterze oraz kompilacji natywnej. Objęte kontrolą moduły obejmują podstawowy tekst, znaki, ujednolicanie wielkości liter (case-folding), konstruktor, formatowanie, wyrażenia regularne, literały ze znacznikami, bajty, kopiowanie przy zapisie (copy-on-write) oraz pamięć. Formatowanie liczb oraz przypadki regresyjne współdzielone w ramach procesu zachowują ograniczenia. Wywołania wycinków spoza zakresu przycinają indeksy po cichu zamiast egzekwować zadeklarowany kontrakt granic; zobacz sekcję Wycinki."
+status_detail: "Interfejsy API dla tekstu i znaków mają częściowe pokrycie w interpreterze oraz kompilacji natywnej. Objęte kontrolą moduły obejmują podstawowy tekst, znaki, ujednolicanie wielkości liter (case-folding), konstruktor, formatowanie, wyrażenia regularne, literały ze znacznikami, bajty, kopiowanie przy zapisie (copy-on-write) oraz pamięć. Formatowanie liczb oraz przypadki regresyjne współdzielone w ramach procesu zachowują ograniczenia."
 status_defects:
   - area: "tekst (text)"
     summary: "Pozostają dwa przypięcia i oba ujawniają się wyłącznie wtedy, gdy kilka testów współdzieli proces: sortowanie z porównaniem zwracającym Less oraz zwijanie (fold) budujące sformatowany łańcuch. Żadne z nich nie reprodukuje się w osobnym programie."
@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` jest najsłabszym modułem w drzewie — negacja na odbiorniku całkowitoliczbowym nie jest rozsyłana, z czego wynikają kolejne błędy w dalszej części. `bigint` jest kompletny."
 locale: "pl"
 canonicalId: "stdlib/text"
-canonicalSha256: "347ef8cbc138554b"
+canonicalSha256: "d5aa294fe9d57961"
 slug: "/pl/docs/stdlib/text"
 ---
 
@@ -38,6 +38,17 @@ definiują przenośnego zewnętrznego ABI.
 
 - **Umiejscowienie w pierścieniach (`core/rings.toml`):** `text.text`, `text.char` oraz `text.binary64` (parsowanie liczb dziesiętnych do formatu IEEE 754 binary64) znajdują się w **Ring 0 (`primitive`)**, a `Text` jest automatycznie reeksportowany przez `core.prelude`. Moduł zbiorczy `core.text` wraz z `format`, `regex`, `builder`, `case_fold`, `tagged_literals` oraz `numeric` znajdują się w **Ring 2 (`data`)**.
 - **Ścieżka importu:** `Text` jest dostępny bez jawnego `mount`; dodatkowe funkcje pomocnicze można montować z `core.text.{...}`, `core.text.prelude.*` lub konkretnych podmodułów (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
+
+### Konwersje w skrócie {#text-conversions}
+
+| Z → Do | Idiomatyczne wyrażenie | Uwagi |
+|---|---|---|
+| `Text` → `&Text` | `&s` (lub `&"literal"`) | Pożyczenie bez kopiowania; wymagane przez parametry `&Text` |
+| `Text` → `&[Byte]` | `s.as_bytes()` | Wycinek bajtów UTF-8 bez alokacji |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Waliduje UTF-8 |
+| Powtarzane konkatenacje → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Unika kwadratowych realokacji w pętlach |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Sprawdzane parsowanie zwracające `Result` |
+| Liczby całkowite / dziesiętne dowolnej precyzji | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) i `Decimal` |
 
 ```verum
 mount core.text.builder.TextBuilder;

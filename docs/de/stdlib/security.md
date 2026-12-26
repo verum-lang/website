@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kryptografische Primitive (KDF, Chiffren, AEAD, ECC, PQ, ZK), JWT, Sicherheitslabels, Capabilities, Geheimnisse, Regionen, SPIFFE und X.509-/Lieferkettenmodule tragen partielle und regression-only-Abdeckung in core-tests/security/*."
 locale: "de"
 canonicalId: "stdlib/security"
-canonicalSha256: "9ca9869308baff09"
+canonicalSha256: "89bfbab6c996626b"
 slug: "/de/docs/stdlib/security"
 ---
 
@@ -35,6 +35,39 @@ Laufzeit-Klassifizierungstags sowie regionsbasierte Isolation ab:
   GCP Secret Manager).
 - **Regionsbasierte Isolation** (`regions`) und Laufzeit-Capability-Steuerung
   (`permission`).
+
+## Schnellstart {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+mount core.subtle.constant_time.constant_time_eq_text;
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+    assert_eq(join(pub_val.label, sec_val.label), Label.Secret);
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+    assert(constant_time_eq_text(&"sig_v1", &"sig_v1"));
+}
+```
+
+## Ein Sicherheits-Submodul wählen {#choosing-a-security-submodule}
+
+| Ziel | Submodul | Leitfaden |
+|---|---|---|
+| Schlüssel ableiten oder Passwörter hashen | `core.security.kdf.{hkdf, pbkdf2, argon2}`, `core.security.password_hash` | [`kdf`](./security/kdf) |
+| Authentifizierte Verschlüsselung (AEAD) | `core.security.aead` (AES-GCM, ChaCha20-Poly1305), `core.security.hpke` | [`aead`](./security/aead) |
+| Digitale Signaturen & Schlüsselaustausch | `core.security.ecc` (Ed25519, X25519, P-256, BLS12-381), `core.security.pq` (ML-KEM, ML-DSA) | [`ecc`](./security/ecc) / [`pq`](./security/pq) |
+| Web- / API-Tokens & Auth | `core.security.{jwt, cose, otp, token, webauthn, oidc}` | [`auth-primitives`](./security/auth-primitives) |
+| Cloud-Geheimnisse & Workload-Identität | `core.security.secrets.{vault, aws, gcp}`, `core.security.spiffe` | [`secrets`](./security/secrets) / [`spiffe`](./security/spiffe) |
+| PKI, Merkle-Logs, Lieferkette | `core.security.{x509, merkle, transparency_log, provenance, tuf, sigstore}` | Unten behandelt |
+| Laufzeit-Labels, Regionen, Berechtigungen | `core.security.{labels, regions, permission}` | [`labels`](./security/labels) / [`regions`](./security/regions) / [`capabilities`](./security/capabilities) |
+| Konstantzeit-Vergleich & Nullung | `core.subtle.{constant_time, zeroize}` (Ring 1.5) | [`subtle`](./subtle) |
 
 :::info{title="Hashes, MACs, Zufallszahlen und Konstantzeit-Primitive befinden sich in Ring 1.5"}
 Hash-, MAC-, Entropie- und Konstantzeit-/Nullungsprimitive auf Byte-Ebene liegen

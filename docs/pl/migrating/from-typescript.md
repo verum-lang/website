@@ -4,7 +4,7 @@ title: Z TypeScriptu
 description: "Dla programistów webowych — wysokopoziomowe mapowanie pojęć z TS na Verum."
 locale: "pl"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "99c936b764263b0f"
+canonicalSha256: "1c6d08fdd11a9a7d"
 slug: "/pl/docs/migrating/from-typescript"
 ---
 
@@ -14,6 +14,14 @@ Verum podziela instynkt TypeScriptu do sięgania po typy statyczne, ale idzie
 dalej: typy są sprawdzane przez solver SMT, a nie tylko przez strukturalny
 system typów, i w czasie wykonania nie pozostaje po nich żaden narzut — są w pełni
 wymazywane po weryfikacji.
+
+:::tip{title="Pierwsze 5 błędów kompilatora, na które trafiają programiści TypeScriptu"}
+1. **Pożyczone parametry `&Text` (`E400`):** `"hello"` jest posiadanym `Text`; przekaż `&"hello"`, gdy sygnatura funkcji oczekuje `&Text`.
+2. **Brak `null` i `undefined`:** wartości opcjonalne używają `Maybe.Some(v)` / `Maybe.None`, a wywołania mogące zawieść zwracają `Result.Ok(v)` / `Result.Err(e)` z operatorem `?`.
+3. **Zarezerwowane krótkie identyfikatory (`E071`):** słowa takie jak `view`, `checked`, `is` oraz `match` nie mogą być wiązane w pozycji zmiennej.
+4. **Jawne importy dla pomocników OS / środowiska:** `List`, `Map`, `Set`, `Text`, `Maybe` oraz `Result` znajdują się w preludium, natomiast argumenty CLI są w `mount core.base.env;`.
+5. **Uruchamianie weryfikacji SMT:** `verum check` sprawdza wyłącznie typy; uruchom `verum verify`, aby dowodzić typów uściślających i kontraktów.
+:::
 
 ## Szybkie zestawienie {#quick-reference}
 

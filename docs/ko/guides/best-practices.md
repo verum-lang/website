@@ -4,7 +4,7 @@ title: 모범 사례
 description: 표준 라이브러리와 프로덕션 Verum 코드가 수렴하는 패턴입니다.
 locale: "ko"
 canonicalId: "guides/best-practices"
-canonicalSha256: "eeaa67f1dcfd6845"
+canonicalSha256: "efe206b7997746bc"
 slug: "/ko/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,18 @@ slug: "/ko/docs/guides/best-practices"
 
 숙련된 사용자들이 자연스럽게 수렴하는 관용구와 구성 원칙입니다.
 간결하고 명확한 이유와 함께 정리했습니다.
+
+## 문제별 Verum 관용구 {#problem-to-idiom}
+
+| 문제 | 관용적인 Verum 구문 | 더 알아보기 |
+|---|---|---|
+| 경계에서 도메인 불변식 강제 | 정제 타입 (`Int { self > 0 }`) + 뉴타입 | [쿡북 → 정제 타입](/ko/docs/cookbook/refinements) |
+| 타입이 지정된 오류를 깔끔하게 전파 | `Result<T, E>` + `?` + `throws(...)` | [언어 → 오류 처리](/ko/docs/language/error-handling) |
+| 모킹 가능한 DB / Logger / Clock 주입 | `context` + `using [...]` + `provide` | [언어 → 컨텍스트 시스템](/ko/docs/language/context-system) |
+| 정리가 보장되는 동시성 태스크 실행 | `nursery { spawn ... }` + `join_all` | [표준 라이브러리 → `core.async`](/ko/docs/stdlib/async) |
+| 수명 주석 없이 공유 상태 안전하게 유지 | `&T` (CBGR), `&checked T`, `Mutex<T>`, `Shared<T>` | [쿡북 → 참조](/ko/docs/cookbook/references) |
+| 법칙 및 경계 사례를 체계적으로 테스트 | `tests/` 아래의 `@test`, `@test_case`, `@property` | [도구 → 테스팅](/ko/docs/tooling/testing) |
+| 핵심 불변식을 철저하게 증명 | `requires` / `ensures` / `invariant` + `verum verify` | [검증 → 계약](/ko/docs/verification/contracts) |
 
 ## 도메인을 먼저 모델링한 뒤 데이터를 모델링합니다 {#model-your-domain-then-your-data}
 

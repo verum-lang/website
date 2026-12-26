@@ -4,7 +4,7 @@ title: Руководство по стилю
 description: Именование, форматирование, импорты, идиомы — соглашения, которым следует стандартная библиотека.
 locale: "ru"
 canonicalId: "guides/style-guide"
-canonicalSha256: "dd9ca5ee77cad33e"
+canonicalSha256: "08356a89531bbc36"
 slug: "/ru/docs/guides/style-guide"
 ---
 
@@ -12,6 +12,17 @@ slug: "/ru/docs/guides/style-guide"
 
 Соглашения, применяемые в `core/` и самом компиляторе. Применяются утилитой
 `verum fmt`; контролируются (с возможностью переопределения) через `verum lint`.
+
+## Краткая шпаргалка {#style-cheat-sheet}
+
+| Элемент | Соглашение | Пример |
+|---|---|---|
+| Типы, записи, варианты сумм, протоколы | `UpperCamelCase` | `type UserId is (Int);`, `Maybe.Some(v)` |
+| Функции, методы, локальные переменные, поля, модули | `snake_case` | `fn parse_header(&self)`, `core.net.http` |
+| Константы и статики | `SCREAMING_SNAKE_CASE` | `const MAX_RETRIES: Int = 5;` |
+| Видимость | `public`, `public(cog)`, `public(super)`, по умолчанию приватная | `public fn open(...)` |
+| Форматирование (`verum.toml` `[fmt]`) | 4 пробела, `max_width = 100`, завершающие запятые, отсортированные `mount` | `verum fmt --check` |
+| Тесты | Верхнеуровневые `@test` / `@property` в `tests/*.vr` | `verum test` |
 
 ## Именование {#naming}
 

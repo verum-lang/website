@@ -4,7 +4,7 @@ title: Go에서 전환하기
 description: Go 개발자를 위한 Verum 관용 표현 대응 가이드.
 locale: "ko"
 canonicalId: "migrating/from-go"
-canonicalSha256: "bdf2e14196256f6b"
+canonicalSha256: "e5e27fb57a0c4cc2"
 slug: "/ko/docs/migrating/from-go"
 ---
 
@@ -12,6 +12,14 @@ slug: "/ko/docs/migrating/from-go"
 
 Go와 Verum은 작은 코어와 명시적인 의존성을 지향한다는 공통점이 있습니다.
 Verum은 타입 시스템 축에서 한 걸음 더 나아갑니다(제네릭은 일급 시민이고, 합 타입은 언어 차원에서 지원되며, 오류는 값이면서도 더 안전하게 다룰 수 있습니다).
+
+:::tip{title="Go 개발자가 가장 먼저 마주치는 5가지 컴파일러 오류"}
+1. **문자열 리터럴과 `&Text` (`E400`):** `"hello"`는 `Text` 타입입니다. 함수가 `&Text`를 기대할 때는 `&"hello"`를 전달하십시오.
+2. **암묵적인 제로 값이나 `nil` 없음:** 모든 레코드 필드는 명시적으로 초기화해야 하며, 값이 없을 수 있는 경우는 `Maybe<T>`(`Maybe.Some(v)` / `Maybe.None`)로 모델링하십시오.
+3. **예약된 짧은 단어 (`E071`):** `view`, `checked`, `is`, `match` 같은 이름은 지역 변수 식별자로 사용할 수 없습니다.
+4. **명시적인 오류 및 의존성 시그니처:** `Result<T, E>`에서 `?`로 오류를 전파하고, 숨겨진 전역 변수 대신 `using [Logger, Database]`를 통해 런타임 의존성을 선언하십시오.
+5. **테스팅 및 검증:** `@test` 함수는 `tests/*.vr`(`verum test`)에 작성하고, 정제 조건과 계약 절을 증명하려면 `verum verify`를 실행하십시오.
+:::
 
 ## 빠른 참조 {#quick-reference}
 

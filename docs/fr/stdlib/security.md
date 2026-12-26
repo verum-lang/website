@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les primitives cryptographiques (KDF, chiffrements, AEAD, ECC, PQ, ZK), JWT, les étiquettes de sécurité, les capacités, les secrets, les régions, SPIFFE et les modules X.509/chaîne logistique disposent d’une couverture partial et regression-only à travers core-tests/security/*."
 locale: "fr"
 canonicalId: "stdlib/security"
-canonicalSha256: "9ca9869308baff09"
+canonicalSha256: "89bfbab6c996626b"
 slug: "/fr/docs/stdlib/security"
 ---
 
@@ -38,6 +38,39 @@ classification à l’exécution et l’isolation par régions :
   Manager, GCP Secret Manager).
 - **Isolation par régions** (`regions`) et contrôle des capacités à
   l’exécution (`permission`).
+
+## Prise en main rapide {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+mount core.subtle.constant_time.constant_time_eq_text;
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+    assert_eq(join(pub_val.label, sec_val.label), Label.Secret);
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+    assert(constant_time_eq_text(&"sig_v1", &"sig_v1"));
+}
+```
+
+## Choisir un sous-module de sécurité {#choosing-a-security-submodule}
+
+| Objectif | Sous-module | Guide |
+|---|---|---|
+| Dériver des clés ou hacher des mots de passe | `core.security.kdf.{hkdf, pbkdf2, argon2}`, `core.security.password_hash` | [`kdf`](/fr/docs/stdlib/security/kdf) |
+| Chiffrement authentifié (AEAD) | `core.security.aead` (AES-GCM, ChaCha20-Poly1305), `core.security.hpke` | [`aead`](/fr/docs/stdlib/security/aead) |
+| Signatures numériques et échange de clés | `core.security.ecc` (Ed25519, X25519, P-256, BLS12-381), `core.security.pq` (ML-KEM, ML-DSA) | [`ecc`](/fr/docs/stdlib/security/ecc) / [`pq`](/fr/docs/stdlib/security/pq) |
+| Jetons web / API et authentification | `core.security.{jwt, cose, otp, token, webauthn, oidc}` | [`auth-primitives`](/fr/docs/stdlib/security/auth-primitives) |
+| Secrets cloud et identité des charges de travail | `core.security.secrets.{vault, aws, gcp}`, `core.security.spiffe` | [`secrets`](/fr/docs/stdlib/security/secrets) / [`spiffe`](/fr/docs/stdlib/security/spiffe) |
+| PKI, journaux de Merkle, chaîne logistique | `core.security.{x509, merkle, transparency_log, provenance, tuf, sigstore}` | Couvert ci-dessous |
+| Étiquettes à l’exécution, régions, permissions | `core.security.{labels, regions, permission}` | [`labels`](/fr/docs/stdlib/security/labels) / [`regions`](/fr/docs/stdlib/security/regions) / [`capabilities`](/fr/docs/stdlib/security/capabilities) |
+| Comparaison en temps constant et mise à zéro | `core.subtle.{constant_time, zeroize}` (Anneau 1.5) | [`subtle`](/fr/docs/stdlib/subtle) |
 
 :::info{title="Les hachages, MAC, générateurs aléatoires et primitives en temps constant résident dans l’anneau 1.5"}
 Les primitives au niveau de l’octet pour les condensats, les MAC, l’entropie et

@@ -4,7 +4,7 @@ title: 스타일 가이드
 description: 명명 규칙, 포매팅, 임포트, 관용구 — 표준 라이브러리가 따르는 컨벤션입니다.
 locale: "ko"
 canonicalId: "guides/style-guide"
-canonicalSha256: "dd9ca5ee77cad33e"
+canonicalSha256: "08356a89531bbc36"
 slug: "/ko/docs/guides/style-guide"
 ---
 
@@ -12,6 +12,17 @@ slug: "/ko/docs/guides/style-guide"
 
 `core/`와 컴파일러 자체가 사용하는 컨벤션입니다. `verum fmt`가 적용하며,
 `verum lint`가(재정의 설정과 함께) 강제합니다.
+
+## 한눈에 보는 치트 시트 {#style-cheat-sheet}
+
+| 요소 | 컨벤션 | 예시 |
+|---|---|---|
+| 타입, 레코드, 합 타입 배리언트, 프로토콜 | `UpperCamelCase` | `type UserId is (Int);`, `Maybe.Some(v)` |
+| 함수, 메서드, 지역 변수, 필드, 모듈 | `snake_case` | `fn parse_header(&self)`, `core.net.http` |
+| 상수 및 정적 변수 | `SCREAMING_SNAKE_CASE` | `const MAX_RETRIES: Int = 5;` |
+| 가시성 | `public`, `public(cog)`, `public(super)`, 기본값은 private | `public fn open(...)` |
+| 포매팅 (`verum.toml` `[fmt]`) | 공백 4칸, `max_width = 100`, 후행 쉼표, 정렬된 `mount` | `verum fmt --check` |
+| 테스트 | `tests/*.vr` 아래 최상위 `@test` / `@property` | `verum test` |
 
 ## 명명 규칙 {#naming}
 

@@ -4,7 +4,7 @@ title: Z Go
 description: "Dla programistów Go — mapowanie idiomów na Verum."
 locale: "pl"
 canonicalId: "migrating/from-go"
-canonicalSha256: "bdf2e14196256f6b"
+canonicalSha256: "e5e27fb57a0c4cc2"
 slug: "/pl/docs/migrating/from-go"
 ---
 
@@ -13,6 +13,14 @@ slug: "/pl/docs/migrating/from-go"
 Go i Verum łączą upodobanie do małego rdzenia języka oraz jawnych zależności.
 Verum idzie dalej na osi systemu typów (typy generyczne są obywatelami pierwszej kategorii,
 typy sumaryczne są prawdziwe, a błędy są wartościami — tylko lepiej).
+
+:::tip{title="Pierwsze 5 błędów kompilatora, na które trafiają programiści Go"}
+1. **Literały łańcuchowe a `&Text` (`E400`):** `"hello"` ma typ `Text`; przekaż `&"hello"`, gdy funkcja oczekuje `&Text`.
+2. **Brak niejawnych wartości zerowych ani `nil`:** inicjalizuj jawnie każde pole rekordu, a brakujące wartości modeluj przez `Maybe<T>` (`Maybe.Some(v)` / `Maybe.None`).
+3. **Zarezerwowane krótkie słowa (`E071`):** nazwy takie jak `view`, `checked`, `is` oraz `match` nie mogą być używane jako identyfikatory zmiennych lokalnych.
+4. **Jawne sygnatury błędów i zależności:** propaguj błędy operatorem `?` na `Result<T, E>` i deklaruj zależności czasu wykonania przez `using [Logger, Database]` zamiast ukrytych zmiennych globalnych.
+5. **Testowanie i weryfikacja:** umieszczaj funkcje `@test` w `tests/*.vr` (`verum test`) i uruchamiaj `verum verify`, aby dowodzić klauzul uściśleń i kontraktów.
+:::
 
 ## Szybkie zestawienie {#quick-reference}
 

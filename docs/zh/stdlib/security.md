@@ -6,7 +6,7 @@ status: partial
 status_detail: "密码学原语（KDF、对称密码、AEAD、ECC、PQ、ZK）、JWT、安全标签、能力、密钥、区域、SPIFFE 与 X.509/供应链模块在 core-tests/security/* 中具有 partial 与 regression-only 覆盖率。"
 locale: "zh"
 canonicalId: "stdlib/security"
-canonicalSha256: "9ca9869308baff09"
+canonicalSha256: "89bfbab6c996626b"
 slug: "/zh/docs/stdlib/security"
 ---
 
@@ -21,6 +21,39 @@ slug: "/zh/docs/stdlib/security"
 - **工作负载身份**（`spiffe` — SPIFFE / SPIRE）。
 - **密钥存储**（`secrets` — HashiCorp Vault、AWS Secrets Manager、GCP Secret Manager）。
 - **基于区域的隔离**（`regions`）与运行时能力门控（`permission`）。
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+mount core.subtle.constant_time.constant_time_eq_text;
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+    assert_eq(join(pub_val.label, sec_val.label), Label.Secret);
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+    assert(constant_time_eq_text(&"sig_v1", &"sig_v1"));
+}
+```
+
+## 选择安全子模块 {#choosing-a-security-submodule}
+
+| 目标 | 子模块 | 指南 |
+|---|---|---|
+| 密钥派生或密码哈希 | `core.security.kdf.{hkdf, pbkdf2, argon2}`、`core.security.password_hash` | [`kdf`](./security/kdf) |
+| 认证加密（AEAD） | `core.security.aead`（AES-GCM、ChaCha20-Poly1305）、`core.security.hpke` | [`aead`](./security/aead) |
+| 数字签名与密钥交换 | `core.security.ecc`（Ed25519、X25519、P-256、BLS12-381）、`core.security.pq`（ML-KEM、ML-DSA） | [`ecc`](./security/ecc) / [`pq`](./security/pq) |
+| Web / API 令牌与认证 | `core.security.{jwt, cose, otp, token, webauthn, oidc}` | [`auth-primitives`](./security/auth-primitives) |
+| 云密钥与工作负载身份 | `core.security.secrets.{vault, aws, gcp}`、`core.security.spiffe` | [`secrets`](./security/secrets) / [`spiffe`](./security/spiffe) |
+| PKI、Merkle 日志与供应链 | `core.security.{x509, merkle, transparency_log, provenance, tuf, sigstore}` | 见下文 |
+| 运行时标签、区域与权限 | `core.security.{labels, regions, permission}` | [`labels`](./security/labels) / [`regions`](./security/regions) / [`capabilities`](./security/capabilities) |
+| 常量时间比较与内存清零 | `core.subtle.{constant_time, zeroize}`（Ring 1.5） | [`subtle`](./subtle) |
 
 :::info{title="哈希、MAC、随机数与常量时间原语位于 Ring 1.5"}
 字节级摘要、MAC、熵源以及常量时间/内存清零原语**不**位于 `core.security` 下。它们位于其下方的 Ring 1.5 层，以便更底层（`core.collections`、`core.encoding`、`core.storage`）无需依赖安全栈即可使用：

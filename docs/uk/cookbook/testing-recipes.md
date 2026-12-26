@@ -4,7 +4,7 @@ title: Рецепти тестування
 description: "Документація Verum: Рецепти тестування."
 locale: "uk"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "05542559ca4d96ee"
+canonicalSha256: "89507d45165506bd"
 slug: "/uk/docs/cookbook/testing-recipes"
 ---
 
@@ -13,6 +13,17 @@ slug: "/uk/docs/cookbook/testing-recipes"
 Короткі фрагменти, готові до копіювання, для патернів тестування, які трапляються
 найчастіше. Розлогіший виклад див. у **[Посібниках → Найкращі практики
 тестування](/uk/docs/guides/testing-best-practices)**.
+
+## Шпаргалка атрибутів та тверджень {#testing-cheat-sheet}
+
+| Конструкція | Призначення |
+|---|---|
+| `@test` | Модульний або інтеграційний тест, що виявляється в `tests/*.vr` |
+| `@test_case(a, b, expected)` | Рядок параметризованого табличного тесту |
+| `@property` | Випадковий тест властивостей (типово `256` прогонів + стискання) |
+| `@should_panic` / `@ignore("reason")` | Перевірка очікуваної паніки / тимчасово вимкнений тест |
+| `assert(cond)` / `assert_eq(a, b)` / `assert_ne(a, b)` | Вбудовані твердження (без суфікса `!`) |
+| `assert_approx_eq(left, right, eps)` | Позиційне твердження з допуском для чисел із рухомою комою |
 
 ## Властивість кругового перетворення (encode → decode = тотожність) {#round-trip-property-encode-decode-identity}
 

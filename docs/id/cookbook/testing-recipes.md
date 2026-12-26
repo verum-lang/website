@@ -4,7 +4,7 @@ title: Resep pengujian
 description: "Dokumentasi Verum: Resep pengujian."
 locale: "id"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "05542559ca4d96ee"
+canonicalSha256: "89507d45165506bd"
 slug: "/id/docs/cookbook/testing-recipes"
 ---
 
@@ -13,6 +13,17 @@ slug: "/id/docs/cookbook/testing-recipes"
 Cuplikan singkat siap salin-tempel untuk pola pengujian yang paling sering
 muncul. Untuk penjelasan lebih panjang lihat **[Panduan → Praktik terbaik
 pengujian](/id/docs/guides/testing-best-practices)**.
+
+## Lembar contekan atribut dan asersi {#testing-cheat-sheet}
+
+| Konstruksi | Tujuan |
+|---|---|
+| `@test` | Uji unit atau integrasi yang ditemukan di bawah `tests/*.vr` |
+| `@test_case(a, b, expected)` | Baris uji berbasis tabel yang terparametrisasi |
+| `@property` | Uji properti acak (bawaan `256` kasus + *shrinking*) |
+| `@should_panic` / `@ignore("reason")` | Pemeriksaan panic yang diharapkan / pengujian yang disematkan sementara |
+| `assert(cond)` / `assert_eq(a, b)` / `assert_ne(a, b)` | Asersi bawaan (tanpa akhiran `!`) |
+| `assert_approx_eq(left, right, eps)` | Asersi toleransi titik-mengambang posisional |
 
 ## Properti bolak-balik (encode → decode = identitas) {#round-trip-property-encode-decode-identity}
 

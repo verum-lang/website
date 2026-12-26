@@ -6,7 +6,7 @@ status: partial
 status_detail: "Primitif kriptografi (KDF, sandi, AEAD, ECC, PQ, ZK), JWT, label keamanan, kapabilitas, rahasia, region, SPIFFE, dan modul X.509/rantai pasok memiliki cakupan partial dan regression-only di seluruh core-tests/security/*."
 locale: "id"
 canonicalId: "stdlib/security"
-canonicalSha256: "9ca9869308baff09"
+canonicalSha256: "89bfbab6c996626b"
 slug: "/id/docs/stdlib/security"
 ---
 
@@ -36,6 +36,39 @@ klasifikasi waktu jalan, dan isolasi berbasis region:
   GCP Secret Manager).
 - **Isolasi berbasis region** (`regions`) dan pembatasan kapabilitas waktu jalan
   (`permission`).
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+mount core.subtle.constant_time.constant_time_eq_text;
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+    assert_eq(join(pub_val.label, sec_val.label), Label.Secret);
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+    assert(constant_time_eq_text(&"sig_v1", &"sig_v1"));
+}
+```
+
+## Memilih submodul keamanan {#choosing-a-security-submodule}
+
+| Tujuan | Submodul | Panduan |
+|---|---|---|
+| Menurunkan kunci atau hash kata sandi | `core.security.kdf.{hkdf, pbkdf2, argon2}`, `core.security.password_hash` | [`kdf`](./security/kdf) |
+| Enkripsi terautentikasi (AEAD) | `core.security.aead` (AES-GCM, ChaCha20-Poly1305), `core.security.hpke` | [`aead`](./security/aead) |
+| Tanda tangan digital & pertukaran kunci | `core.security.ecc` (Ed25519, X25519, P-256, BLS12-381), `core.security.pq` (ML-KEM, ML-DSA) | [`ecc`](./security/ecc) / [`pq`](./security/pq) |
+| Token web / API & autentikasi | `core.security.{jwt, cose, otp, token, webauthn, oidc}` | [`auth-primitives`](./security/auth-primitives) |
+| Rahasia cloud & identitas beban kerja | `core.security.secrets.{vault, aws, gcp}`, `core.security.spiffe` | [`secrets`](./security/secrets) / [`spiffe`](./security/spiffe) |
+| PKI, log Merkle, rantai pasok | `core.security.{x509, merkle, transparency_log, provenance, tuf, sigstore}` | Dibahas di bawah |
+| Label waktu jalan, region, izin | `core.security.{labels, regions, permission}` | [`labels`](./security/labels) / [`regions`](./security/regions) / [`capabilities`](./security/capabilities) |
+| Perbandingan waktu-konstan & zeroization | `core.subtle.{constant_time, zeroize}` (Ring 1.5) | [`subtle`](./subtle) |
 
 :::info{title="Hash, MAC, keacakan, dan primitif waktu-konstan berada di Ring 1.5"}
 Primitif tingkat byte untuk digest, MAC, entropi, dan perbandingan waktu-konstan/zeroization

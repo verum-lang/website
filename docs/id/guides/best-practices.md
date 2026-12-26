@@ -4,7 +4,7 @@ title: Praktik terbaik
 description: Pola yang menjadi konvergensi stdlib dan kode Verum produksi.
 locale: "id"
 canonicalId: "guides/best-practices"
-canonicalSha256: "eeaa67f1dcfd6845"
+canonicalSha256: "efe206b7997746bc"
 slug: "/id/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,18 @@ slug: "/id/docs/guides/best-practices"
 
 Idiom dan prinsip pengorganisasian yang menjadi konvergensi bagi pengguna
 berpengalaman. Singkat, berpendirian tegas, disertai alasan.
+
+## Masalah ke idiom Verum {#problem-to-idiom}
+
+| Masalah | Konstruksi Verum idiomatik | Pelajari lebih lanjut |
+|---|---|---|
+| Menegakkan invarian domain di batas | Tipe penyempurnaan (`Int { self > 0 }`) + newtype | [Resep → Penyempurnaan](/id/docs/cookbook/refinements) |
+| Meneruskan galat bertipe dengan rapi | `Result<T, E>` + `?` + `throws(...)` | [Bahasa → Penanganan galat](/id/docs/language/error-handling) |
+| Menyuntikkan DB / Logger / Clock yang dapat di-mock | `context` + `using [...]` + `provide` | [Bahasa → Sistem konteks](/id/docs/language/context-system) |
+| Menjalankan tugas konkuren dengan pembersihan terjamin | `nursery { spawn ... }` + `join_all` | [Stdlib → `core.async`](/id/docs/stdlib/async) |
+| Menjaga keamanan status bersama tanpa lifetime | `&T` (CBGR), `&checked T`, `Mutex<T>`, `Shared<T>` | [Resep → Referensi](/id/docs/cookbook/references) |
+| Menguji hukum & kasus tepi secara sistematis | `@test`, `@test_case`, `@property` di bawah `tests/` | [Perkakas → Pengujian](/id/docs/tooling/testing) |
+| Membuktikan invarian kritis secara menyeluruh | `requires` / `ensures` / `invariant` + `verum verify` | [Verifikasi → Kontrak](/id/docs/verification/contracts) |
 
 ## Modelkan domain Anda, lalu data Anda {#model-your-domain-then-your-data}
 

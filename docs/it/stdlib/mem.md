@@ -6,7 +6,7 @@ status: partial
 status_detail: "Il layout CBGR ThinRef/FatRef, le maschere di capability, le arene generazionali, i puntatori hazard, il recupero tramite epoche e le classi di dimensione dell'allocatore dispongono di copertura partial su interprete e nativo in core-tests/mem/*."
 locale: "it"
 canonicalId: "stdlib/mem"
-canonicalSha256: "28325ed3ed4d9eff"
+canonicalSha256: "d2b6fe42891a92bf"
 slug: "/it/docs/stdlib/mem"
 ---
 
@@ -35,6 +35,17 @@ fn main() {
     arena.destroy();
 }
 ```
+
+## Scegliere una strategia di allocazione {#choosing-an-allocation-strategy}
+
+| Esigenza | Tipo / Modulo | Ambito e overhead |
+|---|---|---|
+| Singolo valore posseduto sull'heap | `Heap<T>` (`core.base` / preludio) | Proprietario unico, drop deterministico, tracciato da CBGR |
+| Proprietà condivisa tra task | `Shared<T>` / `Weak<T>` (`core.base` / preludio) | Conteggio atomico dei riferimenti + riferimenti deboli per spezzare cicli |
+| Allocazioni massive per richiesta/frame liberate insieme | `GenerationalArena` (`core.mem.arena`) | Allocazione bump rapida + `reset()` dell'intera arena |
+| Letture concorrenti lock-free con liberazione differita | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | Recupero lock-free sicuro senza lock globali |
+| Attenuazione dei diritti di lettura/scrittura/delega su puntatori grezzi | `CAP_*`, `delegate_capability` (`core.mem.capability`) | Verifiche esplicite su maschera di bit delle capability |
+| Allocazione personalizzata slab / per classi di dimensione | `LocalHeap`, `Segment` (`core.mem.allocator`) | 73 classi di dimensione in stile Mimalloc per i componenti interni del runtime |
 
 ## Stato del modulo {#module-status}
 

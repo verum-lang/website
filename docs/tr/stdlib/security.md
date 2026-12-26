@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kriptografik ilkeller (KDF, şifreleyiciler, AEAD, ECC, PQ, ZK), JWT, güvenlik etiketleri, yetkinlikler, gizli bilgiler, bölgeler, SPIFFE ve X.509/tedarik zinciri modülleri core-tests/security/* genelinde partial ve regression-only kapsama sahiptir."
 locale: "tr"
 canonicalId: "stdlib/security"
-canonicalSha256: "9ca9869308baff09"
+canonicalSha256: "89bfbab6c996626b"
 slug: "/tr/docs/stdlib/security"
 ---
 
@@ -36,6 +36,39 @@ tedarik zinciri doğrulamasını, iş yükü kimliğini, gizli bilgi depoların�
   GCP Secret Manager).
 - **Bölge tabanlı yalıtım** (`regions`) ve çalışma zamanı yetki geçidi
   (`permission`).
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+mount core.subtle.constant_time.constant_time_eq_text;
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+    assert_eq(join(pub_val.label, sec_val.label), Label.Secret);
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+    assert(constant_time_eq_text(&"sig_v1", &"sig_v1"));
+}
+```
+
+## Güvenlik alt modülü seçimi {#choosing-a-security-submodule}
+
+| Amaç | Alt modül | Kılavuz |
+|---|---|---|
+| Anahtar türetme veya parola özetleme | `core.security.kdf.{hkdf, pbkdf2, argon2}`, `core.security.password_hash` | [`kdf`](/tr/docs/stdlib/security/kdf) |
+| Kimlik doğrulamalı şifreleme (AEAD) | `core.security.aead` (AES-GCM, ChaCha20-Poly1305), `core.security.hpke` | [`aead`](/tr/docs/stdlib/security/aead) |
+| Sayısal imzalar ve anahtar değişimi | `core.security.ecc` (Ed25519, X25519, P-256, BLS12-381), `core.security.pq` (ML-KEM, ML-DSA) | [`ecc`](/tr/docs/stdlib/security/ecc) / [`pq`](/tr/docs/stdlib/security/pq) |
+| Web / API belirteçleri ve kimlik doğrulama | `core.security.{jwt, cose, otp, token, webauthn, oidc}` | [`auth-primitives`](/tr/docs/stdlib/security/auth-primitives) |
+| Bulut gizli bilgileri ve iş yükü kimliği | `core.security.secrets.{vault, aws, gcp}`, `core.security.spiffe` | [`secrets`](/tr/docs/stdlib/security/secrets) / [`spiffe`](/tr/docs/stdlib/security/spiffe) |
+| PKI, Merkle günlükleri, tedarik zinciri | `core.security.{x509, merkle, transparency_log, provenance, tuf, sigstore}` | Aşağıda ele alınmıştır |
+| Çalışma zamanı etiketleri, bölgeler, izinler | `core.security.{labels, regions, permission}` | [`labels`](/tr/docs/stdlib/security/labels) / [`regions`](/tr/docs/stdlib/security/regions) / [`capabilities`](/tr/docs/stdlib/security/capabilities) |
+| Sabit zamanlı karşılaştırma ve sıfırlama | `core.subtle.{constant_time, zeroize}` (Ring 1.5) | [`subtle`](/tr/docs/stdlib/subtle) |
 
 :::info{title="Özetler, MAC'ler, rastgelelik ve sabit zamanlı temeller Halka 1.5'te (Ring 1.5) yaşar"}
 Bayt düzeyindeki özet (digest), MAC, entropi ve sabit zamanlılık/sıfırlama

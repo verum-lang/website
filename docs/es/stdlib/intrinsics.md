@@ -6,7 +6,7 @@ status: partial
 status_detail: "La cobertura de conformidad en intérprete y nativo abarca los intrínsecos arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor y gpu, con brechas documentadas por submódulo en AOT de nivel 1 bajo seguimiento en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/es/docs/stdlib/intrinsics"
 ---
 
@@ -16,6 +16,19 @@ El puente proporcionado por el compilador entre el código Verum y las operacion
 de la CPU y del tiempo de ejecución. Los módulos de nivel superior de la biblioteca estándar envuelven estas funciones con API seguras;
 esta página enumera la superficie sin procesar para autores de tiempos de ejecución, desarrolladores
 de controladores y especialistas en microoptimización.
+
+## Prefiere las API de alto nivel de la biblioteca estándar {#prefer-high-level-apis}
+
+La mayoría del código de aplicación debería importar los envoltorios seguros de alto nivel en lugar de llamar directamente a `core.intrinsics.*`:
+
+| Área de intrínsecos | Usa este módulo de alto nivel en su lugar |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | Métodos inherentes en `Int`, `Float`, `UInt*`, `Int*` en [`core.base`](./base) |
+| `float` (trigonometría elemental, exp, sqrt, redondeo) | [`core.math`](./math) |
+| `atomic` (cargas, escrituras, CAS, barreras) | `AtomicInt`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering` en [`core.sync`](./sync) |
+| `memory` (asignación, copia, uninit) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` en [`core.base`](./base) y [`core.mem`](./mem) |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` y [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) y [`core.runtime`](./runtime) |
 
 ### Capas de anillos: Ring 0 frente a Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

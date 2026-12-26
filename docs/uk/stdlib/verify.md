@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Регресійне покриття інтерпретатора перевіряє core.verify.level (усі дванадцять варіантів VerificationLevel, канонічний розбір, порядкову проєкцію та предикати можливостей). coherence, kernel_v0 та kernel_soundness залишаються неперевіреними в інвентарі відповідності; attempt, certificate, kernel_self_soundness, codegen_soundness та separation_soundness не пройшли аудит."
 locale: "uk"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/uk/docs/stdlib/verify"
 ---
 
@@ -35,6 +35,17 @@ slug: "/uk/docs/stdlib/verify"
    - `core.verify.kernel_self_soundness`: аксіоми розрядки предикативної вежі рефлексії.
    - `core.verify.codegen_soundness`: шість аксіом розрядки симуляції проходів компілятора.
    - `core.verify.separation_soundness`: аксіома розрядки узгодження поверхні логіки розділення.
+
+## Зіставлення рівнів з атрибутами та режимами CLI {#level-attribute-mapping}
+
+| Анотація `@verify(...)` | `core.verify.level.VerificationLevel` | `verum verify --mode` | Гарантія |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | Лише перевірки тверджень під час виконання |
+| `@verify(static)` | `Static` | `proof` | Швидке синтаксичне / потокове виведення без важкого SMT |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (типово) | Стандартна SMT-верифікація уточнень та контрактів |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Розширений таймаут, портфельні перегони, завершуваність та інваріанти |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Перехресно перевірені зобов’язання + повторно перевірені ядром сертифікати доведень |
+| `@verify(synthesize)` | `Synthesize` | `proof` | Синтез свідчень (модально ортогональна верхня межа) |
 
 :::note{title="Поверхня політик і засвідчення, а не розв'язувач часу виконання"}
 Компілятор володіє SMT-розв'язанням, видобуванням доведень, повторним відтворенням у ядрі

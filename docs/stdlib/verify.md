@@ -35,6 +35,17 @@ cleanly into two surfaces:
    - `core.verify.separation_soundness`: separation-logic surface alignment
      discharge axiom.
 
+## Mapping levels to attributes and CLI modes {#level-attribute-mapping}
+
+| `@verify(...)` annotation | `core.verify.level.VerificationLevel` | `verum verify --mode` | Guarantee |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | Runtime assertion checks only |
+| `@verify(static)` | `Static` | `proof` | Fast syntactic / dataflow discharge without heavy SMT |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (default) | Standard SMT verification of refinements and contracts |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Extended timeout, portfolio race, termination & invariants |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Cross-validated obligations + kernel-rechecked proof certificates |
+| `@verify(synthesize)` | `Synthesize` | `proof` | Witness synthesis (modally orthogonal upper bound) |
+
 :::note{title="Policy and attestation surface, not a runtime solver"}
 The compiler owns SMT solving, proof extraction, kernel replay, and certificate
 signing. Functions in `core.verify` operate on pure policy and metadata values

@@ -4,7 +4,7 @@ title: Rust からの移行
 description: "Rust から Verum へ移行する開発者のための概念別マッピング。"
 locale: "ja"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1b25d7d1f3b6bee8"
+canonicalSha256: "1570cb93ad9a78ac"
 slug: "/ja/docs/migrating/from-rust"
 ---
 
@@ -12,6 +12,14 @@ slug: "/ja/docs/migrating/from-rust"
 
 Verum は Rust 開発者にとって馴染み深く感じられるはずです。以下の全体的なマッピングで
 すぐにコードを書き始められます。微妙な違いは**違い**として明記しています。
+
+:::tip{title="Rust 開発者が最初に遭遇しやすい 5 つのコンパイルエラー"}
+1. **文字列リテラルから `&Text` への変換（`E400`）:** `"hello"` は所有型 `Text` です。関数が `&Text` を期待する箇所では `&"hello"` を渡してください。
+2. **`!` 付きの Rust マクロ:** `!` マクロ構文はありません — `print(...)`、`assert(...)`、`assert_eq(a, b)`、`panic(...)`、`f"x={x}"`、および `@derive(...)` と記述します。
+3. **予約済み／束縛不可の短い単語（`E071`）:** `view`、`checked`、`match`、`is`、`ref`、`move` は変数名として使用できません。
+4. **パス区切りは `::` ではなく `.`:** `Maybe.Some(x)`、`Result.Ok(v)`、`mount core.base.env;` のように記述します（Verum ソースコード内で `::` は使用しません）。
+5. **`verum check` で契約が失敗しない:** `verum check` は型検査のみを行います。`requires`/`ensures`/篩型に対して SMT ソルバを起動するには `verum verify` を実行してください。
+:::
 
 ## クイックリファレンス {#quick-reference}
 

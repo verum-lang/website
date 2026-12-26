@@ -4,7 +4,7 @@ title: Thực hành tốt nhất
 description: Các mẫu thiết kế mà thư viện chuẩn và mã nguồn Verum thực tế cùng hướng tới.
 locale: "vi"
 canonicalId: "guides/best-practices"
-canonicalSha256: "eeaa67f1dcfd6845"
+canonicalSha256: "efe206b7997746bc"
 slug: "/vi/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,18 @@ slug: "/vi/docs/guides/best-practices"
 
 Các thành ngữ và nguyên tắc tổ chức mà người dùng giàu kinh nghiệm cùng hướng tới.
 Ngắn gọn, có chính kiến rõ ràng, kèm lý do cụ thể.
+
+## Từ bài toán đến thành ngữ Verum {#problem-to-idiom}
+
+| Bài toán | Thành ngữ Verum chuẩn mực | Xem thêm |
+|---|---|---|
+| Áp đặt bất biến miền tại ranh giới | Kiểu tinh chỉnh (`Int { self > 0 }`) + newtype | [Công thức → Tinh chỉnh](/vi/docs/cookbook/refinements) |
+| Lan truyền lỗi định kiểu gọn gàng | `Result<T, E>` + `?` + `throws(...)` | [Ngôn ngữ → Xử lý lỗi](/vi/docs/language/error-handling) |
+| Tiêm DB / Logger / Clock dễ giả lập | `context` + `using [...]` + `provide` | [Ngôn ngữ → Hệ thống ngữ cảnh](/vi/docs/language/context-system) |
+| Chạy tác vụ đồng thời có dọn dẹp đảm bảo | `nursery { spawn ... }` + `join_all` | [Thư viện chuẩn → `core.async`](/vi/docs/stdlib/async) |
+| Giữ trạng thái dùng chung an toàn không cần lifetime | `&T` (CBGR), `&checked T`, `Mutex<T>`, `Shared<T>` | [Công thức → Tham chiếu](/vi/docs/cookbook/references) |
+| Kiểm thử quy luật & trường hợp biên có hệ thống | `@test`, `@test_case`, `@property` dưới `tests/` | [Công cụ → Kiểm thử](/vi/docs/tooling/testing) |
+| Chứng minh triệt để các bất biến trọng yếu | `requires` / `ensures` / `invariant` + `verum verify` | [Kiểm chứng → Hợp đồng](/vi/docs/verification/contracts) |
 
 ## Mô hình hóa miền nghiệp vụ trước, dữ liệu sau {#model-your-domain-then-your-data}
 

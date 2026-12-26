@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (도메인). core-tests/security/labels는 Label 배리언트, Labeled 생성, flows_to 순서 및 join에 대한 인터프리터 회귀 테스트를 포함합니다."
 locale: "ko"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3d56713f3c7c8179"
+canonicalSha256: "3f0c48aed5792b76"
 slug: "/ko/docs/stdlib/security/labels"
 ---
 
@@ -20,6 +20,32 @@ slug: "/ko/docs/stdlib/security/labels"
 동일한 타입을 가집니다. 이 래퍼는 정보가 로그, 응답 또는 기타 출력에
 도달하는 것을 자동으로 방지하지 않습니다.
 
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+}
+```
+
+### API 요약 {#api-summary}
+
+| 심볼 | 시그니처 | 역할 |
+|---|---|---|
+| `labeled` | `fn<T>(label: Label, value: T) -> Labeled<T>` | 런타임 분류 태그 부착 (`public label`, `public value`) |
+| `flows_to` | `fn(lo: Label, hi: Label) -> Bool` | 표준 순서(`Public <= Internal <= Secret <= TopSecret`) 또는 동일한 `Custom { name }` 검사 |
+| `join` | `fn(a: Label, b: Label) -> Label` | 표준 레이블의 최소 상계(비교 불가능한 사용자 정의 레이블은 `TopSecret`으로 폴백) |
+| `combine` | `fn<T, U>(a: Labeled<T>, b: Labeled<U>, op: fn(T, U) -> T) -> Labeled<T>` | 페이로드에 `op`를 적용하고 결과에 `join(a.label, b.label)` 태그를 지정 |
+
 ## 레이블과 순서 {#labels-and-ordering}
 
 ```verum
@@ -32,7 +58,7 @@ public type Label is
     | Internal
     | Secret
     | TopSecret
-    | Custom { name: Text };
+    | Custom { public name: Text };
 ```
 
 `flows_to(lo, hi)`는 다음 표준 순서에 따라 `Bool`을 반환합니다:

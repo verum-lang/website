@@ -6,7 +6,7 @@ status: partial
 status_detail: "Криптографические примитивы (KDF, шифры, AEAD, ECC, PQ, ZK), JWT, метки безопасности, полномочия, секреты, регионы, SPIFFE и модули X.509/цепочек поставок имеют покрытие partial и regression-only в core-tests/security/*."
 locale: "ru"
 canonicalId: "stdlib/security"
-canonicalSha256: "9ca9869308baff09"
+canonicalSha256: "89bfbab6c996626b"
 slug: "/ru/docs/stdlib/security"
 ---
 
@@ -35,6 +35,39 @@ slug: "/ru/docs/stdlib/security"
   GCP Secret Manager).
 - **Изоляция на основе регионов** (`regions`) и управление возможностями во время
   выполнения (`permission`).
+
+## Быстрый старт {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+mount core.subtle.constant_time.constant_time_eq_text;
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+    assert_eq(join(pub_val.label, sec_val.label), Label.Secret);
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+    assert(constant_time_eq_text(&"sig_v1", &"sig_v1"));
+}
+```
+
+## Выбор подмодуля безопасности {#choosing-a-security-submodule}
+
+| Задача | Подмодуль | Руководство |
+|---|---|---|
+| Вывод ключей или хеширование паролей | `core.security.kdf.{hkdf, pbkdf2, argon2}`, `core.security.password_hash` | [`kdf`](./security/kdf) |
+| Аутентифицированное шифрование (AEAD) | `core.security.aead` (AES-GCM, ChaCha20-Poly1305), `core.security.hpke` | [`aead`](./security/aead) |
+| Цифровые подписи и обмен ключами | `core.security.ecc` (Ed25519, X25519, P-256, BLS12-381), `core.security.pq` (ML-KEM, ML-DSA) | [`ecc`](./security/ecc) / [`pq`](./security/pq) |
+| Веб-/API-токены и аутентификация | `core.security.{jwt, cose, otp, token, webauthn, oidc}` | [`auth-primitives`](./security/auth-primitives) |
+| Облачные секреты и идентификация рабочих нагрузок | `core.security.secrets.{vault, aws, gcp}`, `core.security.spiffe` | [`secrets`](./security/secrets) / [`spiffe`](./security/spiffe) |
+| PKI, журналы Меркла, цепочки поставок | `core.security.{x509, merkle, transparency_log, provenance, tuf, sigstore}` | Рассмотрено ниже |
+| Метки времени выполнения, регионы, разрешения | `core.security.{labels, regions, permission}` | [`labels`](./security/labels) / [`regions`](./security/regions) / [`capabilities`](./security/capabilities) |
+| Сравнение за постоянное время и обнуление памяти | `core.subtle.{constant_time, zeroize}` (Ring 1.5) | [`subtle`](./subtle) |
 
 :::info{title="Хеши, MAC, случайность и примитивы постоянного времени находятся в Ring 1.5"}
 Побайтовые примитивы дайджестов, MAC, энтропии, а также примитивы постоянного

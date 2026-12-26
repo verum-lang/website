@@ -10,6 +10,17 @@ Short, copy-paste-ready snippets for the testing patterns that come
 up most often. For the longer exposition see **[Guides → Testing
 best practices](/docs/guides/testing-best-practices)**.
 
+## Attributes and assertions cheat sheet {#testing-cheat-sheet}
+
+| Construct | Purpose |
+|---|---|
+| `@test` | Unit or integration test discovered under `tests/*.vr` |
+| `@test_case(a, b, expected)` | Parametrised table-driven test row |
+| `@property` | Randomised property test (default `256` cases + shrinking) |
+| `@should_panic` / `@ignore("reason")` | Expected panic check / temporarily pinned test |
+| `assert(cond)` / `assert_eq(a, b)` / `assert_ne(a, b)` | Built-in assertions (no `!` suffix) |
+| `assert_approx_eq(left, right, eps)` | Positional floating-point tolerance assertion |
+
 ## Round-trip property (encode → decode = identity)
 
 ```verum

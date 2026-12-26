@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pokrycie zgodności w interpreterze i kodzie natywnym obejmuje intrynzyki arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor oraz gpu, z udokumentowanymi dla poszczególnych podmodułów brakami Poziomu 1 AOT śledzonymi w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/pl/docs/stdlib/intrinsics"
 ---
 
@@ -17,6 +17,19 @@ Udostępniany przez kompilator pomost między kodem Verum a operacjami CPU i
 opakowują je w bezpieczne API; niniejsza strona wylicza surową warstwę
 interfejsu dla autorów środowisk uruchomieniowych, twórców sterowników oraz
 specjalistów od mikrooptymalizacji.
+
+## Preferuj wysokopoziomowe API biblioteki standardowej {#prefer-high-level-apis}
+
+Większość kodu aplikacyjnego powinna montować bezpieczne, wysokopoziomowe opakowania zamiast wywoływać bezpośrednio `core.intrinsics.*`:
+
+| Obszar funkcji wbudowanych | Użyj zamiast tego modułu wysokiego poziomu |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | Metody własne typów `Int`, `Float`, `UInt*`, `Int*` w [`core.base`](./base) |
+| `float` (trygonometria elementarna, exp, sqrt, zaokrąglenia) | [`core.math`](./math) |
+| `atomic` (odczyty, zapisy, CAS, bariery) | `AtomicInt`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering` w [`core.sync`](./sync) |
+| `memory` (alokacja, kopiowanie, uninit) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` w [`core.base`](./base) i [`core.mem`](./mem) |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` oraz [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) i [`core.runtime`](./runtime) |
 
 ### Warstwy pierścieni: Ring 0 a Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

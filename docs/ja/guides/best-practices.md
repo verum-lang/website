@@ -4,7 +4,7 @@ title: ベストプラクティス
 description: 標準ライブラリと本番環境の Verum コードが収斂するパターン集。
 locale: "ja"
 canonicalId: "guides/best-practices"
-canonicalSha256: "eeaa67f1dcfd6845"
+canonicalSha256: "efe206b7997746bc"
 slug: "/ja/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,18 @@ slug: "/ja/docs/guides/best-practices"
 
 経験豊富なユーザーが辿り着くイディオムと構成原則です。
 簡潔で実践的な指針とその理由をまとめています。
+
+## 課題から Verum のイディオムへ {#problem-to-idiom}
+
+| 課題 | イディオマティックな Verum 構文 | 詳細な解説 |
+|---|---|---|
+| 境界でドメイン不変条件を強制する | 篩型（`Int { self > 0 }`）+ ニュータイプ | [クックブック → 篩型](/ja/docs/cookbook/refinements) |
+| 型付きエラーをクリーンに伝播する | `Result<T, E>` + `?` + `throws(...)` | [言語仕様 → エラー処理](/ja/docs/language/error-handling) |
+| モック可能な DB / Logger / Clock を注入する | `context` + `using [...]` + `provide` | [言語仕様 → コンテキストシステム](/ja/docs/language/context-system) |
+| クリーンアップ保証付きで並行タスクを実行する | `nursery { spawn ... }` + `join_all` | [標準ライブラリ → `core.async`](/ja/docs/stdlib/async) |
+| ライフタイムなしで共有状態を安全に保つ | `&T`（CBGR）、`&checked T`、`Mutex<T>`、`Shared<T>` | [クックブック → 参照](/ja/docs/cookbook/references) |
+| 法則やエッジケースを体系的にテストする | `tests/` 配下の `@test`、`@test_case`、`@property` | [ツール → テスト](/ja/docs/tooling/testing) |
+| 重要な不変条件を網羅的に証明する | `requires` / `ensures` / `invariant` + `verum verify` | [検証 → 契約](/ja/docs/verification/contracts) |
 
 ## ドメインをモデル化し、次にデータをモデル化する {#model-your-domain-then-your-data}
 

@@ -4,7 +4,7 @@ title: Recettes de test
 description: "Documentation Verum : Recettes de test."
 locale: "fr"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "05542559ca4d96ee"
+canonicalSha256: "89507d45165506bd"
 slug: "/fr/docs/cookbook/testing-recipes"
 ---
 
@@ -13,6 +13,17 @@ slug: "/fr/docs/cookbook/testing-recipes"
 Extraits courts et prêts à copier-coller pour les modèles de test qui reviennent
 le plus souvent. Pour l'exposé détaillé, voir **[Guides → Bonnes pratiques de
 test](/fr/docs/guides/testing-best-practices)**.
+
+## Aide-mémoire des attributs et assertions {#testing-cheat-sheet}
+
+| Construction | Rôle |
+|---|---|
+| `@test` | Test unitaire ou d'intégration découvert sous `tests/*.vr` |
+| `@test_case(a, b, expected)` | Ligne de test paramétré piloté par table |
+| `@property` | Test par propriétés aléatoire (`256` cas par défaut + rétrécissement) |
+| `@should_panic` / `@ignore("reason")` | Vérification de panique attendue / test temporairement épinglé |
+| `assert(cond)` / `assert_eq(a, b)` / `assert_ne(a, b)` | Assertions intégrées (sans suffixe `!`) |
+| `assert_approx_eq(left, right, eps)` | Assertion positionnelle de tolérance en virgule flottante |
 
 ## Propriété d'aller-retour (encoder → décoder = identité) {#round-trip-property-encode-decode-identity}
 

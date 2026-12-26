@@ -4,7 +4,7 @@ title: "Từ TypeScript"
 description: "Dành cho lập trình viên web — ánh xạ tổng quan các khái niệm TS sang Verum."
 locale: "vi"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "99c936b764263b0f"
+canonicalSha256: "1c6d08fdd11a9a7d"
 slug: "/vi/docs/migrating/from-typescript"
 ---
 
@@ -14,6 +14,14 @@ Verum chia sẻ cùng bản năng ưu tiên kiểu tĩnh của TypeScript, nhưn
 xa hơn: các kiểu được kiểm tra bởi trình giải SMT, không chỉ là một hệ thống kiểu
 cấu trúc, và chúng không để lại gì khi chạy — chúng bị xóa hoàn toàn
 sau bước kiểm chứng.
+
+:::tip{title="5 lỗi trình biên dịch đầu tiên lập trình viên TypeScript hay gặp"}
+1. **Tham số mượn `&Text` (`E400`):** `"hello"` là kiểu `Text` sở hữu; hãy truyền `&"hello"` khi chữ ký hàm kỳ vọng `&Text`.
+2. **Không có `null` hay `undefined`:** giá trị tùy chọn dùng `Maybe.Some(v)` / `Maybe.None`, và các lời gọi có thể lỗi trả về `Result.Ok(v)` / `Result.Err(e)` kèm `?`.
+3. **Tên định danh ngắn bị đặt trước (`E071`):** các từ như `view`, `checked`, `is` và `match` không thể gắn làm tên biến.
+4. **Import tường minh cho trợ giúp OS / env:** `List`, `Map`, `Set`, `Text`, `Maybe` và `Result` có sẵn trong prelude, trong khi đối số CLI nằm trong `mount core.base.env;`.
+5. **Chạy kiểm chứng SMT:** `verum check` chỉ kiểm tra kiểu; hãy chạy `verum verify` để chứng minh các kiểu tinh chỉnh và hợp đồng.
+:::
 
 ## Tra cứu nhanh {#quick-reference}
 

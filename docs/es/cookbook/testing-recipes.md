@@ -4,7 +4,7 @@ title: "Recetas de pruebas"
 description: "Documentación de Verum: Recetas de pruebas."
 locale: "es"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "05542559ca4d96ee"
+canonicalSha256: "89507d45165506bd"
 slug: "/es/docs/cookbook/testing-recipes"
 ---
 
@@ -13,6 +13,17 @@ slug: "/es/docs/cookbook/testing-recipes"
 Fragmentos cortos, listos para copiar y pegar, con los patrones de pruebas más
 habituales. Para una exposición más extensa, consulta
 **[Guías → Buenas prácticas de pruebas](/es/docs/guides/testing-best-practices)**.
+
+## Hoja de referencia de atributos y aserciones {#testing-cheat-sheet}
+
+| Construcción | Propósito |
+|---|---|
+| `@test` | Prueba unitaria o de integración detectada en `tests/*.vr` |
+| `@test_case(a, b, expected)` | Fila parametrizada de prueba basada en tabla |
+| `@property` | Prueba de propiedades aleatoria (por defecto `256` casos + reducción) |
+| `@should_panic` / `@ignore("reason")` | Verificación de pánico esperado / prueba fijada temporalmente |
+| `assert(cond)` / `assert_eq(a, b)` / `assert_ne(a, b)` | Aserciones integradas (sin sufijo `!`) |
+| `assert_approx_eq(left, right, eps)` | Aserción posicional de tolerancia en punto flotante |
 
 ## Propiedad de ida y vuelta (codificar → decodificar = identidad) {#round-trip-property-encode-decode-identity}
 

@@ -3,7 +3,7 @@ sidebar_position: 3
 title: text
 description: "Text、Char、フォーマット文字列、正規表現、タグ付きリテラル、大文字・小文字のフォールディング、TextBuilder、数値テキスト表現。"
 status: partial
-status_detail: "テキストおよび文字 API は、インタプリタおよびネイティブで部分的なカバレッジを持っています。カバーされているモジュール管理対象には、コアテキスト、文字、大文字・小文字のフォールディング、ビルダー、フォーマット、正規表現、タグ付きリテラル、バイト列、コピーオンライト、ストレージが含まれます。数値フォーマットおよびプロセス共有の回帰テストケースには依然として制限があります。範囲外のスライス呼び出しは、宣言された境界契約を強制せず、暗黙的にクランプされます。「スライス」セクションを参照してください。"
+status_detail: "テキストおよび文字 API は、インタプリタおよびネイティブで部分的なカバレッジを持っています。カバーされているモジュール管理対象には、コアテキスト、文字、大文字・小文字のフォールディング、ビルダー、フォーマット、正規表現、タグ付きリテラル、バイト列、コピーオンライト、ストレージが含まれます。数値フォーマットおよびプロセス共有の回帰テストケースには依然として制限があります。"
 status_defects:
   - area: "text"
     summary: "2 件のピン留めが残っており、いずれも複数のテストがプロセスを共有する場合にのみ発生します。Less を返す比較によるソートと、フォーマット済み文字列を構築する fold です。いずれも単独のプログラムでは再現しません。"
@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` はツリー内で最も脆弱なモジュールです — 整数レシーバに対する負符号（negation）がディスパッチされず、それに起因して下流の失敗が連鎖しています。`bigint` は完全です。"
 locale: "ja"
 canonicalId: "stdlib/text"
-canonicalSha256: "347ef8cbc138554b"
+canonicalSha256: "d5aa294fe9d57961"
 slug: "/ja/docs/stdlib/text"
 ---
 
@@ -32,6 +32,17 @@ slug: "/ja/docs/stdlib/text"
 
 - **リング配置（`core/rings.toml`）:** `text.text`、`text.char`、および `text.binary64`（IEEE 754 10 進数から binary64 へのパース）は **Ring 0（`primitive`）** に位置し、`Text` は `core.prelude` によって自動的に再エクスポートされます。`core.text` アンブレラおよび `format`、`regex`、`builder`、`case_fold`、`tagged_literals`、`numeric` は **Ring 2（`data`）** に位置します。
 - **マウントパス:** `Text` はマウントなしで利用できます。追加のヘルパーは `core.text.{...}`、`core.text.prelude.*`、または特定のサブモジュール（`core.text.regex`、`core.text.builder`、`core.text.case_fold`、`core.text.numeric.*`）からマウントしてください。
+
+### 変換早見表 {#text-conversions}
+
+| 変換元 → 変換先 | イディオマティックな式 | 注記 |
+|---|---|---|
+| `Text` → `&Text` | `&s`（または `&"literal"`） | ゼロコピー借用；`&Text` パラメータで必須 |
+| `Text` → `&[Byte]` | `s.as_bytes()` | アロケーションなしの UTF-8 バイトスライス |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | UTF-8 の妥当性を検証 |
+| 繰り返し連結 → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | ループ内での二乗オーダーの再割り当てを回避 |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | `Result` を返すチェック付きパース |
+| 任意精度整数 / 十進小数 | `core.text.numeric.{bigint, decimal}` | `BigInt`（`complete`）および `Decimal` |
 
 ```verum
 mount core.text.builder.TextBuilder;

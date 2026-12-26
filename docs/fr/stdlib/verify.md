@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "La couverture de régression de l’interpréteur exerce core.verify.level (les douze variantes de VerificationLevel, l’analyse canonique, la projection ordinale et les prédicats de capacité). coherence, kernel_v0 et kernel_soundness restent non vérifiés dans l’inventaire de conformité ; attempt, certificate, kernel_self_soundness, codegen_soundness et separation_soundness ne sont pas audités."
 locale: "fr"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/fr/docs/stdlib/verify"
 ---
 
@@ -25,6 +25,17 @@ slug: "/fr/docs/stdlib/verify"
    - `core.verify.kernel_self_soundness` : axiomes de décharge de la tour de réflexion prédicative.
    - `core.verify.codegen_soundness` : six axiomes de décharge de simulation des passes du compilateur.
    - `core.verify.separation_soundness` : axiome de décharge d’alignement de la surface de logique de séparation.
+
+## Correspondance entre niveaux, attributs et modes CLI {#level-attribute-mapping}
+
+| Annotation `@verify(...)` | `core.verify.level.VerificationLevel` | `verum verify --mode` | Garantie |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | Vérifications d'assertions à l'exécution uniquement |
+| `@verify(static)` | `Static` | `proof` | Décharge syntaxique / par flux de données rapide sans SMT lourd |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (par défaut) | Vérification SMT standard des raffinements et contrats |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Délai étendu, course en portefeuille, terminaison et invariants |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Obligations contre-vérifiées + certificats de preuve revérifiés par le noyau |
+| `@verify(synthesize)` | `Synthesize` | `proof` | Synthèse de témoins (borne supérieure modalement orthogonale) |
 
 :::note{title="Surface de politique et d’attestation, pas un solveur à l’exécution"}
 Le compilateur possède la résolution SMT, l’extraction de preuves, le rejeu dans le noyau et la signature des certificats. Les fonctions de `core.verify` opèrent sur des valeurs pures de politique et de métadonnées transmises au code de bibliothèque : appeler `evaluate_attempt`, `validate_schema` ou `verify_alpha_epsilon_correspondence` n’invoque pas un solveur SMT et ne forge pas de trace de preuve vérifiée par le noyau.

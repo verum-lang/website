@@ -4,7 +4,7 @@ title: Von Go
 description: "Für Go-Entwickler — Übertragung von Idiomen nach Verum."
 locale: "de"
 canonicalId: "migrating/from-go"
-canonicalSha256: "bdf2e14196256f6b"
+canonicalSha256: "e5e27fb57a0c4cc2"
 slug: "/de/docs/migrating/from-go"
 ---
 
@@ -14,6 +14,14 @@ Go und Verum teilen die Vorliebe für einen schlanken Kern und explizite
 Abhängigkeiten. Auf der Achse des Typsystems geht Verum jedoch weiter
 (Generics sind erstklassig, Summentypen sind nativ unterstützt, Fehler
 sind Werte – nur besser).
+
+:::tip{title="Die ersten 5 Compilerfehler, auf die Go-Entwickler stoßen"}
+1. **String-Literale vs. `&Text` (`E400`):** `"hello"` hat den Typ `Text`; übergeben Sie `&"hello"`, wenn eine Funktion `&Text` erwartet.
+2. **Keine impliziten Nullwerte oder `nil`:** Initialisieren Sie jedes Record-Feld explizit, und modellieren Sie fehlende Werte mit `Maybe<T>` (`Maybe.Some(v)` / `Maybe.None`).
+3. **Reservierte kurze Wörter (`E071`):** Namen wie `view`, `checked`, `is` und `match` können nicht als lokale Variablenbezeichner verwendet werden.
+4. **Explizite Fehler- & Abhängigkeitssignaturen:** Propagieren Sie Fehler mit `?` auf `Result<T, E>` und deklarieren Sie Laufzeitabhängigkeiten über `using [Logger, Database]` statt versteckter Globals.
+5. **Testen & Verifikation:** Legen Sie `@test`-Funktionen in `tests/*.vr` ab (`verum test`), und führen Sie `verum verify` aus, um Verfeinerungs- und Vertragsklauseln zu beweisen.
+:::
 
 ## Kurzreferenz {#quick-reference}
 

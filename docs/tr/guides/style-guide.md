@@ -4,7 +4,7 @@ title: "Stil kılavuzu"
 description: "Adlandırma, biçimlendirme, içe aktarmalar, deyimler — standart kütüphanenin izlediği kurallar."
 locale: "tr"
 canonicalId: "guides/style-guide"
-canonicalSha256: "dd9ca5ee77cad33e"
+canonicalSha256: "08356a89531bbc36"
 slug: "/tr/docs/guides/style-guide"
 ---
 
@@ -13,6 +13,17 @@ slug: "/tr/docs/guides/style-guide"
 `core/` ve derleyicinin kendisi tarafından kullanılan kurallar.
 `verum fmt` tarafından uygulanır; `verum lint` tarafından (geçersiz
 kılmalarla) zorunlu tutulur.
+
+## Bir bakışta hızlı başvuru {#style-cheat-sheet}
+
+| Öğe | Kural | Örnek |
+|---|---|---|
+| Türler, kayıtlar, toplam varyantları, protokoller | `UpperCamelCase` | `type UserId is (Int);`, `Maybe.Some(v)` |
+| İşlevler, yöntemler, yerel değişkenler, alanlar, modüller | `snake_case` | `fn parse_header(&self)`, `core.net.http` |
+| Sabitler ve statikler | `SCREAMING_SNAKE_CASE` | `const MAX_RETRIES: Int = 5;` |
+| Görünürlük | `public`, `public(cog)`, `public(super)`, varsayılan özel | `public fn open(...)` |
+| Biçimlendirme (`verum.toml` `[fmt]`) | 4 boşluk, `max_width = 100`, sondaki virgüller, sıralı `mount`'lar | `verum fmt --check` |
+| Testler | `tests/*.vr` altında üst düzey `@test` / `@property` | `verum test` |
 
 ## Adlandırma {#naming}
 

@@ -4,7 +4,7 @@ title: Depuis Go
 description: Pour les développeurs Go — correspondance des idiomes vers Verum.
 locale: "fr"
 canonicalId: "migrating/from-go"
-canonicalSha256: "bdf2e14196256f6b"
+canonicalSha256: "e5e27fb57a0c4cc2"
 slug: "/fr/docs/migrating/from-go"
 ---
 
@@ -13,6 +13,14 @@ slug: "/fr/docs/migrating/from-go"
 Go et Verum partagent le goût des cœurs minimalistes et des dépendances explicites.
 Verum va plus loin sur le plan du système de types (les génériques sont de première classe,
 les types somme sont natifs, les erreurs sont des valeurs, en mieux).
+
+:::tip{title="Les 5 premières erreurs de compilation que rencontrent les développeurs Go"}
+1. **Littéraux de chaîne vs `&Text` (`E400`) :** `"hello"` est de type `Text` ; passez `&"hello"` lorsqu'une fonction attend `&Text`.
+2. **Aucune valeur nulle implicite ni `nil` :** initialisez explicitement chaque champ d'enregistrement et modélisez les valeurs absentes avec `Maybe<T>` (`Maybe.Some(v)` / `Maybe.None`).
+3. **Mots courts réservés (`E071`) :** des noms comme `view`, `checked`, `is` et `match` ne peuvent pas être utilisés comme identifiants de variables locales.
+4. **Signatures explicites d'erreurs et de dépendances :** propagez les erreurs avec `?` sur `Result<T, E>` et déclarez les dépendances d'exécution via `using [Logger, Database]` plutôt que par des globales cachées.
+5. **Tests et vérification :** placez les fonctions `@test` dans `tests/*.vr` (`verum test`), et exécutez `verum verify` pour prouver les raffinements et les clauses de contrat.
+:::
 
 ## Référence rapide {#quick-reference}
 

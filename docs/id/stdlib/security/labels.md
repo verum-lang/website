@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domain). core-tests/security/labels membawa cakupan regresi interpreter atas varian Label, konstruksi Labeled, pengurutan flows_to, dan join."
 locale: "id"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3d56713f3c7c8179"
+canonicalSha256: "3f0c48aed5792b76"
 slug: "/id/docs/stdlib/security/labels"
 ---
 
@@ -21,6 +21,32 @@ dan `Labeled<Text>` yang membawa `Public` memiliki tipe yang sama.
 Pembungkus ini tidak secara otomatis mencegah informasi mencapai log,
 respons, atau keluaran lainnya.
 
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.security.labels.{Label, labeled, flows_to, join, combine};
+
+fn main() {
+    let pub_val = labeled(Label.Public, 10);
+    let sec_val = labeled(Label.Secret, 32);
+    assert(flows_to(pub_val.label, sec_val.label));
+    assert(!flows_to(sec_val.label, pub_val.label));
+
+    let combined = combine(pub_val, sec_val, |a, b| a + b);
+    assert_eq(combined.label, Label.Secret);
+    assert_eq(combined.value, 42);
+}
+```
+
+### Ringkasan API {#api-summary}
+
+| Simbol | Tanda tangan | Peran |
+|---|---|---|
+| `labeled` | `fn<T>(label: Label, value: T) -> Labeled<T>` | Melampirkan tag klasifikasi waktu eksekusi (`public label`, `public value`) |
+| `flows_to` | `fn(lo: Label, hi: Label) -> Bool` | Memeriksa pengurutan kanonis (`Public <= Internal <= Secret <= TopSecret`) atau `Custom { name }` yang identik |
+| `join` | `fn(a: Label, b: Label) -> Label` | Batas atas terkecil pada label kanonis (label kustom yang tidak dapat dibandingkan jatuh kembali ke `TopSecret`) |
+| `combine` | `fn<T, U>(a: Labeled<T>, b: Labeled<U>, op: fn(T, U) -> T) -> Labeled<T>` | Menerapkan `op` pada payload dan menandai hasil dengan `join(a.label, b.label)` |
+
 ## Label dan pengurutan {#labels-and-ordering}
 
 ```verum
@@ -33,7 +59,7 @@ public type Label is
     | Internal
     | Secret
     | TopSecret
-    | Custom { name: Text };
+    | Custom { public name: Text };
 ```
 
 `flows_to(lo, hi)` mengembalikan `Bool` menurut pengurutan kanonis ini:

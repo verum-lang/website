@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR ThinRef/FatRef 레이아웃, 역량(capability) 마스크, 세대 아레나, 해저드 포인터, 에포크 회수 및 할당기 크기 클래스는 core-tests/mem/* 전반에서 부분적인 인터프리터 및 네이티브 커버리지를 보유합니다."
 locale: "ko"
 canonicalId: "stdlib/mem"
-canonicalSha256: "28325ed3ed4d9eff"
+canonicalSha256: "d2b6fe42891a92bf"
 slug: "/ko/docs/stdlib/mem"
 ---
 
@@ -35,6 +35,17 @@ fn main() {
     arena.destroy();
 }
 ```
+
+## 할당 전략 선택하기 {#choosing-an-allocation-strategy}
+
+| 요구 사항 | 타입 / 모듈 | 범위 및 오버헤드 |
+|---|---|---|
+| 단일 힙 소유 값 | `Heap<T>` (`core.base` / prelude) | 단일 소유자, 결정적 소멸, CBGR 추적 |
+| 태스크 간 소유권 공유 | `Shared<T>` / `Weak<T>` (`core.base` / prelude) | 원자적 참조 카운팅 + 순환 참조 방지용 약한 참조 |
+| 함께 해제되는 일괄 요청/프레임 할당 | `GenerationalArena` (`core.mem.arena`) | 빠른 범프 할당 + 아레나 전체 `reset()` |
+| 지연 해제를 동반한 락프리 동시 읽기 | `HazardPointer` / `EpochManager` (`core.mem.{hazard, epoch}`) | 전역 락 없는 안전한 락프리 회수 |
+| 원시 포인터의 읽기/쓰기/위임 권한 감쇠 | `CAP_*`, `delegate_capability` (`core.mem.capability`) | 명시적 권한 비트마스크 검사 |
+| 사용자 정의 슬랩 / 크기 클래스 할당 | `LocalHeap`, `Segment` (`core.mem.allocator`) | 런타임 내부용 Mimalloc 스타일 73개 크기 클래스 |
 
 ## 모듈 상태 {#module-status}
 

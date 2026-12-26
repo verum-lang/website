@@ -6,7 +6,7 @@ status: partial
 status_detail: "Độ bao phủ tuân thủ trên trình thông dịch và native trải rộng trên các hàm nội tại arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor và gpu, với các khoảng trống Tier-1 AOT theo từng mô-đun con đã được ghi nhận và theo dõi trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/vi/docs/stdlib/intrinsics"
 ---
 
@@ -16,6 +16,19 @@ Cầu nối do trình biên dịch cung cấp giữa mã Verum và các thao tá
 thời gian chạy. Các mô-đun thư viện chuẩn bậc cao hơn bọc các hàm này bằng
 những API an toàn; trang này liệt kê bề mặt thô dành cho tác giả hệ thống
 thời gian chạy, người viết trình điều khiển và chuyên gia vi tối ưu hóa.
+
+## Ưu tiên các API thư viện chuẩn bậc cao {#prefer-high-level-apis}
+
+Hầu hết mã ứng dụng nên gắn kết các lớp bọc bậc cao an toàn thay vì gọi trực tiếp `core.intrinsics.*`:
+
+| Nhóm hàm nội tại | Mô-đun bậc cao nên dùng thay thế |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | Các phương thức gắn sẵn trên `Int`, `Float`, `UInt*`, `Int*` trong [`core.base`](./base) |
+| `float` (lượng giác sơ cấp, mũ, căn bậc hai, làm tròn) | [`core.math`](./math) |
+| `atomic` (nạp, lưu, CAS, hàng rào) | `AtomicInt`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering` trong [`core.sync`](./sync) |
+| `memory` (cấp phát, sao chép, chưa khởi tạo) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` trong [`core.base`](./base) và [`core.mem`](./mem) |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor` và [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) và [`core.runtime`](./runtime) |
 
 ### Phân tầng Ring: Ring 0 so với Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

@@ -9,6 +9,18 @@ description: Patterns the stdlib and production Verum code converge on.
 Idioms and organising principles that experienced users converge on.
 Short, opinionated, with reasons.
 
+## Problem to Verum idiom {#problem-to-idiom}
+
+| Problem | Idiomatic Verum construct | Where to learn more |
+|---|---|---|
+| Enforce domain invariants at boundaries | Refinement types (`Int { self > 0 }`) + newtypes | [Cookbook → Refinements](/docs/cookbook/refinements) |
+| Propagate typed errors cleanly | `Result<T, E>` + `?` + `throws(...)` | [Language → Error handling](/docs/language/error-handling) |
+| Inject mockable DB / Logger / Clock | `context` + `using [...]` + `provide` | [Language → Context system](/docs/language/context-system) |
+| Run concurrent tasks with guaranteed cleanup | `nursery { spawn ... }` + `join_all` | [Stdlib → `core.async`](/docs/stdlib/async) |
+| Keep shared state safe without lifetimes | `&T` (CBGR), `&checked T`, `Mutex<T>`, `Shared<T>` | [Cookbook → References](/docs/cookbook/references) |
+| Test laws & edge cases systematically | `@test`, `@test_case`, `@property` under `tests/` | [Tooling → Testing](/docs/tooling/testing) |
+| Prove critical invariants exhaustively | `requires` / `ensures` / `invariant` + `verum verify` | [Verification → Contracts](/docs/verification/contracts) |
+
 ## Model your domain, then your data
 
 Verum gives you refinement types, sum types, records, and newtypes.

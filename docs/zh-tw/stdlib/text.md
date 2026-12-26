@@ -3,7 +3,7 @@ sidebar_position: 3
 title: "text（文字處理）"
 description: "Text、Char、格式化字串、正規表示式、標籤常值、大小寫摺疊、TextBuilder 與數值文字表示法。"
 status: partial
-status_detail: "文字與字元 API 在直譯器與原生後端上具備部分涵蓋範圍。已涵蓋的模組控制項包含核心文字、字元、大小寫摺疊、建構器、格式化、正規表示式、標籤常值、位元組、寫入時複製與儲存機制。數值格式化與跨行程共用的迴歸測試案例仍有其限制。超出範圍的切片呼叫會靜默截斷（clamp）而不會強制執行宣告的邊界合約；請參閱「切片」一節。"
+status_detail: "文字與字元 API 在直譯器與原生後端上具備部分涵蓋範圍。已涵蓋的模組控制項包含核心文字、字元、大小寫摺疊、建構器、格式化、正規表示式、標籤常值、位元組、寫入時複製與儲存機制。數值格式化與跨行程共用的迴歸測試案例仍有其限制。"
 status_defects:
   - area: "text（文字）"
     summary: "仍保留兩個釘選項目，且兩者皆僅在多個測試共用同一個行程時出現：透過回傳 Less 的比較進行排序，以及建構格式化字串的摺疊操作。兩者在獨立執行的程式中皆不會重現。"
@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` 是目前樹狀結構中最薄弱的模組——對整數接收者取負號無法正確分派，其下游的失敗皆源自於此。`bigint` 則已完整。"
 locale: "zh-tw"
 canonicalId: "stdlib/text"
-canonicalSha256: "347ef8cbc138554b"
+canonicalSha256: "d5aa294fe9d57961"
 slug: "/zh-tw/docs/stdlib/text"
 ---
 
@@ -31,6 +31,17 @@ slug: "/zh-tw/docs/stdlib/text"
 
 - **環層級配置（`core/rings.toml`）：** `text.text`、`text.char` 與 `text.binary64`（IEEE 754 十進位至 binary64 解析）位於 **Ring 0（`primitive`）**，且 `Text` 會由 `core.prelude` 自動重新匯出。`core.text` 總覽模組連同 `format`、`regex`、`builder`、`case_fold`、`tagged_literals` 與 `numeric` 位於 **Ring 2（`data`）**。
 - **掛載路徑：** `Text` 無需掛載即可使用；其他輔助函式可從 `core.text.{...}`、`core.text.prelude.*` 或特定子模組（`core.text.regex`、`core.text.builder`、`core.text.case_fold`、`core.text.numeric.*`）掛載。
+
+### 轉換速覽 {#text-conversions}
+
+| 來源 → 目標 | 慣用運算式 | 備註 |
+|---|---|---|
+| `Text` → `&Text` | `&s`（或 `&"literal"`） | 零複製借用；`&Text` 參數所必需 |
+| `Text` → `&[Byte]` | `s.as_bytes()` | 不經配置的 UTF-8 位元組切片 |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | 驗證 UTF-8 編碼 |
+| 重複串接 → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | 避免迴圈中的平方級重複配置 |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | 回傳 `Result` 的受檢查解析 |
+| 任意精度整數 / 小數 | `core.text.numeric.{bigint, decimal}` | `BigInt`（`complete`）與 `Decimal` |
 
 ```verum
 mount core.text.builder.TextBuilder;

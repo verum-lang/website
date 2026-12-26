@@ -4,13 +4,24 @@ title: 测试实战配方
 description: "Verum 文档：测试实战配方。"
 locale: "zh"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "05542559ca4d96ee"
+canonicalSha256: "89507d45165506bd"
 slug: "/zh/docs/cookbook/testing-recipes"
 ---
 
 # 测试实战配方 {#testing-recipes}
 
 针对最常见测试模式的简短、可复制粘贴代码片段。更详尽的阐述请参见**[指南 → 测试最佳实践](/zh/docs/guides/testing-best-practices)**。
+
+## 属性与断言速查表 {#testing-cheat-sheet}
+
+| 语法结构 | 用途 |
+|---|---|
+| `@test` | 在 `tests/*.vr` 下发现的单元测试或集成测试 |
+| `@test_case(a, b, expected)` | 参数化表驱动测试行 |
+| `@property` | 随机属性测试（默认 `256` 组用例 + 收缩缩减） |
+| `@should_panic` / `@ignore("reason")` | 预期 panic 检查 / 暂时挂起的测试 |
+| `assert(cond)` / `assert_eq(a, b)` / `assert_ne(a, b)` | 内置断言（无 `!` 后缀） |
+| `assert_approx_eq(left, right, eps)` | 基于位置参数的浮点数容差断言 |
 
 ## 往返属性（编码 → 解码 = 恒等） {#round-trip-property-encode-decode-identity}
 

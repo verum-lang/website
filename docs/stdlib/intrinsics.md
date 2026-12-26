@@ -13,6 +13,19 @@ operations. Higher-level stdlib modules wrap these with safe APIs;
 this page enumerates the raw surface for runtime authors, driver
 writers, and micro-optimisation specialists.
 
+## Prefer high-level stdlib APIs {#prefer-high-level-apis}
+
+Most application code should mount the safe higher-level wrappers rather than calling `core.intrinsics.*` directly:
+
+| Intrinsic area | Use this high-level module instead |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | Inherent methods on `Int`, `Float`, `UInt*`, `Int*` in [`core.base`](./base) |
+| `float` (elementary trig, exp, sqrt, rounding) | [`core.math`](./math) |
+| `atomic` (loads, stores, CAS, fences) | `AtomicInt`, `AtomicBool`, `AtomicPtr`, `MemoryOrdering` in [`core.sync`](./sync) |
+| `memory` (allocation, copy, uninit) | `Heap<T>`, `Shared<T>`, `MaybeUninit<T>` in [`core.base`](./base) and [`core.mem`](./mem) |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd), `core.math.tensor`, and [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) and [`core.runtime`](./runtime) |
+
 ### Ring layering: Ring 0 vs Ring 1
 
 | Subtree | Ring | Reason |

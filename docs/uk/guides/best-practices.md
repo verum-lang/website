@@ -4,7 +4,7 @@ title: "Найкращі практики"
 description: "Патерни, до яких сходяться стандартна бібліотека та промисловий код на Verum."
 locale: "uk"
 canonicalId: "guides/best-practices"
-canonicalSha256: "eeaa67f1dcfd6845"
+canonicalSha256: "efe206b7997746bc"
 slug: "/uk/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,18 @@ slug: "/uk/docs/guides/best-practices"
 
 Ідіоми й принципи організації коду, до яких сходяться досвідчені
 користувачі. Стисло, принципово й з обґрунтуванням.
+
+## Від задачі до ідіоми Verum {#problem-to-idiom}
+
+| Задача | Ідіоматична конструкція Verum | Де дізнатися більше |
+|---|---|---|
+| Забезпечити доменні інваріанти на межах | Типи-уточнення (`Int { self > 0 }`) + newtypes | [Книга рецептів → Уточнення](/uk/docs/cookbook/refinements) |
+| Чисто прокидати типізовані помилки | `Result<T, E>` + `?` + `throws(...)` | [Мова → Обробка помилок](/uk/docs/language/error-handling) |
+| Впроваджувати підставні DB / Logger / Clock | `context` + `using [...]` + `provide` | [Мова → Система контекстів](/uk/docs/language/context-system) |
+| Запускати конкурентні задачі з гарантованим очищенням | `nursery { spawn ... }` + `join_all` | [Stdlib → `core.async`](/uk/docs/stdlib/async) |
+| Безпечно ділити стан без часів життя | `&T` (CBGR), `&checked T`, `Mutex<T>`, `Shared<T>` | [Книга рецептів → Посилання](/uk/docs/cookbook/references) |
+| Систематично тестувати закони та граничні випадки | `@test`, `@test_case`, `@property` у `tests/` | [Інструментарій → Тестування](/uk/docs/tooling/testing) |
+| Вичерпно доводити критичні інваріанти | `requires` / `ensures` / `invariant` + `verum verify` | [Верифікація → Контракти](/uk/docs/verification/contracts) |
 
 ## Змоделюйте предметну область, потім — дані {#model-your-domain-then-your-data}
 

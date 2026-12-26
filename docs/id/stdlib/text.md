@@ -3,7 +3,7 @@ sidebar_position: 3
 title: text
 description: "Text, Char, string format, regex, literal bertag, pelipatan huruf (case-fold), TextBuilder, representasi teks numerik."
 status: partial
-status_detail: "API teks dan karakter memiliki cakupan interpreter dan native yang bersifat parsial. Kontrol modul yang tercakup meliputi teks inti, karakter, pelipatan huruf, pembangun (builder), pemformatan, ekspresi reguler, literal bertag, byte, copy-on-write, dan penyimpanan. Pemformatan numerik dan kasus regresi berbagi-proses masih memiliki keterbatasan. Pemanggilan irisan (slice) di luar batas melakukan penjepitan (clamp) secara diam-diam alih-alih menegakkan kontrak batas yang dideklarasikan; lihat bagian Pengirisan."
+status_detail: "API teks dan karakter memiliki cakupan interpreter dan native yang bersifat parsial. Kontrol modul yang tercakup meliputi teks inti, karakter, pelipatan huruf, pembangun (builder), pemformatan, ekspresi reguler, literal bertag, byte, copy-on-write, dan penyimpanan. Pemformatan numerik dan kasus regresi berbagi-proses masih memiliki keterbatasan."
 status_defects:
   - area: "teks"
     summary: "Dua penanda masih tersisa dan keduanya hanya muncul ketika beberapa pengujian berbagi satu proses: pengurutan melalui perbandingan yang menjawab Less, dan fold yang membangun string terformat. Keduanya tidak bereproduksi dalam program tersendiri."
@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` adalah modul terlemah dalam pohon — negasi pada penerima bilangan bulat tidak terkirim (dispatch), dan kegagalan di hilirnya berasal dari hal tersebut. `bigint` sudah lengkap."
 locale: "id"
 canonicalId: "stdlib/text"
-canonicalSha256: "347ef8cbc138554b"
+canonicalSha256: "d5aa294fe9d57961"
 slug: "/id/docs/stdlib/text"
 ---
 
@@ -37,6 +37,17 @@ penyangga. Bidang-bidang ini tidak mendefinisikan ABI eksternal yang portabel.
 
 - **Penempatan ring (`core/rings.toml`):** `text.text`, `text.char`, dan `text.binary64` (penguraian desimal-ke-binary64 IEEE 754) berada di **Ring 0 (`primitive`)**, dan `Text` diekspor ulang secara otomatis oleh `core.prelude`. Payung `core.text` bersama `format`, `regex`, `builder`, `case_fold`, `tagged_literals`, dan `numeric` berada di **Ring 2 (`data`)**.
 - **Jalur mount:** `Text` tersedia tanpa mount; mount pembantu tambahan dari `core.text.{...}`, `core.text.prelude.*`, atau submodul spesifik (`core.text.regex`, `core.text.builder`, `core.text.case_fold`, `core.text.numeric.*`).
+
+### Konversi sekilas {#text-conversions}
+
+| Dari → Ke | Ekspresi idiomatik | Catatan |
+|---|---|---|
+| `Text` → `&Text` | `&s` (atau `&"literal"`) | Peminjaman tanpa salinan; diperlukan oleh parameter `&Text` |
+| `Text` → `&[Byte]` | `s.as_bytes()` | Irisan byte UTF-8 tanpa alokasi |
+| `&[Byte]` → `Result<Text, Utf8Error>` | `Text.from_utf8(bytes)` | Memvalidasi UTF-8 |
+| Konkatenasi berulang → `Text` | `TextBuilder.with_capacity(n)` → `.push(&part)` → `.into_text()` | Menghindari realokasi kuadratik di dalam perulangan |
+| `Text` → `Int` / `Float` | `s.parse_int()` / `s.parse_float()` | Penguraian terperiksa yang mengembalikan `Result` |
+| Bilangan bulat / desimal presisi sembarang | `core.text.numeric.{bigint, decimal}` | `BigInt` (`complete`) dan `Decimal` |
 
 ```verum
 mount core.text.builder.TextBuilder;

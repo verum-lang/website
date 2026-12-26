@@ -11,6 +11,14 @@ further: types are checked by an SMT solver, not just a structural
 type system, and they persist at runtime as nothing — they are fully
 erased after verification.
 
+:::tip{title="First 5 compiler errors TypeScript developers hit"}
+1. **Borrowed `&Text` parameters (`E400`):** `"hello"` is owned `Text`; pass `&"hello"` when a function signature expects `&Text`.
+2. **No `null` or `undefined`:** optional values use `Maybe.Some(v)` / `Maybe.None`, and fallible calls return `Result.Ok(v)` / `Result.Err(e)` with `?`.
+3. **Reserved short identifiers (`E071`):** words like `view`, `checked`, `is`, and `match` are unbindable in variable position.
+4. **Explicit imports for OS / env helpers:** `List`, `Map`, `Set`, `Text`, `Maybe`, and `Result` are in the prelude, while CLI arguments live in `mount core.base.env;`.
+5. **Running SMT verification:** `verum check` checks types only; run `verum verify` to prove refinement types and contracts.
+:::
+
 ## Quick reference
 
 | TypeScript | Verum |

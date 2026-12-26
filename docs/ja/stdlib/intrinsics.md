@@ -6,13 +6,26 @@ status: partial
 status_detail: "インタープリタおよびネイティブの適合性カバレッジは arithmetic、bitwise、conversion、float、memory、atomic、control、type_info、simd、tensor、および gpu 組み込み関数に及び、サブモジュールごとの Tier-1 AOT ギャップは INVENTORY.md に記録・追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "ecb832176be5b915"
+canonicalSha256: "fb5288e5fd10bf76"
 slug: "/ja/docs/stdlib/intrinsics"
 ---
 
 # `core.intrinsics` — コンパイラ組み込み関数 {#core-intrinsics-compiler-intrinsics}
 
 Verum コードと CPU／ランタイム操作を結ぶ、コンパイラ提供のブリッジです。より高水準な標準ライブラリモジュールは、これらを安全な API でラップしています。このページでは、ランタイム開発者、ドライバ作成者、マイクロ最適化の専門家向けに生のインターフェースを列挙します。
+
+## 高水準の標準ライブラリ API を優先する {#prefer-high-level-apis}
+
+ほとんどのアプリケーションコードでは、`core.intrinsics.*` を直接呼び出すのではなく、安全な高水準ラッパーをマウントして使用してください。
+
+| 組み込み関数の領域 | 代わりに使用する高水準モジュール |
+|---|---|
+| `arithmetic` / `bitwise` / `conversion` | [`core.base`](./base) の `Int`、`Float`、`UInt*`、`Int*` の固有メソッド |
+| `float`（初等三角関数、指数関数、平方根、丸め） | [`core.math`](./math) |
+| `atomic`（ロード、ストア、CAS、フェンス） | [`core.sync`](./sync) の `AtomicInt`、`AtomicBool`、`AtomicPtr`、`MemoryOrdering` |
+| `memory`（割り当て、コピー、未初期化） | [`core.base`](./base) および [`core.mem`](./mem) の `Heap<T>`、`Shared<T>`、`MaybeUninit<T>` |
+| `simd` / `tensor` / `gpu` | [`core.simd`](./simd)、`core.math.tensor`、および [`core.math`](./math) |
+| `lowlevel` / `platform` / `runtime.*` | [`core.sys`](./sys) および [`core.runtime`](./runtime) |
 
 ### リング階層: Ring 0 と Ring 1 {#ring-layering-ring-0-vs-ring-1}
 

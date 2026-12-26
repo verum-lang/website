@@ -4,7 +4,7 @@ title: "Guida di stile"
 description: "Convenzioni su nomi, formattazione, importazioni e idiomi seguite dalla stdlib."
 locale: "it"
 canonicalId: "guides/style-guide"
-canonicalSha256: "dd9ca5ee77cad33e"
+canonicalSha256: "08356a89531bbc36"
 slug: "/it/docs/guides/style-guide"
 ---
 
@@ -12,6 +12,17 @@ slug: "/it/docs/guides/style-guide"
 
 Convenzioni adottate da `core/` e dal compilatore stesso. Applicate da
 `verum fmt`; fatte rispettare (con possibilità di override) da `verum lint`.
+
+## Tabella riassuntiva {#style-cheat-sheet}
+
+| Elemento | Convenzione | Esempio |
+|---|---|---|
+| Tipi, record, varianti somma, protocolli | `UpperCamelCase` | `type UserId is (Int);`, `Maybe.Some(v)` |
+| Funzioni, metodi, variabili locali, campi, moduli | `snake_case` | `fn parse_header(&self)`, `core.net.http` |
+| Costanti e static | `SCREAMING_SNAKE_CASE` | `const MAX_RETRIES: Int = 5;` |
+| Visibilità | `public`, `public(cog)`, `public(super)`, privato predefinito | `public fn open(...)` |
+| Formattazione (`verum.toml` `[fmt]`) | 4 spazi, `max_width = 100`, virgole finali, `mount` ordinati | `verum fmt --check` |
+| Test | `@test` / `@property` di primo livello in `tests/*.vr` | `verum test` |
 
 ## Denominazione {#naming}
 

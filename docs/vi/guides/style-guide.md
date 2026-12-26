@@ -4,7 +4,7 @@ title: Hướng dẫn phong cách
 description: Đặt tên, định dạng, import, thành ngữ — các quy ước mà thư viện chuẩn tuân theo.
 locale: "vi"
 canonicalId: "guides/style-guide"
-canonicalSha256: "dd9ca5ee77cad33e"
+canonicalSha256: "08356a89531bbc36"
 slug: "/vi/docs/guides/style-guide"
 ---
 
@@ -12,6 +12,17 @@ slug: "/vi/docs/guides/style-guide"
 
 Các quy ước được `core/` và chính trình biên dịch sử dụng. Được áp dụng tự động bởi
 `verum fmt`; được cưỡng chế (có hỗ trợ ghi đè) bởi `verum lint`.
+
+## Bảng tra nhanh phong cách {#style-cheat-sheet}
+
+| Thành phần | Quy ước | Ví dụ |
+|---|---|---|
+| Kiểu dữ liệu, bản ghi, biến thể tổng, giao thức | `UpperCamelCase` | `type UserId is (Int);`, `Maybe.Some(v)` |
+| Hàm, phương thức, biến cục bộ, trường, mô-đun | `snake_case` | `fn parse_header(&self)`, `core.net.http` |
+| Hằng số & biến tĩnh | `SCREAMING_SNAKE_CASE` | `const MAX_RETRIES: Int = 5;` |
+| Phạm vi hiển thị | `public`, `public(cog)`, `public(super)`, mặc định riêng tư | `public fn open(...)` |
+| Định dạng (`verum.toml` `[fmt]`) | 4 dấu cách, `max_width = 100`, dấu phẩy cuối, sắp xếp `mount` | `verum fmt --check` |
+| Kiểm thử | `@test` / `@property` cấp cao nhất dưới `tests/*.vr` | `verum test` |
 
 ## Đặt tên {#naming}
 

@@ -4,13 +4,24 @@ title: Công thức kiểm thử
 description: "Tài liệu Verum: Công thức kiểm thử."
 locale: "vi"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "05542559ca4d96ee"
+canonicalSha256: "89507d45165506bd"
 slug: "/vi/docs/cookbook/testing-recipes"
 ---
 
 # Công thức kiểm thử {#testing-recipes}
 
 Các đoạn mã ngắn gọn, sẵn sàng sao chép và dán cho những mẫu kiểm thử thường gặp nhất. Để xem phần trình bày chi tiết hơn, hãy xem **[Hướng dẫn → Thực hành kiểm thử tốt nhất](/vi/docs/guides/testing-best-practices)**.
+
+## Bảng tra nhanh thuộc tính và khẳng định {#testing-cheat-sheet}
+
+| Cấu trúc | Mục đích |
+|---|---|
+| `@test` | Kiểm thử đơn vị hoặc tích hợp được phát hiện dưới `tests/*.vr` |
+| `@test_case(a, b, expected)` | Hàng kiểm thử dạng bảng có tham số hóa |
+| `@property` | Kiểm thử tính chất ngẫu nhiên (mặc định `256` trường hợp + thu gọn) |
+| `@should_panic` / `@ignore("reason")` | Kiểm tra panic kỳ vọng / tạm thời ghim bỏ qua bài kiểm thử |
+| `assert(cond)` / `assert_eq(a, b)` / `assert_ne(a, b)` | Các khẳng định tích hợp sẵn (không có hậu tố `!`) |
+| `assert_approx_eq(left, right, eps)` | Khẳng định sai số dấu phẩy động theo vị trí |
 
 ## Tính chất khứ hồi (mã hóa → giải mã = đồng nhất) {#round-trip-property-encode-decode-identity}
 

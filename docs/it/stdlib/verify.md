@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "La copertura di regressione dell'interprete esercita core.verify.level (tutte le dodici varianti di VerificationLevel, parsing canonico, proiezione ordinale e predicati di capability). coherence, kernel_v0 e kernel_soundness risultano non verificati nell'inventario di conformità; attempt, certificate, kernel_self_soundness, codegen_soundness e separation_soundness risultano non sottoposti ad audit."
 locale: "it"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f3edcf4e381c17"
+canonicalSha256: "e98e009f6e979f05"
 slug: "/it/docs/stdlib/verify"
 ---
 
@@ -41,6 +41,17 @@ dal compilatore Verum. Si divide nettamente in due superfici:
      dei passaggi del compilatore.
    - `core.verify.separation_soundness`: assioma di scarico per l'allineamento
      superficiale della logica di separazione.
+
+## Mappatura dei livelli su attributi e modalità CLI {#level-attribute-mapping}
+
+| Annotazione `@verify(...)` | `core.verify.level.VerificationLevel` | `verum verify --mode` | Garanzia |
+|---|---|---|---|
+| `@verify(runtime)` | `Runtime` | `runtime` | Solo controlli delle asserzioni a runtime |
+| `@verify(static)` | `Static` | `proof` | Scarico sintattico / dataflow rapido senza SMT pesante |
+| `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (predefinito) | Verifica SMT standard di raffinamenti e contratti |
+| `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Timeout esteso, esecuzione a portfolio, terminazione e invarianti |
+| `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Obblighi convalidati in modo incrociato + certificati di prova riverificati dal kernel |
+| `@verify(synthesize)` | `Synthesize` | `proof` | Sintesi di testimoni (limite superiore modalmente ortogonale) |
 
 :::note{title="Superficie di politica e attestazione, non un solutore a runtime"}
 Il compilatore detiene la risoluzione SMT, l'estrazione delle prove, il replay

@@ -4,7 +4,7 @@ title: "Rust'tan"
 description: "Rust'tan Verum'a geçen geliştiriciler için kavram kavram eşleştirme."
 locale: "tr"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1b25d7d1f3b6bee8"
+canonicalSha256: "1570cb93ad9a78ac"
 slug: "/tr/docs/migrating/from-rust"
 ---
 
@@ -13,6 +13,14 @@ slug: "/tr/docs/migrating/from-rust"
 Verum, Rust geliştiricilerine tanıdık gelecektir. Aşağıdaki genel
 eşleştirme hızlıca kod yazmaya başlamanızı sağlar; ince ayrımlar ise
 **Farklar** olarak belirtilmiştir.
+
+:::tip{title="Rust geliştiricilerinin karşılaştığı ilk 5 derleyici hatası"}
+1. **Dizgi değişmezinden `&Text` parametresine (`E400`):** `"hello"` sahipli `Text` türündedir; bir işlev `&Text` beklediğinde `&"hello"` geçin.
+2. **`!` içeren Rust makroları:** `!` makro sözdizimi yoktur — `print(...)`, `assert(...)`, `assert_eq(a, b)`, `panic(...)`, `f"x={x}"` ve `@derive(...)` yazın.
+3. **Ayrılmış/bağlanamaz kısa sözcükler (`E071`):** `view`, `checked`, `match`, `is`, `ref`, `move` değişken adı olarak kullanılamaz.
+4. **Yollar `::` değil `.` kullanır:** `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;` yazın (Verum kaynak kodunda asla `::` kullanmayın).
+5. **Sözleşmelerin `verum check` altında başarısız olmaması:** `verum check` yalnızca tür denetimi yapar; `requires`/`ensures`/iyileştirmeler üzerinde SMT çözücüsünü çağırmak için `verum verify` çalıştırın.
+:::
 
 ## Hızlı başvuru {#quick-reference}
 

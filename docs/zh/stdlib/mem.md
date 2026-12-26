@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR ThinRef/FatRef 布局、能力掩码、代际分配区（arena）、危险指针、纪元回收与分配器尺寸分级在 core-tests/mem/* 中具有部分（partial）解释器与原生覆盖率。"
 locale: "zh"
 canonicalId: "stdlib/mem"
-canonicalSha256: "28325ed3ed4d9eff"
+canonicalSha256: "d2b6fe42891a92bf"
 slug: "/zh/docs/stdlib/mem"
 ---
 
@@ -35,6 +35,17 @@ fn main() {
     arena.destroy();
 }
 ```
+
+## 选择分配策略 {#choosing-an-allocation-strategy}
+
+| 需求 | 类型 / 模块 | 适用范围与开销 |
+|---|---|---|
+| 单个堆上所有权值 | `Heap<T>`（`core.base` / prelude） | 唯一所有者、确定性析构、受 CBGR 追踪 |
+| 跨任务共享所有权 | `Shared<T>` / `Weak<T>`（`core.base` / prelude） | 原子引用计数 + 打破循环引用的弱引用 |
+| 批量分配按请求/帧统一释放 | `GenerationalArena`（`core.mem.arena`） | 快速碰撞指针分配 + 整区 `reset()` |
+| 无锁并发读取与延迟释放 | `HazardPointer` / `EpochManager`（`core.mem.{hazard, epoch}`） | 无需全局锁的安全无锁内存回收 |
+| 衰减裸指针的读/写/委派权限 | `CAP_*`、`delegate_capability`（`core.mem.capability`） | 显式能力位掩码检查 |
+| 自定义 slab / 尺寸分级分配 | `LocalHeap`、`Segment`（`core.mem.allocator`） | 面向运行时内部的 73 个 Mimalloc 风格尺寸分级 |
 
 ## 模块状态 {#module-status}
 

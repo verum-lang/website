@@ -9,6 +9,17 @@ description: Naming, formatting, imports, idioms — the conventions the stdlib 
 Conventions used by `core/` and the compiler itself. Applied by
 `verum fmt`; enforced (with overrides) by `verum lint`.
 
+## Cheat sheet at a glance {#style-cheat-sheet}
+
+| Element | Convention | Example |
+|---|---|---|
+| Types, records, sum variants, protocols | `UpperCamelCase` | `type UserId is (Int);`, `Maybe.Some(v)` |
+| Functions, methods, locals, fields, modules | `snake_case` | `fn parse_header(&self)`, `core.net.http` |
+| Constants & statics | `SCREAMING_SNAKE_CASE` | `const MAX_RETRIES: Int = 5;` |
+| Visibility | `public`, `public(cog)`, `public(super)`, private default | `public fn open(...)` |
+| Formatting (`verum.toml` `[fmt]`) | 4 spaces, `max_width = 100`, trailing commas, sorted mounts | `verum fmt --check` |
+| Tests | Top-level `@test` / `@property` under `tests/*.vr` | `verum test` |
+
 ## Naming
 
 ### Types
