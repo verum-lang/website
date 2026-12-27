@@ -5,7 +5,7 @@ description: "Le système de types architecturaux de Verum — faire de l’arch
 slug: "/fr/docs/architecture-types"
 locale: "fr"
 canonicalId: "architecture-types/index"
-canonicalSha256: "d0a7d2a2cc3d39e7"
+canonicalSha256: "3ab46da4062596c0"
 ---
 
 # L’architecture comme types (ATS-V) {#architecture-as-types-ats-v}
@@ -20,6 +20,29 @@ Cette page constitue le point d’entrée conceptuel. Elle présente les huit
 primitives, leur discipline compositionnelle, le catalogue canonique des
 46 anti-patrons ainsi que la surface à double audience (ergonomie côté
 développeur + rigueur côté auditeur) exposée par ATS-V.
+
+## Démarrage rapide {#quick-start}
+
+Annotez un module avec `@arch_module(...)`, puis inspectez et vérifiez sa forme architecturale depuis la CLI :
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    exposes:    [Capability.Read(ResourceTag.File("./config"))],
+    requires:   [Capability.Read(ResourceTag.Logger)],
+    at_tier:    Tier.Aot,
+)
+module my_app.config_loader;
+```
+
+```bash
+verum arch query src/config_loader.vr --json   # capacités inférées vs ancrage @arch_module
+verum arch check src/config_loader.vr          # exécuter le catalogue des anti-patrons sur le module
+verum arch explain src/config_loader.vr        # Shape lisible par un humain + suggestions
+verum arch catalog                             # lister les codes canoniques ATS-V-AP-NNN
+```
 
 ## 1. Le problème de la dérive {#1-the-drift-problem}
 

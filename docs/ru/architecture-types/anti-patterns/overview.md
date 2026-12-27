@@ -5,7 +5,7 @@ description: "Сорок шесть канонических архитекту�
 slug: "/ru/docs/architecture-types/anti-patterns"
 locale: "ru"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # Каталог антипаттернов — обзор {#anti-pattern-catalog-overview}
@@ -22,6 +22,27 @@ canonicalSha256: "0df0ac8837192807"
 `verum audit --arch-discharges` и *дополняется только в конец (append-only)*:
 будущие версии могут добавлять новые коды, но существующие коды никогда не
 перенумеровываются и не переиспользуются.
+
+## Диагностика и исправление нарушения `AP-001` {#diagnose-and-fix-ap-001}
+
+Допустим, файл `src/fetcher.vr` открывает исходящее TCP-соединение, не объявляя `Capability.Network` в списке `requires` своего атрибута `@arch_module`:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **Проверьте модуль:** выполните `verum arch check src/fetcher.vr` (или `verum arch query src/fetcher.vr --json`, чтобы сравнить выведенную поверхность возможностей с заданной в коде аннотацией).
+2. **Прочитайте диагностику:** ATS-V сообщает об **`AP-001` (`CapabilityEscalation`)**, так как выведенное тело использует `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`, которая отсутствует в `requires`.
+3. **Исправьте одним из двух способов:**
+   - **Разрешите возможность**, добавив `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` в `requires: [...]` (а также `BoundaryInvariant.AuthenticatedFirst` в `preserves: [...]` при пересечении сетевой границы, чтобы избежать `AP-014`).
+   - **Удалите непреднамеренный вызов** (например, внедрите в тестах контекст-заглушку только для чтения), чтобы тело соответствовало `requires: []`.
+4. **Повторно выполните** `verum arch check src/fetcher.vr` и `verum audit --arch-discharges`, чтобы убедиться в отсутствии нарушений.
 
 ## 1. Пять групп {#1-the-four-bands}
 

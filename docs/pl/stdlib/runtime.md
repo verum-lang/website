@@ -19,7 +19,7 @@ status_defects:
     summary: "Pomiar czasu upływającego podczas uśpienia jest w interpreterze zawodny. Zamiast tego odczytuj zegar bezpośrednio po obu stronach."
 locale: "pl"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "208e8094b482b715"
+canonicalSha256: "d9d4caf81e16d1b0"
 slug: "/pl/docs/stdlib/runtime"
 ---
 
@@ -40,6 +40,18 @@ aby dowiedzieć się, kiedy wybrać dany profil.
 Wszystko, co tu udokumentowano, odpowiada źródłom `.vr` w `core/runtime/`.
 Elementy oznaczone jako *(protokół)* to typowane interfejsy implementowane przez
 wiele profili; elementy oznaczone jako *(rekord)* to typy konkretne.
+
+## Wybór powierzchni środowiska wykonawczego {#choosing-a-runtime-surface}
+
+| Cel | Podmoduł | Kluczowe typy i punkty wejścia |
+|---|---|---|
+| Przenoszenie filarów pamięci, uprawnień, odzyskiwania i współbieżności na zadanie | `core.runtime.env` | `ExecutionEnv.new()`, `root.fork()`, `MemoryContext`, `CapabilityContext` |
+| Wybór docelowego profilu środowiska wykonawczego (`full`, `single_thread`, `no_async`, `embedded`) | `core.runtime.config` | `RuntimeConfig`, `RuntimeInitError`, `RuntimeIoDriver`, `IoOp` |
+| Nadzorowanie restartowalnych zadań potomnych i drzew nadzoru | `core.runtime.supervisor` | `Supervisor`, `SupervisorHandle`, `ChildSpec`, `RestartStrategy` |
+| Ponawianie przejściowych błędów lub przerywanie kaskadowych awarii | `core.runtime.recovery` | `RecoveryRetryPolicy`, `RecoveryBackoffStrategy`, `RecoveryCircuitBreaker` |
+| Odciążanie pracy blokującej do ograniczonych wątków roboczych | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
+| Bezpośrednie tworzenie lub inspekcja wątków systemu operacyjnego | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
+| Areny alokacji o stałym buforze / bez sterty | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
 
 ## Przegląd statusu podmodułów {#submodule-status-overview}
 

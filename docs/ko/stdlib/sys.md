@@ -6,7 +6,7 @@ status: partial
 status_detail: "플랫폼 시스템 콜 바인딩, OS 시간/프로세스/메모리 브리지 및 V-LLSI 추상화는 Linux, macOS 및 Windows 전반에서 부분적인 인터프리터 및 네이티브 커버리지를 보유하며, 임베디드 및 no-runtime 모듈은 빌드 게이트로 구분되어 별도로 테스트됩니다."
 locale: "ko"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/ko/docs/stdlib/sys"
 ---
 
@@ -31,6 +31,15 @@ API 의미론을 준수하는 범위 내에서 libc/시스템 라이브러리를
 
 대부분의 사용자 코드는 `sys`를 직접 임포트하지 않습니다. 이 페이지는
 런타임 작성자, 드라이버 개발자 및 커널 엔지니어를 위한 문서입니다.
+
+### `core.sys` 표면 선택하기 {#choosing-a-sys-surface}
+
+| 목표 | 권장 대상 | 참고 |
+|---|---|---|
+| 앱에서의 이식 가능한 파일, 프로세스, 시간 또는 소켓 I/O | [`core.io`](./io.md), [`core.net`](./net.md), [`core.time`](./time.md) | 이식 가능한 인체공학으로 `core.sys` 위에 구축된 고수준 API |
+| 이식 가능한 저수준 디스크립터, 오류 및 래핑된 OS 연산 | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | 크로스 플랫폼 `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` 및 멀티플렉서 추상화 |
+| 플랫폼별 시스템 콜, Mach/Win32 API 또는 Linux eBPF | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | `@cfg(target_os = "...")`로 게이팅됨; 아래 플랫폼 커버리지 확인 |
+| 베어메탈, 펌웨어, MMIO 레지스터 또는 비런타임(no-runtime) 타깃 | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | 기본 호스트 베이크에서 제외됨; 베어메탈/임베디드 프로파일에서 활성화 |
 
 ### 링 계층 구조 {#ring-layering}
 

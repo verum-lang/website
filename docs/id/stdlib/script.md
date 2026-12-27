@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian regresi interpreter mencakup callback host yang ditangkap dan generik, identitas host, serta masa hidup handle Engine. Session, Outcome, dan World masih mempertahankan jalur handle mentah warisan; hal ini tidak membuktikan isolasi sandbox penuh maupun paritas native."
 locale: "id"
 canonicalId: "stdlib/script"
-canonicalSha256: "f2dc3b5c969e300a"
+canonicalSha256: "f0a4ae480e83e20e"
 slug: "/id/docs/stdlib/script"
 ---
 
@@ -52,6 +52,14 @@ fn main() {
 | `ScriptValue` | Nilai batas termarshal: `Nil`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `Text(Text)`, `List(List<ScriptValue>)`, `Map(List<(ScriptValue, ScriptValue)>)`, `Unknown` |
 | `ScriptResult` | Hasil evaluasi: `Ok(ScriptValue)` atau `Err(Text)` |
 | `ErrorKind` | Kategori kegagalan yang dikembalikan oleh `Engine.last_error_kind()`: `NoError` (0), `Compile` (1), `Runtime` (2), `NotFound` (3), `Unavailable` (4), `Internal` (5) |
+
+### `Engine` vs `Session` vs `World` {#engine-vs-session-vs-world}
+
+| Handle | Model kompilasi | Masa hidup status & heap | Global / callback host | Paling cocok untuk |
+|---|---|---|---|---|
+| `Engine` | Mengompilasi pada setiap `eval` / `call` / `call_args` | Heap baru per pemanggilan; batas diatur melalui `Engine.sandboxed(...)` | Mendukung global `set_*` dan callback `register` | Evaluasi aturan sekali jalan, cuplikan tak tepercaya, dan pembuatan handle `Session` |
+| `Session` | Kompilasi sekali melalui `Engine.load` / `link` / `link2`, panggil berkali-kali dengan `call(fn_name)` | Heap bersama di seluruh pemanggilan `call` dalam sesi | Mewarisi global & callback mesin sejak waktu pembuatan | Plugin loop panas, skrip multi-modul, dan pemanggilan callback berulang |
+| `World` | Mengompilasi setiap `eval(source)` secara dinamis terhadap dunia yang ada | Heap persisten dan tabel bersama yang dipertahankan di seluruh evaluasi keseluruhan skrip | Status evaluasi persisten yang mandiri | REPL interaktif, buku catatan berstatus, dan ruang kerja skrip inkremental |
 
 ### Metode `Engine`, `Session`, dan `World` {#engine-session-and-world-methods}
 

@@ -5,7 +5,7 @@ description: "Сорок шість канонічних архітектурн�
 slug: "/uk/docs/architecture-types/anti-patterns"
 locale: "uk"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # Каталог антипатернів — огляд {#anti-pattern-catalog-overview}
@@ -22,6 +22,27 @@ canonicalSha256: "0df0ac8837192807"
 `verum audit --arch-discharges` і *тільки для доповнення* (append-only):
 майбутні версії можуть додавати нові коди, тоді як наявні коди ніколи не
 перенумеровуються й не використовуються повторно.
+
+## Діагностика та виправлення порушення `AP-001` {#diagnose-and-fix-ap-001}
+
+Припустімо, `src/fetcher.vr` відкриває вихідне TCP-з'єднання, не оголосивши `Capability.Network` у списку `requires` свого атрибута `@arch_module`:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **Перевірте модуль:** запустіть `verum arch check src/fetcher.vr` (або `verum arch query src/fetcher.vr --json`, щоб порівняти виведену поверхню повноважень із закріпленим оголошенням).
+2. **Прочитайте діагностику:** ATS-V повідомляє про **`AP-001` (`CapabilityEscalation`)**, оскільки виведене тіло використовує `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`, якого немає в `requires`.
+3. **Виправте одним із двох способів:**
+   - **Дозвольте повноваження**, додавши `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` до `requires: [...]` (і `BoundaryInvariant.AuthenticatedFirst` до `preserves: [...]`, якщо перетинається мережева межа, щоб уникнути `AP-014`).
+   - **Приберіть ненавмисний виклик** (наприклад, впровадьте контекст імітації лише для читання в тестах), щоб тіло відповідало `requires: []`.
+4. **Повторно запустіть** `verum arch check src/fetcher.vr` і `verum audit --arch-discharges`, щоб переконатися у відсутності порушень.
 
 ## 1. П'ять смуг {#1-the-four-bands}
 

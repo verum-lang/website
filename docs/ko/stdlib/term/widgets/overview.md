@@ -4,7 +4,7 @@ title: "위젯 카탈로그"
 description: "모든 내장 위젯의 한눈에 보기와 최소 사용 예제입니다."
 locale: "ko"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "94b297c2bf2ebb38"
+canonicalSha256: "a6181d483dfd4c78"
 slug: "/ko/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget의 19개 내장 위젯 카탈로그이며, core-tests/term/widget/ 하위의 위젯 테스트 스위트는 현재 INVENTORY.md에서 미검증 상태입니다."
@@ -61,7 +61,7 @@ Paragraph.new()
 
 ## 목록 및 표 {#lists-tables}
 
-상태 유지 위젯은 `&mut state`와 함께 `&mut Buffer`(`buf`)에 렌더링합니다(`Frame.buffer`는 비공개이므로, `Model.view` 내부에서는 무상태 위젯용 `frame.render_widget(&widget, area)` 또는 `Widget` 어댑터를 사용하십시오).
+`Model.view(&self, frame: &mut Frame)` 내부에서는 `frame.render_stateful_widget(widget, area, &mut state)`로 상태 유지 위젯을 렌더링하십시오(단위 테스트와 사용자 정의 파이프라인에서는 독립적인 `&mut Buffer`에 직접 렌더링하거나, `TermSplit.render_divider` 같은 헬퍼를 위해 `frame.buffer_mut()`를 차용할 수 있습니다).
 
 ### `SelectableList` {#selectablelist}
 스크롤 가능한 단일 선택 목록입니다. `new`와 `highlight_symbol`은 소유된 값

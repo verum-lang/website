@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de régression de l’interpréteur couvrent les rappels hôtes capturés et génériques, l’identité de l’hôte et la durée de vie du handle Engine. Session, Outcome et World conservent d’anciens chemins à handles bruts ; cela n’établit ni un bac à sable complet ni une parité avec le mode natif."
 locale: "fr"
 canonicalId: "stdlib/script"
-canonicalSha256: "f2dc3b5c969e300a"
+canonicalSha256: "f0a4ae480e83e20e"
 slug: "/fr/docs/stdlib/script"
 ---
 
@@ -45,6 +45,14 @@ fn main() {
 | `ScriptValue` | Valeur marshalisée à la frontière : `Nil`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `Text(Text)`, `List(List<ScriptValue>)`, `Map(List<(ScriptValue, ScriptValue)>)`, `Unknown` |
 | `ScriptResult` | Issue d’une évaluation : `Ok(ScriptValue)` ou `Err(Text)` |
 | `ErrorKind` | Catégorie d’échec renvoyée par `Engine.last_error_kind()` : `NoError` (0), `Compile` (1), `Runtime` (2), `NotFound` (3), `Unavailable` (4), `Internal` (5) |
+
+### `Engine` vs `Session` vs `World` {#engine-vs-session-vs-world}
+
+| Handle | Modèle de compilation | Durée de vie de l’état et du tas | Globales / rappels hôtes | Idéal pour |
+|---|---|---|---|---|
+| `Engine` | Compile à chaque `eval` / `call` / `call_args` | Nouveau tas par appel ; limites définies via `Engine.sandboxed(...)` | Prend en charge les globales `set_*` et les rappels `register` | Évaluation ponctuelle de règles, extraits non fiables et création de handles `Session` |
+| `Session` | Compilé une fois via `Engine.load` / `link` / `link2`, invoqué de nombreuses fois avec `call(fn_name)` | Tas partagé entre toutes les invocations `call` de la session | Hérite des globales et rappels du moteur au moment de la création | Greffons en boucle chaude, scripts multi-modules et invocations répétées de rappels |
+| `World` | Compile dynamiquement chaque `eval(source)` dans un monde existant | Tas persistant et table partagée conservés d’une évaluation de script entier à l’autre | État d’évaluation persistant autonome | REPL interactifs, carnets à état et espaces de travail de script incrémentaux |
 
 ### Méthodes de `Engine`, `Session` et `World` {#engine-session-and-world-methods}
 

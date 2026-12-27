@@ -6,7 +6,7 @@ status: partial
 status_detail: "Wiązania wywołań systemowych platformy, pomosty czasu/procesów/pamięci systemu operacyjnego oraz abstrakcje V-LLSI mają częściowe pokrycie w interpreterze i kodzie natywnym w systemach Linux, macOS oraz Windows; moduły wbudowane (embedded) i bez środowiska uruchomieniowego (no-runtime) są bramkowane przy kompilacji i testowane osobno."
 locale: "pl"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/pl/docs/stdlib/sys"
 ---
 
@@ -24,6 +24,15 @@ slug: "/pl/docs/stdlib/sys"
 Są to wymagania dla generowanego kodu, a nie deklaracja, że każda obecna ścieżka AOT jest z nimi zgodna. Interpreter hosta może korzystać z libc i bibliotek systemowych, z zachowaniem przenośności CLI oraz spójnej semantyki API. Zobacz dokument [stanu bez libc w AOT oraz granicy zgodności hosta](/pl/docs/architecture/no-libc-architecture).
 
 Większość kodu użytkownika nigdy nie importuje `sys` bezpośrednio. Ta strona jest przeznaczona dla autorów środowisk uruchomieniowych, twórców sterowników oraz inżynierów jądra.
+
+### Wybór powierzchni `core.sys` {#choosing-a-sys-surface}
+
+| Cel | Preferuj | Uwagi |
+|---|---|---|
+| Przenośne we/wy plików, procesów, czasu lub gniazd w aplikacjach | [`core.io`](./io.md), [`core.net`](./net.md), [`core.time`](./time.md) | API wyższego poziomu zbudowane nad `core.sys` z przenośną ergonomią |
+| Przenośne niskopoziomowe deskryptory, błędy i opakowane operacje OS | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | Wieloplatformowe `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` oraz abstrakcje multipleksera |
+| Wywołania systemowe specyficzne dla platformy, API Mach/Win32 lub eBPF w Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Bramkowane przez `@cfg(target_os = "...")`; sprawdź pokrycie platform poniżej |
+| Systemy wbudowane (bare-metal), firmware, rejestry MMIO lub cele bez środowiska wykonawczego | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Wykluczone z domyślnego wypieku hosta; włączane w profilach bare-metal/embedded |
 
 ### Warstwowanie pierścieniowe {#ring-layering}
 

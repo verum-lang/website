@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy regresyjne interpretera obejmują wywołania zwrotne hosta z przechwyconym kontekstem i typami generycznymi, tożsamość hosta oraz czas życia uchwytu Engine. Session, Outcome i World zachowują starsze ścieżki oparte na surowych uchwytach; nie stanowi to jednak dowodu pełnej izolacji piaskownicy ani parytetu z kompilacją natywną."
 locale: "pl"
 canonicalId: "stdlib/script"
-canonicalSha256: "f2dc3b5c969e300a"
+canonicalSha256: "f0a4ae480e83e20e"
 slug: "/pl/docs/stdlib/script"
 ---
 
@@ -53,6 +53,14 @@ fn main() {
 | `ScriptValue` | Przekazywana przez granicę wartość: `Nil`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `Text(Text)`, `List(List<ScriptValue>)`, `Map(List<(ScriptValue, ScriptValue)>)`, `Unknown` |
 | `ScriptResult` | Wynik ewaluacji: `Ok(ScriptValue)` lub `Err(Text)` |
 | `ErrorKind` | Kategoria błędu zwracana przez `Engine.last_error_kind()`: `NoError` (0), `Compile` (1), `Runtime` (2), `NotFound` (3), `Unavailable` (4), `Internal` (5) |
+
+### `Engine` a `Session` i `World` {#engine-vs-session-vs-world}
+
+| Uchwyt | Model kompilacji | Czas życia stanu i sterty | Zmienne globalne / wywołania zwrotne hosta | Najlepsze do |
+|---|---|---|---|---|
+| `Engine` | Kompiluje przy każdym `eval` / `call` / `call_args` | Świeża sterta na wywołanie; limity ustawiane przez `Engine.sandboxed(...)` | Obsługuje zmienne globalne `set_*` oraz wywołania zwrotne `register` | Jednorazowej ewaluacji reguł, niezaufanych fragmentów kodu i tworzenia uchwytów `Session` |
+| `Session` | Kompilacja jednokrotna przez `Engine.load` / `link` / `link2`, wielokrotne wywołania przez `call(fn_name)` | Współdzielona sterta pomiędzy wszystkimi wywołaniami `call` w sesji | Dziedziczy zmienne globalne i wywołania zwrotne silnika z momentu utworzenia | Wtyczek w gorących pętlach, skryptów wielomodułowych oraz powtarzanych wywołań zwrotnych |
+| `World` | Kompiluje każde `eval(source)` dynamicznie względem istniejącego świata | Trwała sterta i współdzielona tabela przenoszone pomiędzy ewaluacjami całych skryptów | Samowystarczalny trwały stan ewaluacji | Interaktywnych REPL-i, stanowych notatników oraz przyrostowych obszarów roboczych skryptów |
 
 ### Metody `Engine`, `Session` i `World` {#engine-session-and-world-methods}
 

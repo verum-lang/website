@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities và core-tests/term/app/accessibility đã complete, core-tests/term/app/command ở mức stable, core-tests/term/raw/escape và core-tests/term/layout/constraint có độ bao phủ partial, và core-tests/term/style/color có độ bao phủ regression-only dưới trình thông dịch; các bộ kiểm thử sự kiện, kết xuất, widget và vòng lặp ứng dụng còn lại vẫn ở trạng thái unverified."
 locale: "vi"
 canonicalId: "stdlib/term"
-canonicalSha256: "1210c590fca814c4"
+canonicalSha256: "422ebe3a7f64b429"
 slug: "/vi/docs/stdlib/term"
 ---
 
@@ -113,7 +113,8 @@ public type MouseEventKind is
     | Moved | ScrollDown | ScrollUp | ScrollLeft | ScrollRight;
 
 public type MouseButton is Left | Right | Middle;
-public type ResizeEvent is { columns: Int, rows: Int };
+public type ResizeEvent is { public columns: Int, public rows: Int };
+// Methods: r.columns() -> Int, r.rows() -> Int
 ```
 
 ### Phân tích và truyền luồng sự kiện {#parsing-and-streaming-events}
@@ -241,7 +242,7 @@ fn render_line() -> Text {
 ```
 
 - `Buffer.set_string` ghi các cụm ký tự nhiều cột và các ô tiếp nối tự động rồi trả về cột tiếp theo. Hãy kiểm tra `in_bounds(x, y)` trước khi truy cập các tọa độ chưa được kiểm chứng.
-- `Frame` công khai `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)` và `set_cursor(x, y)`.
+- `Frame` công khai `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer`, và `set_cursor(x, y)`.
 - `Viewport` chọn giữa `Fullscreen`, `Inline { height }`, hoặc `Fixed { area }`. `Terminal.new()` mở thiết bị đầu cuối và `draw` so sánh khung hình mới với bộ đệm trước bằng đầu ra đồng bộ (Mode 2026) khi được hỗ trợ.
 
 ---
@@ -279,7 +280,7 @@ public type Styled is protocol {
 };
 ```
 
-Lưu ý rằng `Widget.render` mượn `&self` trong khi `StatefulWidget.render` tiêu thụ `self` và ghi vào `&mut Buffer` cùng với `&mut Self.State`. Bên trong `Model.view(&self, frame: &mut Frame)`, hãy gọi `frame.render_widget(&widget, area)` cho các widget không có trạng thái (`Frame.buffer` là riêng tư; hãy kết xuất các widget có trạng thái trực tiếp vào một `Buffer` trong kiểm thử/pipeline tùy chỉnh hoặc bọc chúng trong một bộ điều hợp `Widget`).
+Lưu ý rằng `Widget.render` mượn `&self` trong khi `StatefulWidget.render` tiêu thụ `self` và ghi vào `&mut Buffer` cùng với `&mut Self.State`. Bên trong `Model.view(&self, frame: &mut Frame)`, hãy gọi `frame.render_widget(&widget, area)` cho các widget không có trạng thái và `frame.render_stateful_widget(widget, area, &mut state)` cho các widget có trạng thái (hoặc mượn lưới ô nền thông qua `frame.buffer_mut()` khi gọi các hàm hỗ trợ kết xuất tùy chỉnh như `TermSplit.render_divider`).
 
 ### Tất cả 19 widget tích hợp sẵn {#all-19-built-in-widgets}
 

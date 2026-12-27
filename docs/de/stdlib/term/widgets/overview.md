@@ -4,7 +4,7 @@ title: "Widget-Katalog"
 description: "Alle integrierten Widgets im Überblick, jeweils mit einem Minimalbeispiel."
 locale: "de"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "94b297c2bf2ebb38"
+canonicalSha256: "a6181d483dfd4c78"
 slug: "/de/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Katalog der 19 integrierten Widgets in core.term.widget; die Widget-Testsuiten unter core-tests/term/widget/ sind in INVENTORY.md derzeit unverifiziert."
@@ -52,7 +52,7 @@ Paragraph.new()
 
 ## Listen & Tabellen {#lists-tables}
 
-Zustandsbehaftete Widgets rendern zusammen mit `&mut state` in ein `&mut Buffer` (`buf`) (`Frame.buffer` ist privat; verwenden Sie innerhalb von `Model.view` `frame.render_widget(&widget, area)` für zustandslose Widgets oder einen `Widget`-Adapter).
+Innerhalb von `Model.view(&self, frame: &mut Frame)` rendern Sie zustandsbehaftete Widgets mit `frame.render_stateful_widget(widget, area, &mut state)` (oder rendern Sie in Unit-Tests und benutzerdefinierten Pipelines direkt in ein eigenständiges `&mut Buffer`, oder leihen Sie `frame.buffer_mut()` für Hilfsfunktionen wie `TermSplit.render_divider` aus).
 
 ### `SelectableList` {#selectablelist}
 Scrollbare Liste mit Einzelauswahl. `new` und `highlight_symbol` nehmen besessene Werte (`List<Line>` und `Text`).

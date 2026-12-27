@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities 與 core-tests/term/app/accessibility 為 complete，core-tests/term/app/command 為 stable，core-tests/term/raw/escape 與 core-tests/term/layout/constraint 在直譯器下具備 partial 涵蓋率，core-tests/term/style/color 具備 regression-only 涵蓋率；其餘事件、渲染、小工具與應用程式迴圈測試套件仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/term"
-canonicalSha256: "1210c590fca814c4"
+canonicalSha256: "422ebe3a7f64b429"
 slug: "/zh-tw/docs/stdlib/term"
 ---
 
@@ -113,7 +113,8 @@ public type MouseEventKind is
     | Moved | ScrollDown | ScrollUp | ScrollLeft | ScrollRight;
 
 public type MouseButton is Left | Right | Middle;
-public type ResizeEvent is { columns: Int, rows: Int };
+public type ResizeEvent is { public columns: Int, public rows: Int };
+// Methods: r.columns() -> Int, r.rows() -> Int
 ```
 
 ### 解析與串流事件 {#parsing-and-streaming-events}
@@ -241,7 +242,7 @@ fn render_line() -> Text {
 ```
 
 - `Buffer.set_string` 會自動寫入多欄字素與接續字元格，並回傳下一個欄位索引。在對不受信任的座標進行索引前，請先檢查 `in_bounds(x, y)`。
-- `Frame` 公開了 `size() -> Rect`、`width()`、`height()`、`render_widget(&mut self, widget: &(dyn Widget), area: Rect)` 與 `set_cursor(x, y)`。
+- `Frame` 公開了 `size() -> Rect`、`width()`、`height()`、`render_widget(&mut self, widget: &(dyn Widget), area: Rect)`、`render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`、`buffer_mut(&mut self) -> &mut Buffer` 與 `set_cursor(x, y)`。
 - `Viewport` 選擇 `Fullscreen`、`Inline { height }` 或 `Fixed { area }`。`Terminal.new()` 會開啟終端機，而 `draw` 會在支援時使用同步輸出（Mode 2026）將新訊框與前緩衝區進行差異比對。
 
 ---
@@ -279,7 +280,7 @@ public type Styled is protocol {
 };
 ```
 
-請注意 `Widget.render` 借用 `&self`，而 `StatefulWidget.render` 則會消耗 `self` 並連同 `&mut Self.State` 寫入 `&mut Buffer`。在 `Model.view(&self, frame: &mut Frame)` 內部，對無狀態小工具請呼叫 `frame.render_widget(&widget, area)`（`Frame.buffer` 為私有欄位；請在測試或自訂管線中直接針對 `Buffer` 算繪有狀態小工具，或將其包裝在 `Widget` 配接器中）。
+請注意 `Widget.render` 借用 `&self`，而 `StatefulWidget.render` 則會消耗 `self` 並連同 `&mut Self.State` 寫入 `&mut Buffer`。在 `Model.view(&self, frame: &mut Frame)` 內部，對無狀態小工具請呼叫 `frame.render_widget(&widget, area)`，對有狀態小工具則呼叫 `frame.render_stateful_widget(widget, area, &mut state)`（或在呼叫自訂算繪輔助函式如 `TermSplit.render_divider` 時，透過 `frame.buffer_mut()` 借用底層字元格網格）。
 
 ### 全部 19 種內建小工具 {#all-19-built-in-widgets}
 

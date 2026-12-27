@@ -5,7 +5,7 @@ description: "Verums Architektonisches Typsystem — Architektur selbst als typi
 slug: "/de/docs/architecture-types"
 locale: "de"
 canonicalId: "architecture-types/index"
-canonicalSha256: "d0a7d2a2cc3d39e7"
+canonicalSha256: "3ab46da4062596c0"
 ---
 
 # Architecture-as-Types (ATS-V) {#architecture-as-types-ats-v}
@@ -21,6 +21,29 @@ acht Primitive, ihre Kompositionsdisziplin, den kanonischen
 46-Muster-Anti-Pattern-Katalog sowie die Zwei-Zielgruppen-Oberfläche
 (Entwickler-Ergonomie plus Auditoren-Rigorosität) ein, die ATS-V
 bereitstellt.
+
+## Schnellstart {#quick-start}
+
+Annotieren Sie ein Modul mit `@arch_module(...)` und inspizieren und prüfen Sie anschließend seine architektonische Form über die CLI:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    exposes:    [Capability.Read(ResourceTag.File("./config"))],
+    requires:   [Capability.Read(ResourceTag.Logger)],
+    at_tier:    Tier.Aot,
+)
+module my_app.config_loader;
+```
+
+```bash
+verum arch query src/config_loader.vr --json   # inferierte Capabilities vs. @arch_module-Pin
+verum arch check src/config_loader.vr          # Anti-Pattern-Katalog gegen das Modul ausführen
+verum arch explain src/config_loader.vr        # menschenlesbares Shape + Vorschläge
+verum arch catalog                             # kanonische ATS-V-AP-NNN-Codes auflisten
+```
 
 ## 1. Das Drift-Problem {#1-the-drift-problem}
 

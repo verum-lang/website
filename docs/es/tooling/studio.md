@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Un espacio de trabajo gráfico basado en navegador para edición local y en nodo remoto de Verum, depuración interactiva de VBC, Proof Infoview, promoción CBGR, puntos de control y colaboración revisada con agentes."
 locale: "es"
 canonicalId: "tooling/studio"
-canonicalSha256: "bf3e1868e7a14922"
+canonicalSha256: "abc758755e9ebd65"
 slug: "/es/docs/tooling/studio"
 ---
 
@@ -16,6 +16,16 @@ y los resultados. Para realizar un recorrido visual con capturas comparativas en
 consulte el **[resumen de Verum Studio](/es/studio)**.
 
 <StudioShot view="workspace" hydrate="visible" locale="es" />
+
+## Recorrido de 5 minutos por Studio {#five-minute-studio-tour}
+
+¿Es nuevo en Verum Studio? Siga estos cinco pasos para pasar del lanzamiento a la depuración en vivo y la inspección de pruebas:
+
+1. **Lanzar:** ejecute `verum studio ./my-project` (o de forma independiente `verum-studio --workspace ./my-project`) y abra la URL con token `http://127.0.0.1:<port>/#<token>` impresa en su terminal.
+2. **Editar y comprobar:** abra cualquier archivo `.vr` en el árbol del espacio de trabajo; los diagnósticos, los tipos al pasar el cursor y el autocompletado se ejecutan contra el compilador compartido y el índice LSP.
+3. **Ejecutar o depurar VBC:** active Ejecutar para transmitir stdout/stderr en el panel de salida, o establezca un punto de interrupción en el margen e inicie el depurador interactivo de VBC para inspeccionar marcos y variables locales.
+4. **Inspeccionar pruebas y CBGR:** sitúe el cursor sobre un `theorem`, un contrato `requires`/`ensures` o una referencia para ver lado a lado las obligaciones de Proof Infoview y las sugerencias de promoción de nivel de CBGR.
+5. **Crear puntos de control y revisar:** capture un punto de control del espacio de trabajo antes de refactorizaciones importantes o ediciones revisadas con agentes, y luego compare las diferencias o restaure directamente desde el panel de puntos de control.
 
 ## Iniciar un espacio de trabajo {#start-a-workspace}
 

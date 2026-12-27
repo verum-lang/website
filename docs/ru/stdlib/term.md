@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities и core-tests/term/app/accessibility имеют полный охват, core-tests/term/app/command стабилен, core-tests/term/raw/escape и core-tests/term/layout/constraint имеют частичное покрытие, а core-tests/term/style/color — покрытие только регрессионными тестами в интерпретаторе; остальные наборы тестов для событий, рендеринга, виджетов и цикла приложения остаются непроверенными."
 locale: "ru"
 canonicalId: "stdlib/term"
-canonicalSha256: "1210c590fca814c4"
+canonicalSha256: "422ebe3a7f64b429"
 slug: "/ru/docs/stdlib/term"
 ---
 
@@ -113,7 +113,8 @@ public type MouseEventKind is
     | Moved | ScrollDown | ScrollUp | ScrollLeft | ScrollRight;
 
 public type MouseButton is Left | Right | Middle;
-public type ResizeEvent is { columns: Int, rows: Int };
+public type ResizeEvent is { public columns: Int, public rows: Int };
+// Методы: r.columns() -> Int, r.rows() -> Int
 ```
 
 ### Разбор и потоковая передача событий {#parsing-and-streaming-events}
@@ -241,7 +242,7 @@ fn render_line() -> Text {
 ```
 
 - `Buffer.set_string` автоматически записывает многостолбцовые графемы и ячейки продолжения и возвращает следующий столбец. Проверяйте `in_bounds(x, y)` перед индексацией недоверенных координат.
-- `Frame` предоставляет `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)` и `set_cursor(x, y)`.
+- `Frame` предоставляет `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer` и `set_cursor(x, y)`.
 - `Viewport` выбирает `Fullscreen`, `Inline { height }` или `Fixed { area }`. `Terminal.new()` открывает терминал, а `draw` вычисляет разницу нового кадра с передним буфером, используя синхронизированный вывод (Mode 2026), когда он поддерживается.
 
 ---
@@ -279,7 +280,7 @@ public type Styled is protocol {
 };
 ```
 
-Обратите внимание, что `Widget.render` заимствует `&self`, тогда как `StatefulWidget.render` поглощает `self` и пишет в `&mut Buffer` вместе с `&mut Self.State`. Внутри `Model.view(&self, frame: &mut Frame)` вызывайте `frame.render_widget(&widget, area)` для виджетов без состояния (`Frame.buffer` приватно; рендерьте виджеты с состоянием напрямую в `Buffer` в тестах/пользовательских конвейерах или оборачивайте их в адаптер `Widget`).
+Обратите внимание, что `Widget.render` заимствует `&self`, тогда как `StatefulWidget.render` поглощает `self` и пишет в `&mut Buffer` вместе с `&mut Self.State`. Внутри `Model.view(&self, frame: &mut Frame)` вызывайте `frame.render_widget(&widget, area)` для виджетов без состояния и `frame.render_stateful_widget(widget, area, &mut state)` для виджетов с состоянием (или заимствуйте базовую сетку ячеек через `frame.buffer_mut()` при вызове пользовательских помощников рендеринга, таких как `TermSplit.render_divider`).
 
 ### Все 19 встроенных виджетов {#all-19-built-in-widgets}
 

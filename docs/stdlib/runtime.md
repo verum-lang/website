@@ -38,6 +38,18 @@ Everything documented here matches the `.vr` sources in
 multiple profiles implement; items marked *(record)* are concrete
 types.
 
+## Choosing a runtime surface {#choosing-a-runtime-surface}
+
+| Goal | Submodule | Key types & entry points |
+|---|---|---|
+| Carry memory, capability, recovery, and concurrency pillars per task | `core.runtime.env` | `ExecutionEnv.new()`, `root.fork()`, `MemoryContext`, `CapabilityContext` |
+| Pick a target runtime profile (`full`, `single_thread`, `no_async`, `embedded`) | `core.runtime.config` | `RuntimeConfig`, `RuntimeInitError`, `RuntimeIoDriver`, `IoOp` |
+| Supervise restartable child tasks & trees | `core.runtime.supervisor` | `Supervisor`, `SupervisorHandle`, `ChildSpec`, `RestartStrategy` |
+| Retry transient failures or break cascading errors | `core.runtime.recovery` | `RecoveryRetryPolicy`, `RecoveryBackoffStrategy`, `RecoveryCircuitBreaker` |
+| Offload blocking work to bounded worker threads | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
+| Spawn or inspect OS threads directly | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
+| Fixed-buffer / no-heap allocation arenas | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
+
 ## Submodule status overview
 
 The table below summarizes per-submodule conformance status across

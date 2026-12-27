@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities와 core-tests/term/app/accessibility는 complete 상태이고, core-tests/term/app/command는 stable 상태이며, 인터프리터에서 core-tests/term/raw/escape와 core-tests/term/layout/constraint는 partial 커버리지를, core-tests/term/style/color는 regression-only 커버리지를 보유합니다. 나머지 이벤트, 렌더링, 위젯 및 앱 루프 스위트는 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/term"
-canonicalSha256: "1210c590fca814c4"
+canonicalSha256: "422ebe3a7f64b429"
 slug: "/ko/docs/stdlib/term"
 ---
 
@@ -113,7 +113,8 @@ public type MouseEventKind is
     | Moved | ScrollDown | ScrollUp | ScrollLeft | ScrollRight;
 
 public type MouseButton is Left | Right | Middle;
-public type ResizeEvent is { columns: Int, rows: Int };
+public type ResizeEvent is { public columns: Int, public rows: Int };
+// Methods: r.columns() -> Int, r.rows() -> Int
 ```
 
 ### 이벤트 파싱 및 스트리밍 {#parsing-and-streaming-events}
@@ -244,7 +245,7 @@ fn render_line() -> Text {
 ```
 
 - `Buffer.set_string`은 다중 열 자모와 연속 셀을 자동으로 기록하고 다음 열 위치를 반환합니다. 신뢰할 수 없는 좌표를 인덱싱하기 전에 `in_bounds(x, y)`를 확인하십시오.
-- `Frame`은 `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)` 및 `set_cursor(x, y)`를 노출합니다.
+- `Frame`은 `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer` 및 `set_cursor(x, y)`를 노출합니다.
 - `Viewport`는 `Fullscreen`, `Inline { height }` 또는 `Fixed { area }`를 선택합니다. `Terminal.new()`는 터미널을 열고, `draw`는 지원되는 경우 동기화 출력(Mode 2026)을 사용하여 새 프레임을 프런트 버퍼와 비교(diff)합니다.
 
 ---
@@ -287,10 +288,10 @@ public type Styled is protocol {
 `Widget.render`는 `&self`를 차용하는 반면 `StatefulWidget.render`는 `self`를
 소비하고 `&mut Self.State`와 함께 `&mut Buffer`에 기록한다는 점에 유의하십시오.
 `Model.view(&self, frame: &mut Frame)` 내부에서는 무상태 위젯에 대해
-`frame.render_widget(&widget, area)`를 호출하십시오(`Frame.buffer`는 비공개이므로,
-테스트나 사용자 정의 파이프라인에서 상태 유지 위젯을 `Buffer`에 직접 렌더링하거나
-`Widget` 어댑터로 감싸야 합니다).
-호출하십시오.
+`frame.render_widget(&widget, area)`를, 상태 유지 위젯에 대해
+`frame.render_stateful_widget(widget, area, &mut state)`를 호출하십시오(또는
+`TermSplit.render_divider` 같은 사용자 정의 렌더링 헬퍼를 호출할 때는
+`frame.buffer_mut()`를 통해 백업 셀 그리드를 차용하십시오).
 
 ### 내장 위젯 19종 전체 {#all-19-built-in-widgets}
 

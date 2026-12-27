@@ -5,7 +5,7 @@ description: "Czterdzieści sześć kanonicznych defektów architektonicznych wy
 slug: "/pl/docs/architecture-types/anti-patterns"
 locale: "pl"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # Katalog antywzorców — przegląd {#anti-pattern-catalog-overview}
@@ -24,6 +24,27 @@ dokumentacja bezpośrednio podąża za katalogiem. Katalog jest
 dopisywany (append-only)*: przyszłe wersje mogą dopisywać nowe kody,
 natomiast istniejące kody nigdy nie są przenumerowywane ani używane
 ponownie.
+
+## Diagnozowanie i naprawa naruszenia `AP-001` {#diagnose-and-fix-ap-001}
+
+Załóżmy, że `src/fetcher.vr` otwiera wychodzące połączenie TCP bez zadeklarowania `Capability.Network` na liście `requires` swojego atrybutu `@arch_module`:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **Sprawdź moduł:** uruchom `verum arch check src/fetcher.vr` (lub `verum arch query src/fetcher.vr --json`, aby porównać wywnioskowaną powierzchnię uprawnień z przypiętą deklaracją autorską).
+2. **Odczytaj diagnostykę:** ATS-V zgłasza **`AP-001` (`CapabilityEscalation`)**, ponieważ wywnioskowane ciało używa `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`, którego brakuje w `requires`.
+3. **Napraw na jeden z dwóch sposobów:**
+   - **Autoryzuj uprawnienie**, dodając `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` do `requires: [...]` (oraz `BoundaryInvariant.AuthenticatedFirst` do `preserves: [...]`, jeśli przekracza granicę sieciową, aby uniknąć `AP-014`).
+   - **Usuń niezamierzone wywołanie** (na przykład wstrzyknij kontekst atrapy tylko do odczytu w testach), aby ciało było zgodne z `requires: []`.
+4. **Uruchom ponownie** `verum arch check src/fetcher.vr` oraz `verum audit --arch-discharges`, aby potwierdzić brak naruszeń.
 
 ## 1. Pięć pasm {#1-the-four-bands}
 

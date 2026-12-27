@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di regressione dell'interprete coprono callback host catturate e generiche, identità dell'host e durata dell'handle Engine. Session, Outcome e World mantengono percorsi legacy con handle grezzi; ciò non stabilisce una sandboxing completa né la parità nativa."
 locale: "it"
 canonicalId: "stdlib/script"
-canonicalSha256: "f2dc3b5c969e300a"
+canonicalSha256: "f0a4ae480e83e20e"
 slug: "/it/docs/stdlib/script"
 ---
 
@@ -54,6 +54,14 @@ fn main() {
 | `ScriptValue` | Valore sottoposto a marshaling al confine: `Nil`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `Text(Text)`, `List(List<ScriptValue>)`, `Map(List<(ScriptValue, ScriptValue)>)`, `Unknown` |
 | `ScriptResult` | Esito della valutazione: `Ok(ScriptValue)` oppure `Err(Text)` |
 | `ErrorKind` | Categoria di fallimento restituita da `Engine.last_error_kind()`: `NoError` (0), `Compile` (1), `Runtime` (2), `NotFound` (3), `Unavailable` (4), `Internal` (5) |
+
+### `Engine`, `Session` e `World` a confronto {#engine-vs-session-vs-world}
+
+| Handle | Modello di compilazione | Durata dello stato e dell'heap | Globali / callback host | Ideale per |
+|---|---|---|---|---|
+| `Engine` | Compila a ogni `eval` / `call` / `call_args` | Nuovo heap per ogni chiamata; limiti impostati tramite `Engine.sandboxed(...)` | Supporta variabili globali `set_*` e callback `register` | Valutazione di regole one-shot, snippet non fidati e creazione di handle `Session` |
+| `Session` | Compila una sola volta tramite `Engine.load` / `link` / `link2`, invoca molte volte con `call(fn_name)` | Heap condiviso tra tutte le invocazioni `call` nella sessione | Eredita variabili globali e callback del motore al momento della creazione | Plugin in hot-loop, script multi-modulo e invocazioni ripetute di callback |
+| `World` | Compila dinamicamente ogni `eval(source)` rispetto a un mondo esistente | Heap persistente e tabella condivisa mantenuti tra valutazioni di interi script | Stato di valutazione persistente autonomo | REPL interattivi, notebook con stato e workspace di script incrementali |
 
 ### Metodi di `Engine`, `Session` e `World` {#engine-session-and-world-methods}
 

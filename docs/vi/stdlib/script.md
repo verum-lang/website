@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử hồi quy trình thông dịch bao quát hàm gọi lại của bên chủ có bắt ngữ cảnh và tổng quát, định danh bên chủ và vòng đời handle Engine. Session, Outcome và World vẫn giữ các đường dẫn raw-handle kế thừa; điều này chưa chứng minh sự cô lập sandbox hoàn chỉnh hay tính tương đương với mã gốc."
 locale: "vi"
 canonicalId: "stdlib/script"
-canonicalSha256: "f2dc3b5c969e300a"
+canonicalSha256: "f0a4ae480e83e20e"
 slug: "/vi/docs/stdlib/script"
 ---
 
@@ -45,6 +45,14 @@ fn main() {
 | `ScriptValue` | Giá trị ranh giới đã chuyển đổi: `Nil`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `Text(Text)`, `List(List<ScriptValue>)`, `Map(List<(ScriptValue, ScriptValue)>)`, `Unknown` |
 | `ScriptResult` | Kết quả đánh giá: `Ok(ScriptValue)` hoặc `Err(Text)` |
 | `ErrorKind` | Phân loại lỗi được trả về bởi `Engine.last_error_kind()`: `NoError` (0), `Compile` (1), `Runtime` (2), `NotFound` (3), `Unavailable` (4), `Internal` (5) |
+
+### `Engine` vs `Session` vs `World` {#engine-vs-session-vs-world}
+
+| Tay cầm | Mô hình biên dịch | Vòng đời trạng thái & heap | Biến toàn cục / hàm gọi lại phía chủ | Phù hợp nhất cho |
+|---|---|---|---|---|
+| `Engine` | Biên dịch lại ở mỗi lần gọi `eval` / `call` / `call_args` | Heap mới cho mỗi lần gọi; giới hạn đặt qua `Engine.sandboxed(...)` | Hỗ trợ biến toàn cục `set_*` và hàm gọi lại `register` | Đánh giá quy tắc một lần, đoạn mã chưa tin cậy và tạo các tay cầm `Session` |
+| `Session` | Biên dịch một lần qua `Engine.load` / `link` / `link2`, gọi nhiều lần với `call(fn_name)` | Dùng chung heap xuyên suốt mọi lần gọi `call` trong phiên | Kế thừa biến toàn cục & hàm gọi lại của engine tại thời điểm tạo | Plugin vòng lặp nóng, kịch bản đa mô-đun và gọi lại lặp đi lặp lại |
+| `World` | Biên dịch động từng lần `eval(source)` trên một world hiện có | Heap bền vững và bảng dùng chung được duy trì xuyên suốt các lần đánh giá toàn bộ kịch bản | Trạng thái đánh giá bền vững tự chứa | REPL tương tác, sổ tay giữ trạng thái và không gian làm việc kịch bản gia tăng |
 
 ### Các phương thức của `Engine`, `Session` và `World` {#engine-session-and-world-methods}
 

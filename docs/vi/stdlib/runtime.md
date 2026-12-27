@@ -19,7 +19,7 @@ status_defects:
     summary: "Việc đo thời gian trôi qua trong khoảng tạm ngủ (sleep) không đáng tin cậy dưới trình thông dịch. Hãy đọc trực tiếp đồng hồ ở cả hai đầu thay thế."
 locale: "vi"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "208e8094b482b715"
+canonicalSha256: "d9d4caf81e16d1b0"
 slug: "/vi/docs/stdlib/runtime"
 ---
 
@@ -41,6 +41,18 @@ Mọi nội dung được tài liệu hóa ở đây đều khớp với mã ngu
 `core/runtime/`. Các mục được đánh dấu *(giao thức)* là các giao diện có
 kiểu được nhiều hồ sơ triển khai; các mục được đánh dấu *(bản ghi)* là
 các kiểu cụ thể.
+
+## Chọn bề mặt runtime {#choosing-a-runtime-surface}
+
+| Mục tiêu | Mô-đun con | Các kiểu & điểm vào chính |
+|---|---|---|
+| Mang theo các trụ cột bộ nhớ, năng lực, phục hồi và đồng thời cho từng tác vụ | `core.runtime.env` | `ExecutionEnv.new()`, `root.fork()`, `MemoryContext`, `CapabilityContext` |
+| Chọn một hồ sơ runtime đích (`full`, `single_thread`, `no_async`, `embedded`) | `core.runtime.config` | `RuntimeConfig`, `RuntimeInitError`, `RuntimeIoDriver`, `IoOp` |
+| Giám sát các tác vụ con & cây tác vụ có thể khởi động lại | `core.runtime.supervisor` | `Supervisor`, `SupervisorHandle`, `ChildSpec`, `RestartStrategy` |
+| Thử lại các lỗi tạm thời hoặc ngắt chuỗi lỗi lan truyền | `core.runtime.recovery` | `RecoveryRetryPolicy`, `RecoveryBackoffStrategy`, `RecoveryCircuitBreaker` |
+| Đẩy công việc chặn sang các nhóm luồng worker có giới hạn | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
+| Khởi tạo hoặc kiểm tra trực tiếp luồng hệ điều hành | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
+| Vùng cấp phát bộ nhớ đệm cố định / không dùng heap | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
 
 ## Tổng quan trạng thái các mô-đun con {#submodule-status-overview}
 

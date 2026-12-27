@@ -4,7 +4,7 @@ title: LSP
 description: "Dil Sunucusu Protokolü 3.17 — tanılamalar, tamamlama, üzerine gelme (hover), iyileştirme karşı örnekleri, CBGR ipuçları."
 locale: "tr"
 canonicalId: "tooling/lsp"
-canonicalSha256: "82eb777b12ff0591"
+canonicalSha256: "c3e1ab915d29a4f2"
 slug: "/tr/docs/tooling/lsp"
 ---
 
@@ -17,6 +17,14 @@ Protokolü 3.17** (Language Server Protocol 3.17) sunucusu çalıştırır; ayr�
 adlandırılmış borusu `\\.\pipe\verum-lsp`) seçeneklerini de destekler. Her
 büyük düzenleyici bağlanabilir. Sunucu, dizinleme altyapısını
 [Studio](/tr/docs/tooling/studio) ve REPL ile paylaşır.
+
+## LSP kurulumunuzu 60 saniyede doğrulayın {#verify-lsp-in-60-seconds}
+
+1. **Sunucu ikilisinin başladığını doğrulayın:** `verum lsp --help` komutunu çalıştırın ve düzenleyicinizin `PATH` üzerindeki aynı `verum` çalıştırılabilir dosyasını işaret ettiğini doğrulayın (standart kütüphane üst verisinin kullanılabilirliğini kontrol etmek için `verum doctor` kullanın).
+2. **Aktarım kipini kontrol edin:** çoğu düzenleyici `verum lsp` komutunu stdio üzerinden başlatır; uzaktan hata ayıklama veya el ile inceleme için `--transport socket --port 9257` veya `--transport pipe` parametrelerini geçirin.
+3. **Canlı analiz kapsamını inceleyin:** bir başlangıç yüklemesi sembolünün (`List`, `Maybe`) veya bir `mount core.*` içe aktarımının üzerine gelin. Tanılamalar bağımsız bir konakta eksik standart kütüphane üst verisi bildirirse sürüm ikilisinin gömülü `.core_metadata` yapıtının sağlam olduğunu doğrulayın.
+4. **Betik ve modül kipini eşleştirin:** `#!` veya `// /// script` ön bilgisi olmayan dosyalar varsayılan olarak modül sözdizimini kullanır; üst düzey karalama betiklerini `languageId: "verum-script"` ile açın veya bir betik başlığı ekleyin.
+5. **Tam proje denetimlerini doğrulayın:** LSP düşük gecikmeli geri bildirim için açık tamponları ve başvurulan bağımlılık bildirimlerini denetler; tam proje derleme ve sözleşme kabulü için CLI üzerinden `verum check` veya `verum verify` çalıştırın.
 
 ## Özellikler {#features}
 

@@ -4,7 +4,7 @@ title: Verum Studio
 description: "로컬 및 원격 노드 Verum 편집, 대화형 VBC(Verum 바이트코드) 디버깅, Proof Infoview, CBGR(권한 기반 세대 참조) 승격, 체크포인트 및 검토된 에이전트 협업을 위한 브라우저 기반 그래픽 워크스페이스입니다."
 locale: "ko"
 canonicalId: "tooling/studio"
-canonicalSha256: "bf3e1868e7a14922"
+canonicalSha256: "abc758755e9ebd65"
 slug: "/ko/docs/tooling/studio"
 ---
 
@@ -17,6 +17,16 @@ Verum Studio는 브라우저에서 워크스페이스를 엽니다. 소스와 �
 참조하십시오.
 
 <StudioShot view="workspace" hydrate="visible" locale="ko" />
+
+## 5분 Studio 둘러보기 {#five-minute-studio-tour}
+
+Verum Studio가 처음이신가요? 다음 다섯 단계를 따라 실행부터 실시간 디버깅 및 증명 검사까지 진행해 보십시오:
+
+1. **실행:** `verum studio ./my-project` (또는 독립 실행형 `verum-studio --workspace ./my-project`)를 실행하고 터미널에 출력된 토큰화된 `http://127.0.0.1:<port>/#<token>` URL을 여십시오.
+2. **편집 및 검사:** 워크스페이스 트리에서 아무 `.vr` 파일이나 여십시오. 진단, 호버 타입 및 자동 완성이 공유 컴파일러 및 LSP 인덱스를 기반으로 실행됩니다.
+3. **VBC 실행 또는 디버깅:** Run을 트리거하여 출력 패널에서 stdout/stderr를 스트리밍하거나, 거터(gutter) 중단점을 설정하고 대화형 VBC 디버거를 시작해 프레임과 지역 변수를 검사하십시오.
+4. **증명 및 CBGR 검사:** `theorem`, `requires`/`ensures` 계약 또는 참조 위에 커서를 놓아 Proof Infoview 의무와 CBGR 티어 승격 힌트를 나란히 확인하십시오.
+5. **체크포인트 및 검토:** 대규모 리팩터링이나 검토된 에이전트 편집 전에 워크스페이스 체크포인트를 캡처한 뒤, 체크포인트 창에서 직접 차이(diff)를 비교하거나 복원하십시오.
 
 ## 워크스페이스 시작하기 {#start-a-workspace}
 

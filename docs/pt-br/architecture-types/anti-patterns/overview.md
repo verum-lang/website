@@ -5,7 +5,7 @@ description: "Quarenta e seis defeitos arquiteturais canônicos que o ATS-V dete
 slug: "/pt-br/docs/architecture-types/anti-patterns"
 locale: "pt-br"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # Catálogo de antipadrões — visão geral {#anti-pattern-catalog-overview}
@@ -22,6 +22,27 @@ documentação segue o catálogo diretamente. O catálogo é *enumerável* via
 `verum audit --arch-discharges` e *somente de acréscimo*: versões futuras podem
 acrescentar novos códigos, enquanto códigos existentes nunca são renumerados
 ou reutilizados.
+
+## Diagnosticar e corrigir uma violação `AP-001` {#diagnose-and-fix-ap-001}
+
+Suponha que `src/fetcher.vr` abra uma conexão TCP de saída sem declarar `Capability.Network` na lista `requires` de seu `@arch_module`:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **Verifique o módulo:** execute `verum arch check src/fetcher.vr` (ou `verum arch query src/fetcher.vr --json` para comparar a superfície de capacidades inferida com a marcação escrita pelo autor).
+2. **Leia o diagnóstico:** o ATS-V relata **`AP-001` (`CapabilityEscalation`)** porque o corpo inferido usa `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`, que está ausente em `requires`.
+3. **Corrija de uma de duas maneiras:**
+   - **Autorize a capacidade** adicionando `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` a `requires: [...]` (e `BoundaryInvariant.AuthenticatedFirst` a `preserves: [...]` caso atravesse uma fronteira de rede, evitando `AP-014`).
+   - **Remova a chamada não intencional** (por exemplo, injete um contexto mock somente leitura nos testes) para que o corpo corresponda a `requires: []`.
+4. **Execute novamente** `verum arch check src/fetcher.vr` e `verum audit --arch-discharges` para confirmar zero violações.
 
 ## 1. As cinco faixas {#1-the-four-bands}
 

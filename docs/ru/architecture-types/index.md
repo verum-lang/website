@@ -5,7 +5,7 @@ description: "Архитектурная система типов Verum — п�
 slug: "/ru/docs/architecture-types"
 locale: "ru"
 canonicalId: "architecture-types/index"
-canonicalSha256: "d0a7d2a2cc3d39e7"
+canonicalSha256: "3ab46da4062596c0"
 ---
 
 # Архитектура как типы (ATS-V) {#architecture-as-types-ats-v}
@@ -20,6 +20,29 @@ canonicalSha256: "d0a7d2a2cc3d39e7"
 восемью примитивами, дисциплиной их композиции, каноническим каталогом
 из 46 антипаттернов и поверхностью для двух аудиторий (эргономика для
 разработчика + строгость для аудитора), которую предоставляет ATS-V.
+
+## Быстрый старт {#quick-start}
+
+Аннотируйте модуль с помощью `@arch_module(...)`, затем просмотрите и проверьте его архитектурную форму из CLI:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    exposes:    [Capability.Read(ResourceTag.File("./config"))],
+    requires:   [Capability.Read(ResourceTag.Logger)],
+    at_tier:    Tier.Aot,
+)
+module my_app.config_loader;
+```
+
+```bash
+verum arch query src/config_loader.vr --json   # выведенные возможности и аннотация @arch_module
+verum arch check src/config_loader.vr          # запустить каталог антипаттернов для модуля
+verum arch explain src/config_loader.vr        # человекочитаемая Shape и рекомендации
+verum arch catalog                             # список канонических кодов ATS-V-AP-NNN
+```
 
 ## 1. Проблема расхождения {#1-the-drift-problem}
 

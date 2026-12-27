@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性涵蓋率依 API 與後端而異。部分非同步程式可編譯並在原生環境執行，但這並不代表每個執行器、期限、取消或資源清理路徑皆已達到同等支援。本頁所列的 LocalExecutor 呼叫順序一旦有任務需要驅動便會觸發 panic，且 block_on 亦會失敗；使用 spawn 並對控制代碼執行 await 則可正常運作——詳見 LocalExecutor 一節。"
 locale: "zh-tw"
 canonicalId: "stdlib/async"
-canonicalSha256: "78aefd78add3112a"
+canonicalSha256: "62a236f2253073fa"
 slug: "/zh-tw/docs/stdlib/async"
 ---
 
@@ -15,6 +15,23 @@ slug: "/zh-tw/docs/stdlib/async"
 **後端檢查：** 直譯器的 HTTP 檢查涵蓋二進位回應、標頭期限、讀取前取消，以及針對緩慢到達標頭的整體期限。這套完整的 HTTP 路徑目前缺乏原生 AOT 驗證。原生檢查涵蓋及早處理函式成功、具型別錯誤以及已捕捉的 panic；但它們並不保證一般取消或資源清理的正確性。請參閱[及早非同步求值](/zh-tw/docs/language/async-concurrency#async-functions)與[守衛生命週期](/zh-tw/docs/language/async-concurrency#mutex-rwlock)。
 
 位於 **Ring 3（`runtime`）**的完整非同步工具組：`Future` 協定、執行器、通道、非同步串流、計時器與間隔（interval）、結構化並行（`nursery`）、競速（`select`）、非同步 I/O 協定、panic 邊界、診斷資訊、斷路器、重試策略與平行輔助函式。
+
+## 選擇非同步原語 {#choosing-an-async-primitive}
+
+請優先選用符合您協作模式的高階原語；僅在實作自訂 Future 或串流時，才需降階至下方的 `Poll<T>` 與 `Waker`。
+
+| 需求 | 使用項目 | 模組 |
+|---|---|---|
+| 單一非同步操作 | `async fn` + `.await` | 語言內建 + `core.async.future` |
+| 作用域限定的並行子任務 | `nursery { ... }` / `NurseryErrorBehavior` | `core.async.nursery` |
+| 分離的背景任務 | `spawn` + `JoinHandle<T>` | `core.async.task`、`core.async.spawn_with` |
+| 點對點訊息傳遞（MPSC／有界） | `channel` / `Sender` / `Receiver` | `core.async.channel` |
+| 一對多扇出（fan-out）事件 | `BroadcastChannel` / `LagPolicy` | `core.async.broadcast` |
+| 競速多個非同步分支 | `select { ... }` / `Either<A, B>` | `core.async.select` |
+| 非同步值序列 | `Stream` / `AsyncIterator` | `core.async.stream`、`core.async.async_iterator` |
+| 限制並行操作數量 | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
+| 休眠、逾時或週期性滴答（tick） | `sleep`、`timeout`、`Interval`、`Backoff` | `core.async.timer`、`core.async.interval`、`core.async.backoff` |
+| 在明確 Future 內隔離 panic | `panic_safe(future)` | `core.async.panic_fence` |
 
 ## 模組狀態 {#module-status}
 

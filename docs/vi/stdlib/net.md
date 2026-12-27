@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các mô-đun tái xuất tổng hợp, URL, CIDR, bộ nhớ đệm HTTP, khoảng HTTP và mẫu URI được xác minh dưới trình thông dịch; các bộ kiểm thử TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket mang độ bao phủ một phần hoặc chỉ hồi quy trong khi chờ bộ kiểm thử đầy đủ xuyên tầng và socket trực tiếp."
 locale: "vi"
 canonicalId: "stdlib/net"
-canonicalSha256: "6dc3013b90c810c9"
+canonicalSha256: "cab8c4053d3d3cb0"
 slug: "/vi/docs/stdlib/net"
 ---
 
@@ -54,11 +54,15 @@ Hai mô-đun nội bộ bổ sung (`public(in core.net)`) hỗ trợ các tầng
 
 ## Chọn đúng tầng {#choosing-the-right-layer}
 
-- **Luồng byte thô hoặc datagram**: dùng `core.net.tcp` (`TcpStream`/`TcpListener`), `core.net.udp` (`UdpSocket`), hoặc `core.net.unix` (`UnixStream`/`UnixListener`).
-- **Truyền tải TCP được mã hóa**: bọc `TcpStream` bằng `core.net.tls` (`TlsStream`, `TlsConnector`, `TlsAcceptor`).
-- **Yêu cầu máy khách HTTP**: dùng `core.net.http1_client.Http1Client` cho HTTP/1.1 hoặc `core.net.http3.Http3Client` cho HTTP/3 trên QUIC.
-- **Máy chủ HTTP và proxy ngược**: xây dựng handler và router trên [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) và ghép nối các tầng chống chịu lỗi từ [`core.net.proxy`](/vi/docs/stdlib/proxy).
-- **Động cơ giao thức dây truyền**: dùng trực tiếp `core.net.http2`, `core.net.quic`, `core.net.h3`, `core.net.tls13`, hoặc `core.net.websocket` khi cài đặt trình điều khiển giao thức tùy chỉnh.
+| Nhu cầu | Mô-đun chính | Các kiểu & điểm vào chính |
+|---|---|---|
+| Phân tích IP, CIDR hoặc URL (không có I/O) | `core.net.addr`, `core.net.cidr`, `core.net.url` | `IpAddr`, `SocketAddr`, `Cidr`, `Url`, `UriTemplate` |
+| Socket TCP, UDP hoặc miền Unix thô | `core.net.tcp`, `core.net.udp`, `core.net.unix` | `TcpStream`, `TcpListener`, `UdpSocket`, `UnixStream` |
+| Truyền tải TCP được mã hóa (TLS 1.3) | `core.net.tls` (động cơ: [`core.net.tls13`](/vi/docs/stdlib/net/tls/)) | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Máy khách HTTP/1.1 hoặc HTTP/3 gọi ra ngoài | `core.net.http1_client`, [`core.net.http3`](/vi/docs/stdlib/net/http3/) | `Http1Client`, `Http3Client`, `Request`, `Response` |
+| Máy chủ HTTP sản xuất & middleware | [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) | `Router`, `Handler`, `ServiceBuilder`, các lớp áp lực ngược & SPIFFE |
+| Cân bằng tải, kiểm tra sức khỏe, khả năng phục hồi | [`core.net.proxy`](/vi/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer` |
+| Trình điều khiển giao thức dây truyền tùy chỉnh | [`core.net.http2`](/vi/docs/stdlib/http2), [`core.net.quic`](/vi/docs/stdlib/net/quic/), `core.net.h3`, `core.net.websocket` | Bộ giải mã/mã hóa HPACK/QPACK, truyền tải QUIC v1, `WsFrame` |
 
 ## Địa chỉ và URL (`addr`, `resolve`, `url`) {#addresses-and-urls-addr-resolve-url}
 

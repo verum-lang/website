@@ -4,7 +4,7 @@ title: "Katalog widget"
 description: "Sekilas tentang setiap widget bawaan, disertai contoh minimal untuk masing-masing."
 locale: "id"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "94b297c2bf2ebb38"
+canonicalSha256: "a6181d483dfd4c78"
 slug: "/id/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Katalog 19 widget bawaan di core.term.widget; suite pengujian widget di bawah core-tests/term/widget/ saat ini belum terverifikasi di INVENTORY.md."
@@ -61,7 +61,7 @@ Paragraph.new()
 
 ## Daftar & tabel {#lists-tables}
 
-Widget berstatus merender ke `&mut Buffer` (`buf`) bersama `&mut state` (`Frame.buffer` bersifat privat; di dalam `Model.view`, gunakan `frame.render_widget(&widget, area)` untuk widget tanpa status atau adaptor `Widget`).
+Di dalam `Model.view(&self, frame: &mut Frame)`, render widget berstatus dengan `frame.render_stateful_widget(widget, area, &mut state)` (atau render langsung ke `&mut Buffer` mandiri dalam pengujian unit dan pipeline kustom, atau pinjam `frame.buffer_mut()` untuk pembantu seperti `TermSplit.render_divider`).
 
 ### `SelectableList` {#selectablelist}
 Daftar pilihan tunggal yang dapat digulir. `new` dan `highlight_symbol` menerima nilai milik sendiri

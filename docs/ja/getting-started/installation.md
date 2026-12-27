@@ -4,7 +4,7 @@ title: インストール
 description: "安定版の提供状況を確認し、Linux、macOS、Windows 向けの開発版をインストールする方法や、ソースから Verum をビルドする方法を紹介します。"
 locale: "ja"
 canonicalId: "getting-started/installation"
-canonicalSha256: "47abd39a50aaace8"
+canonicalSha256: "5fd85047341cbcb4"
 slug: "/ja/docs/getting-started/installation"
 ---
 
@@ -23,6 +23,18 @@ Verum は**単一のバイナリ** `verum` として配布されており、こ�
 お使いの環境に合わせて [Linux](#linux-x8664)、[macOS](#macos-apple-silicon)、[Windows](#windows-x64) の検証手順に進んでください。[安定版](#stable-downloads)でも同じコマンドを使えます。
 
 `dev` のビルドは毎日 06:00 UTC にスケジュールされており、手動でも実行できます。ビルドに失敗した環境のアーカイブは公開されないことがあります。同じタグのファイルが更新されるため、インストールを再現するには[固定バージョン](#versioned-releases-once-tagged)を選んでください。
+
+:::tip{title="30 秒でインストールを検証する"}
+`verum` を展開またはビルドしたら、次の 3 つのコマンドを実行してツールチェーン、バンドルされた SMT ソルバ、およびインタプリタの準備ができていることを確認します：
+
+```bash
+verum --version              # 有効なバイナリバージョンを確認
+verum doctor                 # ツールチェーン、stdlib アーカイブ、環境の健全性を確認
+verum run --interp hello.vr  # 最小スクリプトを実行（Hello World を参照）
+```
+
+CI で警告を失敗として扱うには `verum doctor --strict` を、機械可読な出力には `verum doctor --json` を使用してください。
+:::
 
 ## サポートされているプラットフォーム {#supported-platforms}
 

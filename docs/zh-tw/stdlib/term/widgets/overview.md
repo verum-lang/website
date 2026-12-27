@@ -4,7 +4,7 @@ title: 元件目錄
 description: 所有內建元件一覽，並為每個元件提供最小範例。
 locale: "zh-tw"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "94b297c2bf2ebb38"
+canonicalSha256: "a6181d483dfd4c78"
 slug: "/zh-tw/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget 中 19 個內建元件的目錄總覽；core-tests/term/widget/ 下的元件測試套件目前於 INVENTORY.md 中尚未驗證。"
@@ -52,7 +52,7 @@ Paragraph.new()
 
 ## 清單與表格 {#lists-tables}
 
-有狀態小工具會連同 `&mut state` 一同算繪至 `&mut Buffer`（`buf`）（`Frame.buffer` 為私有欄位；在 `Model.view` 內部，對無狀態小工具請使用 `frame.render_widget(&widget, area)`，或使用 `Widget` 配接器）。
+在 `Model.view(&self, frame: &mut Frame)` 內部，請使用 `frame.render_stateful_widget(widget, area, &mut state)` 算繪有狀態小工具（或在單元測試與自訂管線中直接算繪至獨立的 `&mut Buffer`，或針對 `TermSplit.render_divider` 等輔助函式借用 `frame.buffer_mut()`）。
 
 ### `SelectableList` {#selectablelist}
 可捲動的單選清單。`new` 與 `highlight_symbol` 皆接受擁有所有權的值（`List<Line>` 與 `Text`）。

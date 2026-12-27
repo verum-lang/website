@@ -6,7 +6,7 @@ status: partial
 status_detail: "アンブレラ再エクスポート、URL、CIDR、HTTP キャッシュ、HTTP レンジ、および URI テンプレートモジュールはインタプリタで検証済みです。TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket スイートは、完全なクロスティアおよび実ソケットテストハーネスの整備待ちのため partial または regression-only カバレッジとなっています。"
 locale: "ja"
 canonicalId: "stdlib/net"
-canonicalSha256: "6dc3013b90c810c9"
+canonicalSha256: "cab8c4053d3d3cb0"
 slug: "/ja/docs/stdlib/net"
 ---
 
@@ -54,11 +54,15 @@ slug: "/ja/docs/stdlib/net"
 
 ## 適切なレイヤーの選択 {#choosing-the-right-layer}
 
-- **生のバイトストリームやデータグラム**：`core.net.tcp`（`TcpStream`/`TcpListener`）、`core.net.udp`（`UdpSocket`）、または `core.net.unix`（`UnixStream`/`UnixListener`）を使用してください。
-- **暗号化された TCP トランスポート**：`TcpStream` を `core.net.tls`（`TlsStream`、`TlsConnector`、`TlsAcceptor`）でラップしてください。
-- **HTTP クライアントリクエスト**：HTTP/1.1 には `core.net.http1_client.Http1Client` を、QUIC 上の HTTP/3 には `core.net.http3.Http3Client` を使用してください。
-- **HTTP サーバーおよびリバースプロキシ**：[`core.net.weft`](/ja/docs/stdlib/net/weft/overview) 上にハンドラとルータを構築し、[`core.net.proxy`](/ja/docs/stdlib/proxy) からレジリエンスレイヤーを組み合わせてください。
-- **ワイヤプロトコルエンジン**：カスタムプロトコルドライバを実装する際は `core.net.http2`、`core.net.quic`、`core.net.h3`、`core.net.tls13`、または `core.net.websocket` を直接使用してください。
+| 用途 | 主なモジュール | 主な型とエントリポイント |
+|---|---|---|
+| IP、CIDR、または URL の解析（I/O なし） | `core.net.addr`, `core.net.cidr`, `core.net.url` | `IpAddr`, `SocketAddr`, `Cidr`, `Url`, `UriTemplate` |
+| 生の TCP、UDP、または Unix ドメインソケット | `core.net.tcp`, `core.net.udp`, `core.net.unix` | `TcpStream`, `TcpListener`, `UdpSocket`, `UnixStream` |
+| 暗号化された TCP トランスポート（TLS 1.3） | `core.net.tls`（エンジン：[`core.net.tls13`](/ja/docs/stdlib/net/tls/)） | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| アウトバウンド HTTP/1.1 または HTTP/3 クライアント | `core.net.http1_client`, [`core.net.http3`](/ja/docs/stdlib/net/http3/) | `Http1Client`, `Http3Client`, `Request`, `Response` |
+| 本番 HTTP サーバーおよびミドルウェア | [`core.net.weft`](/ja/docs/stdlib/net/weft/overview) | `Router`, `Handler`, `ServiceBuilder`, バックプレッシャーおよび SPIFFE レイヤー |
+| ロードバランシング、ヘルスチェック、レジリエンス | [`core.net.proxy`](/ja/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer` |
+| カスタムワイヤプロトコルドライバ | [`core.net.http2`](/ja/docs/stdlib/http2), [`core.net.quic`](/ja/docs/stdlib/net/quic/), `core.net.h3`, `core.net.websocket` | HPACK/QPACK コーデック、QUIC v1 トランスポート、`WsFrame` |
 
 ## アドレスと URL（`addr`、`resolve`、`url`） {#addresses-and-urls-addr-resolve-url}
 

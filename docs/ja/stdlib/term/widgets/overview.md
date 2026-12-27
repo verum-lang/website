@@ -4,7 +4,7 @@ title: "ウィジェットカタログ"
 description: "すべての組み込みウィジェットの概要と最小使用例の一覧。"
 locale: "ja"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "94b297c2bf2ebb38"
+canonicalSha256: "a6181d483dfd4c78"
 slug: "/ja/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget にある 19 種類の組み込みウィジェットのカタログです。INVENTORY.md では core-tests/term/widget/ 配下のウィジェットテストスイートは現在未検証となっています。"
@@ -52,7 +52,7 @@ Paragraph.new()
 
 ## リストとテーブル {#lists-tables}
 
-ステートフルウィジェットは `&mut state` とともに `&mut Buffer`（`buf`）へ描画します（`Frame.buffer` は非公開です。`Model.view` の内部では、ステートレスウィジェットには `frame.render_widget(&widget, area)` を使用するか、`Widget` アダプタを使用してください）。
+`Model.view(&self, frame: &mut Frame)` の内部では、ステートフルウィジェットを `frame.render_stateful_widget(widget, area, &mut state)` で描画します（ユニットテストやカスタムパイプラインでは独立した `&mut Buffer` に直接描画し、`TermSplit.render_divider` のようなヘルパーには `frame.buffer_mut()` を借用してください）。
 
 ### `SelectableList` {#selectablelist}
 スクロール可能な単一選択リストです。`new` と `highlight_symbol` は所有値（`List<Line>` と `Text`）を受け取ります。

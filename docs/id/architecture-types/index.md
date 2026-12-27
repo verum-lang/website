@@ -5,7 +5,7 @@ description: "Sistem Tipe Arsitektural Verum — menjadikan arsitektur itu sendi
 slug: "/id/docs/architecture-types"
 locale: "id"
 canonicalId: "architecture-types/index"
-canonicalSha256: "d0a7d2a2cc3d39e7"
+canonicalSha256: "3ab46da4062596c0"
 ---
 
 # Arsitektur sebagai Tipe (ATS-V) {#architecture-as-types-ats-v}
@@ -21,6 +21,29 @@ Halaman ini adalah titik masuk konseptual. Ia memperkenalkan delapan
 primitif, disiplin komposisionalnya, katalog kanonis berisi 46
 anti-pola, dan permukaan audiens ganda (ergonomi untuk pengembang +
 ketelitian untuk auditor) yang dipaparkan oleh ATS-V.
+
+## Mulai cepat {#quick-start}
+
+Anotasikan sebuah modul dengan `@arch_module(...)`, lalu inspeksi dan periksa bentuk arsitekturalnya dari CLI:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    exposes:    [Capability.Read(ResourceTag.File("./config"))],
+    requires:   [Capability.Read(ResourceTag.Logger)],
+    at_tier:    Tier.Aot,
+)
+module my_app.config_loader;
+```
+
+```bash
+verum arch query src/config_loader.vr --json   # kapabilitas terinferensi vs pin @arch_module
+verum arch check src/config_loader.vr          # jalankan katalog antipola terhadap modul
+verum arch explain src/config_loader.vr        # Shape yang mudah dibaca + saran
+verum arch catalog                             # daftarkan kode kanonis ATS-V-AP-NNN
+```
 
 ## 1. Masalah penyimpangan {#1-the-drift-problem}
 

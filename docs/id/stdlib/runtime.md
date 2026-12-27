@@ -19,7 +19,7 @@ status_defects:
     summary: "Pengukuran waktu berlalu melintasi jeda sleep tidak andal di bawah interpreter. Baca jam secara langsung di kedua sisi sebagai gantinya."
 locale: "id"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "208e8094b482b715"
+canonicalSha256: "d9d4caf81e16d1b0"
 slug: "/id/docs/stdlib/runtime"
 ---
 
@@ -41,6 +41,18 @@ Semua yang didokumentasikan di sini sesuai dengan sumber `.vr` di
 `core/runtime/`. Item yang ditandai *(protokol)* adalah antarmuka bertipe yang
 diimplementasikan oleh banyak profil; item yang ditandai *(rekaman)* adalah tipe
 konkret.
+
+## Memilih permukaan runtime {#choosing-a-runtime-surface}
+
+| Tujuan | Submodul | Tipe & titik masuk utama |
+|---|---|---|
+| Membawa pilar memori, kapabilitas, pemulihan, dan konkurensi per tugas | `core.runtime.env` | `ExecutionEnv.new()`, `root.fork()`, `MemoryContext`, `CapabilityContext` |
+| Memilih profil runtime target (`full`, `single_thread`, `no_async`, `embedded`) | `core.runtime.config` | `RuntimeConfig`, `RuntimeInitError`, `RuntimeIoDriver`, `IoOp` |
+| Mengawasi tugas anak & pohon yang dapat dimulai ulang | `core.runtime.supervisor` | `Supervisor`, `SupervisorHandle`, `ChildSpec`, `RestartStrategy` |
+| Mencoba ulang kegagalan sementara atau memutus galat berantai | `core.runtime.recovery` | `RecoveryRetryPolicy`, `RecoveryBackoffStrategy`, `RecoveryCircuitBreaker` |
+| Memindahkan pekerjaan pemblokiran ke thread pekerja terbatas | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
+| Memunculkan atau menginspeksi thread OS secara langsung | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
+| Arena alokasi penyangga-tetap / tanpa-heap | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
 
 ## Ringkasan status submodul {#submodule-status-overview}
 

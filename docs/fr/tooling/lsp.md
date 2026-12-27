@@ -4,7 +4,7 @@ title: "LSP"
 description: "Language Server Protocol 3.17 — diagnostics, complétion, survol, contre-exemples de raffinement, indications CBGR."
 locale: "fr"
 canonicalId: "tooling/lsp"
-canonicalSha256: "82eb777b12ff0591"
+canonicalSha256: "c3e1ab915d29a4f2"
 slug: "/fr/docs/tooling/lsp"
 ---
 
@@ -16,6 +16,14 @@ stdin/stdout, et prend également en charge `--transport socket --port <PORT>`
 `/tmp/verum-lsp.sock` ou tube nommé Windows `\\.\pipe\verum-lsp`). Tous les
 éditeurs majeurs peuvent s’y connecter. Le serveur partage son infrastructure
 d’indexation avec [Studio](/fr/docs/tooling/studio) et le REPL.
+
+## Vérifier votre configuration LSP en 60 secondes {#verify-lsp-in-60-seconds}
+
+1. **Confirmer le démarrage du binaire serveur :** exécutez `verum lsp --help` et vérifiez que votre éditeur pointe vers le même exécutable `verum` présent dans `PATH` (utilisez `verum doctor` pour vérifier la disponibilité des métadonnées de la stdlib).
+2. **Vérifier le mode de transport :** la plupart des éditeurs lancent `verum lsp` sur stdio ; pour le débogage distant ou l’inspection manuelle, passez `--transport socket --port 9257` ou `--transport pipe`.
+3. **Inspecter la portée de l’analyse en direct :** survolez un symbole du prélude (`List`, `Maybe`) ou un import `mount core.*`. Si les diagnostics signalent des métadonnées de stdlib manquantes dans un hôte autonome, vérifiez que l’artefact `.core_metadata` intégré au binaire de version est intact.
+4. **Faire correspondre le mode script et le mode module :** les fichiers sans en-tête `#!` ni `// /// script` utilisent la syntaxe de module par défaut ; ouvrez les scripts temporaires de premier niveau avec `languageId: "verum-script"` ou ajoutez un en-tête de script.
+5. **Confirmer les vérifications sur l’ensemble du projet :** le LSP analyse les tampons ouverts et les déclarations de dépendances référencées pour offrir un retour à faible latence ; exécutez `verum check` ou `verum verify` depuis la CLI pour la compilation complète du projet et l’acceptation des contrats.
 
 ## Fonctionnalités {#features}
 

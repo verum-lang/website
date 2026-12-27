@@ -5,7 +5,7 @@ description: "Verum의 아키텍처 타입 시스템 — 아키텍처 자체를 
 slug: "/ko/docs/architecture-types"
 locale: "ko"
 canonicalId: "architecture-types/index"
-canonicalSha256: "d0a7d2a2cc3d39e7"
+canonicalSha256: "3ab46da4062596c0"
 ---
 
 # 타입으로서의 아키텍처 (ATS-V) {#architecture-as-types-ats-v}
@@ -13,6 +13,29 @@ canonicalSha256: "d0a7d2a2cc3d39e7"
 **Verum 아키텍처 타입 시스템(ATS-V, Architectural Type System for Verum)**은 아키텍처적 의도 — *누가, 어떤 경계를 넘어, 어떤 규율 아래에서 무엇을 할 수 있는가* — 를 산문 형태에서 타입 시스템으로 끌어올리는 프레임워크입니다. 다이어그램은 특정 시점의 스크린샷에 불과하지만, ATS-V의 `Shape`는 코드와 함께 이동하며 컴파일러가 검사하는 의무(obligation)입니다.
 
 이 페이지는 개념적 입문서입니다. 여덟 가지 프리미티브, 이들의 합성 규율, 정규 46개 패턴 안티패턴 카탈로그, 그리고 ATS-V가 노출하는 이중 대상 표면(개발자용 인체공학 + 감사자용 엄밀함)을 소개합니다.
+
+## 빠른 시작 {#quick-start}
+
+모듈에 `@arch_module(...)` 어트리뷰트를 붙인 다음 CLI에서 아키텍처 형태(shape)를 조회하고 검사합니다:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    exposes:    [Capability.Read(ResourceTag.File("./config"))],
+    requires:   [Capability.Read(ResourceTag.Logger)],
+    at_tier:    Tier.Aot,
+)
+module my_app.config_loader;
+```
+
+```bash
+verum arch query src/config_loader.vr --json   # inferred capabilities vs @arch_module pin
+verum arch check src/config_loader.vr          # run the anti-pattern catalog against the module
+verum arch explain src/config_loader.vr        # human-readable Shape + suggestions
+verum arch catalog                             # list canonical ATS-V-AP-NNN codes
+```
 
 ## 1. 괴리(drift) 문제 {#1-the-drift-problem}
 

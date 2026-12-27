@@ -7,7 +7,7 @@ status_detail: "core-tests/action/gauge offre una copertura parziale source-VBC 
 slug: "/it/docs/stdlib/action"
 locale: "it"
 canonicalId: "stdlib/action"
-canonicalSha256: "8d9bd4f29ebd676b"
+canonicalSha256: "d3e43c04627c3614"
 ---
 
 # `core.action` — le attuazioni Diakrisis lato DC {#core-action-the-dc-side-diakrisis-enactments}
@@ -41,6 +41,15 @@ canonicalizzazione di gauge tramite `core.action.gauge`.
 
 Per il quadro concettuale si veda
 [Verifica → actic-dual](../verification/actic-dual.md).
+
+## Scegliere un sottomodulo `core.action` {#choosing-an-action-submodule}
+
+| Obiettivo | Inizia da | Tipi e punti di ingresso principali |
+|---|---|---|
+| Registrare ε-primitive, comporre attuazioni e verificare la coerenza di gauge | `primitives`, `articulation`, `enactments`, `gauge`, `verify` | `Primitive`, `Articulation`, `Enactment`, `canonicalise`, `gauge_equivalent`, `CoherenceMonitor`, `ConsistencyReport` |
+| Classificare la commutatività degli effetti e le leggi delle monadi di Kleisli | `effects`, `monads` | `EffectMonad`, `StrongMonad`, `Commutative`, `EffectKind`, modelli concreti `Pure`/`Reader`/`Writer`/`State`/`Io` |
+| Verificare ortogonalità ed eliminazione dei tagli nella ludica limitata in stile Girard | `ludics`, `ludics_lazy` | `Locus`, `Design`, `LazyDesign`, `bounded_cut_elim`, `OrthogonalityVerdict` |
+| DI o gestione degli errori quotidiana nelle app (non record Diakrisis) | [`core.context`](./context.md) / [`core.base`](./base.md) | `using [...]` / `provide`, `Maybe<T>`, `Result<T, E>` |
 
 ## Panoramica dei moduli {#module-overview}
 

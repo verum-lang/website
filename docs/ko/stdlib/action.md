@@ -7,7 +7,7 @@ status_detail: "core-tests/action/gauge는 부분적인 소스-VBC 및 네이티
 slug: "/ko/docs/stdlib/action"
 locale: "ko"
 canonicalId: "stdlib/action"
-canonicalSha256: "8d9bd4f29ebd676b"
+canonicalSha256: "d3e43c04627c3614"
 ---
 
 # `core.action` — DC 측 Diakrisis 실행 {#core-action-the-dc-side-diakrisis-enactments}
@@ -31,6 +31,15 @@ AC/OC 쌍대성의 두 절반은 Diakrisis 정리 108.T(AC/OC 모리타 쌍대�
 항등식은 `core.action.gauge`를 통한 게이지 정규화까지 증인으로 검증됩니다.
 
 개념적 배경은 [검증 → actic-dual](../verification/actic-dual.md)을 참고하십시오.
+
+## `core.action` 하위 모듈 선택하기 {#choosing-an-action-submodule}
+
+| 목표 | 시작 모듈 | 주요 타입 및 진입점 |
+|---|---|---|
+| ε-기본 연산 기록, 실행(enactment) 합성 및 게이지 일관성 검증 | `primitives`, `articulation`, `enactments`, `gauge`, `verify` | `Primitive`, `Articulation`, `Enactment`, `canonicalise`, `gauge_equivalent`, `CoherenceMonitor`, `ConsistencyReport` |
+| 이펙트(effect) 가환성 및 클라이슬리 모나드 법칙 분류 | `effects`, `monads` | `EffectMonad`, `StrongMonad`, `Commutative`, `EffectKind`, 구체 `Pure`/`Reader`/`Writer`/`State`/`Io` 모델 |
+| 유계 지라르(Girard) 스타일 루딕스 직교성 및 컷 제거 검사 | `ludics`, `ludics_lazy` | `Locus`, `Design`, `LazyDesign`, `bounded_cut_elim`, `OrthogonalityVerdict` |
+| 일상적인 앱 DI 또는 오류 처리 (Diakrisis 기록 제외) | [`core.context`](./context.md) / [`core.base`](./base.md) | `using [...]` / `provide`, `Maybe<T>`, `Result<T, E>` |
 
 ## 모듈 개요 {#module-overview}
 

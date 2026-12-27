@@ -4,13 +4,21 @@ title: LSP
 description: Language Server Protocol 3.17 — 诊断、补全、悬停、精化反例、CBGR 提示。
 locale: "zh"
 canonicalId: "tooling/lsp"
-canonicalSha256: "82eb777b12ff0591"
+canonicalSha256: "c3e1ab915d29a4f2"
 slug: "/zh/docs/tooling/lsp"
 ---
 
 # 语言服务器 {#language-server}
 
 `verum lsp` 默认通过 stdin/stdout 运行 **Language Server Protocol 3.17** 服务器，同时支持 `--transport socket --port <PORT>`（监听 `127.0.0.1` 上的 TCP）与 `--transport pipe`（Unix 域套接字 `/tmp/verum-lsp.sock` 或 Windows 命名管道 `\\.\pipe\verum-lsp`）。所有主流编辑器均可连接。该服务器与 [Studio](/zh/docs/tooling/studio) 及 REPL 共用同一套索引基础设施。
+
+## 60 秒验证你的 LSP 配置 {#verify-lsp-in-60-seconds}
+
+1. **确认服务器二进制可正常启动：** 运行 `verum lsp --help`，并验证编辑器指向 `PATH` 中同一个 `verum` 可执行文件（可使用 `verum doctor` 检查标准库元数据是否可用）。
+2. **检查传输模式：** 大多数编辑器通过 stdio 启动 `verum lsp`；如需远程调试或手动检查，可传入 `--transport socket --port 9257` 或 `--transport pipe`。
+3. **检查实时分析范围：** 将光标悬停在预导入符号（`List`、`Maybe`）或 `mount core.*` 导入上。若独立宿主报出缺少标准库元数据的诊断，请验证发布版二进制中内嵌的 `.core_metadata` 产物是否完整。
+4. **匹配脚本模式与模块模式：** 不带 `#!` 或 `// /// script` frontmatter 的文件默认使用模块语法；打开顶层临时脚本时，请使用 `languageId: "verum-script"` 或添加脚本头。
+5. **确认全项目级检查：** LSP 仅检查已打开缓冲区及被引用的依赖声明，以提供低延迟反馈；如需全项目构建与契约验收，请从 CLI 运行 `verum check` 或 `verum verify`。
 
 ## 功能特性 {#features}
 

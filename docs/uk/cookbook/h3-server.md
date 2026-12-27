@@ -3,7 +3,7 @@ title: Сервер HTTP/3
 description: Прив'язка UDP-кінцевої точки, компонування маршрутизаторів і проміжного ПЗ Weft, потокове передавання відповідей, керування server push та експорт метрик через HTTP/3.
 locale: "uk"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "05ed381a1c1fe64f"
+canonicalSha256: "51b89fc4aa2d14a7"
 slug: "/uk/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,14 @@ Verum надає серверні шари HTTP/3 на трьох рівнях �
 - **`core.net.http3.server.Http3Server`** — API на базі дескриптора запиту (`Http3RequestHandle`) для інкрементального потокового передавання заголовків, кадрів DATA та трейлерів поверх `QuicListener`.
 
 Константи мережевих кадрів та ідентифікатори `SETTINGS` містяться в `core.net.h3.frame`, а `core.net.http3.error.Http3ErrorCode` є прямим реекспортом `core.net.h3.error.H3ErrorCode`.
+
+## Вибір HTTP/3-сервера {#choosing-an-http3-server}
+
+| Серверний API | Модуль | Форма обробника | Проміжне ПЗ і маршрутизація | Керування потоковим передаванням | Найкраще підходить для |
+|---|---|---|---|---|---|
+| `H3Server` | `core.net.h3.server` | Синхронна `fn(H3Request) -> H3Response` (`run`) або асинхронна `Heap<dyn H3Handler>` (`run_with`) | Прямий обробник (без маршрутизатора) | Повні буфери запиту/відповіді | Мінімальних UDP + TLS 1.3 кінцевих точок HTTP/3 і бенчмарків |
+| `WeftH3Server` / `Http3WeftServer` | `core.net.weft.h3` / `core.net.weft.http3` | Асинхронний `Router` + `Handler` Weft | Повні шари `ServiceBuilder` (обмеження частоти, таймаути, трасування, метрики, SPIFFE) | Делегується через відповіді Weft | Продакшн-сервісів зі спільними маршрутизаторами й проміжним ПЗ для HTTP/1.1, HTTP/2 і HTTP/3 |
+| `Http3Server` | `core.net.http3.server` | Явний `Http3RequestHandle` поверх `QuicListener` | Ручне | Інкрементальні заголовки, фрагменти DATA і трейлери | Потокових завантажень/вивантажень, проксі та власних протоколів на рівні кадрів |
 
 ## Прив'язка UDP-кінцевої точки {#bind-a-udp-endpoint}
 

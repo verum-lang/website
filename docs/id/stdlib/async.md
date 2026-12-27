@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cakupan kesesuaian bervariasi menurut API dan backend. Beberapa program asinkron dikompilasi dan berjalan secara natif, tetapi ini tidak menetapkan paritas untuk setiap eksekutor, tenggat waktu, pembatalan, atau jalur pembersihan. Urutan LocalExecutor yang dijelaskan halaman ini mengalami panic segera setelah memiliki tugas untuk dijalankan, dan block_on juga gagal; spawn disertai menunggu handle-nya berfungsi — lihat bagian LocalExecutor."
 locale: "id"
 canonicalId: "stdlib/async"
-canonicalSha256: "78aefd78add3112a"
+canonicalSha256: "62a236f2253073fa"
 slug: "/id/docs/stdlib/async"
 ---
 
@@ -27,6 +27,23 @@ eksekutor, kanal, aliran asinkron, pewaktu dan interval, konkurensi
 terstruktur (`nursery`), balapan (`select`), protokol I/O asinkron,
 batas panic, diagnostik, pemutus sirkuit, kebijakan percobaan ulang, dan
 pembantu paralel.
+
+## Memilih primitif asinkron {#choosing-an-async-primitive}
+
+Mulailah dengan primitif tingkat tinggi yang sesuai dengan pola koordinasi Anda; turunlah ke `Poll<T>` dan `Waker` di bawah ini hanya saat mengimplementasikan future atau aliran kustom.
+
+| Kebutuhan | Gunakan | Modul |
+|---|---|---|
+| Operasi asinkron tunggal | `async fn` + `.await` | Bawaan bahasa + `core.async.future` |
+| Tugas anak konkuren yang terikat pada suatu cakupan | `nursery { ... }` / `NurseryErrorBehavior` | `core.async.nursery` |
+| Tugas latar belakang terlepas | `spawn` + `JoinHandle<T>` | `core.async.task`, `core.async.spawn_with` |
+| Pengiriman pesan titik-ke-titik (MPSC / terbatas) | `channel` / `Sender` / `Receiver` | `core.async.channel` |
+| Kejadian fan-out satu-ke-banyak | `BroadcastChannel` / `LagPolicy` | `core.async.broadcast` |
+| Membalapkan beberapa cabang asinkron | `select { ... }` / `Either<A, B>` | `core.async.select` |
+| Urutan nilai asinkron | `Stream` / `AsyncIterator` | `core.async.stream`, `core.async.async_iterator` |
+| Membatasi operasi konkuren | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
+| Tidur, batas waktu, atau detak berkala | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
+| Mengisolasi panic di dalam future eksplisit | `panic_safe(future)` | `core.async.panic_fence` |
 
 ## Status modul {#module-status}
 

@@ -4,7 +4,7 @@ title: Каталог виджетов
 description: "Все встроенные виджеты в одном обзоре с минимальным примером для каждого."
 locale: "ru"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "94b297c2bf2ebb38"
+canonicalSha256: "a6181d483dfd4c78"
 slug: "/ru/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Каталог 19 встроенных виджетов в core.term.widget; наборы тестов виджетов в core-tests/term/widget/ в настоящее время не проверены в INVENTORY.md."
@@ -52,7 +52,7 @@ Paragraph.new()
 
 ## Списки и таблицы {#lists-tables}
 
-Виджеты с состоянием рендерятся в `&mut Buffer` (`buf`) вместе с `&mut state` (`Frame.buffer` приватно; внутри `Model.view` используйте `frame.render_widget(&widget, area)` для виджетов без состояния или адаптер `Widget`).
+Внутри `Model.view(&self, frame: &mut Frame)` рендерьте виджеты с состоянием через `frame.render_stateful_widget(widget, area, &mut state)` (или рендерьте напрямую в отдельный `&mut Buffer` в модульных тестах и пользовательских конвейерах, либо заимствуйте `frame.buffer_mut()` для помощников вроде `TermSplit.render_divider`).
 
 ### `SelectableList` {#selectablelist}
 Прокручиваемый список с одиночным выбором. `new` и `highlight_symbol` принимают владеемые значения (`List<Line>` и `Text`).

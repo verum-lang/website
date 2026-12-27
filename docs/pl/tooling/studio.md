@@ -4,7 +4,7 @@ title: Verum Studio
 description: Przeglądarkowy graficzny obszar roboczy do lokalnej i zdalnej edycji kodu Verum, interaktywnego debugowania VBC, podglądu dowodów Proof Infoview, promocji referencji CBGR, punktów kontrolnych oraz nadzorowanej współpracy z agentami.
 locale: "pl"
 canonicalId: "tooling/studio"
-canonicalSha256: "bf3e1868e7a14922"
+canonicalSha256: "abc758755e9ebd65"
 slug: "/pl/docs/tooling/studio"
 ---
 
@@ -18,6 +18,16 @@ ekranu w motywie ciemnym i jasnym, zapoznaj się z
 **[przeglądem Verum Studio](/pl/studio)**.
 
 <StudioShot view="workspace" hydrate="visible" locale="pl" />
+
+## 5-minutowe wprowadzenie do Studio {#five-minute-studio-tour}
+
+Zaczynasz pracę z Verum Studio? Wykonaj te pięć kroków, aby przejść od uruchomienia do debugowania na żywo i inspekcji dowodów:
+
+1. **Uruchom:** wykonaj `verum studio ./my-project` (lub samodzielnie `verum-studio --workspace ./my-project`) i otwórz adres URL z tokenem `http://127.0.0.1:<port>/#<token>` wypisany w terminalu.
+2. **Edytuj i sprawdzaj:** otwórz dowolny plik `.vr` w drzewie obszaru roboczego; diagnostyka, typy pod kursorem (hover) oraz uzupełnianie działają na wspólnym indeksie kompilatora i LSP.
+3. **Uruchamiaj lub debuguj VBC:** uruchom wykonanie, aby strumieniować stdout/stderr w panelu wyjścia, lub ustaw punkt przerwania na marginesie i uruchom interaktywny debugger VBC, aby badać ramki i zmienne lokalne.
+4. **Sprawdzaj dowody i CBGR:** ustaw kursor na `theorem`, kontrakcie `requires`/`ensures` lub referencji, aby obok siebie podejrzeć zobowiązania w Proof Infoview oraz podpowiedzi promocji poziomów CBGR.
+5. **Zapisuj punkty kontrolne i przeglądaj:** utwórz punkt kontrolny obszaru roboczego przed większą refaktoryzacją lub recenzowanymi zmianami agenta, a następnie porównuj różnice lub przywracaj stan bezpośrednio z panelu punktów kontrolnych.
 
 ## Uruchamianie obszaru roboczego {#start-a-workspace}
 

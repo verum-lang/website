@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — diagnostik, pelengkapan, hover, contoh penyangkal penyempurnaan, petunjuk CBGR.
 locale: "id"
 canonicalId: "tooling/lsp"
-canonicalSha256: "82eb777b12ff0591"
+canonicalSha256: "c3e1ab915d29a4f2"
 slug: "/id/docs/tooling/lsp"
 ---
 
@@ -16,6 +16,14 @@ stdin/stdout secara bawaan, dan juga mendukung `--transport socket --port <PORT>
 `/tmp/verum-lsp.sock` atau pipa bernama Windows `\\.\pipe\verum-lsp`). Setiap editor
 utama dapat terhubung. Server berbagi infrastruktur pengindeksannya dengan
 [Studio](/id/docs/tooling/studio) dan REPL.
+
+## Verifikasi pengaturan LSP Anda dalam 60 detik {#verify-lsp-in-60-seconds}
+
+1. **Pastikan biner server berjalan:** jalankan `verum lsp --help` dan pastikan editor Anda mengarah ke eksekutabel `verum` yang sama pada `PATH` (gunakan `verum doctor` untuk memeriksa ketersediaan metadata stdlib).
+2. **Periksa mode transpor:** sebagian besar editor meluncurkan `verum lsp` melalui stdio; untuk penelusuran kesalahan jarak jauh atau inspeksi manual, teruskan `--transport socket --port 9257` atau `--transport pipe`.
+3. **Inspeksi cakupan analisis langsung:** arahkan kursor ke simbol prelud (`List`, `Maybe`) atau impor `mount core.*`. Jika diagnostik melaporkan metadata stdlib hilang di host mandiri, pastikan artefak `.core_metadata` tertanam pada biner rilis dalam keadaan utuh.
+4. **Sesuaikan mode skrip vs modul:** berkas tanpa frontmatter `#!` atau `// /// script` menggunakan sintaks modul secara bawaan; buka skrip awal tingkat atas dengan `languageId: "verum-script"` atau tambahkan header skrip.
+5. **Konfirmasi pemeriksaan seluruh proyek:** LSP memeriksa buffer terbuka dan deklarasi dependensi yang dirujuk untuk umpan balik berlatensi rendah; jalankan `verum check` atau `verum verify` dari CLI untuk penerimaan build dan kontrak proyek penuh.
 
 ## Fitur {#features}
 

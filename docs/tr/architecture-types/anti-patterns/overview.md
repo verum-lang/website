@@ -5,7 +5,7 @@ description: "ATS-V'nin beş bantta tespit ettiği kırk altı kanonik mimari ku
 slug: "/tr/docs/architecture-types/anti-patterns"
 locale: "tr"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # Anti-kalıp kataloğu — genel bakış {#anti-pattern-catalog-overview}
@@ -22,6 +22,27 @@ belgeler doğrudan kataloğu takip eder. Katalog `verum audit --arch-discharges`
 aracılığıyla *listelenebilir* (enumerable) ve *yalnızca eklemeli*dir
 (append-only): gelecek sürümler yeni kodlar ekleyebilir, ancak mevcut
 kodlar hiçbir zaman yeniden numaralandırılmaz veya yeniden kullanılmaz.
+
+## Bir `AP-001` ihlalini tanılama ve düzeltme {#diagnose-and-fix-ap-001}
+
+`src/fetcher.vr` dosyasının `@arch_module` `requires` listesinde `Capability.Network` bildirmeden giden bir TCP bağlantısı açtığını varsayalım:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **Modülü denetleyin:** `verum arch check src/fetcher.vr` komutunu çalıştırın (veya çıkarılan yetenek yüzeyini yazılmış sabitle karşılaştırmak için `verum arch query src/fetcher.vr --json` kullanın).
+2. **Tanılamayı okuyun:** ATS-V, çıkarılan gövde `requires` içinde bulunmayan `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` yeteneğini kullandığı için **`AP-001` (`CapabilityEscalation`)** hatasını raporlar.
+3. **İki yoldan biriyle düzeltin:**
+   - `requires: [...]` içine `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` ekleyerek **yeteneği yetkilendirin** (ve bir ağ sınırından geçiliyorsa `AP-014` hatasından kaçınmak için `preserves: [...]` içine `BoundaryInvariant.AuthenticatedFirst` ekleyin).
+   - Gövdenin `requires: []` ile eşleşmesi için **istenmeyen çağrıyı kaldırın** (örneğin testlerde salt okunur bir sahte bağlam enjekte edin).
+4. Sıfır ihlal olduğunu doğrulamak için `verum arch check src/fetcher.vr` ve `verum audit --arch-discharges` komutlarını **yeniden çalıştırın**.
 
 ## 1. Beş bant {#1-the-four-bands}
 

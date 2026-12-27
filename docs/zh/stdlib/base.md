@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试套件已通过 core.base 各子模块（其中 INVENTORY.md 将 base/env 与 base/coercion 标记为 complete，核心类型标记为 partial）；原生 AOT 对等性以及剩余的 iterator/data/display 边界情况仍在各子模块中跟进。"
 locale: "zh"
 canonicalId: "stdlib/base"
-canonicalSha256: "1cfb1e6e91a71860"
+canonicalSha256: "b8c38b01166224c4"
 slug: "/zh/docs/stdlib/base"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     assert(current.cmp(&target) is Ordering.Less);
 }
 ```
+
+### `Result` 与 `Maybe` 组合子速查表 {#result-maybe-cheat-sheet}
+
+| 操作 | `Maybe<T>` | `Result<T, E>` | 用途 |
+|---|---|---|---|
+| 转换内部值 | `m.map(f)` | `r.map(f)` | 在 `Some`/`Ok` 上应用 `f`，保持 `None`/`Err` 不变 |
+| 转换错误值 | — | `r.map_err(f)` | 将错误类型 `E` 转换为 `E2` |
+| 链式连接可失败步骤 | `m.and_then(f)` | `r.and_then(f)` | 返回另一个 `Maybe`/`Result` 的 flat-map |
+| 使用回退值恢复 | `m.or_else(f)` | `r.or_else(f)` | 在 `None`/`Err` 时计算替代的 `Maybe`/`Result` |
+| 带默认值提取 | `m.unwrap_or(v)` / `m.unwrap_or_else(f)` | `r.unwrap_or(v)` / `r.unwrap_or_else(f)` | 在不触发 panic 的情况下产出 `T` |
+| 在 `Maybe` ↔ `Result` 间桥接 | `m.ok_or(err)` / `m.ok_or_else(f)` | `r.ok()` / `r.err()` | 在缺失值与类型化错误之间转换 |
+| 早退错误传播 | `m?` | `r?` | 将 `None` 或 `Err(e)` 传播给外层函数 |
+| 作用域恢复 | `match m { ... }` | `try { ... } recover \|e\| { ... }` | 跨代码块处理结构化错误 |
 
 ### 子模块索引 {#submodule-index}
 

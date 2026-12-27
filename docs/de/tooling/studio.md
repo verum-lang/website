@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Ein browserbasierter grafischer Arbeitsbereich für lokales und Remote-Node-Editing von Verum, interaktives VBC-Debugging, Proof Infoview, CBGR-Heraufstufung, Checkpoints und geprüfte Agenten-Zusammenarbeit."
 locale: "de"
 canonicalId: "tooling/studio"
-canonicalSha256: "bf3e1868e7a14922"
+canonicalSha256: "abc758755e9ebd65"
 slug: "/de/docs/tooling/studio"
 ---
 
@@ -18,6 +18,16 @@ gegenüberliegenden Aufnahmen im dunklen und hellen Design siehe die
 **[Verum-Studio-Übersicht](/de/studio)**.
 
 <StudioShot view="workspace" hydrate="visible" locale="de" />
+
+## 5-Minuten-Studio-Tour {#five-minute-studio-tour}
+
+Neu bei Verum Studio? Folgen Sie diesen fünf Schritten, um vom Start direkt zum Live-Debugging und zur Beweisinspektion zu gelangen:
+
+1. **Starten:** Führen Sie `verum studio ./my-project` (oder eigenständig `verum-studio --workspace ./my-project`) aus und öffnen Sie die im Terminal ausgegebene Token-URL `http://127.0.0.1:<port>/#<token>`.
+2. **Bearbeiten & prüfen:** Öffnen Sie eine beliebige `.vr`-Datei im Arbeitsbereichsbaum; Diagnosen, Hover-Typen und Vervollständigung laufen gegen den gemeinsamen Compiler- und LSP-Index.
+3. **VBC ausführen oder debuggen:** Starten Sie die Ausführung, um stdout/stderr im Ausgabepanel zu streamen, oder setzen Sie einen Breakpoint am Randstreifen und starten Sie den interaktiven VBC-Debugger, um Frames und lokale Variablen zu inspizieren.
+4. **Beweise & CBGR inspizieren:** Platzieren Sie den Cursor auf einem `theorem`, einem `requires`/`ensures`-Vertrag oder einer Referenz, um die Proof-Infoview-Verpflichtungen und Hinweise zur CBGR-Stufen-Heraufstufung nebeneinander anzuzeigen.
+5. **Checkpoint & Review:** Erstellen Sie vor größeren Refactorings oder geprüften Agenten-Änderungen einen Arbeitsbereichs-Checkpoint und vergleichen oder stellen Sie ihn direkt über den Checkpoints-Bereich wieder her.
 
 ## Arbeitsbereich starten {#start-a-workspace}
 

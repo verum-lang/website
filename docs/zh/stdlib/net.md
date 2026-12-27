@@ -6,7 +6,7 @@ status: partial
 status_detail: "伞形重导出、URL、CIDR、HTTP 缓存、HTTP 范围与 URI 模板模块已在解释器下完成验证；TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket 测试套件目前为 partial 或 regression-only 覆盖，有待完整的跨后端与实时套接字测试平台。"
 locale: "zh"
 canonicalId: "stdlib/net"
-canonicalSha256: "6dc3013b90c810c9"
+canonicalSha256: "cab8c4053d3d3cb0"
 slug: "/zh/docs/stdlib/net"
 ---
 
@@ -54,11 +54,15 @@ slug: "/zh/docs/stdlib/net"
 
 ## 如何选择合适层级 {#choosing-the-right-layer}
 
-- **原始字节流或数据报**：使用 `core.net.tcp`（`TcpStream`/`TcpListener`）、`core.net.udp`（`UdpSocket`）或 `core.net.unix`（`UnixStream`/`UnixListener`）。
-- **加密 TCP 传输**：使用 `core.net.tls`（`TlsStream`、`TlsConnector`、`TlsAcceptor`）包装 `TcpStream`。
-- **HTTP 客户端请求**：HTTP/1.1 使用 `core.net.http1_client.Http1Client`，基于 QUIC 的 HTTP/3 使用 `core.net.http3.Http3Client`。
-- **HTTP 服务端与反向代理**：基于 [`core.net.weft`](/zh/docs/stdlib/net/weft/overview) 构建处理器与路由器，并从 [`core.net.proxy`](/zh/docs/stdlib/proxy) 组合弹性防护层。
-- **线协议引擎**：实现自定义协议驱动时直接使用 `core.net.http2`、`core.net.quic`、`core.net.h3`、`core.net.tls13` 或 `core.net.websocket`。
+| 需求 | 主要模块 | 核心类型与入口点 |
+|---|---|---|
+| 解析 IP、CIDR 或 URL（无 I/O） | `core.net.addr`、`core.net.cidr`、`core.net.url` | `IpAddr`、`SocketAddr`、`Cidr`、`Url`、`UriTemplate` |
+| 原始 TCP、UDP 或 Unix 域套接字 | `core.net.tcp`、`core.net.udp`、`core.net.unix` | `TcpStream`、`TcpListener`、`UdpSocket`、`UnixStream` |
+| 加密 TCP 传输（TLS 1.3） | `core.net.tls`（引擎：[`core.net.tls13`](/zh/docs/stdlib/net/tls/)） | `TlsStream`、`TlsConnector`、`TlsAcceptor`、`SystemCerts` |
+| 出站 HTTP/1.1 或 HTTP/3 客户端 | `core.net.http1_client`、[`core.net.http3`](/zh/docs/stdlib/net/http3/) | `Http1Client`、`Http3Client`、`Request`、`Response` |
+| 生产级 HTTP 服务端与中间件 | [`core.net.weft`](/zh/docs/stdlib/net/weft/overview) | `Router`、`Handler`、`ServiceBuilder`、背压与 SPIFFE 层 |
+| 负载均衡、健康检查与弹性防护 | [`core.net.proxy`](/zh/docs/stdlib/proxy) | `UpstreamPool`、`LbPool`、`ActiveHealthChecker`、`CircuitBreakerLayer`、`RetryLayer` |
+| 自定义线协议驱动 | [`core.net.http2`](/zh/docs/stdlib/http2)、[`core.net.quic`](/zh/docs/stdlib/net/quic/)、`core.net.h3`、`core.net.websocket` | HPACK/QPACK 编解码器、QUIC v1 传输、`WsFrame` |
 
 ## 地址与 URL（`addr`、`resolve`、`url`） {#addresses-and-urls-addr-resolve-url}
 

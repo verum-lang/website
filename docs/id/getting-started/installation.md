@@ -4,7 +4,7 @@ title: Instalasi
 description: "Periksa ketersediaan rilis stabil, pasang build dev untuk Linux, macOS, atau Windows, atau bangun Verum dari kode sumber."
 locale: "id"
 canonicalId: "getting-started/installation"
-canonicalSha256: "47abd39a50aaace8"
+canonicalSha256: "5fd85047341cbcb4"
 slug: "/id/docs/getting-started/installation"
 ---
 
@@ -25,6 +25,18 @@ Buka [rilis dev](https://github.com/verum-lang/verum/releases/tag/dev). Gunakan 
 Lanjutkan ke langkah verifikasi untuk [Linux](#linux-x8664), [macOS](#macos-apple-silicon), atau [Windows](#windows-x64). Langkah yang sama berlaku untuk [unduhan stabil](#stable-downloads).
 
 Build `dev` dijadwalkan setiap hari pada pukul 06:00 UTC dan juga dapat dipicu secara manual. Suatu platform mungkin tidak tersedia jika proses build-nya gagal. Berkas berubah di bawah tag yang sama, jadi gunakan [versi tetap](#versioned-releases-once-tagged) jika Anda perlu mereproduksi pemasangan.
+
+:::tip{title="Verifikasi pemasangan Anda dalam 30 detik"}
+Setelah `verum` diekstrak atau dibangun, jalankan tiga perintah berikut untuk memastikan rantai alat, pemecah SMT bawaan, dan interpreter Anda siap:
+
+```bash
+verum --version              # pastikan versi biner yang aktif
+verum doctor                 # periksa rantai alat, arsip stdlib, dan kesehatan lingkungan
+verum run --interp hello.vr  # jalankan skrip minimal (lihat Hello World)
+```
+
+Gunakan `verum doctor --strict` di CI untuk gagal saat ada peringatan, atau `verum doctor --json` untuk keluaran yang dapat dibaca mesin.
+:::
 
 ## Platform yang didukung {#supported-platforms}
 

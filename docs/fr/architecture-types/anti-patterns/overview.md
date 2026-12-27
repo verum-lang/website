@@ -5,7 +5,7 @@ description: "Quarante-six défauts architecturaux canoniques qu’ATS-V détect
 slug: "/fr/docs/architecture-types/anti-patterns"
 locale: "fr"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # Catalogue des anti-patrons — vue d’ensemble {#anti-pattern-catalog-overview}
@@ -22,6 +22,27 @@ documentation suit directement le catalogue. Le catalogue est *énumérable* via
 `verum audit --arch-discharges` et *en ajout seul* : de futures versions peuvent
 ajouter de nouveaux codes, tandis que les codes existants ne sont jamais
 renumérotés ni réutilisés.
+
+## Diagnostiquer et corriger une violation `AP-001` {#diagnose-and-fix-ap-001}
+
+Supposons que `src/fetcher.vr` ouvre une connexion TCP sortante sans déclarer `Capability.Network` dans la liste `requires` de son attribut `@arch_module` :
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **Vérifier le module :** exécutez `verum arch check src/fetcher.vr` (ou `verum arch query src/fetcher.vr --json` pour comparer la surface de capacités inférée à l’ancrage déclaré).
+2. **Lire le diagnostic :** ATS-V signale **`AP-001` (`CapabilityEscalation`)** car le corps inféré utilise `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`, qui est absent de `requires`.
+3. **Corriger de deux manières possibles :**
+   - **Autoriser la capacité** en ajoutant `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` à `requires: [...]` (ainsi que `BoundaryInvariant.AuthenticatedFirst` à `preserves: [...]` en cas de franchissement d’une frontière réseau, afin d’éviter `AP-014`).
+   - **Supprimer l’appel involontaire** (par exemple, injecter un contexte simulé en lecture seule dans les tests) afin que le corps corresponde à `requires: []`.
+4. **Relancer** `verum arch check src/fetcher.vr` et `verum audit --arch-discharges` pour confirmer l’absence de violation.
 
 ## 1. Les cinq bandes {#1-the-four-bands}
 

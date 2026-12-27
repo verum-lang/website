@@ -4,13 +4,21 @@ title: LSP
 description: Language Server Protocol 3.17 — 診断、補完、ホバー、篩型の反例、CBGR ヒント。
 locale: "ja"
 canonicalId: "tooling/lsp"
-canonicalSha256: "82eb777b12ff0591"
+canonicalSha256: "c3e1ab915d29a4f2"
 slug: "/ja/docs/tooling/lsp"
 ---
 
 # 言語サーバー {#language-server}
 
 `verum lsp` はデフォルトで標準入出力上で **Language Server Protocol 3.17** サーバーを実行し、`--transport socket --port <PORT>`（`127.0.0.1` 上の TCP）および `--transport pipe`（Unix ドメインソケット `/tmp/verum-lsp.sock` または Windows 名前付きパイプ `\\.\pipe\verum-lsp`）もサポートしています。すべての主要なエディタから接続でき、サーバーはインデクシング基盤を [Studio](/ja/docs/tooling/studio) および REPL と共有しています。
+
+## 60 秒で LSP セットアップを検証する {#verify-lsp-in-60-seconds}
+
+1. **サーバーバイナリの起動を確認する:** `verum lsp --help` を実行し、エディタが `PATH` 上の同じ `verum` 実行ファイルを指していることを確認します（stdlib メタデータの利用可能性は `verum doctor` で確認してください）。
+2. **トランスポートモードを確認する:** ほとんどのエディタは stdio 経由で `verum lsp` を起動します。リモートデバッグや手動検査の場合は、`--transport socket --port 9257` または `--transport pipe` を指定してください。
+3. **ライブ解析スコープを検査する:** プレリュードシンボル（`List`、`Maybe`）または `mount core.*` インポートにホバーします。スタンドアロンホストで stdlib メタデータの欠落を報告する診断が出た場合は、リリースバイナリの組み込み `.core_metadata` アーティファクトが損なわれていないか確認してください。
+4. **スクリプトモードとモジュールモードを一致させる:** `#!` または `// /// script` フロントマターを持たないファイルはデフォルトでモジュール構文を使用します。トップレベルのスクリプト用スクラッチファイルは `languageId: "verum-script"` で開くか、スクリプトヘッダを追加してください。
+5. **プロジェクト全体のチェックを確認する:** LSP は低レイテンシのフィードバックのため、開かれているバッファと参照されている依存宣言をチェックします。プロジェクト全体のビルドおよび契約受け入れには CLI から `verum check` または `verum verify` を実行してください。
 
 ## 機能 {#features}
 

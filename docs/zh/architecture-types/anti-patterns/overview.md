@@ -5,7 +5,7 @@ description: "ATS-V 在五个分区（core、ontology、MTAC、CVE 表述卫生�
 slug: "/zh/docs/architecture-types/anti-patterns"
 locale: "zh"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # 反模式目录 — 概览 {#anti-pattern-catalog-overview}
@@ -13,6 +13,27 @@ canonicalSha256: "0df0ac8837192807"
 Verum 架构类型系统（ATS-V）维护一份包含 **46 项标准架构缺陷的目录**，每一项均注册为在 `crates/verum_kernel/src/arch_anti_pattern.rs` 中检查并在 `core/architecture/anti_patterns.vr` 中镜像的谓词。本页对该目录进行索引，记录证明诚实性分区（`AP-041` .. `AP-046`），并链接至各分区对应的参考页面。
 
 封闭枚举 `AntiPatternCode` 是唯一权威来源；文档直接跟随该目录。该目录可通过 `verum audit --arch-discharges` *枚举*，且为*仅追加（append-only）*：未来版本可以追加新编码，而既有编码绝不会被重新编号或复用。
+
+## 诊断并修复 `AP-001` 违规 {#diagnose-and-fix-ap-001}
+
+假设 `src/fetcher.vr` 打开了一个出站 TCP 连接，但未在其 `@arch_module` 的 `requires` 列表中声明 `Capability.Network`：
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **检查模块：** 运行 `verum arch check src/fetcher.vr`（或运行 `verum arch query src/fetcher.vr --json`，将推断出的能力表面与手动钉定的声明进行对比）。
+2. **阅读诊断信息：** ATS-V 会报告 **`AP-001`（`CapabilityEscalation`）**，因为推断出的实现体使用了 `requires` 中未包含的 `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`。
+3. **通过以下两种方式之一修复：**
+   - **授予该能力：** 将 `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` 添加到 `requires: [...]`（若跨越网络边界，还需将 `BoundaryInvariant.AuthenticatedFirst` 添加到 `preserves: [...]`，以避免触发 `AP-014`）。
+   - **移除非预期调用：**（例如在测试中注入只读模拟上下文），使实现体与 `requires: []` 保持一致。
+4. **重新运行：** 执行 `verum arch check src/fetcher.vr` 与 `verum audit --arch-discharges`，确认违规数为零。
 
 ## 1. 五个分区 {#1-the-four-bands}
 

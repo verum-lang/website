@@ -19,7 +19,7 @@ status_defects:
     summary: "在解释器下跨休眠（sleep）测量经过的时间并不可靠。请改为直接在两端读取时钟。"
 locale: "zh"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "208e8094b482b715"
+canonicalSha256: "d9d4caf81e16d1b0"
 slug: "/zh/docs/stdlib/runtime"
 ---
 
@@ -30,6 +30,18 @@ slug: "/zh/docs/stdlib/runtime"
 运行时模块是语言与操作系统交互的唯一接口层。凡是底层涉及 `sys.*` 调用的功能——调度、Future、线程、定时器、内存区域、TLS、重试循环——都集中于此。`core/runtime/` 在六种配置文件体系中定义了五种运行时配置文件（`full`、`single_thread`、`no_async`、`no_heap`、`embedded`），并与纯无运行时配置 `none`（`core/sys/no_runtime.vr`）并列；每种配置文件都会替换进以下接口的兼容实现。关于如何选择配置文件，请参阅[运行时层级 → 运行时配置文件](/zh/docs/architecture/runtime-tiers#axis-3-runtime-profiles)。
 
 本文档记录的全部内容均与 `core/runtime/` 中的 `.vr` 源码一致。标有*（协议）*的条目表示由多个配置文件共同实现的类型化接口；标有*（记录类型）*的条目表示具体类型。
+
+## 选择运行时表层 {#choosing-a-runtime-surface}
+
+| 目标 | 子模块 | 核心类型与入口点 |
+|---|---|---|
+| 按任务携带内存、能力、恢复与并发四大支柱 | `core.runtime.env` | `ExecutionEnv.new()`、`root.fork()`、`MemoryContext`、`CapabilityContext` |
+| 选择目标运行时配置文件（`full`、`single_thread`、`no_async`、`embedded`） | `core.runtime.config` | `RuntimeConfig`、`RuntimeInitError`、`RuntimeIoDriver`、`IoOp` |
+| 监督可重启的子任务与监督树 | `core.runtime.supervisor` | `Supervisor`、`SupervisorHandle`、`ChildSpec`、`RestartStrategy` |
+| 重试瞬时失败或熔断级联错误 | `core.runtime.recovery` | `RecoveryRetryPolicy`、`RecoveryBackoffStrategy`、`RecoveryCircuitBreaker` |
+| 将阻塞任务卸载到有界工作线程池 | `core.runtime.pool`、`core.runtime.task_queue` | `ThreadPool`、`PoolTaskHandle`、`WorkDeque`、`BoundedQueue` |
+| 直接派生或检查操作系统线程 | `core.runtime.thread` | `Thread`、`ThreadBuilder`、`ThreadId`、`StackTrace` |
+| 定长缓冲区 / 无堆分配区域 | `core.runtime.stack_alloc` | `StackAllocator`、`ArenaAllocator`、`PoolAllocator` |
 
 ## 子模块状态概览 {#submodule-status-overview}
 

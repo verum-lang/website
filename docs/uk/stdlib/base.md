@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набори тестів відповідності в інтерпретаторі проходять для підмодулів core.base (при цьому base/env та base/coercion позначені як complete, а базові типи як partial в INVENTORY.md); паритет із нативним AOT та залишкові крайові випадки ітераторів/даних/відображення відстежуються окремо за підмодулями."
 locale: "uk"
 canonicalId: "stdlib/base"
-canonicalSha256: "1cfb1e6e91a71860"
+canonicalSha256: "b8c38b01166224c4"
 slug: "/uk/docs/stdlib/base"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     assert(current.cmp(&target) is Ordering.Less);
 }
 ```
+
+### Шпаргалка з комбінаторів `Result` і `Maybe` {#result-maybe-cheat-sheet}
+
+| Операція | `Maybe<T>` | `Result<T, E>` | Призначення |
+|---|---|---|---|
+| Перетворити внутрішнє значення | `m.map(f)` | `r.map(f)` | Застосувати `f` до `Some`/`Ok`, залишити `None`/`Err` без змін |
+| Перетворити значення помилки | — | `r.map_err(f)` | Перетворити тип помилки `E` у `E2` |
+| Побудувати ланцюжок із можливим збоєм | `m.and_then(f)` | `r.and_then(f)` | Плоске відображення (flat-map), що повертає інший `Maybe`/`Result` |
+| Відновитися із запасним варіантом | `m.or_else(f)` | `r.or_else(f)` | Обчислити заміну `Maybe`/`Result` для `None`/`Err` |
+| Видобути зі значенням за замовчуванням | `m.unwrap_or(v)` / `m.unwrap_or_else(f)` | `r.unwrap_or(v)` / `r.unwrap_or_else(f)` | Отримати `T` без паніки |
+| Перехід `Maybe` ↔ `Result` | `m.ok_or(err)` / `m.ok_or_else(f)` | `r.ok()` / `r.err()` | Конвертувати між відсутнім значенням і типізованою помилкою |
+| Поширення з раннім поверненням | `m?` | `r?` | Поширити `None` або `Err(e)` у зовнішню функцію |
+| Обмежене областю відновлення | `match m { ... }` | `try { ... } recover \|e\| { ... }` | Обробляти структуровані помилки в межах блока |
 
 ### Покажчик підмодулів {#submodule-index}
 

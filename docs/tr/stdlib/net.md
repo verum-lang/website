@@ -6,7 +6,7 @@ status: partial
 status_detail: "Şemsiye yeniden dışa aktarımları, URL, CIDR, HTTP önbelleği, HTTP aralığı ve URI şablonu modülleri yorumlayıcı altında doğrulanmıştır; TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket paketleri tam katmanlar arası ve canlı soket test düzenekleri beklenirken partial veya regression-only kapsam taşır."
 locale: "tr"
 canonicalId: "stdlib/net"
-canonicalSha256: "6dc3013b90c810c9"
+canonicalSha256: "cab8c4053d3d3cb0"
 slug: "/tr/docs/stdlib/net"
 ---
 
@@ -67,11 +67,15 @@ Yukarıdaki taşıma katmanlarını ve kodlayıcı/kod çözücüleri dış API'
 
 ## Doğru katmanı seçme {#choosing-the-right-layer}
 
-- **Ham bayt akışları veya datagramlar**: `core.net.tcp` (`TcpStream`/`TcpListener`), `core.net.udp` (`UdpSocket`) veya `core.net.unix` (`UnixStream`/`UnixListener`) kullanın.
-- **Şifreli TCP taşıması**: bir `TcpStream` akışını `core.net.tls` (`TlsStream`, `TlsConnector`, `TlsAcceptor`) ile sarın.
-- **HTTP istemci istekleri**: HTTP/1.1 için `core.net.http1_client.Http1Client`, QUIC üzerinden HTTP/3 için `core.net.http3.Http3Client` kullanın.
-- **HTTP sunucuları ve ters vekiller**: işleyicileri ve yönlendiricileri [`core.net.weft`](/tr/docs/stdlib/net/weft/overview) üzerinde oluşturun ve [`core.net.proxy`](/tr/docs/stdlib/proxy) içinden dayanıklılık katmanları birleştirin.
-- **Tel protokolü motorları**: özel protokol sürücüleri uygularken doğrudan `core.net.http2`, `core.net.quic`, `core.net.h3`, `core.net.tls13` veya `core.net.websocket` kullanın.
+| Gereksinim | Birincil modül(ler) | Temel türler ve giriş noktaları |
+|---|---|---|
+| IP, CIDR veya URL ayrıştırma (G/Ç yok) | `core.net.addr`, `core.net.cidr`, `core.net.url` | `IpAddr`, `SocketAddr`, `Cidr`, `Url`, `UriTemplate` |
+| Ham TCP, UDP veya Unix etki alanı soketleri | `core.net.tcp`, `core.net.udp`, `core.net.unix` | `TcpStream`, `TcpListener`, `UdpSocket`, `UnixStream` |
+| Şifreli TCP taşıması (TLS 1.3) | `core.net.tls` (motor: [`core.net.tls13`](/tr/docs/stdlib/net/tls/)) | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Giden HTTP/1.1 veya HTTP/3 istemcisi | `core.net.http1_client`, [`core.net.http3`](/tr/docs/stdlib/net/http3/) | `Http1Client`, `Http3Client`, `Request`, `Response` |
+| Üretim HTTP sunucusu ve ara katman yazılımı | [`core.net.weft`](/tr/docs/stdlib/net/weft/overview) | `Router`, `Handler`, `ServiceBuilder`, geri basınç ve SPIFFE katmanları |
+| Yük dengeleme, sağlık denetimleri, dayanıklılık | [`core.net.proxy`](/tr/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer` |
+| Özel tel protokolü sürücüleri | [`core.net.http2`](/tr/docs/stdlib/http2), [`core.net.quic`](/tr/docs/stdlib/net/quic/), `core.net.h3`, `core.net.websocket` | HPACK/QPACK kodekleri, QUIC v1 taşıması, `WsFrame` |
 
 ## Adresler ve URL'ler (`addr`, `resolve`, `url`) {#addresses-and-urls-addr-resolve-url}
 

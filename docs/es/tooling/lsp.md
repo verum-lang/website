@@ -4,7 +4,7 @@ title: LSP
 description: "Language Server Protocol 3.17 — diagnósticos, autocompletado, información al pasar el cursor, contraejemplos de refinamiento y sugerencias de CBGR."
 locale: "es"
 canonicalId: "tooling/lsp"
-canonicalSha256: "82eb777b12ff0591"
+canonicalSha256: "c3e1ab915d29a4f2"
 slug: "/es/docs/tooling/lsp"
 ---
 
@@ -16,6 +16,14 @@ stdin/stdout por defecto, y también admite `--transport socket --port <PORT>`
 `/tmp/verum-lsp.sock` o canalización con nombre de Windows `\\.\pipe\verum-lsp`). Todos los editores principales pueden conectarse. El servidor comparte su
 infraestructura de indexación con
 [Studio](/es/docs/tooling/studio) y el REPL.
+
+## Verifique su configuración de LSP en 60 segundos {#verify-lsp-in-60-seconds}
+
+1. **Confirme que el binario del servidor arranca:** ejecute `verum lsp --help` y verifique que su editor apunte al mismo ejecutable `verum` en `PATH` (utilice `verum doctor` para comprobar la disponibilidad de los metadatos de la biblioteca estándar).
+2. **Compruebe el modo de transporte:** la mayoría de los editores lanzan `verum lsp` sobre stdio; para depuración remota o inspección manual, pase `--transport socket --port 9257` o `--transport pipe`.
+3. **Inspeccione el ámbito del análisis en vivo:** pase el cursor sobre un símbolo del preludio (`List`, `Maybe`) o sobre una importación `mount core.*`. Si los diagnósticos informan de metadatos de la biblioteca estándar ausentes en un host independiente, verifique que el artefacto `.core_metadata` integrado en el binario de lanzamiento esté intacto.
+4. **Haga coincidir el modo script frente al modo módulo:** los archivos sin encabezado `#!` ni `// /// script` usan sintaxis de módulo por defecto; abra los scripts de nivel superior con `languageId: "verum-script"` o añada un encabezado de script.
+5. **Confirme las comprobaciones de todo el proyecto:** el LSP comprueba los búferes abiertos y las declaraciones de dependencias referenciadas para ofrecer respuesta de baja latencia; ejecute `verum check` o `verum verify` desde la CLI para la compilación completa del proyecto y la aceptación de contratos.
 
 ## Características {#features}
 

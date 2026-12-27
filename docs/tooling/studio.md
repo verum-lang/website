@@ -13,6 +13,16 @@ theme captures, see the **[Verum Studio overview](/studio)**.
 
 <StudioShot view="workspace" hydrate="visible" />
 
+## 5-minute Studio tour {#five-minute-studio-tour}
+
+New to Verum Studio? Follow these five steps to go from launch to live debugging and proof inspection:
+
+1. **Launch:** run `verum studio ./my-project` (or standalone `verum-studio --workspace ./my-project`) and open the tokenized `http://127.0.0.1:<port>/#<token>` URL printed to your terminal.
+2. **Edit & check:** open any `.vr` file in the workspace tree; diagnostics, hover types, and completion run against the shared compiler and LSP index.
+3. **Run or debug VBC:** trigger Run to stream stdout/stderr in the output panel, or set a gutter breakpoint and start the interactive VBC debugger to inspect frames and locals.
+4. **Inspect proofs & CBGR:** place the cursor on a `theorem`, `requires`/`ensures` contract, or reference to view Proof Infoview obligations and CBGR tier promotion hints side by side.
+5. **Checkpoint & review:** capture a workspace checkpoint before major refactors or reviewed agent edits, then diff or restore directly from the checkpoints pane.
+
 ## Start a workspace
 
 Build the standalone Studio host and source proof worker from the Verum

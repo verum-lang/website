@@ -3,7 +3,7 @@ title: "HTTP/3 서버"
 description: "UDP 엔드포인트를 바인딩하고, Weft 라우터와 미들웨어를 합성하며, 응답을 스트리밍하고, 서버 푸시를 관리하며, HTTP/3 메트릭을 내보냅니다."
 locale: "ko"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "05ed381a1c1fe64f"
+canonicalSha256: "51b89fc4aa2d14a7"
 slug: "/ko/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,14 @@ Verum은 세 가지 추상화 수준에서 HTTP/3 서버 계층을 제공합니�
 - **`core.net.http3.server.Http3Server`** — `QuicListener` 위에서 헤더, `DATA` 프레임, 트레일러를 점진적으로 스트리밍하기 위한 요청 핸들 API(`Http3RequestHandle`).
 
 와이어 프레임 상수와 `SETTINGS` 식별자는 `core.net.h3.frame`에 있으며, `core.net.http3.error.Http3ErrorCode`는 `core.net.h3.error.H3ErrorCode`의 직접 재내보내기입니다.
+
+## HTTP/3 서버 선택하기 {#choosing-an-http3-server}
+
+| 서버 API | 모듈 | 핸들러 형태 | 미들웨어 및 라우팅 | 스트리밍 제어 | 적합한 용도 |
+|---|---|---|---|---|---|
+| `H3Server` | `core.net.h3.server` | 동기 `fn(H3Request) -> H3Response` (`run`) 또는 비동기 `Heap<dyn H3Handler>` (`run_with`) | 직접 핸들러 (라우터 없음) | 전체 요청/응답 버퍼 | 최소 UDP + TLS 1.3 HTTP/3 엔드포인트 및 벤치마크 |
+| `WeftH3Server` / `Http3WeftServer` | `core.net.weft.h3` / `core.net.weft.http3` | 비동기 Weft `Router` + `Handler` | 전체 `ServiceBuilder` 레이어 (속도 제한, 타임아웃, 추적, 메트릭, SPIFFE) | Weft 응답을 통한 위임 | HTTP/1.1, HTTP/2, HTTP/3 전반에 걸쳐 라우터와 미들웨어를 공유하는 프로덕션 서비스 |
+| `Http3Server` | `core.net.http3.server` | `QuicListener` 위의 명시적 `Http3RequestHandle` | 수동 | 증분 헤더, DATA 청크 및 트레일러 | 스트리밍 업로드/다운로드, 프록시 및 사용자 정의 프레임 수준 프로토콜 |
 
 ## UDP 엔드포인트 바인딩하기 {#bind-a-udp-endpoint}
 

@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Không gian làm việc đồ họa trên trình duyệt để chỉnh sửa mã Verum cục bộ và trên nút từ xa, gỡ lỗi VBC tương tác, Proof Infoview, thăng cấp CBGR, điểm kiểm tra và cộng tác tác nhân được xét duyệt."
 locale: "vi"
 canonicalId: "tooling/studio"
-canonicalSha256: "bf3e1868e7a14922"
+canonicalSha256: "abc758755e9ebd65"
 slug: "/vi/docs/tooling/studio"
 ---
 
@@ -18,6 +18,16 @@ Tối và Sáng đặt cạnh nhau, hãy xem
 **[tổng quan Verum Studio](/vi/studio)**.
 
 <StudioShot view="workspace" hydrate="visible" locale="vi" />
+
+## Tham quan Studio trong 5 phút {#five-minute-studio-tour}
+
+Mới làm quen với Verum Studio? Làm theo năm bước sau để đi từ khởi chạy tới gỡ lỗi trực tiếp và kiểm tra chứng minh:
+
+1. **Khởi chạy:** chạy `verum studio ./my-project` (hoặc `verum-studio --workspace ./my-project` độc lập) và mở URL có mã thông báo `http://127.0.0.1:<port>/#<token>` được in ra trên terminal của bạn.
+2. **Chỉnh sửa & kiểm tra:** mở bất kỳ tệp `.vr` nào trong cây không gian làm việc; chẩn đoán, kiểu khi di chuột và hoàn thành mã chạy trên cùng chỉ mục trình biên dịch và LSP dùng chung.
+3. **Chạy hoặc gỡ lỗi VBC:** kích hoạt Run để truyền luồng stdout/stderr trong bảng đầu ra, hoặc đặt điểm dừng ở lề trái và khởi động trình gỡ lỗi VBC tương tác để kiểm tra khung ngăn xếp và biến cục bộ.
+4. **Kiểm tra chứng minh & CBGR:** đặt con trỏ vào một `theorem`, hợp đồng `requires`/`ensures` hoặc tham chiếu để xem các nghĩa vụ Proof Infoview và gợi ý thăng hạng bậc CBGR đặt cạnh nhau.
+5. **Điểm kiểm tra & xét duyệt:** chụp một điểm kiểm tra không gian làm việc trước các đợt tái cấu trúc lớn hoặc các chỉnh sửa tác nhân được xét duyệt, sau đó đối chiếu sai khác hoặc khôi phục trực tiếp từ khung điểm kiểm tra.
 
 ## Khởi chạy không gian làm việc {#start-a-workspace}
 

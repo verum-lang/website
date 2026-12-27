@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタプリタのリグレッションテストでは、キャプチャ付きおよびジェネリックなホストコールバック、ホストの同一性、および Engine ハンドルのライフタイムがカバーされています。Session、Outcome、および World には従来の生ハンドルパスが残っており、これは完全なサンドボックス化やネイティブとのパリティを確立するものではありません。"
 locale: "ja"
 canonicalId: "stdlib/script"
-canonicalSha256: "f2dc3b5c969e300a"
+canonicalSha256: "f0a4ae480e83e20e"
 slug: "/ja/docs/stdlib/script"
 ---
 
@@ -45,6 +45,14 @@ fn main() {
 | `ScriptValue` | 境界でマーシャリングされる値：`Nil`、`Bool(Bool)`、`Int(Int)`、`Float(Float)`、`Text(Text)`、`List(List<ScriptValue>)`、`Map(List<(ScriptValue, ScriptValue)>)`、`Unknown` |
 | `ScriptResult` | 評価結果：`Ok(ScriptValue)` または `Err(Text)` |
 | `ErrorKind` | `Engine.last_error_kind()` が返す失敗カテゴリ：`NoError` (0)、`Compile` (1)、`Runtime` (2)、`NotFound` (3)、`Unavailable` (4)、`Internal` (5) |
+
+### `Engine` 対 `Session` 対 `World` {#engine-vs-session-vs-world}
+
+| ハンドル | コンパイルモデル | 状態とヒープのライフタイム | ホストグローバル／コールバック | 最適な用途 |
+|---|---|---|---|---|
+| `Engine` | `eval` / `call` / `call_args` のたびにコンパイル | 呼び出しごとに新しいヒープ。`Engine.sandboxed(...)` で上限を設定 | `set_*` グローバルおよび `register` コールバックをサポート | 単発のルール評価、信頼できないスニペット、`Session` ハンドルの生成 |
+| `Session` | `Engine.load` / `link` / `link2` で 1 回コンパイルし、`call(fn_name)` で繰り返し呼び出し | セッション内のすべての `call` 呼び出し間でヒープを共有 | 生成時点のエンジンのグローバルおよびコールバックを継承 | ホットループプラグイン、マルチモジュールスクリプト、反復的なコールバック呼び出し |
+| `World` | 既存のワールドに対して各 `eval(source)` を動的にコンパイル | スクリプト全体の評価を跨いで引き継がれる永続ヒープと共有テーブル | 自己完結型の永続評価状態 | インタラクティブ REPL、ステートフルノートブック、インクリメンタルスクリプトワークスペース |
 
 ### `Engine`、`Session`、および `World` のメソッド {#engine-session-and-world-methods}
 

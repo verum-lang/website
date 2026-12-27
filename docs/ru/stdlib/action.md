@@ -7,7 +7,7 @@ status_detail: "Модуль core-tests/action/gauge имеет частично
 slug: "/ru/docs/stdlib/action"
 locale: "ru"
 canonicalId: "stdlib/action"
-canonicalSha256: "8d9bd4f29ebd676b"
+canonicalSha256: "d3e43c04627c3614"
 ---
 
 # `core.action` — акты исполнения стороны DC в Diakrisis {#core-action-the-dc-side-diakrisis-enactments}
@@ -42,6 +42,15 @@ canonicalSha256: "8d9bd4f29ebd676b"
 
 Концептуальную основу см. в разделе
 [Верификация → actic-dual](../verification/actic-dual.md).
+
+## Выбор подмодуля `core.action` {#choosing-an-action-submodule}
+
+| Задача | С чего начать | Ключевые типы и точки входа |
+|---|---|---|
+| Записывать ε-примитивы, компоновать акты исполнения и проверять калибровочную когерентность | `primitives`, `articulation`, `enactments`, `gauge`, `verify` | `Primitive`, `Articulation`, `Enactment`, `canonicalise`, `gauge_equivalent`, `CoherenceMonitor`, `ConsistencyReport` |
+| Классифицировать коммутативность эффектов и законы монад Клейсли | `effects`, `monads` | `EffectMonad`, `StrongMonad`, `Commutative`, `EffectKind`, конкретные модели `Pure`/`Reader`/`Writer`/`State`/`Io` |
+| Проверять ограниченную ортогональность и элиминацию сечений людики в стиле Жирара | `ludics`, `ludics_lazy` | `Locus`, `Design`, `LazyDesign`, `bounded_cut_elim`, `OrthogonalityVerdict` |
+| Повседневное внедрение зависимостей или обработка ошибок в приложении (не записи Diakrisis) | [`core.context`](./context.md) / [`core.base`](./base.md) | `using [...]` / `provide`, `Maybe<T>`, `Result<T, E>` |
 
 ## Обзор модулей {#module-overview}
 

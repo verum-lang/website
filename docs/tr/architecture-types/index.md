@@ -5,7 +5,7 @@ description: "Verum’un Mimari Tür Sistemi — mimarinin kendisini türlendiri
 slug: "/tr/docs/architecture-types"
 locale: "tr"
 canonicalId: "architecture-types/index"
-canonicalSha256: "d0a7d2a2cc3d39e7"
+canonicalSha256: "3ab46da4062596c0"
 ---
 
 # Tür Olarak Mimari (ATS-V) {#architecture-as-types-ats-v}
@@ -20,6 +20,29 @@ Bu sayfa kavramsal giriş noktasıdır. ATS-V’nin sunduğu sekiz temel
 yapı taşını, bunların bileşim disiplinini, kanonik 46 örüntülük
 anti-örüntü kataloğunu ve çift hedef kitleli yüzeyi (geliştirici
 odaklı ergonomi + denetçi odaklı titizlik) tanıtır.
+
+## Hızlı başlangıç {#quick-start}
+
+Bir modülü `@arch_module(...)` ile ek açıklayın, ardından CLI üzerinden mimari şeklini inceleyin ve denetleyin:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    exposes:    [Capability.Read(ResourceTag.File("./config"))],
+    requires:   [Capability.Read(ResourceTag.Logger)],
+    at_tier:    Tier.Aot,
+)
+module my_app.config_loader;
+```
+
+```bash
+verum arch query src/config_loader.vr --json   # inferred capabilities vs @arch_module pin
+verum arch check src/config_loader.vr          # run the anti-pattern catalog against the module
+verum arch explain src/config_loader.vr        # human-readable Shape + suggestions
+verum arch catalog                             # list canonical ATS-V-AP-NNN codes
+```
 
 ## 1. Kayma sorunu {#1-the-drift-problem}
 

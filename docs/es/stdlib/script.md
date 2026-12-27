@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las regresiones del intérprete cubren retrollamadas de anfitrión capturadas y genéricas, identidad del anfitrión y tiempo de vida del manejador Engine. Session, Outcome y World conservan rutas heredadas de manejadores sin procesar; esto no establece un aislamiento completo ni paridad nativa."
 locale: "es"
 canonicalId: "stdlib/script"
-canonicalSha256: "f2dc3b5c969e300a"
+canonicalSha256: "f0a4ae480e83e20e"
 slug: "/es/docs/stdlib/script"
 ---
 
@@ -45,6 +45,14 @@ fn main() {
 | `ScriptValue` | Valor serializado en la frontera: `Nil`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `Text(Text)`, `List(List<ScriptValue>)`, `Map(List<(ScriptValue, ScriptValue)>)`, `Unknown` |
 | `ScriptResult` | Resultado de evaluación: `Ok(ScriptValue)` o `Err(Text)` |
 | `ErrorKind` | Categoría de fallo devuelta por `Engine.last_error_kind()`: `NoError` (0), `Compile` (1), `Runtime` (2), `NotFound` (3), `Unavailable` (4), `Internal` (5) |
+
+### `Engine` frente a `Session` frente a `World` {#engine-vs-session-vs-world}
+
+| Manejador | Modelo de compilación | Vida útil del estado y el montículo | Globales / retrollamadas del anfitrión | Ideal para |
+|---|---|---|---|---|
+| `Engine` | Compila en cada `eval` / `call` / `call_args` | Montículo nuevo por llamada; límites fijados mediante `Engine.sandboxed(...)` | Admite globales `set_*` y retrollamadas `register` | Evaluación de reglas de un solo uso, fragmentos no confiables y creación de manejadores `Session` |
+| `Session` | Compila una vez mediante `Engine.load` / `link` / `link2` e invoca muchas veces con `call(fn_name)` | Montículo compartido entre todas las invocaciones `call` de la sesión | Hereda los globales y retrollamadas del motor desde el momento de su creación | Complementos en bucles críticos, scripts multimódulo e invocaciones repetidas de retrollamadas |
+| `World` | Compila cada `eval(source)` dinámicamente frente a un mundo existente | Montículo persistente y tabla compartida mantenidos entre evaluaciones completas de scripts | Estado de evaluación persistente autocontenido | REPL interactivos, cuadernos con estado y espacios de trabajo de scripting incremental |
 
 ### Métodos de `Engine`, `Session` y `World` {#engine-session-and-world-methods}
 

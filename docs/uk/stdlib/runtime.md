@@ -19,7 +19,7 @@ status_defects:
     summary: "Вимірювання часу, що минув під час sleep, є ненадійним в інтерпретаторі. Натомість зчитуйте годинник напряму з обох боків."
 locale: "uk"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "208e8094b482b715"
+canonicalSha256: "d9d4caf81e16d1b0"
 slug: "/uk/docs/stdlib/runtime"
 ---
 
@@ -42,6 +42,18 @@ slug: "/uk/docs/stdlib/runtime"
 `core/runtime/`. Елементи з позначкою *(протокол)* є типізованими інтерфейсами, які
 реалізують кілька профілів; елементи з позначкою *(запис)* є конкретними
 типами.
+
+## Вибір поверхні середовища виконання {#choosing-a-runtime-surface}
+
+| Мета | Підмодуль | Ключові типи та точки входу |
+|---|---|---|
+| Переносити стовпи пам’яті, повноважень, відновлення та конкурентності для кожного завдання | `core.runtime.env` | `ExecutionEnv.new()`, `root.fork()`, `MemoryContext`, `CapabilityContext` |
+| Обрати цільовий профіль середовища виконання (`full`, `single_thread`, `no_async`, `embedded`) | `core.runtime.config` | `RuntimeConfig`, `RuntimeInitError`, `RuntimeIoDriver`, `IoOp` |
+| Наглядати за перезапускними дочірніми завданнями та деревами | `core.runtime.supervisor` | `Supervisor`, `SupervisorHandle`, `ChildSpec`, `RestartStrategy` |
+| Повторювати тимчасові збої або розривати каскадні помилки | `core.runtime.recovery` | `RecoveryRetryPolicy`, `RecoveryBackoffStrategy`, `RecoveryCircuitBreaker` |
+| Виносити блокувальну роботу до обмежених пулів робочих потоків | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
+| Породжувати або інспектувати потоки ОС напряму | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
+| Фіксовано-буферні арени виділення пам’яті / без купи | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
 
 ## Огляд статусів підмодулів {#submodule-status-overview}
 

@@ -50,11 +50,15 @@ Two additional internal modules (`public(in core.net)`) support the transports a
 
 ## Choosing the right layer
 
-- **Raw byte streams or datagrams**: use `core.net.tcp` (`TcpStream`/`TcpListener`), `core.net.udp` (`UdpSocket`), or `core.net.unix` (`UnixStream`/`UnixListener`).
-- **Encrypted TCP transport**: wrap a `TcpStream` with `core.net.tls` (`TlsStream`, `TlsConnector`, `TlsAcceptor`).
-- **HTTP client requests**: use `core.net.http1_client.Http1Client` for HTTP/1.1 or `core.net.http3.Http3Client` for HTTP/3 over QUIC.
-- **HTTP servers and reverse proxies**: build handlers and routers on [`core.net.weft`](/docs/stdlib/net/weft/overview) and compose resilience layers from [`core.net.proxy`](/docs/stdlib/proxy).
-- **Wire protocol engines**: use `core.net.http2`, `core.net.quic`, `core.net.h3`, `core.net.tls13`, or `core.net.websocket` directly when implementing custom protocol drivers.
+| Need | Primary module(s) | Key types & entry points |
+|---|---|---|
+| Parse IPs, CIDRs, or URLs (no I/O) | `core.net.addr`, `core.net.cidr`, `core.net.url` | `IpAddr`, `SocketAddr`, `Cidr`, `Url`, `UriTemplate` |
+| Raw TCP, UDP, or Unix-domain sockets | `core.net.tcp`, `core.net.udp`, `core.net.unix` | `TcpStream`, `TcpListener`, `UdpSocket`, `UnixStream` |
+| Encrypted TCP transport (TLS 1.3) | `core.net.tls` (engine: [`core.net.tls13`](/docs/stdlib/net/tls/)) | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Outbound HTTP/1.1 or HTTP/3 client | `core.net.http1_client`, [`core.net.http3`](/docs/stdlib/net/http3/) | `Http1Client`, `Http3Client`, `Request`, `Response` |
+| Production HTTP server & middleware | [`core.net.weft`](/docs/stdlib/net/weft/overview) | `Router`, `Handler`, `ServiceBuilder`, backpressure & SPIFFE layers |
+| Load balancing, health checks, resilience | [`core.net.proxy`](/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer` |
+| Custom wire-protocol drivers | [`core.net.http2`](/docs/stdlib/http2), [`core.net.quic`](/docs/stdlib/net/quic/), `core.net.h3`, `core.net.websocket` | HPACK/QPACK codecs, QUIC v1 transport, `WsFrame` |
 
 ## Addresses and URLs (`addr`, `resolve`, `url`)
 

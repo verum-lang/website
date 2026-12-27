@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities e core-tests/term/app/accessibility sono complete, core-tests/term/app/command è stable, core-tests/term/raw/escape e core-tests/term/layout/constraint dispongono di copertura partial e core-tests/term/style/color dispone di copertura regression-only sotto l'interprete; le restanti suite per eventi, rendering, widget e ciclo dell'app non sono verificate."
 locale: "it"
 canonicalId: "stdlib/term"
-canonicalSha256: "1210c590fca814c4"
+canonicalSha256: "422ebe3a7f64b429"
 slug: "/it/docs/stdlib/term"
 ---
 
@@ -113,7 +113,8 @@ public type MouseEventKind is
     | Moved | ScrollDown | ScrollUp | ScrollLeft | ScrollRight;
 
 public type MouseButton is Left | Right | Middle;
-public type ResizeEvent is { columns: Int, rows: Int };
+public type ResizeEvent is { public columns: Int, public rows: Int };
+// Metodi: r.columns() -> Int, r.rows() -> Int
 ```
 
 ### Parsing e streaming degli eventi {#parsing-and-streaming-events}
@@ -241,7 +242,7 @@ fn render_line() -> Text {
 ```
 
 - `Buffer.set_string` scrive automaticamente grafemi multi-colonna e celle di continuazione e restituisce la colonna successiva. Verifica `in_bounds(x, y)` prima di indicizzare coordinate non fidate.
-- `Frame` espone `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)` e `set_cursor(x, y)`.
+- `Frame` espone `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer` e `set_cursor(x, y)`.
 - `Viewport` seleziona `Fullscreen`, `Inline { height }` o `Fixed { area }`. `Terminal.new()` apre il terminale e `draw` calcola le differenze del nuovo frame rispetto al front buffer usando l'output sincronizzato (Mode 2026) quando supportato.
 
 ---
@@ -279,7 +280,7 @@ public type Styled is protocol {
 };
 ```
 
-Si noti che `Widget.render` prende in prestito `&self`, mentre `StatefulWidget.render` consuma `self` e scrive in `&mut Buffer` insieme a `&mut Self.State`. All'interno di `Model.view(&self, frame: &mut Frame)`, chiamare `frame.render_widget(&widget, area)` per i widget senza stato (`Frame.buffer` è privato; rendere i widget con stato direttamente su un `Buffer` nei test/pipeline personalizzate oppure avvolgerli in un adattatore `Widget`).
+Si noti che `Widget.render` prende in prestito `&self`, mentre `StatefulWidget.render` consuma `self` e scrive in `&mut Buffer` insieme a `&mut Self.State`. All'interno di `Model.view(&self, frame: &mut Frame)`, chiamare `frame.render_widget(&widget, area)` per i widget senza stato e `frame.render_stateful_widget(widget, area, &mut state)` per i widget con stato (oppure prendere in prestito la griglia di celle sottostante tramite `frame.buffer_mut()` quando si chiamano helper di rendering personalizzati come `TermSplit.render_divider`).
 
 ### Tutti i 19 widget integrati {#all-19-built-in-widgets}
 

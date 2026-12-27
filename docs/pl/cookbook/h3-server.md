@@ -3,7 +3,7 @@ title: "Serwer HTTP/3"
 description: "Powiązanie punktu końcowego UDP, komponowanie routerów i middleware Weft, strumieniowe przesyłanie odpowiedzi, obsługa server push oraz eksport metryk przez HTTP/3."
 locale: "pl"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "05ed381a1c1fe64f"
+canonicalSha256: "51b89fc4aa2d14a7"
 slug: "/pl/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,14 @@ Verum udostępnia warstwy serwera HTTP/3 na trzech poziomach abstrakcji:
 - **`core.net.http3.server.Http3Server`** — API uchwytów żądań (`Http3RequestHandle`) do przyrostowego strumieniowania nagłówków, ramek DATA oraz zwiastunów (trailers) przez `QuicListener`.
 
 Stałe ramek przewodowych i identyfikatory `SETTINGS` znajdują się w `core.net.h3.frame`, natomiast `core.net.http3.error.Http3ErrorCode` jest bezpośrednim reeksportem `core.net.h3.error.H3ErrorCode`.
+
+## Wybór serwera HTTP/3 {#choosing-an-http3-server}
+
+| API serwera | Moduł | Kształt handlera | Middleware i routing | Kontrola strumieniowania | Najlepsze do |
+|---|---|---|---|---|---|
+| `H3Server` | `core.net.h3.server` | Synchroniczny `fn(H3Request) -> H3Response` (`run`) lub asynchroniczny `Heap<dyn H3Handler>` (`run_with`) | Bezpośredni handler (bez routera) | Pełne bufory żądania/odpowiedzi | Minimalne punkty końcowe UDP + TLS 1.3 HTTP/3 i benchmarki |
+| `WeftH3Server` / `Http3WeftServer` | `core.net.weft.h3` / `core.net.weft.http3` | Asynchroniczny `Router` + `Handler` Weft | Pełne warstwy `ServiceBuilder` (limitowanie zapytań, timeout, śledzenie, metryki, SPIFFE) | Delegowane przez odpowiedzi Weft | Usługi produkcyjne współdzielące routery/middleware między HTTP/1.1, HTTP/2 i HTTP/3 |
+| `Http3Server` | `core.net.http3.server` | Jawny `Http3RequestHandle` nad `QuicListener` | Ręczne | Przyrostowe nagłówki, fragmenty DATA i zwiastuny (trailers) | Strumieniowe wysyłanie/pobieranie, proxy oraz własne protokoły na poziomie ramek |
 
 ## Powiązanie punktu końcowego UDP {#bind-a-udp-endpoint}
 

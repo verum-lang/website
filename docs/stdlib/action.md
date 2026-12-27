@@ -38,6 +38,15 @@ witnessed up to gauge canonicalisation via `core.action.gauge`.
 For the conceptual background see
 [Verification → actic-dual](../verification/actic-dual.md).
 
+## Choosing a `core.action` submodule {#choosing-an-action-submodule}
+
+| Goal | Start with | Key types & entry points |
+|---|---|---|
+| Record ε-primitives, compose enactments, and verify gauge coherence | `primitives`, `articulation`, `enactments`, `gauge`, `verify` | `Primitive`, `Articulation`, `Enactment`, `canonicalise`, `gauge_equivalent`, `CoherenceMonitor`, `ConsistencyReport` |
+| Classify effect commutativity and Kleisli monad laws | `effects`, `monads` | `EffectMonad`, `StrongMonad`, `Commutative`, `EffectKind`, concrete `Pure`/`Reader`/`Writer`/`State`/`Io` models |
+| Check bounded Girard-style ludics orthogonality & cut-elimination | `ludics`, `ludics_lazy` | `Locus`, `Design`, `LazyDesign`, `bounded_cut_elim`, `OrthogonalityVerdict` |
+| Everyday app DI or error handling (not Diakrisis records) | [`core.context`](./context.md) / [`core.base`](./base.md) | `using [...]` / `provide`, `Maybe<T>`, `Result<T, E>` |
+
 ## Module overview
 
 | Submodule | Role |

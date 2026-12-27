@@ -4,7 +4,7 @@ title: 组件目录
 description: "一览所有内置终端组件，并附带每个组件的最小示例。"
 locale: "zh"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "94b297c2bf2ebb38"
+canonicalSha256: "a6181d483dfd4c78"
 slug: "/zh/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget 中 19 个内置组件的目录概览；core-tests/term/widget/ 下的组件测试套件在 INVENTORY.md 中当前处于未验证状态。"
@@ -52,7 +52,7 @@ Paragraph.new()
 
 ## 列表与表格 {#lists-tables}
 
-有状态控件会连同 `&mut state` 一起渲染到 `&mut Buffer`（`buf`）中（`Frame.buffer` 为私有字段；在 `Model.view` 内部，无状态控件请使用 `frame.render_widget(&widget, area)`，或者使用 `Widget` 适配器）。
+在 `Model.view(&self, frame: &mut Frame)` 内部，请使用 `frame.render_stateful_widget(widget, area, &mut state)` 渲染有状态控件（在单元测试和自定义管线中也可直接渲染到独立的 `&mut Buffer` 中，或对 `TermSplit.render_divider` 等辅助函数借用 `frame.buffer_mut()`）。
 
 ### `SelectableList` {#selectablelist}
 可滚动的单选列表。`new` 和 `highlight_symbol` 接收拥有所有权的值（`List<Line>` 和 `Text`）。

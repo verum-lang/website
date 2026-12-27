@@ -7,7 +7,7 @@ status_detail: "core-tests/action/gauge 具备 partial 源码 VBC 与原生 LLVM
 slug: "/zh/docs/stdlib/action"
 locale: "zh"
 canonicalId: "stdlib/action"
-canonicalSha256: "8d9bd4f29ebd676b"
+canonicalSha256: "d3e43c04627c3614"
 ---
 
 # `core.action` — DC 侧 Diakrisis 施行 {#core-action-the-dc-side-diakrisis-enactments}
@@ -21,6 +21,15 @@ canonicalSha256: "8d9bd4f29ebd676b"
 AC/OC 对偶的两半通过 Diakrisis 定理 108.T（AC/OC Morita 对偶）连接起来：每条 `Articulation` α 都有一个规范的语法自施行 `epsilon(α)`，而每个 `Enactment` 都携带一条由 `alpha_of(e)` 恢复的唯一 `Articulation`。`α ⊣ ε` 的单位恒等式直接成立，而余单位恒等式则在 `core.action.gauge` 的规范化意义下给出见证。
 
 关于概念背景，请参阅[验证 → actic-dual](/zh/docs/verification/actic-dual)。
+
+## 选择 `core.action` 子模块 {#choosing-an-action-submodule}
+
+| 目标 | 推荐入口 | 核心类型与入口点 |
+|---|---|---|
+| 记录 ε-原语、组合施行并验证规范相干性 | `primitives`、`articulation`、`enactments`、`gauge`、`verify` | `Primitive`、`Articulation`、`Enactment`、`canonicalise`、`gauge_equivalent`、`CoherenceMonitor`、`ConsistencyReport` |
+| 分类效应交换律与 Kleisli 单子定律 | `effects`、`monads` | `EffectMonad`、`StrongMonad`、`Commutative`、`EffectKind`，具体模型 `Pure`/`Reader`/`Writer`/`State`/`Io` |
+| 检查有界 Girard 风格交互博弈逻辑正交性与切消去 | `ludics`、`ludics_lazy` | `Locus`、`Design`、`LazyDesign`、`bounded_cut_elim`、`OrthogonalityVerdict` |
+| 日常应用依赖注入或错误处理（非 Diakrisis 记录） | [`core.context`](./context.md) / [`core.base`](./base.md) | `using [...]` / `provide`、`Maybe<T>`、`Result<T, E>` |
 
 ## 模块概览 {#module-overview}
 

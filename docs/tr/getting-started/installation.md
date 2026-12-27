@@ -4,7 +4,7 @@ title: Kurulum
 description: "Kararlı sürüm durumunu kontrol edin, Linux, macOS veya Windows için bir dev derlemesi kurun ya da Verum'u kaynak koddan derleyin."
 locale: "tr"
 canonicalId: "getting-started/installation"
-canonicalSha256: "47abd39a50aaace8"
+canonicalSha256: "5fd85047341cbcb4"
 slug: "/tr/docs/getting-started/installation"
 ---
 
@@ -25,6 +25,18 @@ Bu sayfada henüz doğrulanmış bir kararlı sürüm arşivi listelenmemektedir
 [Linux](#linux-x8664), [macOS](#macos-apple-silicon) veya [Windows](#windows-x64) için doğrulama adımlarına geçin. Aynı adımlar [kararlı sürümler](#stable-downloads) için de geçerlidir.
 
 `dev` derlemesi her gün UTC 06:00'da zamanlanır ve el ile de tetiklenebilir. Derlemesi başarısız olursa bir platform eksik olabilir. Dosyalar aynı etiket altında değişir; bu nedenle kurulumu yeniden üretmeniz gerekiyorsa [sabit bir sürüm](#versioned-releases-once-tagged) kullanın.
+
+:::tip{title="Kurulumunuzu 30 saniyede doğrulayın"}
+`verum` çıkarıldıktan veya derlendikten sonra araç zincirinizin, paketli SMT çözücünüzün ve yorumlayıcınızın hazır olduğunu doğrulamak için şu üç komutu çalıştırın:
+
+```bash
+verum --version              # confirm the active binary version
+verum doctor                 # check toolchain, stdlib archive, and environment health
+verum run --interp hello.vr  # execute a minimal script (see Hello World)
+```
+
+CI'da uyarılarda başarısız olmak için `verum doctor --strict`, makine tarafından okunabilir çıktı için `verum doctor --json` kullanın.
+:::
 
 ## Desteklenen platformlar {#supported-platforms}
 

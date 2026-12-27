@@ -6,7 +6,7 @@ status: partial
 status_detail: "La couverture de conformité varie selon l'API et le backend. Certains programmes asynchrones compilent et s'exécutent nativement, mais cela n'établit pas la parité pour chaque exécuteur, échéance, annulation ou chemin de nettoyage. La séquence LocalExecutor prescrite par cette page panique dès qu'elle a une tâche à piloter, et block_on échoue également ; spawn suivi de l'attente sur le handle fonctionne — voir la section LocalExecutor."
 locale: "fr"
 canonicalId: "stdlib/async"
-canonicalSha256: "78aefd78add3112a"
+canonicalSha256: "62a236f2253073fa"
 slug: "/fr/docs/stdlib/async"
 ---
 
@@ -26,6 +26,23 @@ exécuteurs, canaux, flux asynchrones, temporisateurs et intervalles, concurrenc
 structurée (`nursery`), mise en compétition (`select`), protocoles d’E/S asynchrones,
 barrières de panique, diagnostics, disjoncteurs, politiques de réessai et
 fonctions auxiliaires parallèles.
+
+## Choisir une primitive asynchrone {#choosing-an-async-primitive}
+
+Commencez par la primitive de haut niveau qui correspond à votre motif de coordination ; ne descendez vers `Poll<T>` et `Waker` ci-dessous que lorsque vous implémentez des futures ou des flux personnalisés.
+
+| Besoin | Utiliser | Module |
+|---|---|---|
+| Opération asynchrone unique | `async fn` + `.await` | Construction intégrée du langage + `core.async.future` |
+| Tâches enfants concurrentes bornées à une portée | `nursery { ... }` / `NurseryErrorBehavior` | `core.async.nursery` |
+| Tâche détachée en arrière-plan | `spawn` + `JoinHandle<T>` | `core.async.task`, `core.async.spawn_with` |
+| Échange de messages point à point (MPSC / borné) | `channel` / `Sender` / `Receiver` | `core.async.channel` |
+| Diffusion d’événements un-à-plusieurs | `BroadcastChannel` / `LagPolicy` | `core.async.broadcast` |
+| Mettre en compétition plusieurs branches asynchrones | `select { ... }` / `Either<A, B>` | `core.async.select` |
+| Séquence asynchrone de valeurs | `Stream` / `AsyncIterator` | `core.async.stream`, `core.async.async_iterator` |
+| Limiter les opérations concurrentes | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
+| Pause, délai d’expiration ou battement périodique | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
+| Isoler les paniques à l’intérieur d’une future explicite | `panic_safe(future)` | `core.async.panic_fence` |
 
 ## Statut des modules {#module-status}
 

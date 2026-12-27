@@ -20,6 +20,27 @@ the documentation follows the catalog directly. The catalog is
 future versions may append new codes, while existing codes are never
 renumbered or reused.
 
+## Diagnose and fix an `AP-001` violation {#diagnose-and-fix-ap-001}
+
+Suppose `src/fetcher.vr` opens an outbound TCP connection without declaring `Capability.Network` in its `@arch_module` `requires` list:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **Check the module:** run `verum arch check src/fetcher.vr` (or `verum arch query src/fetcher.vr --json` to diff the inferred capability surface against the authored pin).
+2. **Read the diagnostic:** ATS-V reports **`AP-001` (`CapabilityEscalation`)** because the inferred body uses `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` which is absent from `requires`.
+3. **Fix in one of two ways:**
+   - **Authorize the capability** by adding `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` to `requires: [...]` (and `BoundaryInvariant.AuthenticatedFirst` to `preserves: [...]` if crossing a network boundary, avoiding `AP-014`).
+   - **Remove the unintended call** (for example, inject a read-only mock context in tests) so the body matches `requires: []`.
+4. **Re-run** `verum arch check src/fetcher.vr` and `verum audit --arch-discharges` to confirm zero violations.
+
 ## 1. The five bands {#1-the-four-bands}
 
 The 46 patterns partition into five bands matching

@@ -7,7 +7,7 @@ status_detail: "core-tests/action/gauge dispose d'une couverture partielle sourc
 slug: "/fr/docs/stdlib/action"
 locale: "fr"
 canonicalId: "stdlib/action"
-canonicalSha256: "8d9bd4f29ebd676b"
+canonicalSha256: "d3e43c04627c3614"
 ---
 
 # `core.action` — les exécutions Diakrisis côté DC {#core-action-the-dc-side-diakrisis-enactments}
@@ -43,6 +43,15 @@ d’unité `α ⊣ ε` vaut directement, et l’identité de co-unité est attes
 
 Pour les fondements conceptuels, voir
 [Vérification → actic-dual](../verification/actic-dual.md).
+
+## Choisir un sous-module de `core.action` {#choosing-an-action-submodule}
+
+| Objectif | Commencer par | Types clés et points d’entrée |
+|---|---|---|
+| Enregistrer des primitives ε, composer des exécutions et vérifier la cohérence de jauge | `primitives`, `articulation`, `enactments`, `gauge`, `verify` | `Primitive`, `Articulation`, `Enactment`, `canonicalise`, `gauge_equivalent`, `CoherenceMonitor`, `ConsistencyReport` |
+| Classifier la commutativité des effets et les lois des monades de Kleisli | `effects`, `monads` | `EffectMonad`, `StrongMonad`, `Commutative`, `EffectKind`, modèles concrets `Pure`/`Reader`/`Writer`/`State`/`Io` |
+| Vérifier l’orthogonalité et l’élimination des coupures en ludique bornée à la Girard | `ludics`, `ludics_lazy` | `Locus`, `Design`, `LazyDesign`, `bounded_cut_elim`, `OrthogonalityVerdict` |
+| Injection de dépendances applicative ou gestion d’erreurs courante (hors enregistrements Diakrisis) | [`core.context`](./context.md) / [`core.base`](./base.md) | `using [...]` / `provide`, `Maybe<T>`, `Result<T, E>` |
 
 ## Aperçu des modules {#module-overview}
 

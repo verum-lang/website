@@ -6,7 +6,7 @@ status: partial
 status_detail: "Привязки платформенных системных вызовов, мосты времени/процессов/памяти ОС и абстракции V-LLSI имеют частичное покрытие в интерпретаторе и нативном бэкенде для Linux, macOS и Windows; модули для embedded и без рантайма защищены условиями сборки и тестируются отдельно."
 locale: "ru"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/ru/docs/stdlib/sys"
 ---
 
@@ -31,6 +31,15 @@ AOT-путь уже соответствует им. Хост-интерпрет
 Большинство пользовательского кода никогда не импортирует `sys` напрямую.
 Эта страница предназначена для авторов сред выполнения, разработчиков
 драйверов и инженеров ядра.
+
+### Выбор поверхности `core.sys` {#choosing-a-sys-surface}
+
+| Задача | Предпочитайте | Примечания |
+|---|---|---|
+| Переносимый файловый, процессный, временной или сокетный ввод-вывод в приложениях | [`core.io`](./io.md), [`core.net`](./net.md), [`core.time`](./time.md) | Высокоуровневые API поверх `core.sys` с переносимой эргономикой |
+| Переносимые низкоуровневые дескрипторы, ошибки и обёрнутые операции ОС | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | Кроссплатформенные `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` и абстракции мультиплексора |
+| Платформенные системные вызовы, API Mach/Win32 или eBPF в Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Защищены `@cfg(target_os = "...")`; изучайте покрытие платформ ниже |
+| Bare-metal, прошивки, регистры MMIO или цели без среды выполнения | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Исключены из стандартной хостовой сборки архива; включаются под профилями bare-metal/embedded |
 
 ### Уровни колец {#ring-layering}
 

@@ -4,7 +4,7 @@ title: Cài đặt
 description: "Kiểm tra tính khả dụng của bản phát hành ổn định, cài đặt bản dựng dev cho Linux, macOS hoặc Windows, hoặc biên dịch Verum từ mã nguồn."
 locale: "vi"
 canonicalId: "getting-started/installation"
-canonicalSha256: "47abd39a50aaace8"
+canonicalSha256: "5fd85047341cbcb4"
 slug: "/vi/docs/getting-started/installation"
 ---
 
@@ -23,6 +23,18 @@ Mở [bản phát hành dev](https://github.com/verum-lang/verum/releases/tag/de
 Chuyển sang các bước xác minh cho [Linux](#linux-x8664), [macOS](#macos-apple-silicon) hoặc [Windows](#windows-x64). Các bước tương tự cũng áp dụng cho [bản tải xuống ổn định](#stable-downloads).
 
 Bản dựng `dev` được lên lịch hằng ngày lúc 06:00 UTC và cũng có thể được kích hoạt thủ công. Một nền tảng có thể bị thiếu nếu quá trình dựng của nó thất bại. Các tệp thay đổi dưới cùng một thẻ (tag), vì vậy hãy dùng một [phiên bản cố định](#versioned-releases-once-tagged) nếu bạn cần tái lập việc cài đặt.
+
+:::tip{title="Xác minh bản cài đặt trong 30 giây"}
+Sau khi `verum` được giải nén hoặc biên dịch xong, hãy chạy ba lệnh sau để xác nhận chuỗi công cụ, bộ giải SMT đi kèm và trình thông dịch đã sẵn sàng:
+
+```bash
+verum --version              # xác nhận phiên bản tệp nhị phân đang hoạt động
+verum doctor                 # kiểm tra chuỗi công cụ, tệp lưu trữ stdlib và tình trạng môi trường
+verum run --interp hello.vr  # chạy một kịch bản tối giản (xem Hello World)
+```
+
+Dùng `verum doctor --strict` trong CI để báo lỗi khi có cảnh báo, hoặc `verum doctor --json` cho đầu ra đọc bằng máy.
+:::
 
 ## Các nền tảng được hỗ trợ {#supported-platforms}
 

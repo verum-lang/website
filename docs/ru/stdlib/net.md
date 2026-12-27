@@ -6,7 +6,7 @@ status: partial
 status_detail: "Зонтичные реэкспорты, модули URL, CIDR, HTTP-кэша, HTTP-диапазонов и URI-шаблонов проверены в интерпретаторе; наборы тестов для TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket имеют частичное покрытие или статус regression-only в ожидании полноценных межуровневых и сокетных тестовых стендов."
 locale: "ru"
 canonicalId: "stdlib/net"
-canonicalSha256: "6dc3013b90c810c9"
+canonicalSha256: "cab8c4053d3d3cb0"
 slug: "/ru/docs/stdlib/net"
 ---
 
@@ -67,11 +67,15 @@ DNS-резолвер на чистом Verum, стеки протоколов TL
 
 ## Выбор подходящего уровня {#choosing-the-right-layer}
 
-- **Сырые потоки байтов или дейтаграммы**: используйте `core.net.tcp` (`TcpStream`/`TcpListener`), `core.net.udp` (`UdpSocket`) или `core.net.unix` (`UnixStream`/`UnixListener`).
-- **Шифрованный транспорт TCP**: оберните `TcpStream` с помощью `core.net.tls` (`TlsStream`, `TlsConnector`, `TlsAcceptor`).
-- **Клиентские HTTP-запросы**: используйте `core.net.http1_client.Http1Client` для HTTP/1.1 или `core.net.http3.Http3Client` для HTTP/3 поверх QUIC.
-- **HTTP-серверы и обратные прокси**: стройте обработчики и маршрутизаторы на базе [`core.net.weft`](/ru/docs/stdlib/net/weft/overview) и компонуйте слои отказоустойчивости из [`core.net.proxy`](/ru/docs/stdlib/proxy).
-- **Движки проводных протоколов**: используйте `core.net.http2`, `core.net.quic`, `core.net.h3`, `core.net.tls13` или `core.net.websocket` напрямую при реализации собственных драйверов протоколов.
+| Задача | Основные модули | Ключевые типы и точки входа |
+|---|---|---|
+| Разбор IP, CIDR или URL (без ввода-вывода) | `core.net.addr`, `core.net.cidr`, `core.net.url` | `IpAddr`, `SocketAddr`, `Cidr`, `Url`, `UriTemplate` |
+| Сырые сокеты TCP, UDP или домена Unix | `core.net.tcp`, `core.net.udp`, `core.net.unix` | `TcpStream`, `TcpListener`, `UdpSocket`, `UnixStream` |
+| Шифрованный транспорт TCP (TLS 1.3) | `core.net.tls` (движок: [`core.net.tls13`](/ru/docs/stdlib/net/tls/)) | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Исходящий клиент HTTP/1.1 или HTTP/3 | `core.net.http1_client`, [`core.net.http3`](/ru/docs/stdlib/net/http3/) | `Http1Client`, `Http3Client`, `Request`, `Response` |
+| Продакшен HTTP-сервер и middleware | [`core.net.weft`](/ru/docs/stdlib/net/weft/overview) | `Router`, `Handler`, `ServiceBuilder`, слои обратного давления и SPIFFE |
+| Балансировка нагрузки, проверки работоспособности, отказоустойчивость | [`core.net.proxy`](/ru/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer` |
+| Пользовательские драйверы проводных протоколов | [`core.net.http2`](/ru/docs/stdlib/http2), [`core.net.quic`](/ru/docs/stdlib/net/quic/), `core.net.h3`, `core.net.websocket` | Кодеки HPACK/QPACK, транспорт QUIC v1, `WsFrame` |
 
 ## Адреса и URL (`addr`, `resolve`, `url`) {#addresses-and-urls-addr-resolve-url}
 

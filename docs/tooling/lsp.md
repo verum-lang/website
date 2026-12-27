@@ -13,6 +13,14 @@ stdin/stdout by default, and also supports `--transport socket --port <PORT>`
 editor can connect. The server shares its indexing infrastructure with
 [Studio](/docs/tooling/studio) and the REPL.
 
+## Verify your LSP setup in 60 seconds {#verify-lsp-in-60-seconds}
+
+1. **Confirm the server binary starts:** run `verum lsp --help` and verify your editor points at the same `verum` executable on `PATH` (use `verum doctor` to check stdlib metadata availability).
+2. **Check transport mode:** most editors launch `verum lsp` over stdio; for remote debugging or manual inspection, pass `--transport socket --port 9257` or `--transport pipe`.
+3. **Inspect live analysis scope:** hover over a prelude symbol (`List`, `Maybe`) or a `mount core.*` import. If diagnostics report missing stdlib metadata in a standalone host, verify the release binary's embedded `.core_metadata` artifact is intact.
+4. **Match script vs module mode:** files without `#!` or `// /// script` frontmatter use module syntax by default; open top-level scratch scripts with `languageId: "verum-script"` or add a script header.
+5. **Confirm whole-project checks:** LSP checks open buffers and referenced dependency declarations for low-latency feedback; run `verum check` or `verum verify` from the CLI for full-project build and contract acceptance.
+
 ## Features
 
 ### Diagnostics

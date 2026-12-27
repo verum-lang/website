@@ -19,7 +19,7 @@ status_defects:
     summary: "sleep を跨いだ経過時間の計測はインタプリタ下で信頼性がありません。代わりに両側で直接クロックを読み取ってください。"
 locale: "ja"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "208e8094b482b715"
+canonicalSha256: "d9d4caf81e16d1b0"
 slug: "/ja/docs/stdlib/runtime"
 ---
 
@@ -30,6 +30,18 @@ slug: "/ja/docs/stdlib/runtime"
 runtime モジュールは、言語がオペレーティングシステムと接する唯一の場所です。背後に `sys.*` 呼び出しを伴うすべての機能 — スケジューリング、Future、スレッド、タイマー、メモリアリーナ、TLS、リトライループ — はここに集約されています。`core/runtime/` は 6 プロファイル体系の中で 5 つのランタイムプロファイル（`full`、`single_thread`、`no_async`、`no_heap`、`embedded`）を定義し、ランタイム非搭載の `none`（`core/sys/no_runtime.vr`）と並びます。各プロファイルは以下のインターフェースに対して互換性のある実装を差し替えます。どのプロファイルをいつ選ぶべきかについては、[ランタイムティア → プロファイル](/ja/docs/architecture/runtime-tiers#axis-3-runtime-profiles)を参照してください。
 
 ここに記述されている内容はすべて `core/runtime/` 内の `.vr` ソースと一致しています。*(protocol)* と記された項目は複数のプロファイルが実装する型付きインターフェース（プロトコル）であり、*(record)* と記された項目は具象型（レコード）です。
+
+## ランタイムサーフェスの選択 {#choosing-a-runtime-surface}
+
+| 目的 | サブモジュール | 主な型とエントリポイント |
+|---|---|---|
+| タスクごとにメモリ、ケイパビリティ、リカバリ、並行性の各柱を保持する | `core.runtime.env` | `ExecutionEnv.new()`, `root.fork()`, `MemoryContext`, `CapabilityContext` |
+| ターゲットランタイムプロファイル（`full`、`single_thread`、`no_async`、`embedded`）を選択する | `core.runtime.config` | `RuntimeConfig`, `RuntimeInitError`, `RuntimeIoDriver`, `IoOp` |
+| 再起動可能な子タスクとツリーを監督する | `core.runtime.supervisor` | `Supervisor`, `SupervisorHandle`, `ChildSpec`, `RestartStrategy` |
+| 一過性の失敗をリトライし、連鎖エラーを遮断する | `core.runtime.recovery` | `RecoveryRetryPolicy`, `RecoveryBackoffStrategy`, `RecoveryCircuitBreaker` |
+| ブロッキング処理を有界ワーカスレッドへオフロードする | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
+| OS スレッドを直接生成または検査する | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
+| 固定バッファ／ヒープなしのアロケーションアリーナ | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
 
 ## サブモジュールステータスの概要 {#submodule-status-overview}
 

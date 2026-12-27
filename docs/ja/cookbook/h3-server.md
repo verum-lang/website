@@ -3,7 +3,7 @@ title: HTTP/3 サーバー
 description: UDP エンドポイントをバインドし、Weft ルーターとミドルウェアを構成し、レスポンスをストリーミングし、サーバープッシュを管理し、HTTP/3 のメトリクスをエクスポートします。
 locale: "ja"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "05ed381a1c1fe64f"
+canonicalSha256: "51b89fc4aa2d14a7"
 slug: "/ja/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,14 @@ Verum は 3 つの抽象レベルで HTTP/3 サーバーレイヤーを公開し
 - **`core.net.http3.server.Http3Server`** — `QuicListener` 上でヘッダ、DATA フレーム、およびトレーラーをインクリメンタルにストリーミングするためのリクエストハンドル API（`Http3RequestHandle`）。
 
 ワイヤフレーム定数および `SETTINGS` 識別子は `core.net.h3.frame` に置かれており、`core.net.http3.error.Http3ErrorCode` は `core.net.h3.error.H3ErrorCode` の直接の再エクスポートです。
+
+## HTTP/3 サーバーの選択 {#choosing-an-http3-server}
+
+| サーバー API | モジュール | ハンドラ形式 | ミドルウェアとルーティング | ストリーミング制御 | 最適な用途 |
+|---|---|---|---|---|---|
+| `H3Server` | `core.net.h3.server` | 同期 `fn(H3Request) -> H3Response`（`run`）または非同期 `Heap<dyn H3Handler>`（`run_with`） | 直接ハンドラ（ルーターなし） | 完全なリクエスト／レスポンスバッファ | 最小限の UDP + TLS 1.3 HTTP/3 エンドポイントおよびベンチマーク |
+| `WeftH3Server` / `Http3WeftServer` | `core.net.weft.h3` / `core.net.weft.http3` | 非同期 Weft `Router` + `Handler` | 完全な `ServiceBuilder` レイヤー（レート制限、タイムアウト、トレーシング、メトリクス、SPIFFE） | Weft レスポンス経由で委譲 | HTTP/1.1、HTTP/2、HTTP/3 間でルーター／ミドルウェアを共有する本番サービス |
+| `Http3Server` | `core.net.http3.server` | `QuicListener` 上の明示的な `Http3RequestHandle` | 手動 | インクリメンタルなヘッダ、DATA チャンク、およびトレーラー | ストリーミングアップロード／ダウンロード、プロキシ、およびカスタムフレームレベルプロトコル |
 
 ## UDP エンドポイントのバインド {#bind-a-udp-endpoint}
 

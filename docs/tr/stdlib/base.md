@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk paketleri core.base alt modülleri genelinde geçer (INVENTORY.md içinde base/env ve base/coercion complete, çekirdek türler ise partial olarak işaretlenmiştir); yerel AOT denkliği ile kalan yineleyici/veri/görüntüleme uç durumları alt modül bazında izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/base"
-canonicalSha256: "1cfb1e6e91a71860"
+canonicalSha256: "b8c38b01166224c4"
 slug: "/tr/docs/stdlib/base"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     assert(current.cmp(&target) is Ordering.Less);
 }
 ```
+
+### `Result` ve `Maybe` birleştirici özet tablosu {#result-maybe-cheat-sheet}
+
+| İşlem | `Maybe<T>` | `Result<T, E>` | Amaç |
+|---|---|---|---|
+| İç değeri dönüştürme | `m.map(f)` | `r.map(f)` | `Some`/`Ok` üzerinde `f` uygular, `None`/`Err` değerine dokunmaz |
+| Hata değerini dönüştürme | — | `r.map_err(f)` | `E` hata türünü `E2` türüne dönüştürür |
+| Başarısız olabilen adımı zincirleme | `m.and_then(f)` | `r.and_then(f)` | Başka bir `Maybe`/`Result` döndüren flat-map |
+| Yedekle kurtarma | `m.or_else(f)` | `r.or_else(f)` | `None`/`Err` durumunda yedek `Maybe`/`Result` hesaplar |
+| Varsayılanla çıkarma | `m.unwrap_or(v)` / `m.unwrap_or_else(f)` | `r.unwrap_or(v)` / `r.unwrap_or_else(f)` | Paniklemeden `T` üretir |
+| `Maybe` ↔ `Result` köprüsü | `m.ok_or(err)` / `m.ok_or_else(f)` | `r.ok()` / `r.err()` | Eksik değer ile türlenmiş hata arasında dönüşüm yapar |
+| Erken dönüş yayılımı | `m?` | `r?` | `None` veya `Err(e)` değerini çevreleyen işleve yayar |
+| Kapsamlı kurtarma | `match m { ... }` | `try { ... } recover \|e\| { ... }` | Yapılandırılmış hataları bir blok boyunca işler |
 
 ### Alt modül dizini {#submodule-index}
 

@@ -5,7 +5,7 @@ description: "Architektoniczny system typów języka Verum — przekształcenie 
 slug: "/pl/docs/architecture-types"
 locale: "pl"
 canonicalId: "architecture-types/index"
-canonicalSha256: "d0a7d2a2cc3d39e7"
+canonicalSha256: "3ab46da4062596c0"
 ---
 
 # Architektura jako typy (ATS-V) {#architecture-as-types-ats-v}
@@ -21,6 +21,29 @@ Ta strona stanowi koncepcyjny punkt wejścia. Przedstawia osiem
 prymitywów, ich dyscyplinę kompozycji, kanoniczny katalog
 46 antywzorców oraz powierzchnię dla dwóch odbiorców (ergonomia dla
 programistów + rygor dla audytorów), którą udostępnia ATS-V.
+
+## Szybki start {#quick-start}
+
+Oznacz moduł adnotacją `@arch_module(...)`, a następnie zbadaj i sprawdź jego kształt architektoniczny z poziomu wiersza poleceń:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    exposes:    [Capability.Read(ResourceTag.File("./config"))],
+    requires:   [Capability.Read(ResourceTag.Logger)],
+    at_tier:    Tier.Aot,
+)
+module my_app.config_loader;
+```
+
+```bash
+verum arch query src/config_loader.vr --json   # wywnioskowane uprawnienia względem przypięcia @arch_module
+verum arch check src/config_loader.vr          # uruchom katalog antywzorców dla modułu
+verum arch explain src/config_loader.vr        # czytelny dla człowieka Shape + sugestie
+verum arch catalog                             # wyświetl kanoniczne kody ATS-V-AP-NNN
+```
 
 ## 1. Problem rozjazdu {#1-the-drift-problem}
 

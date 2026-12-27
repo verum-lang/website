@@ -3,7 +3,7 @@ title: "Servidor HTTP/3"
 description: "Vincule um endpoint UDP, componha roteadores e middlewares Weft, transmita respostas em streaming, gerencie server push e exporte métricas sobre HTTP/3."
 locale: "pt-br"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "05ed381a1c1fe64f"
+canonicalSha256: "51b89fc4aa2d14a7"
 slug: "/pt-br/docs/cookbook/h3-server"
 ---
 
@@ -18,6 +18,14 @@ O Verum expõe camadas de servidor HTTP/3 em três níveis de abstração:
 Constantes de quadro wire e identificadores `SETTINGS` residem em
 `core.net.h3.frame`, e `core.net.http3.error.Http3ErrorCode` é uma
 reexportação direta de `core.net.h3.error.H3ErrorCode`.
+
+## Escolhendo um servidor HTTP/3 {#choosing-an-http3-server}
+
+| API do servidor | Módulo | Formato do handler | Middleware e roteamento | Controle de streaming | Melhor para |
+|---|---|---|---|---|---|
+| `H3Server` | `core.net.h3.server` | Síncrono `fn(H3Request) -> H3Response` (`run`) ou assíncrono `Heap<dyn H3Handler>` (`run_with`) | Handler direto (sem roteador) | Buffers completos de requisição/resposta | Endpoints HTTP/3 mínimos em UDP + TLS 1.3 e benchmarks |
+| `WeftH3Server` / `Http3WeftServer` | `core.net.weft.h3` / `core.net.weft.http3` | Assíncrono `Router` + `Handler` do Weft | Camadas completas de `ServiceBuilder` (limitação de taxa, timeout, tracing, métricas, SPIFFE) | Delegado por meio das respostas do Weft | Serviços em produção compartilhando roteadores/middleware entre HTTP/1.1, HTTP/2 e HTTP/3 |
+| `Http3Server` | `core.net.http3.server` | `Http3RequestHandle` explícito sobre `QuicListener` | Manual | Cabeçalhos incrementais, blocos `DATA` e trailers | Uploads/downloads em streaming, proxies e protocolos personalizados em nível de quadro |
 
 ## Vincular um endpoint UDP {#bind-a-udp-endpoint}
 

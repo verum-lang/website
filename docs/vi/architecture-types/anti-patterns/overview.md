@@ -5,7 +5,7 @@ description: "Bốn mươi sáu khiếm khuyết kiến trúc chuẩn tắc mà 
 slug: "/vi/docs/architecture-types/anti-patterns"
 locale: "vi"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # Danh mục phản mẫu — tổng quan {#anti-pattern-catalog-overview}
@@ -22,6 +22,27 @@ tuân theo trực tiếp danh mục này. Danh mục này có thể *liệt kê 
 qua `verum audit --arch-discharges` và *chỉ nối thêm* (append-only): các
 phiên bản tương lai có thể bổ sung mã mới, trong khi các mã hiện có không
 bao giờ bị đánh số lại hoặc tái sử dụng.
+
+## Chẩn đoán và sửa một vi phạm `AP-001` {#diagnose-and-fix-ap-001}
+
+Giả sử `src/fetcher.vr` mở một kết nối TCP ra ngoài mà không khai báo `Capability.Network` trong danh sách `requires` của `@arch_module`:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **Kiểm tra mô-đun:** chạy `verum arch check src/fetcher.vr` (hoặc `verum arch query src/fetcher.vr --json` để đối chiếu bề mặt năng lực được suy luận với ghim do tác giả viết).
+2. **Đọc chẩn đoán:** ATS-V báo **`AP-001` (`CapabilityEscalation`)** vì thân hàm suy luận có sử dụng `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` vốn vắng mặt trong `requires`.
+3. **Sửa theo một trong hai cách:**
+   - **Cấp phép cho năng lực** bằng cách thêm `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` vào `requires: [...]` (và thêm `BoundaryInvariant.AuthenticatedFirst` vào `preserves: [...]` nếu đi qua ranh giới mạng, tránh `AP-014`).
+   - **Loại bỏ lời gọi ngoài ý muốn** (ví dụ: chèn một ngữ cảnh giả chỉ đọc trong kiểm thử) để thân hàm khớp với `requires: []`.
+4. **Chạy lại** `verum arch check src/fetcher.vr` và `verum audit --arch-discharges` để xác nhận không còn vi phạm nào.
 
 ## 1. Năm dải {#1-the-four-bands}
 

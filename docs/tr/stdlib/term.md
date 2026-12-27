@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities ve core-tests/term/app/accessibility complete durumdadır, core-tests/term/app/command stable durumdadır, core-tests/term/raw/escape ve core-tests/term/layout/constraint kısmi kapsama, core-tests/term/style/color ise yorumlayıcı altında regression-only kapsama sahiptir; kalan olay, işleme, bileşen ve uygulama döngüsü paketleri doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/term"
-canonicalSha256: "1210c590fca814c4"
+canonicalSha256: "422ebe3a7f64b429"
 slug: "/tr/docs/stdlib/term"
 ---
 
@@ -113,7 +113,8 @@ public type MouseEventKind is
     | Moved | ScrollDown | ScrollUp | ScrollLeft | ScrollRight;
 
 public type MouseButton is Left | Right | Middle;
-public type ResizeEvent is { columns: Int, rows: Int };
+public type ResizeEvent is { public columns: Int, public rows: Int };
+// Methods: r.columns() -> Int, r.rows() -> Int
 ```
 
 ### Olayları ayrıştırma ve akışla okuma {#parsing-and-streaming-events}
@@ -241,7 +242,7 @@ fn render_line() -> Text {
 ```
 
 - `Buffer.set_string` çok sütunlu grafemleri ve devam hücrelerini otomatik olarak yazar ve bir sonraki sütunu döndürür. Güvenilmeyen koordinatları indekslemeden önce `in_bounds(x, y)` kontrolü yapın.
-- `Frame`; `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)` ve `set_cursor(x, y)` sunar.
+- `Frame`; `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer` ve `set_cursor(x, y)` sunar.
 - `Viewport`; `Fullscreen`, `Inline { height }` veya `Fixed { area }` seçer. `Terminal.new()` terminali açar ve `draw` desteklendiğinde eşzamanlı çıktı (Mode 2026) kullanarak yeni kareyi ön tamponla karşılaştırıp farkı yazar.
 
 ---
@@ -279,7 +280,7 @@ public type Styled is protocol {
 };
 ```
 
-`Widget.render` yönteminin `&self` ödünç almasına karşılık `StatefulWidget.render` yönteminin `self` tükettiğine ve `&mut Self.State` yanında `&mut Buffer` içine yazdığına dikkat edin. `Model.view(&self, frame: &mut Frame)` içinde durumsuz bileşenler için `frame.render_widget(&widget, area)` çağırın (`Frame.buffer` özeldir; durumlu bileşenleri testlerde/özel hatlarda doğrudan bir `Buffer` üzerinde işleyin veya bir `Widget` bağdaştırıcısı içine sarın).
+`Widget.render` yönteminin `&self` ödünç almasına karşılık `StatefulWidget.render` yönteminin `self` tükettiğine ve `&mut Self.State` yanında `&mut Buffer` içine yazdığına dikkat edin. `Model.view(&self, frame: &mut Frame)` içinde durumsuz bileşenler için `frame.render_widget(&widget, area)` ve durumlu bileşenler için `frame.render_stateful_widget(widget, area, &mut state)` çağırın (veya `TermSplit.render_divider` gibi özel işleme yardımcılarını çağırırken `frame.buffer_mut()` üzerinden destekleyici hücre ızgarasını ödünç alın).
 
 ### Yerleşik 19 bileşenin tamamı {#all-19-built-in-widgets}
 

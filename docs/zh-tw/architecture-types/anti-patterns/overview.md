@@ -5,7 +5,7 @@ description: "ATS-V 跨五個頻帶偵測的 46 項標準架構缺陷：核心�
 slug: "/zh-tw/docs/architecture-types/anti-patterns"
 locale: "zh-tw"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # 反模式目錄 — 總覽 {#anti-pattern-catalog-overview}
@@ -13,6 +13,27 @@ canonicalSha256: "0df0ac8837192807"
 Verum 架構型別系統（Architectural Type System for Verum, ATS-V）維護一份**包含 46 項架構缺陷的標準目錄**，每一項皆註冊為在 `crates/verum_kernel/src/arch_anti_pattern.rs` 中檢查、並鏡像於 `core/architecture/anti_patterns.vr` 的謂詞（predicate）。本頁為該目錄建立索引、記錄證明誠實性頻帶（`AP-041` .. `AP-046`），並連結至各頻帶專屬的參考頁面。
 
 封閉列舉 `AntiPatternCode` 是單一真實來源（single source of truth）；文件直接依循該目錄編寫。該目錄可透過 `verum audit --arch-discharges` *列舉*，且為*僅可附加*（append-only）：未來版本可附加新代碼，但既有代碼絕不會重新編號或重複使用。
+
+## 診斷與修復 `AP-001` 違規 {#diagnose-and-fix-ap-001}
+
+假設 `src/fetcher.vr` 開啟了一個對外（outbound）TCP 連線，卻未在其 `@arch_module` 的 `requires` 清單中宣告 `Capability.Network`：
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **檢查模組：** 執行 `verum arch check src/fetcher.vr`（或執行 `verum arch query src/fetcher.vr --json` 以比對推論出的權能介面與作者撰寫的釘選宣告之間的差異）。
+2. **閱讀診斷資訊：** ATS-V 會回報 **`AP-001` (`CapabilityEscalation`)**，因為推論出的本體使用了 `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`，而該權能並未列於 `requires` 中。
+3. **採取以下兩種方式之一修復：**
+   - **授權該權能**：將 `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` 加入 `requires: [...]`（若跨越網路邊界，則一併將 `BoundaryInvariant.AuthenticatedFirst` 加入 `preserves: [...]` 以避免 `AP-014`）。
+   - **移除非預期的呼叫**（例如在測試中注入唯讀的 mock 上下文），使本體符合 `requires: []`。
+4. **重新執行** `verum arch check src/fetcher.vr` 與 `verum audit --arch-discharges`，確認零違規。
 
 ## 1. 五個頻帶 {#1-the-four-bands}
 

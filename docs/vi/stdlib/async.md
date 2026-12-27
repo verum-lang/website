@@ -6,7 +6,7 @@ status: partial
 status_detail: "Phạm vi kiểm thử tuân thủ khác nhau tùy theo API và backend. Một số chương trình bất đồng bộ biên dịch và chạy ở chế độ native, nhưng điều này không chứng minh sự tương đồng cho mọi bộ thực thi, thời hạn, đường dẫn hủy bỏ hay dọn dẹp tài nguyên. Chuỗi lệnh LocalExecutor được mô tả trên trang này sẽ gây panic ngay khi có tác vụ cần điều phối, và block_on cũng thất bại; sử dụng spawn kết hợp await trên handle thì hoạt động — xem mục LocalExecutor."
 locale: "vi"
 canonicalId: "stdlib/async"
-canonicalSha256: "78aefd78add3112a"
+canonicalSha256: "62a236f2253073fa"
 slug: "/vi/docs/stdlib/async"
 ---
 
@@ -22,6 +22,23 @@ không khẳng định tính đúng đắn chung cho việc hủy bỏ hoặc d�
 và [vòng đời guard](/vi/docs/language/async-concurrency#mutex-rwlock).
 
 Bộ công cụ bất đồng bộ đầy đủ trong **Ring 3 (`runtime`)**: giao thức `Future`, bộ thực thi (executor), kênh truyền (channel), luồng bất đồng bộ (stream), bộ định thời và chu kỳ (timer & interval), đồng thời có cấu trúc (`nursery`), đua tranh (`select`), giao thức I/O bất đồng bộ, hàng rào panic, chẩn đoán (diagnostics), cầu dao ngắt mạch (circuit breaker), chính sách thử lại, và các hàm hỗ trợ song song.
+
+## Chọn nguyên thủy bất đồng bộ {#choosing-an-async-primitive}
+
+Hãy bắt đầu với nguyên thủy bậc cao phù hợp với mô hình điều phối của bạn; chỉ hạ xuống `Poll<T>` và `Waker` bên dưới khi cần tự cài đặt future hoặc stream tùy chỉnh.
+
+| Nhu cầu | Sử dụng | Mô-đun |
+|---|---|---|
+| Một thao tác bất đồng bộ đơn lẻ | `async fn` + `.await` | Tích hợp trong ngôn ngữ + `core.async.future` |
+| Các tác vụ con đồng thời gắn với một phạm vi | `nursery { ... }` / `NurseryErrorBehavior` | `core.async.nursery` |
+| Tác vụ nền tách rời | `spawn` + `JoinHandle<T>` | `core.async.task`, `core.async.spawn_with` |
+| Truyền thông điệp điểm-tới-điểm (MPSC / có giới hạn) | `channel` / `Sender` / `Receiver` | `core.async.channel` |
+| Sự kiện phát tán một-tới-nhiều | `BroadcastChannel` / `LagPolicy` | `core.async.broadcast` |
+| Đua tranh nhiều nhánh bất đồng bộ | `select { ... }` / `Either<A, B>` | `core.async.select` |
+| Chuỗi giá trị bất đồng bộ | `Stream` / `AsyncIterator` | `core.async.stream`, `core.async.async_iterator` |
+| Giới hạn số thao tác đồng thời | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
+| Tạm ngủ, quá thời gian hoặc nhịp định kỳ | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
+| Cô lập panic bên trong một future tường minh | `panic_safe(future)` | `core.async.panic_fence` |
 
 ## Trạng thái mô-đun {#module-status}
 

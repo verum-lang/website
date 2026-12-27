@@ -19,7 +19,7 @@ status_defects:
     summary: "在直譯器下跨 sleep 測量經過時間並不可靠。請改為在兩端直接讀取時鐘。"
 locale: "zh-tw"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "208e8094b482b715"
+canonicalSha256: "d9d4caf81e16d1b0"
 slug: "/zh-tw/docs/stdlib/runtime"
 ---
 
@@ -30,6 +30,18 @@ slug: "/zh-tw/docs/stdlib/runtime"
 執行期模組是語言與作業系統交會的唯一位置。所有底層帶有 `sys.*` 呼叫的功能——排程、future、執行緒、計時器、記憶體區域（arena）、TLS、重試迴圈——都位於此處。`core/runtime/` 在六種組態（profile）分類中定義了五種執行期組態（`full`、`single_thread`、`no_async`、`no_heap`、`embedded`），並搭配裸機的 `none` 組態（`core/sys/no_runtime.vr`）；每個組態都會抽換成下方介面的相容實作。關於何時選用哪種組態，請參閱[執行期分層 → 組態](/zh-tw/docs/architecture/runtime-tiers#axis-3-runtime-profiles)。
 
 本文件記錄的所有內容皆符合 `core/runtime/` 中的 `.vr` 原始碼。標記為 *(protocol)* 的項目是多個組態皆會實作的具型別介面（協定）；標記為 *(record)* 的項目則是具體型別（記錄）。
+
+## 選擇執行期介面 {#choosing-a-runtime-surface}
+
+| 目標 | 子模組 | 關鍵型別與進入點 |
+|---|---|---|
+| 為每個任務攜帶記憶體、權能、復原與並行四大支柱 | `core.runtime.env` | `ExecutionEnv.new()`、`root.fork()`、`MemoryContext`、`CapabilityContext` |
+| 選擇目標執行期組態（`full`、`single_thread`、`no_async`、`embedded`） | `core.runtime.config` | `RuntimeConfig`、`RuntimeInitError`、`RuntimeIoDriver`、`IoOp` |
+| 監督可重新啟動的子任務與監督樹 | `core.runtime.supervisor` | `Supervisor`、`SupervisorHandle`、`ChildSpec`、`RestartStrategy` |
+| 重試暫時性失敗或阻斷連鎖錯誤 | `core.runtime.recovery` | `RecoveryRetryPolicy`、`RecoveryBackoffStrategy`、`RecoveryCircuitBreaker` |
+| 將阻塞式工作卸載至有界工作執行緒 | `core.runtime.pool`、`core.runtime.task_queue` | `ThreadPool`、`PoolTaskHandle`、`WorkDeque`、`BoundedQueue` |
+| 直接產生或檢視作業系統執行緒 | `core.runtime.thread` | `Thread`、`ThreadBuilder`、`ThreadId`、`StackTrace` |
+| 固定緩衝區／無堆積配置區域（arena） | `core.runtime.stack_alloc` | `StackAllocator`、`ArenaAllocator`、`PoolAllocator` |
 
 ## 子模組狀態概覽 {#submodule-status-overview}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "적합성 커버리지는 API와 백엔드에 따라 다릅니다. 일부 비동기 프로그램은 네이티브로 컴파일되고 실행되지만, 이것이 모든 실행기, 데드라인, 취소 또는 정리 경로의 동등성을 보장하지는 않습니다. 이 문서에서 설명하는 LocalExecutor 호출 순서는 구동할 태스크가 생기는 즉시 패닉하며, block_on 역시 실패합니다. spawn 호출 후 핸들을 await하는 방식은 동작하므로 LocalExecutor 섹션을 참고하시기 바랍니다."
 locale: "ko"
 canonicalId: "stdlib/async"
-canonicalSha256: "78aefd78add3112a"
+canonicalSha256: "62a236f2253073fa"
 slug: "/ko/docs/stdlib/async"
 ---
 
@@ -25,6 +25,23 @@ slug: "/ko/docs/stdlib/async"
 실행기, 채널, 비동기 스트림, 타이머와 인터벌(interval), 구조적
 동시성(`nursery`), 레이싱(`select`), 비동기 I/O 프로토콜, 패닉 경계,
 진단, 서킷 브레이커, 재시도 정책, 병렬 헬퍼를 제공합니다.
+
+## 비동기 프리미티브 선택하기 {#choosing-an-async-primitive}
+
+조정 패턴에 맞는 고수준 프리미티브부터 시작하십시오. 아래의 `Poll<T>`과 `Waker`는 커스텀 Future나 스트림을 직접 구현할 때만 사용하십시오.
+
+| 필요한 기능 | 사용할 항목 | 모듈 |
+|---|---|---|
+| 단일 비동기 연산 | `async fn` + `.await` | 언어 내장 + `core.async.future` |
+| 스코프에 제한된 동시 자식 태스크 | `nursery { ... }` / `NurseryErrorBehavior` | `core.async.nursery` |
+| 분리된(detached) 백그라운드 태스크 | `spawn` + `JoinHandle<T>` | `core.async.task`, `core.async.spawn_with` |
+| 점대점 메시지 전달 (MPSC / 유계) | `channel` / `Sender` / `Receiver` | `core.async.channel` |
+| 일대다 팬아웃(fan-out) 이벤트 | `BroadcastChannel` / `LagPolicy` | `core.async.broadcast` |
+| 여러 비동기 분기 레이싱 | `select { ... }` / `Either<A, B>` | `core.async.select` |
+| 값의 비동기 시퀀스 | `Stream` / `AsyncIterator` | `core.async.stream`, `core.async.async_iterator` |
+| 동시 연산 수 제한 | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
+| 슬립, 타임아웃 또는 주기적 틱 | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
+| 명시적 Future 내부의 패닉 격리 | `panic_safe(future)` | `core.async.panic_fence` |
 
 ## 모듈 상태 {#module-status}
 

@@ -42,6 +42,14 @@ fn main() {
 | `ScriptResult` | Evaluation outcome: `Ok(ScriptValue)` or `Err(Text)` |
 | `ErrorKind` | Failure category returned by `Engine.last_error_kind()`: `NoError` (0), `Compile` (1), `Runtime` (2), `NotFound` (3), `Unavailable` (4), `Internal` (5) |
 
+### `Engine` vs `Session` vs `World` {#engine-vs-session-vs-world}
+
+| Handle | Compilation model | State & heap lifetime | Host globals / callbacks | Best for |
+|---|---|---|---|---|
+| `Engine` | Compiles on every `eval` / `call` / `call_args` | Fresh heap per call; limits set via `Engine.sandboxed(...)` | Supports `set_*` globals and `register` callbacks | One-shot rule evaluation, untrusted snippets, and creating `Session` handles |
+| `Session` | Compile once via `Engine.load` / `link` / `link2`, invoke many times with `call(fn_name)` | Shared heap across all `call` invocations in the session | Inherits engine globals & callbacks from creation time | Hot-loop plugins, multi-module scripts, and repeated callback invocations |
+| `World` | Compiles each `eval(source)` dynamically against an existing world | Persistent heap and shared table carried across whole-script evaluations | Self-contained persistent evaluation state | Interactive REPLs, stateful notebooks, and incremental script workspaces |
+
 ### `Engine`, `Session`, and `World` methods
 
 | Receiver | Method | Signature | Behavior |

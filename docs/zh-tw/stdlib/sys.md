@@ -6,7 +6,7 @@ status: partial
 status_detail: "平台系統呼叫繫結、作業系統時間／行程／記憶體橋接，以及 V-LLSI 抽象在 Linux、macOS 與 Windows 上具備直譯器與原生的 partial 涵蓋率；嵌入式與無執行期（no-runtime）模組則受建置閘控並單獨測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/zh-tw/docs/stdlib/sys"
 ---
 
@@ -24,6 +24,15 @@ slug: "/zh-tw/docs/stdlib/sys"
 這些是針對產生程式碼的要求，並不代表目前的每條 AOT 路徑皆已完全符合。主機直譯器可使用 libc 或系統程式庫，前提是須維持 CLI 可攜性與一致的 API 語意。請參閱 [AOT 無 libc 狀態與主機相容性邊界](/zh-tw/docs/architecture/no-libc-architecture)。
 
 大多數使用者程式碼永遠不需要直接匯入 `sys`。本頁適用於執行期作者、驅動程式開發者與核心工程師。
+
+### 選擇 `core.sys` 介面 {#choosing-a-sys-surface}
+
+| 目標 | 優先選用 | 備註 |
+|---|---|---|
+| 應用程式中的可攜式檔案、行程、時間或通訊端 I/O | [`core.io`](./io.md)、[`core.net`](./net.md)、[`core.time`](./time.md) | 建構於 `core.sys` 之上的高階 API，具備可攜式操作體驗 |
+| 可攜式低階描述子、錯誤與封裝的作業系統操作 | `core.sys.common`、`core.sys.error`、`core.sys.{file,time,net,process}_ops`、`core.sys.io_engine` | 跨平台 `FileDesc`、`OSError` / `OSErrorKind`、`IOVec` 與多工器抽象層 |
+| 平台專屬系統呼叫、Mach/Win32 API 或 Linux eBPF | `core.sys.linux.*`、`core.sys.darwin.*`、`core.sys.windows.*` | 受 `@cfg(target_os = "...")` 閘控；請檢視下方的平台覆蓋率 |
+| 裸機、韌體、MMIO 暫存器或無執行期目標 | `core.sys.embedded`、`core.sys.no_runtime`、`core.sys.mmio`、`core.sys.bitfield`、`core.sys.interrupt` | 預設主機烘焙（bake）會排除這些模組；於裸機／嵌入式組態下啟用 |
 
 ### 環層架構 {#ring-layering}
 

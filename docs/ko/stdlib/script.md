@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 회귀 테스트는 캡처된 호스트 콜백, 제네릭 호스트 콜백, 호스트 신원 및 Engine 핸들 수명을 다룹니다. Session, Outcome 및 World는 레거시 원시 핸들 경로를 유지하고 있으며, 이는 완전한 샌드박싱이나 네이티브 동등성을 입증하지 않습니다."
 locale: "ko"
 canonicalId: "stdlib/script"
-canonicalSha256: "f2dc3b5c969e300a"
+canonicalSha256: "f0a4ae480e83e20e"
 slug: "/ko/docs/stdlib/script"
 ---
 
@@ -45,6 +45,14 @@ fn main() {
 | `ScriptValue` | 마샬링된 경계 값: `Nil`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `Text(Text)`, `List(List<ScriptValue>)`, `Map(List<(ScriptValue, ScriptValue)>)`, `Unknown` |
 | `ScriptResult` | 평가 결과: `Ok(ScriptValue)` 또는 `Err(Text)` |
 | `ErrorKind` | `Engine.last_error_kind()`가 반환하는 실패 범주: `NoError` (0), `Compile` (1), `Runtime` (2), `NotFound` (3), `Unavailable` (4), `Internal` (5) |
+
+### `Engine` 대 `Session` 대 `World` {#engine-vs-session-vs-world}
+
+| 핸들 | 컴파일 모델 | 상태 및 힙 수명 | 호스트 전역 변수 / 콜백 | 적합한 용도 |
+|---|---|---|---|---|
+| `Engine` | 매 `eval` / `call` / `call_args`마다 컴파일 | 호출마다 새 힙 사용; `Engine.sandboxed(...)`로 제한 설정 | `set_*` 전역 변수 및 `register` 콜백 지원 | 단발성 규칙 평가, 신뢰할 수 없는 스니펫 및 `Session` 핸들 생성 |
+| `Session` | `Engine.load` / `link` / `link2`로 한 번 컴파일한 뒤 `call(fn_name)`으로 여러 번 호출 | 세션 내 모든 `call` 호출 간 공유 힙 | 생성 시점의 엔진 전역 변수 및 콜백 상속 | 핫 루프 플러그인, 다중 모듈 스크립트 및 반복 콜백 호출 |
+| `World` | 기존 월드를 대상으로 각 `eval(source)`을 동적 컴파일 | 전체 스크립트 평가 전반에 걸쳐 유지되는 영구 힙 및 공유 테이블 | 자체 포함된 영구 평가 상태 | 대화형 REPL, 상태 유지 노트북 및 증분 스크립트 워크스페이스 |
 
 ### `Engine`, `Session` 및 `World` 메서드 {#engine-session-and-world-methods}
 

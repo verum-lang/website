@@ -3,7 +3,7 @@ title: "Serveur HTTP/3"
 description: "Lier un point de terminaison UDP, composer des routeurs et middlewares Weft, diffuser des réponses en flux continu, gérer le server push et exporter des métriques sur HTTP/3."
 locale: "fr"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "05ed381a1c1fe64f"
+canonicalSha256: "51b89fc4aa2d14a7"
 slug: "/fr/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,14 @@ Verum expose les couches serveur HTTP/3 à trois niveaux d'abstraction :
 - **`core.net.http3.server.Http3Server`** — API à poignées de requête (`Http3RequestHandle`) pour la diffusion incrémentale d'en-têtes, de trames `DATA` et de trailers au-dessus de `QuicListener`.
 
 Les constantes de trames filaires et les identifiants `SETTINGS` résident dans `core.net.h3.frame`, et `core.net.http3.error.Http3ErrorCode` est un réexport direct de `core.net.h3.error.H3ErrorCode`.
+
+## Choisir un serveur HTTP/3 {#choosing-an-http3-server}
+
+| API serveur | Module | Forme du gestionnaire | Intergiciels et routage | Contrôle du streaming | Idéal pour |
+|---|---|---|---|---|---|
+| `H3Server` | `core.net.h3.server` | Synchrone `fn(H3Request) -> H3Response` (`run`) ou asynchrone `Heap<dyn H3Handler>` (`run_with`) | Gestionnaire direct (sans routeur) | Tampons complets de requête/réponse | Points de terminaison HTTP/3 UDP + TLS 1.3 minimaux et benchmarks |
+| `WeftH3Server` / `Http3WeftServer` | `core.net.weft.h3` / `core.net.weft.http3` | `Router` + `Handler` asynchrones Weft | Couches complètes `ServiceBuilder` (limitation de débit, délai d’expiration, traçage, métriques, SPIFFE) | Délégué via les réponses Weft | Services en production partageant routeurs et middlewares entre HTTP/1.1, HTTP/2 et HTTP/3 |
+| `Http3Server` | `core.net.http3.server` | `Http3RequestHandle` explicite sur `QuicListener` | Manuel | En-têtes incrémentaux, morceaux DATA et trailers | Téléversements/téléchargements en continu, mandataires et protocoles personnalisés au niveau des trames |
 
 ## Lier un point de terminaison UDP {#bind-a-udp-endpoint}
 

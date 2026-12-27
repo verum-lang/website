@@ -5,7 +5,7 @@ description: "Verum のアーキテクチャ型システム — アーキテク�
 slug: "/ja/docs/architecture-types"
 locale: "ja"
 canonicalId: "architecture-types/index"
-canonicalSha256: "d0a7d2a2cc3d39e7"
+canonicalSha256: "3ab46da4062596c0"
 ---
 
 # 型としてのアーキテクチャ（ATS-V） {#architecture-as-types-ats-v}
@@ -13,6 +13,29 @@ canonicalSha256: "d0a7d2a2cc3d39e7"
 **Verum アーキテクチャ型システム（ATS-V：Architectural Type System for Verum）** は、アーキテクチャ上の意図——*誰が、どの境界を越えて、どのような規律のもとで何を行えるか*——を散文の記述から型システムそのものへと昇格させるフレームワークです。図表はある時点のスクリーンショットにすぎませんが、ATS-V の `Shape` はコードとともに移動する、コンパイラによって検査される責務です。
 
 本ページは概念的な入口として、8 つのプリミティブ、それらの合成規律、正規の 46 パターン・アンチパターンカタログ、そして ATS-V が提供するデュアルオーディエンス・サーフェス（開発者向けのエルゴノミクス＋監査者向けの厳密性）を紹介します。
+
+## クイックスタート {#quick-start}
+
+モジュールに `@arch_module(...)` をアノテーションし、CLI からそのアーキテクチャ上の形状（Shape）を検査・確認します：
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    exposes:    [Capability.Read(ResourceTag.File("./config"))],
+    requires:   [Capability.Read(ResourceTag.Logger)],
+    at_tier:    Tier.Aot,
+)
+module my_app.config_loader;
+```
+
+```bash
+verum arch query src/config_loader.vr --json   # 推論されたケイパビリティと @arch_module ピン留めの比較
+verum arch check src/config_loader.vr          # モジュールに対してアンチパターンカタログを実行
+verum arch explain src/config_loader.vr        # 人間が読める Shape と修正案を表示
+verum arch catalog                             # 正規の ATS-V-AP-NNN コード一覧を表示
+```
 
 ## 1. 乖離問題 {#1-the-drift-problem}
 

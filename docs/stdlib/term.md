@@ -109,7 +109,8 @@ public type MouseEventKind is
     | Moved | ScrollDown | ScrollUp | ScrollLeft | ScrollRight;
 
 public type MouseButton is Left | Right | Middle;
-public type ResizeEvent is { columns: Int, rows: Int };
+public type ResizeEvent is { public columns: Int, public rows: Int };
+// Methods: r.columns() -> Int, r.rows() -> Int
 ```
 
 ### Parsing and streaming events
@@ -237,7 +238,7 @@ fn render_line() -> Text {
 ```
 
 - `Buffer.set_string` writes multi-column graphemes and continuation cells automatically and returns the next column. Check `in_bounds(x, y)` before indexing untrusted coordinates.
-- `Frame` exposes `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, and `set_cursor(x, y)`.
+- `Frame` exposes `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer`, and `set_cursor(x, y)`.
 - `Viewport` selects `Fullscreen`, `Inline { height }`, or `Fixed { area }`. `Terminal.new()` opens the terminal and `draw` diffs the new frame against the front buffer using synchronized output (Mode 2026) when supported.
 
 ---
@@ -275,7 +276,7 @@ public type Styled is protocol {
 };
 ```
 
-Note that `Widget.render` borrows `&self` while `StatefulWidget.render` consumes `self` and writes into `&mut Buffer` alongside `&mut Self.State`. Inside `Model.view(&self, frame: &mut Frame)`, call `frame.render_widget(&widget, area)` for stateless widgets (`Frame.buffer` is private; render stateful widgets against a `Buffer` directly in tests/custom pipelines or wrap them in a `Widget` adapter).
+Note that `Widget.render` borrows `&self` while `StatefulWidget.render` consumes `self` and writes into `&mut Buffer` alongside `&mut Self.State`. Inside `Model.view(&self, frame: &mut Frame)`, call `frame.render_widget(&widget, area)` for stateless widgets and `frame.render_stateful_widget(widget, area, &mut state)` for stateful widgets (or borrow the backing cell grid via `frame.buffer_mut()` when calling custom render helpers such as `TermSplit.render_divider`).
 
 ### All 19 built-in widgets
 

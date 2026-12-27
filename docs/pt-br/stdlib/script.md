@@ -6,7 +6,7 @@ status: partial
 status_detail: "Regressões do interpretador cobrem callbacks do hospedeiro capturados e genéricos, identidade do hospedeiro e tempo de vida do manipulador Engine. Session, Outcome e World mantêm caminhos legados de manipulador bruto; isso não estabelece isolamento completo em sandbox nem paridade nativa."
 locale: "pt-br"
 canonicalId: "stdlib/script"
-canonicalSha256: "f2dc3b5c969e300a"
+canonicalSha256: "f0a4ae480e83e20e"
 slug: "/pt-br/docs/stdlib/script"
 ---
 
@@ -45,6 +45,14 @@ fn main() {
 | `ScriptValue` | Valor empacotado na fronteira: `Nil`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `Text(Text)`, `List(List<ScriptValue>)`, `Map(List<(ScriptValue, ScriptValue)>)`, `Unknown` |
 | `ScriptResult` | Desfecho da avaliação: `Ok(ScriptValue)` ou `Err(Text)` |
 | `ErrorKind` | Categoria de falha retornada por `Engine.last_error_kind()`: `NoError` (0), `Compile` (1), `Runtime` (2), `NotFound` (3), `Unavailable` (4), `Internal` (5) |
+
+### `Engine` vs `Session` vs `World` {#engine-vs-session-vs-world}
+
+| Manipulador | Modelo de compilação | Tempo de vida de estado e heap | Globais / callbacks do hospedeiro | Melhor para |
+|---|---|---|---|---|
+| `Engine` | Compila a cada `eval` / `call` / `call_args` | Heap novo por chamada; limites definidos via `Engine.sandboxed(...)` | Oferece suporte a globais `set_*` e callbacks `register` | Avaliação única de regras, trechos não confiáveis e criação de manipuladores `Session` |
+| `Session` | Compila uma vez via `Engine.load` / `link` / `link2`, invoca várias vezes com `call(fn_name)` | Heap compartilhado entre todas as invocações `call` na sessão | Herda globais e callbacks do motor do momento da criação | Plugins de laço quente, scripts multimódulo e invocações repetidas de callbacks |
+| `World` | Compila cada `eval(source)` dinamicamente contra um mundo existente | Heap persistente e tabela compartilhada mantidos entre avaliações de scripts inteiros | Estado de avaliação persistente autocontido | REPLs interativos, notebooks com estado e áreas de trabalho incrementais de script |
 
 ### Métodos de `Engine`, `Session` e `World` {#engine-session-and-world-methods}
 

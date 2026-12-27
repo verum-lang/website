@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian uji kesesuaian interpreter lulus di seluruh submodul core.base (dengan base/env dan base/coercion berstatus complete serta tipe inti berstatus partial dalam INVENTORY.md); paritas AOT natif dan kasus tepi iterator/data/display yang tersisa tetap dilacak per submodul."
 locale: "id"
 canonicalId: "stdlib/base"
-canonicalSha256: "1cfb1e6e91a71860"
+canonicalSha256: "b8c38b01166224c4"
 slug: "/id/docs/stdlib/base"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     assert(current.cmp(&target) is Ordering.Less);
 }
 ```
+
+### Lembar contekan kombinator `Result` dan `Maybe` {#result-maybe-cheat-sheet}
+
+| Operasi | `Maybe<T>` | `Result<T, E>` | Tujuan |
+|---|---|---|---|
+| Ubah nilai internal | `m.map(f)` | `r.map(f)` | Terapkan `f` pada `Some`/`Ok`, biarkan `None`/`Err` tetap |
+| Ubah nilai galat | — | `r.map_err(f)` | Konversi tipe galat `E` menjadi `E2` |
+| Rantaikan langkah yang dapat gagal | `m.and_then(f)` | `r.and_then(f)` | Flat-map yang mengembalikan `Maybe`/`Result` lain |
+| Pulihkan dengan cadangan | `m.or_else(f)` | `r.or_else(f)` | Hitung `Maybe`/`Result` pengganti saat `None`/`Err` |
+| Ekstrak dengan bawaan | `m.unwrap_or(v)` / `m.unwrap_or_else(f)` | `r.unwrap_or(v)` / `r.unwrap_or_else(f)` | Hasilkan `T` tanpa panic |
+| Jembatani `Maybe` ↔ `Result` | `m.ok_or(err)` / `m.ok_or_else(f)` | `r.ok()` / `r.err()` | Konversi antara nilai absen dan galat bertipe |
+| Propagasi pengembalian awal | `m?` | `r?` | Propagasikan `None` atau `Err(e)` ke fungsi pelingkup |
+| Pemulihan tercakup | `match m { ... }` | `try { ... } recover \|e\| { ... }` | Tangani galat terstruktur di seluruh blok |
 
 ### Indeks submodul {#submodule-index}
 

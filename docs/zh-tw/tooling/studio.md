@@ -4,7 +4,7 @@ title: Verum Studio
 description: "以瀏覽器為基礎的圖形化工作區，用於本機與遠端節點的 Verum 編輯、互動式 VBC 除錯、Proof Infoview、CBGR 升級、檢查點，以及經審查的代理協作。"
 locale: "zh-tw"
 canonicalId: "tooling/studio"
-canonicalSha256: "bf3e1868e7a14922"
+canonicalSha256: "abc758755e9ebd65"
 slug: "/zh-tw/docs/tooling/studio"
 ---
 
@@ -16,6 +16,16 @@ Verum Studio 會在您的瀏覽器中開啟一個工作區。您可以編輯 Ver
 **[Verum Studio 概覽](/zh-tw/studio)**。
 
 <StudioShot view="workspace" hydrate="visible" locale="zh-tw" />
+
+## 5 分鐘 Studio 導覽 {#five-minute-studio-tour}
+
+剛接觸 Verum Studio 嗎？請遵循以下五個步驟，從啟動工作區一路完成即時除錯與證明檢視：
+
+1. **啟動：** 執行 `verum studio ./my-project`（或獨立的 `verum-studio --workspace ./my-project`），並開啟終端機印出的含權杖 URL `http://127.0.0.1:<port>/#<token>`。
+2. **編輯與檢查：** 在工作區檔案樹中開啟任意 `.vr` 檔案；診斷、懸停型別與自動完成會透過共用的編譯器與 LSP 索引即時執行。
+3. **執行或除錯 VBC：** 觸發 Run 以在輸出面板串流顯示 stdout/stderr，或在行號邊欄設定中斷點並啟動互動式 VBC 除錯器來檢視堆疊框架與區域變數。
+4. **檢視證明與 CBGR：** 將游標停留在 `theorem`、`requires`/`ensures` 契約或參考上，即可並排檢視 Proof Infoview 義務與 CBGR 層級升級提示。
+5. **建立檢查點與審查：** 在進行重大重構或經審查的代理編輯之前擷取工作區檢查點，之後可直接從檢查點面板進行差異比對或還原。
 
 ## 啟動工作區 {#start-a-workspace}
 

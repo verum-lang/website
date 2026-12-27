@@ -3,7 +3,7 @@ title: "Servidor HTTP/3"
 description: "Vincula un punto final UDP, compón enrutadores y middleware de Weft, transmite respuestas en flujo, gestiona server push y exporta métricas sobre HTTP/3."
 locale: "es"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "05ed381a1c1fe64f"
+canonicalSha256: "51b89fc4aa2d14a7"
 slug: "/es/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,14 @@ Verum expone capas de servidor HTTP/3 en tres niveles de abstracción:
 - **`core.net.http3.server.Http3Server`** — API basada en manejadores de petición (`Http3RequestHandle`) para el envío incremental en flujo de cabeceras, tramas `DATA` y tráileres sobre `QuicListener`.
 
 Las constantes de tramas de cable y los identificadores `SETTINGS` residen en `core.net.h3.frame`, y `core.net.http3.error.Http3ErrorCode` es una reexportación directa de `core.net.h3.error.H3ErrorCode`.
+
+## Elegir un servidor HTTP/3 {#choosing-an-http3-server}
+
+| API de servidor | Módulo | Forma del manejador | Middleware y enrutamiento | Control de flujo continuo (*streaming*) | Ideal para |
+|---|---|---|---|---|---|
+| `H3Server` | `core.net.h3.server` | Síncrono `fn(H3Request) -> H3Response` (`run`) o asíncrono `Heap<dyn H3Handler>` (`run_with`) | Manejador directo (sin enrutador) | Búferes completos de petición/respuesta | Puntos finales mínimos UDP + TLS 1.3 HTTP/3 y pruebas de rendimiento |
+| `WeftH3Server` / `Http3WeftServer` | `core.net.weft.h3` / `core.net.weft.http3` | `Router` + `Handler` asíncronos de Weft | Capas completas de `ServiceBuilder` (límite de tasa, plazos límite, trazado, métricas, SPIFFE) | Delegado mediante respuestas de Weft | Servicios en producción que comparten enrutadores y middleware entre HTTP/1.1, HTTP/2 y HTTP/3 |
+| `Http3Server` | `core.net.http3.server` | `Http3RequestHandle` explícito sobre `QuicListener` | Manual | Cabeceras, fragmentos `DATA` y tráileres incrementales | Cargas/descargas en flujo, proxies y protocolos personalizados a nivel de tramas |
 
 ## Vincular un punto final UDP {#bind-a-udp-endpoint}
 

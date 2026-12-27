@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las reexportaciones del paraguas, URL, CIDR, caché HTTP, rangos HTTP y plantillas URI están verificados en el intérprete; las suites de TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket tienen cobertura partial o regression-only a la espera de arneses completos entre niveles y con sockets reales."
 locale: "es"
 canonicalId: "stdlib/net"
-canonicalSha256: "6dc3013b90c810c9"
+canonicalSha256: "cab8c4053d3d3cb0"
 slug: "/es/docs/stdlib/net"
 ---
 
@@ -54,11 +54,15 @@ Dos módulos internos adicionales (`public(in core.net)`) dan soporte a los tran
 
 ## Elegir la capa adecuada {#choosing-the-right-layer}
 
-- **Flujos de bytes o datagramas sin procesar**: use `core.net.tcp` (`TcpStream`/`TcpListener`), `core.net.udp` (`UdpSocket`) o `core.net.unix` (`UnixStream`/`UnixListener`).
-- **Transporte TCP cifrado**: envuelva un `TcpStream` con `core.net.tls` (`TlsStream`, `TlsConnector`, `TlsAcceptor`).
-- **Peticiones de cliente HTTP**: use `core.net.http1_client.Http1Client` para HTTP/1.1 o `core.net.http3.Http3Client` para HTTP/3 sobre QUIC.
-- **Servidores HTTP y proxies inversos**: construya manejadores y enrutadores sobre [`core.net.weft`](/es/docs/stdlib/net/weft/overview) y componga capas de resiliencia desde [`core.net.proxy`](/es/docs/stdlib/proxy).
-- **Motores de protocolo de cable**: use `core.net.http2`, `core.net.quic`, `core.net.h3`, `core.net.tls13` o `core.net.websocket` directamente al implementar controladores de protocolo personalizados.
+| Necesidad | Módulo(s) principal(es) | Tipos clave y puntos de entrada |
+|---|---|---|
+| Analizar IPs, CIDRs o URLs (sin E/S) | `core.net.addr`, `core.net.cidr`, `core.net.url` | `IpAddr`, `SocketAddr`, `Cidr`, `Url`, `UriTemplate` |
+| Sockets TCP, UDP o de dominio Unix sin procesar | `core.net.tcp`, `core.net.udp`, `core.net.unix` | `TcpStream`, `TcpListener`, `UdpSocket`, `UnixStream` |
+| Transporte TCP cifrado (TLS 1.3) | `core.net.tls` (motor: [`core.net.tls13`](/es/docs/stdlib/net/tls/)) | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Cliente HTTP/1.1 o HTTP/3 saliente | `core.net.http1_client`, [`core.net.http3`](/es/docs/stdlib/net/http3/) | `Http1Client`, `Http3Client`, `Request`, `Response` |
+| Servidor HTTP y middleware de producción | [`core.net.weft`](/es/docs/stdlib/net/weft/overview) | `Router`, `Handler`, `ServiceBuilder`, capas de contrapresión y SPIFFE |
+| Balanceo de carga, comprobaciones de salud y resiliencia | [`core.net.proxy`](/es/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer` |
+| Controladores de protocolo de cable personalizados | [`core.net.http2`](/es/docs/stdlib/http2), [`core.net.quic`](/es/docs/stdlib/net/quic/), `core.net.h3`, `core.net.websocket` | Códecs HPACK/QPACK, transporte QUIC v1, `WsFrame` |
 
 ## Direcciones y URLs (`addr`, `resolve`, `url`) {#addresses-and-urls-addr-resolve-url}
 

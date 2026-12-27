@@ -7,7 +7,7 @@ status_detail: "core-tests/action/gauge は部分的なソース VBC および�
 slug: "/ja/docs/stdlib/action"
 locale: "ja"
 canonicalId: "stdlib/action"
-canonicalSha256: "8d9bd4f29ebd676b"
+canonicalSha256: "d3e43c04627c3614"
 ---
 
 # `core.action` — DC 側の Diakrisis エンアクトメント {#core-action-the-dc-side-diakrisis-enactments}
@@ -21,6 +21,15 @@ canonicalSha256: "8d9bd4f29ebd676b"
 AC/OC 双対性の両半分は Diakrisis 定理 108.T（AC/OC 森田双対性）によって結び付けられています。すなわち、すべての `Articulation` α には正準な構文的自己エンアクトメント `epsilon(α)` が存在し、すべての `Enactment` は `alpha_of(e)` によって復元される一意な `Articulation` を担います。`α ⊣ ε` の単位恒等式は直接成り立ち、余単位恒等式は `core.action.gauge` を介してゲージ正規化を法として証人が与えられます。
 
 概念的な背景については[検証 → actic-dual](../verification/actic-dual.md) を参照してください。
+
+## `core.action` サブモジュールの選択 {#choosing-an-action-submodule}
+
+| 目的 | 最初に参照するモジュール | 主な型とエントリポイント |
+|---|---|---|
+| ε プリミティブの記録、エンアクトメントの合成、ゲージ整合性の検証 | `primitives`, `articulation`, `enactments`, `gauge`, `verify` | `Primitive`, `Articulation`, `Enactment`, `canonicalise`, `gauge_equivalent`, `CoherenceMonitor`, `ConsistencyReport` |
+| エフェクトの可換性と Kleisli モナド則の分類 | `effects`, `monads` | `EffectMonad`, `StrongMonad`, `Commutative`, `EffectKind`, 具象モデル `Pure`/`Reader`/`Writer`/`State`/`Io` |
+| 有界 Girard 式ルディクス直交性とカット除去の検査 | `ludics`, `ludics_lazy` | `Locus`, `Design`, `LazyDesign`, `bounded_cut_elim`, `OrthogonalityVerdict` |
+| 日常的なアプリの DI やエラー処理（Diakrisis 記録ではない） | [`core.context`](./context.md) / [`core.base`](./base.md) | `using [...]` / `provide`, `Maybe<T>`, `Result<T, E>` |
 
 ## モジュール概要 {#module-overview}
 

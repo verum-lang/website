@@ -19,7 +19,7 @@ status_defects:
     summary: "La mesure du temps écoulé à travers un sleep n’est pas fiable sous l’interpréteur. Lisez directement l’horloge de part et d’autre à la place."
 locale: "fr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "208e8094b482b715"
+canonicalSha256: "d9d4caf81e16d1b0"
 slug: "/fr/docs/stdlib/runtime"
 ---
 
@@ -42,6 +42,18 @@ Tout ce qui est documenté ici correspond aux sources `.vr` dans
 `core/runtime/`. Les éléments marqués *(protocole)* sont des interfaces typées
 implémentées par plusieurs profils ; les éléments marqués *(enregistrement)*
 sont des types concrets.
+
+## Choisir une surface du runtime {#choosing-a-runtime-surface}
+
+| Objectif | Sous-module | Types clés et points d’entrée |
+|---|---|---|
+| Transporter les piliers mémoire, capacité, récupération et concurrence par tâche | `core.runtime.env` | `ExecutionEnv.new()`, `root.fork()`, `MemoryContext`, `CapabilityContext` |
+| Sélectionner un profil de runtime cible (`full`, `single_thread`, `no_async`, `embedded`) | `core.runtime.config` | `RuntimeConfig`, `RuntimeInitError`, `RuntimeIoDriver`, `IoOp` |
+| Superviser des tâches enfants redémarrables et des arbres de supervision | `core.runtime.supervisor` | `Supervisor`, `SupervisorHandle`, `ChildSpec`, `RestartStrategy` |
+| Réessayer les défaillances transitoires ou interrompre les erreurs en cascade | `core.runtime.recovery` | `RecoveryRetryPolicy`, `RecoveryBackoffStrategy`, `RecoveryCircuitBreaker` |
+| Décharger le travail bloquant vers des threads de travailleurs bornés | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
+| Lancer ou inspecter directement des threads OS | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
+| Arènes d’allocation à tampon fixe / sans tas | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
 
 ## Vue d’ensemble du statut des sous-modules {#submodule-status-overview}
 

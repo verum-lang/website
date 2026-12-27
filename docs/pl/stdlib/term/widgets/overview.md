@@ -4,7 +4,7 @@ title: "Katalog widżetów"
 description: "Przegląd wszystkich wbudowanych widżetów wraz z minimalnym przykładem dla każdego z nich."
 locale: "pl"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "94b297c2bf2ebb38"
+canonicalSha256: "a6181d483dfd4c78"
 slug: "/pl/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Katalog 19 wbudowanych widżetów w core.term.widget; zestawy testów widżetów w core-tests/term/widget/ są obecnie niezweryfikowane w INVENTORY.md."
@@ -61,7 +61,7 @@ Paragraph.new()
 
 ## Listy i tabele {#lists-tables}
 
-Widżety stanowe renderują do `&mut Buffer` (`buf`) obok `&mut state` (`Frame.buffer` jest prywatne; wewnątrz `Model.view` użyj `frame.render_widget(&widget, area)` dla widżetów bezstanowych lub adaptera `Widget`).
+Wewnątrz `Model.view(&self, frame: &mut Frame)` renderuj widżety stanowe za pomocą `frame.render_stateful_widget(widget, area, &mut state)` (albo renderuj bezpośrednio do samodzielnego `&mut Buffer` w testach jednostkowych i własnych potokach, lub zapożycz `frame.buffer_mut()` dla funkcji pomocniczych takich jak `TermSplit.render_divider`).
 
 ### `SelectableList` {#selectablelist}
 Przewijalna lista jednokrotnego wyboru. `new` oraz `highlight_symbol` przyjmują wartości na własność

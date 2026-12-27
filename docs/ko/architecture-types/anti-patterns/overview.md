@@ -5,7 +5,7 @@ description: "ATS-V가 다섯 개 밴드(core, ontology, MTAC, CVE 발화 위생
 slug: "/ko/docs/architecture-types/anti-patterns"
 locale: "ko"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # 안티패턴 카탈로그 — 개요 {#anti-pattern-catalog-overview}
@@ -21,6 +21,27 @@ Verum용 아키텍처 타입 시스템(ATS-V)은 **46가지 아키텍처 결함�
 통해 *열거 가능(enumerable)*하며 *추가 전용(append-only)*입니다. 향후
 버전에서는 새 코드를 추가할 수 있지만, 기존 코드는 번호를 다시 매기거나
 재사용하지 않습니다.
+
+## `AP-001` 위반 진단 및 수정 {#diagnose-and-fix-ap-001}
+
+`src/fetcher.vr`이 `@arch_module`의 `requires` 목록에 `Capability.Network`를 선언하지 않고 아웃바운드 TCP 연결을 연다고 가정해 보겠습니다:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **모듈 검사:** `verum arch check src/fetcher.vr`을 실행합니다(또는 작성된 핀과 추론된 역량 표면을 비교하려면 `verum arch query src/fetcher.vr --json`을 실행합니다).
+2. **진단 확인:** 추론된 본문이 `requires`에 없는 `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`를 사용하므로 ATS-V가 **`AP-001` (`CapabilityEscalation`)**을 보고합니다.
+3. **두 가지 방법 중 하나로 수정:**
+   - **역량 인가:** `requires: [...]`에 `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`를 추가합니다(네트워크 경계를 넘는 경우 `AP-014`를 방지하기 위해 `preserves: [...]`에 `BoundaryInvariant.AuthenticatedFirst`도 함께 추가).
+   - **의도치 않은 호출 제거:** 본문이 `requires: []`와 일치하도록(예: 테스트에서 읽기 전용 모의 컨텍스트 주입) 해당 호출을 제거합니다.
+4. **재확인:** `verum arch check src/fetcher.vr` 및 `verum audit --arch-discharges`를 다시 실행하여 위반이 0건인지 확인합니다.
 
 ## 1. 다섯 개 밴드 {#1-the-four-bands}
 

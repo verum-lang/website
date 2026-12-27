@@ -27,6 +27,15 @@ subject to CLI portability and consistent API semantics. See the
 Most user code never imports `sys` directly. This page is for runtime
 authors, driver writers, and kernel engineers.
 
+### Choosing a `core.sys` surface {#choosing-a-sys-surface}
+
+| Goal | Prefer | Notes |
+|---|---|---|
+| Portable file, process, time, or socket I/O in apps | [`core.io`](./io.md), [`core.net`](./net.md), [`core.time`](./time.md) | Higher-level APIs built over `core.sys` with portable ergonomics |
+| Portable low-level descriptors, errors, and wrapped OS ops | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | Cross-platform `FileDesc`, `OSError` / `OSErrorKind`, `IOVec`, and multiplexer abstractions |
+| Platform-specific syscalls, Mach/Win32 APIs, or Linux eBPF | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Gated by `@cfg(target_os = "...")`; inspect platform coverage below |
+| Bare-metal, firmware, MMIO registers, or no-runtime targets | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Excluded from the default host bake; enabled under bare-metal/embedded profiles |
+
 ### Ring layering
 
 | Submodule | Ring | Role |

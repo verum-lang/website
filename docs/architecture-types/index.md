@@ -19,6 +19,29 @@ primitives, their compositional discipline, the canonical
 (developer-facing ergonomics + auditor-facing rigor) that ATS-V
 exposes.
 
+## Quick start {#quick-start}
+
+Annotate a module with `@arch_module(...)`, then inspect and check its architectural shape from the CLI:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    exposes:    [Capability.Read(ResourceTag.File("./config"))],
+    requires:   [Capability.Read(ResourceTag.Logger)],
+    at_tier:    Tier.Aot,
+)
+module my_app.config_loader;
+```
+
+```bash
+verum arch query src/config_loader.vr --json   # inferred capabilities vs @arch_module pin
+verum arch check src/config_loader.vr          # run the anti-pattern catalog against the module
+verum arch explain src/config_loader.vr        # human-readable Shape + suggestions
+verum arch catalog                             # list canonical ATS-V-AP-NNN codes
+```
+
 ## 1. The drift problem
 
 Every long-lived system carries two architectural artefacts:

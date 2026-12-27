@@ -6,7 +6,7 @@ status: partial
 status_detail: "傘狀重新匯出、URL、CIDR、HTTP 快取、HTTP 範圍與 URI 範本模組皆已在直譯器下通過驗證；TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket 測試套件目前僅具備 partial 或 regression-only 覆蓋率，尚待完整的跨層級與實際通訊端測試架構。"
 locale: "zh-tw"
 canonicalId: "stdlib/net"
-canonicalSha256: "6dc3013b90c810c9"
+canonicalSha256: "cab8c4053d3d3cb0"
 slug: "/zh-tw/docs/stdlib/net"
 ---
 
@@ -54,11 +54,15 @@ slug: "/zh-tw/docs/stdlib/net"
 
 ## 選擇合適的層級 {#choosing-the-right-layer}
 
-- **原始位元組串流或資料報**：使用 `core.net.tcp`（`TcpStream`/`TcpListener`）、`core.net.udp`（`UdpSocket`）或 `core.net.unix`（`UnixStream`/`UnixListener`）。
-- **加密 TCP 傳輸**：使用 `core.net.tls`（`TlsStream`、`TlsConnector`、`TlsAcceptor`）包裝 `TcpStream`。
-- **HTTP 用戶端請求**：HTTP/1.1 請使用 `core.net.http1_client.Http1Client`，基於 QUIC 的 HTTP/3 請使用 `core.net.http3.Http3Client`。
-- **HTTP 伺服器與反向代理**：在 [`core.net.weft`](/zh-tw/docs/stdlib/net/weft/overview) 上建構處理器與路由器，並從 [`core.net.proxy`](/zh-tw/docs/stdlib/proxy) 組合韌性層。
-- **線路協定引擎**：實作自訂協定驅動程式時，可直接使用 `core.net.http2`、`core.net.quic`、`core.net.h3`、`core.net.tls13` 或 `core.net.websocket`。
+| 需求 | 主要模組 | 關鍵型別與進入點 |
+|---|---|---|
+| 剖析 IP、CIDR 或 URL（無 I/O） | `core.net.addr`、`core.net.cidr`、`core.net.url` | `IpAddr`、`SocketAddr`、`Cidr`、`Url`、`UriTemplate` |
+| 原始 TCP、UDP 或 Unix 網域通訊端 | `core.net.tcp`、`core.net.udp`、`core.net.unix` | `TcpStream`、`TcpListener`、`UdpSocket`、`UnixStream` |
+| 加密 TCP 傳輸（TLS 1.3） | `core.net.tls`（引擎：[`core.net.tls13`](/zh-tw/docs/stdlib/net/tls/)） | `TlsStream`、`TlsConnector`、`TlsAcceptor`、`SystemCerts` |
+| 對外 HTTP/1.1 或 HTTP/3 用戶端 | `core.net.http1_client`、[`core.net.http3`](/zh-tw/docs/stdlib/net/http3/) | `Http1Client`、`Http3Client`、`Request`、`Response` |
+| 正式環境 HTTP 伺服器與中介軟體 | [`core.net.weft`](/zh-tw/docs/stdlib/net/weft/overview) | `Router`、`Handler`、`ServiceBuilder`、背壓與 SPIFFE 層 |
+| 負載平衡、健康檢查與韌性 | [`core.net.proxy`](/zh-tw/docs/stdlib/proxy) | `UpstreamPool`、`LbPool`、`ActiveHealthChecker`、`CircuitBreakerLayer`、`RetryLayer` |
+| 自訂線路協定驅動程式 | [`core.net.http2`](/zh-tw/docs/stdlib/http2)、[`core.net.quic`](/zh-tw/docs/stdlib/net/quic/)、`core.net.h3`、`core.net.websocket` | HPACK/QPACK 編解碼器、QUIC v1 傳輸、`WsFrame` |
 
 ## 位址與 URL（`addr`、`resolve`、`url`） {#addresses-and-urls-addr-resolve-url}
 

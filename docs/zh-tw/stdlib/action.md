@@ -7,7 +7,7 @@ status_detail: "core-tests/action/gauge 具備部分來源 VBC 與原生 LLVM �
 slug: "/zh-tw/docs/stdlib/action"
 locale: "zh-tw"
 canonicalId: "stdlib/action"
-canonicalSha256: "8d9bd4f29ebd676b"
+canonicalSha256: "d3e43c04627c3614"
 ---
 
 # `core.action` — DC 端的 Diakrisis 施行 {#core-action-the-dc-side-diakrisis-enactments}
@@ -21,6 +21,15 @@ canonicalSha256: "8d9bd4f29ebd676b"
 AC/OC 對偶的這兩個半部透過 Diakrisis 定理 108.T（AC/OC Morita 對偶）相連結：每一個 `Articulation` α 都有一個正準語法自我施行 `epsilon(α)`，而每一個 `Enactment` 都攜帶一個透過 `alpha_of(e)` 復原的唯一 `Articulation`。`α ⊣ ε` 的單位恆等式（unit identity）直接成立，而餘單位恆等式（counit identity）則透過 `core.action.gauge` 在規範正準化（gauge canonicalisation）的意義下獲得見證。
 
 關於概念背景，請參閱[驗證 → actic-dual](../verification/actic-dual.md)。
+
+## 選擇 `core.action` 子模組 {#choosing-an-action-submodule}
+
+| 目標 | 建議從以下開始 | 關鍵型別與進入點 |
+|---|---|---|
+| 記錄 ε-原語、組合施行並驗證規範一致性 | `primitives`、`articulation`、`enactments`、`gauge`、`verify` | `Primitive`、`Articulation`、`Enactment`、`canonicalise`、`gauge_equivalent`、`CoherenceMonitor`、`ConsistencyReport` |
+| 分類效應交換性與 Kleisli 單子定律 | `effects`、`monads` | `EffectMonad`、`StrongMonad`、`Commutative`、`EffectKind`、具體 `Pure`/`Reader`/`Writer`/`State`/`Io` 模型 |
+| 檢查 Girard 風格的有界 ludics 正交性與切消（cut-elimination） | `ludics`、`ludics_lazy` | `Locus`、`Design`、`LazyDesign`、`bounded_cut_elim`、`OrthogonalityVerdict` |
+| 日常應用程式依賴注入或錯誤處理（非 Diakrisis 記錄） | [`core.context`](./context.md) / [`core.base`](./base.md) | `using [...]` / `provide`、`Maybe<T>`、`Result<T, E>` |
 
 ## 模組概覽 {#module-overview}
 

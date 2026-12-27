@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.base 하위 모듈 전반에서 인터프리터 적합성 스위트가 통과하며(INVENTORY.md에서 base/env 및 base/coercion은 complete로, 핵심 타입은 partial로 표시됨), 네이티브 AOT 동등성과 남은 iterator/data/display 경계 사례는 하위 모듈별로 계속 추적되고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/base"
-canonicalSha256: "1cfb1e6e91a71860"
+canonicalSha256: "b8c38b01166224c4"
 slug: "/ko/docs/stdlib/base"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     assert(current.cmp(&target) is Ordering.Less);
 }
 ```
+
+### `Result` 및 `Maybe` 콤비네이터 치트 시트 {#result-maybe-cheat-sheet}
+
+| 연산 | `Maybe<T>` | `Result<T, E>` | 용도 |
+|---|---|---|---|
+| 내부 값 변환 | `m.map(f)` | `r.map(f)` | `Some`/`Ok`에는 `f`를 적용하고 `None`/`Err`는 그대로 유지 |
+| 오류 값 변환 | — | `r.map_err(f)` | 오류 타입 `E`를 `E2`로 변환 |
+| 실패 가능한 단계 연쇄 | `m.and_then(f)` | `r.and_then(f)` | 또 다른 `Maybe`/`Result`를 반환하는 flat-map |
+| 대체값으로 복구 | `m.or_else(f)` | `r.or_else(f)` | `None`/`Err`일 때 대체 `Maybe`/`Result` 계산 |
+| 기본값으로 추출 | `m.unwrap_or(v)` / `m.unwrap_or_else(f)` | `r.unwrap_or(v)` / `r.unwrap_or_else(f)` | 패닉 없이 `T` 생성 |
+| `Maybe` ↔ `Result` 브리지 | `m.ok_or(err)` / `m.ok_or_else(f)` | `r.ok()` / `r.err()` | 부재 값과 타입 지정 오류 간 변환 |
+| 조기 반환 전파 | `m?` | `r?` | `None` 또는 `Err(e)`를 둘러싼 함수로 전파 |
+| 스코프 복구 | `match m { ... }` | `try { ... } recover \|e\| { ... }` | 블록 전반에서 구조화된 오류 처리 |
 
 ### 하위 모듈 색인 {#submodule-index}
 

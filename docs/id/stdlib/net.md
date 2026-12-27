@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ekspor ulang payung, URL, CIDR, cache HTTP, rentang HTTP, dan modul templat URI terverifikasi di bawah interpreter; rangkaian TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket memiliki cakupan parsial atau hanya regresi sembari menunggu harness lintas tingkat dan soket langsung yang lengkap."
 locale: "id"
 canonicalId: "stdlib/net"
-canonicalSha256: "6dc3013b90c810c9"
+canonicalSha256: "cab8c4053d3d3cb0"
 slug: "/id/docs/stdlib/net"
 ---
 
@@ -67,11 +67,15 @@ Dua modul internal tambahan (`public(in core.net)`) mendukung transpor dan kodek
 
 ## Memilih lapisan yang tepat {#choosing-the-right-layer}
 
-- **Aliran byte mentah atau datagram**: gunakan `core.net.tcp` (`TcpStream`/`TcpListener`), `core.net.udp` (`UdpSocket`), atau `core.net.unix` (`UnixStream`/`UnixListener`).
-- **Transpor TCP terenkripsi**: bungkus `TcpStream` dengan `core.net.tls` (`TlsStream`, `TlsConnector`, `TlsAcceptor`).
-- **Permintaan klien HTTP**: gunakan `core.net.http1_client.Http1Client` untuk HTTP/1.1 atau `core.net.http3.Http3Client` untuk HTTP/3 di atas QUIC.
-- **Server HTTP dan proksi terbalik**: bangun penangan dan router pada [`core.net.weft`](/id/docs/stdlib/net/weft/overview) dan komposisikan lapisan ketahanan dari [`core.net.proxy`](/id/docs/stdlib/proxy).
-- **Mesin protokol kawat**: gunakan `core.net.http2`, `core.net.quic`, `core.net.h3`, `core.net.tls13`, atau `core.net.websocket` secara langsung saat mengimplementasikan driver protokol kustom.
+| Kebutuhan | Modul utama | Tipe & titik masuk utama |
+|---|---|---|
+| Mengurai IP, CIDR, atau URL (tanpa I/O) | `core.net.addr`, `core.net.cidr`, `core.net.url` | `IpAddr`, `SocketAddr`, `Cidr`, `Url`, `UriTemplate` |
+| Soket TCP, UDP, atau domain Unix mentah | `core.net.tcp`, `core.net.udp`, `core.net.unix` | `TcpStream`, `TcpListener`, `UdpSocket`, `UnixStream` |
+| Transpor TCP terenkripsi (TLS 1.3) | `core.net.tls` (mesin: [`core.net.tls13`](/id/docs/stdlib/net/tls/)) | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Klien HTTP/1.1 atau HTTP/3 keluar | `core.net.http1_client`, [`core.net.http3`](/id/docs/stdlib/net/http3/) | `Http1Client`, `Http3Client`, `Request`, `Response` |
+| Server HTTP & middleware produksi | [`core.net.weft`](/id/docs/stdlib/net/weft/overview) | `Router`, `Handler`, `ServiceBuilder`, lapisan tekanan balik & SPIFFE |
+| Penyeimbangan beban, pemeriksaan kesehatan, ketahanan | [`core.net.proxy`](/id/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer` |
+| Driver protokol kawat kustom | [`core.net.http2`](/id/docs/stdlib/http2), [`core.net.quic`](/id/docs/stdlib/net/quic/), `core.net.h3`, `core.net.websocket` | Kodek HPACK/QPACK, transpor QUIC v1, `WsFrame` |
 
 ## Alamat dan URL (`addr`, `resolve`, `url`) {#addresses-and-urls-addr-resolve-url}
 

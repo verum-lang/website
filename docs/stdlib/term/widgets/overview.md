@@ -57,7 +57,7 @@ Paragraph.new()
 
 ## Lists & tables
 
-Stateful widgets render into an `&mut Buffer` (`buf`) alongside `&mut state` (`Frame.buffer` is private; inside `Model.view`, use `frame.render_widget(&widget, area)` for stateless widgets or a `Widget` adapter).
+Inside `Model.view(&self, frame: &mut Frame)`, render stateful widgets with `frame.render_stateful_widget(widget, area, &mut state)` (or render directly into a standalone `&mut Buffer` in unit tests and custom pipelines, or borrow `frame.buffer_mut()` for helpers like `TermSplit.render_divider`).
 
 ### `SelectableList`
 Scrollable single-select list. `new` and `highlight_symbol` take owned values

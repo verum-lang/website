@@ -5,7 +5,7 @@ description: "Empat puluh enam cacat arsitektural kanonis yang dideteksi ATS-V d
 slug: "/id/docs/architecture-types/anti-patterns"
 locale: "id"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # Katalog antipola — ringkasan {#anti-pattern-catalog-overview}
@@ -22,6 +22,27 @@ mengikuti katalog tersebut secara langsung. Katalog ini *dapat dienumerasi* mela
 `verum audit --arch-discharges` dan bersifat *hanya-tambah* (*append-only*): versi
 mendatang dapat menambahkan kode baru, sementara kode yang sudah ada tidak pernah
 dinomori ulang ataupun digunakan kembali.
+
+## Mendiagnosis dan memperbaiki pelanggaran `AP-001` {#diagnose-and-fix-ap-001}
+
+Misalkan `src/fetcher.vr` membuka koneksi TCP keluar tanpa mendeklarasikan `Capability.Network` dalam daftar `requires` pada `@arch_module`-nya:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **Periksa modul:** jalankan `verum arch check src/fetcher.vr` (atau `verum arch query src/fetcher.vr --json` untuk membandingkan permukaan kapabilitas terinferensi dengan pin yang ditulis).
+2. **Baca diagnostik:** ATS-V melaporkan **`AP-001` (`CapabilityEscalation`)** karena badan terinferensi menggunakan `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` yang tidak ada dalam `requires`.
+3. **Perbaiki dengan salah satu dari dua cara:**
+   - **Otorisasi kapabilitas** dengan menambahkan `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` ke `requires: [...]` (dan `BoundaryInvariant.AuthenticatedFirst` ke `preserves: [...]` jika melintasi batas jaringan, untuk menghindari `AP-014`).
+   - **Hapus pemanggilan yang tidak disengaja** (misalnya, suntikkan konteks tiruan baca-saja dalam pengujian) agar badan cocok dengan `requires: []`.
+4. **Jalankan ulang** `verum arch check src/fetcher.vr` dan `verum audit --arch-discharges` untuk memastikan tidak ada pelanggaran.
 
 ## 1. Lima pita {#1-the-four-bands}
 

@@ -5,7 +5,7 @@ description: "ATS-V が 5 つのバンド（コア、存在論、MTAC、CVE 分�
 slug: "/ja/docs/architecture-types/anti-patterns"
 locale: "ja"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # アンチパターンカタログ — 概要 {#anti-pattern-catalog-overview}
@@ -13,6 +13,27 @@ canonicalSha256: "0df0ac8837192807"
 Verum のアーキテクチャ型システム（Architectural Type System for Verum, ATS-V）は **46 個のアーキテクチャ欠陥の正準カタログ**を管理しており、各項目は `crates/verum_kernel/src/arch_anti_pattern.rs` で検査される述語として登録され、`core/architecture/anti_patterns.vr` にミラーリングされている。本ページはこのカタログを索引化し、証明の誠実性バンド（`AP-041` .. `AP-046`）を解説するとともに、バンド別のリファレンスページへのリンクを提供する。
 
 閉じた列挙型 `AntiPatternCode` が唯一の信頼できる情報源（single source of truth）であり、ドキュメントはカタログに直接従う。カタログは `verum audit --arch-discharges` によって*列挙可能（enumerable）*であり、かつ*追記専用（append-only）*である。将来のバージョンで新しいコードが追加されることはあっても、既存のコードが番号付けし直されたり再利用されたりすることはない。
+
+## `AP-001` 違反の診断と修正 {#diagnose-and-fix-ap-001}
+
+`src/fetcher.vr` が `@arch_module` の `requires` リストに `Capability.Network` を宣言せずにアウトバウンド TCP 接続を開いているとします：
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **モジュールを確認する:** `verum arch check src/fetcher.vr` を実行します（または `verum arch query src/fetcher.vr --json` で推論されたケイパビリティ面と記述されたピン留めとの差分を確認します）。
+2. **診断を読む:** 推論された本体が `requires` に存在しない `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` を使用しているため、ATS-V は **`AP-001` (`CapabilityEscalation`)** を報告します。
+3. **次のいずれかの方法で修正する:**
+   - `requires: [...]` に `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` を追加して**ケイパビリティを認可する**（ネットワーク境界を越える場合は `AP-014` を避けるため `preserves: [...]` に `BoundaryInvariant.AuthenticatedFirst` も追加します）。
+   - 本体が `requires: []` と一致するように**意図しない呼び出しを削除する**（たとえばテストで読み取り専用のモックコンテキストを注入します）。
+4. `verum arch check src/fetcher.vr` と `verum audit --arch-discharges` を**再実行して**違反がゼロであることを確認します。
 
 ## 1. 5 つのバンド {#1-the-four-bands}
 

@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — Diagnosen, Vervollständigung, Hover, Verfeinerungs-Gegenbeispiele, CBGR-Hinweise.
 locale: "de"
 canonicalId: "tooling/lsp"
-canonicalSha256: "82eb777b12ff0591"
+canonicalSha256: "c3e1ab915d29a4f2"
 slug: "/de/docs/tooling/lsp"
 ---
 
@@ -17,6 +17,14 @@ Protocol 3.17** über stdin/stdout und unterstützt außerdem
 Windows-Named-Pipe `\\.\pipe\verum-lsp`). Jeder gängige Editor kann sich damit
 verbinden. Der Server teilt sich seine Indexierungs-Infrastruktur mit
 [Studio](/de/docs/tooling/studio) und der REPL.
+
+## LSP-Einrichtung in 60 Sekunden überprüfen {#verify-lsp-in-60-seconds}
+
+1. **Prüfen, ob die Server-Binärdatei startet:** Führen Sie `verum lsp --help` aus und vergewissern Sie sich, dass Ihr Editor auf dieselbe ausführbare `verum`-Datei in `PATH` verweist (verwenden Sie `verum doctor`, um die Verfügbarkeit der Stdlib-Metadaten zu prüfen).
+2. **Transportmodus prüfen:** Die meisten Editoren starten `verum lsp` über stdio; für Remote-Debugging oder manuelle Inspektion übergeben Sie `--transport socket --port 9257` oder `--transport pipe`.
+3. **Live-Analyseumfang inspizieren:** Bewegen Sie den Mauszeiger über ein Präludium-Symbol (`List`, `Maybe`) oder einen `mount core.*`-Import. Wenn Diagnosen fehlende Stdlib-Metadaten in einem eigenständigen Host melden, prüfen Sie, ob das eingebettete `.core_metadata`-Artefakt der Release-Binärdatei intakt ist.
+4. **Skript- vs. Modulmodus abgleichen:** Dateien ohne `#!` oder `// /// script`-Frontmatter verwenden standardmäßig Modulsyntax; öffnen Sie Top-Level-Scratch-Skripte mit `languageId: "verum-script"` oder fügen Sie einen Skript-Header hinzu.
+5. **Gesamtprojekt-Prüfungen bestätigen:** Der LSP prüft geöffnete Puffer und referenzierte Abhängigkeitsdeklarationen für Feedback mit geringer Latenz; führen Sie `verum check` oder `verum verify` über die CLI aus, um vollständige Projekt-Builds und Vertragsprüfungen abzuschließen.
 
 ## Funktionen {#features}
 

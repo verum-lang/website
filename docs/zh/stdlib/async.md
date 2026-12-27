@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性覆盖范围因 API 和后端而异。部分异步程序可以原生编译并运行，但这并不代表对每个执行器、截止时间、取消或清理路径都已实现等价支持。本页给出的 LocalExecutor 调用序列一旦有任务需要驱动就会发生 panic，block_on 也会失败；通过 spawn 并 await 其句柄可以正常工作——参见 LocalExecutor 一节。"
 locale: "zh"
 canonicalId: "stdlib/async"
-canonicalSha256: "78aefd78add3112a"
+canonicalSha256: "62a236f2253073fa"
 slug: "/zh/docs/stdlib/async"
 ---
 
@@ -15,6 +15,23 @@ slug: "/zh/docs/stdlib/async"
 **后端检查：** 解释器的 HTTP 检查覆盖了二进制响应、响应头截止时间、读取前取消以及针对缓慢到达响应头的总体截止时间。同一套完整的 HTTP 路径缺乏原生 AOT 验证。原生后端检查覆盖了及早（eager）处理器成功执行、类型化错误与被捕获的 panic；它们并不代表通用取消或资源清理的正确性。参见[及早异步求值](/zh/docs/language/async-concurrency#async-functions)与[守卫生命周期](/zh/docs/language/async-concurrency#mutex-rwlock)。
 
 位于 **Ring 3（`runtime`）**的完整异步工具集：`Future` 协议、执行器、通道、异步流、定时器与间隔器、结构化并发（`nursery`）、竞速（`select`）、异步 I/O 协议、panic 隔离栅、诊断信息、熔断器、重试策略以及并行辅助函数。
+
+## 选择异步原语 {#choosing-an-async-primitive}
+
+请优先从匹配你协作模式的高层原语入手；仅在实现自定义 Future 或流时，才需要下探到下文的 `Poll<T>` 与 `Waker`。
+
+| 需求 | 使用 | 模块 |
+|---|---|---|
+| 单个异步操作 | `async fn` + `.await` | 语言内建 + `core.async.future` |
+| 受限于作用域的并发子任务 | `nursery { ... }` / `NurseryErrorBehavior` | `core.async.nursery` |
+| 分离的后台任务 | `spawn` + `JoinHandle<T>` | `core.async.task`、`core.async.spawn_with` |
+| 点对点消息传递（MPSC / 有界） | `channel` / `Sender` / `Receiver` | `core.async.channel` |
+| 一对多扇出事件 | `BroadcastChannel` / `LagPolicy` | `core.async.broadcast` |
+| 竞速多个异步分支 | `select { ... }` / `Either<A, B>` | `core.async.select` |
+| 异步值序列 | `Stream` / `AsyncIterator` | `core.async.stream`、`core.async.async_iterator` |
+| 限制并发操作数量 | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
+| 休眠、超时或周期性滴答 | `sleep`、`timeout`、`Interval`、`Backoff` | `core.async.timer`、`core.async.interval`、`core.async.backoff` |
+| 在显式 Future 内部隔离 panic | `panic_safe(future)` | `core.async.panic_fence` |
 
 ## 模块状态 {#module-status}
 

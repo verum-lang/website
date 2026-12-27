@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengikatan syscall platform, jembatan waktu/proses/memori OS, dan abstraksi V-LLSI memiliki cakupan interpreter dan natif berstatus partial di Linux, macOS, serta Windows; modul tertanam dan tanpa-runtime bergerbang-build dan diuji secara terpisah."
 locale: "id"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/id/docs/stdlib/sys"
 ---
 
@@ -29,6 +29,15 @@ libc/pustaka sistem, dengan tetap tunduk pada portabilitas CLI dan semantik API 
 
 Sebagian besar kode pengguna tidak pernah mengimpor `sys` secara langsung. Halaman ini ditujukan bagi
 penulis runtime, penulis driver, dan insinyur kernel.
+
+### Memilih permukaan `core.sys` {#choosing-a-sys-surface}
+
+| Tujuan | Utamakan | Catatan |
+|---|---|---|
+| I/O berkas, proses, waktu, atau soket yang portabel dalam aplikasi | [`core.io`](./io.md), [`core.net`](./net.md), [`core.time`](./time.md) | API tingkat lebih tinggi yang dibangun di atas `core.sys` dengan ergonomi portabel |
+| Deskriptor tingkat rendah portabel, galat, dan operasi OS terbungkus | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | `FileDesc`, `OSError` / `OSErrorKind`, `IOVec`, dan abstraksi multiplexer lintas platform |
+| Syscall spesifik platform, API Mach/Win32, atau eBPF Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Dibatasi oleh `@cfg(target_os = "...")`; periksa cakupan platform di bawah |
+| Bare-metal, firmware, register MMIO, atau target tanpa-runtime | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Dikecualikan dari bake host bawaan; diaktifkan di bawah profil bare-metal/tertanam |
 
 ### Pelapisan cincin {#ring-layering}
 

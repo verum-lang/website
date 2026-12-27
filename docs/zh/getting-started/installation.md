@@ -4,7 +4,7 @@ title: 安装
 description: "查看稳定版的发布情况，安装适用于 Linux、macOS 或 Windows 的开发版，或从源码构建 Verum。"
 locale: "zh"
 canonicalId: "getting-started/installation"
-canonicalSha256: "47abd39a50aaace8"
+canonicalSha256: "5fd85047341cbcb4"
 slug: "/zh/docs/getting-started/installation"
 ---
 
@@ -23,6 +23,18 @@ Verum 以**单个二进制文件**——`verum`——的形式分发，其中完
 请按系统查看校验步骤：[Linux](#linux-x8664)、[macOS](#macos-apple-silicon) 或 [Windows](#windows-x64)。这些命令也适用于[稳定版](#stable-downloads)。
 
 `dev` 构建计划每天在 UTC 06:00 运行，也可手动触发。如果某平台构建失败，发布页可能缺少对应的压缩包。同一标签下的文件会更新。要复现安装环境，请选择[固定版本](#versioned-releases-once-tagged)。
+
+:::tip{title="30 秒验证安装结果"}
+解压或构建 `verum` 后，运行以下三条命令即可确认工具链、内置 SMT 求解器与解释器均已就绪：
+
+```bash
+verum --version              # 确认当前生效的二进制版本
+verum doctor                 # 检查工具链、标准库归档与环境健康状态
+verum run --interp hello.vr  # 执行最小示例脚本（见 Hello World）
+```
+
+在 CI 中可使用 `verum doctor --strict` 在出现警告时失败，或使用 `verum doctor --json` 获取机器可读输出。
+:::
 
 ## 支持的平台 {#supported-platforms}
 

@@ -4,7 +4,7 @@ title: Verum Studio
 description: 面向本地与远程节点 Verum 编辑、交互式 VBC 调试、Proof Infoview、CBGR 提升、检查点以及经审核智能体协作的浏览器图形化工作区。
 locale: "zh"
 canonicalId: "tooling/studio"
-canonicalSha256: "bf3e1868e7a14922"
+canonicalSha256: "abc758755e9ebd65"
 slug: "/zh/docs/tooling/studio"
 ---
 
@@ -15,6 +15,16 @@ Verum Studio 会在你的浏览器中打开一个工作区。
 如需查看深色与浅色主题并排对比的界面导览，请参阅 **[Verum Studio 概览](/zh/studio)**。
 
 <StudioShot view="workspace" hydrate="visible" locale="zh" />
+
+## 5 分钟 Studio 快速上手 {#five-minute-studio-tour}
+
+首次使用 Verum Studio？按照以下五个步骤即可从启动快速进入实时调试与证明检查：
+
+1. **启动：** 运行 `verum studio ./my-project`（或独立运行 `verum-studio --workspace ./my-project`），并在浏览器中打开终端输出的带令牌 URL `http://127.0.0.1:<port>/#<token>`。
+2. **编辑与检查：** 在工作区文件树中打开任意 `.vr` 文件；诊断、悬停类型信息与代码补全均基于共享编译器与 LSP 索引运行。
+3. **运行或调试 VBC：** 触发 Run 在输出面板中实时查看 stdout/stderr，或设置槽位断点并启动交互式 VBC 调试器以检查栈帧与局部变量。
+4. **检查证明与 CBGR：** 将光标置于 `theorem`、`requires`/`ensures` 契约或引用上，即可并排查看 Proof Infoview 义务与 CBGR 层级提升提示。
+5. **检查点与审查：** 在大型重构或经审核的智能体编辑之前捕获工作区检查点，之后可直接从检查点面板进行差异对比或恢复。
 
 ## 启动工作区 {#start-a-workspace}
 

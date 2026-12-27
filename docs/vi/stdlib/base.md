@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch vượt qua trên các mô-đun con core.base (với base/env và base/coercion được đánh dấu complete và các kiểu lõi ở mức partial trong INVENTORY.md); sự tương đương native AOT và các trường hợp biên còn sót của iterator/data/display vẫn đang được theo dõi theo từng mô-đun con."
 locale: "vi"
 canonicalId: "stdlib/base"
-canonicalSha256: "1cfb1e6e91a71860"
+canonicalSha256: "b8c38b01166224c4"
 slug: "/vi/docs/stdlib/base"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     assert(current.cmp(&target) is Ordering.Less);
 }
 ```
+
+### Bảng tra nhanh bộ tổ hợp `Result` và `Maybe` {#result-maybe-cheat-sheet}
+
+| Thao tác | `Maybe<T>` | `Result<T, E>` | Mục đích |
+|---|---|---|---|
+| Biến đổi giá trị bên trong | `m.map(f)` | `r.map(f)` | Áp dụng `f` trên `Some`/`Ok`, giữ nguyên `None`/`Err` |
+| Biến đổi giá trị lỗi | — | `r.map_err(f)` | Chuyển đổi kiểu lỗi `E` sang `E2` |
+| Nối chuỗi bước có thể thất bại | `m.and_then(f)` | `r.and_then(f)` | Flat-map trả về một `Maybe`/`Result` khác |
+| Khôi phục bằng giá trị dự phòng | `m.or_else(f)` | `r.or_else(f)` | Tính `Maybe`/`Result` thay thế khi gặp `None`/`Err` |
+| Trích xuất kèm giá trị mặc định | `m.unwrap_or(v)` / `m.unwrap_or_else(f)` | `r.unwrap_or(v)` / `r.unwrap_or_else(f)` | Tạo ra `T` mà không gây panic |
+| Cầu nối `Maybe` ↔ `Result` | `m.ok_or(err)` / `m.ok_or_else(f)` | `r.ok()` / `r.err()` | Chuyển đổi qua lại giữa giá trị vắng mặt và lỗi có định kiểu |
+| Lan truyền trả về sớm | `m?` | `r?` | Lan truyền `None` hoặc `Err(e)` ra hàm bao quanh |
+| Khôi phục có phạm vi | `match m { ... }` | `try { ... } recover \|e\| { ... }` | Xử lý lỗi có cấu trúc xuyên suốt một khối |
 
 ### Chỉ mục mô-đun con {#submodule-index}
 

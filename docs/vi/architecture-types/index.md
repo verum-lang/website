@@ -5,7 +5,7 @@ description: "Hệ thống Kiểu Kiến trúc của Verum — biến chính ki�
 slug: "/vi/docs/architecture-types"
 locale: "vi"
 canonicalId: "architecture-types/index"
-canonicalSha256: "d0a7d2a2cc3d39e7"
+canonicalSha256: "3ab46da4062596c0"
 ---
 
 # Kiến trúc dưới dạng Kiểu (ATS-V) {#architecture-as-types-ats-v}
@@ -20,6 +20,29 @@ Trang này đóng vai trò điểm khởi đầu về mặt khái niệm. Trang 
 thiệu tám phần tử gốc, kỷ luật tổ hợp của chúng, danh mục 46 phản mẫu
 chuẩn tắc và bề mặt hai đối tượng (tính tiện dụng cho nhà phát triển +
 độ chặt chẽ cho kiểm toán viên) mà ATS-V cung cấp.
+
+## Khởi đầu nhanh {#quick-start}
+
+Chú thích một mô-đun bằng `@arch_module(...)`, sau đó kiểm tra và đối chiếu hình dạng kiến trúc của nó từ CLI:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    exposes:    [Capability.Read(ResourceTag.File("./config"))],
+    requires:   [Capability.Read(ResourceTag.Logger)],
+    at_tier:    Tier.Aot,
+)
+module my_app.config_loader;
+```
+
+```bash
+verum arch query src/config_loader.vr --json   # năng lực suy luận so với ghim @arch_module
+verum arch check src/config_loader.vr          # chạy danh mục phản mẫu trên mô-đun
+verum arch explain src/config_loader.vr        # Shape dễ đọc cho người + các gợi ý
+verum arch catalog                             # liệt kê các mã ATS-V-AP-NNN chuẩn tắc
+```
 
 ## 1. Bài toán trôi lệch {#1-the-drift-problem}
 

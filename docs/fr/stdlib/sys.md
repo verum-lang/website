@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les liaisons d'appels système de plateforme, les passerelles temps/processus/mémoire de l'OS et les abstractions V-LLSI disposent d'une couverture partielle en interpréteur et en natif sur Linux, macOS et Windows ; les modules embarqués et no-runtime sont conditionnés à la compilation et testés séparément."
 locale: "fr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/fr/docs/stdlib/sys"
 ---
 
@@ -30,6 +30,15 @@ d'une sémantique d'API cohérente. Voir [l'état sans libc AOT et la frontière
 
 La plupart du code utilisateur n'importe jamais `sys` directement. Cette page
 s'adresse aux auteurs de runtime, aux développeurs de pilotes et aux ingénieurs noyau.
+
+### Choisir une surface de `core.sys` {#choosing-a-sys-surface}
+
+| Objectif | Privilégier | Notes |
+|---|---|---|
+| E/S portables sur fichiers, processus, temps ou sockets dans les applications | [`core.io`](./io.md), [`core.net`](./net.md), [`core.time`](./time.md) | API de plus haut niveau bâties sur `core.sys` avec une ergonomie portable |
+| Descripteurs bas niveau portables, erreurs et opérations OS encapsulées | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | Abstractions multiplateformes `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` et multiplexeurs |
+| Appels système propres à la plateforme, API Mach/Win32 ou eBPF Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Conditionnés par `@cfg(target_os = "...")` ; consultez la couverture par plateforme ci-dessous |
+| Cibles bare-metal, micrologiciels, registres MMIO ou sans runtime | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Exclus de la compilation hôte par défaut ; activés sous les profils bare-metal/embedded |
 
 ### Stratification en anneaux {#ring-layering}
 

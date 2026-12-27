@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các liên kết lời gọi hệ thống nền tảng, cầu nối thời gian/tiến trình/bộ nhớ của hệ điều hành và các lớp trừu tượng V-LLSI có độ bao phủ một phần trên trình thông dịch và native trên Linux, macOS và Windows; các mô-đun embedded và no-runtime được kiểm soát bằng cờ biên dịch và kiểm thử riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/vi/docs/stdlib/sys"
 ---
 
@@ -30,6 +30,15 @@ hệ thống, tuân theo tính khả chuyển của CLI và ngữ nghĩa API nh�
 
 Hầu hết mã người dùng không bao giờ nhập trực tiếp `sys`. Trang này dành cho
 tác giả runtime, người viết trình điều khiển và kỹ sư hạt nhân.
+
+### Chọn một bề mặt `core.sys` {#choosing-a-sys-surface}
+
+| Mục tiêu | Nên dùng | Ghi chú |
+|---|---|---|
+| I/O tệp, tiến trình, thời gian hoặc socket khả chuyển trong ứng dụng | [`core.io`](./io.md), [`core.net`](./net.md), [`core.time`](./time.md) | Các API bậc cao xây dựng trên `core.sys` với tính tiện dụng khả chuyển |
+| Bộ mô tả tầng thấp khả chuyển, lỗi và các thao tác HĐH đã bọc | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` đa nền tảng và các lớp trừu tượng bộ đa kênh |
+| Lời gọi hệ thống đặc thù nền tảng, API Mach/Win32 hoặc eBPF trên Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Được bảo vệ bởi `@cfg(target_os = "...")`; kiểm tra phạm vi hỗ trợ nền tảng bên dưới |
+| Bare-metal, firmware, thanh ghi MMIO hoặc đích không có runtime | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Bị loại khỏi bản đóng gói máy chủ mặc định; được bật dưới hồ sơ bare-metal/embedded |
 
 ### Phân tầng vòng {#ring-layering}
 

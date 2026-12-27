@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uyumluluk kapsamı API'ye ve arka uca göre değişir. Bazı asenkron programlar yerel (native) olarak derlenip çalışır; ancak bu durum her yürütücü, son tarih, iptal veya temizleme yolu için eşitlik sağlamaz. Bu sayfanın önerdiği LocalExecutor dizisi sürülecek bir görev alır almaz panik verir ve block_on da başarısız olur; spawn ve ardından tutamacı await etmek çalışır — LocalExecutor bölümüne bakın."
 locale: "tr"
 canonicalId: "stdlib/async"
-canonicalSha256: "78aefd78add3112a"
+canonicalSha256: "62a236f2253073fa"
 slug: "/tr/docs/stdlib/async"
 ---
 
@@ -26,6 +26,23 @@ yürütücüler, kanallar, asenkron akışlar, zamanlayıcılar ve aralıklar,
 yapısal eşzamanlılık (`nursery`), yarıştırma (`select`), asenkron G/Ç
 protokolleri, panik sınırları, tanılama, devre kesiciler, yeniden deneme
 politikaları ve paralel yardımcılar.
+
+## Asenkron ilkel seçme {#choosing-an-async-primitive}
+
+Eşgüdüm örüntünüze uyan üst düzey ilkelle başlayın; yalnızca özel future'lar veya akışlar uygularken aşağıdaki `Poll<T>` ve `Waker` düzeyine inin.
+
+| Gereksinim | Kullanılacak | Modül |
+|---|---|---|
+| Tek asenkron işlem | `async fn` + `.await` | Dil yerleşik özelliği + `core.async.future` |
+| Bir kapsama bağlı eşzamanlı alt görevler | `nursery { ... }` / `NurseryErrorBehavior` | `core.async.nursery` |
+| Ayrılmış arka plan görevi | `spawn` + `JoinHandle<T>` | `core.async.task`, `core.async.spawn_with` |
+| Noktadan noktaya ileti aktarımı (MPSC / sınırlı) | `channel` / `Sender` / `Receiver` | `core.async.channel` |
+| Bire-çok dağıtım (fan-out) olayları | `BroadcastChannel` / `LagPolicy` | `core.async.broadcast` |
+| Birden fazla asenkron dalı yarıştırma | `select { ... }` / `Either<A, B>` | `core.async.select` |
+| Asenkron değer dizisi | `Stream` / `AsyncIterator` | `core.async.stream`, `core.async.async_iterator` |
+| Eşzamanlı işlemleri sınırlama | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
+| Uyku, zaman aşımı veya periyodik tik | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
+| Panikleri açık bir future içinde yalıtma | `panic_safe(future)` | `core.async.panic_fence` |
 
 ## Modül durumu {#module-status}
 

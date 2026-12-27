@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — diagnostica, completamento, hover, controesempi di raffinamento, suggerimenti CBGR.
 locale: "it"
 canonicalId: "tooling/lsp"
-canonicalSha256: "82eb777b12ff0591"
+canonicalSha256: "c3e1ab915d29a4f2"
 slug: "/it/docs/tooling/lsp"
 ---
 
@@ -16,6 +16,14 @@ stdin/stdout per impostazione predefinita, e supporta inoltre `--transport socke
 `/tmp/verum-lsp.sock` o named pipe Windows `\\.\pipe\verum-lsp`). Ogni editor principale
 può connettersi. Il server condivide la propria infrastruttura di indicizzazione con
 [Studio](/it/docs/tooling/studio) e con il REPL.
+
+## Verificare la configurazione LSP in 60 secondi {#verify-lsp-in-60-seconds}
+
+1. **Conferma che il binario del server si avvii:** esegui `verum lsp --help` e verifica che il tuo editor punti allo stesso eseguibile `verum` presente su `PATH` (usa `verum doctor` per verificare la disponibilità dei metadati della stdlib).
+2. **Verifica la modalità di trasporto:** la maggior parte degli editor avvia `verum lsp` su stdio; per debugging remoto o ispezione manuale, passa `--transport socket --port 9257` oppure `--transport pipe`.
+3. **Ispeziona l'ambito dell'analisi live:** passa il cursore su un simbolo del preludio (`List`, `Maybe`) o su un import `mount core.*`. Se la diagnostica segnala metadati della stdlib mancanti in un host autonomo, verifica che l'artefatto `.core_metadata` incorporato nel binario release sia intatto.
+4. **Allinea la modalità script rispetto a modulo:** i file privi di frontmatter `#!` o `// /// script` usano la sintassi dei moduli per impostazione predefinita; apri gli script di prova di primo livello con `languageId: "verum-script"` oppure aggiungi un'intestazione script.
+5. **Conferma i controlli sull'intero progetto:** l'LSP verifica i buffer aperti e le dichiarazioni delle dipendenze referenziate per fornire un feedback a bassa latenza; esegui `verum check` o `verum verify` dalla CLI per la compilazione dell'intero progetto e l'accettazione dei contratti.
 
 ## Funzionalità {#features}
 

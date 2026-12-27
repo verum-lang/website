@@ -4,7 +4,7 @@ title: Installation
 description: "Vérifier la disponibilité de la version stable, installer une version dev pour Linux, macOS ou Windows ou compiler Verum à partir des sources."
 locale: "fr"
 canonicalId: "getting-started/installation"
-canonicalSha256: "47abd39a50aaace8"
+canonicalSha256: "5fd85047341cbcb4"
 slug: "/fr/docs/getting-started/installation"
 ---
 
@@ -25,6 +25,18 @@ Ouvrez la [version dev](https://github.com/verum-lang/verum/releases/tag/dev). C
 Suivez les instructions de vérification pour [Linux](#linux-x8664), [macOS](#macos-apple-silicon) ou [Windows](#windows-x64). Les mêmes commandes fonctionnent pour les [versions stables](#stable-downloads).
 
 La compilation `dev` est programmée chaque jour à 06:00 UTC et peut aussi être lancée manuellement. Si elle échoue pour une plateforme, son archive peut manquer. Les fichiers associés à cette étiquette changent. Pour reproduire une installation, choisissez une [version fixe](#versioned-releases-once-tagged).
+
+:::tip{title="Vérifiez votre installation en 30 secondes"}
+Une fois `verum` extrait ou compilé, exécutez ces trois commandes pour confirmer que votre chaîne d’outils, le solveur SMT intégré et l’interpréteur sont prêts :
+
+```bash
+verum --version              # confirmer la version du binaire actif
+verum doctor                 # vérifier la chaîne d’outils, l’archive stdlib et l’état de l’environnement
+verum run --interp hello.vr  # exécuter un script minimal (voir Hello World)
+```
+
+Utilisez `verum doctor --strict` en CI pour échouer sur les avertissements, ou `verum doctor --json` pour obtenir une sortie exploitable par une machine.
+:::
 
 ## Plateformes prises en charge {#supported-platforms}
 

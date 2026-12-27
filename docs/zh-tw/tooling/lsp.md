@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 診斷、自動完成、懸停資訊、精化型別反例、CBGR 提示。
 locale: "zh-tw"
 canonicalId: "tooling/lsp"
-canonicalSha256: "82eb777b12ff0591"
+canonicalSha256: "c3e1ab915d29a4f2"
 slug: "/zh-tw/docs/tooling/lsp"
 ---
 
@@ -15,6 +15,14 @@ slug: "/zh-tw/docs/tooling/lsp"
 `--transport pipe`（Unix 網域通訊端 `/tmp/verum-lsp.sock` 或 Windows 具名管道
 `\\.\pipe\verum-lsp`）。所有主流編輯器皆可連線。此伺服器與
 [Studio](/zh-tw/docs/tooling/studio) 及 REPL 共用同一套索引基礎設施。
+
+## 在 60 秒內驗證您的 LSP 設定 {#verify-lsp-in-60-seconds}
+
+1. **確認伺服器二進位檔可啟動：** 執行 `verum lsp --help`，並確認您的編輯器指向 `PATH` 上的同一個 `verum` 執行檔（可使用 `verum doctor` 檢查標準程式庫中繼資料的可用性）。
+2. **檢查傳輸模式：** 多數編輯器透過 stdio 啟動 `verum lsp`；若需遠端除錯或手動檢視，請傳入 `--transport socket --port 9257` 或 `--transport pipe`。
+3. **檢視即時分析範圍：** 將游標懸停於前導（prelude）符號（`List`、`Maybe`）或 `mount core.*` 匯入項目上。若獨立宿主中的診斷回報缺少標準程式庫中繼資料，請確認發行版二進位檔內嵌的 `.core_metadata` 成品是否完整。
+4. **比對指令碼與模組模式：** 不含 `#!` 或 `// /// script` 前置中繼資料的檔案預設採用模組語法；請使用 `languageId: "verum-script"` 開啟頂層暫存指令碼，或加上指令碼標頭。
+5. **確認全專案檢查：** LSP 會檢查開啟的緩衝區與參照的相依性宣告以提供低延遲回饋；若需完整的全專案建置與契約驗收，請從 CLI 執行 `verum check` 或 `verum verify`。
 
 ## 功能 {#features}
 

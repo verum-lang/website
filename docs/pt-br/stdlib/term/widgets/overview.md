@@ -4,7 +4,7 @@ title: Catálogo de widgets
 description: Visão geral de cada widget integrado, com um exemplo mínimo para cada um.
 locale: "pt-br"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "94b297c2bf2ebb38"
+canonicalSha256: "a6181d483dfd4c78"
 slug: "/pt-br/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Catálogo dos 19 widgets integrados em core.term.widget; as suítes de teste de widgets em core-tests/term/widget/ estão atualmente não verificadas em INVENTORY.md."
@@ -61,7 +61,7 @@ Paragraph.new()
 
 ## Listas e tabelas {#lists-tables}
 
-Widgets com estado renderizam em um `&mut Buffer` (`buf`) junto com `&mut state` (`Frame.buffer` é privado; dentro de `Model.view`, use `frame.render_widget(&widget, area)` para widgets sem estado ou um adaptador `Widget`).
+Dentro de `Model.view(&self, frame: &mut Frame)`, renderize widgets com estado usando `frame.render_stateful_widget(widget, area, &mut state)` (ou renderize diretamente em um `&mut Buffer` avulso em testes unitários e pipelines personalizados, ou tome `frame.buffer_mut()` emprestado para auxiliares como `TermSplit.render_divider`).
 
 ### `SelectableList` {#selectablelist}
 Lista rolável de seleção única. `new` e `highlight_symbol` recebem valores com posse

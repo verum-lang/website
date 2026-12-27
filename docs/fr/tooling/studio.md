@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Un espace de travail graphique dans le navigateur pour l'édition Verum en local et sur nœud distant, le débogage VBC interactif, Proof Infoview, la promotion CBGR, les points de contrôle et la collaboration supervisée avec des agents."
 locale: "fr"
 canonicalId: "tooling/studio"
-canonicalSha256: "bf3e1868e7a14922"
+canonicalSha256: "abc758755e9ebd65"
 slug: "/fr/docs/tooling/studio"
 ---
 
@@ -17,6 +17,16 @@ visite visuelle avec des captures côte à côte des thèmes sombre et clair, co
 l'**[aperçu de Verum Studio](/fr/studio)**.
 
 <StudioShot view="workspace" hydrate="visible" locale="fr" />
+
+## Tour d’horizon de Studio en 5 minutes {#five-minute-studio-tour}
+
+Vous découvrez Verum Studio ? Suivez ces cinq étapes pour passer du lancement au débogage en direct et à l’inspection des preuves :
+
+1. **Lancer :** exécutez `verum studio ./my-project` (ou le binaire autonome `verum-studio --workspace ./my-project`) et ouvrez l’URL munie d’un jeton `http://127.0.0.1:<port>/#<token>` affichée dans votre terminal.
+2. **Éditer et vérifier :** ouvrez n’importe quel fichier `.vr` dans l’arborescence de l’espace de travail ; les diagnostics, les types au survol et la complétion s’exécutent sur l’index partagé du compilateur et du LSP.
+3. **Exécuter ou déboguer le VBC :** déclenchez l’exécution pour afficher stdout/stderr en continu dans le panneau de sortie, ou posez un point d’arrêt dans la marge et démarrez le débogueur VBC interactif pour inspecter les cadres et les variables locales.
+4. **Inspecter les preuves et CBGR :** placez le curseur sur un `theorem`, un contrat `requires`/`ensures` ou une référence pour consulter côte à côte les obligations dans Proof Infoview et les indications de promotion de niveau CBGR.
+5. **Créer un point de contrôle et relire :** capturez un point de contrôle de l’espace de travail avant les refactorisations majeures ou les modifications relues d’agents, puis comparez ou restaurez directement depuis le panneau des points de contrôle.
 
 ## Démarrer un espace de travail {#start-a-workspace}
 

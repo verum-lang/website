@@ -6,7 +6,7 @@ status: partial
 status_detail: "Platform sistem çağrısı bağlamaları, işletim sistemi zaman/süreç/bellek köprüleri ve V-LLSI soyutlamaları Linux, macOS ve Windows genelinde partial yorumlayıcı ve yerel kapsama sahiptir; gömülü ve no-runtime modülleri derleme kapılıdır ve ayrı test edilir."
 locale: "tr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/tr/docs/stdlib/sys"
 ---
 
@@ -30,6 +30,15 @@ Bkz. [AOT libc’siz durum ve ana bilgisayar uyumluluk sınırı](/tr/docs/archi
 
 Çoğu kullanıcı kodu `sys` modülünü doğrudan içe aktarmaz. Bu sayfa çalışma
 zamanı yazarları, sürücü geliştiricileri ve çekirdek mühendisleri içindir.
+
+### Bir `core.sys` yüzeyi seçme {#choosing-a-sys-surface}
+
+| Amaç | Tercih edilen | Notlar |
+|---|---|---|
+| Uygulamalarda taşınabilir dosya, süreç, zaman veya soket G/Ç'si | [`core.io`](./io.md), [`core.net`](./net.md), [`core.time`](./time.md) | Taşınabilir ergonomiyle `core.sys` üzerine kurulu daha üst düzey API'ler |
+| Taşınabilir düşük düzey tanımlayıcılar, hatalar ve sarmalanmış işletim sistemi işlemleri | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | Çapraz platform `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` ve çoklayıcı soyutlamaları |
+| Platforma özgü sistem çağrıları, Mach/Win32 API'leri veya Linux eBPF | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | `@cfg(target_os = "...")` ile kapılanmıştır; aşağıdaki platform kapsamını inceleyin |
+| Çıplak donanım (bare-metal), bellenim, MMIO yazmaçları veya çalışma zamansız hedefler | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Varsayılan konak paketinden hariç tutulur; çıplak donanım/gömülü profiller altında etkinleştirilir |
 
 ### Halka katmanlaması {#ring-layering}
 

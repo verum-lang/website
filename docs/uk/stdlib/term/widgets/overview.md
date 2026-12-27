@@ -4,7 +4,7 @@ title: Каталог віджетів
 description: "Усі вбудовані віджети з першого погляду з мінімальним прикладом для кожного."
 locale: "uk"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "94b297c2bf2ebb38"
+canonicalSha256: "a6181d483dfd4c78"
 slug: "/uk/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Каталог 19 вбудованих віджетів у core.term.widget; набори тестів віджетів у core-tests/term/widget/ наразі неперевірені в INVENTORY.md."
@@ -52,7 +52,7 @@ Paragraph.new()
 
 ## Списки й таблиці {#lists-tables}
 
-Віджети зі станом рендерять у `&mut Buffer` (`buf`) разом із `&mut state` (`Frame.buffer` є приватним; усередині `Model.view` використовуйте `frame.render_widget(&widget, area)` для віджетів без стану або адаптер `Widget`).
+Усередині `Model.view(&self, frame: &mut Frame)` рендерьте віджети зі станом за допомогою `frame.render_stateful_widget(widget, area, &mut state)` (або рендерьте безпосередньо в окремий `&mut Buffer` у модульних тестах та власних конвеєрах, чи позичайте `frame.buffer_mut()` для таких помічників, як `TermSplit.render_divider`).
 
 ### `SelectableList` {#selectablelist}
 Прокручуваний список з одиничним вибором. `new` і `highlight_symbol` приймають власні значення (`List<Line>` і `Text`).

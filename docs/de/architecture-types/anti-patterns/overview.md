@@ -5,7 +5,7 @@ description: "Sechsundvierzig kanonische Architekturdefekte, die ATS-V in fünf 
 slug: "/de/docs/architecture-types/anti-patterns"
 locale: "de"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # Anti-Pattern-Katalog — Überblick {#anti-pattern-catalog-overview}
@@ -22,6 +22,27 @@ Quelle; die Dokumentation folgt unmittelbar dem Katalog. Der Katalog ist über
 `verum audit --arch-discharges` *aufzählbar* und *append-only*: Künftige
 Versionen können neue Codes anfügen, während bestehende Codes niemals neu
 nummeriert oder wiederverwendet werden.
+
+## Eine `AP-001`-Verletzung diagnostizieren und beheben {#diagnose-and-fix-ap-001}
+
+Angenommen, `src/fetcher.vr` öffnet eine ausgehende TCP-Verbindung, ohne `Capability.Network` in der `requires`-Liste seines `@arch_module` zu deklarieren:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **Modul prüfen:** Führen Sie `verum arch check src/fetcher.vr` aus (oder `verum arch query src/fetcher.vr --json`, um die inferierte Capability-Oberfläche gegen den angegebenen Pin abzugleichen).
+2. **Diagnose lesen:** ATS-V meldet **`AP-001` (`CapabilityEscalation`)**, weil der inferierte Rumpf `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` verwendet, was in `requires` fehlt.
+3. **Auf eine von zwei Arten beheben:**
+   - **Capability autorisieren**, indem Sie `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` zu `requires: [...]` hinzufügen (sowie `BoundaryInvariant.AuthenticatedFirst` zu `preserves: [...]`, falls eine Netzwerkgrenze überschritten wird, um `AP-014` zu vermeiden).
+   - **Unbeabsichtigten Aufruf entfernen** (beispielsweise einen schreibgeschützten Mock-Kontext in Tests injizieren), sodass der Rumpf zu `requires: []` passt.
+4. **Erneut ausführen:** `verum arch check src/fetcher.vr` und `verum audit --arch-discharges` ausführen, um null Verstöße zu bestätigen.
 
 ## 1. Die fünf Bänder {#1-the-four-bands}
 

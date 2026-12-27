@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器迴歸測試涵蓋捕獲型與泛型宿主回呼、宿主識別與 Engine 控制代碼生命週期。Session、Outcome 與 World 仍保留舊版原始控制代碼路徑；這並不代表已建立完整的沙盒隔離或原生環境對等性。"
 locale: "zh-tw"
 canonicalId: "stdlib/script"
-canonicalSha256: "f2dc3b5c969e300a"
+canonicalSha256: "f0a4ae480e83e20e"
 slug: "/zh-tw/docs/stdlib/script"
 ---
 
@@ -45,6 +45,14 @@ fn main() {
 | `ScriptValue` | 跨邊界封送的值：`Nil`、`Bool(Bool)`、`Int(Int)`、`Float(Float)`、`Text(Text)`、`List(List<ScriptValue>)`、`Map(List<(ScriptValue, ScriptValue)>)`、`Unknown` |
 | `ScriptResult` | 求值結果：`Ok(ScriptValue)` 或 `Err(Text)` |
 | `ErrorKind` | `Engine.last_error_kind()` 回傳的失敗分類：`NoError` (0)、`Compile` (1)、`Runtime` (2)、`NotFound` (3)、`Unavailable` (4)、`Internal` (5) |
+
+### `Engine`、`Session` 與 `World` 比較 {#engine-vs-session-vs-world}
+
+| 控制代碼 | 編譯模型 | 狀態與堆積生命週期 | 宿主全域變數／回呼 | 最適用於 |
+|---|---|---|---|---|
+| `Engine` | 每次呼叫 `eval` / `call` / `call_args` 時皆重新編譯 | 每次呼叫皆使用全新堆積；透過 `Engine.sandboxed(...)` 設定限制 | 支援 `set_*` 全域變數與 `register` 回呼 | 單次規則求值、不受信任的指令碼片段，以及建立 `Session` 控制代碼 |
+| `Session` | 透過 `Engine.load` / `link` / `link2` 編譯一次，並以 `call(fn_name)` 多次調用 | 在工作階段中的所有 `call` 調用之間共用堆積 | 繼承建立時的引擎全域變數與回呼 | 熱迴圈外掛程式、多模組指令碼與重複呼叫回呼 |
+| `World` | 針對現有世界動態編譯每個 `eval(source)` | 持久化堆積與共享資料表會跨完整指令碼求值保存 | 自足的持久化求值狀態 | 互動式 REPL、具狀態筆記本（notebook）與增量式指令碼工作區 |
 
 ### `Engine`、`Session` 與 `World` 方法 {#engine-session-and-world-methods}
 

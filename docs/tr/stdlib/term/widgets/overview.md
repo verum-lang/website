@@ -4,7 +4,7 @@ title: "Bileşen kataloğu"
 description: "Her yerleşik bileşene (widget) tek bakışta genel görünüm ve her biri için en küçük örnek."
 locale: "tr"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "94b297c2bf2ebb38"
+canonicalSha256: "a6181d483dfd4c78"
 slug: "/tr/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget içindeki 19 yerleşik widget'ın kataloğu; core-tests/term/widget/ altındaki widget test paketleri şu anda INVENTORY.md'de doğrulanmamış durumdadır."
@@ -62,7 +62,7 @@ Paragraph.new()
 
 ## Listeler ve tablolar {#lists-tables}
 
-Durumlu bileşenler `&mut state` ile birlikte bir `&mut Buffer` (`buf`) içine işlenir (`Frame.buffer` özeldir; `Model.view` içinde durumsuz bileşenler için `frame.render_widget(&widget, area)` veya bir `Widget` bağdaştırıcısı kullanın).
+`Model.view(&self, frame: &mut Frame)` içinde durumlu bileşenleri `frame.render_stateful_widget(widget, area, &mut state)` ile işleyin (veya birim testlerinde ve özel hatlarda doğrudan bağımsız bir `&mut Buffer` içine işleyin ya da `TermSplit.render_divider` gibi yardımcılar için `frame.buffer_mut()` ödünç alın).
 
 ### `SelectableList` {#selectablelist}
 Kaydırılabilir tekli seçim listesi. `new` ve `highlight_symbol` sahiplenilmiş

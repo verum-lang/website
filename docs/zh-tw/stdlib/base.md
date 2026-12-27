@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試套件在 core.base 各子模組中通過（INVENTORY.md 中將 base/env 與 base/coercion 標記為 complete，核心型別標記為 partial）；原生 AOT 同等支援及殘餘的迭代器／資料／顯示邊界案例仍依各子模組追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/base"
-canonicalSha256: "1cfb1e6e91a71860"
+canonicalSha256: "b8c38b01166224c4"
 slug: "/zh-tw/docs/stdlib/base"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     assert(current.cmp(&target) is Ordering.Less);
 }
 ```
+
+### `Result` 與 `Maybe` 組合子速查表 {#result-maybe-cheat-sheet}
+
+| 操作 | `Maybe<T>` | `Result<T, E>` | 用途 |
+|---|---|---|---|
+| 轉換內部值 | `m.map(f)` | `r.map(f)` | 對 `Some`/`Ok` 套用 `f`，保持 `None`/`Err` 不變 |
+| 轉換錯誤值 | — | `r.map_err(f)` | 將錯誤型別 `E` 轉換為 `E2` |
+| 串接可失敗步驟 | `m.and_then(f)` | `r.and_then(f)` | 扁平映射（flat-map）回傳另一個 `Maybe`/`Result` |
+| 使用後備方案復原 | `m.or_else(f)` | `r.or_else(f)` | 在 `None`/`Err` 時計算替代的 `Maybe`/`Result` |
+| 搭配預設值擷取 | `m.unwrap_or(v)` / `m.unwrap_or_else(f)` | `r.unwrap_or(v)` / `r.unwrap_or_else(f)` | 在不觸發 panic 的情況下產生 `T` |
+| 橋接 `Maybe` ↔ `Result` | `m.ok_or(err)` / `m.ok_or_else(f)` | `r.ok()` / `r.err()` | 在缺失值與具型別錯誤之間轉換 |
+| 提早返回傳播 | `m?` | `r?` | 將 `None` 或 `Err(e)` 傳播至外層函式 |
+| 作用域復原處理 | `match m { ... }` | `try { ... } recover \|e\| { ... }` | 跨區塊處理結構化錯誤 |
 
 ### 子模組索引 {#submodule-index}
 

@@ -3,7 +3,7 @@ title: "Máy chủ HTTP/3"
 description: "Gắn kết điểm cuối UDP, kết hợp bộ định tuyến và middleware Weft, truyền luồng phản hồi, quản lý đẩy từ máy chủ và xuất số liệu qua HTTP/3."
 locale: "vi"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "05ed381a1c1fe64f"
+canonicalSha256: "51b89fc4aa2d14a7"
 slug: "/vi/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,14 @@ Verum cung cấp các tầng máy chủ HTTP/3 ở ba mức độ trừu tượn
 - **`core.net.http3.server.Http3Server`** — API tay cầm yêu cầu (`Http3RequestHandle`) để truyền luồng tăng dần các tiêu đề, khung `DATA` và phần đuôi (trailers) qua `QuicListener`.
 
 Các hằng số khung đường truyền và định danh `SETTINGS` nằm trong `core.net.h3.frame`, còn `core.net.http3.error.Http3ErrorCode` là bản tái xuất trực tiếp của `core.net.h3.error.H3ErrorCode`.
+
+## Chọn máy chủ HTTP/3 {#choosing-an-http3-server}
+
+| API máy chủ | Mô-đun | Dạng trình xử lý | Middleware & định tuyến | Kiểm soát truyền luồng | Phù hợp nhất cho |
+|---|---|---|---|---|---|
+| `H3Server` | `core.net.h3.server` | Đồng bộ `fn(H3Request) -> H3Response` (`run`) hoặc bất đồng bộ `Heap<dyn H3Handler>` (`run_with`) | Trình xử lý trực tiếp (không có bộ định tuyến) | Toàn bộ bộ đệm yêu cầu/phản hồi | Điểm cuối HTTP/3 UDP + TLS 1.3 tối giản và đo hiệu năng |
+| `WeftH3Server` / `Http3WeftServer` | `core.net.weft.h3` / `core.net.weft.http3` | `Router` + `Handler` bất đồng bộ của Weft | Đầy đủ các lớp `ServiceBuilder` (giới hạn tốc độ, quá thời gian, theo dõi, số liệu, SPIFFE) | Ủy quyền thông qua các phản hồi Weft | Dịch vụ sản xuất dùng chung bộ định tuyến/middleware xuyên suốt HTTP/1.1, HTTP/2 và HTTP/3 |
+| `Http3Server` | `core.net.http3.server` | `Http3RequestHandle` tường minh qua `QuicListener` | Thủ công | Tiêu đề, đoạn `DATA` và phần đuôi tăng dần | Tải lên/tải xuống dạng luồng, proxy và giao thức tùy chỉnh ở mức khung |
 
 ## Gắn kết điểm cuối UDP {#bind-a-udp-endpoint}
 

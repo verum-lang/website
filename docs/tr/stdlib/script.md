@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı regresyonları yakalanan ve jenerik konak geri çağrılarını (host callbacks), konak kimliğini ve Engine tutamaç ömrünü kapsar. Session, Outcome ve World eski ham tutamaç (raw-handle) yollarını korur; bu durum tam bir korumalı alan (sandboxing) veya yerel (native) eşitlik sağlamaz."
 locale: "tr"
 canonicalId: "stdlib/script"
-canonicalSha256: "f2dc3b5c969e300a"
+canonicalSha256: "f0a4ae480e83e20e"
 slug: "/tr/docs/stdlib/script"
 ---
 
@@ -55,6 +55,14 @@ aktarır:
 | `ScriptValue` | Sınır boyunca aktarılan değer: `Nil`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `Text(Text)`, `List(List<ScriptValue>)`, `Map(List<(ScriptValue, ScriptValue)>)`, `Unknown` |
 | `ScriptResult` | Değerlendirme sonucu: `Ok(ScriptValue)` veya `Err(Text)` |
 | `ErrorKind` | `Engine.last_error_kind()` tarafından döndürülen hata kategorisi: `NoError` (0), `Compile` (1), `Runtime` (2), `NotFound` (3), `Unavailable` (4), `Internal` (5) |
+
+### `Engine`, `Session` ve `World` karşılaştırması {#engine-vs-session-vs-world}
+
+| Tutamaç | Derleme modeli | Durum ve yığın ömrü | Konak küreselleri / geri çağrıları | En uygun kullanım |
+|---|---|---|---|---|
+| `Engine` | Her `eval` / `call` / `call_args` çağrısında derler | Çağrı başına yeni yığın; sınırlar `Engine.sandboxed(...)` ile belirlenir | `set_*` küresellerini ve `register` geri çağrılarını destekler | Tek seferlik kural değerlendirmesi, güvenilmeyen parçacıklar ve `Session` tutamaçları oluşturma |
+| `Session` | `Engine.load` / `link` / `link2` ile bir kez derler, `call(fn_name)` ile birçok kez çağırır | Oturumdaki tüm `call` çağrıları arasında paylaşılan yığın | Oluşturulma anındaki motor küresellerini ve geri çağrılarını devralır | Sıcak döngü eklentileri, çok modüllü betikler ve tekrarlı geri çağrı çağrımları |
+| `World` | Her `eval(source)` çağrısını mevcut bir dünyaya karşı dinamik olarak derler | Tüm betik değerlendirmeleri boyunca taşınan kalıcı yığın ve paylaşılan tablo | Kendi kendine yeten kalıcı değerlendirme durumu | Etkileşimli REPL'ler, durumlu not defterleri ve artımlı betik çalışma alanları |
 
 ### `Engine`, `Session` ve `World` yöntemleri {#engine-session-and-world-methods}
 

@@ -5,7 +5,7 @@ description: "Quarantasei difetti architetturali canonici rilevati da ATS-V in c
 slug: "/it/docs/architecture-types/anti-patterns"
 locale: "it"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # Catalogo degli anti-pattern — panoramica {#anti-pattern-catalog-overview}
@@ -22,6 +22,27 @@ documentazione segue direttamente il catalogo. Il catalogo è *enumerabile*
 tramite `verum audit --arch-discharges` ed è *append-only*: le versioni future
 possono aggiungere nuovi codici in coda, mentre i codici esistenti non
 vengono mai rinumerati né riutilizzati.
+
+## Diagnosticare e risolvere una violazione `AP-001` {#diagnose-and-fix-ap-001}
+
+Supponiamo che `src/fetcher.vr` apra una connessione TCP in uscita senza dichiarare `Capability.Network` nella lista `requires` del proprio `@arch_module`:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **Controlla il modulo:** esegui `verum arch check src/fetcher.vr` (oppure `verum arch query src/fetcher.vr --json` per confrontare la superficie di capability inferita rispetto a quella fissata dall'autore).
+2. **Leggi la diagnostica:** ATS-V segnala **`AP-001` (`CapabilityEscalation`)** perché il corpo inferito usa `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`, che è assente da `requires`.
+3. **Risolvi in uno di due modi:**
+   - **Autorizza la capability** aggiungendo `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` a `requires: [...]` (e `BoundaryInvariant.AuthenticatedFirst` a `preserves: [...]` se si attraversa un confine di rete, evitando `AP-014`).
+   - **Rimuovi la chiamata indesiderata** (ad esempio iniettando un contesto mock in sola lettura nei test) in modo che il corpo corrisponda a `requires: []`.
+4. **Riesegui** `verum arch check src/fetcher.vr` e `verum audit --arch-discharges` per confermare l'assenza di violazioni.
 
 ## 1. Le cinque fasce {#1-the-four-bands}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Платформні прив'язки системних викликів, мости часу/процесів/пам'яті ОС і абстракції V-LLSI мають часткове (partial) покриття в інтерпретаторі та нативному виконанні на Linux, macOS і Windows; вбудовані модулі та модулі без середовища виконання обмежені прапорцями збирання й тестуються окремо."
 locale: "uk"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/uk/docs/stdlib/sys"
 ---
 
@@ -26,6 +26,15 @@ slug: "/uk/docs/stdlib/sys"
 [стан AOT без libc і межа сумісності з хостом](/uk/docs/architecture/no-libc-architecture).
 
 Більшість користувацького коду ніколи не імпортує `sys` безпосередньо. Ця сторінка призначена для авторів середовища виконання, розробників драйверів та інженерів ядра.
+
+### Вибір поверхні `core.sys` {#choosing-a-sys-surface}
+
+| Мета | Надавайте перевагу | Примітки |
+|---|---|---|
+| Переносиме файлове, процесне, часове або сокетне введення-виведення у застосунках | [`core.io`](./io.md), [`core.net`](./net.md), [`core.time`](./time.md) | Високорівневі API поверх `core.sys` із переносимою ергономікою |
+| Переносимі низькорівневі дескриптори, помилки та обгорнуті операції ОС | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | Кросплатформні `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` та абстракції мультиплексора |
+| Платформно-специфічні системні виклики, API Mach/Win32 або Linux eBPF | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Обмежені `@cfg(target_os = "...")`; перегляньте покриття платформ нижче |
+| Bare-metal, прошивки, регістри MMIO або цілі без середовища виконання | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Виключені з типового хостового запікання; вмикаються під профілями bare-metal/embedded |
 
 ### Шари кілець {#ring-layering}
 

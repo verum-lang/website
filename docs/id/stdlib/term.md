@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities dan core-tests/term/app/accessibility berstatus complete, core-tests/term/app/command berstatus stable, core-tests/term/raw/escape dan core-tests/term/layout/constraint memiliki cakupan partial, dan core-tests/term/style/color memiliki cakupan regression-only di bawah interpreter; rangkaian kejadian, perenderan, widget, dan app-loop lainnya berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/term"
-canonicalSha256: "1210c590fca814c4"
+canonicalSha256: "422ebe3a7f64b429"
 slug: "/id/docs/stdlib/term"
 ---
 
@@ -113,7 +113,8 @@ public type MouseEventKind is
     | Moved | ScrollDown | ScrollUp | ScrollLeft | ScrollRight;
 
 public type MouseButton is Left | Right | Middle;
-public type ResizeEvent is { columns: Int, rows: Int };
+public type ResizeEvent is { public columns: Int, public rows: Int };
+// Methods: r.columns() -> Int, r.rows() -> Int
 ```
 
 ### Mengurai dan mengalirkan kejadian {#parsing-and-streaming-events}
@@ -241,7 +242,7 @@ fn render_line() -> Text {
 ```
 
 - `Buffer.set_string` menulis grafem multi-kolom dan sel kelanjutan secara otomatis lalu mengembalikan kolom berikutnya. Periksa `in_bounds(x, y)` sebelum mengindeks koordinat tak tepercaya.
-- `Frame` memaparkan `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, dan `set_cursor(x, y)`.
+- `Frame` memaparkan `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer`, dan `set_cursor(x, y)`.
 - `Viewport` memilih `Fullscreen`, `Inline { height }`, atau `Fixed { area }`. `Terminal.new()` membuka terminal dan `draw` membandingkan (diff) frame baru terhadap penyangga depan menggunakan keluaran tersinkronisasi (Mode 2026) bila didukung.
 
 ---
@@ -279,7 +280,7 @@ public type Styled is protocol {
 };
 ```
 
-Perhatikan bahwa `Widget.render` meminjam `&self` sedangkan `StatefulWidget.render` mengonsumsi `self` dan menulis ke `&mut Buffer` bersama `&mut Self.State`. Di dalam `Model.view(&self, frame: &mut Frame)`, panggil `frame.render_widget(&widget, area)` untuk widget tanpa status (`Frame.buffer` bersifat privat; render widget berstatus ke `Buffer` secara langsung dalam pengujian/pipeline kustom atau bungkus dalam adaptor `Widget`).
+Perhatikan bahwa `Widget.render` meminjam `&self` sedangkan `StatefulWidget.render` mengonsumsi `self` dan menulis ke `&mut Buffer` bersama `&mut Self.State`. Di dalam `Model.view(&self, frame: &mut Frame)`, panggil `frame.render_widget(&widget, area)` untuk widget tanpa status dan `frame.render_stateful_widget(widget, area, &mut state)` untuk widget berstatus (atau pinjam kisi sel pendukung melalui `frame.buffer_mut()` saat memanggil pembantu render kustom seperti `TermSplit.render_divider`).
 
 ### Seluruh 19 widget bawaan {#all-19-built-in-widgets}
 

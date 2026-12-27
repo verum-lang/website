@@ -19,7 +19,7 @@ status_defects:
     summary: "Bir uyku (sleep) boyunca geçen süreyi ölçmek yorumlayıcı altında güvenilir değildir. Bunun yerine her iki tarafta doğrudan saati okuyun."
 locale: "tr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "208e8094b482b715"
+canonicalSha256: "d9d4caf81e16d1b0"
 slug: "/tr/docs/stdlib/runtime"
 ---
 
@@ -41,6 +41,18 @@ Burada belgelenen her şey `core/runtime/` içindeki `.vr` kaynaklarıyla
 birebir eşleşir. *(protokol)* olarak işaretlenen öğeler birden fazla
 profilin uyguladığı türlenmiş arayüzlerdir; *(kayıt)* olarak işaretlenen
 öğeler ise somut türlerdir.
+
+## Çalışma zamanı yüzeyi seçme {#choosing-a-runtime-surface}
+
+| Amaç | Alt modül | Temel türler ve giriş noktaları |
+|---|---|---|
+| Görev başına bellek, yetenek, kurtarma ve eşzamanlılık sütunlarını taşıma | `core.runtime.env` | `ExecutionEnv.new()`, `root.fork()`, `MemoryContext`, `CapabilityContext` |
+| Hedef çalışma zamanı profili seçme (`full`, `single_thread`, `no_async`, `embedded`) | `core.runtime.config` | `RuntimeConfig`, `RuntimeInitError`, `RuntimeIoDriver`, `IoOp` |
+| Yeniden başlatılabilir alt görevleri ve ağaçları gözetme | `core.runtime.supervisor` | `Supervisor`, `SupervisorHandle`, `ChildSpec`, `RestartStrategy` |
+| Geçici hataları yeniden deneme veya basamaklı hataları kesme | `core.runtime.recovery` | `RecoveryRetryPolicy`, `RecoveryBackoffStrategy`, `RecoveryCircuitBreaker` |
+| Engelleyici işleri sınırlı işçi iş parçacıklarına aktarma | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
+| İşletim sistemi iş parçacıklarını doğrudan başlatma veya inceleme | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
+| Sabit tamponlu / yığıtsız (no-heap) bellek ayırma arenaları | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
 
 ## Alt modül durum özeti {#submodule-status-overview}
 

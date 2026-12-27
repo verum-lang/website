@@ -7,7 +7,7 @@ status_detail: "core-tests/action/gauge має часткове покриття
 slug: "/uk/docs/stdlib/action"
 locale: "uk"
 canonicalId: "stdlib/action"
-canonicalSha256: "8d9bd4f29ebd676b"
+canonicalSha256: "d3e43c04627c3614"
 ---
 
 # `core.action` — DC-бічні втілення Diakrisis {#core-action-the-dc-side-diakrisis-enactments}
@@ -41,6 +41,15 @@ Verum. Там, де [`core.math`](./math.md) визначає *об’єкти* 
 
 Концептуальне підґрунтя див. у
 [Verification → actic-dual](../verification/actic-dual.md).
+
+## Вибір підмодуля `core.action` {#choosing-an-action-submodule}
+
+| Мета | Почніть із | Ключові типи та точки входу |
+|---|---|---|
+| Запис ε-примітивів, композиція втілень і перевірка калібрувальної когерентності | `primitives`, `articulation`, `enactments`, `gauge`, `verify` | `Primitive`, `Articulation`, `Enactment`, `canonicalise`, `gauge_equivalent`, `CoherenceMonitor`, `ConsistencyReport` |
+| Класифікація комутативності ефектів і законів монад Клейслі | `effects`, `monads` | `EffectMonad`, `StrongMonad`, `Commutative`, `EffectKind`, конкретні моделі `Pure`/`Reader`/`Writer`/`State`/`Io` |
+| Перевірка ортогональності й усунення перерізів в обмеженій людиці Жирара | `ludics`, `ludics_lazy` | `Locus`, `Design`, `LazyDesign`, `bounded_cut_elim`, `OrthogonalityVerdict` |
+| Повсякденне DI у застосунках або обробка помилок (не записи Diakrisis) | [`core.context`](./context.md) / [`core.base`](./base.md) | `using [...]` / `provide`, `Maybe<T>`, `Result<T, E>` |
 
 ## Огляд модулів {#module-overview}
 

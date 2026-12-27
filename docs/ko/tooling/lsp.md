@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 진단, 자동 완성, 호버, 정제 반례, CBGR 힌트.
 locale: "ko"
 canonicalId: "tooling/lsp"
-canonicalSha256: "82eb777b12ff0591"
+canonicalSha256: "c3e1ab915d29a4f2"
 slug: "/ko/docs/tooling/lsp"
 ---
 
@@ -15,6 +15,14 @@ slug: "/ko/docs/tooling/lsp"
 `--transport pipe`(Unix 도메인 소켓 `/tmp/verum-lsp.sock` 또는 Windows 명명된
 파이프 `\\.\pipe\verum-lsp`)도 지원합니다. 모든 주요 편집기가 연결할 수 있습니다.
 서버는 인덱싱 인프라를 [Studio](/ko/docs/tooling/studio) 및 REPL과 공유합니다.
+
+## 60초 만에 LSP 설정 확인하기 {#verify-lsp-in-60-seconds}
+
+1. **서버 바이너리 실행 확인:** `verum lsp --help`를 실행하고 편집기가 `PATH`에 있는 동일한 `verum` 실행 파일을 가리키는지 확인하십시오(`verum doctor`를 사용하여 stdlib 메타데이터 가용 여부를 확인할 수 있습니다).
+2. **전송 모드 확인:** 대부분의 편집기는 stdio를 통해 `verum lsp`를 실행합니다. 원격 디버깅이나 수동 검사가 필요하면 `--transport socket --port 9257` 또는 `--transport pipe`를 전달하십시오.
+3. **실시간 분석 범위 점검:** 프렐류드 심볼(`List`, `Maybe`)이나 `mount core.*` 임포트 위에 커서를 올려 보십시오. 독립 실행형 호스트에서 stdlib 메타데이터 누락 진단이 보고되면 릴리스 바이너리의 내장 `.core_metadata` 아티팩트가 온전한지 확인하십시오.
+4. **스크립트 모드와 모듈 모드 일치시키기:** `#!` 또는 `// /// script` 프론트매터가 없는 파일은 기본적으로 모듈 구문을 사용합니다. 최상위 스크래치 스크립트는 `languageId: "verum-script"`로 열거나 스크립트 헤더를 추가하십시오.
+5. **전체 프로젝트 검사 확인:** LSP는 낮은 지연 시간의 피드백을 위해 열려 있는 버퍼와 참조된 의존성 선언을 검사합니다. 전체 프로젝트 빌드 및 계약 승인을 확인하려면 CLI에서 `verum check` 또는 `verum verify`를 실행하십시오.
 
 ## 기능 {#features}
 

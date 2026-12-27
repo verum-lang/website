@@ -3,7 +3,7 @@ title: "Server HTTP/3"
 description: "Mengikat titik akhir UDP, menyusun router dan middleware Weft, mengalirkan respons secara streaming, mengelola server push, dan mengekspor metrik melalui HTTP/3."
 locale: "id"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "05ed381a1c1fe64f"
+canonicalSha256: "51b89fc4aa2d14a7"
 slug: "/id/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,14 @@ Verum menyediakan lapisan server HTTP/3 pada tiga tingkat abstraksi:
 - **`core.net.http3.server.Http3Server`** — API handle permintaan (`Http3RequestHandle`) untuk pengaliran inkremental header, bingkai DATA, dan trailer di atas `QuicListener`.
 
 Konstanta bingkai kawat (*wire frame*) dan pengidentifikasi `SETTINGS` berada di `core.net.h3.frame`, sedangkan `core.net.http3.error.Http3ErrorCode` adalah ekspor ulang langsung dari `core.net.h3.error.H3ErrorCode`.
+
+## Memilih server HTTP/3 {#choosing-an-http3-server}
+
+| API Server | Modul | Bentuk handler | Middleware & perutean | Kontrol pengaliran | Paling cocok untuk |
+|---|---|---|---|---|---|
+| `H3Server` | `core.net.h3.server` | Sinkron `fn(H3Request) -> H3Response` (`run`) atau asinkron `Heap<dyn H3Handler>` (`run_with`) | Handler langsung (tanpa router) | Penyangga permintaan/respons penuh | Titik akhir HTTP/3 UDP + TLS 1.3 minimal dan tolok ukur |
+| `WeftH3Server` / `Http3WeftServer` | `core.net.weft.h3` / `core.net.weft.http3` | `Router` + `Handler` Weft asinkron | Lapisan `ServiceBuilder` lengkap (batas laju, batas waktu, penelusuran, metrik, SPIFFE) | Didelegasikan melalui respons Weft | Layanan produksi yang berbagi router/middleware di HTTP/1.1, HTTP/2, dan HTTP/3 |
+| `Http3Server` | `core.net.http3.server` | `Http3RequestHandle` eksplisit di atas `QuicListener` | Manual | Header, potongan DATA, dan trailer inkremental | Unggahan/unduhan streaming, proksi, dan protokol tingkat bingkai kustom |
 
 ## Mengikat titik akhir UDP {#bind-a-udp-endpoint}
 

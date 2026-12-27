@@ -6,7 +6,7 @@ status: partial
 status_detail: "I binding alle syscall di piattaforma, i bridge OS per tempo/processi/memoria e le astrazioni V-LLSI dispongono di copertura partial su interprete e nativo su Linux, macOS e Windows; i moduli embedded e no-runtime sono filtrati a build-time e testati separatamente."
 locale: "it"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/it/docs/stdlib/sys"
 ---
 
@@ -30,6 +30,15 @@ nel rispetto della portabilità della CLI e di una semantica API coerente. Si ve
 
 La maggior parte del codice utente non importa mai `sys` direttamente. Questa pagina è destinata agli autori
 di runtime, agli sviluppatori di driver e agli ingegneri di kernel.
+
+### Scegliere una superficie `core.sys` {#choosing-a-sys-surface}
+
+| Obiettivo | Preferisci | Note |
+|---|---|---|
+| I/O portabile su file, processi, tempo o socket nelle applicazioni | [`core.io`](./io.md), [`core.net`](./net.md), [`core.time`](./time.md) | API di livello più alto costruite su `core.sys` con ergonomia portabile |
+| Descrittori a basso livello portabili, errori e operazioni OS incapsulate | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` multipiattaforma e astrazioni per multiplexer |
+| Syscall specifiche per piattaforma, API Mach/Win32 o eBPF Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Protette da `@cfg(target_os = "...")`; verifica la copertura delle piattaforme sotto |
+| Bare-metal, firmware, registri MMIO o target no-runtime | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Esclusi dal bake predefinito dell'host; abilitati sotto profili bare-metal/embedded |
 
 ### Stratificazione ad anelli {#ring-layering}
 

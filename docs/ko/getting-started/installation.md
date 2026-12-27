@@ -4,7 +4,7 @@ title: 설치
 description: "안정 버전 출시 여부를 확인하고, Linux, macOS 또는 Windows용 개발 빌드를 설치하거나, 소스에서 Verum을 빌드합니다."
 locale: "ko"
 canonicalId: "getting-started/installation"
-canonicalSha256: "47abd39a50aaace8"
+canonicalSha256: "5fd85047341cbcb4"
 slug: "/ko/docs/getting-started/installation"
 ---
 
@@ -23,6 +23,18 @@ Verum은 컴파일러, 바이트코드 인터프리터, LLVM AOT 백엔드, LSP 
 [Linux](#linux-x8664), [macOS](#macos-apple-silicon) 또는 [Windows](#windows-x64)의 검증 단계로 이동하세요. 동일한 단계가 [안정 버전 다운로드](#stable-downloads)에도 적용됩니다.
 
 `dev` 빌드는 매일 06:00 UTC에 예약 실행되며 수동으로도 트리거할 수 있습니다. 특정 플랫폼의 빌드가 실패한 경우 해당 플랫폼 파일이 누락될 수 있습니다. 동일한 태그 아래에서 파일이 교체되므로 설치를 재현해야 한다면 [고정 버전](#versioned-releases-once-tagged)을 사용하세요.
+
+:::tip{title="30초 만에 설치 확인하기"}
+`verum`의 압축을 풀거나 빌드한 후 다음 세 가지 명령을 실행해 툴체인, 번들된 SMT 솔버 및 인터프리터가 준비되었는지 확인하세요:
+
+```bash
+verum --version              # confirm the active binary version
+verum doctor                 # check toolchain, stdlib archive, and environment health
+verum run --interp hello.vr  # execute a minimal script (see Hello World)
+```
+
+CI에서 경고 발생 시 실패하도록 하려면 `verum doctor --strict`를, 기계 판독 가능한 출력이 필요하면 `verum doctor --json`을 사용하세요.
+:::
 
 ## 지원 플랫폼 {#supported-platforms}
 

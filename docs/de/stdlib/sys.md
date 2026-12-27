@@ -6,7 +6,7 @@ status: partial
 status_detail: "Plattform-Syscall-Bindungen, OS-Zeit-/Prozess-/Speicherbrücken und V-LLSI-Abstraktionen verfügen über partielle Interpreter- und native Abdeckung unter Linux, macOS und Windows; Embedded- und No-Runtime-Module sind Build-gesteuert und werden separat getestet."
 locale: "de"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/de/docs/stdlib/sys"
 ---
 
@@ -24,6 +24,15 @@ slug: "/de/docs/stdlib/sys"
 Dies sind Anforderungen an generierten Code und keine Aussage darüber, dass jeder aktuelle AOT-Pfad bereits vollständig konform ist. Der Host-Interpreter darf libc/Systembibliotheken verwenden, vorbehaltlich der CLI-Portabilität und einer konsistenten API-Semantik. Siehe die [AOT-Zero-libc-Status- und Host-Kompatibilitätsgrenze](/de/docs/architecture/no-libc-architecture).
 
 Der Großteil des Benutzercodes importiert `sys` niemals direkt. Diese Seite richtet sich an Laufzeitautoren, Treiberentwickler und Kernel-Ingenieure.
+
+### Eine `core.sys`-Oberfläche wählen {#choosing-a-sys-surface}
+
+| Ziel | Bevorzugen | Hinweise |
+|---|---|---|
+| Portable Datei-, Prozess-, Zeit- oder Socket-E/A in Anwendungen | [`core.io`](./io.md), [`core.net`](./net.md), [`core.time`](./time.md) | Höherstufige APIs auf Basis von `core.sys` mit portabler Ergonomie |
+| Portable Low-Level-Deskriptoren, Fehler und gekapselte OS-Operationen | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | Plattformübergreifende Abstraktionen für `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` und Multiplexer |
+| Plattformspezifische Syscalls, Mach-/Win32-APIs oder Linux-eBPF | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Geschützt durch `@cfg(target_os = "...")`; Plattformabdeckung unten prüfen |
+| Bare-Metal, Firmware, MMIO-Register oder Targets ohne Laufzeit | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Vom Standard-Host-Bake ausgeschlossen; unter Bare-Metal-/Embedded-Profilen aktiviert |
 
 ### Ring-Schichtung {#ring-layering}
 

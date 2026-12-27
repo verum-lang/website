@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les réexportations du chapeau, URL, CIDR, cache HTTP, plages HTTP et modèles d’URI sont vérifiés sous l’interpréteur ; les suites TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket portent une couverture partielle ou regression-only en attente de bancs complets inter-niveaux et sur sockets réels."
 locale: "fr"
 canonicalId: "stdlib/net"
-canonicalSha256: "6dc3013b90c810c9"
+canonicalSha256: "cab8c4053d3d3cb0"
 slug: "/fr/docs/stdlib/net"
 ---
 
@@ -54,11 +54,15 @@ Deux modules internes supplémentaires (`public(in core.net)`) soutiennent les t
 
 ## Choisir la bonne couche {#choosing-the-right-layer}
 
-- **Flux d’octets bruts ou datagrammes** : utilisez `core.net.tcp` (`TcpStream`/`TcpListener`), `core.net.udp` (`UdpSocket`) ou `core.net.unix` (`UnixStream`/`UnixListener`).
-- **Transport TCP chiffré** : enveloppez un `TcpStream` avec `core.net.tls` (`TlsStream`, `TlsConnector`, `TlsAcceptor`).
-- **Requêtes client HTTP** : utilisez `core.net.http1_client.Http1Client` pour HTTP/1.1 ou `core.net.http3.Http3Client` pour HTTP/3 sur QUIC.
-- **Serveurs HTTP et mandataires inverses** : construisez les gestionnaires et routeurs sur [`core.net.weft`](/fr/docs/stdlib/net/weft/overview) et composez les couches de résilience depuis [`core.net.proxy`](/fr/docs/stdlib/proxy).
-- **Moteurs de protocoles filaires** : utilisez directement `core.net.http2`, `core.net.quic`, `core.net.h3`, `core.net.tls13` ou `core.net.websocket` lors de l’implémentation de pilotes de protocoles personnalisés.
+| Besoin | Module(s) principal(aux) | Types clés et points d’entrée |
+|---|---|---|
+| Analyser des IP, CIDR ou URL (sans E/S) | `core.net.addr`, `core.net.cidr`, `core.net.url` | `IpAddr`, `SocketAddr`, `Cidr`, `Url`, `UriTemplate` |
+| Sockets TCP, UDP ou de domaine Unix bruts | `core.net.tcp`, `core.net.udp`, `core.net.unix` | `TcpStream`, `TcpListener`, `UdpSocket`, `UnixStream` |
+| Transport TCP chiffré (TLS 1.3) | `core.net.tls` (moteur : [`core.net.tls13`](/fr/docs/stdlib/net/tls/)) | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Client HTTP/1.1 ou HTTP/3 sortant | `core.net.http1_client`, [`core.net.http3`](/fr/docs/stdlib/net/http3/) | `Http1Client`, `Http3Client`, `Request`, `Response` |
+| Serveur HTTP de production et intergiciels | [`core.net.weft`](/fr/docs/stdlib/net/weft/overview) | `Router`, `Handler`, `ServiceBuilder`, couches de contre-pression et SPIFFE |
+| Équilibrage de charge, contrôles d’état, résilience | [`core.net.proxy`](/fr/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer` |
+| Pilotes de protocoles filaires personnalisés | [`core.net.http2`](/fr/docs/stdlib/http2), [`core.net.quic`](/fr/docs/stdlib/net/quic/), `core.net.h3`, `core.net.websocket` | Codecs HPACK/QPACK, transport QUIC v1, `WsFrame` |
 
 ## Adresses et URL (`addr`, `resolve`, `url`) {#addresses-and-urls-addr-resolve-url}
 

@@ -37,6 +37,19 @@ fn main() {
 }
 ```
 
+### `Result` and `Maybe` combinator cheat sheet {#result-maybe-cheat-sheet}
+
+| Operation | `Maybe<T>` | `Result<T, E>` | Purpose |
+|---|---|---|---|
+| Transform inner value | `m.map(f)` | `r.map(f)` | Apply `f` on `Some`/`Ok`, leave `None`/`Err` untouched |
+| Transform error value | — | `r.map_err(f)` | Convert error type `E` to `E2` |
+| Chain fallible step | `m.and_then(f)` | `r.and_then(f)` | Flat-map returning another `Maybe`/`Result` |
+| Recover with fallback | `m.or_else(f)` | `r.or_else(f)` | Compute replacement `Maybe`/`Result` on `None`/`Err` |
+| Extract with default | `m.unwrap_or(v)` / `m.unwrap_or_else(f)` | `r.unwrap_or(v)` / `r.unwrap_or_else(f)` | Produce `T` without panicking |
+| Bridge `Maybe` ↔ `Result` | `m.ok_or(err)` / `m.ok_or_else(f)` | `r.ok()` / `r.err()` | Convert between absent value and typed error |
+| Early-return propagation | `m?` | `r?` | Propagate `None` or `Err(e)` to the enclosing function |
+| Scoped recovery | `match m { ... }` | `try { ... } recover \|e\| { ... }` | Handle structured errors across a block |
+
 ### Submodule index
 
 | File | Ring | What's in it |

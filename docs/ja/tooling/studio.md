@@ -4,7 +4,7 @@ title: Verum Studio
 description: "ローカルおよびリモートノードでの Verum 編集、インタラクティブ VBC デバッグ、Proof Infoview、CBGR 昇格、チェックポイント、およびレビュー済みエージェント協働のためのブラウザーベースのグラフィカルワークスペース。"
 locale: "ja"
 canonicalId: "tooling/studio"
-canonicalSha256: "bf3e1868e7a14922"
+canonicalSha256: "abc758755e9ebd65"
 slug: "/ja/docs/tooling/studio"
 ---
 
@@ -15,6 +15,16 @@ Verum Studio は、ブラウザー上にワークスペースを開きます。
 Dark テーマと Light テーマの画面キャプチャを並べて確認できるビジュアルツアーについては、**[Verum Studio 概要](/ja/studio)** をご覧ください。
 
 <StudioShot view="workspace" hydrate="visible" locale="ja" />
+
+## 5 分間 Studio ツアー {#five-minute-studio-tour}
+
+Verum Studio は初めてですか？起動からライブデバッグ、証明インスペクションまで、次の 5 つのステップで進められます：
+
+1. **起動:** `verum studio ./my-project`（またはスタンドアロンの `verum-studio --workspace ./my-project`）を実行し、ターミナルに出力されたトークン付き URL `http://127.0.0.1:<port>/#<token>` を開きます。
+2. **編集とチェック:** ワークスペースツリーから任意の `.vr` ファイルを開きます。診断、ホバー型情報、補完は共有コンパイラおよび LSP インデックスに対して実行されます。
+3. **VBC の実行またはデバッグ:** Run をトリガーして出力パネルに stdout/stderr をストリーミングするか、ガターにブレークポイントを設定してインタラクティブ VBC デバッガを起動し、フレームやローカル変数を検査します。
+4. **証明と CBGR の検査:** `theorem`、`requires`/`ensures` コントラクト、または参照にカーソルを置くと、Proof Infoview の証明義務と CBGR ティア昇格ヒントが並べて表示されます。
+5. **チェックポイントとレビュー:** 大規模なリファクタリングやレビュー済みエージェント編集の前にワークスペースのチェックポイントを取得し、チェックポイントペインから直接差分確認や復元を行います。
 
 ## ワークスペースの起動 {#start-a-workspace}
 

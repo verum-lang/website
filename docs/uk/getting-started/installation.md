@@ -4,7 +4,7 @@ title: Установлення
 description: "Як дізнатися, чи доступна стабільна версія Verum, встановити збірку dev для Linux, macOS або Windows і зібрати Verum із вихідного коду."
 locale: "uk"
 canonicalId: "getting-started/installation"
-canonicalSha256: "47abd39a50aaace8"
+canonicalSha256: "5fd85047341cbcb4"
 slug: "/uk/docs/getting-started/installation"
 ---
 
@@ -25,6 +25,18 @@ Verum постачається як **єдиний бінарний файл** �
 Перейдіть до перевірки для [Linux](#linux-x8664), [macOS](#macos-apple-silicon) або [Windows](#windows-x64). Ті самі команди підходять для [стабільних версій](#stable-downloads).
 
 Збірка `dev` запускається щодня о 06:00 UTC за розкладом або вручну. Якщо збірка для певної платформи завершилася помилкою, її архіву може не бути. Файли під цим тегом змінюються. Для відтворюваного встановлення виберіть [конкретну версію](#versioned-releases-once-tagged).
+
+:::tip{title="Перевірте встановлення за 30 секунд"}
+Щойно `verum` розпаковано або зібрано, виконайте ці три команди, щоб переконатися, що інструментарій, вбудований SMT-розв'язувач та інтерпретатор готові до роботи:
+
+```bash
+verum --version              # confirm the active binary version
+verum doctor                 # check toolchain, stdlib archive, and environment health
+verum run --interp hello.vr  # execute a minimal script (see Hello World)
+```
+
+Використовуйте `verum doctor --strict` у CI, щоб завершуватися з помилкою на попередженнях, або `verum doctor --json` для машиночитного виводу.
+:::
 
 ## Підтримувані платформи {#supported-platforms}
 

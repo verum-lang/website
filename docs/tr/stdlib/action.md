@@ -7,7 +7,7 @@ status_detail: "core-tests/action/gauge kısmi kaynak-VBC ve yerel LLVM kapsamı
 slug: "/tr/docs/stdlib/action"
 locale: "tr"
 canonicalId: "stdlib/action"
-canonicalSha256: "8d9bd4f29ebd676b"
+canonicalSha256: "d3e43c04627c3614"
 ---
 
 # `core.action` — DC tarafı Diakrisis icraları {#core-action-the-dc-side-diakrisis-enactments}
@@ -40,6 +40,15 @@ kanonikleştirmesine kadar tanıklanır.
 
 Kavramsal arka plan için
 [Doğrulama → actic-dual](../verification/actic-dual.md) sayfasına bakın.
+
+## Bir `core.action` alt modülü seçme {#choosing-an-action-submodule}
+
+| Amaç | Başlangıç noktası | Temel türler ve giriş noktaları |
+|---|---|---|
+| ε-ilkellerini kaydetme, icraları bileştirme ve ayar tutarlılığını doğrulama | `primitives`, `articulation`, `enactments`, `gauge`, `verify` | `Primitive`, `Articulation`, `Enactment`, `canonicalise`, `gauge_equivalent`, `CoherenceMonitor`, `ConsistencyReport` |
+| Etki değişebilirliğini ve Kleisli monad yasalarını sınıflandırma | `effects`, `monads` | `EffectMonad`, `StrongMonad`, `Commutative`, `EffectKind`, somut `Pure`/`Reader`/`Writer`/`State`/`Io` modelleri |
+| Sınırlı Girard tarzı ludics dikgenliğini ve kesim-elemeyi denetleme | `ludics`, `ludics_lazy` | `Locus`, `Design`, `LazyDesign`, `bounded_cut_elim`, `OrthogonalityVerdict` |
+| Gündelik uygulama DI'sı veya hata işleme (Diakrisis kayıtları değil) | [`core.context`](./context.md) / [`core.base`](./base.md) | `using [...]` / `provide`, `Maybe<T>`, `Result<T, E>` |
 
 ## Modül özeti {#module-overview}
 

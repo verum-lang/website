@@ -3,7 +3,7 @@ title: "HTTP/3 sunucusu"
 description: "Bir UDP uç noktasını bağlama, Weft yönlendiricilerini ve ara katman yazılımlarını bileştirme, yanıtları akışla sunma, sunucu itmesini yönetme ve HTTP/3 üzerinden metrikleri dışa aktarma."
 locale: "tr"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "05ed381a1c1fe64f"
+canonicalSha256: "51b89fc4aa2d14a7"
 slug: "/tr/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,14 @@ Verum, HTTP/3 sunucu katmanlarını üç soyutlama düzeyinde sunar:
 - **`core.net.http3.server.Http3Server`** — `QuicListener` üzerinden üstbilgilerin, `DATA` çerçevelerinin ve altbilgilerin (trailers) artımlı akışı için istek tutamacı API'si (`Http3RequestHandle`).
 
 Kablo çerçeve sabitleri ve `SETTINGS` tanımlayıcıları `core.net.h3.frame` içinde yer alır ve `core.net.http3.error.Http3ErrorCode`, `core.net.h3.error.H3ErrorCode` türünün doğrudan yeniden dışa aktarımıdır.
+
+## HTTP/3 sunucusu seçme {#choosing-an-http3-server}
+
+| Sunucu API'si | Modül | İşleyici biçimi | Ara katman yazılımı ve yönlendirme | Akış denetimi | En uygun kullanım |
+|---|---|---|---|---|---|
+| `H3Server` | `core.net.h3.server` | Eşzamanlı `fn(H3Request) -> H3Response` (`run`) veya eşzamansız `Heap<dyn H3Handler>` (`run_with`) | Doğrudan işleyici (yönlendirici yok) | Tam istek/yanıt tamponları | Minimal UDP + TLS 1.3 HTTP/3 uç noktaları ve karşılaştırmalar |
+| `WeftH3Server` / `Http3WeftServer` | `core.net.weft.h3` / `core.net.weft.http3` | Eşzamansız Weft `Router` + `Handler` | Tam `ServiceBuilder` katmanları (hız sınırı, zaman aşımı, izleme, metrikler, SPIFFE) | Weft yanıtları üzerinden devredilir | HTTP/1.1, HTTP/2 ve HTTP/3 arasında yönlendiricileri/ara katman yazılımlarını paylaşan üretim hizmetleri |
+| `Http3Server` | `core.net.http3.server` | `QuicListener` üzerinden açık `Http3RequestHandle` | El ile | Artımlı üstbilgiler, `DATA` parçaları ve altbilgiler | Akışlı yüklemeler/indirmeler, vekiller ve özel çerçeve düzeyinde protokoller |
 
 ## Bir UDP uç noktasını bağlama {#bind-a-udp-endpoint}
 

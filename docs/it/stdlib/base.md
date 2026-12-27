@@ -6,7 +6,7 @@ status: partial
 status_detail: "Le suite di conformità dell'interprete superano i test nei sottomoduli di core.base (con base/env e base/coercion contrassegnati come complete e i tipi principali come partial in INVENTORY.md); la parità nativa AOT e i casi limite residui di iterator/data/display restano tracciati per singolo sottomodulo."
 locale: "it"
 canonicalId: "stdlib/base"
-canonicalSha256: "1cfb1e6e91a71860"
+canonicalSha256: "b8c38b01166224c4"
 slug: "/it/docs/stdlib/base"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     assert(current.cmp(&target) is Ordering.Less);
 }
 ```
+
+### Tabella riassuntiva dei combinatori di `Result` e `Maybe` {#result-maybe-cheat-sheet}
+
+| Operazione | `Maybe<T>` | `Result<T, E>` | Scopo |
+|---|---|---|---|
+| Trasforma il valore interno | `m.map(f)` | `r.map(f)` | Applica `f` su `Some`/`Ok`, lascia invariato `None`/`Err` |
+| Trasforma il valore di errore | — | `r.map_err(f)` | Converte il tipo di errore `E` in `E2` |
+| Concatena un passo fallibile | `m.and_then(f)` | `r.and_then(f)` | Flat-map che restituisce un altro `Maybe`/`Result` |
+| Ripristina con fallback | `m.or_else(f)` | `r.or_else(f)` | Calcola un `Maybe`/`Result` sostitutivo su `None`/`Err` |
+| Estrai con predefinito | `m.unwrap_or(v)` / `m.unwrap_or_else(f)` | `r.unwrap_or(v)` / `r.unwrap_or_else(f)` | Produce `T` senza andare in panic |
+| Collega `Maybe` ↔ `Result` | `m.ok_or(err)` / `m.ok_or_else(f)` | `r.ok()` / `r.err()` | Converte tra valore assente ed errore tipizzato |
+| Propagazione con ritorno anticipato | `m?` | `r?` | Propaga `None` o `Err(e)` alla funzione chiamante |
+| Ripristino con scope | `match m { ... }` | `try { ... } recover \|e\| { ... }` | Gestisce errori strutturati lungo un blocco |
 
 ### Indice dei sottomoduli {#submodule-index}
 

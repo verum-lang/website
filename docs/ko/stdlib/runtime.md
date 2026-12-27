@@ -19,7 +19,7 @@ status_defects:
     summary: "슬립 전후로 경과 시간을 측정하는 동작은 인터프리터에서 신뢰할 수 없습니다. 대신 양쪽에서 클록을 직접 읽으십시오."
 locale: "ko"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "208e8094b482b715"
+canonicalSha256: "d9d4caf81e16d1b0"
 slug: "/ko/docs/stdlib/runtime"
 ---
 
@@ -40,6 +40,18 @@ slug: "/ko/docs/stdlib/runtime"
 여기에 문서화된 모든 내용은 `core/runtime/`의 `.vr` 소스와 일치합니다.
 *(프로토콜)*로 표시된 항목은 여러 프로파일이 구현하는 타입 지정 인터페이스이고,
 *(레코드)*로 표시된 항목은 구체 타입입니다.
+
+## 런타임 표면 선택하기 {#choosing-a-runtime-surface}
+
+| 목표 | 하위 모듈 | 주요 타입 및 진입점 |
+|---|---|---|
+| 태스크별 메모리, 역량(capability), 복구 및 동시성 기둥(pillar) 전달 | `core.runtime.env` | `ExecutionEnv.new()`, `root.fork()`, `MemoryContext`, `CapabilityContext` |
+| 대상 런타임 프로파일 선택 (`full`, `single_thread`, `no_async`, `embedded`) | `core.runtime.config` | `RuntimeConfig`, `RuntimeInitError`, `RuntimeIoDriver`, `IoOp` |
+| 재시작 가능한 자식 태스크 및 트리 감독(supervise) | `core.runtime.supervisor` | `Supervisor`, `SupervisorHandle`, `ChildSpec`, `RestartStrategy` |
+| 일시적 실패 재시도 또는 연쇄 오류 차단 | `core.runtime.recovery` | `RecoveryRetryPolicy`, `RecoveryBackoffStrategy`, `RecoveryCircuitBreaker` |
+| 블로킹 작업을 제한된 워커 스레드로 오프로드 | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
+| OS 스레드 직접 생성 또는 검사 | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
+| 고정 버퍼 / 힙 없는(no-heap) 할당 아레나 | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
 
 ## 하위 모듈 상태 개요 {#submodule-status-overview}
 

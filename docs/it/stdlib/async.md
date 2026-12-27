@@ -6,7 +6,7 @@ status: partial
 status_detail: "La copertura di conformità varia in base all'API e al backend. Alcuni programmi asincroni vengono compilati ed eseguiti nativamente, ma ciò non stabilisce la parità per ogni executor, scadenza, cancellazione o percorso di pulizia. La sequenza LocalExecutor prescritta da questa pagina va in panic non appena ha un task da eseguire, e anche block_on fallisce; spawn seguito dall'await dell'handle funziona — vedere la sezione LocalExecutor."
 locale: "it"
 canonicalId: "stdlib/async"
-canonicalSha256: "78aefd78add3112a"
+canonicalSha256: "62a236f2253073fa"
 slug: "/it/docs/stdlib/async"
 ---
 
@@ -25,6 +25,23 @@ Toolkit asincrono completo nel **Ring 3 (`runtime`)**: protocollo `Future`,
 executor, canali, stream asincroni, timer e intervalli, concorrenza strutturata
 (`nursery`), racing (`select`), protocolli di I/O asincrono, barriere contro il panic,
 diagnostica, circuit breaker, politiche di retry e helper paralleli.
+
+## Scegliere una primitiva asincrona {#choosing-an-async-primitive}
+
+Inizia dalla primitiva di alto livello che corrisponde al tuo schema di coordinamento; scendi a `Poll<T>` e `Waker` sotto solo quando implementi future o stream personalizzati.
+
+| Esigenza | Usa | Modulo |
+|---|---|---|
+| Singola operazione asincrona | `async fn` + `.await` | Costrutto nativo del linguaggio + `core.async.future` |
+| Task figli concorrenti confinati in uno scope | `nursery { ... }` / `NurseryErrorBehavior` | `core.async.nursery` |
+| Task in background staccato | `spawn` + `JoinHandle<T>` | `core.async.task`, `core.async.spawn_with` |
+| Scambio di messaggi punto-punto (MPSC / limitato) | `channel` / `Sender` / `Receiver` | `core.async.channel` |
+| Eventi fan-out uno-a-molti | `BroadcastChannel` / `LagPolicy` | `core.async.broadcast` |
+| Competizione tra più rami asincroni | `select { ... }` / `Either<A, B>` | `core.async.select` |
+| Sequenza asincrona di valori | `Stream` / `AsyncIterator` | `core.async.stream`, `core.async.async_iterator` |
+| Limitare le operazioni concorrenti | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
+| Attesa, timeout o tick periodico | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
+| Isolare i panic all'interno di un future esplicito | `panic_safe(future)` | `core.async.panic_fence` |
 
 ## Stato dei moduli {#module-status}
 

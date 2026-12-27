@@ -13,6 +13,14 @@ Verum exposes HTTP/3 server layers at three levels of abstraction:
 
 Wire frame constants and `SETTINGS` identifiers live in `core.net.h3.frame`, and `core.net.http3.error.Http3ErrorCode` is a direct re-export of `core.net.h3.error.H3ErrorCode`.
 
+## Choosing an HTTP/3 server {#choosing-an-http3-server}
+
+| Server API | Module | Handler shape | Middleware & routing | Streaming control | Best for |
+|---|---|---|---|---|---|
+| `H3Server` | `core.net.h3.server` | Sync `fn(H3Request) -> H3Response` (`run`) or async `Heap<dyn H3Handler>` (`run_with`) | Direct handler (no router) | Full request/response buffers | Minimal UDP + TLS 1.3 HTTP/3 endpoints and benchmarks |
+| `WeftH3Server` / `Http3WeftServer` | `core.net.weft.h3` / `core.net.weft.http3` | Async Weft `Router` + `Handler` | Full `ServiceBuilder` layers (rate limit, timeout, tracing, metrics, SPIFFE) | Delegated through Weft responses | Production services sharing routers/middleware across HTTP/1.1, HTTP/2, and HTTP/3 |
+| `Http3Server` | `core.net.http3.server` | Explicit `Http3RequestHandle` over `QuicListener` | Manual | Incremental headers, DATA chunks, and trailers | Streaming uploads/downloads, proxies, and custom frame-level protocols |
+
 ## Bind a UDP endpoint
 
 Supply a leaf-first DER certificate chain (`List<List<Byte>>`) and an owning `Heap<dyn CertSigner>` to `ServerOptions.from_cert`. Optional builders include `.with_alpn(alpn)`, `.with_settings(settings)`, and `.with_idle_timeout(duration)`. Binding opens the UDP socket; passing port `0` asks the operating system for an ephemeral port.

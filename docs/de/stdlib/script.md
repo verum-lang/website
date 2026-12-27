@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Regressionstests decken erfasste und generische Host-Callbacks, Host-Identität sowie die Lebensdauer von Engine-Handles ab. Session, Outcome und World behalten Legacy-Pfade mit rohen Handles bei; dies begründet weder vollständiges Sandboxing noch native Parität."
 locale: "de"
 canonicalId: "stdlib/script"
-canonicalSha256: "f2dc3b5c969e300a"
+canonicalSha256: "f0a4ae480e83e20e"
 slug: "/de/docs/stdlib/script"
 ---
 
@@ -54,6 +54,14 @@ fn main() {
 | `ScriptValue` | Gemarshalter Grenzwert: `Nil`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `Text(Text)`, `List(List<ScriptValue>)`, `Map(List<(ScriptValue, ScriptValue)>)`, `Unknown` |
 | `ScriptResult` | Auswertungsergebnis: `Ok(ScriptValue)` oder `Err(Text)` |
 | `ErrorKind` | Fehlerkategorie von `Engine.last_error_kind()`: `NoError` (0), `Compile` (1), `Runtime` (2), `NotFound` (3), `Unavailable` (4), `Internal` (5) |
+
+### `Engine` vs. `Session` vs. `World` {#engine-vs-session-vs-world}
+
+| Handle | Kompilierungsmodell | Zustands- & Heap-Lebensdauer | Host-Globals / Callbacks | Ideal für |
+|---|---|---|---|---|
+| `Engine` | Kompiliert bei jedem `eval` / `call` / `call_args` | Frischer Heap pro Aufruf; Limits über `Engine.sandboxed(...)` | Unterstützt `set_*`-Globals und `register`-Callbacks | Einmalige Regelauswertung, nicht vertrauenswürdige Snippets und das Erstellen von `Session`-Handles |
+| `Session` | Einmal kompilieren über `Engine.load` / `link` / `link2`, oft aufrufen mit `call(fn_name)` | Geteilter Heap über alle `call`-Aufrufe in der Session | Erbt Engine-Globals & Callbacks vom Erstellungszeitpunkt | Hot-Loop-Plugins, Multi-Modul-Skripte und wiederholte Callback-Aufrufe |
+| `World` | Kompiliert jedes `eval(source)` dynamisch gegen eine bestehende Welt | Persistenter Heap und geteilte Tabelle über ganze Skriptauswertungen hinweg | Eigenständiger persistenter Auswertungszustand | Interaktive REPLs, zustandsbehaftete Notebooks und inkrementelle Skript-Workspaces |
 
 ### Methoden von `Engine`, `Session` und `World` {#engine-session-and-world-methods}
 

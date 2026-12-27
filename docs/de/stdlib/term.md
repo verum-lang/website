@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities und core-tests/term/app/accessibility sind complete, core-tests/term/app/command ist stable, core-tests/term/raw/escape und core-tests/term/layout/constraint verfügen über partial-Abdeckung und core-tests/term/style/color über regression-only-Abdeckung im Interpreter; die übrigen Ereignis-, Rendering-, Widget- und App-Loop-Suiten sind unverified."
 locale: "de"
 canonicalId: "stdlib/term"
-canonicalSha256: "1210c590fca814c4"
+canonicalSha256: "422ebe3a7f64b429"
 slug: "/de/docs/stdlib/term"
 ---
 
@@ -132,7 +132,8 @@ public type MouseEventKind is
     | Moved | ScrollDown | ScrollUp | ScrollLeft | ScrollRight;
 
 public type MouseButton is Left | Right | Middle;
-public type ResizeEvent is { columns: Int, rows: Int };
+public type ResizeEvent is { public columns: Int, public rows: Int };
+// Methods: r.columns() -> Int, r.rows() -> Int
 ```
 
 ### Ereignisse parsen und streamen {#parsing-and-streaming-events}
@@ -275,7 +276,9 @@ fn render_line() -> Text {
   automatisch und gibt die nächste Spalte zurück. Prüfen Sie vor der
   Indizierung nicht vertrauenswürdiger Koordinaten mit `in_bounds(x, y)`.
 - `Frame` stellt `size() -> Rect`, `width()`, `height()`,
-  `render_widget(&mut self, widget: &(dyn Widget), area: Rect)` und
+  `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`,
+  `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`,
+  `buffer_mut(&mut self) -> &mut Buffer` und
   `set_cursor(x, y)` bereit.
 - `Viewport` wählt `Fullscreen`, `Inline { height }` oder `Fixed { area }`.
   `Terminal.new()` öffnet das Terminal, und `draw` bildet die Differenz zwischen
@@ -324,9 +327,11 @@ Beachten Sie, dass `Widget.render` `&self` ausleiht, während
 `StatefulWidget.render` `self` konsumiert und in `&mut Buffer` sowie
 `&mut Self.State` schreibt. Rufen Sie innerhalb von
 `Model.view(&self, frame: &mut Frame)` für zustandslose Widgets
-`frame.render_widget(&widget, area)` auf (`Frame.buffer` ist privat; rendern
-Sie zustandsbehaftete Widgets in Tests/benutzerdefinierten Pipelines direkt in
-einen `Buffer` oder verpacken Sie sie in einen `Widget`-Adapter).
+`frame.render_widget(&widget, area)` und für zustandsbehaftete Widgets
+`frame.render_stateful_widget(widget, area, &mut state)` auf (oder leihen Sie
+das zugrunde liegende Zellraster über `frame.buffer_mut()` aus, wenn Sie
+benutzerdefinierte Render-Hilfsfunktionen wie `TermSplit.render_divider`
+aufrufen).
 
 ### Alle 19 eingebauten Widgets {#all-19-built-in-widgets}
 

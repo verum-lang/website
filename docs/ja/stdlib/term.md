@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ環境において core-tests/term/raw/capabilities および core-tests/term/app/accessibility は complete、core-tests/term/app/command は stable、core-tests/term/raw/escape および core-tests/term/layout/constraint は partial カバレッジを、core-tests/term/style/color は regression-only カバレッジを持ちます。残りのイベント、レンダリング、ウィジェット、およびアプリループスイートは unverified です。"
 locale: "ja"
 canonicalId: "stdlib/term"
-canonicalSha256: "1210c590fca814c4"
+canonicalSha256: "422ebe3a7f64b429"
 slug: "/ja/docs/stdlib/term"
 ---
 
@@ -113,7 +113,8 @@ public type MouseEventKind is
     | Moved | ScrollDown | ScrollUp | ScrollLeft | ScrollRight;
 
 public type MouseButton is Left | Right | Middle;
-public type ResizeEvent is { columns: Int, rows: Int };
+public type ResizeEvent is { public columns: Int, public rows: Int };
+// メソッド: r.columns() -> Int, r.rows() -> Int
 ```
 
 ### イベントのパースとストリーミング {#parsing-and-streaming-events}
@@ -241,7 +242,7 @@ fn render_line() -> Text {
 ```
 
 - `Buffer.set_string` は複数列幅の書記素と継続セルを自動的に書き込み、次の列位置を返します。信頼できない座標でインデックス参照する前に `in_bounds(x, y)` を確認してください。
-- `Frame` は `size() -> Rect`、`width()`、`height()`、`render_widget(&mut self, widget: &(dyn Widget), area: Rect)`、および `set_cursor(x, y)` を公開します。
+- `Frame` は `size() -> Rect`、`width()`、`height()`、`render_widget(&mut self, widget: &(dyn Widget), area: Rect)`、`render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`、`buffer_mut(&mut self) -> &mut Buffer`、および `set_cursor(x, y)` を公開します。
 - `Viewport` は `Fullscreen`、`Inline { height }`、または `Fixed { area }` を選択します。`Terminal.new()` は端末を開き、`draw` はサポートされている場合に同期出力（Mode 2026）を使用して新しいフレームとフロントバッファの差分を描画します。
 
 ---
@@ -279,7 +280,7 @@ public type Styled is protocol {
 };
 ```
 
-`Widget.render` は `&self` を借用するのに対し、`StatefulWidget.render` は `self` を消費して `&mut Self.State` とともに `&mut Buffer` に書き込む点に注意してください。`Model.view(&self, frame: &mut Frame)` の内部では、ステートレスウィジェットには `frame.render_widget(&widget, area)` を呼び出してください（`Frame.buffer` は非公開です。ステートフルウィジェットはテストやカスタムパイプラインで `Buffer` に対して直接描画するか、`Widget` アダプタでラップしてください）。
+`Widget.render` は `&self` を借用するのに対し、`StatefulWidget.render` は `self` を消費して `&mut Self.State` とともに `&mut Buffer` に書き込む点に注意してください。`Model.view(&self, frame: &mut Frame)` の内部では、ステートレスウィジェットには `frame.render_widget(&widget, area)` を、ステートフルウィジェットには `frame.render_stateful_widget(widget, area, &mut state)` を呼び出してください（`TermSplit.render_divider` のようなカスタム描画ヘルパーを呼び出す場合は、`frame.buffer_mut()` を介して背後のセルグリッドを借用してください）。
 
 ### 全 19 種類の組み込みウィジェット {#all-19-built-in-widgets}
 

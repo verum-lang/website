@@ -4,7 +4,7 @@ title: Danh mục widget
 description: Tổng quan nhanh mọi widget tích hợp sẵn, kèm ví dụ tối giản cho từng widget.
 locale: "vi"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "94b297c2bf2ebb38"
+canonicalSha256: "a6181d483dfd4c78"
 slug: "/vi/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Danh mục 19 widget tích hợp sẵn trong core.term.widget; các bộ kiểm thử widget dưới core-tests/term/widget/ hiện chưa được xác minh trong INVENTORY.md."
@@ -61,7 +61,7 @@ Paragraph.new()
 
 ## Danh sách & bảng {#lists-tables}
 
-Các widget có trạng thái kết xuất vào một `&mut Buffer` (`buf`) cùng với `&mut state` (`Frame.buffer` là riêng tư; bên trong `Model.view`, hãy dùng `frame.render_widget(&widget, area)` cho widget không trạng thái hoặc một bộ điều hợp `Widget`).
+Bên trong `Model.view(&self, frame: &mut Frame)`, kết xuất các widget có trạng thái bằng `frame.render_stateful_widget(widget, area, &mut state)` (hoặc kết xuất trực tiếp vào một `&mut Buffer` độc lập trong kiểm thử đơn vị và pipeline tùy chỉnh, hoặc mượn `frame.buffer_mut()` cho các hàm hỗ trợ như `TermSplit.render_divider`).
 
 ### `SelectableList` {#selectablelist}
 Danh sách cuộn chọn đơn. `new` và `highlight_symbol` nhận các giá trị sở hữu

@@ -4,7 +4,7 @@ title: Verum Studio
 description: Uno spazio di lavoro grafico basato su browser per la modifica di codice Verum in locale e su nodi remoti, debugging interattivo VBC, Proof Infoview, promozione CBGR, checkpoint e collaborazione revisionata con agenti.
 locale: "it"
 canonicalId: "tooling/studio"
-canonicalSha256: "bf3e1868e7a14922"
+canonicalSha256: "abc758755e9ebd65"
 slug: "/it/docs/tooling/studio"
 ---
 
@@ -17,6 +17,16 @@ visibili insieme. Per una visita visiva con schermate affiancate in tema Dark
 e Light, consulta la **[panoramica di Verum Studio](/it/studio)**.
 
 <StudioShot view="workspace" hydrate="visible" locale="it" />
+
+## Tour di Studio in 5 minuti {#five-minute-studio-tour}
+
+Nuovo su Verum Studio? Segui questi cinque passaggi per passare dall'avvio al debugging live e all'ispezione delle prove:
+
+1. **Avvia:** esegui `verum studio ./my-project` (oppure lo standalone `verum-studio --workspace ./my-project`) e apri l'URL con token `http://127.0.0.1:<port>/#<token>` stampato nel terminale.
+2. **Modifica e verifica:** apri qualsiasi file `.vr` nell'albero dello spazio di lavoro; diagnostica, tipi all'hover e completamento vengono eseguiti rispetto all'indice condiviso del compilatore e dell'LSP.
+3. **Esegui o esegui il debug VBC:** avvia Run per trasmettere in streaming stdout/stderr nel pannello di output, oppure imposta un breakpoint nel margine e avvia il debugger VBC interattivo per ispezionare frame e variabili locali.
+4. **Ispeziona prove e CBGR:** posiziona il cursore su un `theorem`, su un contratto `requires`/`ensures` o su un riferimento per visualizzare affiancati gli obblighi di Proof Infoview e i suggerimenti di promozione del livello CBGR.
+5. **Checkpoint e revisione:** acquisisci un checkpoint dello spazio di lavoro prima di refactoring importanti o modifiche revisionate da agenti, quindi confronta le differenze o ripristina direttamente dal pannello dei checkpoint.
 
 ## Avviare uno spazio di lavoro {#start-a-workspace}
 

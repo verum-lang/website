@@ -7,7 +7,7 @@ status_detail: "core-tests/action/gauge có độ bao phủ một phần trên s
 slug: "/vi/docs/stdlib/action"
 locale: "vi"
 canonicalId: "stdlib/action"
-canonicalSha256: "8d9bd4f29ebd676b"
+canonicalSha256: "d3e43c04627c3614"
 ---
 
 # `core.action` — Các thực thi Diakrisis phía DC {#core-action-the-dc-side-diakrisis-enactments}
@@ -39,6 +39,15 @@ thông qua `core.action.gauge`.
 
 Để biết nền tảng khái niệm, xem
 [Kiểm chứng → actic-dual](../verification/actic-dual.md).
+
+## Chọn một mô-đun con `core.action` {#choosing-an-action-submodule}
+
+| Mục tiêu | Bắt đầu với | Các kiểu & điểm vào chính |
+|---|---|---|
+| Ghi nhận các nguyên thủy ε, hợp thành thực thi và kiểm chứng tính nhất quán gauge | `primitives`, `articulation`, `enactments`, `gauge`, `verify` | `Primitive`, `Articulation`, `Enactment`, `canonicalise`, `gauge_equivalent`, `CoherenceMonitor`, `ConsistencyReport` |
+| Phân loại tính giao hoán hiệu ứng và các định luật monad Kleisli | `effects`, `monads` | `EffectMonad`, `StrongMonad`, `Commutative`, `EffectKind`, các mô hình cụ thể `Pure`/`Reader`/`Writer`/`State`/`Io` |
+| Kiểm tra tính trực giao ludics kiểu Girard có giới hạn & triệt tiêu lát cắt | `ludics`, `ludics_lazy` | `Locus`, `Design`, `LazyDesign`, `bounded_cut_elim`, `OrthogonalityVerdict` |
+| Chèn phụ thuộc (DI) hoặc xử lý lỗi ứng dụng hằng ngày (không phải bản ghi Diakrisis) | [`core.context`](./context.md) / [`core.base`](./base.md) | `using [...]` / `provide`, `Maybe<T>`, `Result<T, E>` |
 
 ## Tổng quan mô-đun {#module-overview}
 

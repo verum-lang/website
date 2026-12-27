@@ -6,7 +6,7 @@ status: partial
 status_detail: "在解释器下，core-tests/term/raw/capabilities 与 core-tests/term/app/accessibility 已为 complete，core-tests/term/app/command 为 stable，core-tests/term/raw/escape 与 core-tests/term/layout/constraint 具备 partial 覆盖，core-tests/term/style/color 仅具 regression-only 覆盖；其余事件、渲染、组件与应用循环测试套件处于 unverified 状态。"
 locale: "zh"
 canonicalId: "stdlib/term"
-canonicalSha256: "1210c590fca814c4"
+canonicalSha256: "422ebe3a7f64b429"
 slug: "/zh/docs/stdlib/term"
 ---
 
@@ -113,7 +113,8 @@ public type MouseEventKind is
     | Moved | ScrollDown | ScrollUp | ScrollLeft | ScrollRight;
 
 public type MouseButton is Left | Right | Middle;
-public type ResizeEvent is { columns: Int, rows: Int };
+public type ResizeEvent is { public columns: Int, public rows: Int };
+// 方法：r.columns() -> Int, r.rows() -> Int
 ```
 
 ### 解析与流式事件 {#parsing-and-streaming-events}
@@ -241,7 +242,7 @@ fn render_line() -> Text {
 ```
 
 - `Buffer.set_string` 自动写入多列字素及其续接单元格，并返回下一列索引。索引不可信坐标前请先检查 `in_bounds(x, y)`。
-- `Frame` 暴露 `size() -> Rect`、`width()`、`height()`、`render_widget(&mut self, widget: &(dyn Widget), area: Rect)` 与 `set_cursor(x, y)`。
+- `Frame` 暴露 `size() -> Rect`、`width()`、`height()`、`render_widget(&mut self, widget: &(dyn Widget), area: Rect)`、`render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`、`buffer_mut(&mut self) -> &mut Buffer` 与 `set_cursor(x, y)`。
 - `Viewport` 可选择 `Fullscreen`、`Inline { height }` 或 `Fixed { area }`。`Terminal.new()` 打开终端，而 `draw` 将新帧与前缓冲区进行差分比较，并在支持时使用同步输出（Mode 2026）。
 
 ---
@@ -279,7 +280,7 @@ public type Styled is protocol {
 };
 ```
 
-注意：`Widget.render` 借用 `&self`，而 `StatefulWidget.render` 消耗 `self` 并连同 `&mut Self.State` 一起写入 `&mut Buffer`。在 `Model.view(&self, frame: &mut Frame)` 中，无状态组件请调用 `frame.render_widget(&widget, area)`（`Frame.buffer` 为私有字段；如需渲染有状态组件，请在测试或自定义管线中直接对 `Buffer` 调用，或将其包装在 `Widget` 适配器中）。
+注意：`Widget.render` 借用 `&self`，而 `StatefulWidget.render` 消耗 `self` 并连同 `&mut Self.State` 一起写入 `&mut Buffer`。在 `Model.view(&self, frame: &mut Frame)` 中，无状态组件请调用 `frame.render_widget(&widget, area)`，有状态组件请调用 `frame.render_stateful_widget(widget, area, &mut state)`（或在调用 `TermSplit.render_divider` 等自定义渲染辅助函数时，通过 `frame.buffer_mut()` 借用底层单元格网格）。
 
 ### 全部 19 种内置组件 {#all-19-built-in-widgets}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Парасолькові реекспорти, URL, CIDR, кеш HTTP, діапазони HTTP та модулі шаблонів URI верифіковано в інтерпретаторі; набори тестів TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket мають часткове (partial) або регресійне (regression-only) покриття до завершення повноцінних міжрівневих і сокетних стендів."
 locale: "uk"
 canonicalId: "stdlib/net"
-canonicalSha256: "6dc3013b90c810c9"
+canonicalSha256: "cab8c4053d3d3cb0"
 slug: "/uk/docs/stdlib/net"
 ---
 
@@ -54,11 +54,15 @@ slug: "/uk/docs/stdlib/net"
 
 ## Вибір потрібного шару {#choosing-the-right-layer}
 
-- **Сирі байтові потоки або дейтаграми**: використовуйте `core.net.tcp` (`TcpStream`/`TcpListener`), `core.net.udp` (`UdpSocket`) або `core.net.unix` (`UnixStream`/`UnixListener`).
-- **Шифрований транспорт TCP**: обгортайте `TcpStream` за допомогою `core.net.tls` (`TlsStream`, `TlsConnector`, `TlsAcceptor`).
-- **Запити HTTP-клієнта**: використовуйте `core.net.http1_client.Http1Client` для HTTP/1.1 або `core.net.http3.Http3Client` для HTTP/3 поверх QUIC.
-- **HTTP-сервери та зворотні проксі**: будуйте обробники та маршрутизатори на [`core.net.weft`](/uk/docs/stdlib/net/weft/overview) і компонуйте шари стійкості з [`core.net.proxy`](/uk/docs/stdlib/proxy).
-- **Рушії дротових протоколів**: використовуйте `core.net.http2`, `core.net.quic`, `core.net.h3`, `core.net.tls13` або `core.net.websocket` напряму під час реалізації власних драйверів протоколів.
+| Потреба | Основний модуль (модулі) | Ключові типи та точки входу |
+|---|---|---|
+| Розбір IP, CIDR або URL (без вводу-виводу) | `core.net.addr`, `core.net.cidr`, `core.net.url` | `IpAddr`, `SocketAddr`, `Cidr`, `Url`, `UriTemplate` |
+| Сирі TCP-, UDP- або Unix-доменні сокети | `core.net.tcp`, `core.net.udp`, `core.net.unix` | `TcpStream`, `TcpListener`, `UdpSocket`, `UnixStream` |
+| Шифрований транспорт TCP (TLS 1.3) | `core.net.tls` (рушій: [`core.net.tls13`](/uk/docs/stdlib/net/tls/)) | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| Вихідний клієнт HTTP/1.1 або HTTP/3 | `core.net.http1_client`, [`core.net.http3`](/uk/docs/stdlib/net/http3/) | `Http1Client`, `Http3Client`, `Request`, `Response` |
+| Продакшн HTTP-сервер і проміжне ПЗ | [`core.net.weft`](/uk/docs/stdlib/net/weft/overview) | `Router`, `Handler`, `ServiceBuilder`, шари зворотного тиску та SPIFFE |
+| Балансування навантаження, перевірка стану, стійкість | [`core.net.proxy`](/uk/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer` |
+| Власні драйвери дротових протоколів | [`core.net.http2`](/uk/docs/stdlib/http2), [`core.net.quic`](/uk/docs/stdlib/net/quic/), `core.net.h3`, `core.net.websocket` | Кодеки HPACK/QPACK, транспорт QUIC v1, `WsFrame` |
 
 ## Адреси та URL (`addr`, `resolve`, `url`) {#addresses-and-urls-addr-resolve-url}
 

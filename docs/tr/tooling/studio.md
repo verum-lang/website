@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Yerel ve uzak düğümlerde Verum düzenleme, etkileşimli VBC hata ayıklama, Proof Infoview, CBGR yükseltmesi, kontrol noktaları ve denetimli ajan iş birliği için tarayıcı tabanlı grafik çalışma alanı."
 locale: "tr"
 canonicalId: "tooling/studio"
-canonicalSha256: "bf3e1868e7a14922"
+canonicalSha256: "abc758755e9ebd65"
 slug: "/tr/docs/tooling/studio"
 ---
 
@@ -17,6 +17,16 @@ yana Koyu (Dark) ve Açık (Light) tema ekran görüntüleriyle görsel bir tur 
 **[Verum Studio genel bakış](/tr/studio)** sayfasına bakın.
 
 <StudioShot view="workspace" hydrate="visible" locale="tr" />
+
+## 5 dakikalık Studio turu {#five-minute-studio-tour}
+
+Verum Studio'da yeni misiniz? Başlatmadan canlı hata ayıklamaya ve kanıt incelemeye geçmek için şu beş adımı izleyin:
+
+1. **Başlatın:** `verum studio ./my-project` (veya bağımsız `verum-studio --workspace ./my-project`) komutunu çalıştırın ve terminalinize yazdırılan belirteçli `http://127.0.0.1:<port>/#<token>` URL'sini açın.
+2. **Düzenleyin ve denetleyin:** çalışma alanı ağacında herhangi bir `.vr` dosyasını açın; tanılamalar, üzerine gelme türleri ve tamamlama paylaşılan derleyici ve LSP dizini üzerinde çalışır.
+3. **VBC'yi çalıştırın veya hata ayıklayın:** çıktı panelinde stdout/stderr akışını görmek için Çalıştır'ı tetikleyin ya da bir kenar boşluğu kesme noktası ayarlayıp çerçeveleri ve yerel değişkenleri incelemek için etkileşimli VBC hata ayıklayıcısını başlatın.
+4. **Kanıtları ve CBGR'yi inceleyin:** Proof Infoview yükümlülüklerini ve CBGR katman yükseltme ipuçlarını yan yana görüntülemek için imleci bir `theorem`, `requires`/`ensures` sözleşmesi veya referans üzerine getirin.
+5. **Kontrol noktası alın ve gözden geçirin:** büyük yeniden düzenlemelerden veya gözden geçirilen ajan düzenlemelerinden önce bir çalışma alanı kontrol noktası yakalayın, ardından doğrudan kontrol noktaları bölmesinden farkı görüntüleyin veya geri yükleyin.
 
 ## Çalışma alanı başlatma {#start-a-workspace}
 

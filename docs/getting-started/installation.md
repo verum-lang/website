@@ -22,6 +22,18 @@ Go to the verification steps for [Linux](#linux-x8664), [macOS](#macos-apple-sil
 
 The `dev` build is scheduled daily at 06:00 UTC and can also be triggered manually. A platform may be missing if its build failed. The files change under the same tag, so use a [fixed version](#versioned-releases-once-tagged) if you need to reproduce the installation.
 
+:::tip{title="Verify your installation in 30 seconds"}
+Once `verum` is extracted or built, run these three commands to confirm your toolchain, bundled SMT solver, and interpreter are ready:
+
+```bash
+verum --version              # confirm the active binary version
+verum doctor                 # check toolchain, stdlib archive, and environment health
+verum run --interp hello.vr  # execute a minimal script (see Hello World)
+```
+
+Use `verum doctor --strict` in CI to fail on warnings, or `verum doctor --json` for machine-readable output.
+:::
+
 ## Supported platforms
 
 On Linux, run `uname -m`. Choose `x86_64` for x64 and `aarch64` for ARM64. On macOS, check the chip or processor in **About This Mac**. On Windows, check **System type** in **Settings → System → About**. Windows ARM64 is experimental.

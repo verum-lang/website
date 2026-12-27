@@ -7,7 +7,7 @@ status_detail: "core-tests/action/gauge memiliki cakupan sumber-VBC dan LLVM nat
 slug: "/id/docs/stdlib/action"
 locale: "id"
 canonicalId: "stdlib/action"
-canonicalSha256: "8d9bd4f29ebd676b"
+canonicalSha256: "d3e43c04627c3614"
 ---
 
 # `core.action` — enaktmen Diakrisis sisi-DC {#core-action-the-dc-side-diakrisis-enactments}
@@ -40,6 +40,15 @@ dan identitas counit disaksikan hingga kanonikalisasi gauge melalui
 
 Untuk latar belakang konseptual lihat
 [Verifikasi → actic-dual](../verification/actic-dual.md).
+
+## Memilih submodul `core.action` {#choosing-an-action-submodule}
+
+| Tujuan | Mulai dengan | Tipe & titik masuk utama |
+|---|---|---|
+| Mencatat primitif-ε, mengomposisikan enaktmen, dan memverifikasi koherensi gauge | `primitives`, `articulation`, `enactments`, `gauge`, `verify` | `Primitive`, `Articulation`, `Enactment`, `canonicalise`, `gauge_equivalent`, `CoherenceMonitor`, `ConsistencyReport` |
+| Mengklasifikasikan komutatifitas efek dan hukum monad Kleisli | `effects`, `monads` | `EffectMonad`, `StrongMonad`, `Commutative`, `EffectKind`, model konkret `Pure`/`Reader`/`Writer`/`State`/`Io` |
+| Memeriksa ortogonalitas & eliminasi-potong ludik bergaya Girard terbatas | `ludics`, `ludics_lazy` | `Locus`, `Design`, `LazyDesign`, `bounded_cut_elim`, `OrthogonalityVerdict` |
+| DI aplikasi atau penanganan galat sehari-hari (bukan catatan Diakrisis) | [`core.context`](./context.md) / [`core.base`](./base.md) | `using [...]` / `provide`, `Maybe<T>`, `Result<T, E>` |
 
 ## Ringkasan modul {#module-overview}
 

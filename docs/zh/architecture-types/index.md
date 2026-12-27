@@ -5,7 +5,7 @@ description: "Verum 的架构类型系统——将架构本身打造为带类型
 slug: "/zh/docs/architecture-types"
 locale: "zh"
 canonicalId: "architecture-types/index"
-canonicalSha256: "d0a7d2a2cc3d39e7"
+canonicalSha256: "3ab46da4062596c0"
 ---
 
 # 架构即类型（ATS-V） {#architecture-as-types-ats-v}
@@ -13,6 +13,29 @@ canonicalSha256: "d0a7d2a2cc3d39e7"
 **Verum 架构类型系统（ATS-V，Architectural Type System for Verum）**是将架构意图——*谁可以做什么、跨越哪条边界、遵循何种纪律*——从散文文档提升至类型系统中的框架。架构图只是某个时间点上的静态截图；而 ATS-V `Shape` 则是随代码一同流转、由编译器检查的契约义务。
 
 本页面是整个专题的概念入口。它介绍了八大原语、它们的组合纪律、规范的 46 种反模式目录，以及 ATS-V 所提供的双受众表层（面向开发者的人体工程学体验 + 面向审计员的严谨规范）。
+
+## 快速开始 {#quick-start}
+
+使用 `@arch_module(...)` 注解模块，然后通过 CLI 检查并校验其架构形态：
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    exposes:    [Capability.Read(ResourceTag.File("./config"))],
+    requires:   [Capability.Read(ResourceTag.Logger)],
+    at_tier:    Tier.Aot,
+)
+module my_app.config_loader;
+```
+
+```bash
+verum arch query src/config_loader.vr --json   # 对比推断出的能力与 @arch_module 钉定声明
+verum arch check src/config_loader.vr          # 对模块运行反模式目录检查
+verum arch explain src/config_loader.vr        # 人类可读的 Shape 说明与改进建议
+verum arch catalog                             # 列出规范的 ATS-V-AP-NNN 编码
+```
 
 ## 1. 漂移问题 {#1-the-drift-problem}
 

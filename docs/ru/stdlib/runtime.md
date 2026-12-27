@@ -19,7 +19,7 @@ status_defects:
     summary: "Измерение прошедшего времени через sleep ненадёжно в интерпретаторе. Считывайте часы напрямую по обе стороны ожидания."
 locale: "ru"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "208e8094b482b715"
+canonicalSha256: "d9d4caf81e16d1b0"
 slug: "/ru/docs/stdlib/runtime"
 ---
 
@@ -42,6 +42,18 @@ slug: "/ru/docs/stdlib/runtime"
 `core/runtime/`. Элементы с пометкой *(протокол)* — это типизированные интерфейсы, которые
 реализуют несколько профилей; элементы с пометкой *(запись)* — конкретные
 типы.
+
+## Выбор поверхности среды выполнения {#choosing-a-runtime-surface}
+
+| Задача | Подмодуль | Ключевые типы и точки входа |
+|---|---|---|
+| Переносить столпы памяти, возможностей, восстановления и конкурентности на задачу | `core.runtime.env` | `ExecutionEnv.new()`, `root.fork()`, `MemoryContext`, `CapabilityContext` |
+| Выбрать целевой профиль среды выполнения (`full`, `single_thread`, `no_async`, `embedded`) | `core.runtime.config` | `RuntimeConfig`, `RuntimeInitError`, `RuntimeIoDriver`, `IoOp` |
+| Осуществлять супервизию перезапускаемых дочерних задач и деревьев | `core.runtime.supervisor` | `Supervisor`, `SupervisorHandle`, `ChildSpec`, `RestartStrategy` |
+| Повторять транзиентные сбои или прерывать каскадные ошибки | `core.runtime.recovery` | `RecoveryRetryPolicy`, `RecoveryBackoffStrategy`, `RecoveryCircuitBreaker` |
+| Выносить блокирующую работу в ограниченные пулы рабочих потоков | `core.runtime.pool`, `core.runtime.task_queue` | `ThreadPool`, `PoolTaskHandle`, `WorkDeque`, `BoundedQueue` |
+| Напрямую порождать или инспектировать потоки ОС | `core.runtime.thread` | `Thread`, `ThreadBuilder`, `ThreadId`, `StackTrace` |
+| Арены аллокации с фиксированным буфером / без кучи | `core.runtime.stack_alloc` | `StackAllocator`, `ArenaAllocator`, `PoolAllocator` |
 
 ## Обзор статуса подмодулей {#submodule-status-overview}
 

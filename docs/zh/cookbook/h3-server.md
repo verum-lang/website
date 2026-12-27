@@ -3,7 +3,7 @@ title: HTTP/3 服务端
 description: 绑定 UDP 端点、组合 Weft 路由器与中间件、流式传输响应、管理服务端推送以及通过 HTTP/3 导出指标。
 locale: "zh"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "05ed381a1c1fe64f"
+canonicalSha256: "51b89fc4aa2d14a7"
 slug: "/zh/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,14 @@ Verum 在三个抽象层级上暴露 HTTP/3 服务端接口：
 - **`core.net.http3.server.Http3Server`** —— 基于请求句柄的 API（`Http3RequestHandle`），用于在 `QuicListener` 之上增量流式传输请求头/响应头、`DATA` 帧以及尾部（trailer）。
 
 线格式帧常量与 `SETTINGS` 标识符位于 `core.net.h3.frame`，且 `core.net.http3.error.Http3ErrorCode` 是 `core.net.h3.error.H3ErrorCode` 的直接重导出。
+
+## 选择 HTTP/3 服务端 {#choosing-an-http3-server}
+
+| 服务端 API | 模块 | 处理器形态 | 中间件与路由 | 流式控制 | 最适合 |
+|---|---|---|---|---|---|
+| `H3Server` | `core.net.h3.server` | 同步 `fn(H3Request) -> H3Response`（`run`）或异步 `Heap<dyn H3Handler>`（`run_with`） | 直接处理器（无路由器） | 完整请求/响应缓冲区 | 极简 UDP + TLS 1.3 HTTP/3 端点与基准测试 |
+| `WeftH3Server` / `Http3WeftServer` | `core.net.weft.h3` / `core.net.weft.http3` | 异步 Weft `Router` + `Handler` | 完整 `ServiceBuilder` 层（限流、超时、追踪、指标、SPIFFE） | 经由 Weft 响应委派 | 在 HTTP/1.1、HTTP/2 与 HTTP/3 之间共享路由器/中间件的生产服务 |
+| `Http3Server` | `core.net.http3.server` | 基于 `QuicListener` 的显式 `Http3RequestHandle` | 手动管理 | 增量请求头、`DATA` 分块与尾部（trailer） | 流式上传/下载、代理以及自定义帧级协议 |
 
 ## 绑定 UDP 端点 {#bind-a-udp-endpoint}
 

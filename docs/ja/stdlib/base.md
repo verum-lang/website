@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性スイートが core.base サブモジュール全体で通過しています（INVENTORY.md では base/env と base/coercion が complete、コア型が partial に分類されています）。ネイティブ AOT パリティおよび残りのイテレータ・data・display のエッジケースはサブモジュールごとに追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/base"
-canonicalSha256: "1cfb1e6e91a71860"
+canonicalSha256: "b8c38b01166224c4"
 slug: "/ja/docs/stdlib/base"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     assert(current.cmp(&target) is Ordering.Less);
 }
 ```
+
+### `Result` と `Maybe` のコンビネータ早見表 {#result-maybe-cheat-sheet}
+
+| 操作 | `Maybe<T>` | `Result<T, E>` | 目的 |
+|---|---|---|---|
+| 内部の値を変換する | `m.map(f)` | `r.map(f)` | `Some`/`Ok` に対して `f` を適用し、`None`/`Err` はそのままにする |
+| エラー値を変換する | — | `r.map_err(f)` | エラー型 `E` を `E2` に変換する |
+| 失敗し得るステップを連鎖する | `m.and_then(f)` | `r.and_then(f)` | 別の `Maybe`/`Result` を返す flat-map を行う |
+| フォールバックで回復する | `m.or_else(f)` | `r.or_else(f)` | `None`/`Err` の場合に代替の `Maybe`/`Result` を計算する |
+| デフォルト値で取り出す | `m.unwrap_or(v)` / `m.unwrap_or_else(f)` | `r.unwrap_or(v)` / `r.unwrap_or_else(f)` | パニックせずに `T` を生成する |
+| `Maybe` ↔ `Result` を変換する | `m.ok_or(err)` / `m.ok_or_else(f)` | `r.ok()` / `r.err()` | 値不在と型付きエラーの間で相互変換する |
+| 早期リターン伝播 | `m?` | `r?` | `None` または `Err(e)` を外側の関数へ伝播する |
+| スコープ付きリカバリ | `match m { ... }` | `try { ... } recover \|e\| { ... }` | ブロック全体にわたって構造化エラーを処理する |
 
 ### サブモジュール一覧 {#submodule-index}
 

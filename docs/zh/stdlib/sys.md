@@ -6,7 +6,7 @@ status: partial
 status_detail: "平台系统调用绑定、操作系统时间/进程/内存桥接以及 V-LLSI 抽象在 Linux、macOS 与 Windows 上具有部分（partial）解释器与原生覆盖率；嵌入式与无运行时（no-runtime）模块受构建条件限制并单独测试。"
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -24,6 +24,15 @@ slug: "/zh/docs/stdlib/sys"
 这些是对生成代码的要求，并不意味着当前所有 AOT 路径均已完全符合。宿主解释器可以使用 libc 或系统库，但需满足 CLI 可移植性和一致的 API 语义。请参阅[AOT 无 libc 状态与宿主兼容性边界](/zh/docs/architecture/no-libc-architecture)。
 
 大多数用户代码永远不需要直接导入 `sys`。本页主要面向运行时作者、驱动开发者和内核工程师。
+
+### 选择 `core.sys` 表层 {#choosing-a-sys-surface}
+
+| 目标 | 优先选择 | 说明 |
+|---|---|---|
+| 应用中的可移植文件、进程、时间或套接字 I/O | [`core.io`](./io.md)、[`core.net`](./net.md)、[`core.time`](./time.md) | 构建于 `core.sys` 之上的高层 API，具备跨平台易用性 |
+| 可移植底层描述符、错误与封装后的系统操作 | `core.sys.common`、`core.sys.error`、`core.sys.{file,time,net,process}_ops`、`core.sys.io_engine` | 跨平台 `FileDesc`、`OSError` / `OSErrorKind`、`IOVec` 与多路复用器抽象 |
+| 平台特定系统调用、Mach/Win32 API 或 Linux eBPF | `core.sys.linux.*`、`core.sys.darwin.*`、`core.sys.windows.*` | 受 `@cfg(target_os = "...")` 门控；下方可查看各平台覆盖范围 |
+| 裸机、固件、MMIO 寄存器或无运行时目标 | `core.sys.embedded`、`core.sys.no_runtime`、`core.sys.mmio`、`core.sys.bitfield`、`core.sys.interrupt` | 不包含在默认宿主烘焙中；在裸机/嵌入式配置文件下启用 |
 
 ### 环分层 {#ring-layering}
 

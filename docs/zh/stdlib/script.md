@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器回归测试覆盖了捕获型与泛型宿主回调、宿主身份以及 Engine 句柄生命周期。Session、Outcome 与 World 仍保留旧版原始句柄路径；这并不构成完整的沙箱隔离或原生端对等能力。"
 locale: "zh"
 canonicalId: "stdlib/script"
-canonicalSha256: "f2dc3b5c969e300a"
+canonicalSha256: "f0a4ae480e83e20e"
 slug: "/zh/docs/stdlib/script"
 ---
 
@@ -45,6 +45,14 @@ fn main() {
 | `ScriptValue` | 跨边界封送值：`Nil`、`Bool(Bool)`、`Int(Int)`、`Float(Float)`、`Text(Text)`、`List(List<ScriptValue>)`、`Map(List<(ScriptValue, ScriptValue)>)`、`Unknown` |
 | `ScriptResult` | 求值结果：`Ok(ScriptValue)` 或 `Err(Text)` |
 | `ErrorKind` | 由 `Engine.last_error_kind()` 返回的失败类别：`NoError` (0)、`Compile` (1)、`Runtime` (2)、`NotFound` (3)、`Unavailable` (4)、`Internal` (5) |
+
+### `Engine` vs `Session` vs `World` {#engine-vs-session-vs-world}
+
+| 句柄 | 编译模型 | 状态与堆生命周期 | 宿主全局变量 / 回调 | 最适合 |
+|---|---|---|---|---|
+| `Engine` | 每次 `eval` / `call` / `call_args` 均重新编译 | 每次调用使用独立新堆；通过 `Engine.sandboxed(...)` 设置资源上限 | 支持 `set_*` 全局变量与 `register` 回调 | 一次性规则求值、不受信任代码片段以及创建 `Session` 句柄 |
+| `Session` | 通过 `Engine.load` / `link` / `link2` 一次性编译，随后使用 `call(fn_name)` 多次调用 | 会话内所有 `call` 调用共享同一个堆 | 继承创建时引擎中的全局变量与回调 | 热路径插件、多模块脚本与高频回调调用 |
+| `World` | 针对已有世界动态编译每次 `eval(source)` | 跨整段脚本求值持续保留的堆与共享表 | 自包含的持久化求值状态 | 交互式 REPL、有状态笔记本与增量脚本工作区 |
 
 ### `Engine`、`Session` 与 `World` 方法 {#engine-session-and-world-methods}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "통합 재내보내기, URL, CIDR, HTTP 캐시, HTTP 범위 및 URI 템플릿 모듈은 인터프리터에서 검증되었습니다. TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket 스위트는 전체 계층 간 및 실제 소켓 하네스가 마련될 때까지 partial 또는 regression-only 커버리지를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/net"
-canonicalSha256: "6dc3013b90c810c9"
+canonicalSha256: "cab8c4053d3d3cb0"
 slug: "/ko/docs/stdlib/net"
 ---
 
@@ -63,11 +63,15 @@ Windows에서는 `kernel32.dll`/`ntdll.dll`/Winsock 시스템 ABI)를 준수해�
 
 ## 적절한 계층 선택하기 {#choosing-the-right-layer}
 
-- **원시 바이트 스트림 또는 데이터그램**: `core.net.tcp` (`TcpStream`/`TcpListener`), `core.net.udp` (`UdpSocket`), 또는 `core.net.unix` (`UnixStream`/`UnixListener`)를 사용하십시오.
-- **암호화된 TCP 전송**: `TcpStream`을 `core.net.tls` (`TlsStream`, `TlsConnector`, `TlsAcceptor`)로 감싸십시오.
-- **HTTP 클라이언트 요청**: HTTP/1.1에는 `core.net.http1_client.Http1Client`를, QUIC 기반 HTTP/3에는 `core.net.http3.Http3Client`를 사용하십시오.
-- **HTTP 서버 및 리버스 프록시**: [`core.net.weft`](/ko/docs/stdlib/net/weft/overview) 위에서 핸들러와 라우터를 구축하고 [`core.net.proxy`](/ko/docs/stdlib/proxy)의 복원력 계층을 합성하십시오.
-- **와이어 프로토콜 엔진**: 커스텀 프로토콜 드라이버를 구현할 때는 `core.net.http2`, `core.net.quic`, `core.net.h3`, `core.net.tls13` 또는 `core.net.websocket`을 직접 사용하십시오.
+| 필요한 기능 | 주요 모듈 | 핵심 타입 및 진입점 |
+|---|---|---|
+| IP, CIDR 또는 URL 파싱 (I/O 없음) | `core.net.addr`, `core.net.cidr`, `core.net.url` | `IpAddr`, `SocketAddr`, `Cidr`, `Url`, `UriTemplate` |
+| 원시 TCP, UDP 또는 Unix 도메인 소켓 | `core.net.tcp`, `core.net.udp`, `core.net.unix` | `TcpStream`, `TcpListener`, `UdpSocket`, `UnixStream` |
+| 암호화된 TCP 전송 (TLS 1.3) | `core.net.tls` (엔진: [`core.net.tls13`](/ko/docs/stdlib/net/tls/)) | `TlsStream`, `TlsConnector`, `TlsAcceptor`, `SystemCerts` |
+| 아웃바운드 HTTP/1.1 또는 HTTP/3 클라이언트 | `core.net.http1_client`, [`core.net.http3`](/ko/docs/stdlib/net/http3/) | `Http1Client`, `Http3Client`, `Request`, `Response` |
+| 프로덕션 HTTP 서버 및 미들웨어 | [`core.net.weft`](/ko/docs/stdlib/net/weft/overview) | `Router`, `Handler`, `ServiceBuilder`, 배압 및 SPIFFE 레이어 |
+| 로드 밸런싱, 상태 확인, 복원력 | [`core.net.proxy`](/ko/docs/stdlib/proxy) | `UpstreamPool`, `LbPool`, `ActiveHealthChecker`, `CircuitBreakerLayer`, `RetryLayer` |
+| 커스텀 와이어 프로토콜 드라이버 | [`core.net.http2`](/ko/docs/stdlib/http2), [`core.net.quic`](/ko/docs/stdlib/net/quic/), `core.net.h3`, `core.net.websocket` | HPACK/QPACK 코덱, QUIC v1 전송, `WsFrame` |
 
 ## 주소 및 URL (`addr`, `resolve`, `url`) {#addresses-and-urls-addr-resolve-url}
 

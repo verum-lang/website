@@ -5,7 +5,7 @@ description: "O Sistema de Tipos Arquiteturais do Verum — tornando a própria 
 slug: "/pt-br/docs/architecture-types"
 locale: "pt-br"
 canonicalId: "architecture-types/index"
-canonicalSha256: "d0a7d2a2cc3d39e7"
+canonicalSha256: "3ab46da4062596c0"
 ---
 
 # Arquitetura como Tipos (ATS-V) {#architecture-as-types-ats-v}
@@ -21,6 +21,29 @@ Esta página é o ponto de entrada conceitual. Ela apresenta os oito
 primitivos, sua disciplina composicional, o catálogo canônico de 46
 antipadrões e a superfície para duplo público (ergonomia voltada para
 o desenvolvedor + rigor voltado para o auditor) que o ATS-V expõe.
+
+## Início rápido {#quick-start}
+
+Anote um módulo com `@arch_module(...)` e, em seguida, inspecione e verifique sua forma arquitetural pela CLI:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    exposes:    [Capability.Read(ResourceTag.File("./config"))],
+    requires:   [Capability.Read(ResourceTag.Logger)],
+    at_tier:    Tier.Aot,
+)
+module my_app.config_loader;
+```
+
+```bash
+verum arch query src/config_loader.vr --json   # capacidades inferidas vs marcação @arch_module
+verum arch check src/config_loader.vr          # executa o catálogo de antipadrões contra o módulo
+verum arch explain src/config_loader.vr        # Shape legível + sugestões
+verum arch catalog                             # lista códigos canônicos ATS-V-AP-NNN
+```
 
 ## 1. O problema da deriva {#1-the-drift-problem}
 

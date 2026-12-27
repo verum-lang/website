@@ -4,7 +4,7 @@ title: LSP
 description: Giao thức Máy chủ Ngôn ngữ 3.17 — chẩn đoán, hoàn thành mã, hiển thị thông tin khi di chuột, phản ví dụ kiểu tinh chỉnh, gợi ý CBGR.
 locale: "vi"
 canonicalId: "tooling/lsp"
-canonicalSha256: "82eb777b12ff0591"
+canonicalSha256: "c3e1ab915d29a4f2"
 slug: "/vi/docs/tooling/lsp"
 ---
 
@@ -16,6 +16,14 @@ stdin/stdout theo mặc định, đồng thời hỗ trợ `--transport socket -
 `/tmp/verum-lsp.sock` hoặc Windows named pipe `\\.\pipe\verum-lsp`). Mọi trình soạn thảo
 lớn đều có thể kết nối. Máy chủ chia sẻ hạ tầng lập chỉ mục với
 [Studio](/vi/docs/tooling/studio) và REPL.
+
+## Xác minh thiết lập LSP trong 60 giây {#verify-lsp-in-60-seconds}
+
+1. **Xác nhận tệp nhị phân máy chủ khởi động được:** chạy `verum lsp --help` và kiểm tra xem trình soạn thảo của bạn có trỏ tới đúng tệp thực thi `verum` trên `PATH` hay không (dùng `verum doctor` để kiểm tra tính khả dụng của siêu dữ liệu thư viện chuẩn).
+2. **Kiểm tra chế độ truyền tải:** hầu hết trình soạn thảo khởi chạy `verum lsp` qua stdio; để gỡ lỗi từ xa hoặc kiểm tra thủ công, truyền `--transport socket --port 9257` hoặc `--transport pipe`.
+3. **Kiểm tra phạm vi phân tích trực tiếp:** di chuột qua một ký hiệu trong prelude (`List`, `Maybe`) hoặc một lệnh nhập `mount core.*`. Nếu chẩn đoán báo thiếu siêu dữ liệu thư viện chuẩn trong một máy chủ độc lập, hãy xác minh tạo tác `.core_metadata` được nhúng trong tệp nhị phân phát hành vẫn còn nguyên vẹn.
+4. **Khớp chế độ script so với mô-đun:** các tệp không có `#!` hoặc phần đầu `// /// script` sử dụng cú pháp mô-đun theo mặc định; mở các tệp kịch bản nháp cấp cao nhất với `languageId: "verum-script"` hoặc thêm phần đầu script.
+5. **Xác nhận kiểm tra toàn dự án:** LSP kiểm tra các bộ đệm đang mở và khai báo phụ thuộc được tham chiếu để phản hồi với độ trễ thấp; hãy chạy `verum check` hoặc `verum verify` từ CLI để kiểm tra dựng toàn dự án và nghiệm thu hợp đồng.
 
 ## Tính năng {#features}
 

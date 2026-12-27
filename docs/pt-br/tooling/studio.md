@@ -4,7 +4,7 @@ title: Verum Studio
 description: Uma área de trabalho gráfica no navegador para edição Verum local e em nós remotos, depuração interativa de VBC, Proof Infoview, promoção de CBGR, checkpoints e colaboração com agentes sob revisão.
 locale: "pt-br"
 canonicalId: "tooling/studio"
-canonicalSha256: "bf3e1868e7a14922"
+canonicalSha256: "abc758755e9ebd65"
 slug: "/pt-br/docs/tooling/studio"
 ---
 
@@ -17,6 +17,16 @@ mesmo tempo. Para um tour visual com capturas lado a lado nos temas Dark e
 Light, consulte a **[visão geral do Verum Studio](/pt-br/studio)**.
 
 <StudioShot view="workspace" hydrate="visible" locale="pt-br" />
+
+## Tour de 5 minutos pelo Studio {#five-minute-studio-tour}
+
+Novo no Verum Studio? Siga estas cinco etapas para ir do lançamento à depuração ao vivo e à inspeção de provas:
+
+1. **Iniciar:** execute `verum studio ./my-project` (ou o autônomo `verum-studio --workspace ./my-project`) e abra a URL com token `http://127.0.0.1:<port>/#<token>` impressa no seu terminal.
+2. **Editar e verificar:** abra qualquer arquivo `.vr` na árvore do workspace; diagnósticos, tipos no hover e autocompletar executam sobre o índice compartilhado do compilador e do LSP.
+3. **Executar ou depurar VBC:** acione Run para transmitir stdout/stderr no painel de saída, ou defina um ponto de interrupção na margem e inicie o depurador interativo de VBC para inspecionar quadros e variáveis locais.
+4. **Inspecionar provas e CBGR:** posicione o cursor em um `theorem`, contrato `requires`/`ensures` ou referência para visualizar obrigações do Proof Infoview e dicas de promoção de nível CBGR lado a lado.
+5. **Criar checkpoint e revisar:** capture um checkpoint do workspace antes de grandes refatorações ou edições de agentes sob revisão e, em seguida, compare ou restaure diretamente pelo painel de checkpoints.
 
 ## Iniciar uma área de trabalho {#start-a-workspace}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pokrycie testami zgodności zależy od API i backendu. Niektóre programy asynchroniczne kompilują się i działają natywnie, ale nie dowodzi to równorzędności dla każdego egzekutora, terminu (deadline), ścieżki anulowania czy zwalniania zasobów. Sekwencja LocalExecutor opisana na tej stronie wywołuje panikę, gdy tylko otrzyma zadanie do wykonania, a block_on również zawodzi; spawn wraz z oczekiwaniem na uchwyt działa — zobacz sekcję LocalExecutor."
 locale: "pl"
 canonicalId: "stdlib/async"
-canonicalSha256: "78aefd78add3112a"
+canonicalSha256: "62a236f2253073fa"
 slug: "/pl/docs/stdlib/async"
 ---
 
@@ -24,6 +24,23 @@ oraz [czas życia strażnika](/pl/docs/language/async-concurrency#mutex-rwlock).
 Pełny zestaw narzędzi asynchronicznych w **Pierścieniu 3 (`runtime`)**: protokół `Future`, egzekutory, kanały, strumienie
 asynchroniczne, timery i interwały, współbieżność strukturalna (`nursery`), wyścigi (`select`), protokoły asynchronicznego we/wy,
 granice paniki, diagnostyka, wyłączniki automatyczne (circuit breakers), polityki ponawiania oraz pomocnicze funkcje równoległe.
+
+## Wybór prymitywu asynchronicznego {#choosing-an-async-primitive}
+
+Zacznij od wysokopoziomowego prymitywu odpowiadającego Twojemu wzorcowi koordynacji; po `Poll<T>` i `Waker` poniżej sięgaj dopiero wtedy, gdy implementujesz własne obiekty future lub strumienie.
+
+| Potrzeba | Użyj | Moduł |
+|---|---|---|
+| Pojedyncza operacja asynchroniczna | `async fn` + `.await` | Konstrukcja wbudowana w język + `core.async.future` |
+| Współbieżne zadania potomne ograniczone do zakresu | `nursery { ... }` / `NurseryErrorBehavior` | `core.async.nursery` |
+| Odłączone zadanie w tle | `spawn` + `JoinHandle<T>` | `core.async.task`, `core.async.spawn_with` |
+| Przekazywanie komunikatów punkt-punkt (MPSC / ograniczone) | `channel` / `Sender` / `Receiver` | `core.async.channel` |
+| Rozgłaszanie zdarzeń jeden-do-wielu | `BroadcastChannel` / `LagPolicy` | `core.async.broadcast` |
+| Wyścig wielu gałęzi asynchronicznych | `select { ... }` / `Either<A, B>` | `core.async.select` |
+| Asynchroniczna sekwencja wartości | `Stream` / `AsyncIterator` | `core.async.stream`, `core.async.async_iterator` |
+| Ograniczenie współbieżnych operacji | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
+| Uśpienie, limit czasu lub cykliczne tyknięcie | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
+| Izolacja panik wewnątrz jawnego obiektu future | `panic_safe(future)` | `core.async.panic_fence` |
 
 ## Status modułów {#module-status}
 

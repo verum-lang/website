@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — diagnostyka, uzupełnianie kodu, podgląd (hover), kontrprzykłady uściśleń, podpowiedzi CBGR.
 locale: "pl"
 canonicalId: "tooling/lsp"
-canonicalSha256: "82eb777b12ff0591"
+canonicalSha256: "c3e1ab915d29a4f2"
 slug: "/pl/docs/tooling/lsp"
 ---
 
@@ -16,6 +16,14 @@ Polecenie `verum lsp` uruchamia domyślnie serwer **Language Server Protocol
 Unix `/tmp/verum-lsp.sock` lub nazwany potok Windows `\\.\pipe\verum-lsp`).
 Może się z nim połączyć każdy popularny edytor. Serwer współdzieli
 infrastrukturę indeksowania ze [Studio](/pl/docs/tooling/studio) oraz z REPL.
+
+## Zweryfikuj konfigurację LSP w 60 sekund {#verify-lsp-in-60-seconds}
+
+1. **Potwierdź, że plik binarny serwera się uruchamia:** uruchom `verum lsp --help` i upewnij się, że edytor wskazuje na ten sam plik wykonywalny `verum` w zmiennej `PATH` (użyj `verum doctor`, aby sprawdzić dostępność metadanych stdlib).
+2. **Sprawdź tryb transportu:** większość edytorów uruchamia `verum lsp` przez stdio; na potrzeby zdalnego debugowania lub ręcznej inspekcji przekaż `--transport socket --port 9257` lub `--transport pipe`.
+3. **Sprawdź zakres analizy na żywo:** najedź kursorem na symbol preludium (`List`, `Maybe`) lub import `mount core.*`. Jeśli diagnostyka zgłasza brak metadanych stdlib w samodzielnym hoście, zweryfikuj, czy wbudowany artefakt `.core_metadata` w pliku binarnym wydania jest nienaruszony.
+4. **Dopasuj tryb skryptowy i modułowy:** pliki bez nagłówka `#!` ani frontmatter `// /// script` domyślnie używają składni modułowej; otwieraj najwyższego poziomu skrypty robocze z `languageId: "verum-script"` lub dodaj nagłówek skryptowy.
+5. **Potwierdź kontrole całego projektu:** LSP sprawdza otwarte bufory i deklaracje przywoływanych zależności dla zapewnienia niskich opóźnień; uruchom `verum check` lub `verum verify` z wiersza poleceń, aby przeprowadzić pełną kompilację projektu oraz akceptację kontraktów.
 
 ## Funkcje {#features}
 

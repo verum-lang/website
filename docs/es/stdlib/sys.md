@@ -6,7 +6,7 @@ status: partial
 status_detail: "Los enlaces de llamadas al sistema de plataforma, los puentes de tiempo/proceso/memoria del SO y las abstracciones V-LLSI cuentan con cobertura partial en intérprete y nativo en Linux, macOS y Windows; los módulos embedded y no-runtime están restringidos por compilación y se prueban por separado."
 locale: "es"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/es/docs/stdlib/sys"
 ---
 
@@ -29,6 +29,15 @@ sujeto a la portabilidad de la CLI y a una semántica de API coherente. Véase
 
 La mayoría del código de usuario nunca importa `sys` directamente. Esta página está
 dirigida a autores de entornos de ejecución, escritores de controladores e ingenieros de núcleo.
+
+### Elegir una superficie de `core.sys` {#choosing-a-sys-surface}
+
+| Objetivo | Preferir | Notas |
+|---|---|---|
+| E/S portable de archivos, procesos, tiempo o sockets en aplicaciones | [`core.io`](./io.md), [`core.net`](./net.md), [`core.time`](./time.md) | APIs de mayor nivel construidas sobre `core.sys` con ergonomía portable |
+| Descriptores de bajo nivel portables, errores y operaciones del SO envueltas | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | `FileDesc`, `OSError` / `OSErrorKind`, `IOVec` y abstracciones de multiplexación multiplataforma |
+| Llamadas al sistema específicas de plataforma, APIs Mach/Win32 o eBPF en Linux | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | Restringidos mediante `@cfg(target_os = "...")`; inspeccione la cobertura por plataforma más abajo |
+| Objetivos bare-metal, firmware, registros MMIO o sin entorno de ejecución | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | Excluidos del paquete anfitrión predeterminado; habilitados bajo perfiles bare-metal/embedded |
 
 ### Estratificación de anillos {#ring-layering}
 

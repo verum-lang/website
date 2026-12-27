@@ -6,7 +6,7 @@ status: partial
 status_detail: "適合性カバレッジは API およびバックエンドによって異なります。一部の非同期プログラムはネイティブでコンパイル・実行できますが、すべてのエグゼキュータ、デッドライン、キャンセル、またはクリーンアップ経路の同等性を保証するものではありません。本ページで示している LocalExecutor の手順は、駆動すべきタスクが存在すると即座にパニックし、block_on も失敗します。spawn とそのハンドルの await は動作します — LocalExecutor セクションを参照してください。"
 locale: "ja"
 canonicalId: "stdlib/async"
-canonicalSha256: "78aefd78add3112a"
+canonicalSha256: "62a236f2253073fa"
 slug: "/ja/docs/stdlib/async"
 ---
 
@@ -15,6 +15,23 @@ slug: "/ja/docs/stdlib/async"
 **バックエンド検証状況:** インタープリタの HTTP チェックでは、バイナリレスポンス、ヘッダーデッドライン、読み取り前のキャンセル、および低速で到着するヘッダー全体に対する総合デッドラインをカバーしています。同一の完全な HTTP 経路にはネイティブ AOT 検証がありません。ネイティブチェックでは、先行（eager）ハンドラの成功、型付きエラー、および捕捉されたパニックをカバーしていますが、一般的なキャンセルやリソースクリーンアップの正当性を確立するものではありません。[先行（eager）非同期評価](/ja/docs/language/async-concurrency#async-functions)および[ガードのライフタイム](/ja/docs/language/async-concurrency#mutex-rwlock)を参照してください。
 
 **Ring 3 (`runtime`)** に位置する完全な非同期ツールキットです。`Future` プロトコル、エグゼキュータ、チャネル、非同期ストリーム、タイマーとインターバル、構造化並行性（`nursery`）、レース（`select`）、非同期 I/O プロトコル、パニック境界、診断機能、サーキットブレーカー、リトライポリシー、および並列ヘルパーを含みます。
+
+## 非同期プリミティブの選択 {#choosing-an-async-primitive}
+
+協調パターンに合う高レベルプリミティブから始め、独自の Future やストリームを実装する場合にのみ下記の `Poll<T>` および `Waker` へ降りてください。
+
+| 用途 | 使用する機能 | モジュール |
+|---|---|---|
+| 単一の非同期操作 | `async fn` + `.await` | 言語組み込み + `core.async.future` |
+| スコープに束縛された並行子タスク | `nursery { ... }` / `NurseryErrorBehavior` | `core.async.nursery` |
+| デタッチされたバックグラウンドタスク | `spawn` + `JoinHandle<T>` | `core.async.task`, `core.async.spawn_with` |
+| 1 対 1 のメッセージパッシング（MPSC / 有界） | `channel` / `Sender` / `Receiver` | `core.async.channel` |
+| 1 対多のファンアウトイベント | `BroadcastChannel` / `LagPolicy` | `core.async.broadcast` |
+| 複数の非同期分岐のレース | `select { ... }` / `Either<A, B>` | `core.async.select` |
+| 非同期の値シーケンス | `Stream` / `AsyncIterator` | `core.async.stream`, `core.async.async_iterator` |
+| 同時実行数の制限 | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
+| スリープ、タイムアウト、または定期ティック | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
+| 明示的な Future 内でのパニック分離 | `panic_safe(future)` | `core.async.panic_fence` |
 
 ## モジュールステータス {#module-status}
 

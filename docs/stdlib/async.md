@@ -23,6 +23,23 @@ concurrency (`nursery`), racing (`select`), async I/O protocols,
 panic boundaries, diagnostics, circuit breakers, retry policies, and
 parallel helpers.
 
+## Choosing an async primitive {#choosing-an-async-primitive}
+
+Start with the high-level primitive that matches your coordination pattern; drop to `Poll<T>` and `Waker` below only when implementing custom futures or streams.
+
+| Need | Use | Module |
+|---|---|---|
+| Single async operation | `async fn` + `.await` | Language built-in + `core.async.future` |
+| Concurrent child tasks bounded to a scope | `nursery { ... }` / `NurseryErrorBehavior` | `core.async.nursery` |
+| Detached background task | `spawn` + `JoinHandle<T>` | `core.async.task`, `core.async.spawn_with` |
+| Point-to-point message passing (MPSC / bounded) | `channel` / `Sender` / `Receiver` | `core.async.channel` |
+| One-to-many fan-out events | `BroadcastChannel` / `LagPolicy` | `core.async.broadcast` |
+| Race multiple async branches | `select { ... }` / `Either<A, B>` | `core.async.select` |
+| Async sequence of values | `Stream` / `AsyncIterator` | `core.async.stream`, `core.async.async_iterator` |
+| Limit concurrent operations | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
+| Sleep, timeout, or periodic tick | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
+| Isolate panics inside an explicit future | `panic_safe(future)` | `core.async.panic_fence` |
+
 ## Module status
 
 Each `core.async.*` module carries an explicit conformance status

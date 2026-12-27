@@ -5,7 +5,7 @@ description: "Архітектурна система типів Verum — пе�
 slug: "/uk/docs/architecture-types"
 locale: "uk"
 canonicalId: "architecture-types/index"
-canonicalSha256: "d0a7d2a2cc3d39e7"
+canonicalSha256: "3ab46da4062596c0"
 ---
 
 # Архітектура як типи (ATS-V) {#architecture-as-types-ats-v}
@@ -21,6 +21,29 @@ ATS-V)** — це підсистема, що підіймає архітекту
 примітивами, їхньою композиційною дисципліною, канонічним каталогом із
 46 антипатернів і поверхнею для двох аудиторій (ергономіка для
 розробника + строгість для аудитора), яку надає ATS-V.
+
+## Швидкий старт {#quick-start}
+
+Анотуйте модуль за допомогою `@arch_module(...)`, а потім огляньте й перевірте його архітектурну форму через CLI:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    exposes:    [Capability.Read(ResourceTag.File("./config"))],
+    requires:   [Capability.Read(ResourceTag.Logger)],
+    at_tier:    Tier.Aot,
+)
+module my_app.config_loader;
+```
+
+```bash
+verum arch query src/config_loader.vr --json   # inferred capabilities vs @arch_module pin
+verum arch check src/config_loader.vr          # run the anti-pattern catalog against the module
+verum arch explain src/config_loader.vr        # human-readable Shape + suggestions
+verum arch catalog                             # list canonical ATS-V-AP-NNN codes
+```
 
 ## 1. Проблема дрейфу {#1-the-drift-problem}
 

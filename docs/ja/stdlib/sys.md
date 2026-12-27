@@ -6,7 +6,7 @@ status: partial
 status_detail: "プラットフォームのシステムコールバインディング、OS 時刻／プロセス／メモリブリッジ、および V-LLSI 抽象化は Linux、macOS、および Windows 全体でインタプリタおよびネイティブの partial カバレッジを持ちます。embedded および no-runtime モジュールはビルドゲートで保護され、個別にテストされています。"
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "ecfcd68b37100f0f"
+canonicalSha256: "4aa3ee19a7629f6b"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -24,6 +24,15 @@ slug: "/ja/docs/stdlib/sys"
 これらは生成コードに対する要件であり、現在のすべての AOT パスが適合しているという主張ではありません。ホストインタプリタは、CLI の移植性と一貫した API セマンティクスを満たす範囲で libc やシステムライブラリを使用する場合があります。[AOT の libc 非依存ステータスとホスト互換性の境界](/ja/docs/architecture/no-libc-architecture)を参照してください。
 
 ほとんどのユーザーコードが `sys` を直接インポートすることはありません。このページは、ランタイム開発者、ドライバ作成者、およびカーネルエンジニア向けです。
+
+### `core.sys` サーフェスの選択 {#choosing-a-sys-surface}
+
+| 目的 | 推奨 | 備考 |
+|---|---|---|
+| アプリケーションでの移植性の高いファイル、プロセス、時刻、またはソケット I/O | [`core.io`](./io.md), [`core.net`](./net.md), [`core.time`](./time.md) | 移植性の高いエルゴノミクスを備えた `core.sys` 上位の高レベル API |
+| 移植性の高い低レベル記述子、エラー、およびラップされた OS 操作 | `core.sys.common`, `core.sys.error`, `core.sys.{file,time,net,process}_ops`, `core.sys.io_engine` | クロスプラットフォームの `FileDesc`、`OSError` / `OSErrorKind`、`IOVec`、および多重化抽象 |
+| プラットフォーム固有のシステムコール、Mach/Win32 API、または Linux eBPF | `core.sys.linux.*`, `core.sys.darwin.*`, `core.sys.windows.*` | `@cfg(target_os = "...")` でゲートされている。下記のプラットフォームカバレッジを確認すること |
+| ベアメタル、ファームウェア、MMIO レジスタ、またはランタイム非搭載ターゲット | `core.sys.embedded`, `core.sys.no_runtime`, `core.sys.mmio`, `core.sys.bitfield`, `core.sys.interrupt` | デフォルトのホストベイクからは除外され、ベアメタル／組み込みプロファイルで有効化される |
 
 ### リング階層 {#ring-layering}
 

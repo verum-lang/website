@@ -6,7 +6,7 @@ status: partial
 status_detail: "Покрытие соответствия различается по API и бэкендам. Некоторые асинхронные программы компилируются и выполняются нативно, однако это не гарантирует паритета для каждого исполнителя, дедлайна, пути отмены или очистки ресурсов. Последовательность вызовов LocalExecutor, предписанная на этой странице, паникует, как только появляется задача для исполнения, а block_on также завершается ошибкой; при этом spawn с последующим ожиданием дескриптора работает — см. раздел LocalExecutor."
 locale: "ru"
 canonicalId: "stdlib/async"
-canonicalSha256: "78aefd78add3112a"
+canonicalSha256: "62a236f2253073fa"
 slug: "/ru/docs/stdlib/async"
 ---
 
@@ -27,6 +27,23 @@ slug: "/ru/docs/stdlib/async"
 протоколы асинхронного ввода-вывода, барьеры паники, диагностика,
 автоматические выключатели (circuit breakers), политики повторных попыток и
 вспомогательные средства параллельного выполнения.
+
+## Выбор асинхронного примитива {#choosing-an-async-primitive}
+
+Начинайте с высокоуровневого примитива, подходящего под ваш паттерн координации; спускайтесь к `Poll<T>` и `Waker` ниже только при реализации собственных фьючерсов или потоков.
+
+| Задача | Используйте | Модуль |
+|---|---|---|
+| Одиночная асинхронная операция | `async fn` + `.await` | Встроенная возможность языка + `core.async.future` |
+| Конкурентные дочерние задачи, ограниченные областью видимости | `nursery { ... }` / `NurseryErrorBehavior` | `core.async.nursery` |
+| Отсоединённая фоновая задача | `spawn` + `JoinHandle<T>` | `core.async.task`, `core.async.spawn_with` |
+| Передача сообщений «точка-точка» (MPSC / с ограничением) | `channel` / `Sender` / `Receiver` | `core.async.channel` |
+| Рассылка событий «один ко многим» | `BroadcastChannel` / `LagPolicy` | `core.async.broadcast` |
+| Гонка нескольких асинхронных веток | `select { ... }` / `Either<A, B>` | `core.async.select` |
+| Асинхронная последовательность значений | `Stream` / `AsyncIterator` | `core.async.stream`, `core.async.async_iterator` |
+| Ограничение числа одновременных операций | `Semaphore` / `SemaphorePermit` | `core.async.semaphore` |
+| Сон, таймаут или периодический тик | `sleep`, `timeout`, `Interval`, `Backoff` | `core.async.timer`, `core.async.interval`, `core.async.backoff` |
+| Изоляция паник внутри явного фьючерса | `panic_safe(future)` | `core.async.panic_fence` |
 
 ## Статус модулей {#module-status}
 

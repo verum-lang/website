@@ -5,7 +5,7 @@ description: "Cuarenta y seis defectos arquitectónicos canónicos que ATS-V det
 slug: "/es/docs/architecture-types/anti-patterns"
 locale: "es"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "0df0ac8837192807"
+canonicalSha256: "8e99c5bed489a3ac"
 ---
 
 # Catálogo de antipatrones — descripción general {#anti-pattern-catalog-overview}
@@ -22,6 +22,27 @@ documentación sigue directamente al catálogo. El catálogo es *enumerable*
 mediante `verum audit --arch-discharges` y *solo de adición*: las versiones
 futuras pueden añadir nuevos códigos, mientras que los códigos existentes
 nunca se renumeran ni se reutilizan.
+
+## Diagnosticar y corregir una violación de `AP-001` {#diagnose-and-fix-ap-001}
+
+Suponga que `src/fetcher.vr` abre una conexión TCP saliente sin declarar `Capability.Network` en la lista `requires` de su `@arch_module`:
+
+```verum
+@arch_module(
+    foundation: Foundation.ZfcTwoInacc,
+    stratum:    MsfsStratum.LFnd,
+    lifecycle:  Lifecycle.Definition,
+    requires:   [],
+)
+module app.fetcher;
+```
+
+1. **Compruebe el módulo:** ejecute `verum arch check src/fetcher.vr` (o `verum arch query src/fetcher.vr --json` para comparar la superficie de capacidades inferida frente a la fijada manualmente).
+2. **Lea el diagnóstico:** ATS-V informa **`AP-001` (`CapabilityEscalation`)** porque el cuerpo inferido usa `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`, que está ausente de `requires`.
+3. **Corríjalo de una de estas dos maneras:**
+   - **Autorice la capacidad** añadiendo `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` a `requires: [...]` (y `BoundaryInvariant.AuthenticatedFirst` a `preserves: [...]` si cruza una frontera de red, evitando `AP-014`).
+   - **Elimine la llamada no intencionada** (por ejemplo, inyectando un contexto simulado de solo lectura en pruebas) para que el cuerpo coincida con `requires: []`.
+4. **Vuelva a ejecutar** `verum arch check src/fetcher.vr` y `verum audit --arch-discharges` para confirmar que no hay violaciones.
 
 ## 1. Las cinco bandas {#1-the-four-bands}
 

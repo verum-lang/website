@@ -4,7 +4,7 @@ title: Verum Studio
 description: Ruang kerja grafis berbasis peramban untuk penyuntingan Verum lokal dan simpul jarak jauh, penelusuran kesalahan VBC interaktif, Proof Infoview, promosi CBGR, titik pemeriksaan, dan kolaborasi agen yang ditinjau.
 locale: "id"
 canonicalId: "tooling/studio"
-canonicalSha256: "bf3e1868e7a14922"
+canonicalSha256: "abc758755e9ebd65"
 slug: "/id/docs/tooling/studio"
 ---
 
@@ -16,6 +16,16 @@ dan hasilnya tetap terlihat bersamaan. Untuk tur visual dengan tangkapan layar t
 berdampingan, lihat **[ikhtisar Verum Studio](/id/studio)**.
 
 <StudioShot view="workspace" hydrate="visible" locale="id" />
+
+## Tur Studio 5 menit {#five-minute-studio-tour}
+
+Baru menggunakan Verum Studio? Ikuti lima langkah berikut untuk melangkah dari peluncuran hingga penelusuran kesalahan langsung dan inspeksi bukti:
+
+1. **Luncurkan:** jalankan `verum studio ./my-project` (atau `verum-studio --workspace ./my-project` mandiri) dan buka URL bertoken `http://127.0.0.1:<port>/#<token>` yang dicetak ke terminal Anda.
+2. **Sunting & periksa:** buka berkas `.vr` mana saja di pohon ruang kerja; diagnostik, tipe hover, dan pelengkapan berjalan terhadap kompilator dan indeks LSP bersama.
+3. **Jalankan atau telusuri kesalahan VBC:** picu Run untuk mengalirkan stdout/stderr di panel keluaran, atau pasang breakpoint di tepi editor (*gutter*) dan mulai penelusur kesalahan VBC interaktif untuk menginspeksi bingkai dan variabel lokal.
+4. **Inspeksi bukti & CBGR:** letakkan kursor pada kontrak `theorem`, `requires`/`ensures`, atau referensi untuk melihat kewajiban Proof Infoview dan petunjuk promosi tingkat CBGR secara berdampingan.
+5. **Titik pemeriksaan & tinjauan:** ambil titik pemeriksaan ruang kerja sebelum pemfaktoran ulang besar atau suntingan agen yang ditinjau, lalu bandingkan (*diff*) atau pulihkan langsung dari panel titik pemeriksaan.
 
 ## Memulai ruang kerja {#start-a-workspace}
 
