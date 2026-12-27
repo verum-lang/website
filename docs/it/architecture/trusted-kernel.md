@@ -4,7 +4,7 @@ title: "Confini di fiducia del kernel"
 description: "Il doppio verificatore autonomo verum_proof (verum-native/1), il confine fuori processo verum_source_proof, l'infrastruttura più ampia CoreTerm di verum_kernel e le garanzie esatte del replay dei certificati, delle attestazioni dei solver e dei registri di audit."
 locale: "it"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/it/docs/architecture/trusted-kernel"
 ---
 
@@ -152,6 +152,8 @@ del parser di produzione (`verum_fast_parser`) e di `verum_proof`:
   verificatore nativo.
 - **Limite di ambito**: nessun profilo sorgente certifica il lowering del compilatore,
   l'esecuzione del bytecode o la generazione di codice nativo.
+
+Per un grafo di dimostrazioni Pi/Id, `verum-source-replay --modules-review` propone un obiettivo da esaminare. Conserva l’obiettivo approvato separatamente dai dati in ingresso. `verum-source-replay --modules-replay approved.json` confronta con esso l’intero grafo delle importazioni e invia ogni giudizio chiuso a `verum-proof` nella stessa directory. La sola proposta non certifica il teorema.
 
 ## Il calcolo CoreTerm {#the-coreterm-calculus}
 

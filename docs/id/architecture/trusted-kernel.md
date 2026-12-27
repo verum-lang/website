@@ -4,7 +4,7 @@ title: Batas Kepercayaan Kernel
 description: "Pemeriksa ganda verum_proof yang berdiri sendiri (verum-native/1), batas di luar proses verum_source_proof, infrastruktur CoreTerm verum_kernel yang lebih luas, serta jaminan tepat dari pemutaran ulang sertifikat, atestasi solver, dan registri audit."
 locale: "id"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/id/docs/architecture/trusted-kernel"
 ---
 
@@ -152,6 +152,8 @@ pengurai produksi (`verum_fast_parser`) dan `verum_proof`:
   natif.
 - **Batas cakupan**: tidak ada profil sumber yang mensertifikasi penurunan kompilator,
   eksekusi bytecode, atau pembangkitan kode natif.
+
+Untuk graf bukti Pi/Id, `verum-source-replay --modules-review` mengusulkan sasaran untuk ditinjau. Simpan sasaran yang disetujui secara terpisah dari masukan. `verum-source-replay --modules-replay approved.json` mencocokkan seluruh graf impor dengan sasaran tersebut dan meneruskan setiap penilaian tertutup ke `verum-proof` di direktori yang sama. Usulan saja tidak membuktikan teorema.
 
 ## Kalkulus CoreTerm {#the-coreterm-calculus}
 

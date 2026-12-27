@@ -4,7 +4,7 @@ title: Límites de confianza del núcleo
 description: "El verificador dual independiente verum_proof (verum-native/1), el límite fuera de proceso de verum_source_proof, la infraestructura más amplia CoreTerm de verum_kernel y las garantías exactas de la reproducción de certificados, las atestaciones de solucionadores y los registros de auditoría."
 locale: "es"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/es/docs/architecture/trusted-kernel"
 ---
 
@@ -150,6 +150,8 @@ sobre el analizador sintáctico de producción (`verum_fast_parser`) y `verum_pr
   código fuente/rango, la identidad del elaborador y el verificador nativo.
 - **Límite de alcance**: ninguno de los dos perfiles de código fuente certifica el descenso del compilador,
   la ejecución en bytecode ni la generación de código nativo.
+
+Para un grafo de pruebas Pi/Id, `verum-source-replay --modules-review` propone un objetivo para su revisión. Guarda el objetivo aprobado por separado de la entrada. `verum-source-replay --modules-replay approved.json` contrasta todo el grafo de importaciones con ese objetivo y envía cada juicio cerrado a `verum-proof` en el mismo directorio. La propuesta por sí sola no certifica el teorema.
 
 ## El cálculo CoreTerm {#the-coreterm-calculus}
 

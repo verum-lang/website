@@ -4,7 +4,7 @@ title: Межі довіри ядра
 description: "Автономний подвійний перевіряльник verum_proof (verum-native/1), міжпроцесна межа verum_source_proof, ширша інфраструктура CoreTerm у verum_kernel, а також точні гарантії відтворення сертифікатів, атестацій розв’язувачів і реєстрів аудиту."
 locale: "uk"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/uk/docs/architecture/trusted-kernel"
 ---
 
@@ -157,6 +157,8 @@ flowchart LR
   коду/діапазону, ідентичності елаборатора та узгодженості нативного перевіряльника.
 - **Межа охоплення**: жоден із профілів вихідного коду не сертифікує зниження
   компілятором, виконання байткоду чи генерацію нативного коду.
+
+Для графа доведень Pi/Id команда `verum-source-replay --modules-review` пропонує ціль для розгляду. Зберігайте схвалену ціль окремо від вхідних даних. Команда `verum-source-replay --modules-replay approved.json` звіряє з нею весь граф імпортів і передає кожне замкнене судження програмі `verum-proof` з того самого каталогу. Сама пропозиція цілі не підтверджує теорему.
 
 ## Числення `CoreTerm` {#the-coreterm-calculus}
 

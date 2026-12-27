@@ -4,7 +4,7 @@ title: Fronteiras de Confiança do Núcleo
 description: O verificador duplo autônomo verum_proof (verum-native/1), a fronteira fora do processo verum_source_proof, a infraestrutura mais ampla CoreTerm de verum_kernel e as garantias exatas de reprodução de certificados, atestações de resolvedores e registros de auditoria.
 locale: "pt-br"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/pt-br/docs/architecture/trusted-kernel"
 ---
 
@@ -152,6 +152,8 @@ o analisador de produção (`verum_fast_parser`) e `verum_proof`:
   verificador nativo.
 - **Limite de escopo**: nenhum dos perfis de código-fonte certifica o abaixamento do compilador,
   execução em bytecode ou geração de código nativo.
+
+Para um grafo de provas Pi/Id, `verum-source-replay --modules-review` propõe um objetivo para revisão. Guarde o objetivo aprovado separadamente dos dados de entrada. `verum-source-replay --modules-replay approved.json` compara todo o grafo de importações com esse objetivo e envia cada juízo fechado ao executável `verum-proof` no mesmo diretório. A proposta por si só não certifica o teorema.
 
 ## O cálculo CoreTerm {#the-coreterm-calculus}
 

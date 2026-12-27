@@ -149,6 +149,8 @@ of the production parser (`verum_fast_parser`) and `verum_proof`:
 - **Scope limit**: neither source profile certifies compiler lowering,
   bytecode execution, or native code generation.
 
+For a graph of Pi/Id proofs, `verum-source-replay --modules-review` proposes a goal for review. Keep the approved goal separate from the input. `verum-source-replay --modules-replay approved.json` checks the full import graph against it and sends each closed judgment to the adjacent `verum-proof` executable. A proposal alone cannot certify a theorem.
+
 ## The CoreTerm calculus
 
 Two term languages have distinct roles:

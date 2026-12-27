@@ -4,7 +4,7 @@ title: Frontières de confiance du noyau
 description: "Le double vérificateur autonome verum_proof (verum-native/1), la frontière hors processus verum_source_proof, l’infrastructure plus large CoreTerm de verum_kernel, ainsi que les garanties exactes du rejeu de certificats, des attestations de solveur et des registres d’audit."
 locale: "fr"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/fr/docs/architecture/trusted-kernel"
 ---
 
@@ -153,6 +153,8 @@ du parseur de production (`verum_fast_parser`) et de `verum_proof` :
   de l’élaborateur et la cohérence du vérificateur natif.
 - **Limite de portée** : aucun des deux profils sources ne certifie l’abaissement du compilateur,
   l’exécution en bytecode ou la génération de code natif.
+
+Pour un graphe de preuves Pi/Id, `verum-source-replay --modules-review` propose un objectif à examiner. Conservez l’objectif approuvé séparément des données d’entrée. `verum-source-replay --modules-replay approved.json` compare tout le graphe des imports à cet objectif et transmet chaque jugement clos à `verum-proof` dans le même répertoire. La proposition seule ne valide aucun théorème.
 
 ## Le calcul CoreTerm {#the-coreterm-calculus}
 

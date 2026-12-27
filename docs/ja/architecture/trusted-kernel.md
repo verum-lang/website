@@ -4,7 +4,7 @@ title: "カーネル信頼境界"
 description: "スタンドアロンな verum_proof デュアルチェッカ（verum-native/1）、verum_source_proof アウトオブプロセス境界、より広範な verum_kernel CoreTerm インフラストラクチャ、および証明書リプレイ、ソルバ証明、監査レジストリの厳密な保証。"
 locale: "ja"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/ja/docs/architecture/trusted-kernel"
 ---
 
@@ -107,6 +107,8 @@ AST から最小ゴールへのブリッジは、定理パラメータおよび 
 - **厳密なソースバインディング**: すべての `SourceReport` は、完全なソースバイト列の SHA-256 ダイジェスト、正確な UTF-8 宣言スパン、エラボレータ識別子、および埋め込まれた `verum-native/1` の `Report` と `Judgment` を結びつけます（`SourceOutcome`: `Verified`、`Rejected`、`Unsupported`、`Inconclusive`、`Unavailable`）。
 - **アウトオブプロセス隔離と有界レポートデコード**: 信頼できないソースリクエストは、サーバーや IDE のインプロセスではなく、境界付けられたワーカープロセス（`WORKER_LIMITS`、`verum-source-replay` バイナリ）で実行されます。呼び出し元は `SourceReport::decode_for(&bytes, &request)`（または `SourceReport::decode_bounded` + `validate_for`）を通じてワーカー出力をデコード・検証します。これにより `O(1)` スタックの反復 JSON エンベロープ検査（`REPORT_JSON_NESTING_LIMIT`）と `AdmissionLimits` 構造境界が強制され、128 個を超える JSON コンテナを含む正当な証明レポートも通常のスタック上で処理したうえで、プロファイル、宣言、ソース／スパンハッシュ、エラボレータ識別子、およびネイティブチェッカの一貫性を確認します。
 - **スコープの限界**: いずれのソースプロファイルも、コンパイラの低下処理、バイトコード実行、またはネイティブコード生成を認証するものではありません。
+
+Pi/Id の証明グラフに対し、`verum-source-replay --modules-review` はレビュー用のゴールを提案します。承認したゴールは入力とは別に保存してください。`verum-source-replay --modules-replay approved.json` はインポートグラフ全体を承認済みのゴールと照合し、各閉判断を同じディレクトリの `verum-proof` に渡します。ゴールの提案だけでは定理は検証されません。
 
 ## CoreTerm 計算体系 {#the-coreterm-calculus}
 

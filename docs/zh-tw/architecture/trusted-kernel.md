@@ -4,7 +4,7 @@ title: "核心信任邊界"
 description: "獨立的 verum_proof 雙重檢查器（verum-native/1）、verum_source_proof 跨處理程序邊界、更廣泛的 verum_kernel CoreTerm 基礎設施，以及憑證重播、求解器證明與稽核登錄庫的確切保證。"
 locale: "zh-tw"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/zh-tw/docs/architecture/trusted-kernel"
 ---
 
@@ -94,6 +94,8 @@ AST 至極簡目標的橋接明確拒絕定理參數與 `requires` 子句、原�
 - **精確原始碼繫結**：每份 `SourceReport` 皆繫結完整原始碼位元組的 SHA-256 摘要、確切的 UTF-8 宣告區段、推敲器身分，以及內嵌的 `verum-native/1` `Report` 與 `Judgment`（`SourceOutcome`：`Verified`、`Rejected`、`Unsupported`、`Inconclusive`、`Unavailable`）。
 - **跨處理程序隔離與有界報告解碼**：不受信任的原始碼請求會在有界的工作處理程序（`WORKER_LIMITS`、`verum-source-replay` 執行檔）中執行，而非在伺服器或 IDE 的處理程序內執行。呼叫端透過 `SourceReport::decode_for(&bytes, &request)`（或 `SourceReport::decode_bounded` + `validate_for`）解碼並驗證工作處理程序輸出；該流程會執行迭代式 `O(1)` 堆疊的 JSON 封套檢查（`REPORT_JSON_NESTING_LIMIT`），並強制執行 `AdmissionLimits` 結構邊界——在普通堆疊上即可處理超過 128 層 JSON 容器的合法證明報告——接著再驗證設定檔、宣告、原始碼/區段雜湊、推敲器身分與原生檢查器一致性。
 - **範疇限制**：兩種原始碼設定檔皆不認證編譯器降階、位元組碼執行或原生程式碼產生。
+
+對於 Pi/Id 證明圖，`verum-source-replay --modules-review` 會提出待審核的目標。請將核准的目標與輸入分開儲存。`verum-source-replay --modules-replay approved.json` 會依據該目標核對完整的匯入圖，並將每個封閉判斷交給同一目錄下的 `verum-proof` 檢查。單憑目標提案無法證明定理成立。
 
 ## CoreTerm 演算 {#the-coreterm-calculus}
 

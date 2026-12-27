@@ -4,7 +4,7 @@ title: Granice zaufania jądra
 description: "Samodzielny podwójny weryfikator verum_proof (verum-native/1), granica pozaprocesowa verum_source_proof, szersza infrastruktura CoreTerm w verum_kernel oraz dokładne gwarancje odtwarzania certyfikatów, atestacji solverów i rejestrów audytu."
 locale: "pl"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/pl/docs/architecture/trusted-kernel"
 ---
 
@@ -148,6 +148,8 @@ produkcyjnym parserem (`verum_fast_parser`) i `verum_proof`:
   deklaracji, skrótów źródła/zakresu, tożsamości elaboratora oraz spójności z natywnym weryfikatorem.
 - **Limit zakresu**: żaden z profili źródłowych nie certyfikuje obniżania kompilatora,
   wykonania kodu bajtowego ani generowania kodu natywnego.
+
+Dla grafu dowodów Pi/Id polecenie `verum-source-replay --modules-review` proponuje cel do oceny. Zatwierdzony cel przechowuj oddzielnie od danych wejściowych. Polecenie `verum-source-replay --modules-replay approved.json` porównuje z nim cały graf importów i przekazuje każdy zamknięty sąd do programu `verum-proof` w tym samym katalogu. Sama propozycja nie potwierdza twierdzenia.
 
 ## Rachunek CoreTerm {#the-coreterm-calculus}
 

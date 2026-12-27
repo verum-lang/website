@@ -4,7 +4,7 @@ title: Kernel-Vertrauensgrenzen
 description: "Der eigenständige duale Checker verum_proof (verum-native/1), die Out-of-Process-Grenze von verum_source_proof, die breitere CoreTerm-Infrastruktur in verum_kernel sowie die genauen Garantien von Zertifikat-Replay, Solver-Testaten und Audit-Registries."
 locale: "de"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/de/docs/architecture/trusted-kernel"
 ---
 
@@ -156,6 +156,8 @@ Basis des Produktions-Parsers (`verum_fast_parser`) und von `verum_proof`:
   Elaborator-Identität und Konsistenz des nativen Checkers verifiziert werden.
 - **Geltungsgrenze**: Keines der beiden Quellprofile zertifiziert Compiler-Lowering,
   Bytecode-Ausführung oder native Codegenerierung.
+
+Bei einem Graphen aus Pi/Id-Beweisen schlägt `verum-source-replay --modules-review` ein Ziel zur Prüfung vor. Speichern Sie das genehmigte Ziel getrennt von der Eingabe. `verum-source-replay --modules-replay approved.json` gleicht den gesamten Importgraphen damit ab und übergibt jedes geschlossene Urteil an `verum-proof` im selben Verzeichnis. Der Vorschlag allein bestätigt keinen Satz.
 
 ## Der `CoreTerm`-Kalkül {#the-coreterm-calculus}
 

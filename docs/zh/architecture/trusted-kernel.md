@@ -4,7 +4,7 @@ title: 内核信任边界
 description: 独立的 verum_proof 双重检查器（verum-native/1）、verum_source_proof 进程外边界、更广泛的 verum_kernel CoreTerm 基础设施，以及证书回放、求解器证明声明和审计注册表的确切保证。
 locale: "zh"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/zh/docs/architecture/trusted-kernel"
 ---
 
@@ -122,6 +122,8 @@ Unix 上的 `RLIMIT_AS`）与父进程挂钟监督的隔离子进程中执行证
   `O(1)` 栈空间的迭代式 JSON 信封检查（`REPORT_JSON_NESTING_LIMIT`）并强制执行
   `AdmissionLimits` 结构边界——从而在普通栈上处理超过 128 层 JSON 容器的有效证明报告。
 - **作用域限制**：两种源码配置文件均不认证编译器降级、字节码执行或原生代码生成。
+
+对于 Pi/Id 证明图，`verum-source-replay --modules-review` 会提出一个待审核的目标。请将已批准的目标与输入分开保存。`verum-source-replay --modules-replay approved.json` 会依据该目标核对完整的导入图，并将每个封闭判断交给同一目录下的 `verum-proof` 检查。仅有目标提案不能证明定理成立。
 
 ## CoreTerm 演算 {#the-coreterm-calculus}
 

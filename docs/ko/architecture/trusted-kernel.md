@@ -4,7 +4,7 @@ title: "커널 신뢰 경계"
 description: "독립 실행형 verum_proof 이중 검사기(verum-native/1), verum_source_proof 프로세스 외부 경계, 포괄적인 verum_kernel CoreTerm 인프라, 그리고 인증서 리플레이, 솔버 증명 및 감사 레지스트리의 정확한 보장을 설명합니다."
 locale: "ko"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/ko/docs/architecture/trusted-kernel"
 ---
 
@@ -140,6 +140,8 @@ OS `setrlimit` 상한(`RLIMIT_CPU`, `RLIMIT_STACK`, `RLIMIT_FSIZE`, `RLIMIT_CORE
   정교화기 식별자 및 네이티브 검사기 일관성을 검증합니다.
 - **범위 제한**: 두 소스 프로파일 모두 컴파일러 로어링, 바이트코드 실행 또는 네이티브
   코드 생성을 보증하지 않습니다.
+
+Pi/Id 증명 그래프에서 `verum-source-replay --modules-review` 명령은 검토할 목표를 제안합니다. 승인한 목표는 입력과 별도로 보관하세요. `verum-source-replay --modules-replay approved.json` 명령은 전체 가져오기 그래프를 이 목표와 대조하고 각 닫힌 판단을 같은 디렉터리의 `verum-proof` 프로그램에 전달합니다. 목표를 제안하는 것만으로는 정리가 검증되지 않습니다.
 
 ## CoreTerm 계산체계 {#the-coreterm-calculus}
 

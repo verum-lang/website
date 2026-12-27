@@ -4,7 +4,7 @@ title: "Ranh giới Tin cậy của Nhân"
 description: "Bộ kiểm tra kép độc lập verum_proof (verum-native/1), ranh giới ngoài tiến trình verum_source_proof, hạ tầng CoreTerm rộng hơn của verum_kernel, cùng các bảo đảm chính xác của phát lại chứng chỉ, chứng thực bộ giải và sổ đăng ký kiểm toán."
 locale: "vi"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/vi/docs/architecture/trusted-kernel"
 ---
 
@@ -158,6 +158,8 @@ và `verum_proof`:
   tính nhất quán của bộ kiểm tra bản địa.
 - **Giới hạn phạm vi**: không hồ sơ mã nguồn nào chứng nhận việc hạ bậc trình
   biên dịch, thực thi mã byte hay sinh mã máy bản địa.
+
+Với đồ thị chứng minh Pi/Id, `verum-source-replay --modules-review` đề xuất một mục tiêu để xem xét. Hãy lưu mục tiêu đã duyệt riêng với dữ liệu đầu vào. `verum-source-replay --modules-replay approved.json` đối chiếu toàn bộ đồ thị nhập mô-đun với mục tiêu đó rồi chuyển từng phán đoán đóng đến `verum-proof` trong cùng thư mục. Chỉ đề xuất mục tiêu thì chưa đủ để xác nhận định lý.
 
 ## Phép tính CoreTerm {#the-coreterm-calculus}
 

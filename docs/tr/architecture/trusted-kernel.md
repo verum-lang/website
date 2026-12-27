@@ -4,7 +4,7 @@ title: Çekirdek Güven Sınırları
 description: "Bağımsız verum_proof ikili denetleyicisi (verum-native/1), verum_source_proof süreç dışı sınırı, daha geniş verum_kernel CoreTerm altyapısı ile sertifika yeniden oynatma, çözücü tasdikleri ve denetim kayıtlarının kesin garantileri."
 locale: "tr"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "e42abb58ff1d5b4e"
+canonicalSha256: "80e9415ff37a8e94"
 slug: "/tr/docs/architecture/trusted-kernel"
 ---
 
@@ -159,6 +159,8 @@ doğrular.
   derin geçerli kanıt raporlarını işler.
 - **Kapsam sınırı**: hiçbir kaynak profili derleyici indirmesini, bayt
   kodu yürütmesini veya yerel kod üretimini sertifikalandırmaz.
+
+Pi/Id ispat grafı için `verum-source-replay --modules-review` komutu incelenecek bir hedef önerir. Onaylanan hedefi girdi verilerinden ayrı tutun. `verum-source-replay --modules-replay approved.json` tüm içe aktarma grafını bu hedefle karşılaştırır ve her kapalı yargıyı aynı dizindeki `verum-proof` programına gönderir. Öneri tek başına teoremi doğrulamaz.
 
 ## CoreTerm kalkülüsü {#the-coreterm-calculus}
 
