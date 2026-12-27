@@ -6,7 +6,7 @@ status: partial
 status_detail: "Bố cục ThinRef/FatRef của CBGR, mặt nạ quyền năng, arena theo thế hệ, con trỏ nguy hại (hazard pointer), thu hồi theo kỷ nguyên và các lớp kích thước bộ cấp phát có độ bao phủ một phần trên trình thông dịch và native trên core-tests/mem/*."
 locale: "vi"
 canonicalId: "stdlib/mem"
-canonicalSha256: "d2b6fe42891a92bf"
+canonicalSha256: "69e3925bca3410ef"
 slug: "/vi/docs/stdlib/mem"
 ---
 
@@ -380,10 +380,10 @@ Hai điểm về chữ ký đó đóng vai trò then chốt:
 
 * giao thức nhận **`size` và `align` tách biệt**, không nhận `Layout` —
   `Layout` là kiểu trợ giúp được mã container sử dụng, không thuộc giao thức này;
-* `alloc` trả về một **bộ ba** `(ptr, generation, capabilities)`, không phải một
-  con trỏ trần. Đó chính xác là ba trường mà một `ThinRef` cần, nên bên gọi
-  tạo tham chiếu trực tiếp từ kết quả trả về của bộ cấp phát thay vì
-  đọc ngược lại từ tiêu đề.
+* `alloc` trả về một **bộ ba** `(ptr, generation, epoch)`, không phải một
+  con trỏ trần. Đó là các thành phần con trỏ, thế hệ và epoch
+  cần thiết để dựng một `ThinRef` đã được xác thực trực tiếp từ kết quả trả về của bộ cấp phát
+  thay vì đọc ngược lại từ tiêu đề.
 
 `GlobalAllocator` là phần triển khai mặc định; nó chuyển tiếp tới
 `cbgr_alloc` và các hàm đi kèm dưới đây.
@@ -392,8 +392,8 @@ Hai điểm về chữ ký đó đóng vai trò then chốt:
 
 ```verum
 type Layout is {
-    size_:  Int,   // byte
-    align_: Int,   // byte (lũy thừa của 2)
+    public size_:  Int,   // byte
+    public align_: Int,   // byte (lũy thừa của 2)
 };
 
 implement Layout {
@@ -419,16 +419,16 @@ ranh giới tin cậy (FFI, đầu vào giải tuần tự hóa).
 
 ```verum
 type AllocError is
-    | OutOfMemory        { requested: Int }
-    | InvalidSize        { size: Int }
-    | InvalidAlignment   { alignment: Int }
-    | MmapFailed         { code: Int }
-    | MunmapFailed       { code: Int }
+    | OutOfMemory        { public requested: Int }
+    | InvalidSize        { public size: Int }
+    | InvalidAlignment   { public alignment: Int }
+    | MmapFailed         { public code: Int }
+    | MunmapFailed       { public code: Int }
     | PageExhausted
     | InvalidPointer
-    | CapacityOverflow   { requested: Int }
-    | UnsupportedOs      { op: Text }
-    | AllocationTooLarge { requested: Int, max_size: Int }
+    | CapacityOverflow   { public requested: Int }
+    | UnsupportedOs      { public op: Text }
+    | AllocationTooLarge { public requested: Int, public max_size: Int }
     ;
 
 e.message() -> Text          // dễ đọc cho người

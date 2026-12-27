@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed và autodiff có độ bao phủ partial; simple, checked và category_finite ở mức regression-only; các cây con toán học còn lại mang các bộ kiểm thử unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/math"
-canonicalSha256: "6162765e272a349c"
+canonicalSha256: "2c1c2ff028395215"
 slug: "/vi/docs/stdlib/math"
 ---
 
@@ -211,7 +211,7 @@ thích ứng được xây dựng hoàn toàn trên các hàm nội tại đã �
 ### `math.integers` {#math-integers}
 
 ```verum
-type DivMode is Truncate | Floor | Ceiling | Euclidean;
+public type DivMode is Truncate | Floor | Ceiling | Euclidean;
 
 div_floor(a, b)         div_ceiling(a, b)
 div_euclidean(a, b)     mod_euclidean(a, b)   mod_floor(a, b)
@@ -220,7 +220,7 @@ div(a, b, mode: DivMode)                      divmod(a, b) -> (q, r)
 gcd(a, b) -> Int        gcd_binary(a, b) -> Int      lcm(a, b) -> Int
 gcd_extended(a, b) -> (gcd, x, y)                  // ax + by = gcd
 mod_inverse(a, m) -> Maybe<Int>
-mod_pow(base, exp, m) -> Int
+pow_mod(base, exp, m) -> Int                       // core.math.number_theory cung cấp mod_pow
 ```
 
 `gcd`, `gcd_binary` và `lcm` trả về các số nguyên có dấu không âm. Chúng sẽ
@@ -527,15 +527,15 @@ assert(rows[1][0] == 4);
 
 ```verum
 // Cấp 1 (phép toán vectơ)
-dot(a, b) -> T                          nrm2(a) -> T           asum(a) -> T
+dot(a, b) -> T                          nrm2(a) -> R           asum(a) -> R
 iamax(a) -> Int                          // chỉ số của max |phần tử|
 scal(alpha, a)                            axpy(alpha, x, y)      // y := αx + y
 copy(src, dst)                            swap(a, b)
-rotg(a, b) -> (c, s)                     rot(x, y, c, s)
+rotg(a, b) -> (r, z, c, s)               rot(x, y, c, s)
 
 // Cấp 2 (ma trận-vectơ)
 gemv(trans, alpha, A, x, beta, y)        // y := α op(A) x + β y
-trsv(upper, A, x)                         // giải hệ tam giác
+trsv(uplo, trans, diag, A, x)            // giải hệ tam giác
 ger(alpha, x, y, A)                       // A := α x yᵀ + A
 syr(alpha, x, A)                           // hạng 1 đối xứng
 
@@ -996,7 +996,7 @@ lấy mẫu một lần cho mỗi logit và trả về một chỉ số lớp ng
 ## Tầng 5 — GPU {#layer-5-gpu}
 
 `get_registry()` phát hiện các thiết bị ở lần gọi đầu tiên và trả về một ảnh
-chụp nhanh dùng chung. CPU chiếm chỉ số không. `get_device(DeviceId.cpu())`
+chụp nhanh dùng chung. CPU chiếm chỉ số không. `get_registry().get_device(DeviceId.cpu())`
 trả về thông tin bộ xử lý của nó, và `select_device(DeviceSelector.ByIndex(i))`
 trả về `None` cho chỉ số vượt quá sổ đăng ký. Trong trình thông dịch mặc định,
 các phép cấp phát và sao chép trên `DeviceId.cpu()` sử dụng bộ nhớ máy chủ
@@ -1420,12 +1420,13 @@ và `softplus`.
 ### `math.ssm` — mô hình không gian trạng thái {#math-ssm-state-space-models}
 
 ```verum
-S4.new(dim, state_dim, kernel) / Mamba.new(dim, state_dim, conv_dim)
-BiMambaBlock.new(dim, state_dim)       Jamba.new(...)       // lai SSM + attention
+S4Layer<D, N>.dplr_init()
+Mamba<D, N>.new(vocab_size, n_layers, expand_factor, conv_kernel)
+BiMambaBlock<D, N>.new(expand_factor, conv_kernel)
+MoELayer<D, H, E>.new(strategy, activation, balance_loss, capacity_factor)
 
-MoELayer.new(num_experts, dim, routing: RoutingStrategy)
-RoutingStrategy is TopK(k) | Hash(buckets) | Learned;
-BalanceLoss.new(num_experts)
+public type RoutingStrategy is TopK { k: USize } | ExpertChoice { k: USize } | SoftMoE;
+public type BalanceLoss is Auxiliary { coefficient: Float } | ZLoss { coefficient: Float } | Combined { aux: Float, z: Float };
 ```
 
 ### `math.distributed` {#math-distributed}
@@ -1657,11 +1658,11 @@ LLMAgent.new(model, tokenizer, system_prompt)
 ReActAgent.new(model, tokenizer)
 MemoryStore.new(embedding_model, embedding_dimension)
 
-flash_attention(q, k, v, scale) / paged_attention(...)
+flash_attention(q, k, v, causal) / paged_attention(...)
 sample_top_p(logits, p) / sample_temperature(logits, t) / sample_greedy(logits)
 
-type ChatMessage is { role: AgentRole, content: MessageContent };
-type FunctionSchema is { name: Text, parameters: JsonSchema };
+type ChatMessage is { role: AgentRole, content: MessageContent, name: Maybe<Text> };
+type FunctionSchema is { name: Text, description: Text, parameters: JsonSchema };
 type ExecutableTool is protocol {
     fn schema(&self) -> FunctionSchema;
     fn execute(&self, arguments: Text) -> Result<JsonValue, Error>;
@@ -1738,7 +1739,7 @@ và trả về `false` cho nhãn bị thiếu.
 ### `math.rag` {#math-rag}
 
 ```verum
-Document { id, content, embedding, metadata }
+public type Document is { public id: Text, public content: Text, public metadata: Map<Text, Value>, public embedding: Maybe<DynTensor<Float>> };
 VectorStore is protocol { ... };
 HNSWIndex.new(dim, m, ef_construction)
 TextChunker.new(chunk_size, overlap)
@@ -2200,7 +2201,7 @@ Các mô-đun trong nhánh này kết hợp hai loại khai báo tách biệt:
 | `frameworks/` | Ring 5 (`frameworks.msfs.key_symbols` ở Ring 2) | Các gói trích dẫn ngoài: `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (bộ siêu phân loại), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`; các thư mục con lồng nhau `owl2_fs/` (Ngữ nghĩa trực tiếp W3C OWL 2 qua `types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion`), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`); và danh mục thời gian chạy `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | Hầu như toàn bộ là tiên đề `@framework` ghép với các hàm trợ giúp sổ đăng ký thuần túy tại thời gian chạy (`registry.vr`). |
 | `foundations/` | Ring 5 | `self_recognition` — bản phản chiếu tham số hóa bằng nhân chứng của các quy tắc nhân Verum (`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | Chỉ có tiên đề `@framework(diakrisis, ...)` (không có khai báo `theorem` đã chứng minh). |
 | `rich_s/` | Ring 2 | Các vật mang Siêu lý thuyết Giàu hợp lý `(R1)`–`(R5)` (`conditions`: `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), các thành viên chuẩn tắc (`examples`: ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, Lurie ∞-topos, cohesive, NCG, motivic), và các phản nhân chứng độc lập (`non_examples`). | Chỉ có tiên đề `@framework(msfs, ...)`. |
-| `s_definable/` | Ring 2 | Lớp `S_S` gồm các cấu trúc định nghĩa được bởi S (`class_s_s`: `SSMembership`, `RefinedSSMembership`), các tiên đề Bổ đề 3.4 và vật mang (`axioms`, `lemma_3_4`: `FormallySDefinable`), và `theorems`. | Hỗn hợp: `class_s_s`, `axioms`, và `lemma_3_4` khai báo tiên đề `@framework(msfs, ...)`; `theorems.vr` chứa các `theorem` đã chứng minh (`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`). |
+| `s_definable/` | Ring 2 | Lớp `S_S` gồm các cấu trúc định nghĩa được bởi S (`class_s_s`: `SSMembership`, `RefinedSSMembership`), các tiên đề Bổ đề 3.4 và vật mang (`axioms`, `lemma_3_4`: `FormallySDefinable`), và `theorems`. | Hỗn hợp: `class_s_s` và `axioms` khai báo các tiên đề `@framework(msfs, ...)`; `lemma_3_4.vr` tái xuất các tiên đề đó và chứng minh `msfs_lemma_3_4_outputs_in_s_s_global`; `theorems.vr` chứng minh `msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, và `msfs_refined_ss_depth_nonneg`. |
 
 ### Các mô-đun Diakrisis và MSFS cấp cao {#top-level-diakrisis-and-msfs-modules}
 

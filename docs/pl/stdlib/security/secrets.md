@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Pierścień 5.5 (integration-client); współdzielony typ AwsCredentials znajduje się w core.security.aws_credentials (Pierścień 5). core-tests/security/secrets/core_protocol pozostaje niezweryfikowane w inwentarzu, a klienci Vault/AWS/GCP wymagają asynchronicznego dostępu sieciowego do działającego lub lokalnego punktu końcowego."
 locale: "pl"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "9adb77be983bb1b8"
+canonicalSha256: "9ebe94ed37f1a204"
 slug: "/pl/docs/stdlib/security/secrets"
 ---
 
@@ -112,6 +112,8 @@ szczegółem konfiguracyjnym, a nie zmianą kodu.
 
 ### `SecretError` {#secreterror}
 
+`SecretError` implementuje `Display`, `Debug`, `PartialEq` oraz `Eq`:
+
 ```verum
 public type SecretError is
     | NotFound { public(in super) name: Text }
@@ -127,6 +129,8 @@ public type SecretError is
 
 ### `SecretVersion` {#secretversion}
 
+`SecretVersion` implementuje `Display`, `Debug`, `PartialEq`, `Eq` oraz `Clone`:
+
 ```verum
 public type SecretVersion is
     | Latest
@@ -141,15 +145,19 @@ przypinania wersji historycznych (powtarzalne kompilacje, wycofywanie zmian).
 
 ```verum
 public type SecretReference is {
-    name: Text,                // ścieżka specyficzna dla backendu
-    version: SecretVersion,
+    public(in super) name: Text,                // ścieżka specyficzna dla backendu
+    public(in super) version: SecretVersion,
 };
 
 implement SecretReference {
     public fn latest(name: Text) -> SecretReference;
     public fn at(name: Text, version: SecretVersion) -> SecretReference;
+    public fn name(&self) -> &Text;
+    public fn version(&self) -> &SecretVersion;
 }
 ```
+
+`SecretReference` implementuje `Clone`.
 
 ### `Secret` — to, co otrzymujesz z powrotem {#secret-what-you-get-back}
 
@@ -204,12 +212,12 @@ public type VaultAuth is
     | Token(Text)
     /// Logowanie AppRole — wymiana (role_id, secret_id) na token klienta.
     /// `mount_path` to ścieżka montowania uwierzytelniania (domyślnie "approle").
-    | AppRole { role_id: Text, secret_id: Text, mount_path: Text }
+    | AppRole { public role_id: Text, public secret_id: Text, public mount_path: Text }
     /// Logowanie Kubernetes SA — wymiana tokenu JWT poda na token klienta.
     /// `jwt_path` to zazwyczaj
     /// `/var/run/secrets/kubernetes.io/serviceaccount/token`.
     /// `mount_path` to ścieżka montowania uwierzytelniania (domyślnie "kubernetes").
-    | Kubernetes { role: Text, jwt_path: Text, mount_path: Text };
+    | Kubernetes { public role: Text, public jwt_path: Text, public mount_path: Text };
 
 public type VaultConfig is {
     address: Text,               // "https://vault.internal:8200"
@@ -244,6 +252,9 @@ implement VaultClient {
     public async fn renew_token(&self) -> Result<Duration, VaultError>;
     public async fn close(&self) -> Result<(), VaultError>;
 }
+
+// VaultClient implementuje SecretStore (delegując przez to_secret_error).
+implement SecretStore for VaultClient { /* deleguje */ }
 ```
 
 Wywołaj `renew_token`, aby przedłużyć aktywną dzierżawę tokenu klienta wobec
@@ -253,10 +264,10 @@ sesję jako zamkniętą.
 ### Szybki przykład — pobranie hasła do bazy danych {#quick-example-fetch-a-db-password}
 
 ```verum
-mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient};
-mount core.security.secrets.core_protocol.{SecretReference};
+mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient, to_secret_error};
+mount core.security.secrets.core_protocol.{SecretError, SecretVersion};
 
-async fn load_db_password() -> Result<Text, Error> {
+async fn load_db_password() -> Result<Text, SecretError> {
     let config = VaultConfig.new(
         "https://vault.prod.internal:8200",
         VaultAuth.Kubernetes {
@@ -265,14 +276,17 @@ async fn load_db_password() -> Result<Text, Error> {
             mount_path: "kubernetes",
         },
     );
-    let client = VaultClient.connect(config).await?;
+    let client = VaultClient.connect(config).await.map_err(to_secret_error)?;
 
-    let secret = client.kv_read(&"db/prod/password", SecretVersion.Latest).await?;
-    secret.as_text().map_err(|e| e.into())
+    let secret = client.kv_read(&"db/prod/password", SecretVersion.Latest).await
+        .map_err(to_secret_error)?;
+    secret.as_text()
 }
 ```
 
 ### Błędy {#errors}
+
+`VaultError` implementuje `Display`, `Debug`, `PartialEq` oraz `Eq`:
 
 ```verum
 public type VaultError is
@@ -314,7 +328,7 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
-// Pola są prywatne; `Debug` wypisuje `"AwsCredentials([redacted])"`.
+// Pola są prywatne; wyprowadza `Eq` i `Clone`, a `Debug` wypisuje `"AwsCredentials([redacted])"`.
 // `AwsCredentials` nie implementuje obecnie zerowania w `Drop`.
 public type AwsCredentials is {
     access_key_id: Text,
@@ -421,8 +435,8 @@ mount core.security.secrets.gcp.{GcpAuth, GcpSecretsClient};
 public type GcpAuth is
     /// Ścieżka do pliku JSON z kluczem konta usługi.
     | ServiceAccountJson(Text)
-    /// Użyj ADC — rozwiązuje w kolejności:
-    ///   zmienna GOOGLE_APPLICATION_CREDENTIALS → serwer metadanych → gcloud.
+    /// Użyj ADC — najpierw sprawdza zmienną GOOGLE_APPLICATION_CREDENTIALS,
+    /// a następnie korzysta z serwera metadanych GCP (169.254.169.254).
     | ApplicationDefault
     /// Surowy token dostępu OAuth2 (testy / lokalne podszywanie się).
     | Bearer(Text);
@@ -483,18 +497,19 @@ kodzie łączącym (wiring):
 ```verum
 async fn load_database_password<S: SecretStore>(
     store: &S,
-) -> Result<Text, Error> {
+) -> Result<Text, SecretError> {
     let secret = store.get(&SecretReference.latest("db/password")).await?;
-    secret.as_text().map_err(|e| e.into())
+    secret.as_text()
 }
 
-// W main / kodzie łączącym:
-let store = if cfg.prod {
-    VaultClient.connect(prod_vault_cfg).await?
+// W main / kodzie łączącym — rozsyłaj statycznie dla każdego backendu:
+let db_password = if cfg.prod {
+    let store = VaultClient.connect(prod_vault_cfg).await.map_err(to_secret_error)?;
+    load_database_password(&store).await?
 } else {
-    AwsSecretsClient.connect(region, AwsCredentialProvider.Environment).await?
+    let store = AwsSecretsClient.connect(region, AwsCredentialProvider.Environment).await?;
+    load_database_password(&store).await?
 };
-let db_password = load_database_password(&store).await?;
 ```
 
 ---
@@ -515,8 +530,8 @@ type CachedSecret is {
 implement CachedSecret {
     async fn get_or_refresh<S: SecretStore>(&mut self, store: &S) -> &Secret {
         if Instant.now() >= self.refresh_at {
-            self.value = store.get(&self.value.reference).await.unwrap();
-            self.refresh_at = self.value.expires_at.checked_sub(Duration.mins(10)).unwrap_or(Instant.from_nanos(Int.MAX));
+            self.value = store.get(self.value.reference()).await.unwrap();
+            self.refresh_at = self.value.expires_at().checked_sub(Duration.mins(10)).unwrap_or(Instant.from_nanos(Int.MAX));
         }
         &self.value
     }

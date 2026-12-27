@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5（integration-client）。共有 AwsCredentials は core.security.aws_credentials（Ring 5）に配置されています。core-tests/security/secrets/core_protocol はインベントリにおいて unverified のままであり、Vault/AWS/GCP クライアントにはライブまたはローカルのエンドポイントへの非同期ネットワークアクセスが必要です。"
 locale: "ja"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "9adb77be983bb1b8"
+canonicalSha256: "9ebe94ed37f1a204"
 slug: "/ja/docs/stdlib/security/secrets"
 ---
 
@@ -85,6 +85,8 @@ fn main() {
 
 ### `SecretError` {#secreterror}
 
+`SecretError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装しています:
+
 ```verum
 public type SecretError is
     | NotFound { public(in super) name: Text }
@@ -100,6 +102,8 @@ public type SecretError is
 
 ### `SecretVersion` {#secretversion}
 
+`SecretVersion` は `Display`、`Debug`、`PartialEq`、`Eq`、および `Clone` を実装しています:
+
 ```verum
 public type SecretVersion is
     | Latest
@@ -113,15 +117,19 @@ public type SecretVersion is
 
 ```verum
 public type SecretReference is {
-    name: Text,                // バックエンド固有のパス
-    version: SecretVersion,
+    public(in super) name: Text,                // バックエンド固有のパス
+    public(in super) version: SecretVersion,
 };
 
 implement SecretReference {
     public fn latest(name: Text) -> SecretReference;
     public fn at(name: Text, version: SecretVersion) -> SecretReference;
+    public fn name(&self) -> &Text;
+    public fn version(&self) -> &SecretVersion;
 }
 ```
+
+`SecretReference` は `Clone` を実装しています。
 
 ### `Secret` — 返却される値 {#secret-what-you-get-back}
 
@@ -174,12 +182,12 @@ public type VaultAuth is
     | Token(Text)
     /// AppRole ログイン — (role_id, secret_id) をクライアントトークンと交換します。
     /// `mount_path` は認証マウントです（デフォルト "approle"）。
-    | AppRole { role_id: Text, secret_id: Text, mount_path: Text }
+    | AppRole { public role_id: Text, public secret_id: Text, public mount_path: Text }
     /// Kubernetes SA ログイン — Pod JWT をクライアントトークンと交換します。
     /// `jwt_path` は通常
     /// `/var/run/secrets/kubernetes.io/serviceaccount/token` です。
     /// `mount_path` は認証マウントです（デフォルト "kubernetes"）。
-    | Kubernetes { role: Text, jwt_path: Text, mount_path: Text };
+    | Kubernetes { public role: Text, public jwt_path: Text, public mount_path: Text };
 
 public type VaultConfig is {
     address: Text,               // "https://vault.internal:8200"
@@ -214,6 +222,9 @@ implement VaultClient {
     public async fn renew_token(&self) -> Result<Duration, VaultError>;
     public async fn close(&self) -> Result<(), VaultError>;
 }
+
+// VaultClient は SecretStore を実装します（to_secret_error 経由で委譲）。
+implement SecretStore for VaultClient { /* 委譲 */ }
 ```
 
 有効なクライアントトークンのリースを延長するには `/v1/auth/token/renew-self` に対して `renew_token` を呼び出し、キャッシュされたトークンを消去してセッションを終了するには `close` を呼び出します。
@@ -221,10 +232,10 @@ implement VaultClient {
 ### クイック例 — DB パスワードの取得 {#quick-example-fetch-a-db-password}
 
 ```verum
-mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient};
-mount core.security.secrets.core_protocol.{SecretReference};
+mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient, to_secret_error};
+mount core.security.secrets.core_protocol.{SecretError, SecretVersion};
 
-async fn load_db_password() -> Result<Text, Error> {
+async fn load_db_password() -> Result<Text, SecretError> {
     let config = VaultConfig.new(
         "https://vault.prod.internal:8200",
         VaultAuth.Kubernetes {
@@ -233,14 +244,17 @@ async fn load_db_password() -> Result<Text, Error> {
             mount_path: "kubernetes",
         },
     );
-    let client = VaultClient.connect(config).await?;
+    let client = VaultClient.connect(config).await.map_err(to_secret_error)?;
 
-    let secret = client.kv_read(&"db/prod/password", SecretVersion.Latest).await?;
-    secret.as_text().map_err(|e| e.into())
+    let secret = client.kv_read(&"db/prod/password", SecretVersion.Latest).await
+        .map_err(to_secret_error)?;
+    secret.as_text()
 }
 ```
 
 ### エラー {#errors}
+
+`VaultError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装しています:
 
 ```verum
 public type VaultError is
@@ -278,7 +292,7 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
-// フィールドは非公開です。`Debug` は `"AwsCredentials([redacted])"` を出力します。
+// フィールドは非公開です。`Eq` と `Clone` を導出し、`Debug` は `"AwsCredentials([redacted])"` を出力します。
 // `AwsCredentials` は現在 `Drop` によるゼロ化を実装していません。
 public type AwsCredentials is {
     access_key_id: Text,
@@ -376,8 +390,8 @@ mount core.security.secrets.gcp.{GcpAuth, GcpSecretsClient};
 public type GcpAuth is
     /// サービスアカウント JSON 鍵ファイルへのパス。
     | ServiceAccountJson(Text)
-    /// ADC を使用 — 次の順序で解決します:
-    ///   GOOGLE_APPLICATION_CREDENTIALS 環境変数 → メタデータサーバー → gcloud。
+    /// ADC を使用 — 最初に GOOGLE_APPLICATION_CREDENTIALS 環境変数を確認し、
+    /// その後 GCP メタデータサーバー (169.254.169.254) にフォールバックします。
     | ApplicationDefault
     /// 生の OAuth2 アクセストークン（テスト / ローカルでの権限借用）。
     | Bearer(Text);
@@ -437,18 +451,19 @@ async fn load_stripe_key() -> Result<Text, SecretError> {
 ```verum
 async fn load_database_password<S: SecretStore>(
     store: &S,
-) -> Result<Text, Error> {
+) -> Result<Text, SecretError> {
     let secret = store.get(&SecretReference.latest("db/password")).await?;
-    secret.as_text().map_err(|e| e.into())
+    secret.as_text()
 }
 
-// main / 配線コード内:
-let store = if cfg.prod {
-    VaultClient.connect(prod_vault_cfg).await?
+// main / 配線コード内 — バックエンドごとに静的にディスパッチ:
+let db_password = if cfg.prod {
+    let store = VaultClient.connect(prod_vault_cfg).await.map_err(to_secret_error)?;
+    load_database_password(&store).await?
 } else {
-    AwsSecretsClient.connect(region, AwsCredentialProvider.Environment).await?
+    let store = AwsSecretsClient.connect(region, AwsCredentialProvider.Environment).await?;
+    load_database_password(&store).await?
 };
-let db_password = load_database_password(&store).await?;
 ```
 
 ---
@@ -468,8 +483,8 @@ type CachedSecret is {
 implement CachedSecret {
     async fn get_or_refresh<S: SecretStore>(&mut self, store: &S) -> &Secret {
         if Instant.now() >= self.refresh_at {
-            self.value = store.get(&self.value.reference).await.unwrap();
-            self.refresh_at = self.value.expires_at.checked_sub(Duration.mins(10)).unwrap_or(Instant.from_nanos(Int.MAX));
+            self.value = store.get(self.value.reference()).await.unwrap();
+            self.refresh_at = self.value.expires_at().checked_sub(Duration.mins(10)).unwrap_or(Instant.from_nanos(Int.MAX));
         }
         &self.value
     }

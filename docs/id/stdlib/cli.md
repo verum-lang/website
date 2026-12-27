@@ -7,7 +7,7 @@ status_detail: "Pengujian unit interpreter mencakup ExitCode, ParseErrorKind, da
 slug: "/id/docs/stdlib/cli"
 locale: "id"
 canonicalId: "stdlib/cli"
-canonicalSha256: "7623520588688341"
+canonicalSha256: "3556f445c9ad28a4"
 ---
 
 # `core.cli` — kerangka kerja CLI deklaratif {#core-cli-declarative-cli-framework}
@@ -124,6 +124,7 @@ skrip terkurasi.
 | `core.cli.sat` | `BoolFormula`, `EvalResult`, `SatResult`, konstruktor, `collect_vars`, `evaluate`, `solve`, `is_sat`, `is_unsat`, `find_model`, `is_valid`, `render_assignment` |
 | `core.cli.smt_verify` | `Property`, `all_properties`, `verify_smt`, `verify_smt_all`, `verify_full` |
 | `core.cli.derive` | `FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref` |
+| `core.cli.example` | Contoh spesifikasi dan pengiriman CLI yang dapat dijalankan |
 | `core.cli.testing` | `SimResult`, `try_parse`, `argv_of`, `snapshot_help`, `snapshot_text`, `ArgvFuzzCallback`, `fuzz_one` |
 
 ## Model mental dan argumen titik masuk {#mental-model-and-entry-point-arguments}
@@ -171,7 +172,7 @@ tersebut — gunakan `fn main()` di Windows.
 
 | Tipe | Varian / Bidang | Peran |
 | --- | --- | --- |
-| `CommandSettings` | `args_override_self` (`true`), `propagate_version` (`true`), `args_negate_required` (`false`), `disable_help_flag` (`false`), `disable_help_subcommand` (`false`), `disable_version_flag` (`false`), `arg_required_else_help` (`false`), `subcommand_required` (`false`), `allow_external_subcommands` (`false`), `allow_negative_numbers` (`false`), `next_line_help` (`false`), `color` (`ColorChoice.AutoColor`), `error_format` (`ErrorFormat.HumanError`), `topic_separator` (`TopicSeparator.SpaceSep`), `invocation_style` (`InvocationStyle.GitStyle`) | Perilaku pengurai dan bantuan per perintah (`Default` menyediakan pengaturan standar) |
+| `CommandSettings` | Bendera pengurai & bantuan privat/internal (`disable_help_flag`, `disable_version_flag`, `subcommand_required`, `allow_negative_numbers`, `color`, `error_format`, `topic_separator`, `invocation_style`, dll.; buat melalui `CommandSettings.default()`) | Perilaku pengurai dan bantuan per perintah (`Default` menyediakan pengaturan standar; tipe rekaman/enum `spec.vr` menurunkan `Clone`) |
 | `ColorChoice` | `AutoColor`, `AlwaysColor`, `NeverColor` | Kebijakan penataan gaya ANSI |
 | `ErrorFormat` | `HumanError`, `JsonError`, `RawError` | Format keluaran diagnostik |
 | `TopicSeparator` | `SpaceSep`, `ColonSep`, `SlashSep` | Gaya pemisah subperintah |
@@ -207,7 +208,7 @@ Di dalam penangan, `HandlerContext` menyediakan:
 
 | Metode | Tanda tangan | Perilaku |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Meminjam rekaman bendera yang tertangkap (`values`, `occurrences`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Meminjam rekaman bendera yang tertangkap (bidang `values` dan `occurrences` pada `CapturedFlag` bercakupan `public(in core.cli)`; gunakan `switch_set` / `flag_value` di luar `core.cli`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true` bila `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Nilai pertama yang tertangkap untuk `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Nilai pertama yang tertangkap untuk argumen posisional `name` |
@@ -293,7 +294,7 @@ mengonsumsi `argv[0]` sebagai nama biner dan mengurai opsi bergaya GNU-getopt:
 - Opsi panjang: `--flag value`, `--flag=value` (hanya `=` pertama yang memisahkan nama dan nilai, sehingga `--mode=λ=x` menghasilkan `λ=x` dan `--mode=` menghasilkan `""`), dan `--no-flag` untuk bendera bertanda `.negatable()`.
 - Opsi pendek: `-f value`, `-fvalue` (nilai terlampir), dan sakelar terbundel `-abc` (masing-masing beraritas `Exactly(0)`).
 - Hubung singkat bawaan: `--help` / `-h` (kecuali `disable_help_flag`) dan `--version` / `-V` (kecuali `disable_version_flag`).
-- Sentinel: `--` mengakhiri penguraian opsi (token berikutnya masuk ke `ParseOutcome.trailing`), `-` polos diperlakukan sebagai posisional, dan `-1` diperlakukan sebagai posisional bila `CommandSettings.allow_negative_numbers` bernilai `true`.
+- Sentinel: `--` mengakhiri penguraian opsi (token berikutnya ditangkap secara internal di `ParseOutcome.trailing`, bercakupan `public(in core.cli)`), `-` polos diperlakukan sebagai posisional, dan `-1` diperlakukan sebagai posisional bila `allow_negative_numbers` diaktifkan.
 
 ### Permukaan kombinator {#combinator-surface}
 
@@ -323,7 +324,7 @@ mendefinisikan bentuk deskriptor transformator.
 
 ## Model galat dan kode keluar (`core.cli.error`) {#error-model-and-exit-codes-core-cli-error}
 
-`ParseError` membawa `ParseErrorKind`, `field` dan `value` opsional, ringkasan
+`ParseError` (mengimplementasikan `Display` dan `Debug`) membawa `ParseErrorKind`, `field` dan `value` opsional, ringkasan
 manusia melalui `message(&self) -> &Text`, petunjuk berurutan
 `diagnostics(&self) -> &[ParseDiagnostic]` (`DidYouMean`, `ExpectedOneOf`,
 `ValidRange`, `SeeHelp`, `Note`, masing-masing mengimplementasikan `to_text()`),
@@ -347,7 +348,7 @@ fn main() {
 
 ### `ExitCode` (keselarasan `sysexits.h`) {#exitcode-sysexits-h-alignment}
 
-`ExitCode.code(&self) -> Int` memetakan setiap varian ke status keluar POSIX-nya.
+`ExitCode` (mengimplementasikan `Display` dan `Debug`) memetakan setiap varian ke status keluar POSIX-nya melalui `ExitCode.code(&self) -> Int`.
 Pembantu praktis `ExitCode.ok()`, `ExitCode.usage()`, dan `ExitCode.fail()` juga
 membangun `Ok`, `Usage`, dan `GenericError`; status sebarang menggunakan
 `ExitCode.Custom(n)` atau `core.base.env.exit(n)`.
@@ -474,7 +475,7 @@ yang menggunakan ulang `CommandSpec` aplikasi dan registri penangannya:
 
 | Item | Tanda tangan / Varian | Tujuan |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`; bidang `prompt`, `enable_history` (`true`), `history_max` (`1000`), `verbose_errors` (`false`) | Konfigurasi sesi (prompt bawaan `"<app_name>> "`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(bidang privat: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Konfigurasi sesi (prompt bawaan `"<app_name>> "`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Buffer riwayat dalam-sesi |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Klasifikasi baris masukan mentah |
 | `classify` | `fn(line: &Text) -> LineAction` | Mengenali `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`, atau meneruskan argv bertoken |

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}에 대한 인터프리터 적합성 테스트가 통과(complete)했고, tensor, ieee754_deterministic, distributed 및 autodiff는 partial 커버리지를 가지며, simple, checked 및 category_finite는 regression-only이고, 나머지 수학 하위 트리는 INVENTORY.md에서 unverified 스위트를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/math"
-canonicalSha256: "6162765e272a349c"
+canonicalSha256: "2c1c2ff028395215"
 slug: "/ko/docs/stdlib/math"
 ---
 
@@ -207,7 +207,7 @@ NaN 페이로드를 포함한 64비트 전체를 보존합니다.
 ### `math.integers` {#math-integers}
 
 ```verum
-type DivMode is Truncate | Floor | Ceiling | Euclidean;
+public type DivMode is Truncate | Floor | Ceiling | Euclidean;
 
 div_floor(a, b)         div_ceiling(a, b)
 div_euclidean(a, b)     mod_euclidean(a, b)   mod_floor(a, b)
@@ -216,7 +216,7 @@ div(a, b, mode: DivMode)                      divmod(a, b) -> (q, r)
 gcd(a, b) -> Int        gcd_binary(a, b) -> Int      lcm(a, b) -> Int
 gcd_extended(a, b) -> (gcd, x, y)                  // ax + by = gcd
 mod_inverse(a, m) -> Maybe<Int>
-mod_pow(base, exp, m) -> Int
+pow_mod(base, exp, m) -> Int                       // core.math.number_theory에서 mod_pow 제공
 ```
 
 `gcd`, `gcd_binary`, `lcm`은 음이 아닌 부호 있는 정수를 반환합니다.
@@ -520,15 +520,15 @@ assert(rows[1][0] == 4);
 
 ```verum
 // 레벨 1 (벡터 연산)
-dot(a, b) -> T                          nrm2(a) -> T           asum(a) -> T
+dot(a, b) -> T                          nrm2(a) -> R           asum(a) -> R
 iamax(a) -> Int                          // 최대 |원소|의 인덱스
 scal(alpha, a)                            axpy(alpha, x, y)      // y := αx + y
 copy(src, dst)                            swap(a, b)
-rotg(a, b) -> (c, s)                     rot(x, y, c, s)
+rotg(a, b) -> (r, z, c, s)               rot(x, y, c, s)
 
 // 레벨 2 (행렬-벡터)
 gemv(trans, alpha, A, x, beta, y)        // y := α op(A) x + β y
-trsv(upper, A, x)                         // 삼각 해법
+trsv(uplo, trans, diag, A, x)            // 삼각 해법
 ger(alpha, x, y, A)                       // A := α x yᵀ + A
 syr(alpha, x, A)                           // 대칭 랭크-1
 
@@ -993,7 +993,7 @@ CPU 컴퓨트 프로바이더가 있는 VBC(Verum 바이트코드)에서
 ## 계층 5 — GPU {#layer-5-gpu}
 
 `get_registry()`는 첫 호출 시 장치를 검색하고 공유 스냅샷을 반환합니다.
-CPU는 인덱스 0을 차지합니다. `get_device(DeviceId.cpu())`는 프로세서
+CPU는 인덱스 0을 차지합니다. `get_registry().get_device(DeviceId.cpu())`는 프로세서
 정보를 반환하며, `select_device(DeviceSelector.ByIndex(i))`는 레지스트리
 범위를 벗어난 인덱스에 대해 `None`을 반환합니다. 기본 인터프리터에서
 `DeviceId.cpu()`상의 할당과 복사는 호스트 메모리를 사용합니다. 이
@@ -1409,12 +1409,13 @@ variance)을 계산합니다. 출력은 입력과 같은 형상을 가집니다.
 ### `math.ssm` — 상태 공간 모델 {#math-ssm-state-space-models}
 
 ```verum
-S4.new(dim, state_dim, kernel) / Mamba.new(dim, state_dim, conv_dim)
-BiMambaBlock.new(dim, state_dim)       Jamba.new(...)       // 하이브리드 SSM + 어텐션
+S4Layer<D, N>.dplr_init()
+Mamba<D, N>.new(vocab_size, n_layers, expand_factor, conv_kernel)
+BiMambaBlock<D, N>.new(expand_factor, conv_kernel)
+MoELayer<D, H, E>.new(strategy, activation, balance_loss, capacity_factor)
 
-MoELayer.new(num_experts, dim, routing: RoutingStrategy)
-RoutingStrategy is TopK(k) | Hash(buckets) | Learned;
-BalanceLoss.new(num_experts)
+public type RoutingStrategy is TopK { k: USize } | ExpertChoice { k: USize } | SoftMoE;
+public type BalanceLoss is Auxiliary { coefficient: Float } | ZLoss { coefficient: Float } | Combined { aux: Float, z: Float };
 ```
 
 ### `math.distributed` {#math-distributed}
@@ -1644,11 +1645,11 @@ LLMAgent.new(model, tokenizer, system_prompt)
 ReActAgent.new(model, tokenizer)
 MemoryStore.new(embedding_model, embedding_dimension)
 
-flash_attention(q, k, v, scale) / paged_attention(...)
+flash_attention(q, k, v, causal) / paged_attention(...)
 sample_top_p(logits, p) / sample_temperature(logits, t) / sample_greedy(logits)
 
-type ChatMessage is { role: AgentRole, content: MessageContent };
-type FunctionSchema is { name: Text, parameters: JsonSchema };
+type ChatMessage is { role: AgentRole, content: MessageContent, name: Maybe<Text> };
+type FunctionSchema is { name: Text, description: Text, parameters: JsonSchema };
 type ExecutableTool is protocol {
     fn schema(&self) -> FunctionSchema;
     fn execute(&self, arguments: Text) -> Result<JsonValue, Error>;
@@ -1726,7 +1727,7 @@ QuantizedLinear.from_float(&layer, bits)
 ### `math.rag` {#math-rag}
 
 ```verum
-Document { id, content, embedding, metadata }
+public type Document is { public id: Text, public content: Text, public metadata: Map<Text, Value>, public embedding: Maybe<DynTensor<Float>> };
 VectorStore is protocol { ... };
 HNSWIndex.new(dim, m, ef_construction)
 TextChunker.new(chunk_size, overlap)
@@ -2169,7 +2170,7 @@ Set, Cat 또는 Top의 구현이 아니며, 이 모듈은 보편적 접근 가�
 | `frameworks/` | Ring 5 (`frameworks.msfs.key_symbols`는 Ring 2) | 외부 인용 패키지: `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (메타 분류기), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`; 중첩 하위 디렉터리 `owl2_fs/` (`types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion` 전반의 W3C OWL 2 Direct Semantics), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`); 그리고 런타임 카탈로그 `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | 거의 대부분 순수 런타임 레지스트리 도우미(`registry.vr`)와 짝을 이룬 `@framework` 공리입니다. |
 | `foundations/` | Ring 5 | `self_recognition` — Verum 커널 규칙의 증거 매개변수화(witness-parameterised) 미러(`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | `@framework(diakrisis, ...)` 공리만 포함합니다(증명된 `theorem` 선언 없음). |
 | `rich_s/` | Ring 2 | 합리적 풍부 메타이론 `(R1)`–`(R5)` 캐리어(`conditions`: `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), 표준 구성원(`examples`: ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, Lurie ∞-topos, cohesive, NCG, motivic), 그리고 독립성 반례 증거(`non_examples`). | `@framework(msfs, ...)` 공리만 포함합니다. |
-| `s_definable/` | Ring 2 | S-정의 가능 구조의 클래스 `S_S`(`class_s_s`: `SSMembership`, `RefinedSSMembership`), 보조정리 3.4 공리 및 캐리어(`axioms`, `lemma_3_4`: `FormallySDefinable`), 그리고 `theorems`. | 혼합: `class_s_s`, `axioms`, `lemma_3_4`는 `@framework(msfs, ...)` 공리를 선언하고, `theorems.vr`은 증명된 `theorem`(`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`)을 포함합니다. |
+| `s_definable/` | Ring 2 | S-정의 가능 구조의 클래스 `S_S`(`class_s_s`: `SSMembership`, `RefinedSSMembership`), 보조정리 3.4 공리 및 캐리어(`axioms`, `lemma_3_4`: `FormallySDefinable`), 그리고 `theorems`. | 혼합: `class_s_s`와 `axioms`는 `@framework(msfs, ...)` 공리를 선언하고, `lemma_3_4.vr`은 해당 공리들을 재내보내기하며 `msfs_lemma_3_4_outputs_in_s_s_global`을 증명하며, `theorems.vr`은 `msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`을 증명합니다. |
 
 ### 최상위 Diakrisis 및 MSFS 모듈 {#top-level-diakrisis-and-msfs-modules}
 

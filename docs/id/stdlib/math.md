@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus untuk core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed, dan autodiff memiliki cakupan partial; simple, checked, dan category_finite berstatus regression-only; subpohon matematika lainnya memiliki rangkaian berstatus unverified dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/math"
-canonicalSha256: "6162765e272a349c"
+canonicalSha256: "2c1c2ff028395215"
 slug: "/id/docs/stdlib/math"
 ---
 
@@ -219,7 +219,7 @@ lihat `core.math.libm` atau `core.math.elementary`.
 ### `math.integers` {#math-integers}
 
 ```verum
-type DivMode is Truncate | Floor | Ceiling | Euclidean;
+public type DivMode is Truncate | Floor | Ceiling | Euclidean;
 
 div_floor(a, b)         div_ceiling(a, b)
 div_euclidean(a, b)     mod_euclidean(a, b)   mod_floor(a, b)
@@ -228,7 +228,7 @@ div(a, b, mode: DivMode)                      divmod(a, b) -> (q, r)
 gcd(a, b) -> Int        gcd_binary(a, b) -> Int      lcm(a, b) -> Int
 gcd_extended(a, b) -> (gcd, x, y)                  // ax + by = gcd
 mod_inverse(a, m) -> Maybe<Int>
-mod_pow(base, exp, m) -> Int
+pow_mod(base, exp, m) -> Int                       // core.math.number_theory menyediakan mod_pow
 ```
 
 `gcd`, `gcd_binary`, dan `lcm` mengembalikan bilangan bulat bertanda tak
@@ -545,15 +545,15 @@ assert(rows[1][0] == 4);
 
 ```verum
 // Tingkat 1 (operasi vektor)
-dot(a, b) -> T                          nrm2(a) -> T           asum(a) -> T
+dot(a, b) -> T                          nrm2(a) -> R           asum(a) -> R
 iamax(a) -> Int                          // indeks dari |elemen| maksimum
 scal(alpha, a)                            axpy(alpha, x, y)      // y := αx + y
 copy(src, dst)                            swap(a, b)
-rotg(a, b) -> (c, s)                     rot(x, y, c, s)
+rotg(a, b) -> (r, z, c, s)               rot(x, y, c, s)
 
 // Tingkat 2 (matriks-vektor)
 gemv(trans, alpha, A, x, beta, y)        // y := α op(A) x + β y
-trsv(upper, A, x)                         // solusi segitiga
+trsv(uplo, trans, diag, A, x)            // solusi segitiga
 ger(alpha, x, y, A)                       // A := α x yᵀ + A
 syr(alpha, x, A)                           // rank-1 simetris
 
@@ -1041,7 +1041,7 @@ mengembalikan satu indeks kelas bilangan bulat untuk setiap baris.
 
 `get_registry()` menemukan perangkat pada pemanggilan pertamanya dan
 mengembalikan cuplikan bersama. CPU menempati indeks nol.
-`get_device(DeviceId.cpu())` mengembalikan informasi prosesornya, dan
+`get_registry().get_device(DeviceId.cpu())` mengembalikan informasi prosesornya, dan
 `select_device(DeviceSelector.ByIndex(i))` mengembalikan `None` untuk
 indeks di luar registri. Pada interpreter bawaan, alokasi dan penyalinan
 pada `DeviceId.cpu()` menggunakan memori host. Enumerasi GPU fisik melalui
@@ -1477,12 +1477,13 @@ dan `softplus`.
 ### `math.ssm` — model ruang keadaan {#math-ssm-state-space-models}
 
 ```verum
-S4.new(dim, state_dim, kernel) / Mamba.new(dim, state_dim, conv_dim)
-BiMambaBlock.new(dim, state_dim)       Jamba.new(...)       // hibrida SSM + atensi
+S4Layer<D, N>.dplr_init()
+Mamba<D, N>.new(vocab_size, n_layers, expand_factor, conv_kernel)
+BiMambaBlock<D, N>.new(expand_factor, conv_kernel)
+MoELayer<D, H, E>.new(strategy, activation, balance_loss, capacity_factor)
 
-MoELayer.new(num_experts, dim, routing: RoutingStrategy)
-RoutingStrategy is TopK(k) | Hash(buckets) | Learned;
-BalanceLoss.new(num_experts)
+public type RoutingStrategy is TopK { k: USize } | ExpertChoice { k: USize } | SoftMoE;
+public type BalanceLoss is Auxiliary { coefficient: Float } | ZLoss { coefficient: Float } | Combined { aux: Float, z: Float };
 ```
 
 ### `math.distributed` {#math-distributed}
@@ -1736,11 +1737,11 @@ LLMAgent.new(model, tokenizer, system_prompt)
 ReActAgent.new(model, tokenizer)
 MemoryStore.new(embedding_model, embedding_dimension)
 
-flash_attention(q, k, v, scale) / paged_attention(...)
+flash_attention(q, k, v, causal) / paged_attention(...)
 sample_top_p(logits, p) / sample_temperature(logits, t) / sample_greedy(logits)
 
-type ChatMessage is { role: AgentRole, content: MessageContent };
-type FunctionSchema is { name: Text, parameters: JsonSchema };
+type ChatMessage is { role: AgentRole, content: MessageContent, name: Maybe<Text> };
+type FunctionSchema is { name: Text, description: Text, parameters: JsonSchema };
 type ExecutableTool is protocol {
     fn schema(&self) -> FunctionSchema;
     fn execute(&self, arguments: Text) -> Result<JsonValue, Error>;
@@ -1820,7 +1821,7 @@ kesamaan dan mengembalikan `false` untuk label yang hilang.
 ### `math.rag` {#math-rag}
 
 ```verum
-Document { id, content, embedding, metadata }
+public type Document is { public id: Text, public content: Text, public metadata: Map<Text, Value>, public embedding: Maybe<DynTensor<Float>> };
 VectorStore is protocol { ... };
 HNSWIndex.new(dim, m, ef_construction)
 TextChunker.new(chunk_size, overlap)
@@ -2302,7 +2303,7 @@ Modul di cabang ini menggabungkan dua jenis deklarasi yang berbeda:
 | `frameworks/` | Ring 5 (`frameworks.msfs.key_symbols` di Ring 2) | Paket sitasi eksternal: `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (pengklasifikasi meta), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`; subdirektori bersarang `owl2_fs/` (Semantik Langsung OWL 2 W3C di `types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion`), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`); dan katalog runtime `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | Hampir seluruhnya aksioma `@framework` dipasangkan dengan pembantu registri runtime murni (`registry.vr`). |
 | `foundations/` | Ring 5 | `self_recognition` — cermin berparameter saksi dari aturan kernel Verum (`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | Hanya aksioma `@framework(diakrisis, ...)` (tanpa deklarasi `theorem` terbukti). |
 | `rich_s/` | Ring 2 | Pembawa Metateori Kaya Wajar `(R1)`–`(R5)` (`conditions`: `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), anggota kanonis (`examples`: ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, ∞-topos Lurie, kohesif, NCG, motivik), dan saksi-tandingan independensi (`non_examples`). | Hanya aksioma `@framework(msfs, ...)`. |
-| `s_definable/` | Ring 2 | Kelas `S_S` dari struktur S-definable (`class_s_s`: `SSMembership`, `RefinedSSMembership`), aksioma dan pembawa Lema 3.4 (`axioms`, `lemma_3_4`: `FormallySDefinable`), serta `theorems`. | Campuran: `class_s_s`, `axioms`, dan `lemma_3_4` mendeklarasikan aksioma `@framework(msfs, ...)`; `theorems.vr` berisi `theorem` terbukti (`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`). |
+| `s_definable/` | Ring 2 | Kelas `S_S` dari struktur S-definable (`class_s_s`: `SSMembership`, `RefinedSSMembership`), aksioma dan pembawa Lema 3.4 (`axioms`, `lemma_3_4`: `FormallySDefinable`), serta `theorems`. | Campuran: `class_s_s` dan `axioms` mendeklarasikan aksioma `@framework(msfs, ...)`; `lemma_3_4.vr` mengekspor ulang aksioma tersebut dan membuktikan `msfs_lemma_3_4_outputs_in_s_s_global`; `theorems.vr` membuktikan `msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, dan `msfs_refined_ss_depth_nonneg`. |
 
 ### Modul Diakrisis dan MSFS tingkat atas {#top-level-diakrisis-and-msfs-modules}
 

@@ -7,7 +7,7 @@ status_detail: "Interpreter-Unit-Tests decken ExitCode, ParseErrorKind und Parse
 slug: "/de/docs/stdlib/cli"
 locale: "de"
 canonicalId: "stdlib/cli"
-canonicalSha256: "7623520588688341"
+canonicalSha256: "3556f445c9ad28a4"
 ---
 
 # `core.cli` — deklaratives CLI-Framework {#core-cli-declarative-cli-framework}
@@ -124,6 +124,7 @@ Skript-Prelude bereit.
 | `core.cli.sat` | `BoolFormula`, `EvalResult`, `SatResult`, Konstruktoren, `collect_vars`, `evaluate`, `solve`, `is_sat`, `is_unsat`, `find_model`, `is_valid`, `render_assignment` |
 | `core.cli.smt_verify` | `Property`, `all_properties`, `verify_smt`, `verify_smt_all`, `verify_full` |
 | `core.cli.derive` | `FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref` |
+| `core.cli.example` | Ausführbare CLI-Spezifikations- und Dispatch-Beispiele |
 | `core.cli.testing` | `SimResult`, `try_parse`, `argv_of`, `snapshot_help`, `snapshot_text`, `ArgvFuzzCallback`, `fuzz_one` |
 
 ## Mentales Modell und Einstiegspunkt-Argumente {#mental-model-and-entry-point-arguments}
@@ -172,7 +173,7 @@ bereitstellt — verwenden Sie unter Windows `fn main()`.
 
 | Typ | Varianten / Felder | Rolle |
 | --- | --- | --- |
-| `CommandSettings` | `args_override_self` (`true`), `propagate_version` (`true`), `args_negate_required` (`false`), `disable_help_flag` (`false`), `disable_help_subcommand` (`false`), `disable_version_flag` (`false`), `arg_required_else_help` (`false`), `subcommand_required` (`false`), `allow_external_subcommands` (`false`), `allow_negative_numbers` (`false`), `next_line_help` (`false`), `color` (`ColorChoice.AutoColor`), `error_format` (`ErrorFormat.HumanError`), `topic_separator` (`TopicSeparator.SpaceSep`), `invocation_style` (`InvocationStyle.GitStyle`) | Parser- und Hilfeverhalten pro Kommando (`Default` liefert Standardeinstellungen) |
+| `CommandSettings` | Private/interne Parser- & Hilfeflags (`disable_help_flag`, `disable_version_flag`, `subcommand_required`, `allow_negative_numbers`, `color`, `error_format`, `topic_separator`, `invocation_style` usw.; Konstruktion über `CommandSettings.default()`) | Parser- und Hilfeverhalten pro Kommando (`Default` liefert Standardeinstellungen; `spec.vr`-Record-/Enum-Typen leiten `Clone` ab) |
 | `ColorChoice` | `AutoColor`, `AlwaysColor`, `NeverColor` | Richtlinie für ANSI-Formatierung |
 | `ErrorFormat` | `HumanError`, `JsonError`, `RawError` | Ausgabeformat für Diagnosen |
 | `TopicSeparator` | `SpaceSep`, `ColonSep`, `SlashSep` | Trennzeichenstil für Unterkommandos |
@@ -219,7 +220,7 @@ Innerhalb eines Handlers stellt `HandlerContext` Folgendes bereit:
 
 | Methode | Signatur | Verhalten |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Leiht den erfassten Flag-Record aus (`values`, `occurrences`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Leiht den erfassten Flag-Record aus (`CapturedFlag`-Felder `values` und `occurrences` sind `public(in core.cli)`-gescoped; verwenden Sie außerhalb von `core.cli` `switch_set` / `flag_value`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true`, wenn `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Erster erfasster Wert für `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Erster erfasster Wert für das positionale Argument `name` |
@@ -309,10 +310,10 @@ konsumiert `argv[0]` als Programmnamen und parst Optionen im GNU-`getopt`-Stil:
   Schalter `-abc` (jeweils mit Stelligkeit `Exactly(0)`).
 - Eingebaute Abkürzungen: `--help` / `-h` (sofern nicht `disable_help_flag`)
   und `--version` / `-V` (sofern nicht `disable_version_flag`).
-- Sentinels: `--` beendet das Options-Parsing (nachfolgende Tokens landen in
-  `ParseOutcome.trailing`), alleinstehendes `-` wird als positional behandelt,
-  und `-1` wird als positional behandelt, wenn
-  `CommandSettings.allow_negative_numbers` auf `true` steht.
+- Sentinels: `--` beendet das Options-Parsing (nachfolgende Tokens werden
+  intern in `ParseOutcome.trailing` erfasst, gescoped als
+  `public(in core.cli)`), alleinstehendes `-` wird als positional behandelt, und
+  `-1` wird als positional behandelt, wenn `allow_negative_numbers` aktiviert ist.
 
 ### Kombinator-Oberfläche {#combinator-surface}
 
@@ -344,7 +345,7 @@ Deskriptorform für Transformer.
 
 ## Fehlermodell und Exit-Codes (`core.cli.error`) {#error-model-and-exit-codes-core-cli-error}
 
-`ParseError` trägt eine `ParseErrorKind`, optional `field` und `value`, eine
+`ParseError` (implementiert `Display` und `Debug`) trägt eine `ParseErrorKind`, optional `field` und `value`, eine
 menschenlesbare Zusammenfassung über `message(&self) -> &Text`, geordnete
 `diagnostics(&self) -> &[ParseDiagnostic]`-Hinweise (`DidYouMean`,
 `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, die jeweils `to_text()`
@@ -369,8 +370,8 @@ fn main() {
 
 ### `ExitCode` (`sysexits.h`-Ausrichtung) {#exitcode-sysexits-h-alignment}
 
-`ExitCode.code(&self) -> Int` bildet jede Variante auf ihren POSIX-Exit-Status
-ab. Die Komfort-Helfer `ExitCode.ok()`, `ExitCode.usage()` und
+`ExitCode` (implementiert `Display` und `Debug`) bildet jede Variante über
+`ExitCode.code(&self) -> Int` auf ihren POSIX-Exit-Status ab. Die Komfort-Helfer `ExitCode.ok()`, `ExitCode.usage()` und
 `ExitCode.fail()` konstruieren ebenfalls `Ok`, `Usage` und `GenericError`;
 beliebige Statuscodes verwenden `ExitCode.Custom(n)` oder `core.base.env.exit(n)`.
 
@@ -497,7 +498,7 @@ Shell, die die `CommandSpec` und `HandlerRegistry` der Anwendung wiederverwendet
 
 | Element | Signatur / Varianten | Zweck |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`; Felder `prompt`, `enable_history` (`true`), `history_max` (`1000`), `verbose_errors` (`false`) | Sitzungskonfiguration (Standard-Prompt `"<app_name>> "`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(private Felder: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Sitzungskonfiguration (Standard-Prompt `"<app_name>> "`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Sitzungsinterner Verlaufspuffer |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Klassifikation einer rohen Eingabezeile |
 | `classify` | `fn(line: &Text) -> LineAction` | Erkennt `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` oder leitet tokenisiertes `argv` weiter |

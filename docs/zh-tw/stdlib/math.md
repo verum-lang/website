@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試在 core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}（complete）下通過；tensor、ieee754_deterministic、distributed 與 autodiff 具 partial 涵蓋率；simple、checked 與 category_finite 為 regression-only；其餘數學子樹在 INVENTORY.md 中載有 unverified 測試套件。"
 locale: "zh-tw"
 canonicalId: "stdlib/math"
-canonicalSha256: "6162765e272a349c"
+canonicalSha256: "2c1c2ff028395215"
 slug: "/zh-tw/docs/stdlib/math"
 ---
 
@@ -144,7 +144,7 @@ fn main() {
 ### `math.integers` {#math-integers}
 
 ```verum
-type DivMode is Truncate | Floor | Ceiling | Euclidean;
+public type DivMode is Truncate | Floor | Ceiling | Euclidean;
 
 div_floor(a, b)         div_ceiling(a, b)
 div_euclidean(a, b)     mod_euclidean(a, b)   mod_floor(a, b)
@@ -153,7 +153,7 @@ div(a, b, mode: DivMode)                      divmod(a, b) -> (q, r)
 gcd(a, b) -> Int        gcd_binary(a, b) -> Int      lcm(a, b) -> Int
 gcd_extended(a, b) -> (gcd, x, y)                  // ax + by = gcd
 mod_inverse(a, m) -> Maybe<Int>
-mod_pow(base, exp, m) -> Int
+pow_mod(base, exp, m) -> Int                       // core.math.number_theory 提供 mod_pow
 ```
 
 `gcd`、`gcd_binary` 與 `lcm` 回傳非負有號整數；若結果超過 `Int.MAX` 則會觸發 panic。具檢查機制的 `try_gcd` 與 `try_lcm` 則回傳 `Maybe<Int>`。例如，`try_gcd(Int.MIN, -12)` 回傳 `Some(4)`，而 `lcm(0, Int.MIN)` 回傳零。
@@ -369,15 +369,15 @@ assert(rows[1][0] == 4);
 
 ```verum
 // Level 1（向量運算）
-dot(a, b) -> T                          nrm2(a) -> T           asum(a) -> T
+dot(a, b) -> T                          nrm2(a) -> R           asum(a) -> R
 iamax(a) -> Int                          // 最大 |元素| 的索引
 scal(alpha, a)                            axpy(alpha, x, y)      // y := αx + y
 copy(src, dst)                            swap(a, b)
-rotg(a, b) -> (c, s)                     rot(x, y, c, s)
+rotg(a, b) -> (r, z, c, s)               rot(x, y, c, s)
 
 // Level 2（矩陣-向量）
 gemv(trans, alpha, A, x, beta, y)        // y := α op(A) x + β y
-trsv(upper, A, x)                         // 三角求解
+trsv(uplo, trans, diag, A, x)            // 三角求解
 ger(alpha, x, y, A)                       // A := α x yᵀ + A
 syr(alpha, x, A)                           // 對稱秩 1 更新
 
@@ -661,7 +661,7 @@ fn make_sheet() -> DynTensor<Float> using [ComputeDevice] {
 
 ## Layer 5 — GPU {#layer-5-gpu}
 
-`get_registry()` 會在首次呼叫時探索裝置並回傳共享快照，其中 CPU 佔據索引零。`get_device(DeviceId.cpu())` 回傳其處理器資訊，而 `select_device(DeviceSelector.ByIndex(i))` 對超出登錄範圍的索引回傳 `None`。在預設直譯器中，`DeviceId.cpu()` 上的記憶體配置與複製皆使用主機記憶體；透過此登錄檔進行實體 GPU 列舉目前不適用於 Metal、CUDA、ROCm 與 Vulkan。
+`get_registry()` 會在首次呼叫時探索裝置並回傳共享快照，其中 CPU 佔據索引零。`get_registry().get_device(DeviceId.cpu())` 回傳其處理器資訊，而 `select_device(DeviceSelector.ByIndex(i))` 對超出登錄範圍的索引回傳 `None`。在預設直譯器中，`DeviceId.cpu()` 上的記憶體配置與複製皆使用主機記憶體；透過此登錄檔進行實體 GPU 列舉目前不適用於 Metal、CUDA、ROCm 與 Vulkan。
 
 | 運算 | 結果 |
 |---|---|
@@ -892,12 +892,13 @@ fn sample<M: StochasticModule<Int, Int>>(layer: &M, input: Int) -> Int using [Ra
 ### `math.ssm` — 狀態空間模型 {#math-ssm-state-space-models}
 
 ```verum
-S4.new(dim, state_dim, kernel) / Mamba.new(dim, state_dim, conv_dim)
-BiMambaBlock.new(dim, state_dim)       Jamba.new(...)       // 混合式 SSM + 注意力機制
+S4Layer<D, N>.dplr_init()
+Mamba<D, N>.new(vocab_size, n_layers, expand_factor, conv_kernel)
+BiMambaBlock<D, N>.new(expand_factor, conv_kernel)
+MoELayer<D, H, E>.new(strategy, activation, balance_loss, capacity_factor)
 
-MoELayer.new(num_experts, dim, routing: RoutingStrategy)
-RoutingStrategy is TopK(k) | Hash(buckets) | Learned;
-BalanceLoss.new(num_experts)
+public type RoutingStrategy is TopK { k: USize } | ExpertChoice { k: USize } | SoftMoE;
+public type BalanceLoss is Auxiliary { coefficient: Float } | ZLoss { coefficient: Float } | Combined { aux: Float, z: Float };
 ```
 
 ### `math.distributed` {#math-distributed}
@@ -975,11 +976,11 @@ LLMAgent.new(model, tokenizer, system_prompt)
 ReActAgent.new(model, tokenizer)
 MemoryStore.new(embedding_model, embedding_dimension)
 
-flash_attention(q, k, v, scale) / paged_attention(...)
+flash_attention(q, k, v, causal) / paged_attention(...)
 sample_top_p(logits, p) / sample_temperature(logits, t) / sample_greedy(logits)
 
-type ChatMessage is { role: AgentRole, content: MessageContent };
-type FunctionSchema is { name: Text, parameters: JsonSchema };
+type ChatMessage is { role: AgentRole, content: MessageContent, name: Maybe<Text> };
+type FunctionSchema is { name: Text, description: Text, parameters: JsonSchema };
 type ExecutableTool is protocol {
     fn schema(&self) -> FunctionSchema;
     fn execute(&self, arguments: Text) -> Result<JsonValue, Error>;
@@ -1022,7 +1023,7 @@ QuantizedLinear.from_float(&layer, bits)
 ### `math.rag` {#math-rag}
 
 ```verum
-Document { id, content, embedding, metadata }
+public type Document is { public id: Text, public content: Text, public metadata: Map<Text, Value>, public embedding: Maybe<DynTensor<Float>> };
 VectorStore is protocol { ... };
 HNSWIndex.new(dim, m, ef_construction)
 TextChunker.new(chunk_size, overlap)
@@ -1225,7 +1226,7 @@ Dirac 測度會在其所在點對可觀測量求值；請使用 `giry_unit(refer
 | `frameworks/` | Ring 5（`frameworks.msfs.key_symbols` 位於 Ring 2） | 外部引用套件：`lurie_htt`、`schreiber_dcct`、`connes_reconstruction`、`petz_classification`、`arnold_catastrophe`、`baez_dolan`、`diakrisis`（後設分類器）、`diakrisis_biadjunction`、`diakrisis_stack_model`、`diakrisis_extensions`、`diakrisis_acts`；巢狀子目錄 `owl2_fs/`（涵蓋 `types`、`count`、`object_property`、`data_range`、`class_expr`、`class_axiom`、`object_property_axiom`、`data_property_axiom`、`datatype_definition`、`key`、`assertion` 的 W3C OWL 2 Direct Semantics）、`msfs/`（`baseline`、`key_symbols`、`self_containment`、`strcat`、`axis_surface`）、`bounded_arithmetic/`（`v_0`、`v_1`、`s_2_1`、`v_np`、`v_ph`、`i_delta_0`）；以及執行期目錄 `registry`（`FrameworkClass`、`FrameworkRecord`、`FrameworkRegistry`、`populate_canonical_standard`、`populate_diakrisis_extensions`、`populate_msfs_catalogue`、`populate_bounded_arithmetic_family`、`populate_full_canonical`、`registry_meta_classifier_unique`）。 | 幾乎全數為 `@framework` 公理搭配純執行期登錄輔助函式（`registry.vr`）。 |
 | `foundations/` | Ring 5 | `self_recognition` — 以見證參數化的 Verum 核心規則鏡像（`k_refine_depth_strict_comprehension`、`k_univ_predicative_hierarchy`、`k_pos_strict_positivity_blocks_berardi`、`k_norm_strong_normalisation_under_prop_axioms`、`k_fwax_prop_only_admission`、`k_adj_unit_identity`、`k_adj_counit_identity`、`ladder_nu_strict_monotonicity`、`articulation_hygiene_no_overlap`）。 | 僅含 `@framework(diakrisis, ...)` 公理（無已證明 `theorem` 宣告）。 |
 | `rich_s/` | Ring 2 | 合理豐富後設理論（Reasonable Rich-Metatheory）`(R1)`–`(R5)` 載體（`conditions`：`RichS`、`RobinsonQInterpretation`、`ModelInU2`、`GodelCoding`、`AccessibilityWitness`、`LambekScottAdjunction`）、標準成員（`examples`：ZFC、NBG、MLTT、CIC、HoTT、Cubical HoTT、linear+!、Eff、Lurie ∞-topos、cohesive、NCG、motivic），以及獨立性反見證（`non_examples`）。 | 僅含 `@framework(msfs, ...)` 公理。 |
-| `s_definable/` | Ring 2 | 具備 S-可定義結構的類別 `S_S`（`class_s_s`：`SSMembership`、`RefinedSSMembership`）、引理 3.4 公理與載體（`axioms`、`lemma_3_4`：`FormallySDefinable`），以及 `theorems`。 | 混合：`class_s_s`、`axioms` 與 `lemma_3_4` 宣告 `@framework(msfs, ...)` 公理；`theorems.vr` 包含已證明的 `theorem`（`msfs_ss_local_implies_global`、`msfs_ss_either_flag_implies_global`、`msfs_refined_ss_depth_nonneg`）。 |
+| `s_definable/` | Ring 2 | 具備 S-可定義結構的類別 `S_S`（`class_s_s`：`SSMembership`、`RefinedSSMembership`）、引理 3.4 公理與載體（`axioms`、`lemma_3_4`：`FormallySDefinable`），以及 `theorems`。 | 混合：`class_s_s` 與 `axioms` 宣告 `@framework(msfs, ...)` 公理；`lemma_3_4.vr` 重新匯出這些公理並證明 `msfs_lemma_3_4_outputs_in_s_s_global`；`theorems.vr` 證明 `msfs_ss_local_implies_global`、`msfs_ss_either_flag_implies_global` 與 `msfs_refined_ss_depth_nonneg`。 |
 
 ### 頂層 Diakrisis 與 MSFS 模組 {#top-level-diakrisis-and-msfs-modules}
 

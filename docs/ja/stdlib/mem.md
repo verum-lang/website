@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR の ThinRef/FatRef レイアウト、ケイパビリティマスク、世代別アリーナ、ハザードポインタ、エポック回収、およびアロケータのサイズクラスは、core-tests/mem/* 全体でインタープリタおよびネイティブの partial カバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/mem"
-canonicalSha256: "d2b6fe42891a92bf"
+canonicalSha256: "69e3925bca3410ef"
 slug: "/ja/docs/stdlib/mem"
 ---
 
@@ -304,7 +304,7 @@ type Allocator is protocol {
 このシグネチャについて重要な点が 2 つあります:
 
 * このプロトコルは `Layout` ではなく、**`size` と `align` を別々に**受け取ります — `Layout` はコンテナコードが使用するヘルパー型であり、このプロトコルの一部ではありません。
-* `alloc` は生のポインタではなく**トリプル** `(ptr, generation, capabilities)` を返します。これらはまさに `ThinRef` が必要とする 3 つのフィールドであるため、呼び出し側はヘッダを読み戻す代わりに、アロケータ自身の応答から参照を構築します。
+* `alloc` は生のポインタではなく**トリプル** `(ptr, generation, epoch)` を返します。これらは、ヘッダを読み戻す代わりにアロケータ自身の応答から検証済み `ThinRef` を直接構築するために必要なポインタ、世代、およびエポックの各要素です。
 
 `GlobalAllocator` がデフォルトの実装であり、下記の `cbgr_alloc` および関連関数へ転送します。
 
@@ -312,8 +312,8 @@ type Allocator is protocol {
 
 ```verum
 type Layout is {
-    size_:  Int,   // バイト数
-    align_: Int,   // バイト数（2 のべき乗）
+    public size_:  Int,   // バイト数
+    public align_: Int,   // バイト数（2 のべき乗）
 };
 
 implement Layout {
@@ -337,16 +337,16 @@ implement Layout {
 
 ```verum
 type AllocError is
-    | OutOfMemory        { requested: Int }
-    | InvalidSize        { size: Int }
-    | InvalidAlignment   { alignment: Int }
-    | MmapFailed         { code: Int }
-    | MunmapFailed       { code: Int }
+    | OutOfMemory        { public requested: Int }
+    | InvalidSize        { public size: Int }
+    | InvalidAlignment   { public alignment: Int }
+    | MmapFailed         { public code: Int }
+    | MunmapFailed       { public code: Int }
     | PageExhausted
     | InvalidPointer
-    | CapacityOverflow   { requested: Int }
-    | UnsupportedOs      { op: Text }
-    | AllocationTooLarge { requested: Int, max_size: Int }
+    | CapacityOverflow   { public requested: Int }
+    | UnsupportedOs      { public op: Text }
+    | AllocationTooLarge { public requested: Int, public max_size: Int }
     ;
 
 e.message() -> Text          // 人間が読める形式

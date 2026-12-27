@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed та autodiff мають часткове покриття (partial); simple, checked і category_finite мають статус regression-only; решта піддерев math мають неверифіковані (unverified) набори в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/math"
-canonicalSha256: "6162765e272a349c"
+canonicalSha256: "2c1c2ff028395215"
 slug: "/uk/docs/stdlib/math"
 ---
 
@@ -194,7 +194,7 @@ binary32 — так само реалізовані чистим Verum у
 ### `math.integers` {#math-integers}
 
 ```verum
-type DivMode is Truncate | Floor | Ceiling | Euclidean;
+public type DivMode is Truncate | Floor | Ceiling | Euclidean;
 
 div_floor(a, b)         div_ceiling(a, b)
 div_euclidean(a, b)     mod_euclidean(a, b)   mod_floor(a, b)
@@ -203,7 +203,7 @@ div(a, b, mode: DivMode)                      divmod(a, b) -> (q, r)
 gcd(a, b) -> Int        gcd_binary(a, b) -> Int      lcm(a, b) -> Int
 gcd_extended(a, b) -> (gcd, x, y)                  // ax + by = gcd
 mod_inverse(a, m) -> Maybe<Int>
-mod_pow(base, exp, m) -> Int
+pow_mod(base, exp, m) -> Int                       // core.math.number_theory надає mod_pow
 ```
 
 `gcd`, `gcd_binary` і `lcm` повертають невід’ємні знакові цілі числа. Вони
@@ -507,15 +507,15 @@ assert(rows[1][0] == 4);
 
 ```verum
 // Рівень 1 (векторні операції)
-dot(a, b) -> T                          nrm2(a) -> T           asum(a) -> T
+dot(a, b) -> T                          nrm2(a) -> R           asum(a) -> R
 iamax(a) -> Int                          // індекс максимального |element|
 scal(alpha, a)                            axpy(alpha, x, y)      // y := αx + y
 copy(src, dst)                            swap(a, b)
-rotg(a, b) -> (c, s)                     rot(x, y, c, s)
+rotg(a, b) -> (r, z, c, s)               rot(x, y, c, s)
 
 // Рівень 2 (матрично-векторні операції)
 gemv(trans, alpha, A, x, beta, y)        // y := α op(A) x + β y
-trsv(upper, A, x)                         // розв’язання трикутної системи
+trsv(uplo, trans, diag, A, x)            // розв’язання трикутної системи
 ger(alpha, x, y, A)                       // A := α x yᵀ + A
 syr(alpha, x, A)                           // симетричне оновлення рангу 1
 
@@ -938,7 +938,7 @@ fn make_sheet() -> DynTensor<Float> using [ComputeDevice] {
 ## Шар 5 — GPU {#layer-5-gpu}
 
 `get_registry()` виявляє пристрої під час першого виклику й повертає спільний
-знімок. CPU займає нульовий індекс. `get_device(DeviceId.cpu())` повертає
+знімок. CPU займає нульовий індекс. `get_registry().get_device(DeviceId.cpu())` повертає
 інформацію про його процесор, а `select_device(DeviceSelector.ByIndex(i))`
 повертає `None` для індексу поза межами реєстру. У стандартному інтерпретаторі
 виділення пам’яті та копіювання на `DeviceId.cpu()` використовують пам’ять хоста. Перелік
@@ -1291,12 +1291,13 @@ fn sample<M: StochasticModule<Int, Int>>(layer: &M, input: Int) -> Int using [Ra
 ### `math.ssm` — моделі простору станів {#math-ssm-state-space-models}
 
 ```verum
-S4.new(dim, state_dim, kernel) / Mamba.new(dim, state_dim, conv_dim)
-BiMambaBlock.new(dim, state_dim)       Jamba.new(...)       // гібрид SSM + увага
+S4Layer<D, N>.dplr_init()
+Mamba<D, N>.new(vocab_size, n_layers, expand_factor, conv_kernel)
+BiMambaBlock<D, N>.new(expand_factor, conv_kernel)
+MoELayer<D, H, E>.new(strategy, activation, balance_loss, capacity_factor)
 
-MoELayer.new(num_experts, dim, routing: RoutingStrategy)
-RoutingStrategy is TopK(k) | Hash(buckets) | Learned;
-BalanceLoss.new(num_experts)
+public type RoutingStrategy is TopK { k: USize } | ExpertChoice { k: USize } | SoftMoE;
+public type BalanceLoss is Auxiliary { coefficient: Float } | ZLoss { coefficient: Float } | Combined { aux: Float, z: Float };
 ```
 
 ### `math.distributed` {#math-distributed}
@@ -1431,11 +1432,11 @@ LLMAgent.new(model, tokenizer, system_prompt)
 ReActAgent.new(model, tokenizer)
 MemoryStore.new(embedding_model, embedding_dimension)
 
-flash_attention(q, k, v, scale) / paged_attention(...)
+flash_attention(q, k, v, causal) / paged_attention(...)
 sample_top_p(logits, p) / sample_temperature(logits, t) / sample_greedy(logits)
 
-type ChatMessage is { role: AgentRole, content: MessageContent };
-type FunctionSchema is { name: Text, parameters: JsonSchema };
+type ChatMessage is { role: AgentRole, content: MessageContent, name: Maybe<Text> };
+type FunctionSchema is { name: Text, description: Text, parameters: JsonSchema };
 type ExecutableTool is protocol {
     fn schema(&self) -> FunctionSchema;
     fn execute(&self, arguments: Text) -> Result<JsonValue, Error>;
@@ -1483,7 +1484,7 @@ QuantizedLinear.from_float(&layer, bits)
 ### `math.rag` {#math-rag}
 
 ```verum
-Document { id, content, embedding, metadata }
+public type Document is { public id: Text, public content: Text, public metadata: Map<Text, Value>, public embedding: Maybe<DynTensor<Float>> };
 VectorStore is protocol { ... };
 HNSWIndex.new(dim, m, ef_construction)
 TextChunker.new(chunk_size, overlap)
@@ -1913,7 +1914,7 @@ ordinal)` повертає дескриптори їхніх елементів 
 | `frameworks/` | Кільце 5 (`frameworks.msfs.key_symbols` у Кільці 2) | Зовнішні пакети посилань: `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (метакласифікатор), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`; вкладені підкаталоги `owl2_fs/` (W3C OWL 2 Direct Semantics у `types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion`), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`); а також каталог часу виконання `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | Майже повністю аксіоми `@framework` у парі з чистими допоміжними функціями реєстру часу виконання (`registry.vr`). |
 | `foundations/` | Кільце 5 | `self_recognition` — параметризоване свідками дзеркало правил ядра Verum (`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | Лише аксіоми `@framework(diakrisis, ...)` (без доведених оголошень `theorem`). |
 | `rich_s/` | Кільце 2 | Носії розумної багатої метатеорії `(R1)`–`(R5)` (`conditions`: `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), канонічні члени (`examples`: ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, Lurie ∞-topos, cohesive, NCG, motivic) і контрсвідки незалежності (`non_examples`). | Лише аксіоми `@framework(msfs, ...)`. |
-| `s_definable/` | Кільце 2 | Клас `S_S` S-означуваних структур (`class_s_s`: `SSMembership`, `RefinedSSMembership`), аксіоми й носій леми 3.4 (`axioms`, `lemma_3_4`: `FormallySDefinable`) та `theorems`. | Змішано: `class_s_s`, `axioms` та `lemma_3_4` оголошують аксіоми `@framework(msfs, ...)`; `theorems.vr` містить доведені `theorem` (`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`). |
+| `s_definable/` | Кільце 2 | Клас `S_S` S-означуваних структур (`class_s_s`: `SSMembership`, `RefinedSSMembership`), аксіоми й носій леми 3.4 (`axioms`, `lemma_3_4`: `FormallySDefinable`) та `theorems`. | Змішано: `class_s_s` та `axioms` оголошують аксіоми `@framework(msfs, ...)`; `lemma_3_4.vr` реекспортує ці аксіоми та доводить `msfs_lemma_3_4_outputs_in_s_s_global`; `theorems.vr` доводить `msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global` і `msfs_refined_ss_depth_nonneg`. |
 
 ### Модулі Діакрізису та MSFS верхнього рівня {#top-level-diakrisis-and-msfs-modules}
 

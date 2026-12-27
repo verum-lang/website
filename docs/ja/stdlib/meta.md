@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタプリタ適合性テストでは core.meta 全体の純粋データサーフェスをカバーしています（attribute、quote、span、token、contexts は partial、mod、reflection、tactic、oracle、diakrisis_attrs、framework_hygiene は regression-only）。コンパイラ提供のコンテキストディスパッチャは、独立したランタイムライブラリではなくコンパイラのコンパイル時メタ評価器内で実行されます。"
 locale: "ja"
 canonicalId: "stdlib/meta"
-canonicalSha256: "3a6e6d7d5dcb595f"
+canonicalSha256: "ced619b67fdbe4a6"
 slug: "/ja/docs/stdlib/meta"
 ---
 
@@ -268,9 +268,9 @@ public type Spacing is
     | Alone;        // 次のトークンと分離されている
 
 public type Literal is
-    | Int { value: Int, suffix: Maybe<Text> }
-    | Float { value: Float64, suffix: Maybe<Text> }
-    | String { value: Text, kind: StringKind }   // Normal | Format | Raw | RawFormat
+    | Int { public value: Int, public suffix: Maybe<Text> }
+    | Float { public value: Float64, public suffix: Maybe<Text> }
+    | String { public value: Text, public kind: StringKind }   // Normal | Format | Raw | RawFormat
     | Char(Char)
     | Bool(Bool)
     | ByteString(Bytes);
@@ -555,12 +555,12 @@ Verum はコンパイル時に**計算特性**（`Pure`、`IO`、`Async`、`Fall
 
 ```verum
 public type MetaTerm is
-    | Quote  { payload: Text }
-    | Splice { inner: Heap<MetaTerm> }
-    | Reflect { goal_name: Text }
-    | Custom { name: Text, arg: Heap<MetaTerm> }
-    | Seq    { first: Heap<MetaTerm>, second: Heap<MetaTerm> }
-    | Const  { payload: Text };
+    | Quote  { public payload: Text }
+    | Splice { public inner: Heap<MetaTerm> }
+    | Reflect { public goal_name: Text }
+    | Custom { public name: Text, public arg: Heap<MetaTerm> }
+    | Seq    { public first: Heap<MetaTerm>, public second: Heap<MetaTerm> }
+    | Const  { public payload: Text };
 ```
 
 | カテゴリ | 関数 |

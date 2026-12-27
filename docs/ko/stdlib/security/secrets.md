@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5(통합 클라이언트); 공유 AwsCredentials는 core.security.aws_credentials(Ring 5)에 위치합니다. core-tests/security/secrets/core_protocol은 인벤토리에서 미검증 상태이며, Vault/AWS/GCP 클라이언트는 실제 또는 로컬 엔드포인트로의 비동기 네트워크 접근이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "9adb77be983bb1b8"
+canonicalSha256: "9ebe94ed37f1a204"
 slug: "/ko/docs/stdlib/security/secrets"
 ---
 
@@ -85,6 +85,8 @@ fn main() {
 
 ### `SecretError` {#secreterror}
 
+`SecretError`는 `Display`, `Debug`, `PartialEq` 및 `Eq`를 구현합니다:
+
 ```verum
 public type SecretError is
     | NotFound { public(in super) name: Text }
@@ -100,6 +102,8 @@ public type SecretError is
 
 ### `SecretVersion` {#secretversion}
 
+`SecretVersion`은 `Display`, `Debug`, `PartialEq`, `Eq` 및 `Clone`을 구현합니다:
+
 ```verum
 public type SecretVersion is
     | Latest
@@ -113,15 +117,19 @@ public type SecretVersion is
 
 ```verum
 public type SecretReference is {
-    name: Text,                // 백엔드별 경로
-    version: SecretVersion,
+    public(in super) name: Text,                // 백엔드별 경로
+    public(in super) version: SecretVersion,
 };
 
 implement SecretReference {
     public fn latest(name: Text) -> SecretReference;
     public fn at(name: Text, version: SecretVersion) -> SecretReference;
+    public fn name(&self) -> &Text;
+    public fn version(&self) -> &SecretVersion;
 }
 ```
+
+`SecretReference`는 `Clone`을 구현합니다.
 
 ### `Secret` — 반환받는 값 {#secret-what-you-get-back}
 
@@ -174,12 +182,12 @@ public type VaultAuth is
     | Token(Text)
     /// AppRole 로그인 — (role_id, secret_id)를 클라이언트 토큰으로 교환합니다.
     /// `mount_path`는 인증 마운트입니다 (기본값 "approle").
-    | AppRole { role_id: Text, secret_id: Text, mount_path: Text }
+    | AppRole { public role_id: Text, public secret_id: Text, public mount_path: Text }
     /// Kubernetes SA 로그인 — 파드 JWT를 클라이언트 토큰으로 교환합니다.
     /// `jwt_path`는 일반적으로
     /// `/var/run/secrets/kubernetes.io/serviceaccount/token`입니다.
     /// `mount_path`는 인증 마운트입니다 (기본값 "kubernetes").
-    | Kubernetes { role: Text, jwt_path: Text, mount_path: Text };
+    | Kubernetes { public role: Text, public jwt_path: Text, public mount_path: Text };
 
 public type VaultConfig is {
     address: Text,               // "https://vault.internal:8200"
@@ -214,6 +222,9 @@ implement VaultClient {
     public async fn renew_token(&self) -> Result<Duration, VaultError>;
     public async fn close(&self) -> Result<(), VaultError>;
 }
+
+// VaultClient는 SecretStore를 구현합니다 (to_secret_error를 통해 위임).
+implement SecretStore for VaultClient { /* 위임 */ }
 ```
 
 `/v1/auth/token/renew-self`에 대해 활성 클라이언트 토큰 리스를 연장하려면 `renew_token`을 호출하고, 캐시된 토큰을 지우고 세션을 닫힌 상태로 표시하려면 `close`를 호출하십시오.
@@ -221,10 +232,10 @@ implement VaultClient {
 ### 빠른 예제 — DB 비밀번호 가져오기 {#quick-example-fetch-a-db-password}
 
 ```verum
-mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient};
-mount core.security.secrets.core_protocol.{SecretReference};
+mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient, to_secret_error};
+mount core.security.secrets.core_protocol.{SecretError, SecretVersion};
 
-async fn load_db_password() -> Result<Text, Error> {
+async fn load_db_password() -> Result<Text, SecretError> {
     let config = VaultConfig.new(
         "https://vault.prod.internal:8200",
         VaultAuth.Kubernetes {
@@ -233,14 +244,17 @@ async fn load_db_password() -> Result<Text, Error> {
             mount_path: "kubernetes",
         },
     );
-    let client = VaultClient.connect(config).await?;
+    let client = VaultClient.connect(config).await.map_err(to_secret_error)?;
 
-    let secret = client.kv_read(&"db/prod/password", SecretVersion.Latest).await?;
-    secret.as_text().map_err(|e| e.into())
+    let secret = client.kv_read(&"db/prod/password", SecretVersion.Latest).await
+        .map_err(to_secret_error)?;
+    secret.as_text()
 }
 ```
 
 ### 오류 {#errors}
+
+`VaultError`는 `Display`, `Debug`, `PartialEq` 및 `Eq`를 구현합니다:
 
 ```verum
 public type VaultError is
@@ -278,7 +292,7 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
-// 필드는 비공개이며 `Debug`는 `"AwsCredentials([redacted])"`로 렌더링합니다.
+// 필드는 비공개이며 `Eq` 및 `Clone`을 파생하고 `Debug`는 `"AwsCredentials([redacted])"`로 렌더링합니다.
 // `AwsCredentials`는 현재 `Drop` 영점화를 구현하지 않습니다.
 public type AwsCredentials is {
     access_key_id: Text,
@@ -377,8 +391,8 @@ mount core.security.secrets.gcp.{GcpAuth, GcpSecretsClient};
 public type GcpAuth is
     /// 서비스 계정 JSON 키 파일 경로.
     | ServiceAccountJson(Text)
-    /// ADC 사용 — 다음 순서로 확인합니다:
-    ///   GOOGLE_APPLICATION_CREDENTIALS 환경 변수 → 메타데이터 서버 → gcloud.
+    /// ADC 사용 — GOOGLE_APPLICATION_CREDENTIALS 환경 변수를 먼저 확인한 뒤,
+    /// GCP 메타데이터 서버(169.254.169.254)로 폴백합니다.
     | ApplicationDefault
     /// 원시 OAuth2 액세스 토큰 (테스트 / 로컬 가장용).
     | Bearer(Text);
@@ -438,18 +452,19 @@ async fn load_stripe_key() -> Result<Text, SecretError> {
 ```verum
 async fn load_database_password<S: SecretStore>(
     store: &S,
-) -> Result<Text, Error> {
+) -> Result<Text, SecretError> {
     let secret = store.get(&SecretReference.latest("db/password")).await?;
-    secret.as_text().map_err(|e| e.into())
+    secret.as_text()
 }
 
-// main / 연결 코드에서:
-let store = if cfg.prod {
-    VaultClient.connect(prod_vault_cfg).await?
+// main / 연결 코드에서 — 백엔드별로 정적 디스패치:
+let db_password = if cfg.prod {
+    let store = VaultClient.connect(prod_vault_cfg).await.map_err(to_secret_error)?;
+    load_database_password(&store).await?
 } else {
-    AwsSecretsClient.connect(region, AwsCredentialProvider.Environment).await?
+    let store = AwsSecretsClient.connect(region, AwsCredentialProvider.Environment).await?;
+    load_database_password(&store).await?
 };
-let db_password = load_database_password(&store).await?;
 ```
 
 ---
@@ -469,8 +484,8 @@ type CachedSecret is {
 implement CachedSecret {
     async fn get_or_refresh<S: SecretStore>(&mut self, store: &S) -> &Secret {
         if Instant.now() >= self.refresh_at {
-            self.value = store.get(&self.value.reference).await.unwrap();
-            self.refresh_at = self.value.expires_at.checked_sub(Duration.mins(10)).unwrap_or(Instant.from_nanos(Int.MAX));
+            self.value = store.get(self.value.reference()).await.unwrap();
+            self.refresh_at = self.value.expires_at().checked_sub(Duration.mins(10)).unwrap_or(Instant.from_nanos(Int.MAX));
         }
         &self.value
     }

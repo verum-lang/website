@@ -6,7 +6,7 @@ status: partial
 status_detail: "적합성 커버리지는 API와 백엔드에 따라 다릅니다. 일부 비동기 프로그램은 네이티브로 컴파일되고 실행되지만, 이것이 모든 실행기, 데드라인, 취소 또는 정리 경로의 동등성을 보장하지는 않습니다. 이 문서에서 설명하는 LocalExecutor 호출 순서는 구동할 태스크가 생기는 즉시 패닉하며, block_on 역시 실패합니다. spawn 호출 후 핸들을 await하는 방식은 동작하므로 LocalExecutor 섹션을 참고하시기 바랍니다."
 locale: "ko"
 canonicalId: "stdlib/async"
-canonicalSha256: "f68c82143b7df459"
+canonicalSha256: "2662734b124cbf44"
 slug: "/ko/docs/stdlib/async"
 ---
 
@@ -363,10 +363,11 @@ await합니다. 그 값을 반환하고 폴링되지 않은 Future들을 해제�
 ## 태스크 {#tasks}
 
 태스크 API는 [`core.async.task`](https://github.com/verum-lang/verum/blob/main/core/async/task.vr)에
-선언되어 있습니다. `TaskId`는 불투명(opaque) 타입입니다: `Task.id()` 또는
-`JoinHandle.id()`에서 얻고, `PartialEq` / `Eq`로 식별자를 비교하며, `as_int()`로
-숫자 식별자를 읽습니다. 필드와 생성자는 비공개입니다. `JoinError` 역시
-`PartialEq`와 `Eq`를 지원하며, 배리언트는 `Cancelled`와 `Panicked`입니다.
+선언되어 있습니다. `TaskId`는 `Task.id()`, `JoinHandle.id()`, 또는 `TaskId.new()`로
+얻을 수 있으며(`public id: Int` 필드는 직접 읽거나 `as_int()`로 읽을 수 있음),
+`PartialEq`, `Eq`, `Hash` 및 `Debug`를 통해 식별자를 비교하거나 해싱할 수 있습니다.
+`JoinError`는 `PartialEq`, `Eq`, `Debug` 및 `Display`를 구현하며, 배리언트는
+`Cancelled`와 `Panicked`입니다.
 
 | 연산 | 결과 / 동작 |
 | --- | --- |
@@ -375,6 +376,7 @@ await합니다. 그 값을 반환하고 폴링되지 않은 Future들을 해제�
 | `spawn_detached(future)` | 조인 핸들 없이 태스크 시작 |
 | `yield_now()` | 협력적 스케줄링 Future인 `YieldNow` |
 | `h.cancel()` | `JoinHandle`의 취소 요청 |
+| `h.detach()` | 태스크가 독립적으로 계속 실행되도록 핸들 분리 |
 | `h.is_finished()` | `Bool` |
 | `h.id()` | `TaskId` |
 | `h.await` | 핸들의 `Future` 구현을 통한 `Result<T, JoinError>` |
@@ -412,6 +414,7 @@ set.spawn(task_b());
 // `JoinSet<T>` 자체가 Future입니다 — `Output = Result<T, JoinError>`인
 // `implement<T> Future for JoinSet<T>`. await하면 가장 먼저 완료된 태스크를
 // 반환하고 집합에서 제거하므로 루프 조건은 비어 있음 여부입니다. `join_next`는 없습니다.
+// 또한 `len()`, `cancel_all()`, 및 `detach_all()`을 노출합니다.
 while !set.is_empty() {
     let res = set.await;
     match res {
@@ -437,7 +440,7 @@ while !set.is_empty() {
 
 ```verum
 channel<T>() -> (Sender<T>, Receiver<T>)                // 무제한(unbounded) (`core.async`)
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async.channel`)
 unbounded_channel<T>()                                  // `core.async.channel`의 별칭
 bounded_channel<T>(cap)                                 // `core.async.channel`의 별칭
 
@@ -448,7 +451,7 @@ tx.send_timeout(value, d) -> Result<(), SendError<T>>     // 데드라인 지정
 
 // 비동기 API — waker 기반 역압으로 await 가능
 tx.send_async(value) -> SendFut<T>                        // Future<Result<(), SendError<T>>>
-tx.send_cancellable(value, &token)                        // Future; 토큰 발화 시 Err(Cancelled)
+tx.send_cancellable(value, &token).await                  // Result<(), CancellableSendError<T>>
 tx.closed() -> ChannelClosed<T>                           // Future<()>; 닫힐 때 완료
 
 // 상태 조회
@@ -457,12 +460,14 @@ tx.is_disconnected() -> Bool
 tx.capacity() -> Maybe<Int>
 tx.len() -> Int
 
-// 수신자
+// 수신자 (Future<Output = Maybe<T>> 및 AsyncIterator<Item = T>도 구현)
 rx.recv() -> Maybe<T>                                     // 동기 블로킹
 rx.recv_fut() -> RecvFut<T>                               // 명시적 비동기 Future
-rx.recv_cancellable(&token)                               // Future; 토큰 발화 시 Err(Cancelled)
-rx.recv_many(&mut buf, max) -> Int                        // 단일 락으로 일괄 드레인
+rx.recv_cancellable(&token).await                         // Result<Maybe<T>, CancellationError>
+rx.recv_many(&mut buf, max) -> Int                        // 단일 락으로 buf에 일괄 드레인
+rx.recv_batch(max) -> List<T>                             // List<T>를 반환하는 일괄 드레인
 rx.try_recv() -> Result<T, TryRecvError>                  // Empty | Disconnected
+rx.close() / rx.len() / rx.is_empty() / rx.is_closed()
 
 // Receiver는 Stream<Item = T>를 구현하므로 `for await msg in rx { ... }` 및
 // 모든 StreamExt 조합기(map, filter, take 등)와 함께 동작합니다.
@@ -600,15 +605,15 @@ type StreamExt is protocol extends Stream { ... };
 ### 팩토리 {#factories-1}
 
 ```verum
-iter(iterable) -> Iter<I>                    // 임의의 IntoIterator
+iter(iterator) -> StreamIter<I>              // I: Iterator 필요
 once(item) -> StreamOnce<T>
 once_future(fut) -> OnceFuture<Fut>
-empty<T>() -> StreamEmpty
+empty<T>() -> StreamEmpty<T>
 repeat(item) -> StreamRepeat<T>              // 무한 (T: Clone)
 stream_repeat_n(item, n) -> StreamRepeatN<T>
-from_fn(|| produce_next()) -> StreamFromFn
-poll_fn(|cx| ...) -> StreamFromFn
-stream_unfold(initial, step) -> StreamUnfold
+from_fn(|| produce_next()) -> StreamFromFn<F>
+poll_fn(|cx| ...) -> StreamPollFn<F>
+stream_unfold(initial, step) -> StreamUnfold<St, F, Fut>
 interval(period_ms: Int) -> StreamInterval   // 경량 스트림 플레이스홀더; 시간 기반 인터벌에는 core.async.interval.interval(Duration) 사용
 ```
 
@@ -699,9 +704,10 @@ s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
 s.reduce(|a, b| ...) -> StreamReduce<Self, F>
 s.collect<C>() -> StreamCollect<Self, C>
 s.find(|x| pred) -> StreamFind<Self, P>
+s.find_map(|x| ...) -> StreamFindMap<Self, F, B>
 s.any(|x| pred) / s.all(|x| pred)
-s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> StreamPosition<Self, P>
+s.count() / s.first() / s.last() / s.nth(n)
+s.min() / s.max() / s.sum() / s.product()
 ```
 
 `StreamExt.next(&mut self)`는 `Output`이 `Maybe<Self.Item>`인 `StreamNext<Self>`
@@ -955,12 +961,12 @@ public async fn probe_batch_status() -> Int {
 ```verum
 // 취소 플래그의 소스.
 CancellationTokenSource.new()
+CancellationTokenSource.linked_to(&parent)            // 정적 생성자; 부모로부터 전파되는 자식 소스
   .token()     -> CancellationToken                  // 관찰자 핸들 (복제 비용 저렴)
   .cancel()                                          // 기본 CancelReason.Cancelled 사용
   .cancel_with(reason)
   .is_cancelled() -> Bool
   .reason() -> Maybe<CancelReason>
-  .linked_to(&parent)                                 // 부모로부터 전파되는 자식 소스
 
 // 공유 플래그를 관찰하거나 취소하기 위한 핸들.
 token: CancellationToken
@@ -1010,6 +1016,8 @@ type CancelReason is
     | Aborted(Text);
 ```
 
+`CancelReason`은 `Clone`, `Display`, `Debug`, `PartialEq` 및 `Eq`를 구현하며,
+`message(&self) -> Maybe<&Text>`와 `is_timeout(&self) -> Bool`을 노출합니다.
 취소된 부모의 자식은 부모 자체의 사유가 아니라 `ParentCancelled`를 봅니다. 이를
 통해 구조화된 추적성이 명시적으로 드러납니다.
 
@@ -1210,7 +1218,7 @@ type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
 type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select`에서는 `SelectTimeoutError`의 별칭으로 `TimeoutError`도 제공)
-type ExecutionEnv is { ... };              // θ+ 컨텍스트
+// ExecutionEnv는 `core.async.executor`가 아니라 `core.runtime.env` (`core.runtime`)에 위치합니다.
 
 RuntimeBuilder.new() -> RuntimeBuilder
 builder.stack_size(bytes).max_tasks(n)
@@ -1231,7 +1239,7 @@ await할 수 있습니다. 등록된 런타임 외부에서는 독립 실행형 
 ### 전역 헬퍼 {#global-helpers}
 
 ```verum
-block_on(future) -> Output                 // 기본 런타임 사용
+block_on(future) -> Output                 // noop_context()를 사용하는 독립 실행형 폴링 루프; AsyncRuntime에 진입하지 않음
 spawn(future) -> JoinHandle<T>
 current_runtime() -> Maybe<&AsyncRuntime>
 ```

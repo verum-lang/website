@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testes de conformidade do interpretador passam para core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed e autodiff possuem cobertura partial; simple, checked e category_finite são regression-only; as subárvores matemáticas restantes possuem suítes unverified em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/math"
-canonicalSha256: "6162765e272a349c"
+canonicalSha256: "2c1c2ff028395215"
 slug: "/pt-br/docs/stdlib/math"
 ---
 
@@ -212,7 +212,7 @@ consulte `core.math.libm` ou `core.math.elementary`.
 ### `math.integers` {#math-integers}
 
 ```verum
-type DivMode is Truncate | Floor | Ceiling | Euclidean;
+public type DivMode is Truncate | Floor | Ceiling | Euclidean;
 
 div_floor(a, b)         div_ceiling(a, b)
 div_euclidean(a, b)     mod_euclidean(a, b)   mod_floor(a, b)
@@ -221,7 +221,7 @@ div(a, b, mode: DivMode)                      divmod(a, b) -> (q, r)
 gcd(a, b) -> Int        gcd_binary(a, b) -> Int      lcm(a, b) -> Int
 gcd_extended(a, b) -> (gcd, x, y)                  // ax + by = gcd
 mod_inverse(a, m) -> Maybe<Int>
-mod_pow(base, exp, m) -> Int
+pow_mod(base, exp, m) -> Int                       // core.math.number_theory fornece mod_pow
 ```
 
 `gcd`, `gcd_binary` e `lcm` retornam inteiros com sinal não negativos. Eles
@@ -533,15 +533,15 @@ assert(rows[1][0] == 4);
 
 ```verum
 // Nível 1 (operações vetoriais)
-dot(a, b) -> T                          nrm2(a) -> T           asum(a) -> T
+dot(a, b) -> T                          nrm2(a) -> R           asum(a) -> R
 iamax(a) -> Int                          // índice de máx |elemento|
 scal(alpha, a)                            axpy(alpha, x, y)      // y := αx + y
 copy(src, dst)                            swap(a, b)
-rotg(a, b) -> (c, s)                     rot(x, y, c, s)
+rotg(a, b) -> (r, z, c, s)               rot(x, y, c, s)
 
 // Nível 2 (matriz-vetor)
 gemv(trans, alpha, A, x, beta, y)        // y := α op(A) x + β y
-trsv(upper, A, x)                         // resolução triangular
+trsv(uplo, trans, diag, A, x)            // resolução triangular
 ger(alpha, x, y, A)                       // A := α x yᵀ + A
 syr(alpha, x, A)                           // posto-1 simétrico
 
@@ -1002,7 +1002,7 @@ logit e retorna um índice de classe inteiro para cada linha.
 ## Camada 5 — GPU {#layer-5-gpu}
 
 `get_registry()` descobre dispositivos na primeira chamada e retorna um
-instantâneo compartilhado. A CPU ocupa o índice zero. `get_device(DeviceId.cpu())`
+instantâneo compartilhado. A CPU ocupa o índice zero. `get_registry().get_device(DeviceId.cpu())`
 retorna suas informações de processador, e `select_device(DeviceSelector.ByIndex(i))`
 retorna `None` para um índice além do registro. No interpretador padrão,
 alocações e cópias em `DeviceId.cpu()` usam memória do host. A enumeração
@@ -1428,12 +1428,13 @@ e `softplus`.
 ### `math.ssm` — modelos de espaço de estados {#math-ssm-state-space-models}
 
 ```verum
-S4.new(dim, state_dim, kernel) / Mamba.new(dim, state_dim, conv_dim)
-BiMambaBlock.new(dim, state_dim)       Jamba.new(...)       // SSM híbrido + atenção
+S4Layer<D, N>.dplr_init()
+Mamba<D, N>.new(vocab_size, n_layers, expand_factor, conv_kernel)
+BiMambaBlock<D, N>.new(expand_factor, conv_kernel)
+MoELayer<D, H, E>.new(strategy, activation, balance_loss, capacity_factor)
 
-MoELayer.new(num_experts, dim, routing: RoutingStrategy)
-RoutingStrategy is TopK(k) | Hash(buckets) | Learned;
-BalanceLoss.new(num_experts)
+public type RoutingStrategy is TopK { k: USize } | ExpertChoice { k: USize } | SoftMoE;
+public type BalanceLoss is Auxiliary { coefficient: Float } | ZLoss { coefficient: Float } | Combined { aux: Float, z: Float };
 ```
 
 ### `math.distributed` {#math-distributed}
@@ -1667,11 +1668,11 @@ LLMAgent.new(model, tokenizer, system_prompt)
 ReActAgent.new(model, tokenizer)
 MemoryStore.new(embedding_model, embedding_dimension)
 
-flash_attention(q, k, v, scale) / paged_attention(...)
+flash_attention(q, k, v, causal) / paged_attention(...)
 sample_top_p(logits, p) / sample_temperature(logits, t) / sample_greedy(logits)
 
-type ChatMessage is { role: AgentRole, content: MessageContent };
-type FunctionSchema is { name: Text, parameters: JsonSchema };
+type ChatMessage is { role: AgentRole, content: MessageContent, name: Maybe<Text> };
+type FunctionSchema is { name: Text, description: Text, parameters: JsonSchema };
 type ExecutableTool is protocol {
     fn schema(&self) -> FunctionSchema;
     fn execute(&self, arguments: Text) -> Result<JsonValue, Error>;
@@ -1751,7 +1752,7 @@ um rótulo ausente.
 ### `math.rag` {#math-rag}
 
 ```verum
-Document { id, content, embedding, metadata }
+public type Document is { public id: Text, public content: Text, public metadata: Map<Text, Value>, public embedding: Maybe<DynTensor<Float>> };
 VectorStore is protocol { ... };
 HNSWIndex.new(dim, m, ef_construction)
 TextChunker.new(chunk_size, overlap)
@@ -2207,7 +2208,7 @@ Módulos neste ramo combinam dois tipos distintos de declarações:
 | `frameworks/` | Anel 5 (`frameworks.msfs.key_symbols` no Anel 2) | Pacotes de citações externas: `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (metaclassificador), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`; subdiretórios aninhados `owl2_fs/` (Semântica Direta W3C OWL 2 em `types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion`), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`); e catálogo em tempo de execução `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | Quase inteiramente axiomas `@framework` pareados com auxiliares puros de registro em tempo de execução (`registry.vr`). |
 | `foundations/` | Anel 5 | `self_recognition` — espelho parametrizado por testemunhas das regras do núcleo de Verum (`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | Apenas axiomas `@framework(diakrisis, ...)` (sem declarações `theorem` provadas). |
 | `rich_s/` | Anel 2 | Portadores de Metateoria Rica Razoável `(R1)`–`(R5)` (`conditions`: `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), membros canônicos (`examples`: ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, ∞-topos de Lurie, coesiva, NCG, motívica) e contratestemunhas de independência (`non_examples`). | Apenas axiomas `@framework(msfs, ...)`. |
-| `s_definable/` | Anel 2 | Classe `S_S` de estruturas S-definíveis (`class_s_s`: `SSMembership`, `RefinedSSMembership`), axiomas e portador do Lema 3.4 (`axioms`, `lemma_3_4`: `FormallySDefinable`) e `theorems`. | Misto: `class_s_s`, `axioms` e `lemma_3_4` declaram axiomas `@framework(msfs, ...)`; `theorems.vr` contém `theorem`s provados (`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`). |
+| `s_definable/` | Anel 2 | Classe `S_S` de estruturas S-definíveis (`class_s_s`: `SSMembership`, `RefinedSSMembership`), axiomas e portador do Lema 3.4 (`axioms`, `lemma_3_4`: `FormallySDefinable`) e `theorems`. | Misto: `class_s_s` e `axioms` declaram axiomas `@framework(msfs, ...)`; `lemma_3_4.vr` reexporta esses axiomas e prova `msfs_lemma_3_4_outputs_in_s_s_global`; `theorems.vr` prova `msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global` e `msfs_refined_ss_depth_nonneg`. |
 
 ### Módulos Diakrisis e MSFS de nível superior {#top-level-diakrisis-and-msfs-modules}
 

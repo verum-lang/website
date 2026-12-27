@@ -6,7 +6,7 @@ status: partial
 status_detail: "통합 재내보내기, URL, CIDR, HTTP 캐시, HTTP 범위 및 URI 템플릿 모듈은 인터프리터에서 검증되었습니다. TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket 스위트는 전체 계층 간 및 실제 소켓 하네스가 마련될 때까지 partial 또는 regression-only 커버리지를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/net"
-canonicalSha256: "06055d206fe21dd4"
+canonicalSha256: "d78f549fef193e28"
 slug: "/ko/docs/stdlib/net"
 ---
 
@@ -217,9 +217,10 @@ fn query_dns() -> Result<(), DnsError> {
 
     let entries = resolver.query(&"example.com", DnsRecordType.MX)?;
     for entry in entries.iter() {
+        // DnsRecordEntry는 공개 필드 `record: DnsRecord`와 `ttl: Int`를 가집니다.
         // record_type()은 소유된 Text 니모닉("A", "AAAA", "MX", ...)을 반환합니다.
         let kind = entry.record.record_type();
-        print(f"{entry.name} ({kind}, ttl={entry.ttl})");
+        print(f"MX record ({kind}, ttl={entry.ttl})");
     }
     Result.Ok(())
 }
@@ -274,7 +275,7 @@ mount core.net.tls.{TlsConfig, TlsStream, TlsVersion, SystemCerts, LegacyTlsErro
 async fn connect_tls(host: &Text) -> Result<TlsStream, LegacyTlsError> {
     let tcp = match TcpStream.connect_async((host, 443)).await {
         Result.Ok(s) => s,
-        Result.Err(e) => return Result.Err(LegacyTlsError.Io(e)),
+        Result.Err(e) => return Result.Err(LegacyTlsError.IoFailure(f"{e}")),
     };
 
     let config = TlsConfig.client()

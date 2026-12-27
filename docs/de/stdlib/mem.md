@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR-ThinRef/FatRef-Layout, Capability-Masken, generationale Arenen, Hazard-Pointer, Epochen-Rückgewinnung und Allokator-Größenklassen verfügen über partielle Interpreter- und native Abdeckung in core-tests/mem/*."
 locale: "de"
 canonicalId: "stdlib/mem"
-canonicalSha256: "d2b6fe42891a92bf"
+canonicalSha256: "69e3925bca3410ef"
 slug: "/de/docs/stdlib/mem"
 ---
 
@@ -377,10 +377,10 @@ Zwei Aspekte dieser Signatur sind tragend:
 * Das Protokoll nimmt **`size` und `align` getrennt** entgegen, nicht als `Layout` —
   `Layout` ist ein Hilfstyp für Container-Code, nicht Bestandteil dieses
   Protokolls;
-* `alloc` liefert ein **Tripel** `(ptr, generation, capabilities)`, keinen
-  nackten Zeiger. Das sind genau die drei Felder, die eine `ThinRef` benötigt, sodass
-  ein Aufrufer eine Referenz direkt aus der Antwort des Allokators baut, statt
-  den Header erneut auszulesen.
+* `alloc` liefert ein **Tripel** `(ptr, generation, epoch)`, keinen
+  nackten Zeiger. Das sind die Zeiger-, Generations- und Epochenkomponenten,
+  die benötigt werden, um eine validierte `ThinRef` direkt aus der Antwort
+  des Allokators zu konstruieren, statt den Header erneut auszulesen.
 
 `GlobalAllocator` ist die Standardimplementierung; er leitet an
 `cbgr_alloc` und verwandte Funktionen unten weiter.
@@ -389,8 +389,8 @@ Zwei Aspekte dieser Signatur sind tragend:
 
 ```verum
 type Layout is {
-    size_:  Int,   // Bytes
-    align_: Int,   // Bytes (Zweierpotenz)
+    public size_:  Int,   // Bytes
+    public align_: Int,   // Bytes (Zweierpotenz)
 };
 
 implement Layout {
@@ -416,16 +416,16 @@ keine Zweierpotenz) oder negativer Größe mit einer Panic ab — verwenden Sie
 
 ```verum
 type AllocError is
-    | OutOfMemory        { requested: Int }
-    | InvalidSize        { size: Int }
-    | InvalidAlignment   { alignment: Int }
-    | MmapFailed         { code: Int }
-    | MunmapFailed       { code: Int }
+    | OutOfMemory        { public requested: Int }
+    | InvalidSize        { public size: Int }
+    | InvalidAlignment   { public alignment: Int }
+    | MmapFailed         { public code: Int }
+    | MunmapFailed       { public code: Int }
     | PageExhausted
     | InvalidPointer
-    | CapacityOverflow   { requested: Int }
-    | UnsupportedOs      { op: Text }
-    | AllocationTooLarge { requested: Int, max_size: Int }
+    | CapacityOverflow   { public requested: Int }
+    | UnsupportedOs      { public op: Text }
+    | AllocationTooLarge { public requested: Int, public max_size: Int }
     ;
 
 e.message() -> Text          // menschenlesbar

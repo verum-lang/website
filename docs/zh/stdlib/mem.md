@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR ThinRef/FatRef 布局、能力掩码、代际分配区（arena）、危险指针、纪元回收与分配器尺寸分级在 core-tests/mem/* 中具有部分（partial）解释器与原生覆盖率。"
 locale: "zh"
 canonicalId: "stdlib/mem"
-canonicalSha256: "d2b6fe42891a92bf"
+canonicalSha256: "69e3925bca3410ef"
 slug: "/zh/docs/stdlib/mem"
 ---
 
@@ -303,7 +303,7 @@ type Allocator is protocol {
 该签名中有两点至关重要：
 
 * 该协议分别接收 **`size` 和 `align`**，而非一个 `Layout` —— `Layout` 是供容器代码使用的辅助类型，不属于此协议的一部分；
-* `alloc` 返回一个**三元组** `(ptr, generation, capabilities)`，而非裸指针。这正是 `ThinRef` 所需的三个字段，因此调用方可以直接根据分配器本身的返回值构建引用，而无需再回读分配头。
+* `alloc` 返回一个**三元组** `(ptr, generation, epoch)`，而非裸指针。这些正是直接根据分配器本身的返回值构建已校验 `ThinRef` 所需的指针、代数与纪元组件，而无需再回读分配头。
 
 `GlobalAllocator` 是默认实现；它会将请求转发至下方的 `cbgr_alloc` 及相关函数。
 
@@ -311,8 +311,8 @@ type Allocator is protocol {
 
 ```verum
 type Layout is {
-    size_:  Int,   // 字节数
-    align_: Int,   // 字节数（2 的幂）
+    public size_:  Int,   // 字节数
+    public align_: Int,   // 字节数（2 的幂）
 };
 
 implement Layout {
@@ -336,16 +336,16 @@ implement Layout {
 
 ```verum
 type AllocError is
-    | OutOfMemory        { requested: Int }
-    | InvalidSize        { size: Int }
-    | InvalidAlignment   { alignment: Int }
-    | MmapFailed         { code: Int }
-    | MunmapFailed       { code: Int }
+    | OutOfMemory        { public requested: Int }
+    | InvalidSize        { public size: Int }
+    | InvalidAlignment   { public alignment: Int }
+    | MmapFailed         { public code: Int }
+    | MunmapFailed       { public code: Int }
     | PageExhausted
     | InvalidPointer
-    | CapacityOverflow   { requested: Int }
-    | UnsupportedOs      { op: Text }
-    | AllocationTooLarge { requested: Int, max_size: Int }
+    | CapacityOverflow   { public requested: Int }
+    | UnsupportedOs      { public op: Text }
+    | AllocationTooLarge { public requested: Int, public max_size: Int }
     ;
 
 e.message() -> Text          // 人类可读描述

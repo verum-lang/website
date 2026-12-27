@@ -207,7 +207,7 @@ functions without strict bit-exact rounding, see `core.math.libm` or
 ### `math.integers`
 
 ```verum
-type DivMode is Truncate | Floor | Ceiling | Euclidean;
+public type DivMode is Truncate | Floor | Ceiling | Euclidean;
 
 div_floor(a, b)         div_ceiling(a, b)
 div_euclidean(a, b)     mod_euclidean(a, b)   mod_floor(a, b)
@@ -216,7 +216,7 @@ div(a, b, mode: DivMode)                      divmod(a, b) -> (q, r)
 gcd(a, b) -> Int        gcd_binary(a, b) -> Int      lcm(a, b) -> Int
 gcd_extended(a, b) -> (gcd, x, y)                  // ax + by = gcd
 mod_inverse(a, m) -> Maybe<Int>
-mod_pow(base, exp, m) -> Int
+pow_mod(base, exp, m) -> Int                       // core.math.number_theory provides mod_pow
 ```
 
 `gcd`, `gcd_binary` and `lcm` return nonnegative signed integers. They
@@ -520,15 +520,15 @@ assert(rows[1][0] == 4);
 
 ```verum
 // Level 1 (vector ops)
-dot(a, b) -> T                          nrm2(a) -> T           asum(a) -> T
+dot(a, b) -> T                          nrm2(a) -> R           asum(a) -> R
 iamax(a) -> Int                          // index of max |element|
 scal(alpha, a)                            axpy(alpha, x, y)      // y := αx + y
 copy(src, dst)                            swap(a, b)
-rotg(a, b) -> (c, s)                     rot(x, y, c, s)
+rotg(a, b) -> (r, z, c, s)               rot(x, y, c, s)
 
 // Level 2 (matrix-vector)
 gemv(trans, alpha, A, x, beta, y)        // y := α op(A) x + β y
-trsv(upper, A, x)                         // triangular solve
+trsv(uplo, trans, diag, A, x)            // triangular solve
 ger(alpha, x, y, A)                       // A := α x yᵀ + A
 syr(alpha, x, A)                           // symmetric rank-1
 
@@ -953,7 +953,7 @@ logit and returns one integer class index for each row.
 ## Layer 5 — GPU
 
 `get_registry()` discovers devices on its first call and returns a shared
-snapshot. The CPU occupies index zero. `get_device(DeviceId.cpu())` returns
+snapshot. The CPU occupies index zero. `get_registry().get_device(DeviceId.cpu())` returns
 its processor information, and `select_device(DeviceSelector.ByIndex(i))`
 returns `None` for an index beyond the registry. In the default interpreter,
 allocations and copies on `DeviceId.cpu()` use host memory. Physical GPU
@@ -1306,12 +1306,13 @@ The activation functions include `relu`, `gelu`, `silu`, `sigmoid`, `softmax_axi
 ### `math.ssm` — state-space models
 
 ```verum
-S4.new(dim, state_dim, kernel) / Mamba.new(dim, state_dim, conv_dim)
-BiMambaBlock.new(dim, state_dim)       Jamba.new(...)       // hybrid SSM + attention
+S4Layer<D, N>.dplr_init()
+Mamba<D, N>.new(vocab_size, n_layers, expand_factor, conv_kernel)
+BiMambaBlock<D, N>.new(expand_factor, conv_kernel)
+MoELayer<D, H, E>.new(strategy, activation, balance_loss, capacity_factor)
 
-MoELayer.new(num_experts, dim, routing: RoutingStrategy)
-RoutingStrategy is TopK(k) | Hash(buckets) | Learned;
-BalanceLoss.new(num_experts)
+public type RoutingStrategy is TopK { k: USize } | ExpertChoice { k: USize } | SoftMoE;
+public type BalanceLoss is Auxiliary { coefficient: Float } | ZLoss { coefficient: Float } | Combined { aux: Float, z: Float };
 ```
 
 ### `math.distributed`
@@ -1446,11 +1447,11 @@ LLMAgent.new(model, tokenizer, system_prompt)
 ReActAgent.new(model, tokenizer)
 MemoryStore.new(embedding_model, embedding_dimension)
 
-flash_attention(q, k, v, scale) / paged_attention(...)
+flash_attention(q, k, v, causal) / paged_attention(...)
 sample_top_p(logits, p) / sample_temperature(logits, t) / sample_greedy(logits)
 
-type ChatMessage is { role: AgentRole, content: MessageContent };
-type FunctionSchema is { name: Text, parameters: JsonSchema };
+type ChatMessage is { role: AgentRole, content: MessageContent, name: Maybe<Text> };
+type FunctionSchema is { name: Text, description: Text, parameters: JsonSchema };
 type ExecutableTool is protocol {
     fn schema(&self) -> FunctionSchema;
     fn execute(&self, arguments: Text) -> Result<JsonValue, Error>;
@@ -1498,7 +1499,7 @@ for a missing label.
 ### `math.rag`
 
 ```verum
-Document { id, content, embedding, metadata }
+public type Document is { public id: Text, public content: Text, public metadata: Map<Text, Value>, public embedding: Maybe<DynTensor<Float>> };
 VectorStore is protocol { ... };
 HNSWIndex.new(dim, m, ef_construction)
 TextChunker.new(chunk_size, overlap)
@@ -1928,7 +1929,7 @@ Modules in this branch combine two distinct kinds of declarations:
 | `frameworks/` | Ring 5 (`frameworks.msfs.key_symbols` in Ring 2) | External citation packages: `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (meta-classifier), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`; nested subdirectories `owl2_fs/` (W3C OWL 2 Direct Semantics across `types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion`), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`); and runtime catalogue `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | Almost entirely `@framework` axioms paired with pure runtime registry helpers (`registry.vr`). |
 | `foundations/` | Ring 5 | `self_recognition` — witness-parameterised mirror of Verum's kernel rules (`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | `@framework(diakrisis, ...)` axioms only (no proved `theorem` declarations). |
 | `rich_s/` | Ring 2 | Reasonable Rich-Metatheory `(R1)`–`(R5)` carriers (`conditions`: `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), canonical members (`examples`: ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, Lurie ∞-topos, cohesive, NCG, motivic), and independence counter-witnesses (`non_examples`). | `@framework(msfs, ...)` axioms only. |
-| `s_definable/` | Ring 2 | Class `S_S` of S-definable structures (`class_s_s`: `SSMembership`, `RefinedSSMembership`), Lemma 3.4 axioms and carrier (`axioms`, `lemma_3_4`: `FormallySDefinable`), and `theorems`. | Mixed: `class_s_s`, `axioms`, and `lemma_3_4` declare `@framework(msfs, ...)` axioms; `theorems.vr` contains proved `theorem`s (`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`). |
+| `s_definable/` | Ring 2 | Class `S_S` of S-definable structures (`class_s_s`: `SSMembership`, `RefinedSSMembership`), Lemma 3.4 axioms and carrier (`axioms`, `lemma_3_4`: `FormallySDefinable`), and `theorems`. | Mixed: `class_s_s` and `axioms` declare `@framework(msfs, ...)` axioms; `lemma_3_4.vr` re-exports those axioms and proves `msfs_lemma_3_4_outputs_in_s_s_global`; `theorems.vr` proves `msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, and `msfs_refined_ss_depth_nonneg`. |
 
 ### Top-level Diakrisis and MSFS modules
 

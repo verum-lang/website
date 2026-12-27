@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zgodność w interpreterze pokrywa czyste powierzchnie danych w całym core.meta (partial dla attribute, quote, span, token i contexts; regression-only dla mod, reflection, tactic, oracle, diakrisis_attrs i framework_hygiene). Dyspozytory kontekstów dostarczanych przez kompilator działają wewnątrz ewaluatora meta czasu kompilacji zamiast samodzielnych bibliotek uruchomieniowych."
 locale: "pl"
 canonicalId: "stdlib/meta"
-canonicalSha256: "3a6e6d7d5dcb595f"
+canonicalSha256: "ced619b67fdbe4a6"
 slug: "/pl/docs/stdlib/meta"
 ---
 
@@ -316,9 +316,9 @@ public type Spacing is
     | Alone;        // oddzielony od następnego tokenu
 
 public type Literal is
-    | Int { value: Int, suffix: Maybe<Text> }
-    | Float { value: Float64, suffix: Maybe<Text> }
-    | String { value: Text, kind: StringKind }   // Normal | Format | Raw | RawFormat
+    | Int { public value: Int, public suffix: Maybe<Text> }
+    | Float { public value: Float64, public suffix: Maybe<Text> }
+    | String { public value: Text, public kind: StringKind }   // Normal | Format | Raw | RawFormat
     | Char(Char)
     | Bool(Bool)
     | ByteString(Bytes);
@@ -641,12 +641,12 @@ do modelowania i normalizowania kombinatorów taktyk jako danych Verum:
 
 ```verum
 public type MetaTerm is
-    | Quote  { payload: Text }
-    | Splice { inner: Heap<MetaTerm> }
-    | Reflect { goal_name: Text }
-    | Custom { name: Text, arg: Heap<MetaTerm> }
-    | Seq    { first: Heap<MetaTerm>, second: Heap<MetaTerm> }
-    | Const  { payload: Text };
+    | Quote  { public payload: Text }
+    | Splice { public inner: Heap<MetaTerm> }
+    | Reflect { public goal_name: Text }
+    | Custom { public name: Text, public arg: Heap<MetaTerm> }
+    | Seq    { public first: Heap<MetaTerm>, public second: Heap<MetaTerm> }
+    | Const  { public payload: Text };
 ```
 
 | Kategoria | Funkcje |

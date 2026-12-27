@@ -6,7 +6,7 @@ status: partial
 status_detail: "平台系统调用绑定、操作系统时间/进程/内存桥接以及 V-LLSI 抽象在 Linux、macOS 与 Windows 上具有部分（partial）解释器与原生覆盖率；嵌入式与无运行时（no-runtime）模块受构建条件限制并单独测试。"
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f0f444330d58f973"
+canonicalSha256: "156cfd00a8b6bcdf"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -162,7 +162,7 @@ fn truncate(fd: FileDesc, length: Int) -> Result<(), OSError>
 fn access(path: &[Byte], mode: Int) -> Result<Bool, OSError>   // F_OK / R_OK / W_OK / X_OK
 
 // 持久化
-fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // macOS 上为 F_FULLFSYNC，Linux 上为 fdatasync
+fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // macOS 上为 F_FULLFSYNC，Linux 上为 fsync（data_only_fsync 调用 fdatasync）
 fn sync_directory(path: &[Byte]) -> Result<(), OSError>
 
 // 字节范围劝告式文件锁（POSIX fcntl / Win LockFileEx）
@@ -215,11 +215,11 @@ public fn num_cpus() -> Int                  // 在线 CPU 核心数（core.sys�
 |---|---|---|
 | `core.sys.linux.thread` | `Thread`（`LinuxThread` 别名）、`ThreadFn`、`ThreadError`、`spawn`（由 `core.sys` 重导出为 `spawn_thread`）、`yield_now`、`futex_wait`、`futex_wake`、`futex_requeue` | `LinuxMutex`、`LinuxCondvar`、`LinuxSpinLock` |
 | `core.sys.darwin.thread` | `Thread`（`DarwinThread` 别名）、`ThreadFn`、`ThreadError`、`spawn`、`yield_now`、`current_thread`、`current_tid`、`futex_wait`、`futex_wake` | `DarwinMutex`、`DarwinCondvar`、`DarwinSpinLock`、`DarwinOnce`、`FutexMutex`、`FutexCondvar` |
-| `core.sys.windows.thread` | `Thread`（`WindowsThread` 别名）、`ThreadFunc`、`ThreadError`、`spawn`、`yield_now`、`current_thread_id`、`futex_wait`、`futex_wake` | `WindowsMutex`（`Mutex`）、`WindowsCondvar`（`Condvar`）、`WindowsSpinLock`（`SpinLock`）、`WindowsOnce`（`Once`）、`Win32Semaphore`（`Semaphore`） |
+| `core.sys.windows.thread` | `WindowsThread`、`ThreadFunc`、`WindowsThreadError`、`spawn`、`yield_now`、`current_thread_id`、`futex_wait`、`futex_wake`（无前缀的 `Thread` / `ThreadError` / `Mutex` / `Condvar` / `SpinLock` / `Once` / `Semaphore` 别名由 `core.sys.windows` 重导出） | `WindowsMutex`、`WindowsCondvar`、`WindowsSpinLock`、`WindowsOnce`、`Win32Semaphore` |
 
 ### TLS（线程局部存储） {#tls-thread-local-storage}
 
-各平台的 TLS 引导模块（`core.sys.linux.tls`、`core.sys.darwin.tls`、`core.sys.windows.tls`）通过 `init_main_thread_tls`、`create_thread_tls`、`cleanup_thread_tls`、`get_current_tcb`、`get_tid_fast` 与 `check_stack_guard` 管理每线程控制块（`ThreadControlBlock` / `WindowsThreadControlBlock`），并提供每线程上下文槽位操作（`ctx_get`、`ctx_set`、`ctx_clear`、`ctx_push`、`ctx_pop`）。在 Linux 上，`core.sys.linux.tls` 通过底层运行时 TLS 内建函数（`tls_read_ptr`、`tls_write_ptr`、`tls_read_i32`、`tls_write_i32`、`tls_read_usize`、`tls_write_usize`）读写 TCB 字段。
+各平台的 TLS 引导模块（`core.sys.linux.tls`、`core.sys.darwin.tls`、`core.sys.windows.tls`）通过 `init_main_thread_tls`、`create_thread_tls`、`cleanup_thread_tls`、`get_current_tcb`、`get_tid_fast` 与 `check_stack_guard` 管理每线程控制块（`ThreadControlBlock` / `DarwinThreadControlBlock` / `WindowsThreadControlBlock`），并提供每线程上下文槽位操作（`ctx_get`、`ctx_set`、`ctx_clear`、`ctx_push`、`ctx_pop`）。在 Linux 上，`core.sys.linux.tls` 通过底层运行时 TLS 内建函数（`tls_read_ptr`、`tls_write_ptr`、`tls_read_i32`、`tls_write_i32`、`tls_read_usize`、`tls_write_usize`）读写 TCB 字段。
 
 ---
 
@@ -354,9 +354,13 @@ type IOEngine is protocol {
         -> Result<Int{>= 0}, EngineIoError>;
     fn wake(&self) -> Result<(), EngineIoError>;
     fn flush(&mut self) -> Result<(), EngineIoError>;
+    pure fn pending(&self) -> UInt32;
+    pure fn has_pending(&self) -> Bool;
+    pure fn is_open(&self) -> Bool;
     fn shutdown(&mut self) -> Result<(), EngineIoError>;
 }
 
+// CompletionOp 变体的载荷字段作用域限定为 `public(in core.sys)`。
 type CompletionOp is
     | Read  { fd: ValidFd, buf: &mut [Byte], offset: Int64{>= -1} }
     | Write { fd: ValidFd, buf: &[Byte], offset: Int64{>= -1} }
@@ -372,7 +376,8 @@ type CompletionOp is
     | Timeout { ts: TimeSpec }
     | Cancel { user_data: UInt64 }
     | Fsync { fd: ValidFd, datasync: Bool }
-    | Poll { fd: ValidFd, events: UInt32 };
+    | Poll { fd: ValidFd, events: UInt32 }
+    | Nop;
 
 type CompletionResult is {
     user_data: UInt64,              // 调用方自己的令牌，原样回传
@@ -693,10 +698,10 @@ public fn arg_unchecked(index: Int) -> Text
 
 ```verum
 public type SpawnResult is {
-    public(in core) pid:       Int,
-    public(in core) stdin_fd:  Int,   // 未通过管道重定向时为 -1
-    public(in core) stdout_fd: Int,   // 未通过管道重定向时为 -1
-    public(in core) stderr_fd: Int,   // 未通过管道重定向时为 -1
+    public pid:       Int,
+    public stdin_fd:  Int,   // 未通过管道重定向时为 -1
+    public stdout_fd: Int,   // 未通过管道重定向时为 -1
+    public stderr_fd: Int,   // 未通过管道重定向时为 -1
 };
 
 public fn native_spawn(
@@ -788,7 +793,7 @@ implement RawUdpSocket {
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`、跨越封装返回的 `tls_set`/`tls_get` 持久性、`context_provide`/`context_get`/`context_end` 依赖注入三元组以及 `defer_depth` 追踪均在 `--interp` 下通过；`defer_execute` 回调调用仍仅支持 Tier-1 AOT。 |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — macOS 解释器可将真实信号投递至进程回调及作用域注册处理函数。原生 macOS 可执行文件同样支持忽略与默认处置方式。[信号处理](./signal.md) |
 | `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — 已锁定 FsEventKind 5 变体（Created/Modified/Deleted/Renamed/AttribChanged）+ Clone 实现 + FsEvent 记录往返。集成套件新增了穷举 5 变体分派 + `is_content_mutation` 谓词（Created/Modified/Deleted 对比 Renamed/AttribChanged）+ `events.iter().filter(content_mutation).count()` 在 List<FsEvent> 上的归约 + 变体模式往返恒等性。FsWatcher.new() / add / remove / wait **未**覆盖，原因并非缺少测试装置：`FsWatcher.new()` 在触及任何文件系统活动之前就会在解释器下因未解析的跨模块存根而 panic。参见上方注意框。 |
-| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — 已端到端锁定 EngineDuration 环代数（from/as 缩放、饱和加/减、恒等律）+ Fd 划分（valid ↔ raw >= 0）+ Fd.INVALID = -1 + TimeSpec 记录。集成套件新增 MAX 截断处的饱和加法 + 跨复合亚秒值的 EngineDuration ↔ TimeSpec 往返 + Fd × Maybe open(2) 通道 + 基于 List 的 EngineDuration 折叠求最大值模式 + 通过 Maybe 模式匹配提升 TimeSpec。IOEngine 协议往返 + CompletionOp 18 变体 + Port/BoundPort 精化验证 + RawSocketAddr V4/V6 暂缓。 |
+| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — 已端到端锁定 EngineDuration 环代数（from/as 缩放、饱和加/减、恒等律）+ Fd 划分（valid ↔ raw >= 0）+ Fd.INVALID = -1 + TimeSpec 记录。集成套件新增 MAX 截断处的饱和加法 + 跨复合亚秒值的 EngineDuration ↔ TimeSpec 往返 + Fd × Maybe open(2) 通道 + 基于 List 的 EngineDuration 折叠求最大值模式 + 通过 Maybe 模式匹配提升 TimeSpec。IOEngine 协议往返 + CompletionOp 16 变体 + Port/BoundPort 精化验证 + RawSocketAddr V4/V6 暂缓。 |
 | `init.vr`          | **partial** | [core-tests/sys/init](https://github.com/verum-lang/verum/tree/main/core-tests/sys/init) — 已锁定 InitError 6 变体（TlsFailed/ContextFailed/AllocatorFailed/PanicHandlerFailed/AlreadyInitialized/NotInitialized）+ Eq 定律（自反性 / 对称性 / 感知载荷）+ .message 内容。`verum_init` / `verum_shutdown` / `panic_impl` 暂缓（属于引导期与终止期函数，超出进程内测试范围）。 |
 | `durability.vr`    | **partial** | [core-tests/sys/durability](https://github.com/verum-lang/verum/tree/main/core-tests/sys/durability) — 意图命名重导出（`full_fsync` / `data_only_fsync` / `sync_directory` / `pread` / `pwrite`）通过 `public mount core.sys.common.X` 链条正常解析。已在 full_fsync + data_only_fsync 上结合无效 fd 扫描锁定错误通道（无效 fd 时返回 `Result<(), OSError>`）。正常路径往返与 pread/pwrite/sync_directory 基于 CBGR 字节切片的测试暂缓。 |
 | `locking/mod.vr` | **partial** | [core-tests/sys/locking](https://github.com/verum-lang/verum/tree/main/core-tests/sys/locking) — 已覆盖 `FileLockKind`、`LockRegion` 和 `LockError` 数据契约。区域定律包含自反性、对称性、互斥性、相邻性、单字节重叠以及 `-1` EOF 哨兵。实时 `try_lock`/`unlock` 往返测试需要 fd 测试装置。 |
@@ -1104,7 +1109,7 @@ public fn futex_wake(addr: &Int, count: Int) -> Result<Int, OSError>
 | 子模块 | 类型 | 函数 |
 |---|---|---|
 | `bpf.error` | `BpfError`（`OsError { errno }`、`VerifierRejected { log }`、`InvalidAttachType { program, attach }`、`FeatureNotSupported(Text)`、`MapTypeMismatch { expected, actual }`、`SizeMismatch { expected, actual }`、`NotFound`、`UnsupportedHelper(UInt32)`） | `Display`、`Debug`、`PartialEq`、`Eq` |
-| `bpf.map` | `MapType`（`Hash`、`Array`、`ProgArray`、`PerfEventArray`、`PercpuHash`、`PercpuArray`、`StackTrace`、`CgroupArray`、`LruHash`、`LpmTrie`、`Sockmap`、`RingBuf`、`BloomFilter` 等）、`MapConfig`、`MapDescriptor` | `create_map(config: &MapConfig)`、`map_lookup(map, key)`、`map_update(map, key, value, flags)`、`map_delete(map, key)`、`map_iterate(map)` |
+| `bpf.map` | `MapType`（`Hash`、`Array`、`ProgArray`、`PerfEventArray`、`PercpuHash`、`PercpuArray`、`StackTrace`、`CgroupArray`、`LruHash`、`LpmTrie`、`Sockmap`、`RingBuf`、`BloomFilter` 等）、`MapConfig`、`MapDescriptor` | `create_map(config: &MapConfig)`、`map_lookup(map, key, value_out)`、`map_update(map, key, value, flags)`、`map_delete(map, key)`、`map_iterate(map)` |
 | `bpf.program` | `ProgramType`（`SocketFilter`、`Kprobe`、`SchedCls`、`SchedAct`、`Tracepoint`、`Xdp`、`PerfEvent`、`CgroupSkb`、`Tracing`、`Lsm`、`Syscall` 等）、`AttachType`（`CgroupInetIngress`、`XdpDrv`、`PerfEvent`、`TraceFentry` 等）、`ProgramBytecode`、`ProgramDescriptor`、`Link` | `load_program(bytecode: &ProgramBytecode)`、`attach_xdp`、`attach_tc`、`attach_cgroup`、`attach_tracepoint`、`attach_kprobe` |
 
 ### macOS（`@cfg(target_os = "macos")`） {#macos-cfg-targetos-macos}

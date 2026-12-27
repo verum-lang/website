@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性覆盖范围因 API 和后端而异。部分异步程序可以原生编译并运行，但这并不代表对每个执行器、截止时间、取消或清理路径都已实现等价支持。本页给出的 LocalExecutor 调用序列一旦有任务需要驱动就会发生 panic，block_on 也会失败；通过 spawn 并 await 其句柄可以正常工作——参见 LocalExecutor 一节。"
 locale: "zh"
 canonicalId: "stdlib/async"
-canonicalSha256: "f68c82143b7df459"
+canonicalSha256: "2662734b124cbf44"
 slug: "/zh/docs/stdlib/async"
 ---
 
@@ -283,7 +283,7 @@ timeout_ms(ms, future)         -> Timeout<F>
 ## 任务 {#tasks}
 
 任务 API 声明在 [`core.async.task`](https://github.com/verum-lang/verum/blob/main/core/async/task.vr) 中。
-`TaskId` 是不透明类型：可通过 `Task.id()` 或 `JoinHandle.id()` 获取，使用 `PartialEq` / `Eq` 比较标识符，并使用 `as_int()` 读取其数字标识。其字段和构造函数均为私有。`JoinError` 也支持 `PartialEq` 和 `Eq`；其变体为 `Cancelled` 和 `Panicked`。
+可通过 `Task.id()`、`JoinHandle.id()` 或 `TaskId.new()` 获取 `TaskId`（其 `public id: Int` 字段可直接读取，也可通过 `as_int()` 读取），并通过 `PartialEq`、`Eq`、`Hash` 和 `Debug` 比较或哈希标识符。`JoinError` 实现了 `PartialEq`、`Eq`、`Debug` 和 `Display`；其变体为 `Cancelled` 和 `Panicked`。
 
 | 操作 | 结果 / 行为 |
 | --- | --- |
@@ -292,6 +292,7 @@ timeout_ms(ms, future)         -> Timeout<F>
 | `spawn_detached(future)` | 启动一个不带 join 句柄的任务 |
 | `yield_now()` | `YieldNow`，一个协作式调度 future |
 | `h.cancel()` | 请求取消某个 `JoinHandle` |
+| `h.detach()` | 分离句柄，使任务继续独立运行 |
 | `h.is_finished()` | `Bool` |
 | `h.id()` | `TaskId` |
 | `h.await` | 通过句柄的 `Future` 实现返回 `Result<T, JoinError>` |
@@ -316,6 +317,7 @@ set.spawn(task_b());
 // `JoinSet<T>` 本身就是 future —— `implement<T> Future for JoinSet<T>`
 // 其 `Output = Result<T, JoinError>`。await 它会产出最先完成的任务
 // 并将其从集合中移除，因此循环条件是判断集合是否为空。没有 `join_next`。
+// 同时公开了 `len()`、`cancel_all()` 和 `detach_all()`。
 while !set.is_empty() {
     let res = set.await;
     match res {
@@ -336,7 +338,7 @@ while !set.is_empty() {
 
 ```verum
 channel<T>() -> (Sender<T>, Receiver<T>)                // 无界通道（`core.async`）
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // （`core.async`）
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // （`core.async.channel`）
 unbounded_channel<T>()                                  // `core.async.channel` 中的别名
 bounded_channel<T>(cap)                                 // `core.async.channel` 中的别名
 
@@ -347,7 +349,7 @@ tx.send_timeout(value, d) -> Result<(), SendError<T>>     // 带截止时间
 
 // 异步 API —— 支持 await 与基于 waker 的背压
 tx.send_async(value) -> SendFut<T>                        // Future<Result<(), SendError<T>>>
-tx.send_cancellable(value, &token)                        // Future；token 触发时返回 Err(Cancelled)
+tx.send_cancellable(value, &token).await                  // Result<(), CancellableSendError<T>>
 tx.closed() -> ChannelClosed<T>                           // Future<()>；关闭时完成
 
 // 检查状态
@@ -356,12 +358,14 @@ tx.is_disconnected() -> Bool
 tx.capacity() -> Maybe<Int>
 tx.len() -> Int
 
-// 接收端
+// 接收端（同时实现了 Future<Output = Maybe<T>> 和 AsyncIterator<Item = T>）
 rx.recv() -> Maybe<T>                                     // 同步阻塞
 rx.recv_fut() -> RecvFut<T>                               // 显式异步 Future
-rx.recv_cancellable(&token)                               // Future；token 触发时返回 Err(Cancelled)
-rx.recv_many(&mut buf, max) -> Int                        // 在单次加锁内批量排空
+rx.recv_cancellable(&token).await                         // Result<Maybe<T>, CancellationError>
+rx.recv_many(&mut buf, max) -> Int                        // 在单次加锁内批量排空到 buf
+rx.recv_batch(max) -> List<T>                             // 批量排空并返回 List<T>
 rx.try_recv() -> Result<T, TryRecvError>                  // Empty | Disconnected
+rx.close() / rx.len() / rx.is_empty() / rx.is_closed()
 
 // Receiver 实现了 Stream<Item = T> —— 可用于 `for await msg in rx { ... }`
 // 以及所有 StreamExt 组合子（map、filter、take 等）。
@@ -461,15 +465,15 @@ type StreamExt is protocol extends Stream { ... };
 ### 工厂函数 {#factories-1}
 
 ```verum
-iter(iterable) -> Iter<I>                    // 任意 IntoIterator
+iter(iterator) -> StreamIter<I>              // 需要 I: Iterator
 once(item) -> StreamOnce<T>
 once_future(fut) -> OnceFuture<Fut>
-empty<T>() -> StreamEmpty
+empty<T>() -> StreamEmpty<T>
 repeat(item) -> StreamRepeat<T>              // 无限流（T: Clone）
 stream_repeat_n(item, n) -> StreamRepeatN<T>
-from_fn(|| produce_next()) -> StreamFromFn
-poll_fn(|cx| ...) -> StreamFromFn
-stream_unfold(initial, step) -> StreamUnfold
+from_fn(|| produce_next()) -> StreamFromFn<F>
+poll_fn(|cx| ...) -> StreamPollFn<F>
+stream_unfold(initial, step) -> StreamUnfold<St, F, Fut>
 interval(period_ms: Int) -> StreamInterval   // 轻量流占位符；如需真实定时间隔请使用 core.async.interval.interval(Duration)
 ```
 
@@ -521,9 +525,10 @@ s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
 s.reduce(|a, b| ...) -> StreamReduce<Self, F>
 s.collect<C>() -> StreamCollect<Self, C>
 s.find(|x| pred) -> StreamFind<Self, P>
+s.find_map(|x| ...) -> StreamFindMap<Self, F, B>
 s.any(|x| pred) / s.all(|x| pred)
-s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> StreamPosition<Self, P>
+s.count() / s.first() / s.last() / s.nth(n)
+s.min() / s.max() / s.sum() / s.product()
 ```
 
 `StreamExt.next(&mut self)` 返回一个 `StreamNext<Self>` future，其 `Output` 为 `Maybe<Self.Item>`（`StreamExt` 上没有 `try_next` 方法；对于可失败的流，请匹配 `Maybe.Some` 内部返回的 `Result<T, E>`）。
@@ -728,12 +733,12 @@ public async fn probe_batch_status() -> Int {
 ```verum
 // 取消标志的源头。
 CancellationTokenSource.new()
+CancellationTokenSource.linked_to(&parent)            // 静态构造器；从父级传播取消的子源
   .token()     -> CancellationToken                  // 观察者句柄（克隆开销低）
   .cancel()                                          // 使用默认的 CancelReason.Cancelled
   .cancel_with(reason)
   .is_cancelled() -> Bool
   .reason() -> Maybe<CancelReason>
-  .linked_to(&parent)                                 // 子源，从父级传播取消
 
 // 用于观察或取消共享标志的句柄。
 token: CancellationToken
@@ -774,7 +779,7 @@ type CancelReason is
     | Aborted(Text);
 ```
 
-被取消父级的子任务看到的是 `ParentCancelled`——而不是父级自身的原因。这使得结构化的可追溯性更加明确。
+`CancelReason` 实现了 `Clone`、`Display`、`Debug`、`PartialEq` 和 `Eq`，并公开了 `message(&self) -> Maybe<&Text>` 和 `is_timeout(&self) -> Bool`。被取消父级的子任务看到的是 `ParentCancelled`——而不是父级自身的原因。这使得结构化的可追溯性更加明确。
 
 ### 可 await 集成 {#awaitable-integration}
 
@@ -953,7 +958,7 @@ type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
 type ExecutorTimeoutError is ();           // `core.async.executor`（`core.async.select` 同时将 `SelectTimeoutError` 别名为 `TimeoutError`）
-type ExecutionEnv is { ... };              // θ+ 上下文
+// ExecutionEnv 位于 `core.runtime.env`（`core.runtime`），而非 `core.async.executor`。
 
 RuntimeBuilder.new() -> RuntimeBuilder
 builder.stack_size(bytes).max_tasks(n)
@@ -970,7 +975,7 @@ rt.shutdown()                              // 不存在带截止时间的变体
 ### 全局辅助函数 {#global-helpers}
 
 ```verum
-block_on(future) -> Output                 // 使用默认运行时
+block_on(future) -> Output                 // 使用 noop_context() 的独立轮询循环；不会进入 AsyncRuntime
 spawn(future) -> JoinHandle<T>
 current_runtime() -> Maybe<&AsyncRuntime>
 ```

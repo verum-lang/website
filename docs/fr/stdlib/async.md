@@ -6,7 +6,7 @@ status: partial
 status_detail: "La couverture de conformité varie selon l'API et le backend. Certains programmes asynchrones compilent et s'exécutent nativement, mais cela n'établit pas la parité pour chaque exécuteur, échéance, annulation ou chemin de nettoyage. La séquence LocalExecutor prescrite par cette page panique dès qu'elle a une tâche à piloter, et block_on échoue également ; spawn suivi de l'attente sur le handle fonctionne — voir la section LocalExecutor."
 locale: "fr"
 canonicalId: "stdlib/async"
-canonicalSha256: "f68c82143b7df459"
+canonicalSha256: "2662734b124cbf44"
 slug: "/fr/docs/stdlib/async"
 ---
 
@@ -370,10 +370,11 @@ doit conserver les références vers ses propres champs et vers le contexte d’
 
 Les API de tâches sont déclarées dans
 [`core.async.task`](https://github.com/verum-lang/verum/blob/main/core/async/task.vr).
-`TaskId` est opaque : obtenez-le via `Task.id()` ou `JoinHandle.id()`, comparez les
-identifiants avec `PartialEq` / `Eq`, et utilisez `as_int()` pour lire leur identité
-numérique. Son champ et son constructeur sont privés. `JoinError` prend également en charge
-`PartialEq` et `Eq` ; ses variantes sont `Cancelled` et `Panicked`.
+Obtenez un `TaskId` via `Task.id()`, `JoinHandle.id()` ou `TaskId.new()` (son
+champ `public id: Int` est lisible directement ou via `as_int()`), et comparez ou
+hachez les identifiants via `PartialEq`, `Eq`, `Hash` et `Debug`. `JoinError`
+implémente `PartialEq`, `Eq`, `Debug` et `Display` ; ses variantes sont `Cancelled`
+et `Panicked`.
 
 | Opération | Résultat / comportement |
 | --- | --- |
@@ -382,6 +383,7 @@ numérique. Son champ et son constructeur sont privés. `JoinError` prend égale
 | `spawn_detached(future)` | Démarre une tâche sans handle de jonction |
 | `yield_now()` | `YieldNow`, une future d’ordonnancement coopératif |
 | `h.cancel()` | Demande l’annulation d’un `JoinHandle` |
+| `h.detach()` | Détache le handle afin que la tâche continue de s’exécuter indépendamment |
 | `h.is_finished()` | `Bool` |
 | `h.id()` | `TaskId` |
 | `h.await` | `Result<T, JoinError>` via l’implémentation `Future` du handle |
@@ -422,6 +424,7 @@ set.spawn(task_b());
 // avec `Output = Result<T, JoinError>`. L’attendre produit la PREMIÈRE
 // tâche à terminer et la retire de l’ensemble, de sorte que la condition
 // de boucle est la vacuité. Il n’existe pas de `join_next`.
+// Expose également `len()`, `cancel_all()` et `detach_all()`.
 while !set.is_empty() {
     let res = set.await;
     match res {
@@ -447,7 +450,7 @@ Détruire le récepteur fait que `try_send(value)` renvoie la valeur non envoyé
 
 ```verum
 channel<T>() -> (Sender<T>, Receiver<T>)                // non borné (`core.async`)
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async.channel`)
 unbounded_channel<T>()                                  // alias dans `core.async.channel`
 bounded_channel<T>(cap)                                 // alias dans `core.async.channel`
 
@@ -458,7 +461,7 @@ tx.send_timeout(value, d) -> Result<(), SendError<T>>     // avec échéance
 
 // API asynchrone — attendable avec contre-pression par waker
 tx.send_async(value) -> SendFut<T>                        // Future<Result<(), SendError<T>>>
-tx.send_cancellable(value, &token)                        // Future; Err(Cancelled) au déclenchement du jeton
+tx.send_cancellable(value, &token).await                  // Result<(), CancellableSendError<T>>
 tx.closed() -> ChannelClosed<T>                           // Future<()>; termine à la fermeture
 
 // Inspection
@@ -467,12 +470,14 @@ tx.is_disconnected() -> Bool
 tx.capacity() -> Maybe<Int>
 tx.len() -> Int
 
-// Récepteur
+// Récepteur (implémente aussi Future<Output = Maybe<T>> et AsyncIterator<Item = T>)
 rx.recv() -> Maybe<T>                                     // bloquant synchrone
 rx.recv_fut() -> RecvFut<T>                               // Future asynchrone explicite
-rx.recv_cancellable(&token)                               // Future; Err(Cancelled) au déclenchement du jeton
-rx.recv_many(&mut buf, max) -> Int                        // drainage par lot sous un seul verrou
+rx.recv_cancellable(&token).await                         // Result<Maybe<T>, CancellationError>
+rx.recv_many(&mut buf, max) -> Int                        // drainage par lot dans buf sous un seul verrou
+rx.recv_batch(max) -> List<T>                             // drainage par lot renvoyant List<T>
 rx.try_recv() -> Result<T, TryRecvError>                  // Empty | Disconnected
+rx.close() / rx.len() / rx.is_empty() / rx.is_closed()
 
 // Receiver implémente Stream<Item = T> — fonctionne avec `for await msg in rx { ... }`
 // et tous les combinateurs de StreamExt (map, filter, take, etc.).
@@ -612,15 +617,15 @@ type StreamExt is protocol extends Stream { ... };
 ### Fabriques {#factories-1}
 
 ```verum
-iter(iterable) -> Iter<I>                    // tout IntoIterator
+iter(iterator) -> StreamIter<I>              // requiert I: Iterator
 once(item) -> StreamOnce<T>
 once_future(fut) -> OnceFuture<Fut>
-empty<T>() -> StreamEmpty
+empty<T>() -> StreamEmpty<T>
 repeat(item) -> StreamRepeat<T>              // infini (T: Clone)
 stream_repeat_n(item, n) -> StreamRepeatN<T>
-from_fn(|| produce_next()) -> StreamFromFn
-poll_fn(|cx| ...) -> StreamFromFn
-stream_unfold(initial, step) -> StreamUnfold
+from_fn(|| produce_next()) -> StreamFromFn<F>
+poll_fn(|cx| ...) -> StreamPollFn<F>
+stream_unfold(initial, step) -> StreamUnfold<St, F, Fut>
 interval(period_ms: Int) -> StreamInterval   // espace réservé de flux léger ; pour des intervalles temporisés, utilisez core.async.interval.interval(Duration)
 ```
 
@@ -696,9 +701,10 @@ s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
 s.reduce(|a, b| ...) -> StreamReduce<Self, F>
 s.collect<C>() -> StreamCollect<Self, C>
 s.find(|x| pred) -> StreamFind<Self, P>
+s.find_map(|x| ...) -> StreamFindMap<Self, F, B>
 s.any(|x| pred) / s.all(|x| pred)
-s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> StreamPosition<Self, P>
+s.count() / s.first() / s.last() / s.nth(n)
+s.min() / s.max() / s.sum() / s.product()
 ```
 
 `StreamExt.next(&mut self)` renvoie une future `StreamNext<Self>` dont `Output`
@@ -951,12 +957,12 @@ ou une sortie de `CancelScope`.
 ```verum
 // Source pour un drapeau d’annulation.
 CancellationTokenSource.new()
+CancellationTokenSource.linked_to(&parent)            // constructeur statique ; source enfant propageant depuis le parent
   .token()     -> CancellationToken                  // handle d’observateur (peu coûteux à cloner)
   .cancel()                                          // avec CancelReason.Cancelled par défaut
   .cancel_with(reason)
   .is_cancelled() -> Bool
   .reason() -> Maybe<CancelReason>
-  .linked_to(&parent)                                 // source enfant, propage depuis le parent
 
 // Handle pour observer ou annuler le drapeau partagé.
 token: CancellationToken
@@ -999,6 +1005,8 @@ type CancelReason is
     | Aborted(Text);
 ```
 
+`CancelReason` implémente `Clone`, `Display`, `Debug`, `PartialEq` et `Eq`,
+et expose `message(&self) -> Maybe<&Text>` et `is_timeout(&self) -> Bool`.
 Les enfants d’un parent annulé voient `ParentCancelled` — et non le motif propre
 du parent. Cela rend la traçabilité structurée explicite.
 
@@ -1190,7 +1198,7 @@ type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
 type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` définit également `TimeoutError` comme alias de `SelectTimeoutError`)
-type ExecutionEnv is { ... };              // contexte θ+
+// ExecutionEnv réside dans `core.runtime.env` (`core.runtime`), et non dans `core.async.executor`.
 
 RuntimeBuilder.new() -> RuntimeBuilder
 builder.stack_size(bytes).max_tasks(n)
@@ -1207,7 +1215,7 @@ Au sein d’un `AsyncRuntime` en cours d’exécution, `.await` sur une `Future`
 ### Fonctions auxiliaires globales {#global-helpers}
 
 ```verum
-block_on(future) -> Output                 // utilise le runtime par défaut
+block_on(future) -> Output                 // boucle d’interrogation autonome avec noop_context() ; n’entre pas dans AsyncRuntime
 spawn(future) -> JoinHandle<T>
 current_runtime() -> Maybe<&AsyncRuntime>
 ```

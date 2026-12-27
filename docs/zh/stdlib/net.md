@@ -6,7 +6,7 @@ status: partial
 status_detail: "伞形重导出、URL、CIDR、HTTP 缓存、HTTP 范围与 URI 模板模块已在解释器下完成验证；TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket 测试套件目前为 partial 或 regression-only 覆盖，有待完整的跨后端与实时套接字测试平台。"
 locale: "zh"
 canonicalId: "stdlib/net"
-canonicalSha256: "06055d206fe21dd4"
+canonicalSha256: "d78f549fef193e28"
 slug: "/zh/docs/stdlib/net"
 ---
 
@@ -208,9 +208,10 @@ fn query_dns() -> Result<(), DnsError> {
 
     let entries = resolver.query(&"example.com", DnsRecordType.MX)?;
     for entry in entries.iter() {
+        // DnsRecordEntry 拥有公开字段 `record: DnsRecord` 和 `ttl: Int`。
         // record_type() 返回拥有所有权的 Text 助记符（"A"、"AAAA"、"MX" 等）。
         let kind = entry.record.record_type();
-        print(f"{entry.name} ({kind}, ttl={entry.ttl})");
+        print(f"MX record ({kind}, ttl={entry.ttl})");
     }
     Result.Ok(())
 }
@@ -265,7 +266,7 @@ mount core.net.tls.{TlsConfig, TlsStream, TlsVersion, SystemCerts, LegacyTlsErro
 async fn connect_tls(host: &Text) -> Result<TlsStream, LegacyTlsError> {
     let tcp = match TcpStream.connect_async((host, 443)).await {
         Result.Ok(s) => s,
-        Result.Err(e) => return Result.Err(LegacyTlsError.Io(e)),
+        Result.Err(e) => return Result.Err(LegacyTlsError.IoFailure(f"{e}")),
     };
 
     let config = TlsConfig.client()

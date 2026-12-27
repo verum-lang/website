@@ -377,10 +377,10 @@ Two things about that signature are load-bearing:
 * the protocol takes **`size` and `align` separately**, not a `Layout` —
   `Layout` is a helper type used by container code, not part of this
   protocol;
-* `alloc` returns a **triple** `(ptr, generation, capabilities)`, not a
-  bare pointer. Those are exactly the three fields a `ThinRef` needs, so
-  a caller builds a reference from the allocator's own answer instead of
-  reading the header back.
+* `alloc` returns a **triple** `(ptr, generation, epoch)`, not a
+  bare pointer. Those are the pointer, generation, and epoch components
+  needed to construct a validated `ThinRef` directly from the allocator's
+  answer instead of reading the header back.
 
 `GlobalAllocator` is the default implementation; it forwards to
 `cbgr_alloc` and friends below.
@@ -389,8 +389,8 @@ Two things about that signature are load-bearing:
 
 ```verum
 type Layout is {
-    size_:  Int,   // bytes
-    align_: Int,   // bytes (power of 2)
+    public size_:  Int,   // bytes
+    public align_: Int,   // bytes (power of 2)
 };
 
 implement Layout {
@@ -416,16 +416,16 @@ trust boundary (FFI, deserialised input).
 
 ```verum
 type AllocError is
-    | OutOfMemory        { requested: Int }
-    | InvalidSize        { size: Int }
-    | InvalidAlignment   { alignment: Int }
-    | MmapFailed         { code: Int }
-    | MunmapFailed       { code: Int }
+    | OutOfMemory        { public requested: Int }
+    | InvalidSize        { public size: Int }
+    | InvalidAlignment   { public alignment: Int }
+    | MmapFailed         { public code: Int }
+    | MunmapFailed       { public code: Int }
     | PageExhausted
     | InvalidPointer
-    | CapacityOverflow   { requested: Int }
-    | UnsupportedOs      { op: Text }
-    | AllocationTooLarge { requested: Int, max_size: Int }
+    | CapacityOverflow   { public requested: Int }
+    | UnsupportedOs      { public op: Text }
+    | AllocationTooLarge { public requested: Int, public max_size: Int }
     ;
 
 e.message() -> Text          // human-readable

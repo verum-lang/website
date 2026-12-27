@@ -6,7 +6,7 @@ status: partial
 status_detail: "Şemsiye yeniden dışa aktarımları, URL, CIDR, HTTP önbelleği, HTTP aralığı ve URI şablonu modülleri yorumlayıcı altında doğrulanmıştır; TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket paketleri tam katmanlar arası ve canlı soket test düzenekleri beklenirken partial veya regression-only kapsam taşır."
 locale: "tr"
 canonicalId: "stdlib/net"
-canonicalSha256: "06055d206fe21dd4"
+canonicalSha256: "d78f549fef193e28"
 slug: "/tr/docs/stdlib/net"
 ---
 
@@ -241,9 +241,10 @@ fn query_dns() -> Result<(), DnsError> {
 
     let entries = resolver.query(&"example.com", DnsRecordType.MX)?;
     for entry in entries.iter() {
+        // DnsRecordEntry genel `record: DnsRecord` ve `ttl: Int` alanlarına sahiptir.
         // record_type() sahiplenilmiş bir Text anımsatıcısı ("A", "AAAA", "MX", ...) döndürür.
         let kind = entry.record.record_type();
-        print(f"{entry.name} ({kind}, ttl={entry.ttl})");
+        print(f"MX record ({kind}, ttl={entry.ttl})");
     }
     Result.Ok(())
 }
@@ -311,7 +312,7 @@ mount core.net.tls.{TlsConfig, TlsStream, TlsVersion, SystemCerts, LegacyTlsErro
 async fn connect_tls(host: &Text) -> Result<TlsStream, LegacyTlsError> {
     let tcp = match TcpStream.connect_async((host, 443)).await {
         Result.Ok(s) => s,
-        Result.Err(e) => return Result.Err(LegacyTlsError.Io(e)),
+        Result.Err(e) => return Result.Err(LegacyTlsError.IoFailure(f"{e}")),
     };
 
     let config = TlsConfig.client()

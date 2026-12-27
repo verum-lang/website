@@ -7,7 +7,7 @@ status_detail: "直譯器單元測試涵蓋了 core.cli.error 中的 ExitCode、
 slug: "/zh-tw/docs/stdlib/cli"
 locale: "zh-tw"
 canonicalId: "stdlib/cli"
-canonicalSha256: "7623520588688341"
+canonicalSha256: "3556f445c9ad28a4"
 ---
 
 # `core.cli` — 宣告式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -104,6 +104,7 @@ fn main() {
 | `core.cli.sat` | `BoolFormula`、`EvalResult`、`SatResult`、建構子、`collect_vars`、`evaluate`、`solve`、`is_sat`、`is_unsat`、`find_model`、`is_valid`、`render_assignment` |
 | `core.cli.smt_verify` | `Property`、`all_properties`、`verify_smt`、`verify_smt_all`、`verify_full` |
 | `core.cli.derive` | `FieldKindHint`、`flag_from_meta`、`arg_from_meta`、`handler_ref` |
+| `core.cli.example` | 可執行的 CLI 規格與分派範例 |
 | `core.cli.testing` | `SimResult`、`try_parse`、`argv_of`、`snapshot_help`、`snapshot_text`、`ArgvFuzzCallback`、`fuzz_one` |
 
 ## 心智模型與進入點引數 {#mental-model-and-entry-point-arguments}
@@ -139,7 +140,7 @@ macOS 原生執行檔會在呼叫 `main(args)` 前拒絕無效的 UTF-8。Window
 
 | 型別 | 變體／欄位 | 角色 |
 | --- | --- | --- |
-| `CommandSettings` | `args_override_self`（`true`）、`propagate_version`（`true`）、`args_negate_required`（`false`）、`disable_help_flag`（`false`）、`disable_help_subcommand`（`false`）、`disable_version_flag`（`false`）、`arg_required_else_help`（`false`）、`subcommand_required`（`false`）、`allow_external_subcommands`（`false`）、`allow_negative_numbers`（`false`）、`next_line_help`（`false`）、`color`（`ColorChoice.AutoColor`）、`error_format`（`ErrorFormat.HumanError`）、`topic_separator`（`TopicSeparator.SpaceSep`）、`invocation_style`（`InvocationStyle.GitStyle`） | 個別命令的剖析器與說明文字行為（`Default` 提供標準設定） |
+| `CommandSettings` | 私有／內部剖析器與說明文字旗標（`disable_help_flag`、`disable_version_flag`、`subcommand_required`、`allow_negative_numbers`、`color`、`error_format`、`topic_separator`、`invocation_style` 等；透過 `CommandSettings.default()` 建構） | 個別命令的剖析器與說明文字行為（`Default` 提供標準設定；`spec.vr` 的記錄與列舉型別衍生 `Clone`） |
 | `ColorChoice` | `AutoColor`、`AlwaysColor`、`NeverColor` | ANSI 樣式原則 |
 | `ErrorFormat` | `HumanError`、`JsonError`、`RawError` | 診斷輸出格式 |
 | `TopicSeparator` | `SpaceSep`、`ColonSep`、`SlashSep` | 子命令分隔符號樣式 |
@@ -171,7 +172,7 @@ macOS 原生執行檔會在呼叫 `main(args)` 前拒絕無效的 UTF-8。Window
 
 | 方法 | 簽章 | 行為 |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | 借用已擷取的旗標記錄（`values`、`occurrences`） |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | 借用已擷取的旗標記錄（`CapturedFlag` 的欄位 `values` 與 `occurrences` 作用域為 `public(in core.cli)`；在 `core.cli` 外部請使用 `switch_set` / `flag_value`） |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | 當 `occurrences > 0` 時為 `true` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | 取得 `long` 的第一個已擷取值 |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | 取得位置引數 `name` 的第一個已擷取值 |
@@ -254,7 +255,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - 長選項：`--flag value`、`--flag=value`（僅第一個 `=` 分隔名稱與值，因此 `--mode=λ=x` 會產生 `λ=x`，而 `--mode=` 會產生 `""`），以及針對標記為 `.negatable()` 旗標的 `--no-flag`。
 - 短選項：`-f value`、`-fvalue`（緊附值），以及綁定開關 `-abc`（每個的元數皆為 `Exactly(0)`）。
 - 內建短路旗標：`--help` / `-h`（除非設定 `disable_help_flag`）與 `--version` / `-V`（除非設定 `disable_version_flag`）。
-- 哨兵記號：`--` 結束選項剖析（後續記號會落入 `ParseOutcome.trailing`），獨立的 `-` 視為位置引數，且當 `CommandSettings.allow_negative_numbers` 為 `true` 時，`-1` 會視為位置引數。
+- 哨兵記號：`--` 結束選項剖析（後續記號會在內部擷取至作用域為 `public(in core.cli)` 的 `ParseOutcome.trailing`），獨立的 `-` 視為位置引數，且當啟用 `allow_negative_numbers` 時，`-1` 會視為位置引數。
 
 ### 組合子介面 {#combinator-surface}
 
@@ -278,7 +279,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 
 ## 錯誤模型與結束代碼（`core.cli.error`） {#error-model-and-exit-codes-core-cli-error}
 
-`ParseError` 攜帶 `ParseErrorKind`、選用的 `field` 與 `value`、透過 `message(&self) -> &Text` 取得的人類可讀摘要、透過 `diagnostics(&self) -> &[ParseDiagnostic]` 取得的有序提示（`DidYouMean`、`ExpectedOneOf`、`ValidRange`、`SeeHelp`、`Note`，皆實作 `to_text()`），以及 `exit_code(&self) -> ExitCode`。未知旗標與未知子命令會自動附加 Levenshtein「您是否想輸入」提示。
+`ParseError`（實作 `Display` 與 `Debug`）攜帶 `ParseErrorKind`、選用的 `field` 與 `value`、透過 `message(&self) -> &Text` 取得的人類可讀摘要、透過 `diagnostics(&self) -> &[ParseDiagnostic]` 取得的有序提示（`DidYouMean`、`ExpectedOneOf`、`ValidRange`、`SeeHelp`、`Note`，皆實作 `to_text()`），以及 `exit_code(&self) -> ExitCode`。未知旗標與未知子命令會自動附加 Levenshtein「您是否想輸入」提示。
 
 ```verum
 mount core.cli.error.{ExitCode, ParseDiagnostic, ParseError, ParseErrorKind};
@@ -297,7 +298,7 @@ fn main() {
 
 ### `ExitCode`（對齊 `sysexits.h`） {#exitcode-sysexits-h-alignment}
 
-`ExitCode.code(&self) -> Int` 將每個變體對應至其 POSIX 結束狀態碼。便利輔助函式 `ExitCode.ok()`、`ExitCode.usage()` 與 `ExitCode.fail()` 亦可分別建構 `Ok`、`Usage` 與 `GenericError`；任意狀態碼請使用 `ExitCode.Custom(n)` 或 `core.base.env.exit(n)`。
+`ExitCode`（實作 `Display` 與 `Debug`）透過 `ExitCode.code(&self) -> Int` 將每個變體對應至其 POSIX 結束狀態碼。便利輔助函式 `ExitCode.ok()`、`ExitCode.usage()` 與 `ExitCode.fail()` 亦可分別建構 `Ok`、`Usage` 與 `GenericError`；任意狀態碼請使用 `ExitCode.Custom(n)` 或 `core.base.env.exit(n)`。
 
 | 變體 | 代碼 | 意義 |
 | --- | ---: | --- |
@@ -397,7 +398,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | 項目 | 簽章／變體 | 用途 |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`、`with_prompt(p: Text)`；欄位 `prompt`、`enable_history`（`true`）、`history_max`（`1000`）、`verbose_errors`（`false`） | 工作階段組態（預設提示字元 `"<app_name>> "`） |
+| `ReplConfig` | `new(app_name: Text)`、`with_prompt(p: Text)` *（私有欄位：`prompt`、`enable_history` = `true`、`history_max` = `1000`、`verbose_errors` = `false`）* | 工作階段組態（預設提示字元 `"<app_name>> "`） |
 | `ReplState` | `new(cfg: ReplConfig)`、`push_history(&mut self, line: Text)` | 工作階段內的歷史記錄緩衝區 |
 | `LineAction` | `Quit`、`Skip`、`ShowHelp`、`ShowHistory`、`Forward(List<Text>)` | 原始輸入行的分類 |
 | `classify` | `fn(line: &Text) -> LineAction` | 辨識 `:exit`/`:quit`/`:q`、`:help`/`?`、`:history`/`:h`，或轉送已分詞的 argv |

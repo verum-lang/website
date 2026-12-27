@@ -6,7 +6,7 @@ status: partial
 status_detail: "適合性カバレッジは API およびバックエンドによって異なります。一部の非同期プログラムはネイティブでコンパイル・実行できますが、すべてのエグゼキュータ、デッドライン、キャンセル、またはクリーンアップ経路の同等性を保証するものではありません。本ページで示している LocalExecutor の手順は、駆動すべきタスクが存在すると即座にパニックし、block_on も失敗します。spawn とそのハンドルの await は動作します — LocalExecutor セクションを参照してください。"
 locale: "ja"
 canonicalId: "stdlib/async"
-canonicalSha256: "f68c82143b7df459"
+canonicalSha256: "2662734b124cbf44"
 slug: "/ja/docs/stdlib/async"
 ---
 
@@ -282,7 +282,7 @@ timeout_ms(ms, future)         -> Timeout<F>
 
 ## タスク {#tasks}
 
-タスク API は [`core.async.task`](https://github.com/verum-lang/verum/blob/main/core/async/task.vr) で宣言されています。`TaskId` は不透明型（opaque）です。`Task.id()` または `JoinHandle.id()` から取得し、`PartialEq` / `Eq` で識別子を比較し、`as_int()` を使用して数値 ID を読み取ります。そのフィールドとコンストラクタは非公開です。`JoinError` も `PartialEq` および `Eq` をサポートしており、バリアントは `Cancelled` と `Panicked` です。
+タスク API は [`core.async.task`](https://github.com/verum-lang/verum/blob/main/core/async/task.vr) で宣言されています。`TaskId` は `Task.id()`、`JoinHandle.id()`、または `TaskId.new()` から取得し（`public id: Int` フィールドは直接または `as_int()` で読み取り可能）、`PartialEq`、`Eq`、`Hash`、および `Debug` を介して識別子を比較またはハッシュ化します。`JoinError` は `PartialEq`、`Eq`、`Debug`、および `Display` を実装しており、バリアントは `Cancelled` と `Panicked` です。
 
 | 操作 | 結果 / 振る舞い |
 | --- | --- |
@@ -291,6 +291,7 @@ timeout_ms(ms, future)         -> Timeout<F>
 | `spawn_detached(future)` | Join ハンドルなしでタスクを開始 |
 | `yield_now()` | 協調的スケジューリング用の Future である `YieldNow` |
 | `h.cancel()` | `JoinHandle` のキャンセルを要求 |
+| `h.detach()` | ハンドルを切り離し、タスクを独立して実行させ続ける |
 | `h.is_finished()` | `Bool` |
 | `h.id()` | `TaskId` |
 | `h.await` | ハンドルの `Future` 実装を介した `Result<T, JoinError>` |
@@ -316,6 +317,7 @@ set.spawn(task_b());
 // `Output = Result<T, JoinError>` となる。await すると最初に完了したタスクを
 // 返し、そのタスクをセットから削除するため、ループ条件は空判定となる。
 // `join_next` は存在しない。
+// `len()`、`cancel_all()`、および `detach_all()` も公開されている。
 while !set.is_empty() {
     let res = set.await;
     match res {
@@ -336,7 +338,7 @@ while !set.is_empty() {
 
 ```verum
 channel<T>() -> (Sender<T>, Receiver<T>)                // 無制限（unbounded）（`core.async`）
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // （`core.async`）
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // （`core.async.channel`）
 unbounded_channel<T>()                                  // `core.async.channel` 内のエイリアス
 bounded_channel<T>(cap)                                 // `core.async.channel` 内のエイリアス
 
@@ -347,7 +349,7 @@ tx.send_timeout(value, d) -> Result<(), SendError<T>>     // デッドライン�
 
 // 非同期 API — waker ベースのバックプレッシャーで await 可能
 tx.send_async(value) -> SendFut<T>                        // Future<Result<(), SendError<T>>>
-tx.send_cancellable(value, &token)                        // Future；トークン発火時は Err(Cancelled)
+tx.send_cancellable(value, &token).await                  // Result<(), CancellableSendError<T>>
 tx.closed() -> ChannelClosed<T>                           // Future<()>；クローズ時に完了
 
 // 状態確認
@@ -356,12 +358,14 @@ tx.is_disconnected() -> Bool
 tx.capacity() -> Maybe<Int>
 tx.len() -> Int
 
-// 受信側
+// 受信側（Future<Output = Maybe<T>> と AsyncIterator<Item = T> も実装）
 rx.recv() -> Maybe<T>                                     // 同期ブロッキング
 rx.recv_fut() -> RecvFut<T>                               // 明示的な非同期 Future
-rx.recv_cancellable(&token)                               // Future；トークン発火時は Err(Cancelled)
-rx.recv_many(&mut buf, max) -> Int                        // 1 回のロックでバッチドレイン
+rx.recv_cancellable(&token).await                         // Result<Maybe<T>, CancellationError>
+rx.recv_many(&mut buf, max) -> Int                        // 1 回のロックで buf へバッチドレイン
+rx.recv_batch(max) -> List<T>                             // List<T> を返すバッチドレイン
 rx.try_recv() -> Result<T, TryRecvError>                  // Empty | Disconnected
+rx.close() / rx.len() / rx.is_empty() / rx.is_closed()
 
 // Receiver は Stream<Item = T> を実装 — `for await msg in rx { ... }` や
 // すべての StreamExt コンビネータ（map、filter、take など）と組み合わせて動作。
@@ -461,15 +465,15 @@ type StreamExt is protocol extends Stream { ... };
 ### ファクトリ {#factories-1}
 
 ```verum
-iter(iterable) -> Iter<I>                    // 任意の IntoIterator
+iter(iterator) -> StreamIter<I>              // I: Iterator が必要
 once(item) -> StreamOnce<T>
 once_future(fut) -> OnceFuture<Fut>
-empty<T>() -> StreamEmpty
+empty<T>() -> StreamEmpty<T>
 repeat(item) -> StreamRepeat<T>              // 無限 (T: Clone)
 stream_repeat_n(item, n) -> StreamRepeatN<T>
-from_fn(|| produce_next()) -> StreamFromFn
-poll_fn(|cx| ...) -> StreamFromFn
-stream_unfold(initial, step) -> StreamUnfold
+from_fn(|| produce_next()) -> StreamFromFn<F>
+poll_fn(|cx| ...) -> StreamPollFn<F>
+stream_unfold(initial, step) -> StreamUnfold<St, F, Fut>
 interval(period_ms: Int) -> StreamInterval   // 軽量なストリーム用プレースホルダー。時間指定のインターバルには core.async.interval.interval(Duration) を使用
 ```
 
@@ -521,9 +525,10 @@ s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
 s.reduce(|a, b| ...) -> StreamReduce<Self, F>
 s.collect<C>() -> StreamCollect<Self, C>
 s.find(|x| pred) -> StreamFind<Self, P>
+s.find_map(|x| ...) -> StreamFindMap<Self, F, B>
 s.any(|x| pred) / s.all(|x| pred)
-s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> StreamPosition<Self, P>
+s.count() / s.first() / s.last() / s.nth(n)
+s.min() / s.max() / s.sum() / s.product()
 ```
 
 `StreamExt.next(&mut self)` は `Output` が `Maybe<Self.Item>` である `StreamNext<Self>` Future を返します（`StreamExt` には `try_next` メソッドは存在しません。失敗し得るストリームについては `Maybe.Some` 内に返される `Result<T, E>` をマッチしてください）。
@@ -729,12 +734,12 @@ public async fn probe_batch_status() -> Int {
 ```verum
 // キャンセルフラグのソース
 CancellationTokenSource.new()
+CancellationTokenSource.linked_to(&parent)            // 静的コンストラクタ；親から伝播する子ソース
   .token()     -> CancellationToken                  // オブザーバーハンドル（クローンが低コスト）
   .cancel()                                          // デフォルトの CancelReason.Cancelled でキャンセル
   .cancel_with(reason)
   .is_cancelled() -> Bool
   .reason() -> Maybe<CancelReason>
-  .linked_to(&parent)                                 // 親から伝播する子ソース
 
 // 共有フラグを観測またはキャンセルするためのハンドル
 token: CancellationToken
@@ -775,6 +780,7 @@ type CancelReason is
     | Aborted(Text);
 ```
 
+`CancelReason` は `Clone`、`Display`、`Debug`、`PartialEq`、および `Eq` を実装しており、`message(&self) -> Maybe<&Text>` と `is_timeout(&self) -> Bool` を公開しています。
 キャンセルされた親の子には、親自身の理由ではなく `ParentCancelled` が渡されます。これにより、構造化された追跡可能性が明示的になります。
 
 ### await 可能な統合 {#awaitable-integration}
@@ -954,7 +960,7 @@ type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
 type ExecutorTimeoutError is ();           // `core.async.executor`（`core.async.select` では `SelectTimeoutError` も `TimeoutError` としてエイリアス）
-type ExecutionEnv is { ... };              // θ+ コンテキスト
+// ExecutionEnv は `core.async.executor` ではなく `core.runtime.env`（`core.runtime`）に存在する。
 
 RuntimeBuilder.new() -> RuntimeBuilder
 builder.stack_size(bytes).max_tasks(n)
@@ -971,7 +977,7 @@ rt.shutdown()                              // デッドライン付きバリア�
 ### グローバルヘルパー {#global-helpers}
 
 ```verum
-block_on(future) -> Output                 // デフォルトランタイムを使用
+block_on(future) -> Output                 // noop_context() を用いるスタンドアロンポーリングループ；AsyncRuntime には入らない
 spawn(future) -> JoinHandle<T>
 current_runtime() -> Maybe<&AsyncRuntime>
 ```

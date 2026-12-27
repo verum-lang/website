@@ -7,7 +7,7 @@ status_detail: "解释器单元测试覆盖了 core.cli.error 中的 ExitCode、
 slug: "/zh/docs/stdlib/cli"
 locale: "zh"
 canonicalId: "stdlib/cli"
-canonicalSha256: "7623520588688341"
+canonicalSha256: "3556f445c9ad28a4"
 ---
 
 # `core.cli` — 声明式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -104,6 +104,7 @@ fn main() {
 | `core.cli.sat` | `BoolFormula`、`EvalResult`、`SatResult`、构造器、`collect_vars`、`evaluate`、`solve`、`is_sat`、`is_unsat`、`find_model`、`is_valid`、`render_assignment` |
 | `core.cli.smt_verify` | `Property`、`all_properties`、`verify_smt`、`verify_smt_all`、`verify_full` |
 | `core.cli.derive` | `FieldKindHint`、`flag_from_meta`、`arg_from_meta`、`handler_ref` |
+| `core.cli.example` | 可运行的 CLI 规范与分派示例 |
 | `core.cli.testing` | `SimResult`、`try_parse`、`argv_of`、`snapshot_help`、`snapshot_text`、`ArgvFuzzCallback`、`fuzz_one` |
 
 ## 心智模型与入口参数 {#mental-model-and-entry-point-arguments}
@@ -139,7 +140,7 @@ fn main() {
 
 | 类型 | 变体 / 字段 | 职责 |
 | --- | --- | --- |
-| `CommandSettings` | `args_override_self`（`true`）、`propagate_version`（`true`）、`args_negate_required`（`false`）、`disable_help_flag`（`false`）、`disable_help_subcommand`（`false`）、`disable_version_flag`（`false`）、`arg_required_else_help`（`false`）、`subcommand_required`（`false`）、`allow_external_subcommands`（`false`）、`allow_negative_numbers`（`false`）、`next_line_help`（`false`）、`color`（`ColorChoice.AutoColor`）、`error_format`（`ErrorFormat.HumanError`）、`topic_separator`（`TopicSeparator.SpaceSep`）、`invocation_style`（`InvocationStyle.GitStyle`） | 逐命令的解析器与帮助行为配置（`Default` 提供标准设置） |
+| `CommandSettings` | 私有/内部解析器与帮助标志（`disable_help_flag`、`disable_version_flag`、`subcommand_required`、`allow_negative_numbers`、`color`、`error_format`、`topic_separator`、`invocation_style` 等；通过 `CommandSettings.default()` 构造） | 逐命令的解析器与帮助行为配置（`Default` 提供标准设置；`spec.vr` 记录/枚举类型派生 `Clone`） |
 | `ColorChoice` | `AutoColor`、`AlwaysColor`、`NeverColor` | ANSI 样式策略 |
 | `ErrorFormat` | `HumanError`、`JsonError`、`RawError` | 诊断输出格式 |
 | `TopicSeparator` | `SpaceSep`、`ColonSep`、`SlashSep` | 子命令分隔符样式 |
@@ -171,7 +172,7 @@ fn main() {
 
 | 方法 | 签名 | 行为 |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | 借用已捕获的标志记录（`values`、`occurrences`） |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | 借用已捕获的标志记录（`CapturedFlag` 的字段 `values` 与 `occurrences` 作用域为 `public(in core.cli)`；在 `core.cli` 外部请使用 `switch_set` / `flag_value`） |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | 当 `occurrences > 0` 时返回 `true` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | 返回 `long` 标志捕获到的第一个值 |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | 返回位置参数 `name` 捕获到的第一个值 |
@@ -254,7 +255,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - 长选项：`--flag value`、`--flag=value`（仅首个 `=` 分隔名称与值，因此 `--mode=λ=x` 得到 `λ=x`，`--mode=` 得到 `""`），以及针对标记了 `.negatable()` 标志的 `--no-flag`。
 - 短选项：`-f value`、`-fvalue`（紧贴值）以及打包开关 `-abc`（每个元数均为 `Exactly(0)`）。
 - 内置短路处理：`--help` / `-h`（除非启用 `disable_help_flag`）与 `--version` / `-V`（除非启用 `disable_version_flag`）。
-- 哨兵记号：`--` 结束选项解析（后续记号落入 `ParseOutcome.trailing`）；单独的 `-` 视作位置参数；当 `CommandSettings.allow_negative_numbers` 为 `true` 时，`-1` 也视作位置参数。
+- 哨兵记号：`--` 结束选项解析（后续记号内部捕获在 `ParseOutcome.trailing` 中，作用域为 `public(in core.cli)`）；单独的 `-` 视作位置参数；当启用 `allow_negative_numbers` 时，`-1` 也视作位置参数。
 
 ### 组合子接口 {#combinator-surface}
 
@@ -278,7 +279,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 
 ## 错误模型与退出码（`core.cli.error`） {#error-model-and-exit-codes-core-cli-error}
 
-`ParseError` 携带一个 `ParseErrorKind`、可选的 `field` 与 `value`、通过 `message(&self) -> &Text` 获取的可读摘要、通过 `diagnostics(&self) -> &[ParseDiagnostic]` 获取的有序提示列表（`DidYouMean`、`ExpectedOneOf`、`ValidRange`、`SeeHelp`、`Note`，各自均实现 `to_text()`），以及 `exit_code(&self) -> ExitCode`。未知标志与未知子命令会自动附加基于 Levenshtein 距离的“你是不是想输入”提示。
+`ParseError`（实现了 `Display` 和 `Debug`）携带一个 `ParseErrorKind`、可选的 `field` 与 `value`、通过 `message(&self) -> &Text` 获取的可读摘要、通过 `diagnostics(&self) -> &[ParseDiagnostic]` 获取的有序提示列表（`DidYouMean`、`ExpectedOneOf`、`ValidRange`、`SeeHelp`、`Note`，各自均实现 `to_text()`），以及 `exit_code(&self) -> ExitCode`。未知标志与未知子命令会自动附加基于 Levenshtein 距离的“你是不是想输入”提示。
 
 ```verum
 mount core.cli.error.{ExitCode, ParseDiagnostic, ParseError, ParseErrorKind};
@@ -297,7 +298,7 @@ fn main() {
 
 ### `ExitCode`（与 `sysexits.h` 对齐） {#exitcode-sysexits-h-alignment}
 
-`ExitCode.code(&self) -> Int` 将每个变体映射为其 POSIX 退出状态码。便捷辅助方法 `ExitCode.ok()`、`ExitCode.usage()` 与 `ExitCode.fail()` 也可分别构造 `Ok`、`Usage` 和 `GenericError`；任意状态码可使用 `ExitCode.Custom(n)` 或 `core.base.env.exit(n)`。
+`ExitCode`（实现了 `Display` 和 `Debug`）通过 `ExitCode.code(&self) -> Int` 将每个变体映射为其 POSIX 退出状态码。便捷辅助方法 `ExitCode.ok()`、`ExitCode.usage()` 与 `ExitCode.fail()` 也可分别构造 `Ok`、`Usage` 和 `GenericError`；任意状态码可使用 `ExitCode.Custom(n)` 或 `core.base.env.exit(n)`。
 
 | 变体 | 退出码 | 含义 |
 | --- | ---: | --- |
@@ -397,7 +398,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | 条目 | 签名 / 变体 | 用途 |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`、`with_prompt(p: Text)`；字段 `prompt`、`enable_history`（`true`）、`history_max`（`1000`）、`verbose_errors`（`false`） | 会话配置（默认提示符 `"<app_name>> "`） |
+| `ReplConfig` | `new(app_name: Text)`、`with_prompt(p: Text)` *（私有字段：`prompt`、`enable_history` = `true`、`history_max` = `1000`、`verbose_errors` = `false`）* | 会话配置（默认提示符 `"<app_name>> "`） |
 | `ReplState` | `new(cfg: ReplConfig)`、`push_history(&mut self, line: Text)` | 会话内历史缓冲区 |
 | `LineAction` | `Quit`、`Skip`、`ShowHelp`、`ShowHistory`、`Forward(List<Text>)` | 原始输入行的分类结果 |
 | `classify` | `fn(line: &Text) -> LineAction` | 识别 `:exit`/`:quit`/`:q`、`:help`/`?`、`:history`/`:h`，或转发分词后的 argv |

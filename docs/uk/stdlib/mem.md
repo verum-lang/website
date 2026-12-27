@@ -6,7 +6,7 @@ status: partial
 status_detail: "Компонування CBGR ThinRef/FatRef, маски повноважень, арени з поколіннями, вказівники небезпеки, вивільнення пам'яті за епохами та класи розмірів алокатора мають часткове (partial) покриття в інтерпретаторі та нативному виконанні в межах core-tests/mem/*."
 locale: "uk"
 canonicalId: "stdlib/mem"
-canonicalSha256: "d2b6fe42891a92bf"
+canonicalSha256: "69e3925bca3410ef"
 slug: "/uk/docs/stdlib/mem"
 ---
 
@@ -376,10 +376,10 @@ type Allocator is protocol {
 * протокол приймає **`size` і `align` окремо**, а не `Layout` —
   `Layout` є допоміжним типом для коду контейнерів, а не частиною цього
   протоколу;
-* `alloc` повертає **трійку** `(ptr, generation, capabilities)`, а не
-  голий вказівник. Це саме ті три поля, які потрібні `ThinRef`, тож
-  сторона виклику будує посилання з власної відповіді алокатора замість того,
-  щоб повторно зчитувати заголовок.
+* `alloc` повертає **трійку** `(ptr, generation, epoch)`, а не
+  голий вказівник. Це компоненти вказівника, покоління та епохи,
+  потрібні для побудови валідованого `ThinRef` безпосередньо з відповіді
+  алокатора замість того, щоб повторно зчитувати заголовок.
 
 `GlobalAllocator` є реалізацією за замовчуванням; він переадресовує виклики до
 `cbgr_alloc` і споріднених функцій нижче.
@@ -388,8 +388,8 @@ type Allocator is protocol {
 
 ```verum
 type Layout is {
-    size_:  Int,   // байти
-    align_: Int,   // байти (степінь двійки)
+    public size_:  Int,   // байти
+    public align_: Int,   // байти (степінь двійки)
 };
 
 implement Layout {
@@ -415,16 +415,16 @@ implement Layout {
 
 ```verum
 type AllocError is
-    | OutOfMemory        { requested: Int }
-    | InvalidSize        { size: Int }
-    | InvalidAlignment   { alignment: Int }
-    | MmapFailed         { code: Int }
-    | MunmapFailed       { code: Int }
+    | OutOfMemory        { public requested: Int }
+    | InvalidSize        { public size: Int }
+    | InvalidAlignment   { public alignment: Int }
+    | MmapFailed         { public code: Int }
+    | MunmapFailed       { public code: Int }
     | PageExhausted
     | InvalidPointer
-    | CapacityOverflow   { requested: Int }
-    | UnsupportedOs      { op: Text }
-    | AllocationTooLarge { requested: Int, max_size: Int }
+    | CapacityOverflow   { public requested: Int }
+    | UnsupportedOs      { public op: Text }
+    | AllocationTooLarge { public requested: Int, public max_size: Int }
     ;
 
 e.message() -> Text          // людиночитне повідомлення

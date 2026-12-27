@@ -365,10 +365,11 @@ poll. If the checker cannot establish that lifetime, the call receives `E312`.
 
 The task APIs are declared in
 [`core.async.task`](https://github.com/verum-lang/verum/blob/main/core/async/task.vr).
-`TaskId` is opaque: obtain it from `Task.id()` or `JoinHandle.id()`, compare
-identifiers with `PartialEq` / `Eq`, and use `as_int()` to read their numeric
-identity. Its field and constructor are private. `JoinError` also supports
-`PartialEq` and `Eq`; its cases are `Cancelled` and `Panicked`.
+Obtain a `TaskId` from `Task.id()`, `JoinHandle.id()`, or `TaskId.new()` (its
+`public id: Int` field is readable directly or via `as_int()`), and compare or
+hash identifiers via `PartialEq`, `Eq`, `Hash`, and `Debug`. `JoinError`
+implements `PartialEq`, `Eq`, `Debug`, and `Display`; its cases are `Cancelled`
+and `Panicked`.
 
 | Operation | Result / behavior |
 | --- | --- |
@@ -377,6 +378,7 @@ identity. Its field and constructor are private. `JoinError` also supports
 | `spawn_detached(future)` | Starts a task without a join handle |
 | `yield_now()` | `YieldNow`, a cooperative scheduling future |
 | `h.cancel()` | Requests cancellation of a `JoinHandle` |
+| `h.detach()` | Detaches the handle so the task keeps running independently |
 | `h.is_finished()` | `Bool` |
 | `h.id()` | `TaskId` |
 | `h.await` | `Result<T, JoinError>` through the handle's `Future` implementation |
@@ -417,6 +419,7 @@ set.spawn(task_b());
 // with `Output = Result<T, JoinError>`. Awaiting it yields the FIRST
 // task to finish and removes that task from the set, so the loop
 // condition is emptiness. There is no `join_next`.
+// Also exposes `len()`, `cancel_all()`, and `detach_all()`.
 while !set.is_empty() {
     let res = set.await;
     match res {
@@ -442,7 +445,7 @@ Dropping the receiver makes `try_send(value)` return the unsent value in
 
 ```verum
 channel<T>() -> (Sender<T>, Receiver<T>)                // unbounded (`core.async`)
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async.channel`)
 unbounded_channel<T>()                                  // alias in `core.async.channel`
 bounded_channel<T>(cap)                                 // alias in `core.async.channel`
 
@@ -453,7 +456,7 @@ tx.send_timeout(value, d) -> Result<(), SendError<T>>     // with deadline
 
 // Async API — awaitable with waker-based backpressure
 tx.send_async(value) -> SendFut<T>                        // Future<Result<(), SendError<T>>>
-tx.send_cancellable(value, &token)                        // Future; Err(Cancelled) on token fire
+tx.send_cancellable(value, &token).await                  // Result<(), CancellableSendError<T>>
 tx.closed() -> ChannelClosed<T>                           // Future<()>; completes on close
 
 // Inspection
@@ -462,12 +465,14 @@ tx.is_disconnected() -> Bool
 tx.capacity() -> Maybe<Int>
 tx.len() -> Int
 
-// Receiver
+// Receiver (also implements Future<Output = Maybe<T>> and AsyncIterator<Item = T>)
 rx.recv() -> Maybe<T>                                     // sync blocking
 rx.recv_fut() -> RecvFut<T>                               // explicit async Future
-rx.recv_cancellable(&token)                               // Future; Err(Cancelled) on token fire
-rx.recv_many(&mut buf, max) -> Int                        // batch-drain in one lock
+rx.recv_cancellable(&token).await                         // Result<Maybe<T>, CancellationError>
+rx.recv_many(&mut buf, max) -> Int                        // batch-drain into buf in one lock
+rx.recv_batch(max) -> List<T>                             // batch-drain returning List<T>
 rx.try_recv() -> Result<T, TryRecvError>                  // Empty | Disconnected
+rx.close() / rx.len() / rx.is_empty() / rx.is_closed()
 
 // Receiver implements Stream<Item = T> — works with `for await msg in rx { ... }`
 // and all StreamExt combinators (map, filter, take, etc.).
@@ -604,15 +609,15 @@ type StreamExt is protocol extends Stream { ... };
 ### Factories
 
 ```verum
-iter(iterable) -> Iter<I>                    // any IntoIterator
+iter(iterator) -> StreamIter<I>              // requires I: Iterator
 once(item) -> StreamOnce<T>
 once_future(fut) -> OnceFuture<Fut>
-empty<T>() -> StreamEmpty
+empty<T>() -> StreamEmpty<T>
 repeat(item) -> StreamRepeat<T>              // infinite (T: Clone)
 stream_repeat_n(item, n) -> StreamRepeatN<T>
-from_fn(|| produce_next()) -> StreamFromFn
-poll_fn(|cx| ...) -> StreamFromFn
-stream_unfold(initial, step) -> StreamUnfold
+from_fn(|| produce_next()) -> StreamFromFn<F>
+poll_fn(|cx| ...) -> StreamPollFn<F>
+stream_unfold(initial, step) -> StreamUnfold<St, F, Fut>
 interval(period_ms: Int) -> StreamInterval   // lightweight stream placeholder; for timed intervals use core.async.interval.interval(Duration)
 ```
 
@@ -687,9 +692,10 @@ s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
 s.reduce(|a, b| ...) -> StreamReduce<Self, F>
 s.collect<C>() -> StreamCollect<Self, C>
 s.find(|x| pred) -> StreamFind<Self, P>
+s.find_map(|x| ...) -> StreamFindMap<Self, F, B>
 s.any(|x| pred) / s.all(|x| pred)
-s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> StreamPosition<Self, P>
+s.count() / s.first() / s.last() / s.nth(n)
+s.min() / s.max() / s.sum() / s.product()
 ```
 
 `StreamExt.next(&mut self)` returns a `StreamNext<Self>` future whose `Output`
@@ -942,12 +948,12 @@ check, or a `CancelScope` exit.
 ```verum
 // Source for a cancellation flag.
 CancellationTokenSource.new()
+CancellationTokenSource.linked_to(&parent)            // static constructor; child source propagating from parent
   .token()     -> CancellationToken                  // observer handle (clone-cheap)
   .cancel()                                          // with default CancelReason.Cancelled
   .cancel_with(reason)
   .is_cancelled() -> Bool
   .reason() -> Maybe<CancelReason>
-  .linked_to(&parent)                                 // child source, propagates from parent
 
 // Handle for observing or cancelling the shared flag.
 token: CancellationToken
@@ -990,6 +996,8 @@ type CancelReason is
     | Aborted(Text);
 ```
 
+`CancelReason` implements `Clone`, `Display`, `Debug`, `PartialEq`, and `Eq`,
+and exposes `message(&self) -> Maybe<&Text>` and `is_timeout(&self) -> Bool`.
 Children of a cancelled parent see `ParentCancelled` — not the parent's
 own reason. This makes structured traceability explicit.
 
@@ -1181,7 +1189,7 @@ type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
 type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` also aliases `SelectTimeoutError` as `TimeoutError`)
-type ExecutionEnv is { ... };              // θ+ context
+// ExecutionEnv lives in `core.runtime.env` (`core.runtime`), not `core.async.executor`.
 
 RuntimeBuilder.new() -> RuntimeBuilder
 builder.stack_size(bytes).max_tasks(n)
@@ -1198,7 +1206,7 @@ Within a running `AsyncRuntime`, `.await` on a `Future` gives it a waker. While 
 ### Global helpers
 
 ```verum
-block_on(future) -> Output                 // uses default runtime
+block_on(future) -> Output                 // standalone polling loop with noop_context(); does not enter AsyncRuntime
 spawn(future) -> JoinHandle<T>
 current_runtime() -> Maybe<&AsyncRuntime>
 ```

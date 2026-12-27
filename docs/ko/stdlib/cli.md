@@ -7,7 +7,7 @@ status_detail: "인터프리터 단위 테스트는 core.cli.error의 ExitCode, 
 slug: "/ko/docs/stdlib/cli"
 locale: "ko"
 canonicalId: "stdlib/cli"
-canonicalSha256: "7623520588688341"
+canonicalSha256: "3556f445c9ad28a4"
 ---
 
 # `core.cli` — 선언형 CLI 프레임워크 {#core-cli-declarative-cli-framework}
@@ -111,6 +111,7 @@ fn main() {
 | `core.cli.sat` | `BoolFormula`, `EvalResult`, `SatResult`, 생성자, `collect_vars`, `evaluate`, `solve`, `is_sat`, `is_unsat`, `find_model`, `is_valid`, `render_assignment` |
 | `core.cli.smt_verify` | `Property`, `all_properties`, `verify_smt`, `verify_smt_all`, `verify_full` |
 | `core.cli.derive` | `FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref` |
+| `core.cli.example` | 실행 가능한 CLI 명세 및 디스패치 예제 |
 | `core.cli.testing` | `SimResult`, `try_parse`, `argv_of`, `snapshot_help`, `snapshot_text`, `ArgvFuzzCallback`, `fuzz_one` |
 
 ## 멘탈 모델과 진입점 인자 {#mental-model-and-entry-point-arguments}
@@ -146,7 +147,7 @@ CLI 프로그램은 `CommandSpec` 노드의 트리입니다. 각 명령은 위�
 
 | 타입 | 배리언트 / 필드 | 역할 |
 | --- | --- | --- |
-| `CommandSettings` | `args_override_self` (`true`), `propagate_version` (`true`), `args_negate_required` (`false`), `disable_help_flag` (`false`), `disable_help_subcommand` (`false`), `disable_version_flag` (`false`), `arg_required_else_help` (`false`), `subcommand_required` (`false`), `allow_external_subcommands` (`false`), `allow_negative_numbers` (`false`), `next_line_help` (`false`), `color` (`ColorChoice.AutoColor`), `error_format` (`ErrorFormat.HumanError`), `topic_separator` (`TopicSeparator.SpaceSep`), `invocation_style` (`InvocationStyle.GitStyle`) | 명령별 파서 및 도움말 동작(`Default`가 표준 설정 제공) |
+| `CommandSettings` | 비공개/내부 파서 및 도움말 플래그(`disable_help_flag`, `disable_version_flag`, `subcommand_required`, `allow_negative_numbers`, `color`, `error_format`, `topic_separator`, `invocation_style` 등; `CommandSettings.default()`를 통해 생성) | 명령별 파서 및 도움말 동작(`Default`가 표준 설정 제공; `spec.vr` 레코드/열거형 타입은 `Clone` 파생) |
 | `ColorChoice` | `AutoColor`, `AlwaysColor`, `NeverColor` | ANSI 스타일링 정책 |
 | `ErrorFormat` | `HumanError`, `JsonError`, `RawError` | 진단 출력 형식 |
 | `TopicSeparator` | `SpaceSep`, `ColonSep`, `SlashSep` | 하위 명령 구분자 스타일 |
@@ -178,7 +179,7 @@ CLI 프로그램은 `CommandSpec` 노드의 트리입니다. 각 명령은 위�
 
 | 메서드 | 시그니처 | 동작 |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | 캡처된 플래그 레코드(`values`, `occurrences`)를 대여 |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | 캡처된 플래그 레코드를 대여(`CapturedFlag` 필드 `values`와 `occurrences`는 `public(in core.cli)` 범위로 제한됨; `core.cli` 외부에서는 `switch_set` / `flag_value` 사용) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `occurrences > 0`일 때 `true` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | `long`에 대해 첫 번째로 캡처된 값 |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | 위치 인자 `name`에 대해 첫 번째로 캡처된 값 |
@@ -262,7 +263,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - 긴 옵션: `--flag value`, `--flag=value` (첫 번째 `=`만 이름과 값을 구분하므로 `--mode=λ=x`는 `λ=x`, `--mode=`는 `""`를 산출), `.negatable()`로 표시된 플래그에 대한 `--no-flag`.
 - 짧은 옵션: `-f value`, `-fvalue` (붙여 쓴 값), 그리고 묶음 스위치 `-abc` (각각 `Exactly(0)` 인자 수).
 - 내장 단락 처리: `--help` / `-h` (`disable_help_flag`가 설정되지 않은 경우) 및 `--version` / `-V` (`disable_version_flag`가 설정되지 않은 경우).
-- 구분자(sentinel): `--`는 옵션 파싱을 종료하고(이후 토큰은 `ParseOutcome.trailing`으로 이동), 단독 `-`는 위치 인자로 취급하며, `CommandSettings.allow_negative_numbers`가 `true`이면 `-1`도 위치 인자로 취급합니다.
+- 구분자(sentinel): `--`는 옵션 파싱을 종료하고(이후 토큰은 `public(in core.cli)` 범위의 `ParseOutcome.trailing`에 내부적으로 캡처됨), 단독 `-`는 위치 인자로 취급하며, `allow_negative_numbers`가 활성화되면 `-1`도 위치 인자로 취급합니다.
 
 ### 콤비네이터 표면 {#combinator-surface}
 
@@ -286,7 +287,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 
 ## 오류 모델 및 종료 코드 (`core.cli.error`) {#error-model-and-exit-codes-core-cli-error}
 
-`ParseError`는 `ParseErrorKind`, 선택적 `field` 및 `value`, `message(&self) -> &Text`를 통한 사람용 요약, 정렬된 `diagnostics(&self) -> &[ParseDiagnostic]` 힌트(`DidYouMean`, `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, 각각 `to_text()` 구현), 그리고 `exit_code(&self) -> ExitCode`를 보유합니다. 알 수 없는 플래그와 알 수 없는 하위 명령에는 Levenshtein 기반 유사 제안 힌트가 자동으로 부착됩니다.
+`ParseError`(`Display` 및 `Debug` 구현)는 `ParseErrorKind`, 선택적 `field` 및 `value`, `message(&self) -> &Text`를 통한 사람용 요약, 정렬된 `diagnostics(&self) -> &[ParseDiagnostic]` 힌트(`DidYouMean`, `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, 각각 `to_text()` 구현), 그리고 `exit_code(&self) -> ExitCode`를 보유합니다. 알 수 없는 플래그와 알 수 없는 하위 명령에는 Levenshtein 기반 유사 제안 힌트가 자동으로 부착됩니다.
 
 ```verum
 mount core.cli.error.{ExitCode, ParseDiagnostic, ParseError, ParseErrorKind};
@@ -305,7 +306,7 @@ fn main() {
 
 ### `ExitCode` (`sysexits.h` 준거) {#exitcode-sysexits-h-alignment}
 
-`ExitCode.code(&self) -> Int`는 각 배리언트를 POSIX 종료 상태로 매핑합니다. 편의 헬퍼 `ExitCode.ok()`, `ExitCode.usage()`, `ExitCode.fail()` 역시 `Ok`, `Usage`, `GenericError`를 생성하며, 임의의 상태 코드는 `ExitCode.Custom(n)`이나 `core.base.env.exit(n)`을 사용합니다.
+`ExitCode`(`Display` 및 `Debug` 구현)는 `ExitCode.code(&self) -> Int`를 통해 각 배리언트를 POSIX 종료 상태로 매핑합니다. 편의 헬퍼 `ExitCode.ok()`, `ExitCode.usage()`, `ExitCode.fail()` 역시 `Ok`, `Usage`, `GenericError`를 생성하며, 임의의 상태 코드는 `ExitCode.Custom(n)`이나 `core.base.env.exit(n)`을 사용합니다.
 
 | 배리언트 | 코드 | 의미 |
 | --- | ---: | --- |
@@ -405,7 +406,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | 항목 | 시그니처 / 배리언트 | 목적 |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`; 필드 `prompt`, `enable_history` (`true`), `history_max` (`1000`), `verbose_errors` (`false`) | 세션 구성(기본 프롬프트 `"<app_name>> "`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(비공개 필드: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | 세션 구성(기본 프롬프트 `"<app_name>> "`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | 세션 내 이력 버퍼 |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | 원시 입력 줄의 분류 |
 | `classify` | `fn(line: &Text) -> LineAction` | `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`를 인식하거나 토큰화된 argv를 전달 |

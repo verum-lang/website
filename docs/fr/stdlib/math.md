@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de conformité dans l'interpréteur passent pour core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete) ; tensor, ieee754_deterministic, distributed et autodiff ont une couverture partial ; simple, checked et category_finite sont regression-only ; les sous-arbres mathématiques restants portent des suites unverified dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/math"
-canonicalSha256: "6162765e272a349c"
+canonicalSha256: "2c1c2ff028395215"
 slug: "/fr/docs/stdlib/math"
 ---
 
@@ -211,7 +211,7 @@ voir `core.math.libm` ou `core.math.elementary`.
 ### `math.integers` {#math-integers}
 
 ```verum
-type DivMode is Truncate | Floor | Ceiling | Euclidean;
+public type DivMode is Truncate | Floor | Ceiling | Euclidean;
 
 div_floor(a, b)         div_ceiling(a, b)
 div_euclidean(a, b)     mod_euclidean(a, b)   mod_floor(a, b)
@@ -220,7 +220,7 @@ div(a, b, mode: DivMode)                      divmod(a, b) -> (q, r)
 gcd(a, b) -> Int        gcd_binary(a, b) -> Int      lcm(a, b) -> Int
 gcd_extended(a, b) -> (gcd, x, y)                  // ax + by = gcd
 mod_inverse(a, m) -> Maybe<Int>
-mod_pow(base, exp, m) -> Int
+pow_mod(base, exp, m) -> Int                       // core.math.number_theory fournit mod_pow
 ```
 
 `gcd`, `gcd_binary` et `lcm` renvoient des entiers signés positifs ou nuls. Ils paniquent si
@@ -522,15 +522,15 @@ assert(rows[1][0] == 4);
 
 ```verum
 // Niveau 1 (opérations vectorielles)
-dot(a, b) -> T                          nrm2(a) -> T           asum(a) -> T
+dot(a, b) -> T                          nrm2(a) -> R           asum(a) -> R
 iamax(a) -> Int                          // indice du max |élément|
 scal(alpha, a)                            axpy(alpha, x, y)      // y := αx + y
 copy(src, dst)                            swap(a, b)
-rotg(a, b) -> (c, s)                     rot(x, y, c, s)
+rotg(a, b) -> (r, z, c, s)               rot(x, y, c, s)
 
 // Niveau 2 (matrice-vecteur)
 gemv(trans, alpha, A, x, beta, y)        // y := α op(A) x + β y
-trsv(upper, A, x)                         // résolution triangulaire
+trsv(uplo, trans, diag, A, x)            // résolution triangulaire
 ger(alpha, x, y, A)                       // A := α x yᵀ + A
 syr(alpha, x, A)                           // rang-1 symétrique
 
@@ -949,7 +949,7 @@ effectue un tirage par logit et renvoie un indice de classe entier pour chaque l
 ## Couche 5 — GPU {#layer-5-gpu}
 
 `get_registry()` découvre les périphériques lors de son premier appel et renvoie un
-instantané partagé. Le CPU occupe l'indice zéro. `get_device(DeviceId.cpu())` renvoie les
+instantané partagé. Le CPU occupe l'indice zéro. `get_registry().get_device(DeviceId.cpu())` renvoie les
 informations de son processeur, et `select_device(DeviceSelector.ByIndex(i))` renvoie `None`
 pour un indice au-delà du registre. Dans l'interpréteur par défaut, les allocations et
 copies sur `DeviceId.cpu()` utilisent la mémoire hôte. L'énumération des GPU physiques via
@@ -1344,12 +1344,13 @@ Les fonctions d'activation incluent `relu`, `gelu`, `silu`, `sigmoid`, `softmax_
 ### `math.ssm` — modèles à espace d'états {#math-ssm-state-space-models}
 
 ```verum
-S4.new(dim, state_dim, kernel) / Mamba.new(dim, state_dim, conv_dim)
-BiMambaBlock.new(dim, state_dim)       Jamba.new(...)       // hybride SSM + attention
+S4Layer<D, N>.dplr_init()
+Mamba<D, N>.new(vocab_size, n_layers, expand_factor, conv_kernel)
+BiMambaBlock<D, N>.new(expand_factor, conv_kernel)
+MoELayer<D, H, E>.new(strategy, activation, balance_loss, capacity_factor)
 
-MoELayer.new(num_experts, dim, routing: RoutingStrategy)
-RoutingStrategy is TopK(k) | Hash(buckets) | Learned;
-BalanceLoss.new(num_experts)
+public type RoutingStrategy is TopK { k: USize } | ExpertChoice { k: USize } | SoftMoE;
+public type BalanceLoss is Auxiliary { coefficient: Float } | ZLoss { coefficient: Float } | Combined { aux: Float, z: Float };
 ```
 
 ### `math.distributed` {#math-distributed}
@@ -1565,11 +1566,11 @@ LLMAgent.new(model, tokenizer, system_prompt)
 ReActAgent.new(model, tokenizer)
 MemoryStore.new(embedding_model, embedding_dimension)
 
-flash_attention(q, k, v, scale) / paged_attention(...)
+flash_attention(q, k, v, causal) / paged_attention(...)
 sample_top_p(logits, p) / sample_temperature(logits, t) / sample_greedy(logits)
 
-type ChatMessage is { role: AgentRole, content: MessageContent };
-type FunctionSchema is { name: Text, parameters: JsonSchema };
+type ChatMessage is { role: AgentRole, content: MessageContent, name: Maybe<Text> };
+type FunctionSchema is { name: Text, description: Text, parameters: JsonSchema };
 type ExecutableTool is protocol {
     fn schema(&self) -> FunctionSchema;
     fn execute(&self, arguments: Text) -> Result<JsonValue, Error>;
@@ -1644,7 +1645,7 @@ Utilisez `ClassificationResult.new()` pour créer un résultat vide. Appelez
 ### `math.rag` {#math-rag}
 
 ```verum
-Document { id, content, embedding, metadata }
+public type Document is { public id: Text, public content: Text, public metadata: Map<Text, Value>, public embedding: Maybe<DynTensor<Float>> };
 VectorStore is protocol { ... };
 HNSWIndex.new(dim, m, ef_construction)
 TextChunker.new(chunk_size, overlap)
@@ -2066,7 +2067,7 @@ Les modules de cette branche combinent deux types distincts de déclarations :
 | `frameworks/` | Anneau 5 (`frameworks.msfs.key_symbols` en Anneau 2) | Paquets de citations externes : `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (méta-classificateur), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts` ; sous-répertoires imbriqués `owl2_fs/` (sémantique directe OWL 2 du W3C à travers `types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion`), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`) ; et catalogue d'exécution `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | Presque exclusivement des axiomes `@framework` associés à des assistants de registre purs à l'exécution (`registry.vr`). |
 | `foundations/` | Anneau 5 | `self_recognition` — miroir paramétré par témoins des règles du noyau Verum (`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | Axiomes `@framework(diakrisis, ...)` uniquement (aucune déclaration `theorem` prouvée). |
 | `rich_s/` | Anneau 2 | Porteurs raisonnables de métathéorie riche `(R1)`–`(R5)` (`conditions` : `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), membres canoniques (`examples` : ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, Lurie ∞-topos, cohesive, NCG, motivic) et contre-témoins d'indépendance (`non_examples`). | Axiomes `@framework(msfs, ...)` uniquement. |
-| `s_definable/` | Anneau 2 | Classe `S_S` des structures S-définissables (`class_s_s` : `SSMembership`, `RefinedSSMembership`), axiomes et porteur du Lemme 3.4 (`axioms`, `lemma_3_4` : `FormallySDefinable`) et `theorems`. | Mixte : `class_s_s`, `axioms` et `lemma_3_4` déclarent des axiomes `@framework(msfs, ...)` ; `theorems.vr` contient des `theorem`s prouvés (`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`). |
+| `s_definable/` | Anneau 2 | Classe `S_S` des structures S-définissables (`class_s_s` : `SSMembership`, `RefinedSSMembership`), axiomes et porteur du Lemme 3.4 (`axioms`, `lemma_3_4` : `FormallySDefinable`) et `theorems`. | Mixte : `class_s_s` et `axioms` déclarent des axiomes `@framework(msfs, ...)` ; `lemma_3_4.vr` réexporte ces axiomes et prouve `msfs_lemma_3_4_outputs_in_s_s_global` ; `theorems.vr` prouve `msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global` et `msfs_refined_ss_depth_nonneg`. |
 
 ### Modules Diakrisis et MSFS de premier niveau {#top-level-diakrisis-and-msfs-modules}
 

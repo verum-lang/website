@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las reexportaciones del paraguas, URL, CIDR, caché HTTP, rangos HTTP y plantillas URI están verificados en el intérprete; las suites de TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket tienen cobertura partial o regression-only a la espera de arneses completos entre niveles y con sockets reales."
 locale: "es"
 canonicalId: "stdlib/net"
-canonicalSha256: "06055d206fe21dd4"
+canonicalSha256: "d78f549fef193e28"
 slug: "/es/docs/stdlib/net"
 ---
 
@@ -208,9 +208,10 @@ fn query_dns() -> Result<(), DnsError> {
 
     let entries = resolver.query(&"example.com", DnsRecordType.MX)?;
     for entry in entries.iter() {
+        // DnsRecordEntry tiene campos públicos `record: DnsRecord` y `ttl: Int`.
         // record_type() devuelve un Text propio con el mnemónico ("A", "AAAA", "MX", ...).
         let kind = entry.record.record_type();
-        print(f"{entry.name} ({kind}, ttl={entry.ttl})");
+        print(f"MX record ({kind}, ttl={entry.ttl})");
     }
     Result.Ok(())
 }
@@ -265,7 +266,7 @@ mount core.net.tls.{TlsConfig, TlsStream, TlsVersion, SystemCerts, LegacyTlsErro
 async fn connect_tls(host: &Text) -> Result<TlsStream, LegacyTlsError> {
     let tcp = match TcpStream.connect_async((host, 443)).await {
         Result.Ok(s) => s,
-        Result.Err(e) => return Result.Err(LegacyTlsError.Io(e)),
+        Result.Err(e) => return Result.Err(LegacyTlsError.IoFailure(f"{e}")),
     };
 
     let config = TlsConfig.client()

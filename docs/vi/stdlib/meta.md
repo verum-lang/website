@@ -6,7 +6,7 @@ status: partial
 status_detail: "Tuân thủ trên trình thông dịch bao phủ các bề mặt dữ liệu thuần trên core.meta (một phần trên attribute, quote, span, token và contexts; chỉ hồi quy trên mod, reflection, tactic, oracle, diakrisis_attrs và framework_hygiene). Các bộ điều phối ngữ cảnh do trình biên dịch cung cấp thực thi bên trong bộ đánh giá meta tại thời điểm biên dịch của trình biên dịch thay vì thư viện runtime độc lập."
 locale: "vi"
 canonicalId: "stdlib/meta"
-canonicalSha256: "3a6e6d7d5dcb595f"
+canonicalSha256: "ced619b67fdbe4a6"
 slug: "/vi/docs/stdlib/meta"
 ---
 
@@ -313,9 +313,9 @@ public type Spacing is
     | Alone;        // tách biệt với token tiếp theo
 
 public type Literal is
-    | Int { value: Int, suffix: Maybe<Text> }
-    | Float { value: Float64, suffix: Maybe<Text> }
-    | String { value: Text, kind: StringKind }   // Normal | Format | Raw | RawFormat
+    | Int { public value: Int, public suffix: Maybe<Text> }
+    | Float { public value: Float64, public suffix: Maybe<Text> }
+    | String { public value: Text, public kind: StringKind }   // Normal | Format | Raw | RawFormat
     | Char(Char)
     | Bool(Bool)
     | ByteString(Bytes);
@@ -637,12 +637,12 @@ Khác với `core.meta.quote` (vốn thao tác trên luồng token AST của tr�
 
 ```verum
 public type MetaTerm is
-    | Quote  { payload: Text }
-    | Splice { inner: Heap<MetaTerm> }
-    | Reflect { goal_name: Text }
-    | Custom { name: Text, arg: Heap<MetaTerm> }
-    | Seq    { first: Heap<MetaTerm>, second: Heap<MetaTerm> }
-    | Const  { payload: Text };
+    | Quote  { public payload: Text }
+    | Splice { public inner: Heap<MetaTerm> }
+    | Reflect { public goal_name: Text }
+    | Custom { public name: Text, public arg: Heap<MetaTerm> }
+    | Seq    { public first: Heap<MetaTerm>, public second: Heap<MetaTerm> }
+    | Const  { public payload: Text };
 ```
 
 | Nhóm | Các hàm |

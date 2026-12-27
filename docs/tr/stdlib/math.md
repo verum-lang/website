@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete) için geçer; tensor, ieee754_deterministic, distributed ve autodiff partial kapsama sahiptir; simple, checked ve category_finite regression-only durumundadır; kalan matematik alt ağaçları INVENTORY.md içinde unverified paketler taşır."
 locale: "tr"
 canonicalId: "stdlib/math"
-canonicalSha256: "6162765e272a349c"
+canonicalSha256: "2c1c2ff028395215"
 slug: "/tr/docs/stdlib/math"
 ---
 
@@ -215,7 +215,7 @@ genel amaçlı aşkın fonksiyonlar için `core.math.libm` veya
 ### `math.integers` {#math-integers}
 
 ```verum
-type DivMode is Truncate | Floor | Ceiling | Euclidean;
+public type DivMode is Truncate | Floor | Ceiling | Euclidean;
 
 div_floor(a, b)         div_ceiling(a, b)
 div_euclidean(a, b)     mod_euclidean(a, b)   mod_floor(a, b)
@@ -224,7 +224,7 @@ div(a, b, mode: DivMode)                      divmod(a, b) -> (q, r)
 gcd(a, b) -> Int        gcd_binary(a, b) -> Int      lcm(a, b) -> Int
 gcd_extended(a, b) -> (gcd, x, y)                  // ax + by = gcd
 mod_inverse(a, m) -> Maybe<Int>
-mod_pow(base, exp, m) -> Int
+pow_mod(base, exp, m) -> Int                       // core.math.number_theory mod_pow sağlar
 ```
 
 `gcd`, `gcd_binary` ve `lcm` negatif olmayan işaretli tam sayılar döndürür.
@@ -533,15 +533,15 @@ assert(rows[1][0] == 4);
 
 ```verum
 // Level 1 (vector ops)
-dot(a, b) -> T                          nrm2(a) -> T           asum(a) -> T
+dot(a, b) -> T                          nrm2(a) -> R           asum(a) -> R
 iamax(a) -> Int                          // index of max |element|
 scal(alpha, a)                            axpy(alpha, x, y)      // y := αx + y
 copy(src, dst)                            swap(a, b)
-rotg(a, b) -> (c, s)                     rot(x, y, c, s)
+rotg(a, b) -> (r, z, c, s)               rot(x, y, c, s)
 
 // Level 2 (matrix-vector)
 gemv(trans, alpha, A, x, beta, y)        // y := α op(A) x + β y
-trsv(upper, A, x)                         // triangular solve
+trsv(uplo, trans, diag, A, x)            // triangular solve
 ger(alpha, x, y, A)                       // A := α x yᵀ + A
 syr(alpha, x, A)                           // symmetric rank-1
 
@@ -1020,7 +1020,7 @@ dizini döndürür.
 ## Katman 5 — GPU {#layer-5-gpu}
 
 `get_registry()` ilk çağrısında aygıtları keşfeder ve paylaşılan bir anlık
-görüntü döndürür. CPU sıfır dizinini işgal eder. `get_device(DeviceId.cpu())`
+görüntü döndürür. CPU sıfır dizinini işgal eder. `get_registry().get_device(DeviceId.cpu())`
 işlemci bilgisini döndürür ve `select_device(DeviceSelector.ByIndex(i))`
 kayıt defterinin ötesindeki bir dizin için `None` döndürür. Varsayılan
 yorumlayıcıda `DeviceId.cpu()` üzerindeki bellek ayırmalar ve kopyalamalar
@@ -1455,12 +1455,13 @@ Etkinleştirme fonksiyonları `relu`, `gelu`, `silu`, `sigmoid`,
 ### `math.ssm` — durum uzayı modelleri {#math-ssm-state-space-models}
 
 ```verum
-S4.new(dim, state_dim, kernel) / Mamba.new(dim, state_dim, conv_dim)
-BiMambaBlock.new(dim, state_dim)       Jamba.new(...)       // hybrid SSM + attention
+S4Layer<D, N>.dplr_init()
+Mamba<D, N>.new(vocab_size, n_layers, expand_factor, conv_kernel)
+BiMambaBlock<D, N>.new(expand_factor, conv_kernel)
+MoELayer<D, H, E>.new(strategy, activation, balance_loss, capacity_factor)
 
-MoELayer.new(num_experts, dim, routing: RoutingStrategy)
-RoutingStrategy is TopK(k) | Hash(buckets) | Learned;
-BalanceLoss.new(num_experts)
+public type RoutingStrategy is TopK { k: USize } | ExpertChoice { k: USize } | SoftMoE;
+public type BalanceLoss is Auxiliary { coefficient: Float } | ZLoss { coefficient: Float } | Combined { aux: Float, z: Float };
 ```
 
 ### `math.distributed` {#math-distributed}
@@ -1707,11 +1708,11 @@ LLMAgent.new(model, tokenizer, system_prompt)
 ReActAgent.new(model, tokenizer)
 MemoryStore.new(embedding_model, embedding_dimension)
 
-flash_attention(q, k, v, scale) / paged_attention(...)
+flash_attention(q, k, v, causal) / paged_attention(...)
 sample_top_p(logits, p) / sample_temperature(logits, t) / sample_greedy(logits)
 
-type ChatMessage is { role: AgentRole, content: MessageContent };
-type FunctionSchema is { name: Text, parameters: JsonSchema };
+type ChatMessage is { role: AgentRole, content: MessageContent, name: Maybe<Text> };
+type FunctionSchema is { name: Text, description: Text, parameters: JsonSchema };
 type ExecutableTool is protocol {
     fn schema(&self) -> FunctionSchema;
     fn execute(&self, arguments: Text) -> Result<JsonValue, Error>;
@@ -1791,7 +1792,7 @@ kabul eder ve eksik bir etiket için `false` döndürür.
 ### `math.rag` {#math-rag}
 
 ```verum
-Document { id, content, embedding, metadata }
+public type Document is { public id: Text, public content: Text, public metadata: Map<Text, Value>, public embedding: Maybe<DynTensor<Float>> };
 VectorStore is protocol { ... };
 HNSWIndex.new(dim, m, ef_construction)
 TextChunker.new(chunk_size, overlap)
@@ -2263,7 +2264,7 @@ Bu daldaki modüller iki ayrı bildirim türünü bir araya getirir:
 | `frameworks/` | Ring 5 (`frameworks.msfs.key_symbols` Ring 2'de) | Dış atıf paketleri: `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (üst sınıflandırıcı), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`; iç içe alt dizinler `owl2_fs/` (`types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion` genelinde W3C OWL 2 Direct Semantics), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`); ve çalışma zamanı kataloğu `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | Neredeyse tamamen saf çalışma zamanı kayıt defteri yardımcıları (`registry.vr`) ile eşleştirilmiş `@framework` aksiyomları. |
 | `foundations/` | Ring 5 | `self_recognition` — Verum çekirdek kurallarının tanık-parametreli aynası (`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | Yalnızca `@framework(diakrisis, ...)` aksiyomları (kanıtlanmış `theorem` bildirimi yoktur). |
 | `rich_s/` | Ring 2 | Makul Zengin-Üstkuram `(R1)`–`(R5)` taşıyıcıları (`conditions`: `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), kurallı üyeler (`examples`: ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, Lurie ∞-topos, cohesive, NCG, motivic) ve bağımsızlık karşı tanıkları (`non_examples`). | Yalnızca `@framework(msfs, ...)` aksiyomları. |
-| `s_definable/` | Ring 2 | S-tanımlanabilir yapıların `S_S` sınıfı (`class_s_s`: `SSMembership`, `RefinedSSMembership`), Lemma 3.4 aksiyomları ve taşıyıcısı (`axioms`, `lemma_3_4`: `FormallySDefinable`) ve `theorems`. | Karma: `class_s_s`, `axioms` ve `lemma_3_4` `@framework(msfs, ...)` aksiyomları bildirir; `theorems.vr` kanıtlanmış `theorem` bildirimlerini (`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`) içerir. |
+| `s_definable/` | Ring 2 | S-tanımlanabilir yapıların `S_S` sınıfı (`class_s_s`: `SSMembership`, `RefinedSSMembership`), Lemma 3.4 aksiyomları ve taşıyıcısı (`axioms`, `lemma_3_4`: `FormallySDefinable`) ve `theorems`. | Karma: `class_s_s` ve `axioms` `@framework(msfs, ...)` aksiyomları bildirir; `lemma_3_4.vr` bu aksiyomları yeniden dışa aktarır ve `msfs_lemma_3_4_outputs_in_s_s_global` bildirimini kanıtlar; `theorems.vr` ise `msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global` ve `msfs_refined_ss_depth_nonneg` bildirimlerini kanıtlar. |
 
 ### Üst düzey Diakrisis ve MSFS modülleri {#top-level-diakrisis-and-msfs-modules}
 

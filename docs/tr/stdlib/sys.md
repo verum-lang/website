@@ -6,7 +6,7 @@ status: partial
 status_detail: "Platform sistem çağrısı bağlamaları, işletim sistemi zaman/süreç/bellek köprüleri ve V-LLSI soyutlamaları Linux, macOS ve Windows genelinde partial yorumlayıcı ve yerel kapsama sahiptir; gömülü ve no-runtime modülleri derleme kapılıdır ve ayrı test edilir."
 locale: "tr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f0f444330d58f973"
+canonicalSha256: "156cfd00a8b6bcdf"
 slug: "/tr/docs/stdlib/sys"
 ---
 
@@ -196,7 +196,7 @@ fn truncate(fd: FileDesc, length: Int) -> Result<(), OSError>
 fn access(path: &[Byte], mode: Int) -> Result<Bool, OSError>   // F_OK / R_OK / W_OK / X_OK
 
 // Kalıcılık
-fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // macOS'ta F_FULLFSYNC, Linux'ta fdatasync
+fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // macOS'ta F_FULLFSYNC, Linux'ta fsync (data_only_fsync fdatasync çağırır)
 fn sync_directory(path: &[Byte]) -> Result<(), OSError>
 
 // Bayt aralığı önerisel dosya kilitleri (POSIX fcntl / Win LockFileEx)
@@ -270,13 +270,13 @@ public fn num_cpus() -> Int                  // çevrimiçi CPU sayısı (core.s
 |---|---|---|
 | `core.sys.linux.thread` | `Thread` (`LinuxThread` takma adı), `ThreadFn`, `ThreadError`, `spawn` (`core.sys` tarafından `spawn_thread` olarak yeniden dışa aktarılır), `yield_now`, `futex_wait`, `futex_wake`, `futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
 | `core.sys.darwin.thread` | `Thread` (`DarwinThread` takma adı), `ThreadFn`, `ThreadError`, `spawn`, `yield_now`, `current_thread`, `current_tid`, `futex_wait`, `futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
-| `core.sys.windows.thread` | `Thread` (`WindowsThread` takma adı), `ThreadFunc`, `ThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
+| `core.sys.windows.thread` | `WindowsThread`, `ThreadFunc`, `WindowsThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` (ön eksiz `Thread` / `ThreadError` / `Mutex` / `Condvar` / `SpinLock` / `Once` / `Semaphore` takma adları `core.sys.windows` tarafından yeniden dışa aktarılır) | `WindowsMutex`, `WindowsCondvar`, `WindowsSpinLock`, `WindowsOnce`, `Win32Semaphore` |
 
 ### TLS (iş parçacığı yerel depolaması) {#tls-thread-local-storage}
 
 Platform başına TLS önyükleme modülleri (`core.sys.linux.tls`,
 `core.sys.darwin.tls`, `core.sys.windows.tls`), iş parçacığı başına denetim
-bloğunu (`ThreadControlBlock` / `WindowsThreadControlBlock`)
+bloğunu (`ThreadControlBlock` / `DarwinThreadControlBlock` / `WindowsThreadControlBlock`)
 `init_main_thread_tls`, `create_thread_tls`, `cleanup_thread_tls`,
 `get_current_tcb`, `get_tid_fast` ve `check_stack_guard` aracılığıyla ve ayrıca
 iş parçacığı başına bağlam yuvası işlemlerini (`ctx_get`, `ctx_set`,
@@ -430,9 +430,13 @@ type IOEngine is protocol {
         -> Result<Int{>= 0}, EngineIoError>;
     fn wake(&self) -> Result<(), EngineIoError>;
     fn flush(&mut self) -> Result<(), EngineIoError>;
+    pure fn pending(&self) -> UInt32;
+    pure fn has_pending(&self) -> Bool;
+    pure fn is_open(&self) -> Bool;
     fn shutdown(&mut self) -> Result<(), EngineIoError>;
 }
 
+// CompletionOp varyantlarındaki yük alanları `public(in core.sys)` kapsamındadır.
 type CompletionOp is
     | Read  { fd: ValidFd, buf: &mut [Byte], offset: Int64{>= -1} }
     | Write { fd: ValidFd, buf: &[Byte], offset: Int64{>= -1} }
@@ -448,7 +452,8 @@ type CompletionOp is
     | Timeout { ts: TimeSpec }
     | Cancel { user_data: UInt64 }
     | Fsync { fd: ValidFd, datasync: Bool }
-    | Poll { fd: ValidFd, events: UInt32 };
+    | Poll { fd: ValidFd, events: UInt32 }
+    | Nop;
 
 type CompletionResult is {
     user_data: UInt64,              // çağıranın kendi belirteci, geri yansıtılır
@@ -878,10 +883,10 @@ ayırma yapmaz, kilit almaz veya çalışma zamanı TLS’sine dokunmaz ve `dup`
 
 ```verum
 public type SpawnResult is {
-    public(in core) pid:       Int,
-    public(in core) stdin_fd:  Int,   // borulanmamışsa -1
-    public(in core) stdout_fd: Int,   // borulanmamışsa -1
-    public(in core) stderr_fd: Int,   // borulanmamışsa -1
+    public pid:       Int,
+    public stdin_fd:  Int,   // borulanmamışsa -1
+    public stdout_fd: Int,   // borulanmamışsa -1
+    public stderr_fd: Int,   // borulanmamışsa -1
 };
 
 public fn native_spawn(
@@ -996,7 +1001,7 @@ yüzeyi üzerindeki doğruluk tablosudur.
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`, sarmalayıcı dönüşleri boyunca `tls_set`/`tls_get` kalıcılığı, `context_provide`/`context_get`/`context_end` DI üçlüsü ve `defer_depth` takibi `--interp` altında geçer; `defer_execute` geri çağrı çalıştırması yalnızca Katman-1 AOT olarak kalır. |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — macOS yorumlayıcısı gerçek sinyalleri süreç geri çağrılarına ve kapsamlı kayıtlara iletir. Yerel macOS yürütülebilir dosyası ayrıca yoksayılan ve varsayılan düzenlemeleri (dispositions) destekler. [Sinyal yönetimi](./signal.md) |
 | `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — `FsEventKind` 5 varyantlı (`Created`/`Modified`/`Deleted`/`Renamed`/`AttribChanged`) + `Clone` uygulaması + `FsEvent` kayıt gidiş-dönüşü sabitlenmiştir. Entegrasyon paketi kapsamlı 5 varyantlı dağıtım + `is_content_mutation` yüklemi (`Created`/`Modified`/`Deleted` ve `Renamed`/`AttribChanged`) + `List<FsEvent>` üzerinde `events.iter().filter(content_mutation).count()` indirgemesi + varyant örüntü gidiş-dönüş özdeşliği ekler. `FsWatcher.new()` / `add` / `remove` / `wait` kapsanmamıştır ve nedeni eksik bir düzenek değildir: `FsWatcher.new()`, herhangi bir dosya sistemi etkinliğine ulaşılmadan önce çözümlenmemiş bir modüller arası taslak nedeniyle yorumlayıcı altında panikler. Yukarıdaki uyarı kutusuna bakın. |
-| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — `EngineDuration` halka cebiri (`from`/`as` ölçekleme, doygun toplama/çıkarma, özdeşlik yasaları) + `Fd` bölümü (`valid ↔ raw >= 0`) + `Fd.INVALID = -1` + `TimeSpec` kaydı uçtan uca sabitlenmiştir. Entegrasyon paketi `MAX` sınırlamasında `saturating_add` + bileşik saniye altı değerler boyunca `EngineDuration ↔ TimeSpec` gidiş-dönüşü + `Fd × Maybe` `open(2)` hunisi + `List` üzerinde katlama yoluyla `EngineDuration` en büyüğü örüntüsü + `Maybe` örüntü eşlemesi üzerinden `TimeSpec` yükseltmesi ekler. `IOEngine` protokol gidiş-dönüşü + 18 varyantlı `CompletionOp` + `Port`/`BoundPort` iyileştirme doğrulaması + `RawSocketAddr` V4/V6 ertelenmiştir. |
+| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — `EngineDuration` halka cebiri (`from`/`as` ölçekleme, doygun toplama/çıkarma, özdeşlik yasaları) + `Fd` bölümü (`valid ↔ raw >= 0`) + `Fd.INVALID = -1` + `TimeSpec` kaydı uçtan uca sabitlenmiştir. Entegrasyon paketi `MAX` sınırlamasında `saturating_add` + bileşik saniye altı değerler boyunca `EngineDuration ↔ TimeSpec` gidiş-dönüşü + `Fd × Maybe` `open(2)` hunisi + `List` üzerinde katlama yoluyla `EngineDuration` en büyüğü örüntüsü + `Maybe` örüntü eşlemesi üzerinden `TimeSpec` yükseltmesi ekler. `IOEngine` protokol gidiş-dönüşü + 16 varyantlı `CompletionOp` + `Port`/`BoundPort` iyileştirme doğrulaması + `RawSocketAddr` V4/V6 ertelenmiştir. |
 | `init.vr`          | **partial** | [core-tests/sys/init](https://github.com/verum-lang/verum/tree/main/core-tests/sys/init) — 6 varyantlı `InitError` (`TlsFailed`/`ContextFailed`/`AllocatorFailed`/`PanicHandlerFailed`/`AlreadyInitialized`/`NotInitialized`) + `Eq` yasaları (yansıma / simetri / yük duyarlı) + `.message` içerikleri sabitlenmiştir. `verum_init` / `verum_shutdown` / `panic_impl` ertelenmiştir (önyükleme zamanı + sonlandırma zamanı; süreç içi testlerin kapsamı dışındadır). |
 | `durability.vr`    | **partial** | [core-tests/sys/durability](https://github.com/verum-lang/verum/tree/main/core-tests/sys/durability) — Amaca yönelik adlandırılmış yeniden dışa aktarımlar (`full_fsync` / `data_only_fsync` / `sync_directory` / `pread` / `pwrite`), `public mount core.sys.common.X` zinciri üzerinden çözümlenir. Hata hunisi (geçersiz fd üzerinde `Result<(), OSError>`), geçersiz fd taramasıyla `full_fsync` + `data_only_fsync` boyunca sabitlenmiştir. Mutlu yol gidiş-dönüşü + `pread`/`pwrite`/`sync_directory` CBGR bayt dilimi ertelenmiştir. |
 | `locking/mod.vr` | **partial** | [core-tests/sys/locking](https://github.com/verum-lang/verum/tree/main/core-tests/sys/locking) — `FileLockKind`, `LockRegion` ve `LockError` veri sözleşmeleri kapsanmıştır. Bölge yasaları yansıma, simetri, ayrıklık, bitişiklik, tek baytlık çakışma ve `-1` EOF nöbetçi değerini içerir. Canlı `try_lock`/`unlock` gidiş-dönüşleri bir fd düzeneği gerektirir. |
@@ -1378,7 +1383,7 @@ sıfır libc ve sıfır C/C++ ara katmanıyla — uygular.
 | Alt modül | Türler | İşlevler |
 |---|---|---|
 | `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
-| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key, value_out)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
 | `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}

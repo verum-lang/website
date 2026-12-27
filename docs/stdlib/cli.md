@@ -101,6 +101,7 @@ fn main() {
 | `core.cli.sat` | `BoolFormula`, `EvalResult`, `SatResult`, constructors, `collect_vars`, `evaluate`, `solve`, `is_sat`, `is_unsat`, `find_model`, `is_valid`, `render_assignment` |
 | `core.cli.smt_verify` | `Property`, `all_properties`, `verify_smt`, `verify_smt_all`, `verify_full` |
 | `core.cli.derive` | `FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref` |
+| `core.cli.example` | Runnable CLI specification and dispatch examples |
 | `core.cli.testing` | `SimResult`, `try_parse`, `argv_of`, `snapshot_help`, `snapshot_text`, `ArgvFuzzCallback`, `fuzz_one` |
 
 ## Mental model and entry-point arguments
@@ -136,7 +137,7 @@ A native macOS executable rejects invalid UTF-8 before invoking `main(args)`. Na
 
 | Type | Variants / Fields | Role |
 | --- | --- | --- |
-| `CommandSettings` | `args_override_self` (`true`), `propagate_version` (`true`), `args_negate_required` (`false`), `disable_help_flag` (`false`), `disable_help_subcommand` (`false`), `disable_version_flag` (`false`), `arg_required_else_help` (`false`), `subcommand_required` (`false`), `allow_external_subcommands` (`false`), `allow_negative_numbers` (`false`), `next_line_help` (`false`), `color` (`ColorChoice.AutoColor`), `error_format` (`ErrorFormat.HumanError`), `topic_separator` (`TopicSeparator.SpaceSep`), `invocation_style` (`InvocationStyle.GitStyle`) | Per-command parser and help behavior (`Default` provides standard settings) |
+| `CommandSettings` | Private/internal parser & help flags (`disable_help_flag`, `disable_version_flag`, `subcommand_required`, `allow_negative_numbers`, `color`, `error_format`, `topic_separator`, `invocation_style`, etc.; construct via `CommandSettings.default()`) | Per-command parser and help behavior (`Default` provides standard settings; `spec.vr` record/enum types derive `Clone`) |
 | `ColorChoice` | `AutoColor`, `AlwaysColor`, `NeverColor` | ANSI styling policy |
 | `ErrorFormat` | `HumanError`, `JsonError`, `RawError` | Diagnostic output format |
 | `TopicSeparator` | `SpaceSep`, `ColonSep`, `SlashSep` | Subcommand separator style |
@@ -168,7 +169,7 @@ Inside a handler, `HandlerContext` provides:
 
 | Method | Signature | Behavior |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Borrows the captured flag record (`values`, `occurrences`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Borrows the captured flag record (`CapturedFlag` fields `values` and `occurrences` are scoped `public(in core.cli)`; use `switch_set` / `flag_value` outside `core.cli`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true` when `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | First captured value for `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | First captured value for positional argument `name` |
@@ -251,7 +252,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - Long options: `--flag value`, `--flag=value` (only the first `=` separates name and value, so `--mode=λ=x` yields `λ=x` and `--mode=` yields `""`), and `--no-flag` for flags marked `.negatable()`.
 - Short options: `-f value`, `-fvalue` (attached value), and bundled switches `-abc` (each with arity `Exactly(0)`).
 - Built-in short-circuits: `--help` / `-h` (unless `disable_help_flag`) and `--version` / `-V` (unless `disable_version_flag`).
-- Sentinels: `--` ends option parsing (subsequent tokens land in `ParseOutcome.trailing`), bare `-` is treated as positional, and `-1` is treated as positional when `CommandSettings.allow_negative_numbers` is `true`.
+- Sentinels: `--` ends option parsing (subsequent tokens are captured internally in `ParseOutcome.trailing`, scoped `public(in core.cli)`), bare `-` is treated as positional, and `-1` is treated as positional when `allow_negative_numbers` is enabled.
 
 ### Combinator surface
 
@@ -275,7 +276,7 @@ Built-in combinators: `arg(ArgSpec) -> ArgParser`, `flag(FlagSpec) -> FlagParser
 
 ## Error model and exit codes (`core.cli.error`)
 
-`ParseError` carries a `ParseErrorKind`, optional `field` and `value`, a human summary via `message(&self) -> &Text`, ordered `diagnostics(&self) -> &[ParseDiagnostic]` hints (`DidYouMean`, `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, each implementing `to_text()`), and `exit_code(&self) -> ExitCode`. Unknown flags and unknown subcommands attach Levenshtein did-you-mean hints automatically.
+`ParseError` (implements `Display` and `Debug`) carries a `ParseErrorKind`, optional `field` and `value`, a human summary via `message(&self) -> &Text`, ordered `diagnostics(&self) -> &[ParseDiagnostic]` hints (`DidYouMean`, `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, each implementing `to_text()`), and `exit_code(&self) -> ExitCode`. Unknown flags and unknown subcommands attach Levenshtein did-you-mean hints automatically.
 
 ```verum
 mount core.cli.error.{ExitCode, ParseDiagnostic, ParseError, ParseErrorKind};
@@ -294,7 +295,7 @@ fn main() {
 
 ### `ExitCode` (`sysexits.h` alignment)
 
-`ExitCode.code(&self) -> Int` maps each variant to its POSIX exit status. Convenience helpers `ExitCode.ok()`, `ExitCode.usage()`, and `ExitCode.fail()` also construct `Ok`, `Usage`, and `GenericError`; arbitrary statuses use `ExitCode.Custom(n)` or `core.base.env.exit(n)`.
+`ExitCode` (implements `Display` and `Debug`) maps each variant to its POSIX exit status via `ExitCode.code(&self) -> Int`. Convenience helpers `ExitCode.ok()`, `ExitCode.usage()`, and `ExitCode.fail()` also construct `Ok`, `Usage`, and `GenericError`; arbitrary statuses use `ExitCode.Custom(n)` or `core.base.env.exit(n)`.
 
 | Variant | Code | Meaning |
 | --- | ---: | --- |
@@ -394,7 +395,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Item | Signature / Variants | Purpose |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`; fields `prompt`, `enable_history` (`true`), `history_max` (`1000`), `verbose_errors` (`false`) | Session configuration (default prompt `"<app_name>> "`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(private fields: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Session configuration (default prompt `"<app_name>> "`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | In-session history buffer |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Classification of a raw input line |
 | `classify` | `fn(line: &Text) -> LineAction` | Recognizes `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`, or forwards tokenized argv |

@@ -6,7 +6,7 @@ status: partial
 status_detail: "プラットフォームのシステムコールバインディング、OS 時刻／プロセス／メモリブリッジ、および V-LLSI 抽象化は Linux、macOS、および Windows 全体でインタプリタおよびネイティブの partial カバレッジを持ちます。embedded および no-runtime モジュールはビルドゲートで保護され、個別にテストされています。"
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f0f444330d58f973"
+canonicalSha256: "156cfd00a8b6bcdf"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -162,7 +162,7 @@ fn truncate(fd: FileDesc, length: Int) -> Result<(), OSError>
 fn access(path: &[Byte], mode: Int) -> Result<Bool, OSError>   // F_OK / R_OK / W_OK / X_OK
 
 // 永続性
-fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // macOS では F_FULLFSYNC、Linux では fdatasync
+fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // macOS では F_FULLFSYNC、Linux では fsync（data_only_fsync は fdatasync を呼び出す）
 fn sync_directory(path: &[Byte]) -> Result<(), OSError>
 
 // バイト範囲アドバイザリファイルロック（POSIX fcntl / Windows LockFileEx）
@@ -215,11 +215,11 @@ OS スレッドの生成および低水準の同期はターゲット固有モ�
 |---|---|---|
 | `core.sys.linux.thread` | `Thread`（`LinuxThread` のエイリアス）、`ThreadFn`、`ThreadError`、`spawn`（`core.sys` から `spawn_thread` として再エクスポート）、`yield_now`、`futex_wait`、`futex_wake`、`futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
 | `core.sys.darwin.thread` | `Thread`（`DarwinThread` のエイリアス）、`ThreadFn`、`ThreadError`、`spawn`、`yield_now`、`current_thread`、`current_tid`、`futex_wait`、`futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
-| `core.sys.windows.thread` | `Thread`（`WindowsThread` のエイリアス）、`ThreadFunc`、`ThreadError`、`spawn`、`yield_now`、`current_thread_id`、`futex_wait`、`futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
+| `core.sys.windows.thread` | `WindowsThread`、`ThreadFunc`、`WindowsThreadError`、`spawn`、`yield_now`、`current_thread_id`、`futex_wait`、`futex_wake`（接頭辞なしの `Thread` / `ThreadError` / `Mutex` / `Condvar` / `SpinLock` / `Once` / `Semaphore` エイリアスは `core.sys.windows` から再エクスポート） | `WindowsMutex`, `WindowsCondvar`, `WindowsSpinLock`, `WindowsOnce`, `Win32Semaphore` |
 
 ### TLS（スレッドローカルストレージ） {#tls-thread-local-storage}
 
-プラットフォームごとの TLS ブートストラップモジュール（`core.sys.linux.tls`、`core.sys.darwin.tls`、`core.sys.windows.tls`）は、`init_main_thread_tls`、`create_thread_tls`、`cleanup_thread_tls`、`get_current_tcb`、`get_tid_fast`、および `check_stack_guard` を介してスレッド単位の制御ブロック（`ThreadControlBlock` / `WindowsThreadControlBlock`）を管理するとともに、スレッドごとのコンテキストスロット操作（`ctx_get`、`ctx_set`、`ctx_clear`、`ctx_push`、`ctx_pop`）を提供します。Linux では、`core.sys.linux.tls` が低水準ランタイム TLS 組み込み関数（`tls_read_ptr`、`tls_write_ptr`、`tls_read_i32`、`tls_write_i32`、`tls_read_usize`、`tls_write_usize`）を通じて TCB フィールドを読み書きします。
+プラットフォームごとの TLS ブートストラップモジュール（`core.sys.linux.tls`、`core.sys.darwin.tls`、`core.sys.windows.tls`）は、`init_main_thread_tls`、`create_thread_tls`、`cleanup_thread_tls`、`get_current_tcb`、`get_tid_fast`、および `check_stack_guard` を介してスレッド単位の制御ブロック（`ThreadControlBlock` / `DarwinThreadControlBlock` / `WindowsThreadControlBlock`）を管理するとともに、スレッドごとのコンテキストスロット操作（`ctx_get`、`ctx_set`、`ctx_clear`、`ctx_push`、`ctx_pop`）を提供します。Linux では、`core.sys.linux.tls` が低水準ランタイム TLS 組み込み関数（`tls_read_ptr`、`tls_write_ptr`、`tls_read_i32`、`tls_write_i32`、`tls_read_usize`、`tls_write_usize`）を通じて TCB フィールドを読み書きします。
 
 ---
 
@@ -354,9 +354,13 @@ type IOEngine is protocol {
         -> Result<Int{>= 0}, EngineIoError>;
     fn wake(&self) -> Result<(), EngineIoError>;
     fn flush(&mut self) -> Result<(), EngineIoError>;
+    pure fn pending(&self) -> UInt32;
+    pure fn has_pending(&self) -> Bool;
+    pure fn is_open(&self) -> Bool;
     fn shutdown(&mut self) -> Result<(), EngineIoError>;
 }
 
+// CompletionOp バリアントのペイロードフィールドは `public(in core.sys)` スコープ。
 type CompletionOp is
     | Read  { fd: ValidFd, buf: &mut [Byte], offset: Int64{>= -1} }
     | Write { fd: ValidFd, buf: &[Byte], offset: Int64{>= -1} }
@@ -372,7 +376,8 @@ type CompletionOp is
     | Timeout { ts: TimeSpec }
     | Cancel { user_data: UInt64 }
     | Fsync { fd: ValidFd, datasync: Bool }
-    | Poll { fd: ValidFd, events: UInt32 };
+    | Poll { fd: ValidFd, events: UInt32 }
+    | Nop;
 
 type CompletionResult is {
     user_data: UInt64,              // 呼び出し側自身のトークンがそのまま返される
@@ -698,10 +703,10 @@ public fn arg_unchecked(index: Int) -> Text
 
 ```verum
 public type SpawnResult is {
-    public(in core) pid:       Int,
-    public(in core) stdin_fd:  Int,   // パイプされない場合は -1
-    public(in core) stdout_fd: Int,   // パイプされない場合は -1
-    public(in core) stderr_fd: Int,   // パイプされない場合は -1
+    public pid:       Int,
+    public stdin_fd:  Int,   // パイプされない場合は -1
+    public stdout_fd: Int,   // パイプされない場合は -1
+    public stderr_fd: Int,   // パイプされない場合は -1
 };
 
 public fn native_spawn(
@@ -793,7 +798,7 @@ implement RawUdpSocket {
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`、ラッパーリターンをまたぐ `tls_set`/`tls_get` の永続性、`context_provide`/`context_get`/`context_end` の DI 三つ組、および `defer_depth` 追跡が `--interp` 下でパスします。`defer_execute` コールバック呼び出しは引き続き Tier-1 AOT のみです。 |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — macOS インタプリタはプロセスコールバックおよびスコープ付き登録へ実際のシグナルを配信します。ネイティブの macOS 実行可能ファイルは、無視（ignored）およびデフォルト（default）のディスポジションもサポートします。[シグナル処理](./signal.md) |
 | `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — FsEventKind 5 バリアント（Created/Modified/Deleted/Renamed/AttribChanged）＋ Clone 実装＋ FsEvent レコードラウンドトリップが固定されています。統合スイートには、網羅的な 5 バリアントディスパッチ＋ `is_content_mutation` 述語（Created/Modified/Deleted 対 Renamed/AttribChanged）＋ List<FsEvent> 上での `events.iter().filter(content_mutation).count()` 簡約＋バリアントパターンのラウンドトリップ恒等性が含まれます。FsWatcher.new() / add / remove / wait はカバーされて**いません**。その理由はフィクスチャの欠如ではなく、`FsWatcher.new()` がファイルシステム操作に到達する前に未解決のクロスモジュールスタブによってインタプリタ上でパニックするためです。上記の注意ボックスを参照してください。 |
-| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — EngineDuration 環代数（from/as スケーリング、飽和加算/減算、恒等法則）＋ Fd 分割（valid ↔ raw >= 0）＋ Fd.INVALID = -1 ＋ TimeSpec レコードがエンドツーエンドで固定されています。統合スイートには、MAX クランプでの saturating_add ＋複合サブ秒値にわたる EngineDuration ↔ TimeSpec ラウンドトリップ＋ Fd × Maybe open(2) ファネル＋ List 上の畳み込みによる EngineDuration 最大値パターン＋ Maybe パターンマッチを介した TimeSpec リフトが含まれます。IOEngine プロトコルラウンドトリップ＋ CompletionOp 18 バリアント＋ Port/BoundPort 篩検証＋ RawSocketAddr V4/V6 は保留中です。 |
+| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — EngineDuration 環代数（from/as スケーリング、飽和加算/減算、恒等法則）＋ Fd 分割（valid ↔ raw >= 0）＋ Fd.INVALID = -1 ＋ TimeSpec レコードがエンドツーエンドで固定されています。統合スイートには、MAX クランプでの saturating_add ＋複合サブ秒値にわたる EngineDuration ↔ TimeSpec ラウンドトリップ＋ Fd × Maybe open(2) ファネル＋ List 上の畳み込みによる EngineDuration 最大値パターン＋ Maybe パターンマッチを介した TimeSpec リフトが含まれます。IOEngine プロトコルラウンドトリップ＋ CompletionOp 16 バリアント＋ Port/BoundPort 篩検証＋ RawSocketAddr V4/V6 は保留中です。 |
 | `init.vr`          | **partial** | [core-tests/sys/init](https://github.com/verum-lang/verum/tree/main/core-tests/sys/init) — InitError 6 バリアント（TlsFailed/ContextFailed/AllocatorFailed/PanicHandlerFailed/AlreadyInitialized/NotInitialized）＋ Eq 法則（反射律 / 対称律 / ペイロード考慮）＋ `.message` 内容が固定されています。`verum_init` / `verum_shutdown` / `panic_impl` は保留中です（ブートストラップ時＋終了時のものであり、プロセス内テストの対象外）。 |
 | `durability.vr`    | **partial** | [core-tests/sys/durability](https://github.com/verum-lang/verum/tree/main/core-tests/sys/durability) — 意図名付き再エクスポート（`full_fsync` / `data_only_fsync` / `sync_directory` / `pread` / `pwrite`）が `public mount core.sys.common.X` チェーン経由で解決されます。無効 fd のスイープにより、full_fsync ＋ data_only_fsync にわたるエラーファネル（無効 fd に対する `Result<(), OSError>`）が固定されています。正常系ラウンドトリップ＋ pread/pwrite/sync_directory の CBGR バイトスライスは保留中です。 |
 | `locking/mod.vr` | **partial** | [core-tests/sys/locking](https://github.com/verum-lang/verum/tree/main/core-tests/sys/locking) — `FileLockKind`、`LockRegion`、および `LockError` のデータ契約がカバーされています。領域法則には反射律、対称律、互いに素、隣接、1 バイト重複、および `-1` EOF センチネルが含まれます。ライブの `try_lock`/`unlock` ラウンドトリップには fd フィクスチャが必要です。 |
@@ -1110,7 +1115,7 @@ public fn futex_wake(addr: &Int, count: Int) -> Result<Int, OSError>
 | サブモジュール | 型 | 関数 |
 |---|---|---|
 | `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
-| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key, value_out)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
 | `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}

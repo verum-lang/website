@@ -6,7 +6,7 @@ status: partial
 status_detail: "La disposición CBGR ThinRef/FatRef, las máscaras de capacidades, las arenas generacionales, los punteros de riesgo, la recuperación por épocas y las clases de tamaño del asignador cuentan con cobertura partial en intérprete y nativo en core-tests/mem/*."
 locale: "es"
 canonicalId: "stdlib/mem"
-canonicalSha256: "d2b6fe42891a92bf"
+canonicalSha256: "69e3925bca3410ef"
 slug: "/es/docs/stdlib/mem"
 ---
 
@@ -384,10 +384,10 @@ Dos aspectos de esa signatura son fundamentales:
 * el protocolo recibe **`size` y `align` por separado**, no un `Layout` —
   `Layout` es un tipo auxiliar utilizado por el código de contenedores, no parte
   de este protocolo;
-* `alloc` devuelve una **terna** `(ptr, generation, capabilities)`, no un puntero
-  desnudo. Esos son exactamente los tres campos que necesita un `ThinRef`, de modo
-  que el invocador construye una referencia a partir de la propia respuesta del
-  asignador en lugar de volver a leer el encabezado.
+* `alloc` devuelve una **terna** `(ptr, generation, epoch)`, no un puntero
+  desnudo. Esos son los componentes de puntero, generación y época
+  necesarios para construir un `ThinRef` validado directamente a partir de la
+  respuesta del asignador en lugar de volver a leer el encabezado.
 
 `GlobalAllocator` es la implementación predeterminada; reenvía a
 `cbgr_alloc` y compañía más abajo.
@@ -396,8 +396,8 @@ Dos aspectos de esa signatura son fundamentales:
 
 ```verum
 type Layout is {
-    size_:  Int,   // bytes
-    align_: Int,   // bytes (potencia de 2)
+    public size_:  Int,   // bytes
+    public align_: Int,   // bytes (potencia de 2)
 };
 
 implement Layout {
@@ -423,16 +423,16 @@ cualquier frontera de confianza (FFI, entrada deserializada).
 
 ```verum
 type AllocError is
-    | OutOfMemory        { requested: Int }
-    | InvalidSize        { size: Int }
-    | InvalidAlignment   { alignment: Int }
-    | MmapFailed         { code: Int }
-    | MunmapFailed       { code: Int }
+    | OutOfMemory        { public requested: Int }
+    | InvalidSize        { public size: Int }
+    | InvalidAlignment   { public alignment: Int }
+    | MmapFailed         { public code: Int }
+    | MunmapFailed       { public code: Int }
     | PageExhausted
     | InvalidPointer
-    | CapacityOverflow   { requested: Int }
-    | UnsupportedOs      { op: Text }
-    | AllocationTooLarge { requested: Int, max_size: Int }
+    | CapacityOverflow   { public requested: Int }
+    | UnsupportedOs      { public op: Text }
+    | AllocationTooLarge { public requested: Int, public max_size: Int }
     ;
 
 e.message() -> Text          // legible por humanos

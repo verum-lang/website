@@ -7,7 +7,7 @@ status_detail: "Las pruebas unitarias del intérprete cubren ExitCode, ParseErro
 slug: "/es/docs/stdlib/cli"
 locale: "es"
 canonicalId: "stdlib/cli"
-canonicalSha256: "7623520588688341"
+canonicalSha256: "3556f445c9ad28a4"
 ---
 
 # `core.cli` — marco declarativo de CLI {#core-cli-declarative-cli-framework}
@@ -104,6 +104,7 @@ fn main() {
 | `core.cli.sat` | `BoolFormula`, `EvalResult`, `SatResult`, constructores, `collect_vars`, `evaluate`, `solve`, `is_sat`, `is_unsat`, `find_model`, `is_valid`, `render_assignment` |
 | `core.cli.smt_verify` | `Property`, `all_properties`, `verify_smt`, `verify_smt_all`, `verify_full` |
 | `core.cli.derive` | `FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref` |
+| `core.cli.example` | Ejemplos ejecutables de especificación y despacho de CLI |
 | `core.cli.testing` | `SimResult`, `try_parse`, `argv_of`, `snapshot_help`, `snapshot_text`, `ArgvFuzzCallback`, `fuzz_one` |
 
 ## Modelo mental y argumentos del punto de entrada {#mental-model-and-entry-point-arguments}
@@ -139,7 +140,7 @@ Un ejecutable nativo de macOS rechaza el UTF-8 inválido antes de invocar a `mai
 
 | Tipo | Variantes / Campos | Rol |
 | --- | --- | --- |
-| `CommandSettings` | `args_override_self` (`true`), `propagate_version` (`true`), `args_negate_required` (`false`), `disable_help_flag` (`false`), `disable_help_subcommand` (`false`), `disable_version_flag` (`false`), `arg_required_else_help` (`false`), `subcommand_required` (`false`), `allow_external_subcommands` (`false`), `allow_negative_numbers` (`false`), `next_line_help` (`false`), `color` (`ColorChoice.AutoColor`), `error_format` (`ErrorFormat.HumanError`), `topic_separator` (`TopicSeparator.SpaceSep`), `invocation_style` (`InvocationStyle.GitStyle`) | Comportamiento por comando del analizador y la ayuda (`Default` proporciona la configuración estándar) |
+| `CommandSettings` | Banderas privadas/internas del analizador y la ayuda (`disable_help_flag`, `disable_version_flag`, `subcommand_required`, `allow_negative_numbers`, `color`, `error_format`, `topic_separator`, `invocation_style`, etc.; construir mediante `CommandSettings.default()`) | Comportamiento por comando del analizador y la ayuda (`Default` proporciona la configuración estándar; los tipos registro/enumeración de `spec.vr` derivan `Clone`) |
 | `ColorChoice` | `AutoColor`, `AlwaysColor`, `NeverColor` | Política de estilo ANSI |
 | `ErrorFormat` | `HumanError`, `JsonError`, `RawError` | Formato de salida de diagnóstico |
 | `TopicSeparator` | `SpaceSep`, `ColonSep`, `SlashSep` | Estilo de separador de subcomandos |
@@ -171,7 +172,7 @@ Dentro de un manejador, `HandlerContext` proporciona:
 
 | Método | Firma | Comportamiento |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Toma prestado el registro de bandera capturada (`values`, `occurrences`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Toma prestado el registro de bandera capturada (los campos `values` y `occurrences` de `CapturedFlag` tienen ámbito `public(in core.cli)`; use `switch_set` / `flag_value` fuera de `core.cli`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true` cuando `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Primer valor capturado para `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Primer valor capturado para el argumento posicional `name` |
@@ -254,7 +255,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - Opciones largas: `--flag value`, `--flag=value` (solo el primer `=` separa nombre y valor, por lo que `--mode=λ=x` produce `λ=x` y `--mode=` produce `""`) y `--no-flag` para banderas marcadas con `.negatable()`.
 - Opciones cortas: `-f value`, `-fvalue` (valor adjunto) e interruptores agrupados `-abc` (cada uno con aridad `Exactly(0)`).
 - Cortocircuitos integrados: `--help` / `-h` (salvo que `disable_help_flag`) y `--version` / `-V` (salvo que `disable_version_flag`).
-- Centinelas: `--` finaliza el análisis de opciones (los tokens posteriores pasan a `ParseOutcome.trailing`), `-` aislado se trata como posicional y `-1` se trata como posicional cuando `CommandSettings.allow_negative_numbers` es `true`.
+- Centinelas: `--` finaliza el análisis de opciones (los tokens posteriores se capturan internamente en `ParseOutcome.trailing`, con ámbito `public(in core.cli)`), `-` aislado se trata como posicional y `-1` se trata como posicional cuando `allow_negative_numbers` está habilitado.
 
 ### Superficie de combinadores {#combinator-surface}
 
@@ -278,7 +279,7 @@ Combinadores integrados: `arg(ArgSpec) -> ArgParser`, `flag(FlagSpec) -> FlagPar
 
 ## Modelo de errores y códigos de salida (`core.cli.error`) {#error-model-and-exit-codes-core-cli-error}
 
-`ParseError` transporta un `ParseErrorKind`, `field` y `value` opcionales, un resumen legible mediante `message(&self) -> &Text`, pistas ordenadas `diagnostics(&self) -> &[ParseDiagnostic]` (`DidYouMean`, `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, implementando cada una `to_text()`) y `exit_code(&self) -> ExitCode`. Las banderas desconocidas y los subcomandos desconocidos adjuntan automáticamente sugerencias de Levenshtein «quizás quiso decir».
+`ParseError` (implementa `Display` y `Debug`) transporta un `ParseErrorKind`, `field` y `value` opcionales, un resumen legible mediante `message(&self) -> &Text`, pistas ordenadas `diagnostics(&self) -> &[ParseDiagnostic]` (`DidYouMean`, `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, implementando cada una `to_text()`) y `exit_code(&self) -> ExitCode`. Las banderas desconocidas y los subcomandos desconocidos adjuntan automáticamente sugerencias de Levenshtein «quizás quiso decir».
 
 ```verum
 mount core.cli.error.{ExitCode, ParseDiagnostic, ParseError, ParseErrorKind};
@@ -297,7 +298,7 @@ fn main() {
 
 ### `ExitCode` (alineación con `sysexits.h`) {#exitcode-sysexits-h-alignment}
 
-`ExitCode.code(&self) -> Int` asigna cada variante a su estado de salida POSIX. Los auxiliares prácticos `ExitCode.ok()`, `ExitCode.usage()` y `ExitCode.fail()` también construyen `Ok`, `Usage` y `GenericError`; los estados arbitrarios usan `ExitCode.Custom(n)` o `core.base.env.exit(n)`.
+`ExitCode` (implementa `Display` y `Debug`) asigna cada variante a su estado de salida POSIX mediante `ExitCode.code(&self) -> Int`. Los auxiliares prácticos `ExitCode.ok()`, `ExitCode.usage()` y `ExitCode.fail()` también construyen `Ok`, `Usage` y `GenericError`; los estados arbitrarios usan `ExitCode.Custom(n)` o `core.base.env.exit(n)`.
 
 | Variante | Código | Significado |
 | --- | ---: | --- |
@@ -397,7 +398,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Elemento | Firma / Variantes | Propósito |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`; campos `prompt`, `enable_history` (`true`), `history_max` (`1000`), `verbose_errors` (`false`) | Configuración de sesión (indicador predeterminado `"<app_name>> "`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(campos privados: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Configuración de sesión (indicador predeterminado `"<app_name>> "`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Búfer de historial en sesión |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Clasificación de una línea de entrada sin procesar |
 | `classify` | `fn(line: &Text) -> LineAction` | Reconoce `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` o reenvía argv tokenizado |

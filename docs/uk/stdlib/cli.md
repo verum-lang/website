@@ -7,7 +7,7 @@ status_detail: "Модульні тести інтерпретатора пок�
 slug: "/uk/docs/stdlib/cli"
 locale: "uk"
 canonicalId: "stdlib/cli"
-canonicalSha256: "7623520588688341"
+canonicalSha256: "3556f445c9ad28a4"
 ---
 
 # `core.cli` — декларативний фреймворк CLI {#core-cli-declarative-cli-framework}
@@ -120,6 +120,7 @@ fn main() {
 | `core.cli.sat` | `BoolFormula`, `EvalResult`, `SatResult`, конструктори, `collect_vars`, `evaluate`, `solve`, `is_sat`, `is_unsat`, `find_model`, `is_valid`, `render_assignment` |
 | `core.cli.smt_verify` | `Property`, `all_properties`, `verify_smt`, `verify_smt_all`, `verify_full` |
 | `core.cli.derive` | `FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref` |
+| `core.cli.example` | Виконувані приклади специфікації CLI та диспетчеризації |
 | `core.cli.testing` | `SimResult`, `try_parse`, `argv_of`, `snapshot_help`, `snapshot_text`, `ArgvFuzzCallback`, `fuzz_one` |
 
 ## Ментальна модель і аргументи точки входу {#mental-model-and-entry-point-arguments}
@@ -164,7 +165,7 @@ CLI-програма — це дерево вузлів `CommandSpec`. Кожн�
 
 | Тип | Варіанти / Поля | Роль |
 | --- | --- | --- |
-| `CommandSettings` | `args_override_self` (`true`), `propagate_version` (`true`), `args_negate_required` (`false`), `disable_help_flag` (`false`), `disable_help_subcommand` (`false`), `disable_version_flag` (`false`), `arg_required_else_help` (`false`), `subcommand_required` (`false`), `allow_external_subcommands` (`false`), `allow_negative_numbers` (`false`), `next_line_help` (`false`), `color` (`ColorChoice.AutoColor`), `error_format` (`ErrorFormat.HumanError`), `topic_separator` (`TopicSeparator.SpaceSep`), `invocation_style` (`InvocationStyle.GitStyle`) | Поведінка парсера та довідки на рівні окремої команди (`Default` задає стандартні параметри) |
+| `CommandSettings` | Приватні/внутрішні прапорці парсера й довідки (`disable_help_flag`, `disable_version_flag`, `subcommand_required`, `allow_negative_numbers`, `color`, `error_format`, `topic_separator`, `invocation_style` тощо; створюйте через `CommandSettings.default()`) | Поведінка парсера та довідки на рівні окремої команди (`Default` задає стандартні параметри; типи записів і переліків у `spec.vr` виводять `Clone`) |
 | `ColorChoice` | `AutoColor`, `AlwaysColor`, `NeverColor` | Політика оформлення ANSI |
 | `ErrorFormat` | `HumanError`, `JsonError`, `RawError` | Формат виведення діагностики |
 | `TopicSeparator` | `SpaceSep`, `ColonSep`, `SlashSep` | Стиль розділювача підкоманд |
@@ -199,7 +200,7 @@ CLI-програма — це дерево вузлів `CommandSpec`. Кожн�
 
 | Метод | Сигнатура | Поведінка |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Позичає захоплений запис прапорця (`values`, `occurrences`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Позичає захоплений запис прапорця (поля `values` і `occurrences` типу `CapturedFlag` мають область видимості `public(in core.cli)`; поза `core.cli` використовуйте `switch_set` / `flag_value`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true`, коли `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Перше захоплене значення для `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Перше захоплене значення для позиційного аргументу `name` |
@@ -282,7 +283,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - Довгі опції: `--flag value`, `--flag=value` (лише перший символ `=` розділяє ім'я та значення, тож `--mode=λ=x` дає `λ=x`, а `--mode=` дає `""`), і `--no-flag` для прапорців із `.negatable()`.
 - Короткі опції: `-f value`, `-fvalue` (прикріплене значення) та згруповані перемикачі `-abc` (кожен з арністю `Exactly(0)`).
 - Вбудовані короткі замикання: `--help` / `-h` (якщо не задано `disable_help_flag`) та `--version` / `-V` (якщо не задано `disable_version_flag`).
-- Маркери: `--` завершує розбір опцій (наступні токени потрапляють до `ParseOutcome.trailing`), одинокий `-` трактується як позиційний аргумент, а `-1` трактується як позиційний аргумент, коли `CommandSettings.allow_negative_numbers` дорівнює `true`.
+- Маркери: `--` завершує розбір опцій (наступні токени внутрішньо фіксуються в `ParseOutcome.trailing` з областю видимості `public(in core.cli)`), одинокий `-` трактується як позиційний аргумент, а `-1` трактується як позиційний аргумент, коли увімкнено `allow_negative_numbers`.
 
 ### Інтерфейс комбінаторів {#combinator-surface}
 
@@ -306,7 +307,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 
 ## Модель помилок і коди виходу (`core.cli.error`) {#error-model-and-exit-codes-core-cli-error}
 
-`ParseError` містить `ParseErrorKind`, необов'язкові `field` і `value`, людиночитне зведення через `message(&self) -> &Text`, упорядковані підказки `diagnostics(&self) -> &[ParseDiagnostic]` (`DidYouMean`, `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, кожна з яких реалізує `to_text()`) та `exit_code(&self) -> ExitCode`. Невідомі прапорці й невідомі підкоманди автоматично додають підказки «можливо, ви мали на увазі» на основі відстані Левенштейна.
+`ParseError` (реалізує `Display` і `Debug`) містить `ParseErrorKind`, необов'язкові `field` і `value`, людиночитне зведення через `message(&self) -> &Text`, упорядковані підказки `diagnostics(&self) -> &[ParseDiagnostic]` (`DidYouMean`, `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, кожна з яких реалізує `to_text()`) та `exit_code(&self) -> ExitCode`. Невідомі прапорці й невідомі підкоманди автоматично додають підказки «можливо, ви мали на увазі» на основі відстані Левенштейна.
 
 ```verum
 mount core.cli.error.{ExitCode, ParseDiagnostic, ParseError, ParseErrorKind};
@@ -325,7 +326,7 @@ fn main() {
 
 ### `ExitCode` (відповідність `sysexits.h`) {#exitcode-sysexits-h-alignment}
 
-`ExitCode.code(&self) -> Int` відображає кожен варіант у його статус виходу POSIX. Зручні допоміжні методи `ExitCode.ok()`, `ExitCode.usage()` і `ExitCode.fail()` також конструюють `Ok`, `Usage` та `GenericError`; довільні статуси використовують `ExitCode.Custom(n)` або `core.base.env.exit(n)`.
+`ExitCode` (реалізує `Display` і `Debug`) відображає кожен варіант у його статус виходу POSIX через `ExitCode.code(&self) -> Int`. Зручні допоміжні методи `ExitCode.ok()`, `ExitCode.usage()` і `ExitCode.fail()` також конструюють `Ok`, `Usage` та `GenericError`; довільні статуси використовують `ExitCode.Custom(n)` або `core.base.env.exit(n)`.
 
 | Варіант | Код | Значення |
 | --- | ---: | --- |
@@ -425,7 +426,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Елемент | Сигнатура / Варіанти | Призначення |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`; поля `prompt`, `enable_history` (`true`), `history_max` (`1000`), `verbose_errors` (`false`) | Конфігурація сеансу (типове запрошення `"<app_name>> "`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(приватні поля: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Конфігурація сеансу (типове запрошення `"<app_name>> "`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Буфер історії в межах сеансу |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Класифікація сирого вхідного рядка |
 | `classify` | `fn(line: &Text) -> LineAction` | Розпізнає `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` або передає далі токенізований `argv` |

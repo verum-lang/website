@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5（集成客户端层）；共享的 AwsCredentials 位于 core.security.aws_credentials（Ring 5）。core-tests/security/secrets/core_protocol 在一致性清单中仍处于未验证（unverified）状态，且 Vault/AWS/GCP 客户端需要异步网络访问实时或本地端点。"
 locale: "zh"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "9adb77be983bb1b8"
+canonicalSha256: "9ebe94ed37f1a204"
 slug: "/zh/docs/stdlib/security/secrets"
 ---
 
@@ -85,6 +85,8 @@ fn main() {
 
 ### `SecretError` {#secreterror}
 
+`SecretError` 实现了 `Display`、`Debug`、`PartialEq` 和 `Eq`：
+
 ```verum
 public type SecretError is
     | NotFound { public(in super) name: Text }
@@ -100,6 +102,8 @@ public type SecretError is
 
 ### `SecretVersion` {#secretversion}
 
+`SecretVersion` 实现了 `Display`、`Debug`、`PartialEq`、`Eq` 和 `Clone`：
+
 ```verum
 public type SecretVersion is
     | Latest
@@ -113,15 +117,19 @@ public type SecretVersion is
 
 ```verum
 public type SecretReference is {
-    name: Text,                // 特定于后端的路径
-    version: SecretVersion,
+    public(in super) name: Text,                // 特定于后端的路径
+    public(in super) version: SecretVersion,
 };
 
 implement SecretReference {
     public fn latest(name: Text) -> SecretReference;
     public fn at(name: Text, version: SecretVersion) -> SecretReference;
+    public fn name(&self) -> &Text;
+    public fn version(&self) -> &SecretVersion;
 }
 ```
+
+`SecretReference` 实现了 `Clone`。
 
 ### `Secret` — 返回值 {#secret-what-you-get-back}
 
@@ -174,12 +182,12 @@ public type VaultAuth is
     | Token(Text)
     /// AppRole 登录 —— 用 (role_id, secret_id) 交换客户端令牌。
     /// `mount_path` 为认证挂载路径（默认 "approle"）。
-    | AppRole { role_id: Text, secret_id: Text, mount_path: Text }
+    | AppRole { public role_id: Text, public secret_id: Text, public mount_path: Text }
     /// Kubernetes SA 登录 —— 用 Pod JWT 交换客户端令牌。
     /// `jwt_path` 通常为
     /// `/var/run/secrets/kubernetes.io/serviceaccount/token`。
     /// `mount_path` 为认证挂载路径（默认 "kubernetes"）。
-    | Kubernetes { role: Text, jwt_path: Text, mount_path: Text };
+    | Kubernetes { public role: Text, public jwt_path: Text, public mount_path: Text };
 
 public type VaultConfig is {
     address: Text,               // "https://vault.internal:8200"
@@ -214,6 +222,9 @@ implement VaultClient {
     public async fn renew_token(&self) -> Result<Duration, VaultError>;
     public async fn close(&self) -> Result<(), VaultError>;
 }
+
+// VaultClient 实现 SecretStore（通过 to_secret_error 委托）。
+implement SecretStore for VaultClient { /* 委托实现 */ }
 ```
 
 调用 `renew_token` 可通过 `/v1/auth/token/renew-self` 续期当前客户端令牌租约，调用 `close` 可清除缓存令牌并将该会话标记为已关闭。
@@ -221,10 +232,10 @@ implement VaultClient {
 ### 快速示例 —— 获取数据库密码 {#quick-example-fetch-a-db-password}
 
 ```verum
-mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient};
-mount core.security.secrets.core_protocol.{SecretReference};
+mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient, to_secret_error};
+mount core.security.secrets.core_protocol.{SecretError, SecretVersion};
 
-async fn load_db_password() -> Result<Text, Error> {
+async fn load_db_password() -> Result<Text, SecretError> {
     let config = VaultConfig.new(
         "https://vault.prod.internal:8200",
         VaultAuth.Kubernetes {
@@ -233,14 +244,17 @@ async fn load_db_password() -> Result<Text, Error> {
             mount_path: "kubernetes",
         },
     );
-    let client = VaultClient.connect(config).await?;
+    let client = VaultClient.connect(config).await.map_err(to_secret_error)?;
 
-    let secret = client.kv_read(&"db/prod/password", SecretVersion.Latest).await?;
-    secret.as_text().map_err(|e| e.into())
+    let secret = client.kv_read(&"db/prod/password", SecretVersion.Latest).await
+        .map_err(to_secret_error)?;
+    secret.as_text()
 }
 ```
 
 ### 错误 {#errors}
+
+`VaultError` 实现了 `Display`、`Debug`、`PartialEq` 和 `Eq`：
 
 ```verum
 public type VaultError is
@@ -278,7 +292,7 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
-// 字段为私有；`Debug` 渲染为 `"AwsCredentials([redacted])"`。
+// 字段为私有；派生 `Eq` 和 `Clone`，且 `Debug` 渲染为 `"AwsCredentials([redacted])"`。
 // `AwsCredentials` 当前未实现 `Drop` 清零。
 public type AwsCredentials is {
     access_key_id: Text,
@@ -376,8 +390,8 @@ mount core.security.secrets.gcp.{GcpAuth, GcpSecretsClient};
 public type GcpAuth is
     /// 服务账号 JSON 密钥文件的路径。
     | ServiceAccountJson(Text)
-    /// 使用 ADC —— 按顺序解析：
-    ///   GOOGLE_APPLICATION_CREDENTIALS 环境变量 → 元数据服务器 → gcloud。
+    /// 使用 ADC —— 首先检查 GOOGLE_APPLICATION_CREDENTIALS 环境变量，
+    /// 然后回退到 GCP 元数据服务器（169.254.169.254）。
     | ApplicationDefault
     /// 原始 OAuth2 访问令牌（测试 / 本地模拟）。
     | Bearer(Text);
@@ -437,18 +451,19 @@ async fn load_stripe_key() -> Result<Text, SecretError> {
 ```verum
 async fn load_database_password<S: SecretStore>(
     store: &S,
-) -> Result<Text, Error> {
+) -> Result<Text, SecretError> {
     let secret = store.get(&SecretReference.latest("db/password")).await?;
-    secret.as_text().map_err(|e| e.into())
+    secret.as_text()
 }
 
-// 在 main / 装配代码中：
-let store = if cfg.prod {
-    VaultClient.connect(prod_vault_cfg).await?
+// 在 main / 装配代码中 —— 按后端静态分派：
+let db_password = if cfg.prod {
+    let store = VaultClient.connect(prod_vault_cfg).await.map_err(to_secret_error)?;
+    load_database_password(&store).await?
 } else {
-    AwsSecretsClient.connect(region, AwsCredentialProvider.Environment).await?
+    let store = AwsSecretsClient.connect(region, AwsCredentialProvider.Environment).await?;
+    load_database_password(&store).await?
 };
-let db_password = load_database_password(&store).await?;
 ```
 
 ---
@@ -468,8 +483,8 @@ type CachedSecret is {
 implement CachedSecret {
     async fn get_or_refresh<S: SecretStore>(&mut self, store: &S) -> &Secret {
         if Instant.now() >= self.refresh_at {
-            self.value = store.get(&self.value.reference).await.unwrap();
-            self.refresh_at = self.value.expires_at.checked_sub(Duration.mins(10)).unwrap_or(Instant.from_nanos(Int.MAX));
+            self.value = store.get(self.value.reference()).await.unwrap();
+            self.refresh_at = self.value.expires_at().checked_sub(Duration.mins(10)).unwrap_or(Instant.from_nanos(Int.MAX));
         }
         &self.value
     }

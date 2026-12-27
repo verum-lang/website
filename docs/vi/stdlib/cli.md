@@ -7,7 +7,7 @@ status_detail: "Các kiểm thử đơn vị dưới trình thông dịch bao ph
 slug: "/vi/docs/stdlib/cli"
 locale: "vi"
 canonicalId: "stdlib/cli"
-canonicalSha256: "7623520588688341"
+canonicalSha256: "3556f445c9ad28a4"
 ---
 
 # `core.cli` — framework CLI khai báo {#core-cli-declarative-cli-framework}
@@ -104,6 +104,7 @@ fn main() {
 | `core.cli.sat` | `BoolFormula`, `EvalResult`, `SatResult`, hàm tạo, `collect_vars`, `evaluate`, `solve`, `is_sat`, `is_unsat`, `find_model`, `is_valid`, `render_assignment` |
 | `core.cli.smt_verify` | `Property`, `all_properties`, `verify_smt`, `verify_smt_all`, `verify_full` |
 | `core.cli.derive` | `FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref` |
+| `core.cli.example` | Các ví dụ đặc tả CLI và điều phối có thể chạy được |
 | `core.cli.testing` | `SimResult`, `try_parse`, `argv_of`, `snapshot_help`, `snapshot_text`, `ArgvFuzzCallback`, `fuzz_one` |
 
 ## Mô hình tư duy và đối số điểm vào {#mental-model-and-entry-point-arguments}
@@ -139,7 +140,7 @@ Một tệp thực thi gốc trên macOS sẽ từ chối UTF-8 không hợp l�
 
 | Kiểu | Biến thể / Trường | Vai trò |
 | --- | --- | --- |
-| `CommandSettings` | `args_override_self` (`true`), `propagate_version` (`true`), `args_negate_required` (`false`), `disable_help_flag` (`false`), `disable_help_subcommand` (`false`), `disable_version_flag` (`false`), `arg_required_else_help` (`false`), `subcommand_required` (`false`), `allow_external_subcommands` (`false`), `allow_negative_numbers` (`false`), `next_line_help` (`false`), `color` (`ColorChoice.AutoColor`), `error_format` (`ErrorFormat.HumanError`), `topic_separator` (`TopicSeparator.SpaceSep`), `invocation_style` (`InvocationStyle.GitStyle`) | Hành vi bộ phân tích và trợ giúp theo từng lệnh (`Default` cung cấp cài đặt chuẩn) |
+| `CommandSettings` | Các cờ bộ phân tích và trợ giúp riêng tư/nội bộ (`disable_help_flag`, `disable_version_flag`, `subcommand_required`, `allow_negative_numbers`, `color`, `error_format`, `topic_separator`, `invocation_style`, v.v.; khởi tạo qua `CommandSettings.default()`) | Hành vi bộ phân tích và trợ giúp theo từng lệnh (`Default` cung cấp cài đặt chuẩn; các kiểu bản ghi/enum trong `spec.vr` dẫn xuất `Clone`) |
 | `ColorChoice` | `AutoColor`, `AlwaysColor`, `NeverColor` | Chính sách tô màu ANSI |
 | `ErrorFormat` | `HumanError`, `JsonError`, `RawError` | Định dạng đầu ra chẩn đoán |
 | `TopicSeparator` | `SpaceSep`, `ColonSep`, `SlashSep` | Kiểu dấu phân cách lệnh con |
@@ -171,7 +172,7 @@ Bên trong một handler, `HandlerContext` cung cấp:
 
 | Phương thức | Chữ ký | Hành vi |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Mượn bản ghi cờ đã thu được (`values`, `occurrences`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Mượn bản ghi cờ đã thu được (các trường `values` và `occurrences` của `CapturedFlag` có phạm vi `public(in core.cli)`; hãy dùng `switch_set` / `flag_value` ở bên ngoài `core.cli`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true` khi `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Giá trị đầu tiên thu được cho `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Giá trị đầu tiên thu được cho tham số vị trí `name` |
@@ -254,7 +255,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - Tùy chọn dài: `--flag value`, `--flag=value` (chỉ dấu `=` đầu tiên phân tách tên và giá trị, nên `--mode=λ=x` cho ra `λ=x` và `--mode=` cho ra `""`), và `--no-flag` đối với các cờ được đánh dấu `.negatable()`.
 - Tùy chọn ngắn: `-f value`, `-fvalue` (giá trị dính liền), và các công tắc gộp `-abc` (mỗi công tắc có số ngôi `Exactly(0)`).
 - Xử lý ngắn mạch tích hợp: `--help` / `-h` (trừ khi bật `disable_help_flag`) và `--version` / `-V` (trừ khi bật `disable_version_flag`).
-- Dấu hiệu kết thúc: `--` kết thúc phân tích tùy chọn (các token tiếp theo đi vào `ParseOutcome.trailing`), `-` đứng riêng được coi là tham số vị trí, và `-1` được coi là tham số vị trí khi `CommandSettings.allow_negative_numbers` là `true`.
+- Dấu hiệu kết thúc: `--` kết thúc phân tích tùy chọn (các token tiếp theo được thu giữ nội bộ trong `ParseOutcome.trailing`, có phạm vi `public(in core.cli)`), `-` đứng riêng được coi là tham số vị trí, và `-1` được coi là tham số vị trí khi bật `allow_negative_numbers`.
 
 ### Bề mặt tổ hợp tử {#combinator-surface}
 
@@ -278,7 +279,7 @@ Các tổ hợp tử tích hợp sẵn: `arg(ArgSpec) -> ArgParser`, `flag(FlagS
 
 ## Mô hình lỗi và mã thoát (`core.cli.error`) {#error-model-and-exit-codes-core-cli-error}
 
-`ParseError` mang theo một `ParseErrorKind`, `field` và `value` tùy chọn, tóm tắt dễ đọc qua `message(&self) -> &Text`, danh sách có thứ tự các gợi ý `diagnostics(&self) -> &[ParseDiagnostic]` (`DidYouMean`, `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, mỗi biến thể cài đặt `to_text()`), và `exit_code(&self) -> ExitCode`. Các cờ và lệnh con không xác định tự động đính kèm gợi ý "có phải bạn muốn nói" theo khoảng cách Levenshtein.
+`ParseError` (triển khai `Display` và `Debug`) mang theo một `ParseErrorKind`, `field` và `value` tùy chọn, tóm tắt dễ đọc qua `message(&self) -> &Text`, danh sách có thứ tự các gợi ý `diagnostics(&self) -> &[ParseDiagnostic]` (`DidYouMean`, `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, mỗi biến thể cài đặt `to_text()`), và `exit_code(&self) -> ExitCode`. Các cờ và lệnh con không xác định tự động đính kèm gợi ý "có phải bạn muốn nói" theo khoảng cách Levenshtein.
 
 ```verum
 mount core.cli.error.{ExitCode, ParseDiagnostic, ParseError, ParseErrorKind};
@@ -297,7 +298,7 @@ fn main() {
 
 ### `ExitCode` (căn chỉnh `sysexits.h`) {#exitcode-sysexits-h-alignment}
 
-`ExitCode.code(&self) -> Int` ánh xạ từng biến thể sang mã trạng thái thoát POSIX tương ứng. Các hàm trợ giúp tiện lợi `ExitCode.ok()`, `ExitCode.usage()` và `ExitCode.fail()` cũng khởi tạo `Ok`, `Usage` và `GenericError`; các mã trạng thái tùy ý dùng `ExitCode.Custom(n)` hoặc `core.base.env.exit(n)`.
+`ExitCode` (triển khai `Display` và `Debug`) ánh xạ từng biến thể sang mã trạng thái thoát POSIX tương ứng qua `ExitCode.code(&self) -> Int`. Các hàm trợ giúp tiện lợi `ExitCode.ok()`, `ExitCode.usage()` và `ExitCode.fail()` cũng khởi tạo `Ok`, `Usage` và `GenericError`; các mã trạng thái tùy ý dùng `ExitCode.Custom(n)` hoặc `core.base.env.exit(n)`.
 
 | Biến thể | Mã | Ý nghĩa |
 | --- | ---: | --- |
@@ -397,7 +398,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Thành phần | Chữ ký / Biến thể | Mục đích |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`; các trường `prompt`, `enable_history` (`true`), `history_max` (`1000`), `verbose_errors` (`false`) | Cấu hình phiên (dấu nhắc mặc định `"<app_name>> "`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(các trường riêng tư: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Cấu hình phiên (dấu nhắc mặc định `"<app_name>> "`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Bộ đệm lịch sử trong phiên |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Phân loại một dòng đầu vào thô |
 | `classify` | `fn(line: &Text) -> LineAction` | Nhận diện `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`, hoặc chuyển tiếp argv đã tách token |

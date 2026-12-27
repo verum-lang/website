@@ -6,7 +6,7 @@ status: partial
 status_detail: "플랫폼 시스템 콜 바인딩, OS 시간/프로세스/메모리 브리지 및 V-LLSI 추상화는 Linux, macOS 및 Windows 전반에서 부분적인 인터프리터 및 네이티브 커버리지를 보유하며, 임베디드 및 no-runtime 모듈은 빌드 게이트로 구분되어 별도로 테스트됩니다."
 locale: "ko"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f0f444330d58f973"
+canonicalSha256: "156cfd00a8b6bcdf"
 slug: "/ko/docs/stdlib/sys"
 ---
 
@@ -197,7 +197,7 @@ fn truncate(fd: FileDesc, length: Int) -> Result<(), OSError>
 fn access(path: &[Byte], mode: Int) -> Result<Bool, OSError>   // F_OK / R_OK / W_OK / X_OK
 
 // 내구성(Durability)
-fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // macOS에서는 F_FULLFSYNC, Linux에서는 fdatasync
+fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // macOS에서는 F_FULLFSYNC, Linux에서는 fsync (data_only_fsync는 fdatasync 호출)
 fn sync_directory(path: &[Byte]) -> Result<(), OSError>
 
 // 바이트 범위 권고 파일 잠금 (POSIX fcntl / Win LockFileEx)
@@ -268,14 +268,14 @@ OS 스레드 생성 및 저수준 동기화는 타깃별 모듈에 위치합니�
 |---|---|---|
 | `core.sys.linux.thread` | `Thread` (`LinuxThread` 별칭), `ThreadFn`, `ThreadError`, `spawn` (`core.sys`에서 `spawn_thread`로 재내보내기), `yield_now`, `futex_wait`, `futex_wake`, `futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
 | `core.sys.darwin.thread` | `Thread` (`DarwinThread` 별칭), `ThreadFn`, `ThreadError`, `spawn`, `yield_now`, `current_thread`, `current_tid`, `futex_wait`, `futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
-| `core.sys.windows.thread` | `Thread` (`WindowsThread` 별칭), `ThreadFunc`, `ThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
+| `core.sys.windows.thread` | `WindowsThread`, `ThreadFunc`, `WindowsThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` (접두사 없는 `Thread` / `ThreadError` / `Mutex` / `Condvar` / `SpinLock` / `Once` / `Semaphore` 별칭은 `core.sys.windows`에서 재내보내기됨) | `WindowsMutex`, `WindowsCondvar`, `WindowsSpinLock`, `WindowsOnce`, `Win32Semaphore` |
 
 ### TLS (스레드 로컬 스토리지) {#tls-thread-local-storage}
 
 플랫폼별 TLS 부트스트랩 모듈(`core.sys.linux.tls`, `core.sys.darwin.tls`,
 `core.sys.windows.tls`)은 `init_main_thread_tls`, `create_thread_tls`,
 `cleanup_thread_tls`, `get_current_tcb`, `get_tid_fast`, `check_stack_guard`를
-통해 스레드별 제어 블록(`ThreadControlBlock` / `WindowsThreadControlBlock`)을
+통해 스레드별 제어 블록(`ThreadControlBlock` / `DarwinThreadControlBlock` / `WindowsThreadControlBlock`)을
 관리하며, 스레드별 컨텍스트 슬롯 연산(`ctx_get`, `ctx_set`, `ctx_clear`,
 `ctx_push`, `ctx_pop`)을 제공합니다. Linux에서 `core.sys.linux.tls`는
 저수준 런타임 TLS 내장 함수(`tls_read_ptr`, `tls_write_ptr`, `tls_read_i32`,
@@ -427,9 +427,13 @@ type IOEngine is protocol {
         -> Result<Int{>= 0}, EngineIoError>;
     fn wake(&self) -> Result<(), EngineIoError>;
     fn flush(&mut self) -> Result<(), EngineIoError>;
+    pure fn pending(&self) -> UInt32;
+    pure fn has_pending(&self) -> Bool;
+    pure fn is_open(&self) -> Bool;
     fn shutdown(&mut self) -> Result<(), EngineIoError>;
 }
 
+// CompletionOp 배리언트의 페이로드 필드는 `public(in core.sys)` 스코프입니다.
 type CompletionOp is
     | Read  { fd: ValidFd, buf: &mut [Byte], offset: Int64{>= -1} }
     | Write { fd: ValidFd, buf: &[Byte], offset: Int64{>= -1} }
@@ -445,7 +449,8 @@ type CompletionOp is
     | Timeout { ts: TimeSpec }
     | Cancel { user_data: UInt64 }
     | Fsync { fd: ValidFd, datasync: Bool }
-    | Poll { fd: ValidFd, events: UInt32 };
+    | Poll { fd: ValidFd, events: UInt32 }
+    | Nop;
 
 type CompletionResult is {
     user_data: UInt64,              // 호출자 고유의 토큰, 그대로 에코백됨
@@ -852,10 +857,10 @@ NUL 종단 문자열을 유효한 상태로 유지해야 합니다. 원시 인�
 
 ```verum
 public type SpawnResult is {
-    public(in core) pid:       Int,
-    public(in core) stdin_fd:  Int,   // 파이프 연결 안 됨: -1
-    public(in core) stdout_fd: Int,   // 파이프 연결 안 됨: -1
-    public(in core) stderr_fd: Int,   // 파이프 연결 안 됨: -1
+    public pid:       Int,
+    public stdin_fd:  Int,   // 파이프 연결 안 됨: -1
+    public stdout_fd: Int,   // 파이프 연결 안 됨: -1
+    public stderr_fd: Int,   // 파이프 연결 안 됨: -1
 };
 
 public fn native_spawn(
@@ -957,7 +962,7 @@ API를 조용히 가려(shadowing) `addr.port()` 메서드 조회를 깨뜨렸�
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`, 래퍼 반환 간 `tls_set`/`tls_get` 지속성, `context_provide`/`context_get`/`context_end` DI 세 쌍 및 `defer_depth` 추적이 `--interp`에서 통과합니다. `defer_execute` 콜백 호출은 Tier-1 AOT 전용입니다. |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — macOS 인터프리터는 실제 시그널을 프로세스 콜백과 범위 지정(scoped) 등록에 전달합니다. 네이티브 macOS 실행 파일은 무시 및 기본 처리(disposition)도 지원합니다. [시그널 처리](./signal.md) |
 | `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — FsEventKind 5-배리언트(Created/Modified/Deleted/Renamed/AttribChanged) + Clone 구현 + FsEvent 레코드 왕복이 고정되어 있습니다. 통합 스위트는 전체 5-배리언트 디스패치 + `is_content_mutation` 술어(Created/Modified/Deleted 대 Renamed/AttribChanged) + List<FsEvent>에 대한 `events.iter().filter(content_mutation).count()` 축약 + 배리언트 패턴 왕복 항등성을 추가합니다. FsWatcher.new() / add / remove / wait는 커버되지 않으며, 그 이유는 픽스처 누락이 아니라 `FsWatcher.new()`가 인터프리터에서 어떤 파일시스템 작업에 도달하기도 전에 미해결 모듈 간 스텁으로 패닉하기 때문입니다. 위의 주의 상자를 참조하십시오. |
-| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — EngineDuration 링 대수(from/as 스케일링, 포화 add/sub, 항등 법칙) + Fd 분할(유효 ↔ raw >= 0) + Fd.INVALID = -1 + TimeSpec 레코드가 종단 간 고정되어 있습니다. 통합 스위트는 MAX 클램프에서의 saturating_add + 복합 서브초 값에 걸친 EngineDuration ↔ TimeSpec 왕복 + Fd × Maybe open(2) 퍼널 + List에 대한 fold 기반 EngineDuration 최댓값 패턴 + Maybe 패턴 매치를 통한 TimeSpec 리프트를 추가합니다. IOEngine 프로토콜 왕복 + CompletionOp 18-배리언트 + Port/BoundPort 정제 검증 + RawSocketAddr V4/V6은 보류 중입니다. |
+| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — EngineDuration 링 대수(from/as 스케일링, 포화 add/sub, 항등 법칙) + Fd 분할(유효 ↔ raw >= 0) + Fd.INVALID = -1 + TimeSpec 레코드가 종단 간 고정되어 있습니다. 통합 스위트는 MAX 클램프에서의 saturating_add + 복합 서브초 값에 걸친 EngineDuration ↔ TimeSpec 왕복 + Fd × Maybe open(2) 퍼널 + List에 대한 fold 기반 EngineDuration 최댓값 패턴 + Maybe 패턴 매치를 통한 TimeSpec 리프트를 추가합니다. IOEngine 프로토콜 왕복 + CompletionOp 16-배리언트 + Port/BoundPort 정제 검증 + RawSocketAddr V4/V6은 보류 중입니다. |
 | `init.vr`          | **partial** | [core-tests/sys/init](https://github.com/verum-lang/verum/tree/main/core-tests/sys/init) — InitError 6-배리언트(TlsFailed/ContextFailed/AllocatorFailed/PanicHandlerFailed/AlreadyInitialized/NotInitialized) + Eq 법칙(반사성 / 대칭성 / 페이로드 인식) + .message 내용이 고정되어 있습니다. `verum_init` / `verum_shutdown` / `panic_impl`은 보류 중입니다(부트스트랩 시점 + 종료 시점 동작이므로 프로세스 내 테스트 범위 밖입니다). |
 | `durability.vr`    | **partial** | [core-tests/sys/durability](https://github.com/verum-lang/verum/tree/main/core-tests/sys/durability) — 의도 중심 재내보내기(`full_fsync` / `data_only_fsync` / `sync_directory` / `pread` / `pwrite`)가 `public mount core.sys.common.X` 체인을 통해 해석됩니다. 무효 fd 스윕을 통한 full_fsync + data_only_fsync의 오류 퍼널(무효 fd 시 `Result<(), OSError>`)이 고정되어 있습니다. 정상 경로 왕복 + pread/pwrite/sync_directory CBGR(권한 기반 세대 참조)-바이트 슬라이스는 보류 중입니다. |
 | `locking/mod.vr` | **partial** | [core-tests/sys/locking](https://github.com/verum-lang/verum/tree/main/core-tests/sys/locking) — `FileLockKind`, `LockRegion`, `LockError` 데이터 계약이 커버됩니다. 영역 법칙에는 반사성, 대칭성, 분리성, 인접성, 단일 바이트 겹침 및 `-1` EOF 센티넬이 포함됩니다. 라이브 `try_lock`/`unlock` 왕복에는 fd 픽스처가 필요합니다. |
@@ -1327,7 +1332,7 @@ C/C++ 심 없이 x86_64 및 aarch64 `<linux/bpf.h>` UAPI와 일치하는 원시
 | 하위 모듈 | 타입 | 함수 |
 |---|---|---|
 | `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
-| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key, value_out)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
 | `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}

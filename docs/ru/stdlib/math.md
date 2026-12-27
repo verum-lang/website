@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят для core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed и autodiff имеют статус partial; simple, checked и category_finite имеют статус regression-only; остальные поддеревья math содержат наборы тестов со статусом unverified в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/math"
-canonicalSha256: "6162765e272a349c"
+canonicalSha256: "2c1c2ff028395215"
 slug: "/ru/docs/stdlib/math"
 ---
 
@@ -217,7 +217,7 @@ fn main() {
 ### `math.integers` {#math-integers}
 
 ```verum
-type DivMode is Truncate | Floor | Ceiling | Euclidean;
+public type DivMode is Truncate | Floor | Ceiling | Euclidean;
 
 div_floor(a, b)         div_ceiling(a, b)
 div_euclidean(a, b)     mod_euclidean(a, b)   mod_floor(a, b)
@@ -226,7 +226,7 @@ div(a, b, mode: DivMode)                      divmod(a, b) -> (q, r)
 gcd(a, b) -> Int        gcd_binary(a, b) -> Int      lcm(a, b) -> Int
 gcd_extended(a, b) -> (gcd, x, y)                  // ax + by = gcd
 mod_inverse(a, m) -> Maybe<Int>
-mod_pow(base, exp, m) -> Int
+pow_mod(base, exp, m) -> Int                       // core.math.number_theory предоставляет mod_pow
 ```
 
 `gcd`, `gcd_binary` и `lcm` возвращают неотрицательные знаковые целые числа. Они
@@ -537,15 +537,15 @@ assert(rows[1][0] == 4);
 
 ```verum
 // Уровень 1 (векторные операции)
-dot(a, b) -> T                          nrm2(a) -> T           asum(a) -> T
+dot(a, b) -> T                          nrm2(a) -> R           asum(a) -> R
 iamax(a) -> Int                          // индекс максимума |element|
 scal(alpha, a)                            axpy(alpha, x, y)      // y := αx + y
 copy(src, dst)                            swap(a, b)
-rotg(a, b) -> (c, s)                     rot(x, y, c, s)
+rotg(a, b) -> (r, z, c, s)               rot(x, y, c, s)
 
 // Уровень 2 (матрица-вектор)
 gemv(trans, alpha, A, x, beta, y)        // y := α op(A) x + β y
-trsv(upper, A, x)                         // решение с треугольной матрицей
+trsv(uplo, trans, diag, A, x)            // решение с треугольной матрицей
 ger(alpha, x, y, A)                       // A := α x yᵀ + A
 syr(alpha, x, A)                           // симметрическое обновление ранга 1
 
@@ -976,7 +976,7 @@ softmax нормирует все элементы вместе, а не вдо�
 ## Слой 5 — GPU {#layer-5-gpu}
 
 `get_registry()` обнаруживает устройства при первом вызове и возвращает
-разделяемый снимок. CPU занимает индекс ноль. `get_device(DeviceId.cpu())`
+разделяемый снимок. CPU занимает индекс ноль. `get_registry().get_device(DeviceId.cpu())`
 возвращает информацию о процессоре, а `select_device(DeviceSelector.ByIndex(i))`
 возвращает `None` для индекса за пределами реестра. В интерпретаторе по
 умолчанию выделения памяти и копирования на `DeviceId.cpu()` используют память
@@ -1390,12 +1390,13 @@ fn sample<M: StochasticModule<Int, Int>>(layer: &M, input: Int) -> Int using [Ra
 ### `math.ssm` — модели пространства состояний {#math-ssm-state-space-models}
 
 ```verum
-S4.new(dim, state_dim, kernel) / Mamba.new(dim, state_dim, conv_dim)
-BiMambaBlock.new(dim, state_dim)       Jamba.new(...)       // гибрид SSM + внимание
+S4Layer<D, N>.dplr_init()
+Mamba<D, N>.new(vocab_size, n_layers, expand_factor, conv_kernel)
+BiMambaBlock<D, N>.new(expand_factor, conv_kernel)
+MoELayer<D, H, E>.new(strategy, activation, balance_loss, capacity_factor)
 
-MoELayer.new(num_experts, dim, routing: RoutingStrategy)
-RoutingStrategy is TopK(k) | Hash(buckets) | Learned;
-BalanceLoss.new(num_experts)
+public type RoutingStrategy is TopK { k: USize } | ExpertChoice { k: USize } | SoftMoE;
+public type BalanceLoss is Auxiliary { coefficient: Float } | ZLoss { coefficient: Float } | Combined { aux: Float, z: Float };
 ```
 
 ### `math.distributed` {#math-distributed}
@@ -1621,11 +1622,11 @@ LLMAgent.new(model, tokenizer, system_prompt)
 ReActAgent.new(model, tokenizer)
 MemoryStore.new(embedding_model, embedding_dimension)
 
-flash_attention(q, k, v, scale) / paged_attention(...)
+flash_attention(q, k, v, causal) / paged_attention(...)
 sample_top_p(logits, p) / sample_temperature(logits, t) / sample_greedy(logits)
 
-type ChatMessage is { role: AgentRole, content: MessageContent };
-type FunctionSchema is { name: Text, parameters: JsonSchema };
+type ChatMessage is { role: AgentRole, content: MessageContent, name: Maybe<Text> };
+type FunctionSchema is { name: Text, description: Text, parameters: JsonSchema };
 type ExecutableTool is protocol {
     fn schema(&self) -> FunctionSchema;
     fn execute(&self, arguments: Text) -> Result<JsonValue, Error>;
@@ -1704,7 +1705,7 @@ QuantizedLinear.from_float(&layer, bits)
 ### `math.rag` {#math-rag}
 
 ```verum
-Document { id, content, embedding, metadata }
+public type Document is { public id: Text, public content: Text, public metadata: Map<Text, Value>, public embedding: Maybe<DynTensor<Float>> };
 VectorStore is protocol { ... };
 HNSWIndex.new(dim, m, ef_construction)
 TextChunker.new(chunk_size, overlap)
@@ -2152,7 +2153,7 @@ fn hamming_roundtrip() {
 | `frameworks/` | Ring 5 (`frameworks.msfs.key_symbols` в Ring 2) | Пакеты внешних ссылок: `lurie_htt`, `schreiber_dcct`, `connes_reconstruction`, `petz_classification`, `arnold_catastrophe`, `baez_dolan`, `diakrisis` (метаклассификатор), `diakrisis_biadjunction`, `diakrisis_stack_model`, `diakrisis_extensions`, `diakrisis_acts`; вложенные подкаталоги `owl2_fs/` (W3C OWL 2 Direct Semantics в модулях `types`, `count`, `object_property`, `data_range`, `class_expr`, `class_axiom`, `object_property_axiom`, `data_property_axiom`, `datatype_definition`, `key`, `assertion`), `msfs/` (`baseline`, `key_symbols`, `self_containment`, `strcat`, `axis_surface`), `bounded_arithmetic/` (`v_0`, `v_1`, `s_2_1`, `v_np`, `v_ph`, `i_delta_0`); а также каталог времени выполнения `registry` (`FrameworkClass`, `FrameworkRecord`, `FrameworkRegistry`, `populate_canonical_standard`, `populate_diakrisis_extensions`, `populate_msfs_catalogue`, `populate_bounded_arithmetic_family`, `populate_full_canonical`, `registry_meta_classifier_unique`). | Почти полностью состоит из аксиом `@framework` в сочетании с чистыми вспомогательными средствами реестра времени выполнения (`registry.vr`). |
 | `foundations/` | Ring 5 | `self_recognition` — параметризованное свидетелями зеркало правил ядра Verum (`k_refine_depth_strict_comprehension`, `k_univ_predicative_hierarchy`, `k_pos_strict_positivity_blocks_berardi`, `k_norm_strong_normalisation_under_prop_axioms`, `k_fwax_prop_only_admission`, `k_adj_unit_identity`, `k_adj_counit_identity`, `ladder_nu_strict_monotonicity`, `articulation_hygiene_no_overlap`). | Только аксиомы `@framework(diakrisis, ...)` (без доказанных объявлений `theorem`). |
 | `rich_s/` | Ring 2 | Носители разумной богатой метатеории `(R1)`–`(R5)` (`conditions`: `RichS`, `RobinsonQInterpretation`, `ModelInU2`, `GodelCoding`, `AccessibilityWitness`, `LambekScottAdjunction`), канонические представители (`examples`: ZFC, NBG, MLTT, CIC, HoTT, Cubical HoTT, linear+!, Eff, Lurie ∞-topos, cohesive, NCG, motivic) и контрсвидетели независимости (`non_examples`). | Только аксиомы `@framework(msfs, ...)`. |
-| `s_definable/` | Ring 2 | Класс `S_S` S-определимых структур (`class_s_s`: `SSMembership`, `RefinedSSMembership`), аксиомы и носитель леммы 3.4 (`axioms`, `lemma_3_4`: `FormallySDefinable`), а также `theorems`. | Смешанный: `class_s_s`, `axioms` и `lemma_3_4` объявляют аксиомы `@framework(msfs, ...)`; `theorems.vr` содержит доказанные `theorem` (`msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global`, `msfs_refined_ss_depth_nonneg`). |
+| `s_definable/` | Ring 2 | Класс `S_S` S-определимых структур (`class_s_s`: `SSMembership`, `RefinedSSMembership`), аксиомы и носитель леммы 3.4 (`axioms`, `lemma_3_4`: `FormallySDefinable`), а также `theorems`. | Смешанный: `class_s_s` и `axioms` объявляют аксиомы `@framework(msfs, ...)`; `lemma_3_4.vr` реэкспортирует эти аксиомы и доказывает `msfs_lemma_3_4_outputs_in_s_s_global`; `theorems.vr` доказывает `msfs_ss_local_implies_global`, `msfs_ss_either_flag_implies_global` и `msfs_refined_ss_depth_nonneg`. |
 
 ### Модули Diakrisis и MSFS верхнего уровня {#top-level-diakrisis-and-msfs-modules}
 

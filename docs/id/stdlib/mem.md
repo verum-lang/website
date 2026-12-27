@@ -6,7 +6,7 @@ status: partial
 status_detail: "Tata letak ThinRef/FatRef CBGR, masker kapabilitas, arena generasional, pointer bahaya, reklamasi epoch, dan kelas ukuran alokator memiliki cakupan interpreter dan natif berstatus partial di seluruh core-tests/mem/*."
 locale: "id"
 canonicalId: "stdlib/mem"
-canonicalSha256: "d2b6fe42891a92bf"
+canonicalSha256: "69e3925bca3410ef"
 slug: "/id/docs/stdlib/mem"
 ---
 
@@ -381,10 +381,10 @@ Ada dua hal penting mengenai tanda tangan tersebut:
 * protokol mengambil **`size` dan `align` secara terpisah**, bukan `Layout` —
   `Layout` adalah tipe pembantu yang digunakan oleh kode kontainer, bukan bagian dari
   protokol ini;
-* `alloc` mengembalikan **tripel** `(ptr, generation, capabilities)`, bukan
-  pointer telanjang. Ketiganya adalah tepat tiga bidang yang dibutuhkan `ThinRef`, sehingga
-  pemanggil membangun referensi dari jawaban alokator itu sendiri alih-alih
-  membaca kembali header.
+* `alloc` mengembalikan **tripel** `(ptr, generation, epoch)`, bukan
+  pointer telanjang. Ketiganya adalah komponen pointer, generation, dan epoch
+  yang dibutuhkan untuk membangun `ThinRef` tervalidasi secara langsung dari
+  jawaban alokator alih-alih membaca kembali header.
 
 `GlobalAllocator` adalah implementasi bawaannya; ia meneruskan ke
 `cbgr_alloc` dan rekan-rekannya di bawah ini.
@@ -393,8 +393,8 @@ Ada dua hal penting mengenai tanda tangan tersebut:
 
 ```verum
 type Layout is {
-    size_:  Int,   // byte
-    align_: Int,   // byte (pangkat 2)
+    public size_:  Int,   // byte
+    public align_: Int,   // byte (pangkat 2)
 };
 
 implement Layout {
@@ -420,16 +420,16 @@ kepercayaan mana pun (FFI, input terdeserialisasi).
 
 ```verum
 type AllocError is
-    | OutOfMemory        { requested: Int }
-    | InvalidSize        { size: Int }
-    | InvalidAlignment   { alignment: Int }
-    | MmapFailed         { code: Int }
-    | MunmapFailed       { code: Int }
+    | OutOfMemory        { public requested: Int }
+    | InvalidSize        { public size: Int }
+    | InvalidAlignment   { public alignment: Int }
+    | MmapFailed         { public code: Int }
+    | MunmapFailed       { public code: Int }
     | PageExhausted
     | InvalidPointer
-    | CapacityOverflow   { requested: Int }
-    | UnsupportedOs      { op: Text }
-    | AllocationTooLarge { requested: Int, max_size: Int }
+    | CapacityOverflow   { public requested: Int }
+    | UnsupportedOs      { public op: Text }
+    | AllocationTooLarge { public requested: Int, public max_size: Int }
     ;
 
 e.message() -> Text          // dapat dibaca manusia

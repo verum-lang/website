@@ -6,7 +6,7 @@ status: partial
 status_detail: "Los enlaces de llamadas al sistema de plataforma, los puentes de tiempo/proceso/memoria del SO y las abstracciones V-LLSI cuentan con cobertura partial en intérprete y nativo en Linux, macOS y Windows; los módulos embedded y no-runtime están restringidos por compilación y se prueban por separado."
 locale: "es"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f0f444330d58f973"
+canonicalSha256: "156cfd00a8b6bcdf"
 slug: "/es/docs/stdlib/sys"
 ---
 
@@ -197,7 +197,7 @@ fn truncate(fd: FileDesc, length: Int) -> Result<(), OSError>
 fn access(path: &[Byte], mode: Int) -> Result<Bool, OSError>   // F_OK / R_OK / W_OK / X_OK
 
 // Durabilidad
-fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // F_FULLFSYNC en macOS, fdatasync en Linux
+fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // F_FULLFSYNC en macOS, fsync en Linux (data_only_fsync llama a fdatasync)
 fn sync_directory(path: &[Byte]) -> Result<(), OSError>
 
 // Bloqueos de archivo recomendados por rango de bytes (POSIX fcntl / Win LockFileEx)
@@ -270,13 +270,13 @@ módulos específicos de cada destino:
 |---|---|---|
 | `core.sys.linux.thread` | `Thread` (alias de `LinuxThread`), `ThreadFn`, `ThreadError`, `spawn` (reexportado por `core.sys` como `spawn_thread`), `yield_now`, `futex_wait`, `futex_wake`, `futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
 | `core.sys.darwin.thread` | `Thread` (alias de `DarwinThread`), `ThreadFn`, `ThreadError`, `spawn`, `yield_now`, `current_thread`, `current_tid`, `futex_wait`, `futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
-| `core.sys.windows.thread` | `Thread` (alias de `WindowsThread`), `ThreadFunc`, `ThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
+| `core.sys.windows.thread` | `WindowsThread`, `ThreadFunc`, `WindowsThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` (los alias sin prefijo `Thread` / `ThreadError` / `Mutex` / `Condvar` / `SpinLock` / `Once` / `Semaphore` son reexportados por `core.sys.windows`) | `WindowsMutex`, `WindowsCondvar`, `WindowsSpinLock`, `WindowsOnce`, `Win32Semaphore` |
 
 ### TLS (almacenamiento local de hilo) {#tls-thread-local-storage}
 
 Los módulos de arranque TLS por plataforma (`core.sys.linux.tls`,
 `core.sys.darwin.tls`, `core.sys.windows.tls`) gestionan el bloque de control
-por hilo (`ThreadControlBlock` / `WindowsThreadControlBlock`) mediante
+por hilo (`ThreadControlBlock` / `DarwinThreadControlBlock` / `WindowsThreadControlBlock`) mediante
 `init_main_thread_tls`, `create_thread_tls`, `cleanup_thread_tls`,
 `get_current_tcb`, `get_tid_fast` y `check_stack_guard`, además de las
 operaciones de ranuras de contexto por hilo (`ctx_get`, `ctx_set`, `ctx_clear`,
@@ -430,9 +430,13 @@ type IOEngine is protocol {
         -> Result<Int{>= 0}, EngineIoError>;
     fn wake(&self) -> Result<(), EngineIoError>;
     fn flush(&mut self) -> Result<(), EngineIoError>;
+    pure fn pending(&self) -> UInt32;
+    pure fn has_pending(&self) -> Bool;
+    pure fn is_open(&self) -> Bool;
     fn shutdown(&mut self) -> Result<(), EngineIoError>;
 }
 
+// Los campos de carga útil de las variantes de CompletionOp tienen ámbito `public(in core.sys)`.
 type CompletionOp is
     | Read  { fd: ValidFd, buf: &mut [Byte], offset: Int64{>= -1} }
     | Write { fd: ValidFd, buf: &[Byte], offset: Int64{>= -1} }
@@ -448,7 +452,8 @@ type CompletionOp is
     | Timeout { ts: TimeSpec }
     | Cancel { user_data: UInt64 }
     | Fsync { fd: ValidFd, datasync: Bool }
-    | Poll { fd: ValidFd, events: UInt32 };
+    | Poll { fd: ValidFd, events: UInt32 }
+    | Nop;
 
 type CompletionResult is {
     user_data: UInt64,              // el propio testigo del llamador, devuelto tal cual
@@ -872,10 +877,10 @@ si falla `dup` o `execve`.
 
 ```verum
 public type SpawnResult is {
-    public(in core) pid:       Int,
-    public(in core) stdin_fd:  Int,   // -1 si no está redirigido
-    public(in core) stdout_fd: Int,   // -1 si no está redirigido
-    public(in core) stderr_fd: Int,   // -1 si no está redirigido
+    public pid:       Int,
+    public stdin_fd:  Int,   // -1 si no está redirigido
+    public stdout_fd: Int,   // -1 si no está redirigido
+    public stderr_fd: Int,   // -1 si no está redirigido
 };
 
 public fn native_spawn(
@@ -989,7 +994,7 @@ tanto bajo `verum test --interp` (intérprete VBC de Nivel 0) como bajo
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`, la persistencia de `tls_set`/`tls_get` tras retornar de envoltorios, la terna de inyección de dependencias `context_provide`/`context_get`/`context_end` y el seguimiento de `defer_depth` pasan bajo `--interp`; la invocación del callback `defer_execute` sigue siendo exclusiva de AOT Nivel 1. |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — el intérprete de macOS entrega señales reales a callbacks de proceso y registros con ámbito. El ejecutable nativo de macOS también admite disposiciones ignoradas y por defecto. [Manejo de señales](./signal.md) |
 | `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — FsEventKind de 5 variantes (Created/Modified/Deleted/Renamed/AttribChanged) + impl de Clone + ida y vuelta del registro FsEvent fijados. El conjunto de integración añade despacho exhaustivo de 5 variantes + predicado `is_content_mutation` (Created/Modified/Deleted frente a Renamed/AttribChanged) + reducción `events.iter().filter(content_mutation).count()` sobre List<FsEvent> + identidad de ida y vuelta en patrón de variante. FsWatcher.new() / add / remove / wait NO están cubiertos, y la razón no es la falta de un dispositivo: `FsWatcher.new()` entra en pánico bajo el intérprete con un stub entre módulos sin resolver antes de alcanzar ninguna actividad del sistema de archivos. Véase el recuadro de precaución anterior. |
-| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — álgebra de anillo de EngineDuration (escalado from/as, suma/resta saturada, leyes de identidad) + partición de Fd (válido ↔ raw >= 0) + Fd.INVALID = -1 + registro TimeSpec fijados de extremo a extremo. El conjunto de integración añade saturating_add en el límite MAX + ida y vuelta EngineDuration ↔ TimeSpec en valores sub-segundo compuestos + embudo Fd × Maybe open(2) + patrón EngineDuration max-via-fold sobre List + elevación de TimeSpec mediante pattern-match de Maybe. Ida y vuelta del protocolo IOEngine + CompletionOp de 18 variantes + validación de refinamiento Port/BoundPort + RawSocketAddr V4/V6 aplazados. |
+| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — álgebra de anillo de EngineDuration (escalado from/as, suma/resta saturada, leyes de identidad) + partición de Fd (válido ↔ raw >= 0) + Fd.INVALID = -1 + registro TimeSpec fijados de extremo a extremo. El conjunto de integración añade saturating_add en el límite MAX + ida y vuelta EngineDuration ↔ TimeSpec en valores sub-segundo compuestos + embudo Fd × Maybe open(2) + patrón EngineDuration max-via-fold sobre List + elevación de TimeSpec mediante pattern-match de Maybe. Ida y vuelta del protocolo IOEngine + CompletionOp de 16 variantes + validación de refinamiento Port/BoundPort + RawSocketAddr V4/V6 aplazados. |
 | `init.vr`          | **partial** | [core-tests/sys/init](https://github.com/verum-lang/verum/tree/main/core-tests/sys/init) — InitError de 6 variantes (TlsFailed/ContextFailed/AllocatorFailed/PanicHandlerFailed/AlreadyInitialized/NotInitialized) + leyes de Eq (reflexividad / simetría / consciente de carga útil) + contenido de .message fijados. `verum_init` / `verum_shutdown` / `panic_impl` aplazados (tiempo de arranque + tiempo de terminación; fuera de alcance para pruebas en proceso). |
 | `durability.vr`    | **partial** | [core-tests/sys/durability](https://github.com/verum-lang/verum/tree/main/core-tests/sys/durability) — las reexportaciones con nombres de intención (`full_fsync` / `data_only_fsync` / `sync_directory` / `pread` / `pwrite`) se resuelven mediante la cadena `public mount core.sys.common.X`. Embudo de error (`Result<(), OSError>` en fd inválido) fijado en full_fsync + data_only_fsync con el barrido de fd inválido. Ida y vuelta de camino feliz + porción de bytes CBGR de pread/pwrite/sync_directory aplazados. |
 | `locking/mod.vr` | **partial** | [core-tests/sys/locking](https://github.com/verum-lang/verum/tree/main/core-tests/sys/locking) — los contratos de datos de `FileLockKind`, `LockRegion` y `LockError` están cubiertos. Las leyes de región incluyen reflexividad, simetría, disjunción, adyacencia, solapamiento de un solo byte y el centinela `-1` de EOF. Las idas y vueltas reales de `try_lock`/`unlock` requieren un dispositivo de fd. |
@@ -1366,7 +1371,7 @@ acoplamiento directamente en Verum puro sobre llamadas al sistema en bruto
 | Submódulo | Tipos | Funciones |
 |---|---|---|
 | `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
-| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key, value_out)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
 | `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}

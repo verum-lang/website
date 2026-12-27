@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı birim testleri core.cli.error içindeki ExitCode, 
 slug: "/tr/docs/stdlib/cli"
 locale: "tr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "7623520588688341"
+canonicalSha256: "3556f445c9ad28a4"
 ---
 
 # `core.cli` — bildirimsel CLI çerçevesi {#core-cli-declarative-cli-framework}
@@ -123,6 +123,7 @@ olarak sağlar.
 | `core.cli.sat` | `BoolFormula`, `EvalResult`, `SatResult`, yapıcılar, `collect_vars`, `evaluate`, `solve`, `is_sat`, `is_unsat`, `find_model`, `is_valid`, `render_assignment` |
 | `core.cli.smt_verify` | `Property`, `all_properties`, `verify_smt`, `verify_smt_all`, `verify_full` |
 | `core.cli.derive` | `FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref` |
+| `core.cli.example` | Çalıştırılabilir CLI belirtimi ve dağıtım örnekleri |
 | `core.cli.testing` | `SimResult`, `try_parse`, `argv_of`, `snapshot_help`, `snapshot_text`, `ArgvFuzzCallback`, `fuzz_one` |
 
 ## Zihinsel model ve giriş noktası argümanları {#mental-model-and-entry-point-arguments}
@@ -170,7 +171,7 @@ Windows üzerinde `fn main()` kullanın.
 
 | Tür | Varyantlar / Alanlar | Görev |
 | --- | --- | --- |
-| `CommandSettings` | `args_override_self` (`true`), `propagate_version` (`true`), `args_negate_required` (`false`), `disable_help_flag` (`false`), `disable_help_subcommand` (`false`), `disable_version_flag` (`false`), `arg_required_else_help` (`false`), `subcommand_required` (`false`), `allow_external_subcommands` (`false`), `allow_negative_numbers` (`false`), `next_line_help` (`false`), `color` (`ColorChoice.AutoColor`), `error_format` (`ErrorFormat.HumanError`), `topic_separator` (`TopicSeparator.SpaceSep`), `invocation_style` (`InvocationStyle.GitStyle`) | Komut başına ayrıştırıcı ve yardım davranışı (`Default` standart ayarları sağlar) |
+| `CommandSettings` | Özel/dahili ayrıştırıcı ve yardım bayrakları (`disable_help_flag`, `disable_version_flag`, `subcommand_required`, `allow_negative_numbers`, `color`, `error_format`, `topic_separator`, `invocation_style`, vb.; `CommandSettings.default()` ile oluşturulur) | Komut başına ayrıştırıcı ve yardım davranışı (`Default` standart ayarları sağlar; `spec.vr` kayıt/numaralandırma türleri `Clone` türetir) |
 | `ColorChoice` | `AutoColor`, `AlwaysColor`, `NeverColor` | ANSI biçimlendirme ilkesi |
 | `ErrorFormat` | `HumanError`, `JsonError`, `RawError` | Tanı çıktı biçimi |
 | `TopicSeparator` | `SpaceSep`, `ColonSep`, `SlashSep` | Alt komut ayırıcı biçimi |
@@ -207,7 +208,7 @@ Bir işleyici içinde `HandlerContext` şunları sağlar:
 
 | Yöntem | İmza | Davranış |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Yakalanan bayrak kaydını ödünç alır (`values`, `occurrences`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Yakalanan bayrak kaydını ödünç alır (`CapturedFlag` alanları `values` ve `occurrences`, `public(in core.cli)` kapsamındadır; `core.cli` dışında `switch_set` / `flag_value` kullanın) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `occurrences > 0` olduğunda `true` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | `long` için yakalanan ilk değer |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Konumsal `name` argümanı için yakalanan ilk değer |
@@ -294,7 +295,7 @@ seçenekleri ayrıştırır:
 - Uzun seçenekler: `--flag value`, `--flag=value` (yalnızca ilk `=` adı ve değeri ayırır; bu yüzden `--mode=λ=x` -> `λ=x` ve `--mode=` -> `""` verir) ve `.negatable()` ile işaretlenmiş bayraklar için `--no-flag`.
 - Kısa seçenekler: `-f value`, `-fvalue` (bitişik değer) ve paketlenmiş anahtarlar `-abc` (her biri `Exactly(0)` argüman sayısına sahip).
 - Yerleşik kısa devreler: `--help` / `-h` (`disable_help_flag` değilse) ve `--version` / `-V` (`disable_version_flag` değilse).
-- Gözcüler (sentinels): `--` seçenek ayrıştırmayı sonlandırır (sonraki belirteçler `ParseOutcome.trailing` içine gider), yalın `-` konumsal olarak değerlendirilir ve `CommandSettings.allow_negative_numbers` `true` olduğunda `-1` konumsal olarak değerlendirilir.
+- Gözcüler (sentinels): `--` seçenek ayrıştırmayı sonlandırır (sonraki belirteçler `public(in core.cli)` kapsamındaki `ParseOutcome.trailing` içinde dahili olarak yakalanır), yalın `-` konumsal olarak değerlendirilir ve `allow_negative_numbers` etkinleştirildiğinde `-1` konumsal olarak değerlendirilir.
 
 ### Birleştirici yüzeyi {#combinator-surface}
 
@@ -324,7 +325,7 @@ sıfır ilerlemeli eşleşmeler `ParseStep.Failed` döndürür. `ParserTransform
 
 ## Hata modeli ve çıkış kodları (`core.cli.error`) {#error-model-and-exit-codes-core-cli-error}
 
-`ParseError`, bir `ParseErrorKind`, isteğe bağlı `field` ve `value`,
+`ParseError` (`Display` ve `Debug` uygular), bir `ParseErrorKind`, isteğe bağlı `field` ve `value`,
 `message(&self) -> &Text` aracılığıyla insanca okunabilir bir özet,
 `diagnostics(&self) -> &[ParseDiagnostic]` aracılığıyla sıralı ipuçları
 (`DidYouMean`, `ExpectedOneOf`, `ValidRange`, `SeeHelp`, `Note`, her biri
@@ -349,7 +350,7 @@ fn main() {
 
 ### `ExitCode` (`sysexits.h` uyumu) {#exitcode-sysexits-h-alignment}
 
-`ExitCode.code(&self) -> Int` her varyantı POSIX çıkış durumuna eşler.
+`ExitCode` (`Display` ve `Debug` uygular), `ExitCode.code(&self) -> Int` aracılığıyla her varyantı POSIX çıkış durumuna eşler.
 Kolaylık yardımcıları `ExitCode.ok()`, `ExitCode.usage()` ve `ExitCode.fail()`
 da sırasıyla `Ok`, `Usage` ve `GenericError` oluşturur; keyfi durumlar için
 `ExitCode.Custom(n)` veya `core.base.env.exit(n)` kullanılır.
@@ -480,7 +481,7 @@ dönüştürür:
 
 | Öğe | İmza / Varyantlar | Amaç |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`; alanlar `prompt`, `enable_history` (`true`), `history_max` (`1000`), `verbose_errors` (`false`) | Oturum yapılandırması (varsayılan istem `"<app_name>> "`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(özel alanlar: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Oturum yapılandırması (varsayılan istem `"<app_name>> "`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Oturum içi geçmiş arabelleği |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Ham bir girdi satırının sınıflandırılması |
 | `classify` | `fn(line: &Text) -> LineAction` | `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` komutlarını tanır veya belirteçlere ayrılmış argv iletir |

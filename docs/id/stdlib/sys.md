@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengikatan syscall platform, jembatan waktu/proses/memori OS, dan abstraksi V-LLSI memiliki cakupan interpreter dan natif berstatus partial di Linux, macOS, serta Windows; modul tertanam dan tanpa-runtime bergerbang-build dan diuji secara terpisah."
 locale: "id"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f0f444330d58f973"
+canonicalSha256: "156cfd00a8b6bcdf"
 slug: "/id/docs/stdlib/sys"
 ---
 
@@ -196,7 +196,7 @@ fn truncate(fd: FileDesc, length: Int) -> Result<(), OSError>
 fn access(path: &[Byte], mode: Int) -> Result<Bool, OSError>   // F_OK / R_OK / W_OK / X_OK
 
 // Ketahanan (durability)
-fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // F_FULLFSYNC di macOS, fdatasync di Linux
+fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // F_FULLFSYNC di macOS, fsync di Linux (data_only_fsync memanggil fdatasync)
 fn sync_directory(path: &[Byte]) -> Result<(), OSError>
 
 // Kunci berkas advisori rentang-bita (POSIX fcntl / Win LockFileEx)
@@ -266,13 +266,13 @@ Pembuatan utas OS dan sinkronisasi tingkat rendah berada di modul khusus target:
 |---|---|---|
 | `core.sys.linux.thread` | `Thread` (alias untuk `LinuxThread`), `ThreadFn`, `ThreadError`, `spawn` (diekspor ulang oleh `core.sys` sebagai `spawn_thread`), `yield_now`, `futex_wait`, `futex_wake`, `futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
 | `core.sys.darwin.thread` | `Thread` (alias untuk `DarwinThread`), `ThreadFn`, `ThreadError`, `spawn`, `yield_now`, `current_thread`, `current_tid`, `futex_wait`, `futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
-| `core.sys.windows.thread` | `Thread` (alias untuk `WindowsThread`), `ThreadFunc`, `ThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
+| `core.sys.windows.thread` | `WindowsThread`, `ThreadFunc`, `WindowsThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` (alias tanpa awalan `Thread` / `ThreadError` / `Mutex` / `Condvar` / `SpinLock` / `Once` / `Semaphore` diekspor ulang oleh `core.sys.windows`) | `WindowsMutex`, `WindowsCondvar`, `WindowsSpinLock`, `WindowsOnce`, `Win32Semaphore` |
 
 ### TLS (penyimpanan lokal utas) {#tls-thread-local-storage}
 
 Modul bootstrap TLS per platform (`core.sys.linux.tls`, `core.sys.darwin.tls`,
 `core.sys.windows.tls`) mengelola blok kontrol per utas (`ThreadControlBlock`
-/ `WindowsThreadControlBlock`) melalui `init_main_thread_tls`, `create_thread_tls`,
+/ `DarwinThreadControlBlock` / `WindowsThreadControlBlock`) melalui `init_main_thread_tls`, `create_thread_tls`,
 `cleanup_thread_tls`, `get_current_tcb`, `get_tid_fast`, dan
 `check_stack_guard`, ditambah operasi slot konteks per utas (`ctx_get`,
 `ctx_set`, `ctx_clear`, `ctx_push`, `ctx_pop`). Di Linux, `core.sys.linux.tls`
@@ -425,9 +425,13 @@ type IOEngine is protocol {
         -> Result<Int{>= 0}, EngineIoError>;
     fn wake(&self) -> Result<(), EngineIoError>;
     fn flush(&mut self) -> Result<(), EngineIoError>;
+    pure fn pending(&self) -> UInt32;
+    pure fn has_pending(&self) -> Bool;
+    pure fn is_open(&self) -> Bool;
     fn shutdown(&mut self) -> Result<(), EngineIoError>;
 }
 
+// Field muatan pada varian CompletionOp memiliki cakupan `public(in core.sys)`.
 type CompletionOp is
     | Read  { fd: ValidFd, buf: &mut [Byte], offset: Int64{>= -1} }
     | Write { fd: ValidFd, buf: &[Byte], offset: Int64{>= -1} }
@@ -443,7 +447,8 @@ type CompletionOp is
     | Timeout { ts: TimeSpec }
     | Cancel { user_data: UInt64 }
     | Fsync { fd: ValidFd, datasync: Bool }
-    | Poll { fd: ValidFd, events: UInt32 };
+    | Poll { fd: ValidFd, events: UInt32 }
+    | Nop;
 
 type CompletionResult is {
     user_data: UInt64,              // token milik pemanggil sendiri, dikembalikan apa adanya
@@ -860,10 +865,10 @@ dengan `_exit(127)` / `exit_group(127)` jika `dup` atau `execve` gagal.
 
 ```verum
 public type SpawnResult is {
-    public(in core) pid:       Int,
-    public(in core) stdin_fd:  Int,   // -1 jika tidak dipipa
-    public(in core) stdout_fd: Int,   // -1 jika tidak dipipa
-    public(in core) stderr_fd: Int,   // -1 jika tidak dipipa
+    public pid:       Int,
+    public stdin_fd:  Int,   // -1 jika tidak dipipa
+    public stdout_fd: Int,   // -1 jika tidak dipipa
+    public stderr_fd: Int,   // -1 jika tidak dipipa
 };
 
 public fn native_spawn(
@@ -976,7 +981,7 @@ Tingkat 0) maupun `verum test --aot` (AOT LLVM Tingkat 1).
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`, persistensi `tls_set`/`tls_get` melintasi kembalinya pembungkus, tripel DI `context_provide`/`context_get`/`context_end`, dan pelacakan `defer_depth` lulus di bawah `--interp`; pemanggilan callback `defer_execute` tetap khusus AOT Tingkat 1. |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — interpreter macOS mengirimkan sinyal nyata ke callback proses dan registrasi bercakupan. Eksekutabel macOS native juga mendukung disposisi diabaikan (ignored) dan bawaan (default). [Penanganan sinyal](./signal.md) |
 | `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — 5 varian FsEventKind (Created/Modified/Deleted/Renamed/AttribChanged) + implementasi Clone + round-trip rekaman FsEvent terkunci. Rangkaian integrasi menambahkan dispatch 5-varian menyeluruh + predikat `is_content_mutation` (Created/Modified/Deleted vs Renamed/AttribChanged) + reduksi `events.iter().filter(content_mutation).count()` atas List<FsEvent> + identitas round-trip pola varian. FsWatcher.new() / add / remove / wait TIDAK tercakup, dan alasannya bukan karena fixture yang hilang: `FsWatcher.new()` mengalami panik di bawah interpreter dengan stub lintas modul yang tidak terselesaikan sebelum aktivitas sistem berkas apa pun tercapai. Lihat kotak peringatan di atas. |
-| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — Aljabar gelanggang EngineDuration (penskalaan from/as, penjumlahan/pengurangan jenuh, hukum identitas) + partisi Fd (valid ↔ raw >= 0) + Fd.INVALID = -1 + rekaman TimeSpec terkunci ujung-ke-ujung. Rangkaian integrasi menambahkan penjepitan saturating_add di MAX + round-trip EngineDuration ↔ TimeSpec melintasi nilai sub-detik majemuk + corong Fd × Maybe open(2) + pola max-via-fold EngineDuration atas List + pengangkatan TimeSpec melalui pencocokan pola Maybe. Round-trip protokol IOEngine + 18-varian CompletionOp + validasi penyempurnaan Port/BoundPort + RawSocketAddr V4/V6 ditunda. |
+| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — Aljabar gelanggang EngineDuration (penskalaan from/as, penjumlahan/pengurangan jenuh, hukum identitas) + partisi Fd (valid ↔ raw >= 0) + Fd.INVALID = -1 + rekaman TimeSpec terkunci ujung-ke-ujung. Rangkaian integrasi menambahkan penjepitan saturating_add di MAX + round-trip EngineDuration ↔ TimeSpec melintasi nilai sub-detik majemuk + corong Fd × Maybe open(2) + pola max-via-fold EngineDuration atas List + pengangkatan TimeSpec melalui pencocokan pola Maybe. Round-trip protokol IOEngine + 16-varian CompletionOp + validasi penyempurnaan Port/BoundPort + RawSocketAddr V4/V6 ditunda. |
 | `init.vr`          | **partial** | [core-tests/sys/init](https://github.com/verum-lang/verum/tree/main/core-tests/sys/init) — 6-varian InitError (TlsFailed/ContextFailed/AllocatorFailed/PanicHandlerFailed/AlreadyInitialized/NotInitialized) + hukum Eq (refleksivitas / simetri / sadar-muatan) + isi .message terkunci. `verum_init` / `verum_shutdown` / `panic_impl` ditunda (waktu-bootstrap + waktu-terminasi; di luar cakupan pengujian dalam-proses). |
 | `durability.vr`    | **partial** | [core-tests/sys/durability](https://github.com/verum-lang/verum/tree/main/core-tests/sys/durability) — Ekspor ulang bernama berdasarkan maksud (`full_fsync` / `data_only_fsync` / `sync_directory` / `pread` / `pwrite`) terselesaikan melalui rantai `public mount core.sys.common.X`. Corong galat (`Result<(), OSError>` pada fd tidak valid) terkunci pada full_fsync + data_only_fsync dengan penyapuan fd tidak valid. Round-trip jalur sukses + irisan-bita-CBGR pread/pwrite/sync_directory ditunda. |
 | `locking/mod.vr` | **partial** | [core-tests/sys/locking](https://github.com/verum-lang/verum/tree/main/core-tests/sys/locking) — kontrak data `FileLockKind`, `LockRegion`, dan `LockError` tercakup. Hukum wilayah meliputi refleksivitas, simetri, keterpisahan, kedekatan, tumpang tindih satu-bita, dan sentinel EOF `-1`. Round-trip `try_lock`/`unlock` langsung memerlukan fixture fd. |
@@ -1342,7 +1347,7 @@ shim C/C++.
 | Submodul | Tipe | Fungsi |
 |---|---|---|
 | `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
-| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key, value_out)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
 | `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}

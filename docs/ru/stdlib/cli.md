@@ -7,7 +7,7 @@ status_detail: "Модульные тесты в интерпретаторе п
 slug: "/ru/docs/stdlib/cli"
 locale: "ru"
 canonicalId: "stdlib/cli"
-canonicalSha256: "7623520588688341"
+canonicalSha256: "3556f445c9ad28a4"
 ---
 
 # `core.cli` — декларативный фреймворк для CLI {#core-cli-declarative-cli-framework}
@@ -124,6 +124,7 @@ fn main() {
 | `core.cli.sat` | `BoolFormula`, `EvalResult`, `SatResult`, конструкторы, `collect_vars`, `evaluate`, `solve`, `is_sat`, `is_unsat`, `find_model`, `is_valid`, `render_assignment` |
 | `core.cli.smt_verify` | `Property`, `all_properties`, `verify_smt`, `verify_smt_all`, `verify_full` |
 | `core.cli.derive` | `FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref` |
+| `core.cli.example` | Исполняемые примеры спецификации и диспетчеризации CLI |
 | `core.cli.testing` | `SimResult`, `try_parse`, `argv_of`, `snapshot_help`, `snapshot_text`, `ArgvFuzzCallback`, `fuzz_one` |
 
 ## Ментальная модель и аргументы точки входа {#mental-model-and-entry-point-arguments}
@@ -172,7 +173,7 @@ CLI-программа — это дерево узлов `CommandSpec`. Каж�
 
 | Тип | Варианты / Поля | Роль |
 | --- | --- | --- |
-| `CommandSettings` | `args_override_self` (`true`), `propagate_version` (`true`), `args_negate_required` (`false`), `disable_help_flag` (`false`), `disable_help_subcommand` (`false`), `disable_version_flag` (`false`), `arg_required_else_help` (`false`), `subcommand_required` (`false`), `allow_external_subcommands` (`false`), `allow_negative_numbers` (`false`), `next_line_help` (`false`), `color` (`ColorChoice.AutoColor`), `error_format` (`ErrorFormat.HumanError`), `topic_separator` (`TopicSeparator.SpaceSep`), `invocation_style` (`InvocationStyle.GitStyle`) | Поведение парсера и справки для каждой команды (`Default` задаёт стандартные настройки) |
+| `CommandSettings` | Приватные/внутренние флаги парсера и справки (`disable_help_flag`, `disable_version_flag`, `subcommand_required`, `allow_negative_numbers`, `color`, `error_format`, `topic_separator`, `invocation_style` и др.; конструируется через `CommandSettings.default()`) | Поведение парсера и справки для каждой команды (`Default` задаёт стандартные настройки; для типов-записей и перечислений в `spec.vr` выведен `Clone`) |
 | `ColorChoice` | `AutoColor`, `AlwaysColor`, `NeverColor` | Политика ANSI-раскраски |
 | `ErrorFormat` | `HumanError`, `JsonError`, `RawError` | Формат вывода диагностики |
 | `TopicSeparator` | `SpaceSep`, `ColonSep`, `SlashSep` | Стиль разделителя подкоманд |
@@ -208,7 +209,7 @@ CLI-программа — это дерево узлов `CommandSpec`. Каж�
 
 | Метод | Сигнатура | Поведение |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Заимствует захваченную запись флага (`values`, `occurrences`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Заимствует захваченную запись флага (поля `CapturedFlag` `values` и `occurrences` ограничены областью `public(in core.cli)`; вне `core.cli` используйте `switch_set` / `flag_value`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true`, если `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Первое захваченное значение для `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Первое захваченное значение для позиционного аргумента `name` |
@@ -294,7 +295,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - Длинные опции: `--flag value`, `--flag=value` (только первый символ `=` разделяет имя и значение, поэтому `--mode=λ=x` даёт `λ=x`, а `--mode=` даёт `""`) и `--no-flag` для флагов с `.negatable()`.
 - Короткие опции: `-f value`, `-fvalue` (приклеенное значение) и сгруппированные переключатели `-abc` (каждый с арностью `Exactly(0)`).
 - Встроенные перехваты: `--help` / `-h` (если не задан `disable_help_flag`) и `--version` / `-V` (если не задан `disable_version_flag`).
-- Маркеры: `--` завершает разбор опций (последующие токены попадают в `ParseOutcome.trailing`), одиночный `-` трактуется как позиционный аргумент, а `-1` трактуется как позиционный аргумент, когда `CommandSettings.allow_negative_numbers` равно `true`.
+- Маркеры: `--` завершает разбор опций (последующие токены сохраняются внутренне в `ParseOutcome.trailing` с областью видимости `public(in core.cli)`), одиночный `-` трактуется как позиционный аргумент, а `-1` трактуется как позиционный аргумент, когда включён `allow_negative_numbers`.
 
 ### Поверхность комбинаторов {#combinator-surface}
 
@@ -324,7 +325,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 
 ## Модель ошибок и коды завершения (`core.cli.error`) {#error-model-and-exit-codes-core-cli-error}
 
-`ParseError` содержит `ParseErrorKind`, опциональные `field` и `value`,
+`ParseError` (реализует `Display` и `Debug`) содержит `ParseErrorKind`, опциональные `field` и `value`,
 человекочитаемую сводку через `message(&self) -> &Text`, упорядоченные подсказки
 `diagnostics(&self) -> &[ParseDiagnostic]` (`DidYouMean`, `ExpectedOneOf`,
 `ValidRange`, `SeeHelp`, `Note`, каждая из которых реализует `to_text()`) и
@@ -349,8 +350,8 @@ fn main() {
 
 ### `ExitCode` (совместимость с `sysexits.h`) {#exitcode-sysexits-h-alignment}
 
-`ExitCode.code(&self) -> Int` отображает каждый вариант на его код завершения
-POSIX. Удобные помощники `ExitCode.ok()`, `ExitCode.usage()` и
+`ExitCode` (реализует `Display` и `Debug`) отображает каждый вариант на его код завершения
+POSIX с помощью `ExitCode.code(&self) -> Int`. Удобные помощники `ExitCode.ok()`, `ExitCode.usage()` и
 `ExitCode.fail()` также конструируют `Ok`, `Usage` и `GenericError`; для
 произвольных статусов используйте `ExitCode.Custom(n)` или `core.base.env.exit(n)`.
 
@@ -478,7 +479,7 @@ groff/troff с разделами `NAME`, `SYNOPSIS`, `DESCRIPTION`, `OPTIONS`,
 
 | Элемент | Сигнатура / Варианты | Назначение |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`; поля `prompt`, `enable_history` (`true`), `history_max` (`1000`), `verbose_errors` (`false`) | Конфигурация сессии (приглашение по умолчанию `"<app_name>> "`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(приватные поля: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Конфигурация сессии (приглашение по умолчанию `"<app_name>> "`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Буфер истории в рамках сессии |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Классификация сырой строки ввода |
 | `classify` | `fn(line: &Text) -> LineAction` | Распознаёт `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` или передаёт токенизированный argv дальше |

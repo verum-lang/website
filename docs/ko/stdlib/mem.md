@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR ThinRef/FatRef 레이아웃, 역량(capability) 마스크, 세대 아레나, 해저드 포인터, 에포크 회수 및 할당기 크기 클래스는 core-tests/mem/* 전반에서 부분적인 인터프리터 및 네이티브 커버리지를 보유합니다."
 locale: "ko"
 canonicalId: "stdlib/mem"
-canonicalSha256: "d2b6fe42891a92bf"
+canonicalSha256: "69e3925bca3410ef"
 slug: "/ko/docs/stdlib/mem"
 ---
 
@@ -382,9 +382,10 @@ type Allocator is protocol {
 
 * 이 프로토콜은 `Layout`이 아니라 **`size`와 `align`을 별도로** 받습니다 —
   `Layout`은 컨테이너 코드에서 사용하는 헬퍼 타입이지 이 프로토콜의 일부가 아닙니다.
-* `alloc`은 단순 포인터가 아니라 **3요소 튜플** `(ptr, generation, capabilities)`을
-  반환합니다. 이는 정확히 `ThinRef`가 필요로 하는 세 필드이므로, 호출자는 헤더를
-  다시 읽어 들이지 않고 할당자의 응답 자체로부터 참조를 구성합니다.
+* `alloc`은 단순 포인터가 아니라 **3요소 튜플** `(ptr, generation, epoch)`을
+  반환합니다. 이는 헤더를 다시 읽어 들이지 않고 할당자의 응답 자체로부터 검증된
+  `ThinRef`를 직접 구성하는 데 필요한 포인터, 세대(generation), 에포크(epoch)
+  구성 요소입니다.
 
 `GlobalAllocator`가 기본 구현이며, 아래의 `cbgr_alloc` 계열 함수로 전달됩니다.
 
@@ -392,8 +393,8 @@ type Allocator is protocol {
 
 ```verum
 type Layout is {
-    size_:  Int,   // 바이트
-    align_: Int,   // 바이트(2의 거듭제곱)
+    public size_:  Int,   // 바이트
+    public align_: Int,   // 바이트(2의 거듭제곱)
 };
 
 implement Layout {
@@ -419,16 +420,16 @@ implement Layout {
 
 ```verum
 type AllocError is
-    | OutOfMemory        { requested: Int }
-    | InvalidSize        { size: Int }
-    | InvalidAlignment   { alignment: Int }
-    | MmapFailed         { code: Int }
-    | MunmapFailed       { code: Int }
+    | OutOfMemory        { public requested: Int }
+    | InvalidSize        { public size: Int }
+    | InvalidAlignment   { public alignment: Int }
+    | MmapFailed         { public code: Int }
+    | MunmapFailed       { public code: Int }
     | PageExhausted
     | InvalidPointer
-    | CapacityOverflow   { requested: Int }
-    | UnsupportedOs      { op: Text }
-    | AllocationTooLarge { requested: Int, max_size: Int }
+    | CapacityOverflow   { public requested: Int }
+    | UnsupportedOs      { public op: Text }
+    | AllocationTooLarge { public requested: Int, public max_size: Int }
     ;
 
 e.message() -> Text          // 사람이 읽을 수 있는 메시지

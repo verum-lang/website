@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR ThinRef/FatRef bellek düzeni, yetki maskeleri, nesilsel arenalar, tehlike işaretçileri, çağ geri kazanımı ve ayırıcı boyut sınıfları core-tests/mem/* genelinde partial yorumlayıcı ve yerel kapsama sahiptir."
 locale: "tr"
 canonicalId: "stdlib/mem"
-canonicalSha256: "d2b6fe42891a92bf"
+canonicalSha256: "69e3925bca3410ef"
 slug: "/tr/docs/stdlib/mem"
 ---
 
@@ -400,10 +400,10 @@ Bu imzayla ilgili iki nokta taşıyıcı öneme sahiptir:
 * protokol bir `Layout` değil, **`size` ve `align` değerlerini ayrı ayrı** alır —
   `Layout` kapsayıcı kodu tarafından kullanılan bir yardımcı türdür, bu protokolün
   parçası değildir;
-* `alloc` çıplak bir işaretçi değil, bir **üçlü** `(ptr, generation, capabilities)`
-  döndürür. Bunlar tam olarak bir `ThinRef` yapısının ihtiyaç duyduğu üç alandır;
-  bu nedenle çağıran, başlığı geri okumak yerine ayırıcının kendi yanıtından
-  bir referans oluşturur.
+* `alloc` çıplak bir işaretçi değil, bir **üçlü** `(ptr, generation, epoch)`
+  döndürür. Bunlar, başlığı geri okumak yerine doğrudan ayırıcının yanıtından
+  doğrulanmış bir `ThinRef` oluşturmak için gereken işaretçi, nesil (generation)
+  ve dönem (epoch) bileşenleridir.
 
 `GlobalAllocator` varsayılan gerçeklenimdir; aşağıdaki `cbgr_alloc` ve
 arkadaşlarına yönlendirir.
@@ -412,8 +412,8 @@ arkadaşlarına yönlendirir.
 
 ```verum
 type Layout is {
-    size_:  Int,   // bytes
-    align_: Int,   // bytes (power of 2)
+    public size_:  Int,   // bytes
+    public align_: Int,   // bytes (power of 2)
 };
 
 implement Layout {
@@ -439,16 +439,16 @@ olmayan) ya da negatif boyutta panikler — herhangi bir güven sınırında
 
 ```verum
 type AllocError is
-    | OutOfMemory        { requested: Int }
-    | InvalidSize        { size: Int }
-    | InvalidAlignment   { alignment: Int }
-    | MmapFailed         { code: Int }
-    | MunmapFailed       { code: Int }
+    | OutOfMemory        { public requested: Int }
+    | InvalidSize        { public size: Int }
+    | InvalidAlignment   { public alignment: Int }
+    | MmapFailed         { public code: Int }
+    | MunmapFailed       { public code: Int }
     | PageExhausted
     | InvalidPointer
-    | CapacityOverflow   { requested: Int }
-    | UnsupportedOs      { op: Text }
-    | AllocationTooLarge { requested: Int, max_size: Int }
+    | CapacityOverflow   { public requested: Int }
+    | UnsupportedOs      { public op: Text }
+    | AllocationTooLarge { public requested: Int, public max_size: Int }
     ;
 
 e.message() -> Text          // human-readable

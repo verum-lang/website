@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các liên kết lời gọi hệ thống nền tảng, cầu nối thời gian/tiến trình/bộ nhớ của hệ điều hành và các lớp trừu tượng V-LLSI có độ bao phủ một phần trên trình thông dịch và native trên Linux, macOS và Windows; các mô-đun embedded và no-runtime được kiểm soát bằng cờ biên dịch và kiểm thử riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/sys"
-canonicalSha256: "f0f444330d58f973"
+canonicalSha256: "156cfd00a8b6bcdf"
 slug: "/vi/docs/stdlib/sys"
 ---
 
@@ -193,7 +193,7 @@ fn truncate(fd: FileDesc, length: Int) -> Result<(), OSError>
 fn access(path: &[Byte], mode: Int) -> Result<Bool, OSError>   // F_OK / R_OK / W_OK / X_OK
 
 // Tính bền vững dữ liệu
-fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // F_FULLFSYNC trên macOS, fdatasync trên Linux
+fn full_fsync(fd: FileDesc) -> Result<(), OSError>            // F_FULLFSYNC trên macOS, fsync trên Linux (data_only_fsync gọi fdatasync)
 fn sync_directory(path: &[Byte]) -> Result<(), OSError>
 
 // Khóa tệp tư vấn theo dải byte (POSIX fcntl / Win LockFileEx)
@@ -263,13 +263,13 @@ Việc tạo luồng và đồng bộ hóa cấp thấp của OS nằm trong cá
 |---|---|---|
 | `core.sys.linux.thread` | `Thread` (bí danh của `LinuxThread`), `ThreadFn`, `ThreadError`, `spawn` (được `core.sys` tái xuất thành `spawn_thread`), `yield_now`, `futex_wait`, `futex_wake`, `futex_requeue` | `LinuxMutex`, `LinuxCondvar`, `LinuxSpinLock` |
 | `core.sys.darwin.thread` | `Thread` (bí danh của `DarwinThread`), `ThreadFn`, `ThreadError`, `spawn`, `yield_now`, `current_thread`, `current_tid`, `futex_wait`, `futex_wake` | `DarwinMutex`, `DarwinCondvar`, `DarwinSpinLock`, `DarwinOnce`, `FutexMutex`, `FutexCondvar` |
-| `core.sys.windows.thread` | `Thread` (bí danh của `WindowsThread`), `ThreadFunc`, `ThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` | `WindowsMutex` (`Mutex`), `WindowsCondvar` (`Condvar`), `WindowsSpinLock` (`SpinLock`), `WindowsOnce` (`Once`), `Win32Semaphore` (`Semaphore`) |
+| `core.sys.windows.thread` | `WindowsThread`, `ThreadFunc`, `WindowsThreadError`, `spawn`, `yield_now`, `current_thread_id`, `futex_wait`, `futex_wake` (các bí danh không tiền tố `Thread` / `ThreadError` / `Mutex` / `Condvar` / `SpinLock` / `Once` / `Semaphore` được tái xuất bởi `core.sys.windows`) | `WindowsMutex`, `WindowsCondvar`, `WindowsSpinLock`, `WindowsOnce`, `Win32Semaphore` |
 
 ### TLS (lưu trữ cục bộ theo luồng) {#tls-thread-local-storage}
 
 Các mô-đun khởi tạo TLS theo từng nền tảng (`core.sys.linux.tls`, `core.sys.darwin.tls`,
 `core.sys.windows.tls`) quản lý khối điều khiển theo luồng (`ThreadControlBlock`
-/ `WindowsThreadControlBlock`) thông qua `init_main_thread_tls`, `create_thread_tls`,
+/ `DarwinThreadControlBlock` / `WindowsThreadControlBlock`) thông qua `init_main_thread_tls`, `create_thread_tls`,
 `cleanup_thread_tls`, `get_current_tcb`, `get_tid_fast` và `check_stack_guard`,
 cùng với các thao tác khe ngữ cảnh theo luồng (`ctx_get`, `ctx_set`, `ctx_clear`,
 `ctx_push`, `ctx_pop`). Trên Linux, `core.sys.linux.tls` đọc và ghi các trường TCB
@@ -418,9 +418,13 @@ type IOEngine is protocol {
         -> Result<Int{>= 0}, EngineIoError>;
     fn wake(&self) -> Result<(), EngineIoError>;
     fn flush(&mut self) -> Result<(), EngineIoError>;
+    pure fn pending(&self) -> UInt32;
+    pure fn has_pending(&self) -> Bool;
+    pure fn is_open(&self) -> Bool;
     fn shutdown(&mut self) -> Result<(), EngineIoError>;
 }
 
+// Các trường payload trên các biến thể CompletionOp có phạm vi `public(in core.sys)`.
 type CompletionOp is
     | Read  { fd: ValidFd, buf: &mut [Byte], offset: Int64{>= -1} }
     | Write { fd: ValidFd, buf: &[Byte], offset: Int64{>= -1} }
@@ -436,7 +440,8 @@ type CompletionOp is
     | Timeout { ts: TimeSpec }
     | Cancel { user_data: UInt64 }
     | Fsync { fd: ValidFd, datasync: Bool }
-    | Poll { fd: ValidFd, events: UInt32 };
+    | Poll { fd: ValidFd, events: UInt32 }
+    | Nop;
 
 type CompletionResult is {
     user_data: UInt64,              // thẻ của chính bên gọi, được phản hồi lại
@@ -850,10 +855,10 @@ nếu `dup` hoặc `execve` thất bại.
 
 ```verum
 public type SpawnResult is {
-    public(in core) pid:       Int,
-    public(in core) stdin_fd:  Int,   // -1 nếu không dùng pipe
-    public(in core) stdout_fd: Int,   // -1 nếu không dùng pipe
-    public(in core) stderr_fd: Int,   // -1 nếu không dùng pipe
+    public pid:       Int,
+    public stdin_fd:  Int,   // -1 nếu không dùng pipe
+    public stdout_fd: Int,   // -1 nếu không dùng pipe
+    public stderr_fd: Int,   // -1 nếu không dùng pipe
 };
 
 public fn native_spawn(
@@ -966,7 +971,7 @@ và `verum test --aot` (LLVM AOT Tầng 1).
 | `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`, tính bền vững của `tls_set`/`tls_get` qua các lần trả về hàm bọc, bộ ba DI `context_provide`/`context_get`/`context_end`, và theo dõi `defer_depth` đều đạt dưới `--interp`; gọi callback `defer_execute` vẫn chỉ có trên Tầng 1 AOT. |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — trình thông dịch macOS phân phối tín hiệu thực tới các callback của tiến trình và các đăng ký theo phạm vi. Tệp thực thi macOS gốc cũng hỗ trợ các chế độ xử lý bỏ qua (ignored) và mặc định (default). [Xử lý tín hiệu](./signal.md) |
 | `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — Đã ghim FsEventKind 5 biến thể (Created/Modified/Deleted/Renamed/AttribChanged) + triển khai Clone + khứ hồi bản ghi FsEvent. Bộ tích hợp bổ sung điều phối 5 biến thể vét cạn + vị từ `is_content_mutation` (Created/Modified/Deleted so với Renamed/AttribChanged) + rút gọn `events.iter().filter(content_mutation).count()` trên List<FsEvent> + đồng nhất khứ hồi mẫu biến thể. FsWatcher.new() / add / remove / wait KHÔNG được bao phủ, và lý do không phải do thiếu fixture: `FsWatcher.new()` hoảng loạn dưới trình thông dịch với một stub chéo mô-đun chưa phân giải trước khi chạm tới bất kỳ hoạt động hệ thống tệp nào. Xem hộp cảnh báo ở trên. |
-| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — Đã ghim xuyên suốt đại số vành EngineDuration (tỉ lệ from/as, cộng/trừ bão hòa, định luật đồng nhất) + phân hoạch Fd (valid ↔ raw >= 0) + Fd.INVALID = -1 + bản ghi TimeSpec. Bộ tích hợp bổ sung saturating_add tại chặn MAX + khứ hồi EngineDuration ↔ TimeSpec qua các giá trị dưới giây phức hợp + phễu Fd × Maybe open(2) + mẫu tìm max EngineDuration qua fold trên List + nâng TimeSpec qua khớp mẫu Maybe. Khứ hồi giao thức IOEngine + CompletionOp 18 biến thể + xác thực tinh chỉnh Port/BoundPort + RawSocketAddr V4/V6 tạm hoãn. |
+| `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — Đã ghim xuyên suốt đại số vành EngineDuration (tỉ lệ from/as, cộng/trừ bão hòa, định luật đồng nhất) + phân hoạch Fd (valid ↔ raw >= 0) + Fd.INVALID = -1 + bản ghi TimeSpec. Bộ tích hợp bổ sung saturating_add tại chặn MAX + khứ hồi EngineDuration ↔ TimeSpec qua các giá trị dưới giây phức hợp + phễu Fd × Maybe open(2) + mẫu tìm max EngineDuration qua fold trên List + nâng TimeSpec qua khớp mẫu Maybe. Khứ hồi giao thức IOEngine + CompletionOp 16 biến thể + xác thực tinh chỉnh Port/BoundPort + RawSocketAddr V4/V6 tạm hoãn. |
 | `init.vr`          | **partial** | [core-tests/sys/init](https://github.com/verum-lang/verum/tree/main/core-tests/sys/init) — Đã ghim InitError 6 biến thể (TlsFailed/ContextFailed/AllocatorFailed/PanicHandlerFailed/AlreadyInitialized/NotInitialized) + các định luật Eq (phản xạ / đối xứng / nhận biết payload) + nội dung .message. `verum_init` / `verum_shutdown` / `panic_impl` tạm hoãn (thời điểm khởi động + kết thúc; ngoài phạm vi kiểm thử trong tiến trình). |
 | `durability.vr`    | **partial** | [core-tests/sys/durability](https://github.com/verum-lang/verum/tree/main/core-tests/sys/durability) — Các hàm tái xuất đặt tên theo chủ đích (`full_fsync` / `data_only_fsync` / `sync_directory` / `pread` / `pwrite`) phân giải qua chuỗi `public mount core.sys.common.X`. Đã ghim phễu lỗi (`Result<(), OSError>` trên fd không hợp lệ) qua full_fsync + data_only_fsync với phép quét fd không hợp lệ. Khứ hồi đường dẫn thuận lợi + lát cắt byte CBGR cho pread/pwrite/sync_directory tạm hoãn. |
 | `locking/mod.vr` | **partial** | [core-tests/sys/locking](https://github.com/verum-lang/verum/tree/main/core-tests/sys/locking) — Các khế ước dữ liệu `FileLockKind`, `LockRegion` và `LockError` đã được bao phủ. Các định luật vùng bao gồm phản xạ, đối xứng, rời rạc, liền kề, chồng lấn một byte và giá trị canh gác EOF `-1`. Khứ hồi `try_lock`/`unlock` trực tiếp yêu cầu một fixture fd. |
@@ -1339,7 +1344,7 @@ shim C/C++.
 | Mô-đun con | Kiểu | Hàm |
 |---|---|---|
 | `bpf.error` | `BpfError` (`OsError { errno }`, `VerifierRejected { log }`, `InvalidAttachType { program, attach }`, `FeatureNotSupported(Text)`, `MapTypeMismatch { expected, actual }`, `SizeMismatch { expected, actual }`, `NotFound`, `UnsupportedHelper(UInt32)`) | `Display`, `Debug`, `PartialEq`, `Eq` |
-| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
+| `bpf.map` | `MapType` (`Hash`, `Array`, `ProgArray`, `PerfEventArray`, `PercpuHash`, `PercpuArray`, `StackTrace`, `CgroupArray`, `LruHash`, `LpmTrie`, `Sockmap`, `RingBuf`, `BloomFilter`, …), `MapConfig`, `MapDescriptor` | `create_map(config: &MapConfig)`, `map_lookup(map, key, value_out)`, `map_update(map, key, value, flags)`, `map_delete(map, key)`, `map_iterate(map)` |
 | `bpf.program` | `ProgramType` (`SocketFilter`, `Kprobe`, `SchedCls`, `SchedAct`, `Tracepoint`, `Xdp`, `PerfEvent`, `CgroupSkb`, `Tracing`, `Lsm`, `Syscall`, …), `AttachType` (`CgroupInetIngress`, `XdpDrv`, `PerfEvent`, `TraceFentry`, …), `ProgramBytecode`, `ProgramDescriptor`, `Link` | `load_program(bytecode: &ProgramBytecode)`, `attach_xdp`, `attach_tc`, `attach_cgroup`, `attach_tracepoint`, `attach_kprobe` |
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}

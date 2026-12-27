@@ -6,7 +6,7 @@ status: partial
 status_detail: "Phạm vi kiểm thử tuân thủ khác nhau tùy theo API và backend. Một số chương trình bất đồng bộ biên dịch và chạy ở chế độ native, nhưng điều này không chứng minh sự tương đồng cho mọi bộ thực thi, thời hạn, đường dẫn hủy bỏ hay dọn dẹp tài nguyên. Chuỗi lệnh LocalExecutor được mô tả trên trang này sẽ gây panic ngay khi có tác vụ cần điều phối, và block_on cũng thất bại; sử dụng spawn kết hợp await trên handle thì hoạt động — xem mục LocalExecutor."
 locale: "vi"
 canonicalId: "stdlib/async"
-canonicalSha256: "f68c82143b7df459"
+canonicalSha256: "2662734b124cbf44"
 slug: "/vi/docs/stdlib/async"
 ---
 
@@ -360,10 +360,11 @@ lần poll của nó. Nếu trình kiểm tra không thể xác lập vòng đ�
 
 Các API tác vụ được khai báo trong
 [`core.async.task`](https://github.com/verum-lang/verum/blob/main/core/async/task.vr).
-`TaskId` là kiểu mờ (opaque): lấy nó từ `Task.id()` hoặc `JoinHandle.id()`, so sánh
-các định danh bằng `PartialEq` / `Eq`, và dùng `as_int()` để đọc định danh số của chúng.
-Trường dữ liệu và hàm tạo của nó là riêng tư. `JoinError` cũng hỗ trợ
-`PartialEq` và `Eq`; các trường hợp của nó là `Cancelled` và `Panicked`.
+Lấy `TaskId` từ `Task.id()`, `JoinHandle.id()`, hoặc `TaskId.new()` (trường
+`public id: Int` của nó có thể đọc trực tiếp hoặc qua `as_int()`), và so sánh hoặc
+băm các định danh thông qua `PartialEq`, `Eq`, `Hash`, và `Debug`. `JoinError`
+triển khai `PartialEq`, `Eq`, `Debug`, và `Display`; các trường hợp của nó là `Cancelled`
+và `Panicked`.
 
 | Thao tác | Kết quả / hành vi |
 | --- | --- |
@@ -372,6 +373,7 @@ Trường dữ liệu và hàm tạo của nó là riêng tư. `JoinError` cũng
 | `spawn_detached(future)` | Khởi chạy một tác vụ không có join handle |
 | `yield_now()` | `YieldNow`, một future lập lịch hợp tác |
 | `h.cancel()` | Yêu cầu hủy bỏ một `JoinHandle` |
+| `h.detach()` | Tách handle để tác vụ tiếp tục chạy độc lập |
 | `h.is_finished()` | `Bool` |
 | `h.id()` | `TaskId` |
 | `h.await` | `Result<T, JoinError>` thông qua triển khai `Future` của handle |
@@ -411,6 +413,7 @@ set.spawn(task_b());
 // với `Output = Result<T, JoinError>`. Await nó sẽ trả về tác vụ ĐẦU TIÊN
 // hoàn thành và xóa tác vụ đó khỏi tập hợp, nên điều kiện lặp
 // là kiểm tra rỗng. Không có `join_next`.
+// Cũng cung cấp `len()`, `cancel_all()`, và `detach_all()`.
 while !set.is_empty() {
     let res = set.await;
     match res {
@@ -436,7 +439,7 @@ Hủy bỏ receiver làm cho `try_send(value)` trả lại giá trị chưa gử
 
 ```verum
 channel<T>() -> (Sender<T>, Receiver<T>)                // không giới hạn (`core.async`)
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async.channel`)
 unbounded_channel<T>()                                  // bí danh trong `core.async.channel`
 bounded_channel<T>(cap)                                 // bí danh trong `core.async.channel`
 
@@ -447,7 +450,7 @@ tx.send_timeout(value, d) -> Result<(), SendError<T>>     // có thời hạn
 
 // API bất đồng bộ — có thể await với áp suất ngược dựa trên waker
 tx.send_async(value) -> SendFut<T>                        // Future<Result<(), SendError<T>>>
-tx.send_cancellable(value, &token)                        // Future; Err(Cancelled) khi token kích hoạt
+tx.send_cancellable(value, &token).await                  // Result<(), CancellableSendError<T>>
 tx.closed() -> ChannelClosed<T>                           // Future<()>; hoàn thành khi đóng
 
 // Kiểm tra trạng thái
@@ -456,12 +459,14 @@ tx.is_disconnected() -> Bool
 tx.capacity() -> Maybe<Int>
 tx.len() -> Int
 
-// Receiver
+// Receiver (cũng triển khai Future<Output = Maybe<T>> và AsyncIterator<Item = T>)
 rx.recv() -> Maybe<T>                                     // chặn đồng bộ
 rx.recv_fut() -> RecvFut<T>                               // Future bất đồng bộ tường minh
-rx.recv_cancellable(&token)                               // Future; Err(Cancelled) khi token kích hoạt
-rx.recv_many(&mut buf, max) -> Int                        // rút hàng loạt trong một khóa
+rx.recv_cancellable(&token).await                         // Result<Maybe<T>, CancellationError>
+rx.recv_many(&mut buf, max) -> Int                        // rút hàng loạt vào buf trong một khóa
+rx.recv_batch(max) -> List<T>                             // rút hàng loạt trả về List<T>
 rx.try_recv() -> Result<T, TryRecvError>                  // Empty | Disconnected
+rx.close() / rx.len() / rx.is_empty() / rx.is_closed()
 
 // Receiver triển khai Stream<Item = T> — dùng được với `for await msg in rx { ... }`
 // và mọi bộ tổ hợp của StreamExt (map, filter, take, v.v.).
@@ -597,15 +602,15 @@ type StreamExt is protocol extends Stream { ... };
 ### Hàm khởi tạo {#factories-1}
 
 ```verum
-iter(iterable) -> Iter<I>                    // bất kỳ IntoIterator nào
+iter(iterator) -> StreamIter<I>              // yêu cầu I: Iterator
 once(item) -> StreamOnce<T>
 once_future(fut) -> OnceFuture<Fut>
-empty<T>() -> StreamEmpty
+empty<T>() -> StreamEmpty<T>
 repeat(item) -> StreamRepeat<T>              // vô hạn (T: Clone)
 stream_repeat_n(item, n) -> StreamRepeatN<T>
-from_fn(|| produce_next()) -> StreamFromFn
-poll_fn(|cx| ...) -> StreamFromFn
-stream_unfold(initial, step) -> StreamUnfold
+from_fn(|| produce_next()) -> StreamFromFn<F>
+poll_fn(|cx| ...) -> StreamPollFn<F>
+stream_unfold(initial, step) -> StreamUnfold<St, F, Fut>
 interval(period_ms: Int) -> StreamInterval   // chỗ giữ chỗ luồng gọn nhẹ; với chu kỳ định thời hãy dùng core.async.interval.interval(Duration)
 ```
 
@@ -680,9 +685,10 @@ s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
 s.reduce(|a, b| ...) -> StreamReduce<Self, F>
 s.collect<C>() -> StreamCollect<Self, C>
 s.find(|x| pred) -> StreamFind<Self, P>
+s.find_map(|x| ...) -> StreamFindMap<Self, F, B>
 s.any(|x| pred) / s.all(|x| pred)
-s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> StreamPosition<Self, P>
+s.count() / s.first() / s.last() / s.nth(n)
+s.min() / s.max() / s.sum() / s.product()
 ```
 
 `StreamExt.next(&mut self)` trả về một future `StreamNext<Self>` có `Output`
@@ -935,12 +941,12 @@ hoặc khi thoát khỏi một `CancelScope`.
 ```verum
 // Nguồn cho một cờ hủy bỏ.
 CancellationTokenSource.new()
+CancellationTokenSource.linked_to(&parent)            // hàm tạo tĩnh; nguồn con lan truyền từ nguồn cha
   .token()     -> CancellationToken                  // handle quan sát (nhân bản rẻ)
   .cancel()                                          // với CancelReason.Cancelled mặc định
   .cancel_with(reason)
   .is_cancelled() -> Bool
   .reason() -> Maybe<CancelReason>
-  .linked_to(&parent)                                 // nguồn con, lan truyền từ nguồn cha
 
 // Handle để quan sát hoặc hủy cờ dùng chung.
 token: CancellationToken
@@ -983,6 +989,8 @@ type CancelReason is
     | Aborted(Text);
 ```
 
+`CancelReason` triển khai `Clone`, `Display`, `Debug`, `PartialEq`, và `Eq`,
+đồng thời cung cấp `message(&self) -> Maybe<&Text>` và `is_timeout(&self) -> Bool`.
 Con của một nguồn cha bị hủy sẽ thấy `ParentCancelled` — không phải lý do riêng
 của nguồn cha. Điều này làm cho khả năng truy vết có cấu trúc trở nên tường minh.
 
@@ -1174,7 +1182,7 @@ type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
 type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` cũng đặt bí danh `SelectTimeoutError` là `TimeoutError`)
-type ExecutionEnv is { ... };              // ngữ cảnh θ+
+// ExecutionEnv nằm trong `core.runtime.env` (`core.runtime`), không nằm trong `core.async.executor`.
 
 RuntimeBuilder.new() -> RuntimeBuilder
 builder.stack_size(bytes).max_tasks(n)
@@ -1191,7 +1199,7 @@ Bên trong một `AsyncRuntime` đang chạy, `.await` trên một `Future` cung
 ### Hàm hỗ trợ toàn cục {#global-helpers}
 
 ```verum
-block_on(future) -> Output                 // dùng runtime mặc định
+block_on(future) -> Output                 // vòng lặp poll độc lập với noop_context(); không đi vào AsyncRuntime
 spawn(future) -> JoinHandle<T>
 current_runtime() -> Maybe<&AsyncRuntime>
 ```

@@ -7,7 +7,7 @@ status_detail: "インタプリタの単体テストは core.cli.error 内の Ex
 slug: "/ja/docs/stdlib/cli"
 locale: "ja"
 canonicalId: "stdlib/cli"
-canonicalSha256: "7623520588688341"
+canonicalSha256: "3556f445c9ad28a4"
 ---
 
 # `core.cli` — 宣言的 CLI フレームワーク {#core-cli-declarative-cli-framework}
@@ -104,6 +104,7 @@ fn main() {
 | `core.cli.sat` | `BoolFormula`, `EvalResult`, `SatResult`, コンストラクタ, `collect_vars`, `evaluate`, `solve`, `is_sat`, `is_unsat`, `find_model`, `is_valid`, `render_assignment` |
 | `core.cli.smt_verify` | `Property`, `all_properties`, `verify_smt`, `verify_smt_all`, `verify_full` |
 | `core.cli.derive` | `FieldKindHint`, `flag_from_meta`, `arg_from_meta`, `handler_ref` |
+| `core.cli.example` | 実行可能な CLI 仕様およびディスパッチの例 |
 | `core.cli.testing` | `SimResult`, `try_parse`, `argv_of`, `snapshot_help`, `snapshot_text`, `ArgvFuzzCallback`, `fuzz_one` |
 
 ## メンタルモデルとエントリーポイント引数 {#mental-model-and-entry-point-arguments}
@@ -139,7 +140,7 @@ CLI プログラムは `CommandSpec` ノードのツリーです。各コマン�
 
 | 型 | バリアント / フィールド | 役割 |
 | --- | --- | --- |
-| `CommandSettings` | `args_override_self` (`true`), `propagate_version` (`true`), `args_negate_required` (`false`), `disable_help_flag` (`false`), `disable_help_subcommand` (`false`), `disable_version_flag` (`false`), `arg_required_else_help` (`false`), `subcommand_required` (`false`), `allow_external_subcommands` (`false`), `allow_negative_numbers` (`false`), `next_line_help` (`false`), `color` (`ColorChoice.AutoColor`), `error_format` (`ErrorFormat.HumanError`), `topic_separator` (`TopicSeparator.SpaceSep`), `invocation_style` (`InvocationStyle.GitStyle`) | コマンドごとのパーサーおよびヘルプの挙動（`Default` が標準設定を提供） |
+| `CommandSettings` | 非公開／内部のパーサーおよびヘルプフラグ（`disable_help_flag`、`disable_version_flag`、`subcommand_required`、`allow_negative_numbers`、`color`、`error_format`、`topic_separator`、`invocation_style` など；`CommandSettings.default()` で構築） | コマンドごとのパーサーおよびヘルプの挙動（`Default` が標準設定を提供；`spec.vr` のレコード／列挙型は `Clone` を導出） |
 | `ColorChoice` | `AutoColor`, `AlwaysColor`, `NeverColor` | ANSI スタイリングポリシー |
 | `ErrorFormat` | `HumanError`, `JsonError`, `RawError` | 診断出力形式 |
 | `TopicSeparator` | `SpaceSep`, `ColonSep`, `SlashSep` | サブコマンド区切り文字スタイル |
@@ -171,7 +172,7 @@ CLI プログラムは `CommandSpec` ノードのツリーです。各コマン�
 
 | メソッド | シグネチャ | 挙動 |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | キャプチャされたフラグレコード（`values`、`occurrences`）を借用します |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | キャプチャされたフラグレコードを借用します（`CapturedFlag` のフィールド `values` および `occurrences` は `public(in core.cli)` スコープです；`core.cli` の外部では `switch_set` / `flag_value` を使用してください） |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `occurrences > 0` のとき `true` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | `long` に対して最初にキャプチャされた値 |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | 位置引数 `name` に対して最初にキャプチャされた値 |
@@ -254,7 +255,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - ロングオプション：`--flag value`、`--flag=value`（最初の `=` のみが名前と値を区切るため、`--mode=λ=x` は `λ=x` を、`--mode=` は `""` を生成します）、および `.negatable()` が付いたフラグに対する `--no-flag`。
 - ショートオプション：`-f value`、`-fvalue`（連結値）、およびまとめられたスイッチ `-abc`（それぞれアリティ `Exactly(0)`）。
 - 組み込みショートサーキット：`--help` / `-h`（`disable_help_flag` でない限り）および `--version` / `-V`（`disable_version_flag` でない限り）。
-- センチネル：`--` はオプションパースを終了し（後続トークンは `ParseOutcome.trailing` に入ります）、単独の `-` は位置引数として扱われ、`CommandSettings.allow_negative_numbers` が `true` の場合は `-1` も位置引数として扱われます。
+- センチネル：`--` はオプションパースを終了し（後続トークンは内部で `ParseOutcome.trailing`（`public(in core.cli)` スコープ）にキャプチャされます）、単独の `-` は位置引数として扱われ、`allow_negative_numbers` が有効な場合は `-1` も位置引数として扱われます。
 
 ### コンビネータサーフェス {#combinator-surface}
 
@@ -278,7 +279,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 
 ## エラーモデルと終了コード（`core.cli.error`） {#error-model-and-exit-codes-core-cli-error}
 
-`ParseError` は、`ParseErrorKind`、オプションの `field` と `value`、`message(&self) -> &Text` による人間向けサマリー、順序付きの `diagnostics(&self) -> &[ParseDiagnostic]` ヒント（`DidYouMean`、`ExpectedOneOf`、`ValidRange`、`SeeHelp`、`Note`、それぞれ `to_text()` を実装）、および `exit_code(&self) -> ExitCode` を保持します。未知のフラグと未知のサブコマンドにはレーベンシュタイン距離による「もしかして」ヒントが自動的に付与されます。
+`ParseError`（`Display` および `Debug` を実装）は、`ParseErrorKind`、オプションの `field` と `value`、`message(&self) -> &Text` による人間向けサマリー、順序付きの `diagnostics(&self) -> &[ParseDiagnostic]` ヒント（`DidYouMean`、`ExpectedOneOf`、`ValidRange`、`SeeHelp`、`Note`、それぞれ `to_text()` を実装）、および `exit_code(&self) -> ExitCode` を保持します。未知のフラグと未知のサブコマンドにはレーベンシュタイン距離による「もしかして」ヒントが自動的に付与されます。
 
 ```verum
 mount core.cli.error.{ExitCode, ParseDiagnostic, ParseError, ParseErrorKind};
@@ -297,7 +298,7 @@ fn main() {
 
 ### `ExitCode`（`sysexits.h` 準拠） {#exitcode-sysexits-h-alignment}
 
-`ExitCode.code(&self) -> Int` は各バリアントを POSIX 終了ステータスへマップします。便利ヘルパー `ExitCode.ok()`、`ExitCode.usage()`、および `ExitCode.fail()` もそれぞれ `Ok`、`Usage`、`GenericError` を構築します。任意のステータスには `ExitCode.Custom(n)` または `core.base.env.exit(n)` を使用します。
+`ExitCode`（`Display` および `Debug` を実装）は、`ExitCode.code(&self) -> Int` を介して各バリアントを POSIX 終了ステータスへマップします。便利ヘルパー `ExitCode.ok()`、`ExitCode.usage()`、および `ExitCode.fail()` もそれぞれ `Ok`、`Usage`、`GenericError` を構築します。任意のステータスには `ExitCode.Custom(n)` または `core.base.env.exit(n)` を使用します。
 
 | バリアント | コード | 意味 |
 | --- | ---: | --- |
@@ -397,7 +398,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | 項目 | シグネチャ / バリアント | 目的 |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`; フィールド `prompt`, `enable_history` (`true`), `history_max` (`1000`), `verbose_errors` (`false`) | セッション設定（デフォルトプロンプト `"<app_name>> "`） |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *（非公開フィールド: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`）* | セッション設定（デフォルトプロンプト `"<app_name>> "`） |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | セッション内履歴バッファ |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | 生の入力行の分類 |
 | `classify` | `fn(line: &Text) -> LineAction` | `:exit`/`:quit`/`:q`、`:help`/`?`、`:history`/`:h` を認識するか、トークン化された argv を転送 |

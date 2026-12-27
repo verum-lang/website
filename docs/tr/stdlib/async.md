@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uyumluluk kapsamı API'ye ve arka uca göre değişir. Bazı asenkron programlar yerel (native) olarak derlenip çalışır; ancak bu durum her yürütücü, son tarih, iptal veya temizleme yolu için eşitlik sağlamaz. Bu sayfanın önerdiği LocalExecutor dizisi sürülecek bir görev alır almaz panik verir ve block_on da başarısız olur; spawn ve ardından tutamacı await etmek çalışır — LocalExecutor bölümüne bakın."
 locale: "tr"
 canonicalId: "stdlib/async"
-canonicalSha256: "f68c82143b7df459"
+canonicalSha256: "2662734b124cbf44"
 slug: "/tr/docs/stdlib/async"
 ---
 
@@ -381,11 +381,12 @@ kanıtlaya­mazsa çağrı `E312` alır.
 
 Görev API'leri
 [`core.async.task`](https://github.com/verum-lang/verum/blob/main/core/async/task.vr)
-içinde bildirilmiştir. `TaskId` opaktır: `Task.id()` veya
-`JoinHandle.id()` ile edinin, kimlikleri `PartialEq` / `Eq` ile karşılaştırın
-ve sayısal kimliğini okumak için `as_int()` kullanın. Alanı ve yapıcısı
-özeldir. `JoinError` da `PartialEq` ve `Eq` protokollerini destekler;
-durumları `Cancelled` ve `Panicked`'dır.
+içinde bildirilmiştir. `TaskId`'yi `Task.id()`, `JoinHandle.id()` veya
+`TaskId.new()` ile edinin (`public id: Int` alanı doğrudan veya `as_int()`
+aracılığıyla okunabilir) ve kimlikleri `PartialEq`, `Eq`, `Hash` ve `Debug`
+protokolleriyle karşılaştırın veya özetleyin (hash). `JoinError`, `PartialEq`,
+`Eq`, `Debug` ve `Display` protokollerini uygular; durumları `Cancelled` ve
+`Panicked`'dır.
 
 | İşlem | Sonuç / davranış |
 | --- | --- |
@@ -394,6 +395,7 @@ durumları `Cancelled` ve `Panicked`'dır.
 | `spawn_detached(future)` | Bir birleştirme tutamacı olmadan görev başlatır |
 | `yield_now()` | İşbirlikçi zamanlama future'ı olan `YieldNow` |
 | `h.cancel()` | Bir `JoinHandle` için iptal ister |
+| `h.detach()` | Tutamacı ayırır, böylece görev bağımsız olarak çalışmaya devam eder |
 | `h.is_finished()` | `Bool` |
 | `h.id()` | `TaskId` |
 | `h.await` | Tutamacın `Future` uygulaması üzerinden `Result<T, JoinError>` |
@@ -436,6 +438,7 @@ set.spawn(task_b());
 // ile `implement<T> Future for JoinSet<T>`. Onu beklemek tamamlanan İLK
 // görevi verir ve bu görevi kümeden kaldırır; bu nedenle döngü
 // koşulu boşluk kontrolüdür. `join_next` yoktur.
+// Ayrıca `len()`, `cancel_all()` ve `detach_all()` yöntemlerini de sunar.
 while !set.is_empty() {
     let res = set.await;
     match res {
@@ -462,7 +465,7 @@ bırakıldıktan sonra alıcı kuyruktaki iletileri boşaltabilir, ardından
 
 ```verum
 channel<T>() -> (Sender<T>, Receiver<T>)                // sınırsız (`core.async`)
-bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async`)
+bounded<T>(capacity) -> (Sender<T>, Receiver<T>)        // (`core.async.channel`)
 unbounded_channel<T>()                                  // `core.async.channel` içinde takma ad
 bounded_channel<T>(cap)                                 // `core.async.channel` içinde takma ad
 
@@ -473,7 +476,7 @@ tx.send_timeout(value, d) -> Result<(), SendError<T>>     // son tarihli
 
 // Asenkron API — waker tabanlı geri basınç ile beklenebilir
 tx.send_async(value) -> SendFut<T>                        // Future<Result<(), SendError<T>>>
-tx.send_cancellable(value, &token)                        // Future; belirteç tetiklenince Err(Cancelled)
+tx.send_cancellable(value, &token).await                  // Result<(), CancellableSendError<T>>
 tx.closed() -> ChannelClosed<T>                           // Future<()>; kapanınca tamamlanır
 
 // İnceleme
@@ -482,12 +485,14 @@ tx.is_disconnected() -> Bool
 tx.capacity() -> Maybe<Int>
 tx.len() -> Int
 
-// Alıcı
+// Alıcı (ayrıca Future<Output = Maybe<T>> ve AsyncIterator<Item = T> uygular)
 rx.recv() -> Maybe<T>                                     // senkron engelleyici
 rx.recv_fut() -> RecvFut<T>                               // açık asenkron Future
-rx.recv_cancellable(&token)                               // Future; belirteç tetiklenince Err(Cancelled)
-rx.recv_many(&mut buf, max) -> Int                        // tek kilitte toplu boşaltma
+rx.recv_cancellable(&token).await                         // Result<Maybe<T>, CancellationError>
+rx.recv_many(&mut buf, max) -> Int                        // tek kilitte buf içine toplu boşaltma
+rx.recv_batch(max) -> List<T>                             // List<T> döndüren toplu boşaltma
 rx.try_recv() -> Result<T, TryRecvError>                  // Empty | Disconnected
+rx.close() / rx.len() / rx.is_empty() / rx.is_closed()
 
 // Receiver, Stream<Item = T> uygular — `for await msg in rx { ... }`
 // ve tüm StreamExt birleştiricileriyle (map, filter, take, vb.) çalışır.
@@ -635,15 +640,15 @@ serbest bırakır. Yeni bir future aynı akışı yoklamaya devam edebilir.
 ### Üreticiler {#factories-1}
 
 ```verum
-iter(iterable) -> Iter<I>                    // herhangi bir IntoIterator
+iter(iterator) -> StreamIter<I>              // I: Iterator gerektirir
 once(item) -> StreamOnce<T>
 once_future(fut) -> OnceFuture<Fut>
-empty<T>() -> StreamEmpty
+empty<T>() -> StreamEmpty<T>
 repeat(item) -> StreamRepeat<T>              // sonsuz (T: Clone)
 stream_repeat_n(item, n) -> StreamRepeatN<T>
-from_fn(|| produce_next()) -> StreamFromFn
-poll_fn(|cx| ...) -> StreamFromFn
-stream_unfold(initial, step) -> StreamUnfold
+from_fn(|| produce_next()) -> StreamFromFn<F>
+poll_fn(|cx| ...) -> StreamPollFn<F>
+stream_unfold(initial, step) -> StreamUnfold<St, F, Fut>
 interval(period_ms: Int) -> StreamInterval   // hafif akış yer tutucusu; zamanlı aralıklar için core.async.interval.interval(Duration) kullanın
 ```
 
@@ -740,9 +745,10 @@ s.fold(init, |acc, x| ...) -> StreamFold<Self, B, F>
 s.reduce(|a, b| ...) -> StreamReduce<Self, F>
 s.collect<C>() -> StreamCollect<Self, C>
 s.find(|x| pred) -> StreamFind<Self, P>
+s.find_map(|x| ...) -> StreamFindMap<Self, F, B>
 s.any(|x| pred) / s.all(|x| pred)
-s.count() / s.last() / s.nth(n)
-s.position(|x| pred) -> StreamPosition<Self, P>
+s.count() / s.first() / s.last() / s.nth(n)
+s.min() / s.max() / s.sum() / s.product()
 ```
 
 `StreamExt.next(&mut self)` çağrısı, `Output` türü `Maybe<Self.Item>` olan
@@ -1002,12 +1008,12 @@ bir `CancelScope` çıkışı — ulaşana kadar çalışmaya devam eder.
 ```verum
 // İptal bayrağı için kaynak.
 CancellationTokenSource.new()
+CancellationTokenSource.linked_to(&parent)            // statik yapıcı; ebeveynden yayılan alt kaynak
   .token()     -> CancellationToken                  // gözlemci tutamacı (klonlaması ucuz)
   .cancel()                                          // varsayılan CancelReason.Cancelled ile
   .cancel_with(reason)
   .is_cancelled() -> Bool
   .reason() -> Maybe<CancelReason>
-  .linked_to(&parent)                                 // alt kaynak, ebeveynden yayılır
 
 // Paylaşılan bayrağı gözlemlemek veya iptal etmek için tutamaç.
 token: CancellationToken
@@ -1058,6 +1064,9 @@ type CancelReason is
     | Aborted(Text);
 ```
 
+`CancelReason`, `Clone`, `Display`, `Debug`, `PartialEq` ve `Eq`
+protokollerini uygular ve `message(&self) -> Maybe<&Text>` ile
+`is_timeout(&self) -> Bool` yöntemlerini sunar.
 İptal edilmiş bir ebeveynin alt görevleri, ebeveynin kendi nedenini değil
 `ParentCancelled` görür. Bu, yapısal izlenebilirliği açık hale getirir.
 
@@ -1260,7 +1269,7 @@ type AsyncRuntimeConfig is { ... };
 type AsyncRuntime is { ... };              // `core.async.executor`
 type LocalExecutor is { ... };
 type ExecutorTimeoutError is ();           // `core.async.executor` (`core.async.select` ayrıca `SelectTimeoutError`'ı `TimeoutError` olarak adlandırır)
-type ExecutionEnv is { ... };              // θ+ bağlamı
+// ExecutionEnv, `core.async.executor` içinde değil `core.runtime.env` (`core.runtime`) içinde yer alır.
 
 RuntimeBuilder.new() -> RuntimeBuilder
 builder.stack_size(bytes).max_tasks(n)
@@ -1282,7 +1291,7 @@ işbirlikçi bırakmalardan (yield) sonra onu yoklamaya devam eder.
 ### Genel yardımcılar {#global-helpers}
 
 ```verum
-block_on(future) -> Output                 // varsayılan çalışma zamanını kullanır
+block_on(future) -> Output                 // noop_context() ile tek başına yoklama döngüsü; AsyncRuntime içine girmez
 spawn(future) -> JoinHandle<T>
 current_runtime() -> Maybe<&AsyncRuntime>
 ```

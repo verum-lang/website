@@ -6,7 +6,7 @@ status: partial
 status_detail: "CBGR ThinRef/FatRef 配置、權能遮罩、世代 arena、危險指標（hazard pointer）、epoch 回收機制與配置器大小分類在 core-tests/mem/* 中具備直譯器與原生的 partial 涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/mem"
-canonicalSha256: "d2b6fe42891a92bf"
+canonicalSha256: "69e3925bca3410ef"
 slug: "/zh-tw/docs/stdlib/mem"
 ---
 
@@ -304,7 +304,7 @@ type Allocator is protocol {
 這個簽章有兩個關鍵設計：
 
 * 協定**分開接收 `size` 與 `align`**，而非接收 `Layout` — `Layout` 是供容器程式碼使用的輔助型別，並不屬於此協定的一部分；
-* `alloc` 傳回一個**三元組** `(ptr, generation, capabilities)`，而非單純的裸指標。這恰好就是 `ThinRef` 所需的三個欄位，因此呼叫端可直接根據配置器的回應建構參考，而無須再回頭讀取標頭。
+* `alloc` 傳回一個**三元組** `(ptr, generation, epoch)`，而非單純的裸指標。這些正是直接根據配置器的回應建構已驗證之 `ThinRef` 所需的指標、世代（generation）與 epoch 元件，而無須再回頭讀取標頭。
 
 `GlobalAllocator` 是預設實作；它會轉發給下方的 `cbgr_alloc` 等函式。
 
@@ -312,8 +312,8 @@ type Allocator is protocol {
 
 ```verum
 type Layout is {
-    size_:  Int,   // 位元組數
-    align_: Int,   // 位元組數（2 的冪次）
+    public size_:  Int,   // 位元組數
+    public align_: Int,   // 位元組數（2 的冪次）
 };
 
 implement Layout {
@@ -337,16 +337,16 @@ implement Layout {
 
 ```verum
 type AllocError is
-    | OutOfMemory        { requested: Int }
-    | InvalidSize        { size: Int }
-    | InvalidAlignment   { alignment: Int }
-    | MmapFailed         { code: Int }
-    | MunmapFailed       { code: Int }
+    | OutOfMemory        { public requested: Int }
+    | InvalidSize        { public size: Int }
+    | InvalidAlignment   { public alignment: Int }
+    | MmapFailed         { public code: Int }
+    | MunmapFailed       { public code: Int }
     | PageExhausted
     | InvalidPointer
-    | CapacityOverflow   { requested: Int }
-    | UnsupportedOs      { op: Text }
-    | AllocationTooLarge { requested: Int, max_size: Int }
+    | CapacityOverflow   { public requested: Int }
+    | UnsupportedOs      { public op: Text }
+    | AllocationTooLarge { public requested: Int, public max_size: Int }
     ;
 
 e.message() -> Text          // 人類可讀訊息

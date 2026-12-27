@@ -108,6 +108,8 @@ a configuration detail, not a code change.
 
 ### `SecretError`
 
+`SecretError` implements `Display`, `Debug`, `PartialEq`, and `Eq`:
+
 ```verum
 public type SecretError is
     | NotFound { public(in super) name: Text }
@@ -123,6 +125,8 @@ public type SecretError is
 
 ### `SecretVersion`
 
+`SecretVersion` implements `Display`, `Debug`, `PartialEq`, `Eq`, and `Clone`:
+
 ```verum
 public type SecretVersion is
     | Latest
@@ -137,15 +141,19 @@ pinning to historical versions (reproducible builds, rollback).
 
 ```verum
 public type SecretReference is {
-    name: Text,                // backend-specific path
-    version: SecretVersion,
+    public(in super) name: Text,                // backend-specific path
+    public(in super) version: SecretVersion,
 };
 
 implement SecretReference {
     public fn latest(name: Text) -> SecretReference;
     public fn at(name: Text, version: SecretVersion) -> SecretReference;
+    public fn name(&self) -> &Text;
+    public fn version(&self) -> &SecretVersion;
 }
 ```
+
+`SecretReference` implements `Clone`.
 
 ### `Secret` — what you get back
 
@@ -201,12 +209,12 @@ public type VaultAuth is
     | Token(Text)
     /// AppRole login — exchange (role_id, secret_id) for a client token.
     /// `mount_path` is the auth mount (default "approle").
-    | AppRole { role_id: Text, secret_id: Text, mount_path: Text }
+    | AppRole { public role_id: Text, public secret_id: Text, public mount_path: Text }
     /// Kubernetes SA login — exchange the pod JWT for a client token.
     /// `jwt_path` is typically
     /// `/var/run/secrets/kubernetes.io/serviceaccount/token`.
     /// `mount_path` is the auth mount (default "kubernetes").
-    | Kubernetes { role: Text, jwt_path: Text, mount_path: Text };
+    | Kubernetes { public role: Text, public jwt_path: Text, public mount_path: Text };
 
 public type VaultConfig is {
     address: Text,               // "https://vault.internal:8200"
@@ -241,6 +249,9 @@ implement VaultClient {
     public async fn renew_token(&self) -> Result<Duration, VaultError>;
     public async fn close(&self) -> Result<(), VaultError>;
 }
+
+// VaultClient implements SecretStore (delegating via to_secret_error).
+implement SecretStore for VaultClient { /* delegates */ }
 ```
 
 Call `renew_token` to extend the active client-token lease against
@@ -250,10 +261,10 @@ the session closed.
 ### Quick example — fetch a DB password
 
 ```verum
-mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient};
-mount core.security.secrets.core_protocol.{SecretReference};
+mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient, to_secret_error};
+mount core.security.secrets.core_protocol.{SecretError, SecretVersion};
 
-async fn load_db_password() -> Result<Text, Error> {
+async fn load_db_password() -> Result<Text, SecretError> {
     let config = VaultConfig.new(
         "https://vault.prod.internal:8200",
         VaultAuth.Kubernetes {
@@ -262,14 +273,17 @@ async fn load_db_password() -> Result<Text, Error> {
             mount_path: "kubernetes",
         },
     );
-    let client = VaultClient.connect(config).await?;
+    let client = VaultClient.connect(config).await.map_err(to_secret_error)?;
 
-    let secret = client.kv_read(&"db/prod/password", SecretVersion.Latest).await?;
-    secret.as_text().map_err(|e| e.into())
+    let secret = client.kv_read(&"db/prod/password", SecretVersion.Latest).await
+        .map_err(to_secret_error)?;
+    secret.as_text()
 }
 ```
 
 ### Errors
+
+`VaultError` implements `Display`, `Debug`, `PartialEq`, and `Eq`:
 
 ```verum
 public type VaultError is
@@ -311,7 +325,7 @@ implement AwsRegion {
     public fn eu_west_1() -> AwsRegion;
 }
 
-// Fields are private; `Debug` renders `"AwsCredentials([redacted])"`.
+// Fields are private; derives `Eq` and `Clone`, and `Debug` renders `"AwsCredentials([redacted])"`.
 // `AwsCredentials` does not currently implement `Drop` zeroisation.
 public type AwsCredentials is {
     access_key_id: Text,
@@ -418,8 +432,8 @@ mount core.security.secrets.gcp.{GcpAuth, GcpSecretsClient};
 public type GcpAuth is
     /// Path to a service-account JSON key file.
     | ServiceAccountJson(Text)
-    /// Use ADC — resolves in order:
-    ///   GOOGLE_APPLICATION_CREDENTIALS env → metadata server → gcloud.
+    /// Use ADC — checks GOOGLE_APPLICATION_CREDENTIALS env first,
+    /// then falls back to the GCP metadata server (169.254.169.254).
     | ApplicationDefault
     /// Raw OAuth2 access token (tests / local impersonation).
     | Bearer(Text);
@@ -480,18 +494,19 @@ wiring code:
 ```verum
 async fn load_database_password<S: SecretStore>(
     store: &S,
-) -> Result<Text, Error> {
+) -> Result<Text, SecretError> {
     let secret = store.get(&SecretReference.latest("db/password")).await?;
-    secret.as_text().map_err(|e| e.into())
+    secret.as_text()
 }
 
-// In main / wiring:
-let store = if cfg.prod {
-    VaultClient.connect(prod_vault_cfg).await?
+// In main / wiring — dispatch statically per backend:
+let db_password = if cfg.prod {
+    let store = VaultClient.connect(prod_vault_cfg).await.map_err(to_secret_error)?;
+    load_database_password(&store).await?
 } else {
-    AwsSecretsClient.connect(region, AwsCredentialProvider.Environment).await?
+    let store = AwsSecretsClient.connect(region, AwsCredentialProvider.Environment).await?;
+    load_database_password(&store).await?
 };
-let db_password = load_database_password(&store).await?;
 ```
 
 ---
@@ -512,8 +527,8 @@ type CachedSecret is {
 implement CachedSecret {
     async fn get_or_refresh<S: SecretStore>(&mut self, store: &S) -> &Secret {
         if Instant.now() >= self.refresh_at {
-            self.value = store.get(&self.value.reference).await.unwrap();
-            self.refresh_at = self.value.expires_at.checked_sub(Duration.mins(10)).unwrap_or(Instant.from_nanos(Int.MAX));
+            self.value = store.get(self.value.reference()).await.unwrap();
+            self.refresh_at = self.value.expires_at().checked_sub(Duration.mins(10)).unwrap_or(Instant.from_nanos(Int.MAX));
         }
         &self.value
     }

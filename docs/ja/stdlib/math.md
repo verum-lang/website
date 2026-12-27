@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性テストは core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}（complete）で通過しています。tensor、ieee754_deterministic、distributed、および autodiff は partial カバレッジを持ち、simple、checked、および category_finite は regression-only です。残りの math サブツリーは INVENTORY.md において unverified のスイートを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "6162765e272a349c"
+canonicalSha256: "2c1c2ff028395215"
 slug: "/ja/docs/stdlib/math"
 ---
 
@@ -135,7 +135,7 @@ $e$ の $x$ 乗引く 1 には `expm1(x)` を、binary32 には `expm1f(x)` を�
 ### `math.integers` {#math-integers}
 
 ```verum
-type DivMode is Truncate | Floor | Ceiling | Euclidean;
+public type DivMode is Truncate | Floor | Ceiling | Euclidean;
 
 div_floor(a, b)         div_ceiling(a, b)
 div_euclidean(a, b)     mod_euclidean(a, b)   mod_floor(a, b)
@@ -144,7 +144,7 @@ div(a, b, mode: DivMode)                      divmod(a, b) -> (q, r)
 gcd(a, b) -> Int        gcd_binary(a, b) -> Int      lcm(a, b) -> Int
 gcd_extended(a, b) -> (gcd, x, y)                  // ax + by = gcd
 mod_inverse(a, m) -> Maybe<Int>
-mod_pow(base, exp, m) -> Int
+pow_mod(base, exp, m) -> Int                       // core.math.number_theory が mod_pow を提供
 ```
 
 `gcd`、`gcd_binary`、および `lcm` は非負の符号付き整数を返します。結果が `Int.MAX` を超えるとパニックします。チェック付き形式の `try_gcd` と `try_lcm` は `Maybe<Int>` を返します。たとえば、`try_gcd(Int.MIN, -12)` は `Some(4)` を返し、`lcm(0, Int.MIN)` は 0 を返します。
@@ -360,15 +360,15 @@ assert(rows[1][0] == 4);
 
 ```verum
 // Level 1（ベクトル演算）
-dot(a, b) -> T                          nrm2(a) -> T           asum(a) -> T
+dot(a, b) -> T                          nrm2(a) -> R           asum(a) -> R
 iamax(a) -> Int                          // max |element| のインデックス
 scal(alpha, a)                            axpy(alpha, x, y)      // y := αx + y
 copy(src, dst)                            swap(a, b)
-rotg(a, b) -> (c, s)                     rot(x, y, c, s)
+rotg(a, b) -> (r, z, c, s)               rot(x, y, c, s)
 
 // Level 2（行列・ベクトル演算）
 gemv(trans, alpha, A, x, beta, y)        // y := α op(A) x + β y
-trsv(upper, A, x)                         // 三角行列ソルバ
+trsv(uplo, trans, diag, A, x)            // 三角行列ソルバ
 ger(alpha, x, y, A)                       // A := α x yᵀ + A
 syr(alpha, x, A)                           // 対称ランク 1 更新
 
@@ -652,7 +652,7 @@ CPU コンピュートプロバイダを備えた VBC では、`bernoulli<Float>
 
 ## Layer 5 — GPU {#layer-5-gpu}
 
-`get_registry()` は初回呼び出し時にデバイスを検出し、共有スナップショットを返します。CPU はインデックス 0 を占めます。`get_device(DeviceId.cpu())` はプロセッサ情報を返し、`select_device(DeviceSelector.ByIndex(i))` はレジストリ範囲外のインデックスに対して `None` を返します。デフォルトインタプリタでは、`DeviceId.cpu()` 上の割り当てとコピーはホストメモリを使用します。このレジストリを通じた物理 GPU の列挙は、Metal、CUDA、ROCm、Vulkan では利用できません。
+`get_registry()` は初回呼び出し時にデバイスを検出し、共有スナップショットを返します。CPU はインデックス 0 を占めます。`get_registry().get_device(DeviceId.cpu())` はプロセッサ情報を返し、`select_device(DeviceSelector.ByIndex(i))` はレジストリ範囲外のインデックスに対して `None` を返します。デフォルトインタプリタでは、`DeviceId.cpu()` 上の割り当てとコピーはホストメモリを使用します。このレジストリを通じた物理 GPU の列挙は、Metal、CUDA、ROCm、Vulkan では利用できません。
 
 | 演算 | 結果 |
 |---|---|
@@ -883,12 +883,13 @@ fn sample<M: StochasticModule<Int, Int>>(layer: &M, input: Int) -> Int using [Ra
 ### `math.ssm` — 状態空間モデル {#math-ssm-state-space-models}
 
 ```verum
-S4.new(dim, state_dim, kernel) / Mamba.new(dim, state_dim, conv_dim)
-BiMambaBlock.new(dim, state_dim)       Jamba.new(...)       // SSM + アテンションのハイブリッド
+S4Layer<D, N>.dplr_init()
+Mamba<D, N>.new(vocab_size, n_layers, expand_factor, conv_kernel)
+BiMambaBlock<D, N>.new(expand_factor, conv_kernel)
+MoELayer<D, H, E>.new(strategy, activation, balance_loss, capacity_factor)
 
-MoELayer.new(num_experts, dim, routing: RoutingStrategy)
-RoutingStrategy is TopK(k) | Hash(buckets) | Learned;
-BalanceLoss.new(num_experts)
+public type RoutingStrategy is TopK { k: USize } | ExpertChoice { k: USize } | SoftMoE;
+public type BalanceLoss is Auxiliary { coefficient: Float } | ZLoss { coefficient: Float } | Combined { aux: Float, z: Float };
 ```
 
 ### `math.distributed` {#math-distributed}
@@ -966,11 +967,11 @@ LLMAgent.new(model, tokenizer, system_prompt)
 ReActAgent.new(model, tokenizer)
 MemoryStore.new(embedding_model, embedding_dimension)
 
-flash_attention(q, k, v, scale) / paged_attention(...)
+flash_attention(q, k, v, causal) / paged_attention(...)
 sample_top_p(logits, p) / sample_temperature(logits, t) / sample_greedy(logits)
 
-type ChatMessage is { role: AgentRole, content: MessageContent };
-type FunctionSchema is { name: Text, parameters: JsonSchema };
+type ChatMessage is { role: AgentRole, content: MessageContent, name: Maybe<Text> };
+type FunctionSchema is { name: Text, description: Text, parameters: JsonSchema };
 type ExecutableTool is protocol {
     fn schema(&self) -> FunctionSchema;
     fn execute(&self, arguments: Text) -> Result<JsonValue, Error>;
@@ -1013,7 +1014,7 @@ QuantizedLinear.from_float(&layer, bits)
 ### `math.rag` {#math-rag}
 
 ```verum
-Document { id, content, embedding, metadata }
+public type Document is { public id: Text, public content: Text, public metadata: Map<Text, Value>, public embedding: Maybe<DynTensor<Float>> };
 VectorStore is protocol { ... };
 HNSWIndex.new(dim, m, ef_construction)
 TextChunker.new(chunk_size, overlap)
@@ -1229,7 +1230,7 @@ fn hamming_roundtrip() {
 | `frameworks/` | Ring 5（`frameworks.msfs.key_symbols` は Ring 2） | 外部引用パッケージ：`lurie_htt`、`schreiber_dcct`、`connes_reconstruction`、`petz_classification`、`arnold_catastrophe`、`baez_dolan`、`diakrisis`（メタ分類器）、`diakrisis_biadjunction`、`diakrisis_stack_model`、`diakrisis_extensions`、`diakrisis_acts`；入れ子サブディレクトリ `owl2_fs/`（`types`、`count`、`object_property`、`data_range`、`class_expr`、`class_axiom`、`object_property_axiom`、`data_property_axiom`、`datatype_definition`、`key`、`assertion` にわたる W3C OWL 2 直接意味論）、`msfs/`（`baseline`、`key_symbols`、`self_containment`、`strcat`、`axis_surface`）、`bounded_arithmetic/`（`v_0`、`v_1`、`s_2_1`、`v_np`、`v_ph`、`i_delta_0`）；およびランタイムカタログ `registry`（`FrameworkClass`、`FrameworkRecord`、`FrameworkRegistry`、`populate_canonical_standard`、`populate_diakrisis_extensions`、`populate_msfs_catalogue`、`populate_bounded_arithmetic_family`、`populate_full_canonical`、`registry_meta_classifier_unique`）。 | ほぼすべてが純粋なランタイムレジストリヘルパー（`registry.vr`）と対になった `@framework` 公理。 |
 | `foundations/` | Ring 5 | `self_recognition` — Verum カーネル規則の証人パラメータ化されたミラー（`k_refine_depth_strict_comprehension`、`k_univ_predicative_hierarchy`、`k_pos_strict_positivity_blocks_berardi`、`k_norm_strong_normalisation_under_prop_axioms`、`k_fwax_prop_only_admission`、`k_adj_unit_identity`、`k_adj_counit_identity`、`ladder_nu_strict_monotonicity`、`articulation_hygiene_no_overlap`）。 | `@framework(diakrisis, ...)` 公理のみ（証明済み `theorem` 宣言なし）。 |
 | `rich_s/` | Ring 2 | 妥当なリッチメタ理論 `(R1)`–`(R5)` キャリア（`conditions`: `RichS`、`RobinsonQInterpretation`、`ModelInU2`、`GodelCoding`、`AccessibilityWitness`、`LambekScottAdjunction`）、標準メンバー（`examples`: ZFC、NBG、MLTT、CIC、HoTT、Cubical HoTT、linear+!、Eff、Lurie ∞-topos、cohesive、NCG、motivic）、および独立性反証（`non_examples`）。 | `@framework(msfs, ...)` 公理のみ。 |
-| `s_definable/` | Ring 2 | S-定義可能構造のクラス `S_S`（`class_s_s`: `SSMembership`、`RefinedSSMembership`）、補題 3.4 の公理とキャリア（`axioms`、`lemma_3_4`: `FormallySDefinable`）、および `theorems`。 | 混在：`class_s_s`、`axioms`、`lemma_3_4` は `@framework(msfs, ...)` 公理を宣言し、`theorems.vr` は証明済み `theorem`（`msfs_ss_local_implies_global`、`msfs_ss_either_flag_implies_global`、`msfs_refined_ss_depth_nonneg`）を収録。 |
+| `s_definable/` | Ring 2 | S-定義可能構造のクラス `S_S`（`class_s_s`: `SSMembership`、`RefinedSSMembership`）、補題 3.4 の公理とキャリア（`axioms`、`lemma_3_4`: `FormallySDefinable`）、および `theorems`。 | 混在：`class_s_s` と `axioms` は `@framework(msfs, ...)` 公理を宣言し、`lemma_3_4.vr` はそれらの公理を再エクスポートして `msfs_lemma_3_4_outputs_in_s_s_global` を証明し、`theorems.vr` は `msfs_ss_local_implies_global`、`msfs_ss_either_flag_implies_global`、および `msfs_refined_ss_depth_nonneg` を証明。 |
 
 ### トップレベルの Diakrisis および MSFS モジュール {#top-level-diakrisis-and-msfs-modules}
 

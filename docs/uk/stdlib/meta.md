@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності інтерпретатора охоплюють чисті інтерфейси даних у core.meta (partial для attribute, quote, span, token і contexts; regression-only для mod, reflection, tactic, oracle, diakrisis_attrs та framework_hygiene). Диспетчери контекстів, що надаються компілятором, виконуються всередині компіляторного мета-обчислювача часу компіляції, а не в окремих бібліотеках часу виконання."
 locale: "uk"
 canonicalId: "stdlib/meta"
-canonicalSha256: "3a6e6d7d5dcb595f"
+canonicalSha256: "ced619b67fdbe4a6"
 slug: "/uk/docs/stdlib/meta"
 ---
 
@@ -319,9 +319,9 @@ public type Spacing is
     | Alone;        // відокремлений від наступного токена
 
 public type Literal is
-    | Int { value: Int, suffix: Maybe<Text> }
-    | Float { value: Float64, suffix: Maybe<Text> }
-    | String { value: Text, kind: StringKind }   // Normal | Format | Raw | RawFormat
+    | Int { public value: Int, public suffix: Maybe<Text> }
+    | Float { public value: Float64, public suffix: Maybe<Text> }
+    | String { public value: Text, public kind: StringKind }   // Normal | Format | Raw | RawFormat
     | Char(Char)
     | Bool(Bool)
     | ByteString(Bytes);
@@ -642,12 +642,12 @@ Verum відстежує побічні ефекти під час компіл�
 
 ```verum
 public type MetaTerm is
-    | Quote  { payload: Text }
-    | Splice { inner: Heap<MetaTerm> }
-    | Reflect { goal_name: Text }
-    | Custom { name: Text, arg: Heap<MetaTerm> }
-    | Seq    { first: Heap<MetaTerm>, second: Heap<MetaTerm> }
-    | Const  { payload: Text };
+    | Quote  { public payload: Text }
+    | Splice { public inner: Heap<MetaTerm> }
+    | Reflect { public goal_name: Text }
+    | Custom { public name: Text, public arg: Heap<MetaTerm> }
+    | Seq    { public first: Heap<MetaTerm>, public second: Heap<MetaTerm> }
+    | Const  { public payload: Text };
 ```
 
 | Категорія | Функції |
