@@ -4,7 +4,7 @@ title: "Système de contextes"
 description: "Documentation de Verum : Système de contextes."
 locale: "fr"
 canonicalId: "language/context-system"
-canonicalSha256: "b5a78921a7fcae60"
+canonicalSha256: "12110c4bad0de70c"
 slug: "/fr/docs/language/context-system"
 ---
 
@@ -406,6 +406,10 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 Un point d'entrée de haut niveau typique installe chaque contexte une seule fois. Celui-ci est une esquisse structurelle, et non un programme autonome : `ConsoleLogger`, `PrometheusMetrics`, `HttpServer`, `Request`/`Response` et `ok_response` sont fournis par l'application — `core` livre `PgConfig`, `PgAdapter`, `LogLevel` et `SystemClock` (via `core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
+context Database {
+    fn find_user(auth: Auth) -> Result<User, AppError>;
+}
+
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),

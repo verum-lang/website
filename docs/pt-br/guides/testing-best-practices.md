@@ -4,7 +4,7 @@ title: Boas práticas de teste
 description: "Documentação do Verum: Boas práticas de teste."
 locale: "pt-br"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0d6c97055ceffb73"
+canonicalSha256: "d63fb82f58fee004"
 slug: "/pt-br/docs/guides/testing-best-practices"
 ---
 
@@ -360,6 +360,10 @@ Um `@test` comum em uma `async fn` funciona — o executor aguarda o *future*
 retornado na thread de teste:
 
 ```verum
+type ApiClient is protocol {
+    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+};
+
 @test
 async fn fetches_user_profile() {
     let profile = client.get_profile(42).await?;
@@ -541,6 +545,14 @@ durante um teste com `provide`:
 
 ```verum
 // produção
+type Profile is { name: Text, age: Int };
+
+implement Profile {
+    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
+        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    }
+}
+
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
     let row = Database.query(f"select name, age from users where id = {id}")?;
     Profile.from_row(&row)

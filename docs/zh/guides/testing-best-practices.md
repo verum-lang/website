@@ -4,7 +4,7 @@ title: 测试最佳实践
 description: "Verum 文档：测试最佳实践。"
 locale: "zh"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0d6c97055ceffb73"
+canonicalSha256: "d63fb82f58fee004"
 slug: "/zh/docs/guides/testing-best-practices"
 ---
 
@@ -314,6 +314,10 @@ verum test --test-threads 1    # 尽管配置了 [test].parallel，仍串行执�
 在 `async fn` 上直接标注普通 `@test` 即可——运行器会在测试线程上等待返回的 future 完成：
 
 ```verum
+type ApiClient is protocol {
+    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+};
+
 @test
 async fn fetches_user_profile() {
     let profile = client.get_profile(42).await?;
@@ -458,6 +462,14 @@ Verum 的上下文系统直接负责处理依赖注入。为上下文定义一�
 
 ```verum
 // 生产代码
+type Profile is { name: Text, age: Int };
+
+implement Profile {
+    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
+        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    }
+}
+
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
     let row = Database.query(f"select name, age from users where id = {id}")?;
     Profile.from_row(&row)

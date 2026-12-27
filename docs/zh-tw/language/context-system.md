@@ -4,7 +4,7 @@ title: 上下文系統
 description: "Verum 文件：上下文系統。"
 locale: "zh-tw"
 canonicalId: "language/context-system"
-canonicalSha256: "b5a78921a7fcae60"
+canonicalSha256: "12110c4bad0de70c"
 slug: "/zh-tw/docs/language/context-system"
 ---
 
@@ -401,6 +401,10 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 典型的頂層進入點會一次分層提供所有上下文。以下是一份結構草圖，而非獨立可執行程式：`ConsoleLogger`、`PrometheusMetrics`、`HttpServer`、`Request`/`Response` 與 `ok_response` 由應用程式提供——`core` 則內建了 `PgConfig`、`PgAdapter`、`LogLevel` 以及 `SystemClock`（透過 `core.database.sqlite.native.l0_vfs.clock.system_clock()`）。
 
 ```verum
+context Database {
+    fn find_user(auth: Auth) -> Result<User, AppError>;
+}
+
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),

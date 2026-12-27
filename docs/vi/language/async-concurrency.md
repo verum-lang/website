@@ -4,7 +4,7 @@ title: "Bất đồng bộ & Đồng thời"
 description: "Tài liệu Verum: Bất đồng bộ & Đồng thời."
 locale: "vi"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "fdc9d4b3fb3e92a2"
+canonicalSha256: "b899641aafa9e83f"
 slug: "/vi/docs/language/async-concurrency"
 ---
 
@@ -171,6 +171,10 @@ Timeout ghi nhận có bao nhiêu tác vụ con trực tiếp đang chờ và c�
 Verum hỗ trợ bộ sinh như một tính năng ngôn ngữ hạng nhất, trực giao với bất đồng bộ. Một **bộ sinh đồng bộ** `fn*` tạo ra một trình lặp (iterator); một **bộ sinh bất đồng bộ** `async fn*` tạo ra một trình lặp bất đồng bộ.
 
 ```verum
+context Http {
+    async fn get_page(base: &Url, cursor: &Maybe<Text>) -> Result<Page, HttpError>;
+}
+
 fn* range(n: Int) -> Int {
     for i in 0..n { yield i; }
 }

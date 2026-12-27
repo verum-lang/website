@@ -4,7 +4,7 @@ title: Kontextsystem
 description: "Verum-Dokumentation: Kontextsystem."
 locale: "de"
 canonicalId: "language/context-system"
-canonicalSha256: "b5a78921a7fcae60"
+canonicalSha256: "12110c4bad0de70c"
 slug: "/de/docs/language/context-system"
 ---
 
@@ -406,6 +406,10 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 Ein typischer Einstiegspunkt auf oberster Ebene schichtet jeden Kontext genau einmal. Dies ist eine Strukturskizze, kein eigenständiges Programm: `ConsoleLogger`, `PrometheusMetrics`, `HttpServer`, `Request`/`Response` und `ok_response` werden von der Anwendung bereitgestellt — `core` liefert `PgConfig`, `PgAdapter`, `LogLevel` und `SystemClock` (über `core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
+context Database {
+    fn find_user(auth: Auth) -> Result<User, AppError>;
+}
+
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),

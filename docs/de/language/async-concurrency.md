@@ -4,7 +4,7 @@ title: Asynchronität & Nebenläufigkeit
 description: "Verum-Dokumentation: Asynchronität & Nebenläufigkeit."
 locale: "de"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "fdc9d4b3fb3e92a2"
+canonicalSha256: "b899641aafa9e83f"
 slug: "/de/docs/language/async-concurrency"
 ---
 
@@ -171,6 +171,10 @@ Das Timeout erfasst, wie viele direkte Kinder noch ausstanden und wie viele erfo
 Verum bietet Generatoren als erstklassige Sprachfeatures, orthogonal zu `async`. Ein **synchroner Generator** `fn*` erzeugt einen Iterator; ein **asynchroner Generator** `async fn*` erzeugt einen asynchronen Iterator.
 
 ```verum
+context Http {
+    async fn get_page(base: &Url, cursor: &Maybe<Text>) -> Result<Page, HttpError>;
+}
+
 fn* range(n: Int) -> Int {
     for i in 0..n { yield i; }
 }

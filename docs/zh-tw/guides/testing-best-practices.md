@@ -4,7 +4,7 @@ title: "測試最佳實務"
 description: "Verum 文件：測試最佳實務。"
 locale: "zh-tw"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0d6c97055ceffb73"
+canonicalSha256: "d63fb82f58fee004"
 slug: "/zh-tw/docs/guides/testing-best-practices"
 ---
 
@@ -313,6 +313,10 @@ verum test --test-threads 1    # 即使設定了 [test].parallel 仍序列執行
 在 `async fn` 上使用一般的 `@test` 即可運作——執行器會在測試執行緒上 await 回傳的 future：
 
 ```verum
+type ApiClient is protocol {
+    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+};
+
 @test
 async fn fetches_user_profile() {
     let profile = client.get_profile(42).await?;
@@ -457,6 +461,14 @@ Verum 的上下文系統直接處理相依性注入。只要定義一個上下�
 
 ```verum
 // 正式環境
+type Profile is { name: Text, age: Int };
+
+implement Profile {
+    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
+        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    }
+}
+
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
     let row = Database.query(f"select name, age from users where id = {id}")?;
     Profile.from_row(&row)

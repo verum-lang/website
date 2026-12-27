@@ -3,7 +3,7 @@ title: "Разделение состояния между задачами"
 description: "Mutex, RwLock, акторы, каналы — выбираем правильный инструмент."
 locale: "ru"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "444b1df056ebd630"
+canonicalSha256: "4c02897b59d2567e"
 slug: "/ru/docs/cookbook/shared-state"
 ---
 
@@ -187,6 +187,13 @@ guard.commit(response);
 Получите нужные данные, освободите страж, а затем делайте `await`:
 
 ```verum
+type ClientState is { url: Text, last: Maybe<Response> };
+
+implement ClientState {
+    fn build_request(&self) -> Request { Request { url: self.url.clone() } }
+    fn commit(&mut self, resp: Response) { self.last = Maybe.Some(resp); }
+}
+
 let req = {
     let g = mu.lock().unwrap();
     g.build_request()

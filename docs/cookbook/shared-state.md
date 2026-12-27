@@ -197,6 +197,13 @@ guard.commit(response);
 Get what you need, drop the guard, then `await`:
 
 ```verum
+type ClientState is { url: Text, last: Maybe<Response> };
+
+implement ClientState {
+    fn build_request(&self) -> Request { Request { url: self.url.clone() } }
+    fn commit(&mut self, resp: Response) { self.last = Maybe.Some(resp); }
+}
+
 let req = {
     let g = mu.lock().unwrap();
     g.build_request()

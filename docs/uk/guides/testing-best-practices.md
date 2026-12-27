@@ -4,7 +4,7 @@ title: "Найкращі практики тестування"
 description: "Документація Verum: найкращі практики тестування."
 locale: "uk"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0d6c97055ceffb73"
+canonicalSha256: "d63fb82f58fee004"
 slug: "/uk/docs/guides/testing-best-practices"
 ---
 
@@ -354,6 +354,10 @@ verum test --test-threads 1    # виконувати послідовно по�
 повернутої футури в потоці тесту:
 
 ```verum
+type ApiClient is protocol {
+    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+};
+
 @test
 async fn fetches_user_profile() {
     let profile = client.get_profile(42).await?;
@@ -526,6 +530,14 @@ rm target/test/pbt-regressions.json   # очистити; перегенерує
 
 ```verum
 // продакшн
+type Profile is { name: Text, age: Int };
+
+implement Profile {
+    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
+        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    }
+}
+
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
     let row = Database.query(f"select name, age from users where id = {id}")?;
     Profile.from_row(&row)

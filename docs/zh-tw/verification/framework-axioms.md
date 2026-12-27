@@ -4,7 +4,7 @@ title: "框架公理"
 description: "將外部數學成果假設為具明確歸屬的可信公理，並透過 verum audit --framework-axioms 列舉所得的可信邊界。"
 locale: "zh-tw"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "e27bb420c5bd6723"
+canonicalSha256: "d4fe2fee9909b66d"
 slug: "/zh-tw/docs/verification/framework-axioms"
 ---
 
@@ -29,13 +29,16 @@ Verum 的解決方案是一種具型別的屬性：**在公理處明確宣告相
 語法是加在 `axiom`（或任何您想標記為遞移依賴外部成果的 theorem／lemma／corollary）上的一般屬性：
 
 ```verum
+type SheafInfinityTopos is protocol { fn is_infinity_topos(&self) -> Bool; };
+type SpectralTriple is protocol { fn first_order_holds(&self) -> Bool; };
+
 @framework(lurie_htt, "HTT 6.2.2.7")
 axiom sheafification_is_topos<C: Site>(c: C) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos();
 
 @framework(connes_reconstruction, "Connes 2008 axiom (vii)")
-axiom first_order_condition<A>(spectral_triple: A) -> Bool
+axiom first_order_condition<A: SpectralTriple>(spectral_triple: A) -> Bool
     ensures spectral_triple.first_order_holds();
 
 @framework(petz_classification, "Petz 1996 monotone metrics")

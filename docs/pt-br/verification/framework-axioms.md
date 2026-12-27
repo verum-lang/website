@@ -4,7 +4,7 @@ title: "Axiomas de Framework"
 description: "Postulação de resultados matemáticos externos como axiomas confiáveis com atribuição explícita e enumeração da fronteira confiável resultante via verum audit --framework-axioms."
 locale: "pt-br"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "e27bb420c5bd6723"
+canonicalSha256: "d4fe2fee9909b66d"
 slug: "/pt-br/docs/verification/framework-axioms"
 ---
 
@@ -47,13 +47,16 @@ lema / corolário que você queira marcar como dependente transitivamente
 de um resultado externo):
 
 ```verum
+type SheafInfinityTopos is protocol { fn is_infinity_topos(&self) -> Bool; };
+type SpectralTriple is protocol { fn first_order_holds(&self) -> Bool; };
+
 @framework(lurie_htt, "HTT 6.2.2.7")
 axiom sheafification_is_topos<C: Site>(c: C) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos();
 
 @framework(connes_reconstruction, "Connes 2008 axiom (vii)")
-axiom first_order_condition<A>(spectral_triple: A) -> Bool
+axiom first_order_condition<A: SpectralTriple>(spectral_triple: A) -> Bool
     ensures spectral_triple.first_order_holds();
 
 @framework(petz_classification, "Petz 1996 monotone metrics")

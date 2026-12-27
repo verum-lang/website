@@ -4,7 +4,7 @@ title: Asynchroniczność i współbieżność
 description: "Dokumentacja Verum: Asynchroniczność i współbieżność."
 locale: "pl"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "fdc9d4b3fb3e92a2"
+canonicalSha256: "b899641aafa9e83f"
 slug: "/pl/docs/language/async-concurrency"
 ---
 
@@ -268,6 +268,10 @@ do asynchroniczności. **Generator synchroniczny** `fn*` tworzy iterator;
 **generator asynchroniczny** `async fn*` tworzy iterator asynchroniczny.
 
 ```verum
+context Http {
+    async fn get_page(base: &Url, cursor: &Maybe<Text>) -> Result<Page, HttpError>;
+}
+
 fn* range(n: Int) -> Int {
     for i in 0..n { yield i; }
 }

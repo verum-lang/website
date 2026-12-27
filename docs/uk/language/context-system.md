@@ -4,7 +4,7 @@ title: Система контекстів
 description: "Документація Verum: Система контекстів."
 locale: "uk"
 canonicalId: "language/context-system"
-canonicalSha256: "b5a78921a7fcae60"
+canonicalSha256: "12110c4bad0de70c"
 slug: "/uk/docs/language/context-system"
 ---
 
@@ -406,6 +406,10 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 Типова точка входу верхнього рівня підключає кожен контекст один раз. Цей приклад — це структурний ескіз, а не самостійна програма: `ConsoleLogger`, `PrometheusMetrics`, `HttpServer`, `Request`/`Response` та `ok_response` надаються застосунком — `core` постачає `PgConfig`, `PgAdapter`, `LogLevel` та `SystemClock` (через `core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
+context Database {
+    fn find_user(auth: Auth) -> Result<User, AppError>;
+}
+
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),

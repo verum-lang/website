@@ -4,7 +4,7 @@ title: "토큰 스트림 API"
 description: "Verum 표준 라이브러리에 포함된 `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag`, 그리고 `core.meta.reflection` 타입."
 locale: "ko"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "eeb2b5af7992047b"
+canonicalSha256: "74d024cdb369d5e3"
 slug: "/ko/docs/language/meta/token-api"
 ---
 
@@ -304,6 +304,12 @@ fn text_literal_of(ts: &TokenStream) -> Maybe<Text> {
     let literal = token.as_literal()?;
     let text = literal.as_string()?;
     Maybe.Some(text.clone())
+}
+
+type ParsedSql is { canonical: Text, bind_params: List<BindParam> };
+
+implement ParsedSql {
+    fn to_canonical_sql(&self) -> Text { self.canonical.clone() }
 }
 
 public meta fn check_sql(tokens: TokenStream) -> TokenStream

@@ -4,7 +4,7 @@ title: 프레임워크 공리
 description: "외부 수학 결과를 신뢰 공리로 가정하고 명시적 출처를 부여하며, verum audit --framework-axioms를 통해 생성되는 신뢰 경계를 나열하는 방법을 설명합니다."
 locale: "ko"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "e27bb420c5bd6723"
+canonicalSha256: "d4fe2fee9909b66d"
 slug: "/ko/docs/verification/framework-axioms"
 ---
 
@@ -42,13 +42,16 @@ Verum의 해법은 타입이 지정된 애트리뷰트입니다. **공리 위치
 theorem / lemma / corollary)에 붙이는 일반 애트리뷰트 형식입니다.
 
 ```verum
+type SheafInfinityTopos is protocol { fn is_infinity_topos(&self) -> Bool; };
+type SpectralTriple is protocol { fn first_order_holds(&self) -> Bool; };
+
 @framework(lurie_htt, "HTT 6.2.2.7")
 axiom sheafification_is_topos<C: Site>(c: C) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos();
 
 @framework(connes_reconstruction, "Connes 2008 axiom (vii)")
-axiom first_order_condition<A>(spectral_triple: A) -> Bool
+axiom first_order_condition<A: SpectralTriple>(spectral_triple: A) -> Bool
     ensures spectral_triple.first_order_holds();
 
 @framework(petz_classification, "Petz 1996 monotone metrics")

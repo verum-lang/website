@@ -4,7 +4,7 @@ title: "フレームワーク公理"
 description: "外部の数学的結果を明示的な帰属表示付きの信頼公理として要請し、それによって生じる信頼境界を verum audit --framework-axioms で列挙する仕組み。"
 locale: "ja"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "e27bb420c5bd6723"
+canonicalSha256: "d4fe2fee9909b66d"
 slug: "/ja/docs/verification/framework-axioms"
 ---
 
@@ -29,13 +29,16 @@ Verum による解決策は、型付けられた属性です。**依存関係を
 構文は、`axiom`（または外部結果に推移的に依存するとしてマークしたい任意の `theorem` / `lemma` / `corollary`）に付与する通常の属性です。
 
 ```verum
+type SheafInfinityTopos is protocol { fn is_infinity_topos(&self) -> Bool; };
+type SpectralTriple is protocol { fn first_order_holds(&self) -> Bool; };
+
 @framework(lurie_htt, "HTT 6.2.2.7")
 axiom sheafification_is_topos<C: Site>(c: C) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos();
 
 @framework(connes_reconstruction, "Connes 2008 axiom (vii)")
-axiom first_order_condition<A>(spectral_triple: A) -> Bool
+axiom first_order_condition<A: SpectralTriple>(spectral_triple: A) -> Bool
     ensures spectral_triple.first_order_holds();
 
 @framework(petz_classification, "Petz 1996 monotone metrics")

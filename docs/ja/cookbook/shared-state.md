@@ -3,7 +3,7 @@ title: "タスク間での状態の共有"
 description: "Mutex、RwLock、アクター、チャネル — 適切な手段の選び方。"
 locale: "ja"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "444b1df056ebd630"
+canonicalSha256: "4c02897b59d2567e"
 slug: "/ja/docs/cookbook/shared-state"
 ---
 
@@ -187,6 +187,13 @@ guard.commit(response);
 必要な値を取り出してガードをドロップしてから、`await` してください。
 
 ```verum
+type ClientState is { url: Text, last: Maybe<Response> };
+
+implement ClientState {
+    fn build_request(&self) -> Request { Request { url: self.url.clone() } }
+    fn commit(&mut self, resp: Response) { self.last = Maybe.Some(resp); }
+}
+
 let req = {
     let g = mu.lock().unwrap();
     g.build_request()

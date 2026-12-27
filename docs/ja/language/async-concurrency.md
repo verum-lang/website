@@ -4,7 +4,7 @@ title: 非同期と並行性
 description: "Verum ドキュメント: 非同期と並行性。"
 locale: "ja"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "fdc9d4b3fb3e92a2"
+canonicalSha256: "b899641aafa9e83f"
 slug: "/ja/docs/language/async-concurrency"
 ---
 
@@ -171,6 +171,10 @@ public async fn recover_step() -> Int {
 Verum は非同期とは直交する第一級の言語機能としてジェネレータを備えています。**同期ジェネレータ** `fn*` はイテレータを生成し、**非同期ジェネレータ** `async fn*` は非同期イテレータを生成します。
 
 ```verum
+context Http {
+    async fn get_page(base: &Url, cursor: &Maybe<Text>) -> Result<Page, HttpError>;
+}
+
 fn* range(n: Int) -> Int {
     for i in 0..n { yield i; }
 }

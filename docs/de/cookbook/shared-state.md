@@ -3,7 +3,7 @@ title: Zustand zwischen Tasks teilen
 description: "Mutex, RwLock, Aktoren, Channels — das richtige Primitiv wählen."
 locale: "de"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "444b1df056ebd630"
+canonicalSha256: "4c02897b59d2567e"
 slug: "/de/docs/cookbook/shared-state"
 ---
 
@@ -207,6 +207,13 @@ Holen Sie sich das Nötige, geben Sie den Guard frei und führen Sie dann
 `await` aus:
 
 ```verum
+type ClientState is { url: Text, last: Maybe<Response> };
+
+implement ClientState {
+    fn build_request(&self) -> Request { Request { url: self.url.clone() } }
+    fn commit(&mut self, resp: Response) { self.last = Maybe.Some(resp); }
+}
+
 let req = {
     let g = mu.lock().unwrap();
     g.build_request()

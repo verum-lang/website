@@ -4,7 +4,7 @@ title: Desempenho
 description: Medindo, compreendendo e melhorando o desempenho em Verum.
 locale: "pt-br"
 canonicalId: "guides/performance"
-canonicalSha256: "741822b300f68ccc"
+canonicalSha256: "7b0c648dd7bb84fa"
 slug: "/pt-br/docs/guides/performance"
 ---
 
@@ -260,6 +260,14 @@ precisa, solte o guarda e então faça `await`:
 
 ```verum
 // Não faça
+type CacheEntry is { url: Text, data: Maybe<List<Byte>> };
+
+implement CacheEntry {
+    async fn fetch_or_load(&mut self) -> List<Byte> { remote_fetch(self.url.clone()).await }
+    fn take_request_info(&mut self) -> Text { self.url.clone() }
+    fn commit(&mut self, data: List<Byte>) { self.data = Maybe.Some(data); }
+}
+
 let mut guard = mu.lock().unwrap();
 let data = guard.fetch_or_load().await;     // bloqueia a thread worker através do .await
 guard.commit(data);

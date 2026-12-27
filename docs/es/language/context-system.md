@@ -4,7 +4,7 @@ title: Sistema de contextos
 description: "Documentación de Verum: Sistema de contextos."
 locale: "es"
 canonicalId: "language/context-system"
-canonicalSha256: "b5a78921a7fcae60"
+canonicalSha256: "12110c4bad0de70c"
 slug: "/es/docs/language/context-system"
 ---
 
@@ -555,6 +555,10 @@ y `SystemClock` (mediante
 `core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
+context Database {
+    fn find_user(auth: Auth) -> Result<User, AppError>;
+}
+
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),

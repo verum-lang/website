@@ -4,7 +4,7 @@ title: 异步与并发
 description: "Verum 文档：异步与并发。"
 locale: "zh"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "fdc9d4b3fb3e92a2"
+canonicalSha256: "b899641aafa9e83f"
 slug: "/zh/docs/language/async-concurrency"
 ---
 
@@ -171,6 +171,10 @@ public async fn recover_step() -> Int {
 Verum 将生成器作为一等语言特性，且与异步正交。**同步生成器** `fn*` 产出迭代器；**异步生成器** `async fn*` 产出异步迭代器。
 
 ```verum
+context Http {
+    async fn get_page(base: &Url, cursor: &Maybe<Text>) -> Result<Page, HttpError>;
+}
+
 fn* range(n: Int) -> Int {
     for i in 0..n { yield i; }
 }

@@ -4,7 +4,7 @@ title: 컨텍스트 시스템
 description: "Verum 문서: 컨텍스트 시스템."
 locale: "ko"
 canonicalId: "language/context-system"
-canonicalSha256: "b5a78921a7fcae60"
+canonicalSha256: "12110c4bad0de70c"
 slug: "/ko/docs/language/context-system"
 ---
 
@@ -401,6 +401,10 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 전형적인 최상위 진입점은 모든 컨텍스트를 한 번에 계층화합니다. 아래 코드는 독립 실행형 프로그램이 아니라 구조적 스케치입니다. `ConsoleLogger`, `PrometheusMetrics`, `HttpServer`, `Request`/`Response`, `ok_response`는 애플리케이션이 제공하는 요소이며, `core`는 `PgConfig`, `PgAdapter`, `LogLevel`, 그리고 (`core.database.sqlite.native.l0_vfs.clock.system_clock()`를 통한) `SystemClock`을 제공합니다.
 
 ```verum
+context Database {
+    fn find_user(auth: Auth) -> Result<User, AppError>;
+}
+
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),

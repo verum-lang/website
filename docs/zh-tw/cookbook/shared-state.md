@@ -3,7 +3,7 @@ title: 跨任務共享狀態
 description: Mutex、RwLock、Actor、通道 — 選擇合適的工具。
 locale: "zh-tw"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "444b1df056ebd630"
+canonicalSha256: "4c02897b59d2567e"
 slug: "/zh-tw/docs/cookbook/shared-state"
 ---
 
@@ -187,6 +187,13 @@ guard.commit(response);
 請先取出所需資料、釋放守衛，然後再執行 `await`：
 
 ```verum
+type ClientState is { url: Text, last: Maybe<Response> };
+
+implement ClientState {
+    fn build_request(&self) -> Request { Request { url: self.url.clone() } }
+    fn commit(&mut self, resp: Response) { self.last = Maybe.Some(resp); }
+}
+
 let req = {
     let g = mu.lock().unwrap();
     g.build_request()

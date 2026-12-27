@@ -4,7 +4,7 @@ title: 非同步與並行
 description: "Verum 文件：非同步與並行。"
 locale: "zh-tw"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "fdc9d4b3fb3e92a2"
+canonicalSha256: "b899641aafa9e83f"
 slug: "/zh-tw/docs/language/async-concurrency"
 ---
 
@@ -171,6 +171,10 @@ public async fn recover_step() -> Int {
 Verum 將產生器（generators）作為一等語言特性，與 async 彼此正交。**同步產生器** `fn*` 產生迭代器；**非同步產生器** `async fn*` 產生非同步迭代器。
 
 ```verum
+context Http {
+    async fn get_page(base: &Url, cursor: &Maybe<Text>) -> Result<Page, HttpError>;
+}
+
 fn* range(n: Int) -> Int {
     for i in 0..n { yield i; }
 }

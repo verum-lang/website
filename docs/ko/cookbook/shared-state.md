@@ -3,7 +3,7 @@ title: 태스크 간 상태 공유
 description: Mutex, RwLock, 액터, 채널 — 상황에 맞는 도구 선택하기.
 locale: "ko"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "444b1df056ebd630"
+canonicalSha256: "4c02897b59d2567e"
 slug: "/ko/docs/cookbook/shared-state"
 ---
 
@@ -188,6 +188,13 @@ guard.commit(response);
 필요한 데이터만 가져온 뒤 가드를 drop하고 나서 `await`하십시오:
 
 ```verum
+type ClientState is { url: Text, last: Maybe<Response> };
+
+implement ClientState {
+    fn build_request(&self) -> Request { Request { url: self.url.clone() } }
+    fn commit(&mut self, resp: Response) { self.last = Maybe.Some(resp); }
+}
+
 let req = {
     let g = mu.lock().unwrap();
     g.build_request()

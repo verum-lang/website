@@ -251,6 +251,14 @@ and serialises other tasks. Gather the work you need, drop the guard, then
 `await`:
 
 ```verum
+type CacheEntry is { url: Text, data: Maybe<List<Byte>> };
+
+implement CacheEntry {
+    async fn fetch_or_load(&mut self) -> List<Byte> { remote_fetch(self.url.clone()).await }
+    fn take_request_info(&mut self) -> Text { self.url.clone() }
+    fn commit(&mut self, data: List<Byte>) { self.data = Maybe.Some(data); }
+}
+
 // Don't
 let mut guard = mu.lock().unwrap();
 let data = guard.fetch_or_load().await;     // blocks worker thread across .await

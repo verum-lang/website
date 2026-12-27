@@ -4,7 +4,7 @@ title: 테스트 모범 사례
 description: "Verum 문서: 테스트 모범 사례."
 locale: "ko"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0d6c97055ceffb73"
+canonicalSha256: "d63fb82f58fee004"
 slug: "/ko/docs/guides/testing-best-practices"
 ---
 
@@ -315,6 +315,10 @@ verum test --test-threads 1    # [test].parallel 설정과 무관하게 직렬 �
 `async fn`에 일반 `@test`를 붙이면 그대로 동작합니다. 테스트 러너가 테스트 스레드에서 반환된 future를 await합니다:
 
 ```verum
+type ApiClient is protocol {
+    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+};
+
 @test
 async fn fetches_user_profile() {
     let profile = client.get_profile(42).await?;
@@ -459,6 +463,14 @@ Verum의 컨텍스트 시스템은 의존성 주입을 직접 처리합니다. �
 
 ```verum
 // 프로덕션 코드
+type Profile is { name: Text, age: Int };
+
+implement Profile {
+    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
+        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    }
+}
+
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
     let row = Database.query(f"select name, age from users where id = {id}")?;
     Profile.from_row(&row)

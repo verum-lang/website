@@ -4,7 +4,7 @@ title: Async e concorrenza
 description: "Documentazione di Verum: Async e concorrenza."
 locale: "it"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "fdc9d4b3fb3e92a2"
+canonicalSha256: "b899641aafa9e83f"
 slug: "/it/docs/language/async-concurrency"
 ---
 
@@ -272,6 +272,10 @@ un iteratore; un **generatore asincrono** `async fn*` produce un
 iteratore asincrono.
 
 ```verum
+context Http {
+    async fn get_page(base: &Url, cursor: &Maybe<Text>) -> Result<Page, HttpError>;
+}
+
 fn* range(n: Int) -> Int {
     for i in 0..n { yield i; }
 }

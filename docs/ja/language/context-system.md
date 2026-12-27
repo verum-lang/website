@@ -4,7 +4,7 @@ title: コンテキストシステム
 description: "Verum ドキュメント: コンテキストシステム。"
 locale: "ja"
 canonicalId: "language/context-system"
-canonicalSha256: "b5a78921a7fcae60"
+canonicalSha256: "12110c4bad0de70c"
 slug: "/ja/docs/language/context-system"
 ---
 
@@ -401,6 +401,10 @@ provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi )
 典型的なトップレベルのエントリポイントでは、すべてのコンテキストを一度にレイヤリングします。ここに示すのは構造スケッチであり、単体で動作するプログラムではありません。`ConsoleLogger`、`PrometheusMetrics`、`HttpServer`、`Request`/`Response`、`ok_response` はアプリケーション側で用意するものであり、`core` が同梱しているのは `PgConfig`、`PgAdapter`、`LogLevel`、および `SystemClock`（`core.database.sqlite.native.l0_vfs.clock.system_clock()` 経由）です。
 
 ```verum
+context Database {
+    fn find_user(auth: Auth) -> Result<User, AppError>;
+}
+
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),

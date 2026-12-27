@@ -4,7 +4,7 @@ title: Sistem Konteks
 description: "Dokumentasi Verum: Sistem Konteks."
 locale: "id"
 canonicalId: "language/context-system"
-canonicalSha256: "b5a78921a7fcae60"
+canonicalSha256: "12110c4bad0de70c"
 slug: "/id/docs/language/context-system"
 ---
 
@@ -548,6 +548,10 @@ sketsa struktural, bukan program yang berdiri sendiri: `ConsoleLogger`,
 `core.database.sqlite.native.l0_vfs.clock.system_clock()`).
 
 ```verum
+context Database {
+    fn find_user(auth: Auth) -> Result<User, AppError>;
+}
+
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),

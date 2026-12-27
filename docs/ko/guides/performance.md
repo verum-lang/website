@@ -4,7 +4,7 @@ title: 성능
 description: Verum 성능을 측정하고 이해하며 개선하는 방법입니다.
 locale: "ko"
 canonicalId: "guides/performance"
-canonicalSha256: "741822b300f68ccc"
+canonicalSha256: "7b0c648dd7bb84fa"
 slug: "/ko/docs/guides/performance"
 ---
 
@@ -254,6 +254,14 @@ let out: List<_> = iter.map(transform).collect();   // size_hint()를 통해 크
 
 ```verum
 // 피해야 할 방식
+type CacheEntry is { url: Text, data: Maybe<List<Byte>> };
+
+implement CacheEntry {
+    async fn fetch_or_load(&mut self) -> List<Byte> { remote_fetch(self.url.clone()).await }
+    fn take_request_info(&mut self) -> Text { self.url.clone() }
+    fn commit(&mut self, data: List<Byte>) { self.data = Maybe.Some(data); }
+}
+
 let mut guard = mu.lock().unwrap();
 let data = guard.fetch_or_load().await;     // .await 동안 워커 스레드를 차단함
 guard.commit(data);

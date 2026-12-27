@@ -3,7 +3,7 @@ title: 在任务间共享状态
 description: Mutex、RwLock、Actor 与通道——如何选择合适的原语。
 locale: "zh"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "444b1df056ebd630"
+canonicalSha256: "4c02897b59d2567e"
 slug: "/zh/docs/cookbook/shared-state"
 ---
 
@@ -187,6 +187,13 @@ guard.commit(response);
 先获取所需数据、释放守卫，然后再执行 `await`：
 
 ```verum
+type ClientState is { url: Text, last: Maybe<Response> };
+
+implement ClientState {
+    fn build_request(&self) -> Request { Request { url: self.url.clone() } }
+    fn commit(&mut self, resp: Response) { self.last = Maybe.Some(resp); }
+}
+
 let req = {
     let g = mu.lock().unwrap();
     g.build_request()

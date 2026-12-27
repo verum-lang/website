@@ -4,7 +4,7 @@ title: "Eşzamansızlık ve Eşzamanlılık"
 description: "Verum belgelendirmesi: Eşzamansızlık ve Eşzamanlılık."
 locale: "tr"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "fdc9d4b3fb3e92a2"
+canonicalSha256: "b899641aafa9e83f"
 slug: "/tr/docs/language/async-concurrency"
 ---
 
@@ -253,6 +253,10 @@ Verum, eşzamansızlıktan ortogonal olarak birinci sınıf dil özellikleri şe
 üretir; **eşzamansız üreteç** `async fn*` eşzamansız bir yineleyici üretir.
 
 ```verum
+context Http {
+    async fn get_page(base: &Url, cursor: &Maybe<Text>) -> Result<Page, HttpError>;
+}
+
 fn* range(n: Int) -> Int {
     for i in 0..n { yield i; }
 }

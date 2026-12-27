@@ -250,6 +250,10 @@ async. A **sync generator** `fn*` produces an iterator; an **async
 generator** `async fn*` produces an async iterator.
 
 ```verum
+context Http {
+    async fn get_page(base: &Url, cursor: &Maybe<Text>) -> Result<Page, HttpError>;
+}
+
 fn* range(n: Int) -> Int {
     for i in 0..n { yield i; }
 }

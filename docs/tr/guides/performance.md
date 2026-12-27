@@ -4,7 +4,7 @@ title: "Performans"
 description: "Verum performansını ölçme, anlama ve iyileştirme."
 locale: "tr"
 canonicalId: "guides/performance"
-canonicalSha256: "741822b300f68ccc"
+canonicalSha256: "7b0c648dd7bb84fa"
 slug: "/tr/docs/guides/performance"
 ---
 
@@ -265,6 +265,14 @@ sokar. İhtiyacınız olan veriyi toplayın, korumayı bırakın, ardından
 
 ```verum
 // Yapmayın
+type CacheEntry is { url: Text, data: Maybe<List<Byte>> };
+
+implement CacheEntry {
+    async fn fetch_or_load(&mut self) -> List<Byte> { remote_fetch(self.url.clone()).await }
+    fn take_request_info(&mut self) -> Text { self.url.clone() }
+    fn commit(&mut self, data: List<Byte>) { self.data = Maybe.Some(data); }
+}
+
 let mut guard = mu.lock().unwrap();
 let data = guard.fetch_or_load().await;     // .await boyunca işçi iş parçacığını engeller
 guard.commit(data);

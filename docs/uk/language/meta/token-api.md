@@ -4,7 +4,7 @@ title: API потоку токенів
 description: "Типи `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag` та `core.meta.reflection` у стандартній бібліотеці Verum."
 locale: "uk"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "eeb2b5af7992047b"
+canonicalSha256: "74d024cdb369d5e3"
 slug: "/uk/docs/language/meta/token-api"
 ---
 
@@ -357,6 +357,12 @@ fn text_literal_of(ts: &TokenStream) -> Maybe<Text> {
     let literal = token.as_literal()?;
     let text = literal.as_string()?;
     Maybe.Some(text.clone())
+}
+
+type ParsedSql is { canonical: Text, bind_params: List<BindParam> };
+
+implement ParsedSql {
+    fn to_canonical_sql(&self) -> Text { self.canonical.clone() }
 }
 
 public meta fn check_sql(tokens: TokenStream) -> TokenStream

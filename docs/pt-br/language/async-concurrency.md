@@ -4,7 +4,7 @@ title: Assincronia e Concorrência
 description: "Documentação do Verum: Assincronia e Concorrência."
 locale: "pt-br"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "fdc9d4b3fb3e92a2"
+canonicalSha256: "b899641aafa9e83f"
 slug: "/pt-br/docs/language/async-concurrency"
 ---
 
@@ -174,6 +174,10 @@ O timeout registra quantas filhas diretas estavam pendentes e quantas haviam ter
 Verum possui geradores como recursos de primeira classe da linguagem, ortogonais à assincronia. Um **gerador síncrono** `fn*` produz um iterador; um **gerador assíncrono** `async fn*` produz um iterador assíncrono.
 
 ```verum
+context Http {
+    async fn get_page(base: &Url, cursor: &Maybe<Text>) -> Result<Page, HttpError>;
+}
+
 fn* range(n: Int) -> Int {
     for i in 0..n { yield i; }
 }

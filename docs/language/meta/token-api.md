@@ -357,6 +357,12 @@ fn text_literal_of(ts: &TokenStream) -> Maybe<Text> {
     Maybe.Some(text.clone())
 }
 
+type ParsedSql is { canonical: Text, bind_params: List<BindParam> };
+
+implement ParsedSql {
+    fn to_canonical_sql(&self) -> Text { self.canonical.clone() }
+}
+
 public meta fn check_sql(tokens: TokenStream) -> TokenStream
     using [AstAccess, CompileDiag, Hygiene]
 {

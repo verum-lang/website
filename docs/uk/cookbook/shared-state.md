@@ -3,7 +3,7 @@ title: Спільний доступ до стану між завданнями
 description: Mutex, RwLock, актори, канали — як обрати правильний примітив.
 locale: "uk"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "444b1df056ebd630"
+canonicalSha256: "4c02897b59d2567e"
 slug: "/uk/docs/cookbook/shared-state"
 ---
 
@@ -203,6 +203,13 @@ guard.commit(response);
 Візьміть те, що потрібно, звільніть вартового, а потім робіть `await`:
 
 ```verum
+type ClientState is { url: Text, last: Maybe<Response> };
+
+implement ClientState {
+    fn build_request(&self) -> Request { Request { url: self.url.clone() } }
+    fn commit(&mut self, resp: Response) { self.last = Maybe.Some(resp); }
+}
+
 let req = {
     let g = mu.lock().unwrap();
     g.build_request()

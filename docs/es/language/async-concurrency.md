@@ -4,7 +4,7 @@ title: Asincronía y concurrencia
 description: "Documentación de Verum: Asincronía y concurrencia."
 locale: "es"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "fdc9d4b3fb3e92a2"
+canonicalSha256: "b899641aafa9e83f"
 slug: "/es/docs/language/async-concurrency"
 ---
 
@@ -255,6 +255,10 @@ Verum cuenta con generadores como características de primera clase del lenguaje
 asíncrono** `async fn*` produce un iterador asíncrono.
 
 ```verum
+context Http {
+    async fn get_page(base: &Url, cursor: &Maybe<Text>) -> Result<Page, HttpError>;
+}
+
 fn* range(n: Int) -> Int {
     for i in 0..n { yield i; }
 }

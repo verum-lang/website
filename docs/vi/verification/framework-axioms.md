@@ -4,7 +4,7 @@ title: Tiên đề khung
 description: "Giả định các kết quả toán học bên ngoài làm tiên đề tin cậy với trích dẫn rõ ràng, và liệt kê ranh giới tin cậy thu được qua verum audit --framework-axioms."
 locale: "vi"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "e27bb420c5bd6723"
+canonicalSha256: "d4fe2fee9909b66d"
 slug: "/vi/docs/verification/framework-axioms"
 ---
 
@@ -45,13 +45,16 @@ lemma / corollary nào bạn muốn đánh dấu là phụ thuộc bắc cầu v
 kết quả bên ngoài):
 
 ```verum
+type SheafInfinityTopos is protocol { fn is_infinity_topos(&self) -> Bool; };
+type SpectralTriple is protocol { fn first_order_holds(&self) -> Bool; };
+
 @framework(lurie_htt, "HTT 6.2.2.7")
 axiom sheafification_is_topos<C: Site>(c: C) -> Bool
     requires c.is_presentable()
     ensures  c.sheafification().is_infinity_topos();
 
 @framework(connes_reconstruction, "Connes 2008 axiom (vii)")
-axiom first_order_condition<A>(spectral_triple: A) -> Bool
+axiom first_order_condition<A: SpectralTriple>(spectral_triple: A) -> Bool
     ensures spectral_triple.first_order_holds();
 
 @framework(petz_classification, "Petz 1996 monotone metrics")

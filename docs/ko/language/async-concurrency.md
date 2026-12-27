@@ -4,7 +4,7 @@ title: 비동기 및 동시성
 description: "Verum 문서: 비동기 및 동시성."
 locale: "ko"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "fdc9d4b3fb3e92a2"
+canonicalSha256: "b899641aafa9e83f"
 slug: "/ko/docs/language/async-concurrency"
 ---
 
@@ -246,6 +246,10 @@ Verum은 `async`와 직교하는 일급 언어 기능으로 제너레이터(gene
 제너레이터** `async fn*`는 비동기 이터레이터를 생성합니다.
 
 ```verum
+context Http {
+    async fn get_page(base: &Url, cursor: &Maybe<Text>) -> Result<Page, HttpError>;
+}
+
 fn* range(n: Int) -> Int {
     for i in 0..n { yield i; }
 }

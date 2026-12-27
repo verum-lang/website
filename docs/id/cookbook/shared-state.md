@@ -3,7 +3,7 @@ title: Berbagi status lintas tugas
 description: "Mutex, RwLock, aktor, kanal — pilih yang tepat."
 locale: "id"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "444b1df056ebd630"
+canonicalSha256: "4c02897b59d2567e"
 slug: "/id/docs/cookbook/shared-state"
 ---
 
@@ -205,6 +205,13 @@ guard.commit(response);
 Ambil yang Anda butuhkan, drop penjaganya, lalu `await`:
 
 ```verum
+type ClientState is { url: Text, last: Maybe<Response> };
+
+implement ClientState {
+    fn build_request(&self) -> Request { Request { url: self.url.clone() } }
+    fn commit(&mut self, resp: Response) { self.last = Maybe.Some(resp); }
+}
+
 let req = {
     let g = mu.lock().unwrap();
     g.build_request()

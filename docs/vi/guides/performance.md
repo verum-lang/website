@@ -4,7 +4,7 @@ title: Hiệu năng
 description: Đo lường, hiểu rõ và cải thiện hiệu năng Verum.
 locale: "vi"
 canonicalId: "guides/performance"
-canonicalSha256: "741822b300f68ccc"
+canonicalSha256: "7b0c648dd7bb84fa"
 slug: "/vi/docs/guides/performance"
 ---
 
@@ -256,6 +256,14 @@ các tác vụ khác. Hãy thu thập công việc bạn cần, thả bộ giữ
 
 ```verum
 // Không nên
+type CacheEntry is { url: Text, data: Maybe<List<Byte>> };
+
+implement CacheEntry {
+    async fn fetch_or_load(&mut self) -> List<Byte> { remote_fetch(self.url.clone()).await }
+    fn take_request_info(&mut self) -> Text { self.url.clone() }
+    fn commit(&mut self, data: List<Byte>) { self.data = Maybe.Some(data); }
+}
+
 let mut guard = mu.lock().unwrap();
 let data = guard.fetch_or_load().await;     // chặn luồng worker qua .await
 guard.commit(data);

@@ -4,7 +4,7 @@ title: Resep pengujian
 description: "Dokumentasi Verum: Resep pengujian."
 locale: "id"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "89507d45165506bd"
+canonicalSha256: "591f9d538025484e"
 slug: "/id/docs/cookbook/testing-recipes"
 ---
 
@@ -144,6 +144,14 @@ Pelari uji menangani `async fn` secara otomatis; pengaturan manifes
 ```verum
 mount core.base.result.Error;
 mount core.context.standard.{Database, Logger};
+
+type Order is { id: OrderId, customer: Text };
+
+implement Order {
+    fn from_row(row: &List<Text>) -> Result<Order, Error> {
+        Result.Ok(Order { id: OrderId(row[0].parse_int()?), customer: row[1].clone() })
+    }
+}
 
 fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
     Logger.info(f"processing {id}");
