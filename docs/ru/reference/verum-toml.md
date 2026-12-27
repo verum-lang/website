@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Документация Verum: Verum.toml."
 locale: "ru"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ad2dd1ce4f7edd92"
+canonicalSha256: "5e9d6dd1c307202e"
 slug: "/ru/docs/reference/verum-toml"
 ---
 
@@ -13,6 +13,28 @@ slug: "/ru/docs/reference/verum-toml"
 Канонический манифест проекта — `Verum.toml`. CLI также читает устаревшее написание `verum.toml`, отдавая предпочтение каноническому файлу при наличии обоих. Генерация шаблона проекта по-прежнему создаёт файл в нижнем регистре. Держите один манифест на проект.
 
 На этой странице описана схема хост-CLI. На стороне Verum [`core.cog.manifest` API](/ru/docs/stdlib/cog#manifest) использует отдельную схему и не является парсером, применяемым хост-CLI.
+
+## Быстрый старт {#quick-start}
+
+Моделируйте настройки профилей dev и release в коде Verum наряду с манифестом
+`Verum.toml` вашего проекта:
+
+```verum
+type BuildProfile is Dev | Release;
+
+fn opt_level(profile: BuildProfile) -> Int {
+    match profile {
+        BuildProfile.Dev => 0,
+        BuildProfile.Release => 3,
+    }
+}
+
+fn main() {
+    assert_eq(opt_level(BuildProfile.Dev), 0);
+    assert_eq(opt_level(BuildProfile.Release), 3);
+    print(f"verum-toml ok: release O{opt_level(BuildProfile.Release)}");
+}
+```
 
 ## Минимальный пример {#minimal-example}
 

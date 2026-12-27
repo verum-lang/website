@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 文件：Verum.toml。"
 locale: "zh-tw"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ad2dd1ce4f7edd92"
+canonicalSha256: "5e9d6dd1c307202e"
 slug: "/zh-tw/docs/reference/verum-toml"
 ---
 
@@ -13,6 +13,27 @@ slug: "/zh-tw/docs/reference/verum-toml"
 標準的專案資訊清單檔名為 `Verum.toml`。CLI 亦會讀取舊版小寫拼法 `verum.toml`，當兩者同時存在時會優先使用標準檔名。專案鷹架工具目前仍會建立小寫檔名。每個專案請維持單一資訊清單檔案。
 
 本頁說明主機 CLI 所使用的結構描述。Verum 端的 [`core.cog.manifest` API](/zh-tw/docs/stdlib/cog#manifest) 採用獨立的結構描述，並非主機 CLI 所使用的剖析器。
+
+## 快速開始 {#quick-start}
+
+在 Verum 程式碼中為開發與發行設定檔建立模型，搭配專案的 `Verum.toml` 資訊清單使用：
+
+```verum
+type BuildProfile is Dev | Release;
+
+fn opt_level(profile: BuildProfile) -> Int {
+    match profile {
+        BuildProfile.Dev => 0,
+        BuildProfile.Release => 3,
+    }
+}
+
+fn main() {
+    assert_eq(opt_level(BuildProfile.Dev), 0);
+    assert_eq(opt_level(BuildProfile.Release), 3);
+    print(f"verum-toml ok: release O{opt_level(BuildProfile.Release)}");
+}
+```
 
 ## 最小範例 {#minimal-example}
 

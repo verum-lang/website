@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Dokumentacja Verum: Verum.toml."
 locale: "pl"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ad2dd1ce4f7edd92"
+canonicalSha256: "5e9d6dd1c307202e"
 slug: "/pl/docs/reference/verum-toml"
 ---
 
@@ -18,6 +18,28 @@ należy utrzymywać jeden manifest.
 Ta strona opisuje schemat hostowego CLI. API
 [`core.cog.manifest`](/pl/docs/stdlib/cog#manifest) po stronie języka Verum ma
 osobny schemat i nie jest parserem używanym przez hostowe CLI.
+
+## Szybki start {#quick-start}
+
+Zamodeluj ustawienia profili dev i release w kodzie Verum obok manifestu
+`Verum.toml` swojego projektu:
+
+```verum
+type BuildProfile is Dev | Release;
+
+fn opt_level(profile: BuildProfile) -> Int {
+    match profile {
+        BuildProfile.Dev => 0,
+        BuildProfile.Release => 3,
+    }
+}
+
+fn main() {
+    assert_eq(opt_level(BuildProfile.Dev), 0);
+    assert_eq(opt_level(BuildProfile.Release), 3);
+    print(f"verum-toml ok: release O{opt_level(BuildProfile.Release)}");
+}
+```
 
 ## Przykład minimalny {#minimal-example}
 

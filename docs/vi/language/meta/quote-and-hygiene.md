@@ -4,7 +4,7 @@ title: "Quote, nối ghép và tính vệ sinh"
 description: "Ngôn ngữ mẫu quote { ... }, các dạng nối ghép, QuoteBuilder và mô hình vệ sinh tập hợp phạm vi (sets-of-scopes hygiene)."
 locale: "vi"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/vi/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -13,6 +13,27 @@ slug: "/vi/docs/language/meta/quote-and-hygiene"
 Verum cung cấp hai cách dựng mã lúc biên dịch: mẫu khai báo `quote { ... }` (dạng chính bên trong thân `meta fn`) và API mệnh lệnh `QuoteBuilder` / `TokenStream` (được trình bày trong [Dựng luồng token](#building-token-streams) và [API luồng token](./token-api)).
 
 Trang này giải thích cơ chế quote, mọi toán tử nối ghép trong `grammar/verum.ebnf`, và **mô hình vệ sinh tập hợp phạm vi (sets-of-scopes hygiene)** giúp ngăn chặn việc bắt nhầm tên ngoài ý muốn.
+
+## Bắt đầu nhanh {#quick-start}
+
+Thu lấy dạng chính tả token của một định danh tại thời điểm biên dịch bằng
+`@stringify(...)` cùng với phép tính `@const` tại thời điểm biên dịch:
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }` — một biểu thức luồng token {#quote-a-token-stream-expression}
 

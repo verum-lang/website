@@ -4,7 +4,7 @@ title: "Mã chẩn đoán"
 description: "Các mã chẩn đoán bạn có nhiều khả năng gặp nhất, ý nghĩa của chúng và nguyên nhân thường gặp."
 locale: "vi"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "d6df167dafecfdf9"
+canonicalSha256: "64f67fe8ccc9c1a9"
 slug: "/vi/docs/reference/diagnostics"
 ---
 
@@ -36,6 +36,31 @@ Các mã được nhóm theo danh mục, và dải số cho bạn biết giai đ
 | `E7xx` | Bất đồng bộ | Future, tác vụ, hủy bỏ |
 | `E8xx` | FFI | Ranh giới ngoại lai và ABI |
 | `E9xx` | Nội bộ | Lỗi trình biên dịch — vui lòng báo cáo |
+
+## Bắt đầu nhanh {#quick-start}
+
+Viết các biểu thức `match` bao quát hết kiểu tổng (ngăn lỗi `E0601`) và phân rã
+`let ... else` đầy đủ định danh (tránh lỗi `E429`) trong một ví dụ chạy được không có lỗi chẩn đoán:
+
+```verum
+type ParseCode is Ok(Int) | BadToken(Text);
+
+fn render_code(c: &ParseCode) -> Text {
+    match c {
+        ParseCode.Ok(n) => f"ok:{n}",
+        ParseCode.BadToken(tok) => f"err:{tok}",
+    }
+}
+
+fn main() {
+    // Exhaustive match prevents E0601; qualified variant binding avoids E429
+    let res = ParseCode.Ok(200);
+    assert_eq(render_code(&res), "ok:200");
+    let Maybe.Some(v) = Maybe.Some(7) else { panic("missing") };
+    assert_eq(v, 7);
+    print(f"ref-diagnostics ok: {render_code(&res)}");
+}
+```
 
 ## Mã bốn chữ số là một hệ thống đánh số khác {#four-digit-codes-are-a-different-scheme}
 

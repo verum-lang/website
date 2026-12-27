@@ -4,7 +4,7 @@ title: Słownik pojęć
 description: "Dokumentacja Verum: Słownik pojęć."
 locale: "pl"
 canonicalId: "reference/glossary"
-canonicalSha256: "7acf579ff3ccd10f"
+canonicalSha256: "5308b8cb49b0c233"
 slug: "/pl/docs/reference/glossary"
 ---
 
@@ -12,6 +12,30 @@ slug: "/pl/docs/reference/glossary"
 
 Terminy pojawiające się w całej dokumentacji języka Verum wraz z ich precyzyjnymi
 znaczeniami.
+
+## Szybki start {#quick-start}
+
+Zobacz cztery podstawowe pojęcia Verum razem w jednym uruchamialnym fragmencie
+kodu: typ uściślony (`Score`), typ sumaryczny (`Outcome`), testowanie wzorców
+(`is`) oraz czystą funkcję oceniającą:
+
+```verum
+type Score is Int { 0 <= self && self <= 100 };
+
+type Outcome is Pass(Score) | Retry;
+
+fn evaluate(raw: Score) -> Outcome {
+    if raw >= 60 { Outcome.Pass(raw) } else { Outcome.Retry }
+}
+
+fn main() {
+    let s: Score = 88;
+    assert(evaluate(s) is Outcome.Pass(_));
+    let low: Score = 40;
+    assert(evaluate(low) is Outcome.Retry);
+    print(f"glossary ok: score={s}");
+}
+```
 
 ## A {#a}
 

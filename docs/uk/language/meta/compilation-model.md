@@ -4,13 +4,33 @@ title: Модель компіляції
 description: Як компілятор Verum планує метапрограмування — багатопрохідна архітектура, метапісочниця, гарантії детермінованості та обмеження ресурсів.
 locale: "uk"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/uk/docs/language/meta/compilation-model"
 ---
 
 # Модель компіляції метапрограмування {#the-metaprogramming-compilation-model}
 
 Метапрограмування вбудоване безпосередньо в конвеєр компіляції Verum, а не приєднане ззовні як текстовий препроцесор. На цій сторінці пояснено, **коли** виконується код часу компіляції, **що** дозволяє й забороняє пісочниця та **які** обмеження ресурсів контролюють кожне обчислення.
+
+## Швидкий старт {#quick-start}
+
+Обчисліть вирівняну константу компонування під час компіляції та повторно
+використайте ту саму функцію `@const` під час виконання:
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## Проблема курки та яйця {#the-chicken-and-egg-problem}
 

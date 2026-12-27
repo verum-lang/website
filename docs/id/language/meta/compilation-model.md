@@ -4,7 +4,7 @@ title: Model Kompilasi
 description: "Cara kompilator Verum menjadwalkan metaprogramming — arsitektur multi-lintasan, sandbox meta, jaminan determinisme, dan batas sumber daya."
 locale: "id"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/id/docs/language/meta/compilation-model"
 ---
 
@@ -14,6 +14,26 @@ Metaprogramming dibangun langsung ke dalam pipeline kompilasi Verum, bukan
 ditempelkan sebagai praprosesor teks. Halaman ini menjelaskan **kapan** kode
 waktu-kompilasi berjalan, **apa** yang diizinkan dan dilarang oleh sandbox,
 serta **batas** sumber daya mana yang menjaga setiap evaluasi.
+
+## Mulai cepat {#quick-start}
+
+Hitung konstanta tata letak selaras selama evaluasi waktu kompilasi dan
+gunakan kembali fungsi `@const` yang sama pada waktu eksekusi:
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## Masalah ayam-dan-telur {#the-chicken-and-egg-problem}
 

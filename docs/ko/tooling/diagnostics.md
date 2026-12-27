@@ -4,7 +4,7 @@ title: 크래시 진단
 description: Verum 도구 체인이 패닉과 치명적 시그널을 포착하는 방법과 생성되는 구조화된 크래시 보고서를 검사하는 방법을 설명합니다.
 locale: "ko"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/ko/docs/tooling/diagnostics"
 ---
 
@@ -35,6 +35,26 @@ slug: "/ko/docs/tooling/diagnostics"
 
 `verum diagnose` 하위 명령은 보고서 저장소를 다루는 사용자 인터페이스입니다
 — 목록 조회(list), 보기(show), 정제(sanitise), 번들 생성(bundle), 제출(submit).
+
+## 빠른 시작 {#quick-start}
+
+`core.diagnostics`의 `Location`과 스레드 메타데이터로 구조화된 `PanicReport`를 조립하고 포맷된 `file:line:column` 컨텍스트를 확인해 보겠습니다:
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## 보고서 레이아웃 {#report-layout}
 

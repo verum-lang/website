@@ -4,11 +4,35 @@ title: "SSS"
 description: "Kurulumdan önce sorduğunuz soruların yanıtları."
 locale: "tr"
 canonicalId: "guides/faq"
-canonicalSha256: "3ce12e93edbaab4b"
+canonicalSha256: "a56cad230f99a890"
 slug: "/tr/docs/guides/faq"
 ---
 
 # Sıkça Sorulan Sorular {#frequently-asked-questions}
+
+## Hızlı Başlangıç {#quick-start}
+
+Bir iyileştirme türünü (`MetricValue`), anlamsal koleksiyonları (`List<T>`)
+ve varsayılan Katman 0 ödünç alınmış referansları (`&List<MetricValue>`)
+minimal ve çalıştırılabilir bir örnekte birleştirin:
+
+```verum
+type MetricValue is Int { self >= 0 };
+
+fn total_cost(items: &List<MetricValue>) -> Int {
+    let mut sum = 0;
+    for item in items {
+        sum += *item;
+    }
+    sum
+}
+
+fn main() {
+    let items: List<MetricValue> = List.from([10, 20, 12]);
+    assert_eq(total_cost(&items), 42);
+    print(f"faq ok: total={total_cost(&items)}");
+}
+```
 
 ## Dil {#language}
 

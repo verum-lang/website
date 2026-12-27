@@ -4,7 +4,7 @@ title: Modelo de compilación
 description: "Cómo planifica el compilador de Verum la metaprogramación: arquitectura multipasada, entorno aislado meta, garantías de determinismo y límites de recursos."
 locale: "es"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/es/docs/language/meta/compilation-model"
 ---
 
@@ -14,6 +14,26 @@ La metaprogramación está integrada en la canalización de compilación de Veru
 lugar de añadirse como un preprocesador de texto. Esta página explica **cuándo**
 se ejecuta el código en tiempo de compilación, **qué** permite y prohíbe el
 entorno aislado y **qué** límites de recursos resguardan cada evaluación.
+
+## Inicio rápido {#quick-start}
+
+Calcula una constante de disposición alineada durante la evaluación en tiempo
+de compilación y reutiliza la misma función `@const` en tiempo de ejecución:
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## El problema del huevo y la gallina {#the-chicken-and-egg-problem}
 

@@ -4,13 +4,32 @@ title: コンパイルモデル
 description: Verum のコンパイラがメタプログラミングをどのようにスケジュールするか — マルチパスアーキテクチャ、メタサンドボックス、決定性保証、およびリソース制限。
 locale: "ja"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/ja/docs/language/meta/compilation-model"
 ---
 
 # メタプログラミングのコンパイルモデル {#the-metaprogramming-compilation-model}
 
 メタプログラミングは、テキストプリプロセッサとして後付けされるのではなく、Verum のコンパイルパイプラインに組み込まれています。このページでは、コンパイル時コードが**いつ**実行されるのか、サンドボックスが**何を**許可し禁止するのか、そして**どの**リソース制限がすべての評価を保護するのかを説明します。
+
+## クイックスタート {#quick-start}
+
+コンパイル時評価でアライメント済みレイアウト定数を計算し、同じ `@const` 関数を実行時にも再利用します：
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## 鶏と卵の問題 {#the-chicken-and-egg-problem}
 

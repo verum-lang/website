@@ -4,7 +4,7 @@ title: Mots-clés
 description: Référence complète en 3 niveaux des mots-clés réservés, non liables et contextuels de Verum.
 locale: "fr"
 canonicalId: "reference/keywords"
-canonicalSha256: "9bfc11ff4bf7587a"
+canonicalSha256: "d34372ffb1a2f2de"
 slug: "/fr/docs/reference/keywords"
 ---
 
@@ -46,6 +46,32 @@ long commençant par un mot-clé — tel que `fn_pointer`, `is_valid`, `view_id`
 :::
 
 ---
+
+## Démarrage rapide {#quick-start}
+
+Découvrez les trois mots-clés réservés fondamentaux de Verum (`let`, `fn`,
+`is`) ainsi que le filtrage sur type somme et les identifiants contextuels
+(`status`, `ready`) :
+
+```verum
+type Status is Ready | Busy(Int);
+
+fn describe(s: &Status) -> Text {
+    match s {
+        Status.Ready => "ready",
+        Status.Busy(n) => f"busy:{n}",
+    }
+}
+
+fn main() {
+    // Only let, fn, and is are core vocabulary; contextual names remain usable
+    let status = Status.Busy(3);
+    let ready = status is Status.Ready;
+    assert(!ready);
+    assert_eq(describe(&status), "busy:3");
+    print(f"keywords ok: {describe(&status)}");
+}
+```
 
 ## Niveau 1 — Mots-clés réservés fondamentaux (3) {#tier-1-core-reserved-keywords-3}
 

@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "α-cert / ε-cert işlemsel tutarlılığı için standart kütüphane taşıyıcıları, üç değerli karar verilebilirlik hükümleri ve doğrulama düzeyleri."
 locale: "tr"
 canonicalId: "verification/coherence"
-canonicalSha256: "a308a357c9b4cc85"
+canonicalSha256: "7f0b2d102a49e4b1"
 slug: "/tr/docs/verification/coherence"
 ---
 
@@ -17,6 +17,30 @@ tam karar kuralı henüz beklemede olsa da standart kütüphane; hem kullanıcı
 kodunun hem de denetim gezgininin tükettiği türlendirilmiş taşıyıcı
 protokolünü, gidiş-dönüş tanık temsilini, üç değerli karar verilebilirlik
 hükmünü ve doğrulama düzeyi yüzeyini sunar.
+
+## Hızlı başlangıç {#quick-start}
+
+Aynı sözleşmenin doğrulama stratejileri arasında tutarlı biçimde çözümlenmesi
+için `@verify(formal)` altında çok yan tümceli bir son koşulu (`result >= a`,
+`result >= b`, `result >= 0`) kanıtlayın:
+
+```verum
+@verify(formal)
+fn max_non_neg(a: Int, b: Int) -> Int
+    where ensures result >= a,
+          ensures result >= b,
+          ensures result >= 0
+{
+    let m = if a >= b { a } else { b };
+    if m < 0 { 0 } else { m }
+}
+
+fn main() {
+    assert_eq(max_non_neg(-5, -2), 0);
+    assert_eq(max_non_neg(3, 9), 9);
+    print(f"coherence ok: {max_non_neg(3, 9)}");
+}
+```
 
 ## Doğrulama merdivenindeki tutarlı stratejiler {#coherent-strategies-on-the-verification-ladder}
 

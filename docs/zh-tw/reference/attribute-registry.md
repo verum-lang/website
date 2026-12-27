@@ -4,7 +4,7 @@ title: "屬性登錄表"
 description: "Verum 宣告屬性、有效目標、引數與驗證規則的完整參考。"
 locale: "zh-tw"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "e58a84b043a12e3a"
+canonicalSha256: "5f04126690cad39c"
 slug: "/zh-tw/docs/reference/attribute-registry"
 ---
 
@@ -38,6 +38,31 @@ slug: "/zh-tw/docs/reference/attribute-registry"
 **Verum 命名慣例：** Verum 使用 `meta fn`、`meta name(...) { ... }`、`@derive_macro("Name")`、`@tagged_literal("tag")` 與 `@interpolation_handler("name")` 來宣告巨集——這些皆已註冊。請使用規範拼寫 `@noreturn`、`@offset(N)` 與 `@ignore`。
 
 :::
+
+## 快速開始 {#quick-start}
+
+在經由屬性登錄表檢查的記錄與輔助函式上，結合使用 `@derive(Clone, PartialEq, Eq)`、`@repr(C)` 與 `@inline(always)`：
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type EndpointId is {
+    zone: UInt16,
+    node: UInt16,
+};
+
+@inline(always)
+fn is_primary(ep: &EndpointId) -> Bool {
+    ep.node == 0_u16
+}
+
+fn main() {
+    let ep = EndpointId { zone: 1_u16, node: 0_u16 };
+    assert(ep == ep.clone());
+    assert(is_primary(&ep));
+    print(f"attr-registry ok: {ep.zone}#{ep.node}");
+}
+```
 
 ## 衍生 {#derive}
 

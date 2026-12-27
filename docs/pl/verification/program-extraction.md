@@ -4,7 +4,7 @@ title: "Ekstrakcja programów"
 description: "Podnoszenie konstruktywnych dowodów w duchu korespondencji Curry'ego-Howarda do wykonywalnego kodu (Verum / OCaml / Lean / Coq), z natywnymi wrapperami wiązań przez realize=."
 locale: "pl"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "ff13958d58c250a6"
+canonicalSha256: "138abd368521dffd"
 slug: "/pl/docs/verification/program-extraction"
 ---
 
@@ -17,6 +17,27 @@ kod w języku docelowym. Stanowi ono operacyjne dopełnienie `verum
 export` (które eksportuje `typed-ir` oraz `owl2-fs`, odrzucając
 zewnętrzne formaty certyfikatów asystentów dowodzenia z kodem wyjścia
 `106`; zobacz [Eksport dowodów](./proof-export.md)).
+
+## Szybki start {#quick-start}
+
+Wyekstrahuj wykonywalny kod bezpośrednio z formalnie zweryfikowanej funkcji
+czystej, której zobowiązania dowodowe są wymazywane w czasie wykonania:
+
+```verum
+@verify(formal)
+pure fn min_pair(a: Int, b: Int) -> Int
+    where ensures result <= a,
+          ensures result <= b
+{
+    if a <= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(min_pair(14, 9), 9);
+    assert_eq(min_pair(-3, 5), -3);
+    print(f"extraction ok: {min_pair(14, 9)}");
+}
+```
 
 ## 1. Podstawy teoretyczne — korespondencja Curry'ego-Howarda {#1-theoretical-underpinning-the-curry-howard-correspondence}
 

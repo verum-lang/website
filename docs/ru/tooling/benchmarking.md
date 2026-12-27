@@ -4,7 +4,7 @@ title: Непрерывный бенчмаркинг
 description: "Документация Verum: непрерывный бенчмаркинг."
 locale: "ru"
 canonicalId: "tooling/benchmarking"
-canonicalSha256: "9b1d822a9a8acf5a"
+canonicalSha256: "5cd263c1077c6229"
 slug: "/ru/docs/tooling/benchmarking"
 ---
 
@@ -13,6 +13,32 @@ slug: "/ru/docs/tooling/benchmarking"
 `verum benchmark` — это интерфейс для прямого сравнения при оценке ландшафта систем доказательства теорем. Запускайте фиксированный эталонный набор тестов против одной или нескольких систем и получайте типизированную матрицу сравнения по каноническим измерениям производительности, доверия и возможностей.
 
 Цель — **воспроизводимость**: любой может перезапустить набор тестов и проверить цифры. Никаких маркетинговых заявлений — только проверяемые измерения.
+
+## Быстрый старт {#quick-start}
+
+Измеряйте нагрузку напрямую с помощью `core.time.Instant`, прежде чем подключать
+статистические стенды `@bench` под `verum bench`:
+
+```verum
+mount core.time.{Instant};
+
+fn sum_prefix(n: Int) -> Int {
+    let mut acc = 0;
+    for i in 1..=n {
+        acc += i;
+    }
+    acc
+}
+
+fn main() {
+    let start = Instant.now();
+    let total = sum_prefix(1000);
+    let elapsed_ns = start.elapsed().as_nanos();
+    assert_eq(total, 500500);
+    assert(elapsed_ns >= 0);
+    print(f"benchmarking ok: total={total}");
+}
+```
 
 ## Ментальная модель {#mental-model}
 

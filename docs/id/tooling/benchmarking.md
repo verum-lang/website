@@ -4,7 +4,7 @@ title: Tolok ukur berkelanjutan
 description: "Dokumentasi Verum: Tolok ukur berkelanjutan."
 locale: "id"
 canonicalId: "tooling/benchmarking"
-canonicalSha256: "9b1d822a9a8acf5a"
+canonicalSha256: "5cd263c1077c6229"
 slug: "/id/docs/tooling/benchmarking"
 ---
 
@@ -18,6 +18,32 @@ di seluruh dimensi kinerja / kepercayaan / kapabilitas kanonis.
 Tujuannya adalah **reproduktibilitas**: siapa pun dapat menjalankan ulang rangkaian tersebut dan
 memverifikasi angkanya. Tidak ada klaim pemasaran — hanya pengukuran yang dapat
 diverifikasi.
+
+## Mulai cepat {#quick-start}
+
+Ukur beban kerja dengan `core.time.Instant` secara langsung sebelum menghubungkan
+harness statistik `@bench` di bawah `verum bench`:
+
+```verum
+mount core.time.{Instant};
+
+fn sum_prefix(n: Int) -> Int {
+    let mut acc = 0;
+    for i in 1..=n {
+        acc += i;
+    }
+    acc
+}
+
+fn main() {
+    let start = Instant.now();
+    let total = sum_prefix(1000);
+    let elapsed_ns = start.elapsed().as_nanos();
+    assert_eq(total, 500500);
+    assert(elapsed_ns >= 0);
+    print(f"benchmarking ok: total={total}");
+}
+```
 
 ## Model mental {#mental-model}
 

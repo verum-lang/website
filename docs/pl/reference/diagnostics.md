@@ -4,7 +4,7 @@ title: Kody diagnostyczne
 description: "Kody diagnostyczne, na które najprawdopodobniej natrafisz, ich znaczenie oraz najczęstsze przyczyny."
 locale: "pl"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "d6df167dafecfdf9"
+canonicalSha256: "64f67fe8ccc9c1a9"
 slug: "/pl/docs/reference/diagnostics"
 ---
 
@@ -42,6 +42,32 @@ literówka; `E4xx` oznacza, że znalazł wszystko, lecz typy się nie zgadzają.
 | `E7xx` | Asynchroniczność | Future, zadania, anulowanie |
 | `E8xx` | FFI | Granica z kodem obcym i ABI |
 | `E9xx` | Wewnętrzne | Błędy kompilatora — prosimy o zgłoszenie |
+
+## Szybki start {#quick-start}
+
+Zapisz wyczerpujące dopasowanie wzorców typu sumarycznego (zapobiegając `E0601`)
+oraz kwalifikowaną destrukturyzację `let ... else` (unikając `E429`) w
+uruchamialnym przykładzie wolnym od błędów diagnostycznych:
+
+```verum
+type ParseCode is Ok(Int) | BadToken(Text);
+
+fn render_code(c: &ParseCode) -> Text {
+    match c {
+        ParseCode.Ok(n) => f"ok:{n}",
+        ParseCode.BadToken(tok) => f"err:{tok}",
+    }
+}
+
+fn main() {
+    // Exhaustive match prevents E0601; qualified variant binding avoids E429
+    let res = ParseCode.Ok(200);
+    assert_eq(render_code(&res), "ok:200");
+    let Maybe.Some(v) = Maybe.Some(7) else { panic("missing") };
+    assert_eq(v, 7);
+    print(f"ref-diagnostics ok: {render_code(&res)}");
+}
+```
 
 ## Kody czterocyfrowe używają innego schematu {#four-digit-codes-are-a-different-scheme}
 

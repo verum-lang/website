@@ -4,7 +4,7 @@ title: "Model kompilacji"
 description: "Jak kompilator Verum planuje metaprogramowanie — architektura wieloprzebiegowa, piaskownica meta, gwarancje determinizmu oraz limity zasobów."
 locale: "pl"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/pl/docs/language/meta/compilation-model"
 ---
 
@@ -14,6 +14,26 @@ Metaprogramowanie jest wbudowane w potok kompilacji Verum, a nie doklejone jako
 preprocesor tekstowy. Na tej stronie wyjaśniono, **kiedy** uruchamiany jest kod
 czasu kompilacji, **na co** zezwala i czego zabrania piaskownica oraz **jakie**
 limity zasobów strzegą każdego wykonania.
+
+## Szybki start {#quick-start}
+
+Oblicz wyrównaną stałą układu podczas ewaluacji w czasie kompilacji i użyj
+ponownie tej samej funkcji `@const` w czasie wykonania:
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## Problem jajka i kury {#the-chicken-and-egg-problem}
 

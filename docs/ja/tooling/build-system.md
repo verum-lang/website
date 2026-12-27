@@ -4,7 +4,7 @@ title: ビルドシステム
 description: "Verum ドキュメント：ビルドシステム。"
 locale: "ja"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8d34d96ad81ea800"
+canonicalSha256: "f5e0b6fc763e98c9"
 slug: "/ja/docs/tooling/build-system"
 ---
 
@@ -12,6 +12,20 @@ slug: "/ja/docs/tooling/build-system"
 
 `verum build` は完全なコンパイルパイプライン（[アーキテクチャ](/ja/docs/architecture/compilation-pipeline) を参照）を、
 インクリメンタルかつ並列に実行します。
+
+## クイックスタート {#quick-start}
+
+コンパイル時定数（`const`）とソースメタデータ（`@file()`）を用いた最小限のスタンドアロンモジュールを、`verum run --interp` または `verum build` で検証します:
+
+```verum
+const PROFILE_TIER: Int = 1;
+
+fn main() {
+    assert_eq(PROFILE_TIER, 1);
+    assert(@file().len() > 0);
+    print(f"build-system ok: tier={PROFILE_TIER}");
+}
+```
 
 ## プロファイル {#profiles}
 

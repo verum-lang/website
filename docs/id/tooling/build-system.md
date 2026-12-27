@@ -4,7 +4,7 @@ title: Sistem Build
 description: "Dokumentasi Verum: Sistem Build."
 locale: "id"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8d34d96ad81ea800"
+canonicalSha256: "f5e0b6fc763e98c9"
 slug: "/id/docs/tooling/build-system"
 ---
 
@@ -13,6 +13,21 @@ slug: "/id/docs/tooling/build-system"
 `verum build` menjalankan alur kompilasi lengkap (lihat
 [arsitektur](/id/docs/architecture/compilation-pipeline)) dengan eksekusi inkremental
 dan paralel.
+
+## Mulai cepat {#quick-start}
+
+Verifikasi modul mandiri minimal dengan konstanta waktu kompilasi (`const`) dan
+metadata sumber (`@file()`) menggunakan `verum run --interp` atau `verum build`:
+
+```verum
+const PROFILE_TIER: Int = 1;
+
+fn main() {
+    assert_eq(PROFILE_TIER, 1);
+    assert(@file().len() > 0);
+    print(f"build-system ok: tier={PROFILE_TIER}");
+}
+```
 
 ## Profil {#profiles}
 

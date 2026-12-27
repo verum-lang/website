@@ -4,7 +4,7 @@ title: "Quote、スプライス、および衛生性"
 description: "quote { ... } テンプレート言語、スプライス形式、QuoteBuilder、および sets-of-scopes 衛生性。"
 locale: "ja"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/ja/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -13,6 +13,26 @@ slug: "/ja/docs/language/meta/quote-and-hygiene"
 Verum はコンパイル時にコードを構築するための 2 つの方法を提供します：宣言的な `quote { ... }` テンプレート（`meta fn` 本体内での主要な形式）と、命令的な `QuoteBuilder` / `TokenStream` API（[トークンストリームの構築](#building-token-streams)および[トークンストリーム API](./token-api)で説明）です。
 
 このページでは、クォート、`grammar/verum.ebnf` に定義されたすべてのスプライス演算子、および意図しない名前捕捉を防ぐ **sets-of-scopes 衛生性モデル**について解説します。
+
+## クイックスタート {#quick-start}
+
+コンパイル時の `@const` 計算とあわせて、`@stringify(...)` により識別子のトークン表記をコンパイル時に取得します：
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }` — トークンストリーム式 {#quote-a-token-stream-expression}
 

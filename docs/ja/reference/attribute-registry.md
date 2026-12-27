@@ -4,7 +4,7 @@ title: "属性レジストリ"
 description: "Verum の宣言属性、有効な対象、引数、および検証ルールの完全なリファレンス。"
 locale: "ja"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "e58a84b043a12e3a"
+canonicalSha256: "5f04126690cad39c"
 slug: "/ja/docs/reference/attribute-registry"
 ---
 
@@ -38,6 +38,31 @@ slug: "/ja/docs/reference/attribute-registry"
 **Verum の命名規則:** Verum ではマクロを `meta fn`、`meta name(...) { ... }`、`@derive_macro("Name")`、`@tagged_literal("tag")`、`@interpolation_handler("name")` で宣言します。これらはすべて登録されています。正規の綴りである `@noreturn`、`@offset(N)`、`@ignore` を使用してください。
 
 :::
+
+## クイックスタート {#quick-start}
+
+属性レジストリで検証される `@derive(Clone, PartialEq, Eq)`、`@repr(C)`、および `@inline(always)` を、レコード型とヘルパー関数に組み合わせて使用します:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type EndpointId is {
+    zone: UInt16,
+    node: UInt16,
+};
+
+@inline(always)
+fn is_primary(ep: &EndpointId) -> Bool {
+    ep.node == 0_u16
+}
+
+fn main() {
+    let ep = EndpointId { zone: 1_u16, node: 0_u16 };
+    assert(ep == ep.clone());
+    assert(is_primary(&ep));
+    print(f"attr-registry ok: {ep.zone}#{ep.node}");
+}
+```
 
 ## Derive {#derive}
 

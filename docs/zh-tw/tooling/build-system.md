@@ -4,7 +4,7 @@ title: 建置系統
 description: "Verum 文件：建置系統。"
 locale: "zh-tw"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8d34d96ad81ea800"
+canonicalSha256: "f5e0b6fc763e98c9"
 slug: "/zh-tw/docs/tooling/build-system"
 ---
 
@@ -12,6 +12,20 @@ slug: "/zh-tw/docs/tooling/build-system"
 
 `verum build` 會以增量與平行方式執行完整的編譯管線
 （參閱[架構](/zh-tw/docs/architecture/compilation-pipeline)）。
+
+## 快速開始 {#quick-start}
+
+在 `verum run --interp` 或 `verum build` 下驗證一個包含編譯期常數（`const`）與原始碼中繼資料（`@file()`）的極簡獨立模組：
+
+```verum
+const PROFILE_TIER: Int = 1;
+
+fn main() {
+    assert_eq(PROFILE_TIER, 1);
+    assert(@file().len() > 0);
+    print(f"build-system ok: tier={PROFILE_TIER}");
+}
+```
 
 ## 設定檔 {#profiles}
 

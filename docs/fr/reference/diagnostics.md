@@ -4,7 +4,7 @@ title: Codes de diagnostic
 description: Les codes de diagnostic que vous êtes le plus susceptible de rencontrer, leur signification et leurs causes habituelles.
 locale: "fr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "d6df167dafecfdf9"
+canonicalSha256: "64f67fe8ccc9c1a9"
 slug: "/fr/docs/reference/diagnostics"
 ---
 
@@ -41,6 +41,32 @@ faute d’orthographe ; un `E4xx` signifie qu’il a tout trouvé et que les typ
 | `E7xx` | Asynchrone | Futures, tâches, annulation |
 | `E8xx` | FFI | Frontière étrangère et ABI |
 | `E9xx` | Interne | Bogues du compilateur — veuillez les signaler |
+
+## Démarrage rapide {#quick-start}
+
+Écrivez des filtrages exhaustifs sur un type somme (évitant `E0601`) et une
+déstructuration qualifiée `let ... else` (évitant `E429`) dans un exemple
+exécutable exempt de diagnostics :
+
+```verum
+type ParseCode is Ok(Int) | BadToken(Text);
+
+fn render_code(c: &ParseCode) -> Text {
+    match c {
+        ParseCode.Ok(n) => f"ok:{n}",
+        ParseCode.BadToken(tok) => f"err:{tok}",
+    }
+}
+
+fn main() {
+    // Exhaustive match prevents E0601; qualified variant binding avoids E429
+    let res = ParseCode.Ok(200);
+    assert_eq(render_code(&res), "ok:200");
+    let Maybe.Some(v) = Maybe.Some(7) else { panic("missing") };
+    assert_eq(v, 7);
+    print(f"ref-diagnostics ok: {render_code(&res)}");
+}
+```
 
 ## Les codes à quatre chiffres relèvent d’un autre schéma {#four-digit-codes-are-a-different-scheme}
 

@@ -4,13 +4,33 @@ title: "Modelo de compilação"
 description: "Como o compilador de Verum agenda a metaprogramação — arquitetura multipassagem, sandbox meta, garantias de determinismo e limites de recursos."
 locale: "pt-br"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/pt-br/docs/language/meta/compilation-model"
 ---
 
 # O modelo de compilação da metaprogramação {#the-metaprogramming-compilation-model}
 
 A metaprogramação é integrada diretamente ao pipeline de compilação de Verum, em vez de ser acoplada como um pré-processador de texto. Esta página explica **quando** o código em tempo de compilação é executado, **o que** a sandbox permite e proíbe, e **quais** limites de recursos protegem cada avaliação.
+
+## Início rápido {#quick-start}
+
+Calcule uma constante de layout alinhada durante a avaliação em tempo de
+compilação e reutilize a mesma função `@const` em tempo de execução:
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## O problema do ovo e da galinha {#the-chicken-and-egg-problem}
 

@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 문서: Verum.toml."
 locale: "ko"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ad2dd1ce4f7edd92"
+canonicalSha256: "5e9d6dd1c307202e"
 slug: "/ko/docs/reference/verum-toml"
 ---
 
@@ -13,6 +13,27 @@ slug: "/ko/docs/reference/verum-toml"
 표준 프로젝트 매니페스트는 `Verum.toml`입니다. CLI는 레거시 철자인 `verum.toml`도 읽을 수 있으며, 두 파일이 모두 존재하는 경우 표준 파일을 우선합니다. 프로젝트 스캐폴딩 도구는 여전히 소문자 철자로 파일을 생성합니다. 프로젝트당 하나의 매니페스트만 유지하시기 바랍니다.
 
 이 페이지는 호스트 CLI 스키마를 설명합니다. Verum 측의 [`core.cog.manifest` API](/ko/docs/stdlib/cog#manifest)는 별도의 스키마를 가지며 호스트 CLI가 사용하는 파서가 아닙니다.
+
+## 빠른 시작 {#quick-start}
+
+프로젝트의 `Verum.toml` 매니페스트와 함께 Verum 코드에서 dev 및 release 프로파일 설정을 모델링해 보겠습니다:
+
+```verum
+type BuildProfile is Dev | Release;
+
+fn opt_level(profile: BuildProfile) -> Int {
+    match profile {
+        BuildProfile.Dev => 0,
+        BuildProfile.Release => 3,
+    }
+}
+
+fn main() {
+    assert_eq(opt_level(BuildProfile.Dev), 0);
+    assert_eq(opt_level(BuildProfile.Release), 3);
+    print(f"verum-toml ok: release O{opt_level(BuildProfile.Release)}");
+}
+```
 
 ## 최소 예제 {#minimal-example}
 

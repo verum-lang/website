@@ -4,7 +4,7 @@ title: 字面量处理器
 description: '带标签字面量（sql#"..."、rx#"..."、json#"..."、sh#"..."）、LiteralRegistry 解析器、带标签插值（${expr}）、@tagged_literal 与 @interpolation_handler。'
 locale: "zh"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "f092d4f8594bf891"
+canonicalSha256: "4321581ebbf83776"
 slug: "/zh/docs/language/meta/literal-handlers"
 ---
 
@@ -25,6 +25,21 @@ Verum 的字面量处理器架构通过名义领域类型与 `LiteralRegistry` �
 默认的 CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）当前**不会**调用 `LiteralRegistry::parse_literal`：它仅在解析期对 `json#` 和 `sh#` 执行基础结构检查（`verum_fast_parser`），在 `verum_types` 中赋予名义标签类型，并将 `sh#` 直接降级为带 POSIX 转义（`Escaper.posix`）的 `core.shell.command.ShellCommand.new(...)`，而不会校验其他标签中的内容。完整的默认 CLI 类型表与降级行为请参阅 **[带标签字面量](/zh/docs/language/tagged-literals)**。
 
 :::
+
+## 快速开始 {#quick-start}
+
+使用由编译器直接检查的内置格式化字面量（`f"..."`）和带类型整数字面量（`0xFF_u8`）：
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
 
 ## 为什么需要字面量处理器 {#why-literal-handlers}
 

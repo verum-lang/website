@@ -4,7 +4,7 @@ title: "關鍵字"
 description: "Verum 保留字、不可繫結字與上下文關鍵字的完整三層級參考。"
 locale: "zh-tw"
 canonicalId: "reference/keywords"
-canonicalSha256: "9bfc11ff4bf7587a"
+canonicalSha256: "d34372ffb1a2f2de"
 slug: "/zh-tw/docs/reference/keywords"
 ---
 
@@ -38,6 +38,30 @@ print(f"{protocol}, {result}, {meta}, {default}");
 :::
 
 ---
+
+## 快速入門 {#quick-start}
+
+查看 Verum 的三個核心保留關鍵字（`let`、`fn`、`is`），以及搭配和型別（sum-type）模式比對與上下文識別字（`status`、`ready`）的用法：
+
+```verum
+type Status is Ready | Busy(Int);
+
+fn describe(s: &Status) -> Text {
+    match s {
+        Status.Ready => "ready",
+        Status.Busy(n) => f"busy:{n}",
+    }
+}
+
+fn main() {
+    // Only let, fn, and is are core vocabulary; contextual names remain usable
+    let status = Status.Busy(3);
+    let ready = status is Status.Ready;
+    assert(!ready);
+    assert_eq(describe(&status), "busy:3");
+    print(f"keywords ok: {describe(&status)}");
+}
+```
 
 ## 第一層級 — 核心保留關鍵字（3 個） {#tier-1-core-reserved-keywords-3}
 

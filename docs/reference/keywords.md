@@ -42,6 +42,31 @@ ordinary identifier everywhere.
 
 ---
 
+## Quick Start {#quick-start}
+
+See Verum's three core reserved keywords (`let`, `fn`, `is`) together with
+sum-type matching and contextual identifiers (`status`, `ready`):
+
+```verum
+type Status is Ready | Busy(Int);
+
+fn describe(s: &Status) -> Text {
+    match s {
+        Status.Ready => "ready",
+        Status.Busy(n) => f"busy:{n}",
+    }
+}
+
+fn main() {
+    // Only let, fn, and is are core vocabulary; contextual names remain usable
+    let status = Status.Busy(3);
+    let ready = status is Status.Ready;
+    assert(!ready);
+    assert_eq(describe(&status), "busy:3");
+    print(f"keywords ok: {describe(&status)}");
+}
+```
+
 ## Tier 1 — Core reserved keywords (3)
 
 These three tokens form the structural backbone of Verum syntax and may

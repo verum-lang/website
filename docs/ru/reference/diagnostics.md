@@ -4,7 +4,7 @@ title: Коды диагностики
 description: Коды диагностики, с которыми вы столкнётесь вероятнее всего, их значения и типичные причины.
 locale: "ru"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "d6df167dafecfdf9"
+canonicalSha256: "64f67fe8ccc9c1a9"
 slug: "/ru/docs/reference/diagnostics"
 ---
 
@@ -41,6 +41,32 @@ error<E400>: Type mismatch: expected 'Int', found 'List<Int>'
 | `E7xx` | Асинхронность | Футуры, задачи, отмена |
 | `E8xx` | FFI | Граница с внешним кодом и ABI |
 | `E9xx` | Внутренние | Ошибки компилятора — пожалуйста, сообщите о них |
+
+## Быстрый старт {#quick-start}
+
+Записывайте исчерпывающее сопоставление с типом-суммой (предотвращая `E0601`) и
+квалифицированную деструктуризацию `let ... else` (избегая `E429`) в исполняемом
+примере без диагностических ошибок:
+
+```verum
+type ParseCode is Ok(Int) | BadToken(Text);
+
+fn render_code(c: &ParseCode) -> Text {
+    match c {
+        ParseCode.Ok(n) => f"ok:{n}",
+        ParseCode.BadToken(tok) => f"err:{tok}",
+    }
+}
+
+fn main() {
+    // Exhaustive match prevents E0601; qualified variant binding avoids E429
+    let res = ParseCode.Ok(200);
+    assert_eq(render_code(&res), "ok:200");
+    let Maybe.Some(v) = Maybe.Some(7) else { panic("missing") };
+    assert_eq(v, 7);
+    print(f"ref-diagnostics ok: {render_code(&res)}");
+}
+```
 
 ## Четырёхзначные коды используют другую схему {#four-digit-codes-are-a-different-scheme}
 

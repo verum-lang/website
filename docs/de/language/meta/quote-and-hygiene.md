@@ -4,7 +4,7 @@ title: "Quote, Splice und Hygiene"
 description: 'Die Vorlagensprache quote { ... }, Splice-Formen, QuoteBuilder und die Sets-of-Scopes-Hygiene.'
 locale: "de"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/de/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -19,6 +19,27 @@ die deklarative `quote { ... }`-Vorlage (die primäre Form innerhalb von
 Diese Seite erklärt das Quoting, jeden Splice-Operator in `grammar/verum.ebnf`
 und das **Sets-of-Scopes-Hygienemodell**, das versehentliches Name-Capturing
 verhindert.
+
+## Schnellstart {#quick-start}
+
+Erfassen Sie die Tokenschreibweise eines Bezeichners zur Kompilierzeit mit
+`@stringify(...)` zusammen mit einer `@const`-Berechnung zur Kompilierzeit:
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }` — ein Token-Stream-Ausdruck {#quote-a-token-stream-expression}
 

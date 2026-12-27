@@ -38,6 +38,22 @@ CLI type table and lowering behavior.
 
 :::
 
+## Quick Start {#quick-start}
+
+Use built-in format literals (`f"..."`) and typed integer literals (`0xFF_u8`)
+checked directly by the compiler:
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
+
 ## Why literal handlers
 
 ```verum

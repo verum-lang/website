@@ -4,11 +4,35 @@ title: "Часті запитання (FAQ)"
 description: "Відповіді на запитання, які виникають ще до встановлення."
 locale: "uk"
 canonicalId: "guides/faq"
-canonicalSha256: "3ce12e93edbaab4b"
+canonicalSha256: "a56cad230f99a890"
 slug: "/uk/docs/guides/faq"
 ---
 
 # Часті запитання {#frequently-asked-questions}
+
+## Швидкий старт {#quick-start}
+
+Поєднайте тип-уточнення (`MetricValue`), семантичні колекції (`List<T>`)
+та типові позичені посилання Рівня 0 (`&List<MetricValue>`) у мінімальному
+виконуваному прикладі:
+
+```verum
+type MetricValue is Int { self >= 0 };
+
+fn total_cost(items: &List<MetricValue>) -> Int {
+    let mut sum = 0;
+    for item in items {
+        sum += *item;
+    }
+    sum
+}
+
+fn main() {
+    let items: List<MetricValue> = List.from([10, 20, 12]);
+    assert_eq(total_cost(&items), 42);
+    print(f"faq ok: total={total_cost(&items)}");
+}
+```
 
 ## Мова {#language}
 

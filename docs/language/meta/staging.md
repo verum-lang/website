@@ -11,6 +11,27 @@ code for **stage 0** (runtime). Verum generalises this to **N-stage quoting**:
 a stage-2 function generates stage-1 meta functions, a stage-3 function
 generates stage-2 functions, and so on.
 
+## Quick Start {#quick-start}
+
+Separate compile-time staging (`@const fn` evaluated into `const` constants)
+from stage-0 runtime execution in `fn main()`:
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
+
 ## Stages and stage arithmetic
 
 | Stage | Syntax | Generates |

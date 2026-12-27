@@ -5,7 +5,7 @@ description: "Exakter Heap-Besitz, unterstützte Separationszusicherungen und di
 slug: "/de/docs/verification/separation-logic"
 locale: "de"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "774681d31bbe1d26"
+canonicalSha256: "6c5e2ee53c477d45"
 ---
 
 # Separationslogik {#separation-logic}
@@ -20,6 +20,29 @@ Verums SMT-Separationskodierer prüft Implikationen zwischen Heap-Zusicherungen.
 verifiziert für sich allein weder die Ausführung eines Funktionskörpers noch erzeugt er
 einen kernelgeprüften Beweis. Diese Unterscheidung ist wichtig bei der Wahl der
 Evidenz, die für eine Speichersicherheitsbehauptung benötigt wird.
+
+## Schnellstart {#quick-start}
+
+Mutieren Sie disjunkte Felder exklusiv über eine einzelne `&mut`-Referenz
+(`swap_slots`) ohne Aliasing-Konflikte:
+
+```verum
+type SlotPair is { left: Int, right: Int };
+
+fn swap_slots(p: &mut SlotPair) {
+    let tmp = p.left;
+    p.left = p.right;
+    p.right = tmp;
+}
+
+fn main() {
+    let mut pair = SlotPair { left: 10, right: 20 };
+    swap_slots(&mut pair);
+    assert_eq(pair.left, 20);
+    assert_eq(pair.right, 10);
+    print(f"separation ok: ({pair.left}, {pair.right})");
+}
+```
 
 ## Beziehung zu Verums Standardbibliothek und Verifikationsschichten {#relationship-to-stdlib}
 

@@ -4,11 +4,33 @@ title: FAQ
 description: インストール前に気になる疑問への回答集。
 locale: "ja"
 canonicalId: "guides/faq"
-canonicalSha256: "3ce12e93edbaab4b"
+canonicalSha256: "a56cad230f99a890"
 slug: "/ja/docs/guides/faq"
 ---
 
 # よくある質問（FAQ） {#frequently-asked-questions}
+
+## クイックスタート {#quick-start}
+
+篩型（`MetricValue`）、セマンティックコレクション（`List<T>`）、およびデフォルトの Tier 0 借用参照（`&List<MetricValue>`）を組み合わせた、最小限の実行可能な例です：
+
+```verum
+type MetricValue is Int { self >= 0 };
+
+fn total_cost(items: &List<MetricValue>) -> Int {
+    let mut sum = 0;
+    for item in items {
+        sum += *item;
+    }
+    sum
+}
+
+fn main() {
+    let items: List<MetricValue> = List.from([10, 20, 12]);
+    assert_eq(total_cost(&items), 42);
+    print(f"faq ok: total={total_cost(&items)}");
+}
+```
 
 ## 言語 {#language}
 

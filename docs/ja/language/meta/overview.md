@@ -4,7 +4,7 @@ title: メタプログラミング
 description: "Verum メタプログラミングシステム — コンパイル時と実行時で同一の言語を使用し、属性、derive、マクロ、quote、リテラルハンドラ、およびコンパイル時リフレクションを統合します。"
 locale: "ja"
 canonicalId: "language/meta/overview"
-canonicalSha256: "8d70a524af044039"
+canonicalSha256: "431cd841884486af"
 slug: "/ja/docs/language/meta/overview"
 ---
 
@@ -15,6 +15,26 @@ Verum におけるメタプログラミングは独立した方言ではあり�
 このページはこのサブシステムの全体図です。Verum におけるすべてのコンパイル時表面構文（`@attribute`、`@derive`、`@cfg(...)`、`@const(...)`、`sql#"..."`、`f"..."`、`meta fn`、および `quote { ... }`）は、ここで説明する機構を通じて解決されます。
 
 コンパイル時評価は式形式のサブセットをサポートしており、構文が受理されることは評価器のサポートを立証するものではありません。丸括弧は計算を保持します。サポートされていない評価は暗黙のクォーテーションではなく診断を生成します：結果が評価済みの値ではなく構文であるべき場合は `quote { ... }` を使用してください。未実体化のジェネリックパラメータを持つメタ宣言は、単に値パラメータを持たないという理由だけでは実行されません。
+
+## クイックスタート {#quick-start}
+
+コンパイル時に `@const` 関数を評価して `const` アイテムに値を設定し、`@file()` でコンパイル時のソースメタデータを検査します：
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
 
 ## コンパイル時 Verum が提供する機能 {#what-compile-time-verum-gives-you}
 

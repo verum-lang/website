@@ -4,13 +4,32 @@ title: 编译模型
 description: Verum 编译器如何调度元编程 —— 多遍架构、元沙箱、确定性保证以及资源限制。
 locale: "zh"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/zh/docs/language/meta/compilation-model"
 ---
 
 # 元编程编译模型 {#the-metaprogramming-compilation-model}
 
 元编程直接内建于 Verum 的编译管线中，而非作为文本预处理器外挂其上。本页说明编译期代码**何时**运行、沙箱允许和禁止**什么**，以及每次求值受**哪些**资源限制保护。
+
+## 快速开始 {#quick-start}
+
+在编译期求值期间计算对齐布局常量，并在运行期复用同一个 `@const` 函数：
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## 先有鸡还是先有蛋的问题 {#the-chicken-and-egg-problem}
 

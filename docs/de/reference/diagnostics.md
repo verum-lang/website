@@ -4,7 +4,7 @@ title: Diagnosecodes
 description: Die Diagnosecodes, denen Sie am ehesten begegnen werden, was sie bedeuten und was sie normalerweise auslöst.
 locale: "de"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "d6df167dafecfdf9"
+canonicalSha256: "64f67fe8ccc9c1a9"
 slug: "/de/docs/reference/diagnostics"
 ---
 
@@ -44,6 +44,32 @@ ein `E4xx` bedeutet, dass er alles gefunden hat, die Typen jedoch nicht
 | `E7xx` | Async | Futures, Tasks, Abbruch |
 | `E8xx` | FFI | Fremdgrenze und ABI |
 | `E9xx` | Intern | Compiler-Fehler — bitte melden |
+
+## Schnellstart {#quick-start}
+
+Schreiben Sie erschöpfende Summentyp-`match`-Ausdrücke (verhindert `E0601`) und
+qualifiziertes `let ... else`-Destructuring (vermeidet `E429`) in einem ausführbaren,
+diagnosefreien Beispiel:
+
+```verum
+type ParseCode is Ok(Int) | BadToken(Text);
+
+fn render_code(c: &ParseCode) -> Text {
+    match c {
+        ParseCode.Ok(n) => f"ok:{n}",
+        ParseCode.BadToken(tok) => f"err:{tok}",
+    }
+}
+
+fn main() {
+    // Exhaustive match prevents E0601; qualified variant binding avoids E429
+    let res = ParseCode.Ok(200);
+    assert_eq(render_code(&res), "ok:200");
+    let Maybe.Some(v) = Maybe.Some(7) else { panic("missing") };
+    assert_eq(v, 7);
+    print(f"ref-diagnostics ok: {render_code(&res)}");
+}
+```
 
 ## Vierstellige Codes folgen einem anderen Schema {#four-digit-codes-are-a-different-scheme}
 

@@ -4,7 +4,7 @@ title: "Diagnósticos de meta"
 description: "Referência completa dos códigos de erro do subsistema meta (M0xx–M6xx), erros de meta-função em posição de expressão (E0410, E0441–E0446), avisos de atributos (W0400–W0403), avisos de estágio (W1000–W1002) e recomendações do linter meta."
 locale: "pt-br"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "7c298ecdcb438e61"
+canonicalSha256: "612e7e3ea94f4c53"
 slug: "/pt-br/docs/language/meta/error-codes"
 ---
 
@@ -17,6 +17,22 @@ Esta página documenta cada código emitido por:
 1. **Validação de meta-funções e atributos** (`crates/verum_error/src/registry.rs`, `verum_fast_parser::attr_validation`, `verum_types::infer`) — `E0410`, `E0441`–`E0446`, `W0400`–`W0403`, `W0507`, `W1000`–`W1002`.
 2. **Avaliador meta, sandbox, citação e higiene** (`crates/verum_compiler/src/meta/error.rs::MetaError`) — `M001`–`M607`.
 3. **Linter meta** (`crates/verum_compiler/src/meta/linter/`) — verificações de segurança e proteção em corpos de `meta fn`.
+
+## Início rápido {#quick-start}
+
+Chame meta-funções implementadas em posição de expressão (`@file()`,
+`@stringify(...)`) cujas aridades exatas são validadas pelo registro do
+compilador:
+
+```verum
+fn main() {
+    let src_file = @file();
+    let label = @stringify(meta_ok);
+    assert(src_file.len() > 0);
+    assert_eq(label, "meta_ok");
+    print(f"meta-errors ok: {label} in {src_file}");
+}
+```
 
 ## Erros de meta-função em posição de expressão (`E0410`, `E0441`–`E0446`) {#expression-position-meta-function-errors-e0410-e0441-e0446}
 

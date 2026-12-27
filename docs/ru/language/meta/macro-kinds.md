@@ -4,7 +4,7 @@ title: Четыре вида макросов
 description: 'Макросы derive, атрибутивные, функциоподобные и декларативные макросы в Verum — синтаксис, входные данные, фрагменты грамматики и поддержка компилятором.'
 locale: "ru"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "6e4efa62e0fc8a59"
+canonicalSha256: "ac9dc96e960ad0d6"
 slug: "/ru/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,27 @@ Verum использует единую поверхность синтакси�
 | **Атрибутивный** | `@name(args)` на элементе | Атрибут объявления или обработчик `meta fn` | Аннотированный / преобразованный элемент (или элементы) |
 | **Функциоподобный** | `@name(...)`, `@name[...]`, `@name{...}` | Метафункция компилятора или `meta fn` | Выражение, инструкция или элемент |
 | **Декларативный** | `@name(...)` | `meta name(params) { pattern => expr }` | Выражение, переписанное по шаблону |
+
+## Быстрый старт {#quick-start}
+
+Объедините декларативный атрибутивный макрос `@derive(...)` и встроенную
+метафункцию выражения (`@file()`) в запускаемом модуле:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
 
 ## Сквозная поддержка и диагностика сегодня {#macro-support-matrix}
 

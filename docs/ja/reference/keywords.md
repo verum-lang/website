@@ -4,7 +4,7 @@ title: キーワード
 description: Verum の予約キーワード、束縛不可キーワード、および文脈依存キーワードの 3 階層完全リファレンス。
 locale: "ja"
 canonicalId: "reference/keywords"
-canonicalSha256: "9bfc11ff4bf7587a"
+canonicalSha256: "d34372ffb1a2f2de"
 slug: "/ja/docs/reference/keywords"
 ---
 
@@ -45,6 +45,30 @@ print(f"{protocol}, {result}, {meta}, {default}");
 :::
 
 ---
+
+## クイックスタート {#quick-start}
+
+Verum の 3 つのコア予約キーワード（`let`、`fn`、`is`）を、直和型のパターンマッチおよび文脈依存識別子（`status`、`ready`）とあわせて確認します：
+
+```verum
+type Status is Ready | Busy(Int);
+
+fn describe(s: &Status) -> Text {
+    match s {
+        Status.Ready => "ready",
+        Status.Busy(n) => f"busy:{n}",
+    }
+}
+
+fn main() {
+    // Only let, fn, and is are core vocabulary; contextual names remain usable
+    let status = Status.Busy(3);
+    let ready = status is Status.Ready;
+    assert(!ready);
+    assert_eq(describe(&status), "busy:3");
+    print(f"keywords ok: {describe(&status)}");
+}
+```
 
 ## Tier 1 — コア予約キーワード（3 語） {#tier-1-core-reserved-keywords-3}
 

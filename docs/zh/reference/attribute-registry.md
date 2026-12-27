@@ -4,7 +4,7 @@ title: 属性注册表
 description: "Verum 声明属性、有效目标、参数及验证规则的完整参考。"
 locale: "zh"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "e58a84b043a12e3a"
+canonicalSha256: "5f04126690cad39c"
 slug: "/zh/docs/reference/attribute-registry"
 ---
 
@@ -38,6 +38,31 @@ slug: "/zh/docs/reference/attribute-registry"
 **Verum 命名约定：** Verum 使用 `meta fn`、`meta name(...) { ... }`、`@derive_macro("Name")`、`@tagged_literal("tag")` 和 `@interpolation_handler("name")` 来声明宏——这些均已注册。请使用规范拼写 `@noreturn`、`@offset(N)` 和 `@ignore`。
 
 :::
+
+## 快速开始 {#quick-start}
+
+在属性注册表检查的记录与辅助函数上组合使用 `@derive(Clone, PartialEq, Eq)`、`@repr(C)` 与 `@inline(always)`：
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type EndpointId is {
+    zone: UInt16,
+    node: UInt16,
+};
+
+@inline(always)
+fn is_primary(ep: &EndpointId) -> Bool {
+    ep.node == 0_u16
+}
+
+fn main() {
+    let ep = EndpointId { zone: 1_u16, node: 0_u16 };
+    assert(ep == ep.clone());
+    assert(is_primary(&ep));
+    print(f"attr-registry ok: {ep.zone}#{ep.node}");
+}
+```
 
 ## 派生 {#derive}
 

@@ -4,11 +4,35 @@ title: Câu hỏi thường gặp
 description: Giải đáp những câu hỏi bạn đặt ra trước khi cài đặt.
 locale: "vi"
 canonicalId: "guides/faq"
-canonicalSha256: "3ce12e93edbaab4b"
+canonicalSha256: "a56cad230f99a890"
 slug: "/vi/docs/guides/faq"
 ---
 
 # Câu hỏi thường gặp {#frequently-asked-questions}
+
+## Bắt đầu nhanh {#quick-start}
+
+Kết hợp kiểu tinh chỉnh (`MetricValue`), các tập hợp ngữ nghĩa (`List<T>`),
+và tham chiếu mượn Tầng 0 mặc định (`&List<MetricValue>`) trong một ví dụ
+tối giản có thể chạy được:
+
+```verum
+type MetricValue is Int { self >= 0 };
+
+fn total_cost(items: &List<MetricValue>) -> Int {
+    let mut sum = 0;
+    for item in items {
+        sum += *item;
+    }
+    sum
+}
+
+fn main() {
+    let items: List<MetricValue> = List.from([10, 20, 12]);
+    assert_eq(total_cost(&items), 42);
+    print(f"faq ok: total={total_cost(&items)}");
+}
+```
 
 ## Ngôn ngữ {#language}
 

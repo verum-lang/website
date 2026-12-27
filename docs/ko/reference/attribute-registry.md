@@ -4,7 +4,7 @@ title: "어트리뷰트 레지스트리"
 description: "Verum 선언 어트리뷰트, 유효한 적용 대상, 인자 및 검증 규칙에 대한 전체 레퍼런스입니다."
 locale: "ko"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "e58a84b043a12e3a"
+canonicalSha256: "5f04126690cad39c"
 slug: "/ko/docs/reference/attribute-registry"
 ---
 
@@ -47,6 +47,31 @@ slug: "/ko/docs/reference/attribute-registry"
 `@offset(N)`, `@ignore`를 사용하십시오.
 
 :::
+
+## 빠른 시작 {#quick-start}
+
+어트리뷰트 레지스트리가 검사하는 레코드와 헬퍼 함수에 `@derive(Clone, PartialEq, Eq)`, `@repr(C)`, `@inline(always)`를 함께 적용해 보겠습니다:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type EndpointId is {
+    zone: UInt16,
+    node: UInt16,
+};
+
+@inline(always)
+fn is_primary(ep: &EndpointId) -> Bool {
+    ep.node == 0_u16
+}
+
+fn main() {
+    let ep = EndpointId { zone: 1_u16, node: 0_u16 };
+    assert(ep == ep.clone());
+    assert(is_primary(&ep));
+    print(f"attr-registry ok: {ep.zone}#{ep.node}");
+}
+```
 
 ## 파생(Derive) {#derive}
 

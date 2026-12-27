@@ -4,7 +4,7 @@ title: Квазицитирование, сплайсинг и гигиена
 description: 'Язык шаблонов quote { ... }, формы сплайсинга, QuoteBuilder и гигиена на основе множеств областей видимости (sets-of-scopes).'
 locale: "ru"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/ru/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -19,6 +19,27 @@ Verum предоставляет два способа конструирова�
 На этой странице описаны квазицитирование, каждый оператор сплайсинга из
 `grammar/verum.ebnf` и **модель гигиены на основе множеств областей видимости
 (sets-of-scopes)**, предотвращающая случайный захват имён.
+
+## Быстрый старт {#quick-start}
+
+Захватите написание идентификатора на уровне токенов во время компиляции с
+помощью `@stringify(...)` наряду с вычислением `@const` времени компиляции:
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }` — выражение потока токенов {#quote-a-token-stream-expression}
 

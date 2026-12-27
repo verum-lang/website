@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "alpha-cert / epsilon-cert 연산 정합성을 위한 표준 라이브러리 전달자, 3치 결정 가능성 판정 및 검증 수준입니다."
 locale: "ko"
 canonicalId: "verification/coherence"
-canonicalSha256: "a308a357c9b4cc85"
+canonicalSha256: "7f0b2d102a49e4b1"
 slug: "/ko/docs/verification/coherence"
 ---
 
@@ -15,6 +15,28 @@ VVA Part B의 **VVA-6** 장에서는 α-인증서와 ε-인증서를 연관 짓�
 명세합니다. 전체 커널 수준의 결정 규칙은 아직 보류 중이지만, 표준 라이브러리는
 사용자 코드와 감사 워커 모두가 소비하는 타입 지정 전달자 프로토콜, 왕복 증거
 표현, 3치(three-valued) 결정 가능성 판정 및 검증 수준 표면을 제공합니다.
+
+## 빠른 시작 {#quick-start}
+
+동일한 계약이 여러 검증 전략에 걸쳐 일관되게 해소되도록 `@verify(formal)` 아래에서 다중 절 사후 조건(`result >= a`, `result >= b`, `result >= 0`)을 증명해 보겠습니다:
+
+```verum
+@verify(formal)
+fn max_non_neg(a: Int, b: Int) -> Int
+    where ensures result >= a,
+          ensures result >= b,
+          ensures result >= 0
+{
+    let m = if a >= b { a } else { b };
+    if m < 0 { 0 } else { m }
+}
+
+fn main() {
+    assert_eq(max_non_neg(-5, -2), 0);
+    assert_eq(max_non_neg(3, 9), 9);
+    print(f"coherence ok: {max_non_neg(3, 9)}");
+}
+```
 
 ## 검증 사다리의 Coherent 전략 {#coherent-strategies-on-the-verification-ladder}
 

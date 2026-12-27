@@ -38,6 +38,31 @@ spelling; an `E4xx` means it found everything and the types disagree.
 | `E8xx` | FFI | Foreign boundary and ABI |
 | `E9xx` | Internal | Compiler bugs — please report |
 
+## Quick Start {#quick-start}
+
+Write exhaustive sum-type matches (preventing `E0601`) and qualified `let ... else`
+destructuring (avoiding `E429`) in a runnable diagnostic-clean example:
+
+```verum
+type ParseCode is Ok(Int) | BadToken(Text);
+
+fn render_code(c: &ParseCode) -> Text {
+    match c {
+        ParseCode.Ok(n) => f"ok:{n}",
+        ParseCode.BadToken(tok) => f"err:{tok}",
+    }
+}
+
+fn main() {
+    // Exhaustive match prevents E0601; qualified variant binding avoids E429
+    let res = ParseCode.Ok(200);
+    assert_eq(render_code(&res), "ok:200");
+    let Maybe.Some(v) = Maybe.Some(7) else { panic("missing") };
+    assert_eq(v, 7);
+    print(f"ref-diagnostics ok: {render_code(&res)}");
+}
+```
+
 ## Four-digit codes are a different scheme
 
 A code with FOUR digits after the `E` does not follow the table above, and

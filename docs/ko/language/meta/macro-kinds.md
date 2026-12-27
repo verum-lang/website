@@ -4,7 +4,7 @@ title: "네 가지 매크로 종류"
 description: "Verum의 파생, 속성, 함수형, 선언적 매크로 — 구문, 입력, 문법 프래그먼트 및 컴파일러 지원을 설명합니다."
 locale: "ko"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "6e4efa62e0fc8a59"
+canonicalSha256: "ac9dc96e960ad0d6"
 slug: "/ko/docs/language/meta/macro-kinds"
 ---
 
@@ -18,6 +18,26 @@ Verum은 네 가지 컴파일 타임 매크로 형식 전반에 걸쳐 통일된
 | **속성(Attribute)** | 항목에 `@name(args)` | 선언 속성 또는 `meta fn` 핸들러 | 어노테이션이 달린 / 변환된 항목 |
 | **함수형(Function-like)** | `@name(...)`, `@name[...]`, `@name{...}` | 컴파일러 메타 함수 또는 `meta fn` | 표현식, 문장 또는 항목 |
 | **선언적(Declarative)** | `@name(...)` | `meta name(params) { pattern => expr }` | 패턴으로 재작성된 표현식 |
+
+## 빠른 시작 {#quick-start}
+
+선언적 `@derive(...)` 속성 매크로와 내장 표현식 메타 함수(`@file()`)를 실행 가능한 모듈에서 함께 사용합니다:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
 
 ## 현재 종단 간 지원 vs 진단 항목 {#macro-support-matrix}
 

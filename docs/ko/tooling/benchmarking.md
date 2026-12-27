@@ -4,7 +4,7 @@ title: 지속적 벤치마킹
 description: "Verum 문서: 지속적 벤치마킹."
 locale: "ko"
 canonicalId: "tooling/benchmarking"
-canonicalSha256: "9b1d822a9a8acf5a"
+canonicalSha256: "5cd263c1077c6229"
 slug: "/ko/docs/tooling/benchmarking"
 ---
 
@@ -17,6 +17,31 @@ slug: "/ko/docs/tooling/benchmarking"
 
 핵심 목적은 **재현성**입니다. 누구나 스위트를 다시 실행하여
 수치를 검증할 수 있습니다. 마케팅성 주장 없이 검증 가능한 측정치만 다룹니다.
+
+## 빠른 시작 {#quick-start}
+
+`verum bench` 아래에 통계적 `@bench` 하네스를 연결하기 전에 `core.time.Instant`로 워크로드를 직접 측정해 보겠습니다:
+
+```verum
+mount core.time.{Instant};
+
+fn sum_prefix(n: Int) -> Int {
+    let mut acc = 0;
+    for i in 1..=n {
+        acc += i;
+    }
+    acc
+}
+
+fn main() {
+    let start = Instant.now();
+    let total = sum_prefix(1000);
+    let elapsed_ns = start.elapsed().as_nanos();
+    assert_eq(total, 500500);
+    assert(elapsed_ns >= 0);
+    print(f"benchmarking ok: total={total}");
+}
+```
 
 ## 개념 모델 {#mental-model}
 

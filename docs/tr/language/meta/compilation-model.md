@@ -4,7 +4,7 @@ title: Derleme Modeli
 description: "Verum derleyicisinin metaprogramlamayı nasıl zamanladığı — çok geçişli mimari, meta korumalı alanı (sandbox), belirlenimlilik garantileri ve kaynak sınırları."
 locale: "tr"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/tr/docs/language/meta/compilation-model"
 ---
 
@@ -15,6 +15,26 @@ Verum'un derleme ardışık düzeninin içine yerleştirilmiştir. Bu sayfa, der
 zamanı kodunun **ne zaman** çalıştığını, korumalı alanın (sandbox) **nelere**
 izin verip neleri yasakladığını ve her değerlendirmeyi **hangi** kaynak
 sınırlarının koruduğunu açıklar.
+
+## Hızlı Başlangıç {#quick-start}
+
+Derleme zamanı değerlendirmesi sırasında hizalanmış bir yerleşim sabiti hesaplayın
+ve aynı `@const` fonksiyonunu çalışma zamanında yeniden kullanın:
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## Tavuk-yumurta sorunu {#the-chicken-and-egg-problem}
 

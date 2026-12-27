@@ -4,7 +4,7 @@ title: "Die vier Makroarten"
 description: "Derive-, Attribut-, funktionsähnliche und deklarative Makros in Verum — Syntax, Eingaben, Grammatikfragmente und Compiler-Unterstützung."
 locale: "de"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "6e4efa62e0fc8a59"
+canonicalSha256: "ac9dc96e960ad0d6"
 slug: "/de/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,28 @@ Kompilierzeit-Makroformen hinweg. Es gibt nirgendwo in der Sprache ein
 | **Attribut** | `@name(args)` an einem Element | Deklarationsattribut oder `meta fn`-Handler | Annotierte / transformierte Elemente |
 | **Funktionsähnlich** | `@name(...)`, `@name[...]`, `@name{...}` | Compiler-Meta-Funktion oder `meta fn` | Ein Ausdruck, eine Anweisung oder ein Element |
 | **Deklarativ** | `@name(...)` | `meta name(params) { pattern => expr }` | Durch Muster umgeschriebener Ausdruck |
+
+## Schnellstart {#quick-start}
+
+Kombinieren Sie ein deklaratives `@derive(...)`-Attributmakro mit einer
+eingebauten Meta-Funktion auf Ausdrucksebene (`@file()`) in einem
+ausführbaren Modul:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
 
 ## Ende-zu-Ende unterstützt vs. heute diagnostiziert {#macro-support-matrix}
 

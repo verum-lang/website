@@ -4,7 +4,7 @@ title: "메타프로그래밍"
 description: "Verum 메타프로그래밍 시스템 — 어트리뷰트, 파생(derive), 매크로, 인용(quote), 리터럴 핸들러, 컴파일 타임 리플렉션을 하나로 통합하여 컴파일 타임과 런타임에 동일한 언어를 사용합니다."
 locale: "ko"
 canonicalId: "language/meta/overview"
-canonicalSha256: "8d70a524af044039"
+canonicalSha256: "431cd841884486af"
 slug: "/ko/docs/language/meta/overview"
 ---
 
@@ -15,6 +15,26 @@ Verum의 메타프로그래밍은 별도의 방언이 아닙니다. **컴파일 
 이 페이지는 해당 하위 시스템의 전체 지도입니다. `@attribute`, `@derive`, `@cfg(...)`, `@const(...)`, `sql#"..."`, `f"..."`, `meta fn`, `quote { ... }` 등 Verum의 모든 컴파일 타임 표면 형식은 여기에 설명된 메커니즘을 통해 처리됩니다.
 
 컴파일 타임 평가는 표현식 형식의 일부 하위 집합만 지원하며, 문법이 허용된다고 해서 평가기 지원이 보장되는 것은 아닙니다. 괄호는 계산을 보존합니다. 지원되지 않는 평가는 암묵적 인용(quotation) 대신 진단을 생성하므로, 평가된 값이 아니라 구문(syntax) 자체가 결과여야 할 때는 `quote { ... }`를 사용해야 합니다. 인스턴스화되지 않은 제네릭 매개변수를 가진 메타 선언은 값 매개변수가 없다는 이유만으로 실행되지 않습니다.
+
+## 빠른 시작 {#quick-start}
+
+컴파일 타임에 `@const` 함수를 평가하여 `const` 항목을 채우고 `@file()`로 컴파일 타임 소스 메타데이터를 확인합니다:
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
 
 ## 컴파일 타임 Verum이 제공하는 기능 {#what-compile-time-verum-gives-you}
 

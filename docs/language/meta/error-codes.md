@@ -19,6 +19,21 @@ This page documents every code emitted by:
 3. **Meta linter** (`crates/verum_compiler/src/meta/linter/`) — security and
    safety checks on `meta fn` bodies.
 
+## Quick Start {#quick-start}
+
+Call implemented expression-position meta-functions (`@file()`, `@stringify(...)`)
+whose exact arities are validated by the compiler registry:
+
+```verum
+fn main() {
+    let src_file = @file();
+    let label = @stringify(meta_ok);
+    assert(src_file.len() > 0);
+    assert_eq(label, "meta_ok");
+    print(f"meta-errors ok: {label} in {src_file}");
+}
+```
+
 ## Expression-position meta-function errors (`E0410`, `E0441`–`E0446`)
 
 Validated against the single `verum_ast::meta_fn::REGISTRY` authority before

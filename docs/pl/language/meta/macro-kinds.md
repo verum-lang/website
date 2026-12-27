@@ -4,7 +4,7 @@ title: "Cztery rodzaje makr"
 description: "Makra wyprowadzające, atrybutowe, funkcjopodobne i deklaratywne w Verum — składnia, dane wejściowe, fragmenty gramatyki oraz wsparcie kompilatora."
 locale: "pl"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "6e4efa62e0fc8a59"
+canonicalSha256: "ac9dc96e960ad0d6"
 slug: "/pl/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,27 @@ procedura obsługi czasu kompilacji jest deklarowana za pomocą `meta`.
 | **Atrybutowe** | `@name(args)` na elemencie | Atrybut deklaracji lub procedura obsługi `meta fn` | Element(y) z adnotacją / przekształcone |
 | **Funkcjopodobne** | `@name(...)`, `@name[...]`, `@name{...}` | Metafunkcja kompilatora lub `meta fn` | Wyrażenie, instrukcja lub element |
 | **Deklaratywne** | `@name(...)` | `meta name(params) { pattern => expr }` | Wyrażenie przepisane wzorcem |
+
+## Szybki start {#quick-start}
+
+Połącz deklaratywne makro atrybutowe `@derive(...)` z wbudowaną metafunkcją
+wyrażenia (`@file()`) w uruchamialnym module:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
 
 ## Obsługa pełna vs diagnostyka na dziś {#macro-support-matrix}
 

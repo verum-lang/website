@@ -4,13 +4,33 @@ title: Modèle de compilation
 description: Comment le compilateur Verum ordonnance la métaprogrammation — architecture multipasse, bac à sable méta, garanties de déterminisme et limites de ressources.
 locale: "fr"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/fr/docs/language/meta/compilation-model"
 ---
 
 # Le modèle de compilation de la métaprogrammation {#the-metaprogramming-compilation-model}
 
 La métaprogrammation est intégrée directement dans le pipeline de compilation de Verum plutôt que greffée comme un préprocesseur textuel. Cette page explique **quand** le code exécuté à la compilation s’exécute, **ce que** le bac à sable autorise et interdit, et **quelles** limites de ressources encadrent chaque évaluation.
+
+## Démarrage rapide {#quick-start}
+
+Calculez une constante de disposition alignée lors de l’évaluation à la
+compilation et réutilisez la même fonction `@const` à l’exécution :
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## Le problème de l’œuf et de la poule {#the-chicken-and-egg-problem}
 

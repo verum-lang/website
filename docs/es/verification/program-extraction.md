@@ -4,13 +4,34 @@ title: Extracción de programas
 description: "Elevación Curry-Howard de pruebas constructivas a código ejecutable (Verum / OCaml / Lean / Coq), con envoltorios de enlace nativo mediante realize=."
 locale: "es"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "ff13958d58c250a6"
+canonicalSha256: "138abd368521dffd"
 slug: "/es/docs/verification/program-extraction"
 ---
 
 # Extracción de programas {#program-extraction}
 
 `verum extract` recorre cada marcador `@extract` / `@extract_witness` / `@extract_contract` en su proyecto y emite el **contenido computacional** de cada declaración marcada como código ejecutable del lenguaje destino. Es el complemento operativo de `verum export` (que exporta `typed-ir` y `owl2-fs`, mientras rechaza formatos de certificados de asistentes de pruebas externos con código de salida `106`; véase [Exportación de pruebas](./proof-export.md)).
+
+## Inicio rápido {#quick-start}
+
+Extraiga código ejecutable directamente a partir de una función pura verificada formalmente
+cuyas obligaciones de prueba se borran en tiempo de ejecución:
+
+```verum
+@verify(formal)
+pure fn min_pair(a: Int, b: Int) -> Int
+    where ensures result <= a,
+          ensures result <= b
+{
+    if a <= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(min_pair(14, 9), 9);
+    assert_eq(min_pair(-3, 5), -3);
+    print(f"extraction ok: {min_pair(14, 9)}");
+}
+```
 
 ## 1. Fundamento teórico: la correspondencia de Curry-Howard {#1-theoretical-underpinning-the-curry-howard-correspondence}
 

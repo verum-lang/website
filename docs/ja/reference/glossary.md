@@ -4,13 +4,35 @@ title: 用語集
 description: "Verum ドキュメント: 用語集。"
 locale: "ja"
 canonicalId: "reference/glossary"
-canonicalSha256: "7acf579ff3ccd10f"
+canonicalSha256: "5308b8cb49b0c233"
 slug: "/ja/docs/reference/glossary"
 ---
 
 # 用語集 {#glossary}
 
 Verum のドキュメント全体で登場する用語と、その厳密な意味をまとめています。
+
+## クイックスタート {#quick-start}
+
+Verum の 4 つの基本用語（篩型 `Score`、直和型 `Outcome`、パターンテスト `is`、および純粋な評価関数）を 1 つの実行可能なスニペットでまとめて確認します:
+
+```verum
+type Score is Int { 0 <= self && self <= 100 };
+
+type Outcome is Pass(Score) | Retry;
+
+fn evaluate(raw: Score) -> Outcome {
+    if raw >= 60 { Outcome.Pass(raw) } else { Outcome.Retry }
+}
+
+fn main() {
+    let s: Score = 88;
+    assert(evaluate(s) is Outcome.Pass(_));
+    let low: Score = 40;
+    assert(evaluate(low) is Outcome.Retry);
+    print(f"glossary ok: score={s}");
+}
+```
 
 ## A {#a}
 

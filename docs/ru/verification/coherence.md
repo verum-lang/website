@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Носители стандартной библиотеки, трёхзначные вердикты разрешимости и уровни верификации для операционной когерентности alpha-cert / epsilon-cert."
 locale: "ru"
 canonicalId: "verification/coherence"
-canonicalSha256: "a308a357c9b4cc85"
+canonicalSha256: "7f0b2d102a49e4b1"
 slug: "/ru/docs/verification/coherence"
 ---
 
@@ -17,6 +17,30 @@ slug: "/ru/docs/verification/coherence"
 типизированный протокол-носитель, представление свидетеля кругового обхода,
 трёхзначный вердикт разрешимости и поверхность уровней верификации, с которыми
 работают и пользовательский код, и обходчик аудита.
+
+## Быстрый старт {#quick-start}
+
+Докажите составное постусловие (`result >= a`, `result >= b`, `result >= 0`) под
+`@verify(formal)`, чтобы этот контракт согласованно разрешался между стратегиями
+верификации:
+
+```verum
+@verify(formal)
+fn max_non_neg(a: Int, b: Int) -> Int
+    where ensures result >= a,
+          ensures result >= b,
+          ensures result >= 0
+{
+    let m = if a >= b { a } else { b };
+    if m < 0 { 0 } else { m }
+}
+
+fn main() {
+    assert_eq(max_non_neg(-5, -2), 0);
+    assert_eq(max_non_neg(3, 9), 9);
+    print(f"coherence ok: {max_non_neg(3, 9)}");
+}
+```
 
 ## Когерентные стратегии на лестнице верификации {#coherent-strategies-on-the-verification-ladder}
 

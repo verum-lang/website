@@ -4,7 +4,7 @@ title: 빌드 시스템
 description: "Verum 문서: 빌드 시스템."
 locale: "ko"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8d34d96ad81ea800"
+canonicalSha256: "f5e0b6fc763e98c9"
 slug: "/ko/docs/tooling/build-system"
 ---
 
@@ -12,6 +12,20 @@ slug: "/ko/docs/tooling/build-system"
 
 `verum build`는 증분 실행 및 병렬 실행과 함께 전체 컴파일 파이프라인
 ([아키텍처](/ko/docs/architecture/compilation-pipeline) 참조)을 실행합니다.
+
+## 빠른 시작 {#quick-start}
+
+`verum run --interp` 또는 `verum build` 환경에서 컴파일 타임 상수(`const`)와 소스 메타데이터(`@file()`)를 사용하는 최소한의 독립 실행형 모듈을 검증해 보겠습니다:
+
+```verum
+const PROFILE_TIER: Int = 1;
+
+fn main() {
+    assert_eq(PROFILE_TIER, 1);
+    assert(@file().len() > 0);
+    print(f"build-system ok: tier={PROFILE_TIER}");
+}
+```
 
 ## 프로파일 {#profiles}
 

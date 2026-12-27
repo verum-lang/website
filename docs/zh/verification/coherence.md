@@ -4,13 +4,35 @@ sidebar_position: 20
 description: "α-cert / ε-cert 操作一致性的标准库载体、三值可判定性裁决以及验证级别。"
 locale: "zh"
 canonicalId: "verification/coherence"
-canonicalSha256: "a308a357c9b4cc85"
+canonicalSha256: "7f0b2d102a49e4b1"
 slug: "/zh/docs/verification/coherence"
 ---
 
 # 操作一致性（VVA-6 标准库接口） {#operational-coherence-vva-6-stdlib-surface}
 
 VVA Part B 的 **VVA-6** 章节规范了一种操作一致性纪律，用于关联 α-证书（α-certificates）与 ε-证书（ε-certificates）（即 MSFS §10 与 Diakrisis 18.T₁ / 18.T₂ / 18.T₃ 中的 AC/OC 对偶性）。在完整的内核级判定规则尚待落地期间，标准库提供了由用户代码和审计遍历器共同消费的类型化载体协议、往返见证表示、三值可判定性裁决以及验证级别接口。
+
+## 快速开始 {#quick-start}
+
+在 `@verify(formal)` 下证明多子句后置条件（`result >= a`、`result >= b`、`result >= 0`），使同一契约能够跨验证策略一致地消解：
+
+```verum
+@verify(formal)
+fn max_non_neg(a: Int, b: Int) -> Int
+    where ensures result >= a,
+          ensures result >= b,
+          ensures result >= 0
+{
+    let m = if a >= b { a } else { b };
+    if m < 0 { 0 } else { m }
+}
+
+fn main() {
+    assert_eq(max_non_neg(-5, -2), 0);
+    assert_eq(max_non_neg(3, 9), 9);
+    print(f"coherence ok: {max_non_neg(3, 9)}");
+}
+```
 
 ## 验证阶梯上的一致性策略 {#coherent-strategies-on-the-verification-ladder}
 

@@ -4,11 +4,35 @@ title: FAQ
 description: "Risposte alle domande che ti sei posto prima di installare."
 locale: "it"
 canonicalId: "guides/faq"
-canonicalSha256: "3ce12e93edbaab4b"
+canonicalSha256: "a56cad230f99a890"
 slug: "/it/docs/guides/faq"
 ---
 
 # Domande frequenti {#frequently-asked-questions}
+
+## Avvio rapido {#quick-start}
+
+Combina un tipo di raffinamento (`MetricValue`), collezioni semantiche
+(`List<T>`) e riferimenti in prestito predefiniti di Livello 0
+(`&List<MetricValue>`) in un esempio minimo eseguibile:
+
+```verum
+type MetricValue is Int { self >= 0 };
+
+fn total_cost(items: &List<MetricValue>) -> Int {
+    let mut sum = 0;
+    for item in items {
+        sum += *item;
+    }
+    sum
+}
+
+fn main() {
+    let items: List<MetricValue> = List.from([10, 20, 12]);
+    assert_eq(total_cost(&items), 42);
+    print(f"faq ok: total={total_cost(&items)}");
+}
+```
 
 ## Linguaggio {#language}
 

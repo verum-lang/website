@@ -14,6 +14,28 @@ This page describes the host CLI schema. The Verum-side
 [`core.cog.manifest` API](/docs/stdlib/cog#manifest) has a separate schema and
 is not the parser used by the host CLI.
 
+## Quick Start {#quick-start}
+
+Model dev and release profile settings in Verum code alongside your project's
+`Verum.toml` manifest:
+
+```verum
+type BuildProfile is Dev | Release;
+
+fn opt_level(profile: BuildProfile) -> Int {
+    match profile {
+        BuildProfile.Dev => 0,
+        BuildProfile.Release => 3,
+    }
+}
+
+fn main() {
+    assert_eq(opt_level(BuildProfile.Dev), 0);
+    assert_eq(opt_level(BuildProfile.Release), 3);
+    print(f"verum-toml ok: release O{opt_level(BuildProfile.Release)}");
+}
+```
+
 ## Minimal example
 
 ```toml

@@ -24,6 +24,27 @@ use `quote { ... }` when the result should be syntax rather than an evaluated
 value. Meta declarations with uninstantiated generic parameters are not
 executed merely because they have no value parameters.
 
+## Quick Start {#quick-start}
+
+Evaluate a `@const` function at compile time to populate a `const` item and
+inspect compile-time source metadata with `@file()`:
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
+
 ## What compile-time Verum gives you
 
 Four capabilities, in increasing order of expressiveness:

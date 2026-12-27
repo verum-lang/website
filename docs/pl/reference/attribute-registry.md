@@ -4,7 +4,7 @@ title: Rejestr atrybutów
 description: "Pełna dokumentacja referencyjna atrybutów deklaracji języka Verum, prawidłowych celów, argumentów i reguł walidacji."
 locale: "pl"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "e58a84b043a12e3a"
+canonicalSha256: "5f04126690cad39c"
 slug: "/pl/docs/reference/attribute-registry"
 ---
 
@@ -51,6 +51,32 @@ oraz `@interpolation_handler("name")` — wszystkie z nich są zarejestrowane.
 Używaj kanonicznych zapisów `@noreturn`, `@offset(N)` oraz `@ignore`.
 
 :::
+
+## Szybki start {#quick-start}
+
+Połącz `@derive(Clone, PartialEq, Eq)`, `@repr(C)` oraz `@inline(always)` na
+rekordzie i funkcji pomocniczej sprawdzanych przez rejestr atrybutów:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type EndpointId is {
+    zone: UInt16,
+    node: UInt16,
+};
+
+@inline(always)
+fn is_primary(ep: &EndpointId) -> Bool {
+    ep.node == 0_u16
+}
+
+fn main() {
+    let ep = EndpointId { zone: 1_u16, node: 0_u16 };
+    assert(ep == ep.clone());
+    assert(is_primary(&ep));
+    print(f"attr-registry ok: {ep.zone}#{ep.node}");
+}
+```
 
 ## Derywacja (`@derive`) {#derive}
 

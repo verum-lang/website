@@ -4,7 +4,7 @@ title: "Çok Aşamalı Alıntılama"
 description: "Verum'da N seviyeli aşamalı metaprogramlama — meta(N), quote(M), aşamalar arası lift, $(stage N){ ... } ve $$ kaçışları."
 locale: "tr"
 canonicalId: "language/meta/staging"
-canonicalSha256: "27ff2aeaa1e1975b"
+canonicalSha256: "ae1a75c5dc560a1c"
 slug: "/tr/docs/language/meta/staging"
 ---
 
@@ -15,6 +15,27 @@ Tek aşamalı metaprogramlamada bir `meta fn` **aşama 1**'de çalışır ve
 alıntılamaya** (N-stage quoting) genelleştirir: aşama-2 bir işlev aşama-1 meta
 işlevler üretir, aşama-3 bir işlev aşama-2 işlevler üretir ve bu böyle devam
 eder.
+
+## Hızlı Başlangıç {#quick-start}
+
+Derleme zamanı aşamalandırmasını (`const` sabitlerine değerlendirilen `@const fn`)
+`fn main()` içindeki aşama-0 çalışma zamanı yürütmesinden ayırın:
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
 
 ## Aşamalar ve aşama aritmetiği {#stages-and-stage-arithmetic}
 

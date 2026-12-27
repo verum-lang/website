@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Носії стандартної бібліотеки, тризначні вердикти розв'язності та рівні верифікації для операційної когерентності alpha-cert / epsilon-cert."
 locale: "uk"
 canonicalId: "verification/coherence"
-canonicalSha256: "a308a357c9b4cc85"
+canonicalSha256: "7f0b2d102a49e4b1"
 slug: "/uk/docs/verification/coherence"
 ---
 
@@ -17,6 +17,30 @@ MSFS §10 та Diakrisis 18.T₁ / 18.T₂ / 18.T₃). Поки повне пр�
 типізований протокол-носій, подання свідчення туди-й-назад (round-trip),
 тризначний вердикт розв'язності та інтерфейс рівнів верифікації, якими
 користуються як код користувача, так і обхідник аудиту.
+
+## Швидкий старт {#quick-start}
+
+Доведіть багатоумовну післяумову (`result >= a`, `result >= b`, `result >= 0`)
+із `@verify(formal)`, щоб той самий контракт узгоджено виконувався в усіх
+стратегіях верифікації:
+
+```verum
+@verify(formal)
+fn max_non_neg(a: Int, b: Int) -> Int
+    where ensures result >= a,
+          ensures result >= b,
+          ensures result >= 0
+{
+    let m = if a >= b { a } else { b };
+    if m < 0 { 0 } else { m }
+}
+
+fn main() {
+    assert_eq(max_non_neg(-5, -2), 0);
+    assert_eq(max_non_neg(3, 9), 9);
+    print(f"coherence ok: {max_non_neg(3, 9)}");
+}
+```
 
 ## Когерентні стратегії на драбині верифікації {#coherent-strategies-on-the-verification-ladder}
 

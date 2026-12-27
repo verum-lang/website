@@ -4,7 +4,7 @@ title: Diagnostica dei crash
 description: Come la toolchain Verum cattura panic e segnali fatali e come ispezionare i report strutturati dei crash generati.
 locale: "it"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/it/docs/tooling/diagnostics"
 ---
 
@@ -36,6 +36,27 @@ il reporter conserva gli ultimi 50 report ed elimina a rotazione quelli più vec
 
 Il sottocomando `verum diagnose` è l'interfaccia rivolta all'utente per
 l'archivio dei report — elencare, mostrare, sanificare, impacchettare e inviare.
+
+## Avvio rapido {#quick-start}
+
+Assembla un `PanicReport` strutturato con `Location` e metadati del thread da
+`core.diagnostics` e ispeziona il suo contesto formattato `file:line:column`:
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## Struttura dei report {#report-layout}
 

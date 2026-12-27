@@ -4,7 +4,7 @@ title: Модель компиляции
 description: "Как компилятор Verum планирует метапрограммирование: многопроходная архитектура, песочница метапрограммирования, гарантии детерминизма и ограничения ресурсов."
 locale: "ru"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/ru/docs/language/meta/compilation-model"
 ---
 
@@ -14,6 +14,26 @@ slug: "/ru/docs/language/meta/compilation-model"
 сбоку в виде текстового препроцессора. На этой странице объясняется, **когда**
 выполняется код времени компиляции, **что** песочница разрешает и запрещает,
 и **какие** ограничения ресурсов защищают каждое вычисление.
+
+## Быстрый старт {#quick-start}
+
+Вычислите выровненную константу компоновки во время компиляции и используйте
+ту же функцию `@const` во время выполнения:
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## Проблема курицы и яйца {#the-chicken-and-egg-problem}
 

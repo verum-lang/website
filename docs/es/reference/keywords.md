@@ -4,7 +4,7 @@ title: Palabras clave
 description: Referencia completa de 3 niveles de las palabras clave reservadas, no enlazables y contextuales de Verum.
 locale: "es"
 canonicalId: "reference/keywords"
-canonicalSha256: "9bfc11ff4bf7587a"
+canonicalSha256: "d34372ffb1a2f2de"
 slug: "/es/docs/reference/keywords"
 ---
 
@@ -45,6 +45,32 @@ largo que comience por una palabra clave —como `fn_pointer`, `is_valid`,
 :::
 
 ---
+
+## Inicio rápido {#quick-start}
+
+Observa las tres palabras clave reservadas centrales de Verum (`let`, `fn`,
+`is`) junto con la coincidencia de tipos suma y los identificadores
+contextuales (`status`, `ready`):
+
+```verum
+type Status is Ready | Busy(Int);
+
+fn describe(s: &Status) -> Text {
+    match s {
+        Status.Ready => "ready",
+        Status.Busy(n) => f"busy:{n}",
+    }
+}
+
+fn main() {
+    // Only let, fn, and is are core vocabulary; contextual names remain usable
+    let status = Status.Busy(3);
+    let ready = status is Status.Ready;
+    assert(!ready);
+    assert_eq(describe(&status), "busy:3");
+    print(f"keywords ok: {describe(&status)}");
+}
+```
 
 ## Nivel 1 — Palabras clave reservadas centrales (3) {#tier-1-core-reserved-keywords-3}
 

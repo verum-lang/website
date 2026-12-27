@@ -4,11 +4,33 @@ title: 常见问题
 description: 在你安装之前就可能想问的问题解答。
 locale: "zh"
 canonicalId: "guides/faq"
-canonicalSha256: "3ce12e93edbaab4b"
+canonicalSha256: "a56cad230f99a890"
 slug: "/zh/docs/guides/faq"
 ---
 
 # 常见问题 {#frequently-asked-questions}
+
+## 快速开始 {#quick-start}
+
+在一个最小的可运行示例中结合精化类型（`MetricValue`）、语义集合（`List<T>`）以及默认的 Tier 0 借用引用（`&List<MetricValue>`）：
+
+```verum
+type MetricValue is Int { self >= 0 };
+
+fn total_cost(items: &List<MetricValue>) -> Int {
+    let mut sum = 0;
+    for item in items {
+        sum += *item;
+    }
+    sum
+}
+
+fn main() {
+    let items: List<MetricValue> = List.from([10, 20, 12]);
+    assert_eq(total_cost(&items), 42);
+    print(f"faq ok: total={total_cost(&items)}");
+}
+```
 
 ## 语言 {#language}
 

@@ -4,7 +4,7 @@ title: Diagnostik Meta
 description: "Referensi lengkap kode galat sistem meta (M0xx–M6xx), galat fungsi-meta posisi-ekspresi (E0410, E0441–E0446), peringatan atribut (W0400–W0403), peringatan tahap (W1000–W1002), dan anjuran linter-meta."
 locale: "id"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "7c298ecdcb438e61"
+canonicalSha256: "612e7e3ea94f4c53"
 slug: "/id/docs/language/meta/error-codes"
 ---
 
@@ -22,6 +22,21 @@ Halaman ini mendokumentasikan setiap kode yang dipancarkan oleh:
    (`crates/verum_compiler/src/meta/error.rs::MetaError`) — `M001`–`M607`.
 3. **Linter meta** (`crates/verum_compiler/src/meta/linter/`) — pemeriksaan
    keamanan dan keselamatan pada tubuh `meta fn`.
+
+## Mulai cepat {#quick-start}
+
+Panggil fungsi-meta posisi-ekspresi yang telah diimplementasikan (`@file()`,
+`@stringify(...)`) dengan aritas tepatnya divalidasi oleh registri kompilator:
+
+```verum
+fn main() {
+    let src_file = @file();
+    let label = @stringify(meta_ok);
+    assert(src_file.len() > 0);
+    assert_eq(label, "meta_ok");
+    print(f"meta-errors ok: {label} in {src_file}");
+}
+```
 
 ## Galat fungsi-meta posisi-ekspresi (`E0410`, `E0441`–`E0446`) {#expression-position-meta-function-errors-e0410-e0441-e0446}
 

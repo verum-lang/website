@@ -4,7 +4,7 @@ title: Метапрограммирование
 description: 'Система метапрограммирования Verum — единый язык для времени компиляции и времени выполнения, объединяющий атрибуты, derive-макросы, макросы, квазицитирование (quote), обработчики литералов и рефлексию времени компиляции.'
 locale: "ru"
 canonicalId: "language/meta/overview"
-canonicalSha256: "8d70a524af044039"
+canonicalSha256: "431cd841884486af"
 slug: "/ru/docs/language/meta/overview"
 ---
 
@@ -29,6 +29,27 @@ slug: "/ru/docs/language/meta/overview"
 быть синтаксис, а не вычисленное значение. Метаобъявления с неинстанцированными
 обобщёнными параметрами не выполняются лишь потому, что у них нет параметров
 значений.
+
+## Быстрый старт {#quick-start}
+
+Вычислите функцию `@const` во время компиляции для заполнения элемента `const`
+и получите метаданные исходного файла времени компиляции с помощью `@file()`:
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
 
 ## Что даёт Verum времени компиляции {#what-compile-time-verum-gives-you}
 

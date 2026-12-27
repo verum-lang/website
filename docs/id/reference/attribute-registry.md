@@ -4,7 +4,7 @@ title: Registri Atribut
 description: "Referensi lengkap atribut deklarasi Verum, target yang valid, argumen, dan aturan validasinya."
 locale: "id"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "e58a84b043a12e3a"
+canonicalSha256: "5f04126690cad39c"
 slug: "/id/docs/reference/attribute-registry"
 ---
 
@@ -51,6 +51,32 @@ dan `@interpolation_handler("name")` — semuanya terdaftar. Gunakan
 penulisan kanonis `@noreturn`, `@offset(N)`, dan `@ignore`.
 
 :::
+
+## Mulai cepat {#quick-start}
+
+Gabungkan `@derive(Clone, PartialEq, Eq)`, `@repr(C)`, dan `@inline(always)` pada sebuah
+rekaman dan fungsi pembantu yang diperiksa oleh registri atribut:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type EndpointId is {
+    zone: UInt16,
+    node: UInt16,
+};
+
+@inline(always)
+fn is_primary(ep: &EndpointId) -> Bool {
+    ep.node == 0_u16
+}
+
+fn main() {
+    let ep = EndpointId { zone: 1_u16, node: 0_u16 };
+    assert(ep == ep.clone());
+    assert(is_primary(&ep));
+    print(f"attr-registry ok: {ep.zone}#{ep.node}");
+}
+```
 
 ## Derivasi {#derive}
 

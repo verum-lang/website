@@ -4,13 +4,35 @@ title: "詞彙表"
 description: "Verum 文件：詞彙表。"
 locale: "zh-tw"
 canonicalId: "reference/glossary"
-canonicalSha256: "7acf579ff3ccd10f"
+canonicalSha256: "5308b8cb49b0c233"
 slug: "/zh-tw/docs/reference/glossary"
 ---
 
 # 詞彙表 {#glossary}
 
 貫穿 Verum 文件的各個術語及其精確定義。
+
+## 快速開始 {#quick-start}
+
+在單一可執行的程式碼片段中一次檢視四個基礎 Verum 術語：精化型別（`Score`）、和型別（`Outcome`）、模式測試（`is`）以及純函式求值器：
+
+```verum
+type Score is Int { 0 <= self && self <= 100 };
+
+type Outcome is Pass(Score) | Retry;
+
+fn evaluate(raw: Score) -> Outcome {
+    if raw >= 60 { Outcome.Pass(raw) } else { Outcome.Retry }
+}
+
+fn main() {
+    let s: Score = 88;
+    assert(evaluate(s) is Outcome.Pass(_));
+    let low: Score = 40;
+    assert(evaluate(low) is Outcome.Retry);
+    print(f"glossary ok: score={s}");
+}
+```
 
 ## A {#a}
 

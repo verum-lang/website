@@ -4,7 +4,7 @@ title: Metaprogramación
 description: El sistema de metaprogramación de Verum — un único lenguaje utilizado en tiempo de compilación y de ejecución, que unifica atributos, derives, macros, citas, manejadores de literales y reflexión en tiempo de compilación.
 locale: "es"
 canonicalId: "language/meta/overview"
-canonicalSha256: "8d70a524af044039"
+canonicalSha256: "431cd841884486af"
 slug: "/es/docs/language/meta/overview"
 ---
 
@@ -15,6 +15,28 @@ La metaprogramación en Verum no es un dialecto separado. **El lenguaje que util
 Esta página es el mapa del subsistema. Toda forma superficial en tiempo de compilación en Verum —`@attribute`, `@derive`, `@cfg(...)`, `@const(...)`, `sql#"..."`, `f"..."`, `meta fn` y `quote { ... }`— se resuelve a través de la maquinaria descrita aquí.
 
 La evaluación en tiempo de compilación admite un subconjunto de formas de expresión; aceptar la sintaxis no implica soporte del evaluador. Los paréntesis preservan el cálculo. La evaluación no soportada produce un diagnóstico en lugar de una cita implícita: utilice `quote { ... }` cuando el resultado deba ser sintaxis en lugar de un valor evaluado. Las declaraciones meta con parámetros genéricos sin instanciar no se ejecutan simplemente por carecer de parámetros de valor.
+
+## Inicio rápido {#quick-start}
+
+Evalúe una función `@const` en tiempo de compilación para rellenar un elemento
+`const` e inspeccionar los metadatos del código fuente en tiempo de compilación
+con `@file()`:
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
 
 ## Qué le ofrece Verum en tiempo de compilación {#what-compile-time-verum-gives-you}
 

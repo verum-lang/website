@@ -4,7 +4,7 @@ title: Empat Jenis Makro
 description: "Makro derive, atribut, mirip-fungsi, dan deklaratif di Verum — sintaks, masukan, fragmen tata bahasa, dan dukungan kompilator."
 locale: "id"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "6e4efa62e0fc8a59"
+canonicalSha256: "ac9dc96e960ad0d6"
 slug: "/id/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,27 @@ ini; setiap handler waktu-kompilasi dideklarasikan menggunakan `meta`.
 | **Atribut** | `@name(args)` pada item | Atribut deklarasi atau handler `meta fn` | Item yang dianotasi / ditransformasi |
 | **Mirip-fungsi** | `@name(...)`, `@name[...]`, `@name{...}` | Fungsi-meta kompilator atau `meta fn` | Ekspresi, pernyataan, atau item |
 | **Deklaratif** | `@name(...)` | `meta name(params) { pattern => expr }` | Ekspresi yang ditulis ulang berdasarkan pola |
+
+## Mulai cepat {#quick-start}
+
+Gabungkan makro atribut deklaratif `@derive(...)` dengan fungsi-meta
+ekspresi bawaan (`@file()`) dalam sebuah modul yang dapat dijalankan:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
 
 ## Didukung ujung-ke-ujung vs didiagnosis saat ini {#macro-support-matrix}
 

@@ -4,7 +4,7 @@ title: 四種巨集種類
 description: Verum 中的衍生、屬性、類函式與宣告式巨集 — 語法、輸入、文法片段與編譯器支援。
 locale: "zh-tw"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "6e4efa62e0fc8a59"
+canonicalSha256: "ac9dc96e960ad0d6"
 slug: "/zh-tw/docs/language/meta/macro-kinds"
 ---
 
@@ -18,6 +18,26 @@ Verum 在四種編譯期巨集形式上採用統一的 `@` 前綴表面語法。
 | **屬性（Attribute）** | 項目上的 `@name(args)` | 宣告屬性或 `meta fn` 處理器 | 經註記／轉換的項目 |
 | **類函式（Function-like）** | `@name(...)`、`@name[...]`、`@name{...}` | 編譯器元函式或 `meta fn` | 運算式、陳述式或項目 |
 | **宣告式（Declarative）** | `@name(...)` | `meta name(params) { pattern => expr }` | 經模式改寫的運算式 |
+
+## 快速入門 {#quick-start}
+
+在可執行的模組中結合宣告式 `@derive(...)` 屬性巨集與內建運算式元函式（`@file()`）：
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
 
 ## 目前支援端對端執行與僅診斷的形式 {#macro-support-matrix}
 

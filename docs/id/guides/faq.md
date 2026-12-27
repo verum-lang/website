@@ -4,11 +4,35 @@ title: FAQ
 description: Jawaban atas pertanyaan yang Anda ajukan sebelum memasang.
 locale: "id"
 canonicalId: "guides/faq"
-canonicalSha256: "3ce12e93edbaab4b"
+canonicalSha256: "a56cad230f99a890"
 slug: "/id/docs/guides/faq"
 ---
 
 # Pertanyaan yang Sering Diajukan {#frequently-asked-questions}
+
+## Mulai cepat {#quick-start}
+
+Gabungkan tipe penyempurnaan (`MetricValue`), koleksi semantik (`List<T>`),
+dan referensi pinjaman Tingkat 0 bawaan (`&List<MetricValue>`) dalam contoh
+minimal yang dapat dijalankan:
+
+```verum
+type MetricValue is Int { self >= 0 };
+
+fn total_cost(items: &List<MetricValue>) -> Int {
+    let mut sum = 0;
+    for item in items {
+        sum += *item;
+    }
+    sum
+}
+
+fn main() {
+    let items: List<MetricValue> = List.from([10, 20, 12]);
+    assert_eq(total_cost(&items), 42);
+    print(f"faq ok: total={total_cost(&items)}");
+}
+```
 
 ## Bahasa {#language}
 

@@ -4,7 +4,7 @@ title: Diagnósticos de falha
 description: Como o conjunto de ferramentas Verum captura pânicos e sinais fatais, e como inspecionar os relatórios estruturados de falha que ele produz.
 locale: "pt-br"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/pt-br/docs/tooling/diagnostics"
 ---
 
@@ -43,6 +43,27 @@ fora.
 O subcomando `verum diagnose` é a interface voltada ao usuário para o
 repositório de relatórios — listar, exibir, sanitizar, empacotar e
 enviar.
+
+## Início rápido {#quick-start}
+
+Monte um `PanicReport` estruturado com `Location` e metadados de thread de
+`core.diagnostics` e inspecione seu contexto formatado `file:line:column`:
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## Estrutura do relatório {#report-layout}
 

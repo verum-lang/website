@@ -4,7 +4,7 @@ title: "Program çıkarımı"
 description: "Yapıcı kanıtların Curry-Howard yükseltmesiyle çalıştırılabilir koda (Verum / OCaml / Lean / Coq) dönüştürülmesi ve realize= üzerinden yerel bağlama sarmalayıcıları."
 locale: "tr"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "ff13958d58c250a6"
+canonicalSha256: "138abd368521dffd"
 slug: "/tr/docs/verification/program-extraction"
 ---
 
@@ -16,6 +16,27 @@ slug: "/tr/docs/verification/program-extraction"
 `typed-ir` ve `owl2-fs` dışa aktarırken dış kanıt yardımcısı sertifika
 biçimlerini çıkış kodu `106` ile reddeden `verum export` komutunun
 işlemsel tamamlayıcısıdır (bkz. [Kanıt dışa aktarımı](./proof-export.md)).
+
+## Hızlı başlangıç {#quick-start}
+
+Kanıt yükümlülükleri çalışma zamanında silinen biçimsel olarak doğrulanmış
+saf bir işlevden doğrudan çalıştırılabilir kod çıkarın:
+
+```verum
+@verify(formal)
+pure fn min_pair(a: Int, b: Int) -> Int
+    where ensures result <= a,
+          ensures result <= b
+{
+    if a <= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(min_pair(14, 9), 9);
+    assert_eq(min_pair(-3, 5), -3);
+    print(f"extraction ok: {min_pair(14, 9)}");
+}
+```
 
 ## 1. Kuramsal temel — Curry-Howard karşılığı {#1-theoretical-underpinning-the-curry-howard-correspondence}
 

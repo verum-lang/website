@@ -4,7 +4,7 @@ title: "Tanılama Kodları"
 description: "Karşılaşmanız en olası tanılama kodları, anlamları ve genellikle neyin bunlara yol açtığı."
 locale: "tr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "d6df167dafecfdf9"
+canonicalSha256: "64f67fe8ccc9c1a9"
 slug: "/tr/docs/reference/diagnostics"
 ---
 
@@ -43,6 +43,32 @@ uyuşmadığı anlamına gelir.
 | `E7xx` | Eşzamansızlık | Gelecekler, görevler, iptal |
 | `E8xx` | FFI | Yabancı sınır ve ABI |
 | `E9xx` | Dahili | Derleyici hataları — lütfen bildirin |
+
+## Hızlı başlangıç {#quick-start}
+
+Çalıştırılabilir ve tanılama hatası içermeyen bir örnekte kapsayıcı toplam türü
+eşlemeleri (`E0601` hatasını önler) ve nitelikli `let ... else` yapı bozumu
+(`E429` hatasından kaçınır) yazın:
+
+```verum
+type ParseCode is Ok(Int) | BadToken(Text);
+
+fn render_code(c: &ParseCode) -> Text {
+    match c {
+        ParseCode.Ok(n) => f"ok:{n}",
+        ParseCode.BadToken(tok) => f"err:{tok}",
+    }
+}
+
+fn main() {
+    // Exhaustive match prevents E0601; qualified variant binding avoids E429
+    let res = ParseCode.Ok(200);
+    assert_eq(render_code(&res), "ok:200");
+    let Maybe.Some(v) = Maybe.Some(7) else { panic("missing") };
+    assert_eq(v, 7);
+    print(f"ref-diagnostics ok: {render_code(&res)}");
+}
+```
 
 ## Dört basamaklı kodlar farklı bir şemadır {#four-digit-codes-are-a-different-scheme}
 

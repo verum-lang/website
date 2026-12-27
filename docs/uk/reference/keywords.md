@@ -4,7 +4,7 @@ title: "Ключові слова"
 description: "Повний трирівневий довідник зарезервованих, неприв'язуваних і контекстних ключових слів Verum."
 locale: "uk"
 canonicalId: "reference/keywords"
-canonicalSha256: "9bfc11ff4bf7587a"
+canonicalSha256: "d34372ffb1a2f2de"
 slug: "/uk/docs/reference/keywords"
 ---
 
@@ -45,6 +45,32 @@ print(f"{protocol}, {result}, {meta}, {default}");
 :::
 
 ---
+
+## Швидкий старт {#quick-start}
+
+Перегляньте три базові зарезервовані ключові слова Verum (`let`, `fn`, `is`)
+разом із зіставленням типів-сум і контекстними ідентифікаторами
+(`status`, `ready`):
+
+```verum
+type Status is Ready | Busy(Int);
+
+fn describe(s: &Status) -> Text {
+    match s {
+        Status.Ready => "ready",
+        Status.Busy(n) => f"busy:{n}",
+    }
+}
+
+fn main() {
+    // Only let, fn, and is are core vocabulary; contextual names remain usable
+    let status = Status.Busy(3);
+    let ready = status is Status.Ready;
+    assert(!ready);
+    assert_eq(describe(&status), "busy:3");
+    print(f"keywords ok: {describe(&status)}");
+}
+```
 
 ## Рівень 1 — Базові зарезервовані ключові слова (3) {#tier-1-core-reserved-keywords-3}
 

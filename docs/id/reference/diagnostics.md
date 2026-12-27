@@ -4,7 +4,7 @@ title: Kode diagnostik
 description: Kode diagnostik yang paling sering Anda temui, artinya, dan penyebab umumnya.
 locale: "id"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "d6df167dafecfdf9"
+canonicalSha256: "64f67fe8ccc9c1a9"
 slug: "/id/docs/reference/diagnostics"
 ---
 
@@ -41,6 +41,31 @@ ejaan; `E4xx` berarti semuanya ditemukan dan tipe-tipenya tidak cocok.
 | `E7xx` | Asinkron | Future, tugas, pembatalan |
 | `E8xx` | FFI | Batas asing dan ABI |
 | `E9xx` | Internal | Bug kompiler — harap laporkan |
+
+## Mulai cepat {#quick-start}
+
+Tulis pencocokan tipe jumlah secara menyeluruh (mencegah `E0601`) dan destrukturisasi `let ... else`
+berkualifikasi (menghindari `E429`) dalam contoh bersih diagnostik yang dapat dijalankan:
+
+```verum
+type ParseCode is Ok(Int) | BadToken(Text);
+
+fn render_code(c: &ParseCode) -> Text {
+    match c {
+        ParseCode.Ok(n) => f"ok:{n}",
+        ParseCode.BadToken(tok) => f"err:{tok}",
+    }
+}
+
+fn main() {
+    // Exhaustive match prevents E0601; qualified variant binding avoids E429
+    let res = ParseCode.Ok(200);
+    assert_eq(render_code(&res), "ok:200");
+    let Maybe.Some(v) = Maybe.Some(7) else { panic("missing") };
+    assert_eq(v, 7);
+    print(f"ref-diagnostics ok: {render_code(&res)}");
+}
+```
 
 ## Kode empat digit adalah skema yang berbeda {#four-digit-codes-are-a-different-scheme}
 

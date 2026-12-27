@@ -4,7 +4,7 @@ title: Manejadores de literales
 description: Literales etiquetados (sql#"...", rx#"...", json#"...", sh#"..."), analizadores de LiteralRegistry, interpolación etiquetada (${expr}), @tagged_literal y @interpolation_handler.
 locale: "es"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "f092d4f8594bf891"
+canonicalSha256: "4321581ebbf83776"
 slug: "/es/docs/language/meta/literal-handlers"
 ---
 
@@ -25,6 +25,22 @@ El análisis completo en tiempo de compilación mediante `LiteralRegistry::parse
 El `CompilationPipeline` predeterminado de la CLI (`verum check`, `verum run`, `verum build`) **no** invoca actualmente `LiteralRegistry::parse_literal`: ejecuta comprobaciones estructurales básicas en tiempo de análisis sobre `json#` y `sh#` (`verum_fast_parser`), asigna tipos de etiqueta nominales en `verum_types` y reduce `sh#` directamente a `core.shell.command.ShellCommand.new(...)` con escape POSIX (`Escaper.posix`), sin validar el contenido en otras etiquetas. Véase **[Literales etiquetados](/es/docs/language/tagged-literals)** para consultar la tabla completa de tipos y el comportamiento de reducción de la CLI predeterminada.
 
 :::
+
+## Inicio rápido {#quick-start}
+
+Utiliza literales de formato integrados (`f"..."`) y literales enteros tipados
+(`0xFF_u8`) comprobados directamente por el compilador:
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
 
 ## Por qué usar manejadores de literales {#why-literal-handlers}
 

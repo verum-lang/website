@@ -4,7 +4,7 @@ title: Siêu lập trình
 description: "Hệ thống siêu lập trình Verum — một ngôn ngữ duy nhất dùng cả lúc biên dịch và lúc chạy, hợp nhất thuộc tính (attribute), derive, macro, quote, trình xử lý literal và phản chiếu lúc biên dịch."
 locale: "vi"
 canonicalId: "language/meta/overview"
-canonicalSha256: "8d70a524af044039"
+canonicalSha256: "431cd841884486af"
 slug: "/vi/docs/language/meta/overview"
 ---
 
@@ -15,6 +15,27 @@ Siêu lập trình trong Verum không phải là một phương ngữ tách bi�
 Trang này đóng vai trò bản đồ cho toàn bộ phân hệ. Mọi dạng cú pháp bề mặt lúc biên dịch trong Verum — `@attribute`, `@derive`, `@cfg(...)`, `@const(...)`, `sql#"..."`, `f"..."`, `meta fn`, và `quote { ... }` — đều được phân giải thông qua cơ chế trình bày tại đây.
 
 Việc đánh giá lúc biên dịch hỗ trợ một tập con các dạng biểu thức; việc bộ phân tích chấp nhận cú pháp không đồng nghĩa với việc bộ đánh giá hỗ trợ dạng đó. Dấu ngoặc đơn giữ nguyên phép tính. Phép đánh giá không được hỗ trợ sẽ sinh ra thông báo chẩn đoán thay vì tự động ngầm định thành quote: hãy dùng `quote { ... }` khi kết quả cần là cú pháp thay vì một giá trị đã được tính. Các khai báo meta có tham số generic chưa được cụ thể hóa sẽ không được thực thi chỉ vì chúng không có tham số giá trị.
+
+## Bắt đầu nhanh {#quick-start}
+
+Đánh giá một hàm `@const` tại thời điểm biên dịch để điền giá trị cho một
+mục `const` và kiểm tra siêu dữ liệu mã nguồn lúc biên dịch bằng `@file()`:
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
 
 ## Verum lúc biên dịch mang lại cho bạn những gì {#what-compile-time-verum-gives-you}
 

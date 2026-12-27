@@ -4,7 +4,7 @@ title: "Obsługa literałów"
 description: 'Literały ze znacznikiem (sql#"...", rx#"...", json#"...", sh#"..."), parsery LiteralRegistry, interpolacja ze znacznikiem (${expr}), @tagged_literal oraz @interpolation_handler.'
 locale: "pl"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "f092d4f8594bf891"
+canonicalSha256: "4321581ebbf83776"
 slug: "/pl/docs/language/meta/literal-handlers"
 ---
 
@@ -45,6 +45,22 @@ tabelę typów i zachowanie obniżania w domyślnym CLI opisano w rozdziale
 **[Literały ze znacznikiem](/pl/docs/language/tagged-literals)**.
 
 :::
+
+## Szybki start {#quick-start}
+
+Używaj wbudowanych literałów formatujących (`f"..."`) oraz typowanych literałów
+całkowitych (`0xFF_u8`) sprawdzanych bezpośrednio przez kompilator:
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
 
 ## Dlaczego obsługa literałów {#why-literal-handlers}
 

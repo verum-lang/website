@@ -4,7 +4,7 @@ title: "프로그램 추출"
 description: "realize=를 통한 네이티브 바인딩 래퍼와 함께 구성적 증명을 실행 가능한 코드(Verum / OCaml / Lean / Coq)로 커리-하워드 리프팅합니다."
 locale: "ko"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "ff13958d58c250a6"
+canonicalSha256: "138abd368521dffd"
 slug: "/ko/docs/verification/program-extraction"
 ---
 
@@ -15,6 +15,26 @@ slug: "/ko/docs/verification/program-extraction"
 실행 가능한 대상 언어 코드로 방출합니다. 이는 `verum export`(`typed-ir`과 `owl2-fs`를
 내보내며, 외부 증명 보조기 인증서 형식은 종료 코드 `106`으로 거부함;
 [증명 내보내기](./proof-export.md) 참조)의 운영상 보완 기능입니다.
+
+## 빠른 시작 {#quick-start}
+
+런타임에 증명 의무가 소거되는 정형 검증된 순수 함수로부터 실행 가능한 코드를 직접 추출해 보겠습니다:
+
+```verum
+@verify(formal)
+pure fn min_pair(a: Int, b: Int) -> Int
+    where ensures result <= a,
+          ensures result <= b
+{
+    if a <= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(min_pair(14, 9), 9);
+    assert_eq(min_pair(-3, 5), -3);
+    print(f"extraction ok: {min_pair(14, 9)}");
+}
+```
 
 ## 1. 이론적 토대 — 커리-하워드 대응 {#1-theoretical-underpinning-the-curry-howard-correspondence}
 

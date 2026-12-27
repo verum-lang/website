@@ -4,13 +4,33 @@ title: "多階段引述"
 description: "Verum 中的 N 層階段化元程式設計——meta(N)、quote(M)、跨階段 lift、$(stage N){ ... } 與 $$ 跳脫。"
 locale: "zh-tw"
 canonicalId: "language/meta/staging"
-canonicalSha256: "27ff2aeaa1e1975b"
+canonicalSha256: "ae1a75c5dc560a1c"
 slug: "/zh-tw/docs/language/meta/staging"
 ---
 
 # 多階段引述 {#multi-stage-quoting}
 
 在單階段元程式設計中，`meta fn` 於**階段 1** 執行，並為**階段 0**（執行期）產生程式碼。Verum 將此一般化為 **N 階段引述**：階段 2 函式產生階段 1 元函式，階段 3 函式產生階段 2 函式，依此類推。
+
+## 快速入門 {#quick-start}
+
+將編譯期分階段求值（求值為 `const` 常數的 `@const fn`）與 `fn main()` 中的階段 0 執行期執行清楚分離：
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
 
 ## 階段與階段算術 {#stages-and-stage-arithmetic}
 

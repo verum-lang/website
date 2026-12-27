@@ -11,6 +11,26 @@ on as a text preprocessor. This page explains **when** compile-time code runs,
 **what** the sandbox permits and forbids, and **which** resource limits guard
 every evaluation.
 
+## Quick Start {#quick-start}
+
+Compute an aligned layout constant during compile-time evaluation and reuse the
+same `@const` function at runtime:
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
+
 ## The chicken-and-egg problem
 
 In a naive single-pass pipeline, name resolution wants every generated item to

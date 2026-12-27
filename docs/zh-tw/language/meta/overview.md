@@ -4,7 +4,7 @@ title: "元程式設計"
 description: "Verum 元程式設計系統——在編譯期與執行期使用同一套語言，統一屬性、衍生、巨集、引述、字面值處理器與編譯期反射。"
 locale: "zh-tw"
 canonicalId: "language/meta/overview"
-canonicalSha256: "8d70a524af044039"
+canonicalSha256: "431cd841884486af"
 slug: "/zh-tw/docs/language/meta/overview"
 ---
 
@@ -15,6 +15,26 @@ Verum 中的元程式設計並非一套獨立的方言。**你在編譯期使用
 本頁是此子系統的導覽地圖。Verum 中每一種編譯期表面語法——`@attribute`、`@derive`、`@cfg(...)`、`@const(...)`、`sql#"..."`、`f"..."`、`meta fn` 以及 `quote { ... }`——都透過此處描述的機制解析。
 
 編譯期求值支援運算式形式的一個子集；接受語法並不代表求值器支援該操作。括號會保留運算。不支援的求值會產生診斷訊息，而非隱含引述：當結果應為語法而非求值後的值時，請使用 `quote { ... }`。帶有未具現化泛型參數的元宣告不會僅因沒有值參數而被執行。
+
+## 快速入門 {#quick-start}
+
+在編譯期對 `@const` 函式求值以填入 `const` 項目，並使用 `@file()` 檢視編譯期原始碼中繼資料：
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
 
 ## 編譯期 Verum 帶來的能力 {#what-compile-time-verum-gives-you}
 

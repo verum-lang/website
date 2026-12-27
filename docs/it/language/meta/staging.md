@@ -4,7 +4,7 @@ title: Quoting multi-stadio
 description: "Metaprogrammazione staged a N livelli in Verum — meta(N), quote(M), lift cross-stadio, $(stage N){ ... } ed escape $$."
 locale: "it"
 canonicalId: "language/meta/staging"
-canonicalSha256: "27ff2aeaa1e1975b"
+canonicalSha256: "ae1a75c5dc560a1c"
 slug: "/it/docs/language/meta/staging"
 ---
 
@@ -15,6 +15,27 @@ Nella metaprogrammazione a singolo stadio, una `meta fn` viene eseguita allo
 generalizza questo modello al **quoting a N stadi**: una funzione di stadio 2
 genera meta-funzioni di stadio 1, una funzione di stadio 3 genera funzioni di
 stadio 2, e così via.
+
+## Avvio rapido {#quick-start}
+
+Separa lo staging a tempo di compilazione (`@const fn` valutata in costanti
+`const`) dall'esecuzione a runtime allo stadio 0 in `fn main()`:
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
 
 ## Stadi e aritmetica degli stadi {#stages-and-stage-arithmetic}
 

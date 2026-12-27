@@ -4,13 +4,35 @@ sidebar_position: 20
 description: "用於 α-cert / ε-cert 操作相干性的標準程式庫承載層、三值可判定性判定與驗證層級。"
 locale: "zh-tw"
 canonicalId: "verification/coherence"
-canonicalSha256: "a308a357c9b4cc85"
+canonicalSha256: "7f0b2d102a49e4b1"
 slug: "/zh-tw/docs/verification/coherence"
 ---
 
 # 操作相干性（VVA-6 標準程式庫介面） {#operational-coherence-vva-6-stdlib-surface}
 
 VVA Part B 的 **VVA-6** 章節規範了一套關聯 α-憑證與 ε-憑證的操作相干性紀律（來自 MSFS §10 與 Diakrisis 18.T₁ / 18.T₂ / 18.T₃ 的 AC/OC 對偶性）。在完整核心層級判定規則仍待實作的同時，標準程式庫已提供使用者程式碼與稽核走訪器皆會取用的具型別承載協定、往返見證表示法、三值可判定性判定與驗證層級介面。
+
+## 快速開始 {#quick-start}
+
+在 `@verify(formal)` 下證明多子句後置條件（`result >= a`、`result >= b`、`result >= 0`），使同一份合約能在各驗證策略之間相干地解除（discharge）：
+
+```verum
+@verify(formal)
+fn max_non_neg(a: Int, b: Int) -> Int
+    where ensures result >= a,
+          ensures result >= b,
+          ensures result >= 0
+{
+    let m = if a >= b { a } else { b };
+    if m < 0 { 0 } else { m }
+}
+
+fn main() {
+    assert_eq(max_non_neg(-5, -2), 0);
+    assert_eq(max_non_neg(3, 9), 9);
+    print(f"coherence ok: {max_non_neg(3, 9)}");
+}
+```
 
 ## 驗證階梯上的相干性策略 {#coherent-strategies-on-the-verification-ladder}
 

@@ -4,7 +4,7 @@ title: Метапрограмування
 description: Система метапрограмування Verum — єдина мова для часу компіляції та часу виконання, що об’єднує атрибути, виведення, макроси, цитування, обробники літералів і рефлексію часу компіляції.
 locale: "uk"
 canonicalId: "language/meta/overview"
-canonicalSha256: "8d70a524af044039"
+canonicalSha256: "431cd841884486af"
 slug: "/uk/docs/language/meta/overview"
 ---
 
@@ -27,6 +27,27 @@ Verum — `@attribute`, `@derive`, `@cfg(...)`, `@const(...)`, `sql#"..."`,
 використовуйте `quote { ... }`, коли результатом має бути синтаксис, а не обчислене
 значення. Метаоголошення з неінстанційованими узагальненими параметрами не
 виконуються лише тому, що не мають параметрів-значень.
+
+## Швидкий старт {#quick-start}
+
+Обчисліть функцію `@const` під час компіляції для заповнення елемента `const`
+та отримайте метадані початкового коду часу компіляції через `@file()`:
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
 
 ## Що дає Verum часу компіляції {#what-compile-time-verum-gives-you}
 

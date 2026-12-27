@@ -4,7 +4,7 @@ title: "Derleme Sistemi"
 description: "Verum dokümantasyonu: Derleme Sistemi."
 locale: "tr"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8d34d96ad81ea800"
+canonicalSha256: "f5e0b6fc763e98c9"
 slug: "/tr/docs/tooling/build-system"
 ---
 
@@ -13,6 +13,22 @@ slug: "/tr/docs/tooling/build-system"
 `verum build`, tam derleme hattını (bkz.
 [mimari](/tr/docs/architecture/compilation-pipeline)) artımlı ve paralel
 yürütmeyle çalıştırır.
+
+## Hızlı başlangıç {#quick-start}
+
+`verum run --interp` veya `verum build` altında derleme zamanı sabitleri
+(`const`) ve kaynak üstverisi (`@file()`) içeren en küçük bağımsız bir modülü
+doğrulayın:
+
+```verum
+const PROFILE_TIER: Int = 1;
+
+fn main() {
+    assert_eq(PROFILE_TIER, 1);
+    assert(@file().len() > 0);
+    print(f"build-system ok: tier={PROFILE_TIER}");
+}
+```
 
 ## Profiller {#profiles}
 

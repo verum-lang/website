@@ -4,7 +4,7 @@ title: "Từ khóa"
 description: "Tài liệu tham chiếu đầy đủ 3 tầng về các từ khóa dành riêng, không thể gán ràng buộc và theo ngữ cảnh của Verum."
 locale: "vi"
 canonicalId: "reference/keywords"
-canonicalSha256: "9bfc11ff4bf7587a"
+canonicalSha256: "d34372ffb1a2f2de"
 slug: "/vi/docs/reference/keywords"
 ---
 
@@ -45,6 +45,32 @@ từ khóa — chẳng hạn như `fn_pointer`, `is_valid`, `view_id` hoặc `ma
 :::
 
 ---
+
+## Bắt đầu nhanh {#quick-start}
+
+Xem ba từ khóa dành riêng cốt lõi của Verum (`let`, `fn`, `is`) cùng với
+khớp kiểu tổng (sum-type matching) và các định danh theo ngữ cảnh
+(`status`, `ready`):
+
+```verum
+type Status is Ready | Busy(Int);
+
+fn describe(s: &Status) -> Text {
+    match s {
+        Status.Ready => "ready",
+        Status.Busy(n) => f"busy:{n}",
+    }
+}
+
+fn main() {
+    // Only let, fn, and is are core vocabulary; contextual names remain usable
+    let status = Status.Busy(3);
+    let ready = status is Status.Ready;
+    assert(!ready);
+    assert_eq(describe(&status), "busy:3");
+    print(f"keywords ok: {describe(&status)}");
+}
+```
 
 ## Tầng 1 — Từ khóa dành riêng cốt lõi (3) {#tier-1-core-reserved-keywords-3}
 

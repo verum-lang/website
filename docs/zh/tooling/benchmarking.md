@@ -4,7 +4,7 @@ title: 持续基准测试
 description: "Verum 文档：持续基准测试。"
 locale: "zh"
 canonicalId: "tooling/benchmarking"
-canonicalSha256: "9b1d822a9a8acf5a"
+canonicalSha256: "5cd263c1077c6229"
 slug: "/zh/docs/tooling/benchmarking"
 ---
 
@@ -13,6 +13,31 @@ slug: "/zh/docs/tooling/benchmarking"
 `verum benchmark` 是用于评估证明辅助器生态格局的横向对比工具。对一个或多个系统运行固定的参考测试套件，并在性能、信任与能力等标准维度上输出带类型的对比矩阵。
 
 其核心目标是**可复现性**：任何人都可以重新运行套件并验证这些数字。不做空洞宣传——只看可验证的实测结果。
+
+## 快速开始 {#quick-start}
+
+在接入 `verum bench` 下的统计型 `@bench` 基准测试框架之前，先直接使用 `core.time.Instant` 度量工作负载：
+
+```verum
+mount core.time.{Instant};
+
+fn sum_prefix(n: Int) -> Int {
+    let mut acc = 0;
+    for i in 1..=n {
+        acc += i;
+    }
+    acc
+}
+
+fn main() {
+    let start = Instant.now();
+    let total = sum_prefix(1000);
+    let elapsed_ns = start.elapsed().as_nanos();
+    assert_eq(total, 500500);
+    assert(elapsed_ns >= 0);
+    print(f"benchmarking ok: total={total}");
+}
+```
 
 ## 心智模型 {#mental-model}
 

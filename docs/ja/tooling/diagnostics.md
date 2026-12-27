@@ -4,7 +4,7 @@ title: クラッシュ診断
 description: Verum ツールチェーンがパニックや致命的シグナルを捕捉する仕組みと、生成される構造化クラッシュレポートの確認方法。
 locale: "ja"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/ja/docs/tooling/diagnostics"
 ---
 
@@ -22,6 +22,26 @@ slug: "/ja/docs/tooling/diagnostics"
 レポートは `~/.verum/crashes/` 配下に、対になる `.log`（人間が読める形式）と `.json`（スキーマバージョン付き）のペアとして保存されます。レポーターはデフォルトで最新 50 件を保持し、古いものからローテーションして削除します。
 
 `verum diagnose` サブコマンドは、レポートストアに対するユーザー向けインターフェースであり、一覧表示（list）、表示（show）、サニタイズ（sanitise）、バンドル（bundle）、送信（submit）を行えます。
+
+## クイックスタート {#quick-start}
+
+`core.diagnostics` の `Location` とスレッドメタデータを用いて構造化 `PanicReport` を組み立て、フォーマット済みの `file:line:column` コンテキストを確認します:
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## レポートのレイアウト {#report-layout}
 

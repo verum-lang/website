@@ -4,13 +4,33 @@ title: "다단계 인용(Multi-Stage Quoting)"
 description: "Verum의 N단계 스테이징 메타프로그래밍 — meta(N), quote(M), 단계 간 lift, $(stage N){ ... }, 그리고 $$ 이스케이프."
 locale: "ko"
 canonicalId: "language/meta/staging"
-canonicalSha256: "27ff2aeaa1e1975b"
+canonicalSha256: "ae1a75c5dc560a1c"
 slug: "/ko/docs/language/meta/staging"
 ---
 
 # 다단계 인용(Multi-stage quoting) {#multi-stage-quoting}
 
 단일 스테이지 메타프로그래밍에서 `meta fn`은 **스테이지 1**에서 실행되어 **스테이지 0**(런타임)용 코드를 생성합니다. Verum은 이를 **N단계 인용(N-stage quoting)**으로 일반화합니다. 스테이지 2 함수는 스테이지 1 메타 함수를 생성하고, 스테이지 3 함수는 스테이지 2 함수를 생성하는 식으로 동작합니다.
+
+## 빠른 시작 {#quick-start}
+
+컴파일 타임 스테이징(`const` 상수로 평가되는 `@const fn`)을 `fn main()`의 스테이지 0 런타임 실행과 분리합니다:
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
 
 ## 스테이지와 스테이지 산술 {#stages-and-stage-arithmetic}
 

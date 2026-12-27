@@ -4,7 +4,7 @@ title: Diagnostica Meta
 description: "Riferimento completo dei codici di errore del sottosistema meta (M0xx–M6xx), errori delle meta-funzioni in posizione di espressione (E0410, E0441–E0446), avvisi sugli attributi (W0400–W0403), avvisi sugli stage (W1000–W1002) e segnalazioni del meta-linter."
 locale: "it"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "7c298ecdcb438e61"
+canonicalSha256: "612e7e3ea94f4c53"
 slug: "/it/docs/language/meta/error-codes"
 ---
 
@@ -24,6 +24,22 @@ Questa pagina documenta tutti i codici emessi da:
    (`crates/verum_compiler/src/meta/error.rs::MetaError`) — `M001`–`M607`.
 3. **Meta linter** (`crates/verum_compiler/src/meta/linter/`) — controlli di
    sicurezza e affidabilità sui corpi delle `meta fn`.
+
+## Avvio rapido {#quick-start}
+
+Chiama meta-funzioni in posizione di espressione implementate (`@file()`,
+`@stringify(...)`) le cui arità esatte sono validate dal registro del
+compilatore:
+
+```verum
+fn main() {
+    let src_file = @file();
+    let label = @stringify(meta_ok);
+    assert(src_file.len() > 0);
+    assert_eq(label, "meta_ok");
+    print(f"meta-errors ok: {label} in {src_file}");
+}
+```
 
 ## Errori delle meta-funzioni in posizione di espressione (`E0410`, `E0441`–`E0446`) {#expression-position-meta-function-errors-e0410-e0441-e0446}
 

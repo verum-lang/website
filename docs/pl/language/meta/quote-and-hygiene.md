@@ -4,7 +4,7 @@ title: "Cytowanie, wklejanie i higiena"
 description: "Język szablonów quote { ... }, formy wklejania, QuoteBuilder oraz higiena oparta na zbiorach zakresów."
 locale: "pl"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/pl/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -19,6 +19,27 @@ oraz imperatywne API `QuoteBuilder` / `TokenStream` (opisane w
 Ta strona wyjaśnia cytowanie, każdy operator wklejania (splicing) w
 `grammar/verum.ebnf` oraz **model higieny oparty na zbiorach zakresów**, który
 zapobiega przypadkowemu przechwytywaniu nazw.
+
+## Szybki start {#quick-start}
+
+Przechwyć pisownię tokenu identyfikatora w czasie kompilacji za pomocą
+`@stringify(...)` obok obliczenia `@const` wykonywanego w czasie kompilacji:
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }` — wyrażenie strumienia tokenów {#quote-a-token-stream-expression}
 

@@ -4,7 +4,7 @@ title: Mô hình biên dịch
 description: Cách trình biên dịch Verum lập lịch siêu lập trình — kiến trúc đa pha, hộp cát meta, đảm bảo tính tất định và giới hạn tài nguyên.
 locale: "vi"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/vi/docs/language/meta/compilation-model"
 ---
 
@@ -14,6 +14,26 @@ Siêu lập trình được tích hợp trực tiếp vào đường ống biên
 không phải được ghép thêm như một bộ tiền xử lý văn bản. Trang này giải thích
 **khi nào** mã thời điểm biên dịch chạy, **những gì** hộp cát cho phép và cấm,
 và **những** giới hạn tài nguyên nào bảo vệ mỗi lần thực thi.
+
+## Bắt đầu nhanh {#quick-start}
+
+Tính một hằng số bố cục đã căn chỉnh trong quá trình đánh giá tại thời điểm
+biên dịch và tái sử dụng chính hàm `@const` đó lúc chạy:
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## Bài toán con gà và quả trứng {#the-chicken-and-egg-problem}
 

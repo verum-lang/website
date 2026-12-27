@@ -4,7 +4,7 @@ title: "Ekstraksi program"
 description: "Pengangkatan Curry-Howard bukti konstruktif menjadi kode yang dapat dijalankan (Verum / OCaml / Lean / Coq), dengan pembungkus pengikatan asli melalui realize=."
 locale: "id"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "ff13958d58c250a6"
+canonicalSha256: "138abd368521dffd"
 slug: "/id/docs/verification/program-extraction"
 ---
 
@@ -17,6 +17,27 @@ bahasa target yang dapat dijalankan. Perintah ini merupakan pelengkap operasiona
 export` (yang mengekspor `typed-ir` dan `owl2-fs`, sekaligus menolak format
 sertifikat asisten-pembuktian eksternal dengan kode keluar `106`; lihat
 [Ekspor bukti](./proof-export.md)).
+
+## Mulai cepat {#quick-start}
+
+Ekstrak kode yang dapat dijalankan secara langsung dari fungsi murni yang terverifikasi
+secara formal dengan kewajiban pembuktian yang dihapus saat waktu jalan:
+
+```verum
+@verify(formal)
+pure fn min_pair(a: Int, b: Int) -> Int
+    where ensures result <= a,
+          ensures result <= b
+{
+    if a <= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(min_pair(14, 9), 9);
+    assert_eq(min_pair(-3, 5), -3);
+    print(f"extraction ok: {min_pair(14, 9)}");
+}
+```
 
 ## 1. Landasan teoretis — korespondensi Curry-Howard {#1-theoretical-underpinning-the-curry-howard-correspondence}
 

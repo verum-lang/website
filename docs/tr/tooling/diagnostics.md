@@ -4,7 +4,7 @@ title: Çökme tanılaması
 description: "Verum araç zincirinin panikleri ve ölümcül sinyalleri nasıl yakaladığı ve ürettiği yapılandırılmış çökme raporlarının nasıl inceleneceği."
 locale: "tr"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/tr/docs/tooling/diagnostics"
 ---
 
@@ -36,6 +36,28 @@ varsayılan olarak son 50 raporu saklar ve daha eskilerini döndürerek siler.
 
 `verum diagnose` alt komutu rapor deposunun kullanıcıya dönük arayüzüdür —
 listeleme, gösterme, temizleme (sanitise), paketleme ve gönderme işlevlerini sunar.
+
+## Hızlı başlangıç {#quick-start}
+
+`core.diagnostics` modülünden `Location` ve iş parçacığı üstverisiyle
+yapılandırılmış bir `PanicReport` oluşturun ve biçimlendirilmiş
+`file:line:column` bağlamını inceleyin:
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## Rapor düzeni {#report-layout}
 

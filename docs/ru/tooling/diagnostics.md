@@ -4,7 +4,7 @@ title: Диагностика сбоев
 description: Как инструментарий Verum перехватывает паники и фатальные сигналы, а также как инспектировать создаваемые структурированные отчёты о сбоях.
 locale: "ru"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/ru/docs/tooling/diagnostics"
 ---
 
@@ -36,6 +36,27 @@ slug: "/ru/docs/tooling/diagnostics"
 
 Подкоманда `verum diagnose` — это пользовательский интерфейс для работы с
 хранилищем отчётов: просмотр списка, отображение, очистка путей, упаковка в архив и отправка.
+
+## Быстрый старт {#quick-start}
+
+Соберите структурированный `PanicReport` с `Location` и метаданными потока из
+`core.diagnostics` и проверьте его отформатированный контекст `file:line:column`:
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## Структура отчётов {#report-layout}
 

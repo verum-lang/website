@@ -4,7 +4,7 @@ title: "Diagnostyka podsystemu meta"
 description: "Pełne zestawienie kodów błędów podsystemu meta (M0xx–M6xx), błędów metafunkcji w pozycji wyrażenia (E0410, E0441–E0446), ostrzeżeń atrybutów (W0400–W0403), ostrzeżeń etapów (W1000–W1002) oraz zaleceń lintera meta."
 locale: "pl"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "7c298ecdcb438e61"
+canonicalSha256: "612e7e3ea94f4c53"
 slug: "/pl/docs/language/meta/error-codes"
 ---
 
@@ -23,6 +23,22 @@ Ta strona dokumentuje każdy kod emitowany przez:
    (`crates/verum_compiler/src/meta/error.rs::MetaError`) — `M001`–`M607`.
 3. **Linter meta** (`crates/verum_compiler/src/meta/linter/`) — kontrole
    bezpieczeństwa i poprawności ciał `meta fn`.
+
+## Szybki start {#quick-start}
+
+Wywołuj zaimplementowane metafunkcje w pozycji wyrażenia (`@file()`,
+`@stringify(...)`), których dokładna arność jest walidowana przez rejestr
+kompilatora:
+
+```verum
+fn main() {
+    let src_file = @file();
+    let label = @stringify(meta_ok);
+    assert(src_file.len() > 0);
+    assert_eq(label, "meta_ok");
+    print(f"meta-errors ok: {label} in {src_file}");
+}
+```
 
 ## Błędy metafunkcji w pozycji wyrażenia (`E0410`, `E0441`–`E0446`) {#expression-position-meta-function-errors-e0410-e0441-e0446}
 

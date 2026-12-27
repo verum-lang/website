@@ -4,7 +4,7 @@ title: "Mehrstufiges Quoting"
 description: 'N-stufige Metaprogrammierung in Verum — meta(N), quote(M), stufenübergreifendes lift, $(stage N){ ... } und $$-Escapes.'
 locale: "de"
 canonicalId: "language/meta/staging"
-canonicalSha256: "27ff2aeaa1e1975b"
+canonicalSha256: "ae1a75c5dc560a1c"
 slug: "/de/docs/language/meta/staging"
 ---
 
@@ -14,6 +14,27 @@ Bei der einstufigen Metaprogrammierung läuft eine `meta fn` auf **Stufe 1** und
 erzeugt Code für **Stufe 0** (Laufzeit). Verum verallgemeinert dies zum
 **N-stufigen Quoting**: Eine Stufe-2-Funktion generiert Stufe-1-Meta-Funktionen,
 eine Stufe-3-Funktion generiert Stufe-2-Funktionen und so weiter.
+
+## Schnellstart {#quick-start}
+
+Trennen Sie Compile-Time-Staging (in `const`-Konstanten ausgewertete
+`@const fn`s) von der Laufzeitausführung auf Stufe 0 in `fn main()`:
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
 
 ## Stufen und Stufenarithmetik {#stages-and-stage-arithmetic}
 

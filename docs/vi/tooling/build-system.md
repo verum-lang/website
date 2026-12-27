@@ -4,7 +4,7 @@ title: Hệ thống dựng
 description: "Tài liệu Verum: Hệ thống dựng."
 locale: "vi"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8d34d96ad81ea800"
+canonicalSha256: "f5e0b6fc763e98c9"
 slug: "/vi/docs/tooling/build-system"
 ---
 
@@ -13,6 +13,21 @@ slug: "/vi/docs/tooling/build-system"
 `verum build` chạy toàn bộ đường ống biên dịch (xem
 [kiến trúc](/vi/docs/architecture/compilation-pipeline)) với cơ chế thực thi
 tăng dần và song song.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm chứng một mô-đun độc lập tối thiểu với hằng số thời điểm biên dịch (`const`) và
+siêu dữ liệu mã nguồn (`@file()`) bằng `verum run --interp` hoặc `verum build`:
+
+```verum
+const PROFILE_TIER: Int = 1;
+
+fn main() {
+    assert_eq(PROFILE_TIER, 1);
+    assert(@file().len() > 0);
+    print(f"build-system ok: tier={PROFILE_TIER}");
+}
+```
 
 ## Hồ sơ dựng {#profiles}
 

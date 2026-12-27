@@ -4,7 +4,7 @@ title: Глоссарий
 description: "Документация Verum: Глоссарий."
 locale: "ru"
 canonicalId: "reference/glossary"
-canonicalSha256: "7acf579ff3ccd10f"
+canonicalSha256: "5308b8cb49b0c233"
 slug: "/ru/docs/reference/glossary"
 ---
 
@@ -12,6 +12,30 @@ slug: "/ru/docs/reference/glossary"
 
 Термины, встречающиеся во всей документации Verum, с их точными
 значениями.
+
+## Быстрый старт {#quick-start}
+
+Посмотрите на четыре базовых термина Verum вместе в одном исполняемом фрагменте:
+тип-уточнение (`Score`), тип-сумму (`Outcome`), проверку образца (`is`) и чистую
+функцию-оценщик:
+
+```verum
+type Score is Int { 0 <= self && self <= 100 };
+
+type Outcome is Pass(Score) | Retry;
+
+fn evaluate(raw: Score) -> Outcome {
+    if raw >= 60 { Outcome.Pass(raw) } else { Outcome.Retry }
+}
+
+fn main() {
+    let s: Score = 88;
+    assert(evaluate(s) is Outcome.Pass(_));
+    let low: Score = 40;
+    assert(evaluate(low) is Outcome.Retry);
+    print(f"glossary ok: score={s}");
+}
+```
 
 ## A {#a}
 

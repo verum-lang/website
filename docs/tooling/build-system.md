@@ -10,6 +10,21 @@ description: "Verum documentation: Build System."
 [architecture](/docs/architecture/compilation-pipeline)) with incremental
 and parallel execution.
 
+## Quick Start {#quick-start}
+
+Verify a minimal standalone module with compile-time constants (`const`) and
+source metadata (`@file()`) under either `verum run --interp` or `verum build`:
+
+```verum
+const PROFILE_TIER: Int = 1;
+
+fn main() {
+    assert_eq(PROFILE_TIER, 1);
+    assert(@file().len() > 0);
+    print(f"build-system ok: tier={PROFILE_TIER}");
+}
+```
+
 ## Profiles
 
 Three built-in profiles:

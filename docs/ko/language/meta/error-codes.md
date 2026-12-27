@@ -4,7 +4,7 @@ title: "메타 진단"
 description: '메타 시스템 오류 코드(M0xx–M6xx), 표현식 위치 메타 함수 오류(E0410, E0441–E0446), 속성 경고(W0400–W0403), 스테이지 경고(W1000–W1002) 및 메타 린터 권고 사항의 전체 레퍼런스입니다.'
 locale: "ko"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "7c298ecdcb438e61"
+canonicalSha256: "612e7e3ea94f4c53"
 slug: "/ko/docs/language/meta/error-codes"
 ---
 
@@ -17,6 +17,20 @@ slug: "/ko/docs/language/meta/error-codes"
 1. **메타 함수 및 속성 검증** (`crates/verum_error/src/registry.rs`, `verum_fast_parser::attr_validation`, `verum_types::infer`) — `E0410`, `E0441`–`E0446`, `W0400`–`W0403`, `W0507`, `W1000`–`W1002`.
 2. **메타 평가기, 샌드박스, 인용 및 위생** (`crates/verum_compiler/src/meta/error.rs::MetaError`) — `M001`–`M607`.
 3. **메타 린터** (`crates/verum_compiler/src/meta/linter/`) — `meta fn` 본문에 대한 보안 및 안전성 검사.
+
+## 빠른 시작 {#quick-start}
+
+컴파일러 레지스트리가 정확한 인자 수(arity)를 검증하는 구현된 표현식 위치 메타 함수(`@file()`, `@stringify(...)`)를 호출합니다:
+
+```verum
+fn main() {
+    let src_file = @file();
+    let label = @stringify(meta_ok);
+    assert(src_file.len() > 0);
+    assert_eq(label, "meta_ok");
+    print(f"meta-errors ok: {label} in {src_file}");
+}
+```
 
 ## 표현식 위치 메타 함수 오류 (`E0410`, `E0441`–`E0446`) {#expression-position-meta-function-errors-e0410-e0441-e0446}
 

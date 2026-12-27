@@ -4,7 +4,7 @@ title: Metaprogrammazione
 description: "Il sistema di metaprogrammazione di Verum — un unico linguaggio usato a tempo di compilazione e a tempo di esecuzione, che unifica attributi, derivazioni, macro, quote, gestori di letterali e riflessione a tempo di compilazione."
 locale: "it"
 canonicalId: "language/meta/overview"
-canonicalSha256: "8d70a524af044039"
+canonicalSha256: "431cd841884486af"
 slug: "/it/docs/language/meta/overview"
 ---
 
@@ -29,6 +29,27 @@ supportata produce una diagnostica anziché un quotation implicito: usa
 `quote { ... }` quando il risultato deve essere sintassi anziché un valore
 valutato. Le dichiarazioni `meta` con parametri generici non istanziati non
 vengono eseguite per il solo fatto di non avere parametri di valore.
+
+## Avvio rapido {#quick-start}
+
+Valuta una funzione `@const` a tempo di compilazione per popolare un elemento
+`const` e ispeziona i metadati sorgente a tempo di compilazione con `@file()`:
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
 
 ## Cosa offre Verum a tempo di compilazione {#what-compile-time-verum-gives-you}
 

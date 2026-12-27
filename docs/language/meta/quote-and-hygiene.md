@@ -15,6 +15,27 @@ imperative `QuoteBuilder` / `TokenStream` API (covered in
 This page explains quoting, every splice operator in `grammar/verum.ebnf`, and
 the **sets-of-scopes hygiene model** that prevents accidental name capture.
 
+## Quick Start {#quick-start}
+
+Capture an identifier's token spelling at compile time with `@stringify(...)`
+alongside a compile-time `@const` calculation:
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
+
 ## `quote { ... }` — a token-stream expression
 
 `quote { tokens }` evaluates to a `TokenStream` containing the balanced token

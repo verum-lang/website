@@ -13,6 +13,30 @@ rule remains pending, the standard library provides the typed carrier protocol,
 round-trip witness representation, three-valued decidability verdict, and
 verification-level surface that both user code and the audit walker consume.
 
+## Quick Start {#quick-start}
+
+Prove a multi-clause postcondition (`result >= a`, `result >= b`, `result >= 0`)
+under `@verify(formal)` so the same contract discharges coherently across
+verification strategies:
+
+```verum
+@verify(formal)
+fn max_non_neg(a: Int, b: Int) -> Int
+    where ensures result >= a,
+          ensures result >= b,
+          ensures result >= 0
+{
+    let m = if a >= b { a } else { b };
+    if m < 0 { 0 } else { m }
+}
+
+fn main() {
+    assert_eq(max_non_neg(-5, -2), 0);
+    assert_eq(max_non_neg(3, 9), 9);
+    print(f"coherence ok: {max_non_neg(3, 9)}");
+}
+```
+
 ## Coherent strategies on the verification ladder
 
 The three operational-coherence strategies are shared across the

@@ -4,7 +4,7 @@ title: 키워드
 description: Verum의 예약어, 바인딩 불가 키워드, 문맥적 키워드에 대한 전체 3계층 레퍼런스입니다.
 locale: "ko"
 canonicalId: "reference/keywords"
-canonicalSha256: "9bfc11ff4bf7587a"
+canonicalSha256: "d34372ffb1a2f2de"
 slug: "/ko/docs/reference/keywords"
 ---
 
@@ -37,6 +37,30 @@ print(f"{protocol}, {result}, {meta}, {default}");
 :::
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+Verum의 세 가지 핵심 예약어(`let`, `fn`, `is`)와 합 타입 매칭, 문맥적 식별자(`status`, `ready`)를 함께 살펴봅니다:
+
+```verum
+type Status is Ready | Busy(Int);
+
+fn describe(s: &Status) -> Text {
+    match s {
+        Status.Ready => "ready",
+        Status.Busy(n) => f"busy:{n}",
+    }
+}
+
+fn main() {
+    // Only let, fn, and is are core vocabulary; contextual names remain usable
+    let status = Status.Busy(3);
+    let ready = status is Status.Ready;
+    assert(!ready);
+    assert_eq(describe(&status), "busy:3");
+    print(f"keywords ok: {describe(&status)}");
+}
+```
 
 ## Tier 1 — 핵심 예약어 (3개) {#tier-1-core-reserved-keywords-3}
 

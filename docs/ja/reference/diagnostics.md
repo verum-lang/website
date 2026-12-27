@@ -4,7 +4,7 @@ title: 診断コード
 description: 遭遇する可能性が最も高い診断コード、その意味、および一般的な原因。
 locale: "ja"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "d6df167dafecfdf9"
+canonicalSha256: "64f67fe8ccc9c1a9"
 slug: "/ja/docs/reference/diagnostics"
 ---
 
@@ -36,6 +36,30 @@ error<E400>: Type mismatch: expected 'Int', found 'List<Int>'
 | `E7xx` | 非同期 | フューチャ、タスク、キャンセル |
 | `E8xx` | FFI | 外部境界と ABI |
 | `E9xx` | 内部 | コンパイラのバグ（ご報告ください） |
+
+## クイックスタート {#quick-start}
+
+網羅的な直和型の `match`（`E0601` の防止）と修飾付き `let ... else` 分配束縛（`E429` の回避）を用いて、診断エラーのない実行可能な例を記述します:
+
+```verum
+type ParseCode is Ok(Int) | BadToken(Text);
+
+fn render_code(c: &ParseCode) -> Text {
+    match c {
+        ParseCode.Ok(n) => f"ok:{n}",
+        ParseCode.BadToken(tok) => f"err:{tok}",
+    }
+}
+
+fn main() {
+    // Exhaustive match prevents E0601; qualified variant binding avoids E429
+    let res = ParseCode.Ok(200);
+    assert_eq(render_code(&res), "ok:200");
+    let Maybe.Some(v) = Maybe.Some(7) else { panic("missing") };
+    assert_eq(v, 7);
+    print(f"ref-diagnostics ok: {render_code(&res)}");
+}
+```
 
 ## 4 桁のコードは別体系です {#four-digit-codes-are-a-different-scheme}
 

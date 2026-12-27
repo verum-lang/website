@@ -4,7 +4,7 @@ title: Glossaire
 description: "Documentation Verum : Glossaire."
 locale: "fr"
 canonicalId: "reference/glossary"
-canonicalSha256: "7acf579ff3ccd10f"
+canonicalSha256: "5308b8cb49b0c233"
 slug: "/fr/docs/reference/glossary"
 ---
 
@@ -12,6 +12,30 @@ slug: "/fr/docs/reference/glossary"
 
 Termes qui reviennent tout au long de la documentation Verum, avec leur
 signification précise.
+
+## Démarrage rapide {#quick-start}
+
+Retrouvez quatre notions fondamentales de Verum réunies dans un même extrait
+exécutable : un type de raffinement (`Score`), un type somme (`Outcome`), un
+test de motif (`is`) et un évaluateur pur :
+
+```verum
+type Score is Int { 0 <= self && self <= 100 };
+
+type Outcome is Pass(Score) | Retry;
+
+fn evaluate(raw: Score) -> Outcome {
+    if raw >= 60 { Outcome.Pass(raw) } else { Outcome.Retry }
+}
+
+fn main() {
+    let s: Score = 88;
+    assert(evaluate(s) is Outcome.Pass(_));
+    let low: Score = 40;
+    assert(evaluate(low) is Outcome.Retry);
+    print(f"glossary ok: score={s}");
+}
+```
 
 ## A {#a}
 

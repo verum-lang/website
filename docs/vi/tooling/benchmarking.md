@@ -4,7 +4,7 @@ title: Đo hiệu năng liên tục
 description: "Tài liệu Verum: Đo hiệu năng liên tục."
 locale: "vi"
 canonicalId: "tooling/benchmarking"
-canonicalSha256: "9b1d822a9a8acf5a"
+canonicalSha256: "5cd263c1077c6229"
 slug: "/vi/docs/tooling/benchmarking"
 ---
 
@@ -18,6 +18,32 @@ trên các chiều hiệu năng / độ tin cậy / năng lực chuẩn tắc.
 Mục đích là **khả năng tái lập**: bất kỳ ai cũng có thể chạy lại bộ kiểm thử và
 kiểm chứng các con số. Không có tuyên bố tiếp thị — chỉ có các phép đo
 có thể kiểm chứng được.
+
+## Bắt đầu nhanh {#quick-start}
+
+Đo trực tiếp một tác vụ với `core.time.Instant` trước khi nối các bộ khung thống kê
+`@bench` dưới lệnh `verum bench`:
+
+```verum
+mount core.time.{Instant};
+
+fn sum_prefix(n: Int) -> Int {
+    let mut acc = 0;
+    for i in 1..=n {
+        acc += i;
+    }
+    acc
+}
+
+fn main() {
+    let start = Instant.now();
+    let total = sum_prefix(1000);
+    let elapsed_ns = start.elapsed().as_nanos();
+    assert_eq(total, 500500);
+    assert(elapsed_ns >= 0);
+    print(f"benchmarking ok: total={total}");
+}
+```
 
 ## Mô hình tư duy {#mental-model}
 

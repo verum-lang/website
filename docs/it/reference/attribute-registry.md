@@ -4,7 +4,7 @@ title: Registro degli attributi
 description: "Riferimento completo degli attributi di dichiarazione di Verum, dei target validi, degli argomenti e delle regole di validazione."
 locale: "it"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "e58a84b043a12e3a"
+canonicalSha256: "5f04126690cad39c"
 slug: "/it/docs/reference/attribute-registry"
 ---
 
@@ -53,6 +53,32 @@ sono registrati in `attr_validation.rs`:
 canoniche `@noreturn`, `@offset(N)` e `@ignore`.
 
 :::
+
+## Avvio rapido {#quick-start}
+
+Combina `@derive(Clone, PartialEq, Eq)`, `@repr(C)` e `@inline(always)` su un
+record e su una funzione helper verificati dal registro degli attributi:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type EndpointId is {
+    zone: UInt16,
+    node: UInt16,
+};
+
+@inline(always)
+fn is_primary(ep: &EndpointId) -> Bool {
+    ep.node == 0_u16
+}
+
+fn main() {
+    let ep = EndpointId { zone: 1_u16, node: 0_u16 };
+    assert(ep == ep.clone());
+    assert(is_primary(&ep));
+    print(f"attr-registry ok: {ep.zone}#{ep.node}");
+}
+```
 
 ## Derive {#derive}
 

@@ -4,7 +4,7 @@ title: "Metaprogramlama"
 description: "Verum metaprogramlama sistemi — öznitelikleri, türetmeleri, makroları, alıntıları, sabit işleyicilerini ve derleme zamanı yansımasını birleştiren, derleme zamanında ve çalışma zamanında kullanılan tek bir dil."
 locale: "tr"
 canonicalId: "language/meta/overview"
-canonicalSha256: "8d70a524af044039"
+canonicalSha256: "431cd841884486af"
 slug: "/tr/docs/language/meta/overview"
 ---
 
@@ -27,6 +27,27 @@ tanılama üretir: sonucun değerlendirilmiş bir değer değil de sözdizimi ol
 gerektiğinde `quote { ... }` kullanın. Örneklenmemiş (uninstantiated) genel
 parametrelere sahip meta bildirimler, yalnızca değer parametreleri olmadığı için
 çalıştırılmaz.
+
+## Hızlı Başlangıç {#quick-start}
+
+Bir `const` öğesini doldurmak için derleme zamanında bir `@const` işlevini
+değerlendirin ve `@file()` ile derleme zamanı kaynak meta verilerini inceleyin:
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
 
 ## Derleme zamanı Verum size neler sunar {#what-compile-time-verum-gives-you}
 

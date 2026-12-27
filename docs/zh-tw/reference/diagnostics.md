@@ -4,7 +4,7 @@ title: "診斷碼"
 description: "最常遇到的編譯器診斷碼、其含義以及常見成因。"
 locale: "zh-tw"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "d6df167dafecfdf9"
+canonicalSha256: "64f67fe8ccc9c1a9"
 slug: "/zh-tw/docs/reference/diagnostics"
 ---
 
@@ -36,6 +36,30 @@ error<E400>: Type mismatch: expected 'Int', found 'List<Int>'
 | `E7xx` | 非同步 | Future、工作（task）、取消 |
 | `E8xx` | FFI | 外部邊界與 ABI |
 | `E9xx` | 內部 | 編譯器錯誤——請回報 |
+
+## 快速開始 {#quick-start}
+
+在一個可執行且無診斷錯誤的範例中，撰寫窮盡的和型別比對（防止 `E0601`）與限定名稱的 `let ... else` 解構（避免 `E429`）：
+
+```verum
+type ParseCode is Ok(Int) | BadToken(Text);
+
+fn render_code(c: &ParseCode) -> Text {
+    match c {
+        ParseCode.Ok(n) => f"ok:{n}",
+        ParseCode.BadToken(tok) => f"err:{tok}",
+    }
+}
+
+fn main() {
+    // Exhaustive match prevents E0601; qualified variant binding avoids E429
+    let res = ParseCode.Ok(200);
+    assert_eq(render_code(&res), "ok:200");
+    let Maybe.Some(v) = Maybe.Some(7) else { panic("missing") };
+    assert_eq(v, 7);
+    print(f"ref-diagnostics ok: {render_code(&res)}");
+}
+```
 
 ## 四位數診斷碼屬於另一套編碼方案 {#four-digit-codes-are-a-different-scheme}
 

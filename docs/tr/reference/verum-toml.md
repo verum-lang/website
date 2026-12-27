@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum belgeleri: Verum.toml."
 locale: "tr"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ad2dd1ce4f7edd92"
+canonicalSha256: "5e9d6dd1c307202e"
 slug: "/tr/docs/reference/verum-toml"
 ---
 
@@ -18,6 +18,28 @@ Her proje için tek bir bildirim dosyası bulundurun.
 Bu sayfa konak CLI şemasını açıklar. Verum tarafındaki
 [`core.cog.manifest` API'si](/tr/docs/stdlib/cog#manifest) ayrı bir
 şemaya sahiptir ve konak CLI tarafından kullanılan ayrıştırıcı değildir.
+
+## Hızlı başlangıç {#quick-start}
+
+Projenizin `Verum.toml` bildiriminin yanında geliştirme ve sürüm profili
+ayarlarını Verum kodunda modelleyin:
+
+```verum
+type BuildProfile is Dev | Release;
+
+fn opt_level(profile: BuildProfile) -> Int {
+    match profile {
+        BuildProfile.Dev => 0,
+        BuildProfile.Release => 3,
+    }
+}
+
+fn main() {
+    assert_eq(opt_level(BuildProfile.Dev), 0);
+    assert_eq(opt_level(BuildProfile.Release), 3);
+    print(f"verum-toml ok: release O{opt_level(BuildProfile.Release)}");
+}
+```
 
 ## En az örnek {#minimal-example}
 

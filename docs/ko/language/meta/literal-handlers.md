@@ -4,7 +4,7 @@ title: "리터럴 핸들러"
 description: '태그 리터럴(sql#"...", rx#"...", json#"...", sh#"..."), LiteralRegistry 파서, 태그 보간(${expr}), @tagged_literal, @interpolation_handler를 설명합니다.'
 locale: "ko"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "f092d4f8594bf891"
+canonicalSha256: "4321581ebbf83776"
 slug: "/ko/docs/language/meta/literal-handlers"
 ---
 
@@ -25,6 +25,21 @@ Verum의 리터럴 핸들러 아키텍처는 SQL 쿼리, 정규 표현식, 날�
 기본 CLI `CompilationPipeline`(`verum check`, `verum run`, `verum build`)은 현재 `LiteralRegistry::parse_literal`을 호출하지 **않습니다**. 대신 `json#`과 `sh#`에 대해 기본 파싱 시점 구조 검사를 수행하고(`verum_fast_parser`), `verum_types`에서 명목적 태그 타입을 할당하며, `sh#`을 POSIX 이스케이프(`Escaper.posix`)가 적용된 `core.shell.command.ShellCommand.new(...)`로 직접 낮추지만 다른 태그의 내용은 검증하지 않습니다. 기본 CLI의 전체 타입 표와 로어링 동작은 **[태그 리터럴](/ko/docs/language/tagged-literals)**을 참고하십시오.
 
 :::
+
+## 빠른 시작 {#quick-start}
+
+컴파일러가 직접 검사하는 내장 포맷 리터럴(`f"..."`)과 타입이 지정된 정수 리터럴(`0xFF_u8`)을 사용합니다:
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
 
 ## 리터럴 핸들러가 필요한 이유 {#why-literal-handlers}
 

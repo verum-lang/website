@@ -4,7 +4,7 @@ title: "Os quatro tipos de macro"
 description: "Macros de derivação, de atributo, do tipo função e declarativas em Verum — sintaxe, entradas, fragmentos de gramática e suporte do compilador."
 locale: "pt-br"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "6e4efa62e0fc8a59"
+canonicalSha256: "ac9dc96e960ad0d6"
 slug: "/pt-br/docs/language/meta/macro-kinds"
 ---
 
@@ -18,6 +18,27 @@ Verum usa uma superfície unificada com prefixo `@` em quatro formas de macro em
 | **Atributo** | `@name(args)` em um item | Atributo de declaração ou manipulador `meta fn` | Item(ns) anotado(s) / transformado(s) |
 | **Tipo função** | `@name(...)`, `@name[...]`, `@name{...}` | Meta-função do compilador ou `meta fn` | Uma expressão, instrução ou item |
 | **Declarativa** | `@name(...)` | `meta name(params) { pattern => expr }` | Expressão reescrita por padrão |
+
+## Início rápido {#quick-start}
+
+Combine uma macro de atributo declarativa `@derive(...)` com uma meta-função
+de expressão integrada (`@file()`) em um módulo executável:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
 
 ## Suporte de ponta a ponta vs. diagnosticado hoje {#macro-support-matrix}
 

@@ -4,7 +4,7 @@ title: Cytowanie wieloetapowe
 description: "N-poziomowe metaprogramowanie etapowane w Verum — meta(N), quote(M), międzyetapowe lift, $(stage N){ ... } i sekwencje ucieczki $$."
 locale: "pl"
 canonicalId: "language/meta/staging"
-canonicalSha256: "27ff2aeaa1e1975b"
+canonicalSha256: "ae1a75c5dc560a1c"
 slug: "/pl/docs/language/meta/staging"
 ---
 
@@ -14,6 +14,27 @@ W metaprogramowaniu jednoetapowym funkcja `meta fn` działa na **etapie 1** i
 wytwarza kod dla **etapu 0** (czasu wykonania). Verum uogólnia to na
 **cytowanie N-etapowe**: funkcja etapu 2 generuje funkcje meta etapu 1, funkcja
 etapu 3 generuje funkcje etapu 2 i tak dalej.
+
+## Szybki start {#quick-start}
+
+Oddziel etapowanie czasu kompilacji (`@const fn` ewaluowane do stałych `const`)
+od wykonania w czasie rzeczywistym na etapie 0 w `fn main()`:
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
 
 ## Etapy i arytmetyka etapów {#stages-and-stage-arithmetic}
 

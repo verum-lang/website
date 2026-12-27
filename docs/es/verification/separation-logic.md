@@ -5,7 +5,7 @@ description: "Propiedad exacta del montículo, aserciones de separación admitid
 slug: "/es/docs/verification/separation-logic"
 locale: "es"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "774681d31bbe1d26"
+canonicalSha256: "6c5e2ee53c477d45"
 ---
 
 # Lógica de separación {#separation-logic}
@@ -19,6 +19,29 @@ El codificador de separación SMT de Verum comprueba implicaciones lógicas entr
 No verifica por sí mismo la ejecución del cuerpo de una función ni produce una
 prueba comprobada por el núcleo. Esta distinción importa al elegir la evidencia
 necesaria para una afirmación de seguridad de memoria.
+
+## Inicio rápido {#quick-start}
+
+Mute campos disjuntos de forma exclusiva a través de una única referencia `&mut` (`swap_slots`)
+sin conflictos de aliasing:
+
+```verum
+type SlotPair is { left: Int, right: Int };
+
+fn swap_slots(p: &mut SlotPair) {
+    let tmp = p.left;
+    p.left = p.right;
+    p.right = tmp;
+}
+
+fn main() {
+    let mut pair = SlotPair { left: 10, right: 20 };
+    swap_slots(&mut pair);
+    assert_eq(pair.left, 20);
+    assert_eq(pair.right, 10);
+    print(f"separation ok: ({pair.left}, {pair.right})");
+}
+```
 
 ## Relación con la biblioteca estándar y las capas de verificación de Verum {#relationship-to-stdlib}
 

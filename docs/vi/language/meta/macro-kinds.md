@@ -4,7 +4,7 @@ title: Bốn loại Macro
 description: Các macro derive, thuộc tính, giống hàm và khai báo trong Verum — cú pháp, đầu vào, phân mảnh văn phạm và mức hỗ trợ của trình biên dịch.
 locale: "vi"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "6e4efa62e0fc8a59"
+canonicalSha256: "ac9dc96e960ad0d6"
 slug: "/vi/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,27 @@ xử lý thời điểm biên dịch đều được khai báo bằng `meta`.
 | **Thuộc tính** | `@name(args)` trên một mục | Thuộc tính khai báo hoặc trình xử lý `meta fn` | Mục được chú thích / biến đổi |
 | **Giống hàm** | `@name(...)`, `@name[...]`, `@name{...}` | Hàm meta của trình biên dịch hoặc `meta fn` | Một biểu thức, câu lệnh hoặc mục |
 | **Khai báo** | `@name(...)` | `meta name(params) { pattern => expr }` | Biểu thức được viết lại theo mẫu |
+
+## Bắt đầu nhanh {#quick-start}
+
+Kết hợp macro thuộc tính `@derive(...)` dạng khai báo với một hàm meta biểu
+thức tích hợp sẵn (`@file()`) trong một mô-đun có thể chạy được:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
 
 ## Mức hỗ trợ đầy đủ đầu cuối so với được chẩn đoán hiện nay {#macro-support-matrix}
 

@@ -4,7 +4,7 @@ title: I quattro tipi di macro
 description: "Macro derive, ad attributo, simili a funzione e dichiarative in Verum: sintassi, input, frammenti grammaticali e supporto del compilatore."
 locale: "it"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "6e4efa62e0fc8a59"
+canonicalSha256: "ac9dc96e960ad0d6"
 slug: "/it/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,27 @@ parte del linguaggio; ogni gestore a tempo di compilazione è dichiarato usando 
 | **Ad attributo** | `@name(args)` su un elemento | Attributo di dichiarazione o gestore `meta fn` | Elemento/i annotato/i o trasformato/i |
 | **Simile a funzione** | `@name(...)`, `@name[...]`, `@name{...}` | Meta-funzione del compilatore o `meta fn` | Un'espressione, istruzione o elemento |
 | **Dichiarativa** | `@name(...)` | `meta name(params) { pattern => expr }` | Espressione riscritta tramite pattern |
+
+## Avvio rapido {#quick-start}
+
+Combina una macro ad attributo dichiarativa `@derive(...)` con una
+meta-funzione di espressione integrata (`@file()`) in un modulo eseguibile:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
 
 ## Forme supportate end-to-end vs diagnosticate oggi {#macro-support-matrix}
 

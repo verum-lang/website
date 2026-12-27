@@ -4,7 +4,7 @@ title: Gestori di letterali
 description: 'Letterali con tag (sql#"...", rx#"...", json#"...", sh#"..."), parser di LiteralRegistry, interpolazione con tag (${expr}), @tagged_literal e @interpolation_handler.'
 locale: "it"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "f092d4f8594bf891"
+canonicalSha256: "4321581ebbf83776"
 slug: "/it/docs/language/meta/literal-handlers"
 ---
 
@@ -42,6 +42,22 @@ tabella completa dei tipi e il comportamento di abbassamento della CLI
 predefinita.
 
 :::
+
+## Avvio rapido {#quick-start}
+
+Usa letterali di formato integrati (`f"..."`) e letterali interi tipizzati
+(`0xFF_u8`) controllati direttamente dal compilatore:
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
 
 ## Perché i gestori di letterali {#why-literal-handlers}
 

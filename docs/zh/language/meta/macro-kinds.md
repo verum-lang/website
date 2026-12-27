@@ -4,7 +4,7 @@ title: 四种宏的种类
 description: "Verum 中的派生宏、属性宏、类函数宏与声明式宏——语法、输入、文法片段及编译器支持。"
 locale: "zh"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "6e4efa62e0fc8a59"
+canonicalSha256: "ac9dc96e960ad0d6"
 slug: "/zh/docs/language/meta/macro-kinds"
 ---
 
@@ -18,6 +18,26 @@ Verum 在四种编译期宏形式中采用统一的 `@` 前缀语法。整个语
 | **属性宏（Attribute）** | 声明项上的 `@name(args)` | 声明属性或 `meta fn` 处理器 | 经注解 / 变换的声明项 |
 | **类函数宏（Function-like）** | `@name(...)`、`@name[...]`、`@name{...}` | 编译器元函数或 `meta fn` | 表达式、语句或声明项 |
 | **声明式宏（Declarative）** | `@name(...)` | `meta name(params) { pattern => expr }` | 按模式重写的表达式 |
+
+## 快速开始 {#quick-start}
+
+在可运行模块中结合声明式 `@derive(...)` 属性宏与内置表达式元函数（`@file()`）：
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
 
 ## 当前端到端支持与诊断状态 {#macro-support-matrix}
 

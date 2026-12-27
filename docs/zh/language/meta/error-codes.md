@@ -4,7 +4,7 @@ title: 元系统诊断
 description: "元系统错误码（M0xx–M6xx）、表达式位置元函数错误（E0410、E0441–E0446）、属性警告（W0400–W0403）、阶段警告（W1000–W1002）以及元代码检查器提示的完整参考。"
 locale: "zh"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "7c298ecdcb438e61"
+canonicalSha256: "612e7e3ea94f4c53"
 slug: "/zh/docs/language/meta/error-codes"
 ---
 
@@ -17,6 +17,20 @@ slug: "/zh/docs/language/meta/error-codes"
 1. **元函数与属性校验**（`crates/verum_error/src/registry.rs`、`verum_fast_parser::attr_validation`、`verum_types::infer`）—— `E0410`、`E0441`–`E0446`、`W0400`–`W0403`、`W0507`、`W1000`–`W1002`。
 2. **元求值器、沙箱、引用生成与卫生性**（`crates/verum_compiler/src/meta/error.rs::MetaError`）—— `M001`–`M607`。
 3. **元代码检查器**（`crates/verum_compiler/src/meta/linter/`）—— 针对 `meta fn` 函数体的安全性与可靠性检查。
+
+## 快速开始 {#quick-start}
+
+调用已实现的表达式位置元函数（`@file()`、`@stringify(...)`），其精确参数数量由编译器注册表校验：
+
+```verum
+fn main() {
+    let src_file = @file();
+    let label = @stringify(meta_ok);
+    assert(src_file.len() > 0);
+    assert_eq(label, "meta_ok");
+    print(f"meta-errors ok: {label} in {src_file}");
+}
+```
 
 ## 表达式位置元函数错误（`E0410`、`E0441`–`E0446`） {#expression-position-meta-function-errors-e0410-e0441-e0446}
 

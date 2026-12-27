@@ -4,7 +4,7 @@ title: Glossar
 description: "Verum-Dokumentation: Glossar."
 locale: "de"
 canonicalId: "reference/glossary"
-canonicalSha256: "7acf579ff3ccd10f"
+canonicalSha256: "5308b8cb49b0c233"
 slug: "/de/docs/reference/glossary"
 ---
 
@@ -12,6 +12,30 @@ slug: "/de/docs/reference/glossary"
 
 Begriffe, die in der gesamten Verum-Dokumentation vorkommen, mit präzisen
 Bedeutungen.
+
+## Schnellstart {#quick-start}
+
+Sehen Sie vier grundlegende Verum-Begriffe zusammen in einem ausführbaren Beispiel:
+einen Verfeinerungstyp (`Score`), einen Summentyp (`Outcome`), einen Mustertest
+(`is`) und einen reinen Auswerter:
+
+```verum
+type Score is Int { 0 <= self && self <= 100 };
+
+type Outcome is Pass(Score) | Retry;
+
+fn evaluate(raw: Score) -> Outcome {
+    if raw >= 60 { Outcome.Pass(raw) } else { Outcome.Retry }
+}
+
+fn main() {
+    let s: Score = 88;
+    assert(evaluate(s) is Outcome.Pass(_));
+    let low: Score = 40;
+    assert(evaluate(low) is Outcome.Retry);
+    print(f"glossary ok: score={s}");
+}
+```
 
 ## A {#a}
 

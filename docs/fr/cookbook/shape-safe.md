@@ -3,7 +3,7 @@ title: Tableaux à types dépendants sûrs vis-à-vis des dimensions
 description: "Vecteurs et matrices de dimensions fixes avec vérification à la compilation, aux côtés de DynTensor<T> à forme dynamique."
 locale: "fr"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "bf8f1f3229e05fc3"
+canonicalSha256: "4954cc6ab36ff52b"
 slug: "/fr/docs/cookbook/shape-safe"
 ---
 
@@ -23,19 +23,20 @@ de `core.math.tensor` (`DynTensor<T>`, aliasés par `Tensor<T>` et
 
 ## Démarrage rapide {#quick-start}
 
-Construisez des valeurs `StaticMatrix<Float, 2, 3>` et `StaticMatrix<Float, 3, 2>` dimensionnées
-à la compilation via `from_rows`, multipliez-les pour obtenir une `StaticMatrix<Float, 2, 2>`
-et extrayez les lignes avec `into_rows()` :
+Construisez des valeurs `StaticVector<Float, 2>` et `StaticMatrix<Float, M, N>`
+dimensionnées à la compilation via `from_array` et `from_rows`, empruntez
+leurs tampons sous-jacents avec `as_array()` et `as_rows()`, et multipliez
+`2 × 3` par `3 × 2` pour obtenir une matrice `2 × 2` :
 
 ```verum
-mount core.math.linalg.{StaticMatrix};
+mount core.math.linalg.{StaticMatrix, StaticVector};
 
 fn matmul_2x3_3x2(
-    a: StaticMatrix<Float, 2, 3>,
-    b: StaticMatrix<Float, 3, 2>,
+    a: &StaticMatrix<Float, 2, 3>,
+    b: &StaticMatrix<Float, 3, 2>,
 ) -> StaticMatrix<Float, 2, 2> {
-    let ar = a.into_rows();
-    let br = b.into_rows();
+    let ar = a.as_rows();
+    let br = b.as_rows();
     let mut out = [[0.0; 2]; 2];
     for i in 0..2 {
         for j in 0..2 {
@@ -50,6 +51,9 @@ fn matmul_2x3_3x2(
 }
 
 fn main() {
+    let bias: StaticVector<Float, 2> = StaticVector.from_array([1.0, 2.0]);
+    assert_eq(bias.as_array()[0] + bias.as_array()[1], 3.0);
+
     let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
         [1.0, 2.0, 3.0],
         [4.0, 5.0, 6.0],
@@ -59,12 +63,11 @@ fn main() {
         [9.0, 10.0],
         [11.0, 12.0],
     ]);
-    let c = matmul_2x3_3x2(a, b).into_rows();
-    assert_eq(c[0][0], 58.0);
-    assert_eq(c[0][1], 64.0);
-    assert_eq(c[1][0], 139.0);
-    assert_eq(c[1][1], 154.0);
-    print(f"shape-safe ok: c00={c[0][0]}, c11={c[1][1]}");
+    let c = matmul_2x3_3x2(&a, &b);
+    let rows = c.as_rows();
+    assert_eq(rows[0][0], 58.0);
+    assert_eq(rows[1][1], 154.0);
+    print(f"shape-safe v2 ok: c00={rows[0][0]}, c11={rows[1][1]}");
 }
 ```
 
@@ -130,7 +133,7 @@ fn matmul_static<
         for j in 0..N {
             let mut sum = 0.0;
             for k in 0..K {
-                sum += a.data[i][k] * b.data[k][j];
+                sum += a.as_rows()[i][k] * b.as_rows()[k][j];
             }
             out[i][j] = sum;
         }
@@ -160,7 +163,7 @@ type SquareMatrix<N: meta USize{N > 0}, T> is StaticMatrix<T, N, N>;
 fn trace<N: meta USize{N > 0}>(m: &SquareMatrix<N, Float>) -> Float {
     let mut sum = 0.0;
     for i in 0..N {
-        sum += m.data[i][i];
+        sum += m.as_rows()[i][i];
     }
     sum
 }
@@ -179,7 +182,7 @@ fn add_row_bias<M: meta USize{M > 0}, N: meta USize{N > 0}>(
     let mut out = [[0.0; N]; M];
     for i in 0..M {
         for j in 0..N {
-            out[i][j] = a.data[i][j] + bias.data[j];
+            out[i][j] = a.as_rows()[i][j] + bias.as_array()[j];
         }
     }
     StaticMatrix.from_rows(out)
@@ -206,10 +209,10 @@ fn vstack<
 ) -> StaticMatrix<Float, M1 + M2, N> {
     let mut out = [[0.0; N]; M1 + M2];
     for i in 0..M1 {
-        out[i] = a.data[i];
+        out[i] = a.as_rows()[i];
     }
     for i in 0..M2 {
-        out[M1 + i] = b.data[i];
+        out[M1 + i] = b.as_rows()[i];
     }
     StaticMatrix.from_rows(out)
 }

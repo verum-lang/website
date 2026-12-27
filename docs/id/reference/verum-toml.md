@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Dokumentasi Verum: Verum.toml."
 locale: "id"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ad2dd1ce4f7edd92"
+canonicalSha256: "5e9d6dd1c307202e"
 slug: "/id/docs/reference/verum-toml"
 ---
 
@@ -18,6 +18,28 @@ Simpan satu manifes per proyek.
 Halaman ini menjelaskan skema CLI host.
 [API `core.cog.manifest`](/id/docs/stdlib/cog#manifest) di sisi Verum
 memiliki skema terpisah dan bukan merupakan pengurai yang digunakan oleh CLI host.
+
+## Mulai cepat {#quick-start}
+
+Modelkan pengaturan profil dev dan rilis dalam kode Verum di samping manifes
+`Verum.toml` proyek Anda:
+
+```verum
+type BuildProfile is Dev | Release;
+
+fn opt_level(profile: BuildProfile) -> Int {
+    match profile {
+        BuildProfile.Dev => 0,
+        BuildProfile.Release => 3,
+    }
+}
+
+fn main() {
+    assert_eq(opt_level(BuildProfile.Dev), 0);
+    assert_eq(opt_level(BuildProfile.Release), 3);
+    print(f"verum-toml ok: release O{opt_level(BuildProfile.Release)}");
+}
+```
 
 ## Contoh minimal {#minimal-example}
 

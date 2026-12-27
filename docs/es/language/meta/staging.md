@@ -4,13 +4,34 @@ title: Citas multietapa
 description: Metaprogramación por etapas de N niveles en Verum — meta(N), quote(M), lift entre etapas, $(stage N){ ... } y escapes $$.
 locale: "es"
 canonicalId: "language/meta/staging"
-canonicalSha256: "27ff2aeaa1e1975b"
+canonicalSha256: "ae1a75c5dc560a1c"
 slug: "/es/docs/language/meta/staging"
 ---
 
 # Citas multietapa {#multi-stage-quoting}
 
 En la metaprogramación de una sola etapa, una `meta fn` se ejecuta en la **etapa 1** y produce código para la **etapa 0** (tiempo de ejecución). Verum generaliza esto a **citas de N etapas**: una función de etapa 2 genera funciones meta de etapa 1, una función de etapa 3 genera funciones de etapa 2, y así sucesivamente.
+
+## Inicio rápido {#quick-start}
+
+Separa las etapas en tiempo de compilación (`@const fn` evaluada en constantes
+`const`) de la ejecución en tiempo de ejecución de etapa 0 en `fn main()`:
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
 
 ## Etapas y aritmética de etapas {#stages-and-stage-arithmetic}
 

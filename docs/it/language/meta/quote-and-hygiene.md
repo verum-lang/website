@@ -4,7 +4,7 @@ title: "Quote, splicing e igiene"
 description: "Il linguaggio di template quote { ... }, le forme di splice, QuoteBuilder e l'igiene basata su insiemi di scope."
 locale: "it"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/it/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -19,6 +19,27 @@ dichiarativo `quote { ... }` (la forma principale all'interno dei corpi di
 Questa pagina illustra il quoting, ogni operatore di splice in
 `grammar/verum.ebnf` e il **modello di igiene basato su insiemi di scope** che
 previene la cattura accidentale dei nomi.
+
+## Avvio rapido {#quick-start}
+
+Cattura la grafia del token di un identificatore a tempo di compilazione con
+`@stringify(...)` insieme a un calcolo `@const` a tempo di compilazione:
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }` — un'espressione di flusso di token {#quote-a-token-stream-expression}
 

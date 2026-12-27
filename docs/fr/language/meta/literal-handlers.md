@@ -4,7 +4,7 @@ title: Gestionnaires de littéraux
 description: "Littéraux étiquetés (sql#\"...\", rx#\"...\", json#\"...\", sh#\"...\"), analyseurs LiteralRegistry, interpolation étiquetée (${expr}), @tagged_literal et @interpolation_handler."
 locale: "fr"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "f092d4f8594bf891"
+canonicalSha256: "4321581ebbf83776"
 slug: "/fr/docs/language/meta/literal-handlers"
 ---
 
@@ -43,6 +43,22 @@ dans `verum_types`, et abaisse directement `sh#` vers
 complet des types et le comportement d’abaissement de la CLI par défaut.
 
 :::
+
+## Démarrage rapide {#quick-start}
+
+Utilisez les littéraux de formatage intégrés (`f"..."`) et les littéraux entiers
+typés (`0xFF_u8`) vérifiés directement par le compilateur :
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
 
 ## Pourquoi des gestionnaires de littéraux {#why-literal-handlers}
 

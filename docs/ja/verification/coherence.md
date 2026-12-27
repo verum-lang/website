@@ -4,13 +4,35 @@ sidebar_position: 20
 description: "α-cert / ε-cert の運用上のコヒーレンスに向けた標準ライブラリキャリア、3 値の決定可能性判定、および検証レベル。"
 locale: "ja"
 canonicalId: "verification/coherence"
-canonicalSha256: "a308a357c9b4cc85"
+canonicalSha256: "7f0b2d102a49e4b1"
 slug: "/ja/docs/verification/coherence"
 ---
 
 # 運用上のコヒーレンス（VVA-6 標準ライブラリ・サーフェス） {#operational-coherence-vva-6-stdlib-surface}
 
 VVA Part B の **VVA-6** 章では、α-証明書（α-cert）と ε-証明書（ε-cert）を関連付ける運用上のコヒーレンス規律（MSFS §10 および Diakrisis 18.T₁ / 18.T₂ / 18.T₃ における AC/OC 双対性）が規定されています。完全なカーネルレベルの決定規則は未実装のままですが、標準ライブラリはユーザーコードと監査ウォーカーの双方が利用する型付きキャリアプロトコル、ラウンドトリップ証人表現、3 値の決定可能性判定、および検証レベルサーフェスを提供しています。
+
+## クイックスタート {#quick-start}
+
+`@verify(formal)` の下で複数節の事後条件（`result >= a`、`result >= b`、`result >= 0`）を証明し、同じ契約が検証戦略間で一貫して解消されることを確認します:
+
+```verum
+@verify(formal)
+fn max_non_neg(a: Int, b: Int) -> Int
+    where ensures result >= a,
+          ensures result >= b,
+          ensures result >= 0
+{
+    let m = if a >= b { a } else { b };
+    if m < 0 { 0 } else { m }
+}
+
+fn main() {
+    assert_eq(max_non_neg(-5, -2), 0);
+    assert_eq(max_non_neg(3, 9), 9);
+    print(f"coherence ok: {max_non_neg(3, 9)}");
+}
+```
 
 ## 検証ラダー上のコヒーレント戦略 {#coherent-strategies-on-the-verification-ladder}
 

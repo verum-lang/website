@@ -4,7 +4,7 @@ title: Багатоетапне цитування
 description: N-рівневе стадійоване метапрограмування у Verum — meta(N), quote(M), міжетапний lift, $(stage N){ ... } та екранування $$.
 locale: "uk"
 canonicalId: "language/meta/staging"
-canonicalSha256: "27ff2aeaa1e1975b"
+canonicalSha256: "ae1a75c5dc560a1c"
 slug: "/uk/docs/language/meta/staging"
 ---
 
@@ -14,6 +14,27 @@ slug: "/uk/docs/language/meta/staging"
 код для **етапу 0** (часу виконання). Verum узагальнює це до **N-етапного цитування**:
 функція етапу 2 генерує метафункції етапу 1, функція етапу 3
 генерує функції етапу 2 тощо.
+
+## Швидкий старт {#quick-start}
+
+Відокремте стадіювання часу компіляції (`@const fn`, що обчислюється в
+константи `const`) від виконання етапу 0 у `fn main()`:
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
 
 ## Етапи та арифметика етапів {#stages-and-stage-arithmetic}
 

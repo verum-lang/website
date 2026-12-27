@@ -17,6 +17,27 @@ handler is declared using `meta`.
 | **Function-like** | `@name(...)`, `@name[...]`, `@name{...}` | Compiler meta-function or `meta fn` | An expression, statement, or item |
 | **Declarative** | `@name(...)` | `meta name(params) { pattern => expr }` | Pattern-rewritten expression |
 
+## Quick Start {#quick-start}
+
+Combine a declarative `@derive(...)` attribute macro with a built-in expression
+meta-function (`@file()`) in a runnable module:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
+
 ## Supported end-to-end vs diagnosed today {#macro-support-matrix}
 
 | Form | Current compiler status | Notes |

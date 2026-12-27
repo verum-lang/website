@@ -4,7 +4,7 @@ title: 継続的ベンチマーク
 description: "Verum ドキュメント：継続的ベンチマーク。"
 locale: "ja"
 canonicalId: "tooling/benchmarking"
-canonicalSha256: "9b1d822a9a8acf5a"
+canonicalSha256: "5cd263c1077c6229"
 slug: "/ja/docs/tooling/benchmarking"
 ---
 
@@ -16,6 +16,31 @@ slug: "/ja/docs/tooling/benchmarking"
 
 目的は**再現性**にあります。誰でもスイートを再実行して数値を検証できます。
 マーケティング上の主張ではなく、検証可能な実測値のみを扱います。
+
+## クイックスタート {#quick-start}
+
+`verum bench` 配下で統計的な `@bench` ハーネスを組み込む前に、`core.time.Instant` を使ってワークロードを直接計測します:
+
+```verum
+mount core.time.{Instant};
+
+fn sum_prefix(n: Int) -> Int {
+    let mut acc = 0;
+    for i in 1..=n {
+        acc += i;
+    }
+    acc
+}
+
+fn main() {
+    let start = Instant.now();
+    let total = sum_prefix(1000);
+    let elapsed_ns = start.elapsed().as_nanos();
+    assert_eq(total, 500500);
+    assert(elapsed_ns >= 0);
+    print(f"benchmarking ok: total={total}");
+}
+```
 
 ## メンタルモデル {#mental-model}
 

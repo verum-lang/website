@@ -4,7 +4,7 @@ title: Dört Makro Türü
 description: "Verum'da türetme, öznitelik, fonksiyon benzeri ve bildirimsel makrolar — sözdizimi, girdiler, dilbilgisi parçaları ve derleyici desteği."
 locale: "tr"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "6e4efa62e0fc8a59"
+canonicalSha256: "ac9dc96e960ad0d6"
 slug: "/tr/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,27 @@ işleyicisi `meta` kullanılarak bildirilir.
 | **Öznitelik** | Bir öğe üzerinde `@name(args)` | Bildirim özniteliği veya `meta fn` işleyicisi | Açıklamalı / dönüştürülmüş öğe(ler) |
 | **Fonksiyon benzeri** | `@name(...)`, `@name[...]`, `@name{...}` | Derleyici meta-fonksiyonu veya `meta fn` | Bir ifade, deyim veya öğe |
 | **Bildirimsel** | `@name(...)` | `meta name(params) { pattern => expr }` | Örüntüyle yeniden yazılmış ifade |
+
+## Hızlı Başlangıç {#quick-start}
+
+Bildirimsel bir `@derive(...)` öznitelik makrosunu yerleşik bir ifade
+meta-fonksiyonuyla (`@file()`) çalıştırılabilir bir modülde birleştirin:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
 
 ## Uçtan uca desteklenenler ve bugün tanılama verilenler {#macro-support-matrix}
 

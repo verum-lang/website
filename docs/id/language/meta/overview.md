@@ -4,7 +4,7 @@ title: "Metaprogramming"
 description: "Sistem metaprogramming Verum — satu bahasa yang digunakan pada waktu kompilasi dan waktu eksekusi, menyatukan atribut, derive, makro, kuotasi, penangan literal, dan refleksi waktu kompilasi."
 locale: "id"
 canonicalId: "language/meta/overview"
-canonicalSha256: "8d70a524af044039"
+canonicalSha256: "431cd841884486af"
 slug: "/id/docs/language/meta/overview"
 ---
 
@@ -27,6 +27,27 @@ komputasi. Evaluasi yang tidak didukung menghasilkan diagnostik alih-alih
 kuotasi implisit: gunakan `quote { ... }` ketika hasilnya harus berupa sintaks,
 bukan nilai yang dievaluasi. Deklarasi meta dengan parameter generik yang belum
 diinstansiasi tidak dieksekusi semata-mata karena tidak memiliki parameter nilai.
+
+## Mulai cepat {#quick-start}
+
+Evaluasi fungsi `@const` pada waktu kompilasi untuk mengisi item `const`
+dan periksa metadata sumber waktu kompilasi dengan `@file()`:
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
 
 ## Apa yang diberikan Verum waktu kompilasi kepada Anda {#what-compile-time-verum-gives-you}
 

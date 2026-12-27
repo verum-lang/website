@@ -4,13 +4,28 @@ title: Система збирання
 description: "Документація Verum: Система збирання."
 locale: "uk"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8d34d96ad81ea800"
+canonicalSha256: "f5e0b6fc763e98c9"
 slug: "/uk/docs/tooling/build-system"
 ---
 
 # Система збирання {#build-system}
 
 `verum build` запускає повний конвеєр компіляції (див. [архітектуру](/uk/docs/architecture/compilation-pipeline)) з інкрементальним і паралельним виконанням.
+
+## Швидкий старт {#quick-start}
+
+Перевірте мінімальний автономний модуль із константами часу компіляції (`const`)
+та метаданими вихідного коду (`@file()`) через `verum run --interp` або `verum build`:
+
+```verum
+const PROFILE_TIER: Int = 1;
+
+fn main() {
+    assert_eq(PROFILE_TIER, 1);
+    assert(@file().len() > 0);
+    print(f"build-system ok: tier={PROFILE_TIER}");
+}
+```
 
 ## Профілі {#profiles}
 

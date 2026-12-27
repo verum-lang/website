@@ -4,13 +4,33 @@ title: "程式擷取"
 description: "透過 Curry-Howard 對應將構造性證明提升為可執行程式碼（Verum / OCaml / Lean / Coq），並支援以 realize= 包裝原生繫結。"
 locale: "zh-tw"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "ff13958d58c250a6"
+canonicalSha256: "138abd368521dffd"
 slug: "/zh-tw/docs/verification/program-extraction"
 ---
 
 # 程式擷取 {#program-extraction}
 
 `verum extract` 會走訪專案中每一個 `@extract` / `@extract_witness` / `@extract_contract` 標記，並將每個標記宣告的**計算內容（computational content）**發出為可執行的目標語言程式碼。它在操作層面上與 `verum export` 互補（後者會匯出 `typed-ir` 與 `owl2-fs`，並以結束代碼 `106` 拒絕外部證明輔助器憑證格式；請參閱[證明匯出](./proof-export.md)）。
+
+## 快速開始 {#quick-start}
+
+直接從經過形式化驗證且證明義務於執行期抹除的純函式擷取可執行程式碼：
+
+```verum
+@verify(formal)
+pure fn min_pair(a: Int, b: Int) -> Int
+    where ensures result <= a,
+          ensures result <= b
+{
+    if a <= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(min_pair(14, 9), 9);
+    assert_eq(min_pair(-3, 5), -3);
+    print(f"extraction ok: {min_pair(14, 9)}");
+}
+```
 
 ## 1. 理論基礎 — Curry-Howard 對應 {#1-theoretical-underpinning-the-curry-howard-correspondence}
 

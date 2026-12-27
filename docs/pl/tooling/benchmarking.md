@@ -4,7 +4,7 @@ title: Ciągłe testowanie wydajności
 description: "Dokumentacja Verum: Ciągłe testowanie wydajności."
 locale: "pl"
 canonicalId: "tooling/benchmarking"
-canonicalSha256: "9b1d822a9a8acf5a"
+canonicalSha256: "5cd263c1077c6229"
 slug: "/pl/docs/tooling/benchmarking"
 ---
 
@@ -18,6 +18,32 @@ wzdłuż kanonicznych wymiarów wydajności, zaufania oraz możliwości.
 Celem jest **odtwarzalność**: każdy może ponownie uruchomić zestaw i
 zweryfikować wyniki. Bez haseł marketingowych — wyłącznie weryfikowalne
 pomiary.
+
+## Szybki start {#quick-start}
+
+Zmierz obciążenie bezpośrednio za pomocą `core.time.Instant`, zanim podłączysz
+statystyczne uprzęże `@bench` pod poleceniem `verum bench`:
+
+```verum
+mount core.time.{Instant};
+
+fn sum_prefix(n: Int) -> Int {
+    let mut acc = 0;
+    for i in 1..=n {
+        acc += i;
+    }
+    acc
+}
+
+fn main() {
+    let start = Instant.now();
+    let total = sum_prefix(1000);
+    let elapsed_ns = start.elapsed().as_nanos();
+    assert_eq(total, 500500);
+    assert(elapsed_ns >= 0);
+    print(f"benchmarking ok: total={total}");
+}
+```
 
 ## Model pojęciowy {#mental-model}
 

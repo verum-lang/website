@@ -4,7 +4,7 @@ title: "Sürekli kıyaslama"
 description: "Verum dokümantasyonu: Sürekli kıyaslama."
 locale: "tr"
 canonicalId: "tooling/benchmarking"
-canonicalSha256: "9b1d822a9a8acf5a"
+canonicalSha256: "5cd263c1077c6229"
 slug: "/tr/docs/tooling/benchmarking"
 ---
 
@@ -17,6 +17,32 @@ genelinde tipli bir karşılaştırma matrisi üretin.
 
 Amaç **yeniden üretilebilirliktir**: herkes paketi yeniden çalıştırıp sayıları
 doğrulayabilir. Pazarlama iddiaları değil — yalnızca doğrulanabilir ölçümler.
+
+## Hızlı başlangıç {#quick-start}
+
+`verum bench` altında istatistiksel `@bench` donanımlarını bağlamadan önce
+bir iş yükünü doğrudan `core.time.Instant` ile ölçün:
+
+```verum
+mount core.time.{Instant};
+
+fn sum_prefix(n: Int) -> Int {
+    let mut acc = 0;
+    for i in 1..=n {
+        acc += i;
+    }
+    acc
+}
+
+fn main() {
+    let start = Instant.now();
+    let total = sum_prefix(1000);
+    let elapsed_ns = start.elapsed().as_nanos();
+    assert_eq(total, 500500);
+    assert(elapsed_ns >= 0);
+    print(f"benchmarking ok: total={total}");
+}
+```
 
 ## Zihinsel model {#mental-model}
 

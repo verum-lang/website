@@ -4,7 +4,7 @@ title: Quote, épissure et hygiène
 description: "Le langage de gabarits quote { ... }, les formes d’épissure, QuoteBuilder et l’hygiène par ensembles de portées."
 locale: "fr"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/fr/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -19,6 +19,27 @@ l’API impérative `QuoteBuilder` / `TokenStream` (présentée dans
 Cette page explique le quoting, chaque opérateur d’épissure dans
 `grammar/verum.ebnf` et le **modèle d’hygiène par ensembles de portées** qui
 empêche la capture accidentelle de noms.
+
+## Démarrage rapide {#quick-start}
+
+Capturez l’orthographe lexicale d’un identifiant à la compilation avec
+`@stringify(...)` parallèlement à un calcul `@const` à la compilation :
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }` — une expression de flux de jetons {#quote-a-token-stream-expression}
 

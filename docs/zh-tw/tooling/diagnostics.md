@@ -4,7 +4,7 @@ title: 崩潰診斷
 description: Verum 工具鏈如何擷取 panic 與致命訊號，以及如何檢查產生的結構化崩潰報告。
 locale: "zh-tw"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/zh-tw/docs/tooling/diagnostics"
 ---
 
@@ -36,6 +36,26 @@ dirty 狀態、目標與建置主機三元組、編譯器版本、
 
 `verum diagnose` 子命令是報告存放區的使用者介面，
 提供列出、顯示、淨化、打包與提交功能。
+
+## 快速開始 {#quick-start}
+
+使用來自 `core.diagnostics` 的 `Location` 與執行緒中繼資料組裝結構化的 `PanicReport`，並檢查其格式化的 `file:line:column` 上下文：
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## 報告配置 {#report-layout}
 

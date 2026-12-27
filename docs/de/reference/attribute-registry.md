@@ -4,7 +4,7 @@ title: Attributregister
 description: "Vollständige Referenz der Deklarationsattribute von Verum, ihrer gültigen Ziele, Argumente und Validierungsregeln."
 locale: "de"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "e58a84b043a12e3a"
+canonicalSha256: "5f04126690cad39c"
 slug: "/de/docs/reference/attribute-registry"
 ---
 
@@ -51,6 +51,32 @@ und `@interpolation_handler("name")` — die allesamt registriert sind. Verwende
 kanonischen Schreibweisen `@noreturn`, `@offset(N)` und `@ignore`.
 
 :::
+
+## Schnellstart {#quick-start}
+
+Kombinieren Sie `@derive(Clone, PartialEq, Eq)`, `@repr(C)` und `@inline(always)` auf
+einem Record und einer Hilfsfunktion, die vom Attributregister geprüft werden:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type EndpointId is {
+    zone: UInt16,
+    node: UInt16,
+};
+
+@inline(always)
+fn is_primary(ep: &EndpointId) -> Bool {
+    ep.node == 0_u16
+}
+
+fn main() {
+    let ep = EndpointId { zone: 1_u16, node: 0_u16 };
+    assert(ep == ep.clone());
+    assert(is_primary(&ep));
+    print(f"attr-registry ok: {ep.zone}#{ep.node}");
+}
+```
 
 ## Derive {#derive}
 

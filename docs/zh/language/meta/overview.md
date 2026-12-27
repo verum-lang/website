@@ -4,7 +4,7 @@ title: 元编程
 description: "Verum 元编程系统——在编译期与运行期使用同一种语言，统一属性、派生、宏、引用模板、字面量处理器与编译期反射。"
 locale: "zh"
 canonicalId: "language/meta/overview"
-canonicalSha256: "8d70a524af044039"
+canonicalSha256: "431cd841884486af"
 slug: "/zh/docs/language/meta/overview"
 ---
 
@@ -15,6 +15,26 @@ Verum 中的元编程不是一种单独的方言。**你在编译期使用的语
 本页是该子系统的全景图。Verum 中的每一种编译期表层形式——`@attribute`、`@derive`、`@cfg(...)`、`@const(...)`、`sql#"..."`、`f"..."`、`meta fn` 与 `quote { ... }`——都通过这里描述的机制解析。
 
 编译期求值支持表达式形式的一个子集；语法被接受并不等同于求值器支持。圆括号会保留求值语义。不受支持的求值会产生一条诊断信息，而不会隐式变为引用（quotation）：当结果应当是语法而非求值结果时，请使用 `quote { ... }`。带有未实例化泛型参数的元声明不会仅因为没有值参数就被执行。
+
+## 快速开始 {#quick-start}
+
+在编译期对 `@const` 函数求值以填充 `const` 项，并使用 `@file()` 检查编译期源码元数据：
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
 
 ## 编译期 Verum 为你提供什么 {#what-compile-time-verum-gives-you}
 

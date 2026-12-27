@@ -4,7 +4,7 @@ title: Trình xử lý literal
 description: 'Tagged literal (sql#"...", rx#"...", json#"...", sh#"..."), bộ phân tích LiteralRegistry, nội suy có gắn thẻ (${expr}), @tagged_literal và @interpolation_handler.'
 locale: "vi"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "f092d4f8594bf891"
+canonicalSha256: "4321581ebbf83776"
 slug: "/vi/docs/language/meta/literal-handlers"
 ---
 
@@ -42,6 +42,22 @@ POSIX (`Escaper.posix`), mà không kiểm chứng nội dung ở các thẻ kh�
 và hành vi hạ bậc của CLI mặc định.
 
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Sử dụng các literal định dạng tích hợp sẵn (`f"..."`) và các literal số
+nguyên có kiểu (`0xFF_u8`) được trình biên dịch kiểm tra trực tiếp:
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
 
 ## Vì sao cần trình xử lý literal {#why-literal-handlers}
 

@@ -4,7 +4,7 @@ title: リテラルハンドラ
 description: "タグ付きリテラル（sql#\"...\"、rx#\"...\"、json#\"...\"、sh#\"...\"）、LiteralRegistry パーサ、タグ付き補間（${expr}）、@tagged_literal、および @interpolation_handler。"
 locale: "ja"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "f092d4f8594bf891"
+canonicalSha256: "4321581ebbf83776"
 slug: "/ja/docs/language/meta/literal-handlers"
 ---
 
@@ -28,6 +28,21 @@ Verum のリテラルハンドラ・アーキテクチャは、公称ドメイ�
 デフォルトの CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）は現在 `LiteralRegistry::parse_literal` を呼び出し**ません**。`json#` と `sh#` に対する基本的なパース時構造チェック（`verum_fast_parser`）を実行し、`verum_types` で公称タグ型を割り当て、他のタグの内容を検証することなく `sh#` を POSIX エスケープ（`Escaper.posix`）付きで直接 `core.shell.command.ShellCommand.new(...)` へローワリングします。デフォルト CLI の完全な型テーブルとローワリング挙動については、**[タグ付きリテラル](/ja/docs/language/tagged-literals)** を参照してください。
 
 :::
+
+## クイックスタート {#quick-start}
+
+コンパイラによって直接チェックされる組み込みフォーマットリテラル（`f"..."`）と型付き整数リテラル（`0xFF_u8`）を使用します：
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
 
 ## リテラルハンドラを使う理由 {#why-literal-handlers}
 

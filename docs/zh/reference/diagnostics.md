@@ -4,7 +4,7 @@ title: 诊断代码
 description: 您最常遇到的诊断代码、它们的含义以及通常的触发原因。
 locale: "zh"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "d6df167dafecfdf9"
+canonicalSha256: "64f67fe8ccc9c1a9"
 slug: "/zh/docs/reference/diagnostics"
 ---
 
@@ -36,6 +36,30 @@ error<E400>: Type mismatch: expected 'Int', found 'List<Int>'
 | `E7xx` | 异步 | Future、任务、取消 |
 | `E8xx` | FFI | 外部边界与 ABI |
 | `E9xx` | 内部错误 | 编译器缺陷——请向我们反馈 |
+
+## 快速开始 {#quick-start}
+
+在一个可运行且无诊断报错的示例中编写穷尽的和类型匹配（避免 `E0601`）以及带限定符的 `let ... else` 解构（避免 `E429`）：
+
+```verum
+type ParseCode is Ok(Int) | BadToken(Text);
+
+fn render_code(c: &ParseCode) -> Text {
+    match c {
+        ParseCode.Ok(n) => f"ok:{n}",
+        ParseCode.BadToken(tok) => f"err:{tok}",
+    }
+}
+
+fn main() {
+    // Exhaustive match prevents E0601; qualified variant binding avoids E429
+    let res = ParseCode.Ok(200);
+    assert_eq(render_code(&res), "ok:200");
+    let Maybe.Some(v) = Maybe.Some(7) else { panic("missing") };
+    assert_eq(v, 7);
+    print(f"ref-diagnostics ok: {render_code(&res)}");
+}
+```
 
 ## 四位代码采用不同的编号方案 {#four-digit-codes-are-a-different-scheme}
 

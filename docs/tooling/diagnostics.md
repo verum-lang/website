@@ -33,6 +33,27 @@ by default and rotates older ones out.
 The `verum diagnose` subcommand is the user-facing interface for the
 report store — list, show, sanitise, bundle, and submit.
 
+## Quick Start {#quick-start}
+
+Assemble a structured `PanicReport` with `Location` and thread metadata from
+`core.diagnostics` and inspect its formatted `file:line:column` context:
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
+
 ## Report layout
 
 ```

@@ -4,7 +4,7 @@ title: Quoting multi-niveaux
 description: "Métaprogrammation par niveaux à N étapes en Verum — meta(N), quote(M), lift inter-niveaux, $(stage N){ ... } et échappements $$."
 locale: "fr"
 canonicalId: "language/meta/staging"
-canonicalSha256: "27ff2aeaa1e1975b"
+canonicalSha256: "ae1a75c5dc560a1c"
 slug: "/fr/docs/language/meta/staging"
 ---
 
@@ -15,6 +15,27 @@ et produit du code pour le **niveau 0** (exécution). Verum généralise cela au
 **quoting à N niveaux** : une fonction de niveau 2 génère des méta-fonctions de
 niveau 1, une fonction de niveau 3 génère des fonctions de niveau 2, et ainsi de
 suite.
+
+## Démarrage rapide {#quick-start}
+
+Séparez l’étagement à la compilation (`@const fn` évaluée dans des constantes
+`const`) de l’exécution de niveau 0 dans `fn main()` :
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
 
 ## Niveaux et arithmétique des niveaux {#stages-and-stage-arithmetic}
 

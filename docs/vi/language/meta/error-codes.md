@@ -4,7 +4,7 @@ title: Chẩn đoán Meta
 description: 'Tham chiếu đầy đủ các mã lỗi hệ thống meta (M0xx–M6xx), lỗi hàm meta ở vị trí biểu thức (E0410, E0441–E0446), cảnh báo thuộc tính (W0400–W0403), cảnh báo giai đoạn (W1000–W1002) và khuyến nghị của trình kiểm tra meta.'
 locale: "vi"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "7c298ecdcb438e61"
+canonicalSha256: "612e7e3ea94f4c53"
 slug: "/vi/docs/language/meta/error-codes"
 ---
 
@@ -22,6 +22,22 @@ Trang này ghi chép mọi mã được phát ra bởi:
    (`crates/verum_compiler/src/meta/error.rs::MetaError`) — `M001`–`M607`.
 3. **Trình kiểm tra meta** (`crates/verum_compiler/src/meta/linter/`) — các
    kiểm tra bảo mật và an toàn trên thân `meta fn`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Gọi các hàm meta ở vị trí biểu thức đã được triển khai (`@file()`,
+`@stringify(...)`) có số ngôi chính xác được xác thực bởi bộ đăng ký của
+trình biên dịch:
+
+```verum
+fn main() {
+    let src_file = @file();
+    let label = @stringify(meta_ok);
+    assert(src_file.len() > 0);
+    assert_eq(label, "meta_ok");
+    print(f"meta-errors ok: {label} in {src_file}");
+}
+```
 
 ## Lỗi hàm meta ở vị trí biểu thức (`E0410`, `E0441`–`E0446`) {#expression-position-meta-function-errors-e0410-e0441-e0446}
 

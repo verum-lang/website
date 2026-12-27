@@ -4,13 +4,37 @@ title: "Bảng thuật ngữ"
 description: "Tài liệu Verum: Bảng thuật ngữ."
 locale: "vi"
 canonicalId: "reference/glossary"
-canonicalSha256: "7acf579ff3ccd10f"
+canonicalSha256: "5308b8cb49b0c233"
 slug: "/vi/docs/reference/glossary"
 ---
 
 # Bảng thuật ngữ {#glossary}
 
 Các thuật ngữ xuất hiện xuyên suốt tài liệu Verum, kèm theo ý nghĩa chính xác.
+
+## Bắt đầu nhanh {#quick-start}
+
+Xem bốn thuật ngữ nền tảng của Verum cùng nhau trong một đoạn mã chạy được: một kiểu
+tinh chỉnh (`Score`), một kiểu tổng (`Outcome`), kiểm tra mẫu (`is`), và một hàm
+đánh giá thuần túy:
+
+```verum
+type Score is Int { 0 <= self && self <= 100 };
+
+type Outcome is Pass(Score) | Retry;
+
+fn evaluate(raw: Score) -> Outcome {
+    if raw >= 60 { Outcome.Pass(raw) } else { Outcome.Retry }
+}
+
+fn main() {
+    let s: Score = 88;
+    assert(evaluate(s) is Outcome.Pass(_));
+    let low: Score = 40;
+    assert(evaluate(low) is Outcome.Retry);
+    print(f"glossary ok: score={s}");
+}
+```
 
 ## A {#a}
 

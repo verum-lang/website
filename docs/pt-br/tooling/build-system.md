@@ -4,7 +4,7 @@ title: Sistema de build
 description: "Documentação do Verum: Sistema de build."
 locale: "pt-br"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8d34d96ad81ea800"
+canonicalSha256: "f5e0b6fc763e98c9"
 slug: "/pt-br/docs/tooling/build-system"
 ---
 
@@ -13,6 +13,22 @@ slug: "/pt-br/docs/tooling/build-system"
 `verum build` executa o pipeline completo de compilação (consulte
 [arquitetura](/pt-br/docs/architecture/compilation-pipeline)) com execução
 incremental e paralela.
+
+## Início rápido {#quick-start}
+
+Verifique um módulo autônomo mínimo com constantes em tempo de compilação
+(`const`) e metadados de código-fonte (`@file()`) usando `verum run --interp` ou
+`verum build`:
+
+```verum
+const PROFILE_TIER: Int = 1;
+
+fn main() {
+    assert_eq(PROFILE_TIER, 1);
+    assert(@file().len() > 0);
+    print(f"build-system ok: tier={PROFILE_TIER}");
+}
+```
 
 ## Perfis {#profiles}
 

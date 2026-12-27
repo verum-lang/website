@@ -4,7 +4,7 @@ title: Диагностика метапрограммирования
 description: "Полный справочник кодов ошибок метасистемы (M0xx–M6xx), ошибок метафункций в позиции выражения (E0410, E0441–E0446), предупреждений атрибутов (W0400–W0403), предупреждений стадий (W1000–W1002) и рекомендаций металинтера."
 locale: "ru"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "7c298ecdcb438e61"
+canonicalSha256: "612e7e3ea94f4c53"
 slug: "/ru/docs/language/meta/error-codes"
 ---
 
@@ -24,6 +24,21 @@ slug: "/ru/docs/language/meta/error-codes"
    (`crates/verum_compiler/src/meta/error.rs::MetaError`) — `M001`–`M607`.
 3. **Металинтер** (`crates/verum_compiler/src/meta/linter/`) — проверки
    безопасности и надёжности для тел `meta fn`.
+
+## Быстрый старт {#quick-start}
+
+Вызовите реализованные метафункции в позиции выражения (`@file()`,
+`@stringify(...)`), точная арность которых проверяется реестром компилятора:
+
+```verum
+fn main() {
+    let src_file = @file();
+    let label = @stringify(meta_ok);
+    assert(src_file.len() > 0);
+    assert_eq(label, "meta_ok");
+    print(f"meta-errors ok: {label} in {src_file}");
+}
+```
 
 ## Ошибки метафункций в позиции выражения (`E0410`, `E0441`–`E0446`) {#expression-position-meta-function-errors-e0410-e0441-e0446}
 

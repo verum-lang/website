@@ -4,7 +4,7 @@ title: Diagnostik crash
 description: Bagaimana toolchain Verum menangkap panic dan sinyal fatal, serta cara memeriksa laporan crash terstruktur yang dihasilkannya.
 locale: "id"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/id/docs/tooling/diagnostics"
 ---
 
@@ -36,6 +36,27 @@ menyimpan 50 laporan terakhir secara bawaan dan merotasi laporan yang lebih lama
 
 Subperintah `verum diagnose` adalah antarmuka yang menghadap pengguna untuk
 penyimpanan laporan — mencantumkan, menampilkan, membersihkan jalur, membundel, dan mengirim.
+
+## Mulai cepat {#quick-start}
+
+Susun `PanicReport` terstruktur dengan `Location` dan metadata thread dari
+`core.diagnostics` serta periksa konteks `file:line:column` yang telah diformat:
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## Tata letak laporan {#report-layout}
 

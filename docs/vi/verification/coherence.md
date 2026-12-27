@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Vật mang thư viện chuẩn, phán quyết khả quyết ba giá trị và các mức kiểm chứng cho tính nhất quán vận hành alpha-cert / epsilon-cert."
 locale: "vi"
 canonicalId: "verification/coherence"
-canonicalSha256: "a308a357c9b4cc85"
+canonicalSha256: "7f0b2d102a49e4b1"
 slug: "/vi/docs/verification/coherence"
 ---
 
@@ -16,6 +16,30 @@ và Diakrisis 18.T₁ / 18.T₂ / 18.T₃). Trong khi quy tắc quyết định 
 mức nhân vẫn đang chờ hoàn thiện, thư viện chuẩn cung cấp giao thức vật mang
 định kiểu, biểu diễn chứng kiến khứ hồi, phán quyết khả quyết ba giá trị và
 bề mặt mức kiểm chứng mà cả mã người dùng lẫn bộ duyệt kiểm toán cùng tiêu thụ.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chứng minh một hậu điều kiện nhiều mệnh đề (`result >= a`, `result >= b`, `result >= 0`)
+dưới `@verify(formal)` để cùng một hợp đồng được giải quyết nhất quán qua các chiến lược
+kiểm chứng:
+
+```verum
+@verify(formal)
+fn max_non_neg(a: Int, b: Int) -> Int
+    where ensures result >= a,
+          ensures result >= b,
+          ensures result >= 0
+{
+    let m = if a >= b { a } else { b };
+    if m < 0 { 0 } else { m }
+}
+
+fn main() {
+    assert_eq(max_non_neg(-5, -2), 0);
+    assert_eq(max_non_neg(3, 9), 9);
+    print(f"coherence ok: {max_non_neg(3, 9)}");
+}
+```
 
 ## Các chiến lược nhất quán trên thang kiểm chứng {#coherent-strategies-on-the-verification-ladder}
 

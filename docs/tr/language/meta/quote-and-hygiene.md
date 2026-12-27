@@ -4,7 +4,7 @@ title: "Quote, Ekleme ve Hijyen"
 description: "quote { ... } şablon dili, ekleme (splice) biçimleri, QuoteBuilder ve kapsam kümeleri (sets-of-scopes) hijyeni."
 locale: "tr"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/tr/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -19,6 +19,27 @@ bölümlerinde ele alınmıştır).
 Bu sayfa alıntılamayı (quoting), `grammar/verum.ebnf` içindeki her ekleme
 (splice) operatörünü ve yanlışlıkla ad yakalamayı önleyen **kapsam kümeleri
 hijyen modelini** (sets-of-scopes hygiene model) açıklar.
+
+## Hızlı Başlangıç {#quick-start}
+
+Derleme zamanı bir `@const` hesaplamasının yanında `@stringify(...)` ile bir
+tanımlayıcının derleme zamanındaki token yazımını yakalayın:
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }` — bir token akışı ifadesi {#quote-a-token-stream-expression}
 

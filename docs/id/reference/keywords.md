@@ -4,7 +4,7 @@ title: Kata Kunci
 description: Referensi 3 tingkat lengkap untuk kata kunci tercadang, tidak dapat diikat, dan kontekstual di Verum.
 locale: "id"
 canonicalId: "reference/keywords"
-canonicalSha256: "9bfc11ff4bf7587a"
+canonicalSha256: "d34372ffb1a2f2de"
 slug: "/id/docs/reference/keywords"
 ---
 
@@ -46,6 +46,31 @@ atau `match_count` — merupakan pengidentifikasi biasa di mana saja.
 :::
 
 ---
+
+## Mulai cepat {#quick-start}
+
+Lihat tiga kata kunci tercadang inti Verum (`let`, `fn`, `is`) bersama
+pencocokan tipe-jumlah dan pengidentifikasi kontekstual (`status`, `ready`):
+
+```verum
+type Status is Ready | Busy(Int);
+
+fn describe(s: &Status) -> Text {
+    match s {
+        Status.Ready => "ready",
+        Status.Busy(n) => f"busy:{n}",
+    }
+}
+
+fn main() {
+    // Only let, fn, and is are core vocabulary; contextual names remain usable
+    let status = Status.Busy(3);
+    let ready = status is Status.Ready;
+    assert(!ready);
+    assert_eq(describe(&status), "busy:3");
+    print(f"keywords ok: {describe(&status)}");
+}
+```
 
 ## Tingkat 1 — Kata kunci tercadang inti (3) {#tier-1-core-reserved-keywords-3}
 

@@ -4,7 +4,7 @@ title: "진단 코드"
 description: "가장 자주 마주치게 되는 진단 코드의 의미와 주요 원인입니다."
 locale: "ko"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "d6df167dafecfdf9"
+canonicalSha256: "64f67fe8ccc9c1a9"
 slug: "/ko/docs/reference/diagnostics"
 ---
 
@@ -41,6 +41,30 @@ error<E400>: Type mismatch: expected 'Int', found 'List<Int>'
 | `E7xx` | 비동기 | Future, 태스크, 취소 |
 | `E8xx` | FFI | 외부 경계 및 ABI |
 | `E9xx` | 내부 | 컴파일러 버그 — 제보해 주십시오 |
+
+## 빠른 시작 {#quick-start}
+
+실행 가능하고 진단 오류가 없는 예제에서 철저한 합 타입 매치(`E0601` 방지)와 한정된 `let ... else` 구조 분해(`E429` 회피)를 작성해 보겠습니다:
+
+```verum
+type ParseCode is Ok(Int) | BadToken(Text);
+
+fn render_code(c: &ParseCode) -> Text {
+    match c {
+        ParseCode.Ok(n) => f"ok:{n}",
+        ParseCode.BadToken(tok) => f"err:{tok}",
+    }
+}
+
+fn main() {
+    // Exhaustive match prevents E0601; qualified variant binding avoids E429
+    let res = ParseCode.Ok(200);
+    assert_eq(render_code(&res), "ok:200");
+    let Maybe.Some(v) = Maybe.Some(7) else { panic("missing") };
+    assert_eq(v, 7);
+    print(f"ref-diagnostics ok: {render_code(&res)}");
+}
+```
 
 ## 4자리 코드는 다른 체계를 따릅니다 {#four-digit-codes-are-a-different-scheme}
 

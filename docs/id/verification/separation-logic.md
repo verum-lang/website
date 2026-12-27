@@ -5,7 +5,7 @@ description: "Kepemilikan heap yang tepat, asersi pemisahan yang didukung, dan b
 slug: "/id/docs/verification/separation-logic"
 locale: "id"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "774681d31bbe1d26"
+canonicalSha256: "6c5e2ee53c477d45"
 ---
 
 # Logika pemisahan {#separation-logic}
@@ -19,6 +19,29 @@ Pengode pemisahan SMT Verum memeriksa implikasi antar asersi *heap*.
 Ia tidak, dengan sendirinya, memverifikasi eksekusi badan fungsi atau menghasilkan
 bukti yang diperiksa kernel. Pembedaan ini penting ketika memilih bukti pendukung
 yang diperlukan untuk klaim keamanan memori.
+
+## Mulai cepat {#quick-start}
+
+Ubah field yang saling lepas secara eksklusif melalui satu referensi `&mut` (`swap_slots`)
+tanpa konflik aliasing:
+
+```verum
+type SlotPair is { left: Int, right: Int };
+
+fn swap_slots(p: &mut SlotPair) {
+    let tmp = p.left;
+    p.left = p.right;
+    p.right = tmp;
+}
+
+fn main() {
+    let mut pair = SlotPair { left: 10, right: 20 };
+    swap_slots(&mut pair);
+    assert_eq(pair.left, 20);
+    assert_eq(pair.right, 10);
+    print(f"separation ok: ({pair.left}, {pair.right})");
+}
+```
 
 ## Hubungan dengan stdlib Verum dan lapisan verifikasi {#relationship-to-stdlib}
 

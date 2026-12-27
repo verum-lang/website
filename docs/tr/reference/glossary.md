@@ -4,13 +4,37 @@ title: Sözlük
 description: "Verum belgeleri: Sözlük."
 locale: "tr"
 canonicalId: "reference/glossary"
-canonicalSha256: "7acf579ff3ccd10f"
+canonicalSha256: "5308b8cb49b0c233"
 slug: "/tr/docs/reference/glossary"
 ---
 
 # Sözlük {#glossary}
 
 Verum belgeleri boyunca geçen terimler ve kesin anlamları.
+
+## Hızlı başlangıç {#quick-start}
+
+Dört temel Verum terimini tek bir çalıştırılabilir kod parçasında bir arada
+görün: bir iyileştirme türü (`Score`), bir toplam türü (`Outcome`), örüntü
+sınaması (`is`) ve saf bir değerlendirici:
+
+```verum
+type Score is Int { 0 <= self && self <= 100 };
+
+type Outcome is Pass(Score) | Retry;
+
+fn evaluate(raw: Score) -> Outcome {
+    if raw >= 60 { Outcome.Pass(raw) } else { Outcome.Retry }
+}
+
+fn main() {
+    let s: Score = 88;
+    assert(evaluate(s) is Outcome.Pass(_));
+    let low: Score = 40;
+    assert(evaluate(low) is Outcome.Retry);
+    print(f"glossary ok: score={s}");
+}
+```
 
 ## A {#a}
 

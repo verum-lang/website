@@ -9,6 +9,30 @@ description: "Verum documentation: Glossary."
 Terms that appear throughout the Verum documentation, with precise
 meanings.
 
+## Quick Start {#quick-start}
+
+See four foundational Verum terms together in one runnable snippet: a refinement
+type (`Score`), a sum type (`Outcome`), pattern testing (`is`), and a pure
+evaluator:
+
+```verum
+type Score is Int { 0 <= self && self <= 100 };
+
+type Outcome is Pass(Score) | Retry;
+
+fn evaluate(raw: Score) -> Outcome {
+    if raw >= 60 { Outcome.Pass(raw) } else { Outcome.Retry }
+}
+
+fn main() {
+    let s: Score = 88;
+    assert(evaluate(s) is Outcome.Pass(_));
+    let low: Score = 40;
+    assert(evaluate(low) is Outcome.Retry);
+    print(f"glossary ok: score={s}");
+}
+```
+
 ## A
 
 **Affine type** — A type whose values may be used at most once; the

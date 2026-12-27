@@ -4,7 +4,7 @@ title: 持續效能基準測試
 description: "Verum 文件：持續效能基準測試。"
 locale: "zh-tw"
 canonicalId: "tooling/benchmarking"
-canonicalSha256: "9b1d822a9a8acf5a"
+canonicalSha256: "5cd263c1077c6229"
 slug: "/zh-tw/docs/tooling/benchmarking"
 ---
 
@@ -16,6 +16,31 @@ slug: "/zh-tw/docs/tooling/benchmarking"
 
 其核心目的在於**可重現性**：任何人都能重新執行測試套件並驗證數據。
 沒有行銷話術——只有可驗證的量測結果。
+
+## 快速開始 {#quick-start}
+
+在透過 `verum bench` 串接統計性質的 `@bench` 測試架構之前，先直接使用 `core.time.Instant` 量測工作負載：
+
+```verum
+mount core.time.{Instant};
+
+fn sum_prefix(n: Int) -> Int {
+    let mut acc = 0;
+    for i in 1..=n {
+        acc += i;
+    }
+    acc
+}
+
+fn main() {
+    let start = Instant.now();
+    let total = sum_prefix(1000);
+    let elapsed_ns = start.elapsed().as_nanos();
+    assert_eq(total, 500500);
+    assert(elapsed_ns >= 0);
+    print(f"benchmarking ok: total={total}");
+}
+```
 
 ## 心智模型 {#mental-model}
 

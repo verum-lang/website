@@ -4,13 +4,33 @@ title: マルチステージクォーティング
 description: "Verum における N 段階ステージドメタプログラミング — meta(N)、quote(M)、クロスステージ lift、$(stage N){ ... }、および $$ エスケープ。"
 locale: "ja"
 canonicalId: "language/meta/staging"
-canonicalSha256: "27ff2aeaa1e1975b"
+canonicalSha256: "ae1a75c5dc560a1c"
 slug: "/ja/docs/language/meta/staging"
 ---
 
 # マルチステージクォーティング {#multi-stage-quoting}
 
 単一ステージのメタプログラミングでは、`meta fn` は**ステージ 1** で実行され、**ステージ 0**（実行時）のコードを生成します。Verum はこれを **N ステージクォーティング**へと一般化しています。ステージ 2 の関数がステージ 1 のメタ関数を生成し、ステージ 3 の関数がステージ 2 の関数を生成する、といった具合です。
+
+## クイックスタート {#quick-start}
+
+コンパイル時ステージング（`const` 定数へ評価される `@const fn`）を、`fn main()` におけるステージ 0 の実行時処理から分離します：
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
 
 ## ステージとステージ算術 {#stages-and-stage-arithmetic}
 

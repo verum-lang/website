@@ -4,7 +4,7 @@ title: Handler Literal
 description: "Literal berpenanda (sql#\"...\", rx#\"...\", json#\"...\", sh#\"...\"), pengurai LiteralRegistry, interpolasi berpenanda (${expr}), @tagged_literal, dan @interpolation_handler."
 locale: "id"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "f092d4f8594bf891"
+canonicalSha256: "4321581ebbf83776"
 slug: "/id/docs/language/meta/literal-handlers"
 ---
 
@@ -43,6 +43,22 @@ dan `sh#` (`verum_fast_parser`), menetapkan tipe penanda nominal di
 CLI bawaan dan perilaku penurunan yang lengkap.
 
 :::
+
+## Mulai cepat {#quick-start}
+
+Gunakan literal format bawaan (`f"..."`) dan literal bilangan bulat bertipe
+(`0xFF_u8`) yang diperiksa langsung oleh kompilator:
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
 
 ## Mengapa handler literal {#why-literal-handlers}
 

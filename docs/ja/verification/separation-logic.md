@@ -5,7 +5,7 @@ description: "厳密なヒープ所有権、サポートされる分離表明、
 slug: "/ja/docs/verification/separation-logic"
 locale: "ja"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "774681d31bbe1d26"
+canonicalSha256: "6c5e2ee53c477d45"
 ---
 
 # 分離論理 {#separation-logic}
@@ -18,6 +18,28 @@ points-to 表明は 1 つのセルを所有し、分離連言（separating conju
 Verum の SMT 分離エンコーダは、ヒープ表明間の含意関係（帰結）を検査します。
 それ自体は、関数本体の実行を検証したり、カーネル検査済みの証明を生成したりするものではありません。
 この区別は、メモリ安全性に関する主張に必要な証拠を選択する際に重要になります。
+
+## クイックスタート {#quick-start}
+
+単一の `&mut` 参照（`swap_slots`）を通じて互いに素なフィールドを排他的に変更し、エイリアシングの競合がないことを確認します:
+
+```verum
+type SlotPair is { left: Int, right: Int };
+
+fn swap_slots(p: &mut SlotPair) {
+    let tmp = p.left;
+    p.left = p.right;
+    p.right = tmp;
+}
+
+fn main() {
+    let mut pair = SlotPair { left: 10, right: 20 };
+    swap_slots(&mut pair);
+    assert_eq(pair.left, 20);
+    assert_eq(pair.right, 10);
+    print(f"separation ok: ({pair.left}, {pair.right})");
+}
+```
 
 ## Verum の stdlib および検証層との関係 {#relationship-to-stdlib}
 

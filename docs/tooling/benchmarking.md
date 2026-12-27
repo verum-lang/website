@@ -15,6 +15,32 @@ The point is **reproducibility**: anyone can re-run the suite and
 verify the numbers.  No marketing claims — only verifiable
 measurements.
 
+## Quick Start {#quick-start}
+
+Measure a workload with `core.time.Instant` directly before wiring statistical
+`@bench` harnesses under `verum bench`:
+
+```verum
+mount core.time.{Instant};
+
+fn sum_prefix(n: Int) -> Int {
+    let mut acc = 0;
+    for i in 1..=n {
+        acc += i;
+    }
+    acc
+}
+
+fn main() {
+    let start = Instant.now();
+    let total = sum_prefix(1000);
+    let elapsed_ns = start.elapsed().as_nanos();
+    assert_eq(total, 500500);
+    assert(elapsed_ns >= 0);
+    print(f"benchmarking ok: total={total}");
+}
+```
+
 ## Mental model
 
 Verum benchmarks five proof assistants:

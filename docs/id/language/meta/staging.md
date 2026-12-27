@@ -4,7 +4,7 @@ title: "Kuotasi Multi-Tahap"
 description: "Metaprogramming bertahap N-tingkat di Verum — meta(N), quote(M), lift lintas-tahap, $(stage N){ ... }, dan pelolosan $$."
 locale: "id"
 canonicalId: "language/meta/staging"
-canonicalSha256: "27ff2aeaa1e1975b"
+canonicalSha256: "ae1a75c5dc560a1c"
 slug: "/id/docs/language/meta/staging"
 ---
 
@@ -14,6 +14,27 @@ Dalam metaprogramming satu tahap, sebuah `meta fn` berjalan pada **tahap 1**
 dan menghasilkan kode untuk **tahap 0** (waktu eksekusi). Verum menggeneralisasi
 ini menjadi **kuotasi N-tahap**: fungsi tahap-2 menghasilkan fungsi meta
 tahap-1, fungsi tahap-3 menghasilkan fungsi tahap-2, dan seterusnya.
+
+## Mulai cepat {#quick-start}
+
+Pisahkan pentahapan waktu kompilasi (`@const fn` dievaluasi menjadi
+konstanta `const`) dari eksekusi waktu jalan tahap-0 di dalam `fn main()`:
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
 
 ## Tahap dan aritmetika tahap {#stages-and-stage-arithmetic}
 

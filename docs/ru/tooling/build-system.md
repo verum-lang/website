@@ -4,13 +4,29 @@ title: Система сборки
 description: "Документация Verum: система сборки."
 locale: "ru"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8d34d96ad81ea800"
+canonicalSha256: "f5e0b6fc763e98c9"
 slug: "/ru/docs/tooling/build-system"
 ---
 
 # Система сборки {#build-system}
 
 `verum build` запускает полный конвейер компиляции (см. [архитектуру](/ru/docs/architecture/compilation-pipeline)) с инкрементальным и параллельным выполнением.
+
+## Быстрый старт {#quick-start}
+
+Проверьте минимальный автономный модуль с константами времени компиляции (`const`)
+и метаданными исходного файла (`@file()`) с помощью `verum run --interp` или
+`verum build`:
+
+```verum
+const PROFILE_TIER: Int = 1;
+
+fn main() {
+    assert_eq(PROFILE_TIER, 1);
+    assert(@file().len() > 0);
+    print(f"build-system ok: tier={PROFILE_TIER}");
+}
+```
 
 ## Профили {#profiles}
 

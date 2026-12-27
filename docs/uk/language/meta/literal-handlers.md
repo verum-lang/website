@@ -4,7 +4,7 @@ title: Обробники літералів
 description: Теговані літерали (sql#"...", rx#"...", json#"...", sh#"..."), парсери LiteralRegistry, тегована інтерполяція (${expr}), @tagged_literal та @interpolation_handler.
 locale: "uk"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "f092d4f8594bf891"
+canonicalSha256: "4321581ebbf83776"
 slug: "/uk/docs/language/meta/literal-handlers"
 ---
 
@@ -39,6 +39,22 @@ slug: "/uk/docs/language/meta/literal-handlers"
 зниження див. у розділі **[Теговані літерали](/uk/docs/language/tagged-literals)**.
 
 :::
+
+## Швидкий старт {#quick-start}
+
+Використовуйте вбудовані форматні літерали (`f"..."`) та типізовані цілі
+літерали (`0xFF_u8`), які перевіряє безпосередньо компілятор:
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
 
 ## Навіщо потрібні обробники літералів {#why-literal-handlers}
 

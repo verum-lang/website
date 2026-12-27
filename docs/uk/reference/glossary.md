@@ -4,7 +4,7 @@ title: Глосарій
 description: "Документація Verum: Глосарій."
 locale: "uk"
 canonicalId: "reference/glossary"
-canonicalSha256: "7acf579ff3ccd10f"
+canonicalSha256: "5308b8cb49b0c233"
 slug: "/uk/docs/reference/glossary"
 ---
 
@@ -12,6 +12,29 @@ slug: "/uk/docs/reference/glossary"
 
 Терміни, що зустрічаються в документації Verum, з їхніми точними
 значеннями.
+
+## Швидкий старт {#quick-start}
+
+Перегляньте чотири базові терміни Verum разом в одному виконуваному фрагменті:
+тип-уточнення (`Score`), сумарний тип (`Outcome`), перевірку за зразком (`is`) та чистий обчислювач:
+
+```verum
+type Score is Int { 0 <= self && self <= 100 };
+
+type Outcome is Pass(Score) | Retry;
+
+fn evaluate(raw: Score) -> Outcome {
+    if raw >= 60 { Outcome.Pass(raw) } else { Outcome.Retry }
+}
+
+fn main() {
+    let s: Score = 88;
+    assert(evaluate(s) is Outcome.Pass(_));
+    let low: Score = 40;
+    assert(evaluate(low) is Outcome.Retry);
+    print(f"glossary ok: score={s}");
+}
+```
 
 ## A {#a}
 

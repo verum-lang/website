@@ -4,7 +4,7 @@ title: "Öznitelik Kayıt Defteri"
 description: "Verum bildirim özniteliklerinin, geçerli hedeflerin, argümanların ve doğrulama kurallarının eksiksiz referansı."
 locale: "tr"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "e58a84b043a12e3a"
+canonicalSha256: "5f04126690cad39c"
 slug: "/tr/docs/reference/attribute-registry"
 ---
 
@@ -53,6 +53,33 @@ tasarım düzeyinde veya desteklenmeyen ek açıklamalar olarak belgelenmiştir 
 yazılışlar olarak `@noreturn`, `@offset(N)` ve `@ignore` kullanın.
 
 :::
+
+## Hızlı başlangıç {#quick-start}
+
+Öznitelik kayıt defteri tarafından denetlenen bir kayıt ve yardımcı işlev
+üzerinde `@derive(Clone, PartialEq, Eq)`, `@repr(C)` ve `@inline(always)`
+özniteliklerini birleştirin:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type EndpointId is {
+    zone: UInt16,
+    node: UInt16,
+};
+
+@inline(always)
+fn is_primary(ep: &EndpointId) -> Bool {
+    ep.node == 0_u16
+}
+
+fn main() {
+    let ep = EndpointId { zone: 1_u16, node: 0_u16 };
+    assert(ep == ep.clone());
+    assert(is_primary(&ep));
+    print(f"attr-registry ok: {ep.zone}#{ep.node}");
+}
+```
 
 ## Türetme {#derive}
 

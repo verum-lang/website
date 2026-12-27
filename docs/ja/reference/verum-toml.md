@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum ドキュメント: Verum.toml。"
 locale: "ja"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ad2dd1ce4f7edd92"
+canonicalSha256: "5e9d6dd1c307202e"
 slug: "/ja/docs/reference/verum-toml"
 ---
 
@@ -13,6 +13,27 @@ slug: "/ja/docs/reference/verum-toml"
 正規のプロジェクトマニフェストは `Verum.toml` です。CLI は従来の `verum.toml` という表記も読み込みますが、両方が存在する場合は正規のファイル（`Verum.toml`）を優先します。プロジェクトのひな形生成では現在も小文字の表記が書き出されます。プロジェクトごとにマニフェストは 1 つだけ保持してください。
 
 このページではホスト CLI のスキーマについて説明します。Verum 側の [`core.cog.manifest` API](/ja/docs/stdlib/cog#manifest) は別のスキーマを持っており、ホスト CLI が使用するパーサーではありません。
+
+## クイックスタート {#quick-start}
+
+プロジェクトの `Verum.toml` マニフェストとあわせて、Verum コード上で開発プロファイルとリリースプロファイルの設定をモデル化します:
+
+```verum
+type BuildProfile is Dev | Release;
+
+fn opt_level(profile: BuildProfile) -> Int {
+    match profile {
+        BuildProfile.Dev => 0,
+        BuildProfile.Release => 3,
+    }
+}
+
+fn main() {
+    assert_eq(opt_level(BuildProfile.Dev), 0);
+    assert_eq(opt_level(BuildProfile.Release), 3);
+    print(f"verum-toml ok: release O{opt_level(BuildProfile.Release)}");
+}
+```
 
 ## 最小構成の例 {#minimal-example}
 

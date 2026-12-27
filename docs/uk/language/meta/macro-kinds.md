@@ -4,7 +4,7 @@ title: Чотири види макросів
 description: Макроси виведення, атрибутів, функціональні та декларативні макроси у Verum — синтаксис, вхідні дані, фрагменти граматики та підтримка компілятором.
 locale: "uk"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "6e4efa62e0fc8a59"
+canonicalSha256: "ac9dc96e960ad0d6"
 slug: "/uk/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,27 @@ Verum використовує уніфіковану поверхню з пре
 | **Атрибут** | `@name(args)` на елементі | Атрибут оголошення або обробник `meta fn` | Анотований / перетворений елемент(и) |
 | **Функціональний** | `@name(...)`, `@name[...]`, `@name{...}` | Метафункція компілятора або `meta fn` | Вираз, інструкція або елемент |
 | **Декларативний** | `@name(...)` | `meta name(params) { pattern => expr }` | Вираз, переписаний за шаблоном |
+
+## Швидкий старт {#quick-start}
+
+Поєднайте декларативний атрибут-макрос `@derive(...)` із вбудованою
+метафункцією виразу (`@file()`) у виконуваному модулі:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
 
 ## Що підтримується наскрізно, а що діагностується сьогодні {#macro-support-matrix}
 

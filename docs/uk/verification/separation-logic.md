@@ -5,7 +5,7 @@ description: "Точне володіння купою, підтримувані
 slug: "/uk/docs/verification/separation-logic"
 locale: "uk"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "774681d31bbe1d26"
+canonicalSha256: "6c5e2ee53c477d45"
 ---
 
 # Логіка розділення {#separation-logic}
@@ -19,6 +19,29 @@ points-to володіє однією коміркою; роздільна ко�
 Він сам по собі не верифікує виконання тіла функції та не створює
 перевірене ядром доведення. Це розрізнення має значення під час вибору свідчень,
 необхідних для твердження про безпеку пам'яті.
+
+## Швидкий старт {#quick-start}
+
+Змінюйте неперетинні поля виключно через єдине посилання `&mut` (`swap_slots`)
+без жодних конфліктів аліасингу:
+
+```verum
+type SlotPair is { left: Int, right: Int };
+
+fn swap_slots(p: &mut SlotPair) {
+    let tmp = p.left;
+    p.left = p.right;
+    p.right = tmp;
+}
+
+fn main() {
+    let mut pair = SlotPair { left: 10, right: 20 };
+    swap_slots(&mut pair);
+    assert_eq(pair.left, 20);
+    assert_eq(pair.right, 10);
+    print(f"separation ok: ({pair.left}, {pair.right})");
+}
+```
 
 ## Зв'язок зі стандартною бібліотекою та шарами верифікації Verum {#relationship-to-stdlib}
 

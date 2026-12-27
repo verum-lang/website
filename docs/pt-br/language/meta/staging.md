@@ -4,7 +4,7 @@ title: "Quoting Multiestágio"
 description: "Metaprogramação estagiada de N níveis em Verum — meta(N), quote(M), lift entre estágios, $(stage N){ ... } e escapes $$."
 locale: "pt-br"
 canonicalId: "language/meta/staging"
-canonicalSha256: "27ff2aeaa1e1975b"
+canonicalSha256: "ae1a75c5dc560a1c"
 slug: "/pt-br/docs/language/meta/staging"
 ---
 
@@ -15,6 +15,28 @@ produz código para o **estágio 0** (tempo de execução). Verum generaliza iss
 para **quoting de N estágios**: uma função de estágio 2 gera funções meta de
 estágio 1, uma função de estágio 3 gera funções de estágio 2, e assim por
 diante.
+
+## Início rápido {#quick-start}
+
+Separe o estagiamento em tempo de compilação (`@const fn` avaliada em
+constantes `const`) da execução em tempo de execução no estágio 0 em
+`fn main()`:
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
 
 ## Estágios e aritmética de estágios {#stages-and-stage-arithmetic}
 

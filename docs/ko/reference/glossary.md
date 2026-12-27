@@ -4,13 +4,35 @@ title: 용어집
 description: "Verum 문서: 용어집."
 locale: "ko"
 canonicalId: "reference/glossary"
-canonicalSha256: "7acf579ff3ccd10f"
+canonicalSha256: "5308b8cb49b0c233"
 slug: "/ko/docs/reference/glossary"
 ---
 
 # 용어집 {#glossary}
 
 Verum 문서 전반에 걸쳐 사용되는 용어와 그 정확한 의미입니다.
+
+## 빠른 시작 {#quick-start}
+
+실행 가능한 하나의 코드 조각에서 네 가지 기본 Verum 용어인 정제 타입(`Score`), 합 타입(`Outcome`), 패턴 검사(`is`), 순수 평가 함수를 함께 살펴보겠습니다:
+
+```verum
+type Score is Int { 0 <= self && self <= 100 };
+
+type Outcome is Pass(Score) | Retry;
+
+fn evaluate(raw: Score) -> Outcome {
+    if raw >= 60 { Outcome.Pass(raw) } else { Outcome.Retry }
+}
+
+fn main() {
+    let s: Score = 88;
+    assert(evaluate(s) is Outcome.Pass(_));
+    let low: Score = 40;
+    assert(evaluate(low) is Outcome.Retry);
+    print(f"glossary ok: score={s}");
+}
+```
 
 ## A {#a}
 

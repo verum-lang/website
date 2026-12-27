@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Portatori nella libreria standard, verdetti di decidibilità a tre valori e livelli di verifica per la coerenza operativa tra alpha-cert ed epsilon-cert."
 locale: "it"
 canonicalId: "verification/coherence"
-canonicalSha256: "a308a357c9b4cc85"
+canonicalSha256: "7f0b2d102a49e4b1"
 slug: "/it/docs/verification/coherence"
 ---
 
@@ -17,6 +17,30 @@ completa a livello di kernel è ancora in sospeso, la libreria standard fornisce
 protocollo portatore tipizzato, la rappresentazione del testimone di andata e ritorno,
 il verdetto di decidibilità a tre valori e la superficie dei livelli di verifica
 consumati sia dal codice utente sia dall'attraversatore di audit.
+
+## Avvio rapido {#quick-start}
+
+Dimostra una postcondizione multiclausola (`result >= a`, `result >= b`,
+`result >= 0`) sotto `@verify(formal)` affinché lo stesso contratto si risolva
+in modo coerente tra le strategie di verifica:
+
+```verum
+@verify(formal)
+fn max_non_neg(a: Int, b: Int) -> Int
+    where ensures result >= a,
+          ensures result >= b,
+          ensures result >= 0
+{
+    let m = if a >= b { a } else { b };
+    if m < 0 { 0 } else { m }
+}
+
+fn main() {
+    assert_eq(max_non_neg(-5, -2), 0);
+    assert_eq(max_non_neg(3, 9), 9);
+    print(f"coherence ok: {max_non_neg(3, 9)}");
+}
+```
 
 ## Strategie coerenti sulla scala di verifica {#coherent-strategies-on-the-verification-ladder}
 

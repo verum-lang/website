@@ -4,7 +4,7 @@ title: Видобування програм
 description: Підняття конструктивних доведень за відповідністю Каррі–Говарда у виконуваний код (Verum / OCaml / Lean / Coq) з обгортками нативного зв’язування через realize=.
 locale: "uk"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "ff13958d58c250a6"
+canonicalSha256: "138abd368521dffd"
 slug: "/uk/docs/verification/program-extraction"
 ---
 
@@ -16,6 +16,27 @@ slug: "/uk/docs/verification/program-extraction"
 операційне доповнення до `verum export` (яка експортує `typed-ir` та
 `owl2-fs`, водночас відхиляючи формати сертифікатів зовнішніх асистентів
 доведення з кодом завершення `106`; див. [Експорт доведень](./proof-export.md)).
+
+## Швидкий старт {#quick-start}
+
+Видобудьте виконуваний код безпосередньо з формально верифікованої чистої
+функції, зобов’язання доведення якої стираються під час виконання:
+
+```verum
+@verify(formal)
+pure fn min_pair(a: Int, b: Int) -> Int
+    where ensures result <= a,
+          ensures result <= b
+{
+    if a <= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(min_pair(14, 9), 9);
+    assert_eq(min_pair(-3, 5), -3);
+    print(f"extraction ok: {min_pair(14, 9)}");
+}
+```
 
 ## 1. Теоретичне підґрунтя — відповідність Каррі–Говарда {#1-theoretical-underpinning-the-curry-howard-correspondence}
 

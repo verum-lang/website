@@ -14,6 +14,27 @@ export` (which exports `typed-ir` and `owl2-fs`, while refusing
 external proof-assistant certificate formats with exit code `106`; see
 [Proof export](./proof-export.md)).
 
+## Quick Start {#quick-start}
+
+Extract executable code directly from a formally verified pure function whose
+proof obligations are erased at runtime:
+
+```verum
+@verify(formal)
+pure fn min_pair(a: Int, b: Int) -> Int
+    where ensures result <= a,
+          ensures result <= b
+{
+    if a <= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(min_pair(14, 9), 9);
+    assert_eq(min_pair(-3, 5), -3);
+    print(f"extraction ok: {min_pair(14, 9)}");
+}
+```
+
 ## 1. Theoretical underpinning — the Curry-Howard correspondence
 
 Type theory's foundational identification of *proofs* with

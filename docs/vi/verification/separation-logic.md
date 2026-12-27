@@ -5,7 +5,7 @@ description: "Quyền sở hữu heap chính xác, các khẳng định tách bi
 slug: "/vi/docs/verification/separation-logic"
 locale: "vi"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "774681d31bbe1d26"
+canonicalSha256: "6c5e2ee53c477d45"
 ---
 
 # Logic tách biệt {#separation-logic}
@@ -20,6 +20,29 @@ Bộ mã hóa tách biệt SMT của Verum kiểm tra phép kéo theo giữa cá
 heap. Bản thân nó không tự kiểm chứng quá trình thực thi thân hàm hay tạo ra
 một chứng minh được nhân kiểm chứng. Sự phân biệt này rất quan trọng khi lựa
 chọn bằng chứng cần thiết cho một khẳng định an toàn bộ nhớ.
+
+## Bắt đầu nhanh {#quick-start}
+
+Biến đổi các trường rời nhau một cách độc quyền thông qua một tham chiếu `&mut` duy nhất (`swap_slots`)
+mà không có xung đột đa tham chiếu:
+
+```verum
+type SlotPair is { left: Int, right: Int };
+
+fn swap_slots(p: &mut SlotPair) {
+    let tmp = p.left;
+    p.left = p.right;
+    p.right = tmp;
+}
+
+fn main() {
+    let mut pair = SlotPair { left: 10, right: 20 };
+    swap_slots(&mut pair);
+    assert_eq(pair.left, 20);
+    assert_eq(pair.right, 10);
+    print(f"separation ok: ({pair.left}, {pair.right})");
+}
+```
 
 ## Mối liên hệ với thư viện chuẩn và các tầng kiểm chứng của Verum {#relationship-to-stdlib}
 

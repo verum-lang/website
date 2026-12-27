@@ -4,7 +4,7 @@ title: Glosarium
 description: "Dokumentasi Verum: Glosarium."
 locale: "id"
 canonicalId: "reference/glossary"
-canonicalSha256: "7acf579ff3ccd10f"
+canonicalSha256: "5308b8cb49b0c233"
 slug: "/id/docs/reference/glossary"
 ---
 
@@ -12,6 +12,30 @@ slug: "/id/docs/reference/glossary"
 
 Istilah-istilah yang muncul di seluruh dokumentasi Verum, beserta makna
 tepatnya.
+
+## Mulai cepat {#quick-start}
+
+Lihat empat istilah dasar Verum bersama-sama dalam satu cuplikan yang dapat dijalankan:
+tipe penyempurnaan (`Score`), tipe jumlah (`Outcome`), pengujian pola (`is`), dan
+evaluator murni:
+
+```verum
+type Score is Int { 0 <= self && self <= 100 };
+
+type Outcome is Pass(Score) | Retry;
+
+fn evaluate(raw: Score) -> Outcome {
+    if raw >= 60 { Outcome.Pass(raw) } else { Outcome.Retry }
+}
+
+fn main() {
+    let s: Score = 88;
+    assert(evaluate(s) is Outcome.Pass(_));
+    let low: Score = 40;
+    assert(evaluate(low) is Outcome.Retry);
+    print(f"glossary ok: score={s}");
+}
+```
 
 ## A {#a}
 

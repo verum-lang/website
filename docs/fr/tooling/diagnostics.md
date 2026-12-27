@@ -4,7 +4,7 @@ title: "Diagnostics de plantage"
 description: "Comment la chaîne d’outils Verum capture les paniques et les signaux fatals, et comment inspecter les rapports de plantage structurés qu’elle produit."
 locale: "fr"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/fr/docs/tooling/diagnostics"
 ---
 
@@ -42,6 +42,28 @@ et élimine les plus anciens par rotation.
 La sous-commande `verum diagnose` constitue l’interface utilisateur pour
 le dépôt de rapports — lister, afficher, assainir, empaqueter et
 soumettre.
+
+## Démarrage rapide {#quick-start}
+
+Assemblez un `PanicReport` structuré avec `Location` et les métadonnées du
+thread issus de `core.diagnostics`, puis inspectez son contexte formaté
+`file:line:column` :
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## Organisation des rapports {#report-layout}
 

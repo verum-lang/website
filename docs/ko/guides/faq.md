@@ -4,11 +4,33 @@ title: 자주 묻는 질문(FAQ)
 description: 설치하기 전에 궁금했던 질문에 대한 답변입니다.
 locale: "ko"
 canonicalId: "guides/faq"
-canonicalSha256: "3ce12e93edbaab4b"
+canonicalSha256: "a56cad230f99a890"
 slug: "/ko/docs/guides/faq"
 ---
 
 # 자주 묻는 질문 {#frequently-asked-questions}
+
+## 빠른 시작 {#quick-start}
+
+정제 타입(`MetricValue`), 시맨틱 컬렉션(`List<T>`), 기본 Tier 0 대여 참조(`&List<MetricValue>`)를 최소한의 실행 가능한 예제로 결합합니다:
+
+```verum
+type MetricValue is Int { self >= 0 };
+
+fn total_cost(items: &List<MetricValue>) -> Int {
+    let mut sum = 0;
+    for item in items {
+        sum += *item;
+    }
+    sum
+}
+
+fn main() {
+    let items: List<MetricValue> = List.from([10, 20, 12]);
+    assert_eq(total_cost(&items), 42);
+    print(f"faq ok: total={total_cost(&items)}");
+}
+```
 
 ## 언어 {#language}
 

@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 文档：Verum.toml。"
 locale: "zh"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ad2dd1ce4f7edd92"
+canonicalSha256: "5e9d6dd1c307202e"
 slug: "/zh/docs/reference/verum-toml"
 ---
 
@@ -14,6 +14,27 @@ slug: "/zh/docs/reference/verum-toml"
 
 本页描述宿主 CLI 使用的 schema。Verum 侧的
 [`core.cog.manifest` API](/zh/docs/stdlib/cog#manifest) 拥有独立的 schema，并非宿主 CLI 所使用的解析器。
+
+## 快速开始 {#quick-start}
+
+在项目 `Verum.toml` 清单文件旁，用 Verum 代码建模开发与发布配置档设置：
+
+```verum
+type BuildProfile is Dev | Release;
+
+fn opt_level(profile: BuildProfile) -> Int {
+    match profile {
+        BuildProfile.Dev => 0,
+        BuildProfile.Release => 3,
+    }
+}
+
+fn main() {
+    assert_eq(opt_level(BuildProfile.Dev), 0);
+    assert_eq(opt_level(BuildProfile.Release), 3);
+    print(f"verum-toml ok: release O{opt_level(BuildProfile.Release)}");
+}
+```
 
 ## 最小示例 {#minimal-example}
 

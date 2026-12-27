@@ -4,7 +4,7 @@ title: Diagnostyka awarii
 description: Jak łańcuch narzędzi Verum przechwytuje paniki i sygnały krytyczne oraz jak analizować generowane ustrukturyzowane raporty awarii.
 locale: "pl"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/pl/docs/tooling/diagnostics"
 ---
 
@@ -41,6 +41,27 @@ rotacji.
 Podpolecenie `verum diagnose` stanowi interfejs użytkownika do obsługi magazynu
 raportów — umożliwia wyświetlanie listy, podgląd, oczyszczanie wrażliwych danych,
 pakowanie oraz zgłaszanie.
+
+## Szybki start {#quick-start}
+
+Zbuduj ustrukturyzowany obiekt `PanicReport` z metadanymi `Location` oraz wątku
+z `core.diagnostics` i sprawdź jego sformatowany kontekst `file:line:column`:
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## Układ raportów {#report-layout}
 

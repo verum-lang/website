@@ -4,13 +4,33 @@ title: 多阶段引用模板
 description: "Verum 中的 N 级多阶段元编程——meta(N)、quote(M)、跨阶段 lift、$(stage N){ ... } 与 $$ 转义。"
 locale: "zh"
 canonicalId: "language/meta/staging"
-canonicalSha256: "27ff2aeaa1e1975b"
+canonicalSha256: "ae1a75c5dc560a1c"
 slug: "/zh/docs/language/meta/staging"
 ---
 
 # 多阶段引用模板 {#multi-stage-quoting}
 
 在单阶段元编程中，`meta fn` 运行在 **stage 1** 并为 **stage 0**（运行期）生成代码。Verum 将其推广为 **N 阶段引用模板（N-stage quoting）**：stage-2 函数生成 stage-1 元函数，stage-3 函数生成 stage-2 函数，依此类推。
+
+## 快速开始 {#quick-start}
+
+将编译期分阶段求值（求值为 `const` 常量的 `@const fn`）与 `fn main()` 中的 stage-0 运行期执行分离开来：
+
+```verum
+@const
+fn bytes_for_pages(pages: Int, page_size: Int) -> Int {
+    pages * page_size
+}
+
+const REGION_BYTES: Int = bytes_for_pages(4, 1024);
+const ARENA_BYTES: Int = bytes_for_pages(16, 4096);
+
+fn main() {
+    assert_eq(REGION_BYTES, 4096);
+    assert_eq(ARENA_BYTES, 65536);
+    print(f"meta-staging ok: region={REGION_BYTES}, arena={ARENA_BYTES}");
+}
+```
 
 ## 阶段与阶段算术 {#stages-and-stage-arithmetic}
 

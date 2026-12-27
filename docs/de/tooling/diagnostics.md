@@ -4,7 +4,7 @@ title: Absturzdiagnose
 description: Wie die Verum-Toolchain Panics und fatale Signale erfasst und wie die erzeugten strukturierten Absturzberichte inspiziert werden.
 locale: "de"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/de/docs/tooling/diagnostics"
 ---
 
@@ -37,6 +37,28 @@ der Reporter die letzten 50 Berichte und rotiert ältere heraus.
 
 Der Unterbefehl `verum diagnose` ist die benutzerseitige Schnittstelle für den
 Berichtsspeicher — Auflisten, Anzeigen, Bereinigen, Bündeln und Einreichen.
+
+## Schnellstart {#quick-start}
+
+Stellen Sie einen strukturierten `PanicReport` mit `Location` und Thread-Metadaten
+aus `core.diagnostics` zusammen und prüfen Sie seinen formatierten
+`file:line:column`-Kontext:
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## Berichtsaufbau {#report-layout}
 

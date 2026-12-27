@@ -4,13 +4,27 @@ title: 构建系统
 description: "Verum 文档：构建系统。"
 locale: "zh"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8d34d96ad81ea800"
+canonicalSha256: "f5e0b6fc763e98c9"
 slug: "/zh/docs/tooling/build-system"
 ---
 
 # 构建系统 {#build-system}
 
 `verum build` 以增量和并行方式运行完整的编译流水线（见[架构](/zh/docs/architecture/compilation-pipeline)）。
+
+## 快速开始 {#quick-start}
+
+在 `verum run --interp` 或 `verum build` 下使用编译期常量（`const`）与源码元数据（`@file()`）验证一个最小化的独立模块：
+
+```verum
+const PROFILE_TIER: Int = 1;
+
+fn main() {
+    assert_eq(PROFILE_TIER, 1);
+    assert(@file().len() > 0);
+    print(f"build-system ok: tier={PROFILE_TIER}");
+}
+```
 
 ## 构建配置（Profile） {#profiles}
 

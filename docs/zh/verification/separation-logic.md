@@ -5,7 +5,7 @@ description: "精确的堆所有权、受支持的分离断言，以及 SMT 蕴�
 slug: "/zh/docs/verification/separation-logic"
 locale: "zh"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "774681d31bbe1d26"
+canonicalSha256: "6c5e2ee53c477d45"
 ---
 
 # 分离逻辑 {#separation-logic}
@@ -17,6 +17,28 @@ canonicalSha256: "774681d31bbe1d26"
 Verum 的 SMT 分离编码器用于检查堆断言之间的蕴含关系。
 它本身既不验证函数体的执行，也不生成经过内核检查的证明。
 在为内存安全主张选择所需证据时，这一区别至关重要。
+
+## 快速开始 {#quick-start}
+
+仅通过单一 `&mut` 引用（`swap_slots`）就地修改互不相交的字段，确保零别名冲突：
+
+```verum
+type SlotPair is { left: Int, right: Int };
+
+fn swap_slots(p: &mut SlotPair) {
+    let tmp = p.left;
+    p.left = p.right;
+    p.right = tmp;
+}
+
+fn main() {
+    let mut pair = SlotPair { left: 10, right: 20 };
+    swap_slots(&mut pair);
+    assert_eq(pair.left, 20);
+    assert_eq(pair.right, 10);
+    print(f"separation ok: ({pair.left}, {pair.right})");
+}
+```
 
 ## 与 Verum 标准库及验证层级的关联 {#relationship-to-stdlib}
 

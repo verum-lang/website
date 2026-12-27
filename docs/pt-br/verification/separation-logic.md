@@ -5,7 +5,7 @@ description: "Posse exata de heap, asserções de separação suportadas e a fro
 slug: "/pt-br/docs/verification/separation-logic"
 locale: "pt-br"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "774681d31bbe1d26"
+canonicalSha256: "6c5e2ee53c477d45"
 ---
 
 # Lógica de separação {#separation-logic}
@@ -21,6 +21,29 @@ asserções de heap. Ele não verifica, por si só, a execução do corpo de uma
 função nem produz uma prova verificada pelo núcleo. Essa distinção importa
 ao escolher a evidência necessária para uma afirmação de segurança de
 memória.
+
+## Início rápido {#quick-start}
+
+Modifique campos disjuntos exclusivamente por meio de uma única referência `&mut`
+(`swap_slots`) sem conflitos de aliasing:
+
+```verum
+type SlotPair is { left: Int, right: Int };
+
+fn swap_slots(p: &mut SlotPair) {
+    let tmp = p.left;
+    p.left = p.right;
+    p.right = tmp;
+}
+
+fn main() {
+    let mut pair = SlotPair { left: 10, right: 20 };
+    swap_slots(&mut pair);
+    assert_eq(pair.left, 20);
+    assert_eq(pair.right, 10);
+    print(f"separation ok: ({pair.left}, {pair.right})");
+}
+```
 
 ## Relação com a stdlib e as camadas de verificação do Verum {#relationship-to-stdlib}
 

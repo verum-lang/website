@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Porteurs de la bibliothèque standard, verdicts de décidabilité trivalents et niveaux de vérification pour la cohérence opérationnelle alpha-cert / epsilon-cert."
 locale: "fr"
 canonicalId: "verification/coherence"
-canonicalSha256: "a308a357c9b4cc85"
+canonicalSha256: "7f0b2d102a49e4b1"
 slug: "/fr/docs/verification/coherence"
 ---
 
@@ -18,6 +18,30 @@ attente, la bibliothèque standard fournit le protocole porteur typé, la
 représentation du témoin d’aller-retour, le verdict de décidabilité
 trivalent et la surface des niveaux de vérification consommés aussi bien
 par le code utilisateur que par le parcours d’audit.
+
+## Démarrage rapide {#quick-start}
+
+Prouvez une postcondition à clauses multiples (`result >= a`, `result >= b`,
+`result >= 0`) sous `@verify(formal)` afin que le même contrat soit déchargé de
+manière cohérente à travers les différentes stratégies de vérification :
+
+```verum
+@verify(formal)
+fn max_non_neg(a: Int, b: Int) -> Int
+    where ensures result >= a,
+          ensures result >= b,
+          ensures result >= 0
+{
+    let m = if a >= b { a } else { b };
+    if m < 0 { 0 } else { m }
+}
+
+fn main() {
+    assert_eq(max_non_neg(-5, -2), 0);
+    assert_eq(max_non_neg(3, 9), 9);
+    print(f"coherence ok: {max_non_neg(3, 9)}");
+}
+```
 
 ## Stratégies cohérentes sur l’échelle de vérification {#coherent-strategies-on-the-verification-ladder}
 

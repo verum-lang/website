@@ -4,7 +4,7 @@ title: Schlüsselwörter
 description: Vollständige dreistufige Referenz der reservierten, nicht bindbaren und kontextuellen Schlüsselwörter von Verum.
 locale: "de"
 canonicalId: "reference/keywords"
-canonicalSha256: "9bfc11ff4bf7587a"
+canonicalSha256: "d34372ffb1a2f2de"
 slug: "/de/docs/reference/keywords"
 ---
 
@@ -46,6 +46,32 @@ oder `match_count` — ist überall ein gewöhnlicher Bezeichner.
 :::
 
 ---
+
+## Schnellstart {#quick-start}
+
+Sehen Sie Verums drei kern-reservierte Schlüsselwörter (`let`, `fn`, `is`)
+zusammen mit Summen-Typ-Matching und kontextuellen Bezeichnern (`status`,
+`ready`):
+
+```verum
+type Status is Ready | Busy(Int);
+
+fn describe(s: &Status) -> Text {
+    match s {
+        Status.Ready => "ready",
+        Status.Busy(n) => f"busy:{n}",
+    }
+}
+
+fn main() {
+    // Only let, fn, and is are core vocabulary; contextual names remain usable
+    let status = Status.Busy(3);
+    let ready = status is Status.Ready;
+    assert(!ready);
+    assert_eq(describe(&status), "busy:3");
+    print(f"keywords ok: {describe(&status)}");
+}
+```
 
 ## Stufe 1 — Kern-reservierte Schlüsselwörter (3) {#tier-1-core-reserved-keywords-3}
 

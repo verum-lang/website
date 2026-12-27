@@ -4,7 +4,7 @@ title: Діагностика аварійних завершень
 description: "Як інструментарій Verum перехоплює паніки й фатальні сигнали та як аналізувати структуровані звіти про аварійні завершення."
 locale: "uk"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/uk/docs/tooling/diagnostics"
 ---
 
@@ -36,6 +36,27 @@ slug: "/uk/docs/tooling/diagnostics"
 
 Підкоманда `verum diagnose` є інтерфейсом користувача для роботи зі сховищем
 звітів — перегляд списку, виведення деталей, знешкодження чутливих шляхів, пакування в архів і надсилання.
+
+## Швидкий старт {#quick-start}
+
+Зберіть структурований `PanicReport` із `Location` та метаданими потоку з
+`core.diagnostics` і перевірте його відформатований контекст `file:line:column`:
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## Структура зберігання звітів {#report-layout}
 

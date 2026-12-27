@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Standardbibliotheks-Träger, dreiwertige Entscheidbarkeitsverdikte und Verifikationsstufen für operative α-cert-/ε-cert-Kohärenz."
 locale: "de"
 canonicalId: "verification/coherence"
-canonicalSha256: "a308a357c9b4cc85"
+canonicalSha256: "7f0b2d102a49e4b1"
 slug: "/de/docs/verification/coherence"
 ---
 
@@ -18,6 +18,30 @@ Standardbibliothek das typisierte Trägerprotokoll, die Darstellung für
 Round-Trip-Zeugen, das dreiwertige Entscheidbarkeitsverdikt sowie die
 Schnittstelle der Verifikationsstufen bereit, die sowohl Benutzercode als auch
 der Audit-Walker nutzen.
+
+## Schnellstart {#quick-start}
+
+Beweisen Sie eine mehrteilige Nachbedingung (`result >= a`, `result >= b`, `result >= 0`)
+unter `@verify(formal)`, sodass derselbe Vertrag kohärent über Verifikationsstrategien
+hinweg entladen wird:
+
+```verum
+@verify(formal)
+fn max_non_neg(a: Int, b: Int) -> Int
+    where ensures result >= a,
+          ensures result >= b,
+          ensures result >= 0
+{
+    let m = if a >= b { a } else { b };
+    if m < 0 { 0 } else { m }
+}
+
+fn main() {
+    assert_eq(max_non_neg(-5, -2), 0);
+    assert_eq(max_non_neg(3, 9), 9);
+    print(f"coherence ok: {max_non_neg(3, 9)}");
+}
+```
 
 ## Kohärente Strategien auf der Verifikationsleiter {#coherent-strategies-on-the-verification-ladder}
 

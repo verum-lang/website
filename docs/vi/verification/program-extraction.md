@@ -4,7 +4,7 @@ title: "Trích xuất chương trình"
 description: "Ánh xạ Curry-Howard chuyển chứng minh kiến thiết thành mã thực thi được (Verum / OCaml / Lean / Coq), cùng các lớp bọc liên kết gốc qua realize=."
 locale: "vi"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "ff13958d58c250a6"
+canonicalSha256: "138abd368521dffd"
 slug: "/vi/docs/verification/program-extraction"
 ---
 
@@ -16,6 +16,27 @@ của từng khai báo được đánh dấu dưới dạng mã chạy được 
 phần bổ sung về mặt vận hành cho `verum export` (xuất ra `typed-ir` và
 `owl2-fs`, trong khi từ chối các định dạng chứng chỉ trợ lý chứng minh bên
 ngoài với mã thoát `106`; xem [Xuất chứng minh](./proof-export.md)).
+
+## Bắt đầu nhanh {#quick-start}
+
+Trích xuất mã thực thi trực tiếp từ một hàm thuần túy đã được kiểm chứng hình thức với
+các nghĩa vụ chứng minh được xóa bỏ ở thời điểm chạy:
+
+```verum
+@verify(formal)
+pure fn min_pair(a: Int, b: Int) -> Int
+    where ensures result <= a,
+          ensures result <= b
+{
+    if a <= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(min_pair(14, 9), 9);
+    assert_eq(min_pair(-3, 5), -3);
+    print(f"extraction ok: {min_pair(14, 9)}");
+}
+```
 
 ## 1. Nền tảng lý thuyết — tương ứng Curry-Howard {#1-theoretical-underpinning-the-curry-howard-correspondence}
 

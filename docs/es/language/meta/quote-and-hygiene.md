@@ -4,7 +4,7 @@ title: Citas, empalme e higiene
 description: El lenguaje de plantillas quote { ... }, formas de empalme, QuoteBuilder e higiene basada en conjuntos de ámbitos.
 locale: "es"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/es/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -13,6 +13,27 @@ slug: "/es/docs/language/meta/quote-and-hygiene"
 Verum expone dos formas de construir código en tiempo de compilación: la plantilla declarativa `quote { ... }` (la forma principal dentro de los cuerpos de `meta fn`) y la API imperativa `QuoteBuilder` / `TokenStream` (cubierta en [Construcción de flujos de tokens](#building-token-streams) y [API de flujos de tokens](./token-api)).
 
 Esta página explica la citación, cada operador de empalme en `grammar/verum.ebnf` y el **modelo de higiene por conjuntos de ámbitos** que evita la captura accidental de nombres.
+
+## Inicio rápido {#quick-start}
+
+Captura la grafía de token de un identificador en tiempo de compilación con
+`@stringify(...)` junto con un cálculo `@const` en tiempo de compilación:
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }` — una expresión de flujo de tokens {#quote-a-token-stream-expression}
 

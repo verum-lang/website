@@ -4,7 +4,7 @@ title: "인용(Quote), 스플라이스 및 위생(Hygiene)"
 description: "quote { ... } 템플릿 언어, 스플라이스 형식, QuoteBuilder, 그리고 스코프 집합(sets-of-scopes) 위생 모델."
 locale: "ko"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/ko/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -13,6 +13,26 @@ slug: "/ko/docs/language/meta/quote-and-hygiene"
 Verum은 컴파일 타임에 코드를 생성하는 두 가지 방법을 제공합니다. 선언적인 `quote { ... }` 템플릿(`meta fn` 본문 내의 기본 형식)과 명령형 `QuoteBuilder` / `TokenStream` API([토큰 스트림 생성하기](#building-token-streams) 및 [토큰 스트림 API](./token-api)에서 다룸)입니다.
 
 이 페이지에서는 인용(quoting), `grammar/verum.ebnf`의 모든 스플라이스 연산자, 그리고 의도치 않은 이름 캡처를 방지하는 **스코프 집합 위생 모델(sets-of-scopes hygiene model)**을 설명합니다.
+
+## 빠른 시작 {#quick-start}
+
+컴파일 타임 `@const` 계산과 함께 `@stringify(...)`로 컴파일 타임에 식별자의 토큰 철자를 캡처합니다:
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }` — 토큰 스트림 표현식 {#quote-a-token-stream-expression}
 

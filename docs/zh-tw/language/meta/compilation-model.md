@@ -4,13 +4,32 @@ title: 編譯模型
 description: Verum 編譯器如何排程元程式設計 — 多趟編譯架構、meta 沙盒、決定性保證與資源限制。
 locale: "zh-tw"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/zh-tw/docs/language/meta/compilation-model"
 ---
 
 # 元程式設計編譯模型 {#the-metaprogramming-compilation-model}
 
 元程式設計直接內建於 Verum 的編譯管線中，而非事後外掛上去的文字前處理器。本頁說明編譯期程式碼**何時**執行、沙盒**允許與禁止**哪些行為，以及**哪些**資源限制保護著每一次求值。
+
+## 快速入門 {#quick-start}
+
+在編譯期求值期間計算對齊佈局常數，並在執行期重複使用同一個 `@const` 函式：
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## 先有雞還是先有蛋的問題 {#the-chicken-and-egg-problem}
 

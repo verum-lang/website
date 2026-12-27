@@ -4,7 +4,7 @@ title: メタ診断コード
 description: "メタシステムのエラーコード（M0xx–M6xx）、式位置のメタ関数エラー（E0410、E0441–E0446）、属性警告（W0400–W0403）、ステージ警告（W1000–W1002）、およびメタリンタの助言の完全リファレンス。"
 locale: "ja"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "7c298ecdcb438e61"
+canonicalSha256: "612e7e3ea94f4c53"
 slug: "/ja/docs/language/meta/error-codes"
 ---
 
@@ -17,6 +17,20 @@ slug: "/ja/docs/language/meta/error-codes"
 1. **メタ関数と属性の検証**（`crates/verum_error/src/registry.rs`、`verum_fast_parser::attr_validation`、`verum_types::infer`）— `E0410`、`E0441`–`E0446`、`W0400`–`W0403`、`W0507`、`W1000`–`W1002`。
 2. **メタ評価器、サンドボックス、クォート、および健全性**（`crates/verum_compiler/src/meta/error.rs::MetaError`）— `M001`–`M607`。
 3. **メタリンタ**（`crates/verum_compiler/src/meta/linter/`）— `meta fn` 本体に対するセキュリティおよび安全性のチェック。
+
+## クイックスタート {#quick-start}
+
+コンパイラレジストリによって正確なアリティが検証される、実装済みの式位置メタ関数（`@file()`、`@stringify(...)`）を呼び出します：
+
+```verum
+fn main() {
+    let src_file = @file();
+    let label = @stringify(meta_ok);
+    assert(src_file.len() > 0);
+    assert_eq(label, "meta_ok");
+    print(f"meta-errors ok: {label} in {src_file}");
+}
+```
 
 ## 式位置のメタ関数エラー（`E0410`、`E0441`–`E0446`） {#expression-position-meta-function-errors-e0410-e0441-e0446}
 

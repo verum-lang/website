@@ -4,7 +4,7 @@ title: Kompilierungsmodell
 description: Wie Verums Compiler Metaprogrammierung plant — Mehrpass-Architektur, Meta-Sandbox, Determinismus-Garantien und Ressourcenlimits.
 locale: "de"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/de/docs/language/meta/compilation-model"
 ---
 
@@ -14,6 +14,27 @@ Metaprogrammierung ist fest in Verums Kompilierungspipeline eingebaut, statt als
 Text-Präprozessor angeflanscht zu werden. Diese Seite erklärt, **wann**
 Compile-Time-Code ausgeführt wird, **was** die Sandbox erlaubt und verbietet und
 **welche** Ressourcenlimits jede Auswertung absichern.
+
+## Schnellstart {#quick-start}
+
+Berechnen Sie eine ausgerichtete Layout-Konstante während der
+Compile-Time-Auswertung und verwenden Sie dieselbe `@const`-Funktion zur
+Laufzeit erneut:
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## Das Henne-Ei-Problem {#the-chicken-and-egg-problem}
 

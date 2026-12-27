@@ -4,7 +4,7 @@ title: "引述、接合與衛生性"
 description: "quote { ... } 範本語言、接合形式、QuoteBuilder 與範疇集合衛生性模型。"
 locale: "zh-tw"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/zh-tw/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -13,6 +13,26 @@ slug: "/zh-tw/docs/language/meta/quote-and-hygiene"
 Verum 提供兩種在編譯期建構程式碼的方式：宣告式的 `quote { ... }` 範本（`meta fn` 主體中的主要形式），以及命令式的 `QuoteBuilder` / `TokenStream` API（詳見[建構語彙標記串流](#building-token-streams)與[語彙標記串流 API](./token-api)）。
 
 本頁說明引述、`grammar/verum.ebnf` 中的每一種接合運算子，以及防止意外名稱捕獲的**範疇集合衛生性模型（sets-of-scopes hygiene model）**。
+
+## 快速入門 {#quick-start}
+
+在編譯期使用 `@stringify(...)` 擷取識別字的語彙標記拼寫，並搭配編譯期 `@const` 計算：
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }`——語彙標記串流運算式 {#quote-a-token-stream-expression}
 

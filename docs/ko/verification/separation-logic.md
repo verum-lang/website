@@ -5,7 +5,7 @@ description: "정확한 힙 소유권, 지원되는 분리 단언, 그리고 SMT
 slug: "/ko/docs/verification/separation-logic"
 locale: "ko"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "774681d31bbe1d26"
+canonicalSha256: "6c5e2ee53c477d45"
 ---
 
 # 분리 논리 {#separation-logic}
@@ -20,6 +20,28 @@ Verum의 SMT 분리 인코더는 힙 단언들 사이의 함의(implication)를 
 이 인코더 자체만으로 함수 본문의 실행을 검증하거나 커널이 검사한 증명을
 생성하지는 않습니다. 메모리 안전성 주장에 필요한 근거를 선택할 때 이 구분이
 중요합니다.
+
+## 빠른 시작 {#quick-start}
+
+에일리어싱 충돌 없이 단일 `&mut` 참조(`swap_slots`)를 통해서만 서로 소인(disjoint) 필드를 배타적으로 변경해 보겠습니다:
+
+```verum
+type SlotPair is { left: Int, right: Int };
+
+fn swap_slots(p: &mut SlotPair) {
+    let tmp = p.left;
+    p.left = p.right;
+    p.right = tmp;
+}
+
+fn main() {
+    let mut pair = SlotPair { left: 10, right: 20 };
+    swap_slots(&mut pair);
+    assert_eq(pair.left, 20);
+    assert_eq(pair.right, 10);
+    print(f"separation ok: ({pair.left}, {pair.right})");
+}
+```
 
 ## Verum 표준 라이브러리 및 검증 계층과의 관계 {#relationship-to-stdlib}
 

@@ -4,7 +4,7 @@ title: "Kuotasi, Splice, dan Higiene"
 description: "Bahasa templat quote { ... }, bentuk splice, QuoteBuilder, dan higiene himpunan-cakupan."
 locale: "id"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/id/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -19,6 +19,27 @@ imperatif `QuoteBuilder` / `TokenStream` (dibahas dalam
 Halaman ini menjelaskan kuotasi, setiap operator splice dalam `grammar/verum.ebnf`,
 dan **model higiene himpunan-cakupan (*sets-of-scopes*)** yang mencegah
 penangkapan nama secara tidak sengaja.
+
+## Mulai cepat {#quick-start}
+
+Tangkap ejaan token pengidentifikasi pada waktu kompilasi dengan
+`@stringify(...)` bersama perhitungan `@const` waktu kompilasi:
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }` — ekspresi aliran token {#quote-a-token-stream-expression}
 

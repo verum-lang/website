@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Документація Verum: Verum.toml."
 locale: "uk"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ad2dd1ce4f7edd92"
+canonicalSha256: "5e9d6dd1c307202e"
 slug: "/uk/docs/reference/verum-toml"
 ---
 
@@ -18,6 +18,28 @@ slug: "/uk/docs/reference/verum-toml"
 На цій сторінці описано схему хостового CLI. API
 [`core.cog.manifest`](/uk/docs/stdlib/cog#manifest) на боці Verum має окрему
 схему й не є парсером, який використовує хостовий CLI.
+
+## Швидкий старт {#quick-start}
+
+Змоделюйте налаштування профілів `dev` і `release` у коді Verum поряд із
+маніфестом `Verum.toml` вашого проєкту:
+
+```verum
+type BuildProfile is Dev | Release;
+
+fn opt_level(profile: BuildProfile) -> Int {
+    match profile {
+        BuildProfile.Dev => 0,
+        BuildProfile.Release => 3,
+    }
+}
+
+fn main() {
+    assert_eq(opt_level(BuildProfile.Dev), 0);
+    assert_eq(opt_level(BuildProfile.Release), 3);
+    print(f"verum-toml ok: release O{opt_level(BuildProfile.Release)}");
+}
+```
 
 ## Мінімальний приклад {#minimal-example}
 

@@ -4,7 +4,7 @@ title: 崩溃诊断
 description: Verum 工具链如何捕获 panic 与致命信号，以及如何检查它生成的结构化崩溃报告。
 locale: "zh"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/zh/docs/tooling/diagnostics"
 ---
 
@@ -22,6 +22,26 @@ slug: "/zh/docs/tooling/diagnostics"
 报告保存在 `~/.verum/crashes/` 下，成对出现为 `.log`（人类可读）与 `.json`（带模式版本）。报告器默认保留最近 50 份，并自动轮转清理较旧的报告。
 
 `verum diagnose` 子命令是面向用户的报告存储库操作接口 —— 包括列出、查看、脱敏、打包和提交。
+
+## 快速开始 {#quick-start}
+
+从 `core.diagnostics` 组装包含 `Location` 与线程元数据的结构化 `PanicReport`，并检查其格式化后的 `file:line:column` 上下文：
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## 报告布局 {#report-layout}
 

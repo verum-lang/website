@@ -4,7 +4,7 @@ title: Meta Tanılamaları
 description: "Meta sistem hata kodlarının (M0xx–M6xx), ifade konumu meta-fonksiyon hatalarının (E0410, E0441–E0446), öznitelik uyarılarının (W0400–W0403), aşama uyarılarının (W1000–W1002) ve meta-denetçi önerilerinin tam başvurusu."
 locale: "tr"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "7c298ecdcb438e61"
+canonicalSha256: "612e7e3ea94f4c53"
 slug: "/tr/docs/language/meta/error-codes"
 ---
 
@@ -24,6 +24,21 @@ Bu sayfa şunlar tarafından yayılan her kodu belgeler:
    (`crates/verum_compiler/src/meta/error.rs::MetaError`) — `M001`–`M607`.
 3. **Meta denetçisi (linter)** (`crates/verum_compiler/src/meta/linter/`) —
    `meta fn` gövdeleri üzerinde güvenlik ve emniyet denetimleri.
+
+## Hızlı Başlangıç {#quick-start}
+
+Kesin eşlikleri (arity) derleyici kayıt defteri tarafından doğrulanan,
+uygulanmış ifade konumu meta-fonksiyonlarını (`@file()`, `@stringify(...)`) çağırın:
+
+```verum
+fn main() {
+    let src_file = @file();
+    let label = @stringify(meta_ok);
+    assert(src_file.len() > 0);
+    assert_eq(label, "meta_ok");
+    print(f"meta-errors ok: {label} in {src_file}");
+}
+```
 
 ## İfade konumu meta-fonksiyon hataları (`E0410`, `E0441`–`E0446`) {#expression-position-meta-function-errors-e0410-e0441-e0446}
 

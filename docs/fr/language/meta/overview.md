@@ -4,7 +4,7 @@ title: Métaprogrammation
 description: "Le système de métaprogrammation de Verum — un langage unique utilisé à la compilation et à l’exécution, unifiant attributs, derives, macros, quotes, gestionnaires de littéraux et réflexion à la compilation."
 locale: "fr"
 canonicalId: "language/meta/overview"
-canonicalSha256: "8d70a524af044039"
+canonicalSha256: "431cd841884486af"
 slug: "/fr/docs/language/meta/overview"
 ---
 
@@ -30,6 +30,27 @@ en charge produit un diagnostic plutôt qu’une citation implicite : utilisez
 évaluée. Les déclarations meta comportant des paramètres génériques non
 instanciés ne sont pas exécutées simplement parce qu’elles n’ont aucun paramètre
 de valeur.
+
+## Démarrage rapide {#quick-start}
+
+Évaluez une fonction `@const` à la compilation pour alimenter un élément `const`
+et inspectez les métadonnées de source à la compilation avec `@file()` :
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
 
 ## Ce qu’apporte Verum à la compilation {#what-compile-time-verum-gives-you}
 

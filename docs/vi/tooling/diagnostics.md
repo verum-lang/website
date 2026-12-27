@@ -4,7 +4,7 @@ title: Chẩn đoán sự cố
 description: Cách bộ công cụ Verum ghi nhận các panic và tín hiệu nghiêm trọng, cũng như cách kiểm tra các báo cáo sự cố có cấu trúc mà nó tạo ra.
 locale: "vi"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "cbe85b1a303517e6"
+canonicalSha256: "7b05d54b226b97d9"
 slug: "/vi/docs/tooling/diagnostics"
 ---
 
@@ -36,6 +36,27 @@ báo cáo gần nhất và xoay vòng xóa các báo cáo cũ hơn.
 
 Lệnh con `verum diagnose` là giao diện hướng người dùng cho kho
 báo cáo — liệt kê, hiển thị, làm sạch thông tin nhạy cảm, đóng gói và gửi báo cáo.
+
+## Bắt đầu nhanh {#quick-start}
+
+Tạo một `PanicReport` có cấu trúc kèm `Location` và siêu dữ liệu luồng từ
+`core.diagnostics` rồi kiểm tra ngữ cảnh `file:line:column` đã định dạng của nó:
+
+```verum
+mount core.diagnostics.{Location, PanicInfo, PanicReport};
+
+fn main() {
+    let info = PanicInfo {
+        message: "index out of range",
+        location: Maybe.Some(Location { file: "src/main.vr", line: 42, column: 9 }),
+    };
+    let report = PanicReport.from_info(info).with_thread_name("worker-1");
+    let ctx = report.format_panic_context();
+    assert(ctx.contains("src/main.vr:42:9"));
+    assert(ctx.contains("worker-1"));
+    print("tooling-diag ok");
+}
+```
 
 ## Cấu trúc báo cáo {#report-layout}
 

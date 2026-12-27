@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Tài liệu Verum: Verum.toml."
 locale: "vi"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ad2dd1ce4f7edd92"
+canonicalSha256: "5e9d6dd1c307202e"
 slug: "/vi/docs/reference/verum-toml"
 ---
 
@@ -17,6 +17,28 @@ dự án vẫn ghi theo tên chữ thường. Hãy giữ duy nhất một tệp 
 Trang này mô tả lược đồ (schema) của host CLI. Ở phía Verum,
 [API `core.cog.manifest`](/vi/docs/stdlib/cog#manifest) có một lược đồ riêng và
 không phải là bộ phân tích cú pháp được host CLI sử dụng.
+
+## Bắt đầu nhanh {#quick-start}
+
+Mô hình hóa cấu hình hồ sơ dev và release bằng mã Verum song song với tệp kê khai
+`Verum.toml` của dự án:
+
+```verum
+type BuildProfile is Dev | Release;
+
+fn opt_level(profile: BuildProfile) -> Int {
+    match profile {
+        BuildProfile.Dev => 0,
+        BuildProfile.Release => 3,
+    }
+}
+
+fn main() {
+    assert_eq(opt_level(BuildProfile.Dev), 0);
+    assert_eq(opt_level(BuildProfile.Release), 3);
+    print(f"verum-toml ok: release O{opt_level(BuildProfile.Release)}");
+}
+```
 
 ## Ví dụ tối thiểu {#minimal-example}
 

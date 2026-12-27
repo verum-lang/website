@@ -4,7 +4,7 @@ title: "Registre des attributs"
 description: "Référence complète des attributs de déclaration de Verum, de leurs cibles valides, arguments et règles de validation."
 locale: "fr"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "e58a84b043a12e3a"
+canonicalSha256: "5f04126690cad39c"
 slug: "/fr/docs/reference/attribute-registry"
 ---
 
@@ -38,6 +38,32 @@ De plus, `@repr` sur une fonction est inconditionnellement rejeté comme erreur 
 **Conventions de nommage Verum :** Verum déclare les macros avec `meta fn`, `meta name(...) { ... }`, `@derive_macro("Name")`, `@tagged_literal("tag")` et `@interpolation_handler("name")` — qui sont tous enregistrés. Utilisez les orthographes canoniques `@noreturn`, `@offset(N)` et `@ignore`.
 
 :::
+
+## Démarrage rapide {#quick-start}
+
+Combinez `@derive(Clone, PartialEq, Eq)`, `@repr(C)` et `@inline(always)` sur un
+enregistrement et une fonction auxiliaire vérifiés par le registre des attributs :
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type EndpointId is {
+    zone: UInt16,
+    node: UInt16,
+};
+
+@inline(always)
+fn is_primary(ep: &EndpointId) -> Bool {
+    ep.node == 0_u16
+}
+
+fn main() {
+    let ep = EndpointId { zone: 1_u16, node: 0_u16 };
+    assert(ep == ep.clone());
+    assert(is_primary(&ep));
+    print(f"attr-registry ok: {ep.zone}#{ep.node}");
+}
+```
 
 ## Dérivation {#derive}
 

@@ -17,6 +17,29 @@ It does not, by itself, verify execution of a function body or produce a
 kernel-checked proof. This distinction matters when choosing the evidence
 needed for a memory-safety claim.
 
+## Quick Start {#quick-start}
+
+Mutate disjoint fields exclusively through a single `&mut` reference (`swap_slots`)
+with zero aliasing conflicts:
+
+```verum
+type SlotPair is { left: Int, right: Int };
+
+fn swap_slots(p: &mut SlotPair) {
+    let tmp = p.left;
+    p.left = p.right;
+    p.right = tmp;
+}
+
+fn main() {
+    let mut pair = SlotPair { left: 10, right: 20 };
+    swap_slots(&mut pair);
+    assert_eq(pair.left, 20);
+    assert_eq(pair.right, 10);
+    print(f"separation ok: ({pair.left}, {pair.right})");
+}
+```
+
 ## Relationship to Verum's stdlib and verification layers {#relationship-to-stdlib}
 
 | Layer | Location | What it provides |

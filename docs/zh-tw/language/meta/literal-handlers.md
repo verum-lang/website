@@ -4,7 +4,7 @@ title: 字面值處理器
 description: '標記字面值（sql#"..."、rx#"..."、json#"..."、sh#"..."）、LiteralRegistry 剖析器、標記插值（${expr}）、@tagged_literal 與 @interpolation_handler。'
 locale: "zh-tw"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "f092d4f8594bf891"
+canonicalSha256: "4321581ebbf83776"
 slug: "/zh-tw/docs/language/meta/literal-handlers"
 ---
 
@@ -25,6 +25,21 @@ Verum 的字面值處理器架構透過具名領域型別（nominal domain types
 預設的 CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）目前並**不會**呼叫 `LiteralRegistry::parse_literal`：它僅對 `json#` 與 `sh#` 執行基礎的剖析期結構檢查（`verum_fast_parser`），在 `verum_types` 中指派具名標記型別，並將 `sh#` 直接降階為帶有 POSIX 跳脫（`Escaper.posix`）的 `core.shell.command.ShellCommand.new(...)`，而不會驗證其他標記的內容。完整的預設 CLI 型別對照表與降階行為，請參閱 **[標記字面值](/zh-tw/docs/language/tagged-literals)**。
 
 :::
+
+## 快速入門 {#quick-start}
+
+使用由編譯器直接檢查的內建格式字面值（`f"..."`）與具型別整數字面值（`0xFF_u8`）：
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
 
 ## 為何需要字面值處理器 {#why-literal-handlers}
 

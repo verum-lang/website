@@ -4,7 +4,7 @@ title: "Извлечение программ"
 description: "Подъём конструктивных доказательств по изоморфизму Карри — Ховарда в исполняемый код (Verum / OCaml / Lean / Coq) с обёртками для нативных привязок через realize=."
 locale: "ru"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "ff13958d58c250a6"
+canonicalSha256: "138abd368521dffd"
 slug: "/ru/docs/verification/program-extraction"
 ---
 
@@ -17,6 +17,27 @@ slug: "/ru/docs/verification/program-extraction"
 экспортирует `typed-ir` и `owl2-fs`, отклоняя внешние форматы сертификатов
 ассистентов доказательств с кодом возврата `106`; см.
 [Экспорт доказательств](./proof-export.md)).
+
+## Быстрый старт {#quick-start}
+
+Извлеките исполняемый код напрямую из формально верифицированной чистой функции,
+чьи обязательства доказательства стираются во время выполнения:
+
+```verum
+@verify(formal)
+pure fn min_pair(a: Int, b: Int) -> Int
+    where ensures result <= a,
+          ensures result <= b
+{
+    if a <= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(min_pair(14, 9), 9);
+    assert_eq(min_pair(-3, 5), -3);
+    print(f"extraction ok: {min_pair(14, 9)}");
+}
+```
 
 ## 1. Теоретическая основа — соответствие Карри — Ховарда {#1-theoretical-underpinning-the-curry-howard-correspondence}
 

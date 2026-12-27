@@ -4,13 +4,32 @@ title: "컴파일 모델"
 description: "Verum 컴파일러가 메타프로그래밍을 스케줄링하는 방식 — 다중 패스 아키텍처, 메타 샌드박스, 결정성 보장 및 리소스 제한을 설명합니다."
 locale: "ko"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "4a66c9ff317bd2b2"
+canonicalSha256: "ecc2a371813e92b4"
 slug: "/ko/docs/language/meta/compilation-model"
 ---
 
 # 메타프로그래밍 컴파일 모델 {#the-metaprogramming-compilation-model}
 
 메타프로그래밍은 텍스트 전처리기로 덧대어진 것이 아니라 Verum의 컴파일 파이프라인에 내장되어 있습니다. 이 페이지에서는 컴파일 타임 코드가 **언제** 실행되는지, 샌드박스가 **무엇을** 허용하고 금지하는지, 그리고 **어떤** 리소스 제한이 모든 평가를 보호하는지 설명합니다.
+
+## 빠른 시작 {#quick-start}
+
+컴파일 타임 평가 중에 정렬된 레이아웃 상수를 계산하고 동일한 `@const` 함수를 런타임에 재사용합니다:
+
+```verum
+@const
+fn align_up(size: Int, align: Int) -> Int {
+    ((size + align - 1) / align) * align
+}
+
+const HEADER_ALIGNED: Int = align_up(20, 8);
+
+fn main() {
+    assert_eq(HEADER_ALIGNED, 24);
+    assert_eq(align_up(16, 8), 16);
+    print(f"meta-compilation ok: aligned={HEADER_ALIGNED}");
+}
+```
 
 ## 닭과 달걀 문제 {#the-chicken-and-egg-problem}
 

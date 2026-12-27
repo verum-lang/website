@@ -4,7 +4,7 @@ title: Benchmarking continuo
 description: "Documentación de Verum: Benchmarking continuo."
 locale: "es"
 canonicalId: "tooling/benchmarking"
-canonicalSha256: "9b1d822a9a8acf5a"
+canonicalSha256: "5cd263c1077c6229"
 slug: "/es/docs/tooling/benchmarking"
 ---
 
@@ -18,6 +18,32 @@ a lo largo de las dimensiones canónicas de rendimiento / confianza / capacidad.
 El propósito es la **reproducibilidad**: cualquiera puede volver a ejecutar el conjunto y
 verificar las cifras. Sin afirmaciones comerciales, solo mediciones
 verificables.
+
+## Inicio rápido {#quick-start}
+
+Mida una carga de trabajo directamente con `core.time.Instant` antes de conectar
+bancos estadísticos `@bench` bajo `verum bench`:
+
+```verum
+mount core.time.{Instant};
+
+fn sum_prefix(n: Int) -> Int {
+    let mut acc = 0;
+    for i in 1..=n {
+        acc += i;
+    }
+    acc
+}
+
+fn main() {
+    let start = Instant.now();
+    let total = sum_prefix(1000);
+    let elapsed_ns = start.elapsed().as_nanos();
+    assert_eq(total, 500500);
+    assert(elapsed_ns >= 0);
+    print(f"benchmarking ok: total={total}");
+}
+```
 
 ## Modelo mental {#mental-model}
 

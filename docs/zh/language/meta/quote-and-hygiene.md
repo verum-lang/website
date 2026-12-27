@@ -4,7 +4,7 @@ title: 引用模板、拼接与卫生性
 description: "quote { ... } 模板语言、拼接形式、QuoteBuilder 与作用域集合卫生性（sets-of-scopes hygiene）。"
 locale: "zh"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/zh/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -13,6 +13,26 @@ slug: "/zh/docs/language/meta/quote-and-hygiene"
 Verum 提供了两种在编译期构造代码的方式：声明式的 `quote { ... }` 模板（`meta fn` 函数体内的主要形式）以及命令式的 `QuoteBuilder` / `TokenStream` API（详见[构建 token 流](#building-token-streams)与[Token 流 API](./token-api)）。
 
 本页介绍引用模板（quoting）、`grammar/verum.ebnf` 中的每一种拼接操作符，以及防止意外名称捕获的**作用域集合卫生性模型（sets-of-scopes hygiene model）**。
+
+## 快速开始 {#quick-start}
+
+结合编译期 `@const` 计算，使用 `@stringify(...)` 在编译期捕获标识符的词法单元拼写：
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }` —— 一种 token 流表达式 {#quote-a-token-stream-expression}
 

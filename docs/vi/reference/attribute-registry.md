@@ -4,7 +4,7 @@ title: "Danh mục thuộc tính"
 description: "Tài liệu tham chiếu đầy đủ về các thuộc tính khai báo trong Verum, đối tượng hợp lệ, tham số và quy tắc kiểm tra tính hợp lệ."
 locale: "vi"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "e58a84b043a12e3a"
+canonicalSha256: "5f04126690cad39c"
 slug: "/vi/docs/reference/attribute-registry"
 ---
 
@@ -38,6 +38,32 @@ Ngoài ra, `@repr` trên một hàm bị từ chối vô điều kiện như m�
 **Quy ước đặt tên trong Verum:** Verum khai báo macro bằng `meta fn`, `meta name(...) { ... }`, `@derive_macro("Name")`, `@tagged_literal("tag")`, và `@interpolation_handler("name")` — tất cả đều đã được đăng ký. Hãy sử dụng các cách viết chuẩn `@noreturn`, `@offset(N)`, và `@ignore`.
 
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Kết hợp `@derive(Clone, PartialEq, Eq)`, `@repr(C)`, và `@inline(always)` trên một
+bản ghi và hàm trợ giúp được danh mục thuộc tính kiểm tra:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type EndpointId is {
+    zone: UInt16,
+    node: UInt16,
+};
+
+@inline(always)
+fn is_primary(ep: &EndpointId) -> Bool {
+    ep.node == 0_u16
+}
+
+fn main() {
+    let ep = EndpointId { zone: 1_u16, node: 0_u16 };
+    assert(ep == ep.clone());
+    assert(is_primary(&ep));
+    print(f"attr-registry ok: {ep.zone}#{ep.node}");
+}
+```
 
 ## Dẫn xuất (Derive) {#derive}
 

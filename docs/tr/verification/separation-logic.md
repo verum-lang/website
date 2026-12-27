@@ -5,7 +5,7 @@ description: "Kesin yığın sahipliği, desteklenen ayırma önermeleri ve SMT 
 slug: "/tr/docs/verification/separation-logic"
 locale: "tr"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "774681d31bbe1d26"
+canonicalSha256: "6c5e2ee53c477d45"
 ---
 
 # Ayırma mantığı {#separation-logic}
@@ -20,6 +20,29 @@ Verum’un SMT ayırma kodlayıcısı, yığın önermeleri arasındaki gerektir
 denetler. Tek başına bir işlev gövdesinin yürütülmesini doğrulamaz veya
 çekirdek tarafından denetlenmiş bir kanıt üretmez. Bu ayrım, bir bellek
 güvenliği iddiası için gereken kanıtı seçerken önemlidir.
+
+## Hızlı başlangıç {#quick-start}
+
+Sıfır örtüşme (aliasing) çakışmasıyla ayrık alanları yalnızca tek bir
+`&mut` referansı (`swap_slots`) üzerinden değiştirin:
+
+```verum
+type SlotPair is { left: Int, right: Int };
+
+fn swap_slots(p: &mut SlotPair) {
+    let tmp = p.left;
+    p.left = p.right;
+    p.right = tmp;
+}
+
+fn main() {
+    let mut pair = SlotPair { left: 10, right: 20 };
+    swap_slots(&mut pair);
+    assert_eq(pair.left, 20);
+    assert_eq(pair.right, 10);
+    print(f"separation ok: ({pair.left}, {pair.right})");
+}
+```
 
 ## Verum'un stdlib ve doğrulama katmanlarıyla ilişkisi {#relationship-to-stdlib}
 

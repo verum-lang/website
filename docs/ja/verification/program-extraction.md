@@ -4,13 +4,33 @@ title: プログラム抽出
 description: "構成的証明を実行可能コード（Verum / OCaml / Lean / Coq）へ Curry-Howard 持ち上げし、realize= によるネイティブバインディングラッパーを生成する機能。"
 locale: "ja"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "ff13958d58c250a6"
+canonicalSha256: "138abd368521dffd"
 slug: "/ja/docs/verification/program-extraction"
 ---
 
 # プログラム抽出 {#program-extraction}
 
 `verum extract` はプロジェクト内のすべての `@extract` / `@extract_witness` / `@extract_contract` マーカーを走査し、マークされた各宣言の**計算内容（computational content）**を実行可能なターゲット言語コードとして出力します。これは `verum export`（`typed-ir` と `owl2-fs` をエクスポートし、外部証明支援系証明書形式は終了コード `106` で拒否する。[証明エクスポート](./proof-export.md)を参照）と対をなす操作上の補完機能です。
+
+## クイックスタート {#quick-start}
+
+実行時に証明義務が消去される形式検証済みの純粋関数から、実行可能コードを直接抽出します:
+
+```verum
+@verify(formal)
+pure fn min_pair(a: Int, b: Int) -> Int
+    where ensures result <= a,
+          ensures result <= b
+{
+    if a <= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(min_pair(14, 9), 9);
+    assert_eq(min_pair(-3, 5), -3);
+    print(f"extraction ok: {min_pair(14, 9)}");
+}
+```
 
 ## 1. 理論的基盤 — Curry-Howard 対応 {#1-theoretical-underpinning-the-curry-howard-correspondence}
 

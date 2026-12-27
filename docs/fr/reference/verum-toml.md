@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentation Verum : Verum.toml."
 locale: "fr"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ad2dd1ce4f7edd92"
+canonicalSha256: "5e9d6dd1c307202e"
 slug: "/fr/docs/reference/verum-toml"
 ---
 
@@ -13,6 +13,28 @@ slug: "/fr/docs/reference/verum-toml"
 Le manifeste canonique d'un projet est `Verum.toml`. L'interface en ligne de commande lit également l'orthographe héritée `verum.toml`, en donnant la priorité au fichier canonique lorsque les deux existent. L'échafaudage de projet écrit encore l'orthographe en minuscules. Conservez un seul manifeste par projet.
 
 Cette page décrit le schéma de l'outil CLI hôte. L'[API `core.cog.manifest`](/fr/docs/stdlib/cog#manifest) côté Verum dispose d'un schéma distinct et n'est pas l'analyseur utilisé par la CLI hôte.
+
+## Démarrage rapide {#quick-start}
+
+Modélisez les paramètres des profils de développement et de publication en code
+Verum en parallèle du manifeste `Verum.toml` de votre projet :
+
+```verum
+type BuildProfile is Dev | Release;
+
+fn opt_level(profile: BuildProfile) -> Int {
+    match profile {
+        BuildProfile.Dev => 0,
+        BuildProfile.Release => 3,
+    }
+}
+
+fn main() {
+    assert_eq(opt_level(BuildProfile.Dev), 0);
+    assert_eq(opt_level(BuildProfile.Release), 3);
+    print(f"verum-toml ok: release O{opt_level(BuildProfile.Release)}");
+}
+```
 
 ## Exemple minimal {#minimal-example}
 

@@ -4,7 +4,7 @@ title: Реестр атрибутов
 description: "Полный справочник атрибутов объявлений Verum, допустимых целей, аргументов и правил валидации."
 locale: "ru"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "e58a84b043a12e3a"
+canonicalSha256: "5f04126690cad39c"
 slug: "/ru/docs/reference/attribute-registry"
 ---
 
@@ -51,6 +51,32 @@ slug: "/ru/docs/reference/attribute-registry"
 канонические написания `@noreturn`, `@offset(N)` и `@ignore`.
 
 :::
+
+## Быстрый старт {#quick-start}
+
+Сочетайте `@derive(Clone, PartialEq, Eq)`, `@repr(C)` и `@inline(always)` на
+записи и вспомогательной функции, проверяемых реестром атрибутов:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type EndpointId is {
+    zone: UInt16,
+    node: UInt16,
+};
+
+@inline(always)
+fn is_primary(ep: &EndpointId) -> Bool {
+    ep.node == 0_u16
+}
+
+fn main() {
+    let ep = EndpointId { zone: 1_u16, node: 0_u16 };
+    assert(ep == ep.clone());
+    assert(is_primary(&ep));
+    print(f"attr-registry ok: {ep.zone}#{ep.node}");
+}
+```
 
 ## Вывод реализаций (Derive) {#derive}
 

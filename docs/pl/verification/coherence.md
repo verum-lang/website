@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Nośniki biblioteki standardowej, trójwartościowe werdykty rozstrzygalności oraz poziomy weryfikacji dla spójności operacyjnej alpha-cert / epsilon-cert."
 locale: "pl"
 canonicalId: "verification/coherence"
-canonicalSha256: "a308a357c9b4cc85"
+canonicalSha256: "7f0b2d102a49e4b1"
 slug: "/pl/docs/verification/coherence"
 ---
 
@@ -17,6 +17,30 @@ poziomie jądra pozostaje oczekująca, biblioteka standardowa dostarcza typowany
 protokół nośnika, reprezentację świadka podróży w obie strony (round-trip),
 trójwartościowy werdykt rozstrzygalności oraz powierzchnię poziomów weryfikacji,
 z których korzystają zarówno kod użytkownika, jak i procedura audytu.
+
+## Szybki start {#quick-start}
+
+Udowodnij wieloklauzulowy warunek końcowy (`result >= a`, `result >= b`,
+`result >= 0`) pod `@verify(formal)`, tak aby ten sam kontrakt zamykał się
+spójnie w różnych strategiach weryfikacji:
+
+```verum
+@verify(formal)
+fn max_non_neg(a: Int, b: Int) -> Int
+    where ensures result >= a,
+          ensures result >= b,
+          ensures result >= 0
+{
+    let m = if a >= b { a } else { b };
+    if m < 0 { 0 } else { m }
+}
+
+fn main() {
+    assert_eq(max_non_neg(-5, -2), 0);
+    assert_eq(max_non_neg(3, 9), 9);
+    print(f"coherence ok: {max_non_neg(3, 9)}");
+}
+```
 
 ## Strategie spójne na drabince weryfikacji {#coherent-strategies-on-the-verification-ladder}
 

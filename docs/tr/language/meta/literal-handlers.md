@@ -4,7 +4,7 @@ title: Değişmez İşleyicileri
 description: "Etiketli değişmezler (sql#\"...\", rx#\"...\", json#\"...\", sh#\"...\"), LiteralRegistry ayrıştırıcıları, etiketli ara yerleştirme (${expr}), @tagged_literal ve @interpolation_handler."
 locale: "tr"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "f092d4f8594bf891"
+canonicalSha256: "4321581ebbf83776"
 slug: "/tr/docs/language/meta/literal-handlers"
 ---
 
@@ -44,6 +44,22 @@ varsayılan CLI tür tablosu ve indirgeme davranışı için
 bakın.
 
 :::
+
+## Hızlı Başlangıç {#quick-start}
+
+Doğrudan derleyici tarafından denetlenen yerleşik biçim değişmezlerini (`f"..."`)
+ve türlendirilmiş tamsayı değişmezlerini (`0xFF_u8`) kullanın:
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
 
 ## Neden değişmez işleyicileri {#why-literal-handlers}
 

@@ -4,7 +4,7 @@ title: Quote, підстановка та гігієна
 description: Мова шаблонів quote { ... }, форми підстановки, QuoteBuilder та гігієна множин областей видимості.
 locale: "uk"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "964d91ec5fd97cd4"
+canonicalSha256: "a5c95be5ceddd6ff"
 slug: "/uk/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -18,6 +18,27 @@ Verum надає два способи побудови коду під час �
 
 Ця сторінка пояснює цитування, кожен оператор підстановки у `grammar/verum.ebnf` та
 **модель гігієни множин областей видимості (sets-of-scopes)**, що запобігає випадковому захопленню імен.
+
+## Швидкий старт {#quick-start}
+
+Зафіксуйте написання токена ідентифікатора під час компіляції за допомогою
+`@stringify(...)` разом з обчисленням `@const` часу компіляції:
+
+```verum
+@const
+fn slot_stride(count: Int, elem_bytes: Int) -> Int {
+    count * elem_bytes
+}
+
+const FRAME_BYTES: Int = slot_stride(16, 8);
+
+fn main() {
+    let tag = @stringify(FRAME_BYTES);
+    assert_eq(FRAME_BYTES, 128);
+    assert(tag.len() > 0);
+    print(f"meta-quote ok: {tag}={FRAME_BYTES}");
+}
+```
 
 ## `quote { ... }` — вираз потоку токенів {#quote-a-token-stream-expression}
 

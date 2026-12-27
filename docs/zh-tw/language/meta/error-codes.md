@@ -4,7 +4,7 @@ title: Meta 診斷
 description: "meta 系統錯誤碼（M0xx–M6xx）、運算式位置元函式錯誤（E0410、E0441–E0446）、屬性警告（W0400–W0403）、階段警告（W1000–W1002）與 meta lint 建議的完整參考。"
 locale: "zh-tw"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "7c298ecdcb438e61"
+canonicalSha256: "612e7e3ea94f4c53"
 slug: "/zh-tw/docs/language/meta/error-codes"
 ---
 
@@ -17,6 +17,20 @@ slug: "/zh-tw/docs/language/meta/error-codes"
 1. **元函式與屬性驗證**（`crates/verum_error/src/registry.rs`、`verum_fast_parser::attr_validation`、`verum_types::infer`）— `E0410`、`E0441`–`E0446`、`W0400`–`W0403`、`W0507`、`W1000`–`W1002`。
 2. **Meta 求值器、沙盒、引用與衛生性**（`crates/verum_compiler/src/meta/error.rs::MetaError`）— `M001`–`M607`。
 3. **Meta Lint 檢查器**（`crates/verum_compiler/src/meta/linter/`）— 對 `meta fn` 主體進行的安全性與安全防護檢查。
+
+## 快速入門 {#quick-start}
+
+呼叫已實作的運算式位置元函式（`@file()`、`@stringify(...)`），其精確引數個數會由編譯器註冊表驗證：
+
+```verum
+fn main() {
+    let src_file = @file();
+    let label = @stringify(meta_ok);
+    assert(src_file.len() > 0);
+    assert_eq(label, "meta_ok");
+    print(f"meta-errors ok: {label} in {src_file}");
+}
+```
 
 ## 運算式位置的元函式錯誤（`E0410`、`E0441`–`E0446`） {#expression-position-meta-function-errors-e0410-e0441-e0446}
 

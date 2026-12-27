@@ -4,7 +4,7 @@ title: "Metaprogrammierung"
 description: "Das Verum-Metaprogrammierungssystem — eine einzige Sprache für Kompilier- und Laufzeit, die Attribute, Derives, Makros, Quotes, Literal-Handler und Kompilierzeit-Reflektion vereint."
 locale: "de"
 canonicalId: "language/meta/overview"
-canonicalSha256: "8d70a524af044039"
+canonicalSha256: "431cd841884486af"
 slug: "/de/docs/language/meta/overview"
 ---
 
@@ -29,6 +29,28 @@ erzeugt eine Diagnose statt einer impliziten Quotierung: Verwenden Sie
 `quote { ... }`, wenn das Ergebnis Syntax statt eines ausgewerteten Wertes sein
 soll. Meta-Deklarationen mit nicht instanziierten generischen Parametern werden
 nicht allein deshalb ausgeführt, weil sie keine Wertparameter haben.
+
+## Schnellstart {#quick-start}
+
+Werten Sie eine `@const`-Funktion zur Kompilierzeit aus, um ein
+`const`-Element zu befüllen, und untersuchen Sie
+Kompilierzeit-Quelltextmetadaten mit `@file()`:
+
+```verum
+@const
+fn area_const(w: Int, h: Int) -> Int {
+    w * h
+}
+
+const TILE_CELLS: Int = area_const(8, 8);
+
+fn main() {
+    assert_eq(TILE_CELLS, 64);
+    assert_eq(area_const(5, 6), 30);
+    assert(@file().len() > 0);
+    print(f"meta-overview ok: cells={TILE_CELLS}");
+}
+```
 
 ## Was Kompilierzeit-Verum Ihnen bietet {#what-compile-time-verum-gives-you}
 

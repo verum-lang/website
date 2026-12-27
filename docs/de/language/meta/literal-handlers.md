@@ -4,7 +4,7 @@ title: "Literal-Handler"
 description: 'Getaggte Literale (sql#"...", rx#"...", json#"...", sh#"..."), LiteralRegistry-Parser, getaggte Interpolation (${expr}), @tagged_literal und @interpolation_handler.'
 locale: "de"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "f092d4f8594bf891"
+canonicalSha256: "4321581ebbf83776"
 slug: "/de/docs/language/meta/literal-handlers"
 ---
 
@@ -42,6 +42,22 @@ validieren. Die vollständige Typ-Tabelle und das Lowering-Verhalten der
 Standard-CLI finden Sie unter **[Getaggte Literale](/de/docs/language/tagged-literals)**.
 
 :::
+
+## Schnellstart {#quick-start}
+
+Verwenden Sie eingebaute Formatliterale (`f"..."`) und typisierte
+Ganzzahlliterale (`0xFF_u8`), die direkt vom Compiler geprüft werden:
+
+```verum
+fn main() {
+    let label = "verum";
+    let version = 5;
+    let formatted = f"{label}-v{version}";
+    assert_eq(formatted, "verum-v5");
+    assert_eq(0xFF_u8, 255_u8);
+    print(f"meta-literals ok: {formatted}");
+}
+```
 
 ## Warum Literal-Handler {#why-literal-handlers}
 

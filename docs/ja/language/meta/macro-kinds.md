@@ -4,7 +4,7 @@ title: 4種類のマクロ
 description: "Verum における derive、属性、関数形式、および宣言的マクロ — 構文、入力、文法フラグメント、およびコンパイラサポート。"
 locale: "ja"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "6e4efa62e0fc8a59"
+canonicalSha256: "ac9dc96e960ad0d6"
 slug: "/ja/docs/language/meta/macro-kinds"
 ---
 
@@ -18,6 +18,26 @@ Verum は、4つのコンパイル時マクロ形式にわたって統一され�
 | **属性** | アイテム上の `@name(args)` | 宣言属性または `meta fn` ハンドラ | 注釈付き / 変換されたアイテム |
 | **関数形式** | `@name(...)`、`@name[...]`、`@name{...}` | コンパイラのメタ関数または `meta fn` | 式、文、またはアイテム |
 | **宣言的** | `@name(...)` | `meta name(params) { pattern => expr }` | パターン書き換えされた式 |
+
+## クイックスタート {#quick-start}
+
+宣言的な `@derive(...)` 属性マクロと組み込みの式メタ関数（`@file()`）を、実行可能なモジュール内で組み合わせます：
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type BuildTag is {
+    major: Int,
+    minor: Int,
+};
+
+fn main() {
+    let tag = BuildTag { major: 1, minor: 4 };
+    let copy = tag.clone();
+    assert(tag == copy);
+    assert(@file().len() > 0);
+    print(f"meta-macros ok: v{copy.major}.{copy.minor}");
+}
+```
 
 ## 現在のエンドツーエンド対応と診断状況 {#macro-support-matrix}
 
