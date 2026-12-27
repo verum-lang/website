@@ -5,7 +5,7 @@ status: partial
 status_detail: "Les suites umbrella, load-balancer, rate-limiter et upstream-pool sont en régression uniquement sous l’interpréteur ; les suites circuit-breaker, health-check et retry bénéficient d’une couverture partielle en attente d’horloge en direct et de montages de transport amont."
 locale: "fr"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/fr/docs/stdlib/proxy"
 ---
 
@@ -14,6 +14,26 @@ slug: "/fr/docs/stdlib/proxy"
 `core.net.proxy` constitue la moitié « résilience composable » de la pile de mandataire inverse de Verum (**Anneau 5 — domaine** dans `core/rings.toml`). Là où [`core.net.weft`](/fr/docs/stdlib/net/weft/overview) fournit le cadre de serveur HTTP (routage, pipeline d’intergiciels, types de requête/réponse, gestion des connexions), `core.net.proxy` fournit les briques de résilience requises par les passerelles d’API et les plans de données de maillage de services : pools amont, contrôles d’intégrité actifs, répartiteurs de charge, disjoncteurs, couches de réessai avec budgets et limiteurs de débit autonomes.
 
 Chaque primitive peut être utilisée isolément — par exemple pour envelopper un client backend avec `CircuitBreakerLayer` ou appliquer des quotas par appelant avec `TokenBucket` — et les types de couches se composent directement dans une pile d’intergiciels Weft via `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Démarrage rapide {#quick-start}
+
+Définissez un serveur amont et autorisez une requête à travers un limiteur de débit à seau à jetons :
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## Organisation des modules {#module-layout}
 

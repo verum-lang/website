@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} possuem cobertura apenas de regressão no interpretador sobre termos do cálculo pi, substituição, alfa-equivalência, dualidade de Protocol de sessão e verificações de ausência de deadlock."
 locale: "pt-br"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "99c6dcdf2c67e23f"
+canonicalSha256: "5bfaaba7f3336b63"
 slug: "/pt-br/docs/stdlib/concurrency"
 ---
 
@@ -27,6 +27,25 @@ diretamente em Verum.
 
 Para concorrência em tempo de execução (threads, tarefas, canais), veja
 [`async`](/pt-br/docs/stdlib/async) e [`sync`](/pt-br/docs/stdlib/sync).
+
+## Início rápido {#quick-start}
+
+```verum
+mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
+mount core.concurrency.session.{send, recv, end, dual, compatible};
+
+fn main() {
+    // 1. A α-equivalência do cálculo π ignora grafias de canais vinculados
+    let p = proc_restrict("x", proc_send("x", "ping", proc_zero()));
+    let q = proc_restrict("y", proc_send("y", "ping", proc_zero()));
+    assert(alpha_eq(&p, &q));
+
+    // 2. A dualidade de tipos de sessão verifica protocolos cliente/servidor complementares
+    let client = send("Request", recv("Reply", end()));
+    let server = dual(client.clone());
+    assert(compatible(client, server));
+}
+```
 
 ---
 

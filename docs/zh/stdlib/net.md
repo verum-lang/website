@@ -6,7 +6,7 @@ status: partial
 status_detail: "伞形重导出、URL、CIDR、HTTP 缓存、HTTP 范围与 URI 模板模块已在解释器下完成验证；TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket 测试套件目前为 partial 或 regression-only 覆盖，有待完整的跨后端与实时套接字测试平台。"
 locale: "zh"
 canonicalId: "stdlib/net"
-canonicalSha256: "cab8c4053d3d3cb0"
+canonicalSha256: "d20d1a256f4c25e8"
 slug: "/zh/docs/stdlib/net"
 ---
 
@@ -51,6 +51,26 @@ slug: "/zh/docs/stdlib/net"
 | IPv6 规范化 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`、`canonicalize`、`equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
 
 另外两个内部模块（`public(in core.net)`）在不扩大对外 API 范围的前提下支撑上述传输层与编解码器：`core.net.header_huffman` 实现了 HTTP/2 HPACK 与 HTTP/3 QPACK 共用的 RFC 7541 §5.2 Huffman 编解码器，`core.net.readiness` 则提供了套接字传输层共用的非阻塞 `AsyncIoReady` 描述符就绪 Future。
+
+## 快速开始 {#quick-start}
+
+以零网络 I/O 解析一个 IPv4 端点和一个 RFC 3986 URL（`core.net.addr` 与 `core.net.url` 均位于套接字层之下）：
+
+```verum
+mount core.net.addr.{Ipv4Addr, SocketAddr};
+mount core.net.url.Url;
+
+fn main() {
+    let ip = Ipv4Addr.parse(&"127.0.0.1").unwrap();
+    assert(ip.is_loopback());
+    let addr = SocketAddr.new_v4(ip, 8080);
+    assert_eq(addr.port(), 8080);
+
+    let url = Url.parse(&"https://example.org:8443/v1/health").unwrap();
+    assert_eq(*url.scheme(), "https");
+    assert_eq(url.port(), Maybe.Some(8443));
+}
+```
 
 ## 如何选择合适层级 {#choosing-the-right-layer}
 

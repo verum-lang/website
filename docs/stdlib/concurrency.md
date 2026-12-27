@@ -23,6 +23,25 @@ concurrent protocols directly in Verum.
 For runtime concurrency (threads, tasks, channels), see
 [`async`](/docs/stdlib/async) and [`sync`](/docs/stdlib/sync).
 
+## Quick start {#quick-start}
+
+```verum
+mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
+mount core.concurrency.session.{send, recv, end, dual, compatible};
+
+fn main() {
+    // 1. π-calculus α-equivalence ignores bound channel spellings
+    let p = proc_restrict("x", proc_send("x", "ping", proc_zero()));
+    let q = proc_restrict("y", proc_send("y", "ping", proc_zero()));
+    assert(alpha_eq(&p, &q));
+
+    // 2. Session-type duality verifies complementary client/server protocols
+    let client = send("Request", recv("Reply", end()));
+    let server = dual(client.clone());
+    assert(compatible(client, server));
+}
+```
+
 ---
 
 ## π-calculus — `process.vr`

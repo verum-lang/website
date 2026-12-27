@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5(도메인). caching_sha2_password와 와이어 프레임/타입은 core-tests/database/mysql에서 인터프리터 커버리지를 보유하며, 비동기 풀, 바이너리 JSON, 타입 지정 프리페어드 및 실제 네트워크 경로는 인벤토리에서 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ce6baf3b6a1277f7"
+canonicalSha256: "a52471c2138e4013"
 slug: "/ko/docs/stdlib/database-mysql"
 ---
 
@@ -22,6 +22,22 @@ MySQL 8.0 바이너리 프로토콜의 순수 Verum 구현입니다. 인코더�
 (`Adapter`, `Connection`, 아핀 `Transaction`, `Pool`, `Row`, `Params`)을
 구현하므로, 핸들러 코드는 SQLite / Postgres / MySQL 백엔드 전반에서 이식 가능합니다.
 자세한 내용은 [크로스 벤더 기능 표](./database#postgres-mysql-parity-surface)를 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.mysql.{MysqlConfig, connect};
+
+fn ping_mysql() -> Result<(), DbError> {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## 아키텍처 계층 {#architectural-layers}
 

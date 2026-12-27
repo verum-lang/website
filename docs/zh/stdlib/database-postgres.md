@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5（domain）。SCRAM-SHA-256 在 core-tests/database/postgres/auth/scram 中具有回归覆盖；线协议、连接池、复制与迁移套件在清单中尚未验证，明文解释器查询与认证流程已单独验证。"
 locale: "zh"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "c127e068e7340115"
+canonicalSha256: "325ac90b04b8faae"
 slug: "/zh/docs/stdlib/database-postgres"
 ---
 
@@ -16,6 +16,22 @@ slug: "/zh/docs/stdlib/database-postgres"
 `core.database.postgres` —— 代号 **spindle（postgres 后端）** —— 是 PostgreSQL v3 线协议的纯 Verum 实现。协议编码器与解码器均以 Verum 编写，不包含 `libpq` FFI 垫片。这并不会移除底层[网络运行时](./net.md)的依赖。
 
 该适配器实现了定义在 `core.database.common.protocol` 中的跨厂商协议（`Adapter`、`Connection`、仿射 `Transaction`、`Pool`、`Row`、`Params`），因此处理器代码可在 SQLite / Postgres / MySQL 后端之间移植 —— 参见[跨厂商能力表](./database#postgres-mysql-parity-surface)。
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.postgres.{PgConfig, connect};
+
+fn ping_postgres() -> Result<(), DbError> {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## 架构分层 {#architectural-layers}
 

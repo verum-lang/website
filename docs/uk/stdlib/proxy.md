@@ -5,7 +5,7 @@ status: partial
 status_detail: "Набори umbrella, load-balancer, rate-limiter і upstream-pool мають статус regression-only під інтерпретатором; набори circuit-breaker, health-check і retry мають часткове покриття в очікуванні фікстур живого годинника та upstream-транспорту."
 locale: "uk"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/uk/docs/stdlib/proxy"
 ---
 
@@ -14,6 +14,26 @@ slug: "/uk/docs/stdlib/proxy"
 `core.net.proxy` — це частина компонованої відмовостійкості стеку зворотного проксі Verum (**Кільце 5 — domain** у `core/rings.toml`). Там, де [`core.net.weft`](/uk/docs/stdlib/net/weft/overview) надає фреймворк HTTP-сервера (маршрутизацію, конвеєр middleware, типи запитів і відповідей, керування з'єднаннями), `core.net.proxy` забезпечує будівельні блоки відмовостійкості, потрібні API-шлюзам і площинам даних service mesh: пули upstream, активні перевірки стану, балансувальники навантаження, запобіжники (circuit breakers), шари повторних спроб із бюджетами та автономні обмежувачі частоти запитів.
 
 Кожен примітив можна використовувати окремо — наприклад, обгорнути клієнт бекенда за допомогою `CircuitBreakerLayer` або застосовувати по-викликові квоти через `TokenBucket` — а типи шарів напряму компонуються всередині стеку middleware Weft через `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Швидкий старт {#quick-start}
+
+Визначте бекенд upstream і пропустіть запит через обмежувач частоти на основі кошика токенів (token bucket):
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## Структура модулів {#module-layout}
 

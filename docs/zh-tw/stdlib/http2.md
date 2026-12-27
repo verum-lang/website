@@ -5,7 +5,7 @@ status: partial
 status_detail: "HPACK、靜態表、錯誤碼與串流 FSM 測試套件在直譯器下已趨於穩定；訊框有效負載解碼仍為部分支援，且傘狀模組整合測試套件僅為 regression-only。"
 locale: "zh-tw"
 canonicalId: "stdlib/http2"
-canonicalSha256: "c47a744a72c04be2"
+canonicalSha256: "56ef8d26e0eb4f94"
 slug: "/zh-tw/docs/stdlib/http2"
 ---
 
@@ -33,6 +33,32 @@ slug: "/zh-tw/docs/stdlib/http2"
 | `core.net.http2.static_table` | 61 項的 HPACK 靜態表（RFC 7541 §A） |
 | `core.net.http2.hpack` | `HpackEncoder`、`HpackDecoder`、`HeaderField`、`Http2DynamicTable`、`HpackError` |
 | `core.net.http2.stream` | `StreamFsm`、`StreamState`、`StreamEvent`、`StreamTransitionError`、串流 ID 配置器 |
+
+## 快速入門 {#quick-start}
+
+編碼與解碼 HTTP/2 HPACK 標頭區塊，並將用戶端串流狀態機從 `Idle` 推進至 `Closed`：
+
+```verum
+mount core.net.http2.hpack.{HeaderField, HpackEncoder, HpackDecoder};
+mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
+
+fn main() {
+    let mut enc = HpackEncoder.new();
+    let mut block: List<Byte> = List.new();
+    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+
+    let mut dec = HpackDecoder.new();
+    let decoded = dec.decode(block.as_slice()).unwrap();
+    assert_eq(decoded.len(), 1);
+    assert_eq(*decoded[0].name(), ":method");
+    assert_eq(*decoded[0].value(), "GET");
+
+    let mut fsm = StreamFsm.new(1);
+    fsm.step(&StreamEvent.SendHeaders { end_stream: true }).unwrap();
+    fsm.step(&StreamEvent.RecvHeaders { end_stream: true }).unwrap();
+    assert_eq(fsm.state(), StreamState.Closed);
+}
+```
 
 ## 連線前言 {#connection-preface}
 

@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: Iterator
 description: "Protokol Iterator, adaptor malas (lazy), terminator, dan aturan referensi yang menentukan berapa banyak tanda bintang yang dibutuhkan parameter closure."
 locale: "id"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/id/docs/language/iterators"
 ---
 

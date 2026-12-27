@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (domain). caching_sha2_password e frame/tipi sul filo dispongono di copertura nell'interprete in core-tests/database/mysql; pool asincrono, JSON binario, prepared tipizzati e percorsi di rete live restano non verificati nell'inventario."
 locale: "it"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ce6baf3b6a1277f7"
+canonicalSha256: "a52471c2138e4013"
 slug: "/it/docs/stdlib/database-mysql"
 ---
 
@@ -24,6 +24,22 @@ L'adattatore implementa i protocolli multi-vendor definiti in
 affine, `Pool`, `Row`, `Params`), in modo che il codice degli handler sia
 portabile tra i backend SQLite / Postgres / MySQL — vedere
 [la tabella delle funzionalità multi-vendor](./database#postgres-mysql-parity-surface).
+
+## Avvio rapido {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.mysql.{MysqlConfig, connect};
+
+fn ping_mysql() -> Result<(), DbError> {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Livelli architetturali {#architectural-layers}
 

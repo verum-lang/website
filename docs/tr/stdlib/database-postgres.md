@@ -5,7 +5,7 @@ status: partial
 status_detail: "Halka 5 (domain). SCRAM-SHA-256, core-tests/database/postgres/auth/scram içinde gerileme kapsamına sahiptir; iletim, havuz, çoğaltma ve geçiş paketleri envanterde doğrulanmamış (unverified) kalırken düz metin yorumlayıcı sorgu/kimlik doğrulama akışları ayrı olarak doğrulanmıştır."
 locale: "tr"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "c127e068e7340115"
+canonicalSha256: "325ac90b04b8faae"
 slug: "/tr/docs/stdlib/database-postgres"
 ---
 
@@ -24,6 +24,22 @@ taşınabilir olması için `core.database.common.protocol` içinde tanımlanan
 satıcılar arası protokolleri (`Adapter`, `Connection`, afin `Transaction`,
 `Pool`, `Row`, `Params`) gerçekleştirir — bkz.
 [satıcılar arası yetenek tablosu](./database#postgres-mysql-parity-surface).
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.postgres.{PgConfig, connect};
+
+fn ping_postgres() -> Result<(), DbError> {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Mimari katmanlar {#architectural-layers}
 

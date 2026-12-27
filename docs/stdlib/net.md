@@ -48,6 +48,26 @@ Mount common types directly from `core.net` or from the dedicated submodules bel
 
 Two additional internal modules (`public(in core.net)`) support the transports and codecs above without widening the external API: `core.net.header_huffman` implements the shared RFC 7541 §5.2 Huffman encoder/decoder used by both HTTP/2 HPACK and HTTP/3 QPACK, and `core.net.readiness` provides the non-blocking `AsyncIoReady` descriptor-readiness future shared by socket transports.
 
+## Quick start {#quick-start}
+
+Parse an IPv4 endpoint and an RFC 3986 URL with zero network I/O (both `core.net.addr` and `core.net.url` sit below the socket layer):
+
+```verum
+mount core.net.addr.{Ipv4Addr, SocketAddr};
+mount core.net.url.Url;
+
+fn main() {
+    let ip = Ipv4Addr.parse(&"127.0.0.1").unwrap();
+    assert(ip.is_loopback());
+    let addr = SocketAddr.new_v4(ip, 8080);
+    assert_eq(addr.port(), 8080);
+
+    let url = Url.parse(&"https://example.org:8443/v1/health").unwrap();
+    assert_eq(*url.scheme(), "https");
+    assert_eq(url.port(), Maybe.Some(8443));
+}
+```
+
 ## Choosing the right layer
 
 | Need | Primary module(s) | Key types & entry points |

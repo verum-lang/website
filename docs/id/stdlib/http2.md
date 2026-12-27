@@ -5,7 +5,7 @@ status: partial
 status_detail: "Rangkaian HPACK, tabel statis, kode galat, dan FSM stream berstatus stable di bawah interpreter; pendekodean payload frame berstatus partial dan rangkaian integrasi payung berstatus regression-only."
 locale: "id"
 canonicalId: "stdlib/http2"
-canonicalSha256: "c47a744a72c04be2"
+canonicalSha256: "56ef8d26e0eb4f94"
 slug: "/id/docs/stdlib/http2"
 ---
 
@@ -38,6 +38,32 @@ proksi transparan HTTP/2.
 | `core.net.http2.static_table` | Tabel statis HPACK 61-entri (RFC 7541 §A) |
 | `core.net.http2.hpack` | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable`, `HpackError` |
 | `core.net.http2.stream` | `StreamFsm`, `StreamState`, `StreamEvent`, `StreamTransitionError`, pengalokasi ID stream |
+
+## Mulai cepat {#quick-start}
+
+Enkode dan dekode blok header HPACK HTTP/2 serta majukan mesin keadaan stream klien dari `Idle` ke `Closed`:
+
+```verum
+mount core.net.http2.hpack.{HeaderField, HpackEncoder, HpackDecoder};
+mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
+
+fn main() {
+    let mut enc = HpackEncoder.new();
+    let mut block: List<Byte> = List.new();
+    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+
+    let mut dec = HpackDecoder.new();
+    let decoded = dec.decode(block.as_slice()).unwrap();
+    assert_eq(decoded.len(), 1);
+    assert_eq(*decoded[0].name(), ":method");
+    assert_eq(*decoded[0].value(), "GET");
+
+    let mut fsm = StreamFsm.new(1);
+    fsm.step(&StreamEvent.SendHeaders { end_stream: true }).unwrap();
+    fsm.step(&StreamEvent.RecvHeaders { end_stream: true }).unwrap();
+    assert_eq(fsm.state(), StreamState.Closed);
+}
+```
 
 ## Pembuka koneksi {#connection-preface}
 

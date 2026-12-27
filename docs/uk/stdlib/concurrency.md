@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} мають регресійне покриття в інтерпретаторі над термами пі-числення, підстановкою, альфа-еквівалентністю, дуальністю сесійного Protocol і перевірками відсутності взаємних блокувань."
 locale: "uk"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "99c6dcdf2c67e23f"
+canonicalSha256: "5bfaaba7f3336b63"
 slug: "/uk/docs/stdlib/concurrency"
 ---
 
@@ -20,6 +20,25 @@ slug: "/uk/docs/stdlib/concurrency"
 | `session.vr` | `Protocol` (сесійні типи), розумні конструктори, `dual`, `compatible`, `protocols_equal` |
 
 Щодо конкурентності під час виконання (потоки, задачі, канали), див. [`async`](/uk/docs/stdlib/async) і [`sync`](/uk/docs/stdlib/sync).
+
+## Швидкий старт {#quick-start}
+
+```verum
+mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
+mount core.concurrency.session.{send, recv, end, dual, compatible};
+
+fn main() {
+    // 1. α-еквівалентність π-числення ігнорує написання зв'язаних каналів
+    let p = proc_restrict("x", proc_send("x", "ping", proc_zero()));
+    let q = proc_restrict("y", proc_send("y", "ping", proc_zero()));
+    assert(alpha_eq(&p, &q));
+
+    // 2. Дуальність сесійних типів перевіряє взаємодоповнювальні протоколи клієнта та сервера
+    let client = send("Request", recv("Reply", end()));
+    let server = dual(client.clone());
+    assert(compatible(client, server));
+}
+```
 
 ---
 

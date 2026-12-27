@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5（領域層）。一般錯誤、型別與遷移模組，以及選定的 MySQL／PostgreSQL 線路與驗證模組在 core-tests/database 中具備直譯器涵蓋；原生 SQLite 引擎與即時多後端路徑仍為部分或未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/database"
-canonicalSha256: "00c138e458fea899"
+canonicalSha256: "e5e1b57e6de4f768"
 slug: "/zh-tw/docs/stdlib/database"
 ---
 
@@ -32,6 +32,22 @@ slug: "/zh-tw/docs/stdlib/database"
 | **PostgreSQL** | `core.database.postgres` | 網路化 PostgreSQL v3 通訊協定（`PgAdapter` / `PgPool`，無 `libpq`） | `DbError` |
 | **MySQL** | `core.database.mysql` | 網路化 MySQL 8 二進位協定（無 `libmysqlclient`） | `DbError` |
 | **與後端無關的程式碼** | `core.database.common` | 針對 `Adapter` / `Connection` / `Pool<Mode>` 協定泛型化 | `DbError` |
+
+## 快速入門 {#quick-start}
+
+開啟具備 DDL 權限的記憶體內嵌式 SQLite（"loom"）資料庫，建立資料表、插入一筆資料列，並將其查詢出來：
+
+```verum
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+
+fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
+    let mut db: Database = open_admin()?;
+    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
+    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
+    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+    Result.Ok(rows.len())
+}
+```
 
 ## 內嵌式 SQLite 引擎（"loom"） {#embedded-sqlite-engine-loom}
 

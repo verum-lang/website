@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các mô-đun tái xuất tổng hợp, URL, CIDR, bộ nhớ đệm HTTP, khoảng HTTP và mẫu URI được xác minh dưới trình thông dịch; các bộ kiểm thử TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket mang độ bao phủ một phần hoặc chỉ hồi quy trong khi chờ bộ kiểm thử đầy đủ xuyên tầng và socket trực tiếp."
 locale: "vi"
 canonicalId: "stdlib/net"
-canonicalSha256: "cab8c4053d3d3cb0"
+canonicalSha256: "d20d1a256f4c25e8"
 slug: "/vi/docs/stdlib/net"
 ---
 
@@ -51,6 +51,26 @@ Mount trực tiếp các kiểu thông dụng từ `core.net` hoặc từ các m
 | IPv6 chuẩn tắc | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
 
 Hai mô-đun nội bộ bổ sung (`public(in core.net)`) hỗ trợ các tầng truyền tải và bộ giải mã/mã hóa ở trên mà không mở rộng API bên ngoài: `core.net.header_huffman` cài đặt bộ mã hóa/giải mã Huffman dùng chung theo RFC 7541 §5.2 được cả HTTP/2 HPACK và HTTP/3 QPACK sử dụng, và `core.net.readiness` cung cấp future sẵn sàng bộ mô tả không chặn `AsyncIoReady` được các tầng truyền tải socket dùng chung.
+
+## Bắt đầu nhanh {#quick-start}
+
+Phân tích một điểm cuối IPv4 và một URL RFC 3986 mà không cần I/O mạng (cả `core.net.addr` và `core.net.url` đều nằm bên dưới tầng socket):
+
+```verum
+mount core.net.addr.{Ipv4Addr, SocketAddr};
+mount core.net.url.Url;
+
+fn main() {
+    let ip = Ipv4Addr.parse(&"127.0.0.1").unwrap();
+    assert(ip.is_loopback());
+    let addr = SocketAddr.new_v4(ip, 8080);
+    assert_eq(addr.port(), 8080);
+
+    let url = Url.parse(&"https://example.org:8443/v1/health").unwrap();
+    assert_eq(*url.scheme(), "https");
+    assert_eq(url.port(), Maybe.Some(8443));
+}
+```
 
 ## Chọn đúng tầng {#choosing-the-right-layer}
 

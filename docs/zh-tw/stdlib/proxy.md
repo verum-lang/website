@@ -5,7 +5,7 @@ status: partial
 status_detail: "傘狀模組、負載平衡器、限流器與上游連線池套件在直譯器下屬於 regression-only；斷路器、健康檢查與重試套件則具部分覆蓋測試，尚待即時時鐘與上游傳輸測試夾具。"
 locale: "zh-tw"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/zh-tw/docs/stdlib/proxy"
 ---
 
@@ -14,6 +14,26 @@ slug: "/zh-tw/docs/stdlib/proxy"
 `core.net.proxy` 是 Verum 反向代理堆疊中負責可組合韌性的半邊（位於 `core/rings.toml` 的 **Ring 5 — domain**）。相較於 [`core.net.weft`](/zh-tw/docs/stdlib/net/weft/overview) 提供 HTTP 伺服器架構（路由、中介軟體管線、請求／回應型別、連線管理），`core.net.proxy` 則提供 API 閘道與服務網格資料平面所需的韌性建構積木：上游連線池、主動式健康檢查、負載平衡器、斷路器、具預算的重試層，以及獨立限流器。
 
 每個原語皆可獨立使用——例如以 `CircuitBreakerLayer` 包裝後端用戶端，或以 `TokenBucket` 強制執行個別呼叫端配額——同時這些層型別亦能透過 `core.net.weft.service.{Layer, ServiceBuilder}` 直接組合進 Weft 中介軟體堆疊之中。
+
+## 快速入門 {#quick-start}
+
+定義上游後端並透過權杖桶限流器放行請求：
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## 模組配置 {#module-layout}
 

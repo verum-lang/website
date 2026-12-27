@@ -5,7 +5,7 @@ status: partial
 status_detail: "Các bộ kiểm thử HPACK, bảng tĩnh, mã lỗi và máy trạng thái luồng ổn định dưới trình thông dịch; giải mã tải trọng khung đạt mức một phần và bộ kiểm thử tích hợp tổng hợp đang ở trạng thái chỉ hồi quy."
 locale: "vi"
 canonicalId: "stdlib/http2"
-canonicalSha256: "c47a744a72c04be2"
+canonicalSha256: "56ef8d26e0eb4f94"
 slug: "/vi/docs/stdlib/http2"
 ---
 
@@ -38,6 +38,32 @@ thành một máy khách, máy chủ hoặc proxy trong suốt HTTP/2.
 | `core.net.http2.static_table` | Bảng tĩnh HPACK gồm 61 mục (RFC 7541 §A) |
 | `core.net.http2.hpack` | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable`, `HpackError` |
 | `core.net.http2.stream` | `StreamFsm`, `StreamState`, `StreamEvent`, `StreamTransitionError`, bộ cấp phát ID luồng |
+
+## Bắt đầu nhanh {#quick-start}
+
+Mã hóa và giải mã một khối tiêu đề HTTP/2 HPACK và chuyển máy trạng thái luồng máy khách từ `Idle` sang `Closed`:
+
+```verum
+mount core.net.http2.hpack.{HeaderField, HpackEncoder, HpackDecoder};
+mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
+
+fn main() {
+    let mut enc = HpackEncoder.new();
+    let mut block: List<Byte> = List.new();
+    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+
+    let mut dec = HpackDecoder.new();
+    let decoded = dec.decode(block.as_slice()).unwrap();
+    assert_eq(decoded.len(), 1);
+    assert_eq(*decoded[0].name(), ":method");
+    assert_eq(*decoded[0].value(), "GET");
+
+    let mut fsm = StreamFsm.new(1);
+    fsm.step(&StreamEvent.SendHeaders { end_stream: true }).unwrap();
+    fsm.step(&StreamEvent.RecvHeaders { end_stream: true }).unwrap();
+    assert_eq(fsm.state(), StreamState.Closed);
+}
+```
 
 ## Mở đầu kết nối {#connection-preface}
 

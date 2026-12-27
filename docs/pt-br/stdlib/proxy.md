@@ -5,7 +5,7 @@ status: partial
 status_detail: "As suítes guarda-chuva, load-balancer, rate-limiter e upstream-pool são regression-only no interpretador; as suítes circuit-breaker, health-check e retry possuem cobertura parcial aguardando relógio ao vivo e fixtures de transporte upstream."
 locale: "pt-br"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/pt-br/docs/stdlib/proxy"
 ---
 
@@ -14,6 +14,26 @@ slug: "/pt-br/docs/stdlib/proxy"
 `core.net.proxy` é a metade de resiliência componível da pilha de proxy reverso do Verum (**Anel 5 — domain** em `core/rings.toml`). Enquanto [`core.net.weft`](/pt-br/docs/stdlib/net/weft/overview) fornece o framework de servidor HTTP (roteamento, pipeline de middleware, tipos de requisição/resposta, gerenciamento de conexões), `core.net.proxy` fornece os blocos de construção de resiliência exigidos por gateways de API e planos de dados de malha de serviços: pools upstream, verificações ativas de integridade, balanceadores de carga, disjuntores, camadas de retentativa com orçamentos e limitadores de taxa autônomos.
 
 Cada primitiva pode ser usada isoladamente — por exemplo, envolvendo um cliente de backend com `CircuitBreakerLayer` ou impondo cotas por chamador com `TokenBucket` — e os tipos de camada compõem-se diretamente dentro de uma pilha de middleware Weft via `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Início rápido {#quick-start}
+
+Defina um backend upstream e admita uma requisição por meio de um limitador de taxa por balde de fichas:
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## Organização dos módulos {#module-layout}
 

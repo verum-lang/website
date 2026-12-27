@@ -5,7 +5,7 @@ status: partial
 status_detail: "Le suite ombrello, load-balancer, rate-limiter e upstream-pool dispongono solo di copertura di regressione nell'interprete; le suite circuit-breaker, health-check e retry dispongono di copertura parziale in attesa di orologio reale e fixture di trasporto upstream."
 locale: "it"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/it/docs/stdlib/proxy"
 ---
 
@@ -24,6 +24,26 @@ Ciascuna primitiva può essere utilizzata da sola — ad esempio avvolgendo un
 client di backend con `CircuitBreakerLayer` o applicando quote per chiamante
 con `TokenBucket` — e i tipi di layer si compongono direttamente all'interno
 di uno stack di middleware Weft tramite `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Avvio rapido {#quick-start}
+
+Definisci un backend upstream e ammetti una richiesta tramite un rate limiter token-bucket:
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## Struttura dei moduli {#module-layout}
 

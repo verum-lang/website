@@ -5,7 +5,7 @@ status: partial
 status_detail: "Anello 5 (domain). SCRAM-SHA-256 dispone di copertura di regressione in core-tests/database/postgres/auth/scram; le suite wire, pool, replication e migration restano non verificate nell'inventario, con i flussi di query e autenticazione in chiaro nell'interprete validati separatamente."
 locale: "it"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "c127e068e7340115"
+canonicalSha256: "325ac90b04b8faae"
 slug: "/it/docs/stdlib/database-postgres"
 ---
 
@@ -24,6 +24,22 @@ L'adattatore implementa i protocolli multi-vendor definiti in
 affine, `Pool`, `Row`, `Params`), in modo che il codice degli handler sia
 portabile tra i backend SQLite / Postgres / MySQL — vedere
 [la tabella delle funzionalità multi-vendor](./database#postgres-mysql-parity-surface).
+
+## Avvio rapido {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.postgres.{PgConfig, connect};
+
+fn ping_postgres() -> Result<(), DbError> {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Livelli architetturali {#architectural-layers}
 

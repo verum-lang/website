@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} có độ bao phủ trình thông dịch chỉ hồi quy trên các hạng tử pi-calculus, phép thế, tương đương alpha, tính đối ngẫu Protocol phiên và các kiểm tra không bế tắc."
 locale: "vi"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "99c6dcdf2c67e23f"
+canonicalSha256: "5bfaaba7f3336b63"
 slug: "/vi/docs/stdlib/concurrency"
 ---
 
@@ -26,6 +26,25 @@ các giao thức đồng thời trực tiếp trong Verum.
 
 Để biết tính đồng thời tại thời điểm chạy (luồng, tác vụ, kênh), xem
 [`async`](/vi/docs/stdlib/async) và [`sync`](/vi/docs/stdlib/sync).
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
+mount core.concurrency.session.{send, recv, end, dual, compatible};
+
+fn main() {
+    // 1. Tương đương α trong π-calculus bỏ qua cách đặt tên kênh bị ràng buộc
+    let p = proc_restrict("x", proc_send("x", "ping", proc_zero()));
+    let q = proc_restrict("y", proc_send("y", "ping", proc_zero()));
+    assert(alpha_eq(&p, &q));
+
+    // 2. Tính đối ngẫu kiểu phiên xác minh các giao thức khách/chủ bù trừ nhau
+    let client = send("Request", recv("Reply", end()));
+    let server = dual(client.clone());
+    assert(compatible(client, server));
+}
+```
 
 ---
 

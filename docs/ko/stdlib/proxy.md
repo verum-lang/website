@@ -5,7 +5,7 @@ status: partial
 status_detail: "우산 모듈, 로드 밸런서, 속도 제한기 및 업스트림 풀 스위트는 인터프리터에서 회귀 전용(regression-only)으로 실행되며, 서킷 브레이커, 헬스 체크 및 재시도 스위트는 실시간 시계 및 업스트림 전송 픽스처 대기 중으로 부분(partial) 커버리지를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/ko/docs/stdlib/proxy"
 ---
 
@@ -14,6 +14,26 @@ slug: "/ko/docs/stdlib/proxy"
 `core.net.proxy`는 Verum 리버스 프록시 스택(`core/rings.toml`의 **Ring 5 — domain**)에서 합성 가능한 복원력(resilience)을 담당하는 절반입니다. [`core.net.weft`](/ko/docs/stdlib/net/weft/overview)가 HTTP 서버 프레임워크(라우팅, 미들웨어 파이프라인, 요청/응답 타입, 연결 관리)를 제공하는 반면, `core.net.proxy`는 API 게이트웨이와 서비스 메시 데이터 플레인이 요구하는 복원력 구성 요소인 업스트림 풀, 능동 헬스 체크, 로드 밸런서, 서킷 브레이커, 예산 기반 재시도 계층 및 독립형 속도 제한기를 제공합니다.
 
 각 프리미티브는 단독으로도 사용할 수 있어 예를 들어 백엔드 클라이언트를 `CircuitBreakerLayer`로 감싸거나 `TokenBucket`으로 호출자별 할당량을 강제할 수 있으며, 계층 타입들은 `core.net.weft.service.{Layer, ServiceBuilder}`를 통해 Weft 미들웨어 스택 내부에서도 직접 합성됩니다.
+
+## 빠른 시작 {#quick-start}
+
+업스트림 백엔드를 정의하고 토큰 버킷 속도 제한기를 통해 요청을 허용합니다:
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## 모듈 레이아웃 {#module-layout}
 

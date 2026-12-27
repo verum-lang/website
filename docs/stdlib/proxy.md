@@ -11,6 +11,26 @@ status_detail: "Umbrella, load-balancer, rate-limiter, and upstream-pool suites 
 
 Each primitive can be used on its own — for example, wrapping a backend client with `CircuitBreakerLayer` or enforcing per-caller quotas with `TokenBucket` — and the layer types compose directly inside a Weft middleware stack via `core.net.weft.service.{Layer, ServiceBuilder}`.
 
+## Quick start {#quick-start}
+
+Define an upstream backend and admit a request through a token-bucket rate limiter:
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
+
 ## Module layout
 
 | Submodule | Mount path | Key types & role |

@@ -5,7 +5,7 @@ status: partial
 status_detail: "Кільце 5 (domain). Спільні типи помилок, базові типи, міграції та окремі модулі дротового протоколу й автентифікації MySQL/PostgreSQL мають покриття в інтерпретаторі в core-tests/database; нативний рушій SQLite і живі багатобекендні шляхи залишаються частковими або неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/database"
-canonicalSha256: "00c138e458fea899"
+canonicalSha256: "e5e1b57e6de4f768"
 slug: "/uk/docs/stdlib/database"
 ---
 
@@ -37,6 +37,22 @@ slug: "/uk/docs/stdlib/database"
 | **PostgreSQL** | `core.database.postgres` | Мережевий дротовий протокол PostgreSQL v3 (`PgAdapter` / `PgPool`, без `libpq`) | `DbError` |
 | **MySQL** | `core.database.mysql` | Мережевий бінарний протокол MySQL 8 (без `libmysqlclient`) | `DbError` |
 | **Бекенд-незалежний код** | `core.database.common` | Узагальнений над протоколами `Adapter` / `Connection` / `Pool<Mode>` | `DbError` |
+
+## Швидкий старт {#quick-start}
+
+Відкрийте вбудовану базу даних SQLite («loom») у пам'яті з дозволами DDL, створіть таблицю, вставте рядок і поверніть його запитом:
+
+```verum
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+
+fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
+    let mut db: Database = open_admin()?;
+    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
+    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
+    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+    Result.Ok(rows.len())
+}
+```
 
 ## Вбудований рушій SQLite («loom») {#embedded-sqlite-engine-loom}
 

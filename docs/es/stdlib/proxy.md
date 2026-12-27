@@ -5,7 +5,7 @@ status: partial
 status_detail: "Las suites del paraguas, balanceador de carga, limitador de tasa y grupo upstream son regression-only bajo el intérprete; las suites de disyuntor, comprobación de salud y reintento cuentan con cobertura parcial pendiente de accesorios de reloj en vivo y transporte upstream."
 locale: "es"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/es/docs/stdlib/proxy"
 ---
 
@@ -14,6 +14,26 @@ slug: "/es/docs/stdlib/proxy"
 `core.net.proxy` es la mitad de resiliencia componible de la pila de proxy inverso de Verum (**Ring 5 — domain** en `core/rings.toml`). Donde [`core.net.weft`](/es/docs/stdlib/net/weft/overview) proporciona el marco de servidor HTTP (enrutamiento, tubería de middleware, tipos de solicitud/respuesta, gestión de conexiones), `core.net.proxy` proporciona los bloques de construcción de resiliencia requeridos por pasarelas de API y planos de datos de malla de servicios: grupos *upstream*, comprobaciones activas de salud, balanceadores de carga, disyuntores (*circuit breakers*), capas de reintento con presupuestos y limitadores de tasa independientes.
 
 Cada primitiva puede usarse por sí sola — por ejemplo, envolviendo un cliente backend con `CircuitBreakerLayer` o aplicando cuotas por invocador con `TokenBucket` — y los tipos de capa se componen directamente dentro de una pila de middleware Weft mediante `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Inicio rápido {#quick-start}
+
+Defina un backend *upstream* y admita una solicitud a través de un limitador de tasa por cubo de tokens:
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## Estructura de módulos {#module-layout}
 

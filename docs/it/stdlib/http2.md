@@ -5,7 +5,7 @@ status: partial
 status_detail: "Le suite HPACK, tabella statica, codici di errore e FSM degli stream sono stabili nell'interprete; la decodifica del payload dei frame è parziale e la suite di integrazione ombrello è regression-only."
 locale: "it"
 canonicalId: "stdlib/http2"
-canonicalSha256: "c47a744a72c04be2"
+canonicalSha256: "56ef8d26e0eb4f94"
 slug: "/it/docs/stdlib/http2"
 ---
 
@@ -38,6 +38,32 @@ da cui si assemblano un client, un server o un proxy trasparente HTTP/2.
 | `core.net.http2.static_table` | Tabella statica HPACK a 61 voci (RFC 7541 §A) |
 | `core.net.http2.hpack` | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable`, `HpackError` |
 | `core.net.http2.stream` | `StreamFsm`, `StreamState`, `StreamEvent`, `StreamTransitionError`, allocatori di stream-ID |
+
+## Avvio rapido {#quick-start}
+
+Codifica e decodifica un blocco di intestazioni HPACK HTTP/2 e fai avanzare la macchina a stati finiti di uno stream client da `Idle` a `Closed`:
+
+```verum
+mount core.net.http2.hpack.{HeaderField, HpackEncoder, HpackDecoder};
+mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
+
+fn main() {
+    let mut enc = HpackEncoder.new();
+    let mut block: List<Byte> = List.new();
+    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+
+    let mut dec = HpackDecoder.new();
+    let decoded = dec.decode(block.as_slice()).unwrap();
+    assert_eq(decoded.len(), 1);
+    assert_eq(*decoded[0].name(), ":method");
+    assert_eq(*decoded[0].value(), "GET");
+
+    let mut fsm = StreamFsm.new(1);
+    fsm.step(&StreamEvent.SendHeaders { end_stream: true }).unwrap();
+    fsm.step(&StreamEvent.RecvHeaders { end_stream: true }).unwrap();
+    assert_eq(fsm.state(), StreamState.Closed);
+}
+```
 
 ## Preambolo di connessione {#connection-preface}
 

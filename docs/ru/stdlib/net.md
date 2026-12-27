@@ -6,7 +6,7 @@ status: partial
 status_detail: "Зонтичные реэкспорты, модули URL, CIDR, HTTP-кэша, HTTP-диапазонов и URI-шаблонов проверены в интерпретаторе; наборы тестов для TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket имеют частичное покрытие или статус regression-only в ожидании полноценных межуровневых и сокетных тестовых стендов."
 locale: "ru"
 canonicalId: "stdlib/net"
-canonicalSha256: "cab8c4053d3d3cb0"
+canonicalSha256: "d20d1a256f4c25e8"
 slug: "/ru/docs/stdlib/net"
 ---
 
@@ -64,6 +64,26 @@ DNS-резолвер на чистом Verum, стеки протоколов TL
 | Канонический IPv6 | `core.net.ipv6_canonical` | `format_ipv6`, `canonicalize`, `equal_addresses` по RFC 5952 | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
 
 Два дополнительных внутренних модуля (`public(in core.net)`) поддерживают перечисленные выше транспорты и кодеки без расширения внешнего API: `core.net.header_huffman` реализует общий кодер/декодер Хаффмана по RFC 7541 §5.2, используемый как в HTTP/2 HPACK, так и в HTTP/3 QPACK, а `core.net.readiness` предоставляет неблокирующую футуру готовности дескриптора `AsyncIoReady`, общую для сокетных транспортов.
+
+## Быстрый старт {#quick-start}
+
+Разберите конечную точку IPv4 и URL по RFC 3986 без какого-либо сетевого ввода-вывода (и `core.net.addr`, и `core.net.url` находятся ниже уровня сокетов):
+
+```verum
+mount core.net.addr.{Ipv4Addr, SocketAddr};
+mount core.net.url.Url;
+
+fn main() {
+    let ip = Ipv4Addr.parse(&"127.0.0.1").unwrap();
+    assert(ip.is_loopback());
+    let addr = SocketAddr.new_v4(ip, 8080);
+    assert_eq(addr.port(), 8080);
+
+    let url = Url.parse(&"https://example.org:8443/v1/health").unwrap();
+    assert_eq(*url.scheme(), "https");
+    assert_eq(url.port(), Maybe.Some(8443));
+}
+```
 
 ## Выбор подходящего уровня {#choosing-the-right-layer}
 

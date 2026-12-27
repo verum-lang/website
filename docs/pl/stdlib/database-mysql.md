@@ -5,7 +5,7 @@ status: partial
 status_detail: "Pierścień 5 (domena). caching_sha2_password oraz ramki i typy protokołu sieciowego mają pokrycie w interpreterze w core-tests/database/mysql; pula asynchroniczna, binarny JSON, typowane zapytania przygotowane oraz ścieżki sieciowe na żywo pozostają niezweryfikowane w inwentarzu."
 locale: "pl"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ce6baf3b6a1277f7"
+canonicalSha256: "a52471c2138e4013"
 slug: "/pl/docs/stdlib/database-mysql"
 ---
 
@@ -23,6 +23,22 @@ Adapter implementuje międzybazowe protokoły zdefiniowane w
 `Transaction`, `Pool`, `Row`, `Params`), dzięki czemu kod obsługi jest
 przenośny między backendami SQLite / Postgres / MySQL — zobacz
 [tabelę możliwości międzybazowych](./database#postgres-mysql-parity-surface).
+
+## Szybki start {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.mysql.{MysqlConfig, connect};
+
+fn ping_mysql() -> Result<(), DbError> {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Warstwy architektoniczne {#architectural-layers}
 

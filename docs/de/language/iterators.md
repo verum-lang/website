@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: Iteratoren
 description: "Das Protokoll Iterator, verzögerte Adapter, Terminatoren und die Referenzregeln, die bestimmen, wie viele Sterne ein Closure-Parameter benötigt."
 locale: "de"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/de/docs/language/iterators"
 ---
 

@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: Iteratori
 description: "Il protocollo Iterator, gli adattatori lazy, i terminatori e le regole sui riferimenti che determinano quanti asterischi richiede un parametro di closure."
 locale: "it"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/it/docs/language/iterators"
 ---
 

@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: "Bộ lặp"
 description: "Giao thức Iterator, các bộ điều hợp lười, bộ kết thúc và các quy tắc tham chiếu quyết định số dấu sao cần dùng cho tham số closure."
 locale: "vi"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/vi/docs/language/iterators"
 ---
 

@@ -5,7 +5,7 @@ status: partial
 status_detail: "Кільце 5 (domain). SCRAM-SHA-256 має регресійне покриття в core-tests/database/postgres/auth/scram; набори wire, pool, replication та migration залишаються неперевіреними в інвентарі, а потоки запитів і автентифікації відкритим текстом в інтерпретаторі перевірено окремо."
 locale: "uk"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "c127e068e7340115"
+canonicalSha256: "325ac90b04b8faae"
 slug: "/uk/docs/stdlib/database-postgres"
 ---
 
@@ -24,6 +24,22 @@ slug: "/uk/docs/stdlib/database-postgres"
 `Transaction`, `Pool`, `Row`, `Params`), тож код обробників переноситься
 між бекендами SQLite / Postgres / MySQL — див.
 [таблицю міжвендорних можливостей](./database#postgres-mysql-parity-surface).
+
+## Швидкий старт {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.postgres.{PgConfig, connect};
+
+fn ping_postgres() -> Result<(), DbError> {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Архітектурні шари {#architectural-layers}
 

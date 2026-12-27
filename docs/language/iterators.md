@@ -1,4 +1,5 @@
 ---
+sidebar_position: 24
 title: Iterators
 description: The Iterator protocol, lazy adapters, terminators, and the reference rules that decide how many stars a closure parameter needs.
 ---

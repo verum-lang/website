@@ -5,7 +5,7 @@ status: partial
 status_detail: "Zestawy modułu zbiorczego, modułu równoważenia obciążenia, ogranicznika przepustowości oraz puli upstream są na etapie regression-only w interpreterze; zestawy wyłącznika automatycznego, kontroli kondycji oraz ponowień mają pokrycie częściowe do czasu dostarczenia aktywnych mechanizmów zegara i transportu upstream."
 locale: "pl"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/pl/docs/stdlib/proxy"
 ---
 
@@ -25,6 +25,26 @@ Każdy prymityw może być używany samodzielnie — na przykład opakowując kl
 backendu za pomocą `CircuitBreakerLayer` albo egzekwując limity dla wywołujących
 poprzez `TokenBucket` — a typy warstw komponują się bezpośrednio wewnątrz stosu
 middleware Weft przez `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Szybki start {#quick-start}
+
+Zdefiniuj backend wychodzący (upstream) i przepuść żądanie przez ogranicznik przepustowości oparty na wiadrze żetonów (token bucket):
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## Układ modułu {#module-layout}
 

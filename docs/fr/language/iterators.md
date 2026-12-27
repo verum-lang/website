@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: Itérateurs
 description: "Le protocole Iterator, les adaptateurs paresseux, les terminateurs et les règles de références qui déterminent le nombre d'étoiles requis par un paramètre de fermeture."
 locale: "fr"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/fr/docs/language/iterators"
 ---
 

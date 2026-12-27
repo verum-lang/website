@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Наборы core-tests/concurrency/{process,session} имеют регрессионное покрытие в интерпретаторе для термов пи-исчисления, подстановки, альфа-эквивалентности, дуальности сеансового Protocol и проверок отсутствия взаимоблокировок."
 locale: "ru"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "99c6dcdf2c67e23f"
+canonicalSha256: "5bfaaba7f3336b63"
 slug: "/ru/docs/stdlib/concurrency"
 ---
 
@@ -20,6 +20,25 @@ slug: "/ru/docs/stdlib/concurrency"
 | `session.vr` | `Protocol` (сеансовые типы), умные конструкторы, `dual`, `compatible`, `protocols_equal` |
 
 Для примитивов параллельного выполнения во время работы программы (потоков, задач, каналов) см. [`async`](/ru/docs/stdlib/async) и [`sync`](/ru/docs/stdlib/sync).
+
+## Быстрый старт {#quick-start}
+
+```verum
+mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
+mount core.concurrency.session.{send, recv, end, dual, compatible};
+
+fn main() {
+    // 1. α-эквивалентность π-исчисления игнорирует имена связанных каналов
+    let p = proc_restrict("x", proc_send("x", "ping", proc_zero()));
+    let q = proc_restrict("y", proc_send("y", "ping", proc_zero()));
+    assert(alpha_eq(&p, &q));
+
+    // 2. Дуальность сеансовых типов проверяет взаимодополняющие протоколы клиента и сервера
+    let client = send("Request", recv("Reply", end()));
+    let server = dual(client.clone());
+    assert(compatible(client, server));
+}
+```
 
 ---
 

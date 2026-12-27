@@ -5,7 +5,7 @@ status: partial
 status_detail: "Vòng 5 (domain). Các mô-đun lỗi/kiểu/di trú dùng chung cùng một số mô-đun giao thức dây và xác thực MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; engine SQLite thuần Verum và các đường dẫn đa backend trực tiếp vẫn ở mức một phần hoặc chưa kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/database"
-canonicalSha256: "00c138e458fea899"
+canonicalSha256: "e5e1b57e6de4f768"
 slug: "/vi/docs/stdlib/database"
 ---
 
@@ -37,6 +37,22 @@ Trang này trình bày cả các trừu tượng hóa liên backend của **Spin
 | **PostgreSQL** | `core.database.postgres` | Giao thức dây mạng PostgreSQL v3 (`PgAdapter` / `PgPool`, không dùng `libpq`) | `DbError` |
 | **MySQL** | `core.database.mysql` | Giao thức nhị phân mạng MySQL 8 (không dùng `libmysqlclient`) | `DbError` |
 | **Mã độc lập backend** | `core.database.common` | Tổng quát hóa trên các giao thức `Adapter` / `Connection` / `Pool<Mode>` | `DbError` |
+
+## Bắt đầu nhanh {#quick-start}
+
+Mở một cơ sở dữ liệu SQLite nhúng ("loom") trên bộ nhớ với quyền DDL, tạo bảng, chèn một hàng và truy vấn lại:
+
+```verum
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+
+fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
+    let mut db: Database = open_admin()?;
+    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
+    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
+    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+    Result.Ok(rows.len())
+}
+```
 
 ## Engine SQLite nhúng ("loom") {#embedded-sqlite-engine-loom}
 

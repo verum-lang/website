@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: Iteradores
 description: "O protocolo Iterator, adaptadores preguiçosos, terminadores e as regras de referência que determinam quantos asteriscos um parâmetro de closure exige."
 locale: "pt-br"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/pt-br/docs/language/iterators"
 ---
 

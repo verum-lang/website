@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (domain). Allgemeine Fehler-, Typ- und Migrationsmodule sowie ausgewählte MySQL-/PostgreSQL-Wire- und Authentifizierungsmodule verfügen über Interpreter-Abdeckung in core-tests/database; die native SQLite-Engine und Live-Multi-Backend-Pfade bleiben teilweise oder unverifiziert."
 locale: "de"
 canonicalId: "stdlib/database"
-canonicalSha256: "00c138e458fea899"
+canonicalSha256: "e5e1b57e6de4f768"
 slug: "/de/docs/stdlib/database"
 ---
 
@@ -35,6 +35,22 @@ herstellerübergreifende Parität) als auch die API der eingebetteten
 | **PostgreSQL** | `core.database.postgres` | Vernetztes PostgreSQL-v3-Wire-Protokoll (`PgAdapter` / `PgPool`, ohne `libpq`) | `DbError` |
 | **MySQL** | `core.database.mysql` | Vernetztes MySQL-8-Binärprotokoll (ohne `libmysqlclient`) | `DbError` |
 | **Backend-agnostischer Code** | `core.database.common` | Generisch über `Adapter`- / `Connection`- / `Pool<Mode>`-Protokolle | `DbError` |
+
+## Schnellstart {#quick-start}
+
+Öffnen Sie eine eingebettete SQLite-Datenbank („loom“) im Arbeitsspeicher mit DDL-Berechtigungen, legen Sie eine Tabelle an, fügen Sie eine Zeile ein und fragen Sie sie wieder ab:
+
+```verum
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+
+fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
+    let mut db: Database = open_admin()?;
+    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
+    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
+    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+    Result.Ok(rows.len())
+}
+```
 
 ## Eingebettete SQLite-Engine („loom“) {#embedded-sqlite-engine-loom}
 

@@ -5,7 +5,7 @@ status: partial
 status_detail: "Кольцо 5 (domain). Общие модули ошибок, типов и миграций, а также отдельные модули протокола и аутентификации MySQL и PostgreSQL покрыты тестами интерпретатора в core-tests/database; нативный движок SQLite и рабочие мультибэкендные пути остаются частичными или непроверенными."
 locale: "ru"
 canonicalId: "stdlib/database"
-canonicalSha256: "00c138e458fea899"
+canonicalSha256: "e5e1b57e6de4f768"
 slug: "/ru/docs/stdlib/database"
 ---
 
@@ -36,6 +36,22 @@ Verum в одном пространстве имён:
 | **PostgreSQL** | `core.database.postgres` | Сетевой протокол PostgreSQL v3 (`PgAdapter` / `PgPool`, без `libpq`) | `DbError` |
 | **MySQL** | `core.database.mysql` | Сетевой бинарный протокол MySQL 8 (без `libmysqlclient`) | `DbError` |
 | **Бэкенд-независимый код** | `core.database.common` | Обобщённый код поверх протоколов `Adapter` / `Connection` / `Pool<Mode>` | `DbError` |
+
+## Быстрый старт {#quick-start}
+
+Откройте встроенную базу данных SQLite («loom») в памяти с правами DDL, создайте таблицу, вставьте строку и прочитайте её обратно:
+
+```verum
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+
+fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
+    let mut db: Database = open_admin()?;
+    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
+    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
+    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+    Result.Ok(rows.len())
+}
+```
 
 ## Встроенный движок SQLite («loom») {#embedded-sqlite-engine-loom}
 

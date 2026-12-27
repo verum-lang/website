@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: Итераторы
 description: "Протокол Iterator, ленивые адаптеры, терминаторы и правила работы со ссылками, определяющие, сколько звёздочек требуется параметру замыкания."
 locale: "ru"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/ru/docs/language/iterators"
 ---
 

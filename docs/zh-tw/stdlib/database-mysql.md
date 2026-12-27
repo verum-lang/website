@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5（領域層）。caching_sha2_password 與線路訊框／型別在 core-tests/database/mysql 中具有直譯器測試涵蓋率；非同步連線池、二進位 JSON、具型別預備陳述式與即時網路路徑在清單中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ce6baf3b6a1277f7"
+canonicalSha256: "a52471c2138e4013"
 slug: "/zh-tw/docs/stdlib/database-mysql"
 ---
 
@@ -16,6 +16,22 @@ slug: "/zh-tw/docs/stdlib/database-mysql"
 `core.database.mysql` — 代號 **spindle (mysql backend)** — 是 MySQL 8.0 二進位協定的純 Verum 實作。其編碼器與解碼器不使用 `libmysqlclient` FFI 墊片（shim）。這並不會移除底層[網路執行期](./net.md)的相依性。
 
 此配接器（adapter）實作了 `core.database.common.protocol` 中定義的跨廠商協定（`Adapter`、`Connection`、仿射（`affine`）`Transaction`、`Pool`、`Row`、`Params`），使處理常式程式碼可在 SQLite / Postgres / MySQL 後端之間移植 — 請參閱[跨廠商功能對照表](./database#postgres-mysql-parity-surface)。
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.mysql.{MysqlConfig, connect};
+
+fn ping_mysql() -> Result<(), DbError> {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## 架構分層 {#architectural-layers}
 

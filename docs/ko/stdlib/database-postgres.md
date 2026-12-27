@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (domain). SCRAM-SHA-256은 core-tests/database/postgres/auth/scram에서 회귀 테스트로 다루어집니다. 와이어, 풀, 복제 및 마이그레이션 스위트는 적합성 인벤토리에서 미검증 상태이며, 평문 인터프리터 쿼리/인증 흐름은 별도로 검증되었습니다."
 locale: "ko"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "c127e068e7340115"
+canonicalSha256: "325ac90b04b8faae"
 slug: "/ko/docs/stdlib/database-postgres"
 ---
 
@@ -22,6 +22,22 @@ PostgreSQL v3 와이어 프로토콜의 순수 Verum 구현입니다.
 (`Adapter`, `Connection`, 아핀 `Transaction`, `Pool`, `Row`, `Params`)을
 구현하므로, 핸들러 코드는 SQLite / Postgres / MySQL 백엔드 전반에서 이식 가능합니다.
 자세한 내용은 [크로스 벤더 기능 표](./database#postgres-mysql-parity-surface)를 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.postgres.{PgConfig, connect};
+
+fn ping_postgres() -> Result<(), DbError> {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## 아키텍처 계층 {#architectural-layers}
 

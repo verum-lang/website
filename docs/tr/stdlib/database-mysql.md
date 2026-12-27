@@ -5,7 +5,7 @@ status: partial
 status_detail: "Katman 5 (alan). caching_sha2_password ve wire frame/types core-tests/database/mysql içinde yorumlayıcı kapsamına sahiptir; asenkron havuz, ikili JSON, türlenmiş hazırlıklı deyimler ve canlı ağ yolları envanterde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ce6baf3b6a1277f7"
+canonicalSha256: "a52471c2138e4013"
 slug: "/tr/docs/stdlib/database-mysql"
 ---
 
@@ -23,6 +23,22 @@ taşınabilir olması için `core.database.common.protocol` içinde tanımlanan
 satıcılar arası protokolleri (`Adapter`, `Connection`, afin `Transaction`,
 `Pool`, `Row`, `Params`) gerçekleştirir — bkz.
 [satıcılar arası yetenek tablosu](./database#postgres-mysql-parity-surface).
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.mysql.{MysqlConfig, connect};
+
+fn ping_mysql() -> Result<(), DbError> {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Mimari katmanlar {#architectural-layers}
 

@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: Iteradores
 description: "El protocolo Iterator, adaptadores perezosos, terminadores y las reglas de referencias que deciden cuántos asteriscos necesita un parámetro de clausura."
 locale: "es"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/es/docs/language/iterators"
 ---
 

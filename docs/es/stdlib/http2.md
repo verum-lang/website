@@ -5,7 +5,7 @@ status: partial
 status_detail: "Las suites de HPACK, tabla estática, códigos de error y máquina de estados de flujo son estables bajo el intérprete; la decodificación de carga útil de tramas es partial y la suite de integración del paraguas es regression-only."
 locale: "es"
 canonicalId: "stdlib/http2"
-canonicalSha256: "c47a744a72c04be2"
+canonicalSha256: "56ef8d26e0eb4f94"
 slug: "/es/docs/stdlib/http2"
 ---
 
@@ -37,6 +37,32 @@ por flujo— a partir de las cuales se ensambla un cliente, un servidor o un pro
 | `core.net.http2.static_table` | Tabla estática HPACK de 61 entradas (RFC 7541 §A) |
 | `core.net.http2.hpack` | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable`, `HpackError` |
 | `core.net.http2.stream` | `StreamFsm`, `StreamState`, `StreamEvent`, `StreamTransitionError`, asignadores de ID de flujo |
+
+## Inicio rápido {#quick-start}
+
+Codifique y decodifique un bloque de cabeceras HPACK de HTTP/2 y haga avanzar una máquina de estados de flujo de cliente desde `Idle` hasta `Closed`:
+
+```verum
+mount core.net.http2.hpack.{HeaderField, HpackEncoder, HpackDecoder};
+mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
+
+fn main() {
+    let mut enc = HpackEncoder.new();
+    let mut block: List<Byte> = List.new();
+    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+
+    let mut dec = HpackDecoder.new();
+    let decoded = dec.decode(block.as_slice()).unwrap();
+    assert_eq(decoded.len(), 1);
+    assert_eq(*decoded[0].name(), ":method");
+    assert_eq(*decoded[0].value(), "GET");
+
+    let mut fsm = StreamFsm.new(1);
+    fsm.step(&StreamEvent.SendHeaders { end_stream: true }).unwrap();
+    fsm.step(&StreamEvent.RecvHeaders { end_stream: true }).unwrap();
+    assert_eq(fsm.state(), StreamState.Closed);
+}
+```
 
 ## Prefacio de conexión {#connection-preface}
 

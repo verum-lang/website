@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} は π 計算の項、代入、α 同値性、セッション Protocol 双対性、およびデッドロックフリー性検査に対するリグレッション専用のインタプリタカバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "99c6dcdf2c67e23f"
+canonicalSha256: "5bfaaba7f3336b63"
 slug: "/ja/docs/stdlib/concurrency"
 ---
 
@@ -20,6 +20,25 @@ slug: "/ja/docs/stdlib/concurrency"
 | `session.vr` | `Protocol`（セッション型）、スマートコンストラクタ、`dual`、`compatible`、`protocols_equal` |
 
 ランタイム並行処理（スレッド、タスク、チャネル）については、[`async`](/ja/docs/stdlib/async) および [`sync`](/ja/docs/stdlib/sync) を参照してください。
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
+mount core.concurrency.session.{send, recv, end, dual, compatible};
+
+fn main() {
+    // 1. π計算の α同値性は束縛チャネル名の綴りの違いを無視します
+    let p = proc_restrict("x", proc_send("x", "ping", proc_zero()));
+    let q = proc_restrict("y", proc_send("y", "ping", proc_zero()));
+    assert(alpha_eq(&p, &q));
+
+    // 2. セッション型の双対性により相補的なクライアント／サーバプロトコルを検証します
+    let client = send("Request", recv("Reply", end()));
+    let server = dual(client.clone());
+    assert(compatible(client, server));
+}
+```
 
 ---
 

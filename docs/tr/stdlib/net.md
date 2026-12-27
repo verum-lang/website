@@ -6,7 +6,7 @@ status: partial
 status_detail: "Şemsiye yeniden dışa aktarımları, URL, CIDR, HTTP önbelleği, HTTP aralığı ve URI şablonu modülleri yorumlayıcı altında doğrulanmıştır; TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket paketleri tam katmanlar arası ve canlı soket test düzenekleri beklenirken partial veya regression-only kapsam taşır."
 locale: "tr"
 canonicalId: "stdlib/net"
-canonicalSha256: "cab8c4053d3d3cb0"
+canonicalSha256: "d20d1a256f4c25e8"
 slug: "/tr/docs/stdlib/net"
 ---
 
@@ -64,6 +64,26 @@ modüllerden bağlayın (`mount`).
 | Kanonik IPv6 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
 
 Yukarıdaki taşıma katmanlarını ve kodlayıcı/kod çözücüleri dış API'yi genişletmeden destekleyen iki ek dahili modül (`public(in core.net)`) bulunur. `core.net.header_huffman`, hem HTTP/2 HPACK hem de HTTP/3 QPACK tarafından kullanılan paylaşımlı RFC 7541 §5.2 Huffman kodlayıcı/kod çözücüsünü uygular; `core.net.readiness` ise soket taşımaları tarafından paylaşılan engellemeyen `AsyncIoReady` tanımlayıcı-hazırlık future'ını sağlar.
+
+## Hızlı başlangıç {#quick-start}
+
+Sıfır ağ G/Ç'siyle bir IPv4 uç noktasını ve bir RFC 3986 URL'sini ayrıştırın (hem `core.net.addr` hem de `core.net.url` soket katmanının altında yer alır):
+
+```verum
+mount core.net.addr.{Ipv4Addr, SocketAddr};
+mount core.net.url.Url;
+
+fn main() {
+    let ip = Ipv4Addr.parse(&"127.0.0.1").unwrap();
+    assert(ip.is_loopback());
+    let addr = SocketAddr.new_v4(ip, 8080);
+    assert_eq(addr.port(), 8080);
+
+    let url = Url.parse(&"https://example.org:8443/v1/health").unwrap();
+    assert_eq(*url.scheme(), "https");
+    assert_eq(url.port(), Maybe.Some(8443));
+}
+```
 
 ## Doğru katmanı seçme {#choosing-the-right-layer}
 

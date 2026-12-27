@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5（domain）。SCRAM-SHA-256 は core-tests/database/postgres/auth/scram でリグレッションカバレッジを持っています。wire、pool、replication、および migration スイートはインベントリ上で未検証のままであり、平文インタプリタでのクエリ／認証フローは別途検証済みです。"
 locale: "ja"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "c127e068e7340115"
+canonicalSha256: "325ac90b04b8faae"
 slug: "/ja/docs/stdlib/database-postgres"
 ---
 
@@ -16,6 +16,22 @@ slug: "/ja/docs/stdlib/database-postgres"
 `core.database.postgres`（コードネーム **spindle (postgres backend)**）は、PostgreSQL の v3 ワイヤプロトコルを純粋な Verum で実装したものです。プロトコルのエンコーダおよびデコーダは `libpq` の FFI シムを使用せずに Verum で記述されています。ただし、基盤となる[ネットワークランタイム](./net.md)自体の依存関係を取り除くものではありません。
 
 このアダプタは `core.database.common.protocol` で定義されたベンダー共通プロトコル（`Adapter`、`Connection`、アフィンな `Transaction`、`Pool`、`Row`、`Params`）を実装しているため、ハンドラコードを SQLite / Postgres / MySQL バックエンド間で移植できます。[ベンダー共通機能表](./database#postgres-mysql-parity-surface)を参照してください。
+
+## クイックスタート {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.postgres.{PgConfig, connect};
+
+fn ping_postgres() -> Result<(), DbError> {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## アーキテクチャ層 {#architectural-layers}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Reeksporty parasola oraz moduły URL, CIDR, pamięci podręcznej HTTP, zakresów HTTP i szablonów URI są zweryfikowane w interpreterze; zestawy dla TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket mają pokrycie częściowe lub regression-only do czasu pełnych testów międzypoziomowych i gniazd na żywo."
 locale: "pl"
 canonicalId: "stdlib/net"
-canonicalSha256: "cab8c4053d3d3cb0"
+canonicalSha256: "d20d1a256f4c25e8"
 slug: "/pl/docs/stdlib/net"
 ---
 
@@ -51,6 +51,26 @@ Montuj typowe typy bezpośrednio z `core.net` lub z dedykowanych podmodułów po
 | Kanoniczne IPv6 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
 
 Dwa dodatkowe wewnętrzne moduły (`public(in core.net)`) wspierają powyższe transporty i kodeki bez poszerzania zewnętrznego API: `core.net.header_huffman` implementuje współdzielony koder/dekoder Huffmana wg RFC 7541 §5.2 używany zarówno przez HPACK w HTTP/2, jak i QPACK w HTTP/3, a `core.net.readiness` udostępnia nieblokującą wartość future gotowości deskryptora `AsyncIoReady` współdzieloną przez transporty gniazd.
+
+## Szybki start {#quick-start}
+
+Sparsuj punkt końcowy IPv4 oraz adres URL zgodny z RFC 3986 bez żadnego sieciowego I/O (zarówno `core.net.addr`, jak i `core.net.url` leżą poniżej warstwy gniazd):
+
+```verum
+mount core.net.addr.{Ipv4Addr, SocketAddr};
+mount core.net.url.Url;
+
+fn main() {
+    let ip = Ipv4Addr.parse(&"127.0.0.1").unwrap();
+    assert(ip.is_loopback());
+    let addr = SocketAddr.new_v4(ip, 8080);
+    assert_eq(addr.port(), 8080);
+
+    let url = Url.parse(&"https://example.org:8443/v1/health").unwrap();
+    assert_eq(*url.scheme(), "https");
+    assert_eq(url.port(), Maybe.Some(8443));
+}
+```
 
 ## Wybór właściwej warstwy {#choosing-the-right-layer}
 

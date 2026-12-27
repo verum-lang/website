@@ -5,7 +5,7 @@ status: partial
 status_detail: "As suítes de HPACK, tabela estática, códigos de erro e FSM de stream são estáveis no interpretador; a decodificação de carga útil de quadros é parcial e a suíte de integração agregada é regression-only."
 locale: "pt-br"
 canonicalId: "stdlib/http2"
-canonicalSha256: "c47a744a72c04be2"
+canonicalSha256: "56ef8d26e0eb4f94"
 slug: "/pt-br/docs/stdlib/http2"
 ---
 
@@ -33,6 +33,32 @@ Implementação em Verum puro de HTTP/2 (RFC 7540 / RFC 9113) e seu formato irm�
 | `core.net.http2.static_table` | Tabela estática HPACK de 61 entradas (RFC 7541 §A) |
 | `core.net.http2.hpack` | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable`, `HpackError` |
 | `core.net.http2.stream` | `StreamFsm`, `StreamState`, `StreamEvent`, `StreamTransitionError`, alocadores de ID de stream |
+
+## Início rápido {#quick-start}
+
+Codifique e decodifique um bloco de cabeçalhos HTTP/2 HPACK e avance uma máquina de estados de stream cliente de `Idle` até `Closed`:
+
+```verum
+mount core.net.http2.hpack.{HeaderField, HpackEncoder, HpackDecoder};
+mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
+
+fn main() {
+    let mut enc = HpackEncoder.new();
+    let mut block: List<Byte> = List.new();
+    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+
+    let mut dec = HpackDecoder.new();
+    let decoded = dec.decode(block.as_slice()).unwrap();
+    assert_eq(decoded.len(), 1);
+    assert_eq(*decoded[0].name(), ":method");
+    assert_eq(*decoded[0].value(), "GET");
+
+    let mut fsm = StreamFsm.new(1);
+    fsm.step(&StreamEvent.SendHeaders { end_stream: true }).unwrap();
+    fsm.step(&StreamEvent.RecvHeaders { end_stream: true }).unwrap();
+    assert_eq(fsm.state(), StreamState.Closed);
+}
+```
 
 ## Prefácio de conexão {#connection-preface}
 

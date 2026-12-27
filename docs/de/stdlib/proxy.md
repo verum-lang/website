@@ -5,7 +5,7 @@ status: partial
 status_detail: "Dach-, Load-Balancer-, Rate-Limiter- und Upstream-Pool-Suiten sind unter dem Interpreter regression-only; Circuit-Breaker-, Health-Check- und Retry-Suiten besitzen partielle Abdeckung bis Live-Uhr- und Upstream-Transport-Fixtures vorliegen."
 locale: "de"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/de/docs/stdlib/proxy"
 ---
 
@@ -25,6 +25,26 @@ Backend-Client mit `CircuitBreakerLayer` zu ummanteln oder Pro-Aufrufer-Kontinge
 mit `TokenBucket` durchzusetzen —, und die Layer-Typen lassen sich über
 `core.net.weft.service.{Layer, ServiceBuilder}` direkt in einen
 Weft-Middleware-Stack komponieren.
+
+## Schnellstart {#quick-start}
+
+Definieren Sie ein Upstream-Backend und lassen Sie eine Anfrage über einen Token-Bucket-Rate-Limiter zu:
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## Modulaufbau {#module-layout}
 

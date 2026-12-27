@@ -5,7 +5,7 @@ status: partial
 status_detail: "Anillo 5 (dominio). Los módulos comunes de errores, tipos y migraciones, así como módulos seleccionados de protocolo de red y autenticación de MySQL y PostgreSQL, cuentan con cobertura en el intérprete en core-tests/database; el motor SQLite nativo y las rutas activas multimotor siguen siendo parciales o sin verificar."
 locale: "es"
 canonicalId: "stdlib/database"
-canonicalSha256: "00c138e458fea899"
+canonicalSha256: "e5e1b57e6de4f768"
 slug: "/es/docs/stdlib/database"
 ---
 
@@ -36,6 +36,22 @@ entre proveedores) como la API del motor embebido **loom** (`core.database.sqlit
 | **PostgreSQL** | `core.database.postgres` | Protocolo de red PostgreSQL v3 (`PgAdapter` / `PgPool`, sin `libpq`) | `DbError` |
 | **MySQL** | `core.database.mysql` | Protocolo binario MySQL 8 por red (sin `libmysqlclient`) | `DbError` |
 | **Código independiente del backend** | `core.database.common` | Genérico sobre los protocolos `Adapter` / `Connection` / `Pool<Mode>` | `DbError` |
+
+## Inicio rápido {#quick-start}
+
+Abra una base de datos SQLite embebida («loom») en memoria con permisos DDL, cree una tabla, inserte una fila y consúltela de vuelta:
+
+```verum
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+
+fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
+    let mut db: Database = open_admin()?;
+    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
+    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
+    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+    Result.Ok(rows.len())
+}
+```
 
 ## Motor SQLite embebido («loom») {#embedded-sqlite-engine-loom}
 

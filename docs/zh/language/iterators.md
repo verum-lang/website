@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: 迭代器
 description: "Iterator 协议、惰性适配器、终止器，以及决定闭包参数需要多少个星号的引用规则。"
 locale: "zh"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/zh/docs/language/iterators"
 ---
 

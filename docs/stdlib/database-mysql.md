@@ -20,6 +20,22 @@ The adapter implements the cross-vendor protocols defined in
 across the SQLite / Postgres / MySQL backends — see
 [the cross-vendor capability table](./database#postgres-mysql-parity-surface).
 
+## Quick start {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.mysql.{MysqlConfig, connect};
+
+fn ping_mysql() -> Result<(), DbError> {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
+
 ## Architectural layers
 
 ```

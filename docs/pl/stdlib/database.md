@@ -5,7 +5,7 @@ status: partial
 status_detail: "Pierścień 5 (domain). Wspólne moduły błędów/typów/migracji oraz wybrane moduły protokołu sieciowego i uwierzytelniania MySQL/PostgreSQL mają pokrycie w interpreterze w core-tests/database; natywny silnik SQLite oraz ścieżki wielobackendowe na żywo pozostają częściowe lub niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/database"
-canonicalSha256: "00c138e458fea899"
+canonicalSha256: "e5e1b57e6de4f768"
 slug: "/pl/docs/stdlib/database"
 ---
 
@@ -36,6 +36,22 @@ między dostawcami), jak i API wbudowanego silnika **loom** (`core.database.sqli
 | **PostgreSQL** | `core.database.postgres` | Sieciowy protokół przewodowy PostgreSQL v3 (`PgAdapter` / `PgPool`, bez `libpq`) | `DbError` |
 | **MySQL** | `core.database.mysql` | Sieciowy protokół binarny MySQL 8 (bez `libmysqlclient`) | `DbError` |
 | **Kod niezależny od backendu** | `core.database.common` | Generyczny względem protokołów `Adapter` / `Connection` / `Pool<Mode>` | `DbError` |
+
+## Szybki start {#quick-start}
+
+Otwórz wbudowaną bazę SQLite („loom”) w pamięci z uprawnieniami DDL, utwórz tabelę, wstaw wiersz i odczytaj go zapytaniem:
+
+```verum
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+
+fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
+    let mut db: Database = open_admin()?;
+    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
+    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
+    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+    Result.Ok(rows.len())
+}
+```
 
 ## Wbudowany silnik SQLite („loom”) {#embedded-sqlite-engine-loom}
 

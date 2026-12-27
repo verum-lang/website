@@ -5,7 +5,7 @@ status: partial
 status_detail: "Anneau 5 (domaine). caching_sha2_password et trames/types réseau disposent d’une couverture dans l’interpréteur via core-tests/database/mysql ; le pool asynchrone, le JSON binaire, les requêtes préparées typées et les chemins réseau en direct restent non vérifiés dans l’inventaire."
 locale: "fr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ce6baf3b6a1277f7"
+canonicalSha256: "a52471c2138e4013"
 slug: "/fr/docs/stdlib/database-mysql"
 ---
 
@@ -23,6 +23,22 @@ L'adaptateur implémente les protocoles multi-fournisseurs définis dans
 `Pool`, `Row`, `Params`) afin que le code des gestionnaires soit portable entre
 les backends SQLite / Postgres / MySQL — voir
 [le tableau de capacités multi-fournisseurs](./database#postgres-mysql-parity-surface).
+
+## Démarrage rapide {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.mysql.{MysqlConfig, connect};
+
+fn ping_mysql() -> Result<(), DbError> {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Couches architecturales {#architectural-layers}
 

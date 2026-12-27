@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: Yineleyiciler
 description: "Iterator protokolü, tembel bağdaştırıcılar, sonlandırıcılar ve bir kapanış parametresinin kaç yıldız gerektirdiğini belirleyen referans kuralları."
 locale: "tr"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/tr/docs/language/iterators"
 ---
 

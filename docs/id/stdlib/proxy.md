@@ -5,7 +5,7 @@ status: partial
 status_detail: "Rangkaian payung, load-balancer, rate-limiter, dan upstream-pool bersifat regression-only di bawah interpreter; rangkaian circuit-breaker, health-check, dan retry memiliki cakupan parsial sambil menunggu jam langsung dan fikstur transpor upstream."
 locale: "id"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/id/docs/stdlib/proxy"
 ---
 
@@ -24,6 +24,26 @@ Setiap primitif dapat digunakan sendiri — misalnya, membungkus klien backend
 dengan `CircuitBreakerLayer` atau menegakkan kuota per pemanggil dengan
 `TokenBucket` — dan tipe lapisannya tersusun langsung di dalam tumpukan
 middleware Weft melalui `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Mulai cepat {#quick-start}
+
+Definisikan backend upstream dan izinkan permintaan melalui pembatas laju token-bucket:
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## Tata letak modul {#module-layout}
 

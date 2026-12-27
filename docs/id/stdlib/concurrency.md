@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} memiliki cakupan interpreter khusus regresi atas suku kalkulus-pi, substitusi, kesetaraan-alfa, dualitas Protocol sesi, dan pemeriksaan bebas-deadlock."
 locale: "id"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "99c6dcdf2c67e23f"
+canonicalSha256: "5bfaaba7f3336b63"
 slug: "/id/docs/stdlib/concurrency"
 ---
 
@@ -26,6 +26,25 @@ tentang protokol konkuren secara langsung di Verum.
 
 Untuk konkurensi runtime (utas, tugas, saluran), lihat
 [`async`](/id/docs/stdlib/async) dan [`sync`](/id/docs/stdlib/sync).
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
+mount core.concurrency.session.{send, recv, end, dual, compatible};
+
+fn main() {
+    // 1. Kesetaraan-α kalkulus-π mengabaikan penamaan saluran terikat
+    let p = proc_restrict("x", proc_send("x", "ping", proc_zero()));
+    let q = proc_restrict("y", proc_send("y", "ping", proc_zero()));
+    assert(alpha_eq(&p, &q));
+
+    // 2. Dualitas tipe sesi memverifikasi protokol klien/server yang saling melengkapi
+    let client = send("Request", recv("Reply", end()));
+    let server = dual(client.clone());
+    assert(compatible(client, server));
+}
+```
 
 ---
 

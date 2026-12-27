@@ -5,7 +5,7 @@ status: partial
 status_detail: "Şemsiye, yük dengeleyici, hız sınırlayıcı ve yukarı akış havuzu paketleri yorumlayıcı altında regression-only durumundadır; devre kesici, sağlık denetimi ve yeniden deneme paketleri canlı saat ve yukarı akış aktarım fikstürlerini bekleyen kısmi kapsama sahiptir."
 locale: "tr"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/tr/docs/stdlib/proxy"
 ---
 
@@ -25,6 +25,26 @@ Her ilkel tek başına kullanılabilir — örneğin bir arka uç istemcisini
 `CircuitBreakerLayer` ile sarmalamak veya `TokenBucket` ile çağırıcı
 başına kotaları uygulamak — ve katman türleri `core.net.weft.service.{Layer, ServiceBuilder}`
 aracılığıyla bir Weft ara yazılım yığını içinde doğrudan birleşir.
+
+## Hızlı başlangıç {#quick-start}
+
+Bir yukarı akış arka ucu tanımlayın ve bir jeton kovası (token-bucket) hız sınırlayıcısı üzerinden bir isteği kabul edin:
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## Modül düzeni {#module-layout}
 

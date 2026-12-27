@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (domain)。共通エラー／型／マイグレーションおよび一部の MySQL／PostgreSQL ワイヤ／認証モジュールは core-tests/database でインタープリタカバレッジを持ちます。ネイティブ SQLite エンジンおよびライブなマルチバックエンド経路は部分的または未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "00c138e458fea899"
+canonicalSha256: "e5e1b57e6de4f768"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -32,6 +32,22 @@ slug: "/ja/docs/stdlib/database"
 | **PostgreSQL** | `core.database.postgres` | ネットワーク越しの PostgreSQL v3 ワイヤプロトコル（`PgAdapter` / `PgPool`、`libpq` 不要） | `DbError` |
 | **MySQL** | `core.database.mysql` | ネットワーク越しの MySQL 8 バイナリプロトコル（`libmysqlclient` 不要） | `DbError` |
 | **バックエンド非依存コード** | `core.database.common` | `Adapter` / `Connection` / `Pool<Mode>` プロトコルに対するジェネリック実装 | `DbError` |
+
+## クイックスタート {#quick-start}
+
+DDL 権限付きでインメモリの組み込み SQLite（「loom」）データベースを開き、テーブルを作成して行を挿入し、クエリで取得し直します。
+
+```verum
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+
+fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
+    let mut db: Database = open_admin()?;
+    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
+    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
+    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+    Result.Ok(rows.len())
+}
+```
 
 ## 組み込み SQLite エンジン（「loom」） {#embedded-sqlite-engine-loom}
 

@@ -5,7 +5,7 @@ status: partial
 status_detail: "アンブレラ、ロードバランサ、レートリミッタ、および上流プールの各スイートはインタプリタ下で regression-only です。サーキットブレーカ、ヘルスチェック、およびリトライの各スイートは、ライブクロックおよび上流トランスポートのフィクスチャ待ちのため部分的なカバレッジ（partial）となっています。"
 locale: "ja"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/ja/docs/stdlib/proxy"
 ---
 
@@ -14,6 +14,26 @@ slug: "/ja/docs/stdlib/proxy"
 `core.net.proxy` は、Verum のリバースプロキシスタックにおける合成可能なレジリエンス側の半分を担います（`core/rings.toml` の **Ring 5 — domain**）。[`core.net.weft`](/ja/docs/stdlib/net/weft/overview) が HTTP サーバーフレームワーク（ルーティング、ミドルウェアパイプライン、リクエスト／レスポンス型、コネクション管理）を提供するのに対し、`core.net.proxy` は API ゲートウェイやサービスメッシュデータプレーンで必要となるレジリエンス構成要素（上流プール、アクティブヘルスチェック、ロードバランサ、サーキットブレーカ、バジェット付きリトライ層、およびスタンドアロンレートリミッタ）を提供します。
 
 各プリミティブは単体でも利用でき（たとえば `CircuitBreakerLayer` でバックエンドクライアントをラップしたり、`TokenBucket` で呼び出し元ごとのクォータを強制したりできます）、さらにレイヤー型は `core.net.weft.service.{Layer, ServiceBuilder}` を介して Weft ミドルウェアスタック内部で直接合成できます。
+
+## クイックスタート {#quick-start}
+
+上流バックエンドを定義し、トークンバケット方式のレートリミッタを通してリクエストを許可します。
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## モジュール構成 {#module-layout}
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} 针对 π-演算项、替换、α-等价、会话 Protocol 对偶性与死锁自由度检查具备 regression-only 解释器覆盖。"
 locale: "zh"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "99c6dcdf2c67e23f"
+canonicalSha256: "5bfaaba7f3336b63"
 slug: "/zh/docs/stdlib/concurrency"
 ---
 
@@ -21,6 +21,25 @@ slug: "/zh/docs/stdlib/concurrency"
 
 关于运行时并发（线程、任务、通道），请参阅
 [`async`](/zh/docs/stdlib/async) 与 [`sync`](/zh/docs/stdlib/sync)。
+
+## 快速开始 {#quick-start}
+
+```verum
+mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
+mount core.concurrency.session.{send, recv, end, dual, compatible};
+
+fn main() {
+    // 1. π-演算 α-等价会忽略绑定通道的名称拼写
+    let p = proc_restrict("x", proc_send("x", "ping", proc_zero()));
+    let q = proc_restrict("y", proc_send("y", "ping", proc_zero()));
+    assert(alpha_eq(&p, &q));
+
+    // 2. 会话类型对偶性用于验证互补的客户端/服务端协议
+    let client = send("Request", recv("Reply", end()));
+    let server = dual(client.clone());
+    assert(compatible(client, server));
+}
+```
 
 ---
 

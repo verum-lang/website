@@ -5,7 +5,7 @@ status: partial
 status_detail: "Cincin 5 (domain). Modul error/types/migrations umum serta sejumlah modul wire dan autentikasi MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; mesin SQLite natif dan jalur multi-backend langsung masih bersifat parsial atau belum terverifikasi."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "00c138e458fea899"
+canonicalSha256: "e5e1b57e6de4f768"
 slug: "/id/docs/stdlib/database"
 ---
 
@@ -36,6 +36,22 @@ lintas-vendor) maupun API mesin tertanam **loom** (`core.database.sqlite.native`
 | **PostgreSQL** | `core.database.postgres` | Protokol wire PostgreSQL v3 jaringan (`PgAdapter` / `PgPool`, tanpa `libpq`) | `DbError` |
 | **MySQL** | `core.database.mysql` | Protokol biner MySQL 8 jaringan (tanpa `libmysqlclient`) | `DbError` |
 | **Kode netral-backend** | `core.database.common` | Generik atas protokol `Adapter` / `Connection` / `Pool<Mode>` | `DbError` |
+
+## Mulai cepat {#quick-start}
+
+Buka basis data SQLite tertanam ("loom") dalam-memori dengan izin DDL, buat tabel, sisipkan satu baris, lalu kueri kembali:
+
+```verum
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+
+fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
+    let mut db: Database = open_admin()?;
+    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
+    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
+    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+    Result.Ok(rows.len())
+}
+```
 
 ## Mesin SQLite tertanam ("loom") {#embedded-sqlite-engine-loom}
 

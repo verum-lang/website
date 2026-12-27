@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ekspor ulang payung, URL, CIDR, cache HTTP, rentang HTTP, dan modul templat URI terverifikasi di bawah interpreter; rangkaian TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket memiliki cakupan parsial atau hanya regresi sembari menunggu harness lintas tingkat dan soket langsung yang lengkap."
 locale: "id"
 canonicalId: "stdlib/net"
-canonicalSha256: "cab8c4053d3d3cb0"
+canonicalSha256: "d20d1a256f4c25e8"
 slug: "/id/docs/stdlib/net"
 ---
 
@@ -64,6 +64,26 @@ bawah ini.
 | IPv6 kanonis | `core.net.ipv6_canonical` | `format_ipv6` RFC 5952, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
 
 Dua modul internal tambahan (`public(in core.net)`) mendukung transpor dan kodek di atas tanpa memperluas API eksternal: `core.net.header_huffman` mengimplementasikan enkoder/dekoder Huffman RFC 7541 §5.2 bersama yang digunakan oleh HTTP/2 HPACK maupun HTTP/3 QPACK, dan `core.net.readiness` menyediakan future kesiapan-deskriptor `AsyncIoReady` non-pemblokiran yang digunakan bersama oleh transpor soket.
+
+## Mulai cepat {#quick-start}
+
+Urai titik akhir IPv4 dan URL RFC 3986 tanpa I/O jaringan sama sekali (baik `core.net.addr` maupun `core.net.url` berada di bawah lapisan soket):
+
+```verum
+mount core.net.addr.{Ipv4Addr, SocketAddr};
+mount core.net.url.Url;
+
+fn main() {
+    let ip = Ipv4Addr.parse(&"127.0.0.1").unwrap();
+    assert(ip.is_loopback());
+    let addr = SocketAddr.new_v4(ip, 8080);
+    assert_eq(addr.port(), 8080);
+
+    let url = Url.parse(&"https://example.org:8443/v1/health").unwrap();
+    assert_eq(*url.scheme(), "https");
+    assert_eq(url.port(), Maybe.Some(8443));
+}
+```
 
 ## Memilih lapisan yang tepat {#choosing-the-right-layer}
 

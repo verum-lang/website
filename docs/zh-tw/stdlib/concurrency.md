@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} 在 pi-演算項、代換、alpha-等價、會談 Protocol 對偶性與無死結檢查上具備僅限迴歸的直譯器涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "99c6dcdf2c67e23f"
+canonicalSha256: "5bfaaba7f3336b63"
 slug: "/zh-tw/docs/stdlib/concurrency"
 ---
 
@@ -20,6 +20,25 @@ slug: "/zh-tw/docs/stdlib/concurrency"
 | `session.vr` | `Protocol`（會談型別）、智慧建構子、`dual`、`compatible`、`protocols_equal` |
 
 如需執行時期並行機制（執行緒、工作、通道），請參閱 [`async`](/zh-tw/docs/stdlib/async) 與 [`sync`](/zh-tw/docs/stdlib/sync)。
+
+## 快速入門 {#quick-start}
+
+```verum
+mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
+mount core.concurrency.session.{send, recv, end, dual, compatible};
+
+fn main() {
+    // 1. π-演算 α-等價會忽略已繫結通道的拼字差異
+    let p = proc_restrict("x", proc_send("x", "ping", proc_zero()));
+    let q = proc_restrict("y", proc_send("y", "ping", proc_zero()));
+    assert(alpha_eq(&p, &q));
+
+    // 2. 會談型別對偶性可驗證互補的用戶端／伺服器協定
+    let client = send("Request", recv("Reply", end()));
+    let server = dual(client.clone());
+    assert(compatible(client, server));
+}
+```
 
 ---
 

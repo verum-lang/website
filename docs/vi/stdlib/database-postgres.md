@@ -5,7 +5,7 @@ status: partial
 status_detail: "Vành 5 (domain). SCRAM-SHA-256 có độ phủ hồi quy trong core-tests/database/postgres/auth/scram; các bộ kiểm thử wire, pool, replication và migration vẫn chưa được xác minh trong danh mục tuân thủ, trong khi các luồng truy vấn/xác thực văn bản thuần trên trình thông dịch được kiểm định riêng."
 locale: "vi"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "c127e068e7340115"
+canonicalSha256: "325ac90b04b8faae"
 slug: "/vi/docs/stdlib/database-postgres"
 ---
 
@@ -16,6 +16,22 @@ slug: "/vi/docs/stdlib/database-postgres"
 `core.database.postgres` — tên mã **spindle (postgres backend)** — là một triển khai thuần Verum cho giao thức truyền dẫn v3 của PostgreSQL. Bộ mã hóa và bộ giải mã giao thức được viết bằng Verum, không có lớp đệm FFI `libpq`. Điều này không loại bỏ các phần phụ thuộc của [hệ thống thực thi mạng](./net.md) bên dưới.
 
 Bộ tiếp hợp (adapter) này triển khai các giao thức liên nhà cung cấp được định nghĩa trong `core.database.common.protocol` (`Adapter`, `Connection`, `Transaction` affine, `Pool`, `Row`, `Params`) để mã xử lý có thể di chuyển linh hoạt giữa các backend SQLite / Postgres / MySQL — xem [bảng năng lực liên nhà cung cấp](./database#postgres-mysql-parity-surface).
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.postgres.{PgConfig, connect};
+
+fn ping_postgres() -> Result<(), DbError> {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Các tầng kiến trúc {#architectural-layers}
 

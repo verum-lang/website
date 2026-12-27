@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session}, pi-kalkülüs terimleri, yerine koyma, alfa-denklik, oturum Protocol ikiliği ve kilitlenmesizlik denetimleri üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir."
 locale: "tr"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "99c6dcdf2c67e23f"
+canonicalSha256: "5bfaaba7f3336b63"
 slug: "/tr/docs/stdlib/concurrency"
 ---
 
@@ -26,6 +26,25 @@ yürütmeniz için cebirsel veri türleri sunar.
 
 Çalışma zamanı eşzamanlılığı (iş parçacıkları, görevler, kanallar) için
 [`async`](/tr/docs/stdlib/async) ve [`sync`](/tr/docs/stdlib/sync) modüllerine bakın.
+
+## Hızlı başlangıç {#quick-start}
+
+```verum
+mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
+mount core.concurrency.session.{send, recv, end, dual, compatible};
+
+fn main() {
+    // 1. π-kalkülüs α-denkliği bağlı kanal yazımlarını yok sayar
+    let p = proc_restrict("x", proc_send("x", "ping", proc_zero()));
+    let q = proc_restrict("y", proc_send("y", "ping", proc_zero()));
+    assert(alpha_eq(&p, &q));
+
+    // 2. Oturum türü ikiliği tamamlayıcı istemci/sunucu protokollerini doğrular
+    let client = send("Request", recv("Reply", end()));
+    let server = dual(client.clone());
+    assert(compatible(client, server));
+}
+```
 
 ---
 

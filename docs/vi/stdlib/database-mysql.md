@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (miền ứng dụng). caching_sha2_password và khung/kiểu truyền dẫn có độ bao phủ trình thông dịch trong core-tests/database/mysql; pool bất đồng bộ, JSON nhị phân, câu lệnh chuẩn bị định kiểu và các đường dẫn mạng trực tiếp vẫn ở trạng thái chưa xác minh trong bảng kiểm kê."
 locale: "vi"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ce6baf3b6a1277f7"
+canonicalSha256: "a52471c2138e4013"
 slug: "/vi/docs/stdlib/database-mysql"
 ---
 
@@ -23,6 +23,22 @@ Bộ tiếp hợp (adapter) này triển khai các giao thức liên nhà cung c
 affine, `Pool`, `Row`, `Params`) để mã xử lý có thể di chuyển linh hoạt
 giữa các backend SQLite / Postgres / MySQL — xem
 [bảng năng lực liên nhà cung cấp](./database#postgres-mysql-parity-surface).
+
+## Bắt đầu nhanh {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.mysql.{MysqlConfig, connect};
+
+fn ping_mysql() -> Result<(), DbError> {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Các tầng kiến trúc {#architectural-layers}
 

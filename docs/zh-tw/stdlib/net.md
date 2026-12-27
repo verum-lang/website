@@ -6,7 +6,7 @@ status: partial
 status_detail: "傘狀重新匯出、URL、CIDR、HTTP 快取、HTTP 範圍與 URI 範本模組皆已在直譯器下通過驗證；TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket 測試套件目前僅具備 partial 或 regression-only 覆蓋率，尚待完整的跨層級與實際通訊端測試架構。"
 locale: "zh-tw"
 canonicalId: "stdlib/net"
-canonicalSha256: "cab8c4053d3d3cb0"
+canonicalSha256: "d20d1a256f4c25e8"
 slug: "/zh-tw/docs/stdlib/net"
 ---
 
@@ -51,6 +51,26 @@ slug: "/zh-tw/docs/stdlib/net"
 | IPv6 規範形式 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`、`canonicalize`、`equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
 
 另有兩個內部模組（`public(in core.net)`）在不擴大外部 API 介面的前提下支援上述傳輸與編解碼器：`core.net.header_huffman` 實作了 HTTP/2 HPACK 與 HTTP/3 QPACK 共用的 RFC 7541 §5.2 Huffman 編碼器／解碼器，而 `core.net.readiness` 則提供各通訊端傳輸共用的非阻塞 `AsyncIoReady` 描述子就緒（readiness）Future。
+
+## 快速入門 {#quick-start}
+
+在零網路 I/O 的情況下剖析 IPv4 端點與 RFC 3986 URL（`core.net.addr` 與 `core.net.url` 皆位於通訊端層級之下）：
+
+```verum
+mount core.net.addr.{Ipv4Addr, SocketAddr};
+mount core.net.url.Url;
+
+fn main() {
+    let ip = Ipv4Addr.parse(&"127.0.0.1").unwrap();
+    assert(ip.is_loopback());
+    let addr = SocketAddr.new_v4(ip, 8080);
+    assert_eq(addr.port(), 8080);
+
+    let url = Url.parse(&"https://example.org:8443/v1/health").unwrap();
+    assert_eq(*url.scheme(), "https");
+    assert_eq(url.port(), Maybe.Some(8443));
+}
+```
 
 ## 選擇合適的層級 {#choosing-the-right-layer}
 

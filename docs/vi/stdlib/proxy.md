@@ -5,7 +5,7 @@ status: partial
 status_detail: "Các bộ kiểm thử umbrella, load-balancer, rate-limiter và upstream-pool chỉ ở mức regression-only dưới trình thông dịch; các bộ kiểm thử circuit-breaker, health-check và retry có độ phủ bán phần trong khi chờ đồng hồ trực tiếp và hạ tầng vận chuyển thượng nguồn."
 locale: "vi"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/vi/docs/stdlib/proxy"
 ---
 
@@ -14,6 +14,26 @@ slug: "/vi/docs/stdlib/proxy"
 `core.net.proxy` là nửa phục hồi khả năng kết hợp trong ngăn xếp reverse-proxy của Verum (**Vành 5 — domain** trong `core/rings.toml`). Trong khi [`core.net.weft`](/vi/docs/stdlib/net/weft/overview) cung cấp khung máy chủ HTTP (định tuyến, đường ống middleware, các kiểu yêu cầu/phản hồi, quản lý kết nối), `core.net.proxy` cung cấp các khối xây dựng khả năng phục hồi mà cổng API và mặt phẳng dữ liệu lưới dịch vụ cần: nhóm kết nối thượng nguồn, kiểm tra sức khỏe chủ động, bộ cân bằng tải, bộ ngắt mạch, lớp thử lại có ngân sách và các bộ giới hạn tốc độ độc lập.
 
 Mỗi nguyên thủy có thể được dùng riêng lẻ — ví dụ bọc một máy khách backend bằng `CircuitBreakerLayer` hoặc áp hạn mức theo bên gọi bằng `TokenBucket` — và các kiểu lớp (layer) kết hợp trực tiếp bên trong ngăn xếp middleware Weft qua `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Định nghĩa một backend thượng nguồn và cho phép một yêu cầu đi qua bộ giới hạn tốc độ token-bucket:
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## Bố cục mô-đun {#module-layout}
 

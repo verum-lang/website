@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: "Ітератори"
 description: "Протокол Iterator, ліниві адаптери, термінатори та правила посилань, які визначають, скільки зірочок потрібно параметру замикання."
 locale: "uk"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/uk/docs/language/iterators"
 ---
 

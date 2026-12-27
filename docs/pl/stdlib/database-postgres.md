@@ -5,7 +5,7 @@ status: partial
 status_detail: "Pierścień 5 (domain). SCRAM-SHA-256 ma pokrycie regresyjne w core-tests/database/postgres/auth/scram; zestawy wire, pool, replication oraz migration pozostają niezweryfikowane w inwentarzu, natomiast nieszyfrowane przepływy zapytań i uwierzytelniania w interpreterze są walidowane osobno."
 locale: "pl"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "c127e068e7340115"
+canonicalSha256: "325ac90b04b8faae"
 slug: "/pl/docs/stdlib/database-postgres"
 ---
 
@@ -24,6 +24,22 @@ Adapter implementuje międzybazowe protokoły zdefiniowane w
 `Transaction`, `Pool`, `Row`, `Params`), dzięki czemu kod obsługi jest
 przenośny między backendami SQLite / Postgres / MySQL — zobacz
 [tabelę możliwości międzybazowych](./database#postgres-mysql-parity-surface).
+
+## Szybki start {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.postgres.{PgConfig, connect};
+
+fn ping_postgres() -> Result<(), DbError> {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Warstwy architektoniczne {#architectural-layers}
 

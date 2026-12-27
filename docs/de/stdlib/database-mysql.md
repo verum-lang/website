@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (Domain). caching_sha2_password sowie Wire-Frames und -Typen verfügen über Interpreter-Abdeckung in core-tests/database/mysql; Async-Pool, binäres JSON, typisierte vorbereitete Anweisungen und Live-Netzwerkpfade sind im Inventar noch nicht verifiziert."
 locale: "de"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ce6baf3b6a1277f7"
+canonicalSha256: "a52471c2138e4013"
 slug: "/de/docs/stdlib/database-mysql"
 ---
 
@@ -23,6 +23,22 @@ Der Adapter implementiert die herstellerübergreifenden Protokolle aus
 `Transaction`, `Pool`, `Row`, `Params`), sodass Handler-Code über die
 Backends SQLite / Postgres / MySQL hinweg portabel ist — siehe
 [die herstellerübergreifende Fähigkeitstabelle](./database#postgres-mysql-parity-surface).
+
+## Schnellstart {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.mysql.{MysqlConfig, connect};
+
+fn ping_mysql() -> Result<(), DbError> {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Architekturschichten {#architectural-layers}
 

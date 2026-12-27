@@ -5,7 +5,7 @@ status: partial
 status_detail: "HPACK, 정적 테이블, 오류 코드 및 스트림 FSM 스위트는 인터프리터에서 stable 상태입니다. 프레임 페이로드 디코딩은 partial이며 통합 모듈 테스트 스위트는 regression-only 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/http2"
-canonicalSha256: "c47a744a72c04be2"
+canonicalSha256: "56ef8d26e0eb4f94"
 slug: "/ko/docs/stdlib/http2"
 ---
 
@@ -37,6 +37,32 @@ HTTP/2 클라이언트, 서버 또는 투명 프록시를 조립하는 데 필�
 | `core.net.http2.static_table` | 61개 항목의 HPACK 정적 테이블 (RFC 7541 §A) |
 | `core.net.http2.hpack` | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable`, `HpackError` |
 | `core.net.http2.stream` | `StreamFsm`, `StreamState`, `StreamEvent`, `StreamTransitionError`, 스트림 ID 할당기 |
+
+## 빠른 시작 {#quick-start}
+
+HTTP/2 HPACK 헤더 블록을 인코딩 및 디코딩하고, 클라이언트 스트림 상태 머신을 `Idle`에서 `Closed`로 전이합니다:
+
+```verum
+mount core.net.http2.hpack.{HeaderField, HpackEncoder, HpackDecoder};
+mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
+
+fn main() {
+    let mut enc = HpackEncoder.new();
+    let mut block: List<Byte> = List.new();
+    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+
+    let mut dec = HpackDecoder.new();
+    let decoded = dec.decode(block.as_slice()).unwrap();
+    assert_eq(decoded.len(), 1);
+    assert_eq(*decoded[0].name(), ":method");
+    assert_eq(*decoded[0].value(), "GET");
+
+    let mut fsm = StreamFsm.new(1);
+    fsm.step(&StreamEvent.SendHeaders { end_stream: true }).unwrap();
+    fsm.step(&StreamEvent.RecvHeaders { end_stream: true }).unwrap();
+    assert_eq(fsm.state(), StreamState.Closed);
+}
+```
 
 ## 연결 프리페이스 {#connection-preface}
 

@@ -5,7 +5,7 @@ status: partial
 status_detail: "Наборы тестов зонтичного модуля, балансировщика нагрузки, ограничителя скорости и пула апстримов имеют только регрессионное покрытие в интерпретаторе (regression-only); наборы предохранителя, проверок работоспособности и повторных попыток имеют частичное покрытие в ожидании фикстур живых часов и апстрим-транспорта."
 locale: "ru"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "6acd09110ed2a450"
+canonicalSha256: "1f1e51058e923168"
 slug: "/ru/docs/stdlib/proxy"
 ---
 
@@ -25,6 +25,26 @@ slug: "/ru/docs/stdlib/proxy"
 слоем `CircuitBreakerLayer` или ограничить квоты на вызывающего с помощью
 `TokenBucket` — а типы слоёв компонуются напрямую внутри стека middleware Weft
 через `core.net.weft.service.{Layer, ServiceBuilder}`.
+
+## Быстрый старт {#quick-start}
+
+Определите апстрим-бэкенд и пропустите запрос через ограничитель скорости на основе корзины токенов (token bucket):
+
+```verum
+mount core.net.proxy.upstream_pool.Upstream;
+mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket, CHEAP_COST};
+mount core.time.instant.Instant;
+
+fn main() {
+    let backend = Upstream.new("http", "127.0.0.1", 8080)
+        .with_name("api-primary")
+        .with_weight(2);
+    let _ = backend;
+
+    let mut bucket = TokenBucket.new(10_u64, 5_u64);
+    assert(bucket.try_admit(CHEAP_COST, Instant.now()) is RateDecision.Admit);
+}
+```
 
 ## Структура модулей {#module-layout}
 

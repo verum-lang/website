@@ -5,7 +5,7 @@ status: partial
 status_detail: "Рівень 5 (доменний). caching_sha2_password і мережеві кадри/типи мають покриття в інтерпретаторі в core-tests/database/mysql; асинхронний пул, бінарний JSON, типізовані підготовлені запити та живі мережеві шляхи залишаються неперевіреними в інвентарі."
 locale: "uk"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ce6baf3b6a1277f7"
+canonicalSha256: "a52471c2138e4013"
 slug: "/uk/docs/stdlib/database-mysql"
 ---
 
@@ -16,6 +16,22 @@ slug: "/uk/docs/stdlib/database-mysql"
 `core.database.mysql` — кодова назва **spindle (бекенд mysql)** — це реалізація бінарного протоколу MySQL 8.0 на чистому Verum. Його кодер і декодер не використовують прошарок FFI `libmysqlclient`. Це не усуває залежностей базового [мережевого середовища виконання](./net.md).
 
 Адаптер реалізує крос-вендорні протоколи, визначені в `core.database.common.protocol` (`Adapter`, `Connection`, афінна `Transaction`, `Pool`, `Row`, `Params`), тож код обробників є переносимим між бекендами SQLite / Postgres / MySQL — див. [таблицю крос-вендорних можливостей](./database#postgres-mysql-parity-surface).
+
+## Швидкий старт {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.mysql.{MysqlConfig, connect};
+
+fn ping_mysql() -> Result<(), DbError> {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Архітектурні рівні {#architectural-layers}
 

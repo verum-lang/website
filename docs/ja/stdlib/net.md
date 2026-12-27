@@ -6,7 +6,7 @@ status: partial
 status_detail: "アンブレラ再エクスポート、URL、CIDR、HTTP キャッシュ、HTTP レンジ、および URI テンプレートモジュールはインタプリタで検証済みです。TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket スイートは、完全なクロスティアおよび実ソケットテストハーネスの整備待ちのため partial または regression-only カバレッジとなっています。"
 locale: "ja"
 canonicalId: "stdlib/net"
-canonicalSha256: "cab8c4053d3d3cb0"
+canonicalSha256: "d20d1a256f4c25e8"
 slug: "/ja/docs/stdlib/net"
 ---
 
@@ -51,6 +51,26 @@ slug: "/ja/docs/stdlib/net"
 | IPv6 正規化 | `core.net.ipv6_canonical` | RFC 5952 `format_ipv6`, `canonicalize`, `equal_addresses` | **partial** — [core-tests/net/ipv6_canonical](https://github.com/verum-lang/verum/tree/main/core-tests/net/ipv6_canonical) |
 
 外部 API を広げることなく上記のトランスポートとコーデックを支えるために、さらに 2 つの内部モジュール（`public(in core.net)`）が存在します。`core.net.header_huffman` は HTTP/2 HPACK と HTTP/3 QPACK の両方で使われる共通の RFC 7541 §5.2 ハフマンエンコーダ／デコーダを実装し、`core.net.readiness` はソケットトランスポート間で共有されるノンブロッキングの `AsyncIoReady` 記述子レディネス Future を提供します。
+
+## クイックスタート {#quick-start}
+
+ネットワーク I/O を一切行わずに IPv4 エンドポイントと RFC 3986 URL を解析します（`core.net.addr` と `core.net.url` はどちらもソケット層より下位に位置します）。
+
+```verum
+mount core.net.addr.{Ipv4Addr, SocketAddr};
+mount core.net.url.Url;
+
+fn main() {
+    let ip = Ipv4Addr.parse(&"127.0.0.1").unwrap();
+    assert(ip.is_loopback());
+    let addr = SocketAddr.new_v4(ip, 8080);
+    assert_eq(addr.port(), 8080);
+
+    let url = Url.parse(&"https://example.org:8443/v1/health").unwrap();
+    assert_eq(*url.scheme(), "https");
+    assert_eq(url.port(), Maybe.Some(8443));
+}
+```
 
 ## 適切なレイヤーの選択 {#choosing-the-right-layer}
 

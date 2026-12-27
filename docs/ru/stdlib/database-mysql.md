@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (доменный уровень). Плагин caching_sha2_password и типы/кадры сетевого протокола имеют покрытие в интерпретаторе в core-tests/database/mysql; асинхронный пул, бинарный JSON, типизированные подготовленные запросы и живые сетевые пути остаются непроверенными в реестре."
 locale: "ru"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "ce6baf3b6a1277f7"
+canonicalSha256: "a52471c2138e4013"
 slug: "/ru/docs/stdlib/database-mysql"
 ---
 
@@ -23,6 +23,22 @@ slug: "/ru/docs/stdlib/database-mysql"
 `Transaction`, `Pool`, `Row`, `Params`), благодаря чему код обработчиков
 переносим между бэкендами SQLite / Postgres / MySQL — см.
 [таблицу паритета возможностей между вендорами](./database#postgres-mysql-parity-surface).
+
+## Быстрый старт {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.mysql.{MysqlConfig, connect};
+
+fn ping_mysql() -> Result<(), DbError> {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Архитектурные слои {#architectural-layers}
 

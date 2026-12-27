@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session}은 pi-계산 항, 치환, 알파 동치, 세션 Protocol 쌍대성 및 교착 상태 자유성 검사에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "99c6dcdf2c67e23f"
+canonicalSha256: "5bfaaba7f3336b63"
 slug: "/ko/docs/stdlib/concurrency"
 ---
 
@@ -20,6 +20,25 @@ slug: "/ko/docs/stdlib/concurrency"
 | `session.vr` | `Protocol` (세션 타입), 스마트 생성자, `dual`, `compatible`, `protocols_equal` |
 
 런타임 동시성(스레드, 태스크, 채널)에 대해서는 [`async`](/ko/docs/stdlib/async) 및 [`sync`](/ko/docs/stdlib/sync)를 참조하시기 바랍니다.
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
+mount core.concurrency.session.{send, recv, end, dual, compatible};
+
+fn main() {
+    // 1. π-계산 α-동치는 바인딩된 채널 철자를 무시합니다
+    let p = proc_restrict("x", proc_send("x", "ping", proc_zero()));
+    let q = proc_restrict("y", proc_send("y", "ping", proc_zero()));
+    assert(alpha_eq(&p, &q));
+
+    // 2. 세션 타입 쌍대성은 상보적인 클라이언트/서버 프로토콜을 검증합니다
+    let client = send("Request", recv("Reply", end()));
+    let server = dual(client.clone());
+    assert(compatible(client, server));
+}
+```
 
 ---
 

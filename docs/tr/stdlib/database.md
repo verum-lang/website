@@ -5,7 +5,7 @@ status: partial
 status_detail: "Halka 5 (alan). Ortak hata/tür/göç modülleri ile seçili MySQL/PostgreSQL hat ve kimlik doğrulama modülleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; yerel SQLite motoru ve canlı çoklu arka uç yolları kısmi veya doğrulanmamış kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "00c138e458fea899"
+canonicalSha256: "e5e1b57e6de4f768"
 slug: "/tr/docs/stdlib/database"
 ---
 
@@ -37,6 +37,22 @@ API'sini belgeler.
 | **PostgreSQL** | `core.database.postgres` | Ağ üzerinden PostgreSQL v3 hat protokolü (`PgAdapter` / `PgPool`, sıfır `libpq`) | `DbError` |
 | **MySQL** | `core.database.mysql` | Ağ üzerinden MySQL 8 ikili protokolü (sıfır `libmysqlclient`) | `DbError` |
 | **Arka uçtan bağımsız kod** | `core.database.common` | `Adapter` / `Connection` / `Pool<Mode>` protokolleri üzerinde genel | `DbError` |
+
+## Hızlı başlangıç {#quick-start}
+
+DDL izinleriyle bellek içi gömülü bir SQLite ("loom") veritabanı açın, bir tablo oluşturun, bir satır ekleyin ve geri sorgulayın:
+
+```verum
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+
+fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
+    let mut db: Database = open_admin()?;
+    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
+    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
+    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+    Result.Ok(rows.len())
+}
+```
 
 ## Gömülü SQLite motoru ("loom") {#embedded-sqlite-engine-loom}
 

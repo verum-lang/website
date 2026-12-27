@@ -5,7 +5,7 @@ status: partial
 status_detail: "Cincin 5 (domain). SCRAM-SHA-256 memiliki cakupan regresi di core-tests/database/postgres/auth/scram; rangkaian wire, pool, replikasi, dan migrasi masih belum terverifikasi dalam inventaris, dengan alur kueri/autentikasi teks biasa interpreter divalidasi secara terpisah."
 locale: "id"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "c127e068e7340115"
+canonicalSha256: "325ac90b04b8faae"
 slug: "/id/docs/stdlib/database-postgres"
 ---
 
@@ -24,6 +24,22 @@ Adapter ini mengimplementasikan protokol lintas-vendor yang didefinisikan dalam
 `Pool`, `Row`, `Params`) sehingga kode handler bersifat portabel
 di seluruh backend SQLite / Postgres / MySQL — lihat
 [tabel kapabilitas lintas-vendor](./database#postgres-mysql-parity-surface).
+
+## Mulai cepat {#quick-start}
+
+```verum
+mount core.database.common.error.DbError;
+mount core.database.postgres.{PgConfig, connect};
+
+fn ping_postgres() -> Result<(), DbError> {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let mut conn = connect(&cfg)?;
+    let _ = conn.simple_query(&"SELECT 1".into())?;
+    Result.Ok(())
+}
+```
 
 ## Lapisan arsitektur {#architectural-layers}
 

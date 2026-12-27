@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: 迭代器
 description: "Iterator 協定、延遲轉接器、終結器，以及決定閉包參數需要幾個星號的參考規則。"
 locale: "zh-tw"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/zh-tw/docs/language/iterators"
 ---
 

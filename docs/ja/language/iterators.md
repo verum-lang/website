@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: イテレータ
 description: "Iterator プロトコル、遅延アダプタ、終端操作、そしてクロージャ引数に必要な * の数を決める参照ルール。"
 locale: "ja"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/ja/docs/language/iterators"
 ---
 

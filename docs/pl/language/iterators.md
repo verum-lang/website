@@ -1,9 +1,10 @@
 ---
+sidebar_position: 24
 title: Iteratory
 description: "Protokół Iterator, leniwe adaptery, terminatory oraz reguły referencji decydujące o liczbie gwiazdek potrzebnych przy parametrze domknięcia."
 locale: "pl"
 canonicalId: "language/iterators"
-canonicalSha256: "7c1699156e0c91fe"
+canonicalSha256: "f2e40477633cb606"
 slug: "/pl/docs/language/iterators"
 ---
 
