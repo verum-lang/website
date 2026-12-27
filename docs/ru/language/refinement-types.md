@@ -4,7 +4,7 @@ title: Типы-уточнения
 description: "Документация Verum: Типы-уточнения."
 locale: "ru"
 canonicalId: "language/refinement-types"
-canonicalSha256: "c8e24e12044d80aa"
+canonicalSha256: "e5e1fa91fad18b55"
 slug: "/ru/docs/language/refinement-types"
 ---
 
@@ -14,6 +14,27 @@ slug: "/ru/docs/language/refinement-types"
 должно удовлетворять каждое значение этого типа. Предикаты записываются во
 фрагменте уточнений Verum — разрешимом подмножестве языка, с которым
 напрямую может рассуждать слой SMT.
+
+## Быстрый старт {#quick-start}
+
+Задайте предусловия положительности и ненулевого делителя напрямую в виде
+типов-уточнений (`Positive`, `NonZero`), проверяемых на этапе компиляции:
+
+```verum
+type Positive is Int { self > 0 };
+type NonZero is Int { self != 0 };
+
+fn safe_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let n: Positive = 24;
+    let d: NonZero = 6;
+    assert_eq(safe_div(n, d), 4);
+    print(f"refinement-types ok: {safe_div(n, d)}");
+}
+```
 
 ## Синтаксис {#syntax}
 

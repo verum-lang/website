@@ -17,6 +17,46 @@ type Iterator is protocol {
 
 Everything else on this page — adapters, terminators, `for` loops, comprehensions — is built on that one method. A type that implements it gets the whole surface for free through the protocol's default methods.
 
+## Quick Start {#quick-start}
+
+Drive a stateful `Maybe`-yielding stepper with `while let` alongside a borrowed
+`for` loop over `&List<Int>`:
+
+```verum
+type Countdown is { current: Int };
+
+implement Countdown {
+    fn next_step(&mut self) -> Maybe<Int> {
+        if self.current <= 0 {
+            Maybe.None
+        } else {
+            let v = self.current;
+            self.current -= 1;
+            Maybe.Some(v)
+        }
+    }
+}
+
+fn main() {
+    let mut cd = Countdown { current: 4 };
+    let mut sum = 0;
+    while let Maybe.Some(v) = cd.next_step() {
+        sum += v;
+    }
+    assert_eq(sum, 10);
+
+    let nums = List.from([1, 2, 3, 4, 5, 6]);
+    let mut doubled_evens = 0;
+    for n in &nums {
+        if *n % 2 == 0 {
+            doubled_evens += *n * 2;
+        }
+    }
+    assert_eq(doubled_evens, 24);
+    print(f"iterators ok: sum={sum}, doubled_evens={doubled_evens}");
+}
+```
+
 ## Getting one
 
 `iter()` on a collection produces an iterator that **borrows**:

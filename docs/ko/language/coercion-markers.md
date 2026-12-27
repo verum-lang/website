@@ -4,7 +4,7 @@ title: 강제 변환 마커
 description: 타입이 컴파일러의 교차 타입 강제 변환에 참여하는 방법 — 그리고 컨테이너가 절대 참여해서는 안 되는 이유.
 locale: "ko"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "3d8b4d288c969b22"
+canonicalSha256: "4f5395a365b236d0"
 slug: "/ko/docs/language/coercion-markers"
 ---
 
@@ -28,6 +28,28 @@ takes_int(Fd(7))   // 8
 ```
 
 마커는 표준 라이브러리의 타입뿐만 아니라 사용자 정의 타입에도 동작합니다.
+
+## 빠른 시작 {#quick-start}
+
+`implement IntCoercible for CustomFd {}`를 사용하여 사용자 정의 뉴타입(`CustomFd`)을 정수 강제 변환에 명시적으로 참여시킵니다:
+
+```verum
+mount core.base.coercion.{IntCoercible};
+
+type CustomFd is (Int);
+
+implement IntCoercible for CustomFd {}
+
+fn next_fd(n: Int) -> Int {
+    n + 1
+}
+
+fn main() {
+    let fd = CustomFd(7);
+    assert_eq(next_fd(fd), 8);
+    print(f"coercion-markers ok: next={next_fd(fd)}");
+}
+```
 
 ## 마커 목록 {#the-markers}
 

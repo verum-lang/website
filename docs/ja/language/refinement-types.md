@@ -4,13 +4,33 @@ title: 篩型
 description: "Verum ドキュメント: 篩型。"
 locale: "ja"
 canonicalId: "language/refinement-types"
-canonicalSha256: "c8e24e12044d80aa"
+canonicalSha256: "e5e1fa91fad18b55"
 slug: "/ja/docs/language/refinement-types"
 ---
 
 # 篩型 {#refinement-types}
 
 **篩型**（refinement type）とは、型とその型のすべての値が満たすべき述語とを組み合わせたものです。述語は Verum の篩フラグメント（SMT 層が直接推論できる決定可能サブセット）で記述します。
+
+## クイックスタート {#quick-start}
+
+正値性および非ゼロ除算の事前条件を、コンパイル時に検証される篩型（`Positive`、`NonZero`）として直接表現します:
+
+```verum
+type Positive is Int { self > 0 };
+type NonZero is Int { self != 0 };
+
+fn safe_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let n: Positive = 24;
+    let d: NonZero = 6;
+    assert_eq(safe_div(n, d), 4);
+    print(f"refinement-types ok: {safe_div(n, d)}");
+}
+```
 
 ## 構文 {#syntax}
 

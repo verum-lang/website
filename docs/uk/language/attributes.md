@@ -4,7 +4,7 @@ title: Атрибути
 description: "Анотації часу компіляції @name у Verum: виведення реалізацій, розмітка пам'яті, верифікація, FFI, оптимізація, тестування й умовна компіляція."
 locale: "uk"
 canonicalId: "language/attributes"
-canonicalSha256: "ffc3615fe14f30cd"
+canonicalSha256: "dcc57fdaa9cb0238"
 slug: "/uk/docs/language/attributes"
 ---
 
@@ -19,6 +19,33 @@ slug: "/uk/docs/language/attributes"
 Ця сторінка є посібником із використання. Повну таблицю за кожним атрибутом
 і коди валідації див. у
 **[Реєстрі атрибутів](/uk/docs/reference/attribute-registry)**.
+
+## Швидкий старт {#quick-start}
+
+Поєднайте `@derive(Clone, PartialEq, Eq)`, `@repr(C)` та `@inline(always)` для
+типу і допоміжної функції в одному виконуваному файлі:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type PacketHeader is {
+    version: UInt16,
+    flags: UInt16,
+};
+
+@inline(always)
+fn is_v2(h: &PacketHeader) -> Bool {
+    h.version == 2_u16
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2_u16, flags: 1_u16 };
+    let copy = hdr.clone();
+    assert(hdr == copy);
+    assert(is_v2(&copy));
+    print(f"attributes ok: v={copy.version}");
+}
+```
 
 ## Синтаксис {#syntax}
 

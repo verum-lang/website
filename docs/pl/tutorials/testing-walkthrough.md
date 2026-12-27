@@ -4,7 +4,7 @@ title: Przewodnik po testowaniu
 description: "Dokumentacja Verum: Przewodnik po testowaniu."
 locale: "pl"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "8dfe7dcf61791037"
+canonicalSha256: "25751323b195cc18"
 slug: "/pl/docs/tutorials/testing-walkthrough"
 ---
 
@@ -13,6 +13,27 @@ slug: "/pl/docs/tutorials/testing-walkthrough"
 Praktyczny samouczek: zbudujemy niewielki pakiet (`cog`) z narzędziami do obsługi tekstu i rozbudujemy jego zestaw testów od pojedynczej trywialnej asercji po testy oparte na własnościach, przypadki parametryzowane, utrwalanie regresji, benchmarki oraz dane wyjściowe dla CI. Każdy fragment kodu kompiluje się za pomocą dostarczonego pliku binarnego `verum` — bez hipotetycznej składni.
 
 Jeśli zamiast ścieżki krok po kroku szukasz dokumentacji referencyjnej, przejdź do **[Narzędzia → Testowanie](/pl/docs/tooling/testing)**.
+
+## Szybki start {#quick-start}
+
+Uruchom samodzielne sprawdzenie narzędzia tekstowego pokazujące zarówno konkretne
+asercje, jak i własność idempotentności, zanim wygenerujesz szkielet pełnego
+projektu `verum test`:
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
 
 ## Konfiguracja {#setup}
 

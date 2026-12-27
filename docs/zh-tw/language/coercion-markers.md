@@ -4,7 +4,7 @@ title: 強制轉型標記
 description: "型別如何明確選擇加入編譯器的跨型別強制轉型 — 以及為何容器絕對不能選擇加入。"
 locale: "zh-tw"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "3d8b4d288c969b22"
+canonicalSha256: "4f5395a365b236d0"
 slug: "/zh-tw/docs/language/coercion-markers"
 ---
 
@@ -25,6 +25,28 @@ takes_int(Fd(7))   // 8
 ```
 
 標記也適用於你自己的型別，不僅限於標準程式庫的型別。
+
+## 快速開始 {#quick-start}
+
+使用 `implement IntCoercible for CustomFd {}`，明確將自訂的 newtype（`CustomFd`）加入整數強制轉型：
+
+```verum
+mount core.base.coercion.{IntCoercible};
+
+type CustomFd is (Int);
+
+implement IntCoercible for CustomFd {}
+
+fn next_fd(n: Int) -> Int {
+    n + 1
+}
+
+fn main() {
+    let fd = CustomFd(7);
+    assert_eq(next_fd(fd), 8);
+    print(f"coercion-markers ok: next={next_fd(fd)}");
+}
+```
 
 ## 標記一覽 {#the-markers}
 

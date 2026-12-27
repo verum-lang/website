@@ -4,7 +4,7 @@ title: 线性类型与仿射类型
 description: 在类型层面上实现精确一次和至多一次的资源约束，在编译期强制执行且零运行时开销。
 locale: "zh"
 canonicalId: "language/linearity"
-canonicalSha256: "a943b37979380212"
+canonicalSha256: "3f383a4678353520"
 slug: "/zh/docs/language/linearity"
 ---
 
@@ -21,6 +21,29 @@ type Point is { x: Int, y: Int };        // 普通类型——可自由复制/�
 :::caution{title="资源清理"}
 资源修饰符约束值的使用方式，但修饰符本身并不保证其析构函数在每条执行路径上都能正确运行。解释器和原生 AOT 均支持自有仿射与线性元组的解构（`let (key, value) = entry;`，包括部分模式 `(key, _)`），解释器还支持将已解析的仿射局部变量转移到记录和变体中。原生程序中的泛型调用、池所有权（pool ownership）和通用自动析构仍未完善。在依赖作用域退出自动关闭句柄或释放锁之前，请先查看相关 API 的清理契约。参见[实现状态](#implementation-status)。
 :::
+
+## 快速开始 {#quick-start}
+
+声明一个 `affine` 资源（在作用域退出时安全丢弃），以及一个必须由 `redeem` 精确消耗一次的 `linear` 资源（`OneTimeTicket`）：
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
 
 ## 为什么需要线性性？ {#why-linearity}
 

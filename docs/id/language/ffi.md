@@ -4,7 +4,7 @@ title: FFI
 description: "Dokumentasi Verum: FFI."
 locale: "id"
 canonicalId: "language/ffi"
-canonicalSha256: "edca422c19e46484"
+canonicalSha256: "aff3c97e709806c1"
 slug: "/id/docs/language/ffi"
 ---
 
@@ -15,6 +15,29 @@ Verum berkomunikasi dengan C. Setiap batas FFI menggunakan ABI C — bukan C++, 
 *marshalling*. Ini adalah **kejujuran semantik** yang diterapkan pada interoperabilitas:
 batas tersebut merupakan kontrak tingkat sistem, dan Verum menolak untuk berpura-pura
 sebaliknya.
+
+## Mulai cepat {#quick-start}
+
+Definisikan rekaman `@repr(C)` yang kompatibel dengan ABI C (`CMetrics`) beserta bidang FFI
+berlebar tetap (`Int64`, `Float64`) yang siap melintasi batas `extern "C"`:
+
+```verum
+@repr(C)
+type CMetrics is {
+    samples: Int64,
+    sum: Float64,
+};
+
+fn mean_c(m: &CMetrics) -> Float64 {
+    if m.samples == 0 { 0.0 } else { m.sum / (m.samples as Float64) }
+}
+
+fn main() {
+    let m = CMetrics { samples: 4, sum: 10.0 };
+    assert_eq(mean_c(&m), 2.5);
+    print(f"ffi-lang ok: mean={mean_c(&m)}");
+}
+```
 
 ## Blok `extern "C"` {#extern-c-blocks}
 

@@ -4,7 +4,7 @@ title: Panduan praktis pengujian
 description: "Dokumentasi Verum: Panduan praktis pengujian."
 locale: "id"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "8dfe7dcf61791037"
+canonicalSha256: "25751323b195cc18"
 slug: "/id/docs/tutorials/testing-walkthrough"
 ---
 
@@ -13,6 +13,26 @@ slug: "/id/docs/tutorials/testing-walkthrough"
 Tutorial langsung: kita akan membangun sebuah `cog` utilitas teks kecil dan mengembangkan rangkaian pengujiannya mulai dari satu asersi sederhana hingga pengujian berbasis properti, kasus berparameter, penguncian regresi, tolok ukur, dan keluaran CI. Setiap cuplikan dikompilasi menggunakan biner `verum` yang tersedia — tanpa sintaks hipotetis.
 
 Jika Anda menginginkan referensi alih-alih panduan langkah demi langkah, langsung menuju **[Perkakas → Pengujian](/id/docs/tooling/testing)**.
+
+## Mulai cepat {#quick-start}
+
+Jalankan pemeriksaan utilitas teks mandiri yang mendemonstrasikan asersi konkret
+sekaligus properti idempotensi sebelum membuat kerangka proyek `verum test` penuh:
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
 
 ## Persiapan {#setup}
 

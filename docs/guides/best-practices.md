@@ -9,6 +9,43 @@ description: Patterns the stdlib and production Verum code converge on.
 Idioms and organising principles that experienced users converge on.
 Short, opinionated, with reasons.
 
+## Quick Start {#quick-start}
+
+Model boundary invariants with a small refinement (`PositiveLimit`), return a
+typed domain error sum (`ParseFailure`), and handle errors explicitly without
+panicking:
+
+```verum
+type PositiveLimit is Int { self > 0 };
+
+type ParseFailure is EmptyInput | TooLarge(Int);
+
+fn parse_limit(raw: &Text, max_allowed: PositiveLimit) -> Result<Int, ParseFailure> {
+    if raw.is_empty() {
+        return Result.Err(ParseFailure.EmptyInput);
+    }
+    let n = raw.parse_int().unwrap_or(0);
+    if n <= 0 {
+        Result.Err(ParseFailure.EmptyInput)
+    } else if n > max_allowed {
+        Result.Err(ParseFailure.TooLarge(n))
+    } else {
+        Result.Ok(n)
+    }
+}
+
+fn main() {
+    let cap: PositiveLimit = 100;
+    let limit = match parse_limit(&"64", cap) {
+        Result.Ok(v) => v,
+        Result.Err(_) => 1,
+    };
+    assert_eq(limit, 64);
+    assert(parse_limit(&"250", cap) is Result.Err(ParseFailure.TooLarge(_)));
+    print(f"best-practices ok: limit={limit}");
+}
+```
+
 ## Problem to Verum idiom {#problem-to-idiom}
 
 | Problem | Idiomatic Verum construct | Where to learn more |

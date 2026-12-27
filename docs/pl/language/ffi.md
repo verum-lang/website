@@ -4,7 +4,7 @@ title: FFI
 description: "Dokumentacja Verum: FFI."
 locale: "pl"
 canonicalId: "language/ffi"
-canonicalSha256: "edca422c19e46484"
+canonicalSha256: "aff3c97e709806c1"
 slug: "/pl/docs/language/ffi"
 ---
 
@@ -15,6 +15,29 @@ rustowego `extern "Rust"`, nie powiązania wyższego poziomu ukrywającego
 marshalling. To **uczciwość semantyczna** zastosowana do interoperacyjności:
 granica jest kontraktem na poziomie systemu, a Verum nie udaje, że jest
 inaczej.
+
+## Szybki start {#quick-start}
+
+Zdefiniuj zgodny z C ABI rekord `@repr(C)` (`CMetrics`) o polach FFI stałej
+szerokości (`Int64`, `Float64`), gotowy do przekroczenia granicy `extern "C"`:
+
+```verum
+@repr(C)
+type CMetrics is {
+    samples: Int64,
+    sum: Float64,
+};
+
+fn mean_c(m: &CMetrics) -> Float64 {
+    if m.samples == 0 { 0.0 } else { m.sum / (m.samples as Float64) }
+}
+
+fn main() {
+    let m = CMetrics { samples: 4, sum: 10.0 };
+    assert_eq(mean_c(&m), 2.5);
+    print(f"ffi-lang ok: mean={mean_c(&m)}");
+}
+```
 
 ## Bloki `extern "C"` {#extern-c-blocks}
 

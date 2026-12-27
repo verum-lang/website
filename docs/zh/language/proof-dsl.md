@@ -4,7 +4,7 @@ title: 证明 DSL
 description: "Verum 中的定理、引理、策略与演算式证明。"
 locale: "zh"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "32c2b6006b16ec6a"
+canonicalSha256: "2fce00d45e3ceaf9"
 slug: "/zh/docs/language/proof-dsl"
 ---
 
@@ -41,6 +41,28 @@ fn probe() -> Int {
 示例，编写自己的策略时不要指望编译器提供此类检查协助。
 
 :::
+
+## 快速开始 {#quick-start}
+
+陈述一个通过 `proof by auto` 自动消解的 `theorem` 和 `lemma`，并附带一个可运行的 `fn main()` 在具体整数上检查这些恒等式：
+
+```verum
+theorem add_zero_right(n: Int): n + 0 == n {
+    proof by auto
+}
+
+lemma add_comm(a: Int, b: Int): a + b == b + a {
+    proof by auto
+}
+
+fn main() {
+    let a = 14;
+    let b = 28;
+    assert_eq(a + 0, a);
+    assert_eq(a + b, b + a);
+    print(f"proof-dsl ok: {a + b}");
+}
+```
 
 ## 五种声明形式 {#five-declaration-forms}
 

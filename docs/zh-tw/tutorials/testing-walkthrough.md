@@ -4,7 +4,7 @@ title: "測試實戰導覽"
 description: "Verum 文件：測試實戰導覽。"
 locale: "zh-tw"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "8dfe7dcf61791037"
+canonicalSha256: "25751323b195cc18"
 slug: "/zh-tw/docs/tutorials/testing-walkthrough"
 ---
 
@@ -13,6 +13,25 @@ slug: "/zh-tw/docs/tutorials/testing-walkthrough"
 這是一份動手實作教學：我們將建立一個小型的文字工具套件（cog），並讓它的測試套件從單一的基礎斷言，一路成長為涵蓋性質測試（property-based testing）、參數化測試案例、迴歸鎖定、基準測試（benchmark）與 CI 輸出的完整套件。每段程式碼片段都能在隨附發行的 `verum` 執行檔上編譯通過——不含任何假想語法。
 
 如果你想要查閱參考資料而非逐步實作，請直接前往 **[工具 → 測試](/zh-tw/docs/tooling/testing)**。
+
+## 快速開始 {#quick-start}
+
+在建立完整的 `verum test` 專案骨架之前，先執行一個自包含的文字工具檢查，展示具體斷言與冪等性（idempotence）性質：
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
 
 ## 環境建置 {#setup}
 

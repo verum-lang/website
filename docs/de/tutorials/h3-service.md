@@ -4,7 +4,7 @@ title: Einen verifizierten HTTP/3-Dienst bauen
 description: "Durchgehender Praxisleitfaden — TLS-1.3-Zertifikatseinrichtung, QUIC-Server-Bindung, Anfrageverarbeitung, Streaming und Observability — auf dem reinen Verum-Weft- und HTTP/3-Stack."
 locale: "de"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d56a3b2f15c8f805"
+canonicalSha256: "7496e9b160b85dac"
 slug: "/de/docs/tutorials/h3-service"
 ---
 
@@ -35,6 +35,39 @@ Der gesamte Stack besteht aus reinem Verum — ohne externe TLS- oder
 QUIC-Bibliothek. Jedes Byte auf der Leitung läuft durch
 `core.net.tls13.handshake`, `core.net.quic.frame` und `core.net.h3.qpack`,
 abgesichert durch die Verifikationstheoreme V1–V10.
+
+## Schnellstart {#quick-start}
+
+Testen Sie den reinen HTTP/3-Route-Handler von `tickr` und den verfeinerten
+Domänentyp `TopicName` offline, bevor Sie TLS und UDP-Sockets verdrahten:
+
+```verum
+mount core.net.h3.request.{H3Request, H3Response};
+
+type TopicName is Text { self.len() > 0 };
+
+fn route_tickr(req: H3Request) -> H3Response {
+    let (_, _, _, path, _, _) = req.into_parts();
+    if path == "/health" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else if path == "/metrics" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else {
+        H3Response.status(404_u16)
+    }
+}
+
+fn main() {
+    let topic: TopicName = "orders.v1";
+    assert_eq(topic, "orders.v1");
+
+    let health = route_tickr(H3Request.get("tickr.local", "/health"));
+    assert_eq(health.status, 200_u16);
+    let miss = route_tickr(H3Request.get("tickr.local", "/unknown"));
+    assert_eq(miss.status, 404_u16);
+    print(f"h3-service ok: health={health.status}, miss={miss.status}");
+}
+```
 
 ## 1. Grundgerüst anlegen {#1-scaffold}
 

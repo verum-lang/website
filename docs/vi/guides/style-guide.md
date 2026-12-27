@@ -4,7 +4,7 @@ title: Hướng dẫn phong cách
 description: Đặt tên, định dạng, import, thành ngữ — các quy ước mà thư viện chuẩn tuân theo.
 locale: "vi"
 canonicalId: "guides/style-guide"
-canonicalSha256: "08356a89531bbc36"
+canonicalSha256: "f48051facee65a43"
 slug: "/vi/docs/guides/style-guide"
 ---
 
@@ -12,6 +12,36 @@ slug: "/vi/docs/guides/style-guide"
 
 Các quy ước được `core/` và chính trình biên dịch sử dụng. Được áp dụng tự động bởi
 `verum fmt`; được cưỡng chế (có hỗ trợ ghi đè) bởi `verum lint`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Đoạn mã tham chiếu tuân theo mọi quy tắc đặt tên và định dạng trong hướng dẫn này
+(hằng số `SCREAMING_SNAKE_CASE`, kiểu và biến thể `UpperCamelCase`,
+hàm `snake_case`, và khớp biến thể có định danh đầy đủ):
+
+```verum
+const MAX_RETRIES: Int = 3;
+
+type JobId is (Int);
+
+type JobStatus is Queued | Running | Completed(Int);
+
+fn format_job(id: JobId, status: &JobStatus) -> Text {
+    match status {
+        JobStatus.Queued => f"job#{id.0}:queued",
+        JobStatus.Running => f"job#{id.0}:running",
+        JobStatus.Completed(ms) => f"job#{id.0}:done({ms}ms)",
+    }
+}
+
+fn main() {
+    let id = JobId(42);
+    let summary = format_job(id, &JobStatus.Completed(18));
+    assert_eq(MAX_RETRIES, 3);
+    assert_eq(summary, "job#42:done(18ms)");
+    print(f"style-guide ok: {summary}");
+}
+```
 
 ## Bảng tra nhanh phong cách {#style-cheat-sheet}
 

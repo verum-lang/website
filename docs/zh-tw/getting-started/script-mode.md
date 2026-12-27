@@ -4,7 +4,7 @@ title: 指令碼模式
 description: 具備零樣板程式碼、行內求值、按需載入預載環境、結束代碼傳播、細粒度權限，以及直譯器或原生 AOT 執行的單檔案 Verum 指令碼。
 locale: "zh-tw"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "6018053a3d247233"
+canonicalSha256: "fe391abadaafbd1e"
 slug: "/zh-tw/docs/getting-started/script-mode"
 ---
 
@@ -18,6 +18,26 @@ Verum 指令碼是包含頂層陳述式的單一 `.vr` 檔案。
 以及剖析器、CLI 與執行時期所強制執行的契約。
 
 ---
+
+## 快速開始 {#quick-start}
+
+將這個獨立檔案儲存為 `squares.vr`，並直接使用 `verum run squares.vr` 執行——不需要 `Verum.toml` 資訊清單：
+
+```verum
+fn sum_squares(nums: &List<Int>) -> Int {
+    let mut total = 0;
+    for n in nums {
+        total += n * n;
+    }
+    total
+}
+
+fn main() {
+    let values = List.from([1, 2, 3, 4]);
+    assert_eq(sum_squares(&values), 30);
+    print(f"script-mode ok: sum_squares={sum_squares(&values)}");
+}
+```
 
 ## 原始碼形式與執行後端 {#two-execution-roles-three-invocation-modes}
 

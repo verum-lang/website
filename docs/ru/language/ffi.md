@@ -4,7 +4,7 @@ title: FFI
 description: "Документация Verum: FFI."
 locale: "ru"
 canonicalId: "language/ffi"
-canonicalSha256: "edca422c19e46484"
+canonicalSha256: "aff3c97e709806c1"
 slug: "/ru/docs/language/ffi"
 ---
 
@@ -15,6 +15,29 @@ Verum говорит на C. Каждая граница FFI используе�
 маршалинг. Это **семантическая честность**, применённая к взаимодействию с
 внешним кодом: граница представляет собой контракт системного уровня, и
 Verum отказывается делать вид, будто это не так.
+
+## Быстрый старт {#quick-start}
+
+Определите совместимую с C ABI `@repr(C)`-запись (`CMetrics`) с полями FFI
+фиксированной ширины (`Int64`, `Float64`), готовую пересекать границу `extern "C"`:
+
+```verum
+@repr(C)
+type CMetrics is {
+    samples: Int64,
+    sum: Float64,
+};
+
+fn mean_c(m: &CMetrics) -> Float64 {
+    if m.samples == 0 { 0.0 } else { m.sum / (m.samples as Float64) }
+}
+
+fn main() {
+    let m = CMetrics { samples: 4, sum: 10.0 };
+    assert_eq(mean_c(&m), 2.5);
+    print(f"ffi-lang ok: mean={mean_c(&m)}");
+}
+```
 
 ## Блоки `extern "C"` {#extern-c-blocks}
 

@@ -4,7 +4,7 @@ title: Устранение неполадок
 description: Частые ошибки и способы их устранения.
 locale: "ru"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "7aef87050477d609"
+canonicalSha256: "3ae344cde9971f0e"
 slug: "/ru/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,30 @@ slug: "/ru/docs/guides/troubleshooting"
 Краткие рецепты для типовых сбоев. Чтобы получить справку по конкретному коду
 диагностики, выполните `verum explain E####` (например, `verum explain E310` или
 `verum explain E0601`).
+
+## Быстрый старт {#quick-start}
+
+Делайте выражения `match` исчерпывающими по всем вариантам суммы типов, чтобы
+компилятор никогда не выдавал ошибку `E0601`:
+
+```verum
+type Mode is Fast | Safe | Strict;
+
+fn timeout_ms(mode: Mode) -> Int {
+    match mode {
+        Mode.Fast => 50,
+        Mode.Safe => 500,
+        Mode.Strict => 5000,
+    }
+}
+
+fn main() {
+    assert_eq(timeout_ms(Mode.Fast), 50);
+    assert_eq(timeout_ms(Mode.Safe), 500);
+    assert_eq(timeout_ms(Mode.Strict), 5000);
+    print(f"troubleshooting ok: strict={timeout_ms(Mode.Strict)}ms");
+}
+```
 
 ## Быстрая диагностика — от симптома к команде {#symptom-to-command}
 

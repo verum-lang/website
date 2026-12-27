@@ -4,7 +4,7 @@ title: Пошаговое руководство по тестированию
 description: "Документация Verum: пошаговое руководство по тестированию."
 locale: "ru"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "8dfe7dcf61791037"
+canonicalSha256: "25751323b195cc18"
 slug: "/ru/docs/tutorials/testing-walkthrough"
 ---
 
@@ -18,6 +18,27 @@ CI. Каждый фрагмент компилируется поставляе�
 
 Если вам нужен справочник вместо пошагового пути, переходите к **[Инструментарий
 → Тестирование](/ru/docs/tooling/testing)**.
+
+## Быстрый старт {#quick-start}
+
+Запустите автономную проверку текстовой утилиты, демонстрирующую как конкретные
+утверждения, так и свойство идемпотентности, до создания каркаса полноценного
+проекта `verum test`:
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
 
 ## Подготовка {#setup}
 

@@ -4,7 +4,7 @@ title: Rozwiązywanie problemów
 description: Najczęstsze błędy i sposoby ich rozwiązywania.
 locale: "pl"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "7aef87050477d609"
+canonicalSha256: "3ae344cde9971f0e"
 slug: "/pl/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,30 @@ slug: "/pl/docs/guides/troubleshooting"
 Krótkie recepty na typowe błędy. Aby uzyskać opis konkretnego kodu diagnostycznego,
 uruchom `verum explain E####` (na przykład `verum explain E310` lub
 `verum explain E0601`).
+
+## Szybki start {#quick-start}
+
+Dbaj o to, by wyrażenia `match` wyczerpująco obsługiwały każdy wariant typu
+sumarycznego, dzięki czemu kompilator nigdy nie zgłosi błędu `E0601`:
+
+```verum
+type Mode is Fast | Safe | Strict;
+
+fn timeout_ms(mode: Mode) -> Int {
+    match mode {
+        Mode.Fast => 50,
+        Mode.Safe => 500,
+        Mode.Strict => 5000,
+    }
+}
+
+fn main() {
+    assert_eq(timeout_ms(Mode.Fast), 50);
+    assert_eq(timeout_ms(Mode.Safe), 500);
+    assert_eq(timeout_ms(Mode.Strict), 5000);
+    print(f"troubleshooting ok: strict={timeout_ms(Mode.Strict)}ms");
+}
+```
 
 ## Szybka diagnoza — od objawu do polecenia {#symptom-to-command}
 

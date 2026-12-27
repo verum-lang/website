@@ -4,7 +4,7 @@ title: Doğrusal ve Afin Türler
 description: "Çalışma zamanı maliyeti olmadan derleme zamanında uygulanan, tür düzeyinde tam bir kez ve en fazla bir kez kaynak kullanımı."
 locale: "tr"
 canonicalId: "language/linearity"
-canonicalSha256: "a943b37979380212"
+canonicalSha256: "3f383a4678353520"
 slug: "/tr/docs/language/linearity"
 ---
 
@@ -21,6 +21,29 @@ type Point is { x: Int, y: Int };        // sıradan — serbestçe kopyalanır/
 :::caution{title="Kaynak temizliği"}
 Kaynak niteleyicileri bir değerin nasıl kullanılabileceğini kısıtlar; tek başlarına, yıkıcısının her yürütme yolunda doğru şekilde çalıştığını garanti etmezler. Hem yorumlayıcı hem de yerel AOT, sahiplenilmiş afin ve doğrusal demet parçalamasını (`let (key, value) = entry;`, kısmi `(key, _)` dahil) destekler ve yorumlayıcı çözümlenmiş afin yerellerden kayıtlara ve varyantlara aktarımları destekler. Genel çağrılar, havuz sahipliği ve yerel programlarda genel otomatik yıkım hâlâ eksiktir. Bir tutamacı kapatmak veya bir kilidi serbest bırakmak için kapsam çıkışına güvenmeden önce ilgili API'nin temizleme sözleşmesini kontrol edin. Bkz. [uygulama durumu](#implementation-status).
 :::
+
+## Hızlı Başlangıç {#quick-start}
+
+`redeem` tarafından tam olarak bir kez tüketilmesi gereken bir `linear` kaynağın (`OneTimeTicket`) yanında bir `affine` kaynak (kapsam çıkışında güvenle bırakılan) bildirin:
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
 
 ## Neden doğrusallık? {#why-linearity}
 

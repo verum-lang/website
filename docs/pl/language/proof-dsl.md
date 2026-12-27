@@ -4,7 +4,7 @@ title: "DSL dowodowy"
 description: "Twierdzenia, lematy, taktyki i dowody rachunkowe w języku Verum."
 locale: "pl"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "32c2b6006b16ec6a"
+canonicalSha256: "2fce00d45e3ceaf9"
 slug: "/pl/docs/language/proof-dsl"
 ---
 
@@ -32,6 +32,30 @@ fn probe() -> Int {
 Wykrywane są wyłącznie błędy składniowe — parser wchodzi do wnętrza ciała. Dlatego czysty wynik `verum check` dla pliku zawierającego taktykę nic nie mówi o tym, do czego odwołuje się ciało taktyki ani czy zgadzają się jej typy. Ciała taktyk na tej stronie należy traktować jako ilustrację ich kształtu i nie oczekiwać pomocy kompilatora podczas pisania własnych.
 
 :::
+
+## Szybki start {#quick-start}
+
+Sformułuj `theorem` oraz `lemma` rozstrzygane automatycznie przez `proof by auto`
+wraz z uruchamialną funkcją `fn main()` sprawdzającą te tożsamości na
+konkretnych liczbach całkowitych:
+
+```verum
+theorem add_zero_right(n: Int): n + 0 == n {
+    proof by auto
+}
+
+lemma add_comm(a: Int, b: Int): a + b == b + a {
+    proof by auto
+}
+
+fn main() {
+    let a = 14;
+    let b = 28;
+    assert_eq(a + 0, a);
+    assert_eq(a + b, b + a);
+    print(f"proof-dsl ok: {a + b}");
+}
+```
 
 ## Pięć form deklaracji {#five-declaration-forms}
 

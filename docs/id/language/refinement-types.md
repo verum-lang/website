@@ -4,7 +4,7 @@ title: Tipe Penyempurnaan
 description: "Dokumentasi Verum: Tipe Penyempurnaan."
 locale: "id"
 canonicalId: "language/refinement-types"
-canonicalSha256: "c8e24e12044d80aa"
+canonicalSha256: "e5e1fa91fad18b55"
 slug: "/id/docs/language/refinement-types"
 ---
 
@@ -14,6 +14,27 @@ slug: "/id/docs/language/refinement-types"
 dipenuhi oleh setiap nilai bertipe tersebut. Predikat ditulis dalam
 fragmen penyempurnaan Verum — himpunan bagian yang dapat diputuskan (decidable) yang dapat
 dinalar langsung oleh lapisan SMT.
+
+## Mulai cepat {#quick-start}
+
+Nyatakan prakondisi kepositifan dan pembagian tak-nol secara langsung sebagai tipe
+penyempurnaan (`Positive`, `NonZero`) yang diverifikasi pada waktu kompilasi:
+
+```verum
+type Positive is Int { self > 0 };
+type NonZero is Int { self != 0 };
+
+fn safe_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let n: Positive = 24;
+    let d: NonZero = 6;
+    assert_eq(safe_div(n, d), 4);
+    print(f"refinement-types ok: {safe_div(n, d)}");
+}
+```
 
 ## Sintaks {#syntax}
 

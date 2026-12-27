@@ -4,7 +4,7 @@ title: 테스팅 워크스루
 description: "Verum 문서: 테스팅 워크스루."
 locale: "ko"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "8dfe7dcf61791037"
+canonicalSha256: "25751323b195cc18"
 slug: "/ko/docs/tutorials/testing-walkthrough"
 ---
 
@@ -13,6 +13,26 @@ slug: "/ko/docs/tutorials/testing-walkthrough"
 실습 튜토리얼입니다. 작은 텍스트 유틸리티 cog를 만들고, 단순한 어설션 하나에서 시작해 속성 기반 테스트, 매개변수화된 케이스, 회귀 잠금, 벤치마크, CI 출력까지 테스트 스위트를 확장해 봅니다. 모든 코드 스니펫은 배포된 `verum` 바이너리에서 그대로 컴파일되며, 가상의 문법은 전혀 사용하지 않습니다.
 
 여정 대신 레퍼런스를 바로 보고 싶다면 **[도구 → 테스팅](/ko/docs/tooling/testing)**으로 이동하십시오.
+
+## 빠른 시작 {#quick-start}
+
+전체 `verum test` 프로젝트를 스캐폴딩하기 전에, 구체적인 단언과 멱등성(idempotence)
+속성을 모두 보여 주는 독립 실행형 텍스트 유틸리티 검사를 실행해 보십시오:
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
 
 ## 환경 설정 {#setup}
 

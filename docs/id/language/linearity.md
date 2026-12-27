@@ -4,7 +4,7 @@ title: "Tipe Linear & Afine"
 description: "Sumber daya tepat-satu-kali dan paling-banyak-satu-kali pada tingkat tipe, ditegakkan pada waktu kompilasi tanpa biaya waktu-jalan."
 locale: "id"
 canonicalId: "language/linearity"
-canonicalSha256: "a943b37979380212"
+canonicalSha256: "3f383a4678353520"
 slug: "/id/docs/language/linearity"
 ---
 
@@ -32,6 +32,30 @@ otomatis secara umum pada program asli masih belum lengkap. Periksa kontrak
 pembersihan API yang bersangkutan sebelum mengandalkan keluarnya cakupan untuk menutup pegangan atau
 melepaskan kunci. Lihat [status implementasi](#implementation-status).
 :::
+
+## Mulai cepat {#quick-start}
+
+Deklarasikan sumber daya `affine` (dibuang secara aman saat keluar cakupan) bersama sumber daya
+`linear` (`OneTimeTicket`) yang harus dikonsumsi tepat satu kali oleh `redeem`:
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
 
 ## Mengapa linearitas? {#why-linearity}
 

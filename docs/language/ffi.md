@@ -12,6 +12,29 @@ marshalling. This is **semantic honesty** applied to interop: the
 boundary is a system-level contract, and Verum refuses to pretend
 otherwise.
 
+## Quick Start {#quick-start}
+
+Define a C-ABI-compatible `@repr(C)` record (`CMetrics`) with fixed-width FFI
+fields (`Int64`, `Float64`) ready to cross an `extern "C"` boundary:
+
+```verum
+@repr(C)
+type CMetrics is {
+    samples: Int64,
+    sum: Float64,
+};
+
+fn mean_c(m: &CMetrics) -> Float64 {
+    if m.samples == 0 { 0.0 } else { m.sum / (m.samples as Float64) }
+}
+
+fn main() {
+    let m = CMetrics { samples: 4, sum: 10.0 };
+    assert_eq(mean_c(&m), 2.5);
+    print(f"ffi-lang ok: mean={mean_c(&m)}");
+}
+```
+
 ## `extern "C"` blocks
 
 ```verum

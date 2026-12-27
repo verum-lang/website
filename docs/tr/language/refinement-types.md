@@ -4,7 +4,7 @@ title: İyileştirme Türleri
 description: "Verum dokümantasyonu: İyileştirme Türleri."
 locale: "tr"
 canonicalId: "language/refinement-types"
-canonicalSha256: "c8e24e12044d80aa"
+canonicalSha256: "e5e1fa91fad18b55"
 slug: "/tr/docs/language/refinement-types"
 ---
 
@@ -14,6 +14,26 @@ Bir **iyileştirme türü**, o türdeki her değerin sağlaması gereken bir
 yüklemle birlikte bir türdür. Yüklemler Verum’un iyileştirme parçasında —
 SMT katmanının doğrudan akıl yürütebildiği karar verilebilir bir alt
 kümede — yazılır.
+
+## Hızlı Başlangıç {#quick-start}
+
+Pozitiflik ve sıfırdan farklı bölme ön koşullarını doğrudan derleme zamanında doğrulanan iyileştirme türleri (`Positive`, `NonZero`) olarak kodlayın:
+
+```verum
+type Positive is Int { self > 0 };
+type NonZero is Int { self != 0 };
+
+fn safe_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let n: Positive = 24;
+    let d: NonZero = 6;
+    assert_eq(safe_div(n, d), 4);
+    print(f"refinement-types ok: {safe_div(n, d)}");
+}
+```
 
 ## Sözdizimi {#syntax}
 

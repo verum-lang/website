@@ -4,13 +4,36 @@ title: Genel Türler
 description: "Tür parametreleri, sınırlar, yüksek mertebeli türler (HKT), varoluşsal türler, kind açıklamaları, bağlam çok biçimliliği ve evren çok biçimliliği."
 locale: "tr"
 canonicalId: "language/generics"
-canonicalSha256: "2e9f4828891724e1"
+canonicalSha256: "73d5a676cdc0ba5d"
 slug: "/tr/docs/language/generics"
 ---
 
 # Genel Türler {#generics}
 
 Verum'daki genel türler (generics), öğeleri **türler**, **derleme zamanı değerleri**, **kind'lar**, **bağlamlar** ve (nadiren) **evren düzeyleri** ile parametrelendirir. Bu sayfa her biçimi tek tek ele alır.
+
+## Hızlı Başlangıç {#quick-start}
+
+Sıfır maliyetli tekbiçimlendirme ile çözümlenen bir kaydı (`BoxPair<A, B>`) ve kısıtlanmış bir işlevi (`max_of<T: Ord>`) parametrelendirin:
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
 
 ## Bir bakışta parametre türleri {#parameter-kinds-at-a-glance}
 

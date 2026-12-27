@@ -4,7 +4,7 @@ title: Tür Zorlama İşaretçileri
 description: "Bir türün derleyicinin türler arası zorlamalarına nasıl dahil olduğu — ve kapsayıcıların neden asla dahil olmaması gerektiği."
 locale: "tr"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "3d8b4d288c969b22"
+canonicalSha256: "4f5395a365b236d0"
 slug: "/tr/docs/language/coercion-markers"
 ---
 
@@ -31,6 +31,28 @@ takes_int(Fd(7))   // 8
 
 İşaretçiler yalnızca standart kütüphanenin türleri için değil, kendi
 türleriniz için de çalışır.
+
+## Hızlı Başlangıç {#quick-start}
+
+Özel bir yeni türü (`CustomFd`), `implement IntCoercible for CustomFd {}` ile tamsayı tür zorlamasına açıkça dahil edin:
+
+```verum
+mount core.base.coercion.{IntCoercible};
+
+type CustomFd is (Int);
+
+implement IntCoercible for CustomFd {}
+
+fn next_fd(n: Int) -> Int {
+    n + 1
+}
+
+fn main() {
+    let fd = CustomFd(7);
+    assert_eq(next_fd(fd), 8);
+    print(f"coercion-markers ok: next={next_fd(fd)}");
+}
+```
 
 ## İşaretçiler {#the-markers}
 

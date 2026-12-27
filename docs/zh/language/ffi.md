@@ -4,13 +4,35 @@ title: FFI（外部函数接口）
 description: "Verum 文档：外部函数接口（FFI）。"
 locale: "zh"
 canonicalId: "language/ffi"
-canonicalSha256: "edca422c19e46484"
+canonicalSha256: "aff3c97e709806c1"
 slug: "/zh/docs/language/ffi"
 ---
 
 # 外部函数接口 {#foreign-function-interface}
 
 Verum 直接使用 C 的语言契约。每个 FFI 边界都采用 C ABI——既不是 C++，也不是 Rust 的 `extern "Rust"`，更不是隐藏数据编组的高层绑定。这就是应用于互操作的**语义诚实（semantic honesty）**：边界是一个系统级契约，Verum 拒绝将其伪装成其他形式。
+
+## 快速开始 {#quick-start}
+
+定义一个兼容 C ABI 的 `@repr(C)` 记录（`CMetrics`），其中包含可跨越 `extern "C"` 边界的定长 FFI 字段（`Int64`、`Float64`）：
+
+```verum
+@repr(C)
+type CMetrics is {
+    samples: Int64,
+    sum: Float64,
+};
+
+fn mean_c(m: &CMetrics) -> Float64 {
+    if m.samples == 0 { 0.0 } else { m.sum / (m.samples as Float64) }
+}
+
+fn main() {
+    let m = CMetrics { samples: 4, sum: 10.0 };
+    assert_eq(mean_c(&m), 2.5);
+    print(f"ffi-lang ok: mean={mean_c(&m)}");
+}
+```
 
 ## `extern "C"` 块 {#extern-c-blocks}
 

@@ -4,7 +4,7 @@ title: FFI
 description: "Documentation Verum : FFI."
 locale: "fr"
 canonicalId: "language/ffi"
-canonicalSha256: "edca422c19e46484"
+canonicalSha256: "aff3c97e709806c1"
 slug: "/fr/docs/language/ffi"
 ---
 
@@ -15,6 +15,30 @@ l’`extern "Rust"` de Rust, ni une liaison de plus haut niveau qui masque le
 marshalling. C’est l’**honnêteté sémantique** appliquée à l’interopérabilité :
 la frontière est un contrat au niveau système, et Verum refuse de faire
 semblant qu’il en soit autrement.
+
+## Démarrage rapide {#quick-start}
+
+Définissez un enregistrement `@repr(C)` compatible avec l’ABI C (`CMetrics`),
+doté de champs FFI de largeur fixe (`Int64`, `Float64`) prêts à franchir une
+frontière `extern "C"` :
+
+```verum
+@repr(C)
+type CMetrics is {
+    samples: Int64,
+    sum: Float64,
+};
+
+fn mean_c(m: &CMetrics) -> Float64 {
+    if m.samples == 0 { 0.0 } else { m.sum / (m.samples as Float64) }
+}
+
+fn main() {
+    let m = CMetrics { samples: 4, sum: 10.0 };
+    assert_eq(mean_c(&m), 2.5);
+    print(f"ffi-lang ok: mean={mean_c(&m)}");
+}
+```
 
 ## Blocs `extern "C"` {#extern-c-blocks}
 

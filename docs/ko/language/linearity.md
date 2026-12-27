@@ -4,7 +4,7 @@ title: 선형 및 아핀 타입
 description: "정확히 한 번(linear) 또는 최대 한 번(affine) 사용하는 리소스를 타입 수준에서 표현하며, 런타임 비용 없이 컴파일 타임에 강제합니다."
 locale: "ko"
 canonicalId: "language/linearity"
-canonicalSha256: "a943b37979380212"
+canonicalSha256: "3f383a4678353520"
 slug: "/ko/docs/language/linearity"
 ---
 
@@ -21,6 +21,29 @@ type Point is { x: Int, y: Int };        // 일반 타입 — 자유롭게 복�
 :::caution{title="리소스 정리"}
 리소스 수식자는 값이 사용될 수 있는 횟수를 제약할 뿐, 그 자체로 모든 실행 경로에서 소멸자가 올바르게 실행됨을 보장하지는 않습니다. 인터프리터와 네이티브 AOT 모두 소유된 아핀/선형 튜플 구조 분해(`let (key, value) = entry;`, 부분 패턴 `(key, _)` 포함)를 지원하며, 인터프리터는 해석된 아핀 지역 변수를 레코드와 배리언트로 이전하는 것도 지원합니다. 제네릭 호출, 풀(pool) 소유권, 그리고 네이티브 프로그램에서의 일반적인 자동 소멸은 아직 불완전합니다. 스코프 종료 시 핸들을 닫거나 락을 해제하는 동작에 의존하기 전에 해당 API의 정리 계약을 확인하십시오. [구현 상태](#implementation-status)를 참고하십시오.
 :::
+
+## 빠른 시작 {#quick-start}
+
+스코프 종료 시 안전하게 드롭되는 `affine` 리소스와 함께, `redeem`에 의해 정확히 한 번 소비되어야 하는 `linear` 리소스(`OneTimeTicket`)를 선언합니다:
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
 
 ## 왜 선형성인가? {#why-linearity}
 

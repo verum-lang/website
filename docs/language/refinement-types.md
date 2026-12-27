@@ -11,6 +11,27 @@ value of that type must satisfy. Predicates are written in the
 refinement fragment of Verum — a decidable subset that the SMT layer
 can reason about directly.
 
+## Quick Start {#quick-start}
+
+Encode positivity and non-zero division preconditions directly as refinement
+types (`Positive`, `NonZero`) verified at compile time:
+
+```verum
+type Positive is Int { self > 0 };
+type NonZero is Int { self != 0 };
+
+fn safe_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let n: Positive = 24;
+    let d: NonZero = 6;
+    assert_eq(safe_div(n, d), 4);
+    print(f"refinement-types ok: {safe_div(n, d)}");
+}
+```
+
 ## Syntax
 
 Three equivalent forms:

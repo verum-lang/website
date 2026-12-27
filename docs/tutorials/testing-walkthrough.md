@@ -15,6 +15,26 @@ no hypothetical syntax.
 If you want the reference instead of the journey, jump to **[Tooling
 → Testing](/docs/tooling/testing)**.
 
+## Quick Start {#quick-start}
+
+Run a self-contained text-utility check demonstrating both concrete assertions
+and an idempotence property before scaffolding a full `verum test` project:
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
+
 ## Setup
 
 ```bash

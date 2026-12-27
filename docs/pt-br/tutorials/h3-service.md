@@ -4,7 +4,7 @@ title: "Construa um serviço HTTP/3 verificado"
 description: Passo a passo completo — configuração de certificado TLS 1.3, vinculação de servidor QUIC, tratamento de requisições, streaming e observabilidade — na pilha Weft e HTTP/3 em Verum puro.
 locale: "pt-br"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d56a3b2f15c8f805"
+canonicalSha256: "7496e9b160b85dac"
 slug: "/pt-br/docs/tutorials/h3-service"
 ---
 
@@ -35,6 +35,39 @@ Toda a pilha é em Verum puro — nenhuma biblioteca TLS ou QUIC externa.
 Cada byte na rede passa por `core.net.tls13.handshake`,
 `core.net.quic.frame` e `core.net.h3.qpack`, respaldados pelos teoremas
 de verificação V1–V10.
+
+## Início rápido {#quick-start}
+
+Exercite offline o manipulador de rotas HTTP/3 puro do `tickr` e o tipo de
+domínio refinado `TopicName` antes de conectar TLS e soquetes UDP:
+
+```verum
+mount core.net.h3.request.{H3Request, H3Response};
+
+type TopicName is Text { self.len() > 0 };
+
+fn route_tickr(req: H3Request) -> H3Response {
+    let (_, _, _, path, _, _) = req.into_parts();
+    if path == "/health" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else if path == "/metrics" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else {
+        H3Response.status(404_u16)
+    }
+}
+
+fn main() {
+    let topic: TopicName = "orders.v1";
+    assert_eq(topic, "orders.v1");
+
+    let health = route_tickr(H3Request.get("tickr.local", "/health"));
+    assert_eq(health.status, 200_u16);
+    let miss = route_tickr(H3Request.get("tickr.local", "/unknown"));
+    assert_eq(miss.status, 404_u16);
+    print(f"h3-service ok: health={health.status}, miss={miss.status}");
+}
+```
 
 ## 1. Estrutura inicial {#1-scaffold}
 

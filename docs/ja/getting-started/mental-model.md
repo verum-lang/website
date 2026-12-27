@@ -4,13 +4,47 @@ title: メンタルモデルとロゼッタストーン
 description: Rust、TypeScript、Go、または C++ からの移行ガイド — 並置構文マップと Verum における 5 つの主要なパラダイムシフト。
 locale: "ja"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "9df0ae1e14a7789d"
+canonicalSha256: "832cc84ad849ebd6"
 slug: "/ja/docs/getting-started/mental-model"
 ---
 
 # メンタルモデルとロゼッタストーン {#mental-model-rosetta-stone}
 
 すでに Rust、TypeScript、Go、または C++ を書いているなら、Verum の制御フローとデータモデリングのほとんどはすでに馴染みがあるはずです。最短で生産性を高めるには、表層構文を一度対応づけたうえで、Verum が意図的に異なる設計トレードオフを選んでいる 5 つのポイントを押さえるのが近道です。
+
+## クイックスタート {#quick-start}
+
+Verum の統一された `type ... is` 構文（ニュータイプ、レコード型、直和型）、セマンティックコレクション（`List`、`Text`）、`is` パターン判定、および `f"..."` 文字列補間を 1 つの実行可能なプログラムで確認できます。
+
+```verum
+type UserId is (Int);
+
+type Account is {
+    id: UserId,
+    name: Text,
+    roles: List<Text>,
+};
+
+type Access is Granted | Denied(Text);
+
+fn check_admin(a: &Account) -> Access {
+    if a.roles.contains(&"admin") {
+        Access.Granted
+    } else {
+        Access.Denied(f"{a.name} lacks admin role")
+    }
+}
+
+fn main() {
+    let acct = Account {
+        id: UserId(101),
+        name: "Ada",
+        roles: List.from(["admin", "reviewer"]),
+    };
+    assert(check_admin(&acct) is Access.Granted);
+    print(f"mental-model ok: id={acct.id.0}, name={acct.name}");
+}
+```
 
 ## 並置構文ロゼッタストーン {#side-by-side-syntax-rosetta-stone}
 

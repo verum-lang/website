@@ -4,7 +4,7 @@ title: Generik
 description: "Parameter tipe, batasan (bounds), HKT, tipe eksistensial, anotasi kind, polimorfisme konteks, polimorfisme semesta (universe)."
 locale: "id"
 canonicalId: "language/generics"
-canonicalSha256: "2e9f4828891724e1"
+canonicalSha256: "73d5a676cdc0ba5d"
 slug: "/id/docs/language/generics"
 ---
 
@@ -13,6 +13,30 @@ slug: "/id/docs/language/generics"
 Generik di Verum memparameterisasi item berdasarkan **tipe**, **nilai waktu-kompilasi**,
 **kind**, **konteks**, dan (jarang) **tingkat semesta** (*universe levels*). Halaman ini
 membahas setiap bentuknya.
+
+## Mulai cepat {#quick-start}
+
+Parameterisasi sebuah rekaman (`BoxPair<A, B>`) dan fungsi berkendala (`max_of<T: Ord>`)
+yang diselesaikan dengan monomorfisasi tanpa biaya:
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
 
 ## Jenis parameter sekilas {#parameter-kinds-at-a-glance}
 

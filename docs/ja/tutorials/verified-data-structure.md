@@ -4,7 +4,7 @@ title: "検証済みデータ構造"
 description: "ソート済みリストを実装し、そのソート不変条件を SMT で証明します。"
 locale: "ja"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "c1d6e3ec4592c69f"
+canonicalSha256: "93e9acd7ddeaf369"
 slug: "/ja/docs/tutorials/verified-data-structure"
 ---
 
@@ -13,6 +13,51 @@ slug: "/ja/docs/tutorials/verified-data-structure"
 **所要時間: 60 分。前提知識: [篩型](/ja/docs/language/refinement-types)、[段階的検証](/ja/docs/verification/gradual-verification)。**
 
 ここでは、ソート済みであることが型システムによって保証されたリスト `SortedList<T>` を構築します。コンパイラは、すべての変更操作が不変条件を保持することを証明します。
+
+## クイックスタート {#quick-start}
+
+形式的な SMT 証明を追加する前に、中核となるソート済み挿入の不変条件を `fn main()` で直接実行します。
+
+```verum
+type SortedInts is { items: List<Int> };
+
+implement SortedInts {
+    fn new() -> SortedInts {
+        SortedInts { items: List.new() }
+    }
+
+    fn insert(&mut self, value: Int) {
+        let mut idx = 0;
+        while idx < self.items.len() && self.items[idx] < value {
+            idx += 1;
+        }
+        self.items.insert(idx, value);
+    }
+
+    fn is_sorted(&self) -> Bool {
+        let mut i = 1;
+        while i < self.items.len() {
+            if self.items[i - 1] > self.items[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+}
+
+fn main() {
+    let mut s = SortedInts.new();
+    s.insert(30);
+    s.insert(10);
+    s.insert(20);
+    assert(s.is_sorted());
+    assert_eq(s.items[0], 10);
+    assert_eq(s.items[1], 20);
+    assert_eq(s.items[2], 30);
+    print(f"verified-ds ok: len={s.items.len()}");
+}
+```
 
 ## プロジェクトのセットアップ {#project-setup}
 

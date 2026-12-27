@@ -4,11 +4,40 @@ title: Fonctions
 description: "Documentation Verum : Fonctions."
 locale: "fr"
 canonicalId: "language/functions"
-canonicalSha256: "820a99d1647a0b76"
+canonicalSha256: "59f72f6eb206215e"
 slug: "/fr/docs/language/functions"
 ---
 
 # Fonctions {#functions}
+
+## Démarrage rapide {#quick-start}
+
+Combinez une fonction `pure fn`, un paramètre de fonction d’ordre supérieur
+(`fn(Int) -> Int`) et la mise à jour d’un paramètre `&mut` dans un même exemple
+exécutable :
+
+```verum
+pure fn square(n: Int) -> Int {
+    n * n
+}
+
+fn apply_twice(f: fn(Int) -> Int, x: Int) -> Int {
+    f(f(x))
+}
+
+fn bump(counter: &mut Int, delta: Int) -> Int {
+    *counter += delta;
+    *counter
+}
+
+fn main() {
+    assert_eq(apply_twice(square, 3), 81);
+    let mut n = 10;
+    assert_eq(bump(&mut n, 5), 15);
+    assert_eq(n, 15);
+    print(f"functions ok: {apply_twice(square, 3)}, n={n}");
+}
+```
 
 ## Anatomie {#anatomy}
 

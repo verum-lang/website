@@ -4,7 +4,7 @@ title: Yineleyiciler
 description: "Iterator protokolü, tembel bağdaştırıcılar, sonlandırıcılar ve bir kapanış parametresinin kaç yıldız gerektirdiğini belirleyen referans kuralları."
 locale: "tr"
 canonicalId: "language/iterators"
-canonicalSha256: "f2e40477633cb606"
+canonicalSha256: "4ec3b22fbf7a55b6"
 slug: "/tr/docs/language/iterators"
 ---
 
@@ -20,6 +20,45 @@ type Iterator is protocol {
 ```
 
 Bu sayfadaki diğer her şey — bağdaştırıcılar, sonlandırıcılar, `for` döngüleri, liste/küme kavrayışları (comprehensions) — bu tek yöntem üzerine kuruludur. Bu yöntemi uygulayan bir tür, protokolün varsayılan yöntemleri aracılığıyla tüm yüzeyi ek çaba olmadan elde eder.
+
+## Hızlı Başlangıç {#quick-start}
+
+`&List<Int>` üzerinde ödünç alan bir `for` döngüsünün yanında `while let` ile `Maybe` üreten durumlu bir adımleyiciyi çalıştırın:
+
+```verum
+type Countdown is { current: Int };
+
+implement Countdown {
+    fn next_step(&mut self) -> Maybe<Int> {
+        if self.current <= 0 {
+            Maybe.None
+        } else {
+            let v = self.current;
+            self.current -= 1;
+            Maybe.Some(v)
+        }
+    }
+}
+
+fn main() {
+    let mut cd = Countdown { current: 4 };
+    let mut sum = 0;
+    while let Maybe.Some(v) = cd.next_step() {
+        sum += v;
+    }
+    assert_eq(sum, 10);
+
+    let nums = List.from([1, 2, 3, 4, 5, 6]);
+    let mut doubled_evens = 0;
+    for n in &nums {
+        if *n % 2 == 0 {
+            doubled_evens += *n * 2;
+        }
+    }
+    assert_eq(doubled_evens, 24);
+    print(f"iterators ok: sum={sum}, doubled_evens={doubled_evens}");
+}
+```
 
 ## Bir yineleyici edinme {#getting-one}
 

@@ -4,7 +4,7 @@ title: Iterator
 description: "Protokol Iterator, adaptor malas (lazy), terminator, dan aturan referensi yang menentukan berapa banyak tanda bintang yang dibutuhkan parameter closure."
 locale: "id"
 canonicalId: "language/iterators"
-canonicalSha256: "f2e40477633cb606"
+canonicalSha256: "4ec3b22fbf7a55b6"
 slug: "/id/docs/language/iterators"
 ---
 
@@ -20,6 +20,46 @@ type Iterator is protocol {
 ```
 
 Segala hal lain di halaman ini — adaptor, terminator, perulangan `for`, komprehensi — dibangun di atas satu metode tersebut. Tipe yang mengimplementasikannya memperoleh seluruh antarmukanya secara gratis melalui metode bawaan protokol.
+
+## Mulai cepat {#quick-start}
+
+Jalankan *stepper* berstatus yang menghasilkan `Maybe` dengan `while let` bersama perulangan
+`for` yang meminjam atas `&List<Int>`:
+
+```verum
+type Countdown is { current: Int };
+
+implement Countdown {
+    fn next_step(&mut self) -> Maybe<Int> {
+        if self.current <= 0 {
+            Maybe.None
+        } else {
+            let v = self.current;
+            self.current -= 1;
+            Maybe.Some(v)
+        }
+    }
+}
+
+fn main() {
+    let mut cd = Countdown { current: 4 };
+    let mut sum = 0;
+    while let Maybe.Some(v) = cd.next_step() {
+        sum += v;
+    }
+    assert_eq(sum, 10);
+
+    let nums = List.from([1, 2, 3, 4, 5, 6]);
+    let mut doubled_evens = 0;
+    for n in &nums {
+        if *n % 2 == 0 {
+            doubled_evens += *n * 2;
+        }
+    }
+    assert_eq(doubled_evens, 24);
+    print(f"iterators ok: sum={sum}, doubled_evens={doubled_evens}");
+}
+```
 
 ## Mendapatkan iterator {#getting-one}
 

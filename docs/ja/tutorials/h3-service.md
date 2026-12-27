@@ -4,7 +4,7 @@ title: 検証済み HTTP/3 サービスを作る
 description: 純粋 Verum 製 Weft および HTTP/3 スタック上での TLS 1.3 証明書設定、QUIC サーバーバインド、リクエスト処理、ストリーミング、可観測性までのエンドツーエンド解説。
 locale: "ja"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d56a3b2f15c8f805"
+canonicalSha256: "7496e9b160b85dac"
 slug: "/ja/docs/tutorials/h3-service"
 ---
 
@@ -26,6 +26,38 @@ slug: "/ja/docs/tutorials/h3-service"
 - `WeftMetricsRegistry` と `MetricsLayer` で Prometheus メトリクスを公開し、`WeftH3Server` 経由で Weft アプリケーションを HTTP/3 に接続します。
 
 スタック全体が純粋な Verum で実装されており、外部の TLS や QUIC ライブラリは一切使用していません。すべてのワイヤバイトは `core.net.tls13.handshake`、`core.net.quic.frame`、`core.net.h3.qpack` を通過し、いずれも V1–V10 の検証定理によって裏付けられています。
+
+## クイックスタート {#quick-start}
+
+TLS と UDP ソケットを接続する前に、`tickr` の純粋な HTTP/3 ルートハンドラと篩型によるドメイン型 `TopicName` をオフラインで動作確認します。
+
+```verum
+mount core.net.h3.request.{H3Request, H3Response};
+
+type TopicName is Text { self.len() > 0 };
+
+fn route_tickr(req: H3Request) -> H3Response {
+    let (_, _, _, path, _, _) = req.into_parts();
+    if path == "/health" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else if path == "/metrics" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else {
+        H3Response.status(404_u16)
+    }
+}
+
+fn main() {
+    let topic: TopicName = "orders.v1";
+    assert_eq(topic, "orders.v1");
+
+    let health = route_tickr(H3Request.get("tickr.local", "/health"));
+    assert_eq(health.status, 200_u16);
+    let miss = route_tickr(H3Request.get("tickr.local", "/unknown"));
+    assert_eq(miss.status, 404_u16);
+    print(f"h3-service ok: health={health.status}, miss={miss.status}");
+}
+```
 
 ## 1. ひな形を作る {#1-scaffold}
 

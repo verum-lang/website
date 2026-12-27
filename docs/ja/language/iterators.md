@@ -4,7 +4,7 @@ title: イテレータ
 description: "Iterator プロトコル、遅延アダプタ、終端操作、そしてクロージャ引数に必要な * の数を決める参照ルール。"
 locale: "ja"
 canonicalId: "language/iterators"
-canonicalSha256: "f2e40477633cb606"
+canonicalSha256: "4ec3b22fbf7a55b6"
 slug: "/ja/docs/language/iterators"
 ---
 
@@ -20,6 +20,45 @@ type Iterator is protocol {
 ```
 
 このページにある他の機能 — アダプタ、終端操作、`for` ループ、内包表記 — はすべてこの 1 つのメソッドの上に構築されています。`next` を実装するだけで、プロトコルのデフォルトメソッドを通じてすべての機能が自動的に手に入ります。
+
+## クイックスタート {#quick-start}
+
+`&List<Int>` 上の借用 `for` ループとあわせて、`Maybe` を返す状態付きステッパーを `while let` で駆動します:
+
+```verum
+type Countdown is { current: Int };
+
+implement Countdown {
+    fn next_step(&mut self) -> Maybe<Int> {
+        if self.current <= 0 {
+            Maybe.None
+        } else {
+            let v = self.current;
+            self.current -= 1;
+            Maybe.Some(v)
+        }
+    }
+}
+
+fn main() {
+    let mut cd = Countdown { current: 4 };
+    let mut sum = 0;
+    while let Maybe.Some(v) = cd.next_step() {
+        sum += v;
+    }
+    assert_eq(sum, 10);
+
+    let nums = List.from([1, 2, 3, 4, 5, 6]);
+    let mut doubled_evens = 0;
+    for n in &nums {
+        if *n % 2 == 0 {
+            doubled_evens += *n * 2;
+        }
+    }
+    assert_eq(doubled_evens, 24);
+    print(f"iterators ok: sum={sum}, doubled_evens={doubled_evens}");
+}
+```
 
 ## イテレータを取得する {#getting-one}
 

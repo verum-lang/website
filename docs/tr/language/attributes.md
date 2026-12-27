@@ -4,7 +4,7 @@ title: Öznitelikler
 description: "Verum’da derleme zamanı @name açıklamaları: türetmeler, bellek yerleşimi, doğrulama, FFI, optimizasyon, testler ve koşullu derleme."
 locale: "tr"
 canonicalId: "language/attributes"
-canonicalSha256: "ffc3615fe14f30cd"
+canonicalSha256: "dcc57fdaa9cb0238"
 slug: "/tr/docs/language/attributes"
 ---
 
@@ -18,6 +18,32 @@ koşullu derlemeyi denetlerler.
 
 Bu sayfa kullanım kılavuzudur. Öznitelik başına tam tablo ve doğrulama kodları
 için bkz. **[Öznitelik kayıt defteri](/tr/docs/reference/attribute-registry)**.
+
+## Hızlı Başlangıç {#quick-start}
+
+Tek bir çalıştırılabilir dosyada bir tür ve yardımcı işlev üzerinde `@derive(Clone, PartialEq, Eq)`, `@repr(C)` ve `@inline(always)` özniteliklerini birleştirin:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type PacketHeader is {
+    version: UInt16,
+    flags: UInt16,
+};
+
+@inline(always)
+fn is_v2(h: &PacketHeader) -> Bool {
+    h.version == 2_u16
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2_u16, flags: 1_u16 };
+    let copy = hdr.clone();
+    assert(hdr == copy);
+    assert(is_v2(&copy));
+    print(f"attributes ok: v={copy.version}");
+}
+```
 
 ## Sözdizimi {#syntax}
 

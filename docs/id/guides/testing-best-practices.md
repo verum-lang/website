@@ -4,7 +4,7 @@ title: Praktik terbaik pengujian
 description: "Dokumentasi Verum: Praktik terbaik pengujian."
 locale: "id"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "38656efc01dbea6a"
+canonicalSha256: "0f7b1e0d195cf6d9"
 slug: "/id/docs/guides/testing-best-practices"
 ---
 
@@ -27,6 +27,31 @@ Untuk antarmuka yang berhadapan dengan pengguna (perintah, format keluaran,
 basis data regresi), lihat **[Perkakas → Pengujian](/id/docs/tooling/testing)**
 dan **[Perkakas → Pengujian properti](/id/docs/tooling/property-testing)**.
 Halaman ini membahas *cara menggunakannya dengan baik*.
+
+## Mulai cepat {#quick-start}
+
+Jaga pemeriksaan unit tetap deterministik dan berbasis tabel menggunakan fungsi
+bawaan Verum `assert_eq` dan `assert_ne`:
+
+```verum
+fn normalize_tag(raw: &Text) -> Text {
+    raw.trim().to_lowercase()
+}
+
+fn main() {
+    // Table-driven cases verify boundary inputs deterministically
+    let cases = List.from([
+        ("  Alpha ", "alpha"),
+        ("BETA", "beta"),
+        ("v1.0", "v1.0"),
+    ]);
+    for pair in &cases {
+        assert_eq(normalize_tag(&pair.0), pair.1);
+    }
+    assert_ne(normalize_tag(&"alpha"), "beta");
+    print(f"testing-bp ok: cases={cases.len()}");
+}
+```
 
 ## Ringkasan singkat {#tl-dr}
 

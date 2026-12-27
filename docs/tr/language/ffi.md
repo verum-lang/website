@@ -4,7 +4,7 @@ title: FFI
 description: "Verum dokümantasyonu: FFI."
 locale: "tr"
 canonicalId: "language/ffi"
-canonicalSha256: "edca422c19e46484"
+canonicalSha256: "aff3c97e709806c1"
 slug: "/tr/docs/language/ffi"
 ---
 
@@ -15,6 +15,28 @@ Verum, C konuşur. Her FFI sınırı C ABI’sini kullanır — C++ değil, Rust
 bir bağlama da değil. Bu, birlikte çalışabilirliğe uygulanan **anlamsal
 dürüstlüktür**: sınır sistem düzeyinde bir sözleşmedir ve Verum aksini iddia
 etmeyi reddeder.
+
+## Hızlı Başlangıç {#quick-start}
+
+Bir `extern "C"` sınırını geçmeye hazır, sabit genişlikli FFI alanlarına (`Int64`, `Float64`) sahip C-ABI uyumlu bir `@repr(C)` kaydı (`CMetrics`) tanımlayın:
+
+```verum
+@repr(C)
+type CMetrics is {
+    samples: Int64,
+    sum: Float64,
+};
+
+fn mean_c(m: &CMetrics) -> Float64 {
+    if m.samples == 0 { 0.0 } else { m.sum / (m.samples as Float64) }
+}
+
+fn main() {
+    let m = CMetrics { samples: 4, sum: 10.0 };
+    assert_eq(mean_c(&m), 2.5);
+    print(f"ffi-lang ok: mean={mean_c(&m)}");
+}
+```
 
 ## `extern "C"` Blokları {#extern-c-blocks}
 

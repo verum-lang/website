@@ -4,11 +4,38 @@ title: 函式
 description: "Verum 文件：函式。"
 locale: "zh-tw"
 canonicalId: "language/functions"
-canonicalSha256: "820a99d1647a0b76"
+canonicalSha256: "59f72f6eb206215e"
 slug: "/zh-tw/docs/language/functions"
 ---
 
 # 函式 {#functions}
+
+## 快速開始 {#quick-start}
+
+在單一可執行範例中結合 `pure fn`、高階函式參數（`fn(Int) -> Int`）以及 `&mut` 參數更新：
+
+```verum
+pure fn square(n: Int) -> Int {
+    n * n
+}
+
+fn apply_twice(f: fn(Int) -> Int, x: Int) -> Int {
+    f(f(x))
+}
+
+fn bump(counter: &mut Int, delta: Int) -> Int {
+    *counter += delta;
+    *counter
+}
+
+fn main() {
+    assert_eq(apply_twice(square, 3), 81);
+    let mut n = 10;
+    assert_eq(bump(&mut n, 5), 15);
+    assert_eq(n, 15);
+    print(f"functions ok: {apply_twice(square, 3)}, n={n}");
+}
+```
 
 ## 結構剖析 {#anatomy}
 

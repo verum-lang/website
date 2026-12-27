@@ -4,7 +4,7 @@ title: Lineare & affine Typen
 description: Ressourcen für genau einmalige und höchstens einmalige Verwendung auf Typebene, zur Kompilierzeit ohne Laufzeitkosten durchgesetzt.
 locale: "de"
 canonicalId: "language/linearity"
-canonicalSha256: "a943b37979380212"
+canonicalSha256: "3f383a4678353520"
 slug: "/de/docs/language/linearity"
 ---
 
@@ -35,6 +35,31 @@ sich darauf verlassen, dass beim Verlassen des Gültigkeitsbereichs ein Handle
 geschlossen oder eine Sperre freigegeben wird.
 Siehe [Implementierungsstatus](#implementation-status).
 :::
+
+## Schnellstart {#quick-start}
+
+Deklarieren Sie eine `affine`-Ressource (die beim Verlassen des
+Gültigkeitsbereichs sicher verworfen wird) zusammen mit einer `linear`-Ressource
+(`OneTimeTicket`), die genau einmal von `redeem` verbraucht werden muss:
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
 
 ## Warum Linearität? {#why-linearity}
 

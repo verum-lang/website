@@ -4,7 +4,7 @@ title: "Маркери приведення типів"
 description: "Як тип підключає міжтипові приведення компілятора — і чому контейнери ніколи не повинні цього робити."
 locale: "uk"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "3d8b4d288c969b22"
+canonicalSha256: "4f5395a365b236d0"
 slug: "/uk/docs/language/coercion-markers"
 ---
 
@@ -29,6 +29,29 @@ takes_int(Fd(7))   // 8
 ```
 
 Маркери працюють для ваших власних типів, а не лише для типів стандартної бібліотеки.
+
+## Швидкий старт {#quick-start}
+
+Явно підключіть власний новий тип (`CustomFd`) до приведення в цілочисельний тип за допомогою
+`implement IntCoercible for CustomFd {}`:
+
+```verum
+mount core.base.coercion.{IntCoercible};
+
+type CustomFd is (Int);
+
+implement IntCoercible for CustomFd {}
+
+fn next_fd(n: Int) -> Int {
+    n + 1
+}
+
+fn main() {
+    let fd = CustomFd(7);
+    assert_eq(next_fd(fd), 8);
+    print(f"coercion-markers ok: next={next_fd(fd)}");
+}
+```
 
 ## Маркери {#the-markers}
 

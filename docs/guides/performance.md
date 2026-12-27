@@ -10,6 +10,29 @@ Verum code starts fast (LLVM AOT, CBGR escape analysis) and can be
 made very fast with targeted effort. This guide covers how to
 measure and where to spend that effort.
 
+## Quick Start {#quick-start}
+
+Promote hot inner-loop slice or fixed-array parameters explicitly to Tier 1
+`&checked` references so escape analysis guarantees zero CBGR check overhead:
+
+```verum
+fn dot_checked(a: &checked [Float; 4], b: &checked [Float; 4]) -> Float {
+    let mut acc = 0.0;
+    for i in 0..4 {
+        acc += a[i] * b[i];
+    }
+    acc
+}
+
+fn main() {
+    let lhs = [1.0, 2.0, 3.0, 4.0];
+    let rhs = [2.0, 0.5, 1.0, 0.25];
+    let total = dot_checked(&checked lhs, &checked rhs);
+    assert_eq(total, 7.0);
+    print(f"performance ok: dot={total}");
+}
+```
+
 ## The speed of Verum
 
 Expect, out of the box:

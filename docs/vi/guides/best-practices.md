@@ -4,7 +4,7 @@ title: Thực hành tốt nhất
 description: Các mẫu thiết kế mà thư viện chuẩn và mã nguồn Verum thực tế cùng hướng tới.
 locale: "vi"
 canonicalId: "guides/best-practices"
-canonicalSha256: "efe206b7997746bc"
+canonicalSha256: "2afa46aaa69e26e9"
 slug: "/vi/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,41 @@ slug: "/vi/docs/guides/best-practices"
 
 Các thành ngữ và nguyên tắc tổ chức mà người dùng giàu kinh nghiệm cùng hướng tới.
 Ngắn gọn, có chính kiến rõ ràng, kèm lý do cụ thể.
+
+## Bắt đầu nhanh {#quick-start}
+
+Mô hình hóa các bất biến tại ranh giới bằng một kiểu tinh chỉnh gọn nhẹ (`PositiveLimit`), trả về một kiểu tổng lỗi miền định kiểu (`ParseFailure`), và xử lý lỗi tường minh mà không gây hoảng loạn (panic):
+
+```verum
+type PositiveLimit is Int { self > 0 };
+
+type ParseFailure is EmptyInput | TooLarge(Int);
+
+fn parse_limit(raw: &Text, max_allowed: PositiveLimit) -> Result<Int, ParseFailure> {
+    if raw.is_empty() {
+        return Result.Err(ParseFailure.EmptyInput);
+    }
+    let n = raw.parse_int().unwrap_or(0);
+    if n <= 0 {
+        Result.Err(ParseFailure.EmptyInput)
+    } else if n > max_allowed {
+        Result.Err(ParseFailure.TooLarge(n))
+    } else {
+        Result.Ok(n)
+    }
+}
+
+fn main() {
+    let cap: PositiveLimit = 100;
+    let limit = match parse_limit(&"64", cap) {
+        Result.Ok(v) => v,
+        Result.Err(_) => 1,
+    };
+    assert_eq(limit, 64);
+    assert(parse_limit(&"250", cap) is Result.Err(ParseFailure.TooLarge(_)));
+    print(f"best-practices ok: limit={limit}");
+}
+```
 
 ## Từ bài toán đến thành ngữ Verum {#problem-to-idiom}
 

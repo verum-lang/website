@@ -4,7 +4,7 @@ title: Iteratoren
 description: "Das Protokoll Iterator, verzögerte Adapter, Terminatoren und die Referenzregeln, die bestimmen, wie viele Sterne ein Closure-Parameter benötigt."
 locale: "de"
 canonicalId: "language/iterators"
-canonicalSha256: "f2e40477633cb606"
+canonicalSha256: "4ec3b22fbf7a55b6"
 slug: "/de/docs/language/iterators"
 ---
 
@@ -20,6 +20,46 @@ type Iterator is protocol {
 ```
 
 Alles Weitere auf dieser Seite — Adapter, Terminatoren, `for`-Schleifen, Comprehensions — baut auf dieser einen Methode auf. Ein Typ, der sie implementiert, erhält die gesamte Oberfläche über die Standardmethoden des Protokolls kostenlos.
+
+## Schnellstart {#quick-start}
+
+Steuern Sie einen zustandsbehafteten, `Maybe`-liefernden Stepper mit `while let`
+zusammen mit einer ausleihenden `for`-Schleife über `&List<Int>`:
+
+```verum
+type Countdown is { current: Int };
+
+implement Countdown {
+    fn next_step(&mut self) -> Maybe<Int> {
+        if self.current <= 0 {
+            Maybe.None
+        } else {
+            let v = self.current;
+            self.current -= 1;
+            Maybe.Some(v)
+        }
+    }
+}
+
+fn main() {
+    let mut cd = Countdown { current: 4 };
+    let mut sum = 0;
+    while let Maybe.Some(v) = cd.next_step() {
+        sum += v;
+    }
+    assert_eq(sum, 10);
+
+    let nums = List.from([1, 2, 3, 4, 5, 6]);
+    let mut doubled_evens = 0;
+    for n in &nums {
+        if *n % 2 == 0 {
+            doubled_evens += *n * 2;
+        }
+    }
+    assert_eq(doubled_evens, 24);
+    print(f"iterators ok: sum={sum}, doubled_evens={doubled_evens}");
+}
+```
 
 ## Einen Iterator erhalten {#getting-one}
 

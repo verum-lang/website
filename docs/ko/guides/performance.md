@@ -4,7 +4,7 @@ title: 성능
 description: Verum 성능을 측정하고 이해하며 개선하는 방법입니다.
 locale: "ko"
 canonicalId: "guides/performance"
-canonicalSha256: "7b0c648dd7bb84fa"
+canonicalSha256: "90884741bec6061b"
 slug: "/ko/docs/guides/performance"
 ---
 
@@ -13,6 +13,29 @@ slug: "/ko/docs/guides/performance"
 Verum 코드는 기본적으로 빠르게 시작하며(LLVM AOT, CBGR(권한 기반 세대 참조)
 이스케이프 분석), 집중적인 노력을 들이면 매우 빠르게 만들 수 있습니다.
 이 가이드에서는 성능을 측정하는 방법과 어디에 노력을 기울여야 하는지 다룹니다.
+
+## 빠른 시작 {#quick-start}
+
+핫한 내부 루프의 슬라이스 또는 고정 배열 매개변수를 Tier 1 `&checked` 참조로
+명시적으로 승격하여, 이스케이프 분석이 CBGR 검사 오버헤드 0을 보장하도록 합니다:
+
+```verum
+fn dot_checked(a: &checked [Float; 4], b: &checked [Float; 4]) -> Float {
+    let mut acc = 0.0;
+    for i in 0..4 {
+        acc += a[i] * b[i];
+    }
+    acc
+}
+
+fn main() {
+    let lhs = [1.0, 2.0, 3.0, 4.0];
+    let rhs = [2.0, 0.5, 1.0, 0.25];
+    let total = dot_checked(&checked lhs, &checked rhs);
+    assert_eq(total, 7.0);
+    print(f"performance ok: dot={total}");
+}
+```
 
 ## Verum의 속도 {#the-speed-of-verum}
 

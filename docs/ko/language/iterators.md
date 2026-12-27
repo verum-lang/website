@@ -4,7 +4,7 @@ title: 반복자
 description: "Iterator 프로토콜, 지연 어댑터, 종료자, 그리고 클로저 매개변수에 필요한 역참조(*) 개수를 결정하는 참조 규칙을 설명합니다."
 locale: "ko"
 canonicalId: "language/iterators"
-canonicalSha256: "f2e40477633cb606"
+canonicalSha256: "4ec3b22fbf7a55b6"
 slug: "/ko/docs/language/iterators"
 ---
 
@@ -20,6 +20,45 @@ type Iterator is protocol {
 ```
 
 이 문서에서 다루는 나머지 모든 기능(어댑터, 종료자, `for` 루프, 컴프리헨션)은 바로 이 한 가지 메서드를 기반으로 구축됩니다. 이 메서드를 구현한 타입은 프로토콜의 기본 메서드를 통해 전체 인터페이스를 자동으로 얻게 됩니다.
+
+## 빠른 시작 {#quick-start}
+
+`&List<Int>`에 대한 대여 `for` 루프와 함께, 상태를 유지하며 `Maybe`를 반환하는 스텝퍼(stepper)를 `while let`으로 구동합니다:
+
+```verum
+type Countdown is { current: Int };
+
+implement Countdown {
+    fn next_step(&mut self) -> Maybe<Int> {
+        if self.current <= 0 {
+            Maybe.None
+        } else {
+            let v = self.current;
+            self.current -= 1;
+            Maybe.Some(v)
+        }
+    }
+}
+
+fn main() {
+    let mut cd = Countdown { current: 4 };
+    let mut sum = 0;
+    while let Maybe.Some(v) = cd.next_step() {
+        sum += v;
+    }
+    assert_eq(sum, 10);
+
+    let nums = List.from([1, 2, 3, 4, 5, 6]);
+    let mut doubled_evens = 0;
+    for n in &nums {
+        if *n % 2 == 0 {
+            doubled_evens += *n * 2;
+        }
+    }
+    assert_eq(doubled_evens, 24);
+    print(f"iterators ok: sum={sum}, doubled_evens={doubled_evens}");
+}
+```
 
 ## 반복자 얻기 {#getting-one}
 

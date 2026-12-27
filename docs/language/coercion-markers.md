@@ -26,6 +26,29 @@ takes_int(Fd(7))   // 8
 
 Markers work for your own types, not only for the standard library's.
 
+## Quick Start {#quick-start}
+
+Opt a custom newtype (`CustomFd`) into integer coercion explicitly with
+`implement IntCoercible for CustomFd {}`:
+
+```verum
+mount core.base.coercion.{IntCoercible};
+
+type CustomFd is (Int);
+
+implement IntCoercible for CustomFd {}
+
+fn next_fd(n: Int) -> Int {
+    n + 1
+}
+
+fn main() {
+    let fd = CustomFd(7);
+    assert_eq(next_fd(fd), 8);
+    print(f"coercion-markers ok: next={next_fd(fd)}");
+}
+```
+
 ## The markers
 
 | Marker | What implementing it buys | Implement it for |

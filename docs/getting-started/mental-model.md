@@ -11,6 +11,42 @@ of Verum's control flow and data modelling. The fastest way to become
 productive is to map the surface syntax once and understand five places
 where Verum deliberately makes a different design trade-off.
 
+## Quick Start {#quick-start}
+
+See Verum's unified `type ... is` syntax (newtype, record, sum type), semantic
+collections (`List`, `Text`), `is` pattern test, and `f"..."` interpolation in
+one runnable program:
+
+```verum
+type UserId is (Int);
+
+type Account is {
+    id: UserId,
+    name: Text,
+    roles: List<Text>,
+};
+
+type Access is Granted | Denied(Text);
+
+fn check_admin(a: &Account) -> Access {
+    if a.roles.contains(&"admin") {
+        Access.Granted
+    } else {
+        Access.Denied(f"{a.name} lacks admin role")
+    }
+}
+
+fn main() {
+    let acct = Account {
+        id: UserId(101),
+        name: "Ada",
+        roles: List.from(["admin", "reviewer"]),
+    };
+    assert(check_admin(&acct) is Access.Granted);
+    print(f"mental-model ok: id={acct.id.0}, name={acct.name}");
+}
+```
+
 ## Side-by-side syntax Rosetta Stone
 
 Verum uses **one unified `type ... is` form** for records, sum types,

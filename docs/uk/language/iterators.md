@@ -4,7 +4,7 @@ title: "Ітератори"
 description: "Протокол Iterator, ліниві адаптери, термінатори та правила посилань, які визначають, скільки зірочок потрібно параметру замикання."
 locale: "uk"
 canonicalId: "language/iterators"
-canonicalSha256: "f2e40477633cb606"
+canonicalSha256: "4ec3b22fbf7a55b6"
 slug: "/uk/docs/language/iterators"
 ---
 
@@ -20,6 +20,46 @@ type Iterator is protocol {
 ```
 
 Усе інше на цій сторінці — адаптери, термінатори, цикли `for`, генератори — побудоване на цьому єдиному методі. Тип, який реалізує його, отримує всю поверхню безкоштовно через стандартні методи протоколу.
+
+## Швидкий старт {#quick-start}
+
+Керуйте кроковим ітератором зі станом, що повертає `Maybe`, за допомогою `while let` разом із циклом
+`for` із запозиченням по `&List<Int>`:
+
+```verum
+type Countdown is { current: Int };
+
+implement Countdown {
+    fn next_step(&mut self) -> Maybe<Int> {
+        if self.current <= 0 {
+            Maybe.None
+        } else {
+            let v = self.current;
+            self.current -= 1;
+            Maybe.Some(v)
+        }
+    }
+}
+
+fn main() {
+    let mut cd = Countdown { current: 4 };
+    let mut sum = 0;
+    while let Maybe.Some(v) = cd.next_step() {
+        sum += v;
+    }
+    assert_eq(sum, 10);
+
+    let nums = List.from([1, 2, 3, 4, 5, 6]);
+    let mut doubled_evens = 0;
+    for n in &nums {
+        if *n % 2 == 0 {
+            doubled_evens += *n * 2;
+        }
+    }
+    assert_eq(doubled_evens, 24);
+    print(f"iterators ok: sum={sum}, doubled_evens={doubled_evens}");
+}
+```
 
 ## Отримання ітератора {#getting-one}
 

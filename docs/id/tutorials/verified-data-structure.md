@@ -4,7 +4,7 @@ title: Struktur data terverifikasi
 description: "Mengimplementasikan daftar terurut — dan membuktikan invarian pengurutannya dengan SMT."
 locale: "id"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "c1d6e3ec4592c69f"
+canonicalSha256: "93e9acd7ddeaf369"
 slug: "/id/docs/tutorials/verified-data-structure"
 ---
 
@@ -14,6 +14,52 @@ slug: "/id/docs/tutorials/verified-data-structure"
 [Verifikasi bertahap](/id/docs/verification/gradual-verification).**
 
 Kita akan membangun `SortedList<T>` — daftar yang dijamin terurut oleh sistem tipe. Kompilator membuktikan bahwa setiap mutasi mempertahankan invarian tersebut.
+
+## Mulai cepat {#quick-start}
+
+Jalankan invarian penyisipan terurut inti secara langsung di dalam `fn main()`
+sebelum menambahkan bukti SMT formal:
+
+```verum
+type SortedInts is { items: List<Int> };
+
+implement SortedInts {
+    fn new() -> SortedInts {
+        SortedInts { items: List.new() }
+    }
+
+    fn insert(&mut self, value: Int) {
+        let mut idx = 0;
+        while idx < self.items.len() && self.items[idx] < value {
+            idx += 1;
+        }
+        self.items.insert(idx, value);
+    }
+
+    fn is_sorted(&self) -> Bool {
+        let mut i = 1;
+        while i < self.items.len() {
+            if self.items[i - 1] > self.items[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+}
+
+fn main() {
+    let mut s = SortedInts.new();
+    s.insert(30);
+    s.insert(10);
+    s.insert(20);
+    assert(s.is_sorted());
+    assert_eq(s.items[0], 10);
+    assert_eq(s.items[1], 20);
+    assert_eq(s.items[2], 30);
+    print(f"verified-ds ok: len={s.items.len()}");
+}
+```
 
 ## Penyiapan proyek {#project-setup}
 

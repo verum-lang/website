@@ -4,7 +4,7 @@ title: 証明 DSL
 description: Verum における定理、補題、タクティク、計算証明。
 locale: "ja"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "32c2b6006b16ec6a"
+canonicalSha256: "2fce00d45e3ceaf9"
 slug: "/ja/docs/language/proof-dsl"
 ---
 
@@ -32,6 +32,28 @@ fn probe() -> Int {
 パーサ自体は本体に入るため構文エラーのみは検出されます。したがって、タクティクを含むファイルに対するクリーンな `verum check` の結果は、そのタクティク本体が何を参照しているかや型が整合しているかについては何も保証しません。本ページの本体例は形式のイメージを示すものとして読み、独自に記述する際はコンパイラの支援は得られないものと考えてください。
 
 :::
+
+## クイックスタート {#quick-start}
+
+具体的な整数で恒等式を検証する実行可能な `fn main()` とともに、`proof by auto` で自動的に証明が完結する `theorem` と `lemma` を記述します:
+
+```verum
+theorem add_zero_right(n: Int): n + 0 == n {
+    proof by auto
+}
+
+lemma add_comm(a: Int, b: Int): a + b == b + a {
+    proof by auto
+}
+
+fn main() {
+    let a = 14;
+    let b = 28;
+    assert_eq(a + 0, a);
+    assert_eq(a + b, b + a);
+    print(f"proof-dsl ok: {a + b}");
+}
+```
 
 ## 5つの宣言形式 {#five-declaration-forms}
 

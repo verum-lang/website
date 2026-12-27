@@ -4,7 +4,7 @@ title: "FFI"
 description: "Tài liệu Verum: FFI."
 locale: "vi"
 canonicalId: "language/ffi"
-canonicalSha256: "edca422c19e46484"
+canonicalSha256: "aff3c97e709806c1"
 slug: "/vi/docs/language/ffi"
 ---
 
@@ -15,6 +15,29 @@ không phải `extern "Rust"` của Rust, và không phải một tầng liên k
 che giấu việc chuyển đổi dữ liệu (marshalling). Đây là **tính trung thực ngữ
 nghĩa** được áp dụng cho tương tác liên ngôn ngữ: ranh giới là một khế ước ở
 mức hệ thống, và Verum từ chối giả vờ khác đi.
+
+## Bắt đầu nhanh {#quick-start}
+
+Định nghĩa một bản ghi `@repr(C)` tương thích với C-ABI (`CMetrics`) cùng các trường FFI có độ rộng cố định
+(`Int64`, `Float64`) sẵn sàng đi qua ranh giới `extern "C"`:
+
+```verum
+@repr(C)
+type CMetrics is {
+    samples: Int64,
+    sum: Float64,
+};
+
+fn mean_c(m: &CMetrics) -> Float64 {
+    if m.samples == 0 { 0.0 } else { m.sum / (m.samples as Float64) }
+}
+
+fn main() {
+    let m = CMetrics { samples: 4, sum: 10.0 };
+    assert_eq(mean_c(&m), 2.5);
+    print(f"ffi-lang ok: mean={mean_c(&m)}");
+}
+```
 
 ## Khối `extern "C"` {#extern-c-blocks}
 

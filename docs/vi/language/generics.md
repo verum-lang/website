@@ -4,13 +4,37 @@ title: "Kiểu tổng quát (Generics)"
 description: "Tham số kiểu, ràng buộc, HKT, kiểu tồn tại, chú thích loại (kind), đa hình ngữ cảnh, đa hình vũ trụ."
 locale: "vi"
 canonicalId: "language/generics"
-canonicalSha256: "2e9f4828891724e1"
+canonicalSha256: "73d5a676cdc0ba5d"
 slug: "/vi/docs/language/generics"
 ---
 
 # Kiểu tổng quát (Generics) {#generics}
 
 Kiểu tổng quát trong Verum tham số hóa các thành phần theo **kiểu**, **giá trị tại thời điểm biên dịch**, **loại (kind)**, **ngữ cảnh**, và (hiếm khi) **cấp độ vũ trụ**. Trang này đi qua từng dạng thức đó.
+
+## Bắt đầu nhanh {#quick-start}
+
+Tham số hóa một bản ghi (`BoxPair<A, B>`) và một hàm có ràng buộc (`max_of<T: Ord>`)
+được phân giải bằng đơn hình hóa với chi phí bằng không:
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
 
 ## Tổng quan các loại tham số {#parameter-kinds-at-a-glance}
 

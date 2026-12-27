@@ -4,7 +4,7 @@ title: "Узагальнення (Generics)"
 description: "Параметри типів, обмеження, типи вищого роду (HKT), екзистенційні типи, анотації родів, поліморфізм контекстів та поліморфізм універсумів."
 locale: "uk"
 canonicalId: "language/generics"
-canonicalSha256: "2e9f4828891724e1"
+canonicalSha256: "73d5a676cdc0ba5d"
 slug: "/uk/docs/language/generics"
 ---
 
@@ -13,6 +13,30 @@ slug: "/uk/docs/language/generics"
 Узагальнення у Verum параметризують елементи **типами**, **значеннями
 часу компіляції**, **родами**, **контекстами** та (зрідка) **рівнями
 універсумів**. Ця сторінка послідовно розглядає кожну з форм.
+
+## Швидкий старт {#quick-start}
+
+Параметризуйте запис (`BoxPair<A, B>`) та обмежену функцію (`max_of<T: Ord>`),
+що розв’язуються мономорфізацією без накладних витрат:
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
 
 ## Короткий огляд видів параметрів {#parameter-kinds-at-a-glance}
 

@@ -4,13 +4,37 @@ title: 문제 해결
 description: 자주 발생하는 오류와 해결 방법.
 locale: "ko"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "7aef87050477d609"
+canonicalSha256: "3ae344cde9971f0e"
 slug: "/ko/docs/guides/troubleshooting"
 ---
 
 # 문제 해결 {#troubleshooting}
 
 자주 발생하는 실패 사례에 대한 간단한 해결 레시피입니다. 특정 진단 코드에 대해서는 `verum explain E####`(예: `verum explain E310` 또는 `verum explain E0601`)를 실행하십시오.
+
+## 빠른 시작 {#quick-start}
+
+컴파일러가 `E0601`을 발생시키지 않도록 합 타입의 모든 배리언트에 대해
+`match` 표현식을 빠짐없이(exhaustive) 작성하십시오:
+
+```verum
+type Mode is Fast | Safe | Strict;
+
+fn timeout_ms(mode: Mode) -> Int {
+    match mode {
+        Mode.Fast => 50,
+        Mode.Safe => 500,
+        Mode.Strict => 5000,
+    }
+}
+
+fn main() {
+    assert_eq(timeout_ms(Mode.Fast), 50);
+    assert_eq(timeout_ms(Mode.Safe), 500);
+    assert_eq(timeout_ms(Mode.Strict), 5000);
+    print(f"troubleshooting ok: strict={timeout_ms(Mode.Strict)}ms");
+}
+```
 
 ## 빠른 분류 — 증상별 실행 명령 {#symptom-to-command}
 

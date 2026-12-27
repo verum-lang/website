@@ -4,7 +4,7 @@ title: DSL de preuve
 description: Théorèmes, lemmes, tactiques et preuves calculatoires en Verum.
 locale: "fr"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "32c2b6006b16ec6a"
+canonicalSha256: "2fce00d45e3ceaf9"
 slug: "/fr/docs/language/proof-dsl"
 ---
 
@@ -46,6 +46,30 @@ corps figurant sur cette page comme des illustrations de forme, et n'attendez au
 aide du compilateur lors de l'écriture des vôtres.
 
 :::
+
+## Démarrage rapide {#quick-start}
+
+Énoncez un `theorem` et un `lemma` déchargés automatiquement avec
+`proof by auto`, accompagnés d’un `fn main()` exécutable vérifiant les
+identités sur des entiers concrets :
+
+```verum
+theorem add_zero_right(n: Int): n + 0 == n {
+    proof by auto
+}
+
+lemma add_comm(a: Int, b: Int): a + b == b + a {
+    proof by auto
+}
+
+fn main() {
+    let a = 14;
+    let b = 28;
+    assert_eq(a + 0, a);
+    assert_eq(a + b, b + a);
+    print(f"proof-dsl ok: {a + b}");
+}
+```
 
 ## Cinq formes de déclaration {#five-declaration-forms}
 

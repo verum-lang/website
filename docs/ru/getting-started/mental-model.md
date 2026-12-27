@@ -4,7 +4,7 @@ title: Ментальная модель и Розеттский камень
 description: "Переход с Rust, TypeScript, Go или C++ — сопоставительная карта синтаксиса и пять ключевых сдвигов парадигмы в Verum."
 locale: "ru"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "9df0ae1e14a7789d"
+canonicalSha256: "832cc84ad849ebd6"
 slug: "/ru/docs/getting-started/mental-model"
 ---
 
@@ -15,6 +15,42 @@ slug: "/ru/docs/getting-started/mental-model"
 выйти на продуктивную работу позволяет однократное сопоставление поверхностного
 синтаксиса и понимание пяти мест, где Verum сознательно выбирает иной
 архитектурный компромисс.
+
+## Быстрый старт {#quick-start}
+
+Посмотрите на единый синтаксис `type ... is` (ньютайп, запись, сумма типов),
+семантические коллекции (`List`, `Text`), проверку по образцу `is` и
+интерполяцию `f"..."` в одной запускаемой программе:
+
+```verum
+type UserId is (Int);
+
+type Account is {
+    id: UserId,
+    name: Text,
+    roles: List<Text>,
+};
+
+type Access is Granted | Denied(Text);
+
+fn check_admin(a: &Account) -> Access {
+    if a.roles.contains(&"admin") {
+        Access.Granted
+    } else {
+        Access.Denied(f"{a.name} lacks admin role")
+    }
+}
+
+fn main() {
+    let acct = Account {
+        id: UserId(101),
+        name: "Ada",
+        roles: List.from(["admin", "reviewer"]),
+    };
+    assert(check_admin(&acct) is Access.Granted);
+    print(f"mental-model ok: id={acct.id.0}, name={acct.name}");
+}
+```
 
 ## Сопоставительный Розеттский камень синтаксиса {#side-by-side-syntax-rosetta-stone}
 

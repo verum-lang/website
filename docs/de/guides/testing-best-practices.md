@@ -4,7 +4,7 @@ title: Bewährte Testpraktiken
 description: "Verum-Dokumentation: Bewährte Testpraktiken."
 locale: "de"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "38656efc01dbea6a"
+canonicalSha256: "0f7b1e0d195cf6d9"
 slug: "/de/docs/guides/testing-best-practices"
 ---
 
@@ -26,6 +26,31 @@ Für die benutzerseitige Oberfläche (Befehle, Ausgabeformate, Regressions-DB)
 siehe **[Werkzeuge → Testen](/de/docs/tooling/testing)** und **[Werkzeuge →
 Property-Testing](/de/docs/tooling/property-testing)**. Auf dieser Seite geht es
 darum, *wie man sie gut einsetzt*.
+
+## Schnellstart {#quick-start}
+
+Halten Sie Unit-Prüfungen mit Verums eingebauten Funktionen `assert_eq` und
+`assert_ne` deterministisch und tabellengetrieben:
+
+```verum
+fn normalize_tag(raw: &Text) -> Text {
+    raw.trim().to_lowercase()
+}
+
+fn main() {
+    // Table-driven cases verify boundary inputs deterministically
+    let cases = List.from([
+        ("  Alpha ", "alpha"),
+        ("BETA", "beta"),
+        ("v1.0", "v1.0"),
+    ]);
+    for pair in &cases {
+        assert_eq(normalize_tag(&pair.0), pair.1);
+    }
+    assert_ne(normalize_tag(&"alpha"), "beta");
+    print(f"testing-bp ok: cases={cases.len()}");
+}
+```
 
 ## Kurzfassung (TL;DR) {#tl-dr}
 

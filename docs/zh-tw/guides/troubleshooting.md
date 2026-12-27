@@ -4,13 +4,36 @@ title: "疑難排解"
 description: "常見錯誤與解決方法。"
 locale: "zh-tw"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "7aef87050477d609"
+canonicalSha256: "3ae344cde9971f0e"
 slug: "/zh-tw/docs/guides/troubleshooting"
 ---
 
 # 疑難排解 {#troubleshooting}
 
 常見失敗情境的簡明排除指引。若要查詢特定診斷代碼的詳細說明，請執行 `verum explain E####`（例如 `verum explain E310` 或 `verum explain E0601`）。
+
+## 快速開始 {#quick-start}
+
+讓 `match` 運算式窮舉和型別的每一個變體，使編譯器絕不會觸發 `E0601` 錯誤：
+
+```verum
+type Mode is Fast | Safe | Strict;
+
+fn timeout_ms(mode: Mode) -> Int {
+    match mode {
+        Mode.Fast => 50,
+        Mode.Safe => 500,
+        Mode.Strict => 5000,
+    }
+}
+
+fn main() {
+    assert_eq(timeout_ms(Mode.Fast), 50);
+    assert_eq(timeout_ms(Mode.Safe), 500);
+    assert_eq(timeout_ms(Mode.Strict), 5000);
+    print(f"troubleshooting ok: strict={timeout_ms(Mode.Strict)}ms");
+}
+```
 
 ## 快速分流 —— 從症狀到指令 {#symptom-to-command}
 

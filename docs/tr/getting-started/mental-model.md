@@ -4,7 +4,7 @@ title: "Zihinsel Model ve Rosetta Taşı"
 description: "Rust, TypeScript, Go veya C++'tan gelenler için — yan yana sözdizimi haritası ve Verum'daki beş temel paradigma değişimi."
 locale: "tr"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "9df0ae1e14a7789d"
+canonicalSha256: "832cc84ad849ebd6"
 slug: "/tr/docs/getting-started/mental-model"
 ---
 
@@ -14,6 +14,42 @@ Zaten Rust, TypeScript, Go veya C++ yazıyorsanız, Verum'un akış denetimi ve
 veri modellemesinin neredeyse tamamını biliyorsunuz demektir. Üretken olmanın en
 hızlı yolu yüzey sözdizimini bir kez eşlemek ve Verum'un kasıtlı olarak farklı
 bir tasarım ödünleşimi yaptığı beş noktayı anlamaktır.
+
+## Hızlı başlangıç {#quick-start}
+
+Verum'un birleşik `type ... is` sözdizimini (yeni tür, kayıt, toplam türü),
+anlamsal koleksiyonlarını (`List`, `Text`), `is` örüntü testini ve `f"..."`
+aradeğerlemesini tek bir çalıştırılabilir programda görün:
+
+```verum
+type UserId is (Int);
+
+type Account is {
+    id: UserId,
+    name: Text,
+    roles: List<Text>,
+};
+
+type Access is Granted | Denied(Text);
+
+fn check_admin(a: &Account) -> Access {
+    if a.roles.contains(&"admin") {
+        Access.Granted
+    } else {
+        Access.Denied(f"{a.name} lacks admin role")
+    }
+}
+
+fn main() {
+    let acct = Account {
+        id: UserId(101),
+        name: "Ada",
+        roles: List.from(["admin", "reviewer"]),
+    };
+    assert(check_admin(&acct) is Access.Granted);
+    print(f"mental-model ok: id={acct.id.0}, name={acct.name}");
+}
+```
 
 ## Yan yana sözdizimi Rosetta Taşı {#side-by-side-syntax-rosetta-stone}
 

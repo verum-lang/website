@@ -4,7 +4,7 @@ title: "Déstructuration"
 description: "Déstructuration de tuples, tableaux, enregistrements et motifs imbriqués dans let, l'affectation et les paramètres."
 locale: "fr"
 canonicalId: "language/destructuring"
-canonicalSha256: "477701f7a73880d1"
+canonicalSha256: "d91ddff7a08cd72e"
 slug: "/fr/docs/language/destructuring"
 ---
 
@@ -13,6 +13,36 @@ slug: "/fr/docs/language/destructuring"
 Verum autorise les motifs à gauche des liaisons `let`, des affectations, des affectations composées et des paramètres de fonction. Cette page constitue la référence complète de la grammaire et de la sémantique ; pour les formes de motifs elles-mêmes, voir [Motifs](/fr/docs/language/patterns).
 
 La propriété commune : partout où un nom de liaison est valide, un motif structurel l'est également.
+
+## Démarrage rapide {#quick-start}
+
+Déstructurez des tuples, des tableaux de taille fixe avec `..`, des variantes
+`let ... else` et des enregistrements nommés dans un même programme autonome :
+
+```verum
+type Coord2D is { x: Int, y: Int };
+
+fn manhattan(pt: Coord2D) -> Int {
+    let Coord2D { x, y } = pt;
+    let ax = if x < 0 { -x } else { x };
+    let ay = if y < 0 { -y } else { y };
+    ax + ay
+}
+
+fn main() {
+    let (a, b) = (10, 32);
+    assert_eq(a + b, 42);
+
+    let [first, second, ..] = [100, 200, 300, 400];
+    assert_eq(first + second, 300);
+
+    let Maybe.Some(port) = Maybe.Some(8080) else { panic("missing") };
+    assert_eq(port, 8080);
+
+    assert_eq(manhattan(Coord2D { x: -3, y: 4 }), 7);
+    print(f"destructuring ok: manhattan={manhattan(Coord2D { x: -3, y: 4 })}");
+}
+```
 
 ## Déstructuration avec `let` {#destructuring-let}
 

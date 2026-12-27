@@ -4,7 +4,7 @@ title: DSL Pembuktian
 description: "Teorema, lema, taktik, dan pembuktian kalkulatif dalam Verum."
 locale: "id"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "32c2b6006b16ec6a"
+canonicalSha256: "2fce00d45e3ceaf9"
 slug: "/id/docs/language/proof-dsl"
 ---
 
@@ -47,6 +47,29 @@ halaman ini sebagai ilustrasi bentuknya, dan jangan mengharapkan
 bantuan kompiler saat menulis taktik Anda sendiri.
 
 :::
+
+## Mulai cepat {#quick-start}
+
+Nyatakan sebuah `theorem` dan `lemma` yang dibuktikan secara otomatis dengan `proof by auto`,
+bersama `fn main()` yang dapat dijalankan untuk memeriksa identitas pada bilangan bulat konkret:
+
+```verum
+theorem add_zero_right(n: Int): n + 0 == n {
+    proof by auto
+}
+
+lemma add_comm(a: Int, b: Int): a + b == b + a {
+    proof by auto
+}
+
+fn main() {
+    let a = 14;
+    let b = 28;
+    assert_eq(a + 0, a);
+    assert_eq(a + b, b + a);
+    print(f"proof-dsl ok: {a + b}");
+}
+```
 
 ## Lima bentuk deklarasi {#five-declaration-forms}
 

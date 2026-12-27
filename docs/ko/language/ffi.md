@@ -4,13 +4,35 @@ title: FFI
 description: "Verum 문서: FFI."
 locale: "ko"
 canonicalId: "language/ffi"
-canonicalSha256: "edca422c19e46484"
+canonicalSha256: "aff3c97e709806c1"
 slug: "/ko/docs/language/ffi"
 ---
 
 # 외부 함수 인터페이스(FFI) {#foreign-function-interface}
 
 Verum은 C와 대화합니다. 모든 FFI 경계는 C ABI를 사용합니다 — C++도 아니고, Rust의 `extern "Rust"`도 아니며, 마샬링(marshalling)을 숨기는 고수준 바인딩도 아닙니다. 이것이 상호 운용에 적용된 **의미적 정직성(semantic honesty)**입니다. 경계는 시스템 수준의 계약이며, Verum은 그렇지 않은 척하지 않습니다.
+
+## 빠른 시작 {#quick-start}
+
+`extern "C"` 경계를 넘을 수 있도록 고정 너비 FFI 필드(`Int64`, `Float64`)를 갖춘 C ABI 호환 `@repr(C)` 레코드(`CMetrics`)를 정의합니다:
+
+```verum
+@repr(C)
+type CMetrics is {
+    samples: Int64,
+    sum: Float64,
+};
+
+fn mean_c(m: &CMetrics) -> Float64 {
+    if m.samples == 0 { 0.0 } else { m.sum / (m.samples as Float64) }
+}
+
+fn main() {
+    let m = CMetrics { samples: 4, sum: 10.0 };
+    assert_eq(mean_c(&m), 2.5);
+    print(f"ffi-lang ok: mean={mean_c(&m)}");
+}
+```
 
 ## `extern "C"` 블록 {#extern-c-blocks}
 

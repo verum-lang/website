@@ -4,7 +4,7 @@ title: Mode script
 description: Scripts Verum mono-fichier sans code répétitif, avec évaluation en ligne, prélude à la demande, propagation des codes de sortie, permissions granulaires et exécution interprétée ou native AOT.
 locale: "fr"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "6018053a3d247233"
+canonicalSha256: "fe391abadaafbd1e"
 slug: "/fr/docs/getting-started/script-mode"
 ---
 
@@ -20,6 +20,28 @@ d’exécuter des scripts Verum, ainsi que le contrat garanti par l’analyseur,
 CLI et le moteur d’exécution.
 
 ---
+
+## Démarrage rapide {#quick-start}
+
+Enregistrez ce fichier autonome sous le nom `squares.vr` et exécutez-le
+directement avec `verum run squares.vr` — aucun manifeste `Verum.toml` n’est
+requis :
+
+```verum
+fn sum_squares(nums: &List<Int>) -> Int {
+    let mut total = 0;
+    for n in nums {
+        total += n * n;
+    }
+    total
+}
+
+fn main() {
+    let values = List.from([1, 2, 3, 4]);
+    assert_eq(sum_squares(&values), 30);
+    print(f"script-mode ok: sum_squares={sum_squares(&values)}");
+}
+```
 
 ## Forme du code source et moteur d’exécution {#two-execution-roles-three-invocation-modes}
 

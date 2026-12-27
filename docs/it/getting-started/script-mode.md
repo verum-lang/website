@@ -4,7 +4,7 @@ title: Modalità script
 description: "Script Verum a file singolo senza boilerplate, con valutazione inline, preludio su richiesta, propagazione del codice di uscita, permessi granulari ed esecuzione tramite interprete o AOT nativo."
 locale: "it"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "6018053a3d247233"
+canonicalSha256: "fe391abadaafbd1e"
 slug: "/it/docs/getting-started/script-mode"
 ---
 
@@ -20,6 +20,27 @@ Questa pagina documenta ciò che la modalità script supporta, come scrivere ed
 eseguire gli script Verum e il contratto applicato da parser, CLI e runtime.
 
 ---
+
+## Avvio rapido {#quick-start}
+
+Salva questo file autonomo come `squares.vr` ed eseguilo direttamente con
+`verum run squares.vr` — non è richiesto alcun manifest `Verum.toml`:
+
+```verum
+fn sum_squares(nums: &List<Int>) -> Int {
+    let mut total = 0;
+    for n in nums {
+        total += n * n;
+    }
+    total
+}
+
+fn main() {
+    let values = List.from([1, 2, 3, 4]);
+    assert_eq(sum_squares(&values), 30);
+    print(f"script-mode ok: sum_squares={sum_squares(&values)}");
+}
+```
 
 ## Forma del sorgente e backend di esecuzione {#two-execution-roles-three-invocation-modes}
 

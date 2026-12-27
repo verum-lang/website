@@ -4,13 +4,48 @@ title: 最佳实践
 description: 标准库与生产级 Verum 代码共同遵循的设计模式。
 locale: "zh"
 canonicalId: "guides/best-practices"
-canonicalSha256: "efe206b7997746bc"
+canonicalSha256: "2afa46aaa69e26e9"
 slug: "/zh/docs/guides/best-practices"
 ---
 
 # 最佳实践 {#best-practices}
 
 经验丰富的开发者共同沉淀出的惯用法与组织原则。简明、明确，并附带理由。
+
+## 快速开始 {#quick-start}
+
+使用简短的精化类型（`PositiveLimit`）对边界不变量建模，返回带类型的领域错误和类型（`ParseFailure`），并在不触发 panic 的情况下显式处理错误：
+
+```verum
+type PositiveLimit is Int { self > 0 };
+
+type ParseFailure is EmptyInput | TooLarge(Int);
+
+fn parse_limit(raw: &Text, max_allowed: PositiveLimit) -> Result<Int, ParseFailure> {
+    if raw.is_empty() {
+        return Result.Err(ParseFailure.EmptyInput);
+    }
+    let n = raw.parse_int().unwrap_or(0);
+    if n <= 0 {
+        Result.Err(ParseFailure.EmptyInput)
+    } else if n > max_allowed {
+        Result.Err(ParseFailure.TooLarge(n))
+    } else {
+        Result.Ok(n)
+    }
+}
+
+fn main() {
+    let cap: PositiveLimit = 100;
+    let limit = match parse_limit(&"64", cap) {
+        Result.Ok(v) => v,
+        Result.Err(_) => 1,
+    };
+    assert_eq(limit, 64);
+    assert(parse_limit(&"250", cap) is Result.Err(ParseFailure.TooLarge(_)));
+    print(f"best-practices ok: limit={limit}");
+}
+```
 
 ## 问题到 Verum 惯用法对照表 {#problem-to-idiom}
 

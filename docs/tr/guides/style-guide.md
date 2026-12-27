@@ -4,7 +4,7 @@ title: "Stil kılavuzu"
 description: "Adlandırma, biçimlendirme, içe aktarmalar, deyimler — standart kütüphanenin izlediği kurallar."
 locale: "tr"
 canonicalId: "guides/style-guide"
-canonicalSha256: "08356a89531bbc36"
+canonicalSha256: "f48051facee65a43"
 slug: "/tr/docs/guides/style-guide"
 ---
 
@@ -13,6 +13,36 @@ slug: "/tr/docs/guides/style-guide"
 `core/` ve derleyicinin kendisi tarafından kullanılan kurallar.
 `verum fmt` tarafından uygulanır; `verum lint` tarafından (geçersiz
 kılmalarla) zorunlu tutulur.
+
+## Hızlı başlangıç {#quick-start}
+
+Bu kılavuzdaki tüm adlandırma ve biçimlendirme kurallarına (`SCREAMING_SNAKE_CASE`
+sabitler, `UpperCamelCase` türler ve varyantlar, `snake_case` işlevler ve
+nitelenmiş varyant eşleme) uyan referans kod parçası:
+
+```verum
+const MAX_RETRIES: Int = 3;
+
+type JobId is (Int);
+
+type JobStatus is Queued | Running | Completed(Int);
+
+fn format_job(id: JobId, status: &JobStatus) -> Text {
+    match status {
+        JobStatus.Queued => f"job#{id.0}:queued",
+        JobStatus.Running => f"job#{id.0}:running",
+        JobStatus.Completed(ms) => f"job#{id.0}:done({ms}ms)",
+    }
+}
+
+fn main() {
+    let id = JobId(42);
+    let summary = format_job(id, &JobStatus.Completed(18));
+    assert_eq(MAX_RETRIES, 3);
+    assert_eq(summary, "job#42:done(18ms)");
+    print(f"style-guide ok: {summary}");
+}
+```
 
 ## Bir bakışta hızlı başvuru {#style-cheat-sheet}
 

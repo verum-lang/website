@@ -4,7 +4,7 @@ title: Обобщения
 description: "Параметры типов, ограничения, HKT, экзистенциальные типы, аннотации родов (kinds), полиморфизм по контекстам и полиморфизм по универсумам."
 locale: "ru"
 canonicalId: "language/generics"
-canonicalSha256: "2e9f4828891724e1"
+canonicalSha256: "73d5a676cdc0ba5d"
 slug: "/ru/docs/language/generics"
 ---
 
@@ -13,6 +13,30 @@ slug: "/ru/docs/language/generics"
 Обобщения в Verum параметризуют элементы **типами**, **значениями времени
 компиляции**, **родами (kinds)**, **контекстами** и (в редких случаях)
 **уровнями универсумов**. На этой странице разобраны все формы.
+
+## Быстрый старт {#quick-start}
+
+Параметризуйте запись (`BoxPair<A, B>`) и функцию с ограничением (`max_of<T: Ord>`),
+разрешаемые мономорфизацией с нулевыми накладными расходами:
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
 
 ## Краткий обзор видов параметров {#parameter-kinds-at-a-glance}
 

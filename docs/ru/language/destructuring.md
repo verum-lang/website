@@ -4,7 +4,7 @@ title: Деструктуризация
 description: "Деструктуризация кортежей, массивов, записей и вложенных структур в let, присваивании и параметрах."
 locale: "ru"
 canonicalId: "language/destructuring"
-canonicalSha256: "477701f7a73880d1"
+canonicalSha256: "d91ddff7a08cd72e"
 slug: "/ru/docs/language/destructuring"
 ---
 
@@ -13,6 +13,36 @@ slug: "/ru/docs/language/destructuring"
 Verum допускает паттерны в левой части связываний `let`, присваиваний, составных присваиваний и параметров функций. Эта страница содержит полный справочник по грамматике и семантике; сами формы паттернов описаны на странице [Паттерны](/ru/docs/language/patterns).
 
 Общее правило: везде, где допустимо имя связывания, допустим и структурный паттерн.
+
+## Быстрый старт {#quick-start}
+
+Выполните деструктуризацию кортежей, массивов фиксированного размера с `..`,
+вариантов в `let ... else` и именованных записей в одной самодостаточной программе:
+
+```verum
+type Coord2D is { x: Int, y: Int };
+
+fn manhattan(pt: Coord2D) -> Int {
+    let Coord2D { x, y } = pt;
+    let ax = if x < 0 { -x } else { x };
+    let ay = if y < 0 { -y } else { y };
+    ax + ay
+}
+
+fn main() {
+    let (a, b) = (10, 32);
+    assert_eq(a + b, 42);
+
+    let [first, second, ..] = [100, 200, 300, 400];
+    assert_eq(first + second, 300);
+
+    let Maybe.Some(port) = Maybe.Some(8080) else { panic("missing") };
+    assert_eq(port, 8080);
+
+    assert_eq(manhattan(Coord2D { x: -3, y: 4 }), 7);
+    print(f"destructuring ok: manhattan={manhattan(Coord2D { x: -3, y: 4 })}");
+}
+```
 
 ## Деструктуризация в `let` {#destructuring-let}
 

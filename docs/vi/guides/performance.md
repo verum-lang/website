@@ -4,7 +4,7 @@ title: Hiệu năng
 description: Đo lường, hiểu rõ và cải thiện hiệu năng Verum.
 locale: "vi"
 canonicalId: "guides/performance"
-canonicalSha256: "7b0c648dd7bb84fa"
+canonicalSha256: "90884741bec6061b"
 slug: "/vi/docs/guides/performance"
 ---
 
@@ -13,6 +13,28 @@ slug: "/vi/docs/guides/performance"
 Mã Verum khởi đầu đã nhanh (LLVM AOT, phân tích thoát (escape analysis) CBGR) và có thể
 đạt tốc độ rất cao với nỗ lực tối ưu có mục tiêu. Hướng dẫn này trình bày cách
 đo lường và nên đầu tư công sức vào đâu.
+
+## Bắt đầu nhanh {#quick-start}
+
+Nâng cấp tường minh các tham số lát cắt (slice) hoặc mảng cố định trong vòng lặp nội tại nóng lên tham chiếu Tầng 1 `&checked` để phân tích thoát bảo đảm chi phí kiểm tra CBGR bằng không:
+
+```verum
+fn dot_checked(a: &checked [Float; 4], b: &checked [Float; 4]) -> Float {
+    let mut acc = 0.0;
+    for i in 0..4 {
+        acc += a[i] * b[i];
+    }
+    acc
+}
+
+fn main() {
+    let lhs = [1.0, 2.0, 3.0, 4.0];
+    let rhs = [2.0, 0.5, 1.0, 0.25];
+    let total = dot_checked(&checked lhs, &checked rhs);
+    assert_eq(total, 7.0);
+    print(f"performance ok: dot={total}");
+}
+```
 
 ## Tốc độ của Verum {#the-speed-of-verum}
 

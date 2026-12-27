@@ -4,7 +4,7 @@ title: Kinerja
 description: Mengukur, memahami, dan meningkatkan kinerja Verum.
 locale: "id"
 canonicalId: "guides/performance"
-canonicalSha256: "7b0c648dd7bb84fa"
+canonicalSha256: "90884741bec6061b"
 slug: "/id/docs/guides/performance"
 ---
 
@@ -13,6 +13,30 @@ slug: "/id/docs/guides/performance"
 Kode Verum sudah cepat sejak awal (LLVM AOT, analisis pelolosan (escape analysis)
 CBGR) dan dapat dibuat sangat cepat dengan upaya yang terarah. Panduan ini
 membahas cara mengukur dan ke mana harus mengarahkan upaya tersebut.
+
+## Mulai cepat {#quick-start}
+
+Promosikan parameter slice atau larik berukuran tetap pada perulangan dalam yang
+panas secara eksplisit ke referensi Tingkat 1 `&checked` sehingga analisis
+pelolosan (escape analysis) menjamin nol overhead pemeriksaan CBGR:
+
+```verum
+fn dot_checked(a: &checked [Float; 4], b: &checked [Float; 4]) -> Float {
+    let mut acc = 0.0;
+    for i in 0..4 {
+        acc += a[i] * b[i];
+    }
+    acc
+}
+
+fn main() {
+    let lhs = [1.0, 2.0, 3.0, 4.0];
+    let rhs = [2.0, 0.5, 1.0, 0.25];
+    let total = dot_checked(&checked lhs, &checked rhs);
+    assert_eq(total, 7.0);
+    print(f"performance ok: dot={total}");
+}
+```
 
 ## Kecepatan Verum {#the-speed-of-verum}
 

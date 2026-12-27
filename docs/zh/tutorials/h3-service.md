@@ -4,7 +4,7 @@ title: 构建一个经验证的 HTTP/3 服务
 description: 端到端实战指南——基于纯 Verum 的 Weft 与 HTTP/3 协议栈完成 TLS 1.3 证书配置、QUIC 服务器绑定、请求处理、流式传输与可观测性。
 locale: "zh"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d56a3b2f15c8f805"
+canonicalSha256: "7496e9b160b85dac"
 slug: "/zh/docs/tutorials/h3-service"
 ---
 
@@ -26,6 +26,38 @@ slug: "/zh/docs/tutorials/h3-service"
 - 使用 `WeftMetricsRegistry` 和 `MetricsLayer` 暴露 Prometheus 指标，并通过 `WeftH3Server` 将 Weft 应用桥接到 HTTP/3。
 
 整个协议栈均为纯 Verum 实现——不依赖任何外部 TLS 或 QUIC 库。线缆上的每一个字节都会经过 `core.net.tls13.handshake`、`core.net.quic.frame` 和 `core.net.h3.qpack`，并由 V1–V10 验证定理提供保障。
+
+## 快速开始 {#quick-start}
+
+在接入 TLS 与 UDP 套接字之前，先离线演练 `tickr` 的纯 HTTP/3 路由处理器以及经过精化的 `TopicName` 领域类型：
+
+```verum
+mount core.net.h3.request.{H3Request, H3Response};
+
+type TopicName is Text { self.len() > 0 };
+
+fn route_tickr(req: H3Request) -> H3Response {
+    let (_, _, _, path, _, _) = req.into_parts();
+    if path == "/health" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else if path == "/metrics" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else {
+        H3Response.status(404_u16)
+    }
+}
+
+fn main() {
+    let topic: TopicName = "orders.v1";
+    assert_eq(topic, "orders.v1");
+
+    let health = route_tickr(H3Request.get("tickr.local", "/health"));
+    assert_eq(health.status, 200_u16);
+    let miss = route_tickr(H3Request.get("tickr.local", "/unknown"));
+    assert_eq(miss.status, 404_u16);
+    print(f"h3-service ok: health={health.status}, miss={miss.status}");
+}
+```
 
 ## 1. 创建脚手架 {#1-scaffold}
 

@@ -4,7 +4,7 @@ title: "Doğrulanmış bir veri yapısı"
 description: "Sıralı bir liste uygulayın — ve sıralama değişmezini SMT ile kanıtlayın."
 locale: "tr"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "c1d6e3ec4592c69f"
+canonicalSha256: "93e9acd7ddeaf369"
 slug: "/tr/docs/tutorials/verified-data-structure"
 ---
 
@@ -16,6 +16,52 @@ slug: "/tr/docs/tutorials/verified-data-structure"
 `SortedList<T>` oluşturacağız — tür sisteminin sıralı olduğunu garanti
 ettiği bir liste. Derleyici her değişikliğin bu değişmezi (invariant)
 koruduğunu kanıtlar.
+
+## Hızlı başlangıç {#quick-start}
+
+Biçimsel SMT kanıtlarını eklemeden önce temel sıralı ekleme değişmezini
+doğrudan `fn main()` içinde çalıştırın:
+
+```verum
+type SortedInts is { items: List<Int> };
+
+implement SortedInts {
+    fn new() -> SortedInts {
+        SortedInts { items: List.new() }
+    }
+
+    fn insert(&mut self, value: Int) {
+        let mut idx = 0;
+        while idx < self.items.len() && self.items[idx] < value {
+            idx += 1;
+        }
+        self.items.insert(idx, value);
+    }
+
+    fn is_sorted(&self) -> Bool {
+        let mut i = 1;
+        while i < self.items.len() {
+            if self.items[i - 1] > self.items[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+}
+
+fn main() {
+    let mut s = SortedInts.new();
+    s.insert(30);
+    s.insert(10);
+    s.insert(20);
+    assert(s.is_sorted());
+    assert_eq(s.items[0], 10);
+    assert_eq(s.items[1], 20);
+    assert_eq(s.items[2], 30);
+    print(f"verified-ds ok: len={s.items.len()}");
+}
+```
 
 ## Proje kurulumu {#project-setup}
 

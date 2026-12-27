@@ -4,7 +4,7 @@ title: Atributos
 description: "Anotaciones en tiempo de compilación @name en Verum: derivaciones, disposición en memoria, verificación, FFI, optimización, pruebas y compilación condicional."
 locale: "es"
 canonicalId: "language/attributes"
-canonicalSha256: "ffc3615fe14f30cd"
+canonicalSha256: "dcc57fdaa9cb0238"
 slug: "/es/docs/language/attributes"
 ---
 
@@ -19,6 +19,33 @@ sugerencias de optimización, las pruebas y la compilación condicional.
 Esta página es la guía de uso. Para la tabla completa por atributo y los
 códigos de validación, consulta el
 **[Registro de atributos](/es/docs/reference/attribute-registry)**.
+
+## Inicio rápido {#quick-start}
+
+Combina `@derive(Clone, PartialEq, Eq)`, `@repr(C)` y `@inline(always)` en un
+tipo y una función auxiliar dentro de un único archivo ejecutable:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type PacketHeader is {
+    version: UInt16,
+    flags: UInt16,
+};
+
+@inline(always)
+fn is_v2(h: &PacketHeader) -> Bool {
+    h.version == 2_u16
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2_u16, flags: 1_u16 };
+    let copy = hdr.clone();
+    assert(hdr == copy);
+    assert(is_v2(&copy));
+    print(f"attributes ok: v={copy.version}");
+}
+```
 
 ## Sintaxis {#syntax}
 

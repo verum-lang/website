@@ -4,7 +4,7 @@ title: "Інтерфейс зовнішніх функцій (FFI)"
 description: "Документація Verum: FFI (інтерфейс зовнішніх функцій)."
 locale: "uk"
 canonicalId: "language/ffi"
-canonicalSha256: "edca422c19e46484"
+canonicalSha256: "aff3c97e709806c1"
 slug: "/uk/docs/language/ffi"
 ---
 
@@ -15,6 +15,29 @@ Verum спілкується мовою C. Кожна межа FFI викори�
 маршалінг. Це **семантична чесність**, застосована до взаємодії з іншими
 мовами: межа є контрактом системного рівня, і Verum відмовляється
 вдавати інакше.
+
+## Швидкий старт {#quick-start}
+
+Визначте сумісний із C ABI запис `@repr(C)` (`CMetrics`) із полями FFI фіксованої ширини
+(`Int64`, `Float64`), готовий до перетину межі `extern "C"`:
+
+```verum
+@repr(C)
+type CMetrics is {
+    samples: Int64,
+    sum: Float64,
+};
+
+fn mean_c(m: &CMetrics) -> Float64 {
+    if m.samples == 0 { 0.0 } else { m.sum / (m.samples as Float64) }
+}
+
+fn main() {
+    let m = CMetrics { samples: 4, sum: 10.0 };
+    assert_eq(mean_c(&m), 2.5);
+    print(f"ffi-lang ok: mean={mean_c(&m)}");
+}
+```
 
 ## Блоки `extern "C"` {#extern-c-blocks}
 

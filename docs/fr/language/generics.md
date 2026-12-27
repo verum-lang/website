@@ -4,7 +4,7 @@ title: Génériques
 description: Paramètres de type, bornes, HKT, types existentiels, annotations de sorte, polymorphisme de contexte, polymorphisme d’univers.
 locale: "fr"
 canonicalId: "language/generics"
-canonicalSha256: "2e9f4828891724e1"
+canonicalSha256: "73d5a676cdc0ba5d"
 slug: "/fr/docs/language/generics"
 ---
 
@@ -13,6 +13,30 @@ slug: "/fr/docs/language/generics"
 Les génériques en Verum paramètrent des éléments par **types**, **valeurs à
 la compilation**, **sortes (kinds)**, **contextes** et (rarement) **niveaux
 d’univers**. Cette page passe en revue chaque forme.
+
+## Démarrage rapide {#quick-start}
+
+Paramétrez un enregistrement (`BoxPair<A, B>`) et une fonction contrainte
+(`max_of<T: Ord>`) résolus par monomorphisation sans surcoût :
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
 
 ## Les sortes de paramètres en un coup d’œil {#parameter-kinds-at-a-glance}
 

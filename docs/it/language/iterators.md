@@ -4,7 +4,7 @@ title: Iteratori
 description: "Il protocollo Iterator, gli adattatori lazy, i terminatori e le regole sui riferimenti che determinano quanti asterischi richiede un parametro di closure."
 locale: "it"
 canonicalId: "language/iterators"
-canonicalSha256: "f2e40477633cb606"
+canonicalSha256: "4ec3b22fbf7a55b6"
 slug: "/it/docs/language/iterators"
 ---
 
@@ -20,6 +20,46 @@ type Iterator is protocol {
 ```
 
 Tutto il resto di questa pagina — adattatori, terminatori, cicli `for`, comprehension — si basa su quell'unico metodo. Un tipo che lo implementa ottiene gratuitamente l'intera superficie tramite i metodi predefiniti del protocollo.
+
+## Avvio rapido {#quick-start}
+
+Guida un contatore con stato che produce `Maybe` usando `while let` insieme a
+un ciclo `for` in prestito su `&List<Int>`:
+
+```verum
+type Countdown is { current: Int };
+
+implement Countdown {
+    fn next_step(&mut self) -> Maybe<Int> {
+        if self.current <= 0 {
+            Maybe.None
+        } else {
+            let v = self.current;
+            self.current -= 1;
+            Maybe.Some(v)
+        }
+    }
+}
+
+fn main() {
+    let mut cd = Countdown { current: 4 };
+    let mut sum = 0;
+    while let Maybe.Some(v) = cd.next_step() {
+        sum += v;
+    }
+    assert_eq(sum, 10);
+
+    let nums = List.from([1, 2, 3, 4, 5, 6]);
+    let mut doubled_evens = 0;
+    for n in &nums {
+        if *n % 2 == 0 {
+            doubled_evens += *n * 2;
+        }
+    }
+    assert_eq(doubled_evens, 24);
+    print(f"iterators ok: sum={sum}, doubled_evens={doubled_evens}");
+}
+```
 
 ## Ottenerne uno {#getting-one}
 

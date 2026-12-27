@@ -4,7 +4,7 @@ title: 强制转换标记
 description: 类型如何显式选择加入编译器的跨类型强制转换——以及容器绝不能选择加入的原因。
 locale: "zh"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "3d8b4d288c969b22"
+canonicalSha256: "4f5395a365b236d0"
 slug: "/zh/docs/language/coercion-markers"
 ---
 
@@ -25,6 +25,28 @@ takes_int(Fd(7))   // 8
 ```
 
 标记不仅适用于标准库类型，同样适用于你自己的类型。
+
+## 快速开始 {#quick-start}
+
+使用 `implement IntCoercible for CustomFd {}` 为自定义新类型（`CustomFd`）显式选择加入整数强制转换：
+
+```verum
+mount core.base.coercion.{IntCoercible};
+
+type CustomFd is (Int);
+
+implement IntCoercible for CustomFd {}
+
+fn next_fd(n: Int) -> Int {
+    n + 1
+}
+
+fn main() {
+    let fd = CustomFd(7);
+    assert_eq(next_fd(fd), 8);
+    print(f"coercion-markers ok: next={next_fd(fd)}");
+}
+```
 
 ## 标记列表 {#the-markers}
 

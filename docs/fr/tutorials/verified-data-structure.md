@@ -4,7 +4,7 @@ title: Une structure de données vérifiée
 description: "Implémenter une liste triée — et prouver l'invariant de tri par SMT."
 locale: "fr"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "c1d6e3ec4592c69f"
+canonicalSha256: "93e9acd7ddeaf369"
 slug: "/fr/docs/tutorials/verified-data-structure"
 ---
 
@@ -15,6 +15,52 @@ slug: "/fr/docs/tutorials/verified-data-structure"
 
 Nous allons construire `SortedList<T>` — une liste dont le système de types garantit
 qu'elle est triée. Le compilateur prouve que chaque mutation préserve l'invariant.
+
+## Démarrage rapide {#quick-start}
+
+Exécutez l'invariant fondamental d'insertion triée directement dans `fn main()`
+avant d'ajouter les preuves SMT formelles :
+
+```verum
+type SortedInts is { items: List<Int> };
+
+implement SortedInts {
+    fn new() -> SortedInts {
+        SortedInts { items: List.new() }
+    }
+
+    fn insert(&mut self, value: Int) {
+        let mut idx = 0;
+        while idx < self.items.len() && self.items[idx] < value {
+            idx += 1;
+        }
+        self.items.insert(idx, value);
+    }
+
+    fn is_sorted(&self) -> Bool {
+        let mut i = 1;
+        while i < self.items.len() {
+            if self.items[i - 1] > self.items[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+}
+
+fn main() {
+    let mut s = SortedInts.new();
+    s.insert(30);
+    s.insert(10);
+    s.insert(20);
+    assert(s.is_sorted());
+    assert_eq(s.items[0], 10);
+    assert_eq(s.items[1], 20);
+    assert_eq(s.items[2], 30);
+    print(f"verified-ds ok: len={s.items.len()}");
+}
+```
 
 ## Configuration du projet {#project-setup}
 

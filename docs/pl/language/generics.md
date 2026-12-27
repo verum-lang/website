@@ -4,13 +4,37 @@ title: Typy generyczne
 description: "Parametry typowe, ograniczenia, HKT, typy egzystencjalne, adnotacje rodzajów, polimorfizm kontekstów oraz polimorfizm uniwersów."
 locale: "pl"
 canonicalId: "language/generics"
-canonicalSha256: "2e9f4828891724e1"
+canonicalSha256: "73d5a676cdc0ba5d"
 slug: "/pl/docs/language/generics"
 ---
 
 # Typy generyczne {#generics}
 
 Typy generyczne w Verum parametryzują elementy przez **typy**, **wartości czasu kompilacji**, **rodzaje (kinds)**, **konteksty** oraz (rzadko) **poziomy uniwersów**. Niniejsza strona omawia każdą z tych form.
+
+## Szybki start {#quick-start}
+
+Sparametryzuj rekord (`BoxPair<A, B>`) oraz funkcję z ograniczeniem (`max_of<T: Ord>`)
+rozwiązywaną przez bezkosztową monomorfizację:
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
 
 ## Przegląd rodzajów parametrów {#parameter-kinds-at-a-glance}
 

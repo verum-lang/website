@@ -4,7 +4,7 @@ title: Atributos
 description: "Anotações em tempo de compilação @name em Verum: derivações, layout de memória, verificação, FFI, otimização, testes e compilação condicional."
 locale: "pt-br"
 canonicalId: "language/attributes"
-canonicalSha256: "ffc3615fe14f30cd"
+canonicalSha256: "dcc57fdaa9cb0238"
 slug: "/pt-br/docs/language/attributes"
 ---
 
@@ -14,6 +14,33 @@ Atributos (escritos como `@name` ou `@name(args)`) são anotações em tempo de 
 
 Esta página é o guia de uso. Para a tabela completa por atributo e códigos de validação, veja o
 **[Registro de atributos](/pt-br/docs/reference/attribute-registry)**.
+
+## Início rápido {#quick-start}
+
+Combine `@derive(Clone, PartialEq, Eq)`, `@repr(C)` e `@inline(always)` em um
+tipo e uma função auxiliar em um único arquivo executável:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type PacketHeader is {
+    version: UInt16,
+    flags: UInt16,
+};
+
+@inline(always)
+fn is_v2(h: &PacketHeader) -> Bool {
+    h.version == 2_u16
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2_u16, flags: 1_u16 };
+    let copy = hdr.clone();
+    assert(hdr == copy);
+    assert(is_v2(&copy));
+    print(f"attributes ok: v={copy.version}");
+}
+```
 
 ## Sintaxe {#syntax}
 

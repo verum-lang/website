@@ -4,11 +4,38 @@ title: Fonksiyonlar
 description: "Verum dokümantasyonu: Fonksiyonlar."
 locale: "tr"
 canonicalId: "language/functions"
-canonicalSha256: "820a99d1647a0b76"
+canonicalSha256: "59f72f6eb206215e"
 slug: "/tr/docs/language/functions"
 ---
 
 # Fonksiyonlar {#functions}
+
+## Hızlı Başlangıç {#quick-start}
+
+Tek bir çalıştırılabilir örnekte bir `pure fn`, yüksek mertebeli bir fonksiyon parametresi (`fn(Int) -> Int`) ve bir `&mut` parametre güncellemesini birleştirin:
+
+```verum
+pure fn square(n: Int) -> Int {
+    n * n
+}
+
+fn apply_twice(f: fn(Int) -> Int, x: Int) -> Int {
+    f(f(x))
+}
+
+fn bump(counter: &mut Int, delta: Int) -> Int {
+    *counter += delta;
+    *counter
+}
+
+fn main() {
+    assert_eq(apply_twice(square, 3), 81);
+    let mut n = 10;
+    assert_eq(bump(&mut n, 5), 15);
+    assert_eq(n, 15);
+    print(f"functions ok: {apply_twice(square, 3)}, n={n}");
+}
+```
 
 ## Anatomi {#anatomy}
 

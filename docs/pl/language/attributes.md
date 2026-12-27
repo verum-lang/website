@@ -4,7 +4,7 @@ title: Atrybuty
 description: "Adnotacje czasu kompilacji @name w Verum: derywacje, układ pamięci, weryfikacja, FFI, optymalizacja, testy i kompilacja warunkowa."
 locale: "pl"
 canonicalId: "language/attributes"
-canonicalSha256: "ffc3615fe14f30cd"
+canonicalSha256: "dcc57fdaa9cb0238"
 slug: "/pl/docs/language/attributes"
 ---
 
@@ -20,6 +20,33 @@ kompilacją warunkową.
 Ta strona jest przewodnikiem użycia. Pełną tabelę poszczególnych atrybutów
 oraz kody walidacji znajdziesz w
 **[Rejestrze atrybutów](/pl/docs/reference/attribute-registry)**.
+
+## Szybki start {#quick-start}
+
+Połącz `@derive(Clone, PartialEq, Eq)`, `@repr(C)` oraz `@inline(always)` na
+typie i funkcji pomocniczej w jednym uruchamialnym pliku:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type PacketHeader is {
+    version: UInt16,
+    flags: UInt16,
+};
+
+@inline(always)
+fn is_v2(h: &PacketHeader) -> Bool {
+    h.version == 2_u16
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2_u16, flags: 1_u16 };
+    let copy = hdr.clone();
+    assert(hdr == copy);
+    assert(is_v2(&copy));
+    print(f"attributes ok: v={copy.version}");
+}
+```
 
 ## Składnia {#syntax}
 

@@ -4,7 +4,7 @@ title: "テスト実践ガイド"
 description: "Verum ドキュメント: テスト実践ガイド。"
 locale: "ja"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "8dfe7dcf61791037"
+canonicalSha256: "25751323b195cc18"
 slug: "/ja/docs/tutorials/testing-walkthrough"
 ---
 
@@ -13,6 +13,25 @@ slug: "/ja/docs/tutorials/testing-walkthrough"
 これは実践的なチュートリアルです。小さなテキストユーティリティの cog を作成し、1 つの単純なアサーションから始めて、プロパティベーステスト、パラメーター化テスト、リグレッション固定、ベンチマーク、そして CI 出力へとテストスイートを段階的に育てていきます。すべてのスニペットは出荷されている `verum` バイナリでそのままコンパイル可能であり、架空の構文は含みません。
 
 流れではなくリファレンスが必要な場合は、**[ツール → テスト](/ja/docs/tooling/testing)** へ進んでください。
+
+## クイックスタート {#quick-start}
+
+本格的な `verum test` プロジェクトを作成する前に、具体的なアサーションとべき等性の性質の両方を示す自己完結型のテキストユーティリティチェックを実行します。
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
 
 ## セットアップ {#setup}
 

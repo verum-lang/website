@@ -4,13 +4,41 @@ title: 風格指南
 description: 命名、格式化、匯入、慣用法——標準程式庫所遵循的慣例。
 locale: "zh-tw"
 canonicalId: "guides/style-guide"
-canonicalSha256: "08356a89531bbc36"
+canonicalSha256: "f48051facee65a43"
 slug: "/zh-tw/docs/guides/style-guide"
 ---
 
 # 風格指南 {#style-guide}
 
 `core/` 與編譯器本身所採用的慣例。由 `verum fmt` 自動套用，並由 `verum lint`（支援局部覆寫）強制執行。
+
+## 快速開始 {#quick-start}
+
+以下參考範例遵循本指南中的所有命名與格式化規則（`SCREAMING_SNAKE_CASE` 常數、`UpperCamelCase` 型別與變體、`snake_case` 函式，以及完整限定的變體比對）：
+
+```verum
+const MAX_RETRIES: Int = 3;
+
+type JobId is (Int);
+
+type JobStatus is Queued | Running | Completed(Int);
+
+fn format_job(id: JobId, status: &JobStatus) -> Text {
+    match status {
+        JobStatus.Queued => f"job#{id.0}:queued",
+        JobStatus.Running => f"job#{id.0}:running",
+        JobStatus.Completed(ms) => f"job#{id.0}:done({ms}ms)",
+    }
+}
+
+fn main() {
+    let id = JobId(42);
+    let summary = format_job(id, &JobStatus.Completed(18));
+    assert_eq(MAX_RETRIES, 3);
+    assert_eq(summary, "job#42:done(18ms)");
+    print(f"style-guide ok: {summary}");
+}
+```
 
 ## 風格速查表 {#style-cheat-sheet}
 

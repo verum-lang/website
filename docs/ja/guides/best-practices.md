@@ -4,7 +4,7 @@ title: ベストプラクティス
 description: 標準ライブラリと本番環境の Verum コードが収斂するパターン集。
 locale: "ja"
 canonicalId: "guides/best-practices"
-canonicalSha256: "efe206b7997746bc"
+canonicalSha256: "2afa46aaa69e26e9"
 slug: "/ja/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,41 @@ slug: "/ja/docs/guides/best-practices"
 
 経験豊富なユーザーが辿り着くイディオムと構成原則です。
 簡潔で実践的な指針とその理由をまとめています。
+
+## クイックスタート {#quick-start}
+
+境界の不変条件を小さな篩型（`PositiveLimit`）でモデリングし、型付きのドメインエラー直和型（`ParseFailure`）を返して、パニックさせることなく明示的にエラーを処理します。
+
+```verum
+type PositiveLimit is Int { self > 0 };
+
+type ParseFailure is EmptyInput | TooLarge(Int);
+
+fn parse_limit(raw: &Text, max_allowed: PositiveLimit) -> Result<Int, ParseFailure> {
+    if raw.is_empty() {
+        return Result.Err(ParseFailure.EmptyInput);
+    }
+    let n = raw.parse_int().unwrap_or(0);
+    if n <= 0 {
+        Result.Err(ParseFailure.EmptyInput)
+    } else if n > max_allowed {
+        Result.Err(ParseFailure.TooLarge(n))
+    } else {
+        Result.Ok(n)
+    }
+}
+
+fn main() {
+    let cap: PositiveLimit = 100;
+    let limit = match parse_limit(&"64", cap) {
+        Result.Ok(v) => v,
+        Result.Err(_) => 1,
+    };
+    assert_eq(limit, 64);
+    assert(parse_limit(&"250", cap) is Result.Err(ParseFailure.TooLarge(_)));
+    print(f"best-practices ok: limit={limit}");
+}
+```
 
 ## 課題から Verum のイディオムへ {#problem-to-idiom}
 

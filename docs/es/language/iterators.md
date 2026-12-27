@@ -4,7 +4,7 @@ title: Iteradores
 description: "El protocolo Iterator, adaptadores perezosos, terminadores y las reglas de referencias que deciden cuántos asteriscos necesita un parámetro de clausura."
 locale: "es"
 canonicalId: "language/iterators"
-canonicalSha256: "f2e40477633cb606"
+canonicalSha256: "4ec3b22fbf7a55b6"
 slug: "/es/docs/language/iterators"
 ---
 
@@ -20,6 +20,46 @@ type Iterator is protocol {
 ```
 
 Todo lo demás en esta página — adaptadores, terminadores, bucles `for`, comprensiones — se construye sobre ese único método. Un tipo que lo implementa obtiene toda la superficie automáticamente mediante los métodos predeterminados del protocolo.
+
+## Inicio rápido {#quick-start}
+
+Controla un iterador paso a paso con estado que devuelve `Maybe` mediante
+`while let` junto con un bucle `for` prestado sobre `&List<Int>`:
+
+```verum
+type Countdown is { current: Int };
+
+implement Countdown {
+    fn next_step(&mut self) -> Maybe<Int> {
+        if self.current <= 0 {
+            Maybe.None
+        } else {
+            let v = self.current;
+            self.current -= 1;
+            Maybe.Some(v)
+        }
+    }
+}
+
+fn main() {
+    let mut cd = Countdown { current: 4 };
+    let mut sum = 0;
+    while let Maybe.Some(v) = cd.next_step() {
+        sum += v;
+    }
+    assert_eq(sum, 10);
+
+    let nums = List.from([1, 2, 3, 4, 5, 6]);
+    let mut doubled_evens = 0;
+    for n in &nums {
+        if *n % 2 == 0 {
+            doubled_evens += *n * 2;
+        }
+    }
+    assert_eq(doubled_evens, 24);
+    print(f"iterators ok: sum={sum}, doubled_evens={doubled_evens}");
+}
+```
 
 ## Cómo obtener uno {#getting-one}
 

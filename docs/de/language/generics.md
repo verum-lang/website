@@ -4,7 +4,7 @@ title: Generics
 description: "Typparameter, Schranken, HKT, Existenztypen, Kind-Annotationen, Kontextpolymorphie, Universumspolymorphie."
 locale: "de"
 canonicalId: "language/generics"
-canonicalSha256: "2e9f4828891724e1"
+canonicalSha256: "73d5a676cdc0ba5d"
 slug: "/de/docs/language/generics"
 ---
 
@@ -13,6 +13,31 @@ slug: "/de/docs/language/generics"
 Generics in Verum parametrisieren Elemente über **Typen**,
 **Kompilierzeitwerte**, **Kinds**, **Kontexte** und (selten)
 **Universumsstufen**. Diese Seite führt durch jede Form.
+
+## Schnellstart {#quick-start}
+
+Parametrisieren Sie einen Record (`BoxPair<A, B>`) und eine eingeschränkte
+Funktion (`max_of<T: Ord>`), die durch Monomorphisierung ohne Laufzeitkosten
+aufgelöst werden:
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
 
 ## Parameterarten auf einen Blick {#parameter-kinds-at-a-glance}
 

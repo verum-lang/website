@@ -4,7 +4,7 @@ title: Xử lý sự cố
 description: Các lỗi thường gặp và cách khắc phục.
 locale: "vi"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "7aef87050477d609"
+canonicalSha256: "3ae344cde9971f0e"
 slug: "/vi/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,29 @@ slug: "/vi/docs/guides/troubleshooting"
 Các hướng dẫn ngắn gọn cho những lỗi thường gặp. Để tra cứu một mã chẩn đoán cụ thể, hãy chạy
 `verum explain E####` (ví dụ: `verum explain E310` hoặc
 `verum explain E0601`).
+
+## Bắt đầu nhanh {#quick-start}
+
+Giữ cho các biểu thức `match` khớp vét cạn qua mọi biến thể của một kiểu tổng để trình biên dịch không bao giờ báo lỗi `E0601`:
+
+```verum
+type Mode is Fast | Safe | Strict;
+
+fn timeout_ms(mode: Mode) -> Int {
+    match mode {
+        Mode.Fast => 50,
+        Mode.Safe => 500,
+        Mode.Strict => 5000,
+    }
+}
+
+fn main() {
+    assert_eq(timeout_ms(Mode.Fast), 50);
+    assert_eq(timeout_ms(Mode.Safe), 500);
+    assert_eq(timeout_ms(Mode.Strict), 5000);
+    print(f"troubleshooting ok: strict={timeout_ms(Mode.Strict)}ms");
+}
+```
 
 ## Phân loại nhanh — từ triệu chứng đến lệnh {#symptom-to-command}
 

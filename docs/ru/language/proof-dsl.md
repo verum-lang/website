@@ -4,7 +4,7 @@ title: DSL доказательств
 description: Теоремы, леммы, тактики и цепочечные доказательства в Verum.
 locale: "ru"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "32c2b6006b16ec6a"
+canonicalSha256: "2fce00d45e3ceaf9"
 slug: "/ru/docs/language/proof-dsl"
 ---
 
@@ -46,6 +46,29 @@ fn probe() -> Int {
 на помощь компилятора при написании собственных тактик.
 
 :::
+
+## Быстрый старт {#quick-start}
+
+Сформулируйте `theorem` и `lemma`, автоматически доказываемые через `proof by auto`,
+вместе с исполняемой `fn main()`, проверяющей тождества на конкретных целых числах:
+
+```verum
+theorem add_zero_right(n: Int): n + 0 == n {
+    proof by auto
+}
+
+lemma add_comm(a: Int, b: Int): a + b == b + a {
+    proof by auto
+}
+
+fn main() {
+    let a = 14;
+    let b = 28;
+    assert_eq(a + 0, a);
+    assert_eq(a + b, b + a);
+    print(f"proof-dsl ok: {a + b}");
+}
+```
 
 ## Пять форм объявления {#five-declaration-forms}
 

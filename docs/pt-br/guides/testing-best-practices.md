@@ -4,7 +4,7 @@ title: Boas práticas de teste
 description: "Documentação do Verum: Boas práticas de teste."
 locale: "pt-br"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "38656efc01dbea6a"
+canonicalSha256: "0f7b1e0d195cf6d9"
 slug: "/pt-br/docs/guides/testing-best-practices"
 ---
 
@@ -27,6 +27,31 @@ Para a interface voltada ao usuário (comandos, formatos de saída, banco de
 regressões), veja **[Ferramentas → Testes](/pt-br/docs/tooling/testing)** e
 **[Ferramentas → Testes de propriedade](/pt-br/docs/tooling/property-testing)**.
 Esta página trata de *como usá-los bem*.
+
+## Início rápido {#quick-start}
+
+Mantenha as verificações unitárias determinísticas e orientadas a tabela com as
+funções integradas `assert_eq` e `assert_ne` do Verum:
+
+```verum
+fn normalize_tag(raw: &Text) -> Text {
+    raw.trim().to_lowercase()
+}
+
+fn main() {
+    // Table-driven cases verify boundary inputs deterministically
+    let cases = List.from([
+        ("  Alpha ", "alpha"),
+        ("BETA", "beta"),
+        ("v1.0", "v1.0"),
+    ]);
+    for pair in &cases {
+        assert_eq(normalize_tag(&pair.0), pair.1);
+    }
+    assert_ne(normalize_tag(&"alpha"), "beta");
+    print(f"testing-bp ok: cases={cases.len()}");
+}
+```
 
 ## Em resumo {#tl-dr}
 

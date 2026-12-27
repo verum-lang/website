@@ -4,7 +4,7 @@ title: Лучшие практики
 description: Паттерны, к которым приходят стандартная библиотека и промышленный код на Verum.
 locale: "ru"
 canonicalId: "guides/best-practices"
-canonicalSha256: "efe206b7997746bc"
+canonicalSha256: "2afa46aaa69e26e9"
 slug: "/ru/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,43 @@ slug: "/ru/docs/guides/best-practices"
 
 Идиомы и принципы организации кода, к которым приходят опытные разработчики.
 Коротко, по делу и с обоснованием.
+
+## Быстрый старт {#quick-start}
+
+Смоделируйте граничные инварианты с помощью компактного уточнения
+(`PositiveLimit`), верните типизированную сумму доменных ошибок
+(`ParseFailure`) и обработайте ошибки явно без паники:
+
+```verum
+type PositiveLimit is Int { self > 0 };
+
+type ParseFailure is EmptyInput | TooLarge(Int);
+
+fn parse_limit(raw: &Text, max_allowed: PositiveLimit) -> Result<Int, ParseFailure> {
+    if raw.is_empty() {
+        return Result.Err(ParseFailure.EmptyInput);
+    }
+    let n = raw.parse_int().unwrap_or(0);
+    if n <= 0 {
+        Result.Err(ParseFailure.EmptyInput)
+    } else if n > max_allowed {
+        Result.Err(ParseFailure.TooLarge(n))
+    } else {
+        Result.Ok(n)
+    }
+}
+
+fn main() {
+    let cap: PositiveLimit = 100;
+    let limit = match parse_limit(&"64", cap) {
+        Result.Ok(v) => v,
+        Result.Err(_) => 1,
+    };
+    assert_eq(limit, 64);
+    assert(parse_limit(&"250", cap) is Result.Err(ParseFailure.TooLarge(_)));
+    print(f"best-practices ok: limit={limit}");
+}
+```
 
 ## От задачи к идиоме Verum {#problem-to-idiom}
 

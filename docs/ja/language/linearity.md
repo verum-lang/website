@@ -4,7 +4,7 @@ title: 線形型とアフィン型
 description: "型レベルで厳密に 1 回および最大 1 回のリソース消費を表し、実行時コストゼロでコンパイル時に強制します。"
 locale: "ja"
 canonicalId: "language/linearity"
-canonicalSha256: "a943b37979380212"
+canonicalSha256: "3f383a4678353520"
 slug: "/ja/docs/language/linearity"
 ---
 
@@ -21,6 +21,29 @@ type Point is { x: Int, y: Int };        // 通常型 — 自由に複製・破�
 :::caution{title="リソースの後始末"}
 リソース修飾子は値の使用回数を制約するものであり、それ自体によってあらゆる実行パス上でデストラクタが正しく実行されることが保証されるわけではありません。インタプリタとネイティブ AOT の両方が、所有されたアフィンおよび線形タプルの分配束縛（部分パターン `(key, _)` を含む `let (key, value) = entry;`）をサポートしており、インタプリタは解決済みアフィンローカル変数からレコードおよびバリアントへの転送もサポートしています。ネイティブプログラムにおけるジェネリック呼び出し、プール所有権、および一般的な自動破棄は未完成のままです。スコープ終了時にハンドルを閉じたりロックを解放したりすることに依存する前に、対象 API の後始末契約を確認してください。[実装状況](#implementation-status)を参照してください。
 :::
+
+## クイックスタート {#quick-start}
+
+（スコープ終了時に安全に破棄される）`affine` リソースと、`redeem` によって厳密に 1 回消費されなければならない `linear` リソース（`OneTimeTicket`）を並べて宣言します:
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
 
 ## なぜ線形性なのか {#why-linearity}
 

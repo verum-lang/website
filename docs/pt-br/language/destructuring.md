@@ -4,7 +4,7 @@ title: Desestruturação
 description: "Desestruturação de tuplas, arrays, registros e padrões aninhados em let, atribuição e parâmetros."
 locale: "pt-br"
 canonicalId: "language/destructuring"
-canonicalSha256: "477701f7a73880d1"
+canonicalSha256: "d91ddff7a08cd72e"
 slug: "/pt-br/docs/language/destructuring"
 ---
 
@@ -17,6 +17,36 @@ em si, consulte [Padrões](/pt-br/docs/language/patterns).
 
 A propriedade compartilhada: qualquer lugar onde um nome de vínculo é válido, um padrão
 estrutural é válido.
+
+## Início rápido {#quick-start}
+
+Desestruture tuplas, arrays de tamanho fixo com `..`, variantes `let ... else` e
+registros nomeados em um único programa autocontido:
+
+```verum
+type Coord2D is { x: Int, y: Int };
+
+fn manhattan(pt: Coord2D) -> Int {
+    let Coord2D { x, y } = pt;
+    let ax = if x < 0 { -x } else { x };
+    let ay = if y < 0 { -y } else { y };
+    ax + ay
+}
+
+fn main() {
+    let (a, b) = (10, 32);
+    assert_eq(a + b, 42);
+
+    let [first, second, ..] = [100, 200, 300, 400];
+    assert_eq(first + second, 300);
+
+    let Maybe.Some(port) = Maybe.Some(8080) else { panic("missing") };
+    assert_eq(port, 8080);
+
+    assert_eq(manhattan(Coord2D { x: -3, y: 4 }), 7);
+    print(f"destructuring ok: manhattan={manhattan(Coord2D { x: -3, y: 4 })}");
+}
+```
 
 ## Desestruturando `let` {#destructuring-let}
 

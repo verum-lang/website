@@ -4,7 +4,7 @@ title: 解構
 description: "在 let、指派與參數中的元組、陣列、記錄及巢狀解構。"
 locale: "zh-tw"
 canonicalId: "language/destructuring"
-canonicalSha256: "477701f7a73880d1"
+canonicalSha256: "d91ddff7a08cd72e"
 slug: "/zh-tw/docs/language/destructuring"
 ---
 
@@ -13,6 +13,35 @@ slug: "/zh-tw/docs/language/destructuring"
 Verum 允許在 `let` 繫結、指派、複合指派以及函式參數的左側使用模式。本頁為完整的語法與語意參考；關於模式形式本身，請參閱[模式](/zh-tw/docs/language/patterns)。
 
 其共同原則是：凡是可使用繫結名稱的地方，皆可使用結構化模式。
+
+## 快速開始 {#quick-start}
+
+在單一獨立程式中解構元組、使用 `..` 的固定大小陣列、`let ... else` 變體以及具名記錄：
+
+```verum
+type Coord2D is { x: Int, y: Int };
+
+fn manhattan(pt: Coord2D) -> Int {
+    let Coord2D { x, y } = pt;
+    let ax = if x < 0 { -x } else { x };
+    let ay = if y < 0 { -y } else { y };
+    ax + ay
+}
+
+fn main() {
+    let (a, b) = (10, 32);
+    assert_eq(a + b, 42);
+
+    let [first, second, ..] = [100, 200, 300, 400];
+    assert_eq(first + second, 300);
+
+    let Maybe.Some(port) = Maybe.Some(8080) else { panic("missing") };
+    assert_eq(port, 8080);
+
+    assert_eq(manhattan(Coord2D { x: -3, y: 4 }), 7);
+    print(f"destructuring ok: manhattan={manhattan(Coord2D { x: -3, y: 4 })}");
+}
+```
 
 ## `let` 解構 {#destructuring-let}
 

@@ -4,7 +4,7 @@ title: "Mentales Modell & Rosetta Stone"
 description: "Für Umsteiger von Rust, TypeScript, Go oder C++ — Syntax-Vergleichstabelle und die fünf zentralen Paradigmenwechsel in Verum."
 locale: "de"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "9df0ae1e14a7789d"
+canonicalSha256: "832cc84ad849ebd6"
 slug: "/de/docs/getting-started/mental-model"
 ---
 
@@ -15,6 +15,42 @@ den gesamten Kontrollfluss und die Datenmodellierung von Verum. Am
 schnellsten werden Sie produktiv, indem Sie die Oberflächensyntax einmal
 zuordnen und fünf Stellen verstehen, an denen Verum bewusst einen
 anderen Entwurfskompromiss eingeht.
+
+## Schnellstart {#quick-start}
+
+Erleben Sie Verums einheitliche `type ... is`-Syntax (Newtype, Record, Summentyp),
+semantische Collections (`List`, `Text`), den `is`-Mustertest und die `f"..."`-Interpolation
+in einem einzigen ausführbaren Programm:
+
+```verum
+type UserId is (Int);
+
+type Account is {
+    id: UserId,
+    name: Text,
+    roles: List<Text>,
+};
+
+type Access is Granted | Denied(Text);
+
+fn check_admin(a: &Account) -> Access {
+    if a.roles.contains(&"admin") {
+        Access.Granted
+    } else {
+        Access.Denied(f"{a.name} lacks admin role")
+    }
+}
+
+fn main() {
+    let acct = Account {
+        id: UserId(101),
+        name: "Ada",
+        roles: List.from(["admin", "reviewer"]),
+    };
+    assert(check_admin(&acct) is Access.Granted);
+    print(f"mental-model ok: id={acct.id.0}, name={acct.name}");
+}
+```
 
 ## Syntax-Rosetta-Stone im Direktvergleich {#side-by-side-syntax-rosetta-stone}
 

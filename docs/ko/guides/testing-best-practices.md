@@ -4,7 +4,7 @@ title: 테스트 모범 사례
 description: "Verum 문서: 테스트 모범 사례."
 locale: "ko"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "38656efc01dbea6a"
+canonicalSha256: "0f7b1e0d195cf6d9"
 slug: "/ko/docs/guides/testing-best-practices"
 ---
 
@@ -17,6 +17,31 @@ Verum에서 유지보수 가능하고 빠르며 *신뢰할 수 있는* 테스트
 :::
 
 명령어, 출력 형식, 회귀 DB 등 사용자 대상 인터페이스는 **[도구 → 테스트](/ko/docs/tooling/testing)** 및 **[도구 → 속성 기반 테스트](/ko/docs/tooling/property-testing)**를 참고하십시오. 이 문서는 이러한 기능을 *잘 활용하는 방법*을 다룹니다.
+
+## 빠른 시작 {#quick-start}
+
+Verum의 내장 `assert_eq` 및 `assert_ne` 함수를 사용하여 단위 검사를
+결정적이고 테이블 주도(table-driven) 방식으로 작성합니다:
+
+```verum
+fn normalize_tag(raw: &Text) -> Text {
+    raw.trim().to_lowercase()
+}
+
+fn main() {
+    // Table-driven cases verify boundary inputs deterministically
+    let cases = List.from([
+        ("  Alpha ", "alpha"),
+        ("BETA", "beta"),
+        ("v1.0", "v1.0"),
+    ]);
+    for pair in &cases {
+        assert_eq(normalize_tag(&pair.0), pair.1);
+    }
+    assert_ne(normalize_tag(&"alpha"), "beta");
+    print(f"testing-bp ok: cases={cases.len()}");
+}
+```
 
 ## 요약 {#tl-dr}
 

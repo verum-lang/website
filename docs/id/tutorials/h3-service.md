@@ -4,7 +4,7 @@ title: Membangun layanan HTTP/3 terverifikasi
 description: "Panduan menyeluruh — penyiapan sertifikat TLS 1.3, pengikatan server QUIC, penanganan permintaan, streaming, dan observabilitas — di atas tumpukan Weft dan HTTP/3 Verum murni."
 locale: "id"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d56a3b2f15c8f805"
+canonicalSha256: "7496e9b160b85dac"
 slug: "/id/docs/tutorials/h3-service"
 ---
 
@@ -35,6 +35,39 @@ Seluruh tumpukan adalah Verum murni — tanpa pustaka TLS atau QUIC eksternal.
 Setiap byte di jaringan mengalir melalui `core.net.tls13.handshake`,
 `core.net.quic.frame`, dan `core.net.h3.qpack`, yang didukung oleh teorema
 verifikasi V1–V10.
+
+## Mulai cepat {#quick-start}
+
+Uji penangan rute HTTP/3 murni milik `tickr` serta tipe domain penyempurnaan
+`TopicName` secara luring sebelum menyambungkan soket TLS dan UDP:
+
+```verum
+mount core.net.h3.request.{H3Request, H3Response};
+
+type TopicName is Text { self.len() > 0 };
+
+fn route_tickr(req: H3Request) -> H3Response {
+    let (_, _, _, path, _, _) = req.into_parts();
+    if path == "/health" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else if path == "/metrics" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else {
+        H3Response.status(404_u16)
+    }
+}
+
+fn main() {
+    let topic: TopicName = "orders.v1";
+    assert_eq(topic, "orders.v1");
+
+    let health = route_tickr(H3Request.get("tickr.local", "/health"));
+    assert_eq(health.status, 200_u16);
+    let miss = route_tickr(H3Request.get("tickr.local", "/unknown"));
+    assert_eq(miss.status, 404_u16);
+    print(f"h3-service ok: health={health.status}, miss={miss.status}");
+}
+```
 
 ## 1. Kerangka proyek {#1-scaffold}
 

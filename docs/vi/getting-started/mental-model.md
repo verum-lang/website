@@ -4,13 +4,47 @@ title: Mô hình tư duy & Bảng đối chiếu
 description: Chuyển từ Rust, TypeScript, Go hoặc C++ — bảng ánh xạ cú pháp song song và năm chuyển dịch mô hình cốt lõi trong Verum.
 locale: "vi"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "9df0ae1e14a7789d"
+canonicalSha256: "832cc84ad849ebd6"
 slug: "/vi/docs/getting-started/mental-model"
 ---
 
 # Mô hình tư duy & Bảng đối chiếu {#mental-model-rosetta-stone}
 
 Nếu bạn đã viết Rust, TypeScript, Go hoặc C++, bạn đã nắm gần như toàn bộ luồng điều khiển và mô hình hóa dữ liệu của Verum. Cách nhanh nhất để làm việc hiệu quả là ánh xạ cú pháp bề mặt một lần và hiểu năm điểm mà Verum chủ ý đưa ra sự đánh đổi thiết kế khác biệt.
+
+## Bắt đầu nhanh {#quick-start}
+
+Xem cú pháp thống nhất `type ... is` của Verum (kiểu bao đóng mới newtype, bản ghi, kiểu tổng), các tập hợp ngữ nghĩa (`List`, `Text`), phép kiểm tra mẫu `is`, và phép nội suy `f"..."` trong một chương trình có thể chạy trực tiếp:
+
+```verum
+type UserId is (Int);
+
+type Account is {
+    id: UserId,
+    name: Text,
+    roles: List<Text>,
+};
+
+type Access is Granted | Denied(Text);
+
+fn check_admin(a: &Account) -> Access {
+    if a.roles.contains(&"admin") {
+        Access.Granted
+    } else {
+        Access.Denied(f"{a.name} lacks admin role")
+    }
+}
+
+fn main() {
+    let acct = Account {
+        id: UserId(101),
+        name: "Ada",
+        roles: List.from(["admin", "reviewer"]),
+    };
+    assert(check_admin(&acct) is Access.Granted);
+    print(f"mental-model ok: id={acct.id.0}, name={acct.name}");
+}
+```
 
 ## Bảng đối chiếu cú pháp song song {#side-by-side-syntax-rosetta-stone}
 

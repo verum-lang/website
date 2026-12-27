@@ -4,7 +4,7 @@ title: 分解
 description: "let、代入、関数パラメータにおけるタプル、配列、レコード、およびネストしたパターンの分解。"
 locale: "ja"
 canonicalId: "language/destructuring"
-canonicalSha256: "477701f7a73880d1"
+canonicalSha256: "d91ddff7a08cd72e"
 slug: "/ja/docs/language/destructuring"
 ---
 
@@ -13,6 +13,35 @@ slug: "/ja/docs/language/destructuring"
 Verum では、`let` 束縛、代入、複合代入、および関数パラメータの左辺にパターンを記述できます。このページはその完全な文法および意味論のリファレンスです。パターン形式そのものについては、[パターン](/ja/docs/language/patterns)を参照してください。
 
 共通の原則として、束縛名が有効な場所であればどこでも構造パターンが有効です。
+
+## クイックスタート {#quick-start}
+
+タプル、`..` を用いた固定サイズ配列、`let ... else` バリアント、および名前付きレコードを 1 つの自己完結型プログラムで分解します:
+
+```verum
+type Coord2D is { x: Int, y: Int };
+
+fn manhattan(pt: Coord2D) -> Int {
+    let Coord2D { x, y } = pt;
+    let ax = if x < 0 { -x } else { x };
+    let ay = if y < 0 { -y } else { y };
+    ax + ay
+}
+
+fn main() {
+    let (a, b) = (10, 32);
+    assert_eq(a + b, 42);
+
+    let [first, second, ..] = [100, 200, 300, 400];
+    assert_eq(first + second, 300);
+
+    let Maybe.Some(port) = Maybe.Some(8080) else { panic("missing") };
+    assert_eq(port, 8080);
+
+    assert_eq(manhattan(Coord2D { x: -3, y: 4 }), 7);
+    print(f"destructuring ok: manhattan={manhattan(Coord2D { x: -3, y: 4 })}");
+}
+```
 
 ## `let` による分解 {#destructuring-let}
 

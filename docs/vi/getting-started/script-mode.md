@@ -4,7 +4,7 @@ title: Chế độ kịch bản
 description: "Kịch bản Verum một tệp không cần mã khung mẫu, đánh giá biểu thức trực tiếp, prelude nạp theo nhu cầu, lan truyền mã thoát, cấp quyền chi tiết và thực thi qua trình thông dịch hoặc AOT gốc."
 locale: "vi"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "6018053a3d247233"
+canonicalSha256: "fe391abadaafbd1e"
 slug: "/vi/docs/getting-started/script-mode"
 ---
 
@@ -18,6 +18,27 @@ Trang này trình bày những gì chế độ kịch bản hỗ trợ, cách vi
 Verum, cùng hợp đồng được thực thi bởi bộ phân tích cú pháp, CLI và runtime.
 
 ---
+
+## Bắt đầu nhanh {#quick-start}
+
+Lưu tệp độc lập này với tên `squares.vr` và chạy trực tiếp bằng lệnh
+`verum run squares.vr` — không cần tệp kê khai `Verum.toml`:
+
+```verum
+fn sum_squares(nums: &List<Int>) -> Int {
+    let mut total = 0;
+    for n in nums {
+        total += n * n;
+    }
+    total
+}
+
+fn main() {
+    let values = List.from([1, 2, 3, 4]);
+    assert_eq(sum_squares(&values), 30);
+    print(f"script-mode ok: sum_squares={sum_squares(&values)}");
+}
+```
 
 ## Dạng mã nguồn và backend thực thi {#two-execution-roles-three-invocation-modes}
 

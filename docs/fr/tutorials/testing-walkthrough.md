@@ -4,7 +4,7 @@ title: Guide pratique des tests
 description: "Documentation Verum : Guide pratique des tests."
 locale: "fr"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "8dfe7dcf61791037"
+canonicalSha256: "25751323b195cc18"
 slug: "/fr/docs/tutorials/testing-walkthrough"
 ---
 
@@ -18,6 +18,27 @@ aucune syntaxe hypothétique.
 
 Si vous souhaitez la référence plutôt que le parcours, rendez-vous sur **[Outillage
 → Tests](/fr/docs/tooling/testing)**.
+
+## Démarrage rapide {#quick-start}
+
+Exécutez une vérification autonome d'utilitaire textuel illustrant à la fois des
+assertions concrètes et une propriété d'idempotence avant d'initialiser un
+projet `verum test` complet :
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
 
 ## Configuration {#setup}
 

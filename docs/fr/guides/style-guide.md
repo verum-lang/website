@@ -4,7 +4,7 @@ title: Guide de style
 description: Nommage, formatage, importations, idiomes — les conventions suivies par la bibliothèque standard.
 locale: "fr"
 canonicalId: "guides/style-guide"
-canonicalSha256: "08356a89531bbc36"
+canonicalSha256: "f48051facee65a43"
 slug: "/fr/docs/guides/style-guide"
 ---
 
@@ -12,6 +12,37 @@ slug: "/fr/docs/guides/style-guide"
 
 Conventions utilisées par `core/` et le compilateur lui-même. Appliquées par
 `verum fmt` ; imposées (avec surcharges possibles) par `verum lint`.
+
+## Démarrage rapide {#quick-start}
+
+Extrait de référence respectant chaque règle de nommage et de formatage de ce
+guide (constantes en `SCREAMING_SNAKE_CASE`, types et variantes en
+`UpperCamelCase`, fonctions en `snake_case` et filtrage qualifié sur les
+variantes) :
+
+```verum
+const MAX_RETRIES: Int = 3;
+
+type JobId is (Int);
+
+type JobStatus is Queued | Running | Completed(Int);
+
+fn format_job(id: JobId, status: &JobStatus) -> Text {
+    match status {
+        JobStatus.Queued => f"job#{id.0}:queued",
+        JobStatus.Running => f"job#{id.0}:running",
+        JobStatus.Completed(ms) => f"job#{id.0}:done({ms}ms)",
+    }
+}
+
+fn main() {
+    let id = JobId(42);
+    let summary = format_job(id, &JobStatus.Completed(18));
+    assert_eq(MAX_RETRIES, 3);
+    assert_eq(summary, "job#42:done(18ms)");
+    print(f"style-guide ok: {summary}");
+}
+```
 
 ## Aide-mémoire synthétique {#style-cheat-sheet}
 

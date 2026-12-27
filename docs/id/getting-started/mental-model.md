@@ -4,7 +4,7 @@ title: "Model Mental & Batu Rosetta"
 description: "Berasal dari Rust, TypeScript, Go, atau C++ — peta sintaks berdampingan dan lima pergeseran paradigma inti di Verum."
 locale: "id"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "9df0ae1e14a7789d"
+canonicalSha256: "832cc84ad849ebd6"
 slug: "/id/docs/getting-started/mental-model"
 ---
 
@@ -14,6 +14,42 @@ Jika Anda sudah menulis Rust, TypeScript, Go, atau C++, Anda sudah mengenal hamp
 semua alur kendali dan pemodelan data Verum. Cara tercepat untuk menjadi
 produktif adalah memetakan sintaks permukaan sekali dan memahami lima tempat
 di mana Verum sengaja mengambil kompromi desain yang berbeda.
+
+## Mulai cepat {#quick-start}
+
+Lihat sintaks terpadu `type ... is` milik Verum (newtype, rekaman, tipe jumlah),
+koleksi semantik (`List`, `Text`), pengujian pola `is`, dan interpolasi `f"..."`
+dalam satu program yang dapat dijalankan:
+
+```verum
+type UserId is (Int);
+
+type Account is {
+    id: UserId,
+    name: Text,
+    roles: List<Text>,
+};
+
+type Access is Granted | Denied(Text);
+
+fn check_admin(a: &Account) -> Access {
+    if a.roles.contains(&"admin") {
+        Access.Granted
+    } else {
+        Access.Denied(f"{a.name} lacks admin role")
+    }
+}
+
+fn main() {
+    let acct = Account {
+        id: UserId(101),
+        name: "Ada",
+        roles: List.from(["admin", "reviewer"]),
+    };
+    assert(check_admin(&acct) is Access.Granted);
+    print(f"mental-model ok: id={acct.id.0}, name={acct.name}");
+}
+```
 
 ## Batu Rosetta sintaks berdampingan {#side-by-side-syntax-rosetta-stone}
 

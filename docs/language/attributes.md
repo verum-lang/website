@@ -16,6 +16,33 @@ This page is the usage guide. For the complete per-attribute table and
 validation codes, see the
 **[Attribute registry](/docs/reference/attribute-registry)**.
 
+## Quick Start {#quick-start}
+
+Combine `@derive(Clone, PartialEq, Eq)`, `@repr(C)`, and `@inline(always)` on a
+type and helper function in one runnable file:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type PacketHeader is {
+    version: UInt16,
+    flags: UInt16,
+};
+
+@inline(always)
+fn is_v2(h: &PacketHeader) -> Bool {
+    h.version == 2_u16
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2_u16, flags: 1_u16 };
+    let copy = hdr.clone();
+    assert(hdr == copy);
+    assert(is_v2(&copy));
+    print(f"attributes ok: v={copy.version}");
+}
+```
+
 ## Syntax
 
 ```verum

@@ -12,6 +12,52 @@ description: Implement a sorted list — and prove the sort invariant with SMT.
 We'll build `SortedList<T>` — a list that the type system guarantees
 is sorted. The compiler proves every mutation preserves the invariant.
 
+## Quick Start {#quick-start}
+
+Run the core sorted-insertion invariant directly in `fn main()` before adding
+formal SMT proofs:
+
+```verum
+type SortedInts is { items: List<Int> };
+
+implement SortedInts {
+    fn new() -> SortedInts {
+        SortedInts { items: List.new() }
+    }
+
+    fn insert(&mut self, value: Int) {
+        let mut idx = 0;
+        while idx < self.items.len() && self.items[idx] < value {
+            idx += 1;
+        }
+        self.items.insert(idx, value);
+    }
+
+    fn is_sorted(&self) -> Bool {
+        let mut i = 1;
+        while i < self.items.len() {
+            if self.items[i - 1] > self.items[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+}
+
+fn main() {
+    let mut s = SortedInts.new();
+    s.insert(30);
+    s.insert(10);
+    s.insert(20);
+    assert(s.is_sorted());
+    assert_eq(s.items[0], 10);
+    assert_eq(s.items[1], 20);
+    assert_eq(s.items[2], 30);
+    print(f"verified-ds ok: len={s.items.len()}");
+}
+```
+
 ## Project setup {#project-setup}
 
 ```bash

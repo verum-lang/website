@@ -4,7 +4,7 @@ title: Tipos de refinamiento
 description: "Documentación de Verum: Tipos de refinamiento."
 locale: "es"
 canonicalId: "language/refinement-types"
-canonicalSha256: "c8e24e12044d80aa"
+canonicalSha256: "e5e1fa91fad18b55"
 slug: "/es/docs/language/refinement-types"
 ---
 
@@ -14,6 +14,28 @@ Un **tipo de refinamiento** es un tipo junto con un predicado que todo valor
 de ese tipo debe satisfacer. Los predicados se escriben en el fragmento de
 refinamiento de Verum —un subconjunto decidible sobre el cual la capa SMT
 puede razonar directamente.
+
+## Inicio rápido {#quick-start}
+
+Codifica precondiciones de positividad y división distinta de cero directamente
+como tipos de refinamiento (`Positive`, `NonZero`) verificados en tiempo de
+compilación:
+
+```verum
+type Positive is Int { self > 0 };
+type NonZero is Int { self != 0 };
+
+fn safe_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let n: Positive = 24;
+    let d: NonZero = 6;
+    assert_eq(safe_div(n, d), 4);
+    print(f"refinement-types ok: {safe_div(n, d)}");
+}
+```
 
 ## Sintaxis {#syntax}
 

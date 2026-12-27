@@ -4,7 +4,7 @@ title: Атрибуты
 description: "Аннотации времени компиляции @name в Verum: автоматические реализации, размещение в памяти, верификация, FFI, оптимизация, тесты и условная компиляция."
 locale: "ru"
 canonicalId: "language/attributes"
-canonicalSha256: "ffc3615fe14f30cd"
+canonicalSha256: "dcc57fdaa9cb0238"
 slug: "/ru/docs/language/attributes"
 ---
 
@@ -19,6 +19,33 @@ FFI, подсказками оптимизации, тестированием �
 Эта страница представляет собой руководство по использованию. Полную таблицу
 по каждому атрибуту и кодам валидации см. в
 **[реестре атрибутов](/ru/docs/reference/attribute-registry)**.
+
+## Быстрый старт {#quick-start}
+
+Объедините `@derive(Clone, PartialEq, Eq)`, `@repr(C)` и `@inline(always)` для
+типа и вспомогательной функции в одном исполняемом файле:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type PacketHeader is {
+    version: UInt16,
+    flags: UInt16,
+};
+
+@inline(always)
+fn is_v2(h: &PacketHeader) -> Bool {
+    h.version == 2_u16
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2_u16, flags: 1_u16 };
+    let copy = hdr.clone();
+    assert(hdr == copy);
+    assert(is_v2(&copy));
+    print(f"attributes ok: v={copy.version}");
+}
+```
 
 ## Синтаксис {#syntax}
 

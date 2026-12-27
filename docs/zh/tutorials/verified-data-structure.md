@@ -4,7 +4,7 @@ title: 已验证的数据结构
 description: "实现一个有序列表——并使用 SMT 证明其排序不变量。"
 locale: "zh"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "c1d6e3ec4592c69f"
+canonicalSha256: "93e9acd7ddeaf369"
 slug: "/zh/docs/tutorials/verified-data-structure"
 ---
 
@@ -13,6 +13,51 @@ slug: "/zh/docs/tutorials/verified-data-structure"
 **耗时：60 分钟。前置条件：[精化类型](/zh/docs/language/refinement-types)、[渐进式验证](/zh/docs/verification/gradual-verification)。**
 
 我们将构建 `SortedList<T>`——一个由类型系统保证有序的列表。编译器会证明每一次修改操作都保持其排序不变量。
+
+## 快速开始 {#quick-start}
+
+在添加形式化 SMT 证明之前，先直接在 `fn main()` 中运行核心的有序插入不变量检查：
+
+```verum
+type SortedInts is { items: List<Int> };
+
+implement SortedInts {
+    fn new() -> SortedInts {
+        SortedInts { items: List.new() }
+    }
+
+    fn insert(&mut self, value: Int) {
+        let mut idx = 0;
+        while idx < self.items.len() && self.items[idx] < value {
+            idx += 1;
+        }
+        self.items.insert(idx, value);
+    }
+
+    fn is_sorted(&self) -> Bool {
+        let mut i = 1;
+        while i < self.items.len() {
+            if self.items[i - 1] > self.items[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+}
+
+fn main() {
+    let mut s = SortedInts.new();
+    s.insert(30);
+    s.insert(10);
+    s.insert(20);
+    assert(s.is_sorted());
+    assert_eq(s.items[0], 10);
+    assert_eq(s.items[1], 20);
+    assert_eq(s.items[2], 30);
+    print(f"verified-ds ok: len={s.items.len()}");
+}
+```
 
 ## 项目设置 {#project-setup}
 

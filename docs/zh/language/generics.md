@@ -4,13 +4,36 @@ title: 泛型
 description: 类型参数、约束边界、高阶类型（HKT）、存在类型、种类标注、上下文多态与宇宙多态。
 locale: "zh"
 canonicalId: "language/generics"
-canonicalSha256: "2e9f4828891724e1"
+canonicalSha256: "73d5a676cdc0ba5d"
 slug: "/zh/docs/language/generics"
 ---
 
 # 泛型 {#generics}
 
 Verum 中的泛型按**类型**、**编译期值**、**种类（kind）**、**上下文**以及（极少数情况下的）**宇宙层级（universe level）**对语言项进行参数化。本页将逐一介绍每一种形式。
+
+## 快速开始 {#quick-start}
+
+对记录（`BoxPair<A, B>`）以及通过零成本单态化解析的带约束函数（`max_of<T: Ord>`）进行参数化：
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
 
 ## 参数种类一览 {#parameter-kinds-at-a-glance}
 

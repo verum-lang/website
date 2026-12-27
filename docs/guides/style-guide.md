@@ -9,6 +9,36 @@ description: Naming, formatting, imports, idioms — the conventions the stdlib 
 Conventions used by `core/` and the compiler itself. Applied by
 `verum fmt`; enforced (with overrides) by `verum lint`.
 
+## Quick Start {#quick-start}
+
+Reference snippet following every naming and formatting rule in this guide
+(`SCREAMING_SNAKE_CASE` constants, `UpperCamelCase` types and variants,
+`snake_case` functions, and qualified variant matching):
+
+```verum
+const MAX_RETRIES: Int = 3;
+
+type JobId is (Int);
+
+type JobStatus is Queued | Running | Completed(Int);
+
+fn format_job(id: JobId, status: &JobStatus) -> Text {
+    match status {
+        JobStatus.Queued => f"job#{id.0}:queued",
+        JobStatus.Running => f"job#{id.0}:running",
+        JobStatus.Completed(ms) => f"job#{id.0}:done({ms}ms)",
+    }
+}
+
+fn main() {
+    let id = JobId(42);
+    let summary = format_job(id, &JobStatus.Completed(18));
+    assert_eq(MAX_RETRIES, 3);
+    assert_eq(summary, "job#42:done(18ms)");
+    print(f"style-guide ok: {summary}");
+}
+```
+
 ## Cheat sheet at a glance {#style-cheat-sheet}
 
 | Element | Convention | Example |

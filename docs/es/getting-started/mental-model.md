@@ -4,7 +4,7 @@ title: Modelo mental y piedra de Rosetta
 description: "Si vienes de Rust, TypeScript, Go o C++: mapa de sintaxis lado a lado y los cinco cambios de paradigma principales en Verum."
 locale: "es"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "9df0ae1e14a7789d"
+canonicalSha256: "832cc84ad849ebd6"
 slug: "/es/docs/getting-started/mental-model"
 ---
 
@@ -15,6 +15,40 @@ de control y el modelado de datos de Verum. La forma más rápida de ser
 productivo es mapear una sola vez la sintaxis superficial y comprender
 cinco puntos en los que Verum adopta deliberadamente un compromiso de
 diseño distinto.
+
+## Inicio rápido {#quick-start}
+
+Descubre la sintaxis unificada `type ... is` de Verum (newtype, registro, tipo suma), las colecciones semánticas (`List`, `Text`), la comprobación de patrones `is` y la interpolación `f"..."` en un solo programa ejecutable:
+
+```verum
+type UserId is (Int);
+
+type Account is {
+    id: UserId,
+    name: Text,
+    roles: List<Text>,
+};
+
+type Access is Granted | Denied(Text);
+
+fn check_admin(a: &Account) -> Access {
+    if a.roles.contains(&"admin") {
+        Access.Granted
+    } else {
+        Access.Denied(f"{a.name} lacks admin role")
+    }
+}
+
+fn main() {
+    let acct = Account {
+        id: UserId(101),
+        name: "Ada",
+        roles: List.from(["admin", "reviewer"]),
+    };
+    assert(check_admin(&acct) is Access.Granted);
+    print(f"mental-model ok: id={acct.id.0}, name={acct.name}");
+}
+```
 
 ## Piedra de Rosetta de sintaxis lado a lado {#side-by-side-syntax-rosetta-stone}
 

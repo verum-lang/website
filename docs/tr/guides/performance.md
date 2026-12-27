@@ -4,7 +4,7 @@ title: "Performans"
 description: "Verum performansını ölçme, anlama ve iyileştirme."
 locale: "tr"
 canonicalId: "guides/performance"
-canonicalSha256: "7b0c648dd7bb84fa"
+canonicalSha256: "90884741bec6061b"
 slug: "/tr/docs/guides/performance"
 ---
 
@@ -13,6 +13,30 @@ slug: "/tr/docs/guides/performance"
 Verum kodu hızlı başlar (LLVM AOT, CBGR kaçış analizi) ve hedefli
 çabayla çok hızlı hale getirilebilir. Bu kılavuz, nasıl ölçüm
 yapılacağını ve bu çabanın nereye harcanacağını kapsar.
+
+## Hızlı başlangıç {#quick-start}
+
+Sıcak iç döngü dilim veya sabit dizi parametrelerini açıkça Katman 1
+`&checked` referanslarına yükseltin; böylece kaçış analizi sıfır CBGR denetim
+ek yükünü garanti eder:
+
+```verum
+fn dot_checked(a: &checked [Float; 4], b: &checked [Float; 4]) -> Float {
+    let mut acc = 0.0;
+    for i in 0..4 {
+        acc += a[i] * b[i];
+    }
+    acc
+}
+
+fn main() {
+    let lhs = [1.0, 2.0, 3.0, 4.0];
+    let rhs = [2.0, 0.5, 1.0, 0.25];
+    let total = dot_checked(&checked lhs, &checked rhs);
+    assert_eq(total, 7.0);
+    print(f"performance ok: dot={total}");
+}
+```
 
 ## Verum’un hızı {#the-speed-of-verum}
 

@@ -4,11 +4,38 @@ title: 함수
 description: "Verum 문서: 함수."
 locale: "ko"
 canonicalId: "language/functions"
-canonicalSha256: "820a99d1647a0b76"
+canonicalSha256: "59f72f6eb206215e"
 slug: "/ko/docs/language/functions"
 ---
 
 # 함수 {#functions}
+
+## 빠른 시작 {#quick-start}
+
+하나의 실행 가능한 예제에서 `pure fn`, 고차 함수 매개변수(`fn(Int) -> Int`), 그리고 `&mut` 매개변수 갱신을 함께 결합해 봅니다:
+
+```verum
+pure fn square(n: Int) -> Int {
+    n * n
+}
+
+fn apply_twice(f: fn(Int) -> Int, x: Int) -> Int {
+    f(f(x))
+}
+
+fn bump(counter: &mut Int, delta: Int) -> Int {
+    *counter += delta;
+    *counter
+}
+
+fn main() {
+    assert_eq(apply_twice(square, 3), 81);
+    let mut n = 10;
+    assert_eq(bump(&mut n, 5), 15);
+    assert_eq(n, 15);
+    print(f"functions ok: {apply_twice(square, 3)}, n={n}");
+}
+```
 
 ## 구조 {#anatomy}
 

@@ -4,13 +4,36 @@ title: 제네릭
 description: "타입 매개변수, 바운드, 고계 타입(HKT), 존재 타입, 카인드 어노테이션, 컨텍스트 다형성, 우주 다형성."
 locale: "ko"
 canonicalId: "language/generics"
-canonicalSha256: "2e9f4828891724e1"
+canonicalSha256: "73d5a676cdc0ba5d"
 slug: "/ko/docs/language/generics"
 ---
 
 # 제네릭 {#generics}
 
 Verum의 제네릭은 항목을 **타입**, **컴파일 타임 값**, **카인드(kind)**, **컨텍스트**, 그리고 (드물게) **우주 레벨(universe level)**에 대해 매개변수화합니다. 이 문서는 모든 형태를 차례대로 살펴봅니다.
+
+## 빠른 시작 {#quick-start}
+
+무비용 단형화(zero-cost monomorphisation)로 해석되는 레코드(`BoxPair<A, B>`)와 제약된 함수(`max_of<T: Ord>`)를 매개변수화합니다:
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
 
 ## 매개변수 종류 한눈에 보기 {#parameter-kinds-at-a-glance}
 

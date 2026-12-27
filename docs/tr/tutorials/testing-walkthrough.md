@@ -4,7 +4,7 @@ title: "Adım adım test rehberi"
 description: "Verum belgeleri: Adım adım test rehberi."
 locale: "tr"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "8dfe7dcf61791037"
+canonicalSha256: "25751323b195cc18"
 slug: "/tr/docs/tutorials/testing-walkthrough"
 ---
 
@@ -18,6 +18,27 @@ testlere, parametreli durumlara, regresyon kilitlemeye, performans testlerine
 
 Yolculuk yerine doğrudan referansa geçmek istiyorsanız **[Araçlar
 → Test etme](/tr/docs/tooling/testing)** sayfasına atlayın.
+
+## Hızlı başlangıç {#quick-start}
+
+Tam bir `verum test` projesi iskeleti oluşturmadan önce hem somut doğrulamaları
+hem de bir eşgüçlülük (idempotence) özelliğini gösteren kendi kendine yeten bir
+metin yardımcı aracı denetimi çalıştırın:
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
 
 ## Kurulum {#setup}
 

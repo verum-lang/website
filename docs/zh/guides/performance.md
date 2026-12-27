@@ -4,13 +4,35 @@ title: 性能指南
 description: 测量、理解并优化 Verum 程序的性能。
 locale: "zh"
 canonicalId: "guides/performance"
-canonicalSha256: "7b0c648dd7bb84fa"
+canonicalSha256: "90884741bec6061b"
 slug: "/zh/docs/guides/performance"
 ---
 
 # 性能指南 {#performance}
 
 Verum 代码天生高效（依托 LLVM AOT 与 CBGR 逃逸分析），配合针对性的调优更可达到极高的性能。本指南介绍如何测量性能，以及应当把精力花在何处。
+
+## 快速开始 {#quick-start}
+
+将热点内层循环中的切片或定长数组参数显式提升为 Tier 1 `&checked` 引用，使逃逸分析保证零 CBGR 检查开销：
+
+```verum
+fn dot_checked(a: &checked [Float; 4], b: &checked [Float; 4]) -> Float {
+    let mut acc = 0.0;
+    for i in 0..4 {
+        acc += a[i] * b[i];
+    }
+    acc
+}
+
+fn main() {
+    let lhs = [1.0, 2.0, 3.0, 4.0];
+    let rhs = [2.0, 0.5, 1.0, 0.25];
+    let total = dot_checked(&checked lhs, &checked rhs);
+    assert_eq(total, 7.0);
+    print(f"performance ok: dot={total}");
+}
+```
 
 ## Verum 的性能表现 {#the-speed-of-verum}
 

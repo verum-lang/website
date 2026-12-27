@@ -4,7 +4,7 @@ title: 스타일 가이드
 description: 명명 규칙, 포매팅, 임포트, 관용구 — 표준 라이브러리가 따르는 컨벤션입니다.
 locale: "ko"
 canonicalId: "guides/style-guide"
-canonicalSha256: "08356a89531bbc36"
+canonicalSha256: "f48051facee65a43"
 slug: "/ko/docs/guides/style-guide"
 ---
 
@@ -12,6 +12,36 @@ slug: "/ko/docs/guides/style-guide"
 
 `core/`와 컴파일러 자체가 사용하는 컨벤션입니다. `verum fmt`가 적용하며,
 `verum lint`가(재정의 설정과 함께) 강제합니다.
+
+## 빠른 시작 {#quick-start}
+
+이 가이드의 모든 명명 및 포매팅 규칙(`SCREAMING_SNAKE_CASE` 상수,
+`UpperCamelCase` 타입과 배리언트, `snake_case` 함수, 정규화된 배리언트 매칭)을
+따르는 참조 스니펫입니다:
+
+```verum
+const MAX_RETRIES: Int = 3;
+
+type JobId is (Int);
+
+type JobStatus is Queued | Running | Completed(Int);
+
+fn format_job(id: JobId, status: &JobStatus) -> Text {
+    match status {
+        JobStatus.Queued => f"job#{id.0}:queued",
+        JobStatus.Running => f"job#{id.0}:running",
+        JobStatus.Completed(ms) => f"job#{id.0}:done({ms}ms)",
+    }
+}
+
+fn main() {
+    let id = JobId(42);
+    let summary = format_job(id, &JobStatus.Completed(18));
+    assert_eq(MAX_RETRIES, 3);
+    assert_eq(summary, "job#42:done(18ms)");
+    print(f"style-guide ok: {summary}");
+}
+```
 
 ## 한눈에 보는 치트 시트 {#style-cheat-sheet}
 

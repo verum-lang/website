@@ -4,7 +4,7 @@ title: Создание верифицированного HTTP/3-сервиса
 description: Полное пошаговое руководство — настройка сертификата TLS 1.3, привязка QUIC-сервера, обработка запросов, потоковая передача и наблюдаемость — на чистом Verum-стеке Weft и HTTP/3.
 locale: "ru"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d56a3b2f15c8f805"
+canonicalSha256: "7496e9b160b85dac"
 slug: "/ru/docs/tutorials/h3-service"
 ---
 
@@ -35,6 +35,39 @@ slug: "/ru/docs/tutorials/h3-service"
 Каждый байт в сети проходит через `core.net.tls13.handshake`,
 `core.net.quic.frame` и `core.net.h3.qpack`, и всё это подкреплено теоремами
 верификации V1–V10.
+
+## Быстрый старт {#quick-start}
+
+Проверьте чистый обработчик маршрутов HTTP/3 сервиса `tickr` и уточнённый
+доменный тип `TopicName` автономно, прежде чем подключать TLS и UDP-сокеты:
+
+```verum
+mount core.net.h3.request.{H3Request, H3Response};
+
+type TopicName is Text { self.len() > 0 };
+
+fn route_tickr(req: H3Request) -> H3Response {
+    let (_, _, _, path, _, _) = req.into_parts();
+    if path == "/health" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else if path == "/metrics" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else {
+        H3Response.status(404_u16)
+    }
+}
+
+fn main() {
+    let topic: TopicName = "orders.v1";
+    assert_eq(topic, "orders.v1");
+
+    let health = route_tickr(H3Request.get("tickr.local", "/health"));
+    assert_eq(health.status, 200_u16);
+    let miss = route_tickr(H3Request.get("tickr.local", "/unknown"));
+    assert_eq(miss.status, 404_u16);
+    print(f"h3-service ok: health={health.status}, miss={miss.status}");
+}
+```
 
 ## 1. Создание каркаса проекта {#1-scaffold}
 

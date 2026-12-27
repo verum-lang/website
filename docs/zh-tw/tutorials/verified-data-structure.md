@@ -4,7 +4,7 @@ title: "經過驗證的資料結構"
 description: "實作已排序清單——並使用 SMT 證明排序不變量。"
 locale: "zh-tw"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "c1d6e3ec4592c69f"
+canonicalSha256: "93e9acd7ddeaf369"
 slug: "/zh-tw/docs/tutorials/verified-data-structure"
 ---
 
@@ -13,6 +13,51 @@ slug: "/zh-tw/docs/tutorials/verified-data-structure"
 **預計時間：60 分鐘。先備知識：[精化型別](/zh-tw/docs/language/refinement-types)、[漸進式驗證](/zh-tw/docs/verification/gradual-verification)。**
 
 我們將建立 `SortedList<T>`——一個由型別系統保證已排序的清單。編譯器會證明每一次變更操作都維持該不變量。
+
+## 快速開始 {#quick-start}
+
+在加入正式的 SMT 證明之前，先直接在 `fn main()` 中執行核心的排序插入不變量檢查：
+
+```verum
+type SortedInts is { items: List<Int> };
+
+implement SortedInts {
+    fn new() -> SortedInts {
+        SortedInts { items: List.new() }
+    }
+
+    fn insert(&mut self, value: Int) {
+        let mut idx = 0;
+        while idx < self.items.len() && self.items[idx] < value {
+            idx += 1;
+        }
+        self.items.insert(idx, value);
+    }
+
+    fn is_sorted(&self) -> Bool {
+        let mut i = 1;
+        while i < self.items.len() {
+            if self.items[i - 1] > self.items[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+}
+
+fn main() {
+    let mut s = SortedInts.new();
+    s.insert(30);
+    s.insert(10);
+    s.insert(20);
+    assert(s.is_sorted());
+    assert_eq(s.items[0], 10);
+    assert_eq(s.items[1], 20);
+    assert_eq(s.items[2], 30);
+    print(f"verified-ds ok: len={s.items.len()}");
+}
+```
 
 ## 專案設定 {#project-setup}
 

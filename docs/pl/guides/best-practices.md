@@ -4,7 +4,7 @@ title: Dobre praktyki
 description: Wzorce, do których zmierzają biblioteka standardowa oraz produkcyjny kod w języku Verum.
 locale: "pl"
 canonicalId: "guides/best-practices"
-canonicalSha256: "efe206b7997746bc"
+canonicalSha256: "2afa46aaa69e26e9"
 slug: "/pl/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,43 @@ slug: "/pl/docs/guides/best-practices"
 
 Idiomy i zasady organizacji kodu, do których dochodzą doświadczeni użytkownicy.
 Krótko, konkretnie i z uzasadnieniem.
+
+## Szybki start {#quick-start}
+
+Zamodeluj niezmienniki brzegowe niewielkim typem uściślającym (`PositiveLimit`),
+zwróć typowany sumaryczny błąd domenowy (`ParseFailure`) i obsłuż błędy jawnie
+bez wywoływania paniki:
+
+```verum
+type PositiveLimit is Int { self > 0 };
+
+type ParseFailure is EmptyInput | TooLarge(Int);
+
+fn parse_limit(raw: &Text, max_allowed: PositiveLimit) -> Result<Int, ParseFailure> {
+    if raw.is_empty() {
+        return Result.Err(ParseFailure.EmptyInput);
+    }
+    let n = raw.parse_int().unwrap_or(0);
+    if n <= 0 {
+        Result.Err(ParseFailure.EmptyInput)
+    } else if n > max_allowed {
+        Result.Err(ParseFailure.TooLarge(n))
+    } else {
+        Result.Ok(n)
+    }
+}
+
+fn main() {
+    let cap: PositiveLimit = 100;
+    let limit = match parse_limit(&"64", cap) {
+        Result.Ok(v) => v,
+        Result.Err(_) => 1,
+    };
+    assert_eq(limit, 64);
+    assert(parse_limit(&"250", cap) is Result.Err(ParseFailure.TooLarge(_)));
+    print(f"best-practices ok: limit={limit}");
+}
+```
 
 ## Od problemu do idiomu Verum {#problem-to-idiom}
 

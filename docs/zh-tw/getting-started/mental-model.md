@@ -4,13 +4,47 @@ title: 心智模型與語言對照表
 description: "從 Rust、TypeScript、Go 或 C++ 轉來——並列語法對照與 Verum 的五個核心典範轉移。"
 locale: "zh-tw"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "9df0ae1e14a7789d"
+canonicalSha256: "832cc84ad849ebd6"
 slug: "/zh-tw/docs/getting-started/mental-model"
 ---
 
 # 心智模型與語言對照表 {#mental-model-rosetta-stone}
 
 如果你已經熟悉 Rust、TypeScript、Go 或 C++，那麼你幾乎已經掌握了 Verum 的所有控制流程與資料建模方式。最快上手的方式，就是先把表層語法對照一遍，並理解 Verum 刻意做出不同設計取捨的五個地方。
+
+## 快速開始 {#quick-start}
+
+在一個可執行的程式中，一次體驗 Verum 統一的 `type ... is` 語法（newtype、記錄、和型別）、語意集合（`List`、`Text`）、`is` 模式測試以及 `f"..."` 插值：
+
+```verum
+type UserId is (Int);
+
+type Account is {
+    id: UserId,
+    name: Text,
+    roles: List<Text>,
+};
+
+type Access is Granted | Denied(Text);
+
+fn check_admin(a: &Account) -> Access {
+    if a.roles.contains(&"admin") {
+        Access.Granted
+    } else {
+        Access.Denied(f"{a.name} lacks admin role")
+    }
+}
+
+fn main() {
+    let acct = Account {
+        id: UserId(101),
+        name: "Ada",
+        roles: List.from(["admin", "reviewer"]),
+    };
+    assert(check_admin(&acct) is Access.Granted);
+    print(f"mental-model ok: id={acct.id.0}, name={acct.name}");
+}
+```
 
 ## 並列語法對照表 {#side-by-side-syntax-rosetta-stone}
 

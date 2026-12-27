@@ -23,6 +23,31 @@ see **[Tooling → Testing](/docs/tooling/testing)** and **[Tooling →
 Property testing](/docs/tooling/property-testing)**. This page is
 about *how to use them well*.
 
+## Quick Start {#quick-start}
+
+Keep unit checks deterministic and table-driven with Verum's built-in
+`assert_eq` and `assert_ne` functions:
+
+```verum
+fn normalize_tag(raw: &Text) -> Text {
+    raw.trim().to_lowercase()
+}
+
+fn main() {
+    // Table-driven cases verify boundary inputs deterministically
+    let cases = List.from([
+        ("  Alpha ", "alpha"),
+        ("BETA", "beta"),
+        ("v1.0", "v1.0"),
+    ]);
+    for pair in &cases {
+        assert_eq(normalize_tag(&pair.0), pair.1);
+    }
+    assert_ne(normalize_tag(&"alpha"), "beta");
+    print(f"testing-bp ok: cases={cases.len()}");
+}
+```
+
 ## TL;DR
 
 1. Default to `@property` over `@test` whenever the function takes

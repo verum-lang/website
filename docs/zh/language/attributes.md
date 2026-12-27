@@ -4,7 +4,7 @@ title: 属性
 description: "Verum 中的编译期 @name 注解：派生、内存布局、验证、FFI、优化、测试和条件编译。"
 locale: "zh"
 canonicalId: "language/attributes"
-canonicalSha256: "ffc3615fe14f30cd"
+canonicalSha256: "dcc57fdaa9cb0238"
 slug: "/zh/docs/language/attributes"
 ---
 
@@ -14,6 +14,32 @@ slug: "/zh/docs/language/attributes"
 
 本页为使用指南。有关完整的逐属性对照表和校验诊断码，请参阅
 **[属性注册表](/zh/docs/reference/attribute-registry)**。
+
+## 快速开始 {#quick-start}
+
+在一个可运行的文件中，将 `@derive(Clone, PartialEq, Eq)`、`@repr(C)` 与 `@inline(always)` 同时应用于类型和辅助函数：
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type PacketHeader is {
+    version: UInt16,
+    flags: UInt16,
+};
+
+@inline(always)
+fn is_v2(h: &PacketHeader) -> Bool {
+    h.version == 2_u16
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2_u16, flags: 1_u16 };
+    let copy = hdr.clone();
+    assert(hdr == copy);
+    assert(is_v2(&copy));
+    print(f"attributes ok: v={copy.version}");
+}
+```
 
 ## 语法 {#syntax}
 

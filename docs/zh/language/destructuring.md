@@ -4,7 +4,7 @@ title: 解构
 description: 在 let、赋值与函数参数中进行元组、数组、记录及嵌套解构。
 locale: "zh"
 canonicalId: "language/destructuring"
-canonicalSha256: "477701f7a73880d1"
+canonicalSha256: "d91ddff7a08cd72e"
 slug: "/zh/docs/language/destructuring"
 ---
 
@@ -13,6 +13,35 @@ slug: "/zh/docs/language/destructuring"
 Verum 允许在 `let` 绑定、赋值、复合赋值以及函数参数的左侧使用模式。本页提供完整的语法和语义参考；关于模式本身的各类形式，请参阅[模式](/zh/docs/language/patterns)。
 
 它们的共同性质是：凡是可以书写绑定名称的地方，都可以书写结构化模式。
+
+## 快速开始 {#quick-start}
+
+在一个独立程序中解构元组、带 `..` 的定长数组、`let ... else` 变体以及具名记录：
+
+```verum
+type Coord2D is { x: Int, y: Int };
+
+fn manhattan(pt: Coord2D) -> Int {
+    let Coord2D { x, y } = pt;
+    let ax = if x < 0 { -x } else { x };
+    let ay = if y < 0 { -y } else { y };
+    ax + ay
+}
+
+fn main() {
+    let (a, b) = (10, 32);
+    assert_eq(a + b, 42);
+
+    let [first, second, ..] = [100, 200, 300, 400];
+    assert_eq(first + second, 300);
+
+    let Maybe.Some(port) = Maybe.Some(8080) else { panic("missing") };
+    assert_eq(port, 8080);
+
+    assert_eq(manhattan(Coord2D { x: -3, y: 4 }), 7);
+    print(f"destructuring ok: manhattan={manhattan(Coord2D { x: -3, y: 4 })}");
+}
+```
 
 ## 解构 `let` {#destructuring-let}
 

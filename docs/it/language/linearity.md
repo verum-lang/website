@@ -4,7 +4,7 @@ title: Tipi lineari e affini
 description: "Risorse esattamente-una-volta e al-massimo-una-volta a livello di tipo, fatte rispettare a tempo di compilazione con costo nullo a runtime."
 locale: "it"
 canonicalId: "language/linearity"
-canonicalSha256: "a943b37979380212"
+canonicalSha256: "3f383a4678353520"
 slug: "/it/docs/language/linearity"
 ---
 
@@ -21,6 +21,31 @@ type Point is { x: Int, y: Int };        // ordinario — duplicabile e scartabi
 :::caution{title="Pulizia delle risorse"}
 I modificatori di risorsa vincolano il modo in cui un valore può essere usato; non stabiliscono, da soli, che il suo distruttore venga eseguito correttamente su ogni percorso di esecuzione. Sia l'interprete sia il backend AOT nativo supportano la destrutturazione di tuple affini e lineari possedute (`let (key, value) = entry;`, inclusa quella parziale `(key, _)`), e l'interprete supporta i trasferimenti da variabili locali affini risolte dentro record e varianti. Chiamate generiche, proprietà di pool e distruzione automatica generale nei programmi nativi restano incomplete. Verifica il contratto di pulizia dell'API interessata prima di affidarti all'uscita dall'ambito per chiudere un handle o rilasciare un lock. Vedi [stato di implementazione](#implementation-status).
 :::
+
+## Avvio rapido {#quick-start}
+
+Dichiara una risorsa `affine` (rilasciata in sicurezza all'uscita dallo scope)
+accanto a una risorsa `linear` (`OneTimeTicket`) che deve essere consumata
+esattamente una volta da `redeem`:
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
 
 ## Perché la linearità? {#why-linearity}
 

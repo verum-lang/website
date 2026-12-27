@@ -4,7 +4,7 @@ title: Tipos Lineares e Afins
 description: "Recursos usados exatamente uma vez e no máximo uma vez no nível de tipos, impostos em tempo de compilação com custo zero em tempo de execução."
 locale: "pt-br"
 canonicalId: "language/linearity"
-canonicalSha256: "a943b37979380212"
+canonicalSha256: "3f383a4678353520"
 slug: "/pt-br/docs/language/linearity"
 ---
 
@@ -32,6 +32,30 @@ automática geral em programas nativos permanecem incompletos. Verifique o contr
 da API afetada antes de depender da saída de escopo para fechar um manipulador ou
 liberar um bloqueio. Consulte [estado de implementação](#implementation-status).
 :::
+
+## Início rápido {#quick-start}
+
+Declare um recurso `affine` (descartado com segurança na saída do escopo) ao lado de um recurso
+`linear` (`OneTimeTicket`) que deve ser consumido exatamente uma vez por `redeem`:
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
 
 ## Por que linearidade? {#why-linearity}
 

@@ -4,7 +4,7 @@ title: "Passo a passo de testes"
 description: "Documentação do Verum: Passo a passo de testes."
 locale: "pt-br"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "8dfe7dcf61791037"
+canonicalSha256: "25751323b195cc18"
 slug: "/pt-br/docs/tutorials/testing-walkthrough"
 ---
 
@@ -18,6 +18,27 @@ binário `verum` distribuído — sem sintaxe hipotética.
 
 Se você prefere a referência em vez da jornada, vá direto para
 **[Ferramentas → Testes](/pt-br/docs/tooling/testing)**.
+
+## Início rápido {#quick-start}
+
+Execute uma verificação autônoma de utilitário de texto demonstrando tanto
+asserções concretas quanto uma propriedade de idempotência antes de estruturar
+um projeto completo com `verum test`:
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
 
 ## Configuração inicial {#setup}
 

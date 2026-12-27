@@ -4,7 +4,7 @@ title: "DSL chứng minh"
 description: "Định lý, bổ đề, chiến thuật và chứng minh tính toán trong Verum."
 locale: "vi"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "32c2b6006b16ec6a"
+canonicalSha256: "2fce00d45e3ceaf9"
 slug: "/vi/docs/language/proof-dsl"
 ---
 
@@ -46,6 +46,29 @@ các thân chiến thuật trên trang này như minh họa về hình thức, v
 sự trợ giúp của trình biên dịch khi tự viết chiến thuật.
 
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Phát biểu một `theorem` và một `lemma` được giải phóng tự động bằng `proof by auto`,
+cùng với một `fn main()` có thể chạy được để kiểm tra các đồng nhất thức trên các số nguyên cụ thể:
+
+```verum
+theorem add_zero_right(n: Int): n + 0 == n {
+    proof by auto
+}
+
+lemma add_comm(a: Int, b: Int): a + b == b + a {
+    proof by auto
+}
+
+fn main() {
+    let a = 14;
+    let b = 28;
+    assert_eq(a + 0, a);
+    assert_eq(a + b, b + a);
+    print(f"proof-dsl ok: {a + b}");
+}
+```
 
 ## Năm dạng khai báo {#five-declaration-forms}
 

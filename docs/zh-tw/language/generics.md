@@ -4,13 +4,36 @@ title: 泛型
 description: "型別參數、約束邊界、高階型別 (HKT)、存在型別、kind 標註、上下文多型與宇宙多型。"
 locale: "zh-tw"
 canonicalId: "language/generics"
-canonicalSha256: "2e9f4828891724e1"
+canonicalSha256: "73d5a676cdc0ba5d"
 slug: "/zh-tw/docs/language/generics"
 ---
 
 # 泛型 {#generics}
 
 Verum 中的泛型可以依照**型別**、**編譯期數值**、**kind**、**上下文**以及（極少見的）**宇宙層級（universe levels）**來對項目進行參數化。本頁將逐一介紹每一種形式。
+
+## 快速開始 {#quick-start}
+
+將記錄（`BoxPair<A, B>`）與具約束的函式（`max_of<T: Ord>`）進行參數化，並透過零成本單態化解析：
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
 
 ## 參數種類一覽 {#parameter-kinds-at-a-glance}
 

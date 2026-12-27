@@ -4,7 +4,7 @@ title: Destrutturazione
 description: "Destrutturazione di tuple, array, record e pattern annidati in let, assegnamento e parametri."
 locale: "it"
 canonicalId: "language/destructuring"
-canonicalSha256: "477701f7a73880d1"
+canonicalSha256: "d91ddff7a08cd72e"
 slug: "/it/docs/language/destructuring"
 ---
 
@@ -17,6 +17,36 @@ stessi, vedi [Pattern](/it/docs/language/patterns).
 
 La proprietà condivisa è la seguente: ovunque sia valido un nome di binding, è valido
 un pattern strutturale.
+
+## Avvio rapido {#quick-start}
+
+Destruttura tuple, array a dimensione fissa con `..`, varianti `let ... else` e
+record con nome in un unico programma autonomo:
+
+```verum
+type Coord2D is { x: Int, y: Int };
+
+fn manhattan(pt: Coord2D) -> Int {
+    let Coord2D { x, y } = pt;
+    let ax = if x < 0 { -x } else { x };
+    let ay = if y < 0 { -y } else { y };
+    ax + ay
+}
+
+fn main() {
+    let (a, b) = (10, 32);
+    assert_eq(a + b, 42);
+
+    let [first, second, ..] = [100, 200, 300, 400];
+    assert_eq(first + second, 300);
+
+    let Maybe.Some(port) = Maybe.Some(8080) else { panic("missing") };
+    assert_eq(port, 8080);
+
+    assert_eq(manhattan(Coord2D { x: -3, y: 4 }), 7);
+    print(f"destructuring ok: manhattan={manhattan(Coord2D { x: -3, y: 4 })}");
+}
+```
 
 ## Destrutturazione in `let` {#destructuring-let}
 

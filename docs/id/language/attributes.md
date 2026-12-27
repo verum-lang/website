@@ -4,7 +4,7 @@ title: "Atribut"
 description: "Anotasi waktu kompilasi @name di Verum: derivasi, tata letak memori, verifikasi, FFI, optimasi, pengujian, dan kompilasi kondisional."
 locale: "id"
 canonicalId: "language/attributes"
-canonicalSha256: "ffc3615fe14f30cd"
+canonicalSha256: "dcc57fdaa9cb0238"
 slug: "/id/docs/language/attributes"
 ---
 
@@ -19,6 +19,33 @@ kompilasi kondisional.
 Halaman ini merupakan panduan penggunaan. Untuk tabel per-atribut lengkap dan
 kode validasi, lihat
 **[Registri atribut](/id/docs/reference/attribute-registry)**.
+
+## Mulai cepat {#quick-start}
+
+Gabungkan `@derive(Clone, PartialEq, Eq)`, `@repr(C)`, dan `@inline(always)` pada sebuah
+tipe dan fungsi pembantu dalam satu berkas yang dapat dijalankan:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type PacketHeader is {
+    version: UInt16,
+    flags: UInt16,
+};
+
+@inline(always)
+fn is_v2(h: &PacketHeader) -> Bool {
+    h.version == 2_u16
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2_u16, flags: 1_u16 };
+    let copy = hdr.clone();
+    assert(hdr == copy);
+    assert(is_v2(&copy));
+    print(f"attributes ok: v={copy.version}");
+}
+```
 
 ## Sintaks {#syntax}
 

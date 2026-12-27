@@ -4,13 +4,36 @@ title: ジェネリクス
 description: "型パラメータ、境界、高階型（HKT）、存在型、カインド注釈、コンテキスト多相、ユニバース多相。"
 locale: "ja"
 canonicalId: "language/generics"
-canonicalSha256: "2e9f4828891724e1"
+canonicalSha256: "73d5a676cdc0ba5d"
 slug: "/ja/docs/language/generics"
 ---
 
 # ジェネリクス {#generics}
 
 Verum のジェネリクスは、**型**、**コンパイル時値**、**カインド**、**コンテキスト**、および（まれに）**ユニバースレベル**によって要素をパラメータ化します。このページではすべての形式を順に解説します。
+
+## クイックスタート {#quick-start}
+
+ゼロコストの単相化（monomorphisation）で解決されるレコード（`BoxPair<A, B>`）と制約付き関数（`max_of<T: Ord>`）をパラメータ化します:
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
 
 ## パラメータの種類一覧 {#parameter-kinds-at-a-glance}
 

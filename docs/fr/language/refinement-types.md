@@ -4,7 +4,7 @@ title: Types de raffinement
 description: "Documentation Verum : Types de raffinement."
 locale: "fr"
 canonicalId: "language/refinement-types"
-canonicalSha256: "c8e24e12044d80aa"
+canonicalSha256: "e5e1fa91fad18b55"
 slug: "/fr/docs/language/refinement-types"
 ---
 
@@ -14,6 +14,28 @@ Un **type de raffinement** est un type accompagné d’un prédicat que toute
 valeur de ce type doit satisfaire. Les prédicats sont écrits dans le
 fragment de raffinement de Verum — un sous-ensemble décidable sur lequel la couche SMT
 peut raisonner directement.
+
+## Démarrage rapide {#quick-start}
+
+Encodez des préconditions de positivité et de division non nulle directement
+sous forme de types de raffinement (`Positive`, `NonZero`) vérifiés à la
+compilation :
+
+```verum
+type Positive is Int { self > 0 };
+type NonZero is Int { self != 0 };
+
+fn safe_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let n: Positive = 24;
+    let d: NonZero = 6;
+    assert_eq(safe_div(n, d), 4);
+    print(f"refinement-types ok: {safe_div(n, d)}");
+}
+```
 
 ## Syntaxe {#syntax}
 

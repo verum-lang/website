@@ -4,7 +4,7 @@ title: Types linéaires et affines
 description: Ressources consommées exactement une fois ou au plus une fois au niveau du système de types, appliquées à la compilation sans aucun coût à l’exécution.
 locale: "fr"
 canonicalId: "language/linearity"
-canonicalSha256: "a943b37979380212"
+canonicalSha256: "3f383a4678353520"
 slug: "/fr/docs/language/linearity"
 ---
 
@@ -24,6 +24,31 @@ type Point is { x: Int, y: Int };        // ordinaire — duplication/destructio
 :::caution{title="Nettoyage des ressources"}
 Les modificateurs de ressource contraignent la manière dont une valeur peut être utilisée ; ils n’établissent pas, à eux seuls, que son destructeur s’exécute correctement sur chaque chemin d’exécution. L’interpréteur et l’AOT natif prennent tous deux en charge la déstructuration de tuples affines et linéaires possédés (`let (key, value) = entry;`, y compris le motif partiel `(key, _)`), et l’interpréteur prend en charge les transferts depuis des variables locales affines résolues vers des enregistrements et des variantes. Les appels génériques, la possession par un pool et la destruction automatique générale dans les programmes natifs restent incomplets. Vérifiez le contrat de nettoyage de l’API concernée avant de compter sur la sortie de portée pour fermer un descripteur ou libérer un verrou. Voir [l’état de l’implémentation](#implementation-status).
 :::
+
+## Démarrage rapide {#quick-start}
+
+Déclarez une ressource `affine` (libérée en toute sécurité à la sortie de
+portée) aux côtés d’une ressource `linear` (`OneTimeTicket`) qui doit être
+consommée exactement une fois par `redeem` :
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
 
 ## Pourquoi la linéarité ? {#why-linearity}
 

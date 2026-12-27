@@ -4,7 +4,7 @@ title: "線性與仿射型別"
 description: "型別層級的恰一次與至多一次資源，於編譯期強制執行且零執行期成本。"
 locale: "zh-tw"
 canonicalId: "language/linearity"
-canonicalSha256: "a943b37979380212"
+canonicalSha256: "3f383a4678353520"
 slug: "/zh-tw/docs/language/linearity"
 ---
 
@@ -21,6 +21,29 @@ type Point is { x: Int, y: Int };        // 一般型別 — 可自由複製與�
 :::caution{title="資源清理"}
 資源修飾詞限制了一個值可以被如何使用；它們本身並不保證其解構子（destructor）會在每條執行路徑上正確執行。直譯器與原生 AOT 皆支援具所有權的仿射與線性元組解構（`let (key, value) = entry;`，包含部分模式 `(key, _)`），且直譯器支援將已解析的仿射區域變數轉移至記錄與變體中。泛型呼叫、池所有權（pool ownership），以及原生程式中的一般自動解構目前仍未完整。在依賴作用域結束來關閉控制代碼或釋放鎖之前，請先確認相關 API 的清理契約。請參閱[實作狀態](#implementation-status)。
 :::
+
+## 快速開始 {#quick-start}
+
+宣告一個 `affine` 資源（在作用域結束時安全捨棄），並搭配一個必須由 `redeem` 恰消耗一次的 `linear` 資源（`OneTimeTicket`）：
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
 
 ## 為什麼需要線性度？ {#why-linearity}
 

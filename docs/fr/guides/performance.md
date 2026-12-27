@@ -4,7 +4,7 @@ title: Performances
 description: Mesurer, comprendre et améliorer les performances en Verum.
 locale: "fr"
 canonicalId: "guides/performance"
-canonicalSha256: "7b0c648dd7bb84fa"
+canonicalSha256: "90884741bec6061b"
 slug: "/fr/docs/guides/performance"
 ---
 
@@ -13,6 +13,30 @@ slug: "/fr/docs/guides/performance"
 Le code Verum est rapide dès le départ (LLVM AOT, analyse d'échappement CBGR) et peut être
 rendu très rapide avec des efforts ciblés. Ce guide explique comment
 mesurer et où consacrer ces efforts.
+
+## Démarrage rapide {#quick-start}
+
+Promouvez explicitement les paramètres de tranche ou de tableau fixe des boucles
+internes chaudes vers des références de niveau 1 `&checked` afin que l'analyse
+d'échappement garantisse un surcoût de vérification CBGR nul :
+
+```verum
+fn dot_checked(a: &checked [Float; 4], b: &checked [Float; 4]) -> Float {
+    let mut acc = 0.0;
+    for i in 0..4 {
+        acc += a[i] * b[i];
+    }
+    acc
+}
+
+fn main() {
+    let lhs = [1.0, 2.0, 3.0, 4.0];
+    let rhs = [2.0, 0.5, 1.0, 0.25];
+    let total = dot_checked(&checked lhs, &checked rhs);
+    assert_eq(total, 7.0);
+    print(f"performance ok: dot={total}");
+}
+```
 
 ## La vitesse de Verum {#the-speed-of-verum}
 

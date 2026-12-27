@@ -4,7 +4,7 @@ title: "Testing-Walkthrough"
 description: "Verum-Dokumentation: Testing-Walkthrough."
 locale: "de"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "8dfe7dcf61791037"
+canonicalSha256: "25751323b195cc18"
 slug: "/de/docs/tutorials/testing-walkthrough"
 ---
 
@@ -18,6 +18,27 @@ keine hypothetische Syntax.
 
 Wenn Sie statt des schrittweisen Durchgangs die Referenz suchen, springen Sie zu **[Tooling
 → Testing](/de/docs/tooling/testing)**.
+
+## Schnellstart {#quick-start}
+
+Führen Sie eine eigenständige Prüfung eines Text-Hilfsprogramms aus, die sowohl
+konkrete Assertions als auch eine Idempotenz-Eigenschaft demonstriert, bevor Sie ein
+vollständiges `verum test`-Projekt anlegen:
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
 
 ## Einrichtung {#setup}
 

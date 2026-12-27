@@ -4,7 +4,7 @@ title: "Cấu trúc dữ liệu đã kiểm chứng"
 description: "Cài đặt một danh sách có thứ tự — và chứng minh bất biến sắp xếp bằng SMT."
 locale: "vi"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "c1d6e3ec4592c69f"
+canonicalSha256: "93e9acd7ddeaf369"
 slug: "/vi/docs/tutorials/verified-data-structure"
 ---
 
@@ -14,6 +14,51 @@ slug: "/vi/docs/tutorials/verified-data-structure"
 [Kiểm chứng tăng dần](/vi/docs/verification/gradual-verification).**
 
 Chúng ta sẽ xây dựng `SortedList<T>` — một danh sách mà hệ thống kiểu bảo đảm luôn được sắp xếp. Trình biên dịch chứng minh rằng mọi phép biến đổi đều bảo toàn bất biến này.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy trực tiếp bất biến chèn có thứ tự cốt lõi trong `fn main()` trước khi bổ sung các chứng minh SMT hình thức:
+
+```verum
+type SortedInts is { items: List<Int> };
+
+implement SortedInts {
+    fn new() -> SortedInts {
+        SortedInts { items: List.new() }
+    }
+
+    fn insert(&mut self, value: Int) {
+        let mut idx = 0;
+        while idx < self.items.len() && self.items[idx] < value {
+            idx += 1;
+        }
+        self.items.insert(idx, value);
+    }
+
+    fn is_sorted(&self) -> Bool {
+        let mut i = 1;
+        while i < self.items.len() {
+            if self.items[i - 1] > self.items[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+}
+
+fn main() {
+    let mut s = SortedInts.new();
+    s.insert(30);
+    s.insert(10);
+    s.insert(20);
+    assert(s.is_sorted());
+    assert_eq(s.items[0], 10);
+    assert_eq(s.items[1], 20);
+    assert_eq(s.items[2], 30);
+    print(f"verified-ds ok: len={s.items.len()}");
+}
+```
 
 ## Thiết lập dự án {#project-setup}
 

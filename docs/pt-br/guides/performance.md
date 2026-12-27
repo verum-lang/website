@@ -4,7 +4,7 @@ title: Desempenho
 description: Medindo, compreendendo e melhorando o desempenho em Verum.
 locale: "pt-br"
 canonicalId: "guides/performance"
-canonicalSha256: "7b0c648dd7bb84fa"
+canonicalSha256: "90884741bec6061b"
 slug: "/pt-br/docs/guides/performance"
 ---
 
@@ -13,6 +13,30 @@ slug: "/pt-br/docs/guides/performance"
 O código Verum já começa rápido (LLVM AOT, análise de escape CBGR) e pode se
 tornar muito rápido com esforço direcionado. Este guia aborda como
 medir e onde concentrar esse esforço.
+
+## Início rápido {#quick-start}
+
+Promova explicitamente parâmetros de fatia ou array fixo em laços internos
+críticos para referências `&checked` de Nível 1, de modo que a análise de escape
+garanta sobrecarga zero de verificação CBGR:
+
+```verum
+fn dot_checked(a: &checked [Float; 4], b: &checked [Float; 4]) -> Float {
+    let mut acc = 0.0;
+    for i in 0..4 {
+        acc += a[i] * b[i];
+    }
+    acc
+}
+
+fn main() {
+    let lhs = [1.0, 2.0, 3.0, 4.0];
+    let rhs = [2.0, 0.5, 1.0, 0.25];
+    let total = dot_checked(&checked lhs, &checked rhs);
+    assert_eq(total, 7.0);
+    print(f"performance ok: dot={total}");
+}
+```
 
 ## A velocidade do Verum {#the-speed-of-verum}
 

@@ -4,7 +4,7 @@ title: Pemecahan masalah
 description: Kesalahan umum dan cara menyelesaikannya.
 locale: "id"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "7aef87050477d609"
+canonicalSha256: "3ae344cde9971f0e"
 slug: "/id/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,30 @@ slug: "/id/docs/guides/troubleshooting"
 Resep singkat untuk kegagalan yang sering ditemui. Untuk kode diagnostik
 tertentu, jalankan `verum explain E####` (misalnya, `verum explain E310`
 atau `verum explain E0601`).
+
+## Mulai cepat {#quick-start}
+
+Pastikan ekspresi `match` menyeluruh mencakup setiap varian dari tipe jumlah
+agar kompilator tidak pernah memunculkan galat `E0601`:
+
+```verum
+type Mode is Fast | Safe | Strict;
+
+fn timeout_ms(mode: Mode) -> Int {
+    match mode {
+        Mode.Fast => 50,
+        Mode.Safe => 500,
+        Mode.Strict => 5000,
+    }
+}
+
+fn main() {
+    assert_eq(timeout_ms(Mode.Fast), 50);
+    assert_eq(timeout_ms(Mode.Safe), 500);
+    assert_eq(timeout_ms(Mode.Strict), 5000);
+    print(f"troubleshooting ok: strict={timeout_ms(Mode.Strict)}ms");
+}
+```
 
 ## Triase cepat — gejala ke perintah {#symptom-to-command}
 

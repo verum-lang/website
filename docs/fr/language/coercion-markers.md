@@ -4,7 +4,7 @@ title: Marqueurs de coercition
 description: Comment un type opte pour les coercitions inter-types du compilateur — et pourquoi les conteneurs ne doivent jamais y souscrire.
 locale: "fr"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "3d8b4d288c969b22"
+canonicalSha256: "4f5395a365b236d0"
 slug: "/fr/docs/language/coercion-markers"
 ---
 
@@ -29,6 +29,29 @@ takes_int(Fd(7))   // 8
 ```
 
 Les marqueurs fonctionnent pour vos propres types, pas uniquement pour ceux de la bibliothèque standard.
+
+## Démarrage rapide {#quick-start}
+
+Faites souscrire explicitement un nouveau type personnalisé (`CustomFd`) à la
+coercition vers les entiers avec `implement IntCoercible for CustomFd {}` :
+
+```verum
+mount core.base.coercion.{IntCoercible};
+
+type CustomFd is (Int);
+
+implement IntCoercible for CustomFd {}
+
+fn next_fd(n: Int) -> Int {
+    n + 1
+}
+
+fn main() {
+    let fd = CustomFd(7);
+    assert_eq(next_fd(fd), 8);
+    print(f"coercion-markers ok: next={next_fd(fd)}");
+}
+```
 
 ## Les marqueurs {#the-markers}
 

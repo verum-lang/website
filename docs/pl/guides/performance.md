@@ -4,7 +4,7 @@ title: Wydajność
 description: Pomiar, zrozumienie i poprawa wydajności w języku Verum.
 locale: "pl"
 canonicalId: "guides/performance"
-canonicalSha256: "7b0c648dd7bb84fa"
+canonicalSha256: "90884741bec6061b"
 slug: "/pl/docs/guides/performance"
 ---
 
@@ -14,6 +14,30 @@ Kod w języku Verum już na starcie działa szybko (kompilacja AOT przez LLVM,
 analiza ucieczki CBGR), a przy ukierunkowanej pracy można uczynić go bardzo
 szybkim. Ten przewodnik wyjaśnia, jak mierzyć wydajność i gdzie warto włożyć
 wysiłek.
+
+## Szybki start {#quick-start}
+
+Awansuj jawnie parametry wycinków lub tablic o stałym rozmiarze w gorących
+pętlach wewnętrznych do referencji Poziomu 1 `&checked`, aby analiza ucieczki
+zagwarantowała zerowy narzut sprawdzeń CBGR:
+
+```verum
+fn dot_checked(a: &checked [Float; 4], b: &checked [Float; 4]) -> Float {
+    let mut acc = 0.0;
+    for i in 0..4 {
+        acc += a[i] * b[i];
+    }
+    acc
+}
+
+fn main() {
+    let lhs = [1.0, 2.0, 3.0, 4.0];
+    let rhs = [2.0, 0.5, 1.0, 0.25];
+    let total = dot_checked(&checked lhs, &checked rhs);
+    assert_eq(total, 7.0);
+    print(f"performance ok: dot={total}");
+}
+```
 
 ## Szybkość języka Verum {#the-speed-of-verum}
 

@@ -4,7 +4,7 @@ title: 증명 DSL
 description: Verum에서의 정리, 보조정리, 전술(tactic), 계산적 증명.
 locale: "ko"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "32c2b6006b16ec6a"
+canonicalSha256: "2fce00d45e3ceaf9"
 slug: "/ko/docs/language/proof-dsl"
 ---
 
@@ -41,6 +41,28 @@ fn probe() -> Int {
 직접 작성할 때에는 컴파일러의 도움을 기대하지 마십시오.
 
 :::
+
+## 빠른 시작 {#quick-start}
+
+`proof by auto`로 자동 증명되는 `theorem`과 `lemma`를 서술하고, 구체적인 정수에서 항등식을 검사하는 실행 가능한 `fn main()`을 함께 작성합니다:
+
+```verum
+theorem add_zero_right(n: Int): n + 0 == n {
+    proof by auto
+}
+
+lemma add_comm(a: Int, b: Int): a + b == b + a {
+    proof by auto
+}
+
+fn main() {
+    let a = 14;
+    let b = 28;
+    assert_eq(a + 0, a);
+    assert_eq(a + b, b + a);
+    print(f"proof-dsl ok: {a + b}");
+}
+```
 
 ## 다섯 가지 선언 형식 {#five-declaration-forms}
 

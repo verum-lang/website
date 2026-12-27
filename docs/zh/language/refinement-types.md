@@ -4,13 +4,33 @@ title: "精化类型"
 description: "Verum 文档：精化类型。"
 locale: "zh"
 canonicalId: "language/refinement-types"
-canonicalSha256: "c8e24e12044d80aa"
+canonicalSha256: "e5e1fa91fad18b55"
 slug: "/zh/docs/language/refinement-types"
 ---
 
 # 精化类型 {#refinement-types}
 
 **精化类型**（refinement type）是由一个基础类型与一个谓词共同组成的类型，该类型的每一个值都必须满足此谓词。谓词使用 Verum 的精化片段编写——这是一个可判定的子集，SMT 层可以直接对其进行推理。
+
+## 快速开始 {#quick-start}
+
+将正数与非零除法前置条件直接编码为在编译期验证的精化类型（`Positive`、`NonZero`）：
+
+```verum
+type Positive is Int { self > 0 };
+type NonZero is Int { self != 0 };
+
+fn safe_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let n: Positive = 24;
+    let d: NonZero = 6;
+    assert_eq(safe_div(n, d), 4);
+    print(f"refinement-types ok: {safe_div(n, d)}");
+}
+```
 
 ## 语法 {#syntax}
 

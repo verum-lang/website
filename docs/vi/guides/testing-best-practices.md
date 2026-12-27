@@ -4,7 +4,7 @@ title: Thực hành tốt nhất khi kiểm thử
 description: "Tài liệu Verum: Thực hành tốt nhất khi kiểm thử."
 locale: "vi"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "38656efc01dbea6a"
+canonicalSha256: "0f7b1e0d195cf6d9"
 slug: "/vi/docs/guides/testing-best-practices"
 ---
 
@@ -26,6 +26,30 @@ cùng với `core/base/panic.vr`. Các bản giả lập (mock) dựa trên ng�
 xem **[Công cụ → Kiểm thử](/vi/docs/tooling/testing)** và **[Công cụ →
 Kiểm thử theo thuộc tính](/vi/docs/tooling/property-testing)**. Trang này tập trung vào
 *cách sử dụng chúng một cách hiệu quả*.
+
+## Bắt đầu nhanh {#quick-start}
+
+Giữ cho các phép kiểm tra đơn vị mang tính tất định và điều khiển theo bảng với các hàm dựng sẵn `assert_eq` và `assert_ne` của Verum:
+
+```verum
+fn normalize_tag(raw: &Text) -> Text {
+    raw.trim().to_lowercase()
+}
+
+fn main() {
+    // Table-driven cases verify boundary inputs deterministically
+    let cases = List.from([
+        ("  Alpha ", "alpha"),
+        ("BETA", "beta"),
+        ("v1.0", "v1.0"),
+    ]);
+    for pair in &cases {
+        assert_eq(normalize_tag(&pair.0), pair.1);
+    }
+    assert_ne(normalize_tag(&"alpha"), "beta");
+    print(f"testing-bp ok: cases={cases.len()}");
+}
+```
 
 ## Tóm tắt nhanh {#tl-dr}
 

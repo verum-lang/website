@@ -4,13 +4,41 @@ title: スタイルガイド
 description: 命名、フォーマット、インポート、イディオム — 標準ライブラリが準拠する規約集。
 locale: "ja"
 canonicalId: "guides/style-guide"
-canonicalSha256: "08356a89531bbc36"
+canonicalSha256: "f48051facee65a43"
 slug: "/ja/docs/guides/style-guide"
 ---
 
 # スタイルガイド {#style-guide}
 
 `core/` およびコンパイラ自身で使われている規約です。`verum fmt` によって自動適用され、（オーバーライド設定付きで）`verum lint` によって強制されます。
+
+## クイックスタート {#quick-start}
+
+このガイドのすべての命名規則とフォーマット規則（`SCREAMING_SNAKE_CASE` の定数、`UpperCamelCase` の型およびバリアント、`snake_case` の関数、修飾付きバリアントのパターンマッチ）に従ったリファレンススニペットです。
+
+```verum
+const MAX_RETRIES: Int = 3;
+
+type JobId is (Int);
+
+type JobStatus is Queued | Running | Completed(Int);
+
+fn format_job(id: JobId, status: &JobStatus) -> Text {
+    match status {
+        JobStatus.Queued => f"job#{id.0}:queued",
+        JobStatus.Running => f"job#{id.0}:running",
+        JobStatus.Completed(ms) => f"job#{id.0}:done({ms}ms)",
+    }
+}
+
+fn main() {
+    let id = JobId(42);
+    let summary = format_job(id, &JobStatus.Completed(18));
+    assert_eq(MAX_RETRIES, 3);
+    assert_eq(summary, "job#42:done(18ms)");
+    print(f"style-guide ok: {summary}");
+}
+```
 
 ## スタイル早見表 {#style-cheat-sheet}
 

@@ -4,7 +4,7 @@ title: FFI
 description: "Verum-Dokumentation: FFI."
 locale: "de"
 canonicalId: "language/ffi"
-canonicalSha256: "edca422c19e46484"
+canonicalSha256: "aff3c97e709806c1"
 slug: "/de/docs/language/ffi"
 ---
 
@@ -15,6 +15,30 @@ Verum spricht C. Jede FFI-Grenze verwendet die C-ABI – kein C++, kein
 Marshalling verbirgt. Das ist **semantische Ehrlichkeit**, angewendet auf
 Interoperabilität: Die Grenze ist ein Vertrag auf Systemebene, und Verum
 weigert sich, etwas anderes vorzutäuschen.
+
+## Schnellstart {#quick-start}
+
+Definieren Sie einen C-ABI-kompatiblen `@repr(C)`-Record (`CMetrics`) mit
+FFI-Feldern fester Breite (`Int64`, `Float64`), bereit für den Übergang über
+eine `extern "C"`-Grenze:
+
+```verum
+@repr(C)
+type CMetrics is {
+    samples: Int64,
+    sum: Float64,
+};
+
+fn mean_c(m: &CMetrics) -> Float64 {
+    if m.samples == 0 { 0.0 } else { m.sum / (m.samples as Float64) }
+}
+
+fn main() {
+    let m = CMetrics { samples: 4, sum: 10.0 };
+    assert_eq(mean_c(&m), 2.5);
+    print(f"ffi-lang ok: mean={mean_c(&m)}");
+}
+```
 
 ## `extern "C"`-Blöcke {#extern-c-blocks}
 

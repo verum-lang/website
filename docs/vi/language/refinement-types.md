@@ -4,13 +4,34 @@ title: "Kiểu tinh chỉnh"
 description: "Tài liệu Verum: Kiểu tinh chỉnh."
 locale: "vi"
 canonicalId: "language/refinement-types"
-canonicalSha256: "c8e24e12044d80aa"
+canonicalSha256: "e5e1fa91fad18b55"
 slug: "/vi/docs/language/refinement-types"
 ---
 
 # Kiểu tinh chỉnh {#refinement-types}
 
 **Kiểu tinh chỉnh** (refinement type) là một kiểu dữ liệu đi kèm một vị từ mà mọi giá trị thuộc kiểu đó phải thỏa mãn. Các vị từ được viết trong phân mảnh tinh chỉnh của Verum — một tập con khả quyết (decidable subset) mà tầng SMT có thể suy luận trực tiếp.
+
+## Bắt đầu nhanh {#quick-start}
+
+Mã hóa trực tiếp các tiền điều kiện số dương và phép chia khác không thành các kiểu tinh chỉnh
+(`Positive`, `NonZero`) được kiểm chứng tại thời điểm biên dịch:
+
+```verum
+type Positive is Int { self > 0 };
+type NonZero is Int { self != 0 };
+
+fn safe_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let n: Positive = 24;
+    let d: NonZero = 6;
+    assert_eq(safe_div(n, d), 4);
+    print(f"refinement-types ok: {safe_div(n, d)}");
+}
+```
 
 ## Cú pháp {#syntax}
 

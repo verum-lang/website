@@ -43,6 +43,29 @@ compiler help while writing your own.
 
 :::
 
+## Quick Start {#quick-start}
+
+State a `theorem` and a `lemma` discharged automatically with `proof by auto`,
+alongside a runnable `fn main()` checking the identities on concrete integers:
+
+```verum
+theorem add_zero_right(n: Int): n + 0 == n {
+    proof by auto
+}
+
+lemma add_comm(a: Int, b: Int): a + b == b + a {
+    proof by auto
+}
+
+fn main() {
+    let a = 14;
+    let b = 28;
+    assert_eq(a + 0, a);
+    assert_eq(a + b, b + a);
+    print(f"proof-dsl ok: {a + b}");
+}
+```
+
 ## Five declaration forms
 
 ### `theorem` — the canonical form

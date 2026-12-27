@@ -4,13 +4,35 @@ title: 效能
 description: 量測、理解並提升 Verum 的執行效能。
 locale: "zh-tw"
 canonicalId: "guides/performance"
-canonicalSha256: "7b0c648dd7bb84fa"
+canonicalSha256: "90884741bec6061b"
 slug: "/zh-tw/docs/guides/performance"
 ---
 
 # 效能 {#performance}
 
 Verum 程式碼開箱即快（歸功於 LLVM AOT 與 CBGR 逃逸分析），並可透過有針對性的調校達到極致效能。本指南說明如何量測效能，以及應將最佳化心力投入何處。
+
+## 快速開始 {#quick-start}
+
+明確將熱點內層迴圈的切片或固定陣列參數提升為 Tier 1 `&checked` 參考，讓逃逸分析保證零 CBGR 檢查開銷：
+
+```verum
+fn dot_checked(a: &checked [Float; 4], b: &checked [Float; 4]) -> Float {
+    let mut acc = 0.0;
+    for i in 0..4 {
+        acc += a[i] * b[i];
+    }
+    acc
+}
+
+fn main() {
+    let lhs = [1.0, 2.0, 3.0, 4.0];
+    let rhs = [2.0, 0.5, 1.0, 0.25];
+    let total = dot_checked(&checked lhs, &checked rhs);
+    assert_eq(total, 7.0);
+    print(f"performance ok: dot={total}");
+}
+```
 
 ## Verum 的執行速度 {#the-speed-of-verum}
 

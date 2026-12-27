@@ -4,7 +4,7 @@ title: Xây dựng dịch vụ HTTP/3 đã kiểm chứng
 description: Hướng dẫn đầu-cuối — thiết lập chứng chỉ TLS 1.3, gắn kết máy chủ QUIC, xử lý yêu cầu, phát luồng và khả năng quan sát — trên ngăn xếp Weft và HTTP/3 thuần Verum.
 locale: "vi"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d56a3b2f15c8f805"
+canonicalSha256: "7496e9b160b85dac"
 slug: "/vi/docs/tutorials/h3-service"
 ---
 
@@ -35,6 +35,38 @@ Toàn bộ ngăn xếp đều là thuần Verum — không dùng thư viện TLS
 Mọi byte trên đường truyền đều đi qua `core.net.tls13.handshake`,
 `core.net.quic.frame` và `core.net.h3.qpack`, được bảo chứng bởi các định lý kiểm chứng
 V1–V10.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm thử hàm định tuyến HTTP/3 thuần túy của `tickr` và kiểu miền tinh chỉnh `TopicName` ngoại tuyến trước khi đấu nối TLS và các socket UDP:
+
+```verum
+mount core.net.h3.request.{H3Request, H3Response};
+
+type TopicName is Text { self.len() > 0 };
+
+fn route_tickr(req: H3Request) -> H3Response {
+    let (_, _, _, path, _, _) = req.into_parts();
+    if path == "/health" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else if path == "/metrics" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else {
+        H3Response.status(404_u16)
+    }
+}
+
+fn main() {
+    let topic: TopicName = "orders.v1";
+    assert_eq(topic, "orders.v1");
+
+    let health = route_tickr(H3Request.get("tickr.local", "/health"));
+    assert_eq(health.status, 200_u16);
+    let miss = route_tickr(H3Request.get("tickr.local", "/unknown"));
+    assert_eq(miss.status, 404_u16);
+    print(f"h3-service ok: health={health.status}, miss={miss.status}");
+}
+```
 
 ## 1. Khởi tạo dự án {#1-scaffold}
 

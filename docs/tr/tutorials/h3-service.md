@@ -4,7 +4,7 @@ title: Doğrulanmış bir HTTP/3 servisi geliştirme
 description: Uçtan uca kılavuz — saf Verum Weft ve HTTP/3 yığını üzerinde TLS 1.3 sertifika kurulumu, QUIC sunucu bağlama, istek işleme, akış ve gözlemlenebilirlik.
 locale: "tr"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d56a3b2f15c8f805"
+canonicalSha256: "7496e9b160b85dac"
 slug: "/tr/docs/tutorials/h3-service"
 ---
 
@@ -36,6 +36,40 @@ geliştireceğiz. Bu süreçte şunları yapacağız:
 Tüm yığın saf Verum'dur — harici TLS veya QUIC kütüphanesi yoktur. Her tel
 baytı, V1–V10 doğrulama teoremleriyle desteklenen `core.net.tls13.handshake`,
 `core.net.quic.frame` ve `core.net.h3.qpack` modüllerinden geçer.
+
+## Hızlı başlangıç {#quick-start}
+
+TLS ve UDP soketlerini bağlamadan önce `tickr` uygulamasının saf HTTP/3
+yönlendirme işleyicisini ve iyileştirilmiş `TopicName` alan türünü
+çevrimdışı olarak deneyin:
+
+```verum
+mount core.net.h3.request.{H3Request, H3Response};
+
+type TopicName is Text { self.len() > 0 };
+
+fn route_tickr(req: H3Request) -> H3Response {
+    let (_, _, _, path, _, _) = req.into_parts();
+    if path == "/health" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else if path == "/metrics" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else {
+        H3Response.status(404_u16)
+    }
+}
+
+fn main() {
+    let topic: TopicName = "orders.v1";
+    assert_eq(topic, "orders.v1");
+
+    let health = route_tickr(H3Request.get("tickr.local", "/health"));
+    assert_eq(health.status, 200_u16);
+    let miss = route_tickr(H3Request.get("tickr.local", "/unknown"));
+    assert_eq(miss.status, 404_u16);
+    print(f"h3-service ok: health={health.status}, miss={miss.status}");
+}
+```
 
 ## 1. İskelet oluşturma {#1-scaffold}
 

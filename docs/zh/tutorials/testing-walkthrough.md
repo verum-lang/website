@@ -4,7 +4,7 @@ title: 测试实战演练
 description: "Verum 文档：测试实战演练。"
 locale: "zh"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "8dfe7dcf61791037"
+canonicalSha256: "25751323b195cc18"
 slug: "/zh/docs/tutorials/testing-walkthrough"
 ---
 
@@ -13,6 +13,25 @@ slug: "/zh/docs/tutorials/testing-walkthrough"
 这是一篇手把手的实战教程：我们将构建一个小型文本工具包 cog，并把它的测试套件从一条最简单的断言逐步扩展至基于属性的测试、参数化用例、回归锁定、基准测试以及 CI 输出。其中的每一段代码都能通过当前发布的 `verum` 二进制直接编译——没有任何假设语法。
 
 如果你想直接查阅参考文档而非跟随演练过程，请跳转到 **[工具链 → 测试](/zh/docs/tooling/testing)**。
+
+## 快速开始 {#quick-start}
+
+在搭建完整的 `verum test` 项目脚手架之前，先运行一个同时演示具体断言与幂等性属性的独立文本工具检查：
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
 
 ## 环境搭建 {#setup}
 

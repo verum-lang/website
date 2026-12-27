@@ -4,7 +4,7 @@ title: "Typy liniowe i afiniczne"
 description: "Zasoby jednokrotnego i co najwyżej jednokrotnego użycia na poziomie typów, egzekwowane w czasie kompilacji przy zerowym narzucie w czasie wykonania."
 locale: "pl"
 canonicalId: "language/linearity"
-canonicalSha256: "a943b37979380212"
+canonicalSha256: "3f383a4678353520"
 slug: "/pl/docs/language/linearity"
 ---
 
@@ -21,6 +21,31 @@ type Point is { x: Int, y: Int };        // zwykły — swobodne kopiowanie i po
 :::caution{title="Zwalnianie zasobów"}
 Modyfikatory zasobów ograniczają sposób użycia wartości; same w sobie nie gwarantują jednak, że jej destruktor wykona się poprawnie na każdej ścieżce wykonania. Zarówno interpreter, jak i natywny kod AOT obsługują destrukturyzację posiadanych krotek afinicznych i liniowych (`let (key, value) = entry;`, w tym częściową `(key, _)`), a interpreter obsługuje przenoszenie ze rozwiązanych zmiennych lokalnych afinicznych do rekordów i wariantów. Wywołania generyczne, własność w pulach oraz ogólne automatyczne niszczenie obiektów w programach natywnych pozostają niepełne. Przed poleganiem na wyjściu z zakresu w celu zamknięcia uchwytu lub zwolnienia blokady należy sprawdzić kontrakt zwalniania danego API. Zobacz [status implementacji](#implementation-status).
 :::
+
+## Szybki start {#quick-start}
+
+Zadeklaruj zasób `affine` (bezpiecznie zwalniany przy wyjściu z zakresu) obok
+zasobu `linear` (`OneTimeTicket`), który musi zostać skonsumowany dokładnie
+raz przez `redeem`:
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
 
 ## Dlaczego liniowość? {#why-linearity}
 

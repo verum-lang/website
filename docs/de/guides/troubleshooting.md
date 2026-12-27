@@ -4,7 +4,7 @@ title: Fehlerbehebung
 description: Häufige Fehler und wie Sie sie beheben.
 locale: "de"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "7aef87050477d609"
+canonicalSha256: "3ae344cde9971f0e"
 slug: "/de/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,30 @@ slug: "/de/docs/guides/troubleshooting"
 Kurze Lösungsrezepte für häufige Fehler. Für einen bestimmten Diagnosecode führen Sie
 `verum explain E####` aus (zum Beispiel `verum explain E310` oder
 `verum explain E0601`).
+
+## Schnellstart {#quick-start}
+
+Halten Sie `match`-Ausdrücke über jede Variante eines Summentyps hinweg erschöpfend,
+damit der Compiler niemals `E0601` auslöst:
+
+```verum
+type Mode is Fast | Safe | Strict;
+
+fn timeout_ms(mode: Mode) -> Int {
+    match mode {
+        Mode.Fast => 50,
+        Mode.Safe => 500,
+        Mode.Strict => 5000,
+    }
+}
+
+fn main() {
+    assert_eq(timeout_ms(Mode.Fast), 50);
+    assert_eq(timeout_ms(Mode.Safe), 500);
+    assert_eq(timeout_ms(Mode.Strict), 5000);
+    print(f"troubleshooting ok: strict={timeout_ms(Mode.Strict)}ms");
+}
+```
 
 ## Schnelldiagnose — vom Symptom zum Befehl {#symptom-to-command}
 

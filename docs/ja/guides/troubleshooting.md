@@ -4,13 +4,36 @@ title: トラブルシューティング
 description: よくあるエラーとその解決方法。
 locale: "ja"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "7aef87050477d609"
+canonicalSha256: "3ae344cde9971f0e"
 slug: "/ja/docs/guides/troubleshooting"
 ---
 
 # トラブルシューティング {#troubleshooting}
 
 よくある失敗に対する簡潔な対処法です。特定の診断コードについては `verum explain E####`（たとえば `verum explain E310` や `verum explain E0601`）を実行してください。
+
+## クイックスタート {#quick-start}
+
+直和型のすべてのバリアントに対して `match` 式を網羅的に保ち、コンパイラが `E0601` を発生させないようにします。
+
+```verum
+type Mode is Fast | Safe | Strict;
+
+fn timeout_ms(mode: Mode) -> Int {
+    match mode {
+        Mode.Fast => 50,
+        Mode.Safe => 500,
+        Mode.Strict => 5000,
+    }
+}
+
+fn main() {
+    assert_eq(timeout_ms(Mode.Fast), 50);
+    assert_eq(timeout_ms(Mode.Safe), 500);
+    assert_eq(timeout_ms(Mode.Strict), 5000);
+    print(f"troubleshooting ok: strict={timeout_ms(Mode.Strict)}ms");
+}
+```
 
 ## クイックトリアージ — 症状からコマンドへ {#symptom-to-command}
 

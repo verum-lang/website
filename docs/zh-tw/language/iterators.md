@@ -4,7 +4,7 @@ title: 迭代器
 description: "Iterator 協定、延遲轉接器、終結器，以及決定閉包參數需要幾個星號的參考規則。"
 locale: "zh-tw"
 canonicalId: "language/iterators"
-canonicalSha256: "f2e40477633cb606"
+canonicalSha256: "4ec3b22fbf7a55b6"
 slug: "/zh-tw/docs/language/iterators"
 ---
 
@@ -20,6 +20,45 @@ type Iterator is protocol {
 ```
 
 本頁介紹的所有其他功能——轉接器、終結器、`for` 迴圈、推導式（comprehensions）——皆建構在這個方法之上。只要型別實作了它，就能透過協定的預設方法免費獲得整套操作介面。
+
+## 快速開始 {#quick-start}
+
+使用 `while let` 驅動會產生 `Maybe` 的狀態步進器，並搭配借用 `&List<Int>` 的 `for` 迴圈：
+
+```verum
+type Countdown is { current: Int };
+
+implement Countdown {
+    fn next_step(&mut self) -> Maybe<Int> {
+        if self.current <= 0 {
+            Maybe.None
+        } else {
+            let v = self.current;
+            self.current -= 1;
+            Maybe.Some(v)
+        }
+    }
+}
+
+fn main() {
+    let mut cd = Countdown { current: 4 };
+    let mut sum = 0;
+    while let Maybe.Some(v) = cd.next_step() {
+        sum += v;
+    }
+    assert_eq(sum, 10);
+
+    let nums = List.from([1, 2, 3, 4, 5, 6]);
+    let mut doubled_evens = 0;
+    for n in &nums {
+        if *n % 2 == 0 {
+            doubled_evens += *n * 2;
+        }
+    }
+    assert_eq(doubled_evens, 24);
+    print(f"iterators ok: sum={sum}, doubled_evens={doubled_evens}");
+}
+```
 
 ## 取得迭代器 {#getting-one}
 

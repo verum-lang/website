@@ -4,7 +4,7 @@ title: Sorun giderme
 description: "Yaygın hatalar ve çözüm yolları."
 locale: "tr"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "7aef87050477d609"
+canonicalSha256: "3ae344cde9971f0e"
 slug: "/tr/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,30 @@ slug: "/tr/docs/guides/troubleshooting"
 Yaygın hatalar için kısa çözüm reçeteleri. Belirli bir tanılama kodu
 için `verum explain E####` komutunu çalıştırın (örneğin,
 `verum explain E310` veya `verum explain E0601`).
+
+## Hızlı başlangıç {#quick-start}
+
+Derleyicinin hiçbir zaman `E0601` üretmemesi için `match` ifadelerini bir
+toplam türünün her varyantını kapsayacak şekilde eksiksiz tutun:
+
+```verum
+type Mode is Fast | Safe | Strict;
+
+fn timeout_ms(mode: Mode) -> Int {
+    match mode {
+        Mode.Fast => 50,
+        Mode.Safe => 500,
+        Mode.Strict => 5000,
+    }
+}
+
+fn main() {
+    assert_eq(timeout_ms(Mode.Fast), 50);
+    assert_eq(timeout_ms(Mode.Safe), 500);
+    assert_eq(timeout_ms(Mode.Strict), 5000);
+    print(f"troubleshooting ok: strict={timeout_ms(Mode.Strict)}ms");
+}
+```
 
 ## Hızlı ön inceleme — belirtiden komuta {#symptom-to-command}
 

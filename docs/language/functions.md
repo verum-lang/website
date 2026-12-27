@@ -6,6 +6,34 @@ description: "Verum documentation: Functions."
 
 # Functions
 
+## Quick Start {#quick-start}
+
+Combine a `pure fn`, a higher-order function parameter (`fn(Int) -> Int`), and
+a `&mut` parameter update in one runnable example:
+
+```verum
+pure fn square(n: Int) -> Int {
+    n * n
+}
+
+fn apply_twice(f: fn(Int) -> Int, x: Int) -> Int {
+    f(f(x))
+}
+
+fn bump(counter: &mut Int, delta: Int) -> Int {
+    *counter += delta;
+    *counter
+}
+
+fn main() {
+    assert_eq(apply_twice(square, 3), 81);
+    let mut n = 10;
+    assert_eq(bump(&mut n, 5), 15);
+    assert_eq(n, 15);
+    print(f"functions ok: {apply_twice(square, 3)}, n={n}");
+}
+```
+
 ## Anatomy
 
 ```verum

@@ -4,7 +4,7 @@ title: Линейные и аффинные типы
 description: Ресурсы, потребляемые ровно один раз или не более одного раза на уровне типов, с проверкой на этапе компиляции и нулевыми накладными расходами во время выполнения.
 locale: "ru"
 canonicalId: "language/linearity"
-canonicalSha256: "a943b37979380212"
+canonicalSha256: "3f383a4678353520"
 slug: "/ru/docs/language/linearity"
 ---
 
@@ -33,6 +33,31 @@ type Point is { x: Int, y: Int };        // обычное — свободно 
 выход из области видимости для закрытия дескриптора или освобождения блокировки.
 См. [статус реализации](#implementation-status).
 :::
+
+## Быстрый старт {#quick-start}
+
+Объявите `affine`-ресурс (безопасно сбрасываемый при выходе из области видимости)
+наряду с `linear`-ресурсом (`OneTimeTicket`), который должен быть потреблён
+ровно один раз в `redeem`:
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
 
 ## Зачем нужна линейность? {#why-linearity}
 

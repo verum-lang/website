@@ -4,7 +4,7 @@ title: Деструктуризація
 description: Деструктуризація кортежів, масивів, записів та вкладених структур у let, присвоюванні та параметрах.
 locale: "uk"
 canonicalId: "language/destructuring"
-canonicalSha256: "477701f7a73880d1"
+canonicalSha256: "d91ddff7a08cd72e"
 slug: "/uk/docs/language/destructuring"
 ---
 
@@ -13,6 +13,36 @@ slug: "/uk/docs/language/destructuring"
 Verum дозволяє використовувати зразки з лівого боку зв'язувань `let`, присвоювань, складених присвоювань і параметрів функцій. Ця сторінка є повним довідником граматики та семантики; щодо самих форм зразків див. [Зразки (Patterns)](/uk/docs/language/patterns).
 
 Спільна властивість: усюди, де допустиме ім'я зв'язування, допустимий і структурний зразок.
+
+## Швидкий старт {#quick-start}
+
+Деструктуризуйте кортежі, масиви фіксованого розміру за допомогою `..`, варіанти через `let ... else` та
+іменовані записи в одній самодостатній програмі:
+
+```verum
+type Coord2D is { x: Int, y: Int };
+
+fn manhattan(pt: Coord2D) -> Int {
+    let Coord2D { x, y } = pt;
+    let ax = if x < 0 { -x } else { x };
+    let ay = if y < 0 { -y } else { y };
+    ax + ay
+}
+
+fn main() {
+    let (a, b) = (10, 32);
+    assert_eq(a + b, 42);
+
+    let [first, second, ..] = [100, 200, 300, 400];
+    assert_eq(first + second, 300);
+
+    let Maybe.Some(port) = Maybe.Some(8080) else { panic("missing") };
+    assert_eq(port, 8080);
+
+    assert_eq(manhattan(Coord2D { x: -3, y: 4 }), 7);
+    print(f"destructuring ok: manhattan={manhattan(Coord2D { x: -3, y: 4 })}");
+}
+```
 
 ## Деструктуризувальний `let` {#destructuring-let}
 

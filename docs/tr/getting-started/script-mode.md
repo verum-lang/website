@@ -4,7 +4,7 @@ title: Betik modu
 description: "Tek dosyalık, sıfır şablon kodlu Verum betikleri; satır içi değerlendirme, talep odaklı önyükleme (prelude), çıkış kodu yayılımı, ayrıntılı izinler ve yorumlayıcı veya yerel AOT yürütme."
 locale: "tr"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "6018053a3d247233"
+canonicalSha256: "fe391abadaafbd1e"
 slug: "/tr/docs/getting-started/script-mode"
 ---
 
@@ -20,6 +20,28 @@ ve çalıştırılacağını ve ayrıştırıcı, CLI ile çalışma zamanı tar
 sözleşmeyi belgeler.
 
 ---
+
+## Hızlı başlangıç {#quick-start}
+
+Bu tek başına dosyayı `squares.vr` olarak kaydedin ve doğrudan
+`verum run squares.vr` ile çalıştırın — herhangi bir `Verum.toml` bildirimi
+gerekmez:
+
+```verum
+fn sum_squares(nums: &List<Int>) -> Int {
+    let mut total = 0;
+    for n in nums {
+        total += n * n;
+    }
+    total
+}
+
+fn main() {
+    let values = List.from([1, 2, 3, 4]);
+    assert_eq(sum_squares(&values), 30);
+    print(f"script-mode ok: sum_squares={sum_squares(&values)}");
+}
+```
 
 ## Kaynak biçimi ve yürütme arka ucu {#two-execution-roles-three-invocation-modes}
 

@@ -4,7 +4,7 @@ title: Режим скриптов
 description: Однофайловые скрипты Verum без шаблонного кода с inline-выполнением, прелюдией по требованию, кодами завершения, гранулярными правами и запуском в интерпретаторе или нативном AOT.
 locale: "ru"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "6018053a3d247233"
+canonicalSha256: "fe391abadaafbd1e"
 slug: "/ru/docs/getting-started/script-mode"
 ---
 
@@ -18,6 +18,27 @@ slug: "/ru/docs/getting-started/script-mode"
 и точный контракт, обеспечиваемый парсером, CLI и средой выполнения.
 
 ---
+
+## Быстрый старт {#quick-start}
+
+Сохраните этот автономный файл как `squares.vr` и запустите его напрямую
+командой `verum run squares.vr` — манифест `Verum.toml` не требуется:
+
+```verum
+fn sum_squares(nums: &List<Int>) -> Int {
+    let mut total = 0;
+    for n in nums {
+        total += n * n;
+    }
+    total
+}
+
+fn main() {
+    let values = List.from([1, 2, 3, 4]);
+    assert_eq(sum_squares(&values), 30);
+    print(f"script-mode ok: sum_squares={sum_squares(&values)}");
+}
+```
 
 ## Форма исходного кода и бэкенд выполнения {#two-execution-roles-three-invocation-modes}
 

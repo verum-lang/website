@@ -4,13 +4,35 @@ title: 外部函式介面（FFI）
 description: "Verum 文件：外部函式介面（FFI）。"
 locale: "zh-tw"
 canonicalId: "language/ffi"
-canonicalSha256: "edca422c19e46484"
+canonicalSha256: "aff3c97e709806c1"
 slug: "/zh-tw/docs/language/ffi"
 ---
 
 # 外部函式介面 {#foreign-function-interface}
 
 Verum 使用 C 語言介面溝通。每一個 FFI 邊界皆採用 C ABI —— 不是 C++、不是 Rust 的 `extern "Rust"`，也不是隱藏封送（marshalling）細節的高階繫結。這正是應用於互通性上的**語意誠實（semantic honesty）**：邊界本身就是一份系統級合約，而 Verum 拒絕掩飾這一點。
+
+## 快速開始 {#quick-start}
+
+定義一個與 C ABI 相容的 `@repr(C)` 記錄（`CMetrics`），搭配固定位寬的 FFI 欄位（`Int64`、`Float64`），準備好跨過 `extern "C"` 邊界：
+
+```verum
+@repr(C)
+type CMetrics is {
+    samples: Int64,
+    sum: Float64,
+};
+
+fn mean_c(m: &CMetrics) -> Float64 {
+    if m.samples == 0 { 0.0 } else { m.sum / (m.samples as Float64) }
+}
+
+fn main() {
+    let m = CMetrics { samples: 4, sum: 10.0 };
+    assert_eq(mean_c(&m), 2.5);
+    print(f"ffi-lang ok: mean={mean_c(&m)}");
+}
+```
 
 ## `extern "C"` 區塊 {#extern-c-blocks}
 

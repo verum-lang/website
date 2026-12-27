@@ -4,7 +4,7 @@ title: Tryb skryptowy
 description: "Jednoplikowe skrypty Verum bez kodu szablonowego, z ewaluacją w linii, preludium ładowanym na żądanie, propagacją kodów wyjścia, granularnymi uprawnieniami oraz wykonaniem w interpreterze lub natywnym AOT."
 locale: "pl"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "6018053a3d247233"
+canonicalSha256: "fe391abadaafbd1e"
 slug: "/pl/docs/getting-started/script-mode"
 ---
 
@@ -20,6 +20,27 @@ i uruchamiania skryptów Verum oraz kontrakt egzekwowany przez parser, CLI
 i środowisko uruchomieniowe.
 
 ---
+
+## Szybki start {#quick-start}
+
+Zapisz ten samodzielny plik jako `squares.vr` i uruchom go bezpośrednio za pomocą
+`verum run squares.vr` — manifest `Verum.toml` nie jest wymagany:
+
+```verum
+fn sum_squares(nums: &List<Int>) -> Int {
+    let mut total = 0;
+    for n in nums {
+        total += n * n;
+    }
+    total
+}
+
+fn main() {
+    let values = List.from([1, 2, 3, 4]);
+    assert_eq(sum_squares(&values), 30);
+    print(f"script-mode ok: sum_squares={sum_squares(&values)}");
+}
+```
 
 ## Postać źródła i backend wykonawczy {#two-execution-roles-three-invocation-modes}
 

@@ -4,13 +4,37 @@ title: Generici
 description: "Parametri di tipo, vincoli, HKT, esistenziali, annotazioni di kind, polimorfismo di contesto, polimorfismo di universo."
 locale: "it"
 canonicalId: "language/generics"
-canonicalSha256: "2e9f4828891724e1"
+canonicalSha256: "73d5a676cdc0ba5d"
 slug: "/it/docs/language/generics"
 ---
 
 # Generici {#generics}
 
 I generici in Verum parametrizzano gli elementi per **tipi**, **valori a tempo di compilazione**, **kind**, **contesti** e (raramente) **livelli di universo**. Questa pagina esamina ogni forma.
+
+## Avvio rapido {#quick-start}
+
+Parametrizza un record (`BoxPair<A, B>`) e una funzione vincolata
+(`max_of<T: Ord>`) risolti tramite monomorfizzazione a costo zero:
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
 
 ## Forme dei parametri in sintesi {#parameter-kinds-at-a-glance}
 

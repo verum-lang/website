@@ -4,7 +4,7 @@ title: "Bộ lặp"
 description: "Giao thức Iterator, các bộ điều hợp lười, bộ kết thúc và các quy tắc tham chiếu quyết định số dấu sao cần dùng cho tham số closure."
 locale: "vi"
 canonicalId: "language/iterators"
-canonicalSha256: "f2e40477633cb606"
+canonicalSha256: "4ec3b22fbf7a55b6"
 slug: "/vi/docs/language/iterators"
 ---
 
@@ -20,6 +20,46 @@ type Iterator is protocol {
 ```
 
 Mọi thứ còn lại trên trang này — các bộ điều hợp, bộ kết thúc, vòng lặp `for`, biểu thức tổng hợp (comprehension) — đều được xây dựng dựa trên một phương thức duy nhất đó. Bất kỳ kiểu nào triển khai phương thức này đều tự động có được toàn bộ bề mặt API thông qua các phương thức mặc định của giao thức.
+
+## Bắt đầu nhanh {#quick-start}
+
+Điều khiển một bộ bước có trạng thái trả về `Maybe` bằng `while let` cùng với một
+vòng lặp `for` mượn qua `&List<Int>`:
+
+```verum
+type Countdown is { current: Int };
+
+implement Countdown {
+    fn next_step(&mut self) -> Maybe<Int> {
+        if self.current <= 0 {
+            Maybe.None
+        } else {
+            let v = self.current;
+            self.current -= 1;
+            Maybe.Some(v)
+        }
+    }
+}
+
+fn main() {
+    let mut cd = Countdown { current: 4 };
+    let mut sum = 0;
+    while let Maybe.Some(v) = cd.next_step() {
+        sum += v;
+    }
+    assert_eq(sum, 10);
+
+    let nums = List.from([1, 2, 3, 4, 5, 6]);
+    let mut doubled_evens = 0;
+    for n in &nums {
+        if *n % 2 == 0 {
+            doubled_evens += *n * 2;
+        }
+    }
+    assert_eq(doubled_evens, 24);
+    print(f"iterators ok: sum={sum}, doubled_evens={doubled_evens}");
+}
+```
 
 ## Khởi tạo bộ lặp {#getting-one}
 

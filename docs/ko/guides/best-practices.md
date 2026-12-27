@@ -4,7 +4,7 @@ title: 모범 사례
 description: 표준 라이브러리와 프로덕션 Verum 코드가 수렴하는 패턴입니다.
 locale: "ko"
 canonicalId: "guides/best-practices"
-canonicalSha256: "efe206b7997746bc"
+canonicalSha256: "2afa46aaa69e26e9"
 slug: "/ko/docs/guides/best-practices"
 ---
 
@@ -12,6 +12,42 @@ slug: "/ko/docs/guides/best-practices"
 
 숙련된 사용자들이 자연스럽게 수렴하는 관용구와 구성 원칙입니다.
 간결하고 명확한 이유와 함께 정리했습니다.
+
+## 빠른 시작 {#quick-start}
+
+작은 정제 타입(`PositiveLimit`)으로 경계 불변식을 모델링하고, 타입이 지정된
+도메인 오류 합 타입(`ParseFailure`)을 반환하여 패닉 없이 오류를 명시적으로 처리합니다:
+
+```verum
+type PositiveLimit is Int { self > 0 };
+
+type ParseFailure is EmptyInput | TooLarge(Int);
+
+fn parse_limit(raw: &Text, max_allowed: PositiveLimit) -> Result<Int, ParseFailure> {
+    if raw.is_empty() {
+        return Result.Err(ParseFailure.EmptyInput);
+    }
+    let n = raw.parse_int().unwrap_or(0);
+    if n <= 0 {
+        Result.Err(ParseFailure.EmptyInput)
+    } else if n > max_allowed {
+        Result.Err(ParseFailure.TooLarge(n))
+    } else {
+        Result.Ok(n)
+    }
+}
+
+fn main() {
+    let cap: PositiveLimit = 100;
+    let limit = match parse_limit(&"64", cap) {
+        Result.Ok(v) => v,
+        Result.Err(_) => 1,
+    };
+    assert_eq(limit, 64);
+    assert(parse_limit(&"250", cap) is Result.Err(ParseFailure.TooLarge(_)));
+    print(f"best-practices ok: limit={limit}");
+}
+```
 
 ## 문제별 Verum 관용구 {#problem-to-idiom}
 

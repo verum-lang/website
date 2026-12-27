@@ -4,7 +4,7 @@ title: 属性
 description: "Verum におけるコンパイル時 @name アノテーション：導出、メモリレイアウト、検証、FFI、最適化、テスト、条件付きコンパイル。"
 locale: "ja"
 canonicalId: "language/attributes"
-canonicalSha256: "ffc3615fe14f30cd"
+canonicalSha256: "dcc57fdaa9cb0238"
 slug: "/ja/docs/language/attributes"
 ---
 
@@ -13,6 +13,32 @@ slug: "/ja/docs/language/attributes"
 属性（`@name` または `@name(args)` と記述します）は、直後に続く宣言、ブロック、フィールド、バリアント、`match` アーム、またはループに付与されるコンパイル時アノテーションです。属性は、プロトコルの導出、メモリレイアウト、検証戦略、FFI リンケージ、最適化ヒント、テスト、および条件付きコンパイルを制御します。
 
 このページは利用ガイドです。属性ごとの完全な一覧表とバリデーションコードについては、**[属性レジストリ](/ja/docs/reference/attribute-registry)** を参照してください。
+
+## クイックスタート {#quick-start}
+
+`@derive(Clone, PartialEq, Eq)`、`@repr(C)`、および `@inline(always)` を 1 つの実行可能なファイル内の型とヘルパー関数に組み合わせて使用します:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type PacketHeader is {
+    version: UInt16,
+    flags: UInt16,
+};
+
+@inline(always)
+fn is_v2(h: &PacketHeader) -> Bool {
+    h.version == 2_u16
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2_u16, flags: 1_u16 };
+    let copy = hdr.clone();
+    assert(hdr == copy);
+    assert(is_v2(&copy));
+    print(f"attributes ok: v={copy.version}");
+}
+```
 
 ## 構文 {#syntax}
 

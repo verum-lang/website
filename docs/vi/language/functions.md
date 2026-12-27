@@ -4,11 +4,39 @@ title: "Hàm"
 description: "Tài liệu Verum: Hàm."
 locale: "vi"
 canonicalId: "language/functions"
-canonicalSha256: "820a99d1647a0b76"
+canonicalSha256: "59f72f6eb206215e"
 slug: "/vi/docs/language/functions"
 ---
 
 # Hàm {#functions}
+
+## Bắt đầu nhanh {#quick-start}
+
+Kết hợp một `pure fn`, một tham số hàm bậc cao (`fn(Int) -> Int`), và
+một phép cập nhật tham số `&mut` trong cùng một ví dụ có thể chạy được:
+
+```verum
+pure fn square(n: Int) -> Int {
+    n * n
+}
+
+fn apply_twice(f: fn(Int) -> Int, x: Int) -> Int {
+    f(f(x))
+}
+
+fn bump(counter: &mut Int, delta: Int) -> Int {
+    *counter += delta;
+    *counter
+}
+
+fn main() {
+    assert_eq(apply_twice(square, 3), 81);
+    let mut n = 10;
+    assert_eq(bump(&mut n, 5), 15);
+    assert_eq(n, 15);
+    print(f"functions ok: {apply_twice(square, 3)}, n={n}");
+}
+```
 
 ## Giải phẫu {#anatomy}
 

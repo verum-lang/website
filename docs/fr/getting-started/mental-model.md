@@ -4,7 +4,7 @@ title: "Modèle mental et pierre de Rosette"
 description: "Pour les développeurs venant de Rust, TypeScript, Go ou C++ — correspondance syntaxique côte à côte et les cinq changements de paradigme fondamentaux de Verum."
 locale: "fr"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "9df0ae1e14a7789d"
+canonicalSha256: "832cc84ad849ebd6"
 slug: "/fr/docs/getting-started/mental-model"
 ---
 
@@ -15,6 +15,43 @@ presque tout du flux de contrôle et de la modélisation des données de Verum.
 Le moyen le plus rapide de devenir productif consiste à établir une
 correspondance de la syntaxe de surface en une fois et à comprendre cinq
 endroits où Verum fait délibérément un compromis de conception différent.
+
+## Démarrage rapide {#quick-start}
+
+Découvrez la syntaxe unifiée `type ... is` de Verum (nouveau type,
+enregistrement, type somme), les collections sémantiques (`List`, `Text`), le
+test de motif `is` et l’interpolation `f"..."` dans un même programme
+exécutable :
+
+```verum
+type UserId is (Int);
+
+type Account is {
+    id: UserId,
+    name: Text,
+    roles: List<Text>,
+};
+
+type Access is Granted | Denied(Text);
+
+fn check_admin(a: &Account) -> Access {
+    if a.roles.contains(&"admin") {
+        Access.Granted
+    } else {
+        Access.Denied(f"{a.name} lacks admin role")
+    }
+}
+
+fn main() {
+    let acct = Account {
+        id: UserId(101),
+        name: "Ada",
+        roles: List.from(["admin", "reviewer"]),
+    };
+    assert(check_admin(&acct) is Access.Granted);
+    print(f"mental-model ok: id={acct.id.0}, name={acct.name}");
+}
+```
 
 ## Pierre de Rosette syntaxique côte à côte {#side-by-side-syntax-rosetta-stone}
 

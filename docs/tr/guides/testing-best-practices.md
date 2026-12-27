@@ -4,7 +4,7 @@ title: Test yazma en iyi uygulamaları
 description: "Verum belgeleri: Test yazma en iyi uygulamaları."
 locale: "tr"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "38656efc01dbea6a"
+canonicalSha256: "0f7b1e0d195cf6d9"
 slug: "/tr/docs/guides/testing-best-practices"
 ---
 
@@ -27,6 +27,31 @@ Kullanıcıya yönelik yüzey (komutlar, çıktı biçimleri, gerileme
 veritabanı) için **[Araçlar → Test etme](/tr/docs/tooling/testing)** ve
 **[Araçlar → Özellik tabanlı test](/tr/docs/tooling/property-testing)**
 sayfalarına bakın. Bu sayfa *bunların nasıl iyi kullanılacağını* anlatır.
+
+## Hızlı başlangıç {#quick-start}
+
+Verum'un yerleşik `assert_eq` ve `assert_ne` işlevleriyle birim denetimlerini
+deterministik ve tablo tabanlı tutun:
+
+```verum
+fn normalize_tag(raw: &Text) -> Text {
+    raw.trim().to_lowercase()
+}
+
+fn main() {
+    // Table-driven cases verify boundary inputs deterministically
+    let cases = List.from([
+        ("  Alpha ", "alpha"),
+        ("BETA", "beta"),
+        ("v1.0", "v1.0"),
+    ]);
+    for pair in &cases {
+        assert_eq(normalize_tag(&pair.0), pair.1);
+    }
+    assert_ne(normalize_tag(&"alpha"), "beta");
+    print(f"testing-bp ok: cases={cases.len()}");
+}
+```
 
 ## Özet (TL;DR) {#tl-dr}
 

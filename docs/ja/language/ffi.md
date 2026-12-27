@@ -4,13 +4,35 @@ title: FFI（外部関数インタフェース）
 description: "Verum ドキュメント: FFI（外部関数インタフェース）。"
 locale: "ja"
 canonicalId: "language/ffi"
-canonicalSha256: "edca422c19e46484"
+canonicalSha256: "aff3c97e709806c1"
 slug: "/ja/docs/language/ffi"
 ---
 
 # 外部関数インタフェース（FFI） {#foreign-function-interface}
 
 Verum は C と直接対話します。すべての FFI 境界は C ABI を使用します — C++ でも、Rust の `extern "Rust"` でも、マーシャリングを隠蔽する高水準バインディングでもありません。これは相互運用に適用された**意味的誠実さ（semantic honesty）**です。境界はシステムレベルのコントラクトであり、Verum はそれ以外のものに見せかけることを拒みます。
+
+## クイックスタート {#quick-start}
+
+`extern "C"` 境界を越えることができる、固定幅の FFI フィールド（`Int64`、`Float64`）を持つ C ABI 互換の `@repr(C)` レコード（`CMetrics`）を定義します:
+
+```verum
+@repr(C)
+type CMetrics is {
+    samples: Int64,
+    sum: Float64,
+};
+
+fn mean_c(m: &CMetrics) -> Float64 {
+    if m.samples == 0 { 0.0 } else { m.sum / (m.samples as Float64) }
+}
+
+fn main() {
+    let m = CMetrics { samples: 4, sum: 10.0 };
+    assert_eq(mean_c(&m), 2.5);
+    print(f"ffi-lang ok: mean={mean_c(&m)}");
+}
+```
 
 ## `extern "C"` ブロック {#extern-c-blocks}
 

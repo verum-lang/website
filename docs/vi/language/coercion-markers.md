@@ -4,7 +4,7 @@ title: Giao thức đánh dấu ép kiểu
 description: "Cách một kiểu đăng ký vào cơ chế ép kiểu liên kiểu của trình biên dịch — và lý do vì sao các container không bao giờ được phép đăng ký."
 locale: "vi"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "3d8b4d288c969b22"
+canonicalSha256: "4f5395a365b236d0"
 slug: "/vi/docs/language/coercion-markers"
 ---
 
@@ -25,6 +25,29 @@ takes_int(Fd(7))   // 8
 ```
 
 Các giao thức đánh dấu hoạt động cho kiểu do chính bạn định nghĩa, không chỉ dành cho các kiểu của thư viện chuẩn.
+
+## Bắt đầu nhanh {#quick-start}
+
+Đăng ký tường minh một kiểu bao mới (newtype) tùy chỉnh (`CustomFd`) vào cơ chế ép kiểu số nguyên bằng
+`implement IntCoercible for CustomFd {}`:
+
+```verum
+mount core.base.coercion.{IntCoercible};
+
+type CustomFd is (Int);
+
+implement IntCoercible for CustomFd {}
+
+fn next_fd(n: Int) -> Int {
+    n + 1
+}
+
+fn main() {
+    let fd = CustomFd(7);
+    assert_eq(next_fd(fd), 8);
+    print(f"coercion-markers ok: next={next_fd(fd)}");
+}
+```
 
 ## Các giao thức đánh dấu {#the-markers}
 

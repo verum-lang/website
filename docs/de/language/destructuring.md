@@ -4,7 +4,7 @@ title: Destrukturierung
 description: "Tupel-, Array-, Record- und verschachtelte Destrukturierung in let, Zuweisungen und Parametern."
 locale: "de"
 canonicalId: "language/destructuring"
-canonicalSha256: "477701f7a73880d1"
+canonicalSha256: "d91ddff7a08cd72e"
 slug: "/de/docs/language/destructuring"
 ---
 
@@ -13,6 +13,36 @@ slug: "/de/docs/language/destructuring"
 Verum erlaubt Muster auf der linken Seite von `let`-Bindungen, Zuweisungen, zusammengesetzten Zuweisungen und Funktionsparametern. Diese Seite ist die vollständige Grammatik- und Semantikreferenz; die Musterformen selbst sind unter [Muster](/de/docs/language/patterns) beschrieben.
 
 Die gemeinsame Eigenschaft: Überall dort, wo ein Bindungsname zulässig ist, ist auch ein strukturelles Muster zulässig.
+
+## Schnellstart {#quick-start}
+
+Destrukturieren Sie Tupel, Arrays fester Größe mit `..`, `let ... else`-Varianten
+und benannte Records in einem eigenständigen Programm:
+
+```verum
+type Coord2D is { x: Int, y: Int };
+
+fn manhattan(pt: Coord2D) -> Int {
+    let Coord2D { x, y } = pt;
+    let ax = if x < 0 { -x } else { x };
+    let ay = if y < 0 { -y } else { y };
+    ax + ay
+}
+
+fn main() {
+    let (a, b) = (10, 32);
+    assert_eq(a + b, 42);
+
+    let [first, second, ..] = [100, 200, 300, 400];
+    assert_eq(first + second, 300);
+
+    let Maybe.Some(port) = Maybe.Some(8080) else { panic("missing") };
+    assert_eq(port, 8080);
+
+    assert_eq(manhattan(Coord2D { x: -3, y: 4 }), 7);
+    print(f"destructuring ok: manhattan={manhattan(Coord2D { x: -3, y: 4 })}");
+}
+```
 
 ## Destrukturierendes `let` {#destructuring-let}
 

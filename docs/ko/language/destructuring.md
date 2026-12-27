@@ -4,7 +4,7 @@ title: 구조 분해
 description: "let, 대입, 매개변수에서의 튜플, 배열, 레코드 및 중첩 구조 분해."
 locale: "ko"
 canonicalId: "language/destructuring"
-canonicalSha256: "477701f7a73880d1"
+canonicalSha256: "d91ddff7a08cd72e"
 slug: "/ko/docs/language/destructuring"
 ---
 
@@ -13,6 +13,35 @@ slug: "/ko/docs/language/destructuring"
 Verum은 `let` 바인딩, 대입, 복합 대입, 그리고 함수 매개변수의 좌변에 패턴을 사용할 수 있도록 허용합니다. 이 페이지는 이에 대한 전체 문법 및 의미론 레퍼런스입니다. 패턴 형태 자체에 대해서는 [패턴](/ko/docs/language/patterns)을 참조하십시오.
 
 공통된 성질은 다음과 같습니다. 바인딩 이름이 유효한 곳이라면 어디든 구조적 패턴도 유효합니다.
+
+## 빠른 시작 {#quick-start}
+
+하나의 독립 실행 가능한 프로그램에서 튜플, `..`를 사용한 고정 크기 배열, `let ... else` 배리언트, 그리고 이름 있는 레코드를 구조 분해합니다:
+
+```verum
+type Coord2D is { x: Int, y: Int };
+
+fn manhattan(pt: Coord2D) -> Int {
+    let Coord2D { x, y } = pt;
+    let ax = if x < 0 { -x } else { x };
+    let ay = if y < 0 { -y } else { y };
+    ax + ay
+}
+
+fn main() {
+    let (a, b) = (10, 32);
+    assert_eq(a + b, 42);
+
+    let [first, second, ..] = [100, 200, 300, 400];
+    assert_eq(first + second, 300);
+
+    let Maybe.Some(port) = Maybe.Some(8080) else { panic("missing") };
+    assert_eq(port, 8080);
+
+    assert_eq(manhattan(Coord2D { x: -3, y: 4 }), 7);
+    print(f"destructuring ok: manhattan={manhattan(Coord2D { x: -3, y: 4 })}");
+}
+```
 
 ## `let` 구조 분해 {#destructuring-let}
 

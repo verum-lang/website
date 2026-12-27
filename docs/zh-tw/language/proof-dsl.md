@@ -4,7 +4,7 @@ title: "證明 DSL"
 description: "Verum 中的定理、引理、策略（tactic）與計算式證明。"
 locale: "zh-tw"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "32c2b6006b16ec6a"
+canonicalSha256: "2fce00d45e3ceaf9"
 slug: "/zh-tw/docs/language/proof-dsl"
 ---
 
@@ -32,6 +32,28 @@ fn probe() -> Int {
 只有語法損壞會被捕捉——解析器確實會進入主體。因此，對含有 `tactic` 的檔案執行通過 `verum check`，並不代表該策略主體所參考的對象存在或型別相符。請將本頁中的主體視為結構形狀的範例，並留意自行撰寫時不會獲得編譯器的協助。
 
 :::
+
+## 快速開始 {#quick-start}
+
+陳述一個 `theorem` 與一個 `lemma` 並透過 `proof by auto` 自動證明，同時附上在具體整數上檢查恆等式的可執行 `fn main()`：
+
+```verum
+theorem add_zero_right(n: Int): n + 0 == n {
+    proof by auto
+}
+
+lemma add_comm(a: Int, b: Int): a + b == b + a {
+    proof by auto
+}
+
+fn main() {
+    let a = 14;
+    let b = 28;
+    assert_eq(a + 0, a);
+    assert_eq(a + b, b + a);
+    print(f"proof-dsl ok: {a + b}");
+}
+```
 
 ## 五種宣告形式 {#five-declaration-forms}
 

@@ -4,7 +4,7 @@ title: DSL доведень
 description: Теореми, леми, тактики та обчислювальні доведення у Verum.
 locale: "uk"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "32c2b6006b16ec6a"
+canonicalSha256: "2fce00d45e3ceaf9"
 slug: "/uk/docs/language/proof-dsl"
 ---
 
@@ -46,6 +46,29 @@ fn probe() -> Int {
 не розраховуйте на допомогу компілятора під час написання власних тактик.
 
 :::
+
+## Швидкий старт {#quick-start}
+
+Сформулюйте `theorem` і `lemma`, що доводяться автоматично через `proof by auto`,
+разом із виконуваною `fn main()`, яка перевіряє тотожності на конкретних цілих числах:
+
+```verum
+theorem add_zero_right(n: Int): n + 0 == n {
+    proof by auto
+}
+
+lemma add_comm(a: Int, b: Int): a + b == b + a {
+    proof by auto
+}
+
+fn main() {
+    let a = 14;
+    let b = 28;
+    assert_eq(a + 0, a);
+    assert_eq(a + b, b + a);
+    print(f"proof-dsl ok: {a + b}");
+}
+```
 
 ## П'ять форм оголошення {#five-declaration-forms}
 

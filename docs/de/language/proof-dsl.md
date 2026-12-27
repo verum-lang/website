@@ -4,7 +4,7 @@ title: Beweis-DSL
 description: Theoreme, Lemmata, Taktiken und Kalkulationsbeweise in Verum.
 locale: "de"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "32c2b6006b16ec6a"
+canonicalSha256: "2fce00d45e3ceaf9"
 slug: "/de/docs/language/proof-dsl"
 ---
 
@@ -47,6 +47,30 @@ als Illustrationen der Form und erwarten Sie beim Schreiben eigener Taktiken
 keine Unterstützung durch den Compiler.
 
 :::
+
+## Schnellstart {#quick-start}
+
+Formulieren Sie ein `theorem` und ein `lemma`, die automatisch mit
+`proof by auto` nachgewiesen werden, zusammen mit einer ausführbaren
+`fn main()`, welche die Identitäten an konkreten ganzen Zahlen prüft:
+
+```verum
+theorem add_zero_right(n: Int): n + 0 == n {
+    proof by auto
+}
+
+lemma add_comm(a: Int, b: Int): a + b == b + a {
+    proof by auto
+}
+
+fn main() {
+    let a = 14;
+    let b = 28;
+    assert_eq(a + 0, a);
+    assert_eq(a + b, b + a);
+    print(f"proof-dsl ok: {a + b}");
+}
+```
 
 ## Fünf Deklarationsformen {#five-declaration-forms}
 

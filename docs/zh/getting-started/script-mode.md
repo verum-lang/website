@@ -4,7 +4,7 @@ title: "脚本模式"
 description: "零样板单文件 Verum 脚本：支持内联求值、按需脚本 prelude、退出码传播、细粒度权限控制，以及解释器或原生 AOT 执行。"
 locale: "zh"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "6018053a3d247233"
+canonicalSha256: "fe391abadaafbd1e"
 slug: "/zh/docs/getting-started/script-mode"
 ---
 
@@ -16,6 +16,26 @@ Verum 脚本是包含顶层语句的单个 `.vr` 文件。
 本页介绍脚本模式支持的能力、Verum 脚本的编写与运行方式，以及解析器、CLI 和运行时共同强制执行的契约。
 
 ---
+
+## 快速开始 {#quick-start}
+
+将此独立文件保存为 `squares.vr`，并直接使用 `verum run squares.vr` 运行——无需 `Verum.toml` 清单文件：
+
+```verum
+fn sum_squares(nums: &List<Int>) -> Int {
+    let mut total = 0;
+    for n in nums {
+        total += n * n;
+    }
+    total
+}
+
+fn main() {
+    let values = List.from([1, 2, 3, 4]);
+    assert_eq(sum_squares(&values), 30);
+    print(f"script-mode ok: sum_squares={sum_squares(&values)}");
+}
+```
 
 ## 源码形式与执行后端 {#two-execution-roles-three-invocation-modes}
 

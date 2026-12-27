@@ -4,7 +4,7 @@ title: Покроковий вступ до тестування
 description: "Документація Verum: покроковий вступ до тестування."
 locale: "uk"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "8dfe7dcf61791037"
+canonicalSha256: "25751323b195cc18"
 slug: "/uk/docs/tutorials/testing-walkthrough"
 ---
 
@@ -13,6 +13,27 @@ slug: "/uk/docs/tutorials/testing-walkthrough"
 Практичний посібник: ми створимо невеликий ког для роботи з текстом і виростимо його набір тестів від одного тривіального твердження до тестів на основі властивостей, параметризованих випадків, фіксації регресій, бенчмарків та виводу для CI. Кожен фрагмент компілюється поставленим бінарним файлом `verum` — жодного гіпотетичного синтаксису.
 
 Якщо вам потрібен довідник замість покрокової історії, перейдіть до **[Інструментарій → Тестування](/uk/docs/tooling/testing)**.
+
+## Швидкий старт {#quick-start}
+
+Запустіть автономну перевірку текстової утиліти, яка демонструє як конкретні
+твердження, так і властивість ідемпотентності, перш ніж розгортати повноцінний
+проєкт `verum test`:
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
 
 ## Налаштування {#setup}
 

@@ -4,7 +4,7 @@ title: 스크립트 모드
 description: "보일러플레이트 없는 단일 파일 Verum 스크립트, 인라인 평가, 온디맨드 프렐류드, 종료 코드 전파, 세분화된 권한, 인터프리터 및 네이티브 AOT 실행을 다룹니다."
 locale: "ko"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "6018053a3d247233"
+canonicalSha256: "fe391abadaafbd1e"
 slug: "/ko/docs/getting-started/script-mode"
 ---
 
@@ -18,6 +18,27 @@ Verum 스크립트는 최상위 문장(top-level statement)을 포함하는 단�
 그리고 파서, CLI, 런타임이 강제하는 계약을 설명합니다.
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+이 독립 실행형 파일을 `squares.vr`로 저장한 뒤 `verum run squares.vr`로
+바로 실행해 보세요. `Verum.toml` 매니페스트는 필요하지 않습니다:
+
+```verum
+fn sum_squares(nums: &List<Int>) -> Int {
+    let mut total = 0;
+    for n in nums {
+        total += n * n;
+    }
+    total
+}
+
+fn main() {
+    let values = List.from([1, 2, 3, 4]);
+    assert_eq(sum_squares(&values), 30);
+    print(f"script-mode ok: sum_squares={sum_squares(&values)}");
+}
+```
 
 ## 소스 형태와 실행 백엔드 {#two-execution-roles-three-invocation-modes}
 

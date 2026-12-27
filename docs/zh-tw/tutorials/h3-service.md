@@ -4,7 +4,7 @@ title: 建置經驗證的 HTTP/3 服務
 description: 端對端完整教學 —— 在純 Verum 的 Weft 與 HTTP/3 堆疊上進行 TLS 1.3 憑證設定、QUIC 伺服器繫結、請求處理、串流傳輸與可觀測性。
 locale: "zh-tw"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d56a3b2f15c8f805"
+canonicalSha256: "7496e9b160b85dac"
 slug: "/zh-tw/docs/tutorials/h3-service"
 ---
 
@@ -25,6 +25,38 @@ slug: "/zh-tw/docs/tutorials/h3-service"
 - 使用 `WeftMetricsRegistry` 與 `MetricsLayer` 公開 Prometheus 指標，並透過 `WeftH3Server` 將 Weft 應用程式橋接至 HTTP/3。
 
 整套堆疊皆為純 Verum 實作 —— 不依賴外部的 TLS 或 QUIC 函式庫。網路線上的每一個位元組都會經過 `core.net.tls13.handshake`、`core.net.quic.frame` 與 `core.net.h3.qpack`，並由 V1–V10 驗證定理提供背書。
+
+## 快速開始 {#quick-start}
+
+在接上 TLS 與 UDP 通訊端之前，先離線測試 `tickr` 的純粹 HTTP/3 路由處理函式與經精化的 `TopicName` 領域型別：
+
+```verum
+mount core.net.h3.request.{H3Request, H3Response};
+
+type TopicName is Text { self.len() > 0 };
+
+fn route_tickr(req: H3Request) -> H3Response {
+    let (_, _, _, path, _, _) = req.into_parts();
+    if path == "/health" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else if path == "/metrics" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else {
+        H3Response.status(404_u16)
+    }
+}
+
+fn main() {
+    let topic: TopicName = "orders.v1";
+    assert_eq(topic, "orders.v1");
+
+    let health = route_tickr(H3Request.get("tickr.local", "/health"));
+    assert_eq(health.status, 200_u16);
+    let miss = route_tickr(H3Request.get("tickr.local", "/unknown"));
+    assert_eq(miss.status, 404_u16);
+    print(f"h3-service ok: health={health.status}, miss={miss.status}");
+}
+```
 
 ## 1. 建立專案骨架 {#1-scaffold}
 

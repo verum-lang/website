@@ -4,7 +4,7 @@ title: Typy uściślające
 description: "Dokumentacja języka Verum: Typy uściślające."
 locale: "pl"
 canonicalId: "language/refinement-types"
-canonicalSha256: "c8e24e12044d80aa"
+canonicalSha256: "e5e1fa91fad18b55"
 slug: "/pl/docs/language/refinement-types"
 ---
 
@@ -14,6 +14,27 @@ slug: "/pl/docs/language/refinement-types"
 wartość tego typu. Predykaty zapisuje się w fragmencie uściślającym języka
 Verum — rozstrzygalnym podzbiorze, nad którym warstwa SMT potrafi
 bezpośrednio rozumować.
+
+## Szybki start {#quick-start}
+
+Zakoduj warunki wstępne dodatniości i dzielnika różnego od zera bezpośrednio
+jako typy uściślające (`Positive`, `NonZero`) weryfikowane w czasie kompilacji:
+
+```verum
+type Positive is Int { self > 0 };
+type NonZero is Int { self != 0 };
+
+fn safe_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let n: Positive = 24;
+    let d: NonZero = 6;
+    assert_eq(safe_div(n, d), 4);
+    print(f"refinement-types ok: {safe_div(n, d)}");
+}
+```
 
 ## Składnia {#syntax}
 

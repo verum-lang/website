@@ -4,13 +4,41 @@ title: 代码风格指南
 description: 命名、格式化、导入与惯用法——标准库所遵循的编码规范。
 locale: "zh"
 canonicalId: "guides/style-guide"
-canonicalSha256: "08356a89531bbc36"
+canonicalSha256: "f48051facee65a43"
 slug: "/zh/docs/guides/style-guide"
 ---
 
 # 代码风格指南 {#style-guide}
 
 `core/` 与编译器自身所遵循的编码规范。由 `verum fmt` 自动应用，并由 `verum lint`（支持覆写）强制检查。
+
+## 快速开始 {#quick-start}
+
+以下参考片段遵循本指南中的每一项命名与格式规范（`SCREAMING_SNAKE_CASE` 常量、`UpperCamelCase` 类型与变体、`snake_case` 函数以及限定变体匹配）：
+
+```verum
+const MAX_RETRIES: Int = 3;
+
+type JobId is (Int);
+
+type JobStatus is Queued | Running | Completed(Int);
+
+fn format_job(id: JobId, status: &JobStatus) -> Text {
+    match status {
+        JobStatus.Queued => f"job#{id.0}:queued",
+        JobStatus.Running => f"job#{id.0}:running",
+        JobStatus.Completed(ms) => f"job#{id.0}:done({ms}ms)",
+    }
+}
+
+fn main() {
+    let id = JobId(42);
+    let summary = format_job(id, &JobStatus.Completed(18));
+    assert_eq(MAX_RETRIES, 3);
+    assert_eq(summary, "job#42:done(18ms)");
+    print(f"style-guide ok: {summary}");
+}
+```
 
 ## 规范速查一览 {#style-cheat-sheet}
 

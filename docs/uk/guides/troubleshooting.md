@@ -4,7 +4,7 @@ title: Пошук і усунення несправностей
 description: Поширені помилки та способи їх усунення.
 locale: "uk"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "7aef87050477d609"
+canonicalSha256: "3ae344cde9971f0e"
 slug: "/uk/docs/guides/troubleshooting"
 ---
 
@@ -13,6 +13,30 @@ slug: "/uk/docs/guides/troubleshooting"
 Короткі рецепти для поширених збоїв. Для конкретного коду діагностики виконайте
 `verum explain E####` (наприклад, `verum explain E310` або
 `verum explain E0601`).
+
+## Швидкий старт {#quick-start}
+
+Забезпечуйте вичерпність виразів `match` для кожного варіанта сумарного типу,
+щоб компілятор ніколи не видавав помилку `E0601`:
+
+```verum
+type Mode is Fast | Safe | Strict;
+
+fn timeout_ms(mode: Mode) -> Int {
+    match mode {
+        Mode.Fast => 50,
+        Mode.Safe => 500,
+        Mode.Strict => 5000,
+    }
+}
+
+fn main() {
+    assert_eq(timeout_ms(Mode.Fast), 50);
+    assert_eq(timeout_ms(Mode.Safe), 500);
+    assert_eq(timeout_ms(Mode.Strict), 5000);
+    print(f"troubleshooting ok: strict={timeout_ms(Mode.Strict)}ms");
+}
+```
 
 ## Швидке сортування — від симптому до команди {#symptom-to-command}
 

@@ -4,13 +4,48 @@ title: "멘탈 모델과 로제타 스톤"
 description: "Rust, TypeScript, Go 또는 C++ 개발자를 위한 안내 — 나란히 비교하는 문법 매핑과 Verum의 다섯 가지 핵심 패러다임 전환."
 locale: "ko"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "9df0ae1e14a7789d"
+canonicalSha256: "832cc84ad849ebd6"
 slug: "/ko/docs/getting-started/mental-model"
 ---
 
 # 멘탈 모델과 로제타 스톤 {#mental-model-rosetta-stone}
 
 이미 Rust, TypeScript, Go 또는 C++를 작성하고 있다면 Verum의 제어 흐름과 데이터 모델링 대부분을 이미 알고 있는 셈입니다. 가장 빠르게 생산성을 높이는 방법은 표면 문법을 한 번에 대응시켜 보고, Verum이 의도적으로 다른 설계 트레이드오프를 택한 다섯 가지 지점을 이해하는 것입니다.
+
+## 빠른 시작 {#quick-start}
+
+실행 가능한 하나의 프로그램에서 Verum의 통합 `type ... is` 문법(뉴타입, 레코드, 합 타입),
+시맨틱 컬렉션(`List`, `Text`), `is` 패턴 테스트, 그리고 `f"..."` 문자열 보간을 확인해 보세요:
+
+```verum
+type UserId is (Int);
+
+type Account is {
+    id: UserId,
+    name: Text,
+    roles: List<Text>,
+};
+
+type Access is Granted | Denied(Text);
+
+fn check_admin(a: &Account) -> Access {
+    if a.roles.contains(&"admin") {
+        Access.Granted
+    } else {
+        Access.Denied(f"{a.name} lacks admin role")
+    }
+}
+
+fn main() {
+    let acct = Account {
+        id: UserId(101),
+        name: "Ada",
+        roles: List.from(["admin", "reviewer"]),
+    };
+    assert(check_admin(&acct) is Access.Granted);
+    print(f"mental-model ok: id={acct.id.0}, name={acct.name}");
+}
+```
 
 ## 나란히 비교하는 문법 로제타 스톤 {#side-by-side-syntax-rosetta-stone}
 

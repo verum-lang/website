@@ -4,7 +4,7 @@ title: "Hướng dẫn thực hành kiểm thử"
 description: "Tài liệu Verum: Hướng dẫn thực hành kiểm thử."
 locale: "vi"
 canonicalId: "tutorials/testing-walkthrough"
-canonicalSha256: "8dfe7dcf61791037"
+canonicalSha256: "25751323b195cc18"
 slug: "/vi/docs/tutorials/testing-walkthrough"
 ---
 
@@ -13,6 +13,25 @@ slug: "/vi/docs/tutorials/testing-walkthrough"
 Một bài hướng dẫn thực hành trực tiếp: chúng ta sẽ xây dựng một cog tiện ích xử lý văn bản nhỏ và phát triển bộ kiểm thử của nó từ một khẳng định đơn giản ban đầu, đi qua kiểm thử dựa trên tính chất (property-based testing), các trường hợp tham số hóa, khóa lỗi hồi quy, benchmark, và xuất kết quả cho CI. Mọi đoạn mã đều biên dịch được với tệp thực thi `verum` đi kèm — không có cú pháp giả định.
 
 Nếu bạn muốn xem tài liệu tham chiếu thay vì đi theo từng bước thực hành, hãy chuyển thẳng tới **[Công cụ → Kiểm thử](/vi/docs/tooling/testing)**.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một phép kiểm tra tiện ích văn bản độc lập minh họa cả các khẳng định cụ thể lẫn tính chất lũy đẳng trước khi khởi tạo một dự án `verum test` đầy đủ:
+
+```verum
+fn slugify(input: &Text) -> Text {
+    input.trim().to_lowercase().replace(" ", "-")
+}
+
+fn main() {
+    assert_eq(slugify(&"  Hello Verum  "), "hello-verum");
+    assert_eq(slugify(&"Quick Start"), "quick-start");
+    // Idempotence property: slugify(slugify(s)) == slugify(s)
+    let once = slugify(&"Refinement Types");
+    assert_eq(slugify(&once), once);
+    print(f"testing-walkthrough ok: {once}");
+}
+```
 
 ## Thiết lập {#setup}
 

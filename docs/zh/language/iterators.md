@@ -4,7 +4,7 @@ title: 迭代器
 description: "Iterator 协议、惰性适配器、终止器，以及决定闭包参数需要多少个星号的引用规则。"
 locale: "zh"
 canonicalId: "language/iterators"
-canonicalSha256: "f2e40477633cb606"
+canonicalSha256: "4ec3b22fbf7a55b6"
 slug: "/zh/docs/language/iterators"
 ---
 
@@ -20,6 +20,45 @@ type Iterator is protocol {
 ```
 
 本页其余所有内容 —— 适配器、终止器、`for` 循环、推导式 —— 都建立在这一个方法之上。只要类型实现了 `next`，就会通过协议的默认方法自动获得整套 API。
+
+## 快速开始 {#quick-start}
+
+使用 `while let` 驱动返回 `Maybe` 的有状态步进器，并同时对 `&List<Int>` 执行借用 `for` 循环：
+
+```verum
+type Countdown is { current: Int };
+
+implement Countdown {
+    fn next_step(&mut self) -> Maybe<Int> {
+        if self.current <= 0 {
+            Maybe.None
+        } else {
+            let v = self.current;
+            self.current -= 1;
+            Maybe.Some(v)
+        }
+    }
+}
+
+fn main() {
+    let mut cd = Countdown { current: 4 };
+    let mut sum = 0;
+    while let Maybe.Some(v) = cd.next_step() {
+        sum += v;
+    }
+    assert_eq(sum, 10);
+
+    let nums = List.from([1, 2, 3, 4, 5, 6]);
+    let mut doubled_evens = 0;
+    for n in &nums {
+        if *n % 2 == 0 {
+            doubled_evens += *n * 2;
+        }
+    }
+    assert_eq(doubled_evens, 24);
+    print(f"iterators ok: sum={sum}, doubled_evens={doubled_evens}");
+}
+```
 
 ## 获取迭代器 {#getting-one}
 

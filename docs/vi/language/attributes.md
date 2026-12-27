@@ -4,7 +4,7 @@ title: Thuộc tính
 description: "Các chú thích thời điểm biên dịch @name trong Verum: dẫn xuất, bố cục bộ nhớ, kiểm chứng, FFI, tối ưu hóa, kiểm thử và biên dịch có điều kiện."
 locale: "vi"
 canonicalId: "language/attributes"
-canonicalSha256: "ffc3615fe14f30cd"
+canonicalSha256: "dcc57fdaa9cb0238"
 slug: "/vi/docs/language/attributes"
 ---
 
@@ -13,6 +13,33 @@ slug: "/vi/docs/language/attributes"
 Thuộc tính (được viết dưới dạng `@name` hoặc `@name(args)`) là các chú thích thời điểm biên dịch được gắn vào khai báo, khối lệnh, trường, biến thể, nhánh khớp hoặc vòng lặp đứng ngay sau chúng. Chúng điều khiển việc dẫn xuất giao thức, bố cục bộ nhớ, chiến lược kiểm chứng, liên kết FFI, gợi ý tối ưu hóa, kiểm thử và biên dịch có điều kiện.
 
 Trang này là hướng dẫn sử dụng. Để xem bảng chi tiết cho từng thuộc tính và các mã hợp lệ, hãy xem **[Sổ đăng ký thuộc tính](/vi/docs/reference/attribute-registry)**.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kết hợp `@derive(Clone, PartialEq, Eq)`, `@repr(C)`, và `@inline(always)` trên một
+kiểu và hàm trợ giúp trong cùng một tệp có thể chạy được:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type PacketHeader is {
+    version: UInt16,
+    flags: UInt16,
+};
+
+@inline(always)
+fn is_v2(h: &PacketHeader) -> Bool {
+    h.version == 2_u16
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2_u16, flags: 1_u16 };
+    let copy = hdr.clone();
+    assert(hdr == copy);
+    assert(is_v2(&copy));
+    print(f"attributes ok: v={copy.version}");
+}
+```
 
 ## Cú pháp {#syntax}
 

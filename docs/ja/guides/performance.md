@@ -4,13 +4,35 @@ title: パフォーマンス
 description: Verum のパフォーマンスを計測し、理解し、改善するためのガイド。
 locale: "ja"
 canonicalId: "guides/performance"
-canonicalSha256: "7b0c648dd7bb84fa"
+canonicalSha256: "90884741bec6061b"
 slug: "/ja/docs/guides/performance"
 ---
 
 # パフォーマンス {#performance}
 
 Verum のコードは最初から高速（LLVM AOT、CBGR エスケープ解析）であり、的を絞った工夫によってさらなる高速化が可能です。このガイドでは、計測の方法と労力を注ぐべきポイントを解説します。
+
+## クイックスタート {#quick-start}
+
+ホットな内側ループのスライスや固定長配列パラメータを Tier 1 の `&checked` 参照へ明示的に昇格させ、エスケープ解析によって CBGR チェックのオーバーヘッドがゼロになることを保証します。
+
+```verum
+fn dot_checked(a: &checked [Float; 4], b: &checked [Float; 4]) -> Float {
+    let mut acc = 0.0;
+    for i in 0..4 {
+        acc += a[i] * b[i];
+    }
+    acc
+}
+
+fn main() {
+    let lhs = [1.0, 2.0, 3.0, 4.0];
+    let rhs = [2.0, 0.5, 1.0, 0.25];
+    let total = dot_checked(&checked lhs, &checked rhs);
+    assert_eq(total, 7.0);
+    print(f"performance ok: dot={total}");
+}
+```
 
 ## Verum の速度 {#the-speed-of-verum}
 

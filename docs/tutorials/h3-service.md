@@ -32,6 +32,39 @@ Every wire byte flows through `core.net.tls13.handshake`,
 `core.net.quic.frame`, and `core.net.h3.qpack`, backed by V1–V10
 verification theorems.
 
+## Quick Start {#quick-start}
+
+Exercise `tickr`'s pure HTTP/3 route handler and refined `TopicName` domain
+type offline before wiring TLS and UDP sockets:
+
+```verum
+mount core.net.h3.request.{H3Request, H3Response};
+
+type TopicName is Text { self.len() > 0 };
+
+fn route_tickr(req: H3Request) -> H3Response {
+    let (_, _, _, path, _, _) = req.into_parts();
+    if path == "/health" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else if path == "/metrics" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else {
+        H3Response.status(404_u16)
+    }
+}
+
+fn main() {
+    let topic: TopicName = "orders.v1";
+    assert_eq(topic, "orders.v1");
+
+    let health = route_tickr(H3Request.get("tickr.local", "/health"));
+    assert_eq(health.status, 200_u16);
+    let miss = route_tickr(H3Request.get("tickr.local", "/unknown"));
+    assert_eq(miss.status, 404_u16);
+    print(f"h3-service ok: health={health.status}, miss={miss.status}");
+}
+```
+
 ## 1. Scaffold
 
 ```bash

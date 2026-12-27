@@ -4,7 +4,7 @@ title: 強制変換マーカー
 description: "型がコンパイラの型間強制変換へオプトインする方法と、コンテナを決してオプトインさせてはならない理由。"
 locale: "ja"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "3d8b4d288c969b22"
+canonicalSha256: "4f5395a365b236d0"
 slug: "/ja/docs/language/coercion-markers"
 ---
 
@@ -25,6 +25,28 @@ takes_int(Fd(7))   // 8
 ```
 
 マーカーは標準ライブラリの型だけでなく、ユーザー定義型でも機能します。
+
+## クイックスタート {#quick-start}
+
+`implement IntCoercible for CustomFd {}` を使って、独自のニュータイプ（`CustomFd`）を整数への強制変換に明示的にオプトインします:
+
+```verum
+mount core.base.coercion.{IntCoercible};
+
+type CustomFd is (Int);
+
+implement IntCoercible for CustomFd {}
+
+fn next_fd(n: Int) -> Int {
+    n + 1
+}
+
+fn main() {
+    let fd = CustomFd(7);
+    assert_eq(next_fd(fd), 8);
+    print(f"coercion-markers ok: next={next_fd(fd)}");
+}
+```
 
 ## マーカー一覧 {#the-markers}
 

@@ -10,6 +10,30 @@ Generics in Verum parameterise items by **types**, **compile-time values**,
 **kinds**, **contexts**, and (rarely) **universe levels**. This page
 walks through every form.
 
+## Quick Start {#quick-start}
+
+Parameterize a record (`BoxPair<A, B>`) and a constrained function (`max_of<T: Ord>`)
+resolved with zero-cost monomorphisation:
+
+```verum
+type BoxPair<A, B> is {
+    first: A,
+    second: B,
+};
+
+fn max_of<T: Ord>(a: T, b: T) -> T {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    assert_eq(max_of(12, 27), 27);
+    let pair = BoxPair { first: "verum", second: 42 };
+    assert_eq(pair.first, "verum");
+    assert_eq(pair.second, 42);
+    print(f"generics ok: {pair.first}={pair.second}");
+}
+```
+
 ## Parameter kinds at a glance {#parameter-kinds-at-a-glance}
 
 | Parameter kind | Syntax | Resolved | Runtime cost |

@@ -4,7 +4,7 @@ title: "Kiểu tuyến tính & Affine"
 description: "Tài nguyên dùng đúng một lần và nhiều nhất một lần ở mức kiểu, được cưỡng chế tại thời điểm biên dịch với chi phí thực thi bằng không."
 locale: "vi"
 canonicalId: "language/linearity"
-canonicalSha256: "a943b37979380212"
+canonicalSha256: "3f383a4678353520"
 slug: "/vi/docs/language/linearity"
 ---
 
@@ -21,6 +21,30 @@ type Point is { x: Int, y: Int };        // thông thường — nhân bản/h�
 :::caution{title="Giải phóng tài nguyên"}
 Các bổ từ tài nguyên ràng buộc cách một giá trị có thể được sử dụng; tự thân chúng không chứng lập rằng hàm hủy của giá trị đó chạy đúng trên mọi nhánh thực thi. Cả trình thông dịch lẫn mã gốc AOT đều hỗ trợ tháo cấu trúc tuple affine và tuyến tính thuộc quyền sở hữu (`let (key, value) = entry;`, bao gồm cả dạng từng phần `(key, _)`), và trình thông dịch hỗ trợ chuyển giao từ các biến cục bộ affine đã phân giải vào bản ghi và biến thể. Các lời gọi tổng quát, quyền sở hữu pool và cơ chế tự động hủy tổng quát trong chương trình gốc vẫn chưa hoàn thiện. Hãy kiểm tra khế ước dọn dẹp của API liên quan trước khi dựa vào việc thoát phạm vi để đóng một handle hoặc nhả khóa. Xem [trạng thái triển khai](#implementation-status).
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Khai báo một tài nguyên `affine` (được hủy an toàn khi thoát phạm vi) cùng với một tài nguyên
+`linear` (`OneTimeTicket`) bắt buộc phải được tiêu thụ đúng một lần bởi `redeem`:
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
 
 ## Tại sao cần tính tuyến tính? {#why-linearity}
 

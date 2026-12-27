@@ -29,6 +29,30 @@ API's cleanup contract before relying on scope exit to close a handle or
 release a lock. See [implementation status](#implementation-status).
 :::
 
+## Quick Start {#quick-start}
+
+Declare an `affine` resource (dropped safely at scope exit) alongside a `linear`
+resource (`OneTimeTicket`) that must be consumed exactly once by `redeem`:
+
+```verum
+type affine SessionLease is { id: Int };
+type linear OneTimeTicket is { code: Int };
+
+fn redeem(ticket: OneTimeTicket) -> Int {
+    ticket.code
+}
+
+fn main() {
+    let lease = SessionLease { id: 7 };
+    assert_eq(lease.id, 7);
+
+    let ticket = OneTimeTicket { code: 9001 };
+    let code = redeem(ticket);
+    assert_eq(code, 9001);
+    print(f"linearity ok: code={code}");
+}
+```
+
 ## Why linearity?
 
 Most type systems track **what** a value is. Linearity adds an

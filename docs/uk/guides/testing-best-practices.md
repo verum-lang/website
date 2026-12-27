@@ -4,7 +4,7 @@ title: "Найкращі практики тестування"
 description: "Документація Verum: найкращі практики тестування."
 locale: "uk"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "38656efc01dbea6a"
+canonicalSha256: "0f7b1e0d195cf6d9"
 slug: "/uk/docs/guides/testing-best-practices"
 ---
 
@@ -26,6 +26,31 @@ slug: "/uk/docs/guides/testing-best-practices"
 див. **[Інструментарій → Тестування](/uk/docs/tooling/testing)** та **[Інструментарій →
 Властивісне тестування](/uk/docs/tooling/property-testing)**. Ця сторінка присвячена тому,
 *як користуватися ними ефективно*.
+
+## Швидкий старт {#quick-start}
+
+Тримайте модульні перевірки детермінованими й таблично керованими за допомогою
+вбудованих у Verum функцій `assert_eq` і `assert_ne`:
+
+```verum
+fn normalize_tag(raw: &Text) -> Text {
+    raw.trim().to_lowercase()
+}
+
+fn main() {
+    // Table-driven cases verify boundary inputs deterministically
+    let cases = List.from([
+        ("  Alpha ", "alpha"),
+        ("BETA", "beta"),
+        ("v1.0", "v1.0"),
+    ]);
+    for pair in &cases {
+        assert_eq(normalize_tag(&pair.0), pair.1);
+    }
+    assert_ne(normalize_tag(&"alpha"), "beta");
+    print(f"testing-bp ok: cases={cases.len()}");
+}
+```
 
 ## Коротко (TL;DR) {#tl-dr}
 

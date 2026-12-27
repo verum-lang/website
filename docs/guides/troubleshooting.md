@@ -10,6 +10,30 @@ Short recipes for common failures. For a specific diagnostic code, run
 `verum explain E####` (for example, `verum explain E310` or
 `verum explain E0601`).
 
+## Quick Start {#quick-start}
+
+Keep `match` expressions exhaustive over every variant of a sum type so the
+compiler never raises `E0601`:
+
+```verum
+type Mode is Fast | Safe | Strict;
+
+fn timeout_ms(mode: Mode) -> Int {
+    match mode {
+        Mode.Fast => 50,
+        Mode.Safe => 500,
+        Mode.Strict => 5000,
+    }
+}
+
+fn main() {
+    assert_eq(timeout_ms(Mode.Fast), 50);
+    assert_eq(timeout_ms(Mode.Safe), 500);
+    assert_eq(timeout_ms(Mode.Strict), 5000);
+    print(f"troubleshooting ok: strict={timeout_ms(Mode.Strict)}ms");
+}
+```
+
 ## Quick triage — symptom to command {#symptom-to-command}
 
 | Symptom | First command to run | What it tells you |

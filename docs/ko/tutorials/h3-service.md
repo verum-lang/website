@@ -4,7 +4,7 @@ title: 검증된 HTTP/3 서비스 만들기
 description: 순수 Verum Weft 및 HTTP/3 스택에서 TLS 1.3 인증서 설정, QUIC 서버 바인딩, 요청 처리, 스트리밍 및 관측 가능성까지 전 과정을 다룹니다.
 locale: "ko"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "d56a3b2f15c8f805"
+canonicalSha256: "7496e9b160b85dac"
 slug: "/ko/docs/tutorials/h3-service"
 ---
 
@@ -32,6 +32,39 @@ slug: "/ko/docs/tutorials/h3-service"
 전체 스택은 순수 Verum으로 작성되어 외부 TLS 또는 QUIC 라이브러리를 사용하지
 않습니다. 와이어 위의 모든 바이트는 V1–V10 검증 정리가 뒷받침하는
 `core.net.tls13.handshake`, `core.net.quic.frame`, `core.net.h3.qpack`을 통과합니다.
+
+## 빠른 시작 {#quick-start}
+
+TLS와 UDP 소켓을 연결하기 전에 `tickr`의 순수 HTTP/3 라우트 핸들러와
+정제된 `TopicName` 도메인 타입을 오프라인으로 먼저 테스트해 봅니다:
+
+```verum
+mount core.net.h3.request.{H3Request, H3Response};
+
+type TopicName is Text { self.len() > 0 };
+
+fn route_tickr(req: H3Request) -> H3Response {
+    let (_, _, _, path, _, _) = req.into_parts();
+    if path == "/health" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else if path == "/metrics" {
+        H3Response.status(200_u16).with_header("content-type", "text/plain")
+    } else {
+        H3Response.status(404_u16)
+    }
+}
+
+fn main() {
+    let topic: TopicName = "orders.v1";
+    assert_eq(topic, "orders.v1");
+
+    let health = route_tickr(H3Request.get("tickr.local", "/health"));
+    assert_eq(health.status, 200_u16);
+    let miss = route_tickr(H3Request.get("tickr.local", "/unknown"));
+    assert_eq(miss.status, 404_u16);
+    print(f"h3-service ok: health={health.status}, miss={miss.status}");
+}
+```
 
 ## 1. 스캐폴딩 {#1-scaffold}
 

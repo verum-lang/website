@@ -4,7 +4,7 @@ title: 속성
 description: "Verum의 컴파일 타임 @name 어노테이션: 파생(derive), 메모리 레이아웃, 검증, FFI, 최적화, 테스트 및 조건부 컴파일."
 locale: "ko"
 canonicalId: "language/attributes"
-canonicalSha256: "ffc3615fe14f30cd"
+canonicalSha256: "dcc57fdaa9cb0238"
 slug: "/ko/docs/language/attributes"
 ---
 
@@ -17,6 +17,32 @@ slug: "/ko/docs/language/attributes"
 
 이 페이지는 사용 가이드입니다. 속성별 전체 표와 검증 코드는
 **[속성 레지스트리](/ko/docs/reference/attribute-registry)**를 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+하나의 실행 가능한 파일에서 타입과 도우미 함수에 `@derive(Clone, PartialEq, Eq)`, `@repr(C)`, `@inline(always)`를 함께 적용해 봅니다:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type PacketHeader is {
+    version: UInt16,
+    flags: UInt16,
+};
+
+@inline(always)
+fn is_v2(h: &PacketHeader) -> Bool {
+    h.version == 2_u16
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2_u16, flags: 1_u16 };
+    let copy = hdr.clone();
+    assert(hdr == copy);
+    assert(is_v2(&copy));
+    print(f"attributes ok: v={copy.version}");
+}
+```
 
 ## 문법 {#syntax}
 

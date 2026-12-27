@@ -4,7 +4,7 @@ title: "測試最佳實務"
 description: "Verum 文件：測試最佳實務。"
 locale: "zh-tw"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "38656efc01dbea6a"
+canonicalSha256: "0f7b1e0d195cf6d9"
 slug: "/zh-tw/docs/guides/testing-best-practices"
 ---
 
@@ -17,6 +17,30 @@ slug: "/zh-tw/docs/guides/testing-best-practices"
 :::
 
 關於面向使用者的功能介面（指令、輸出格式、迴歸資料庫），請參閱 **[工具鏈 → 測試](/zh-tw/docs/tooling/testing)** 與 **[工具鏈 → 屬性測試](/zh-tw/docs/tooling/property-testing)**。本頁聚焦於*如何善用這些工具*。
+
+## 快速開始 {#quick-start}
+
+使用 Verum 內建的 `assert_eq` 與 `assert_ne` 函式，讓單元檢查保持確定性並採用表格驅動形式：
+
+```verum
+fn normalize_tag(raw: &Text) -> Text {
+    raw.trim().to_lowercase()
+}
+
+fn main() {
+    // Table-driven cases verify boundary inputs deterministically
+    let cases = List.from([
+        ("  Alpha ", "alpha"),
+        ("BETA", "beta"),
+        ("v1.0", "v1.0"),
+    ]);
+    for pair in &cases {
+        assert_eq(normalize_tag(&pair.0), pair.1);
+    }
+    assert_ne(normalize_tag(&"alpha"), "beta");
+    print(f"testing-bp ok: cases={cases.len()}");
+}
+```
 
 ## 重點摘要 {#tl-dr}
 

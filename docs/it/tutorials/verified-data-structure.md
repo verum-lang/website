@@ -4,7 +4,7 @@ title: Una struttura dati verificata
 description: "Implementa una lista ordinata — e dimostra l'invariante di ordinamento con SMT."
 locale: "it"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "c1d6e3ec4592c69f"
+canonicalSha256: "93e9acd7ddeaf369"
 slug: "/it/docs/tutorials/verified-data-structure"
 ---
 
@@ -16,6 +16,52 @@ slug: "/it/docs/tutorials/verified-data-structure"
 Costruiremo `SortedList<T>` — una lista che il sistema di tipi garantisce
 essere ordinata. Il compilatore dimostra che ogni mutazione preserva
 l'invariante.
+
+## Avvio rapido {#quick-start}
+
+Esegui l'invariante principale di inserimento ordinato direttamente in
+`fn main()` prima di aggiungere le dimostrazioni SMT formali:
+
+```verum
+type SortedInts is { items: List<Int> };
+
+implement SortedInts {
+    fn new() -> SortedInts {
+        SortedInts { items: List.new() }
+    }
+
+    fn insert(&mut self, value: Int) {
+        let mut idx = 0;
+        while idx < self.items.len() && self.items[idx] < value {
+            idx += 1;
+        }
+        self.items.insert(idx, value);
+    }
+
+    fn is_sorted(&self) -> Bool {
+        let mut i = 1;
+        while i < self.items.len() {
+            if self.items[i - 1] > self.items[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+}
+
+fn main() {
+    let mut s = SortedInts.new();
+    s.insert(30);
+    s.insert(10);
+    s.insert(20);
+    assert(s.is_sorted());
+    assert_eq(s.items[0], 10);
+    assert_eq(s.items[1], 20);
+    assert_eq(s.items[2], 30);
+    print(f"verified-ds ok: len={s.items.len()}");
+}
+```
 
 ## Configurazione del progetto {#project-setup}
 

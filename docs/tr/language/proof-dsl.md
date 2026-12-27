@@ -4,7 +4,7 @@ title: "Kanıt DSL'i"
 description: "Verum'da teoremler, lemmalar, taktikler ve hesaplamalı kanıtlar."
 locale: "tr"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "32c2b6006b16ec6a"
+canonicalSha256: "2fce00d45e3ceaf9"
 slug: "/tr/docs/language/proof-dsl"
 ---
 
@@ -46,6 +46,28 @@ uyuşmadığı hakkında hiçbir şey söylemez. Bu sayfadaki gövdeleri yapın�
 yardım beklemeyin.
 
 :::
+
+## Hızlı Başlangıç {#quick-start}
+
+Özdeşlikleri somut tamsayılar üzerinde denetleyen çalıştırılabilir bir `fn main()` ile birlikte `proof by auto` aracılığıyla otomatik olarak kanıtlanan bir `theorem` ve bir `lemma` ifade edin:
+
+```verum
+theorem add_zero_right(n: Int): n + 0 == n {
+    proof by auto
+}
+
+lemma add_comm(a: Int, b: Int): a + b == b + a {
+    proof by auto
+}
+
+fn main() {
+    let a = 14;
+    let b = 28;
+    assert_eq(a + 0, a);
+    assert_eq(a + b, b + a);
+    print(f"proof-dsl ok: {a + b}");
+}
+```
 
 ## Beş bildirim biçimi {#five-declaration-forms}
 

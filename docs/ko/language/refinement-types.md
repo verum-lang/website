@@ -4,13 +4,33 @@ title: 정제 타입
 description: "Verum 문서: 정제 타입."
 locale: "ko"
 canonicalId: "language/refinement-types"
-canonicalSha256: "c8e24e12044d80aa"
+canonicalSha256: "e5e1fa91fad18b55"
 slug: "/ko/docs/language/refinement-types"
 ---
 
 # 정제 타입 {#refinement-types}
 
 **정제 타입(refinement type)**은 해당 타입의 모든 값이 반드시 만족해야 하는 술어(predicate)를 함께 지닌 타입입니다. 술어는 SMT 계층이 직접 추론할 수 있는 결정 가능(decidable)한 부분집합인 Verum의 정제 단편(refinement fragment)으로 작성합니다.
+
+## 빠른 시작 {#quick-start}
+
+양수 조건과 0이 아닌 나눗셈 사전 조건을 컴파일 타임에 검증되는 정제 타입(`Positive`, `NonZero`)으로 직접 인코딩합니다:
+
+```verum
+type Positive is Int { self > 0 };
+type NonZero is Int { self != 0 };
+
+fn safe_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let n: Positive = 24;
+    let d: NonZero = 6;
+    assert_eq(safe_div(n, d), 4);
+    print(f"refinement-types ok: {safe_div(n, d)}");
+}
+```
 
 ## 문법 {#syntax}
 

@@ -4,7 +4,7 @@ title: Modello mentale e Stele di Rosetta
 description: "Se provieni da Rust, TypeScript, Go o C++: mappa sintattica affiancata e i cinque principali cambi di paradigma in Verum."
 locale: "it"
 canonicalId: "getting-started/mental-model"
-canonicalSha256: "9df0ae1e14a7789d"
+canonicalSha256: "832cc84ad849ebd6"
 slug: "/it/docs/getting-started/mental-model"
 ---
 
@@ -15,6 +15,42 @@ tutto il flusso di controllo e la modellazione dei dati di Verum. Il modo
 più rapido per diventare produttivo è mappare una volta per tutte la sintassi
 superficiale e comprendere cinque punti in cui Verum adotta deliberatamente
 un diverso compromesso progettuale.
+
+## Avvio rapido {#quick-start}
+
+Osserva la sintassi unificata `type ... is` di Verum (newtype, record, tipo
+somma), le collezioni semantiche (`List`, `Text`), il test di pattern `is` e
+l'interpolazione `f"..."` in un unico programma eseguibile:
+
+```verum
+type UserId is (Int);
+
+type Account is {
+    id: UserId,
+    name: Text,
+    roles: List<Text>,
+};
+
+type Access is Granted | Denied(Text);
+
+fn check_admin(a: &Account) -> Access {
+    if a.roles.contains(&"admin") {
+        Access.Granted
+    } else {
+        Access.Denied(f"{a.name} lacks admin role")
+    }
+}
+
+fn main() {
+    let acct = Account {
+        id: UserId(101),
+        name: "Ada",
+        roles: List.from(["admin", "reviewer"]),
+    };
+    assert(check_admin(&acct) is Access.Granted);
+    print(f"mental-model ok: id={acct.id.0}, name={acct.name}");
+}
+```
 
 ## Stele di Rosetta della sintassi affiancata {#side-by-side-syntax-rosetta-stone}
 

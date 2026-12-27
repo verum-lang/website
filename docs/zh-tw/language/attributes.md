@@ -4,7 +4,7 @@ title: 屬性
 description: "Verum 中的編譯期 @name 註解：衍生實作、記憶體配置、驗證、FFI、最佳化、測試與條件編譯。"
 locale: "zh-tw"
 canonicalId: "language/attributes"
-canonicalSha256: "ffc3615fe14f30cd"
+canonicalSha256: "dcc57fdaa9cb0238"
 slug: "/zh-tw/docs/language/attributes"
 ---
 
@@ -13,6 +13,32 @@ slug: "/zh-tw/docs/language/attributes"
 屬性（寫作 `@name` 或 `@name(args)`）是附加於緊接其後的宣告、區塊、欄位、變體、匹配分支或迴圈上的編譯期註解。它們控制協定衍生、記憶體配置、驗證策略、FFI 連結、最佳化提示、測試以及條件編譯。
 
 本頁是使用指南。完整的各屬性一覽表與驗證錯誤碼，請參閱**[屬性登錄表](/zh-tw/docs/reference/attribute-registry)**。
+
+## 快速開始 {#quick-start}
+
+在單一可執行檔案中，將 `@derive(Clone, PartialEq, Eq)`、`@repr(C)` 與 `@inline(always)` 結合套用至型別與輔助函式：
+
+```verum
+@derive(Clone, PartialEq, Eq)
+@repr(C)
+type PacketHeader is {
+    version: UInt16,
+    flags: UInt16,
+};
+
+@inline(always)
+fn is_v2(h: &PacketHeader) -> Bool {
+    h.version == 2_u16
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2_u16, flags: 1_u16 };
+    let copy = hdr.clone();
+    assert(hdr == copy);
+    assert(is_v2(&copy));
+    print(f"attributes ok: v={copy.version}");
+}
+```
 
 ## 語法 {#syntax}
 

@@ -4,7 +4,7 @@ title: Iteratory
 description: "Protokół Iterator, leniwe adaptery, terminatory oraz reguły referencji decydujące o liczbie gwiazdek potrzebnych przy parametrze domknięcia."
 locale: "pl"
 canonicalId: "language/iterators"
-canonicalSha256: "f2e40477633cb606"
+canonicalSha256: "4ec3b22fbf7a55b6"
 slug: "/pl/docs/language/iterators"
 ---
 
@@ -20,6 +20,46 @@ type Iterator is protocol {
 ```
 
 Wszystko inne na tej stronie — adaptery, terminatory, pętle `for`, wyrażenia listowe (comprehensions) — jest zbudowane na tej jednej metodzie. Typ, który ją implementuje, otrzymuje cały ten interfejs za darmo dzięki domyślnym metodom protokołu.
+
+## Szybki start {#quick-start}
+
+Napędzaj stanowy iterator zwracający `Maybe` za pomocą `while let` obok
+pożyczającej pętli `for` po `&List<Int>`:
+
+```verum
+type Countdown is { current: Int };
+
+implement Countdown {
+    fn next_step(&mut self) -> Maybe<Int> {
+        if self.current <= 0 {
+            Maybe.None
+        } else {
+            let v = self.current;
+            self.current -= 1;
+            Maybe.Some(v)
+        }
+    }
+}
+
+fn main() {
+    let mut cd = Countdown { current: 4 };
+    let mut sum = 0;
+    while let Maybe.Some(v) = cd.next_step() {
+        sum += v;
+    }
+    assert_eq(sum, 10);
+
+    let nums = List.from([1, 2, 3, 4, 5, 6]);
+    let mut doubled_evens = 0;
+    for n in &nums {
+        if *n % 2 == 0 {
+            doubled_evens += *n * 2;
+        }
+    }
+    assert_eq(doubled_evens, 24);
+    print(f"iterators ok: sum={sum}, doubled_evens={doubled_evens}");
+}
+```
 
 ## Uzyskiwanie iteratora {#getting-one}
 
