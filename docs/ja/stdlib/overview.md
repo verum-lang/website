@@ -4,7 +4,7 @@ title: 標準ライブラリ概要
 description: 1 つの一貫した Verum 標準ライブラリ — 9 リングの依存階層に整理された 53 のコアモジュール、タスク別クイックインデックス、セマンティック型、およびランタイム可用性。
 locale: "ja"
 canonicalId: "stdlib/overview"
-canonicalSha256: "0e42e13cea911355"
+canonicalSha256: "6f46668f5179ba89"
 slug: "/ja/docs/stdlib/overview"
 ---
 
@@ -12,7 +12,7 @@ slug: "/ja/docs/stdlib/overview"
 
 Verum は**1 つの**標準ライブラリ — **`core`** — を提供します。これは Verum で記述され、埋め込みのプリコンパイル済み VBC（Verum バイトコード）アーカイブ（`runtime.vbca`）へとコンパイルされます。**`core` と `std` の分割はありません**。基本語彙（`Maybe`、`Result`、`List`、`Text`）、OS 直接システムインターフェース、構造化並行性、ネットワーキング、データベース、暗号、純粋 Verum 製数学ライブラリ（libc の `libm` を置き換え）、および検証プリミティブはすべて `core/` の下に配置されています。
 
-アロケータの境界でライブラリを分割するのではなく、Verum は `@cfg(runtime = "...")` プロファイル（`full`、`single_thread`、`no_async`、`no_heap`、`embedded`、および `no_runtime`）によって機能を整理し、`mount` グラフからの到達可能性に基づいて `runtime.vbca` からモジュールを遅延ロードします。
+アロケータの境界でライブラリを分割するのではなく、Verum は `@cfg(runtime = "...")` プロファイル（`full`、`single_thread`、`no_async`、`no_heap`、`embedded`、および `no_runtime`（`"none"`））によって機能を整理し、`mount` グラフからの到達可能性に基づいて `runtime.vbca` からモジュールを遅延ロードします。
 
 ```verum
 mount core.time.Duration;
@@ -293,12 +293,12 @@ python3 scripts/ci/check_core_rings.py
 ## 標準ライブラリの閲覧 {#browsing-the-stdlib}
 
 ```bash
-verum doc --open core              # HTML ドキュメントを生成して開く
+verum doc --open                   # 現在のプロジェクトの HTML ドキュメントを生成して開く
 verum doc --format json            # 機械可読な出力
 ```
 
 :::warning{title="サポートされている verum doc フラグ"}
-`verum doc` はドキュメントコメントからドキュメントを生成し、`--open`、`--format`、`--no-deps`、および `--document-private-items` をサポートしています。`verum api` サブコマンドや `verum doc` の `--search` フラグは存在しません。標準ライブラリのソースコードは `core/` にあります。
+`verum doc` はドキュメントコメントから現在のプロジェクト（`verum.toml` + `src/`）のドキュメントを生成し、位置引数のモジュール名は受け付けず、`--open`、`--format`、`--no-deps`、および `--document-private-items` をサポートしています。`verum api` サブコマンドや `verum doc` の `--search` フラグは存在しません。標準ライブラリのソースコードは `core/` にあります。
 :::
 
 ## 標準ライブラリステータスバッジシステム {#stdlib-status-badge-system}

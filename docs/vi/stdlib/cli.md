@@ -7,7 +7,7 @@ status_detail: "Các kiểm thử đơn vị dưới trình thông dịch bao ph
 slug: "/vi/docs/stdlib/cli"
 locale: "vi"
 canonicalId: "stdlib/cli"
-canonicalSha256: "50ea6a9b273df2e1"
+canonicalSha256: "0ff223eb4cb0b9c6"
 ---
 
 # `core.cli` — framework CLI khai báo {#core-cli-declarative-cli-framework}
@@ -398,7 +398,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Thành phần | Chữ ký / Biến thể | Mục đích |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, cùng các hàm getter `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Cấu hình phiên (mặc định: dấu nhắc `"<app_name>> "`, bật lịch sử với giới hạn `1000`, `verbose_errors = false`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, cùng các hàm getter `prompt()`, `enable_history()`, `history_max()`, `verbose_errors()` | Cấu hình phiên (mặc định: dấu nhắc `"<app_name>> "`, bật lịch sử với giới hạn `1000`, `verbose_errors = false`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Bộ đệm lịch sử trong phiên |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Phân loại một dòng đầu vào thô |
 | `classify` | `fn(line: &Text) -> LineAction` | Nhận diện `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`, hoặc chuyển tiếp argv đã tách token |
@@ -431,7 +431,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - Mọi thành viên `ArgGroup` đều trỏ tới một tên cờ dài đang tồn tại.
 - Không có cờ bắt buộc nào trực tiếp `conflicts_with` một cờ bắt buộc khác.
 
-Các kiểu: `Severity` (`Error`, `Warning`, `Info`), `Finding` (các hàm getter `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
+Các kiểu: `Severity` (`Error`, `Warning`, `Info`), `Finding` (các hàm getter `severity(&self) -> &Severity`, `where_(&self) -> &Text`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Bộ giải SAT mệnh đề (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

@@ -4,7 +4,7 @@ title: "API 参考 —— 事件"
 description: "Event、KeyEvent、MouseEvent、ResizeEvent、EventStream、AsyncEventStream、InputParser 与 Modifiers。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "aac59e775db29994"
+canonicalSha256: "55e18813ed3398fc"
 slug: "/zh/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "core.term.event 中已实现事件类型、ANSI InputParser 以及同步/异步事件流；core-tests/term/event/{keys, types} 在 INVENTORY.md 中仍处于未验证状态。"
@@ -101,7 +101,7 @@ Kitty 键盘协议上报的媒体键与独立修饰键未在 `KeyCode` 中建模
 ## `Modifiers` {#modifiers}
 
 ```verum
-public type Modifiers is { bits: UInt8 };
+public type Modifiers is { public bits: UInt8 };
 ```
 
 | 方法 | 签名 |
@@ -145,12 +145,12 @@ SGR 解码器接收一个按键码与两个从 1 开始的正坐标，并返回�
 
 ```verum
 public type ResizeEvent is {
-    columns: Int,
-    rows: Int,
+    public columns: Int,
+    public rows: Int,
 };
 ```
 
-使用 `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent` 构造。
+使用 `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent` 构造，并通过公开字段或 `columns(&self) -> Int` 与 `rows(&self) -> Int` 读取尺寸。
 
 ## `InputParser` {#inputparser}
 

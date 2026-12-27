@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities và core-tests/term/app/accessibility đã complete, core-tests/term/app/command ở mức stable, core-tests/term/raw/escape và core-tests/term/layout/constraint có độ bao phủ partial, và core-tests/term/style/color có độ bao phủ regression-only dưới trình thông dịch; các bộ kiểm thử sự kiện, kết xuất, widget và vòng lặp ứng dụng còn lại vẫn ở trạng thái unverified."
 locale: "vi"
 canonicalId: "stdlib/term"
-canonicalSha256: "422ebe3a7f64b429"
+canonicalSha256: "c1cbe0bb51882dc3"
 slug: "/vi/docs/stdlib/term"
 ---
 
@@ -18,7 +18,7 @@ slug: "/vi/docs/stdlib/term"
 Tầng 6  Khung ứng dụng      Model, run, run_async, Command, Subscription, prompts, OSC 133 zones
 Tầng 5  Thư viện widget     19 widget (Block, Paragraph, SelectableList, Table, TextArea, Dropdown, Split, ...)
 Tầng 4  Bộ máy bố cục       Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout
-Tầng 3  Bộ máy kết xuất     Cell, Buffer, Frame, DiffRender, Viewport, Terminal
+Tầng 3  Bộ máy kết xuất     Cell, Buffer, Frame, flush_diff, Viewport, Terminal
 Tầng 2  Kiểu dáng & màu sắc Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Tầng 1  Hệ thống sự kiện    Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Tầng 0  I/O đầu cuối thô    RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
@@ -31,7 +31,7 @@ Tầng 0  I/O đầu cuối thô    RawTerminal, TerminalMode, TerminalSize, Esc
 `RawTerminal` là một giao thức kế thừa `Read + Write`, được triển khai bởi `PosixTerminal` (Linux/macOS) và `WindowsTerminal` (Windows). `Terminal.backend_mut()` mượn độc quyền backend đang hoạt động.
 
 - Trên Windows, việc khởi tạo `WindowsTerminal` truy vấn các chế độ console của stdin/stdout và trả về `StreamError` nếu một trong hai handle bị chuyển hướng; các thao tác ghi có bộ đệm tiếp tục tại byte chưa được xác nhận đầu tiên sau một lần xả từng phần.
-- Trên macOS, `core.term.raw.get_terminal_size(fd)` đọc lưới cửa sổ (trả về `Maybe.None` khi kích thước điểm ảnh bằng 0 và `StreamError` khi không được hỗ trợ).
+- Trên Linux và macOS, `core.term.raw.get_terminal_size(fd)` đọc lưới cửa sổ (trả về `Maybe.None` khi kích thước điểm ảnh bằng 0 và `StreamError` khi không được hỗ trợ).
 - `core.term.raw.screen.query_cursor_position(fd)` gửi DSR và trả về tọa độ `(row, column)` đánh số từ 0 (yêu cầu chế độ thô; trả về `InvalidData` khi phản hồi sai định dạng hoặc hết thời gian sau 100 ms).
 - `core.term.raw.query_background_color(fd)` gửi OSC 11 và trả về `Maybe<QueryRgb>` (các trường 8-bit `r`, `g`, `b`) theo cùng thời hạn đó, chấp nhận ký tự kết thúc BEL hoặc ST.
 
@@ -97,8 +97,8 @@ public type KeyCode is
 
 public type KeyEventKind is Press | Release | Repeat;
 
-public type Modifiers is { bits: UInt8 };
-// Hằng số: Modifiers.SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
+public type Modifiers is { public bits: UInt8 };
+// Hằng số: Modifiers.NONE, .SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
 // Phương thức: m.contains(flag) -> Bool, m.is_empty() -> Bool
 
 public type MouseEvent is {
@@ -243,7 +243,7 @@ fn render_line() -> Text {
 
 - `Buffer.set_string` ghi các cụm ký tự nhiều cột và các ô tiếp nối tự động rồi trả về cột tiếp theo. Hãy kiểm tra `in_bounds(x, y)` trước khi truy cập các tọa độ chưa được kiểm chứng.
 - `Frame` công khai `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer`, và `set_cursor(x, y)`.
-- `Viewport` chọn giữa `Fullscreen`, `Inline { height }`, hoặc `Fixed { area }`. `Terminal.new()` mở thiết bị đầu cuối và `draw` so sánh khung hình mới với bộ đệm trước bằng đầu ra đồng bộ (Mode 2026) khi được hỗ trợ.
+- `Viewport` chọn giữa `Fullscreen`, `Inline { height }`, hoặc `Fixed { area }`. `Terminal.new()` mở thiết bị đầu cuối và `draw` so sánh khung hình mới với bộ đệm trước được bọc trong đầu ra đồng bộ (Mode 2026: `begin_sync()` / `end_sync()`).
 
 ---
 
@@ -284,7 +284,7 @@ Lưu ý rằng `Widget.render` mượn `&self` trong khi `StatefulWidget.render`
 
 ### Tất cả 19 widget tích hợp sẵn {#all-19-built-in-widgets}
 
-Được xuất lại từ cả `core.term.widget` lẫn `core.term` (với bốn bí danh xuất lại ngắn gọn: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`):
+19 struct widget và các kiểu trạng thái của chúng được xuất lại từ cả `core.term.widget` lẫn `core.term` (với bốn bí danh ngắn gọn: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`; các tên đầy đủ `TextSpan`, `TableRow`, `TermGauge` nằm trong các mô-đun con lá của chúng, và các enum đi kèm như `CanvasMode` nằm trong `core.term.widget`):
 
 | Widget | Kiểu trạng thái | Bộ dựng chính & ghi chú |
 | --- | --- | --- |
@@ -309,7 +309,7 @@ Lưu ý rằng `Widget.render` mượn `&self` trong khi `StatefulWidget.render`
 | `Notification` | Không trạng thái | `Notification.info(msg)` / `.warning(msg)` / `.error(msg)` / `.success(msg)`, `.title(t).width(40)` |
 
 :::note{title="Phân biệt tên: TextSpan so với Span"}
-Trong `core.term.widget.paragraph`, kiểu đoạn văn bản có kiểu dáng nội tuyến được đặt tên là `TextSpan` (được xuất lại là `Span` bởi `core.term.widget` và `core.term`). Vì `core.meta.span.Span` và `core.tracing.data.Span` dùng chung tên ngắn `Span`, hãy ưu tiên mount `TextSpan` từ `core.term.widget.paragraph` khi kết hợp mã TUI với các mô-đun tracing hoặc meta.
+Trong `core.term.widget.paragraph`, kiểu đoạn văn bản có kiểu dáng nội tuyến được đặt tên là `TextSpan` (được xuất lại là `Span` bởi `core.term.widget` và `core.term`). Vì `core.tracing.data.Span` dùng chung tên ngắn `Span`, hãy ưu tiên mount `TextSpan` từ `core.term.widget.paragraph` khi kết hợp mã TUI với các mô-đun tracing.
 :::
 
 ---
@@ -321,20 +321,20 @@ Tầng 6 hiện thực Kiến trúc Elm (TEA): `Model`, `Command<Msg>`, `Subscri
 ```verum
 public type Model is protocol {
     type Msg;
-    fn init(&self) -> Command<Self.Msg>;
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;
-    fn subscriptions(&self) -> Subscription<Self.Msg>;
-    fn on_quit(&mut self);
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
 - **Bộ dựng lệnh (Command builder)** (các hàm tự do trong `core.term.app`): `none()`, `perform(f)`, `task(fut)`, `batch(cmds)`, `sequence(cmds)`, `tick(delay, f)`, `quit()`.
 - **Bộ dựng đăng ký (Subscription builder)** (các hàm tự do trong `core.term.app`, đặt bí danh nơi tên trùng với `Command`): `sub_none()`, `interval(period, f)`, `every(period, f)`, `once(delay, f)`, `sub_from_stream(stream)`, `sub_batch(subs)`.
 - **Điểm vào:**
-  - `run<M: Model>(model: M) -> IoResult<()>` — điểm vào đồng bộ điều phối runtime bất đồng bộ ở bên trong.
-  - `run_async<M: Model>(model: M) -> IoResult<()>` — điểm vào bất đồng bộ để nhúng cùng các future khác thông qua `select` hoặc `join`.
+  - `run<M: Model>(model: M) -> IoResult<()>` — điểm vào đồng bộ thực thi vòng lặp thăm dò hợp tác (hàng đợi `AppPlan` được thăm dò bằng `noop_context()` + `EventStream` đồng bộ).
+  - `run_async<M: Model>(model: M) -> IoResult<()>` — hàm bọc `async fn` ủy thác cho cùng vòng lặp thăm dò đồng bộ đó (hiện chặn luồng gọi mà không nhường quyền cho bộ thực thi bên ngoài).
 
 ### Ví dụ bộ đếm hoàn chỉnh {#complete-counter-example}
 
@@ -425,10 +425,13 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 
 | Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
 | --- | --- | --- |
+| `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
+| `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
+| `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
 | `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
 | `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.{event, render, widget, app}` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.{event, render, widget}` và phần còn lại của `core.term.app` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## Xem thêm {#see-also}
 

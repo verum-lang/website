@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Tổng quan so sánh về kiến trúc core.term; mức độ tuân thủ từng mô-đun con được theo dõi trên các trang tham chiếu của core.term."
 locale: "vi"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "a62be09ac93c1a44"
+canonicalSha256: "f723e0742a0855fb"
 slug: "/vi/docs/stdlib/term/comparisons"
 ---
 
@@ -68,7 +68,7 @@ fn main() {
 ## Điểm Verum làm tốt hơn {#what-verum-does-better}
 
 - **Đồ họa sẵn dùng ngay.** Tự động chọn Kitty + Sixel + iTerm2 + dự phòng Braille dựa trên `TermCapabilities`.
-- **Bất đồng bộ có cấu trúc.** `task(future)` chạy trên cùng runtime hậu thuẫn `core.async`; việc hủy bỏ được nối tự động khi thoát.
+- **Bất đồng bộ có cấu trúc.** `task(fut)` nhận các giá trị `AppFuture<Msg>` được thực thi từng bước một cách hợp tác bên trong vòng lặp giao diện người dùng song song với các kế hoạch `Subscription`; các kế hoạch đang chờ sẽ ngừng thăm dò và được giải phóng gọn gàng khi thoát.
 - **Thích ứng màu theo tri giác.** Khoảng cách CIELAB mang lại khả năng chuyển đổi trung thực trên các shell 16 màu, nơi khoảng cách RGB ngây thơ bị lệch màu.
 - **Đầy đủ Flex + Grid.** Bên cạnh các ràng buộc `TermLayout`, Verum cung cấp sẵn CSS Flexbox Cấp 1 (`FlexLayout`) và CSS Grid Cấp 1 (`GridLayout`) với đơn vị `Fr` và `MinMax`.
 - **Định kiểu mạnh từ đầu đến cuối.** `Command<Msg>` và `Subscription<Msg>` được tham số hóa theo kiểu `Msg` của chính ứng dụng bạn thay vì tải trọng không định kiểu.

@@ -395,7 +395,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Item | Signature / Variants | Purpose |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, plus getters `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Session configuration (defaults: prompt `"<app_name>> "`, history enabled with cap `1000`, `verbose_errors = false`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, plus getters `prompt()`, `enable_history()`, `history_max()`, `verbose_errors()` | Session configuration (defaults: prompt `"<app_name>> "`, history enabled with cap `1000`, `verbose_errors = false`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | In-session history buffer |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Classification of a raw input line |
 | `classify` | `fn(line: &Text) -> LineAction` | Recognizes `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`, or forwards tokenized argv |
@@ -428,7 +428,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - Every `ArgGroup` member names an existing long flag.
 - No required flag directly `conflicts_with` another required flag.
 
-Types: `Severity` (`Error`, `Warning`, `Info`), `Finding` (getters `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
+Types: `Severity` (`Error`, `Warning`, `Info`), `Finding` (getters `severity(&self) -> &Severity`, `where_(&self) -> &Text`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Propositional SAT solver (`core.cli.sat`)
 

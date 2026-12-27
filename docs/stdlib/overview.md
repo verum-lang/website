@@ -8,7 +8,7 @@ description: One coherent Verum standard library — 53 core modules organized i
 
 Verum ships **one** standard library — **`core`** — written in Verum and compiled into an embedded precompiled VBC archive (`runtime.vbca`). There is **no `core` vs `std` split**: foundational vocabulary (`Maybe`, `Result`, `List`, `Text`), direct OS system interfaces, structured concurrency, networking, databases, cryptography, pure-Verum mathematics (replacing libc's `libm`), and verification primitives all live under `core/`.
 
-Rather than splitting libraries along an allocator boundary, Verum organizes capabilities across `@cfg(runtime = "...")` profiles (`full`, `single_thread`, `no_async`, `no_heap`, `embedded`, and `no_runtime`) and loads modules lazily from `runtime.vbca` by reachability from your `mount` graph.
+Rather than splitting libraries along an allocator boundary, Verum organizes capabilities across `@cfg(runtime = "...")` profiles (`full`, `single_thread`, `no_async`, `no_heap`, `embedded`, and `no_runtime` (`"none"`)) and loads modules lazily from `runtime.vbca` by reachability from your `mount` graph.
 
 ```verum
 mount core.time.Duration;
@@ -289,12 +289,12 @@ Consult the [status convention](/docs/stdlib/status-convention) and each module'
 ## Browsing the stdlib
 
 ```bash
-verum doc --open core              # generate and open HTML docs
+verum doc --open                   # generate and open HTML docs for the current project
 verum doc --format json            # machine-readable output
 ```
 
 :::warning{title="Supported verum doc flags"}
-`verum doc` generates documentation from doc comments and supports `--open`, `--format`, `--no-deps`, and `--document-private-items`. There is no `verum api` subcommand and no `--search` flag on `verum doc`. Standard library source lives in `core/`.
+`verum doc` documents the current project (`verum.toml` + `src/`) from doc comments, accepts no positional module argument, and supports `--open`, `--format`, `--no-deps`, and `--document-private-items`. There is no `verum api` subcommand and no `--search` flag on `verum doc`. Standard library source lives in `core/`.
 :::
 
 ## Stdlib status badge system

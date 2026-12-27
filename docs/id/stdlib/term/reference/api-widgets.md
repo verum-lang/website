@@ -4,7 +4,7 @@ title: "Referensi API — widget"
 description: "Referensi tanda tangan lengkap untuk setiap widget dalam core.term.widget."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c9791d96a319f9e4"
+canonicalSha256: "852dd69adc3bba46"
 slug: "/id/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "Seluruh 19 widget bawaan telah diimplementasikan di core.term.widget; suite pengujian widget di bawah core-tests/term/widget/ saat ini belum terverifikasi di INVENTORY.md."
@@ -12,11 +12,15 @@ status_detail: "Seluruh 19 widget bawaan telah diimplementasikan di core.term.wi
 
 # Referensi API — widget {#api-reference-widgets}
 
-Semua widget berada di `core.term.widget` dan diekspor ulang dari
-`core.term.widget.*` maupun modul akar `core.term.*`. Empat widget menggunakan
-alias yang lebih pendek dalam ekspor ulang tersebut sembari tetap mempertahankan nama lengkapnya di
-submodul masing-masing: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`),
-dan `TermSplit` (`Split`). `core.term.app` mengekspor kerangka kerja aplikasi
+Seluruh 19 struct widget beserta tipe statusnya berada di `core.term.widget` dan
+diekspor ulang dari `core.term.widget.*` maupun modul akar
+`core.term.*`. Empat tipe menggunakan alias yang lebih pendek dalam ekspor ulang tersebut sembari
+tetap mempertahankan nama lengkapnya di submodul daun masing-masing: `TextSpan` (`Span`),
+`TableRow` (`Row`), `TermGauge` (`Gauge`), dan `TermSplit` (`Split`).
+Tipe konfigurasi pendamping yang dirujuk di bawah ini (`BorderChars`,
+`ScrollbarOrientation`, `CanvasMode`, `Marker`, `Shape`, `SparkDirection`,
+`BarSet`, `Pos`) diekspor dari `core.term.widget` dan bukan `core.term`.
+`core.term.app` mengekspor kerangka kerja aplikasi
 (`Model`, `Command`, `Subscription`, prompt, aksesibilitas) dan bukan
 widget. Halaman ini merupakan referensi padat; untuk penjelasan terpandu lihat
 [katalog widget](../widgets/overview.md).
@@ -140,8 +144,8 @@ Bangun baris dari segmen bergaya dengan `Line.from(spans)`, `Line.raw(text)`, at
 
 ```verum
 public type ListState is {
-    selected: Maybe<Int>,
-    offset: Int,
+    public selected: Maybe<Int>,
+    public offset: Int,
 };
 ```
 
@@ -265,9 +269,10 @@ Pengikatan tombol bawaan (melalui `handle_key`):
 public type WrapMode is NoWrap | CharWrap | WordWrap;
 
 public type Pos is {
-    line: Int,
-    col: Int,
+    public line: Int,
+    public col: Int,
 };
+// Metode: Pos.new(line: Int, col: Int) -> Pos, eq(&self, other: &Pos) -> Bool, lt(&self, other: &Pos) -> Bool
 ```
 
 | Metode | Efek |
@@ -364,7 +369,7 @@ Widget selebihnya didokumentasikan dengan contoh dalam
 | `TermGauge` (diekspor ulang sebagai `Gauge`) | `Widget` | `TermGauge.new()` — rangkai `.ratio(Float)` atau `.percent(Int)`, `.label(TextSpan)` / `.label_text(Text)`, `.block(Block)`, `.gauge_style(Style)`, `.style(Style)`, `.use_unicode(Bool)` |
 | `Tabs` | `Widget` | `Tabs.new(titles: List<Text>)` atau `Tabs.from_lines(titles: List<Line>)` — rangkai `.select(Int)`, `.block(Block)`, `.divider(Text)`, `.padding(left: Int, right: Int)` |
 | `Scrollbar` | `StatefulWidget` (`ScrollbarState`) | `Scrollbar.vertical()` atau `Scrollbar.horizontal()` (tidak ada `Scrollbar.new`); `ScrollbarState.new(content_length: Int, viewport_length: Int)` |
-| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — rangkai `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.marker(Marker)`, `.paint(shape: Heap<dyn Shape>)` |
+| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — rangkai `.mode(CanvasMode)` (mode penyaluran yang digunakan oleh `render`), `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.paint(shape: Heap<dyn Shape>)` (catatan: `.marker(Marker)` disimpan tetapi saat ini diabaikan oleh `render`) |
 | `Sparkline` | `Widget` | `Sparkline.new(data: List<Float>)` atau `Sparkline.empty()` — rangkai `.data(List<Float>)`, `.max(Float)`, `.direction(SparkDirection)`, `.bar_set(BarSet)` |
 | `BarChart` | `Widget` | `BarChart.new(groups: List<BarGroup>)` atau `BarChart.empty()` — `Bar.new(value: Float)`, `BarGroup.new(bars)` / `BarGroup.labeled(label, bars)` |
 | `Tree<T>` | `StatefulWidget` (`TreeState`), `Styled` | `Tree.new(items: List<TreeItem<T>>)` — `TreeItem.leaf(text: Line, data: T)` atau `TreeItem.node(text: Line, children: List<TreeItem<T>>, data: T)` |

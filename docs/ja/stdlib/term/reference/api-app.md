@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタプリタ環境下で core-tests/term/app/accessibility は complete、core-tests/term/app/command は stable です。INVENTORY.md において core-tests/term/app/prompt と完全なイベントループは unverified のままとなっています。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "2738ca3b51d35860"
+canonicalSha256: "014dc6c8fe9bb408"
 slug: "/ja/docs/stdlib/term/reference/api-app"
 ---
 
@@ -39,12 +39,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { Command.Noop }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -63,6 +63,10 @@ public type AppMessage<Msg> is
 ## `Command<Msg>` {#command}
 
 ```verum
+public type AppFuture<Msg> is protocol {
+    fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>;
+};
+
 public type Command<Msg> is
     | Noop
     | Perform(fn() -> Msg)
@@ -92,6 +96,10 @@ implement<Msg> Command<Msg> {
 ## `Subscription<Msg>` {#subscription}
 
 ```verum
+public type AppStream<Msg> is protocol {
+    fn poll_msg_next(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Maybe<Msg>>;
+};
+
 public type Subscription<Msg> is
     | None
     | Interval(Duration, fn() -> Msg)
@@ -116,10 +124,12 @@ public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ## エントリーポイント {#entry-points}
 
 ```verum
-/// 同期エントリー — 内部で非同期ランタイムを駆動する。
+/// 同期エントリー — 同期 `EventStream` 入力とともに協調的 `AppPlan`
+/// ポーリングループ（`noop_context()`）を実行する。
 public fn run<M: Model>(model: M) -> IoResult<()>;
 
-/// 非同期エントリー — select / join を介して呼び出し側の Future と統合する。
+/// 非同期エントリー — 同じ同期ポーリングループに委譲する `async fn` ラッパー
+/// （現時点では制御を譲らず呼び出しスレッドをブロックする）。
 public async fn run_async<M: Model>(model: M) -> IoResult<()>;
 ```
 
@@ -149,9 +159,9 @@ public type SemanticZone is
     | Prompt
     | CommandInput
     | CommandOutput
-    | CommandEnd { exit_code: Int }
-    | Region { role: Text, label: Text }
-    | Live { politeness: Politeness };
+    | CommandEnd { public exit_code: Int }
+    | Region { public role: Text, public label: Text }
+    | Live { public politeness: Politeness };
 
 public type Politeness is Off | Polite | Assertive;
 

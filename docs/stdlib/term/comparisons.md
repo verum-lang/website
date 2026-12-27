@@ -64,7 +64,7 @@ fn main() {
 ## What Verum does better
 
 - **Out-of-box graphics.** Kitty + Sixel + iTerm2 + Braille fallback is selected automatically from `TermCapabilities`.
-- **Structured async.** `task(future)` runs on the same runtime that backs `core.async`; cancellation is wired automatically on quit.
+- **Structured async.** `task(fut)` accepts `AppFuture<Msg>` values stepped cooperatively inside the UI loop alongside `Subscription` plans; pending plans stop polling and drop cleanly on quit.
 - **Perceptual colour adaptation.** CIELAB distance gives faithful fallback on 16-colour shells where naive RGB distance drifts.
 - **Full Flex + Grid.** Alongside `TermLayout` constraints, Verum ships CSS Flexbox Level 1 (`FlexLayout`) and CSS Grid Level 1 (`GridLayout`) with `Fr` units and `MinMax`.
 - **Strong typing end-to-end.** `Command<Msg>` and `Subscription<Msg>` are parameterized by your application's `Msg` type rather than untyped payloads.

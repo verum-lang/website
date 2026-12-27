@@ -4,7 +4,7 @@ title: 概觀
 description: Verum TUI 框架——從原始終端機到應用程式執行期的七層架構。
 locale: "zh-tw"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "698e4cf80d340f98"
+canonicalSha256: "17a2bfd7647e07e0"
 slug: "/zh-tw/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities 與 core-tests/term/app/accessibility 為 complete，core-tests/term/app/command 為 stable，在直譯器下 core-tests/term/raw/escape 與 core-tests/term/layout/constraint 具 partial 涵蓋率，core-tests/term/style/color 僅具 regression-only 涵蓋率；其餘 TUI 子模組仍為 unverified。"
@@ -31,13 +31,13 @@ flowchart TB
 | 領域 | Verum `core.term` |
 |---|---|
 | **非同步** | `Command.Async(Heap<dyn AppFuture<Msg>>)` 與 `Subscription`（`Interval`、`Every`、`Once`、`StreamSub`、`Batch`）會在應用程式迴圈中與終端機輸入協作式地步進執行。 |
-| **取消機制** | 當收到 `Command.Quit` 或 `Ctrl+C` 時，作用中的命令與訂閱計畫會被卸除（drop），執行 `model.on_quit()`，並呼叫 `Terminal.restore()` 還原游標、替代螢幕與原始模式。 |
+| **取消機制** | 當收到 `Command.Quit` 或 `Ctrl+C` 時，作用中的命令與訂閱計畫會停止輪詢（poll），執行 `model.on_quit()`，呼叫 `Terminal.restore()` 還原游標、替代螢幕與原始模式，而待處理的計畫會在迴圈返回時卸除（drop）。 |
 | **Unicode** | 字素叢集（grapheme-cluster）游標與寬度計算（UAX #11 / UAX #29 / UTS #51 近似實作）——支援中日韓全形字元、結合標記、ZWJ 序列、VS15/VS16 顯示覆寫與國旗區域指示符。 |
 | **版面配置** | `TermLayout`（`LayoutConstraint`）、CSS Flexbox Level 1（`FlexLayout`）與 CSS Grid Level 1（`GridLayout`），外加捷徑函式與寬度斷點。 |
 | **樣式** | 基於 CIELAB 感知的調適性色彩降階；從 TrueColor → 256 色 → 16 色不致產生顯著色偏。 |
 | **圖形** | Kitty、Sixel、iTerm2 與盲文（Braille）後備方案——依據 `TermCapabilities` 自動偵測。 |
 | **差異算繪** | 雙緩衝、列層級快速路徑跳過、游標移動最佳化，以及同步輸出（Mode 2026）。 |
-| **滑鼠 / 貼上 / 焦點** | SGR 擴充滑鼠、括號貼上模式（Mode 2004）、焦點事件（Mode 1004）。 |
+| **滑鼠 / 貼上 / 焦點** | SGR 擴充滑鼠、焦點事件（Mode 1004）、OSC 52 貼上解碼，以及 `RawTerminal.set_bracketed_paste(Bool)`（Mode 2004 切換；`InputParser` 尚未剖析 CSI `200~`/`201~` 訊框界定）。 |
 | **剪貼簿** | OSC 52 讀寫功能，內建於 `core.term.raw.clipboard`。 |
 | **無障礙功能** | OSC 133 語意區域（`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`）。 |
 

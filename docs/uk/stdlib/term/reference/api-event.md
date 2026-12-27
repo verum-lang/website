@@ -4,7 +4,7 @@ title: "Довідник API — події"
 description: "Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser та Modifiers."
 locale: "uk"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "aac59e775db29994"
+canonicalSha256: "55e18813ed3398fc"
 slug: "/uk/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "Типи подій, ANSI InputParser та синхронні/асинхронні потоки подій реалізовані в core.term.event; набори тестів core-tests/term/event/{keys, types} залишаються неперевіреними в INVENTORY.md."
@@ -101,7 +101,7 @@ public type KeyCode is
 ## `Modifiers` {#modifiers}
 
 ```verum
-public type Modifiers is { bits: UInt8 };
+public type Modifiers is { public bits: UInt8 };
 ```
 
 | Метод | Сигнатура |
@@ -145,12 +145,12 @@ public type MouseButton is Left | Right | Middle;
 
 ```verum
 public type ResizeEvent is {
-    columns: Int,
-    rows: Int,
+    public columns: Int,
+    public rows: Int,
 };
 ```
 
-Створюється за допомогою `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`.
+Створюється за допомогою `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`, а розміри зчитуються через публічні поля або методи `columns(&self) -> Int` і `rows(&self) -> Int`.
 
 ## `InputParser` {#inputparser}
 

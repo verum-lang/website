@@ -7,7 +7,7 @@ status_detail: "インタプリタの単体テストは core.cli.error 内の Ex
 slug: "/ja/docs/stdlib/cli"
 locale: "ja"
 canonicalId: "stdlib/cli"
-canonicalSha256: "50ea6a9b273df2e1"
+canonicalSha256: "0ff223eb4cb0b9c6"
 ---
 
 # `core.cli` — 宣言的 CLI フレームワーク {#core-cli-declarative-cli-framework}
@@ -398,7 +398,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | 項目 | シグネチャ / バリアント | 目的 |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`、およびゲッター `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | セッション設定（デフォルト：プロンプト `"<app_name>> "`、履歴は上限 `1000` で有効、`verbose_errors = false`） |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`、およびゲッター `prompt()`, `enable_history()`, `history_max()`, `verbose_errors()` | セッション設定（デフォルト：プロンプト `"<app_name>> "`、履歴は上限 `1000` で有効、`verbose_errors = false`） |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | セッション内履歴バッファ |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | 生の入力行の分類 |
 | `classify` | `fn(line: &Text) -> LineAction` | `:exit`/`:quit`/`:q`、`:help`/`?`、`:history`/`:h` を認識するか、トークン化された argv を転送 |
@@ -431,7 +431,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - すべての `ArgGroup` メンバーが既存のロングフラグを指していること。
 - 必須フラグが別の必須フラグと直接 `conflicts_with` していないこと。
 
-型：`Severity`（`Error`、`Warning`、`Info`）、`Finding`（ゲッター `severity(&self) -> &Severity`、`where_(&self) -> &List<Text>`、`message(&self) -> &Text`）、`VerificationReport`（`empty()`、`findings(&self) -> &List<Finding>`、`is_clean()`、`to_text()`）。
+型：`Severity`（`Error`、`Warning`、`Info`）、`Finding`（ゲッター `severity(&self) -> &Severity`、`where_(&self) -> &Text`、`message(&self) -> &Text`）、`VerificationReport`（`empty()`、`findings(&self) -> &List<Finding>`、`is_clean()`、`to_text()`）。
 
 ### 命題 SAT ソルバ（`core.cli.sat`） {#propositional-sat-solver-core-cli-sat}
 

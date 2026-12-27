@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain)。通用错误/类型/迁移模块以及部分 MySQL/PostgreSQL 线协议与认证模块在 core-tests/database 中具备解释器测试覆盖；原生 SQLite 引擎及实时多后端路径仍处于部分覆盖或未验证状态。"
 locale: "zh"
 canonicalId: "stdlib/database"
-canonicalSha256: "da46dd241e343729"
+canonicalSha256: "5cef967c6b945538"
 slug: "/zh/docs/stdlib/database"
 ---
 
@@ -18,7 +18,7 @@ slug: "/zh/docs/stdlib/database"
 
 | 模块 | 职责 | 专题指南 |
 |---|---|---|
-| `core.database.common` | 与厂商无关的协议（`Adapter`、`Connection`、仿射 `Transaction`、`Pool<Mode>`、`Row`、`Params`、`PreparedQuery<R, P>`、`DbError`、`RetryPolicy`、`Capability`） | 下文涵盖 |
+| `core.database.common` | 与厂商无关的协议（`Adapter`、`Connection`、仿射 `Transaction`、带关联 `type Mode` 的 `Pool`、`Row`、`Params`、`PreparedQuery<R, P>`、`DbError`、`RetryPolicy`、`Capability` —— 从子模块 `protocol`、`pool`、`query`、`error`、`retry`、`capability` 挂载） | 下文涵盖 |
 | `core.database.sqlite` | 纯 Verum 嵌入式 SQLite 3.x 引擎（代号 **loom**，位于 `core.database.sqlite.native` 下） | [Loom — SQLite 引擎深度解析](./database-sqlite-architecture) |
 | `core.database.postgres` | 纯 Verum PostgreSQL v3 线协议驱动（不依赖 `libpq`） | [`core.database.postgres`](./database-postgres) |
 | `core.database.mysql` | 纯 Verum MySQL 8 二进制协议驱动（不依赖 `libmysqlclient`） | [`core.database.mysql`](./database-mysql) |
@@ -32,7 +32,7 @@ slug: "/zh/docs/stdlib/database"
 | **SQLite（"loom"）** | `core.database.sqlite` | 进程内纯 Verum 嵌入式引擎（零 C / `libsqlite3`） | `SqliteApiDbError`（在 Spindle 边界映射为 `DbError`） |
 | **PostgreSQL** | `core.database.postgres` | 网络化 PostgreSQL v3 线协议（`PgAdapter` / `PgPool`，零 `libpq`） | `DbError` |
 | **MySQL** | `core.database.mysql` | 网络化 MySQL 8 二进制协议（零 `libmysqlclient`） | `DbError` |
-| **后端无关代码** | `core.database.common` | 基于 `Adapter` / `Connection` / `Pool<Mode>` 协议的泛型代码 | `DbError` |
+| **后端无关代码** | `core.database.common.*` | 基于 `Adapter` / `Connection` / `Pool` 协议的泛型代码 | `DbError` |
 
 ## 快速开始 {#quick-start}
 
@@ -79,7 +79,7 @@ fn main() {
 ```mermaid
 flowchart TD
     L7["L7 API：Database、PreparedStatement、DbError"]
-    L6["L6 Session：Connection、SchemaCache、TxMode"]
+    L6["L6 Session：SqliteNativeConnection、SchemaCache、TxMode"]
     L5["L5 SQL：词法分析器、解析器、名称解析器、规划器、代码生成"]
     L4["L4 VDBE：寄存器 SSA 字节码虚拟机"]
     L3["L3 B-tree：游标、页面布局、平衡"]
@@ -105,18 +105,16 @@ loom 明确*不是*一个自给自足的孤岛。它复用了以下标准库组�
 | 标准库原语 | 用途 |
 |------------|------|
 | `core.encoding.varint` | SQLite varint 编码（记录头部、rowid） |
-| `core.collections.{btree, map}` | 内存有序映射（临时表、排序器） |
-| `core.collections.list`, `core.collections.map` | pager 缓存中的自有页面缓冲区与页号查找 |
-| `core.async.{nursery, channel}` | pager Actor 邮箱 + checkpointer 工作线程 |
-| `core.runtime.supervisor` | pager + checkpointer 监督 |
-| `core.tracing`, `core.metrics` | 可观测性 |
-| `core.sys.locking`, `core.sys.durability` | 平台 I/O、POSIX 锁、`fsync` / `fdatasync` |
+| `core.collections.list`, `core.collections.map` | pager 缓存中的自有页面缓冲区、行存储与页号查找 |
+| `core.sys.common` 与平台模块 `core.sys.{linux, darwin, windows}` | `l0_vfs` 内部的平台文件 I/O、劝告锁与 `fsync` / `fdatasync` |
+| `core.database.sqlite.native.observability` | 内置的 `MetricRegistry` 与 JSON-lines 导出器 |
 
 ## 打开数据库 {#opening-a-database}
 
 `Database.from_connection(connection)` 接管一个已打开的 `SqliteNativeConnection` 的所有权，并保留其访问模式及任何活动事务。
 
 ```verum
+mount core.database.sqlite.native.l4_vdbe.{Register};
 mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError,
     open_memory_db, open_admin};
 mount core.database.sqlite.native.l6_session.{ConnectionMode};
@@ -131,8 +129,8 @@ fn example() -> Result<(), SqliteApiDbError> {
 
     let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id")?;
     for row in rows.iter() {
-        let _id = row[0].as_int();
-        let _name = row[1].as_text();
+        let _id = match &row[0] { Register.RInt(n) => *n, _ => 0 };
+        let _name = match &row[1] { Register.RText(s) => s.clone(), _ => Text.new() };
     }
     Result.Ok(())
 }
@@ -146,7 +144,7 @@ fn example() -> Result<(), SqliteApiDbError> {
 | `ConnectionMode.CmWrite` | 是 | 是 | — |
 | `ConnectionMode.CmAdmin` | 是 | 是 | 是 |
 
-尝试超出所持能力的操作会快速失败并返回 `SqliteApiDbError.DbReadonly` 或 `SqliteApiDbError.DbAuthDenied`——该错误在语句到达 VDBE *之前*就会暴露，因此不会泄露任何部分副作用。
+在未持有 `CmAdmin` 时尝试执行 DDL 操作（`CREATE TABLE`、`DROP TABLE`、`CREATE INDEX`）会在 VDBE 执行之前失败并返回 `SqliteApiDbError.DbAuthDenied`；在 `CmRead` 连接上的写入尝试会在写回阶段（`publish_rows`）被拒绝并返回 `SqliteApiDbError.DbReadonly`，从而在任何行变更提交前阻止写入。
 
 ## L7 — 公共 API {#l7-public-api}
 
@@ -324,7 +322,7 @@ fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<()
 
 ### Spindle 适配器外观（façade） {#spindle-adapter-façade}
 
-`core.database.sqlite.SqliteConnection` 将显式事务句柄、备份、钩子、PRAGMA 和 blob 操作适配到 `core.database.common.error.DbError`。在适配器上使用 `begin_tx`、`commit_tx` 和 `rollback_tx`。若需作用域事务工作，请使用 `core.database.sqlite.native.l7_api.Database`。
+`core.database.sqlite.SqliteConnection` 将显式事务句柄、在线备份（`backup_init` / `backup_step` / `backup_finish` / `backup_to_path`）、钩子以及 PRAGMA 适配到 `core.database.common.error.DbError`。在适配器上使用 `begin_tx`、`commit_tx` 和 `rollback_tx`；若需作用域事务工作以及增量 BLOB（`blob_*`）操作，请直接使用 `core.database.sqlite.native.l7_api.Database`。
 
 ### 连接池与释放 {#connection-pools-and-release}
 
@@ -391,7 +389,7 @@ PostgreSQL 和 MySQL 在各自适配器的 `introspect` 模块中公开了 `intr
 
 复合外键将每个本地列与其对应的引用列配对保存。PostgreSQL 适配器会按约束顺序读取这些配对，包括外键以不同于唯一索引的顺序列出被引用列的情况。
 
-SQLite 在 `core.database.sqlite.introspect` 中公开了 `introspect(&mut conn)`。它从 `sqlite_version()` 读取引擎版本，并检查目录字段的存储类型与位置。缺少版本、畸形行或缺少列元数据的已知表都会返回数据库错误。原生 SQL 引擎缺少目录 PRAGMA 的行生成支持，因此完整的实时 SQLite 模式快照不可用。
+SQLite 在 `core.database.sqlite.introspect` 中公开了 `introspect(&conn)`（借用 `&SqliteConnection`）。它从 `sqlite_version()` 读取引擎版本，并检查目录字段的存储类型与位置。缺少版本、畸形行或缺少列元数据的已知表都会返回数据库错误。原生 SQL 引擎缺少目录 PRAGMA 的行生成支持，因此完整的实时 SQLite 模式快照不可用。
 
 ### 迁移日志条目 {#migration-journal-entries}
 
@@ -475,7 +473,7 @@ public type VfsProtocol is protocol {
 | 后端 | 用途 |
 |------|------|
 | `MemDbVfs` | 纯内存实现，用于 `:memory:` 数据库和 DST 运行 |
-| `MockVfs` | 故障注入——`pwrite_returns_short`、`fsync_fails`、调度延迟——用于确定性测试 |
+| `MockVfs` | 故障注入——`inject_crash_after_fsync(n)`、`inject_partial_write(offset, bytes)`、`set_disk_full_after(cap_bytes)`、`power_cycle()`、`num_blobs()`——用于确定性测试 |
 | `PosixVfs` | Linux / macOS 后端（`@cfg(any(target_os = "linux", target_os = "macos"))`）；`open` + `pread` + `pwrite` + `fsync` + POSIX 建议锁 |
 | `Win32Vfs` | Windows 后端（位于 `l0_vfs/win32_vfs.vr` 的 `@cfg(target_os = "windows")`）；同步 Windows 文件句柄 VFS，重导出 `file_vfs.{FileVfs, DatabaseFile}` |
 
@@ -508,7 +506,7 @@ stateDiagram-v2
 
 ## L2 — 记录层 {#l2-record-layer}
 
-使用 varint 编码的记录，遵循 SQLite 的“类型亲和性（type affinity）”强制转换规则（`TEXT`、`NUMERIC`、`INTEGER`、`REAL`、`BLOB`）。排序规则（collation）可通过 `Collation` 协议插拔；源码树内置了 `BINARY`、`NOCASE` 和 `RTRIM`。
+使用 varint 编码的记录，遵循 SQLite 的“类型亲和性（type affinity）”强制转换规则（`TEXT`、`NUMERIC`、`INTEGER`、`REAL`、`BLOB`）。排序规则（collation）可通过 `Collation` 记录结构体（`CollationKind`、`UserCollationFn` 与 `CollationRegistry`）插拔；源码树内置了 `BINARY`、`NOCASE` 和 `RTRIM`。
 
 ## L4 — VDBE {#l4-vdbe}
 
@@ -516,10 +514,10 @@ VDBE 是一个寄存器 SSA 字节码虚拟机——与 SQLite 的 C 实现所�
 
 ```verum
 public type StepResult is
-    | Done                     // 语句执行完成
-    | Row(Int, Int)            // 行起始位置 + 列数；调用 column(i) 读取
-    | Yield                    // 协程让出（递归 CTE、触发器）
-    | ExecError(Int, Text);    // 扩展 SQLite 错误码 + 消息
+    | Done                              // 语句执行完成
+    | Row(reg_start: Int, n_cols: Int)  // 行起始位置 + 列数；调用 column(i) 读取
+    | Yield                             // 协程让出（递归 CTE、触发器）
+    | ExecError(code: Int, msg: Text);  // 扩展 SQLite 错误码 + 消息
 ```
 
 可选的 SSA 流水线使用 `lift_vdbe_to_ssa(&program)` 提升寄存器程序，返回 `Result<SsaProgram, Text>`。成功的程序可以进行优化，或传给 `lower_ssa_to_vdbe`。在分支或循环处，寄存器读取会使用实际进入该基本块的边所提供的值。在首次写入之前进行的寄存器读取会使用 `VdbeState` 中的初始值。全新状态会将寄存器初始化为 SQL `NULL`，执行前可通过 `set_reg` 提供显式输入。当遇到不受支持的操作（例如位置参数绑定）时，提升过程会返回包含指令地址的错误。
@@ -541,12 +539,12 @@ public type StepResult is
 
 ## L6 — 会话 {#l6-session}
 
-`Connection` 持有：
+`SqliteNativeConnection` 持有：
 
 - 已打开的 `SqliteFile`（通过 L0）
 - 分页器句柄（Actor 引用）
 - `SchemaCache`——表 / 索引 / 触发器的内存目录，由 DDL 更新
-- 事务状态机（`TxState.Autocommit` / `Deferred` / `Immediate` / `Exclusive`）
+- 事务状态（跟踪 `TxMode.TmAutocommit` / `TmDeferred` / `TmImmediate` / `TmExclusive` 的 `TxState`）
 
 `PreparedStatement.sql_text()` 从已编译程序中借用原始 SQL，在语句重置之间保留空白符与注释。SQLite 在准备语句时会根据连接的目录解析每个表名。读取、插入、更新和删除操作均作用于该表的行。复合查询可以在同一连接上读取多个表。每条预处理语句都会读取其表根的内存行快照。关闭或重新打开游标会保留该语句的更改。在手动写入器到达 `StepResult.Done` 后，将该语句传给 `Database.flush_statement`，成功时会返回该语句。失败的语句会使连接的行保持不变。如果另一条语句更改了同一表根，请基于最新行重新准备写入器。
 
@@ -558,22 +556,7 @@ public type StepResult is
 
 ## 可观测性 {#observability}
 
-每一层都会发出追踪 span：
-
-| 层级 | Span 名称 |
-|------|-----------|
-| L7 | `db.prepare`、`db.execute`、`db.query` |
-| L5 | `sql.compile`、`sql.plan` |
-| L4 | `vdbe.run`、`vdbe.opcode.<NAME>`（取决于 SQLITE_DEBUG） |
-| L1 | `pager.read`、`pager.write`、`pager.checkpoint`、`wal.append` |
-| L0 | `vfs.read`、`vfs.write`、`vfs.fsync` |
-
-指标计数器：
-
-- `db_query_total{kind="select|dml|ddl|tx"}`
-- `db_query_duration_seconds`（直方图）
-- `pager_cache_hits_total`、`pager_cache_misses_total`、`pager_wal_frames_total`
-- `wal_checkpoint_duration_seconds`
+`core.database.sqlite.native.observability` 提供了一个独立的 `MetricRegistry` 与 `json_lines()` 导出器，用于收集应用级 SQLite 指标。跨越 L0–L7 的自动 `core.tracing` span 发射与 `core.metrics` 计数器尚未接入引擎执行路径。
 
 ## 目录模块清单 {#catalogue-inventory}
 
@@ -591,10 +574,10 @@ public type StepResult is
 | **分页器、WAL 与 B-tree 内部机制** | `pager_state_machine`、`mmap_region_api`、`checkpoint_frame_range`、`wal_index`、`wal_frame_layout`、`wal2_mode_api`、`walblock`、`journal_header_api`、`journal_size_limit_api`、`subjournal_api`、`hot_journal_detector`、`lookaside_allocator_api`、`lookaside_two_size_api`、`freelist_api`、`overflow_page_api`、`master_btree_meta`、`btree_balance_invariant`、`btree_cell_parse_api`、`btree_seek_op_codes`、`btree_balance_strategy`、`vfs_xshm_methods`、`xshm_barrier_doc`、`xfilecontrol_opcodes`、`xfilter_argv_api`、`lock_modes`、`iocap_flags` |
 | **会话、变更集与 RBU** | `session_api`、`changeset_iter`、`changegroup`、`rebaser`、`rbu`、`recover`、`changeset_op_codes`、`changeset_apply_policy`、`snapshot_api`、`snapshot_get_open_api`、`snapshot_isolation_api`、`dbpage_vtab_api` |
 | **JSON1、FTS5 与 R-tree 扩展** | `json_path_api`、`json_each_api`、`json1_fn_taxonomy`、`jsonb_binary_format`、`json_patch_merge_api`、`json_subtype`、`fts5_api`、`fts5_auxiliary_api`、`fts5_ranking_api`、`fts5_offsets_fn_api`、`tokenizer_interface_api`、`rtree_index_info`、`rtree_geom`、`bloom_filter_api` |
-| **编码、值与排序规则** | `varint_encode_api`、`serial_type_api`、`record_*`、`text_encoding`、`utf8_validator`、`affinity_matrix_api`、`numeric_affinity_coerce_api`、`text_to_int_strict_api`、`numeric_literal_parser_api`、`nocase_icu_compat_api`、`nocase_ascii_fold`、`collation_policy_api`、`unicode_class_collations`、`utf16_codec` |
+| **编码、值与排序规则** | `serial_type_api`、`text_encoding`、`utf8_validator`、`affinity_matrix_api`、`numeric_affinity_coerce_api`、`text_to_int_strict_api`、`numeric_literal_parser_api`、`nocase_icu_compat_api`、`nocase_ascii_fold`、`collation_policy_api`、`utf16_codec` |
 | **DDL 与 DML 接口** | `alter_table_api`、`compound_select_api`、`insert_on_conflict_api`、`update_from_api`、`vacuum_into_api`、`vacuum_truncate_api`、`incremental_vacuum_api`、`truncate_optimization`、`default_value_api`、`unique_constraint_api`、`partial_index_api`、`expr_index_api`、`generated_col_api`、`virtual_column_api`、`cte_api`、`recursive_cte_queue`、`upsert_api`、`returning_clause_api`、`returning_clause_shape`、`case_when_api`、`view_variants_api`、`drop_view_api`、`drop_modules_keepset_api`、`trigger_action_api`、`deferred_fk_api`、`fk_trigger_interaction`、`fkey_check_api`、`check_tri_valued_api`、`having_clause_api`、`nullif_coalesce_api`、`row_value_api`、`limit_clause_validator`、`order_by_term_api`、`window_frame_api`、`window_partition_api`、`full_outer_join_api` |
-| **诊断与自省** | `dbstatus_op_codes`、`db_status_api`、`db_release_memory_per_conn_api`、`stmt_status_op_codes`、`set_authorizer_codes`、`mutex_class_api`、`scanstatus_v2_op_codes`、`scanstatus_v2`、`integrity_walker_api`、`eqp_node_emitter`、`bytecode_vtab_row_shape`、`random_vtab_api`、`random_bytes_stream_api`、`dbsig_path_helper`、`print_format_api`、`printf_api`、`sqlite3_str_builder_api`、`bytecode_vtab_api`、`column_origin_name_api` |
-| **附加 API 与运行时目录模块** | `sqlar_api`、`csv_vtab_api`、`client_data`、`keyword_api`、`extended_codes`、`shm_flags`、`access_flags`、`sync_flags`、`pragma_op_list`、`autovacuum_pages_api`、`cksm_file`、`interrupt_deadline`、`result_codes`、`limits_api`、`pcache_methods`、`mem_methods`、`bind_pointer`、`value_api`、`context_api`、`hooks_api`、`master_journal_api`、`transition_table_api` |
+| **诊断与自省** | `dbstatus_op_codes`、`db_release_memory_per_conn_api`、`stmt_status_op_codes`、`set_authorizer_codes`、`mutex_class_api`、`scanstatus_v2_op_codes`、`scanstatus_v2`、`integrity_walker_api`、`eqp_node_emitter`、`random_vtab_api`、`random_bytes_stream_api`、`printf_api`、`sqlite3_str_builder_api`、`column_origin_name_api` |
+| **附加 API 与运行时目录模块** | `sqlar_api`、`csv_vtab_api`、`client_data`、`keyword_api`、`extended_codes`、`shm_flags`、`access_flags`、`sync_flags`、`pragma_op_list`、`autovacuum_pages_api`、`cksm_file`、`interrupt_deadline`、`result_codes`、`limits_api`、`pcache_methods`、`mem_methods`、`bind_pointer`、`value_api`、`context_api`、`hooks_api` |
 
 SQLite 字符串构建器按字节计数。如果一次追加将超出其限制，构建器会保留先前的全部内容并报告 `SQLITE_TOOBIG`。在调用 `reset` 之前，后续追加均会保留该错误。此规则同时适用于文本追加和重复单字节追加。
 
@@ -655,11 +638,11 @@ SQLite 字符串构建器按字节计数。如果一次追加将超出其限制�
 
   这些是记录的对照实验，而非性能保证。单页的 `page_roundtrip.vr` 对照实验已完成；它并不代表多页覆盖。
 
-* **`PosixVfs`** — 基于文件的路径通过 `safe_open_raw` 路由，以避免 `&[Byte]` 参数强制转换中的 Tier-0 解释器递归问题。L0 原语（`random_bytes`、`current_time`、`file_size`、`truncate`、`access`）与 `core.sys.locking` 和 `core.sys.durability` 一同接入了操作系统系统调用。`MappedFileShm` 在进程本地内存中保留按路径标记的区域；跨独立进程的操作系统文件支持 `mmap` WAL 索引共享不可用。
+* **`PosixVfs`** — 重导出 `file_vfs.{FileVfs as PosixVfs, DatabaseFile as PosixFile}`，底层基于 `core.sys.common` 与平台系统调用/`libSystem` 绑定（`random_bytes`、`current_time`、`file_size`、`truncate`、`access`）。`MappedFileShm` 在进程本地内存中保留按路径标记的区域；跨独立进程的操作系统文件支持 `mmap` WAL 索引共享不可用。
 
 * **与 C-SQLite 的文件格式对等** — 诊断测试框架可通过 VFS 路径打开 SQLite 3.x 文件，而针对任意外部 SQLite 文件的完整端到端 `parse_header → schema_walker → SELECT` 兼容性为部分支持。
 
-* **VBC 解释器 `&[T]` 参数强制转换** — 将切片作为函数参数传递时，Tier-0 解释器可能会触及递归限制。变通方案：提供一个并行的 `_raw` 入口，接收 `&Byte` 而非 `&[Byte]`；`PosixVfs.open` 出于此原因通过 `safe_open_raw` 路由。
+* **VBC 解释器 `&[T]` 参数强制转换** — 在 Tier 0 下编写底层系统调用桥接代码时，若出现递归限制，请优先使用 `&Byte` 搭配显式长度指针，而非深层嵌套的 `&[Byte]` 切片强制转换。
 
 * **标准库跨模块 impl 块方法。** VBC 代码生成的 `compile_module_items_lenient` 可能会静默丢弃函数体中引用了在调用点不可见的跨模块函数的 impl 块方法。被丢弃的方法会在模块加载时以如下形式的警告暴露出来：
 

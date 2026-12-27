@@ -4,7 +4,7 @@ title: Dokumentacja API — układ
 description: Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, układ responsywny.
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "44372f3b56c901c6"
+canonicalSha256: "2fd2c9021da17bf2"
 slug: "/pl/docs/stdlib/term/reference/api-layout"
 status: partial
 status_detail: "core-tests/term/layout/constraint ma częściowe pokrycie w interpreterze; zestawy rect, flex i grid pozostają niezweryfikowane."
@@ -59,7 +59,7 @@ i `total_vertical()` sumują odpowiednie strony.
 Do układu terminala używaj `LayoutConstraint` i `TermLayout`.
 `core.term.layout` reeksportuje także skrócone aliasy `Constraint` i
 `Layout`, jednak gołe `Constraint` i `Layout` istnieją również w innych modułach
-biblioteki standardowej (`core.database.Constraint`, `core.mem.Layout` oraz
+biblioteki standardowej (`core.database.sqlite.native.vtabs.protocol.Constraint`, `core.mem.Layout` oraz
 `core.math.tensor.Layout`). Oś podziału wybiera się przez konstruktor
 (`TermLayout.horizontal()` lub `TermLayout.vertical()`).
 
@@ -182,18 +182,18 @@ między kolumnami; `equal_rows` używa zerowego odstępu.
 ```verum
 mount core.term.layout.shortcuts.*;
 
-fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
-fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
-fn centered(area: Rect, width: Int, height: Int) -> Rect;
-fn equal_columns(area: Rect, n: Int) -> List<Rect>;
-fn equal_rows(area: Rect, n: Int) -> List<Rect>;
-fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
-fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
+public fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
+public fn centered(area: Rect, width: Int, height: Int) -> Rect;
+public fn equal_columns(area: Rect, n: Int) -> List<Rect>;
+public fn equal_rows(area: Rect, n: Int) -> List<Rect>;
+public fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
 ```
 
 ## Układ responsywny {#responsive}
 
-`Breakpoint` to rekord przechowujący minimalną szerokość i etykietę, a cztery
+`Breakpoint` to rekord zawierający pola `public min_width: Int` i `public name: Text` (implementujący `PartialEq`, `Eq`, `Clone` oraz `Debug`), a cztery
 standardowe poziomy są stałymi modułowymi, dzięki czemu aplikacje mogą definiować obok nich własne
 punkty przerwania. `core.term.layout` reeksportuje `Breakpoint`, `MOBILE`,
 `TABLET`, `DESKTOP`, `WIDE`, `current_breakpoint` i `responsive`;
@@ -201,7 +201,7 @@ punkty przerwania. `core.term.layout` reeksportuje `Breakpoint`, `MOBILE`,
 `core.term.layout.responsive`.
 
 ```verum
-public type Breakpoint is { min_width: Int, name: Text };
+public type Breakpoint is { public min_width: Int, public name: Text };
 
 public const MOBILE:  Breakpoint = Breakpoint { min_width:   0, name: "mobile"  };
 public const TABLET:  Breakpoint = Breakpoint { min_width:  80, name: "tablet"  };

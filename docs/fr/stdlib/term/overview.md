@@ -4,7 +4,7 @@ title: Aperçu
 description: "Le framework TUI de Verum — sept couches du terminal brut au moteur d’exécution applicatif."
 locale: "fr"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "698e4cf80d340f98"
+canonicalSha256: "17a2bfd7647e07e0"
 slug: "/fr/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities et core-tests/term/app/accessibility sont complete, core-tests/term/app/command est stable, core-tests/term/raw/escape et core-tests/term/layout/constraint disposent d'une couverture partielle, et core-tests/term/style/color ne comporte qu'une couverture de non-régression sous l'interpréteur ; les autres sous-modules TUI ne sont pas vérifiés."
@@ -34,13 +34,13 @@ flowchart TB
 | Domaine | Verum `core.term` |
 |---|---|
 | **Asynchrone** | `Command.Async(Heap<dyn AppFuture<Msg>>)` et `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`) progressent coopérativement dans la boucle applicative aux côtés des entrées terminal. |
-| **Annulation** | Sur `Command.Quit` ou `Ctrl+C`, les plans actifs de commandes et d'abonnements sont abandonnés, `model.on_quit()` s'exécute et `Terminal.restore()` restaure le curseur, l'écran alternatif et le mode brut. |
+| **Annulation** | Sur `Command.Quit` ou `Ctrl+C`, les plans actifs de commandes et d'abonnements cessent d'être interrogés, `model.on_quit()` s'exécute, `Terminal.restore()` restaure le curseur, l'écran alternatif et le mode brut, et les plans en attente sont abandonnés lorsque la boucle se termine. |
 | **Unicode** | Curseur et largeur par grappe de graphèmes (approximation UAX #11 / UAX #29 / UTS #51) — gère les caractères larges CJK, les marques combinantes, les séquences ZWJ, les surcharges de présentation VS15/VS16 et les drapeaux d'indicateurs régionaux. |
 | **Mise en page** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Niveau 1 (`FlexLayout`) et CSS Grid Niveau 1 (`GridLayout`), plus des raccourcis et points de rupture selon la largeur. |
 | **Style** | Dégradation perceptuelle adaptative CIELAB ; TrueColor → 256 → 16 sans dérive perceptible. |
 | **Graphismes** | Kitty, Sixel, iTerm2 et repli Braille — détectés automatiquement via `TermCapabilities`. |
 | **Rendu différentiel** | Double tampon, saut rapide par ligne, minimisation des déplacements du curseur, sortie synchronisée (Mode 2026). |
-| **Souris / collage / focus** | Souris étendue SGR, collage encadré (Mode 2004), événements de focus (Mode 1004). |
+| **Souris / collage / focus** | Souris étendue SGR, événements de focus (Mode 1004), décodage de collage OSC 52 et `RawTerminal.set_bracketed_paste(Bool)` (bascule du Mode 2004 ; l'encadrement CSI `200~`/`201~` n'est pas encore analysé par `InputParser`). |
 | **Presse-papiers** | Lecture et écriture OSC 52, intégrées dans `core.term.raw.clipboard`. |
 | **Accessibilité** | Zones sémantiques OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 

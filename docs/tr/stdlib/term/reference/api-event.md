@@ -4,7 +4,7 @@ title: "API başvurusu — olaylar"
 description: "Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser ve Modifiers olay türleri ile akışları."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "aac59e775db29994"
+canonicalSha256: "55e18813ed3398fc"
 slug: "/tr/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "Olay türleri, ANSI InputParser ve senkron/asenkron olay akışları core.term.event içinde uygulanmıştır; core-tests/term/event/{keys, types} INVENTORY.md'de doğrulanmamış durumdadır."
@@ -102,7 +102,7 @@ tuşlar `KeyCode` içinde modellenmemiştir.
 ## `Modifiers` {#modifiers}
 
 ```verum
-public type Modifiers is { bits: UInt8 };
+public type Modifiers is { public bits: UInt8 };
 ```
 
 | Yöntem | İmza |
@@ -150,12 +150,12 @@ arasında kısmi girdiyi korur. Bkz. [XTerm fare izleme](https://invisible-islan
 
 ```verum
 public type ResizeEvent is {
-    columns: Int,
-    rows: Int,
+    public columns: Int,
+    public rows: Int,
 };
 ```
 
-`ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent` ile oluşturun.
+`ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent` ile oluşturun ve boyutları genel alanlar ya da `columns(&self) -> Int` ve `rows(&self) -> Int` üzerinden okuyun.
 
 ## `InputParser` {#inputparser}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anel 5 (domínio). Os módulos comuns de erro/tipos/migrações e módulos selecionados de protocolo wire e autenticação do MySQL/PostgreSQL possuem cobertura no interpretador em core-tests/database; o motor SQLite nativo e os caminhos multi-backend ao vivo permanecem parciais ou não verificados."
 locale: "pt-br"
 canonicalId: "stdlib/database"
-canonicalSha256: "da46dd241e343729"
+canonicalSha256: "5cef967c6b945538"
 slug: "/pt-br/docs/stdlib/database"
 ---
 
@@ -20,7 +20,7 @@ backends de banco de dados em Verum puro sob um único namespace:
 
 | Módulo | Papel | Guia dedicado |
 |---|---|---|
-| `core.database.common` | Protocolos independentes de fornecedor (`Adapter`, `Connection`, `Transaction` afim, `Pool<Mode>`, `Row`, `Params`, `PreparedQuery<R, P>`, `DbError`, `RetryPolicy`, `Capability`) | Coberto abaixo |
+| `core.database.common` | Protocolos independentes de fornecedor (`Adapter`, `Connection`, `Transaction` afim, `Pool` com `type Mode` associado, `Row`, `Params`, `PreparedQuery<R, P>`, `DbError`, `RetryPolicy`, `Capability` — monte a partir dos submódulos `protocol`, `pool`, `query`, `error`, `retry`, `capability`) | Coberto abaixo |
 | `core.database.sqlite` | Motor SQLite 3.x embarcado em Verum puro (codinome **loom**, sob `core.database.sqlite.native`) | [Loom — Análise aprofundada do motor SQLite](./database-sqlite-architecture) |
 | `core.database.postgres` | Driver wire PostgreSQL v3 em Verum puro (sem `libpq`) | [`core.database.postgres`](./database-postgres) |
 | `core.database.mysql` | Driver de protocolo binário MySQL 8 em Verum puro (sem `libmysqlclient`) | [`core.database.mysql`](./database-mysql) |
@@ -36,7 +36,7 @@ entre fornecedores) quanto a API do motor embarcado **loom** (`core.database.sql
 | **SQLite ("loom")** | `core.database.sqlite` | Motor embarcado no processo em Verum puro (zero C / `libsqlite3`) | `SqliteApiDbError` (mapeado para `DbError` na fronteira do Spindle) |
 | **PostgreSQL** | `core.database.postgres` | Protocolo wire PostgreSQL v3 em rede (`PgAdapter` / `PgPool`, zero `libpq`) | `DbError` |
 | **MySQL** | `core.database.mysql` | Protocolo binário MySQL 8 em rede (zero `libmysqlclient`) | `DbError` |
-| **Código agnóstico a backend** | `core.database.common` | Genérico sobre os protocolos `Adapter` / `Connection` / `Pool<Mode>` | `DbError` |
+| **Código agnóstico a backend** | `core.database.common.*` | Genérico sobre os protocolos `Adapter` / `Connection` / `Pool` | `DbError` |
 
 ## Início rápido {#quick-start}
 
@@ -102,7 +102,7 @@ percorre cada camada individualmente; o diagrama abaixo apresenta a visão geral
 ```mermaid
 flowchart TD
     L7[L7 API: Database, PreparedStatement, DbError]
-    L6[L6 Session: Connection, SchemaCache, TxMode]
+    L6[L6 Session: SqliteNativeConnection, SchemaCache, TxMode]
     L5[L5 SQL: lexer, parser, resolver, planner, codegen]
     L4[L4 VDBE: register-SSA bytecode VM]
     L3[L3 B-tree: cursors, page layout, balance]
@@ -128,18 +128,16 @@ O loom explicitamente *não* é um silo isolado. Ele utiliza:
 | Primitiva da stdlib | Onde |
 |---------------------|------|
 | `core.encoding.varint` | Codificação varint do SQLite (cabeçalhos de registro, rowids) |
-| `core.collections.{btree, map}` | Mapas ordenados em memória (tabelas temporárias, ordenação) |
-| `core.collections.list`, `core.collections.map` | Buffers de página próprios e busca por número de página no cache do pager |
-| `core.async.{nursery, channel}` | Caixa de correio do ator pager + worker do checkpointer |
-| `core.runtime.supervisor` | Supervisão do pager + checkpointer |
-| `core.tracing`, `core.metrics` | Observabilidade |
-| `core.sys.locking`, `core.sys.durability` | E/S de plataforma, bloqueios POSIX, `fsync` / `fdatasync` |
+| `core.collections.list`, `core.collections.map` | Buffers de página próprios, armazenamento de linhas e busca por número de página no cache do pager |
+| `core.sys.common` + plataforma `core.sys.{linux, darwin, windows}` | E/S de arquivos da plataforma, bloqueios consultivos e `fsync` / `fdatasync` dentro de `l0_vfs` |
+| `core.database.sqlite.native.observability` | `MetricRegistry` integrado e exportador JSON-lines |
 
 ## Abrindo um banco de dados {#opening-a-database}
 
 `Database.from_connection(connection)` assume a posse de uma `SqliteNativeConnection` aberta, preservando seu modo de acesso e qualquer transação ativa.
 
 ```verum
+mount core.database.sqlite.native.l4_vdbe.{Register};
 mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError,
     open_memory_db, open_admin};
 mount core.database.sqlite.native.l6_session.{ConnectionMode};
@@ -154,8 +152,8 @@ fn example() -> Result<(), SqliteApiDbError> {
 
     let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id")?;
     for row in rows.iter() {
-        let _id = row[0].as_int();
-        let _name = row[1].as_text();
+        let _id = match &row[0] { Register.RInt(n) => *n, _ => 0 };
+        let _name = match &row[1] { Register.RText(s) => s.clone(), _ => Text.new() };
     }
     Result.Ok(())
 }
@@ -169,9 +167,11 @@ fn example() -> Result<(), SqliteApiDbError> {
 | `ConnectionMode.CmWrite` | Sim | Sim | — |
 | `ConnectionMode.CmAdmin` | Sim | Sim | Sim |
 
-Tentar executar uma operação acima da sua capacidade falha imediatamente com
-`SqliteApiDbError.DbReadonly` ou `SqliteApiDbError.DbAuthDenied` — reportado
-*antes* que a instrução chegue à VDBE, para que nenhum efeito parcial possa vazar.
+Tentar executar uma operação DDL (`CREATE TABLE`, `DROP TABLE`, `CREATE INDEX`)
+sem `CmAdmin` falha antes da execução na VDBE com
+`SqliteApiDbError.DbAuthDenied`; tentativas de escrita em conexões `CmRead` são
+rejeitadas no writeback (`publish_rows`) com `SqliteApiDbError.DbReadonly`
+antes que qualquer mutação de linha seja confirmada.
 
 ## L7 — API pública {#l7-public-api}
 
@@ -443,9 +443,11 @@ os IDs de linha com sinal distintos.
 ### Fachada do adaptador Spindle {#spindle-adapter-façade}
 
 `core.database.sqlite.SqliteConnection` adapta handles explícitos de transação,
-backup, hooks, PRAGMAs e operações de blob para `core.database.common.error.DbError`.
-Use `begin_tx`, `commit_tx` e `rollback_tx` no adaptador. Use
-`core.database.sqlite.native.l7_api.Database` para trabalho transacional com escopo.
+backup on-line (`backup_init` / `backup_step` / `backup_finish` / `backup_to_path`),
+hooks e PRAGMAs para `core.database.common.error.DbError`. Use `begin_tx`,
+`commit_tx` e `rollback_tx` no adaptador, e use
+`core.database.sqlite.native.l7_api.Database` diretamente para trabalho
+transacional com escopo e operações incrementais de BLOB (`blob_*`).
 
 ### Pools de conexão e liberação {#connection-pools-and-release}
 
@@ -601,7 +603,7 @@ referenciada correspondente. O adaptador PostgreSQL lê esses pares na ordem da
 restrição, inclusive quando a chave estrangeira nomeia as colunas referenciadas
 em uma ordem diferente da do índice único.
 
-O SQLite expõe `introspect(&mut conn)` em `core.database.sqlite.introspect`.
+O SQLite expõe `introspect(&conn)` (tomando `&SqliteConnection` emprestado) em `core.database.sqlite.introspect`.
 Ele lê a versão do motor a partir de `sqlite_version()` e verifica a classe de
 armazenamento e a posição dos campos de catálogo. Uma versão ausente, uma linha
 malformada ou uma tabela conhecida sem metadados de coluna retorna um erro de
@@ -731,7 +733,7 @@ correspondentes.
 | Backend | Finalidade |
 |---------|------------|
 | `MemDbVfs` | Puramente em memória para bancos `:memory:` e execuções de DST |
-| `MockVfs` | Injeção de falhas — `pwrite_returns_short`, `fsync_fails`, atrasos agendados — para testes de determinismo |
+| `MockVfs` | Injeção de falhas — `inject_crash_after_fsync(n)`, `inject_partial_write(offset, bytes)`, `set_disk_full_after(cap_bytes)`, `power_cycle()`, `num_blobs()` — para testes de determinismo |
 | `PosixVfs` | Backend Linux / macOS (`@cfg(any(target_os = "linux", target_os = "macos"))`); `open` + `pread` + `pwrite` + `fsync` + bloqueio consultivo POSIX |
 | `Win32Vfs` | Backend Windows (`@cfg(target_os = "windows")` em `l0_vfs/win32_vfs.vr`); VFS síncrono de handle de arquivo do Windows reexportando `file_vfs.{FileVfs, DatabaseFile}` |
 
@@ -772,7 +774,8 @@ uma caixa de correio tipada, o que significa:
 
 Registros codificados em varint com as regras de coerção de "afinidade de tipo"
 do SQLite (`TEXT`, `NUMERIC`, `INTEGER`, `REAL`, `BLOB`). A ordenação (collation)
-é conectável via o protocolo `Collation`; `BINARY`, `NOCASE` e `RTRIM` acompanham
+é conectável via a estrutura de registro `Collation` (`CollationKind`,
+`UserCollationFn` e `CollationRegistry`); `BINARY`, `NOCASE` e `RTRIM` acompanham
 a distribuição padrão.
 
 ## L4 — VDBE {#l4-vdbe}
@@ -783,10 +786,10 @@ por L5 executam em L4 via `PreparedStatement.step()`, que retorna um destes caso
 
 ```verum
 public type StepResult is
-    | Done                     // instrução concluída
-    | Row(Int, Int)            // início da linha + contagem de colunas; chame column(i) para ler
-    | Yield                    // suspensão de corrotina (CTE recursivo, triggers)
-    | ExecError(Int, Text);    // código de erro estendido do SQLite + mensagem
+    | Done                              // instrução concluída
+    | Row(reg_start: Int, n_cols: Int)  // início da linha + contagem de colunas; chame column(i) para ler
+    | Yield                             // suspensão de corrotina (CTE recursivo, triggers)
+    | ExecError(code: Int, msg: Text);  // código de erro estendido do SQLite + mensagem
 ```
 
 O pipeline SSA opcional eleva um programa de registradores com
@@ -827,14 +830,14 @@ fallback em vez de falhar no meio da consulta.
 
 ## L6 — Sessão {#l6-session}
 
-`Connection` mantém:
+`SqliteNativeConnection` mantém:
 
 - o `SqliteFile` aberto (via L0)
 - o handle do pager (referência de ator)
 - um `SchemaCache` — catálogo em memória de tabelas / índices / triggers,
   atualizado por DDL
-- máquina de estados de transação (`TxState.Autocommit` / `Deferred` /
-  `Immediate` / `Exclusive`)
+- estado de transação (`TxState` rastreando `TxMode.TmAutocommit` / `TmDeferred` /
+  `TmImmediate` / `TmExclusive`)
 
 `PreparedStatement.sql_text()` toma emprestado o SQL original do programa
 compilado. Ele preserva espaços em branco e comentários entre reinicializações
@@ -866,22 +869,11 @@ cursor impuser a restrição.
 
 ## Observabilidade {#observability}
 
-Cada camada emite spans de rastreamento:
-
-| Camada | Nome do span |
-|--------|--------------|
-| L7 | `db.prepare`, `db.execute`, `db.query` |
-| L5 | `sql.compile`, `sql.plan` |
-| L4 | `vdbe.run`, `vdbe.opcode.<NAME>` (condicional a SQLITE_DEBUG) |
-| L1 | `pager.read`, `pager.write`, `pager.checkpoint`, `wal.append` |
-| L0 | `vfs.read`, `vfs.write`, `vfs.fsync` |
-
-Contadores de métricas:
-
-- `db_query_total{kind="select|dml|ddl|tx"}`
-- `db_query_duration_seconds` (histograma)
-- `pager_cache_hits_total`, `pager_cache_misses_total`, `pager_wal_frames_total`
-- `wal_checkpoint_duration_seconds`
+`core.database.sqlite.native.observability` fornece um `MetricRegistry`
+autônomo e um exportador `json_lines()` para métricas SQLite em nível de
+aplicação. A emissão automática de spans `core.tracing` e de contadores
+`core.metrics` nas camadas L0–L7 ainda não está conectada aos caminhos de
+execução do motor.
 
 ## Inventário de catálogos {#catalogue-inventory}
 
@@ -905,10 +897,10 @@ Os catálogos são organizados por tópico:
 | **Internos de Pager, WAL e árvore B** | `pager_state_machine`, `mmap_region_api`, `checkpoint_frame_range`, `wal_index`, `wal_frame_layout`, `wal2_mode_api`, `walblock`, `journal_header_api`, `journal_size_limit_api`, `subjournal_api`, `hot_journal_detector`, `lookaside_allocator_api`, `lookaside_two_size_api`, `freelist_api`, `overflow_page_api`, `master_btree_meta`, `btree_balance_invariant`, `btree_cell_parse_api`, `btree_seek_op_codes`, `btree_balance_strategy`, `vfs_xshm_methods`, `xshm_barrier_doc`, `xfilecontrol_opcodes`, `xfilter_argv_api`, `lock_modes`, `iocap_flags` |
 | **Sessão, changeset e RBU** | `session_api`, `changeset_iter`, `changegroup`, `rebaser`, `rbu`, `recover`, `changeset_op_codes`, `changeset_apply_policy`, `snapshot_api`, `snapshot_get_open_api`, `snapshot_isolation_api`, `dbpage_vtab_api` |
 | **Extensões JSON1, FTS5 e R-tree** | `json_path_api`, `json_each_api`, `json1_fn_taxonomy`, `jsonb_binary_format`, `json_patch_merge_api`, `json_subtype`, `fts5_api`, `fts5_auxiliary_api`, `fts5_ranking_api`, `fts5_offsets_fn_api`, `tokenizer_interface_api`, `rtree_index_info`, `rtree_geom`, `bloom_filter_api` |
-| **Codificação, valores e ordenações** | `varint_encode_api`, `serial_type_api`, `record_*`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `unicode_class_collations`, `utf16_codec` |
+| **Codificação, valores e ordenações** | `serial_type_api`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `utf16_codec` |
 | **Superfície DDL e DML** | `alter_table_api`, `compound_select_api`, `insert_on_conflict_api`, `update_from_api`, `vacuum_into_api`, `vacuum_truncate_api`, `incremental_vacuum_api`, `truncate_optimization`, `default_value_api`, `unique_constraint_api`, `partial_index_api`, `expr_index_api`, `generated_col_api`, `virtual_column_api`, `cte_api`, `recursive_cte_queue`, `upsert_api`, `returning_clause_api`, `returning_clause_shape`, `case_when_api`, `view_variants_api`, `drop_view_api`, `drop_modules_keepset_api`, `trigger_action_api`, `deferred_fk_api`, `fk_trigger_interaction`, `fkey_check_api`, `check_tri_valued_api`, `having_clause_api`, `nullif_coalesce_api`, `row_value_api`, `limit_clause_validator`, `order_by_term_api`, `window_frame_api`, `window_partition_api`, `full_outer_join_api` |
-| **Diagnóstico e introspecção** | `dbstatus_op_codes`, `db_status_api`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `eqp_node_emitter`, `bytecode_vtab_row_shape`, `random_vtab_api`, `random_bytes_stream_api`, `dbsig_path_helper`, `print_format_api`, `printf_api`, `sqlite3_str_builder_api`, `bytecode_vtab_api`, `column_origin_name_api` |
-| **Catálogos adicionais de API e runtime** | `sqlar_api`, `csv_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `shm_flags`, `access_flags`, `sync_flags`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` |
+| **Diagnóstico e introspecção** | `dbstatus_op_codes`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `eqp_node_emitter`, `random_vtab_api`, `random_bytes_stream_api`, `printf_api`, `sqlite3_str_builder_api`, `column_origin_name_api` |
+| **Catálogos adicionais de API e runtime** | `sqlar_api`, `csv_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `shm_flags`, `access_flags`, `sync_flags`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api` |
 
 O construtor de strings do SQLite contabiliza bytes. Se uma anexação exceder seu
 limite, o construtor mantém o conteúdo anterior e reporta `SQLITE_TOOBIG`.
@@ -1012,25 +1004,17 @@ Duas barreiras de CI impõem os invariantes mais críticos:
   página única `page_roundtrip.vr` foi concluído; ele não estabelece cobertura
   multipágina.
 
-* **`PosixVfs`** — caminhos apoiados por arquivo passam por `safe_open_raw` para
-  evitar uma recursão do interpretador de Nível 0 na coerção de parâmetro
-  `&[Byte]`. As primitivas L0 (`random_bytes`, `current_time`, `file_size`,
-  `truncate`, `access`) são conectadas a chamadas de sistema do SO juntamente
-  com `core.sys.locking` e `core.sys.durability`. `MappedFileShm` retém regiões
-  marcadas por caminho em memória local do processo; compartilhamento via `mmap`
-  apoiado em arquivo do SO do índice WAL entre processos independentes está
-  indisponível.
+* **`PosixVfs`** — reexporta `file_vfs.{FileVfs as PosixVfs, DatabaseFile as PosixFile}` respaldado por `core.sys.common` e vinculações de chamada de sistema/`libSystem` da plataforma (`random_bytes`, `current_time`, `file_size`, `truncate`, `access`). `MappedFileShm` retém regiões marcadas por caminho em memória local do processo; compartilhamento via `mmap` apoiado em arquivo do SO do índice WAL entre processos independentes está indisponível.
 
 * **Paridade de formato de arquivo com C-SQLite** — uma estrutura de diagnóstico
   abre arquivos SQLite 3.x pelo caminho VFS, enquanto a compatibilidade completa
   de ponta a ponta `parse_header → schema_walker → SELECT` entre arquivos
   SQLite externos arbitrários é parcial.
 
-* **Coerção de parâmetro `&[T]` do interpretador VBC** — o interpretador de
-  Nível 0 pode atingir limites de recursão ao passar uma fatia como argumento
-  de função. Contorno: fornecer uma entrada paralela `_raw` que recebe `&Byte`
-  em vez de `&[Byte]`; `PosixVfs.open` passa por `safe_open_raw` por esse
-  motivo.
+* **Coerção de parâmetro `&[T]` do interpretador VBC** — ao escrever pontes de
+  chamadas de sistema de baixo nível no Nível 0, prefira `&Byte` + ponteiros de
+  comprimento explícito em vez de coerções de fatia `&[Byte]` profundamente
+  aninhadas caso surjam limites de recursão.
 
 * **Métodos de bloco `implement` entre módulos da biblioteca padrão.** O
   `compile_module_items_lenient` do codegen VBC pode descartar silenciosamente

@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ環境において core-tests/term/raw/capabilities および core-tests/term/app/accessibility は complete、core-tests/term/app/command は stable、core-tests/term/raw/escape および core-tests/term/layout/constraint は partial カバレッジを、core-tests/term/style/color は regression-only カバレッジを持ちます。残りのイベント、レンダリング、ウィジェット、およびアプリループスイートは unverified です。"
 locale: "ja"
 canonicalId: "stdlib/term"
-canonicalSha256: "422ebe3a7f64b429"
+canonicalSha256: "c1cbe0bb51882dc3"
 slug: "/ja/docs/stdlib/term"
 ---
 
@@ -18,7 +18,7 @@ slug: "/ja/docs/stdlib/term"
 Layer 6  アプリフレームワーク       Model, run, run_async, Command, Subscription, プロンプト, OSC 133 ゾーン
 Layer 5  ウィジェットライブラリ     19 種類のウィジェット (Block, Paragraph, SelectableList, Table, TextArea, Dropdown, Split, ...)
 Layer 4  レイアウトエンジン         Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout
-Layer 3  レンダリングエンジン       Cell, Buffer, Frame, DiffRender, Viewport, Terminal
+Layer 3  レンダリングエンジン       Cell, Buffer, Frame, flush_diff, Viewport, Terminal
 Layer 2  スタイルと色               Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Layer 1  イベントシステム           Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Layer 0  Raw 端末 I/O               RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
@@ -31,7 +31,7 @@ Layer 0  Raw 端末 I/O               RawTerminal, TerminalMode, TerminalSize, E
 `RawTerminal` は `Read + Write` を拡張するプロトコルであり、`PosixTerminal`（Linux/macOS）および `WindowsTerminal`（Windows）によって実装されます。`Terminal.backend_mut()` はアクティブなバックエンドを排他的に借用します。
 
 - Windows では、`WindowsTerminal` を構築すると stdin/stdout のコンソールモードを照会し、いずれかのハンドルがリダイレクトされている場合は `StreamError` を返します。バッファリングされた書き込みは、部分フラッシュ後に未確認応答の最初のバイトから再開します。
-- macOS では、`core.term.raw.get_terminal_size(fd)` がウィンドウグリッドを読み取ります（ピクセル寸法がゼロの場合は `Maybe.None`、未サポートの場合は `StreamError` を返します）。
+- Linux および macOS では、`core.term.raw.get_terminal_size(fd)` がウィンドウグリッドを読み取ります（ピクセル寸法がゼロの場合は `Maybe.None`、未サポートの場合は `StreamError` を返します）。
 - `core.term.raw.screen.query_cursor_position(fd)` は DSR を送信して 0 始まりの `(row, column)` 座標を返します（raw モード必須。不正な応答に対しては `InvalidData` を返し、100 ms でタイムアウトします）。
 - `core.term.raw.query_background_color(fd)` は OSC 11 を送信し、同じデッドラインのもとで `Maybe<QueryRgb>`（`r`、`g`、`b` の 8 ビットフィールド）を返します。終端記号として BEL または ST を受け付けます。
 
@@ -97,8 +97,8 @@ public type KeyCode is
 
 public type KeyEventKind is Press | Release | Repeat;
 
-public type Modifiers is { bits: UInt8 };
-// 定数: Modifiers.SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
+public type Modifiers is { public bits: UInt8 };
+// 定数: Modifiers.NONE, .SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
 // メソッド: m.contains(flag) -> Bool, m.is_empty() -> Bool
 
 public type MouseEvent is {
@@ -243,7 +243,7 @@ fn render_line() -> Text {
 
 - `Buffer.set_string` は複数列幅の書記素と継続セルを自動的に書き込み、次の列位置を返します。信頼できない座標でインデックス参照する前に `in_bounds(x, y)` を確認してください。
 - `Frame` は `size() -> Rect`、`width()`、`height()`、`render_widget(&mut self, widget: &(dyn Widget), area: Rect)`、`render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`、`buffer_mut(&mut self) -> &mut Buffer`、および `set_cursor(x, y)` を公開します。
-- `Viewport` は `Fullscreen`、`Inline { height }`、または `Fixed { area }` を選択します。`Terminal.new()` は端末を開き、`draw` はサポートされている場合に同期出力（Mode 2026）を使用して新しいフレームとフロントバッファの差分を描画します。
+- `Viewport` は `Fullscreen`、`Inline { height }`、または `Fixed { area }` を選択します。`Terminal.new()` は端末を開き、`draw` は同期出力（Mode 2026: `begin_sync()` / `end_sync()`）でラップして新しいフレームとフロントバッファの差分を描画します。
 
 ---
 
@@ -284,7 +284,7 @@ public type Styled is protocol {
 
 ### 全 19 種類の組み込みウィジェット {#all-19-built-in-widgets}
 
-`core.term.widget` と `core.term` の双方から再エクスポートされます（4 つの短縮再エクスポートエイリアスを含む：`TextSpan as Span`、`TableRow as Row`、`TermGauge as Gauge`、`TermSplit as Split`）。
+19 種類のウィジェット構造体とその状態型は `core.term.widget` と `core.term` の双方から再エクスポートされます（4 つの短縮エイリアスを含む：`TextSpan as Span`、`TableRow as Row`、`TermGauge as Gauge`、`TermSplit as Split`。正式名 `TextSpan`、`TableRow`、`TermGauge` はそれぞれのリーフサブモジュールにあり、`CanvasMode` などの関連列挙型は `core.term.widget` に定義されています）：
 
 | ウィジェット | 状態型 | 主なビルダーと備考 |
 | --- | --- | --- |
@@ -309,7 +309,7 @@ public type Styled is protocol {
 | `Notification` | ステートレス | `Notification.info(msg)` / `.warning(msg)` / `.error(msg)` / `.success(msg)`、`.title(t).width(40)` |
 
 :::note{title="名前の曖昧性解消：TextSpan と Span"}
-`core.term.widget.paragraph` では、インラインのスタイル付きラン型は `TextSpan` という名前です（`core.term.widget` および `core.term` からは `Span` として再エクスポートされます）。`core.meta.span.Span` および `core.tracing.data.Span` も短縮名 `Span` を共有しているため、TUI コードをトレーシングやメタモジュールと組み合わせる場合は `core.term.widget.paragraph` から `TextSpan` をマウントすることを推奨します。
+`core.term.widget.paragraph` では、インラインのスタイル付きラン型は `TextSpan` という名前です（`core.term.widget` および `core.term` からは `Span` として再エクスポートされます）。`core.tracing.data.Span` も短縮名 `Span` を共有しているため、TUI コードをトレーシングモジュールと組み合わせる場合は `core.term.widget.paragraph` から `TextSpan` をマウントすることを推奨します。
 :::
 
 ---
@@ -321,20 +321,20 @@ Layer 6 は The Elm Architecture（TEA）を実装しています：`Model`、`C
 ```verum
 public type Model is protocol {
     type Msg;
-    fn init(&self) -> Command<Self.Msg>;
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;
-    fn subscriptions(&self) -> Subscription<Self.Msg>;
-    fn on_quit(&mut self);
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
 - **コマンドビルダー**（`core.term.app` 内の自由関数）：`none()`、`perform(f)`、`task(fut)`、`batch(cmds)`、`sequence(cmds)`、`tick(delay, f)`、`quit()`。
 - **サブスクリプションビルダー**（`core.term.app` 内の自由関数、`Command` と名前が衝突する箇所にはエイリアス）：`sub_none()`、`interval(period, f)`、`every(period, f)`、`once(delay, f)`、`sub_from_stream(stream)`、`sub_batch(subs)`。
 - **エントリポイント：**
-  - `run<M: Model>(model: M) -> IoResult<()>` — 内部で非同期ランタイムを駆動する同期エントリ。
-  - `run_async<M: Model>(model: M) -> IoResult<()>` — `select` や `join` を介して他の Future と並べて埋め込むための非同期エントリ。
+  - `run<M: Model>(model: M) -> IoResult<()>` — 協調的ポーリングループを実行する同期エントリ（`noop_context()` でポーリングされる `AppPlan` キュー + 同期 `EventStream`）。
+  - `run_async<M: Model>(model: M) -> IoResult<()>` — 同じ同期ポーリングループに委譲する `async fn` ラッパー（現時点では外部エグゼキュータへ制御を譲らず呼び出しスレッドをブロックします）。
 
 ### 完全なカウンターの例 {#complete-counter-example}
 
@@ -425,10 +425,13 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 
 | サブモジュール | ステータス | 適合性スイート |
 | --- | --- | --- |
+| `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
+| `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
+| `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
 | `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
 | `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.{event, render, widget, app}` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.{event, render, widget}` および残りの `core.term.app` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## 関連項目 {#see-also}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.term 架构的横向对比概览；逐子模块一致性状态记录于 core.term 参考页面。"
 locale: "zh"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "a62be09ac93c1a44"
+canonicalSha256: "f723e0742a0855fb"
 slug: "/zh/docs/stdlib/term/comparisons"
 ---
 
@@ -68,7 +68,7 @@ fn main() {
 ## Verum 的优势 {#what-verum-does-better}
 
 - **开箱即用的图形支持。** 根据 `TermCapabilities` 自动选择 Kitty + Sixel + iTerm2 + Braille 回退方案。
-- **结构化异步。** `task(future)` 运行在支撑 `core.async` 的同一运行时上；退出时自动接线取消逻辑。
+- **结构化异步。** `task(fut)` 接收在 UI 循环中与 `Subscription` 计划协作步进的 `AppFuture<Msg>` 值；退出时待处理的计划会停止轮询并干净地丢弃。
 - **感知色彩适配。** 在 16 色终端下，朴素 RGB 距离会发生偏差，而 CIELAB 色彩距离能给出准确的颜色降级。
 - **完整的 Flex + Grid。** 除 `TermLayout` 约束布局外，Verum 还内置了 CSS Flexbox Level 1（`FlexLayout`）以及带有 `Fr` 单位和 `MinMax` 的 CSS Grid Level 1（`GridLayout`）。
 - **端到端强类型。** `Command<Msg>` 与 `Subscription<Msg>` 均由应用自身的 `Msg` 类型参数化，而非无类型载荷。

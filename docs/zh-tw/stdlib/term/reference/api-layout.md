@@ -4,7 +4,7 @@ title: API 參考 — 版面配置
 description: "Rect、LayoutConstraint、TermLayout、Flex、FlexLayout、GridLayout 與響應式設計。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "44372f3b56c901c6"
+canonicalSha256: "2fd2c9021da17bf2"
 slug: "/zh-tw/docs/stdlib/term/reference/api-layout"
 status: partial
 status_detail: "在直譯器下，core-tests/term/layout/constraint 具部分涵蓋率；rect、flex 與 grid 測試套件仍未驗證。"
@@ -47,7 +47,7 @@ fn main() {
 
 ## `LayoutConstraint` {#layoutconstraint}
 
-終端機版面配置請使用 `LayoutConstraint` 與 `TermLayout`。`core.term.layout` 亦重新匯出簡寫別名 `Constraint` 與 `Layout`，不過單純的 `Constraint` 與 `Layout` 名稱也存在於其他標準程式庫模組中（`core.database.Constraint`、`core.mem.Layout` 與 `core.math.tensor.Layout`）。請透過建構子選擇分割軸向（`TermLayout.horizontal()` 或 `TermLayout.vertical()`）。
+終端機版面配置請使用 `LayoutConstraint` 與 `TermLayout`。`core.term.layout` 亦重新匯出簡寫別名 `Constraint` 與 `Layout`，不過單純的 `Constraint` 與 `Layout` 名稱也存在於其他標準程式庫模組中（`core.database.sqlite.native.vtabs.protocol.Constraint`、`core.mem.Layout` 與 `core.math.tensor.Layout`）。請透過建構子選擇分割軸向（`TermLayout.horizontal()` 或 `TermLayout.vertical()`）。
 
 ```verum
 public type LayoutConstraint is
@@ -166,21 +166,21 @@ public type GridLayout is {
 ```verum
 mount core.term.layout.shortcuts.*;
 
-fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
-fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
-fn centered(area: Rect, width: Int, height: Int) -> Rect;
-fn equal_columns(area: Rect, n: Int) -> List<Rect>;
-fn equal_rows(area: Rect, n: Int) -> List<Rect>;
-fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
-fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
+public fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
+public fn centered(area: Rect, width: Int, height: Int) -> Rect;
+public fn equal_columns(area: Rect, n: Int) -> List<Rect>;
+public fn equal_rows(area: Rect, n: Int) -> List<Rect>;
+public fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
 ```
 
 ## 響應式設計 {#responsive}
 
-`Breakpoint` 是一個帶有最小寬度與標籤的記錄型別，而四個標準層級則是模組常數，讓應用程式可以在旁定義自訂斷點。`core.term.layout` 重新匯出了 `Breakpoint`、`MOBILE`、`TABLET`、`DESKTOP`、`WIDE`、`current_breakpoint` 與 `responsive`；`matches_breakpoint` 與 `responsive4` 則從 `core.term.layout.responsive` 匯入。
+`Breakpoint` 是一個帶有 `public min_width: Int` 與 `public name: Text` 的記錄型別（實作了 `PartialEq`、`Eq`、`Clone` 與 `Debug`），而四個標準層級則是模組常數，讓應用程式可以在旁定義自訂斷點。`core.term.layout` 重新匯出了 `Breakpoint`、`MOBILE`、`TABLET`、`DESKTOP`、`WIDE`、`current_breakpoint` 與 `responsive`；`matches_breakpoint` 與 `responsive4` 則從 `core.term.layout.responsive` 匯入。
 
 ```verum
-public type Breakpoint is { min_width: Int, name: Text };
+public type Breakpoint is { public min_width: Int, public name: Text };
 
 public const MOBILE:  Breakpoint = Breakpoint { min_width:   0, name: "mobile"  };
 public const TABLET:  Breakpoint = Breakpoint { min_width:  80, name: "tablet"  };

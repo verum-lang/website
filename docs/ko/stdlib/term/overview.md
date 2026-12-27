@@ -4,7 +4,7 @@ title: "개요"
 description: "원시 터미널부터 애플리케이션 런타임까지 7개 계층으로 구성된 Verum TUI 프레임워크를 소개합니다."
 locale: "ko"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "698e4cf80d340f98"
+canonicalSha256: "17a2bfd7647e07e0"
 slug: "/ko/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities와 core-tests/term/app/accessibility는 complete 상태이고, core-tests/term/app/command는 stable 상태이며, 인터프리터 환경에서 core-tests/term/raw/escape 및 core-tests/term/layout/constraint는 partial 커버리지를, core-tests/term/style/color는 regression-only 커버리지를 갖추고 있습니다. 나머지 TUI 하위 모듈은 미검증 상태입니다."
@@ -31,13 +31,13 @@ flowchart TB
 | 영역 | Verum `core.term` |
 |---|---|
 | **비동기** | `Command.Async(Heap<dyn AppFuture<Msg>>)`와 `Subscription`(`Interval`, `Every`, `Once`, `StreamSub`, `Batch`)이 터미널 입력과 함께 애플리케이션 루프 내부에서 협력적으로 실행(step)됩니다. |
-| **취소 및 정리** | `Command.Quit` 또는 `Ctrl+C` 시 활성 명령과 구독 계획이 해제되고 `model.on_quit()`이 실행되며 `Terminal.restore()`가 커서, 대체 화면, 원시 모드를 복원합니다. |
+| **취소 및 정리** | `Command.Quit` 또는 `Ctrl+C` 시 활성 명령과 구독 계획의 폴링이 중단되고 `model.on_quit()`이 실행되며 `Terminal.restore()`가 커서, 대체 화면, 원시 모드를 복원하고 루프가 반환될 때 대기 중인 계획이 해제(drop)됩니다. |
 | **유니코드** | 자소 클러스터(grapheme-cluster) 커서 및 너비 계산(UAX #11 / UAX #29 / UTS #51 근사) — CJK 전각 문자, 결합 기호, ZWJ 시퀀스, VS15/VS16 표시 재정의, 지역 지시자 국기 이모지를 처리합니다. |
 | **레이아웃** | `TermLayout`(`LayoutConstraint`), CSS Flexbox Level 1(`FlexLayout`), CSS Grid Level 1(`GridLayout`)과 단축 함수 및 너비 브레이크포인트를 제공합니다. |
 | **스타일** | CIELAB 지각 기반 적응형 색상 다운스케일링을 통해 TrueColor → 256 → 16색 변환 시 지각적 왜곡을 방지합니다. |
 | **그래픽** | Kitty, Sixel, iTerm2 및 Braille 폴백을 지원하며 `TermCapabilities`로 자동 감지합니다. |
 | **Diff 렌더링** | 이중 버퍼링, 행 단위 고속 스킵 경로, 커서 이동 최소화, 동기화 출력(Mode 2026)을 지원합니다. |
-| **마우스 / 붙여넣기 / 포커스** | SGR 확장 마우스, 브래킷 붙여넣기(Mode 2004), 포커스 이벤트(Mode 1004)를 지원합니다. |
+| **마우스 / 붙여넣기 / 포커스** | SGR 확장 마우스, 포커스 이벤트(Mode 1004), OSC 52 붙여넣기 디코딩, `RawTerminal.set_bracketed_paste(Bool)`(Mode 2004 토글; CSI `200~`/`201~` 프레이밍은 `InputParser`에서 아직 파싱되지 않음)를 지원합니다. |
 | **클립보드** | `core.term.raw.clipboard`에 OSC 52 읽기 및 쓰기가 내장되어 있습니다. |
 | **접근성** | OSC 133 시맨틱 영역(`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`)을 지원합니다. |
 

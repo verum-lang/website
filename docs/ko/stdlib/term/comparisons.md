@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.term 아키텍처에 대한 비교 개요이며, 하위 모듈별 적합성은 core.term 레퍼런스 페이지에서 추적합니다."
 locale: "ko"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "a62be09ac93c1a44"
+canonicalSha256: "f723e0742a0855fb"
 slug: "/ko/docs/stdlib/term/comparisons"
 ---
 
@@ -69,7 +69,7 @@ fn main() {
 ## Verum의 강점 {#what-verum-does-better}
 
 - **기본 내장 그래픽.** `TermCapabilities`로부터 Kitty + Sixel + iTerm2 + 점자(Braille) 폴백이 자동으로 선택됩니다.
-- **구조화된 비동기.** `task(future)`는 `core.async`를 뒷받침하는 동일한 런타임에서 실행되며, 종료 시 취소가 자동으로 연결됩니다.
+- **구조화된 비동기.** `task(fut)`는 UI 루프 내부에서 `Subscription` 계획과 함께 협력적으로 실행(step)되는 `AppFuture<Msg>` 값을 받으며, 종료 시 대기 중인 계획은 폴링을 중단하고 깔끔하게 해제(drop)됩니다.
 - **지각 기반 색상 적응.** CIELAB 색차 거리는 단순 RGB 거리가 어긋나는 16색 셸에서도 충실한 폴백 색상을 제공합니다.
 - **완전한 Flex + Grid.** `TermLayout` 제약과 함께 Verum은 `Fr` 단위와 `MinMax`를 갖춘 CSS Flexbox Level 1 (`FlexLayout`) 및 CSS Grid Level 1 (`GridLayout`)을 제공합니다.
 - **종단 간 강한 타입 지정.** `Command<Msg>`와 `Subscription<Msg>`은 타입이 없는 페이로드 대신 애플리케이션의 `Msg` 타입으로 매개변수화됩니다.

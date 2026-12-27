@@ -55,7 +55,7 @@ and `total_vertical()` sum the corresponding sides.
 Use `LayoutConstraint` and `TermLayout` for terminal layout.
 `core.term.layout` also re-exports shorthand aliases `Constraint` and
 `Layout`, though bare `Constraint` and `Layout` also exist in other stdlib
-modules (`core.database.Constraint`, `core.mem.Layout`, and
+modules (`core.database.sqlite.native.vtabs.protocol.Constraint`, `core.mem.Layout`, and
 `core.math.tensor.Layout`). Choose the split axis via the constructor
 (`TermLayout.horizontal()` or `TermLayout.vertical()`).
 
@@ -178,18 +178,18 @@ between columns; `equal_rows` uses zero spacing.
 ```verum
 mount core.term.layout.shortcuts.*;
 
-fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
-fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
-fn centered(area: Rect, width: Int, height: Int) -> Rect;
-fn equal_columns(area: Rect, n: Int) -> List<Rect>;
-fn equal_rows(area: Rect, n: Int) -> List<Rect>;
-fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
-fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
+public fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
+public fn centered(area: Rect, width: Int, height: Int) -> Rect;
+public fn equal_columns(area: Rect, n: Int) -> List<Rect>;
+public fn equal_rows(area: Rect, n: Int) -> List<Rect>;
+public fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
 ```
 
 ## Responsive
 
-`Breakpoint` is a record carrying a minimum width and a label, and the four
+`Breakpoint` is a record carrying `public min_width: Int` and `public name: Text` (implementing `PartialEq`, `Eq`, `Clone`, and `Debug`), and the four
 standard tiers are module constants so applications can define custom
 breakpoints beside them. `core.term.layout` re-exports `Breakpoint`, `MOBILE`,
 `TABLET`, `DESKTOP`, `WIDE`, `current_breakpoint`, and `responsive`;
@@ -197,7 +197,7 @@ breakpoints beside them. `core.term.layout` re-exports `Breakpoint`, `MOBILE`,
 `core.term.layout.responsive`.
 
 ```verum
-public type Breakpoint is { min_width: Int, name: Text };
+public type Breakpoint is { public min_width: Int, public name: Text };
 
 public const MOBILE:  Breakpoint = Breakpoint { min_width:   0, name: "mobile"  };
 public const TABLET:  Breakpoint = Breakpoint { min_width:  80, name: "tablet"  };

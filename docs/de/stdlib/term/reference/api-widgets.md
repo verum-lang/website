@@ -2,7 +2,7 @@
 sidebar_position: 1
 locale: "de"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c9791d96a319f9e4"
+canonicalSha256: "852dd69adc3bba46"
 slug: "/de/docs/stdlib/term/reference/api-widgets"
 title: "API-Referenz — Widgets"
 description: "Vollständige Signaturreferenz für jedes Widget in core.term.widget."
@@ -12,15 +12,18 @@ status_detail: "Alle 19 integrierten Widgets sind in core.term.widget implementi
 
 # API-Referenz — Widgets {#api-reference-widgets}
 
-Alle Widgets befinden sich in `core.term.widget` und werden sowohl aus
-`core.term.widget.*` als auch aus dem Wurzelmodul `core.term.*` re-exportiert.
-Vier Widgets nutzen in diesen Re-Exporten kürzere Aliase, behalten aber ihre
-vollständigen Namen in ihren jeweiligen Untermodulen: `TextSpan` (`Span`),
-`TableRow` (`Row`), `TermGauge` (`Gauge`) und `TermSplit` (`Split`).
-`core.term.app` exportiert das Anwendungs-Framework (`Model`, `Command`,
-`Subscription`, Eingabeaufforderungen, Barrierefreiheit) anstelle von Widgets.
-Diese Seite ist eine kompakte Referenz; geführte Erläuterungen finden Sie im
-[Widget-Katalog](../widgets/overview.md).
+Alle 19 Widget-Structs und ihre Zustandstypen befinden sich in `core.term.widget`
+und werden sowohl aus `core.term.widget.*` als auch aus dem Wurzelmodul
+`core.term.*` re-exportiert. Vier Typen nutzen in diesen Re-Exporten kürzere
+Aliase, behalten aber ihre vollständigen Namen in ihren jeweiligen
+Blatt-Untermodulen: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`)
+und `TermSplit` (`Split`). Unten referenzierte begleitende Konfigurationstypen
+(`BorderChars`, `ScrollbarOrientation`, `CanvasMode`, `Marker`, `Shape`,
+`SparkDirection`, `BarSet`, `Pos`) werden aus `core.term.widget` statt aus
+`core.term` exportiert. `core.term.app` exportiert das Anwendungs-Framework
+(`Model`, `Command`, `Subscription`, Eingabeaufforderungen, Barrierefreiheit)
+anstelle von Widgets. Diese Seite ist eine kompakte Referenz; geführte
+Erläuterungen finden Sie im [Widget-Katalog](../widgets/overview.md).
 
 ## Schnellstart {#quick-start}
 
@@ -142,8 +145,8 @@ Werte per Eigentum (`List<Line>` bzw. `Text`).
 
 ```verum
 public type ListState is {
-    selected: Maybe<Int>,
-    offset: Int,
+    public selected: Maybe<Int>,
+    public offset: Int,
 };
 ```
 
@@ -267,9 +270,10 @@ Standard-Tastenbelegungen (über `handle_key`):
 public type WrapMode is NoWrap | CharWrap | WordWrap;
 
 public type Pos is {
-    line: Int,
-    col: Int,
+    public line: Int,
+    public col: Int,
 };
+// Methoden: Pos.new(line: Int, col: Int) -> Pos, eq(&self, other: &Pos) -> Bool, lt(&self, other: &Pos) -> Bool
 ```
 
 | Methode | Wirkung |
@@ -368,7 +372,7 @@ Konfigurationsmethoden sind:
 | `TermGauge` (re-exportiert als `Gauge`) | `Widget` | `TermGauge.new()` — verkettbar mit `.ratio(Float)` oder `.percent(Int)`, `.label(TextSpan)` / `.label_text(Text)`, `.block(Block)`, `.gauge_style(Style)`, `.style(Style)`, `.use_unicode(Bool)` |
 | `Tabs` | `Widget` | `Tabs.new(titles: List<Text>)` oder `Tabs.from_lines(titles: List<Line>)` — verkettbar mit `.select(Int)`, `.block(Block)`, `.divider(Text)`, `.padding(left: Int, right: Int)` |
 | `Scrollbar` | `StatefulWidget` (`ScrollbarState`) | `Scrollbar.vertical()` oder `Scrollbar.horizontal()` (kein `Scrollbar.new`); `ScrollbarState.new(content_length: Int, viewport_length: Int)` |
-| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — verkettbar mit `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.marker(Marker)`, `.paint(shape: Heap<dyn Shape>)` |
+| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — verkettbar mit `.mode(CanvasMode)` (von `render` verwendeter Dispatch-Modus), `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.paint(shape: Heap<dyn Shape>)` (Hinweis: `.marker(Marker)` wird gespeichert, aber derzeit von `render` ignoriert) |
 | `Sparkline` | `Widget` | `Sparkline.new(data: List<Float>)` oder `Sparkline.empty()` — verkettbar mit `.data(List<Float>)`, `.max(Float)`, `.direction(SparkDirection)`, `.bar_set(BarSet)` |
 | `BarChart` | `Widget` | `BarChart.new(groups: List<BarGroup>)` oder `BarChart.empty()` — `Bar.new(value: Float)`, `BarGroup.new(bars)` / `BarGroup.labeled(label, bars)` |
 | `Tree<T>` | `StatefulWidget` (`TreeState`), `Styled` | `Tree.new(items: List<TreeItem<T>>)` — `TreeItem.leaf(text: Line, data: T)` oder `TreeItem.node(text: Line, children: List<TreeItem<T>>, data: T)` |

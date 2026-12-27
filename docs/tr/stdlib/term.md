@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities ve core-tests/term/app/accessibility complete durumdadır, core-tests/term/app/command stable durumdadır, core-tests/term/raw/escape ve core-tests/term/layout/constraint kısmi kapsama, core-tests/term/style/color ise yorumlayıcı altında regression-only kapsama sahiptir; kalan olay, işleme, bileşen ve uygulama döngüsü paketleri doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/term"
-canonicalSha256: "422ebe3a7f64b429"
+canonicalSha256: "c1cbe0bb51882dc3"
 slug: "/tr/docs/stdlib/term"
 ---
 
@@ -18,7 +18,7 @@ slug: "/tr/docs/stdlib/term"
 Katman 6  Uygulama çatısı      Model, run, run_async, Command, Subscription, istemler, OSC 133 bölgeleri
 Katman 5  Bileşen kitaplığı    19 bileşen (Block, Paragraph, SelectableList, Table, TextArea, Dropdown, Split, ...)
 Katman 4  Yerleşim motoru      Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout
-Katman 3  İşleme motoru        Cell, Buffer, Frame, DiffRender, Viewport, Terminal
+Katman 3  İşleme motoru        Cell, Buffer, Frame, flush_diff, Viewport, Terminal
 Katman 2  Stil ve renk         Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Katman 1  Olay sistemi         Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Katman 0  Ham terminal G/Ç     RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
@@ -31,7 +31,7 @@ Katman 0  Ham terminal G/Ç     RawTerminal, TerminalMode, TerminalSize, EscapeW
 `RawTerminal`, `PosixTerminal` (Linux/macOS) ve `WindowsTerminal` (Windows) tarafından uygulanan `Read + Write` uzantılı bir protokoldür. `Terminal.backend_mut()` etkin arka ucu dışlayıcı olarak ödünç alır.
 
 - Windows'ta `WindowsTerminal` oluşturmak stdin/stdout konsol kiplerini sorgular ve tutamaçlardan biri yönlendirilmişse `StreamError` döndürür; tamponlu yazmalar kısmi bir boşaltmadan (flush) sonra onaylanmamış ilk bayttan devam eder.
-- macOS'ta `core.term.raw.get_terminal_size(fd)` pencere ızgarasını okur (sıfır piksel boyutları için `Maybe.None`, desteklenmediğinde `StreamError` döndürür).
+- Linux ve macOS'ta `core.term.raw.get_terminal_size(fd)` pencere ızgarasını okur (sıfır piksel boyutları için `Maybe.None`, desteklenmediğinde `StreamError` döndürür).
 - `core.term.raw.screen.query_cursor_position(fd)` DSR gönderir ve sıfır tabanlı `(row, column)` koordinatlarını döndürür (ham kip gerektirir; bozuk yanıtlarda `InvalidData` döndürür veya 100 ms sonra zaman aşımına uğrar).
 - `core.term.raw.query_background_color(fd)` OSC 11 gönderir ve aynı son süre altında BEL veya ST sonlandırıcılarını kabul ederek `Maybe<QueryRgb>` (`r`, `g`, `b` 8-bit alanları) döndürür.
 
@@ -97,8 +97,8 @@ public type KeyCode is
 
 public type KeyEventKind is Press | Release | Repeat;
 
-public type Modifiers is { bits: UInt8 };
-// Sabitler: Modifiers.SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
+public type Modifiers is { public bits: UInt8 };
+// Sabitler: Modifiers.NONE, .SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
 // Yöntemler: m.contains(flag) -> Bool, m.is_empty() -> Bool
 
 public type MouseEvent is {
@@ -243,7 +243,7 @@ fn render_line() -> Text {
 
 - `Buffer.set_string` çok sütunlu grafemleri ve devam hücrelerini otomatik olarak yazar ve bir sonraki sütunu döndürür. Güvenilmeyen koordinatları indekslemeden önce `in_bounds(x, y)` kontrolü yapın.
 - `Frame`; `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer` ve `set_cursor(x, y)` sunar.
-- `Viewport`; `Fullscreen`, `Inline { height }` veya `Fixed { area }` seçer. `Terminal.new()` terminali açar ve `draw` desteklendiğinde eşzamanlı çıktı (Mode 2026) kullanarak yeni kareyi ön tamponla karşılaştırıp farkı yazar.
+- `Viewport`; `Fullscreen`, `Inline { height }` veya `Fixed { area }` seçer. `Terminal.new()` terminali açar ve `draw` yeni kareyi ön tamponla karşılaştırıp farkı eşzamanlı çıktı (Mode 2026: `begin_sync()` / `end_sync()`) içine sararak yazar.
 
 ---
 
@@ -284,7 +284,7 @@ public type Styled is protocol {
 
 ### Yerleşik 19 bileşenin tamamı {#all-19-built-in-widgets}
 
-Hem `core.term.widget` hem de `core.term` üzerinden yeniden dışa aktarılır (dört kısa yeniden dışa aktarma takma adıyla: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`):
+19 bileşen yapısı ve durum türleri hem `core.term.widget` hem de `core.term` üzerinden yeniden dışa aktarılır (dört kısa takma adla: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`; tam adlar olan `TextSpan`, `TableRow`, `TermGauge` kendi yaprak alt modüllerinde, `CanvasMode` gibi eşlikçi numaralandırmalar ise `core.term.widget` içinde yer alır):
 
 | Bileşen | Durum türü | Temel oluşturucular ve notlar |
 | --- | --- | --- |
@@ -309,7 +309,7 @@ Hem `core.term.widget` hem de `core.term` üzerinden yeniden dışa aktarılır 
 | `Notification` | Durumsuz | `Notification.info(msg)` / `.warning(msg)` / `.error(msg)` / `.success(msg)`, `.title(t).width(40)` |
 
 :::note{title="Ad ayrımı: TextSpan ve Span"}
-`core.term.widget.paragraph` içinde satır içi stillendirilmiş dizi türü `TextSpan` olarak adlandırılmıştır (`core.term.widget` ve `core.term` tarafından `Span` olarak yeniden dışa aktarılır). `core.meta.span.Span` ve `core.tracing.data.Span` kısa `Span` adını paylaştığından, TUI kodunu izleme veya meta modülleriyle birleştirirken `core.term.widget.paragraph` içinden `TextSpan` bağlamayı tercih edin.
+`core.term.widget.paragraph` içinde satır içi stillendirilmiş dizi türü `TextSpan` olarak adlandırılmıştır (`core.term.widget` ve `core.term` tarafından `Span` olarak yeniden dışa aktarılır). `core.tracing.data.Span` kısa `Span` adını paylaştığından, TUI kodunu izleme modülleriyle birleştirirken `core.term.widget.paragraph` içinden `TextSpan` bağlamayı tercih edin.
 :::
 
 ---
@@ -321,20 +321,20 @@ Katman 6, Elm Mimarisini (TEA) uygular: `Model`, `Command<Msg>`, `Subscription<M
 ```verum
 public type Model is protocol {
     type Msg;
-    fn init(&self) -> Command<Self.Msg>;
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;
-    fn subscriptions(&self) -> Subscription<Self.Msg>;
-    fn on_quit(&mut self);
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
 - **Komut oluşturucuları** (`core.term.app` içindeki serbest işlevler): `none()`, `perform(f)`, `task(fut)`, `batch(cmds)`, `sequence(cmds)`, `tick(delay, f)`, `quit()`.
 - **Abonelik oluşturucuları** (`core.term.app` içindeki serbest işlevler; adların `Command` ile çakıştığı yerlerde takma adlandırılmıştır): `sub_none()`, `interval(period, f)`, `every(period, f)`, `once(delay, f)`, `sub_from_stream(stream)`, `sub_batch(subs)`.
 - **Giriş noktaları**:
-  - `run<M: Model>(model: M) -> IoResult<()>` — asenkron çalışma zamanını dahili olarak süren eşzamanlı giriş.
-  - `run_async<M: Model>(model: M) -> IoResult<()>` — `select` veya `join` aracılığıyla diğer future'ların yanına gömmek için asenkron giriş.
+  - `run<M: Model>(model: M) -> IoResult<()>` — `AppPlan` kuyruğunu `noop_context()` ve eşzamanlı `EventStream` ile yoklayan işbirlikçi yoklama döngüsünü yürüten eşzamanlı giriş.
+  - `run_async<M: Model>(model: M) -> IoResult<()>` — aynı eşzamanlı yoklama döngüsüne devreden `async fn` sarmalayıcısı (şu anda dış bir yürütücüye teslim etmeden çağıran iş parçacığını engeller).
 
 ### Eksiksiz sayaç örneği {#complete-counter-example}
 
@@ -425,10 +425,13 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 
 | Alt modül | Durum | Uyumluluk paketi |
 | --- | --- | --- |
+| `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
+| `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
+| `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
 | `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
 | `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.{event, render, widget, app}` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.{event, render, widget}` ve kalan `core.term.app` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## Ayrıca bakınız {#see-also}
 

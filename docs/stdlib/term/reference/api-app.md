@@ -35,12 +35,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { Command.Noop }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -60,6 +60,10 @@ public type AppMessage<Msg> is
 ## `Command<Msg>`
 
 ```verum
+public type AppFuture<Msg> is protocol {
+    fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>;
+};
+
 public type Command<Msg> is
     | Noop
     | Perform(fn() -> Msg)
@@ -89,6 +93,10 @@ implement<Msg> Command<Msg> {
 ## `Subscription<Msg>`
 
 ```verum
+public type AppStream<Msg> is protocol {
+    fn poll_msg_next(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Maybe<Msg>>;
+};
+
 public type Subscription<Msg> is
     | None
     | Interval(Duration, fn() -> Msg)
@@ -113,10 +121,12 @@ public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ## Entry points
 
 ```verum
-/// Synchronous entry — drives the async runtime internally.
+/// Synchronous entry — runs the cooperative `AppPlan` polling loop
+/// (`noop_context()`) alongside synchronous `EventStream` input.
 public fn run<M: Model>(model: M) -> IoResult<()>;
 
-/// Async entry — integrates with caller futures via select / join.
+/// Async entry — `async fn` wrapper delegating to the same synchronous
+/// polling loop (currently blocks the calling thread without yielding).
 public async fn run_async<M: Model>(model: M) -> IoResult<()>;
 ```
 
@@ -146,9 +156,9 @@ public type SemanticZone is
     | Prompt
     | CommandInput
     | CommandOutput
-    | CommandEnd { exit_code: Int }
-    | Region { role: Text, label: Text }
-    | Live { politeness: Politeness };
+    | CommandEnd { public exit_code: Int }
+    | Region { public role: Text, public label: Text }
+    | Live { public politeness: Politeness };
 
 public type Politeness is Off | Polite | Assertive;
 

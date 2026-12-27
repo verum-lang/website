@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities e core-tests/term/app/accessibility sono complete, core-tests/term/app/command è stable, core-tests/term/raw/escape e core-tests/term/layout/constraint dispongono di copertura partial e core-tests/term/style/color dispone di copertura regression-only sotto l'interprete; le restanti suite per eventi, rendering, widget e ciclo dell'app non sono verificate."
 locale: "it"
 canonicalId: "stdlib/term"
-canonicalSha256: "422ebe3a7f64b429"
+canonicalSha256: "c1cbe0bb51882dc3"
 slug: "/it/docs/stdlib/term"
 ---
 
@@ -18,7 +18,7 @@ slug: "/it/docs/stdlib/term"
 Livello 6  Framework app           Model, run, run_async, Command, Subscription, prompt, zone OSC 133
 Livello 5  Libreria widget         19 widget (Block, Paragraph, SelectableList, Table, TextArea, Dropdown, Split, ...)
 Livello 4  Motore di layout        Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout
-Livello 3  Motore di rendering     Cell, Buffer, Frame, DiffRender, Viewport, Terminal
+Livello 3  Motore di rendering     Cell, Buffer, Frame, flush_diff, Viewport, Terminal
 Livello 2  Stile e colore          Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Livello 1  Sistema di eventi       Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Livello 0  I/O grezzo terminale    RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
@@ -31,7 +31,7 @@ Livello 0  I/O grezzo terminale    RawTerminal, TerminalMode, TerminalSize, Esca
 `RawTerminal` è un protocollo che estende `Read + Write`, implementato da `PosixTerminal` (Linux/macOS) e `WindowsTerminal` (Windows). `Terminal.backend_mut()` prende in prestito esclusivo il backend attivo.
 
 - Su Windows, la costruzione di `WindowsTerminal` interroga le modalità della console stdin/stdout e restituisce `StreamError` se uno degli handle è reindirizzato; le scritture bufferizzate riprendono dal primo byte non confermato dopo un flush parziale.
-- Su macOS, `core.term.raw.get_terminal_size(fd)` legge la griglia della finestra (restituendo `Maybe.None` per dimensioni in pixel nulle e `StreamError` quando non supportato).
+- Su Linux e macOS, `core.term.raw.get_terminal_size(fd)` legge la griglia della finestra (restituendo `Maybe.None` per dimensioni in pixel nulle e `StreamError` quando non supportato).
 - `core.term.raw.screen.query_cursor_position(fd)` invia DSR e restituisce le coordinate `(row, column)` a base zero (richiede la modalità grezza; restituisce `InvalidData` su risposte malformate o scade dopo 100 ms).
 - `core.term.raw.query_background_color(fd)` invia OSC 11 e restituisce `Maybe<QueryRgb>` (campi `r`, `g`, `b` a 8 bit) entro la stessa scadenza, accettando terminatori BEL o ST.
 
@@ -97,8 +97,8 @@ public type KeyCode is
 
 public type KeyEventKind is Press | Release | Repeat;
 
-public type Modifiers is { bits: UInt8 };
-// Costanti: Modifiers.SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
+public type Modifiers is { public bits: UInt8 };
+// Costanti: Modifiers.NONE, .SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
 // Metodi:   m.contains(flag) -> Bool, m.is_empty() -> Bool
 
 public type MouseEvent is {
@@ -243,7 +243,7 @@ fn render_line() -> Text {
 
 - `Buffer.set_string` scrive automaticamente grafemi multi-colonna e celle di continuazione e restituisce la colonna successiva. Verifica `in_bounds(x, y)` prima di indicizzare coordinate non fidate.
 - `Frame` espone `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer` e `set_cursor(x, y)`.
-- `Viewport` seleziona `Fullscreen`, `Inline { height }` o `Fixed { area }`. `Terminal.new()` apre il terminale e `draw` calcola le differenze del nuovo frame rispetto al front buffer usando l'output sincronizzato (Mode 2026) quando supportato.
+- `Viewport` seleziona `Fullscreen`, `Inline { height }` o `Fixed { area }`. `Terminal.new()` apre il terminale e `draw` calcola le differenze del nuovo frame rispetto al front buffer racchiuso in un output sincronizzato (Mode 2026: `begin_sync()` / `end_sync()`).
 
 ---
 
@@ -284,7 +284,7 @@ Si noti che `Widget.render` prende in prestito `&self`, mentre `StatefulWidget.r
 
 ### Tutti i 19 widget integrati {#all-19-built-in-widgets}
 
-Riesportati sia da `core.term.widget` sia da `core.term` (con quattro alias brevi di riesportazione: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`):
+I 19 struct widget e i rispettivi tipi di stato sono riesportati sia da `core.term.widget` sia da `core.term` (con quattro alias brevi: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`; i nomi completi `TextSpan`, `TableRow`, `TermGauge` risiedono nei rispettivi sottomoduli foglia, e gli enum di supporto come `CanvasMode` risiedono in `core.term.widget`):
 
 | Widget | Tipo di stato | Builder principali e note |
 | --- | --- | --- |
@@ -309,7 +309,7 @@ Riesportati sia da `core.term.widget` sia da `core.term` (con quattro alias brev
 | `Notification` | Senza stato | `Notification.info(msg)` / `.warning(msg)` / `.error(msg)` / `.success(msg)`, `.title(t).width(40)` |
 
 :::note{title="Disambiguazione dei nomi: TextSpan vs Span"}
-In `core.term.widget.paragraph`, il tipo per frammenti di testo inline con stile si chiama `TextSpan` (riesportato come `Span` da `core.term.widget` e `core.term`). Poiché `core.meta.span.Span` e `core.tracing.data.Span` condividono il nome breve `Span`, è preferibile importare `TextSpan` da `core.term.widget.paragraph` quando si combina codice TUI con i moduli di tracing o meta.
+In `core.term.widget.paragraph`, il tipo per frammenti di testo inline con stile si chiama `TextSpan` (riesportato come `Span` da `core.term.widget` e `core.term`). Poiché `core.tracing.data.Span` condivide il nome breve `Span`, è preferibile importare `TextSpan` da `core.term.widget.paragraph` quando si combina codice TUI con i moduli di tracing.
 :::
 
 ---
@@ -321,20 +321,20 @@ Il Livello 6 implementa The Elm Architecture (TEA): `Model`, `Command<Msg>`, `Su
 ```verum
 public type Model is protocol {
     type Msg;
-    fn init(&self) -> Command<Self.Msg>;
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;
-    fn subscriptions(&self) -> Subscription<Self.Msg>;
-    fn on_quit(&mut self);
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
 - **Builder di `Command`** (funzioni libere in `core.term.app`): `none()`, `perform(f)`, `task(fut)`, `batch(cmds)`, `sequence(cmds)`, `tick(delay, f)`, `quit()`.
 - **Builder di `Subscription`** (funzioni libere in `core.term.app`, con alias dove i nomi collidono con `Command`): `sub_none()`, `interval(period, f)`, `every(period, f)`, `once(delay, f)`, `sub_from_stream(stream)`, `sub_batch(subs)`.
 - **Punti di ingresso:**
-  - `run<M: Model>(model: M) -> IoResult<()>` — punto di ingresso sincrono che guida internamente il runtime asincrono.
-  - `run_async<M: Model>(model: M) -> IoResult<()>` — punto di ingresso asincrono per l'incorporamento accanto ad altri future tramite `select` o `join`.
+  - `run<M: Model>(model: M) -> IoResult<()>` — punto di ingresso sincrono che esegue il ciclo di polling cooperativo (coda `AppPlan` interrogata con `noop_context()` + `EventStream` sincrono).
+  - `run_async<M: Model>(model: M) -> IoResult<()>` — wrapper `async fn` che delega allo stesso ciclo di polling sincrono (attualmente blocca il thread chiamante senza cedere il controllo a un executor esterno).
 
 ### Esempio completo di contatore {#complete-counter-example}
 
@@ -425,10 +425,13 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 
 | Sottomodulo | Stato | Suite di conformità |
 | --- | --- | --- |
+| `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
+| `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
+| `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
 | `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
 | `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.{event, render, widget, app}` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.{event, render, widget}` e il resto di `core.term.app` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## Vedere anche {#see-also}
 

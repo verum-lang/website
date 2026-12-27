@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/app/accessibility ist complete und core-tests/term/app/command ist unter dem Interpreter stable; core-tests/term/app/prompt und die vollständige Event-Loop sind in INVENTORY.md weiterhin unverified."
 locale: "de"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "2738ca3b51d35860"
+canonicalSha256: "014dc6c8fe9bb408"
 slug: "/de/docs/stdlib/term/reference/api-app"
 ---
 
@@ -40,12 +40,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { Command.Noop }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -65,6 +65,10 @@ public type AppMessage<Msg> is
 ## `Command<Msg>` {#command}
 
 ```verum
+public type AppFuture<Msg> is protocol {
+    fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>;
+};
+
 public type Command<Msg> is
     | Noop
     | Perform(fn() -> Msg)
@@ -94,6 +98,10 @@ implement<Msg> Command<Msg> {
 ## `Subscription<Msg>` {#subscription}
 
 ```verum
+public type AppStream<Msg> is protocol {
+    fn poll_msg_next(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Maybe<Msg>>;
+};
+
 public type Subscription<Msg> is
     | None
     | Interval(Duration, fn() -> Msg)
@@ -121,10 +129,12 @@ Dachmodul `core.term.app` re-exportiert sie als **`sub_none`**,
 ## Einstiegspunkte {#entry-points}
 
 ```verum
-/// Synchroner Einstieg — steuert die asynchrone Laufzeit intern.
+/// Synchroner Einstieg — führt die kooperative `AppPlan`-Polling-Schleife
+/// (`noop_context()`) zusammen mit synchroner `EventStream`-Eingabe aus.
 public fn run<M: Model>(model: M) -> IoResult<()>;
 
-/// Asynchroner Einstieg — integriert sich über select / join mit Aufrufer-Futures.
+/// Asynchroner Einstieg — `async fn`-Wrapper, der an dieselbe synchrone
+/// Polling-Schleife delegiert (blockiert derzeit den aufrufenden Thread ohne abzugeben).
 public async fn run_async<M: Model>(model: M) -> IoResult<()>;
 ```
 
@@ -168,9 +178,9 @@ public type SemanticZone is
     | Prompt
     | CommandInput
     | CommandOutput
-    | CommandEnd { exit_code: Int }
-    | Region { role: Text, label: Text }
-    | Live { politeness: Politeness };
+    | CommandEnd { public exit_code: Int }
+    | Region { public role: Text, public label: Text }
+    | Live { public politeness: Politeness };
 
 public type Politeness is Off | Polite | Assertive;
 

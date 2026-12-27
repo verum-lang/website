@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities 與 core-tests/term/app/accessibility 為 complete，core-tests/term/app/command 為 stable，core-tests/term/raw/escape 與 core-tests/term/layout/constraint 在直譯器下具備 partial 涵蓋率，core-tests/term/style/color 具備 regression-only 涵蓋率；其餘事件、渲染、小工具與應用程式迴圈測試套件仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/term"
-canonicalSha256: "422ebe3a7f64b429"
+canonicalSha256: "c1cbe0bb51882dc3"
 slug: "/zh-tw/docs/stdlib/term"
 ---
 
@@ -18,7 +18,7 @@ slug: "/zh-tw/docs/stdlib/term"
 Layer 6  應用程式框架       Model、run、run_async、Command、Subscription、提示輸入、OSC 133 區域
 Layer 5  小工具程式庫       19 種小工具（Block、Paragraph、SelectableList、Table、TextArea、Dropdown、Split 等）
 Layer 4  版面配置引擎       Rect、LayoutConstraint、TermLayout、Flex、FlexLayout、GridLayout
-Layer 3  渲染引擎           Cell、Buffer、Frame、DiffRender、Viewport、Terminal
+Layer 3  渲染引擎           Cell、Buffer、Frame、flush_diff、Viewport、Terminal
 Layer 2  樣式與色彩         Color、Rgb、Hsl、Lab、Style、Theme、Modifier、ColorProfile
 Layer 1  事件系統           Event、KeyEvent、MouseEvent、ResizeEvent、InputParser、EventStream
 Layer 0  原始終端機 I/O     RawTerminal、TerminalMode、TerminalSize、EscapeWriter、TermCapabilities
@@ -31,7 +31,7 @@ Layer 0  原始終端機 I/O     RawTerminal、TerminalMode、TerminalSize、Esc
 `RawTerminal` 是擴展自 `Read + Write` 的協定，由 `PosixTerminal`（Linux/macOS）與 `WindowsTerminal`（Windows）實作。`Terminal.backend_mut()` 會獨占借用作用中的後端。
 
 - 在 Windows 上，建構 `WindowsTerminal` 時會查詢 stdin/stdout 主控台模式，若任一控制代碼遭重新導向則回傳 `StreamError`；緩衝寫入在部分刷新（partial flush）後會從第一個未確認的位元組處接續寫入。
-- 在 macOS 上，`core.term.raw.get_terminal_size(fd)` 會讀取視窗網格（當像素尺寸為零時回傳 `Maybe.None`，不支援時回傳 `StreamError`）。
+- 在 Linux 與 macOS 上，`core.term.raw.get_terminal_size(fd)` 會讀取視窗網格（當像素尺寸為零時回傳 `Maybe.None`，不支援時回傳 `StreamError`）。
 - `core.term.raw.screen.query_cursor_position(fd)` 會發送 DSR 並回傳以零為起始索引的 `(row, column)` 座標（需要原始模式；若回覆格式錯誤則回傳 `InvalidData`，或在 100 ms 後逾時）。
 - `core.term.raw.query_background_color(fd)` 會發送 OSC 11 並在相同的期限內回傳 `Maybe<QueryRgb>`（8 位元 `r`、`g`、`b` 欄位），支援 BEL 或 ST 終止符。
 
@@ -97,8 +97,8 @@ public type KeyCode is
 
 public type KeyEventKind is Press | Release | Repeat;
 
-public type Modifiers is { bits: UInt8 };
-// 常數：Modifiers.SHIFT、.CTRL、.ALT、.SUPER、.HYPER、.META
+public type Modifiers is { public bits: UInt8 };
+// 常數：Modifiers.NONE、.SHIFT、.CTRL、.ALT、.SUPER、.HYPER、.META
 // 方法：m.contains(flag) -> Bool、m.is_empty() -> Bool
 
 public type MouseEvent is {
@@ -243,7 +243,7 @@ fn render_line() -> Text {
 
 - `Buffer.set_string` 會自動寫入多欄字素與接續字元格，並回傳下一個欄位索引。在對不受信任的座標進行索引前，請先檢查 `in_bounds(x, y)`。
 - `Frame` 公開了 `size() -> Rect`、`width()`、`height()`、`render_widget(&mut self, widget: &(dyn Widget), area: Rect)`、`render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`、`buffer_mut(&mut self) -> &mut Buffer` 與 `set_cursor(x, y)`。
-- `Viewport` 選擇 `Fullscreen`、`Inline { height }` 或 `Fixed { area }`。`Terminal.new()` 會開啟終端機，而 `draw` 會在支援時使用同步輸出（Mode 2026）將新訊框與前緩衝區進行差異比對。
+- `Viewport` 選擇 `Fullscreen`、`Inline { height }` 或 `Fixed { area }`。`Terminal.new()` 會開啟終端機，而 `draw` 會將新訊框與前緩衝區進行差異比對，並以同步輸出（Mode 2026：`begin_sync()` / `end_sync()`）包覆。
 
 ---
 
@@ -284,7 +284,7 @@ public type Styled is protocol {
 
 ### 全部 19 種內建小工具 {#all-19-built-in-widgets}
 
-同時從 `core.term.widget` 與 `core.term` 重新匯出（附帶四個簡短重新匯出別名：`TextSpan as Span`、`TableRow as Row`、`TermGauge as Gauge`、`TermSplit as Split`）：
+這 19 種小工具結構與其狀態型別皆同時從 `core.term.widget` 與 `core.term` 重新匯出（附帶四個簡短別名：`TextSpan as Span`、`TableRow as Row`、`TermGauge as Gauge`、`TermSplit as Split`；完整名稱 `TextSpan`、`TableRow`、`TermGauge` 位於各自的葉子模組中，而像 `CanvasMode` 這類伴隨列舉則位於 `core.term.widget`）：
 
 | 小工具 | 狀態型別 | 關鍵建構器與備註 |
 | --- | --- | --- |
@@ -309,7 +309,7 @@ public type Styled is protocol {
 | `Notification` | 無狀態 | `Notification.info(msg)` / `.warning(msg)` / `.error(msg)` / `.success(msg)`、`.title(t).width(40)` |
 
 :::note{title="名稱消歧：TextSpan 與 Span"}
-在 `core.term.widget.paragraph` 中，行內樣式區段型別名為 `TextSpan`（由 `core.term.widget` 與 `core.term` 重新匯出為 `Span`）。由於 `core.meta.span.Span` 與 `core.tracing.data.Span` 也共用簡稱 `Span`，將 TUI 程式碼與追蹤或中繼模組併用時，建議直接從 `core.term.widget.paragraph` 掛載 `TextSpan`。
+在 `core.term.widget.paragraph` 中，行內樣式區段型別名為 `TextSpan`（由 `core.term.widget` 與 `core.term` 重新匯出為 `Span`）。由於 `core.tracing.data.Span` 也共用簡稱 `Span`，將 TUI 程式碼與追蹤模組併用時，建議直接從 `core.term.widget.paragraph` 掛載 `TextSpan`。
 :::
 
 ---
@@ -321,20 +321,20 @@ Layer 6 實作了 Elm 架構（TEA）：`Model`、`Command<Msg>`、`Subscription
 ```verum
 public type Model is protocol {
     type Msg;
-    fn init(&self) -> Command<Self.Msg>;
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;
-    fn subscriptions(&self) -> Subscription<Self.Msg>;
-    fn on_quit(&mut self);
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
 - **命令建構子**（`core.term.app` 中的自由函式）：`none()`、`perform(f)`、`task(fut)`、`batch(cmds)`、`sequence(cmds)`、`tick(delay, f)`、`quit()`。
 - **訂閱建構子**（`core.term.app` 中的自由函式，與 `Command` 撞名處另設別名）：`sub_none()`、`interval(period, f)`、`every(period, f)`、`once(delay, f)`、`sub_from_stream(stream)`、`sub_batch(subs)`。
 - **進入點**：
-  - `run<M: Model>(model: M) -> IoResult<()>` — 在內部驅動非同步執行期的同步進入點。
-  - `run_async<M: Model>(model: M) -> IoResult<()>` — 可透過 `select` 或 `join` 與其他 Future 並存嵌入的非同步進入點。
+  - `run<M: Model>(model: M) -> IoResult<()>` — 執行協作式輪詢迴圈（以 `noop_context()` 輪詢 `AppPlan` 佇列並搭配同步 `EventStream`）的同步進入點。
+  - `run_async<M: Model>(model: M) -> IoResult<()>` — 委派給相同同步輪詢迴圈的 `async fn` 包裝函式（目前會阻塞呼叫端執行緒，不會將控制權讓渡給外部執行器）。
 
 ### 完整計數器範例 {#complete-counter-example}
 
@@ -425,10 +425,13 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 
 | 子模組 | 狀態 | 一致性測試套件 |
 | --- | --- | --- |
+| `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
+| `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
+| `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
 | `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
 | `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.{event, render, widget, app}` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.{event, render, widget}` 與其餘 `core.term.app` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## 另請參閱 {#see-also}
 

@@ -4,7 +4,7 @@ title: "概要"
 description: "Verum TUI フレームワーク — 生のターミナルからアプリケーションランタイムまでの 7 層構造。"
 locale: "ja"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "698e4cf80d340f98"
+canonicalSha256: "17a2bfd7647e07e0"
 slug: "/ja/docs/stdlib/term/overview"
 status: partial
 status_detail: "インタプリタ環境下で core-tests/term/raw/capabilities と core-tests/term/app/accessibility は complete、core-tests/term/app/command は stable、core-tests/term/raw/escape と core-tests/term/layout/constraint は partial カバレッジを持ち、core-tests/term/style/color は regression-only カバレッジを持ちます。残りの TUI サブモジュールは unverified です。"
@@ -31,13 +31,13 @@ flowchart TB
 | 領域 | Verum `core.term` |
 |---|---|
 | **非同期** | `Command.Async(Heap<dyn AppFuture<Msg>>)` と `Subscription`（`Interval`、`Every`、`Once`、`StreamSub`、`Batch`）は、アプリケーションループ内でターミナル入力と協調してステップ実行されます。 |
-| **キャンセル** | `Command.Quit` または `Ctrl+C` でアクティブなコマンド／サブスクリプション計画が破棄され、`model.on_quit()` が実行された後に `Terminal.restore()` がカーソル・代替画面・raw モードを復元します。 |
+| **キャンセル** | `Command.Quit` または `Ctrl+C` でアクティブなコマンドおよびサブスクリプション計画のポーリングが停止され、`model.on_quit()` が実行された後、`Terminal.restore()` がカーソル・代替画面・raw モードを復元し、ループが返る際に保留中の計画が破棄されます。 |
 | **Unicode** | 書記素クラスタ単位のカーソルと表示幅（UAX #11 / UAX #29 / UTS #51 近似）— CJK 全角文字、結合文字、ZWJ シーケンス、VS15/VS16 表示切り替え、国旗の地域指標文字ペアを処理します。 |
 | **レイアウト** | `TermLayout`（`LayoutConstraint`）、CSS Flexbox Level 1（`FlexLayout`）、CSS Grid Level 1（`GridLayout`）に加え、ショートカットと幅ブレークポイントを備えます。 |
 | **スタイル** | CIELAB 知覚ベースの適応カラーダウンスケーリング。TrueColor → 256 → 16 を視覚的なズレを抑えて変換します。 |
 | **グラフィックス** | Kitty、Sixel、iTerm2、および Braille フォールバック — `TermCapabilities` から自動検出します。 |
 | **差分レンダリング** | ダブルバッファリング、行単位の高速スキップ、カーソル移動の最小化、同期出力（Mode 2026）。 |
-| **マウス / ペースト / フォーカス** | SGR 拡張マウス、ブラケットペースト（Mode 2004）、フォーカスイベント（Mode 1004）。 |
+| **マウス / ペースト / フォーカス** | SGR 拡張マウス、フォーカスイベント（Mode 1004）、OSC 52 ペーストデコード、および `RawTerminal.set_bracketed_paste(Bool)`（Mode 2004 の切り替え。CSI `200~`/`201~` フレーミングは `InputParser` ではまだ解析されません）。 |
 | **クリップボード** | OSC 52 の読み取りと書き込みを `core.term.raw.clipboard` に内蔵。 |
 | **アクセシビリティ** | OSC 133 セマンティックゾーン（`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`）。 |
 

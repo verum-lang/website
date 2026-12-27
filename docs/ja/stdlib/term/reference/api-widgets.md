@@ -4,7 +4,7 @@ title: "API リファレンス — ウィジェット"
 description: "core.term.widget に含まれる全ウィジェットの完全なシグネチャリファレンス。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c9791d96a319f9e4"
+canonicalSha256: "852dd69adc3bba46"
 slug: "/ja/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "全 19 種類の組み込みウィジェットは core.term.widget に実装されています。INVENTORY.md では core-tests/term/widget/ 配下のウィジェットテストスイートは現在未検証となっています。"
@@ -12,7 +12,7 @@ status_detail: "全 19 種類の組み込みウィジェットは core.term.widg
 
 # API リファレンス — ウィジェット {#api-reference-widgets}
 
-すべてのウィジェットは `core.term.widget` に定義されており、`core.term.widget.*` とルートモジュール `core.term.*` の両方から再エクスポートされています。以下の 4 つのウィジェットは、それぞれのサブモジュールでは正式名を維持しつつ、これらの再エクスポートでは短縮エイリアスを使用しています：`TextSpan`（`Span`）、`TableRow`（`Row`）、`TermGauge`（`Gauge`）、`TermSplit`（`Split`）。`core.term.app` はウィジェットではなくアプリケーションフレームワーク（`Model`、`Command`、`Subscription`、プロンプト、アクセシビリティ）をエクスポートします。このページは簡潔なリファレンスです。順を追った解説については[ウィジェットカタログ](../widgets/overview.md)を参照してください。
+19 種類すべてのウィジェット構造体とその状態型は `core.term.widget` に定義されており、`core.term.widget.*` とルートモジュール `core.term.*` の両方から再エクスポートされています。以下の 4 つの型は、それぞれの末端サブモジュールでは正式名を維持しつつ、これらの再エクスポートでは短縮エイリアスを使用しています：`TextSpan`（`Span`）、`TableRow`（`Row`）、`TermGauge`（`Gauge`）、`TermSplit`（`Split`）。以下で参照されている関連設定型（`BorderChars`、`ScrollbarOrientation`、`CanvasMode`、`Marker`、`Shape`、`SparkDirection`、`BarSet`、`Pos`）は、`core.term` ではなく `core.term.widget` からエクスポートされます。`core.term.app` はウィジェットではなくアプリケーションフレームワーク（`Model`、`Command`、`Subscription`、プロンプト、アクセシビリティ）をエクスポートします。このページは簡潔なリファレンスです。順を追った解説については[ウィジェットカタログ](../widgets/overview.md)を参照してください。
 
 ## クイックスタート {#quick-start}
 
@@ -127,8 +127,8 @@ public type Wrap is
 
 ```verum
 public type ListState is {
-    selected: Maybe<Int>,
-    offset: Int,
+    public selected: Maybe<Int>,
+    public offset: Int,
 };
 ```
 
@@ -244,9 +244,10 @@ public type TableState is {
 public type WrapMode is NoWrap | CharWrap | WordWrap;
 
 public type Pos is {
-    line: Int,
-    col: Int,
+    public line: Int,
+    public col: Int,
 };
+// メソッド: Pos.new(line: Int, col: Int) -> Pos, eq(&self, other: &Pos) -> Bool, lt(&self, other: &Pos) -> Bool
 ```
 
 | メソッド | 効果 |
@@ -336,7 +337,7 @@ public type SplitSize is
 | `TermGauge`（`Gauge` として再エクスポート） | `Widget` | `TermGauge.new()` — `.ratio(Float)` または `.percent(Int)`、`.label(TextSpan)` / `.label_text(Text)`、`.block(Block)`、`.gauge_style(Style)`、`.style(Style)`、`.use_unicode(Bool)` をチェーン |
 | `Tabs` | `Widget` | `Tabs.new(titles: List<Text>)` または `Tabs.from_lines(titles: List<Line>)` — `.select(Int)`、`.block(Block)`、`.divider(Text)`、`.padding(left: Int, right: Int)` をチェーン |
 | `Scrollbar` | `StatefulWidget`（`ScrollbarState`） | `Scrollbar.vertical()` または `Scrollbar.horizontal()`（`Scrollbar.new` はなし）；`ScrollbarState.new(content_length: Int, viewport_length: Int)` |
-| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — `.x_bounds(min: Float, max: Float)`、`.y_bounds(min: Float, max: Float)`、`.marker(Marker)`、`.paint(shape: Heap<dyn Shape>)` をチェーン |
+| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — `.mode(CanvasMode)`（`render` が使用するディスパッチモード）、`.x_bounds(min: Float, max: Float)`、`.y_bounds(min: Float, max: Float)`、`.paint(shape: Heap<dyn Shape>)` をチェーン（注：`.marker(Marker)` は保持されますが、現在のところ `render` では無視されます） |
 | `Sparkline` | `Widget` | `Sparkline.new(data: List<Float>)` または `Sparkline.empty()` — `.data(List<Float>)`、`.max(Float)`、`.direction(SparkDirection)`、`.bar_set(BarSet)` をチェーン |
 | `BarChart` | `Widget` | `BarChart.new(groups: List<BarGroup>)` または `BarChart.empty()` — `Bar.new(value: Float)`、`BarGroup.new(bars)` / `BarGroup.labeled(label, bars)` |
 | `Tree<T>` | `StatefulWidget`（`TreeState`）, `Styled` | `Tree.new(items: List<TreeItem<T>>)` — `TreeItem.leaf(text: Line, data: T)` または `TreeItem.node(text: Line, children: List<TreeItem<T>>, data: T)` |

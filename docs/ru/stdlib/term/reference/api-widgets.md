@@ -4,7 +4,7 @@ locale: "ru"
 title: "Справочник API — виджеты"
 description: "Полный справочник сигнатур всех виджетов модуля core.term.widget."
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c9791d96a319f9e4"
+canonicalSha256: "852dd69adc3bba46"
 slug: "/ru/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "Все 19 встроенных виджетов реализованы в core.term.widget; наборы тестов виджетов в core-tests/term/widget/ в настоящее время не проверены в INVENTORY.md."
@@ -12,11 +12,15 @@ status_detail: "Все 19 встроенных виджетов реализов
 
 # Справочник API — виджеты {#api-reference-widgets}
 
-Все виджеты расположены в модуле `core.term.widget` и реэкспортируются как из
-`core.term.widget.*`, так и из корневого модуля `core.term.*`. Четыре виджета
-используют сокращённые псевдонимы в этих реэкспортах, сохраняя полные имена в
-своих подмодулях: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`)
-и `TermSplit` (`Split`). Модуль `core.term.app` экспортирует каркас приложения
+Все 19 структур виджетов и их типы состояния расположены в модуле
+`core.term.widget` и реэкспортируются как из `core.term.widget.*`, так и из
+корневого модуля `core.term.*`. Четыре типа используют сокращённые псевдонимы в
+этих реэкспортах, сохраняя полные имена в своих конечных подмодулях:
+`TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`) и `TermSplit`
+(`Split`). Сопутствующие типы конфигурации, упоминаемые ниже (`BorderChars`,
+`ScrollbarOrientation`, `CanvasMode`, `Marker`, `Shape`, `SparkDirection`,
+`BarSet`, `Pos`), экспортируются из `core.term.widget`, а не из `core.term`.
+Модуль `core.term.app` экспортирует каркас приложения
 (`Model`, `Command`, `Subscription`, интерактивные запросы, средства
 доступности), а не виджеты. Эта страница представляет собой сжатый справочник;
 подробные объяснения с примерами см. в [каталоге виджетов](../widgets/overview.md).
@@ -141,8 +145,8 @@ public type Wrap is
 
 ```verum
 public type ListState is {
-    selected: Maybe<Int>,
-    offset: Int,
+    public selected: Maybe<Int>,
+    public offset: Int,
 };
 ```
 
@@ -266,9 +270,10 @@ public type TableState is {
 public type WrapMode is NoWrap | CharWrap | WordWrap;
 
 public type Pos is {
-    line: Int,
-    col: Int,
+    public line: Int,
+    public col: Int,
 };
+// Методы: Pos.new(line: Int, col: Int) -> Pos, eq(&self, other: &Pos) -> Bool, lt(&self, other: &Pos) -> Bool
 ```
 
 | Метод | Действие |
@@ -365,7 +370,7 @@ public type SplitSize is
 | `TermGauge` (реэкспорт `Gauge`) | `Widget` | `TermGauge.new()` — цепочка `.ratio(Float)` или `.percent(Int)`, `.label(TextSpan)` / `.label_text(Text)`, `.block(Block)`, `.gauge_style(Style)`, `.style(Style)`, `.use_unicode(Bool)` |
 | `Tabs` | `Widget` | `Tabs.new(titles: List<Text>)` или `Tabs.from_lines(titles: List<Line>)` — цепочка `.select(Int)`, `.block(Block)`, `.divider(Text)`, `.padding(left: Int, right: Int)` |
 | `Scrollbar` | `StatefulWidget` (`ScrollbarState`) | `Scrollbar.vertical()` или `Scrollbar.horizontal()` (`Scrollbar.new` отсутствует); `ScrollbarState.new(content_length: Int, viewport_length: Int)` |
-| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — цепочка `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.marker(Marker)`, `.paint(shape: Heap<dyn Shape>)` |
+| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — цепочка `.mode(CanvasMode)` (режим диспетчеризации, используемый в `render`), `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.paint(shape: Heap<dyn Shape>)` (примечание: `.marker(Marker)` сохраняется, но в настоящее время игнорируется в `render`) |
 | `Sparkline` | `Widget` | `Sparkline.new(data: List<Float>)` или `Sparkline.empty()` — цепочка `.data(List<Float>)`, `.max(Float)`, `.direction(SparkDirection)`, `.bar_set(BarSet)` |
 | `BarChart` | `Widget` | `BarChart.new(groups: List<BarGroup>)` или `BarChart.empty()` — `Bar.new(value: Float)`, `BarGroup.new(bars)` / `BarGroup.labeled(label, bars)` |
 | `Tree<T>` | `StatefulWidget` (`TreeState`), `Styled` | `Tree.new(items: List<TreeItem<T>>)` — `TreeItem.leaf(text: Line, data: T)` или `TreeItem.node(text: Line, children: List<TreeItem<T>>, data: T)` |

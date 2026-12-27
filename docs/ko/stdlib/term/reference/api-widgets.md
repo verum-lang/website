@@ -4,7 +4,7 @@ title: "API 레퍼런스 — 위젯"
 description: "core.term.widget에 포함된 모든 위젯의 전체 시그니처 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c9791d96a319f9e4"
+canonicalSha256: "852dd69adc3bba46"
 slug: "/ko/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "19개의 내장 위젯이 모두 core.term.widget에 구현되어 있으며, core-tests/term/widget/ 하위의 위젯 테스트 스위트는 현재 INVENTORY.md에서 미검증 상태입니다."
@@ -12,11 +12,15 @@ status_detail: "19개의 내장 위젯이 모두 core.term.widget에 구현되�
 
 # API 레퍼런스 — 위젯 {#api-reference-widgets}
 
-모든 위젯은 `core.term.widget`에 정의되어 있으며, `core.term.widget.*`와
-루트 모듈 `core.term.*` 모두에서 다시 내보내집니다(re-export). 이 재내보내기에서는
-네 개의 위젯이 더 짧은 별칭을 사용하지만, 각 하위 모듈에서는 전체 이름을 그대로
-유지합니다: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`),
-`TermSplit` (`Split`). `core.term.app`은 위젯이 아니라 애플리케이션 프레임워크
+19개의 모든 위젯 구조체와 그 상태 타입은 `core.term.widget`에 정의되어 있으며,
+`core.term.widget.*`와 루트 모듈 `core.term.*` 모두에서 다시 내보내집니다(re-export).
+이 재내보내기에서는 네 개의 타입이 더 짧은 별칭을 사용하지만, 각 말단 하위
+모듈에서는 전체 이름을 그대로 유지합니다: `TextSpan` (`Span`),
+`TableRow` (`Row`), `TermGauge` (`Gauge`), `TermSplit` (`Split`).
+아래에서 참조하는 보조 구성 타입들(`BorderChars`,
+`ScrollbarOrientation`, `CanvasMode`, `Marker`, `Shape`, `SparkDirection`,
+`BarSet`, `Pos`)은 `core.term`이 아니라 `core.term.widget`에서 내보냅니다.
+`core.term.app`은 위젯이 아니라 애플리케이션 프레임워크
 (`Model`, `Command`, `Subscription`, 프롬프트, 접근성)를 내보냅니다. 이 문서는
 고밀도 레퍼런스이며, 단계별 안내 설명은
 [위젯 카탈로그](../widgets/overview.md)를 참고하십시오.
@@ -140,8 +144,8 @@ public type Wrap is
 
 ```verum
 public type ListState is {
-    selected: Maybe<Int>,
-    offset: Int,
+    public selected: Maybe<Int>,
+    public offset: Int,
 };
 ```
 
@@ -265,9 +269,10 @@ public type TableState is {
 public type WrapMode is NoWrap | CharWrap | WordWrap;
 
 public type Pos is {
-    line: Int,
-    col: Int,
+    public line: Int,
+    public col: Int,
 };
+// 메서드: Pos.new(line: Int, col: Int) -> Pos, eq(&self, other: &Pos) -> Bool, lt(&self, other: &Pos) -> Bool
 ```
 
 | 메서드 | 동작 |
@@ -364,7 +369,7 @@ public type SplitSize is
 | `TermGauge` (`Gauge`로 재내보내기) | `Widget` | `TermGauge.new()` — `.ratio(Float)` 또는 `.percent(Int)`, `.label(TextSpan)` / `.label_text(Text)`, `.block(Block)`, `.gauge_style(Style)`, `.style(Style)`, `.use_unicode(Bool)` 체이닝 |
 | `Tabs` | `Widget` | `Tabs.new(titles: List<Text>)` 또는 `Tabs.from_lines(titles: List<Line>)` — `.select(Int)`, `.block(Block)`, `.divider(Text)`, `.padding(left: Int, right: Int)` 체이닝 |
 | `Scrollbar` | `StatefulWidget` (`ScrollbarState`) | `Scrollbar.vertical()` 또는 `Scrollbar.horizontal()` (`Scrollbar.new` 없음); `ScrollbarState.new(content_length: Int, viewport_length: Int)` |
-| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.marker(Marker)`, `.paint(shape: Heap<dyn Shape>)` 체이닝 |
+| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — `.mode(CanvasMode)`(`render`가 사용하는 디스패치 모드), `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.paint(shape: Heap<dyn Shape>)` 체이닝 (참고: `.marker(Marker)`는 저장되지만 현재 `render`에서는 무시됩니다) |
 | `Sparkline` | `Widget` | `Sparkline.new(data: List<Float>)` 또는 `Sparkline.empty()` — `.data(List<Float>)`, `.max(Float)`, `.direction(SparkDirection)`, `.bar_set(BarSet)` 체이닝 |
 | `BarChart` | `Widget` | `BarChart.new(groups: List<BarGroup>)` 또는 `BarChart.empty()` — `Bar.new(value: Float)`, `BarGroup.new(bars)` / `BarGroup.labeled(label, bars)` |
 | `Tree<T>` | `StatefulWidget` (`TreeState`), `Styled` | `Tree.new(items: List<TreeItem<T>>)` — `TreeItem.leaf(text: Line, data: T)` 또는 `TreeItem.node(text: Line, children: List<TreeItem<T>>, data: T)` |

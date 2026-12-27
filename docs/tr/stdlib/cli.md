@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı birim testleri core.cli.error içindeki ExitCode, 
 slug: "/tr/docs/stdlib/cli"
 locale: "tr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "50ea6a9b273df2e1"
+canonicalSha256: "0ff223eb4cb0b9c6"
 ---
 
 # `core.cli` — bildirimsel CLI çerçevesi {#core-cli-declarative-cli-framework}
@@ -481,7 +481,7 @@ dönüştürür:
 
 | Öğe | İmza / Varyantlar | Amaç |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)` ile alıcılar `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Oturum yapılandırması (varsayılanlar: istem `"<app_name>> "`, `1000` sınırıyla geçmiş etkin, `verbose_errors = false`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)` ile alıcılar `prompt()`, `enable_history()`, `history_max()`, `verbose_errors()` | Oturum yapılandırması (varsayılanlar: istem `"<app_name>> "`, `1000` sınırıyla geçmiş etkin, `verbose_errors = false`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Oturum içi geçmiş arabelleği |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Ham bir girdi satırının sınıflandırılması |
 | `classify` | `fn(line: &Text) -> LineAction` | `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` komutlarını tanır veya belirteçlere ayrılmış argv iletir |
@@ -522,7 +522,7 @@ tüm alt komutları bildirim sırasıyla gezerek şunları denetler:
 - Hiçbir zorunlu bayrağın başka bir zorunlu bayrakla doğrudan `conflicts_with` ilişkisine girmemesi.
 
 Türler: `Severity` (`Error`, `Warning`, `Info`), `Finding` (alıcılar
-`severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`,
+`severity(&self) -> &Severity`, `where_(&self) -> &Text`,
 `message(&self) -> &Text`), `VerificationReport` (`empty()`,
 `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 

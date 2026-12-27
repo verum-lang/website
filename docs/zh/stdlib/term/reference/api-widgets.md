@@ -4,7 +4,7 @@ title: "API 参考 — 组件"
 description: "core.term.widget 中全部组件的完整签名参考。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c9791d96a319f9e4"
+canonicalSha256: "852dd69adc3bba46"
 slug: "/zh/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "core.term.widget 中已实现全部 19 个内置组件；core-tests/term/widget/ 下的组件测试套件在 INVENTORY.md 中当前处于未验证状态。"
@@ -12,7 +12,7 @@ status_detail: "core.term.widget 中已实现全部 19 个内置组件；core-te
 
 # API 参考 — 组件 {#api-reference-widgets}
 
-所有组件均位于 `core.term.widget` 中，并同时从 `core.term.widget.*` 与根模块 `core.term.*` 重新导出。其中四个组件在重新导出时提供了更简短的别名，同时在其各自子模块中保留完整名称：`TextSpan`（`Span`）、`TableRow`（`Row`）、`TermGauge`（`Gauge`）以及 `TermSplit`（`Split`）。`core.term.app` 导出的是应用框架（`Model`、`Command`、`Subscription`、交互提示与无障碍支持），而非组件本身。本页为紧凑型 API 参考；如需循序渐进的讲解，请参阅[组件目录](../widgets/overview.md)。
+所有 19 个组件结构体及其状态类型均位于 `core.term.widget` 中，并同时从 `core.term.widget.*` 与根模块 `core.term.*` 重新导出。其中四个类型在重新导出时提供了更简短的别名，同时在其各自叶子子模块中保留完整名称：`TextSpan`（`Span`）、`TableRow`（`Row`）、`TermGauge`（`Gauge`）以及 `TermSplit`（`Split`）。下文引用的配套配置类型（`BorderChars`、`ScrollbarOrientation`、`CanvasMode`、`Marker`、`Shape`、`SparkDirection`、`BarSet`、`Pos`）由 `core.term.widget` 导出，而非 `core.term`。`core.term.app` 导出的是应用框架（`Model`、`Command`、`Subscription`、交互提示与无障碍支持），而非组件本身。本页为紧凑型 API 参考；如需循序渐进的讲解，请参阅[组件目录](../widgets/overview.md)。
 
 ## 快速开始 {#quick-start}
 
@@ -127,8 +127,8 @@ public type Wrap is
 
 ```verum
 public type ListState is {
-    selected: Maybe<Int>,
-    offset: Int,
+    public selected: Maybe<Int>,
+    public offset: Int,
 };
 ```
 
@@ -244,9 +244,10 @@ public type TableState is {
 public type WrapMode is NoWrap | CharWrap | WordWrap;
 
 public type Pos is {
-    line: Int,
-    col: Int,
+    public line: Int,
+    public col: Int,
 };
+// 方法：Pos.new(line: Int, col: Int) -> Pos, eq(&self, other: &Pos) -> Bool, lt(&self, other: &Pos) -> Bool
 ```
 
 | 方法 | 作用 |
@@ -336,7 +337,7 @@ public type SplitSize is
 | `TermGauge`（重新导出为 `Gauge`） | `Widget` | `TermGauge.new()` — 可链式调用 `.ratio(Float)` 或 `.percent(Int)`、`.label(TextSpan)` / `.label_text(Text)`、`.block(Block)`、`.gauge_style(Style)`、`.style(Style)`、`.use_unicode(Bool)` |
 | `Tabs` | `Widget` | `Tabs.new(titles: List<Text>)` 或 `Tabs.from_lines(titles: List<Line>)` — 可链式调用 `.select(Int)`、`.block(Block)`、`.divider(Text)`、`.padding(left: Int, right: Int)` |
 | `Scrollbar` | `StatefulWidget`（`ScrollbarState`） | `Scrollbar.vertical()` 或 `Scrollbar.horizontal()`（无 `Scrollbar.new`）；`ScrollbarState.new(content_length: Int, viewport_length: Int)` |
-| `Canvas` | `Widget`、`Styled` | `Canvas.new()` — 可链式调用 `.x_bounds(min: Float, max: Float)`、`.y_bounds(min: Float, max: Float)`、`.marker(Marker)`、`.paint(shape: Heap<dyn Shape>)` |
+| `Canvas` | `Widget`、`Styled` | `Canvas.new()` — 可链式调用 `.mode(CanvasMode)`（`render` 使用的分派模式）、`.x_bounds(min: Float, max: Float)`、`.y_bounds(min: Float, max: Float)`、`.paint(shape: Heap<dyn Shape>)`（注：`.marker(Marker)` 会被存储，但目前会被 `render` 忽略） |
 | `Sparkline` | `Widget` | `Sparkline.new(data: List<Float>)` 或 `Sparkline.empty()` — 可链式调用 `.data(List<Float>)`、`.max(Float)`、`.direction(SparkDirection)`、`.bar_set(BarSet)` |
 | `BarChart` | `Widget` | `BarChart.new(groups: List<BarGroup>)` 或 `BarChart.empty()` — `Bar.new(value: Float)`、`BarGroup.new(bars)` / `BarGroup.labeled(label, bars)` |
 | `Tree<T>` | `StatefulWidget`（`TreeState`）、`Styled` | `Tree.new(items: List<TreeItem<T>>)` — `TreeItem.leaf(text: Line, data: T)` 或 `TreeItem.node(text: Line, children: List<TreeItem<T>>, data: T)` |

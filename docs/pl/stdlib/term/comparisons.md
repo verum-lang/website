@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Przegląd porównawczy architektury core.term; zgodność poszczególnych podmodułów jest śledzona na stronach referencyjnych core.term."
 locale: "pl"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "a62be09ac93c1a44"
+canonicalSha256: "f723e0742a0855fb"
 slug: "/pl/docs/stdlib/term/comparisons"
 ---
 
@@ -68,7 +68,7 @@ fn main() {
 ## Co Verum robi lepiej {#what-verum-does-better}
 
 - **Grafika od ręki.** Obsługa Kitty + Sixel + iTerm2 z trybem zastępczym Braille'a jest wybierana automatycznie na podstawie `TermCapabilities`.
-- **Strukturalna asynchroniczność.** `task(future)` działa w tym samym środowisku uruchomieniowym, które wspiera `core.async`; anulowanie jest podpinane automatycznie przy wyjściu.
+- **Strukturalna asynchroniczność.** `task(fut)` przyjmuje wartości `AppFuture<Msg>` wykonywane krokowo w trybie kooperacyjnym wewnątrz pętli interfejsu użytkownika obok planów `Subscription`; oczekujące plany przestają być odpytywane i są czysto zwalniane przy wyjściu.
 - **Percepcyjna adaptacja kolorów.** Odległość CIELAB zapewnia wierny tryb zastępczy na 16-kolorowych powłokach, gdzie naiwna odległość RGB zawodzi.
 - **Pełny Flex + Grid.** Obok ograniczeń `TermLayout`, Verum dostarcza CSS Flexbox Level 1 (`FlexLayout`) oraz CSS Grid Level 1 (`GridLayout`) z jednostkami `Fr` i `MinMax`.
 - **Silne typowanie od końca do końca.** `Command<Msg>` i `Subscription<Msg>` są parametryzowane typem `Msg` Twojej aplikacji zamiast nietypowanych ładunków.

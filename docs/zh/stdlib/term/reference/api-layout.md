@@ -4,7 +4,7 @@ title: "API 参考 —— 布局"
 description: "Rect、LayoutConstraint、TermLayout、Flex、FlexLayout、GridLayout 及响应式断点。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "44372f3b56c901c6"
+canonicalSha256: "2fd2c9021da17bf2"
 slug: "/zh/docs/stdlib/term/reference/api-layout"
 status: partial
 status_detail: "在解释器下，core-tests/term/layout/constraint 已有部分覆盖；rect、flex 和 grid 测试套件仍处于未验证状态。"
@@ -47,7 +47,7 @@ fn main() {
 
 ## `LayoutConstraint` {#layoutconstraint}
 
-终端布局请使用 `LayoutConstraint` 与 `TermLayout`。`core.term.layout` 也重新导出了简写别名 `Constraint` 和 `Layout`，但无修饰的 `Constraint` 与 `Layout` 在其他标准库模块中同样存在（`core.database.Constraint`、`core.mem.Layout` 和 `core.math.tensor.Layout`）。拆分轴向通过构造函数（`TermLayout.horizontal()` 或 `TermLayout.vertical()`）指定。
+终端布局请使用 `LayoutConstraint` 与 `TermLayout`。`core.term.layout` 也重新导出了简写别名 `Constraint` 和 `Layout`，但无修饰的 `Constraint` 与 `Layout` 在其他标准库模块中同样存在（`core.database.sqlite.native.vtabs.protocol.Constraint`、`core.mem.Layout` 和 `core.math.tensor.Layout`）。拆分轴向通过构造函数（`TermLayout.horizontal()` 或 `TermLayout.vertical()`）指定。
 
 ```verum
 public type LayoutConstraint is
@@ -166,21 +166,21 @@ public type GridLayout is {
 ```verum
 mount core.term.layout.shortcuts.*;
 
-fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
-fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
-fn centered(area: Rect, width: Int, height: Int) -> Rect;
-fn equal_columns(area: Rect, n: Int) -> List<Rect>;
-fn equal_rows(area: Rect, n: Int) -> List<Rect>;
-fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
-fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
+public fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
+public fn centered(area: Rect, width: Int, height: Int) -> Rect;
+public fn equal_columns(area: Rect, n: Int) -> List<Rect>;
+public fn equal_rows(area: Rect, n: Int) -> List<Rect>;
+public fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
 ```
 
 ## 响应式布局 {#responsive}
 
-`Breakpoint` 是保存最小宽度与名称的记录类型，四个标准档位为模块常量，便于应用在旁边定义自定义断点。`core.term.layout` 重新导出了 `Breakpoint`、`MOBILE`、`TABLET`、`DESKTOP`、`WIDE`、`current_breakpoint` 和 `responsive`；`matches_breakpoint` 与 `responsive4` 需从 `core.term.layout.responsive` 导入。
+`Breakpoint` 是保存 `public min_width: Int` 与 `public name: Text`（实现了 `PartialEq`、`Eq`、`Clone` 与 `Debug`）的记录类型，四个标准档位为模块常量，便于应用在旁边定义自定义断点。`core.term.layout` 重新导出了 `Breakpoint`、`MOBILE`、`TABLET`、`DESKTOP`、`WIDE`、`current_breakpoint` 和 `responsive`；`matches_breakpoint` 与 `responsive4` 需从 `core.term.layout.responsive` 导入。
 
 ```verum
-public type Breakpoint is { min_width: Int, name: Text };
+public type Breakpoint is { public min_width: Int, public name: Text };
 
 public const MOBILE:  Breakpoint = Breakpoint { min_width:   0, name: "mobile"  };
 public const TABLET:  Breakpoint = Breakpoint { min_width:  80, name: "tablet"  };

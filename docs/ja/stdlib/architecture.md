@@ -3,10 +3,10 @@ sidebar_position: 4
 title: architecture
 description: "ATS-V アーキテクチャ型システムライブラリ — 正準プリミティブ、スマートコンストラクタ、CVE 仕様型、46 パターンのアンチパターンカタログ、MTAC、反実仮想、随伴、米田、合成、コーパス、ケーパビリティオントロジー、およびフェーズオーケストレーション。"
 status: regression-only
-status_detail: "core-tests/architecture/{phase,parse,composition,corpus} は ATS-V データサーフェスに対するリグレッション専用のインタプリタカバレッジを持ちます。残りの adjunction、anti-pattern、および MTAC スイートは未検証です。"
+status_detail: "core-tests/architecture/{phase,parse,composition,corpus} は ATS-V データサーフェスに対するリグレッション専用のインタプリタカバレッジを持ちます。残りの types、anti_patterns、mtac、counterfactual、adjunction、yoneda、および capability_ontology スイートは未検証です。"
 locale: "ja"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "edc3cde836f4e1db"
+canonicalSha256: "df8fb6d209d7bd6a"
 slug: "/ja/docs/stdlib/architecture"
 ---
 

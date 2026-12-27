@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/app/accessibility ma status complete i core-tests/term/app/command ma status stable w interpreterze; core-tests/term/app/prompt oraz pełna pętla zdarzeń pozostają niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "2738ca3b51d35860"
+canonicalSha256: "014dc6c8fe9bb408"
 slug: "/pl/docs/stdlib/term/reference/api-app"
 ---
 
@@ -39,12 +39,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { Command.Noop }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -64,6 +64,10 @@ public type AppMessage<Msg> is
 ## `Command<Msg>` {#command}
 
 ```verum
+public type AppFuture<Msg> is protocol {
+    fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>;
+};
+
 public type Command<Msg> is
     | Noop
     | Perform(fn() -> Msg)
@@ -93,6 +97,10 @@ implement<Msg> Command<Msg> {
 ## `Subscription<Msg>` {#subscription}
 
 ```verum
+public type AppStream<Msg> is protocol {
+    fn poll_msg_next(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Maybe<Msg>>;
+};
+
 public type Subscription<Msg> is
     | None
     | Interval(Duration, fn() -> Msg)
@@ -117,10 +125,12 @@ public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ## Punkty wejścia {#entry-points}
 
 ```verum
-/// Synchroniczne wejście — wewnętrznie napędza środowisko asynchroniczne.
+/// Synchroniczne wejście — uruchamia kooperacyjną pętlę odpytywania `AppPlan`
+/// (`noop_context()`) wraz z synchronicznym wejściem `EventStream`.
 public fn run<M: Model>(model: M) -> IoResult<()>;
 
-/// Asynchroniczne wejście — integruje się z futures wywołującego przez select / join.
+/// Asynchroniczne wejście — opakowanie `async fn` delegujące do tej samej
+/// synchronicznej pętli odpytywania (obecnie blokuje wątek wywołujący bez oddawania sterowania).
 public async fn run_async<M: Model>(model: M) -> IoResult<()>;
 ```
 
@@ -150,9 +160,9 @@ public type SemanticZone is
     | Prompt
     | CommandInput
     | CommandOutput
-    | CommandEnd { exit_code: Int }
-    | Region { role: Text, label: Text }
-    | Live { politeness: Politeness };
+    | CommandEnd { public exit_code: Int }
+    | Region { public role: Text, public label: Text }
+    | Live { public politeness: Politeness };
 
 public type Politeness is Off | Polite | Assertive;
 

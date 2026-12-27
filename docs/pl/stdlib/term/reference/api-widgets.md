@@ -4,7 +4,7 @@ title: "Dokumentacja API — widżety"
 description: "Pełna dokumentacja sygnatur każdego widżetu w core.term.widget."
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c9791d96a319f9e4"
+canonicalSha256: "852dd69adc3bba46"
 slug: "/pl/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "Wszystkie 19 wbudowanych widżetów jest zaimplementowanych w core.term.widget; zestawy testów widżetów w core-tests/term/widget/ są obecnie niezweryfikowane w INVENTORY.md."
@@ -12,11 +12,15 @@ status_detail: "Wszystkie 19 wbudowanych widżetów jest zaimplementowanych w co
 
 # Dokumentacja API — widżety {#api-reference-widgets}
 
-Wszystkie widżety znajdują się w `core.term.widget` i są reeksportowane zarówno
-z `core.term.widget.*`, jak i z modułu głównego `core.term.*`. Cztery widżety
-używają w tych reeksportach krótszych aliasów, zachowując pełne nazwy w swoich
-podmodułach: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`)
-oraz `TermSplit` (`Split`). `core.term.app` eksportuje szkielet aplikacji
+Wszystkie 19 struktur widżetów oraz ich typy stanu znajdują się w `core.term.widget`
+i są reeksportowane zarówno z `core.term.widget.*`, jak i z modułu głównego
+`core.term.*`. Cztery typy używają w tych reeksportach krótszych aliasów,
+zachowując pełne nazwy w swoich podmodułach liściowych: `TextSpan` (`Span`),
+`TableRow` (`Row`), `TermGauge` (`Gauge`) oraz `TermSplit` (`Split`).
+Towarzyszące typy konfiguracyjne przywoływane poniżej (`BorderChars`,
+`ScrollbarOrientation`, `CanvasMode`, `Marker`, `Shape`, `SparkDirection`,
+`BarSet`, `Pos`) są eksportowane z `core.term.widget`, a nie z `core.term`.
+`core.term.app` eksportuje szkielet aplikacji
 (`Model`, `Command`, `Subscription`, monity, dostępność) zamiast widżetów.
 Niniejsza strona stanowi zwięzłą dokumentację referencyjną; przewodnik po
 zastosowaniach znajduje się w [katalogu widżetów](../widgets/overview.md).
@@ -140,8 +144,8 @@ wartości na własność (`List<Line>` i `Text`).
 
 ```verum
 public type ListState is {
-    selected: Maybe<Int>,
-    offset: Int,
+    public selected: Maybe<Int>,
+    public offset: Int,
 };
 ```
 
@@ -265,9 +269,10 @@ Domyślne skróty klawiszowe (poprzez `handle_key`):
 public type WrapMode is NoWrap | CharWrap | WordWrap;
 
 public type Pos is {
-    line: Int,
-    col: Int,
+    public line: Int,
+    public col: Int,
 };
+// Metody: Pos.new(line: Int, col: Int) -> Pos, eq(&self, other: &Pos) -> Bool, lt(&self, other: &Pos) -> Bool
 ```
 
 | Metoda | Działanie |
@@ -364,7 +369,7 @@ Pozostałe widżety zostały udokumentowane wraz z przykładami w
 | `TermGauge` (reeksportowany jako `Gauge`) | `Widget` | `TermGauge.new()` — łańcuchowanie `.ratio(Float)` lub `.percent(Int)`, `.label(TextSpan)` / `.label_text(Text)`, `.block(Block)`, `.gauge_style(Style)`, `.style(Style)`, `.use_unicode(Bool)` |
 | `Tabs` | `Widget` | `Tabs.new(titles: List<Text>)` lub `Tabs.from_lines(titles: List<Line>)` — łańcuchowanie `.select(Int)`, `.block(Block)`, `.divider(Text)`, `.padding(left: Int, right: Int)` |
 | `Scrollbar` | `StatefulWidget` (`ScrollbarState`) | `Scrollbar.vertical()` lub `Scrollbar.horizontal()` (brak `Scrollbar.new`); `ScrollbarState.new(content_length: Int, viewport_length: Int)` |
-| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — łańcuchowanie `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.marker(Marker)`, `.paint(shape: Heap<dyn Shape>)` |
+| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — łańcuchowanie `.mode(CanvasMode)` (tryb wywołania używany przez `render`), `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.paint(shape: Heap<dyn Shape>)` (uwaga: `.marker(Marker)` jest zapisywane, ale obecnie ignorowane przez `render`) |
 | `Sparkline` | `Widget` | `Sparkline.new(data: List<Float>)` lub `Sparkline.empty()` — łańcuchowanie `.data(List<Float>)`, `.max(Float)`, `.direction(SparkDirection)`, `.bar_set(BarSet)` |
 | `BarChart` | `Widget` | `BarChart.new(groups: List<BarGroup>)` lub `BarChart.empty()` — `Bar.new(value: Float)`, `BarGroup.new(bars)` / `BarGroup.labeled(label, bars)` |
 | `Tree<T>` | `StatefulWidget` (`TreeState`), `Styled` | `Tree.new(items: List<TreeItem<T>>)` — `TreeItem.leaf(text: Line, data: T)` lub `TreeItem.node(text: Line, children: List<TreeItem<T>>, data: T)` |

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.term 架構的比較概觀；逐子模組的一致性追蹤位於 core.term 參考頁面。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "a62be09ac93c1a44"
+canonicalSha256: "f723e0742a0855fb"
 slug: "/zh-tw/docs/stdlib/term/comparisons"
 ---
 
@@ -68,7 +68,7 @@ fn main() {
 ## Verum 做得更好的地方 {#what-verum-does-better}
 
 - **開箱即用的圖形支援。** 會根據 `TermCapabilities` 自動選取 Kitty + Sixel + iTerm2 + 點字（Braille）後備繪製。
-- **結構化非同步。** `task(future)` 執行在與 `core.async` 相同的執行階段上；退出時會自動串接取消機制。
+- **結構化非同步。** `task(fut)` 接受 `AppFuture<Msg>` 值，在 UI 迴圈中與 `Subscription` 計畫一同協作式步進執行；待處理的計畫會在退出時停止輪詢並乾淨地卸除。
 - **感知色彩適應。** CIELAB 色彩距離在樸素 RGB 距離會產生偏移的 16 色 Shell 上也能提供忠實的色彩降採樣。
 - **完整支援 Flex + Grid。** 除了 `TermLayout` 約束之外，Verum 還內建 CSS Flexbox Level 1（`FlexLayout`）與 CSS Grid Level 1（`GridLayout`），支援 `Fr` 單位與 `MinMax`。
 - **端對端強型別。** `Command<Msg>` 與 `Subscription<Msg>` 是依據您應用程式的 `Msg` 型別進行參數化，而非無型別的有效負載。

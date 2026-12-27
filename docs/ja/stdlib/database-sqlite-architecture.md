@@ -6,7 +6,7 @@ status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイ�
 sidebar_position: 2
 locale: "ja"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e0baf059e6ff7e9d"
+canonicalSha256: "4de66faa2ad521bb"
 slug: "/ja/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -26,12 +26,12 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 | レイヤー | 責務 | 上位レイヤーへの契約 |
 |---|---|---|
 | L0 | VFS — ファイルの open / pread / pwrite / fsync / lock | 仮想ファイル上のバイト単位のページ I/O |
-| L1 | ページャ — ページキャッシュ、ジャーナルモード（ロールバックまたは WAL）、CRC | チェックサム保証付きの型付き `Page` ハンドル |
-| L2 | レコードコーデック — varint、カラムナレイアウト、型親和性 | `Row` ↔ 生レコードバイト列 |
-| L3 | B-tree — インデックスページ、バランシング、範囲スキャン | カーソル + 挿入/削除を備えた型付き `Btree<K, V>` |
-| L4 | VDBE — バイトコードインタプリタ、レジスタファイル | オペコードストリーム → 行ストリーム |
-| L5 | コンパイラ — SQL → VDBE プログラム | SQL `Text` からの `Statement` |
-| L6 | セッション — マルチステートメント状態、セーブポイント、フック | セッションスコープの `Connection` ビュー |
+| L1 | ページャ — ページキャッシュ、ジャーナルモード（ロールバックまたは WAL）、CRC | チェックサム保証付きの型付き `PageFrame` ハンドル |
+| L2 | レコードコーデック — varint、カラムナレイアウト、型親和性 | `SerialType` ヘッダコーデック + 親和性/照合順序ルール |
+| L3 | B-tree — インデックスページ、バランシング、範囲スキャン | `Btree` + `BtreeCursor` + セル/ページレイアウトヘルパー |
+| L4 | VDBE — バイトコードインタプリタ、レジスタファイル | `Opcode` ストリーム（`VdbeProgram`） → 行ストリーム |
+| L5 | コンパイラ — SQL → VDBE プログラム | SQL `Text` からの `VdbeProgram` |
+| L6 | セッション — マルチステートメント状態、セーブポイント、フック | セッションスコープの `SqliteNativeConnection` ビュー |
 | L7 | 公開 API — `Database`、`PreparedStatement` | すべてのユーザーがバインドする公開面 |
 
 ## 俯瞰図 {#bird-s-eye}
@@ -42,10 +42,10 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
                 │     (ファサード)         │  open_*, query_*, transaction
                 └────────────┬─────────────┘
                              ▼
-                ┌──────────────────────────┐
-                │  L6  セッション          │  Connection, SchemaCache,
-                │     (接続単位の状態)     │  L4 カーソルとの橋渡し
-                └────────────┬─────────────┘
+                ┌──────────────────────────────┐
+                │  L6  セッション              │  SqliteNativeConnection, SchemaCache,
+                │     (接続単位の状態)         │  L4 カーソルとの橋渡し
+                └──────────────┬───────────────┘
                              ▼
                 ┌──────────────────────────┐
                 │  L5  SQL フロントエンド  │  lexer→parser→AST→resolver
@@ -53,7 +53,7 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
                 └────────────┬─────────────┘
                              ▼
                 ┌──────────────────────────┐
-                │  L4  VDBE                │  Program, Register,
+                │  L4  VDBE                │  VdbeProgram, Register,
                 │   (バイトコード VM)      │  カーソルテーブル
                 └────────────┬─────────────┘
                              ▼
@@ -93,12 +93,12 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 
 | ファイル | 目的 |
 |---|---|
-| `vfs_protocol.vr` | `VfsProtocol` プロトコル定義（open/delete/access/full_pathname/randomness/sleep/current_time）、および `OpenFlags` ビットフィールド、`AccessKind` 列挙型、`VfsError` |
+| `vfs_protocol.vr` | `VfsProtocol` プロトコル定義（`open`/`delete`/`access`/`full_pathname`/`random_bytes`/`current_time`/`get_last_error`/`sleep_us`）、および `OpenFlags` ビットフィールド、`AccessKind` 列挙型、`VfsError` |
 | `file_vfs.vr` | プラットフォームアダプタを支える共有同期ファイルベース VFS 実装 |
-| `posix_vfs.vr` | Linux および macOS バックエンド（`@cfg(any(target_os = "linux", target_os = "macos"))`）。`pread`/`pwrite`/`fsync`/`fdatasync`、`core.sys.locking` および `core.sys.durability` 経由の POSIX アドバイザリロック |
+| `posix_vfs.vr` | Linux および macOS バックエンド（`@cfg(any(target_os = "linux", target_os = "macos"))`）。`core.sys.common` およびプラットフォームのシステムコール/`libSystem` モジュール上で `file_vfs.{FileVfs as PosixVfs, DatabaseFile as PosixFile}` を再エクスポート |
 | `win32_vfs.vr` | Windows バックエンド（`@cfg(target_os = "windows")`）。`file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` を再エクスポート |
 | `memdb_vfs.vr` | `:memory:` データベースおよび DST 実行向けの純粋な RAM 実装。ページ境界にアラインされたチャンクストア。決定論的 |
-| `mock_vfs.vr` | フォールトインジェクションバックエンド。`pwrite_returns_short`、`fsync_fails`、スケジュールされた遅延など、決定論的シミュレーションテストで使用 |
+| `mock_vfs.vr` | フォールトインジェクションバックエンド（`inject_crash_after_fsync`、`inject_partial_write`、`set_disk_full_after`、`power_cycle`、`num_blobs`）— 決定論的シミュレーションテストで使用 |
 | `locking.vr` | SQLite の 5 状態ファイルレベルロックステートマシン（UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE）と、既知のバイトオフセット `PENDING_BYTE = 0x40000000`、`RESERVED_BYTE = 0x40000001`、`SHARED_FIRST = 0x40000002`、`SHARED_SIZE = 510` |
 | `shm.vr` | リージョンマッピングとアドバイザリロックを備えたプロセスローカルの WAL インデックスセグメント |
 | `clock.vr` | `xCurrentTime` / `xCurrentTimeInt64` の公開面。カタログ `vfs_xcurrenttime_api` を参照 |
@@ -117,9 +117,8 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 **不変条件。**
 - ファイルハンドルは自身の VFS インスタンスより長く生存することはありません。
 - ロック遷移は `locking.vr` の線形シーケンスに従います。不正なジャンプ（例:
-  `SHARED → EXCLUSIVE`
-  への直接遷移）は、デバッグビルドではパニックし、リリースビルドでは `VfsError`
-  を返します。
+  `SHARED → EXCLUSIVE` への直接遷移）は
+  `Result.Err(VfsError { kind: InvalidArgument, ... })` を返します。
 - `xRandomness`
   は本番利用において非決定論的なバイト列を生成する必要があります。カタログ
   `vfs_xrandomness_api` はソースを品質別に分類しており、本番の `PosixVfs`
@@ -139,7 +138,7 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 
 | ファイル | 目的 |
 |---|---|
-| `pager.vr` | 公開面 — `Pager.read_page(pgno)`、`Pager.write_page(pgno, bytes)`、`Pager.begin_tx`、`Pager.commit`、`Pager.rollback` |
+| `pager.vr` | 公開面 — `PageFrame`、`pager_read`、`pager_write`、`pager_flush`、`pager_commit`、`pager_write_sync`、`pager_close` |
 | `actor.vr` | ページャは監視付きアクターとして動作します。並行リーダーはスナップショットを共有し、書き込みはメールボックスを通じて直列化されます |
 | `page_cache.vr` | 所有権付きページバッファの LRU キャッシュ。世代スタンプにより古いエントリを無効化します。ピン留めされたページと現在のダーティページは、解放可能になるまで常駐します。 |
 | `db_header.vr` | 100 バイトの SQLite データベースファイルヘッダ（`magic`、`page_size`、`file_change_counter`、`database_size`、`freelist_trunk`、オフセット 68 の `application_id`、オフセット 60 の `user_version` など）。オフセットはカタログ `application_id_pragma` および `user_version_pragma` に対応します |
@@ -188,23 +187,25 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 | `varint.vr` | SQLite varint コーデック（1〜9 バイト、最上位ビット継続）。`varint_roundtrip.vr` において C-SQLite ベクタに対する往復テストを実施済み |
 | `affinity.vr` | 型親和性分類器（TEXT / NUMERIC / INTEGER / REAL / BLOB）。カタログ `affinity_matrix_api` に対応 |
 | `type_coercion.vr` | 親和性駆動の暗黙変換（算術演算向けの TEXT→NUMERIC、連結向けの INTEGER→TEXT）。7 方向分類器 |
-| `collation.vr` | `Collation` プロトコル。BINARY、NOCASE、RTRIM を標準搭載 |
+| `collation.vr` | `Collation` レコード構造体（`CollationKind`、`UserCollationFn`、`CollationRegistry`）。BINARY、NOCASE、RTRIM を標準搭載 |
 | `strict.vr` | STRICT テーブルのカラム型強制。宣言された型に一致しない値を拒否 |
 | `mod.vr` | 公開再エクスポート |
 
-**上位境界。** `Record`（不変の行）、および組み立て用の `RecordBuilder`。L3
-はレコードを B-tree セル内に格納します。
+**上位境界。** `SerialType`、`RecordError`、`encode_record_header`、および
+`decode_record_header`（加えて varint、親和性、照合順序、および strict 型分類器） —
+L3 および L4 は B-tree セル内のレコードペイロードを格納・デコードします。
 
 **不変条件。**
-- 往復変換: すべての整形式レコードに対して `decode(encode(r)) ≡ r`
-  が成り立ちます（L2 レコードプロパティスイートでカバー）。
+- 往復変換: すべての有効な `List<SerialType>` に対して
+  `decode_record_header(encode_record_header(ts))` が `ts`
+  を復元します（L2 レコードプロパティスイートでカバー）。
 - Varint は 9
   バイトを超えるエンコーディングを生成せず、正規の最小長より短くなることもありません。
 - Strict
   モードは、親和性変換によって値が変化してしまう場合に限り、その値を拒否します。
 
 **挙動を規定するカタログ。**
-`varint_encode_api`、`serial_type_api`、`affinity_matrix_api`、`numeric_affinity_coerce_api`、`collation_policy_api`、`text_to_int_strict_api`。
+`serial_type_api`、`affinity_matrix_api`、`numeric_affinity_coerce_api`、`collation_policy_api`、`text_to_int_strict_api`。
 
 ## L3 — B-tree {#l3-b-tree}
 
@@ -216,8 +217,8 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 | ファイル | 目的 |
 |---|---|
 | `comparator.vr` | 符号付き 64 ビット rowid を比較し、1 ページ上のキーまたはその挿入位置を特定 |
-| `btree.vr` | 公開 `Btree` 面 — `open_table(rootpgno)`、`cursor_open`、`cursor_close` |
-| `cursor.vr` | `Cursor.seek_ge(key)`、`Cursor.next`、`Cursor.prev`、`Cursor.row()`、`Cursor.insert(key, payload)`、`Cursor.delete()`、`Cursor.close` |
+| `btree.vr` | 公開非ジェネリック `Btree` 面 — `btree_new`、`btree_root_page` |
+| `cursor.vr` | `BtreeCursor` — `cursor_new`、`cursor_root`、`cursor_is_valid`、`cursor_is_at_end`、`cursor_depth`、`cursor_current_page`、`cursor_current_cell`（行の読み書きブリッジ `op_insert`/`op_delete`/`op_column`/`op_rowid` は `l4_vdbe/cursor_btree_bridge.vr` に配置） |
 | `page_layout.vr` | 4 種類のセル形式のページフォーマット: leaf-table (0x0D)、interior-table (0x05)、leaf-index (0x0A)、interior-index (0x02) |
 | `balance.vr` | `btree_balance_strategy` に基づく 3 戦略バランサ（Quick / Deeper / Nonroot） |
 | `overflow.vr` | セルペイロードのオーバーフローチェーン。min/max-local しきい値は仕様の計算式に一致 |
@@ -229,8 +230,8 @@ slug: "/ja/docs/stdlib/database-sqlite-architecture"
 は指定されたルートページを検査します。`check_freelist`
 はフリーリストのトランクチェーンをたどり、その個数と宣言された長さを比較します。
 
-**上位境界。** `Cursor` — B-tree
-内部の状態付き位置情報であり、カーソルメソッド経由を除いて VDBE からは不透明です。
+**上位境界。** `BtreeCursor` — B-tree
+内部の状態付き位置情報であり、カーソルヘルパー関数および L4 ブリッジ経由を除いて VDBE からは不透明です。
 
 `binary_search_cells`
 は、ソート済みページのセル数、ターゲット、および指定インデックスのセルキーを読み取るコールバックを受け取ります。一致した場合はそのインデックスと
@@ -274,7 +275,7 @@ B-tree 設計には以下の不変条件があります。
 - B-tree の深さは `log_minfanout(table_size)` を超えません。
 - `balance()` 後、すべてのリーフページは min-local
   以上の充填率を持つか、またはルートページです。
-- オーバーフローチェーンは非巡回的です（`core.collections.btree` でエンコード）。
+- オーバーフローチェーンは非巡回的です（`l3_btree/overflow.vr` で検査）。
 - セル順序は全順序です: ページの照合順序に従い `key(cell[i]) < key(cell[i+1])`
   が成り立ちます。
 
@@ -291,11 +292,11 @@ B-tree 設計には以下の不変条件があります。
 
 | ファイル | 目的 |
 |---|---|
-| `program.vr` | コンパイル済みバイトコードコンテナ — オペコード配列、定数プール、パラメータマップ、カーソル記述子 |
-| `opcode.vr` | `Op` 列挙型。各バリアントはオペランドレジスタ/ジャンプ先をインラインでエンコードして保持 |
-| `register.vr` | `Register` 値型 — `Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)` および `vdbe_register_model` 由来の `Mem` フラグ |
+| `program.vr` | コンパイル済み `VdbeProgram` コンテナ — オペコード配列、定数プール、パラメータマップ、カーソル記述子 |
+| `opcode.vr` | `Opcode` 列挙型。各バリアントはオペランドレジスタ/ジャンプ先をインラインでエンコードして保持 |
+| `register.vr` | `Register` 値型 — `RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | ステートメント単位のカーソルテーブル — `cur_idx` でインデックス付けされた N 個のスロット。`cursor_table.vr` を介して L3 カーソルへ橋渡し |
-| `interpreter.vr` | ステップベースのフェッチ・デコード・実行ループ。`step(&mut VdbeState) → StepResult` は `Done` / `Row` / `Yield` / `Error` を返す |
+| `interpreter.vr` | ステップベースのフェッチ・デコード・実行ループ。`step(&mut VdbeState) → StepResult` は `Done` / `Row` / `Yield` / `ExecError` を返す |
 | `optimizer.vr` | バイトコードレベルのピープホール最適化。現在は非活性 |
 | `mod.vr` | 公開再エクスポート |
 
@@ -379,7 +380,7 @@ public type StepResult is
   L1 のアクタープロトコルにあります）。
 
 **挙動を規定するカタログ。**
-`vdbe_register_model`、`vdbe_subprogram_api`、`explain_opcode_dump`、`bytecode_vtab_row_shape`、`progress_handler_api`。
+`vdbe_register_model`、`vdbe_subprogram_api`、`explain_opcode_dump`、`progress_handler_api`。
 
 ## L5 — SQL フロントエンド {#l5-sql-frontend}
 
@@ -392,7 +393,7 @@ public type StepResult is
 | ファイル | 目的 |
 |---|---|
 | `lexer.vr` | 手書きの DFA トークナイザ。スパン付き `Token` を生成。キーワード、識別子、数値リテラル、シングルクォート文字列、ダブルクォート識別子、角括弧、パラメータ（`?`、`?N`、`:name`、`@name`、`$name`）を認識 |
-| `ast.vr` | 完全な AST: 16 バリアントの `Stmt`（SELECT / INSERT / UPDATE / DELETE / DDL / TX / PRAGMA など）、30 バリアントの `Expr`、`JoinClause`、`WindowFrame`、`WithClause` |
+| `ast.vr` | 完全な AST: `SqlStatement`（23 バリアント: `SSelect` / `SInsert` / `SUpdate` / `SDelete` / DDL / TX / PRAGMA など）、`Expr`（19 バリアント）、`JoinClause` |
 | `parser/stmt.vr` | トップレベル文のディスパッチ |
 | `parser/ddl.vr` | CREATE / DROP / ALTER（table、index、view、trigger） |
 | `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
@@ -403,7 +404,7 @@ public type StepResult is
 | `resolver.vr` | 名前解決: カラム参照、テーブルエイリアス、スキーマ検索。親和性とカラム型を備えた完全解決済み AST を生成 |
 | `planner.vr` | コストベースプランナ。インデックス対スキャン、結合順序、実体化戦略を選択。カタログ `where_loop_cost_model`、`subquery_materialization_api`、`automatic_index_pragma` に対応 |
 | `codegen.vr` | コードエミッタ。解決済み AST を走査し、再配置可能なジャンプ先を持つオペコードを出力 |
-| `compile.vr` | トップレベルパイプラインドライバー — `compile(sql) → Result<Program, CompileError>` |
+| `compile.vr` | トップレベルパイプラインドライバー — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | 公開再エクスポート |
 
 `run_plan_passes(plan, standard_pipeline(), max_iter)` は所有権を持つ `PlanNode`
@@ -469,7 +470,7 @@ rowid テーブルでは、シャドウイングされていない `rowid`、`_r
 条件の一部を満たす場合、アクセスプランナは残りの SQL
 式を、演算子、修飾付きカラム名、サブクエリを含めソース順のまま保持します。
 
-**上位境界。** `Program`（完全な VDBE プログラム）および
+**上位境界。** `VdbeProgram`（完全な VDBE プログラム）および
 `CompileError`（構造化診断情報）。
 
 **挙動を規定するカタログ。**
@@ -533,7 +534,7 @@ SQL 文をデータベースが受け入れるかはエグゼキュータが決�
 
 | ファイル | 目的 |
 |---|---|
-| `connection.vr` | `Connection` 集約: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` + 接続単位のプラグマバッグ |
+| `connection.vr` | `SqliteNativeConnection` 集約: `SqliteFile` + `Pager` + `SchemaCache` + `TxState`（`TxMode`） + 接続単位のプラグマバッグ |
 | `statement.vr` | `PreparedStatement` はコンパイル済みプログラム、実行状態、パラメータバインディングを所有 |
 | `statement_lifecycle.vr` | 値のバインド、行のステップ実行、カラムの検査、ステートメントのリセットまたはファイナライズ |
 | `schema_cache.vr` | テーブル / インデックス / トリガ / ビューのインメモリカタログ。DDL 時に再構築。トランザクションごとのスナップショット |
@@ -596,8 +597,8 @@ SQL NULL にクリアします。`finalize`
 は所有権を持つビュー定義を返します。そのエイリアスを編集しても格納された定義はそのまま残ります。重複時には
 `if_not_exists` により最初の定義が保持され、`names()`
 はビューを挿入順に列挙します。`BuildManifest.has_feature`
-はマニフェストに記録された正確な機能名を確認します。別個の `feature_lookup`
-カタログは ASCII の大文字・小文字のバリエーションを受け入れます。
+はマニフェストに記録された正確な機能名を確認します。`core.database.sqlite.native.distribution.features.feature_lookup`
+は ASCII の大文字・小文字のバリエーションを受け入れます。
 
 `limits`
 モジュールは使用量を報告する呼び出し元向けのクォータトラッカーを提供します。次元、上限（cap）、およびポリシーを
@@ -623,8 +624,8 @@ ASCII
 を返すため、格納されたゼロとキーの欠落を区別できます。ハンドルを置換しても挿入回数は変わりません。削除に成功すると削除回数が
 1 回増加します。
 
-**トランザクション状態。**
-`TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`。遷移は SQLite
+**トランザクションモード。**
+`TxState` は `TxMode ∈ { TmAutocommit, TmDeferred, TmImmediate, TmExclusive }` を追跡します。遷移は SQLite
 の古典的なセマンティクスに一致します。
 
 ```text
@@ -654,7 +655,7 @@ Immediate   ──スキーマ変更───▶ Exclusive
 | `database.vr` | `Database` 集約。`open_memory_db`、`open_readonly`、`open_readwrite`、`open_admin`、`open_path*`。高レベル API 面 |
 | `transaction.vr` | アフィンな `SqliteTransaction` ハンドルおよび `TxKind`。スコープ付きの `Database.with_transaction` 操作とそのセッションは `database.vr` に配置 |
 | `backup.vr` | オンラインバックアップ — アフィンな `BackupSession`、`backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
-| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` および `clear_*` / `has_*` |
+| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook`、`clear_commit_hook`、および `has_{commit,rollback,update,authorizer}_hook` |
 | `pragma_api.vr` | `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }` 上での型付き `pragma_get` / `pragma_set`。型整形ラッパー `pragma_get_int` / `_text` / `_bool` |
 | `blob.vr` | インクリメンタル BLOB I/O — `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
 | `typed_connection.vr` | `TypedConnection<C>`、インメモリおよびファイルバックドのコンストラクタ、ケイパビリティの縮退 |
@@ -681,10 +682,10 @@ Immediate   ──スキーマ変更───▶ Exclusive
 を返します。
 
 **上位境界。**
-`Database`、`PreparedStatement`、`Transaction`、`BackupSession`、`PragmaValue`、`DbError`、および
-8 つのフックプロトコル（`CommitHook` / `RollbackHook` / `UpdateHook` /
+`Database`、`PreparedStatement`、`SqliteTransaction`（`core.database.sqlite` によって `Transaction` として再エクスポート）、`BackupSession`、`PragmaValue`、および
+`SqliteApiDbError`。8 つのフックプロトコル（`CommitHook` / `RollbackHook` / `UpdateHook` /
 `PreUpdateHook` / `AuthorizerHook` / `BusyHandler` / `ProgressHandler` /
-`TraceHook`）。
+`TraceHook`）は `core.database.sqlite.native.ext.hooks` に配置されています。
 
 `open_v2.target.parse_target(filename, uri_enabled)`
 カタログは、空の名前を一時データベースとして、完全一致の名前 `:memory:`
@@ -865,27 +866,25 @@ NULL
    がキャッシュされていなければ **L5** の `compile(sql)` を呼び出します。
 3. **L5.lexer** が `INSERT`、`INTO`、`t`、`VALUES`、`(`、`1`、`)`
    をトークン化します。
-4. **L5.parser** が `Stmt.Insert(InsertStmt { … })` を AST へと組み立てます。
+4. **L5.parser** が `SqlStatement.SInsert(InsertStmt { … })` を AST へと組み立てます。
 5. **L5.resolver** が `t` をスキーマキャッシュ上のテーブル ID
    にバインドし、カラム型を解決し、リテラル `1` に型親和性を適用します。
 6. **L5.planner** が「rowid
    パス」（単一リテラル値挿入のためインデックス不要）を選択し、小さなプランを生成します。
-7. **L5.codegen** が約 10 命令の VDBE `Program` を出力します: `Init` /
-   `Transaction(write)` / `Integer(1, r0)` / `MakeRecord(r0..r0, "i")` /
-   `Insert(cursor, key, payload)` / `Halt(0)`。
+7. **L5.codegen** が `Init` / `Transaction` / `Integer(1, r0)` /
+   `MakeRecord(reg_start, n_cols, reg_dst, affinity_const_idx)` /
+   `Insert(cursor_id, data_reg, key_reg, flags)` / `Halt(errcode, msg_const)`
+   などのオペコードを含む `VdbeProgram` を出力します。
 8. **L6.bridge** が接続からカーソルをシードし、**L4.interpreter** が `Done` または
    `ExecError` まで `step()` を実行します。
-9. ストレージに触れる **L4.opcodes**（`Insert`）が **L3.cursor** の
-   `cursor.insert(key, payload)` を呼び出します。
-10. **L3.cursor** が B-tree
-    経由で適切なページを見つけ、ページがオーバーフローする場合は **L3.balance**
-    を呼び出し、**L1.page_cache** 内でページをダーティにします。
-11. **L1.pager** がダーティページを **L1.journal**（WAL
-    フレームまたはロールバックページ）に記録し、アクターメールボックス経由で書き込みをキューに入れます。
-12. トランザクションのコミット時に **L0.posix_vfs** が `pwrite` + `fsync`
-    呼び出しを受け取ります。
-13. **L4** が **L6** に `Done` を返し、**L6** がカーソル位置を接続へ書き戻します。
-14. **L7** が `Done` を `Result.Ok(())` にマッピングします。
+9. **L4.opcodes**（`Insert`）はカーソルの行ストアへ書き込むか、または
+   ページバックドカーソルの場合は `cursor_btree_bridge` を介して実体化されたリーフページ上で
+   `op_insert` を呼び出します（リーフがオーバーフローする場合は分割ではなくエラーを返します）。
+10. ディスクへの永続化時には、コミット時にダーティページが **L1.page_cache**、
+    **L1.pager**（WAL フレームまたはロールバックジャーナル）、および
+    **L0.posix_vfs**（`pwrite` + `fsync`）を通過します。
+11. **L4** が **L6** に `Done` を返し、**L6** がカーソル位置と保留中の行書き込みを接続へ書き戻します。
+12. **L7** が `Done` を `Result.Ok(())` にマッピングします。
 
 L1〜L4 で何か失敗が発生した場合、エラーは `ExecError(code, msg)`
 として上位へ伝播し、L6 で `StmtError` としてラップされ、L7 が

@@ -7,7 +7,7 @@ status_detail: "解释器单元测试覆盖了 core.cli.error 中的 ExitCode、
 slug: "/zh/docs/stdlib/cli"
 locale: "zh"
 canonicalId: "stdlib/cli"
-canonicalSha256: "50ea6a9b273df2e1"
+canonicalSha256: "0ff223eb4cb0b9c6"
 ---
 
 # `core.cli` — 声明式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -398,7 +398,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | 条目 | 签名 / 变体 | 用途 |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`、`with_prompt(p: Text)`、`with_history(Bool)`、`with_history_max(Int)`、`with_verbose_errors(Bool)`，以及读取方法 `prompt()`、`history_enabled()`、`history_max()`、`verbose_errors()` | 会话配置（默认值：提示符 `"<app_name>> "`、启用历史且上限为 `1000`、`verbose_errors = false`） |
+| `ReplConfig` | `new(app_name: Text)`、`with_prompt(p: Text)`、`with_history(Bool)`、`with_history_max(Int)`、`with_verbose_errors(Bool)`，以及读取方法 `prompt()`、`enable_history()`、`history_max()`、`verbose_errors()` | 会话配置（默认值：提示符 `"<app_name>> "`、启用历史且上限为 `1000`、`verbose_errors = false`） |
 | `ReplState` | `new(cfg: ReplConfig)`、`push_history(&mut self, line: Text)`、`history(&self) -> &List<Text>` | 会话内历史缓冲区 |
 | `LineAction` | `Quit`、`Skip`、`ShowHelp`、`ShowHistory`、`Forward(List<Text>)` | 原始输入行的分类结果 |
 | `classify` | `fn(line: &Text) -> LineAction` | 识别 `:exit`/`:quit`/`:q`、`:help`/`?`、`:history`/`:h`，或转发分词后的 argv |
@@ -431,7 +431,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - 每个 `ArgGroup` 成员均引用已存在的长标志。
 - 不存在必填标志直接与另一个必填标志互设 `conflicts_with`。
 
-类型：`Severity`（`Error`、`Warning`、`Info`）、`Finding`（读取方法 `severity(&self) -> &Severity`、`where_(&self) -> &List<Text>`、`message(&self) -> &Text`）、`VerificationReport`（`empty()`、`findings(&self) -> &List<Finding>`、`is_clean()`、`to_text()`）。
+类型：`Severity`（`Error`、`Warning`、`Info`）、`Finding`（读取方法 `severity(&self) -> &Severity`、`where_(&self) -> &Text`、`message(&self) -> &Text`）、`VerificationReport`（`empty()`、`findings(&self) -> &List<Finding>`、`is_clean()`、`to_text()`）。
 
 ### 命题 SAT 求解器（`core.cli.sat`） {#propositional-sat-solver-core-cli-sat}
 

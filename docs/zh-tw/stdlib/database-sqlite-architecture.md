@@ -6,7 +6,7 @@ status_detail: "Ring 5（領域層）。原生 SQLite 的 L0 至 L7 層皆以純
 sidebar_position: 2
 locale: "zh-tw"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e0baf059e6ff7e9d"
+canonicalSha256: "4de66faa2ad521bb"
 slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -26,12 +26,12 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 | 層級 | 職責 | 對上層的契約 |
 |-------|----------------|--------------------------------|
 | L0 | VFS —— 檔案開啟 / pread / pwrite / fsync / 鎖定 | 虛擬檔案上的位元組級分頁 I/O |
-| L1 | 分頁器（Pager）—— 分頁快取、日誌模式（rollback 或 WAL）、CRC | 具校驗和保證的具型別 `Page` 控點 |
-| L2 | 記錄編解碼器 —— varint、欄狀配置、型別親和性 | `Row` ↔ 原始記錄位元組 |
-| L3 | B-tree —— 索引頁、平衡演算法、範圍掃描 | 具備游標 + 插入／刪除操作的具型別 `Btree<K, V>` |
-| L4 | VDBE —— 位元組碼直譯器、暫存器檔案 | 操作碼串流 → 資料列串流 |
-| L5 | 編譯器 —— SQL → VDBE 程式 | 從 SQL `Text` 產生 `Statement` |
-| L6 | 工作階段（Session）—— 多陳述式狀態、儲存點、掛鉤 | 工作階段作用域的 `Connection` 檢視 |
+| L1 | 分頁器（Pager）—— 分頁快取、日誌模式（rollback 或 WAL）、CRC | 具校驗和保證的具型別 `PageFrame` 控點 |
+| L2 | 記錄編解碼器 —— varint、欄狀配置、型別親和性 | `SerialType` 標頭編解碼器 + 親和性／定序規則 |
+| L3 | B-tree —— 索引頁、平衡演算法、範圍掃描 | `Btree` + `BtreeCursor` + 單元格／分頁配置輔助函式 |
+| L4 | VDBE —— 位元組碼直譯器、暫存器檔案 | `Opcode` 串流（`VdbeProgram`）→ 資料列串流 |
+| L5 | 編譯器 —— SQL → VDBE 程式 | 從 SQL `Text` 產生 `VdbeProgram` |
+| L6 | 工作階段（Session）—— 多陳述式狀態、儲存點、掛鉤 | 工作階段作用域的 `SqliteNativeConnection` 檢視 |
 | L7 | 公開 API —— `Database`、`PreparedStatement` | 每位使用者實際綁定的介面 |
 
 ## 全景概覽 {#bird-s-eye}
@@ -43,7 +43,7 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
-                │  L6  工作階段        │  Connection, SchemaCache,
+                │  L6  工作階段        │  SqliteNativeConnection, SchemaCache,
                 │     （每連線狀態）   │  與 L4 游標的橋接
                 └──────────┬───────────┘
                            ▼
@@ -53,7 +53,7 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
-                │  L4  VDBE            │  Program、Register、
+                │  L4  VDBE            │  VdbeProgram、Register、
                 │     （位元組碼 VM）  │  游標表
                 └──────────┬───────────┘
                            ▼
@@ -92,12 +92,12 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 
 | 檔案 | 用途 |
 |------|---------|
-| `vfs_protocol.vr` | `VfsProtocol` 協定定義（open/delete/access/full_pathname/randomness/sleep/current_time），以及 `OpenFlags` 位元欄、`AccessKind` 列舉、`VfsError` |
+| `vfs_protocol.vr` | `VfsProtocol` 協定定義（`open`/`delete`/`access`/`full_pathname`/`random_bytes`/`current_time`/`get_last_error`/`sleep_us`），以及 `OpenFlags` 位元欄、`AccessKind` 列舉、`VfsError` |
 | `file_vfs.vr` | 支援各平台配接器的共用同步檔案型 VFS 實作 |
-| `posix_vfs.vr` | Linux 與 macOS 後端（`@cfg(any(target_os = "linux", target_os = "macos"))`）；透過 `core.sys.locking` 與 `core.sys.durability` 提供 `pread`/`pwrite`/`fsync`/`fdatasync` 與 POSIX 建議性鎖定 |
+| `posix_vfs.vr` | Linux 與 macOS 後端（`@cfg(any(target_os = "linux", target_os = "macos"))`）；透過 `core.sys.common` 與平台系統呼叫／`libSystem` 模組重新匯出 `file_vfs.{FileVfs as PosixVfs, DatabaseFile as PosixFile}` |
 | `win32_vfs.vr` | Windows 後端（`@cfg(target_os = "windows")`）；重新匯出 `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` |
 | `memdb_vfs.vr` | 用於 `:memory:` 資料庫與確定性模擬測試（DST）執行的純記憶體實作。分頁對齊的區塊儲存；具確定性 |
-| `mock_vfs.vr` | 錯誤注入後端。`pwrite_returns_short`、`fsync_fails`、排程延遲——用於確定性模擬測試 |
+| `mock_vfs.vr` | 錯誤注入後端（`inject_crash_after_fsync`、`inject_partial_write`、`set_disk_full_after`、`power_cycle`、`num_blobs`）——用於確定性模擬測試 |
 | `locking.vr` | SQLite 的五狀態檔案層級鎖定狀態機（UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE），以及知名位元組偏移量 `PENDING_BYTE = 0x40000000`、`RESERVED_BYTE = 0x40000001`、`SHARED_FIRST = 0x40000002`、`SHARED_SIZE = 510` |
 | `shm.vr` | 行程內（process-local）WAL 索引區段，支援區域映射與建議性鎖定 |
 | `clock.vr` | `xCurrentTime` / `xCurrentTimeInt64` 介面；見目錄 `vfs_xcurrenttime_api` |
@@ -116,8 +116,8 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 **不變量。**
 - 檔案控點的生命週期絕不會超過其所屬的 VFS 執行個體。
 - 鎖定狀態轉換遵循 `locking.vr` 中的線性順序；非法跳躍（例如直接從
-  `SHARED → EXCLUSIVE`）在除錯模式下會觸發 panic，在發行模式下則傳回
-  `VfsError`。
+  `SHARED → EXCLUSIVE`）會傳回
+  `Result.Err(VfsError { kind: InvalidArgument, ... })`。
 - `xRandomness` 在正式環境中必須產生非確定性的位元組；目錄
   `vfs_xrandomness_api` 會依品質對來源分類，使正式環境的 `PosixVfs` 得以
   拒絕模擬或低品質的熵來源。
@@ -135,7 +135,7 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 
 | 檔案 | 用途 |
 |------|---------|
-| `pager.vr` | 公開介面——`Pager.read_page(pgno)`、`Pager.write_page(pgno, bytes)`、`Pager.begin_tx`、`Pager.commit`、`Pager.rollback` |
+| `pager.vr` | 公開介面——`PageFrame`、`pager_read`、`pager_write`、`pager_flush`、`pager_commit`、`pager_write_sync`、`pager_close` |
 | `actor.vr` | 分頁器以受監督的 actor 形式執行。並行讀取者共享一個快照；寫入則透過信箱（mailbox）序列化 |
 | `page_cache.vr` | 持有所有權之分頁緩衝區的 LRU 快取。世代戳記會使過時項目失效。已釘選（pinned）的分頁與目前的髒分頁（dirty pages）會常駐記憶體直到可被釋放。 |
 | `db_header.vr` | 100 位元組的 SQLite 資料庫檔案標頭（`magic`、`page_size`、`file_change_counter`、`database_size`、`freelist_trunk`、位於偏移量 68 的 `application_id`、位於偏移量 60 的 `user_version` 等）。各偏移量對齊至目錄 `application_id_pragma` 與 `user_version_pragma` |
@@ -186,20 +186,22 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 | `varint.vr` | SQLite varint 編解碼器（1..9 位元組；高位元延續）。已在 `varint_roundtrip.vr` 中針對 C-SQLite 測試向量進行來回測試 |
 | `affinity.vr` | 型別親和性分類器（TEXT / NUMERIC / INTEGER / REAL / BLOB）；對應目錄 `affinity_matrix_api` |
 | `type_coercion.vr` | 親和性驅動的隱式轉換（算術運算的 TEXT→NUMERIC；串接運算的 INTEGER→TEXT）；七向分類器 |
-| `collation.vr` | `Collation` 協定；於程式碼樹內建提供 BINARY、NOCASE、RTRIM |
+| `collation.vr` | `Collation` 記錄結構（`CollationKind`、`UserCollationFn`、`CollationRegistry`）；於程式碼樹內建提供 BINARY、NOCASE、RTRIM |
 | `strict.vr` | STRICT 資料表的欄位型別強制執行；拒絕與宣告型別不相符的值 |
 | `mod.vr` | 公開重新匯出 |
 
-**對上層邊界。** `Record`（不可變的資料列）以及用於組裝的
-`RecordBuilder`。L3 會將記錄儲存於 B-tree 單元（cell）內。
+**對上層邊界。** `SerialType`、`RecordError`、`encode_record_header` 與
+`decode_record_header`（以及 varint、親和性、定序與嚴格型別分類器）——
+L3 與 L4 在 B-tree 單元格內儲存並解碼記錄酬載。
 
 **不變量。**
-- 來回一致性：對每筆格式正確的記錄皆滿足 `decode(encode(r)) ≡ r`
+- 來回一致性：對每個有效的 `List<SerialType>`，
+  `decode_record_header(encode_record_header(ts))` 皆可還原出 `ts`
   （由 L2 記錄性質測試套件涵蓋）。
 - Varint 絕不會產生超過 9 位元組的編碼；亦絕不會短於正規最小長度。
 - 嚴格模式拒絕某個值的條件，若且唯若親和性強制轉換原本會改變該值。
 
-**規範行為的目錄。** `varint_encode_api`、`serial_type_api`、
+**規範行為的目錄。** `serial_type_api`、
 `affinity_matrix_api`、`numeric_affinity_coerce_api`、
 `collation_policy_api`、`text_to_int_strict_api`。
 
@@ -213,8 +215,8 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 | 檔案 | 用途 |
 |------|---------|
 | `comparator.vr` | 比較有號 64 位元 rowid，並在單一分頁上定位鍵或其插入位置 |
-| `btree.vr` | 公開的 `Btree` 介面——`open_table(rootpgno)`、`cursor_open`、`cursor_close` |
-| `cursor.vr` | `Cursor.seek_ge(key)`、`Cursor.next`、`Cursor.prev`、`Cursor.row()`、`Cursor.insert(key, payload)`、`Cursor.delete()`、`Cursor.close` |
+| `btree.vr` | 公開的非泛型 `Btree` 介面——`btree_new`、`btree_root_page` |
+| `cursor.vr` | `BtreeCursor` —— `cursor_new`、`cursor_root`、`cursor_is_valid`、`cursor_is_at_end`、`cursor_depth`、`cursor_current_page`、`cursor_current_cell`（資料列讀寫橋接 `op_insert`/`op_delete`/`op_column`/`op_rowid` 位於 `l4_vdbe/cursor_btree_bridge.vr`） |
 | `page_layout.vr` | 四種單元格種類的分頁格式：leaf-table (0x0D)、interior-table (0x05)、leaf-index (0x0A)、interior-index (0x02) |
 | `balance.vr` | 依據 `btree_balance_strategy` 的三策略平衡器（Quick / Deeper / Nonroot） |
 | `overflow.vr` | 單元格酬載溢位鏈。最小／最大本地（min/max-local）門檻符合規格公式 |
@@ -227,8 +229,7 @@ slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 或遞減。`check_tree` 會檢查傳入的根分頁。`check_freelist` 會循著可用空間
 串列主幹鏈檢查，並將其實際數量與宣告長度進行比對。
 
-**對上層邊界。** `Cursor` —— B-tree 內部的具狀態位置；除了透過游標方法外，
-對 VDBE 而言是不透明的。
+**對上層邊界。** `BtreeCursor` —— B-tree 內部的具狀態位置；除了透過游標輔助函式與 L4 橋接外，對 VDBE 而言是不透明的。
 
 `binary_search_cells` 接受已排序分頁的單元格數量、目標鍵，以及在指定索引
 處讀取單元格鍵的回呼函式。命中時會傳回該索引與 `Equal`。未命中時，會傳回
@@ -273,7 +274,7 @@ B-tree 設計具備以下不變量：
 - B-tree 深度絕不超過 `log_minfanout(table_size)`。
 - 在呼叫 `balance()` 之後，所有葉分頁皆具有 ≥ min-local 的填充度，否則即
   為根分頁。
-- 溢位鏈皆為無環結構（編碼於 `core.collections.btree`）。
+- 溢位鏈皆為無環結構（由 `l3_btree/overflow.vr` 檢查）。
 - 單元格排序為全序：依該分頁的定序規則滿足
   `key(cell[i]) < key(cell[i+1])`。
 
@@ -290,11 +291,11 @@ B-tree 設計具備以下不變量：
 
 | 檔案 | 用途 |
 |------|---------|
-| `program.vr` | 已編譯的位元組碼容器——操作碼陣列、常數池、參數映射表、游標描述子 |
-| `opcode.vr` | `Op` 列舉。每個變體皆內嵌編碼其運算元暫存器／跳躍目標 |
-| `register.vr` | `Register` 值型別——`Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)`，以及來自 `vdbe_register_model` 的 `Mem` 旗標 |
+| `program.vr` | 已編譯的 `VdbeProgram` 容器——操作碼陣列、常數池、參數映射表、游標描述子 |
+| `opcode.vr` | `Opcode` 列舉。每個變體皆內嵌編碼其運算元暫存器／跳躍目標 |
+| `register.vr` | `Register` 值型別——`RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | 每個陳述式的游標表——以 `cur_idx` 索引的 N 個槽位；透過 `cursor_table.vr` 橋接至 L3 游標 |
-| `interpreter.vr` | 基於步進（step-based）的擷取-解碼-執行迴圈。`step(&mut VdbeState) → StepResult` 傳回 `Done` / `Row` / `Yield` / `Error` |
+| `interpreter.vr` | 基於步進（step-based）的擷取-解碼-執行迴圈。`step(&mut VdbeState) → StepResult` 傳回 `Done` / `Row` / `Yield` / `ExecError` |
 | `optimizer.vr` | 位元組碼層級的窺孔最佳化（peephole optimisation）；目前處於停用狀態 |
 | `mod.vr` | 公開重新匯出 |
 
@@ -372,7 +373,7 @@ public type StepResult is
   的 actor 協定中）。
 
 **規範行為的目錄。** `vdbe_register_model`、`vdbe_subprogram_api`、
-`explain_opcode_dump`、`bytecode_vtab_row_shape`、`progress_handler_api`。
+`explain_opcode_dump`、`progress_handler_api`。
 
 ## L5 — SQL 前端 {#l5-sql-frontend}
 
@@ -384,7 +385,7 @@ public type StepResult is
 | 檔案 | 用途 |
 |------|---------|
 | `lexer.vr` | 手寫 DFA 詞法記號產生器；產出帶有 span 的 `Token`；支援關鍵字、識別字、數值常值、單引號字串、雙引號識別字、方括號、參數（`?`、`?N`、`:name`、`@name`、`$name`） |
-| `ast.vr` | 完整 AST：16 變體的 `Stmt`（SELECT / INSERT / UPDATE / DELETE / DDL / TX / PRAGMA 等）、30 變體的 `Expr`、`JoinClause`、`WindowFrame`、`WithClause` |
+| `ast.vr` | 完整 AST：`SqlStatement`（23 個變體：`SSelect` / `SInsert` / `SUpdate` / `SDelete` / DDL / TX / PRAGMA 等）、`Expr`（19 個變體）、`JoinClause` |
 | `parser/stmt.vr` | 頂層陳述式分派 |
 | `parser/ddl.vr` | CREATE / DROP / ALTER（table、index、view、trigger） |
 | `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
@@ -395,7 +396,7 @@ public type StepResult is
 | `resolver.vr` | 名稱解析：欄位參考、資料表別名、結構描述查詢；產出帶有親和性與欄位型別的完全解析 AST |
 | `planner.vr` | 基於成本的規劃器。選擇索引或全表掃描、連接順序、具體化策略。鏡像目錄 `where_loop_cost_model`、`subquery_materialization_api`、`automatic_index_pragma` |
 | `codegen.vr` | 程式碼發射器。走訪已解析的 AST 並發出帶有可重定位跳躍目標的操作碼 |
-| `compile.vr` | 頂層管線驅動程式——`compile(sql) → Result<Program, CompileError>` |
+| `compile.vr` | 頂層管線驅動程式——`compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | 公開重新匯出 |
 
 `run_plan_passes(plan, standard_pipeline(), max_iter)` 會在具所有權的
@@ -453,8 +454,7 @@ SQLite 比對這些識別字時不區分 ASCII 大小寫。當索引提供 `WHER
 部分時，存取規劃器會依原始碼順序保留剩餘的 SQL 運算式，包括其運算子、限
 定欄位名稱與子查詢。
 
-**對上層邊界。** `Program`（完整的 VDBE 程式）加上 `CompileError`（結構
-化診斷資訊）。
+**對上層邊界。** `VdbeProgram`（完整的 VDBE 程式）加上 `CompileError`（結構化診斷資訊）。
 
 **規範行為的目錄。** `numeric_literal_parser_api`、`keyword_check_api`、
 `identifier_quote_api`、`expr_precedence_api`、`expr_affinity_resolver`、
@@ -522,7 +522,7 @@ PRIMARY KEY 描述子預設以 `OcAbort` 啟動；設定其 `on_conflict` 欄位
 
 | 檔案 | 用途 |
 |------|---------|
-| `connection.vr` | `Connection` 聚合：`SqliteFile` + `Pager` + `SchemaCache` + `TxState` + 每連線 pragma 集合 |
+| `connection.vr` | `SqliteNativeConnection` 聚合：`SqliteFile` + `Pager` + `SchemaCache` + `TxState`（`TxMode`）+ 每連線 pragma 集合 |
 | `statement.vr` | `PreparedStatement` 擁有已編譯的程式、執行狀態與參數綁定 |
 | `statement_lifecycle.vr` | 綁定值、步進走訪資料列、檢視其欄位、重設或終結（finalize）陳述式 |
 | `schema_cache.vr` | 資料表／索引／觸發器／檢視表的記憶體內目錄；在 DDL 時重建；具每交易快照 |
@@ -575,7 +575,7 @@ PRIMARY KEY 描述子預設以 `OcAbort` 啟動；設定其 `on_conflict` 欄位
 `ViewStore.lookup` 會傳回具所有權的檢視表定義。編輯其別名不會影響已儲存
 的定義。在重複項目上使用 `if_not_exists` 會保留第一個定義，而 `names()`
 會依插入順序傳回檢視表名稱。`BuildManifest.has_feature` 會檢查資訊清單中
-記錄的確切功能名稱。獨立的 `feature_lookup` 目錄則接受 ASCII 大小寫變體。
+記錄的確切功能名稱。`core.database.sqlite.native.distribution.features.feature_lookup` 則接受 ASCII 大小寫變體。
 
 `limits` 模組為回報使用量的呼叫端提供配額追蹤器。將維度、上限與策略傳遞
 給 `policy_config`，然後使用 `LimitTracker.configure` 註冊設定。等於上限
@@ -594,8 +594,7 @@ PRIMARY KEY 描述子預設以 `OcAbort` 啟動；設定其 `on_conflict` 欄位
 `Maybe<Int64>`，因此儲存的零可與不存在的鍵區分。替換控點不會改變插入計數。
 成功的移除會遞增移除計數一次。
 
-**交易狀態。**
-`TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`。狀態轉換符合
+**交易模式。** `TxState` 追蹤 `TxMode ∈ { TmAutocommit, TmDeferred, TmImmediate, TmExclusive }`。狀態轉換符合
 SQLite 的經典語意：
 
 ```text
@@ -625,7 +624,7 @@ prepare-step-finalize 週期之上提供符合人體工學的 `execute` /
 | `database.vr` | `Database` 聚合；`open_memory_db`、`open_readonly`、`open_readwrite`、`open_admin`、`open_path*`；高階操作介面 |
 | `transaction.vr` | 仿射（affine）`SqliteTransaction` 控點與 `TxKind`。具作用域的 `Database.with_transaction` 操作與其工作階段位於 `database.vr` 中。 |
 | `backup.vr` | 線上備份——仿射 `BackupSession`、`backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
-| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` 以及 `clear_*` / `has_*` |
+| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook`、`clear_commit_hook`，以及 `has_{commit,rollback,update,authorizer}_hook` |
 | `pragma_api.vr` | 針對 `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }` 的具型別 `pragma_get` / `pragma_set`；具型別包裝函式 `pragma_get_int` / `_text` / `_bool` |
 | `blob.vr` | 漸進式 BLOB I/O——`blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
 | `typed_connection.vr` | `TypedConnection<C>`、記憶體內與檔案支援的建構函式，以及能力限縮（capability narrowing） |
@@ -648,10 +647,7 @@ prepare-step-finalize 週期之上提供符合人體工學的 `execute` /
 `ensure_admin()`。讀取連線從這些防呆檢查會傳回 `NotWritable` 與
 `NotAdmin`。寫入連線可通過寫入檢查，並從管理檢查傳回 `NotAdmin`。
 
-**對上層邊界。** `Database`、`PreparedStatement`、`Transaction`、
-`BackupSession`、`PragmaValue`、`DbError`，以及八個掛鉤協定
-（`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` /
-`AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`）。
+**對上層邊界。** `Database`、`PreparedStatement`、`SqliteTransaction`（由 `core.database.sqlite` 重新匯出為 `Transaction`）、`BackupSession`、`PragmaValue` 與 `SqliteApiDbError`；八個掛鉤協定（`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` / `AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`）位於 `core.database.sqlite.native.ext.hooks`。
 
 `open_v2.target.parse_target(filename, uri_enabled)` 目錄會將空名稱分類
 為暫存（temporary），將精確名稱 `:memory:` 分類為記憶體內（in-memory）。
@@ -824,25 +820,23 @@ JSON 字串讀取即可還原原始文字，包括引號、反斜線、控制字
    `compile(sql)`。
 3. **L5.lexer** 將 `INSERT`、`INTO`、`t`、`VALUES`、`(`、`1`、`)` 切分為
    記號。
-4. **L5.parser** 在 AST 中組裝出 `Stmt.Insert(InsertStmt { … })`。
+4. **L5.parser** 在 AST 中組裝出 `SqlStatement.SInsert(InsertStmt { … })`。
 5. **L5.resolver** 將 `t` 綁定至結構描述快取中的資料表 ID、解析欄位型別，
    並對常值 `1` 套用親和性。
 6. **L5.planner** 選擇「rowid 路徑」（單一常值插入無需索引），並產生一個
    小型計畫。
-7. **L5.codegen** 發出包含約 10 個操作碼的 VDBE `Program`：`Init` /
-   `Transaction(write)` / `Integer(1, r0)` / `MakeRecord(r0..r0, "i")` /
-   `Insert(cursor, key, payload)` / `Halt(0)`。
+7. **L5.codegen** 發出包含以下操作碼的 `VdbeProgram`：`Init` /
+   `Transaction` / `Integer(1, r0)` / `MakeRecord(reg_start, n_cols, reg_dst, affinity_const_idx)` /
+   `Insert(cursor_id, data_reg, key_reg, flags)` / `Halt(errcode, msg_const)`。
 8. **L6.bridge** 從連線植入（seed）游標；**L4.interpreter** 執行
    `step()` 直到回傳 `Done` 或 `ExecError`。
-9. 接觸儲存層的 **L4.opcodes**（`Insert`）會呼叫 **L3.cursor** 的
-   `cursor.insert(key, payload)`。
-10. **L3.cursor** 透過 B-tree 找到正確的分頁；若該分頁將溢位則呼叫
-    **L3.balance**，並在 **L1.page_cache** 中將該分頁標記為髒（dirty）。
-11. **L1.pager** 將髒分頁記錄至 **L1.journal**（WAL 訊框或回滾分頁），並
-    透過 actor 信箱將寫入排入佇列。
-12. 當交易提交時，**L0.posix_vfs** 會接收到 `pwrite` + `fsync` 呼叫。
-13. **L4** 將 `Done` 傳回給 **L6**，後者將游標位置寫回連線。
-14. **L7** 將 `Done` 映射為 `Result.Ok(())`。
+9. **L4.opcodes**（`Insert`）會寫入游標的資料列儲存區，或對於分頁支援的
+   游標透過 `cursor_btree_bridge` 在具體化的葉分頁上呼叫 `op_insert`
+   （若葉分頁將溢位則傳回錯誤而非進行分裂）。
+10. 持久化至磁碟時，髒分頁會在提交時流經 **L1.page_cache**、**L1.pager**
+    （WAL 訊框或回滾日誌）與 **L0.posix_vfs**（`pwrite` + `fsync`）。
+11. **L4** 將 `Done` 傳回給 **L6**，後者將游標位置與待寫入的資料列寫回連線。
+12. **L7** 將 `Done` 映射為 `Result.Ok(())`。
 
 若 L1..L4 之間任何環節失敗，錯誤會以 `ExecError(code, msg)` 的形式向上冒
 泡，經由 L6 包裝為 `StmtError`，最後由 L7 以 `SqliteApiDbError.DbStmtError(_)` 的

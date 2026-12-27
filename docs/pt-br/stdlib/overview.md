@@ -4,7 +4,7 @@ title: Visão geral da biblioteca padrão
 description: Uma biblioteca padrão Verum coerente — 53 módulos centrais organizados em uma hierarquia de dependências em 9 anéis, índice rápido de tarefas, tipos semânticos e disponibilidade em tempo de execução.
 locale: "pt-br"
 canonicalId: "stdlib/overview"
-canonicalSha256: "0e42e13cea911355"
+canonicalSha256: "6f46668f5179ba89"
 slug: "/pt-br/docs/stdlib/overview"
 ---
 
@@ -12,7 +12,7 @@ slug: "/pt-br/docs/stdlib/overview"
 
 Verum distribui **uma única** biblioteca padrão — **`core`** — escrita em Verum e compilada em um arquivo VBC pré-compilado embutido (`runtime.vbca`). **Não há divisão entre `core` e `std`**: o vocabulário fundamental (`Maybe`, `Result`, `List`, `Text`), interfaces diretas de sistema operacional, concorrência estruturada, redes, bancos de dados, criptografia, matemática em Verum puro (substituindo a `libm` da libc) e primitivas de verificação vivem todos sob `core/`.
 
-Em vez de dividir bibliotecas ao longo de uma fronteira de alocador, Verum organiza capacidades em perfis `@cfg(runtime = "...")` (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` e `no_runtime`) e carrega módulos sob demanda a partir de `runtime.vbca` conforme a alcançabilidade pelo seu grafo de `mount`.
+Em vez de dividir bibliotecas ao longo de uma fronteira de alocador, Verum organiza capacidades em perfis `@cfg(runtime = "...")` (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` e `no_runtime` (`"none"`)) e carrega módulos sob demanda a partir de `runtime.vbca` conforme a alcançabilidade pelo seu grafo de `mount`.
 
 ```verum
 mount core.time.Duration;
@@ -293,12 +293,12 @@ Consulte a [convenção de status](/pt-br/docs/stdlib/status-convention) e o pai
 ## Navegando pela stdlib {#browsing-the-stdlib}
 
 ```bash
-verum doc --open core              # gera e abre a documentação HTML
+verum doc --open                   # gera e abre a documentação HTML para o projeto atual
 verum doc --format json            # saída legível por máquina
 ```
 
 :::warning{title="Flags suportadas de verum doc"}
-`verum doc` gera documentação a partir de comentários doc e suporta `--open`, `--format`, `--no-deps` e `--document-private-items`. Não existe subcomando `verum api` nem flag `--search` em `verum doc`. O código-fonte da biblioteca padrão reside em `core/`.
+`verum doc` documenta o projeto atual (`verum.toml` + `src/`) a partir de comentários doc, não aceita argumento posicional de módulo e suporta `--open`, `--format`, `--no-deps` e `--document-private-items`. Não existe subcomando `verum api` nem flag `--search` em `verum doc`. O código-fonte da biblioteca padrão reside em `core/`.
 :::
 
 ## Sistema de selos de status da stdlib {#stdlib-status-badge-system}

@@ -4,7 +4,7 @@ title: Descripción general
 description: El marco TUI de Verum — siete capas desde el terminal en bruto hasta el tiempo de ejecución de aplicaciones.
 locale: "es"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "698e4cf80d340f98"
+canonicalSha256: "17a2bfd7647e07e0"
 slug: "/es/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities y core-tests/term/app/accessibility son complete, core-tests/term/app/command es stable, core-tests/term/raw/escape y core-tests/term/layout/constraint tienen cobertura partial, y core-tests/term/style/color cuenta con cobertura regression-only bajo el intérprete; el resto de submódulos TUI están unverified."
@@ -33,13 +33,13 @@ flowchart TB
 | Área | Verum `core.term` |
 |---|---|
 | **Asincronía** | `Command.Async(Heap<dyn AppFuture<Msg>>)` y `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`) avanzan cooperativamente dentro del bucle de aplicación junto con la entrada del terminal. |
-| **Cancelación** | Ante `Command.Quit` o `Ctrl+C`, se descartan los planes activos de comandos y suscripciones, se ejecuta `model.on_quit()` y `Terminal.restore()` restaura el cursor, la pantalla alternativa y el modo sin procesar. |
+| **Cancelación** | Ante `Command.Quit` o `Ctrl+C`, los planes activos de comandos y suscripciones dejan de sondearse, se ejecuta `model.on_quit()`, `Terminal.restore()` restaura el cursor, la pantalla alternativa y el modo sin procesar, y los planes pendientes se descartan cuando el bucle retorna. |
 | **Unicode** | Cursor y ancho por clúster de grafema (aproximación a UAX #11 / UAX #29 / UTS #51): gestiona caracteres anchos CJK, marcas combinatorias, secuencias ZWJ, anulaciones de presentación VS15/VS16 y banderas de indicadores regionales. |
 | **Disposición** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Nivel 1 (`FlexLayout`) y CSS Grid Nivel 1 (`GridLayout`), además de atajos y puntos de ruptura por ancho. |
 | **Estilo** | Reducción adaptativa de color basada en percepción CIELAB; TrueColor → 256 → 16 sin deriva perceptible. |
 | **Gráficos** | Kitty, Sixel, iTerm2 y respaldo en Braille, detectados automáticamente mediante `TermCapabilities`. |
 | **Renderizado diferencial** | Doble búfer, omisión rápida por filas, minimización de movimiento del cursor y salida sincronizada (Modo 2026). |
-| **Ratón / pegado / foco** | Ratón extendido SGR, pegado entre corchetes (Modo 2004) y eventos de foco (Modo 1004). |
+| **Ratón / pegado / foco** | Ratón extendido SGR, eventos de foco (Modo 1004), decodificación de pegado OSC 52 y `RawTerminal.set_bracketed_paste(Bool)` (conmutador del Modo 2004; `InputParser` aún no analiza el enmarcado CSI `200~`/`201~`). |
 | **Portapapeles** | Lectura y escritura OSC 52, integrada en `core.term.raw.clipboard`. |
 | **Accesibilidad** | Zonas semánticas OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 

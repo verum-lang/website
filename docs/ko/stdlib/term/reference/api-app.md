@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터에서 core-tests/term/app/accessibility는 complete 상태이고 core-tests/term/app/command는 stable 상태이며, core-tests/term/app/prompt와 전체 이벤트 루프는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "2738ca3b51d35860"
+canonicalSha256: "014dc6c8fe9bb408"
 slug: "/ko/docs/stdlib/term/reference/api-app"
 ---
 
@@ -39,12 +39,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { Command.Noop }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -64,6 +64,10 @@ public type AppMessage<Msg> is
 ## `Command<Msg>` {#command}
 
 ```verum
+public type AppFuture<Msg> is protocol {
+    fn poll_msg(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Msg>;
+};
+
 public type Command<Msg> is
     | Noop
     | Perform(fn() -> Msg)
@@ -93,6 +97,10 @@ implement<Msg> Command<Msg> {
 ## `Subscription<Msg>` {#subscription}
 
 ```verum
+public type AppStream<Msg> is protocol {
+    fn poll_msg_next(@noescape &mut self, @noescape cx: &mut Context) -> Poll<Maybe<Msg>>;
+};
+
 public type Subscription<Msg> is
     | None
     | Interval(Duration, fn() -> Msg)
@@ -119,10 +127,12 @@ public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ## 진입점 {#entry-points}
 
 ```verum
-/// 동기 진입점 — 내부적으로 비동기 런타임을 구동합니다.
+/// 동기 진입점 — `noop_context()`를 사용하는 협력적 `AppPlan` 폴링 루프를
+/// 동기식 `EventStream` 입력과 함께 실행합니다.
 public fn run<M: Model>(model: M) -> IoResult<()>;
 
-/// 비동기 진입점 — select / join을 통해 호출자 퓨처와 통합합니다.
+/// 비동기 진입점 — 동일한 동기식 폴링 루프에 위임하는 `async fn` 래퍼입니다
+/// (현재는 양보(yield)하지 않고 호출 스레드를 차단함).
 public async fn run_async<M: Model>(model: M) -> IoResult<()>;
 ```
 
@@ -153,9 +163,9 @@ public type SemanticZone is
     | Prompt
     | CommandInput
     | CommandOutput
-    | CommandEnd { exit_code: Int }
-    | Region { role: Text, label: Text }
-    | Live { politeness: Politeness };
+    | CommandEnd { public exit_code: Int }
+    | Region { public role: Text, public label: Text }
+    | Live { public politeness: Politeness };
 
 public type Politeness is Off | Polite | Assertive;
 

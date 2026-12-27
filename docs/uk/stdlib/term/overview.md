@@ -4,7 +4,7 @@ title: Огляд
 description: TUI-фреймворк Verum — сім рівнів від сирого термінала до середовища виконання застосунку.
 locale: "uk"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "698e4cf80d340f98"
+canonicalSha256: "17a2bfd7647e07e0"
 slug: "/uk/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities та core-tests/term/app/accessibility мають статус complete, core-tests/term/app/command має статус stable, core-tests/term/raw/escape та core-tests/term/layout/constraint мають статус partial, а core-tests/term/style/color має покриття regression-only під інтерпретатором; решта підмодулів TUI залишаються зі статусом unverified."
@@ -33,13 +33,13 @@ flowchart TB
 | Область | Verum `core.term` |
 |---|---|
 | **Асинхронність** | `Command.Async(Heap<dyn AppFuture<Msg>>)` і `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`) кооперативно виконуються по кроках у циклі застосунку поруч із термінальним вводом. |
-| **Скасування** | При `Command.Quit` або `Ctrl+C` активні плани команд і підписок звільняються, запускається `model.on_quit()`, а `Terminal.restore()` відновлює курсор, альтернативний екран і сирий режим. |
+| **Скасування** | При `Command.Quit` або `Ctrl+C` опитування активних планів команд і підписок припиняється, запускається `model.on_quit()`, `Terminal.restore()` відновлює курсор, альтернативний екран і сирий режим, а незавершені плани звільняються при поверненні з циклу. |
 | **Юнікод** | Курсор і ширина за кластерами графем (апроксимація UAX #11 / UAX #29 / UTS #51) — підтримуються широкі символи CJK, комбінувальні знаки, ZWJ-послідовності, перевизначення VS15/VS16 і прапори регіональних індикаторів. |
 | **Розмітка** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Level 1 (`FlexLayout`) і CSS Grid Level 1 (`GridLayout`), а також готові шаблони й контрольні точки ширини. |
 | **Стилі** | Перцептивне адаптивне зменшення глибини кольору на основі CIELAB; перехід TrueColor → 256 → 16 без помітного спотворення. |
 | **Графіка** | Kitty, Sixel, iTerm2 і резервний режим Брайля — автоматичне визначення через `TermCapabilities`. |
 | **Диференціальний рендеринг** | Подвійна буферизація, швидкий пропуск незмінених рядків, мінімізація переміщень курсора, синхронізований вивід (режим 2026). |
-| **Миша / вставка / фокус** | Розширений протокол миші SGR, вставка в дужках (режим 2004), події фокусу (режим 1004). |
+| **Миша / вставка / фокус** | Розширений протокол миші SGR, події фокусу (режим 1004), декодування вставки OSC 52 та `RawTerminal.set_bracketed_paste(Bool)` (перемикач режиму 2004; обрамлення CSI `200~`/`201~` ще не розбирається в `InputParser`). |
 | **Буфер обміну** | Читання й запис через OSC 52, вбудовані в `core.term.raw.clipboard`. |
 | **Доступність** | Семантичні зони OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 

@@ -7,7 +7,7 @@ status_detail: "I test unitari nell'interprete coprono ExitCode, ParseErrorKind 
 slug: "/it/docs/stdlib/cli"
 locale: "it"
 canonicalId: "stdlib/cli"
-canonicalSha256: "50ea6a9b273df2e1"
+canonicalSha256: "0ff223eb4cb0b9c6"
 ---
 
 # `core.cli` — framework CLI dichiarativo {#core-cli-declarative-cli-framework}
@@ -503,7 +503,7 @@ riutilizza `CommandSpec` e il registro degli handler dell'applicazione:
 
 | Elemento | Firma / Varianti | Scopo |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, più i getter `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Configurazione della sessione (valori predefiniti: prompt `"<app_name>> "`, cronologia abilitata con limite `1000`, `verbose_errors = false`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, più i getter `prompt()`, `enable_history()`, `history_max()`, `verbose_errors()` | Configurazione della sessione (valori predefiniti: prompt `"<app_name>> "`, cronologia abilitata con limite `1000`, `verbose_errors = false`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Buffer della cronologia in sessione |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Classificazione di una riga di input grezza |
 | `classify` | `fn(line: &Text) -> LineAction` | Riconosce `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`, oppure inoltra l'argv tokenizzato |
@@ -545,7 +545,7 @@ radice e tutti i sottocomandi in ordine di dichiarazione, verificando:
   flag obbligatorio.
 
 Tipi: `Severity` (`Error`, `Warning`, `Info`), `Finding` (getter
-`severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`,
+`severity(&self) -> &Severity`, `where_(&self) -> &Text`,
 `message(&self) -> &Text`), `VerificationReport` (`empty()`,
 `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 

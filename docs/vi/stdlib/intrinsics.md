@@ -6,7 +6,7 @@ status: partial
 status_detail: "Độ bao phủ tuân thủ trên trình thông dịch và native trải rộng trên các hàm nội tại arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor và gpu, với các khoảng trống Tier-1 AOT theo từng mô-đun con đã được ghi nhận và theo dõi trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "fb5288e5fd10bf76"
+canonicalSha256: "7b24a8a7a69ca908"
 slug: "/vi/docs/stdlib/intrinsics"
 ---
 
@@ -51,16 +51,15 @@ Hầu hết mã ứng dụng nên gắn kết các lớp bọc bậc cao an toà
 | [SIMD](#simd) | `simd.vr` | Phủ vector mức làn (splat), trích xuất/chèn, tráo đổi (shuffle), số học, rút gọn, mặt nạ |
 | [Tensor](#tensor) | `tensor.vr` | Tạo tensor handle mờ đục, hình dạng, đại số tuyến tính, rút gọn, tích chập, chuẩn hóa |
 | [GPU](#gpu) | `gpu.vr` | Quản lý thiết bị, cấp phát, truyền dữ liệu, luồng, sự kiện, ghi nhận đồ thị, khởi chạy nhân |
-| [Thời gian chạy](#runtime) | `runtime/*.vr` | ABI `@requires_runtime` cho thao tác bất đồng bộ, CBGR, động cơ I/O, bộ nhớ thô, syscall OS, kịch bản, đồng bộ hóa, văn bản, tầng thực thi, thời gian, TLS |
+| [Thời gian chạy](#runtime) | `runtime/*.vr` | ABI thời gian chạy cho thao tác bất đồng bộ, CBGR, động cơ I/O, bộ nhớ thô, syscall OS, kịch bản, đồng bộ hóa, văn bản, tầng thực thi, thời gian, TLS |
 | [Cấp thấp](#low-level) | `lowlevel/*.vr` | Các hàm nội tại phần cứng đặc thù kiến trúc ở Ring 1 (`x86_64`, `aarch64`, `kernel`, `mmio`) |
 
-Các chú thích bạn sẽ gặp:
-- `@vbc_direct_lowering` — VBC (mã byte Verum) có mã thao tác (opcode) chuyên dụng.
+Các chú thích bạn sẽ gặp trên các khai báo hàm nội tại:
+- `@intrinsic("…")` — gắn kết một khai báo với một khóa hàm nội tại VBC đã đăng ký.
 - `@llvm_only` — chỉ khả dụng khi hạ bậc (lowering) xuống LLVM (không có trong
   trình thông dịch VBC).
-- `@requires_runtime` — cần một tính năng thời gian chạy cụ thể (luồng, v.v.).
 - `@inline(always)` — trình biên dịch luôn nội tuyến (inline).
-- `@target_feature("…")` — yêu cầu một tính năng CPU cụ thể.
+- `@target_feature(enable = "…")` — yêu cầu một tính năng CPU đích cụ thể.
 
 ---
 
@@ -125,7 +124,7 @@ thông dịch ở mức đồng thời cao.
 
 ## Số học {#arithmetic}
 
-Số học tổng quát trên `T: Numeric`. Nhiều biến thể bao phủ ngữ nghĩa
+Số học tổng quát trên `<T>` không ràng buộc hoặc `<T: Integer>`. Nhiều biến thể bao phủ ngữ nghĩa
 kiểm tra (`checked`) / bao vòng (`wrapping`) / bão hòa (`saturating`) / báo tràn (`overflowing`).
 
 Đối với các đối số số nguyên cùng kiểu, `checked_add`, `checked_sub` và
@@ -143,16 +142,17 @@ abs<T>(a) -> T                   signum<T>(a) -> T
 
 // Có kiểm tra — trả về Maybe<T>; None khi tràn số
 checked_add<T>(a, b) -> Maybe<T>    checked_sub / checked_mul / checked_div
-checked_rem / checked_neg / checked_shl / checked_shr
+checked_rem / checked_neg / checked_abs / checked_shl / checked_shr
 
 // Báo tràn — trả về (result, overflowed: Bool)
 overflowing_add<T>(a, b) -> (T, Bool)
 overflowing_sub / overflowing_mul / overflowing_neg
 overflowing_shl / overflowing_shr
+add_overflow<T>(a, b) -> (T, Bool)  sub_overflow / mul_overflow
 
 // Bao vòng — số học mô-đun, không tràn số
 wrapping_add<T: Integer>(a, b) -> T       wrapping_sub / wrapping_mul
-wrapping_neg / wrapping_abs / wrapping_shl / wrapping_shr
+wrapping_div / wrapping_rem / wrapping_neg / wrapping_abs / wrapping_shl / wrapping_shr
 
 // Bão hòa — kẹp ở T.MIN / T.MAX
 saturating_add<T>(a, b) -> T      saturating_sub / saturating_mul
@@ -250,9 +250,9 @@ lẫn dấu phẩy động (khớp với `x.min(y)`, `x.max(y)` và `x.clamp(lo,
 bitand<T>(a, b) -> T        bitor / bitxor
 bitnot<T>(a) -> T
 
-shl<T>(a, n: Int) -> T      shr (số học)  lshr (logic)  ashr (số học)
-rotl<T>(a, n) -> T          rotr<T>(a, n) -> T
-fshl<T>(a, b, n) -> T       fshr<T>(a, b, n) -> T       // dịch phễu (funnel shift)
+shl<T>(a, n: UInt32) -> T   shr (số học)  lshr (logic)  ashr (số học)
+rotl<T>(a, n: UInt32) -> T  rotr<T>(a, n: UInt32) -> T
+fshl<T>(a, b, n: UInt32) -> T  fshr<T>(a, b, n: UInt32) -> T  // dịch phễu (funnel shift)
 
 clz<T>(a) -> Int            // đếm số bit 0 ở đầu
 ctz<T>(a) -> Int            // đếm số bit 0 ở cuối
@@ -297,7 +297,7 @@ có thể đi tới được.
 // Sơ cấp
 sqrt<T>(x) -> T            cbrt / exp / expm1 / exp2 / exp10
 log<T>(x) -> T             log1p / log10 / log2
-pow<T>(x, y) -> T          powi<T>(x, n: Int) -> T
+pow<T>(x, y) -> T          powi<T>(x, n: Int32) -> T
 hypot<T>(x, y) -> T
 
 // Làm tròn
@@ -344,8 +344,8 @@ f64_to_bits(f: Float64) -> UInt64          f64_from_bits(b: UInt64) -> Float64
 f32_infinity() / f32_neg_infinity() / f32_nan()
 f64_infinity() / f64_neg_infinity() / f64_nan()
 
-infinity<T>() -> T        nan<T>() -> T         epsilon<T>() -> T
-min_positive<T>() -> T    max_float<T>() -> T
+infinity() -> Float       nan() -> Float        epsilon() -> Float
+min_positive() -> Float   max_float() -> Float
 ```
 
 Mô hình thời gian chạy: số thực VBC là IEEE **f64** (`Float32` được mở rộng
@@ -393,10 +393,13 @@ lên tới 64 bit. `target_has_atomic<T>()` kiểm tra hỗ trợ cho đích đ�
 riêng việc triển khai giao thức không khẳng định hỗ trợ của đích hay tính không
 khóa (lock freedom).
 
-Các hàm bọc tổng quát chưa đủ điều kiện hoàn chỉnh cho việc sử dụng tại thời
-gian chạy. Các bí danh VBC hiện tại của chúng chọn thao tác 64-bit ngay cả với
-kiểu hẹp hơn; hãy dùng các nguyên thủy theo độ rộng cụ thể cho vùng lưu trữ
-như vậy. Các hàm chuyển tiếp tổng quát cũng có thể bị từ chối với lỗi `E312`
+11 thao tác RMW tổng quát (`atomic_xchg`, `atomic_add`, `atomic_sub`,
+`atomic_and`, `atomic_nand`, `atomic_or`, `atomic_xor`, `atomic_max`,
+`atomic_min`, `atomic_umax`, `atomic_umin`) có các mục đăng ký bảo toàn độ
+rộng trực tiếp (`DeclaredAtomicRmw`); `atomic_load`, `atomic_store`,
+`atomic_cmpxchg` và `atomic_cmpxchg_weak` vẫn bí danh tới các thao tác VBC
+64-bit, vì vậy hãy dùng các nguyên thủy theo độ rộng cụ thể cho vùng lưu trữ
+hẹp hơn. Các hàm chuyển tiếp tổng quát cũng có thể bị từ chối với lỗi `E312`
 trong lúc bộ kiểm tra xác lập nguồn gốc tham chiếu được lưu. Những hạn chế này
 nằm trong đường dẫn hàm bọc tổng quát, độc lập với truy vấn năng lực của đích.
 Xem [triển khai điều phối hàm nội tại](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/intrinsics/mod.rs).
@@ -409,9 +412,9 @@ atomic_store_u8/u16/u32/u64/i32/i64/ptr(ptr, value, order: UInt8)
 atomic_cas_u8/u16/u32/u64/i32/i64/ptr(ptr, expected, desired, success_order: UInt8, failure_order: UInt8) -> (T, Bool)
 atomic_fetch_add_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
 atomic_fetch_sub_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
-atomic_fetch_and_u8/u16/u32/u64/i64(ptr, mask, order: UInt8) -> T
-atomic_fetch_or_u8/u16/u64/i64(ptr, mask, order: UInt8) -> T
-atomic_fetch_xor_u8/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_and_u8/u16/u32/u64(ptr, mask, order: UInt8) -> T
+atomic_fetch_or_u8/u16/u32/u64(ptr, mask, order: UInt8) -> T
+atomic_fetch_xor_u8/u32/u64(ptr, mask, order: UInt8) -> T
 atomic_exchange_u8/u16/u32/u64/i32/i64(ptr, new, order: UInt8) -> T
 ```
 
@@ -456,16 +459,16 @@ tại đây).
 
 ```verum
 // Khối lớn
-memmove(dst: *mut Byte, src: *const Byte, n: Int)
-memcpy(dst, src, n)
-memset(dst, byte: Byte, n)
-memcmp(a, b, n) -> Int
+memmove(dst: &mut Byte, src: &Byte, count: USize)
+memcpy(dst: &mut Byte, src: &Byte, count: USize)
+memset(dst: &mut Byte, val: Byte, count: USize)
+memcmp(a: &Byte, b: &Byte, count: USize) -> Int32
 
 // Có kiểu
-copy<T>(dst: *mut T, src: *const T, count: Int)
-copy_nonoverlapping<T>(dst, src, count)           // UB nếu chồng lấn
-swap<T>(a: *mut T, b: *mut T)
-replace<T>(ptr: *mut T, value: T) -> T
+copy<T>(src: &T, dst: &mut T)
+copy_nonoverlapping<T>(src: &T, dst: &mut T, count: USize) // UB nếu chồng lấn
+swap<T>(a: &mut T, b: &mut T)
+replace<T>(dst: &mut T, value: T) -> T
 forget<T>(value: T)                                // rò rỉ, không gọi drop
 transmute<S, D>(value: S) -> D                    // diễn giải lại bit
 
@@ -476,7 +479,7 @@ ptr_read_volatile<T>(p: *const T) -> T
 ptr_write<T>(p: *mut T, v: T)
 ptr_write_unaligned<T>(p: *mut T, v: T)
 ptr_write_volatile<T>(p: *mut T, v: T)
-ptr_write_bytes<T>(p: *mut T, byte: Byte, count: Int)
+ptr_write_bytes<T>(p: *mut T, byte: Byte, count: USize)
 ptr_offset<T>(p: *const T, count: ISize) -> *const T
 ptr_offset_mut<T>(p: *mut T, count: ISize) -> *mut T
 ptr_add<T>(p, count) / ptr_sub<T>(p, count)
@@ -491,12 +494,12 @@ slice_from_raw_parts_mut<T>(p: *mut T, len: USize) -> &mut [T]
 slice_len<T>(s: &[T]) -> USize
 slice_as_ptr<T>(s: &[T]) -> *const T
 slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
-slice_get_unchecked<T>(s: &[T], i: Int) -> &T
-slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
-slice_subslice<T>(s: &[T], start, end) -> &[T]
-slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
-slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
-slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
+slice_get_unchecked<T>(s: &[T], i: USize) -> &T
+slice_get_unchecked_mut<T>(s: &mut [T], i: USize) -> &mut T
+slice_subslice<T>(s: &[T], start: USize, end: USize) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start: USize, end: USize) -> &mut [T]
+slice_split_at<T>(s: &[T], at: USize) -> (&[T], &[T])
+slice_split_at_mut<T>(s: &mut [T], at: USize) -> (&mut [T], &mut [T])
 
 // Khởi tạo thô
 public unsafe fn uninit<T>() -> T
@@ -508,8 +511,9 @@ volatile_store<T: Copy>(ptr: *volatile mut T, value: T)
 volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T
 volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T)
 
-// Thao tác khối unsafe từ core.intrinsics.memory
+// Thao tác khối unsafe & lưu trữ danh sách từ core.intrinsics.memory
 public unsafe fn list_storage_move<T>(list: &mut List<T>, source: Int, target: Int, count: Int) -> ()
+// Các hàm trợ giúp cùng họ: list_storage_stride, list_storage_read, list_storage_write, list_storage_resize
 volatile_copy<T>(src: *const T, dst: *mut T, count: USize)
 volatile_set<T>(dst: *mut T, val: T, count: USize)
 
@@ -750,22 +754,22 @@ Việc diễn giải lại bit Float32 có một hạn chế AOT riêng: `f32_to
 
 ```verum
 trap() -> !                         // hủy bỏ — "không được phép thực thi"
-unreachable() -> !                   // gợi ý UB
+unsafe fn unreachable() -> !         // gợi ý UB
 debugtrap()                          // điểm ngắt gỡ lỗi
 nop()                                 // lệnh giữ chỗ không làm gì
-assume(cond: Bool)                    // gợi ý cho bộ tối ưu hóa
+unsafe fn assume(cond: Bool)          // gợi ý cho bộ tối ưu hóa
 likely(cond: Bool) -> Bool            // gợi ý dự đoán rẽ nhánh
 unlikely(cond: Bool) -> Bool
 expect<T>(value: T, expected: T) -> T
 
-prefetch_read<T>(p: *const T)
-prefetch_write<T>(p: *mut T)
+prefetch_read<T>(p: *const T, locality: UInt32)
+prefetch_write<T>(p: *mut T, locality: UInt32)
 
 panic(msg: Text) -> !
 abort() -> !                          // dừng ngay; không tháo ngăn xếp (unwinding)
 debug_assert(cond, msg)
-unreachable_unchecked(msg) -> !
-panic_impl(message: Text, file: Text, line: Int, column: Int) -> Never
+unsafe fn unreachable_unchecked() -> !
+panic_impl(message: Text, file: Text, line: Int, column: Int) -> !
 
 catch_unwind<T>(f: fn() -> T) -> Result<T, IntrinsicPanicInfo>
 
@@ -781,7 +785,7 @@ giá trị của nó trong `Result.Ok`. Nếu bắt được panic, lỗi trả 
 tệp, dòng và cột và ghi nhận độ dời (offset) bằng 0.
 [Kiểm thử tải trọng panic](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/catch_unwind_payload.rs)
 
-### Trạng thái tuân thủ — điều khiển (cả hai tầng) {#conformance-status-control-value-surface-both-tiers}
+### Trạng thái tuân thủ — điều khiển (chưa xác minh) {#conformance-status-control-value-surface-both-tiers}
 
 Bộ kiểm thử: `core-tests/intrinsics/control/` (`verum test --interp` và `--aot`).
 
@@ -994,7 +998,7 @@ tensor_cmp(a, b, op)               tensor_outer(a, b)
 tensor_where(cond, a, b)           tensor_einsum(expr, tensors)
 tensor_clamp(t, lo, hi)            tensor_solve(a, b) tensor_tri_solve(a, b)
 tensor_cast(t, dtype)              tensor_inverse(t)  tensor_det(t) → Float
-tensor_masked_fill(t, mask, v)     tensor_trace(t) → Float
+tensor_masked_fill(t, mask, v)     tensor_trace(t) → Float  tensor_cholesky(t)
 tensor_lerp(a, b, w)
 
 // Rút gọn                         // Chuẩn hóa
@@ -1022,7 +1026,7 @@ Bề mặt `.vr` trả về MỘT handle duy nhất, vì vậy mỗi phép phân
 **thừa số chính** được ghi nhận của nó: `tensor_qr → Q`,
 `tensor_svd → các giá trị kỳ dị`, `tensor_lu → U`,
 `tensor_eig`/`tensor_eigh → các giá trị riêng`, `tensor_topk → các giá trị`,
-`tensor_split`/`split_at → List các handle`. Các bộ (tuple) trả về nhiều thừa
+`tensor_split → handle` (trả về một handle tới danh sách đã tách). Các bộ (tuple) trả về nhiều thừa
 số không được phơi bày qua bề mặt handle thô này; hãy dùng các phép phân rã của
 `core.math.linalg` khi cần toàn bộ các thừa số.
 
@@ -1052,66 +1056,68 @@ số không được phơi bày qua bề mặt handle thô này; hãy dùng các
 
 ## GPU {#gpu}
 
-Các hàm nội tại điều phối được sử dụng bởi `math.gpu` và `@kernel`.
+Các hàm nội tại điều phối cấp thấp (`core/intrinsics/gpu.vr`) được sử dụng bởi `math.gpu` và `@kernel`. Mọi hàm ở tầng thô này đều không tổng quát và trao đổi các handle/mã trạng thái `Int` mờ đục:
 
 ```verum
 // Quản lý thiết bị
-gpu_get_device() -> GpuDevice
-gpu_set_device(id: Int)
-gpu_device_reset()
-gpu_mem_info() -> (free: Int, total: Int)
-gpu_can_peer(a, b) -> Bool
-gpu_enable_peer(a, b) / gpu_disable_peer(a, b)
+gpu_get_device() -> Int
+gpu_set_device(device: Int) -> Int
+gpu_device_reset() -> Int
+gpu_mem_info(device: Int) -> Int
+gpu_can_peer(dev_a: Int, dev_b: Int) -> Int
+gpu_enable_peer(dev_a: Int, dev_b: Int) -> Int
+gpu_disable_peer(dev_a: Int, dev_b: Int) -> Int
 
 // Cấp phát
-gpu_malloc<T>(count: Int) -> GpuBuffer<T>
-gpu_malloc_managed<T>(count: Int) -> GpuBuffer<T>
-gpu_free(buf)
-gpu_pin_memory<T>(host: *mut T, count) / gpu_unpin_memory
-gpu_prefetch(buf, device_id)
+gpu_malloc(size: Int, memory_space: Int) -> Int
+gpu_malloc_managed(size: Int, flags: Int) -> Int
+gpu_free(ptr: Int) -> Int
+gpu_pin_memory(ptr: Int, size: Int) -> Int / gpu_unpin_memory(ptr: Int) -> Int
+gpu_prefetch(ptr: Int, size: Int, device: Int) -> Int
 
 // Truyền dữ liệu
-gpu_memcpy(dst, src, bytes, kind: TransferKind)
-gpu_memcpy_async(dst, src, bytes, kind, stream)
+gpu_memcpy(dst: Int, src: Int, size: Int) -> Int
+gpu_memcpy_async(dst: Int, src: Int, size: Int, stream: Int) -> Int
 gpu_memcpy_h2d / d2h / d2d
-gpu_memset / gpu_memset_async
+gpu_memset(ptr: Int, value: Int, size: Int) -> Int
+gpu_memset_async(ptr: Int, value: Int, size: Int, stream: Int) -> Int
 
 // Luồng (Streams) & sự kiện (Events)
-gpu_stream_create()                          gpu_stream_create_prio(priority)
-gpu_stream_destroy(stream)                   gpu_stream_query(stream) -> Bool
-gpu_stream_wait_event(stream, event)
-gpu_sync(stream) / gpu_sync_all()
+gpu_stream_create() -> Int                   gpu_stream_create_prio(priority: Int) -> Int
+gpu_stream_destroy(stream: Int) -> Int       gpu_stream_query(stream: Int) -> Int
+gpu_stream_wait_event(stream: Int, event: Int) -> Int
+gpu_sync(stream: Int) -> Int / gpu_sync_all() -> Int
 
-gpu_event_create()                           gpu_event_create_f()
-gpu_event_destroy(event)                     gpu_event_record(event, stream)
-gpu_event_sync(event)                        gpu_event_query(event) -> Bool
-gpu_event_elapsed(start, stop) -> Float
+gpu_event_create() -> Int                    gpu_event_create_f(flags: Int) -> Int
+gpu_event_destroy(event: Int) -> Int         gpu_event_record(event: Int, stream: Int) -> Int
+gpu_event_sync(event: Int) -> Int            gpu_event_query(event: Int) -> Int
+gpu_event_elapsed(start: Int, stop: Int) -> Int
 
-// Khởi chạy nhân (Kernel launch)
-gpu_launch(grid, block, kernel, args)
-gpu_launch_coop(grid, block, kernel, args)
+// Khởi chạy nhân (Kernel launch, 6 đối số: kernel_id, grid, block, shared_mem, stream, args)
+gpu_launch(kernel_id: Int, grid: Int, block: Int, shared_mem: Int, stream: Int, args: Int) -> Int
+gpu_launch_coop(kernel_id: Int, grid: Int, block: Int, shared_mem: Int, stream: Int, args: Int) -> Int
 
 // API Đồ thị (ghi nhận + phát lại)
-gpu_graph_create() / gpu_graph_destroy
-gpu_graph_begin(stream) / gpu_graph_end(stream)
-gpu_graph_inst(graph) -> GpuExecutable
-gpu_graph_launch(exec, stream)
+gpu_graph_create() -> Int / gpu_graph_destroy(graph: Int) -> Int
+gpu_graph_begin(stream: Int) -> Int / gpu_graph_end(stream: Int) -> Int
+gpu_graph_inst(graph: Int) -> Int
+gpu_graph_launch(exec: Int, stream: Int) -> Int
 
 // Liệt kê thiết bị
-gpu_enumerate_cuda() -> List<GpuDevice>
-gpu_enumerate_metal() -> List<GpuDevice>
-gpu_enumerate_rocm() / vulkan()
+gpu_enumerate_cuda() -> Int
+gpu_enumerate_metal() -> Int
+gpu_enumerate_rocm() -> Int / gpu_enumerate_vulkan() -> Int
 
 // Đo hiệu năng (Profiling)
-gpu_marker_push(name: Text)
-gpu_marker_pop()
+gpu_marker_push(name: Int) -> Int
+gpu_marker_pop() -> Int
 ```
 
 ---
 
 ## Thời gian chạy (Runtime) {#runtime}
 
-Các hàm nội tại được chú thích `@requires_runtime`. Xem [`runtime`](/vi/docs/stdlib/runtime)
+Các hàm nội tại tầng thời gian chạy dưới `core/intrinsics/runtime/` làm nền cho các tính năng thời gian chạy đang hoạt động. Xem [`runtime`](/vi/docs/stdlib/runtime)
 để biết các biến thể đã cấu hình.
 
 ### Bất đồng bộ (`runtime/async_ops.vr`) {#async-runtime-asyncops-vr}
@@ -1155,11 +1161,11 @@ mờ đục `RawJoinHandleOpaque`, `RawExecutorHandle`, `RawFutureHandle`,
 tls_get_base() -> *mut Byte
 tls_slot_get(slot: UInt8) -> *const Byte   tls_slot_set(slot: UInt8, value: *const Byte)
 tls_slot_clear(slot)               tls_slot_has(slot) -> Bool
-tls_frame_push() / tls_frame_pop()
+tls_frame_push() -> *const Byte    tls_frame_pop()
 
-tls_read_ptr<T>(slot) -> *const T        tls_write_ptr<T>(slot, ptr)
-tls_read_i32(slot) / tls_write_i32(slot, v)
-tls_read_usize(slot) / tls_write_usize(slot, v)
+unsafe fn tls_read_ptr<T>(offset: Int) -> *const T    unsafe fn tls_write_ptr<T>(offset: Int, ptr: *const T)
+unsafe fn tls_read_i32(offset: Int) -> Int32          unsafe fn tls_write_i32(offset: Int, v: Int32)
+unsafe fn tls_read_usize(offset: Int) -> USize        unsafe fn tls_write_usize(offset: Int, v: USize)
 ```
 
 ### Lời gọi hệ thống (`runtime/syscall.vr`) {#syscalls-runtime-syscall-vr}
@@ -1285,8 +1291,9 @@ trình biên dịch sẽ báo mã lỗi `4` (`compiler-unavailable`).
 ### Đồng bộ hóa (`runtime/sync.vr`) {#sync-runtime-sync-vr}
 
 ```verum
-futex_wait(uaddr: *mut Int32, expected, timeout) -> Int
-futex_wake(uaddr, n) -> Int                futex_wake_one(uaddr) / futex_wake_all(uaddr)
+futex_wait(addr: *const UInt32, expected: UInt32, timeout_ns: UInt64) -> Int32
+futex_wake(addr: *const UInt32, count: UInt32) -> Int32
+futex_wake_one(addr: *const UInt32) -> Int32 / futex_wake_all(addr: *const UInt32) -> Int32
 
 spinlock_try_lock(uaddr) -> Bool
 spinlock_lock(uaddr)                        spinlock_unlock(uaddr)
@@ -1294,6 +1301,10 @@ spinlock_is_locked(uaddr) -> Bool
 
 spin_hint()  spin_loop_hint()
 memory_fence(order)  compiler_fence(order)
+
+// Các nguyên thủy WaitGroup thô:
+// __waitgroup_new_raw, __waitgroup_add_raw, __waitgroup_done_raw,
+// __waitgroup_wait_raw, __waitgroup_try_wait_raw, __waitgroup_destroy_raw
 ```
 
 ### CBGR (`runtime/cbgr.vr`) {#cbgr-runtime-cbgr-vr}
@@ -1304,16 +1315,21 @@ memory_fence(order)  compiler_fence(order)
 cbgr_validate<T>(reference: &T) -> Bool
 cbgr_current_epoch() -> UInt64
 cbgr_advance_epoch()
-cbgr_get_generation(ptr: *const Byte) -> UInt32
+unsafe fn cbgr_get_generation(ptr: *const Byte) -> UInt32
 
 // Cầu nối cấp phát công khai — API con trỏ người dùng trên mô hình
 // AllocationHeader 32-byte (size@0, align@4, generation@8, epoch@12,
 // flags@20). Cả hai tầng dùng chung bố cục: AOT qua runtime verum_cbgr_*,
 // trình thông dịch qua phần triển khai giống hệt từng bit.
 // Căn chỉnh được tuân thủ tới 32 (lũy thừa của 2); 0 = thất bại.
-cbgr_allocate(size: Int, align: Int) -> Int
-cbgr_deallocate(user_ptr: Int)            // không làm gì với 0
-cbgr_realloc(user_ptr: Int, new_size: Int) -> Int  // bảo toàn min(old,new)
+unsafe fn cbgr_allocate(size: Int, align: Int) -> Int
+unsafe fn cbgr_deallocate(user_ptr: Int)            // không làm gì với 0
+unsafe fn cbgr_realloc(user_ptr: Int, new_size: Int) -> Int  // bảo toàn min(old,new)
+
+// Các nguyên thủy kiểm tra & vòng đời thời gian chạy bổ sung:
+// cbgr_validate_ref, cbgr_invalidate, cbgr_epoch_begin, cbgr_new_generation,
+// cbgr_revoke, cbgr_register_root, cbgr_check, cbgr_check_fat,
+// cbgr_check_write, cbgr_ref_count, cbgr_ref_release
 ```
 
 ### Văn bản (`runtime/text.vr`) {#text-runtime-text-vr}
@@ -1333,12 +1349,14 @@ gồm các giá trị được tạo tại thời gian chạy.
 | Thao tác | Kết quả |
 | --- | --- |
 | `text_capacity(&Text)` | Dung lượng lưu trữ khả dụng tính bằng byte |
+| `text_as_bytes(&Text)`, `text_adopt_owned`, `text_release_storage` | Góc nhìn byte thô và các hàm trợ giúp vòng đời vùng lưu trữ có quyền sở hữu |
 | `text_parse_int(&Text)`, `text_parse_float(&Text)` | `Maybe<Int>` và `Maybe<Float>` |
 | `int_to_text(Int)`, `float_to_text(Float)` | `Text` có quyền sở hữu |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | `Char` và `(Char, Int)` cho một lát cắt byte |
 | `char_encode_utf8(ch, buf)` | Số byte UTF-8 đã ghi vào lát cắt byte khả biến |
-| `char_is_alphabetic`, `char_is_numeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | Vị từ phân loại ký tự Unicode (`Char -> Bool`) |
+| `char_is_alphabetic`, `char_is_numeric`, `char_is_alphanumeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | Vị từ phân loại ký tự Unicode (`Char -> Bool`) |
 | `char_to_uppercase`, `char_to_lowercase`, `char_escape_debug`, `char_general_category` | Ánh xạ chữ hoa/thường, thoát chuỗi gỡ lỗi và tra cứu phân loại tổng quát Unicode |
+| `panic(&Text)`, `debug_assert(Bool, &Text)` | Các hook panic thời gian chạy và kiểm chứng gỡ lỗi nhận thông điệp văn bản |
 
 
 ### Tầng thực thi (`runtime/tier.vr`) {#execution-tier-runtime-tier-vr}
@@ -1430,24 +1448,30 @@ nhân hệ điều hành và nhúng ghép cặp `volatile_*` với `dsb()` và `
 ### `lowlevel/x86_64.vr` (chỉ x86_64) {#lowlevel-x8664-vr-x8664-only}
 
 ```verum
-type CpuFeatures is { has_sse3, ssse3, sse41, sse42, avx, avx2, avx512f,
-                      avx512dq, avx512bw, avx512vl, fma, bmi1, bmi2,
-                      popcnt, lzcnt, aes, pclmulqdq, sha, cx16 : Bool };
-cpu_features() -> CpuFeatures
+public type X86CpuFeatures is {
+    has_sse3: Bool,    has_ssse3: Bool,   has_sse41: Bool,   has_sse42: Bool,
+    has_avx: Bool,     has_avx2: Bool,    has_avx512f: Bool, has_avx512dq: Bool,
+    has_avx512bw: Bool, has_avx512vl: Bool, has_fma: Bool,   has_bmi1: Bool,
+    has_bmi2: Bool,    has_popcnt: Bool,  has_lzcnt: Bool,   has_aes: Bool,
+    has_pclmulqdq: Bool, has_sha: Bool,   has_cx16: Bool,
+};
+public type CpuFeatures is X86CpuFeatures;
+cpu_features() -> X86CpuFeatures
 cpuid(leaf, subleaf) -> (UInt32, UInt32, UInt32, UInt32)
 
 // SSE/SSE2
 sqrtps(v: Vec4f) -> Vec4f       rcpps(v) -> Vec4f       rsqrtps(v) -> Vec4f
-dpps<const MASK: UInt8>(a, b) -> Vec4f
+dpps<MASK: meta UInt8>(a, b) -> Vec4f
 
 // AVX/AVX2
 haddps_256(a, b)    phaddd(a, b)    permd(a, indices)
-gatherd_ps_256(base, indices, mask)
+gatherd_ps_256(base, indices, mask, scale: UInt8)
 fmadd_ps_256(a, b, c)    fmsub_ps_256(a, b, c)
 
 // AVX-512
-add_ps_512_mask(a, b, mask)      fmadd_ps_512_mask(a, b, c, mask)
-compress_ps_512(a, mask) / expand_ps_512(a, mask)
+add_ps_512_mask(src: Vec16f, mask, a, b)
+fmadd_ps_512_mask(a, b, c, mask, rounding: UInt32)
+compress_ps_512(a, mask) / expand_ps_512(src: Vec16f, mask, a)
 conflict_d_512(a)
 
 // Thao tác bit
@@ -1455,12 +1479,15 @@ tzcnt / lzcnt / popcnt / bextr / pdep / pext
 
 // Mật mã học
 aesenc / aesenclast / aesdec
-pclmulqdq<const IMM>(a, b)
+pclmulqdq<IMM: meta UInt8>(a, b)
 sha256msg1 / sha256rnds2
 
-// Đặc quyền
+// Đặc quyền & điều khiển nhân
 rdmsr(reg) / wrmsr(reg, val)
-read_cr0 / read_cr3 / write_cr3 / invlpg
+read_cr0 / read_cr2 / read_cr3 / write_cr3 / read_cr4 / write_cr4 / read_cr8 / write_cr8 / invlpg
+lidt / sidt / lgdt / sgdt / ltr / x86_str / lldt / sldt
+cli / sti / hlt / iretq / swapgs / syscall_fast / sysretq
+wbinvd / clflush / clflushopt / clwb
 
 // Định thời / tuần tự hóa
 rdtsc / rdtscp / mfence / lfence / sfence / pause
@@ -1492,8 +1519,8 @@ vpaddq_f32(a, b)   vmaxvq_f32(v) / vminvq_f32(v) / vaddvq_f32(v)
 // Số nguyên NEON
 vpaddq_s16 / vmlal_s16 / vabdq_s8 / vqtbl1q_u8 / vrev32q_u8 / vrev64q_u8
 
-// Tích vô hướng (Dot-product)
-vdotq_s32(a, b) / vdotq_u32(a, b)
+// Tích vô hướng (Dot-product, cộng dồn: acc + dot(a, b))
+vdotq_s32(acc, a, b) / vdotq_u32(acc, a, b)
 
 // Mật mã học
 vaeseq_u8 / vaesmcq_u8 / vaesdq_u8
@@ -1503,16 +1530,20 @@ vmull_p64
 // Nguyên tử LSE
 ldadd_i64 / swp_i64 / cas_i64
 
-// Thanh ghi hệ thống
+// Thanh ghi hệ thống & ngoại lệ
 read_id_aa64isar0_el1 / isar1 / pfr0
 read_cntvct_el0 / cntfrq_el0
+read_tpidr_el0 / write_tpidr_el0
+read/write_{ttbr0,ttbr1,sctlr,tcr,mair,vbar}_el1 / read_{esr,far}_el1
+eret / hvc / smc
 
 // Hàng rào bộ nhớ
 dmb_sy / dmb_ish / dmb_ishst / dmb_ishld
 dsb_sy / isb
 
-// Bộ nhớ đệm (Cache)
-dc_cvac / dc_civac / ic_ivau
+// Bộ nhớ đệm (Cache) & TLB
+dc_cvac / dc_civac / dc_ivac / dc_cvau / ic_ivau / ic_iallu
+tlbi_vmalle1 / tlbi_vaae1 / tlbi_vmalle1is
 
 // Gợi ý
 yield_cpu / wfi / wfe / sev
@@ -1525,9 +1556,11 @@ yield_cpu / wfi / wfe / sev
 linux_x86_64_start()                 linux_aarch64_start()
 baremetal_x86_64_start()             baremetal_aarch64_start()
 
-// Phần mở đầu / kết thúc ngắt (prologues / epilogues)
+// Phần mở đầu / kết thúc ngắt & điều khiển ngắt
 x86_64_interrupt_prologue() / epilogue / error_prologue
 aarch64_exception_prologue() / epilogue
+disable_interrupts() / restore_interrupts(flags) / enable_interrupts()
+interrupts_enabled() -> Bool / save_and_disable_interrupts() -> UInt64
 ```
 
 ---
@@ -1538,4 +1571,4 @@ aarch64_exception_prologue() / epilogue
 - **[math](/vi/docs/stdlib/math)** — các lớp libm, tensor, GPU được xây dựng trên các hàm nội tại này.
 - **[mem](/vi/docs/stdlib/mem)** — CBGR (tham chiếu thế hệ dựa trên quyền năng) sử dụng các hàm nội tại nguyên tử + bộ nhớ.
 - **[sys](/vi/docs/stdlib/sys)** — các hàm nội tại lời gọi hệ thống điều khiển các thao tác nền tảng.
-- **[Ngôn ngữ → thuộc tính](/vi/docs/language/attributes)** — `@llvm_only`, `@requires_runtime`, `@target_feature`.
+- **[Ngôn ngữ → thuộc tính](/vi/docs/language/attributes)** — `@llvm_only`, `@intrinsic`, `@target_feature`.

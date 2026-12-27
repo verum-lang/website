@@ -6,7 +6,7 @@ status_detail: "Cincin 5 (domain). Lapisan SQLite native L0 hingga L7 diimplemen
 sidebar_position: 2
 locale: "id"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e0baf059e6ff7e9d"
+canonicalSha256: "4de66faa2ad521bb"
 slug: "/id/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -29,12 +29,12 @@ referensi eksternal apa pun):
 | Lapisan | Tanggung jawab | Kontrak ke atas ke lapisan di atasnya |
 |---------|----------------|---------------------------------------|
 | L0 | VFS — buka berkas / pread / pwrite / fsync / kunci | I/O halaman tingkat byte pada berkas virtual |
-| L1 | Pager — tembolok halaman, mode jurnal (rollback atau WAL), CRC | pegangan `Page` bertipe dengan jaminan checksum |
-| L2 | Kodek rekaman — varint, tata letak kolumnar, afinitas tipe | `Row` ↔ byte rekaman mentah |
-| L3 | B-tree — halaman indeks, penyeimbangan, pemindaian rentang | `Btree<K, V>` bertipe dengan kursor + sisip/hapus |
-| L4 | VDBE — penerjemah bytecode, berkas register | aliran opcode → aliran baris |
-| L5 | Kompilator — SQL → program VDBE | `Statement` dari `Text` SQL |
-| L6 | Sesi — status multi-pernyataan, savepoint, hook | tampilan `Connection` bercakupan sesi |
+| L1 | Pager — tembolok halaman, mode jurnal (rollback atau WAL), CRC | pegangan `PageFrame` bertipe dengan jaminan checksum |
+| L2 | Kodek rekaman — varint, tata letak kolumnar, afinitas tipe | kodek header `SerialType` + aturan afinitas/kolasi |
+| L3 | B-tree — halaman indeks, penyeimbangan, pemindaian rentang | `Btree` + `BtreeCursor` + pembantu tata letak sel/halaman |
+| L4 | VDBE — penerjemah bytecode, berkas register | aliran `Opcode` (`VdbeProgram`) → aliran baris |
+| L5 | Kompilator — SQL → program VDBE | `VdbeProgram` dari `Text` SQL |
+| L6 | Sesi — status multi-pernyataan, savepoint, hook | tampilan `SqliteNativeConnection` bercakupan sesi |
 | L7 | API Publik — `Database`, `PreparedStatement` | permukaan tempat setiap pengguna terikat |
 
 ## Gambaran Umum {#bird-s-eye}
@@ -46,7 +46,7 @@ referensi eksternal apa pun):
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
-                │  L6  Sesi            │  Connection, SchemaCache,
+                │  L6  Sesi            │  SqliteNativeConnection, SchemaCache,
                 │   (status per-konek) │  jembatan ke/dari kursor L4
                 └──────────┬───────────┘
                            ▼
@@ -56,7 +56,7 @@ referensi eksternal apa pun):
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
-                │  L4  VDBE            │  Program, Register,
+                │  L4  VDBE            │  VdbeProgram, Register,
                 │    (VM bytecode)     │  tabel Cursor
                 └──────────┬───────────┘
                            ▼
@@ -97,12 +97,12 @@ transaksi, atau SQL — hanya berkas dan byte.
 
 | Berkas | Tujuan |
 |--------|--------|
-| `vfs_protocol.vr` | Definisi protokol `VfsProtocol` (open/delete/access/full_pathname/randomness/sleep/current_time) beserta bidang bit `OpenFlags`, enum `AccessKind`, `VfsError` |
+| `vfs_protocol.vr` | Definisi protokol `VfsProtocol` (`open`/`delete`/`access`/`full_pathname`/`random_bytes`/`current_time`/`get_last_error`/`sleep_us`) beserta bidang bit `OpenFlags`, enum `AccessKind`, `VfsError` |
 | `file_vfs.vr` | Implementasi VFS berbasis berkas sinkron bersama yang menopang adaptor platform |
-| `posix_vfs.vr` | Backend Linux dan macOS (`@cfg(any(target_os = "linux", target_os = "macos"))`); `pread`/`pwrite`/`fsync`/`fdatasync`, penguncian advisori POSIX melalui `core.sys.locking` dan `core.sys.durability` |
+| `posix_vfs.vr` | Backend Linux dan macOS (`@cfg(any(target_os = "linux", target_os = "macos"))`); mengekspor ulang `file_vfs.{FileVfs as PosixVfs, DatabaseFile as PosixFile}` di atas `core.sys.common` serta modul syscall/`libSystem` platform |
 | `win32_vfs.vr` | Backend Windows (`@cfg(target_os = "windows")`); mengekspor ulang `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` |
 | `memdb_vfs.vr` | Implementasi RAM-murni untuk basis data `:memory:` dan eksekusi DST. Penyimpan potongan selaras-halaman; deterministik |
-| `mock_vfs.vr` | Backend injeksi-kesalahan. `pwrite_returns_short`, `fsync_fails`, penundaan terjadwal — digunakan oleh pengujian simulasi deterministik |
+| `mock_vfs.vr` | Backend injeksi-kesalahan (`inject_crash_after_fsync`, `inject_partial_write`, `set_disk_full_after`, `power_cycle`, `num_blobs`) — digunakan oleh pengujian simulasi deterministik |
 | `locking.vr` | Mesin status penguncian tingkat-berkas lima-status milik SQLite (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) beserta offset byte yang sudah dikenal `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
 | `shm.vr` | Segmen indeks-WAL lokal-proses dengan pemetaan wilayah dan kunci advisori |
 | `clock.vr` | Permukaan `xCurrentTime` / `xCurrentTimeInt64`; lihat katalog `vfs_xcurrenttime_api` |
@@ -123,8 +123,8 @@ menyimpannya selama masa hidup koneksi.
 **Invarian.**
 - Pegangan berkas tidak pernah hidup lebih lama dari instans VFS-nya.
 - Transisi penguncian mengikuti urutan linear di `locking.vr`; lompatan
-  ilegal (mis. `SHARED → EXCLUSIVE` secara langsung) mengalami panic di mode
-  debug, dan mengembalikan `VfsError` di mode rilis.
+  ilegal (mis. `SHARED → EXCLUSIVE` secara langsung) mengembalikan
+  `Result.Err(VfsError { kind: InvalidArgument, ... })`.
 - `xRandomness` harus menghasilkan byte nondeterministik untuk penggunaan
   produksi; katalog `vfs_xrandomness_api` mengklasifikasikan sumber berdasarkan
   kualitas sehingga `PosixVfs` produksi menolak entropi tiruan atau berkualitas
@@ -144,7 +144,7 @@ tidak pernah byte.
 
 | Berkas | Tujuan |
 |--------|--------|
-| `pager.vr` | Permukaan publik — `Pager.read_page(pgno)`, `Pager.write_page(pgno, bytes)`, `Pager.begin_tx`, `Pager.commit`, `Pager.rollback` |
+| `pager.vr` | Permukaan publik — `PageFrame`, `pager_read`, `pager_write`, `pager_flush`, `pager_commit`, `pager_write_sync`, `pager_close` |
 | `actor.vr` | Pager berjalan sebagai aktor tersupervisi. Pembaca konkuren berbagi snapshot; penulisan diserialisasi melalui kotak surat |
 | `page_cache.vr` | Tembolok LRU untuk buffer halaman yang dimiliki. Cap generasi membatalkan entri usang. Halaman yang disematkan dan halaman kotor saat ini tetap residen hingga dapat dilepaskan. |
 | `db_header.vr` | Header berkas basis data SQLite 100-byte (`magic`, `page_size`, `file_change_counter`, `database_size`, `freelist_trunk`, `application_id` di offset 68, `user_version` di offset 60, dll.). Offset tertaut ke katalog `application_id_pragma` dan `user_version_pragma` |
@@ -200,25 +200,27 @@ kembali.
 | `varint.vr` | Kodek varint SQLite (1..9 byte; kelanjutan bit-tinggi). Diuji bolak-balik terhadap vektor C-SQLite di `varint_roundtrip.vr` |
 | `affinity.vr` | Pengklasifikasi afinitas tipe (TEXT / NUMERIC / INTEGER / REAL / BLOB); mencerminkan katalog `affinity_matrix_api` |
 | `type_coercion.vr` | Konversi implisit berbasis-afinitas (TEXT→NUMERIC untuk aritmetika; INTEGER→TEXT untuk penggabungan); pengklasifikasi 7-arah |
-| `collation.vr` | Protokol `Collation`; menyertakan BINARY, NOCASE, RTRIM di dalam pohon kode |
+| `collation.vr` | Struct rekaman `Collation` (`CollationKind`, `UserCollationFn`, `CollationRegistry`); menyertakan BINARY, NOCASE, RTRIM di dalam pohon kode |
 | `strict.vr` | Penegakan tipe-kolom tabel-STRICT; menolak nilai yang tidak cocok dengan tipe yang dideklarasikan |
 | `mod.vr` | Ekspor ulang publik |
 
-**Batas ke atas.** `Record` — sebuah baris tak dapat diubah (immutable), beserta
-`RecordBuilder` untuk perakitan. L3 menyimpan rekaman di dalam sel b-tree.
+**Batas ke atas.** `SerialType`, `RecordError`, `encode_record_header`,
+dan `decode_record_header` (beserta varint, afinitas, kolasi, dan
+pengklasifikasi tipe-ketat) — L3 dan L4 menyimpan serta mendekode payload rekaman
+di dalam sel b-tree.
 
 **Invarian.**
-- Bolak-balik: `decode(encode(r)) ≡ r` untuk setiap rekaman yang terbentuk baik
-  (tercakup oleh rangkaian properti rekaman L2).
+- Bolak-balik: `decode_record_header(encode_record_header(ts))` memulihkan `ts`
+  untuk setiap `List<SerialType>` yang valid (tercakup oleh rangkaian properti
+  rekaman L2).
 - Varint tidak pernah menghasilkan pengodean yang lebih panjang dari 9 byte;
   tidak pernah lebih pendek dari minimum kanonis.
 - Mode ketat menolak nilai jika dan hanya jika koersi afinitas akan
   mengubahnya.
 
-**Katalog yang mengunci perilaku.** `varint_encode_api`,
-`serial_type_api`, `affinity_matrix_api`,
-`numeric_affinity_coerce_api`, `collation_policy_api`,
-`text_to_int_strict_api`.
+**Katalog yang mengunci perilaku.** `serial_type_api`,
+`affinity_matrix_api`, `numeric_affinity_coerce_api`,
+`collation_policy_api`, `text_to_int_strict_api`.
 
 ## L3 — B-tree {#l3-b-tree}
 
@@ -231,8 +233,8 @@ Modul terpilih di `core/database/sqlite/native/l3_btree/`
 | Berkas | Tujuan |
 |--------|--------|
 | `comparator.vr` | Membandingkan rowid 64-bit bertanda dan menemukan kunci atau posisi penyisipannya pada satu halaman |
-| `btree.vr` | Permukaan `Btree` publik — `open_table(rootpgno)`, `cursor_open`, `cursor_close` |
-| `cursor.vr` | `Cursor.seek_ge(key)`, `Cursor.next`, `Cursor.prev`, `Cursor.row()`, `Cursor.insert(key, payload)`, `Cursor.delete()`, `Cursor.close` |
+| `btree.vr` | Permukaan `Btree` non-generik publik — `btree_new`, `btree_root_page` |
+| `cursor.vr` | `BtreeCursor` — `cursor_new`, `cursor_root`, `cursor_is_valid`, `cursor_is_at_end`, `cursor_depth`, `cursor_current_page`, `cursor_current_cell` (jembatan baca/tulis baris `op_insert`/`op_delete`/`op_column`/`op_rowid` berada di `l4_vdbe/cursor_btree_bridge.vr`) |
 | `page_layout.vr` | Format halaman 4-jenis-sel: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
 | `balance.vr` | Penyeimbang 3-strategi (Quick / Deeper / Nonroot) sesuai `btree_balance_strategy` |
 | `overflow.vr` | Rantai overflow payload-sel. Ambang batas lokal min/maks cocok dengan rumus spesifikasi |
@@ -247,8 +249,8 @@ sehingga offset fisiknya dapat bertambah atau berkurang. `check_tree` memeriksa
 halaman akar yang diberikan. `check_freelist` mengikuti rantai batang
 daftar-bebas dan membandingkan jumlahnya dengan panjang yang dideklarasikan.
 
-**Batas ke atas.** `Cursor` — posisi berstatus di dalam b-tree; buram (opaque)
-bagi VDBE kecuali melalui metode kursor.
+**Batas ke atas.** `BtreeCursor` — posisi berstatus di dalam b-tree; buram (opaque)
+bagi VDBE kecuali melalui fungsi pembantu kursor dan jembatan L4.
 
 `binary_search_cells` mengambil jumlah sel halaman terurut, target, dan
 callback yang membaca kunci sel pada suatu indeks. Saat cocok, fungsi ini
@@ -304,7 +306,7 @@ Desain B-tree memiliki invarian berikut.
 - Kedalaman B-tree tidak pernah melebihi `log_minfanout(table_size)`.
 - Setelah `balance()`, semua halaman daun memiliki pengisian ≥ min-lokal atau
   merupakan akar.
-- Rantai overflow bersifat asiklik (dikodekan di `core.collections.btree`).
+- Rantai overflow bersifat asiklik (diperiksa oleh `l3_btree/overflow.vr`).
 - Pengurutan sel bersifat total: `key(cell[i]) < key(cell[i+1])` sesuai kolasi
   halaman tersebut.
 
@@ -324,11 +326,11 @@ mendefinisikan set instruksinya.
 
 | Berkas | Tujuan |
 |--------|--------|
-| `program.vr` | Wadah bytecode terkompilasi — larik opcode, kolam konstanta, peta parameter, deskriptor kursor |
-| `opcode.vr` | Enum `Op`. Setiap varian membawa register operan/target-lompatannya yang dikodekan secara sebaris |
-| `register.vr` | Tipe nilai `Register` — `Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)` beserta flag `Mem` dari `vdbe_register_model` |
+| `program.vr` | Wadah `VdbeProgram` terkompilasi — larik opcode, kolam konstanta, peta parameter, deskriptor kursor |
+| `opcode.vr` | Enum `Opcode`. Setiap varian membawa register operan/target-lompatannya yang dikodekan secara sebaris |
+| `register.vr` | Tipe nilai `Register` — `RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | Tabel kursor per-pernyataan — N slot yang diindeks oleh `cur_idx`; menjembatani ke kursor L3 melalui `cursor_table.vr` |
-| `interpreter.vr` | Loop ambil-dekode-eksekusi berbasis langkah. `step(&mut VdbeState) → StepResult` mengembalikan `Done` / `Row` / `Yield` / `Error` |
+| `interpreter.vr` | Loop ambil-dekode-eksekusi berbasis langkah. `step(&mut VdbeState) → StepResult` mengembalikan `Done` / `Row` / `Yield` / `ExecError` |
 | `optimizer.vr` | Optimasi lubang intip (peephole) tingkat-bytecode; saat ini tidak aktif |
 | `mod.vr` | Ekspor ulang publik |
 
@@ -422,7 +424,7 @@ public type StepResult is
 
 **Katalog yang mengunci perilaku.** `vdbe_register_model`,
 `vdbe_subprogram_api`, `explain_opcode_dump`,
-`bytecode_vtab_row_shape`, `progress_handler_api`.
+`progress_handler_api`.
 
 ## L5 — frontend SQL {#l5-sql-frontend}
 
@@ -434,7 +436,7 @@ klasik: **lexer → parser → AST → resolver → planner → codegen**.
 | Berkas | Tujuan |
 |--------|--------|
 | `lexer.vr` | Tokenizer DFA tulisan tangan; menghasilkan `Token` dengan span; memahami kata kunci, pengidentifikasi, literal numerik, string kutip-tunggal, pengidentifikasi kutip-ganda, tanda kurung siku, parameter (`?`, `?N`, `:name`, `@name`, `$name`) |
-| `ast.vr` | AST lengkap: `Stmt` 16-varian (SELECT / INSERT / UPDATE / DELETE / DDL / TX / PRAGMA / dll), `Expr` 30-varian, `JoinClause`, `WindowFrame`, `WithClause` |
+| `ast.vr` | AST lengkap: `SqlStatement` (23 varian: `SSelect` / `SInsert` / `SUpdate` / `SDelete` / DDL / TX / PRAGMA / dll.), `Expr` (19 varian), `JoinClause` |
 | `parser/stmt.vr` | Pengiriman pernyataan tingkat atas |
 | `parser/ddl.vr` | CREATE / DROP / ALTER (tabel, indeks, tampilan, pemicu) |
 | `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
@@ -445,7 +447,7 @@ klasik: **lexer → parser → AST → resolver → planner → codegen**.
 | `resolver.vr` | Resolusi nama: referensi kolom, alias tabel, pencarian skema; menghasilkan AST teresolusi penuh dengan afinitas dan tipe kolom |
 | `planner.vr` | Perencana berbasis-biaya. Memilih indeks vs pemindaian, urutan gabungan, strategi materialisasi. Mencerminkan katalog `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
 | `codegen.vr` | Pemancar-kode. Menelusuri AST teresolusi dan memancarkan opcode dengan target lompatan yang dapat direlokasi |
-| `compile.vr` | Penggerak saluran tingkat atas — `compile(sql) → Result<Program, CompileError>` |
+| `compile.vr` | Penggerak saluran tingkat atas — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | Ekspor ulang publik |
 
 `run_plan_passes(plan, standard_pipeline(), max_iter)` menjalankan empat
@@ -517,7 +519,7 @@ sebagian kondisi `WHERE`, perencana akses mempertahankan ekspresi SQL yang
 tersisa sesuai urutan sumber, termasuk operatornya, nama kolom terkualifikasi,
 dan subkuerinya.
 
-**Batas ke atas.** `Program` (program VDBE lengkap) beserta `CompileError`
+**Batas ke atas.** `VdbeProgram` (program VDBE lengkap) beserta `CompileError`
 (diagnostik terstruktur).
 
 **Katalog yang mengunci perilaku.** `numeric_literal_parser_api`,
@@ -601,7 +603,7 @@ statement).
 
 | Berkas | Tujuan |
 |--------|--------|
-| `connection.vr` | Agregat `Connection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` + pragma bag per-koneksi |
+| `connection.vr` | Agregat `SqliteNativeConnection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + pragma bag per-koneksi |
 | `statement.vr` | `PreparedStatement` memiliki program terkompilasi, status eksekusi, dan pengikatan parameter |
 | `statement_lifecycle.vr` | Mengikat nilai, melangkahi baris, memeriksa kolomnya, mengatur ulang atau memfinalisasi pernyataan |
 | `schema_cache.vr` | Katalog dalam-memori untuk tabel / indeks / pemicu / tampilan; dibangun ulang pada DDL; snapshot per-tx |
@@ -664,8 +666,7 @@ mengembalikan penghitung melalui `rows_yielded()`, `steps_taken()`, dan
 aliasnya membiarkan definisi tersimpan tetap utuh. `if_not_exists`
 mempertahankan definisi pertama pada duplikat, dan `names()` mencantumkan
 tampilan dalam urutan penyisipan. `BuildManifest.has_feature` memeriksa nama
-fitur persis yang tercatat dalam manifes. Katalog `feature_lookup` yang
-terpisah menerima varian huruf besar/kecil ASCII.
+fitur persis yang tercatat dalam manifes. `core.database.sqlite.native.distribution.features.feature_lookup` menerima varian huruf besar/kecil ASCII.
 
 Modul `limits` menyediakan pelacak kuota bagi pemanggil yang melaporkan
 penggunaan. Teruskan dimensi, batas atas, dan kebijakan ke `policy_config`,
@@ -692,7 +693,7 @@ sehingga nilai nol yang tersimpan dapat dibedakan dari kunci yang tidak ada.
 Mengganti pegangan membiarkan hitungan penyisipan tidak berubah. Penghapusan
 yang berhasil menambah hitungan penghapusan sekali.
 
-**Status transaksi.** `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`.
+**Mode transaksi.** `TxState` melacak `TxMode ∈ { TmAutocommit, TmDeferred, TmImmediate, TmExclusive }`.
 Transisi cocok dengan semantik klasik SQLite:
 
 ```text
@@ -723,7 +724,7 @@ Immediate   ──ubah skema─────▶ Exclusive
 | `database.vr` | Agregat `Database`; `open_memory_db`, `open_readonly`, `open_readwrite`, `open_admin`, `open_path*`; permukaan tingkat tinggi |
 | `transaction.vr` | Pegangan affine `SqliteTransaction` dan `TxKind`. Operasi `Database.with_transaction` bercakupan dan sesinya berada di `database.vr`. |
 | `backup.vr` | Pencadangan daring — `BackupSession` affine, `backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
-| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` beserta `clear_*` / `has_*` |
+| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook`, `clear_commit_hook`, dan `has_{commit,rollback,update,authorizer}_hook` |
 | `pragma_api.vr` | `pragma_get` / `pragma_set` bertipe atas `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }`; pembungkus berbentuk `pragma_get_int` / `_text` / `_bool` |
 | `blob.vr` | I/O BLOB inkremental — `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
 | `typed_connection.vr` | `TypedConnection<C>`, konstruktor dalam-memori dan berbasis-berkas, serta penyempitan kapabilitas |
@@ -751,10 +752,11 @@ baca mengembalikan `NotWritable` dan `NotAdmin` dari penjaga tersebut. Koneksi
 tulis melewati penjaga tulis dan mengembalikan `NotAdmin` dari penjaga
 administratif.
 
-**Batas ke atas.** `Database`, `PreparedStatement`, `Transaction`,
-`BackupSession`, `PragmaValue`, `DbError`, delapan protokol hook (`CommitHook` /
-`RollbackHook` / `UpdateHook` / `PreUpdateHook` / `AuthorizerHook` /
-`BusyHandler` / `ProgressHandler` / `TraceHook`).
+**Batas ke atas.** `Database`, `PreparedStatement`, `SqliteTransaction` (diekspor ulang sebagai `Transaction` oleh `core.database.sqlite`),
+`BackupSession`, `PragmaValue`, dan `SqliteApiDbError`; kedelapan protokol hook
+(`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` /
+`AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`) berada di
+`core.database.sqlite.native.ext.hooks`.
 
 Katalog `open_v2.target.parse_target(filename, uri_enabled)` mengklasifikasikan
 nama kosong sebagai sementara dan nama persis `:memory:` sebagai dalam-memori.
@@ -957,28 +959,26 @@ Untuk menambatkan "apa yang sebenarnya dilakukan mesin":
 2. **L6** memperoleh tembolok pernyataan siap-pakai; jika SQL tidak ada di
    tembolok, memanggil `compile(sql)` pada **L5**.
 3. **L5.lexer** menokenisasi `INSERT`, `INTO`, `t`, `VALUES`, `(`, `1`, `)`.
-4. **L5.parser** merakit `Stmt.Insert(InsertStmt { … })` ke dalam AST.
+4. **L5.parser** merakit `SqlStatement.SInsert(InsertStmt { … })` ke dalam AST.
 5. **L5.resolver** mengikat `t` ke id tabel di tembolok skema, menyelesaikan
    tipe kolom, menerapkan afinitas ke literal `1`.
 6. **L5.planner** memilih "jalur rowid" (tidak perlu indeks untuk penyisipan
    nilai-literal tunggal) dan menghasilkan rencana kecil.
-7. **L5.codegen** memancarkan `Program` VDBE sekitar ~10 opcode:
-   `Init` / `Transaction(write)` / `Integer(1, r0)` / `MakeRecord(r0..r0, "i")` /
-   `Insert(cursor, key, payload)` / `Halt(0)`.
+7. **L5.codegen** memancarkan `VdbeProgram` berisi opcode termasuk
+   `Init` / `Transaction` / `Integer(1, r0)` / `MakeRecord(reg_start, n_cols, reg_dst, affinity_const_idx)` /
+   `Insert(cursor_id, data_reg, key_reg, flags)` / `Halt(errcode, msg_const)`.
 8. **L6.bridge** menyemai kursor dari koneksi; **L4.interpreter** menjalankan
    `step()` hingga `Done` atau `ExecError`.
-9. **L4.opcodes** yang menyentuh penyimpanan (`Insert`) memanggil ke dalam
-   **L3.cursor** `cursor.insert(key, payload)`.
-10. **L3.cursor** menemukan halaman yang tepat melalui b-tree, memanggil
-    **L3.balance** jika halaman akan meluap, dan menandai halaman kotor di
-    **L1.page_cache**.
-11. **L1.pager** mencatat halaman kotor ke **L1.journal** (bingkai WAL atau
-    halaman rollback) dan mengantrekan penulisan melalui kotak surat aktor.
-12. **L0.posix_vfs** menerima pemanggilan `pwrite` + `fsync` ketika transaksi
-    di-commit.
-13. **L4** mengembalikan `Done` ke **L6** yang menulis balik posisi kursor ke
-    koneksi.
-14. **L7** memetakan `Done` ke `Result.Ok(())`.
+9. **L4.opcodes** (`Insert`) menulis ke dalam penyimpan baris kursor atau, untuk
+   kursor berbasis-halaman melalui `cursor_btree_bridge`, memanggil `op_insert`
+   pada halaman daun yang dimaterialisasi (mengembalikan galat alih-alih
+   memecah jika daun akan meluap).
+10. Saat melakukan persistensi ke disk, halaman kotor mengalir melalui
+    **L1.page_cache**, **L1.pager** (bingkai WAL atau jurnal rollback), dan
+    **L0.posix_vfs** (`pwrite` + `fsync`) saat commit.
+11. **L4** mengembalikan `Done` ke **L6** yang menulis balik posisi kursor dan
+    penulisan baris tertunda ke koneksi.
+12. **L7** memetakan `Done` ke `Result.Ok(())`.
 
 Jika ada yang gagal di L1..L4, kesalahan naik ke atas sebagai `ExecError(code,
 msg)`, dibungkus oleh L6 sebagai `StmtError`, dan L7 memunculkannya sebagai

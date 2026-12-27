@@ -7,7 +7,7 @@ status_detail: "Pengujian unit interpreter mencakup ExitCode, ParseErrorKind, da
 slug: "/id/docs/stdlib/cli"
 locale: "id"
 canonicalId: "stdlib/cli"
-canonicalSha256: "50ea6a9b273df2e1"
+canonicalSha256: "0ff223eb4cb0b9c6"
 ---
 
 # `core.cli` — kerangka kerja CLI deklaratif {#core-cli-declarative-cli-framework}
@@ -475,7 +475,7 @@ yang menggunakan ulang `CommandSpec` aplikasi dan registri penangannya:
 
 | Item | Tanda tangan / Varian | Tujuan |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, ditambah getter `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Konfigurasi sesi (bawaan: prompt `"<app_name>> "`, riwayat diaktifkan dengan batas `1000`, `verbose_errors = false`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, ditambah getter `prompt()`, `enable_history()`, `history_max()`, `verbose_errors()` | Konfigurasi sesi (bawaan: prompt `"<app_name>> "`, riwayat diaktifkan dengan batas `1000`, `verbose_errors = false`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Buffer riwayat dalam-sesi |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Klasifikasi baris masukan mentah |
 | `classify` | `fn(line: &Text) -> LineAction` | Mengenali `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`, atau meneruskan argv bertoken |
@@ -514,7 +514,7 @@ akar dan seluruh subperintah sesuai urutan deklarasi, memeriksa:
 - Setiap anggota `ArgGroup` menyebut bendera panjang yang ada.
 - Tidak ada bendera wajib yang secara langsung `conflicts_with` bendera wajib lain.
 
-Tipe: `Severity` (`Error`, `Warning`, `Info`), `Finding` (getter `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
+Tipe: `Severity` (`Error`, `Warning`, `Info`), `Finding` (getter `severity(&self) -> &Severity`, `where_(&self) -> &Text`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Pemecah SAT proposisional (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

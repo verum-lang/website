@@ -3,10 +3,10 @@ sidebar_position: 4
 title: architecture
 description: "Libreria dell'Architectural Type System ATS-V — primitive canoniche, smart constructor, tipi di specifica CVE, catalogo di 46 anti-pattern, MTAC, ragionamento controfattuale, aggiunzione, Yoneda, composizione, corpus, ontologia delle capability e orchestrazione delle fasi."
 status: regression-only
-status_detail: "core-tests/architecture/{phase,parse,composition,corpus} offrono una copertura per l'interprete di sola regressione sulla superficie dati ATS-V; le restanti suite per aggiunzione, anti-pattern e MTAC non sono verificate."
+status_detail: "core-tests/architecture/{phase,parse,composition,corpus} offrono una copertura per l'interprete di sola regressione sulla superficie dati ATS-V; le restanti suite types, anti_patterns, mtac, counterfactual, adjunction, yoneda e capability_ontology non sono verificate."
 locale: "it"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "edc3cde836f4e1db"
+canonicalSha256: "df8fb6d209d7bd6a"
 slug: "/it/docs/stdlib/architecture"
 ---
 

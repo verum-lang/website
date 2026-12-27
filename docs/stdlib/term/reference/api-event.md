@@ -97,7 +97,7 @@ Media and standalone modifier keys reported by the Kitty keyboard protocol are n
 ## `Modifiers`
 
 ```verum
-public type Modifiers is { bits: UInt8 };
+public type Modifiers is { public bits: UInt8 };
 ```
 
 | Method | Signature |
@@ -141,12 +141,12 @@ The SGR decoder takes a button code and two positive 1-indexed coordinates, retu
 
 ```verum
 public type ResizeEvent is {
-    columns: Int,
-    rows: Int,
+    public columns: Int,
+    public rows: Int,
 };
 ```
 
-Construct with `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`.
+Construct with `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`, and read dimensions via the public fields or `columns(&self) -> Int` and `rows(&self) -> Int`.
 
 ## `InputParser`
 

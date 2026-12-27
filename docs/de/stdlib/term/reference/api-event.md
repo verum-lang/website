@@ -4,7 +4,7 @@ title: "API-Referenz – Ereignisse"
 description: "Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser und Modifiers."
 locale: "de"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "aac59e775db29994"
+canonicalSha256: "55e18813ed3398fc"
 slug: "/de/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "Ereignistypen, ANSI InputParser sowie synchrone und asynchrone Ereignis-Streams sind in core.term.event implementiert; core-tests/term/event/{keys, types} sind in INVENTORY.md weiterhin unverifiziert."
@@ -101,7 +101,7 @@ Medien- und eigenständige Modifikatortasten des Kitty-Tastaturprotokolls werden
 ## `Modifiers` {#modifiers}
 
 ```verum
-public type Modifiers is { bits: UInt8 };
+public type Modifiers is { public bits: UInt8 };
 ```
 
 | Methode | Signatur |
@@ -145,12 +145,12 @@ Der SGR-Decoder erwartet einen Tastencode sowie zwei positive 1-basierte Koordin
 
 ```verum
 public type ResizeEvent is {
-    columns: Int,
-    rows: Int,
+    public columns: Int,
+    public rows: Int,
 };
 ```
 
-Konstruktion über `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`.
+Konstruktion über `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`; lesen Sie die Dimensionen über die öffentlichen Felder oder über `columns(&self) -> Int` und `rows(&self) -> Int`.
 
 ## `InputParser` {#inputparser}
 

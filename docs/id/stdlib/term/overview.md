@@ -4,7 +4,7 @@ title: Ikhtisar
 description: Kerangka kerja TUI Verum — tujuh lapisan dari terminal mentah hingga runtime aplikasi.
 locale: "id"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "698e4cf80d340f98"
+canonicalSha256: "17a2bfd7647e07e0"
 slug: "/id/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities dan core-tests/term/app/accessibility berstatus complete, core-tests/term/app/command berstatus stable, core-tests/term/raw/escape dan core-tests/term/layout/constraint memiliki cakupan partial, dan core-tests/term/style/color memiliki cakupan regression-only di bawah interpreter; submodul TUI lainnya masih unverified."
@@ -33,13 +33,13 @@ flowchart TB
 | Area | Verum `core.term` |
 |---|---|
 | **Asinkron** | `Command.Async(Heap<dyn AppFuture<Msg>>)` dan `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`) melangkah secara kooperatif di dalam loop aplikasi bersama masukan terminal. |
-| **Pembatalan** | Pada `Command.Quit` atau `Ctrl+C`, rencana perintah dan langganan yang aktif dilepas, `model.on_quit()` dijalankan, dan `Terminal.restore()` memulihkan kursor, layar alternatif, dan mode mentah. |
+| **Pembatalan** | Pada `Command.Quit` atau `Ctrl+C`, rencana perintah dan langganan yang aktif berhenti di-poll, `model.on_quit()` dijalankan, `Terminal.restore()` memulihkan kursor, layar alternatif, dan mode mentah, dan rencana yang tertunda dilepas ketika loop kembali. |
 | **Unicode** | Kursor & lebar kluster grafem (aproksimasi UAX #11 / UAX #29 / UTS #51) — menangani karakter lebar CJK, tanda penggabung, urutan ZWJ, penimpaan presentasi VS15/VS16, dan bendera indikator regional. |
 | **Tata letak** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Level 1 (`FlexLayout`), dan CSS Grid Level 1 (`GridLayout`), ditambah pintasan dan titik henti lebar. |
 | **Gaya** | Penurunan skala warna adaptif berbasis perseptual CIELAB; TrueColor → 256 → 16 tanpa pergeseran yang kentara. |
 | **Grafis** | Kitty, Sixel, iTerm2, dan cadangan Braille — terdeteksi otomatis dari `TermCapabilities`. |
 | **Render diff** | Penyangga ganda (double-buffered), lewati jalur cepat tingkat baris, minimalisasi gerakan kursor, keluaran tersinkronisasi (Mode 2026). |
-| **Tetikus / tempel / fokus** | Tetikus diperluas SGR, bracketed paste (Mode 2004), peristiwa fokus (Mode 1004). |
+| **Tetikus / tempel / fokus** | Tetikus diperluas SGR, peristiwa fokus (Mode 1004), pendekodean tempel OSC 52, dan `RawTerminal.set_bracketed_paste(Bool)` (pengalih Mode 2004; pembingkaian CSI `200~`/`201~` belum diurai oleh `InputParser`). |
 | **Papan klip** | Baca & tulis OSC 52, terpasang bawaan di `core.term.raw.clipboard`. |
 | **Aksesibilitas** | Zona semantik OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 

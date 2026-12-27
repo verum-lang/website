@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities dan core-tests/term/app/accessibility berstatus complete, core-tests/term/app/command berstatus stable, core-tests/term/raw/escape dan core-tests/term/layout/constraint memiliki cakupan partial, dan core-tests/term/style/color memiliki cakupan regression-only di bawah interpreter; rangkaian kejadian, perenderan, widget, dan app-loop lainnya berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/term"
-canonicalSha256: "422ebe3a7f64b429"
+canonicalSha256: "c1cbe0bb51882dc3"
 slug: "/id/docs/stdlib/term"
 ---
 
@@ -18,7 +18,7 @@ slug: "/id/docs/stdlib/term"
 Lapisan 6  Kerangka aplikasi    Model, run, run_async, Command, Subscription, prompt, zona OSC 133
 Lapisan 5  Pustaka widget       19 widget (Block, Paragraph, SelectableList, Table, TextArea, Dropdown, Split, ...)
 Lapisan 4  Mesin tata letak     Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout
-Lapisan 3  Mesin perenderan     Cell, Buffer, Frame, DiffRender, Viewport, Terminal
+Lapisan 3  Mesin perenderan     Cell, Buffer, Frame, flush_diff, Viewport, Terminal
 Lapisan 2  Gaya & warna         Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Lapisan 1  Sistem kejadian      Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Lapisan 0  I/O terminal mentah  RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
@@ -31,7 +31,7 @@ Lapisan 0  I/O terminal mentah  RawTerminal, TerminalMode, TerminalSize, EscapeW
 `RawTerminal` adalah protokol yang memperluas `Read + Write` yang diimplementasikan oleh `PosixTerminal` (Linux/macOS) dan `WindowsTerminal` (Windows). `Terminal.backend_mut()` meminjam backend aktif secara eksklusif.
 
 - Di Windows, mengonstruksi `WindowsTerminal` mengkueri mode konsol stdin/stdout dan mengembalikan `StreamError` jika salah satu handle dialihkan; penulisan berpenyangga melanjutkan pada bita tak terakui pertama setelah flush parsial.
-- Di macOS, `core.term.raw.get_terminal_size(fd)` membaca kisi jendela (mengembalikan `Maybe.None` untuk dimensi piksel nol dan `StreamError` bila tidak didukung).
+- Di Linux dan macOS, `core.term.raw.get_terminal_size(fd)` membaca kisi jendela (mengembalikan `Maybe.None` untuk dimensi piksel nol dan `StreamError` bila tidak didukung).
 - `core.term.raw.screen.query_cursor_position(fd)` mengirimkan DSR dan mengembalikan koordinat `(row, column)` berbasis nol (memerlukan mode mentah; mengembalikan `InvalidData` pada balasan cacat bentuk atau habis waktu setelah 100 ms).
 - `core.term.raw.query_background_color(fd)` mengirimkan OSC 11 dan mengembalikan `Maybe<QueryRgb>` (bidang 8-bit `r`, `g`, `b`) di bawah tenggat waktu yang sama, menerima terminator BEL atau ST.
 
@@ -97,8 +97,8 @@ public type KeyCode is
 
 public type KeyEventKind is Press | Release | Repeat;
 
-public type Modifiers is { bits: UInt8 };
-// Constants: Modifiers.SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
+public type Modifiers is { public bits: UInt8 };
+// Constants: Modifiers.NONE, .SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
 // Methods:   m.contains(flag) -> Bool, m.is_empty() -> Bool
 
 public type MouseEvent is {
@@ -243,7 +243,7 @@ fn render_line() -> Text {
 
 - `Buffer.set_string` menulis grafem multi-kolom dan sel kelanjutan secara otomatis lalu mengembalikan kolom berikutnya. Periksa `in_bounds(x, y)` sebelum mengindeks koordinat tak tepercaya.
 - `Frame` memaparkan `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer`, dan `set_cursor(x, y)`.
-- `Viewport` memilih `Fullscreen`, `Inline { height }`, atau `Fixed { area }`. `Terminal.new()` membuka terminal dan `draw` membandingkan (diff) frame baru terhadap penyangga depan menggunakan keluaran tersinkronisasi (Mode 2026) bila didukung.
+- `Viewport` memilih `Fullscreen`, `Inline { height }`, atau `Fixed { area }`. `Terminal.new()` membuka terminal dan `draw` membandingkan (diff) frame baru terhadap penyangga depan yang dibungkus dalam keluaran tersinkronisasi (Mode 2026: `begin_sync()` / `end_sync()`).
 
 ---
 
@@ -284,7 +284,7 @@ Perhatikan bahwa `Widget.render` meminjam `&self` sedangkan `StatefulWidget.rend
 
 ### Seluruh 19 widget bawaan {#all-19-built-in-widgets}
 
-Diekspor ulang dari `core.term.widget` dan `core.term` (dengan empat alias ekspor ulang singkat: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`):
+Ke-19 struct widget beserta tipe statusnya diekspor ulang dari `core.term.widget` dan `core.term` (dengan empat alias singkat: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`; nama lengkap `TextSpan`, `TableRow`, `TermGauge` berada di submodul daun masing-masing, dan enum pendamping seperti `CanvasMode` berada di `core.term.widget`):
 
 | Widget | Tipe status | Pembangun utama & catatan |
 | --- | --- | --- |
@@ -309,7 +309,7 @@ Diekspor ulang dari `core.term.widget` dan `core.term` (dengan empat alias ekspo
 | `Notification` | Tanpa status | `Notification.info(msg)` / `.warning(msg)` / `.error(msg)` / `.success(msg)`, `.title(t).width(40)` |
 
 :::note{title="Disambiguasi nama: TextSpan vs Span"}
-Di `core.term.widget.paragraph`, tipe bentangan bergaya sebaris bernama `TextSpan` (diekspor ulang sebagai `Span` oleh `core.term.widget` dan `core.term`). Karena `core.meta.span.Span` dan `core.tracing.data.Span` berbagi nama singkat `Span`, utamakan me-mount `TextSpan` dari `core.term.widget.paragraph` saat menggabungkan kode TUI dengan modul tracing atau meta.
+Di `core.term.widget.paragraph`, tipe bentangan bergaya sebaris bernama `TextSpan` (diekspor ulang sebagai `Span` oleh `core.term.widget` dan `core.term`). Karena `core.tracing.data.Span` berbagi nama singkat `Span`, utamakan me-mount `TextSpan` dari `core.term.widget.paragraph` saat menggabungkan kode TUI dengan modul tracing.
 :::
 
 ---
@@ -321,20 +321,20 @@ Lapisan 6 mengimplementasikan The Elm Architecture (TEA): `Model`, `Command<Msg>
 ```verum
 public type Model is protocol {
     type Msg;
-    fn init(&self) -> Command<Self.Msg>;
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;
-    fn subscriptions(&self) -> Subscription<Self.Msg>;
-    fn on_quit(&mut self);
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
 - **Pembangun perintah** (fungsi bebas di `core.term.app`): `none()`, `perform(f)`, `task(fut)`, `batch(cmds)`, `sequence(cmds)`, `tick(delay, f)`, `quit()`.
 - **Pembangun langganan** (fungsi bebas di `core.term.app`, diberi alias saat nama bertabrakan dengan `Command`): `sub_none()`, `interval(period, f)`, `every(period, f)`, `once(delay, f)`, `sub_from_stream(stream)`, `sub_batch(subs)`.
 - **Titik masuk**:
-  - `run<M: Model>(model: M) -> IoResult<()>` — titik masuk sinkron yang menggerakkan runtime asinkron secara internal.
-  - `run_async<M: Model>(model: M) -> IoResult<()>` — titik masuk asinkron untuk penyematan bersama future lain melalui `select` atau `join`.
+  - `run<M: Model>(model: M) -> IoResult<()>` — titik masuk sinkron yang mengeksekusi loop polling kooperatif (antrean `AppPlan` di-poll dengan `noop_context()` + `EventStream` sinkron).
+  - `run_async<M: Model>(model: M) -> IoResult<()>` — pembungkus `async fn` yang mendelegasikan ke loop polling sinkron yang sama (saat ini memblokir thread pemanggil tanpa menyerahkan kontrol ke eksekutor luar).
 
 ### Contoh penghitung lengkap {#complete-counter-example}
 
@@ -425,10 +425,13 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 
 | Submodul | Status | Rangkaian kesesuaian |
 | --- | --- | --- |
+| `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
+| `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
+| `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
 | `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
 | `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.{event, render, widget, app}` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.{event, render, widget}` & sisa `core.term.app` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## Lihat juga {#see-also}
 

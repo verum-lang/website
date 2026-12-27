@@ -7,7 +7,7 @@ status_detail: "인터프리터 단위 테스트는 core.cli.error의 ExitCode, 
 slug: "/ko/docs/stdlib/cli"
 locale: "ko"
 canonicalId: "stdlib/cli"
-canonicalSha256: "50ea6a9b273df2e1"
+canonicalSha256: "0ff223eb4cb0b9c6"
 ---
 
 # `core.cli` — 선언형 CLI 프레임워크 {#core-cli-declarative-cli-framework}
@@ -406,7 +406,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | 항목 | 시그니처 / 배리언트 | 목적 |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)` 및 게터 `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | 세션 구성(기본값: 프롬프트 `"<app_name>> "`, 이력 활성화 및 상한 `1000`, `verbose_errors = false`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)` 및 게터 `prompt()`, `enable_history()`, `history_max()`, `verbose_errors()` | 세션 구성(기본값: 프롬프트 `"<app_name>> "`, 이력 활성화 및 상한 `1000`, `verbose_errors = false`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | 세션 내 이력 버퍼 |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | 원시 입력 줄의 분류 |
 | `classify` | `fn(line: &Text) -> LineAction` | `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`를 인식하거나 토큰화된 argv를 전달 |
@@ -439,7 +439,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - 모든 `ArgGroup` 멤버가 기존 긴 플래그를 가리킴.
 - 필수 플래그가 다른 필수 플래그와 직접 `conflicts_with` 관계가 아님.
 
-타입: `Severity` (`Error`, `Warning`, `Info`), `Finding` (게터 `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
+타입: `Severity` (`Error`, `Warning`, `Info`), `Finding` (게터 `severity(&self) -> &Severity`, `where_(&self) -> &Text`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### 명제 SAT 솔버 (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

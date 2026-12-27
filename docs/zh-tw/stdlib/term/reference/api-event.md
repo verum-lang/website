@@ -4,7 +4,7 @@ title: API 參考 — 事件
 description: "事件相關型別：Event、KeyEvent、MouseEvent、ResizeEvent、EventStream、AsyncEventStream、InputParser 與 Modifiers。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "aac59e775db29994"
+canonicalSha256: "55e18813ed3398fc"
 slug: "/zh-tw/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "事件型別、ANSI InputParser 與同步／非同步事件串流已於 core.term.event 實作；core-tests/term/event/{keys, types} 於 INVENTORY.md 中仍未驗證。"
@@ -101,7 +101,7 @@ Kitty 鍵盤協定所回報的媒體鍵與獨立修飾鍵並未模型化於 `Key
 ## `Modifiers` {#modifiers}
 
 ```verum
-public type Modifiers is { bits: UInt8 };
+public type Modifiers is { public bits: UInt8 };
 ```
 
 | 方法 | 簽章 |
@@ -145,12 +145,12 @@ SGR 解碼器接收一個按鍵代碼與兩個從 1 開始的正整數座標，�
 
 ```verum
 public type ResizeEvent is {
-    columns: Int,
-    rows: Int,
+    public columns: Int,
+    public rows: Int,
 };
 ```
 
-使用 `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent` 建構。
+使用 `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent` 建構，並透過公開欄位或 `columns(&self) -> Int` 與 `rows(&self) -> Int` 讀取尺寸。
 
 ## `InputParser` {#inputparser}
 

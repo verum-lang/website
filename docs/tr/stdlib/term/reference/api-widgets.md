@@ -4,7 +4,7 @@ title: "API referansı — bileşenler"
 description: "core.term.widget içindeki her bileşen (widget) için eksiksiz imza referansı."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c9791d96a319f9e4"
+canonicalSha256: "852dd69adc3bba46"
 slug: "/tr/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "19 yerleşik widget'ın tamamı core.term.widget içinde uygulanmıştır; core-tests/term/widget/ altındaki widget test paketleri şu anda INVENTORY.md'de doğrulanmamış durumdadır."
@@ -12,14 +12,18 @@ status_detail: "19 yerleşik widget'ın tamamı core.term.widget içinde uygulan
 
 # API referansı — bileşenler {#api-reference-widgets}
 
-Tüm bileşenler (widget) `core.term.widget` içinde yer alır ve hem
-`core.term.widget.*` hem de kök modül `core.term.*` üzerinden yeniden dışa
-aktarılır. Dört bileşen, kendi alt modüllerinde tam adlarını korurken bu
-yeniden dışa aktarımlarda daha kısa takma adlar kullanır: `TextSpan` (`Span`),
-`TableRow` (`Row`), `TermGauge` (`Gauge`) ve `TermSplit` (`Split`).
-`core.term.app` ise bileşenler yerine uygulama çerçevesini (`Model`, `Command`,
-`Subscription`, istemler, erişilebilirlik) dışa aktarır. Bu sayfa yoğun bir
-başvuru kaynağıdır; rehberli açıklamalar için [bileşen kataloğuna](../widgets/overview.md)
+19 bileşen (widget) yapısının tamamı ve bunların durum türleri
+`core.term.widget` içinde yer alır ve hem `core.term.widget.*` hem de kök
+modül `core.term.*` üzerinden yeniden dışa aktarılır. Dört tür, kendi yaprak
+alt modüllerinde tam adlarını korurken bu yeniden dışa aktarımlarda daha kısa
+takma adlar kullanır: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge`
+(`Gauge`) ve `TermSplit` (`Split`). Aşağıda başvurulan eşlikçi yapılandırma
+türleri (`BorderChars`, `ScrollbarOrientation`, `CanvasMode`, `Marker`,
+`Shape`, `SparkDirection`, `BarSet`, `Pos`), `core.term` yerine
+`core.term.widget` üzerinden dışa aktarılır. `core.term.app` ise bileşenler
+yerine uygulama çerçevesini (`Model`, `Command`, `Subscription`, istemler,
+erişilebilirlik) dışa aktarır. Bu sayfa yoğun bir başvuru kaynağıdır;
+rehberli açıklamalar için [bileşen kataloğuna](../widgets/overview.md)
 bakın.
 
 ## Hızlı başlangıç {#quick-start}
@@ -143,8 +147,8 @@ sahiplenilmiş değerler alır (`List<Line>` ve `Text`).
 
 ```verum
 public type ListState is {
-    selected: Maybe<Int>,
-    offset: Int,
+    public selected: Maybe<Int>,
+    public offset: Int,
 };
 ```
 
@@ -268,9 +272,10 @@ Varsayılan tuş atamaları (`handle_key` aracılığıyla):
 public type WrapMode is NoWrap | CharWrap | WordWrap;
 
 public type Pos is {
-    line: Int,
-    col: Int,
+    public line: Int,
+    public col: Int,
 };
+// Yöntemler: Pos.new(line: Int, col: Int) -> Pos, eq(&self, other: &Pos) -> Bool, lt(&self, other: &Pos) -> Bool
 ```
 
 | Yöntem | Etki |
@@ -368,7 +373,7 @@ ve temel yapılandırma yöntemleri şunlardır:
 | `TermGauge` (`Gauge` olarak yeniden dışa aktarılır) | `Widget` | `TermGauge.new()` — `.ratio(Float)` veya `.percent(Int)`, `.label(TextSpan)` / `.label_text(Text)`, `.block(Block)`, `.gauge_style(Style)`, `.style(Style)`, `.use_unicode(Bool)` zincirleyin |
 | `Tabs` | `Widget` | `Tabs.new(titles: List<Text>)` veya `Tabs.from_lines(titles: List<Line>)` — `.select(Int)`, `.block(Block)`, `.divider(Text)`, `.padding(left: Int, right: Int)` zincirleyin |
 | `Scrollbar` | `StatefulWidget` (`ScrollbarState`) | `Scrollbar.vertical()` veya `Scrollbar.horizontal()` (`Scrollbar.new` yoktur); `ScrollbarState.new(content_length: Int, viewport_length: Int)` |
-| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.marker(Marker)`, `.paint(shape: Heap<dyn Shape>)` zincirleyin |
+| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — `.mode(CanvasMode)` (`render` tarafından kullanılan dağıtım kipi), `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.paint(shape: Heap<dyn Shape>)` zincirleyin (not: `.marker(Marker)` saklanır ancak şu anda `render` tarafından yoksayılır) |
 | `Sparkline` | `Widget` | `Sparkline.new(data: List<Float>)` veya `Sparkline.empty()` — `.data(List<Float>)`, `.max(Float)`, `.direction(SparkDirection)`, `.bar_set(BarSet)` zincirleyin |
 | `BarChart` | `Widget` | `BarChart.new(groups: List<BarGroup>)` veya `BarChart.empty()` — `Bar.new(value: Float)`, `BarGroup.new(bars)` / `BarGroup.labeled(label, bars)` |
 | `Tree<T>` | `StatefulWidget` (`TreeState`), `Styled` | `Tree.new(items: List<TreeItem<T>>)` — `TreeItem.leaf(text: Line, data: T)` veya `TreeItem.node(text: Line, children: List<TreeItem<T>>, data: T)` |

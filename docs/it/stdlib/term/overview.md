@@ -4,7 +4,7 @@ title: Panoramica
 description: "Il framework TUI di Verum — sette livelli dal terminale grezzo al runtime dell'applicazione."
 locale: "it"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "698e4cf80d340f98"
+canonicalSha256: "17a2bfd7647e07e0"
 slug: "/it/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities e core-tests/term/app/accessibility sono complete, core-tests/term/app/command è stable, core-tests/term/raw/escape e core-tests/term/layout/constraint hanno copertura partial e core-tests/term/style/color ha copertura regression-only sotto l'interprete; i restanti sottomoduli TUI non sono verificati."
@@ -33,13 +33,13 @@ flowchart TB
 | Area | Verum `core.term` |
 |---|---|
 | **Asincronia** | `Command.Async(Heap<dyn AppFuture<Msg>>)` e `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`) avanzano in modo cooperativo nel ciclo dell'applicazione insieme all'input da terminale. |
-| **Cancellazione** | Con `Command.Quit` o `Ctrl+C`, i piani attivi di comandi e sottoscrizioni vengono rilasciati, viene eseguito `model.on_quit()` e `Terminal.restore()` ripristina cursore, schermo alternativo e modalità raw. |
+| **Cancellazione** | Con `Command.Quit` o `Ctrl+C`, il polling dei piani attivi di comandi e sottoscrizioni viene interrotto, viene eseguito `model.on_quit()`, `Terminal.restore()` ripristina cursore, schermo alternativo e modalità raw, e i piani pendenti vengono rilasciati al ritorno del ciclo. |
 | **Unicode** | Cursore e larghezza su cluster di grafemi (approssimazione UAX #11 / UAX #29 / UTS #51) — gestisce caratteri larghi CJK, segni combinanti, sequenze ZWJ, override di presentazione VS15/VS16 e bandiere con indicatori regionali. |
 | **Layout** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Level 1 (`FlexLayout`) e CSS Grid Level 1 (`GridLayout`), oltre a scorciatoie e breakpoint di larghezza. |
 | **Stile** | Riduzione adattiva dei colori basata sulla percezione CIELAB; TrueColor → 256 → 16 senza deriva percettibile. |
 | **Grafica** | Kitty, Sixel, iTerm2 e fallback Braille — rilevati automaticamente da `TermCapabilities`. |
 | **Rendering differenziale** | Doppio buffering, salto rapido a livello di riga, minimizzazione degli spostamenti del cursore, output sincronizzato (Modalità 2026). |
-| **Mouse / incollaggio / focus** | Mouse esteso SGR, bracketed paste (Modalità 2004), eventi di focus (Modalità 1004). |
+| **Mouse / incollaggio / focus** | Mouse esteso SGR, eventi di focus (Modalità 1004), decodifica dell'incollaggio OSC 52 e `RawTerminal.set_bracketed_paste(Bool)` (interruttore per la Modalità 2004; il framing CSI `200~`/`201~` non è ancora analizzato da `InputParser`). |
 | **Appunti** | Lettura e scrittura OSC 52, integrate in `core.term.raw.clipboard`. |
 | **Accessibilità** | Zone semantiche OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 

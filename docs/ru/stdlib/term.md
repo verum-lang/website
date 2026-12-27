@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities и core-tests/term/app/accessibility имеют полный охват, core-tests/term/app/command стабилен, core-tests/term/raw/escape и core-tests/term/layout/constraint имеют частичное покрытие, а core-tests/term/style/color — покрытие только регрессионными тестами в интерпретаторе; остальные наборы тестов для событий, рендеринга, виджетов и цикла приложения остаются непроверенными."
 locale: "ru"
 canonicalId: "stdlib/term"
-canonicalSha256: "422ebe3a7f64b429"
+canonicalSha256: "c1cbe0bb51882dc3"
 slug: "/ru/docs/stdlib/term"
 ---
 
@@ -18,7 +18,7 @@ slug: "/ru/docs/stdlib/term"
 Уровень 6  Фреймворк приложений  Model, run, run_async, Command, Subscription, запросы ввода, зоны OSC 133
 Уровень 5  Библиотека виджетов   19 виджетов (Block, Paragraph, SelectableList, Table, TextArea, Dropdown, Split, ...)
 Уровень 4  Движок компоновки     Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout
-Уровень 3  Движок рендеринга     Cell, Buffer, Frame, DiffRender, Viewport, Terminal
+Уровень 3  Движок рендеринга     Cell, Buffer, Frame, flush_diff, Viewport, Terminal
 Уровень 2  Стили и цвет          Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Уровень 1  Система событий       Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Уровень 0  Сырой ввод-вывод      RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
@@ -31,7 +31,7 @@ slug: "/ru/docs/stdlib/term"
 `RawTerminal` — это протокол, расширяющий `Read + Write`, реализованный типами `PosixTerminal` (Linux/macOS) и `WindowsTerminal` (Windows). `Terminal.backend_mut()` эксклюзивно заимствует активный бэкенд.
 
 - В Windows конструирование `WindowsTerminal` запрашивает режимы консоли stdin/stdout и возвращает `StreamError`, если один из дескрипторов перенаправлен; буферизованная запись возобновляется с первого неподтверждённого байта после частичного сброса.
-- В macOS `core.term.raw.get_terminal_size(fd)` считывает сетку окна (возвращая `Maybe.None` при нулевых пиксельных размерах и `StreamError`, если операция не поддерживается).
+- В Linux и macOS `core.term.raw.get_terminal_size(fd)` считывает сетку окна (возвращая `Maybe.None` при нулевых пиксельных размерах и `StreamError`, если операция не поддерживается).
 - `core.term.raw.screen.query_cursor_position(fd)` отправляет DSR и возвращает координаты `(row, column)` с нулевой индексацией (требует сырого режима; возвращает `InvalidData` при некорректных ответах или завершается по тайм-ауту через 100 мс).
 - `core.term.raw.query_background_color(fd)` отправляет OSC 11 и возвращает `Maybe<QueryRgb>` (8-битные поля `r`, `g`, `b`) с тем же дедлайном, принимая терминаторы BEL или ST.
 
@@ -97,8 +97,8 @@ public type KeyCode is
 
 public type KeyEventKind is Press | Release | Repeat;
 
-public type Modifiers is { bits: UInt8 };
-// Константы: Modifiers.SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
+public type Modifiers is { public bits: UInt8 };
+// Константы: Modifiers.NONE, .SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
 // Методы:    m.contains(flag) -> Bool, m.is_empty() -> Bool
 
 public type MouseEvent is {
@@ -243,7 +243,7 @@ fn render_line() -> Text {
 
 - `Buffer.set_string` автоматически записывает многостолбцовые графемы и ячейки продолжения и возвращает следующий столбец. Проверяйте `in_bounds(x, y)` перед индексацией недоверенных координат.
 - `Frame` предоставляет `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer` и `set_cursor(x, y)`.
-- `Viewport` выбирает `Fullscreen`, `Inline { height }` или `Fixed { area }`. `Terminal.new()` открывает терминал, а `draw` вычисляет разницу нового кадра с передним буфером, используя синхронизированный вывод (Mode 2026), когда он поддерживается.
+- `Viewport` выбирает `Fullscreen`, `Inline { height }` или `Fixed { area }`. `Terminal.new()` открывает терминал, а `draw` вычисляет разницу нового кадра с передним буфером, оборачивая вывод в синхронизированный режим (Mode 2026: `begin_sync()` / `end_sync()`).
 
 ---
 
@@ -284,7 +284,7 @@ public type Styled is protocol {
 
 ### Все 19 встроенных виджетов {#all-19-built-in-widgets}
 
-Реэкспортируются как из `core.term.widget`, так и из `core.term` (с четырьмя короткими псевдонимами реэкспорта: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`):
+19 структур виджетов и их типы состояния реэкспортируются как из `core.term.widget`, так и из `core.term` (с четырьмя короткими псевдонимами: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`; полные имена `TextSpan`, `TableRow`, `TermGauge` находятся в своих листовых подмодулях, а сопутствующие перечисления, такие как `CanvasMode`, — в `core.term.widget`):
 
 | Виджет | Тип состояния | Ключевые строители и примечания |
 | --- | --- | --- |
@@ -309,7 +309,7 @@ public type Styled is protocol {
 | `Notification` | Без состояния | `Notification.info(msg)` / `.warning(msg)` / `.error(msg)` / `.success(msg)`, `.title(t).width(40)` |
 
 :::note{title="Устранение неоднозначности имён: TextSpan vs Span"}
-В `core.term.widget.paragraph` строковый стилизованный фрагмент называется `TextSpan` (реэкспортируется как `Span` из `core.term.widget` и `core.term`). Поскольку `core.meta.span.Span` и `core.tracing.data.Span` разделяют короткое имя `Span`, при совместном использовании TUI-кода с модулями трассировки или метапрограммирования предпочитайте монтировать `TextSpan` из `core.term.widget.paragraph`.
+В `core.term.widget.paragraph` строковый стилизованный фрагмент называется `TextSpan` (реэкспортируется как `Span` из `core.term.widget` и `core.term`). Поскольку `core.tracing.data.Span` разделяет короткое имя `Span`, при совместном использовании TUI-кода с модулями трассировки предпочитайте монтировать `TextSpan` из `core.term.widget.paragraph`.
 :::
 
 ---
@@ -321,20 +321,20 @@ public type Styled is protocol {
 ```verum
 public type Model is protocol {
     type Msg;
-    fn init(&self) -> Command<Self.Msg>;
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;
-    fn subscriptions(&self) -> Subscription<Self.Msg>;
-    fn on_quit(&mut self);
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
 - **Строители команд** (свободные функции в `core.term.app`): `none()`, `perform(f)`, `task(fut)`, `batch(cmds)`, `sequence(cmds)`, `tick(delay, f)`, `quit()`.
 - **Строители подписок** (свободные функции в `core.term.app`, с псевдонимами там, где имена пересекаются с `Command`): `sub_none()`, `interval(period, f)`, `every(period, f)`, `once(delay, f)`, `sub_from_stream(stream)`, `sub_batch(subs)`.
 - **Точки входа**:
-  - `run<M: Model>(model: M) -> IoResult<()>` — синхронный вход, управляющий асинхронной средой выполнения внутри.
-  - `run_async<M: Model>(model: M) -> IoResult<()>` — асинхронный вход для встраивания рядом с другими фьючерсами через `select` или `join`.
+  - `run<M: Model>(model: M) -> IoResult<()>` — синхронный вход, выполняющий кооперативный цикл опроса (очередь `AppPlan`, опрашиваемая через `noop_context()`, + синхронный `EventStream`).
+  - `run_async<M: Model>(model: M) -> IoResult<()>` — обёртка `async fn`, делегирующая тому же синхронному циклу опроса (сейчас блокирует вызывающий поток без передачи управления внешнему исполнителю).
 
 ### Полный пример счётчика {#complete-counter-example}
 
@@ -425,10 +425,13 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 
 | Подмодуль | Статус | Набор тестов соответствия |
 | --- | --- | --- |
+| `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
+| `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
+| `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
 | `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
 | `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.{event, render, widget, app}` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.{event, render, widget}` и остальная часть `core.term.app` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## См. также {#see-also}
 

@@ -4,7 +4,7 @@ title: "API başvurusu — yerleşim"
 description: "Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, Duyarlı yerleşim."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "44372f3b56c901c6"
+canonicalSha256: "2fd2c9021da17bf2"
 slug: "/tr/docs/stdlib/term/reference/api-layout"
 status: partial
 status_detail: "core-tests/term/layout/constraint yorumlayıcı altında kısmi kapsama sahiptir; rect, flex ve grid paketleri doğrulanmamış durumdadır."
@@ -61,7 +61,7 @@ toplar.
 Terminal yerleşimi için `LayoutConstraint` ve `TermLayout` kullanın.
 `core.term.layout` ayrıca kısa takma adlar olarak `Constraint` ve `Layout`
 adlarını yeniden dışa aktarır; ancak yalın `Constraint` ve `Layout` diğer
-standart kütüphane modüllerinde de (`core.database.Constraint`,
+standart kütüphane modüllerinde de (`core.database.sqlite.native.vtabs.protocol.Constraint`,
 `core.mem.Layout` ve `core.math.tensor.Layout`) mevcuttur. Bölme eksenini
 yapıcı üzerinden seçin (`TermLayout.horizontal()` veya `TermLayout.vertical()`).
 
@@ -184,18 +184,18 @@ arasına 1 hücrelik boşluk uygular; `equal_rows` sıfır boşluk kullanır.
 ```verum
 mount core.term.layout.shortcuts.*;
 
-fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
-fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
-fn centered(area: Rect, width: Int, height: Int) -> Rect;
-fn equal_columns(area: Rect, n: Int) -> List<Rect>;
-fn equal_rows(area: Rect, n: Int) -> List<Rect>;
-fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
-fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
+public fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
+public fn centered(area: Rect, width: Int, height: Int) -> Rect;
+public fn equal_columns(area: Rect, n: Int) -> List<Rect>;
+public fn equal_rows(area: Rect, n: Int) -> List<Rect>;
+public fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
 ```
 
 ## Duyarlı yerleşim {#responsive}
 
-`Breakpoint`, en küçük genişlik ve bir etiket taşıyan bir kayıt türüdür; dört
+`Breakpoint`, `public min_width: Int` ve `public name: Text` alanlarını taşıyan (`PartialEq`, `Eq`, `Clone` ve `Debug` uygulayan) bir kayıt türüdür; dört
 standart katman modül sabitidir, böylece uygulamalar bunların yanında özel
 kırılma noktaları tanımlayabilir. `core.term.layout` şunları yeniden dışa
 aktarır: `Breakpoint`, `MOBILE`, `TABLET`, `DESKTOP`, `WIDE`,
@@ -203,7 +203,7 @@ aktarır: `Breakpoint`, `MOBILE`, `TABLET`, `DESKTOP`, `WIDE`,
 ise `core.term.layout.responsive` içinden içe aktarılır.
 
 ```verum
-public type Breakpoint is { min_width: Int, name: Text };
+public type Breakpoint is { public min_width: Int, public name: Text };
 
 public const MOBILE:  Breakpoint = Breakpoint { min_width:   0, name: "mobile"  };
 public const TABLET:  Breakpoint = Breakpoint { min_width:  80, name: "tablet"  };

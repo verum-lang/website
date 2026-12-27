@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "架構"
 description: "ATS-V 架構型別系統程式庫 — 正準原語、智慧建構子、CVE 規格型別、46 項反模式目錄、MTAC、反事實推理、伴隨、米田等價、組合、語料庫、能力本體與階段編排。"
 status: regression-only
-status_detail: "core-tests/architecture/{phase,parse,composition,corpus} 在 ATS-V 資料介面上具備僅限迴歸的直譯器涵蓋率；其餘 adjunction、anti-pattern 與 MTAC 測試套件仍為未驗證狀態。"
+status_detail: "core-tests/architecture/{phase,parse,composition,corpus} 在 ATS-V 資料介面上具備僅限迴歸的直譯器涵蓋率；其餘 types、anti_patterns、mtac、counterfactual、adjunction、yoneda 與 capability_ontology 測試套件仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "edc3cde836f4e1db"
+canonicalSha256: "df8fb6d209d7bd6a"
 slug: "/zh-tw/docs/stdlib/architecture"
 ---
 

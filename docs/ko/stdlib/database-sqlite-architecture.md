@@ -6,7 +6,7 @@ status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층
 sidebar_position: 2
 locale: "ko"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e0baf059e6ff7e9d"
+canonicalSha256: "4de66faa2ad521bb"
 slug: "/ko/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -29,12 +29,12 @@ slug: "/ko/docs/stdlib/database-sqlite-architecture"
 | 계층 | 책임 | 상위 계층에 대한 상향 계약 |
 |-------|----------------|--------------------------------|
 | L0 | VFS — 파일 열기 / pread / pwrite / fsync / 잠금 | 가상 파일에서의 바이트 수준 페이지 I/O |
-| L1 | 페이저 — 페이지 캐시, 저널 모드(롤백 또는 WAL), CRC | 체크섬이 보장되는 타입화된 `Page` 핸들 |
-| L2 | 레코드 코덱 — varint, 컬럼 레이아웃, 타입 친화도(type affinity) | `Row` ↔ 원시 레코드 바이트 |
-| L3 | B-트리 — 인덱스 페이지, 밸런싱, 범위 스캔 | 커서 + 삽입/삭제를 갖춘 타입화된 `Btree<K, V>` |
-| L4 | VDBE — 바이트코드 인터프리터, 레지스터 파일 | 옵코드 스트림 → 행 스트림 |
-| L5 | 컴파일러 — SQL → VDBE 프로그램 | SQL `Text`로부터 생성된 `Statement` |
-| L6 | 세션 — 다중 구문 상태, 세이브포인트, 훅 | 세션 범위의 `Connection` 뷰 |
+| L1 | 페이저 — 페이지 캐시, 저널 모드(롤백 또는 WAL), CRC | 체크섬이 보장되는 타입화된 `PageFrame` 핸들 |
+| L2 | 레코드 코덱 — varint, 컬럼 레이아웃, 타입 친화도(type affinity) | `SerialType` 헤더 코덱 + 친화도/콜레이션 규칙 |
+| L3 | B-트리 — 인덱스 페이지, 밸런싱, 범위 스캔 | `Btree` + `BtreeCursor` + 셀/페이지 레이아웃 헬퍼 |
+| L4 | VDBE — 바이트코드 인터프리터, 레지스터 파일 | `Opcode` 스트림(`VdbeProgram`) → 행 스트림 |
+| L5 | 컴파일러 — SQL → VDBE 프로그램 | SQL `Text`로부터 생성된 `VdbeProgram` |
+| L6 | 세션 — 다중 구문 상태, 세이브포인트, 훅 | 세션 범위의 `SqliteNativeConnection` 뷰 |
 | L7 | 공개 API — `Database`, `PreparedStatement` | 모든 사용자가 바인딩하는 표면 |
 
 ## 전체 조감도 {#bird-s-eye}
@@ -46,7 +46,7 @@ slug: "/ko/docs/stdlib/database-sqlite-architecture"
                 └────────────┬─────────────┘
                              ▼
                 ┌──────────────────────────┐
-                │  L6  세션                │  Connection, SchemaCache,
+                │  L6  세션                │  SqliteNativeConnection, SchemaCache,
                 │     (연결별 상태)        │  L4 커서와의 양방향 브리지
                 └────────────┬─────────────┘
                              ▼
@@ -56,7 +56,7 @@ slug: "/ko/docs/stdlib/database-sqlite-architecture"
                 └────────────┬─────────────┘
                              ▼
                 ┌──────────────────────────┐
-                │  L4  VDBE                │  Program, Register,
+                │  L4  VDBE                │  VdbeProgram, Register,
                 │     (바이트코드 VM)      │  Cursor 테이블
                 └────────────┬─────────────┘
                              ▼
@@ -97,12 +97,12 @@ INSERT가 실제로 어떤 동작을 수행하는지 파악하려면 아래에�
 
 | 파일 | 목적 |
 |------|---------|
-| `vfs_protocol.vr` | `VfsProtocol` 프로토콜 정의(`open`/`delete`/`access`/`full_pathname`/`randomness`/`sleep`/`current_time`) 및 `OpenFlags` 비트 필드, `AccessKind` 열거형, `VfsError` |
+| `vfs_protocol.vr` | `VfsProtocol` 프로토콜 정의(`open`/`delete`/`access`/`full_pathname`/`random_bytes`/`current_time`/`get_last_error`/`sleep_us`) 및 `OpenFlags` 비트 필드, `AccessKind` 열거형, `VfsError` |
 | `file_vfs.vr` | 플랫폼 어댑터를 뒷받침하는 공유 동기식 파일 기반 VFS 구현 |
-| `posix_vfs.vr` | Linux 및 macOS 백엔드(`@cfg(any(target_os = "linux", target_os = "macos"))`); `pread`/`pwrite`/`fsync`/`fdatasync`, `core.sys.locking` 및 `core.sys.durability`를 통한 POSIX 권고 잠금 |
+| `posix_vfs.vr` | Linux 및 macOS 백엔드(`@cfg(any(target_os = "linux", target_os = "macos"))`); `core.sys.common` 및 플랫폼 시스템 호출/`libSystem` 모듈 위에서 `file_vfs.{FileVfs as PosixVfs, DatabaseFile as PosixFile}` 재내보내기 |
 | `win32_vfs.vr` | Windows 백엔드(`@cfg(target_os = "windows")`); `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` 재내보내기 |
 | `memdb_vfs.vr` | `:memory:` 데이터베이스와 DST 실행을 위한 순수 RAM 구현. 페이지 정렬 청크 저장소; 결정론적임 |
-| `mock_vfs.vr` | 결함 주입 백엔드. `pwrite_returns_short`, `fsync_fails`, 예약된 지연 — 결정론적 시뮬레이션 테스트에 사용됨 |
+| `mock_vfs.vr` | 결함 주입 백엔드(`inject_crash_after_fsync`, `inject_partial_write`, `set_disk_full_after`, `power_cycle`, `num_blobs`) — 결정론적 시뮬레이션 테스트에 사용됨 |
 | `locking.vr` | SQLite의 5상태 파일 수준 잠금 상태 머신(UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE)과 잘 알려진 바이트 오프셋 `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
 | `shm.vr` | 리전 매핑 및 권고 잠금을 갖춘 프로세스 로컬 WAL-인덱스 세그먼트 |
 | `clock.vr` | `xCurrentTime` / `xCurrentTimeInt64` 표면; 카탈로그 `vfs_xcurrenttime_api` 참조 |
@@ -123,8 +123,8 @@ INSERT가 실제로 어떤 동작을 수행하는지 파악하려면 아래에�
 **불변성.**
 - 파일 핸들은 해당 VFS 인스턴스보다 오래 살 수 없습니다.
 - 잠금 전이는 `locking.vr`의 선형 순서를 따릅니다. 잘못된 도약(예:
-  `SHARED → EXCLUSIVE`로 직접 전이)은 디버그 모드에서는 패닉을 일으키고
-  릴리스 모드에서는 `VfsError`를 반환합니다.
+  `SHARED → EXCLUSIVE`로 직접 전이)은
+  `Result.Err(VfsError { kind: InvalidArgument, ... })`를 반환합니다.
 - `xRandomness`는 프로덕션 사용을 위해 비결정론적 바이트를 생성해야 합니다.
   카탈로그 `vfs_xrandomness_api`는 소스를 품질별로 분류하여 프로덕션
   `PosixVfs`가 모의(mock) 또는 저품질 엔트로피를 거부하도록 합니다.
@@ -143,7 +143,7 @@ INSERT가 실제로 어떤 동작을 수행하는지 파악하려면 아래에�
 
 | 파일 | 목적 |
 |------|---------|
-| `pager.vr` | 공개 표면 — `Pager.read_page(pgno)`, `Pager.write_page(pgno, bytes)`, `Pager.begin_tx`, `Pager.commit`, `Pager.rollback` |
+| `pager.vr` | 공개 표면 — `PageFrame`, `pager_read`, `pager_write`, `pager_flush`, `pager_commit`, `pager_write_sync`, `pager_close` |
 | `actor.vr` | 페이저는 감독(supervised) 액터로 실행됩니다. 동시 읽기 작업은 스냅샷을 공유하며, 쓰기 작업은 메일박스를 통해 직렬화됩니다 |
 | `page_cache.vr` | 소유된 페이지 버퍼의 LRU 캐시. 세대 스탬프가 오래된 항목을 무효화합니다. 고정된(pinned) 페이지와 현재 더티 페이지는 해제될 수 있을 때까지 상주합니다. |
 | `db_header.vr` | 100바이트 SQLite 데이터베이스 파일 헤더(`magic`, `page_size`, `file_change_counter`, `database_size`, `freelist_trunk`, 오프셋 68의 `application_id`, 오프셋 60의 `user_version` 등). 오프셋은 카탈로그 `application_id_pragma` 및 `user_version_pragma`에 고정됩니다 |
@@ -197,25 +197,26 @@ AES-256-GCM과 ChaCha20-Poly1305는 12바이트 논스(nonce), 암호화된 페�
 | `varint.vr` | SQLite varint 코덱(1..9바이트; 상위 비트 연속). `varint_roundtrip.vr`에서 C-SQLite 벡터와 왕복 테스트 완료 |
 | `affinity.vr` | 타입 친화도 분류기(TEXT / NUMERIC / INTEGER / REAL / BLOB); 카탈로그 `affinity_matrix_api`를 미러링함 |
 | `type_coercion.vr` | 친화도 기반 암시적 변환(산술 연산을 위한 TEXT→NUMERIC; 연결을 위한 INTEGER→TEXT); 7방향 분류기 |
-| `collation.vr` | `Collation` 프로토콜; 트리 내에 BINARY, NOCASE, RTRIM 포함 |
+| `collation.vr` | `Collation` 레코드 구조체(`CollationKind`, `UserCollationFn`, `CollationRegistry`); 트리 내에 BINARY, NOCASE, RTRIM 포함 |
 | `strict.vr` | STRICT 테이블 컬럼 타입 강제; 선언된 타입과 일치하지 않는 값을 거부함 |
 | `mod.vr` | 공개 재내보내기 |
 
-**상향 경계.** 불변 행인 `Record`와 조립용 `RecordBuilder`입니다. L3은
-B-트리 셀 내부에 레코드를 저장합니다.
+**상향 경계.** `SerialType`, `RecordError`, `encode_record_header`,
+`decode_record_header`(및 varint, 친화도, 콜레이션, 엄격 타입 분류기) —
+L3과 L4는 B-트리 셀 내부에 레코드 페이로드를 저장하고 디코딩합니다.
 
 **불변성.**
-- 왕복: 올바른 형식의 모든 레코드에 대해 `decode(encode(r)) ≡ r`이
-  성립합니다(L2 레코드 속성 스위트에서 다룹니다).
+- 왕복: 유효한 모든 `List<SerialType>`에 대해
+  `decode_record_header(encode_record_header(ts))`가 `ts`를 복원합니다(L2
+  레코드 속성 스위트에서 다룹니다).
 - Varint는 결코 9바이트보다 긴 인코딩을 생성하지 않으며, 정식 최소
   길이보다 짧은 인코딩도 생성하지 않습니다.
 - 엄격 모드는 친화도 강제 변환이 값을 변경했을 경우에 한하여 값을
   거부합니다.
 
-**동작을 고정하는 카탈로그.** `varint_encode_api`,
-`serial_type_api`, `affinity_matrix_api`,
-`numeric_affinity_coerce_api`, `collation_policy_api`,
-`text_to_int_strict_api`.
+**동작을 고정하는 카탈로그.** `serial_type_api`,
+`affinity_matrix_api`, `numeric_affinity_coerce_api`,
+`collation_policy_api`, `text_to_int_strict_api`.
 
 ## L3 — B-트리 {#l3-b-tree}
 
@@ -228,8 +229,8 @@ B-트리 셀 내부에 레코드를 저장합니다.
 | 파일 | 목적 |
 |------|---------|
 | `comparator.vr` | 부호 있는 64비트 rowid를 비교하고 한 페이지에서 키 또는 삽입 위치를 찾습니다 |
-| `btree.vr` | 공개 `Btree` 표면 — `open_table(rootpgno)`, `cursor_open`, `cursor_close` |
-| `cursor.vr` | `Cursor.seek_ge(key)`, `Cursor.next`, `Cursor.prev`, `Cursor.row()`, `Cursor.insert(key, payload)`, `Cursor.delete()`, `Cursor.close` |
+| `btree.vr` | 공개 비제네릭 `Btree` 표면 — `btree_new`, `btree_root_page` |
+| `cursor.vr` | `BtreeCursor` — `cursor_new`, `cursor_root`, `cursor_is_valid`, `cursor_is_at_end`, `cursor_depth`, `cursor_current_page`, `cursor_current_cell` (행 읽기/쓰기 브리지 `op_insert`/`op_delete`/`op_column`/`op_rowid`는 `l4_vdbe/cursor_btree_bridge.vr`에 위치) |
 | `page_layout.vr` | 4종류의 셀 페이지 포맷: leaf-table(0x0D), interior-table(0x05), leaf-index(0x0A), interior-index(0x02) |
 | `balance.vr` | `btree_balance_strategy`에 따른 3가지 전략 밸런서(Quick / Deeper / Nonroot) |
 | `overflow.vr` | 셀 페이로드 오버플로 체인. 최소/최대 로컬 임계값은 명세 수식과 일치합니다 |
@@ -244,8 +245,8 @@ B-트리 셀 내부에 레코드를 저장합니다.
 검사합니다. `check_freelist`는 자유 목록 트렁크 체인을 따라가며 개수를
 선언된 길이와 비교합니다.
 
-**상향 경계.** `Cursor` — B-트리 내부의 상태 유지 위치이며, 커서
-메서드를 통해서만 VDBE에 노출되는 불투명 객체입니다.
+**상향 경계.** `BtreeCursor` — B-트리 내부의 상태 유지 위치이며, 커서
+헬퍼 함수와 L4 브리지를 통해서만 VDBE에 노출되는 불투명 객체입니다.
 
 `binary_search_cells`는 정렬된 페이지의 셀 개수, 대상, 그리고
 인덱스에서 셀 키를 읽는 콜백을 받습니다. 일치하면 해당 인덱스와
@@ -299,7 +300,7 @@ B-트리 설계에는 다음과 같은 불변성이 있습니다.
 - B-트리 깊이는 결코 `log_minfanout(table_size)`를 초과하지 않습니다.
 - `balance()` 이후, 모든 리프 페이지는 최소 로컬(min-local) 채움 비율
   이상이거나 루트입니다.
-- 오버플로 체인은 비순환적입니다(`core.collections.btree`에 인코딩됨).
+- 오버플로 체인은 비순환적입니다(`l3_btree/overflow.vr`에서 검사).
 - 셀 순서는 전순서입니다: 페이지의 콜레이션에 따라
   `key(cell[i]) < key(cell[i+1])`입니다.
 
@@ -319,11 +320,11 @@ B-트리 설계에는 다음과 같은 불변성이 있습니다.
 
 | 파일 | 목적 |
 |------|---------|
-| `program.vr` | 컴파일된 바이트코드 컨테이너 — 옵코드 배열, 상수 풀, 매개변수 맵, 커서 서술자 |
-| `opcode.vr` | `Op` 열거형. 각 배리언트는 피연산자 레지스터/점프 대상을 인라인으로 인코딩하여 지님 |
-| `register.vr` | `Register` 값 타입 — `Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)` 및 `vdbe_register_model`의 `Mem` 플래그 |
+| `program.vr` | 컴파일된 `VdbeProgram` 컨테이너 — 옵코드 배열, 상수 풀, 매개변수 맵, 커서 서술자 |
+| `opcode.vr` | `Opcode` 열거형. 각 배리언트는 피연산자 레지스터/점프 대상을 인라인으로 인코딩하여 지님 |
+| `register.vr` | `Register` 값 타입 — `RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | 구문별 커서 테이블 — `cur_idx`로 인덱싱되는 N개의 슬롯; `cursor_table.vr`을 통해 L3 커서로 브리지됨 |
-| `interpreter.vr` | 단계 기반 가져오기-디코드-실행 루프. `step(&mut VdbeState) → StepResult`는 `Done` / `Row` / `Yield` / `Error`를 반환함 |
+| `interpreter.vr` | 단계 기반 가져오기-디코드-실행 루프. `step(&mut VdbeState) → StepResult`는 `Done` / `Row` / `Yield` / `ExecError`를 반환함 |
 | `optimizer.vr` | 바이트코드 수준 피프홀 최적화; 현재는 비활성 상태 |
 | `mod.vr` | 공개 재내보내기 |
 
@@ -412,7 +413,7 @@ public type StepResult is
 
 **동작을 고정하는 카탈로그.** `vdbe_register_model`,
 `vdbe_subprogram_api`, `explain_opcode_dump`,
-`bytecode_vtab_row_shape`, `progress_handler_api`.
+`progress_handler_api`.
 
 ## L5 — SQL 프런트엔드 {#l5-sql-frontend}
 
@@ -425,7 +426,7 @@ codegen**.
 | 파일 | 목적 |
 |------|---------|
 | `lexer.vr` | 수기 작성된 DFA 토크나이저; 스팬이 포함된 `Token` 생성; 키워드, 식별자, 숫자 리터럴, 작은따옴표 문자열, 큰따옴표 식별자, 대괄호, 매개변수(`?`, `?N`, `:name`, `@name`, `$name`) 인식 |
-| `ast.vr` | 전체 AST: 16개 배리언트의 `Stmt`(SELECT / INSERT / UPDATE / DELETE / DDL / TX / PRAGMA 등), 30개 배리언트의 `Expr`, `JoinClause`, `WindowFrame`, `WithClause` |
+| `ast.vr` | 전체 AST: `SqlStatement`(23개 배리언트: `SSelect` / `SInsert` / `SUpdate` / `SDelete` / DDL / TX / PRAGMA 등), `Expr`(19개 배리언트), `JoinClause` |
 | `parser/stmt.vr` | 최상위 구문 디스패치 |
 | `parser/ddl.vr` | CREATE / DROP / ALTER (테이블, 인덱스, 뷰, 트리거) |
 | `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
@@ -436,7 +437,7 @@ codegen**.
 | `resolver.vr` | 이름 해석: 컬럼 참조, 테이블 별칭, 스키마 조회; 친화도와 컬럼 타입이 포함된 완전히 해석된 AST 생성 |
 | `planner.vr` | 비용 기반 플래너. 인덱스 대 스캔, 조인 순서, 구체화 전략을 선택함. 카탈로그 `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma`를 미러링함 |
 | `codegen.vr` | 코드 방출기. 해석된 AST를 순회하며 재배치 가능한 점프 대상을 가진 옵코드를 방출함 |
-| `compile.vr` | 최상위 파이프라인 드라이버 — `compile(sql) → Result<Program, CompileError>` |
+| `compile.vr` | 최상위 파이프라인 드라이버 — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | 공개 재내보내기 |
 
 `run_plan_passes(plan, standard_pipeline(), max_iter)`는 소유된
@@ -502,7 +503,7 @@ rowid 테이블에서 가려지지 않은 `rowid`, `_rowid_`, 또는 `oid`에 �
 조건의 일부를 제공하는 경우, 접근 플래너는 연산자, 한정된 컬럼 이름 및
 서브쿼리를 포함하여 나머지 SQL 표현식을 소스 순서대로 유지합니다.
 
-**상향 경계.** `Program`(완전한 VDBE 프로그램) 및
+**상향 경계.** `VdbeProgram`(완전한 VDBE 프로그램) 및
 `CompileError`(구조화된 진단 정보).
 
 **동작을 고정하는 카탈로그.** `numeric_literal_parser_api`,
@@ -585,7 +586,7 @@ ID를 반환합니다. 인덱스는 노드가 분할되거나 행이 삭제될 �
 
 | 파일 | 목적 |
 |------|---------|
-| `connection.vr` | `Connection` 집합체: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` + 연결별 pragma 모음 |
+| `connection.vr` | `SqliteNativeConnection` 집합체: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + 연결별 pragma 모음 |
 | `statement.vr` | `PreparedStatement`는 컴파일된 프로그램, 실행 상태 및 매개변수 바인딩을 소유합니다 |
 | `statement_lifecycle.vr` | 값 바인딩, 행 단계 실행, 컬럼 검사, 구문 재설정 또는 종료 |
 | `schema_cache.vr` | 테이블 / 인덱스 / 트리거 / 뷰의 인메모리 카탈로그; DDL 시 재구축됨; 트랜잭션별 스냅샷 |
@@ -648,8 +649,8 @@ ID를 반환합니다. 인덱스는 노드가 분할되거나 행이 삭제될 �
 편집하더라도 저장된 정의는 그대로 유지됩니다. `if_not_exists`는 중복 시
 첫 번째 정의를 보존하며, `names()`는 삽입 순서대로 뷰를 나열합니다.
 `BuildManifest.has_feature`는 매니페스트에 기록된 정확한 기능 이름을
-확인합니다. 별도의 `feature_lookup` 카탈로그는 ASCII 대소문자 변형을
-허용합니다.
+확인합니다. `core.database.sqlite.native.distribution.features.feature_lookup`은
+ASCII 대소문자 변형을 허용합니다.
 
 `limits` 모듈은 사용량을 보고하는 호출자를 위한 할당량 추적기를
 제공합니다. `policy_config`에 차원, 상한, 정책을 전달한 다음
@@ -674,7 +675,7 @@ ID를 반환합니다. 인덱스는 노드가 분할되거나 행이 삭제될 �
 0과 부재한 키를 구별할 수 있습니다. 핸들을 교체해도 삽입 카운트는
 변경되지 않습니다. 제거에 성공하면 제거 카운트가 한 번 증가합니다.
 
-**트랜잭션 상태.** `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`.
+**트랜잭션 모드.** `TxState`는 `TxMode ∈ { TmAutocommit, TmDeferred, TmImmediate, TmExclusive }`를 추적합니다.
 전이는 SQLite의 고전적인 시맨틱과 일치합니다:
 
 ```text
@@ -705,7 +706,7 @@ Immediate   ──스키마 변경────▶ Exclusive
 | `database.vr` | `Database` 집합체; `open_memory_db`, `open_readonly`, `open_readwrite`, `open_admin`, `open_path*`; 상위 수준 표면 |
 | `transaction.vr` | 아핀(affine) `SqliteTransaction` 핸들과 `TxKind`. 스코프가 지정된 `Database.with_transaction` 연산과 그 세션은 `database.vr`에 있습니다. |
 | `backup.vr` | 온라인 백업 — 아핀 `BackupSession`, `backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
-| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` 및 `clear_*` / `has_*` |
+| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook`, `clear_commit_hook`, 및 `has_{commit,rollback,update,authorizer}_hook` |
 | `pragma_api.vr` | `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }` 위의 타입화된 `pragma_get` / `pragma_set`; 형태화된 래퍼 `pragma_get_int` / `_text` / `_bool` |
 | `blob.vr` | 증분 BLOB I/O — `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
 | `typed_connection.vr` | `TypedConnection<C>`, 인메모리 및 파일 백업 생성자, 권한 축소(capability narrowing) |
@@ -732,10 +733,10 @@ Immediate   ──스키마 변경────▶ Exclusive
 연결은 이러한 가드에서 `NotWritable`과 `NotAdmin`을 반환합니다. 쓰기
 연결은 쓰기 가드를 통과하고 관리 가드에서 `NotAdmin`을 반환합니다.
 
-**상향 경계.** `Database`, `PreparedStatement`, `Transaction`,
-`BackupSession`, `PragmaValue`, `DbError`, 8개의 훅 프로토콜(`CommitHook`
+**상향 경계.** `Database`, `PreparedStatement`, `SqliteTransaction`(`core.database.sqlite`에서 `Transaction`으로 재내보냄),
+`BackupSession`, `PragmaValue`, `SqliteApiDbError`; 8개의 훅 프로토콜(`CommitHook`
 / `RollbackHook` / `UpdateHook` / `PreUpdateHook` / `AuthorizerHook` /
-`BusyHandler` / `ProgressHandler` / `TraceHook`).
+`BusyHandler` / `ProgressHandler` / `TraceHook`)은 `core.database.sqlite.native.ext.hooks`에 있습니다.
 
 `open_v2.target.parse_target(filename, uri_enabled)` 카탈로그는 빈 이름을
 임시(temporary)로, 정확한 이름 `:memory:`를 인메모리(in-memory)로
@@ -938,28 +939,27 @@ macOS에서 네이티브 코드는 정수 값에 서브타입과 바인딩 플�
    **L5**에서 `compile(sql)`을 호출합니다.
 3. **L5.lexer**가 `INSERT`, `INTO`, `t`, `VALUES`, `(`, `1`, `)`를
    토큰화합니다.
-4. **L5.parser**가 `Stmt.Insert(InsertStmt { … })`를 AST로 조립합니다.
+4. **L5.parser**가 `SqlStatement.SInsert(InsertStmt { … })`를 AST로 조립합니다.
 5. **L5.resolver**가 `t`를 스키마 캐시된 테이블 ID에 바인딩하고, 컬럼
    타입을 해석하며, 리터럴 `1`에 친화도를 적용합니다.
 6. **L5.planner**가 "rowid 경로"(단일 리터럴 값 삽입이므로 인덱스 불필요)를
    선택하고 작은 플랜을 생성합니다.
-7. **L5.codegen**이 약 10개의 옵코드로 구성된 VDBE `Program`을 방출합니다:
-   `Init` / `Transaction(write)` / `Integer(1, r0)` /
-   `MakeRecord(r0..r0, "i")` / `Insert(cursor, key, payload)` / `Halt(0)`.
+7. **L5.codegen**이 `Init` / `Transaction` / `Integer(1, r0)` /
+   `MakeRecord(reg_start, n_cols, reg_dst, affinity_const_idx)` /
+   `Insert(cursor_id, data_reg, key_reg, flags)` / `Halt(errcode, msg_const)`를
+   포함한 옵코드로 구성된 `VdbeProgram`을 방출합니다.
 8. **L6.bridge**가 연결로부터 커서를 시드하고, **L4.interpreter**가
    `Done` 또는 `ExecError`가 될 때까지 `step()`을 실행합니다.
-9. 저장소에 접근하는 **L4.opcodes**(`Insert`)가 **L3.cursor**의
-   `cursor.insert(key, payload)`를 호출합니다.
-10. **L3.cursor**가 B-트리를 통해 적절한 페이지를 찾고, 페이지가
-    오버플로되면 **L3.balance**를 호출한 뒤, **L1.page_cache**에서 해당
-    페이지를 더티(dirty)로 표시합니다.
-11. **L1.pager**가 더티 페이지를 **L1.journal**(WAL 프레임 또는 롤백
-    페이지)에 기록하고 액터 메일박스를 통해 쓰기를 대기열에 넣습니다.
-12. 트랜잭션이 커밋될 때 **L0.posix_vfs**가 `pwrite` + `fsync` 호출을
-    받습니다.
-13. **L4**가 **L6**에 `Done`을 반환하고, **L6**은 커서 위치를 연결에 다시
-    기록합니다.
-14. **L7**이 `Done`을 `Result.Ok(())`로 매핑합니다.
+9. **L4.opcodes**(`Insert`)가 커서의 행 저장소에 기록하거나, 페이지 기반
+   커서의 경우 `cursor_btree_bridge`를 통해 구체화된 리프 페이지에서
+   `op_insert`를 호출합니다(리프가 오버플로될 경우 분할하는 대신 오류를
+   반환합니다).
+10. 디스크에 영속화할 때, 커밋 시 더티 페이지는 **L1.page_cache**,
+    **L1.pager**(WAL 프레임 또는 롤백 저널) 및 **L0.posix_vfs**(`pwrite` +
+    `fsync`)를 거쳐 기록됩니다.
+11. **L4**가 **L6**에 `Done`을 반환하고, **L6**은 커서 위치와 대기 중인
+    행 쓰기를 연결에 다시 기록합니다.
+12. **L7**이 `Done`을 `Result.Ok(())`로 매핑합니다.
 
 L1..L4에서 무언가 실패하면 오류는 `ExecError(code, msg)`로 전파되어
 올라가고, L6에서 `StmtError`로 래핑되며, L7은 이를

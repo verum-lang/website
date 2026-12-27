@@ -4,7 +4,7 @@ title: "Referensi API — peristiwa"
 description: "Referensi API untuk tipe peristiwa terminal: Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser, dan Modifiers."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "aac59e775db29994"
+canonicalSha256: "55e18813ed3398fc"
 slug: "/id/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "Tipe event, ANSI InputParser, dan aliran event sinkron/asinkron telah diimplementasikan di core.term.event; core-tests/term/event/{keys, types} masih belum terverifikasi di INVENTORY.md."
@@ -102,7 +102,7 @@ ketik Kitty tidak dimodelkan di dalam `KeyCode`.
 ## `Modifiers` {#modifiers}
 
 ```verum
-public type Modifiers is { bits: UInt8 };
+public type Modifiers is { public bits: UInt8 };
 ```
 
 | Metode | Tanda tangan |
@@ -151,12 +151,12 @@ pemanggilan `feed`. Lihat [pelacakan tetikus XTerm](https://invisible-island.net
 
 ```verum
 public type ResizeEvent is {
-    columns: Int,
-    rows: Int,
+    public columns: Int,
+    public rows: Int,
 };
 ```
 
-Konstruksi dengan `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`.
+Konstruksi dengan `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`, serta baca dimensinya melalui field publik atau `columns(&self) -> Int` dan `rows(&self) -> Int`.
 
 ## `InputParser` {#inputparser}
 

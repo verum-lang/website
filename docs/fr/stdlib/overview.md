@@ -4,7 +4,7 @@ title: "Présentation de la bibliothèque standard"
 description: "Une bibliothèque standard Verum cohérente — 53 modules de base organisés en une hiérarchie de dépendances à 9 anneaux, index rapide des tâches, types sémantiques et disponibilité selon les profils d’exécution."
 locale: "fr"
 canonicalId: "stdlib/overview"
-canonicalSha256: "0e42e13cea911355"
+canonicalSha256: "6f46668f5179ba89"
 slug: "/fr/docs/stdlib/overview"
 ---
 
@@ -12,7 +12,7 @@ slug: "/fr/docs/stdlib/overview"
 
 Verum fournit **une seule** bibliothèque standard — **`core`** — écrite en Verum et compilée dans une archive VBC (Verum Bytecode) précompilée embarquée (`runtime.vbca`). Il n’existe **aucune séparation `core` vs `std`** : le vocabulaire fondamental (`Maybe`, `Result`, `List`, `Text`), les interfaces système directes avec l’OS, la concurrence structurée, le réseau, les bases de données, la cryptographie, les mathématiques en Verum pur (remplaçant la `libm` de la libc) et les primitives de vérification résident tous sous `core/`.
 
-Plutôt que de scinder les bibliothèques selon une frontière d’allocateur, Verum organise les capacités via des profils `@cfg(runtime = "...")` (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` et `no_runtime`) et charge paresseusement les modules depuis `runtime.vbca` par atteignabilité à partir de votre graphe `mount`.
+Plutôt que de scinder les bibliothèques selon une frontière d’allocateur, Verum organise les capacités via des profils `@cfg(runtime = "...")` (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` et `no_runtime` (`"none"`)) et charge paresseusement les modules depuis `runtime.vbca` par atteignabilité à partir de votre graphe `mount`.
 
 ```verum
 mount core.time.Duration;
@@ -293,12 +293,12 @@ Consultez la [convention de statut](/fr/docs/stdlib/status-convention) et le pan
 ## Parcourir la bibliothèque standard {#browsing-the-stdlib}
 
 ```bash
-verum doc --open core              # générer et ouvrir la documentation HTML
+verum doc --open                   # générer et ouvrir la documentation HTML du projet courant
 verum doc --format json            # sortie exploitable par machine
 ```
 
 :::warning{title="Options prises en charge par verum doc"}
-`verum doc` génère la documentation à partir des commentaires de documentation et prend en charge `--open`, `--format`, `--no-deps` et `--document-private-items`. Il n’existe pas de sous-commande `verum api` ni d’option `--search` sur `verum doc`. Les sources de la bibliothèque standard résident dans `core/`.
+`verum doc` documente le projet courant (`verum.toml` + `src/`) à partir des commentaires de documentation, n’accepte aucun argument positionnel de module et prend en charge `--open`, `--format`, `--no-deps` et `--document-private-items`. Il n’existe pas de sous-commande `verum api` ni d’option `--search` sur `verum doc`. Les sources de la bibliothèque standard résident dans `core/`.
 :::
 
 ## Système de badges de statut de la bibliothèque standard {#stdlib-status-badge-system}

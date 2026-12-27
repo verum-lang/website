@@ -7,7 +7,7 @@ status_detail: "Testes unitários no interpretador cobrem ExitCode, ParseErrorKi
 slug: "/pt-br/docs/stdlib/cli"
 locale: "pt-br"
 canonicalId: "stdlib/cli"
-canonicalSha256: "50ea6a9b273df2e1"
+canonicalSha256: "0ff223eb4cb0b9c6"
 ---
 
 # `core.cli` — framework declarativo de CLI {#core-cli-declarative-cli-framework}
@@ -398,7 +398,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Item | Assinatura / Variantes | Finalidade |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, além dos getters `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Configuração de sessão (padrões: prompt `"<app_name>> "`, histórico habilitado com limite `1000`, `verbose_errors = false`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, além dos getters `prompt()`, `enable_history()`, `history_max()`, `verbose_errors()` | Configuração de sessão (padrões: prompt `"<app_name>> "`, histórico habilitado com limite `1000`, `verbose_errors = false`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Buffer de histórico na sessão |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Classificação de uma linha de entrada bruta |
 | `classify` | `fn(line: &Text) -> LineAction` | Reconhece `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` ou encaminha argv tokenizado |
@@ -431,7 +431,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - Todo membro de `ArgGroup` nomeia uma flag longa existente.
 - Nenhuma flag obrigatória entra diretamente em `conflicts_with` com outra flag obrigatória.
 
-Tipos: `Severity` (`Error`, `Warning`, `Info`), `Finding` (getters `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
+Tipos: `Severity` (`Error`, `Warning`, `Info`), `Finding` (getters `severity(&self) -> &Severity`, `where_(&self) -> &Text`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Solucionador SAT proposicional (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

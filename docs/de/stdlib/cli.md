@@ -7,7 +7,7 @@ status_detail: "Interpreter-Unit-Tests decken ExitCode, ParseErrorKind und Parse
 slug: "/de/docs/stdlib/cli"
 locale: "de"
 canonicalId: "stdlib/cli"
-canonicalSha256: "50ea6a9b273df2e1"
+canonicalSha256: "0ff223eb4cb0b9c6"
 ---
 
 # `core.cli` — deklaratives CLI-Framework {#core-cli-declarative-cli-framework}
@@ -500,7 +500,7 @@ Shell, die die `CommandSpec` und `HandlerRegistry` der Anwendung wiederverwendet
 
 | Element | Signatur / Varianten | Zweck |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)` sowie Getter `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Sitzungskonfiguration (Standards: Prompt `"<app_name>> "`, Verlauf aktiviert mit Limit `1000`, `verbose_errors = false`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)` sowie Getter `prompt()`, `enable_history()`, `history_max()`, `verbose_errors()` | Sitzungskonfiguration (Standards: Prompt `"<app_name>> "`, Verlauf aktiviert mit Limit `1000`, `verbose_errors = false`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Sitzungsinterner Verlaufspuffer |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Klassifikation einer rohen Eingabezeile |
 | `classify` | `fn(line: &Text) -> LineAction` | Erkennt `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` oder leitet tokenisiertes `argv` weiter |
@@ -542,7 +542,7 @@ Wurzel und alle Unterkommandos in Deklarationsreihenfolge und prüft:
   anderen Pflicht-Flag.
 
 Typen: `Severity` (`Error`, `Warning`, `Info`), `Finding` (Getter `severity(&self) -> &Severity`,
-`where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`,
+`where_(&self) -> &Text`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`,
 `to_text()`).
 
 ### Aussagenlogischer SAT-Solver (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}

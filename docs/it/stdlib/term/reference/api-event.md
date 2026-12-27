@@ -4,7 +4,7 @@ title: "Riferimento API — eventi"
 description: "Tipi e parser per gli eventi: Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser, Modifiers."
 locale: "it"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "aac59e775db29994"
+canonicalSha256: "55e18813ed3398fc"
 slug: "/it/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "I tipi di evento, InputParser ANSI e gli stream di eventi sincroni/asincroni sono implementati in core.term.event; core-tests/term/event/{keys, types} rimangono non verificati in INVENTORY.md."
@@ -102,7 +102,7 @@ Kitty non sono modellati in `KeyCode`.
 ## `Modifiers` {#modifiers}
 
 ```verum
-public type Modifiers is { bits: UInt8 };
+public type Modifiers is { public bits: UInt8 };
 ```
 
 | Metodo | Firma |
@@ -150,12 +150,12 @@ l'input parziale tra le chiamate a `feed`. Vedi [XTerm mouse tracking](https://i
 
 ```verum
 public type ResizeEvent is {
-    columns: Int,
-    rows: Int,
+    public columns: Int,
+    public rows: Int,
 };
 ```
 
-Costruisci con `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`.
+Costruisci con `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`, e leggi le dimensioni tramite i campi pubblici oppure con `columns(&self) -> Int` e `rows(&self) -> Int`.
 
 ## `InputParser` {#inputparser}
 

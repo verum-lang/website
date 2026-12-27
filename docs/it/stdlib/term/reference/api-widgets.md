@@ -4,7 +4,7 @@ title: "Riferimento API — widget"
 description: "Riferimento completo delle firme per ogni widget in core.term.widget."
 locale: "it"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c9791d96a319f9e4"
+canonicalSha256: "852dd69adc3bba46"
 slug: "/it/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "Tutti i 19 widget integrati sono implementati in core.term.widget; le suite di test dei widget in core-tests/term/widget/ risultano attualmente non verificate in INVENTORY.md."
@@ -12,11 +12,15 @@ status_detail: "Tutti i 19 widget integrati sono implementati in core.term.widge
 
 # Riferimento API — widget {#api-reference-widgets}
 
-Tutti i widget risiedono in `core.term.widget` e vengono riesportati sia da
-`core.term.widget.*` sia dal modulo radice `core.term.*`. Quattro widget usano
-alias più brevi in tali riesportazioni mantenendo i rispettivi nomi completi nei
-propri sottomoduli: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`)
-e `TermSplit` (`Split`). `core.term.app` esporta il framework applicativo
+Tutte le 19 strutture widget e i relativi tipi di stato risiedono in
+`core.term.widget` e vengono riesportati sia da `core.term.widget.*` sia dal
+modulo radice `core.term.*`. Quattro tipi usano alias più brevi in tali
+riesportazioni mantenendo i rispettivi nomi completi nei propri sottomoduli
+foglia: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`) e
+`TermSplit` (`Split`). I tipi di configurazione associati citati di seguito
+(`BorderChars`, `ScrollbarOrientation`, `CanvasMode`, `Marker`, `Shape`,
+`SparkDirection`, `BarSet`, `Pos`) sono esportati da `core.term.widget` anziché
+da `core.term`. `core.term.app` esporta il framework applicativo
 (`Model`, `Command`, `Subscription`, prompt, accessibilità) anziché i widget.
 Questa pagina è un riferimento sintetico; per spiegazioni guidate consulta il
 [catalogo dei widget](../widgets/overview.md).
@@ -141,8 +145,8 @@ proprietà (`List<Line>` e `Text`).
 
 ```verum
 public type ListState is {
-    selected: Maybe<Int>,
-    offset: Int,
+    public selected: Maybe<Int>,
+    public offset: Int,
 };
 ```
 
@@ -266,9 +270,10 @@ Scorciatoie da tastiera predefinite (tramite `handle_key`):
 public type WrapMode is NoWrap | CharWrap | WordWrap;
 
 public type Pos is {
-    line: Int,
-    col: Int,
+    public line: Int,
+    public col: Int,
 };
+// Metodi: Pos.new(line: Int, col: Int) -> Pos, eq(&self, other: &Pos) -> Bool, lt(&self, other: &Pos) -> Bool
 ```
 
 | Metodo | Effetto |
@@ -366,7 +371,7 @@ sono:
 | `TermGauge` (riesportato come `Gauge`) | `Widget` | `TermGauge.new()` — concatena `.ratio(Float)` o `.percent(Int)`, `.label(TextSpan)` / `.label_text(Text)`, `.block(Block)`, `.gauge_style(Style)`, `.style(Style)`, `.use_unicode(Bool)` |
 | `Tabs` | `Widget` | `Tabs.new(titles: List<Text>)` o `Tabs.from_lines(titles: List<Line>)` — concatena `.select(Int)`, `.block(Block)`, `.divider(Text)`, `.padding(left: Int, right: Int)` |
 | `Scrollbar` | `StatefulWidget` (`ScrollbarState`) | `Scrollbar.vertical()` o `Scrollbar.horizontal()` (nessun `Scrollbar.new`); `ScrollbarState.new(content_length: Int, viewport_length: Int)` |
-| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — concatena `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.marker(Marker)`, `.paint(shape: Heap<dyn Shape>)` |
+| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — concatena `.mode(CanvasMode)` (modalità di dispatch usata da `render`), `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.paint(shape: Heap<dyn Shape>)` (nota: `.marker(Marker)` viene memorizzato ma al momento è ignorato da `render`) |
 | `Sparkline` | `Widget` | `Sparkline.new(data: List<Float>)` o `Sparkline.empty()` — concatena `.data(List<Float>)`, `.max(Float)`, `.direction(SparkDirection)`, `.bar_set(BarSet)` |
 | `BarChart` | `Widget` | `BarChart.new(groups: List<BarGroup>)` o `BarChart.empty()` — `Bar.new(value: Float)`, `BarGroup.new(bars)` / `BarGroup.labeled(label, bars)` |
 | `Tree<T>` | `StatefulWidget` (`TreeState`), `Styled` | `Tree.new(items: List<TreeItem<T>>)` — `TreeItem.leaf(text: Line, data: T)` o `TreeItem.node(text: Line, children: List<TreeItem<T>>, data: T)` |

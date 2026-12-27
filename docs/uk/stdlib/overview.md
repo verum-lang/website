@@ -4,7 +4,7 @@ title: Огляд стандартної бібліотеки
 description: "Єдина узгоджена стандартна бібліотека Verum — 53 основні модулі, організовані в 9-кільцеву ієрархію залежностей, швидкий покажчик завдань, семантичні типи та доступність середовища виконання."
 locale: "uk"
 canonicalId: "stdlib/overview"
-canonicalSha256: "0e42e13cea911355"
+canonicalSha256: "6f46668f5179ba89"
 slug: "/uk/docs/stdlib/overview"
 ---
 
@@ -12,7 +12,7 @@ slug: "/uk/docs/stdlib/overview"
 
 Verum постачає **одну** стандартну бібліотеку — **`core`**, написану мовою Verum і скомпільовану у вбудований попередньо скомпільований архів VBC (`runtime.vbca`). Тут **немає поділу на `core` і `std`**: базовий словник (`Maybe`, `Result`, `List`, `Text`), прямі системні інтерфейси ОС, структурована конкурентність, мережева взаємодія, бази даних, криптографія, математика чистою мовою Verum (заміна `libm` із libc) та примітиви верифікації містяться в `core/`.
 
-Замість поділу бібліотек за межею алокатора Verum організовує можливості за профілями `@cfg(runtime = "...")` (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` і `no_runtime`) та завантажує модулі ліниво з `runtime.vbca` за досяжністю з вашого графа `mount`.
+Замість поділу бібліотек за межею алокатора Verum організовує можливості за профілями `@cfg(runtime = "...")` (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` і `no_runtime` (`"none"`)) та завантажує модулі ліниво з `runtime.vbca` за досяжністю з вашого графа `mount`.
 
 ```verum
 mount core.time.Duration;
@@ -293,12 +293,12 @@ python3 scripts/ci/check_core_rings.py
 ## Перегляд стандартної бібліотеки {#browsing-the-stdlib}
 
 ```bash
-verum doc --open core              # згенерувати й відкрити HTML-документацію
+verum doc --open                   # згенерувати й відкрити HTML-документацію для поточного проєкту
 verum doc --format json            # машиночитний вивід
 ```
 
 :::warning{title="Підтримувані прапорці verum doc"}
-`verum doc` генерує документацію з doc-коментарів і підтримує `--open`, `--format`, `--no-deps` та `--document-private-items`. Підкоманди `verum api` і прапорця `--search` у `verum doc` немає. Вихідний код стандартної бібліотеки міститься в `core/`.
+`verum doc` документує поточний проєкт (`verum.toml` + `src/`) із doc-коментарів, не приймає позиційного аргументу модуля та підтримує `--open`, `--format`, `--no-deps` і `--document-private-items`. Підкоманди `verum api` і прапорця `--search` у `verum doc` немає. Вихідний код стандартної бібліотеки міститься в `core/`.
 :::
 
 ## Система значків статусу стандартної бібліотеки {#stdlib-status-badge-system}

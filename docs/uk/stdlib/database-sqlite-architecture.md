@@ -6,7 +6,7 @@ status_detail: "Кільце 5 (domain). Нативні шари SQLite від L
 sidebar_position: 2
 locale: "uk"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e0baf059e6ff7e9d"
+canonicalSha256: "4de66faa2ad521bb"
 slug: "/uk/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -29,12 +29,12 @@ slug: "/uk/docs/stdlib/database-sqlite-architecture"
 | Шар | Відповідальність | Контракт догори для вищого шару |
 |-----|------------------|---------------------------------|
 | L0 | VFS — відкриття файлу / pread / pwrite / fsync / блокування | побайтове сторінкове введення-виведення на віртуальному файлі |
-| L1 | Пейджер — кеш сторінок, режим журналювання (відкат або WAL), CRC | типізовані дескриптори `Page` із гарантіями контрольних сум |
-| L2 | Кодек записів — varint, стовпцеве розташування, спорідненість типів | `Row` ↔ сирі байти запису |
-| L3 | B-дерево — індексні сторінки, балансування, діапазонний перегляд | типізоване `Btree<K, V>` із курсором + вставка/видалення |
-| L4 | VDBE — інтерпретатор байткоду, регістровий файл | потік опкодів → потік рядків |
-| L5 | Компілятор — SQL → програма VDBE | `Statement` із `Text` SQL |
-| L6 | Сесія — багатооператорний стан, точки збереження, перехоплювачі | представлення `Connection` з областю видимості сесії |
+| L1 | Пейджер — кеш сторінок, режим журналювання (відкат або WAL), CRC | типізовані дескриптори `PageFrame` із гарантіями контрольних сум |
+| L2 | Кодек записів — varint, стовпцеве розташування, спорідненість типів | кодек заголовків `SerialType` + правила спорідненості/зіставлення |
+| L3 | B-дерево — індексні сторінки, балансування, діапазонний перегляд | `Btree` + `BtreeCursor` + допоміжні функції компонування комірок/сторінок |
+| L4 | VDBE — інтерпретатор байткоду, регістровий файл | потік `Opcode` (`VdbeProgram`) → потік рядків |
+| L5 | Компілятор — SQL → програма VDBE | `VdbeProgram` із `Text` SQL |
+| L6 | Сесія — багатооператорний стан, точки збереження, перехоплювачі | представлення `SqliteNativeConnection` з областю видимості сесії |
 | L7 | Публічний API — `Database`, `PreparedStatement` | поверхня, до якої прив'язується кожен користувач |
 
 ## Загальний огляд {#bird-s-eye}
@@ -46,7 +46,7 @@ slug: "/uk/docs/stdlib/database-sqlite-architecture"
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
-                │  L6  Сесія           │  Connection, SchemaCache,
+                │  L6  Сесія           │  SqliteNativeConnection, SchemaCache,
                 │     (стан з'єднання) │  міст до/від курсорів L4
                 └──────────┬───────────┘
                            ▼
@@ -56,7 +56,7 @@ slug: "/uk/docs/stdlib/database-sqlite-architecture"
                 └──────────┬───────────┘
                            ▼
                 ┌──────────────────────┐
-                │  L4  VDBE            │  Program, Register,
+                │  L4  VDBE            │  VdbeProgram, Register,
                 │     (байткод-ВМ)     │  таблиця курсорів
                 └──────────┬───────────┘
                            ▼
@@ -96,12 +96,12 @@ slug: "/uk/docs/stdlib/database-sqlite-architecture"
 
 | Файл | Призначення |
 |------|-------------|
-| `vfs_protocol.vr` | Визначення протоколу `VfsProtocol` (open/delete/access/full_pathname/randomness/sleep/current_time), бітове поле `OpenFlags`, перелік `AccessKind`, `VfsError` |
+| `vfs_protocol.vr` | Визначення протоколу `VfsProtocol` (`open`/`delete`/`access`/`full_pathname`/`random_bytes`/`current_time`/`get_last_error`/`sleep_us`), бітове поле `OpenFlags`, перелік `AccessKind`, `VfsError` |
 | `file_vfs.vr` | Спільна синхронна файлова реалізація VFS, що підтримує платформні адаптери |
-| `posix_vfs.vr` | Бекенд для Linux і macOS (`@cfg(any(target_os = "linux", target_os = "macos"))`); `pread`/`pwrite`/`fsync`/`fdatasync`, рекомендаційні блокування POSIX через `core.sys.locking` і `core.sys.durability` |
+| `posix_vfs.vr` | Бекенд для Linux і macOS (`@cfg(any(target_os = "linux", target_os = "macos"))`); повторно експортує `file_vfs.{FileVfs as PosixVfs, DatabaseFile as PosixFile}` поверх `core.sys.common` і платформних модулів системних викликів/`libSystem` |
 | `win32_vfs.vr` | Бекенд для Windows (`@cfg(target_os = "windows")`); повторно експортує `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` |
 | `memdb_vfs.vr` | Реалізація суто в ОЗП для баз даних `:memory:` і прогонів DST. Вирівняне за сторінками блокове сховище; детерміноване |
-| `mock_vfs.vr` | Бекенд впровадження несправностей. `pwrite_returns_short`, `fsync_fails`, заплановані затримки — використовується для детермінованого імітаційного тестування |
+| `mock_vfs.vr` | Бекенд впровадження несправностей (`inject_crash_after_fsync`, `inject_partial_write`, `set_disk_full_after`, `power_cycle`, `num_blobs`) — використовується для детермінованого імітаційного тестування |
 | `locking.vr` | П'ятистановий скінченний автомат файлових блокувань SQLite (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) і відомі байтові зсуви `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
 | `shm.vr` | Локальні для процесу сегменти індексу WAL із відображенням регіонів та рекомендаційними блокуваннями |
 | `clock.vr` | Поверхні `xCurrentTime` / `xCurrentTimeInt64`; див. каталог `vfs_xcurrenttime_api` |
@@ -121,8 +121,8 @@ slug: "/uk/docs/stdlib/database-sqlite-architecture"
 **Інваріанти.**
 - Файловий дескриптор ніколи не переживає свій екземпляр VFS.
 - Переходи блокувань слідують лінійній послідовності у `locking.vr`;
-  неприпустимі стрибки (наприклад, напряму `SHARED → EXCLUSIVE`) викликають паніку в режимі налагодження
-  й повертають `VfsError` у релізному режимі.
+  неприпустимі стрибки (наприклад, напряму `SHARED → EXCLUSIVE`) повертають
+  `Result.Err(VfsError { kind: InvalidArgument, ... })`.
 - `xRandomness` має генерувати недетерміновані байти для продуктивного
   використання; каталог `vfs_xrandomness_api` класифікує джерела за
   якістю, тому продуктивний `PosixVfs` відхиляє фіктивну або низькоякісну
@@ -141,7 +141,7 @@ slug: "/uk/docs/stdlib/database-sqlite-architecture"
 
 | Файл | Призначення |
 |------|-------------|
-| `pager.vr` | Публічна поверхня — `Pager.read_page(pgno)`, `Pager.write_page(pgno, bytes)`, `Pager.begin_tx`, `Pager.commit`, `Pager.rollback` |
+| `pager.vr` | Публічна поверхня — `PageFrame`, `pager_read`, `pager_write`, `pager_flush`, `pager_commit`, `pager_write_sync`, `pager_close` |
 | `actor.vr` | Пейджер працює як актор під наглядом. Конкурентні читачі поділяють знімок; записи серіалізуються через поштову скриньку |
 | `page_cache.vr` | LRU-кеш власних буферів сторінок. Мітки поколінь роблять недійсними застарілі записи. Закріплені (pinned) сторінки та поточні брудні сторінки залишаються резидентними, доки їх не можна буде звільнити. |
 | `db_header.vr` | 100-байтовий заголовок файлу бази даних SQLite (`magic`, `page_size`, `file_change_counter`, `database_size`, `freelist_trunk`, `application_id` за зсувом 68, `user_version` за зсувом 60 тощо). Зсуви прив'язані до каталогів `application_id_pragma` і `user_version_pragma` |
@@ -194,25 +194,25 @@ AES-256-GCM і ChaCha20-Poly1305 кодують 12-байтовий nonce, за�
 | `varint.vr` | Кодек varint SQLite (1..9 байтів; продовження за старшим бітом). Перевірено круговим перетворенням (round-trip) на векторах C-SQLite у `varint_roundtrip.vr` |
 | `affinity.vr` | Класифікатор спорідненості типів (TEXT / NUMERIC / INTEGER / REAL / BLOB); відображає каталог `affinity_matrix_api` |
 | `type_coercion.vr` | Неявне перетворення на основі спорідненості (TEXT→NUMERIC для арифметики; INTEGER→TEXT для конкатенації); 7-сторонній класифікатор |
-| `collation.vr` | Протокол `Collation`; постачає BINARY, NOCASE, RTRIM у дереві |
+| `collation.vr` | Структура-запис `Collation` (`CollationKind`, `UserCollationFn`, `CollationRegistry`); постачає BINARY, NOCASE, RTRIM у дереві |
 | `strict.vr` | Забезпечення типів стовпців таблиць STRICT; відхиляє значення, які не відповідають оголошеному типу |
 | `mod.vr` | Публічні повторні експорти |
 
-**Межа догори.** `Record` — незмінний рядок, а також
-`RecordBuilder` для складання. L3 зберігає записи всередині комірок B-дерева.
+**Межа догори.** `SerialType`, `RecordError`, `encode_record_header`
+та `decode_record_header` (плюс класифікатори varint, спорідненості, зіставлення
+та суворих типів) — L3 і L4 зберігають та декодують корисне навантаження записів усередині комірок B-дерева.
 
 **Інваріанти.**
-- Кругове перетворення: `decode(encode(r)) ≡ r` для кожного коректно сформованого запису
-  (покрито набором тестів властивостей записів L2).
+- Кругове перетворення: `decode_record_header(encode_record_header(ts))` відновлює `ts`
+  для кожного коректного `List<SerialType>` (покрито набором тестів властивостей записів L2).
 - Varint ніколи не створює кодування довше за 9 байтів; і ніколи —
   коротше за канонічний мінімум.
 - Суворий режим (strict-mode) відхиляє значення тоді й лише тоді, коли зведення за спорідненістю
   змінило б його.
 
-**Каталоги, що фіксують поведінку.** `varint_encode_api`,
-`serial_type_api`, `affinity_matrix_api`,
-`numeric_affinity_coerce_api`, `collation_policy_api`,
-`text_to_int_strict_api`.
+**Каталоги, що фіксують поведінку.** `serial_type_api`,
+`affinity_matrix_api`, `numeric_affinity_coerce_api`,
+`collation_policy_api`, `text_to_int_strict_api`.
 
 ## L3 — B-дерево {#l3-b-tree}
 
@@ -225,8 +225,8 @@ AES-256-GCM і ChaCha20-Poly1305 кодують 12-байтовий nonce, за�
 | Файл | Призначення |
 |------|-------------|
 | `comparator.vr` | Порівнює знакові 64-бітові rowid і знаходить ключ або його позицію вставки на одній сторінці |
-| `btree.vr` | Публічна поверхня `Btree` — `open_table(rootpgno)`, `cursor_open`, `cursor_close` |
-| `cursor.vr` | `Cursor.seek_ge(key)`, `Cursor.next`, `Cursor.prev`, `Cursor.row()`, `Cursor.insert(key, payload)`, `Cursor.delete()`, `Cursor.close` |
+| `btree.vr` | Публічна неузагальнена поверхня `Btree` — `btree_new`, `btree_root_page` |
+| `cursor.vr` | `BtreeCursor` — `cursor_new`, `cursor_root`, `cursor_is_valid`, `cursor_is_at_end`, `cursor_depth`, `cursor_current_page`, `cursor_current_cell` (міст читання/запису рядків `op_insert`/`op_delete`/`op_column`/`op_rowid` живе у `l4_vdbe/cursor_btree_bridge.vr`) |
 | `page_layout.vr` | Формат сторінки з 4 видами комірок: листкова таблиці (0x0D), внутрішня таблиці (0x05), листкова індексу (0x0A), внутрішня індексу (0x02) |
 | `balance.vr` | Балансувальник із 3 стратегіями (Quick / Deeper / Nonroot) згідно з `btree_balance_strategy` |
 | `overflow.vr` | Ланцюжок переповнення корисного навантаження комірки. Пороги min/max-local відповідають формулі специфікації |
@@ -235,8 +235,8 @@ AES-256-GCM і ChaCha20-Poly1305 кодують 12-байтовий nonce, за�
 
 `check_page(page_no, page_bytes, page_start)` повідомляє номер сторінки для обрізаного заголовка або масиву вказівників, неприпустимого зсуву заголовка чи вказівника комірки поза межами оголошеної області вмісту. Невідомий тип сторінки зберігає свій сирий байт. Масив вказівників упорядковано за ключем, тому його фізичні зсуви можуть зростати або спадати. `check_tree` перевіряє передану кореневу сторінку. `check_freelist` проходить магістральним ланцюжком списку вільних сторінок і порівнює його кількість з оголошеною довжиною.
 
-**Межа догори.** `Cursor` — позиція зі станом усередині B-дерева;
-непрозора для VDBE, окрім як через методи курсора.
+**Межа догори.** `BtreeCursor` — позиція зі станом усередині B-дерева;
+непрозора для VDBE, окрім як через допоміжні функції курсора та міст L4.
 
 `binary_search_cells` приймає кількість комірок відсортованої сторінки, ціль і
 зворотний виклик, що читає ключ комірки за індексом. У разі збігу повертає цей індекс
@@ -286,7 +286,7 @@ reserved)`, використовуючи значення заголовка б�
 Архітектура B-дерева має такі інваріанти.
 - Глибина B-дерева ніколи не перевищує `log_minfanout(table_size)`.
 - Після `balance()` усі листкові сторінки мають заповнення ≥ min-local або є коренем.
-- Ланцюжки переповнення ациклічні (закодовано в `core.collections.btree`).
+- Ланцюжки переповнення ациклічні (перевіряється у `l3_btree/overflow.vr`).
 - Упорядкування комірок повне: `key(cell[i]) < key(cell[i+1])` відповідно до
   зіставлення (collation) сторінки.
 
@@ -306,11 +306,11 @@ reserved)`, використовуючи значення заголовка б�
 
 | Файл | Призначення |
 |------|-------------|
-| `program.vr` | Скомпільований контейнер байткоду — масив опкодів, пул констант, карта параметрів, дескриптори курсорів |
-| `opcode.vr` | Перелік `Op`. Кожен варіант несе свій регістр операнда/ціль переходу вбудовано |
-| `register.vr` | Тип значення `Register` — `Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)` плюс прапорці `Mem` із `vdbe_register_model` |
+| `program.vr` | Скомпільований контейнер `VdbeProgram` — масив опкодів, пул констант, карта параметрів, дескриптори курсорів |
+| `opcode.vr` | Перелік `Opcode`. Кожен варіант несе свій регістр операнда/ціль переходу вбудовано |
+| `register.vr` | Тип значення `Register` — `RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | Таблиця курсорів на оператор — N слотів, індексованих за `cur_idx`; створює міст до курсорів L3 через `cursor_table.vr` |
-| `interpreter.vr` | Покроковий цикл вибірки-декодування-виконання. `step(&mut VdbeState) → StepResult` повертає `Done` / `Row` / `Yield` / `Error` |
+| `interpreter.vr` | Покроковий цикл вибірки-декодування-виконання. `step(&mut VdbeState) → StepResult` повертає `Done` / `Row` / `Yield` / `ExecError` |
 | `optimizer.vr` | Оптимізація за вікном перегляду (peephole) на рівні байткоду; нині неактивна |
 | `mod.vr` | Публічні повторні експорти |
 
@@ -395,7 +395,7 @@ public type StepResult is
 
 **Каталоги, що фіксують поведінку.** `vdbe_register_model`,
 `vdbe_subprogram_api`, `explain_opcode_dump`,
-`bytecode_vtab_row_shape`, `progress_handler_api`.
+`progress_handler_api`.
 
 ## L5 — фронтенд SQL {#l5-sql-frontend}
 
@@ -408,7 +408,7 @@ public type StepResult is
 | Файл | Призначення |
 |------|-------------|
 | `lexer.vr` | Ручний DFA-токенізатор; створює `Token` із проміжком (span); розуміє ключові слова, ідентифікатори, числові літерали, рядки в одинарних лапках, ідентифікатори в подвійних лапках, квадратні дужки, параметри (`?`, `?N`, `:name`, `@name`, `$name`) |
-| `ast.vr` | Повний AST: 16-варіантний `Stmt` (SELECT / INSERT / UPDATE / DELETE / DDL / TX / PRAGMA тощо), 30-варіантний `Expr`, `JoinClause`, `WindowFrame`, `WithClause` |
+| `ast.vr` | Повний AST: `SqlStatement` (23 варіанти: `SSelect` / `SInsert` / `SUpdate` / `SDelete` / DDL / TX / PRAGMA тощо), `Expr` (19 варіантів), `JoinClause` |
 | `parser/stmt.vr` | Диспетчеризація операторів верхнього рівня |
 | `parser/ddl.vr` | CREATE / DROP / ALTER (таблиця, індекс, представлення, тригер) |
 | `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
@@ -419,7 +419,7 @@ public type StepResult is
 | `resolver.vr` | Розв'язання імен: посилання на стовпці, псевдоніми таблиць, пошук за схемою; створює повністю розв'язаний AST зі спорідненостями та типами стовпців |
 | `planner.vr` | Планувальник на основі вартості. Обирає індекс проти сканування, порядок з'єднань, стратегію матеріалізації. Відображає каталоги `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
 | `codegen.vr` | Генератор коду. Обходить розв'язаний AST і генерує опкоди з переміщуваними цілями переходів |
-| `compile.vr` | Драйвер конвеєра верхнього рівня — `compile(sql) → Result<Program, CompileError>` |
+| `compile.vr` | Драйвер конвеєра верхнього рівня — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | Публічні повторні експорти |
 
 `run_plan_passes(plan, standard_pipeline(), max_iter)` запускає чотири вбудовані
@@ -484,7 +484,7 @@ API `planner_cost` приймає спостереження для окреми
 решту виразів SQL у вихідному порядку, включно з їхніми операторами,
 кваліфікованими іменами стовпців та підзапитами.
 
-**Межа догори.** `Program` (повна програма VDBE) плюс
+**Межа догори.** `VdbeProgram` (повна програма VDBE) плюс
 `CompileError` (структурована діагностика).
 
 **Каталоги, що фіксують поведінку.** `numeric_literal_parser_api`,
@@ -563,7 +563,7 @@ PRIMARY KEY, створений своїм конструктором, почи�
 
 | Файл | Призначення |
 |------|-------------|
-| `connection.vr` | Агрегат `Connection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` + набір pragma для з'єднання |
+| `connection.vr` | Агрегат `SqliteNativeConnection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + набір pragma для з'єднання |
 | `statement.vr` | `PreparedStatement` володіє скомпільованою програмою, станом виконання та прив'язками параметрів |
 | `statement_lifecycle.vr` | Прив'язка значень, покроковий прохід рядків, інспектування їхніх стовпців, скидання або фіналізація оператора |
 | `schema_cache.vr` | Каталог таблиць / індексів / тригерів / представлень у пам'яті; перебудовується на DDL; знімок на транзакцію |
@@ -624,7 +624,7 @@ PRIMARY KEY, створений своїм конструктором, почи�
 залишає збережене визначення незмінним. `if_not_exists` зберігає перше
 визначення за наявності дубліката, а `names()` перелічує представлення в порядку вставлення.
 `BuildManifest.has_feature` перевіряє точне ім'я можливості, записане в
-маніфесті. Окремий каталог `feature_lookup` приймає варіанти регістру ASCII.
+маніфесті. `core.database.sqlite.native.distribution.features.feature_lookup` приймає варіанти регістру ASCII.
 
 Модуль `limits` надає відстежувач квот для викликачів, які повідомляють про використання.
 Передайте вимір, межу та політику в `policy_config`, потім зареєструйте
@@ -650,7 +650,7 @@ PRIMARY KEY, створений своїм конструктором, почи�
 дескриптора залишає лічильник вставок без змін. Успішне вилучення
 збільшує лічильник вилучень на одиницю.
 
-**Стан транзакції.** `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`.
+**Режим транзакції.** `TxState` відстежує `TxMode ∈ { TmAutocommit, TmDeferred, TmImmediate, TmExclusive }`.
 Переходи відповідають класичній семантиці SQLite:
 
 ```text
@@ -682,7 +682,7 @@ prepare-step-finalize.
 | `database.vr` | Агрегат `Database`; `open_memory_db`, `open_readonly`, `open_readwrite`, `open_admin`, `open_path*`; високорівнева поверхня |
 | `transaction.vr` | Афінний дескриптор `SqliteTransaction` і `TxKind`. Операція `Database.with_transaction` з областю видимості та її сесія живуть у `database.vr`. |
 | `backup.vr` | Онлайн-резервне копіювання — афінний `BackupSession`, `backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
-| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook`, а також `clear_*` / `has_*` |
+| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook`, `clear_commit_hook` та `has_{commit,rollback,update,authorizer}_hook` |
 | `pragma_api.vr` | Типізовані `pragma_get` / `pragma_set` над `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }`; спеціалізовані обгортки `pragma_get_int` / `_text` / `_bool` |
 | `blob.vr` | Інкрементальне введення-виведення BLOB — `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
 | `typed_connection.vr` | `TypedConnection<C>`, конструктори в пам'яті та на основі файлу, а також звуження повноважень |
@@ -708,10 +708,11 @@ prepare-step-finalize.
 із цих запобіжників. З'єднання для запису проходить запобіжник запису та повертає
 `NotAdmin` з адміністративного запобіжника.
 
-**Межа догори.** `Database`, `PreparedStatement`, `Transaction`,
-`BackupSession`, `PragmaValue`, `DbError`, вісім протоколів перехоплювачів
+**Межа догори.** `Database`, `PreparedStatement`, `SqliteTransaction` (повторно експортується як `Transaction` модулем `core.database.sqlite`),
+`BackupSession`, `PragmaValue` та `SqliteApiDbError`; вісім протоколів перехоплювачів
 (`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` /
-`AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`).
+`AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`) живуть у
+`core.database.sqlite.native.ext.hooks`.
 
 Каталог `open_v2.target.parse_target(filename, uri_enabled)` класифікує
 порожнє ім'я як тимчасове, а точне ім'я `:memory:` як таке, що знаходиться в пам'яті. Коли
@@ -902,29 +903,27 @@ BLOB за його індексом параметра з нумерацією �
    закешовано, викликає `compile(sql)` у **L5**.
 3. **L5.lexer** токенізує `INSERT`, `INTO`, `t`, `VALUES`, `(`, `1`,
    `)`.
-4. **L5.parser** збирає `Stmt.Insert(InsertStmt { … })` в
+4. **L5.parser** збирає `SqlStatement.SInsert(InsertStmt { … })` в
    AST.
 5. **L5.resolver** прив'язує `t` до ID таблиці з кешу схеми, розв'язує
    типи стовпців, застосовує спорідненість до літерала `1`.
 6. **L5.planner** обирає «шлях rowid» (індекс не потрібен для вставки
    одного літерального значення) і формує невеликий план.
-7. **L5.codegen** генерує `Program` VDBE із ~10 опкодів:
-   `Init` / `Transaction(write)` / `Integer(1, r0)` / `MakeRecord(r0..r0, "i")` /
-   `Insert(cursor, key, payload)` / `Halt(0)`.
+7. **L5.codegen** генерує `VdbeProgram` із низки опкодів, зокрема
+   `Init` / `Transaction` / `Integer(1, r0)` / `MakeRecord(reg_start, n_cols, reg_dst, affinity_const_idx)` /
+   `Insert(cursor_id, data_reg, key_reg, flags)` / `Halt(errcode, msg_const)`.
 8. **L6.bridge** заповнює курсори зі з'єднання; **L4.interpreter**
    виконує `step()` до `Done` або `ExecError`.
-9. **L4.opcodes**, що торкаються сховища (`Insert`), викликають метод **L3.cursor**
-   `cursor.insert(key, payload)`.
-10. **L3.cursor** знаходить потрібну сторінку через B-дерево, викликає
-    **L3.balance**, якщо сторінка переповниться, і позначає сторінку брудною
-    в **L1.page_cache**.
-11. **L1.pager** записує брудну сторінку в **L1.journal** (кадр WAL
-    або сторінка відкату) і ставить запис у чергу через поштову скриньку актора.
-12. **L0.posix_vfs** отримує виклики `pwrite` + `fsync`, коли
-    транзакція фіксується.
-13. **L4** повертає `Done` до **L6**, який записує назад позиції курсорів
-    у з'єднання.
-14. **L7** відображає `Done` на `Result.Ok(())`.
+9. **L4.opcodes** (`Insert`) записують у сховище рядків курсора або, для
+   курсорів із підтримкою сторінок через `cursor_btree_bridge`, викликають
+   `op_insert` на матеріалізованій листковій сторінці (повертаючи помилку
+   замість розщеплення, якщо листок переповниться).
+10. Під час збереження на диск брудні сторінки проходять через **L1.page_cache**,
+    **L1.pager** (кадр WAL або журнал відкату) та **L0.posix_vfs**
+    (`pwrite` + `fsync`) під час фіксації.
+11. **L4** повертає `Done` до **L6**, який записує назад позиції курсорів і
+    відкладені записи рядків у з'єднання.
+12. **L7** відображає `Done` на `Result.Ok(())`.
 
 Якщо будь-що зазнає невдачі на L1..L4, помилка спливає як `ExecError(code,
 msg)`, обгортається на L6 як `StmtError`, а L7 виводить її на поверхню як

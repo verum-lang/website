@@ -4,7 +4,7 @@ title: "API 레퍼런스 — 레이아웃"
 description: "Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout, Responsive 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "44372f3b56c901c6"
+canonicalSha256: "2fd2c9021da17bf2"
 slug: "/ko/docs/stdlib/term/reference/api-layout"
 status: partial
 status_detail: "인터프리터 환경에서 core-tests/term/layout/constraint는 부분 커버리지를 갖추고 있으며, rect, flex, grid 스위트는 미검증 상태입니다."
@@ -47,7 +47,7 @@ fn main() {
 
 ## `LayoutConstraint` {#layoutconstraint}
 
-터미널 레이아웃에는 `LayoutConstraint`와 `TermLayout`을 사용하십시오. `core.term.layout`은 단축 별칭인 `Constraint`와 `Layout`도 다시 내보내지만, 수식어 없는 `Constraint`와 `Layout`은 다른 표준 라이브러리 모듈(`core.database.Constraint`, `core.mem.Layout`, `core.math.tensor.Layout`)에도 존재합니다. 분할 축은 생성자(`TermLayout.horizontal()` 또는 `TermLayout.vertical()`)를 통해 선택하십시오.
+터미널 레이아웃에는 `LayoutConstraint`와 `TermLayout`을 사용하십시오. `core.term.layout`은 단축 별칭인 `Constraint`와 `Layout`도 다시 내보내지만, 수식어 없는 `Constraint`와 `Layout`은 다른 표준 라이브러리 모듈(`core.database.sqlite.native.vtabs.protocol.Constraint`, `core.mem.Layout`, `core.math.tensor.Layout`)에도 존재합니다. 분할 축은 생성자(`TermLayout.horizontal()` 또는 `TermLayout.vertical()`)를 통해 선택하십시오.
 
 ```verum
 public type LayoutConstraint is
@@ -166,21 +166,21 @@ public type GridLayout is {
 ```verum
 mount core.term.layout.shortcuts.*;
 
-fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
-fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
-fn centered(area: Rect, width: Int, height: Int) -> Rect;
-fn equal_columns(area: Rect, n: Int) -> List<Rect>;
-fn equal_rows(area: Rect, n: Int) -> List<Rect>;
-fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
-fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
+public fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
+public fn centered(area: Rect, width: Int, height: Int) -> Rect;
+public fn equal_columns(area: Rect, n: Int) -> List<Rect>;
+public fn equal_rows(area: Rect, n: Int) -> List<Rect>;
+public fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
 ```
 
 ## 반응형 {#responsive}
 
-`Breakpoint`는 최소 너비와 레이블을 담는 레코드이며, 4개의 표준 티어는 애플리케이션이 그 옆에 사용자 정의 브레이크포인트를 함께 정의할 수 있도록 모듈 상수로 제공됩니다. `core.term.layout`은 `Breakpoint`, `MOBILE`, `TABLET`, `DESKTOP`, `WIDE`, `current_breakpoint`, `responsive`를 다시 내보내고, `matches_breakpoint`와 `responsive4`는 `core.term.layout.responsive`에서 가져옵니다.
+`Breakpoint`는 `public min_width: Int`와 `public name: Text`를 담는 레코드이며(`PartialEq`, `Eq`, `Clone` 및 `Debug`를 구현), 4개의 표준 티어는 애플리케이션이 그 옆에 사용자 정의 브레이크포인트를 함께 정의할 수 있도록 모듈 상수로 제공됩니다. `core.term.layout`은 `Breakpoint`, `MOBILE`, `TABLET`, `DESKTOP`, `WIDE`, `current_breakpoint`, `responsive`를 다시 내보내고, `matches_breakpoint`와 `responsive4`는 `core.term.layout.responsive`에서 가져옵니다.
 
 ```verum
-public type Breakpoint is { min_width: Int, name: Text };
+public type Breakpoint is { public min_width: Int, public name: Text };
 
 public const MOBILE:  Breakpoint = Breakpoint { min_width:   0, name: "mobile"  };
 public const TABLET:  Breakpoint = Breakpoint { min_width:  80, name: "tablet"  };

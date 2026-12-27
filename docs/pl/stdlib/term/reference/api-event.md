@@ -4,7 +4,7 @@ title: Dokumentacja API — zdarzenia
 description: "Typy i strumienie zdarzeń: Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser, Modifiers."
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "aac59e775db29994"
+canonicalSha256: "55e18813ed3398fc"
 slug: "/pl/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "Typy zdarzeń, parser ANSI InputParser oraz synchroniczne i asynchroniczne strumienie zdarzeń są zaimplementowane w core.term.event; core-tests/term/event/{keys, types} pozostają niezweryfikowane w INVENTORY.md."
@@ -101,7 +101,7 @@ Klawisze multimedialne oraz samodzielne klawisze modyfikatorów raportowane prze
 ## `Modifiers` {#modifiers}
 
 ```verum
-public type Modifiers is { bits: UInt8 };
+public type Modifiers is { public bits: UInt8 };
 ```
 
 | Metoda | Sygnatura |
@@ -145,12 +145,12 @@ Dekoder SGR przyjmuje kod przycisku oraz dwie dodatnie współrzędne indeksowan
 
 ```verum
 public type ResizeEvent is {
-    columns: Int,
-    rows: Int,
+    public columns: Int,
+    public rows: Int,
 };
 ```
 
-Utwórz za pomocą `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`.
+Utwórz za pomocą `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`, a wymiary odczytuj przez pola publiczne lub metody `columns(&self) -> Int` i `rows(&self) -> Int`.
 
 ## `InputParser` {#inputparser}
 

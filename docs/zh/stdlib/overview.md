@@ -4,7 +4,7 @@ title: 标准库概览
 description: "统一连贯的 Verum 标准库——按 9 环依赖层次组织的 53 个核心模块、快速任务索引、语义类型与运行时可用性。"
 locale: "zh"
 canonicalId: "stdlib/overview"
-canonicalSha256: "0e42e13cea911355"
+canonicalSha256: "6f46668f5179ba89"
 slug: "/zh/docs/stdlib/overview"
 ---
 
@@ -12,7 +12,7 @@ slug: "/zh/docs/stdlib/overview"
 
 Verum 仅提供一个标准库——**`core`**——采用 Verum 编写，并编译为嵌入式预编译 VBC（Verum 字节码）归档（`runtime.vbca`）。**不存在 `core` 与 `std` 的割裂**：基础词汇（`Maybe`、`Result`、`List`、`Text`）、直接操作系统接口、结构化并发、网络、数据库、密码学、纯 Verum 数学库（替代 libc 的 `libm`）以及验证原语全部位于 `core/` 之下。
 
-Verum 没有沿分配器边界拆分库，而是按 `@cfg(runtime = "...")` 运行时配置文件（`full`、`single_thread`、`no_async`、`no_heap`、`embedded` 与 `no_runtime`）组织能力，并从 `runtime.vbca` 中依据 `mount` 依赖图的可达性按需延迟加载模块。
+Verum 没有沿分配器边界拆分库，而是按 `@cfg(runtime = "...")` 运行时配置文件（`full`、`single_thread`、`no_async`、`no_heap`、`embedded` 与 `no_runtime`（`"none"`））组织能力，并从 `runtime.vbca` 中依据 `mount` 依赖图的可达性按需延迟加载模块。
 
 ```verum
 mount core.time.Duration;
@@ -293,12 +293,12 @@ python3 scripts/ci/check_core_rings.py
 ## 浏览标准库 {#browsing-the-stdlib}
 
 ```bash
-verum doc --open core              # 生成并打开 HTML 文档
+verum doc --open                   # 为当前项目生成并打开 HTML 文档
 verum doc --format json            # 机器可读输出
 ```
 
 :::warning{title="受支持的 verum doc 标志"}
-`verum doc` 根据文档注释生成文档，支持 `--open`、`--format`、`--no-deps` 与 `--document-private-items`。不存在 `verum api` 子命令，且 `verum doc` 不支持 `--search` 标志。标准库源码位于 `core/`。
+`verum doc` 根据文档注释为当前项目（`verum.toml` + `src/`）生成文档，不接受位置模块参数，并支持 `--open`、`--format`、`--no-deps` 与 `--document-private-items`。不存在 `verum api` 子命令，且 `verum doc` 不支持 `--search` 标志。标准库源码位于 `core/`。
 :::
 
 ## 标准库状态徽章系统 {#stdlib-status-badge-system}

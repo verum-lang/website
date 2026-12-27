@@ -6,7 +6,7 @@ status: partial
 status_detail: "Vòng 5 (domain). Các mô-đun lỗi/kiểu/di trú dùng chung cùng một số mô-đun giao thức dây và xác thực MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; engine SQLite thuần Verum và các đường dẫn đa backend trực tiếp vẫn ở mức một phần hoặc chưa kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/database"
-canonicalSha256: "da46dd241e343729"
+canonicalSha256: "5cef967c6b945538"
 slug: "/vi/docs/stdlib/database"
 ---
 
@@ -20,7 +20,7 @@ sở dữ liệu thuần Verum dưới cùng một không gian tên:
 
 | Mô-đun | Vai trò | Tài liệu chuyên sâu |
 |---|---|---|
-| `core.database.common` | Các giao thức độc lập nhà cung cấp (`Adapter`, `Connection`, `Transaction` affine, `Pool<Mode>`, `Row`, `Params`, `PreparedQuery<R, P>`, `DbError`, `RetryPolicy`, `Capability`) | Trình bày bên dưới |
+| `core.database.common` | Các giao thức độc lập nhà cung cấp (`Adapter`, `Connection`, `Transaction` affine, `Pool` với kiểu liên kết `type Mode`, `Row`, `Params`, `PreparedQuery<R, P>`, `DbError`, `RetryPolicy`, `Capability` — mount từ các mô-đun con `protocol`, `pool`, `query`, `error`, `retry`, `capability`) | Trình bày bên dưới |
 | `core.database.sqlite` | Engine SQLite 3.x nhúng thuần Verum (tên mã **loom**, nằm dưới `core.database.sqlite.native`) | [Loom — Khảo sát chuyên sâu engine SQLite](./database-sqlite-architecture) |
 | `core.database.postgres` | Trình điều khiển giao thức dây PostgreSQL v3 thuần Verum (không dùng `libpq`) | [`core.database.postgres`](./database-postgres) |
 | `core.database.mysql` | Trình điều khiển giao thức nhị phân MySQL 8 thuần Verum (không dùng `libmysqlclient`) | [`core.database.mysql`](./database-mysql) |
@@ -37,7 +37,7 @@ Trang này trình bày cả các trừu tượng hóa liên backend của **Spin
 | **SQLite ("loom")** | `core.database.sqlite` | Engine nhúng nội tiến trình thuần Verum (không dùng C / `libsqlite3`) | `SqliteApiDbError` (ánh xạ sang `DbError` tại ranh giới Spindle) |
 | **PostgreSQL** | `core.database.postgres` | Giao thức dây mạng PostgreSQL v3 (`PgAdapter` / `PgPool`, không dùng `libpq`) | `DbError` |
 | **MySQL** | `core.database.mysql` | Giao thức nhị phân mạng MySQL 8 (không dùng `libmysqlclient`) | `DbError` |
-| **Mã độc lập backend** | `core.database.common` | Tổng quát hóa trên các giao thức `Adapter` / `Connection` / `Pool<Mode>` | `DbError` |
+| **Mã độc lập backend** | `core.database.common.*` | Tổng quát hóa trên các giao thức `Adapter` / `Connection` / `Pool` | `DbError` |
 
 ## Bắt đầu nhanh {#quick-start}
 
@@ -105,7 +105,7 @@ các tầng bên dưới nó. Tài liệu chuyên sâu tại
 ```mermaid
 flowchart TD
     L7["L7 API: Database, PreparedStatement, DbError"]
-    L6["L6 Session: Connection, SchemaCache, TxMode"]
+    L6["L6 Session: SqliteNativeConnection, SchemaCache, TxMode"]
     L5["L5 SQL: lexer, parser, resolver, planner, codegen"]
     L4["L4 VDBE: máy ảo bytecode thanh ghi-SSA"]
     L3["L3 B-tree: con trỏ, bố cục trang, cân bằng"]
@@ -131,12 +131,9 @@ loom được thiết kế rõ ràng là *không* phải một khối tách bi�
 | Thành phần nguyên thủy của stdlib | Vị trí sử dụng |
 |----------------------------------|----------------|
 | `core.encoding.varint` | Mã hóa varint của SQLite (tiêu đề bản ghi, rowid) |
-| `core.collections.{btree, map}` | Bản đồ có thứ tự trong bộ nhớ (bảng tạm, bộ sắp xếp) |
-| `core.collections.list`, `core.collections.map` | Bộ đệm trang thuộc sở hữu và tra cứu số trang trong bộ nhớ đệm pager |
-| `core.async.{nursery, channel}` | Hộp thư actor pager + worker checkpointer |
-| `core.runtime.supervisor` | Giám sát pager + checkpointer |
-| `core.tracing`, `core.metrics` | Khả năng quan sát |
-| `core.sys.locking`, `core.sys.durability` | I/O nền tảng, khóa POSIX, `fsync` / `fdatasync` |
+| `core.collections.list`, `core.collections.map` | Bộ đệm trang thuộc sở hữu, kho lưu trữ hàng và tra cứu số trang trong bộ nhớ đệm pager |
+| `core.sys.common` + nền tảng `core.sys.{linux, darwin, windows}` | I/O tệp nền tảng, khóa tư vấn và `fsync` / `fdatasync` bên trong `l0_vfs` |
+| `core.database.sqlite.native.observability` | `MetricRegistry` tích hợp sẵn và bộ xuất JSON-lines |
 
 ## Mở cơ sở dữ liệu {#opening-a-database}
 
@@ -145,6 +142,7 @@ loom được thiết kế rõ ràng là *không* phải một khối tách bi�
 đang hoạt động của kết nối đó.
 
 ```verum
+mount core.database.sqlite.native.l4_vdbe.{Register};
 mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError,
     open_memory_db, open_admin};
 mount core.database.sqlite.native.l6_session.{ConnectionMode};
@@ -159,8 +157,8 @@ fn example() -> Result<(), SqliteApiDbError> {
 
     let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id")?;
     for row in rows.iter() {
-        let _id = row[0].as_int();
-        let _name = row[1].as_text();
+        let _id = match &row[0] { Register.RInt(n) => *n, _ => 0 };
+        let _name = match &row[1] { Register.RText(s) => s.clone(), _ => Text.new() };
     }
     Result.Ok(())
 }
@@ -174,10 +172,12 @@ fn example() -> Result<(), SqliteApiDbError> {
 | `ConnectionMode.CmWrite` | Có | Có | — |
 | `ConnectionMode.CmAdmin` | Có | Có | Có |
 
-Việc thử thực hiện một thao tác vượt quá quyền năng hiện có sẽ thất bại
-nhanh với `SqliteApiDbError.DbReadonly` hoặc `SqliteApiDbError.DbAuthDenied`
-— được báo *trước khi* câu lệnh chạm tới VDBE, nên không thể rò rỉ bất kỳ
-hiệu ứng cục bộ nào.
+Việc thử thực hiện một thao tác DDL (`CREATE TABLE`, `DROP TABLE`,
+`CREATE INDEX`) khi không có `CmAdmin` sẽ thất bại trước khi VDBE thực
+thi với `SqliteApiDbError.DbAuthDenied`; các nỗ lực ghi trên kết nối
+`CmRead` bị từ chối ở bước ghi lại (`publish_rows`) với
+`SqliteApiDbError.DbReadonly` trước khi bất kỳ đột biến hàng nào được
+commit.
 
 ## L7 — API công khai {#l7-public-api}
 
@@ -471,10 +471,11 @@ có dấu phân biệt.
 ### Mặt tiền bộ điều hợp Spindle {#spindle-adapter-façade}
 
 `core.database.sqlite.SqliteConnection` điều hợp các tay cầm giao dịch tường
-minh, sao lưu, hook, PRAGMA và thao tác blob sang
-`core.database.common.error.DbError`. Dùng `begin_tx`, `commit_tx` và
-`rollback_tx` trên bộ điều hợp. Dùng `core.database.sqlite.native.l7_api.Database`
-cho các tác vụ giao dịch theo phạm vi.
+minh, sao lưu trực tuyến (`backup_init` / `backup_step` / `backup_finish` /
+`backup_to_path`), hook và PRAGMA sang `core.database.common.error.DbError`.
+Dùng `begin_tx`, `commit_tx` và `rollback_tx` trên bộ điều hợp, và dùng
+trực tiếp `core.database.sqlite.native.l7_api.Database` cho các tác vụ giao
+dịch theo phạm vi cũng như các thao tác BLOB tăng dần (`blob_*`).
 
 ### Pool kết nối và giải phóng {#connection-pools-and-release}
 
@@ -627,7 +628,7 @@ tương ứng của nó. Bộ điều hợp PostgreSQL đọc các cặp đó th
 buộc, kể cả khi khóa ngoại nêu tên các cột tham chiếu theo thứ tự khác với
 chỉ mục duy nhất (unique index).
 
-SQLite công bố `introspect(&mut conn)` trong `core.database.sqlite.introspect`.
+SQLite công bố `introspect(&conn)` (mượn `&SqliteConnection`) trong `core.database.sqlite.introspect`.
 Hàm này đọc phiên bản engine từ `sqlite_version()` và kiểm tra lớp lưu trữ
 cùng vị trí của các trường danh mục. Phiên bản bị thiếu, hàng sai định dạng
 hoặc bảng đã biết nhưng không có siêu dữ liệu cột sẽ trả về lỗi cơ sở dữ
@@ -757,7 +758,7 @@ lỗi lưu trữ. `flags_default`, `flags_rwc`, `flags_ro`, `sync_default`,
 | Backend | Mục đích |
 |---------|----------|
 | `MemDbVfs` | Thuần trên bộ nhớ cho cơ sở dữ liệu `:memory:` và các lần chạy DST |
-| `MockVfs` | Tiêm lỗi — `pwrite_returns_short`, `fsync_fails`, độ trễ lên lịch sẵn — để kiểm thử tính tất định |
+| `MockVfs` | Tiêm lỗi — `inject_crash_after_fsync(n)`, `inject_partial_write(offset, bytes)`, `set_disk_full_after(cap_bytes)`, `power_cycle()`, `num_blobs()` — để kiểm thử tính tất định |
 | `PosixVfs` | Backend Linux / macOS (`@cfg(any(target_os = "linux", target_os = "macos"))`); `open` + `pread` + `pwrite` + `fsync` + khóa tư vấn POSIX |
 | `Win32Vfs` | Backend Windows (`@cfg(target_os = "windows")` trong `l0_vfs/win32_vfs.vr`); VFS dùng tay cầm tệp Windows đồng bộ tái xuất `file_vfs.{FileVfs, DatabaseFile}` |
 
@@ -800,8 +801,9 @@ qua hộp thư định kiểu, nghĩa là:
 
 Các bản ghi mã hóa varint với quy tắc ép kiểu "type affinity" của SQLite
 (`TEXT`, `NUMERIC`, `INTEGER`, `REAL`, `BLOB`). Collation có thể cắm thêm
-thông qua giao thức `Collation`; `BINARY`, `NOCASE` và `RTRIM` được tích hợp
-sẵn trong cây mã nguồn.
+thông qua struct bản ghi `Collation` (`CollationKind`, `UserCollationFn` và
+`CollationRegistry`); `BINARY`, `NOCASE` và `RTRIM` được tích hợp sẵn trong
+cây mã nguồn.
 
 ## L4 — VDBE {#l4-vdbe}
 
@@ -811,10 +813,10 @@ trên L4 qua `PreparedStatement.step()`, trả về một trong các biến th�
 
 ```verum
 public type StepResult is
-    | Done                     // câu lệnh hoàn tất
-    | Row(Int, Int)            // vị trí bắt đầu hàng + số cột; gọi column(i) để đọc
-    | Yield                    // nhường coroutine (CTE đệ quy, trigger)
-    | ExecError(Int, Text);    // mã lỗi SQLite mở rộng + thông điệp
+    | Done                              // câu lệnh hoàn tất
+    | Row(reg_start: Int, n_cols: Int)  // vị trí bắt đầu hàng + số cột; gọi column(i) để đọc
+    | Yield                             // nhường coroutine (CTE đệ quy, trigger)
+    | ExecError(code: Int, msg: Text);  // mã lỗi SQLite mở rộng + thông điệp
 ```
 
 Đường ống SSA tùy chọn nâng một chương trình thanh ghi bằng
@@ -856,14 +858,14 @@ vì gặp sự cố giữa chừng khi truy vấn.
 
 ## L6 — phiên làm việc {#l6-session}
 
-`Connection` nắm giữ:
+`SqliteNativeConnection` nắm giữ:
 
 - `SqliteFile` đang mở (qua L0)
 - tay cầm pager (tham chiếu actor)
 - một `SchemaCache` — danh mục bảng / chỉ mục / trigger trong bộ nhớ, được
   cập nhật bởi DDL
-- máy trạng thái giao dịch (`TxState.Autocommit` / `Deferred` / `Immediate` /
-  `Exclusive`)
+- trạng thái giao dịch (`TxState` theo dõi `TxMode.TmAutocommit` / `TmDeferred` /
+  `TmImmediate` / `TmExclusive`)
 
 `PreparedStatement.sql_text()` mượn chuỗi SQL gốc từ chương trình đã biên
 dịch. Nó giữ nguyên khoảng trắng và chú thích qua các lần đặt lại câu lệnh.
@@ -897,22 +899,11 @@ thực thi ràng buộc đó.
 
 ## Khả năng quan sát {#observability}
 
-Mọi tầng đều phát ra các span truy vết:
-
-| Tầng | Tên span |
-|------|----------|
-| L7 | `db.prepare`, `db.execute`, `db.query` |
-| L5 | `sql.compile`, `sql.plan` |
-| L4 | `vdbe.run`, `vdbe.opcode.<NAME>` (tùy điều kiện `SQLITE_DEBUG`) |
-| L1 | `pager.read`, `pager.write`, `pager.checkpoint`, `wal.append` |
-| L0 | `vfs.read`, `vfs.write`, `vfs.fsync` |
-
-Các bộ đếm chỉ số:
-
-- `db_query_total{kind="select|dml|ddl|tx"}`
-- `db_query_duration_seconds` (biểu đồ phân bố)
-- `pager_cache_hits_total`, `pager_cache_misses_total`, `pager_wal_frames_total`
-- `wal_checkpoint_duration_seconds`
+`core.database.sqlite.native.observability` cung cấp một `MetricRegistry`
+độc lập và bộ xuất `json_lines()` cho các chỉ số SQLite ở mức ứng dụng.
+Việc tự động phát ra các span `core.tracing` và các bộ đếm `core.metrics`
+xuyên suốt L0–L7 hiện chưa được đấu nối vào các đường dẫn thực thi của
+engine.
 
 ## Danh mục các catalogue {#catalogue-inventory}
 
@@ -936,10 +927,10 @@ Các catalogue được tổ chức theo chủ đề:
 | **Nội bộ Pager, WAL và B-tree** | `pager_state_machine`, `mmap_region_api`, `checkpoint_frame_range`, `wal_index`, `wal_frame_layout`, `wal2_mode_api`, `walblock`, `journal_header_api`, `journal_size_limit_api`, `subjournal_api`, `hot_journal_detector`, `lookaside_allocator_api`, `lookaside_two_size_api`, `freelist_api`, `overflow_page_api`, `master_btree_meta`, `btree_balance_invariant`, `btree_cell_parse_api`, `btree_seek_op_codes`, `btree_balance_strategy`, `vfs_xshm_methods`, `xshm_barrier_doc`, `xfilecontrol_opcodes`, `xfilter_argv_api`, `lock_modes`, `iocap_flags` |
 | **Session, changeset và RBU** | `session_api`, `changeset_iter`, `changegroup`, `rebaser`, `rbu`, `recover`, `changeset_op_codes`, `changeset_apply_policy`, `snapshot_api`, `snapshot_get_open_api`, `snapshot_isolation_api`, `dbpage_vtab_api` |
 | **Phần mở rộng JSON1, FTS5 và R-tree** | `json_path_api`, `json_each_api`, `json1_fn_taxonomy`, `jsonb_binary_format`, `json_patch_merge_api`, `json_subtype`, `fts5_api`, `fts5_auxiliary_api`, `fts5_ranking_api`, `fts5_offsets_fn_api`, `tokenizer_interface_api`, `rtree_index_info`, `rtree_geom`, `bloom_filter_api` |
-| **Mã hóa, giá trị và đối chiếu** | `varint_encode_api`, `serial_type_api`, `record_*`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `unicode_class_collations`, `utf16_codec` |
+| **Mã hóa, giá trị và đối chiếu** | `serial_type_api`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `utf16_codec` |
 | **Bề mặt DDL và DML** | `alter_table_api`, `compound_select_api`, `insert_on_conflict_api`, `update_from_api`, `vacuum_into_api`, `vacuum_truncate_api`, `incremental_vacuum_api`, `truncate_optimization`, `default_value_api`, `unique_constraint_api`, `partial_index_api`, `expr_index_api`, `generated_col_api`, `virtual_column_api`, `cte_api`, `recursive_cte_queue`, `upsert_api`, `returning_clause_api`, `returning_clause_shape`, `case_when_api`, `view_variants_api`, `drop_view_api`, `drop_modules_keepset_api`, `trigger_action_api`, `deferred_fk_api`, `fk_trigger_interaction`, `fkey_check_api`, `check_tri_valued_api`, `having_clause_api`, `nullif_coalesce_api`, `row_value_api`, `limit_clause_validator`, `order_by_term_api`, `window_frame_api`, `window_partition_api`, `full_outer_join_api` |
-| **Chẩn đoán và tự khảo sát** | `dbstatus_op_codes`, `db_status_api`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `eqp_node_emitter`, `bytecode_vtab_row_shape`, `random_vtab_api`, `random_bytes_stream_api`, `dbsig_path_helper`, `print_format_api`, `printf_api`, `sqlite3_str_builder_api`, `bytecode_vtab_api`, `column_origin_name_api` |
-| **Catalogue API và runtime bổ sung** | `sqlar_api`, `csv_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `shm_flags`, `access_flags`, `sync_flags`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` |
+| **Chẩn đoán và tự khảo sát** | `dbstatus_op_codes`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `eqp_node_emitter`, `random_vtab_api`, `random_bytes_stream_api`, `printf_api`, `sqlite3_str_builder_api`, `column_origin_name_api` |
+| **Catalogue API và runtime bổ sung** | `sqlar_api`, `csv_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `shm_flags`, `access_flags`, `sync_flags`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api` |
 
 Bộ dựng chuỗi SQLite đếm số byte. Nếu một thao tác nối thêm làm vượt quá
 giới hạn, bộ dựng giữ lại nội dung trước đó và báo `SQLITE_TOOBIG`. Các
@@ -1044,25 +1035,17 @@ Hai rào chắn CI thực thi các bất biến chịu tải quan trọng nhất
   đơn trang `page_roundtrip.vr` đã hoàn tất; nó không thiết lập độ phủ cho
   trường hợp đa trang.
 
-* **`PosixVfs`** — các đường dẫn dựa trên tệp đi qua `safe_open_raw` để
-  tránh lỗi đệ quy của trình thông dịch Tầng 0 khi ép kiểu tham số
-  `&[Byte]`. Các thành phần nguyên thủy L0 (`random_bytes`, `current_time`,
-  `file_size`, `truncate`, `access`) được nối tới syscall của hệ điều hành
-  cùng với `core.sys.locking` và `core.sys.durability`. `MappedFileShm` lưu
-  các vùng gắn thẻ đường dẫn trong bộ nhớ cục bộ của tiến trình; việc chia
-  sẻ chỉ mục WAL bằng `mmap` dựa trên tệp của hệ điều hành giữa các tiến
-  trình độc lập hiện chưa khả dụng.
+* **`PosixVfs`** — tái xuất `file_vfs.{FileVfs as PosixVfs, DatabaseFile as PosixFile}` được hỗ trợ bởi `core.sys.common` và các liên kết syscall/`libSystem` theo nền tảng (`random_bytes`, `current_time`, `file_size`, `truncate`, `access`). `MappedFileShm` lưu các vùng gắn thẻ đường dẫn trong bộ nhớ cục bộ của tiến trình; việc chia sẻ chỉ mục WAL bằng `mmap` dựa trên tệp của hệ điều hành giữa các tiến trình độc lập hiện chưa khả dụng.
 
 * **Tương đương định dạng tệp với C-SQLite** — một bộ công cụ chẩn đoán có
   thể mở các tệp SQLite 3.x qua đường dẫn VFS, trong khi khả năng tương
   thích đầu-cuối đầy đủ `parse_header → schema_walker → SELECT` trên mọi tệp
   SQLite bên ngoài bất kỳ hiện mới đạt mức một phần.
 
-* **Ép kiểu tham số `&[T]` trong trình thông dịch VBC** — trình thông dịch
-  Tầng 0 có thể chạm giới hạn đệ quy khi truyền một slice làm đối số hàm.
-  Cách khắc phục tạm thời: cung cấp một điểm nhập `_raw` song song nhận
-  `&Byte` thay cho `&[Byte]`; `PosixVfs.open` đi qua `safe_open_raw` vì lý
-  do này.
+* **Ép kiểu tham số `&[T]` trong trình thông dịch VBC** — khi viết các cầu
+  nối syscall mức thấp ở Tầng 0, hãy ưu tiên `&Byte` kèm con trỏ độ dài tường
+  minh thay cho các phép ép kiểu slice `&[Byte]` lồng nhau sâu nếu chạm giới
+  hạn đệ quy.
 
 * **Các phương thức khối `implement` liên mô-đun trong stdlib.**
   `compile_module_items_lenient` của trình sinh mã VBC (mã byte Verum) có

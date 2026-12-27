@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "Архитектурная система типов (architecture)"
 description: "Библиотека архитектурной системы типов ATS-V — канонические примитивы, умные конструкторы, типы спецификации CVE, каталог из 46 антипаттернов, MTAC, контрфактуальный анализ, сопряжения, эквивалентность Йонеды, композиция, корпус, онтология возможностей и оркестрация фазы."
 status: regression-only
-status_detail: "Наборы core-tests/architecture/{phase,parse,composition,corpus} имеют регрессионное покрытие в интерпретаторе для поверхности данных ATS-V; оставшиеся наборы adjunction, anti-pattern и MTAC остаются непроверенными."
+status_detail: "Наборы core-tests/architecture/{phase,parse,composition,corpus} имеют регрессионное покрытие в интерпретаторе для поверхности данных ATS-V; оставшиеся наборы types, anti_patterns, mtac, counterfactual, adjunction, yoneda и capability_ontology остаются непроверенными."
 locale: "ru"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "edc3cde836f4e1db"
+canonicalSha256: "df8fb6d209d7bd6a"
 slug: "/ru/docs/stdlib/architecture"
 ---
 

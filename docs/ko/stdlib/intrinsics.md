@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 및 네이티브 적합성 커버리지는 arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor 및 gpu 인트린직에 걸쳐 있으며, 문서화된 하위 모듈별 Tier-1 AOT 공백은 INVENTORY.md에서 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "fb5288e5fd10bf76"
+canonicalSha256: "7b24a8a7a69ca908"
 slug: "/ko/docs/stdlib/intrinsics"
 ---
 
@@ -48,15 +48,14 @@ slug: "/ko/docs/stdlib/intrinsics"
 | [SIMD](#simd) | `simd.vr` | 레인 수준 벡터 스플랫, 추출/삽입, 셔플, 산술, 축소, 마스크 |
 | [텐서](#tensor) | `tensor.vr` | 불투명 핸들 텐서 생성, 형상, 선형대수, 축소, 합성곱, 정규화 |
 | [GPU](#gpu) | `gpu.vr` | 장치 관리, 할당, 전송, 스트림, 이벤트, 그래프 캡처, 커널 실행 |
-| [런타임](#runtime) | `runtime/*.vr` | 비동기 연산, CBGR, I/O 엔진, 원시 메모리, OS 시스템 콜, 스크립팅, 동기화, 텍스트, 계층, 시간, TLS용 `@requires_runtime` ABI |
+| [런타임](#runtime) | `runtime/*.vr` | 비동기 연산, CBGR, I/O 엔진, 원시 메모리, OS 시스템 콜, 스크립팅, 동기화, 텍스트, 계층, 시간, TLS용 런타임 ABI |
 | [저수준](#low-level) | `lowlevel/*.vr` | Ring 1 아키텍처별 하드웨어 내장 함수(`x86_64`, `aarch64`, `kernel`, `mmio`) |
 
-자주 볼 수 있는 어노테이션은 다음과 같습니다.
-- `@vbc_direct_lowering` — VBC(Verum 바이트코드)에 전용 opcode가 있습니다.
+내장 함수 선언에서 볼 수 있는 어노테이션은 다음과 같습니다:
+- `@intrinsic("…")` — 선언을 등록된 VBC 내장 함수 키에 바인딩합니다.
 - `@llvm_only` — LLVM으로 로어링될 때만 사용할 수 있습니다(VBC 인터프리터에서는 지원되지 않음).
-- `@requires_runtime` — 특정 런타임 기능(스레드 등)이 필요합니다.
 - `@inline(always)` — 컴파일러가 항상 인라이닝합니다.
-- `@target_feature("…")` — 특정 CPU 기능이 필요합니다.
+- `@target_feature(enable = "…")` — 특정 대상 CPU 기능이 필요합니다.
 
 ---
 
@@ -97,7 +96,7 @@ slug: "/ko/docs/stdlib/intrinsics"
 
 ## 산술 연산 {#arithmetic}
 
-`T: Numeric`에 대한 제네릭 산술 연산입니다. 여러 변형이 검사(checked) / 래핑(wrapping) / 포화(saturating) / 오버플로 보고(overflowing) 의미론을 다룹니다.
+제약 없는 `<T>` 또는 `<T: Integer>`에 대한 제네릭 산술 연산입니다. 여러 변형이 검사(checked) / 래핑(wrapping) / 포화(saturating) / 오버플로 보고(overflowing) 의미론을 다룹니다.
 
 동일한 타입의 정수 인자에 대해 `checked_add`, `checked_sub`, `checked_mul`은 정확한 결과가 해당 타입의 범위를 벗어나면 `None`을 반환합니다. 이에 대응하는 `saturating_add`, `saturating_sub`, `saturating_mul`은 결과를 가장 가까운 경계값으로 고정합니다. 예를 들어 `UInt8`로서 250과 10을 더하면 검사 덧셈은 `None`을, 포화 덧셈은 255를 반환합니다. `Int64` 피연산자를 사용하면 동일한 호출이 각각 `Some(260)`과 260을 반환합니다.
 
@@ -109,16 +108,17 @@ abs<T>(a) -> T                   signum<T>(a) -> T
 
 // 검사 연산 — 오버플로 시 Maybe<T>의 None 반환
 checked_add<T>(a, b) -> Maybe<T>    checked_sub / checked_mul / checked_div
-checked_rem / checked_neg / checked_shl / checked_shr
+checked_rem / checked_neg / checked_abs / checked_shl / checked_shr
 
 // 오버플로 보고 — (result, overflowed: Bool) 반환
 overflowing_add<T>(a, b) -> (T, Bool)
 overflowing_sub / overflowing_mul / overflowing_neg
 overflowing_shl / overflowing_shr
+add_overflow<T>(a, b) -> (T, Bool)  sub_overflow / mul_overflow
 
 // 래핑 연산 — 모듈러 산술, 오버플로 없음
 wrapping_add<T: Integer>(a, b) -> T       wrapping_sub / wrapping_mul
-wrapping_neg / wrapping_abs / wrapping_shl / wrapping_shr
+wrapping_div / wrapping_rem / wrapping_neg / wrapping_abs / wrapping_shl / wrapping_shr
 
 // 포화 연산 — T.MIN / T.MAX로 고정
 saturating_add<T>(a, b) -> T      saturating_sub / saturating_mul
@@ -179,9 +179,9 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 bitand<T>(a, b) -> T        bitor / bitxor
 bitnot<T>(a) -> T
 
-shl<T>(a, n: Int) -> T      shr (arith)  lshr (logical)  ashr (arith)
-rotl<T>(a, n) -> T          rotr<T>(a, n) -> T
-fshl<T>(a, b, n) -> T       fshr<T>(a, b, n) -> T       // 퍼널 시프트(funnel shift)
+shl<T>(a, n: UInt32) -> T   shr (arith)  lshr (logical)  ashr (arith)
+rotl<T>(a, n: UInt32) -> T  rotr<T>(a, n: UInt32) -> T
+fshl<T>(a, b, n: UInt32) -> T  fshr<T>(a, b, n: UInt32) -> T  // 퍼널 시프트(funnel shift)
 
 clz<T>(a) -> Int            // 선행 0 비트 개수 세기
 ctz<T>(a) -> Int            // 후행 0 비트 개수 세기
@@ -212,7 +212,7 @@ byte_swap_bits<T>(a) -> T
 // 초등 함수
 sqrt<T>(x) -> T            cbrt / exp / expm1 / exp2 / exp10
 log<T>(x) -> T             log1p / log10 / log2
-pow<T>(x, y) -> T          powi<T>(x, n: Int) -> T
+pow<T>(x, y) -> T          powi<T>(x, n: Int32) -> T
 hypot<T>(x, y) -> T
 
 // 반올림
@@ -252,8 +252,8 @@ f64_to_bits(f: Float64) -> UInt64          f64_from_bits(b: UInt64) -> Float64
 f32_infinity() / f32_neg_infinity() / f32_nan()
 f64_infinity() / f64_neg_infinity() / f64_nan()
 
-infinity<T>() -> T        nan<T>() -> T         epsilon<T>() -> T
-min_positive<T>() -> T    max_float<T>() -> T
+infinity() -> Float       nan() -> Float        epsilon() -> Float
+min_positive() -> Float   max_float() -> Float
 ```
 
 런타임 모델: VBC 부동 소수점은 IEEE **f64**입니다(`Float32`는 런타임에 f64로 확장됩니다). 제네릭 형식은 f64에 자연스럽게 대응하며 `_f32`/`_f64`는 각각의 폭을 유지합니다. 대부분의 함수는 `MathExtended` opcode를 통해 디스패치됩니다(약 2 ns).
@@ -285,7 +285,7 @@ min_positive<T>() -> T    max_float<T>() -> T
 
 `Atomic`과 `Integer`는 독립적인 능력(capability)입니다. 정수 산술은 128비트 값을 포함하지만, 표준 원자적 구현은 최대 64비트의 스칼라 폭을 다룹니다. `target_has_atomic<T>()`는 선택한 대상에 대한 지원을 검사하며, 프로토콜 구현만으로는 대상 지원이나 락 프리(lock-free) 여부가 보장되지 않습니다.
 
-제네릭 래퍼는 런타임 사용에 대해 완전히 검증되지 않았습니다. 현재 VBC 별칭은 더 좁은 타입에 대해서도 64비트 연산을 선택하므로, 그러한 저장소에는 명시적 폭 지정 프리미티브를 사용하십시오. 제네릭 전달 함수는 검사기가 저장된 참조의 출처를 확립하는 과정에서 `E312`로 거부될 수도 있습니다. 이러한 제한은 대상 기능 쿼리와 무관하게 제네릭 래퍼 경로에 존재합니다. [내장 함수 디스패치 구현](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/intrinsics/mod.rs)을 참조하십시오.
+11개의 제네릭 RMW 연산(`atomic_xchg`, `atomic_add`, `atomic_sub`, `atomic_and`, `atomic_nand`, `atomic_or`, `atomic_xor`, `atomic_max`, `atomic_min`, `atomic_umax`, `atomic_umin`)은 폭을 보존하는 직접 레지스트리 항목(`DeclaredAtomicRmw`)을 가지고 있습니다. `atomic_load`, `atomic_store`, `atomic_cmpxchg` 및 `atomic_cmpxchg_weak`는 여전히 64비트 VBC 연산으로 별칭 지정되므로 더 좁은 저장소에는 명시적 폭 지정 프리미티브를 사용하십시오. 제네릭 전달 함수는 검사기가 저장된 참조의 출처를 확립하는 과정에서 `E312`로 거부될 수도 있습니다. 이러한 제한은 대상 기능 쿼리와 무관하게 제네릭 래퍼 경로에 존재합니다. [내장 함수 디스패치 구현](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/intrinsics/mod.rs)을 참조하십시오.
 
 ### VBC 직접 폭 지정 프리미티브 {#vbc-direct-width-specific-primitives}
 
@@ -295,9 +295,9 @@ atomic_store_u8/u16/u32/u64/i32/i64/ptr(ptr, value, order: UInt8)
 atomic_cas_u8/u16/u32/u64/i32/i64/ptr(ptr, expected, desired, success_order: UInt8, failure_order: UInt8) -> (T, Bool)
 atomic_fetch_add_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
 atomic_fetch_sub_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
-atomic_fetch_and_u8/u16/u32/u64/i64(ptr, mask, order: UInt8) -> T
-atomic_fetch_or_u8/u16/u64/i64(ptr, mask, order: UInt8) -> T
-atomic_fetch_xor_u8/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_and_u8/u16/u32/u64(ptr, mask, order: UInt8) -> T
+atomic_fetch_or_u8/u16/u32/u64(ptr, mask, order: UInt8) -> T
+atomic_fetch_xor_u8/u32/u64(ptr, mask, order: UInt8) -> T
 atomic_exchange_u8/u16/u32/u64/i32/i64(ptr, new, order: UInt8) -> T
 ```
 
@@ -322,16 +322,16 @@ atomic_cmpxchg_int / atomic_fetch_add_int
 
 ```verum
 // 일괄 연산
-memmove(dst: *mut Byte, src: *const Byte, n: Int)
-memcpy(dst, src, n)
-memset(dst, byte: Byte, n)
-memcmp(a, b, n) -> Int
+memmove(dst: &mut Byte, src: &Byte, count: USize)
+memcpy(dst: &mut Byte, src: &Byte, count: USize)
+memset(dst: &mut Byte, val: Byte, count: USize)
+memcmp(a: &Byte, b: &Byte, count: USize) -> Int32
 
 // 타입 지정 연산
-copy<T>(dst: *mut T, src: *const T, count: Int)
-copy_nonoverlapping<T>(dst, src, count)           // 중첩 시 미정의 동작(UB)
-swap<T>(a: *mut T, b: *mut T)
-replace<T>(ptr: *mut T, value: T) -> T
+copy<T>(src: &T, dst: &mut T)
+copy_nonoverlapping<T>(src: &T, dst: &mut T, count: USize) // 중첩 시 미정의 동작(UB)
+swap<T>(a: &mut T, b: &mut T)
+replace<T>(dst: &mut T, value: T) -> T
 forget<T>(value: T)                                // 누수, 소멸자 호출 없음
 transmute<S, D>(value: S) -> D                    // 비트 재해석
 
@@ -342,7 +342,7 @@ ptr_read_volatile<T>(p: *const T) -> T
 ptr_write<T>(p: *mut T, v: T)
 ptr_write_unaligned<T>(p: *mut T, v: T)
 ptr_write_volatile<T>(p: *mut T, v: T)
-ptr_write_bytes<T>(p: *mut T, byte: Byte, count: Int)
+ptr_write_bytes<T>(p: *mut T, byte: Byte, count: USize)
 ptr_offset<T>(p: *const T, count: ISize) -> *const T
 ptr_offset_mut<T>(p: *mut T, count: ISize) -> *mut T
 ptr_add<T>(p, count) / ptr_sub<T>(p, count)
@@ -357,12 +357,12 @@ slice_from_raw_parts_mut<T>(p: *mut T, len: USize) -> &mut [T]
 slice_len<T>(s: &[T]) -> USize
 slice_as_ptr<T>(s: &[T]) -> *const T
 slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
-slice_get_unchecked<T>(s: &[T], i: Int) -> &T
-slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
-slice_subslice<T>(s: &[T], start, end) -> &[T]
-slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
-slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
-slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
+slice_get_unchecked<T>(s: &[T], i: USize) -> &T
+slice_get_unchecked_mut<T>(s: &mut [T], i: USize) -> &mut T
+slice_subslice<T>(s: &[T], start: USize, end: USize) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start: USize, end: USize) -> &mut [T]
+slice_split_at<T>(s: &[T], at: USize) -> (&[T], &[T])
+slice_split_at_mut<T>(s: &mut [T], at: USize) -> (&mut [T], &mut [T])
 
 // 원시 초기화
 public unsafe fn uninit<T>() -> T
@@ -374,8 +374,9 @@ volatile_store<T: Copy>(ptr: *volatile mut T, value: T)
 volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T
 volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T)
 
-// core.intrinsics.memory의 unsafe 블록 연산
+// core.intrinsics.memory의 unsafe 블록 및 리스트 저장소 연산
 public unsafe fn list_storage_move<T>(list: &mut List<T>, source: Int, target: Int, count: Int) -> ()
+// 형제 도우미: list_storage_stride, list_storage_read, list_storage_write, list_storage_resize
 volatile_copy<T>(src: *const T, dst: *mut T, count: USize)
 volatile_set<T>(dst: *mut T, val: T, count: USize)
 
@@ -523,22 +524,22 @@ Float32 비트 재해석에는 별도의 AOT 제한이 있습니다. `f32_to_bit
 
 ```verum
 trap() -> !                         // 중단 — "실행되어서는 안 됨"
-unreachable() -> !                   // 미정의 동작(UB) 힌트
+unsafe fn unreachable() -> !         // 미정의 동작(UB) 힌트
 debugtrap()                          // 중단점(breakpoint)
 nop()                                 // no-op 자리 표시자
-assume(cond: Bool)                    // 최적화기 힌트
+unsafe fn assume(cond: Bool)          // 최적화기 힌트
 likely(cond: Bool) -> Bool            // 분기 예측 힌트
 unlikely(cond: Bool) -> Bool
 expect<T>(value: T, expected: T) -> T
 
-prefetch_read<T>(p: *const T)
-prefetch_write<T>(p: *mut T)
+prefetch_read<T>(p: *const T, locality: UInt32)
+prefetch_write<T>(p: *mut T, locality: UInt32)
 
 panic(msg: Text) -> !
 abort() -> !                          // 즉시 종료; 스택 풀기(unwinding) 없음
 debug_assert(cond, msg)
-unreachable_unchecked(msg) -> !
-panic_impl(message: Text, file: Text, line: Int, column: Int) -> Never
+unsafe fn unreachable_unchecked() -> !
+panic_impl(message: Text, file: Text, line: Int, column: Int) -> !
 
 catch_unwind<T>(f: fn() -> T) -> Result<T, IntrinsicPanicInfo>
 
@@ -548,7 +549,7 @@ random_u64() -> UInt64
 
 `core.intrinsics.control.catch_unwind`는 동기 콜백을 실행하고 그 값을 `Result.Ok`로 반환합니다. 패닉을 포착하면 오류는 `IntrinsicPanicInfo`가 됩니다. `message()`를 호출해 텍스트를 대여하고 `location()`을 호출해 선택적 대여 `IntrinsicSourceLocation`을 얻을 수 있습니다. `file()`, `line()`, `column()`, `offset()`으로 위치를 읽으십시오. `panic_impl` 엔트리는 파일, 줄, 열을 공급하고 오프셋은 0으로 기록합니다. [패닉 페이로드 테스트](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/catch_unwind_payload.rs)
 
-### 적합성 상태 — 제어(양쪽 계층) {#conformance-status-control-value-surface-both-tiers}
+### 적합성 상태 — 제어(미검증) {#conformance-status-control-value-surface-both-tiers}
 
 스위트: `core-tests/intrinsics/control/` (`verum test --interp` 및 `--aot`).
 
@@ -702,7 +703,7 @@ tensor_cmp(a, b, op)               tensor_outer(a, b)
 tensor_where(cond, a, b)           tensor_einsum(expr, tensors)
 tensor_clamp(t, lo, hi)            tensor_solve(a, b) tensor_tri_solve(a, b)
 tensor_cast(t, dtype)              tensor_inverse(t)  tensor_det(t) → Float
-tensor_masked_fill(t, mask, v)     tensor_trace(t) → Float
+tensor_masked_fill(t, mask, v)     tensor_trace(t) → Float  tensor_cholesky(t)
 tensor_lerp(a, b, w)
 
 // 축약                            // 정규화
@@ -726,7 +727,7 @@ tensor_flash_attention(q, k, v)        // softmax(Q·Kᵀ/√dₖ)·V
 
 ### 단일 출력 계약 {#single-output-contracts}
 
-`.vr` 표면은 하나의 핸들만 반환하므로 각 분해는 문서화된 **주 인자(primary factor)**를 반환합니다: `tensor_qr → Q`, `tensor_svd → 특잇값`, `tensor_lu → U`, `tensor_eig`/`tensor_eigh → 고윳값`, `tensor_topk → 값`, `tensor_split`/`split_at → 핸들 List`. 다중 인자 반환 튜플은 이 원시 핸들 표면을 통해 노출되지 않으므로, 모든 인자가 필요한 경우 `core.math.linalg` 분해를 사용하십시오.
+`.vr` 표면은 하나의 핸들만 반환하므로 각 분해는 문서화된 **주 인자(primary factor)**를 반환합니다: `tensor_qr → Q`, `tensor_svd → 특잇값`, `tensor_lu → U`, `tensor_eig`/`tensor_eigh → 고윳값`, `tensor_topk → 값`, `tensor_split → handle`(분할 리스트에 대한 핸들을 반환). 다중 인자 반환 튜플은 이 원시 핸들 표면을 통해 노출되지 않으므로, 모든 인자가 필요한 경우 `core.math.linalg` 분해를 사용하십시오.
 
 ### 계층 계약 {#tier-contract}
 
@@ -747,66 +748,68 @@ tensor_flash_attention(q, k, v)        // softmax(Q·Kᵀ/√dₖ)·V
 
 ## GPU {#gpu}
 
-`math.gpu`와 `@kernel`에서 사용하는 오케스트레이션 내장 함수입니다.
+`math.gpu`와 `@kernel`에서 사용하는 저수준 오케스트레이션 내장 함수(`core/intrinsics/gpu.vr`)입니다. 이 원시 계층의 모든 함수는 제네릭이 아니며 불투명 `Int` 핸들/상태 코드를 주고받습니다:
 
 ```verum
 // 디바이스 관리
-gpu_get_device() -> GpuDevice
-gpu_set_device(id: Int)
-gpu_device_reset()
-gpu_mem_info() -> (free: Int, total: Int)
-gpu_can_peer(a, b) -> Bool
-gpu_enable_peer(a, b) / gpu_disable_peer(a, b)
+gpu_get_device() -> Int
+gpu_set_device(device: Int) -> Int
+gpu_device_reset() -> Int
+gpu_mem_info(device: Int) -> Int
+gpu_can_peer(dev_a: Int, dev_b: Int) -> Int
+gpu_enable_peer(dev_a: Int, dev_b: Int) -> Int
+gpu_disable_peer(dev_a: Int, dev_b: Int) -> Int
 
 // 할당
-gpu_malloc<T>(count: Int) -> GpuBuffer<T>
-gpu_malloc_managed<T>(count: Int) -> GpuBuffer<T>
-gpu_free(buf)
-gpu_pin_memory<T>(host: *mut T, count) / gpu_unpin_memory
-gpu_prefetch(buf, device_id)
+gpu_malloc(size: Int, memory_space: Int) -> Int
+gpu_malloc_managed(size: Int, flags: Int) -> Int
+gpu_free(ptr: Int) -> Int
+gpu_pin_memory(ptr: Int, size: Int) -> Int / gpu_unpin_memory(ptr: Int) -> Int
+gpu_prefetch(ptr: Int, size: Int, device: Int) -> Int
 
 // 전송
-gpu_memcpy(dst, src, bytes, kind: TransferKind)
-gpu_memcpy_async(dst, src, bytes, kind, stream)
+gpu_memcpy(dst: Int, src: Int, size: Int) -> Int
+gpu_memcpy_async(dst: Int, src: Int, size: Int, stream: Int) -> Int
 gpu_memcpy_h2d / d2h / d2d
-gpu_memset / gpu_memset_async
+gpu_memset(ptr: Int, value: Int, size: Int) -> Int
+gpu_memset_async(ptr: Int, value: Int, size: Int, stream: Int) -> Int
 
 // 스트림 및 이벤트
-gpu_stream_create()                          gpu_stream_create_prio(priority)
-gpu_stream_destroy(stream)                   gpu_stream_query(stream) -> Bool
-gpu_stream_wait_event(stream, event)
-gpu_sync(stream) / gpu_sync_all()
+gpu_stream_create() -> Int                   gpu_stream_create_prio(priority: Int) -> Int
+gpu_stream_destroy(stream: Int) -> Int       gpu_stream_query(stream: Int) -> Int
+gpu_stream_wait_event(stream: Int, event: Int) -> Int
+gpu_sync(stream: Int) -> Int / gpu_sync_all() -> Int
 
-gpu_event_create()                           gpu_event_create_f()
-gpu_event_destroy(event)                     gpu_event_record(event, stream)
-gpu_event_sync(event)                        gpu_event_query(event) -> Bool
-gpu_event_elapsed(start, stop) -> Float
+gpu_event_create() -> Int                    gpu_event_create_f(flags: Int) -> Int
+gpu_event_destroy(event: Int) -> Int         gpu_event_record(event: Int, stream: Int) -> Int
+gpu_event_sync(event: Int) -> Int            gpu_event_query(event: Int) -> Int
+gpu_event_elapsed(start: Int, stop: Int) -> Int
 
-// 커널 실행
-gpu_launch(grid, block, kernel, args)
-gpu_launch_coop(grid, block, kernel, args)
+// 커널 실행 (6개 인자: kernel_id, grid, block, shared_mem, stream, args)
+gpu_launch(kernel_id: Int, grid: Int, block: Int, shared_mem: Int, stream: Int, args: Int) -> Int
+gpu_launch_coop(kernel_id: Int, grid: Int, block: Int, shared_mem: Int, stream: Int, args: Int) -> Int
 
 // 그래프 API(캡처 + 재생)
-gpu_graph_create() / gpu_graph_destroy
-gpu_graph_begin(stream) / gpu_graph_end(stream)
-gpu_graph_inst(graph) -> GpuExecutable
-gpu_graph_launch(exec, stream)
+gpu_graph_create() -> Int / gpu_graph_destroy(graph: Int) -> Int
+gpu_graph_begin(stream: Int) -> Int / gpu_graph_end(stream: Int) -> Int
+gpu_graph_inst(graph: Int) -> Int
+gpu_graph_launch(exec: Int, stream: Int) -> Int
 
 // 열거
-gpu_enumerate_cuda() -> List<GpuDevice>
-gpu_enumerate_metal() -> List<GpuDevice>
-gpu_enumerate_rocm() / vulkan()
+gpu_enumerate_cuda() -> Int
+gpu_enumerate_metal() -> Int
+gpu_enumerate_rocm() -> Int / gpu_enumerate_vulkan() -> Int
 
 // 프로파일링
-gpu_marker_push(name: Text)
-gpu_marker_pop()
+gpu_marker_push(name: Int) -> Int
+gpu_marker_pop() -> Int
 ```
 
 ---
 
 ## 런타임 {#runtime}
 
-`@requires_runtime` 어노테이션이 붙은 내장 함수입니다. 구성된 변형은 [`runtime`](/ko/docs/stdlib/runtime)을 참조하십시오.
+활성 런타임 기능을 뒷받침하는 `core/intrinsics/runtime/` 아래의 런타임 계층 내장 함수입니다. 구성된 변형은 [`runtime`](/ko/docs/stdlib/runtime)을 참조하십시오.
 
 ### 비동기(`runtime/async_ops.vr`) {#async-runtime-asyncops-vr}
 
@@ -835,11 +838,11 @@ gpu_marker_pop()
 tls_get_base() -> *mut Byte
 tls_slot_get(slot: UInt8) -> *const Byte   tls_slot_set(slot: UInt8, value: *const Byte)
 tls_slot_clear(slot)               tls_slot_has(slot) -> Bool
-tls_frame_push() / tls_frame_pop()
+tls_frame_push() -> *const Byte    tls_frame_pop()
 
-tls_read_ptr<T>(slot) -> *const T        tls_write_ptr<T>(slot, ptr)
-tls_read_i32(slot) / tls_write_i32(slot, v)
-tls_read_usize(slot) / tls_write_usize(slot, v)
+unsafe fn tls_read_ptr<T>(offset: Int) -> *const T    unsafe fn tls_write_ptr<T>(offset: Int, ptr: *const T)
+unsafe fn tls_read_i32(offset: Int) -> Int32          unsafe fn tls_write_i32(offset: Int, v: Int32)
+unsafe fn tls_read_usize(offset: Int) -> USize        unsafe fn tls_write_usize(offset: Int, v: USize)
 ```
 
 ### 시스템 콜(`runtime/syscall.vr`) {#syscalls-runtime-syscall-vr}
@@ -946,8 +949,9 @@ __async_write_raw(engine: Int, fd: Int, buf: Int, len: Int, timeout_ns: Int) -> 
 ### 동기화(`runtime/sync.vr`) {#sync-runtime-sync-vr}
 
 ```verum
-futex_wait(uaddr: *mut Int32, expected, timeout) -> Int
-futex_wake(uaddr, n) -> Int                futex_wake_one(uaddr) / futex_wake_all(uaddr)
+futex_wait(addr: *const UInt32, expected: UInt32, timeout_ns: UInt64) -> Int32
+futex_wake(addr: *const UInt32, count: UInt32) -> Int32
+futex_wake_one(addr: *const UInt32) -> Int32 / futex_wake_all(addr: *const UInt32) -> Int32
 
 spinlock_try_lock(uaddr) -> Bool
 spinlock_lock(uaddr)                        spinlock_unlock(uaddr)
@@ -955,6 +959,10 @@ spinlock_is_locked(uaddr) -> Bool
 
 spin_hint()  spin_loop_hint()
 memory_fence(order)  compiler_fence(order)
+
+// 원시 WaitGroup 프리미티브:
+// __waitgroup_new_raw, __waitgroup_add_raw, __waitgroup_done_raw,
+// __waitgroup_wait_raw, __waitgroup_try_wait_raw, __waitgroup_destroy_raw
 ```
 
 ### CBGR(`runtime/cbgr.vr`) {#cbgr-runtime-cbgr-vr}
@@ -965,16 +973,21 @@ memory_fence(order)  compiler_fence(order)
 cbgr_validate<T>(reference: &T) -> Bool
 cbgr_current_epoch() -> UInt64
 cbgr_advance_epoch()
-cbgr_get_generation(ptr: *const Byte) -> UInt32
+unsafe fn cbgr_get_generation(ptr: *const Byte) -> UInt32
 
 // 공개 할당 브리지 — 32바이트 AllocationHeader 모델
 // (size@0, align@4, generation@8, epoch@12, flags@20) 위의 사용자 포인터 API.
 // 양쪽 계층은 동일한 레이아웃을 공유함: AOT는 verum_cbgr_* 런타임을 통해,
 // 인터프리터는 비트 단위로 동일한 구현을 통해 동작함.
 // 정렬은 최대 32(2의 거듭제곱)까지 준수됨; 0 = 실패.
-cbgr_allocate(size: Int, align: Int) -> Int
-cbgr_deallocate(user_ptr: Int)            // 0에서는 no-op
-cbgr_realloc(user_ptr: Int, new_size: Int) -> Int  // min(old,new) 보존
+unsafe fn cbgr_allocate(size: Int, align: Int) -> Int
+unsafe fn cbgr_deallocate(user_ptr: Int)            // 0에서는 no-op
+unsafe fn cbgr_realloc(user_ptr: Int, new_size: Int) -> Int  // min(old,new) 보존
+
+// 추가 런타임 수명 주기 및 검사 프리미티브:
+// cbgr_validate_ref, cbgr_invalidate, cbgr_epoch_begin, cbgr_new_generation,
+// cbgr_revoke, cbgr_register_root, cbgr_check, cbgr_check_fat,
+// cbgr_check_write, cbgr_ref_count, cbgr_ref_release
 ```
 
 ### 텍스트(`runtime/text.vr`) {#text-runtime-text-vr}
@@ -992,12 +1005,14 @@ fn snapshot(source: &Text) -> (Text, Int) {
 | 연산 | 결과 |
 | --- | --- |
 | `text_capacity(&Text)` | 사용 가능한 저장소 용량(바이트) |
+| `text_as_bytes(&Text)`, `text_adopt_owned`, `text_release_storage` | 원시 바이트 뷰 및 소유 저장소 수명 주기 도우미 |
 | `text_parse_int(&Text)`, `text_parse_float(&Text)` | `Maybe<Int>` 및 `Maybe<Float>` |
 | `int_to_text(Int)`, `float_to_text(Float)` | 소유된 `Text` |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | 바이트 슬라이스에 대한 `Char` 및 `(Char, Int)` |
 | `char_encode_utf8(ch, buf)` | 가변 바이트 슬라이스에 기록된 UTF-8 바이트 수 |
-| `char_is_alphabetic`, `char_is_numeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | 유니코드 문자 분류 술어 (`Char -> Bool`) |
+| `char_is_alphabetic`, `char_is_numeric`, `char_is_alphanumeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | 유니코드 문자 분류 술어 (`Char -> Bool`) |
 | `char_to_uppercase`, `char_to_lowercase`, `char_escape_debug`, `char_general_category` | 대소문자 매핑, 디버그 이스케이프 및 유니코드 일반 범주 조회 |
+| `panic(&Text)`, `debug_assert(Bool, &Text)` | 텍스트 메시지 런타임 패닉 및 디버그 단언 훅 |
 
 
 ### 실행 계층(`runtime/tier.vr`) {#execution-tier-runtime-tier-vr}
@@ -1074,24 +1089,30 @@ public fn isb();   // 명령어 동기화 배리어
 ### `lowlevel/x86_64.vr` (x86_64 전용) {#lowlevel-x8664-vr-x8664-only}
 
 ```verum
-type CpuFeatures is { has_sse3, ssse3, sse41, sse42, avx, avx2, avx512f,
-                      avx512dq, avx512bw, avx512vl, fma, bmi1, bmi2,
-                      popcnt, lzcnt, aes, pclmulqdq, sha, cx16 : Bool };
-cpu_features() -> CpuFeatures
+public type X86CpuFeatures is {
+    has_sse3: Bool,    has_ssse3: Bool,   has_sse41: Bool,   has_sse42: Bool,
+    has_avx: Bool,     has_avx2: Bool,    has_avx512f: Bool, has_avx512dq: Bool,
+    has_avx512bw: Bool, has_avx512vl: Bool, has_fma: Bool,   has_bmi1: Bool,
+    has_bmi2: Bool,    has_popcnt: Bool,  has_lzcnt: Bool,   has_aes: Bool,
+    has_pclmulqdq: Bool, has_sha: Bool,   has_cx16: Bool,
+};
+public type CpuFeatures is X86CpuFeatures;
+cpu_features() -> X86CpuFeatures
 cpuid(leaf, subleaf) -> (UInt32, UInt32, UInt32, UInt32)
 
 // SSE/SSE2
 sqrtps(v: Vec4f) -> Vec4f       rcpps(v) -> Vec4f       rsqrtps(v) -> Vec4f
-dpps<const MASK: UInt8>(a, b) -> Vec4f
+dpps<MASK: meta UInt8>(a, b) -> Vec4f
 
 // AVX/AVX2
 haddps_256(a, b)    phaddd(a, b)    permd(a, indices)
-gatherd_ps_256(base, indices, mask)
+gatherd_ps_256(base, indices, mask, scale: UInt8)
 fmadd_ps_256(a, b, c)    fmsub_ps_256(a, b, c)
 
 // AVX-512
-add_ps_512_mask(a, b, mask)      fmadd_ps_512_mask(a, b, c, mask)
-compress_ps_512(a, mask) / expand_ps_512(a, mask)
+add_ps_512_mask(src: Vec16f, mask, a, b)
+fmadd_ps_512_mask(a, b, c, mask, rounding: UInt32)
+compress_ps_512(a, mask) / expand_ps_512(src: Vec16f, mask, a)
 conflict_d_512(a)
 
 // 비트 조작
@@ -1099,12 +1120,15 @@ tzcnt / lzcnt / popcnt / bextr / pdep / pext
 
 // 암호화
 aesenc / aesenclast / aesdec
-pclmulqdq<const IMM>(a, b)
+pclmulqdq<IMM: meta UInt8>(a, b)
 sha256msg1 / sha256rnds2
 
-// 특권 명령
+// 특권 및 커널 제어
 rdmsr(reg) / wrmsr(reg, val)
-read_cr0 / read_cr3 / write_cr3 / invlpg
+read_cr0 / read_cr2 / read_cr3 / write_cr3 / read_cr4 / write_cr4 / read_cr8 / write_cr8 / invlpg
+lidt / sidt / lgdt / sgdt / ltr / x86_str / lldt / sldt
+cli / sti / hlt / iretq / swapgs / syscall_fast / sysretq
+wbinvd / clflush / clflushopt / clwb
 
 // 타이밍 / 직렬화
 rdtsc / rdtscp / mfence / lfence / sfence / pause
@@ -1136,8 +1160,8 @@ vpaddq_f32(a, b)   vmaxvq_f32(v) / vminvq_f32(v) / vaddvq_f32(v)
 // NEON 정수
 vpaddq_s16 / vmlal_s16 / vabdq_s8 / vqtbl1q_u8 / vrev32q_u8 / vrev64q_u8
 
-// 내적(Dot-product)
-vdotq_s32(a, b) / vdotq_u32(a, b)
+// 내적(Dot-product, 누적: acc + dot(a, b))
+vdotq_s32(acc, a, b) / vdotq_u32(acc, a, b)
 
 // 암호화
 vaeseq_u8 / vaesmcq_u8 / vaesdq_u8
@@ -1147,16 +1171,20 @@ vmull_p64
 // LSE 원자적 연산
 ldadd_i64 / swp_i64 / cas_i64
 
-// 시스템 레지스터
+// 시스템 레지스터 및 예외
 read_id_aa64isar0_el1 / isar1 / pfr0
 read_cntvct_el0 / cntfrq_el0
+read_tpidr_el0 / write_tpidr_el0
+read/write_{ttbr0,ttbr1,sctlr,tcr,mair,vbar}_el1 / read_{esr,far}_el1
+eret / hvc / smc
 
 // 메모리 배리어
 dmb_sy / dmb_ish / dmb_ishst / dmb_ishld
 dsb_sy / isb
 
-// 캐시
-dc_cvac / dc_civac / ic_ivau
+// 캐시 및 TLB
+dc_cvac / dc_civac / dc_ivac / dc_cvau / ic_ivau / ic_iallu
+tlbi_vmalle1 / tlbi_vaae1 / tlbi_vmalle1is
 
 // 힌트
 yield_cpu / wfi / wfe / sev
@@ -1169,9 +1197,11 @@ yield_cpu / wfi / wfe / sev
 linux_x86_64_start()                 linux_aarch64_start()
 baremetal_x86_64_start()             baremetal_aarch64_start()
 
-// 인터럽트 프롤로그 / 에필로그
+// 인터럽트 프롤로그 / 에필로그 및 인터럽트 제어
 x86_64_interrupt_prologue() / epilogue / error_prologue
 aarch64_exception_prologue() / epilogue
+disable_interrupts() / restore_interrupts(flags) / enable_interrupts()
+interrupts_enabled() -> Bool / save_and_disable_interrupts() -> UInt64
 ```
 
 ---
@@ -1182,4 +1212,4 @@ aarch64_exception_prologue() / epilogue
 - **[math](/ko/docs/stdlib/math)** — 이러한 내장 함수 위에 구축된 libm, 텐서, GPU 계층.
 - **[mem](/ko/docs/stdlib/mem)** — CBGR(권한 기반 세대 참조)는 원자적 연산과 메모리 내장 함수를 사용합니다.
 - **[sys](/ko/docs/stdlib/sys)** — 시스템 콜 내장 함수가 플랫폼 연산을 구동합니다.
-- **[언어 → 어트리뷰트](/ko/docs/language/attributes)** — `@llvm_only`, `@requires_runtime`, `@target_feature`.
+- **[언어 → 어트리뷰트](/ko/docs/language/attributes)** — `@llvm_only`, `@intrinsic`, `@target_feature`.

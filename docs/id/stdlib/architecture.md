@@ -3,10 +3,10 @@ sidebar_position: 4
 title: architecture
 description: "Pustaka Sistem Tipe Arsitektural ATS-V — primitif kanonis, konstruktor pintar, tipe spesifikasi CVE, katalog anti-pola 46 pola, MTAC, kontrafaktual, adjungsi, Yoneda, komposisi, korpus, ontologi kapabilitas, dan orkestrasi fase."
 status: regression-only
-status_detail: "core-tests/architecture/{phase,parse,composition,corpus} memiliki cakupan interpreter khusus regresi atas permukaan data ATS-V; rangkaian adjunction, anti-pattern, dan MTAC yang tersisa masih berstatus unverified."
+status_detail: "core-tests/architecture/{phase,parse,composition,corpus} memiliki cakupan interpreter khusus regresi atas permukaan data ATS-V; rangkaian types, anti_patterns, mtac, counterfactual, adjunction, yoneda, dan capability_ontology yang tersisa masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "edc3cde836f4e1db"
+canonicalSha256: "df8fb6d209d7bd6a"
 slug: "/id/docs/stdlib/architecture"
 ---
 

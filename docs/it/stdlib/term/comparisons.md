@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Panoramica comparativa dell'architettura di core.term; la conformità per singolo sottomodulo è tracciata nelle pagine di riferimento di core.term."
 locale: "it"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "a62be09ac93c1a44"
+canonicalSha256: "f723e0742a0855fb"
 slug: "/it/docs/stdlib/term/comparisons"
 ---
 
@@ -71,9 +71,10 @@ fn main() {
 
 - **Grafica pronta all'uso.** Il fallback Kitty + Sixel + iTerm2 + Braille
   viene selezionato automaticamente da `TermCapabilities`.
-- **Asincronia strutturata.** `task(future)` viene eseguito sullo stesso
-  runtime su cui si basa `core.async`; la cancellazione è collegata
-  automaticamente all'uscita.
+- **Asincronia strutturata.** `task(fut)` accetta valori `AppFuture<Msg>` che
+  avanzano in modo cooperativo nel ciclo dell'interfaccia insieme ai piani
+  `Subscription`; all'uscita il polling dei piani pendenti si interrompe e i
+  piani vengono rilasciati in modo ordinato.
 - **Adattamento percettivo dei colori.** La distanza CIELAB offre un fallback
   fedele sulle shell a 16 colori dove la distanza RGB ingenua devia.
 - **Flex + Grid completi.** Oltre ai vincoli di `TermLayout`, Verum include CSS

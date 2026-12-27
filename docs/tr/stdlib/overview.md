@@ -4,7 +4,7 @@ title: Standart Kütüphane Genel Bakış
 description: "Tek ve tutarlı bir Verum standart kütüphanesi — 9 halkalı bağımlılık hiyerarşisinde düzenlenmiş 53 çekirdek modül, hızlı görev dizini, anlamsal türler ve çalışma zamanı kullanılabilirliği."
 locale: "tr"
 canonicalId: "stdlib/overview"
-canonicalSha256: "0e42e13cea911355"
+canonicalSha256: "6f46668f5179ba89"
 slug: "/tr/docs/stdlib/overview"
 ---
 
@@ -12,7 +12,7 @@ slug: "/tr/docs/stdlib/overview"
 
 Verum, Verum dilinde yazılmış ve gömülü, önceden derlenmiş bir VBC arşivine (`runtime.vbca`) derlenen **tek** bir standart kütüphane — **`core`** — ile gelir. **`core` ve `std` şeklinde bir ayrım yoktur**: temel sözlük dağarcığı (`Maybe`, `Result`, `List`, `Text`), doğrudan işletim sistemi arayüzleri, yapılandırılmış eşzamanlılık, ağ iletişimi, veritabanları, kriptografi, saf-Verum matematik (`libc`'deki `libm`'in yerini alan) ve doğrulama ilkelleri tamamen `core/` altında yer alır.
 
-Verum, kütüphaneleri bir ayırıcı (allocator) sınırına göre bölmek yerine yetenekleri `@cfg(runtime = "...")` profilleri (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` ve `no_runtime`) üzerinden düzenler ve modülleri `mount` grafiğinizden erişilebilirliğe göre `runtime.vbca` arşivinden tembel olarak (lazily) yükler.
+Verum, kütüphaneleri bir ayırıcı (allocator) sınırına göre bölmek yerine yetenekleri `@cfg(runtime = "...")` profilleri (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` ve `no_runtime` (`"none"`)) üzerinden düzenler ve modülleri `mount` grafiğinizden erişilebilirliğe göre `runtime.vbca` arşivinden tembel olarak (lazily) yükler.
 
 ```verum
 mount core.time.Duration;
@@ -293,12 +293,12 @@ Belirli bir arka uç yoluna bağımlı olmadan önce [durum kuralına](/tr/docs/
 ## Standart kütüphaneye göz atma {#browsing-the-stdlib}
 
 ```bash
-verum doc --open core              # HTML belgelerini üret ve aç
+verum doc --open                   # geçerli proje için HTML belgelerini üret ve aç
 verum doc --format json            # makine tarafından okunabilir çıktı
 ```
 
 :::warning{title="Desteklenen verum doc bayrakları"}
-`verum doc`, belge yorumlarından belge üretir ve `--open`, `--format`, `--no-deps` ile `--document-private-items` seçeneklerini destekler. Bir `verum api` alt komutu ve `verum doc` üzerinde bir `--search` bayrağı yoktur. Standart kütüphane kaynağı `core/` dizininde yer alır.
+`verum doc`, geçerli projeyi (`verum.toml` + `src/`) belge yorumlarından belgeler, konumsal modül argümanı kabul etmez ve `--open`, `--format`, `--no-deps` ile `--document-private-items` seçeneklerini destekler. Bir `verum api` alt komutu ve `verum doc` üzerinde bir `--search` bayrağı yoktur. Standart kütüphane kaynağı `core/` dizininde yer alır.
 :::
 
 ## Stdlib durum rozeti sistemi {#stdlib-status-badge-system}

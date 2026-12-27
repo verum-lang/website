@@ -4,7 +4,7 @@ title: Tổng quan
 description: "Khung làm việc TUI của Verum — bảy tầng từ terminal thô đến runtime ứng dụng."
 locale: "vi"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "698e4cf80d340f98"
+canonicalSha256: "17a2bfd7647e07e0"
 slug: "/vi/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities và core-tests/term/app/accessibility đã complete, core-tests/term/app/command ở mức stable, core-tests/term/raw/escape và core-tests/term/layout/constraint có độ bao phủ partial, và core-tests/term/style/color có độ bao phủ regression-only dưới trình thông dịch; các mô-đun con TUI còn lại ở trạng thái unverified."
@@ -33,13 +33,13 @@ flowchart TB
 | Lĩnh vực | Verum `core.term` |
 |---|---|
 | **Bất đồng bộ** | `Command.Async(Heap<dyn AppFuture<Msg>>)` và `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`) thực thi từng bước một cách hợp tác bên trong vòng lặp ứng dụng song song với đầu vào terminal. |
-| **Hủy bỏ** | Khi gặp `Command.Quit` hoặc `Ctrl+C`, các kế hoạch lệnh và gói đăng ký đang hoạt động bị hủy, `model.on_quit()` chạy, và `Terminal.restore()` khôi phục con trỏ, màn hình thay thế và chế độ thô. |
+| **Hủy bỏ** | Khi gặp `Command.Quit` hoặc `Ctrl+C`, các kế hoạch lệnh và gói đăng ký đang hoạt động sẽ ngừng được thăm dò (poll), `model.on_quit()` chạy, `Terminal.restore()` khôi phục con trỏ, màn hình thay thế và chế độ thô, và các kế hoạch đang chờ sẽ được giải phóng (drop) khi vòng lặp trả về. |
 | **Unicode** | Con trỏ & độ rộng theo cụm ký tự (xấp xỉ UAX #11 / UAX #29 / UTS #51) — xử lý ký tự CJK rộng, dấu kết hợp, chuỗi ZWJ, ghi đè hiển thị VS15/VS16 và cờ chỉ báo vùng. |
 | **Bố cục** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Level 1 (`FlexLayout`), và CSS Grid Level 1 (`GridLayout`), cùng các hàm rút gọn và điểm ngắt độ rộng. |
 | **Kiểu dáng** | Hạ cấp màu thích ứng theo nhận thức thị giác CIELAB; TrueColor → 256 → 16 mà không bị lệch màu rõ rệt. |
 | **Đồ họa** | Kitty, Sixel, iTerm2 và dự phòng Braille — tự động phát hiện từ `TermCapabilities`. |
 | **Kết xuất diff** | Bộ đệm kép, bỏ qua nhanh theo từng hàng, tối thiểu hóa di chuyển con trỏ, đầu ra đồng bộ (Mode 2026). |
-| **Chuột / dán / tiêu điểm** | Chuột mở rộng SGR, dán đóng ngoặc (Mode 2004), sự kiện tiêu điểm (Mode 1004). |
+| **Chuột / dán / tiêu điểm** | Chuột mở rộng SGR, sự kiện tiêu điểm (Mode 1004), giải mã dán OSC 52, và `RawTerminal.set_bracketed_paste(Bool)` (bật/tắt Mode 2004; phần đóng khung CSI `200~`/`201~` hiện chưa được `InputParser` phân tích cú pháp). |
 | **Bảng tạm** | Đọc & ghi OSC 52, tích hợp sẵn trong `core.term.raw.clipboard`. |
 | **Trợ năng** | Vùng ngữ nghĩa OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 

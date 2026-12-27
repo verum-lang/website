@@ -6,7 +6,7 @@ status: partial
 status_detail: "Halka 5 (alan). Ortak hata/tür/göç modülleri ile seçili MySQL/PostgreSQL hat ve kimlik doğrulama modülleri core-tests/database içinde yorumlayıcı kapsamına sahiptir; yerel SQLite motoru ve canlı çoklu arka uç yolları kısmi veya doğrulanmamış kalır."
 locale: "tr"
 canonicalId: "stdlib/database"
-canonicalSha256: "da46dd241e343729"
+canonicalSha256: "5cef967c6b945538"
 slug: "/tr/docs/stdlib/database"
 ---
 
@@ -20,7 +20,7 @@ veritabanı arka ucunu tek bir ad alanı altında düzenler:
 
 | Modül | Rol | Özel kılavuz |
 |---|---|---|
-| `core.database.common` | Satıcıdan bağımsız protokoller (`Adapter`, `Connection`, afin `Transaction`, `Pool<Mode>`, `Row`, `Params`, `PreparedQuery<R, P>`, `DbError`, `RetryPolicy`, `Capability`) | Aşağıda ele alınmıştır |
+| `core.database.common` | Satıcıdan bağımsız protokoller (`Adapter`, `Connection`, afin `Transaction`, ilişkili `type Mode` içeren `Pool`, `Row`, `Params`, `PreparedQuery<R, P>`, `DbError`, `RetryPolicy`, `Capability` — `protocol`, `pool`, `query`, `error`, `retry`, `capability` alt modüllerinden bağlayın) | Aşağıda ele alınmıştır |
 | `core.database.sqlite` | Saf Verum gömülü SQLite 3.x motoru (kod adı **loom**, `core.database.sqlite.native` altında) | [Loom — SQLite motoru derinlemesine incelemesi](./database-sqlite-architecture) |
 | `core.database.postgres` | Saf Verum PostgreSQL v3 hat protokolü sürücüsü (`libpq` yok) | [`core.database.postgres`](./database-postgres) |
 | `core.database.mysql` | Saf Verum MySQL 8 ikili protokol sürücüsü (`libmysqlclient` yok) | [`core.database.mysql`](./database-mysql) |
@@ -37,7 +37,7 @@ API'sini belgeler.
 | **SQLite ("loom")** | `core.database.sqlite` | Süreç içi saf Verum gömülü motor (sıfır C / `libsqlite3`) | `SqliteApiDbError` (Spindle sınırında `DbError` türüne eşlenir) |
 | **PostgreSQL** | `core.database.postgres` | Ağ üzerinden PostgreSQL v3 hat protokolü (`PgAdapter` / `PgPool`, sıfır `libpq`) | `DbError` |
 | **MySQL** | `core.database.mysql` | Ağ üzerinden MySQL 8 ikili protokolü (sıfır `libmysqlclient`) | `DbError` |
-| **Arka uçtan bağımsız kod** | `core.database.common` | `Adapter` / `Connection` / `Pool<Mode>` protokolleri üzerinde genel | `DbError` |
+| **Arka uçtan bağımsız kod** | `core.database.common.*` | `Adapter` / `Connection` / `Pool` protokolleri üzerinde genel | `DbError` |
 
 ## Hızlı başlangıç {#quick-start}
 
@@ -108,7 +108,7 @@ aşağıdaki diyagram kuş bakışı görünümü sunar.
 ```mermaid
 flowchart TD
     L7["L7 API: Database, PreparedStatement, DbError"]
-    L6["L6 Oturum: Connection, SchemaCache, TxMode"]
+    L6["L6 Oturum: SqliteNativeConnection, SchemaCache, TxMode"]
     L5["L5 SQL: sözcük tarayıcı, ayrıştırıcı, çözümleyici, planlayıcı, kod üretimi"]
     L4["L4 VDBE: yazmaç-SSA bayt kodu VM"]
     L3["L3 B-tree: imleçler, sayfa düzeni, denge"]
@@ -134,12 +134,9 @@ loom açıkça kendi içine kapalı bir silo *değildir*. Şunları kullanır:
 | Standart kütüphane ilkeli | Kullanıldığı yer |
 |---------------------------|------------------|
 | `core.encoding.varint` | SQLite varint kodlaması (kayıt başlıkları, rowid'ler) |
-| `core.collections.{btree, map}` | Bellek içi sıralı eşlemler (geçici tablolar, sıralayıcı) |
-| `core.collections.list`, `core.collections.map` | Sayfalayıcı önbelleğinde sahip olunan sayfa tamponları ve sayfa numarası araması |
-| `core.async.{nursery, channel}` | Sayfalayıcı aktörü posta kutusu + denetim noktası çalışanı |
-| `core.runtime.supervisor` | Sayfalayıcı + denetim noktası denetimi |
-| `core.tracing`, `core.metrics` | Gözlemlenebilirlik |
-| `core.sys.locking`, `core.sys.durability` | Platform G/Ç, POSIX kilitleri, `fsync` / `fdatasync` |
+| `core.collections.list`, `core.collections.map` | Sayfalayıcı önbelleğinde sahip olunan sayfa tamponları, satır depolama ve sayfa numarası araması |
+| `core.sys.common` + platform `core.sys.{linux, darwin, windows}` | `l0_vfs` içinde platform dosya G/Ç'si, öneri kilitleri ve `fsync` / `fdatasync` |
+| `core.database.sqlite.native.observability` | Yerleşik `MetricRegistry` ve JSON-lines dışa aktarıcısı |
 
 ## Veritabanı açma {#opening-a-database}
 
@@ -148,6 +145,7 @@ bağlantısının sahipliğini alır ve erişim modunu ve etkin olan herhangi bi
 işlemi korur.
 
 ```verum
+mount core.database.sqlite.native.l4_vdbe.{Register};
 mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError,
     open_memory_db, open_admin};
 mount core.database.sqlite.native.l6_session.{ConnectionMode};
@@ -162,8 +160,8 @@ fn example() -> Result<(), SqliteApiDbError> {
 
     let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id")?;
     for row in rows.iter() {
-        let _id = row[0].as_int();
-        let _name = row[1].as_text();
+        let _id = match &row[0] { Register.RInt(n) => *n, _ => 0 };
+        let _name = match &row[1] { Register.RText(s) => s.clone(), _ => Text.new() };
     }
     Result.Ok(())
 }
@@ -177,10 +175,12 @@ fn example() -> Result<(), SqliteApiDbError> {
 | `ConnectionMode.CmWrite` | Evet | Evet | — |
 | `ConnectionMode.CmAdmin` | Evet | Evet | Evet |
 
-Yetkinizin üzerindeki bir işlemi gerçekleştirmeye çalışmak, deyim VDBE'ye
-ulaşmadan *önce* `SqliteApiDbError.DbReadonly` veya
-`SqliteApiDbError.DbAuthDenied` ile hızlıca başarısız olur; böylece hiçbir
-kısmi etki sızamaz.
+`CmAdmin` yetkisi olmadan bir DDL işlemi (`CREATE TABLE`, `DROP TABLE`,
+`CREATE INDEX`) denemek VDBE yürütmesinden önce
+`SqliteApiDbError.DbAuthDenied` hatasıyla başarısız olur; `CmRead`
+bağlantılarındaki yazma girişimleri ise herhangi bir satır mutasyonu
+işlenmeden önce geri yazma (`publish_rows`) aşamasında
+`SqliteApiDbError.DbReadonly` ile reddedilir.
 
 ## L7 — genel API {#l7-public-api}
 
@@ -483,10 +483,12 @@ sayar.
 ### Spindle bağdaştırıcı cephesi {#spindle-adapter-façade}
 
 `core.database.sqlite.SqliteConnection`, açık işlem tutamaçlarını,
-yedeklemeyi, kancaları, PRAGMA'ları ve blob işlemlerini
+çevrimiçi yedeklemeyi (`backup_init` / `backup_step` / `backup_finish` /
+`backup_to_path`), kancaları ve PRAGMA'ları
 `core.database.common.error.DbError` türüne uyarlar. Bağdaştırıcı üzerinde
-`begin_tx`, `commit_tx` ve `rollback_tx` kullanın. Kapsamlı işlem
-çalışması için `core.database.sqlite.native.l7_api.Database` kullanın.
+`begin_tx`, `commit_tx` ve `rollback_tx` kullanın; kapsamlı işlem çalışması
+ve artımlı BLOB (`blob_*`) işlemleri için doğrudan
+`core.database.sqlite.native.l7_api.Database` kullanın.
 
 ### Bağlantı havuzları ve serbest bırakma {#connection-pools-and-release}
 
@@ -662,8 +664,8 @@ anahtarın başvurulan sütunları benzersiz dizinden farklı bir sırada
 adlandırdığı durumlar da dahil olmak üzere bu çiftleri kısıtlama sırasına
 göre okur.
 
-SQLite, `core.database.sqlite.introspect` içinde `introspect(&mut conn)`
-işlevini sunar. Motor sürümünü `sqlite_version()` üzerinden okur ve
+SQLite, `core.database.sqlite.introspect` içinde `introspect(&conn)`
+(`&SqliteConnection` ödünç alarak) işlevini sunar. Motor sürümünü `sqlite_version()` üzerinden okur ve
 katalog alanlarının depolama sınıfını ve konumunu denetler. Eksik bir
 sürüm, bozuk bir satır veya sütun üst verisi olmayan bilinen bir tablo
 veritabanı hatası döndürür. Yerel SQL motoru katalog PRAGMA'ları için
@@ -798,7 +800,7 @@ depolama hatalarını işleyebilmesi için `kind` ve `message` sunar.
 | Arka uç | Amaç |
 |---------|------|
 | `MemDbVfs` | `:memory:` veritabanları ve DST çalıştırmaları için saf bellek içi |
-| `MockVfs` | Determinizm testleri için hata enjeksiyonu — `pwrite_returns_short`, `fsync_fails`, zamanlanmış gecikmeler |
+| `MockVfs` | Determinizm testleri için hata enjeksiyonu — `inject_crash_after_fsync(n)`, `inject_partial_write(offset, bytes)`, `set_disk_full_after(cap_bytes)`, `power_cycle()`, `num_blobs()` |
 | `PosixVfs` | Linux / macOS arka ucu (`@cfg(any(target_os = "linux", target_os = "macos"))`); `open` + `pread` + `pwrite` + `fsync` + POSIX danışma kilitlemesi |
 | `Win32Vfs` | Windows arka ucu (`l0_vfs/win32_vfs.vr` içinde `@cfg(target_os = "windows")`); `file_vfs.{FileVfs, DatabaseFile}` öğelerini yeniden dışa aktaran eşzamanlı Windows dosya tutamacı VFS'i |
 
@@ -843,7 +845,8 @@ gelir:
 
 SQLite'ın "tür yakınlığı" (type affinity) zorlama kurallarına (`TEXT`,
 `NUMERIC`, `INTEGER`, `REAL`, `BLOB`) sahip varint kodlu kayıtlar.
-Harmanlama (collation), `Collation` protokolü aracılığıyla takılabilir
+Harmanlama (collation), `Collation` kayıt yapısı (`CollationKind`,
+`UserCollationFn` ve `CollationRegistry`) aracılığıyla takılabilir
 yapıdadır; `BINARY`, `NOCASE` ve `RTRIM` ağaç içinde yer alır.
 
 ## L4 — VDBE {#l4-vdbe}
@@ -855,10 +858,10 @@ aşağıdakilerden birini döndürür:
 
 ```verum
 public type StepResult is
-    | Done                     // deyim tamamlandı
-    | Row(Int, Int)            // satır başlangıcı + sütun sayısı; okumak için column(i) çağırın
-    | Yield                    // eşyordam verimi (özyinelemeli CTE, tetikleyiciler)
-    | ExecError(Int, Text);    // genişletilmiş SQLite hata kodu + mesaj
+    | Done                              // deyim tamamlandı
+    | Row(reg_start: Int, n_cols: Int)  // satır başlangıcı + sütun sayısı; okumak için column(i) çağırın
+    | Yield                             // eşyordam verimi (özyinelemeli CTE, tetikleyiciler)
+    | ExecError(code: Int, msg: Text);  // genişletilmiş SQLite hata kodu + mesaj
 ```
 
 İsteğe bağlı SSA ardışık düzeni bir yazmaç programını
@@ -899,14 +902,14 @@ yapılandırılmış bir *desteklenmeyen özellik* tanısı döndürür.
 
 ## L6 — oturum {#l6-session}
 
-`Connection` şunları tutar:
+`SqliteNativeConnection` şunları tutar:
 
 - açık `SqliteFile` (L0 aracılığıyla)
 - sayfalayıcı tutamacı (aktör referansı)
 - bir `SchemaCache` — DDL tarafından güncellenen bellek içi tablolar /
   dizinler / tetikleyiciler kataloğu
-- işlem durum makinesi (`TxState.Autocommit` / `Deferred` / `Immediate` /
-  `Exclusive`)
+- işlem durumu (`TxMode.TmAutocommit` / `TmDeferred` / `TmImmediate` /
+  `TmExclusive` değerlerini izleyen `TxState`)
 
 `PreparedStatement.sql_text()` derlenmiş programdan özgün SQL'i ödünç
 alır. Deyim sıfırlamaları arasında boşlukları ve yorumları korur. SQLite,
@@ -941,23 +944,11 @@ imleç kısıtlamayı kendisi zorunlu kıldığında `omit` değerini ayarlayın
 
 ## Gözlemlenebilirlik {#observability}
 
-Her katman izleme aralıkları (tracing spans) yayar:
-
-| Katman | Aralık adı |
-|--------|------------|
-| L7 | `db.prepare`, `db.execute`, `db.query` |
-| L5 | `sql.compile`, `sql.plan` |
-| L4 | `vdbe.run`, `vdbe.opcode.<NAME>` (SQLITE_DEBUG koşuluna bağlı) |
-| L1 | `pager.read`, `pager.write`, `pager.checkpoint`, `wal.append` |
-| L0 | `vfs.read`, `vfs.write`, `vfs.fsync` |
-
-Ölçüm sayaçları:
-
-- `db_query_total{kind="select|dml|ddl|tx"}`
-- `db_query_duration_seconds` (histogram)
-- `pager_cache_hits_total`, `pager_cache_misses_total`,
-  `pager_wal_frames_total`
-- `wal_checkpoint_duration_seconds`
+`core.database.sqlite.native.observability`, uygulama düzeyindeki SQLite
+ölçümleri için bağımsız bir `MetricRegistry` ve `json_lines()` dışa
+aktarıcısı sağlar. L0–L7 katmanları genelinde otomatik `core.tracing` aralık
+yayımı ve `core.metrics` sayaçları henüz motor yürütme yollarına
+bağlanmamıştır.
 
 ## Katalog envanteri {#catalogue-inventory}
 
@@ -981,10 +972,10 @@ Kataloglar konuya göre düzenlenmiştir:
 | **Sayfalayıcı, WAL ve B-tree iç yapıları** | `pager_state_machine`, `mmap_region_api`, `checkpoint_frame_range`, `wal_index`, `wal_frame_layout`, `wal2_mode_api`, `walblock`, `journal_header_api`, `journal_size_limit_api`, `subjournal_api`, `hot_journal_detector`, `lookaside_allocator_api`, `lookaside_two_size_api`, `freelist_api`, `overflow_page_api`, `master_btree_meta`, `btree_balance_invariant`, `btree_cell_parse_api`, `btree_seek_op_codes`, `btree_balance_strategy`, `vfs_xshm_methods`, `xshm_barrier_doc`, `xfilecontrol_opcodes`, `xfilter_argv_api`, `lock_modes`, `iocap_flags` |
 | **Oturum, değişiklik kümesi ve RBU** | `session_api`, `changeset_iter`, `changegroup`, `rebaser`, `rbu`, `recover`, `changeset_op_codes`, `changeset_apply_policy`, `snapshot_api`, `snapshot_get_open_api`, `snapshot_isolation_api`, `dbpage_vtab_api` |
 | **JSON1, FTS5 ve R-tree uzantıları** | `json_path_api`, `json_each_api`, `json1_fn_taxonomy`, `jsonb_binary_format`, `json_patch_merge_api`, `json_subtype`, `fts5_api`, `fts5_auxiliary_api`, `fts5_ranking_api`, `fts5_offsets_fn_api`, `tokenizer_interface_api`, `rtree_index_info`, `rtree_geom`, `bloom_filter_api` |
-| **Kodlama, değerler ve harmanlamalar** | `varint_encode_api`, `serial_type_api`, `record_*`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `unicode_class_collations`, `utf16_codec` |
+| **Kodlama, değerler ve harmanlamalar** | `serial_type_api`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `utf16_codec` |
 | **DDL ve DML yüzeyi** | `alter_table_api`, `compound_select_api`, `insert_on_conflict_api`, `update_from_api`, `vacuum_into_api`, `vacuum_truncate_api`, `incremental_vacuum_api`, `truncate_optimization`, `default_value_api`, `unique_constraint_api`, `partial_index_api`, `expr_index_api`, `generated_col_api`, `virtual_column_api`, `cte_api`, `recursive_cte_queue`, `upsert_api`, `returning_clause_api`, `returning_clause_shape`, `case_when_api`, `view_variants_api`, `drop_view_api`, `drop_modules_keepset_api`, `trigger_action_api`, `deferred_fk_api`, `fk_trigger_interaction`, `fkey_check_api`, `check_tri_valued_api`, `having_clause_api`, `nullif_coalesce_api`, `row_value_api`, `limit_clause_validator`, `order_by_term_api`, `window_frame_api`, `window_partition_api`, `full_outer_join_api` |
-| **Tanılama ve içgözlem** | `dbstatus_op_codes`, `db_status_api`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `eqp_node_emitter`, `bytecode_vtab_row_shape`, `random_vtab_api`, `random_bytes_stream_api`, `dbsig_path_helper`, `print_format_api`, `printf_api`, `sqlite3_str_builder_api`, `bytecode_vtab_api`, `column_origin_name_api` |
-| **Ek API ve çalışma zamanı katalogları** | `sqlar_api`, `csv_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `shm_flags`, `access_flags`, `sync_flags`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` |
+| **Tanılama ve içgözlem** | `dbstatus_op_codes`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `eqp_node_emitter`, `random_vtab_api`, `random_bytes_stream_api`, `printf_api`, `sqlite3_str_builder_api`, `column_origin_name_api` |
+| **Ek API ve çalışma zamanı katalogları** | `sqlar_api`, `csv_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `shm_flags`, `access_flags`, `sync_flags`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api` |
 
 SQLite dizgi oluşturucusu baytları sayar. Bir ekleme sınırını aşarsa
 oluşturucu önceki içeriği korur ve `SQLITE_TOOBIG` bildirir. Sonraki
@@ -1091,25 +1082,22 @@ gezer ve ayrılmış herhangi bir ad yeniden tanımlandığında başarısız ol
   sayfalı `page_roundtrip.vr` kontrolü tamamlanmıştır; çok sayfalı kapsamı
   kanıtlamaz.
 
-* **`PosixVfs`** — dosya destekli yollar, `&[Byte]` parametre
-  zorlamasındaki bir Katman 0 yorumlayıcı özyinelemesinden kaçınmak için
-  `safe_open_raw` üzerinden yönlendirilir. L0 ilkelleri (`random_bytes`,
-  `current_time`, `file_size`, `truncate`, `access`), `core.sys.locking`
-  ve `core.sys.durability` ile birlikte işletim sistemi sistem çağrılarına
-  bağlanmıştır. `MappedFileShm`, yol etiketli bölgeleri süreç yerel
-  belleğinde tutar; WAL dizininin bağımsız süreçler arasında işletim
-  sistemi dosya destekli `mmap` paylaşımı kullanılamaz.
+* **`PosixVfs`** — `core.sys.common` ve platform sistem çağrısı/`libSystem`
+  bağlamaları (`random_bytes`, `current_time`, `file_size`, `truncate`,
+  `access`) tarafından desteklenen `file_vfs.{FileVfs as PosixVfs, DatabaseFile as PosixFile}`
+  öğelerini yeniden dışa aktarır. `MappedFileShm`, yol etiketli bölgeleri
+  süreç yerel belleğinde tutar; WAL dizininin bağımsız süreçler arasında
+  işletim sistemi dosya destekli `mmap` paylaşımı kullanılamaz.
 
 * **C-SQLite ile dosya biçimi eşdeğerliği** — bir tanılama donanımı SQLite
   3.x dosyalarını VFS yolu üzerinden açar; öte yandan rastgele harici
   SQLite dosyaları arasında uçtan uca
   `parse_header → schema_walker → SELECT` uyumluluğu kısmidir.
 
-* **VBC yorumlayıcısı `&[T]` parametre zorlaması** — Katman 0
-  yorumlayıcısı bir işlev argümanı olarak dilim (slice) geçirirken
-  özyineleme sınırlarına çarpabilir. Geçici çözüm: `&[Byte]` yerine
-  `&Byte` alan paralel bir `_raw` girişi sağlayın; `PosixVfs.open` bu
-  nedenle `safe_open_raw` üzerinden yönlendirilir.
+* **VBC yorumlayıcısı `&[T]` parametre zorlaması** — Katman 0 altında
+  düşük düzeyli sistem çağrısı köprüleri yazarken, özyineleme sınırları
+  ortaya çıkarsa derinlemesine iç içe `&[Byte]` dilim zorlamaları yerine
+  `&Byte` + açık uzunluk işaretçilerini yeğleyin.
 
 * **Standart kütüphane modüller arası impl bloğu yöntemleri.** VBC kod
   üretiminin `compile_module_items_lenient` işlevi, gövdeleri çağrı

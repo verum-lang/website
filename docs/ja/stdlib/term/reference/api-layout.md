@@ -4,7 +4,7 @@ title: "API リファレンス — レイアウト"
 description: "Rect、LayoutConstraint、TermLayout、Flex、FlexLayout、GridLayout、レスポンシブ。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "44372f3b56c901c6"
+canonicalSha256: "2fd2c9021da17bf2"
 slug: "/ja/docs/stdlib/term/reference/api-layout"
 status: partial
 status_detail: "インタプリタ環境下で core-tests/term/layout/constraint は部分的にカバーされていますが、rect、flex、grid スイートは未検証のままとなっています。"
@@ -47,7 +47,7 @@ fn main() {
 
 ## `LayoutConstraint` {#layoutconstraint}
 
-ターミナルレイアウトには `LayoutConstraint` と `TermLayout` を使用してください。`core.term.layout` は短縮エイリアスとして `Constraint` と `Layout` も再エクスポートしていますが、修飾なしの `Constraint` や `Layout` は他の標準ライブラリモジュール（`core.database.Constraint`、`core.mem.Layout`、`core.math.tensor.Layout`）にも存在します。分割軸はコンストラクタ（`TermLayout.horizontal()` または `TermLayout.vertical()`）で選択します。
+ターミナルレイアウトには `LayoutConstraint` と `TermLayout` を使用してください。`core.term.layout` は短縮エイリアスとして `Constraint` と `Layout` も再エクスポートしていますが、修飾なしの `Constraint` や `Layout` は他の標準ライブラリモジュール（`core.database.sqlite.native.vtabs.protocol.Constraint`、`core.mem.Layout`、`core.math.tensor.Layout`）にも存在します。分割軸はコンストラクタ（`TermLayout.horizontal()` または `TermLayout.vertical()`）で選択します。
 
 ```verum
 public type LayoutConstraint is
@@ -166,21 +166,21 @@ public type GridLayout is {
 ```verum
 mount core.term.layout.shortcuts.*;
 
-fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
-fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
-fn centered(area: Rect, width: Int, height: Int) -> Rect;
-fn equal_columns(area: Rect, n: Int) -> List<Rect>;
-fn equal_rows(area: Rect, n: Int) -> List<Rect>;
-fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
-fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
+public fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
+public fn centered(area: Rect, width: Int, height: Int) -> Rect;
+public fn equal_columns(area: Rect, n: Int) -> List<Rect>;
+public fn equal_rows(area: Rect, n: Int) -> List<Rect>;
+public fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
 ```
 
 ## レスポンシブ {#responsive}
 
-`Breakpoint` は最小幅とラベルを持つレコード型であり、4 つの標準段階はモジュール定数として定義されているため、アプリケーション独自のブレークポイントを並べて定義できます。`core.term.layout` は `Breakpoint`、`MOBILE`、`TABLET`、`DESKTOP`、`WIDE`、`current_breakpoint`、`responsive` を再エクスポートしており、`matches_breakpoint` と `responsive4` は `core.term.layout.responsive` からインポートします。
+`Breakpoint` は `public min_width: Int` と `public name: Text` を持つレコード型であり（`PartialEq`、`Eq`、`Clone`、および `Debug` を実装）、4 つの標準段階はモジュール定数として定義されているため、アプリケーション独自のブレークポイントを並べて定義できます。`core.term.layout` は `Breakpoint`、`MOBILE`、`TABLET`、`DESKTOP`、`WIDE`、`current_breakpoint`、`responsive` を再エクスポートしており、`matches_breakpoint` と `responsive4` は `core.term.layout.responsive` からインポートします。
 
 ```verum
-public type Breakpoint is { min_width: Int, name: Text };
+public type Breakpoint is { public min_width: Int, public name: Text };
 
 public const MOBILE:  Breakpoint = Breakpoint { min_width:   0, name: "mobile"  };
 public const TABLET:  Breakpoint = Breakpoint { min_width:  80, name: "tablet"  };

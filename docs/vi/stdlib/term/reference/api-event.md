@@ -4,7 +4,7 @@ title: "Tham chiếu API — sự kiện"
 description: "Các kiểu Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser và Modifiers."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "aac59e775db29994"
+canonicalSha256: "55e18813ed3398fc"
 slug: "/vi/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "Các kiểu sự kiện, ANSI InputParser và luồng sự kiện đồng bộ/bất đồng bộ đã được triển khai trong core.term.event; core-tests/term/event/{keys, types} vẫn chưa được xác minh trong INVENTORY.md."
@@ -102,7 +102,7 @@ Kitty báo cáo không được mô hình hóa trong `KeyCode`.
 ## `Modifiers` {#modifiers}
 
 ```verum
-public type Modifiers is { bits: UInt8 };
+public type Modifiers is { public bits: UInt8 };
 ```
 
 | Phương thức | Chữ ký |
@@ -151,12 +151,12 @@ tích giữ lại dữ liệu đầu vào chưa hoàn chỉnh giữa các lần 
 
 ```verum
 public type ResizeEvent is {
-    columns: Int,
-    rows: Int,
+    public columns: Int,
+    public rows: Int,
 };
 ```
 
-Khởi tạo bằng `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`.
+Khởi tạo bằng `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`, và đọc kích thước thông qua các trường public hoặc `columns(&self) -> Int` và `rows(&self) -> Int`.
 
 ## `InputParser` {#inputparser}
 

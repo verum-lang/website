@@ -3,10 +3,10 @@ sidebar_position: 4
 title: "Architektura"
 description: "Biblioteka systemu typów architektonicznych ATS-V — kanoniczne prymitywy, inteligentne konstruktory, typy specyfikacji CVE, katalog 46 antywzorców, MTAC, rozumowanie kontrfaktyczne, adjunkcja, Yoneda, kompozycja, korpus, ontologia zdolności oraz orkiestracja faz."
 status: regression-only
-status_detail: "core-tests/architecture/{phase,parse,composition,corpus} mają pokrycie wyłącznie regresyjne w interpreterze dla warstwy danych ATS-V; pozostałe zestawy adjunction, anti-pattern oraz MTAC są niezweryfikowane."
+status_detail: "core-tests/architecture/{phase,parse,composition,corpus} mają pokrycie wyłącznie regresyjne w interpreterze dla warstwy danych ATS-V; pozostałe zestawy types, anti_patterns, mtac, counterfactual, adjunction, yoneda oraz capability_ontology są niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "edc3cde836f4e1db"
+canonicalSha256: "df8fb6d209d7bd6a"
 slug: "/pl/docs/stdlib/architecture"
 ---
 

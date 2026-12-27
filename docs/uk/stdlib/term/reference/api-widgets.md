@@ -4,7 +4,7 @@ sidebar_position: 1
 title: "Довідник API — віджети"
 description: "Повний довідник сигнатур для кожного віджета в core.term.widget."
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c9791d96a319f9e4"
+canonicalSha256: "852dd69adc3bba46"
 slug: "/uk/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "Усі 19 вбудованих віджетів реалізовані в core.term.widget; набори тестів віджетів у core-tests/term/widget/ наразі неперевірені в INVENTORY.md."
@@ -12,11 +12,15 @@ status_detail: "Усі 19 вбудованих віджетів реалізов
 
 # Довідник API — віджети {#api-reference-widgets}
 
-Усі віджети розташовані в `core.term.widget` і реекспортуються як із
-`core.term.widget.*`, так і з кореневого модуля `core.term.*`. Чотири віджети
-мають коротші псевдоніми в цих реекспортах, зберігаючи повні назви у своїх
-підмодулях: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`) та
-`TermSplit` (`Split`). Модуль `core.term.app` експортує каркас застосунку
+Усі 19 структур віджетів та їхні типи станів розташовані в `core.term.widget` і
+реекспортуються як із `core.term.widget.*`, так і з кореневого модуля
+`core.term.*`. Чотири типи мають коротші псевдоніми в цих реекспортах,
+зберігаючи повні назви у своїх кінцевих підмодулях: `TextSpan` (`Span`),
+`TableRow` (`Row`), `TermGauge` (`Gauge`) та `TermSplit` (`Split`).
+Супутні типи конфігурації, згадані нижче (`BorderChars`,
+`ScrollbarOrientation`, `CanvasMode`, `Marker`, `Shape`, `SparkDirection`,
+`BarSet`, `Pos`), експортуються з `core.term.widget`, а не з `core.term`.
+Модуль `core.term.app` експортує каркас застосунку
 (`Model`, `Command`, `Subscription`, запити введення, засоби доступності), а не
 віджети. Ця сторінка є стислим довідником; докладніші пояснення наведено в
 [каталозі віджетів](../widgets/overview.md).
@@ -141,8 +145,8 @@ public type Wrap is
 
 ```verum
 public type ListState is {
-    selected: Maybe<Int>,
-    offset: Int,
+    public selected: Maybe<Int>,
+    public offset: Int,
 };
 ```
 
@@ -266,9 +270,10 @@ public type TableState is {
 public type WrapMode is NoWrap | CharWrap | WordWrap;
 
 public type Pos is {
-    line: Int,
-    col: Int,
+    public line: Int,
+    public col: Int,
 };
+// Методи: Pos.new(line: Int, col: Int) -> Pos, eq(&self, other: &Pos) -> Bool, lt(&self, other: &Pos) -> Bool
 ```
 
 | Метод | Дія |
@@ -365,7 +370,7 @@ public type SplitSize is
 | `TermGauge` (реекспортується як `Gauge`) | `Widget` | `TermGauge.new()` — ланцюжок `.ratio(Float)` або `.percent(Int)`, `.label(TextSpan)` / `.label_text(Text)`, `.block(Block)`, `.gauge_style(Style)`, `.style(Style)`, `.use_unicode(Bool)` |
 | `Tabs` | `Widget` | `Tabs.new(titles: List<Text>)` або `Tabs.from_lines(titles: List<Line>)` — ланцюжок `.select(Int)`, `.block(Block)`, `.divider(Text)`, `.padding(left: Int, right: Int)` |
 | `Scrollbar` | `StatefulWidget` (`ScrollbarState`) | `Scrollbar.vertical()` або `Scrollbar.horizontal()` (немає `Scrollbar.new`); `ScrollbarState.new(content_length: Int, viewport_length: Int)` |
-| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — ланцюжок `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.marker(Marker)`, `.paint(shape: Heap<dyn Shape>)` |
+| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — ланцюжок `.mode(CanvasMode)` (режим диспетчеризації, що використовується в `render`), `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.paint(shape: Heap<dyn Shape>)` (примітка: `.marker(Marker)` зберігається, але наразі ігнорується в `render`) |
 | `Sparkline` | `Widget` | `Sparkline.new(data: List<Float>)` або `Sparkline.empty()` — ланцюжок `.data(List<Float>)`, `.max(Float)`, `.direction(SparkDirection)`, `.bar_set(BarSet)` |
 | `BarChart` | `Widget` | `BarChart.new(groups: List<BarGroup>)` або `BarChart.empty()` — `Bar.new(value: Float)`, `BarGroup.new(bars)` / `BarGroup.labeled(label, bars)` |
 | `Tree<T>` | `StatefulWidget` (`TreeState`), `Styled` | `Tree.new(items: List<TreeItem<T>>)` — `TreeItem.leaf(text: Line, data: T)` або `TreeItem.node(text: Line, children: List<TreeItem<T>>, data: T)` |

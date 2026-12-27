@@ -8,11 +8,15 @@ status_detail: "All 19 built-in widgets are implemented in core.term.widget; wid
 
 # API reference — widgets
 
-All widgets live in `core.term.widget` and are re-exported from both
-`core.term.widget.*` and the root module `core.term.*`. Four widgets use
-shorter aliases in those re-exports while keeping their full names in their
-submodules: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`),
-and `TermSplit` (`Split`). `core.term.app` exports the application framework
+All 19 widget structs and their state types live in `core.term.widget` and
+are re-exported from both `core.term.widget.*` and the root module
+`core.term.*`. Four types use shorter aliases in those re-exports while
+keeping their full names in their leaf submodules: `TextSpan` (`Span`),
+`TableRow` (`Row`), `TermGauge` (`Gauge`), and `TermSplit` (`Split`).
+Companion configuration types referenced below (`BorderChars`,
+`ScrollbarOrientation`, `CanvasMode`, `Marker`, `Shape`, `SparkDirection`,
+`BarSet`, `Pos`) are exported from `core.term.widget` rather than `core.term`.
+`core.term.app` exports the application framework
 (`Model`, `Command`, `Subscription`, prompts, accessibility) rather than
 widgets. This page is a dense reference; for guided explanations see the
 [widget catalogue](../widgets/overview.md).
@@ -136,8 +140,8 @@ Build a line from styled runs with `Line.from(spans)`, `Line.raw(text)`, or
 
 ```verum
 public type ListState is {
-    selected: Maybe<Int>,
-    offset: Int,
+    public selected: Maybe<Int>,
+    public offset: Int,
 };
 ```
 
@@ -261,9 +265,10 @@ Default keybindings (via `handle_key`):
 public type WrapMode is NoWrap | CharWrap | WordWrap;
 
 public type Pos is {
-    line: Int,
-    col: Int,
+    public line: Int,
+    public col: Int,
 };
+// Methods: Pos.new(line: Int, col: Int) -> Pos, eq(&self, other: &Pos) -> Bool, lt(&self, other: &Pos) -> Bool
 ```
 
 | Method | Effect |
@@ -360,7 +365,7 @@ The remaining widgets are documented with examples in the
 | `TermGauge` (re-exported as `Gauge`) | `Widget` | `TermGauge.new()` — chain `.ratio(Float)` or `.percent(Int)`, `.label(TextSpan)` / `.label_text(Text)`, `.block(Block)`, `.gauge_style(Style)`, `.style(Style)`, `.use_unicode(Bool)` |
 | `Tabs` | `Widget` | `Tabs.new(titles: List<Text>)` or `Tabs.from_lines(titles: List<Line>)` — chain `.select(Int)`, `.block(Block)`, `.divider(Text)`, `.padding(left: Int, right: Int)` |
 | `Scrollbar` | `StatefulWidget` (`ScrollbarState`) | `Scrollbar.vertical()` or `Scrollbar.horizontal()` (no `Scrollbar.new`); `ScrollbarState.new(content_length: Int, viewport_length: Int)` |
-| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — chain `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.marker(Marker)`, `.paint(shape: Heap<dyn Shape>)` |
+| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — chain `.mode(CanvasMode)` (dispatch mode used by `render`), `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.paint(shape: Heap<dyn Shape>)` (note: `.marker(Marker)` is stored but currently ignored by `render`) |
 | `Sparkline` | `Widget` | `Sparkline.new(data: List<Float>)` or `Sparkline.empty()` — chain `.data(List<Float>)`, `.max(Float)`, `.direction(SparkDirection)`, `.bar_set(BarSet)` |
 | `BarChart` | `Widget` | `BarChart.new(groups: List<BarGroup>)` or `BarChart.empty()` — `Bar.new(value: Float)`, `BarGroup.new(bars)` / `BarGroup.labeled(label, bars)` |
 | `Tree<T>` | `StatefulWidget` (`TreeState`), `Styled` | `Tree.new(items: List<TreeItem<T>>)` — `TreeItem.leaf(text: Line, data: T)` or `TreeItem.node(text: Line, children: List<TreeItem<T>>, data: T)` |

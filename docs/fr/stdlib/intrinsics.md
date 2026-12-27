@@ -6,7 +6,7 @@ status: partial
 status_detail: "La couverture de conformité en interpréteur et en natif couvre les intrinsèques arithmetic, bitwise, conversion, float, memory, atomic, control, type_info, simd, tensor et gpu, avec des lacunes documentées en Tier-1 AOT par sous-module suivies dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "fb5288e5fd10bf76"
+canonicalSha256: "7b24a8a7a69ca908"
 slug: "/fr/docs/stdlib/intrinsics"
 ---
 
@@ -52,17 +52,15 @@ La plupart du code applicatif doit monter les enveloppes sûres de plus haut niv
 | [SIMD](#simd) | `simd.vr` | Splat vectoriel au niveau des voies, extraction/insertion, permutation, arithmétique, réductions, masques |
 | [Tenseurs](#tensor) | `tensor.vr` | Création de tenseurs à descripteur opaque, forme, algèbre linéaire, réductions, convolutions, normalisation |
 | [GPU](#gpu) | `gpu.vr` | Gestion des périphériques, allocation, transferts, flux, événements, capture de graphe, lancement de noyaux |
-| [Environnement d'exécution](#runtime) | `runtime/*.vr` | ABI `@requires_runtime` pour opérations asynchrones, CBGR, moteur d'E/S, mémoire brute, appels système OS, scripts, sync, texte, niveau, temps, TLS |
+| [Environnement d'exécution](#runtime) | `runtime/*.vr` | ABI d'exécution pour opérations asynchrones, CBGR, moteur d'E/S, mémoire brute, appels système OS, scripts, sync, texte, niveau, temps, TLS |
 | [Bas niveau](#low-level) | `lowlevel/*.vr` | Intrinsèques matériels spécifiques aux architectures en Anneau 1 (`x86_64`, `aarch64`, `kernel`, `mmio`) |
 
-Annotations que vous rencontrerez :
-- `@vbc_direct_lowering` — VBC (Verum Bytecode) dispose d'un opcode dédié.
+Annotations que vous rencontrerez sur les déclarations d'intrinsèques :
+- `@intrinsic("…")` — associe une déclaration à une clé d'intrinsèque VBC enregistrée.
 - `@llvm_only` — disponible uniquement lors de l'abaissement vers LLVM (absent de
   l'interpréteur VBC).
-- `@requires_runtime` — nécessite une fonctionnalité spécifique de l'environnement
-  d'exécution (threads, etc.).
 - `@inline(always)` — le compilateur procède toujours à l'inlining.
-- `@target_feature("…")` — requiert une fonctionnalité matérielle spécifique du processeur.
+- `@target_feature(enable = "…")` — requiert une fonctionnalité matérielle spécifique du processeur cible.
 
 ---
 
@@ -131,7 +129,7 @@ l'interpréteur.
 
 ## Arithmétique {#arithmetic}
 
-Arithmétique générique sur `T: Numeric`. Plusieurs variantes couvrent les
+Arithmétique générique sur `<T>` sans contrainte ou `<T: Integer>`. Plusieurs variantes couvrent les
 sémantiques vérifiée (`checked`), modulaires (`wrapping`), saturante (`saturating`)
 et à signalement de débordement (`overflowing`).
 
@@ -151,16 +149,17 @@ abs<T>(a) -> T                   signum<T>(a) -> T
 
 // Vérifiées — renvoient Maybe<T> ; None en cas de débordement
 checked_add<T>(a, b) -> Maybe<T>    checked_sub / checked_mul / checked_div
-checked_rem / checked_neg / checked_shl / checked_shr
+checked_rem / checked_neg / checked_abs / checked_shl / checked_shr
 
 // Signalement de débordement — renvoie (result, overflowed: Bool)
 overflowing_add<T>(a, b) -> (T, Bool)
 overflowing_sub / overflowing_mul / overflowing_neg
 overflowing_shl / overflowing_shr
+add_overflow<T>(a, b) -> (T, Bool)  sub_overflow / mul_overflow
 
 // Modulaires — arithmétique modulaire, sans débordement
 wrapping_add<T: Integer>(a, b) -> T       wrapping_sub / wrapping_mul
-wrapping_neg / wrapping_abs / wrapping_shl / wrapping_shr
+wrapping_div / wrapping_rem / wrapping_neg / wrapping_abs / wrapping_shl / wrapping_shr
 
 // Saturantes — bornent à T.MIN / T.MAX
 saturating_add<T>(a, b) -> T      saturating_sub / saturating_mul
@@ -260,9 +259,9 @@ pour assurer un ordre exact sur les types entiers comme flottants (en accord ave
 bitand<T>(a, b) -> T        bitor / bitxor
 bitnot<T>(a) -> T
 
-shl<T>(a, n: Int) -> T      shr (arith)  lshr (logical)  ashr (arith)
-rotl<T>(a, n) -> T          rotr<T>(a, n) -> T
-fshl<T>(a, b, n) -> T       fshr<T>(a, b, n) -> T       // décalage en entonnoir (funnel shift)
+shl<T>(a, n: UInt32) -> T   shr (arith)  lshr (logical)  ashr (arith)
+rotl<T>(a, n: UInt32) -> T  rotr<T>(a, n: UInt32) -> T
+fshl<T>(a, b, n: UInt32) -> T  fshr<T>(a, b, n: UInt32) -> T  // décalage en entonnoir (funnel shift)
 
 clz<T>(a) -> Int            // compte des zéros de tête
 ctz<T>(a) -> Int            // compte des zéros de queue
@@ -308,7 +307,7 @@ les fonctions atteignables.
 // Élémentaires
 sqrt<T>(x) -> T            cbrt / exp / expm1 / exp2 / exp10
 log<T>(x) -> T             log1p / log10 / log2
-pow<T>(x, y) -> T          powi<T>(x, n: Int) -> T
+pow<T>(x, y) -> T          powi<T>(x, n: Int32) -> T
 hypot<T>(x, y) -> T
 
 // Arrondi
@@ -355,8 +354,8 @@ f64_to_bits(f: Float64) -> UInt64          f64_from_bits(b: UInt64) -> Float64
 f32_infinity() / f32_neg_infinity() / f32_nan()
 f64_infinity() / f64_neg_infinity() / f64_nan()
 
-infinity<T>() -> T        nan<T>() -> T         epsilon<T>() -> T
-min_positive<T>() -> T    max_float<T>() -> T
+infinity() -> Float       nan() -> Float        epsilon() -> Float
+min_positive() -> Float   max_float() -> Float
 ```
 
 Modèle d'exécution : les flottants VBC sont au format IEEE **f64** (`Float32`
@@ -407,13 +406,17 @@ couvrent les largeurs scalaires jusqu'à 64 bits. `target_has_atomic<T>()` véri
 la prise en charge pour la cible sélectionnée ; une implémentation de protocole
 seule n'établit ni la prise en charge cible ni l'absence de verrouillage (lock freedom).
 
-Les encapsuleurs génériques ne sont pas pleinement qualifiés pour un usage à
-l'exécution. Leurs alias VBC actuels sélectionnent des opérations 64 bits même
-pour un type plus étroit ; utilisez les primitives explicites à largeur dédiée
-pour ce type de stockage. Les fonctions génériques de transfert peuvent également
-être rejetées avec `E312` pendant que le vérificateur établit la provenance des
-références stockées. Ces limitations résident dans le chemin des encapsuleurs
-génériques, indépendamment de la requête de capacité de la cible. Voir
+Les 11 opérations RMW génériques (`atomic_xchg`, `atomic_add`, `atomic_sub`,
+`atomic_and`, `atomic_nand`, `atomic_or`, `atomic_xor`, `atomic_max`,
+`atomic_min`, `atomic_umax`, `atomic_umin`) disposent d'entrées de registre
+directes préservant la largeur (`DeclaredAtomicRmw`) ; `atomic_load`,
+`atomic_store`, `atomic_cmpxchg` et `atomic_cmpxchg_weak` pointent encore vers
+des opérations VBC 64 bits, utilisez donc les primitives explicites à largeur
+dédiée pour un stockage plus étroit. Les fonctions génériques de transfert
+peuvent également être rejetées avec `E312` pendant que le vérificateur établit
+la provenance des références stockées. Ces limitations résident dans le chemin
+des encapsuleurs génériques, indépendamment de la requête de capacité de la
+cible. Voir
 l'[implémentation du routage des intrinsèques](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/intrinsics/mod.rs).
 
 ### Primitives VBC directes à largeur explicite {#vbc-direct-width-specific-primitives}
@@ -424,9 +427,9 @@ atomic_store_u8/u16/u32/u64/i32/i64/ptr(ptr, value, order: UInt8)
 atomic_cas_u8/u16/u32/u64/i32/i64/ptr(ptr, expected, desired, success_order: UInt8, failure_order: UInt8) -> (T, Bool)
 atomic_fetch_add_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
 atomic_fetch_sub_u8/u16/u32/u64/i64(ptr, delta, order: UInt8) -> T
-atomic_fetch_and_u8/u16/u32/u64/i64(ptr, mask, order: UInt8) -> T
-atomic_fetch_or_u8/u16/u64/i64(ptr, mask, order: UInt8) -> T
-atomic_fetch_xor_u8/u64/i64(ptr, mask, order: UInt8) -> T
+atomic_fetch_and_u8/u16/u32/u64(ptr, mask, order: UInt8) -> T
+atomic_fetch_or_u8/u16/u32/u64(ptr, mask, order: UInt8) -> T
+atomic_fetch_xor_u8/u32/u64(ptr, mask, order: UInt8) -> T
 atomic_exchange_u8/u16/u32/u64/i32/i64(ptr, new, order: UInt8) -> T
 ```
 
@@ -471,16 +474,16 @@ inter-threads relève d'une suite de concurrence (hors périmètre ici).
 
 ```verum
 // En bloc
-memmove(dst: *mut Byte, src: *const Byte, n: Int)
-memcpy(dst, src, n)
-memset(dst, byte: Byte, n)
-memcmp(a, b, n) -> Int
+memmove(dst: &mut Byte, src: &Byte, count: USize)
+memcpy(dst: &mut Byte, src: &Byte, count: USize)
+memset(dst: &mut Byte, val: Byte, count: USize)
+memcmp(a: &Byte, b: &Byte, count: USize) -> Int32
 
 // Typées
-copy<T>(dst: *mut T, src: *const T, count: Int)
-copy_nonoverlapping<T>(dst, src, count)           // comportement indéfini (UB) si chevauchement
-swap<T>(a: *mut T, b: *mut T)
-replace<T>(ptr: *mut T, value: T) -> T
+copy<T>(src: &T, dst: &mut T)
+copy_nonoverlapping<T>(src: &T, dst: &mut T, count: USize) // comportement indéfini (UB) si chevauchement
+swap<T>(a: &mut T, b: &mut T)
+replace<T>(dst: &mut T, value: T) -> T
 forget<T>(value: T)                                // fuite volontaire, sans destructeur (drop)
 transmute<S, D>(value: S) -> D                    // réinterprétation des bits
 
@@ -491,7 +494,7 @@ ptr_read_volatile<T>(p: *const T) -> T
 ptr_write<T>(p: *mut T, v: T)
 ptr_write_unaligned<T>(p: *mut T, v: T)
 ptr_write_volatile<T>(p: *mut T, v: T)
-ptr_write_bytes<T>(p: *mut T, byte: Byte, count: Int)
+ptr_write_bytes<T>(p: *mut T, byte: Byte, count: USize)
 ptr_offset<T>(p: *const T, count: ISize) -> *const T
 ptr_offset_mut<T>(p: *mut T, count: ISize) -> *mut T
 ptr_add<T>(p, count) / ptr_sub<T>(p, count)
@@ -506,12 +509,12 @@ slice_from_raw_parts_mut<T>(p: *mut T, len: USize) -> &mut [T]
 slice_len<T>(s: &[T]) -> USize
 slice_as_ptr<T>(s: &[T]) -> *const T
 slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
-slice_get_unchecked<T>(s: &[T], i: Int) -> &T
-slice_get_unchecked_mut<T>(s: &mut [T], i: Int) -> &mut T
-slice_subslice<T>(s: &[T], start, end) -> &[T]
-slice_subslice_mut<T>(s: &mut [T], start, end) -> &mut [T]
-slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
-slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
+slice_get_unchecked<T>(s: &[T], i: USize) -> &T
+slice_get_unchecked_mut<T>(s: &mut [T], i: USize) -> &mut T
+slice_subslice<T>(s: &[T], start: USize, end: USize) -> &[T]
+slice_subslice_mut<T>(s: &mut [T], start: USize, end: USize) -> &mut [T]
+slice_split_at<T>(s: &[T], at: USize) -> (&[T], &[T])
+slice_split_at_mut<T>(s: &mut [T], at: USize) -> (&mut [T], &mut [T])
 
 // Initialisation brute
 public unsafe fn uninit<T>() -> T
@@ -523,8 +526,9 @@ volatile_store<T: Copy>(ptr: *volatile mut T, value: T)
 volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T
 volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T)
 
-// Opérations en bloc unsafe depuis core.intrinsics.memory
+// Opérations en bloc et sur le stockage de listes unsafe depuis core.intrinsics.memory
 public unsafe fn list_storage_move<T>(list: &mut List<T>, source: Int, target: Int, count: Int) -> ()
+// Assistants frères : list_storage_stride, list_storage_read, list_storage_write, list_storage_resize
 volatile_copy<T>(src: *const T, dst: *mut T, count: USize)
 volatile_set<T>(dst: *mut T, val: T, count: USize)
 
@@ -776,22 +780,22 @@ attendu.
 
 ```verum
 trap() -> !                         // abandon — « ne devrait pas s'exécuter »
-unreachable() -> !                   // indication de comportement indéfini (UB)
+unsafe fn unreachable() -> !         // indication de comportement indéfini (UB)
 debugtrap()                          // point d'arrêt
 nop()                                 // espace réservé sans opération
-assume(cond: Bool)                    // indication pour l'optimiseur
+unsafe fn assume(cond: Bool)          // indication pour l'optimiseur
 likely(cond: Bool) -> Bool            // indication de prédiction de branchement
 unlikely(cond: Bool) -> Bool
 expect<T>(value: T, expected: T) -> T
 
-prefetch_read<T>(p: *const T)
-prefetch_write<T>(p: *mut T)
+prefetch_read<T>(p: *const T, locality: UInt32)
+prefetch_write<T>(p: *mut T, locality: UInt32)
 
 panic(msg: Text) -> !
 abort() -> !                          // immédiat ; sans déroulement de pile
 debug_assert(cond, msg)
-unreachable_unchecked(msg) -> !
-panic_impl(message: Text, file: Text, line: Int, column: Int) -> Never
+unsafe fn unreachable_unchecked() -> !
+panic_impl(message: Text, file: Text, line: Int, column: Int) -> !
 
 catch_unwind<T>(f: fn() -> T) -> Result<T, IntrinsicPanicInfo>
 
@@ -807,7 +811,7 @@ l'emplacement avec `file()`, `line()`, `column()` et `offset()`. L'entrée
 `panic_impl` fournit le fichier, la ligne et la colonne et enregistre un décalage
 nul. [Tests de charge utile de panique](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/catch_unwind_payload.rs)
 
-### État de conformité — contrôle (deux niveaux) {#conformance-status-control-value-surface-both-tiers}
+### État de conformité — contrôle (non vérifié) {#conformance-status-control-value-surface-both-tiers}
 
 Suite : `core-tests/intrinsics/control/` (`verum test --interp` et `--aot`).
 
@@ -1027,7 +1031,7 @@ tensor_cmp(a, b, op)               tensor_outer(a, b)
 tensor_where(cond, a, b)           tensor_einsum(expr, tensors)
 tensor_clamp(t, lo, hi)            tensor_solve(a, b) tensor_tri_solve(a, b)
 tensor_cast(t, dtype)              tensor_inverse(t)  tensor_det(t) → Float
-tensor_masked_fill(t, mask, v)     tensor_trace(t) → Float
+tensor_masked_fill(t, mask, v)     tensor_trace(t) → Float  tensor_cholesky(t)
 tensor_lerp(a, b, w)
 
 // Réductions                      // Normalisation
@@ -1055,7 +1059,7 @@ La surface `.vr` renvoie UN seul descripteur, si bien que chaque décomposition
 renvoie son **facteur principal** documenté : `tensor_qr → Q`,
 `tensor_svd → valeurs singulières`, `tensor_lu → U`,
 `tensor_eig`/`tensor_eigh → valeurs propres`, `tensor_topk → valeurs`,
-`tensor_split`/`split_at → List de descripteurs`. Les tuples de retour
+`tensor_split → handle` (renvoyant un descripteur vers la liste découpée). Les tuples de retour
 multi-facteurs ne sont pas exposés via cette surface de descripteurs bruts ;
 utilisez les décompositions de `core.math.linalg` lorsque tous les facteurs
 sont nécessaires.
@@ -1088,66 +1092,68 @@ sont nécessaires.
 
 ## GPU {#gpu}
 
-Intrinsics d'orchestration utilisés par `math.gpu` et `@kernel`.
+Intrinsèques d'orchestration bas niveau (`core/intrinsics/gpu.vr`) utilisés par `math.gpu` et `@kernel`. Chaque fonction de cette couche brute est non générique et échange des descripteurs/codes de statut `Int` opaques :
 
 ```verum
 // Gestion des périphériques
-gpu_get_device() -> GpuDevice
-gpu_set_device(id: Int)
-gpu_device_reset()
-gpu_mem_info() -> (free: Int, total: Int)
-gpu_can_peer(a, b) -> Bool
-gpu_enable_peer(a, b) / gpu_disable_peer(a, b)
+gpu_get_device() -> Int
+gpu_set_device(device: Int) -> Int
+gpu_device_reset() -> Int
+gpu_mem_info(device: Int) -> Int
+gpu_can_peer(dev_a: Int, dev_b: Int) -> Int
+gpu_enable_peer(dev_a: Int, dev_b: Int) -> Int
+gpu_disable_peer(dev_a: Int, dev_b: Int) -> Int
 
 // Allocation
-gpu_malloc<T>(count: Int) -> GpuBuffer<T>
-gpu_malloc_managed<T>(count: Int) -> GpuBuffer<T>
-gpu_free(buf)
-gpu_pin_memory<T>(host: *mut T, count) / gpu_unpin_memory
-gpu_prefetch(buf, device_id)
+gpu_malloc(size: Int, memory_space: Int) -> Int
+gpu_malloc_managed(size: Int, flags: Int) -> Int
+gpu_free(ptr: Int) -> Int
+gpu_pin_memory(ptr: Int, size: Int) -> Int / gpu_unpin_memory(ptr: Int) -> Int
+gpu_prefetch(ptr: Int, size: Int, device: Int) -> Int
 
 // Transferts
-gpu_memcpy(dst, src, bytes, kind: TransferKind)
-gpu_memcpy_async(dst, src, bytes, kind, stream)
+gpu_memcpy(dst: Int, src: Int, size: Int) -> Int
+gpu_memcpy_async(dst: Int, src: Int, size: Int, stream: Int) -> Int
 gpu_memcpy_h2d / d2h / d2d
-gpu_memset / gpu_memset_async
+gpu_memset(ptr: Int, value: Int, size: Int) -> Int
+gpu_memset_async(ptr: Int, value: Int, size: Int, stream: Int) -> Int
 
 // Flux et événements
-gpu_stream_create()                          gpu_stream_create_prio(priority)
-gpu_stream_destroy(stream)                   gpu_stream_query(stream) -> Bool
-gpu_stream_wait_event(stream, event)
-gpu_sync(stream) / gpu_sync_all()
+gpu_stream_create() -> Int                   gpu_stream_create_prio(priority: Int) -> Int
+gpu_stream_destroy(stream: Int) -> Int       gpu_stream_query(stream: Int) -> Int
+gpu_stream_wait_event(stream: Int, event: Int) -> Int
+gpu_sync(stream: Int) -> Int / gpu_sync_all() -> Int
 
-gpu_event_create()                           gpu_event_create_f()
-gpu_event_destroy(event)                     gpu_event_record(event, stream)
-gpu_event_sync(event)                        gpu_event_query(event) -> Bool
-gpu_event_elapsed(start, stop) -> Float
+gpu_event_create() -> Int                    gpu_event_create_f(flags: Int) -> Int
+gpu_event_destroy(event: Int) -> Int         gpu_event_record(event: Int, stream: Int) -> Int
+gpu_event_sync(event: Int) -> Int            gpu_event_query(event: Int) -> Int
+gpu_event_elapsed(start: Int, stop: Int) -> Int
 
-// Lancement de noyaux
-gpu_launch(grid, block, kernel, args)
-gpu_launch_coop(grid, block, kernel, args)
+// Lancement de noyaux (6 args : kernel_id, grid, block, shared_mem, stream, args)
+gpu_launch(kernel_id: Int, grid: Int, block: Int, shared_mem: Int, stream: Int, args: Int) -> Int
+gpu_launch_coop(kernel_id: Int, grid: Int, block: Int, shared_mem: Int, stream: Int, args: Int) -> Int
 
 // API Graphe (capture + rejeu)
-gpu_graph_create() / gpu_graph_destroy
-gpu_graph_begin(stream) / gpu_graph_end(stream)
-gpu_graph_inst(graph) -> GpuExecutable
-gpu_graph_launch(exec, stream)
+gpu_graph_create() -> Int / gpu_graph_destroy(graph: Int) -> Int
+gpu_graph_begin(stream: Int) -> Int / gpu_graph_end(stream: Int) -> Int
+gpu_graph_inst(graph: Int) -> Int
+gpu_graph_launch(exec: Int, stream: Int) -> Int
 
 // Énumération
-gpu_enumerate_cuda() -> List<GpuDevice>
-gpu_enumerate_metal() -> List<GpuDevice>
-gpu_enumerate_rocm() / vulkan()
+gpu_enumerate_cuda() -> Int
+gpu_enumerate_metal() -> Int
+gpu_enumerate_rocm() -> Int / gpu_enumerate_vulkan() -> Int
 
 // Profilage
-gpu_marker_push(name: Text)
-gpu_marker_pop()
+gpu_marker_push(name: Int) -> Int
+gpu_marker_pop() -> Int
 ```
 
 ---
 
 ## Environnement d'exécution {#runtime}
 
-Intrinsèques annotés `@requires_runtime`. Voir [`runtime`](/fr/docs/stdlib/runtime)
+Intrinsèques de la couche d'exécution sous `core/intrinsics/runtime/` qui soutiennent les fonctionnalités actives de l'environnement d'exécution. Voir [`runtime`](/fr/docs/stdlib/runtime)
 pour les variantes configurées.
 
 ### Asynchrone (`runtime/async_ops.vr`) {#async-runtime-asyncops-vr}
@@ -1192,11 +1198,11 @@ enveloppes de descripteurs opaques `RawJoinHandleOpaque`, `RawExecutorHandle`,
 tls_get_base() -> *mut Byte
 tls_slot_get(slot: UInt8) -> *const Byte   tls_slot_set(slot: UInt8, value: *const Byte)
 tls_slot_clear(slot)               tls_slot_has(slot) -> Bool
-tls_frame_push() / tls_frame_pop()
+tls_frame_push() -> *const Byte    tls_frame_pop()
 
-tls_read_ptr<T>(slot) -> *const T        tls_write_ptr<T>(slot, ptr)
-tls_read_i32(slot) / tls_write_i32(slot, v)
-tls_read_usize(slot) / tls_write_usize(slot, v)
+unsafe fn tls_read_ptr<T>(offset: Int) -> *const T    unsafe fn tls_write_ptr<T>(offset: Int, ptr: *const T)
+unsafe fn tls_read_i32(offset: Int) -> Int32          unsafe fn tls_write_i32(offset: Int, v: Int32)
+unsafe fn tls_read_usize(offset: Int) -> USize        unsafe fn tls_write_usize(offset: Int, v: USize)
 ```
 
 ### Appels système (`runtime/syscall.vr`) {#syscalls-runtime-syscall-vr}
@@ -1322,8 +1328,9 @@ point d'accroche compilateur signalent le type d'erreur `4` (`compiler-unavailab
 ### Synchronisation (`runtime/sync.vr`) {#sync-runtime-sync-vr}
 
 ```verum
-futex_wait(uaddr: *mut Int32, expected, timeout) -> Int
-futex_wake(uaddr, n) -> Int                futex_wake_one(uaddr) / futex_wake_all(uaddr)
+futex_wait(addr: *const UInt32, expected: UInt32, timeout_ns: UInt64) -> Int32
+futex_wake(addr: *const UInt32, count: UInt32) -> Int32
+futex_wake_one(addr: *const UInt32) -> Int32 / futex_wake_all(addr: *const UInt32) -> Int32
 
 spinlock_try_lock(uaddr) -> Bool
 spinlock_lock(uaddr)                        spinlock_unlock(uaddr)
@@ -1331,6 +1338,10 @@ spinlock_is_locked(uaddr) -> Bool
 
 spin_hint()  spin_loop_hint()
 memory_fence(order)  compiler_fence(order)
+
+// Primitives WaitGroup brutes :
+// __waitgroup_new_raw, __waitgroup_add_raw, __waitgroup_done_raw,
+// __waitgroup_wait_raw, __waitgroup_try_wait_raw, __waitgroup_destroy_raw
 ```
 
 ### CBGR (`runtime/cbgr.vr`) {#cbgr-runtime-cbgr-vr}
@@ -1341,16 +1352,21 @@ memory_fence(order)  compiler_fence(order)
 cbgr_validate<T>(reference: &T) -> Bool
 cbgr_current_epoch() -> UInt64
 cbgr_advance_epoch()
-cbgr_get_generation(ptr: *const Byte) -> UInt32
+unsafe fn cbgr_get_generation(ptr: *const Byte) -> UInt32
 
 // Passerelle publique d'allocation — API de pointeur utilisateur sur le modèle
 // AllocationHeader de 32 octets (size@0, align@4, generation@8, epoch@12,
 // flags@20). Les deux niveaux partagent l'agencement : AOT via l'environnement
 // d'exécution verum_cbgr_*, l'interpréteur via une implémentation identique au bit près.
 // L'alignement est respecté jusqu'à 32 (puissance de deux) ; 0 = échec.
-cbgr_allocate(size: Int, align: Int) -> Int
-cbgr_deallocate(user_ptr: Int)            // sans effet sur 0
-cbgr_realloc(user_ptr: Int, new_size: Int) -> Int  // préserve min(old,new)
+unsafe fn cbgr_allocate(size: Int, align: Int) -> Int
+unsafe fn cbgr_deallocate(user_ptr: Int)            // sans effet sur 0
+unsafe fn cbgr_realloc(user_ptr: Int, new_size: Int) -> Int  // préserve min(old,new)
+
+// Primitives supplémentaires de cycle de vie et de vérification à l'exécution :
+// cbgr_validate_ref, cbgr_invalidate, cbgr_epoch_begin, cbgr_new_generation,
+// cbgr_revoke, cbgr_register_root, cbgr_check, cbgr_check_fat,
+// cbgr_check_write, cbgr_ref_count, cbgr_ref_release
 ```
 
 ### Texte (`runtime/text.vr`) {#text-runtime-text-vr}
@@ -1370,12 +1386,14 @@ compris des valeurs créées à l'exécution.
 | Opération | Résultat |
 | --- | --- |
 | `text_capacity(&Text)` | Capacité de stockage utilisable en octets |
+| `text_as_bytes(&Text)`, `text_adopt_owned`, `text_release_storage` | Vue brute sur les octets et assistants de cycle de vie du stockage détenu |
 | `text_parse_int(&Text)`, `text_parse_float(&Text)` | `Maybe<Int>` et `Maybe<Float>` |
 | `int_to_text(Int)`, `float_to_text(Float)` | `Text` détenu |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | `Char` et `(Char, Int)` pour une tranche d'octets |
 | `char_encode_utf8(ch, buf)` | Nombre d'octets UTF-8 écrits dans la tranche d'octets mutable |
-| `char_is_alphabetic`, `char_is_numeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | Prédicats de classification de caractères Unicode (`Char -> Bool`) |
+| `char_is_alphabetic`, `char_is_numeric`, `char_is_alphanumeric`, `char_is_whitespace`, `char_is_control`, `char_is_uppercase`, `char_is_lowercase` | Prédicats de classification de caractères Unicode (`Char -> Bool`) |
 | `char_to_uppercase`, `char_to_lowercase`, `char_escape_debug`, `char_general_category` | Conversion de casse, échappement de débogage et recherche de catégorie générale Unicode |
+| `panic(&Text)`, `debug_assert(Bool, &Text)` | Points d'accroche de panique et d'assertion de débogage à l'exécution avec message texte |
 
 
 ### Niveau d'exécution (`runtime/tier.vr`) {#execution-tier-runtime-tier-vr}
@@ -1469,24 +1487,30 @@ d'ordonnancement explicite ; les compilations noyau et embarquées associent
 ### `lowlevel/x86_64.vr` (x86_64 uniquement) {#lowlevel-x8664-vr-x8664-only}
 
 ```verum
-type CpuFeatures is { has_sse3, ssse3, sse41, sse42, avx, avx2, avx512f,
-                      avx512dq, avx512bw, avx512vl, fma, bmi1, bmi2,
-                      popcnt, lzcnt, aes, pclmulqdq, sha, cx16 : Bool };
-cpu_features() -> CpuFeatures
+public type X86CpuFeatures is {
+    has_sse3: Bool,    has_ssse3: Bool,   has_sse41: Bool,   has_sse42: Bool,
+    has_avx: Bool,     has_avx2: Bool,    has_avx512f: Bool, has_avx512dq: Bool,
+    has_avx512bw: Bool, has_avx512vl: Bool, has_fma: Bool,   has_bmi1: Bool,
+    has_bmi2: Bool,    has_popcnt: Bool,  has_lzcnt: Bool,   has_aes: Bool,
+    has_pclmulqdq: Bool, has_sha: Bool,   has_cx16: Bool,
+};
+public type CpuFeatures is X86CpuFeatures;
+cpu_features() -> X86CpuFeatures
 cpuid(leaf, subleaf) -> (UInt32, UInt32, UInt32, UInt32)
 
 // SSE/SSE2
 sqrtps(v: Vec4f) -> Vec4f       rcpps(v) -> Vec4f       rsqrtps(v) -> Vec4f
-dpps<const MASK: UInt8>(a, b) -> Vec4f
+dpps<MASK: meta UInt8>(a, b) -> Vec4f
 
 // AVX/AVX2
 haddps_256(a, b)    phaddd(a, b)    permd(a, indices)
-gatherd_ps_256(base, indices, mask)
+gatherd_ps_256(base, indices, mask, scale: UInt8)
 fmadd_ps_256(a, b, c)    fmsub_ps_256(a, b, c)
 
 // AVX-512
-add_ps_512_mask(a, b, mask)      fmadd_ps_512_mask(a, b, c, mask)
-compress_ps_512(a, mask) / expand_ps_512(a, mask)
+add_ps_512_mask(src: Vec16f, mask, a, b)
+fmadd_ps_512_mask(a, b, c, mask, rounding: UInt32)
+compress_ps_512(a, mask) / expand_ps_512(src: Vec16f, mask, a)
 conflict_d_512(a)
 
 // Manipulation de bits
@@ -1494,12 +1518,15 @@ tzcnt / lzcnt / popcnt / bextr / pdep / pext
 
 // Cryptographie
 aesenc / aesenclast / aesdec
-pclmulqdq<const IMM>(a, b)
+pclmulqdq<IMM: meta UInt8>(a, b)
 sha256msg1 / sha256rnds2
 
-// Privilégiées
+// Privilégiées et contrôle du noyau
 rdmsr(reg) / wrmsr(reg, val)
-read_cr0 / read_cr3 / write_cr3 / invlpg
+read_cr0 / read_cr2 / read_cr3 / write_cr3 / read_cr4 / write_cr4 / read_cr8 / write_cr8 / invlpg
+lidt / sidt / lgdt / sgdt / ltr / x86_str / lldt / sldt
+cli / sti / hlt / iretq / swapgs / syscall_fast / sysretq
+wbinvd / clflush / clflushopt / clwb
 
 // Chronométrage / sérialisation
 rdtsc / rdtscp / mfence / lfence / sfence / pause
@@ -1531,8 +1558,8 @@ vpaddq_f32(a, b)   vmaxvq_f32(v) / vminvq_f32(v) / vaddvq_f32(v)
 // NEON entier
 vpaddq_s16 / vmlal_s16 / vabdq_s8 / vqtbl1q_u8 / vrev32q_u8 / vrev64q_u8
 
-// Produit scalaire (dot-product)
-vdotq_s32(a, b) / vdotq_u32(a, b)
+// Produit scalaire (avec accumulation : acc + dot(a, b))
+vdotq_s32(acc, a, b) / vdotq_u32(acc, a, b)
 
 // Cryptographie
 vaeseq_u8 / vaesmcq_u8 / vaesdq_u8
@@ -1542,16 +1569,20 @@ vmull_p64
 // Atomiques LSE
 ldadd_i64 / swp_i64 / cas_i64
 
-// Registres système
+// Registres système et exceptions
 read_id_aa64isar0_el1 / isar1 / pfr0
 read_cntvct_el0 / cntfrq_el0
+read_tpidr_el0 / write_tpidr_el0
+read/write_{ttbr0,ttbr1,sctlr,tcr,mair,vbar}_el1 / read_{esr,far}_el1
+eret / hvc / smc
 
 // Barrières mémoire
 dmb_sy / dmb_ish / dmb_ishst / dmb_ishld
 dsb_sy / isb
 
-// Cache
-dc_cvac / dc_civac / ic_ivau
+// Cache et TLB
+dc_cvac / dc_civac / dc_ivac / dc_cvau / ic_ivau / ic_iallu
+tlbi_vmalle1 / tlbi_vaae1 / tlbi_vmalle1is
 
 // Indications
 yield_cpu / wfi / wfe / sev
@@ -1564,9 +1595,11 @@ yield_cpu / wfi / wfe / sev
 linux_x86_64_start()                 linux_aarch64_start()
 baremetal_x86_64_start()             baremetal_aarch64_start()
 
-// Prologues / épilogues d'interruption
+// Prologues / épilogues d'interruption et contrôle des interruptions
 x86_64_interrupt_prologue() / epilogue / error_prologue
 aarch64_exception_prologue() / epilogue
+disable_interrupts() / restore_interrupts(flags) / enable_interrupts()
+interrupts_enabled() -> Bool / save_and_disable_interrupts() -> UInt64
 ```
 
 ---
@@ -1577,4 +1610,4 @@ aarch64_exception_prologue() / epilogue
 - **[math](/fr/docs/stdlib/math)** — couches libm, tenseurs et GPU bâties sur ces intrinsèques.
 - **[mem](/fr/docs/stdlib/mem)** — CBGR (références générationnelles à capacités) utilise les intrinsèques atomiques et mémoire.
 - **[sys](/fr/docs/stdlib/sys)** — les intrinsèques d'appels système pilotent les opérations de la plateforme.
-- **[Langage → attributs](/fr/docs/language/attributes)** — `@llvm_only`, `@requires_runtime`, `@target_feature`.
+- **[Langage → attributs](/fr/docs/language/attributes)** — `@llvm_only`, `@intrinsic`, `@target_feature`.

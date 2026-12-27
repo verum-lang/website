@@ -4,7 +4,7 @@ title: "API リファレンス — イベント"
 description: "Event、KeyEvent、MouseEvent、ResizeEvent、EventStream、AsyncEventStream、InputParser、Modifiers。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "aac59e775db29994"
+canonicalSha256: "55e18813ed3398fc"
 slug: "/ja/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "Event 型、ANSI InputParser、および同期／非同期イベントストリームは core.term.event に実装されています。INVENTORY.md では core-tests/term/event/{keys, types} が未検証のままとなっています。"
@@ -101,7 +101,7 @@ Kitty キーボードプロトコルが報告するメディアキーや単独�
 ## `Modifiers` {#modifiers}
 
 ```verum
-public type Modifiers is { bits: UInt8 };
+public type Modifiers is { public bits: UInt8 };
 ```
 
 | メソッド | シグネチャ |
@@ -145,12 +145,12 @@ SGR デコーダはボタンコードと 1 始まりの正の座標 2 つを受�
 
 ```verum
 public type ResizeEvent is {
-    columns: Int,
-    rows: Int,
+    public columns: Int,
+    public rows: Int,
 };
 ```
 
-`ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent` で構築します。
+`ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent` で構築し、公開フィールドまたは `columns(&self) -> Int` と `rows(&self) -> Int` で寸法を読み取ります。
 
 ## `InputParser` {#inputparser}
 

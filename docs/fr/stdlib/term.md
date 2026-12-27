@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities et core-tests/term/app/accessibility sont complete, core-tests/term/app/command est stable, core-tests/term/raw/escape et core-tests/term/layout/constraint disposent d’une couverture partielle, et core-tests/term/style/color dispose d’une couverture regression-only sous l’interpréteur ; les autres suites d’événements, de rendu, de widgets et de boucle d’application restent non vérifiées."
 locale: "fr"
 canonicalId: "stdlib/term"
-canonicalSha256: "422ebe3a7f64b429"
+canonicalSha256: "c1cbe0bb51882dc3"
 slug: "/fr/docs/stdlib/term"
 ---
 
@@ -18,7 +18,7 @@ slug: "/fr/docs/stdlib/term"
 Couche 6  Framework applicatif    Model, run, run_async, Command, Subscription, invites, zones OSC 133
 Couche 5  Bibliothèque de widgets 19 widgets (Block, Paragraph, SelectableList, Table, TextArea, Dropdown, Split, ...)
 Couche 4  Moteur de mise en page  Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout
-Couche 3  Moteur de rendu         Cell, Buffer, Frame, DiffRender, Viewport, Terminal
+Couche 3  Moteur de rendu         Cell, Buffer, Frame, flush_diff, Viewport, Terminal
 Couche 2  Style et couleur        Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Couche 1  Système d’événements    Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Couche 0  E/S brutes du terminal  RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
@@ -31,7 +31,7 @@ Couche 0  E/S brutes du terminal  RawTerminal, TerminalMode, TerminalSize, Escap
 `RawTerminal` est un protocole étendant `Read + Write`, implémenté par `PosixTerminal` (Linux/macOS) et `WindowsTerminal` (Windows). `Terminal.backend_mut()` emprunte exclusivement le backend actif.
 
 - Sous Windows, la construction de `WindowsTerminal` interroge les modes de console stdin/stdout et renvoie `StreamError` si l’un des handles est redirigé ; les écritures en tampon reprennent au premier octet non acquitté après un vidage partiel.
-- Sous macOS, `core.term.raw.get_terminal_size(fd)` lit la grille de la fenêtre (renvoyant `Maybe.None` pour des dimensions en pixels nulles et `StreamError` lorsque non pris en charge).
+- Sous Linux et macOS, `core.term.raw.get_terminal_size(fd)` lit la grille de la fenêtre (renvoyant `Maybe.None` pour des dimensions en pixels nulles et `StreamError` lorsque non pris en charge).
 - `core.term.raw.screen.query_cursor_position(fd)` envoie DSR et renvoie des coordonnées `(row, column)` indexées à partir de zéro (requiert le mode brut ; renvoie `InvalidData` sur des réponses mal formées ou expire après 100 ms).
 - `core.term.raw.query_background_color(fd)` envoie OSC 11 et renvoie `Maybe<QueryRgb>` (champs `r`, `g`, `b` sur 8 bits) sous la même échéance, en acceptant les terminateurs BEL ou ST.
 
@@ -97,8 +97,8 @@ public type KeyCode is
 
 public type KeyEventKind is Press | Release | Repeat;
 
-public type Modifiers is { bits: UInt8 };
-// Constantes : Modifiers.SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
+public type Modifiers is { public bits: UInt8 };
+// Constantes : Modifiers.NONE, .SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
 // Méthodes   : m.contains(flag) -> Bool, m.is_empty() -> Bool
 
 public type MouseEvent is {
@@ -243,7 +243,7 @@ fn render_line() -> Text {
 
 - `Buffer.set_string` écrit automatiquement les graphèmes multi-colonnes et les cellules de continuation et renvoie la colonne suivante. Vérifiez `in_bounds(x, y)` avant d’indexer des coordonnées non fiables.
 - `Frame` expose `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer` et `set_cursor(x, y)`.
-- `Viewport` sélectionne `Fullscreen`, `Inline { height }` ou `Fixed { area }`. `Terminal.new()` ouvre le terminal et `draw` calcule le différentiel entre la nouvelle image et le tampon frontal en utilisant la sortie synchronisée (Mode 2026) lorsqu’elle est prise en charge.
+- `Viewport` sélectionne `Fullscreen`, `Inline { height }` ou `Fixed { area }`. `Terminal.new()` ouvre le terminal et `draw` calcule le différentiel entre la nouvelle image et le tampon frontal, encadré par une sortie synchronisée (Mode 2026 : `begin_sync()` / `end_sync()`).
 
 ---
 
@@ -284,7 +284,7 @@ Notez que `Widget.render` emprunte `&self` tandis que `StatefulWidget.render` co
 
 ### Les 19 widgets intégrés {#all-19-built-in-widgets}
 
-Réexportés à la fois depuis `core.term.widget` et `core.term` (avec quatre alias de réexportation courts : `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`) :
+Les 19 structures de widgets et leurs types d’état sont réexportés à la fois depuis `core.term.widget` et `core.term` (avec quatre alias courts : `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split` ; les noms complets `TextSpan`, `TableRow`, `TermGauge` résident dans leurs sous-modules feuilles, et les énumérations associées telles que `CanvasMode` résident dans `core.term.widget`) :
 
 | Widget | Type d’état | Constructeurs clés et remarques |
 | --- | --- | --- |
@@ -309,7 +309,7 @@ Réexportés à la fois depuis `core.term.widget` et `core.term` (avec quatre al
 | `Notification` | Sans état | `Notification.info(msg)` / `.warning(msg)` / `.error(msg)` / `.success(msg)`, `.title(t).width(40)` |
 
 :::note{title="Désambiguïsation de nom : TextSpan vs Span"}
-Dans `core.term.widget.paragraph`, le type de segment stylé en ligne se nomme `TextSpan` (réexporté en tant que `Span` par `core.term.widget` et `core.term`). Comme `core.meta.span.Span` et `core.tracing.data.Span` partagent le nom court `Span`, préférez monter `TextSpan` depuis `core.term.widget.paragraph` lorsque vous combinez du code TUI avec les modules de traçage ou méta.
+Dans `core.term.widget.paragraph`, le type de segment stylé en ligne se nomme `TextSpan` (réexporté en tant que `Span` par `core.term.widget` et `core.term`). Comme `core.tracing.data.Span` partage le nom court `Span`, préférez monter `TextSpan` depuis `core.term.widget.paragraph` lorsque vous combinez du code TUI avec les modules de traçage.
 :::
 
 ---
@@ -321,20 +321,20 @@ La Couche 6 implémente The Elm Architecture (TEA) : `Model`, `Command<Msg>`, `S
 ```verum
 public type Model is protocol {
     type Msg;
-    fn init(&self) -> Command<Self.Msg>;
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;
-    fn subscriptions(&self) -> Subscription<Self.Msg>;
-    fn on_quit(&mut self);
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
 - **Constructeurs de commandes** (fonctions libres dans `core.term.app`) : `none()`, `perform(f)`, `task(fut)`, `batch(cmds)`, `sequence(cmds)`, `tick(delay, f)`, `quit()`.
 - **Constructeurs d’abonnements** (fonctions libres dans `core.term.app`, munies d’alias lorsque les noms entrent en collision avec `Command`) : `sub_none()`, `interval(period, f)`, `every(period, f)`, `once(delay, f)`, `sub_from_stream(stream)`, `sub_batch(subs)`.
 - **Points d’entrée** :
-  - `run<M: Model>(model: M) -> IoResult<()>` — point d’entrée synchrone pilotant le runtime asynchrone en interne.
-  - `run_async<M: Model>(model: M) -> IoResult<()>` — point d’entrée asynchrone pour une intégration aux côtés d’autres futures via `select` ou `join`.
+  - `run<M: Model>(model: M) -> IoResult<()>` — point d’entrée synchrone exécutant la boucle de scrutation coopérative (file `AppPlan` scrutée avec `noop_context()` + `EventStream` synchrone).
+  - `run_async<M: Model>(model: M) -> IoResult<()>` — enveloppe `async fn` déléguant à la même boucle de scrutation synchrone (bloque actuellement le thread appelant sans céder la main à un exécuteur externe).
 
 ### Exemple complet de compteur {#complete-counter-example}
 
@@ -425,10 +425,13 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 
 | Sous-module | Statut | Suite de conformité |
 | --- | --- | --- |
+| `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
+| `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
+| `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
 | `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
 | `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.{event, render, widget, app}` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.{event, render, widget}` et reste de `core.term.app` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## Voir aussi {#see-also}
 

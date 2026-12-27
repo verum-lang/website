@@ -7,7 +7,7 @@ status_detail: "Les tests unitaires sous l’interpréteur couvrent ExitCode, Pa
 slug: "/fr/docs/stdlib/cli"
 locale: "fr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "50ea6a9b273df2e1"
+canonicalSha256: "0ff223eb4cb0b9c6"
 ---
 
 # `core.cli` — framework CLI déclaratif {#core-cli-declarative-cli-framework}
@@ -398,7 +398,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Élément | Signature / Variantes | Rôle |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, ainsi que les accesseurs `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Configuration de session (par défaut : invite `"<app_name>> "`, historique activé avec plafond `1000`, `verbose_errors = false`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, ainsi que les accesseurs `prompt()`, `enable_history()`, `history_max()`, `verbose_errors()` | Configuration de session (par défaut : invite `"<app_name>> "`, historique activé avec plafond `1000`, `verbose_errors = false`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Tampon d’historique en session |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Classification d’une ligne d’entrée brute |
 | `classify` | `fn(line: &Text) -> LineAction` | Reconnaît `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`, ou transmet les jetons argv |
@@ -431,7 +431,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - Chaque membre d’`ArgGroup` nomme un drapeau long existant.
 - Aucun drapeau requis n’est directement en `conflicts_with` avec un autre drapeau requis.
 
-Types : `Severity` (`Error`, `Warning`, `Info`), `Finding` (accesseurs `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
+Types : `Severity` (`Error`, `Warning`, `Info`), `Finding` (accesseurs `severity(&self) -> &Severity`, `where_(&self) -> &Text`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Solveur SAT propositionnel (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

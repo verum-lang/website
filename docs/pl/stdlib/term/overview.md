@@ -4,7 +4,7 @@ title: Przegląd
 description: Framework TUI języka Verum — siedem warstw od surowego terminala po środowisko uruchomieniowe aplikacji.
 locale: "pl"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "698e4cf80d340f98"
+canonicalSha256: "17a2bfd7647e07e0"
 slug: "/pl/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities oraz core-tests/term/app/accessibility mają status complete, core-tests/term/app/command ma status stable, core-tests/term/raw/escape oraz core-tests/term/layout/constraint mają częściowe pokrycie, a core-tests/term/style/color ma wyłącznie pokrycie regression-only w interpreterze; pozostałe podmoduły TUI pozostają niezweryfikowane."
@@ -33,13 +33,13 @@ flowchart TB
 | Obszar | Verum `core.term` |
 |---|---|
 | **Asynchroniczność** | `Command.Async(Heap<dyn AppFuture<Msg>>)` oraz `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`) działają kooperacyjnie w pętli aplikacji równolegle z wejściem terminala. |
-| **Anulowanie** | Po `Command.Quit` lub `Ctrl+C` aktywne plany poleceń i subskrypcji są zwalniane, uruchamia się `model.on_quit()`, a `Terminal.restore()` przywraca kursor, ekran alternatywny i tryb surowy. |
+| **Anulowanie** | Po `Command.Quit` lub `Ctrl+C` aktywne plany poleceń i subskrypcji przestają być odpytywane, uruchamia się `model.on_quit()`, `Terminal.restore()` przywraca kursor, ekran alternatywny i tryb surowy, a oczekujące plany są zwalniane po zakończeniu pętli. |
 | **Unicode** | Kursor i szerokość oparte na klastrach grafemów (przybliżenie UAX #11 / UAX #29 / UTS #51) — obsługuje szerokie znaki CJK, znaki łączące, sekwencje ZWJ, nadpisania prezentacji VS15/VS16 oraz flagi wskaźników regionalnych. |
 | **Układ** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Level 1 (`FlexLayout`) i CSS Grid Level 1 (`GridLayout`), a także skróty oraz punkty przerwania szerokości. |
 | **Style** | Percepcyjne skalowanie kolorów w dół w przestrzeni CIELAB; TrueColor → 256 → 16 bez zauważalnego dryfu barw. |
 | **Grafika** | Kitty, Sixel, iTerm2 oraz tryb zapasowy Braille'a — wykrywane automatycznie na podstawie `TermCapabilities`. |
 | **Renderowanie różnicowe** | Podwójne buforowanie, szybkie pomijanie na poziomie wierszy, minimalizacja ruchów kursora, wyjście zsynchronizowane (tryb 2026). |
-| **Mysz / wklejanie / fokus** | Rozszerzona mysz SGR, wklejanie w nawiasach (tryb 2004), zdarzenia fokusu (tryb 1004). |
+| **Mysz / wklejanie / fokus** | Rozszerzona mysz SGR, zdarzenia fokusu (tryb 1004), dekodowanie wklejania OSC 52 oraz `RawTerminal.set_bracketed_paste(Bool)` (przełącznik trybu 2004; ramkowanie CSI `200~`/`201~` nie jest jeszcze parsowane przez `InputParser`). |
 | **Schowek** | Odczyt i zapis OSC 52, wbudowany w `core.term.raw.clipboard`. |
 | **Dostępność** | Strefy semantyczne OSC 133 (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 

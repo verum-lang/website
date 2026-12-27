@@ -7,7 +7,7 @@ status_detail: "直譯器單元測試涵蓋了 core.cli.error 中的 ExitCode、
 slug: "/zh-tw/docs/stdlib/cli"
 locale: "zh-tw"
 canonicalId: "stdlib/cli"
-canonicalSha256: "50ea6a9b273df2e1"
+canonicalSha256: "0ff223eb4cb0b9c6"
 ---
 
 # `core.cli` — 宣告式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -398,7 +398,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | 項目 | 簽章／變體 | 用途 |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`、`with_prompt(p: Text)`、`with_history(Bool)`、`with_history_max(Int)`、`with_verbose_errors(Bool)`，加上存取函式 `prompt()`、`history_enabled()`、`history_max()`、`verbose_errors()` | 工作階段組態（預設：提示字元 `"<app_name>> "`、啟用歷史記錄且上限為 `1000`、`verbose_errors = false`） |
+| `ReplConfig` | `new(app_name: Text)`、`with_prompt(p: Text)`、`with_history(Bool)`、`with_history_max(Int)`、`with_verbose_errors(Bool)`，加上存取函式 `prompt()`、`enable_history()`、`history_max()`、`verbose_errors()` | 工作階段組態（預設：提示字元 `"<app_name>> "`、啟用歷史記錄且上限為 `1000`、`verbose_errors = false`） |
 | `ReplState` | `new(cfg: ReplConfig)`、`push_history(&mut self, line: Text)`、`history(&self) -> &List<Text>` | 工作階段內的歷史記錄緩衝區 |
 | `LineAction` | `Quit`、`Skip`、`ShowHelp`、`ShowHistory`、`Forward(List<Text>)` | 原始輸入行的分類 |
 | `classify` | `fn(line: &Text) -> LineAction` | 辨識 `:exit`/`:quit`/`:q`、`:help`/`?`、`:history`/`:h`，或轉送已分詞的 argv |
@@ -431,7 +431,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - 每個 `ArgGroup` 成員皆指涉一個已存在的長旗標。
 - 沒有必填旗標直接與另一個必填旗標發生 `conflicts_with` 衝突。
 
-型別：`Severity`（`Error`、`Warning`、`Info`）、`Finding`（存取函式 `severity(&self) -> &Severity`、`where_(&self) -> &List<Text>`、`message(&self) -> &Text`）、`VerificationReport`（`empty()`、`findings(&self) -> &List<Finding>`、`is_clean()`、`to_text()`）。
+型別：`Severity`（`Error`、`Warning`、`Info`）、`Finding`（存取函式 `severity(&self) -> &Severity`、`where_(&self) -> &Text`、`message(&self) -> &Text`）、`VerificationReport`（`empty()`、`findings(&self) -> &List<Finding>`、`is_clean()`、`to_text()`）。
 
 ### 命題式 SAT 求解器（`core.cli.sat`） {#propositional-sat-solver-core-cli-sat}
 

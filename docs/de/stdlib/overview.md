@@ -4,7 +4,7 @@ title: Überblick über die Standardbibliothek
 description: "Eine kohärente Verum-Standardbibliothek — 53 Kernmodule in einer 9-Ringe-Abhängigkeitshierarchie, schneller Aufgabenindex, semantische Typen und Laufzeitverfügbarkeit."
 locale: "de"
 canonicalId: "stdlib/overview"
-canonicalSha256: "0e42e13cea911355"
+canonicalSha256: "6f46668f5179ba89"
 slug: "/de/docs/stdlib/overview"
 ---
 
@@ -12,7 +12,7 @@ slug: "/de/docs/stdlib/overview"
 
 Verum liefert **eine** Standardbibliothek aus — **`core`** — geschrieben in Verum und kompiliert in ein eingebettetes vorkompiliertes VBC-Archiv (`runtime.vbca`). Es gibt **keine Trennung zwischen `core` und `std`**: Grundvokabular (`Maybe`, `Result`, `List`, `Text`), direkte Betriebssystem-Schnittstellen, strukturierte Nebenläufigkeit, Netzwerk, Datenbanken, Kryptografie, reine Verum-Mathematik (als Ersatz für `libm` der libc) und Verifikationsprimitive leben gemeinsam unter `core/`.
 
-Statt Bibliotheken entlang einer Allokator-Grenze aufzuspalten, organisiert Verum Fähigkeiten über `@cfg(runtime = "...")`-Profile (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` und `no_runtime`) und lädt Module verzögert aus `runtime.vbca` anhand der Erreichbarkeit aus Ihrem `mount`-Graphen.
+Statt Bibliotheken entlang einer Allokator-Grenze aufzuspalten, organisiert Verum Fähigkeiten über `@cfg(runtime = "...")`-Profile (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` und `no_runtime` (`"none"`)) und lädt Module verzögert aus `runtime.vbca` anhand der Erreichbarkeit aus Ihrem `mount`-Graphen.
 
 ```verum
 mount core.time.Duration;
@@ -293,12 +293,12 @@ Konsultieren Sie die [Statuskonvention](/de/docs/stdlib/status-convention) und d
 ## Standardbibliothek durchsuchen {#browsing-the-stdlib}
 
 ```bash
-verum doc --open core              # HTML-Dokumentation generieren und öffnen
+verum doc --open                   # HTML-Dokumentation für das aktuelle Projekt generieren und öffnen
 verum doc --format json            # maschinenlesbare Ausgabe
 ```
 
 :::warning{title="Unterstützte Flags für verum doc"}
-`verum doc` generiert Dokumentation aus Doc-Kommentaren und unterstützt `--open`, `--format`, `--no-deps` sowie `--document-private-items`. Es gibt keinen Unterbefehl `verum api` und kein Flag `--search` bei `verum doc`. Der Quellcode der Standardbibliothek liegt in `core/`.
+`verum doc` dokumentiert das aktuelle Projekt (`verum.toml` + `src/`) aus Doc-Kommentaren, akzeptiert kein positionales Modul-Argument und unterstützt `--open`, `--format`, `--no-deps` sowie `--document-private-items`. Es gibt keinen Unterbefehl `verum api` und kein Flag `--search` bei `verum doc`. Der Quellcode der Standardbibliothek liegt in `core/`.
 :::
 
 ## Status-Badge-System der Standardbibliothek {#stdlib-status-badge-system}

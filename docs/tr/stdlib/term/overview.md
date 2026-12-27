@@ -4,7 +4,7 @@ title: Genel bakış
 description: "Verum TUI çerçevesi — ham terminalden uygulama çalışma zamanına kadar yedi katman."
 locale: "tr"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "698e4cf80d340f98"
+canonicalSha256: "17a2bfd7647e07e0"
 slug: "/tr/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities ve core-tests/term/app/accessibility complete durumdadır, core-tests/term/app/command stable durumdadır, core-tests/term/raw/escape ve core-tests/term/layout/constraint yorumlayıcı altında kısmi kapsama, core-tests/term/style/color ise yalnızca regresyon kapsamına sahiptir; kalan TUI alt modülleri doğrulanmamıştır."
@@ -33,13 +33,13 @@ flowchart TB
 | Alan | Verum `core.term` |
 |---|---|
 | **Asenkron** | `Command.Async(Heap<dyn AppFuture<Msg>>)` ve `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`), terminal girdisinin yanında uygulama döngüsü içinde işbirlikçi biçimde adımlanır. |
-| **İptal** | `Command.Quit` veya `Ctrl+C` üzerine etkin komut ve abonelik planları düşürülür, `model.on_quit()` çalışır ve `Terminal.restore()` imleci, alternatif ekranı ve ham kipi geri yükler. |
+| **İptal** | `Command.Quit` veya `Ctrl+C` üzerine etkin komut ve abonelik planlarının yoklanması durdurulur, `model.on_quit()` çalışır, `Terminal.restore()` imleci, alternatif ekranı ve ham kipi geri yükler ve döngü döndüğünde bekleyen planlar düşürülür. |
 | **Unicode** | Grafem kümesi imleci ve genişliği (UAX #11 / UAX #29 / UTS #51 yaklaşımı) — CJK geniş karakterlerini, birleştirici işaretleri, ZWJ dizilerini, VS15/VS16 sunum geçersiz kılmalarını ve bölgesel gösterge bayraklarını işler. |
 | **Yerleşim** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Level 1 (`FlexLayout`) ve CSS Grid Level 1 (`GridLayout`) ile kısayollar ve genişlik kırılma noktaları. |
 | **Stil** | CIELAB-algısal uyarlanabilir renk indirgeme; TrueColor → 256 → 16 algılanabilir kayma olmadan. |
 | **Grafikler** | Kitty, Sixel, iTerm2 ve Braille geri dönüşü — `TermCapabilities` üzerinden otomatik algılanır. |
 | **Fark işleme (Diff)** | Çift ara bellekli, satır düzeyinde hızlı atlama yolu, imleç hareketi en aza indirme, eşzamanlı çıktı (Mode 2026). |
-| **Fare / yapıştırma / odak** | SGR genişletilmiş fare, köşeli parantezli yapıştırma (Mode 2004), odak olayları (Mode 1004). |
+| **Fare / yapıştırma / odak** | SGR genişletilmiş fare, odak olayları (Mode 1004), OSC 52 yapıştırma kod çözmesi ve `RawTerminal.set_bracketed_paste(Bool)` (Mode 2004 anahtarı; CSI `200~`/`201~` çerçevelemesi henüz `InputParser` tarafından ayrıştırılmamaktadır). |
 | **Pano** | `core.term.raw.clipboard` içine yerleşik OSC 52 okuma ve yazma. |
 | **Erişilebilirlik** | OSC 133 anlamsal bölgeler (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 

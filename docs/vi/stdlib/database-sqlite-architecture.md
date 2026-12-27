@@ -6,7 +6,7 @@ status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần 
 sidebar_position: 2
 locale: "vi"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e0baf059e6ff7e9d"
+canonicalSha256: "4de66faa2ad521bb"
 slug: "/vi/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -29,12 +29,12 @@ tham khảo bên ngoài nào khác):
 | Tầng | Trách nhiệm | Hợp đồng hướng lên tầng phía trên |
 |------|-------------|-----------------------------------|
 | L0 | VFS — mở tệp / pread / pwrite / fsync / khóa | I/O trang ở mức byte trên một tệp ảo |
-| L1 | Pager — bộ đệm trang, chế độ nhật ký (rollback hoặc WAL), CRC | các handle `Page` định kiểu kèm bảo đảm tổng kiểm (checksum) |
-| L2 | Bộ mã hóa bản ghi — varint, bố cục cột, ái lực kiểu (type affinity) | `Row` ↔ các byte bản ghi thô |
-| L3 | B-tree — các trang chỉ mục, cân bằng, quét theo khoảng | `Btree<K, V>` định kiểu với con trỏ + chèn/xóa |
-| L4 | VDBE — trình thông dịch mã byte, tệp thanh ghi | luồng opcode → luồng hàng |
-| L5 | Trình biên dịch — SQL → chương trình VDBE | `Statement` từ `Text` SQL |
-| L6 | Phiên (Session) — trạng thái đa câu lệnh, điểm lưu (savepoint), hook | góc nhìn `Connection` theo phạm vi phiên |
+| L1 | Pager — bộ đệm trang, chế độ nhật ký (rollback hoặc WAL), CRC | các handle `PageFrame` định kiểu kèm bảo đảm tổng kiểm (checksum) |
+| L2 | Bộ mã hóa bản ghi — varint, bố cục cột, ái lực kiểu (type affinity) | bộ mã hóa tiêu đề `SerialType` + quy tắc ái lực/đối chiếu |
+| L3 | B-tree — các trang chỉ mục, cân bằng, quét theo khoảng | `Btree` + `BtreeCursor` + các hàm trợ giúp bố cục ô/trang |
+| L4 | VDBE — trình thông dịch mã byte, tệp thanh ghi | luồng `Opcode` (`VdbeProgram`) → luồng hàng |
+| L5 | Trình biên dịch — SQL → chương trình VDBE | `VdbeProgram` từ `Text` SQL |
+| L6 | Phiên (Session) — trạng thái đa câu lệnh, điểm lưu (savepoint), hook | góc nhìn `SqliteNativeConnection` theo phạm vi phiên |
 | L7 | API công khai — `Database`, `PreparedStatement` | bề mặt mà mọi người dùng đều liên kết vào |
 
 ## Toàn cảnh kiến trúc {#bird-s-eye}
@@ -46,7 +46,7 @@ tham khảo bên ngoài nào khác):
                 └──────────────┬───────────────┘
                                ▼
                 ┌──────────────────────────────┐
-                │  L6  Phiên (Session)         │  Connection, SchemaCache,
+                │  L6  Phiên (Session)         │  SqliteNativeConnection, SchemaCache,
                 │     (trạng thái mỗi kết nối) │  cầu nối tới/từ con trỏ L4
                 └──────────────┬───────────────┘
                                ▼
@@ -56,7 +56,7 @@ tham khảo bên ngoài nào khác):
                 └──────────────┬───────────────┘
                                ▼
                 ┌──────────────────────────────┐
-                │  L4  VDBE                    │  Program, Register,
+                │  L4  VDBE                    │  VdbeProgram, Register,
                 │     (máy ảo mã byte)         │  bảng Cursor
                 └──────────────┬───────────────┘
                                ▼
@@ -96,12 +96,12 @@ hay SQL — chỉ có tệp và byte.
 
 | Tệp | Mục đích |
 |-----|----------|
-| `vfs_protocol.vr` | Định nghĩa giao thức `VfsProtocol` (open/delete/access/full_pathname/randomness/sleep/current_time) cùng trường bit `OpenFlags`, enum `AccessKind`, `VfsError` |
+| `vfs_protocol.vr` | Định nghĩa giao thức `VfsProtocol` (`open`/`delete`/`access`/`full_pathname`/`random_bytes`/`current_time`/`get_last_error`/`sleep_us`) cùng trường bit `OpenFlags`, enum `AccessKind`, `VfsError` |
 | `file_vfs.vr` | Bản triển khai VFS đồng bộ dựa trên tệp dùng chung làm nền cho các bộ điều hợp nền tảng |
-| `posix_vfs.vr` | Backend Linux và macOS (`@cfg(any(target_os = "linux", target_os = "macos"))`); `pread`/`pwrite`/`fsync`/`fdatasync`, khóa tư vấn POSIX qua `core.sys.locking` và `core.sys.durability` |
+| `posix_vfs.vr` | Backend Linux và macOS (`@cfg(any(target_os = "linux", target_os = "macos"))`); tái xuất `file_vfs.{FileVfs as PosixVfs, DatabaseFile as PosixFile}` trên `core.sys.common` và các mô-đun syscall/`libSystem` theo nền tảng |
 | `win32_vfs.vr` | Backend Windows (`@cfg(target_os = "windows")`); tái xuất `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` |
 | `memdb_vfs.vr` | Hiện thực thuần RAM cho cơ sở dữ liệu `:memory:` và các lần chạy DST. Kho lưu trữ khối căn chỉnh theo trang; tất định |
-| `mock_vfs.vr` | Backend chèn lỗi. `pwrite_returns_short`, `fsync_fails`, độ trễ được lập lịch — dùng cho kiểm thử mô phỏng tất định |
+| `mock_vfs.vr` | Backend chèn lỗi (`inject_crash_after_fsync`, `inject_partial_write`, `set_disk_full_after`, `power_cycle`, `num_blobs`) — dùng cho kiểm thử mô phỏng tất định |
 | `locking.vr` | Máy trạng thái khóa mức tệp năm trạng thái của SQLite (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) cùng các độ lệch byte quen thuộc `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
 | `shm.vr` | Các phân đoạn WAL-index cục bộ theo tiến trình kèm ánh xạ vùng và khóa tư vấn |
 | `clock.vr` | Các bề mặt `xCurrentTime` / `xCurrentTimeInt64`; xem danh mục `vfs_xcurrenttime_api` |
@@ -117,8 +117,8 @@ trong suốt vòng đời của kết nối.
 **Các bất biến.**
 - Một handle tệp không bao giờ sống lâu hơn thực thể VFS của nó.
 - Các bước chuyển đổi khóa tuân theo chuỗi tuyến tính trong `locking.vr`;
-  các bước nhảy không hợp lệ (ví dụ `SHARED → EXCLUSIVE` trực tiếp) sẽ panic ở chế độ debug,
-  trả về `VfsError` ở chế độ release.
+  các bước nhảy không hợp lệ (ví dụ `SHARED → EXCLUSIVE` trực tiếp) trả về
+  `Result.Err(VfsError { kind: InvalidArgument, ... })`.
 - `xRandomness` phải tạo ra các byte không tất định cho mục đích sản xuất;
   danh mục `vfs_xrandomness_api` phân loại các nguồn theo chất lượng để
   `PosixVfs` dùng cho sản xuất từ chối nguồn entropy giả lập hoặc chất lượng thấp.
@@ -137,7 +137,7 @@ checkpoint. Mọi thành phần phía trên L1 chỉ nhìn thấy trang — khô
 
 | Tệp | Mục đích |
 |-----|----------|
-| `pager.vr` | Bề mặt công khai — `Pager.read_page(pgno)`, `Pager.write_page(pgno, bytes)`, `Pager.begin_tx`, `Pager.commit`, `Pager.rollback` |
+| `pager.vr` | Bề mặt công khai — `PageFrame`, `pager_read`, `pager_write`, `pager_flush`, `pager_commit`, `pager_write_sync`, `pager_close` |
 | `actor.vr` | Pager chạy như một actor được giám sát. Các luồng đọc đồng thời chia sẻ một ảnh chụp nhanh (snapshot); các thao tác ghi được tuần tự hóa qua hộp thư (mailbox) |
 | `page_cache.vr` | Bộ đệm LRU chứa các bộ đệm trang sở hữu riêng. Dấu thế hệ (generation stamp) làm mất hiệu lực các mục cũ. Các trang được ghim (pinned) và các trang bẩn (dirty) hiện tại vẫn lưu trú cho đến khi có thể được giải phóng. |
 | `db_header.vr` | Phần đầu tệp cơ sở dữ liệu SQLite dài 100 byte (`magic`, `page_size`, `file_change_counter`, `database_size`, `freelist_trunk`, `application_id` tại offset 68, `user_version` tại offset 60, v.v.). Các offset gắn chặt với các danh mục `application_id_pragma` và `user_version_pragma` |
@@ -190,25 +190,26 @@ chúng trở lại.
 | `varint.vr` | Bộ mã hóa varint của SQLite (1..9 byte; bit cao biểu thị tiếp nối). Đã kiểm thử khứ hồi đối chiếu với các vector C-SQLite trong `varint_roundtrip.vr` |
 | `affinity.vr` | Bộ phân loại ái lực kiểu (TEXT / NUMERIC / INTEGER / REAL / BLOB); phản chiếu danh mục `affinity_matrix_api` |
 | `type_coercion.vr` | Chuyển đổi ngầm định theo ái lực (TEXT→NUMERIC cho số học; INTEGER→TEXT cho phép nối); bộ phân loại 7 nhánh |
-| `collation.vr` | Giao thức `Collation`; đi kèm sẵn BINARY, NOCASE, RTRIM trong cây mã nguồn |
+| `collation.vr` | Struct bản ghi `Collation` (`CollationKind`, `UserCollationFn`, `CollationRegistry`); đi kèm sẵn BINARY, NOCASE, RTRIM trong cây mã nguồn |
 | `strict.vr` | Thực thi kiểu cột cho bảng STRICT; từ chối các giá trị không khớp với kiểu đã khai báo |
 | `mod.vr` | Các tái xuất công khai |
 
-**Ranh giới hướng lên.** `Record` — một hàng bất biến, cùng
-`RecordBuilder` để lắp ghép. L3 lưu trữ các bản ghi bên trong các ô (cell) của b-tree.
+**Ranh giới hướng lên.** `SerialType`, `RecordError`, `encode_record_header`
+và `decode_record_header` (cùng các bộ phân loại varint, ái lực, đối chiếu và
+kiểu strict) — L3 và L4 lưu trữ và giải mã phần tải bản ghi bên trong các ô
+của b-tree.
 
 **Các bất biến.**
-- Khứ hồi: `decode(encode(r)) ≡ r` với mọi bản ghi hợp lệ về cấu trúc
-  (được bao phủ bởi bộ kiểm thử thuộc tính L2 record).
+- Khứ hồi: `decode_record_header(encode_record_header(ts))` khôi phục lại `ts`
+  cho mọi `List<SerialType>` hợp lệ (được bao phủ bởi bộ kiểm thử thuộc tính L2 record).
 - Varint không bao giờ tạo ra bản mã dài hơn 9 byte; không bao giờ
   ngắn hơn dạng tối thiểu chuẩn tắc.
 - Chế độ Strict từ chối một giá trị khi và chỉ khi phép ép kiểu ái lực
   lẽ ra đã làm thay đổi giá trị đó.
 
-**Các danh mục ghim hành vi.** `varint_encode_api`,
-`serial_type_api`, `affinity_matrix_api`,
-`numeric_affinity_coerce_api`, `collation_policy_api`,
-`text_to_int_strict_api`.
+**Các danh mục ghim hành vi.** `serial_type_api`,
+`affinity_matrix_api`, `numeric_affinity_coerce_api`,
+`collation_policy_api`, `text_to_int_strict_api`.
 
 ## L3 — B-tree {#l3-b-tree}
 
@@ -221,8 +222,8 @@ Các mô-đun tiêu biểu trong `core/database/sqlite/native/l3_btree/`
 | Tệp | Mục đích |
 |-----|----------|
 | `comparator.vr` | So sánh các rowid 64 bit có dấu và xác định vị trí một khóa hoặc vị trí chèn của nó trên một trang |
-| `btree.vr` | Bề mặt `Btree` công khai — `open_table(rootpgno)`, `cursor_open`, `cursor_close` |
-| `cursor.vr` | `Cursor.seek_ge(key)`, `Cursor.next`, `Cursor.prev`, `Cursor.row()`, `Cursor.insert(key, payload)`, `Cursor.delete()`, `Cursor.close` |
+| `btree.vr` | Bề mặt `Btree` phi tổng quát công khai — `btree_new`, `btree_root_page` |
+| `cursor.vr` | `BtreeCursor` — `cursor_new`, `cursor_root`, `cursor_is_valid`, `cursor_is_at_end`, `cursor_depth`, `cursor_current_page`, `cursor_current_cell` (cầu nối đọc/ghi hàng `op_insert`/`op_delete`/`op_column`/`op_rowid` nằm trong `l4_vdbe/cursor_btree_bridge.vr`) |
 | `page_layout.vr` | Định dạng trang gồm 4 loại ô: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
 | `balance.vr` | Bộ cân bằng 3 chiến lược (Quick / Deeper / Nonroot) theo `btree_balance_strategy` |
 | `overflow.vr` | Chuỗi tràn (overflow chain) phần tải ô. Các ngưỡng cục bộ min/max khớp với công thức trong đặc tả |
@@ -231,8 +232,8 @@ Các mô-đun tiêu biểu trong `core/database/sqlite/native/l3_btree/`
 
 `check_page(page_no, page_bytes, page_start)` báo cáo số hiệu trang đối với phần đầu hoặc mảng con trỏ bị cắt cụt, độ lệch phần đầu không hợp lệ, hoặc con trỏ ô nằm ngoài vùng nội dung đã khai báo. Một loại trang không xác định vẫn giữ nguyên byte thô của nó. Mảng con trỏ được sắp theo thứ tự khóa, nên các độ lệch vật lý của nó có thể tăng hoặc giảm. `check_tree` kiểm tra trang gốc được cung cấp. `check_freelist` đi theo chuỗi thân (trunk chain) của danh sách trống và so sánh số đếm của nó với độ dài đã khai báo.
 
-**Ranh giới hướng lên.** `Cursor` — một vị trí có trạng thái bên trong b-tree;
-mờ đục đối với VDBE ngoại trừ thông qua các phương thức của con trỏ.
+**Ranh giới hướng lên.** `BtreeCursor` — một vị trí có trạng thái bên trong b-tree;
+mờ đục đối với VDBE ngoại trừ thông qua các hàm trợ giúp con trỏ và cầu nối L4.
 
 `binary_search_cells` nhận số lượng ô của một trang đã sắp xếp, một khóa đích và một
 hàm gọi lại đọc khóa ô tại một chỉ mục. Khi khớp (hit), nó trả về chỉ mục đó
@@ -282,7 +283,7 @@ giữ nguyên trang đã lưu.
 Thiết kế B-tree có các bất biến sau.
 - Độ sâu B-tree không bao giờ vượt quá `log_minfanout(table_size)`.
 - Sau `balance()`, mọi trang lá đều có mức lấp đầy ≥ min-local hoặc là trang gốc.
-- Các chuỗi tràn không có chu trình (được mã hóa trong `core.collections.btree`).
+- Các chuỗi tràn không có chu trình (được kiểm tra bởi `l3_btree/overflow.vr`).
 - Thứ tự ô là toàn phần: `key(cell[i]) < key(cell[i+1])` theo bộ đối chiếu
   của trang.
 
@@ -302,11 +303,11 @@ máy ảo thanh ghi SSA; `core/database/sqlite/native/l4_vdbe/opcode.vr`
 
 | Tệp | Mục đích |
 |-----|----------|
-| `program.vr` | Vùng chứa mã byte đã biên dịch — mảng các opcode, nhóm hằng số, ánh xạ tham số, bộ mô tả con trỏ |
-| `opcode.vr` | Enum `Op`. Mỗi biến thể mang toán hạng thanh ghi/đích nhảy được mã hóa nội tuyến |
-| `register.vr` | Kiểu giá trị `Register` — `Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)` cùng các cờ `Mem` từ `vdbe_register_model` |
+| `program.vr` | Vùng chứa `VdbeProgram` đã biên dịch — mảng các opcode, nhóm hằng số, ánh xạ tham số, bộ mô tả con trỏ |
+| `opcode.vr` | Enum `Opcode`. Mỗi biến thể mang toán hạng thanh ghi/đích nhảy được mã hóa nội tuyến |
+| `register.vr` | Kiểu giá trị `Register` — `RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | Bảng con trỏ theo từng câu lệnh — N khe được đánh chỉ mục bởi `cur_idx`; nối tới các con trỏ L3 thông qua `cursor_table.vr` |
-| `interpreter.vr` | Vòng lặp tìm nạp-giải mã-thực thi theo từng bước. `step(&mut VdbeState) → StepResult` trả về `Done` / `Row` / `Yield` / `Error` |
+| `interpreter.vr` | Vòng lặp tìm nạp-giải mã-thực thi theo từng bước. `step(&mut VdbeState) → StepResult` trả về `Done` / `Row` / `Yield` / `ExecError` |
 | `optimizer.vr` | Tối ưu hóa lỗ nhòm (peephole) ở mức mã byte; hiện đang bất hoạt |
 | `mod.vr` | Các tái xuất công khai |
 
@@ -390,7 +391,7 @@ public type StepResult is
 
 **Các danh mục ghim hành vi.** `vdbe_register_model`,
 `vdbe_subprogram_api`, `explain_opcode_dump`,
-`bytecode_vtab_row_shape`, `progress_handler_api`.
+`progress_handler_api`.
 
 ## L5 — Frontend SQL {#l5-sql-frontend}
 
@@ -403,7 +404,7 @@ codegen**.
 | Tệp | Mục đích |
 |-----|----------|
 | `lexer.vr` | Bộ tách token DFA viết tay; tạo ra `Token` kèm span; hiểu từ khóa, định danh, hằng số học, chuỗi nháy đơn, định danh nháy kép, dấu ngoặc vuông, tham số (`?`, `?N`, `:name`, `@name`, `$name`) |
-| `ast.vr` | Toàn bộ AST: `Stmt` 16 biến thể (SELECT / INSERT / UPDATE / DELETE / DDL / TX / PRAGMA / v.v.), `Expr` 30 biến thể, `JoinClause`, `WindowFrame`, `WithClause` |
+| `ast.vr` | Toàn bộ AST: `SqlStatement` (23 biến thể: `SSelect` / `SInsert` / `SUpdate` / `SDelete` / DDL / TX / PRAGMA / v.v.), `Expr` (19 biến thể), `JoinClause` |
 | `parser/stmt.vr` | Điều phối câu lệnh cấp cao nhất |
 | `parser/ddl.vr` | CREATE / DROP / ALTER (bảng, chỉ mục, view, trigger) |
 | `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
@@ -414,7 +415,7 @@ codegen**.
 | `resolver.vr` | Phân giải tên: tham chiếu cột, bí danh bảng, tra cứu lược đồ; tạo ra AST đã phân giải đầy đủ kèm ái lực và kiểu cột |
 | `planner.vr` | Bộ lập kế hoạch dựa trên chi phí. Chọn dùng chỉ mục hay quét tuần tự, thứ tự nối, chiến lược hiện thực hóa. Phản chiếu các danh mục `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
 | `codegen.vr` | Bộ phát mã. Duyệt AST đã phân giải và phát ra các opcode với các đích nhảy có thể tái định vị |
-| `compile.vr` | Trình điều phối đường ống cấp cao nhất — `compile(sql) → Result<Program, CompileError>` |
+| `compile.vr` | Trình điều phối đường ống cấp cao nhất — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | Các tái xuất công khai |
 
 `run_plan_passes(plan, standard_pipeline(), max_iter)` chạy bốn phép viết lại
@@ -479,7 +480,7 @@ Khi một chỉ mục cung cấp một phần của điều kiện `WHERE`, bộ
 các biểu thức SQL còn lại theo thứ tự trong mã nguồn, bao gồm các toán tử,
 tên cột đủ định danh và các truy vấn con của chúng.
 
-**Ranh giới hướng lên.** `Program` (một chương trình VDBE hoàn chỉnh) cùng
+**Ranh giới hướng lên.** `VdbeProgram` (một chương trình VDBE hoàn chỉnh) cùng
 `CompileError` (các chẩn đoán có cấu trúc).
 
 **Các danh mục ghim hành vi.** `numeric_literal_parser_api`,
@@ -558,7 +559,7 @@ bộ đệm lược đồ, trạng thái giao dịch, bộ đệm câu lệnh đ
 
 | Tệp | Mục đích |
 |-----|----------|
-| `connection.vr` | Thực thể tổng hợp `Connection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` + túi pragma theo từng kết nối |
+| `connection.vr` | Thực thể tổng hợp `SqliteNativeConnection`: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + túi pragma theo từng kết nối |
 | `statement.vr` | `PreparedStatement` sở hữu chương trình đã biên dịch, trạng thái thực thi và các ràng buộc tham số |
 | `statement_lifecycle.vr` | Gắn giá trị, bước qua từng hàng, kiểm tra các cột của chúng, đặt lại (reset) hoặc hoàn tất hủy (finalize) một câu lệnh |
 | `schema_cache.vr` | Danh mục trong bộ nhớ của các bảng / chỉ mục / trigger / view; được xây dựng lại khi có DDL; ảnh chụp nhanh theo từng giao dịch |
@@ -619,7 +620,7 @@ trả về `RawMisuse` mà không gọi lại host nữa.
 giữ nguyên định nghĩa đã lưu. `if_not_exists` bảo toàn định nghĩa đầu tiên
 khi bị trùng lặp, và `names()` liệt kê các view theo thứ tự chèn.
 `BuildManifest.has_feature` kiểm tra chính xác tên tính năng được ghi nhận trong
-manifest. Danh mục `feature_lookup` riêng biệt chấp nhận các biến thể chữ hoa chữ thường ASCII.
+manifest. `core.database.sqlite.native.distribution.features.feature_lookup` chấp nhận các biến thể chữ hoa chữ thường ASCII.
 
 Mô-đun `limits` cung cấp trình theo dõi hạn mức (quota) cho các bên gọi có báo cáo mức sử dụng.
 Truyền một chiều (dimension), mức trần và chính sách tới `policy_config`, sau đó đăng ký
@@ -645,7 +646,7 @@ do đó giá trị không được lưu vẫn phân biệt được với khóa 
 handle giữ nguyên số đếm chèn. Một lượt gỡ bỏ thành công
 làm tăng bộ đếm gỡ bỏ thêm một.
 
-**Trạng thái giao dịch.** `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`.
+**Chế độ giao dịch.** `TxState` theo dõi `TxMode ∈ { TmAutocommit, TmDeferred, TmImmediate, TmExclusive }`.
 Các chuyển đổi khớp với ngữ nghĩa kinh điển của SQLite:
 
 ```text
@@ -677,7 +678,7 @@ prepare-step-finalize.
 | `database.vr` | Thực thể tổng hợp `Database`; `open_memory_db`, `open_readonly`, `open_readwrite`, `open_admin`, `open_path*`; bề mặt cấp cao |
 | `transaction.vr` | Handle affine `SqliteTransaction` và `TxKind`. Thao tác theo phạm vi `Database.with_transaction` cùng phiên của nó nằm trong `database.vr`. |
 | `backup.vr` | Sao lưu trực tuyến — `BackupSession` affine, `backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
-| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` cùng `clear_*` / `has_*` |
+| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook`, `clear_commit_hook`, và `has_{commit,rollback,update,authorizer}_hook` |
 | `pragma_api.vr` | `pragma_get` / `pragma_set` định kiểu trên `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }`; các hàm bao định hình `pragma_get_int` / `_text` / `_bool` |
 | `blob.vr` | I/O BLOB tăng dần — `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
 | `typed_connection.vr` | `TypedConnection<C>`, các hàm tạo trong bộ nhớ và dựa trên tệp, cùng cơ chế thu hẹp năng lực |
@@ -703,10 +704,12 @@ kết nối và bảo toàn phiên của nó với chế độ hẹp hơn. Một
 từ các bộ bảo vệ đó. Một kết nối ghi vượt qua bộ bảo vệ ghi và trả về
 `NotAdmin` từ bộ bảo vệ quản trị.
 
-**Ranh giới hướng lên.** `Database`, `PreparedStatement`, `Transaction`,
-`BackupSession`, `PragmaValue`, `DbError`, tám giao thức hook
+**Ranh giới hướng lên.** `Database`, `PreparedStatement`, `SqliteTransaction`
+(được tái xuất với tên `Transaction` bởi `core.database.sqlite`),
+`BackupSession`, `PragmaValue` và `SqliteApiDbError`; tám giao thức hook
 (`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` /
-`AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`).
+`AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`) nằm trong
+`core.database.sqlite.native.ext.hooks`.
 
 Danh mục `open_v2.target.parse_target(filename, uri_enabled)` phân loại
 một tên rỗng là tạm thời và tên chính xác `:memory:` là trong bộ nhớ. Khi
@@ -897,29 +900,27 @@ bao gồm dấu ngoặc kép, dấu gạch chéo ngược, ký tự điều khi�
    lưu đệm, gọi `compile(sql)` trên **L5**.
 3. **L5.lexer** tách các token `INSERT`, `INTO`, `t`, `VALUES`, `(`, `1`,
    `)`.
-4. **L5.parser** lắp ghép `Stmt.Insert(InsertStmt { … })` vào
+4. **L5.parser** lắp ghép `SqlStatement.SInsert(InsertStmt { … })` vào
    AST.
 5. **L5.resolver** gắn `t` với ID bảng trong bộ đệm lược đồ, phân giải
    kiểu cột, áp dụng ái lực cho hằng `1`.
 6. **L5.planner** chọn «đường dẫn rowid» (không cần chỉ mục cho một phép chèn
    giá trị hằng đơn lẻ) và tạo ra một kế hoạch nhỏ.
-7. **L5.codegen** phát ra một `Program` VDBE gồm ~10 opcode:
-   `Init` / `Transaction(write)` / `Integer(1, r0)` / `MakeRecord(r0..r0, "i")` /
-   `Insert(cursor, key, payload)` / `Halt(0)`.
+7. **L5.codegen** phát ra một `VdbeProgram` gồm các opcode bao gồm
+   `Init` / `Transaction` / `Integer(1, r0)` / `MakeRecord(reg_start, n_cols, reg_dst, affinity_const_idx)` /
+   `Insert(cursor_id, data_reg, key_reg, flags)` / `Halt(errcode, msg_const)`.
 8. **L6.bridge** khởi tạo hạt giống con trỏ từ kết nối; **L4.interpreter**
    chạy `step()` cho đến khi gặp `Done` hoặc `ExecError`.
-9. **L4.opcodes** chạm vào lưu trữ (`Insert`) gọi xuống **L3.cursor**
-   `cursor.insert(key, payload)`.
-10. **L3.cursor** tìm trang phù hợp thông qua b-tree, gọi
-    **L3.balance** nếu trang bị tràn, và đánh dấu bẩn trang đó
-    trong **L1.page_cache**.
-11. **L1.pager** ghi nhật ký trang bẩn vào **L1.journal** (khung WAL
-    hoặc trang rollback) và đưa thao tác ghi vào hàng đợi qua hộp thư actor.
-12. **L0.posix_vfs** nhận các lời gọi `pwrite` + `fsync` khi
-    giao dịch commit.
-13. **L4** trả về `Done` cho **L6**, tầng này ghi trả lại các vị trí con trỏ
-    về kết nối.
-14. **L7** ánh xạ `Done` thành `Result.Ok(())`.
+9. **L4.opcodes** (`Insert`) ghi vào kho lưu trữ hàng của con trỏ hoặc, đối
+   với các con trỏ dựa trên trang thông qua `cursor_btree_bridge`, gọi
+   `op_insert` trên trang lá đã hiện thực hóa (trả về lỗi thay vì tách trang
+   nếu trang lá bị tràn).
+10. Khi lưu xuống đĩa, các trang bẩn đi qua **L1.page_cache**,
+    **L1.pager** (khung WAL hoặc nhật ký rollback) và **L0.posix_vfs**
+    (`pwrite` + `fsync`) khi commit.
+11. **L4** trả về `Done` cho **L6**, tầng này ghi trả lại các vị trí con trỏ
+    và các thao tác ghi hàng đang chờ về kết nối.
+12. **L7** ánh xạ `Done` thành `Result.Ok(())`.
 
 Nếu bất kỳ bước nào thất bại tại L1..L4, lỗi sẽ nổi ngược lên dưới dạng `ExecError(code,
 msg)`, được L6 bao gói thành `StmtError`, và L7 đưa ra bề mặt dưới dạng

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ikhtisar perbandingan arsitektur core.term; kesesuaian per-submodul dilacak pada halaman referensi core.term."
 locale: "id"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "a62be09ac93c1a44"
+canonicalSha256: "f723e0742a0855fb"
 slug: "/id/docs/stdlib/term/comparisons"
 ---
 
@@ -70,7 +70,7 @@ fn main() {
 ## Keunggulan Verum {#what-verum-does-better}
 
 - **Grafis siap pakai.** Fallback Kitty + Sixel + iTerm2 + Braille dipilih secara otomatis dari `TermCapabilities`.
-- **Asinkron terstruktur.** `task(future)` dijalankan pada runtime yang sama dengan yang mendukung `core.async`; pembatalan terhubung otomatis saat keluar.
+- **Asinkron terstruktur.** `task(fut)` menerima nilai `AppFuture<Msg>` yang dilangkahkan secara kooperatif di dalam loop UI bersama rencana `Subscription`; rencana yang tertunda berhenti melakukan polling dan dilepas dengan rapi saat keluar.
 - **Adaptasi warna perseptual.** Jarak CIELAB memberikan fallback yang setia pada shell 16-warna tempat jarak RGB naif meleset.
 - **Flex + Grid penuh.** Bersama batasan `TermLayout`, Verum menyertakan CSS Flexbox Level 1 (`FlexLayout`) dan CSS Grid Level 1 (`GridLayout`) dengan satuan `Fr` dan `MinMax`.
 - **Pengetikan kuat ujung-ke-ujung.** `Command<Msg>` dan `Subscription<Msg>` diparameterkan oleh tipe `Msg` aplikasi Anda, bukan payload tak bertipe.

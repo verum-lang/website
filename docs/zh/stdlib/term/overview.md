@@ -4,7 +4,7 @@ title: 概览
 description: "Verum TUI 框架 —— 从原始终端到应用运行时的七层架构。"
 locale: "zh"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "698e4cf80d340f98"
+canonicalSha256: "17a2bfd7647e07e0"
 slug: "/zh/docs/stdlib/term/overview"
 status: partial
 status_detail: "在解释器下，core-tests/term/raw/capabilities 与 core-tests/term/app/accessibility 为 complete，core-tests/term/app/command 为 stable，core-tests/term/raw/escape 与 core-tests/term/layout/constraint 具备 partial 覆盖，core-tests/term/style/color 仅具 regression-only 覆盖；其余 TUI 子模块处于 unverified 状态。"
@@ -31,13 +31,13 @@ flowchart TB
 | 领域 | Verum `core.term` |
 |---|---|
 | **异步** | `Command.Async(Heap<dyn AppFuture<Msg>>)` 与 `Subscription`（`Interval`、`Every`、`Once`、`StreamSub`、`Batch`）在应用循环中与终端输入协作步进。 |
-| **取消与清理** | 收到 `Command.Quit` 或 `Ctrl+C` 时，活动的命令与订阅计划会被丢弃，执行 `model.on_quit()`，并由 `Terminal.restore()` 恢复光标、备用屏幕和原始模式。 |
+| **取消与清理** | 收到 `Command.Quit` 或 `Ctrl+C` 时，活动的命令与订阅计划将停止轮询，执行 `model.on_quit()`，由 `Terminal.restore()` 恢复光标、备用屏幕和原始模式，并在循环返回时丢弃待处理的计划。 |
 | **Unicode** | 字素簇级光标与显示宽度（UAX #11 / UAX #29 / UTS #51 近似实现）—— 支持 CJK 宽字符、组合附加符号、ZWJ 序列、VS15/VS16 显示切换和区域指示符国旗。 |
 | **布局** | `TermLayout`（`LayoutConstraint`）、CSS Flexbox Level 1（`FlexLayout`）与 CSS Grid Level 1（`GridLayout`），以及快捷函数和宽度断点。 |
 | **样式** | 基于 CIELAB 感知距离的自适应降色；TrueColor → 256 → 16 无明显色偏。 |
 | **图形** | Kitty、Sixel、iTerm2 与盲文回退 —— 通过 `TermCapabilities` 自动检测。 |
 | **差分渲染** | 双缓冲、行级快速跳过、光标移动最小化、同步输出（Mode 2026）。 |
-| **鼠标 / 粘贴 / 焦点** | SGR 扩展鼠标、括号粘贴（Mode 2004）、焦点事件（Mode 1004）。 |
+| **鼠标 / 粘贴 / 焦点** | SGR 扩展鼠标、焦点事件（Mode 1004）、OSC 52 粘贴解码，以及 `RawTerminal.set_bracketed_paste(Bool)`（Mode 2004 开关；`InputParser` 尚未解析 CSI `200~`/`201~` 帧定界）。 |
 | **剪贴板** | 内置于 `core.term.raw.clipboard` 的 OSC 52 读写支持。 |
 | **无障碍** | OSC 133 语义区域（`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`）。 |
 

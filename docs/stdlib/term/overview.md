@@ -29,13 +29,13 @@ flowchart TB
 | Area | Verum `core.term` |
 |---|---|
 | **Async** | `Command.Async(Heap<dyn AppFuture<Msg>>)` and `Subscription` (`Interval`, `Every`, `Once`, `StreamSub`, `Batch`) step cooperatively inside the application loop alongside terminal input. |
-| **Cancellation** | On `Command.Quit` or `Ctrl+C`, active command and subscription plans are dropped, `model.on_quit()` runs, and `Terminal.restore()` restores the cursor, alternate screen, and raw mode. |
+| **Cancellation** | On `Command.Quit` or `Ctrl+C`, active command and subscription plans stop being polled, `model.on_quit()` runs, `Terminal.restore()` restores the cursor, alternate screen, and raw mode, and pending plans drop when the loop returns. |
 | **Unicode** | Grapheme-cluster cursor & width (UAX #11 / UAX #29 / UTS #51 approximation) — handles CJK wide characters, combining marks, ZWJ sequences, VS15/VS16 presentation overrides, and regional-indicator flags. |
 | **Layout** | `TermLayout` (`LayoutConstraint`), CSS Flexbox Level 1 (`FlexLayout`), and CSS Grid Level 1 (`GridLayout`), plus shortcuts and width breakpoints. |
 | **Style** | CIELAB-perceptual adaptive color downscaling; TrueColor → 256 → 16 without perceptible drift. |
 | **Graphics** | Kitty, Sixel, iTerm2, and Braille fallback — auto-detected from `TermCapabilities`. |
 | **Diff render** | Double-buffered, row-level fast-path skip, cursor-motion minimisation, synchronized output (Mode 2026). |
-| **Mouse / paste / focus** | SGR extended mouse, bracketed paste (Mode 2004), focus events (Mode 1004). |
+| **Mouse / paste / focus** | SGR extended mouse, focus events (Mode 1004), OSC 52 paste decoding, and `RawTerminal.set_bracketed_paste(Bool)` (Mode 2004 toggle; CSI `200~`/`201~` framing is not yet parsed by `InputParser`). |
 | **Clipboard** | OSC 52 read & write, built into `core.term.raw.clipboard`. |
 | **Accessibility** | OSC 133 semantic zones (`Prompt` / `CommandInput` / `CommandOutput` / `CommandEnd` / `Region` / `Live`). |
 

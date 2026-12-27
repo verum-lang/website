@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities와 core-tests/term/app/accessibility는 complete 상태이고, core-tests/term/app/command는 stable 상태이며, 인터프리터에서 core-tests/term/raw/escape와 core-tests/term/layout/constraint는 partial 커버리지를, core-tests/term/style/color는 regression-only 커버리지를 보유합니다. 나머지 이벤트, 렌더링, 위젯 및 앱 루프 스위트는 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/term"
-canonicalSha256: "422ebe3a7f64b429"
+canonicalSha256: "c1cbe0bb51882dc3"
 slug: "/ko/docs/stdlib/term"
 ---
 
@@ -18,7 +18,7 @@ slug: "/ko/docs/stdlib/term"
 Layer 6  앱 프레임워크      Model, run, run_async, Command, Subscription, 프롬프트, OSC 133 영역
 Layer 5  위젯 라이브러리    19개 위젯 (Block, Paragraph, SelectableList, Table, TextArea, Dropdown, Split, ...)
 Layer 4  레이아웃 엔진      Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout
-Layer 3  렌더링 엔진        Cell, Buffer, Frame, DiffRender, Viewport, Terminal
+Layer 3  렌더링 엔진        Cell, Buffer, Frame, flush_diff, Viewport, Terminal
 Layer 2  스타일 및 색상     Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Layer 1  이벤트 시스템      Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Layer 0  원시 터미널 I/O    RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
@@ -31,7 +31,7 @@ Layer 0  원시 터미널 I/O    RawTerminal, TerminalMode, TerminalSize, Escape
 `RawTerminal`은 `PosixTerminal`(Linux/macOS) 및 `WindowsTerminal`(Windows)이 구현하는 `Read + Write` 확장 프로토콜입니다. `Terminal.backend_mut()`는 활성 백엔드를 배타적으로 차용합니다.
 
 - Windows에서는 `WindowsTerminal`을 생성할 때 stdin/stdout 콘솔 모드를 질의하며, 어느 한 핸들이라도 리디렉션되어 있으면 `StreamError`를 반환합니다. 버퍼링된 쓰기는 부분 플러시 이후 확인되지 않은 첫 바이트부터 재개됩니다.
-- macOS에서는 `core.term.raw.get_terminal_size(fd)`가 윈도우 그리드를 읽습니다(픽셀 크기가 0이면 `Maybe.None`, 지원되지 않으면 `StreamError` 반환).
+- Linux 및 macOS에서는 `core.term.raw.get_terminal_size(fd)`가 윈도우 그리드를 읽습니다(픽셀 크기가 0이면 `Maybe.None`, 지원되지 않으면 `StreamError` 반환).
 - `core.term.raw.screen.query_cursor_position(fd)`는 DSR을 전송하고 0부터 시작하는 `(row, column)` 좌표를 반환합니다(원시 모드가 필요하며, 잘못된 응답에는 `InvalidData`를 반환하거나 100 ms 후 타임아웃됨).
 - `core.term.raw.query_background_color(fd)`는 동일한 제한 시간 내에 OSC 11을 전송하고 `Maybe<QueryRgb>`(`r`, `g`, `b` 8비트 필드)를 반환하며, BEL 또는 ST 종결자를 허용합니다.
 
@@ -97,8 +97,8 @@ public type KeyCode is
 
 public type KeyEventKind is Press | Release | Repeat;
 
-public type Modifiers is { bits: UInt8 };
-// 상수: Modifiers.SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
+public type Modifiers is { public bits: UInt8 };
+// 상수: Modifiers.NONE, .SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
 // 메서드: m.contains(flag) -> Bool, m.is_empty() -> Bool
 
 public type MouseEvent is {
@@ -246,7 +246,7 @@ fn render_line() -> Text {
 
 - `Buffer.set_string`은 다중 열 자모와 연속 셀을 자동으로 기록하고 다음 열 위치를 반환합니다. 신뢰할 수 없는 좌표를 인덱싱하기 전에 `in_bounds(x, y)`를 확인하십시오.
 - `Frame`은 `size() -> Rect`, `width()`, `height()`, `render_widget(&mut self, widget: &(dyn Widget), area: Rect)`, `render_stateful_widget<W: StatefulWidget>(&mut self, widget: W, area: Rect, state: &mut W.State)`, `buffer_mut(&mut self) -> &mut Buffer` 및 `set_cursor(x, y)`를 노출합니다.
-- `Viewport`는 `Fullscreen`, `Inline { height }` 또는 `Fixed { area }`를 선택합니다. `Terminal.new()`는 터미널을 열고, `draw`는 지원되는 경우 동기화 출력(Mode 2026)을 사용하여 새 프레임을 프런트 버퍼와 비교(diff)합니다.
+- `Viewport`는 `Fullscreen`, `Inline { height }` 또는 `Fixed { area }`를 선택합니다. `Terminal.new()`는 터미널을 열고, `draw`는 새 프레임을 동기화 출력(Mode 2026: `begin_sync()` / `end_sync()`)으로 감싸 프런트 버퍼와 비교(diff)합니다.
 
 ---
 
@@ -295,7 +295,7 @@ public type Styled is protocol {
 
 ### 내장 위젯 19종 전체 {#all-19-built-in-widgets}
 
-`core.term.widget`과 `core.term` 양쪽에서 재내보내기됩니다(네 개의 짧은 재내보내기 별칭 포함: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`):
+19개 위젯 구조체와 해당 상태 타입은 `core.term.widget`과 `core.term` 양쪽에서 재내보내기됩니다(네 개의 짧은 별칭 포함: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`, `TermSplit as Split`; 전체 이름 `TextSpan`, `TableRow`, `TermGauge`는 각각의 리프 하위 모듈에 있고, `CanvasMode` 같은 동반 열거형은 `core.term.widget`에 위치합니다):
 
 | 위젯 | 상태 타입 | 주요 빌더 및 참고 사항 |
 | --- | --- | --- |
@@ -322,8 +322,8 @@ public type Styled is protocol {
 :::note{title="이름 모호성 해소: TextSpan 대 Span"}
 `core.term.widget.paragraph`에서 인라인 스타일이 지정된 텍스트 런 타입의 이름은
 `TextSpan`입니다(`core.term.widget` 및 `core.term`에서 `Span`으로 재내보내기됨).
-`core.meta.span.Span`과 `core.tracing.data.Span`도 짧은 이름 `Span`을
-공유하므로, TUI 코드를 tracing 또는 meta 모듈과 함께 사용할 때는
+`core.tracing.data.Span`도 짧은 이름 `Span`을
+공유하므로, TUI 코드를 tracing 모듈과 함께 사용할 때는
 `core.term.widget.paragraph`에서 `TextSpan`을 마운트하십시오.
 :::
 
@@ -337,20 +337,20 @@ Layer 6은 Elm 아키텍처(TEA)인 `Model`, `Command<Msg>`, `Subscription<Msg>`
 ```verum
 public type Model is protocol {
     type Msg;
-    fn init(&self) -> Command<Self.Msg>;
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;
-    fn subscriptions(&self) -> Subscription<Self.Msg>;
-    fn on_quit(&mut self);
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
 - **명령 빌더** (`core.term.app`의 자유 함수): `none()`, `perform(f)`, `task(fut)`, `batch(cmds)`, `sequence(cmds)`, `tick(delay, f)`, `quit()`.
 - **구독 빌더** (`core.term.app`의 자유 함수; `Command`와 이름이 겹치는 경우 별칭 지정): `sub_none()`, `interval(period, f)`, `every(period, f)`, `once(delay, f)`, `sub_from_stream(stream)`, `sub_batch(subs)`.
 - **진입점**:
-  - `run<M: Model>(model: M) -> IoResult<()>` — 내부적으로 비동기 런타임을 구동하는 동기 진입점.
-  - `run_async<M: Model>(model: M) -> IoResult<()>` — `select` 또는 `join`을 통해 다른 Future와 함께 임베딩하기 위한 비동기 진입점.
+  - `run<M: Model>(model: M) -> IoResult<()>` — 협력적 폴링 루프(`noop_context()`로 폴링되는 `AppPlan` 큐 + 동기식 `EventStream`)를 실행하는 동기 진입점.
+  - `run_async<M: Model>(model: M) -> IoResult<()>` — 동일한 동기식 폴링 루프에 위임하는 `async fn` 래퍼(현재는 외부 실행기에 양보(yield)하지 않고 호출 스레드를 차단함).
 
 ### 완전한 카운터 예제 {#complete-counter-example}
 
@@ -444,10 +444,13 @@ mount core.term.app.{confirm, select, multi_select, input, password};
 
 | 하위 모듈 | 상태 | 적합성 스위트 |
 | --- | --- | --- |
+| `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
+| `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
+| `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
 | `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
 | `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.{event, render, widget, app}` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.{event, render, widget}` 및 나머지 `core.term.app` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## 참고 항목 {#see-also}
 

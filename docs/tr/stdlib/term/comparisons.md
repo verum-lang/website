@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.term mimarisine karşılaştırmalı genel bakış; alt modül bazındaki uyumluluk core.term başvuru sayfalarında izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "a62be09ac93c1a44"
+canonicalSha256: "f723e0742a0855fb"
 slug: "/tr/docs/stdlib/term/comparisons"
 ---
 
@@ -70,7 +70,7 @@ fn main() {
 ## Verum'un daha iyi yaptığı noktalar {#what-verum-does-better}
 
 - **Kutudan çıktığı haliyle grafikler.** Kitty + Sixel + iTerm2 + Braille geri dönüşü `TermCapabilities` üzerinden otomatik olarak seçilir.
-- **Yapısal eşzamansız çalışma.** `task(future)`, `core.async` modülünü destekleyen aynı çalışma zamanında çalışır; iptal çıkışta otomatik olarak bağlanır.
+- **Yapısal eşzamansız çalışma.** `task(fut)`, `Subscription` planlarının yanında UI döngüsü içinde işbirlikçi biçimde adımlanan `AppFuture<Msg>` değerlerini kabul eder; çıkışta bekleyen planların yoklanması durdurulur ve planlar temiz bir şekilde düşürülür.
 - **Algısal renk uyarlaması.** CIELAB mesafesi, safça RGB mesafesinin saptığı 16 renkli kabuklarda aslına sadık geri dönüş sağlar.
 - **Tam Flex + Grid.** `TermLayout` kısıtlarının yanı sıra Verum, `Fr` birimleri ve `MinMax` ile CSS Flexbox Level 1 (`FlexLayout`) ve CSS Grid Level 1 (`GridLayout`) sunar.
 - **Uçtan uca güçlü tipleme.** `Command<Msg>` ve `Subscription<Msg>`, tipsiz yükler yerine uygulamanızın `Msg` türüyle parametrelendirilir.

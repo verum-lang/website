@@ -6,7 +6,7 @@ status_detail: "Ring 5 (domain). Die nativen SQLite-Schichten L0 bis L7 sind in 
 sidebar_position: 2
 locale: "de"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "e0baf059e6ff7e9d"
+canonicalSha256: "4de66faa2ad521bb"
 slug: "/de/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -29,12 +29,12 @@ Referenz benötigen):
 | Schicht | Zuständigkeit | Vertrag nach oben zur nächsthöheren Schicht |
 |---------|---------------|----------------------------------------------|
 | L0 | VFS — Datei öffnen / `pread` / `pwrite` / `fsync` / Sperren | Byte-genaue Seiten-E/A auf einer virtuellen Datei |
-| L1 | Pager — Seitencache, Journalmodus (Rollback oder WAL), CRC | typisierte `Page`-Handles mit Prüfsummengarantien |
-| L2 | Record-Codec — Varint, Spaltenlayout, Typaffinität | `Row` ↔ rohe Record-Bytes |
-| L3 | B-Baum — Indexseiten, Balancierung, Bereichssuche | typisierter `Btree<K, V>` mit Cursor + Einfügen/Löschen |
-| L4 | VDBE — Bytecode-Interpreter, Registerdatei | Opcode-Strom → Zeilenstrom |
-| L5 | Compiler — SQL → VDBE-Programm | `Statement` aus SQL-`Text` |
-| L6 | Sitzung — Anweisungsübergreifender Zustand, Savepoints, Hooks | sitzungsbezogene `Connection`-Sicht |
+| L1 | Pager — Seitencache, Journalmodus (Rollback oder WAL), CRC | typisierte `PageFrame`-Handles mit Prüfsummengarantien |
+| L2 | Record-Codec — Varint, Spaltenlayout, Typaffinität | `SerialType`-Header-Codec + Affinitäts-/Sortierregeln |
+| L3 | B-Baum — Indexseiten, Balancierung, Bereichssuche | `Btree` + `BtreeCursor` + Hilfsfunktionen für Zell-/Seitenlayout |
+| L4 | VDBE — Bytecode-Interpreter, Registerdatei | `Opcode`-Strom (`VdbeProgram`) → Zeilenstrom |
+| L5 | Compiler — SQL → VDBE-Programm | `VdbeProgram` aus SQL-`Text` |
+| L6 | Sitzung — Anweisungsübergreifender Zustand, Savepoints, Hooks | sitzungsbezogene `SqliteNativeConnection`-Sicht |
 | L7 | Öffentliche API — `Database`, `PreparedStatement` | die Schnittstelle, gegen die jeder Benutzer bindet |
 
 ## Vogelperspektive {#bird-s-eye}
@@ -46,7 +46,7 @@ Referenz benötigen):
                 └────────────────┬─────────────────┘
                                  ▼
                 ┌──────────────────────────────────┐
-                │  L6  Sitzung                     │  Connection, SchemaCache,
+                │  L6  Sitzung                     │  SqliteNativeConnection, SchemaCache,
                 │     (Verbindungszustand)         │  Brücke zu/von L4-Cursorn
                 └────────────────┬─────────────────┘
                                  ▼
@@ -56,7 +56,7 @@ Referenz benötigen):
                 └────────────────┬─────────────────┘
                                  ▼
                 ┌──────────────────────────────────┐
-                │  L4  VDBE                        │  Program, Register,
+                │  L4  VDBE                        │  VdbeProgram, Register,
                 │     (Bytecode-VM)                │  Cursortabelle
                 └────────────────┬─────────────────┘
                                  ▼
@@ -97,12 +97,12 @@ sondern nur über Dateien und Bytes.
 
 | Datei | Zweck |
 |-------|-------|
-| `vfs_protocol.vr` | Die `VfsProtocol`-Protokolldefinition (`open`/`delete`/`access`/`full_pathname`/`randomness`/`sleep`/`current_time`) sowie das Bitfeld `OpenFlags`, das Enum `AccessKind` und `VfsError` |
+| `vfs_protocol.vr` | Die `VfsProtocol`-Protokolldefinition (`open`/`delete`/`access`/`full_pathname`/`random_bytes`/`current_time`/`get_last_error`/`sleep_us`) sowie das Bitfeld `OpenFlags`, das Enum `AccessKind` und `VfsError` |
 | `file_vfs.vr` | Gemeinsame synchrone dateigebundene VFS-Implementierung hinter den Plattformadaptern |
-| `posix_vfs.vr` | Linux- und macOS-Backend (`@cfg(any(target_os = "linux", target_os = "macos"))`); `pread`/`pwrite`/`fsync`/`fdatasync`, POSIX-Advisory-Locking über `core.sys.locking` und `core.sys.durability` |
+| `posix_vfs.vr` | Linux- und macOS-Backend (`@cfg(any(target_os = "linux", target_os = "macos"))`); re-exportiert `file_vfs.{FileVfs as PosixVfs, DatabaseFile as PosixFile}` über `core.sys.common` und Plattform-Syscall-/`libSystem`-Module |
 | `win32_vfs.vr` | Windows-Backend (`@cfg(target_os = "windows")`); re-exportiert `file_vfs.{FileVfs as Win32Vfs, DatabaseFile as Win32File}` |
 | `memdb_vfs.vr` | Reine RAM-Implementierung für `:memory:`-Datenbanken und DST-Läufe. Seitenausgerichteter Chunk-Speicher; deterministisch |
-| `mock_vfs.vr` | Backend zur Fehlerinjektion. `pwrite_returns_short`, `fsync_fails`, geplante Verzögerungen — verwendet für deterministische Simulationstests |
+| `mock_vfs.vr` | Backend zur Fehlerinjektion (`inject_crash_after_fsync`, `inject_partial_write`, `set_disk_full_after`, `power_cycle`, `num_blobs`) — verwendet für deterministische Simulationstests |
 | `locking.vr` | SQLites fünfstufiger Dateisperren-Zustandsautomat (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) sowie die bekannten Byte-Offsets `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
 | `shm.vr` | Prozesslokale WAL-Index-Segmente mit Bereichsabbildung und Advisory-Locks |
 | `clock.vr` | Schnittstellen für `xCurrentTime` / `xCurrentTimeInt64`; siehe Katalog `vfs_xcurrenttime_api` |
@@ -122,8 +122,8 @@ für die gesamte Lebensdauer der Verbindung.
 **Invarianten.**
 - Ein Datei-Handle überlebt niemals seine VFS-Instanz.
 - Sperrübergänge folgen der linearen Abfolge in `locking.vr`; unzulässige
-  Sprünge (z. B. direkt `SHARED → EXCLUSIVE`) lösen im Debug-Modus ein Panic
-  aus und geben im Release-Modus `VfsError` zurück.
+  Sprünge (z. B. direkt `SHARED → EXCLUSIVE`) liefern
+  `Result.Err(VfsError { kind: InvalidArgument, ... })`.
 - `xRandomness` muss für den Produktionseinsatz nicht-deterministische Bytes
   liefern; der Katalog `vfs_xrandomness_api` klassifiziert Quellen nach ihrer
   Qualität, sodass das produktive `PosixVfs` Mock- oder minderwertige Entropie
@@ -143,7 +143,7 @@ Checkpoint-Schleife. Alles oberhalb von L1 sieht Seiten — niemals Bytes.
 
 | Datei | Zweck |
 |-------|-------|
-| `pager.vr` | Öffentliche Schnittstelle — `Pager.read_page(pgno)`, `Pager.write_page(pgno, bytes)`, `Pager.begin_tx`, `Pager.commit`, `Pager.rollback` |
+| `pager.vr` | Öffentliche Schnittstelle — `PageFrame`, `pager_read`, `pager_write`, `pager_flush`, `pager_commit`, `pager_write_sync`, `pager_close` |
 | `actor.vr` | Der Pager läuft als überwachter Aktor. Gleichzeitige Leser teilen sich einen Snapshot; Schreibvorgänge werden über die Mailbox serialisiert |
 | `page_cache.vr` | LRU-Cache für eigene Seitenpuffer. Generationsstempel machen veraltete Einträge ungültig. Gepinnte Seiten und aktuell geänderte Seiten bleiben resident, bis sie freigegeben werden können. |
 | `db_header.vr` | Der 100-Byte-SQLite-Datenbankdatei-Header (`magic`, `page_size`, `file_change_counter`, `database_size`, `freelist_trunk`, `application_id` bei Offset 68, `user_version` bei Offset 60 usw.). Offsets sind an die Kataloge `application_id_pragma` und `user_version_pragma` gekoppelt |
@@ -197,25 +197,27 @@ wieder zurück.
 | `varint.vr` | SQLite-Varint-Codec (1..9 Bytes; High-Bit-Fortsetzung). Roundtrip-getestet gegen C-SQLite-Vektoren in `varint_roundtrip.vr` |
 | `affinity.vr` | Klassifikator für Typaffinität (TEXT / NUMERIC / INTEGER / REAL / BLOB); spiegelt Katalog `affinity_matrix_api` |
 | `type_coercion.vr` | Affinitätsgesteuerte implizite Konvertierung (TEXT→NUMERIC für Arithmetik; INTEGER→TEXT für Verkettung); 7-Wege-Klassifikator |
-| `collation.vr` | `Collation`-Protokoll; liefert BINARY, NOCASE, RTRIM ab Werk |
+| `collation.vr` | `Collation`-Record-Struktur (`CollationKind`, `UserCollationFn`, `CollationRegistry`); liefert BINARY, NOCASE, RTRIM ab Werk |
 | `strict.vr` | Durchsetzung der Spaltentypen für STRICT-Tabellen; lehnt Werte ab, die nicht zum deklarierten Typ passen |
 | `mod.vr` | Öffentliche Re-Exporte |
 
-**Grenze nach oben.** `Record` — eine unveränderliche Zeile, sowie `RecordBuilder`
-für den Aufbau. L3 speichert Records innerhalb von B-Baum-Zellen.
+**Grenze nach oben.** `SerialType`, `RecordError`, `encode_record_header` und
+`decode_record_header` (sowie Varint-, Affinitäts-, Sortierreihenfolgen- und
+Strict-Typ-Klassifikatoren) — L3 und L4 speichern und dekodieren Record-Nutzdaten
+innerhalb von B-Baum-Zellen.
 
 **Invarianten.**
-- Roundtrip: `decode(encode(r)) ≡ r` für jeden wohlgeformten Record
-  (abgedeckt durch die L2-Record-Property-Suite).
+- Roundtrip: `decode_record_header(encode_record_header(ts))` stellt `ts` für
+  jede gültige `List<SerialType>` wieder her (abgedeckt durch die
+  L2-Record-Property-Suite).
 - Varint erzeugt niemals eine Kodierung länger als 9 Bytes; niemals kürzer als
   das kanonische Minimum.
 - Der Strict-Modus lehnt einen Wert genau dann ab, wenn eine Affinitätskonvertierung
   ihn verändert hätte.
 
-**Kataloge, die das Verhalten festlegen.** `varint_encode_api`,
-`serial_type_api`, `affinity_matrix_api`,
-`numeric_affinity_coerce_api`, `collation_policy_api`,
-`text_to_int_strict_api`.
+**Kataloge, die das Verhalten festlegen.** `serial_type_api`,
+`affinity_matrix_api`, `numeric_affinity_coerce_api`,
+`collation_policy_api`, `text_to_int_strict_api`.
 
 ## L3 — B-Baum {#l3-b-tree}
 
@@ -228,8 +230,8 @@ Ausgewählte Module in `core/database/sqlite/native/l3_btree/`
 | Datei | Zweck |
 |-------|-------|
 | `comparator.vr` | Vergleicht vorzeichenbehaftete 64-Bit-Rowids und findet einen Schlüssel oder dessen Einfügeposition auf einer Seite |
-| `btree.vr` | Öffentliche `Btree`-Schnittstelle — `open_table(rootpgno)`, `cursor_open`, `cursor_close` |
-| `cursor.vr` | `Cursor.seek_ge(key)`, `Cursor.next`, `Cursor.prev`, `Cursor.row()`, `Cursor.insert(key, payload)`, `Cursor.delete()`, `Cursor.close` |
+| `btree.vr` | Öffentliche nicht-generische `Btree`-Schnittstelle — `btree_new`, `btree_root_page` |
+| `cursor.vr` | `BtreeCursor` — `cursor_new`, `cursor_root`, `cursor_is_valid`, `cursor_is_at_end`, `cursor_depth`, `cursor_current_page`, `cursor_current_cell` (Brücke zum Lesen/Schreiben von Zeilen `op_insert`/`op_delete`/`op_column`/`op_rowid` befindet sich in `l4_vdbe/cursor_btree_bridge.vr`) |
 | `page_layout.vr` | Das Seitenformat mit 4 Zellarten: Leaf-Table (0x0D), Interior-Table (0x05), Leaf-Index (0x0A), Interior-Index (0x02) |
 | `balance.vr` | Der 3-Strategien-Balancer (Quick / Deeper / Nonroot) gemäß `btree_balance_strategy` |
 | `overflow.vr` | Überlaufkette für Zell-Nutzdaten. Min-/Max-Lokal-Schwellenwerte entsprechen der Spezifikationsformel |
@@ -244,8 +246,8 @@ physischen Offsets steigen oder fallen können. `check_tree` prüft die angegebe
 Wurzelseite. `check_freelist` folgt der Freelist-Trunk-Kette und vergleicht ihre
 Anzahl mit der deklarierten Länge.
 
-**Grenze nach oben.** `Cursor` — eine zustandsbehaftete Position innerhalb eines
-B-Baums; für die VDBE außer über die Cursor-Methoden opak.
+**Grenze nach oben.** `BtreeCursor` — eine zustandsbehaftete Position innerhalb eines
+B-Baums; für die VDBE außer über die Cursor-Hilfsfunktionen und die L4-Brücke opak.
 
 `binary_search_cells` nimmt die Zellanzahl einer sortierten Seite, einen Zielwert
 und einen Callback entgegen, der den Zellschlüssel an einem Index liest. Bei einem
@@ -295,7 +297,7 @@ Geschwisterseite, eine Aktualisierung eines Eltern-Separators oder eine Änderun
 Das B-Baum-Design weist folgende Invarianten auf:
 - Die B-Baum-Tiefe übersteigt niemals `log_minfanout(table_size)`.
 - Nach `balance()` haben alle Blattseiten ≥ min-local-Füllstand oder sind die Wurzel.
-- Überlaufketten sind azyklisch (kodiert in `core.collections.btree`).
+- Überlaufketten sind azyklisch (geprüft durch `l3_btree/overflow.vr`).
 - Die Zellordnung ist total: `key(cell[i]) < key(cell[i+1])` gemäß der Sortierfolge
   der Seite.
 
@@ -315,11 +317,11 @@ definiert ihren Befehlssatz.
 
 | Datei | Zweck |
 |-------|-------|
-| `program.vr` | Der kompilierte Bytecode-Container — Array von Opcodes, Konstantenpool, Parameterkarte, Cursordeskriptoren |
-| `opcode.vr` | Das `Op`-Enum. Jede Variante trägt ihr Operandenregister bzw. Sprungziel inline kodiert |
-| `register.vr` | Der Werttyp `Register` — `Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)` sowie `Mem`-Flags aus `vdbe_register_model` |
+| `program.vr` | Der kompilierte `VdbeProgram`-Container — Array von Opcodes, Konstantenpool, Parameterkarte, Cursordeskriptoren |
+| `opcode.vr` | Das `Opcode`-Enum. Jede Variante trägt ihr Operandenregister bzw. Sprungziel inline kodiert |
+| `register.vr` | Der Werttyp `Register` — `RNull` / `RInt(Int64)` / `RReal(Float64)` / `RText(Text)` / `RBlob(List<Byte>)` / `RRowId(Int64)` |
 | `cursor_table.vr` | Die anweisungsbezogene Cursortabelle — N Slots, indiziert über `cur_idx`; bildet die Brücke zu L3-Cursorn über `cursor_table.vr` |
-| `interpreter.vr` | Die schrittbasierte Fetch-Decode-Execute-Schleife. `step(&mut VdbeState) → StepResult` liefert `Done` / `Row` / `Yield` / `Error` |
+| `interpreter.vr` | Die schrittbasierte Fetch-Decode-Execute-Schleife. `step(&mut VdbeState) → StepResult` liefert `Done` / `Row` / `Yield` / `ExecError` |
 | `optimizer.vr` | Peephole-Optimierung auf Bytecode-Ebene; derzeit inaktiv |
 | `mod.vr` | Öffentliche Re-Exporte |
 
@@ -407,7 +409,7 @@ public type StepResult is
 
 **Kataloge, die das Verhalten festlegen.** `vdbe_register_model`,
 `vdbe_subprogram_api`, `explain_opcode_dump`,
-`bytecode_vtab_row_shape`, `progress_handler_api`.
+`progress_handler_api`.
 
 ## L5 — SQL-Frontend {#l5-sql-frontend}
 
@@ -419,7 +421,7 @@ Sechs-Phasen-Pipeline: **Lexer → Parser → AST → Resolver → Planner → C
 | Datei | Zweck |
 |-------|-------|
 | `lexer.vr` | Handgeschriebener DFA-Tokenisierer; erzeugt `Token` mit Span; versteht Schlüsselwörter, Bezeichner, numerische Literale, einfach quotierte Strings, doppelt quotierte Bezeichner, Klammern, Parameter (`?`, `?N`, `:name`, `@name`, `$name`) |
-| `ast.vr` | Der vollständige AST: `Stmt` mit 16 Varianten (SELECT / INSERT / UPDATE / DELETE / DDL / TX / PRAGMA / usw.), `Expr` mit 30 Varianten, `JoinClause`, `WindowFrame`, `WithClause` |
+| `ast.vr` | Der vollständige AST: `SqlStatement` (23 Varianten: `SSelect` / `SInsert` / `SUpdate` / `SDelete` / DDL / TX / PRAGMA / usw.), `Expr` (19 Varianten), `JoinClause` |
 | `parser/stmt.vr` | Top-Level-Anweisungs-Dispatch |
 | `parser/ddl.vr` | CREATE / DROP / ALTER (Tabelle, Index, View, Trigger) |
 | `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
@@ -430,7 +432,7 @@ Sechs-Phasen-Pipeline: **Lexer → Parser → AST → Resolver → Planner → C
 | `resolver.vr` | Namensauflösung: Spaltenreferenzen, Tabellenaliase, Schemasuche; erzeugt vollständig aufgelösten AST mit Affinitäten und Spaltentypen |
 | `planner.vr` | Kostenbasierter Planer. Wählt Index vs. Scan, Join-Reihenfolge, Materialisierungsstrategie. Spiegelt Kataloge `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
 | `codegen.vr` | Der Code-Emitter. Durchläuft den aufgelösten AST und gibt Opcodes mit relozierbaren Sprungzielen aus |
-| `compile.vr` | Top-Level-Pipeline-Treiber — `compile(sql) → Result<Program, CompileError>` |
+| `compile.vr` | Top-Level-Pipeline-Treiber — `compile(sql) → Result<VdbeProgram, CompileError>` |
 | `mod.vr` | Öffentliche Re-Exporte |
 
 `run_plan_passes(plan, standard_pipeline(), max_iter)` führt die vier eingebauten
@@ -500,7 +502,7 @@ Teil einer `WHERE`-Bedingung abdeckt, behält der Zugriffsplaner die übrigen
 SQL-Ausdrücke in Quelltextreihenfolge bei, einschließlich ihrer Operatoren,
 qualifizierten Spaltennamen und Unterabfragen.
 
-**Grenze nach oben.** `Program` (ein vollständiges VDBE-Programm) sowie
+**Grenze nach oben.** `VdbeProgram` (ein vollständiges VDBE-Programm) sowie
 `CompileError` (strukturierte Diagnosen).
 
 **Kataloge, die das Verhalten festlegen.** `numeric_literal_parser_api`,
@@ -584,7 +586,7 @@ vorbereitete Anweisungen.
 
 | Datei | Zweck |
 |-------|-------|
-| `connection.vr` | `Connection`-Aggregat: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` + verbindungsbezogene Pragma-Sammlung |
+| `connection.vr` | `SqliteNativeConnection`-Aggregat: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` (`TxMode`) + verbindungsbezogene Pragma-Sammlung |
 | `statement.vr` | `PreparedStatement` besitzt das kompilierte Programm, den Ausführungszustand und die Parameterbindungen |
 | `statement_lifecycle.vr` | Werte binden, durch Zeilen schreiten, deren Spalten inspizieren, eine Anweisung zurücksetzen oder finalisieren |
 | `schema_cache.vr` | In-Memory-Katalog für Tabellen / Indizes / Trigger / Views; bei DDL neu aufgebaut; Snapshot je Transaktion |
@@ -646,7 +648,7 @@ beendet diesen Sammelversuch. Das Fortschreiten eines terminalen `StmtCursor` gi
 Aliase lässt die gespeicherte Definition intakt. `if_not_exists` bewahrt bei einem
 Duplikat die erste Definition, und `names()` listet Views in Einfügereihenfolge auf.
 `BuildManifest.has_feature` prüft den exakten im Manifest erfassten Feature-Namen.
-Der separate Katalog `feature_lookup` akzeptiert ASCII-Groß-/Kleinschreibungsvarianten.
+`core.database.sqlite.native.distribution.features.feature_lookup` akzeptiert ASCII-Groß-/Kleinschreibungsvarianten.
 
 Das Modul `limits` stellt einen Kontingent-Tracker für Aufrufer bereit, die Nutzung
 melden. Übergeben Sie eine Dimension, eine Obergrenze und eine Richtlinie an
@@ -674,7 +676,7 @@ gespeicherte null von einem fehlenden Schlüssel unterscheidbar ist. Das Ersetze
 Handles lässt den Einfügezähler unverändert. Eine erfolgreiche Entfernung erhöht den
 Entfernungszähler einmal.
 
-**Transaktionszustand.** `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`.
+**Transaktionsmodus.** `TxState` verfolgt `TxMode ∈ { TmAutocommit, TmDeferred, TmImmediate, TmExclusive }`.
 Übergänge entsprechen der klassischen Semantik von SQLite:
 
 ```text
@@ -705,7 +707,7 @@ benutzerfreundliche `DbError`-Werte ab, hält Fähigkeits-Gates
 | `database.vr` | `Database`-Aggregat; `open_memory_db`, `open_readonly`, `open_readwrite`, `open_admin`, `open_path*`; die High-Level-Oberfläche |
 | `transaction.vr` | Affines `SqliteTransaction`-Handle und `TxKind`. Die bereichsgebundene Operation `Database.with_transaction` und ihre Sitzung befinden sich in `database.vr`. |
 | `backup.vr` | Online-Backup — affines `BackupSession`, `backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
-| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` sowie `clear_*` / `has_*` |
+| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook`, `clear_commit_hook` sowie `has_{commit,rollback,update,authorizer}_hook` |
 | `pragma_api.vr` | Typisiertes `pragma_get` / `pragma_set` über `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }`; geformte Wrapper `pragma_get_int` / `_text` / `_bool` |
 | `blob.vr` | Inkrementelle BLOB-E/A — `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
 | `typed_connection.vr` | `TypedConnection<C>`, In-Memory- und dateibasierte Konstruktoren sowie Einschränkung von Fähigkeiten |
@@ -731,10 +733,11 @@ und `ensure_admin()` bereit. Eine Leseverbindung gibt bei diesen Guards `NotWrit
 und `NotAdmin` zurück. Eine Schreibverbindung passiert den Schreib-Guard und gibt beim
 administrativen Guard `NotAdmin` zurück.
 
-**Grenze nach oben.** `Database`, `PreparedStatement`, `Transaction`,
-`BackupSession`, `PragmaValue`, `DbError`, acht Hook-Protokolle
+**Grenze nach oben.** `Database`, `PreparedStatement`, `SqliteTransaction` (re-exportiert als `Transaction` durch `core.database.sqlite`),
+`BackupSession`, `PragmaValue` und `SqliteApiDbError`; die acht Hook-Protokolle
 (`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` /
-`AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`).
+`AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`) befinden sich in
+`core.database.sqlite.native.ext.hooks`.
 
 Der Katalog `open_v2.target.parse_target(filename, uri_enabled)` klassifiziert einen
 leeren Namen als temporär und den exakten Namen `:memory:` als In-Memory. Bei
@@ -932,28 +935,26 @@ Um festzuhalten, „was die Engine tatsächlich tut“:
 2. **L6** greift auf den Cache vorbereiteter Anweisungen zu; falls das SQL nicht im
    Cache liegt, ruft es `compile(sql)` auf **L5** auf.
 3. **L5.lexer** tokenisiert `INSERT`, `INTO`, `t`, `VALUES`, `(`, `1`, `)`.
-4. **L5.parser** baut `Stmt.Insert(InsertStmt { … })` in den AST ein.
+4. **L5.parser** baut `SqlStatement.SInsert(InsertStmt { … })` in den AST ein.
 5. **L5.resolver** bindet `t` an die im Schema-Cache hinterlegte Tabellen-ID, löst
    Spaltentypen auf und wendet Affinität auf das Literal `1` an.
 6. **L5.planner** wählt den „Rowid-Pfad“ (kein Index nötig für ein einzelnes
    Literal-Wert-Insert) und erzeugt einen kleinen Plan.
-7. **L5.codegen** emittiert ein VDBE-`Program` mit ~10 Opcodes:
-   `Init` / `Transaction(write)` / `Integer(1, r0)` / `MakeRecord(r0..r0, "i")` /
-   `Insert(cursor, key, payload)` / `Halt(0)`.
+7. **L5.codegen** emittiert ein `VdbeProgram` mit Opcodes einschließlich
+   `Init` / `Transaction` / `Integer(1, r0)` / `MakeRecord(reg_start, n_cols, reg_dst, affinity_const_idx)` /
+   `Insert(cursor_id, data_reg, key_reg, flags)` / `Halt(errcode, msg_const)`.
 8. **L6.bridge** initialisiert Cursor aus der Verbindung; **L4.interpreter** führt
    `step()` bis `Done` oder `ExecError` aus.
-9. **L4.opcodes**, die auf Speicher zugreifen (`Insert`), rufen **L3.cursor**
-   `cursor.insert(key, payload)` auf.
-10. **L3.cursor** findet die passende Seite über den B-Baum, ruft **L3.balance** auf,
-    falls die Seite überlaufen würde, und markiert die Seite in **L1.page_cache** als
-    geändert (dirty).
-11. **L1.pager** protokolliert die geänderte Seite in **L1.journal** (WAL-Frame oder
-    Rollback-Seite) und reiht den Schreibvorgang über die Aktor-Mailbox ein.
-12. **L0.posix_vfs** erhält die `pwrite`- + `fsync`-Aufrufe, wenn die Transaktion
-    committed wird.
-13. **L4** gibt `Done` an **L6** zurück, das die Cursorpositionen in die Verbindung
-    zurückschreibt.
-14. **L7** bildet `Done` auf `Result.Ok(())` ab.
+9. **L4.opcodes** (`Insert`) schreiben in den Zeilenspeicher des Cursors oder
+   rufen bei seitengestützten Cursorn über `cursor_btree_bridge` `op_insert` auf
+   der materialisierten Blattseite auf (und geben einen Fehler statt eines Splits
+   zurück, falls das Blatt überlaufen würde).
+10. Bei der Persistierung auf den Datenträger fließen geänderte Seiten beim Commit
+    durch **L1.page_cache**, **L1.pager** (WAL-Frame oder Rollback-Journal) und
+    **L0.posix_vfs** (`pwrite` + `fsync`).
+11. **L4** gibt `Done` an **L6** zurück, das Cursorpositionen und ausstehende
+    Zeilenschreibvorgänge in die Verbindung zurückschreibt.
+12. **L7** bildet `Done` auf `Result.Ok(())` ab.
 
 Schlägt irgendetwas in L1..L4 fehl, steigt der Fehler als `ExecError(code, msg)` auf,
 wird von L6 als `StmtError` verpackt, und L7 legt ihn als `SqliteApiDbError.DbStmtError(_)` offen

@@ -7,7 +7,7 @@ status_detail: "Модульные тесты в интерпретаторе п
 slug: "/ru/docs/stdlib/cli"
 locale: "ru"
 canonicalId: "stdlib/cli"
-canonicalSha256: "50ea6a9b273df2e1"
+canonicalSha256: "0ff223eb4cb0b9c6"
 ---
 
 # `core.cli` — декларативный фреймворк для CLI {#core-cli-declarative-cli-framework}
@@ -479,7 +479,7 @@ groff/troff с разделами `NAME`, `SYNOPSIS`, `DESCRIPTION`, `OPTIONS`,
 
 | Элемент | Сигнатура / Варианты | Назначение |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, а также геттеры `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Конфигурация сессии (по умолчанию: приглашение `"<app_name>> "`, история включена с пределом `1000`, `verbose_errors = false`) |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, а также геттеры `prompt()`, `enable_history()`, `history_max()`, `verbose_errors()` | Конфигурация сессии (по умолчанию: приглашение `"<app_name>> "`, история включена с пределом `1000`, `verbose_errors = false`) |
 | `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Буфер истории в рамках сессии |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Классификация сырой строки ввода |
 | `classify` | `fn(line: &Text) -> LineAction` | Распознаёт `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` или передаёт токенизированный argv дальше |
@@ -519,7 +519,7 @@ groff/troff с разделами `NAME`, `SYNOPSIS`, `DESCRIPTION`, `OPTIONS`,
 - Ни один обязательный флаг не конфликтует напрямую (`conflicts_with`) с другим обязательным флагом.
 
 Типы: `Severity` (`Error`, `Warning`, `Info`), `Finding` (геттеры `severity(&self) -> &Severity`,
-`where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`,
+`where_(&self) -> &Text`, `message(&self) -> &Text`), `VerificationReport` (`empty()`,
 `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Пропозициональный SAT-решатель (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}

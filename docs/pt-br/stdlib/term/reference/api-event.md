@@ -4,7 +4,7 @@ title: Referência da API — eventos
 description: "Referência de tipos e fluxos de eventos: Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser e Modifiers."
 locale: "pt-br"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "aac59e775db29994"
+canonicalSha256: "55e18813ed3398fc"
 slug: "/pt-br/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "Tipos de evento, InputParser ANSI e fluxos de eventos síncronos e assíncronos estão implementados em core.term.event; core-tests/term/event/{keys, types} permanecem não verificadas em INVENTORY.md."
@@ -101,7 +101,7 @@ Teclas de mídia e modificadores autônomos relatados pelo protocolo de teclado 
 ## `Modifiers` {#modifiers}
 
 ```verum
-public type Modifiers is { bits: UInt8 };
+public type Modifiers is { public bits: UInt8 };
 ```
 
 | Método | Assinatura |
@@ -145,12 +145,12 @@ O decodificador SGR recebe um código de botão e duas coordenadas positivas ind
 
 ```verum
 public type ResizeEvent is {
-    columns: Int,
-    rows: Int,
+    public columns: Int,
+    public rows: Int,
 };
 ```
 
-Construa com `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent`.
+Construa com `ResizeEvent.new(columns: Int, rows: Int) -> ResizeEvent` e leia as dimensões através dos campos públicos ou de `columns(&self) -> Int` e `rows(&self) -> Int`.
 
 ## `InputParser` {#inputparser}
 

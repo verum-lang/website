@@ -4,7 +4,7 @@ title: Tham chiếu API — widget
 description: "Tham chiếu đầy đủ chữ ký cho mọi widget trong core.term.widget."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c9791d96a319f9e4"
+canonicalSha256: "852dd69adc3bba46"
 slug: "/vi/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "Toàn bộ 19 widget tích hợp sẵn đã được triển khai trong core.term.widget; các bộ kiểm thử widget dưới core-tests/term/widget/ hiện chưa được xác minh trong INVENTORY.md."
@@ -12,11 +12,15 @@ status_detail: "Toàn bộ 19 widget tích hợp sẵn đã được triển kha
 
 # Tham chiếu API — widget {#api-reference-widgets}
 
-Mọi widget đều nằm trong `core.term.widget` và được tái xuất từ cả
-`core.term.widget.*` lẫn mô-đun gốc `core.term.*`. Bốn widget sử dụng bí danh
-ngắn hơn trong các lần tái xuất đó nhưng vẫn giữ tên đầy đủ trong mô-đun con
-của chúng: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`),
-và `TermSplit` (`Split`). `core.term.app` xuất khung ứng dụng
+Toàn bộ 19 cấu trúc widget và các kiểu trạng thái của chúng đều nằm trong `core.term.widget` và
+được tái xuất từ cả `core.term.widget.*` lẫn mô-đun gốc
+`core.term.*`. Bốn kiểu sử dụng bí danh ngắn hơn trong các lần tái xuất đó nhưng vẫn
+giữ tên đầy đủ trong các mô-đun con lá của chúng: `TextSpan` (`Span`),
+`TableRow` (`Row`), `TermGauge` (`Gauge`), và `TermSplit` (`Split`).
+Các kiểu cấu hình đi kèm được tham chiếu bên dưới (`BorderChars`,
+`ScrollbarOrientation`, `CanvasMode`, `Marker`, `Shape`, `SparkDirection`,
+`BarSet`, `Pos`) được xuất từ `core.term.widget` thay vì `core.term`.
+`core.term.app` xuất khung ứng dụng
 (`Model`, `Command`, `Subscription`, hộp thoại nhắc lệnh, khả năng truy cập) thay vì
 widget. Trang này là tài liệu tham chiếu cô đọng; để xem phần giải thích có hướng dẫn, hãy xem
 [danh mục widget](../widgets/overview.md).
@@ -140,8 +144,8 @@ Tạo một dòng từ các đoạn văn bản có kiểu bằng `Line.from(span
 
 ```verum
 public type ListState is {
-    selected: Maybe<Int>,
-    offset: Int,
+    public selected: Maybe<Int>,
+    public offset: Int,
 };
 ```
 
@@ -265,9 +269,10 @@ Phím tắt mặc định (qua `handle_key`):
 public type WrapMode is NoWrap | CharWrap | WordWrap;
 
 public type Pos is {
-    line: Int,
-    col: Int,
+    public line: Int,
+    public col: Int,
 };
+// Phương thức: Pos.new(line: Int, col: Int) -> Pos, eq(&self, other: &Pos) -> Bool, lt(&self, other: &Pos) -> Bool
 ```
 
 | Phương thức | Tác dụng |
@@ -364,7 +369,7 @@ Các widget còn lại được tài liệu hóa kèm ví dụ trong
 | `TermGauge` (tái xuất là `Gauge`) | `Widget` | `TermGauge.new()` — nối chuỗi `.ratio(Float)` hoặc `.percent(Int)`, `.label(TextSpan)` / `.label_text(Text)`, `.block(Block)`, `.gauge_style(Style)`, `.style(Style)`, `.use_unicode(Bool)` |
 | `Tabs` | `Widget` | `Tabs.new(titles: List<Text>)` hoặc `Tabs.from_lines(titles: List<Line>)` — nối chuỗi `.select(Int)`, `.block(Block)`, `.divider(Text)`, `.padding(left: Int, right: Int)` |
 | `Scrollbar` | `StatefulWidget` (`ScrollbarState`) | `Scrollbar.vertical()` hoặc `Scrollbar.horizontal()` (không có `Scrollbar.new`); `ScrollbarState.new(content_length: Int, viewport_length: Int)` |
-| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — nối chuỗi `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.marker(Marker)`, `.paint(shape: Heap<dyn Shape>)` |
+| `Canvas` | `Widget`, `Styled` | `Canvas.new()` — nối chuỗi `.mode(CanvasMode)` (chế độ điều phối được `render` sử dụng), `.x_bounds(min: Float, max: Float)`, `.y_bounds(min: Float, max: Float)`, `.paint(shape: Heap<dyn Shape>)` (lưu ý: `.marker(Marker)` được lưu lại nhưng hiện tại bị `render` bỏ qua) |
 | `Sparkline` | `Widget` | `Sparkline.new(data: List<Float>)` hoặc `Sparkline.empty()` — nối chuỗi `.data(List<Float>)`, `.max(Float)`, `.direction(SparkDirection)`, `.bar_set(BarSet)` |
 | `BarChart` | `Widget` | `BarChart.new(groups: List<BarGroup>)` hoặc `BarChart.empty()` — `Bar.new(value: Float)`, `BarGroup.new(bars)` / `BarGroup.labeled(label, bars)` |
 | `Tree<T>` | `StatefulWidget` (`TreeState`), `Styled` | `Tree.new(items: List<TreeItem<T>>)` — `TreeItem.leaf(text: Line, data: T)` hoặc `TreeItem.node(text: Line, children: List<TreeItem<T>>, data: T)` |

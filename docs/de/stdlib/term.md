@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities und core-tests/term/app/accessibility sind complete, core-tests/term/app/command ist stable, core-tests/term/raw/escape und core-tests/term/layout/constraint verfügen über partial-Abdeckung und core-tests/term/style/color über regression-only-Abdeckung im Interpreter; die übrigen Ereignis-, Rendering-, Widget- und App-Loop-Suiten sind unverified."
 locale: "de"
 canonicalId: "stdlib/term"
-canonicalSha256: "422ebe3a7f64b429"
+canonicalSha256: "c1cbe0bb51882dc3"
 slug: "/de/docs/stdlib/term"
 ---
 
@@ -23,7 +23,7 @@ Anwendung bauen.
 Schicht 6  App-Framework         Model, run, run_async, Command, Subscription, Eingabeaufforderungen, OSC-133-Zonen
 Schicht 5  Widget-Bibliothek     19 Widgets (Block, Paragraph, SelectableList, Table, TextArea, Dropdown, Split, ...)
 Schicht 4  Layout-Engine         Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout
-Schicht 3  Rendering-Engine      Cell, Buffer, Frame, DiffRender, Viewport, Terminal
+Schicht 3  Rendering-Engine      Cell, Buffer, Frame, flush_diff, Viewport, Terminal
 Schicht 2  Stil & Farbe          Color, Rgb, Hsl, Lab, Style, Theme, Modifier, ColorProfile
 Schicht 1  Ereignissystem        Event, KeyEvent, MouseEvent, ResizeEvent, InputParser, EventStream
 Schicht 0  Rohe Terminal-E/A     RawTerminal, TerminalMode, TerminalSize, EscapeWriter, TermCapabilities
@@ -41,7 +41,7 @@ wird. `Terminal.backend_mut()` leiht das aktive Backend exklusiv aus.
   von stdin/stdout ab und gibt `StreamError` zurück, falls eines der Handles
   umgeleitet ist; gepufferte Schreibvorgänge setzen nach einem teilweisen
   Flush am ersten unbestätigten Byte fort.
-- Unter macOS liest `core.term.raw.get_terminal_size(fd)` das Fensterraster
+- Unter Linux und macOS liest `core.term.raw.get_terminal_size(fd)` das Fensterraster
   (gibt `Maybe.None` bei Pixeldimensionen von null und `StreamError` zurück,
   wenn dies nicht unterstützt wird).
 - `core.term.raw.screen.query_cursor_position(fd)` sendet DSR und gibt
@@ -116,8 +116,8 @@ public type KeyCode is
 
 public type KeyEventKind is Press | Release | Repeat;
 
-public type Modifiers is { bits: UInt8 };
-// Konstanten: Modifiers.SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
+public type Modifiers is { public bits: UInt8 };
+// Konstanten: Modifiers.NONE, .SHIFT, .CTRL, .ALT, .SUPER, .HYPER, .META
 // Methoden:   m.contains(flag) -> Bool, m.is_empty() -> Bool
 
 public type MouseEvent is {
@@ -282,8 +282,8 @@ fn render_line() -> Text {
   `set_cursor(x, y)` bereit.
 - `Viewport` wählt `Fullscreen`, `Inline { height }` oder `Fixed { area }`.
   `Terminal.new()` öffnet das Terminal, und `draw` bildet die Differenz zwischen
-  dem neuen Frame und dem Front-Buffer mittels synchronisierter Ausgabe
-  (Modus 2026), sofern unterstützt.
+  dem neuen Frame und dem Front-Buffer, umschlossen von synchronisierter Ausgabe
+  (Modus 2026: `begin_sync()` / `end_sync()`).
 
 ---
 
@@ -335,9 +335,12 @@ aufrufen).
 
 ### Alle 19 eingebauten Widgets {#all-19-built-in-widgets}
 
-Sowohl aus `core.term.widget` als auch aus `core.term` re-exportiert (mit vier
-kurzen Re-Export-Aliasen: `TextSpan as Span`, `TableRow as Row`,
-`TermGauge as Gauge`, `TermSplit as Split`):
+Die 19 Widget-Structs und ihre Zustandstypen werden sowohl aus
+`core.term.widget` als auch aus `core.term` re-exportiert (mit vier kurzen
+Aliasen: `TextSpan as Span`, `TableRow as Row`, `TermGauge as Gauge`,
+`TermSplit as Split`; die vollständigen Namen `TextSpan`, `TableRow` und
+`TermGauge` befinden sich in ihren jeweiligen Blatt-Submodulen, und zugehörige
+Enums wie `CanvasMode` liegen in `core.term.widget`):
 
 | Widget | Zustandstyp | Zentrale Builder & Hinweise |
 | --- | --- | --- |
@@ -364,10 +367,9 @@ kurzen Re-Export-Aliasen: `TextSpan as Span`, `TableRow as Row`,
 :::note{title="Namensunterscheidung: TextSpan vs. Span"}
 In `core.term.widget.paragraph` heißt der Typ für inline gestaltete
 Textabschnitte `TextSpan` (re-exportiert als `Span` von `core.term.widget` und
-`core.term`). Da `core.meta.span.Span` und `core.tracing.data.Span` den
-Kurznamen `Span` teilen, sollten Sie `TextSpan` bevorzugt aus
-`core.term.widget.paragraph` einbinden, wenn Sie TUI-Code mit Tracing- oder
-Meta-Modulen kombinieren.
+`core.term`). Da `core.tracing.data.Span` den Kurznamen `Span` teilt, sollten
+Sie `TextSpan` bevorzugt aus `core.term.widget.paragraph` einbinden, wenn Sie
+TUI-Code mit Tracing-Modulen kombinieren.
 :::
 
 ---
@@ -381,12 +383,12 @@ semantische Markierungen gemäß OSC 133.
 ```verum
 public type Model is protocol {
     type Msg;
-    fn init(&self) -> Command<Self.Msg>;
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg>;
-    fn subscriptions(&self) -> Subscription<Self.Msg>;
-    fn on_quit(&mut self);
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -399,9 +401,11 @@ public type Model is protocol {
   `sub_from_stream(stream)`, `sub_batch(subs)`.
 - **Einstiegspunkte**:
   - `run<M: Model>(model: M) -> IoResult<()>` — synchroner Einstieg, der die
-    Async-Laufzeit intern antreibt.
-  - `run_async<M: Model>(model: M) -> IoResult<()>` — asynchroner Einstieg zum
-    Einbetten neben anderen Futures via `select` oder `join`.
+    kooperative Polling-Schleife ausführt (`AppPlan`-Warteschlange, gepollt mit
+    `noop_context()` + synchronem `EventStream`).
+  - `run_async<M: Model>(model: M) -> IoResult<()>` — `async fn`-Wrapper, der
+    an dieselbe synchrone Polling-Schleife delegiert (blockiert derzeit den
+    aufrufenden Thread, ohne an einen äußeren Executor abzugeben).
 
 ### Vollständiges Zähler-Beispiel {#complete-counter-example}
 
@@ -504,10 +508,13 @@ Vier Komfort-Marker liegen in `core.term.app.accessibility`:
 
 | Submodul | Status | Konformitätssuite |
 | --- | --- | --- |
+| `core.term.raw.capabilities` | **complete** | [core-tests/term/raw/capabilities](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/capabilities) |
+| `core.term.app.accessibility` | **complete** | [core-tests/term/app/accessibility](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/accessibility) |
+| `core.term.app.command` | **stable** | [core-tests/term/app/command](https://github.com/verum-lang/verum/tree/main/core-tests/term/app/command) |
 | `core.term.raw.escape` | **partial** | [core-tests/term/raw/escape](https://github.com/verum-lang/verum/tree/main/core-tests/term/raw/escape) |
 | `core.term.layout.constraint` | **partial** | [core-tests/term/layout/constraint](https://github.com/verum-lang/verum/tree/main/core-tests/term/layout/constraint) |
 | `core.term.style.color` | **regression-only** | [core-tests/term/style/color](https://github.com/verum-lang/verum/tree/main/core-tests/term/style/color) |
-| `core.term.{event, render, widget, app}` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
+| `core.term.{event, render, widget}` & verbleibendes `core.term.app` | **unverified** | [core-tests/term](https://github.com/verum-lang/verum/tree/main/core-tests/term) |
 
 ## Siehe auch {#see-also}
 

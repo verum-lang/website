@@ -4,7 +4,7 @@ title: "표준 라이브러리 개요"
 description: "하나의 일관된 Verum 표준 라이브러리 — 9계층 링 의존성 계층으로 구성된 53개 핵심 모듈, 빠른 작업 색인, 시맨틱 타입, 런타임 가용성."
 locale: "ko"
 canonicalId: "stdlib/overview"
-canonicalSha256: "0e42e13cea911355"
+canonicalSha256: "6f46668f5179ba89"
 slug: "/ko/docs/stdlib/overview"
 ---
 
@@ -12,7 +12,7 @@ slug: "/ko/docs/stdlib/overview"
 
 Verum은 Verum으로 작성되어 내장 사전 컴파일 VBC(Verum 바이트코드) 아카이브(`runtime.vbca`)로 컴파일되는 **단 하나의** 표준 라이브러리 **`core`** 를 제공합니다. **`core`와 `std`의 분리는 없습니다.** 기초 어휘(`Maybe`, `Result`, `List`, `Text`), 직접 OS 시스템 인터페이스, 구조적 동시성, 네트워킹, 데이터베이스, 암호화, 순수 Verum 수학(libc의 `libm` 대체), 검증 프리미티브가 모두 `core/` 아래에 위치합니다.
 
-할당자 경계를 기준으로 라이브러리를 나누는 대신, Verum은 `@cfg(runtime = "...")` 프로필(`full`, `single_thread`, `no_async`, `no_heap`, `embedded`, `no_runtime`)에 따라 기능을 구성하고, `mount` 그래프에서의 도달 가능성에 따라 `runtime.vbca`에서 모듈을 지연 로드(lazy load)합니다.
+할당자 경계를 기준으로 라이브러리를 나누는 대신, Verum은 `@cfg(runtime = "...")` 프로필(`full`, `single_thread`, `no_async`, `no_heap`, `embedded`, `no_runtime` (`"none"`))에 따라 기능을 구성하고, `mount` 그래프에서의 도달 가능성에 따라 `runtime.vbca`에서 모듈을 지연 로드(lazy load)합니다.
 
 ```verum
 mount core.time.Duration;
@@ -293,12 +293,12 @@ python3 scripts/ci/check_core_rings.py
 ## 표준 라이브러리 탐색 {#browsing-the-stdlib}
 
 ```bash
-verum doc --open core              # HTML 문서 생성 및 열기
+verum doc --open                   # 현재 프로젝트의 HTML 문서 생성 및 열기
 verum doc --format json            # 기계 판독 가능 출력
 ```
 
 :::warning{title="지원되는 verum doc 플래그"}
-`verum doc`은 문서 주석으로부터 문서를 생성하며 `--open`, `--format`, `--no-deps`, `--document-private-items`를 지원합니다. `verum api` 하위 명령이나 `verum doc`의 `--search` 플래그는 존재하지 않습니다. 표준 라이브러리 소스는 `core/`에 위치합니다.
+`verum doc`은 문서 주석으로부터 현재 프로젝트(`verum.toml` + `src/`)의 문서를 생성하며, 위치 기반 모듈 인자는 받지 않고 `--open`, `--format`, `--no-deps`, `--document-private-items`를 지원합니다. `verum api` 하위 명령이나 `verum doc`의 `--search` 플래그는 존재하지 않습니다. 표준 라이브러리 소스는 `core/`에 위치합니다.
 :::
 
 ## 표준 라이브러리 상태 배지 시스템 {#stdlib-status-badge-system}

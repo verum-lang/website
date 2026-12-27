@@ -4,7 +4,7 @@ title: "Tham chiếu API — bố cục"
 description: "Các kiểu bố cục terminal: Rect, LayoutConstraint, TermLayout, Flex, FlexLayout, GridLayout và Responsive."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-layout"
-canonicalSha256: "44372f3b56c901c6"
+canonicalSha256: "2fd2c9021da17bf2"
 slug: "/vi/docs/stdlib/term/reference/api-layout"
 status: partial
 status_detail: "core-tests/term/layout/constraint có độ bao phủ một phần dưới trình thông dịch; các bộ kiểm thử rect, flex và grid vẫn chưa được xác minh."
@@ -59,7 +59,7 @@ và `total_vertical()` tính tổng các cạnh tương ứng.
 Dùng `LayoutConstraint` và `TermLayout` cho bố cục terminal. `core.term.layout`
 cũng tái xuất các bí danh rút gọn `Constraint` và `Layout`, tuy nhiên các tên
 trần `Constraint` và `Layout` cũng tồn tại trong các mô-đun stdlib khác
-(`core.database.Constraint`, `core.mem.Layout`, và `core.math.tensor.Layout`).
+(`core.database.sqlite.native.vtabs.protocol.Constraint`, `core.mem.Layout`, và `core.math.tensor.Layout`).
 Chọn trục chia thông qua hàm tạo (`TermLayout.horizontal()` hoặc
 `TermLayout.vertical()`).
 
@@ -182,18 +182,18 @@ giữa các cột; `equal_rows` dùng khoảng cách bằng 0.
 ```verum
 mount core.term.layout.shortcuts.*;
 
-fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
-fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
-fn centered(area: Rect, width: Int, height: Int) -> Rect;
-fn equal_columns(area: Rect, n: Int) -> List<Rect>;
-fn equal_rows(area: Rect, n: Int) -> List<Rect>;
-fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
-fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn header_body_footer(area: Rect, header_h: Int, footer_h: Int) -> (Rect, Rect, Rect);
+public fn sidebar_main(area: Rect, sidebar_width: Int) -> (Rect, Rect);
+public fn centered(area: Rect, width: Int, height: Int) -> Rect;
+public fn equal_columns(area: Rect, n: Int) -> List<Rect>;
+public fn equal_rows(area: Rect, n: Int) -> List<Rect>;
+public fn percentage_split(area: Rect, percentages: &List<Int>) -> List<Rect>;
+public fn percentage_rows(area: Rect, percentages: &List<Int>) -> List<Rect>;
 ```
 
 ## Đáp ứng theo kích thước {#responsive}
 
-`Breakpoint` là một bản ghi mang độ rộng tối thiểu và một nhãn, còn bốn cấp
+`Breakpoint` là một bản ghi mang `public min_width: Int` và `public name: Text` (triển khai `PartialEq`, `Eq`, `Clone`, và `Debug`), còn bốn cấp
 tiêu chuẩn là các hằng số mô-đun để ứng dụng có thể định nghĩa các điểm ngắt
 tùy chỉnh bên cạnh chúng. `core.term.layout` tái xuất `Breakpoint`, `MOBILE`,
 `TABLET`, `DESKTOP`, `WIDE`, `current_breakpoint`, và `responsive`;
@@ -201,7 +201,7 @@ tùy chỉnh bên cạnh chúng. `core.term.layout` tái xuất `Breakpoint`, `M
 `core.term.layout.responsive`.
 
 ```verum
-public type Breakpoint is { min_width: Int, name: Text };
+public type Breakpoint is { public min_width: Int, public name: Text };
 
 public const MOBILE:  Breakpoint = Breakpoint { min_width:   0, name: "mobile"  };
 public const TABLET:  Breakpoint = Breakpoint { min_width:  80, name: "tablet"  };

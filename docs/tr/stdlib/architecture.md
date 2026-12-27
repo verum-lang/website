@@ -3,10 +3,10 @@ sidebar_position: 4
 title: architecture
 description: "ATS-V Mimari Tür Sistemi kütüphanesi — kanonik ilkeller, akıllı yapıcılar, CVE belirtim türleri, 46 örüntülü anti-kalıp kataloğu, MTAC, karşıolgusal analiz, eklenik (adjunction), Yoneda, bileşim, külliyat, yetkinlik ontolojisi ve aşama orkestrasyonu."
 status: regression-only
-status_detail: "core-tests/architecture/{phase,parse,composition,corpus} ATS-V veri yüzeyi üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; kalan adjunction, anti-pattern ve MTAC paketleri doğrulanmamıştır."
+status_detail: "core-tests/architecture/{phase,parse,composition,corpus} ATS-V veri yüzeyi üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; kalan types, anti_patterns, mtac, counterfactual, adjunction, yoneda ve capability_ontology paketleri doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "edc3cde836f4e1db"
+canonicalSha256: "df8fb6d209d7bd6a"
 slug: "/tr/docs/stdlib/architecture"
 ---
 
