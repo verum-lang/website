@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Prymitywy kryptograficzne QUIC, wyprowadzanie kluczy oraz składanie CryptoStream są zaimplementowane w core.net.quic.{crypto, key_update, connection_sm}; zestawy etykiet kryptograficznych i AEAD pozostają obecnie niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f6a31ee8f1d50894"
+canonicalSha256: "848a193a1eb2233b"
 slug: "/pl/docs/stdlib/net/quic/crypto"
 ---
 
@@ -43,15 +43,16 @@ Wektor testowy RFC 9001 §A.1 dla klienckiego DCID `0x8394c8f03e515708`:
 | `client_initial_iv` | `fa044b2f42a3fd3b46fb255c` |
 | `client_initial_hp` | `9f50449e04a0e810283a1e9933adedd2` |
 
-`derive_initial_secrets(dcid)` przyjmuje pierwotny DCID; wywołaj
-`client_packet_keys()` lub `server_packet_keys()`, aby uzyskać kierunkowe
-`Result<QuicSpaceKeys, QuicKeyError>`.
+`derive_initial_secrets(dcid)` przyjmuje pierwotny DCID i zwraca
+`Result<InitialSecrets, HkdfError>`; wywołaj `client_packet_keys()` lub
+`server_packet_keys()` na rozpakowanym `InitialSecrets`, aby uzyskać
+kierunkowe `Result<QuicSpaceKeys, QuicKeyError>`.
 
 ## AEAD dla każdego pakietu (§5.3) {#per-packet-aead-5-3}
 
 Pakiety Initial zawsze używają `AES-128-GCM`. Dla ruchu Handshake i 1-RTT
-funkcja `derive_space_keys(secret, suite)` przyjmuje `TrafficSecret` z TLS 1.3
-oraz wynegocjowany `AeadKind`, obsługując `Aes128Gcm`, `Aes256Gcm` i
+funkcja `derive_space_keys(&secret, &suite)` pożycza `&TrafficSecret` z TLS 1.3
+oraz wynegocjowany `&AeadKind`, obsługując `Aes128Gcm`, `Aes256Gcm` i
 `ChaCha20Poly1305` (inne algorytmy zwracają `QuicKeyError.UnsupportedAlgorithm`).
 
 ```text
@@ -72,7 +73,7 @@ Po zapieczętowaniu AEAD QUIC maskuje pierwszy bajt nagłówka oraz bajty numeru
 pakietu za pomocą 5-bajtowej maski wyprowadzonej z 16-bajtowej próbki szyfrogramu:
 
 ```text
-sample = ciphertext[pn_offset + 4 .. pn_offset + 20]   // 16 bajtów
+sample = wire[pn_offset + 4 .. pn_offset + 20]         // 16 bajtów
 mask   = pierwsze 5 bajtów z:
            AES-128-ECB / AES-256-ECB(hp_key, sample)   // zestawy AES
            ChaCha20(hp_key, counter = u32_le(sample[0..4]),
@@ -99,7 +100,7 @@ fn protect_header(
     pn_len: Int,
 ) {
     let mask: HpMask = compute_hp_mask(hp_key, sample);
-    apply_hp_mask(wire, true, pn_offset, pn_len, &mask);
+    apply_hp_mask(wire.as_mut_slice(), true, pn_offset, pn_len, &mask);
 }
 
 fn main() {
@@ -145,8 +146,9 @@ key_{N+1}    = HKDF-Expand-Label(secret_{N+1}, "quic key", "", key_len)
 iv_{N+1}     = HKDF-Expand-Label(secret_{N+1}, "quic iv",  "", 12)
 ```
 
-`core.net.quic.connection_sm.keys.rotate_space_keys(secret, current_keys)`
-zwraca `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>`, zachowując
+`core.net.quic.connection_sm.keys.rotate_space_keys(&secret, &current_keys)`
+pożycza `&TrafficSecret` oraz `&QuicSpaceKeys` i zwraca
+`Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>`, zachowując
 klucz ochrony nagłówka. `core.net.quic.key_update.KeyUpdateSm` śledzi
 `KeyPhaseUsage`, limity poufności oraz limity integralności zgodnie z RFC 9001 §6.6.
 

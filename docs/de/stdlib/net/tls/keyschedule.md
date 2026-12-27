@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Schlüsselplan-Primitive und gestufte Secret-Typen sind in core.net.tls13.keyschedule implementiert; eine dedizierte core-tests-Abdeckung ist in INVENTORY.md noch nicht erfasst."
 locale: "de"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "20241c4cbe7af27c"
+canonicalSha256: "e0584f66ddc3df48"
 slug: "/de/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -186,12 +186,11 @@ iv  = HKDF-Expand-Label(traffic_secret, "iv",  "", 12)
 next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-Key-Update-Invarianten für jede Richtung:
+Key-Update-Protokollinvarianten nach RFC 8446 §4.6.3, die von Sitzung/Aufrufer nachverfolgt werden (`TrafficSecret.next_generation()` leitet das nächste Secret ab, ohne einen Generationszähler zu speichern):
 
-- Der Generationszähler steigt pro Richtung monoton (`generation + 1`).
-- Der Abstand zwischen Sende- und Empfangsgeneration bleibt höchstens `1`.
-- Der Sequenzzähler pro Record wird bei Installation des `AeadState` der
-  neuen Generation auf `0` zurückgesetzt.
+- Jede Richtung schaltet ihre Generation monoton weiter (`generation + 1`).
+- Sende- und Empfangsgeneration bleiben höchstens `1` voneinander entfernt.
+- Die Installation des `AeadState` der neuen Generation über `AeadState.new` setzt den Sequenzzähler pro Record auf `0` zurück.
 
 ### `Finished`-MAC-Schlüssel und Exporter (§4.4.4, §7.5) {#finished-mac-key-and-exporters-4-4-4-7-5}
 
@@ -203,8 +202,9 @@ Key-Update-Invarianten für jede Richtung:
   frei (`derive_secret_with_empty_transcript` + `hkdf_expand_label`).
 - Der QUIC-Paketschutz verwendet **keine** RFC-5705-Exporter: gemäß RFC 9001
   §5.1 expandiert `core.net.quic.connection_sm.keys.derive_space_keys` das
-  TLS-1.3-`TrafficSecret` direkt mit `"quic key"`, `"quic iv"`, `"quic hp"`
-  und `"quic ku"`.
+  TLS-1.3-`TrafficSecret` direkt mit `"quic key"`, `"quic iv"` und `"quic hp"`,
+  während `rotate_space_keys` das Secret mit `"quic ku"` weiterschaltet, bevor
+  der nächste Schlüssel und die nächste IV abgeleitet werden.
 
 ## Siehe auch {#see-also}
 

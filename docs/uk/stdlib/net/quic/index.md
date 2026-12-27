@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: "core.net.quic — транспорт QUIC v1"
-description: "Реалізація RFC 9000, RFC 9001 та RFC 9002 чистою мовою Verum із типізованими фазами з’єднання, помпами зі структурованою конкурентністю та змінним керуванням перевантаженням."
+description: "Реалізація RFC 9000, RFC 9001 та RFC 9002 чистою мовою Verum із типізованими фазами з’єднання, UDP-помпами з підтримкою скасування та змінним керуванням перевантаженням."
 status: regression-only
 status_detail: "Модулі версіонування, ідентифікаторів з’єднання та помилок стабільні під інтерпретатором, а кодек фреймів частковий; парасольковий набір QUIC має статус regression-only, тоді як решта наборів для пакетів, відновлення та скінченних автоматів залишаються неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "484cb9003dbc26d8"
+canonicalSha256: "d90096aeead28b71"
 slug: "/uk/docs/stdlib/net/quic"
 ---
 
@@ -41,13 +41,13 @@ fn main() {
 | [RFC 9221](https://datatracker.ietf.org/doc/html/rfc9221) | Unreliable Datagram Extension to QUIC | Фрейми `DATAGRAM` (`0x30`/`0x31`) та `max_datagram_frame_size` |
 | [RFC 9438](https://datatracker.ietf.org/doc/html/rfc9438) | CUBIC for Fast Long-Distance Networks | Контролер перевантаження `Cubic` |
 | [RFC 8899](https://datatracker.ietf.org/doc/html/rfc8899) | Packetization Layer Path MTU Discovery | Скінченний автомат DPLPMTUD `PmtuTracker` |
-| [RFC 8999 §15](https://datatracker.ietf.org/doc/html/rfc8999) | Version-Independent Properties of QUIC | Константи `version` і обробка GREASE |
+| [RFC 9000 §15](https://datatracker.ietf.org/doc/html/rfc9000#section-15) | Константи версій і GREASE (плюс RFC 9369 `VERSION_2`, RFC 8701) | Константи `version` і обробка GREASE |
 
 ## Мапа модулів {#module-map}
 
 | Напрямок | Модуль | Основні типи та функції |
 | --- | --- | --- |
-| Дескриптори часу виконання | `core.net.quic.{connection, stream}` | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`, `ConnectionEvent`, `StreamDirection` |
+| Дескриптори часу виконання | `core.net.quic` і `core.net.quic.{connection, stream}` | `QuicConfig` (корінь), `QuicConnection`, `QuicListener`, `QuicStream`, `ConnectionEvent`, `StreamDirection` |
 | Помилки | `core.net.quic.error` | `QuicError`, `TransportErrorCode`, `ApplicationErrorCode` |
 | Версіонування | `core.net.quic.version` | `VERSION_1`, `VERSION_2`, `VERSION_NEGOTIATION`, `is_supported`, `is_greased` |
 | Ідентифікатори з’єднань | `core.net.quic.connection_id` | `ConnectionId`, `MAX_CID_LEN`, `CidError` |
@@ -57,15 +57,15 @@ fn main() {
 | Кодек фреймів | `core.net.quic.frame` | `QuicFrame` (24 варіанти), `decode_frame`, `encode_frame`, `decode_all_frames` |
 | Діапазони ACK | `core.net.quic.ack_ranges` | `AckRanges` (неперетинні, строго спадні, інтервал ≥ 2) |
 | Параметри транспорту | `core.net.quic.transport_params` | `TransportParams`, `PreferredAddress`, `encode`, `decode`, `bounds_ok` |
-| Криптографія | `core.net.quic.crypto` | AEAD Initial/Handshake/1-RTT, захист заголовків, тег цілісності Retry |
+| Криптографія | `core.net.quic.crypto` і `core.net.quic.connection_sm.{keys, aead}` | Секрети/ключі Initial, захист заголовків, тег Retry (`crypto`); виведення ключів Handshake/1-RTT та AEAD `QuicSpaceKeys` (`connection_sm.{keys, aead}`) |
 | Перевірка шляху | `core.net.quic.path` | `PathManager`, `PATH_CHALLENGE`/`PATH_RESPONSE`, захист від підсилення |
 | Виявлення MTU шляху | `core.net.quic.path_mtu` | `PmtuTracker`, `PmtuState`, `BASE_PLPMTU`, `ETHERNET_PLPMTU`, `MAX_PLPMTU` |
 | Багатошляхове планування | `core.net.quic.multipath` | `PathSet`, `PathId`, `PerPathState`, `MultipathScheduler`, `WeightedScheduler`, `LowestRttScheduler` |
 | Скінченний автомат потоку | `core.net.quic.stream_sm` | `SendStream`, `RecvStream`, `ConnFlowControl` |
-| Скінченний автомат з’єднання | `core.net.quic.connection_sm` | Типізовані фази (`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`), `HandshakeDriver`, `tx`, `rx`, `coalesce`, `retry` |
+| Скінченний автомат з’єднання | `core.net.quic.connection_sm` | Типізовані фази (`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`), `handshake_driver.HandshakeDriver`, `dispatch.CryptoChunk`, `tx`, `rx`, `coalesce`, `retry` |
 | Безстановий скид | `core.net.quic.stateless_reset` | `StatelessResetKey`, `ResetTokenSet`, `build_stateless_reset`, `try_match_stateless_reset` |
 | Втрати та відновлення | `core.net.quic.recovery` | `LossDetection`, `RttEstimator`, `PnSpace`, `PnSpaceKind` |
-| Керування перевантаженням | `core.net.quic.recovery.cc.{new_reno, cubic, bbr}` | Протокол `CongestionCtrl` + `NewReno`, `Cubic`, `Bbr` |
+| Керування перевантаженням | `core.net.quic.recovery.cc` | Протокол `CongestionCtrl` + реекспортовані `NewReno`, `Cubic`, `Bbr` (`cc.{new_reno, cubic, bbr}`) |
 | Оновлення ключів (RFC 9001 §6) | `core.net.quic.key_update` | `KeyUpdateSm`, `KeyUpdateError`, `confidentiality_limit`, `integrity_limit` |
 | Формувач темпу (RFC 9002 §7.7) | `core.net.quic.pacer` | Маркерний кошик `Pacer`, `PacerDecision` |
 | Таймер простою (RFC 9000 §10.1) | `core.net.quic.idle_timeout` | `IdleTimeoutTracker`, `TickResult`, `IdleTimeoutError` |
@@ -78,10 +78,10 @@ fn main() {
 
 ## Архітектура {#architecture}
 
-Кожне з’єднання координує три кооперативні задачі — складання та формування темпу TX-пакетів, розшифрування та диспетчеризацію RX-пакетів і таймінг виявлення втрат / PTO — усередині області видимості структурованої конкурентності `nursery`, щоб жодна задача не могла пережити своє з’єднання:
+Кожне з’єднання керує складанням і формуванням темпу TX-пакетів, розшифруванням і диспетчеризацією RX-пакетів та таймерами виявлення втрат / PTO усередині єдиного `loop` + `select` у `ConnectionPump.run` із підтримкою скасування (що мультиплексує скасування, `sleep_until` і `UdpRecvFuture`) замість відокремлених задач:
 
 ```text
-┌──────────────────────── QuicConnection<OneRtt> ────────────────────────────┐
+┌─────────────────────── QuicConnectionSm<OneRtt> ───────────────────────────┐
 │                                                                             │
 │                    ┌─────────────────────┐                                  │
 │                    │ loss-detection timer │<─── зворотні виклики PTO / OnAck│
@@ -112,7 +112,7 @@ fn main() {
 
 1. **Перевірені інваріанти протоколу** — конструктори та переходи станів забезпечують неперетинність діапазонів ACK (`AckRanges`), обмеження проти підсилення (`sent <= 3 * received` до перевірки шляху), ліміти активних CID (`CidPool`), мінімальне вікно перевантаження NewReno (`2 * MAX_DATAGRAM_SIZE`) та межі транспортних параметрів RFC 9000 §18.2.
 2. **Типізовані фазові переходи** — `QuicConnectionSm<S>` просувається крізь `Initial`, `Handshake`, `OneRtt`, `Closing` і `Draining`, поглинаючи попередній стан, щоб фрейми 1-RTT не могли бути випромінені до завершення рукостискання.
-3. **Структурована конкурентність** — TX, RX і таймери відновлення поділяють одну область видимості з’єднання та скасовуються разом під час закриття.
+3. **Скасування в єдиному циклі** — `ConnectionPump.run` кооперативно керує TX, RX і таймерами відновлення в одному циклі `select`, захищеному `CancellationToken`, завдяки чому завершення роботи чисто зупиняє всі три процеси разом.
 
 ### Повторне збирання потоків і ротація CID {#stream-reassembly-and-cid-rotation}
 
@@ -160,13 +160,13 @@ async fn quic_echo(peer: &SocketAddr) -> Result<List<Byte>, QuicError> {
 }
 ```
 
-`core.net.quic.api` додатково надає будівельники опцій кінцевих точок (`QuicClientOptions`, `QuicServerOptions`) та розділені половини потоку (`QuicApiStream.into_halves()` -> `(QuicSendStream, QuicRecvStream)`, що зберігає ідентифікатор потоку). Будівельники опцій надають `transport_params()` (вікно з’єднання 1 MiB для клієнта, 10 MiB для сервера).
+`core.net.quic.api` додатково надає будівельники опцій кінцевих точок (`QuicClientOptions`, `QuicServerOptions`) та розділені половини потоку (`QuicApiStream.into_halves()` -> `(QuicSendStream, QuicRecvStream)`, що зберігає ідентифікатор потоку). Будівельники опцій надають `transport_params()` (вікно з’єднання 1 MiB для клієнта, 10 MiB для сервера); зауважте, що `QuicClient.connect` і `QuicServer.bind` у `core.net.quic.api` наразі є непідключеними заглушками, які повертають `Result.Err(...)` (використовуйте `core.net.quic.{QuicConnection, QuicListener}` або `connection_sm` + `RealUdpTransport` / `ServerListener`).
 
 На транспортному рівні:
 
-- `RealUdpTransport.bind` прив’язує адресу UDP (`local_addr()` повертає призначений ефемерний порт при прив’язці до порту `0`), видає повні дейтаграми (`bytes()`, `peer_address()`, `ecn()`), відхиляє дейтаграми, що перевищують `max_datagram_size()`, із помилкою `TransportError.TooLarge`, і звільняє порт при `close()`. На Linux `core.net.quic.transport.batch_io` надає пакетування `recvmmsg`/`sendmmsg`.
+- `RealUdpTransport.bind` прив’язує адресу UDP (`local_addr()` повертає призначений ефемерний порт при прив’язці до порту `0`), видає повні дейтаграми (`bytes()`, `peer_address()`, `ecn()`), відхиляє дейтаграми, що перевищують `max_datagram_size()`, із помилкою `TransportError.TooLarge`, і звільняє порт при `close()`. `core.net.quic.transport.batch_io` визначає інтерфейс пакетного UDP (`RealBatchUdp`, `BatchCapabilities`), хоча прив’язки до ядерних викликів `recvmmsg`/`sendmmsg` у Linux наразі не підключені й повертаються до однодейтаграмного введення-виведення.
 - `ServerListener.bind` мультиплексує один сокет UDP між вхідними з’єднаннями через `receive_one().await` та `accept().await`, маршрутизуючи повторно передані клієнтські пакети Initial, адресовані або вихідному DCID, або обраному сервером SCID.
-- `SimNetwork` надає детерміновану мережу дейтаграм у пам’яті з налаштовуваними втратами, перевпорядкуванням і затримкою для симуляційних тестів.
+- `SimNetwork` надає детерміновану мережу дейтаграм у пам’яті з налаштовуваними втратами пакетів для симуляційних тестів (`with_reorder_rate_bp` зберігається у `SimNetwork`, тоді як симуляція перевпорядкування та затримки ще не застосовується в `SimUdpTransport`).
 
 :::note{title="Примітка інтерпретатора щодо динамічних облікових даних TLS"}
 Звільнення останньої серверної сесії на `ServerListener` наразі може повідомляти про помилку знищення на упакованих облікових даних TLS уже після звільнення порту UDP.
@@ -174,7 +174,7 @@ async fn quic_echo(peer: &SocketAddr) -> Result<List<Byte>, QuicError> {
 
 ## Спуск до `connection_sm` {#dropping-down-to-connectionsm}
 
-Використовуйте `core.net.quic.connection_sm` під час інтеграції QUIC із власним шаром дейтаграм або `SimNetwork`. `QuicConnectionSm<S>` просувається через поглинальні переходи (`promote_to_handshake`, `promote_to_app`, `close`, `recv_peer_close`). `HandshakeDriver` приймає фрагменти TLS через `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))` і надає верифіковане завершення через `completion()`.
+Використовуйте `core.net.quic.connection_sm` під час інтеграції QUIC із власним шаром дейтаграм або `SimNetwork`. `QuicConnectionSm<S>` просувається через поглинальні переходи (`promote_to_handshake`, `promote_to_app`, `close`, `recv_peer_close`). `core.net.quic.connection_sm.handshake_driver.HandshakeDriver` приймає фрагменти TLS через `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))` (`CryptoChunk` міститься в `core.net.quic.connection_sm.dispatch`) і надає верифіковане завершення через `completion()`.
 
 | Крок циклу подій | Точка входу |
 | --- | --- |
@@ -236,7 +236,7 @@ fn endpoint_metrics(endpoint: &EndpointStats) -> Text {
 | `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
 | `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
 | `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
-| `core.net.quic.{packet, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.{packet, stream, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 
 ## Див. також {#see-also}
 

@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: core.net.quic — transpor QUIC v1
-description: Implementasi Verum murni untuk RFC 9000, RFC 9001, dan RFC 9002 dengan fase koneksi bertipe, pompa konkurensi terstruktur, dan pengendalian kemacetan yang dapat dipasang.
+description: Implementasi Verum murni untuk RFC 9000, RFC 9001, dan RFC 9002 dengan fase koneksi bertipe, pompa UDP sadar-pembatalan, dan pengendalian kemacetan yang dapat dipasang.
 status: regression-only
 status_detail: "Modul versi, ID koneksi, dan galat berstatus stable di bawah interpreter sementara kodek bingkai berstatus partial; rangkaian payung QUIC berstatus regression-only sedangkan rangkaian paket, pemulihan, dan mesin status lainnya masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "484cb9003dbc26d8"
+canonicalSha256: "d90096aeead28b71"
 slug: "/id/docs/stdlib/net/quic"
 ---
 
@@ -41,13 +41,13 @@ fn main() {
 | [RFC 9221](https://datatracker.ietf.org/doc/html/rfc9221) | Unreliable Datagram Extension to QUIC | Bingkai `DATAGRAM` (`0x30`/`0x31`) dan `max_datagram_frame_size` |
 | [RFC 9438](https://datatracker.ietf.org/doc/html/rfc9438) | CUBIC for Fast Long-Distance Networks | Pengendali kemacetan `Cubic` |
 | [RFC 8899](https://datatracker.ietf.org/doc/html/rfc8899) | Packetization Layer Path MTU Discovery | Mesin status DPLPMTUD `PmtuTracker` |
-| [RFC 8999 §15](https://datatracker.ietf.org/doc/html/rfc8999) | Version-Independent Properties of QUIC | Konstanta `version` dan penanganan GREASE |
+| [RFC 9000 §15](https://datatracker.ietf.org/doc/html/rfc9000#section-15) | Konstanta versi & GREASE (ditambah RFC 9369 `VERSION_2`, RFC 8701) | Konstanta `version` dan penanganan GREASE |
 
 ## Peta modul {#module-map}
 
 | Aspek | Modul | Tipe & fungsi kunci |
 | --- | --- | --- |
-| Handle runtime | `core.net.quic.{connection, stream}` | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`, `ConnectionEvent`, `StreamDirection` |
+| Handle runtime | `core.net.quic` & `core.net.quic.{connection, stream}` | `QuicConfig` (akar), `QuicConnection`, `QuicListener`, `QuicStream`, `ConnectionEvent`, `StreamDirection` |
 | Galat | `core.net.quic.error` | `QuicError`, `TransportErrorCode`, `ApplicationErrorCode` |
 | Pemversian | `core.net.quic.version` | `VERSION_1`, `VERSION_2`, `VERSION_NEGOTIATION`, `is_supported`, `is_greased` |
 | ID Koneksi | `core.net.quic.connection_id` | `ConnectionId`, `MAX_CID_LEN`, `CidError` |
@@ -57,15 +57,15 @@ fn main() {
 | Kodek bingkai | `core.net.quic.frame` | `QuicFrame` (24 varian), `decode_frame`, `encode_frame`, `decode_all_frames` |
 | Rentang ACK | `core.net.quic.ack_ranges` | `AckRanges` (tak tumpang tindih, menurun ketat, celah ≥ 2) |
 | Parameter transpor | `core.net.quic.transport_params` | `TransportParams`, `PreferredAddress`, `encode`, `decode`, `bounds_ok` |
-| Kriptografi | `core.net.quic.crypto` | AEAD Initial/Handshake/1-RTT, perlindungan header, tag integritas Retry |
+| Kriptografi | `core.net.quic.crypto` & `core.net.quic.connection_sm.{keys, aead}` | Rahasia/kunci Initial, perlindungan header, tag Retry (`crypto`); penurunan kunci Handshake/1-RTT dan AEAD `QuicSpaceKeys` (`connection_sm.{keys, aead}`) |
 | Validasi jalur | `core.net.quic.path` | `PathManager`, `PATH_CHALLENGE`/`PATH_RESPONSE`, anti-amplifikasi |
 | Penemuan Path MTU | `core.net.quic.path_mtu` | `PmtuTracker`, `PmtuState`, `BASE_PLPMTU`, `ETHERNET_PLPMTU`, `MAX_PLPMTU` |
 | Penjadwalan multipath | `core.net.quic.multipath` | `PathSet`, `PathId`, `PerPathState`, `MultipathScheduler`, `WeightedScheduler`, `LowestRttScheduler` |
 | Mesin status aliran | `core.net.quic.stream_sm` | `SendStream`, `RecvStream`, `ConnFlowControl` |
-| Mesin status koneksi | `core.net.quic.connection_sm` | Fase bertipe (`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`), `HandshakeDriver`, `tx`, `rx`, `coalesce`, `retry` |
+| Mesin status koneksi | `core.net.quic.connection_sm` | Fase bertipe (`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`), `handshake_driver.HandshakeDriver`, `dispatch.CryptoChunk`, `tx`, `rx`, `coalesce`, `retry` |
 | Reset nirkeadaan | `core.net.quic.stateless_reset` | `StatelessResetKey`, `ResetTokenSet`, `build_stateless_reset`, `try_match_stateless_reset` |
 | Kehilangan & pemulihan | `core.net.quic.recovery` | `LossDetection`, `RttEstimator`, `PnSpace`, `PnSpaceKind` |
-| Kontrol kemacetan | `core.net.quic.recovery.cc.{new_reno, cubic, bbr}` | Protokol `CongestionCtrl` + `NewReno`, `Cubic`, `Bbr` |
+| Kontrol kemacetan | `core.net.quic.recovery.cc` | Protokol `CongestionCtrl` + `NewReno`, `Cubic`, `Bbr` yang diekspor ulang (`cc.{new_reno, cubic, bbr}`) |
 | Pembaruan kunci (RFC 9001 §6) | `core.net.quic.key_update` | `KeyUpdateSm`, `KeyUpdateError`, `confidentiality_limit`, `integrity_limit` |
 | Pacer (RFC 9002 §7.7) | `core.net.quic.pacer` | `Pacer` bucket-token, `PacerDecision` |
 | Pengatur waktu diam (RFC 9000 §10.1) | `core.net.quic.idle_timeout` | `IdleTimeoutTracker`, `TickResult`, `IdleTimeoutError` |
@@ -78,10 +78,10 @@ fn main() {
 
 ## Arsitektur {#architecture}
 
-Setiap koneksi mengoordinasikan tiga tugas kooperatif — perakitan dan pacing paket TX, dekripsi dan penyaluran bingkai paket RX, serta deteksi kehilangan / pewaktuan PTO — di dalam satu cakupan `nursery` konkurensi terstruktur agar tidak ada tugas yang hidup lebih lama dari koneksinya:
+Setiap koneksi menggerakkan perakitan dan pacing paket TX, dekripsi dan penyaluran bingkai paket RX, serta pengatur waktu deteksi kehilangan / PTO di dalam satu `loop` + `select` `ConnectionPump.run` yang sadar-pembatalan (memultipleks pembatalan, `sleep_until`, dan `UdpRecvFuture`) alih-alih tugas-tugas yang terpisah:
 
 ```text
-┌──────────────────────── QuicConnection<OneRtt> ────────────────────────────┐
+┌─────────────────────── QuicConnectionSm<OneRtt> ───────────────────────────┐
 │                                                                             │
 │                    ┌─────────────────────────┐                              │
 │                    │ pengatur waktu kehilangan│<─── callback PTO / OnAck    │
@@ -112,7 +112,7 @@ Tiga komitmen desain membentuk setiap lapisan:
 
 1. **Invarian protokol terperiksa** — konstruktor dan transisi status menegakkan keterpisahan rentang ACK (`AckRanges`), batas anti-amplifikasi (`sent <= 3 * received` sebelum validasi jalur), batas CID aktif (`CidPool`), jendela kemacetan minimum NewReno (`2 * MAX_DATAGRAM_SIZE`), dan batas parameter transpor RFC 9000 §18.2.
 2. **Transisi fase bertipe** — `QuicConnectionSm<S>` maju melalui `Initial`, `Handshake`, `OneRtt`, `Closing`, dan `Draining` dengan mengonsumsi status sebelumnya sehingga bingkai 1-RTT tidak dapat dipancarkan sebelum jabat tangan selesai.
-3. **Konkurensi terstruktur** — TX, RX, dan pengatur waktu pemulihan berbagi satu cakupan koneksi dan dibatalkan bersama saat ditutup.
+3. **Pembatalan loop-tunggal** — `ConnectionPump.run` menggerakkan TX, RX, dan pengatur waktu pemulihan secara kooperatif dalam satu loop `select` yang dijaga oleh `CancellationToken` sehingga penutupan menghentikan ketiganya secara bersih bersamaan.
 
 ### Perakitan ulang aliran dan rotasi CID {#stream-reassembly-and-cid-rotation}
 
@@ -160,13 +160,13 @@ async fn quic_echo(peer: &SocketAddr) -> Result<List<Byte>, QuicError> {
 }
 ```
 
-`core.net.quic.api` juga menyediakan pembangun opsi titik akhir (`QuicClientOptions`, `QuicServerOptions`) dan belahan aliran terpisah (`QuicApiStream.into_halves()` -> `(QuicSendStream, QuicRecvStream)` yang mempertahankan ID aliran). Pembangun opsi mengekspos `transport_params()` (jendela koneksi klien 1 MiB, jendela koneksi server 10 MiB).
+`core.net.quic.api` juga menyediakan pembangun opsi titik akhir (`QuicClientOptions`, `QuicServerOptions`) dan belahan aliran terpisah (`QuicApiStream.into_halves()` -> `(QuicSendStream, QuicRecvStream)` yang mempertahankan ID aliran). Pembangun opsi mengekspos `transport_params()` (jendela koneksi klien 1 MiB, jendela koneksi server 10 MiB); perhatikan bahwa `QuicClient.connect` dan `QuicServer.bind` di `core.net.quic.api` saat ini merupakan stub yang belum terhubung dan mengembalikan `Result.Err(...)` (gunakan `core.net.quic.{QuicConnection, QuicListener}` atau `connection_sm` + `RealUdpTransport` / `ServerListener`).
 
 Pada lapisan transpor:
 
-- `RealUdpTransport.bind` mengikat alamat UDP (`local_addr()` mengembalikan port efemeral yang ditetapkan ketika diikat ke port `0`), menghasilkan datagram utuh (`bytes()`, `peer_address()`, `ecn()`), menolak datagram yang melampaui `max_datagram_size()` dengan `TransportError.TooLarge`, dan melepaskan port saat `close()`. Di Linux, `core.net.quic.transport.batch_io` mengekspos pengelompokan `recvmmsg`/`sendmmsg`.
+- `RealUdpTransport.bind` mengikat alamat UDP (`local_addr()` mengembalikan port efemeral yang ditetapkan ketika diikat ke port `0`), menghasilkan datagram utuh (`bytes()`, `peer_address()`, `ecn()`), menolak datagram yang melampaui `max_datagram_size()` dengan `TransportError.TooLarge`, dan melepaskan port saat `close()`. `core.net.quic.transport.batch_io` mendefinisikan antarmuka UDP batch (`RealBatchUdp`, `BatchCapabilities`), meskipun kait kernel `recvmmsg`/`sendmmsg` Linux saat ini belum terhubung dan kembali menggunakan I/O datagram tunggal.
 - `ServerListener.bind` memultipleks satu soket UDP di seluruh koneksi masuk melalui `receive_one().await` dan `accept().await`, merutekan paket Initial klien yang dikirim ulang ke DCID asli maupun SCID pilihan server.
-- `SimNetwork` menyediakan jaringan datagram dalam memori yang deterministik dengan kehilangan, pengurutan ulang, dan latensi yang dapat dikonfigurasi untuk pengujian simulasi.
+- `SimNetwork` menyediakan jaringan datagram dalam memori yang deterministik dengan kehilangan paket yang dapat dikonfigurasi untuk pengujian simulasi (`with_reorder_rate_bp` disimpan di `SimNetwork`, sedangkan simulasi pengurutan ulang dan latensi belum diterapkan di `SimUdpTransport`).
 
 :::note{title="Catatan interpreter untuk kredensial TLS dinamis"}
 Melepaskan sesi server terakhir pada `ServerListener` saat ini dapat melaporkan galat penghancuran pada kredensial TLS terkotak setelah port UDP dilepaskan.
@@ -174,7 +174,7 @@ Melepaskan sesi server terakhir pada `ServerListener` saat ini dapat melaporkan 
 
 ## Turun ke `connection_sm` {#dropping-down-to-connectionsm}
 
-Gunakan `core.net.quic.connection_sm` saat mengintegrasikan QUIC dengan lapisan datagram kustom atau `SimNetwork`. `QuicConnectionSm<S>` maju melalui transisi yang mengonsumsi (`promote_to_handshake`, `promote_to_app`, `close`, `recv_peer_close`). `HandshakeDriver` menelan fragmen TLS melalui `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))` dan mengekspos penyelesaian terverifikasi melalui `completion()`.
+Gunakan `core.net.quic.connection_sm` saat mengintegrasikan QUIC dengan lapisan datagram kustom atau `SimNetwork`. `QuicConnectionSm<S>` maju melalui transisi yang mengonsumsi (`promote_to_handshake`, `promote_to_app`, `close`, `recv_peer_close`). `core.net.quic.connection_sm.handshake_driver.HandshakeDriver` menelan fragmen TLS melalui `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))` (`CryptoChunk` berada di `core.net.quic.connection_sm.dispatch`) dan mengekspos penyelesaian terverifikasi melalui `completion()`.
 
 | Langkah loop-peristiwa | Titik masuk |
 | --- | --- |
@@ -236,7 +236,7 @@ Sampel titik akhir tidak membawa label koneksi; sampel koneksi teragregasi mengg
 | `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
 | `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
 | `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
-| `core.net.quic.{packet, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.{packet, stream, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 
 ## Lihat juga {#see-also}
 

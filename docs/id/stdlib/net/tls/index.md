@@ -6,7 +6,7 @@ status: partial
 status_detail: "Submodul codepoint dan pembingkaian (alert, cipher_suite, named_group, sig_scheme, version) berstatus stable di bawah interpreter; rangkaian jabat tangan, ekstensi, rekaman, dan sesi masih berstatus partial atau unverified."
 locale: "id"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "e65c737e8492a692"
+canonicalSha256: "cb0ef748c2488b54"
 slug: "/id/docs/stdlib/net/tls"
 ---
 
@@ -63,7 +63,7 @@ TLS 1.3 di Verum menekankan dua properti struktural:
 | --- | --- | --- |
 | Lapisan rekaman | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
 | Jadwal kunci | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
-| Mesin status jabat tangan | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| Mesin status jabat tangan | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `ClientConfig` (alias dari `client_sm.Tls13ClientConfig`), `ServerConfig`, `Transcript`, `HandshakeMessage` |
 | Sesi bertipe | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
 | Suite penyandi | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
 | Grup bernama | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
@@ -105,7 +105,7 @@ fn client_config(
 }
 ```
 
-`TlsClient.new(config)` memulai jabat tangan dan mengembalikan `(TlsClient<Handshaking>, List<Byte>)` yang memuat bita jabat tangan `ClientHello` keluar. Masukkan setiap pesan jabat tangan peer yang telah didekodekan ke `progress(&inbound)`. Panggil `take_pending()` pada sesi yang dikembalikan di dalam `Progress.Continue` atau `Progress.Done` untuk menguras bita jabat tangan keluar yang mengantre satu kali; penerbangan klien terakhir membawa `Finished`, yang dilindungi oleh lapisan rekaman di bawah kunci lalu lintas jabat tangan klien sebelum mengirimkan data aplikasi ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
+`TlsClient.new(config)` memulai jabat tangan dan mengembalikan `Result<(TlsClient<Handshaking>, List<Byte>), TlsError>` yang membawa bita jabat tangan `ClientHello` keluar. Masukkan setiap pesan jabat tangan peer yang telah didekodekan ke `progress(self, &inbound) -> Result<Progress, TlsError>` (yang mengonsumsi pegangan saat ini). Panggil `take_pending()` pada sesi yang dikembalikan di dalam `Progress.Continue` atau `Progress.Done` untuk menguras bita jabat tangan keluar yang mengantre satu kali; penerbangan klien terakhir membawa `Finished`, yang dilindungi oleh lapisan rekaman di bawah kunci lalu lintas jabat tangan klien sebelum mengirimkan data aplikasi ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
 
 `TlsClient<Established>` atau `TlsServer<Established>` yang sudah terjalin memaparkan `write(&mut self, data: &[Byte])` dan `recv(&mut self, wire: &[Byte])`. `TlsServer<Closed>.connected_summary()` meminjam ringkasan negosiasi selama masa hidup server yang tertutup. Baik pertukaran kunci X25519 maupun penandatanganan/verifikasi Ed25519 (`core.security.ecc.ed25519`) berjalan dalam Verum murni tanpa pustaka kriptografi C eksternal.
 
@@ -171,7 +171,7 @@ Arsitektur modul menegakkan invarian inti RFC 8446 berikut di seluruh tipe dan k
 
 ## 0-RTT dan pelanjutan sesi {#0-rtt-and-session-resumption}
 
-Setelah menerima `Finished` dari klien, server dapat menerbitkan satu atau beberapa pesan `NewSessionTicket` melalui `core.net.tls13.handshake.ticket_issuer`. Pada klien yang sudah terjalin, `recv` memaparkan kejadian pasca-jabat tangan terbaru melalui `last_post_handshake()`. Saat metode tersebut mengembalikan `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, ambil alih kepemilikan tiket sebelum memproses pesan pasca-jabat tangan berikutnya atau memanggil `close()` (yang membersihkan kejadian tertunda).
+Setelah menerima `Finished` dari klien, server dapat menerbitkan satu atau beberapa pesan `NewSessionTicket` melalui `core.net.tls13.handshake.ticket_issuer`. Pada klien yang sudah terjalin, `recv` memaparkan kejadian pasca-jabat tangan terbaru melalui `last_post_handshake()`. Saat metode tersebut mengembalikan `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, ambil alih kepemilikan tiket sebelum memproses pesan pasca-jabat tangan berikutnya atau memanggil `close()` (yang beralih ke `TlsClient<Closed>`, di mana `last_post_handshake()` tidak lagi dipaparkan).
 
 `TlsClient.new(config)` selalu memulai jabat tangan 1-RTT baru; konstruktor klien-lanjutan publik yang menyajikan tiket tersimpan dan mengirimkan data aplikasi awal belum dipaparkan pada `TlsClient`. Verifikasi PSK sisi server (`core.net.tls13.handshake.resume_verify.verify_offered_psks`) dan anti-replay 0-RTT (filter Bloom berputar `ReplayCache` dan pelacakan tiket sekali pakai) tersedia sebagai komponen sans-I/O.
 

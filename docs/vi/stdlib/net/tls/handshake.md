@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Máy trạng thái bắt tay, bộ mã hóa/giải mã thông điệp và các mô-đun tiếp tục phiên đã được cài đặt trong core.net.tls13.handshake; các bộ kiểm thử core-tests/net/tls13/handshake hiện chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/vi/docs/stdlib/net/tls/handshake"
 ---
 
@@ -95,7 +95,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-Các yêu cầu tương thích middlebox được bộ mã hóa thực thi:
+Các yêu cầu tương thích middlebox được điền bởi `ClientSm` và được kiểm chứng trên `ServerHello` (`encode_client_hello` ghi các trường đúng như được cung cấp):
 
 - `legacy_version` luôn là `0x0303`; TLS 1.3 (`0x0304`) được thương lượng trong phần mở rộng `supported_versions`.
 - `legacy_compression_methods` luôn là `[0x00]`.
@@ -178,7 +178,7 @@ Các chuỗi ngữ cảnh là `"TLS 1.3, server CertificateVerify"` (máy chủ 
 ## Thông điệp sau bắt tay và tiếp tục phiên qua vé {#post-handshake-messages-and-ticket-resumption}
 
 - **`KeyUpdate` (§4.6.3)**: xoay vòng khóa lưu lượng ứng dụng qua `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)`.
-- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` nhận một dấu thời gian Unix không dấu (giây) làm đối số cuối cùng, xác thực thời gian sống, mặt nạ tuổi, thời điểm phát hành và giới hạn dữ liệu sớm bên trong vé được mã hóa bằng entropy mới từ hệ điều hành (đóng an toàn khi lỗi entropy), và giới hạn thời gian sống tối đa 7 ngày (thời gian sống `0` tắt tính năng tiếp tục phiên).
+- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` nhận một dấu thời gian Unix không dấu (giây) làm đối số cuối cùng, xác thực thời gian sống, mặt nạ tuổi, thời điểm phát hành và giới hạn dữ liệu sớm bên trong vé được mã hóa bằng entropy mới từ hệ điều hành (đóng an toàn khi lỗi entropy), và từ chối `lifetime_seconds > 604_800` (7 ngày) bằng `IssueError.Ticket(TicketError.MalformedTicket)` (thời gian sống `0` tắt tính năng tiếp tục phiên).
 - **Trạng thái tiếp tục phía máy khách (`handshake.resumption`)**: `client_session_from_nst` dựng một `ClientSession` ghi nhận thời gian nhận đơn điệu cục bộ; `offer_identity(now)` tính danh tính mờ đục và tuổi vé đã làm nhiễu.
 - **Xác minh PSK phía máy chủ (`handshake.resume_verify`)**: `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` trả về `Result<ResumedSession, ResumeVerifyError>`, phơi bày `selected_identity()` (chỉ số từ 0) và `early_data_limit()`. Độ lệch tuổi quá 10 giây cho phép tiếp tục 1-RTT với giới hạn dữ liệu sớm bằng không; chỉ chỉ số danh tính `0` mới được phép nhận dữ liệu sớm, và máy chủ vẫn phải thực thi bảo vệ chống phát lại (`core.net.tls13.handshake.zero_rtt_antireplay`). Sai lệch binder thất bại với `ResumeVerifyError.BinderMismatch`, và các vé hết hạn, ghi ngày tương lai hoặc vé cũ chưa xác thực đều bị bỏ qua.
 

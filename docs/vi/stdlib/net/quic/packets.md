@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Bộ mã hóa/giải mã tiêu đề gói tin, gộp gói và các quy trình TX/RX đã được triển khai trong core.net.quic.packet và core.net.quic.connection_sm.{tx, rx, coalesce, retry}; các bộ kiểm thử gói tin hiện chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "fdaec859f26f55fa"
+canonicalSha256: "c9b2677ecb77e18d"
 slug: "/vi/docs/stdlib/net/quic/packets"
 ---
 
@@ -14,8 +14,10 @@ slug: "/vi/docs/stdlib/net/quic/packets"
 
 Bộ mã hóa/giải mã gói tin bản rõ nằm trong `core.net.quic.packet` và phơi bày
 kiểu tổng `Packet` (`Long(LongPacket)`, `Short(ShortHeader)`,
-`VersionNegotiation { dcid, scid, versions }`) cùng với `parse_long`,
-`parse_short`, `encode_packet_number_len` và `decode_packet_number`. Các quy trình
+`VersionNegotiation { .. }`) cùng với `parse_long`,
+`parse_short`, `encode_packet_number_len` và `decode_packet_number` (mọi trường
+trên `LongHeader`, `LongBody`, `LongPacket`, `ShortHeader` và
+`Packet.VersionNegotiation` đều riêng tư đối với `core.net.quic.packet`). Các quy trình
 TX, RX, gộp gói và Retry được bảo vệ kết hợp giữa niêm phong AEAD và bảo vệ
 tiêu đề nằm trong `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
 
@@ -51,8 +53,10 @@ Các bit loại dài `TT` chọn `LongPacketType`:
 | `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
 | `11` | `Retry` | `0xF0` (không có số hiệu gói tin) |
 
-Các bit dự trữ `RR` phải bằng `0` sau khi gỡ bỏ bảo vệ tiêu đề; bit dự trữ khác
-không buộc phải đóng kết nối với `TransportErrorCode.PROTOCOL_VIOLATION`.
+Theo RFC 9000 §17.2, các bit dự trữ `RR` phải bằng `0` sau khi gỡ bỏ bảo vệ
+tiêu đề (`TransportErrorCode.PROTOCOL_VIOLATION` đối với các bit khác không;
+việc kiểm tra bit dự trữ và bit cố định sau HP hiện chưa được cưỡng chế tự động
+trong `packet.vr` / `rx.vr`).
 
 ### Initial, Handshake và 0-RTT (§17.2.2–§17.2.4) {#initial-handshake-and-0-rtt-17-2-2-17-2-4}
 
@@ -132,7 +136,7 @@ chọn mã hóa ngắn nhất không nhập nhằng:
 
 ```text
 range_of_interest = 2 * (pn - largest_acked)
-pn_nbits = ceil(log2(range_of_interest))
+pn_nbits = floor(log2(range_of_interest)) + 1   // RFC 9000 §A.2
 pn_len   = (pn_nbits + 7) / 8
 ```
 
@@ -150,7 +154,7 @@ frames: List<QuicFrame>
   -> datagram trên đường truyền
 ```
 
-- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` và `ShortPacketInput.new` mượn các CID, danh sách khung và `QuicSpaceKeys` theo chiều, sau đó truyền vào `build_long_packet` hoặc `build_short_packet`. Các phần tải ngắn (như PN 1 byte kèm một khung `PING` 1 byte) đòi hỏi `PADDING` để mẫu bảo vệ tiêu đề 16 byte được khả dụng. Số hiệu gói tin `>= 2⁶²` thất bại với `TxError.InvalidPacketNumber`; truyền `LongPacketType.Retry` trả về `TxError.InvalidLongPacketType`.
+- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` và `ShortPacketInput.new` mượn các CID, danh sách khung và `QuicSpaceKeys` theo chiều, sau đó truyền vào `build_long_packet` hoặc `build_short_packet`. Các phần tải ngắn (như PN 1 byte kèm một khung `PING` 1 byte) được `encode_frames` tự động đệm lên ít nhất `4 - pn_len` byte để mẫu bảo vệ tiêu đề 16 byte được khả dụng mà không cần thêm `PADDING` thủ công. Số hiệu gói tin `>= 2⁶²` thất bại với `TxError.InvalidPacketNumber`; truyền `LongPacketType.Retry` trả về `TxError.InvalidLongPacketType`.
 - **Gộp gói (`core.net.quic.connection_sm.coalesce`)**: truyền các mục `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` vào `CoalescePlan.new(version, dcid, scid, packets, pad_to)` rồi gọi `assemble(&plan)`. Tối đa chỉ một gói tiêu đề ngắn được phép xuất hiện, và chỉ ở vị trí cuối cùng (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` đặt độ dài datagram tối thiểu lên tới `MAX_PLPMTU` bằng cách nối thêm `PADDING` bên trong phần tải đã xác thực của gói cuối cùng (kế hoạch rỗng với `pad_to` khác không trả về `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` và `parse_short_packet` trả về `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` báo cáo số byte đường truyền đã tiêu thụ trên mọi biến thể; `InboundLongPacket` và `InboundShortPacket` phơi bày `packet_number()` và `payload()`. Lỗi xác minh thẻ trả về `RxError.AeadFailure`.
 

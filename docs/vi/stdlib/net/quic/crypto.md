@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Các nguyên thủy mật mã QUIC, dẫn xuất khóa và lắp ráp lại CryptoStream đã được cài đặt trong core.net.quic.{crypto, key_update, connection_sm}; các bộ kiểm thử nhãn mật mã và AEAD hiện chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f6a31ee8f1d50894"
+canonicalSha256: "848a193a1eb2233b"
 slug: "/vi/docs/stdlib/net/quic/crypto"
 ---
 
@@ -41,11 +41,11 @@ Vector kiểm thử RFC 9001 §A.1 cho DCID máy khách `0x8394c8f03e515708`:
 | `client_initial_iv` | `fa044b2f42a3fd3b46fb255c` |
 | `client_initial_hp` | `9f50449e04a0e810283a1e9933adedd2` |
 
-`derive_initial_secrets(dcid)` nhận DCID gốc; gọi `client_packet_keys()` hoặc `server_packet_keys()` để lấy `Result<QuicSpaceKeys, QuicKeyError>` theo chiều tương ứng.
+`derive_initial_secrets(dcid)` nhận DCID gốc và trả về `Result<InitialSecrets, HkdfError>`; gọi `client_packet_keys()` hoặc `server_packet_keys()` trên `InitialSecrets` đã giải bọc để lấy `Result<QuicSpaceKeys, QuicKeyError>` theo chiều tương ứng.
 
 ## AEAD theo từng gói tin (§5.3) {#per-packet-aead-5-3}
 
-Các gói tin Initial luôn sử dụng `AES-128-GCM`. Đối với lưu lượng Handshake và 1-RTT, `derive_space_keys(secret, suite)` nhận một `TrafficSecret` của TLS 1.3 và `AeadKind` đã thương lượng, hỗ trợ `Aes128Gcm`, `Aes256Gcm`, và `ChaCha20Poly1305` (các thuật toán khác trả về `QuicKeyError.UnsupportedAlgorithm`).
+Các gói tin Initial luôn sử dụng `AES-128-GCM`. Đối với lưu lượng Handshake và 1-RTT, `derive_space_keys(&secret, &suite)` mượn một `&TrafficSecret` của TLS 1.3 và `&AeadKind` đã thương lượng, hỗ trợ `Aes128Gcm`, `Aes256Gcm`, và `ChaCha20Poly1305` (các thuật toán khác trả về `QuicKeyError.UnsupportedAlgorithm`).
 
 ```text
 nonce      = iv XOR pad_left_64(packet_number, 12 byte)
@@ -61,7 +61,7 @@ Sau mỗi gói tin đi vào, bộ bơm kết nối (connection pump) cài đặt
 Sau khi niêm phong AEAD, QUIC che mờ byte tiêu đề đầu tiên và các byte số thứ tự gói tin bằng một mặt nạ 5 byte dẫn xuất từ mẫu bản mã 16 byte:
 
 ```text
-sample = ciphertext[pn_offset + 4 .. pn_offset + 20]   // 16 byte
+sample = wire[pn_offset + 4 .. pn_offset + 20]         // 16 byte
 mask   = 5 byte đầu của:
            AES-128-ECB / AES-256-ECB(hp_key, sample)   // các bộ mã AES
            ChaCha20(hp_key, counter = u32_le(sample[0..4]),
@@ -86,7 +86,7 @@ fn protect_header(
     pn_len: Int,
 ) {
     let mask: HpMask = compute_hp_mask(hp_key, sample);
-    apply_hp_mask(wire, true, pn_offset, pn_len, &mask);
+    apply_hp_mask(wire.as_mut_slice(), true, pn_offset, pn_len, &mask);
 }
 
 fn main() {
@@ -127,7 +127,7 @@ key_{N+1}    = HKDF-Expand-Label(secret_{N+1}, "quic key", "", key_len)
 iv_{N+1}     = HKDF-Expand-Label(secret_{N+1}, "quic iv",  "", 12)
 ```
 
-`core.net.quic.connection_sm.keys.rotate_space_keys(secret, current_keys)` trả về `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` và bảo toàn khóa bảo vệ tiêu đề. `core.net.quic.key_update.KeyUpdateSm` theo dõi `KeyPhaseUsage`, các giới hạn tính bí mật và các giới hạn tính toàn vẹn theo RFC 9001 §6.6.
+`core.net.quic.connection_sm.keys.rotate_space_keys(&secret, &current_keys)` mượn `&TrafficSecret` và `&QuicSpaceKeys`, trả về `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` đồng thời bảo toàn khóa bảo vệ tiêu đề. `core.net.quic.key_update.KeyUpdateSm` theo dõi `KeyPhaseUsage`, các giới hạn tính bí mật và các giới hạn tính toàn vẹn theo RFC 9001 §6.6.
 
 ## Lắp ráp lại luồng `CRYPTO` {#crypto-stream-reassembly}
 

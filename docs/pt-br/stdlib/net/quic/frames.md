@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.quic.frame possui cobertura parcial de codec em core-tests/net/quic/frame; auxiliares de intervalos ACK e montagem de streams documentados aqui permanecem não verificados."
 locale: "pt-br"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "f78dc80a64466cfc"
+canonicalSha256: "da9536e8f69ff16d"
 slug: "/pt-br/docs/stdlib/net/quic/frames"
 ---
 
@@ -35,7 +35,10 @@ fn main() {
     encode_frame(&f, &mut wire);
     let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
     assert_eq(next_pos, wire.len());
-    assert_eq(decoded, f);
+    match decoded {
+        QuicFrame.MaxData(limit) => assert_eq(limit, 1_048_576_u64),
+        _ => panic("expected MaxData frame"),
+    }
     print(f"quic frame ok: {wire.len()} bytes\n");
 }
 ```
@@ -63,8 +66,8 @@ fn main() {
 | `0x1A` | `PATH_CHALLENGE` | Sim | Sim | RFC 9000 §19.17 |
 | `0x1B` | `PATH_RESPONSE` | Sim | Sim | RFC 9000 §19.18 |
 | `0x1C` | `CONNECTION_CLOSE` (transporte) | — | — | RFC 9000 §19.19 |
-| `0x1D` | `CONNECTION_CLOSE` (aplicação) | — | — | RFC 9000 §19.20 |
-| `0x1E` | `HANDSHAKE_DONE` | Sim | — | RFC 9000 §19.21 |
+| `0x1D` | `CONNECTION_CLOSE` (aplicação) | — | — | RFC 9000 §19.19 |
+| `0x1E` | `HANDSHAKE_DONE` | Sim | — | RFC 9000 §19.20 |
 | `0x30`/`0x31` | `DATAGRAM` (sem comp. / com comp.) | Sim | — | RFC 9221 |
 
 `QuicFrame` expõe três predicados: `is_ack_eliciting()` (impõe obrigação de ACK do par dentro de `max_ack_delay`), `is_probing()` (permite transmissão em caminhos não validados conforme a RFC 9000 §9.1) e `is_flow_controlled()` (`true` apenas para `StreamFrame`).
@@ -149,7 +152,7 @@ Os intervalos são ordenados em ordem decrescente de número de pacote com `prev
 
 ## `CONNECTION_CLOSE` {#connectionclose}
 
-Dois bytes de tipo distintos distinguem fechamentos em nível de transporte e em nível de aplicação (§19.19–§19.20):
+Dois bytes de tipo distintos distinguem fechamentos em nível de transporte e em nível de aplicação (RFC 9000 §19.19):
 
 ```text
 Transport (0x1C):   type(i) || error_code(i) || frame_type(i) || reason_len(i) || reason_bytes

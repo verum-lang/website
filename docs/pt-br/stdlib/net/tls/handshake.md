@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Máquina de estados de handshake, codec de mensagens e módulos de retomada estão implementados em core.net.tls13.handshake; as suítes core-tests/net/tls13/handshake permanecem atualmente não verificadas em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/pt-br/docs/stdlib/net/tls/handshake"
 ---
 
@@ -104,7 +104,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-Requisitos de compatibilidade com middlebox impostos pelo codificador:
+Requisitos de compatibilidade com middlebox preenchidos por `ClientSm` e validados em `ServerHello` (`encode_client_hello` grava os campos conforme fornecidos):
 
 - `legacy_version` é sempre `0x0303`; TLS 1.3 (`0x0304`) é negociado na extensão `supported_versions`.
 - `legacy_compression_methods` é sempre `[0x00]`.
@@ -215,7 +215,7 @@ essa regra.
 ## Mensagens pós-handshake e retomada por tíquete {#post-handshake-messages-and-ticket-resumption}
 
 - **`KeyUpdate` (§4.6.3)**: rotaciona chaves de tráfego de aplicação via `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)`.
-- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` recebem um timestamp Unix sem sinal (segundos) como argumento final, autenticam tempo de vida, máscara de idade, horário de emissão e limite de early-data dentro do tíquete cifrado usando entropia fresca do SO (falhando de modo fechado em erro de entropia) e limitam o tempo de vida a 7 dias (tempo de vida `0` desabilita a retomada).
+- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` recebem um timestamp Unix sem sinal (segundos) como argumento final, autenticam tempo de vida, máscara de idade, horário de emissão e limite de early-data dentro do tíquete cifrado usando entropia fresca do SO (falhando de modo fechado em erro de entropia) e rejeitam `lifetime_seconds > 604_800` (7 dias) com `IssueError.Ticket(TicketError.MalformedTicket)` (tempo de vida `0` desabilita a retomada).
 - **Estado de retomada do cliente (`handshake.resumption`)**: `client_session_from_nst` constrói uma `ClientSession` registrando o horário monotônico local de recebimento; `offer_identity(now)` calcula a identidade opaca e a idade ofuscada do tíquete.
 - **Verificação de PSK no servidor (`handshake.resume_verify`)**: `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` retorna `Result<ResumedSession, ResumeVerifyError>`, expondo `selected_identity()` (índice baseado em 0) e `early_data_limit()`. Desvio de idade além de 10 segundos permite retomada de 1-RTT com limite zero de early-data; apenas o índice de identidade `0` pode receber early data, e servidores ainda devem impor proteção contra replay (`core.net.tls13.handshake.zero_rtt_antireplay`). Divergências de binder falham com `ResumeVerifyError.BinderMismatch`, e tíquetes expirados, com data futura ou legados não autenticados são ignorados.
 

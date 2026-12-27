@@ -6,7 +6,7 @@ status: partial
 status_detail: "Підмодулі кодових точок і кадрування (alert, cipher_suite, named_group, sig_scheme, version) стабільні під інтерпретатором; набори для рукостискання, розширень, записів і сесій залишаються частковими або неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "e65c737e8492a692"
+canonicalSha256: "cb0ef748c2488b54"
 slug: "/uk/docs/stdlib/net/tls"
 ---
 
@@ -63,7 +63,7 @@ TLS 1.3 у Verum підкреслює дві структурні властив
 | --- | --- | --- |
 | Рівень записів | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
 | Розклад ключів | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
-| Автомати рукостискання | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| Автомати рукостискання | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `ClientConfig` (псевдонім для `client_sm.Tls13ClientConfig`), `ServerConfig`, `Transcript`, `HandshakeMessage` |
 | Типізовані сесії | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
 | Шифронабори | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
 | Іменовані групи | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
@@ -105,7 +105,7 @@ fn client_config(
 }
 ```
 
-`TlsClient.new(config)` розпочинає рукостискання й повертає `(TlsClient<Handshaking>, List<Byte>)`, що містить вихідні байти рукостискання `ClientHello`. Передавайте кожне декодоване повідомлення рукостискання віддаленої сторони до `progress(&inbound)`. Викликайте `take_pending()` на сесії, поверненій усередині `Progress.Continue` або `Progress.Done`, щоб одноразово вичерпати вихідні байти рукостискання в черзі; фінальний пакет клієнта містить `Finished`, який рівень записів захищає ключем трафіку рукостискання клієнта перед надсиланням даних застосунку ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
+`TlsClient.new(config)` розпочинає рукостискання й повертає `Result<(TlsClient<Handshaking>, List<Byte>), TlsError>`, що містить вихідні байти рукостискання `ClientHello`. Передавайте кожне декодоване повідомлення рукостискання віддаленої сторони до `progress(self, &inbound) -> Result<Progress, TlsError>` (споживаючи поточний дескриптор). Викликайте `take_pending()` на сесії, поверненій усередині `Progress.Continue` або `Progress.Done`, щоб одноразово вичерпати вихідні байти рукостискання в черзі; фінальний пакет клієнта містить `Finished`, який рівень записів захищає ключем трафіку рукостискання клієнта перед надсиланням даних застосунку ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
 
 Встановлений `TlsClient<Established>` або `TlsServer<Established>` відкриває `write(&mut self, data: &[Byte])` і `recv(&mut self, wire: &[Byte])`. `TlsServer<Closed>.connected_summary()` позичає підсумок узгодження на час життя закритого сервера. І обмін ключами X25519, і підписання/перевірка Ed25519 (`core.security.ecc.ed25519`) виконуються на чистому Verum без зовнішніх криптографічних бібліотек C.
 
@@ -171,7 +171,7 @@ zero_salt                        PSK (або нуль)
 
 ## 0-RTT та відновлення сесії {#0-rtt-and-session-resumption}
 
-Після отримання клієнтського `Finished` сервер може випустити одне або кілька повідомлень `NewSessionTicket` через `core.net.tls13.handshake.ticket_issuer`. На встановленому клієнті `recv` відкриває останню подію після рукостискання через `last_post_handshake()`. Коли вона повертає `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, заберіть володіння квитком до обробки наступного повідомлення після рукостискання або виклику `close()` (який очищує очікувальні події).
+Після отримання клієнтського `Finished` сервер може випустити одне або кілька повідомлень `NewSessionTicket` через `core.net.tls13.handshake.ticket_issuer`. На встановленому клієнті `recv` відкриває останню подію після рукостискання через `last_post_handshake()`. Коли вона повертає `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, заберіть володіння квитком до обробки наступного повідомлення після рукостискання або виклику `close()` (який здійснює перехід до `TlsClient<Closed>`, де `last_post_handshake()` більше не доступний).
 
 `TlsClient.new(config)` завжди починає нове рукостискання 1-RTT; публічний конструктор відновленого клієнта, який подає збережений квиток і надсилає ранні дані застосунку, ще не відкритий на `TlsClient`. Серверна перевірка PSK (`core.net.tls13.handshake.resume_verify.verify_offered_psks`) і захист від повтору 0-RTT (`ReplayCache` з обертовими фільтрами Блума та відстеженням одноразових квитків) доступні як sans-I/O компоненти.
 

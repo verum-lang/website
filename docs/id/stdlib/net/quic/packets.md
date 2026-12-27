@@ -6,13 +6,13 @@ status: unverified
 status_detail: "Kodek header paket, penggabungan (coalescing), dan alur TX/RX diimplementasikan di core.net.quic.packet serta core.net.quic.connection_sm.{tx, rx, coalesce, retry}; rangkaian paket saat ini belum terverifikasi di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "fdaec859f26f55fa"
+canonicalSha256: "c9b2677ecb77e18d"
 slug: "/id/docs/stdlib/net/quic/packets"
 ---
 
 # Paket QUIC — RFC 9000 §17 {#quic-packets-rfc-9000-17}
 
-Kodek paket teks polos berada di `core.net.quic.packet` dan memaparkan tipe jumlah `Packet` (`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { dcid, scid, versions }`) beserta `parse_long`, `parse_short`, `encode_packet_number_len`, dan `decode_packet_number`. Alur TX, RX, penggabungan (coalescing), dan Retry terproteksi yang memadukan penyegelan AEAD dan perlindungan header berada di `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
+Kodek paket teks polos berada di `core.net.quic.packet` dan memaparkan tipe jumlah `Packet` (`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { .. }`) beserta `parse_long`, `parse_short`, `encode_packet_number_len`, dan `decode_packet_number` (seluruh bidang pada `LongHeader`, `LongBody`, `LongPacket`, `ShortHeader`, dan `Packet.VersionNegotiation` bersifat privat untuk `core.net.quic.packet`). Alur TX, RX, penggabungan (coalescing), dan Retry terproteksi yang memadukan penyegelan AEAD dan perlindungan header berada di `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
 
 ## Paket header panjang (§17.2) {#long-header-packets-17-2}
 
@@ -46,7 +46,7 @@ Bit tipe panjang `TT` memilih `LongPacketType`:
 | `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
 | `11` | `Retry` | `0xF0` (tanpa nomor paket) |
 
-Bit cadangan `RR` harus bernilai `0` setelah pelepasan perlindungan header; bit cadangan yang tidak nol mengharuskan penutupan koneksi dengan `TransportErrorCode.PROTOCOL_VIOLATION`.
+Menurut RFC 9000 §17.2, bit cadangan `RR` harus bernilai `0` setelah pelepasan perlindungan header (`TransportErrorCode.PROTOCOL_VIOLATION` pada bit yang tidak nol; validasi bit cadangan dan bit tetap pasca-HP belum ditegakkan secara otomatis di `packet.vr` / `rx.vr`).
 
 ### Initial, Handshake, dan 0-RTT (§17.2.2–§17.2.4) {#initial-handshake-and-0-rtt-17-2-2-17-2-4}
 
@@ -111,7 +111,7 @@ Nomor paket adalah bilangan bulat 62-bit yang dipotong menjadi 1–4 byte di wir
 
 ```text
 range_of_interest = 2 * (pn - largest_acked)
-pn_nbits = ceil(log2(range_of_interest))
+pn_nbits = floor(log2(range_of_interest)) + 1   // RFC 9000 §A.2
 pn_len   = (pn_nbits + 7) / 8
 ```
 
@@ -128,7 +128,7 @@ frames: List<QuicFrame>
   -> datagram wire
 ```
 
-- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` dan `ShortPacketInput.new` meminjam CID, bingkai, dan `QuicSpaceKeys` terarah, lalu meneruskannya ke `build_long_packet` atau `build_short_packet`. Payload pendek (seperti PN 1-byte ditambah `PING` 1-byte) memerlukan `PADDING` agar sampel perlindungan header 16-byte tersedia. Nomor paket `>= 2⁶²` gagal dengan `TxError.InvalidPacketNumber`; meneruskan `LongPacketType.Retry` mengembalikan `TxError.InvalidLongPacketType`.
+- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` dan `ShortPacketInput.new` meminjam CID, bingkai, dan `QuicSpaceKeys` terarah, lalu meneruskannya ke `build_long_packet` atau `build_short_packet`. Payload pendek (seperti PN 1-byte ditambah `PING` 1-byte) secara otomatis diisi oleh `encode_frames` hingga setidaknya `4 - pn_len` byte agar sampel perlindungan header 16-byte tersedia tanpa menambahkan `PADDING` secara manual. Nomor paket `>= 2⁶²` gagal dengan `TxError.InvalidPacketNumber`; meneruskan `LongPacketType.Retry` mengembalikan `TxError.InvalidLongPacketType`.
 - **Penggabungan (`core.net.quic.connection_sm.coalesce`)**: teruskan entri `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` ke `CoalescePlan.new(version, dcid, scid, packets, pad_to)` dan panggil `assemble(&plan)`. Paling banyak satu paket header pendek boleh muncul, dan hanya di posisi terakhir (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` menetapkan panjang datagram minimum hingga `MAX_PLPMTU` dengan menambahkan `PADDING` di dalam payload terautentikasi milik paket terakhir (rencana kosong dengan `pad_to` bukan nol mengembalikan `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` dan `parse_short_packet` mengembalikan `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` melaporkan byte wire yang dikonsumsi di semua varian; `InboundLongPacket` dan `InboundShortPacket` memaparkan `packet_number()` dan `payload()`. Kegagalan verifikasi tag mengembalikan `RxError.AeadFailure`.
 

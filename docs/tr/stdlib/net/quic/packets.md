@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Paket başlığı kodekleri, birleştirme ve TX/RX ardışık düzenleri core.net.quic.packet ve core.net.quic.connection_sm.{tx, rx, coalesce, retry} içinde gerçekleştirilmiştir; paket test paketleri şu anda INVENTORY.md içinde doğrulanmamış (unverified) durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "fdaec859f26f55fa"
+canonicalSha256: "c9b2677ecb77e18d"
 slug: "/tr/docs/stdlib/net/quic/packets"
 ---
 
@@ -15,8 +15,10 @@ slug: "/tr/docs/stdlib/net/quic/packets"
 Düz metin paket kodeği `core.net.quic.packet` içinde yer alır ve `parse_long`,
 `parse_short`, `encode_packet_number_len` ile `decode_packet_number` yanında
 `Packet` toplam türünü (`Long(LongPacket)`, `Short(ShortHeader)`,
-`VersionNegotiation { dcid, scid, versions }`) sunar. AEAD mühürleme ve
-başlık korumasını birleştiren korumalı TX, RX, birleştirme ve Retry ardışık
+`VersionNegotiation { .. }`) sunar (`LongHeader`, `LongBody`, `LongPacket`,
+`ShortHeader` ve `Packet.VersionNegotiation` üzerindeki tüm alanlar
+`core.net.quic.packet` modülüne özeldir). AEAD mühürleme ve başlık
+korumasını birleştiren korumalı TX, RX, birleştirme ve Retry ardışık
 düzenleri `core.net.quic.connection_sm.{tx, rx, coalesce, retry}` içinde
 yer alır.
 
@@ -52,9 +54,10 @@ Uzun tür bitleri `TT`, `LongPacketType` seçimini yapar:
 | `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
 | `11` | `Retry` | `0xF0` (paket numarası yok) |
 
-Ayrılmış bitler `RR` başlık koruması kaldırıldıktan sonra `0` olmalıdır;
-sıfır olmayan ayrılmış bitler bağlantının `TransportErrorCode.PROTOCOL_VIOLATION`
-ile kapatılmasını gerektirir.
+RFC 9000 §17.2 uyarınca, ayrılmış bitler `RR` başlık koruması kaldırıldıktan
+sonra `0` olmalıdır (sıfır olmayan bitlerde `TransportErrorCode.PROTOCOL_VIOLATION`;
+HP sonrası ayrılmış bit ve sabit bit doğrulaması henüz `packet.vr` / `rx.vr`
+içinde otomatik olarak zorlanmamaktadır).
 
 ### Initial, Handshake ve 0-RTT (§17.2.2–§17.2.4) {#initial-handshake-and-0-rtt-17-2-2-17-2-4}
 
@@ -139,7 +142,7 @@ en kısa belirsiz olmayan kodlamayı seçer:
 
 ```text
 range_of_interest = 2 * (pn - largest_acked)
-pn_nbits = ceil(log2(range_of_interest))
+pn_nbits = floor(log2(range_of_interest)) + 1   // RFC 9000 §A.2
 pn_len   = (pn_nbits + 7) / 8
 ```
 
@@ -157,7 +160,7 @@ frames: List<QuicFrame>
   -> wire datagram
 ```
 
-- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` ve `ShortPacketInput.new`, CID'leri, çerçeveleri ve yönlü `QuicSpaceKeys` değerlerini ödünç alır, ardından `build_long_packet` veya `build_short_packet` işlevine geçirir. Kısa yükler (1 baytlık PN artı 1 baytlık `PING` gibi), 16 baytlık başlık koruma örneğinin mevcut olması için `PADDING` gerektirir. `>= 2⁶²` paket numaraları `TxError.InvalidPacketNumber` ile başarısız olur; `LongPacketType.Retry` geçirmek `TxError.InvalidLongPacketType` döndürür.
+- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` ve `ShortPacketInput.new`, CID'leri, çerçeveleri ve yönlü `QuicSpaceKeys` değerlerini ödünç alır, ardından `build_long_packet` veya `build_short_packet` işlevine geçirir. Kısa yükler (1 baytlık PN artı 1 baytlık `PING` gibi), elle `PADDING` eklemeye gerek kalmadan 16 baytlık başlık koruma örneğinin mevcut olması için `encode_frames` tarafından otomatik olarak en az `4 - pn_len` bayta doldurulur. `>= 2⁶²` paket numaraları `TxError.InvalidPacketNumber` ile başarısız olur; `LongPacketType.Retry` geçirmek `TxError.InvalidLongPacketType` döndürür.
 - **Birleştirme (`core.net.quic.connection_sm.coalesce`)**: `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` girdilerini `CoalescePlan.new(version, dcid, scid, packets, pad_to)` içine geçirin ve `assemble(&plan)` çağırın. En fazla bir kısa başlıklı paket görünebilir ve yalnızca en sonda olmalıdır (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to`, son paketin kimliği doğrulanmış yükünün içine `PADDING` ekleyerek `MAX_PLPMTU` değerine kadar en az datagram uzunluğunu ayarlar (sıfır olmayan `pad_to` ile boş bir plan `CoalesceError.InvalidDatagramSize` döndürür).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` ve `parse_short_packet`, `Result<InboundPacket, RxError>` döndürür. `InboundPacket.consumed()` tüm varyantlar genelinde tüketilen iletim baytlarını bildirir; `InboundLongPacket` ve `InboundShortPacket` `packet_number()` ve `payload()` yöntemlerini açığa çıkarır. Etiket doğrulama hataları `RxError.AeadFailure` döndürür.
 

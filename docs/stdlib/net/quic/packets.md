@@ -8,7 +8,7 @@ status_detail: "Packet header codecs, coalescing, and TX/RX pipelines are implem
 
 # QUIC packets — RFC 9000 §17
 
-The plaintext packet codec lives in `core.net.quic.packet` and exposes the `Packet` sum type (`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { dcid, scid, versions }`) along with `parse_long`, `parse_short`, `encode_packet_number_len`, and `decode_packet_number`. The protected TX, RX, coalescing, and Retry pipelines combining AEAD sealing and header protection live in `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
+The plaintext packet codec lives in `core.net.quic.packet` and exposes the `Packet` sum type (`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { .. }`) along with `parse_long`, `parse_short`, `encode_packet_number_len`, and `decode_packet_number` (all fields on `LongHeader`, `LongBody`, `LongPacket`, `ShortHeader`, and `Packet.VersionNegotiation` are private to `core.net.quic.packet`). The protected TX, RX, coalescing, and Retry pipelines combining AEAD sealing and header protection live in `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
 
 ## Long-header packets (§17.2)
 
@@ -42,7 +42,7 @@ Long type bits `TT` select `LongPacketType`:
 | `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
 | `11` | `Retry` | `0xF0` (no packet number) |
 
-The reserved bits `RR` must be `0` after header-protection removal; nonzero reserved bits require closing the connection with `TransportErrorCode.PROTOCOL_VIOLATION`.
+Per RFC 9000 §17.2, the reserved bits `RR` must be `0` after header-protection removal (`TransportErrorCode.PROTOCOL_VIOLATION` on nonzero bits; post-HP reserved-bit and fixed-bit validation is not yet enforced automatically in `packet.vr` / `rx.vr`).
 
 ### Initial, Handshake, and 0-RTT (§17.2.2–§17.2.4)
 
@@ -107,7 +107,7 @@ Packet numbers are 62-bit integers truncated to 1–4 bytes on the wire. `encode
 
 ```text
 range_of_interest = 2 * (pn - largest_acked)
-pn_nbits = ceil(log2(range_of_interest))
+pn_nbits = floor(log2(range_of_interest)) + 1   // RFC 9000 §A.2
 pn_len   = (pn_nbits + 7) / 8
 ```
 
@@ -124,7 +124,7 @@ frames: List<QuicFrame>
   -> wire datagram
 ```
 
-- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` and `ShortPacketInput.new` borrow CIDs, frames, and directional `QuicSpaceKeys`, then pass to `build_long_packet` or `build_short_packet`. Short payloads (such as a 1-byte PN plus a 1-byte `PING`) require `PADDING` so the 16-byte header-protection sample is available. Packet numbers `>= 2⁶²` fail with `TxError.InvalidPacketNumber`; passing `LongPacketType.Retry` returns `TxError.InvalidLongPacketType`.
+- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` and `ShortPacketInput.new` borrow CIDs, frames, and directional `QuicSpaceKeys`, then pass to `build_long_packet` or `build_short_packet`. Short payloads (such as a 1-byte PN plus a 1-byte `PING`) are automatically padded by `encode_frames` to at least `4 - pn_len` bytes so the 16-byte header-protection sample is available without manually adding `PADDING`. Packet numbers `>= 2⁶²` fail with `TxError.InvalidPacketNumber`; passing `LongPacketType.Retry` returns `TxError.InvalidLongPacketType`.
 - **Coalescing (`core.net.quic.connection_sm.coalesce`)**: pass `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` entries into `CoalescePlan.new(version, dcid, scid, packets, pad_to)` and call `assemble(&plan)`. At most one short-header packet may appear, and only last (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` sets minimum datagram length up to `MAX_PLPMTU` by appending `PADDING` inside the final packet's authenticated payload (an empty plan with nonzero `pad_to` returns `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` and `parse_short_packet` return `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` reports wire bytes consumed across all variants; `InboundLongPacket` and `InboundShortPacket` expose `packet_number()` and `payload()`. Tag verification failures return `RxError.AeadFailure`.
 

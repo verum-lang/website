@@ -31,7 +31,10 @@ fn main() {
     encode_frame(&f, &mut wire);
     let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
     assert_eq(next_pos, wire.len());
-    assert_eq(decoded, f);
+    match decoded {
+        QuicFrame.MaxData(limit) => assert_eq(limit, 1_048_576_u64),
+        _ => panic("expected MaxData frame"),
+    }
     print(f"quic frame ok: {wire.len()} bytes\n");
 }
 ```
@@ -59,8 +62,8 @@ fn main() {
 | `0x1A` | `PATH_CHALLENGE` | Yes | Yes | RFC 9000 §19.17 |
 | `0x1B` | `PATH_RESPONSE` | Yes | Yes | RFC 9000 §19.18 |
 | `0x1C` | `CONNECTION_CLOSE` (transport) | — | — | RFC 9000 §19.19 |
-| `0x1D` | `CONNECTION_CLOSE` (application) | — | — | RFC 9000 §19.20 |
-| `0x1E` | `HANDSHAKE_DONE` | Yes | — | RFC 9000 §19.21 |
+| `0x1D` | `CONNECTION_CLOSE` (application) | — | — | RFC 9000 §19.19 |
+| `0x1E` | `HANDSHAKE_DONE` | Yes | — | RFC 9000 §19.20 |
 | `0x30`/`0x31` | `DATAGRAM` (no-len / with-len) | Yes | — | RFC 9221 |
 
 `QuicFrame` exposes three predicates: `is_ack_eliciting()` (drives peer ACK obligation within `max_ack_delay`), `is_probing()` (permits transmission on unvalidated paths per RFC 9000 §9.1), and `is_flow_controlled()` (`true` for `StreamFrame` only).
@@ -145,7 +148,7 @@ Ranges are ordered in descending packet-number order with `prev.smallest = curr.
 
 ## `CONNECTION_CLOSE`
 
-Two distinct type bytes distinguish transport-level and application-level closures (§19.19–§19.20):
+Two distinct type bytes distinguish transport-level and application-level closures (RFC 9000 §19.19):
 
 ```text
 Transport (0x1C):   type(i) || error_code(i) || frame_type(i) || reason_len(i) || reason_bytes

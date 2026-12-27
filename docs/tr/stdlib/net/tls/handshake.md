@@ -6,7 +6,7 @@ status: unverified
 status_detail: "El sıkışma durum makinesi, ileti kodeki ve sürdürme modülleri core.net.tls13.handshake içinde uygulanmıştır; core-tests/net/tls13/handshake paketleri INVENTORY.md içinde şu anda doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/tr/docs/stdlib/net/tls/handshake"
 ---
 
@@ -95,7 +95,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-Kodlayıcı tarafından zorunlu kılınan ara kutu uyumluluğu gereksinimleri:
+`ClientSm` tarafından doldurulan ve `ServerHello` üzerinde doğrulanan ara kutu uyumluluğu gereksinimleri (`encode_client_hello` alanları sağlandığı biçimde yazar):
 
 - `legacy_version` her zaman `0x0303` değerindedir; TLS 1.3 (`0x0304`), `supported_versions` eklentisinde müzakere edilir.
 - `legacy_compression_methods` her zaman `[0x00]` değerindedir.
@@ -178,7 +178,7 @@ Bağlam dizgeleri `"TLS 1.3, server CertificateVerify"` (sunucudan istemciye) ve
 ## El sıkışma sonrası iletiler ve bilet sürdürme {#post-handshake-messages-and-ticket-resumption}
 
 - **`KeyUpdate` (§4.6.3)**: uygulama trafik anahtarlarını `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)` aracılığıyla döndürür.
-- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` son argüman olarak işaretsiz bir Unix zaman damgası (saniye) alır; taze işletim sistemi entropisi kullanarak (entropi hatasında kapalı başarısız olarak) şifrelenmiş bilet içinde ömür, yaş maskesi, üretim zamanı ve erken veri sınırının kimliğini doğrular ve ömrü 7 günle sınırlar (`0` ömrü sürdürmeyi devre dışı bırakır).
+- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` son argüman olarak işaretsiz bir Unix zaman damgası (saniye) alır; taze işletim sistemi entropisi kullanarak (entropi hatasında kapalı başarısız olarak) şifrelenmiş bilet içinde ömür, yaş maskesi, üretim zamanı ve erken veri sınırının kimliğini doğrular ve `lifetime_seconds > 604_800` (7 gün) değerlerini `IssueError.Ticket(TicketError.MalformedTicket)` ile reddeder (`0` ömrü sürdürmeyi devre dışı bırakır).
 - **İstemci sürdürme durumu (`handshake.resumption`)**: `client_session_from_nst` yerel monoton alım zamanını kaydeden bir `ClientSession` oluşturur; `offer_identity(now)` opak kimliği ve gizlenmiş bilet yaşını hesaplar.
 - **Sunucu PSK doğrulaması (`handshake.resume_verify`)**: `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` `Result<ResumedSession, ResumeVerifyError>` döndürerek `selected_identity()` (0 tabanlı dizin) ve `early_data_limit()` sunar. 10 saniyeyi aşan yaş sapması, sıfır erken veri sınırıyla 1-RTT sürdürmeye izin verir; yalnızca `0` dizinli kimlik erken veri alabilir ve sunucular yine de yeniden oynatma korumasını (`core.net.tls13.handshake.zero_rtt_antireplay`) zorunlu kılmalıdır. Bağlayıcı uyuşmazlıkları `ResumeVerifyError.BinderMismatch` ile başarısız olur; süresi dolmuş, gelecek tarihli veya eski kimliği doğrulanmamış biletler atlanır.
 

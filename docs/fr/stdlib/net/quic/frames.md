@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.quic.frame dispose d’une couverture partielle du codec dans core-tests/net/quic/frame ; les assistants de plages ACK et d’assemblage de flux documentés ici restent non vérifiés."
 locale: "fr"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "f78dc80a64466cfc"
+canonicalSha256: "da9536e8f69ff16d"
 slug: "/fr/docs/stdlib/net/quic/frames"
 ---
 
@@ -35,7 +35,10 @@ fn main() {
     encode_frame(&f, &mut wire);
     let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
     assert_eq(next_pos, wire.len());
-    assert_eq(decoded, f);
+    match decoded {
+        QuicFrame.MaxData(limit) => assert_eq(limit, 1_048_576_u64),
+        _ => panic("expected MaxData frame"),
+    }
     print(f"quic frame ok: {wire.len()} bytes\n");
 }
 ```
@@ -63,8 +66,8 @@ fn main() {
 | `0x1A` | `PATH_CHALLENGE` | Oui | Oui | RFC 9000 §19.17 |
 | `0x1B` | `PATH_RESPONSE` | Oui | Oui | RFC 9000 §19.18 |
 | `0x1C` | `CONNECTION_CLOSE` (transport) | — | — | RFC 9000 §19.19 |
-| `0x1D` | `CONNECTION_CLOSE` (application) | — | — | RFC 9000 §19.20 |
-| `0x1E` | `HANDSHAKE_DONE` | Oui | — | RFC 9000 §19.21 |
+| `0x1D` | `CONNECTION_CLOSE` (application) | — | — | RFC 9000 §19.19 |
+| `0x1E` | `HANDSHAKE_DONE` | Oui | — | RFC 9000 §19.20 |
 | `0x30`/`0x31` | `DATAGRAM` (sans longueur / avec longueur) | Oui | — | RFC 9221 |
 
 `QuicFrame` expose trois prédicats : `is_ack_eliciting()` (déclenche l’obligation d’ACK du pair dans `max_ack_delay`), `is_probing()` (autorise la transmission sur des chemins non validés selon RFC 9000 §9.1) et `is_flow_controlled()` (`true` uniquement pour `StreamFrame`).
@@ -149,7 +152,7 @@ Les plages sont ordonnées par numéro de paquet décroissant avec `prev.smalles
 
 ## `CONNECTION_CLOSE` {#connectionclose}
 
-Deux octets de type distincts distinguent les fermetures au niveau du transport et au niveau applicatif (§19.19–§19.20) :
+Deux octets de type distincts distinguent les fermetures au niveau du transport et au niveau applicatif (RFC 9000 §19.19) :
 
 ```text
 Transport (0x1C):   type(i) || error_code(i) || frame_type(i) || reason_len(i) || reason_bytes

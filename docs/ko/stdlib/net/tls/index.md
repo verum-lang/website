@@ -6,7 +6,7 @@ status: partial
 status_detail: "코드포인트 및 프레이밍 하위 모듈(alert, cipher_suite, named_group, sig_scheme, version)은 인터프리터에서 stable 상태이며, 핸드셰이크, 확장, 레코드 및 세션 스위트는 partial 또는 unverified 상태로 남아 있습니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "e65c737e8492a692"
+canonicalSha256: "cb0ef748c2488b54"
 slug: "/ko/docs/stdlib/net/tls"
 ---
 
@@ -67,7 +67,7 @@ Verum의 TLS 1.3은 두 가지 구조적 속성을 강조합니다:
 | --- | --- | --- |
 | 레코드 계층 | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
 | 키 스케줄 | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
-| 핸드셰이크 상태 머신 | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| 핸드셰이크 상태 머신 | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `ClientConfig` (`client_sm.Tls13ClientConfig`의 별칭), `ServerConfig`, `Transcript`, `HandshakeMessage` |
 | 타입 지정 세션 | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
 | 암호 스위트 | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
 | 명명된 그룹 | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
@@ -112,8 +112,10 @@ fn client_config(
 ```
 
 `TlsClient.new(config)`는 핸드셰이크를 시작하고 송신할 `ClientHello`
-핸드셰이크 바이트를 담은 `(TlsClient<Handshaking>, List<Byte>)`를 반환합니다.
-디코딩된 각 피어 핸드셰이크 메시지를 `progress(&inbound)`에 전달하십시오.
+핸드셰이크 바이트를 담은 `Result<(TlsClient<Handshaking>, List<Byte>), TlsError>`를
+반환합니다. 디코딩된 각 피어 핸드셰이크 메시지를
+`progress(self, &inbound) -> Result<Progress, TlsError>`(현재 핸들을 소비함)에
+전달하십시오.
 `Progress.Continue` 또는 `Progress.Done` 내부에서 반환된 세션에 `take_pending()`을
 호출해 대기 중인 송신 핸드셰이크 바이트를 한 번 비워 내십시오. 최종 클라이언트
 플라이트(flight)는 `Finished`를 실어 나르며, 레코드 계층은 애플리케이션 데이터를
@@ -196,7 +198,8 @@ zero_salt                        PSK (or zero)
 통해 하나 이상의 `NewSessionTicket` 메시지를 발급할 수 있습니다. 수립된
 클라이언트에서 `recv`는 `last_post_handshake()`를 통해 최신 핸드셰이크 후
 이벤트를 노출합니다. 이 메서드가 `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`를
-반환하면 다음 핸드셰이크 후 메시지를 처리하거나 `close()`(대기 중인 이벤트를 지움)를
+반환하면 다음 핸드셰이크 후 메시지를 처리하거나 `close()`(`TlsClient<Closed>`로
+전이하며, 이 상태에서는 `last_post_handshake()`가 더 이상 노출되지 않음)를
 호출하기 전에 티켓의 소유권을 가져가십시오.
 
 `TlsClient.new(config)`는 항상 새로운 1-RTT 핸드셰이크를 시작합니다. 저장된

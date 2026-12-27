@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Криптографічні примітиви QUIC, виведення ключів і повторне складання CryptoStream реалізовані в core.net.quic.{crypto, key_update, connection_sm}; набори тестів міток шифрування й AEAD наразі залишаються неверифікованими в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f6a31ee8f1d50894"
+canonicalSha256: "848a193a1eb2233b"
 slug: "/uk/docs/stdlib/net/quic/crypto"
 ---
 
@@ -39,11 +39,11 @@ client_hp  / server_hp  = HKDF-Expand-Label(role_secret, "quic hp",  "", 16)
 | `client_initial_iv` | `fa044b2f42a3fd3b46fb255c` |
 | `client_initial_hp` | `9f50449e04a0e810283a1e9933adedd2` |
 
-`derive_initial_secrets(dcid)` приймає початковий DCID; викликайте `client_packet_keys()` або `server_packet_keys()`, щоб отримати спрямований `Result<QuicSpaceKeys, QuicKeyError>`.
+`derive_initial_secrets(dcid)` приймає початковий DCID і повертає `Result<InitialSecrets, HkdfError>`; викликайте `client_packet_keys()` або `server_packet_keys()` на розпакованому `InitialSecrets`, щоб отримати спрямований `Result<QuicSpaceKeys, QuicKeyError>`.
 
 ## Попакетний AEAD (§5.3) {#per-packet-aead-5-3}
 
-Пакети Initial завжди використовують `AES-128-GCM`. Для трафіку Handshake і 1-RTT функція `derive_space_keys(secret, suite)` приймає `TrafficSecret` TLS 1.3 та узгоджений `AeadKind`, підтримуючи `Aes128Gcm`, `Aes256Gcm` і `ChaCha20Poly1305` (інші алгоритми повертають `QuicKeyError.UnsupportedAlgorithm`).
+Пакети Initial завжди використовують `AES-128-GCM`. Для трафіку Handshake і 1-RTT функція `derive_space_keys(&secret, &suite)` запозичує `&TrafficSecret` TLS 1.3 та узгоджений `&AeadKind`, підтримуючи `Aes128Gcm`, `Aes256Gcm` і `ChaCha20Poly1305` (інші алгоритми повертають `QuicKeyError.UnsupportedAlgorithm`).
 
 ```text
 nonce      = iv XOR pad_left_64(packet_number, 12 bytes)
@@ -59,7 +59,7 @@ tag        = trailing 16 bytes of ciphertext
 Після запечатування AEAD QUIC маскує перший байт заголовка та байти номера пакета 5-байтною маскою, виведеною з 16-байтної вибірки шифротексту:
 
 ```text
-sample = ciphertext[pn_offset + 4 .. pn_offset + 20]   // 16 bytes
+sample = wire[pn_offset + 4 .. pn_offset + 20]         // 16 bytes
 mask   = first 5 bytes of:
            AES-128-ECB / AES-256-ECB(hp_key, sample)   // набори AES
            ChaCha20(hp_key, counter = u32_le(sample[0..4]),
@@ -84,7 +84,7 @@ fn protect_header(
     pn_len: Int,
 ) {
     let mask: HpMask = compute_hp_mask(hp_key, sample);
-    apply_hp_mask(wire, true, pn_offset, pn_len, &mask);
+    apply_hp_mask(wire.as_mut_slice(), true, pn_offset, pn_len, &mask);
 }
 
 fn main() {
@@ -125,7 +125,7 @@ key_{N+1}    = HKDF-Expand-Label(secret_{N+1}, "quic key", "", key_len)
 iv_{N+1}     = HKDF-Expand-Label(secret_{N+1}, "quic iv",  "", 12)
 ```
 
-`core.net.quic.connection_sm.keys.rotate_space_keys(secret, current_keys)` повертає `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>`, зберігаючи ключ захисту заголовка. `core.net.quic.key_update.KeyUpdateSm` відстежує `KeyPhaseUsage`, межі конфіденційності та межі цілісності згідно з RFC 9001 §6.6.
+`core.net.quic.connection_sm.keys.rotate_space_keys(&secret, &current_keys)` запозичує `&TrafficSecret` і `&QuicSpaceKeys`, повертаючи `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` зі збереженням ключа захисту заголовка. `core.net.quic.key_update.KeyUpdateSm` відстежує `KeyPhaseUsage`, межі конфіденційності та межі цілісності згідно з RFC 9001 §6.6.
 
 ## Повторне складання потоку `CRYPTO` {#crypto-stream-reassembly}
 

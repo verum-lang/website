@@ -6,7 +6,7 @@ status: unverified
 status_detail: "交握狀態機、訊息編解碼器與恢復模組皆已實作於 core.net.tls13.handshake；core-tests/net/tls13/handshake 測試套件在 INVENTORY.md 中目前為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/zh-tw/docs/stdlib/net/tls/handshake"
 ---
 
@@ -94,7 +94,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-編碼器所強制執行的中繼盒（middlebox）相容性要求：
+由 `ClientSm` 填入並在 `ServerHello` 上驗證的中繼盒（middlebox）相容性要求（`encode_client_hello` 會依傳入的欄位原樣寫入）：
 
 - `legacy_version` 一律為 `0x0303`；TLS 1.3（`0x0304`）是在 `supported_versions` 擴充功能中協商。
 - `legacy_compression_methods` 一律為 `[0x00]`。
@@ -177,7 +177,7 @@ verify_data  = HMAC-Hash(finished_key, Transcript-Hash(everything so far))
 ## 交握後訊息與票證恢復 {#post-handshake-messages-and-ticket-resumption}
 
 - **`KeyUpdate`（§4.6.3）**：透過 `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)` 輪替應用程式流量金鑰。
-- **`NewSessionTicket`（§4.6.1）**：`core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` 接受無號 Unix 時間戳記（秒）作為最後一個引數，使用新鮮的作業系統熵在加密票證內部驗證生命週期、年齡遮罩、核發時間與早期資料限制（熵取得失敗時採取失敗關閉），並將生命週期上限定為 7 天（生命週期為 `0` 表示停用恢復）。
+- **`NewSessionTicket`（§4.6.1）**：`core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` 接受無號 Unix 時間戳記（秒）作為最後一個引數，使用新鮮的作業系統熵在加密票證內部驗證生命週期、年齡遮罩、核發時間與早期資料限制（熵取得失敗時採取失敗關閉），並以 `IssueError.Ticket(TicketError.MalformedTicket)` 拒絕 `lifetime_seconds > 604_800`（7 天）（生命週期為 `0` 表示停用恢復）。
 - **用戶端恢復狀態（`handshake.resumption`）**：`client_session_from_nst` 建構一個記錄本機單調接收時間的 `ClientSession`；`offer_identity(now)` 計算不透明身分識別與混淆後的票證年齡。
 - **伺服器端 PSK 驗證（`handshake.resume_verify`）**：`verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` 回傳 `Result<ResumedSession, ResumeVerifyError>`，並公開 `selected_identity()`（以 0 起算的索引）與 `early_data_limit()`。年齡偏差超過 10 秒時仍允許進行早期資料上限為零的 1-RTT 恢復；僅有身分識別索引 `0` 可接收早期資料，且伺服器仍須強制執行重放防護（`core.net.tls13.handshake.zero_rtt_antireplay`）。繫結器不符會以 `ResumeVerifyError.BinderMismatch` 失敗，而過期、未來日期或舊版未經認證的票證則會被略過。
 

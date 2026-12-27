@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anahtar takvimi ilkelleri ve aşamalı gizli anahtar türleri core.net.tls13.keyschedule içinde gerçekleştirilmiştir; INVENTORY.md içinde henüz adanmış core-tests kapsamı kaydedilmemiştir."
 locale: "tr"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "20241c4cbe7af27c"
+canonicalSha256: "e0584f66ddc3df48"
 slug: "/tr/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -181,17 +181,17 @@ ilerletir:
 next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-Her yön boyunca anahtar güncelleme değişmezleri:
+Oturum/çağıran tarafından izlenen RFC 8446 §4.6.3 anahtar güncelleme protokolü değişmezleri (`TrafficSecret.next_generation()`, bir nesil sayacı saklamadan bir sonraki gizli anahtarı türetir):
 
-- Nesil sayacı yön başına monoton olarak ilerler (`generation + 1`).
-- İletim ve alım nesil farkı en fazla `1` olarak kalır.
-- Yeni neslin `AeadState` durumu yüklendiğinde kayıt başına sıra sayacı `0` değerine sıfırlanır.
+- Her yön neslini monoton olarak ilerletir (`generation + 1`).
+- İletim ve alım nesilleri birbirinden en fazla `1` fark içinde kalır.
+- Yeni neslin `AeadState` durumunu `AeadState.new` aracılığıyla yüklemek, kayıt başına sıra sayacını `0` değerine sıfırlar.
 
 ### `Finished` MAC anahtarı ve dışa aktarıcılar (§4.4.4, §7.5) {#finished-mac-key-and-exporters-4-4-4-7-5}
 
 - `TrafficSecret.finished_key()`, `Finished` doğrulaması için HMAC anahtarını üretmek üzere `"finished"` etiketini genişletir.
 - `MasterSecret.exporter_master(&transcript_after_server_fin)` ve `EarlySecret.early_exporter_master(&transcript_after_ch)`, RFC 5705 anahtarlama malzemesi dışa aktarıcıları (`derive_secret_with_empty_transcript` + `hkdf_expand_label`) için RFC 8446 §7.5 dışa aktarıcı ana gizli anahtarlarını açığa çıkarır.
-- QUIC paket koruması RFC 5705 dışa aktarıcılarını **kullanmaz**: RFC 9001 §5.1 uyarınca `core.net.quic.connection_sm.keys.derive_space_keys`, TLS 1.3 `TrafficSecret` değerini doğrudan `"quic key"`, `"quic iv"`, `"quic hp"` ve `"quic ku"` ile genişletir.
+- QUIC paket koruması RFC 5705 dışa aktarıcılarını **kullanmaz**: RFC 9001 §5.1 uyarınca `core.net.quic.connection_sm.keys.derive_space_keys`, TLS 1.3 `TrafficSecret` değerini doğrudan `"quic key"`, `"quic iv"` ve `"quic hp"` ile genişletirken, `rotate_space_keys` bir sonraki anahtarı ve IV'yi türetmeden önce gizli anahtarı `"quic ku"` ile ilerletir.
 
 ## Ayrıca bkz. {#see-also}
 

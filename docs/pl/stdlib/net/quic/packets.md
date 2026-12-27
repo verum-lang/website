@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Kodeki nagłówków pakietów, łączenie (coalescing) oraz potoki TX/RX są zaimplementowane w core.net.quic.packet oraz core.net.quic.connection_sm.{tx, rx, coalesce, retry}; zestawy testów pakietów pozostają obecnie niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "fdaec859f26f55fa"
+canonicalSha256: "c9b2677ecb77e18d"
 slug: "/pl/docs/stdlib/net/quic/packets"
 ---
 
@@ -14,8 +14,10 @@ slug: "/pl/docs/stdlib/net/quic/packets"
 
 Kodek pakietów w postaci jawnej znajduje się w `core.net.quic.packet` i
 udostępnia typ sumaryczny `Packet` (`Long(LongPacket)`, `Short(ShortHeader)`,
-`VersionNegotiation { dcid, scid, versions }`) wraz z funkcjami `parse_long`,
-`parse_short`, `encode_packet_number_len` oraz `decode_packet_number`.
+`VersionNegotiation { .. }`) wraz z funkcjami `parse_long`,
+`parse_short`, `encode_packet_number_len` oraz `decode_packet_number` (wszystkie
+pola w `LongHeader`, `LongBody`, `LongPacket`, `ShortHeader` i
+`Packet.VersionNegotiation` są prywatne dla `core.net.quic.packet`).
 Chronione potoki TX, RX, łączenia (coalescing) i obsługi Retry, łączące
 pieczętowanie AEAD z ochroną nagłówka, znajdują się w
 `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
@@ -52,9 +54,10 @@ Bity typu długiego `TT` wybierają wariant `LongPacketType`:
 | `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
 | `11` | `Retry` | `0xF0` (bez numeru pakietu) |
 
-Bity zarezerwowane `RR` muszą mieć wartość `0` po usunięciu ochrony nagłówka;
-niezerowe bity zarezerwowane wymagają zamknięcia połączenia z kodem
-`TransportErrorCode.PROTOCOL_VIOLATION`.
+Zgodnie z RFC 9000 §17.2 bity zarezerwowane `RR` muszą mieć wartość `0` po
+usunięciu ochrony nagłówka (`TransportErrorCode.PROTOCOL_VIOLATION` przy
+niezerowych bitach; walidacja bitów zarezerwowanych i bitu stałego po zdjęciu
+ochrony nagłówka nie jest jeszcze wymuszana automatycznie w `packet.vr` / `rx.vr`).
 
 ### Initial, Handshake oraz 0-RTT (§17.2.2–§17.2.4) {#initial-handshake-and-0-rtt-17-2-2-17-2-4}
 
@@ -136,7 +139,7 @@ wybiera najkrótsze jednoznaczne kodowanie:
 
 ```text
 range_of_interest = 2 * (pn - largest_acked)
-pn_nbits = ceil(log2(range_of_interest))
+pn_nbits = floor(log2(range_of_interest)) + 1   // RFC 9000 §A.2
 pn_len   = (pn_nbits + 7) / 8
 ```
 
@@ -158,8 +161,9 @@ frames: List<QuicFrame>
   `ShortPacketInput.new` pożyczają identyfikatory CID, ramki i kierunkowe
   klucze `QuicSpaceKeys`, a następnie trafiają do `build_long_packet` lub
   `build_short_packet`. Krótkie ładunki (takie jak 1-bajtowy PN plus 1-bajtowy
-  `PING`) wymagają `PADDING`, aby dostępna była 16-bajtowa próbka dla ochrony
-  nagłówka. Numery pakietów `>= 2⁶²` kończą się błędem
+  `PING`) są automatycznie dopełniane przez `encode_frames` do co najmniej
+  `4 - pn_len` bajtów, dzięki czemu 16-bajtowa próbka dla ochrony nagłówka
+  jest dostępna bez ręcznego dodawania `PADDING`. Numery pakietów `>= 2⁶²` kończą się błędem
   `TxError.InvalidPacketNumber`; przekazanie `LongPacketType.Retry` zwraca
   `TxError.InvalidLongPacketType`.
 - **Łączenie (`core.net.quic.connection_sm.coalesce`)**: przekaż wpisy

@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: core.net.quic — Giao vận QUIC v1
-description: "Triển khai thuần Verum cho RFC 9000, RFC 9001 và RFC 9002 với các pha kết nối định kiểu, bơm đồng thời có cấu trúc và điều khiển tắc nghẽn có thể cắm ghép."
+description: "Triển khai thuần Verum cho RFC 9000, RFC 9001 và RFC 9002 với các pha kết nối định kiểu, bơm UDP nhận biết hủy bỏ và điều khiển tắc nghẽn có thể cắm ghép."
 status: regression-only
 status_detail: "Các mô-đun version, connection_id và error đã ổn định dưới trình thông dịch và frame codec ở mức một phần; bộ kiểm thử bao quát QUIC đang ở trạng thái regression-only trong khi các bộ kiểm thử packet, recovery và state-machine còn lại vẫn chưa được kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "484cb9003dbc26d8"
+canonicalSha256: "d90096aeead28b71"
 slug: "/vi/docs/stdlib/net/quic"
 ---
 
@@ -41,13 +41,13 @@ fn main() {
 | [RFC 9221](https://datatracker.ietf.org/doc/html/rfc9221) | Unreliable Datagram Extension to QUIC | Khung `DATAGRAM` (`0x30`/`0x31`) và `max_datagram_frame_size` |
 | [RFC 9438](https://datatracker.ietf.org/doc/html/rfc9438) | CUBIC for Fast Long-Distance Networks | Bộ điều khiển tắc nghẽn `Cubic` |
 | [RFC 8899](https://datatracker.ietf.org/doc/html/rfc8899) | Packetization Layer Path MTU Discovery | Máy trạng thái DPLPMTUD `PmtuTracker` |
-| [RFC 8999 §15](https://datatracker.ietf.org/doc/html/rfc8999) | Version-Independent Properties of QUIC | Các hằng số `version` và xử lý GREASE |
+| [RFC 9000 §15](https://datatracker.ietf.org/doc/html/rfc9000#section-15) | Hằng số phiên bản & GREASE (cùng RFC 9369 `VERSION_2`, RFC 8701) | Các hằng số `version` và xử lý GREASE |
 
 ## Bản đồ mô-đun {#module-map}
 
 | Mối quan tâm | Mô-đun | Kiểu & hàm chính |
 | --- | --- | --- |
-| Tay cầm runtime | `core.net.quic.{connection, stream}` | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`, `ConnectionEvent`, `StreamDirection` |
+| Tay cầm runtime | `core.net.quic` & `core.net.quic.{connection, stream}` | `QuicConfig` (gốc), `QuicConnection`, `QuicListener`, `QuicStream`, `ConnectionEvent`, `StreamDirection` |
 | Lỗi | `core.net.quic.error` | `QuicError`, `TransportErrorCode`, `ApplicationErrorCode` |
 | Phiên bản | `core.net.quic.version` | `VERSION_1`, `VERSION_2`, `VERSION_NEGOTIATION`, `is_supported`, `is_greased` |
 | ID kết nối | `core.net.quic.connection_id` | `ConnectionId`, `MAX_CID_LEN`, `CidError` |
@@ -57,15 +57,15 @@ fn main() {
 | Bộ mã hóa/giải mã khung | `core.net.quic.frame` | `QuicFrame` (24 biến thể), `decode_frame`, `encode_frame`, `decode_all_frames` |
 | Dải ACK | `core.net.quic.ack_ranges` | `AckRanges` (không chồng lấn, giảm nghiêm ngặt, khoảng cách ≥ 2) |
 | Tham số giao vận | `core.net.quic.transport_params` | `TransportParams`, `PreferredAddress`, `encode`, `decode`, `bounds_ok` |
-| Mật mã học | `core.net.quic.crypto` | AEAD Initial/Handshake/1-RTT, bảo vệ header, thẻ toàn vẹn Retry |
+| Mật mã học | `core.net.quic.crypto` & `core.net.quic.connection_sm.{keys, aead}` | Khóa bí mật/khóa Initial, bảo vệ header, thẻ Retry (`crypto`); dẫn xuất khóa Handshake/1-RTT và AEAD `QuicSpaceKeys` (`connection_sm.{keys, aead}`) |
 | Xác thực đường dẫn | `core.net.quic.path` | `PathManager`, `PATH_CHALLENGE`/`PATH_RESPONSE`, chống khuếch đại |
 | Khám phá Path MTU | `core.net.quic.path_mtu` | `PmtuTracker`, `PmtuState`, `BASE_PLPMTU`, `ETHERNET_PLPMTU`, `MAX_PLPMTU` |
 | Lập lịch đa đường | `core.net.quic.multipath` | `PathSet`, `PathId`, `PerPathState`, `MultipathScheduler`, `WeightedScheduler`, `LowestRttScheduler` |
 | Máy trạng thái luồng | `core.net.quic.stream_sm` | `SendStream`, `RecvStream`, `ConnFlowControl` |
-| Máy trạng thái kết nối | `core.net.quic.connection_sm` | Các pha định kiểu (`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`), `HandshakeDriver`, `tx`, `rx`, `coalesce`, `retry` |
+| Máy trạng thái kết nối | `core.net.quic.connection_sm` | Các pha định kiểu (`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`), `handshake_driver.HandshakeDriver`, `dispatch.CryptoChunk`, `tx`, `rx`, `coalesce`, `retry` |
 | Đặt lại không trạng thái | `core.net.quic.stateless_reset` | `StatelessResetKey`, `ResetTokenSet`, `build_stateless_reset`, `try_match_stateless_reset` |
 | Mất mát & khôi phục | `core.net.quic.recovery` | `LossDetection`, `RttEstimator`, `PnSpace`, `PnSpaceKind` |
-| Điều khiển tắc nghẽn | `core.net.quic.recovery.cc.{new_reno, cubic, bbr}` | Giao thức `CongestionCtrl` + `NewReno`, `Cubic`, `Bbr` |
+| Điều khiển tắc nghẽn | `core.net.quic.recovery.cc` | Giao thức `CongestionCtrl` + tái xuất `NewReno`, `Cubic`, `Bbr` (`cc.{new_reno, cubic, bbr}`) |
 | Cập nhật khóa (RFC 9001 §6) | `core.net.quic.key_update` | `KeyUpdateSm`, `KeyUpdateError`, `confidentiality_limit`, `integrity_limit` |
 | Bộ điều tốc (RFC 9002 §7.7) | `core.net.quic.pacer` | `Pacer` theo thùng token, `PacerDecision` |
 | Bộ định giờ nhàn rỗi (RFC 9000 §10.1) | `core.net.quic.idle_timeout` | `IdleTimeoutTracker`, `TickResult`, `IdleTimeoutError` |
@@ -78,10 +78,10 @@ fn main() {
 
 ## Kiến trúc {#architecture}
 
-Mỗi kết nối điều phối ba tác vụ hợp tác — lắp ghép và điều tốc gói tin TX, giải mã và điều phối khung RX, cùng định thời phát hiện mất mát / PTO — bên trong một phạm vi `nursery` đồng thời có cấu trúc để không tác vụ nào có thể sống lâu hơn kết nối của nó:
+Mỗi kết nối vận hành việc lắp ghép và điều tốc gói tin TX, giải mã và điều phối khung RX, cùng các bộ định giờ phát hiện mất mát / PTO bên trong một `loop` + `select` `ConnectionPump.run` duy nhất có nhận biết hủy bỏ (ghép kênh hủy bỏ, `sleep_until` và `UdpRecvFuture`) thay vì các tác vụ tách rời:
 
 ```text
-┌──────────────────────── QuicConnection<OneRtt> ────────────────────────────┐
+┌─────────────────────── QuicConnectionSm<OneRtt> ───────────────────────────┐
 │                                                                             │
 │                    ┌─────────────────────┐                                  │
 │                    │ loss-detection timer │<─── Callback PTO / OnAck        │
@@ -112,7 +112,7 @@ Ba cam kết thiết kế định hình mọi tầng:
 
 1. **Các bất biến giao thức được kiểm tra** — hàm tạo và chuyển đổi trạng thái cưỡng chế tính rời rạc của dải ACK (`AckRanges`), giới hạn chống khuếch đại (`sent <= 3 * received` trước khi xác thực đường dẫn), trần CID hoạt động (`CidPool`), cửa sổ tắc nghẽn tối thiểu NewReno (`2 * MAX_DATAGRAM_SIZE`) và các biên tham số giao vận theo RFC 9000 §18.2.
 2. **Chuyển đổi pha định kiểu** — `QuicConnectionSm<S>` tiến qua `Initial`, `Handshake`, `OneRtt`, `Closing` và `Draining` bằng cách tiêu thụ trạng thái trước đó để các khung 1-RTT không thể phát ra trước khi hoàn tất bắt tay.
-3. **Đồng thời có cấu trúc** — TX, RX và các bộ định giờ khôi phục dùng chung một phạm vi kết nối và cùng bị hủy khi đóng.
+3. **Hủy bỏ một vòng lặp duy nhất** — `ConnectionPump.run` vận hành hợp tác TX, RX và các bộ định giờ khôi phục trong một vòng lặp `select` duy nhất được bảo vệ bởi một `CancellationToken` để việc tắt máy dừng gọn gàng cả ba cùng lúc.
 
 ### Lắp ghép lại luồng và xoay vòng CID {#stream-reassembly-and-cid-rotation}
 
@@ -160,13 +160,13 @@ async fn quic_echo(peer: &SocketAddr) -> Result<List<Byte>, QuicError> {
 }
 ```
 
-`core.net.quic.api` còn cung cấp thêm các bộ dựng tùy chọn điểm cuối (`QuicClientOptions`, `QuicServerOptions`) và các nửa luồng tách rời (`QuicApiStream.into_halves()` -> `(QuicSendStream, QuicRecvStream)` bảo toàn ID luồng). Các bộ dựng tùy chọn phơi bày `transport_params()` (cửa sổ kết nối máy khách 1 MiB, cửa sổ kết nối máy chủ 10 MiB).
+`core.net.quic.api` còn cung cấp thêm các bộ dựng tùy chọn điểm cuối (`QuicClientOptions`, `QuicServerOptions`) và các nửa luồng tách rời (`QuicApiStream.into_halves()` -> `(QuicSendStream, QuicRecvStream)` bảo toàn ID luồng). Các bộ dựng tùy chọn phơi bày `transport_params()` (cửa sổ kết nối máy khách 1 MiB, cửa sổ kết nối máy chủ 10 MiB); lưu ý rằng `QuicClient.connect` và `QuicServer.bind` trong `core.net.quic.api` hiện là các stub chưa nối dây trả về `Result.Err(...)` (hãy dùng `core.net.quic.{QuicConnection, QuicListener}` hoặc `connection_sm` + `RealUdpTransport` / `ServerListener`).
 
 Ở tầng giao vận:
 
-- `RealUdpTransport.bind` gắn kết một địa chỉ UDP (`local_addr()` trả về cổng tạm được cấp phát khi gắn vào cổng `0`), trả về các datagram hoàn chỉnh (`bytes()`, `peer_address()`, `ecn()`), từ chối datagram vượt quá `max_datagram_size()` với `TransportError.TooLarge`, và giải phóng cổng khi `close()`. Trên Linux, `core.net.quic.transport.batch_io` phơi bày cơ chế gộp lô `recvmmsg`/`sendmmsg`.
+- `RealUdpTransport.bind` gắn kết một địa chỉ UDP (`local_addr()` trả về cổng tạm được cấp phát khi gắn vào cổng `0`), trả về các datagram hoàn chỉnh (`bytes()`, `peer_address()`, `ecn()`), từ chối datagram vượt quá `max_datagram_size()` với `TransportError.TooLarge`, và giải phóng cổng khi `close()`. `core.net.quic.transport.batch_io` định nghĩa giao diện UDP theo lô (`RealBatchUdp`, `BatchCapabilities`), tuy nhiên các hook nhân Linux `recvmmsg`/`sendmmsg` hiện chưa được nối dây và quay về I/O từng datagram đơn lẻ.
 - `ServerListener.bind` ghép kênh một socket UDP qua các kết nối đến bằng `receive_one().await` và `accept().await`, định tuyến các gói Initial phát lại của máy khách gửi tới DCID ban đầu hoặc SCID do máy chủ chọn.
-- `SimNetwork` cung cấp một mạng datagram trên bộ nhớ tất định với độ mất gói, đảo thứ tự và độ trễ có thể cấu hình cho các bài kiểm thử mô phỏng.
+- `SimNetwork` cung cấp một mạng datagram trên bộ nhớ tất định với tỷ lệ mất gói có thể cấu hình cho các bài kiểm thử mô phỏng (`with_reorder_rate_bp` được lưu trên `SimNetwork`, trong khi mô phỏng đảo thứ tự và độ trễ hiện chưa được áp dụng trong `SimUdpTransport`).
 
 :::note{title="Ghi chú trình thông dịch cho chứng chỉ TLS động"}
 Việc giải phóng phiên máy chủ cuối cùng trên `ServerListener` hiện có thể báo lỗi hủy trên một chứng chỉ TLS đóng hộp (boxed) sau khi cổng UDP đã được giải phóng.
@@ -174,7 +174,7 @@ Việc giải phóng phiên máy chủ cuối cùng trên `ServerListener` hiệ
 
 ## Hạ tầng xuống `connection_sm` {#dropping-down-to-connectionsm}
 
-Hãy dùng `core.net.quic.connection_sm` khi tích hợp QUIC với một tầng datagram tùy chỉnh hoặc `SimNetwork`. `QuicConnectionSm<S>` tiến lên qua các chuyển đổi tiêu thụ (`promote_to_handshake`, `promote_to_app`, `close`, `recv_peer_close`). `HandshakeDriver` tiếp nhận các phân mảnh TLS qua `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))` và phơi bày trạng thái hoàn tất đã xác thực qua `completion()`.
+Hãy dùng `core.net.quic.connection_sm` khi tích hợp QUIC với một tầng datagram tùy chỉnh hoặc `SimNetwork`. `QuicConnectionSm<S>` tiến lên qua các chuyển đổi tiêu thụ (`promote_to_handshake`, `promote_to_app`, `close`, `recv_peer_close`). `core.net.quic.connection_sm.handshake_driver.HandshakeDriver` tiếp nhận các phân mảnh TLS qua `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))` (`CryptoChunk` nằm trong `core.net.quic.connection_sm.dispatch`) và phơi bày trạng thái hoàn tất đã xác thực qua `completion()`.
 
 | Bước vòng lặp sự kiện | Điểm vào |
 | --- | --- |
@@ -236,7 +236,7 @@ Các mẫu điểm cuối không mang nhãn kết nối; các mẫu kết nối 
 | `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
 | `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
 | `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
-| `core.net.quic.{packet, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.{packet, stream, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 
 ## Xem thêm {#see-also}
 

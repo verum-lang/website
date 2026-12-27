@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Eklenti kodekleri ve GREASE yardımcıları core.net.tls13.handshake.{extension, grease, psk} ve core.net.tls13.cert_compress içinde uygulanmıştır; named_group, sig_scheme ve version kod noktası paketleri kararlıyken eklenti paketleri doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "7971f1aebf839107"
+canonicalSha256: "b33958831124cfc4"
 slug: "/tr/docs/stdlib/net/tls/extensions"
 ---
 
@@ -94,7 +94,7 @@ public type Extension is
     | KeyShareHelloRetryRequest { public(in core.net.tls13.handshake) selected_group: NamedGroup };
 ```
 
-`NamedGroup` (`core.net.tls13.named_group`, RFC 8446 §4.2.7); `X25519` (`0x001D`), `Secp256r1` (`0x0017`), `Secp384r1` (`0x0018`), `Secp521r1` (`0x0019`), `X448` (`0x001E`), `Ffdhe2048` (`0x0100`), `Ffdhe3072` (`0x0101`), `Ffdhe4096` (`0x0102`) ve `Unknown(UInt16)` kod noktalarını tanımlar. `NamedGroup.is_supported()` etkin biçimde müzakere edilen gruplar olan `X25519`, `Secp256r1` ve `Secp384r1` için `true` döndürür.
+`NamedGroup` (`core.net.tls13.named_group`, RFC 8446 §4.2.7); `X25519` (`0x001D`), `Secp256r1` (`0x0017`), `Secp384r1` (`0x0018`), `Secp521r1` (`0x0019`), `X448` (`0x001E`), `Ffdhe2048` (`0x0100`), `Ffdhe3072` (`0x0101`), `Ffdhe4096` (`0x0102`) ve `Unknown(UInt16)` kod noktalarını tanımlar. `NamedGroup.is_supported()`, `X25519`, `Secp256r1` ve `Secp384r1` için `true` döndürür; `LocalDhePool` ve `compute_dhe` şu anda `X25519` ve `Secp256r1` için anahtar değişimi gerçekleştirir (`Secp384r1` geçirilmesi `TlsError.IllegalParameter` döndürür).
 
 ## `signature_algorithms` karşılık `signature_algorithms_cert` (§4.2.3) {#signaturealgorithms-vs-signaturealgorithmscert-4-2-3}
 

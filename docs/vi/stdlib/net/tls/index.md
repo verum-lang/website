@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các mô-đun con về codepoint và tạo khung (alert, cipher_suite, named_group, sig_scheme, version) ổn định dưới trình thông dịch; các bộ kiểm thử bắt tay, phần mở rộng, bản ghi và phiên vẫn ở trạng thái một phần hoặc chưa xác minh."
 locale: "vi"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "e65c737e8492a692"
+canonicalSha256: "cb0ef748c2488b54"
 slug: "/vi/docs/stdlib/net/tls"
 ---
 
@@ -63,7 +63,7 @@ TLS 1.3 trong Verum nhấn mạnh hai tính chất cấu trúc:
 | --- | --- | --- |
 | Tầng bản ghi | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
 | Lịch trình khóa | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
-| Máy trạng thái bắt tay | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| Máy trạng thái bắt tay | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `ClientConfig` (bí danh của `client_sm.Tls13ClientConfig`), `ServerConfig`, `Transcript`, `HandshakeMessage` |
 | Phiên định kiểu | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
 | Bộ mã hóa | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
 | Nhóm định danh | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
@@ -105,7 +105,7 @@ fn client_config(
 }
 ```
 
-`TlsClient.new(config)` bắt đầu bắt tay và trả về `(TlsClient<Handshaking>, List<Byte>)` chứa các byte bắt tay `ClientHello` gửi đi. Nạp từng thông điệp bắt tay giải mã được từ đồng cấp vào `progress(&inbound)`. Gọi `take_pending()` trên phiên được trả về bên trong `Progress.Continue` hoặc `Progress.Done` để rút các byte bắt tay gửi đi đang xếp hàng một lần; lượt gửi cuối của client mang `Finished`, vốn được tầng bản ghi bảo vệ dưới khóa lưu lượng bắt tay client trước khi gửi dữ liệu ứng dụng ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
+`TlsClient.new(config)` bắt đầu bắt tay và trả về `Result<(TlsClient<Handshaking>, List<Byte>), TlsError>` mang các byte bắt tay `ClientHello` gửi đi. Nạp từng thông điệp bắt tay giải mã được từ đồng cấp vào `progress(self, &inbound) -> Result<Progress, TlsError>` (tiêu thụ handle hiện tại). Gọi `take_pending()` trên phiên được trả về bên trong `Progress.Continue` hoặc `Progress.Done` để rút các byte bắt tay gửi đi đang xếp hàng một lần; lượt gửi cuối của client mang `Finished`, vốn được tầng bản ghi bảo vệ dưới khóa lưu lượng bắt tay client trước khi gửi dữ liệu ứng dụng ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
 
 Một `TlsClient<Established>` hoặc `TlsServer<Established>` đã thiết lập công khai `write(&mut self, data: &[Byte])` và `recv(&mut self, wire: &[Byte])`. `TlsServer<Closed>.connected_summary()` mượn tóm tắt thương lượng trong suốt vòng đời của máy chủ đã đóng. Cả trao đổi khóa X25519 lẫn ký/xác minh Ed25519 (`core.security.ecc.ed25519`) đều chạy bằng Verum thuần túy mà không cần thư viện mật mã C bên ngoài.
 
@@ -171,7 +171,7 @@ Kiến trúc mô-đun cưỡng chế các bất biến cốt lõi của RFC 8446
 
 ## 0-RTT và nối lại phiên {#0-rtt-and-session-resumption}
 
-Sau khi nhận `Finished` của client, máy chủ có thể phát hành một hoặc nhiều thông điệp `NewSessionTicket` thông qua `core.net.tls13.handshake.ticket_issuer`. Trên một client đã thiết lập, `recv` phơi bày sự kiện hậu bắt tay mới nhất thông qua `last_post_handshake()`. Khi lời gọi đó trả về `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, hãy nhận quyền sở hữu ticket trước khi xử lý thông điệp hậu bắt tay tiếp theo hoặc gọi `close()` (lệnh này xóa các sự kiện đang chờ).
+Sau khi nhận `Finished` của client, máy chủ có thể phát hành một hoặc nhiều thông điệp `NewSessionTicket` thông qua `core.net.tls13.handshake.ticket_issuer`. Trên một client đã thiết lập, `recv` phơi bày sự kiện hậu bắt tay mới nhất thông qua `last_post_handshake()`. Khi lời gọi đó trả về `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, hãy nhận quyền sở hữu ticket trước khi xử lý thông điệp hậu bắt tay tiếp theo hoặc gọi `close()` (lệnh này chuyển sang `TlsClient<Closed>`, nơi `last_post_handshake()` không còn được phơi bày).
 
 `TlsClient.new(config)` luôn bắt đầu một phiên bắt tay 1-RTT mới; một hàm tạo client nối lại công khai trình bày ticket đã lưu và gửi dữ liệu ứng dụng sớm hiện chưa được công khai trên `TlsClient`. Xác minh PSK phía máy chủ (`core.net.tls13.handshake.resume_verify.verify_offered_psks`) và chống phát lại 0-RTT (`ReplayCache` bộ lọc Bloom xoay vòng và theo dõi ticket dùng một lần) khả dụng dưới dạng các thành phần sans-I/O.
 

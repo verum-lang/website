@@ -6,7 +6,7 @@ status: unverified
 status_detail: "遺失偵測、RTT 估測、壅塞控制器（NewReno、CUBIC、BBR）、步調控制器與 PmtuTracker 實作於 core.net.quic.{recovery, pacer, path_mtu, ack_ranges}；這些測試套件在 INVENTORY.md 中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "d103d8dd66fd1ec9"
+canonicalSha256: "9081875b8c01733e"
 slug: "/zh-tw/docs/stdlib/net/quic/recovery"
 ---
 
@@ -51,6 +51,7 @@ fn main() {
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
 
+// 所有欄位皆為私有，透過 `PnSpace` 方法存取。
 public type PnSpace is {
     kind:                   PnSpaceKind,
     next_pn:                UInt64,
@@ -137,7 +138,7 @@ public type CongestionCtrl is protocol {
 };
 ```
 
-`NewReno.new()`、`Cubic.new()` 與 `Bbr.new()` 皆實作 `CongestionCtrl`，且可以 `&mut dyn CongestionCtrl` 形式傳遞給 `LossDetection` 與 `AssemblyBudget.from_caps`。
+`NewReno.new()`、`Cubic.new()` 與 `Bbr.new()` 皆實作 `CongestionCtrl`；可將它們以 `&mut dyn CongestionCtrl` 傳遞給 `LossDetection` 方法，並以共享的 `&dyn CongestionCtrl` 傳遞給 `AssemblyBudget.from_caps`。
 
 ### `NewReno`（§7） {#newreno-7}
 
@@ -153,6 +154,7 @@ public type CongestionCtrl is protocol {
 `Pacer` 將壅塞視窗資格與突發性封包傳輸解耦：
 
 ```verum
+// 所有欄位皆為私有，透過 `Pacer` 方法存取。
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,

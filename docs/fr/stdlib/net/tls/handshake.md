@@ -6,7 +6,7 @@ status: unverified
 status_detail: "La machine à états de poignée de main, le codec de messages et les modules de reprise sont implémentés dans core.net.tls13.handshake ; les suites core-tests/net/tls13/handshake sont actuellement non vérifiées dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/fr/docs/stdlib/net/tls/handshake"
 ---
 
@@ -127,7 +127,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-Exigences de compatibilité middlebox appliquées par l'encodeur :
+Exigences de compatibilité middlebox renseignées par `ClientSm` et validées sur `ServerHello` (`encode_client_hello` écrit les champs tels que fournis) :
 
 - `legacy_version` vaut toujours `0x0303` ; TLS 1.3 (`0x0304`) est négocié dans
   l'extension `supported_versions`.
@@ -246,7 +246,8 @@ dans `CertificateVerify` ;
   authentifient la durée de vie, le masque d'âge, l'heure d'émission et la
   limite de données précoces (*early-data*) à l'intérieur du ticket chiffré à
   l'aide d'une entropie OS fraîche (échouant de manière sécurisée si l'entropie
-  échoue), et plafonnent la durée de vie à 7 jours (une durée de vie `0`
+  échoue), et rejettent `lifetime_seconds > 604_800` (7 jours) avec
+  `IssueError.Ticket(TicketError.MalformedTicket)` (une durée de vie `0`
   désactive la reprise).
 - **État de reprise côté client (`handshake.resumption`)** :
   `client_session_from_nst` construit une `ClientSession` enregistrant l'heure

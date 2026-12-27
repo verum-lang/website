@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: "core.net.quic — QUIC v1 傳輸層"
-description: "純 Verum 實作的 RFC 9000、RFC 9001 與 RFC 9002，具備具型別連線階段、結構化並行幫浦與可插拔壅塞控制。"
+description: "純 Verum 實作的 RFC 9000、RFC 9001 與 RFC 9002，具備具型別連線階段、可感知取消的 UDP 幫浦與可插拔壅塞控制。"
 status: regression-only
 status_detail: "版本、連線 ID 與錯誤模組在直譯器下為穩定狀態，訊框編解碼器為部分涵蓋；傘狀 QUIC 測試套件為 regression-only，而其餘封包、復原與狀態機測試套件仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "484cb9003dbc26d8"
+canonicalSha256: "d90096aeead28b71"
 slug: "/zh-tw/docs/stdlib/net/quic"
 ---
 
@@ -41,13 +41,13 @@ fn main() {
 | [RFC 9221](https://datatracker.ietf.org/doc/html/rfc9221) | QUIC 的不可靠資料報擴充 | `DATAGRAM` 訊框（`0x30`/`0x31`）與 `max_datagram_frame_size` |
 | [RFC 9438](https://datatracker.ietf.org/doc/html/rfc9438) | 適用於高速長距離網路的 CUBIC | `Cubic` 壅塞控制器 |
 | [RFC 8899](https://datatracker.ietf.org/doc/html/rfc8899) | 封包化層路徑 MTU 探索 | `PmtuTracker` DPLPMTUD 狀態機 |
-| [RFC 8999 §15](https://datatracker.ietf.org/doc/html/rfc8999) | QUIC 的版本無關特性 | `version` 常數與 GREASE 處理 |
+| [RFC 9000 §15](https://datatracker.ietf.org/doc/html/rfc9000#section-15) | 版本常數與 GREASE（另含 RFC 9369 `VERSION_2`、RFC 8701） | `version` 常數與 GREASE 處理 |
 
 ## 模組對照表 {#module-map}
 
 | 關注點 | 模組 | 關鍵型別與函式 |
 | --- | --- | --- |
-| 執行期控制代碼 | `core.net.quic.{connection, stream}` | `QuicConnection`、`QuicListener`、`QuicStream`、`QuicConfig`、`ConnectionEvent`、`StreamDirection` |
+| 執行期控制代碼 | `core.net.quic` 與 `core.net.quic.{connection, stream}` | `QuicConfig`（根模組）、`QuicConnection`、`QuicListener`、`QuicStream`、`ConnectionEvent`、`StreamDirection` |
 | 錯誤 | `core.net.quic.error` | `QuicError`、`TransportErrorCode`、`ApplicationErrorCode` |
 | 版本控制 | `core.net.quic.version` | `VERSION_1`、`VERSION_2`、`VERSION_NEGOTIATION`、`is_supported`、`is_greased` |
 | 連線 ID | `core.net.quic.connection_id` | `ConnectionId`、`MAX_CID_LEN`、`CidError` |
@@ -57,15 +57,15 @@ fn main() {
 | 訊框編解碼器 | `core.net.quic.frame` | `QuicFrame`（24 個變體）、`decode_frame`、`encode_frame`、`decode_all_frames` |
 | ACK 範圍 | `core.net.quic.ack_ranges` | `AckRanges`（不重疊、嚴格遞減、間隔 ≥ 2） |
 | 傳輸參數 | `core.net.quic.transport_params` | `TransportParams`、`PreferredAddress`、`encode`、`decode`、`bounds_ok` |
-| 密碼學 | `core.net.quic.crypto` | Initial/Handshake/1-RTT AEAD、標頭保護、Retry 完整性標籤 |
+| 密碼學 | `core.net.quic.crypto` 與 `core.net.quic.connection_sm.{keys, aead}` | Initial 秘密值／金鑰、標頭保護、Retry 標籤（`crypto`）；Handshake/1-RTT 金鑰衍生與 `QuicSpaceKeys` AEAD（`connection_sm.{keys, aead}`） |
 | 路徑驗證 | `core.net.quic.path` | `PathManager`、`PATH_CHALLENGE`/`PATH_RESPONSE`、反放大（anti-amplification） |
 | 路徑 MTU 探索 | `core.net.quic.path_mtu` | `PmtuTracker`、`PmtuState`、`BASE_PLPMTU`、`ETHERNET_PLPMTU`、`MAX_PLPMTU` |
 | 多路徑排程 | `core.net.quic.multipath` | `PathSet`、`PathId`、`PerPathState`、`MultipathScheduler`、`WeightedScheduler`、`LowestRttScheduler` |
 | 串流狀態機 | `core.net.quic.stream_sm` | `SendStream`、`RecvStream`、`ConnFlowControl` |
-| 連線狀態機 | `core.net.quic.connection_sm` | 具型別階段（`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`）、`HandshakeDriver`、`tx`、`rx`、`coalesce`、`retry` |
+| 連線狀態機 | `core.net.quic.connection_sm` | 具型別階段（`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`）、`handshake_driver.HandshakeDriver`、`dispatch.CryptoChunk`、`tx`、`rx`、`coalesce`、`retry` |
 | 無狀態重設 | `core.net.quic.stateless_reset` | `StatelessResetKey`、`ResetTokenSet`、`build_stateless_reset`、`try_match_stateless_reset` |
 | 遺失與復原 | `core.net.quic.recovery` | `LossDetection`、`RttEstimator`、`PnSpace`、`PnSpaceKind` |
-| 壅塞控制 | `core.net.quic.recovery.cc.{new_reno, cubic, bbr}` | `CongestionCtrl` 協定 + `NewReno`、`Cubic`、`Bbr` |
+| 壅塞控制 | `core.net.quic.recovery.cc` | `CongestionCtrl` 協定 + 重新匯出的 `NewReno`、`Cubic`、`Bbr`（`cc.{new_reno, cubic, bbr}`） |
 | 金鑰更新（RFC 9001 §6） | `core.net.quic.key_update` | `KeyUpdateSm`、`KeyUpdateError`、`confidentiality_limit`、`integrity_limit` |
 | 節奏器（RFC 9002 §7.7） | `core.net.quic.pacer` | 權杖桶 `Pacer`、`PacerDecision` |
 | 閒置計時器（RFC 9000 §10.1） | `core.net.quic.idle_timeout` | `IdleTimeoutTracker`、`TickResult`、`IdleTimeoutError` |
@@ -78,10 +78,10 @@ fn main() {
 
 ## 架構 {#architecture}
 
-每個連線會在一個結構化並行的 `nursery` 作用域內協調三個協同任務——TX 封包組裝與節奏控制、RX 封包解密與訊框派送，以及遺失偵測／PTO 計時——確保沒有任何任務能比其所屬連線存活更久：
+每個連線會在單一可感知取消的 `ConnectionPump.run` `loop` + `select` 迴圈中驅動 TX 封包組裝與節奏控制、RX 封包解密與訊框派送，以及遺失偵測／PTO 計時器（多工處理取消訊號、`sleep_until` 與 `UdpRecvFuture`），而非使用分離的任務：
 
 ```text
-┌──────────────────────── QuicConnection<OneRtt> ────────────────────────────┐
+┌─────────────────────── QuicConnectionSm<OneRtt> ───────────────────────────┐
 │                                                                             │
 │                    ┌─────────────────────┐                                  │
 │                    │ 遺失偵測計時器       │<─── PTO / OnAck 回呼            │
@@ -112,7 +112,7 @@ fn main() {
 
 1. **受檢的協定不變量** — 建構子與狀態轉換皆強制執行 ACK 範圍互斥性（`AckRanges`）、反放大限制（路徑驗證前 `sent <= 3 * received`）、啟用中 CID 上限（`CidPool`）、NewReno 最小壅塞視窗（`2 * MAX_DATAGRAM_SIZE`），以及 RFC 9000 §18.2 傳輸參數邊界。
 2. **具型別的階段轉換** — `QuicConnectionSm<S>` 透過消耗先前狀態從 `Initial`、`Handshake`、`OneRtt`、`Closing` 推進至 `Draining`，使 1-RTT 訊框在交握完成前絕不可能被發出。
-3. **結構化並行** — TX、RX 與復原計時器共用單一連線作用域，並在關閉時一併取消。
+3. **單一迴圈取消機制** — `ConnectionPump.run` 在受 `CancellationToken` 保護的單一 `select` 迴圈中協同驅動 TX、RX 與復原計時器，使關閉時三者能一同乾淨地停止。
 
 ### 串流重組與 CID 輪替 {#stream-reassembly-and-cid-rotation}
 
@@ -160,13 +160,13 @@ async fn quic_echo(peer: &SocketAddr) -> Result<List<Byte>, QuicError> {
 }
 ```
 
-`core.net.quic.api` 另提供端點選項建構器（`QuicClientOptions`、`QuicServerOptions`）與分離串流半部（`QuicApiStream.into_halves()` -> 保留串流 ID 的 `(QuicSendStream, QuicRecvStream)`）。選項建構器公開 `transport_params()`（用戶端連線視窗 1 MiB、伺服器端連線視窗 10 MiB）。
+`core.net.quic.api` 另提供端點選項建構器（`QuicClientOptions`、`QuicServerOptions`）與分離串流半部（`QuicApiStream.into_halves()` -> 保留串流 ID 的 `(QuicSendStream, QuicRecvStream)`）。選項建構器公開 `transport_params()`（用戶端連線視窗 1 MiB、伺服器端連線視窗 10 MiB）；請注意，`core.net.quic.api` 中的 `QuicClient.connect` 與 `QuicServer.bind` 目前為未接線的虛設函式（stub），會回傳 `Result.Err(...)`（請改用 `core.net.quic.{QuicConnection, QuicListener}` 或 `connection_sm` + `RealUdpTransport` / `ServerListener`）。
 
 在傳輸層：
 
-- `RealUdpTransport.bind` 繫結一個 UDP 位址（繫結至連接埠 `0` 時，`local_addr()` 回傳系統指派的臨時連接埠）、產出完整資料報（`bytes()`、`peer_address()`、`ecn()`）、以 `TransportError.TooLarge` 拒絕超過 `max_datagram_size()` 的資料報，並在 `close()` 時釋放連接埠。在 Linux 上，`core.net.quic.transport.batch_io` 公開 `recvmmsg`/`sendmmsg` 批次處理。
+- `RealUdpTransport.bind` 繫結一個 UDP 位址（繫結至連接埠 `0` 時，`local_addr()` 回傳系統指派的臨時連接埠）、產出完整資料報（`bytes()`、`peer_address()`、`ecn()`）、以 `TransportError.TooLarge` 拒絕超過 `max_datagram_size()` 的資料報，並在 `close()` 時釋放連接埠。`core.net.quic.transport.batch_io` 定義了批次 UDP 介面（`RealBatchUdp`、`BatchCapabilities`），但 Linux `recvmmsg`/`sendmmsg` 核心掛鉤目前尚未接線，會退回單一資料報 I/O。
 - `ServerListener.bind` 透過 `receive_one().await` 與 `accept().await` 在單一 UDP socket 上多工處理連入連線，並將定址至原始 DCID 或伺服器所選 SCID 的重傳用戶端 Initial 封包正確路由。
-- `SimNetwork` 提供具備可組態封包遺失、亂序與延遲的決定性記憶體內資料報網路，以供模擬測試使用。
+- `SimNetwork` 提供具備可組態封包遺失的決定性記憶體內資料報網路，以供模擬測試使用（`with_reorder_rate_bp` 會儲存於 `SimNetwork` 上，但 `SimUdpTransport` 尚未套用亂序與延遲模擬）。
 
 :::note{title="關於動態 TLS 憑證的直譯器說明"}
 在 `ServerListener` 上釋放最後一個伺服器工作階段時，目前可能會在 UDP 連接埠釋放後於 boxed TLS 憑證上回報解構錯誤。
@@ -174,7 +174,7 @@ async fn quic_echo(peer: &SocketAddr) -> Result<List<Byte>, QuicError> {
 
 ## 降階使用 `connection_sm` {#dropping-down-to-connectionsm}
 
-當將 QUIC 整合至自訂資料報層或 `SimNetwork` 時，請使用 `core.net.quic.connection_sm`。`QuicConnectionSm<S>` 透過消耗性轉換推進（`promote_to_handshake`、`promote_to_app`、`close`、`recv_peer_close`）。`HandshakeDriver` 透過 `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))` 攝入 TLS 片段，並透過 `completion()` 公開已驗證的完成結果。
+當將 QUIC 整合至自訂資料報層或 `SimNetwork` 時，請使用 `core.net.quic.connection_sm`。`QuicConnectionSm<S>` 透過消耗性轉換推進（`promote_to_handshake`、`promote_to_app`、`close`、`recv_peer_close`）。`core.net.quic.connection_sm.handshake_driver.HandshakeDriver` 透過 `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))` 攝入 TLS 片段（`CryptoChunk` 位於 `core.net.quic.connection_sm.dispatch`），並透過 `completion()` 公開已驗證的完成結果。
 
 | 事件迴圈步驟 | 進入點 |
 | --- | --- |
@@ -236,7 +236,7 @@ fn endpoint_metrics(endpoint: &EndpointStats) -> Text {
 | `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
 | `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
 | `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
-| `core.net.quic.{packet, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.{packet, stream, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 
 ## 另請參閱 {#see-also}
 

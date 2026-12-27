@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Primitif jadwal kunci dan tipe rahasia bertahap diimplementasikan di core.net.tls13.keyschedule; cakupan core-tests khusus belum tercatat di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "20241c4cbe7af27c"
+canonicalSha256: "e0584f66ddc3df48"
 slug: "/id/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -173,17 +173,17 @@ iv  = HKDF-Expand-Label(traffic_secret, "iv",  "", 12)
 next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-Invarian pembaruan kunci di setiap arah:
+Invarian protokol pembaruan kunci RFC 8446 §4.6.3 yang dilacak oleh sesi/pemanggil (`TrafficSecret.next_generation()` menurunkan rahasia berikutnya tanpa menyimpan penghitung generasi):
 
-- Penghitung generasi bertambah secara monotonik (`generation + 1`) per arah.
-- Selisih generasi kirim dan terima tetap paling banyak `1`.
-- Penghitung urutan per rekaman diatur ulang ke `0` saat memasang `AeadState` generasi baru.
+- Setiap arah memajukan generasinya secara monotonik (`generation + 1`).
+- Generasi kirim dan terima tetap berada dalam selisih paling banyak `1` satu sama lain.
+- Memasang `AeadState` generasi baru melalui `AeadState.new` mengatur ulang penghitung urutan per rekaman ke `0`.
 
 ### Kunci MAC `Finished` dan pengekspor (§4.4.4, §7.5) {#finished-mac-key-and-exporters-4-4-4-7-5}
 
 - `TrafficSecret.finished_key()` memperluas `"finished"` untuk menghasilkan kunci HMAC bagi verifikasi `Finished`.
 - `MasterSecret.exporter_master(&transcript_after_server_fin)` dan `EarlySecret.early_exporter_master(&transcript_after_ch)` memaparkan rahasia master pengekspor RFC 8446 §7.5 untuk pengekspor materi kunci RFC 5705 (`derive_secret_with_empty_transcript` + `hkdf_expand_label`).
-- Perlindungan paket QUIC **tidak** menggunakan pengekspor RFC 5705: sesuai RFC 9001 §5.1, `core.net.quic.connection_sm.keys.derive_space_keys` memperluas `TrafficSecret` TLS 1.3 secara langsung dengan `"quic key"`, `"quic iv"`, `"quic hp"`, dan `"quic ku"`.
+- Perlindungan paket QUIC **tidak** menggunakan pengekspor RFC 5705: sesuai RFC 9001 §5.1, `core.net.quic.connection_sm.keys.derive_space_keys` memperluas `TrafficSecret` TLS 1.3 secara langsung dengan `"quic key"`, `"quic iv"`, dan `"quic hp"`, sementara `rotate_space_keys` memajukan rahasia dengan `"quic ku"` sebelum menurunkan kunci dan IV berikutnya.
 
 ## Lihat juga {#see-also}
 

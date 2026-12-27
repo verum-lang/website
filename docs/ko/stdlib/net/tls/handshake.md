@@ -6,7 +6,7 @@ status: unverified
 status_detail: "핸드셰이크 상태 머신, 메시지 코덱 및 재개 모듈이 core.net.tls13.handshake에 구현되어 있습니다. core-tests/net/tls13/handshake 스위트는 현재 INVENTORY.md에서 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/ko/docs/stdlib/net/tls/handshake"
 ---
 
@@ -111,7 +111,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-인코더가 강제하는 미들박스 호환성 요구 사항:
+`ClientSm`이 채우고 `ServerHello`에서 검증하는 미들박스 호환성 요구 사항(`encode_client_hello`는 전달된 필드를 그대로 기록함):
 
 - `legacy_version`은 항상 `0x0303`입니다. TLS 1.3(`0x0304`)은 `supported_versions` 확장에서 협상됩니다.
 - `legacy_compression_methods`는 항상 `[0x00]`입니다.
@@ -214,7 +214,7 @@ verify_data  = HMAC-Hash(finished_key, Transcript-Hash(everything so far))
 ## 핸드셰이크 이후 메시지 및 티켓 재개 {#post-handshake-messages-and-ticket-resumption}
 
 - **`KeyUpdate` (§4.6.3)**: `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)`을 통해 애플리케이션 트래픽 키를 교체합니다.
-- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}`는 마지막 인자로 부호 없는 Unix 타임스탬프(초)를 받으며, 새로운 OS 엔트로피를 사용하여 암호화된 티켓 내부에서 수명, 나이 마스크, 발급 시각 및 조기 데이터 제한을 인증하고(엔트로피 실패 시 안전 실패), 수명을 최대 7일로 제한합니다(수명 `0`은 재개를 비활성화함).
+- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}`는 마지막 인자로 부호 없는 Unix 타임스탬프(초)를 받으며, 새로운 OS 엔트로피를 사용하여 암호화된 티켓 내부에서 수명, 나이 마스크, 발급 시각 및 조기 데이터 제한을 인증하고(엔트로피 실패 시 안전 실패), `lifetime_seconds > 604_800`(7일)을 `IssueError.Ticket(TicketError.MalformedTicket)`로 거부합니다(수명 `0`은 재개를 비활성화함).
 - **클라이언트 재개 상태 (`handshake.resumption`)**: `client_session_from_nst`는 로컬 단조 수신 시각을 기록하는 `ClientSession`을 생성하고, `offer_identity(now)`는 불투명 신원과 난독화된 티켓 나이를 계산합니다.
 - **서버 PSK 검증 (`handshake.resume_verify`)**: `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)`는 `Result<ResumedSession, ResumeVerifyError>`를 반환하여 `selected_identity()`(0-기반 인덱스)와 `early_data_limit()`을 노출합니다. 10초를 초과하는 나이 편차(age skew)는 조기 데이터 제한이 0인 1-RTT 재개를 허용합니다. 인덱스 `0`의 신원만 조기 데이터를 수신할 수 있으며, 서버는 여전히 재전송 방어(`core.net.tls13.handshake.zero_rtt_antireplay`)를 강제해야 합니다. 바인더 불일치는 `ResumeVerifyError.BinderMismatch`로 실패하며, 만료되었거나 미래 날짜이거나 인증되지 않은 레거시 티켓은 건너뜁니다.
 

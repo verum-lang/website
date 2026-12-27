@@ -6,13 +6,13 @@ status: unverified
 status_detail: "Les codecs d’en-tête de paquet, le regroupement et les pipelines TX/RX sont implémentés dans core.net.quic.packet et core.net.quic.connection_sm.{tx, rx, coalesce, retry} ; les suites de paquets ne sont actuellement pas vérifiées dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "fdaec859f26f55fa"
+canonicalSha256: "c9b2677ecb77e18d"
 slug: "/fr/docs/stdlib/net/quic/packets"
 ---
 
 # Paquets QUIC — RFC 9000 §17 {#quic-packets-rfc-9000-17}
 
-Le codec des paquets en clair réside dans `core.net.quic.packet` et expose le type somme `Packet` (`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { dcid, scid, versions }`) ainsi que `parse_long`, `parse_short`, `encode_packet_number_len` et `decode_packet_number`. Les pipelines protégés TX, RX, de regroupement (*coalescing*) et Retry combinant le scellement AEAD et la protection d’en-tête résident dans `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
+Le codec des paquets en clair réside dans `core.net.quic.packet` et expose le type somme `Packet` (`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { .. }`) ainsi que `parse_long`, `parse_short`, `encode_packet_number_len` et `decode_packet_number` (tous les champs de `LongHeader`, `LongBody`, `LongPacket`, `ShortHeader` et `Packet.VersionNegotiation` sont privés à `core.net.quic.packet`). Les pipelines protégés TX, RX, de regroupement (*coalescing*) et Retry combinant le scellement AEAD et la protection d’en-tête résident dans `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
 
 ## Paquets à en-tête long (§17.2) {#long-header-packets-17-2}
 
@@ -46,7 +46,7 @@ Les bits de type long `TT` sélectionnent `LongPacketType` :
 | `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
 | `11` | `Retry` | `0xF0` (pas de numéro de paquet) |
 
-Les bits réservés `RR` doivent valoir `0` après le retrait de la protection d’en-tête ; des bits réservés non nuls imposent de fermer la connexion avec `TransportErrorCode.PROTOCOL_VIOLATION`.
+Selon la RFC 9000 §17.2, les bits réservés `RR` doivent valoir `0` après le retrait de la protection d’en-tête (`TransportErrorCode.PROTOCOL_VIOLATION` si des bits sont non nuls ; la validation des bits réservés et du bit fixe après retrait de la protection d’en-tête n’est pas encore appliquée automatiquement dans `packet.vr` / `rx.vr`).
 
 ### Initial, Handshake et 0-RTT (§17.2.2–§17.2.4) {#initial-handshake-and-0-rtt-17-2-2-17-2-4}
 
@@ -111,7 +111,7 @@ Les numéros de paquet sont des entiers sur 62 bits tronqués à 1–4 octets su
 
 ```text
 range_of_interest = 2 * (pn - largest_acked)
-pn_nbits = ceil(log2(range_of_interest))
+pn_nbits = floor(log2(range_of_interest)) + 1   // RFC 9000 §A.2
 pn_len   = (pn_nbits + 7) / 8
 ```
 
@@ -128,7 +128,7 @@ frames: List<QuicFrame>
   -> datagramme filaire
 ```
 
-- **TX (`core.net.quic.connection_sm.tx`) :** `LongPacketInput.new` et `ShortPacketInput.new` empruntent les CID, les trames et les `QuicSpaceKeys` directionnelles, puis passent à `build_long_packet` ou `build_short_packet`. Les charges utiles courtes (telles qu’un PN sur 1 octet suivi d’un `PING` sur 1 octet) exigent du `PADDING` afin que l’échantillon de protection d’en-tête de 16 octets soit disponible. Les numéros de paquet `>= 2⁶²` échouent avec `TxError.InvalidPacketNumber` ; passer `LongPacketType.Retry` renvoie `TxError.InvalidLongPacketType`.
+- **TX (`core.net.quic.connection_sm.tx`) :** `LongPacketInput.new` et `ShortPacketInput.new` empruntent les CID, les trames et les `QuicSpaceKeys` directionnelles, puis passent à `build_long_packet` ou `build_short_packet`. Les charges utiles courtes (telles qu’un PN sur 1 octet suivi d’un `PING` sur 1 octet) sont automatiquement complétées par `encode_frames` à au moins `4 - pn_len` octets afin que l’échantillon de protection d’en-tête de 16 octets soit disponible sans ajouter manuellement de `PADDING`. Les numéros de paquet `>= 2⁶²` échouent avec `TxError.InvalidPacketNumber` ; passer `LongPacketType.Retry` renvoie `TxError.InvalidLongPacketType`.
 - **Regroupement (`core.net.quic.connection_sm.coalesce`) :** passez les entrées `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` dans `CoalescePlan.new(version, dcid, scid, packets, pad_to)` et appelez `assemble(&plan)`. Au plus un paquet à en-tête court peut apparaître, et uniquement en dernier (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` fixe la longueur minimale du datagramme jusqu’à `MAX_PLPMTU` en ajoutant du `PADDING` à l’intérieur de la charge utile authentifiée du dernier paquet (un plan vide avec `pad_to` non nul renvoie `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`) :** `parse_long_packet` et `parse_short_packet` renvoient `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` indique les octets réseau consommés pour toutes les variantes ; `InboundLongPacket` et `InboundShortPacket` exposent `packet_number()` et `payload()`. Les échecs de vérification d’étiquette renvoient `RxError.AeadFailure`.
 

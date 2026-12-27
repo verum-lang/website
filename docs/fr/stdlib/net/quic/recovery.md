@@ -6,7 +6,7 @@ status: unverified
 status_detail: "La détection de perte, l’estimation du RTT, les contrôleurs de congestion (NewReno, CUBIC, BBR), le régulateur de débit et PmtuTracker sont implémentés dans core.net.quic.{recovery, pacer, path_mtu, ack_ranges} ; ces suites restent non vérifiées dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "d103d8dd66fd1ec9"
+canonicalSha256: "9081875b8c01733e"
 slug: "/fr/docs/stdlib/net/quic/recovery"
 ---
 
@@ -51,6 +51,7 @@ Chaque espace de chiffrement (`PnSpaceKind.Initial`, `PnSpaceKind.Handshake`, `P
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
 
+// Tous les champs sont privés et accessibles via les méthodes de `PnSpace`.
 public type PnSpace is {
     kind:                   PnSpaceKind,
     next_pn:                UInt64,
@@ -137,7 +138,7 @@ public type CongestionCtrl is protocol {
 };
 ```
 
-`NewReno.new()`, `Cubic.new()` et `Bbr.new()` implémentent tous `CongestionCtrl` et peuvent être passés en tant que `&mut dyn CongestionCtrl` à `LossDetection` et `AssemblyBudget.from_caps`.
+`NewReno.new()`, `Cubic.new()` et `Bbr.new()` implémentent tous `CongestionCtrl` ; passez-les en tant que `&mut dyn CongestionCtrl` aux méthodes de `LossDetection` et en tant que `&dyn CongestionCtrl` partagé à `AssemblyBudget.from_caps`.
 
 ### `NewReno` (§7) {#newreno-7}
 
@@ -153,6 +154,7 @@ Constantes dans `core.net.quic.recovery.cc` : `MAX_DATAGRAM_SIZE = 1200`, `INITI
 `Pacer` découple l’éligibilité de la fenêtre de congestion de l’émission en rafale de paquets :
 
 ```verum
+// Tous les champs sont privés et accessibles via les méthodes de `Pacer`.
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,

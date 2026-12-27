@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Paket-Header-Codecs, Koaleszierung und TX/RX-Pipelines sind in core.net.quic.packet und core.net.quic.connection_sm.{tx, rx, coalesce, retry} implementiert; Paket-Suiten sind in INVENTORY.md derzeit unverifiziert."
 locale: "de"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "fdaec859f26f55fa"
+canonicalSha256: "c9b2677ecb77e18d"
 slug: "/de/docs/stdlib/net/quic/packets"
 ---
 
@@ -14,10 +14,12 @@ slug: "/de/docs/stdlib/net/quic/packets"
 
 Der Klartext-Paketcodec befindet sich in `core.net.quic.packet` und stellt den
 Summentyp `Packet` (`Long(LongPacket)`, `Short(ShortHeader)`,
-`VersionNegotiation { dcid, scid, versions }`) sowie `parse_long`,
-`parse_short`, `encode_packet_number_len` und `decode_packet_number` bereit.
-Die geschützten TX-, RX-, Koaleszierungs- und Retry-Pipelines, die
-AEAD-Versiegelung und Header-Schutz kombinieren, liegen in
+`VersionNegotiation { .. }`) sowie `parse_long`, `parse_short`,
+`encode_packet_number_len` und `decode_packet_number` bereit (alle Felder auf
+`LongHeader`, `LongBody`, `LongPacket`, `ShortHeader` und
+`Packet.VersionNegotiation` sind privat für `core.net.quic.packet`). Die
+geschützten TX-, RX-, Koaleszierungs- und Retry-Pipelines, die AEAD-Versiegelung
+und Header-Schutz kombinieren, liegen in
 `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
 
 ## Long-Header-Pakete (§17.2) {#long-header-packets-17-2}
@@ -52,9 +54,10 @@ Die Long-Type-Bits `TT` wählen `LongPacketType`:
 | `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
 | `11` | `Retry` | `0xF0` (keine Paketnummer) |
 
-Die reservierten Bits `RR` müssen nach Entfernen des Header-Schutzes `0` sein;
-reservierte Bits ungleich null erfordern das Schließen der Verbindung mit
-`TransportErrorCode.PROTOCOL_VIOLATION`.
+Gemäß RFC 9000 §17.2 müssen die reservierten Bits `RR` nach Entfernen des
+Header-Schutzes `0` sein (`TransportErrorCode.PROTOCOL_VIOLATION` bei Bits
+ungleich null; die Post-HP-Validierung der reservierten Bits und des Fixed-Bits
+wird in `packet.vr` / `rx.vr` noch nicht automatisch durchgesetzt).
 
 ### Initial, Handshake und 0-RTT (§17.2.2–§17.2.4) {#initial-handshake-and-0-rtt-17-2-2-17-2-4}
 
@@ -138,7 +141,7 @@ wählt die kürzeste eindeutige Kodierung:
 
 ```text
 range_of_interest = 2 * (pn - largest_acked)
-pn_nbits = ceil(log2(range_of_interest))
+pn_nbits = floor(log2(range_of_interest)) + 1   // RFC 9000 §A.2
 pn_len   = (pn_nbits + 7) / 8
 ```
 
@@ -160,10 +163,11 @@ frames: List<QuicFrame>
   `ShortPacketInput.new` leihen CIDs, Frames und richtungsgebundene
   `QuicSpaceKeys` aus und übergeben sie an `build_long_packet` oder
   `build_short_packet`. Kurze Nutzdaten (wie eine 1-Byte-PN plus ein
-  1-Byte-`PING`) benötigen `PADDING`, damit das 16-Byte-Header-Schutz-Sample
-  verfügbar ist. Paketnummern `>= 2⁶²` schlagen mit `TxError.InvalidPacketNumber`
-  fehl; die Übergabe von `LongPacketType.Retry` liefert
-  `TxError.InvalidLongPacketType`.
+  1-Byte-`PING`) werden von `encode_frames` automatisch auf mindestens
+  `4 - pn_len` Bytes aufgefüllt, sodass das 16-Byte-Header-Schutz-Sample
+  verfügbar ist, ohne manuell `PADDING` hinzuzufügen. Paketnummern `>= 2⁶²`
+  schlagen mit `TxError.InvalidPacketNumber` fehl; die Übergabe von
+  `LongPacketType.Retry` liefert `TxError.InvalidLongPacketType`.
 - **Koaleszierung (`core.net.quic.connection_sm.coalesce`)**: Übergeben Sie
   Einträge `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` an
   `CoalescePlan.new(version, dcid, scid, packets, pad_to)` und rufen Sie

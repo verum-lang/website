@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Verlusterkennung, RTT-Schätzung, Überlastungsregler (NewReno, CUBIC, BBR), Pacer und PmtuTracker sind in core.net.quic.{recovery, pacer, path_mtu, ack_ranges} implementiert; diese Suiten sind in INVENTORY.md noch nicht verifiziert."
 locale: "de"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "d103d8dd66fd1ec9"
+canonicalSha256: "9081875b8c01733e"
 slug: "/de/docs/stdlib/net/quic/recovery"
 ---
 
@@ -56,6 +56,7 @@ ECN-Zähler und monotone Paketnummern unabhängig:
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
 
+// Alle Felder sind privat und der Zugriff erfolgt über `PnSpace`-Methoden.
 public type PnSpace is {
     kind:                   PnSpaceKind,
     next_pn:                UInt64,
@@ -158,8 +159,9 @@ public type CongestionCtrl is protocol {
 ```
 
 `NewReno.new()`, `Cubic.new()` und `Bbr.new()` implementieren allesamt
-`CongestionCtrl` und können als `&mut dyn CongestionCtrl` an `LossDetection`
-und `AssemblyBudget.from_caps` übergeben werden.
+`CongestionCtrl`; übergeben Sie sie als `&mut dyn CongestionCtrl` an Methoden
+von `LossDetection` und als gemeinsam genutztes `&dyn CongestionCtrl` an
+`AssemblyBudget.from_caps`.
 
 ### `NewReno` (§7) {#newreno-7}
 
@@ -184,6 +186,7 @@ prüft die Untergrenzen-Invariante nach RFC 9002 §7.2.
 Paketversand:
 
 ```verum
+// Alle Felder sind privat und der Zugriff erfolgt über `Pacer`-Methoden.
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,

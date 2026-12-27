@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Prymitywy harmonogramu kluczy oraz etapowe typy sekretów są zaimplementowane w core.net.tls13.keyschedule; dedykowane pokrycie w core-tests nie zostało jeszcze odnotowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "20241c4cbe7af27c"
+canonicalSha256: "e0584f66ddc3df48"
 slug: "/pl/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -184,12 +184,12 @@ kolejnej generacji:
 next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-Niezmienniki aktualizacji kluczy w obu kierunkach:
+Niezmienniki protokołu aktualizacji kluczy z RFC 8446 §4.6.3 śledzone przez sesję/wywołującego (`TrafficSecret.next_generation()` wyprowadza kolejny sekret bez przechowywania licznika generacji):
 
-- Licznik generacji rośnie monotonicznie (`generation + 1`) dla każdego kierunku.
-- Różnica generacji nadawania i odbioru pozostaje co najwyżej równa `1`.
-- Licznik sekwencyjny rekordów zeruje się do `0` przy instalacji obiektu
-  `AeadState` nowej generacji.
+- Każdy kierunek przesuwa swoją generację monotonicznie (`generation + 1`).
+- Generacje nadawania i odbioru pozostają oddalone od siebie o co najwyżej `1`.
+- Instalacja `AeadState` nowej generacji przez `AeadState.new` zeruje licznik
+  sekwencyjny rekordów do `0`.
 
 ### Klucz MAC `Finished` i eksportery (§4.4.4, §7.5) {#finished-mac-key-and-exporters-4-4-4-7-5}
 
@@ -201,8 +201,9 @@ Niezmienniki aktualizacji kluczy w obu kierunkach:
   RFC 5705 (`derive_secret_with_empty_transcript` + `hkdf_expand_label`).
 - Ochrona pakietów QUIC **nie** używa eksporterów z RFC 5705: zgodnie z RFC 9001
   §5.1 funkcja `core.net.quic.connection_sm.keys.derive_space_keys` rozwija
-  `TrafficSecret` z TLS 1.3 bezpośrednio etykietami `"quic key"`, `"quic iv"`,
-  `"quic hp"` oraz `"quic ku"`.
+  `TrafficSecret` z TLS 1.3 bezpośrednio etykietami `"quic key"`, `"quic iv"` oraz
+  `"quic hp"`, podczas gdy `rotate_space_keys` przesuwa sekret etykietą `"quic ku"`
+  przed wyprowadzeniem kolejnego klucza i IV.
 
 ## Zobacz także {#see-also}
 

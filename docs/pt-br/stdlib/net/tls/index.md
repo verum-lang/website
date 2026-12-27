@@ -6,7 +6,7 @@ status: partial
 status_detail: "Submódulos de codepoints e enquadramento (alert, cipher_suite, named_group, sig_scheme, version) são stable sob o interpretador; suítes de handshake, extensões, registro e sessão permanecem partial ou não verificadas."
 locale: "pt-br"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "e65c737e8492a692"
+canonicalSha256: "cb0ef748c2488b54"
 slug: "/pt-br/docs/stdlib/net/tls"
 ---
 
@@ -63,7 +63,7 @@ O TLS 1.3 em Verum enfatiza duas propriedades estruturais:
 | --- | --- | --- |
 | Camada de registro | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
 | Cronograma de chaves | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
-| Máquinas de estados de handshake | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| Máquinas de estados de handshake | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `ClientConfig` (alias de `client_sm.Tls13ClientConfig`), `ServerConfig`, `Transcript`, `HandshakeMessage` |
 | Sessões tipadas | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
 | Suítes de cifras | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
 | Grupos nomeados | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
@@ -105,7 +105,7 @@ fn client_config(
 }
 ```
 
-`TlsClient.new(config)` inicia o handshake e retorna `(TlsClient<Handshaking>, List<Byte>)` contendo os bytes de saída do handshake `ClientHello`. Alimente cada mensagem de handshake decodificada do par em `progress(&inbound)`. Chame `take_pending()` na sessão retornada dentro de `Progress.Continue` ou `Progress.Done` para drenar os bytes de handshake enfileirados para saída uma vez; o voo final do cliente carrega `Finished`, que a camada de registro protege sob a chave de tráfego de handshake do cliente antes de enviar dados de aplicação ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
+`TlsClient.new(config)` inicia o handshake e retorna `Result<(TlsClient<Handshaking>, List<Byte>), TlsError>` carregando os bytes de saída do handshake `ClientHello`. Alimente cada mensagem de handshake decodificada do par em `progress(self, &inbound) -> Result<Progress, TlsError>` (consumindo o handle atual). Chame `take_pending()` na sessão retornada dentro de `Progress.Continue` ou `Progress.Done` para drenar os bytes de handshake enfileirados para saída uma vez; o voo final do cliente carrega `Finished`, que a camada de registro protege sob a chave de tráfego de handshake do cliente antes de enviar dados de aplicação ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
 
 Um `TlsClient<Established>` ou `TlsServer<Established>` estabelecido expõe `write(&mut self, data: &[Byte])` e `recv(&mut self, wire: &[Byte])`. `TlsServer<Closed>.connected_summary()` toma emprestado o resumo da negociação pelo tempo de vida do servidor fechado. Tanto a troca de chaves X25519 quanto a assinatura/verificação Ed25519 (`core.security.ecc.ed25519`) executam em Verum puro sem bibliotecas criptográficas C externas.
 
@@ -171,7 +171,7 @@ A arquitetura do módulo impõe estes invariantes centrais da RFC 8446 entre seu
 
 ## 0-RTT e retomada de sessão {#0-rtt-and-session-resumption}
 
-Após receber o `Finished` do cliente, um servidor pode emitir uma ou mais mensagens `NewSessionTicket` via `core.net.tls13.handshake.ticket_issuer`. Em um cliente estabelecido, `recv` expõe o evento pós-handshake mais recente por meio de `last_post_handshake()`. Quando isso retornar `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, assuma a posse do ticket antes de processar a próxima mensagem pós-handshake ou chamar `close()` (que limpa eventos pendentes).
+Após receber o `Finished` do cliente, um servidor pode emitir uma ou mais mensagens `NewSessionTicket` via `core.net.tls13.handshake.ticket_issuer`. Em um cliente estabelecido, `recv` expõe o evento pós-handshake mais recente por meio de `last_post_handshake()`. Quando isso retornar `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, assuma a posse do ticket antes de processar a próxima mensagem pós-handshake ou chamar `close()` (que faz a transição para `TlsClient<Closed>`, onde `last_post_handshake()` não é mais exposto).
 
 `TlsClient.new(config)` sempre inicia um novo handshake 1-RTT; um construtor público de cliente retomado que apresente um ticket salvo e envie dados de aplicação antecipados ainda não está exposto em `TlsClient`. A verificação de PSK no servidor (`core.net.tls13.handshake.resume_verify.verify_offered_psks`) e o antirreplay de 0-RTT (`ReplayCache` com filtros de Bloom rotativos e rastreamento de tickets de uso único) estão disponíveis como componentes sans-I/O.
 

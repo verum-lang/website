@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Le primitive del key schedule e i tipi di segreti a fasi sono implementati in core.net.tls13.keyschedule; una copertura dedicata in core-tests non è ancora stata registrata in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "20241c4cbe7af27c"
+canonicalSha256: "e0584f66ddc3df48"
 slug: "/it/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -179,17 +179,17 @@ per AES-256-GCM / ChaCha20-Poly1305. Le suite negoziate attivamente
 next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-Invarianti di aggiornamento delle chiavi in ciascuna direzione:
+Invarianti del protocollo di aggiornamento delle chiavi RFC 8446 §4.6.3 tracciati dalla sessione/dal chiamante (`TrafficSecret.next_generation()` deriva il segreto successivo senza memorizzare un contatore di generazione):
 
-- Il contatore di generazione avanza monotonicamente (`generation + 1`) per ciascuna direzione.
-- Il divario tra la generazione di trasmissione e quella di ricezione rimane al massimo `1`.
-- Il contatore di sequenza per singolo record si azzera a `0` quando si installa il nuovo `AeadState` di generazione.
+- Ciascuna direzione fa avanzare la propria generazione monotonicamente (`generation + 1`).
+- Le generazioni di trasmissione e di ricezione rimangono distanti al massimo `1` l'una dall'altra.
+- L'installazione del nuovo `AeadState` di generazione tramite `AeadState.new` azzera a `0` il contatore di sequenza per singolo record.
 
 ### Chiave MAC di `Finished` ed exporter (§4.4.4, §7.5) {#finished-mac-key-and-exporters-4-4-4-7-5}
 
 - `TrafficSecret.finished_key()` espande `"finished"` per produrre la chiave HMAC per la verifica di `Finished`.
 - `MasterSecret.exporter_master(&transcript_after_server_fin)` ed `EarlySecret.early_exporter_master(&transcript_after_ch)` espongono i segreti master exporter RFC 8446 §7.5 per gli exporter di materiale chiave RFC 5705 (`derive_secret_with_empty_transcript` + `hkdf_expand_label`).
-- La protezione dei pacchetti QUIC **non** usa exporter RFC 5705: secondo RFC 9001 §5.1, `core.net.quic.connection_sm.keys.derive_space_keys` espande direttamente `TrafficSecret` di TLS 1.3 con `"quic key"`, `"quic iv"`, `"quic hp"` e `"quic ku"`.
+- La protezione dei pacchetti QUIC **non** usa exporter RFC 5705: secondo RFC 9001 §5.1, `core.net.quic.connection_sm.keys.derive_space_keys` espande direttamente `TrafficSecret` di TLS 1.3 con `"quic key"`, `"quic iv"` e `"quic hp"`, mentre `rotate_space_keys` fa avanzare il segreto con `"quic ku"` prima di derivare la chiave e l'IV successivi.
 
 ## Vedi anche {#see-also}
 

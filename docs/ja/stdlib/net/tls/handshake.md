@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ハンドシェイク状態マシン、メッセージコーデック、および再開モジュールは core.net.tls13.handshake に実装されています。core-tests/net/tls13/handshake スイートは現在 INVENTORY.md 上では未検証です。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/ja/docs/stdlib/net/tls/handshake"
 ---
 
@@ -95,7 +95,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-エンコーダによって強制されるミドルボックス互換性要件：
+`ClientSm` によって設定され、`ServerHello` 上で検証されるミドルボックス互換性要件（`encode_client_hello` は渡されたフィールドをそのまま書き込みます）：
 
 - `legacy_version` は常に `0x0303` であり、TLS 1.3（`0x0304`）は `supported_versions` 拡張でネゴシエートされます。
 - `legacy_compression_methods` は常に `[0x00]` です。
@@ -178,7 +178,7 @@ verify_data  = HMAC-Hash(finished_key, Transcript-Hash(everything so far))
 ## ハンドシェイク後メッセージとチケット再開 {#post-handshake-messages-and-ticket-resumption}
 
 - **`KeyUpdate`（§4.6.3）**: `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)` を介してアプリケーショントラフィック鍵をローテーションします。
-- **`NewSessionTicket`（§4.6.1）**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` は最後の引数として符号なし Unix タイムスタンプ（秒）を受け取り、新しい OS エントロピーを用いて暗号化チケット内部の有効期間、経過時間マスク、発行時刻、および early-data 上限を認証し（エントロピー取得失敗時はフェイルクローズ）、有効期間の上限を 7 日間に制限します（有効期間 `0` は再開を無効化します）。
+- **`NewSessionTicket`（§4.6.1）**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` は最後の引数として符号なし Unix タイムスタンプ（秒）を受け取り、新しい OS エントロピーを用いて暗号化チケット内部の有効期間、経過時間マスク、発行時刻、および early-data 上限を認証し（エントロピー取得失敗時はフェイルクローズ）、`lifetime_seconds > 604_800`（7 日間）を `IssueError.Ticket(TicketError.MalformedTicket)` で拒否します（有効期間 `0` は再開を無効化します）。
 - **クライアント再開状態（`handshake.resumption`）**: `client_session_from_nst` はローカルの単調受信時刻を記録する `ClientSession` を構築し、`offer_identity(now)` は不透明アイデンティティと難読化チケット経過時間を計算します。
 - **サーバー PSK 検証（`handshake.resume_verify`）**: `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` は `Result<ResumedSession, ResumeVerifyError>` を返し、`selected_identity()`（0 始まりインデックス）と `early_data_limit()` を公開します。10 秒を超える時刻ずれでは early-data 上限 0 での 1-RTT 再開が許可され、アイデンティティインデックス `0` のみが early data を受信でき、サーバーは依然としてリプレイ保護（`core.net.tls13.handshake.zero_rtt_antireplay`）を強制しなければなりません。バインダ不一致は `ResumeVerifyError.BinderMismatch` で失敗し、期限切れ、未来日付、またはレガシーの未認証チケットはスキップされます。
 

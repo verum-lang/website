@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Deteksi kehilangan paket, estimasi RTT, pengontrol kemacetan (NewReno, CUBIC, BBR), pacer, dan PmtuTracker diimplementasikan di core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; rangkaian tersebut masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "d103d8dd66fd1ec9"
+canonicalSha256: "9081875b8c01733e"
 slug: "/id/docs/stdlib/net/quic/recovery"
 ---
 
@@ -51,6 +51,7 @@ Setiap ruang enkripsi (`PnSpaceKind.Initial`, `PnSpaceKind.Handshake`, `PnSpaceK
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
 
+// Semua bidang bersifat privat dan diakses melalui metode `PnSpace`.
 public type PnSpace is {
     kind:                   PnSpaceKind,
     next_pn:                UInt64,
@@ -137,7 +138,7 @@ public type CongestionCtrl is protocol {
 };
 ```
 
-`NewReno.new()`, `Cubic.new()`, dan `Bbr.new()` semuanya mengimplementasikan `CongestionCtrl` dan dapat diteruskan sebagai `&mut dyn CongestionCtrl` ke `LossDetection` dan `AssemblyBudget.from_caps`.
+`NewReno.new()`, `Cubic.new()`, dan `Bbr.new()` semuanya mengimplementasikan `CongestionCtrl`; teruskan sebagai `&mut dyn CongestionCtrl` ke metode `LossDetection` dan sebagai referensi bersama `&dyn CongestionCtrl` ke `AssemblyBudget.from_caps`.
 
 ### `NewReno` (§7) {#newreno-7}
 
@@ -153,6 +154,7 @@ Konstanta di `core.net.quic.recovery.cc`: `MAX_DATAGRAM_SIZE = 1200`, `INITIAL_W
 `Pacer` memisahkan kelayakan jendela kemacetan dari transmisi paket yang meledak-ledak (*bursty*):
 
 ```verum
+// Semua bidang bersifat privat dan diakses melalui metode `Pacer`.
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,

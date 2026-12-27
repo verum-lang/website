@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Primitif kriptografis QUIC, derivasi kunci, dan perakitan ulang CryptoStream telah diimplementasikan di core.net.quic.{crypto, key_update, connection_sm}; suite label kripto dan AEAD saat ini belum terverifikasi di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f6a31ee8f1d50894"
+canonicalSha256: "848a193a1eb2233b"
 slug: "/id/docs/stdlib/net/quic/crypto"
 ---
 
@@ -42,15 +42,16 @@ Vektor uji RFC 9001 §A.1 untuk DCID klien `0x8394c8f03e515708`:
 | `client_initial_iv` | `fa044b2f42a3fd3b46fb255c` |
 | `client_initial_hp` | `9f50449e04a0e810283a1e9933adedd2` |
 
-`derive_initial_secrets(dcid)` menerima DCID asli; panggil
-`client_packet_keys()` atau `server_packet_keys()` untuk memperoleh
-`Result<QuicSpaceKeys, QuicKeyError>` searah.
+`derive_initial_secrets(dcid)` menerima DCID asli dan mengembalikan
+`Result<InitialSecrets, HkdfError>`; panggil `client_packet_keys()` atau
+`server_packet_keys()` pada `InitialSecrets` yang telah di-unwrap untuk
+memperoleh `Result<QuicSpaceKeys, QuicKeyError>` searah.
 
 ## AEAD per paket (§5.3) {#per-packet-aead-5-3}
 
 Paket Initial selalu menggunakan `AES-128-GCM`. Untuk lalu lintas Handshake
-dan 1-RTT, `derive_space_keys(secret, suite)` menerima `TrafficSecret`
-TLS 1.3 dan `AeadKind` yang dinegosiasikan, mendukung `Aes128Gcm`,
+dan 1-RTT, `derive_space_keys(&secret, &suite)` meminjam `&TrafficSecret`
+TLS 1.3 dan `&AeadKind` yang dinegosiasikan, mendukung `Aes128Gcm`,
 `Aes256Gcm`, dan `ChaCha20Poly1305` (algoritma lain mengembalikan
 `QuicKeyError.UnsupportedAlgorithm`).
 
@@ -72,7 +73,7 @@ Setelah penyegelan AEAD, QUIC memaskerkan byte header pertama dan byte nomor
 paket menggunakan masker 5-byte yang diturunkan dari sampel ciphertext 16-byte:
 
 ```text
-sample = ciphertext[pn_offset + 4 .. pn_offset + 20]   // 16 byte
+sample = wire[pn_offset + 4 .. pn_offset + 20]         // 16 byte
 mask   = 5 byte pertama dari:
            AES-128-ECB / AES-256-ECB(hp_key, sample)   // suite AES
            ChaCha20(hp_key, counter = u32_le(sample[0..4]),
@@ -98,7 +99,7 @@ fn protect_header(
     pn_len: Int,
 ) {
     let mask: HpMask = compute_hp_mask(hp_key, sample);
-    apply_hp_mask(wire, true, pn_offset, pn_len, &mask);
+    apply_hp_mask(wire.as_mut_slice(), true, pn_offset, pn_len, &mask);
 }
 
 fn main() {
@@ -145,8 +146,9 @@ key_{N+1}    = HKDF-Expand-Label(secret_{N+1}, "quic key", "", key_len)
 iv_{N+1}     = HKDF-Expand-Label(secret_{N+1}, "quic iv",  "", 12)
 ```
 
-`core.net.quic.connection_sm.keys.rotate_space_keys(secret, current_keys)`
-mengembalikan `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` dengan
+`core.net.quic.connection_sm.keys.rotate_space_keys(&secret, &current_keys)`
+meminjam `&TrafficSecret` dan `&QuicSpaceKeys`, serta mengembalikan
+`Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` sambil
 mempertahankan kunci perlindungan-header. `core.net.quic.key_update.KeyUpdateSm`
 melacak `KeyPhaseUsage`, batas kerahasiaan, dan batas integritas sesuai
 RFC 9001 §6.6.

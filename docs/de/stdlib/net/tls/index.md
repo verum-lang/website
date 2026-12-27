@@ -6,7 +6,7 @@ status: partial
 status_detail: "Codepunkt- und Framing-Submodule (alert, cipher_suite, named_group, sig_scheme, version) sind im Interpreter stable; Handshake-, Erweiterungs-, Record- und Session-Suiten bleiben partial oder unverified."
 locale: "de"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "e65c737e8492a692"
+canonicalSha256: "cb0ef748c2488b54"
 slug: "/de/docs/stdlib/net/tls"
 ---
 
@@ -67,7 +67,7 @@ TLS 1.3 in Verum betont zwei strukturelle Eigenschaften:
 | --- | --- | --- |
 | Record-Schicht | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
 | Schlüsselplan | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
-| Handshake-Zustandsautomaten | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| Handshake-Zustandsautomaten | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `ClientConfig` (Alias von `client_sm.Tls13ClientConfig`), `ServerConfig`, `Transcript`, `HandshakeMessage` |
 | Typisierte Sitzungen | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
 | Cipher Suites | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
 | Named Groups | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
@@ -112,9 +112,10 @@ fn client_config(
 ```
 
 `TlsClient.new(config)` startet den Handshake und gibt
-`(TlsClient<Handshaking>, List<Byte>)` mit den ausgehenden
+`Result<(TlsClient<Handshaking>, List<Byte>), TlsError>` mit den ausgehenden
 `ClientHello`-Handshake-Bytes zurück. Füttern Sie jede dekodierte
-Peer-Handshake-Nachricht an `progress(&inbound)`. Rufen Sie auf der in
+Peer-Handshake-Nachricht an `progress(self, &inbound) -> Result<Progress, TlsError>`
+(wobei das aktuelle Handle konsumiert wird). Rufen Sie auf der in
 `Progress.Continue` oder `Progress.Done` zurückgegebenen Sitzung
 `take_pending()` auf, um eingereihte ausgehende Handshake-Bytes einmalig
 abzurufen; der abschließende Client-Flight trägt `Finished`, das die
@@ -206,8 +207,8 @@ Nach Empfang des `Finished` des Clients kann ein Server über
 `recv` das jüngste Post-Handshake-Ereignis über `last_post_handshake()` offen.
 Wenn dies `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))` zurückgibt,
 übernehmen Sie das Eigentum am Ticket, bevor Sie die nächste
-Post-Handshake-Nachricht verarbeiten oder `close()` aufrufen (was ausstehende
-Ereignisse löscht).
+Post-Handshake-Nachricht verarbeiten oder `close()` aufrufen (was in
+`TlsClient<Closed>` übergeht, wo `last_post_handshake()` nicht mehr offengelegt wird).
 
 `TlsClient.new(config)` startet stets einen frischen 1-RTT-Handshake; ein
 öffentlicher Konstruktor für einen wiederaufnehmenden Client, der ein

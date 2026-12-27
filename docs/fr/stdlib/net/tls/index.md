@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les sous-modules de points de code et de cadrage (alert, cipher_suite, named_group, sig_scheme, version) sont stables sous l’interpréteur ; les suites handshake, extension, record et session restent partielles ou non vérifiées."
 locale: "fr"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "e65c737e8492a692"
+canonicalSha256: "cb0ef748c2488b54"
 slug: "/fr/docs/stdlib/net/tls"
 ---
 
@@ -63,7 +63,7 @@ TLS 1.3 en Verum met l’accent sur deux propriétés structurelles :
 | --- | --- | --- |
 | Couche d’enregistrement | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
 | Calendrier de clés | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
-| Machines à états de poignée de main | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| Machines à états de poignée de main | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `ClientConfig` (alias de `client_sm.Tls13ClientConfig`), `ServerConfig`, `Transcript`, `HandshakeMessage` |
 | Sessions typées | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
 | Suites de chiffrement | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
 | Groupes nommés | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
@@ -105,7 +105,7 @@ fn client_config(
 }
 ```
 
-`TlsClient.new(config)` démarre la poignée de main et renvoie `(TlsClient<Handshaking>, List<Byte>)` contenant les octets sortants de poignée de main `ClientHello`. Fournissez chaque message de poignée de main décodé du pair à `progress(&inbound)`. Appelez `take_pending()` sur la session renvoyée dans `Progress.Continue` ou `Progress.Done` pour vider en une fois les octets sortants en file d’attente ; le dernier vol client transporte `Finished`, que la couche d’enregistrement protège sous la clé de trafic de poignée de main client avant d’envoyer des données applicatives ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
+`TlsClient.new(config)` démarre la poignée de main et renvoie `Result<(TlsClient<Handshaking>, List<Byte>), TlsError>` transportant les octets sortants de poignée de main `ClientHello`. Fournissez chaque message de poignée de main décodé du pair à `progress(self, &inbound) -> Result<Progress, TlsError>` (ce qui consomme le handle courant). Appelez `take_pending()` sur la session renvoyée dans `Progress.Continue` ou `Progress.Done` pour vider en une fois les octets sortants en file d’attente ; le dernier vol client transporte `Finished`, que la couche d’enregistrement protège sous la clé de trafic de poignée de main client avant d’envoyer des données applicatives ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
 
 Une instance établie `TlsClient<Established>` ou `TlsServer<Established>` expose `write(&mut self, data: &[Byte])` et `recv(&mut self, wire: &[Byte])`. `TlsServer<Closed>.connected_summary()` emprunte le résumé de négociation pendant la durée de vie du serveur fermé. L’échange de clés X25519 et la signature/vérification Ed25519 (`core.security.ecc.ed25519`) s’exécutent tous deux en Verum pur sans bibliothèques cryptographiques C externes.
 
@@ -171,7 +171,7 @@ L’architecture du module garantit ces invariants fondamentaux de la RFC 8446 �
 
 ## 0-RTT et reprise de session {#0-rtt-and-session-resumption}
 
-Après réception du `Finished` du client, un serveur peut émettre un ou plusieurs messages `NewSessionTicket` via `core.net.tls13.handshake.ticket_issuer`. Sur un client établi, `recv` expose le dernier événement post-poignée de main via `last_post_handshake()`. Lorsque cela renvoie `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, prenez possession du ticket avant de traiter le message post-poignée de main suivant ou d’appeler `close()` (qui efface les événements en attente).
+Après réception du `Finished` du client, un serveur peut émettre un ou plusieurs messages `NewSessionTicket` via `core.net.tls13.handshake.ticket_issuer`. Sur un client établi, `recv` expose le dernier événement post-poignée de main via `last_post_handshake()`. Lorsque cela renvoie `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, prenez possession du ticket avant de traiter le message post-poignée de main suivant ou d’appeler `close()` (qui effectue la transition vers `TlsClient<Closed>`, où `last_post_handshake()` n’est plus exposé).
 
 `TlsClient.new(config)` démarre toujours une nouvelle poignée de main 1-RTT ; un constructeur public de client repris présentant un ticket enregistré et envoyant des données applicatives précoces n’est pas encore exposé sur `TlsClient`. La vérification PSK côté serveur (`core.net.tls13.handshake.resume_verify.verify_offered_psks`) et l’anti-rejeu 0-RTT (`ReplayCache` à filtres de Bloom rotatifs et suivi de tickets à usage unique) sont disponibles comme composants sans E/S (*sans-I/O*).
 

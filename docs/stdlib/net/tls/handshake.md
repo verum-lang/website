@@ -91,7 +91,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-Middlebox-compatibility requirements enforced by the encoder:
+Middlebox-compatibility requirements populated by `ClientSm` and validated on `ServerHello` (`encode_client_hello` writes the fields as supplied):
 
 - `legacy_version` is always `0x0303`; TLS 1.3 (`0x0304`) is negotiated in the `supported_versions` extension.
 - `legacy_compression_methods` is always `[0x00]`.
@@ -174,7 +174,7 @@ Context strings are `"TLS 1.3, server CertificateVerify"` (server to client) and
 ## Post-handshake messages and ticket resumption
 
 - **`KeyUpdate` (§4.6.3)**: rotates application traffic keys via `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)`.
-- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` take an unsigned Unix timestamp (seconds) as their final argument, authenticate lifetime, age mask, issue time, and early-data limit inside the encrypted ticket using fresh OS entropy (failing closed on entropy failure), and cap lifetime at 7 days (lifetime `0` disables resumption).
+- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` take an unsigned Unix timestamp (seconds) as their final argument, authenticate lifetime, age mask, issue time, and early-data limit inside the encrypted ticket using fresh OS entropy (failing closed on entropy failure), and reject `lifetime_seconds > 604_800` (7 days) with `IssueError.Ticket(TicketError.MalformedTicket)` (lifetime `0` disables resumption).
 - **Client resumption state (`handshake.resumption`)**: `client_session_from_nst` builds a `ClientSession` recording local monotonic receipt time; `offer_identity(now)` computes the opaque identity and obfuscated ticket age.
 - **Server PSK verification (`handshake.resume_verify`)**: `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` returns `Result<ResumedSession, ResumeVerifyError>`, exposing `selected_identity()` (0-based index) and `early_data_limit()`. Age skew beyond 10 seconds permits 1-RTT resumption with a zero early-data limit; only identity index `0` may receive early data, and servers must still enforce replay protection (`core.net.tls13.handshake.zero_rtt_antireplay`). Binder mismatches fail with `ResumeVerifyError.BinderMismatch`, and expired, future-dated, or legacy unauthenticated tickets are skipped.
 

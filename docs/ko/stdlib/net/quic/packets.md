@@ -6,13 +6,13 @@ status: unverified
 status_detail: "패킷 헤더 코덱, 병합(coalescing) 및 TX/RX 파이프라인은 core.net.quic.packet 및 core.net.quic.connection_sm.{tx, rx, coalesce, retry}에 구현되어 있습니다. 패킷 스위트는 현재 INVENTORY.md에서 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "fdaec859f26f55fa"
+canonicalSha256: "c9b2677ecb77e18d"
 slug: "/ko/docs/stdlib/net/quic/packets"
 ---
 
 # QUIC 패킷 — RFC 9000 §17 {#quic-packets-rfc-9000-17}
 
-평문 패킷 코덱은 `core.net.quic.packet`에 위치하며 `Packet` 합 타입(`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { dcid, scid, versions }`)과 함께 `parse_long`, `parse_short`, `encode_packet_number_len`, `decode_packet_number`를 노출합니다. AEAD 봉인과 헤더 보호를 결합한 보호된 TX, RX, 병합(coalescing) 및 Retry 파이프라인은 `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`에 위치합니다.
+평문 패킷 코덱은 `core.net.quic.packet`에 위치하며 `Packet` 합 타입(`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { .. }`)과 함께 `parse_long`, `parse_short`, `encode_packet_number_len`, `decode_packet_number`를 노출합니다(`LongHeader`, `LongBody`, `LongPacket`, `ShortHeader` 및 `Packet.VersionNegotiation`의 모든 필드는 `core.net.quic.packet`에 비공개입니다). AEAD 봉인과 헤더 보호를 결합한 보호된 TX, RX, 병합(coalescing) 및 Retry 파이프라인은 `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`에 위치합니다.
 
 ## 긴 헤더 패킷 (§17.2) {#long-header-packets-17-2}
 
@@ -46,7 +46,7 @@ slug: "/ko/docs/stdlib/net/quic/packets"
 | `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
 | `11` | `Retry` | `0xF0` (패킷 번호 없음) |
 
-예약 비트 `RR`은 헤더 보호 제거 후 반드시 `0`이어야 합니다. 0이 아닌 예약 비트는 `TransportErrorCode.PROTOCOL_VIOLATION`으로 연결을 닫아야 합니다.
+RFC 9000 §17.2에 따라 예약 비트 `RR`은 헤더 보호 제거 후 반드시 `0`이어야 합니다(0이 아닌 비트 시 `TransportErrorCode.PROTOCOL_VIOLATION`; HP 제거 후 예약 비트 및 고정 비트 검증은 아직 `packet.vr` / `rx.vr`에서 자동으로 강제되지 않습니다).
 
 ### Initial, Handshake 및 0-RTT (§17.2.2–§17.2.4) {#initial-handshake-and-0-rtt-17-2-2-17-2-4}
 
@@ -111,7 +111,7 @@ QUIC v1 Retry 패킷은 서버가 선택한 소스 CID, 불투명 Retry 토큰, 
 
 ```text
 range_of_interest = 2 * (pn - largest_acked)
-pn_nbits = ceil(log2(range_of_interest))
+pn_nbits = floor(log2(range_of_interest)) + 1   // RFC 9000 §A.2
 pn_len   = (pn_nbits + 7) / 8
 ```
 
@@ -128,7 +128,7 @@ frames: List<QuicFrame>
   -> 와이어 데이터그램
 ```
 
-- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new`와 `ShortPacketInput.new`는 CID, 프레임 및 방향성 `QuicSpaceKeys`를 대여한 뒤 `build_long_packet` 또는 `build_short_packet`에 전달합니다. 짧은 페이로드(예: 1바이트 PN + 1바이트 `PING`)에는 16바이트 헤더 보호 샘플을 확보할 수 있도록 `PADDING`이 필요합니다. `2⁶²` 이상의 패킷 번호는 `TxError.InvalidPacketNumber`로 실패하며, `LongPacketType.Retry`를 전달하면 `TxError.InvalidLongPacketType`을 반환합니다.
+- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new`와 `ShortPacketInput.new`는 CID, 프레임 및 방향성 `QuicSpaceKeys`를 대여한 뒤 `build_long_packet` 또는 `build_short_packet`에 전달합니다. 짧은 페이로드(예: 1바이트 PN + 1바이트 `PING`)는 `encode_frames`에 의해 최소 `4 - pn_len`바이트까지 자동으로 패딩되므로 `PADDING`을 수동으로 추가하지 않아도 16바이트 헤더 보호 샘플을 확보할 수 있습니다. `2⁶²` 이상의 패킷 번호는 `TxError.InvalidPacketNumber`로 실패하며, `LongPacketType.Retry`를 전달하면 `TxError.InvalidLongPacketType`을 반환합니다.
 - **병합 (`core.net.quic.connection_sm.coalesce`)**: `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` 항목을 `CoalescePlan.new(version, dcid, scid, packets, pad_to)`에 전달하고 `assemble(&plan)`을 호출하십시오. 짧은 헤더 패킷은 최대 하나만 나타날 수 있으며 반드시 마지막에만 위치해야 합니다(`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to`는 마지막 패킷의 인증된 페이로드 내부에 `PADDING`을 추가하여 최대 `MAX_PLPMTU`까지의 최소 데이터그램 길이를 설정합니다(0이 아닌 `pad_to`를 가진 빈 플랜은 `CoalesceError.InvalidDatagramSize`를 반환합니다).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet`과 `parse_short_packet`은 `Result<InboundPacket, RxError>`를 반환합니다. `InboundPacket.consumed()`는 모든 배리언트에 걸쳐 소비된 와이어 바이트 수를 보고하며, `InboundLongPacket`과 `InboundShortPacket`은 `packet_number()`와 `payload()`를 노출합니다. 태그 검증 실패는 `RxError.AeadFailure`를 반환합니다.
 

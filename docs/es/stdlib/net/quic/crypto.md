@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Las primitivas criptográficas QUIC, la derivación de claves y el reensamblaje de CryptoStream están implementados en core.net.quic.{crypto, key_update, connection_sm}; las suites de etiquetas criptográficas y AEAD permanecen actualmente sin verificar en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f6a31ee8f1d50894"
+canonicalSha256: "848a193a1eb2233b"
 slug: "/es/docs/stdlib/net/quic/crypto"
 ---
 
@@ -43,15 +43,16 @@ Vector de prueba de RFC 9001 §A.1 para el DCID de cliente `0x8394c8f03e515708`:
 | `client_initial_iv` | `fa044b2f42a3fd3b46fb255c` |
 | `client_initial_hp` | `9f50449e04a0e810283a1e9933adedd2` |
 
-`derive_initial_secrets(dcid)` acepta el DCID original; llame a
-`client_packet_keys()` o `server_packet_keys()` para obtener un
+`derive_initial_secrets(dcid)` acepta el DCID original y devuelve
+`Result<InitialSecrets, HkdfError>`; llame a `client_packet_keys()` o
+`server_packet_keys()` sobre el `InitialSecrets` desenvuelto para obtener un
 `Result<QuicSpaceKeys, QuicKeyError>` direccional.
 
 ## AEAD por paquete (§5.3) {#per-packet-aead-5-3}
 
 Los paquetes Initial utilizan siempre `AES-128-GCM`. Para tráfico Handshake y
-1-RTT, `derive_space_keys(secret, suite)` toma un `TrafficSecret` de TLS 1.3 y
-un `AeadKind` negociado, admitiendo `Aes128Gcm`, `Aes256Gcm` y
+1-RTT, `derive_space_keys(&secret, &suite)` toma prestados un `&TrafficSecret`
+de TLS 1.3 y un `&AeadKind` negociado, admitiendo `Aes128Gcm`, `Aes256Gcm` y
 `ChaCha20Poly1305` (otros algoritmos devuelven
 `QuicKeyError.UnsupportedAlgorithm`).
 
@@ -75,7 +76,7 @@ del número de paquete utilizando una máscara de 5 bytes derivada de una muestr
 de texto cifrado de 16 bytes:
 
 ```text
-sample = ciphertext[pn_offset + 4 .. pn_offset + 20]   // 16 bytes
+sample = wire[pn_offset + 4 .. pn_offset + 20]         // 16 bytes
 mask   = primeros 5 bytes de:
            AES-128-ECB / AES-256-ECB(hp_key, sample)   // suites AES
            ChaCha20(hp_key, counter = u32_le(sample[0..4]),
@@ -101,7 +102,7 @@ fn protect_header(
     pn_len: Int,
 ) {
     let mask: HpMask = compute_hp_mask(hp_key, sample);
-    apply_hp_mask(wire, true, pn_offset, pn_len, &mask);
+    apply_hp_mask(wire.as_mut_slice(), true, pn_offset, pn_len, &mask);
 }
 
 fn main() {
@@ -149,9 +150,10 @@ key_{N+1}    = HKDF-Expand-Label(secret_{N+1}, "quic key", "", key_len)
 iv_{N+1}     = HKDF-Expand-Label(secret_{N+1}, "quic iv",  "", 12)
 ```
 
-`core.net.quic.connection_sm.keys.rotate_space_keys(secret, current_keys)`
-devuelve `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` preservando la
-clave de protección de cabecera. `core.net.quic.key_update.KeyUpdateSm` rastrea
+`core.net.quic.connection_sm.keys.rotate_space_keys(&secret, &current_keys)`
+toma prestados `&TrafficSecret` y `&QuicSpaceKeys`, y devuelve
+`Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` preservando la clave de
+protección de cabecera. `core.net.quic.key_update.KeyUpdateSm` rastrea
 `KeyPhaseUsage`, límites de confidencialidad y límites de integridad según
 RFC 9001 §6.6.
 

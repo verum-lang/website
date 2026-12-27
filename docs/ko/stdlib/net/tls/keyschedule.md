@@ -6,7 +6,7 @@ status: unverified
 status_detail: "키 스케줄 프리미티브와 단계별 비밀 타입은 core.net.tls13.keyschedule에 구현되어 있습니다. 전용 core-tests 커버리지는 아직 INVENTORY.md에 기록되지 않았습니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "20241c4cbe7af27c"
+canonicalSha256: "e0584f66ddc3df48"
 slug: "/ko/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -164,17 +164,17 @@ iv  = HKDF-Expand-Label(traffic_secret, "iv",  "", 12)
 next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-각 방향 전반의 키 업데이트 불변성:
+세션/호출자가 추적하는 RFC 8446 §4.6.3 키 업데이트 프로토콜 불변성(`TrafficSecret.next_generation()`은 세대 카운터를 저장하지 않고 다음 비밀을 파생함):
 
-- 세대(generation) 카운터는 방향별로 단조 증가합니다(`generation + 1`).
-- 송신과 수신 세대 차이는 최대 `1`로 유지됩니다.
-- 새 세대의 `AeadState`를 설치할 때 레코드별 시퀀스 카운터는 `0`으로 초기화됩니다.
+- 각 방향은 세대(generation)를 단조롭게 전진시킵니다(`generation + 1`).
+- 송신과 수신 세대는 서로 최대 `1` 이내의 차이를 유지합니다.
+- `AeadState.new`를 통해 새 세대의 `AeadState`를 설치하면 레코드별 시퀀스 카운터가 `0`으로 초기화됩니다.
 
 ### `Finished` MAC 키 및 익스포터 (§4.4.4, §7.5) {#finished-mac-key-and-exporters-4-4-4-7-5}
 
 - `TrafficSecret.finished_key()`는 `"finished"`를 확장하여 `Finished` 검증용 HMAC 키를 생성합니다.
 - `MasterSecret.exporter_master(&transcript_after_server_fin)`과 `EarlySecret.early_exporter_master(&transcript_after_ch)`는 RFC 5705 키 자료 익스포터(`derive_secret_with_empty_transcript` + `hkdf_expand_label`)를 위한 RFC 8446 §7.5 익스포터 마스터 비밀을 노출합니다.
-- QUIC 패킷 보호는 RFC 5705 익스포터를 사용하지 **않습니다**: RFC 9001 §5.1에 따라 `core.net.quic.connection_sm.keys.derive_space_keys`는 TLS 1.3 `TrafficSecret`을 `"quic key"`, `"quic iv"`, `"quic hp"` 및 `"quic ku"`로 직접 확장합니다.
+- QUIC 패킷 보호는 RFC 5705 익스포터를 사용하지 **않습니다**: RFC 9001 §5.1에 따라 `core.net.quic.connection_sm.keys.derive_space_keys`는 TLS 1.3 `TrafficSecret`을 `"quic key"`, `"quic iv"` 및 `"quic hp"`로 직접 확장하며, `rotate_space_keys`는 다음 키와 IV를 파생하기 전에 `"quic ku"`로 비밀을 전진시킵니다.
 
 ## 함께 보기 {#see-also}
 

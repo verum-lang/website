@@ -6,7 +6,7 @@ status: unverified
 status_detail: "拡張コーデックおよび GREASE ヘルパーは core.net.tls13.handshake.{extension, grease, psk} および core.net.tls13.cert_compress に実装されています。named_group、sig_scheme、および version のコードポイントスイートは stable である一方、拡張スイートは unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "7971f1aebf839107"
+canonicalSha256: "b33958831124cfc4"
 slug: "/ja/docs/stdlib/net/tls/extensions"
 ---
 
@@ -94,7 +94,7 @@ public type Extension is
     | KeyShareHelloRetryRequest { public(in core.net.tls13.handshake) selected_group: NamedGroup };
 ```
 
-`NamedGroup`（`core.net.tls13.named_group`、RFC 8446 §4.2.7）は `X25519`（`0x001D`）、`Secp256r1`（`0x0017`）、`Secp384r1`（`0x0018`）、`Secp521r1`（`0x0019`）、`X448`（`0x001E`）、`Ffdhe2048`（`0x0100`）、`Ffdhe3072`（`0x0101`）、`Ffdhe4096`（`0x0102`）、および `Unknown(UInt16)` のコードポイントを定義します。`NamedGroup.is_supported()` はアクティブにネゴシエーションされるグループ（`X25519`、`Secp256r1`、および `Secp384r1`）に対して `true` を返します。
+`NamedGroup`（`core.net.tls13.named_group`、RFC 8446 §4.2.7）は `X25519`（`0x001D`）、`Secp256r1`（`0x0017`）、`Secp384r1`（`0x0018`）、`Secp521r1`（`0x0019`）、`X448`（`0x001E`）、`Ffdhe2048`（`0x0100`）、`Ffdhe3072`（`0x0101`）、`Ffdhe4096`（`0x0102`）、および `Unknown(UInt16)` のコードポイントを定義します。`NamedGroup.is_supported()` は `X25519`、`Secp256r1`、および `Secp384r1` に対して `true` を返します。`LocalDhePool` と `compute_dhe` は現在 `X25519` と `Secp256r1` の鍵交換を実行します（`Secp384r1` を渡すと `TlsError.IllegalParameter` が返されます）。
 
 ## `signature_algorithms` と `signature_algorithms_cert`（§4.2.3） {#signaturealgorithms-vs-signaturealgorithmscert-4-2-3}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Các bộ giải mã/mã hóa phần mở rộng và hàm trợ giúp GREASE được hiện thực trong core.net.tls13.handshake.{extension, grease, psk} và core.net.tls13.cert_compress; các bộ kiểm thử codepoint named_group, sig_scheme và version ở trạng thái ổn định trong khi các bộ kiểm thử phần mở rộng vẫn chưa được xác minh."
 locale: "vi"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "7971f1aebf839107"
+canonicalSha256: "b33958831124cfc4"
 slug: "/vi/docs/stdlib/net/tls/extensions"
 ---
 
@@ -94,7 +94,7 @@ public type Extension is
     | KeyShareHelloRetryRequest { public(in core.net.tls13.handshake) selected_group: NamedGroup };
 ```
 
-`NamedGroup` (`core.net.tls13.named_group`, RFC 8446 §4.2.7) định nghĩa các codepoint cho `X25519` (`0x001D`), `Secp256r1` (`0x0017`), `Secp384r1` (`0x0018`), `Secp521r1` (`0x0019`), `X448` (`0x001E`), `Ffdhe2048` (`0x0100`), `Ffdhe3072` (`0x0101`), `Ffdhe4096` (`0x0102`) và `Unknown(UInt16)`. `NamedGroup.is_supported()` trả về `true` cho các nhóm được thương lượng tích cực: `X25519`, `Secp256r1` và `Secp384r1`.
+`NamedGroup` (`core.net.tls13.named_group`, RFC 8446 §4.2.7) định nghĩa các codepoint cho `X25519` (`0x001D`), `Secp256r1` (`0x0017`), `Secp384r1` (`0x0018`), `Secp521r1` (`0x0019`), `X448` (`0x001E`), `Ffdhe2048` (`0x0100`), `Ffdhe3072` (`0x0101`), `Ffdhe4096` (`0x0102`) và `Unknown(UInt16)`. `NamedGroup.is_supported()` trả về `true` cho `X25519`, `Secp256r1` và `Secp384r1`; `LocalDhePool` và `compute_dhe` hiện thực hiện trao đổi khóa cho `X25519` và `Secp256r1` (truyền `Secp384r1` sẽ trả về `TlsError.IllegalParameter`).
 
 ## `signature_algorithms` so với `signature_algorithms_cert` (§4.2.3) {#signaturealgorithms-vs-signaturealgorithmscert-4-2-3}
 

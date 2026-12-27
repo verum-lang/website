@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kod noktası ve çerçeveleme alt modülleri (alert, cipher_suite, named_group, sig_scheme, version) yorumlayıcı altında kararlıdır (stable); el sıkışma, eklenti, kayıt ve oturum paketleri kısmi veya doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "e65c737e8492a692"
+canonicalSha256: "cb0ef748c2488b54"
 slug: "/tr/docs/stdlib/net/tls"
 ---
 
@@ -63,7 +63,7 @@ Verum'da TLS 1.3 iki yapısal özelliği vurgular:
 | --- | --- | --- |
 | Kayıt katmanı | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
 | Anahtar çizelgesi | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
-| El sıkışma durum makineleri | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| El sıkışma durum makineleri | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `ClientConfig` (`client_sm.Tls13ClientConfig` takma adı), `ServerConfig`, `Transcript`, `HandshakeMessage` |
 | Türlenmiş oturumlar | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
 | Şifre paketleri | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
 | Adlandırılmış gruplar | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
@@ -105,7 +105,7 @@ fn client_config(
 }
 ```
 
-`TlsClient.new(config)` el sıkışmayı başlatır ve giden `ClientHello` el sıkışma baytlarını içeren `(TlsClient<Handshaking>, List<Byte>)` döndürür. Çözümlenen her eş el sıkışma iletisini `progress(&inbound)` işlevine besleyin. Kuyruktaki giden el sıkışma baytlarını bir kez boşaltmak için `Progress.Continue` veya `Progress.Done` içinde döndürülen oturum üzerinde `take_pending()` çağırın; son istemci uçuşu `Finished` taşır ve kayıt katmanı bunu uygulama verisi göndermeden önce istemci el sıkışma trafik anahtarı altında korur ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
+`TlsClient.new(config)` el sıkışmayı başlatır ve giden `ClientHello` el sıkışma baytlarını taşıyan `Result<(TlsClient<Handshaking>, List<Byte>), TlsError>` döndürür. Çözümlenen her eş el sıkışma iletisini `progress(self, &inbound) -> Result<Progress, TlsError>` işlevine besleyin (geçerli tutamacı tüketerek). Kuyruktaki giden el sıkışma baytlarını bir kez boşaltmak için `Progress.Continue` veya `Progress.Done` içinde döndürülen oturum üzerinde `take_pending()` çağırın; son istemci uçuşu `Finished` taşır ve kayıt katmanı bunu uygulama verisi göndermeden önce istemci el sıkışma trafik anahtarı altında korur ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
 
 Kurulmuş bir `TlsClient<Established>` veya `TlsServer<Established>`, `write(&mut self, data: &[Byte])` ve `recv(&mut self, wire: &[Byte])` yöntemlerini sunar. `TlsServer<Closed>.connected_summary()`, kapalı sunucunun yaşam süresi boyunca müzakere özetini ödünç alır. Hem X25519 anahtar değişimi hem de Ed25519 imzalama/doğrulama (`core.security.ecc.ed25519`) harici C kriptografi kütüphaneleri olmadan saf Verum içinde çalışır.
 
@@ -171,7 +171,7 @@ Modül mimarisi, türleri ve kodekleri boyunca şu çekirdek RFC 8446 değişmez
 
 ## 0-RTT ve oturum sürdürme {#0-rtt-and-session-resumption}
 
-İstemcinin `Finished` iletisini aldıktan sonra sunucu, `core.net.tls13.handshake.ticket_issuer` aracılığıyla bir veya daha fazla `NewSessionTicket` iletisi yayımlayabilir. Kurulmuş bir istemcide `recv`, en son el sıkışma sonrası olayı `last_post_handshake()` üzerinden sunar. Bu çağrı `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))` döndürdüğünde, bir sonraki el sıkışma sonrası iletiyi işlemeden veya (bekleyen olayları temizleyen) `close()` çağrısı yapmadan önce biletin sahipliğini alın.
+İstemcinin `Finished` iletisini aldıktan sonra sunucu, `core.net.tls13.handshake.ticket_issuer` aracılığıyla bir veya daha fazla `NewSessionTicket` iletisi yayımlayabilir. Kurulmuş bir istemcide `recv`, en son el sıkışma sonrası olayı `last_post_handshake()` üzerinden sunar. Bu çağrı `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))` döndürdüğünde, bir sonraki el sıkışma sonrası iletiyi işlemeden veya (`last_post_handshake()` yönteminin artık sunulmadığı `TlsClient<Closed>` durumuna geçiş yapan) `close()` çağrısı yapmadan önce biletin sahipliğini alın.
 
 `TlsClient.new(config)` her zaman yeni bir 1-RTT el sıkışması başlatır; kaydedilmiş bir bilet sunan ve erken uygulama verisi gönderen herkese açık bir sürdürülmüş istemci yapıcısı henüz `TlsClient` üzerinde sunulmamaktadır. Sunucu tarafı PSK doğrulaması (`core.net.tls13.handshake.resume_verify.verify_offered_psks`) ve 0-RTT tekrar oynatma koruması (`ReplayCache` dönen Bloom filtreleri ve tek kullanımlık bilet izleme) sans-I/O bileşenleri olarak mevcuttur.
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Kayıp algılama, RTT kestirimi, tıkanıklık denetleyicileri (NewReno, CUBIC, BBR), hız düzenleyici (pacer) ve PmtuTracker core.net.quic.{recovery, pacer, path_mtu, ack_ranges} içinde uygulanmıştır; bu paketler INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "d103d8dd66fd1ec9"
+canonicalSha256: "9081875b8c01733e"
 slug: "/tr/docs/stdlib/net/quic/recovery"
 ---
 
@@ -51,6 +51,7 @@ Her şifreleme uzayı (`PnSpaceKind.Initial`, `PnSpaceKind.Handshake`, `PnSpaceK
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
 
+// Tüm alanlar özeldir ve `PnSpace` yöntemleri aracılığıyla erişilir.
 public type PnSpace is {
     kind:                   PnSpaceKind,
     next_pn:                UInt64,
@@ -137,7 +138,7 @@ public type CongestionCtrl is protocol {
 };
 ```
 
-`NewReno.new()`, `Cubic.new()` ve `Bbr.new()` türlerinin tümü `CongestionCtrl` uygular ve `LossDetection` ile `AssemblyBudget.from_caps` içine `&mut dyn CongestionCtrl` olarak geçirilebilir.
+`NewReno.new()`, `Cubic.new()` ve `Bbr.new()` türlerinin tümü `CongestionCtrl` uygular; bunları `LossDetection` yöntemlerine `&mut dyn CongestionCtrl` olarak ve `AssemblyBudget.from_caps` işlevine paylaşılan bir `&dyn CongestionCtrl` olarak geçirin.
 
 ### `NewReno` (§7) {#newreno-7}
 
@@ -153,6 +154,7 @@ public type CongestionCtrl is protocol {
 `Pacer`, tıkanıklık penceresi uygunluğunu patlamalı paket iletiminden ayırır:
 
 ```verum
+// Tüm alanlar özeldir ve `Pacer` yöntemleri aracılığıyla erişilir.
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,

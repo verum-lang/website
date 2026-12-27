@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Mesin status jabat tangan, kodek pesan, dan modul pelanjutan telah diimplementasikan di core.net.tls13.handshake; suite core-tests/net/tls13/handshake saat ini belum terverifikasi di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/id/docs/stdlib/net/tls/handshake"
 ---
 
@@ -103,7 +103,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-Persyaratan kompatibilitas middlebox yang ditegakkan oleh penyandi:
+Persyaratan kompatibilitas middlebox yang diisi oleh `ClientSm` dan divalidasi pada `ServerHello` (`encode_client_hello` menulis bidang-bidang tersebut sebagaimana adanya):
 
 - `legacy_version` selalu `0x0303`; TLS 1.3 (`0x0304`) dinegosiasikan di ekstensi `supported_versions`.
 - `legacy_compression_methods` selalu `[0x00]`.
@@ -214,7 +214,7 @@ menegakkan aturan ini.
 ## Pesan pasca-jabat tangan dan pelanjutan tiket {#post-handshake-messages-and-ticket-resumption}
 
 - **`KeyUpdate` (§4.6.3)**: merotasi kunci lalu lintas aplikasi melalui `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)`.
-- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` menerima stempel waktu Unix tak bertanda (detik) sebagai argumen terakhirnya, mengautentikasi masa hidup, masker usia, waktu terbit, dan batas data-awal di dalam tiket terenkripsi menggunakan entropi OS segar (gagal tertutup saat entropi gagal), serta membatasi masa hidup pada 7 hari (masa hidup `0` menonaktifkan pelanjutan).
+- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` menerima stempel waktu Unix tak bertanda (detik) sebagai argumen terakhirnya, mengautentikasi masa hidup, masker usia, waktu terbit, dan batas data-awal di dalam tiket terenkripsi menggunakan entropi OS segar (gagal tertutup saat entropi gagal), serta menolak `lifetime_seconds > 604_800` (7 hari) dengan `IssueError.Ticket(TicketError.MalformedTicket)` (masa hidup `0` menonaktifkan pelanjutan).
 - **Status pelanjutan klien (`handshake.resumption`)**: `client_session_from_nst` membangun `ClientSession` yang mencatat waktu penerimaan monotonik lokal; `offer_identity(now)` menghitung identitas opak dan usia tiket terobfuskasi.
 - **Verifikasi PSK server (`handshake.resume_verify`)**: `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` mengembalikan `Result<ResumedSession, ResumeVerifyError>`, mengekspos `selected_identity()` (indeks berbasis-0) dan `early_data_limit()`. Pergeseran usia melampaui 10 detik mengizinkan pelanjutan 1-RTT dengan batas data-awal nol; hanya indeks identitas `0` yang dapat menerima data awal, dan server tetap harus menegakkan perlindungan replay (`core.net.tls13.handshake.zero_rtt_antireplay`). Ketidakcocokan pengikat gagal dengan `ResumeVerifyError.BinderMismatch`, dan tiket kedaluwarsa, bertanggal masa depan, atau tak terautentikasi warisan dilewati.
 

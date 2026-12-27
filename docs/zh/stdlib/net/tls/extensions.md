@@ -6,7 +6,7 @@ status: unverified
 status_detail: "扩展编解码器与 GREASE 辅助函数实现于 core.net.tls13.handshake.{extension, grease, psk} 与 core.net.tls13.cert_compress；named_group、sig_scheme 与 version 码点测试套件处于稳定（stable）状态，而扩展测试套件仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "7971f1aebf839107"
+canonicalSha256: "b33958831124cfc4"
 slug: "/zh/docs/stdlib/net/tls/extensions"
 ---
 
@@ -94,7 +94,7 @@ public type Extension is
     | KeyShareHelloRetryRequest { public(in core.net.tls13.handshake) selected_group: NamedGroup };
 ```
 
-`NamedGroup`（`core.net.tls13.named_group`，RFC 8446 §4.2.7）定义了 `X25519`（`0x001D`）、`Secp256r1`（`0x0017`）、`Secp384r1`（`0x0018`）、`Secp521r1`（`0x0019`）、`X448`（`0x001E`）、`Ffdhe2048`（`0x0100`）、`Ffdhe3072`（`0x0101`）、`Ffdhe4096`（`0x0102`）以及 `Unknown(UInt16)` 的码点。`NamedGroup.is_supported()` 对主动协商的组返回 `true`：`X25519`、`Secp256r1` 与 `Secp384r1`。
+`NamedGroup`（`core.net.tls13.named_group`，RFC 8446 §4.2.7）定义了 `X25519`（`0x001D`）、`Secp256r1`（`0x0017`）、`Secp384r1`（`0x0018`）、`Secp521r1`（`0x0019`）、`X448`（`0x001E`）、`Ffdhe2048`（`0x0100`）、`Ffdhe3072`（`0x0101`）、`Ffdhe4096`（`0x0102`）以及 `Unknown(UInt16)` 的码点。`NamedGroup.is_supported()` 对 `X25519`、`Secp256r1` 与 `Secp384r1` 返回 `true`；`LocalDhePool` 与 `compute_dhe` 目前为 `X25519` 和 `Secp256r1` 执行密钥交换（传入 `Secp384r1` 会返回 `TlsError.IllegalParameter`）。
 
 ## `signature_algorithms` 与 `signature_algorithms_cert`（§4.2.3） {#signaturealgorithms-vs-signaturealgorithmscert-4-2-3}
 

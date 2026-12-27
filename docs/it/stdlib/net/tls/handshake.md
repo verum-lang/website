@@ -6,7 +6,7 @@ status: unverified
 status_detail: "La macchina a stati dell'handshake, il codec dei messaggi e i moduli di ripresa sono implementati in core.net.tls13.handshake; le suite core-tests/net/tls13/handshake risultano attualmente non verificate in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/it/docs/stdlib/net/tls/handshake"
 ---
 
@@ -95,7 +95,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-Requisiti di compatibilità middlebox imposti dal codificatore:
+Requisiti di compatibilità middlebox popolati da `ClientSm` e validati su `ServerHello` (`encode_client_hello` scrive i campi così come forniti):
 
 - `legacy_version` è sempre `0x0303`; TLS 1.3 (`0x0304`) viene negoziato nell'estensione `supported_versions`.
 - `legacy_compression_methods` è sempre `[0x00]`.
@@ -178,7 +178,7 @@ Le stringhe di contesto sono `"TLS 1.3, server CertificateVerify"` (server verso
 ## Messaggi post-handshake e ripresa tramite ticket {#post-handshake-messages-and-ticket-resumption}
 
 - **`KeyUpdate` (§4.6.3)**: ruota le chiavi di traffico applicativo tramite `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)`.
-- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` accettano un timestamp Unix senza segno (secondi) come argomento finale, autenticano durata di vita, maschera d'età, ora di emissione e limite early-data all'interno del ticket cifrato utilizzando entropia fresca del sistema operativo (fallendo in modo sicuro se l'entropia fallisce) e limitano la durata di vita a 7 giorni (durata `0` disabilita la ripresa).
+- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` accettano un timestamp Unix senza segno (secondi) come argomento finale, autenticano durata di vita, maschera d'età, ora di emissione e limite early-data all'interno del ticket cifrato utilizzando entropia fresca del sistema operativo (fallendo in modo sicuro se l'entropia fallisce) e rifiutano `lifetime_seconds > 604_800` (7 giorni) con `IssueError.Ticket(TicketError.MalformedTicket)` (durata `0` disabilita la ripresa).
 - **Stato di ripresa lato client (`handshake.resumption`)**: `client_session_from_nst` costruisce una `ClientSession` che registra l'ora locale monotonica di ricezione; `offer_identity(now)` calcola l'identità opaca e l'età offuscata del ticket.
 - **Verifica PSK lato server (`handshake.resume_verify`)**: `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` restituisce `Result<ResumedSession, ResumeVerifyError>`, esponendo `selected_identity()` (indice a base 0) ed `early_data_limit()`. Uno scarto d'età oltre 10 secondi consente la ripresa 1-RTT con limite early-data pari a zero; solo l'indice identità `0` può ricevere early data e i server devono comunque imporre la protezione dal replay (`core.net.tls13.handshake.zero_rtt_antireplay`). Le mancate corrispondenze dei binder falliscono con `ResumeVerifyError.BinderMismatch`, mentre i ticket scaduti, datati nel futuro o legacy non autenticati vengono saltati.
 

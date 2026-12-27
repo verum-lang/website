@@ -6,7 +6,7 @@ status: partial
 status_detail: "Podmoduły kodów i ramkowania (alert, cipher_suite, named_group, sig_scheme, version) są stabilne w interpreterze; zestawy uzgadniania, rozszerzeń, rekordów oraz sesji pozostają częściowe lub niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "e65c737e8492a692"
+canonicalSha256: "cb0ef748c2488b54"
 slug: "/pl/docs/stdlib/net/tls"
 ---
 
@@ -68,7 +68,7 @@ TLS 1.3 w języku Verum kładzie nacisk na dwie własności strukturalne:
 | --- | --- | --- |
 | Warstwa rekordów | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
 | Harmonogram kluczy | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
-| Maszyny stanowe uzgadniania | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| Maszyny stanowe uzgadniania | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `ClientConfig` (alias `client_sm.Tls13ClientConfig`), `ServerConfig`, `Transcript`, `HandshakeMessage` |
 | Typowane sesje | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
 | Zestawy szyfrów | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
 | Grupy nazwane | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
@@ -113,9 +113,10 @@ fn client_config(
 ```
 
 `TlsClient.new(config)` rozpoczyna uzgadnianie i zwraca
-`(TlsClient<Handshaking>, List<Byte>)` zawierające wychodzące bajty
+`Result<(TlsClient<Handshaking>, List<Byte>), TlsError>` niosące wychodzące bajty
 uzgadniania `ClientHello`. Przekazuj każdy zdekodowany komunikat uzgadniania
-drugiej strony do `progress(&inbound)`. Wywołaj `take_pending()` na sesji
+drugiej strony do `progress(self, &inbound) -> Result<Progress, TlsError>`
+(konsumując bieżący uchwyt). Wywołaj `take_pending()` na sesji
 zwróconej wewnątrz `Progress.Continue` lub `Progress.Done`, aby jednorazowo
 opróżnić zakolejkowane wychodzące bajty uzgadniania; ostatni przelot klienta
 niesie `Finished`, który warstwa rekordów chroni kluczem ruchu uzgadniania
@@ -201,7 +202,7 @@ Po stronie ustanowionego klienta `recv` udostępnia najnowsze zdarzenie
 po uzgadnianiu przez `last_post_handshake()`. Gdy zwróci ono
 `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, przejmij własność
 biletu przed przetworzeniem kolejnego komunikatu po uzgadnianiu lub przed
-wywołaniem `close()` (które czyści oczekujące zdarzenia).
+wywołaniem `close()` (które przechodzi do `TlsClient<Closed>`, gdzie `last_post_handshake()` nie jest już udostępniane).
 
 `TlsClient.new(config)` zawsze rozpoczyna świeże uzgadnianie 1-RTT; publiczny
 konstruktor wznawianego klienta, który przedstawia zapisany bilet i wysyła

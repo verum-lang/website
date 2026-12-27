@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Codecs de extensão e auxiliares GREASE estão implementados em core.net.tls13.handshake.{extension, grease, psk} e core.net.tls13.cert_compress; as suítes de codepoints named_group, sig_scheme e version são stable enquanto as suítes de extensões permanecem não verificadas."
 locale: "pt-br"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "7971f1aebf839107"
+canonicalSha256: "b33958831124cfc4"
 slug: "/pt-br/docs/stdlib/net/tls/extensions"
 ---
 
@@ -94,7 +94,7 @@ public type Extension is
     | KeyShareHelloRetryRequest { public(in core.net.tls13.handshake) selected_group: NamedGroup };
 ```
 
-`NamedGroup` (`core.net.tls13.named_group`, RFC 8446 §4.2.7) define codepoints para `X25519` (`0x001D`), `Secp256r1` (`0x0017`), `Secp384r1` (`0x0018`), `Secp521r1` (`0x0019`), `X448` (`0x001E`), `Ffdhe2048` (`0x0100`), `Ffdhe3072` (`0x0101`), `Ffdhe4096` (`0x0102`) e `Unknown(UInt16)`. `NamedGroup.is_supported()` retorna `true` para os grupos negociados ativamente: `X25519`, `Secp256r1` e `Secp384r1`.
+`NamedGroup` (`core.net.tls13.named_group`, RFC 8446 §4.2.7) define codepoints para `X25519` (`0x001D`), `Secp256r1` (`0x0017`), `Secp384r1` (`0x0018`), `Secp521r1` (`0x0019`), `X448` (`0x001E`), `Ffdhe2048` (`0x0100`), `Ffdhe3072` (`0x0101`), `Ffdhe4096` (`0x0102`) e `Unknown(UInt16)`. `NamedGroup.is_supported()` retorna `true` para `X25519`, `Secp256r1` e `Secp384r1`; `LocalDhePool` e `compute_dhe` atualmente realizam troca de chaves para `X25519` e `Secp256r1` (passar `Secp384r1` retorna `TlsError.IllegalParameter`).
 
 ## `signature_algorithms` vs `signature_algorithms_cert` (§4.2.3) {#signaturealgorithms-vs-signaturealgorithmscert-4-2-3}
 

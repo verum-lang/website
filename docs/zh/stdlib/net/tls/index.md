@@ -6,7 +6,7 @@ status: partial
 status_detail: "码点与成帧子模块（alert、cipher_suite、named_group、sig_scheme、version）在解释器下已稳定（stable）；握手、扩展、记录与会话测试套件仍处于部分覆盖（partial）或未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "e65c737e8492a692"
+canonicalSha256: "cb0ef748c2488b54"
 slug: "/zh/docs/stdlib/net/tls"
 ---
 
@@ -63,7 +63,7 @@ Verum 中的 TLS 1.3 强调两项结构性特性：
 | --- | --- | --- |
 | 记录层 | `core.net.tls13.record` | `AeadState`、`ContentType`、`TlsPlaintext`、`Tls13RecordError`、`HandshakeReassembler`、`seal_all` |
 | 密钥编排 | `core.net.tls13.keyschedule` | `SecretBytes`、`EarlySecret`、`HandshakeSecret`、`MasterSecret`、`TrafficSecret`、`TrafficKeys` |
-| 握手状态机 | `core.net.tls13.handshake` | `ClientSm`、`ServerSm`、`Tls13ClientConfig`、`ServerConfig`、`Transcript`、`HandshakeMessage` |
+| 握手状态机 | `core.net.tls13.handshake` | `ClientSm`、`ServerSm`、`ClientConfig`（`client_sm.Tls13ClientConfig` 的别名）、`ServerConfig`、`Transcript`、`HandshakeMessage` |
 | 类型化会话 | `core.net.tls13.session` | `TlsClient<Phase>`、`TlsServer<Phase>`、`Handshaking`、`Established`、`Closed`、`Progress`、`ServerProgress` |
 | 密码套件 | `core.net.tls13.cipher_suite` | `CipherSuite`、`AeadKind`、`HashKind`、`select_server_suite` |
 | 命名组 | `core.net.tls13.named_group` | `NamedGroup`（`X25519`、`Secp256r1`、`Secp384r1`、`Secp521r1`、`X448`、`Ffdhe2048`……） |
@@ -105,7 +105,7 @@ fn client_config(
 }
 ```
 
-`TlsClient.new(config)` 启动握手并返回 `(TlsClient<Handshaking>, List<Byte>)`，其中包含出站的 `ClientHello` 握手字节。将每条已解码的对端握手消息喂给 `progress(&inbound)`。在 `Progress.Continue` 或 `Progress.Done` 内部返回的会话上调用 `take_pending()` 以一次性排空排队中的出站握手字节；客户端的最后一轮消息携带 `Finished`，记录层会在发送应用数据之前使用客户端握手流量密钥对其加以保护（[RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)）。
+`TlsClient.new(config)` 启动握手并返回 `Result<(TlsClient<Handshaking>, List<Byte>), TlsError>`，其中携带出站的 `ClientHello` 握手字节。将每条已解码的对端握手消息喂给 `progress(self, &inbound) -> Result<Progress, TlsError>`（消费当前句柄）。在 `Progress.Continue` 或 `Progress.Done` 内部返回的会话上调用 `take_pending()` 以一次性排空排队中的出站握手字节；客户端的最后一轮消息携带 `Finished`，记录层会在发送应用数据之前使用客户端握手流量密钥对其加以保护（[RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)）。
 
 已建立的 `TlsClient<Established>` 或 `TlsServer<Established>` 暴露 `write(&mut self, data: &[Byte])` 与 `recv(&mut self, wire: &[Byte])`。`TlsServer<Closed>.connected_summary()` 在已关闭服务器的生命周期内借用协商摘要。X25519 密钥交换与 Ed25519 签名/验证（`core.security.ecc.ed25519`）均以纯 Verum 运行，不依赖外部 C 密码学库。
 
@@ -171,7 +171,7 @@ zero_salt                        PSK (or zero)
 
 ## 0-RTT 与会话恢复 {#0-rtt-and-session-resumption}
 
-在收到客户端的 `Finished` 之后，服务端可以通过 `core.net.tls13.handshake.ticket_issuer` 签发一条或多条 `NewSessionTicket` 消息。在已建立的客户端上，`recv` 通过 `last_post_handshake()` 暴露最新的握手后事件。当它返回 `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))` 时，请在接收下一条握手后消息或调用 `close()`（它会清除待处理事件）之前接管该票据的所有权。
+在收到客户端的 `Finished` 之后，服务端可以通过 `core.net.tls13.handshake.ticket_issuer` 签发一条或多条 `NewSessionTicket` 消息。在已建立的客户端上，`recv` 通过 `last_post_handshake()` 暴露最新的握手后事件。当它返回 `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))` 时，请在接收下一条握手后消息或调用 `close()`（它会转换到 `TlsClient<Closed>`，此时不再暴露 `last_post_handshake()`）之前接管该票据的所有权。
 
 `TlsClient.new(config)` 总是启动一次全新的 1-RTT 握手；目前尚未在 `TlsClient` 上暴露用于出示已保存票据并发送早期应用数据的恢复客户端构造函数。服务端 PSK 验证（`core.net.tls13.handshake.resume_verify.verify_offered_psks`）与 0-RTT 防重放（`ReplayCache` 轮转布隆过滤器与单次使用票据追踪）作为 sans-I/O 组件可用。
 

@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: "core.net.quic — QUIC v1 aktarım katmanı"
-description: "Türlendirilmiş bağlantı evreleri, yapılandırılmış eşzamanlılık pompaları ve takılabilir tıkanıklık denetimi ile RFC 9000, RFC 9001 ve RFC 9002 belirtimlerinin saf Verum uyarlaması."
+description: "Türlendirilmiş bağlantı evreleri, iptal duyarlı UDP pompaları ve takılabilir tıkanıklık denetimi ile RFC 9000, RFC 9001 ve RFC 9002 belirtimlerinin saf Verum uyarlaması."
 status: regression-only
 status_detail: "Sürüm, bağlantı kimliği ve hata modülleri yorumlayıcı altında kararlıdır ve çerçeve kodeği kısmi durumdadır; şemsiye QUIC paketi yalnızca regresyon kapsamındadır, kalan paket, kurtarma ve durum makinesi paketleri ise doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "484cb9003dbc26d8"
+canonicalSha256: "d90096aeead28b71"
 slug: "/tr/docs/stdlib/net/quic"
 ---
 
@@ -41,13 +41,13 @@ fn main() {
 | [RFC 9221](https://datatracker.ietf.org/doc/html/rfc9221) | Unreliable Datagram Extension to QUIC | `DATAGRAM` çerçeveleri (`0x30`/`0x31`) ve `max_datagram_frame_size` |
 | [RFC 9438](https://datatracker.ietf.org/doc/html/rfc9438) | CUBIC for Fast Long-Distance Networks | `Cubic` tıkanıklık denetleyicisi |
 | [RFC 8899](https://datatracker.ietf.org/doc/html/rfc8899) | Packetization Layer Path MTU Discovery | `PmtuTracker` DPLPMTUD durum makinesi |
-| [RFC 8999 §15](https://datatracker.ietf.org/doc/html/rfc8999) | Version-Independent Properties of QUIC | `version` sabitleri ve GREASE işleme |
+| [RFC 9000 §15](https://datatracker.ietf.org/doc/html/rfc9000#section-15) | Sürüm sabitleri ve GREASE (ayrıca RFC 9369 `VERSION_2`, RFC 8701) | `version` sabitleri ve GREASE işleme |
 
 ## Modül haritası {#module-map}
 
 | İlgi alanı | Modül | Temel türler ve işlevler |
 | --- | --- | --- |
-| Çalışma zamanı tutamaçları | `core.net.quic.{connection, stream}` | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`, `ConnectionEvent`, `StreamDirection` |
+| Çalışma zamanı tutamaçları | `core.net.quic` ve `core.net.quic.{connection, stream}` | `QuicConfig` (kök), `QuicConnection`, `QuicListener`, `QuicStream`, `ConnectionEvent`, `StreamDirection` |
 | Hatalar | `core.net.quic.error` | `QuicError`, `TransportErrorCode`, `ApplicationErrorCode` |
 | Sürümleme | `core.net.quic.version` | `VERSION_1`, `VERSION_2`, `VERSION_NEGOTIATION`, `is_supported`, `is_greased` |
 | Bağlantı kimlikleri | `core.net.quic.connection_id` | `ConnectionId`, `MAX_CID_LEN`, `CidError` |
@@ -57,15 +57,15 @@ fn main() {
 | Çerçeve kodeği | `core.net.quic.frame` | `QuicFrame` (24 varyant), `decode_frame`, `encode_frame`, `decode_all_frames` |
 | ACK aralıkları | `core.net.quic.ack_ranges` | `AckRanges` (örtüşmeyen, kesin azalan, boşluk ≥ 2) |
 | Aktarım parametreleri | `core.net.quic.transport_params` | `TransportParams`, `PreferredAddress`, `encode`, `decode`, `bounds_ok` |
-| Kriptografi | `core.net.quic.crypto` | Initial/Handshake/1-RTT AEAD, başlık koruması, Retry bütünlük etiketi |
+| Kriptografi | `core.net.quic.crypto` ve `core.net.quic.connection_sm.{keys, aead}` | Initial sırları/anahtarları, başlık koruması, Retry etiketi (`crypto`); Handshake/1-RTT anahtar türetme ve `QuicSpaceKeys` AEAD (`connection_sm.{keys, aead}`) |
 | Yol doğrulaması | `core.net.quic.path` | `PathManager`, `PATH_CHALLENGE`/`PATH_RESPONSE`, yükseltme karşıtı (anti-amplification) |
 | Yol MTU keşfi | `core.net.quic.path_mtu` | `PmtuTracker`, `PmtuState`, `BASE_PLPMTU`, `ETHERNET_PLPMTU`, `MAX_PLPMTU` |
 | Çoklu yol zamanlaması | `core.net.quic.multipath` | `PathSet`, `PathId`, `PerPathState`, `MultipathScheduler`, `WeightedScheduler`, `LowestRttScheduler` |
 | Akış durum makinesi | `core.net.quic.stream_sm` | `SendStream`, `RecvStream`, `ConnFlowControl` |
-| Bağlantı durum makinesi | `core.net.quic.connection_sm` | Türlendirilmiş evreler (`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`), `HandshakeDriver`, `tx`, `rx`, `coalesce`, `retry` |
+| Bağlantı durum makinesi | `core.net.quic.connection_sm` | Türlendirilmiş evreler (`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`), `handshake_driver.HandshakeDriver`, `dispatch.CryptoChunk`, `tx`, `rx`, `coalesce`, `retry` |
 | Durumsuz sıfırlama | `core.net.quic.stateless_reset` | `StatelessResetKey`, `ResetTokenSet`, `build_stateless_reset`, `try_match_stateless_reset` |
 | Kayıp ve kurtarma | `core.net.quic.recovery` | `LossDetection`, `RttEstimator`, `PnSpace`, `PnSpaceKind` |
-| Tıkanıklık denetimi | `core.net.quic.recovery.cc.{new_reno, cubic, bbr}` | `CongestionCtrl` protokolü + `NewReno`, `Cubic`, `Bbr` |
+| Tıkanıklık denetimi | `core.net.quic.recovery.cc` | `CongestionCtrl` protokolü + yeniden dışa aktarılan `NewReno`, `Cubic`, `Bbr` (`cc.{new_reno, cubic, bbr}`) |
 | Anahtar güncellemesi (RFC 9001 §6) | `core.net.quic.key_update` | `KeyUpdateSm`, `KeyUpdateError`, `confidentiality_limit`, `integrity_limit` |
 | Hız düzenleyici (RFC 9002 §7.7) | `core.net.quic.pacer` | Belirteç kovası `Pacer`, `PacerDecision` |
 | Boşta kalma zamanlayıcısı (RFC 9000 §10.1) | `core.net.quic.idle_timeout` | `IdleTimeoutTracker`, `TickResult`, `IdleTimeoutError` |
@@ -78,10 +78,10 @@ fn main() {
 
 ## Mimari {#architecture}
 
-Her bağlantı, hiçbir görevin bağlantısından daha uzun yaşamaması için yapılandırılmış eşzamanlılık `nursery` kapsamı içinde üç işbirlikçi görevi — TX paket birleştirme ve hız düzenleme, RX paket şifre çözme ve çerçeve dağıtımı ile kayıp algılama / PTO zamanlaması — koordine eder:
+Her bağlantı; bağımsız görevler yerine tek bir iptal duyarlı `ConnectionPump.run` `loop` + `select` döngüsü (iptali, `sleep_until` ve `UdpRecvFuture` yapılarını çoklayarak) içinde TX paket birleştirme ve hız düzenlemeyi, RX paket şifre çözme ve çerçeve dağıtımını ve kayıp algılama / PTO zamanlayıcılarını yürütür:
 
 ```text
-┌──────────────────────── QuicConnection<OneRtt> ────────────────────────────┐
+┌─────────────────────── QuicConnectionSm<OneRtt> ───────────────────────────┐
 │                                                                             │
 │                    ┌─────────────────────┐                                  │
 │                    │ kayıp algılama zam. │<─── PTO / OnAck geri çağrıları   │
@@ -112,7 +112,7 @@ Her katmanı üç tasarım taahhüdü şekillendirir:
 
 1. **Denetimli protokol değişmezleri** — kurucular ve durum geçişleri ACK aralığı ayrıklığını (`AckRanges`), yol doğrulaması öncesi yükseltme karşıtı sınırları (`sent <= 3 * received`), etkin CID üst sınırlarını (`CidPool`), NewReno asgari tıkanıklık penceresini (`2 * MAX_DATAGRAM_SIZE`) ve RFC 9000 §18.2 aktarım parametresi sınırlarını zorlar.
 2. **Türlendirilmiş evre geçişleri** — `QuicConnectionSm<S>`, el sıkışma tamamlanmadan 1-RTT çerçevelerinin yayımlanamaması için önceki durumu tüketerek `Initial`, `Handshake`, `OneRtt`, `Closing` ve `Draining` boyunca ilerler.
-3. **Yapılandırılmış eşzamanlılık** — TX, RX ve kurtarma zamanlayıcıları tek bir bağlantı kapsamını paylaşır ve kapatmada birlikte iptal edilir.
+3. **Tek döngülü iptal** — `ConnectionPump.run`, kapatmanın üçünü de birlikte temiz biçimde durdurması için bir `CancellationToken` ile korunan tek bir `select` döngüsünde TX, RX ve kurtarma zamanlayıcılarını işbirlikçi olarak yürütür.
 
 ### Akış yeniden birleştirme ve CID döndürme {#stream-reassembly-and-cid-rotation}
 
@@ -160,13 +160,13 @@ async fn quic_echo(peer: &SocketAddr) -> Result<List<Byte>, QuicError> {
 }
 ```
 
-`core.net.quic.api` ek olarak uç nokta seçenek oluşturucularını (`QuicClientOptions`, `QuicServerOptions`) ve bölünmüş akış yarılarını (`QuicApiStream.into_halves()` -> akış kimliğini koruyan `(QuicSendStream, QuicRecvStream)`) sağlar. Seçenek oluşturucuları `transport_params()` sunar (1 MiB istemci bağlantı penceresi, 10 MiB sunucu bağlantı penceresi).
+`core.net.quic.api` ek olarak uç nokta seçenek oluşturucularını (`QuicClientOptions`, `QuicServerOptions`) ve bölünmüş akış yarılarını (`QuicApiStream.into_halves()` -> akış kimliğini koruyan `(QuicSendStream, QuicRecvStream)`) sağlar. Seçenek oluşturucuları `transport_params()` sunar (1 MiB istemci bağlantı penceresi, 10 MiB sunucu bağlantı penceresi); `core.net.quic.api` içindeki `QuicClient.connect` ve `QuicServer.bind` yöntemlerinin şu anda `Result.Err(...)` döndüren bağlanmamış taslaklar (stub) olduğuna dikkat edin (`core.net.quic.{QuicConnection, QuicListener}` ya da `connection_sm` + `RealUdpTransport` / `ServerListener` kullanın).
 
 Aktarım katmanında:
 
-- `RealUdpTransport.bind` bir UDP adresine bağlanır (`0` portuna bağlandığında `local_addr()` atanan geçici portu döndürür), tam datagramlar üretir (`bytes()`, `peer_address()`, `ecn()`), `max_datagram_size()` değerini aşan datagramları `TransportError.TooLarge` ile reddeder ve `close()` sırasında portu serbest bırakır. Linux üzerinde `core.net.quic.transport.batch_io`, `recvmmsg`/`sendmmsg` toplu işleme sunar.
+- `RealUdpTransport.bind` bir UDP adresine bağlanır (`0` portuna bağlandığında `local_addr()` atanan geçici portu döndürür), tam datagramlar üretir (`bytes()`, `peer_address()`, `ecn()`), `max_datagram_size()` değerini aşan datagramları `TransportError.TooLarge` ile reddeder ve `close()` sırasında portu serbest bırakır. `core.net.quic.transport.batch_io` toplu UDP arayüzünü (`RealBatchUdp`, `BatchCapabilities`) tanımlar; ancak Linux `recvmmsg`/`sendmmsg` çekirdek kancaları şu anda bağlanmamıştır ve tek datagramlı G/Ç'ye geri düşer.
 - `ServerListener.bind`, tek bir UDP soketini `receive_one().await` ve `accept().await` aracılığıyla gelen bağlantılar arasında çoklar ve özgün DCID ya da sunucunun seçtiği SCID adresine gönderilen yeniden iletilmiş istemci Initial paketlerini yönlendirir.
-- `SimNetwork`, benzetim testleri için yapılandırılabilir kayıp, yeniden sıralama ve gecikmeye sahip deterministik bir bellek içi datagram ağı sağlar.
+- `SimNetwork`, benzetim testleri için yapılandırılabilir paket kaybına sahip deterministik bir bellek içi datagram ağı sağlar (`with_reorder_rate_bp` değeri `SimNetwork` üzerinde saklanır; ancak yeniden sıralama ve gecikme benzetimi henüz `SimUdpTransport` içinde uygulanmamaktadır).
 
 :::note{title="Dinamik TLS kimlik bilgileri için yorumlayıcı notu"}
 `ServerListener` üzerindeki son sunucu oturumunu serbest bırakmak, UDP portu serbest bırakıldıktan sonra kutulanmış bir TLS kimlik bilgisinde şu anda bir yok etme hatası bildirebilir.
@@ -174,7 +174,7 @@ Aktarım katmanında:
 
 ## `connection_sm` katmanına inme {#dropping-down-to-connectionsm}
 
-QUIC'i özel bir datagram katmanıyla veya `SimNetwork` ile tümleştirirken `core.net.quic.connection_sm` kullanın. `QuicConnectionSm<S>` tüketen geçişlerle (`promote_to_handshake`, `promote_to_app`, `close`, `recv_peer_close`) ilerler. `HandshakeDriver`, TLS parçalarını `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))` aracılığıyla alır ve doğrulanmış tamamlanmayı `completion()` ile sunar.
+QUIC'i özel bir datagram katmanıyla veya `SimNetwork` ile tümleştirirken `core.net.quic.connection_sm` kullanın. `QuicConnectionSm<S>` tüketen geçişlerle (`promote_to_handshake`, `promote_to_app`, `close`, `recv_peer_close`) ilerler. `core.net.quic.connection_sm.handshake_driver.HandshakeDriver`, TLS parçalarını `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))` aracılığıyla alır (`CryptoChunk`, `core.net.quic.connection_sm.dispatch` içinde yer alır) ve doğrulanmış tamamlanmayı `completion()` ile sunar.
 
 | Olay döngüsü adımı | Giriş noktası |
 | --- | --- |
@@ -236,7 +236,7 @@ Uç nokta örnekleri bağlantı etiketi taşımaz; toplanmış bağlantı örnek
 | `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
 | `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
 | `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
-| `core.net.quic.{packet, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.{packet, stream, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 
 ## Ayrıca bkz. {#see-also}
 

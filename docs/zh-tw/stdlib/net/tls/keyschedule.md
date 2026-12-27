@@ -6,7 +6,7 @@ status: unverified
 status_detail: "金鑰排程原語與分段密鑰型別已實作於 core.net.tls13.keyschedule；專屬的 core-tests 覆蓋率尚未記錄於 INVENTORY.md 中。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "20241c4cbe7af27c"
+canonicalSha256: "e0584f66ddc3df48"
 slug: "/zh-tw/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -164,17 +164,17 @@ iv  = HKDF-Expand-Label(traffic_secret, "iv",  "", 12)
 next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-各方向上的金鑰更新不變量：
+由工作階段／呼叫端追蹤的 RFC 8446 §4.6.3 金鑰更新協定不變量（`TrafficSecret.next_generation()` 會衍生下一個密鑰而不儲存世代計數器）：
 
-- 每個方向的世代計數器單調遞增（`generation + 1`）。
-- 傳送與接收之間的世代差距維持在至多 `1`。
-- 安裝新世代的 `AeadState` 時，逐記錄序號計數器重設為 `0`。
+- 每個方向的世代皆單調遞增（`generation + 1`）。
+- 傳送與接收世代之間維持至多相差 `1`。
+- 透過 `AeadState.new` 安裝新世代的 `AeadState` 時，會將逐記錄序號計數器重設為 `0`。
 
 ### `Finished` MAC 金鑰與匯出器（§4.4.4、§7.5） {#finished-mac-key-and-exporters-4-4-4-7-5}
 
 - `TrafficSecret.finished_key()` 展開 `"finished"` 以產生供 `Finished` 驗證使用的 HMAC 金鑰。
 - `MasterSecret.exporter_master(&transcript_after_server_fin)` 與 `EarlySecret.early_exporter_master(&transcript_after_ch)` 暴露 RFC 8446 §7.5 匯出器主密鑰，供 RFC 5705 金鑰素材匯出器（`derive_secret_with_empty_transcript` + `hkdf_expand_label`）使用。
-- QUIC 封包保護**不會**使用 RFC 5705 匯出器：依 RFC 9001 §5.1，`core.net.quic.connection_sm.keys.derive_space_keys` 直接以 `"quic key"`、`"quic iv"`、`"quic hp"` 與 `"quic ku"` 展開 TLS 1.3 `TrafficSecret`。
+- QUIC 封包保護**不會**使用 RFC 5705 匯出器：依 RFC 9001 §5.1，`core.net.quic.connection_sm.keys.derive_space_keys` 直接以 `"quic key"`、`"quic iv"` 與 `"quic hp"` 展開 TLS 1.3 `TrafficSecret`，而 `rotate_space_keys` 則先以 `"quic ku"` 推進密鑰，再衍生下一個金鑰與 IV。
 
 ## 延伸閱讀 {#see-also}
 

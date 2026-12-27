@@ -35,11 +35,11 @@ RFC 9001 §A.1 test vector for client DCID `0x8394c8f03e515708`:
 | `client_initial_iv` | `fa044b2f42a3fd3b46fb255c` |
 | `client_initial_hp` | `9f50449e04a0e810283a1e9933adedd2` |
 
-`derive_initial_secrets(dcid)` accepts the original DCID; call `client_packet_keys()` or `server_packet_keys()` to obtain directional `Result<QuicSpaceKeys, QuicKeyError>`.
+`derive_initial_secrets(dcid)` accepts the original DCID and returns `Result<InitialSecrets, HkdfError>`; call `client_packet_keys()` or `server_packet_keys()` on the unwrapped `InitialSecrets` to obtain directional `Result<QuicSpaceKeys, QuicKeyError>`.
 
 ## Per-packet AEAD (§5.3)
 
-Initial packets always use `AES-128-GCM`. For Handshake and 1-RTT traffic, `derive_space_keys(secret, suite)` takes a TLS 1.3 `TrafficSecret` and negotiated `AeadKind`, supporting `Aes128Gcm`, `Aes256Gcm`, and `ChaCha20Poly1305` (other algorithms return `QuicKeyError.UnsupportedAlgorithm`).
+Initial packets always use `AES-128-GCM`. For Handshake and 1-RTT traffic, `derive_space_keys(&secret, &suite)` borrows a TLS 1.3 `&TrafficSecret` and negotiated `&AeadKind`, supporting `Aes128Gcm`, `Aes256Gcm`, and `ChaCha20Poly1305` (other algorithms return `QuicKeyError.UnsupportedAlgorithm`).
 
 ```text
 nonce      = iv XOR pad_left_64(packet_number, 12 bytes)
@@ -55,7 +55,7 @@ After each inbound packet, the connection pump installs newly available Handshak
 After AEAD sealing, QUIC masks the first header byte and packet-number bytes using a 5-byte mask derived from a 16-byte ciphertext sample:
 
 ```text
-sample = ciphertext[pn_offset + 4 .. pn_offset + 20]   // 16 bytes
+sample = wire[pn_offset + 4 .. pn_offset + 20]         // 16 bytes
 mask   = first 5 bytes of:
            AES-128-ECB / AES-256-ECB(hp_key, sample)   // AES suites
            ChaCha20(hp_key, counter = u32_le(sample[0..4]),
@@ -80,7 +80,7 @@ fn protect_header(
     pn_len: Int,
 ) {
     let mask: HpMask = compute_hp_mask(hp_key, sample);
-    apply_hp_mask(wire, true, pn_offset, pn_len, &mask);
+    apply_hp_mask(wire.as_mut_slice(), true, pn_offset, pn_len, &mask);
 }
 
 fn main() {
@@ -121,7 +121,7 @@ key_{N+1}    = HKDF-Expand-Label(secret_{N+1}, "quic key", "", key_len)
 iv_{N+1}     = HKDF-Expand-Label(secret_{N+1}, "quic iv",  "", 12)
 ```
 
-`core.net.quic.connection_sm.keys.rotate_space_keys(secret, current_keys)` returns `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` preserving the header-protection key. `core.net.quic.key_update.KeyUpdateSm` tracks `KeyPhaseUsage`, confidentiality limits, and integrity limits per RFC 9001 §6.6.
+`core.net.quic.connection_sm.keys.rotate_space_keys(&secret, &current_keys)` borrows `&TrafficSecret` and `&QuicSpaceKeys`, returning `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` while preserving the header-protection key. `core.net.quic.key_update.KeyUpdateSm` tracks `KeyPhaseUsage`, confidentiality limits, and integrity limits per RFC 9001 §6.6.
 
 ## `CRYPTO` stream reassembly
 

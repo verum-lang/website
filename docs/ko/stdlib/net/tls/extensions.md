@@ -6,7 +6,7 @@ status: unverified
 status_detail: "확장 코덱과 GREASE 헬퍼는 core.net.tls13.handshake.{extension, grease, psk} 및 core.net.tls13.cert_compress에 구현되어 있으며, named_group, sig_scheme 및 version 코드포인트 스위트는 stable 상태인 반면 확장 스위트는 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "7971f1aebf839107"
+canonicalSha256: "b33958831124cfc4"
 slug: "/ko/docs/stdlib/net/tls/extensions"
 ---
 
@@ -110,8 +110,10 @@ public type Extension is
 `Secp256r1`(`0x0017`), `Secp384r1`(`0x0018`), `Secp521r1`(`0x0019`),
 `X448`(`0x001E`), `Ffdhe2048`(`0x0100`), `Ffdhe3072`(`0x0101`),
 `Ffdhe4096`(`0x0102`) 및 `Unknown(UInt16)`의 코드포인트를 정의합니다.
-`NamedGroup.is_supported()`는 적극적으로 협상되는 그룹인 `X25519`,
-`Secp256r1` 및 `Secp384r1`에 대해 `true`를 반환합니다.
+`NamedGroup.is_supported()`는 `X25519`, `Secp256r1` 및 `Secp384r1`에 대해
+`true`를 반환하며, `LocalDhePool`과 `compute_dhe`는 현재 `X25519`와
+`Secp256r1`에 대해서만 키 교환을 수행합니다(`Secp384r1`을 전달하면
+`TlsError.IllegalParameter`를 반환함).
 
 ## `signature_algorithms` 대 `signature_algorithms_cert` (§4.2.3) {#signaturealgorithms-vs-signaturealgorithmscert-4-2-3}
 

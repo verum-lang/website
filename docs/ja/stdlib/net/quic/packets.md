@@ -6,13 +6,13 @@ status: unverified
 status_detail: "パケットヘッダコーデック、結合（coalescing）、および TX/RX パイプラインは core.net.quic.packet および core.net.quic.connection_sm.{tx, rx, coalesce, retry} に実装されています。パケットスイートは現在 INVENTORY.md 上で未検証（unverified）です。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "fdaec859f26f55fa"
+canonicalSha256: "c9b2677ecb77e18d"
 slug: "/ja/docs/stdlib/net/quic/packets"
 ---
 
 # QUIC パケット — RFC 9000 §17 {#quic-packets-rfc-9000-17}
 
-平文パケットコーデックは `core.net.quic.packet` にあり、`Packet` 直和型（`Long(LongPacket)`、`Short(ShortHeader)`、`VersionNegotiation { dcid, scid, versions }`）とともに `parse_long`、`parse_short`、`encode_packet_number_len`、および `decode_packet_number` を公開します。AEAD シールとヘッダ保護を組み合わせた保護付き TX、RX、結合（coalescing）、および Retry パイプラインは `core.net.quic.connection_sm.{tx, rx, coalesce, retry}` にあります。
+平文パケットコーデックは `core.net.quic.packet` にあり、`Packet` 直和型（`Long(LongPacket)`、`Short(ShortHeader)`、`VersionNegotiation { .. }`）とともに `parse_long`、`parse_short`、`encode_packet_number_len`、および `decode_packet_number` を公開します（`LongHeader`、`LongBody`、`LongPacket`、`ShortHeader`、および `Packet.VersionNegotiation` のすべてのフィールドは `core.net.quic.packet` に非公開です）。AEAD シールとヘッダ保護を組み合わせた保護付き TX、RX、結合（coalescing）、および Retry パイプラインは `core.net.quic.connection_sm.{tx, rx, coalesce, retry}` にあります。
 
 ## ロングヘッダパケット (§17.2) {#long-header-packets-17-2}
 
@@ -46,7 +46,7 @@ slug: "/ja/docs/stdlib/net/quic/packets"
 | `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
 | `11` | `Retry` | `0xF0`（パケット番号なし） |
 
-予約ビット `RR` はヘッダ保護解除後に `0` でなければなりません。非ゼロの予約ビットは `TransportErrorCode.PROTOCOL_VIOLATION` で接続をクローズすることを要求します。
+RFC 9000 §17.2 に従い、予約ビット `RR` はヘッダ保護解除後に `0` でなければなりません（非ゼロのビットに対しては `TransportErrorCode.PROTOCOL_VIOLATION`；HP 解除後の予約ビットおよび固定ビットの検証は、`packet.vr` / `rx.vr` ではまだ自動的には強制されていません）。
 
 ### Initial、Handshake、および 0-RTT (§17.2.2–§17.2.4) {#initial-handshake-and-0-rtt-17-2-2-17-2-4}
 
@@ -111,7 +111,7 @@ QUIC v1 Retry パケットは、サーバーが選択した送信元 CID、不�
 
 ```text
 range_of_interest = 2 * (pn - largest_acked)
-pn_nbits = ceil(log2(range_of_interest))
+pn_nbits = floor(log2(range_of_interest)) + 1   // RFC 9000 §A.2
 pn_len   = (pn_nbits + 7) / 8
 ```
 
@@ -128,7 +128,7 @@ frames: List<QuicFrame>
   -> ワイヤデータグラム
 ```
 
-- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` および `ShortPacketInput.new` は CID、フレーム、および方向別の `QuicSpaceKeys` を借用し、`build_long_packet` または `build_short_packet` へ渡します。短いペイロード（1 バイト PN + 1 バイト `PING` など）では 16 バイトのヘッダ保護サンプルを確保するために `PADDING` が必要です。`>= 2⁶²` のパケット番号は `TxError.InvalidPacketNumber` で失敗し、`LongPacketType.Retry` を渡すと `TxError.InvalidLongPacketType` を返します。
+- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` および `ShortPacketInput.new` は CID、フレーム、および方向別の `QuicSpaceKeys` を借用し、`build_long_packet` または `build_short_packet` へ渡します。短いペイロード（1 バイト PN + 1 バイト `PING` など）は、`PADDING` を手動で追加しなくても 16 バイトのヘッダ保護サンプルを確保できるよう、`encode_frames` によって少なくとも `4 - pn_len` バイトまで自動的にパディングされます。`>= 2⁶²` のパケット番号は `TxError.InvalidPacketNumber` で失敗し、`LongPacketType.Retry` を渡すと `TxError.InvalidLongPacketType` を返します。
 - **結合 (`core.net.quic.connection_sm.coalesce`)**: `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` エントリを `CoalescePlan.new(version, dcid, scid, packets, pad_to)` に渡し、`assemble(&plan)` を呼び出します。ショートヘッダパケットは最大 1 つのみ、かつ末尾にのみ配置できます（`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`）。`pad_to` は最後のパケットの認証済みペイロード内に `PADDING` を追加することで、最大 `MAX_PLPMTU` までの最小データグラム長を設定します（非ゼロの `pad_to` を伴う空のプランは `CoalesceError.InvalidDatagramSize` を返します）。
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` と `parse_short_packet` は `Result<InboundPacket, RxError>` を返します。`InboundPacket.consumed()` はすべてのバリアントにわたって消費されたワイヤバイト数を報告し、`InboundLongPacket` と `InboundShortPacket` は `packet_number()` と `payload()` を公開します。タグ検証の失敗は `RxError.AeadFailure` を返します。
 

@@ -90,7 +90,7 @@ public type Extension is
     | KeyShareHelloRetryRequest { public(in core.net.tls13.handshake) selected_group: NamedGroup };
 ```
 
-`NamedGroup` (`core.net.tls13.named_group`, RFC 8446 §4.2.7) defines codepoints for `X25519` (`0x001D`), `Secp256r1` (`0x0017`), `Secp384r1` (`0x0018`), `Secp521r1` (`0x0019`), `X448` (`0x001E`), `Ffdhe2048` (`0x0100`), `Ffdhe3072` (`0x0101`), `Ffdhe4096` (`0x0102`), and `Unknown(UInt16)`. `NamedGroup.is_supported()` returns `true` for the actively negotiated groups: `X25519`, `Secp256r1`, and `Secp384r1`.
+`NamedGroup` (`core.net.tls13.named_group`, RFC 8446 §4.2.7) defines codepoints for `X25519` (`0x001D`), `Secp256r1` (`0x0017`), `Secp384r1` (`0x0018`), `Secp521r1` (`0x0019`), `X448` (`0x001E`), `Ffdhe2048` (`0x0100`), `Ffdhe3072` (`0x0101`), `Ffdhe4096` (`0x0102`), and `Unknown(UInt16)`. `NamedGroup.is_supported()` returns `true` for `X25519`, `Secp256r1`, and `Secp384r1`; `LocalDhePool` and `compute_dhe` currently perform key exchange for `X25519` and `Secp256r1` (passing `Secp384r1` returns `TlsError.IllegalParameter`).
 
 ## `signature_algorithms` vs `signature_algorithms_cert` (§4.2.3)
 

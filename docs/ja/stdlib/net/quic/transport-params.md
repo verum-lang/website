@@ -6,7 +6,7 @@ status: unverified
 status_detail: "トランスポートパラメータのエンコード、デコード、および RFC 9000 §18.2 境界チェックは core.net.quic.transport_params に実装されています。core-tests/net/quic/transport_params は現在 INVENTORY.md 上では未検証です。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "bb531e0e09d8f7f1"
+canonicalSha256: "c95546fdbee2fb3a"
 slug: "/ja/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -70,25 +70,25 @@ fn main() {
 
 ```verum
 public type TransportParams is {
-    original_destination_connection_id: Maybe<ConnectionId>,
-    max_idle_timeout_ms:                 UInt64,
-    stateless_reset_token:               Maybe<[Byte; 16]>,
-    max_udp_payload_size:                UInt64,
-    initial_max_data:                    UInt64,
-    initial_max_stream_data_bidi_local:  UInt64,
-    initial_max_stream_data_bidi_remote: UInt64,
-    initial_max_stream_data_uni:         UInt64,
-    initial_max_streams_bidi:            UInt64,
-    initial_max_streams_uni:             UInt64,
-    ack_delay_exponent:                  UInt8,
-    max_ack_delay_ms:                    UInt64,
-    disable_active_migration:            Bool,
-    preferred_address:                   Maybe<PreferredAddress>,
-    active_connection_id_limit:          UInt64,
-    initial_source_connection_id:        Maybe<ConnectionId>,
-    retry_source_connection_id:          Maybe<ConnectionId>,
-    max_datagram_frame_size:             Maybe<UInt64>,
-    grease_quic_bit:                     Bool,
+    pub(in core.net.quic) original_destination_connection_id: Maybe<ConnectionId>,
+    pub(in core.net.quic) max_idle_timeout_ms:                 UInt64,
+    pub(in core.net.quic) stateless_reset_token:               Maybe<[Byte; 16]>,
+    pub(in core.net.quic) max_udp_payload_size:                UInt64,
+    pub(in core.net.quic) initial_max_data:                    UInt64,
+    pub(in core.net.quic) initial_max_stream_data_bidi_local:  UInt64,
+    pub(in core.net.quic) initial_max_stream_data_bidi_remote: UInt64,
+    pub(in core.net.quic) initial_max_stream_data_uni:         UInt64,
+    pub(in core.net.quic) initial_max_streams_bidi:            UInt64,
+    pub(in core.net.quic) initial_max_streams_uni:             UInt64,
+    pub(in core.net.quic) ack_delay_exponent:                  UInt8,
+    pub(in core.net.quic) max_ack_delay_ms:                    UInt64,
+    pub(in core.net.quic) disable_active_migration:            Bool,
+    pub(in core.net.quic) preferred_address:                   Maybe<PreferredAddress>,
+    pub(in core.net.quic) active_connection_id_limit:          UInt64,
+    pub(in core.net.quic) initial_source_connection_id:        Maybe<ConnectionId>,
+    pub(in core.net.quic) retry_source_connection_id:          Maybe<ConnectionId>,
+    pub(in core.net.quic) max_datagram_frame_size:             Maybe<UInt64>,
+    pub(in core.net.quic) grease_quic_bit:                     Bool,
 };
 ```
 

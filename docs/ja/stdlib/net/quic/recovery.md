@@ -6,7 +6,7 @@ status: unverified
 status_detail: "損失検出、RTT 推定、輻輳制御器（NewReno、CUBIC、BBR）、ペーサー、および PmtuTracker は core.net.quic.{recovery, pacer, path_mtu, ack_ranges} に実装されています。これらのスイートは INVENTORY.md において unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "d103d8dd66fd1ec9"
+canonicalSha256: "9081875b8c01733e"
 slug: "/ja/docs/stdlib/net/quic/recovery"
 ---
 
@@ -51,6 +51,7 @@ fn main() {
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
 
+// すべてのフィールドはプライベートであり、`PnSpace` メソッドを通じてアクセスします。
 public type PnSpace is {
     kind:                   PnSpaceKind,
     next_pn:                UInt64,
@@ -137,7 +138,7 @@ public type CongestionCtrl is protocol {
 };
 ```
 
-`NewReno.new()`、`Cubic.new()`、および `Bbr.new()` はすべて `CongestionCtrl` を実装しており、`&mut dyn CongestionCtrl` として `LossDetection` および `AssemblyBudget.from_caps` へ渡すことができます。
+`NewReno.new()`、`Cubic.new()`、および `Bbr.new()` はすべて `CongestionCtrl` を実装しています。`LossDetection` メソッドには `&mut dyn CongestionCtrl` として、`AssemblyBudget.from_caps` には共有の `&dyn CongestionCtrl` として渡します。
 
 ### `NewReno`（§7） {#newreno-7}
 
@@ -153,6 +154,7 @@ public type CongestionCtrl is protocol {
 `Pacer` は輻輳ウィンドウの送信適格性とバースト的なパケット送出を分離します。
 
 ```verum
+// すべてのフィールドはプライベートであり、`Pacer` メソッドを通じてアクセスします。
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,

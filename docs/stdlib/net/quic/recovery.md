@@ -47,6 +47,7 @@ Each encryption space (`PnSpaceKind.Initial`, `PnSpaceKind.Handshake`, `PnSpaceK
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
 
+// All fields are private and accessed through `PnSpace` methods.
 public type PnSpace is {
     kind:                   PnSpaceKind,
     next_pn:                UInt64,
@@ -133,7 +134,7 @@ public type CongestionCtrl is protocol {
 };
 ```
 
-`NewReno.new()`, `Cubic.new()`, and `Bbr.new()` all implement `CongestionCtrl` and can be passed as `&mut dyn CongestionCtrl` to `LossDetection` and `AssemblyBudget.from_caps`.
+`NewReno.new()`, `Cubic.new()`, and `Bbr.new()` all implement `CongestionCtrl`; pass them as `&mut dyn CongestionCtrl` to `LossDetection` methods and as a shared `&dyn CongestionCtrl` to `AssemblyBudget.from_caps`.
 
 ### `NewReno` (§7)
 
@@ -149,6 +150,7 @@ Constants in `core.net.quic.recovery.cc`: `MAX_DATAGRAM_SIZE = 1200`, `INITIAL_W
 `Pacer` decouples congestion-window eligibility from bursty packet transmission:
 
 ```verum
+// All fields are private and accessed through `Pacer` methods.
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,

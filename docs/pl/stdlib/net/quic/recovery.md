@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Wykrywanie utraty, szacowanie RTT, kontrolery przeciążenia (NewReno, CUBIC, BBR), pacer oraz PmtuTracker są zaimplementowane w core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; zestawy te pozostają niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "d103d8dd66fd1ec9"
+canonicalSha256: "9081875b8c01733e"
 slug: "/pl/docs/stdlib/net/quic/recovery"
 ---
 
@@ -56,6 +56,7 @@ zakresy ACK, liczniki ECN oraz monotoniczne numery pakietów:
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
 
+// Wszystkie pola są prywatne i dostępne poprzez metody `PnSpace`.
 public type PnSpace is {
     kind:                   PnSpaceKind,
     next_pn:                UInt64,
@@ -155,9 +156,9 @@ public type CongestionCtrl is protocol {
 };
 ```
 
-`NewReno.new()`, `Cubic.new()` i `Bbr.new()` implementują `CongestionCtrl`
-i mogą być przekazywane jako `&mut dyn CongestionCtrl` do `LossDetection`
-oraz `AssemblyBudget.from_caps`.
+`NewReno.new()`, `Cubic.new()` i `Bbr.new()` implementują `CongestionCtrl`;
+przekazuj je jako `&mut dyn CongestionCtrl` do metod `LossDetection`
+oraz jako współdzielone `&dyn CongestionCtrl` do `AssemblyBudget.from_caps`.
 
 ### `NewReno` (§7) {#newreno-7}
 
@@ -182,6 +183,7 @@ strata zmniejsza `cwnd` o połowę aż do minimum `MIN_WINDOW_BYTES`, ustawia
 pakietów:
 
 ```verum
+// Wszystkie pola są prywatne i dostępne poprzez metody `Pacer`.
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,

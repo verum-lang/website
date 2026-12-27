@@ -59,7 +59,7 @@ TLS 1.3 in Verum emphasizes two structural properties:
 | --- | --- | --- |
 | Record layer | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
 | Key schedule | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
-| Handshake state machines | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| Handshake state machines | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `ClientConfig` (alias of `client_sm.Tls13ClientConfig`), `ServerConfig`, `Transcript`, `HandshakeMessage` |
 | Typed sessions | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
 | Cipher suites | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
 | Named groups | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
@@ -101,7 +101,7 @@ fn client_config(
 }
 ```
 
-`TlsClient.new(config)` starts the handshake and returns `(TlsClient<Handshaking>, List<Byte>)` containing the outbound `ClientHello` handshake bytes. Feed each decoded peer handshake message to `progress(&inbound)`. Call `take_pending()` on the session returned inside either `Progress.Continue` or `Progress.Done` to drain queued outbound handshake bytes once; the final client flight carries `Finished`, which the record layer protects under the client handshake traffic key before sending application data ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
+`TlsClient.new(config)` starts the handshake and returns `Result<(TlsClient<Handshaking>, List<Byte>), TlsError>` carrying the outbound `ClientHello` handshake bytes. Feed each decoded peer handshake message to `progress(self, &inbound) -> Result<Progress, TlsError>` (consuming the current handle). Call `take_pending()` on the session returned inside either `Progress.Continue` or `Progress.Done` to drain queued outbound handshake bytes once; the final client flight carries `Finished`, which the record layer protects under the client handshake traffic key before sending application data ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
 
 An established `TlsClient<Established>` or `TlsServer<Established>` exposes `write(&mut self, data: &[Byte])` and `recv(&mut self, wire: &[Byte])`. `TlsServer<Closed>.connected_summary()` borrows the negotiation summary for the lifetime of the closed server. Both X25519 key exchange and Ed25519 signing/verification (`core.security.ecc.ed25519`) run in pure Verum without external C cryptographic libraries.
 
@@ -167,7 +167,7 @@ The module architecture enforces these core RFC 8446 invariants across its types
 
 ## 0-RTT and session resumption
 
-After receiving the client's `Finished`, a server may issue one or more `NewSessionTicket` messages via `core.net.tls13.handshake.ticket_issuer`. On an established client, `recv` exposes the latest post-handshake event through `last_post_handshake()`. When that returns `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, take ownership of the ticket before processing the next post-handshake message or calling `close()` (which clears pending events).
+After receiving the client's `Finished`, a server may issue one or more `NewSessionTicket` messages via `core.net.tls13.handshake.ticket_issuer`. On an established client, `recv` exposes the latest post-handshake event through `last_post_handshake()`. When that returns `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, take ownership of the ticket before processing the next post-handshake message or calling `close()` (which transitions to `TlsClient<Closed>`, where `last_post_handshake()` is no longer exposed).
 
 `TlsClient.new(config)` always starts a fresh 1-RTT handshake; a public resumed-client constructor that presents a saved ticket and sends early application data is not yet exposed on `TlsClient`. Server-side PSK verification (`core.net.tls13.handshake.resume_verify.verify_offered_psks`) and 0-RTT anti-replay (`ReplayCache` rotating Bloom filters and single-use ticket tracking) are available as sans-I/O components.
 

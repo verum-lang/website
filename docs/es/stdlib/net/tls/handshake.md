@@ -6,7 +6,7 @@ status: unverified
 status_detail: "La máquina de estados del handshake, el códec de mensajes y los módulos de reanudación están implementados en core.net.tls13.handshake; las suites core-tests/net/tls13/handshake permanecen actualmente sin verificar en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/es/docs/stdlib/net/tls/handshake"
 ---
 
@@ -104,7 +104,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-Requisitos de compatibilidad con middleboxes aplicados por el codificador:
+Requisitos de compatibilidad con middleboxes rellenados por `ClientSm` y validados en `ServerHello` (`encode_client_hello` escribe los campos tal como se proporcionan):
 
 - `legacy_version` es siempre `0x0303`; TLS 1.3 (`0x0304`) se negocia en la extensión `supported_versions`.
 - `legacy_compression_methods` es siempre `[0x00]`.
@@ -215,7 +215,7 @@ cumplir esta regla.
 ## Mensajes posteriores al handshake y reanudación por ticket {#post-handshake-messages-and-ticket-resumption}
 
 - **`KeyUpdate` (§4.6.3)**: rota las claves de tráfico de aplicación mediante `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)`.
-- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` toman una marca de tiempo Unix sin signo (segundos) como argumento final, autentican la vigencia, la máscara de edad, el momento de emisión y el límite de datos tempranos dentro del ticket cifrado usando entropía fresca del SO (fallando de forma cerrada ante un fallo de entropía) y limitan la vigencia a 7 días (una vigencia de `0` desactiva la reanudación).
+- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` toman una marca de tiempo Unix sin signo (segundos) como argumento final, autentican la vigencia, la máscara de edad, el momento de emisión y el límite de datos tempranos dentro del ticket cifrado usando entropía fresca del SO (fallando de forma cerrada ante un fallo de entropía) y rechazan `lifetime_seconds > 604_800` (7 días) con `IssueError.Ticket(TicketError.MalformedTicket)` (una vigencia de `0` desactiva la reanudación).
 - **Estado de reanudación del cliente (`handshake.resumption`)**: `client_session_from_nst` construye una `ClientSession` registrando el tiempo monotónico local de recepción; `offer_identity(now)` calcula la identidad opaca y la edad ofuscada del ticket.
 - **Verificación de PSK en el servidor (`handshake.resume_verify`)**: `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` devuelve `Result<ResumedSession, ResumeVerifyError>`, exponiendo `selected_identity()` (índice basado en 0) y `early_data_limit()`. Una desviación de edad superior a 10 segundos permite la reanudación 1-RTT con un límite de datos tempranos de cero; solo el índice de identidad `0` puede recibir datos tempranos, y los servidores aún deben aplicar protección contra repeticiones (`core.net.tls13.handshake.zero_rtt_antireplay`). Las discrepancias de vinculador fallan con `ResumeVerifyError.BinderMismatch`, y se omiten los tickets caducados, con fecha futura o heredados sin autenticar.
 

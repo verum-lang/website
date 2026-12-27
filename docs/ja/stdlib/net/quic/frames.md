@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.quic.frame は core-tests/net/quic/frame に部分的なコーデックカバレッジを持ちます。ここで説明している ACK 範囲およびストリーム組み立てヘルパーは unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "f78dc80a64466cfc"
+canonicalSha256: "da9536e8f69ff16d"
 slug: "/ja/docs/stdlib/net/quic/frames"
 ---
 
@@ -35,7 +35,10 @@ fn main() {
     encode_frame(&f, &mut wire);
     let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
     assert_eq(next_pos, wire.len());
-    assert_eq(decoded, f);
+    match decoded {
+        QuicFrame.MaxData(limit) => assert_eq(limit, 1_048_576_u64),
+        _ => panic("expected MaxData frame"),
+    }
     print(f"quic frame ok: {wire.len()} bytes\n");
 }
 ```
@@ -63,8 +66,8 @@ fn main() {
 | `0x1A` | `PATH_CHALLENGE` | はい | はい | RFC 9000 §19.17 |
 | `0x1B` | `PATH_RESPONSE` | はい | はい | RFC 9000 §19.18 |
 | `0x1C` | `CONNECTION_CLOSE`（トランスポート） | — | — | RFC 9000 §19.19 |
-| `0x1D` | `CONNECTION_CLOSE`（アプリケーション） | — | — | RFC 9000 §19.20 |
-| `0x1E` | `HANDSHAKE_DONE` | はい | — | RFC 9000 §19.21 |
+| `0x1D` | `CONNECTION_CLOSE`（アプリケーション） | — | — | RFC 9000 §19.19 |
+| `0x1E` | `HANDSHAKE_DONE` | はい | — | RFC 9000 §19.20 |
 | `0x30`/`0x31` | `DATAGRAM`（長さなし / 長さ付き） | はい | — | RFC 9221 |
 
 `QuicFrame` は 3 つの述語を公開しています：`is_ack_eliciting()`（`max_ack_delay` 以内にピアの ACK 義務を生じさせる）、`is_probing()`（RFC 9000 §9.1 に基づき未検証パスでの送信を許可する）、および `is_flow_controlled()`（`StreamFrame` のみ `true`）。
@@ -149,7 +152,7 @@ ACK Frame {
 
 ## `CONNECTION_CLOSE` {#connectionclose}
 
-2 つの異なる型バイトがトランスポートレベルのクローズとアプリケーションレベルのクローズを区別します（§19.19–§19.20）。
+2 つの異なる型バイトがトランスポートレベルのクローズとアプリケーションレベルのクローズを区別します（RFC 9000 §19.19）。
 
 ```text
 Transport (0x1C):   type(i) || error_code(i) || frame_type(i) || reason_len(i) || reason_bytes

@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: "core.net.quic — QUIC v1 전송 계층"
-description: "타입 지정 연결 단계, 구조적 동시성 펌프 및 교체 가능한 혼잡 제어를 갖춘 RFC 9000, RFC 9001, RFC 9002의 순수 Verum 구현."
+description: "타입 지정 연결 단계, 취소 인식 UDP 펌프 및 교체 가능한 혼잡 제어를 갖춘 RFC 9000, RFC 9001, RFC 9002의 순수 Verum 구현."
 status: regression-only
 status_detail: "버전, 연결 ID 및 오류 모듈은 인터프리터에서 stable 상태이고 프레임 코덱은 partial 상태입니다. 엄브렐러 QUIC 스위트는 regression-only이며 나머지 패킷, 복구 및 상태 머신 스위트는 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "484cb9003dbc26d8"
+canonicalSha256: "d90096aeead28b71"
 slug: "/ko/docs/stdlib/net/quic"
 ---
 
@@ -41,13 +41,13 @@ fn main() {
 | [RFC 9221](https://datatracker.ietf.org/doc/html/rfc9221) | Unreliable Datagram Extension to QUIC | `DATAGRAM` 프레임 (`0x30`/`0x31`) 및 `max_datagram_frame_size` |
 | [RFC 9438](https://datatracker.ietf.org/doc/html/rfc9438) | CUBIC for Fast Long-Distance Networks | `Cubic` 혼잡 제어기 |
 | [RFC 8899](https://datatracker.ietf.org/doc/html/rfc8899) | Packetization Layer Path MTU Discovery | `PmtuTracker` DPLPMTUD 상태 머신 |
-| [RFC 8999 §15](https://datatracker.ietf.org/doc/html/rfc8999) | Version-Independent Properties of QUIC | `version` 상수 및 GREASE 처리 |
+| [RFC 9000 §15](https://datatracker.ietf.org/doc/html/rfc9000#section-15) | 버전 상수 및 GREASE (RFC 9369 `VERSION_2`, RFC 8701 포함) | `version` 상수 및 GREASE 처리 |
 
 ## 모듈 구성 {#module-map}
 
 | 관심사 | 모듈 | 주요 타입 및 함수 |
 | --- | --- | --- |
-| 런타임 핸들 | `core.net.quic.{connection, stream}` | `QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`, `ConnectionEvent`, `StreamDirection` |
+| 런타임 핸들 | `core.net.quic` 및 `core.net.quic.{connection, stream}` | `QuicConfig` (루트), `QuicConnection`, `QuicListener`, `QuicStream`, `ConnectionEvent`, `StreamDirection` |
 | 오류 | `core.net.quic.error` | `QuicError`, `TransportErrorCode`, `ApplicationErrorCode` |
 | 버전 관리 | `core.net.quic.version` | `VERSION_1`, `VERSION_2`, `VERSION_NEGOTIATION`, `is_supported`, `is_greased` |
 | 연결 ID | `core.net.quic.connection_id` | `ConnectionId`, `MAX_CID_LEN`, `CidError` |
@@ -57,15 +57,15 @@ fn main() {
 | 프레임 코덱 | `core.net.quic.frame` | `QuicFrame` (24개 배리언트), `decode_frame`, `encode_frame`, `decode_all_frames` |
 | ACK 범위 | `core.net.quic.ack_ranges` | `AckRanges` (비중첩, 엄격 내림차순, 간격 ≥ 2) |
 | 전송 매개변수 | `core.net.quic.transport_params` | `TransportParams`, `PreferredAddress`, `encode`, `decode`, `bounds_ok` |
-| 암호화 | `core.net.quic.crypto` | Initial/Handshake/1-RTT AEAD, 헤더 보호, Retry 무결성 태그 |
+| 암호화 | `core.net.quic.crypto` 및 `core.net.quic.connection_sm.{keys, aead}` | Initial 비밀/키, 헤더 보호, Retry 태그 (`crypto`); Handshake/1-RTT 키 파생 및 `QuicSpaceKeys` AEAD (`connection_sm.{keys, aead}`) |
 | 경로 검증 | `core.net.quic.path` | `PathManager`, `PATH_CHALLENGE`/`PATH_RESPONSE`, 증폭 방지(anti-amplification) |
 | 경로 MTU 탐색 | `core.net.quic.path_mtu` | `PmtuTracker`, `PmtuState`, `BASE_PLPMTU`, `ETHERNET_PLPMTU`, `MAX_PLPMTU` |
 | 다중 경로 스케줄링 | `core.net.quic.multipath` | `PathSet`, `PathId`, `PerPathState`, `MultipathScheduler`, `WeightedScheduler`, `LowestRttScheduler` |
 | 스트림 상태 머신 | `core.net.quic.stream_sm` | `SendStream`, `RecvStream`, `ConnFlowControl` |
-| 연결 상태 머신 | `core.net.quic.connection_sm` | 타입 지정 단계(`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`), `HandshakeDriver`, `tx`, `rx`, `coalesce`, `retry` |
+| 연결 상태 머신 | `core.net.quic.connection_sm` | 타입 지정 단계(`Initial` → `Handshake` → `OneRtt` → `Closing` / `Draining`), `handshake_driver.HandshakeDriver`, `dispatch.CryptoChunk`, `tx`, `rx`, `coalesce`, `retry` |
 | 상태 비저장 리셋 | `core.net.quic.stateless_reset` | `StatelessResetKey`, `ResetTokenSet`, `build_stateless_reset`, `try_match_stateless_reset` |
 | 손실 및 복구 | `core.net.quic.recovery` | `LossDetection`, `RttEstimator`, `PnSpace`, `PnSpaceKind` |
-| 혼잡 제어 | `core.net.quic.recovery.cc.{new_reno, cubic, bbr}` | `CongestionCtrl` 프로토콜 + `NewReno`, `Cubic`, `Bbr` |
+| 혼잡 제어 | `core.net.quic.recovery.cc` | `CongestionCtrl` 프로토콜 + 재내보내기된 `NewReno`, `Cubic`, `Bbr` (`cc.{new_reno, cubic, bbr}`) |
 | 키 갱신 (RFC 9001 §6) | `core.net.quic.key_update` | `KeyUpdateSm`, `KeyUpdateError`, `confidentiality_limit`, `integrity_limit` |
 | 페이서 (RFC 9002 §7.7) | `core.net.quic.pacer` | 토큰 버킷 `Pacer`, `PacerDecision` |
 | 유휴 타이머 (RFC 9000 §10.1) | `core.net.quic.idle_timeout` | `IdleTimeoutTracker`, `TickResult`, `IdleTimeoutError` |
@@ -78,10 +78,10 @@ fn main() {
 
 ## 아키텍처 {#architecture}
 
-각 연결은 구조적 동시성 `nursery` 스코프 안에서 세 개의 협력 태스크—TX 패킷 조립 및 페이싱, RX 패킷 복호화 및 프레임 디스패치, 손실 탐지/PTO 타이밍—를 조율하므로 어떤 태스크도 연결보다 오래 살 수 없습니다:
+각 연결은 분리된 태스크 대신 단일 취소 인식 `ConnectionPump.run` `loop` + `select`(취소, `sleep_until`, `UdpRecvFuture`를 다중화) 내부에서 TX 패킷 조립 및 페이싱, RX 패킷 복호화 및 프레임 디스패치, 손실 탐지/PTO 타이머를 구동합니다:
 
 ```text
-┌──────────────────────── QuicConnection<OneRtt> ────────────────────────────┐
+┌─────────────────────── QuicConnectionSm<OneRtt> ───────────────────────────┐
 │                                                                             │
 │                    ┌─────────────────────┐                                  │
 │                    │ loss-detection timer │<─── PTO / OnAck callbacks       │
@@ -112,7 +112,7 @@ fn main() {
 
 1. **검사된 프로토콜 불변식** — 생성자와 상태 전이는 ACK 범위 서로소성(`AckRanges`), 증폭 방지 상한(경로 검증 전 `sent <= 3 * received`), 활성 CID 상한(`CidPool`), NewReno 최소 혼잡 윈도우(`2 * MAX_DATAGRAM_SIZE`), RFC 9000 §18.2 전송 매개변수 경계를 강제합니다.
 2. **타입 지정 단계 전이** — `QuicConnectionSm<S>`는 이전 상태를 소비하면서 `Initial`, `Handshake`, `OneRtt`, `Closing`, `Draining`으로 전진하므로 핸드셰이크 완료 전에는 1-RTT 프레임을 방출할 수 없습니다.
-3. **구조적 동시성** — TX, RX, 복구 타이머가 하나의 연결 스코프를 공유하며 종료 시 함께 취소됩니다.
+3. **단일 루프 취소** — `ConnectionPump.run`은 `CancellationToken`으로 보호되는 하나의 `select` 루프에서 TX, RX 및 복구 타이머를 협력적으로 구동하므로 종료 시 세 가지 모두가 깔끔하게 함께 중지됩니다.
 
 ### 스트림 재조립 및 CID 순환 {#stream-reassembly-and-cid-rotation}
 
@@ -160,13 +160,13 @@ async fn quic_echo(peer: &SocketAddr) -> Result<List<Byte>, QuicError> {
 }
 ```
 
-`core.net.quic.api`는 엔드포인트 옵션 빌더(`QuicClientOptions`, `QuicServerOptions`)와 스트림 ID를 보존하는 분할된 스트림 반쪽(`QuicApiStream.into_halves()` -> `(QuicSendStream, QuicRecvStream)`)을 추가로 제공합니다. 옵션 빌더는 `transport_params()`(클라이언트 연결 윈도우 1 MiB, 서버 연결 윈도우 10 MiB)를 노출합니다.
+`core.net.quic.api`는 엔드포인트 옵션 빌더(`QuicClientOptions`, `QuicServerOptions`)와 스트림 ID를 보존하는 분할된 스트림 반쪽(`QuicApiStream.into_halves()` -> `(QuicSendStream, QuicRecvStream)`)을 추가로 제공합니다. 옵션 빌더는 `transport_params()`(클라이언트 연결 윈도우 1 MiB, 서버 연결 윈도우 10 MiB)를 노출합니다. 참고로 `core.net.quic.api`의 `QuicClient.connect`와 `QuicServer.bind`는 현재 `Result.Err(...)`를 반환하는 미연결 스텁입니다(`core.net.quic.{QuicConnection, QuicListener}` 또는 `connection_sm` + `RealUdpTransport` / `ServerListener`를 사용하십시오).
 
 전송 계층에서:
 
-- `RealUdpTransport.bind`는 UDP 주소를 바인딩하며(포트 `0`에 바인딩하면 `local_addr()`이 할당된 임시 포트를 반환), 완성된 데이터그램(`bytes()`, `peer_address()`, `ecn()`)을 전달하고, `max_datagram_size()`를 초과하는 데이터그램은 `TransportError.TooLarge`로 거부하며, `close()` 시 포트를 해제합니다. Linux에서는 `core.net.quic.transport.batch_io`가 `recvmmsg`/`sendmmsg` 배칭을 노출합니다.
+- `RealUdpTransport.bind`는 UDP 주소를 바인딩하며(포트 `0`에 바인딩하면 `local_addr()`이 할당된 임시 포트를 반환), 완성된 데이터그램(`bytes()`, `peer_address()`, `ecn()`)을 전달하고, `max_datagram_size()`를 초과하는 데이터그램은 `TransportError.TooLarge`로 거부하며, `close()` 시 포트를 해제합니다. `core.net.quic.transport.batch_io`는 배치 UDP 인터페이스(`RealBatchUdp`, `BatchCapabilities`)를 정의하지만, Linux `recvmmsg`/`sendmmsg` 커널 훅은 현재 연결되어 있지 않아 단일 데이터그램 I/O로 폴백합니다.
 - `ServerListener.bind`는 `receive_one().await`와 `accept().await`를 통해 하나의 UDP 소켓을 수신 연결 전반에 다중화하여, 원래 DCID나 서버가 선택한 SCID 중 하나로 주소 지정된 재전송 클라이언트 Initial을 라우팅합니다.
-- `SimNetwork`는 시뮬레이션 테스트를 위해 손실, 재정렬 및 지연 시간을 구성할 수 있는 결정론적 인메모리 데이터그램 네트워크를 제공합니다.
+- `SimNetwork`는 시뮬레이션 테스트를 위해 패킷 손실을 구성할 수 있는 결정론적 인메모리 데이터그램 네트워크를 제공합니다(`with_reorder_rate_bp`는 `SimNetwork`에 저장되지만 재정렬 및 지연 시간 시뮬레이션은 아직 `SimUdpTransport`에 적용되지 않았습니다).
 
 :::note{title="동적 TLS 자격 증명에 대한 인터프리터 참고 사항"}
 `ServerListener`에서 마지막 서버 세션을 해제할 때 UDP 포트가 해제된 후 박싱된 TLS 자격 증명에서 소멸 오류가 보고될 수 있습니다.
@@ -174,7 +174,7 @@ async fn quic_echo(peer: &SocketAddr) -> Result<List<Byte>, QuicError> {
 
 ## `connection_sm`으로 내려가기 {#dropping-down-to-connectionsm}
 
-사용자 정의 데이터그램 계층이나 `SimNetwork`와 QUIC을 통합할 때는 `core.net.quic.connection_sm`을 사용하십시오. `QuicConnectionSm<S>`는 소비적 전이(`promote_to_handshake`, `promote_to_app`, `close`, `recv_peer_close`)를 통해 진행됩니다. `HandshakeDriver`는 `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))`를 통해 TLS 조각을 수집하고 `completion()`을 통해 검증된 완료 상태를 노출합니다.
+사용자 정의 데이터그램 계층이나 `SimNetwork`와 QUIC을 통합할 때는 `core.net.quic.connection_sm`을 사용하십시오. `QuicConnectionSm<S>`는 소비적 전이(`promote_to_handshake`, `promote_to_app`, `close`, `recv_peer_close`)를 통해 진행됩니다. `core.net.quic.connection_sm.handshake_driver.HandshakeDriver`는 `receive_crypto_chunk(CryptoChunk.new(space, offset, bytes))`를 통해 TLS 조각을 수집하고(`CryptoChunk`는 `core.net.quic.connection_sm.dispatch`에 위치함) `completion()`을 통해 검증된 완료 상태를 노출합니다.
 
 | 이벤트 루프 단계 | 진입점 |
 | --- | --- |
@@ -236,7 +236,7 @@ fn endpoint_metrics(endpoint: &EndpointStats) -> Text {
 | `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
 | `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
 | `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
-| `core.net.quic.{packet, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.{packet, stream, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 
 ## 함께 보기 {#see-also}
 

@@ -6,13 +6,13 @@ status: unverified
 status_detail: "封包標頭編解碼器、合併與 TX/RX 管線已實作於 core.net.quic.packet 與 core.net.quic.connection_sm.{tx, rx, coalesce, retry}；封包測試套件目前在 INVENTORY.md 中為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "fdaec859f26f55fa"
+canonicalSha256: "c9b2677ecb77e18d"
 slug: "/zh-tw/docs/stdlib/net/quic/packets"
 ---
 
 # QUIC 封包 — RFC 9000 §17 {#quic-packets-rfc-9000-17}
 
-明文封包編解碼器位於 `core.net.quic.packet`，並公開了 `Packet` 和型別（`Long(LongPacket)`、`Short(ShortHeader)`、`VersionNegotiation { dcid, scid, versions }`），以及 `parse_long`、`parse_short`、`encode_packet_number_len` 與 `decode_packet_number`。結合 AEAD 封裝與標頭保護的受保護 TX、RX、合併與 Retry 管線則位於 `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`。
+明文封包編解碼器位於 `core.net.quic.packet`，並公開了 `Packet` 和型別（`Long(LongPacket)`、`Short(ShortHeader)`、`VersionNegotiation { .. }`），以及 `parse_long`、`parse_short`、`encode_packet_number_len` 與 `decode_packet_number`（`LongHeader`、`LongBody`、`LongPacket`、`ShortHeader` 與 `Packet.VersionNegotiation` 上的所有欄位皆為 `core.net.quic.packet` 私有）。結合 AEAD 封裝與標頭保護的受保護 TX、RX、合併與 Retry 管線則位於 `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`。
 
 ## 長標頭封包（§17.2） {#long-header-packets-17-2}
 
@@ -46,7 +46,7 @@ slug: "/zh-tw/docs/stdlib/net/quic/packets"
 | `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
 | `11` | `Retry` | `0xF0`（無封包編號） |
 
-移除標頭保護後，保留位元 `RR` 必須為 `0`；非零的保留位元必須以 `TransportErrorCode.PROTOCOL_VIOLATION` 關閉連線。
+依據 RFC 9000 §17.2，移除標頭保護後保留位元 `RR` 必須為 `0`（若為非零位元則應觸發 `TransportErrorCode.PROTOCOL_VIOLATION`；`packet.vr` / `rx.vr` 尚未自動強制執行移除標頭保護後的保留位元與固定位元驗證）。
 
 ### Initial、Handshake 與 0-RTT（§17.2.2–§17.2.4） {#initial-handshake-and-0-rtt-17-2-2-17-2-4}
 
@@ -111,7 +111,7 @@ QUIC v1 Retry 封包攜帶伺服器選用的來源 CID、不透明 Retry 權杖�
 
 ```text
 range_of_interest = 2 * (pn - largest_acked)
-pn_nbits = ceil(log2(range_of_interest))
+pn_nbits = floor(log2(range_of_interest)) + 1   // RFC 9000 §A.2
 pn_len   = (pn_nbits + 7) / 8
 ```
 
@@ -128,7 +128,7 @@ frames: List<QuicFrame>
   -> wire datagram
 ```
 
-- **TX（`core.net.quic.connection_sm.tx`）**：`LongPacketInput.new` 與 `ShortPacketInput.new` 借用 CID、訊框與具方向性的 `QuicSpaceKeys`，接著傳遞給 `build_long_packet` 或 `build_short_packet`。短載荷（例如 1 位元組 PN 加上 1 位元組 `PING`）需要補上 `PADDING`，以確保能取得 16 位元組的標頭保護取樣。`>= 2⁶²` 的封包編號會以 `TxError.InvalidPacketNumber` 失敗；傳入 `LongPacketType.Retry` 則回傳 `TxError.InvalidLongPacketType`。
+- **TX（`core.net.quic.connection_sm.tx`）**：`LongPacketInput.new` 與 `ShortPacketInput.new` 借用 CID、訊框與具方向性的 `QuicSpaceKeys`，接著傳遞給 `build_long_packet` 或 `build_short_packet`。短載荷（例如 1 位元組 PN 加上 1 位元組 `PING`）會由 `encode_frames` 自動填補至至少 `4 - pn_len` 位元組，無須手動新增 `PADDING` 即可確保能取得 16 位元組的標頭保護取樣。`>= 2⁶²` 的封包編號會以 `TxError.InvalidPacketNumber` 失敗；傳入 `LongPacketType.Retry` 則回傳 `TxError.InvalidLongPacketType`。
 - **合併（`core.net.quic.connection_sm.coalesce`）**：將 `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` 項目傳入 `CoalescePlan.new(version, dcid, scid, packets, pad_to)` 並呼叫 `assemble(&plan)`。至多只能出現一個短標頭封包，且必須位於最後（`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`）。`pad_to` 會在最後一個封包的已驗證載荷內附加 `PADDING`，以設定最高至 `MAX_PLPMTU` 的最小資料報長度（空計畫搭配非零 `pad_to` 會回傳 `CoalesceError.InvalidDatagramSize`）。
 - **RX（`core.net.quic.connection_sm.rx`）**：`parse_long_packet` 與 `parse_short_packet` 回傳 `Result<InboundPacket, RxError>`。`InboundPacket.consumed()` 回報所有變體所消耗的線路位元組數；`InboundLongPacket` 與 `InboundShortPacket` 暴露 `packet_number()` 與 `payload()`。標籤驗證失敗會回傳 `RxError.AeadFailure`。
 

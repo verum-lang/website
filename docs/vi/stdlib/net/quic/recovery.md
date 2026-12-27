@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Phát hiện mất gói, ước lượng RTT, các bộ điều khiển tắc nghẽn (NewReno, CUBIC, BBR), bộ điều tốc và PmtuTracker được hiện thực trong core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; các bộ kiểm thử này vẫn ở trạng thái chưa xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "d103d8dd66fd1ec9"
+canonicalSha256: "9081875b8c01733e"
 slug: "/vi/docs/stdlib/net/quic/recovery"
 ---
 
@@ -51,6 +51,7 @@ Mỗi không gian mã hóa (`PnSpaceKind.Initial`, `PnSpaceKind.Handshake`, `PnS
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
 
+// Tất cả các trường đều là riêng tư và được truy cập qua các phương thức của `PnSpace`.
 public type PnSpace is {
     kind:                   PnSpaceKind,
     next_pn:                UInt64,
@@ -137,7 +138,7 @@ public type CongestionCtrl is protocol {
 };
 ```
 
-`NewReno.new()`, `Cubic.new()` và `Bbr.new()` đều triển khai `CongestionCtrl` và có thể được truyền dưới dạng `&mut dyn CongestionCtrl` tới `LossDetection` và `AssemblyBudget.from_caps`.
+`NewReno.new()`, `Cubic.new()` và `Bbr.new()` đều triển khai `CongestionCtrl`; hãy truyền chúng dưới dạng `&mut dyn CongestionCtrl` tới các phương thức của `LossDetection` và dưới dạng `&dyn CongestionCtrl` dùng chung tới `AssemblyBudget.from_caps`.
 
 ### `NewReno` (§7) {#newreno-7}
 
@@ -153,6 +154,7 @@ Các hằng số trong `core.net.quic.recovery.cc`: `MAX_DATAGRAM_SIZE = 1200`, 
 `Pacer` tách biệt điều kiện cửa sổ tắc nghẽn khỏi việc truyền gói tin dồn dập:
 
 ```verum
+// Tất cả các trường đều là riêng tư và được truy cập qua các phương thức của `Pacer`.
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,

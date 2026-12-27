@@ -6,7 +6,7 @@ status: unverified
 status_detail: "QUIC 密码学原语、密钥派生与 CryptoStream 重组已在 core.net.quic.{crypto, key_update, connection_sm} 中实现；密码标签与 AEAD 套件在 INVENTORY.md 中当前为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f6a31ee8f1d50894"
+canonicalSha256: "848a193a1eb2233b"
 slug: "/zh/docs/stdlib/net/quic/crypto"
 ---
 
@@ -39,11 +39,11 @@ client_hp  / server_hp  = HKDF-Expand-Label(role_secret, "quic hp",  "", 16)
 | `client_initial_iv` | `fa044b2f42a3fd3b46fb255c` |
 | `client_initial_hp` | `9f50449e04a0e810283a1e9933adedd2` |
 
-`derive_initial_secrets(dcid)` 接收原始 DCID；调用 `client_packet_keys()` 或 `server_packet_keys()` 可获得定向的 `Result<QuicSpaceKeys, QuicKeyError>`。
+`derive_initial_secrets(dcid)` 接收原始 DCID 并返回 `Result<InitialSecrets, HkdfError>`；在解包后的 `InitialSecrets` 上调用 `client_packet_keys()` 或 `server_packet_keys()`，即可获得定向的 `Result<QuicSpaceKeys, QuicKeyError>`。
 
 ## 逐包 AEAD (§5.3) {#per-packet-aead-5-3}
 
-Initial 数据包始终使用 `AES-128-GCM`。对于 Handshake 和 1-RTT 流量，`derive_space_keys(secret, suite)` 接收 TLS 1.3 `TrafficSecret` 与协商的 `AeadKind`，支持 `Aes128Gcm`、`Aes256Gcm` 和 `ChaCha20Poly1305`（其他算法返回 `QuicKeyError.UnsupportedAlgorithm`）。
+Initial 数据包始终使用 `AES-128-GCM`。对于 Handshake 和 1-RTT 流量，`derive_space_keys(&secret, &suite)` 借用 TLS 1.3 `&TrafficSecret` 与协商的 `&AeadKind`，支持 `Aes128Gcm`、`Aes256Gcm` 和 `ChaCha20Poly1305`（其他算法返回 `QuicKeyError.UnsupportedAlgorithm`）。
 
 ```text
 nonce      = iv XOR pad_left_64(packet_number, 12 bytes)
@@ -59,7 +59,7 @@ tag        = trailing 16 bytes of ciphertext
 在 AEAD 封装之后，QUIC 使用由 16 字节密文样本派生出的 5 字节掩码对首字节和包编号字节进行掩码处理：
 
 ```text
-sample = ciphertext[pn_offset + 4 .. pn_offset + 20]   // 16 字节
+sample = wire[pn_offset + 4 .. pn_offset + 20]         // 16 字节
 mask   = 以下结果的前 5 字节：
            AES-128-ECB / AES-256-ECB(hp_key, sample)   // AES 套件
            ChaCha20(hp_key, counter = u32_le(sample[0..4]),
@@ -84,7 +84,7 @@ fn protect_header(
     pn_len: Int,
 ) {
     let mask: HpMask = compute_hp_mask(hp_key, sample);
-    apply_hp_mask(wire, true, pn_offset, pn_len, &mask);
+    apply_hp_mask(wire.as_mut_slice(), true, pn_offset, pn_len, &mask);
 }
 
 fn main() {
@@ -125,7 +125,7 @@ key_{N+1}    = HKDF-Expand-Label(secret_{N+1}, "quic key", "", key_len)
 iv_{N+1}     = HKDF-Expand-Label(secret_{N+1}, "quic iv",  "", 12)
 ```
 
-`core.net.quic.connection_sm.keys.rotate_space_keys(secret, current_keys)` 返回 `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>`，同时保留标头保护密钥。`core.net.quic.key_update.KeyUpdateSm` 根据 RFC 9001 §6.6 追踪 `KeyPhaseUsage`、机密性上限与完整性上限。
+`core.net.quic.connection_sm.keys.rotate_space_keys(&secret, &current_keys)` 借用 `&TrafficSecret` 与 `&QuicSpaceKeys`，返回 `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>`，同时保留标头保护密钥。`core.net.quic.key_update.KeyUpdateSm` 根据 RFC 9001 §6.6 追踪 `KeyPhaseUsage`、机密性上限与完整性上限。
 
 ## `CRYPTO` 流重组 {#crypto-stream-reassembly}
 

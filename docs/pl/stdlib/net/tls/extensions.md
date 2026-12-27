@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Kodeki rozszerzeń i funkcje pomocnicze GREASE są zaimplementowane w core.net.tls13.handshake.{extension, grease, psk} oraz core.net.tls13.cert_compress; zestawy kodów named_group, sig_scheme i version są stabilne, natomiast zestawy rozszerzeń pozostają niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "7971f1aebf839107"
+canonicalSha256: "b33958831124cfc4"
 slug: "/pl/docs/stdlib/net/tls/extensions"
 ---
 
@@ -116,8 +116,9 @@ public type Extension is
 `X25519` (`0x001D`), `Secp256r1` (`0x0017`), `Secp384r1` (`0x0018`),
 `Secp521r1` (`0x0019`), `X448` (`0x001E`), `Ffdhe2048` (`0x0100`),
 `Ffdhe3072` (`0x0101`), `Ffdhe4096` (`0x0102`) oraz `Unknown(UInt16)`.
-`NamedGroup.is_supported()` zwraca `true` dla aktywnie negocjowanych grup:
-`X25519`, `Secp256r1` i `Secp384r1`.
+`NamedGroup.is_supported()` zwraca `true` dla `X25519`, `Secp256r1` i
+`Secp384r1`; `LocalDhePool` i `compute_dhe` wykonują obecnie wymianę kluczy dla
+`X25519` i `Secp256r1` (przekazanie `Secp384r1` zwraca `TlsError.IllegalParameter`).
 
 ## `signature_algorithms` a `signature_algorithms_cert` (§4.2.3) {#signaturealgorithms-vs-signaturealgorithmscert-4-2-3}
 

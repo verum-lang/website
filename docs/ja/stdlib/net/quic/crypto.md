@@ -6,7 +6,7 @@ status: unverified
 status_detail: "QUIC 暗号プリミティブ、鍵導出、および CryptoStream 再構成は core.net.quic.{crypto, key_update, connection_sm} に実装されています。暗号ラベルおよび AEAD スイートは現在 INVENTORY.md 上では未検証です。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f6a31ee8f1d50894"
+canonicalSha256: "848a193a1eb2233b"
 slug: "/ja/docs/stdlib/net/quic/crypto"
 ---
 
@@ -39,11 +39,11 @@ client_hp  / server_hp  = HKDF-Expand-Label(role_secret, "quic hp",  "", 16)
 | `client_initial_iv` | `fa044b2f42a3fd3b46fb255c` |
 | `client_initial_hp` | `9f50449e04a0e810283a1e9933adedd2` |
 
-`derive_initial_secrets(dcid)` は元の DCID を受け取り、`client_packet_keys()` または `server_packet_keys()` を呼び出して方向別の `Result<QuicSpaceKeys, QuicKeyError>` を取得します。
+`derive_initial_secrets(dcid)` は元の DCID を受け取り、`Result<InitialSecrets, HkdfError>` を返します。アンラップした `InitialSecrets` 上で `client_packet_keys()` または `server_packet_keys()` を呼び出して、方向別の `Result<QuicSpaceKeys, QuicKeyError>` を取得します。
 
 ## パケットごとの AEAD（§5.3） {#per-packet-aead-5-3}
 
-Initial パケットは常に `AES-128-GCM` を使用します。Handshake および 1-RTT トラフィックでは、`derive_space_keys(secret, suite)` が TLS 1.3 `TrafficSecret` とネゴシエート済み `AeadKind` を受け取り、`Aes128Gcm`、`Aes256Gcm`、および `ChaCha20Poly1305` をサポートします（その他のアルゴリズムは `QuicKeyError.UnsupportedAlgorithm` を返します）。
+Initial パケットは常に `AES-128-GCM` を使用します。Handshake および 1-RTT トラフィックでは、`derive_space_keys(&secret, &suite)` が TLS 1.3 の `&TrafficSecret` とネゴシエート済みの `&AeadKind` を借用し、`Aes128Gcm`、`Aes256Gcm`、および `ChaCha20Poly1305` をサポートします（その他のアルゴリズムは `QuicKeyError.UnsupportedAlgorithm` を返します）。
 
 ```text
 nonce      = iv XOR pad_left_64(packet_number, 12 bytes)
@@ -59,7 +59,7 @@ tag        = ciphertext の末尾 16 バイト
 AEAD 封緘の後、QUIC は 16 バイトの暗号文サンプルから導出された 5 バイトのマスクを用いて先頭ヘッダバイトとパケット番号バイトをマスクします：
 
 ```text
-sample = ciphertext[pn_offset + 4 .. pn_offset + 20]   // 16 バイト
+sample = wire[pn_offset + 4 .. pn_offset + 20]         // 16 バイト
 mask   = 以下の先頭 5 バイト:
            AES-128-ECB / AES-256-ECB(hp_key, sample)   // AES スイート
            ChaCha20(hp_key, counter = u32_le(sample[0..4]),
@@ -84,7 +84,7 @@ fn protect_header(
     pn_len: Int,
 ) {
     let mask: HpMask = compute_hp_mask(hp_key, sample);
-    apply_hp_mask(wire, true, pn_offset, pn_len, &mask);
+    apply_hp_mask(wire.as_mut_slice(), true, pn_offset, pn_len, &mask);
 }
 
 fn main() {
@@ -125,7 +125,7 @@ key_{N+1}    = HKDF-Expand-Label(secret_{N+1}, "quic key", "", key_len)
 iv_{N+1}     = HKDF-Expand-Label(secret_{N+1}, "quic iv",  "", 12)
 ```
 
-`core.net.quic.connection_sm.keys.rotate_space_keys(secret, current_keys)` はヘッダ保護鍵を保持したまま `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` を返します。`core.net.quic.key_update.KeyUpdateSm` は RFC 9001 §6.6 に準拠して `KeyPhaseUsage`、機密性制限、および整合性制限を追跡します。
+`core.net.quic.connection_sm.keys.rotate_space_keys(&secret, &current_keys)` は `&TrafficSecret` と `&QuicSpaceKeys` を借用し、ヘッダ保護鍵を保持したまま `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` を返します。`core.net.quic.key_update.KeyUpdateSm` は RFC 9001 §6.6 に準拠して `KeyPhaseUsage`、機密性制限、および整合性制限を追跡します。
 
 ## `CRYPTO` ストリーム再構成 {#crypto-stream-reassembly}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "QUIC 암호화 프리미티브, 키 파생 및 CryptoStream 재조립이 core.net.quic.{crypto, key_update, connection_sm}에 구현되어 있습니다. crypto 레이블 및 AEAD 스위트는 현재 INVENTORY.md에서 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "f6a31ee8f1d50894"
+canonicalSha256: "848a193a1eb2233b"
 slug: "/ko/docs/stdlib/net/quic/crypto"
 ---
 
@@ -42,15 +42,17 @@ client_hp  / server_hp  = HKDF-Expand-Label(role_secret, "quic hp",  "", 16)
 | `client_initial_iv` | `fa044b2f42a3fd3b46fb255c` |
 | `client_initial_hp` | `9f50449e04a0e810283a1e9933adedd2` |
 
-`derive_initial_secrets(dcid)`는 원래 DCID를 받습니다. 방향별
-`Result<QuicSpaceKeys, QuicKeyError>`를 얻으려면 `client_packet_keys()` 또는
-`server_packet_keys()`를 호출하십시오.
+`derive_initial_secrets(dcid)`는 원래 DCID를 받아
+`Result<InitialSecrets, HkdfError>`를 반환합니다. 방향별
+`Result<QuicSpaceKeys, QuicKeyError>`를 얻으려면 언래핑된
+`InitialSecrets`에서 `client_packet_keys()` 또는 `server_packet_keys()`를
+호출하십시오.
 
 ## 패킷별 AEAD (§5.3) {#per-packet-aead-5-3}
 
 초기(Initial) 패킷은 항상 `AES-128-GCM`을 사용합니다. Handshake 및 1-RTT
-트래픽의 경우, `derive_space_keys(secret, suite)`는 TLS 1.3 `TrafficSecret`과
-협상된 `AeadKind`를 받아 `Aes128Gcm`, `Aes256Gcm`, `ChaCha20Poly1305`를
+트래픽의 경우, `derive_space_keys(&secret, &suite)`는 TLS 1.3 `&TrafficSecret`과
+협상된 `&AeadKind`를 빌려 `Aes128Gcm`, `Aes256Gcm`, `ChaCha20Poly1305`를
 지원합니다(다른 알고리즘은 `QuicKeyError.UnsupportedAlgorithm`을 반환함).
 
 ```text
@@ -71,7 +73,7 @@ AEAD 봉인 후 QUIC은 16바이트 암호문 샘플에서 파생된 5바이트 
 사용해 첫 번째 헤더 바이트와 패킷 번호 바이트들을 마스킹합니다:
 
 ```text
-sample = ciphertext[pn_offset + 4 .. pn_offset + 20]   // 16바이트
+sample = wire[pn_offset + 4 .. pn_offset + 20]         // 16바이트
 mask   = 다음 결과의 첫 5바이트:
            AES-128-ECB / AES-256-ECB(hp_key, sample)   // AES 스위트
            ChaCha20(hp_key, counter = u32_le(sample[0..4]),
@@ -96,7 +98,7 @@ fn protect_header(
     pn_len: Int,
 ) {
     let mask: HpMask = compute_hp_mask(hp_key, sample);
-    apply_hp_mask(wire, true, pn_offset, pn_len, &mask);
+    apply_hp_mask(wire.as_mut_slice(), true, pn_offset, pn_len, &mask);
 }
 
 fn main() {
@@ -143,9 +145,10 @@ key_{N+1}    = HKDF-Expand-Label(secret_{N+1}, "quic key", "", key_len)
 iv_{N+1}     = HKDF-Expand-Label(secret_{N+1}, "quic iv",  "", 12)
 ```
 
-`core.net.quic.connection_sm.keys.rotate_space_keys(secret, current_keys)`는
-헤더 보호 키를 보존하면서 `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>`를
-반환합니다. `core.net.quic.key_update.KeyUpdateSm`은 RFC 9001 §6.6에 따라
+`core.net.quic.connection_sm.keys.rotate_space_keys(&secret, &current_keys)`는
+`&TrafficSecret`과 `&QuicSpaceKeys`를 빌려 헤더 보호 키를 보존하면서
+`Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>`를 반환합니다.
+`core.net.quic.key_update.KeyUpdateSm`은 RFC 9001 §6.6에 따라
 `KeyPhaseUsage`, 기밀성 제한 및 무결성 제한을 추적합니다.
 
 ## `CRYPTO` 스트림 재조립 {#crypto-stream-reassembly}

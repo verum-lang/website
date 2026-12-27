@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Обнаружение потерь, оценка RTT, контроллеры перегрузки (NewReno, CUBIC, BBR), пейсер и PmtuTracker реализованы в core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; эти наборы тестов остаются непроверенными в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "d103d8dd66fd1ec9"
+canonicalSha256: "9081875b8c01733e"
 slug: "/ru/docs/stdlib/net/quic/recovery"
 ---
 
@@ -51,6 +51,7 @@ fn main() {
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
 
+// Все поля приватны и доступны через методы `PnSpace`.
 public type PnSpace is {
     kind:                   PnSpaceKind,
     next_pn:                UInt64,
@@ -137,7 +138,7 @@ public type CongestionCtrl is protocol {
 };
 ```
 
-`NewReno.new()`, `Cubic.new()` и `Bbr.new()` реализуют `CongestionCtrl` и могут передаваться как `&mut dyn CongestionCtrl` в `LossDetection` и `AssemblyBudget.from_caps`.
+`NewReno.new()`, `Cubic.new()` и `Bbr.new()` реализуют `CongestionCtrl`; передавайте их как `&mut dyn CongestionCtrl` в методы `LossDetection` и как разделяемую ссылку `&dyn CongestionCtrl` в `AssemblyBudget.from_caps`.
 
 ### `NewReno` (§7) {#newreno-7}
 
@@ -153,6 +154,7 @@ public type CongestionCtrl is protocol {
 `Pacer` отделяет допустимость по окну перегрузки от пачкообразной передачи пакетов:
 
 ```verum
+// Все поля приватны и доступны через методы `Pacer`.
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,

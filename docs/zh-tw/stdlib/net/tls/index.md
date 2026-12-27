@@ -6,7 +6,7 @@ status: partial
 status_detail: "代碼點與訊框子模組（alert、cipher_suite、named_group、sig_scheme、version）在直譯器下為 stable；交握、擴充功能、記錄與工作階段測試套件仍為 partial 或 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "e65c737e8492a692"
+canonicalSha256: "cb0ef748c2488b54"
 slug: "/zh-tw/docs/stdlib/net/tls"
 ---
 
@@ -63,7 +63,7 @@ Verum 中的 TLS 1.3 強調兩項結構性質：
 | --- | --- | --- |
 | 記錄層 | `core.net.tls13.record` | `AeadState`、`ContentType`、`TlsPlaintext`、`Tls13RecordError`、`HandshakeReassembler`、`seal_all` |
 | 金鑰排程 | `core.net.tls13.keyschedule` | `SecretBytes`、`EarlySecret`、`HandshakeSecret`、`MasterSecret`、`TrafficSecret`、`TrafficKeys` |
-| 交握狀態機 | `core.net.tls13.handshake` | `ClientSm`、`ServerSm`、`Tls13ClientConfig`、`ServerConfig`、`Transcript`、`HandshakeMessage` |
+| 交握狀態機 | `core.net.tls13.handshake` | `ClientSm`、`ServerSm`、`ClientConfig`（`client_sm.Tls13ClientConfig` 的別名）、`ServerConfig`、`Transcript`、`HandshakeMessage` |
 | 具型別工作階段 | `core.net.tls13.session` | `TlsClient<Phase>`、`TlsServer<Phase>`、`Handshaking`、`Established`、`Closed`、`Progress`、`ServerProgress` |
 | 密碼套件 | `core.net.tls13.cipher_suite` | `CipherSuite`、`AeadKind`、`HashKind`、`select_server_suite` |
 | 具名群組 | `core.net.tls13.named_group` | `NamedGroup`（`X25519`、`Secp256r1`、`Secp384r1`、`Secp521r1`、`X448`、`Ffdhe2048`…） |
@@ -105,7 +105,7 @@ fn client_config(
 }
 ```
 
-`TlsClient.new(config)` 會啟動交握並回傳 `(TlsClient<Handshaking>, List<Byte>)`，其中包含外發的 `ClientHello` 交握位元組。將每個解碼後的對端交握訊息餵入 `progress(&inbound)`。在 `Progress.Continue` 或 `Progress.Done` 內回傳的工作階段上呼叫 `take_pending()` 一次，以排空排隊的外發交握位元組；最後一次用戶端傳輸會攜帶 `Finished`，記錄層會在傳送應用程式資料之前先使用用戶端交握流量金鑰加以保護（[RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)）。
+`TlsClient.new(config)` 會啟動交握並回傳 `Result<(TlsClient<Handshaking>, List<Byte>), TlsError>`，其中攜帶外發的 `ClientHello` 交握位元組。將每個解碼後的對端交握訊息餵入 `progress(self, &inbound) -> Result<Progress, TlsError>`（會消耗目前的控制代碼）。在 `Progress.Continue` 或 `Progress.Done` 內回傳的工作階段上呼叫 `take_pending()` 一次，以排空排隊的外發交握位元組；最後一次用戶端傳輸會攜帶 `Finished`，記錄層會在傳送應用程式資料之前先使用用戶端交握流量金鑰加以保護（[RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)）。
 
 已建立的 `TlsClient<Established>` 或 `TlsServer<Established>` 公開了 `write(&mut self, data: &[Byte])` 與 `recv(&mut self, wire: &[Byte])`。`TlsServer<Closed>.connected_summary()` 會在已關閉伺服器的生命週期內借用協商摘要。X25519 金鑰交換與 Ed25519 簽章／驗證（`core.security.ecc.ed25519`）皆以純 Verum 執行，無須任何外部 C 密碼學程式庫。
 
@@ -171,7 +171,7 @@ zero_salt                        PSK (or zero)
 
 ## 0-RTT 與工作階段恢復 {#0-rtt-and-session-resumption}
 
-在收到用戶端的 `Finished` 後，伺服器可透過 `core.net.tls13.handshake.ticket_issuer` 發送一個或多個 `NewSessionTicket` 訊息。在已建立的用戶端上，`recv` 會透過 `last_post_handshake()` 公開最新的交握後事件。當它回傳 `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))` 時，請在處理下一個交握後訊息或呼叫 `close()`（該操作會清除待決事件）之前取得該票證的所有權。
+在收到用戶端的 `Finished` 後，伺服器可透過 `core.net.tls13.handshake.ticket_issuer` 發送一個或多個 `NewSessionTicket` 訊息。在已建立的用戶端上，`recv` 會透過 `last_post_handshake()` 公開最新的交握後事件。當它回傳 `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))` 時，請在處理下一個交握後訊息或呼叫 `close()`（該操作會轉換至 `TlsClient<Closed>`，其中不再公開 `last_post_handshake()`）之前取得該票證的所有權。
 
 `TlsClient.new(config)` 一律會啟動全新的 1-RTT 交握；`TlsClient` 目前尚未公開可呈交已儲存票證並傳送早期應用程式資料的公開恢復用戶端建構子。伺服器端 PSK 驗證（`core.net.tls13.handshake.resume_verify.verify_offered_psks`）與 0-RTT 防重放（`ReplayCache` 輪替 Bloom 過濾器與單次使用票證追蹤）則可作為 sans-I/O 元件使用。
 

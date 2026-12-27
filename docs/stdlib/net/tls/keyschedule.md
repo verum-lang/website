@@ -160,17 +160,17 @@ iv  = HKDF-Expand-Label(traffic_secret, "iv",  "", 12)
 next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-Key-update invariants across each direction:
+RFC 8446 §4.6.3 key-update protocol invariants tracked by the session/caller (`TrafficSecret.next_generation()` derives the next secret without storing a generation counter):
 
-- Generation counter advances monotonically (`generation + 1`) per direction.
-- Transmit and receive generation gap remains at most `1`.
-- Per-record sequence counter resets to `0` when installing the new generation's `AeadState`.
+- Each direction advances its generation monotonically (`generation + 1`).
+- Transmit and receive generations remain within at most `1` of each other.
+- Installing the new generation's `AeadState` via `AeadState.new` resets the per-record sequence counter to `0`.
 
 ### `Finished` MAC key and exporters (§4.4.4, §7.5)
 
 - `TrafficSecret.finished_key()` expands `"finished"` to produce the HMAC key for `Finished` verification.
 - `MasterSecret.exporter_master(&transcript_after_server_fin)` and `EarlySecret.early_exporter_master(&transcript_after_ch)` expose RFC 8446 §7.5 exporter master secrets for RFC 5705 keying material exporters (`derive_secret_with_empty_transcript` + `hkdf_expand_label`).
-- QUIC packet protection does **not** use RFC 5705 exporters: per RFC 9001 §5.1, `core.net.quic.connection_sm.keys.derive_space_keys` expands the TLS 1.3 `TrafficSecret` directly with `"quic key"`, `"quic iv"`, `"quic hp"`, and `"quic ku"`.
+- QUIC packet protection does **not** use RFC 5705 exporters: per RFC 9001 §5.1, `core.net.quic.connection_sm.keys.derive_space_keys` expands the TLS 1.3 `TrafficSecret` directly with `"quic key"`, `"quic iv"`, and `"quic hp"`, while `rotate_space_keys` advances the secret with `"quic ku"` before deriving the next key and IV.
 
 ## See also
 

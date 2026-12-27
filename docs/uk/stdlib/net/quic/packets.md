@@ -6,15 +6,15 @@ status: unverified
 status_detail: "Кодеки заголовків пакетів, об'єднання пакетів (coalescing) та конвеєри TX/RX реалізовані в core.net.quic.packet і core.net.quic.connection_sm.{tx, rx, coalesce, retry}; набори тестів пакетів наразі неперевірені в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "fdaec859f26f55fa"
+canonicalSha256: "c9b2677ecb77e18d"
 slug: "/uk/docs/stdlib/net/quic/packets"
 ---
 
 # Пакети QUIC — RFC 9000 §17 {#quic-packets-rfc-9000-17}
 
 Кодек відкритих пакетів міститься в `core.net.quic.packet` і відкриває тип-суму
-`Packet` (`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { dcid, scid, versions }`)
-разом із `parse_long`, `parse_short`, `encode_packet_number_len` і `decode_packet_number`.
+`Packet` (`Long(LongPacket)`, `Short(ShortHeader)`, `VersionNegotiation { .. }`)
+разом із `parse_long`, `parse_short`, `encode_packet_number_len` і `decode_packet_number` (усі поля `LongHeader`, `LongBody`, `LongPacket`, `ShortHeader` та `Packet.VersionNegotiation` є приватними для `core.net.quic.packet`).
 Захищені конвеєри TX, RX, об'єднання пакетів і Retry, що поєднують запечатування AEAD та
 захист заголовків, розташовані в `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
 
@@ -50,8 +50,7 @@ slug: "/uk/docs/stdlib/net/quic/packets"
 | `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
 | `11` | `Retry` | `0xF0` (без номера пакета) |
 
-Зарезервовані біти `RR` повинні дорівнювати `0` після зняття захисту заголовків;
-ненульові зарезервовані біти вимагають закриття з'єднання з `TransportErrorCode.PROTOCOL_VIOLATION`.
+Згідно з RFC 9000 §17.2, зарезервовані біти `RR` повинні дорівнювати `0` після зняття захисту заголовків (`TransportErrorCode.PROTOCOL_VIOLATION` для ненульових бітів; автоматична перевірка зарезервованих бітів і фіксованого біта після зняття HP ще не виконується в `packet.vr` / `rx.vr`).
 
 ### Initial, Handshake та 0-RTT (§17.2.2–§17.2.4) {#initial-handshake-and-0-rtt-17-2-2-17-2-4}
 
@@ -130,7 +129,7 @@ Version Negotiation, що містить список 4-байтових під�
 
 ```text
 range_of_interest = 2 * (pn - largest_acked)
-pn_nbits = ceil(log2(range_of_interest))
+pn_nbits = floor(log2(range_of_interest)) + 1   // RFC 9000 §A.2
 pn_len   = (pn_nbits + 7) / 8
 ```
 
@@ -148,7 +147,7 @@ frames: List<QuicFrame>
   -> мережева дейтаграма
 ```
 
-- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` і `ShortPacketInput.new` позичають CID, фрейми та спрямовані `QuicSpaceKeys`, а далі передаються до `build_long_packet` або `build_short_packet`. Короткі корисні навантаження (наприклад, 1-байтовий PN плюс 1-байтовий `PING`) потребують `PADDING`, щоб була доступна 16-байтова вибірка захисту заголовків. Номери пакетів `>= 2⁶²` завершуються з `TxError.InvalidPacketNumber`; передавання `LongPacketType.Retry` повертає `TxError.InvalidLongPacketType`.
+- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` і `ShortPacketInput.new` позичають CID, фрейми та спрямовані `QuicSpaceKeys`, а далі передаються до `build_long_packet` або `build_short_packet`. Короткі корисні навантаження (наприклад, 1-байтовий PN плюс 1-байтовий `PING`) автоматично доповнюються функцією `encode_frames` щонайменше до `4 - pn_len` байтів, щоб 16-байтова вибірка захисту заголовків була доступна без ручного додавання `PADDING`. Номери пакетів `>= 2⁶²` завершуються з `TxError.InvalidPacketNumber`; передавання `LongPacketType.Retry` повертає `TxError.InvalidLongPacketType`.
 - **Об'єднання пакетів (`core.net.quic.connection_sm.coalesce`)**: передавайте записи `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` до `CoalescePlan.new(version, dcid, scid, packets, pad_to)` і викликайте `assemble(&plan)`. У дейтаграмі може бути щонайбільше один пакет із коротким заголовком, і лише останнім (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` задає мінімальну довжину дейтаграми до `MAX_PLPMTU`, додаючи `PADDING` усередину автентифікованого корисного навантаження останнього пакета (порожній план із ненульовим `pad_to` повертає `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` і `parse_short_packet` повертають `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` повідомляє кількість спожитих байтів дроту для всіх варіантів; `InboundLongPacket` та `InboundShortPacket` надають `packet_number()` і `payload()`. Збої перевірки тегу повертають `RxError.AeadFailure`.
 

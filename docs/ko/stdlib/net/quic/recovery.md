@@ -6,7 +6,7 @@ status: unverified
 status_detail: "손실 탐지, RTT 추정, 혼잡 제어기(NewReno, CUBIC, BBR), 페이서 및 PmtuTracker는 core.net.quic.{recovery, pacer, path_mtu, ack_ranges}에 구현되어 있으며, 해당 스위트들은 INVENTORY.md에서 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "d103d8dd66fd1ec9"
+canonicalSha256: "9081875b8c01733e"
 slug: "/ko/docs/stdlib/net/quic/recovery"
 ---
 
@@ -56,6 +56,7 @@ fn main() {
 ```verum
 public type PnSpaceKind is Initial | Handshake | Application;
 
+// 모든 필드는 비공개(private)이며 `PnSpace` 메서드를 통해 접근합니다.
 public type PnSpace is {
     kind:                   PnSpaceKind,
     next_pn:                UInt64,
@@ -155,9 +156,9 @@ public type CongestionCtrl is protocol {
 };
 ```
 
-`NewReno.new()`, `Cubic.new()` 및 `Bbr.new()`는 모두 `CongestionCtrl`을 구현하며
-`&mut dyn CongestionCtrl`로서 `LossDetection`과 `AssemblyBudget.from_caps`에
-전달될 수 있습니다.
+`NewReno.new()`, `Cubic.new()` 및 `Bbr.new()`는 모두 `CongestionCtrl`을 구현합니다.
+`LossDetection` 메서드에는 `&mut dyn CongestionCtrl`로 전달하고,
+`AssemblyBudget.from_caps`에는 공유 `&dyn CongestionCtrl`로 전달하십시오.
 
 ### `NewReno` (§7) {#newreno-7}
 
@@ -180,6 +181,7 @@ public type CongestionCtrl is protocol {
 `Pacer`는 혼잡 윈도우 적격성을 버스트 패킷 전송과 분리합니다:
 
 ```verum
+// 모든 필드는 비공개(private)이며 `Pacer` 메서드를 통해 접근합니다.
 public type Pacer is {
     rate_bps:    UInt64,
     tokens:      UInt64,

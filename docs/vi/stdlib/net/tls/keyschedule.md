@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Các nguyên thủy lịch trình khóa và các kiểu bí mật theo từng giai đoạn đã được triển khai trong core.net.tls13.keyschedule; độ phủ core-tests chuyên biệt chưa được ghi nhận trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "20241c4cbe7af27c"
+canonicalSha256: "e0584f66ddc3df48"
 slug: "/vi/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -178,17 +178,17 @@ iv  = HKDF-Expand-Label(traffic_secret, "iv",  "", 12)
 next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-Các bất biến cập nhật khóa theo mỗi chiều:
+Các bất biến giao thức cập nhật khóa RFC 8446 §4.6.3 được theo dõi bởi phiên/bên gọi (`TrafficSecret.next_generation()` dẫn xuất bí mật tiếp theo mà không lưu giữ bộ đếm thế hệ):
 
-- Bộ đếm thế hệ tăng đơn điệu (`generation + 1`) cho từng chiều.
-- Độ chênh lệch thế hệ giữa truyền và nhận giữ ở mức tối đa `1`.
-- Bộ đếm số thứ tự bản ghi được đặt lại về `0` khi cài đặt `AeadState` của thế hệ mới.
+- Mỗi chiều đẩy thế hệ của nó tăng đơn điệu (`generation + 1`).
+- Các thế hệ truyền và nhận giữ cách nhau tối đa `1`.
+- Việc cài đặt `AeadState` của thế hệ mới thông qua `AeadState.new` đặt lại bộ đếm số thứ tự cho mỗi bản ghi về `0`.
 
 ### Khóa MAC `Finished` và bộ xuất (§4.4.4, §7.5) {#finished-mac-key-and-exporters-4-4-4-7-5}
 
 - `TrafficSecret.finished_key()` mở rộng `"finished"` để tạo ra khóa HMAC cho việc kiểm chứng `Finished`.
 - `MasterSecret.exporter_master(&transcript_after_server_fin)` và `EarlySecret.early_exporter_master(&transcript_after_ch)` phơi bày các bí mật chính bộ xuất theo RFC 8446 §7.5 cho các bộ xuất vật liệu khóa RFC 5705 (`derive_secret_with_empty_transcript` + `hkdf_expand_label`).
-- Bảo vệ gói tin QUIC **không** dùng bộ xuất RFC 5705: theo RFC 9001 §5.1, `core.net.quic.connection_sm.keys.derive_space_keys` mở rộng trực tiếp `TrafficSecret` của TLS 1.3 với `"quic key"`, `"quic iv"`, `"quic hp"` và `"quic ku"`.
+- Bảo vệ gói tin QUIC **không** dùng bộ xuất RFC 5705: theo RFC 9001 §5.1, `core.net.quic.connection_sm.keys.derive_space_keys` mở rộng trực tiếp `TrafficSecret` của TLS 1.3 với `"quic key"`, `"quic iv"` và `"quic hp"`, trong khi `rotate_space_keys` đẩy bí mật tiến lên với `"quic ku"` trước khi dẫn xuất khóa và IV tiếp theo.
 
 ## Xem thêm {#see-also}
 

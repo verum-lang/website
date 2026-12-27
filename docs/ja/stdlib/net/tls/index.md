@@ -6,7 +6,7 @@ status: partial
 status_detail: "コードポイントおよびフレーミングサブモジュール（alert、cipher_suite、named_group、sig_scheme、version）はインタープリタ環境で stable です。handshake、extension、record、および session スイートは partial または unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "e65c737e8492a692"
+canonicalSha256: "cb0ef748c2488b54"
 slug: "/ja/docs/stdlib/net/tls"
 ---
 
@@ -63,7 +63,7 @@ Verum の TLS 1.3 は 2 つの構造的特性を重視しています。
 | --- | --- | --- |
 | レコード層 | `core.net.tls13.record` | `AeadState`、`ContentType`、`TlsPlaintext`、`Tls13RecordError`、`HandshakeReassembler`、`seal_all` |
 | キースケジュール | `core.net.tls13.keyschedule` | `SecretBytes`、`EarlySecret`、`HandshakeSecret`、`MasterSecret`、`TrafficSecret`、`TrafficKeys` |
-| ハンドシェイクステートマシン | `core.net.tls13.handshake` | `ClientSm`、`ServerSm`、`Tls13ClientConfig`、`ServerConfig`、`Transcript`、`HandshakeMessage` |
+| ハンドシェイクステートマシン | `core.net.tls13.handshake` | `ClientSm`、`ServerSm`、`ClientConfig`（`client_sm.Tls13ClientConfig` のエイリアス）、`ServerConfig`、`Transcript`、`HandshakeMessage` |
 | 型付きセッション | `core.net.tls13.session` | `TlsClient<Phase>`、`TlsServer<Phase>`、`Handshaking`、`Established`、`Closed`、`Progress`、`ServerProgress` |
 | 暗号スイート | `core.net.tls13.cipher_suite` | `CipherSuite`、`AeadKind`、`HashKind`、`select_server_suite` |
 | 名前付きグループ | `core.net.tls13.named_group` | `NamedGroup`（`X25519`、`Secp256r1`、`Secp384r1`、`Secp521r1`、`X448`、`Ffdhe2048`…） |
@@ -105,7 +105,7 @@ fn client_config(
 }
 ```
 
-`TlsClient.new(config)` はハンドシェイクを開始し、送信用の `ClientHello` ハンドシェイクバイト列を含む `(TlsClient<Handshaking>, List<Byte>)` を返します。デコードされたピアの各ハンドシェイクメッセージを `progress(&inbound)` に渡してください。`Progress.Continue` または `Progress.Done` の内部で返されたセッションに対して `take_pending()` を呼び出し、キューに積まれた送信用ハンドシェイクバイト列を 1 回取り出します。クライアントの最終フライトは `Finished` を運び、レコード層はアプリケーションデータを送信する前にクライアントハンドシェイクトラフィック鍵でこれを保護します（[RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)）。
+`TlsClient.new(config)` はハンドシェイクを開始し、送信用の `ClientHello` ハンドシェイクバイト列を運ぶ `Result<(TlsClient<Handshaking>, List<Byte>), TlsError>` を返します。デコードされたピアの各ハンドシェイクメッセージを `progress(self, &inbound) -> Result<Progress, TlsError>` に渡してください（現在のハンドルを消費します）。`Progress.Continue` または `Progress.Done` の内部で返されたセッションに対して `take_pending()` を呼び出し、キューに積まれた送信用ハンドシェイクバイト列を 1 回取り出します。クライアントの最終フライトは `Finished` を運び、レコード層はアプリケーションデータを送信する前にクライアントハンドシェイクトラフィック鍵でこれを保護します（[RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)）。
 
 確立された `TlsClient<Established>` または `TlsServer<Established>` は `write(&mut self, data: &[Byte])` および `recv(&mut self, wire: &[Byte])` を公開します。`TlsServer<Closed>.connected_summary()` はクローズされたサーバーのライフタイムの間、ネゴシエーションサマリーを借用します。X25519 鍵交換と Ed25519 署名／検証（`core.security.ecc.ed25519`）の双方が、外部 C 暗号ライブラリなしに純粋 Verum で実行されます。
 
@@ -171,7 +171,7 @@ zero_salt                        PSK (またはゼロ)
 
 ## 0-RTT とセッション再開 {#0-rtt-and-session-resumption}
 
-クライアントの `Finished` を受信した後、サーバーは `core.net.tls13.handshake.ticket_issuer` を介して 1 つ以上の `NewSessionTicket` メッセージを発行できます。確立されたクライアント上では、`recv` が `last_post_handshake()` を通じて最新のポストハンドシェイクイベントを公開します。それが `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))` を返したときは、次のポストハンドシェイクメッセージを処理する前、または `close()`（保留中のイベントをクリアする）を呼び出す前に、そのチケットの所有権を取得してください。
+クライアントの `Finished` を受信した後、サーバーは `core.net.tls13.handshake.ticket_issuer` を介して 1 つ以上の `NewSessionTicket` メッセージを発行できます。確立されたクライアント上では、`recv` が `last_post_handshake()` を通じて最新のポストハンドシェイクイベントを公開します。それが `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))` を返したときは、次のポストハンドシェイクメッセージを処理する前、または `close()`（`TlsClient<Closed>` に遷移し、そこでは `last_post_handshake()` は公開されなくなります）を呼び出す前に、そのチケットの所有権を取得してください。
 
 `TlsClient.new(config)` は常に新しい 1-RTT ハンドシェイクを開始します。保存されたチケットを提示して初期アプリケーションデータを送信する公開の再開クライアントコンストラクタは、まだ `TlsClient` 上に公開されていません。サーバー側の PSK 検証（`core.net.tls13.handshake.resume_verify.verify_offered_psks`）および 0-RTT リプレイ防止（`ReplayCache` ローテーションブルームフィルタと単回使用チケット追跡）は sans-I/O コンポーネントとして利用可能です。
 

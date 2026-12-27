@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.quic.frame має часткове (partial) покриття кодека в core-tests/net/quic/frame; документовані тут допоміжні засоби для діапазонів ACK і складання потоків залишаються неверифікованими (unverified)."
 locale: "uk"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "f78dc80a64466cfc"
+canonicalSha256: "da9536e8f69ff16d"
 slug: "/uk/docs/stdlib/net/quic/frames"
 ---
 
@@ -41,7 +41,10 @@ fn main() {
     encode_frame(&f, &mut wire);
     let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
     assert_eq(next_pos, wire.len());
-    assert_eq(decoded, f);
+    match decoded {
+        QuicFrame.MaxData(limit) => assert_eq(limit, 1_048_576_u64),
+        _ => panic("expected MaxData frame"),
+    }
     print(f"quic frame ok: {wire.len()} bytes\n");
 }
 ```
@@ -69,8 +72,8 @@ fn main() {
 | `0x1A` | `PATH_CHALLENGE` | Так | Так | RFC 9000 §19.17 |
 | `0x1B` | `PATH_RESPONSE` | Так | Так | RFC 9000 §19.18 |
 | `0x1C` | `CONNECTION_CLOSE` (транспортний) | — | — | RFC 9000 §19.19 |
-| `0x1D` | `CONNECTION_CLOSE` (застосунковий) | — | — | RFC 9000 §19.20 |
-| `0x1E` | `HANDSHAKE_DONE` | Так | — | RFC 9000 §19.21 |
+| `0x1D` | `CONNECTION_CLOSE` (застосунковий) | — | — | RFC 9000 §19.19 |
+| `0x1E` | `HANDSHAKE_DONE` | Так | — | RFC 9000 §19.20 |
 | `0x30`/`0x31` | `DATAGRAM` (без довжини / з довжиною) | Так | — | RFC 9221 |
 
 `QuicFrame` надає три предикати: `is_ack_eliciting()` (зумовлює обов'язок партнера надіслати ACK у межах `max_ack_delay`), `is_probing()` (дозволяє передавання неперевіреними шляхами згідно з RFC 9000 §9.1) та `is_flow_controlled()` (`true` лише для `StreamFrame`).
@@ -155,7 +158,7 @@ ACK Frame {
 
 ## `CONNECTION_CLOSE` {#connectionclose}
 
-Два різні байти типів розрізняють закриття транспортного та застосункового рівнів (§19.19–§19.20):
+Два різні байти типів розрізняють закриття транспортного та застосункового рівнів (RFC 9000 §19.19):
 
 ```text
 Transport (0x1C):   type(i) || error_code(i) || frame_type(i) || reason_len(i) || reason_bytes

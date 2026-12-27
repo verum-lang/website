@@ -6,13 +6,13 @@ status: unverified
 status_detail: "数据包标头编解码器、合并以及 TX/RX 流水线已在 core.net.quic.packet 与 core.net.quic.connection_sm.{tx, rx, coalesce, retry} 中实现；数据包测试套件目前在 INVENTORY.md 中尚未验证。"
 locale: "zh"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "fdaec859f26f55fa"
+canonicalSha256: "c9b2677ecb77e18d"
 slug: "/zh/docs/stdlib/net/quic/packets"
 ---
 
 # QUIC 数据包 — RFC 9000 §17 {#quic-packets-rfc-9000-17}
 
-明文数据包编解码器位于 `core.net.quic.packet`，暴露了 `Packet` 和类型（`Long(LongPacket)`、`Short(ShortHeader)`、`VersionNegotiation { dcid, scid, versions }`），以及 `parse_long`、`parse_short`、`encode_packet_number_len` 与 `decode_packet_number`。将 AEAD 封装与标头保护结合在一起的受保护 TX、RX、合并（coalescing）和 Retry 流水线位于 `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`。
+明文数据包编解码器位于 `core.net.quic.packet`，暴露了 `Packet` 和类型（`Long(LongPacket)`、`Short(ShortHeader)`、`VersionNegotiation { .. }`），以及 `parse_long`、`parse_short`、`encode_packet_number_len` 与 `decode_packet_number`（`LongHeader`、`LongBody`、`LongPacket`、`ShortHeader` 与 `Packet.VersionNegotiation` 上的所有字段均对 `core.net.quic.packet` 私有）。将 AEAD 封装与标头保护结合在一起的受保护 TX、RX、合并（coalescing）和 Retry 流水线位于 `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`。
 
 ## 长标头数据包（§17.2） {#long-header-packets-17-2}
 
@@ -46,7 +46,7 @@ slug: "/zh/docs/stdlib/net/quic/packets"
 | `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
 | `11` | `Retry` | `0xF0`（无数据包编号） |
 
-去除标头保护后，保留位 `RR` 必须为 `0`；非零保留位要求以 `TransportErrorCode.PROTOCOL_VIOLATION` 关闭连接。
+根据 RFC 9000 §17.2，去除标头保护后，保留位 `RR` 必须为 `0`（若为非零位则触发 `TransportErrorCode.PROTOCOL_VIOLATION`；`packet.vr` / `rx.vr` 中目前尚未自动强制执行去除标头保护后的保留位与固定位校验）。
 
 ### Initial、Handshake 与 0-RTT（§17.2.2–§17.2.4） {#initial-handshake-and-0-rtt-17-2-2-17-2-4}
 
@@ -111,7 +111,7 @@ QUIC v1 Retry 数据包携带服务端选定的源 CID、不透明的 Retry 令�
 
 ```text
 range_of_interest = 2 * (pn - largest_acked)
-pn_nbits = ceil(log2(range_of_interest))
+pn_nbits = floor(log2(range_of_interest)) + 1   // RFC 9000 §A.2
 pn_len   = (pn_nbits + 7) / 8
 ```
 
@@ -128,7 +128,7 @@ frames: List<QuicFrame>
   -> 线协议数据报
 ```
 
-- **TX（`core.net.quic.connection_sm.tx`）**：`LongPacketInput.new` 与 `ShortPacketInput.new` 借用 CID、帧与定向 `QuicSpaceKeys`，随后传入 `build_long_packet` 或 `build_short_packet`。极短载荷（例如 1 字节 PN 加 1 字节 `PING`）需要 `PADDING` 以凑够 16 字节标头保护采样样本。数据包编号 `>= 2⁶²` 会以 `TxError.InvalidPacketNumber` 失败；传入 `LongPacketType.Retry` 返回 `TxError.InvalidLongPacketType`。
+- **TX（`core.net.quic.connection_sm.tx`）**：`LongPacketInput.new` 与 `ShortPacketInput.new` 借用 CID、帧与定向 `QuicSpaceKeys`，随后传入 `build_long_packet` 或 `build_short_packet`。极短载荷（例如 1 字节 PN 加 1 字节 `PING`）会由 `encode_frames` 自动填充至至少 `4 - pn_len` 字节，从而无需手动添加 `PADDING` 即可提供 16 字节标头保护采样样本。数据包编号 `>= 2⁶²` 会以 `TxError.InvalidPacketNumber` 失败；传入 `LongPacketType.Retry` 返回 `TxError.InvalidLongPacketType`。
 - **合并（`core.net.quic.connection_sm.coalesce`）**：将 `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` 条目传入 `CoalescePlan.new(version, dcid, scid, packets, pad_to)` 并调用 `assemble(&plan)`。最多只能出现一个短标头数据包，且只能位于末尾（`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`）。`pad_to` 通过在最后一个数据包的已认证载荷内部追加 `PADDING` 来设置至多不超过 `MAX_PLPMTU` 的最小数据报长度（非零 `pad_to` 的空计划返回 `CoalesceError.InvalidDatagramSize`）。
 - **RX（`core.net.quic.connection_sm.rx`）**：`parse_long_packet` 与 `parse_short_packet` 返回 `Result<InboundPacket, RxError>`。`InboundPacket.consumed()` 报告所有变体消耗的线协议字节数；`InboundLongPacket` 与 `InboundShortPacket` 暴露 `packet_number()` 与 `payload()`。标签验证失败返回 `RxError.AeadFailure`。
 

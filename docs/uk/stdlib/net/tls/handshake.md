@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Автомат станів рукостискання, кодек повідомлень і модулі відновлення реалізовані в core.net.tls13.handshake; набори core-tests/net/tls13/handshake наразі залишаються неверифікованими в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/uk/docs/stdlib/net/tls/handshake"
 ---
 
@@ -95,7 +95,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-Вимоги сумісності з проміжними вузлами, яких дотримується кодер:
+Вимоги сумісності з проміжними вузлами, які заповнює `ClientSm` і перевіряє на `ServerHello` (`encode_client_hello` записує поля так, як їх передано):
 
 - `legacy_version` завжди дорівнює `0x0303`; TLS 1.3 (`0x0304`) узгоджується в розширенні `supported_versions`.
 - `legacy_compression_methods` завжди дорівнює `[0x00]`.
@@ -178,7 +178,7 @@ verify_data  = HMAC-Hash(finished_key, Transcript-Hash(everything so far))
 ## Повідомлення після рукостискання та відновлення за квитками {#post-handshake-messages-and-ticket-resumption}
 
 - **`KeyUpdate` (§4.6.3)**: оновлює ключі прикладного трафіку через `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)`.
-- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` приймають беззнакову позначку часу Unix (у секундах) як останній аргумент, автентифікують час життя, маску віку, час видачі та ліміт ранніх даних усередині зашифрованого квитка з використанням свіжої ентропії ОС (завершуючись безпечною відмовою при збої ентропії) та обмежують час життя 7 днями (час життя `0` вимикає відновлення).
+- **`NewSessionTicket` (§4.6.1)**: `core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` приймають беззнакову позначку часу Unix (у секундах) як останній аргумент, автентифікують час життя, маску віку, час видачі та ліміт ранніх даних усередині зашифрованого квитка з використанням свіжої ентропії ОС (завершуючись безпечною відмовою при збої ентропії) та відхиляють `lifetime_seconds > 604_800` (7 днів) із помилкою `IssueError.Ticket(TicketError.MalformedTicket)` (час життя `0` вимикає відновлення).
 - **Стан відновлення клієнта (`handshake.resumption`)**: `client_session_from_nst` будує `ClientSession`, записуючи локальний монотонний час отримання; `offer_identity(now)` обчислює непрозору ідентичність та обфускований вік квитка.
 - **Серверна верифікація PSK (`handshake.resume_verify`)**: `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` повертає `Result<ResumedSession, ResumeVerifyError>`, надаючи `selected_identity()` (0-базований індекс) і `early_data_limit()`. Розбіжність віку понад 10 секунд допускає 1-RTT відновлення з нульовим лімітом ранніх даних; ранні дані може отримувати лише ідентичність з індексом `0`, а сервери однаково мають забезпечувати захист від повторів (`core.net.tls13.handshake.zero_rtt_antireplay`). Невідповідність зв’язувача завершується з `ResumeVerifyError.BinderMismatch`, а прострочені, датовані майбутнім або застарілі неавтентифіковані квитки пропускаються.
 

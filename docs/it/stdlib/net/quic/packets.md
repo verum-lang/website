@@ -6,7 +6,7 @@ status: unverified
 status_detail: "I codec degli header dei pacchetti, la coalescenza e le pipeline TX/RX sono implementati in core.net.quic.packet e core.net.quic.connection_sm.{tx, rx, coalesce, retry}; le suite dei pacchetti risultano attualmente non verificate in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "fdaec859f26f55fa"
+canonicalSha256: "c9b2677ecb77e18d"
 slug: "/it/docs/stdlib/net/quic/packets"
 ---
 
@@ -14,8 +14,10 @@ slug: "/it/docs/stdlib/net/quic/packets"
 
 Il codec dei pacchetti in chiaro risiede in `core.net.quic.packet` ed espone
 il tipo somma `Packet` (`Long(LongPacket)`, `Short(ShortHeader)`,
-`VersionNegotiation { dcid, scid, versions }`) insieme a `parse_long`,
-`parse_short`, `encode_packet_number_len` e `decode_packet_number`. Le
+`VersionNegotiation { .. }`) insieme a `parse_long`,
+`parse_short`, `encode_packet_number_len` e `decode_packet_number` (tutti i
+campi di `LongHeader`, `LongBody`, `LongPacket`, `ShortHeader` e
+`Packet.VersionNegotiation` sono privati in `core.net.quic.packet`). Le
 pipeline protette di TX, RX, coalescenza e Retry che combinano sigillatura AEAD
 e protezione dell'header risiedono in
 `core.net.quic.connection_sm.{tx, rx, coalesce, retry}`.
@@ -52,9 +54,11 @@ I bit di tipo lungo `TT` selezionano `LongPacketType`:
 | `10` | `Handshake` | `0xE0 \| (pn_len - 1)` |
 | `11` | `Retry` | `0xF0` (nessun numero di pacchetto) |
 
-I bit riservati `RR` devono valere `0` dopo la rimozione della protezione
-dell'header; bit riservati diversi da zero richiedono la chiusura della
-connessione con `TransportErrorCode.PROTOCOL_VIOLATION`.
+Secondo la RFC 9000 §17.2, i bit riservati `RR` devono valere `0` dopo la
+rimozione della protezione dell'header (`TransportErrorCode.PROTOCOL_VIOLATION`
+in caso di bit diversi da zero; la validazione dei bit riservati e del bit
+fisso dopo la rimozione dell'header protection non è ancora applicata
+automaticamente in `packet.vr` / `rx.vr`).
 
 ### Initial, Handshake e 0-RTT (§17.2.2–§17.2.4) {#initial-handshake-and-0-rtt-17-2-2-17-2-4}
 
@@ -136,7 +140,7 @@ sceglie la codifica non ambigua più corta:
 
 ```text
 range_of_interest = 2 * (pn - largest_acked)
-pn_nbits = ceil(log2(range_of_interest))
+pn_nbits = floor(log2(range_of_interest)) + 1   // RFC 9000 §A.2
 pn_len   = (pn_nbits + 7) / 8
 ```
 
@@ -154,7 +158,7 @@ frames: List<QuicFrame>
   -> datagramma wire
 ```
 
-- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` e `ShortPacketInput.new` prendono in prestito i CID, i frame e le `QuicSpaceKeys` direzionali, poi li passano a `build_long_packet` o `build_short_packet`. I payload brevi (come un PN da 1 byte più un `PING` da 1 byte) richiedono `PADDING` affinché sia disponibile il campione da 16 byte per la protezione dell'header. I numeri di pacchetto `>= 2⁶²` falliscono con `TxError.InvalidPacketNumber`; passare `LongPacketType.Retry` restituisce `TxError.InvalidLongPacketType`.
+- **TX (`core.net.quic.connection_sm.tx`)**: `LongPacketInput.new` e `ShortPacketInput.new` prendono in prestito i CID, i frame e le `QuicSpaceKeys` direzionali, poi li passano a `build_long_packet` o `build_short_packet`. I payload brevi (come un PN da 1 byte più un `PING` da 1 byte) vengono automaticamente riempiti da `encode_frames` fino ad almeno `4 - pn_len` byte affinché sia disponibile il campione da 16 byte per la protezione dell'header senza dover aggiungere manualmente `PADDING`. I numeri di pacchetto `>= 2⁶²` falliscono con `TxError.InvalidPacketNumber`; passare `LongPacketType.Retry` restituisce `TxError.InvalidLongPacketType`.
 - **Coalescenza (`core.net.quic.connection_sm.coalesce`)**: passa le voci `CoalescedPacket.{initial, zero_rtt, handshake, one_rtt}` in `CoalescePlan.new(version, dcid, scid, packets, pad_to)` e chiama `assemble(&plan)`. Può comparire al massimo un pacchetto short-header, e solo per ultimo (`CoalesceError.MultipleShortHeaders` / `CoalesceError.ShortHeaderNotLast`). `pad_to` imposta la lunghezza minima del datagramma fino a `MAX_PLPMTU` accodando `PADDING` all'interno del payload autenticato dell'ultimo pacchetto (un piano vuoto con `pad_to` non nullo restituisce `CoalesceError.InvalidDatagramSize`).
 - **RX (`core.net.quic.connection_sm.rx`)**: `parse_long_packet` e `parse_short_packet` restituiscono `Result<InboundPacket, RxError>`. `InboundPacket.consumed()` segnala i byte su filo consumati su tutte le varianti; `InboundLongPacket` e `InboundShortPacket` espongono `packet_number()` e `payload()`. I fallimenti di verifica del tag restituiscono `RxError.AeadFailure`.
 

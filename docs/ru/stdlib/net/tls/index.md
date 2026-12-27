@@ -6,7 +6,7 @@ status: partial
 status_detail: "Подмодули кодовых точек и кадрирования (alert, cipher_suite, named_group, sig_scheme, version) имеют статус stable в интерпретаторе; наборы тестов для рукопожатия, расширений, записей и сессий остаются partial или unverified."
 locale: "ru"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "e65c737e8492a692"
+canonicalSha256: "cb0ef748c2488b54"
 slug: "/ru/docs/stdlib/net/tls"
 ---
 
@@ -63,7 +63,7 @@ fn main() {
 | --- | --- | --- |
 | Уровень записей | `core.net.tls13.record` | `AeadState`, `ContentType`, `TlsPlaintext`, `Tls13RecordError`, `HandshakeReassembler`, `seal_all` |
 | Расписание ключей | `core.net.tls13.keyschedule` | `SecretBytes`, `EarlySecret`, `HandshakeSecret`, `MasterSecret`, `TrafficSecret`, `TrafficKeys` |
-| Конечные автоматы рукопожатия | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `Tls13ClientConfig`, `ServerConfig`, `Transcript`, `HandshakeMessage` |
+| Конечные автоматы рукопожатия | `core.net.tls13.handshake` | `ClientSm`, `ServerSm`, `ClientConfig` (псевдоним `client_sm.Tls13ClientConfig`), `ServerConfig`, `Transcript`, `HandshakeMessage` |
 | Типизированные сессии | `core.net.tls13.session` | `TlsClient<Phase>`, `TlsServer<Phase>`, `Handshaking`, `Established`, `Closed`, `Progress`, `ServerProgress` |
 | Наборы шифров | `core.net.tls13.cipher_suite` | `CipherSuite`, `AeadKind`, `HashKind`, `select_server_suite` |
 | Именованные группы | `core.net.tls13.named_group` | `NamedGroup` (`X25519`, `Secp256r1`, `Secp384r1`, `Secp521r1`, `X448`, `Ffdhe2048`…) |
@@ -105,7 +105,7 @@ fn client_config(
 }
 ```
 
-`TlsClient.new(config)` начинает рукопожатие и возвращает `(TlsClient<Handshaking>, List<Byte>)`, содержащий исходящие байты `ClientHello`. Передавайте каждое декодированное входящее сообщение рукопожатия от пира в `progress(&inbound)`. Вызовите `take_pending()` на сессии, возвращённой внутри `Progress.Continue` или `Progress.Done`, чтобы один раз извлечь накопленные исходящие байты рукопожатия; финальный пакет клиента несёт `Finished`, который уровень записей защищает клиентским ключом трафика рукопожатия до отправки прикладных данных ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
+`TlsClient.new(config)` начинает рукопожатие и возвращает `Result<(TlsClient<Handshaking>, List<Byte>), TlsError>`, несущий исходящие байты `ClientHello`. Передавайте каждое декодированное входящее сообщение рукопожатия от пира в `progress(self, &inbound) -> Result<Progress, TlsError>` (потребляя текущий дескриптор). Вызовите `take_pending()` на сессии, возвращённой внутри `Progress.Continue` или `Progress.Done`, чтобы один раз извлечь накопленные исходящие байты рукопожатия; финальный пакет клиента несёт `Finished`, который уровень записей защищает клиентским ключом трафика рукопожатия до отправки прикладных данных ([RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)).
 
 Установленная сессия `TlsClient<Established>` или `TlsServer<Established>` предоставляет `write(&mut self, data: &[Byte])` и `recv(&mut self, wire: &[Byte])`. `TlsServer<Closed>.connected_summary()` заимствует сводку согласования на время жизни закрытого сервера. Как обмен ключами X25519, так и подпись/проверка Ed25519 (`core.security.ecc.ed25519`) работают на чистом Verum без внешних криптографических библиотек C.
 
@@ -171,7 +171,7 @@ zero_salt                        PSK (or zero)
 
 ## 0-RTT и возобновление сессий {#0-rtt-and-session-resumption}
 
-После получения клиентского `Finished` сервер может выпустить одно или несколько сообщений `NewSessionTicket` через `core.net.tls13.handshake.ticket_issuer`. На установленном клиенте `recv` выставляет последнее событие после рукопожатия через `last_post_handshake()`. Когда этот метод возвращает `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, заберите владение билетом до обработки следующего пост-рукопожатного сообщения или вызова `close()` (который очищает ожидающие события).
+После получения клиентского `Finished` сервер может выпустить одно или несколько сообщений `NewSessionTicket` через `core.net.tls13.handshake.ticket_issuer`. На установленном клиенте `recv` выставляет последнее событие после рукопожатия через `last_post_handshake()`. Когда этот метод возвращает `Maybe.Some(PostHandshakeOutcome.NewSession(ticket))`, заберите владение билетом до обработки следующего пост-рукопожатного сообщения или вызова `close()` (который переводит в `TlsClient<Closed>`, где `last_post_handshake()` больше не предоставляется).
 
 `TlsClient.new(config)` всегда начинает свежее 1-RTT рукопожатие; публичный конструктор возобновляемого клиента, предъявляющий сохранённый билет и отправляющий ранние прикладные данные, на `TlsClient` пока не экспортирован. Серверная проверка PSK (`core.net.tls13.handshake.resume_verify.verify_offered_psks`) и защита от повтора 0-RTT (ротирующиеся фильтры Блума `ReplayCache` и учёт одноразовых билетов) доступны как sans-I/O компоненты.
 

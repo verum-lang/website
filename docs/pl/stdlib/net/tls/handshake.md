@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Maszyna stanów uzgadniania, kodek komunikatów oraz moduły wznawiania sesji są zaimplementowane w core.net.tls13.handshake; zestawy core-tests/net/tls13/handshake pozostają obecnie niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/pl/docs/stdlib/net/tls/handshake"
 ---
 
@@ -127,7 +127,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-Wymagania zgodności z urządzeniami pośredniczącymi (middlebox) wymuszane przez koder:
+Wymagania zgodności z urządzeniami pośredniczącymi (middlebox) wypełniane przez `ClientSm` i walidowane w `ServerHello` (`encode_client_hello` zapisuje pola tak, jak zostały przekazane):
 
 - `legacy_version` to zawsze `0x0303`; TLS 1.3 (`0x0304`) jest negocjowany w
   rozszerzeniu `supported_versions`.
@@ -241,8 +241,8 @@ Zgodnie z RFC 8446 §4.4.3 algorytmy SHA-1 i RSA PKCS#1 v1.5 są zabronione w
   przyjmują jako ostatni argument uniksowy znacznik czasu bez znaku (w sekundach),
   uwierzytelniają czas życia, maskę wieku, czas wystawienia i limit danych
   early-data wewnątrz zaszyfrowanego biletu przy użyciu świeżej entropii OS
-  (zawodząc bezpiecznie przez odrzucenie w razie błędu entropii) oraz ograniczają
-  czas życia do 7 dni (czas życia `0` wyłącza wznawianie).
+  (zawodząc bezpiecznie przez odrzucenie w razie błędu entropii) oraz odrzucają
+  `lifetime_seconds > 604_800` (7 dni) błędem `IssueError.Ticket(TicketError.MalformedTicket)` (czas życia `0` wyłącza wznawianie).
 - **Stan wznawiania klienta (`handshake.resumption`)**: `client_session_from_nst`
   tworzy `ClientSession` zapisujący lokalny monotoniczny czas odbioru;
   `offer_identity(now)` oblicza nieprzezroczystą tożsamość i zaciemniony wiek biletu.

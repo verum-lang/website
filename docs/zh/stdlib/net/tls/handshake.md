@@ -6,7 +6,7 @@ status: unverified
 status_detail: "握手状态机、消息编解码器与恢复模块已在 core.net.tls13.handshake 中实现；core-tests/net/tls13/handshake 套件在 INVENTORY.md 中当前为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/zh/docs/stdlib/net/tls/handshake"
 ---
 
@@ -95,7 +95,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-编码器强制执行的中间盒兼容性要求：
+由 `ClientSm` 填充并在 `ServerHello` 上验证的中间盒兼容性要求（`encode_client_hello` 按所提供的内容原样写入字段）：
 
 - `legacy_version` 始终为 `0x0303`；TLS 1.3（`0x0304`）在 `supported_versions` 扩展中协商。
 - `legacy_compression_methods` 始终为 `[0x00]`。
@@ -178,7 +178,7 @@ verify_data  = HMAC-Hash(finished_key, Transcript-Hash(everything so far))
 ## 握手后消息与票据恢复 {#post-handshake-messages-and-ticket-resumption}
 
 - **`KeyUpdate` (§4.6.3)**：通过 `HKDF-Expand-Label(current, "traffic upd", "", Hash.len)` 轮换应用流量密钥。
-- **`NewSessionTicket` (§4.6.1)**：`core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` 以无符号 Unix 时间戳（秒）作为最后一个参数，使用新鲜的操作系统熵在加密票据内部认证生命周期、年龄掩码、签发时间与早期数据上限（熵源失败时安全关闭），并将生命周期上限限制为 7 天（生命周期 `0` 禁用恢复）。
+- **`NewSessionTicket` (§4.6.1)**：`core.net.tls13.handshake.ticket_issuer.{issue_post_handshake_ticket, issue_post_handshake_tickets}` 以无符号 Unix 时间戳（秒）作为最后一个参数，使用新鲜的操作系统熵在加密票据内部认证生命周期、年龄掩码、签发时间与早期数据上限（熵源失败时安全关闭），并以 `IssueError.Ticket(TicketError.MalformedTicket)` 拒绝 `lifetime_seconds > 604_800`（7 天）（生命周期 `0` 禁用恢复）。
 - **客户端恢复状态（`handshake.resumption`）**：`client_session_from_nst` 构造记录本地单调接收时间的 `ClientSession`；`offer_identity(now)` 计算不透明身份与混淆后的票据年龄。
 - **服务端 PSK 校验（`handshake.resume_verify`）**：`verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` 返回 `Result<ResumedSession, ResumeVerifyError>`，暴露 `selected_identity()`（从 0 开始的索引）与 `early_data_limit()`。年龄偏差超过 10 秒时允许 1-RTT 恢复，但将早期数据上限设为零；仅索引为 `0` 的身份可接收早期数据，且服务端仍必须强制执行重放保护（`core.net.tls13.handshake.zero_rtt_antireplay`）。Binder 不匹配将以 `ResumeVerifyError.BinderMismatch` 失败，已过期、未来签发或旧式未认证的票据将被跳过。
 

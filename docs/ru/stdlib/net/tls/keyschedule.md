@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Примитивы расписания ключей и поэтапные типы секретов реализованы в core.net.tls13.keyschedule; специализированное покрытие в core-tests ещё не зафиксировано в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "20241c4cbe7af27c"
+canonicalSha256: "e0584f66ddc3df48"
 slug: "/ru/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -187,13 +187,11 @@ AES-256-GCM / ChaCha20-Poly1305. Активно согласуемыми наб�
 next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "", Hash.len)
 ```
 
-Инварианты обновления ключей для каждого направления:
+Инварианты протокола обновления ключей по RFC 8446 §4.6.3, отслеживаемые сессией/вызывающей стороной (`TrafficSecret.next_generation()` выводит следующий секрет, не храня счётчик поколений):
 
-- Счётчик поколений монотонно возрастает (`generation + 1`) в каждом
-  направлении.
-- Разница поколений между передачей и приёмом не превышает `1`.
-- Позаписный счётчик последовательности сбрасывается в `0` при установке
-  `AeadState` нового поколения.
+- Каждое направление монотонно продвигает своё поколение (`generation + 1`).
+- Поколения передачи и приёма отличаются не более чем на `1`.
+- Установка `AeadState` нового поколения через `AeadState.new` сбрасывает позаписный счётчик последовательности в `0`.
 
 ### MAC-ключ `Finished` и экспортёры (§4.4.4, §7.5) {#finished-mac-key-and-exporters-4-4-4-7-5}
 
@@ -206,8 +204,9 @@ next_traffic_secret = HKDF-Expand-Label(current_traffic_secret, "traffic upd", "
   `hkdf_expand_label`).
 - Защита пакетов QUIC **не** использует экспортёры RFC 5705: согласно RFC 9001
   §5.1, `core.net.quic.connection_sm.keys.derive_space_keys` расширяет
-  `TrafficSecret` TLS 1.3 напрямую с метками `"quic key"`, `"quic iv"`,
-  `"quic hp"` и `"quic ku"`.
+  `TrafficSecret` TLS 1.3 напрямую с метками `"quic key"`, `"quic iv"` и
+  `"quic hp"`, а `rotate_space_keys` продвигает секрет с меткой `"quic ku"`
+  перед выводом следующего ключа и IV.
 
 ## См. также {#see-also}
 

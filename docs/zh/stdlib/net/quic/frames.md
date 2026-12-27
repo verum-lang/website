@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.quic.frame 在 core-tests/net/quic/frame 中具有部分编解码覆盖率；此处记录的 ACK 区间与流组装辅助函数仍处于未验证状态。"
 locale: "zh"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "f78dc80a64466cfc"
+canonicalSha256: "da9536e8f69ff16d"
 slug: "/zh/docs/stdlib/net/quic/frames"
 ---
 
@@ -35,7 +35,10 @@ fn main() {
     encode_frame(&f, &mut wire);
     let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
     assert_eq(next_pos, wire.len());
-    assert_eq(decoded, f);
+    match decoded {
+        QuicFrame.MaxData(limit) => assert_eq(limit, 1_048_576_u64),
+        _ => panic("expected MaxData frame"),
+    }
     print(f"quic frame ok: {wire.len()} bytes\n");
 }
 ```
@@ -63,8 +66,8 @@ fn main() {
 | `0x1A` | `PATH_CHALLENGE` | 是 | 是 | RFC 9000 §19.17 |
 | `0x1B` | `PATH_RESPONSE` | 是 | 是 | RFC 9000 §19.18 |
 | `0x1C` | `CONNECTION_CLOSE`（传输层） | — | — | RFC 9000 §19.19 |
-| `0x1D` | `CONNECTION_CLOSE`（应用层） | — | — | RFC 9000 §19.20 |
-| `0x1E` | `HANDSHAKE_DONE` | 是 | — | RFC 9000 §19.21 |
+| `0x1D` | `CONNECTION_CLOSE`（应用层） | — | — | RFC 9000 §19.19 |
+| `0x1E` | `HANDSHAKE_DONE` | 是 | — | RFC 9000 §19.20 |
 | `0x30`/`0x31` | `DATAGRAM`（无长度 / 带长度） | 是 | — | RFC 9221 |
 
 `QuicFrame` 暴露三个谓词：`is_ack_eliciting()`（在 `max_ack_delay` 内驱动对端履行 ACK 义务）、`is_probing()`（依据 RFC 9000 §9.1 允许在未验证路径上传输）以及 `is_flow_controlled()`（仅对 `StreamFrame` 为 `true`）。
@@ -149,7 +152,7 @@ ACK Frame {
 
 ## `CONNECTION_CLOSE` {#connectionclose}
 
-两个不同的类型字节区分传输层关闭与应用层关闭（§19.19–§19.20）：
+两个不同的类型字节区分传输层关闭与应用层关闭（RFC 9000 §19.19）：
 
 ```text
 Transport (0x1C):   type(i) || error_code(i) || frame_type(i) || reason_len(i) || reason_bytes

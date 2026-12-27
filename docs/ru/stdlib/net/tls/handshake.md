@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Конечный автомат рукопожатия, кодек сообщений и модули возобновления сеанса реализованы в core.net.tls13.handshake; наборы тестов core-tests/net/tls13/handshake в INVENTORY.md отмечены как unverified."
 locale: "ru"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "0eefe8c09ae8918c"
+canonicalSha256: "c5fdfe45c39e165e"
 slug: "/ru/docs/stdlib/net/tls/handshake"
 ---
 
@@ -127,7 +127,7 @@ opaque legacy_compression_methods<1..2^8-1> = { 0 };
 Extension extensions<8..2^16-1>;
 ```
 
-Требования совместимости с промежуточными узлами (middlebox), обеспечиваемые кодером:
+Требования совместимости с промежуточными узлами (middlebox), заполняемые `ClientSm` и проверяемые при получении `ServerHello` (`encode_client_hello` записывает поля в том виде, в каком они переданы):
 
 - `legacy_version` всегда равно `0x0303`; TLS 1.3 (`0x0304`) согласуется в
   расширении `supported_versions`.
@@ -242,8 +242,9 @@ verify_data  = HMAC-Hash(finished_key, Transcript-Hash(everything so far))
   принимают беззнаковую метку времени Unix (в секундах) последним аргументом,
   аутентифицируют время жизни, маску возраста, время выпуска и лимит ранних
   данных внутри зашифрованного билета с использованием свежей энтропии ОС
-  (отказывая безопасно при сбое энтропии) и ограничивают время жизни 7 днями
-  (время жизни `0` отключает возобновление).
+  (отказывая безопасно при сбое энтропии) и отклоняют `lifetime_seconds > 604_800`
+  (7 дней) с ошибкой `IssueError.Ticket(TicketError.MalformedTicket)` (время
+  жизни `0` отключает возобновление).
 - **Клиентское состояние возобновления (`handshake.resumption`)**:
   `client_session_from_nst` создаёт `ClientSession`, записывающий локальное
   монотонное время получения; `offer_identity(now)` вычисляет непрозрачную
