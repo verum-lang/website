@@ -6,7 +6,7 @@ status: partial
 status_detail: "Plattform-Syscall-Bindungen, OS-Zeit-/Prozess-/Speicherbrücken und V-LLSI-Abstraktionen verfügen über partielle Interpreter- und native Abdeckung unter Linux, macOS und Windows; Embedded- und No-Runtime-Module sind Build-gesteuert und werden separat getestet."
 locale: "de"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4aa3ee19a7629f6b"
+canonicalSha256: "f0f444330d58f973"
 slug: "/de/docs/stdlib/sys"
 ---
 
@@ -776,7 +776,7 @@ und wiederholen `EINTR` intern. Unter Windows geben alle vier Funktionen
 ## Signal-Primitive — `core.sys.signal` {#signal-primitives-core-sys-signal}
 
 `core.sys.signal` (Ring 3) beherbergt das plattformübergreifende `Signal`-ADT
-(18 POSIX-Varianten mit `to_raw`, `from_raw`, `name` und `is_catchable`), die
+(18 POSIX-Varianten mit den `pure`-Methoden `to_raw`, `from_raw`, `name` und `is_catchable`), die
 rohe Dispositionssteuerung (`ignore_signal`, `reset_signal`, `raise_signal`),
 das atomare `SignalFlag`, nicht-erfassende automatische Prozess-Callbacks
 (`on_signal`), bereichsgebundene erfassende Registrierungen

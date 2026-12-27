@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.base 하위 모듈 전반에서 인터프리터 적합성 스위트가 통과하며(INVENTORY.md에서 base/env 및 base/coercion은 complete로, 핵심 타입은 partial로 표시됨), 네이티브 AOT 동등성과 남은 iterator/data/display 경계 사례는 하위 모듈별로 계속 추적되고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/base"
-canonicalSha256: "3b506de4f9d71e2f"
+canonicalSha256: "05aaa995482072d8"
 slug: "/ko/docs/stdlib/base"
 ---
 
@@ -547,6 +547,7 @@ type FromResidual<R> is protocol {
 `target = source.clone()` 같은 대입은 이전 값을 폐기해도 되는지 검사합니다. 그 이전 값의 소유권을 유지하려면 `core.base.memory.replace(&mut target, replacement)`를 호출해 반환값을 사용하십시오. 직접 `@intrinsic("replace", slot, replacement)`를 호출할 때도 동일하게 검증된 슬롯 쓰기 출처(provenance), 배타적 가변 슬롯, 교체값 타입 검사, 호출 대여(call-loan), 아핀 소비 및 이전 페이로드 기원 검사가 적용됩니다. 기존 `Text` 버퍼의 경우 `target.clone_from(&source)`는 용량이 충분할 때 기존 할당을 재사용합니다.
 
 `TypeId`를 복제하면 전체 64비트 식별자가 보존됩니다. 또한 이는 `List<TypeId>`의 원소 `Clone` 바운드도 충족합니다.
+항수가 2, 3, 4인 튜플(`(A, B)`, `(A, B, C)`, `(A, B, C, D)`)은 모든 구성 요소 타입이 구현할 때 `PartialEq`, `Eq`, `Clone`을 구현합니다.
 
 ### 수치 프로토콜 {#numeric-protocols}
 

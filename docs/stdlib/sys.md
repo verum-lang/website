@@ -885,7 +885,7 @@ buffers and retry `EINTR` internally. On Windows, all four functions return
 ## Signal primitives — `core.sys.signal`
 
 `core.sys.signal` (Ring 3) owns the cross-platform `Signal` ADT (18 POSIX
-variants with `to_raw`, `from_raw`, `name`, and `is_catchable`), raw
+variants with pure `to_raw`, `from_raw`, `name`, and `is_catchable` methods), raw
 disposition control (`ignore_signal`, `reset_signal`, `raise_signal`), the
 atomic `SignalFlag`, non-capturing automatic process callbacks (`on_signal`),
 scoped capturing registrations (`affine SignalRegistration`), and the

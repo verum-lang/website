@@ -607,6 +607,8 @@ An assignment such as `target = source.clone()` checks whether the previous valu
 
 Cloning a `TypeId` preserves the complete 64-bit identifier.
 It also satisfies the element `Clone` bound of `List<TypeId>`.
+Tuples of arity 2, 3, and 4 — `(A, B)`, `(A, B, C)`, and `(A, B, C, D)` —
+implement `PartialEq`, `Eq`, and `Clone` whenever all component types do.
 
 ### Numeric protocols
 

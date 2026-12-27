@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Uji unit interpreter mencakup enum dan varian galat core.cog.manifest. Dekode arsip, penandatanganan Ed25519, dan resolusi PubGrub memiliki suite yang belum terverifikasi, dan API pustaka ini tetap terpisah dari implementasi Rust milik CLI host."
 locale: "id"
 canonicalId: "stdlib/cog"
-canonicalSha256: "6a86c5ae6c082f3b"
+canonicalSha256: "3361e87837f72843"
 slug: "/id/docs/stdlib/cog"
 ---
 
@@ -185,8 +185,8 @@ diikuti indeks modul 32-bit. Penulis v1.0 lama membiarkan `index_size` bernilai
 | `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | Validasi khusus header yang murah (magic, versi, batas jumlah modul) |
 | `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | Memvalidasi indeks penuh (UTF-8, nama duplikat, batas dependensi, batas muatan), menyalin muatan tersimpan, menghitung SHA-256 arsip |
 | `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | Membaca berkas secara asinkron melalui `core.io.file.read_async` dan mendekode; galat I/O muncul dalam `ArchiveError.IoFailure` |
-| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | Pencarian linear berdasarkan nama modul berkualifikasi lengkap |
-| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | Meminjam byte muatan tersimpan (termasuk awalan kompresi jika `FLAG_COMPRESSED` disetel) |
+| `find_module` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&ModuleEntry>` | Pencarian linear berdasarkan nama modul berkualifikasi lengkap |
+| `module_bytes` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&List<Byte>>` | Meminjam byte muatan tersimpan (termasuk awalan kompresi jika `FLAG_COMPRESSED` disetel) |
 | `total_payload_size` | `fn(archive: &CogArchive) -> Int` | Menjumlahkan `data_size` di seluruh entri modul |
 | `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | Meresolusi dependensi berbasis indeks ke nama modul |
 | `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | Pengurutan topologis dependensi-lebih-dulu; mengembalikan `Result.Err` yang menyebutkan siklus apa pun |

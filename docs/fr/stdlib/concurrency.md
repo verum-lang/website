@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} disposent d'une couverture de régression dans l'interpréteur sur les termes du pi-calcul, la substitution, l'alpha-équivalence, la dualité de Protocol de session et les vérifications d'absence d'interblocage."
 locale: "fr"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "03404477026c2086"
+canonicalSha256: "a5af3e8f28cd5912"
 slug: "/fr/docs/stdlib/concurrency"
 ---
 
@@ -136,7 +136,7 @@ public type Protocol is
     | End;                                                    // fin du protocole
 ```
 
-`Protocol` implémente `PartialEq`, `Eq`, `Display` et `Debug`.
+`Protocol` implémente `PartialEq`, `Eq`, `Clone`, `Display` et `Debug`.
 
 ### Constructeurs intelligents {#smart-constructors-1}
 

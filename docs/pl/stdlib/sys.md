@@ -6,7 +6,7 @@ status: partial
 status_detail: "Wiązania wywołań systemowych platformy, pomosty czasu/procesów/pamięci systemu operacyjnego oraz abstrakcje V-LLSI mają częściowe pokrycie w interpreterze i kodzie natywnym w systemach Linux, macOS oraz Windows; moduły wbudowane (embedded) i bez środowiska uruchomieniowego (no-runtime) są bramkowane przy kompilacji i testowane osobno."
 locale: "pl"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4aa3ee19a7629f6b"
+canonicalSha256: "f0f444330d58f973"
 slug: "/pl/docs/stdlib/sys"
 ---
 
@@ -722,7 +722,7 @@ public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
 
 ## Prymitywy sygnałów — `core.sys.signal` {#signal-primitives-core-sys-signal}
 
-`core.sys.signal` (Pierścień 3) jest właścicielem wieloplatformowego typu ADT `Signal` (18 wariantów POSIX z `to_raw`, `from_raw`, `name` oraz `is_catchable`), surowej kontroli dyspozycji (`ignore_signal`, `reset_signal`, `raise_signal`), atomowego `SignalFlag`, bezprzechwytowych automatycznych wywołań zwrotnych procesu (`on_signal`), zakresowych rejestracji z przechwytywaniem (`affine SignalRegistration`) oraz 6-wariantowej taksonomii `SignalError`. Platformowe obserwacje jądra znajdują się w `core.sys.linux.signal_watch.SignalWatch` oraz `core.sys.darwin.signal_watch.SignalWatch`.
+`core.sys.signal` (Pierścień 3) jest właścicielem wieloplatformowego typu ADT `Signal` (18 wariantów POSIX z czystymi metodami `to_raw`, `from_raw`, `name` oraz `is_catchable`), surowej kontroli dyspozycji (`ignore_signal`, `reset_signal`, `raise_signal`), atomowego `SignalFlag`, bezprzechwytowych automatycznych wywołań zwrotnych procesu (`on_signal`), zakresowych rejestracji z przechwytywaniem (`affine SignalRegistration`) oraz 6-wariantowej taksonomii `SignalError`. Platformowe obserwacje jądra znajdują się w `core.sys.linux.signal_watch.SignalWatch` oraz `core.sys.darwin.signal_watch.SignalWatch`.
 
 Zobacz **[`core.signal`](/pl/docs/stdlib/signal)**, aby zapoznać się z pełną tabelą numerów sygnałów, architekturą trójwarstwową (`core.sys.signal` → `core.signal` → `core.shell.signal`) oraz przykładami użycia asynchronicznego.
 

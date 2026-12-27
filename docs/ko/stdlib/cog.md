@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "인터프리터 단위 테스트가 core.cog.manifest 열거형과 오류 배리언트를 다룹니다. 아카이브 디코딩, Ed25519 서명 및 PubGrub 해결은 미검증(unverified) 스위트를 보유하고 있으며, 이 라이브러리 API들은 호스트 CLI의 Rust 구현과는 별개입니다."
 locale: "ko"
 canonicalId: "stdlib/cog"
-canonicalSha256: "6a86c5ae6c082f3b"
+canonicalSha256: "3361e87837f72843"
 slug: "/ko/docs/stdlib/cog"
 ---
 
@@ -169,8 +169,8 @@ VBCA v1.0 아카이브는 32바이트 리틀 엔디안 헤더, 저장된 모듈 
 | `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | 비용이 적은 헤더 전용 검증 (매직 넘버, 버전, 모듈 개수 상한) |
 | `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | 전체 인덱스(UTF-8, 중복 이름, 의존성 경계, 페이로드 경계)를 검증하고, 저장된 페이로드를 복사하며, 아카이브 SHA-256을 계산합니다 |
 | `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | `core.io.file.read_async`를 통해 파일을 비동기로 읽고 디코딩합니다. I/O 오류는 `ArchiveError.IoFailure`로 표면화됩니다 |
-| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | 정규화된 모듈 이름으로 선형 조회합니다 |
-| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | 저장된 페이로드 바이트를 대여합니다(`FLAG_COMPRESSED`가 설정된 경우 압축 접두사 포함) |
+| `find_module` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&ModuleEntry>` | 정규화된 모듈 이름으로 선형 조회합니다 |
+| `module_bytes` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&List<Byte>>` | 저장된 페이로드 바이트를 대여합니다(`FLAG_COMPRESSED`가 설정된 경우 압축 접두사 포함) |
 | `total_payload_size` | `fn(archive: &CogArchive) -> Int` | 모든 모듈 항목의 `data_size` 합계를 구합니다 |
 | `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | 인덱스 기반 의존성을 모듈 이름으로 해석합니다 |
 | `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | 의존성 우선 위상 정렬을 수행하며, 순환이 있으면 해당 순환을 명시한 `Result.Err`를 반환합니다 |

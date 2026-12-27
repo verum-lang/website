@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätssuiten bestehen über alle Submodule von core.base hinweg (wobei base/env und base/coercion in INVENTORY.md als complete und Kerntypen als partial markiert sind); native AOT-Parität sowie verbleibende Randfälle bei Iterator, Data und Display werden weiterhin pro Submodul verfolgt."
 locale: "de"
 canonicalId: "stdlib/base"
-canonicalSha256: "3b506de4f9d71e2f"
+canonicalSha256: "05aaa995482072d8"
 slug: "/de/docs/stdlib/base"
 ---
 
@@ -615,6 +615,8 @@ Eine Zuweisung wie `target = source.clone()` prüft, ob der vorherige Wert verwo
 
 Das Klonen einer `TypeId` bewahrt den vollständigen 64-Bit-Bezeichner.
 Es erfüllt außerdem den `Clone`-Bound für Elemente von `List<TypeId>`.
+Tupel der Stelligkeit 2, 3 und 4 — `(A, B)`, `(A, B, C)` und `(A, B, C, D)` —
+implementieren `PartialEq`, `Eq` und `Clone`, sofern alle Komponententypen dies tun.
 
 ### Numerische Protokolle {#numeric-protocols}
 

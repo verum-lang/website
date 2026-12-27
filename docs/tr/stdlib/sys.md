@@ -6,7 +6,7 @@ status: partial
 status_detail: "Platform sistem çağrısı bağlamaları, işletim sistemi zaman/süreç/bellek köprüleri ve V-LLSI soyutlamaları Linux, macOS ve Windows genelinde partial yorumlayıcı ve yerel kapsama sahiptir; gömülü ve no-runtime modülleri derleme kapılıdır ve ayrı test edilir."
 locale: "tr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4aa3ee19a7629f6b"
+canonicalSha256: "f0f444330d58f973"
 slug: "/tr/docs/stdlib/sys"
 ---
 
@@ -906,8 +906,8 @@ yönlendiren `Result.Err(...)` döndürür.
 
 ## Sinyal ilkelleri — `core.sys.signal` {#signal-primitives-core-sys-signal}
 
-`core.sys.signal` (Halka 3), çapraz platform `Signal` ADT’sini (`to_raw`,
-`from_raw`, `name` ve `is_catchable` ile 18 POSIX varyantı), ham düzenleme
+`core.sys.signal` (Halka 3), çapraz platform `Signal` ADT’sini (saf `to_raw`,
+`from_raw`, `name` ve `is_catchable` yöntemleriyle 18 POSIX varyantı), ham düzenleme
 denetimini (`ignore_signal`, `reset_signal`, `raise_signal`), atomik
 `SignalFlag` türünü, yakalamayan otomatik süreç geri çağrılarını (`on_signal`),
 kapsamlı yakalama kayıtlarını (`affine SignalRegistration`) ve 6 varyantlı

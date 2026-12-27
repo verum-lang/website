@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho duration_parse, system_time, rfc3339 và cron (stable); duration và julian có độ bao phủ partial; instant, stopwatch và mod mang các bộ kiểm thử unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/time"
-canonicalSha256: "023646da7a78c7db"
+canonicalSha256: "1c2389d91fd691aa"
 slug: "/vi/docs/stdlib/time"
 ---
 
@@ -174,6 +174,10 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 ```
 
 Triển khai `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Tất cả các hàm tạo `Duration` thuần túy, các hàm truy cập đơn vị, `is_zero()`,
+và các phương thức số học `checked_*` / `saturating_*` đều được khai báo `pure fn`,
+vì vậy chúng kết hợp trực tiếp bên trong các bộ tổ hợp đồng bộ như
+`Maybe.and_then` mà không gây ra lỗi ràng buộc `excludes {Async}`.
 
 ---
 

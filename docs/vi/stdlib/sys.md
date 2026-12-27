@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các liên kết lời gọi hệ thống nền tảng, cầu nối thời gian/tiến trình/bộ nhớ của hệ điều hành và các lớp trừu tượng V-LLSI có độ bao phủ một phần trên trình thông dịch và native trên Linux, macOS và Windows; các mô-đun embedded và no-runtime được kiểm soát bằng cờ biên dịch và kiểm thử riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4aa3ee19a7629f6b"
+canonicalSha256: "f0f444330d58f973"
 slug: "/vi/docs/stdlib/sys"
 ---
 
@@ -878,7 +878,7 @@ ngăn xếp 4096 byte và tự động thử lại khi gặp `EINTR`. Trên Wind
 ## Nguyên thủy tín hiệu — `core.sys.signal` {#signal-primitives-core-sys-signal}
 
 `core.sys.signal` (Vòng 3) sở hữu kiểu dữ liệu đại số đa nền tảng `Signal`
-(18 biến thể POSIX với `to_raw`, `from_raw`, `name`, và `is_catchable`),
+(18 biến thể POSIX với các phương thức thuần túy `to_raw`, `from_raw`, `name`, và `is_catchable`),
 điều khiển chế độ xử lý thô (`ignore_signal`, `reset_signal`, `raise_signal`),
 `SignalFlag` nguyên tử, các callback tiến trình tự động không bắt giữ biến (`on_signal`),
 các đăng ký theo phạm vi có bắt giữ biến (`affine SignalRegistration`), và

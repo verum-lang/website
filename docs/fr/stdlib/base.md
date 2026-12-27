@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les suites de conformité dans l’interpréteur passent sur les sous-modules de core.base (avec base/env et base/coercion marqués complete et les types de base marqués partial dans INVENTORY.md) ; la parité AOT native et les cas limites résiduels d’iterator/data/display restent suivis par sous-module."
 locale: "fr"
 canonicalId: "stdlib/base"
-canonicalSha256: "3b506de4f9d71e2f"
+canonicalSha256: "05aaa995482072d8"
 slug: "/fr/docs/stdlib/base"
 ---
 
@@ -547,6 +547,7 @@ Implémenter ces protocoles permet à votre type de fonctionner avec la syntaxe 
 Une affectation telle que `target = source.clone()` vérifie si la valeur précédente peut être détruite. Pour conserver la propriété de cette valeur, appelez `core.base.memory.replace(&mut target, replacement)` et utilisez le résultat ; les appels directs `@intrinsic("replace", slot, replacement)` appliquent les mêmes vérifications de provenance d'écriture dans l'emplacement, d'emplacement mutable exclusif, de typage du remplacement, d'emprunts d'appel, de consommation affine et d'origine de l'ancienne valeur. Pour un tampon `Text` existant, `target.clone_from(&source)` réutilise son allocation lorsque la capacité est suffisante.
 
 Cloner un `TypeId` préserve l'identifiant complet sur 64 bits. Il satisfait également la contrainte `Clone` sur les éléments de `List<TypeId>`.
+Les tuples d'arité 2, 3 et 4 — `(A, B)`, `(A, B, C)` et `(A, B, C, D)` — implémentent `PartialEq`, `Eq` et `Clone` dès lors que tous leurs types composants les implémentent.
 
 ### Protocoles numériques {#numeric-protocols}
 

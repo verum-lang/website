@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Las pruebas unitarias del intérprete cubren las enumeraciones y variantes de error de core.cog.manifest. La decodificación de archivos, la firma Ed25519 y la resolución PubGrub cuentan con suites sin verificar, y estas APIs de biblioteca permanecen separadas de las implementaciones en Rust de la CLI del anfitrión."
 locale: "es"
 canonicalId: "stdlib/cog"
-canonicalSha256: "6a86c5ae6c082f3b"
+canonicalSha256: "3361e87837f72843"
 slug: "/es/docs/stdlib/cog"
 ---
 
@@ -187,8 +187,8 @@ cuyo caso el índice se extiende hasta EOF.
 | `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | Validación económica solo de cabecera (número mágico, versión, límite de conteo de módulos) |
 | `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | Valida el índice completo (UTF-8, nombres duplicados, límites de dependencias, límites de cargas útiles), copia las cargas útiles almacenadas y calcula el SHA-256 del archivo |
 | `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | Lee el archivo de forma asíncrona mediante `core.io.file.read_async` y decodifica; los errores de E/S afloran en `ArchiveError.IoFailure` |
-| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | Búsqueda lineal por nombre de módulo completamente cualificado |
-| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | Toma prestados los bytes de carga útil almacenados (incluido el prefijo de compresión si `FLAG_COMPRESSED` está activo) |
+| `find_module` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&ModuleEntry>` | Búsqueda lineal por nombre de módulo completamente cualificado |
+| `module_bytes` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&List<Byte>>` | Toma prestados los bytes de carga útil almacenados (incluido el prefijo de compresión si `FLAG_COMPRESSED` está activo) |
 | `total_payload_size` | `fn(archive: &CogArchive) -> Int` | Suma `data_size` sobre todas las entradas de módulo |
 | `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | Resuelve dependencias basadas en índices a nombres de módulos |
 | `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | Ordenación topológica con dependencias primero; devuelve `Result.Err` nombrando cualquier ciclo |

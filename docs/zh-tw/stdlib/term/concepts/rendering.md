@@ -4,7 +4,7 @@ title: "繪製"
 description: "儲存格、緩衝區、差異比對、同步輸出 — 單一影格如何轉換為終端機位元組。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "aa0b1009b24bd247"
+canonicalSha256: "856ef7e6b756778a"
 slug: "/zh-tw/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "core.term.render 的概念指南；core-tests/term/render/{diff, graphics, viewport} 於 INVENTORY.md 中仍未驗證。"
@@ -114,7 +114,7 @@ public type Viewport is
 
 ```verum
 public type GraphicsRenderer is protocol {
-    fn render_image(&mut self, data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
+    fn render_image(&mut self, @noescape data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
     fn clear_images(&mut self, area: Rect) -> IoResult<()>;
 };
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "I test unitari dell'interprete coprono gli enum e le varianti di errore di core.cog.manifest. Decodifica degli archivi, firma Ed25519 e risoluzione PubGrub hanno suite non verificate, e queste API di libreria restano separate dalle implementazioni Rust della CLI host."
 locale: "it"
 canonicalId: "stdlib/cog"
-canonicalSha256: "6a86c5ae6c082f3b"
+canonicalSha256: "3361e87837f72843"
 slug: "/it/docs/stdlib/cog"
 ---
 
@@ -169,8 +169,8 @@ Un archivio VBCA v1.0 è composto da un'intestazione little-endian a 32 byte, da
 | `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | Validazione economica della sola intestazione (magic, versione, limite al conteggio dei moduli) |
 | `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | Convalida l'intero indice (UTF-8, nomi duplicati, limiti delle dipendenze, limiti dei payload), copia i payload memorizzati, calcola lo SHA-256 dell'archivio |
 | `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | Legge il file in modo asincrono tramite `core.io.file.read_async` e decodifica; gli errori di I/O emergono in `ArchiveError.IoFailure` |
-| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | Ricerca lineare per nome del modulo completamente qualificato |
-| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | Prende in prestito i byte del payload memorizzati (incluso il prefisso di compressione se `FLAG_COMPRESSED` è impostato) |
+| `find_module` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&ModuleEntry>` | Ricerca lineare per nome del modulo completamente qualificato |
+| `module_bytes` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&List<Byte>>` | Prende in prestito i byte del payload memorizzati (incluso il prefisso di compressione se `FLAG_COMPRESSED` è impostato) |
 | `total_payload_size` | `fn(archive: &CogArchive) -> Int` | Somma `data_size` su tutte le voci dei moduli |
 | `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | Risolve le dipendenze basate su indici nei nomi dei moduli |
 | `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | Ordinamento topologico dipendenze-prima; restituisce `Result.Err` nominando eventuali cicli |

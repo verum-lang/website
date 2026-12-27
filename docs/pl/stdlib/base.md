@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zestawy testów zgodności w interpreterze przechodzą w podmodułach core.base (z base/env i base/coercion oznaczonymi jako complete oraz typami podstawowymi jako partial w INVENTORY.md); parytet natywnego AOT oraz pozostałe przypadki brzegowe iteratorów, danych i wyświetlania pozostają śledzone dla poszczególnych podmodułów."
 locale: "pl"
 canonicalId: "stdlib/base"
-canonicalSha256: "3b506de4f9d71e2f"
+canonicalSha256: "05aaa995482072d8"
 slug: "/pl/docs/stdlib/base"
 ---
 
@@ -634,6 +634,8 @@ jest wystarczająca.
 
 Klonowanie `TypeId` zachowuje pełny 64-bitowy identyfikator. Spełnia również
 ograniczenie `Clone` dla elementu w `List<TypeId>`.
+Krotki o arności 2, 3 i 4 — `(A, B)`, `(A, B, C)` oraz `(A, B, C, D)` —
+implementują `PartialEq`, `Eq` i `Clone`, o ile implementują je wszystkie typy składowe.
 
 ### Protokoły numeryczne {#numeric-protocols}
 

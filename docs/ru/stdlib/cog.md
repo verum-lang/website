@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Модульные тесты интерпретатора покрывают перечисления и варианты ошибок core.cog.manifest. Декодирование архивов, подписание Ed25519 и разрешение зависимостей PubGrub имеют непроверенные наборы тестов, а эти библиотечные API остаются отделёнными от реализаций хостового CLI на Rust."
 locale: "ru"
 canonicalId: "stdlib/cog"
-canonicalSha256: "6a86c5ae6c082f3b"
+canonicalSha256: "3361e87837f72843"
 slug: "/ru/docs/stdlib/cog"
 ---
 
@@ -186,8 +186,8 @@ little-endian `UInt64`) и 32-битное число зависимостей, 
 | `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | Дешёвая проверка только заголовка (магическое число, версия, ограничение числа модулей) |
 | `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | Проверяет весь индекс (UTF-8, дубликаты имён, границы зависимостей и нагрузок), копирует полезные нагрузки, вычисляет SHA-256 архива |
 | `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | Асинхронно читает файл через `core.io.file.read_async` и декодирует; ошибки ввода-вывода возвращаются в `ArchiveError.IoFailure` |
-| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | Линейный поиск по полному квалифицированному имени модуля |
-| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | Заимствует сохранённые байты полезной нагрузки (включая префикс сжатия при установленном `FLAG_COMPRESSED`) |
+| `find_module` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&ModuleEntry>` | Линейный поиск по полному квалифицированному имени модуля |
+| `module_bytes` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&List<Byte>>` | Заимствует сохранённые байты полезной нагрузки (включая префикс сжатия при установленном `FLAG_COMPRESSED`) |
 | `total_payload_size` | `fn(archive: &CogArchive) -> Int` | Суммирует `data_size` по всем записям модулей |
 | `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | Преобразует индексные зависимости в имена модулей |
 | `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | Топологическая сортировка «зависимости первыми»; при цикле возвращает `Result.Err` с указанием цикла |

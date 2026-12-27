@@ -6,7 +6,7 @@ status: partial
 status_detail: "Los enlaces de llamadas al sistema de plataforma, los puentes de tiempo/proceso/memoria del SO y las abstracciones V-LLSI cuentan con cobertura partial en intérprete y nativo en Linux, macOS y Windows; los módulos embedded y no-runtime están restringidos por compilación y se prueban por separado."
 locale: "es"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4aa3ee19a7629f6b"
+canonicalSha256: "f0f444330d58f973"
 slug: "/es/docs/stdlib/sys"
 ---
 
@@ -900,7 +900,7 @@ devuelven `Result.Err(...)` dirigiendo a los llamadores hacia `core.io.process`.
 ## Primitivas de señales — `core.sys.signal` {#signal-primitives-core-sys-signal}
 
 `core.sys.signal` (Anillo 3) aloja el ADT multiplataforma `Signal` (18 variantes
-POSIX con `to_raw`, `from_raw`, `name` e `is_catchable`), el control crudo de
+POSIX con métodos puros `to_raw`, `from_raw`, `name` e `is_catchable`), el control crudo de
 disposiciones (`ignore_signal`, `reset_signal`, `raise_signal`), el indicador
 atómico `SignalFlag`, las retrollamadas automáticas de proceso sin capturas
 (`on_signal`), los registros con ámbito con capturas (`affine SignalRegistration`)

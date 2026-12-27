@@ -4,7 +4,7 @@ title: 描画
 description: セル、バッファ、差分計算、同期出力 — 1 つのフレームが端末バイト列になるまで。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "aa0b1009b24bd247"
+canonicalSha256: "856ef7e6b756778a"
 slug: "/ja/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "core.term.render の概念ガイドです。INVENTORY.md では core-tests/term/render/{diff, graphics, viewport} が未検証のままとなっています。"
@@ -114,7 +114,7 @@ public type Viewport is
 
 ```verum
 public type GraphicsRenderer is protocol {
-    fn render_image(&mut self, data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
+    fn render_image(&mut self, @noescape data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
     fn clear_images(&mut self, area: Rect) -> IoResult<()>;
 };
 

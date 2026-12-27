@@ -6,7 +6,7 @@ status: partial
 status_detail: "I binding alle syscall di piattaforma, i bridge OS per tempo/processi/memoria e le astrazioni V-LLSI dispongono di copertura partial su interprete e nativo su Linux, macOS e Windows; i moduli embedded e no-runtime sono filtrati a build-time e testati separatamente."
 locale: "it"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4aa3ee19a7629f6b"
+canonicalSha256: "f0f444330d58f973"
 slug: "/it/docs/stdlib/sys"
 ---
 
@@ -887,7 +887,7 @@ le funzioni restituiscono `Result.Err(...)` indirizzando i chiamanti verso `core
 ## Primitive dei segnali — `core.sys.signal` {#signal-primitives-core-sys-signal}
 
 `core.sys.signal` (Anello 3) gestisce l'ADT multipiattaforma `Signal` (18 varianti
-POSIX con `to_raw`, `from_raw`, `name` e `is_catchable`), il controllo raw delle
+POSIX con i metodi puri `to_raw`, `from_raw`, `name` e `is_catchable`), il controllo raw delle
 disposizioni (`ignore_signal`, `reset_signal`, `raise_signal`), il flag atomico
 `SignalFlag`, i callback di processo automatici senza cattura (`on_signal`), le
 registrazioni scoped con cattura (`affine SignalRegistration`) e la tassonomia a 6

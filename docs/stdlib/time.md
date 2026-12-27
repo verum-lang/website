@@ -172,6 +172,10 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 ```
 
 Implements `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+All pure `Duration` constructors, unit accessors, `is_zero()`, and
+`checked_*` / `saturating_*` arithmetic methods are declared `pure fn`, so
+they compose directly inside synchronous combinators such as
+`Maybe.and_then` without triggering an `excludes {Async}` bound error.
 
 ---
 

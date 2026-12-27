@@ -4,7 +4,7 @@ title: "渲染"
 description: "单元格、缓冲区、差分算法、同步输出——一帧如何变成终端字节流。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "aa0b1009b24bd247"
+canonicalSha256: "856ef7e6b756778a"
 slug: "/zh/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "core.term.render 的概念指南；core-tests/term/render/{diff, graphics, viewport} 在 INVENTORY.md 中仍处于未验证状态。"
@@ -114,7 +114,7 @@ public type Viewport is
 
 ```verum
 public type GraphicsRenderer is protocol {
-    fn render_image(&mut self, data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
+    fn render_image(&mut self, @noescape data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
     fn clear_images(&mut self, area: Rect) -> IoResult<()>;
 };
 

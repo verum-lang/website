@@ -131,7 +131,7 @@ public type Protocol is
     | End;                                                    // end of protocol
 ```
 
-`Protocol` implements `PartialEq`, `Eq`, `Display`, and `Debug`.
+`Protocol` implements `PartialEq`, `Eq`, `Clone`, `Display`, and `Debug`.
 
 ### Smart constructors
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri duration_parse, system_time, rfc3339 ve cron (stable) için geçer; duration ve julian partial kapsama sahiptir; instant, stopwatch ve mod INVENTORY.md içinde unverified paketler taşır."
 locale: "tr"
 canonicalId: "stdlib/time"
-canonicalSha256: "023646da7a78c7db"
+canonicalSha256: "1c2389d91fd691aa"
 slug: "/tr/docs/stdlib/time"
 ---
 
@@ -178,6 +178,10 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 ```
 
 `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display` protokollerini uygular.
+Tüm saf `Duration` yapıcıları, birim erişimcileri, `is_zero()` ve
+`checked_*` / `saturating_*` aritmetik yöntemleri `pure fn` olarak bildirilmiştir;
+bu nedenle bir `excludes {Async}` kısıt hatasını tetiklemeden `Maybe.and_then`
+gibi senkron birleştiriciler içinde doğrudan birleştirilebilirler.
 
 ---
 

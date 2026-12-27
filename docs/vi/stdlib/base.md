@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch vượt qua trên các mô-đun con core.base (với base/env và base/coercion được đánh dấu complete và các kiểu lõi ở mức partial trong INVENTORY.md); sự tương đương native AOT và các trường hợp biên còn sót của iterator/data/display vẫn đang được theo dõi theo từng mô-đun con."
 locale: "vi"
 canonicalId: "stdlib/base"
-canonicalSha256: "3b506de4f9d71e2f"
+canonicalSha256: "05aaa995482072d8"
 slug: "/vi/docs/stdlib/base"
 ---
 
@@ -611,6 +611,8 @@ Một phép gán như `target = source.clone()` kiểm tra xem giá trị trư�
 
 Nhân bản một `TypeId` bảo toàn toàn bộ định danh 64-bit.
 Nó cũng thỏa mãn ràng buộc `Clone` trên phần tử của `List<TypeId>`.
+Các bộ (tuple) bậc 2, 3 và 4 — `(A, B)`, `(A, B, C)` và `(A, B, C, D)` —
+triển khai `PartialEq`, `Eq` và `Clone` bất cứ khi nào tất cả các kiểu thành phần đều triển khai.
 
 ### Giao thức số học {#numeric-protocols}
 

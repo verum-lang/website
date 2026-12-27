@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} có độ bao phủ trình thông dịch chỉ hồi quy trên các hạng tử pi-calculus, phép thế, tương đương alpha, tính đối ngẫu Protocol phiên và các kiểm tra không bế tắc."
 locale: "vi"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "03404477026c2086"
+canonicalSha256: "a5af3e8f28cd5912"
 slug: "/vi/docs/stdlib/concurrency"
 ---
 
@@ -135,7 +135,7 @@ public type Protocol is
     | End;                                                    // kết thúc giao thức
 ```
 
-`Protocol` triển khai `PartialEq`, `Eq`, `Display` và `Debug`.
+`Protocol` triển khai `PartialEq`, `Eq`, `Clone`, `Display` và `Debug`.
 
 ### Hàm tạo thông minh {#smart-constructors-1}
 

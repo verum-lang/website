@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian uji kesesuaian interpreter lulus di seluruh submodul core.base (dengan base/env dan base/coercion berstatus complete serta tipe inti berstatus partial dalam INVENTORY.md); paritas AOT natif dan kasus tepi iterator/data/display yang tersisa tetap dilacak per submodul."
 locale: "id"
 canonicalId: "stdlib/base"
-canonicalSha256: "3b506de4f9d71e2f"
+canonicalSha256: "05aaa995482072d8"
 slug: "/id/docs/stdlib/base"
 ---
 
@@ -612,6 +612,8 @@ Penetapan seperti `target = source.clone()` memeriksa apakah nilai sebelumnya bo
 
 Mengkloning `TypeId` mempertahankan pengenal 64-bit secara utuh.
 Hal ini juga memenuhi batas `Clone` elemen pada `List<TypeId>`.
+Tuple beraritas 2, 3, dan 4 — `(A, B)`, `(A, B, C)`, dan `(A, B, C, D)` —
+mengimplementasikan `PartialEq`, `Eq`, dan `Clone` apabila semua tipe komponennya juga demikian.
 
 ### Protokol numerik {#numeric-protocols}
 

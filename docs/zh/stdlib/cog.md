@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "解释器单元测试覆盖了 core.cog.manifest 枚举与错误变体。归档解码、Ed25519 签名与 PubGrub 解析拥有 unverified 测试套件，且这些库 API 仍独立于宿主 CLI 的 Rust 实现。"
 locale: "zh"
 canonicalId: "stdlib/cog"
-canonicalSha256: "6a86c5ae6c082f3b"
+canonicalSha256: "3361e87837f72843"
 slug: "/zh/docs/stdlib/cog"
 ---
 
@@ -169,8 +169,8 @@ VBCA v1.0 归档由 32 字节小端序文件头、存储的模块载荷以及末
 | `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | 轻量级的仅文件头校验（魔数、版本、模块数量上限） |
 | `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | 校验完整索引（UTF-8、重复名称、依赖边界、载荷边界）、复制存储的载荷并计算归档 SHA-256 |
 | `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | 通过 `core.io.file.read_async` 异步读取文件并解码；I/O 错误表现为 `ArchiveError.IoFailure` |
-| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | 按全限定模块名线性查找 |
-| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | 借用存储的载荷字节（若设置了 `FLAG_COMPRESSED` 则包含压缩前缀） |
+| `find_module` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&ModuleEntry>` | 按全限定模块名线性查找 |
+| `module_bytes` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&List<Byte>>` | 借用存储的载荷字节（若设置了 `FLAG_COMPRESSED` 则包含压缩前缀） |
 | `total_payload_size` | `fn(archive: &CogArchive) -> Int` | 汇总所有模块条目的 `data_size` |
 | `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | 将基于索引的依赖解析为模块名称 |
 | `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | 依赖优先的拓扑排序；存在环时返回点名环路的 `Result.Err` |

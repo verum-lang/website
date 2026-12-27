@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengikatan syscall platform, jembatan waktu/proses/memori OS, dan abstraksi V-LLSI memiliki cakupan interpreter dan natif berstatus partial di Linux, macOS, serta Windows; modul tertanam dan tanpa-runtime bergerbang-build dan diuji secara terpisah."
 locale: "id"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4aa3ee19a7629f6b"
+canonicalSha256: "f0f444330d58f973"
 slug: "/id/docs/stdlib/sys"
 ---
 
@@ -888,7 +888,7 @@ tersebut mengembalikan `Result.Err(...)` yang mengarahkan pemanggil ke `core.io.
 ## Primitif sinyal — `core.sys.signal` {#signal-primitives-core-sys-signal}
 
 `core.sys.signal` (Cincin 3) memiliki ADT `Signal` lintas platform (18 varian
-POSIX dengan `to_raw`, `from_raw`, `name`, dan `is_catchable`), kontrol
+POSIX dengan metode `to_raw`, `from_raw`, `name`, dan `is_catchable` yang `pure`), kontrol
 disposisi mentah (`ignore_signal`, `reset_signal`, `raise_signal`),
 `SignalFlag` atomik, callback proses otomatis tak-menangkap (`on_signal`),
 registrasi penangkap bercakupan (`affine SignalRegistration`), serta taksonomi

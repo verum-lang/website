@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les liaisons d'appels système de plateforme, les passerelles temps/processus/mémoire de l'OS et les abstractions V-LLSI disposent d'une couverture partielle en interpréteur et en natif sur Linux, macOS et Windows ; les modules embarqués et no-runtime sont conditionnés à la compilation et testés séparément."
 locale: "fr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4aa3ee19a7629f6b"
+canonicalSha256: "f0f444330d58f973"
 slug: "/fr/docs/stdlib/sys"
 ---
 
@@ -922,7 +922,7 @@ fonctions renvoient `Result.Err(...)` en orientant les appelants vers
 ## Primitives de signaux — `core.sys.signal` {#signal-primitives-core-sys-signal}
 
 `core.sys.signal` (Anneau 3) détient le type algébrique multiplateforme `Signal`
-(18 variantes POSIX avec `to_raw`, `from_raw`, `name` et `is_catchable`), le
+(18 variantes POSIX avec les méthodes pures `to_raw`, `from_raw`, `name` et `is_catchable`), le
 contrôle brut des dispositions (`ignore_signal`, `reset_signal`, `raise_signal`),
 le drapeau atomique `SignalFlag`, les rappels automatiques de processus sans
 capture (`on_signal`), les enregistrements à capture bornés à une portée

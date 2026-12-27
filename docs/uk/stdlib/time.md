@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для duration_parse, system_time, rfc3339 та cron (stable); duration і julian мають часткове покриття (partial); instant, stopwatch і mod мають неверифіковані (unverified) набори в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/time"
-canonicalSha256: "023646da7a78c7db"
+canonicalSha256: "1c2389d91fd691aa"
 slug: "/uk/docs/stdlib/time"
 ---
 
@@ -177,6 +177,10 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 ```
 
 Реалізує протоколи `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Усі чисті конструктори `Duration`, методи доступу до одиниць, `is_zero()` та
+арифметичні методи `checked_*` / `saturating_*` оголошені як `pure fn`, тому
+вони безпосередньо поєднуються всередині синхронних комбінаторів на кшталт
+`Maybe.and_then`, не викликаючи помилки обмеження `excludes {Async}`.
 
 ---
 

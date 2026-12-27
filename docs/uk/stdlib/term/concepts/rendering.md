@@ -4,7 +4,7 @@ title: "Рендеринг"
 description: "Клітинки, буфери, дифування, синхронізований вивід — як кадр перетворюється на байти термінала."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "aa0b1009b24bd247"
+canonicalSha256: "856ef7e6b756778a"
 slug: "/uk/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Концептуальний посібник із core.term.render; набори тестів core-tests/term/render/{diff, graphics, viewport} залишаються неперевіреними в INVENTORY.md."
@@ -114,7 +114,7 @@ public type Viewport is
 
 ```verum
 public type GraphicsRenderer is protocol {
-    fn render_image(&mut self, data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
+    fn render_image(&mut self, @noescape data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
     fn clear_images(&mut self, area: Rect) -> IoResult<()>;
 };
 

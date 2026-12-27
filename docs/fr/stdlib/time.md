@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de conformité dans l’interpréteur passent pour duration_parse, system_time, rfc3339 et cron (stable) ; duration et julian disposent d’une couverture partial ; instant, stopwatch et mod portent des suites unverified dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/time"
-canonicalSha256: "023646da7a78c7db"
+canonicalSha256: "1c2389d91fd691aa"
 slug: "/fr/docs/stdlib/time"
 ---
 
@@ -168,6 +168,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 ```
 
 Implémente `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Tous les constructeurs purs de `Duration`, les accesseurs d’unités, `is_zero()` ainsi que les méthodes arithmétiques `checked_*` / `saturating_*` sont déclarés `pure fn`, ce qui leur permet de se composer directement dans des combinateurs synchrones tels que `Maybe.and_then` sans déclencher d’erreur de contrainte `excludes {Async}`.
 
 ---
 

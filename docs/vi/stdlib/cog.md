@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Các bài kiểm thử đơn vị trên trình thông dịch bao phủ các enum và biến thể lỗi của core.cog.manifest. Giải mã kho lưu trữ, ký Ed25519 và phân giải PubGrub có các bộ kiểm thử chưa được xác minh, và các API thư viện này vẫn tách biệt với phần cài đặt Rust của CLI máy chủ."
 locale: "vi"
 canonicalId: "stdlib/cog"
-canonicalSha256: "6a86c5ae6c082f3b"
+canonicalSha256: "3361e87837f72843"
 slug: "/vi/docs/stdlib/cog"
 ---
 
@@ -169,8 +169,8 @@ Một kho lưu trữ VBCA v1.0 bao gồm phần đầu 32-byte little-endian, c�
 | `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | Xác thực nhanh chỉ phần đầu (số ma thuật, phiên bản, giới hạn số lượng mô-đun) |
 | `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | Xác thực toàn bộ chỉ mục (UTF-8, tên trùng lặp, cận phụ thuộc, cận tải trọng), sao chép tải trọng đã lưu, tính SHA-256 của kho lưu trữ |
 | `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | Đọc tệp bất đồng bộ qua `core.io.file.read_async` và giải mã; lỗi I/O nổi lên trong `ArchiveError.IoFailure` |
-| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | Tra cứu tuyến tính theo tên mô-đun đầy đủ |
-| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | Mượn các byte tải trọng đã lưu (bao gồm tiền tố nén nếu bật `FLAG_COMPRESSED`) |
+| `find_module` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&ModuleEntry>` | Tra cứu tuyến tính theo tên mô-đun đầy đủ |
+| `module_bytes` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&List<Byte>>` | Mượn các byte tải trọng đã lưu (bao gồm tiền tố nén nếu bật `FLAG_COMPRESSED`) |
 | `total_payload_size` | `fn(archive: &CogArchive) -> Int` | Tính tổng `data_size` trên mọi mục mô-đun |
 | `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | Phân giải các phụ thuộc dựa trên chỉ số thành tên mô-đun |
 | `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | Sắp xếp tôpô ưu tiên phụ thuộc trước; trả về `Result.Err` nêu tên bất kỳ chu trình nào |

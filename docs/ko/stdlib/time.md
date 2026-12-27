@@ -6,7 +6,7 @@ status: partial
 status_detail: "duration_parse, system_time, rfc3339 및 cron에 대한 인터프리터 적합성 테스트가 통과(stable)했고, duration 및 julian은 partial 커버리지를 가지며, instant, stopwatch 및 mod는 INVENTORY.md에서 unverified 스위트를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/time"
-canonicalSha256: "023646da7a78c7db"
+canonicalSha256: "1c2389d91fd691aa"
 slug: "/ko/docs/stdlib/time"
 ---
 
@@ -173,6 +173,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 ```
 
 `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`를 구현합니다.
+모든 순수 `Duration` 생성자, 단위 접근자, `is_zero()`, `checked_*` / `saturating_*` 산술 메서드는 `pure fn`으로 선언되어 있어 `excludes {Async}` 바운드 오류를 발생시키지 않고 `Maybe.and_then` 같은 동기 콤비네이터 내부에서 직접 조합할 수 있습니다.
 
 ---
 

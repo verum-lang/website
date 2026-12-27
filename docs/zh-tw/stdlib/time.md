@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試在 duration_parse、system_time、rfc3339 與 cron（stable）下通過；duration 與 julian 具 partial 涵蓋率；instant、stopwatch 與 mod 在 INVENTORY.md 中載有 unverified 測試套件。"
 locale: "zh-tw"
 canonicalId: "stdlib/time"
-canonicalSha256: "023646da7a78c7db"
+canonicalSha256: "1c2389d91fd691aa"
 slug: "/zh-tw/docs/stdlib/time"
 ---
 
@@ -148,6 +148,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 ```
 
 實作 `Eq`、`Ord`、`Clone`、`Copy`、`Hash`、`Debug`、`Display`。
+所有純 `Duration` 建構函式、單位存取子、`is_zero()`，以及 `checked_*`／`saturating_*` 算術方法皆宣告為 `pure fn`，因此能直接在諸如 `Maybe.and_then` 的同步組合子中組合使用，而不會觸發 `excludes {Async}` 約束錯誤。
 
 ---
 

@@ -134,7 +134,7 @@ Module: `core.term.render.graphics`
 
 ```verum
 public type GraphicsRenderer is protocol {
-    fn render_image(&mut self, data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
+    fn render_image(&mut self, @noescape data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
     fn clear_images(&mut self, area: Rect) -> IoResult<()>;
 };
 

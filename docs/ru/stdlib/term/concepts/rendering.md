@@ -4,7 +4,7 @@ title: Рендеринг
 description: Ячейки, буферы, вычисление различий, синхронизированный вывод — как кадр превращается в байты терминала.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "aa0b1009b24bd247"
+canonicalSha256: "856ef7e6b756778a"
 slug: "/ru/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Концептуальное руководство по core.term.render; core-tests/term/render/{diff, graphics, viewport} остаются непроверенными в INVENTORY.md."
@@ -114,7 +114,7 @@ public type Viewport is
 
 ```verum
 public type GraphicsRenderer is protocol {
-    fn render_image(&mut self, data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
+    fn render_image(&mut self, @noescape data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
     fn clear_images(&mut self, area: Rect) -> IoResult<()>;
 };
 

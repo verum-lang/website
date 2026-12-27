@@ -6,7 +6,7 @@ status: partial
 status_detail: "플랫폼 시스템 콜 바인딩, OS 시간/프로세스/메모리 브리지 및 V-LLSI 추상화는 Linux, macOS 및 Windows 전반에서 부분적인 인터프리터 및 네이티브 커버리지를 보유하며, 임베디드 및 no-runtime 모듈은 빌드 게이트로 구분되어 별도로 테스트됩니다."
 locale: "ko"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4aa3ee19a7629f6b"
+canonicalSha256: "f0f444330d58f973"
 slug: "/ko/docs/stdlib/sys"
 ---
 
@@ -877,7 +877,7 @@ public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
 
 ## 시그널 프리미티브 — `core.sys.signal` {#signal-primitives-core-sys-signal}
 
-`core.sys.signal`(Ring 3)은 크로스 플랫폼 `Signal` ADT(`to_raw`, `from_raw`, `name`, `is_catchable`을 갖춘 18개 POSIX 배리언트), 원시 시그널 처리 방식 제어(`ignore_signal`, `reset_signal`, `raise_signal`), 원자적 `SignalFlag`, 비캡처 자동 프로세스 콜백(`on_signal`), 스코프 캡처 등록(`affine SignalRegistration`) 및 6개 배리언트 `SignalError` 분류 체계를 소유합니다. 플랫폼 커널 감시는 `core.sys.linux.signal_watch.SignalWatch`와 `core.sys.darwin.signal_watch.SignalWatch`에 위치합니다.
+`core.sys.signal`(Ring 3)은 크로스 플랫폼 `Signal` ADT(순수 `to_raw`, `from_raw`, `name`, `is_catchable` 메서드를 갖춘 18개 POSIX 배리언트), 원시 시그널 처리 방식 제어(`ignore_signal`, `reset_signal`, `raise_signal`), 원자적 `SignalFlag`, 비캡처 자동 프로세스 콜백(`on_signal`), 스코프 캡처 등록(`affine SignalRegistration`) 및 6개 배리언트 `SignalError` 분류 체계를 소유합니다. 플랫폼 커널 감시는 `core.sys.linux.signal_watch.SignalWatch`와 `core.sys.darwin.signal_watch.SignalWatch`에 위치합니다.
 
 전체 시그널 번호 표, 3계층 아키텍처(`core.sys.signal` → `core.signal` → `core.shell.signal`) 및 비동기 사용 예제는 **[`core.signal`](/ko/docs/stdlib/signal)**을 참조하십시오.
 

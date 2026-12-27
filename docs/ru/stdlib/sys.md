@@ -6,7 +6,7 @@ status: partial
 status_detail: "Привязки платформенных системных вызовов, мосты времени/процессов/памяти ОС и абстракции V-LLSI имеют частичное покрытие в интерпретаторе и нативном бэкенде для Linux, macOS и Windows; модули для embedded и без рантайма защищены условиями сборки и тестируются отдельно."
 locale: "ru"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4aa3ee19a7629f6b"
+canonicalSha256: "f0f444330d58f973"
 slug: "/ru/docs/stdlib/sys"
 ---
 
@@ -916,7 +916,7 @@ public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
 ## Примитивы сигналов — `core.sys.signal` {#signal-primitives-core-sys-signal}
 
 `core.sys.signal` (Кольцо 3) владеет кроссплатформенным АТД `Signal` (18
-вариантов POSIX с `to_raw`, `from_raw`, `name` и `is_catchable`), управлением
+вариантов POSIX с чистыми методами `to_raw`, `from_raw`, `name` и `is_catchable`), управлением
 сырыми диспозициями (`ignore_signal`, `reset_signal`, `raise_signal`), атомарным
 `SignalFlag`, автоматическими обработчиками уровня процесса без захватов
 (`on_signal`), ограниченными областью видимости регистрациями с захватами

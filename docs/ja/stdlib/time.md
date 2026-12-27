@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性テストが duration_parse、system_time、rfc3339、および cron（stable）で通過しています。duration および julian は partial カバレッジを持ち、instant、stopwatch、および mod は INVENTORY.md において unverified のスイートを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/time"
-canonicalSha256: "023646da7a78c7db"
+canonicalSha256: "1c2389d91fd691aa"
 slug: "/ja/docs/stdlib/time"
 ---
 
@@ -165,6 +165,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 ```
 
 `Eq`、`Ord`、`Clone`、`Copy`、`Hash`、`Debug`、`Display` を実装しています。
+すべての純粋な `Duration` コンストラクタ、単位アクセサ、`is_zero()`、および `checked_*` / `saturating_*` 算術メソッドは `pure fn` として宣言されているため、`excludes {Async}` 境界エラーを引き起こすことなく、`Maybe.and_then` のような同期コンビネータ内で直接合成できます。
 
 ---
 

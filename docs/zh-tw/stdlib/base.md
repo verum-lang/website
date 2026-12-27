@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試套件在 core.base 各子模組中通過（INVENTORY.md 中將 base/env 與 base/coercion 標記為 complete，核心型別標記為 partial）；原生 AOT 同等支援及殘餘的迭代器／資料／顯示邊界案例仍依各子模組追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/base"
-canonicalSha256: "3b506de4f9d71e2f"
+canonicalSha256: "05aaa995482072d8"
 slug: "/zh-tw/docs/stdlib/base"
 ---
 
@@ -547,6 +547,7 @@ type FromResidual<R> is protocol {
 諸如 `target = source.clone()` 的指派會檢查先前的值是否可被捨棄。若要保留該值的擁有權，請呼叫 `core.base.memory.replace(&mut target, replacement)` 並使用其回傳結果；直接呼叫 `@intrinsic("replace", slot, replacement)` 會強制執行相同的檢查，包含受檢的槽位寫入來源（provenance）、獨佔可變槽位、替換值型別檢查、呼叫借出（call-loan）、仿射消耗以及舊載荷來源檢查。針對現有的 `Text` 緩衝區，當容量足夠時，`target.clone_from(&source)` 會重複使用其記憶體配置。
 
 複製 `TypeId` 會保留完整的 64 位元識別碼，同時也滿足 `List<TypeId>` 的元素 `Clone` 約束。
+元數為 2、3 與 4 的元組——`(A, B)`、`(A, B, C)` 與 `(A, B, C, D)`——只要所有組成型別皆有實作，便會實作 `PartialEq`、`Eq` 與 `Clone`。
 
 ### 數值協定 {#numeric-protocols}
 

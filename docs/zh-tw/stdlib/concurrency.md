@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} 在 pi-演算項、代換、alpha-等價、會談 Protocol 對偶性與無死結檢查上具備僅限迴歸的直譯器涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "03404477026c2086"
+canonicalSha256: "a5af3e8f28cd5912"
 slug: "/zh-tw/docs/stdlib/concurrency"
 ---
 
@@ -120,7 +120,7 @@ public type Protocol is
     | End;                                                    // 協定結束
 ```
 
-`Protocol` 實作了 `PartialEq`、`Eq`、`Display` 與 `Debug`。
+`Protocol` 實作了 `PartialEq`、`Eq`、`Clone`、`Display` 與 `Debug`。
 
 ### 智慧建構子 {#smart-constructors-1}
 

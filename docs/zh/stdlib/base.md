@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试套件已通过 core.base 各子模块（其中 INVENTORY.md 将 base/env 与 base/coercion 标记为 complete，核心类型标记为 partial）；原生 AOT 对等性以及剩余的 iterator/data/display 边界情况仍在各子模块中跟进。"
 locale: "zh"
 canonicalId: "stdlib/base"
-canonicalSha256: "3b506de4f9d71e2f"
+canonicalSha256: "05aaa995482072d8"
 slug: "/zh/docs/stdlib/base"
 ---
 
@@ -546,7 +546,7 @@ type FromResidual<R> is protocol {
 
 诸如 `target = source.clone()` 的赋值语句会检查旧值是否可以被丢弃。若要保留旧值的所有权，请调用 `core.base.memory.replace(&mut target, replacement)` 并使用其返回值；直接调用 `@intrinsic("replace", slot, replacement)` 会强制执行相同的受检槽位写入来源、独占可变槽位、替换值类型检查、调用借用、仿射消耗以及旧载荷来源检查。对于已有的 `Text` 缓冲区，当容量充足时，`target.clone_from(&source)` 会复用其现有内存分配。
 
-克隆 `TypeId` 会保留完整的 64 位标识符，同时也满足 `List<TypeId>` 对元素的 `Clone` 约束。
+克隆 `TypeId` 会保留完整的 64 位标识符，同时也满足 `List<TypeId>` 对元素的 `Clone` 约束。二元组、三元组和四元组——`(A, B)`、`(A, B, C)` 与 `(A, B, C, D)`——只要所有成员类型都实现了 `PartialEq`、`Eq` 和 `Clone`，便同样实现这些协议。
 
 ### 数值协议 {#numeric-protocols}
 

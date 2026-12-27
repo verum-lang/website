@@ -6,7 +6,7 @@ status: partial
 status_detail: "Платформні прив'язки системних викликів, мости часу/процесів/пам'яті ОС і абстракції V-LLSI мають часткове (partial) покриття в інтерпретаторі та нативному виконанні на Linux, macOS і Windows; вбудовані модулі та модулі без середовища виконання обмежені прапорцями збирання й тестуються окремо."
 locale: "uk"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4aa3ee19a7629f6b"
+canonicalSha256: "f0f444330d58f973"
 slug: "/uk/docs/stdlib/sys"
 ---
 
@@ -759,7 +759,7 @@ public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
 
 ## Примітиви сигналів — `core.sys.signal` {#signal-primitives-core-sys-signal}
 
-`core.sys.signal` (Кільце 3) володіє кросплатформним алгебраїчним типом `Signal` (18 варіантів POSIX із методами `to_raw`, `from_raw`, `name` та `is_catchable`), сирим керуванням диспозиціями (`ignore_signal`, `reset_signal`, `raise_signal`), атомарним `SignalFlag`, автоматичними процесовими зворотними викликами без захоплення (`on_signal`), реєстраціями із захопленням та обмеженою областю видимості (`affine SignalRegistration`), а також 6-варіантною таксономією `SignalError`. Платформні спостерігачі ядра містяться в `core.sys.linux.signal_watch.SignalWatch` і `core.sys.darwin.signal_watch.SignalWatch`.
+`core.sys.signal` (Кільце 3) володіє кросплатформним алгебраїчним типом `Signal` (18 варіантів POSIX із чистими методами `to_raw`, `from_raw`, `name` та `is_catchable`), сирим керуванням диспозиціями (`ignore_signal`, `reset_signal`, `raise_signal`), атомарним `SignalFlag`, автоматичними процесовими зворотними викликами без захоплення (`on_signal`), реєстраціями із захопленням та обмеженою областю видимості (`affine SignalRegistration`), а також 6-варіантною таксономією `SignalError`. Платформні спостерігачі ядра містяться в `core.sys.linux.signal_watch.SignalWatch` і `core.sys.darwin.signal_watch.SignalWatch`.
 
 Повну таблицю номерів сигналів, тришарову архітектуру (`core.sys.signal` → `core.signal` → `core.shell.signal`) та приклади асинхронного використання див. у **[`core.signal`](/uk/docs/stdlib/signal)**.
 

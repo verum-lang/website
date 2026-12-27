@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "直譯器單元測試涵蓋 core.cog.manifest 列舉與錯誤變體。封存檔解碼、Ed25519 簽章與 PubGrub 解析的測試套件皆為 unverified，且這些程式庫 API 與宿主 CLI 的 Rust 實作維持獨立。"
 locale: "zh-tw"
 canonicalId: "stdlib/cog"
-canonicalSha256: "6a86c5ae6c082f3b"
+canonicalSha256: "3361e87837f72843"
 slug: "/zh-tw/docs/stdlib/cog"
 ---
 
@@ -169,8 +169,8 @@ VBCA v1.0 封存檔包含一個 32 位元組的小端序標頭、已儲存的模
 | `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | 低成本的僅標頭驗證（魔術數字、版本、模組數量上限） |
 | `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | 驗證完整索引（UTF-8、重複名稱、相依性邊界、酬載邊界）、複製已儲存酬載並計算封存檔 SHA-256 |
 | `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | 透過 `core.io.file.read_async` 非同步讀取檔案並解碼；I/O 錯誤呈現於 `ArchiveError.IoFailure` |
-| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | 依完整限定模組名稱進行線性查找 |
-| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | 借用已儲存的酬載位元組（若設有 `FLAG_COMPRESSED` 則包含壓縮前綴） |
+| `find_module` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&ModuleEntry>` | 依完整限定模組名稱進行線性查找 |
+| `module_bytes` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&List<Byte>>` | 借用已儲存的酬載位元組（若設有 `FLAG_COMPRESSED` 則包含壓縮前綴） |
 | `total_payload_size` | `fn(archive: &CogArchive) -> Int` | 加總所有模組項目的 `data_size` |
 | `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | 將基於索引的相依性解析為模組名稱 |
 | `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | 相依性優先的拓樸排序；若存在循環則回傳列出循環的 `Result.Err` |

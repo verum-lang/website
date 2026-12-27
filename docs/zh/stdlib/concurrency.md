@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} 针对 π-演算项、替换、α-等价、会话 Protocol 对偶性与死锁自由度检查具备 regression-only 解释器覆盖。"
 locale: "zh"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "03404477026c2086"
+canonicalSha256: "a5af3e8f28cd5912"
 slug: "/zh/docs/stdlib/concurrency"
 ---
 
@@ -122,7 +122,7 @@ public type Protocol is
     | End;                                                    // 协议结束
 ```
 
-`Protocol` 实现了 `PartialEq`、`Eq`、`Display` 和 `Debug`。
+`Protocol` 实现了 `PartialEq`、`Eq`、`Clone`、`Display` 和 `Debug`。
 
 ### 智能构造器 {#smart-constructors-1}
 

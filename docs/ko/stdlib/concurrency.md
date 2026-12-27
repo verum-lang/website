@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session}은 pi-계산 항, 치환, 알파 동치, 세션 Protocol 쌍대성 및 교착 상태 자유성 검사에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "03404477026c2086"
+canonicalSha256: "a5af3e8f28cd5912"
 slug: "/ko/docs/stdlib/concurrency"
 ---
 
@@ -120,7 +120,7 @@ public type Protocol is
     | End;                                                    // 프로토콜 종료
 ```
 
-`Protocol`은 `PartialEq`, `Eq`, `Display` 및 `Debug`를 구현합니다.
+`Protocol`은 `PartialEq`, `Eq`, `Clone`, `Display` 및 `Debug`를 구현합니다.
 
 ### 스마트 생성자 {#smart-constructors-1}
 

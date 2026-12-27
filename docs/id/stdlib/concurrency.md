@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} memiliki cakupan interpreter khusus regresi atas suku kalkulus-pi, substitusi, kesetaraan-alfa, dualitas Protocol sesi, dan pemeriksaan bebas-deadlock."
 locale: "id"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "03404477026c2086"
+canonicalSha256: "a5af3e8f28cd5912"
 slug: "/id/docs/stdlib/concurrency"
 ---
 
@@ -137,7 +137,7 @@ public type Protocol is
     | End;                                                    // akhir protokol
 ```
 
-`Protocol` mengimplementasikan `PartialEq`, `Eq`, `Display`, dan `Debug`.
+`Protocol` mengimplementasikan `PartialEq`, `Eq`, `Clone`, `Display`, dan `Debug`.
 
 ### Konstruktor cerdas {#smart-constructors-1}
 

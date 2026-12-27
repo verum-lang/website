@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session}, pi-kalkülüs terimleri, yerine koyma, alfa-denklik, oturum Protocol ikiliği ve kilitlenmesizlik denetimleri üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir."
 locale: "tr"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "03404477026c2086"
+canonicalSha256: "a5af3e8f28cd5912"
 slug: "/tr/docs/stdlib/concurrency"
 ---
 
@@ -135,7 +135,7 @@ public type Protocol is
     | End;                                                    // protokol sonu
 ```
 
-`Protocol`; `PartialEq`, `Eq`, `Display` ve `Debug` protokollerini gerçekler.
+`Protocol`; `PartialEq`, `Eq`, `Clone`, `Display` ve `Debug` protokollerini gerçekler.
 
 ### Akıllı yapıcılar {#smart-constructors-1}
 

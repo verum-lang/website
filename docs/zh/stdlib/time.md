@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试已通过 duration_parse、system_time、rfc3339 与 cron（stable）；duration 与 julian 具有 partial 覆盖率；instant、stopwatch 与 mod 在 INVENTORY.md 中具有 unverified 测试套件。"
 locale: "zh"
 canonicalId: "stdlib/time"
-canonicalSha256: "023646da7a78c7db"
+canonicalSha256: "1c2389d91fd691aa"
 slug: "/zh/docs/stdlib/time"
 ---
 
@@ -148,7 +148,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // 除法仅在除数为零时才会失败，而 `checked_div` 已对此作出报告。
 ```
 
-实现了 `Eq`、`Ord`、`Clone`、`Copy`、`Hash`、`Debug`、`Display`。
+实现了 `Eq`、`Ord`、`Clone`、`Copy`、`Hash`、`Debug`、`Display`。所有纯 `Duration` 构造器、单位访问器、`is_zero()` 以及 `checked_*` / `saturating_*` 算术方法均声明为 `pure fn`，因此可以直接组合在 `Maybe.and_then` 等同步组合子中，而不会触发 `excludes {Async}` 约束错误。
 
 ---
 

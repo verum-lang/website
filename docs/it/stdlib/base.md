@@ -6,7 +6,7 @@ status: partial
 status_detail: "Le suite di conformità dell'interprete superano i test nei sottomoduli di core.base (con base/env e base/coercion contrassegnati come complete e i tipi principali come partial in INVENTORY.md); la parità nativa AOT e i casi limite residui di iterator/data/display restano tracciati per singolo sottomodulo."
 locale: "it"
 canonicalId: "stdlib/base"
-canonicalSha256: "3b506de4f9d71e2f"
+canonicalSha256: "05aaa995482072d8"
 slug: "/it/docs/stdlib/base"
 ---
 
@@ -628,6 +628,9 @@ la capacità è sufficiente.
 
 La clonazione di un `TypeId` preserva l'intero identificatore a 64 bit.
 Soddisfa inoltre il vincolo `Clone` sugli elementi di `List<TypeId>`.
+Le tuple di arietà 2, 3 e 4 — `(A, B)`, `(A, B, C)` e `(A, B, C, D)` —
+implementano `PartialEq`, `Eq` e `Clone` ogniqualvolta tutti i tipi dei
+componenti li implementano.
 
 ### Protocolli numerici {#numeric-protocols}
 

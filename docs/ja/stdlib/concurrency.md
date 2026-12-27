@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} は π 計算の項、代入、α 同値性、セッション Protocol 双対性、およびデッドロックフリー性検査に対するリグレッション専用のインタプリタカバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "03404477026c2086"
+canonicalSha256: "a5af3e8f28cd5912"
 slug: "/ja/docs/stdlib/concurrency"
 ---
 
@@ -120,7 +120,7 @@ public type Protocol is
     | End;                                                    // プロトコルの終了
 ```
 
-`Protocol` は `PartialEq`、`Eq`、`Display`、および `Debug` を実装しています。
+`Protocol` は `PartialEq`、`Eq`、`Clone`、`Display`、および `Debug` を実装しています。
 
 ### スマートコンストラクタ {#smart-constructors-1}
 

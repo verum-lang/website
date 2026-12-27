@@ -6,7 +6,7 @@ status: partial
 status_detail: "プラットフォームのシステムコールバインディング、OS 時刻／プロセス／メモリブリッジ、および V-LLSI 抽象化は Linux、macOS、および Windows 全体でインタプリタおよびネイティブの partial カバレッジを持ちます。embedded および no-runtime モジュールはビルドゲートで保護され、個別にテストされています。"
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4aa3ee19a7629f6b"
+canonicalSha256: "f0f444330d58f973"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -723,7 +723,7 @@ public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
 
 ## シグナルプリミティブ — `core.sys.signal` {#signal-primitives-core-sys-signal}
 
-`core.sys.signal`（Ring 3）は、クロスプラットフォームな `Signal` ADT（`to_raw`、`from_raw`、`name`、`is_catchable` を備えた 18 個の POSIX バリアント）、生のディスポジション制御（`ignore_signal`、`reset_signal`、`raise_signal`）、アトミックな `SignalFlag`、非キャプチャ型の自動プロセスコールバック（`on_signal`）、スコープ付きキャプチャ登録（`affine SignalRegistration`）、および 6 バリアントの `SignalError` 分類を担います。プラットフォームごとのカーネル監視は `core.sys.linux.signal_watch.SignalWatch` および `core.sys.darwin.signal_watch.SignalWatch` に配置されています。
+`core.sys.signal`（Ring 3）は、クロスプラットフォームな `Signal` ADT（`pure` な `to_raw`、`from_raw`、`name`、`is_catchable` メソッドを備えた 18 個の POSIX バリアント）、生のディスポジション制御（`ignore_signal`、`reset_signal`、`raise_signal`）、アトミックな `SignalFlag`、非キャプチャ型の自動プロセスコールバック（`on_signal`）、スコープ付きキャプチャ登録（`affine SignalRegistration`）、および 6 バリアントの `SignalError` 分類を担います。プラットフォームごとのカーネル監視は `core.sys.linux.signal_watch.SignalWatch` および `core.sys.darwin.signal_watch.SignalWatch` に配置されています。
 
 シグナル番号テーブル、3 層アーキテクチャ（`core.sys.signal` → `core.signal` → `core.shell.signal`）、および非同期の使用例については **[`core.signal`](/ja/docs/stdlib/signal)** を参照してください。
 

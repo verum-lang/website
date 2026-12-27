@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Interpreter-Unit-Tests decken Enums und Fehlervarianten von core.cog.manifest ab. Archivdekodierung, Ed25519-Signierung und PubGrub-Auflösung tragen unverifizierte Suiten, und diese Bibliotheks-APIs bleiben von den Rust-Implementierungen der Host-CLI getrennt."
 locale: "de"
 canonicalId: "stdlib/cog"
-canonicalSha256: "6a86c5ae6c082f3b"
+canonicalSha256: "3361e87837f72843"
 slug: "/de/docs/stdlib/cog"
 ---
 
@@ -187,8 +187,8 @@ diesem Fall reicht der Index bis EOF.
 | `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | Günstige reine Header-Validierung (Magic, Version, Modulanzahl-Obergrenze) |
 | `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | Validiert den vollständigen Index (UTF-8, doppelte Namen, Abhängigkeitsgrenzen, Nutzlastgrenzen), kopiert gespeicherte Nutzlasten, berechnet Archiv-SHA-256 |
 | `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | Liest die Datei asynchron über `core.io.file.read_async` und dekodiert sie; E/A-Fehler erscheinen als `ArchiveError.IoFailure` |
-| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | Lineare Suche nach vollqualifiziertem Modulnamen |
-| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | Leiht gespeicherte Nutzlastbytes aus (inklusive Komprimierungspräfix, falls `FLAG_COMPRESSED` gesetzt ist) |
+| `find_module` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&ModuleEntry>` | Lineare Suche nach vollqualifiziertem Modulnamen |
+| `module_bytes` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&List<Byte>>` | Leiht gespeicherte Nutzlastbytes aus (inklusive Komprimierungspräfix, falls `FLAG_COMPRESSED` gesetzt ist) |
 | `total_payload_size` | `fn(archive: &CogArchive) -> Int` | Summiert `data_size` über alle Moduleinträge |
 | `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | Löst indexbasierte Abhängigkeiten in Modulnamen auf |
 | `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | Topologische Sortierung „Abhängigkeiten zuerst“; gibt bei einem Zyklus `Result.Err` mit Benennung des Zyklus zurück |

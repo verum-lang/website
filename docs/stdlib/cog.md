@@ -165,8 +165,8 @@ A VBCA v1.0 archive consists of a 32-byte little-endian header, stored module pa
 | `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | Cheap header-only validation (magic, version, module count cap) |
 | `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | Validates full index (UTF-8, duplicate names, dependency bounds, payload bounds), copies stored payloads, computes archive SHA-256 |
 | `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | Reads file asynchronously via `core.io.file.read_async` and decodes; I/O errors surface in `ArchiveError.IoFailure` |
-| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | Linear lookup by fully-qualified module name |
-| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | Borrows stored payload bytes (including compression prefix if `FLAG_COMPRESSED` is set) |
+| `find_module` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&ModuleEntry>` | Linear lookup by fully-qualified module name |
+| `module_bytes` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&List<Byte>>` | Borrows stored payload bytes (including compression prefix if `FLAG_COMPRESSED` is set) |
 | `total_payload_size` | `fn(archive: &CogArchive) -> Int` | Sums `data_size` across all module entries |
 | `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | Resolves index-based dependencies to module names |
 | `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | Dependency-first topological sort; returns `Result.Err` naming any cycle |

@@ -6,7 +6,7 @@ status: partial
 status_detail: "平台系统调用绑定、操作系统时间/进程/内存桥接以及 V-LLSI 抽象在 Linux、macOS 与 Windows 上具有部分（partial）解释器与原生覆盖率；嵌入式与无运行时（no-runtime）模块受构建条件限制并单独测试。"
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4aa3ee19a7629f6b"
+canonicalSha256: "f0f444330d58f973"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -718,7 +718,7 @@ public fn native_fd_read_chunk(fd: Int, max: Int) -> Result<List<Byte>, Text>;
 
 ## 信号原语 — `core.sys.signal` {#signal-primitives-core-sys-signal}
 
-`core.sys.signal`（Ring 3）拥有跨平台的 `Signal` ADT（18 个 POSIX 变体，提供 `to_raw`、`from_raw`、`name` 与 `is_catchable`）、原始处置控制（`ignore_signal`、`reset_signal`、`raise_signal`）、原子 `SignalFlag`、非捕获自动进程回调（`on_signal`）、作用域捕获注册（`affine SignalRegistration`）以及 6 变体的 `SignalError` 分类体系。平台内核监视器位于 `core.sys.linux.signal_watch.SignalWatch` 与 `core.sys.darwin.signal_watch.SignalWatch`。
+`core.sys.signal`（Ring 3）拥有跨平台的 `Signal` ADT（18 个 POSIX 变体，提供纯方法 `to_raw`、`from_raw`、`name` 与 `is_catchable`）、原始处置控制（`ignore_signal`、`reset_signal`、`raise_signal`）、原子 `SignalFlag`、非捕获自动进程回调（`on_signal`）、作用域捕获注册（`affine SignalRegistration`）以及 6 变体的 `SignalError` 分类体系。平台内核监视器位于 `core.sys.linux.signal_watch.SignalWatch` 与 `core.sys.darwin.signal_watch.SignalWatch`。
 
 完整信号编号表、三层架构（`core.sys.signal` → `core.signal` → `core.shell.signal`）以及异步用法示例请参阅 **[`core.signal`](/zh/docs/stdlib/signal)**。
 

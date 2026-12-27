@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性スイートが core.base サブモジュール全体で通過しています（INVENTORY.md では base/env と base/coercion が complete、コア型が partial に分類されています）。ネイティブ AOT パリティおよび残りのイテレータ・data・display のエッジケースはサブモジュールごとに追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/base"
-canonicalSha256: "3b506de4f9d71e2f"
+canonicalSha256: "05aaa995482072d8"
 slug: "/ja/docs/stdlib/base"
 ---
 
@@ -546,7 +546,7 @@ type FromResidual<R> is protocol {
 
 `target = source.clone()` のような代入では、以前の値を破棄できるかどうかがチェックされます。その値の所有権を保持したい場合は `core.base.memory.replace(&mut target, replacement)` を呼び出してその結果を使用してください。直接の `@intrinsic("replace", slot, replacement)` 呼び出しも、検証済みスロット書き込み出所、排他的可変スロット、置換値の型付け、呼び出し借用、アフィン消費、および旧ペイロードの出所チェックを同様に強制します。既存の `Text` バッファについては、容量が十分であれば `target.clone_from(&source)` がその割り当てを再利用します。
 
-`TypeId` をクローンすると完全な 64 ビット識別子が保持されます。また、`List<TypeId>` の要素の `Clone` 境界も満たします。
+`TypeId` をクローンすると完全な 64 ビット識別子が保持されます。また、`List<TypeId>` の要素の `Clone` 境界も満たします。アリティ 2、3、4 のタプル（`(A, B)`、`(A, B, C)`、および `(A, B, C, D)`）は、すべての構成要素の型が実装している場合に `PartialEq`、`Eq`、および `Clone` を実装します。
 
 ### 数値プロトコル {#numeric-protocols}
 

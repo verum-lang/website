@@ -4,7 +4,7 @@ title: Renderizado
 description: Celdas, búferes, diferencias, salida sincronizada — cómo un fotograma se convierte en bytes de terminal.
 locale: "es"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "aa0b1009b24bd247"
+canonicalSha256: "856ef7e6b756778a"
 slug: "/es/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Guía conceptual de core.term.render; core-tests/term/render/{diff, graphics, viewport} siguen sin verificar en INVENTORY.md."
@@ -138,7 +138,7 @@ Módulo: `core.term.render.graphics`
 
 ```verum
 public type GraphicsRenderer is protocol {
-    fn render_image(&mut self, data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
+    fn render_image(&mut self, @noescape data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
     fn clear_images(&mut self, area: Rect) -> IoResult<()>;
 };
 

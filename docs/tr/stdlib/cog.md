@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Yorumlayıcı birim testleri core.cog.manifest numaralandırmalarını ve hata varyantlarını kapsar. Arşiv çözme, Ed25519 imzalama ve PubGrub çözümlemesi doğrulanmamış paketler taşır ve bu kütüphane API'leri konak CLI'ın Rust uygulamalarından ayrı kalmaktadır."
 locale: "tr"
 canonicalId: "stdlib/cog"
-canonicalSha256: "6a86c5ae6c082f3b"
+canonicalSha256: "3361e87837f72843"
 slug: "/tr/docs/stdlib/cog"
 ---
 
@@ -169,8 +169,8 @@ Bir VBCA v1.0 arşivi 32 baytlık little-endian bir başlık, saklanan modül y�
 | `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | Ucuz yalnızca başlık doğrulaması (sihirli baytlar, sürüm, modül sayısı üst sınırı) |
 | `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | Tam dizini doğrular (UTF-8, yinelenen adlar, bağımlılık sınırları, yük sınırları), saklanan yükleri kopyalar, arşiv SHA-256'sını hesaplar |
 | `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | Dosyayı `core.io.file.read_async` ile eşzamansız okur ve çözer; G/Ç hataları `ArchiveError.IoFailure` içinde ortaya çıkar |
-| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | Tam nitelikli modül adına göre doğrusal arama |
-| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | Saklanan yük baytlarını ödünç alır (`FLAG_COMPRESSED` ayarlıysa sıkıştırma öneki dahil) |
+| `find_module` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&ModuleEntry>` | Tam nitelikli modül adına göre doğrusal arama |
+| `module_bytes` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&List<Byte>>` | Saklanan yük baytlarını ödünç alır (`FLAG_COMPRESSED` ayarlıysa sıkıştırma öneki dahil) |
 | `total_payload_size` | `fn(archive: &CogArchive) -> Int` | Tüm modül girdileri boyunca `data_size` toplamını hesaplar |
 | `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | Dizin tabanlı bağımlılıkları modül adlarına çözümler |
 | `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | Bağımlılık-önce topolojik sıralama; herhangi bir döngüyü adlandıran `Result.Err` döndürür |

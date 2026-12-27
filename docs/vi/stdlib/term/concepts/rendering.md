@@ -4,7 +4,7 @@ title: Kết xuất
 description: "Ô (cell), bộ đệm, diff, xuất đồng bộ — cách một khung hình trở thành byte trên terminal."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "aa0b1009b24bd247"
+canonicalSha256: "856ef7e6b756778a"
 slug: "/vi/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Hướng dẫn khái niệm về core.term.render; core-tests/term/render/{diff, graphics, viewport} vẫn chưa được xác minh trong INVENTORY.md."
@@ -114,7 +114,7 @@ Mô-đun: `core.term.render.graphics`
 
 ```verum
 public type GraphicsRenderer is protocol {
-    fn render_image(&mut self, data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
+    fn render_image(&mut self, @noescape data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
     fn clear_images(&mut self, area: Rect) -> IoResult<()>;
 };
 

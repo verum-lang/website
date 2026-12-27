@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набори тестів відповідності в інтерпретаторі проходять для підмодулів core.base (при цьому base/env та base/coercion позначені як complete, а базові типи як partial в INVENTORY.md); паритет із нативним AOT та залишкові крайові випадки ітераторів/даних/відображення відстежуються окремо за підмодулями."
 locale: "uk"
 canonicalId: "stdlib/base"
-canonicalSha256: "3b506de4f9d71e2f"
+canonicalSha256: "05aaa995482072d8"
 slug: "/uk/docs/stdlib/base"
 ---
 
@@ -617,6 +617,8 @@ type FromResidual<R> is protocol {
 
 Клонування `TypeId` зберігає повний 64-бітний ідентифікатор.
 Воно також задовольняє обмеження `Clone` на елемент для `List<TypeId>`.
+Кортежі арності 2, 3 і 4 — `(A, B)`, `(A, B, C)` та `(A, B, C, D)` —
+реалізують `PartialEq`, `Eq` і `Clone` завжди, коли їх реалізують усі типи компонентів.
 
 ### Числові протоколи {#numeric-protocols}
 

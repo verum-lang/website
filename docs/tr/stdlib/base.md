@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk paketleri core.base alt modülleri genelinde geçer (INVENTORY.md içinde base/env ve base/coercion complete, çekirdek türler ise partial olarak işaretlenmiştir); yerel AOT denkliği ile kalan yineleyici/veri/görüntüleme uç durumları alt modül bazında izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/base"
-canonicalSha256: "3b506de4f9d71e2f"
+canonicalSha256: "05aaa995482072d8"
 slug: "/tr/docs/stdlib/base"
 ---
 
@@ -548,6 +548,7 @@ Bunları uygulamak, türünüzün karşılık gelen sözdizimiyle çalışmasın
 `target = source.clone()` gibi bir atama, önceki değerin atılıp atılamayacağını denetler. Bu değerin sahipliğini korumak için `core.base.memory.replace(&mut target, replacement)` çağırın ve sonucu kullanın; doğrudan `@intrinsic("replace", slot, replacement)` çağrıları da aynı denetlenen yuva yazma kökeni, münhasır değiştirilebilir yuva, yerine koyma türlemesi, çağrı ödünç vermesi, afin tüketim ve eski yük kökeni denetimlerini uygular. Mevcut bir `Text` arabelleği için `target.clone_from(&source)`, kapasite yeterli olduğunda tahsisini yeniden kullanır.
 
 Bir `TypeId` değerini klonlamak 64 bitlik tanımlayıcının tamamını korur. Ayrıca `List<TypeId>` türünün `Clone` öğe kısıtını da karşılar.
+2, 3 ve 4 öğeli demetler — `(A, B)`, `(A, B, C)` ve `(A, B, C, D)` — tüm bileşen türleri bunları uyguladığında `PartialEq`, `Eq` ve `Clone` protokollerini uygular.
 
 ### Sayısal protokoller {#numeric-protocols}
 

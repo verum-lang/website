@@ -4,7 +4,7 @@ title: Rendering
 description: "Sel, buffer, diff, keluaran tersinkronisasi — bagaimana sebuah bingkai menjadi byte terminal."
 locale: "id"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "aa0b1009b24bd247"
+canonicalSha256: "856ef7e6b756778a"
 slug: "/id/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Panduan konseptual untuk core.term.render; core-tests/term/render/{diff, graphics, viewport} masih belum terverifikasi di INVENTORY.md."
@@ -139,7 +139,7 @@ Modul: `core.term.render.graphics`
 
 ```verum
 public type GraphicsRenderer is protocol {
-    fn render_image(&mut self, data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
+    fn render_image(&mut self, @noescape data: &[Byte], format: ImageFormat, area: Rect) -> IoResult<()>;
     fn clear_images(&mut self, area: Rect) -> IoResult<()>;
 };
 

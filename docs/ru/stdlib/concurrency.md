@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Наборы core-tests/concurrency/{process,session} имеют регрессионное покрытие в интерпретаторе для термов пи-исчисления, подстановки, альфа-эквивалентности, дуальности сеансового Protocol и проверок отсутствия взаимоблокировок."
 locale: "ru"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "03404477026c2086"
+canonicalSha256: "a5af3e8f28cd5912"
 slug: "/ru/docs/stdlib/concurrency"
 ---
 
@@ -120,7 +120,7 @@ public type Protocol is
     | End;                                                    // конец протокола
 ```
 
-`Protocol` реализует `PartialEq`, `Eq`, `Display` и `Debug`.
+`Protocol` реализует `PartialEq`, `Eq`, `Clone`, `Display` и `Debug`.
 
 ### Умные конструкторы {#smart-constructors-1}
 

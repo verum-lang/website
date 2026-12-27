@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Testy jednostkowe interpretera pokrywają wyliczenia i warianty błędów core.cog.manifest. Dekodowanie archiwów, podpisywanie Ed25519 i rozwiązywanie zależności PubGrub posiadają niezweryfikowane zestawy, a te biblioteczne API pozostają odrębne od implementacji w języku Rust w CLI hosta."
 locale: "pl"
 canonicalId: "stdlib/cog"
-canonicalSha256: "6a86c5ae6c082f3b"
+canonicalSha256: "3361e87837f72843"
 slug: "/pl/docs/stdlib/cog"
 ---
 
@@ -186,8 +186,8 @@ sięga do EOF.
 | `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | Tania walidacja samego nagłówka (magic, wersja, limit liczby modułów) |
 | `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | Waliduje pełny indeks (UTF-8, zduplikowane nazwy, granice zależności, granice ładunków), kopiuje zapisane ładunki, oblicza SHA-256 archiwum |
 | `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | Czyta plik asynchronicznie przez `core.io.file.read_async` i dekoduje; błędy wejścia/wyjścia pojawiają się w `ArchiveError.IoFailure` |
-| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | Wyszukiwanie liniowe po pełnej kwalifikowanej nazwie modułu |
-| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | Pożycza zapisane bajty ładunku (włącznie z prefiksem kompresji, jeśli ustawiono `FLAG_COMPRESSED`) |
+| `find_module` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&ModuleEntry>` | Wyszukiwanie liniowe po pełnej kwalifikowanej nazwie modułu |
+| `module_bytes` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&List<Byte>>` | Pożycza zapisane bajty ładunku (włącznie z prefiksem kompresji, jeśli ustawiono `FLAG_COMPRESSED`) |
 | `total_payload_size` | `fn(archive: &CogArchive) -> Int` | Sumuje `data_size` po wszystkich wpisach modułów |
 | `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | Rozwiązuje zależności oparte na indeksach do nazw modułów |
 | `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | Sortowanie topologiczne z zależnościami na początku; zwraca `Result.Err` podający nazwę ewentualnego cyklu |

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "インタプリタ単体テストは core.cog.manifest の列挙型とエラーバリアントをカバーしています。アーカイブデコード、Ed25519 署名、および PubGrub 解決には未検証のスイートがあり、これらのライブラリ API はホスト CLI の Rust 実装とは独立したままです。"
 locale: "ja"
 canonicalId: "stdlib/cog"
-canonicalSha256: "6a86c5ae6c082f3b"
+canonicalSha256: "3361e87837f72843"
 slug: "/ja/docs/stdlib/cog"
 ---
 
@@ -169,8 +169,8 @@ VBCA v1.0 アーカイブは、32 バイトのリトルエンディアンヘッ�
 | `read_header` | `fn(bytes: &List<Byte>) -> Result<ArchiveHeader, ArchiveError>` | 低コストなヘッダのみの検証（マジック、バージョン、モジュール数上限） |
 | `read_archive_bytes` | `fn(bytes: &List<Byte>) -> Result<CogArchive, ArchiveError>` | 完全なインデックス（UTF-8、重複名、依存関係境界、ペイロード境界）を検証し、格納ペイロードをコピーしてアーカイブの SHA-256 を計算 |
 | `read_archive` | `async fn(path: &Path) -> Result<CogArchive, ArchiveError>` | `core.io.file.read_async` 経由でファイルを非同期読み取りしてデコード；I/O エラーは `ArchiveError.IoFailure` に現れる |
-| `find_module` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&ModuleEntry>` | 完全修飾モジュール名による線形ルックアップ |
-| `module_bytes` | `fn(archive: &CogArchive, name: &Text) -> Maybe<&List<Byte>>` | 格納済みペイロードバイト列を借用（`FLAG_COMPRESSED` が立っている場合は圧縮プレフィックスを含む） |
+| `find_module` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&ModuleEntry>` | 完全修飾モジュール名による線形ルックアップ |
+| `module_bytes` | `fn(archive: &CogArchive, @noescape name: &Text) -> Maybe<&List<Byte>>` | 格納済みペイロードバイト列を借用（`FLAG_COMPRESSED` が立っている場合は圧縮プレフィックスを含む） |
 | `total_payload_size` | `fn(archive: &CogArchive) -> Int` | 全モジュールエントリの `data_size` を合計 |
 | `dependency_graph` | `fn(archive: &CogArchive) -> Map<Text, List<Text>>` | インデックスベースの依存関係をモジュール名へ解決 |
 | `topological_order` | `fn(archive: &CogArchive) -> Result<List<Text>, Text>` | 依存先優先のトポロジカルソート；循環がある場合はその循環名を挙げて `Result.Err` を返す |

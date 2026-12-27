@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus untuk duration_parse, system_time, rfc3339, dan cron (stable); duration dan julian memiliki cakupan partial; instant, stopwatch, dan mod memiliki suite berstatus unverified dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/time"
-canonicalSha256: "023646da7a78c7db"
+canonicalSha256: "1c2389d91fd691aa"
 slug: "/id/docs/stdlib/time"
 ---
 
@@ -175,6 +175,10 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 ```
 
 Mengimplementasikan `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Semua konstruktor `Duration` murni, pengakses satuan, `is_zero()`, serta
+metode aritmetika `checked_*` / `saturating_*` dideklarasikan sebagai `pure fn`,
+sehingga dapat dikomposisikan langsung di dalam kombinator sinkron seperti
+`Maybe.and_then` tanpa memicu galat batas `excludes {Async}`.
 
 ---
 
