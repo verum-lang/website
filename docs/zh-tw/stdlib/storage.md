@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types 在 StorageError 與 PresignMethod 上具備僅限迴歸的直譯器涵蓋率；S3 用戶端與 SigV4 簽署測試套件在 INVENTORY.md 中仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/storage"
-canonicalSha256: "5a33a2f079d375f6"
+canonicalSha256: "0241d1fe05fda2ae"
 slug: "/zh-tw/docs/stdlib/storage"
 ---
 
@@ -55,6 +55,31 @@ async fn upload_and_share<C: HttpClient>(http: C) -> Result<Text, StorageError> 
     // 4. 同步本機 SigV4 預簽章 GET URL（有效期間 15 分鐘）。
     let presign_opts = presign_options_get(900)?;
     store.presign(&"releases/v1/notes.txt", &presign_opts)
+}
+```
+
+### 使用 `list()` 進行分頁 {#paginating-list}
+
+將 `page.next_token` 回填至 `ListOptions.continuation_token`，直到收到 `Maybe.None` 為止，即可走訪指定前綴下的每一頁：
+
+```verum
+mount core.storage.{ListOptions, ObjectStore, StorageError};
+
+async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, StorageError> {
+    let mut total = 0;
+    let mut token: Maybe<Text> = Maybe.None;
+    loop {
+        let mut opts = ListOptions.new(1000)?;
+        opts.prefix = Maybe.Some(prefix.clone());
+        opts.continuation_token = token;
+        let page = store.list(&opts).await?;
+        total = total + page.objects.len();
+        match page.next_token {
+            Maybe.Some(next) => { token = Maybe.Some(next); }
+            Maybe.None => break,
+        }
+    }
+    Result.Ok(total)
 }
 ```
 

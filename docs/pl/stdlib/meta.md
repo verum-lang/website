@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zgodność w interpreterze pokrywa czyste powierzchnie danych w całym core.meta (partial dla attribute, quote, span, token i contexts; regression-only dla mod, reflection, tactic, oracle, diakrisis_attrs i framework_hygiene). Dyspozytory kontekstów dostarczanych przez kompilator działają wewnątrz ewaluatora meta czasu kompilacji zamiast samodzielnych bibliotek uruchomieniowych."
 locale: "pl"
 canonicalId: "stdlib/meta"
-canonicalSha256: "87af4e31cd9b388e"
+canonicalSha256: "eda488b4008ee964"
 slug: "/pl/docs/stdlib/meta"
 ---
 
@@ -66,6 +66,17 @@ Uprawnienia meta są uwarstwione od czystych obliczeń po pełne narzędzia czas
   `StageInfo`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph` oraz
   `MetaBench` obsługują memoizację, N-poziomowe etapowanie, przeszukiwanie bazy kodu,
   walidację schematów oraz profilowanie czasu kompilacji.
+
+### Wybór kontekstu meta {#choosing-a-meta-context}
+
+| Zadanie wewnątrz `meta fn` | Kontekst (`core.meta.contexts`) | Typowe operacje |
+|---|---|---|
+| Inspekcja pól struktury, wariantów wyliczenia lub układu | `TypeInfo` | `name_of<T>()`, `fields_of<T>()`, `variants_of<T>()` |
+| Parsowanie lub przechodzenie napływającej składni | `AstAccess` | Parsowanie strumieni tokenów do nieprzezroczystych uchwytów AST |
+| Generowanie niekolizyjnych identyfikatorów lokalnych | `Hygiene` | `Hygiene.gensym("guard")` |
+| Emitowanie błędów, ostrzeżeń lub podpowiedzi poprawek czasu kompilacji | `CompileDiag` | Strukturalna diagnostyka zakotwiczona w `MetaSpan` |
+| Osadzanie lub walidacja plików i schematów czasu budowania | `BuildAssets`, `Schema`, `ProjectInfo` | Wczytywanie zasobów tylko do odczytu i zapytania o manifest |
+| Utrwalanie stanu między etapowanymi ewaluacjami | `MacroState`, `StageInfo`, `MetaRuntime` | Memoizacja i kontrola N-poziomowego etapowania |
 
 ### Izomorfizm z kontekstami czasu wykonania {#isomorphism-with-runtime-contexts}
 

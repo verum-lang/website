@@ -4,7 +4,7 @@ title: "Proje Yapısı"
 description: "Bir Verum projesinin anatomisi — dosyalar, modüller, görünürlük ve çalışma alanları."
 locale: "tr"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "566f09f984162119"
+canonicalSha256: "b051493b6be49644"
 slug: "/tr/docs/getting-started/project-structure"
 ---
 
@@ -64,6 +64,10 @@ veya `lib.vr`.
 Manifest, cog'un kimliğini ve bağımlılıklarını tanımlar. CLI önce `Verum.toml`
 dosyasını arar ve yoksa `verum.toml` dosyasına geçer (`verum new` şu anda
 bunu oluşturur). Proje başına tek bir manifest bulundurun.
+
+:::info{title="Core standart kütüphanesi ve harici bağımlılıklar"}
+`core` (Verum'un standart kütüphanesi) önceden derlenmiştir ve `verum` araç zincirinin içinde paketlenmiştir — harici paketler indirmeden `mount core.*` yapabilirsiniz. `verum new` gibi şablonlar uyumluluk işaretçisi olarak `[dependencies]` içinde hâlâ `stdlib = "0.1"` kaydını tutabilir; üçüncü taraf cog'lar ise kayıt defteri sürümleri, yerel `path` girdileri veya `git` koordinatları üzerinden çözümlenir.
+:::
 
 ```toml
 [cog]

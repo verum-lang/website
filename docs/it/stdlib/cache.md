@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types offre una copertura per l'interprete di sola regressione su CacheValue, CacheTtl e CacheError; i round-trip degli adattatori in memoria e Redis restano non verificati."
 locale: "it"
 canonicalId: "stdlib/cache"
-canonicalSha256: "080679c941f996b3"
+canonicalSha256: "7a9970084542b39d"
 slug: "/it/docs/stdlib/cache"
 ---
 
@@ -70,6 +70,16 @@ async fn session_flow() -> Result<(), CacheError> {
     Result.Ok(())
 }
 ```
+
+## Scegliere un pattern di caching {#choosing-a-caching-pattern}
+
+| Esigenza | API | Note |
+|---|---|---|
+| Memorizzare in cache stringhe UTF-8 o payload JSON | `get_text` / `set_text` con `CacheTtl` | Accetta in lettura sia `TextValue` sia `Bytes` UTF-8 |
+| Memorizzare in cache blob binari grezzi | `get_bytes` / `set_bytes` | Evita il sovraccarico della validazione UTF-8 |
+| Contatori atomici per rate-limit o accessi | `cache.incr_by(&key, delta)` | Restituisce il contatore `Int` con segno aggiornato |
+| Consumo ed espulsione in una singola lettura | `get_and_delete` | Utile per token monouso o cache di nonce |
+| Comandi Redis specifici del backend (`SADD`, stream, pub/sub) | `cache.client()` + `core.redis.commands` | Accesso diretto pulito senza aggirare la gestione delle connessioni |
 
 ## Struttura dei moduli {#module-layout}
 

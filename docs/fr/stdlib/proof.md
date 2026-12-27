@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc est stable sous l'interpréteur ; core.proof.reflection est non vérifié dans l'inventaire de conformité ; contracts_old, tactics et kernel_bridge ne sont pas audités. Les conteneurs de preuves à l'exécution conservent des artefacts et n'établissent pas eux-mêmes l'acceptation logique."
 locale: "fr"
 canonicalId: "stdlib/proof"
-canonicalSha256: "9fb25fb941f208ec"
+canonicalSha256: "4e4e2b4540ab0824"
 slug: "/fr/docs/stdlib/proof"
 ---
 
@@ -34,6 +34,32 @@ Le modèle `core.verify.kernel_v0` de la bibliothèque est également distinct d
 vérificateur natif et ne doit pas être interprété comme une implémentation
 vérifiée ni comme une preuve de sûreté du noyau de production.
 :::
+
+## Démarrage rapide {#quick-start}
+
+Assemblez un `ProofBundle` adressé par contenu avec `core.proof.pcc` (vérifié **stable** sous l’interpréteur) :
+
+```verum
+mount core.proof.pcc.{
+    bundle_add, bundle_lookup, bundle_size, empty_bundle,
+    goal_hash, proof_certificate,
+};
+
+fn main() {
+    let mut bundle = empty_bundle("0.1.0", "src/math.vr");
+    let key = goal_hash("sha256:sum_nonneg");
+    let cert = proof_certificate(
+        "(assert (>= (+ x y) 0))",
+        "verum-native",
+        "cHJvb2Y=",
+        3,
+        "2026-01-01T00:00:00Z",
+    );
+    bundle = bundle_add(bundle, key.clone(), cert);
+    assert_eq(bundle_size(&bundle), 1);
+    assert(bundle_lookup(&bundle, &key).is_some());
+}
+```
 
 ## Carte des modules {#module-map}
 

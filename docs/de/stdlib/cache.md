@@ -2,7 +2,7 @@
 sidebar_position: 7
 locale: "de"
 canonicalId: "stdlib/cache"
-canonicalSha256: "080679c941f996b3"
+canonicalSha256: "7a9970084542b39d"
 slug: "/de/docs/stdlib/cache"
 title: "cache"
 description: "Backend-unabhängiges Cache-Subsystem — CacheBackend-Protokoll, CacheValue- und CacheTtl-Modelle, typisierte asynchrone Hilfsfunktionen und RedisCacheAdapter über core.redis."
@@ -78,6 +78,16 @@ async fn session_flow() -> Result<(), CacheError> {
     Result.Ok(())
 }
 ```
+
+## Das passende Caching-Muster wählen {#choosing-a-caching-pattern}
+
+| Bedarf | API | Hinweise |
+|---|---|---|
+| UTF-8-Strings oder JSON-Nutzlasten cachen | `get_text` / `set_text` mit `CacheTtl` | Akzeptiert beim Lesen sowohl `TextValue` als auch UTF-8-`Bytes` |
+| Rohe binäre Blobs cachen | `get_bytes` / `set_bytes` | Vermeidet den Overhead der UTF-8-Validierung |
+| Atomare Rate-Limit- oder Trefferzähler | `cache.incr_by(&key, delta)` | Gibt den aktualisierten vorzeichenbehafteten `Int`-Zähler zurück |
+| Einmaliges Lesen mit sofortiger Verdrängung | `get_and_delete` | Nützlich für Einmal-Tokens oder Nonce-Caches |
+| Backend-spezifische Redis-Befehle (`SADD`, Streams, Pub/Sub) | `cache.client()` + `core.redis.commands` | Sauberer Abstieg ohne Umgehung der Verbindungsverwaltung |
 
 ## Modullayout {#module-layout}
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types 针对 CacheValue、CacheTtl 与 CacheError 具备 regression-only 解释器覆盖；内存适配器与 Redis 适配器的往返测试仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/cache"
-canonicalSha256: "080679c941f996b3"
+canonicalSha256: "7a9970084542b39d"
 slug: "/zh/docs/stdlib/cache"
 ---
 
@@ -70,6 +70,16 @@ async fn session_flow() -> Result<(), CacheError> {
     Result.Ok(())
 }
 ```
+
+## 选择缓存模式 {#choosing-a-caching-pattern}
+
+| 需求 | API | 说明 |
+|---|---|---|
+| 缓存 UTF-8 字符串或 JSON 载荷 | 搭配 `CacheTtl` 使用 `get_text` / `set_text` | 读取时同时支持 `TextValue` 与 UTF-8 `Bytes` |
+| 缓存原始二进制数据块 | `get_bytes` / `set_bytes` | 避免 UTF-8 校验开销 |
+| 原子限流计数器或命中计数器 | `cache.incr_by(&key, delta)` | 返回更新后的有符号 `Int` 计数器 |
+| 单次读取即消费并淘汰 | `get_and_delete` | 适用于一次性令牌或 nonce 缓存 |
+| 后端专属 Redis 命令（`SADD`、Stream、Pub/Sub） | `cache.client()` + `core.redis.commands` | 干净地向下探入底层，同时不绕过连接管理 |
 
 ## 模块布局 {#module-layout}
 

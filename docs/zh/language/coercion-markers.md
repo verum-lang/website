@@ -1,9 +1,10 @@
 ---
+sidebar_position: 35
 title: 强制转换标记
 description: 类型如何显式选择加入编译器的跨类型强制转换——以及容器绝不能选择加入的原因。
 locale: "zh"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "d25a0d1299b77612"
+canonicalSha256: "3d8b4d288c969b22"
 slug: "/zh/docs/language/coercion-markers"
 ---
 
@@ -39,6 +40,14 @@ takes_int(Fd(7))   // 8
 `ArrayCoercible` 建立的是类型兼容性。实现它既不会为容器提供运行时转换，也不会改变已有值的存储方式。受支持的[将数组作为列表返回的转换](./types.md#returning-an-array-as-a-list)会在函数或闭包的返回边界执行分配与拷贝。其他使用点则需要各自独立的转换支持。
 
 `core/base/coercion.vr` 中还存在一个 `Indexable`，但它**仅作为声明性标记**——合一器不会读取它，实现它不会触发任何编译器强制转换行为。索引操作（`xs[i]`）无需它即可工作。
+
+## 何时不应实现标记 {#when-not-to-implement}
+
+| 场景 | 建议做法 | 原因 |
+|---|---|---|
+| 需要防止意外混用的领域包装类型（如 `UserId` 与 `OrderId`） | **不要**实现 `IntCoercible` | 保留类型级区分，而非退回并坍缩为 `Int` |
+| 高层网络或 I/O 句柄（`TcpStream`、`File`） | **不要**实现 `BytewiseFfi` | 只有扁平紧凑的 C 结构体字节镜像才允许与 `[Byte]` 合一 |
+| 需要运行时转换的泛型容器 | 实现 `From` / `Into`，而非 `ArrayCoercible` | 标记仅引导类型合一；它们不会合成运行时转换逻辑 |
 
 ## 至关重要的原则 {#the-rule-that-matters}
 

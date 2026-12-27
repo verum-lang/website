@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності інтерпретатора охоплюють чисті інтерфейси даних у core.meta (partial для attribute, quote, span, token і contexts; regression-only для mod, reflection, tactic, oracle, diakrisis_attrs та framework_hygiene). Диспетчери контекстів, що надаються компілятором, виконуються всередині компіляторного мета-обчислювача часу компіляції, а не в окремих бібліотеках часу виконання."
 locale: "uk"
 canonicalId: "stdlib/meta"
-canonicalSha256: "87af4e31cd9b388e"
+canonicalSha256: "eda488b4008ee964"
 slug: "/uk/docs/stdlib/meta"
 ---
 
@@ -68,6 +68,17 @@ N-рівневе багатоетапне метапрограмування а�
   `StageInfo`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`
   і `MetaBench` підтримують мемоїзацію, N-рівневе етапування, пошук кодовою базою,
   валідацію за схемами та профілювання часу компіляції.
+
+### Вибір метаконтексту {#choosing-a-meta-context}
+
+| Задача всередині `meta fn` | Контекст (`core.meta.contexts`) | Типові операції |
+|---|---|---|
+| Інспектування полів запису, варіантів переліку або компонування | `TypeInfo` | `name_of<T>()`, `fields_of<T>()`, `variants_of<T>()` |
+| Розбір або обхід вхідного синтаксису | `AstAccess` | Розбір потоків токенів у непрозорі дескриптори AST |
+| Генерація локальних ідентифікаторів без колізій | `Hygiene` | `Hygiene.gensym("guard")` |
+| Виведення помилок, попереджень або підказок виправлення під час компіляції | `CompileDiag` | Структурована діагностика, прив'язана до `MetaSpan` |
+| Вбудовування або валідація файлів і схем етапу збирання | `BuildAssets`, `Schema`, `ProjectInfo` | Завантаження ресурсів лише для читання та запити до маніфесту |
+| Збереження стану між етапами обчислень | `MacroState`, `StageInfo`, `MetaRuntime` | Мемоїзація та керування N-рівневим етапуванням |
 
 ### Ізоморфізм із контекстами часу виконання {#isomorphism-with-runtime-contexts}
 

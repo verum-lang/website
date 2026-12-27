@@ -1,9 +1,10 @@
 ---
+sidebar_position: 35
 title: Tür Zorlama İşaretçileri
 description: "Bir türün derleyicinin türler arası zorlamalarına nasıl dahil olduğu — ve kapsayıcıların neden asla dahil olmaması gerektiği."
 locale: "tr"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "d25a0d1299b77612"
+canonicalSha256: "3d8b4d288c969b22"
 slug: "/tr/docs/language/coercion-markers"
 ---
 
@@ -52,6 +53,14 @@ noktaları kendi dönüşüm desteğine gereksinim duyar.
 `Indexable` da `core/base/coercion.vr` içinde yer alır, ancak **yalnızca
 bildirimsel bir işaretçidir** — birleştirici onu okumaz ve uygulanması hiçbir
 derleyici zorlama davranışını tetiklemez. İndeksleme (`xs[i]`) onsuz da çalışır.
+
+## Bir işaretçinin ne zaman uygulanmaması gerektiği {#when-not-to-implement}
+
+| Senaryo | Önerilen eylem | Neden |
+|---|---|---|
+| Yanlışlıkla karıştırılmayı önlemesi gereken alan sarmalayıcısı (`UserId` vs `OrderId`) | `IntCoercible` **uygulamayın** | Tekrar `Int` içine çökmek yerine tür düzeyindeki ayrımı korur |
+| Üst düzey ağ veya G/Ç tanıtıcısı (`TcpStream`, `File`) | `BytewiseFfi` **uygulamayın** | Yalnızca düz paketlenmiş C-struct bayt aynaları `[Byte]` ile birleşebilir |
+| Çalışma zamanı dönüşümü gerektiren genel kapsayıcı | `ArrayCoercible` yerine `From` / `Into` uygulayın | İşaretçiler birleştirmeyi yönlendirir; çalışma zamanı dönüşüm mantığı sentezlemez |
 
 ## Önemli olan kural {#the-rule-that-matters}
 

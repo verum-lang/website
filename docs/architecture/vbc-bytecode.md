@@ -27,6 +27,15 @@ SPIR-V / Metal.
 5. **Portable** — serialisable for distribution (compiled `.vbca` archives
    carry VBC + metadata + optional proof certificates).
 
+## Inspecting VBC in practice {#inspecting-vbc}
+
+| Goal | Command | Notes |
+|---|---|---|
+| Execute directly on the Tier 0 VBC interpreter | `verum run --interp src/main.vr` | Skips LLVM codegen for sub-second edit-run cycles |
+| Check the compiler's VBC format version and archive compatibility | `verum vbc-version` | Prints the active VBC schema/format version |
+| Measure per-phase compilation timings (including VBC lowering) | `verum build --timings` | Breaks down parse, typecheck, VBC lowering, and LLVM codegen |
+| Inspect CBGR reference-tier promotion decisions | `verum analyze --escape` | Shows which `&T` references promote from `Ref` to `RefChecked` |
+
 ## Opcode map
 
 The VBC tables declare **249 primary opcodes** and **972 sub-opcodes** across **20 extension tables** (`crates/verum_vbc/src/instruction.rs`).

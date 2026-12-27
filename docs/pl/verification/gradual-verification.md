@@ -4,7 +4,7 @@ title: Weryfikacja stopniowalna
 description: "Dokumentacja Verum: Weryfikacja stopniowalna."
 locale: "pl"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "ffba309da42b105c"
+canonicalSha256: "bb12a24f5e0010f3"
 slug: "/pl/docs/verification/gradual-verification"
 ---
 
@@ -20,6 +20,17 @@ Wybierasz, jak wiele ma zostać udowodnione (*intencja*); kompilator
 wybiera technikę (*implementacja*). Pozwala to ulepszać wewnętrzny
 solver bez zmiany kodu użytkownika oraz łączyć różne strategie w ramach
 jednego projektu, plik po pliku.
+
+## Wybór strategii startowej {#choosing-a-starting-strategy}
+
+Większość projektów wspina się po czterech szczeblach drabiny w miarę dojrzewania kodu:
+
+| Etap | Atrybut | Co zyskujesz | Typowe zastosowanie |
+|---|---|---|---|
+| 1. Prototyp | `@verify(runtime)` | Dynamiczne sprawdzenia asercji, zerowy narzut kompilacji SMT | Skrypty eksperymentalne i gałęzie próbne |
+| 2. Codzienny kod | `@verify(static)` | Sprawdzanie typów, analiza CBGR i szybkie sprawdzenia strukturalne | Domyślnie dla logiki aplikacji |
+| 3. Główne niezmienniki | `@verify(formal)` | Dowód SMT kierowany według możliwości dla `requires`/`ensures` i uściśleń | Niezmienniki domenowe, parsery, automaty stanowe |
+| 4. Krytyczne gwarancje | `@verify(thorough)` / `reliable` / `certified` | Wyścig portfolio solverów, zgodność międzysolverowa oraz certyfikaty sprawdzane ponownie przez jądro | Prymitywy kryptograficzne, alokatory, jądra bezpieczeństwa |
 
 ## Architektura dwuwarstwowa {#two-layer-architecture}
 

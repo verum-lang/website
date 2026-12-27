@@ -17,6 +17,15 @@ It does not, by itself, verify execution of a function body or produce a
 kernel-checked proof. This distinction matters when choosing the evidence
 needed for a memory-safety claim.
 
+## Relationship to Verum's stdlib and verification layers {#relationship-to-stdlib}
+
+| Layer | Location | What it provides |
+|---|---|---|
+| Algebraic separation-logic model | [`core.logic.separation`](/docs/stdlib/logic) | Pure Verum data types (`HeapAssertion`, separating conjunction, frame-rule model) for user tools and tests |
+| SMT entailment encoder (this page) | `verum_smt::separation_logic::SepLogicEncoder` | Automated solver checks (`Valid` / `Invalid` / `Unknown`) over `PartialHeap` assertions |
+| Program-level heap triples | `verum_verification::separation_logic::verify_triple` | Single explicit heap-command checking over the same spatial algebra |
+| Trusted proof acceptance | `verum_kernel` | Independent kernel rechecking required for certified proof claims |
+
 ## Heap assertions
 
 The entailment backend is `verum_smt::separation_logic::SepLogicEncoder`.

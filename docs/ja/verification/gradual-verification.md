@@ -4,7 +4,7 @@ title: "段階的検証"
 description: "Verum ドキュメント: 段階的検証"
 locale: "ja"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "ffba309da42b105c"
+canonicalSha256: "bb12a24f5e0010f3"
 slug: "/ja/docs/verification/gradual-verification"
 ---
 
@@ -13,6 +13,17 @@ slug: "/ja/docs/verification/gradual-verification"
 > 単一のプログラムが検証スペクトル全体を横断します — プロトタイプには実行時チェック、通常コードには静的解析、重要な不変条件には形式証明、カーネルにはクロス検証済みの保証付き証明を適用できます。
 
 Verum における検証は**意味論的であり、バックエンド固有ではありません**。利用者は何をどこまで証明したいか（*意図*）を選び、コンパイラがその手法（*実装*）を選びます。これにより、ユーザーコードを変更せずに内蔵ソルバを改善でき、単一のプロジェクト内でファイルごとに戦略を混在させることもできます。
+
+## 初期戦略の選び方 {#choosing-a-starting-strategy}
+
+多くのプロジェクトでは、コードの成熟に伴って次の 4 段階を順に上っていきます：
+
+| 段階 | 属性 | 得られる保証 | 主な用途 |
+|---|---|---|---|
+| 1. プロトタイプ | `@verify(runtime)` | 動的アサーションチェック、SMT コンパイルオーバーヘッドゼロ | 探索的なスクリプトやスパイク検証ブランチ |
+| 2. 日常のコード | `@verify(static)` | 型チェック、CBGR 解析、および高速な構造チェック | アプリケーションロジックの既定 |
+| 3. コア不変条件 | `@verify(formal)` | ケイパビリティルーティングされた `requires`/`ensures` と篩型の SMT 証明 | ドメイン不変条件、パーサ、ステートマシン |
+| 4. 高度な保証 | `@verify(thorough)` / `reliable` / `certified` | ポートフォリオソルバ競合、ソルバ間合意、およびカーネル再検査済み証明書 | 暗号プリミティブ、アロケータ、安全性カーネル |
 
 ## 二層アーキテクチャ {#two-layer-architecture}
 

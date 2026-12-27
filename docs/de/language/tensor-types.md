@@ -4,7 +4,7 @@ title: Tensortypen
 description: Tensorliterale auf der CPU, Formerkennung und frühe Fehlerdiagnose für elementweise Operationen.
 locale: "de"
 canonicalId: "language/tensor-types"
-canonicalSha256: "4032927a6178c01a"
+canonicalSha256: "423b1b7a3eed0d84"
 slug: "/de/docs/language/tensor-types"
 ---
 
@@ -35,6 +35,16 @@ fn main() -> Int {
     if x + y + z == 32.0 { 0 } else { 1 }
 }
 ```
+
+## Kurzreferenz der Tensoroperationen {#tensor-ops-reference}
+
+| Operation | Formregel | Beispiel | Diagnose bei Nichtübereinstimmung |
+|---|---|---|---|
+| Elementweises `+`, `-`, `*`, `/` | Rechtsbündiges Broadcasting; Größe `1` erweitert sich | `[2,3] * [3] → [2,3]` | `E405` bei inkompatiblen Längen &gt; 1 |
+| Matrixmultiplikation | Kontrahiert die innere Dimension | `[2,3] × [3,4] → [2,4]` | Formkonflikt vor der Ausführung |
+| Achsenreduktion | Lässt die reduzierte Achse weg | `[2,3] → [2]` | Achse außerhalb der Ranggrenzen |
+| Reshape | Erhält die Gesamtzahl der Elemente | `[2,3] → [6]` | Nichtübereinstimmung der Elementanzahl |
+| Nullgefülltes Literal | Leeres `{}` initialisiert alle Elemente mit `0.0` | `tensor<2,3> Float32 {}` | Rang &gt; 8 abgewiesen |
 
 ## Formarithmetik {#shape-arithmetic}
 

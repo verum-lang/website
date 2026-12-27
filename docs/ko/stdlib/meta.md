@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 테스트는 core.meta 전반의 순수 데이터 표면을 다룹니다(attribute, quote, span, token, contexts는 partial; mod, reflection, tactic, oracle, diakrisis_attrs, framework_hygiene는 regression-only). 컴파일러가 제공하는 컨텍스트 디스패처는 독립 실행형 런타임 라이브러리가 아니라 컴파일러의 컴파일 타임 메타 평가기 내부에서 실행됩니다."
 locale: "ko"
 canonicalId: "stdlib/meta"
-canonicalSha256: "87af4e31cd9b388e"
+canonicalSha256: "eda488b4008ee964"
 slug: "/ko/docs/stdlib/meta"
 ---
 
@@ -55,6 +55,17 @@ slug: "/ko/docs/stdlib/meta"
 - **Level 2 — 구문 및 위생(hygiene)**: `AstAccess`, `Hygiene`, `TokenStream` 및 `quote { ... }`는 Verum 코드를 위생적으로 파싱, 변환, 포맷팅 및 생성합니다.
 - **Level 3 — 빌드 리소스 및 진단**: `BuildAssets`는 읽기 전용 프로젝트 파일을 로드하며, `CompileDiag`는 오류, 경고, 참고 및 구조화된 수정 제안을 내보냅니다.
 - **Level 4 — 메타 런타임, 스테이징 및 도구**: `MetaRuntime`, `MacroState`, `StageInfo`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph` 및 `MetaBench`는 메모이제이션, N단계 스테이징, 코드베이스 검색, 스키마 검증 및 컴파일 타임 프로파일링을 지원합니다.
+
+### 메타 컨텍스트 선택하기 {#choosing-a-meta-context}
+
+| `meta fn` 내부 작업 | 컨텍스트 (`core.meta.contexts`) | 대표적인 연산 |
+|---|---|---|
+| 구조체 필드, 열거형 배리언트 또는 레이아웃 검사 | `TypeInfo` | `name_of<T>()`, `fields_of<T>()`, `variants_of<T>()` |
+| 입력 구문 파싱 또는 순회 | `AstAccess` | 토큰 스트림을 불투명 AST 핸들로 파싱합니다 |
+| 충돌 없는 로컬 식별자 생성 | `Hygiene` | `Hygiene.gensym("guard")` |
+| 컴파일 타임 오류, 경고 또는 수정 힌트 방출 | `CompileDiag` | `MetaSpan`에 고정된 구조화된 진단 정보 |
+| 빌드 타임 파일 및 스키마 임베딩 또는 검증 | `BuildAssets`, `Schema`, `ProjectInfo` | 읽기 전용 에셋 로딩 및 매니페스트 조회 |
+| 스테이지드 평가 간 상태 유지 | `MacroState`, `StageInfo`, `MetaRuntime` | 메모이제이션 및 N단계 스테이징 제어 |
 
 ### 런타임 컨텍스트와의 동형성 {#isomorphism-with-runtime-contexts}
 

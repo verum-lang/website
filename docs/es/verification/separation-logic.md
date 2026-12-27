@@ -5,7 +5,7 @@ description: "Propiedad exacta del montículo, aserciones de separación admitid
 slug: "/es/docs/verification/separation-logic"
 locale: "es"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "633eab5373c16936"
+canonicalSha256: "774681d31bbe1d26"
 ---
 
 # Lógica de separación {#separation-logic}
@@ -19,6 +19,15 @@ El codificador de separación SMT de Verum comprueba implicaciones lógicas entr
 No verifica por sí mismo la ejecución del cuerpo de una función ni produce una
 prueba comprobada por el núcleo. Esta distinción importa al elegir la evidencia
 necesaria para una afirmación de seguridad de memoria.
+
+## Relación con la biblioteca estándar y las capas de verificación de Verum {#relationship-to-stdlib}
+
+| Capa | Ubicación | Qué proporciona |
+|---|---|---|
+| Modelo algebraico de lógica de separación | [`core.logic.separation`](/es/docs/stdlib/logic) | Tipos de datos puros de Verum (`HeapAssertion`, conjunción separadora, modelo de regla de marco) para herramientas y pruebas de usuario |
+| Codificador de implicación lógica SMT (esta página) | `verum_smt::separation_logic::SepLogicEncoder` | Comprobaciones automatizadas del solucionador (`Valid` / `Invalid` / `Unknown`) sobre aserciones `PartialHeap` |
+| Tripletas de montículo a nivel de programa | `verum_verification::separation_logic::verify_triple` | Comprobación de un único comando explícito de montículo sobre la misma álgebra espacial |
+| Aceptación fiable de pruebas | `verum_kernel` | Recomprobación independiente por el núcleo requerida para afirmaciones de prueba certificadas |
 
 ## Aserciones de montículo {#heap-assertions}
 

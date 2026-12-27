@@ -4,7 +4,7 @@ title: 프로젝트 구조
 description: "Verum 프로젝트의 해부 — 파일, 모듈, 가시성, 그리고 작업 공간."
 locale: "ko"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "566f09f984162119"
+canonicalSha256: "b051493b6be49644"
 slug: "/ko/docs/getting-started/project-structure"
 ---
 
@@ -59,6 +59,10 @@ my-project/src/
 ## `verum.toml` — 매니페스트 {#verum-toml-the-manifest}
 
 매니페스트는 cog의 신원과 의존성을 기술합니다. CLI는 `Verum.toml`을 먼저 탐색하고 없으면 `verum.toml`(현재 `verum new`가 생성하는 파일)로 폴백합니다. 프로젝트당 하나의 매니페스트만 유지하세요.
+
+:::info{title="Core 표준 라이브러리 vs 외부 의존성"}
+`core`(Verum 표준 라이브러리)는 사전 컴파일되어 `verum` 도구 체인 내부에 번들링되어 있으므로 외부 패키지를 다운로드하지 않고도 `mount core.*`를 사용할 수 있습니다. `verum new` 같은 템플릿은 호환성 마커로 `[dependencies]`에 여전히 `stdlib = "0.1"`을 기록할 수 있으며, 서드파티 cog는 레지스트리 버전, 로컬 `path` 항목 또는 `git` 좌표를 통해 해석됩니다.
+:::
 
 ```toml
 [cog]

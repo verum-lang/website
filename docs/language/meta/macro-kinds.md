@@ -17,6 +17,16 @@ handler is declared using `meta`.
 | **Function-like** | `@name(...)`, `@name[...]`, `@name{...}` | Compiler meta-function or `meta fn` | An expression, statement, or item |
 | **Declarative** | `@name(...)` | `meta name(params) { pattern => expr }` | Pattern-rewritten expression |
 
+## Supported end-to-end vs diagnosed today {#macro-support-matrix}
+
+| Form | Current compiler status | Notes |
+|---|---|---|
+| Built-in `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` | End-to-end on ordinary source & project builds | `Ord` and `Default` additionally expand in project builds |
+| Custom `@derive_macro("Name")` invoked via `@derive(...)` | Registered in `MetaRegistryPhase`; ordinary source path warns `W0507` | Use explicit `implement` blocks when portable source compilation is required |
+| Built-in declaration attributes (`@verify`, `@repr`, `@cfg`, `@inline`, `@extern`, `@arch_module`) | End-to-end across parser, validation, typecheck, and codegen | Checked against the compiler's attribute registry |
+| Built-in expression meta-functions (`@cfg(...)`, `@file()`, `@line()`, …) | End-to-end for implemented roster entries | Unimplemented entries in the meta-function registry are refused cleanly at the call site |
+| Custom attribute / function-like / declarative `meta` macros | Parsed and staged in the meta evaluator | Check [Metaprogramming overview](./overview) for the current compile-time context matrix |
+
 ## Derive macros
 
 Built-in derives inspect a type declaration and emit ordinary, type-checked

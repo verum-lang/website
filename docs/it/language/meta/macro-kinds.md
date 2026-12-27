@@ -4,7 +4,7 @@ title: I quattro tipi di macro
 description: "Macro derive, ad attributo, simili a funzione e dichiarative in Verum: sintassi, input, frammenti grammaticali e supporto del compilatore."
 locale: "it"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "f25d4d39cfd86a3e"
+canonicalSha256: "63bd2d6e93d61b0f"
 slug: "/it/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,16 @@ parte del linguaggio; ogni gestore a tempo di compilazione è dichiarato usando 
 | **Ad attributo** | `@name(args)` su un elemento | Attributo di dichiarazione o gestore `meta fn` | Elemento/i annotato/i o trasformato/i |
 | **Simile a funzione** | `@name(...)`, `@name[...]`, `@name{...}` | Meta-funzione del compilatore o `meta fn` | Un'espressione, istruzione o elemento |
 | **Dichiarativa** | `@name(...)` | `meta name(params) { pattern => expr }` | Espressione riscritta tramite pattern |
+
+## Forme supportate end-to-end vs diagnosticate oggi {#macro-support-matrix}
+
+| Forma | Stato attuale del compilatore | Note |
+|---|---|---|
+| `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` integrati | End-to-end su sorgenti ordinari e build di progetto | `Ord` e `Default` si espandono inoltre nelle build di progetto |
+| `@derive_macro("Name")` personalizzato invocato tramite `@derive(...)` | Registrato in `MetaRegistryPhase`; il percorso sorgente ordinario emette l'avviso `W0507` | Usa blocchi `implement` espliciti quando è richiesta la compilazione portabile dei sorgenti |
+| Attributi di dichiarazione integrati (`@verify`, `@repr`, `@cfg`, `@inline`, `@extern`, `@arch_module`) | End-to-end attraverso parser, validazione, typecheck e generazione del codice | Verificati rispetto al registro degli attributi del compilatore |
+| Meta-funzioni di espressione integrate (`@cfg(...)`, `@file()`, `@line()`, …) | End-to-end per le voci implementate nel registro | Le voci non implementate nel registro delle meta-funzioni vengono rifiutate in modo pulito al sito di chiamata |
+| Macro `meta` personalizzate ad attributo / simili a funzione / dichiarative | Analizzate e predisposte nel valutatore meta | Consulta [Panoramica della metaprogrammazione](./overview) per la matrice attuale dei contesti a tempo di compilazione |
 
 ## Macro derive {#derive-macros}
 

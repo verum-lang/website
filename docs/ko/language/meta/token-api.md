@@ -4,7 +4,7 @@ title: "토큰 스트림 API"
 description: "Verum 표준 라이브러리에 포함된 `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag`, 그리고 `core.meta.reflection` 타입."
 locale: "ko"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "b7b12bc8f64cce88"
+canonicalSha256: "eeb2b5af7992047b"
 slug: "/ko/docs/language/meta/token-api"
 ---
 
@@ -20,6 +20,22 @@ slug: "/ko/docs/language/meta/token-api"
 | `core.meta.reflection` | `TypeKind`, `FieldInfo`, `VariantInfo`, `VariantKind`, `GenericParam`, `ProtocolInfo`, `FunctionInfo`, `ParamInfo`, `Visibility`, `FieldOffset` |
 | `core.meta.attribute` | `Attribute`, `AttributeArg`, `MetaAttributeValue`, `CfgPredicate`, `DeriveInfo`, `ReprInfo` |
 | `core.meta.contexts` | 14개의 메타 컨텍스트(`TypeInfo`, `AstAccess`, `CompileDiag`, `Hygiene`, `BuildAssets`, `MetaRuntime`, `MacroState`, `StageInfo`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`), 불투명 AST 핸들(`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`), 그리고 `ToTokens` |
+
+## 빠른 시작 {#quick-start}
+
+```verum
+mount core.meta.token.{TokenStream, Delimiter};
+
+fn build_and_inspect_tokens() {
+    let head = TokenStream.ident("point");
+    let parsed = TokenStream.from_str("x + y").unwrap();
+    let grouped = parsed.wrap(Delimiter.Parenthesis);
+    let combined = head + grouped;
+    assert(!combined.is_empty());
+    assert_eq(combined.len(), 2);
+    assert(combined.flatten().len() >= 4);
+}
+```
 
 ## 데이터 모델 {#the-data-model}
 

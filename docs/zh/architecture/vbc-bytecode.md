@@ -4,7 +4,7 @@ title: VBC 字节码
 description: "Verum 文档：VBC 字节码。"
 locale: "zh"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "3bb0d167c9a43d88"
+canonicalSha256: "826527be07dd72cf"
 slug: "/zh/docs/architecture/vbc-bytecode"
 ---
 
@@ -26,6 +26,15 @@ VBC；随后，既可以由解释器直接执行（Tier 0），也可以由 AOT 
    操作码，代码生成器会在 release 构建中将其擦除为恒等操作。
 5. **可移植** — 支持序列化分发（编译后的 `.vbca` 归档文件包含 VBC、元数据
    以及可选的证明证书）。
+
+## 实践中的 VBC 检查 {#inspecting-vbc}
+
+| 目标 | 命令 | 说明 |
+|---|---|---|
+| 直接在 Tier 0 VBC 解释器上执行 | `verum run --interp src/main.vr` | 跳过 LLVM 代码生成，实现亚秒级编辑-运行循环 |
+| 检查编译器的 VBC 格式版本与归档兼容性 | `verum vbc-version` | 打印当前活动的 VBC Schema / 格式版本 |
+| 测量分阶段编译耗时（包括 VBC 降级） | `verum build --timings` | 细分词法语法解析、类型检查、VBC 降级与 LLVM 代码生成耗时 |
+| 检查 CBGR 引用层级提升决策 | `verum analyze --escape` | 显示哪些 `&T` 引用从 `Ref` 提升为 `RefChecked` |
 
 ## 操作码映射 {#opcode-map}
 

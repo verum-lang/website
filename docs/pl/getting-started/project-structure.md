@@ -4,7 +4,7 @@ title: Struktura projektu
 description: "Anatomia projektu Verum — pliki, moduły, widoczność i przestrzenie robocze."
 locale: "pl"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "566f09f984162119"
+canonicalSha256: "b051493b6be49644"
 slug: "/pl/docs/getting-started/project-structure"
 ---
 
@@ -65,6 +65,10 @@ albo `lib.vr` wewnątrz `src/`.
 Manifest opisuje tożsamość i zależności coga. Narzędzie CLI sprawdza najpierw
 `Verum.toml`, a następnie przechodzi do `verum.toml` (który `verum new`
 obecnie generuje). Zachowuj jeden manifest na projekt.
+
+:::info{title="Biblioteka standardowa core a zależności zewnętrzne"}
+`core` (biblioteka standardowa języka Verum) jest wstępnie skompilowana i dołączona do zestawu narzędzi `verum` — możesz używać `mount core.*` bez pobierania zewnętrznych pakietów. Szablony takie jak `verum new` mogą wciąż zapisywać `stdlib = "0.1"` w `[dependencies]` jako znacznik kompatybilności, natomiast zewnętrzne cogi są rozwiązywane przez wersje z rejestru, lokalne wpisy `path` lub współrzędne `git`.
+:::
 
 ```toml
 [cog]

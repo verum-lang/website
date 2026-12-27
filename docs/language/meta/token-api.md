@@ -20,6 +20,22 @@ under `core.meta`:
 | `core.meta.attribute` | `Attribute`, `AttributeArg`, `MetaAttributeValue`, `CfgPredicate`, `DeriveInfo`, `ReprInfo` |
 | `core.meta.contexts` | Fourteen meta contexts (`TypeInfo`, `AstAccess`, `CompileDiag`, `Hygiene`, `BuildAssets`, `MetaRuntime`, `MacroState`, `StageInfo`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`), opaque AST handles (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`), and `ToTokens` |
 
+## Quick start {#quick-start}
+
+```verum
+mount core.meta.token.{TokenStream, Delimiter};
+
+fn build_and_inspect_tokens() {
+    let head = TokenStream.ident("point");
+    let parsed = TokenStream.from_str("x + y").unwrap();
+    let grouped = parsed.wrap(Delimiter.Parenthesis);
+    let combined = head + grouped;
+    assert(!combined.is_empty());
+    assert_eq(combined.len(), 2);
+    assert(combined.flatten().len() >= 4);
+}
+```
+
 ## The data model
 
 Metaprogramming inspects syntax at two levels:

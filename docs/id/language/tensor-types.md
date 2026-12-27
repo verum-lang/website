@@ -4,7 +4,7 @@ title: Tipe Tensor
 description: "Literal tensor CPU, inferensi bentuk, dan diagnostik dini untuk aritmetika per elemen."
 locale: "id"
 canonicalId: "language/tensor-types"
-canonicalSha256: "4032927a6178c01a"
+canonicalSha256: "423b1b7a3eed0d84"
 slug: "/id/docs/language/tensor-types"
 ---
 
@@ -35,6 +35,16 @@ fn main() -> Int {
     if x + y + z == 32.0 { 0 } else { 1 }
 }
 ```
+
+## Referensi cepat operasi tensor {#tensor-ops-reference}
+
+| Operasi | Aturan bentuk | Contoh | Diagnostik saat tidak cocok |
+|---|---|---|---|
+| Per elemen `+`, `-`, `*`, `/` | Penyiaran sejajar-kanan; ukuran `1` meluas | `[2,3] * [3] → [2,3]` | `E405` pada bentangan yang tidak kompatibel &gt; 1 |
+| Perkalian matriks | Mengontraksikan dimensi dalam | `[2,3] × [3,4] → [2,4]` | Ketidakcocokan bentuk sebelum eksekusi |
+| Reduksi sumbu | Menghapus sumbu yang direduksi | `[2,3] → [2]` | Sumbu di luar batas peringkat |
+| Pengubahan bentuk (reshape) | Mempertahankan jumlah total elemen | `[2,3] → [6]` | Ketidakcocokan jumlah elemen |
+| Literal terisi nol | `{}` kosong menginisialisasi semua elemen ke `0.0` | `tensor<2,3> Float32 {}` | Peringkat &gt; 8 ditolak |
 
 ## Aritmetika bentuk {#shape-arithmetic}
 

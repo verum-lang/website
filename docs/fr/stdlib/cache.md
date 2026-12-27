@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types dispose d'une couverture de régression dans l'interpréteur sur CacheValue, CacheTtl et CacheError ; les allers-retours des adaptateurs mémoire et Redis restent non vérifiés."
 locale: "fr"
 canonicalId: "stdlib/cache"
-canonicalSha256: "080679c941f996b3"
+canonicalSha256: "7a9970084542b39d"
 slug: "/fr/docs/stdlib/cache"
 ---
 
@@ -70,6 +70,16 @@ async fn session_flow() -> Result<(), CacheError> {
     Result.Ok(())
 }
 ```
+
+## Choisir un modèle de mise en cache {#choosing-a-caching-pattern}
+
+| Besoin | API | Remarques |
+|---|---|---|
+| Mettre en cache des chaînes UTF-8 ou des charges utiles JSON | `get_text` / `set_text` avec `CacheTtl` | Accepte aussi bien `TextValue` que `Bytes` UTF-8 à la lecture |
+| Mettre en cache des données binaires brutes | `get_bytes` / `set_bytes` | Évite le surcoût de validation UTF-8 |
+| Compteurs atomiques de limitation de débit ou d’accès | `cache.incr_by(&key, delta)` | Renvoie le compteur `Int` signé mis à jour |
+| Lecture unique avec consommation et éviction | `get_and_delete` | Utile pour les jetons à usage unique ou les caches de nonces |
+| Commandes Redis propres au backend (`SADD`, flux, pub/sub) | `cache.client()` + `core.redis.commands` | Permet de descendre proprement sans contourner la gestion des connexions |
 
 ## Organisation des modules {#module-layout}
 

@@ -4,7 +4,7 @@ title: 四种宏的种类
 description: "Verum 中的派生宏、属性宏、类函数宏与声明式宏——语法、输入、文法片段及编译器支持。"
 locale: "zh"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "f25d4d39cfd86a3e"
+canonicalSha256: "63bd2d6e93d61b0f"
 slug: "/zh/docs/language/meta/macro-kinds"
 ---
 
@@ -18,6 +18,16 @@ Verum 在四种编译期宏形式中采用统一的 `@` 前缀语法。整个语
 | **属性宏（Attribute）** | 声明项上的 `@name(args)` | 声明属性或 `meta fn` 处理器 | 经注解 / 变换的声明项 |
 | **类函数宏（Function-like）** | `@name(...)`、`@name[...]`、`@name{...}` | 编译器元函数或 `meta fn` | 表达式、语句或声明项 |
 | **声明式宏（Declarative）** | `@name(...)` | `meta name(params) { pattern => expr }` | 按模式重写的表达式 |
+
+## 当前端到端支持与诊断状态 {#macro-support-matrix}
+
+| 形式 | 当前编译器状态 | 说明 |
+|---|---|---|
+| 内置 `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` | 在普通源码与项目构建中均支持端到端 | `Ord` 与 `Default` 在项目构建中还会额外展开 |
+| 通过 `@derive(...)` 调用的自定义 `@derive_macro("Name")` | 在 `MetaRegistryPhase` 中注册；普通源码路径会发出 `W0507` 警告 | 当需要可移植的源码编译时，请使用显式 `implement` 块 |
+| 内置声明属性（`@verify`、`@repr`、`@cfg`、`@inline`、`@extern`、`@arch_module`） | 贯穿解析、校验、类型检查与代码生成的端到端支持 | 依据编译器的属性注册表进行检查 |
+| 内置表达式元函数（`@cfg(...)`、`@file()`、`@line()`、…） | 已实现的注册条目支持端到端 | 元函数注册表中未实现的条目会在调用点被清晰拒绝 |
+| 自定义属性 / 类函数 / 声明式 `meta` 宏 | 在元求值器中解析并分阶段处理 | 当前编译期上下文支持矩阵请参阅[元编程概述](./overview) |
 
 ## 派生宏 {#derive-macros}
 

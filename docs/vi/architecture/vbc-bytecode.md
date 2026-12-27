@@ -4,7 +4,7 @@ title: Mã byte VBC
 description: "Tài liệu Verum: Mã byte VBC."
 locale: "vi"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "3bb0d167c9a43d88"
+canonicalSha256: "826527be07dd72cf"
 slug: "/vi/docs/architecture/vbc-bytecode"
 ---
 
@@ -33,6 +33,15 @@ tầng qua MLIR sang PTX / HSACO / SPIR-V / Metal.
 5. **Khả chuyển (Portable)** — có thể tuần tự hóa để phân phối (các kho
    lưu trữ `.vbca` đã biên dịch mang VBC + siêu dữ liệu + các chứng chỉ
    chứng minh tùy chọn).
+
+## Kiểm tra VBC trong thực tế {#inspecting-vbc}
+
+| Mục tiêu | Lệnh | Ghi chú |
+|---|---|---|
+| Thực thi trực tiếp trên trình thông dịch VBC Tầng 0 | `verum run --interp src/main.vr` | Bỏ qua sinh mã LLVM cho chu trình sửa-chạy dưới một giây |
+| Kiểm tra phiên bản định dạng VBC của trình biên dịch và tính tương thích lưu trữ | `verum vbc-version` | In ra phiên bản lược đồ/định dạng VBC đang hoạt động |
+| Đo thời gian biên dịch theo từng pha (bao gồm hạ tầng VBC) | `verum build --timings` | Phân tách theo phân tích cú pháp, kiểm tra kiểu, hạ tầng VBC và sinh mã LLVM |
+| Kiểm tra các quyết định thăng hạng tầng tham chiếu CBGR | `verum analyze --escape` | Hiển thị những tham chiếu `&T` nào được thăng hạng từ `Ref` lên `RefChecked` |
 
 ## Bản đồ mã lệnh (opcode) {#opcode-map}
 

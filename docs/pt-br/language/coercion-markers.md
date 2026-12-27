@@ -1,9 +1,10 @@
 ---
+sidebar_position: 35
 title: Marcadores de coerção
 description: "Como um tipo adere às coerções entre tipos do compilador — e por que contêineres nunca devem aderir."
 locale: "pt-br"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "d25a0d1299b77612"
+canonicalSha256: "3d8b4d288c969b22"
 slug: "/pt-br/docs/language/coercion-markers"
 ---
 
@@ -40,6 +41,14 @@ Marcadores funcionam para os seus próprios tipos, não apenas para os da biblio
 [conversão de retorno de array para lista](./types.md#returning-an-array-as-a-list) suportada aloca e copia na fronteira de retorno de uma função ou *closure*. Outros locais de uso precisam de seu próprio suporte à conversão.
 
 `Indexable` também vive em `core/base/coercion.vr`, mas é **apenas um marcador declarativo** — o unificador não o lê, e implementá-lo não aciona nenhum comportamento de coerção no compilador. A indexação (`xs[i]`) funciona sem ele.
+
+## Quando não implementar um marcador {#when-not-to-implement}
+
+| Cenário | Ação recomendada | Motivo |
+|---|---|---|
+| Envoltório de domínio que deve evitar misturas acidentais (`UserId` vs `OrderId`) | **Não** implemente `IntCoercible` | Preserva a distinção em nível de tipo em vez de colapsar de volta para `Int` |
+| Handle de rede ou E/S de alto nível (`TcpStream`, `File`) | **Não** implemente `BytewiseFfi` | Apenas espelhos planos e empacotados de bytes de structs C podem unificar com `[Byte]` |
+| Contêiner genérico que precisa de conversão em tempo de execução | Implemente `From` / `Into` em vez de `ArrayCoercible` | Marcadores guiam a unificação; eles não sintetizam lógica de conversão em tempo de execução |
 
 ## A regra que importa {#the-rule-that-matters}
 

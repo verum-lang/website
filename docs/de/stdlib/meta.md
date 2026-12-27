@@ -6,7 +6,7 @@ status: partial
 status_detail: "Die Interpreter-Konformität deckt die reinen Datenoberflächen in core.meta ab (partial bei attribute, quote, span, token und contexts; regression-only bei mod, reflection, tactic, oracle, diakrisis_attrs und framework_hygiene). Compiler-bereitgestellte Kontext-Dispatcher werden im Kompilierzeit-Meta-Evaluator des Compilers statt in eigenständigen Laufzeitbibliotheken ausgeführt."
 locale: "de"
 canonicalId: "stdlib/meta"
-canonicalSha256: "87af4e31cd9b388e"
+canonicalSha256: "eda488b4008ee964"
 slug: "/de/docs/stdlib/meta"
 ---
 
@@ -69,6 +69,17 @@ Build-Zeit-Werkzeugen geschichtet:
   `StageInfo`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`
   und `MetaBench` unterstützen Memoisierung, N-stufiges Staging, Codebase-Suche,
   Schemavalidierung und Kompilierzeit-Profiling.
+
+### Den passenden Meta-Kontext wählen {#choosing-a-meta-context}
+
+| Aufgabe innerhalb einer `meta fn` | Kontext (`core.meta.contexts`) | Typische Operationen |
+|---|---|---|
+| Struct-Felder, Enum-Varianten oder Speicherlayout inspizieren | `TypeInfo` | `name_of<T>()`, `fields_of<T>()`, `variants_of<T>()` |
+| Eingehende Syntax parsen oder traversieren | `AstAccess` | Token-Streams in opake AST-Handles parsen |
+| Kollisionsfreie lokale Bezeichner erzeugen | `Hygiene` | `Hygiene.gensym("guard")` |
+| Kompilierzeit-Fehler, -Warnungen oder Korrekturhinweise ausgeben | `CompileDiag` | Strukturierte Diagnosen, verankert an `MetaSpan` |
+| Build-Zeit-Dateien und Schemata einbetten oder validieren | `BuildAssets`, `Schema`, `ProjectInfo` | Schreibgeschütztes Laden von Assets und Manifest-Abfragen |
+| Zustand über gestufte Auswertungen hinweg persistieren | `MacroState`, `StageInfo`, `MetaRuntime` | Memoisierung und Steuerung von N-stufigem Staging |
 
 ### Isomorphie mit Laufzeitkontexten {#isomorphism-with-runtime-contexts}
 

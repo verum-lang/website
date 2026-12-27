@@ -32,6 +32,16 @@ fn main() -> Int {
 }
 ```
 
+## Tensor operations quick reference {#tensor-ops-reference}
+
+| Operation | Shape rule | Example | Diagnostic on mismatch |
+|---|---|---|---|
+| Elementwise `+`, `-`, `*`, `/` | Right-aligned broadcasting; size `1` expands | `[2,3] * [3] → [2,3]` | `E405` on incompatible extents &gt; 1 |
+| Matrix multiplication | Contracts inner dimension | `[2,3] × [3,4] → [2,4]` | Shape mismatch before execution |
+| Axis reduction | Drops reduced axis | `[2,3] → [2]` | Axis out of rank bounds |
+| Reshape | Preserves total element count | `[2,3] → [6]` | Element-count mismatch |
+| Zero-filled literal | Empty `{}` initializes all elements to `0.0` | `tensor<2,3> Float32 {}` | Rank &gt; 8 rejected |
+
 ## Shape arithmetic
 
 Multiply the extents to count the elements. Both `[2,3]` and `[3,2]` hold six values, but their axes differ.

@@ -67,6 +67,16 @@ async fn session_flow() -> Result<(), CacheError> {
 }
 ```
 
+## Choosing a caching pattern {#choosing-a-caching-pattern}
+
+| Need | API | Notes |
+|---|---|---|
+| Cache UTF-8 strings or JSON payloads | `get_text` / `set_text` with `CacheTtl` | Accepts both `TextValue` and UTF-8 `Bytes` on read |
+| Cache raw binary blobs | `get_bytes` / `set_bytes` | Avoids UTF-8 validation overhead |
+| Atomic rate-limit or hit counters | `cache.incr_by(&key, delta)` | Returns updated signed `Int` counter |
+| Single-read consume-and-evict | `get_and_delete` | Useful for one-time tokens or nonce caches |
+| Backend-specific Redis commands (`SADD`, streams, pub/sub) | `cache.client()` + `core.redis.commands` | Drop down cleanly without bypassing connection management |
+
 ## Module layout
 
 | Module | Ring | Exports |

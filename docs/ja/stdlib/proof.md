@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc はインタプリタ下で安定しています。core.proof.reflection は適合性インベントリ上では未検証であり、contracts_old、tactics、および kernel_bridge は未監査です。実行時証明コンテナは成果物を保持するものであり、それ自体は論理的受容を確立するものではありません。"
 locale: "ja"
 canonicalId: "stdlib/proof"
-canonicalSha256: "9fb25fb941f208ec"
+canonicalSha256: "4e4e2b4540ab0824"
 slug: "/ja/docs/stdlib/proof"
 ---
 
@@ -21,6 +21,32 @@ slug: "/ja/docs/stdlib/proof"
 
 ライブラリ内の `core.verify.kernel_v0` モデルも同様にネイティブチェッカーとは別物であり、本番カーネルの検証済み実装や健全性証明として解釈してはなりません。
 :::
+
+## クイックスタート {#quick-start}
+
+`core.proof.pcc`（インタプリタ下で **stable** と検証済み）を使用して、内容アドレス指定型の `ProofBundle` を組み立てます：
+
+```verum
+mount core.proof.pcc.{
+    bundle_add, bundle_lookup, bundle_size, empty_bundle,
+    goal_hash, proof_certificate,
+};
+
+fn main() {
+    let mut bundle = empty_bundle("0.1.0", "src/math.vr");
+    let key = goal_hash("sha256:sum_nonneg");
+    let cert = proof_certificate(
+        "(assert (>= (+ x y) 0))",
+        "verum-native",
+        "cHJvb2Y=",
+        3,
+        "2026-01-01T00:00:00Z",
+    );
+    bundle = bundle_add(bundle, key.clone(), cert);
+    assert_eq(bundle_size(&bundle), 1);
+    assert(bundle_lookup(&bundle, &key).is_some());
+}
+```
 
 ## モジュールマップ {#module-map}
 

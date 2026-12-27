@@ -61,6 +61,10 @@ The manifest describes the cog's identity and dependencies. The CLI
 probes `Verum.toml` first and falls back to `verum.toml` (which
 `verum new` currently scaffolds). Keep one manifest per project.
 
+:::info{title="Core standard library vs external dependencies"}
+`core` (Verum's standard library) is precompiled and bundled inside the `verum` toolchain — you can `mount core.*` without downloading external packages. Templates such as `verum new` may still record `stdlib = "0.1"` in `[dependencies]` as a compatibility marker, while third-party cogs are resolved via registry versions, local `path` entries, or `git` coordinates.
+:::
+
 ```toml
 [cog]
 name        = "my-project"

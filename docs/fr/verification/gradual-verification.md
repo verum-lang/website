@@ -4,7 +4,7 @@ title: Vérification graduelle
 description: "Documentation Verum : Vérification graduelle."
 locale: "fr"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "ffba309da42b105c"
+canonicalSha256: "bb12a24f5e0010f3"
 slug: "/fr/docs/verification/gradual-verification"
 ---
 
@@ -20,6 +20,17 @@ ce que vous voulez démontrer (l’*intention*) ; le compilateur choisit la
 technique (l’*implémentation*). Cela permet au solveur interne de
 progresser sans modifier le code utilisateur, et cela permet à un même projet de combiner
 des stratégies fichier par fichier.
+
+## Choisir une stratégie de départ {#choosing-a-starting-strategy}
+
+La plupart des projets gravissent quatre échelons à mesure que le code mûrit :
+
+| Étape | Attribut | Ce que vous obtenez | Usage typique |
+|---|---|---|---|
+| 1. Prototype | `@verify(runtime)` | Vérifications dynamiques d’assertions, aucun surcoût SMT à la compilation | Scripts exploratoires et branches d’essai |
+| 2. Code courant | `@verify(static)` | Vérification de types, analyse CBGR et contrôles structurels rapides | Valeur par défaut pour la logique applicative |
+| 3. Invariants centraux | `@verify(formal)` | Preuve SMT acheminée par capacités de `requires`/`ensures` et des raffinements | Invariants métier, analyseurs, machines à états |
+| 4. Assurance critique | `@verify(thorough)` / `reliable` / `certified` | Course de portefeuille de solveurs, accord inter-solveurs et certificats revérifiés par le noyau | Primitives cryptographiques, allocateurs, noyaux de sûreté |
 
 ## Architecture à deux couches {#two-layer-architecture}
 

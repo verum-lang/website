@@ -1,9 +1,10 @@
 ---
+sidebar_position: 35
 title: Giao thức đánh dấu ép kiểu
 description: "Cách một kiểu đăng ký vào cơ chế ép kiểu liên kiểu của trình biên dịch — và lý do vì sao các container không bao giờ được phép đăng ký."
 locale: "vi"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "d25a0d1299b77612"
+canonicalSha256: "3d8b4d288c969b22"
 slug: "/vi/docs/language/coercion-markers"
 ---
 
@@ -39,6 +40,14 @@ Các giao thức đánh dấu hoạt động cho kiểu do chính bạn định 
 `ArrayCoercible` thiết lập tính tương thích kiểu. Việc triển khai nó không cung cấp một phép chuyển đổi lúc chạy cho container hay làm thay đổi vùng lưu trữ của một giá trị đang có. Cơ chế [chuyển đổi mảng thành danh sách khi trả về](./types.md#returning-an-array-as-a-list) được hỗ trợ sẽ cấp phát và sao chép tại ranh giới trả về của một hàm hoặc closure. Các vị trí sử dụng khác cần sự hỗ trợ chuyển đổi riêng.
 
 `Indexable` cũng nằm trong `core/base/coercion.vr`, nhưng nó **chỉ là một đánh dấu khai báo thuần túy** — bộ hợp nhất không đọc nó, và việc triển khai nó không kích hoạt bất kỳ hành vi ép kiểu nào của trình biên dịch. Phép đánh chỉ mục (`xs[i]`) hoạt động mà không cần nó.
+
+## Khi nào không nên triển khai một giao thức đánh dấu {#when-not-to-implement}
+
+| Tình huống | Hành động khuyến nghị | Lý do |
+|---|---|---|
+| Lớp bọc miền nghiệp vụ cần ngăn việc trộn lẫn vô ý (`UserId` so với `OrderId`) | **Không** triển khai `IntCoercible` | Bảo toàn sự phân biệt ở mức kiểu thay vì gộp ngược lại thành `Int` |
+| Handle mạng hoặc I/O cấp cao (`TcpStream`, `File`) | **Không** triển khai `BytewiseFfi` | Chỉ các bản sao byte struct C đóng gói phẳng mới được phép hợp nhất với `[Byte]` |
+| Container tổng quát cần chuyển đổi lúc chạy | Triển khai `From` / `Into` thay vì `ArrayCoercible` | Giao thức đánh dấu chỉ dẫn hướng hợp nhất; chúng không tổng hợp logic chuyển đổi lúc chạy |
 
 ## Quy tắc cốt lõi {#the-rule-that-matters}
 

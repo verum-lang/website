@@ -6,7 +6,7 @@ status: partial
 status_detail: "La conformità dell'interprete copre le superfici dati pure attraverso core.meta (partial su attribute, quote, span, token e contexts; regression-only su mod, reflection, tactic, oracle, diakrisis_attrs e framework_hygiene). I dispatcher dei contesti forniti dal compilatore vengono eseguiti all'interno del valutatore meta a tempo di compilazione del compilatore anziché in librerie runtime autonome."
 locale: "it"
 canonicalId: "stdlib/meta"
-canonicalSha256: "87af4e31cd9b388e"
+canonicalSha256: "eda488b4008ee964"
 slug: "/it/docs/stdlib/meta"
 ---
 
@@ -70,6 +70,17 @@ in fase di build:
   `StageInfo`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph` e
   `MetaBench` supportano memoizzazione, staging a N livelli, ricerca nella
   codebase, validazione tramite schema e profilazione a tempo di compilazione.
+
+### Scegliere un meta-contesto {#choosing-a-meta-context}
+
+| Attività all'interno di una `meta fn` | Contesto (`core.meta.contexts`) | Operazioni tipiche |
+|---|---|---|
+| Ispezionare campi di struct, varianti di enum o layout | `TypeInfo` | `name_of<T>()`, `fields_of<T>()`, `variants_of<T>()` |
+| Analizzare o attraversare sintassi in ingresso | `AstAccess` | Analisi dei flussi di token in handle AST opachi |
+| Generare identificatori locali privi di collisioni | `Hygiene` | `Hygiene.gensym("guard")` |
+| Emettere errori, avvisi o suggerimenti di correzione a tempo di compilazione | `CompileDiag` | Diagnostiche strutturate ancorate a `MetaSpan` |
+| Incorporare o validare file e schemi in fase di build | `BuildAssets`, `Schema`, `ProjectInfo` | Caricamento di asset in sola lettura e interrogazioni del manifest |
+| Mantenere stato tra valutazioni a stadi | `MacroState`, `StageInfo`, `MetaRuntime` | Memoizzazione e controllo dello staging a N livelli |
 
 ### Isomorfismo con i contesti a runtime {#isomorphism-with-runtime-contexts}
 

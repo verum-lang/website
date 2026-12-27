@@ -4,7 +4,7 @@ title: Types tenseurs
 description: Littéraux tensoriels sur CPU, inférence de forme et diagnostic des opérations élément par élément.
 locale: "fr"
 canonicalId: "language/tensor-types"
-canonicalSha256: "4032927a6178c01a"
+canonicalSha256: "423b1b7a3eed0d84"
 slug: "/fr/docs/language/tensor-types"
 ---
 
@@ -35,6 +35,16 @@ fn main() -> Int {
     if x + y + z == 32.0 { 0 } else { 1 }
 }
 ```
+
+## Référence rapide des opérations tensorielles {#tensor-ops-reference}
+
+| Opération | Règle de forme | Exemple | Diagnostic en cas d’incompatibilité |
+|---|---|---|---|
+| `+`, `-`, `*`, `/` élément par élément | Diffusion alignée à droite ; la taille `1` s’étend | `[2,3] * [3] → [2,3]` | `E405` sur des dimensions incompatibles &gt; 1 |
+| Multiplication matricielle | Contracte la dimension interne | `[2,3] × [3,4] → [2,4]` | Incompatibilité de forme avant l’exécution |
+| Réduction selon un axe | Supprime l’axe réduit | `[2,3] → [2]` | Axe hors des bornes du rang |
+| Remodelage (`reshape`) | Préserve le nombre total d’éléments | `[2,3] → [6]` | Incompatibilité du nombre d’éléments |
+| Littéral rempli de zéros | `{}` vide initialise tous les éléments à `0.0` | `tensor<2,3> Float32 {}` | Rang &gt; 8 rejeté |
 
 ## Arithmétique des formes {#shape-arithmetic}
 

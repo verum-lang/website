@@ -4,7 +4,7 @@ title: "Verifikasi Bertahap"
 description: "Dokumentasi Verum: Verifikasi Bertahap."
 locale: "id"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "ffba309da42b105c"
+canonicalSha256: "bb12a24f5e0010f3"
 slug: "/id/docs/verification/gradual-verification"
 ---
 
@@ -20,6 +20,17 @@ seberapa banyak yang ingin dibuktikan (*maksud*); kompiler memilih
 tekniknya (*implementasi*). Hal ini memungkinkan pemecah (*solver*) internal
 berkembang tanpa mengubah kode pengguna, dan memungkinkan satu proyek memadukan
 strategi berkas demi berkas.
+
+## Memilih strategi awal {#choosing-a-starting-strategy}
+
+Sebagian besar proyek menaiki empat anak tangga berikut seiring matangnya kode:
+
+| Tahap | Atribut | Yang Anda dapatkan | Penggunaan umum |
+|---|---|---|---|
+| 1. Prototipe | `@verify(runtime)` | Pemeriksaan asersi dinamis, tanpa overhead kompilasi SMT | Skrip eksplorasi dan cabang eksperimen |
+| 2. Kode sehari-hari | `@verify(static)` | Pemeriksaan tipe, analisis CBGR, dan pemeriksaan struktural cepat | Bawaan untuk logika aplikasi |
+| 3. Invarian inti | `@verify(formal)` | Pembuktian SMT terperute kapabilitas atas `requires`/`ensures` dan penyempurnaan (*refinement*) | Invarian domain, pengurai (*parser*), mesin keadaan |
+| 4. Jaminan kritis | `@verify(thorough)` / `reliable` / `certified` | Perlombaan solver portofolio, kesepakatan lintas-solver, dan sertifikat yang diperiksa ulang oleh kernel | Primitif kripto, pengalokasi, kernel keselamatan |
 
 ## Arsitektur dua lapis {#two-layer-architecture}
 

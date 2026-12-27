@@ -5,7 +5,7 @@ description: "Kesin yığın sahipliği, desteklenen ayırma önermeleri ve SMT 
 slug: "/tr/docs/verification/separation-logic"
 locale: "tr"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "633eab5373c16936"
+canonicalSha256: "774681d31bbe1d26"
 ---
 
 # Ayırma mantığı {#separation-logic}
@@ -20,6 +20,15 @@ Verum’un SMT ayırma kodlayıcısı, yığın önermeleri arasındaki gerektir
 denetler. Tek başına bir işlev gövdesinin yürütülmesini doğrulamaz veya
 çekirdek tarafından denetlenmiş bir kanıt üretmez. Bu ayrım, bir bellek
 güvenliği iddiası için gereken kanıtı seçerken önemlidir.
+
+## Verum'un stdlib ve doğrulama katmanlarıyla ilişkisi {#relationship-to-stdlib}
+
+| Katman | Konum | Sağladığı |
+|---|---|---|
+| Cebirsel ayırma mantığı modeli | [`core.logic.separation`](/tr/docs/stdlib/logic) | Kullanıcı araçları ve testler için saf Verum veri türleri (`HeapAssertion`, ayırıcı tümel evetleme, çerçeve kuralı modeli) |
+| SMT gerektirme kodlayıcısı (bu sayfa) | `verum_smt::separation_logic::SepLogicEncoder` | `PartialHeap` önermeleri üzerinde otomatik çözücü denetimleri (`Valid` / `Invalid` / `Unknown`) |
+| Program düzeyinde yığın üçlüleri | `verum_verification::separation_logic::verify_triple` | Aynı uzamsal cebir üzerinde tekil açık yığın komutu denetimi |
+| Güvenilir kanıt kabulü | `verum_kernel` | Sertifikalı kanıt iddiaları için gereken bağımsız çekirdek yeniden denetimi |
 
 ## Yığın önermeleri {#heap-assertions}
 

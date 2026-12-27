@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types ma pokrycie wyłącznie regresyjne w interpreterze dla CacheValue, CacheTtl i CacheError; pełne operacje dla adapterów pamięciowego i Redis pozostają niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/cache"
-canonicalSha256: "080679c941f996b3"
+canonicalSha256: "7a9970084542b39d"
 slug: "/pl/docs/stdlib/cache"
 ---
 
@@ -74,6 +74,16 @@ async fn session_flow() -> Result<(), CacheError> {
     Result.Ok(())
 }
 ```
+
+## Wybór wzorca pamięci podręcznej {#choosing-a-caching-pattern}
+
+| Potrzeba | API | Uwagi |
+|---|---|---|
+| Zapisywanie napisów UTF-8 lub ładunków JSON | `get_text` / `set_text` z `CacheTtl` | Przy odczycie akceptuje zarówno `TextValue`, jak i UTF-8 `Bytes` |
+| Zapisywanie surowych bloków binarnych | `get_bytes` / `set_bytes` | Unika narzutu walidacji UTF-8 |
+| Atomowe liczniki limitowania żądań lub trafień | `cache.incr_by(&key, delta)` | Zwraca zaktualizowany licznik `Int` ze znakiem |
+| Jednorazowy odczyt z usunięciem | `get_and_delete` | Przydatne dla jednorazowych tokenów lub pamięci podręcznej wartości nonce |
+| Polecenia specyficzne dla Redis (`SADD`, strumienie, pub/sub) | `cache.client()` + `core.redis.commands` | Bezpośredni dostęp bez omijania zarządzania połączeniami |
 
 ## Układ modułu {#module-layout}
 

@@ -6,7 +6,7 @@ description: "Независимая от бэкенда подсистема к
 status: regression-only
 status_detail: "Набор core-tests/cache/types имеет регрессионное покрытие в интерпретаторе для CacheValue, CacheTtl и CacheError; полные циклы работы адаптеров в памяти и Redis остаются непроверенными."
 canonicalId: "stdlib/cache"
-canonicalSha256: "080679c941f996b3"
+canonicalSha256: "7a9970084542b39d"
 slug: "/ru/docs/stdlib/cache"
 ---
 
@@ -70,6 +70,16 @@ async fn session_flow() -> Result<(), CacheError> {
     Result.Ok(())
 }
 ```
+
+## Выбор паттерна кэширования {#choosing-a-caching-pattern}
+
+| Задача | API | Примечания |
+|---|---|---|
+| Кэширование строк UTF-8 или JSON-нагрузок | `get_text` / `set_text` с `CacheTtl` | При чтении принимает как `TextValue`, так и `Bytes` в UTF-8 |
+| Кэширование сырых бинарных блобов | `get_bytes` / `set_bytes` | Избегает накладных расходов на проверку UTF-8 |
+| Атомарные счётчики ограничения частоты или обращений | `cache.incr_by(&key, delta)` | Возвращает обновлённый знаковый счётчик `Int` |
+| Однократное чтение с вытеснением | `get_and_delete` | Удобно для одноразовых токенов или кэшей nonce |
+| Специфичные для Redis команды (`SADD`, потоки, pub/sub) | `cache.client()` + `core.redis.commands` | Позволяет спуститься на уровень ниже без обхода управления соединениями |
 
 ## Структура модулей {#module-layout}
 

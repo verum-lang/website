@@ -4,7 +4,7 @@ title: 四種巨集種類
 description: Verum 中的衍生、屬性、類函式與宣告式巨集 — 語法、輸入、文法片段與編譯器支援。
 locale: "zh-tw"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "f25d4d39cfd86a3e"
+canonicalSha256: "63bd2d6e93d61b0f"
 slug: "/zh-tw/docs/language/meta/macro-kinds"
 ---
 
@@ -18,6 +18,16 @@ Verum 在四種編譯期巨集形式上採用統一的 `@` 前綴表面語法。
 | **屬性（Attribute）** | 項目上的 `@name(args)` | 宣告屬性或 `meta fn` 處理器 | 經註記／轉換的項目 |
 | **類函式（Function-like）** | `@name(...)`、`@name[...]`、`@name{...}` | 編譯器元函式或 `meta fn` | 運算式、陳述式或項目 |
 | **宣告式（Declarative）** | `@name(...)` | `meta name(params) { pattern => expr }` | 經模式改寫的運算式 |
+
+## 目前支援端對端執行與僅診斷的形式 {#macro-support-matrix}
+
+| 形式 | 目前編譯器狀態 | 備註 |
+|---|---|---|
+| 內建 `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` | 一般原始碼與專案建置皆支援端對端執行 | 專案建置另會展開 `Ord` 與 `Default` |
+| 透過 `@derive(...)` 呼叫的自訂 `@derive_macro("Name")` | 登錄於 `MetaRegistryPhase`；一般原始碼路徑會發出警告 `W0507` | 需要可攜式原始碼編譯時請改用明確的 `implement` 區塊 |
+| 內建宣告屬性（`@verify`、`@repr`、`@cfg`、`@inline`、`@extern`、`@arch_module`） | 橫跨剖析器、驗證、型別檢查與程式碼生成皆為端對端支援 | 會依編譯器的屬性登錄表進行檢查 |
+| 內建運算式元函式（`@cfg(...)`、`@file()`、`@line()`、…） | 已實作的登錄項目皆支援端對端執行 | 元函式登錄表中尚未實作的項目會在呼叫點被明確拒絕 |
+| 自訂屬性／類函式／宣告式 `meta` 巨集 | 於元求值器中剖析並暫存 | 請參閱[元程式設計概觀](./overview)以查看目前的編譯期上下文矩陣 |
 
 ## 衍生巨集 {#derive-macros}
 

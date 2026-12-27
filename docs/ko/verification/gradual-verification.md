@@ -4,7 +4,7 @@ title: 점진적 검증
 description: "Verum 문서: 점진적 검증."
 locale: "ko"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "ffba309da42b105c"
+canonicalSha256: "bb12a24f5e0010f3"
 slug: "/ko/docs/verification/gradual-verification"
 ---
 
@@ -18,6 +18,17 @@ Verum의 검증은 **특정 백엔드에 종속되지 않고 의미론적(semant
 사용자가 얼마나 증명하기를 원하는지(*의도*)를 선택하면, 컴파일러가 그 기법
 (*구현*)을 선택합니다. 덕분에 사용자 코드를 바꾸지 않고도 내장 솔버를
 개선할 수 있으며, 단일 프로젝트 내에서 파일별로 전략을 혼합할 수 있습니다.
+
+## 시작 전략 선택하기 {#choosing-a-starting-strategy}
+
+대부분의 프로젝트는 코드가 성숙해짐에 따라 사다리의 네 단계를 밟아 올라갑니다:
+
+| 단계 | 속성 | 제공 기능 | 일반적 용도 |
+|---|---|---|---|
+| 1. 프로토타입 | `@verify(runtime)` | 동적 단언 검사, SMT 컴파일 오버헤드 없음 | 탐색적 스크립트 및 스파이크 브랜치 |
+| 2. 일반 코드 | `@verify(static)` | 타입 검사, CBGR 분석 및 빠른 구조적 검사 | 애플리케이션 로직의 기본값 |
+| 3. 핵심 불변식 | `@verify(formal)` | 역량 라우팅 기반 `requires`/`ensures` 및 정제 타입의 SMT 증명 | 도메인 불변식, 파서, 상태 머신 |
+| 4. 핵심 보증 | `@verify(thorough)` / `reliable` / `certified` | 포트폴리오 솔버 경쟁, 교차 솔버 합의 및 커널 재검사 인증서 | 암호화 프리미티브, 할당자, 안전 커널 |
 
 ## 2계층 아키텍처 {#two-layer-architecture}
 

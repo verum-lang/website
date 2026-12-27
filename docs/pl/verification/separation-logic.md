@@ -5,7 +5,7 @@ description: "Dokładna własność sterty, obsługiwane asercje separacji oraz 
 slug: "/pl/docs/verification/separation-logic"
 locale: "pl"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "633eab5373c16936"
+canonicalSha256: "774681d31bbe1d26"
 ---
 
 # Logika separacji {#separation-logic}
@@ -19,6 +19,15 @@ Koder separacji SMT w Verum sprawdza implikacje między asercjami sterty. Sam z
 siebie nie weryfikuje wykonania ciała funkcji ani nie tworzy dowodu
 sprawdzonego przez jądro. To rozróżnienie ma znaczenie przy wyborze świadectwa
 wymaganego dla roszczenia o bezpieczeństwo pamięci.
+
+## Zależność od biblioteki standardowej i warstw weryfikacji {#relationship-to-stdlib}
+
+| Warstwa | Lokalizacja | Co zapewnia |
+|---|---|---|
+| Algebraiczny model logiki separacji | [`core.logic.separation`](/pl/docs/stdlib/logic) | Czyste typy danych Verum (`HeapAssertion`, koniunkcja rozłączna, model reguły ramowej) dla narzędzi użytkownika i testów |
+| Koder wynikania SMT (ta strona) | `verum_smt::separation_logic::SepLogicEncoder` | Zautomatyzowane sprawdzenia solvera (`Valid` / `Invalid` / `Unknown`) nad asercjami `PartialHeap` |
+| Trójki sterty na poziomie programu | `verum_verification::separation_logic::verify_triple` | Sprawdzanie pojedynczych jawnych poleceń sterty nad tą samą algebrą przestrzenną |
+| Zaufana akceptacja dowodu | `verum_kernel` | Niezależna ponowna weryfikacja przez jądro wymagana dla certyfikowanych roszczeń dowodowych |
 
 ## Asercje sterty {#heap-assertions}
 

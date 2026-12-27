@@ -64,6 +64,17 @@ tooling:
   and `MetaBench` support memoization, N-level staging, codebase search, schema
   validation, and compile-time profiling.
 
+### Choosing a meta context {#choosing-a-meta-context}
+
+| Task inside a `meta fn` | Context (`core.meta.contexts`) | Typical operations |
+|---|---|---|
+| Inspect struct fields, enum variants, or layout | `TypeInfo` | `name_of<T>()`, `fields_of<T>()`, `variants_of<T>()` |
+| Parse or traverse incoming syntax | `AstAccess` | Parse token streams into opaque AST handles |
+| Generate non-colliding local identifiers | `Hygiene` | `Hygiene.gensym("guard")` |
+| Emit compile-time errors, warnings, or fix hints | `CompileDiag` | Structured diagnostics anchored to `MetaSpan` |
+| Embed or validate build-time files & schemas | `BuildAssets`, `Schema`, `ProjectInfo` | Read-only asset loading and manifest queries |
+| Persist state across staged evaluations | `MacroState`, `StageInfo`, `MetaRuntime` | Memoization and N-level staging control |
+
 ### Isomorphism with runtime contexts
 
 Meta contexts share the same `using` syntax and algebraic discipline as runtime

@@ -4,7 +4,7 @@ title: VBC バイトコード
 description: "Verum ドキュメント: VBC バイトコード。"
 locale: "ja"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "3bb0d167c9a43d88"
+canonicalSha256: "826527be07dd72cf"
 slug: "/ja/docs/architecture/vbc-bytecode"
 ---
 
@@ -31,6 +31,15 @@ GPU カーネルも保持します。
    専用のオペコードがあり、リリースビルドのコード生成では恒等演算（identity）へと消去されます。
 5. **ポータブル** — 配布のためにシリアライズ可能です（コンパイル済みの `.vbca` アーカイブは、
    VBC + メタデータ + オプションの証明証明書を格納します）。
+
+## 実践での VBC の検査 {#inspecting-vbc}
+
+| 目的 | コマンド | 備考 |
+|---|---|---|
+| Tier 0 VBC インタプリタ上で直接実行する | `verum run --interp src/main.vr` | LLVM コード生成をスキップし、1 秒未満の編集・実行サイクルを実現 |
+| コンパイラの VBC 形式バージョンとアーカイブ互換性を確認する | `verum vbc-version` | 有効な VBC スキーマ／形式バージョンを出力 |
+| フェーズごとのコンパイル時間（VBC ローワリングを含む）を計測する | `verum build --timings` | パース、型チェック、VBC ローワリング、LLVM コード生成の内訳を表示 |
+| CBGR 参照ティア昇格の判定を検査する | `verum analyze --escape` | どの `&T` 参照が `Ref` から `RefChecked` へ昇格するかを表示 |
 
 ## オペコードマップ {#opcode-map}
 

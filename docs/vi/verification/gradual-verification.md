@@ -4,7 +4,7 @@ title: Kiểm chứng tiệm tiến
 description: "Tài liệu Verum: Kiểm chứng tiệm tiến."
 locale: "vi"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "ffba309da42b105c"
+canonicalSha256: "bb12a24f5e0010f3"
 slug: "/vi/docs/verification/gradual-verification"
 ---
 
@@ -20,6 +20,17 @@ mức độ bạn muốn được chứng minh (*ý định*); trình biên dị
 kỹ thuật thực hiện (*hiện thực hóa*). Điều này cho phép bộ giải nội bộ
 được cải thiện mà không làm thay đổi mã người dùng, đồng thời cho phép một dự án duy nhất
 pha trộn các chiến lược theo từng tệp.
+
+## Chọn chiến lược khởi đầu {#choosing-a-starting-strategy}
+
+Hầu hết các dự án leo dần qua bốn nấc thang khi mã nguồn trưởng thành hơn:
+
+| Giai đoạn | Thuộc tính | Bạn nhận được gì | Cách dùng điển hình |
+|---|---|---|---|
+| 1. Nguyên mẫu | `@verify(runtime)` | Kiểm tra khẳng định động, không có chi phí biên dịch SMT | Kịch bản thăm dò và các nhánh thử nghiệm |
+| 2. Mã thường nhật | `@verify(static)` | Kiểm tra kiểu, phân tích CBGR và kiểm tra cấu trúc nhanh | Mặc định cho logic ứng dụng |
+| 3. Bất biến cốt lõi | `@verify(formal)` | Chứng minh SMT định tuyến theo năng lực cho `requires`/`ensures` và tinh chỉnh | Bất biến miền nghiệp vụ, bộ phân tích cú pháp, máy trạng thái |
+| 4. Đảm bảo trọng yếu | `@verify(thorough)` / `reliable` / `certified` | Chạy đua danh mục bộ giải, đồng thuận chéo giữa các bộ giải và chứng chỉ được nhân kiểm tra lại | Nguyên thủy mật mã, bộ cấp phát, nhân an toàn |
 
 ## Kiến trúc hai tầng {#two-layer-architecture}
 

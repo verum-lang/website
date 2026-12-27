@@ -4,7 +4,7 @@ title: Graduelle Verifikation
 description: "Verum-Dokumentation: Graduelle Verifikation."
 locale: "de"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "ffba309da42b105c"
+canonicalSha256: "bb12a24f5e0010f3"
 slug: "/de/docs/verification/gradual-verification"
 ---
 
@@ -20,6 +20,17 @@ wie viel bewiesen werden soll (die *Intention*); der Compiler wählt die
 Technik (die *Implementierung*). Dadurch kann sich der hauseigene Solver
 verbessern, ohne dass Benutzercode geändert werden muss, und ein einziges Projekt kann
 Strategien dateiweise mischen.
+
+## Eine Startstrategie wählen {#choosing-a-starting-strategy}
+
+Die meisten Projekte erklimmen im Zuge der Reifung des Codes vier Stufen der Leiter:
+
+| Stufe | Attribut | Was Sie erhalten | Typischer Einsatz |
+|---|---|---|---|
+| 1. Prototyp | `@verify(runtime)` | Dynamische Zusicherungsprüfungen, null SMT-Kompilierungs-Overhead | Explorative Skripte und Spike-Branches |
+| 2. Alltäglicher Code | `@verify(static)` | Typprüfung, CBGR-Analyse und schnelle strukturelle Prüfungen | Standard für Anwendungslogik |
+| 3. Kerninvarianten | `@verify(formal)` | Fähigkeitsgerouteter SMT-Beweis von `requires`/`ensures` und Verfeinerungen | Domäneninvarianten, Parser, Zustandsmaschinen |
+| 4. Kritische Zusicherung | `@verify(thorough)` / `reliable` / `certified` | Portfolio-Solver-Wettlauf, Kreuzvalidierung zwischen Solvern und kernelgeprüfte Zertifikate | Krypto-Primitive, Allokatoren, Sicherheits-Kernel |
 
 ## Zweischichtige Architektur {#two-layer-architecture}
 

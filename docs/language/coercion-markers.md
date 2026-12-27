@@ -1,4 +1,5 @@
 ---
+sidebar_position: 35
 title: Coercion markers
 description: How a type opts into the compiler's cross-type coercions — and why containers must never opt in.
 ---
@@ -46,6 +47,14 @@ sites need their own conversion support.
 `Indexable` also lives in `core/base/coercion.vr`, but it is a **declarative
 marker only** — the unifier does not read it, and implementing it triggers no
 compiler coercion behaviour. Indexing (`xs[i]`) works without it.
+
+## When not to implement a marker {#when-not-to-implement}
+
+| Scenario | Recommended action | Why |
+|---|---|---|
+| Domain wrapper that should prevent accidental mixing (`UserId` vs `OrderId`) | Do **not** implement `IntCoercible` | Preserves type-level distinction instead of collapsing back into `Int` |
+| High-level network or I/O handle (`TcpStream`, `File`) | Do **not** implement `BytewiseFfi` | Only flat packed C-struct byte mirrors may unify with `[Byte]` |
+| Generic container that needs runtime conversion | Implement `From` / `Into` instead of `ArrayCoercible` | Markers guide unification; they do not synthesize runtime conversion logic |
 
 ## The rule that matters
 

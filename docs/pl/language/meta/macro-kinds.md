@@ -4,7 +4,7 @@ title: "Cztery rodzaje makr"
 description: "Makra wyprowadzające, atrybutowe, funkcjopodobne i deklaratywne w Verum — składnia, dane wejściowe, fragmenty gramatyki oraz wsparcie kompilatora."
 locale: "pl"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "f25d4d39cfd86a3e"
+canonicalSha256: "63bd2d6e93d61b0f"
 slug: "/pl/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,16 @@ procedura obsługi czasu kompilacji jest deklarowana za pomocą `meta`.
 | **Atrybutowe** | `@name(args)` na elemencie | Atrybut deklaracji lub procedura obsługi `meta fn` | Element(y) z adnotacją / przekształcone |
 | **Funkcjopodobne** | `@name(...)`, `@name[...]`, `@name{...}` | Metafunkcja kompilatora lub `meta fn` | Wyrażenie, instrukcja lub element |
 | **Deklaratywne** | `@name(...)` | `meta name(params) { pattern => expr }` | Wyrażenie przepisane wzorcem |
+
+## Obsługa pełna vs diagnostyka na dziś {#macro-support-matrix}
+
+| Forma | Bieżący status w kompilatorze | Uwagi |
+|---|---|---|
+| Wbudowane `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` | Pełne wsparcie dla zwykłych źródeł i kompilacji projektowych | `Ord` i `Default` rozwijają się dodatkowo w kompilacjach projektowych |
+| Własne `@derive_macro("Name")` wywoływane przez `@derive(...)` | Rejestrowane w `MetaRegistryPhase`; zwykła ścieżka źródłowa ostrzega `W0507` | Użyj jawnych bloków `implement`, gdy wymagana jest przenośna kompilacja źródeł |
+| Wbudowane atrybuty deklaracji (`@verify`, `@repr`, `@cfg`, `@inline`, `@extern`, `@arch_module`) | Pełne wsparcie przez parser, walidację, sprawdzanie typów i generację kodu | Sprawdzane względem rejestru atrybutów kompilatora |
+| Wbudowane metafunkcje wyrażeń (`@cfg(...)`, `@file()`, `@line()`, …) | Pełne wsparcie dla zaimplementowanych wpisów rejestru | Niezaimplementowane wpisy w rejestrze metafunkcji są czysto odrzucane w miejscu wywołania |
+| Własne makra atrybutowe / funkcjopodobne / deklaratywne `meta` | Parsowane i etapowane w ewaluatorze meta | Sprawdź [Przegląd metaprogramowania](./overview), aby poznać bieżącą macierz kontekstów czasu kompilacji |
 
 ## Makra wyprowadzające {#derive-macros}
 

@@ -1,9 +1,10 @@
 ---
+sidebar_position: 35
 title: Marcadores de coerción
 description: Cómo un tipo opta por las coerciones entre tipos del compilador — y por qué los contenedores nunca deben optar por ellas.
 locale: "es"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "d25a0d1299b77612"
+canonicalSha256: "3d8b4d288c969b22"
 slug: "/es/docs/language/coercion-markers"
 ---
 
@@ -50,6 +51,14 @@ de uso necesitan su propio soporte de conversión.
 `Indexable` también vive en `core/base/coercion.vr`, pero es solo un **marcador
 declarativo** — el unificador no lo lee, e implementarlo no activa ningún
 comportamiento de coerción del compilador. El indexado (`xs[i]`) funciona sin él.
+
+## Cuándo no implementar un marcador {#when-not-to-implement}
+
+| Escenario | Acción recomendada | Por qué |
+|---|---|---|
+| Envoltorio de dominio que debe evitar mezclas accidentales (`UserId` frente a `OrderId`) | **No** implementes `IntCoercible` | Preserva la distinción a nivel de tipos en lugar de colapsar de vuelta en `Int` |
+| Manejador de red o E/S de alto nivel (`TcpStream`, `File`) | **No** implementes `BytewiseFfi` | Solo los espejos planos de bytes de estructuras C empaquetadas pueden unificar con `[Byte]` |
+| Contenedor genérico que necesita conversión en tiempo de ejecución | Implementa `From` / `Into` en lugar de `ArrayCoercible` | Los marcadores guían la unificación; no sintetizan lógica de conversión en tiempo de ejecución |
 
 ## La regla que importa {#the-rule-that-matters}
 

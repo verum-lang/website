@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types 在 CacheValue、CacheTtl 與 CacheError 上具備僅限迴歸的直譯器涵蓋率；記憶體與 Redis 配接器來回測試仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/cache"
-canonicalSha256: "080679c941f996b3"
+canonicalSha256: "7a9970084542b39d"
 slug: "/zh-tw/docs/stdlib/cache"
 ---
 
@@ -70,6 +70,16 @@ async fn session_flow() -> Result<(), CacheError> {
     Result.Ok(())
 }
 ```
+
+## 選擇快取模式 {#choosing-a-caching-pattern}
+
+| 需求 | API | 備註 |
+|---|---|---|
+| 快取 UTF-8 字串或 JSON 酬載 | 搭配 `CacheTtl` 使用 `get_text` / `set_text` | 讀取時同時接受 `TextValue` 與 UTF-8 `Bytes` |
+| 快取原始二進位資料 | `get_bytes` / `set_bytes` | 避免 UTF-8 驗證的額外開銷 |
+| 原子性速率限制或命中計數器 | `cache.incr_by(&key, delta)` | 回傳更新後的有號 `Int` 計數器 |
+| 單次讀取後隨即清除 | `get_and_delete` | 適用於一次性權杖（token）或 nonce 快取 |
+| 後端專屬的 Redis 命令（`SADD`、streams、pub/sub） | `cache.client()` + `core.redis.commands` | 乾淨地降階呼叫，不繞過連線管理 |
 
 ## 模組配置 {#module-layout}
 

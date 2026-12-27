@@ -1,9 +1,10 @@
 ---
+sidebar_position: 35
 title: Znaczniki koercji
 description: "Jak typ włącza międzytypowe koercje kompilatora — i dlaczego kontenery nigdy nie mogą ich włączać."
 locale: "pl"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "d25a0d1299b77612"
+canonicalSha256: "3d8b4d288c969b22"
 slug: "/pl/docs/language/coercion-markers"
 ---
 
@@ -52,6 +53,14 @@ użycia wymagają własnego wsparcia konwersji.
 **wyłącznie znacznik deklaratywny** — unifikator go nie czyta, a jego
 zaimplementowanie nie wywołuje żadnego zachowania koercji w kompilatorze.
 Indeksowanie (`xs[i]`) działa bez niego.
+
+## Kiedy nie implementować znacznika {#when-not-to-implement}
+
+| Scenariusz | Zalecane działanie | Dlaczego |
+|---|---|---|
+| Opakowanie domenowe zapobiegające przypadkowemu mieszaniu (`UserId` vs `OrderId`) | **Nie** implementuj `IntCoercible` | Zachowuje rozróżnienie na poziomie typów zamiast spłaszczać z powrotem do `Int` |
+| Wysokopoziomowy uchwyt sieciowy lub I/O (`TcpStream`, `File`) | **Nie** implementuj `BytewiseFfi` | Wyłącznie płaskie, spakowane bajtowe lustra struktur C mogą unifikować się z `[Byte]` |
+| Kontener generyczny wymagający konwersji w czasie wykonania | Zaimplementuj `From` / `Into` zamiast `ArrayCoercible` | Znaczniki kierują unifikacją; nie syntetyzują logiki konwersji w czasie wykonania |
 
 ## Zasada, która ma znaczenie {#the-rule-that-matters}
 

@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Dokumentasi Verum: Bytecode VBC."
 locale: "id"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "3bb0d167c9a43d88"
+canonicalSha256: "826527be07dd72cf"
 slug: "/id/docs/architecture/vbc-bytecode"
 ---
 
@@ -30,6 +30,15 @@ SPIR-V / Metal.
    dihapus oleh codegen menjadi identitas pada build rilis.
 5. **Portabel** — dapat diserialisasi untuk distribusi (arsip `.vbca` yang dikompilasi
    membawa VBC + metadata + sertifikat bukti opsional).
+
+## Menginspeksi VBC dalam praktik {#inspecting-vbc}
+
+| Tujuan | Perintah | Catatan |
+|---|---|---|
+| Menjalankan langsung pada interpreter VBC Tingkat 0 | `verum run --interp src/main.vr` | Melewati codegen LLVM untuk siklus sunting-jalankan di bawah satu detik |
+| Memeriksa versi format VBC kompilator dan kompatibilitas arsip | `verum vbc-version` | Mencetak versi skema/format VBC yang aktif |
+| Mengukur waktu kompilasi per fase (termasuk penurunan VBC) | `verum build --timings` | Merinci penguraian, pemeriksaan tipe, penurunan VBC, dan codegen LLVM |
+| Menginspeksi keputusan promosi tingkat referensi CBGR | `verum analyze --escape` | Menampilkan referensi `&T` mana yang naik tingkat dari `Ref` ke `RefChecked` |
 
 ## Peta opcode {#opcode-map}
 

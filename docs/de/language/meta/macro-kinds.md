@@ -4,7 +4,7 @@ title: "Die vier Makroarten"
 description: "Derive-, Attribut-, funktionsähnliche und deklarative Makros in Verum — Syntax, Eingaben, Grammatikfragmente und Compiler-Unterstützung."
 locale: "de"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "f25d4d39cfd86a3e"
+canonicalSha256: "63bd2d6e93d61b0f"
 slug: "/de/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,16 @@ Kompilierzeit-Makroformen hinweg. Es gibt nirgendwo in der Sprache ein
 | **Attribut** | `@name(args)` an einem Element | Deklarationsattribut oder `meta fn`-Handler | Annotierte / transformierte Elemente |
 | **Funktionsähnlich** | `@name(...)`, `@name[...]`, `@name{...}` | Compiler-Meta-Funktion oder `meta fn` | Ein Ausdruck, eine Anweisung oder ein Element |
 | **Deklarativ** | `@name(...)` | `meta name(params) { pattern => expr }` | Durch Muster umgeschriebener Ausdruck |
+
+## Ende-zu-Ende unterstützt vs. heute diagnostiziert {#macro-support-matrix}
+
+| Form | Aktueller Compiler-Status | Hinweise |
+|---|---|---|
+| Eingebautes `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` | Ende-zu-Ende in gewöhnlichen Quell- und Projekt-Builds | `Ord` und `Default` werden zusätzlich in Projekt-Builds expandiert |
+| Benutzerdefiniertes `@derive_macro("Name")` über `@derive(...)` aufgerufen | In `MetaRegistryPhase` registriert; gewöhnlicher Quellpfad warnt `W0507` | Verwenden Sie explizite `implement`-Blöcke, wenn eine portierbare Quellkompilierung erforderlich ist |
+| Eingebaute Deklarationsattribute (`@verify`, `@repr`, `@cfg`, `@inline`, `@extern`, `@arch_module`) | Ende-zu-Ende über Parser, Validierung, Typprüfung und Codegenerierung | Geprüft gegen die Attribut-Registry des Compilers |
+| Eingebaute Ausdrucks-Meta-Funktionen (`@cfg(...)`, `@file()`, `@line()`, …) | Ende-zu-Ende für implementierte Roster-Einträge | Nicht implementierte Einträge in der Meta-Funktions-Registry werden an der Aufrufstelle sauber abgewiesen |
+| Benutzerdefinierte Attribut- / funktionsähnliche / deklarative `meta`-Makros | Geparst und im Meta-Evaluator bereitgestellt | Siehe [Metaprogrammierungs-Übersicht](./overview) für die aktuelle Kompilierzeit-Kontextmatrix |
 
 ## Derive-Makros {#derive-macros}
 

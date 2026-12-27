@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc стабільний в інтерпретаторі; core.proof.reflection залишається неверифікованим в інвентарі відповідності; contracts_old, tactics і kernel_bridge не пройшли аудит. Контейнери доведень часу виконання зберігають артефакти й самі по собі не встановлюють логічного прийняття."
 locale: "uk"
 canonicalId: "stdlib/proof"
-canonicalSha256: "9fb25fb941f208ec"
+canonicalSha256: "4e4e2b4540ab0824"
 slug: "/uk/docs/stdlib/proof"
 ---
 
@@ -32,6 +32,32 @@ Code, рефлексію уточнень, аналіз фреймів конт�
 перевіряльника і не повинна тлумачитися як верифікована реалізація чи доведення
 коректності виробничого ядра.
 :::
+
+## Швидкий старт {#quick-start}
+
+Зберіть адресований за вмістом `ProofBundle` за допомогою `core.proof.pcc` (перевірено як **stable** в інтерпретаторі):
+
+```verum
+mount core.proof.pcc.{
+    bundle_add, bundle_lookup, bundle_size, empty_bundle,
+    goal_hash, proof_certificate,
+};
+
+fn main() {
+    let mut bundle = empty_bundle("0.1.0", "src/math.vr");
+    let key = goal_hash("sha256:sum_nonneg");
+    let cert = proof_certificate(
+        "(assert (>= (+ x y) 0))",
+        "verum-native",
+        "cHJvb2Y=",
+        3,
+        "2026-01-01T00:00:00Z",
+    );
+    bundle = bundle_add(bundle, key.clone(), cert);
+    assert_eq(bundle_size(&bundle), 1);
+    assert(bundle_lookup(&bundle, &key).is_some());
+}
+```
 
 ## Карта модулів {#module-map}
 

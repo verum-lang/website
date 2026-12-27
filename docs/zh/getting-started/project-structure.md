@@ -4,7 +4,7 @@ title: "项目结构"
 description: "Verum 项目的组成结构 —— 文件、模块、可见性与工作区。"
 locale: "zh"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "566f09f984162119"
+canonicalSha256: "b051493b6be49644"
 slug: "/zh/docs/getting-started/project-structure"
 ---
 
@@ -59,6 +59,10 @@ my-project/src/
 ## `verum.toml` —— 项目清单 {#verum-toml-the-manifest}
 
 项目清单描述了 cog 的身份标识与依赖项。CLI 会优先探测 `Verum.toml`，若不存在则回退到 `verum.toml`（`verum new` 当前默认生成 `verum.toml`）。每个项目只保留一个清单文件即可。
+
+:::info{title="核心标准库与外部依赖"}
+`core`（Verum 标准库）已预编译并内置于 `verum` 工具链中——你可以直接 `mount core.*`，无需下载外部包。`verum new` 等模板仍可能在 `[dependencies]` 中记录 `stdlib = "0.1"` 作为兼容性标记，而第三方 cog 则通过注册表版本、本地 `path` 条目或 `git` 坐标解析。
+:::
 
 ```toml
 [cog]

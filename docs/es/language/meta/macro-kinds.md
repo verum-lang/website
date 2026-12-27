@@ -4,7 +4,7 @@ title: Los cuatro tipos de macros
 description: Macros derive, de atributo, de tipo función y declarativas en Verum — sintaxis, entradas, fragmentos gramaticales y soporte del compilador.
 locale: "es"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "f25d4d39cfd86a3e"
+canonicalSha256: "63bd2d6e93d61b0f"
 slug: "/es/docs/language/meta/macro-kinds"
 ---
 
@@ -18,6 +18,16 @@ Verum utiliza una superficie unificada con prefijo `@` en cuatro formas de macro
 | **Atributo** | `@name(args)` sobre un elemento | Atributo de declaración o manejador `meta fn` | Elemento(s) anotado(s) o transformado(s) |
 | **De tipo función** | `@name(...)`, `@name[...]`, `@name{...}` | Meta-función del compilador o `meta fn` | Una expresión, sentencia o elemento |
 | **Declarativa** | `@name(...)` | `meta name(params) { pattern => expr }` | Expresión reescrita por patrón |
+
+## Soporte de extremo a extremo frente a diagnósticos actuales {#macro-support-matrix}
+
+| Forma | Estado actual del compilador | Notas |
+|---|---|---|
+| `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` integrado | De extremo a extremo en compilaciones de código fuente ordinario y de proyecto | `Ord` y `Default` se expanden adicionalmente en compilaciones de proyecto |
+| `@derive_macro("Name")` personalizado invocado mediante `@derive(...)` | Registrado en `MetaRegistryPhase`; la ruta de código fuente ordinario advierte `W0507` | Use bloques `implement` explícitos cuando se requiera compilación de código fuente portable |
+| Atributos de declaración integrados (`@verify`, `@repr`, `@cfg`, `@inline`, `@extern`, `@arch_module`) | De extremo a extremo a través del analizador sintáctico, validación, comprobación de tipos y generación de código | Se comprueba frente al registro de atributos del compilador |
+| Meta-funciones de expresión integradas (`@cfg(...)`, `@file()`, `@line()`, …) | De extremo a extremo para las entradas implementadas del catálogo | Las entradas no implementadas en el registro de meta-funciones se rechazan limpiamente en el sitio de llamada |
+| Macros `meta` personalizadas de atributo / tipo función / declarativas | Analizadas y preparadas en el evaluador meta | Consulte la [Descripción general de metaprogramación](./overview) para ver la matriz actual de contextos en tiempo de compilación |
 
 ## Macros derive {#derive-macros}
 

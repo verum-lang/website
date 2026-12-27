@@ -4,7 +4,7 @@ title: API dei flussi di token
 description: "I tipi `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag` e `core.meta.reflection` inclusi nella libreria standard di Verum."
 locale: "it"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "b7b12bc8f64cce88"
+canonicalSha256: "eeb2b5af7992047b"
 slug: "/it/docs/language/meta/token-api"
 ---
 
@@ -23,6 +23,22 @@ moduli della libreria standard sotto `core.meta`:
 | `core.meta.reflection` | `TypeKind`, `FieldInfo`, `VariantInfo`, `VariantKind`, `GenericParam`, `ProtocolInfo`, `FunctionInfo`, `ParamInfo`, `Visibility`, `FieldOffset` |
 | `core.meta.attribute` | `Attribute`, `AttributeArg`, `MetaAttributeValue`, `CfgPredicate`, `DeriveInfo`, `ReprInfo` |
 | `core.meta.contexts` | Quattordici meta-contesti (`TypeInfo`, `AstAccess`, `CompileDiag`, `Hygiene`, `BuildAssets`, `MetaRuntime`, `MacroState`, `StageInfo`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`), handle AST opachi (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`) e `ToTokens` |
+
+## Avvio rapido {#quick-start}
+
+```verum
+mount core.meta.token.{TokenStream, Delimiter};
+
+fn build_and_inspect_tokens() {
+    let head = TokenStream.ident("point");
+    let parsed = TokenStream.from_str("x + y").unwrap();
+    let grouped = parsed.wrap(Delimiter.Parenthesis);
+    let combined = head + grouped;
+    assert(!combined.is_empty());
+    assert_eq(combined.len(), 2);
+    assert(combined.flatten().len() >= 4);
+}
+```
 
 ## Il modello dei dati {#the-data-model}
 

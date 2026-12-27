@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types は CacheValue、CacheTtl、および CacheError に対するリグレッション専用のインタプリタカバレッジを持ちます。メモリおよび Redis アダプタの往復処理は未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/cache"
-canonicalSha256: "080679c941f996b3"
+canonicalSha256: "7a9970084542b39d"
 slug: "/ja/docs/stdlib/cache"
 ---
 
@@ -70,6 +70,16 @@ async fn session_flow() -> Result<(), CacheError> {
     Result.Ok(())
 }
 ```
+
+## キャッシュパターンの選択 {#choosing-a-caching-pattern}
+
+| 用途 | API | 備考 |
+|---|---|---|
+| UTF-8 文字列や JSON ペイロードをキャッシュする | `get_text` / `set_text`（`CacheTtl` を併用） | 読み込み時は `TextValue` と UTF-8 `Bytes` の双方を受理 |
+| 生のバイナリデータをキャッシュする | `get_bytes` / `set_bytes` | UTF-8 検証のオーバーヘッドを回避 |
+| アトミックなレート制限やヒットカウンタ | `cache.incr_by(&key, delta)` | 更新後の符号付き `Int` カウンタを返却 |
+| 1 回限りの読み取りと削除（consume-and-evict） | `get_and_delete` | ワンタイムトークンやノンスキャッシュに有用 |
+| バックエンド固有の Redis コマンド（`SADD`、ストリーム、pub/sub） | `cache.client()` + `core.redis.commands` | コネクション管理をバイパスせずにクリーンに降下可能 |
 
 ## モジュール構成 {#module-layout}
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types, CacheValue, CacheTtl ve CacheError üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; bellek ve Redis bağdaştırıcısı gidiş-dönüşleri doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/cache"
-canonicalSha256: "080679c941f996b3"
+canonicalSha256: "7a9970084542b39d"
 slug: "/tr/docs/stdlib/cache"
 ---
 
@@ -70,6 +70,16 @@ async fn session_flow() -> Result<(), CacheError> {
     Result.Ok(())
 }
 ```
+
+## Önbellekleme örüntüsü seçimi {#choosing-a-caching-pattern}
+
+| Gereksinim | API | Notlar |
+|---|---|---|
+| UTF-8 dizgelerini veya JSON yüklerini önbellekleme | `CacheTtl` ile `get_text` / `set_text` | Okumada hem `TextValue` hem de UTF-8 `Bytes` kabul eder |
+| Ham ikili veri öbeklerini (blob) önbellekleme | `get_bytes` / `set_bytes` | UTF-8 doğrulama ek maliyetinden kaçınır |
+| Atomik hız sınırı veya isabet sayaçları | `cache.incr_by(&key, delta)` | Güncellenmiş işaretli `Int` sayacını döndürür |
+| Tek okumalı tüket-ve-çıkar | `get_and_delete` | Tek kullanımlık belirteçler veya nonce önbellekleri için yararlıdır |
+| Arka uca özgü Redis komutları (`SADD`, akışlar, pub/sub) | `cache.client()` + `core.redis.commands` | Bağlantı yönetimini atlamadan alt katmana temiz biçimde iner |
 
 ## Modül düzeni {#module-layout}
 

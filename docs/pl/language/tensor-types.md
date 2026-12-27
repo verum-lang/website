@@ -4,7 +4,7 @@ title: Typy tensorowe
 description: Literały tensorowe CPU, wnioskowanie kształtów i wczesna diagnostyka dla arytmetyki poelementowej.
 locale: "pl"
 canonicalId: "language/tensor-types"
-canonicalSha256: "4032927a6178c01a"
+canonicalSha256: "423b1b7a3eed0d84"
 slug: "/pl/docs/language/tensor-types"
 ---
 
@@ -35,6 +35,16 @@ fn main() -> Int {
     if x + y + z == 32.0 { 0 } else { 1 }
 }
 ```
+
+## Szybka referencja operacji tensorowych {#tensor-ops-reference}
+
+| Operacja | Reguła kształtu | Przykład | Diagnostyka przy niezgodności |
+|---|---|---|---|
+| Poelementowe `+`, `-`, `*`, `/` | Rozgłaszanie wyrównane do prawej; rozmiar `1` się rozszerza | `[2,3] * [3] → [2,3]` | `E405` dla niezgodnych wymiarów &gt; 1 |
+| Mnożenie macierzy | Zwęża wymiar wewnętrzny | `[2,3] × [3,4] → [2,4]` | Niezgodność kształtu przed wykonaniem |
+| Redukcja po osi | Usuwa zredukowaną oś | `[2,3] → [2]` | Oś poza zakresem rzędu |
+| Zmiana kształtu | Zachowuje łączną liczbę elementów | `[2,3] → [6]` | Niezgodność liczby elementów |
+| Literał wypełniony zerami | Puste `{}` inicjalizuje wszystkie elementy wartością `0.0` | `tensor<2,3> Float32 {}` | Rząd &gt; 8 odrzucany |
 
 ## Arytmetyka kształtów {#shape-arithmetic}
 

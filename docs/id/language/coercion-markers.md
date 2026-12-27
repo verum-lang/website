@@ -1,9 +1,10 @@
 ---
+sidebar_position: 35
 title: "Penanda koersi"
 description: "Bagaimana suatu tipe ikut serta dalam koersi lintas-tipe kompiler — dan mengapa kontainer tidak boleh ikut serta."
 locale: "id"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "d25a0d1299b77612"
+canonicalSha256: "3d8b4d288c969b22"
 slug: "/id/docs/language/coercion-markers"
 ---
 
@@ -49,6 +50,14 @@ lain memerlukan dukungan konversinya sendiri.
 `Indexable` juga berada di `core/base/coercion.vr`, tetapi ia hanyalah **penanda
 deklaratif semata** — pemersatu tidak membacanya, dan mengimplementasikannya tidak memicu
 perilaku koersi kompiler apa pun. Pengindeksan (`xs[i]`) tetap berfungsi tanpanya.
+
+## Kapan tidak boleh mengimplementasikan penanda {#when-not-to-implement}
+
+| Skenario | Tindakan yang disarankan | Mengapa |
+|---|---|---|
+| Pembungkus domain yang harus mencegah pencampuran tidak disengaja (`UserId` vs `OrderId`) | **Jangan** mengimplementasikan `IntCoercible` | Menjaga pembedaan tingkat tipe alih-alih meleburnya kembali menjadi `Int` |
+| Pegangan jaringan atau I/O tingkat tinggi (`TcpStream`, `File`) | **Jangan** mengimplementasikan `BytewiseFfi` | Hanya cerminan bita *struct* C datar yang dipadatkan yang boleh menyatu dengan `[Byte]` |
+| Kontainer generik yang memerlukan konversi runtime | Implementasikan `From` / `Into` alih-alih `ArrayCoercible` | Penanda memandu pemersatuan (*unification*); penanda tidak menyintesis logika konversi runtime |
 
 ## Aturan yang penting {#the-rule-that-matters}
 

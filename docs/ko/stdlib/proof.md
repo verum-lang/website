@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc는 인터프리터에서 안정적입니다. core.proof.reflection은 적합성 인벤토리에서 아직 미검증 상태이며, contracts_old, tactics, kernel_bridge는 감사 전(unaudited) 상태입니다. 런타임 증명 컨테이너는 아티팩트를 보관할 뿐 그 자체로 논리적 수용을 확립하지는 않습니다."
 locale: "ko"
 canonicalId: "stdlib/proof"
-canonicalSha256: "9fb25fb941f208ec"
+canonicalSha256: "4e4e2b4540ab0824"
 slug: "/ko/docs/stdlib/proof"
 ---
 
@@ -31,6 +31,32 @@ Verum 표준 라이브러리의 증명 인프라(증명 수반 코드 번들, �
 라이브러리의 `core.verify.kernel_v0` 모델 역시 네이티브 검사기와는 별개이며,
 프로덕션 커널의 검증된 구현이나 건전성(soundness) 증명으로 해석해서는 안 됩니다.
 :::
+
+## 빠른 시작 {#quick-start}
+
+`core.proof.pcc`(인터프리터에서 **stable**로 검증됨)를 사용하여 콘텐츠 주소 지정 방식의 `ProofBundle`을 조립합니다:
+
+```verum
+mount core.proof.pcc.{
+    bundle_add, bundle_lookup, bundle_size, empty_bundle,
+    goal_hash, proof_certificate,
+};
+
+fn main() {
+    let mut bundle = empty_bundle("0.1.0", "src/math.vr");
+    let key = goal_hash("sha256:sum_nonneg");
+    let cert = proof_certificate(
+        "(assert (>= (+ x y) 0))",
+        "verum-native",
+        "cHJvb2Y=",
+        3,
+        "2026-01-01T00:00:00Z",
+    );
+    bundle = bundle_add(bundle, key.clone(), cert);
+    assert_eq(bundle_size(&bundle), 1);
+    assert(bundle_lookup(&bundle, &key).is_some());
+}
+```
 
 ## 모듈 맵 {#module-map}
 

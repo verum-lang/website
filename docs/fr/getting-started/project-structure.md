@@ -4,7 +4,7 @@ title: Structure du projet
 description: "Anatomie d’un projet Verum — fichiers, modules, visibilité et espaces de travail."
 locale: "fr"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "566f09f984162119"
+canonicalSha256: "b051493b6be49644"
 slug: "/fr/docs/getting-started/project-structure"
 ---
 
@@ -64,6 +64,10 @@ Seuls trois éléments sont requis : `verum.toml`, `src/`, et soit
 Le manifeste décrit l’identité et les dépendances du cog. La CLI
 recherche d’abord `Verum.toml` puis se rabat sur `verum.toml` (que
 `verum new` génère actuellement). Conservez un seul manifeste par projet.
+
+:::info{title="Bibliothèque standard core vs dépendances externes"}
+`core` (la bibliothèque standard de Verum) est précompilée et intégrée dans la chaîne d’outils `verum` — vous pouvez utiliser `mount core.*` sans télécharger de paquets externes. Les modèles tels que `verum new` peuvent encore enregistrer `stdlib = "0.1"` dans `[dependencies]` comme marqueur de compatibilité, tandis que les cogs tiers sont résolus via des versions de registre, des entrées locales `path` ou des coordonnées `git`.
+:::
 
 ```toml
 [cog]

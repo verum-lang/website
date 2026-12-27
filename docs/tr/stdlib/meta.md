@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluğu core.meta genelindeki saf veri yüzeylerini kapsar (attribute, quote, span, token ve contexts üzerinde partial; mod, reflection, tactic, oracle, diakrisis_attrs ve framework_hygiene üzerinde regression-only). Derleyici tarafından sağlanan bağlam dağıtıcıları bağımsız çalışma zamanı kütüphaneleri yerine derleyicinin derleme zamanı meta değerlendiricisi içinde yürütülür."
 locale: "tr"
 canonicalId: "stdlib/meta"
-canonicalSha256: "87af4e31cd9b388e"
+canonicalSha256: "eda488b4008ee964"
 slug: "/tr/docs/stdlib/meta"
 ---
 
@@ -68,6 +68,17 @@ katmanlandırılmıştır:
   `MacroState`, `StageInfo`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`,
   `DepGraph` ve `MetaBench` notlandırma (memoization), N düzeyli aşamalandırma,
   kod tabanı araması, şema doğrulama ve derleme zamanı profilleme sağlar.
+
+### Meta bağlamı seçimi {#choosing-a-meta-context}
+
+| `meta fn` içindeki görev | Bağlam (`core.meta.contexts`) | Tipik işlemler |
+|---|---|---|
+| Yapı alanlarını, enum varyantlarını veya yerleşimi inceleme | `TypeInfo` | `name_of<T>()`, `fields_of<T>()`, `variants_of<T>()` |
+| Gelen sözdizimini ayrıştırma veya gezme | `AstAccess` | Token akışlarını opak AST tanıtıcılarına ayrıştırma |
+| Çakışmayan yerel tanımlayıcılar üretme | `Hygiene` | `Hygiene.gensym("guard")` |
+| Derleme zamanı hataları, uyarıları veya düzeltme ipuçları yayınlama | `CompileDiag` | `MetaSpan`'a sabitlenmiş yapılandırılmış tanılamalar |
+| Derleme zamanı dosyalarını ve şemaları gömme veya doğrulama | `BuildAssets`, `Schema`, `ProjectInfo` | Salt okunur varlık yükleme ve manifest sorguları |
+| Aşamalı değerlendirmeler arasında durum koruma | `MacroState`, `StageInfo`, `MetaRuntime` | Notlandırma (memoization) ve N düzeyli aşamalandırma denetimi |
 
 ### Çalışma zamanı bağlamlarıyla eşbiçimlilik {#isomorphism-with-runtime-contexts}
 

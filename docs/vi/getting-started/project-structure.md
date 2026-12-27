@@ -4,7 +4,7 @@ title: Cấu trúc dự án
 description: Giải phẫu một dự án Verum — các tệp, mô-đun, phạm vi hiển thị và không gian làm việc.
 locale: "vi"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "566f09f984162119"
+canonicalSha256: "b051493b6be49644"
 slug: "/vi/docs/getting-started/project-structure"
 ---
 
@@ -59,6 +59,10 @@ Chỉ cần ba thứ bắt buộc: `verum.toml`, `src/`, và `main.vr` hoặc `l
 ## `verum.toml` — tệp kê khai {#verum-toml-the-manifest}
 
 Tệp kê khai mô tả danh tính và các phụ thuộc của cog. CLI sẽ dò `Verum.toml` trước rồi mới lùi về `verum.toml` (tệp mà `verum new` hiện đang tạo sẵn). Hãy giữ một tệp kê khai duy nhất cho mỗi dự án.
+
+:::info{title="Thư viện chuẩn Core so với các phụ thuộc bên ngoài"}
+`core` (thư viện chuẩn của Verum) được biên dịch sẵn và đóng gói bên trong bộ công cụ `verum` — bạn có thể dùng `mount core.*` mà không cần tải xuống các gói bên ngoài. Các mẫu dự án như `verum new` vẫn có thể ghi `stdlib = "0.1"` trong `[dependencies]` như một đánh dấu tương thích, trong khi các cog bên thứ ba được phân giải qua phiên bản từ registry, mục `path` cục bộ hoặc tọa độ `git`.
+:::
 
 ```toml
 [cog]

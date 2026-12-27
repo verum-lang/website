@@ -1,9 +1,10 @@
 ---
+sidebar_position: 35
 title: Coercion-Marker
 description: "Wie ein Typ explizit an den typübergreifenden Coercions des Compilers teilnimmt — und warum Container dies niemals tun dürfen."
 locale: "de"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "d25a0d1299b77612"
+canonicalSha256: "3d8b4d288c969b22"
 slug: "/de/docs/language/coercion-markers"
 ---
 
@@ -39,6 +40,14 @@ Marker funktionieren für Ihre eigenen Typen, nicht nur für die der Standardbib
 `ArrayCoercible` stellt Typkompatibilität her. Seine Implementierung liefert keine Laufzeitkonvertierung für einen Container und ändert auch nicht die Speicherung eines bestehenden Werts. Die unterstützte [Array-zu-List-Rückgabekonvertierung](./types.md#returning-an-array-as-a-list) allokiert und kopiert an der Rückgabegrenze einer Funktion oder Closure. Andere Verwendungsstellen benötigen eigene Konvertierungsunterstützung.
 
 `Indexable` liegt ebenfalls in `core/base/coercion.vr`, ist aber nur ein **deklarativer Marker** — der Unifikator liest ihn nicht, und seine Implementierung löst kein Coercion-Verhalten des Compilers aus. Indizierung (`xs[i]`) funktioniert auch ohne ihn.
+
+## Wann kein Marker implementiert werden sollte {#when-not-to-implement}
+
+| Szenario | Empfohlene Maßnahme | Warum |
+|---|---|---|
+| Domänen-Wrapper, der versehentliches Vermischen verhindern soll (`UserId` vs. `OrderId`) | `IntCoercible` **nicht** implementieren | Bewahrt die Unterscheidung auf Typebene, statt wieder auf `Int` zusammenzufallen |
+| Höherrangiges Netzwerk- oder E/A-Handle (`TcpStream`, `File`) | `BytewiseFfi` **nicht** implementieren | Nur flache, gepackte C-Struct-Byte-Abbilder dürfen mit `[Byte]` unifizieren |
+| Generischer Container, der eine Laufzeitkonvertierung benötigt | `From` / `Into` statt `ArrayCoercible` implementieren | Marker steuern die Unifikation; sie synthetisieren keine Laufzeit-Konvertierungslogik |
 
 ## Die entscheidende Regel {#the-rule-that-matters}
 

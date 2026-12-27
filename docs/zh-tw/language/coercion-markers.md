@@ -1,9 +1,10 @@
 ---
+sidebar_position: 35
 title: 強制轉型標記
 description: "型別如何明確選擇加入編譯器的跨型別強制轉型 — 以及為何容器絕對不能選擇加入。"
 locale: "zh-tw"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "d25a0d1299b77612"
+canonicalSha256: "3d8b4d288c969b22"
 slug: "/zh-tw/docs/language/coercion-markers"
 ---
 
@@ -39,6 +40,14 @@ takes_int(Fd(7))   // 8
 `ArrayCoercible` 建立的是型別相容性。實作它並不會為容器提供執行期轉換，也不會改變現有值的儲存方式。受支援的[陣列轉清單回傳轉換](./types.md#returning-an-array-as-a-list)會在函式或閉包的回傳邊界進行配置與複製。其他使用點則需要各自支援的轉換。
 
 `Indexable` 同樣位於 `core/base/coercion.vr`，但它僅是**宣告式標記** — 合一器不會讀取它，實作它也不會觸發任何編譯器強制轉型行為。索引存取（`xs[i]`）不需實作它即可運作。
+
+## 何時不該實作標記 {#when-not-to-implement}
+
+| 情境 | 建議作法 | 原因 |
+|---|---|---|
+| 應避免誤用的領域包裝型別（`UserId` 與 `OrderId`） | 請**勿**實作 `IntCoercible` | 保留型別層級的區隔，而非退化回 `Int` |
+| 高階網路或 I/O 控制碼（`TcpStream`、`File`） | 請**勿**實作 `BytewiseFfi` | 僅記憶體配置為緊湊 C 結構位元組鏡像的型別才能與 `[Byte]` 合一 |
+| 需要執行期轉換的泛型容器 | 改為實作 `From` / `Into`，而非 `ArrayCoercible` | 標記僅引導合一；它們不會自動合成執行期轉換邏輯 |
 
 ## 關鍵規則 {#the-rule-that-matters}
 

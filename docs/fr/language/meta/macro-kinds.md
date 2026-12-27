@@ -4,7 +4,7 @@ title: Les quatre sortes de macros
 description: "Macros derive, d’attribut, de type fonction et déclaratives en Verum — syntaxe, entrées, fragments grammaticaux et prise en charge par le compilateur."
 locale: "fr"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "f25d4d39cfd86a3e"
+canonicalSha256: "63bd2d6e93d61b0f"
 slug: "/fr/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,16 @@ langage ; chaque gestionnaire à la compilation est déclaré avec `meta`.
 | **Attribut** | `@name(args)` sur un élément | Attribut de déclaration ou gestionnaire `meta fn` | Élément(s) annoté(s) / transformé(s) |
 | **De type fonction** | `@name(...)`, `@name[...]`, `@name{...}` | Méta-fonction du compilateur ou `meta fn` | Une expression, instruction ou élément |
 | **Déclarative** | `@name(...)` | `meta name(params) { pattern => expr }` | Expression réécrite par motifs |
+
+## Prise en charge de bout en bout vs diagnostic actuel {#macro-support-matrix}
+
+| Forme | État actuel du compilateur | Remarques |
+|---|---|---|
+| `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` intégrés | De bout en bout en compilation source ordinaire et de projet | `Ord` et `Default` se déploient en plus dans les compilations de projet |
+| `@derive_macro("Name")` personnalisé invoqué via `@derive(...)` | Enregistré dans `MetaRegistryPhase` ; le chemin source ordinaire émet `W0507` | Utilisez des blocs `implement` explicites lorsqu’une compilation source portable est requise |
+| Attributs de déclaration intégrés (`@verify`, `@repr`, `@cfg`, `@inline`, `@extern`, `@arch_module`) | De bout en bout à travers l’analyseur syntaxique, la validation, la vérification de types et la génération de code | Vérifiés par rapport au registre d’attributs du compilateur |
+| Méta-fonctions d’expression intégrées (`@cfg(...)`, `@file()`, `@line()`, …) | De bout en bout pour les entrées implémentées du répertoire | Les entrées non implémentées du registre de méta-fonctions sont proprement refusées au site d’appel |
+| Macros `meta` personnalisées d’attribut / de type fonction / déclaratives | Analysées et étagées dans l’évaluateur méta | Consultez la [Vue d’ensemble de la métaprogrammation](./overview) pour la matrice actuelle des contextes à la compilation |
 
 ## Macros derive {#derive-macros}
 

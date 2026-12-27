@@ -4,7 +4,7 @@ title: "Os quatro tipos de macro"
 description: "Macros de derivação, de atributo, do tipo função e declarativas em Verum — sintaxe, entradas, fragmentos de gramática e suporte do compilador."
 locale: "pt-br"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "f25d4d39cfd86a3e"
+canonicalSha256: "63bd2d6e93d61b0f"
 slug: "/pt-br/docs/language/meta/macro-kinds"
 ---
 
@@ -18,6 +18,16 @@ Verum usa uma superfície unificada com prefixo `@` em quatro formas de macro em
 | **Atributo** | `@name(args)` em um item | Atributo de declaração ou manipulador `meta fn` | Item(ns) anotado(s) / transformado(s) |
 | **Tipo função** | `@name(...)`, `@name[...]`, `@name{...}` | Meta-função do compilador ou `meta fn` | Uma expressão, instrução ou item |
 | **Declarativa** | `@name(...)` | `meta name(params) { pattern => expr }` | Expressão reescrita por padrão |
+
+## Suporte de ponta a ponta vs. diagnosticado hoje {#macro-support-matrix}
+
+| Forma | Status atual no compilador | Observações |
+|---|---|---|
+| `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` integrado | Ponta a ponta em código-fonte comum e compilações de projeto | `Ord` e `Default` também expandem em compilações de projeto |
+| `@derive_macro("Name")` personalizado invocado via `@derive(...)` | Registrado em `MetaRegistryPhase`; o caminho de código-fonte comum emite o aviso `W0507` | Use blocos `implement` explícitos quando a compilação portável de código-fonte for necessária |
+| Atributos de declaração integrados (`@verify`, `@repr`, `@cfg`, `@inline`, `@extern`, `@arch_module`) | Ponta a ponta entre analisador sintático, validação, verificação de tipos e geração de código | Verificados contra o registro de atributos do compilador |
+| Meta-funções de expressão integradas (`@cfg(...)`, `@file()`, `@line()`, …) | Ponta a ponta para entradas implementadas do catálogo | Entradas não implementadas no registro de meta-funções são recusadas de forma limpa no local da chamada |
+| Macros `meta` personalizadas de atributo / tipo função / declarativas | Analisadas sintaticamente e preparadas no avaliador meta | Consulte [Visão geral da metaprogramação](./overview) para a matriz atual de contextos em tempo de compilação |
 
 ## Macros de derivação {#derive-macros}
 

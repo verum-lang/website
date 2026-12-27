@@ -4,7 +4,7 @@ title: 專案結構
 description: Verum 專案的結構剖析——檔案、模組、可見性與工作區。
 locale: "zh-tw"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "566f09f984162119"
+canonicalSha256: "b051493b6be49644"
 slug: "/zh-tw/docs/getting-started/project-structure"
 ---
 
@@ -59,6 +59,10 @@ my-project/src/
 ## `verum.toml` —— 資訊檔 {#verum-toml-the-manifest}
 
 資訊檔描述 cog 的識別資訊與相依性。CLI 會先偵測 `Verum.toml`，若無則退回讀取 `verum.toml`（目前 `verum new` 會產生此檔名）。每個專案請只保留一份資訊檔。
+
+:::info{title="核心標準程式庫與外部相依性"}
+`core`（Verum 的標準程式庫）已預先編譯並內嵌於 `verum` 工具鏈中——無須下載外部套件即可使用 `mount core.*`。諸如 `verum new` 產生的範本仍可能在 `[dependencies]` 中記錄 `stdlib = "0.1"` 作為相容性標記，而第三方 cog 則會透過登錄檔版本、本機 `path` 項目或 `git` 座標進行解析。
+:::
 
 ```toml
 [cog]

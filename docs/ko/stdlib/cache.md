@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types는 CacheValue, CacheTtl 및 CacheError에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, 메모리 및 Redis 어댑터 왕복 테스트는 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/cache"
-canonicalSha256: "080679c941f996b3"
+canonicalSha256: "7a9970084542b39d"
 slug: "/ko/docs/stdlib/cache"
 ---
 
@@ -73,6 +73,16 @@ async fn session_flow() -> Result<(), CacheError> {
     Result.Ok(())
 }
 ```
+
+## 캐싱 패턴 선택하기 {#choosing-a-caching-pattern}
+
+| 요구 사항 | API | 비고 |
+|---|---|---|
+| UTF-8 문자열 또는 JSON 페이로드 캐싱 | `CacheTtl`과 함께 `get_text` / `set_text` 사용 | 읽기 시 `TextValue`와 UTF-8 `Bytes`를 모두 허용합니다 |
+| 원시 바이너리 블롭 캐싱 | `get_bytes` / `set_bytes` | UTF-8 검증 오버헤드를 피할 수 있습니다 |
+| 원자적 속도 제한 또는 적중 카운터 | `cache.incr_by(&key, delta)` | 갱신된 부호 있는 `Int` 카운터를 반환합니다 |
+| 단일 읽기 소비 후 제거 | `get_and_delete` | 일회용 토큰이나 논스(nonce) 캐시에 유용합니다 |
+| 백엔드 전용 Redis 명령 (`SADD`, 스트림, pub/sub) | `cache.client()` + `core.redis.commands` | 커넥션 관리를 우회하지 않고 깔끔하게 하위 계층으로 내려갑니다 |
 
 ## 모듈 구조 {#module-layout}
 

@@ -4,7 +4,7 @@ title: 4種類のマクロ
 description: "Verum における derive、属性、関数形式、および宣言的マクロ — 構文、入力、文法フラグメント、およびコンパイラサポート。"
 locale: "ja"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "f25d4d39cfd86a3e"
+canonicalSha256: "63bd2d6e93d61b0f"
 slug: "/ja/docs/language/meta/macro-kinds"
 ---
 
@@ -18,6 +18,16 @@ Verum は、4つのコンパイル時マクロ形式にわたって統一され�
 | **属性** | アイテム上の `@name(args)` | 宣言属性または `meta fn` ハンドラ | 注釈付き / 変換されたアイテム |
 | **関数形式** | `@name(...)`、`@name[...]`、`@name{...}` | コンパイラのメタ関数または `meta fn` | 式、文、またはアイテム |
 | **宣言的** | `@name(...)` | `meta name(params) { pattern => expr }` | パターン書き換えされた式 |
+
+## 現在のエンドツーエンド対応と診断状況 {#macro-support-matrix}
+
+| 形式 | 現在のコンパイラ対応状況 | 備考 |
+|---|---|---|
+| 組み込み `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` | 通常のソースおよびプロジェクトビルドでエンドツーエンド対応 | プロジェクトビルドではさらに `Ord` と `Default` も展開される |
+| `@derive(...)` 経由で呼び出されるカスタム `@derive_macro("Name")` | `MetaRegistryPhase` で登録。通常のソースパスでは警告 `W0507` が出力される | ポータブルなソースコンパイルが必要な場合は明示的な `implement` ブロックを使用 |
+| 組み込みの宣言属性（`@verify`、`@repr`、`@cfg`、`@inline`、`@extern`、`@arch_module`） | パーサ、検証、型チェック、コード生成を通じてエンドツーエンド対応 | コンパイラの属性レジストリと照合してチェックされる |
+| 組み込みの式メタ関数（`@cfg(...)`、`@file()`、`@line()`、…） | 実装済みの登録エントリに対してエンドツーエンド対応 | メタ関数レジストリの未実装エントリは呼び出し箇所で明確に拒否される |
+| カスタム属性 / 関数形式 / 宣言的 `meta` マクロ | パースされメタ評価器にステージングされる | 現在のコンパイル時コンテキスト対応表は[メタプログラミング概要](./overview)を参照 |
 
 ## Derive マクロ {#derive-macros}
 

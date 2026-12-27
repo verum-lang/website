@@ -4,7 +4,7 @@ title: VBC-Bytecode
 description: "Verum-Dokumentation: VBC-Bytecode."
 locale: "de"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "3bb0d167c9a43d88"
+canonicalSha256: "826527be07dd72cf"
 slug: "/de/docs/architecture/vbc-bytecode"
 ---
 
@@ -31,6 +31,15 @@ SPIR-V / Metal abgesenkt werden.
 5. **Portabel** — serialisierbar für die Distribution (kompilierte
    `.vbca`-Archive enthalten VBC + Metadaten + optionale
    Beweiszertifikate).
+
+## VBC in der Praxis inspizieren {#inspecting-vbc}
+
+| Ziel | Befehl | Hinweise |
+|---|---|---|
+| Direkt auf dem VBC-Interpreter (Stufe 0) ausführen | `verum run --interp src/main.vr` | Überspringt die LLVM-Codegenerierung für Edit-Run-Zyklen im Subsekundenbereich |
+| VBC-Formatversion des Compilers und Archivkompatibilität prüfen | `verum vbc-version` | Gibt die aktive VBC-Schema-/Formatversion aus |
+| Kompilierungszeiten pro Phase messen (einschließlich VBC-Lowering) | `verum build --timings` | Schlüsselt Parsen, Typprüfung, VBC-Lowering und LLVM-Codegenerierung auf |
+| Entscheidungen zur CBGR-Referenzstufen-Hochstufung inspizieren | `verum analyze --escape` | Zeigt, welche `&T`-Referenzen von `Ref` zu `RefChecked` hochgestuft werden |
 
 ## Opcode-Übersicht {#opcode-map}
 

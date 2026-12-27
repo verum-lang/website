@@ -4,7 +4,7 @@ title: VBC 位元組碼
 description: "Verum 文件：VBC 位元組碼。"
 locale: "zh-tw"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "3bb0d167c9a43d88"
+canonicalSha256: "826527be07dd72cf"
 slug: "/zh-tw/docs/architecture/vbc-bytecode"
 ---
 
@@ -30,6 +30,15 @@ LLVM IR（Tier 1）。相同的模組格式也承載經由 MLIR
    專屬操作碼，程式碼生成會在發行建置中將其抹除為恆等操作。
 5. **可攜性** — 可序列化以利分發（編譯後的 `.vbca` 封存檔
    承載 VBC + 中繼資料 + 選用的證明憑證）。
+
+## 實務上檢視 VBC {#inspecting-vbc}
+
+| 目標 | 命令 | 備註 |
+|---|---|---|
+| 直接於 Tier 0 VBC 直譯器執行 | `verum run --interp src/main.vr` | 略過 LLVM 程式碼生成，達成亞秒級編輯與執行循環 |
+| 檢查編譯器的 VBC 格式版本與封存檔相容性 | `verum vbc-version` | 印出作用中的 VBC 結構描述／格式版本 |
+| 量測各編譯階段耗時（包含 VBC 降階） | `verum build --timings` | 細分剖析、型別檢查、VBC 降階與 LLVM 程式碼生成時間 |
+| 檢視 CBGR 參考層級提升決策 | `verum analyze --escape` | 顯示哪些 `&T` 參考從 `Ref` 提升至 `RefChecked` |
 
 ## 操作碼對映表 {#opcode-map}
 

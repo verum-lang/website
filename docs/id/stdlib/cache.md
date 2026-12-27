@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types memiliki cakupan interpreter khusus regresi atas CacheValue, CacheTtl, dan CacheError; round-trip adaptor memori dan Redis masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/cache"
-canonicalSha256: "080679c941f996b3"
+canonicalSha256: "7a9970084542b39d"
 slug: "/id/docs/stdlib/cache"
 ---
 
@@ -74,6 +74,16 @@ async fn session_flow() -> Result<(), CacheError> {
     Result.Ok(())
 }
 ```
+
+## Memilih pola caching {#choosing-a-caching-pattern}
+
+| Kebutuhan | API | Catatan |
+|---|---|---|
+| Menyimpan string UTF-8 atau payload JSON di cache | `get_text` / `set_text` dengan `CacheTtl` | Menerima `TextValue` maupun `Bytes` UTF-8 saat membaca |
+| Menyimpan blob biner mentah di cache | `get_bytes` / `set_bytes` | Menghindari overhead validasi UTF-8 |
+| Penghitung pembatas laju (*rate-limit*) atau hit atomik | `cache.incr_by(&key, delta)` | Mengembalikan penghitung `Int` bertanda yang diperbarui |
+| Baca-sekali untuk mengonsumsi dan menghapus | `get_and_delete` | Berguna untuk token sekali pakai atau cache nonce |
+| Perintah Redis khusus backend (`SADD`, stream, pub/sub) | `cache.client()` + `core.redis.commands` | Turun dengan bersih tanpa melewati pengelolaan koneksi |
 
 ## Tata letak modul {#module-layout}
 

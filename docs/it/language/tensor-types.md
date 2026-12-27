@@ -4,7 +4,7 @@ title: "Tipi tensore"
 description: "Letterali tensore su CPU, inferenza delle forme e diagnostica anticipata per l'aritmetica elemento per elemento."
 locale: "it"
 canonicalId: "language/tensor-types"
-canonicalSha256: "4032927a6178c01a"
+canonicalSha256: "423b1b7a3eed0d84"
 slug: "/it/docs/language/tensor-types"
 ---
 
@@ -35,6 +35,16 @@ fn main() -> Int {
     if x + y + z == 32.0 { 0 } else { 1 }
 }
 ```
+
+## Riferimento rapido alle operazioni sui tensori {#tensor-ops-reference}
+
+| Operazione | Regola di forma | Esempio | Diagnostica in caso di mancata corrispondenza |
+|---|---|---|---|
+| `+`, `-`, `*`, `/` elemento per elemento | Broadcasting allineato a destra; la dimensione `1` si espande | `[2,3] * [3] → [2,3]` | `E405` su estensioni incompatibili &gt; 1 |
+| Moltiplicazione di matrici | Contrae la dimensione interna | `[2,3] × [3,4] → [2,4]` | Mancata corrispondenza della forma prima dell'esecuzione |
+| Riduzione per asse | Elimina l'asse ridotto | `[2,3] → [2]` | Asse fuori dai limiti del rango |
+| Reshape | Preserva il numero totale di elementi | `[2,3] → [6]` | Mancata corrispondenza del numero di elementi |
+| Letterale riempito di zeri | `{}` vuoto inizializza tutti gli elementi a `0.0` | `tensor<2,3> Float32 {}` | Rango &gt; 8 rifiutato |
 
 ## Aritmetica delle forme {#shape-arithmetic}
 

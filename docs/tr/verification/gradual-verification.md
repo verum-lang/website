@@ -4,7 +4,7 @@ title: Kademeli Doğrulama
 description: "Verum dokümantasyonu: Kademeli Doğrulama."
 locale: "tr"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "ffba309da42b105c"
+canonicalSha256: "bb12a24f5e0010f3"
 slug: "/tr/docs/verification/gradual-verification"
 ---
 
@@ -20,6 +20,17 @@ kanıtlanmasını istediğinizi (yani *amacı*) siz seçersiniz; tekniği (yani
 *uygulamayı*) derleyici seçer. Bu sayede yerleşik çözücü kullanıcı kodunu
 değiştirmeden gelişebilir ve tek bir proje dosya dosya stratejileri
 harmanlayabilir.
+
+## Başlangıç stratejisi seçimi {#choosing-a-starting-strategy}
+
+Çoğu proje kod olgunlaştıkça merdivenin dört basamağını tırmanır:
+
+| Aşama | Öznitelik | Elde edilen | Tipik kullanım |
+|---|---|---|---|
+| 1. Prototip | `@verify(runtime)` | Dinamik doğrulama denetimleri, sıfır SMT derleme ek yükü | Keşif betikleri ve deneme dalları |
+| 2. Günlük kod | `@verify(static)` | Tür denetimi, CBGR çözümlemesi ve hızlı yapısal denetimler | Uygulama mantığı için varsayılan |
+| 3. Çekirdek değişmezler | `@verify(formal)` | `requires`/`ensures` ve iyileştirmelerin yetki yönlendirmeli SMT kanıtı | Alan değişmezleri, ayrıştırıcılar, durum makineleri |
+| 4. Kritik güvence | `@verify(thorough)` / `reliable` / `certified` | Portföy çözücü yarışı, çapraz çözücü uzlaşması ve çekirdekçe yeniden denetlenmiş sertifikalar | Kripto ilkelleri, ayırıcılar, güvenlik çekirdekleri |
 
 ## İki katmanlı mimari {#two-layer-architecture}
 

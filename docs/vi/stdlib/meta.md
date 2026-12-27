@@ -6,7 +6,7 @@ status: partial
 status_detail: "Tuân thủ trên trình thông dịch bao phủ các bề mặt dữ liệu thuần trên core.meta (một phần trên attribute, quote, span, token và contexts; chỉ hồi quy trên mod, reflection, tactic, oracle, diakrisis_attrs và framework_hygiene). Các bộ điều phối ngữ cảnh do trình biên dịch cung cấp thực thi bên trong bộ đánh giá meta tại thời điểm biên dịch của trình biên dịch thay vì thư viện runtime độc lập."
 locale: "vi"
 canonicalId: "stdlib/meta"
-canonicalSha256: "87af4e31cd9b388e"
+canonicalSha256: "eda488b4008ee964"
 slug: "/vi/docs/stdlib/meta"
 ---
 
@@ -64,6 +64,17 @@ Các năng lực meta được phân tầng từ tính toán thuần túy đến
   `StageInfo`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`,
   và `MetaBench` hỗ trợ ghi nhớ kết quả, phân tầng N cấp, tìm kiếm cơ sở mã,
   kiểm tra lược đồ và đo hiệu năng tại thời điểm biên dịch.
+
+### Chọn ngữ cảnh meta phù hợp {#choosing-a-meta-context}
+
+| Tác vụ bên trong `meta fn` | Ngữ cảnh (`core.meta.contexts`) | Các thao tác tiêu biểu |
+|---|---|---|
+| Kiểm tra các trường struct, biến thể enum hoặc bố cục bộ nhớ | `TypeInfo` | `name_of<T>()`, `fields_of<T>()`, `variants_of<T>()` |
+| Phân tích cú pháp hoặc duyệt cú pháp đầu vào | `AstAccess` | Phân tích luồng token thành các handle AST mờ đục |
+| Tạo định danh cục bộ không xung đột | `Hygiene` | `Hygiene.gensym("guard")` |
+| Phát ra lỗi, cảnh báo hoặc gợi ý sửa lỗi tại thời điểm biên dịch | `CompileDiag` | Chẩn đoán có cấu trúc neo vào `MetaSpan` |
+| Nhúng hoặc xác thực tệp và lược đồ tại thời điểm dựng | `BuildAssets`, `Schema`, `ProjectInfo` | Nạp tài nguyên chỉ đọc và truy vấn tệp kê khai |
+| Lưu giữ trạng thái xuyên suốt các lượt đánh giá phân tầng | `MacroState`, `StageInfo`, `MetaRuntime` | Ghi nhớ kết quả và điều khiển phân tầng N cấp |
 
 ### Tính đẳng cấu với ngữ cảnh runtime {#isomorphism-with-runtime-contexts}
 

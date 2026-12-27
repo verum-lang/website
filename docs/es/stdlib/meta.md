@@ -6,7 +6,7 @@ status: partial
 status_detail: "La conformidad del intérprete cubre las superficies de datos puras en todo core.meta (partial en attribute, quote, span, token y contexts; regression-only en mod, reflection, tactic, oracle, diakrisis_attrs y framework_hygiene). Los despachadores de contextos proporcionados por el compilador se ejecutan dentro del evaluador meta en tiempo de compilación del compilador y no como bibliotecas de tiempo de ejecución independientes."
 locale: "es"
 canonicalId: "stdlib/meta"
-canonicalSha256: "87af4e31cd9b388e"
+canonicalSha256: "eda488b4008ee964"
 slug: "/es/docs/stdlib/meta"
 ---
 
@@ -68,6 +68,17 @@ herramientas completas de compilación:
   `StageInfo`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`
   y `MetaBench` dan soporte a memorización, programación multietapa de N niveles,
   búsqueda en la base de código, validación de esquemas y perfilado en tiempo de compilación.
+
+### Elección de un contexto meta {#choosing-a-meta-context}
+
+| Tarea dentro de una `meta fn` | Contexto (`core.meta.contexts`) | Operaciones típicas |
+|---|---|---|
+| Inspeccionar campos de registro, variantes de enumerado o disposición en memoria | `TypeInfo` | `name_of<T>()`, `fields_of<T>()`, `variants_of<T>()` |
+| Analizar o recorrer sintaxis entrante | `AstAccess` | Analizar flujos de tokens en manejadores opacos de AST |
+| Generar identificadores locales sin colisiones | `Hygiene` | `Hygiene.gensym("guard")` |
+| Emitir errores, advertencias o sugerencias de corrección en tiempo de compilación | `CompileDiag` | Diagnósticos estructurados anclados a `MetaSpan` |
+| Incrustar o validar archivos y esquemas en tiempo de compilación | `BuildAssets`, `Schema`, `ProjectInfo` | Carga de recursos en solo lectura y consultas del manifiesto |
+| Persistir estado entre evaluaciones por etapas | `MacroState`, `StageInfo`, `MetaRuntime` | Memorización y control de programación multietapa de N niveles |
 
 ### Isomorfismo con los contextos en tiempo de ejecución {#isomorphism-with-runtime-contexts}
 

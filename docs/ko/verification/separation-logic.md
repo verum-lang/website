@@ -5,7 +5,7 @@ description: "정확한 힙 소유권, 지원되는 분리 단언, 그리고 SMT
 slug: "/ko/docs/verification/separation-logic"
 locale: "ko"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "633eab5373c16936"
+canonicalSha256: "774681d31bbe1d26"
 ---
 
 # 분리 논리 {#separation-logic}
@@ -20,6 +20,15 @@ Verum의 SMT 분리 인코더는 힙 단언들 사이의 함의(implication)를 
 이 인코더 자체만으로 함수 본문의 실행을 검증하거나 커널이 검사한 증명을
 생성하지는 않습니다. 메모리 안전성 주장에 필요한 근거를 선택할 때 이 구분이
 중요합니다.
+
+## Verum 표준 라이브러리 및 검증 계층과의 관계 {#relationship-to-stdlib}
+
+| 계층 | 위치 | 제공 기능 |
+|---|---|---|
+| 대수적 분리 논리 모델 | [`core.logic.separation`](/ko/docs/stdlib/logic) | 사용자 도구와 테스트를 위한 순수 Verum 데이터 타입(`HeapAssertion`, 분리 논리곱, 프레임 규칙 모델) |
+| SMT 함의 인코더(이 페이지) | `verum_smt::separation_logic::SepLogicEncoder` | `PartialHeap` 단언에 대한 자동화된 솔버 검사(`Valid` / `Invalid` / `Unknown`) |
+| 프로그램 수준 힙 삼중항 | `verum_verification::separation_logic::verify_triple` | 동일한 공간 대수에 대한 단일 명시적 힙 명령 검사 |
+| 신뢰할 수 있는 증명 수용 | `verum_kernel` | 인증된 증명 주장에 필요한 독립적인 커널 재검사 |
 
 ## 힙 단언 {#heap-assertions}
 

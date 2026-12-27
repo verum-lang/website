@@ -4,7 +4,7 @@ title: "네 가지 매크로 종류"
 description: "Verum의 파생, 속성, 함수형, 선언적 매크로 — 구문, 입력, 문법 프래그먼트 및 컴파일러 지원을 설명합니다."
 locale: "ko"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "f25d4d39cfd86a3e"
+canonicalSha256: "63bd2d6e93d61b0f"
 slug: "/ko/docs/language/meta/macro-kinds"
 ---
 
@@ -18,6 +18,16 @@ Verum은 네 가지 컴파일 타임 매크로 형식 전반에 걸쳐 통일된
 | **속성(Attribute)** | 항목에 `@name(args)` | 선언 속성 또는 `meta fn` 핸들러 | 어노테이션이 달린 / 변환된 항목 |
 | **함수형(Function-like)** | `@name(...)`, `@name[...]`, `@name{...}` | 컴파일러 메타 함수 또는 `meta fn` | 표현식, 문장 또는 항목 |
 | **선언적(Declarative)** | `@name(...)` | `meta name(params) { pattern => expr }` | 패턴으로 재작성된 표현식 |
+
+## 현재 종단 간 지원 vs 진단 항목 {#macro-support-matrix}
+
+| 형식 | 현재 컴파일러 상태 | 비고 |
+|---|---|---|
+| 내장 `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` | 일반 소스 및 프로젝트 빌드에서 종단 간 지원 | `Ord`와 `Default`는 프로젝트 빌드에서 추가로 확장됩니다 |
+| `@derive(...)`를 통해 호출되는 사용자 정의 `@derive_macro("Name")` | `MetaRegistryPhase`에 등록됨; 일반 소스 경로에서는 `W0507` 경고 발생 | 이식 가능한 소스 컴파일이 필요한 경우 명시적 `implement` 블록을 사용하십시오 |
+| 내장 선언 속성 (`@verify`, `@repr`, `@cfg`, `@inline`, `@extern`, `@arch_module`) | 파서, 검증, 타입 검사 및 코드 생성 전반에서 종단 간 지원 | 컴파일러의 속성 레지스트리를 기준으로 검사됩니다 |
+| 내장 표현식 메타 함수 (`@cfg(...)`, `@file()`, `@line()`, …) | 구현된 목록 항목에 대해 종단 간 지원 | 메타 함수 레지스트리의 미구현 항목은 호출 지점에서 깔끔하게 거부됩니다 |
+| 사용자 정의 속성 / 함수형 / 선언적 `meta` 매크로 | 메타 평가기에서 파싱 및 스테이징됨 | 현재 컴파일 타임 컨텍스트 매트릭스는 [메타프로그래밍 개요](./overview)를 확인하십시오 |
 
 ## 파생 매크로 {#derive-macros}
 

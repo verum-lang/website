@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types는 StorageError 및 PresignMethod에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, S3 클라이언트 및 SigV4 서명 스위트는 INVENTORY.md에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/storage"
-canonicalSha256: "5a33a2f079d375f6"
+canonicalSha256: "0241d1fe05fda2ae"
 slug: "/ko/docs/stdlib/storage"
 ---
 
@@ -55,6 +55,31 @@ async fn upload_and_share<C: HttpClient>(http: C) -> Result<Text, StorageError> 
     // 4. 동기식 로컬 SigV4 사전 서명 GET URL (15분간 유효).
     let presign_opts = presign_options_get(900)?;
     store.presign(&"releases/v1/notes.txt", &presign_opts)
+}
+```
+
+### `list()`로 페이지네이션하기 {#paginating-list}
+
+`Maybe.None`이 될 때까지 `page.next_token`을 `ListOptions.continuation_token`에 다시 전달하여 접두사 아래의 모든 페이지를 순회합니다:
+
+```verum
+mount core.storage.{ListOptions, ObjectStore, StorageError};
+
+async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, StorageError> {
+    let mut total = 0;
+    let mut token: Maybe<Text> = Maybe.None;
+    loop {
+        let mut opts = ListOptions.new(1000)?;
+        opts.prefix = Maybe.Some(prefix.clone());
+        opts.continuation_token = token;
+        let page = store.list(&opts).await?;
+        total = total + page.objects.len();
+        match page.next_token {
+            Maybe.Some(next) => { token = Maybe.Some(next); }
+            Maybe.None => break,
+        }
+    }
+    Result.Ok(total)
 }
 ```
 

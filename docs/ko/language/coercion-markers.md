@@ -1,9 +1,10 @@
 ---
+sidebar_position: 35
 title: 강제 변환 마커
 description: 타입이 컴파일러의 교차 타입 강제 변환에 참여하는 방법 — 그리고 컨테이너가 절대 참여해서는 안 되는 이유.
 locale: "ko"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "d25a0d1299b77612"
+canonicalSha256: "3d8b4d288c969b22"
 slug: "/ko/docs/language/coercion-markers"
 ---
 
@@ -48,6 +49,14 @@ takes_int(Fd(7))   // 8
 `Indexable` 역시 `core/base/coercion.vr`에 존재하지만 **선언적 마커일 뿐**입니다 —
 단일화기가 이를 읽지 않으며, 구현하더라도 컴파일러의 강제 변환 동작이 유발되지
 않습니다. 인덱싱(`xs[i]`)은 이 마커 없이도 동작합니다.
+
+## 마커를 구현하지 말아야 하는 경우 {#when-not-to-implement}
+
+| 시나리오 | 권장 조치 | 이유 |
+|---|---|---|
+| 실수로 섞이는 것을 방지해야 하는 도메인 래퍼 (`UserId` vs `OrderId`) | `IntCoercible`을 구현하지 **않음** | `Int`로 다시 합쳐지는 대신 타입 수준의 구분을 유지합니다 |
+| 고수준 네트워크 또는 I/O 핸들 (`TcpStream`, `File`) | `BytewiseFfi`를 구현하지 **않음** | 평탄하게 패킹된 C 구조체 바이트 미러만 `[Byte]`와 단일화할 수 있습니다 |
+| 런타임 변환이 필요한 제네릭 컨테이너 | `ArrayCoercible` 대신 `From` / `Into` 구현 | 마커는 단일화를 안내할 뿐 런타임 변환 로직을 합성하지 않습니다 |
 
 ## 중요한 규칙 {#the-rule-that-matters}
 

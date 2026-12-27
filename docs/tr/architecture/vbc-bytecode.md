@@ -4,7 +4,7 @@ title: VBC Bayt Kodu
 description: "Verum belgeleri: VBC Bayt Kodu."
 locale: "tr"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "3bb0d167c9a43d88"
+canonicalSha256: "826527be07dd72cf"
 slug: "/tr/docs/architecture/vbc-bytecode"
 ---
 
@@ -31,6 +31,15 @@ ucu onu LLVM IR'ye indirger (Katman 1). Aynı modül biçimi, MLIR
    işlemine sildiği işlem kodlarına sahiptir.
 5. **Taşınabilir** — dağıtım için serileştirilebilir (derlenmiş `.vbca`
    arşivleri VBC + üst veri + isteğe bağlı kanıt sertifikalarını taşır).
+
+## VBC'yi uygulamada inceleme {#inspecting-vbc}
+
+| Amaç | Komut | Notlar |
+|---|---|---|
+| Doğrudan Katman 0 VBC yorumlayıcısı üzerinde çalıştırın | `verum run --interp src/main.vr` | Saniye altı düzenle-çalıştır döngüleri için LLVM kod üretimini atlar |
+| Derleyicinin VBC biçim sürümünü ve arşiv uyumluluğunu denetleyin | `verum vbc-version` | Etkin VBC şema/biçim sürümünü yazdırır |
+| Aşama bazlı derleme sürelerini ölçün (VBC indirgeme dahil) | `verum build --timings` | Ayrıştırma, tür denetimi, VBC indirgeme ve LLVM kod üretimini dökümler |
+| CBGR referans katmanı yükseltme kararlarını inceleyin | `verum analyze --escape` | Hangi `&T` referanslarının `Ref`'ten `RefChecked`'a yükseltildiğini gösterir |
 
 ## İşlem kodu haritası {#opcode-map}
 

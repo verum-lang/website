@@ -1,9 +1,10 @@
 ---
+sidebar_position: 35
 title: 強制変換マーカー
 description: "型がコンパイラの型間強制変換へオプトインする方法と、コンテナを決してオプトインさせてはならない理由。"
 locale: "ja"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "d25a0d1299b77612"
+canonicalSha256: "3d8b4d288c969b22"
 slug: "/ja/docs/language/coercion-markers"
 ---
 
@@ -39,6 +40,14 @@ takes_int(Fd(7))   // 8
 `ArrayCoercible` は型の互換性を確立するものです。これを実装しても、コンテナの実行時変換が提供されたり、既存の値の格納形式が変わったりするわけではありません。サポートされている[配列からリストへの戻り値変換](./types.md#returning-an-array-as-a-list)は、関数またはクロージャの戻り境界で割り当てとコピーを行います。他の使用箇所では、それぞれ固有の変換サポートが必要です。
 
 `Indexable` も `core/base/coercion.vr` に存在しますが、これは**宣言的なマーカーにすぎず**、単一化器はこれを読み取りません。実装してもコンパイラの強制変換挙動は一切発生しません。添字アクセス（`xs[i]`）はこれなしでも動作します。
+
+## マーカーを実装すべきでない場面 {#when-not-to-implement}
+
+| シナリオ | 推奨される対応 | 理由 |
+|---|---|---|
+| 誤った混同を防ぎたいドメインラッパー（`UserId` と `OrderId` など） | `IntCoercible` を実装**しない** | `Int` に縮退させず、型レベルの区別を維持するため |
+| 高レベルなネットワークまたは I/O ハンドル（`TcpStream`、`File`） | `BytewiseFfi` を実装**しない** | `[Byte]` と単一化できるのは、フラットなパック済み C 構造体のバイトミラーのみ |
+| 実行時変換を必要とするジェネリックコンテナ | `ArrayCoercible` ではなく `From` / `Into` を実装する | マーカーは単一化を導くものであり、実行時変換ロジックを自動生成しないため |
 
 ## 重要なルール {#the-rule-that-matters}
 

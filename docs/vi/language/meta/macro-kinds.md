@@ -4,7 +4,7 @@ title: Bốn loại Macro
 description: Các macro derive, thuộc tính, giống hàm và khai báo trong Verum — cú pháp, đầu vào, phân mảnh văn phạm và mức hỗ trợ của trình biên dịch.
 locale: "vi"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "f25d4d39cfd86a3e"
+canonicalSha256: "63bd2d6e93d61b0f"
 slug: "/vi/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,16 @@ xử lý thời điểm biên dịch đều được khai báo bằng `meta`.
 | **Thuộc tính** | `@name(args)` trên một mục | Thuộc tính khai báo hoặc trình xử lý `meta fn` | Mục được chú thích / biến đổi |
 | **Giống hàm** | `@name(...)`, `@name[...]`, `@name{...}` | Hàm meta của trình biên dịch hoặc `meta fn` | Một biểu thức, câu lệnh hoặc mục |
 | **Khai báo** | `@name(...)` | `meta name(params) { pattern => expr }` | Biểu thức được viết lại theo mẫu |
+
+## Mức hỗ trợ đầy đủ đầu cuối so với được chẩn đoán hiện nay {#macro-support-matrix}
+
+| Dạng macro | Trạng thái trình biên dịch hiện tại | Ghi chú |
+|---|---|---|
+| `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` tích hợp sẵn | Đầy đủ đầu cuối trên cả mã nguồn thông thường và bản dựng dự án | `Ord` và `Default` được mở rộng thêm trong bản dựng dự án |
+| `@derive_macro("Name")` tùy chỉnh được gọi qua `@derive(...)` | Đã đăng ký trong `MetaRegistryPhase`; đường dẫn mã nguồn thông thường cảnh báo `W0507` | Dùng các khối `implement` tường minh khi cần biên dịch mã nguồn khả chuyển |
+| Thuộc tính khai báo tích hợp sẵn (`@verify`, `@repr`, `@cfg`, `@inline`, `@extern`, `@arch_module`) | Đầy đủ đầu cuối qua phân tích cú pháp, xác thực, kiểm tra kiểu và sinh mã | Được kiểm tra đối chiếu với sổ đăng ký thuộc tính của trình biên dịch |
+| Hàm meta biểu thức tích hợp sẵn (`@cfg(...)`, `@file()`, `@line()`, …) | Đầy đủ đầu cuối cho các mục đã triển khai trong danh sách | Các mục chưa triển khai trong sổ đăng ký hàm meta sẽ bị từ chối rõ ràng ngay tại vị trí gọi |
+| Macro `meta` thuộc tính / giống hàm / khai báo tùy chỉnh | Được phân tích cú pháp và phân tầng trong bộ đánh giá meta | Xem [Tổng quan về siêu lập trình](./overview) để biết ma trận ngữ cảnh thời điểm biên dịch hiện tại |
 
 ## Macro derive {#derive-macros}
 

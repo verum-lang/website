@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kesesuaian interpreter mencakup permukaan data murni di seluruh core.meta (parsial pada attribute, quote, span, token, dan contexts; hanya regresi pada mod, reflection, tactic, oracle, diakrisis_attrs, dan framework_hygiene). Dispatcher konteks yang disediakan kompilator dieksekusi di dalam evaluator meta waktu-kompilasi milik kompilator, bukan pustaka runtime mandiri."
 locale: "id"
 canonicalId: "stdlib/meta"
-canonicalSha256: "87af4e31cd9b388e"
+canonicalSha256: "eda488b4008ee964"
 slug: "/id/docs/stdlib/meta"
 ---
 
@@ -69,6 +69,17 @@ penuh:
   `Schema`, `DepGraph`, dan `MetaBench` mendukung memoisasi, staging
   N-tingkat, pencarian basis kode, validasi skema, serta pemrofilan waktu
   kompilasi.
+
+### Memilih konteks meta {#choosing-a-meta-context}
+
+| Tugas di dalam `meta fn` | Konteks (`core.meta.contexts`) | Operasi umum |
+|---|---|---|
+| Menginspeksi bidang struct, varian enum, atau tata letak | `TypeInfo` | `name_of<T>()`, `fields_of<T>()`, `variants_of<T>()` |
+| Mengurai atau menelusuri sintaks yang masuk | `AstAccess` | Mengurai aliran token menjadi pegangan AST buram |
+| Menghasilkan pengidentifikasi lokal yang tidak bertabrakan | `Hygiene` | `Hygiene.gensym("guard")` |
+| Memancarkan galat, peringatan, atau saran perbaikan waktu kompilasi | `CompileDiag` | Diagnostik terstruktur yang ditambatkan ke `MetaSpan` |
+| Menyematkan atau memvalidasi berkas & skema waktu build | `BuildAssets`, `Schema`, `ProjectInfo` | Pemuatan aset hanya-baca dan kueri manifes |
+| Mempertahankan keadaan lintas evaluasi bertahap | `MacroState`, `StageInfo`, `MetaRuntime` | Memoisasi dan kendali staging N-tingkat |
 
 ### Isomorfisme dengan konteks runtime {#isomorphism-with-runtime-contexts}
 

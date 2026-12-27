@@ -5,7 +5,7 @@ description: "Possession exacte du tas, assertions de séparation prises en char
 slug: "/fr/docs/verification/separation-logic"
 locale: "fr"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "633eab5373c16936"
+canonicalSha256: "774681d31bbe1d26"
 ---
 
 # Logique de séparation {#separation-logic}
@@ -20,6 +20,15 @@ L’encodeur de séparation SMT de Verum vérifie des implications entre asserti
 sur le tas. Il ne vérifie pas, à lui seul, l’exécution d’un corps de fonction
 et ne produit pas de preuve vérifiée par le noyau. Cette distinction importe
 lors du choix des preuves requises pour une garantie de sûreté mémoire.
+
+## Relation avec la bibliothèque standard et les couches de vérification de Verum {#relationship-to-stdlib}
+
+| Couche | Emplacement | Ce qu’elle fournit |
+|---|---|---|
+| Modèle algébrique de logique de séparation | [`core.logic.separation`](/fr/docs/stdlib/logic) | Types de données Verum purs (`HeapAssertion`, conjonction séparante, modèle de règle de cadre) pour les outils utilisateur et les tests |
+| Encodeur d’implication SMT (cette page) | `verum_smt::separation_logic::SepLogicEncoder` | Vérifications automatisées par solveur (`Valid` / `Invalid` / `Unknown`) sur des assertions `PartialHeap` |
+| Triplets sur le tas au niveau programme | `verum_verification::separation_logic::verify_triple` | Vérification d’une unique commande explicite sur le tas avec la même algèbre spatiale |
+| Acceptation de preuve de confiance | `verum_kernel` | Revérification indépendante par le noyau requise pour les revendications de preuves certifiées |
 
 ## Assertions sur le tas {#heap-assertions}
 

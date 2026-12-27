@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc 在解释器下已稳定；core.proof.reflection 在一致性清单中为未验证（unverified）；contracts_old、tactics 与 kernel_bridge 尚未经过审计（unaudited）。运行时证明容器仅保存产物，其本身并不确立逻辑上的认可。"
 locale: "zh"
 canonicalId: "stdlib/proof"
-canonicalSha256: "9fb25fb941f208ec"
+canonicalSha256: "4e4e2b4540ab0824"
 slug: "/zh/docs/stdlib/proof"
 ---
 
@@ -21,6 +21,32 @@ slug: "/zh/docs/stdlib/proof"
 
 标准库中的 `core.verify.kernel_v0` 模型同样独立于原生检查器，不得被解读为生产内核的已验证实现或可靠性证明。
 :::
+
+## 快速开始 {#quick-start}
+
+使用 `core.proof.pcc`（在解释器下已验证为 **stable**）组装一个内容寻址的 `ProofBundle`：
+
+```verum
+mount core.proof.pcc.{
+    bundle_add, bundle_lookup, bundle_size, empty_bundle,
+    goal_hash, proof_certificate,
+};
+
+fn main() {
+    let mut bundle = empty_bundle("0.1.0", "src/math.vr");
+    let key = goal_hash("sha256:sum_nonneg");
+    let cert = proof_certificate(
+        "(assert (>= (+ x y) 0))",
+        "verum-native",
+        "cHJvb2Y=",
+        3,
+        "2026-01-01T00:00:00Z",
+    );
+    bundle = bundle_add(bundle, key.clone(), cert);
+    assert_eq(bundle_size(&bundle), 1);
+    assert(bundle_lookup(&bundle, &key).is_some());
+}
+```
 
 ## 模块总览 {#module-map}
 

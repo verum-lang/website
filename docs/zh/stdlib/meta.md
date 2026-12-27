@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试覆盖 core.meta 的纯数据接口（attribute、quote、span、token 和 contexts 为 partial；mod、reflection、tactic、oracle、diakrisis_attrs 和 framework_hygiene 为 regression-only）。编译器提供的上下文分派器在编译器的编译期元求值器内部执行，而非作为独立运行时库。"
 locale: "zh"
 canonicalId: "stdlib/meta"
-canonicalSha256: "87af4e31cd9b388e"
+canonicalSha256: "eda488b4008ee964"
 slug: "/zh/docs/stdlib/meta"
 ---
 
@@ -48,6 +48,17 @@ slug: "/zh/docs/stdlib/meta"
 - **第 2 级 — 语法与卫生性**：`AstAccess`、`Hygiene`、`TokenStream` 与 `quote { ... }` 以卫生（hygienic）的方式解析、变换、格式化并发出 Verum 代码。
 - **第 3 级 — 构建资源与诊断**：`BuildAssets` 以只读方式加载项目文件；`CompileDiag` 发出错误、警告、说明及结构化修复建议。
 - **第 4 级 — 元运行时、分阶段与工具链**：`MetaRuntime`、`MacroState`、`StageInfo`、`CodeSearch`、`ProjectInfo`、`SourceMap`、`Schema`、`DepGraph` 和 `MetaBench` 支持记忆化缓存、N 级分阶段计算、代码库检索、Schema 校验以及编译期性能剖析。
+
+### 选择元上下文 {#choosing-a-meta-context}
+
+| `meta fn` 内的任务 | 上下文（`core.meta.contexts`） | 典型操作 |
+|---|---|---|
+| 检查记录字段、枚举变体或内存布局 | `TypeInfo` | `name_of<T>()`、`fields_of<T>()`、`variants_of<T>()` |
+| 解析或遍历传入语法 | `AstAccess` | 将 Token 流解析为不透明 AST 句柄 |
+| 生成互不冲突的局部标识符 | `Hygiene` | `Hygiene.gensym("guard")` |
+| 发出编译期错误、警告或修复建议 | `CompileDiag` | 锚定至 `MetaSpan` 的结构化诊断信息 |
+| 嵌入或校验构建期文件与 Schema | `BuildAssets`、`Schema`、`ProjectInfo` | 只读资源加载与清单查询 |
+| 跨分阶段求值持久化状态 | `MacroState`、`StageInfo`、`MetaRuntime` | 记忆化缓存与 N 级分阶段控制 |
 
 ### 与运行时上下文的同构性 {#isomorphism-with-runtime-contexts}
 

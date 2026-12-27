@@ -5,7 +5,7 @@ description: "厳密なヒープ所有権、サポートされる分離表明、
 slug: "/ja/docs/verification/separation-logic"
 locale: "ja"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "633eab5373c16936"
+canonicalSha256: "774681d31bbe1d26"
 ---
 
 # 分離論理 {#separation-logic}
@@ -18,6 +18,15 @@ points-to 表明は 1 つのセルを所有し、分離連言（separating conju
 Verum の SMT 分離エンコーダは、ヒープ表明間の含意関係（帰結）を検査します。
 それ自体は、関数本体の実行を検証したり、カーネル検査済みの証明を生成したりするものではありません。
 この区別は、メモリ安全性に関する主張に必要な証拠を選択する際に重要になります。
+
+## Verum の stdlib および検証層との関係 {#relationship-to-stdlib}
+
+| 層 | 場所 | 提供される機能 |
+|---|---|---|
+| 代数的分離論理モデル | [`core.logic.separation`](/ja/docs/stdlib/logic) | ユーザーツールやテスト向けの純粋 Verum データ型（`HeapAssertion`、分離連言、フレーム規則モデル） |
+| SMT 帰結判定エンコーダ（本ページ） | `verum_smt::separation_logic::SepLogicEncoder` | `PartialHeap` 表明に対する自動ソルバー検査（`Valid` / `Invalid` / `Unknown`） |
+| プログラムレベルのヒープトリプル | `verum_verification::separation_logic::verify_triple` | 同じ空間代数を用いた単一の明示的ヒープコマンドの検査 |
+| 信頼された証明受容 | `verum_kernel` | 保証付き（certified）証明の主張に必要な独立したカーネル再検査 |
 
 ## ヒープ表明 {#heap-assertions}
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types có độ bao phủ trình thông dịch chỉ hồi quy trên CacheValue, CacheTtl và CacheError; các lượt khứ hồi bộ điều hợp bộ nhớ và Redis vẫn chưa được xác minh."
 locale: "vi"
 canonicalId: "stdlib/cache"
-canonicalSha256: "080679c941f996b3"
+canonicalSha256: "7a9970084542b39d"
 slug: "/vi/docs/stdlib/cache"
 ---
 
@@ -70,6 +70,16 @@ async fn session_flow() -> Result<(), CacheError> {
     Result.Ok(())
 }
 ```
+
+## Chọn mẫu bộ nhớ đệm phù hợp {#choosing-a-caching-pattern}
+
+| Nhu cầu | API | Ghi chú |
+|---|---|---|
+| Lưu đệm chuỗi UTF-8 hoặc tải trọng JSON | `get_text` / `set_text` với `CacheTtl` | Chấp nhận cả `TextValue` lẫn `Bytes` UTF-8 khi đọc |
+| Lưu đệm khối dữ liệu nhị phân thô | `get_bytes` / `set_bytes` | Tránh chi phí phụ trội cho việc kiểm tra tính hợp lệ UTF-8 |
+| Bộ đếm giới hạn tốc độ hoặc lượt truy cập nguyên tử | `cache.incr_by(&key, delta)` | Trả về bộ đếm `Int` có dấu đã cập nhật |
+| Đọc một lần rồi xóa ngay (consume-and-evict) | `get_and_delete` | Hữu ích cho token dùng một lần hoặc bộ nhớ đệm nonce |
+| Các lệnh Redis đặc thù theo backend (`SADD`, streams, pub/sub) | `cache.client()` + `core.redis.commands` | Hạ tầng xuống trực tiếp một cách gọn gàng mà không bỏ qua quản lý kết nối |
 
 ## Bố cục mô-đun {#module-layout}
 

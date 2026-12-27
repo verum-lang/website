@@ -29,6 +29,32 @@ checker and must not be interpreted as a verified implementation or soundness
 proof of the production kernel.
 :::
 
+## Quick start {#quick-start}
+
+Assemble a content-addressed `ProofBundle` using `core.proof.pcc` (verified **stable** under the interpreter):
+
+```verum
+mount core.proof.pcc.{
+    bundle_add, bundle_lookup, bundle_size, empty_bundle,
+    goal_hash, proof_certificate,
+};
+
+fn main() {
+    let mut bundle = empty_bundle("0.1.0", "src/math.vr");
+    let key = goal_hash("sha256:sum_nonneg");
+    let cert = proof_certificate(
+        "(assert (>= (+ x y) 0))",
+        "verum-native",
+        "cHJvb2Y=",
+        3,
+        "2026-01-01T00:00:00Z",
+    );
+    bundle = bundle_add(bundle, key.clone(), cert);
+    assert_eq(bundle_size(&bundle), 1);
+    assert(bundle_lookup(&bundle, &key).is_some());
+}
+```
+
 ## Module map
 
 | Submodule | Role | Key items |

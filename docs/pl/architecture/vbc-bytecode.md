@@ -4,7 +4,7 @@ title: "Kod bajtowy VBC"
 description: "Dokumentacja Verum: Kod bajtowy VBC."
 locale: "pl"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "3bb0d167c9a43d88"
+canonicalSha256: "826527be07dd72cf"
 slug: "/pl/docs/architecture/vbc-bytecode"
 ---
 
@@ -30,6 +30,15 @@ SPIR-V / Metal.
    które generator kodu wymazuje do identyczności w kompilacjach wydaniowych.
 5. **Przenośność** — możliwość serializacji na potrzeby dystrybucji (skompilowane
    archiwa `.vbca` przenoszą VBC + metadane + opcjonalne certyfikaty dowodów).
+
+## Inspekcja VBC w praktyce {#inspecting-vbc}
+
+| Cel | Polecenie | Uwagi |
+|---|---|---|
+| Bezpośrednie wykonanie w interpreterze VBC Poziomu 0 | `verum run --interp src/main.vr` | Pomija generację kodu LLVM, zapewniając podsekundowy cykl edycja–uruchomienie |
+| Sprawdzenie wersji formatu VBC kompilatora i zgodności archiwów | `verum vbc-version` | Wypisuje aktywną wersję schematu/formatu VBC |
+| Pomiar czasów poszczególnych faz kompilacji (w tym obniżania do VBC) | `verum build --timings` | Rozbija czasy na parsowanie, sprawdzanie typów, obniżanie do VBC i generację kodu LLVM |
+| Inspekcja decyzji o promocji poziomów referencji CBGR | `verum analyze --escape` | Pokazuje, które referencje `&T` są promowane z `Ref` do `RefChecked` |
 
 ## Mapa kodów operacji {#opcode-map}
 

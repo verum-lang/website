@@ -4,7 +4,7 @@ title: "Kiểu tensor"
 description: "Literal tensor trên CPU, suy luận hình dạng và chẩn đoán sớm cho phép toán theo phần tử."
 locale: "vi"
 canonicalId: "language/tensor-types"
-canonicalSha256: "4032927a6178c01a"
+canonicalSha256: "423b1b7a3eed0d84"
 slug: "/vi/docs/language/tensor-types"
 ---
 
@@ -35,6 +35,16 @@ fn main() -> Int {
     if x + y + z == 32.0 { 0 } else { 1 }
 }
 ```
+
+## Tham chiếu nhanh các phép toán tensor {#tensor-ops-reference}
+
+| Phép toán | Quy tắc hình dạng | Ví dụ | Chẩn đoán khi không khớp |
+|---|---|---|---|
+| Theo từng phần tử `+`, `-`, `*`, `/` | Lan truyền căn phải; kích thước `1` mở rộng theo | `[2,3] * [3] → [2,3]` | `E405` khi các kích thước &gt; 1 không tương thích |
+| Nhân ma trận | Thu gọn chiều bên trong | `[2,3] × [3,4] → [2,4]` | Không khớp hình dạng trước khi thực thi |
+| Thu gọn theo trục | Loại bỏ trục bị thu gọn | `[2,3] → [2]` | Trục vượt quá giới hạn hạng |
+| Định hình lại (Reshape) | Bảo toàn tổng số phần tử | `[2,3] → [6]` | Không khớp tổng số lượng phần tử |
+| Literal điền số không | Khối `{}` rỗng khởi tạo mọi phần tử bằng `0.0` | `tensor<2,3> Float32 {}` | Từ chối hạng &gt; 8 |
 
 ## Số học hình dạng {#shape-arithmetic}
 

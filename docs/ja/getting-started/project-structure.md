@@ -4,7 +4,7 @@ title: "プロジェクト構造"
 description: "Verum プロジェクトの構造 — ファイル、モジュール、可視性、ワークスペース。"
 locale: "ja"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "566f09f984162119"
+canonicalSha256: "b051493b6be49644"
 slug: "/ja/docs/getting-started/project-structure"
 ---
 
@@ -59,6 +59,10 @@ my-project/src/
 ## `verum.toml` — マニフェスト {#verum-toml-the-manifest}
 
 マニフェストには cog の識別情報と依存関係を記述します。CLI は最初に `Verum.toml` を探索し、見つからない場合は `verum.toml`（現在の `verum new` が生成するファイル名）にフォールバックします。1 つのプロジェクトにつきマニフェストは 1 つだけ配置してください。
+
+:::info{title="core 標準ライブラリと外部依存関係の違い"}
+`core`（Verum の標準ライブラリ）は事前コンパイルされて `verum` ツールチェーンに同梱されているため、外部パッケージをダウンロードすることなく `mount core.*` を使用できます。`verum new` などのテンプレートは互換性マーカーとして `[dependencies]` に `stdlib = "0.1"` を記録する場合がありますが、サードパーティ製 cog はレジストリのバージョン、ローカルの `path` エントリ、または `git` 指定によって解決されます。
+:::
 
 ```toml
 [cog]

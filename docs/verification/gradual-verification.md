@@ -17,6 +17,17 @@ technique (the *implementation*). This lets the in-house solver
 improve without changing user code, and it lets a single project mix
 strategies file by file.
 
+## Choosing a starting strategy {#choosing-a-starting-strategy}
+
+Most projects climb four rungs of the ladder as code matures:
+
+| Stage | Attribute | What you get | Typical use |
+|---|---|---|---|
+| 1. Prototype | `@verify(runtime)` | Dynamic assertion checks, zero SMT compile overhead | Exploratory scripts and spike branches |
+| 2. Everyday code | `@verify(static)` | Type checking, CBGR analysis, and fast structural checks | Default for application logic |
+| 3. Core invariants | `@verify(formal)` | Capability-routed SMT proof of `requires`/`ensures` and refinements | Domain invariants, parsers, state machines |
+| 4. Critical assurance | `@verify(thorough)` / `reliable` / `certified` | Portfolio solver race, cross-solver agreement, and kernel-rechecked certificates | Crypto primitives, allocators, safety kernels |
+
 ## Two-layer architecture
 
 Verification intent in Verum passes through **two distinct layers**.

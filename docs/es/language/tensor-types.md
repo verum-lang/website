@@ -4,7 +4,7 @@ title: Tipos tensor
 description: Literales de tensores en CPU, inferencia de forma y diagnóstico de operaciones elemento a elemento.
 locale: "es"
 canonicalId: "language/tensor-types"
-canonicalSha256: "4032927a6178c01a"
+canonicalSha256: "423b1b7a3eed0d84"
 slug: "/es/docs/language/tensor-types"
 ---
 
@@ -35,6 +35,16 @@ fn main() -> Int {
     if x + y + z == 32.0 { 0 } else { 1 }
 }
 ```
+
+## Referencia rápida de operaciones tensoriales {#tensor-ops-reference}
+
+| Operación | Regla de forma | Ejemplo | Diagnóstico ante discrepancia |
+|---|---|---|---|
+| Elemento a elemento `+`, `-`, `*`, `/` | Difusión alineada a la derecha; el tamaño `1` se expande | `[2,3] * [3] → [2,3]` | `E405` con dimensiones incompatibles &gt; 1 |
+| Multiplicación matricial | Contrae la dimensión interior | `[2,3] × [3,4] → [2,4]` | Discrepancia de forma antes de la ejecución |
+| Reducción por eje | Elimina el eje reducido | `[2,3] → [2]` | Eje fuera de los límites del rango |
+| Remodelado (Reshape) | Conserva el número total de elementos | `[2,3] → [6]` | Discrepancia en el recuento de elementos |
+| Literal relleno de ceros | `{}` vacío inicializa todos los elementos a `0.0` | `tensor<2,3> Float32 {}` | Rango &gt; 8 rechazado |
 
 ## Aritmética de formas {#shape-arithmetic}
 

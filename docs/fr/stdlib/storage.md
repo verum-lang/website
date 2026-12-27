@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types dispose d'une couverture de régression dans l'interpréteur sur StorageError et PresignMethod ; les suites client S3 et signature SigV4 restent non vérifiées dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/storage"
-canonicalSha256: "5a33a2f079d375f6"
+canonicalSha256: "0241d1fe05fda2ae"
 slug: "/fr/docs/stdlib/storage"
 ---
 
@@ -65,6 +65,31 @@ async fn upload_and_share<C: HttpClient>(http: C) -> Result<Text, StorageError> 
     // 4. URL GET présignée SigV4 locale synchrone (valide 15 minutes).
     let presign_opts = presign_options_get(900)?;
     store.presign(&"releases/v1/notes.txt", &presign_opts)
+}
+```
+
+### Paginer avec `list()` {#paginating-list}
+
+Parcourez toutes les pages sous un préfixe en réinjectant `page.next_token` dans `ListOptions.continuation_token` jusqu’à `Maybe.None` :
+
+```verum
+mount core.storage.{ListOptions, ObjectStore, StorageError};
+
+async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, StorageError> {
+    let mut total = 0;
+    let mut token: Maybe<Text> = Maybe.None;
+    loop {
+        let mut opts = ListOptions.new(1000)?;
+        opts.prefix = Maybe.Some(prefix.clone());
+        opts.continuation_token = token;
+        let page = store.list(&opts).await?;
+        total = total + page.objects.len();
+        match page.next_token {
+            Maybe.Some(next) => { token = Maybe.Some(next); }
+            Maybe.None => break,
+        }
+    }
+    Result.Ok(total)
 }
 ```
 

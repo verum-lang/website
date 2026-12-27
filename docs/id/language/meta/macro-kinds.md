@@ -4,7 +4,7 @@ title: Empat Jenis Makro
 description: "Makro derive, atribut, mirip-fungsi, dan deklaratif di Verum — sintaks, masukan, fragmen tata bahasa, dan dukungan kompilator."
 locale: "id"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "f25d4d39cfd86a3e"
+canonicalSha256: "63bd2d6e93d61b0f"
 slug: "/id/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,16 @@ ini; setiap handler waktu-kompilasi dideklarasikan menggunakan `meta`.
 | **Atribut** | `@name(args)` pada item | Atribut deklarasi atau handler `meta fn` | Item yang dianotasi / ditransformasi |
 | **Mirip-fungsi** | `@name(...)`, `@name[...]`, `@name{...}` | Fungsi-meta kompilator atau `meta fn` | Ekspresi, pernyataan, atau item |
 | **Deklaratif** | `@name(...)` | `meta name(params) { pattern => expr }` | Ekspresi yang ditulis ulang berdasarkan pola |
+
+## Didukung ujung-ke-ujung vs didiagnosis saat ini {#macro-support-matrix}
+
+| Bentuk | Status kompilator saat ini | Catatan |
+|---|---|---|
+| `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` bawaan | Ujung-ke-ujung pada sumber biasa & build proyek | `Ord` dan `Default` juga diekspansi dalam build proyek |
+| `@derive_macro("Name")` kustom yang dipanggil melalui `@derive(...)` | Terdaftar di `MetaRegistryPhase`; jalur sumber biasa memberi peringatan `W0507` | Gunakan blok `implement` eksplisit bila kompilasi sumber portabel diperlukan |
+| Atribut deklarasi bawaan (`@verify`, `@repr`, `@cfg`, `@inline`, `@extern`, `@arch_module`) | Ujung-ke-ujung di seluruh pengurai, validasi, pemeriksaan tipe, dan codegen | Diperiksa terhadap registri atribut kompilator |
+| Fungsi-meta ekspresi bawaan (`@cfg(...)`, `@file()`, `@line()`, …) | Ujung-ke-ujung untuk entri daftar yang sudah diimplementasikan | Entri yang belum diimplementasikan di registri fungsi-meta ditolak dengan rapi di situs pemanggilan |
+| Makro `meta` atribut / mirip-fungsi / deklaratif kustom | Diurai dan disiapkan (*staged*) di evaluator meta | Periksa [Ikhtisar metaprogramming](./overview) untuk matriks konteks waktu kompilasi saat ini |
 
 ## Makro derive {#derive-macros}
 

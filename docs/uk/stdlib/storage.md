@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types має регресійне покриття в інтерпретаторі над StorageError і PresignMethod; набори клієнта S3 та підписання SigV4 залишаються неперевіреними в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/storage"
-canonicalSha256: "5a33a2f079d375f6"
+canonicalSha256: "0241d1fe05fda2ae"
 slug: "/uk/docs/stdlib/storage"
 ---
 
@@ -55,6 +55,31 @@ async fn upload_and_share<C: HttpClient>(http: C) -> Result<Text, StorageError> 
     // 4. Синхронний локальний попередньо підписаний URL GET SigV4 (дійсний 15 хвилин).
     let presign_opts = presign_options_get(900)?;
     store.presign(&"releases/v1/notes.txt", &presign_opts)
+}
+```
+
+### Пагінація через `list()` {#paginating-list}
+
+Обійдіть кожну сторінку під префіксом, передаючи `page.next_token` назад у `ListOptions.continuation_token`, доки не отримаєте `Maybe.None`:
+
+```verum
+mount core.storage.{ListOptions, ObjectStore, StorageError};
+
+async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, StorageError> {
+    let mut total = 0;
+    let mut token: Maybe<Text> = Maybe.None;
+    loop {
+        let mut opts = ListOptions.new(1000)?;
+        opts.prefix = Maybe.Some(prefix.clone());
+        opts.continuation_token = token;
+        let page = store.list(&opts).await?;
+        total = total + page.objects.len();
+        match page.next_token {
+            Maybe.Some(next) => { token = Maybe.Some(next); }
+            Maybe.None => break,
+        }
+    }
+    Result.Ok(total)
 }
 ```
 

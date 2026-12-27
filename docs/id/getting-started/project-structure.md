@@ -4,7 +4,7 @@ title: Struktur Proyek
 description: "Anatomi proyek Verum — berkas, modul, visibilitas, dan ruang kerja."
 locale: "id"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "566f09f984162119"
+canonicalSha256: "b051493b6be49644"
 slug: "/id/docs/getting-started/project-structure"
 ---
 
@@ -64,6 +64,10 @@ Hanya tiga hal yang wajib ada: `verum.toml`, `src/`, dan salah satu dari
 Manifes mendeskripsikan identitas dan dependensi cog. CLI
 memeriksa `Verum.toml` terlebih dahulu dan beralih ke `verum.toml` (yang
 saat ini dibuatkan oleh `verum new`). Pertahankan satu manifes per proyek.
+
+:::info{title="Pustaka standar inti vs dependensi eksternal"}
+`core` (pustaka standar Verum) telah dikompilasi sebelumnya dan dibundel di dalam toolchain `verum` — Anda dapat menggunakan `mount core.*` tanpa mengunduh paket eksternal. Templat seperti `verum new` mungkin masih mencatat `stdlib = "0.1"` di dalam `[dependencies]` sebagai penanda kompatibilitas, sementara cog pihak ketiga diselesaikan melalui versi registri, entri `path` lokal, atau koordinat `git`.
+:::
 
 ```toml
 [cog]

@@ -4,7 +4,7 @@ title: 渐进式验证
 description: "Verum 文档：渐进式验证。"
 locale: "zh"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "ffba309da42b105c"
+canonicalSha256: "bb12a24f5e0010f3"
 slug: "/zh/docs/verification/gradual-verification"
 ---
 
@@ -17,6 +17,17 @@ slug: "/zh/docs/verification/gradual-verification"
 Verum 中的验证是**面向语义而非绑定特定后端的**。你选择自己希望证明多少内容（*意图*）；
 编译器选择所使用的技术（*实现*）。这使得自研求解器可以持续演进而不必修改用户代码，
 同时也让单一项目能够按文件粒度混合使用多种策略。
+
+## 选择起始策略 {#choosing-a-starting-strategy}
+
+随着代码逐步成熟，大多数项目会沿着这四个阶梯逐级递进：
+
+| 阶段 | 属性 | 获得的能力 | 典型用途 |
+|---|---|---|---|
+| 1. 原型阶段 | `@verify(runtime)` | 动态断言检查，零 SMT 编译开销 | 探索性脚本与技术验证分支 |
+| 2. 日常代码 | `@verify(static)` | 类型检查、CBGR 分析与快速结构检查 | 应用程序逻辑的默认选项 |
+| 3. 核心不变量 | `@verify(formal)` | 经由能力路由的 `requires`/`ensures` 与精化类型 SMT 证明 | 领域不变量、解析器、状态机 |
+| 4. 关键保障 | `@verify(thorough)` / `reliable` / `certified` | 多求解器组合竞速、跨求解器一致校验以及内核重检证书 | 密码学原语、分配器、安全内核 |
 
 ## 双层架构 {#two-layer-architecture}
 

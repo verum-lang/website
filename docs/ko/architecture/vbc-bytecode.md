@@ -4,7 +4,7 @@ title: "VBC 바이트코드"
 description: "Verum 문서: VBC 바이트코드."
 locale: "ko"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "3bb0d167c9a43d88"
+canonicalSha256: "826527be07dd72cf"
 slug: "/ko/docs/architecture/vbc-bytecode"
 ---
 
@@ -29,6 +29,15 @@ MLIR을 거쳐 PTX / HSACO / SPIR-V / Metal로 로워링되는 GPU 커널도 함
    코드 생성기가 항등 연산으로 소거하는 옵코드를 가집니다.
 5. **이식성** — 배포를 위해 직렬화할 수 있습니다(컴파일된 `.vbca` 아카이브는
    VBC + 메타데이터 + 선택적 증명 인증서를 함께 담습니다).
+
+## 실제로 VBC 살펴보기 {#inspecting-vbc}
+
+| 목표 | 명령 | 비고 |
+|---|---|---|
+| Tier 0 VBC 인터프리터에서 직접 실행 | `verum run --interp src/main.vr` | LLVM 코드 생성을 건너뛰어 1초 미만의 수정-실행 주기를 제공합니다 |
+| 컴파일러의 VBC 포맷 버전과 아카이브 호환성 확인 | `verum vbc-version` | 활성 VBC 스키마/포맷 버전을 출력합니다 |
+| 단계별 컴파일 시간 측정(VBC 로워링 포함) | `verum build --timings` | 파싱, 타입 검사, VBC 로워링 및 LLVM 코드 생성 시간을 세분화해 보여줍니다 |
+| CBGR 참조 티어 승격 결정 검사 | `verum analyze --escape` | 어떤 `&T` 참조가 `Ref`에서 `RefChecked`로 승격되는지 보여줍니다 |
 
 ## 옵코드 맵 {#opcode-map}
 

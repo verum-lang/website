@@ -4,7 +4,7 @@ title: Tensör türleri
 description: CPU tensör değişmezleri, şekil çıkarımı ve eleman bazlı aritmetik için erken tanılamalar.
 locale: "tr"
 canonicalId: "language/tensor-types"
-canonicalSha256: "4032927a6178c01a"
+canonicalSha256: "423b1b7a3eed0d84"
 slug: "/tr/docs/language/tensor-types"
 ---
 
@@ -35,6 +35,16 @@ fn main() -> Int {
     if x + y + z == 32.0 { 0 } else { 1 }
 }
 ```
+
+## Tensör işlemleri hızlı başvurusu {#tensor-ops-reference}
+
+| İşlem | Şekil kuralı | Örnek | Uyuşmazlıkta tanılama |
+|---|---|---|---|
+| Eleman bazlı `+`, `-`, `*`, `/` | Sağdan hizalı yayınlama; boyut `1` genişler | `[2,3] * [3] → [2,3]` | 1'den büyük uyumsuz boyutlarda `E405` |
+| Matris çarpımı | İç boyutu daraltır | `[2,3] × [3,4] → [2,4]` | Yürütmeden önce şekil uyuşmazlığı |
+| Eksen indirgemesi | İndirgenen ekseni düşürür | `[2,3] → [2]` | Eksen derece sınırları dışında |
+| Yeniden şekillendirme | Toplam eleman sayısını korur | `[2,3] → [6]` | Eleman sayısı uyuşmazlığı |
+| Sıfır dolgulu değişmez | Boş `{}` tüm elemanları `0.0` ile başlatır | `tensor<2,3> Float32 {}` | Derece &gt; 8 reddedilir |
 
 ## Şekil aritmetiği {#shape-arithmetic}
 

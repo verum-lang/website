@@ -5,7 +5,7 @@ description: "Possesso esatto dell'heap, asserzioni di separazione supportate e 
 slug: "/it/docs/verification/separation-logic"
 locale: "it"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "633eab5373c16936"
+canonicalSha256: "774681d31bbe1d26"
 ---
 
 # Logica di separazione {#separation-logic}
@@ -22,6 +22,15 @@ asserzioni sull'heap. Da solo, non verifica l'esecuzione del corpo di una
 funzione né produce una prova verificata dal kernel. Questa distinzione
 è importante quando si sceglie l'evidenza necessaria per un'affermazione
 di sicurezza della memoria.
+
+## Relazione con la stdlib e i livelli di verifica di Verum {#relationship-to-stdlib}
+
+| Livello | Posizione | Che cosa fornisce |
+|---|---|---|
+| Modello algebrico di logica di separazione | [`core.logic.separation`](/it/docs/stdlib/logic) | Tipi di dati Verum puri (`HeapAssertion`, congiunzione separante, modello della regola del frame) per strumenti utente e test |
+| Codificatore di implicazione SMT (questa pagina) | `verum_smt::separation_logic::SepLogicEncoder` | Verifiche automatiche del risolutore (`Valid` / `Invalid` / `Unknown`) su asserzioni `PartialHeap` |
+| Triple sull'heap a livello di programma | `verum_verification::separation_logic::verify_triple` | Verifica di un singolo comando esplicito sull'heap sulla stessa algebra spaziale |
+| Accettazione fidata delle prove | `verum_kernel` | Riverifica indipendente da parte del kernel richiesta per le attestazioni di prova certificate |
 
 ## Asserzioni sull'heap {#heap-assertions}
 

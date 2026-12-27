@@ -5,7 +5,7 @@ description: "精确的堆所有权、受支持的分离断言，以及 SMT 蕴�
 slug: "/zh/docs/verification/separation-logic"
 locale: "zh"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "633eab5373c16936"
+canonicalSha256: "774681d31bbe1d26"
 ---
 
 # 分离逻辑 {#separation-logic}
@@ -17,6 +17,15 @@ canonicalSha256: "633eab5373c16936"
 Verum 的 SMT 分离编码器用于检查堆断言之间的蕴含关系。
 它本身既不验证函数体的执行，也不生成经过内核检查的证明。
 在为内存安全主张选择所需证据时，这一区别至关重要。
+
+## 与 Verum 标准库及验证层级的关联 {#relationship-to-stdlib}
+
+| 层级 | 位置 | 提供的能力 |
+|---|---|---|
+| 代数分离逻辑模型 | [`core.logic.separation`](/zh/docs/stdlib/logic) | 面向用户工具与测试的纯 Verum 数据类型（`HeapAssertion`、分离合取、帧规则模型） |
+| SMT 蕴含编码器（本页） | `verum_smt::separation_logic::SepLogicEncoder` | 基于 `PartialHeap` 断言的自动化求解器检查（`Valid` / `Invalid` / `Unknown`） |
+| 程序级堆三元组 | `verum_verification::separation_logic::verify_triple` | 在同一套空间代数上进行单个显式堆命令检查 |
+| 可信证明接纳 | `verum_kernel` | 认证证明主张所需的独立内核重检 |
 
 ## 堆断言 {#heap-assertions}
 

@@ -4,7 +4,7 @@ title: Verifica graduale
 description: "Documentazione di Verum: Verifica graduale."
 locale: "it"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "ffba309da42b105c"
+canonicalSha256: "bb12a24f5e0010f3"
 slug: "/it/docs/verification/gradual-verification"
 ---
 
@@ -20,6 +20,17 @@ quanto vuoi dimostrare (l'*intento*); il compilatore sceglie la tecnica
 (l'*implementazione*). Ciò consente al risolutore interno di migliorare senza
 modificare il codice utente e permette a un singolo progetto di combinare
 strategie diverse file per file.
+
+## Scegliere una strategia iniziale {#choosing-a-starting-strategy}
+
+La maggior parte dei progetti sale quattro gradini della scala man mano che il codice matura:
+
+| Fase | Attributo | Che cosa ottieni | Uso tipico |
+|---|---|---|---|
+| 1. Prototipo | `@verify(runtime)` | Controlli dinamici delle asserzioni, zero overhead SMT in compilazione | Script esplorativi e branch sperimentali |
+| 2. Codice ordinario | `@verify(static)` | Controllo dei tipi, analisi CBGR e controlli strutturali rapidi | Impostazione predefinita per la logica applicativa |
+| 3. Invarianti principali | `@verify(formal)` | Prova SMT instradata per capability di `requires`/`ensures` e raffinamenti | Invarianti di dominio, parser, macchine a stati |
+| 4. Garanzia critica | `@verify(thorough)` / `reliable` / `certified` | Corsa di portafoglio dei risolutori, concordanza incrociata e certificati riverificati dal kernel | Primitive crittografiche, allocatori, kernel critici per la sicurezza |
 
 ## Architettura a due livelli {#two-layer-architecture}
 

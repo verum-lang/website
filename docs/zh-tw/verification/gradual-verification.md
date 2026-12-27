@@ -4,7 +4,7 @@ title: "漸進式驗證"
 description: "Verum 文件：漸進式驗證。"
 locale: "zh-tw"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "ffba309da42b105c"
+canonicalSha256: "bb12a24f5e0010f3"
 slug: "/zh-tw/docs/verification/gradual-verification"
 ---
 
@@ -13,6 +13,17 @@ slug: "/zh-tw/docs/verification/gradual-verification"
 > 單一程式即可橫跨整個驗證光譜——原型開發使用執行期檢查，一般程式碼使用靜態分析，關鍵不變量使用形式化證明，核心則使用經過交叉驗證的認證證明。
 
 Verum 中的驗證是**語意導向，而非綁定特定後端**。您選擇想要證明到什麼程度（*意圖*）；編譯器則選擇採用的技術（*實作*）。這讓內部求解器得以持續演進而不需修改使用者程式碼，也讓單一專案能依檔案混合使用不同策略。
+
+## 選擇起始策略 {#choosing-a-starting-strategy}
+
+隨著程式碼逐漸成熟，大多數專案會依序攀登這四個階梯：
+
+| 階段 | 屬性 | 獲得的保證 | 典型用途 |
+|---|---|---|---|
+| 1. 原型開發 | `@verify(runtime)` | 動態斷言檢查，零 SMT 編譯額外開銷 | 探索性腳本與實驗分支 |
+| 2. 日常程式碼 | `@verify(static)` | 型別檢查、CBGR 分析與快速結構檢查 | 應用程式邏輯的預設值 |
+| 3. 核心不變量 | `@verify(formal)` | 經能力路由的 `requires`/`ensures` 與精化型別 SMT 證明 | 領域不變量、剖析器、狀態機 |
+| 4. 關鍵保證 | `@verify(thorough)` / `reliable` / `certified` | 組合求解器競速、跨求解器一致驗證與核心重檢證書 | 密碼學原語、配置器、安全核心 |
 
 ## 雙層架構 {#two-layer-architecture}
 

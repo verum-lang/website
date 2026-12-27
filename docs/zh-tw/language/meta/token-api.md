@@ -4,7 +4,7 @@ title: "語彙標記串流 API"
 description: "Verum 標準程式庫中內建的 `TokenStream`、`Token`、`Literal`、`TokenGroup`、`MetaSpan`、`CompileDiag` 與 `core.meta.reflection` 型別。"
 locale: "zh-tw"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "b7b12bc8f64cce88"
+canonicalSha256: "eeb2b5af7992047b"
 slug: "/zh-tw/docs/language/meta/token-api"
 ---
 
@@ -20,6 +20,22 @@ slug: "/zh-tw/docs/language/meta/token-api"
 | `core.meta.reflection` | `TypeKind`、`FieldInfo`、`VariantInfo`、`VariantKind`、`GenericParam`、`ProtocolInfo`、`FunctionInfo`、`ParamInfo`、`Visibility`、`FieldOffset` |
 | `core.meta.attribute` | `Attribute`、`AttributeArg`、`MetaAttributeValue`、`CfgPredicate`、`DeriveInfo`、`ReprInfo` |
 | `core.meta.contexts` | 十四個元上下文（`TypeInfo`、`AstAccess`、`CompileDiag`、`Hygiene`、`BuildAssets`、`MetaRuntime`、`MacroState`、`StageInfo`、`CodeSearch`、`ProjectInfo`、`SourceMap`、`Schema`、`DepGraph`、`MetaBench`）、不透明 AST 控制碼（`MetaExpr`、`core.meta.contexts.Type`、`Item`、`Pattern`、`Statement`、`MetaBlock`）與 `ToTokens` |
+
+## 快速開始 {#quick-start}
+
+```verum
+mount core.meta.token.{TokenStream, Delimiter};
+
+fn build_and_inspect_tokens() {
+    let head = TokenStream.ident("point");
+    let parsed = TokenStream.from_str("x + y").unwrap();
+    let grouped = parsed.wrap(Delimiter.Parenthesis);
+    let combined = head + grouped;
+    assert(!combined.is_empty());
+    assert_eq(combined.len(), 2);
+    assert(combined.flatten().len() >= 4);
+}
+```
 
 ## 資料模型 {#the-data-model}
 

@@ -4,7 +4,7 @@ title: Dört Makro Türü
 description: "Verum'da türetme, öznitelik, fonksiyon benzeri ve bildirimsel makrolar — sözdizimi, girdiler, dilbilgisi parçaları ve derleyici desteği."
 locale: "tr"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "f25d4d39cfd86a3e"
+canonicalSha256: "63bd2d6e93d61b0f"
 slug: "/tr/docs/language/meta/macro-kinds"
 ---
 
@@ -20,6 +20,16 @@ işleyicisi `meta` kullanılarak bildirilir.
 | **Öznitelik** | Bir öğe üzerinde `@name(args)` | Bildirim özniteliği veya `meta fn` işleyicisi | Açıklamalı / dönüştürülmüş öğe(ler) |
 | **Fonksiyon benzeri** | `@name(...)`, `@name[...]`, `@name{...}` | Derleyici meta-fonksiyonu veya `meta fn` | Bir ifade, deyim veya öğe |
 | **Bildirimsel** | `@name(...)` | `meta name(params) { pattern => expr }` | Örüntüyle yeniden yazılmış ifade |
+
+## Uçtan uca desteklenenler ve bugün tanılama verilenler {#macro-support-matrix}
+
+| Biçim | Geçerli derleyici durumu | Notlar |
+|---|---|---|
+| Yerleşik `@derive(Clone, PartialEq, Eq, Hash, TypedRow, MysqlTypedRow)` | Sıradan kaynak ve proje derlemelerinde uçtan uca | `Ord` ve `Default` ek olarak proje derlemelerinde genişletilir |
+| `@derive(...)` aracılığıyla çağrılan özel `@derive_macro("Name")` | `MetaRegistryPhase` içinde kaydedilir; sıradan kaynak yolu `W0507` uyarısı verir | Taşınabilir kaynak derlemesi gerektiğinde açık `implement` blokları kullanın |
+| Yerleşik bildirim öznitelikleri (`@verify`, `@repr`, `@cfg`, `@inline`, `@extern`, `@arch_module`) | Ayrıştırıcı, doğrulama, tür denetimi ve kod üretiminde uçtan uca | Derleyicinin öznitelik kayıt defterine karşı denetlenir |
+| Yerleşik ifade meta-fonksiyonları (`@cfg(...)`, `@file()`, `@line()`, …) | Uygulanan liste girdileri için uçtan uca | Meta-fonksiyon kayıt defterindeki uygulanmamış girdiler çağrı noktasında temiz biçimde reddedilir |
+| Özel öznitelik / fonksiyon benzeri / bildirimsel `meta` makroları | Meta değerlendiricide ayrıştırılır ve aşamalandırılır | Geçerli derleme zamanı bağlam matrisi için [Metaprogramlamaya genel bakış](./overview) sayfasına bakın |
 
 ## Türetme makroları {#derive-macros}
 

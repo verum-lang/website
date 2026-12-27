@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタプリタ適合性テストでは core.meta 全体の純粋データサーフェスをカバーしています（attribute、quote、span、token、contexts は partial、mod、reflection、tactic、oracle、diakrisis_attrs、framework_hygiene は regression-only）。コンパイラ提供のコンテキストディスパッチャは、独立したランタイムライブラリではなくコンパイラのコンパイル時メタ評価器内で実行されます。"
 locale: "ja"
 canonicalId: "stdlib/meta"
-canonicalSha256: "87af4e31cd9b388e"
+canonicalSha256: "eda488b4008ee964"
 slug: "/ja/docs/stdlib/meta"
 ---
 
@@ -48,6 +48,17 @@ slug: "/ja/docs/stdlib/meta"
 - **レベル 2 — 構文と衛生管理**：`AstAccess`、`Hygiene`、`TokenStream`、および `quote { ... }` は、Verum コードを衛生的にパース、変換、整形、および出力します。
 - **レベル 3 — ビルドリソースと診断**：`BuildAssets` は読み取り専用のプロジェクトファイルを読み込み、`CompileDiag` はエラー、警告、注記、構造化修正提案を出力します。
 - **レベル 4 — メタランタイム、ステージング、およびツーリング**：`MetaRuntime`、`MacroState`、`StageInfo`、`CodeSearch`、`ProjectInfo`、`SourceMap`、`Schema`、`DepGraph`、および `MetaBench` は、メモ化、N レベルステージング、コードベース検索、スキーマ検証、コンパイル時プロファイリングをサポートします。
+
+### メタコンテキストの選択 {#choosing-a-meta-context}
+
+| `meta fn` 内でのタスク | コンテキスト (`core.meta.contexts`) | 代表的な操作 |
+|---|---|---|
+| 構造体フィールド、列挙型バリアント、レイアウトの検査 | `TypeInfo` | `name_of<T>()`、`fields_of<T>()`、`variants_of<T>()` |
+| 入力構文のパースまたは走査 | `AstAccess` | トークンストリームを不透明な AST ハンドルへパース |
+| 衝突しないローカル識別子の生成 | `Hygiene` | `Hygiene.gensym("guard")` |
+| コンパイル時エラー、警告、修正ヒントの出力 | `CompileDiag` | `MetaSpan` に紐付いた構造化診断メッセージ |
+| ビルド時ファイルやスキーマの埋め込み・検証 | `BuildAssets`、`Schema`、`ProjectInfo` | 読み取り専用アセットの読み込みとマニフェスト照会 |
+| ステージド評価をまたいだ状態の永続化 | `MacroState`、`StageInfo`、`MetaRuntime` | メモ化と N レベルステージング制御 |
 
 ### ランタイムコンテキストとの同型性 {#isomorphism-with-runtime-contexts}
 
