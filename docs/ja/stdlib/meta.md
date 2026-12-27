@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタプリタ適合性テストでは core.meta 全体の純粋データサーフェスをカバーしています（attribute、quote、span、token、contexts は partial、mod、reflection、tactic、oracle、diakrisis_attrs、framework_hygiene は regression-only）。コンパイラ提供のコンテキストディスパッチャは、独立したランタイムライブラリではなくコンパイラのコンパイル時メタ評価器内で実行されます。"
 locale: "ja"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/ja/docs/stdlib/meta"
 ---
 
@@ -15,6 +15,24 @@ slug: "/ja/docs/stdlib/meta"
 `core.meta` は Verum のコンパイル時メタプログラミング向け標準ライブラリサーフェスです。標準ライブラリ階層アーキテクチャ（`core/rings.toml`）の **Ring 4（`language-services`）** に位置し、実行時フットプリントゼロでコンパイル時にのみ実行され、`@cfg(runtime = "embedded")` や `@cfg(runtime = "no_runtime")` を含むすべてのランタイムプロファイルで同一に動作します。
 
 コンパイル時コード生成、`@derive` マクロ、型やレイアウトのイントロスペクション、ビルド時アセット埋め込み、AST 変換、コンパイル時診断、N レベルのステージドメタプログラミング、またはタクティク・メタプログラミングが必要な場合に `core.meta` を使用してください。パラメトリック多相で十分な場合はまず通常のジェネリクスとプロトコルを選択し、実行時の依存性注入には `core.context` を使用してください。
+
+## クイックスタート {#quick-start}
+
+コンパイル時のマクロ展開を必要とせずに、純粋なソース位置とトークンストリームを検査します：
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## アーキテクチャとコンテキスト階層 {#architecture-and-context-hierarchy}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Codepunkt- und Framing-Submodule (alert, cipher_suite, named_group, sig_scheme, version) sind im Interpreter stable; Handshake-, Erweiterungs-, Record- und Session-Suiten bleiben partial oder unverified."
 locale: "de"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "89f3d350746504ab"
+canonicalSha256: "e65c737e8492a692"
 slug: "/de/docs/stdlib/net/tls"
 ---
 
@@ -17,6 +17,33 @@ slug: "/de/docs/stdlib/net/tls"
 [`core.net.tls`](/de/docs/stdlib/net#tls-transport) (`TlsStream`, `TlsConfig`,
 `TlsConnector`, `TlsAcceptor` und `SystemCerts` mit Laden von `SSL_CERT_FILE`
 und Plattform-CA-Bundles), ohne externe C-TLS-Bibliotheken zu benötigen.
+
+## Schnellstart {#quick-start}
+
+Handeln Sie eine TLS-1.3-Cipher-Suite aus und validieren Sie die Ed25519-Signaturfähigkeit, ohne einen Netzwerk-Socket zu öffnen:
+
+```verum
+mount core.net.tls13.cipher_suite.{CipherSuite, select_server_suite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let client_suites: List<CipherSuite> = [
+        CipherSuite.TlsAes128GcmSha256,
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+    ];
+    let server_suites: List<CipherSuite> = [
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+        CipherSuite.TlsAes128GcmSha256,
+    ];
+    let chosen = select_server_suite(&server_suites, &client_suites).unwrap();
+    assert(chosen.is_supported());
+    assert_eq(chosen.aead_kind().iv_len(), 12);
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    let _g = NamedGroup.X25519;
+    print(f"tls13 ok: key={chosen.aead_kind().key_len()}B, tag={chosen.aead_kind().tag_len()}B\n");
+}
+```
 
 ## Spezifikationskonformität {#specification-alignment}
 

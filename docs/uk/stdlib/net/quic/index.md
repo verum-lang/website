@@ -6,13 +6,30 @@ status: regression-only
 status_detail: "Модулі версіонування, ідентифікаторів з’єднання та помилок стабільні під інтерпретатором, а кодек фреймів частковий; парасольковий набір QUIC має статус regression-only, тоді як решта наборів для пакетів, відновлення та скінченних автоматів залишаються неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "c0997c8d666d3e21"
+canonicalSha256: "484cb9003dbc26d8"
 slug: "/uk/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — транспорт QUIC v1 {#core-net-quic-quic-v1-transport}
 
 `core.net.quic` — це транспортний стек QUIC версії 1 чистою мовою Verum (**Кільце 5 — `domain`** у `core/rings.toml`), побудований без зовнішніх залежностей від бібліотек QUIC мовою C. Він поєднує високорівневий асинхронний фасад часу виконання (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) із модульним sans-I/O рушієм протоколу (`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`, `transport`).
+
+## Швидкий старт {#quick-start}
+
+Перевіряйте константи узгодження версій QUIC і створюйте дротово-безпечний `ConnectionId` без відкриття UDP-сокета:
+
+```verum
+mount core.net.quic.version.{VERSION_1, is_supported, is_greased};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    assert(is_supported(VERSION_1));
+    assert(!is_greased(VERSION_1));
+    let cid = ConnectionId.from_bytes(b"verum-cid").unwrap();
+    assert_eq(cid.len(), 9);
+    print(f"quic ok: v1={VERSION_1}, cid_len={cid.len()}\n");
+}
+```
 
 ## Відповідність специфікаціям {#specification-alignment}
 

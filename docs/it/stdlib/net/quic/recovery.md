@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Rilevamento delle perdite, stima dell'RTT, controllori di congestione (NewReno, CUBIC, BBR), pacer e PmtuTracker sono implementati in core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; queste suite restano non verificate in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "05dffb52a96f7e37"
+canonicalSha256: "d103d8dd66fd1ec9"
 slug: "/it/docs/stdlib/net/quic/recovery"
 ---
 
@@ -25,6 +25,24 @@ slug: "/it/docs/stdlib/net/quic/recovery"
 | `core.net.quic.recovery.cc.bbr` | draft-ietf-ccwg-bbr | Controllore di congestione `Bbr` |
 | `core.net.quic.pacer` | RFC 9002 §7.7 | `Pacer` a token bucket |
 | `core.net.quic.path_mtu` | RFC 8899 | Macchina a stati autonoma DPLPMTUD `PmtuTracker` |
+
+## Avvio rapido {#quick-start}
+
+Fornisci campioni RTT allo stimatore `RttEstimator` RFC 9002 e ispeziona l'RTT smussato e minimo:
+
+```verum
+mount core.net.quic.recovery.rtt.{RttEstimator};
+
+fn main() {
+    let mut rtt = RttEstimator.new();
+    assert(!rtt.has_first_sample());
+    rtt.on_rtt_sample(20_000_u64, 0_u64);
+    rtt.on_rtt_sample(25_000_u64, 2_000_u64);
+    assert(rtt.has_first_sample());
+    assert(rtt.min_rtt().as_micros() <= rtt.smoothed().as_micros());
+    print(f"quic rtt ok: srtt={rtt.smoothed().as_micros()}us, min={rtt.min_rtt().as_micros()}us\n");
+}
+```
 
 ## Spazi dei numeri di pacchetto (`pn_space`) {#packet-number-spaces-pnspace}
 

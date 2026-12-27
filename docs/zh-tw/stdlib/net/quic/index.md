@@ -6,13 +6,30 @@ status: regression-only
 status_detail: "版本、連線 ID 與錯誤模組在直譯器下為穩定狀態，訊框編解碼器為部分涵蓋；傘狀 QUIC 測試套件為 regression-only，而其餘封包、復原與狀態機測試套件仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "c0997c8d666d3e21"
+canonicalSha256: "484cb9003dbc26d8"
 slug: "/zh-tw/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — QUIC v1 傳輸層 {#core-net-quic-quic-v1-transport}
 
 `core.net.quic` 是 Verum 的純 Verum QUIC 第 1 版傳輸堆疊（位於 `core/rings.toml` 的 **Ring 5 — domain**），建置時不依賴任何外部 C QUIC 程式庫。它將高階非同步執行期外觀介面（`QuicConnection`、`QuicListener`、`QuicStream`、`QuicConfig`）與模組化的 sans-I/O 協定引擎（`packet`、`frame`、`crypto`、`recovery`、`stream_sm`、`connection_sm`、`transport`）結合在一起。
+
+## 快速入門 {#quick-start}
+
+無需開啟 UDP Socket，即可驗證 QUIC 版本協商常數並建構符合線路安全規範的 `ConnectionId`：
+
+```verum
+mount core.net.quic.version.{VERSION_1, is_supported, is_greased};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    assert(is_supported(VERSION_1));
+    assert(!is_greased(VERSION_1));
+    let cid = ConnectionId.from_bytes(b"verum-cid").unwrap();
+    assert_eq(cid.len(), 9);
+    print(f"quic ok: v1={VERSION_1}, cid_len={cid.len()}\n");
+}
+```
 
 ## 規格對齊 {#specification-alignment}
 

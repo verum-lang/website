@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain). caching_sha2_password e quadros/tipos de rede contam com cobertura no interpretador em core-tests/database/mysql; pool assíncrono, JSON binário, preparadas tipadas e caminhos de rede ao vivo permanecem não verificados no inventário."
 locale: "pt-br"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f2ac671080f4d4cc"
+canonicalSha256: "f05f526049f24dcc"
 slug: "/pt-br/docs/stdlib/database-mysql"
 ---
 
@@ -26,6 +26,25 @@ entre os backends SQLite / Postgres / MySQL — veja
 [a tabela de capacidades entre fornecedores](./database#postgres-mysql-parity-surface).
 
 ## Início rápido {#quick-start}
+
+### Construtor de configuração puro (executável sem um servidor de banco de dados) {#pure-mysql-config}
+
+```verum
+mount core.database.mysql.{MysqlConfig};
+
+fn main() {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let dev = MysqlConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"mysql config ok: {label}\n");
+}
+```
+
+### Conectando e executando uma consulta {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

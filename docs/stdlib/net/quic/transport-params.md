@@ -22,6 +22,24 @@ Scalar parameters carry a QUIC varint inside the value region; flag parameters c
 
 A connection enforces its local receive limits immediately while remote send credit starts at zero. After authenticating the peer's transport parameters, call `install_peer_parameters(params)` on `QuicConnectionSm<Handshake>` to install initial byte and stream limits; repeated calls or invalid bounds return `Result.Err(QuicError)`.
 
+## Quick start {#quick-start}
+
+Validate RFC 9000 client default transport parameters and round-trip them through wire encoding and decoding:
+
+```verum
+mount core.net.quic.transport_params.{TransportParams, encode, decode};
+
+fn main() {
+    let params = TransportParams.client_defaults();
+    assert(params.bounds_ok());
+    let mut wire: List<Byte> = [];
+    encode(&params, &mut wire);
+    let decoded = decode(wire.as_slice()).unwrap();
+    assert(decoded.bounds_ok());
+    print(f"quic transport_params ok: {wire.len()} bytes\n");
+}
+```
+
 ## Parameter catalogue
 
 | ID | Name | Wire type | Default | Carrier |

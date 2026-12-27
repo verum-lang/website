@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.quic.frame dispone di copertura parziale del codec in core-tests/net/quic/frame; gli helper per intervalli ACK e assemblaggio degli stream documentati qui restano non verificati."
 locale: "it"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "a2bc373fddd64b1c"
+canonicalSha256: "f78dc80a64466cfc"
 slug: "/it/docs/stdlib/net/quic/frames"
 ---
 
@@ -33,6 +33,24 @@ Type (varint QUIC) || [campi specifici del frame]
 `decode_all_frames(&[Byte]) -> Result<List<QuicFrame>, FrameError>` gestiscono
 serializzazione e parsing. I fallimenti di decodifica restituiscono `FrameError`
 (`Truncated`, `InvalidType(UInt64)`, `InvalidValue(Text)` o `VarintFailure`).
+
+## Avvio rapido {#quick-start}
+
+Codifica e decodifica un frame `MAX_DATA` RFC 9000 in un round-trip in puro Verum:
+
+```verum
+mount core.net.quic.frame.{QuicFrame, encode_frame, decode_frame};
+
+fn main() {
+    let f = QuicFrame.MaxData(1_048_576_u64);
+    let mut wire: List<Byte> = [];
+    encode_frame(&f, &mut wire);
+    let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
+    assert_eq(next_pos, wire.len());
+    assert_eq(decoded, f);
+    print(f"quic frame ok: {wire.len()} bytes\n");
+}
+```
 
 ## Catalogo dei frame {#frame-catalogue}
 

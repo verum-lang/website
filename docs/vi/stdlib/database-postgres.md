@@ -6,7 +6,7 @@ status: partial
 status_detail: "Vành 5 (domain). SCRAM-SHA-256 có độ phủ hồi quy trong core-tests/database/postgres/auth/scram; các bộ kiểm thử wire, pool, replication và migration vẫn chưa được xác minh trong danh mục tuân thủ, trong khi các luồng truy vấn/xác thực văn bản thuần trên trình thông dịch được kiểm định riêng."
 locale: "vi"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "074db2d9a264c86a"
+canonicalSha256: "abc8815027a8661d"
 slug: "/vi/docs/stdlib/database-postgres"
 ---
 
@@ -19,6 +19,25 @@ slug: "/vi/docs/stdlib/database-postgres"
 Bộ tiếp hợp (adapter) này triển khai các giao thức liên nhà cung cấp được định nghĩa trong `core.database.common.protocol` (`Adapter`, `Connection`, `Transaction` affine, `Pool`, `Row`, `Params`) để mã xử lý có thể di chuyển linh hoạt giữa các backend SQLite / Postgres / MySQL — xem [bảng năng lực liên nhà cung cấp](./database#postgres-mysql-parity-surface).
 
 ## Bắt đầu nhanh {#quick-start}
+
+### Trình dựng cấu hình thuần túy (chạy được mà không cần máy chủ cơ sở dữ liệu) {#pure-pg-config}
+
+```verum
+mount core.database.postgres.{PgConfig};
+
+fn main() {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let dev = PgConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"pg config ok: {label}\n");
+}
+```
+
+### Kết nối và chạy truy vấn {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

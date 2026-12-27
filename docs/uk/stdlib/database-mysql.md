@@ -6,7 +6,7 @@ status: partial
 status_detail: "Рівень 5 (доменний). caching_sha2_password і мережеві кадри/типи мають покриття в інтерпретаторі в core-tests/database/mysql; асинхронний пул, бінарний JSON, типізовані підготовлені запити та живі мережеві шляхи залишаються неперевіреними в інвентарі."
 locale: "uk"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f2ac671080f4d4cc"
+canonicalSha256: "f05f526049f24dcc"
 slug: "/uk/docs/stdlib/database-mysql"
 ---
 
@@ -19,6 +19,25 @@ slug: "/uk/docs/stdlib/database-mysql"
 Адаптер реалізує крос-вендорні протоколи, визначені в `core.database.common.protocol` (`Adapter`, `Connection`, афінна `Transaction`, `Pool`, `Row`, `Params`), тож код обробників є переносимим між бекендами SQLite / Postgres / MySQL — див. [таблицю крос-вендорних можливостей](./database#postgres-mysql-parity-surface).
 
 ## Швидкий старт {#quick-start}
+
+### Чистий конструктор конфігурації (виконується без сервера баз даних) {#pure-mysql-config}
+
+```verum
+mount core.database.mysql.{MysqlConfig};
+
+fn main() {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let dev = MysqlConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"mysql config ok: {label}\n");
+}
+```
+
+### Підключення та виконання запиту {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

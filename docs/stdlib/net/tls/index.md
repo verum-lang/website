@@ -10,6 +10,33 @@ status_detail: "Codepoint and framing submodules (alert, cipher_suite, named_gro
 
 `core.net.tls13` is Verum's pure-Verum TLS 1.3 protocol engine (**Ring 5 — domain** in `core/rings.toml`). It backs the high-level [`core.net.tls`](/docs/stdlib/net#tls-transport) stream facade (`TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, and `SystemCerts` with `SSL_CERT_FILE` and platform CA bundle loading) without requiring external C TLS libraries.
 
+## Quick start {#quick-start}
+
+Negotiate a TLS 1.3 cipher suite and validate Ed25519 signature capability without opening a network socket:
+
+```verum
+mount core.net.tls13.cipher_suite.{CipherSuite, select_server_suite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let client_suites: List<CipherSuite> = [
+        CipherSuite.TlsAes128GcmSha256,
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+    ];
+    let server_suites: List<CipherSuite> = [
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+        CipherSuite.TlsAes128GcmSha256,
+    ];
+    let chosen = select_server_suite(&server_suites, &client_suites).unwrap();
+    assert(chosen.is_supported());
+    assert_eq(chosen.aead_kind().iv_len(), 12);
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    let _g = NamedGroup.X25519;
+    print(f"tls13 ok: key={chosen.aead_kind().key_len()}B, tag={chosen.aead_kind().tag_len()}B\n");
+}
+```
+
 ## Specification alignment
 
 | Spec | Title | Scope |

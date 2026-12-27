@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zgodność w interpreterze pokrywa czyste powierzchnie danych w całym core.meta (partial dla attribute, quote, span, token i contexts; regression-only dla mod, reflection, tactic, oracle, diakrisis_attrs i framework_hygiene). Dyspozytory kontekstów dostarczanych przez kompilator działają wewnątrz ewaluatora meta czasu kompilacji zamiast samodzielnych bibliotek uruchomieniowych."
 locale: "pl"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/pl/docs/stdlib/meta"
 ---
 
@@ -25,6 +25,24 @@ budowania, transformacji AST, diagnostyki czasu kompilacji, wielopoziomowego
 (N-poziomowego) metaprogramowania etapowego lub metaprogramowania taktyk.
 Najpierw wybieraj zwykłe typy generyczne i protokoły, gdy wystarcza polimorfizm
 parametryczny; do wstrzykiwania zależności w czasie wykonania użyj `core.context`.
+
+## Szybki start {#quick-start}
+
+Sprawdzaj czyste lokalizacje źródłowe i strumienie tokenów bez potrzeby rozwijania makr w czasie kompilacji:
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## Architektura i hierarchia kontekstów {#architecture-and-context-hierarchy}
 

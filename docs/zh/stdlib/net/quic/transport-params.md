@@ -6,7 +6,7 @@ status: unverified
 status_detail: "传输参数编码、解码与 RFC 9000 §18.2 界限检查已在 core.net.quic.transport_params 中实现；core-tests/net/quic/transport_params 在 INVENTORY.md 中当前为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "389899b7b7dfe4f8"
+canonicalSha256: "bb531e0e09d8f7f1"
 slug: "/zh/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -25,6 +25,24 @@ Transport Parameter {
 标量参数在值区域内携带一个 QUIC 变长整数；标志参数携带零长度值；`preferred_address` 携带一个复合二进制记录。
 
 新连接会立即强制执行其本地接收限制，而远端发送额度初始为零。在认证了对端的传输参数后，在 `QuicConnectionSm<Handshake>` 上调用 `install_peer_parameters(params)` 以安装对端的初始字节与流限制；重复调用或无效界限将返回 `Result.Err(QuicError)`。
+
+## 快速开始 {#quick-start}
+
+校验 RFC 9000 客户端默认传输参数并执行线格式编解码往返测试：
+
+```verum
+mount core.net.quic.transport_params.{TransportParams, encode, decode};
+
+fn main() {
+    let params = TransportParams.client_defaults();
+    assert(params.bounds_ok());
+    let mut wire: List<Byte> = [];
+    encode(&params, &mut wire);
+    let decoded = decode(wire.as_slice()).unwrap();
+    assert(decoded.bounds_ok());
+    print(f"quic transport_params ok: {wire.len()} bytes\n");
+}
+```
 
 ## 参数目录 {#parameter-catalogue}
 

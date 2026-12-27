@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (miền ứng dụng). caching_sha2_password và khung/kiểu truyền dẫn có độ bao phủ trình thông dịch trong core-tests/database/mysql; pool bất đồng bộ, JSON nhị phân, câu lệnh chuẩn bị định kiểu và các đường dẫn mạng trực tiếp vẫn ở trạng thái chưa xác minh trong bảng kiểm kê."
 locale: "vi"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f2ac671080f4d4cc"
+canonicalSha256: "f05f526049f24dcc"
 slug: "/vi/docs/stdlib/database-mysql"
 ---
 
@@ -26,6 +26,25 @@ giữa các backend SQLite / Postgres / MySQL — xem
 [bảng năng lực liên nhà cung cấp](./database#postgres-mysql-parity-surface).
 
 ## Bắt đầu nhanh {#quick-start}
+
+### Trình dựng cấu hình thuần túy (chạy được mà không cần máy chủ cơ sở dữ liệu) {#pure-mysql-config}
+
+```verum
+mount core.database.mysql.{MysqlConfig};
+
+fn main() {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let dev = MysqlConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"mysql config ok: {label}\n");
+}
+```
+
+### Kết nối và chạy truy vấn {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

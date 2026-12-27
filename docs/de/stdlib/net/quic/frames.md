@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.quic.frame verfügt über eine partielle Codec-Abdeckung in core-tests/net/quic/frame; die hier dokumentierten Helfer für ACK-Bereiche und Stream-Zusammensetzung bleiben unverifiziert."
 locale: "de"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "a2bc373fddd64b1c"
+canonicalSha256: "f78dc80a64466cfc"
 slug: "/de/docs/stdlib/net/quic/frames"
 ---
 
@@ -32,6 +32,24 @@ Type (QUIC varint) || [frame-specific fields]
 `decode_all_frames(&[Byte]) -> Result<List<QuicFrame>, FrameError>` übernehmen
 Serialisierung und Parsing. Dekodierungsfehler geben `FrameError` zurück
 (`Truncated`, `InvalidType(UInt64)`, `InvalidValue(Text)` oder `VarintFailure`).
+
+## Schnellstart {#quick-start}
+
+Kodieren und dekodieren Sie einen RFC-9000-`MAX_DATA`-Frame im Round-Trip in reinem Verum:
+
+```verum
+mount core.net.quic.frame.{QuicFrame, encode_frame, decode_frame};
+
+fn main() {
+    let f = QuicFrame.MaxData(1_048_576_u64);
+    let mut wire: List<Byte> = [];
+    encode_frame(&f, &mut wire);
+    let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
+    assert_eq(next_pos, wire.len());
+    assert_eq(decoded, f);
+    print(f"quic frame ok: {wire.len()} bytes\n");
+}
+```
 
 ## Frame-Katalog {#frame-catalogue}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試涵蓋了 core.meta 的純資料介面（attribute、quote、span、token 與 contexts 為 partial；mod、reflection、tactic、oracle、diakrisis_attrs 與 framework_hygiene 為 regression-only）。編譯器提供的上下文分派器會在編譯器的編譯期元求值器內部執行，而非透過獨立的執行階段程式庫。"
 locale: "zh-tw"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/zh-tw/docs/stdlib/meta"
 ---
 
@@ -15,6 +15,24 @@ slug: "/zh-tw/docs/stdlib/meta"
 `core.meta` 是 Verum 用於編譯期元程式設計的標準程式庫介面。它位於標準程式庫分層架構（`core/rings.toml`）的 **Ring 4（`language-services`）**，完全在編譯期執行且零執行階段足跡，並在所有執行階段設定檔（包含 `@cfg(runtime = "embedded")` 與 `@cfg(runtime = "no_runtime")`）中以完全一致的方式運作。
 
 當你需要編譯期程式碼產生、`@derive` 巨集、型別或記憶體佈局內省、建置期資產嵌入、AST 轉換、編譯期診斷、N 層分階段元程式設計，或策略（tactic）元程式設計時，請使用 `core.meta`。當參數多型已足夠時，請優先使用一般的泛型與協定；執行階段依賴注入則請使用 `core.context`。
+
+## 快速入門 {#quick-start}
+
+無需編譯期巨集展開，即可檢視純原始碼位置與語彙記號串流：
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## 架構與上下文階層 {#architecture-and-context-hierarchy}
 

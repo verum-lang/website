@@ -6,7 +6,7 @@ status: unverified
 status_detail: "전송 매개변수 인코딩, 디코딩 및 RFC 9000 §18.2 경계 검사가 core.net.quic.transport_params에 구현되어 있습니다. core-tests/net/quic/transport_params는 현재 INVENTORY.md에서 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "389899b7b7dfe4f8"
+canonicalSha256: "bb531e0e09d8f7f1"
 slug: "/ko/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -31,6 +31,24 @@ Transport Parameter {
 `install_peer_parameters(params)`를 호출하여 초기 바이트 및 스트림 제한을
 설치하십시오. 중복 호출이나 유효하지 않은 경계는 `Result.Err(QuicError)`를
 반환합니다.
+
+## 빠른 시작 {#quick-start}
+
+RFC 9000 클라이언트 기본 전송 매개변수를 검증하고 와이어 인코딩 및 디코딩으로 왕복 변환합니다:
+
+```verum
+mount core.net.quic.transport_params.{TransportParams, encode, decode};
+
+fn main() {
+    let params = TransportParams.client_defaults();
+    assert(params.bounds_ok());
+    let mut wire: List<Byte> = [];
+    encode(&params, &mut wire);
+    let decoded = decode(wire.as_slice()).unwrap();
+    assert(decoded.bounds_ok());
+    print(f"quic transport_params ok: {wire.len()} bytes\n");
+}
+```
 
 ## 매개변수 카탈로그 {#parameter-catalogue}
 

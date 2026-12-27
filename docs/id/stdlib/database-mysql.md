@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain). caching_sha2_password dan frame/tipe wire memiliki cakupan interpreter di core-tests/database/mysql; pool asinkron, JSON biner, prepared bertipe, dan jalur jaringan langsung masih berstatus unverified dalam inventaris."
 locale: "id"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f2ac671080f4d4cc"
+canonicalSha256: "f05f526049f24dcc"
 slug: "/id/docs/stdlib/database-mysql"
 ---
 
@@ -26,6 +26,25 @@ di seluruh backend SQLite / Postgres / MySQL — lihat
 [tabel kapabilitas lintas-vendor](./database#postgres-mysql-parity-surface).
 
 ## Mulai cepat {#quick-start}
+
+### Pembuat konfigurasi murni (dapat dijalankan tanpa server basis data) {#pure-mysql-config}
+
+```verum
+mount core.database.mysql.{MysqlConfig};
+
+fn main() {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let dev = MysqlConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"mysql config ok: {label}\n");
+}
+```
+
+### Menghubungkan dan menjalankan kueri {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

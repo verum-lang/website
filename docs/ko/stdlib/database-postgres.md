@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain). SCRAM-SHA-256은 core-tests/database/postgres/auth/scram에서 회귀 테스트로 다루어집니다. 와이어, 풀, 복제 및 마이그레이션 스위트는 적합성 인벤토리에서 미검증 상태이며, 평문 인터프리터 쿼리/인증 흐름은 별도로 검증되었습니다."
 locale: "ko"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "074db2d9a264c86a"
+canonicalSha256: "abc8815027a8661d"
 slug: "/ko/docs/stdlib/database-postgres"
 ---
 
@@ -25,6 +25,25 @@ PostgreSQL v3 와이어 프로토콜의 순수 Verum 구현입니다.
 자세한 내용은 [크로스 벤더 기능 표](./database#postgres-mysql-parity-surface)를 참고하십시오.
 
 ## 빠른 시작 {#quick-start}
+
+### 순수 설정 빌더 (데이터베이스 서버 없이 실행 가능) {#pure-pg-config}
+
+```verum
+mount core.database.postgres.{PgConfig};
+
+fn main() {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let dev = PgConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"pg config ok: {label}\n");
+}
+```
+
+### 연결 및 쿼리 실행 {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

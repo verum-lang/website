@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（domain）。caching_sha2_password とワイヤフレーム／型は core-tests/database/mysql にインタープリタカバレッジがありますが、非同期プール、バイナリ JSON、型付きプリペアド、およびライブネットワーク経路はインベントリにおいて unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f2ac671080f4d4cc"
+canonicalSha256: "f05f526049f24dcc"
 slug: "/ja/docs/stdlib/database-mysql"
 ---
 
@@ -19,6 +19,25 @@ slug: "/ja/docs/stdlib/database-mysql"
 このアダプタは `core.database.common.protocol` に定義されたクロスベンダープトコル（`Adapter`、`Connection`、アフィン `Transaction`、`Pool`、`Row`、`Params`）を実装しているため、ハンドラコードは SQLite / Postgres / MySQL バックエンド間で移植可能です。[クロスベンダー機能比較表](./database#postgres-mysql-parity-surface)を参照してください。
 
 ## クイックスタート {#quick-start}
+
+### 純粋な設定ビルダー（データベースサーバーなしで実行可能） {#pure-mysql-config}
+
+```verum
+mount core.database.mysql.{MysqlConfig};
+
+fn main() {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let dev = MysqlConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"mysql config ok: {label}\n");
+}
+```
+
+### 接続とクエリの実行 {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

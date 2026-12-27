@@ -23,6 +23,25 @@ across the SQLite / Postgres / MySQL backends — see
 
 ## Quick start {#quick-start}
 
+### Pure configuration builder (runnable without a database server) {#pure-mysql-config}
+
+```verum
+mount core.database.mysql.{MysqlConfig};
+
+fn main() {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let dev = MysqlConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"mysql config ok: {label}\n");
+}
+```
+
+### Connecting and running a query {#connecting-and-querying}
+
 ```verum
 mount core.database.common.error.DbError;
 mount core.database.mysql.{MysqlConfig, connect};

@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试覆盖 core.meta 的纯数据接口（attribute、quote、span、token 和 contexts 为 partial；mod、reflection、tactic、oracle、diakrisis_attrs 和 framework_hygiene 为 regression-only）。编译器提供的上下文分派器在编译器的编译期元求值器内部执行，而非作为独立运行时库。"
 locale: "zh"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/zh/docs/stdlib/meta"
 ---
 
@@ -15,6 +15,24 @@ slug: "/zh/docs/stdlib/meta"
 `core.meta` 是 Verum 用于编译期元编程的标准库接口。它位于标准库分层架构（`core/rings.toml`）的 **Ring 4（`language-services`）**，仅在编译期执行，运行时开销为零，并且在所有运行时配置文件（包括 `@cfg(runtime = "embedded")` 与 `@cfg(runtime = "no_runtime")`）下表现完全一致。
 
 当你需要编译期代码生成、`@derive` 宏、类型或内存布局内省、构建期资源嵌入、AST 变换、编译期诊断、N 级分阶段元编程或策略元编程时，请使用 `core.meta`。若普通参数化多态已足够表达，请优先选用常规泛型与协议；运行时依赖注入请使用 `core.context`。
+
+## 快速开始 {#quick-start}
+
+无需编译期宏展开即可检查纯源码位置与词法记号流：
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## 架构与上下文层级 {#architecture-and-context-hierarchy}
 

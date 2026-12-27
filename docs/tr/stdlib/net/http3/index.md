@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.net.h3.error ve core.net.http3.qpack yorumlayıcı altında kararlıdır; şemsiye net/h3 ve net/http3 paketleri hedeflenmiş AOT denetimleriyle kısmi durumdadır, ayrıntılı QPACK, öncelik, çerçeve ve itme alt paketleri ise doğrulanmamış kalır."
 locale: "tr"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "9dc1c26a7c2e85b8"
+canonicalSha256: "cd5e189bed7029d0"
 slug: "/tr/docs/stdlib/net/http3"
 ---
 
@@ -74,6 +74,7 @@ ekler. Her `QpackHeaderField` genel `name` ve `value` alanları sunar.
 ```verum
 mount core.net.h3.request.{H3Response};
 mount core.net.h3.qpack.{QpackHeaderField};
+mount core.net.h3.settings.{H3Settings};
 
 fn example_response() -> H3Response {
     let mut response = H3Response.status(404_u16)
@@ -83,6 +84,15 @@ fn example_response() -> H3Response {
     response.body = body;
     response.trailers.push(QpackHeaderField { name: "server", value: "" });
     response
+}
+
+fn main() {
+    let response = example_response();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(response.status, 404_u16);
+    assert_eq(response.trailers.len(), 1);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"h3 ok: status={response.status}, body={response.body.len()}B\n");
 }
 ```
 

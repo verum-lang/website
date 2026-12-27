@@ -6,13 +6,40 @@ status: partial
 status_detail: "I sottomoduli di codepoint e framing (alert, cipher_suite, named_group, sig_scheme, version) sono stable sotto l'interprete; le suite di handshake, estensioni, record e sessioni restano partial o non verificate."
 locale: "it"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "89f3d350746504ab"
+canonicalSha256: "e65c737e8492a692"
 slug: "/it/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
 `core.net.tls13` è il motore di protocollo TLS 1.3 in Verum puro (**Ring 5 — domain** in `core/rings.toml`). Supporta la facciata di stream ad alto livello [`core.net.tls`](/it/docs/stdlib/net#tls-transport) (`TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` e `SystemCerts` con `SSL_CERT_FILE` e caricamento del bundle CA di piattaforma) senza richiedere librerie C TLS esterne.
+
+## Avvio rapido {#quick-start}
+
+Negozia una suite di cifratura TLS 1.3 e valida la capacità di firma Ed25519 senza aprire un socket di rete:
+
+```verum
+mount core.net.tls13.cipher_suite.{CipherSuite, select_server_suite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let client_suites: List<CipherSuite> = [
+        CipherSuite.TlsAes128GcmSha256,
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+    ];
+    let server_suites: List<CipherSuite> = [
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+        CipherSuite.TlsAes128GcmSha256,
+    ];
+    let chosen = select_server_suite(&server_suites, &client_suites).unwrap();
+    assert(chosen.is_supported());
+    assert_eq(chosen.aead_kind().iv_len(), 12);
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    let _g = NamedGroup.X25519;
+    print(f"tls13 ok: key={chosen.aead_kind().key_len()}B, tag={chosen.aead_kind().tag_len()}B\n");
+}
+```
 
 ## Allineamento alle specifiche {#specification-alignment}
 

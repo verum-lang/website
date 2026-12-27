@@ -6,13 +6,40 @@ status: partial
 status_detail: "Các mô-đun con về codepoint và tạo khung (alert, cipher_suite, named_group, sig_scheme, version) ổn định dưới trình thông dịch; các bộ kiểm thử bắt tay, phần mở rộng, bản ghi và phiên vẫn ở trạng thái một phần hoặc chưa xác minh."
 locale: "vi"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "89f3d350746504ab"
+canonicalSha256: "e65c737e8492a692"
 slug: "/vi/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
 `core.net.tls13` là bộ máy giao thức TLS 1.3 bằng Verum thuần túy (**Ring 5 — domain** trong `core/rings.toml`). Mô-đun này làm nền tảng cho mặt tiền luồng cấp cao [`core.net.tls`](/vi/docs/stdlib/net#tls-transport) (`TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` và `SystemCerts` với khả năng nạp `SSL_CERT_FILE` và gói CA của nền tảng) mà không cần các thư viện TLS C bên ngoài.
+
+## Bắt đầu nhanh {#quick-start}
+
+Thương lượng bộ mã hóa TLS 1.3 và kiểm chứng khả năng ký Ed25519 mà không cần mở socket mạng:
+
+```verum
+mount core.net.tls13.cipher_suite.{CipherSuite, select_server_suite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let client_suites: List<CipherSuite> = [
+        CipherSuite.TlsAes128GcmSha256,
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+    ];
+    let server_suites: List<CipherSuite> = [
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+        CipherSuite.TlsAes128GcmSha256,
+    ];
+    let chosen = select_server_suite(&server_suites, &client_suites).unwrap();
+    assert(chosen.is_supported());
+    assert_eq(chosen.aead_kind().iv_len(), 12);
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    let _g = NamedGroup.X25519;
+    print(f"tls13 ok: key={chosen.aead_kind().key_len()}B, tag={chosen.aead_kind().tag_len()}B\n");
+}
+```
 
 ## Tuân thủ đặc tả {#specification-alignment}
 

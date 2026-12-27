@@ -6,7 +6,7 @@ status: partial
 status_detail: "La conformité sous l’interpréteur couvre les surfaces de données pures de core.meta (partial sur attribute, quote, span, token et contexts ; regression-only sur mod, reflection, tactic, oracle, diakrisis_attrs et framework_hygiene). Les répartiteurs de contextes fournis par le compilateur s’exécutent dans l’évaluateur méta à la compilation plutôt que dans des bibliothèques d’exécution autonomes."
 locale: "fr"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/fr/docs/stdlib/meta"
 ---
 
@@ -26,6 +26,24 @@ transformations d’AST, de diagnostics à la compilation, de métaprogrammation
 étagée à N niveaux ou de métaprogrammation de tactiques. Privilégiez d’abord
 la généricité ordinaire et les protocoles lorsque le polymorphisme paramétrique
 suffit ; utilisez `core.context` pour l’injection de dépendances à l’exécution.
+
+## Démarrage rapide {#quick-start}
+
+Inspectez des emplacements source purs et des flux de jetons sans nécessiter d’expansion de macro à la compilation :
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## Architecture et hiérarchie des contextes {#architecture-and-context-hierarchy}
 

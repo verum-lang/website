@@ -6,13 +6,40 @@ status: partial
 status_detail: "Submodul codepoint dan pembingkaian (alert, cipher_suite, named_group, sig_scheme, version) berstatus stable di bawah interpreter; rangkaian jabat tangan, ekstensi, rekaman, dan sesi masih berstatus partial atau unverified."
 locale: "id"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "89f3d350746504ab"
+canonicalSha256: "e65c737e8492a692"
 slug: "/id/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
 `core.net.tls13` adalah mesin protokol TLS 1.3 Verum murni milik Verum (**Ring 5 — domain** di `core/rings.toml`). Modul ini menopang fasad aliran [`core.net.tls`](/id/docs/stdlib/net#tls-transport) tingkat tinggi (`TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor`, dan `SystemCerts` dengan `SSL_CERT_FILE` serta pemuatan bundel CA platform) tanpa memerlukan pustaka TLS C eksternal.
+
+## Mulai cepat {#quick-start}
+
+Negosiasikan suite penyandi TLS 1.3 dan validasi kapabilitas tanda tangan Ed25519 tanpa membuka soket jaringan:
+
+```verum
+mount core.net.tls13.cipher_suite.{CipherSuite, select_server_suite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let client_suites: List<CipherSuite> = [
+        CipherSuite.TlsAes128GcmSha256,
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+    ];
+    let server_suites: List<CipherSuite> = [
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+        CipherSuite.TlsAes128GcmSha256,
+    ];
+    let chosen = select_server_suite(&server_suites, &client_suites).unwrap();
+    assert(chosen.is_supported());
+    assert_eq(chosen.aead_kind().iv_len(), 12);
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    let _g = NamedGroup.X25519;
+    print(f"tls13 ok: key={chosen.aead_kind().key_len()}B, tag={chosen.aead_kind().tag_len()}B\n");
+}
+```
 
 ## Penyelarasan spesifikasi {#specification-alignment}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Katman 5 (alan). caching_sha2_password ve wire frame/types core-tests/database/mysql içinde yorumlayıcı kapsamına sahiptir; asenkron havuz, ikili JSON, türlenmiş hazırlıklı deyimler ve canlı ağ yolları envanterde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f2ac671080f4d4cc"
+canonicalSha256: "f05f526049f24dcc"
 slug: "/tr/docs/stdlib/database-mysql"
 ---
 
@@ -26,6 +26,25 @@ satıcılar arası protokolleri (`Adapter`, `Connection`, afin `Transaction`,
 [satıcılar arası yetenek tablosu](./database#postgres-mysql-parity-surface).
 
 ## Hızlı başlangıç {#quick-start}
+
+### Saf yapılandırma oluşturucu (veritabanı sunucusu olmadan çalıştırılabilir) {#pure-mysql-config}
+
+```verum
+mount core.database.mysql.{MysqlConfig};
+
+fn main() {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let dev = MysqlConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"mysql config ok: {label}\n");
+}
+```
+
+### Bağlanma ve sorgu çalıştırma {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

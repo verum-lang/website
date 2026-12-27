@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（domain）。SCRAM-SHA-256 は core-tests/database/postgres/auth/scram でリグレッションカバレッジを持っています。wire、pool、replication、および migration スイートはインベントリ上で未検証のままであり、平文インタプリタでのクエリ／認証フローは別途検証済みです。"
 locale: "ja"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "074db2d9a264c86a"
+canonicalSha256: "abc8815027a8661d"
 slug: "/ja/docs/stdlib/database-postgres"
 ---
 
@@ -19,6 +19,25 @@ slug: "/ja/docs/stdlib/database-postgres"
 このアダプタは `core.database.common.protocol` で定義されたベンダー共通プロトコル（`Adapter`、`Connection`、アフィンな `Transaction`、`Pool`、`Row`、`Params`）を実装しているため、ハンドラコードを SQLite / Postgres / MySQL バックエンド間で移植できます。[ベンダー共通機能表](./database#postgres-mysql-parity-surface)を参照してください。
 
 ## クイックスタート {#quick-start}
+
+### 純粋な設定ビルダー（データベースサーバーなしで実行可能） {#pure-pg-config}
+
+```verum
+mount core.database.postgres.{PgConfig};
+
+fn main() {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let dev = PgConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"pg config ok: {label}\n");
+}
+```
+
+### 接続とクエリの実行 {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

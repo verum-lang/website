@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе покрывают чистые структуры данных во всех модулях core.meta (частичное покрытие для attribute, quote, span, token и contexts; только регрессионные тесты для mod, reflection, tactic, oracle, diakrisis_attrs и framework_hygiene). Контекстные диспетчеры, предоставляемые компилятором, выполняются внутри метавычислителя компилятора на этапе компиляции, а не в автономных библиотеках времени выполнения."
 locale: "ru"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/ru/docs/stdlib/meta"
 ---
 
@@ -26,6 +26,24 @@ N-уровневое поэтапное метапрограммирование
 метапрограммирование тактик. Если достаточен параметрический полиморфизм, сначала
 выбирайте обычные обобщения (generics) и протоколы; для внедрения зависимостей
 во время выполнения используйте `core.context`.
+
+## Быстрый старт {#quick-start}
+
+Инспектируйте чистые позиции исходного кода и потоки токенов без необходимости макрораскрытия на этапе компиляции:
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## Архитектура и иерархия контекстов {#architecture-and-context-hierarchy}
 

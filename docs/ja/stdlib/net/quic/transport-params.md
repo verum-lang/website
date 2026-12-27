@@ -6,7 +6,7 @@ status: unverified
 status_detail: "トランスポートパラメータのエンコード、デコード、および RFC 9000 §18.2 境界チェックは core.net.quic.transport_params に実装されています。core-tests/net/quic/transport_params は現在 INVENTORY.md 上では未検証です。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "389899b7b7dfe4f8"
+canonicalSha256: "bb531e0e09d8f7f1"
 slug: "/ja/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -25,6 +25,24 @@ Transport Parameter {
 スカラーパラメータは値領域内に QUIC varint を格納し、フラグパラメータは長さゼロの値を持ち、`preferred_address` は複合バイナリレコードを運びます。
 
 接続はローカルの受信制限を直ちに適用し、リモートの送信クレジットはゼロから開始します。ピアのトランスポートパラメータを認証した後、`QuicConnectionSm<Handshake>` 上で `install_peer_parameters(params)` を呼び出して初期バイト制限およびストリーム制限をインストールします。重複した呼び出しや不正な境界は `Result.Err(QuicError)` を返します。
+
+## クイックスタート {#quick-start}
+
+RFC 9000 クライアントのデフォルトトランスポートパラメータを検証し、ワイヤエンコードおよびデコードでラウンドトリップします：
+
+```verum
+mount core.net.quic.transport_params.{TransportParams, encode, decode};
+
+fn main() {
+    let params = TransportParams.client_defaults();
+    assert(params.bounds_ok());
+    let mut wire: List<Byte> = [];
+    encode(&params, &mut wire);
+    let decoded = decode(wire.as_slice()).unwrap();
+    assert(decoded.bounds_ok());
+    print(f"quic transport_params ok: {wire.len()} bytes\n");
+}
+```
 
 ## パラメータカタログ {#parameter-catalogue}
 

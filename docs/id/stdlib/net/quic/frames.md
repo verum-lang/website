@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.quic.frame memiliki cakupan kodek parsial di core-tests/net/quic/frame; pembantu rentang-ACK dan perakitan-stream yang didokumentasikan di sini tetap berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "a2bc373fddd64b1c"
+canonicalSha256: "f78dc80a64466cfc"
 slug: "/id/docs/stdlib/net/quic/frames"
 ---
 
@@ -33,6 +33,24 @@ Type (QUIC varint) || [frame-specific fields]
 serialisasi dan penguraian. Kegagalan dekode mengembalikan `FrameError`
 (`Truncated`, `InvalidType(UInt64)`, `InvalidValue(Text)`, atau
 `VarintFailure`).
+
+## Mulai cepat {#quick-start}
+
+Lakukan pengodean dan pendekodean bolak-balik (*round-trip*) frame `MAX_DATA` RFC 9000 dalam Verum murni:
+
+```verum
+mount core.net.quic.frame.{QuicFrame, encode_frame, decode_frame};
+
+fn main() {
+    let f = QuicFrame.MaxData(1_048_576_u64);
+    let mut wire: List<Byte> = [];
+    encode_frame(&f, &mut wire);
+    let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
+    assert_eq(next_pos, wire.len());
+    assert_eq(decoded, f);
+    print(f"quic frame ok: {wire.len()} bytes\n");
+}
+```
 
 ## Katalog frame {#frame-catalogue}
 

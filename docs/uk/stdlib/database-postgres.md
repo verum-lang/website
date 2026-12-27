@@ -6,7 +6,7 @@ status: partial
 status_detail: "Кільце 5 (domain). SCRAM-SHA-256 має регресійне покриття в core-tests/database/postgres/auth/scram; набори wire, pool, replication та migration залишаються неперевіреними в інвентарі, а потоки запитів і автентифікації відкритим текстом в інтерпретаторі перевірено окремо."
 locale: "uk"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "074db2d9a264c86a"
+canonicalSha256: "abc8815027a8661d"
 slug: "/uk/docs/stdlib/database-postgres"
 ---
 
@@ -27,6 +27,25 @@ slug: "/uk/docs/stdlib/database-postgres"
 [таблицю міжвендорних можливостей](./database#postgres-mysql-parity-surface).
 
 ## Швидкий старт {#quick-start}
+
+### Чистий конструктор конфігурації (виконується без сервера баз даних) {#pure-pg-config}
+
+```verum
+mount core.database.postgres.{PgConfig};
+
+fn main() {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let dev = PgConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"pg config ok: {label}\n");
+}
+```
+
+### Підключення та виконання запиту {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

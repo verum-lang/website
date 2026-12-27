@@ -22,6 +22,24 @@ metaprogramming. Reach for ordinary generics and protocols first when
 parametric polymorphism suffices; use `core.context` for runtime dependency
 injection.
 
+## Quick start {#quick-start}
+
+Inspect pure source locations and token streams without requiring compile-time macro expansion:
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
+
 ## Architecture and context hierarchy
 
 ```text

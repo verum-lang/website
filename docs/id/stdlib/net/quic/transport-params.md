@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Pengkodean, pendekodean, dan pemeriksaan batas RFC 9000 §18.2 parameter transport telah diimplementasikan di core.net.quic.transport_params; core-tests/net/quic/transport_params saat ini belum terverifikasi di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "389899b7b7dfe4f8"
+canonicalSha256: "bb531e0e09d8f7f1"
 slug: "/id/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -34,6 +34,24 @@ transport rekan, panggil `install_peer_parameters(params)` pada
 `QuicConnectionSm<Handshake>` untuk memasang batas byte dan aliran awal;
 pemanggilan berulang atau batas tidak valid mengembalikan
 `Result.Err(QuicError)`.
+
+## Mulai cepat {#quick-start}
+
+Validasi parameter transport bawaan klien RFC 9000 dan lakukan bolak-balik (*round-trip*) melalui pengodean serta pendekodean kawat:
+
+```verum
+mount core.net.quic.transport_params.{TransportParams, encode, decode};
+
+fn main() {
+    let params = TransportParams.client_defaults();
+    assert(params.bounds_ok());
+    let mut wire: List<Byte> = [];
+    encode(&params, &mut wire);
+    let decoded = decode(wire.as_slice()).unwrap();
+    assert(decoded.bounds_ok());
+    print(f"quic transport_params ok: {wire.len()} bytes\n");
+}
+```
 
 ## Katalog parameter {#parameter-catalogue}
 

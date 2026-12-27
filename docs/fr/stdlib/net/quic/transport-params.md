@@ -6,7 +6,7 @@ status: unverified
 status_detail: "L'encodage, le décodage des paramètres de transport et les contrôles de bornes RFC 9000 §18.2 sont implémentés dans core.net.quic.transport_params ; core-tests/net/quic/transport_params est actuellement non vérifié dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "389899b7b7dfe4f8"
+canonicalSha256: "bb531e0e09d8f7f1"
 slug: "/fr/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -34,6 +34,24 @@ paramètres de transport du pair, appelez `install_peer_parameters(params)` sur
 `QuicConnectionSm<Handshake>` pour installer les limites initiales d'octets et
 de flux ; des appels répétés ou des bornes invalides renvoient
 `Result.Err(QuicError)`.
+
+## Démarrage rapide {#quick-start}
+
+Validez les paramètres de transport client par défaut RFC 9000 et effectuez un aller-retour d’encodage et de décodage filaires :
+
+```verum
+mount core.net.quic.transport_params.{TransportParams, encode, decode};
+
+fn main() {
+    let params = TransportParams.client_defaults();
+    assert(params.bounds_ok());
+    let mut wire: List<Byte> = [];
+    encode(&params, &mut wire);
+    let decoded = decode(wire.as_slice()).unwrap();
+    assert(decoded.bounds_ok());
+    print(f"quic transport_params ok: {wire.len()} bytes\n");
+}
+```
 
 ## Catalogue des paramètres {#parameter-catalogue}
 

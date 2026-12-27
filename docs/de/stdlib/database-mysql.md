@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (Domain). caching_sha2_password sowie Wire-Frames und -Typen verfügen über Interpreter-Abdeckung in core-tests/database/mysql; Async-Pool, binäres JSON, typisierte vorbereitete Anweisungen und Live-Netzwerkpfade sind im Inventar noch nicht verifiziert."
 locale: "de"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f2ac671080f4d4cc"
+canonicalSha256: "f05f526049f24dcc"
 slug: "/de/docs/stdlib/database-mysql"
 ---
 
@@ -26,6 +26,25 @@ Backends SQLite / Postgres / MySQL hinweg portabel ist — siehe
 [die herstellerübergreifende Fähigkeitstabelle](./database#postgres-mysql-parity-surface).
 
 ## Schnellstart {#quick-start}
+
+### Reiner Konfigurations-Builder (ohne Datenbankserver ausführbar) {#pure-mysql-config}
+
+```verum
+mount core.database.mysql.{MysqlConfig};
+
+fn main() {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let dev = MysqlConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"mysql config ok: {label}\n");
+}
+```
+
+### Verbinden und eine Abfrage ausführen {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності інтерпретатора охоплюють чисті інтерфейси даних у core.meta (partial для attribute, quote, span, token і contexts; regression-only для mod, reflection, tactic, oracle, diakrisis_attrs та framework_hygiene). Диспетчери контекстів, що надаються компілятором, виконуються всередині компіляторного мета-обчислювача часу компіляції, а не в окремих бібліотеках часу виконання."
 locale: "uk"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/uk/docs/stdlib/meta"
 ---
 
@@ -26,6 +26,24 @@ N-рівневе багатоетапне метапрограмування а�
 Спершу звертайтеся до звичайних узагальнень і протоколів, якщо достатньо
 параметричного поліморфізму; для впровадження залежностей під час виконання
 використовуйте `core.context`.
+
+## Швидкий старт {#quick-start}
+
+Інспектуйте чисті позиції в початковому коді та потоки токенів без розгортання макросів під час компіляції:
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## Архітектура та ієрархія контекстів {#architecture-and-context-hierarchy}
 

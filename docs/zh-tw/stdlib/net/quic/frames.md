@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.quic.frame 在 core-tests/net/quic/frame 中具備部分編解碼器覆蓋率；此處記錄的 ACK 範圍與串流組裝輔助函式仍為未驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "a2bc373fddd64b1c"
+canonicalSha256: "f78dc80a64466cfc"
 slug: "/zh-tw/docs/stdlib/net/quic/frames"
 ---
 
@@ -21,6 +21,24 @@ Type (QUIC varint) || [frame-specific fields]
 ```
 
 `encode_frame(&QuicFrame, &mut List<Byte>) -> Int`、`decode_frame(&[Byte], Int) -> Result<(QuicFrame, Int), FrameError>` 以及 `decode_all_frames(&[Byte]) -> Result<List<QuicFrame>, FrameError>` 負責處理序列化與剖析。解碼失敗會回傳 `FrameError`（`Truncated`、`InvalidType(UInt64)`、`InvalidValue(Text)` 或 `VarintFailure`）。
+
+## 快速入門 {#quick-start}
+
+以純 Verum 對 RFC 9000 `MAX_DATA` 訊框進行編碼與解碼往返測試：
+
+```verum
+mount core.net.quic.frame.{QuicFrame, encode_frame, decode_frame};
+
+fn main() {
+    let f = QuicFrame.MaxData(1_048_576_u64);
+    let mut wire: List<Byte> = [];
+    encode_frame(&f, &mut wire);
+    let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
+    assert_eq(next_pos, wire.len());
+    assert_eq(decoded, f);
+    print(f"quic frame ok: {wire.len()} bytes\n");
+}
+```
 
 ## 訊框目錄 {#frame-catalogue}
 

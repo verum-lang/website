@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.quic.frame имеет частичное покрытие кодека в core-tests/net/quic/frame; документированные здесь вспомогательные функции для диапазонов ACK и сборки потоков остаются в статусе unverified."
 locale: "ru"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "a2bc373fddd64b1c"
+canonicalSha256: "f78dc80a64466cfc"
 slug: "/ru/docs/stdlib/net/quic/frames"
 ---
 
@@ -33,6 +33,24 @@ Type (QUIC varint) || [frame-specific fields]
 `decode_all_frames(&[Byte]) -> Result<List<QuicFrame>, FrameError>`. Сбои
 декодирования возвращают `FrameError` (`Truncated`, `InvalidType(UInt64)`,
 `InvalidValue(Text)` или `VarintFailure`).
+
+## Быстрый старт {#quick-start}
+
+Выполните кодирование и декодирование фрейма `MAX_DATA` по RFC 9000 (round-trip) на чистом Verum:
+
+```verum
+mount core.net.quic.frame.{QuicFrame, encode_frame, decode_frame};
+
+fn main() {
+    let f = QuicFrame.MaxData(1_048_576_u64);
+    let mut wire: List<Byte> = [];
+    encode_frame(&f, &mut wire);
+    let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
+    assert_eq(next_pos, wire.len());
+    assert_eq(decoded, f);
+    print(f"quic frame ok: {wire.len()} bytes\n");
+}
+```
 
 ## Каталог фреймов {#frame-catalogue}
 

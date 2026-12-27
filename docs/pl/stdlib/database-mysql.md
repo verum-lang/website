@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pierścień 5 (domena). caching_sha2_password oraz ramki i typy protokołu sieciowego mają pokrycie w interpreterze w core-tests/database/mysql; pula asynchroniczna, binarny JSON, typowane zapytania przygotowane oraz ścieżki sieciowe na żywo pozostają niezweryfikowane w inwentarzu."
 locale: "pl"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f2ac671080f4d4cc"
+canonicalSha256: "f05f526049f24dcc"
 slug: "/pl/docs/stdlib/database-mysql"
 ---
 
@@ -26,6 +26,25 @@ przenośny między backendami SQLite / Postgres / MySQL — zobacz
 [tabelę możliwości międzybazowych](./database#postgres-mysql-parity-surface).
 
 ## Szybki start {#quick-start}
+
+### Czysty konstruktor konfiguracji (uruchamialny bez serwera bazy danych) {#pure-mysql-config}
+
+```verum
+mount core.database.mysql.{MysqlConfig};
+
+fn main() {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let dev = MysqlConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"mysql config ok: {label}\n");
+}
+```
+
+### Nawiązywanie połączenia i wykonywanie zapytania {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

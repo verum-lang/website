@@ -6,7 +6,7 @@ status: partial
 status_detail: "Кольцо 5 (domain). SCRAM-SHA-256 имеет регрессионное покрытие в core-tests/database/postgres/auth/scram; наборы для сетевого протокола, пула, репликации и миграций остаются неподтверждёнными в инвентаре соответствия, а открытые (plaintext) запросы и аутентификация в интерпретаторе проверены отдельно."
 locale: "ru"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "074db2d9a264c86a"
+canonicalSha256: "abc8815027a8661d"
 slug: "/ru/docs/stdlib/database-postgres"
 ---
 
@@ -27,6 +27,25 @@ Verum. Кодировщик и декодер протокола написан�
 [таблицу совместимости возможностей между СУБД](./database#postgres-mysql-parity-surface).
 
 ## Быстрый старт {#quick-start}
+
+### Чистый построитель конфигурации (запускается без сервера БД) {#pure-pg-config}
+
+```verum
+mount core.database.postgres.{PgConfig};
+
+fn main() {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let dev = PgConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"pg config ok: {label}\n");
+}
+```
+
+### Подключение и выполнение запроса {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cincin 5 (domain). SCRAM-SHA-256 memiliki cakupan regresi di core-tests/database/postgres/auth/scram; rangkaian wire, pool, replikasi, dan migrasi masih belum terverifikasi dalam inventaris, dengan alur kueri/autentikasi teks biasa interpreter divalidasi secara terpisah."
 locale: "id"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "074db2d9a264c86a"
+canonicalSha256: "abc8815027a8661d"
 slug: "/id/docs/stdlib/database-postgres"
 ---
 
@@ -27,6 +27,25 @@ di seluruh backend SQLite / Postgres / MySQL — lihat
 [tabel kapabilitas lintas-vendor](./database#postgres-mysql-parity-surface).
 
 ## Mulai cepat {#quick-start}
+
+### Pembuat konfigurasi murni (dapat dijalankan tanpa server basis data) {#pure-pg-config}
+
+```verum
+mount core.database.postgres.{PgConfig};
+
+fn main() {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let dev = PgConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"pg config ok: {label}\n");
+}
+```
+
+### Menghubungkan dan menjalankan kueri {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.quic.frame має часткове (partial) покриття кодека в core-tests/net/quic/frame; документовані тут допоміжні засоби для діапазонів ACK і складання потоків залишаються неверифікованими (unverified)."
 locale: "uk"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "a2bc373fddd64b1c"
+canonicalSha256: "f78dc80a64466cfc"
 slug: "/uk/docs/stdlib/net/quic/frames"
 ---
 
@@ -27,6 +27,24 @@ Type (QUIC varint) || [frame-specific fields]
 ```
 
 `encode_frame(&QuicFrame, &mut List<Byte>) -> Int`, `decode_frame(&[Byte], Int) -> Result<(QuicFrame, Int), FrameError>` і `decode_all_frames(&[Byte]) -> Result<List<QuicFrame>, FrameError>` виконують серіалізацію та розбір. Помилки декодування повертають `FrameError` (`Truncated`, `InvalidType(UInt64)`, `InvalidValue(Text)` або `VarintFailure`).
+
+## Швидкий старт {#quick-start}
+
+Кодуйте та декодуйте кадр RFC 9000 `MAX_DATA` із двостороннім перетворенням на чистому Verum:
+
+```verum
+mount core.net.quic.frame.{QuicFrame, encode_frame, decode_frame};
+
+fn main() {
+    let f = QuicFrame.MaxData(1_048_576_u64);
+    let mut wire: List<Byte> = [];
+    encode_frame(&f, &mut wire);
+    let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
+    assert_eq(next_pos, wire.len());
+    assert_eq(decoded, f);
+    print(f"quic frame ok: {wire.len()} bytes\n");
+}
+```
 
 ## Каталог кадрів {#frame-catalogue}
 

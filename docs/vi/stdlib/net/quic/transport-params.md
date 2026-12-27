@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Mã hóa, giải mã tham số truyền tải và kiểm tra giới hạn RFC 9000 §18.2 đã được cài đặt trong core.net.quic.transport_params; core-tests/net/quic/transport_params hiện chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "389899b7b7dfe4f8"
+canonicalSha256: "bb531e0e09d8f7f1"
 slug: "/vi/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -25,6 +25,24 @@ Transport Parameter {
 Các tham số vô hướng mang một QUIC varint bên trong vùng giá trị; các tham số cờ mang giá trị có độ dài bằng không; `preferred_address` mang một bản ghi nhị phân phức hợp.
 
 Một kết nối áp đặt ngay các giới hạn nhận cục bộ của chính nó trong khi hạn mức gửi từ xa khởi đầu bằng không. Sau khi xác thực các tham số truyền tải của đối tác, hãy gọi `install_peer_parameters(params)` trên `QuicConnectionSm<Handshake>` để cài đặt các giới hạn byte và luồng ban đầu; các lời gọi lặp lại hoặc giới hạn không hợp lệ trả về `Result.Err(QuicError)`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm chứng các tham số truyền tải mặc định của client theo RFC 9000 và thực hiện mã hóa cùng giải mã khứ hồi trên đường truyền:
+
+```verum
+mount core.net.quic.transport_params.{TransportParams, encode, decode};
+
+fn main() {
+    let params = TransportParams.client_defaults();
+    assert(params.bounds_ok());
+    let mut wire: List<Byte> = [];
+    encode(&params, &mut wire);
+    let decoded = decode(wire.as_slice()).unwrap();
+    assert(decoded.bounds_ok());
+    print(f"quic transport_params ok: {wire.len()} bytes\n");
+}
+```
 
 ## Danh mục tham số {#parameter-catalogue}
 

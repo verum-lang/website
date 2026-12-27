@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kesesuaian interpreter mencakup permukaan data murni di seluruh core.meta (parsial pada attribute, quote, span, token, dan contexts; hanya regresi pada mod, reflection, tactic, oracle, diakrisis_attrs, dan framework_hygiene). Dispatcher konteks yang disediakan kompilator dieksekusi di dalam evaluator meta waktu-kompilasi milik kompilator, bukan pustaka runtime mandiri."
 locale: "id"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/id/docs/stdlib/meta"
 ---
 
@@ -25,6 +25,24 @@ build, transformasi AST, diagnostik waktu kompilasi, metaprogramming bertahap
 N-tingkat, atau metaprogramming taktik. Utamakan generik dan protokol biasa
 terlebih dahulu apabila polimorfisme parametrik sudah mencukupi; gunakan
 `core.context` untuk injeksi dependensi runtime.
+
+## Mulai cepat {#quick-start}
+
+Inspeksi lokasi sumber dan aliran token murni tanpa memerlukan ekspansi makro waktu kompilasi:
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## Arsitektur dan hierarki konteks {#architecture-and-context-hierarchy}
 

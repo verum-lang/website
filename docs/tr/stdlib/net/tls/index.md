@@ -6,13 +6,40 @@ status: partial
 status_detail: "Kod noktası ve çerçeveleme alt modülleri (alert, cipher_suite, named_group, sig_scheme, version) yorumlayıcı altında kararlıdır (stable); el sıkışma, eklenti, kayıt ve oturum paketleri kısmi veya doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "89f3d350746504ab"
+canonicalSha256: "e65c737e8492a692"
 slug: "/tr/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
 `core.net.tls13`, Verum'un saf Verum TLS 1.3 protokol motorudur (`core/rings.toml` içinde **Katman 5 — domain**). Harici C TLS kütüphanelerine gereksinim duymadan üst düzey [`core.net.tls`](/tr/docs/stdlib/net#tls-transport) akış ön yüzünü (`TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` ve `SSL_CERT_FILE` ile platform CA paketi yüklemeli `SystemCerts`) destekler.
+
+## Hızlı başlangıç {#quick-start}
+
+Bir ağ soketi açmadan bir TLS 1.3 şifre paketi müzakere edin ve Ed25519 imza yeteneğini doğrulayın:
+
+```verum
+mount core.net.tls13.cipher_suite.{CipherSuite, select_server_suite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let client_suites: List<CipherSuite> = [
+        CipherSuite.TlsAes128GcmSha256,
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+    ];
+    let server_suites: List<CipherSuite> = [
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+        CipherSuite.TlsAes128GcmSha256,
+    ];
+    let chosen = select_server_suite(&server_suites, &client_suites).unwrap();
+    assert(chosen.is_supported());
+    assert_eq(chosen.aead_kind().iv_len(), 12);
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    let _g = NamedGroup.X25519;
+    print(f"tls13 ok: key={chosen.aead_kind().key_len()}B, tag={chosen.aead_kind().tag_len()}B\n");
+}
+```
 
 ## Belirtim uyumu {#specification-alignment}
 

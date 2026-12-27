@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（领域层）。caching_sha2_password 与线协议帧/类型在 core-tests/database/mysql 中具有解释器覆盖；异步连接池、二进制 JSON、类型化预处理语句及实时网络路径在清单中仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f2ac671080f4d4cc"
+canonicalSha256: "f05f526049f24dcc"
 slug: "/zh/docs/stdlib/database-mysql"
 ---
 
@@ -19,6 +19,25 @@ slug: "/zh/docs/stdlib/database-mysql"
 该适配器实现了定义在 `core.database.common.protocol` 中的跨厂商协议（`Adapter`、`Connection`、仿射 `Transaction`、`Pool`、`Row`、`Params`），因此处理器代码可以在 SQLite / Postgres / MySQL 后端之间便携迁移——参见[跨厂商能力对照表](./database#postgres-mysql-parity-surface)。
 
 ## 快速开始 {#quick-start}
+
+### 纯配置构建器（无需数据库服务器即可运行） {#pure-mysql-config}
+
+```verum
+mount core.database.mysql.{MysqlConfig};
+
+fn main() {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let dev = MysqlConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"mysql config ok: {label}\n");
+}
+```
+
+### 连接并执行查询 {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Tuân thủ trên trình thông dịch bao phủ các bề mặt dữ liệu thuần trên core.meta (một phần trên attribute, quote, span, token và contexts; chỉ hồi quy trên mod, reflection, tactic, oracle, diakrisis_attrs và framework_hygiene). Các bộ điều phối ngữ cảnh do trình biên dịch cung cấp thực thi bên trong bộ đánh giá meta tại thời điểm biên dịch của trình biên dịch thay vì thư viện runtime độc lập."
 locale: "vi"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/vi/docs/stdlib/meta"
 ---
 
@@ -23,6 +23,24 @@ tự kiểm tra kiểu hoặc bố cục bộ nhớ, nhúng tài nguyên lúc d�
 chẩn đoán tại thời điểm biên dịch, siêu lập trình phân tầng N cấp, hoặc siêu lập
 trình chiến thuật. Hãy ưu tiên generic và giao thức thông thường trước khi tính đa
 hình tham số đã đủ dùng; dùng `core.context` cho tiêm phụ thuộc lúc chạy.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm tra vị trí mã nguồn thuần túy và luồng token mà không cần mở rộng macro tại thời điểm biên dịch:
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## Kiến trúc và phân cấp ngữ cảnh {#architecture-and-context-hierarchy}
 

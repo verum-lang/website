@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（domain）。SCRAM-SHA-256 在 core-tests/database/postgres/auth/scram 中具有回归覆盖；线协议、连接池、复制与迁移套件在清单中尚未验证，明文解释器查询与认证流程已单独验证。"
 locale: "zh"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "074db2d9a264c86a"
+canonicalSha256: "abc8815027a8661d"
 slug: "/zh/docs/stdlib/database-postgres"
 ---
 
@@ -19,6 +19,25 @@ slug: "/zh/docs/stdlib/database-postgres"
 该适配器实现了定义在 `core.database.common.protocol` 中的跨厂商协议（`Adapter`、`Connection`、仿射 `Transaction`、`Pool`、`Row`、`Params`），因此处理器代码可在 SQLite / Postgres / MySQL 后端之间移植 —— 参见[跨厂商能力表](./database#postgres-mysql-parity-surface)。
 
 ## 快速开始 {#quick-start}
+
+### 纯配置构建器（无需数据库服务器即可运行） {#pure-pg-config}
+
+```verum
+mount core.database.postgres.{PgConfig};
+
+fn main() {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let dev = PgConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"pg config ok: {label}\n");
+}
+```
+
+### 连接并执行查询 {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

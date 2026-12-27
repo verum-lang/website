@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.quic.frame은 core-tests/net/quic/frame에서 부분적인 코덱 커버리지를 보유하며, 여기에 문서화된 ACK 범위 및 스트림 조립 헬퍼는 unverified 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "a2bc373fddd64b1c"
+canonicalSha256: "f78dc80a64466cfc"
 slug: "/ko/docs/stdlib/net/quic/frames"
 ---
 
@@ -29,6 +29,24 @@ Type (QUIC varint) || [frame-specific fields]
 그리고 `decode_all_frames(&[Byte]) -> Result<List<QuicFrame>, FrameError>`가
 직렬화 및 파싱을 처리합니다. 디코딩 실패 시 `FrameError` (`Truncated`,
 `InvalidType(UInt64)`, `InvalidValue(Text)` 또는 `VarintFailure`)를 반환합니다.
+
+## 빠른 시작 {#quick-start}
+
+순수 Verum으로 RFC 9000 `MAX_DATA` 프레임을 왕복 인코딩 및 디코딩합니다:
+
+```verum
+mount core.net.quic.frame.{QuicFrame, encode_frame, decode_frame};
+
+fn main() {
+    let f = QuicFrame.MaxData(1_048_576_u64);
+    let mut wire: List<Byte> = [];
+    encode_frame(&f, &mut wire);
+    let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
+    assert_eq(next_pos, wire.len());
+    assert_eq(decoded, f);
+    print(f"quic frame ok: {wire.len()} bytes\n");
+}
+```
 
 ## 프레임 목록 {#frame-catalogue}
 

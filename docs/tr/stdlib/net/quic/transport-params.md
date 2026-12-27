@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Aktarım parametresi kodlama, çözme ve RFC 9000 §18.2 sınır denetimleri core.net.quic.transport_params içinde uygulanmıştır; core-tests/net/quic/transport_params şu anda INVENTORY.md içinde doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "389899b7b7dfe4f8"
+canonicalSha256: "bb531e0e09d8f7f1"
 slug: "/tr/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -25,6 +25,24 @@ Transport Parameter {
 Skaler parametreler değer bölgesinin içinde bir QUIC varint taşır; bayrak parametreleri sıfır uzunluklu bir değer taşır; `preferred_address` ise bileşik bir ikili kayıt taşır.
 
 Bir bağlantı yerel alım sınırlarını hemen uygularken uzak gönderim kredisi sıfırdan başlar. Eşin aktarım parametrelerinin kimliğini doğruladıktan sonra, başlangıç bayt ve akış sınırlarını yüklemek için `QuicConnectionSm<Handshake>` üzerinde `install_peer_parameters(params)` çağrısı yapın; yinelenen çağrılar veya geçersiz sınırlar `Result.Err(QuicError)` döndürür.
+
+## Hızlı başlangıç {#quick-start}
+
+RFC 9000 istemci varsayılan aktarım parametrelerini doğrulayın ve bunları tel kodlama ve çözme üzerinden gidiş-dönüş testinden geçirin:
+
+```verum
+mount core.net.quic.transport_params.{TransportParams, encode, decode};
+
+fn main() {
+    let params = TransportParams.client_defaults();
+    assert(params.bounds_ok());
+    let mut wire: List<Byte> = [];
+    encode(&params, &mut wire);
+    let decoded = decode(wire.as_slice()).unwrap();
+    assert(decoded.bounds_ok());
+    print(f"quic transport_params ok: {wire.len()} bytes\n");
+}
+```
 
 ## Parametre kataloğu {#parameter-catalogue}
 

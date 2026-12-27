@@ -6,7 +6,7 @@ status: partial
 status_detail: "La conformidad del intérprete cubre las superficies de datos puras en todo core.meta (partial en attribute, quote, span, token y contexts; regression-only en mod, reflection, tactic, oracle, diakrisis_attrs y framework_hygiene). Los despachadores de contextos proporcionados por el compilador se ejecutan dentro del evaluador meta en tiempo de compilación del compilador y no como bibliotecas de tiempo de ejecución independientes."
 locale: "es"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/es/docs/stdlib/meta"
 ---
 
@@ -26,6 +26,24 @@ tiempo de compilación, metaprogramación multietapa de N niveles o
 metaprogramación de tácticas. Recurrir primero a genéricos y protocolos ordinarios
 cuando baste el polimorfismo paramétrico; use `core.context` para la inyección de
 dependencias en tiempo de ejecución.
+
+## Inicio rápido {#quick-start}
+
+Inspeccione ubicaciones de código fuente puras y flujos de tokens sin requerir expansión de macros en tiempo de compilación:
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## Arquitectura y jerarquía de contextos {#architecture-and-context-hierarchy}
 

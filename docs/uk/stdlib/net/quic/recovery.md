@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Виявлення втрат, оцінювання RTT, контролери перевантаження (NewReno, CUBIC, BBR), пейсер і PmtuTracker реалізовані в core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; ці набори тестів залишаються неперевіреними в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "05dffb52a96f7e37"
+canonicalSha256: "d103d8dd66fd1ec9"
 slug: "/uk/docs/stdlib/net/quic/recovery"
 ---
 
@@ -25,6 +25,24 @@ slug: "/uk/docs/stdlib/net/quic/recovery"
 | `core.net.quic.recovery.cc.bbr` | draft-ietf-ccwg-bbr | Контролер перевантаження `Bbr` |
 | `core.net.quic.pacer` | RFC 9002 §7.7 | `Pacer` із маркерним відром |
 | `core.net.quic.path_mtu` | RFC 8899 | Автономний скінченний автомат `PmtuTracker` DPLPMTUD |
+
+## Швидкий старт {#quick-start}
+
+Передайте вибірки RTT до `RttEstimator` згідно з RFC 9002 та перевірте згладжений і мінімальний RTT:
+
+```verum
+mount core.net.quic.recovery.rtt.{RttEstimator};
+
+fn main() {
+    let mut rtt = RttEstimator.new();
+    assert(!rtt.has_first_sample());
+    rtt.on_rtt_sample(20_000_u64, 0_u64);
+    rtt.on_rtt_sample(25_000_u64, 2_000_u64);
+    assert(rtt.has_first_sample());
+    assert(rtt.min_rtt().as_micros() <= rtt.smoothed().as_micros());
+    print(f"quic rtt ok: srtt={rtt.smoothed().as_micros()}us, min={rtt.min_rtt().as_micros()}us\n");
+}
+```
 
 ## Простори номерів пакетів (`pn_space`) {#packet-number-spaces-pnspace}
 

@@ -6,13 +6,30 @@ status: regression-only
 status_detail: "Các mô-đun version, connection_id và error đã ổn định dưới trình thông dịch và frame codec ở mức một phần; bộ kiểm thử bao quát QUIC đang ở trạng thái regression-only trong khi các bộ kiểm thử packet, recovery và state-machine còn lại vẫn chưa được kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "c0997c8d666d3e21"
+canonicalSha256: "484cb9003dbc26d8"
 slug: "/vi/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — Giao vận QUIC v1 {#core-net-quic-quic-v1-transport}
 
 `core.net.quic` là ngăn xếp giao vận QUIC phiên bản 1 thuần Verum (**Vòng 5 — domain** trong `core/rings.toml`), được xây dựng không phụ thuộc vào thư viện C QUIC bên ngoài. Ngăn xếp kết hợp mặt tiền runtime bất đồng bộ cấp cao (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) với một động cơ giao thức mô-đun hóa không phụ thuộc I/O (`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`, `transport`).
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm chứng các hằng số thương lượng phiên bản QUIC và khởi tạo một `ConnectionId` an toàn trên đường truyền mà không cần mở socket UDP:
+
+```verum
+mount core.net.quic.version.{VERSION_1, is_supported, is_greased};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    assert(is_supported(VERSION_1));
+    assert(!is_greased(VERSION_1));
+    let cid = ConnectionId.from_bytes(b"verum-cid").unwrap();
+    assert_eq(cid.len(), 9);
+    print(f"quic ok: v1={VERSION_1}, cid_len={cid.len()}\n");
+}
+```
 
 ## Đối chiếu đặc tả {#specification-alignment}
 

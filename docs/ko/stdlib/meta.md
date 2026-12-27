@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 테스트는 core.meta 전반의 순수 데이터 표면을 다룹니다(attribute, quote, span, token, contexts는 partial; mod, reflection, tactic, oracle, diakrisis_attrs, framework_hygiene는 regression-only). 컴파일러가 제공하는 컨텍스트 디스패처는 독립 실행형 런타임 라이브러리가 아니라 컴파일러의 컴파일 타임 메타 평가기 내부에서 실행됩니다."
 locale: "ko"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/ko/docs/stdlib/meta"
 ---
 
@@ -22,6 +22,24 @@ slug: "/ko/docs/stdlib/meta"
 또는 전술(tactic) 메타프로그래밍이 필요할 때 `core.meta`를 사용하십시오. 매개변수적
 다형성으로 충분한 경우에는 일반 제네릭과 프로토콜을 먼저 사용하고, 런타임 의존성
 주입에는 `core.context`를 사용하시기 바랍니다.
+
+## 빠른 시작 {#quick-start}
+
+컴파일 타임 매크로 확장 없이 순수 소스 위치와 토큰 스트림을 검사할 수 있습니다:
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## 아키텍처 및 컨텍스트 계층 {#architecture-and-context-hierarchy}
 

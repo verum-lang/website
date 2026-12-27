@@ -22,6 +22,24 @@ status_detail: "Loss detection, RTT estimation, congestion controllers (NewReno,
 | `core.net.quic.pacer` | RFC 9002 §7.7 | Token-bucket `Pacer` |
 | `core.net.quic.path_mtu` | RFC 8899 | Standalone `PmtuTracker` DPLPMTUD state machine |
 
+## Quick start {#quick-start}
+
+Feed RTT samples into the RFC 9002 `RttEstimator` and inspect the smoothed and minimum RTT:
+
+```verum
+mount core.net.quic.recovery.rtt.{RttEstimator};
+
+fn main() {
+    let mut rtt = RttEstimator.new();
+    assert(!rtt.has_first_sample());
+    rtt.on_rtt_sample(20_000_u64, 0_u64);
+    rtt.on_rtt_sample(25_000_u64, 2_000_u64);
+    assert(rtt.has_first_sample());
+    assert(rtt.min_rtt().as_micros() <= rtt.smoothed().as_micros());
+    print(f"quic rtt ok: srtt={rtt.smoothed().as_micros()}us, min={rtt.min_rtt().as_micros()}us\n");
+}
+```
+
 ## Packet-number spaces (`pn_space`)
 
 Each encryption space (`PnSpaceKind.Initial`, `PnSpaceKind.Handshake`, `PnSpaceKind.Application`) tracks sent packets, received ACK ranges, ECN counters, and monotonic packet numbers independently:

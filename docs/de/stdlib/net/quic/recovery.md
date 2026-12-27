@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Verlusterkennung, RTT-Schätzung, Überlastungsregler (NewReno, CUBIC, BBR), Pacer und PmtuTracker sind in core.net.quic.{recovery, pacer, path_mtu, ack_ranges} implementiert; diese Suiten sind in INVENTORY.md noch nicht verifiziert."
 locale: "de"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "05dffb52a96f7e37"
+canonicalSha256: "d103d8dd66fd1ec9"
 slug: "/de/docs/stdlib/net/quic/recovery"
 ---
 
@@ -28,6 +28,24 @@ PTO-Planung und austauschbare Überlastungssteuerung, ergänzt durch
 | `core.net.quic.recovery.cc.bbr` | draft-ietf-ccwg-bbr | `Bbr`-Überlastungsregler |
 | `core.net.quic.pacer` | RFC 9002 §7.7 | Token-Bucket-`Pacer` |
 | `core.net.quic.path_mtu` | RFC 8899 | Eigenständige DPLPMTUD-Zustandsmaschine `PmtuTracker` |
+
+## Schnellstart {#quick-start}
+
+Führen Sie dem RFC-9002-`RttEstimator` RTT-Stichproben zu und inspizieren Sie die geglättete sowie minimale RTT:
+
+```verum
+mount core.net.quic.recovery.rtt.{RttEstimator};
+
+fn main() {
+    let mut rtt = RttEstimator.new();
+    assert(!rtt.has_first_sample());
+    rtt.on_rtt_sample(20_000_u64, 0_u64);
+    rtt.on_rtt_sample(25_000_u64, 2_000_u64);
+    assert(rtt.has_first_sample());
+    assert(rtt.min_rtt().as_micros() <= rtt.smoothed().as_micros());
+    print(f"quic rtt ok: srtt={rtt.smoothed().as_micros()}us, min={rtt.min_rtt().as_micros()}us\n");
+}
+```
 
 ## Paketnummernräume (`pn_space`) {#packet-number-spaces-pnspace}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "손실 탐지, RTT 추정, 혼잡 제어기(NewReno, CUBIC, BBR), 페이서 및 PmtuTracker는 core.net.quic.{recovery, pacer, path_mtu, ack_ranges}에 구현되어 있으며, 해당 스위트들은 INVENTORY.md에서 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "05dffb52a96f7e37"
+canonicalSha256: "d103d8dd66fd1ec9"
 slug: "/ko/docs/stdlib/net/quic/recovery"
 ---
 
@@ -28,6 +28,24 @@ slug: "/ko/docs/stdlib/net/quic/recovery"
 | `core.net.quic.recovery.cc.bbr` | draft-ietf-ccwg-bbr | `Bbr` 혼잡 제어기 |
 | `core.net.quic.pacer` | RFC 9002 §7.7 | 토큰 버킷 `Pacer` |
 | `core.net.quic.path_mtu` | RFC 8899 | 독립형 `PmtuTracker` DPLPMTUD 상태 머신 |
+
+## 빠른 시작 {#quick-start}
+
+RFC 9002 `RttEstimator`에 RTT 표본을 입력하고 평활화 RTT(smoothed RTT) 및 최소 RTT를 확인합니다:
+
+```verum
+mount core.net.quic.recovery.rtt.{RttEstimator};
+
+fn main() {
+    let mut rtt = RttEstimator.new();
+    assert(!rtt.has_first_sample());
+    rtt.on_rtt_sample(20_000_u64, 0_u64);
+    rtt.on_rtt_sample(25_000_u64, 2_000_u64);
+    assert(rtt.has_first_sample());
+    assert(rtt.min_rtt().as_micros() <= rtt.smoothed().as_micros());
+    print(f"quic rtt ok: srtt={rtt.smoothed().as_micros()}us, min={rtt.min_rtt().as_micros()}us\n");
+}
+```
 
 ## 패킷 번호 공간 (`pn_space`) {#packet-number-spaces-pnspace}
 

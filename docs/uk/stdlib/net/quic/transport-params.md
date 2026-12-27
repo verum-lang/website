@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Кодування, декодування транспортних параметрів і перевірки меж RFC 9000 §18.2 реалізовані в core.net.quic.transport_params; набір core-tests/net/quic/transport_params наразі залишається неверифікованим в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "389899b7b7dfe4f8"
+canonicalSha256: "bb531e0e09d8f7f1"
 slug: "/uk/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -25,6 +25,24 @@ Transport Parameter {
 Скалярні параметри переносять ціле змінної довжини QUIC (varint) усередині області значення; параметри-прапорці мають значення нульової довжини; `preferred_address` містить складений двійковий запис.
 
 З’єднання застосовує свої локальні обмеження приймання негайно, тоді як віддалений кредит надсилання починається з нуля. Після автентифікації транспортних параметрів співрозмовника викличте `install_peer_parameters(params)` на `QuicConnectionSm<Handshake>`, щоб встановити початкові байтові та потокові обмеження; повторні виклики або некоректні межі повертають `Result.Err(QuicError)`.
+
+## Швидкий старт {#quick-start}
+
+Перевірте типові клієнтські транспортні параметри RFC 9000 та виконайте їхнє двостороннє дротове кодування й декодування:
+
+```verum
+mount core.net.quic.transport_params.{TransportParams, encode, decode};
+
+fn main() {
+    let params = TransportParams.client_defaults();
+    assert(params.bounds_ok());
+    let mut wire: List<Byte> = [];
+    encode(&params, &mut wire);
+    let decoded = decode(wire.as_slice()).unwrap();
+    assert(decoded.bounds_ok());
+    print(f"quic transport_params ok: {wire.len()} bytes\n");
+}
+```
 
 ## Каталог параметрів {#parameter-catalogue}
 

@@ -6,13 +6,30 @@ status: regression-only
 status_detail: "version、connection-ID、および error モジュールはインタプリタ下で stable であり、フレームコーデックは partial です。アンブレラ QUIC スイートは regression-only であり、残りのパケット、リカバリ、および状態機械スイートは未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "c0997c8d666d3e21"
+canonicalSha256: "484cb9003dbc26d8"
 slug: "/ja/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — QUIC v1 トランスポート {#core-net-quic-quic-v1-transport}
 
 `core.net.quic` は、外部の C 製 QUIC ライブラリに一切依存しない Verum の純粋 Verum QUIC バージョン 1 トランスポートスタック（`core/rings.toml` における **Ring 5 — domain**）です。高水準の非同期ランタイムファサード（`QuicConnection`、`QuicListener`、`QuicStream`、`QuicConfig`）とモジュール化された sans-I/O プロトコルエンジン（`packet`、`frame`、`crypto`、`recovery`、`stream_sm`、`connection_sm`、`transport`）を組み合わせています。
+
+## クイックスタート {#quick-start}
+
+UDP ソケットを開かずに、QUIC バージョンネゴシエーション定数を検証し、ワイヤ安全な `ConnectionId` を構築します：
+
+```verum
+mount core.net.quic.version.{VERSION_1, is_supported, is_greased};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    assert(is_supported(VERSION_1));
+    assert(!is_greased(VERSION_1));
+    let cid = ConnectionId.from_bytes(b"verum-cid").unwrap();
+    assert_eq(cid.len(), 9);
+    print(f"quic ok: v1={VERSION_1}, cid_len={cid.len()}\n");
+}
+```
 
 ## 仕様との整合性 {#specification-alignment}
 

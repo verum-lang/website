@@ -6,13 +6,40 @@ status: partial
 status_detail: "码点与成帧子模块（alert、cipher_suite、named_group、sig_scheme、version）在解释器下已稳定（stable）；握手、扩展、记录与会话测试套件仍处于部分覆盖（partial）或未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "89f3d350746504ab"
+canonicalSha256: "e65c737e8492a692"
 slug: "/zh/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
 `core.net.tls13` 是 Verum 的纯 Verum TLS 1.3 协议引擎（位于 `core/rings.toml` 的 **Ring 5 — domain**）。它无需外部 C TLS 库即可支撑高层的 [`core.net.tls`](/zh/docs/stdlib/net#tls-transport) 流门面（`TlsStream`、`TlsConfig`、`TlsConnector`、`TlsAcceptor` 以及支持 `SSL_CERT_FILE` 和平台 CA 证书包加载的 `SystemCerts`）。
+
+## 快速开始 {#quick-start}
+
+无需打开网络套接字即可协商 TLS 1.3 密码套件并验证 Ed25519 签名能力：
+
+```verum
+mount core.net.tls13.cipher_suite.{CipherSuite, select_server_suite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let client_suites: List<CipherSuite> = [
+        CipherSuite.TlsAes128GcmSha256,
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+    ];
+    let server_suites: List<CipherSuite> = [
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+        CipherSuite.TlsAes128GcmSha256,
+    ];
+    let chosen = select_server_suite(&server_suites, &client_suites).unwrap();
+    assert(chosen.is_supported());
+    assert_eq(chosen.aead_kind().iv_len(), 12);
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    let _g = NamedGroup.X25519;
+    print(f"tls13 ok: key={chosen.aead_kind().key_len()}B, tag={chosen.aead_kind().tag_len()}B\n");
+}
+```
 
 ## 规范对齐 {#specification-alignment}
 

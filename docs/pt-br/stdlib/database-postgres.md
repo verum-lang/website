@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anel 5 (domain). SCRAM-SHA-256 possui cobertura de regressão em core-tests/database/postgres/auth/scram; as suítes de protocolo de rede, pool, replicação e migração permanecem não verificadas no inventário, com fluxos de consulta/autenticação em texto simples no interpretador validados separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "074db2d9a264c86a"
+canonicalSha256: "abc8815027a8661d"
 slug: "/pt-br/docs/stdlib/database-postgres"
 ---
 
@@ -27,6 +27,25 @@ entre os backends SQLite / Postgres / MySQL — veja
 [a tabela de capacidades entre fornecedores](./database#postgres-mysql-parity-surface).
 
 ## Início rápido {#quick-start}
+
+### Construtor de configuração puro (executável sem um servidor de banco de dados) {#pure-pg-config}
+
+```verum
+mount core.database.postgres.{PgConfig};
+
+fn main() {
+    let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
+        .with_application_name("verum-app")
+        .with_connect_timeout_ms(5000);
+    let dev = PgConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"pg config ok: {label}\n");
+}
+```
+
+### Conectando e executando uma consulta {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

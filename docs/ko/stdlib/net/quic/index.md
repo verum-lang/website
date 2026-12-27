@@ -6,13 +6,30 @@ status: regression-only
 status_detail: "버전, 연결 ID 및 오류 모듈은 인터프리터에서 stable 상태이고 프레임 코덱은 partial 상태입니다. 엄브렐러 QUIC 스위트는 regression-only이며 나머지 패킷, 복구 및 상태 머신 스위트는 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "c0997c8d666d3e21"
+canonicalSha256: "484cb9003dbc26d8"
 slug: "/ko/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — QUIC v1 전송 계층 {#core-net-quic-quic-v1-transport}
 
 `core.net.quic`은 외부 C QUIC 라이브러리 의존성 없이 구축된 Verum의 순수 Verum QUIC 버전 1 전송 스택(`core/rings.toml`의 **Ring 5 — domain**)입니다. 고수준 비동기 런타임 파사드(`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`)와 모듈형 sans-I/O 프로토콜 엔진(`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`, `transport`)을 결합합니다.
+
+## 빠른 시작 {#quick-start}
+
+UDP 소켓을 열지 않고 QUIC 버전 협상 상수를 검증하며 와이어 안전(wire-safe) `ConnectionId`를 생성합니다:
+
+```verum
+mount core.net.quic.version.{VERSION_1, is_supported, is_greased};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    assert(is_supported(VERSION_1));
+    assert(!is_greased(VERSION_1));
+    let cid = ConnectionId.from_bytes(b"verum-cid").unwrap();
+    assert_eq(cid.len(), 9);
+    print(f"quic ok: v1={VERSION_1}, cid_len={cid.len()}\n");
+}
+```
 
 ## 명세 준수 {#specification-alignment}
 

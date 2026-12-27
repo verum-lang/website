@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anillo 5 (dominio). caching_sha2_password y las tramas/tipos de red cuentan con cobertura en el intérprete en core-tests/database/mysql; el grupo asíncrono, JSON binario, sentencias preparadas tipadas y rutas de red en vivo permanecen sin verificar en el inventario."
 locale: "es"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f2ac671080f4d4cc"
+canonicalSha256: "f05f526049f24dcc"
 slug: "/es/docs/stdlib/database-mysql"
 ---
 
@@ -26,6 +26,25 @@ entre los backends SQLite / Postgres / MySQL — véase
 [la tabla de capacidades entre proveedores](./database#postgres-mysql-parity-surface).
 
 ## Inicio rápido {#quick-start}
+
+### Constructor de configuración puro (ejecutable sin servidor de base de datos) {#pure-mysql-config}
+
+```verum
+mount core.database.mysql.{MysqlConfig};
+
+fn main() {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let dev = MysqlConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"mysql config ok: {label}\n");
+}
+```
+
+### Conexión y ejecución de una consulta {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

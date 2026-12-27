@@ -6,7 +6,7 @@ status: unverified
 status_detail: "RFC 9218 优先级解析、编码与 PRIORITY_UPDATE 类型已在 core.net.h3.priority 中实现；core-tests/net/h3/priority 在 INVENTORY.md 中当前处于未验证状态。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "9d1af06b1b408fcb"
+canonicalSha256: "16559e767d018f9e"
 slug: "/zh/docs/stdlib/net/http3/priority"
 ---
 
@@ -49,7 +49,7 @@ priority: u=6, i=?0         // 显式声明非增量
 ```verum
 mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
 
-fn roundtrip_priority() -> Result<(), PriorityParseError> {
+fn roundtrip_priority() -> Result<List<Byte>, PriorityParseError> {
     let p = parse_header("u=0, i".as_bytes())?;
     assert_eq(p.urgency(), 0_u8);
     assert(p.is_incremental());
@@ -57,7 +57,13 @@ fn roundtrip_priority() -> Result<(), PriorityParseError> {
     let hdr_value = encode_header(&p);
     let reparsed = parse_header(hdr_value.as_slice())?;
     assert_eq(reparsed.urgency(), 0_u8);
-    Result.Ok(())
+    assert(reparsed.beats(&H3Priority.default()));
+    Result.Ok(hdr_value)
+}
+
+fn main() {
+    let encoded = roundtrip_priority().unwrap();
+    print(f"h3 priority ok: wire={encoded.len()}B\n");
 }
 ```
 

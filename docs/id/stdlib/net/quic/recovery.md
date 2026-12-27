@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Deteksi kehilangan paket, estimasi RTT, pengontrol kemacetan (NewReno, CUBIC, BBR), pacer, dan PmtuTracker diimplementasikan di core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; rangkaian tersebut masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "05dffb52a96f7e37"
+canonicalSha256: "d103d8dd66fd1ec9"
 slug: "/id/docs/stdlib/net/quic/recovery"
 ---
 
@@ -25,6 +25,24 @@ slug: "/id/docs/stdlib/net/quic/recovery"
 | `core.net.quic.recovery.cc.bbr` | draft-ietf-ccwg-bbr | Pengontrol kemacetan `Bbr` |
 | `core.net.quic.pacer` | RFC 9002 §7.7 | `Pacer` token-bucket |
 | `core.net.quic.path_mtu` | RFC 8899 | Mesin status DPLPMTUD `PmtuTracker` mandiri |
+
+## Mulai cepat {#quick-start}
+
+Masukkan sampel RTT ke `RttEstimator` RFC 9002 dan periksa RTT terhalus (*smoothed*) serta minimum:
+
+```verum
+mount core.net.quic.recovery.rtt.{RttEstimator};
+
+fn main() {
+    let mut rtt = RttEstimator.new();
+    assert(!rtt.has_first_sample());
+    rtt.on_rtt_sample(20_000_u64, 0_u64);
+    rtt.on_rtt_sample(25_000_u64, 2_000_u64);
+    assert(rtt.has_first_sample());
+    assert(rtt.min_rtt().as_micros() <= rtt.smoothed().as_micros());
+    print(f"quic rtt ok: srtt={rtt.smoothed().as_micros()}us, min={rtt.min_rtt().as_micros()}us\n");
+}
+```
 
 ## Ruang nomor paket (`pn_space`) {#packet-number-spaces-pnspace}
 

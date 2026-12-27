@@ -6,7 +6,7 @@ status: partial
 status_detail: "La conformità dell'interprete copre le superfici dati pure attraverso core.meta (partial su attribute, quote, span, token e contexts; regression-only su mod, reflection, tactic, oracle, diakrisis_attrs e framework_hygiene). I dispatcher dei contesti forniti dal compilatore vengono eseguiti all'interno del valutatore meta a tempo di compilazione del compilatore anziché in librerie runtime autonome."
 locale: "it"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/it/docs/stdlib/meta"
 ---
 
@@ -26,6 +26,24 @@ compilazione, metaprogrammazione a stadi di livello N o metaprogrammazione delle
 tattiche. Ricorri prima a generici ordinari e protocolli quando il polimorfismo
 parametrico è sufficiente; usa `core.context` per la dependency injection a
 runtime.
+
+## Avvio rapido {#quick-start}
+
+Ispeziona posizioni sorgente pure e flussi di token senza richiedere l'espansione di macro a tempo di compilazione:
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## Architettura e gerarchia dei contesti {#architecture-and-context-hierarchy}
 

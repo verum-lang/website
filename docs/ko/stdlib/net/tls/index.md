@@ -6,7 +6,7 @@ status: partial
 status_detail: "코드포인트 및 프레이밍 하위 모듈(alert, cipher_suite, named_group, sig_scheme, version)은 인터프리터에서 stable 상태이며, 핸드셰이크, 확장, 레코드 및 세션 스위트는 partial 또는 unverified 상태로 남아 있습니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "89f3d350746504ab"
+canonicalSha256: "e65c737e8492a692"
 slug: "/ko/docs/stdlib/net/tls"
 ---
 
@@ -17,6 +17,33 @@ slug: "/ko/docs/stdlib/net/tls"
 [`core.net.tls`](/ko/docs/stdlib/net#tls-transport) 스트림 퍼사드(`TlsStream`,
 `TlsConfig`, `TlsConnector`, `TlsAcceptor` 및 `SSL_CERT_FILE`과 플랫폼 CA 번들
 로딩을 지원하는 `SystemCerts`)를 뒷받침합니다.
+
+## 빠른 시작 {#quick-start}
+
+네트워크 소켓을 열지 않고 TLS 1.3 암호 스위트를 협상하며 Ed25519 서명 기능을 검증합니다:
+
+```verum
+mount core.net.tls13.cipher_suite.{CipherSuite, select_server_suite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let client_suites: List<CipherSuite> = [
+        CipherSuite.TlsAes128GcmSha256,
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+    ];
+    let server_suites: List<CipherSuite> = [
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+        CipherSuite.TlsAes128GcmSha256,
+    ];
+    let chosen = select_server_suite(&server_suites, &client_suites).unwrap();
+    assert(chosen.is_supported());
+    assert_eq(chosen.aead_kind().iv_len(), 12);
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    let _g = NamedGroup.X25519;
+    print(f"tls13 ok: key={chosen.aead_kind().key_len()}B, tag={chosen.aead_kind().tag_len()}B\n");
+}
+```
 
 ## 명세 준수 {#specification-alignment}
 

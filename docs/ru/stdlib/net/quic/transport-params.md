@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Кодирование и декодирование транспортных параметров, а также проверки границ по RFC 9000 §18.2 реализованы в core.net.quic.transport_params; набор тестов core-tests/net/quic/transport_params в INVENTORY.md отмечен как unverified."
 locale: "ru"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "389899b7b7dfe4f8"
+canonicalSha256: "bb531e0e09d8f7f1"
 slug: "/ru/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -34,6 +34,24 @@ Transport Parameter {
 `install_peer_parameters(params)` на `QuicConnectionSm<Handshake>`, чтобы
 установить начальные лимиты на байты и потоки; повторные вызовы или
 недопустимые границы возвращают `Result.Err(QuicError)`.
+
+## Быстрый старт {#quick-start}
+
+Проверьте транспортные параметры клиента по умолчанию согласно RFC 9000 и выполните их сетевое кодирование и декодирование:
+
+```verum
+mount core.net.quic.transport_params.{TransportParams, encode, decode};
+
+fn main() {
+    let params = TransportParams.client_defaults();
+    assert(params.bounds_ok());
+    let mut wire: List<Byte> = [];
+    encode(&params, &mut wire);
+    let decoded = decode(wire.as_slice()).unwrap();
+    assert(decoded.bounds_ok());
+    print(f"quic transport_params ok: {wire.len()} bytes\n");
+}
+```
 
 ## Каталог параметров {#parameter-catalogue}
 

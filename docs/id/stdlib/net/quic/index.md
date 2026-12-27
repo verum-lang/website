@@ -6,13 +6,30 @@ status: regression-only
 status_detail: "Modul versi, ID koneksi, dan galat berstatus stable di bawah interpreter sementara kodek bingkai berstatus partial; rangkaian payung QUIC berstatus regression-only sedangkan rangkaian paket, pemulihan, dan mesin status lainnya masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "c0997c8d666d3e21"
+canonicalSha256: "484cb9003dbc26d8"
 slug: "/id/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — transpor QUIC v1 {#core-net-quic-quic-v1-transport}
 
 `core.net.quic` adalah tumpukan transpor QUIC versi 1 Verum murni milik Verum (**Cincin 5 — domain** di `core/rings.toml`), yang dibangun tanpa ketergantungan pustaka C QUIC eksternal. Modul ini memasangkan fasad runtime asinkron tingkat tinggi (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) dengan mesin protokol sans-I/O modular (`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`, `transport`).
+
+## Mulai cepat {#quick-start}
+
+Validasi konstanta negosiasi versi QUIC dan konstruksi `ConnectionId` yang aman untuk kawat tanpa membuka soket UDP:
+
+```verum
+mount core.net.quic.version.{VERSION_1, is_supported, is_greased};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    assert(is_supported(VERSION_1));
+    assert(!is_greased(VERSION_1));
+    let cid = ConnectionId.from_bytes(b"verum-cid").unwrap();
+    assert_eq(cid.len(), 9);
+    print(f"quic ok: v1={VERSION_1}, cid_len={cid.len()}\n");
+}
+```
 
 ## Keselarasan spesifikasi {#specification-alignment}
 

@@ -18,6 +18,24 @@ Type (QUIC varint) || [frame-specific fields]
 
 `encode_frame(&QuicFrame, &mut List<Byte>) -> Int`, `decode_frame(&[Byte], Int) -> Result<(QuicFrame, Int), FrameError>`, and `decode_all_frames(&[Byte]) -> Result<List<QuicFrame>, FrameError>` handle serialization and parsing. Decode failures return `FrameError` (`Truncated`, `InvalidType(UInt64)`, `InvalidValue(Text)`, or `VarintFailure`).
 
+## Quick start {#quick-start}
+
+Encode and decode a RFC 9000 `MAX_DATA` frame round-trip in pure Verum:
+
+```verum
+mount core.net.quic.frame.{QuicFrame, encode_frame, decode_frame};
+
+fn main() {
+    let f = QuicFrame.MaxData(1_048_576_u64);
+    let mut wire: List<Byte> = [];
+    encode_frame(&f, &mut wire);
+    let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
+    assert_eq(next_pos, wire.len());
+    assert_eq(decoded, f);
+    print(f"quic frame ok: {wire.len()} bytes\n");
+}
+```
+
 ## Frame catalogue
 
 | Type | Name | Ack-eliciting | Probing | Specification |

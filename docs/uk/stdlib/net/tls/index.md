@@ -6,13 +6,40 @@ status: partial
 status_detail: "Підмодулі кодових точок і кадрування (alert, cipher_suite, named_group, sig_scheme, version) стабільні під інтерпретатором; набори для рукостискання, розширень, записів і сесій залишаються частковими або неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "89f3d350746504ab"
+canonicalSha256: "e65c737e8492a692"
 slug: "/uk/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
 `core.net.tls13` — це рушій протоколу TLS 1.3 мовою Verum на чистому Verum (**Рівень 5 — domain** у `core/rings.toml`). Він забезпечує роботу високорівневого потокового фасаду [`core.net.tls`](/uk/docs/stdlib/net#tls-transport) (`TlsStream`, `TlsConfig`, `TlsConnector`, `TlsAcceptor` і `SystemCerts` із завантаженням `SSL_CERT_FILE` та платформних пакетів CA) без зовнішніх бібліотек TLS мовою C.
+
+## Швидкий старт {#quick-start}
+
+Узгодьте шифронабір TLS 1.3 та перевірте можливість підпису Ed25519 без відкриття мережевого сокета:
+
+```verum
+mount core.net.tls13.cipher_suite.{CipherSuite, select_server_suite};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let client_suites: List<CipherSuite> = [
+        CipherSuite.TlsAes128GcmSha256,
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+    ];
+    let server_suites: List<CipherSuite> = [
+        CipherSuite.TlsChaCha20Poly1305Sha256,
+        CipherSuite.TlsAes128GcmSha256,
+    ];
+    let chosen = select_server_suite(&server_suites, &client_suites).unwrap();
+    assert(chosen.is_supported());
+    assert_eq(chosen.aead_kind().iv_len(), 12);
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    let _g = NamedGroup.X25519;
+    print(f"tls13 ok: key={chosen.aead_kind().key_len()}B, tag={chosen.aead_kind().tag_len()}B\n");
+}
+```
 
 ## Відповідність специфікаціям {#specification-alignment}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Phân tích cú pháp, mã hóa độ ưu tiên theo RFC 9218 và các kiểu PRIORITY_UPDATE đã được triển khai trong core.net.h3.priority; core-tests/net/h3/priority hiện chưa được kiểm chứng trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "9d1af06b1b408fcb"
+canonicalSha256: "16559e767d018f9e"
 slug: "/vi/docs/stdlib/net/http3/priority"
 ---
 
@@ -49,7 +49,7 @@ priority: u=6, i=?0         // tường minh không gia tăng
 ```verum
 mount core.net.h3.priority.{H3Priority, parse_header, encode_header, PriorityParseError};
 
-fn roundtrip_priority() -> Result<(), PriorityParseError> {
+fn roundtrip_priority() -> Result<List<Byte>, PriorityParseError> {
     let p = parse_header("u=0, i".as_bytes())?;
     assert_eq(p.urgency(), 0_u8);
     assert(p.is_incremental());
@@ -57,7 +57,13 @@ fn roundtrip_priority() -> Result<(), PriorityParseError> {
     let hdr_value = encode_header(&p);
     let reparsed = parse_header(hdr_value.as_slice())?;
     assert_eq(reparsed.urgency(), 0_u8);
-    Result.Ok(())
+    assert(reparsed.beats(&H3Priority.default()));
+    Result.Ok(hdr_value)
+}
+
+fn main() {
+    let encoded = roundtrip_priority().unwrap();
+    print(f"h3 priority ok: wire={encoded.len()}B\n");
 }
 ```
 

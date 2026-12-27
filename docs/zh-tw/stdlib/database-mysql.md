@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（領域層）。caching_sha2_password 與線路訊框／型別在 core-tests/database/mysql 中具有直譯器測試涵蓋率；非同步連線池、二進位 JSON、具型別預備陳述式與即時網路路徑在清單中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f2ac671080f4d4cc"
+canonicalSha256: "f05f526049f24dcc"
 slug: "/zh-tw/docs/stdlib/database-mysql"
 ---
 
@@ -19,6 +19,25 @@ slug: "/zh-tw/docs/stdlib/database-mysql"
 此配接器（adapter）實作了 `core.database.common.protocol` 中定義的跨廠商協定（`Adapter`、`Connection`、仿射（`affine`）`Transaction`、`Pool`、`Row`、`Params`），使處理常式程式碼可在 SQLite / Postgres / MySQL 後端之間移植 — 請參閱[跨廠商功能對照表](./database#postgres-mysql-parity-surface)。
 
 ## 快速入門 {#quick-start}
+
+### 純組態建構器（無需資料庫伺服器即可執行） {#pure-mysql-config}
+
+```verum
+mount core.database.mysql.{MysqlConfig};
+
+fn main() {
+    let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+        .with_connect_timeout_ms(5000)
+        .with_character_set(255);
+    let dev = MysqlConfig.local_dev();
+    let label = cfg.target_label();
+    assert(label.contains("localhost"));
+    assert(!dev.target_label().is_empty());
+    print(f"mysql config ok: {label}\n");
+}
+```
+
+### 連線與執行查詢 {#connecting-and-querying}
 
 ```verum
 mount core.database.common.error.DbError;

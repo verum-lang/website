@@ -6,7 +6,7 @@ status: partial
 status_detail: "Die Interpreter-Konformität deckt die reinen Datenoberflächen in core.meta ab (partial bei attribute, quote, span, token und contexts; regression-only bei mod, reflection, tactic, oracle, diakrisis_attrs und framework_hygiene). Compiler-bereitgestellte Kontext-Dispatcher werden im Kompilierzeit-Meta-Evaluator des Compilers statt in eigenständigen Laufzeitbibliotheken ausgeführt."
 locale: "de"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/de/docs/stdlib/meta"
 ---
 
@@ -26,6 +26,24 @@ Staged-Metaprogrammierung oder Taktik-Metaprogrammierung benötigen. Greifen Sie
 zuerst zu gewöhnlichen Generics und Protokollen, wenn parametrischer
 Polymorphismus ausreicht; verwenden Sie `core.context` für Dependency Injection
 zur Laufzeit.
+
+## Schnellstart {#quick-start}
+
+Inspizieren Sie reine Quellpositionen und Token-Streams, ohne eine Makro-Expansion zur Kompilierzeit zu benötigen:
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## Architektur und Kontexthierarchie {#architecture-and-context-hierarchy}
 

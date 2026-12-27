@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Codifica, decodifica e controlli dei limiti RFC 9000 §18.2 dei parametri di trasporto sono implementati in core.net.quic.transport_params; core-tests/net/quic/transport_params risulta attualmente non verificato in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "389899b7b7dfe4f8"
+canonicalSha256: "bb531e0e09d8f7f1"
 slug: "/it/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -25,6 +25,24 @@ Transport Parameter {
 I parametri scalari trasportano un varint QUIC nella regione del valore; i parametri flag trasportano un valore di lunghezza zero; `preferred_address` trasporta un record binario composto.
 
 Una connessione impone immediatamente i propri limiti locali di ricezione, mentre il credito di invio remoto parte da zero. Dopo aver autenticato i parametri di trasporto del peer, chiama `install_peer_parameters(params)` su `QuicConnectionSm<Handshake>` per installare i limiti iniziali di byte e stream; chiamate ripetute o limiti non validi restituiscono `Result.Err(QuicError)`.
+
+## Avvio rapido {#quick-start}
+
+Valida i parametri di trasporto predefiniti del client RFC 9000 ed esegui un round-trip attraverso la codifica e la decodifica wire:
+
+```verum
+mount core.net.quic.transport_params.{TransportParams, encode, decode};
+
+fn main() {
+    let params = TransportParams.client_defaults();
+    assert(params.bounds_ok());
+    let mut wire: List<Byte> = [];
+    encode(&params, &mut wire);
+    let decoded = decode(wire.as_slice()).unwrap();
+    assert(decoded.bounds_ok());
+    print(f"quic transport_params ok: {wire.len()} bytes\n");
+}
+```
 
 ## Catalogo dei parametri {#parameter-catalogue}
 

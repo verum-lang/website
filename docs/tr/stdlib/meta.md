@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluğu core.meta genelindeki saf veri yüzeylerini kapsar (attribute, quote, span, token ve contexts üzerinde partial; mod, reflection, tactic, oracle, diakrisis_attrs ve framework_hygiene üzerinde regression-only). Derleyici tarafından sağlanan bağlam dağıtıcıları bağımsız çalışma zamanı kütüphaneleri yerine derleyicinin derleme zamanı meta değerlendiricisi içinde yürütülür."
 locale: "tr"
 canonicalId: "stdlib/meta"
-canonicalSha256: "32ba52fda549f986"
+canonicalSha256: "3a6e6d7d5dcb595f"
 slug: "/tr/docs/stdlib/meta"
 ---
 
@@ -25,6 +25,24 @@ tanıları, N düzeyli aşamalı metaprogramlama ya da taktik metaprogramlama
 gerektiğinde `core.meta` kullanın. Parametrik çok biçimlilik yeterli olduğunda
 önce sıradan jeneriklere ve protokollere başvurun; çalışma zamanı bağımlılık
 enjeksiyonu için `core.context` kullanın.
+
+## Hızlı başlangıç {#quick-start}
+
+Derleme zamanı makro genişletmesi gerektirmeden saf kaynak konumlarını ve belirteç akışlarını inceleyin:
+
+```verum
+mount core.meta.span.{SourceLocation};
+mount core.meta.token.{TokenStream};
+
+fn main() {
+    let loc = SourceLocation.new("src/main.vr", 12, 5, 180);
+    assert_eq(loc.display(), "src/main.vr:12:5");
+    let ts = TokenStream.empty();
+    assert(ts.is_empty());
+    assert_eq(ts.len(), 0);
+    print(f"meta ok: loc={loc.display()}, tokens={ts.len()}\n");
+}
+```
 
 ## Mimari ve bağlam hiyerarşisi {#architecture-and-context-hierarchy}
 

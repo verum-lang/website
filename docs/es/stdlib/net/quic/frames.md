@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.quic.frame tiene cobertura parcial de códec en core-tests/net/quic/frame; los auxiliares de rangos ACK y ensamblado de flujos documentados aquí siguen sin verificarse."
 locale: "es"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "a2bc373fddd64b1c"
+canonicalSha256: "f78dc80a64466cfc"
 slug: "/es/docs/stdlib/net/quic/frames"
 ---
 
@@ -21,6 +21,24 @@ Type (QUIC varint) || [frame-specific fields]
 ```
 
 `encode_frame(&QuicFrame, &mut List<Byte>) -> Int`, `decode_frame(&[Byte], Int) -> Result<(QuicFrame, Int), FrameError>` y `decode_all_frames(&[Byte]) -> Result<List<QuicFrame>, FrameError>` gestionan la serialización y el análisis. Los fallos de decodificación devuelven `FrameError` (`Truncated`, `InvalidType(UInt64)`, `InvalidValue(Text)` o `VarintFailure`).
+
+## Inicio rápido {#quick-start}
+
+Codifique y decodifique ida y vuelta una trama `MAX_DATA` de RFC 9000 en Verum puro:
+
+```verum
+mount core.net.quic.frame.{QuicFrame, encode_frame, decode_frame};
+
+fn main() {
+    let f = QuicFrame.MaxData(1_048_576_u64);
+    let mut wire: List<Byte> = [];
+    encode_frame(&f, &mut wire);
+    let (decoded, next_pos) = decode_frame(wire.as_slice(), 0).unwrap();
+    assert_eq(next_pos, wire.len());
+    assert_eq(decoded, f);
+    print(f"quic frame ok: {wire.len()} bytes\n");
+}
+```
 
 ## Catálogo de tramas {#frame-catalogue}
 

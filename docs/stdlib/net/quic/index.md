@@ -10,6 +10,23 @@ status_detail: "Version, connection-ID, and error modules are stable under the i
 
 `core.net.quic` is Verum's pure-Verum QUIC version 1 transport stack (**Ring 5 — domain** in `core/rings.toml`), built without external C QUIC library dependencies. It pairs a high-level async runtime facade (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) with a modular sans-I/O protocol engine (`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`, `transport`).
 
+## Quick start {#quick-start}
+
+Validate QUIC version negotiation constants and construct a wire-safe `ConnectionId` without opening a UDP socket:
+
+```verum
+mount core.net.quic.version.{VERSION_1, is_supported, is_greased};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    assert(is_supported(VERSION_1));
+    assert(!is_greased(VERSION_1));
+    let cid = ConnectionId.from_bytes(b"verum-cid").unwrap();
+    assert_eq(cid.len(), 9);
+    print(f"quic ok: v1={VERSION_1}, cid_len={cid.len()}\n");
+}
+```
+
 ## Specification alignment
 
 | Spec | Title | Scope |

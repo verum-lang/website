@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Les modules de version, d'identifiant de connexion et d'erreur sont stables sous l'interpréteur et le codec de trames est partiel ; la suite parapluie QUIC est en regression-only tandis que les autres suites de paquets, récupération et machines à états restent non vérifiées."
 locale: "fr"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "c0997c8d666d3e21"
+canonicalSha256: "484cb9003dbc26d8"
 slug: "/fr/docs/stdlib/net/quic"
 ---
 
@@ -19,6 +19,23 @@ d’exécution asynchrone de haut niveau (`QuicConnection`, `QuicListener`,
 `QuicStream`, `QuicConfig`) à un moteur de protocole modulaire sans E/S
 (`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`,
 `transport`).
+
+## Démarrage rapide {#quick-start}
+
+Validez les constantes de négociation de version QUIC et construisez un `ConnectionId` sûr pour le fil sans ouvrir de socket UDP :
+
+```verum
+mount core.net.quic.version.{VERSION_1, is_supported, is_greased};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    assert(is_supported(VERSION_1));
+    assert(!is_greased(VERSION_1));
+    let cid = ConnectionId.from_bytes(b"verum-cid").unwrap();
+    assert_eq(cid.len(), 9);
+    print(f"quic ok: v1={VERSION_1}, cid_len={cid.len()}\n");
+}
+```
 
 ## Alignement sur les spécifications {#specification-alignment}
 

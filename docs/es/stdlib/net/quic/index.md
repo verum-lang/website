@@ -6,13 +6,30 @@ status: regression-only
 status_detail: "Los módulos de versión, identificador de conexión y errores son estables bajo el intérprete y el códec de tramas es parcial; la suite paraguas de QUIC es regression-only mientras que las restantes suites de paquetes, recuperación y máquina de estados siguen sin verificar."
 locale: "es"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "c0997c8d666d3e21"
+canonicalSha256: "484cb9003dbc26d8"
 slug: "/es/docs/stdlib/net/quic"
 ---
 
 # `core.net.quic` — transporte QUIC v1 {#core-net-quic-quic-v1-transport}
 
 `core.net.quic` es la pila de transporte QUIC versión 1 en Verum puro (**Anillo 5 — dominio** en `core/rings.toml`), construida sin dependencias de bibliotecas QUIC externas en C. Combina una fachada asíncrona de alto nivel (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) con un motor modular de protocolo *sans-I/O* (`packet`, `frame`, `crypto`, `recovery`, `stream_sm`, `connection_sm`, `transport`).
+
+## Inicio rápido {#quick-start}
+
+Valide constantes de negociación de versión QUIC y construya un `ConnectionId` seguro para el cable sin abrir un *socket* UDP:
+
+```verum
+mount core.net.quic.version.{VERSION_1, is_supported, is_greased};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    assert(is_supported(VERSION_1));
+    assert(!is_greased(VERSION_1));
+    let cid = ConnectionId.from_bytes(b"verum-cid").unwrap();
+    assert_eq(cid.len(), 9);
+    print(f"quic ok: v1={VERSION_1}, cid_len={cid.len()}\n");
+}
+```
 
 ## Alineación con especificaciones {#specification-alignment}
 
