@@ -7,7 +7,7 @@ status_detail: "core-tests/action/gauge має часткове покриття
 slug: "/uk/docs/stdlib/action"
 locale: "uk"
 canonicalId: "stdlib/action"
-canonicalSha256: "d3e43c04627c3614"
+canonicalSha256: "6db9349b58a5b336"
 ---
 
 # `core.action` — DC-бічні втілення Diakrisis {#core-action-the-dc-side-diakrisis-enactments}
@@ -168,9 +168,9 @@ public type Primitive is
 ```verum
 @derive(Clone)
 public type Articulation is {
-    framework: Text,
-    citation:  Text,
-    lineage:   Text,
+    public framework: Text,
+    public citation:  Text,
+    public lineage:   Text,
 };
 ```
 
@@ -319,7 +319,7 @@ public type Commutative is protocol {};
 | --- | --- | --- | --- | --- |
 | `monads.pure` | `Pure<A> is Identity(A)` | Так / `0` | `pure_unit`, `pure_bind`, `pure_strength`, `pure_extract`, `pure_eq` | `PureInt` (`pure_int_unit`, `pure_int_extract`, `pure_int_bind_add`); `pure_left_identity`, `pure_right_identity`, `pure_associativity`, `pure_commutativity` |
 | `monads.reader` | `Reader<R, A> is { run: async fn(R) -> A }` | Так / `ω` | `reader_unit`, `reader_ask`, `reader_bind`, `reader_strength`, `reader_run`, `reader_local` | `ReaderAffine` (`reader_affine_unit`, `reader_affine_run`, `reader_affine_bind`); `reader_left_identity`, `reader_right_identity`, `reader_associativity`, `reader_commutativity` |
-| `monads.writer` | `Writer<W, A> is { value: A, output: W }` | Коли `W` комутує / `ω` | `writer_unit`, `writer_tell`, `writer_bind`, `writer_strength`, `writer_run`, `writer_censor` | `WriterInt` (`writer_int_unit`, `writer_int_bind`); `writer_left_identity`, `writer_right_identity`, `writer_associativity`, `writer_commutativity_iff_monoid_commutative` |
+| `monads.writer` | `Writer<W, A> is { public value: A, public output: W }` | Коли `W` комутує / `ω` | `writer_unit`, `writer_tell`, `writer_bind`, `writer_strength`, `writer_run`, `writer_censor` | `WriterInt` (`writer_int_unit`, `writer_int_bind`); `writer_left_identity`, `writer_right_identity`, `writer_associativity`, `writer_commutativity_iff_monoid_commutative` |
 | `monads.state` | `State<S, A> is { run: async fn(S) -> (A, S) }` | Ні / `ω + 1` | `state_unit`, `state_get`, `state_put`, `state_modify`, `state_bind`, `state_strength`, `state_run`, `state_eval`, `state_exec` | `StateRes` (`state_unit_m`, `state_get_m`, `state_put_m`, `state_bind_shift`); `state_left_identity`, `state_right_identity`, `state_associativity`, `state_is_not_commutative`, `state_requires_sync_under_parallel` |
 | `monads.probability` | `Probability<A> is { support: List<(A, Float)> }` | Так / `ω` | `prob_unit`, `prob_bernoulli`, `prob_bind`, `prob_strength`, `prob_total_weight`, `prob_float_eq` | Цілочисельна алгебра базисних пунктів (`prob_unit_weight_bps`, `prob_product_weight_bps`, `prob_mass_mul`); `prob_left_identity`, `prob_right_identity`, `prob_associativity`, `prob_commutativity`, `prob_normalisation_invariant` |
 | `monads.quantum` | `Quantum<A> is { state_tag: Text, value: A }` | Лише до вимірювання / `ω` або `ω + 1` | `quantum_unit`, `quantum_bind`, `quantum_strength` | `QuantumState` (`q_unit_m`, `q_bind_shift`, `q_project_zero`, `q_dagger_m`); `quantum_left_identity`, `quantum_right_identity`, `quantum_associativity`, `quantum_tensor_commutativity`, `quantum_sequential_non_commutativity`, `quantum_dagger_compact_structure`, `quantum_cptp_factorisation` |
@@ -413,16 +413,16 @@ public type Dessein is protocol {};
 ```verum
 @derive(Clone)
 public type LazyDesign is {
-    source_locus: Text,
-    target_locus: Text,
-    corec_calls:  List<CorecursiveCall>,
+    public source_locus: Text,
+    public target_locus: Text,
+    public corec_calls:  List<CorecursiveCall>,
 };
 
 public let CUT_ELIM_DEFAULT_DEPTH: Int = 1000;
 
 @derive(Clone)
 public type CutElimVerdict is
-    | Normalised { steps_taken: Int }
+    | Normalised { public steps_taken: Int }
     | DepthExceeded
     | NotBisimilar;
 
@@ -491,10 +491,10 @@ public type AuditVerdict is
   | GaugeMismatch;
 
 public type ConsistencyReport is {
-    epsilon:          Text,
-    declared_count:   Int,
-    consistent_count: Int,
-    divergent_count:  Int,
+    public epsilon:          Text,
+    public declared_count:   Int,
+    public consistent_count: Int,
+    public divergent_count:  Int,
 };
 
 public type CoherenceMonitor is {
@@ -559,9 +559,11 @@ public type CoherenceMonitor is {
   порядків.
 - **Обмежена людика:** усунення перерізів і ортогональність у
   `core.action.ludics_lazy` працюють на трасах спостережень скінченної
-  глибини, обмежених параметром `depth_bound`, і повертають
-  `DepthExceeded` / `DepthBoundReached`, коли дизайн непродуктивний або
-  перевищує межу.
+  глибини, обмежених параметром `depth_bound`. `DepthExceeded` /
+  `DepthBoundReached` повертається тоді, коли будь-який із дизайнів не
+  проходить шлюз продуктивності (`!lazy_design_is_productive(...)`);
+  продуктивні траси, які узгоджуються аж до `depth_bound`, повертають
+  `Normalised { steps_taken: depth_bound }` (`Orthogonal`).
 
 ## Статус {#status}
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/control/continuation memiliki cakupan interpreter khusus regresi atas konstruksi CcTerm, analisis variabel bebas, substitusi penghindar penangkapan, reduksi langkah-kecil, normalisasi, dan kesetaraan-alfa."
 locale: "id"
 canonicalId: "stdlib/control"
-canonicalSha256: "801dc70ad2e96bd6"
+canonicalSha256: "b9a7667de54808ab"
 slug: "/id/docs/stdlib/control"
 ---
 
@@ -105,8 +105,9 @@ public fn cc_reset(m: CcTerm) -> CcTerm;                     // reset M
 public fn cc_shift(binder: Text, body: CcTerm) -> CcTerm;    // shift k. M
 ```
 
-Lebih baik gunakan konstruktor cerdas daripada konstruktor varian mentah —
-konstruktor cerdas menangani pembungkusan `Heap<T>` untuk Anda.
+Gunakan konstruktor cerdas alih-alih literal varian mentah: seluruh bidang
+varian `CcTerm` bersifat privat-modul di `core.control.continuation`, dan
+konstruktor cerdas menangani pembungkusan `Heap<T>`.
 
 ## Predikat {#predicates}
 
@@ -190,65 +191,62 @@ ini.
 
 ## Mengenkode operator kontrol {#encoding-control-operators}
 
+Ketiga pola di bawah ini mengilustrasikan pengkodean shift/reset standar dalam
+aljabar suku. Perhatikan bahwa pereduksi langkah-kecil `cc_step` saat ini
+hanya memicu penangkapan-shift secara langsung di bawah `Reset`
+(`reset (shift k. M) ↦ reset (M[k := λx. reset x])`) dengan reduksi-β
+*call-by-name* pada `App(Lam, arg)`, alih-alih mengangkat `shift` melintasi
+konteks evaluasi di sekitarnya yang sembarang `E[...]`.
+
 ### `yield` (penangkapan satu kali) {#yield-one-shot-capture}
 
-Generator yang menghasilkan (*yield*) satu kali dan melanjutkan kembali:
+Suku yang menggunakan `shift` secara langsung di bawah `reset` memanggil `k`
+satu kali untuk melanjutkan dengan nilai yang dihasilkan:
 
 ```verum
-// reset ( ... shift k. (yield_value, k) ... )
+// reset (shift k. k "yield-value")
 let producer =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_app(cc_var("consume"), cc_var("x"))),
-            cc_shift("k", cc_const("yield-value"))
-        )
+        cc_shift("k", cc_app(cc_var("k"), cc_const("yield-value")))
     );
 ```
 
-Setelah reduksi, `k` terikat pada kontinuasi yang ditangkap; nilai yang
-dihasilkan generator adalah `"yield-value"`, dan memanggil `k` dengan masukan
-baru akan menggerakkan generator ke depan.
+Di bawah `cc_normalise(producer, 100)`, `k` terikat pada `λx. reset x` dan suku
+tersebut tereduksi dengan bersih ke `cc_const("yield-value")`.
 
 ### Penanganan pengecualian (penangkapan nol kali) {#exception-handling-zero-shot-capture}
 
-Pengecualian yang mengabaikan kontinuasi yang ditangkap:
+Sebuah `shift` yang membatalkan mengabaikan kontinuasi `k` yang ditangkap:
 
 ```verum
-// reset ( ... shift k. handler ... )     (membuang k)
+// reset (shift k. "error!")   (tubuh mengabaikan k)
 let with_exception =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_var("use_result")),
-            cc_shift("k",
-                cc_const("error!")          // tubuh mengabaikan k
+        cc_shift("k", cc_const("error!"))
+    );
+```
+
+Karena `k` tidak digunakan, kontinuasi yang ditangkap dibuang dan
+`cc_normalise(with_exception, 100)` tereduksi langsung ke `cc_const("error!")`.
+
+### Pilihan nondeterministik (penangkapan banyak kali) {#non-deterministic-choice-multi-shot-capture}
+
+```verum
+// reset (shift k. pair (k "left") (k "right"))
+let non_det =
+    cc_reset(
+        cc_shift("k",
+            cc_app(
+                cc_app(cc_var("pair"),
+                       cc_app(cc_var("k"), cc_const("left"))),
+                cc_app(cc_var("k"), cc_const("right"))
             )
         )
     );
 ```
 
-Karena `k` tidak digunakan, komputasi di sekitarnya **dibatalkan** dan
-digantikan oleh nilai tubuh `shift`. Beginilah cara `throw` dan `try/recover`
-diuraikan dalam semantik *continuation-passing*.
-
-### Pilihan nondeterministik (penangkapan banyak kali) {#non-deterministic-choice-multi-shot-capture}
-
-```verum
-// shift k. (k "left", k "right")
-let choice_body =
-    cc_shift("k",
-        cc_app(
-            cc_app(cc_var("pair"),
-                   cc_app(cc_var("k"), cc_const("left"))),
-            cc_app(cc_var("k"), cc_const("right"))
-        )
-    );
-
-let non_det = cc_reset(cc_app(cc_var("consume"), choice_body));
-```
-
-Kontinuasi `k` dipanggil dua kali. Hasilnya adalah pasangan dari apa yang
-dihasilkan oleh kontinuasi untuk masing-masing dari kedua masukan tersebut —
-nondeterminisme malaikatik (*angelic non-determinism*) klasik.
+Kontinuasi `k` dipanggil dua kali di dalam tubuh `shift`, mereduksi kedua
+cabang (`k "left"` dan `k "right"`) menjadi argumen bagi `pair`.
 
 ## Mengapa Verum menyertakan ini sebagai pustaka, bukan fitur bahasa {#why-verum-ships-this-as-a-library-not-a-language-feature}
 
@@ -296,7 +294,9 @@ public fn cc_alpha_eq(a: CcTerm, b: CcTerm) -> Bool;
   di dalam `body`).
 - `cc_normalise(t, gas)` menjalankan reduksi hingga titik tetap dengan
   anggaran langkah yang ketat, mengembalikan `(final, steps_used)`.
-  `steps_used < gas` berarti bentuk normal telah tercapai.
+  `steps_used < gas` menjamin bentuk normal telah tercapai (mencapai
+  bentuk normal tepat pada langkah ke-`gas` mengembalikan
+  `steps_used == gas`).
 - `cc_alpha_eq` membandingkan suku hingga penamaan ulang yang konsisten dari
   pengikat `Lam` / `Shift`, melalui penelusuran paralel pelacak cakupan
   seperti [`cbpv_alpha_eq`](/id/docs/stdlib/eval).

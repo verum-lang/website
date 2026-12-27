@@ -4,7 +4,7 @@ title: "API başvurusu — stil"
 description: "Color, Rgb, Hsl, Style, Modifier, Theme ve ColorProfile türleri."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9824f7cfec25dee3"
+canonicalSha256: "9b56c44cd66d4ec4"
 slug: "/tr/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "core-tests/term/style/color yorumlayıcı altında yalnızca regresyon kapsamı taşımaktadır; modifier, theme ve profile paketleri doğrulanmamış durumdadır."
@@ -114,7 +114,7 @@ Style.reset() -> Style                         // fg/bg/underline_color = Some(C
     .has_bg() -> Bool
 ```
 
-OSC 8 köprüleri `Style` yerine `core.term.style.hyperlink` aracılığıyla
+`Style`, `PartialEq`, `Eq` ve `Default` protokollerini uygular. OSC 8 köprüleri `Style` yerine `core.term.style.hyperlink` aracılığıyla
 `TextSpan` üzerine eklenir; aşağıdaki [Köprüler](#hyperlinks) bölümüne bakın.
 
 ## `Modifier` {#modifier}
@@ -123,7 +123,7 @@ OSC 8 köprüleri `Style` yerine `core.term.style.hyperlink` aracılığıyla
 public type Modifier is { bits: UInt16 };
 ```
 
-Sabitler: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
+`Modifier`, `PartialEq` ve `Eq` protokollerini uygular. Sabitler: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
 `Modifier.UNDERLINED`, `Modifier.SLOW_BLINK`, `Modifier.RAPID_BLINK`,
 `Modifier.REVERSED`, `Modifier.HIDDEN`, `Modifier.CROSSED_OUT`,
 `Modifier.OVERLINED`, `Modifier.DOUBLE_UNDERLINED`, `Modifier.CURLY_UNDERLINED`.

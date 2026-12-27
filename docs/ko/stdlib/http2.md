@@ -6,7 +6,7 @@ status: partial
 status_detail: "HPACK, 정적 테이블, 오류 코드 및 스트림 FSM 스위트는 인터프리터에서 stable 상태입니다. 프레임 페이로드 디코딩은 partial이며 통합 모듈 테스트 스위트는 regression-only 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/http2"
-canonicalSha256: "881706d3cc76697a"
+canonicalSha256: "f0b3f7f2863f8d45"
 slug: "/ko/docs/stdlib/http2"
 ---
 
@@ -30,7 +30,7 @@ HTTP/2 클라이언트, 서버 또는 투명 프록시를 조립하는 데 필�
 
 | 하위 모듈 | 목적 |
 | --- | --- |
-| `core.net.http2` (`mod`) | `PREFACE` (24바이트 매직 시퀀스) 및 아래 공개 표면의 평탄한 재내보내기 |
+| `core.net.http2` (`mod`) | `PREFACE` (24바이트 매직 시퀀스) 및 핵심 프레이밍, SETTINGS, HPACK 인코더/디코더, 스트림 FSM, 오류 타입의 재내보내기 (`StreamEvent`, `PriorityData`, 설정 상수, `Http2DynamicTable`, `huffman`, `static_table`은 하위 모듈에서 직접 마운트) |
 | `core.net.http2.error` | 범위 태그가 지정된 `Http2Error` 배리언트, RFC §7의 14개 상수를 모두 포함하는 `ErrorCode`, `connection_error`, `stream_error` |
 | `core.net.http2.frame` | `FrameHeader`, `Http2Frame` 타입화 ADT, `FrameType`, `FrameFlags`, `PriorityData`, `encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`, `SettingId`, RFC §6.5.2 기본값, 경계 검사 `apply` |
@@ -49,8 +49,10 @@ mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
 
 fn main() {
     let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new(":method", "GET"));
     let mut block: List<Byte> = List.new();
-    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+    enc.encode(&headers, &mut block);
 
     let mut dec = HpackDecoder.new();
     let decoded = dec.decode(block.as_slice()).unwrap();
@@ -72,14 +74,19 @@ fn main() {
 
 ```verum
 mount core.net.http2.{PREFACE, Http2Error};
+mount core.net.tcp.TcpStream;
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
-stream.write_all(&PREFACE).await?;
-
-let mut got: [Byte; 24] = [0; 24];
-read_exact(&mut stream, &mut got).await?;
-if got != PREFACE {
-    return Result.Err(Http2Error.BadClientPreface);
+// TcpStream에서는 write_all_bytes(&PREFACE).await를 사용합니다 (TlsStream은 async write_all 제공).
+// 헬퍼 read_exact_24는 전송 계층에서 24바이트를 읽고 I/O 오류를 Http2Error.IoFailure로 매핑합니다.
+async fn exchange_preface(stream: &mut TcpStream) -> Result<(), Http2Error> {
+    stream.write_all_bytes(&PREFACE[..]).await
+        .map_err(|e| Http2Error.IoFailure(f"{e}"))?;
+    let got: [Byte; 24] = read_exact_24(stream).await?;
+    if got != PREFACE {
+        return Result.Err(Http2Error.BadClientPreface);
+    }
+    Result.Ok(())
 }
 ```
 
@@ -98,7 +105,7 @@ flowchart LR
     F --> M["배리언트별 디스패치"]
 ```
 
-최소 프레임 루프 예제:
+최소 프레임 루프 예제 (`read_exact_9`, `read_exact_owned`, `send_settings_ack`는 I/O 오류를 `Http2Error.IoFailure`로 매핑하는 전송 계층 헬퍼):
 
 ```verum
 mount core.net.tcp.{TcpStream};
@@ -111,8 +118,7 @@ async fn run_frame_loop(
     mut settings: Settings,
 ) -> Result<(), Http2Error> {
     loop {
-        let mut hdr_buf: [Byte; 9] = [0; 9];
-        read_exact(&mut stream, &mut hdr_buf).await?;
+        let hdr_buf: [Byte; 9] = read_exact_9(&mut stream).await?;
         let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
@@ -127,8 +133,11 @@ async fn run_frame_loop(
         match frame {
             Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
-                    for (id, value) in params.iter() {
-                        settings.apply(*id, *value)?;
+                    let mut i: Int = 0;
+                    while i < params.len() {
+                        let (id, value) = params[i];
+                        settings.apply(id, value)?;
+                        i = i + 1;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
@@ -168,7 +177,7 @@ async fn run_frame_loop(
 
 잘못된 스트림 ID로 도착한 프레임은 `ErrorCode.PROTOCOL_ERROR`를 가진 `Http2Error.ConnectionError`로
 표면화됩니다. RFC 9113 §5.1에 따라 `stream 0`은 연결 범위 프레임용으로 예약되어 있으며
-요청이나 응답 데이터를 운반할 수 없습니다. `Http2Frame.encode(&self, out: &mut List<Byte>)`는
+요청이나 응답 데이터를 운반할 수 없습니다. `Http2Frame.encode(&self, out: &mut List<Byte>) -> Result<(), Http2Error>`는
 `out`에 바이트를 추가하기 전에 스트림 ID, 페이로드 경계 및 우선순위 의존성을 검증합니다.
 
 ## `SettingId` 및 `Settings` {#settingid-and-settings}
@@ -242,8 +251,10 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
 
 ### 동적 테이블 크기 조정 {#dynamic-table-sizing}
 
-동적 테이블은 `DEFAULT_HEADER_TABLE_SIZE = 4096`바이트로 시작합니다. 피어의 `SETTINGS`가
-다른 `HEADER_TABLE_SIZE`를 알리면 디코더는 즉시 크기를 조정합니다(§6.3). 인코더는
+동적 테이블은 `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE = 4096`바이트로 시작합니다.
+`decoder.set_max_table_size(size)`를 호출하면 허용 상한이 갱신되며 `size`가 현재 테이블
+제한보다 작을 때는 즉시 테이블을 축소합니다. 활성 테이블 크기의 확장은 피어가 헤더 블록에서
+§6.3 동적 테이블 크기 갱신 명령을 내보낼 때 수행됩니다. 인코더는
 `schedule_resize(new_max)`를 통해 크기 조정을 예약하며, 다음 인코딩되는 헤더 블록 앞에
 §6.3 크기 갱신을 내보냅니다.
 
@@ -315,8 +326,8 @@ fn drive_client_stream() -> Result<(), StreamTransitionError> {
 
 ```verum
 public type Http2Error is
-    | ConnectionError { code: ErrorCode, reason: Text }
-    | StreamError { stream_id: UInt32, code: ErrorCode, reason: Text }
+    | ConnectionError { public code: ErrorCode, public reason: Text }
+    | StreamError { public stream_id: UInt32, public code: ErrorCode, public reason: Text }
     | NeedMore
     | BadClientPreface
     | MalformedFrame(Text)

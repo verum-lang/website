@@ -6,7 +6,7 @@ status: partial
 status_detail: "HPACK、静态表、错误码与流有限状态机测试套件在解释器下已稳定通过；帧载荷解码为 partial，伞形集成测试套件目前为 regression-only。"
 locale: "zh"
 canonicalId: "stdlib/http2"
-canonicalSha256: "881706d3cc76697a"
+canonicalSha256: "f0b3f7f2863f8d45"
 slug: "/zh/docs/stdlib/http2"
 ---
 
@@ -26,7 +26,7 @@ slug: "/zh/docs/stdlib/http2"
 
 | 子模块 | 用途 |
 | --- | --- |
-| `core.net.http2`（`mod`） | `PREFACE`（24 字节魔数）以及下方公开接口的扁平重导出 |
+| `core.net.http2`（`mod`） | `PREFACE`（24 字节魔数）以及核心成帧、SETTINGS、HPACK 编码器/解码器、流有限状态机与错误类型的重导出（如需使用 `StreamEvent`、`PriorityData`、settings 常量、`Http2DynamicTable`、`huffman` 与 `static_table`，请直接挂载对应子模块） |
 | `core.net.http2.error` | `Http2Error` 作用域标签变体、包含全部 14 个 RFC §7 常量的 `ErrorCode`、`connection_error`、`stream_error` |
 | `core.net.http2.frame` | `FrameHeader`、`Http2Frame` 类型化代数数据类型、`FrameType`、`FrameFlags`、`PriorityData`、`encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`、`SettingId`、RFC §6.5.2 默认值、带边界检查的 `apply` |
@@ -45,8 +45,10 @@ mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
 
 fn main() {
     let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new(":method", "GET"));
     let mut block: List<Byte> = List.new();
-    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+    enc.encode(&headers, &mut block);
 
     let mut dec = HpackDecoder.new();
     let decoded = dec.decode(block.as_slice()).unwrap();
@@ -67,14 +69,19 @@ fn main() {
 
 ```verum
 mount core.net.http2.{PREFACE, Http2Error};
+mount core.net.tcp.TcpStream;
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
-stream.write_all(&PREFACE).await?;
-
-let mut got: [Byte; 24] = [0; 24];
-read_exact(&mut stream, &mut got).await?;
-if got != PREFACE {
-    return Result.Err(Http2Error.BadClientPreface);
+// 在 TcpStream 上使用 write_all_bytes(&PREFACE).await（TlsStream 暴露了 async write_all）。
+// 辅助函数 read_exact_24 从传输读取 24 字节，并将 I/O 错误映射为 Http2Error.IoFailure。
+async fn exchange_preface(stream: &mut TcpStream) -> Result<(), Http2Error> {
+    stream.write_all_bytes(&PREFACE[..]).await
+        .map_err(|e| Http2Error.IoFailure(f"{e}"))?;
+    let got: [Byte; 24] = read_exact_24(stream).await?;
+    if got != PREFACE {
+        return Result.Err(Http2Error.BadClientPreface);
+    }
+    Result.Ok(())
 }
 ```
 
@@ -92,7 +99,7 @@ flowchart LR
     F --> M[Dispatch by variant]
 ```
 
-一个最小帧循环示例：
+一个最小帧循环示例（其中 `read_exact_9`、`read_exact_owned` 与 `send_settings_ack` 是将 I/O 错误映射为 `Http2Error.IoFailure` 的传输辅助函数）：
 
 ```verum
 mount core.net.tcp.{TcpStream};
@@ -105,8 +112,7 @@ async fn run_frame_loop(
     mut settings: Settings,
 ) -> Result<(), Http2Error> {
     loop {
-        let mut hdr_buf: [Byte; 9] = [0; 9];
-        read_exact(&mut stream, &mut hdr_buf).await?;
+        let hdr_buf: [Byte; 9] = read_exact_9(&mut stream).await?;
         let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
@@ -121,8 +127,11 @@ async fn run_frame_loop(
         match frame {
             Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
-                    for (id, value) in params.iter() {
-                        settings.apply(*id, *value)?;
+                    let mut i: Int = 0;
+                    while i < params.len() {
+                        let (id, value) = params[i];
+                        settings.apply(id, value)?;
+                        i = i + 1;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
@@ -160,7 +169,7 @@ async fn run_frame_loop(
 | `ContinuationFrame` | `0x9` | `HEADERS` / `PUSH_PROMISE` 的延续分片 | stream ≠ 0 |
 | `UnknownFrame` | `> 0x9` | 原始保留未识别的扩展帧 | 任意合法 31 位 ID |
 
-到达错误流 ID 的帧会表现为带有 `ErrorCode.PROTOCOL_ERROR` 的 `Http2Error.ConnectionError`——依据 RFC 9113 §5.1，`stream 0` 保留给连接级帧使用，不能承载请求或响应数据。`Http2Frame.encode(&self, out: &mut List<Byte>)` 会在向 `out` 追加任何字节之前校验流 ID、载荷边界与优先级依赖关系。
+到达错误流 ID 的帧会表现为带有 `ErrorCode.PROTOCOL_ERROR` 的 `Http2Error.ConnectionError`——依据 RFC 9113 §5.1，`stream 0` 保留给连接级帧使用，不能承载请求或响应数据。`Http2Frame.encode(&self, out: &mut List<Byte>) -> Result<(), Http2Error>` 会在向 `out` 追加任何字节之前校验流 ID、载荷边界与优先级依赖关系。
 
 ## `SettingId` 与 `Settings` {#settingid-and-settings}
 
@@ -229,7 +238,7 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
 
 ### 动态表大小管理 {#dynamic-table-sizing}
 
-动态表初始大小为 `DEFAULT_HEADER_TABLE_SIZE = 4096` 字节。当对端的 `SETTINGS` 帧通告了不同的 `HEADER_TABLE_SIZE` 时，解码器会立即调整大小（§6.3）。编码器通过 `schedule_resize(new_max)` 调度大小变更，在下一个编码的头部块之前发出 §6.3 大小更新指令。
+动态表初始大小为 `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE = 4096` 字节。调用 `decoder.set_max_table_size(size)` 会更新允许的上限，并在 `size` 小于当前表上限时立即缩小动态表；当对端在头部块中发出 §6.3 动态表大小更新指令时，活动表的大小才会增大。编码器通过 `schedule_resize(new_max)` 调度大小变更，在下一个编码的头部块之前发出 §6.3 大小更新指令。
 
 每个条目占用 `name.len() + value.len() + 32` 字节。插入大于当前最大容量的条目会清空动态表，同时仍正常输出已解码的头部字段。
 
@@ -291,8 +300,8 @@ fn drive_client_stream() -> Result<(), StreamTransitionError> {
 
 ```verum
 public type Http2Error is
-    | ConnectionError { code: ErrorCode, reason: Text }
-    | StreamError { stream_id: UInt32, code: ErrorCode, reason: Text }
+    | ConnectionError { public code: ErrorCode, public reason: Text }
+    | StreamError { public stream_id: UInt32, public code: ErrorCode, public reason: Text }
     | NeedMore
     | BadClientPreface
     | MalformedFrame(Text)

@@ -92,15 +92,15 @@ fn process(req: Request) {
 ```verum
 context Logger { fn info(msg: Text); ... }
 
-fn handle(req: Request) using [Logger, Database] {
+fn handle(req: Request) -> Result<QueryResult, Text> using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...", List.new())?
+    Database.query("SELECT ...", List.new())
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
-        handle(request);
+        let _ = handle(request);
     }
 }
 ```
@@ -110,7 +110,7 @@ fn main() {
 ## Scopes (`scope.vr`)
 
 ```verum
-type Scope is
+public type Scope is
     | Singleton     // one instance per program
     | Request       // one instance per task tree
     | Transient;    // new instance per injection site
@@ -147,7 +147,7 @@ implement Scope {
 // Runtime depth-tracking record for `provide ... in { ... }` lexical
 // nesting. `root()` is depth 0; `enter()` returns a NEW scope at depth+1
 // (it does not mutate the receiver).
-type ContextScope is { depth: Int, parent_depth: Int };
+public type ContextScope is { depth: Int, parent_depth: Int };
 implement ContextScope {
     fn root() -> Self;            // depth 0, parent 0
     fn enter(&self) -> Self;      // depth+1, parent = self.depth
@@ -160,7 +160,7 @@ implement ContextScope {
 
 ## Error type (`error.vr`)
 
-The five variants have public fields. Call `message()` for a description of an error.
+The five variants have public fields. Call `message()` for a description of an error. `ContextError` implements `Display`, `Debug`, `PartialEq`, and `Eq`.
 
 ```verum
 public type ContextError is
@@ -231,7 +231,7 @@ is first accessed needs environment-capturing closures and is unavailable.
 ### `ScopedProvider<T>` — provides and cleans up in a scope
 
 ```verum
-type ScopedProvider<T> is { slot_id: Int, value: T };
+public type ScopedProvider<T> is { public slot_id: Int, public value: T };
 
 implement ScopedProvider<T> {
     fn new(slot_id: Int, value: T) -> Self;
@@ -325,9 +325,7 @@ value-level `Layer` builder is not currently provided (see
 
 ## The 10 standard contexts
 
-All are `context protocol`s — you provide a concrete implementation
-at the top of your program. Each one follows the same pattern:
-declare with `using [Name]`, provide with `provide Name = impl`.
+All ten are declared as pure injectable contexts (`public context Name { ... }`, without a `self` parameter — distinct from dual-kind `context protocol` declarations). Each follows the same pattern: declare with `using [Name]`, provide with `provide Name = impl`.
 
 Nine are declared in `core/context/standard.vr`; `Random` lives in
 `core/context/random.vr`.
@@ -349,7 +347,8 @@ context Logger {
 ```
 
 `ContextLogLevel` is the context-system log severity (`Trace | Debug |
-Info | Warn | Error | Fatal`) — distinct from `core.base.log.LogLevel`
+Info | Warn | Error | Fatal`, implementing `PartialEq`, `Eq`, `Ord`,
+`Clone`, `Copy`, `Debug`, and `Display`) — distinct from `core.base.log.LogLevel`
 (which has no `Fatal`). The duplication is intentional: different
 audiences, different variant sets.
 
@@ -371,11 +370,11 @@ any out-of-range ordinal — handy for serializing a level as its ordinal
 
 | Field | Type | Description |
 |---|---|---|
-| `level` | `ContextLogLevel` | Severity level (`Trace`..`Fatal`). |
-| `message` | `Text` | Human-readable log message. |
-| `target` | `Text` | Subsystem or module target label. |
-| `timestamp` | `SystemTime` | Wall-clock timestamp of the record. |
-| `fields` | `List<(Text, Text)>` | Ordered key-value pairs attached to the log entry. |
+| `level` | `public level: ContextLogLevel` | Severity level (`Trace`..`Fatal`). |
+| `message` | `public message: Text` | Human-readable log message. |
+| `target` | `public target: Text` | Subsystem or module target label. |
+| `timestamp` | `public timestamp: SystemTime` | Wall-clock timestamp of the record. |
+| `fields` | `public fields: List<(Text, Text)>` | Ordered key-value pairs attached to the log entry. |
 
 ### `Database` — relational access (6 methods)
 
@@ -539,7 +538,7 @@ Advanced forms of `using [...]`:
 fn pure_compute() using [!IO] { ... }
 
 // Transformed — attenuate capabilities
-fn audit(db: &Database) using [Database.readonly()] { ... }
+fn audit() using [Database.readonly()] { ... }
 
 // Conditional — only requested if a cfg flag is set
 fn optionally_log() using [Logger if cfg.debug] { ... }
@@ -562,7 +561,7 @@ second table keyed by `TypeId`. Each entry borrows a typed `CapabilityLoan`.
 The holder and its original value must remain alive through all reads.
 
 ```verum
-type CapabilityContext is {
+public type CapabilityContext is {
     slots: Map<Int, CapabilityBinding>,
     dynamic_ctx: Map<TypeId, CapabilityBinding>,
 };

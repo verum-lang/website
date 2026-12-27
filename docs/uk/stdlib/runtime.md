@@ -19,7 +19,7 @@ status_defects:
     summary: "Вимірювання часу, що минув під час sleep, є ненадійним в інтерпретаторі. Натомість зчитуйте годинник напряму з обох боків."
 locale: "uk"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "b59937481b320a7d"
+canonicalSha256: "c6c9e42840b955a6"
 slug: "/uk/docs/stdlib/runtime"
 ---
 
@@ -127,8 +127,8 @@ slug: "/uk/docs/stdlib/runtime"
 ідентифікатором, трекером поколінь, таблицею запобіжників і стеком `defer`,
 успадковуючи прив’язки повноважень, політики повторних спроб і налаштовані
 сервіси середовища виконання. Його чотири стовпи — це `MemoryContext` (що несе
-`ExecutionTier`), `CapabilityContext`, `RecoveryContext` (включаючи
-`RuntimeRestartPolicy`) та `ConcurrencyContext` (що несе `EnvIsolationLevel`).
+`ExecutionTier`), `CapabilityContext`, `RecoveryContext` та `ConcurrencyContext`
+(що несе `EnvIsolationLevel` та `RuntimeRestartPolicy`).
 `ExecutionEnv` надає `id()`, `parent_id()`,
 `age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
 `capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
@@ -402,9 +402,9 @@ public type ChildSpec is {
 };
 
 public type ShutdownStrategy is
-    | Graceful { timeout_ms: UInt32 }   // скасувати, зачекати, потім примусово зупинити
-    | Brutal   { timeout_ms: UInt32 }   // примусово зупинити після мінімального тайм-ауту
-    | Infinite;                         // чекати безкінечно
+    | Graceful { public timeout_ms: UInt32 }   // скасувати, зачекати, потім примусово зупинити
+    | Brutal   { public timeout_ms: UInt32 }   // примусово зупинити після мінімального тайм-ауту
+    | Infinite;                                // чекати безкінечно
 ```
 
 `ChildSpec.new(name)` задає Transient / 5000 мс / 10 перезапусків за 60 с /
@@ -458,9 +458,10 @@ public type SupervisorStatus is {
 };
 
 public type SupervisorError is
-    | TooManyRestarts { count: Int, window_secs: UInt32 }
+    | TooManyRestarts { public count: Int, public window_secs: UInt32 }
     | ChildNotFound(ChildId)
     | ShuttingDown
+    | ShutdownTimedOut(ChildId)
     | SpawnFailed(Text)
     | ChannelClosed
     | InvalidSpec(Text)
@@ -541,14 +542,14 @@ public type EscalationReason is
 
 ```verum
 public type RecoveryBackoffStrategy is
-    | Fixed       { delay_ms: UInt64 }
-    | Linear      { base_ms: UInt64, increment_ms: UInt64, max_ms: UInt64 }
-    | Exponential { base_ms: UInt64, max_ms: UInt64, multiplier: Int }
+    | Fixed       { public delay_ms: UInt64 }
+    | Linear      { public base_ms: UInt64, public increment_ms: UInt64, public max_ms: UInt64 }
+    | Exponential { public base_ms: UInt64, public max_ms: UInt64, public multiplier: Int }
     | None;                                       // негайна повторна спроба
 
 implement RecoveryBackoffStrategy {
-    fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
-    fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // множник 2
+    public fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
+    public fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // множник 2
 }
 
 // Сума типів, а не функціональний тип.
@@ -564,23 +565,23 @@ public type JitterConfig is
     | Full;                            // 0 .. delay
 
 implement JitterConfig {
-    fn apply(&self, delay_ms: UInt64) -> UInt64;
+    public fn apply(&self, delay_ms: UInt64) -> UInt64;
 }
 
 // Конфігурація та політика — два різні типи: політика зберігає
 // поточний стан виконання.
 public type RuntimeRetryConfig is {
-    max_attempts: Int,
-    backoff:      RecoveryBackoffStrategy,
-    jitter:       JitterConfig,
-    retry_on:     RetryPredicate,
+    public max_attempts: Int,
+    public backoff:      RecoveryBackoffStrategy,
+    public jitter:       JitterConfig,
+    public retry_on:     RetryPredicate,
 };
 
 public type RecoveryRetryPolicy is {
-    config:          RuntimeRetryConfig,
-    current_attempt: Int,               // зафіксовані повторні спроби; починається з нуля
-    total_retries:   Int,
-    last_error:      Maybe<Text>,
+    public config:          RuntimeRetryConfig,
+    public current_attempt: Int,               // зафіксовані повторні спроби; починається з нуля
+    public total_retries:   Int,
+    public last_error:      Maybe<Text>,
 };
 ```
 
@@ -599,10 +600,10 @@ public type RecoveryCircuitState is
     | HalfOpen;              // перевірка відновлення
 
 public type RecoveryCircuitBreakerConfig is {
-    failure_threshold:  UInt16,
-    required_successes: UInt16,
-    timeout_ms:         UInt32,        // Open -> HalfOpen після цього часу
-    error_predicate:    ErrorPredicate,
+    public failure_threshold:  UInt16,
+    public required_successes: UInt16,
+    public timeout_ms:         UInt32,        // Open -> HalfOpen після цього часу
+    public error_predicate:    ErrorPredicate,
 };
 
 public type RecoveryCircuitBreaker is { /* атомарний стан */ };
@@ -667,10 +668,10 @@ public type CircuitBreakerError<E> is
 зовнішнім ім’ям зв’язування. Він також відхиляє сирі системні виклики Linux `clone` і `clone3`.
 
 ```verum
-public type ThreadId is { /* непрозорий */ };
+public type ThreadId is { public id: UInt64 };  // PartialEq, Eq, Hash, Clone, Copy, Debug, Display
 public type Thread   is ();
 
-public type affine ThreadJoinHandle<T> is { /* непрозорий */ };
+public type affine ThreadJoinHandle<T> is { /* приватні поля */ };
 implement<T> ThreadJoinHandle<T> {
     public fn id(&self) -> ThreadId;
     public fn name(&self) -> Maybe<&Text>;
@@ -678,7 +679,10 @@ implement<T> ThreadJoinHandle<T> {
     public fn join(mut self) -> Result<T, ThreadError>;
 }
 
-public type ThreadBuilder is { /* плинний API */ };
+public type ThreadBuilder is {
+    public name: Maybe<Text>,
+    public stack_size: Maybe<Int>,
+};
 
 implement ThreadBuilder {
     public fn new() -> ThreadBuilder;
@@ -838,7 +842,7 @@ EmbeddedRuntime). Модуль не обмежений директивою cfg;
 
 ```verum
 public type StackAllocator<const SIZE: Int> is { /* буфер + вершина bump + watermark */ };
-public type StackSavepoint is { top: Int, alloc_count: Int };
+public type StackSavepoint is { public top: Int, public alloc_count: Int };
 public type ArenaAllocator<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> is { /* фрагментований */ };
 public type PoolAllocator<const BLOCK_SIZE: Int, const BLOCK_COUNT: Int> is { /* список вільних блоків */ };
 // Пресети: TinyStackAllocator (1 КіБ) / Small (4) / Medium (16) / Large (64)

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Наборы тестов для HPACK, статической таблицы, кодов ошибок и конечного автомата потоков стабильны в интерпретаторе; декодирование полезной нагрузки фреймов покрыто частично, а зонтичный набор интеграционных тестов имеет статус regression-only."
 locale: "ru"
 canonicalId: "stdlib/http2"
-canonicalSha256: "881706d3cc76697a"
+canonicalSha256: "f0b3f7f2863f8d45"
 slug: "/ru/docs/stdlib/http2"
 ---
 
@@ -31,7 +31,7 @@ domain** в `core/rings.toml`. `core.net.http2` предоставляет пр�
 
 | Подмодуль | Назначение |
 | --- | --- |
-| `core.net.http2` (`mod`) | `PREFACE` (24-байтовая магическая последовательность) и плоские реэкспорты публичной поверхности ниже |
+| `core.net.http2` (`mod`) | `PREFACE` (24-байтовая магическая последовательность) и реэкспорты основных типов фрейминга, SETTINGS, кодера/декодера HPACK, конечного автомата потоков и ошибок (для `StreamEvent`, `PriorityData`, констант настроек, `Http2DynamicTable`, `huffman` и `static_table` монтируйте подмодули напрямую) |
 | `core.net.http2.error` | `Http2Error` с тегами области действия, `ErrorCode` со всеми 14 константами RFC §7, `connection_error`, `stream_error` |
 | `core.net.http2.frame` | `FrameHeader`, типизированный АТД `Http2Frame`, `FrameType`, `FrameFlags`, `PriorityData`, `encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`, `SettingId`, значения по умолчанию по RFC §6.5.2, проверяющий границы `apply` |
@@ -50,8 +50,10 @@ mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
 
 fn main() {
     let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new(":method", "GET"));
     let mut block: List<Byte> = List.new();
-    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+    enc.encode(&headers, &mut block);
 
     let mut dec = HpackDecoder.new();
     let decoded = dec.decode(block.as_slice()).unwrap();
@@ -73,14 +75,19 @@ fn main() {
 
 ```verum
 mount core.net.http2.{PREFACE, Http2Error};
+mount core.net.tcp.TcpStream;
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
-stream.write_all(&PREFACE).await?;
-
-let mut got: [Byte; 24] = [0; 24];
-read_exact(&mut stream, &mut got).await?;
-if got != PREFACE {
-    return Result.Err(Http2Error.BadClientPreface);
+// Для TcpStream используйте write_all_bytes(&PREFACE).await (TlsStream предоставляет async write_all).
+// Вспомогательная функция read_exact_24 читает 24 байта из транспорта и преобразует ошибки ввода-вывода в Http2Error.IoFailure.
+async fn exchange_preface(stream: &mut TcpStream) -> Result<(), Http2Error> {
+    stream.write_all_bytes(&PREFACE[..]).await
+        .map_err(|e| Http2Error.IoFailure(f"{e}"))?;
+    let got: [Byte; 24] = read_exact_24(stream).await?;
+    if got != PREFACE {
+        return Result.Err(Http2Error.BadClientPreface);
+    }
+    Result.Ok(())
 }
 ```
 
@@ -99,7 +106,7 @@ flowchart LR
     F --> M[Dispatch by variant]
 ```
 
-Минимальный цикл обработки фреймов:
+Минимальный цикл обработки фреймов (где `read_exact_9`, `read_exact_owned` и `send_settings_ack` — вспомогательные функции транспорта, преобразующие ошибки ввода-вывода в `Http2Error.IoFailure`):
 
 ```verum
 mount core.net.tcp.{TcpStream};
@@ -112,8 +119,7 @@ async fn run_frame_loop(
     mut settings: Settings,
 ) -> Result<(), Http2Error> {
     loop {
-        let mut hdr_buf: [Byte; 9] = [0; 9];
-        read_exact(&mut stream, &mut hdr_buf).await?;
+        let hdr_buf: [Byte; 9] = read_exact_9(&mut stream).await?;
         let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
@@ -128,8 +134,11 @@ async fn run_frame_loop(
         match frame {
             Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
-                    for (id, value) in params.iter() {
-                        settings.apply(*id, *value)?;
+                    let mut i: Int = 0;
+                    while i < params.len() {
+                        let (id, value) = params[i];
+                        settings.apply(id, value)?;
+                        i = i + 1;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
@@ -170,7 +179,7 @@ async fn run_frame_loop(
 Фрейм, поступивший с неверным ID потока, проявляется как
 `Http2Error.ConnectionError` с кодом `ErrorCode.PROTOCOL_ERROR` — согласно
 RFC 9113 §5.1, `stream 0` зарезервирован для фреймов уровня соединения и не
-может переносить данные запроса или ответа. `Http2Frame.encode(&self, out: &mut List<Byte>)`
+может переносить данные запроса или ответа. `Http2Frame.encode(&self, out: &mut List<Byte>) -> Result<(), Http2Error>`
 проверяет ID потоков, границы полезной нагрузки и зависимости приоритета перед
 добавлением каких-либо байт в `out`.
 
@@ -248,11 +257,7 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
 
 ### Размер динамической таблицы {#dynamic-table-sizing}
 
-Динамическая таблица начинает с `DEFAULT_HEADER_TABLE_SIZE = 4096` байт. Когда
-`SETTINGS` пира объявляют другой `HEADER_TABLE_SIZE`, декодер изменяет размер
-немедленно (§6.3). Кодер планирует изменение размера через
-`schedule_resize(new_max)`, добавляя обновление размера по §6.3 перед следующим
-закодированным блоком заголовков.
+Динамическая таблица начинает с `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE = 4096` байт. Вызов `decoder.set_max_table_size(size)` обновляет допустимый предел и немедленно сжимает таблицу, если `size` меньше текущего лимита таблицы; увеличение активного размера таблицы происходит, когда пир передаёт инструкцию обновления размера динамической таблицы по §6.3 в блоке заголовков. Кодер планирует изменение размера через `schedule_resize(new_max)`, добавляя обновление размера по §6.3 перед следующим закодированным блоком заголовков.
 
 Каждая запись занимает `name.len() + value.len() + 32` байт. Вставка записи,
 превышающей текущий максимальный размер, очищает динамическую таблицу, при этом
@@ -325,8 +330,8 @@ fn drive_client_stream() -> Result<(), StreamTransitionError> {
 
 ```verum
 public type Http2Error is
-    | ConnectionError { code: ErrorCode, reason: Text }
-    | StreamError { stream_id: UInt32, code: ErrorCode, reason: Text }
+    | ConnectionError { public code: ErrorCode, public reason: Text }
+    | StreamError { public stream_id: UInt32, public code: ErrorCode, public reason: Text }
     | NeedMore
     | BadClientPreface
     | MalformedFrame(Text)

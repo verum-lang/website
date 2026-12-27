@@ -17,7 +17,7 @@ status_defects:
     summary: "Polling I/O asinkron melalui IoEngine.poll masih bersifat parsial di berbagai platform"
 locale: "id"
 canonicalId: "stdlib/io"
-canonicalSha256: "cdc1562081988706"
+canonicalSha256: "340af108d815fd81"
 slug: "/id/docs/stdlib/io"
 ---
 
@@ -849,14 +849,16 @@ Membungkus pegangan `IoEngine` bersama untuk melakukan operasi accept, read, dan
 ## Tipe utilitas (di `protocols.vr`) {#utility-types-in-protocols-vr}
 
 ```verum
-type EmptyReader is ();              // selalu 0 byte
-type ByteRepeat is { byte: Byte };   // selalu mengembalikan byte yang diberikan
-type Sink is ();                     // penulis yang membuang semua masukan
+type EmptyReader is ();              // selalu 0 byte; mengimplementasikan Read dan AsyncRead
+type ByteRepeat is { byte: Byte };   // selalu mengembalikan byte yang diberikan; mengimplementasikan Read, AsyncRead, dan byte(&self) -> Byte
+type Sink is ();                     // penulis yang membuang semua masukan; mengimplementasikan Write dan AsyncWrite
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
+
+`EmptyReader` dan `ByteRepeat` mengimplementasikan `AsyncRead` (dan `Sink` mengimplementasikan `AsyncWrite`) di `core.async.io_protocols`, sehingga ketiganya dapat diteruskan langsung ke `read_async`, `write_async`, dan `flush_async`. `ByteRepeat.byte(&self) -> Byte` membaca byte yang dikonfigurasi tanpa mengekspos bidang privat.
 
 `Cursor<T>` dalam-memori didefinisikan secara kanonik di `core.io.buffer` sebagai
 `public type Cursor<T> is BufferCursor<T>;` (pasang dari `core.io.buffer`).

@@ -1,12 +1,12 @@
 ---
 sidebar_position: 40
 title: mesh
-description: Integrasi service-mesh Verum murni — Envoy xDS v3 Aggregated Discovery Service (SotW dan Delta) melalui HTTP/2 + protobuf, serta klien REST Kubernetes + Gateway API v1 CRD melalui HTTP/1.1 + TLS + JSON.
+description: Integrasi service-mesh Verum murni — Envoy xDS v3 Aggregated Discovery Service (SotW dan Delta) melalui HTTP/2 + protobuf, serta klien REST Kubernetes + Gateway API CRD melalui HTTP/1.1 + TLS + JSON.
 status: partial
 status_detail: "Pengujian unit data-murni mencakup enum sumber daya Envoy xDS dan ADT Gateway/HTTPRoute Kubernetes di bawah interpreter. xds/error, xds/types, dan k8s/config masih bersifat parsial, sementara aliran klien gRPC/HTTP langsung masih memiliki rangkaian yang belum terverifikasi."
 locale: "id"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "a8b421ac0880e4c5"
+canonicalSha256: "220fc8a888b462be"
 slug: "/id/docs/stdlib/mesh"
 ---
 
@@ -17,7 +17,7 @@ slug: "/id/docs/stdlib/mesh"
 `core.mesh` menyediakan primitif service-mesh tanpa proksi (proxyless) dalam Verum murni yang dibangun langsung di atas `core.net`, `core.protobuf`, dan `core.encoding.json` tanpa shim klien C/C++:
 
 - **`core.mesh.xds`** — Klien Envoy xDS v3 Aggregated Discovery Service (ADS) yang mendukung mode State-of-the-World (`StreamAggregatedResources`) maupun Delta (`DeltaAggregatedResources`) melalui gRPC/HTTP/2 dua arah, dengan tampilan bertipe untuk sumber daya LDS, CDS, RDS, dan EDS.
-- **`core.mesh.k8s`** — Klien REST server API Kubernetes generik-sumber-daya (`list`, `get`, `create`, `patch`, `delete`, `watch`) dengan autentikasi kubeconfig dan dalam-klaster ditambah skema Gateway API v1 bertipe (`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
+- **`core.mesh.k8s`** — Klien REST server API Kubernetes generik-sumber-daya (`list`, `get`, `create`, `patch`, `delete`, `watch`) dengan autentikasi kubeconfig dan dalam-klaster ditambah skema Gateway API bertipe (`Gateway`, `GatewayClass`, `HTTPRoute` di v1, dan `TLSRoute` eksperimental di `v1alpha2`).
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 
@@ -156,6 +156,7 @@ Bita protobuf mentah selalu dipertahankan di `XdsResource.raw_bytes` untuk pener
 
 ```verum
 mount core.mesh.k8s.*;
+mount core.async.async_iterator.AsyncIterator;
 mount core.async.cancellation.CancellationToken;
 
 async fn reconcile_routes() -> Result<(), KubeError> {
@@ -206,24 +207,26 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 
 | Tipe | API / Varian | Catatan |
 | --- | --- | --- |
-| `KubeConfig` | `load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → akun layanan dalam-klaster), `load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | Mengurai kubeconfig YAML dan JSON dalam Verum murni |
+| `KubeConfig` | `async load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → akun layanan dalam-klaster), `async load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | Mengurai kubeconfig YAML dan JSON dalam Verum murni |
 | `ClusterEndpoint` | `server: Text`, `ca_bundle_pem: Maybe<Text>`, `insecure_skip_verify: Bool` | Titik akhir server API target dan kepercayaan TLS |
 | `AuthInfo` | `Token(Text)`, `ClientCertificate { cert_pem, key_pem }`, `ExecPlugin { command, args, env_json }`, `InCluster` | `KubeClient.connect` tidak mengeksekusi biner `ExecPlugin` secara langsung — ia mengembalikan `KubeError.Unauthorized` agar pemanggil melakukan pertukaran token eksternal |
-| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `Eq`) | Galat pemuatan konfigurasi |
+| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `PartialEq`, `Eq`) | Galat pemuatan konfigurasi |
 
 ### CRUD klien, watch, dan galat (`core.mesh.k8s.client`) {#client-crud-watch-and-errors-core-mesh-k8s-client}
 
 | Tipe / Protokol | API / Varian |
 | --- | --- |
-| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `Eq`) |
+| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `PartialEq`, `Eq`) |
 | `K8sJsonResource` | Protokol dengan `fn from_kube_json(value: JsonValue) -> Result<Self, KubeError>` dan `fn to_kube_json(&self) -> JsonValue`. Implementasi bawaan: `JsonValue`, `Text`, `GatewayClass`, `Gateway`, `HTTPRoute`, `TLSRoute`. |
 | `ListOptions` | `new()`, `with_labels(selector)`, `with_fields(selector)`, `with_resource_version(v)`, `with_limit(n: UInt32)`, `with_continue(token)`, `with_timeout(Duration)` |
 | `Patch` | `StrategicMerge(Text)` (`application/strategic-merge-patch+json`), `JsonMerge(Text)` (`application/merge-patch+json`), `JsonPatch(Text)` (`application/json-patch+json`), `Apply { field_manager, body }` (`application/apply-patch+yaml` dengan `force=true`) |
 | `WatchEvent<T>` | `Added(T)`, `Modified(T)`, `Deleted(T)`, `Bookmark { resource_version }`, `Expired(Text)` (HTTP 410), `StreamError(KubeError)` |
 | `WatchStream<T>` | Streaming NDJSON melalui HTTP/1.1 (mentah atau chunked, batas baris 8 MiB) yang mengimplementasikan `AsyncIterator<Item = WatchEvent<T>>` (gunakan `.next().await`) dan `Stream<Item = WatchEvent<T>>` non-pemblokiran |
-| `KubeClient` | `connect(config)`, `namespace(&self) -> &Maybe<Text>`, `list<T>(api_version, resource, namespace, options)`, `get<T>(api_version, resource, namespace, name)`, `create<T>(api_version, resource, namespace, body)`, `patch<T>(api_version, resource, namespace, name, patch)`, `delete(api_version, resource, namespace, name)`, `watch<T>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `close(&self)` |
+| `KubeClient` | `async connect(config)`, `namespace(&self) -> &Maybe<Text>`, `async list<T: K8sJsonResource>(api_version, resource, namespace, options)`, `async get<T: K8sJsonResource>(api_version, resource, namespace, name)`, `async create<T: K8sJsonResource>(api_version, resource, namespace, body)`, `async patch<T: K8sJsonResource>(api_version, resource, namespace, name, patch)`, `async delete(api_version, resource, namespace, name)`, `watch<T: K8sJsonResource>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `async close(&self)` |
 
-### Skema CRD Gateway API v1 (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+### Skema CRD Gateway API (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+
+`GatewayClass`, `Gateway`, dan `HTTPRoute` menargetkan Gateway API `v1`; `TLSRoute` menargetkan skema eksperimental `gateway.networking.k8s.io/v1alpha2`.
 
 | Submodul | Tipe & Varian |
 | --- | --- |
@@ -259,7 +262,7 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 ## Lihat juga {#see-also}
 
 - [`core.net`](./net.md) — transpor klien TCP, TLS 1.3, dan HTTP/1.1 yang digunakan oleh `core.mesh`.
-- [`core.http2`](./http2.md) — pembingkaian HTTP/2 dan kodek HPACK yang menopang `AdsClient`.
+- [`core.net.http2`](./http2.md) — pembingkaian HTTP/2 dan kodek HPACK yang menopang `AdsClient`.
 - [`core.protobuf`](./protobuf.md) — kodek kawat protobuf Verum murni yang digunakan oleh pengodean/pendekodean xDS v3.
 - [`core.security`](./security.md) — primitif SPIFFE/X.509 dan TLS untuk identitas mesh mTLS.
 - [`core.async`](./async.md) — `AsyncIterator`, `Stream`, dan `CancellationToken` yang menggerakkan `WatchStream<T>`.

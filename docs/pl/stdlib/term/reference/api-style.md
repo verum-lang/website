@@ -4,7 +4,7 @@ title: Dokumentacja API — style
 description: "Typy Color, Rgb, Hsl, Style, Modifier, Theme i ColorProfile."
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9824f7cfec25dee3"
+canonicalSha256: "9b56c44cd66d4ec4"
 slug: "/pl/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "core-tests/term/style/color ma wyłącznie pokrycie regresyjne w interpreterze; zestawy modifier, theme i profile pozostają niezweryfikowane."
@@ -114,7 +114,7 @@ Style.reset() -> Style                         // fg/bg/underline_color = Some(C
     .has_bg() -> Bool
 ```
 
-Hiperłącza OSC 8 dołącza się do `TextSpan` poprzez `core.term.style.hyperlink`, a nie
+`Style` implementuje `PartialEq`, `Eq` i `Default`. Hiperłącza OSC 8 dołącza się do `TextSpan` poprzez `core.term.style.hyperlink`, a nie
 do `Style`; zobacz [Hiperłącza](#hyperlinks) poniżej.
 
 ## `Modifier` {#modifier}
@@ -123,7 +123,7 @@ do `Style`; zobacz [Hiperłącza](#hyperlinks) poniżej.
 public type Modifier is { bits: UInt16 };
 ```
 
-Stałe: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
+`Modifier` implementuje `PartialEq` i `Eq`. Stałe: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
 `Modifier.UNDERLINED`, `Modifier.SLOW_BLINK`, `Modifier.RAPID_BLINK`,
 `Modifier.REVERSED`, `Modifier.HIDDEN`, `Modifier.CROSSED_OUT`,
 `Modifier.OVERLINED`, `Modifier.DOUBLE_UNDERLINED`, `Modifier.CURLY_UNDERLINED`.

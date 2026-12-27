@@ -17,7 +17,7 @@ status_defects:
     summary: "透過 IoEngine.poll 進行的非同步 I/O 輪詢在各平台上仍屬部分支援"
 locale: "zh-tw"
 canonicalId: "stdlib/io"
-canonicalSha256: "cdc1562081988706"
+canonicalSha256: "340af108d815fd81"
 slug: "/zh-tw/docs/stdlib/io"
 ---
 
@@ -771,14 +771,16 @@ e.is_valid() -> Bool
 ## 公用型別（位於 `protocols.vr`） {#utility-types-in-protocols-vr}
 
 ```verum
-type EmptyReader is ();              // 永遠為 0 位元組
-type ByteRepeat is { byte: Byte };   // 永遠回傳指定的位元組
-type Sink is ();                     // 捨棄所有輸入的寫入器
+type EmptyReader is ();              // 永遠為 0 位元組；實作 Read 與 AsyncRead
+type ByteRepeat is { byte: Byte };   // 永遠回傳指定的位元組；實作 Read、AsyncRead 與 byte(&self) -> Byte
+type Sink is ();                     // 捨棄所有輸入的寫入器；實作 Write 與 AsyncWrite
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
+
+`EmptyReader` 與 `ByteRepeat` 在 `core.async.io_protocols` 中實作了 `AsyncRead`（而 `Sink` 實作了 `AsyncWrite`），因此可直接傳遞給 `read_async`、`write_async` 與 `flush_async`。`ByteRepeat.byte(&self) -> Byte` 會在不公開私有欄位的情況下讀取設定的位元組。
 
 記憶體內的 `Cursor<T>` 在 `core.io.buffer` 中標準定義為 `public type Cursor<T> is BufferCursor<T>;`（請從 `core.io.buffer` 掛載）。
 

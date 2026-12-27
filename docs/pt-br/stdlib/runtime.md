@@ -19,7 +19,7 @@ status_defects:
     summary: "Medir o tempo decorrido durante um sleep não é confiável no interpretador. Leia o relógio diretamente em ambos os lados em vez disso."
 locale: "pt-br"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "b59937481b320a7d"
+canonicalSha256: "c6c9e42840b955a6"
 slug: "/pt-br/docs/stdlib/runtime"
 ---
 
@@ -130,8 +130,8 @@ rastreador de geração, tabela de circuit breakers e pilha de defers,
 herdando vínculos de capacidade, políticas de retentativa e serviços de
 runtime configurados.
 Seus quatro pilares são `MemoryContext` (transportando `ExecutionTier`),
-`CapabilityContext`, `RecoveryContext` (incluindo `RuntimeRestartPolicy`) e
-`ConcurrencyContext` (transportando `EnvIsolationLevel`).
+`CapabilityContext`, `RecoveryContext` e `ConcurrencyContext`
+(transportando `EnvIsolationLevel` e `RuntimeRestartPolicy`).
 `ExecutionEnv` expõe `id()`, `parent_id()`, `age_nanos()`,
 `memory()` / `memory_mut()`, `capabilities()` / `capabilities_mut()`,
 `error_recovery()` / `error_recovery_mut()`, `concurrency()` /
@@ -419,9 +419,9 @@ public type ChildSpec is {
 };
 
 public type ShutdownStrategy is
-    | Graceful { timeout_ms: UInt32 }   // cancela, aguarda e então força
-    | Brutal   { timeout_ms: UInt32 }   // força após um tempo limite mínimo
-    | Infinite;                         // aguarda para sempre
+    | Graceful { public timeout_ms: UInt32 }   // cancela, aguarda e então força
+    | Brutal   { public timeout_ms: UInt32 }   // força após um tempo limite mínimo
+    | Infinite;                                // aguarda para sempre
 ```
 
 `ChildSpec.new(name)` fornece Transient / 5000 ms / 10 reinicializações
@@ -478,9 +478,10 @@ public type SupervisorStatus is {
 };
 
 public type SupervisorError is
-    | TooManyRestarts { count: Int, window_secs: UInt32 }
+    | TooManyRestarts { public count: Int, public window_secs: UInt32 }
     | ChildNotFound(ChildId)
     | ShuttingDown
+    | ShutdownTimedOut(ChildId)
     | SpawnFailed(Text)
     | ChannelClosed
     | InvalidSpec(Text)
@@ -562,14 +563,14 @@ Fibonacci.
 
 ```verum
 public type RecoveryBackoffStrategy is
-    | Fixed       { delay_ms: UInt64 }
-    | Linear      { base_ms: UInt64, increment_ms: UInt64, max_ms: UInt64 }
-    | Exponential { base_ms: UInt64, max_ms: UInt64, multiplier: Int }
+    | Fixed       { public delay_ms: UInt64 }
+    | Linear      { public base_ms: UInt64, public increment_ms: UInt64, public max_ms: UInt64 }
+    | Exponential { public base_ms: UInt64, public max_ms: UInt64, public multiplier: Int }
     | None;                                       // retentativa imediata
 
 implement RecoveryBackoffStrategy {
-    fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
-    fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // multiplicador 2
+    public fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
+    public fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // multiplicador 2
 }
 
 // Um tipo soma, não um tipo de função.
@@ -585,23 +586,23 @@ public type JitterConfig is
     | Full;                            // 0 .. atraso
 
 implement JitterConfig {
-    fn apply(&self, delay_ms: UInt64) -> UInt64;
+    public fn apply(&self, delay_ms: UInt64) -> UInt64;
 }
 
 // A configuração e a política são dois tipos: a política carrega o
 // estado em execução.
 public type RuntimeRetryConfig is {
-    max_attempts: Int,
-    backoff:      RecoveryBackoffStrategy,
-    jitter:       JitterConfig,
-    retry_on:     RetryPredicate,
+    public max_attempts: Int,
+    public backoff:      RecoveryBackoffStrategy,
+    public jitter:       JitterConfig,
+    public retry_on:     RetryPredicate,
 };
 
 public type RecoveryRetryPolicy is {
-    config:          RuntimeRetryConfig,
-    current_attempt: Int,               // retentativas registradas; começa em zero
-    total_retries:   Int,
-    last_error:      Maybe<Text>,
+    public config:          RuntimeRetryConfig,
+    public current_attempt: Int,               // retentativas registradas; começa em zero
+    public total_retries:   Int,
+    public last_error:      Maybe<Text>,
 };
 ```
 
@@ -621,10 +622,10 @@ public type RecoveryCircuitState is
     | HalfOpen;              // testando recuperação
 
 public type RecoveryCircuitBreakerConfig is {
-    failure_threshold:  UInt16,
-    required_successes: UInt16,
-    timeout_ms:         UInt32,        // Open -> HalfOpen após esse tempo
-    error_predicate:    ErrorPredicate,
+    public failure_threshold:  UInt16,
+    public required_successes: UInt16,
+    public timeout_ms:         UInt32,        // Open -> HalfOpen após esse tempo
+    public error_predicate:    ErrorPredicate,
 };
 
 public type RecoveryCircuitBreaker is { /* estado atômico */ };
@@ -696,10 +697,10 @@ de vínculo estrangeiro explícito. Ele também rejeita chamadas de sistema
 brutas `clone` e `clone3` do Linux.
 
 ```verum
-public type ThreadId is { /* opaco */ };
+public type ThreadId is { public id: UInt64 };  // PartialEq, Eq, Hash, Clone, Copy, Debug, Display
 public type Thread   is ();
 
-public type affine ThreadJoinHandle<T> is { /* opaco */ };
+public type affine ThreadJoinHandle<T> is { /* campos privados */ };
 implement<T> ThreadJoinHandle<T> {
     public fn id(&self) -> ThreadId;
     public fn name(&self) -> Maybe<&Text>;
@@ -707,7 +708,10 @@ implement<T> ThreadJoinHandle<T> {
     public fn join(mut self) -> Result<T, ThreadError>;
 }
 
-public type ThreadBuilder is { /* fluente */ };
+public type ThreadBuilder is {
+    public name: Maybe<Text>,
+    public stack_size: Maybe<Int>,
+};
 
 implement ThreadBuilder {
     public fn new() -> ThreadBuilder;
@@ -880,7 +884,7 @@ implementações autocontidas também estão disponíveis no runtime completo
 
 ```verum
 public type StackAllocator<const SIZE: Int> is { /* buffer + topo bump + marca d'água */ };
-public type StackSavepoint is { top: Int, alloc_count: Int };
+public type StackSavepoint is { public top: Int, public alloc_count: Int };
 public type ArenaAllocator<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> is { /* em blocos */ };
 public type PoolAllocator<const BLOCK_SIZE: Int, const BLOCK_COUNT: Int> is { /* lista livre */ };
 // Predefinições: TinyStackAllocator (1 KiB) / Small (4) / Medium (16) / Large (64)

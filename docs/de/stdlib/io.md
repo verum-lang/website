@@ -17,7 +17,7 @@ status_defects:
     summary: "Asynchrones I/O-Polling über IoEngine.poll bleibt plattformübergreifend teilweise"
 locale: "de"
 canonicalId: "stdlib/io"
-canonicalSha256: "cdc1562081988706"
+canonicalSha256: "340af108d815fd81"
 slug: "/de/docs/stdlib/io"
 ---
 
@@ -855,14 +855,16 @@ der Länge null `0` liefert):
 ## Hilfstypen (in `protocols.vr`) {#utility-types-in-protocols-vr}
 
 ```verum
-type EmptyReader is ();              // immer 0 Bytes
-type ByteRepeat is { byte: Byte };   // liefert endlos das angegebene Byte
-type Sink is ();                     // Writer, der jede Eingabe verwirft
+type EmptyReader is ();              // immer 0 Bytes; implementiert Read und AsyncRead
+type ByteRepeat is { byte: Byte };   // liefert endlos das angegebene Byte; implementiert Read, AsyncRead und byte(&self) -> Byte
+type Sink is ();                     // Writer, der jede Eingabe verwirft; implementiert Write und AsyncWrite
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
+
+`EmptyReader` und `ByteRepeat` implementieren `AsyncRead` (und `Sink` implementiert `AsyncWrite`) in `core.async.io_protocols`, sodass sie direkt an `read_async`, `write_async` und `flush_async` übergeben werden können. `ByteRepeat.byte(&self) -> Byte` liest das konfigurierte Byte, ohne das private Feld offenzulegen.
 
 Das speicherinterne `Cursor<T>` ist kanonisch in `core.io.buffer` als
 `public type Cursor<T> is BufferCursor<T>;` definiert (aus `core.io.buffer`

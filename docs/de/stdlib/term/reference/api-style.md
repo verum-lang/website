@@ -4,7 +4,7 @@ title: "API-Referenz – Stil"
 description: "API-Referenz für Color, Rgb, Hsl, Style, Modifier, Theme und ColorProfile."
 locale: "de"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9824f7cfec25dee3"
+canonicalSha256: "9b56c44cd66d4ec4"
 slug: "/de/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "core-tests/term/style/color besitzt unter dem Interpreter nur eine Regressionsabdeckung; die Suiten modifier, theme und profile sind weiterhin unverifiziert."
@@ -114,7 +114,7 @@ Style.reset() -> Style                         // fg/bg/underline_color = Some(C
     .has_bg() -> Bool
 ```
 
-OSC-8-Hyperlinks werden über `core.term.style.hyperlink` an `TextSpan` angehängt,
+`Style` implementiert `PartialEq`, `Eq` und `Default`. OSC-8-Hyperlinks werden über `core.term.style.hyperlink` an `TextSpan` angehängt,
 nicht an `Style`; siehe [Hyperlinks](#hyperlinks) unten.
 
 ## `Modifier` {#modifier}
@@ -123,7 +123,7 @@ nicht an `Style`; siehe [Hyperlinks](#hyperlinks) unten.
 public type Modifier is { bits: UInt16 };
 ```
 
-Konstanten: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
+`Modifier` implementiert `PartialEq` und `Eq`. Konstanten: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
 `Modifier.UNDERLINED`, `Modifier.SLOW_BLINK`, `Modifier.RAPID_BLINK`,
 `Modifier.REVERSED`, `Modifier.HIDDEN`, `Modifier.CROSSED_OUT`,
 `Modifier.OVERLINED`, `Modifier.DOUBLE_UNDERLINED`, `Modifier.CURLY_UNDERLINED`.

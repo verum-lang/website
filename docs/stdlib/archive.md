@@ -16,7 +16,7 @@ Use `core.archive.tar.read_archive_strict` with explicit `TarReadLimits` wheneve
 
 | Module | Exports |
 | --- | --- |
-| `core.archive` | `public module tar`, `Archive` protocol, `ArchiveEntry` (and getters), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, universal constructors (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), and `tar_`-prefixed re-exports from `core.archive.tar`. |
+| `core.archive` | `public module tar`, `Archive` protocol, `ArchiveEntry` (and getters), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, universal constructors (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), unprefixed `TarEntry`/`EntryType`/`TarError` re-exports, and `tar_`-prefixed function re-exports from `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (and getters), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Quick start: create and strictly verify a tar archive
@@ -84,9 +84,9 @@ Swap `Gzip.encode` / `Gzip.decode_single` for `core.compress.mod_zstd.Zstd.encod
 
 ## `core.archive.tar` — Tar entries, types, and writing
 
-### `TarEntry` borrowed views
+### `TarEntry` fields and borrowed views {#tarentry-borrowed-views}
 
-`TarEntry` keeps all fields private so callers inspect paths, kinds, and binary payloads by reference without copying:
+All ten fields of `TarEntry` (`public path: Text`, `public mode: Int`, `public uid: Maybe<Int>`, `public gid: Maybe<Int>`, `public uname: Text`, `public gname: Text`, `public mtime: Int`, `public entry_type: EntryType`, `public content: List<Byte>`, `public size: Int`) are `public`, and `TarEntry` also provides borrowed view methods so callers can inspect paths, kinds, and binary payloads by reference without copying:
 
 | Method | Return type | Meaning |
 | --- | --- | --- |

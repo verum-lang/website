@@ -4,7 +4,7 @@ title: "Riferimento API — stile"
 description: "Tipi Color, Rgb, Hsl, Style, Modifier, Theme e ColorProfile."
 locale: "it"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9824f7cfec25dee3"
+canonicalSha256: "9b56c44cd66d4ec4"
 slug: "/it/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "core-tests/term/style/color ha copertura solo di regressione sotto l'interprete; le suite modifier, theme e profile rimangono non verificate."
@@ -114,7 +114,7 @@ Style.reset() -> Style                         // fg/bg/underline_color = Some(C
     .has_bg() -> Bool
 ```
 
-I collegamenti ipertestuali OSC 8 sono associati a `TextSpan` tramite `core.term.style.hyperlink`,
+`Style` implementa `PartialEq`, `Eq` e `Default`. I collegamenti ipertestuali OSC 8 sono associati a `TextSpan` tramite `core.term.style.hyperlink`,
 non a `Style`; vedi [Collegamenti ipertestuali](#hyperlinks) qui sotto.
 
 ## `Modifier` {#modifier}
@@ -123,7 +123,7 @@ non a `Style`; vedi [Collegamenti ipertestuali](#hyperlinks) qui sotto.
 public type Modifier is { bits: UInt16 };
 ```
 
-Costanti: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
+`Modifier` implementa `PartialEq` ed `Eq`. Costanti: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
 `Modifier.UNDERLINED`, `Modifier.SLOW_BLINK`, `Modifier.RAPID_BLINK`,
 `Modifier.REVERSED`, `Modifier.HIDDEN`, `Modifier.CROSSED_OUT`,
 `Modifier.OVERLINED`, `Modifier.DOUBLE_UNDERLINED`, `Modifier.CURLY_UNDERLINED`.

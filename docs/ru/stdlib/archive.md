@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Набор core-tests/archive/tar имеет регрессионное покрытие в интерпретаторе для EntryType, отображения флагов типа USTAR и конструкторов TarError; полные потоковые циклы записи и чтения архивов требуют отдельной валидации."
 locale: "ru"
 canonicalId: "stdlib/archive"
-canonicalSha256: "b816eea91fc4dd86"
+canonicalSha256: "92ed287594ab3e91"
 slug: "/ru/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ slug: "/ru/docs/stdlib/archive"
 
 | Модуль | Экспорты |
 | --- | --- |
-| `core.archive` | `public module tar`, протокол `Archive`, `ArchiveEntry` (и геттеры), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, универсальные конструкторы (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`) и реэкспорты из `core.archive.tar` с префиксом `tar_`. |
+| `core.archive` | `public module tar`, протокол `Archive`, `ArchiveEntry` (и геттеры), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, универсальные конструкторы (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), реэкспорты `TarEntry`/`EntryType`/`TarError` без префикса и реэкспорты функций из `core.archive.tar` с префиксом `tar_`. |
 | `core.archive.tar` | `TarEntry` (и геттеры), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Быстрый старт: создание и строгая проверка tar-архива {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -88,9 +88,9 @@ fn unpack_tar_gz(
 
 ## `core.archive.tar` — записи tar, типы и запись {#core-archive-tar-tar-entries-types-and-writing}
 
-### Заимствованные представления `TarEntry` {#tarentry-borrowed-views}
+### Поля и заимствованные представления `TarEntry` {#tarentry-borrowed-views}
 
-`TarEntry` держит все поля приватными, чтобы вызывающий код инспектировал пути, типы и бинарные полезные нагрузки по ссылке без копирования:
+Все десять полей `TarEntry` (`public path: Text`, `public mode: Int`, `public uid: Maybe<Int>`, `public gid: Maybe<Int>`, `public uname: Text`, `public gname: Text`, `public mtime: Int`, `public entry_type: EntryType`, `public content: List<Byte>`, `public size: Int`) объявлены как `public`, а кроме того `TarEntry` предоставляет методы заимствованных представлений, позволяющие вызывающему коду инспектировать пути, типы и бинарные полезные нагрузки по ссылке без копирования:
 
 | Метод | Тип возврата | Значение |
 | --- | --- | --- |

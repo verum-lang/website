@@ -1,12 +1,12 @@
 ---
 sidebar_position: 40
 title: mesh
-description: "Service-Mesh-Integration in reinem Verum — Envoy-xDS-v3-Aggregated-Discovery-Service (SotW und Delta) über HTTP/2 + Protobuf sowie Kubernetes-REST- und Gateway-API-v1-CRD-Client über HTTP/1.1 + TLS + JSON."
+description: "Service-Mesh-Integration in reinem Verum — Envoy-xDS-v3-Aggregated-Discovery-Service (SotW und Delta) über HTTP/2 + Protobuf sowie Kubernetes-REST- und Gateway-API-CRD-Client über HTTP/1.1 + TLS + JSON."
 status: partial
 status_detail: "Reine Daten-Unit-Tests decken Envoy-xDS-Ressourcen-Enums und Kubernetes-Gateway-/HTTPRoute-ADTs unter dem Interpreter ab. xds/error, xds/types und k8s/config bleiben partiell, und Live-gRPC-/HTTP-Client-Streams besitzen unverifizierte Suiten."
 locale: "de"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "a8b421ac0880e4c5"
+canonicalSha256: "220fc8a888b462be"
 slug: "/de/docs/stdlib/mesh"
 ---
 
@@ -25,8 +25,9 @@ C-/C++-Client-Shims:
   typisierter Ansichten für LDS-, CDS-, RDS- und EDS-Ressourcen.
 - **`core.mesh.k8s`** — Ressourcengenerischer Kubernetes-API-Server-REST-Client
   (`list`, `get`, `create`, `patch`, `delete`, `watch`) mit Kubeconfig- und
-  In-Cluster-Authentifizierung sowie typisierten Gateway-API-v1-Schemas
-  (`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
+  In-Cluster-Authentifizierung sowie typisierten Gateway-API-Schemas
+  (`Gateway`, `GatewayClass`, `HTTPRoute` in v1 sowie experimentell `TLSRoute`
+  in `v1alpha2`).
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 
@@ -177,6 +178,7 @@ Erweiterungsdurchleitungen erhalten.
 
 ```verum
 mount core.mesh.k8s.*;
+mount core.async.async_iterator.AsyncIterator;
 mount core.async.cancellation.CancellationToken;
 
 async fn reconcile_routes() -> Result<(), KubeError> {
@@ -227,24 +229,26 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 
 | Typ | API / Varianten | Hinweise |
 | --- | --- | --- |
-| `KubeConfig` | `load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → In-Cluster-Service-Account), `load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | Parst YAML- und JSON-Kubeconfigs in reinem Verum |
+| `KubeConfig` | `async load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → In-Cluster-Service-Account), `async load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | Parst YAML- und JSON-Kubeconfigs in reinem Verum |
 | `ClusterEndpoint` | `server: Text`, `ca_bundle_pem: Maybe<Text>`, `insecure_skip_verify: Bool` | Ziel-API-Server-Endpunkt und TLS-Vertrauensanker |
 | `AuthInfo` | `Token(Text)`, `ClientCertificate { cert_pem, key_pem }`, `ExecPlugin { command, args, env_json }`, `InCluster` | `KubeClient.connect` führt keine `ExecPlugin`-Binärdateien direkt aus — es liefert `KubeError.Unauthorized`, damit Aufrufer den Token-Austausch extern vornehmen |
-| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `Eq`) | Fehler beim Laden der Konfiguration |
+| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `PartialEq`, `Eq`) | Fehler beim Laden der Konfiguration |
 
 ### Client-CRUD, Watch und Fehler (`core.mesh.k8s.client`) {#client-crud-watch-and-errors-core-mesh-k8s-client}
 
 | Typ / Protokoll | API / Varianten |
 | --- | --- |
-| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `Eq`) |
+| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `PartialEq`, `Eq`) |
 | `K8sJsonResource` | Protokoll mit `fn from_kube_json(value: JsonValue) -> Result<Self, KubeError>` und `fn to_kube_json(&self) -> JsonValue`. Eingebaute Implementierungen: `JsonValue`, `Text`, `GatewayClass`, `Gateway`, `HTTPRoute`, `TLSRoute`. |
 | `ListOptions` | `new()`, `with_labels(selector)`, `with_fields(selector)`, `with_resource_version(v)`, `with_limit(n: UInt32)`, `with_continue(token)`, `with_timeout(Duration)` |
 | `Patch` | `StrategicMerge(Text)` (`application/strategic-merge-patch+json`), `JsonMerge(Text)` (`application/merge-patch+json`), `JsonPatch(Text)` (`application/json-patch+json`), `Apply { field_manager, body }` (`application/apply-patch+yaml` mit `force=true`) |
 | `WatchEvent<T>` | `Added(T)`, `Modified(T)`, `Deleted(T)`, `Bookmark { resource_version }`, `Expired(Text)` (HTTP 410), `StreamError(KubeError)` |
 | `WatchStream<T>` | Streaming-NDJSON über HTTP/1.1 (roh oder chunked, 8-MiB-Zeilenlimit), implementiert `AsyncIterator<Item = WatchEvent<T>>` (`.next().await` verwenden) sowie nicht-blockierendes `Stream<Item = WatchEvent<T>>` |
-| `KubeClient` | `connect(config)`, `namespace(&self) -> &Maybe<Text>`, `list<T>(api_version, resource, namespace, options)`, `get<T>(api_version, resource, namespace, name)`, `create<T>(api_version, resource, namespace, body)`, `patch<T>(api_version, resource, namespace, name, patch)`, `delete(api_version, resource, namespace, name)`, `watch<T>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `close(&self)` |
+| `KubeClient` | `async connect(config)`, `namespace(&self) -> &Maybe<Text>`, `async list<T: K8sJsonResource>(api_version, resource, namespace, options)`, `async get<T: K8sJsonResource>(api_version, resource, namespace, name)`, `async create<T: K8sJsonResource>(api_version, resource, namespace, body)`, `async patch<T: K8sJsonResource>(api_version, resource, namespace, name, patch)`, `async delete(api_version, resource, namespace, name)`, `watch<T: K8sJsonResource>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `async close(&self)` |
 
-### Gateway-API-v1-CRD-Schemas (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+### Gateway-API-CRD-Schemas (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+
+`GatewayClass`, `Gateway` und `HTTPRoute` zielen auf Gateway API `v1` ab; `TLSRoute` zielt auf das experimentelle Schema `gateway.networking.k8s.io/v1alpha2` ab.
 
 | Submodul | Typen & Varianten |
 | --- | --- |
@@ -280,7 +284,7 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 ## Siehe auch {#see-also}
 
 - [`core.net`](./net.md) — TCP-, TLS-1.3- und HTTP/1.1-Client-Transporte, die von `core.mesh` genutzt werden.
-- [`core.http2`](./http2.md) — HTTP/2-Framing und HPACK-Codec hinter `AdsClient`.
+- [`core.net.http2`](./http2.md) — HTTP/2-Framing und HPACK-Codec hinter `AdsClient`.
 - [`core.protobuf`](./protobuf.md) — Protobuf-Wire-Codec in reinem Verum für xDS-v3-Kodierung/-Dekodierung.
 - [`core.security`](./security.md) — SPIFFE/X.509- und TLS-Primitive für mTLS-Mesh-Identitäten.
 - [`core.async`](./async.md) — `AsyncIterator`, `Stream` und `CancellationToken` zum Antreiben von `WatchStream<T>`.

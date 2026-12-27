@@ -6,7 +6,7 @@ status: partial
 status_detail: "HPACK-, statische Tabellen-, Fehlercode- und Stream-FSM-Suiten sind unter dem Interpreter stabil; die Frame-Payload-Dekodierung ist partiell, und die Dachmodul-Integrationssuite ist regression-only."
 locale: "de"
 canonicalId: "stdlib/http2"
-canonicalSha256: "881706d3cc76697a"
+canonicalSha256: "f0b3f7f2863f8d45"
 slug: "/de/docs/stdlib/http2"
 ---
 
@@ -32,7 +32,7 @@ wird.
 
 | Submodul | Zweck |
 | --- | --- |
-| `core.net.http2` (`mod`) | `PREFACE` (24-Byte-Magic-Sequenz) und flache Re-Exporte der öffentlichen API unten |
+| `core.net.http2` (`mod`) | `PREFACE` (24-Byte-Magic-Sequenz) und Re-Exporte der zentralen Framing-, SETTINGS-, HPACK-Encoder-/-Decoder-, Stream-FSM- und Fehlertypen (Submodule direkt einbinden für `StreamEvent`, `PriorityData`, Settings-Konstanten, `Http2DynamicTable`, `huffman` und `static_table`) |
 | `core.net.http2.error` | bereichsmarkierte Variante `Http2Error`, `ErrorCode` mit allen 14 RFC-§7-Konstanten, `connection_error`, `stream_error` |
 | `core.net.http2.frame` | `FrameHeader`, typisierter ADT `Http2Frame`, `FrameType`, `FrameFlags`, `PriorityData`, `encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`, `SettingId`, RFC-§6.5.2-Standardwerte, bereichsprüfendes `apply` |
@@ -51,8 +51,10 @@ mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
 
 fn main() {
     let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new(":method", "GET"));
     let mut block: List<Byte> = List.new();
-    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+    enc.encode(&headers, &mut block);
 
     let mut dec = HpackDecoder.new();
     let decoded = dec.decode(block.as_slice()).unwrap();
@@ -75,14 +77,19 @@ Abschluss des per ALPN ausgehandelten TLS (`h2`) exakt diese 24 Bytes
 
 ```verum
 mount core.net.http2.{PREFACE, Http2Error};
+mount core.net.tcp.TcpStream;
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
-stream.write_all(&PREFACE).await?;
-
-let mut got: [Byte; 24] = [0; 24];
-read_exact(&mut stream, &mut got).await?;
-if got != PREFACE {
-    return Result.Err(Http2Error.BadClientPreface);
+// Auf TcpStream write_all_bytes(&PREFACE).await verwenden (TlsStream stellt async write_all bereit).
+// Die Hilfsfunktion read_exact_24 liest 24 Bytes vom Transport und bildet I/O-Fehler auf Http2Error.IoFailure ab.
+async fn exchange_preface(stream: &mut TcpStream) -> Result<(), Http2Error> {
+    stream.write_all_bytes(&PREFACE[..]).await
+        .map_err(|e| Http2Error.IoFailure(f"{e}"))?;
+    let got: [Byte; 24] = read_exact_24(stream).await?;
+    if got != PREFACE {
+        return Result.Err(Http2Error.BadClientPreface);
+    }
+    Result.Ok(())
 }
 ```
 
@@ -101,7 +108,7 @@ flowchart LR
     F --> M[Dispatch by variant]
 ```
 
-Eine minimale Frame-Schleife:
+Eine minimale Frame-Schleife (wobei `read_exact_9`, `read_exact_owned` und `send_settings_ack` Transport-Hilfsfunktionen sind, die I/O-Fehler auf `Http2Error.IoFailure` abbilden):
 
 ```verum
 mount core.net.tcp.{TcpStream};
@@ -114,8 +121,7 @@ async fn run_frame_loop(
     mut settings: Settings,
 ) -> Result<(), Http2Error> {
     loop {
-        let mut hdr_buf: [Byte; 9] = [0; 9];
-        read_exact(&mut stream, &mut hdr_buf).await?;
+        let hdr_buf: [Byte; 9] = read_exact_9(&mut stream).await?;
         let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
@@ -130,8 +136,11 @@ async fn run_frame_loop(
         match frame {
             Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
-                    for (id, value) in params.iter() {
-                        settings.apply(*id, *value)?;
+                    let mut i: Int = 0;
+                    while i < params.len() {
+                        let (id, value) = params[i];
+                        settings.apply(id, value)?;
+                        i = i + 1;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
@@ -173,7 +182,7 @@ Ein Frame, der mit falscher Stream-ID eintrifft, erscheint als
 `Http2Error.ConnectionError` mit `ErrorCode.PROTOCOL_ERROR` — gemäß
 RFC 9113 §5.1 ist `stream 0` für verbindungsweite Frames reserviert und kann
 keine Anfrage- oder Antwortdaten tragen.
-`Http2Frame.encode(&self, out: &mut List<Byte>)` prüft Stream-IDs,
+`Http2Frame.encode(&self, out: &mut List<Byte>) -> Result<(), Http2Error>` prüft Stream-IDs,
 Nutzdatengrenzen und Prioritätsabhängigkeiten, bevor Bytes an `out` angehängt
 werden.
 
@@ -251,10 +260,13 @@ jedes Feldes leihen dessen Text aus. Ungültige Indizes erzeugen
 
 ### Größenanpassung der dynamischen Tabelle {#dynamic-table-sizing}
 
-Die dynamische Tabelle startet bei `DEFAULT_HEADER_TABLE_SIZE = 4096` Bytes.
-Wenn das `SETTINGS`-Frame des Peers eine abweichende `HEADER_TABLE_SIZE`
-ankündigt, passt der Decoder seine Größe sofort an (§6.3). Der Encoder plant
-eine Größenänderung über `schedule_resize(new_max)` und sendet vor dem nächsten
+Die dynamische Tabelle startet bei `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE = 4096` Bytes.
+Der Aufruf von `decoder.set_max_table_size(size)` aktualisiert die zulässige
+Obergrenze und verkleinert die Tabelle sofort, wenn `size` kleiner als das
+aktuelle Tabellenlimit ist; das Vergrößern der aktiven Tabellengröße erfolgt,
+wenn der Peer eine §6.3-Anweisung zur Aktualisierung der dynamischen
+Tabellengröße in einem Header-Block sendet. Der Encoder plant eine
+Größenänderung über `schedule_resize(new_max)` und sendet vor dem nächsten
 kodierten Header-Block eine §6.3-Größenaktualisierung.
 
 Jeder Eintrag belegt `name.len() + value.len() + 32` Bytes. Das Einfügen eines
@@ -329,8 +341,8 @@ schließen (RFC 9113 §5.1.1).
 
 ```verum
 public type Http2Error is
-    | ConnectionError { code: ErrorCode, reason: Text }
-    | StreamError { stream_id: UInt32, code: ErrorCode, reason: Text }
+    | ConnectionError { public code: ErrorCode, public reason: Text }
+    | StreamError { public stream_id: UInt32, public code: ErrorCode, public reason: Text }
     | NeedMore
     | BadClientPreface
     | MalformedFrame(Text)

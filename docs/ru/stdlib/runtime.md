@@ -19,7 +19,7 @@ status_defects:
     summary: "Измерение прошедшего времени через sleep ненадёжно в интерпретаторе. Считывайте часы напрямую по обе стороны ожидания."
 locale: "ru"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "b59937481b320a7d"
+canonicalSha256: "c6c9e42840b955a6"
 slug: "/ru/docs/stdlib/runtime"
 ---
 
@@ -127,8 +127,8 @@ slug: "/ru/docs/stdlib/runtime"
 новым идентификатором, трекером поколений, таблицей автоматических выключателей
 и стеком `defer`, наследуя привязки полномочий, политики повторов и настроенные
 сервисы среды выполнения. Её четыре опоры — `MemoryContext` (несущий
-`ExecutionTier`), `CapabilityContext`, `RecoveryContext` (включая
-`RuntimeRestartPolicy`) и `ConcurrencyContext` (несущий `EnvIsolationLevel`).
+`ExecutionTier`), `CapabilityContext`, `RecoveryContext` и `ConcurrencyContext`
+(несущий `EnvIsolationLevel` и `RuntimeRestartPolicy`).
 `ExecutionEnv` предоставляет `id()`, `parent_id()`,
 `age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
 `capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
@@ -402,9 +402,9 @@ public type ChildSpec is {
 };
 
 public type ShutdownStrategy is
-    | Graceful { timeout_ms: UInt32 }   // отмена, ожидание, затем принудительная остановка
-    | Brutal   { timeout_ms: UInt32 }   // принудительная остановка после минимального таймаута
-    | Infinite;                         // ждать бесконечно
+    | Graceful { public timeout_ms: UInt32 }   // отмена, ожидание, затем принудительная остановка
+    | Brutal   { public timeout_ms: UInt32 }   // принудительная остановка после минимального таймаута
+    | Infinite;                                // ждать бесконечно
 ```
 
 `ChildSpec.new(name)` задаёт Transient / 5000 мс / 10 перезапусков за 60 с /
@@ -458,9 +458,10 @@ public type SupervisorStatus is {
 };
 
 public type SupervisorError is
-    | TooManyRestarts { count: Int, window_secs: UInt32 }
+    | TooManyRestarts { public count: Int, public window_secs: UInt32 }
     | ChildNotFound(ChildId)
     | ShuttingDown
+    | ShutdownTimedOut(ChildId)
     | SpawnFailed(Text)
     | ChannelClosed
     | InvalidSpec(Text)
@@ -541,14 +542,14 @@ public type EscalationReason is
 
 ```verum
 public type RecoveryBackoffStrategy is
-    | Fixed       { delay_ms: UInt64 }
-    | Linear      { base_ms: UInt64, increment_ms: UInt64, max_ms: UInt64 }
-    | Exponential { base_ms: UInt64, max_ms: UInt64, multiplier: Int }
+    | Fixed       { public delay_ms: UInt64 }
+    | Linear      { public base_ms: UInt64, public increment_ms: UInt64, public max_ms: UInt64 }
+    | Exponential { public base_ms: UInt64, public max_ms: UInt64, public multiplier: Int }
     | None;                                       // немедленный повтор
 
 implement RecoveryBackoffStrategy {
-    fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
-    fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // множитель 2
+    public fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
+    public fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // множитель 2
 }
 
 // Сумма типов, а не функциональный тип.
@@ -564,23 +565,23 @@ public type JitterConfig is
     | Full;                            // 0 .. задержка
 
 implement JitterConfig {
-    fn apply(&self, delay_ms: UInt64) -> UInt64;
+    public fn apply(&self, delay_ms: UInt64) -> UInt64;
 }
 
 // Конфигурация и политика — два разных типа: политика хранит
 // текущее состояние выполнения.
 public type RuntimeRetryConfig is {
-    max_attempts: Int,
-    backoff:      RecoveryBackoffStrategy,
-    jitter:       JitterConfig,
-    retry_on:     RetryPredicate,
+    public max_attempts: Int,
+    public backoff:      RecoveryBackoffStrategy,
+    public jitter:       JitterConfig,
+    public retry_on:     RetryPredicate,
 };
 
 public type RecoveryRetryPolicy is {
-    config:          RuntimeRetryConfig,
-    current_attempt: Int,               // учтённые повторы; начинается с нуля
-    total_retries:   Int,
-    last_error:      Maybe<Text>,
+    public config:          RuntimeRetryConfig,
+    public current_attempt: Int,               // учтённые повторы; начинается с нуля
+    public total_retries:   Int,
+    public last_error:      Maybe<Text>,
 };
 ```
 
@@ -599,10 +600,10 @@ public type RecoveryCircuitState is
     | HalfOpen;              // проверка восстановления
 
 public type RecoveryCircuitBreakerConfig is {
-    failure_threshold:  UInt16,
-    required_successes: UInt16,
-    timeout_ms:         UInt32,        // переход Open -> HalfOpen по истечении
-    error_predicate:    ErrorPredicate,
+    public failure_threshold:  UInt16,
+    public required_successes: UInt16,
+    public timeout_ms:         UInt32,        // переход Open -> HalfOpen по истечении
+    public error_predicate:    ErrorPredicate,
 };
 
 public type RecoveryCircuitBreaker is { /* атомарное состояние */ };
@@ -667,10 +668,10 @@ Darwin для вызывающего потока. Передача управл
 внешним именем компоновки (foreign link name). Он также отклоняет сырые системные вызовы Linux `clone` и `clone3`.
 
 ```verum
-public type ThreadId is { /* непрозрачный */ };
+public type ThreadId is { public id: UInt64 };  // PartialEq, Eq, Hash, Clone, Copy, Debug, Display
 public type Thread   is ();
 
-public type affine ThreadJoinHandle<T> is { /* непрозрачный */ };
+public type affine ThreadJoinHandle<T> is { /* приватные поля */ };
 implement<T> ThreadJoinHandle<T> {
     public fn id(&self) -> ThreadId;
     public fn name(&self) -> Maybe<&Text>;
@@ -678,7 +679,10 @@ implement<T> ThreadJoinHandle<T> {
     public fn join(mut self) -> Result<T, ThreadError>;
 }
 
-public type ThreadBuilder is { /* текучий интерфейс (fluent) */ };
+public type ThreadBuilder is {
+    public name: Maybe<Text>,
+    public stack_size: Maybe<Int>,
+};
 
 implement ThreadBuilder {
     public fn new() -> ThreadBuilder;
@@ -835,7 +839,7 @@ EmbeddedRuntime). Модуль не закрыт `cfg`-ограничением;
 
 ```verum
 public type StackAllocator<const SIZE: Int> is { /* буфер + вершина bump + верхняя отметка */ };
-public type StackSavepoint is { top: Int, alloc_count: Int };
+public type StackSavepoint is { public top: Int, public alloc_count: Int };
 public type ArenaAllocator<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> is { /* чанковый */ };
 public type PoolAllocator<const BLOCK_SIZE: Int, const BLOCK_COUNT: Int> is { /* список свободных блоков */ };
 // Пресеты: TinyStackAllocator (1 КиБ) / Small (4) / Medium (16) / Large (64)

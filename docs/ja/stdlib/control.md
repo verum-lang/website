@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/control/continuation は CcTerm の構築、自由変数解析、変数捕獲を回避する代入、小ステップ簡約、正規化、および α 同値性に対するリグレッション専用のインタプリタカバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/control"
-canonicalSha256: "801dc70ad2e96bd6"
+canonicalSha256: "b9a7667de54808ab"
 slug: "/ja/docs/stdlib/control"
 ---
 
@@ -81,7 +81,7 @@ public fn cc_reset(m: CcTerm) -> CcTerm;                     // reset M
 public fn cc_shift(binder: Text, body: CcTerm) -> CcTerm;    // shift k. M
 ```
 
-生のバリアントコンストラクタよりもスマートコンストラクタの使用を推奨します。`Heap<T>` のラップを自動的に処理してくれます。
+生のバリアントリテラルではなくスマートコンストラクタを使用してください。`CcTerm` の各バリアントのすべてのフィールドは `core.control.continuation` 内でモジュールプライベートであり、スマートコンストラクタが `Heap<T>` のラップを処理します。
 
 ## 述語 {#predicates}
 
@@ -146,59 +146,53 @@ reset (E[shift k. M])      ↦ reset (M[k := λx. reset E[x]]) (shift-capture)
 
 ## 制御演算子のエンコード {#encoding-control-operators}
 
+以下の 3 つのパターンは、項代数における標準的な shift/reset エンコーディングを示しています。なお、`cc_step` の小ステップ簡約器は現在、周囲の任意の評価文脈 `E[...]` を越えて `shift` を持ち上げるのではなく、`Reset` の直下でのみ shift 捕捉（`reset (shift k. M) ↦ reset (M[k := λx. reset x])`）を発火させ、`App(Lam, arg)` に対して名前呼び（call-by-name）の β 簡約を行います。
+
 ### `yield`（ワンショット捕捉） {#yield-one-shot-capture}
 
-一度値を生成（yield）し、その後再開するジェネレータです。
+`reset` の直下で `shift` を使用する項は、生成（yield）された値で再開するために `k` を 1 回呼び出します。
 
 ```verum
-// reset ( ... shift k. (yield_value, k) ... )
+// reset (shift k. k "yield-value")
 let producer =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_app(cc_var("consume"), cc_var("x"))),
-            cc_shift("k", cc_const("yield-value"))
-        )
+        cc_shift("k", cc_app(cc_var("k"), cc_const("yield-value")))
     );
 ```
 
-簡約後、`k` は捕捉された継続に束縛されます。ジェネレータが生成した値は `"yield-value"` であり、新しい入力を与えて `k` を呼び出すことでジェネレータを先へ進めることができます。
+`cc_normalise(producer, 100)` のもとで `k` は `λx. reset x` に束縛され、項は簡潔に `cc_const("yield-value")` へと簡約されます。
 
 ### 例外処理（ゼロショット捕捉） {#exception-handling-zero-shot-capture}
 
-捕捉された継続を無視する例外です。
+中断する `shift` は、捕捉された継続 `k` を無視します。
 
 ```verum
-// reset ( ... shift k. handler ... )     (k を破棄する)
+// reset (shift k. "error!")   (本体は k を無視する)
 let with_exception =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_var("use_result")),
-            cc_shift("k",
-                cc_const("error!")          // 本体は k を無視する
+        cc_shift("k", cc_const("error!"))
+    );
+```
+
+`k` が使用されないため、捕捉された継続は破棄され、`cc_normalise(with_exception, 100)` は直接 `cc_const("error!")` へと簡約されます。
+
+### 非決定的選択（マルチショット捕捉） {#non-deterministic-choice-multi-shot-capture}
+
+```verum
+// reset (shift k. pair (k "left") (k "right"))
+let non_det =
+    cc_reset(
+        cc_shift("k",
+            cc_app(
+                cc_app(cc_var("pair"),
+                       cc_app(cc_var("k"), cc_const("left"))),
+                cc_app(cc_var("k"), cc_const("right"))
             )
         )
     );
 ```
 
-`k` が使用されないため、周囲の計算は**中断**され、`shift` 本体の値で置き換えられます。これは継続渡し意味論における `throw` と `try/recover` の脱糖（desugar）そのものです。
-
-### 非決定的選択（マルチショット捕捉） {#non-deterministic-choice-multi-shot-capture}
-
-```verum
-// shift k. (k "left", k "right")
-let choice_body =
-    cc_shift("k",
-        cc_app(
-            cc_app(cc_var("pair"),
-                   cc_app(cc_var("k"), cc_const("left"))),
-            cc_app(cc_var("k"), cc_const("right"))
-        )
-    );
-
-let non_det = cc_reset(cc_app(cc_var("consume"), choice_body));
-```
-
-継続 `k` が 2 回呼び出されます。結果は、2 つの入力候補それぞれについて継続が生成する値のペアとなり、古典的な天使的非決定性（angelic non-determinism）を表現します。
+`shift` 本体の内側で継続 `k` が 2 回呼び出され、両方の分岐（`k "left"` と `k "right"`）が `pair` の引数へと簡約されます。
 
 ## なぜ Verum はこれを言語機能ではなくライブラリとして提供するのか {#why-verum-ships-this-as-a-library-not-a-language-feature}
 
@@ -229,7 +223,7 @@ public fn cc_alpha_eq(a: CcTerm, b: CcTerm) -> Bool;
 
 - `cc_step` は `App` の最上部で β 簡約を、`Reset` の内部で値規則および直下の `Shift` 規則を発火させ、さらに合同位置（`App` の関数部と引数部、`Reset` の本体）の内部でも簡約を行います。いかなる `Reset` の外側にもない `Shift` は停止（stuck）状態となり、限定制御の操作的意味論と一致します。
 - 直下の shift 規則における捕捉された継続は、新しい変数 `x`（`body` 内の自由変数を誤ってシャドウしないよう選択されたもの）を用いて `λx. reset x` として具現化（reify）されます。
-- `cc_normalise(t, gas)` は厳密なステップ上限（budget）のもとで不動点に達するまで簡約を実行し、`(final, steps_used)` を返します。`steps_used < gas` は正規形に到達したことを意味します。
+- `cc_normalise(t, gas)` は厳密なステップ上限（budget）のもとで不動点に達するまで簡約を実行し、`(final, steps_used)` を返します。`steps_used < gas` は正規形に到達したことを保証します（ちょうどステップ `gas` で正規形に到達した場合は `steps_used == gas` を返します）。
 - `cc_alpha_eq` は、[`cbpv_alpha_eq`](/ja/docs/stdlib/eval) と同様にスコープを追跡する並列走査を用いて、`Lam` / `Shift` 束縛子の一貫した名前付け替えのもとで項を比較します。
 
 ```verum

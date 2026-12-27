@@ -4,7 +4,7 @@ title: "Referensi API — gaya"
 description: "Tipe Color, Rgb, Hsl, Style, Modifier, Theme, dan ColorProfile."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9824f7cfec25dee3"
+canonicalSha256: "9b56c44cd66d4ec4"
 slug: "/id/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "core-tests/term/style/color hanya memiliki cakupan regresi pada interpreter; suite modifier, theme, dan profile masih belum terverifikasi."
@@ -114,7 +114,7 @@ Style.reset() -> Style                         // fg/bg/underline_color = Some(C
     .has_bg() -> Bool
 ```
 
-Tautan hiper OSC 8 dilampirkan ke `TextSpan` melalui `core.term.style.hyperlink`,
+`Style` mengimplementasikan `PartialEq`, `Eq`, dan `Default`. Tautan hiper OSC 8 dilampirkan ke `TextSpan` melalui `core.term.style.hyperlink`,
 bukan ke `Style`; lihat [Tautan hiper](#hyperlinks) di bawah.
 
 ## `Modifier` {#modifier}
@@ -123,7 +123,7 @@ bukan ke `Style`; lihat [Tautan hiper](#hyperlinks) di bawah.
 public type Modifier is { bits: UInt16 };
 ```
 
-Konstanta: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
+`Modifier` mengimplementasikan `PartialEq` dan `Eq`. Konstanta: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
 `Modifier.UNDERLINED`, `Modifier.SLOW_BLINK`, `Modifier.RAPID_BLINK`,
 `Modifier.REVERSED`, `Modifier.HIDDEN`, `Modifier.CROSSED_OUT`,
 `Modifier.OVERLINED`, `Modifier.DOUBLE_UNDERLINED`, `Modifier.CURLY_UNDERLINED`.

@@ -1,12 +1,12 @@
 ---
 sidebar_position: 40
 title: mesh
-description: "Інтеграція із сервісною сіткою чистою мовою Verum — клієнт Envoy xDS v3 Aggregated Discovery Service (SotW і Delta) поверх HTTP/2 + protobuf та клієнт Kubernetes REST + Gateway API v1 CRD поверх HTTP/1.1 + TLS + JSON."
+description: "Інтеграція із сервісною сіткою чистою мовою Verum — клієнт Envoy xDS v3 Aggregated Discovery Service (SotW і Delta) поверх HTTP/2 + protobuf та клієнт Kubernetes REST + Gateway API CRD поверх HTTP/1.1 + TLS + JSON."
 status: partial
 status_detail: "Модульні тести на чистих даних покривають переліки ресурсів Envoy xDS і алгебраїчні типи Kubernetes Gateway/HTTPRoute під інтерпретатором. xds/error, xds/types і k8s/config залишаються частковими, а живі потоки gRPC/HTTP-клієнтів мають неперевірені набори тестів."
 locale: "uk"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "a8b421ac0880e4c5"
+canonicalSha256: "220fc8a888b462be"
 slug: "/uk/docs/stdlib/mesh"
 ---
 
@@ -17,7 +17,7 @@ slug: "/uk/docs/stdlib/mesh"
 `core.mesh` надає безпроксієві примітиви сервісної сітки чистою мовою Verum, побудовані безпосередньо поверх `core.net`, `core.protobuf` і `core.encoding.json` без жодних клієнтських прошарків C/C++:
 
 - **`core.mesh.xds`** — клієнт Envoy xDS v3 Aggregated Discovery Service (ADS), який підтримує як режим State-of-the-World (`StreamAggregatedResources`), так і режим Delta (`DeltaAggregatedResources`) поверх двонаправленого gRPC/HTTP/2, із типізованими представленнями для ресурсів LDS, CDS, RDS та EDS.
-- **`core.mesh.k8s`** — узагальнений за ресурсами REST-клієнт сервера API Kubernetes (`list`, `get`, `create`, `patch`, `delete`, `watch`) з автентифікацією через kubeconfig і всередині кластера, а також типізованими схемами Gateway API v1 (`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
+- **`core.mesh.k8s`** — узагальнений за ресурсами REST-клієнт сервера API Kubernetes (`list`, `get`, `create`, `patch`, `delete`, `watch`) з автентифікацією через kubeconfig і всередині кластера, а також типізованими схемами Gateway API (`Gateway`, `GatewayClass`, `HTTPRoute` у v1 та експериментальний `TLSRoute` у `v1alpha2`).
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 
@@ -156,6 +156,7 @@ async fn watch_listeners() -> Result<(), XdsError> {
 
 ```verum
 mount core.mesh.k8s.*;
+mount core.async.async_iterator.AsyncIterator;
 mount core.async.cancellation.CancellationToken;
 
 async fn reconcile_routes() -> Result<(), KubeError> {
@@ -206,24 +207,26 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 
 | Тип | API / Варіанти | Примітки |
 | --- | --- | --- |
-| `KubeConfig` | `load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → обліковий запис сервісу в кластері), `load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | Розбирає YAML та JSON kubeconfig чистою мовою Verum |
+| `KubeConfig` | `async load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → обліковий запис сервісу в кластері), `async load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | Розбирає YAML та JSON kubeconfig чистою мовою Verum |
 | `ClusterEndpoint` | `server: Text`, `ca_bundle_pem: Maybe<Text>`, `insecure_skip_verify: Bool` | Кінцева точка цільового сервера API та довіра TLS |
 | `AuthInfo` | `Token(Text)`, `ClientCertificate { cert_pem, key_pem }`, `ExecPlugin { command, args, env_json }`, `InCluster` | `KubeClient.connect` не запускає виконувані файли `ExecPlugin` безпосередньо — він повертає `KubeError.Unauthorized`, щоб викликачі виконали зовнішній обмін токенами |
-| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `Eq`) | Помилки завантаження конфігурації |
+| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `PartialEq`, `Eq`) | Помилки завантаження конфігурації |
 
 ### Клієнтські операції CRUD, watch і помилки (`core.mesh.k8s.client`) {#client-crud-watch-and-errors-core-mesh-k8s-client}
 
 | Тип / Протокол | API / Варіанти |
 | --- | --- |
-| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `Eq`) |
+| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `PartialEq`, `Eq`) |
 | `K8sJsonResource` | Протокол із методами `fn from_kube_json(value: JsonValue) -> Result<Self, KubeError>` і `fn to_kube_json(&self) -> JsonValue`. Вбудовані реалізації: `JsonValue`, `Text`, `GatewayClass`, `Gateway`, `HTTPRoute`, `TLSRoute`. |
 | `ListOptions` | `new()`, `with_labels(selector)`, `with_fields(selector)`, `with_resource_version(v)`, `with_limit(n: UInt32)`, `with_continue(token)`, `with_timeout(Duration)` |
 | `Patch` | `StrategicMerge(Text)` (`application/strategic-merge-patch+json`), `JsonMerge(Text)` (`application/merge-patch+json`), `JsonPatch(Text)` (`application/json-patch+json`), `Apply { field_manager, body }` (`application/apply-patch+yaml` із `force=true`) |
 | `WatchEvent<T>` | `Added(T)`, `Modified(T)`, `Deleted(T)`, `Bookmark { resource_version }`, `Expired(Text)` (HTTP 410), `StreamError(KubeError)` |
 | `WatchStream<T>` | Потоковий NDJSON поверх HTTP/1.1 (сирий або chunked, обмеження рядка 8 MiB), що реалізує `AsyncIterator<Item = WatchEvent<T>>` (використовуйте `.next().await`) і неблокувальний `Stream<Item = WatchEvent<T>>` |
-| `KubeClient` | `connect(config)`, `namespace(&self) -> &Maybe<Text>`, `list<T>(api_version, resource, namespace, options)`, `get<T>(api_version, resource, namespace, name)`, `create<T>(api_version, resource, namespace, body)`, `patch<T>(api_version, resource, namespace, name, patch)`, `delete(api_version, resource, namespace, name)`, `watch<T>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `close(&self)` |
+| `KubeClient` | `async connect(config)`, `namespace(&self) -> &Maybe<Text>`, `async list<T: K8sJsonResource>(api_version, resource, namespace, options)`, `async get<T: K8sJsonResource>(api_version, resource, namespace, name)`, `async create<T: K8sJsonResource>(api_version, resource, namespace, body)`, `async patch<T: K8sJsonResource>(api_version, resource, namespace, name, patch)`, `async delete(api_version, resource, namespace, name)`, `watch<T: K8sJsonResource>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `async close(&self)` |
 
-### Схеми CRD Gateway API v1 (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+### Схеми CRD Gateway API (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+
+`GatewayClass`, `Gateway` і `HTTPRoute` орієнтовані на Gateway API `v1`; `TLSRoute` орієнтований на експериментальну схему `gateway.networking.k8s.io/v1alpha2`.
 
 | Підмодуль | Типи та варіанти |
 | --- | --- |
@@ -259,7 +262,7 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 ## Див. також {#see-also}
 
 - [`core.net`](./net.md) — транспорти клієнтів TCP, TLS 1.3 та HTTP/1.1, які використовує `core.mesh`.
-- [`core.http2`](./http2.md) — фреймінг HTTP/2 і кодек HPACK, що забезпечують роботу `AdsClient`.
+- [`core.net.http2`](./http2.md) — фреймінг HTTP/2 і кодек HPACK, що забезпечують роботу `AdsClient`.
 - [`core.protobuf`](./protobuf.md) — дротовий кодек protobuf чистою мовою Verum для кодування/декодування xDS v3.
 - [`core.security`](./security.md) — примітиви SPIFFE/X.509 і TLS для ідентичностей mTLS у сітці.
 - [`core.async`](./async.md) — `AsyncIterator`, `Stream` і `CancellationToken`, що керують `WatchStream<T>`.

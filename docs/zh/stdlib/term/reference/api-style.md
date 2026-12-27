@@ -4,7 +4,7 @@ title: "API 参考 —— 样式"
 description: "涵盖 Color、Rgb、Hsl、Style、Modifier、Theme 与 ColorProfile。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9824f7cfec25dee3"
+canonicalSha256: "9b56c44cd66d4ec4"
 slug: "/zh/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "在解释器下，core-tests/term/style/color 仅具有回归测试覆盖；modifier、theme 和 profile 测试套件仍处于未验证状态。"
@@ -109,7 +109,7 @@ Style.reset() -> Style                         // fg/bg/underline_color = Some(C
     .has_bg() -> Bool
 ```
 
-OSC 8 超链接通过 `core.term.style.hyperlink` 附加在 `TextSpan` 上，而非 `Style` 上；请参阅下方的[超链接](#hyperlinks)。
+`Style` 实现了 `PartialEq`、`Eq` 和 `Default`。OSC 8 超链接通过 `core.term.style.hyperlink` 附加在 `TextSpan` 上，而非 `Style` 上；请参阅下方的[超链接](#hyperlinks)。
 
 ## `Modifier` {#modifier}
 
@@ -117,7 +117,7 @@ OSC 8 超链接通过 `core.term.style.hyperlink` 附加在 `TextSpan` 上，而
 public type Modifier is { bits: UInt16 };
 ```
 
-常量：`Modifier.NONE`、`Modifier.BOLD`、`Modifier.DIM`、`Modifier.ITALIC`、`Modifier.UNDERLINED`、`Modifier.SLOW_BLINK`、`Modifier.RAPID_BLINK`、`Modifier.REVERSED`、`Modifier.HIDDEN`、`Modifier.CROSSED_OUT`、`Modifier.OVERLINED`、`Modifier.DOUBLE_UNDERLINED`、`Modifier.CURLY_UNDERLINED`。
+`Modifier` 实现了 `PartialEq` 和 `Eq`。常量：`Modifier.NONE`、`Modifier.BOLD`、`Modifier.DIM`、`Modifier.ITALIC`、`Modifier.UNDERLINED`、`Modifier.SLOW_BLINK`、`Modifier.RAPID_BLINK`、`Modifier.REVERSED`、`Modifier.HIDDEN`、`Modifier.CROSSED_OUT`、`Modifier.OVERLINED`、`Modifier.DOUBLE_UNDERLINED`、`Modifier.CURLY_UNDERLINED`。
 
 | 方法 | 签名 |
 | --- | --- |

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Відповідність в інтерпретаторі охоплює core.context.{scope,error,provider,standard,mod} (при цьому окремі випадки provider і mod верифіковано на обох рівнях); композиція шарів знижується компілятором і тестується в мовному наборі відповідності."
 locale: "uk"
 canonicalId: "stdlib/context"
-canonicalSha256: "6168d4760da66149"
+canonicalSha256: "ddb6c954dbb4e116"
 slug: "/uk/docs/stdlib/context"
 ---
 
@@ -82,15 +82,15 @@ fn process(req: Request) {
 ```verum
 context Logger { fn info(msg: Text); ... }
 
-fn handle(req: Request) using [Logger, Database] {
+fn handle(req: Request) -> Result<QueryResult, Text> using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...", List.new())?
+    Database.query("SELECT ...", List.new())
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
-        handle(request);
+        let _ = handle(request);
     }
 }
 ```
@@ -100,7 +100,7 @@ fn main() {
 ## Області видимості (`scope.vr`) {#scopes-scope-vr}
 
 ```verum
-type Scope is
+public type Scope is
     | Singleton     // один екземпляр на програму
     | Request       // один екземпляр на дерево задач
     | Transient;    // новий екземпляр на кожне місце ін'єкції
@@ -136,7 +136,7 @@ implement Scope {
 // Запис відстеження глибини часу виконання для лексичної вкладеності
 // `provide ... in { ... }`. `root()` має глибину 0; `enter()` повертає НОВУ
 // область видимості на глибині depth+1 (не змінює отримувача).
-type ContextScope is { depth: Int, parent_depth: Int };
+public type ContextScope is { depth: Int, parent_depth: Int };
 implement ContextScope {
     fn root() -> Self;            // глибина 0, батько 0
     fn enter(&self) -> Self;      // depth+1, parent = self.depth
@@ -149,7 +149,7 @@ implement ContextScope {
 
 ## Тип помилки (`error.vr`) {#error-type-error-vr}
 
-П'ять варіантів мають публічні поля. Викличте `message()`, щоб отримати опис помилки.
+П'ять варіантів мають публічні поля. Викличте `message()`, щоб отримати опис помилки. `ContextError` реалізує `Display`, `Debug`, `PartialEq` і `Eq`.
 
 ```verum
 public type ContextError is
@@ -208,7 +208,7 @@ public type LazyProvider<T> is Provider<T>;
 ### `ScopedProvider<T>` — надає й очищає в межах області видимості {#scopedprovider-provides-and-cleans-up-in-a-scope}
 
 ```verum
-type ScopedProvider<T> is { slot_id: Int, value: T };
+public type ScopedProvider<T> is { public slot_id: Int, public value: T };
 
 implement ScopedProvider<T> {
     fn new(slot_id: Int, value: T) -> Self;
@@ -282,7 +282,7 @@ fn main() {
 
 ## 10 стандартних контекстів {#the-10-standard-contexts}
 
-Усі вони є протоколами контексту (`context protocol`) — ви надаєте конкретну реалізацію на верхньому рівні своєї програми. Кожен дотримується одного шаблону: оголошуйте через `using [Name]`, надавайте через `provide Name = impl`.
+Усі десять оголошено як чисті ін’єктовані контексти (`public context Name { ... }`, без параметра `self` — на відміну від оголошень `context protocol` подвійного виду). Кожен дотримується одного шаблону: оголошуйте через `using [Name]`, надавайте через `provide Name = impl`.
 
 Дев'ять із них оголошено в `core/context/standard.vr`; `Random` міститься в `core/context/random.vr`.
 
@@ -302,7 +302,7 @@ context Logger {
 }
 ```
 
-`ContextLogLevel` — це рівень серйозності журналу системи контекстів (`Trace | Debug | Info | Warn | Error | Fatal`), окремий від `core.base.log.LogLevel` (який не має `Fatal`). Дублювання є навмисним: різні аудиторії, різні набори варіантів.
+`ContextLogLevel` — це рівень серйозності журналу системи контекстів (`Trace | Debug | Info | Warn | Error | Fatal`, що реалізує `PartialEq`, `Eq`, `Ord`, `Clone`, `Copy`, `Debug` і `Display`), окремий від `core.base.log.LogLevel` (який не має `Fatal`). Дублювання є навмисним: різні аудиторії, різні набори варіантів.
 
 ```verum
 implement ContextLogLevel {
@@ -319,11 +319,11 @@ implement ContextLogLevel {
 
 | Поле | Тип | Опис |
 |---|---|---|
-| `level` | `ContextLogLevel` | Рівень серйозності (`Trace`..`Fatal`). |
-| `message` | `Text` | Людиночитане повідомлення журналу. |
-| `target` | `Text` | Мітка підсистеми або модуля-цілі. |
-| `timestamp` | `SystemTime` | Системна часова мітка запису. |
-| `fields` | `List<(Text, Text)>` | Упорядковані пари ключ–значення, додані до запису журналу. |
+| `level` | `public level: ContextLogLevel` | Рівень серйозності (`Trace`..`Fatal`). |
+| `message` | `public message: Text` | Людиночитане повідомлення журналу. |
+| `target` | `public target: Text` | Мітка підсистеми або модуля-цілі. |
+| `timestamp` | `public timestamp: SystemTime` | Системна часова мітка запису. |
+| `fields` | `public fields: List<(Text, Text)>` | Упорядковані пари ключ–значення, додані до запису журналу. |
 
 ### `Database` — реляційний доступ (6 методів) {#database-relational-access-6-methods}
 
@@ -486,7 +486,7 @@ context FileSystem {
 fn pure_compute() using [!IO] { ... }
 
 // Трансформований — обмежує повноваження
-fn audit(db: &Database) using [Database.readonly()] { ... }
+fn audit() using [Database.readonly()] { ... }
 
 // Умовний — вимагається лише за встановленого прапора cfg
 fn optionally_log() using [Logger if cfg.debug] { ... }
@@ -504,7 +504,7 @@ fn forward(msg: Msg) using [Database as primary, Database as replica] { ... }
 `core.runtime.env.CapabilityContext` володіє таблицею для нумерованих слотів і другою таблицею з ключем `TypeId`. Кожен запис запозичує типізований `CapabilityLoan`. Утримувач і його початкове значення повинні залишатися живими протягом усіх читань.
 
 ```verum
-type CapabilityContext is {
+public type CapabilityContext is {
     slots: Map<Int, CapabilityBinding>,
     dynamic_ctx: Map<TypeId, CapabilityBinding>,
 };

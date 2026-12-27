@@ -7,7 +7,7 @@ status_detail: "인터프리터 적합성 테스트가 5개 하위 모듈 전체
 slug: "/ko/docs/stdlib/decimal"
 locale: "ko"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "a4ab3336f0f42371"
+canonicalSha256: "ac2e541ca9136215"
 ---
 
 # `core.text.numeric` — 정확 수치 연산 {#core-text-numeric-exact-numeric-arithmetic}
@@ -181,8 +181,8 @@ public const BIGINT_BASE: Int = 1_000_000_000;
 public const BIGINT_DIGITS_PER_CHUNK: Int = 9;
 
 public type BigInt is {
-    sign:   Bool,       // 음수일 때만 true; 0은 항상 sign = false
-    digits: List<Int>,  // 리틀 엔디안 base-10^9 청크
+    public sign:   Bool,       // 음수일 때만 true; 0은 항상 sign = false
+    public digits: List<Int>,  // 리틀 엔디안 base-10^9 청크
 };
 
 public type BigIntError is
@@ -370,7 +370,7 @@ fn modular_example() {
     assert(root.mul(&root).rem(&p).unwrap().eq(&BigInt.from_int(10)));
 
     // 결정론적 Miller-Rabin 검사
-    let witnesses = [
+    let witnesses: List<BigInt> = [
         BigInt.from_int(2), BigInt.from_int(3),
         BigInt.from_int(5), BigInt.from_int(7),
     ];

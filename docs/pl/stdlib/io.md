@@ -17,7 +17,7 @@ status_defects:
     summary: "Asynchroniczne odpytywanie wejścia/wyjścia przez IoEngine.poll pozostaje częściowe na poszczególnych platformach"
 locale: "pl"
 canonicalId: "stdlib/io"
-canonicalSha256: "cdc1562081988706"
+canonicalSha256: "340af108d815fd81"
 slug: "/pl/docs/stdlib/io"
 ---
 
@@ -881,14 +881,16 @@ lub zapis o zerowej długości zwraca `0`):
 ## Typy narzędziowe (w `protocols.vr`) {#utility-types-in-protocols-vr}
 
 ```verum
-type EmptyReader is ();              // zawsze 0 bajtów
-type ByteRepeat is { byte: Byte };   // w nieskończoność zwraca podany bajt
-type Sink is ();                     // obiekt zapisujący odrzucający całe wejście
+type EmptyReader is ();              // zawsze 0 bajtów; implementuje Read oraz AsyncRead
+type ByteRepeat is { byte: Byte };   // w nieskończoność zwraca podany bajt; implementuje Read, AsyncRead oraz byte(&self) -> Byte
+type Sink is ();                     // obiekt zapisujący odrzucający całe wejście; implementuje Write oraz AsyncWrite
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
+
+`EmptyReader` i `ByteRepeat` implementują `AsyncRead` (a `Sink` implementuje `AsyncWrite`) w `core.async.io_protocols`, dzięki czemu można je przekazywać bezpośrednio do `read_async`, `write_async` oraz `flush_async`. `ByteRepeat.byte(&self) -> Byte` odczytuje skonfigurowany bajt bez ujawniania pola prywatnego.
 
 Typ `Cursor<T>` w pamięci jest zdefiniowany kanonicznie w `core.io.buffer`
 jako `public type Cursor<T> is BufferCursor<T>;` (należy montować z `core.io.buffer`).

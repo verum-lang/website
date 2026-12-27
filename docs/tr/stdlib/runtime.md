@@ -19,7 +19,7 @@ status_defects:
     summary: "Bir uyku (sleep) boyunca geçen süreyi ölçmek yorumlayıcı altında güvenilir değildir. Bunun yerine her iki tarafta doğrudan saati okuyun."
 locale: "tr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "b59937481b320a7d"
+canonicalSha256: "c6c9e42840b955a6"
 slug: "/tr/docs/stdlib/runtime"
 ---
 
@@ -130,8 +130,8 @@ bağlamalarını, yeniden deneme politikalarını ve yapılandırılmış çalı
 zamanı hizmetlerini devralırken yeni bir kimlik (ID), nesil izleyicisi,
 devre kesici tablosu ve erteleme (defer) yığını ile bir alt öğe oluşturur.
 Dört temel sütunu `MemoryContext` (`ExecutionTier` taşır),
-`CapabilityContext`, `RecoveryContext` (`RuntimeRestartPolicy` içerir) ve
-`ConcurrencyContext` (`EnvIsolationLevel` taşır) türleridir.
+`CapabilityContext`, `RecoveryContext` ve `ConcurrencyContext`
+(`EnvIsolationLevel` ve `RuntimeRestartPolicy` taşır) türleridir.
 `ExecutionEnv`; `id()`, `parent_id()`, `age_nanos()`,
 `memory()` / `memory_mut()`, `capabilities()` / `capabilities_mut()`,
 `error_recovery()` / `error_recovery_mut()`, `concurrency()` /
@@ -419,9 +419,9 @@ public type ChildSpec is {
 };
 
 public type ShutdownStrategy is
-    | Graceful { timeout_ms: UInt32 }   // iptal et, bekle, sonra zorla
-    | Brutal   { timeout_ms: UInt32 }   // asgari bir zaman aşımından sonra zorla
-    | Infinite;                         // sonsuza kadar bekle
+    | Graceful { public timeout_ms: UInt32 }   // iptal et, bekle, sonra zorla
+    | Brutal   { public timeout_ms: UInt32 }   // asgari bir zaman aşımından sonra zorla
+    | Infinite;                                // sonsuza kadar bekle
 ```
 
 `ChildSpec.new(name)` Transient / 5000 ms / 60 s başına 10 yeniden
@@ -479,9 +479,10 @@ public type SupervisorStatus is {
 };
 
 public type SupervisorError is
-    | TooManyRestarts { count: Int, window_secs: UInt32 }
+    | TooManyRestarts { public count: Int, public window_secs: UInt32 }
     | ChildNotFound(ChildId)
     | ShuttingDown
+    | ShutdownTimedOut(ChildId)
     | SpawnFailed(Text)
     | ChannelClosed
     | InvalidSpec(Text)
@@ -562,14 +563,14 @@ değil milisaniye cinsindendir ve Fibonacci kolu yoktur.
 
 ```verum
 public type RecoveryBackoffStrategy is
-    | Fixed       { delay_ms: UInt64 }
-    | Linear      { base_ms: UInt64, increment_ms: UInt64, max_ms: UInt64 }
-    | Exponential { base_ms: UInt64, max_ms: UInt64, multiplier: Int }
+    | Fixed       { public delay_ms: UInt64 }
+    | Linear      { public base_ms: UInt64, public increment_ms: UInt64, public max_ms: UInt64 }
+    | Exponential { public base_ms: UInt64, public max_ms: UInt64, public multiplier: Int }
     | None;                                       // anında yeniden deneme
 
 implement RecoveryBackoffStrategy {
-    fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
-    fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // çarpan 2
+    public fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
+    public fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // çarpan 2
 }
 
 // Bir fonksiyon türü değil, bir toplam türüdür.
@@ -585,23 +586,23 @@ public type JitterConfig is
     | Full;                            // 0 .. delay
 
 implement JitterConfig {
-    fn apply(&self, delay_ms: UInt64) -> UInt64;
+    public fn apply(&self, delay_ms: UInt64) -> UInt64;
 }
 
 // Yapılandırma ve politika iki ayrı türdür: politika çalışan
 // durumu taşır.
 public type RuntimeRetryConfig is {
-    max_attempts: Int,
-    backoff:      RecoveryBackoffStrategy,
-    jitter:       JitterConfig,
-    retry_on:     RetryPredicate,
+    public max_attempts: Int,
+    public backoff:      RecoveryBackoffStrategy,
+    public jitter:       JitterConfig,
+    public retry_on:     RetryPredicate,
 };
 
 public type RecoveryRetryPolicy is {
-    config:          RuntimeRetryConfig,
-    current_attempt: Int,               // kaydedilen yeniden denemeler; sıfırdan başlar
-    total_retries:   Int,
-    last_error:      Maybe<Text>,
+    public config:          RuntimeRetryConfig,
+    public current_attempt: Int,               // kaydedilen yeniden denemeler; sıfırdan başlar
+    public total_retries:   Int,
+    public last_error:      Maybe<Text>,
 };
 ```
 
@@ -621,10 +622,10 @@ public type RecoveryCircuitState is
     | HalfOpen;              // kurtarmayı sınıyor
 
 public type RecoveryCircuitBreakerConfig is {
-    failure_threshold:  UInt16,
-    required_successes: UInt16,
-    timeout_ms:         UInt32,        // bu süreden sonra Open -> HalfOpen
-    error_predicate:    ErrorPredicate,
+    public failure_threshold:  UInt16,
+    public required_successes: UInt16,
+    public timeout_ms:         UInt32,        // bu süreden sonra Open -> HalfOpen
+    public error_predicate:    ErrorPredicate,
 };
 
 public type RecoveryCircuitBreaker is { /* atomik durum */ };
@@ -697,10 +698,10 @@ desteklenmeyen işlem bildirir. Ham Linux `clone` ve `clone3` sistem
 çağrılarını da reddeder.
 
 ```verum
-public type ThreadId is { /* opak */ };
+public type ThreadId is { public id: UInt64 };  // PartialEq, Eq, Hash, Clone, Copy, Debug, Display
 public type Thread   is ();
 
-public type affine ThreadJoinHandle<T> is { /* opak */ };
+public type affine ThreadJoinHandle<T> is { /* özel alanlar */ };
 implement<T> ThreadJoinHandle<T> {
     public fn id(&self) -> ThreadId;
     public fn name(&self) -> Maybe<&Text>;
@@ -708,7 +709,10 @@ implement<T> ThreadJoinHandle<T> {
     public fn join(mut self) -> Result<T, ThreadError>;
 }
 
-public type ThreadBuilder is { /* akıcı */ };
+public type ThreadBuilder is {
+    public name: Maybe<Text>,
+    public stack_size: Maybe<Int>,
+};
 
 implement ThreadBuilder {
     public fn new() -> ThreadBuilder;
@@ -878,7 +882,7 @@ bağlantı havuzları) kullanılabilir. Gerçek API yüzeyi:
 
 ```verum
 public type StackAllocator<const SIZE: Int> is { /* tampon + artan tepe + yüksek su işareti */ };
-public type StackSavepoint is { top: Int, alloc_count: Int };
+public type StackSavepoint is { public top: Int, public alloc_count: Int };
 public type ArenaAllocator<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> is { /* parçalı */ };
 public type PoolAllocator<const BLOCK_SIZE: Int, const BLOCK_COUNT: Int> is { /* serbest liste */ };
 // Ön ayarlar: TinyStackAllocator (1 KiB) / Small (4) / Medium (16) / Large (64)

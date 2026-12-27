@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/archive/tar có độ bao phủ trình thông dịch chỉ hồi quy trên EntryType, ánh xạ typeflag USTAR và các hàm tạo TarError; các lượt khứ hồi truyền phát kho lưu trữ đầy đủ cần được xác thực riêng."
 locale: "vi"
 canonicalId: "stdlib/archive"
-canonicalSha256: "b816eea91fc4dd86"
+canonicalSha256: "92ed287594ab3e91"
 slug: "/vi/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ Hãy sử dụng `core.archive.tar.read_archive_strict` kèm theo `TarReadLimits
 
 | Mô-đun | Các thành phần xuất |
 | --- | --- |
-| `core.archive` | `public module tar`, giao thức `Archive`, `ArchiveEntry` (và các getter), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, các hàm tạo phổ quát (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), và các mục xuất lại có tiền tố `tar_` từ `core.archive.tar`. |
+| `core.archive` | `public module tar`, giao thức `Archive`, `ArchiveEntry` (và các getter), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, các hàm tạo phổ quát (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), các mục xuất lại không có tiền tố `TarEntry`/`EntryType`/`TarError`, và các hàm xuất lại có tiền tố `tar_` từ `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (và các getter), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Bắt đầu nhanh: tạo và xác thực nghiêm ngặt một kho lưu trữ tar {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -88,9 +88,9 @@ Hoán đổi `Gzip.encode` / `Gzip.decode_single` lấy `core.compress.mod_zstd.
 
 ## `core.archive.tar` — Các mục nhập tar, kiểu và ghi dữ liệu {#core-archive-tar-tar-entries-types-and-writing}
 
-### Góc nhìn mượn của `TarEntry` {#tarentry-borrowed-views}
+### Các trường và góc nhìn mượn của `TarEntry` {#tarentry-borrowed-views}
 
-`TarEntry` giữ tất cả các trường ở chế độ riêng tư để bên gọi kiểm tra đường dẫn, loại mục nhập và tải trọng nhị phân theo tham chiếu mà không cần sao chép:
+Tất cả mười trường của `TarEntry` (`public path: Text`, `public mode: Int`, `public uid: Maybe<Int>`, `public gid: Maybe<Int>`, `public uname: Text`, `public gname: Text`, `public mtime: Int`, `public entry_type: EntryType`, `public content: List<Byte>`, `public size: Int`) đều là `public`, và `TarEntry` cũng cung cấp các phương thức góc nhìn mượn để bên gọi có thể kiểm tra đường dẫn, loại mục nhập và tải trọng nhị phân theo tham chiếu mà không cần sao chép:
 
 | Phương thức | Kiểu trả về | Ý nghĩa |
 | --- | --- | --- |

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/archive/tar cuenta con cobertura de intérprete solo de regresión sobre EntryType, el mapeo de typeflag USTAR y los constructores de TarError; los viajes de ida y vuelta completos de flujos de archivo requieren validación por separado."
 locale: "es"
 canonicalId: "stdlib/archive"
-canonicalSha256: "b816eea91fc4dd86"
+canonicalSha256: "92ed287594ab3e91"
 slug: "/es/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ Utilice `core.archive.tar.read_archive_strict` con un `TarReadLimits` explícito
 
 | Módulo | Exportaciones |
 | --- | --- |
-| `core.archive` | `public module tar`, protocolo `Archive`, `ArchiveEntry` (y getters), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, constructores universales (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`) y reexportaciones con prefijo `tar_` desde `core.archive.tar`. |
+| `core.archive` | `public module tar`, protocolo `Archive`, `ArchiveEntry` (y getters), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, constructores universales (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), reexportaciones sin prefijo `TarEntry`/`EntryType`/`TarError` y reexportaciones de funciones con prefijo `tar_` desde `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (y getters), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Inicio rápido: crear y verificar estrictamente un archivo tar {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -88,9 +88,9 @@ Sustituya `Gzip.encode` / `Gzip.decode_single` por `core.compress.mod_zstd.Zstd.
 
 ## `core.archive.tar` — Entradas tar, tipos y escritura {#core-archive-tar-tar-entries-types-and-writing}
 
-### Vistas prestadas de `TarEntry` {#tarentry-borrowed-views}
+### Campos y vistas prestadas de `TarEntry` {#tarentry-borrowed-views}
 
-`TarEntry` mantiene todos los campos privados para que los llamadores inspeccionen rutas, tipos y cargas binarias por referencia sin copiar:
+Los diez campos de `TarEntry` (`public path: Text`, `public mode: Int`, `public uid: Maybe<Int>`, `public gid: Maybe<Int>`, `public uname: Text`, `public gname: Text`, `public mtime: Int`, `public entry_type: EntryType`, `public content: List<Byte>`, `public size: Int`) son `public`, y `TarEntry` también proporciona métodos de vista prestada para que los llamadores puedan inspeccionar rutas, tipos y cargas binarias por referencia sin copiar:
 
 | Método | Tipo de retorno | Significado |
 | --- | --- | --- |

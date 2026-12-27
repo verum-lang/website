@@ -1,12 +1,12 @@
 ---
 sidebar_position: 40
 title: mesh
-description: "Saf Verum servis ağı entegrasyonu — HTTP/2 + protobuf üzerinde Envoy xDS v3 Aggregated Discovery Service (SotW ve Delta) ve HTTP/1.1 + TLS + JSON üzerinde Kubernetes REST + Gateway API v1 CRD istemcisi."
+description: "Saf Verum servis ağı entegrasyonu — HTTP/2 + protobuf üzerinde Envoy xDS v3 Aggregated Discovery Service (SotW ve Delta) ve HTTP/1.1 + TLS + JSON üzerinde Kubernetes REST + Gateway API CRD istemcisi."
 status: partial
 status_detail: "Saf veri birim testleri yorumlayıcı altında Envoy xDS kaynak numaralandırmalarını ve Kubernetes Gateway/HTTPRoute ADT'lerini kapsar. xds/error, xds/types ve k8s/config kısmi kalır; canlı gRPC/HTTP istemci akışları doğrulanmamış paketler taşır."
 locale: "tr"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "a8b421ac0880e4c5"
+canonicalSha256: "220fc8a888b462be"
 slug: "/tr/docs/stdlib/mesh"
 ---
 
@@ -17,7 +17,7 @@ slug: "/tr/docs/stdlib/mesh"
 `core.mesh`, sıfır C/C++ istemci ara katmanıyla doğrudan `core.net`, `core.protobuf` ve `core.encoding.json` üzerine kurulu saf Verum vekil sunucusuz (proxyless) servis ağı ilkelleri sunar:
 
 - **`core.mesh.xds`** — Çift yönlü gRPC/HTTP/2 üzerinden hem State-of-the-World (`StreamAggregatedResources`) hem de Delta (`DeltaAggregatedResources`) kiplerini destekleyen ve LDS, CDS, RDS ile EDS kaynakları için türlendirilmiş görünümler sunan Envoy xDS v3 Aggregated Discovery Service (ADS) istemcisi.
-- **`core.mesh.k8s`** — kubeconfig ve küme içi kimlik doğrulamaya sahip kaynağa-genel Kubernetes API sunucusu REST istemcisi (`list`, `get`, `create`, `patch`, `delete`, `watch`) artı türlendirilmiş Gateway API v1 şemaları (`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
+- **`core.mesh.k8s`** — kubeconfig ve küme içi kimlik doğrulamaya sahip kaynağa-genel Kubernetes API sunucusu REST istemcisi (`list`, `get`, `create`, `patch`, `delete`, `watch`) artı türlendirilmiş Gateway API şemaları (v1 üzerinde `Gateway`, `GatewayClass`, `HTTPRoute` ve `v1alpha2` üzerinde deneysel `TLSRoute`).
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 
@@ -156,6 +156,7 @@ Ham protobuf baytları, opak uzantı geçişi için her zaman `XdsResource.raw_b
 
 ```verum
 mount core.mesh.k8s.*;
+mount core.async.async_iterator.AsyncIterator;
 mount core.async.cancellation.CancellationToken;
 
 async fn reconcile_routes() -> Result<(), KubeError> {
@@ -206,24 +207,26 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 
 | Tür | API / Varyantlar | Notlar |
 | --- | --- | --- |
-| `KubeConfig` | `load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → küme içi servis hesabı), `load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | Saf Verum ile YAML ve JSON kubeconfig dosyalarını ayrıştırır |
+| `KubeConfig` | `async load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → küme içi servis hesabı), `async load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | Saf Verum ile YAML ve JSON kubeconfig dosyalarını ayrıştırır |
 | `ClusterEndpoint` | `server: Text`, `ca_bundle_pem: Maybe<Text>`, `insecure_skip_verify: Bool` | Hedef API sunucusu uç noktası ve TLS güveni |
 | `AuthInfo` | `Token(Text)`, `ClientCertificate { cert_pem, key_pem }`, `ExecPlugin { command, args, env_json }`, `InCluster` | `KubeClient.connect`, `ExecPlugin` ikili dosyalarını doğrudan çalıştırmaz — çağıranların harici belirteç değişimi yapması için `KubeError.Unauthorized` döndürür |
-| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `Eq`) | Yapılandırma yükleme hataları |
+| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `PartialEq`, `Eq`) | Yapılandırma yükleme hataları |
 
 ### İstemci CRUD, izleme ve hatalar (`core.mesh.k8s.client`) {#client-crud-watch-and-errors-core-mesh-k8s-client}
 
 | Tür / Protokol | API / Varyantlar |
 | --- | --- |
-| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `Eq`) |
+| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `PartialEq`, `Eq`) |
 | `K8sJsonResource` | `fn from_kube_json(value: JsonValue) -> Result<Self, KubeError>` ve `fn to_kube_json(&self) -> JsonValue` yöntemlerini içeren protokol. Yerleşik uygulamalar: `JsonValue`, `Text`, `GatewayClass`, `Gateway`, `HTTPRoute`, `TLSRoute`. |
 | `ListOptions` | `new()`, `with_labels(selector)`, `with_fields(selector)`, `with_resource_version(v)`, `with_limit(n: UInt32)`, `with_continue(token)`, `with_timeout(Duration)` |
 | `Patch` | `StrategicMerge(Text)` (`application/strategic-merge-patch+json`), `JsonMerge(Text)` (`application/merge-patch+json`), `JsonPatch(Text)` (`application/json-patch+json`), `Apply { field_manager, body }` (`force=true` ile `application/apply-patch+yaml`) |
 | `WatchEvent<T>` | `Added(T)`, `Modified(T)`, `Deleted(T)`, `Bookmark { resource_version }`, `Expired(Text)` (HTTP 410), `StreamError(KubeError)` |
 | `WatchStream<T>` | `AsyncIterator<Item = WatchEvent<T>>` (`.next().await` kullanın) ve engelleyici olmayan `Stream<Item = WatchEvent<T>>` uygulayan HTTP/1.1 üzerinden akan NDJSON (ham veya parçalı, 8 MiB satır sınırı) |
-| `KubeClient` | `connect(config)`, `namespace(&self) -> &Maybe<Text>`, `list<T>(api_version, resource, namespace, options)`, `get<T>(api_version, resource, namespace, name)`, `create<T>(api_version, resource, namespace, body)`, `patch<T>(api_version, resource, namespace, name, patch)`, `delete(api_version, resource, namespace, name)`, `watch<T>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `close(&self)` |
+| `KubeClient` | `async connect(config)`, `namespace(&self) -> &Maybe<Text>`, `async list<T: K8sJsonResource>(api_version, resource, namespace, options)`, `async get<T: K8sJsonResource>(api_version, resource, namespace, name)`, `async create<T: K8sJsonResource>(api_version, resource, namespace, body)`, `async patch<T: K8sJsonResource>(api_version, resource, namespace, name, patch)`, `async delete(api_version, resource, namespace, name)`, `watch<T: K8sJsonResource>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `async close(&self)` |
 
-### Gateway API v1 CRD şemaları (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+### Gateway API CRD şemaları (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+
+`GatewayClass`, `Gateway` ve `HTTPRoute` Gateway API `v1`'i hedefler; `TLSRoute` ise deneysel `gateway.networking.k8s.io/v1alpha2` şemasını hedefler.
 
 | Alt modül | Türler ve Varyantlar |
 | --- | --- |
@@ -259,7 +262,7 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 ## Ayrıca bkz. {#see-also}
 
 - [`core.net`](./net.md) — `core.mesh` tarafından kullanılan TCP, TLS 1.3 ve HTTP/1.1 istemci aktarımları.
-- [`core.http2`](./http2.md) — `AdsClient` alt yapısını güçlendiren HTTP/2 çerçeveleme ve HPACK kodeği.
+- [`core.net.http2`](./http2.md) — `AdsClient` alt yapısını güçlendiren HTTP/2 çerçeveleme ve HPACK kodeği.
 - [`core.protobuf`](./protobuf.md) — xDS v3 kodlama/çözme tarafından kullanılan saf Verum protobuf aktarım kodeği.
 - [`core.security`](./security.md) — mTLS ağ kimlikleri için SPIFFE/X.509 ve TLS ilkelleri.
 - [`core.async`](./async.md) — `WatchStream<T>` akışını süren `AsyncIterator`, `Stream` ve `CancellationToken`.

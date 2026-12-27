@@ -19,7 +19,7 @@ status_defects:
     summary: "Việc đo thời gian trôi qua trong khoảng tạm ngủ (sleep) không đáng tin cậy dưới trình thông dịch. Hãy đọc trực tiếp đồng hồ ở cả hai đầu thay thế."
 locale: "vi"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "b59937481b320a7d"
+canonicalSha256: "c6c9e42840b955a6"
 slug: "/vi/docs/stdlib/runtime"
 ---
 
@@ -128,8 +128,8 @@ bộ thực thi hoặc trình điều khiển I/O; `root.fork()` tạo một mô
 với ID mới, bộ theo dõi thế hệ, bảng bộ ngắt mạch và ngăn xếp defer mới
 trong khi kế thừa các ràng buộc quyền năng, chính sách thử lại và các dịch
 vụ runtime đã cấu hình. Bốn trụ cột của nó là `MemoryContext` (mang `ExecutionTier`),
-`CapabilityContext`, `RecoveryContext` (bao gồm `RuntimeRestartPolicy`),
-và `ConcurrencyContext` (mang `EnvIsolationLevel`).
+`CapabilityContext`, `RecoveryContext` và `ConcurrencyContext`
+(mang `EnvIsolationLevel` và `RuntimeRestartPolicy`).
 `ExecutionEnv` cung cấp `id()`, `parent_id()`,
 `age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
 `capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
@@ -414,9 +414,9 @@ public type ChildSpec is {
 };
 
 public type ShutdownStrategy is
-    | Graceful { timeout_ms: UInt32 }   // hủy, chờ, rồi cưỡng bức
-    | Brutal   { timeout_ms: UInt32 }   // cưỡng bức sau một khoảng chờ tối thiểu
-    | Infinite;                         // chờ vô hạn
+    | Graceful { public timeout_ms: UInt32 }   // hủy, chờ, rồi cưỡng bức
+    | Brutal   { public timeout_ms: UInt32 }   // cưỡng bức sau một khoảng chờ tối thiểu
+    | Infinite;                                // chờ vô hạn
 ```
 
 `ChildSpec.new(name)` thiết lập Transient / 5000 ms / 10 lần khởi động
@@ -473,9 +473,10 @@ public type SupervisorStatus is {
 };
 
 public type SupervisorError is
-    | TooManyRestarts { count: Int, window_secs: UInt32 }
+    | TooManyRestarts { public count: Int, public window_secs: UInt32 }
     | ChildNotFound(ChildId)
     | ShuttingDown
+    | ShutdownTimedOut(ChildId)
     | SpawnFailed(Text)
     | ChannelClosed
     | InvalidSpec(Text)
@@ -557,14 +558,14 @@ tính bằng mili-giây, không dùng `Duration`, và không có nhánh Fibonacc
 
 ```verum
 public type RecoveryBackoffStrategy is
-    | Fixed       { delay_ms: UInt64 }
-    | Linear      { base_ms: UInt64, increment_ms: UInt64, max_ms: UInt64 }
-    | Exponential { base_ms: UInt64, max_ms: UInt64, multiplier: Int }
+    | Fixed       { public delay_ms: UInt64 }
+    | Linear      { public base_ms: UInt64, public increment_ms: UInt64, public max_ms: UInt64 }
+    | Exponential { public base_ms: UInt64, public max_ms: UInt64, public multiplier: Int }
     | None;                                       // thử lại ngay lập tức
 
 implement RecoveryBackoffStrategy {
-    fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
-    fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // hệ số nhân 2
+    public fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
+    public fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // hệ số nhân 2
 }
 
 // Một kiểu tổng, không phải kiểu hàm.
@@ -580,23 +581,23 @@ public type JitterConfig is
     | Full;                            // 0 .. độ trễ
 
 implement JitterConfig {
-    fn apply(&self, delay_ms: UInt64) -> UInt64;
+    public fn apply(&self, delay_ms: UInt64) -> UInt64;
 }
 
 // Cấu hình và chính sách là hai kiểu riêng: chính sách mang
 // trạng thái đang chạy.
 public type RuntimeRetryConfig is {
-    max_attempts: Int,
-    backoff:      RecoveryBackoffStrategy,
-    jitter:       JitterConfig,
-    retry_on:     RetryPredicate,
+    public max_attempts: Int,
+    public backoff:      RecoveryBackoffStrategy,
+    public jitter:       JitterConfig,
+    public retry_on:     RetryPredicate,
 };
 
 public type RecoveryRetryPolicy is {
-    config:          RuntimeRetryConfig,
-    current_attempt: Int,               // số lần thử lại đã ghi nhận; bắt đầu từ 0
-    total_retries:   Int,
-    last_error:      Maybe<Text>,
+    public config:          RuntimeRetryConfig,
+    public current_attempt: Int,               // số lần thử lại đã ghi nhận; bắt đầu từ 0
+    public total_retries:   Int,
+    public last_error:      Maybe<Text>,
 };
 ```
 
@@ -616,10 +617,10 @@ public type RecoveryCircuitState is
     | HalfOpen;              // đang kiểm tra phục hồi
 
 public type RecoveryCircuitBreakerConfig is {
-    failure_threshold:  UInt16,
-    required_successes: UInt16,
-    timeout_ms:         UInt32,        // chuyển Open -> HalfOpen sau khoảng này
-    error_predicate:    ErrorPredicate,
+    public failure_threshold:  UInt16,
+    public required_successes: UInt16,
+    public timeout_ms:         UInt32,        // chuyển Open -> HalfOpen sau khoảng này
+    public error_predicate:    ErrorPredicate,
 };
 
 public type RecoveryCircuitBreaker is { /* trạng thái nguyên tử */ };
@@ -690,10 +691,10 @@ báo có tên liên kết ngoại lai tường minh. Nó cũng từ chối các 
 `clone` và `clone3` thô trên Linux.
 
 ```verum
-public type ThreadId is { /* mờ */ };
+public type ThreadId is { public id: UInt64 };  // PartialEq, Eq, Hash, Clone, Copy, Debug, Display
 public type Thread   is ();
 
-public type affine ThreadJoinHandle<T> is { /* mờ */ };
+public type affine ThreadJoinHandle<T> is { /* các trường riêng tư */ };
 implement<T> ThreadJoinHandle<T> {
     public fn id(&self) -> ThreadId;
     public fn name(&self) -> Maybe<&Text>;
@@ -701,7 +702,10 @@ implement<T> ThreadJoinHandle<T> {
     public fn join(mut self) -> Result<T, ThreadError>;
 }
 
-public type ThreadBuilder is { /* dạng chuỗi (fluent) */ };
+public type ThreadBuilder is {
+    public name: Maybe<Text>,
+    public stack_size: Maybe<Int>,
+};
 
 implement ThreadBuilder {
     public fn new() -> ThreadBuilder;
@@ -870,7 +874,7 @@ pool cho kết nối). Bề mặt API thực tế:
 
 ```verum
 public type StackAllocator<const SIZE: Int> is { /* bộ đệm + đỉnh bump + mức cao nhất */ };
-public type StackSavepoint is { top: Int, alloc_count: Int };
+public type StackSavepoint is { public top: Int, public alloc_count: Int };
 public type ArenaAllocator<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> is { /* phân đoạn */ };
 public type PoolAllocator<const BLOCK_SIZE: Int, const BLOCK_COUNT: Int> is { /* danh sách trống */ };
 // Cài đặt sẵn: TinyStackAllocator (1 KiB) / Small (4) / Medium (16) / Large (64)

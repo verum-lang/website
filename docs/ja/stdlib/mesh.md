@@ -1,12 +1,12 @@
 ---
 sidebar_position: 40
 title: "mesh — サービスメッシュ連携"
-description: "純粋 Verum によるサービスメッシュ統合 — HTTP/2 + protobuf 上の Envoy xDS v3 Aggregated Discovery Service（SotW および Delta）、ならびに HTTP/1.1 + TLS + JSON 上の Kubernetes REST + Gateway API v1 CRD クライアント。"
+description: "純粋 Verum によるサービスメッシュ統合 — HTTP/2 + protobuf 上の Envoy xDS v3 Aggregated Discovery Service（SotW および Delta）、ならびに HTTP/1.1 + TLS + JSON 上の Kubernetes REST + Gateway API CRD クライアント。"
 status: partial
 status_detail: "純粋データ単体テストはインタプリタ下で Envoy xDS リソース列挙型および Kubernetes Gateway/HTTPRoute ADT をカバーしています。xds/error、xds/types、および k8s/config は部分的であり、ライブの gRPC/HTTP クライアントストリームは未検証のスイートを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "a8b421ac0880e4c5"
+canonicalSha256: "220fc8a888b462be"
 slug: "/ja/docs/stdlib/mesh"
 ---
 
@@ -17,7 +17,7 @@ slug: "/ja/docs/stdlib/mesh"
 `core.mesh` は、C/C++ クライアントシムを一切持たず、`core.net`、`core.protobuf`、および `core.encoding.json` の上に直接構築された純粋 Verum 製のプロキシレスサービスメッシュプリミティブを提供します：
 
 - **`core.mesh.xds`** — 双方向 gRPC/HTTP/2 上で State-of-the-World（`StreamAggregatedResources`）と Delta（`DeltaAggregatedResources`）の両モードをサポートする Envoy xDS v3 Aggregated Discovery Service（ADS）クライアント（LDS、CDS、RDS、および EDS リソース向けの型付きビューを備える）。
-- **`core.mesh.k8s`** — kubeconfig およびインクラスタ認証を備えたリソース汎用 Kubernetes API サーバー REST クライアント（`list`、`get`、`create`、`patch`、`delete`、`watch`）と、型付き Gateway API v1 スキーマ（`Gateway`、`GatewayClass`、`HTTPRoute`、`TLSRoute`）。
+- **`core.mesh.k8s`** — kubeconfig およびインクラスタ認証を備えたリソース汎用 Kubernetes API サーバー REST クライアント（`list`、`get`、`create`、`patch`、`delete`、`watch`）と、型付き Gateway API スキーマ（v1 の `Gateway`、`GatewayClass`、`HTTPRoute`、および `v1alpha2` の実験的な `TLSRoute`）。
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 
@@ -156,6 +156,7 @@ async fn watch_listeners() -> Result<(), XdsError> {
 
 ```verum
 mount core.mesh.k8s.*;
+mount core.async.async_iterator.AsyncIterator;
 mount core.async.cancellation.CancellationToken;
 
 async fn reconcile_routes() -> Result<(), KubeError> {
@@ -206,24 +207,26 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 
 | 型 | API / バリアント | 注記 |
 | --- | --- | --- |
-| `KubeConfig` | `load_default() -> Result<KubeConfig, KubeConfigError>`（`$KUBECONFIG` → `~/.kube/config` → インクラスタサービスアカウント）、`load_context(&path, &context)`、`from_endpoint(cluster, auth)`、`with_namespace(ns)`、`cluster()`、`auth()`、`namespace()` | YAML および JSON kubeconfig を純粋 Verum でパース |
+| `KubeConfig` | `async load_default() -> Result<KubeConfig, KubeConfigError>`（`$KUBECONFIG` → `~/.kube/config` → インクラスタサービスアカウント）、`async load_context(&path, &context)`、`from_endpoint(cluster, auth)`、`with_namespace(ns)`、`cluster()`、`auth()`、`namespace()` | YAML および JSON kubeconfig を純粋 Verum でパース |
 | `ClusterEndpoint` | `server: Text`、`ca_bundle_pem: Maybe<Text>`、`insecure_skip_verify: Bool` | ターゲット API サーバーエンドポイントおよび TLS 信頼設定 |
 | `AuthInfo` | `Token(Text)`、`ClientCertificate { cert_pem, key_pem }`、`ExecPlugin { command, args, env_json }`、`InCluster` | `KubeClient.connect` は `ExecPlugin` バイナリを直接実行せず `KubeError.Unauthorized` を返すため、呼び出し側で外部トークン交換を行う |
-| `KubeConfigError` | `NotFound(Text)`、`InvalidYaml(Text)`、`ContextNotFound(Text)`、`NoAuth(Text)`、`IoFailure(Text)`（`Display`、`Debug`、`Eq`） | 設定ロードエラー |
+| `KubeConfigError` | `NotFound(Text)`、`InvalidYaml(Text)`、`ContextNotFound(Text)`、`NoAuth(Text)`、`IoFailure(Text)`（`Display`、`Debug`、`PartialEq`、`Eq`） | 設定ロードエラー |
 
 ### クライアント CRUD、watch、およびエラー (`core.mesh.k8s.client`) {#client-crud-watch-and-errors-core-mesh-k8s-client}
 
 | 型 / プロトコル | API / バリアント |
 | --- | --- |
-| `KubeError` | `NotFound(Text)`、`Unauthorized(Text)`、`Forbidden(Text)`、`Conflict(Text)`、`ServerError { status, message }`、`InvalidResource(Text)`、`RequestTimeout`、`RateLimited { retry_after: Duration }`、`BadApiResponse(Text)`、`Cancelled`（`Display`、`Debug`、`Eq`） |
+| `KubeError` | `NotFound(Text)`、`Unauthorized(Text)`、`Forbidden(Text)`、`Conflict(Text)`、`ServerError { status, message }`、`InvalidResource(Text)`、`RequestTimeout`、`RateLimited { retry_after: Duration }`、`BadApiResponse(Text)`、`Cancelled`（`Display`、`Debug`、`PartialEq`、`Eq`） |
 | `K8sJsonResource` | `fn from_kube_json(value: JsonValue) -> Result<Self, KubeError>` および `fn to_kube_json(&self) -> JsonValue` を持つプロトコル。組み込み実装：`JsonValue`、`Text`、`GatewayClass`、`Gateway`、`HTTPRoute`、`TLSRoute`。 |
 | `ListOptions` | `new()`、`with_labels(selector)`、`with_fields(selector)`、`with_resource_version(v)`、`with_limit(n: UInt32)`、`with_continue(token)`、`with_timeout(Duration)` |
 | `Patch` | `StrategicMerge(Text)` (`application/strategic-merge-patch+json`)、`JsonMerge(Text)` (`application/merge-patch+json`)、`JsonPatch(Text)` (`application/json-patch+json`)、`Apply { field_manager, body }` (`application/apply-patch+yaml`、 `force=true`) |
 | `WatchEvent<T>` | `Added(T)`、`Modified(T)`、`Deleted(T)`、`Bookmark { resource_version }`、`Expired(Text)`（HTTP 410）、`StreamError(KubeError)` |
 | `WatchStream<T>` | HTTP/1.1 上のストリーミング NDJSON（生またはチャンク転送、行上限 8 MiB）。`AsyncIterator<Item = WatchEvent<T>>`（`.next().await` を使用）およびノンブロッキング `Stream<Item = WatchEvent<T>>` を実装 |
-| `KubeClient` | `connect(config)`、`namespace(&self) -> &Maybe<Text>`、`list<T>(api_version, resource, namespace, options)`、`get<T>(api_version, resource, namespace, name)`、`create<T>(api_version, resource, namespace, body)`、`patch<T>(api_version, resource, namespace, name, patch)`、`delete(api_version, resource, namespace, name)`、`watch<T>(api_version, resource, namespace, options, token) -> WatchStream<T>`、`close(&self)` |
+| `KubeClient` | `async connect(config)`、`namespace(&self) -> &Maybe<Text>`、`async list<T: K8sJsonResource>(api_version, resource, namespace, options)`、`async get<T: K8sJsonResource>(api_version, resource, namespace, name)`、`async create<T: K8sJsonResource>(api_version, resource, namespace, body)`、`async patch<T: K8sJsonResource>(api_version, resource, namespace, name, patch)`、`async delete(api_version, resource, namespace, name)`、`watch<T: K8sJsonResource>(api_version, resource, namespace, options, token) -> WatchStream<T>`、`async close(&self)` |
 
-### Gateway API v1 CRD スキーマ (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+### Gateway API CRD スキーマ (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+
+`GatewayClass`、`Gateway`、および `HTTPRoute` は Gateway API `v1` を対象とし、`TLSRoute` は実験的な `gateway.networking.k8s.io/v1alpha2` スキーマを対象とします。
 
 | サブモジュール | 型とバリアント |
 | --- | --- |
@@ -259,7 +262,7 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 ## 関連項目 {#see-also}
 
 - [`core.net`](/ja/docs/stdlib/net) — `core.mesh` が使用する TCP、TLS 1.3、および HTTP/1.1 クライアントトランスポート。
-- [`core.http2`](/ja/docs/stdlib/http2) — `AdsClient` を支える HTTP/2 フレーミングおよび HPACK コーデック。
+- [`core.net.http2`](/ja/docs/stdlib/http2) — `AdsClient` を支える HTTP/2 フレーミングおよび HPACK コーデック。
 - [`core.protobuf`](/ja/docs/stdlib/protobuf) — xDS v3 のエンコード／デコードで使用される純粋 Verum protobuf ワイヤコーデック。
 - [`core.security`](/ja/docs/stdlib/security) — mTLS メッシュアイデンティティ向けの SPIFFE/X.509 および TLS プリミティブ。
 - [`core.async`](/ja/docs/stdlib/async) — `WatchStream<T>` を駆動する `AsyncIterator`、`Stream`、および `CancellationToken`。

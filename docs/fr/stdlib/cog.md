@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Les tests unitaires de l'interpréteur couvrent les énumérations et variantes d'erreur de core.cog.manifest. Le décodage d'archives, la signature Ed25519 et la résolution PubGrub portent des suites non vérifiées, et ces API de bibliothèque restent distinctes des implémentations Rust de la CLI hôte."
 locale: "fr"
 canonicalId: "stdlib/cog"
-canonicalSha256: "3361e87837f72843"
+canonicalSha256: "b5fdbb56f37e9638"
 slug: "/fr/docs/stdlib/cog"
 ---
 
@@ -42,7 +42,7 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
 fn main() {
     let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
     let rendered = inspect_manifest(&toml).unwrap();
-    assert(rendered.contains("demo_service"));
+    assert(rendered.contains(&"demo_service"));
     print("cog manifest round-trip ok\n");
 }
 ```
@@ -71,44 +71,44 @@ public type LanguageProfile is Application | Systems | Research;
 public type GitRevision is Branch(Text) | Tag(Text) | Commit(Text) | Default;
 
 public type DependencySource is
-    | Registry { registry_url: Maybe<Text> }
-    | Path     { rel_path: Text }
-    | Git      { url: Text, revision: GitRevision }
+    | Registry { public registry_url: Maybe<Text> }
+    | Path     { public rel_path: Text }
+    | Git      { public url: Text, public revision: GitRevision }
     | Workspace;
 
 public type DependencySpec is {
-    constraint:       Maybe<SemVerConstraint>,
-    source:           DependencySource,
-    features:         List<Text>,
-    optional:         Bool,
-    default_features: Bool,
+    public constraint:       Maybe<SemVerConstraint>,
+    public source:           DependencySource,
+    public features:         List<Text>,
+    public optional:         Bool,
+    public default_features: Bool,
 };
 
-public type LanguageConfig is { profile: LanguageProfile };
+public type LanguageConfig is { public profile: LanguageProfile };
 
 public type CogIdentity is {
-    name:          CogName,
-    version:       SemVer,
-    authors:       List<Text>,
-    description:   Maybe<Text>,
-    license:       Maybe<Text>,
-    repository:    Maybe<Text>,
-    homepage:      Maybe<Text>,
-    documentation: Maybe<Text>,
-    keywords:      List<Text>,
-    categories:    List<Text>,
-    edition:       Text,
+    public name:          CogName,
+    public version:       SemVer,
+    public authors:       List<Text>,
+    public description:   Maybe<Text>,
+    public license:       Maybe<Text>,
+    public repository:    Maybe<Text>,
+    public homepage:      Maybe<Text>,
+    public documentation: Maybe<Text>,
+    public keywords:      List<Text>,
+    public categories:    List<Text>,
+    public edition:       Text,
 };
 
 public type CogManifest is {
-    cog:                CogIdentity,
-    language:           LanguageConfig,
-    dependencies:       Map<Text, DependencySpec>,
-    dev_dependencies:   Map<Text, DependencySpec>,
-    build_dependencies: Map<Text, DependencySpec>,
-    features:           Map<Text, List<Text>>,
-    default_features:   List<Text>,
-    meta:               ConfigValue,
+    public cog:                CogIdentity,
+    public language:           LanguageConfig,
+    public dependencies:       Map<Text, DependencySpec>,
+    public dev_dependencies:   Map<Text, DependencySpec>,
+    public build_dependencies: Map<Text, DependencySpec>,
+    public features:           Map<Text, List<Text>>,
+    public default_features:   List<Text>,
+    public meta:               ConfigValue,
 };
 ```
 
@@ -128,7 +128,7 @@ public type CogManifest is {
 | --- | --- |
 | `InvalidToml(Text)` | Erreur de syntaxe ou de sérialisation TOML |
 | `MissingField(Text)` | Table ou champ requis absent (`cog`, `cog.name`, `cog.version`) |
-| `TypeMismatch { field, expected, found }` | La valeur possède un type `ConfigValue` incorrect |
+| `TypeMismatch { public field, public expected, public found }` | La valeur possède un type `ConfigValue` incorrect (`ManifestError` implémente `Display` et `Debug`) |
 | `InvalidName(Text)` | Nom de cog mal formé |
 | `InvalidVersion(Text)` | Échec de `SemVer.parse` sur `cog.version` |
 | `InvalidConstraint(Text)` | `SemVerConstraint` invalide sur une dépendance |
@@ -183,10 +183,10 @@ anciens laissaient `index_size` à `0`, auquel cas l'index s'étend jusqu'à EOF
 
 | Type | Champs / Méthodes |
 | --- | --- |
-| `ArchiveHeader` | `magic: [Byte; 4]`, `version_major: Int { >= 0, <= 65535 }`, `version_minor: Int { >= 0, <= 65535 }`, `flags: Int { >= 0, <= 4294967295 }`, `module_count: Int { >= 0 }`, `index_offset: Int { >= 0 }`, `index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
-| `ModuleEntry` | `name: Text`, `data_offset: Int { >= 0 }`, `data_size: Int { >= 0 }`, `content_hash: UInt64`, `dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
+| `ArchiveHeader` | `public magic: [Byte; 4]`, `public version_major: Int { >= 0, <= 65535 }`, `public version_minor: Int { >= 0, <= 65535 }`, `public flags: Int { >= 0, <= 4294967295 }`, `public module_count: Int { >= 0 }`, `public index_offset: Int { >= 0 }`, `public index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
+| `ModuleEntry` | `public name: Text`, `public data_offset: Int { >= 0 }`, `public data_size: Int { >= 0 }`, `public content_hash: UInt64`, `public dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (SHA-256 hexadécimal minuscule de 64 caractères de l'archive entière) (`Debug`, `Clone`) |
-| `ArchiveError` | `InvalidMagic { expected, found }`, `UnsupportedVersion { major, minor }`, `TruncatedHeader { expected, found }`, `TruncatedIndex { offset, size, total }`, `TruncatedModule { module, offset, size, total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
 
 ### Fonctions d'archive {#archive-functions}
 
@@ -218,13 +218,15 @@ ne fait pas partie du message signé.
 ```verum
 @derive(Serialize, Deserialize, Eq)
 public type CogSignature is {
-    public_key:      Text { self.len() == 64 },   // Clé publique Ed25519 (hex)
-    signature:       Text { self.len() == 128 },  // Signature Ed25519 (hex)
-    manifest_sha256: Text { self.len() == 64 },   // SHA-256 du JSON canonique du manifeste
-    source_sha256:   Text { self.len() == 64 },   // SHA-256 de l'archive source
-    signed_at:       Rfc3339Time,
+    public_key:      Text { self.len() == 64 },   // privé ; clé publique Ed25519 (hex)
+    signature:       Text { self.len() == 128 },  // privé ; signature Ed25519 (hex)
+    manifest_sha256: Text { self.len() == 64 },   // privé ; SHA-256 du JSON canonique du manifeste
+    source_sha256:   Text { self.len() == 64 },   // privé ; SHA-256 de l'archive source
+    signed_at:       Rfc3339Time,                 // privé
 };
 ```
+
+`CogSignature` implémente également `Clone`. `CogSignatureError` implémente `Display` et `Debug`.
 
 | Variante `CogSignatureError` | Signification |
 | --- | --- |
@@ -232,7 +234,7 @@ public type CogSignature is {
 | `InvalidSignature(Text)` | Signature hexadécimale de mauvaise longueur ou hexadécimal invalide |
 | `InvalidManifestHash(Text)` | Empreinte de manifeste mal formée |
 | `InvalidSourceHash(Text)` | Empreinte d'archive source mal formée |
-| `HashMismatch { expected, computed }` | L'empreinte recalculée ou fournie ne correspond pas à l'enveloppe |
+| `HashMismatch { public expected, public computed }` | L'empreinte recalculée ou fournie ne correspond pas à l'enveloppe |
 | `SignatureFailed(Ed25519Error)` | Erreur de signature Ed25519 sous-jacente |
 | `VerificationFailed` | La vérification cryptographique Ed25519 a échoué |
 | `EncodingError(Text)` | Erreur d'encodage de l'enveloppe |
@@ -246,8 +248,11 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | Vérifie l'enveloppe par rapport aux condensats de 32 octets fournis par l'appelant sans rehacher les octets d'entrée |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | Renvoie la charge utile exacte de 64 octets de condensats concaténés signée par `sign_cog` |
 
-Les appelants doivent vérifier indépendamment que `sig.public_key` appartient à
-un éditeur autorisé. Ces enveloppes de bibliothèque sont distinctes du
+Les appelants doivent vérifier indépendamment la confiance accordée à l'éditeur
+(les cinq champs de `CogSignature` sont actuellement privés sans accesseurs de
+champs publics ; inspectez l'enveloppe sérialisée ou conservez la clé publique
+de confiance aux côtés de `CogSignature`). Ces enveloppes de bibliothèque sont
+distinctes du
 [protocole de publication de sources](../tooling/cog-packages.md#source-archive).
 
 Source : [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
@@ -266,17 +271,17 @@ dérivation d'incompatibilités guidée par les conflits avec retour arrière
 | `PackageName` | `(Text)` (`Eq`, `Hash`, `Clone`, `Debug`, `Display`) | Identifiant opaque de paquet (nu ou `@scope/name`) |
 | `Bound` | `Included(SemVer)`, `Excluded(SemVer)`, `Unbounded` | Borne d'intervalle |
 | `Interval` | `{ lo: Bound, hi: Bound }` | Unique intervalle de versions contigu |
-| `VersionRange` | `{ intervals: List<Interval> }` | Liste canonique triée d'intervalles disjoints et non adjacents |
-| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` | Contrainte positive (doit être dans `range`) ou négative (doit être hors de `range`) |
-| `Cause` | `Root`, `NoVersions { package, term }`, `DependencyOf { dependent, dependent_version }`, `Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` | Nœud d'arbre de dérivation pour des explications de conflits lisibles |
-| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` | Clause de conflit (conjonction de termes ne pouvant pas tenir simultanément) |
-| `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` | Entrée dans la pile de solution partielle |
-| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` | Journal courant des décisions du solveur et des dérivations par propagation unitaire |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` | Unique arête de dépendance renvoyée par un fournisseur |
+| `VersionRange` | `{ public intervals: List<Interval> }` | Liste canonique triée d'intervalles disjoints et non adjacents |
+| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` *(champs privés)* | Contrainte positive (doit être dans `range`) ou négative (doit être hors de `range`) |
+| `Cause` | `Root`, `NoVersions { package, term }`, `DependencyOf { dependent, dependent_version }`, `Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` *(champs de variantes privés)* | Nœud d'arbre de dérivation pour des explications de conflits lisibles |
+| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *(champs privés)* | Clause de conflit (conjonction de termes ne pouvant pas tenir simultanément) |
+| `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` *(champs de variantes privés)* | Entrée dans la pile de solution partielle |
+| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *(champs privés)* | Journal courant des décisions du solveur et des dérivations par propagation unitaire |
+| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *(champs privés)* | Unique arête de dépendance renvoyée par un fournisseur |
 | `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | Réponse du fournisseur pour `package@version` |
-| `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` | Échec du fournisseur remonté dans `ResolveError.Provider` |
+| `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` (`Display`, `Debug`) | Échec du fournisseur remonté dans `ResolveError.Provider` |
 | `DependencyProvider` | Protocole : `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, défaut `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), défaut `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (plus haute autorisée) | Frontière entre la logique pure du solveur et les index/caches de paquets |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` | Table résolue des dépendances transitives paquet-vers-version (à l'exclusion de la racine) |
+| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *(champ privé)* | Table résolue des dépendances transitives paquet-vers-version (à l'exclusion de la racine) |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | Graphe de dépendances insatisfaisable ou échec du fournisseur |
 
 ### Algèbre et fonctions du solveur {#algebra-and-solver-functions}
@@ -299,49 +304,28 @@ et produit un intervalle singleton par précédence distincte acceptée par
 mount core.cog.resolve.{
     DependencyProvider, Dependency, Dependencies, Lockfile,
     PackageName, ProviderError, ResolveError,
-    range_higher_than, resolve,
+    range_higher_than, range_contains, resolve,
 };
 mount core.base.semver.SemVer;
 
-type SimpleProvider is {};
-
-implement DependencyProvider for SimpleProvider {
-    async fn list_versions(&self, package: &PackageName) -> Result<List<SemVer>, ProviderError> {
-        if package.0 == "http" {
-            Result.Ok(List.from([SemVer.new(1, 0, 0), SemVer.new(1, 2, 0)]))
-        } else {
-            Result.Ok(List.new())
-        }
-    }
-
-    async fn get_dependencies(
-        &self,
-        package: &PackageName,
-        _version: &SemVer,
-    ) -> Result<Dependencies, ProviderError> {
-        if package.0 == "app" {
-            Result.Ok(Dependencies.Available(List.from([
-                Dependency {
-                    package: PackageName("http"),
-                    constraint: range_higher_than(SemVer.new(1, 0, 0)),
-                },
-            ])))
-        } else {
-            Result.Ok(Dependencies.Available(List.new()))
-        }
-    }
-}
-
-async fn solve_app() -> Result<Lockfile, ResolveError> {
-    let provider = SimpleProvider {};
-    resolve(&provider, PackageName("app"), SemVer.new(0, 1, 0)).await
+fn check_version_range() {
+    let v1_0 = SemVer.parse(&"1.0.0").unwrap();
+    let v1_2 = SemVer.parse(&"1.2.0").unwrap();
+    let range = range_higher_than(v1_0);
+    assert(range_contains(&range, &v1_2));
 }
 ```
 
-`Dependency` ne porte qu'un nom de paquet et un `VersionRange` : l'unification
-des fonctionnalités (*features*) et le filtrage des `dev-dependencies` doivent
-être appliqués par l'appelant avant de générer les arêtes, et `Lockfile` ne
-télécharge ni ne vérifie les octets d'archive.
+Notez que `Dependency.{package, constraint}` et `Lockfile.packages` ont
+actuellement des champs privés au module dans `core/cog/resolve.vr` (sans
+constructeur ni accesseur public pour l'instant), de sorte que des
+implémentations externes de `DependencyProvider` ne peuvent pas construire de
+littéraux `Dependency` ni inspecter `Lockfile.packages` tant que ces champs ou
+accesseurs ne sont pas rendus publics. `Dependency` ne porte qu'un nom de
+paquet et un `VersionRange` : l'unification des fonctionnalités (*features*)
+et le filtrage des `dev-dependencies` doivent être appliqués par l'appelant
+avant de générer les arêtes, et `Lockfile` ne télécharge ni ne vérifie les
+octets d'archive.
 
 Source : [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr).
 

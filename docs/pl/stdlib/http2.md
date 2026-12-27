@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zestawy testów HPACK, tablicy statycznej, kodów błędów i automatu stanów strumienia są stabilne w interpreterze; dekodowanie ładunku ramek ma status partial, a parasolowy zestaw integracyjny ma status regression-only."
 locale: "pl"
 canonicalId: "stdlib/http2"
-canonicalSha256: "881706d3cc76697a"
+canonicalSha256: "f0b3f7f2863f8d45"
 slug: "/pl/docs/stdlib/http2"
 ---
 
@@ -27,7 +27,7 @@ formatu kompresji nagłówków HPACK (RFC 7541) w czystym języku Verum, umieszc
 
 | Podmoduł | Przeznaczenie |
 | --- | --- |
-| `core.net.http2` (`mod`) | `PREFACE` (24-bajtowa sekwencja magiczna) i płaskie reeksporty poniższej powierzchni publicznej |
+| `core.net.http2` (`mod`) | `PREFACE` (24-bajtowa sekwencja magiczna) oraz reeksporty głównych typów ramkowania, SETTINGS, kodera/dekodera HPACK, automatu stanów strumienia i błędów (zaimportuj podmoduły bezpośrednio dla `StreamEvent`, `PriorityData`, stałych ustawień, `Http2DynamicTable`, `huffman` oraz `static_table`) |
 | `core.net.http2.error` | Wariantowy typ `Http2Error` ze znacznikami zakresu, `ErrorCode` ze wszystkimi 14 stałymi z RFC §7, `connection_error`, `stream_error` |
 | `core.net.http2.frame` | `FrameHeader`, typowany ADT `Http2Frame`, `FrameType`, `FrameFlags`, `PriorityData`, `encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`, `SettingId`, wartości domyślne z RFC §6.5.2, metoda `apply` ze sprawdzaniem granic |
@@ -46,8 +46,10 @@ mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
 
 fn main() {
     let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new(":method", "GET"));
     let mut block: List<Byte> = List.new();
-    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+    enc.encode(&headers, &mut block);
 
     let mut dec = HpackDecoder.new();
     let decoded = dec.decode(block.as_slice()).unwrap();
@@ -68,14 +70,19 @@ Każde połączenie HTTP/2 otwiera się przez wysłanie przez klienta dokładnie
 
 ```verum
 mount core.net.http2.{PREFACE, Http2Error};
+mount core.net.tcp.TcpStream;
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
-stream.write_all(&PREFACE).await?;
-
-let mut got: [Byte; 24] = [0; 24];
-read_exact(&mut stream, &mut got).await?;
-if got != PREFACE {
-    return Result.Err(Http2Error.BadClientPreface);
+// Na TcpStream użyj write_all_bytes(&PREFACE).await (TlsStream udostępnia async write_all).
+// Funkcja pomocnicza read_exact_24 odczytuje 24 bajty z transportu i mapuje błędy I/O na Http2Error.IoFailure.
+async fn exchange_preface(stream: &mut TcpStream) -> Result<(), Http2Error> {
+    stream.write_all_bytes(&PREFACE[..]).await
+        .map_err(|e| Http2Error.IoFailure(f"{e}"))?;
+    let got: [Byte; 24] = read_exact_24(stream).await?;
+    if got != PREFACE {
+        return Result.Err(Http2Error.BadClientPreface);
+    }
+    Result.Ok(())
 }
 ```
 
@@ -93,7 +100,7 @@ flowchart LR
     F --> M[Dispatch by variant]
 ```
 
-Minimalna pętla ramek:
+Minimalna pętla ramek (gdzie `read_exact_9`, `read_exact_owned` i `send_settings_ack` to funkcje pomocnicze transportu mapujące błędy I/O na `Http2Error.IoFailure`):
 
 ```verum
 mount core.net.tcp.{TcpStream};
@@ -106,8 +113,7 @@ async fn run_frame_loop(
     mut settings: Settings,
 ) -> Result<(), Http2Error> {
     loop {
-        let mut hdr_buf: [Byte; 9] = [0; 9];
-        read_exact(&mut stream, &mut hdr_buf).await?;
+        let hdr_buf: [Byte; 9] = read_exact_9(&mut stream).await?;
         let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
@@ -122,8 +128,11 @@ async fn run_frame_loop(
         match frame {
             Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
-                    for (id, value) in params.iter() {
-                        settings.apply(*id, *value)?;
+                    let mut i: Int = 0;
+                    while i < params.len() {
+                        let (id, value) = params[i];
+                        settings.apply(id, value)?;
+                        i = i + 1;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
@@ -161,7 +170,7 @@ async fn run_frame_loop(
 | `ContinuationFrame` | `0x9` | Fragment kontynuacji `HEADERS` / `PUSH_PROMISE` | strumień ≠ 0 |
 | `UnknownFrame` | `> 0x9` | Nierozpoznana ramka rozszerzenia zachowana w surowej postaci | dowolne poprawne 31-bitowe ID |
 
-Ramka przybywająca z nieprawidłowym ID strumienia ujawnia się jako `Http2Error.ConnectionError` z kodem `ErrorCode.PROTOCOL_ERROR` — zgodnie z RFC 9113 §5.1, `stream 0` jest zarezerwowany dla ramek o zasięgu całego połączenia i nie może przenosić danych żądania ani odpowiedzi. `Http2Frame.encode(&self, out: &mut List<Byte>)` waliduje identyfikatory strumieni, granice ładunku i zależności priorytetów przed dopisaniem jakichkolwiek bajtów do `out`.
+Ramka przybywająca z nieprawidłowym ID strumienia ujawnia się jako `Http2Error.ConnectionError` z kodem `ErrorCode.PROTOCOL_ERROR` — zgodnie z RFC 9113 §5.1, `stream 0` jest zarezerwowany dla ramek o zasięgu całego połączenia i nie może przenosić danych żądania ani odpowiedzi. `Http2Frame.encode(&self, out: &mut List<Byte>) -> Result<(), Http2Error>` waliduje identyfikatory strumieni, granice ładunku i zależności priorytetów przed dopisaniem jakichkolwiek bajtów do `out`.
 
 ## `SettingId` i `Settings` {#settingid-and-settings}
 
@@ -230,7 +239,7 @@ Dekoder zwraca pola w kolejności przewodowej. Metody `name()` i `value()` każd
 
 ### Zmiana rozmiaru tablicy dynamicznej {#dynamic-table-sizing}
 
-Tablica dynamiczna startuje z rozmiarem `DEFAULT_HEADER_TABLE_SIZE = 4096` bajtów. Gdy ramka `SETTINGS` partnera ogłasza inną wartość `HEADER_TABLE_SIZE`, dekoder zmienia rozmiar natychmiast (§6.3). Koder planuje zmianę rozmiaru przez `schedule_resize(new_max)`, emitując aktualizację rozmiaru §6.3 przed kolejnym kodowanym blokiem nagłówków.
+Tablica dynamiczna startuje z rozmiarem `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE = 4096` bajtów. Wywołanie `decoder.set_max_table_size(size)` aktualizuje dozwolony limit i natychmiast zmniejsza tablicę, gdy `size` jest mniejsze niż bieżący limit tablicy; zwiększenie aktywnego rozmiaru tablicy następuje wtedy, gdy partner wyemituje instrukcję aktualizacji rozmiaru tablicy dynamicznej §6.3 w bloku nagłówków. Koder planuje zmianę rozmiaru przez `schedule_resize(new_max)`, emitując aktualizację rozmiaru §6.3 przed kolejnym kodowanym blokiem nagłówków.
 
 Każdy wpis kosztuje `name.len() + value.len() + 32` bajtów. Wstawienie wpisu większego niż bieżący rozmiar maksymalny czyści tablicę dynamiczną, ale nadal emituje zdekodowane pole nagłówka.
 
@@ -292,8 +301,8 @@ Obie zwracają `Maybe.None` po wyczerpaniu 31-bitowej przestrzeni identyfikator�
 
 ```verum
 public type Http2Error is
-    | ConnectionError { code: ErrorCode, reason: Text }
-    | StreamError { stream_id: UInt32, code: ErrorCode, reason: Text }
+    | ConnectionError { public code: ErrorCode, public reason: Text }
+    | StreamError { public stream_id: UInt32, public code: ErrorCode, public reason: Text }
     | NeedMore
     | BadClientPreface
     | MalformedFrame(Text)

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/control/continuation은 CcTerm 생성, 자유 변수 분석, 포획 회피 치환, 소단계 축약, 정규화 및 알파 동치에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/control"
-canonicalSha256: "801dc70ad2e96bd6"
+canonicalSha256: "b9a7667de54808ab"
 slug: "/ko/docs/stdlib/control"
 ---
 
@@ -83,7 +83,7 @@ public fn cc_reset(m: CcTerm) -> CcTerm;                     // reset M
 public fn cc_shift(binder: Text, body: CcTerm) -> CcTerm;    // shift k. M
 ```
 
-원시 배리언트 생성자보다 스마트 생성자를 사용하는 것이 좋습니다. `Heap<T>` 래핑을 자동으로 처리해 줍니다.
+원시 배리언트 리터럴 대신 스마트 생성자를 사용하십시오. `CcTerm` 배리언트의 모든 필드는 `core.control.continuation`에서 모듈 비공개이며, 스마트 생성자가 `Heap<T>` 래핑을 처리해 줍니다.
 
 ## 술어 {#predicates}
 
@@ -148,59 +148,53 @@ reset (E[shift k. M])      ↦ reset (M[k := λx. reset E[x]]) (shift-capture)
 
 ## 제어 연산자 인코딩 {#encoding-control-operators}
 
+아래 세 가지 패턴은 항 대수에서의 표준 shift/reset 인코딩을 보여 줍니다. 단, `cc_step`의 소단계 축약기는 임의의 둘러싼 평가 컨텍스트 `E[...]`를 가로질러 `shift`를 끌어올리는 대신, `App(Lam, arg)`에 대한 이름 호출(call-by-name) β-축약과 함께 `Reset` 바로 아래에서만 shift 포획(`reset (shift k. M) ↦ reset (M[k := λx. reset x])`)을 발동시킵니다.
+
 ### `yield`(원샷 포획) {#yield-one-shot-capture}
 
-한 번 값을 산출(yield)하고 재개하는 제너레이터입니다.
+`reset` 바로 아래에서 `shift`를 사용하는 항은 산출된 값으로 재개하기 위해 `k`를 한 번 호출합니다.
 
 ```verum
-// reset ( ... shift k. (yield_value, k) ... )
+// reset (shift k. k "yield-value")
 let producer =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_app(cc_var("consume"), cc_var("x"))),
-            cc_shift("k", cc_const("yield-value"))
-        )
+        cc_shift("k", cc_app(cc_var("k"), cc_const("yield-value")))
     );
 ```
 
-축약 후 `k`는 포획된 연속에 바인딩됩니다. 제너레이터가 산출한 값은 `"yield-value"`이며, 새로운 입력으로 `k`를 호출하면 제너레이터가 다음 단계로 진행됩니다.
+`cc_normalise(producer, 100)` 하에서 `k`는 `λx. reset x`에 바인딩되며 이 항은 `cc_const("yield-value")`로 깔끔하게 축약됩니다.
 
 ### 예외 처리(제로샷 포획) {#exception-handling-zero-shot-capture}
 
-포획된 연속을 무시하는 예외입니다.
+중단(abort)하는 `shift`는 포획된 연속 `k`를 무시합니다.
 
 ```verum
-// reset ( ... shift k. handler ... )     (k를 버림)
+// reset (shift k. "error!")   (본문이 k를 무시합니다)
 let with_exception =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_var("use_result")),
-            cc_shift("k",
-                cc_const("error!")          // 본문이 k를 무시합니다
+        cc_shift("k", cc_const("error!"))
+    );
+```
+
+`k`가 사용되지 않으므로 포획된 연속은 버려지고 `cc_normalise(with_exception, 100)`은 `cc_const("error!")`로 바로 축약됩니다.
+
+### 비결정적 선택(멀티샷 포획) {#non-deterministic-choice-multi-shot-capture}
+
+```verum
+// reset (shift k. pair (k "left") (k "right"))
+let non_det =
+    cc_reset(
+        cc_shift("k",
+            cc_app(
+                cc_app(cc_var("pair"),
+                       cc_app(cc_var("k"), cc_const("left"))),
+                cc_app(cc_var("k"), cc_const("right"))
             )
         )
     );
 ```
 
-`k`가 사용되지 않으므로 주변 계산은 **중단(aborted)**되고 shift 본문의 값으로 대체됩니다. 이것이 연속 전달 의미론(continuation-passing semantics)에서 `throw`와 `try/recover`가 디슈거링(desugar)되는 방식입니다.
-
-### 비결정적 선택(멀티샷 포획) {#non-deterministic-choice-multi-shot-capture}
-
-```verum
-// shift k. (k "left", k "right")
-let choice_body =
-    cc_shift("k",
-        cc_app(
-            cc_app(cc_var("pair"),
-                   cc_app(cc_var("k"), cc_const("left"))),
-            cc_app(cc_var("k"), cc_const("right"))
-        )
-    );
-
-let non_det = cc_reset(cc_app(cc_var("consume"), choice_body));
-```
-
-연속 `k`가 두 번 호출됩니다. 결과는 두 입력 각각에 대해 연속이 생성하는 값의 쌍으로, 고전적인 천사적 비결정성(angelic non-determinism)입니다.
+연속 `k`가 `shift` 본문 내부에서 두 번 호출되어 두 분기(`k "left"`와 `k "right"`) 모두 `pair`의 인수로 축약됩니다.
 
 ## Verum이 이를 언어 기능이 아닌 라이브러리로 제공하는 이유 {#why-verum-ships-this-as-a-library-not-a-language-feature}
 
@@ -231,7 +225,7 @@ public fn cc_alpha_eq(a: CcTerm, b: CcTerm) -> Bool;
 
 - `cc_step`은 `App`의 최상단에서 β를 실행하고, `Reset` 내부에서 값 규칙 및 즉시 `Shift` 규칙을 실행하며, 합동(congruences) 아래에서(`App`의 헤드와 인수 아래, 그리고 `Reset`의 본문 아래) 축약을 수행합니다. `Reset` 바깥에 있는 `Shift`는 막힌(stuck) 상태가 되며, 이는 구획된 제어의 연산적 의미론과 일치합니다.
 - 즉시 shift 규칙에서 포획된 연속은 신선한 `x`(`body` 내부의 자유 변수를 가리지 않도록 선택됨)를 사용하여 `λx. reset x`로 구체화(reified)됩니다.
-- `cc_normalise(t, gas)`는 고정 단계 예산 내에서 고정점에 도달할 때까지 축약을 실행하여 `(final, steps_used)`를 반환합니다. `steps_used < gas`이면 정규형(normal form)에 도달했음을 의미합니다.
+- `cc_normalise(t, gas)`는 고정 단계 예산 내에서 고정점에 도달할 때까지 축약을 실행하여 `(final, steps_used)`를 반환합니다. `steps_used < gas`이면 정규형(normal form)에 도달했음이 보장됩니다(정확히 `gas`번째 단계에서 정규형에 도달하면 `steps_used == gas`를 반환합니다).
 - `cc_alpha_eq`는 [`cbpv_alpha_eq`](/ko/docs/stdlib/eval)와 같은 스코프 추적 병렬 순회를 통해 `Lam` / `Shift` 바인더의 일관된 이름 변경을 기준으로 항을 비교합니다.
 
 ```verum

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/control/continuation offre una copertura per l'interprete di sola regressione su costruzione di CcTerm, analisi delle variabili libere, sostituzione che evita la cattura, riduzione a piccoli passi, normalizzazione e alfa-equivalenza."
 locale: "it"
 canonicalId: "stdlib/control"
-canonicalSha256: "801dc70ad2e96bd6"
+canonicalSha256: "b9a7667de54808ab"
 slug: "/it/docs/stdlib/control"
 ---
 
@@ -102,8 +102,7 @@ public fn cc_reset(m: CcTerm) -> CcTerm;                     // reset M
 public fn cc_shift(binder: Text, body: CcTerm) -> CcTerm;    // shift k. M
 ```
 
-Preferisci i costruttori intelligenti ai costruttori grezzi delle varianti:
-gestiscono automaticamente il wrapping con `Heap<T>`.
+Usa i costruttori intelligenti anziché i letterali grezzi delle varianti: tutti i campi delle varianti di `CcTerm` sono privati a livello di modulo in `core.control.continuation`, e i costruttori intelligenti gestiscono automaticamente il wrapping con `Heap<T>`.
 
 ## Predicati {#predicates}
 
@@ -185,65 +184,53 @@ questi pattern.
 
 ## Codifica di operatori di controllo {#encoding-control-operators}
 
+I tre pattern seguenti illustrano le codifiche standard di shift/reset nell'algebra dei termini. Si noti che il riduttore a piccoli passi di `cc_step` attiva attualmente la cattura di shift solo direttamente sotto un `Reset` (`reset (shift k. M) ↦ reset (M[k := λx. reset x])`) con β-riduzione call-by-name su `App(Lam, arg)`, anziché sollevare `shift` attraverso un contesto di valutazione circostante arbitrario `E[...]`.
+
 ### `yield` (cattura one-shot) {#yield-one-shot-capture}
 
-Un generatore che produce un valore una volta e riprende:
+Un termine che usa `shift` direttamente sotto `reset` invoca `k` una sola volta per riprendere con un valore prodotto:
 
 ```verum
-// reset ( ... shift k. (yield_value, k) ... )
+// reset (shift k. k "yield-value")
 let producer =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_app(cc_var("consume"), cc_var("x"))),
-            cc_shift("k", cc_const("yield-value"))
-        )
+        cc_shift("k", cc_app(cc_var("k"), cc_const("yield-value")))
     );
 ```
 
-Dopo la riduzione, `k` è legato alla continuazione catturata; il valore prodotto
-dal generatore è `"yield-value"`, e invocare `k` su un nuovo input fa avanzare
-il generatore.
+Sotto `cc_normalise(producer, 100)`, `k` viene legato a `λx. reset x` e il termine si riduce in modo pulito a `cc_const("yield-value")`.
 
 ### Gestione delle eccezioni (cattura zero-shot) {#exception-handling-zero-shot-capture}
 
-Un'eccezione che ignora la continuazione catturata:
+Uno `shift` che interrompe l'esecuzione ignora la continuazione catturata `k`:
 
 ```verum
-// reset ( ... shift k. handler ... )     (scarta k)
+// reset (shift k. "error!")   (il corpo ignora k)
 let with_exception =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_var("use_result")),
-            cc_shift("k",
-                cc_const("error!")          // il corpo ignora k
+        cc_shift("k", cc_const("error!"))
+    );
+```
+
+Poiché `k` non viene usato, la continuazione catturata viene scartata e `cc_normalise(with_exception, 100)` si riduce direttamente a `cc_const("error!")`.
+
+### Scelta non deterministica (cattura multi-shot) {#non-deterministic-choice-multi-shot-capture}
+
+```verum
+// reset (shift k. pair (k "left") (k "right"))
+let non_det =
+    cc_reset(
+        cc_shift("k",
+            cc_app(
+                cc_app(cc_var("pair"),
+                       cc_app(cc_var("k"), cc_const("left"))),
+                cc_app(cc_var("k"), cc_const("right"))
             )
         )
     );
 ```
 
-Poiché `k` non viene usato, la computazione circostante viene **interrotta** e
-sostituita dal valore del corpo dello shift. È così che `throw` e `try/recover`
-vengono desugaring nella semantica a passaggio di continuazione.
-
-### Scelta non deterministica (cattura multi-shot) {#non-deterministic-choice-multi-shot-capture}
-
-```verum
-// shift k. (k "left", k "right")
-let choice_body =
-    cc_shift("k",
-        cc_app(
-            cc_app(cc_var("pair"),
-                   cc_app(cc_var("k"), cc_const("left"))),
-            cc_app(cc_var("k"), cc_const("right"))
-        )
-    );
-
-let non_det = cc_reset(cc_app(cc_var("consume"), choice_body));
-```
-
-La continuazione `k` viene invocata due volte. Il risultato è una coppia di ciò
-che la continuazione produce per ciascuno dei due input — il classico non
-determinismo angelico.
+La continuazione `k` viene invocata due volte dentro il corpo di `shift`, riducendo entrambi i rami (`k "left"` e `k "right"`) negli argomenti di `pair`.
 
 ## Perché Verum distribuisce questo strumento come libreria e non come funzionalità del linguaggio {#why-verum-ships-this-as-a-library-not-a-language-feature}
 
@@ -294,7 +281,8 @@ public fn cc_alpha_eq(a: CcTerm, b: CcTerm) -> Bool;
   variabile libera dentro `body`).
 - `cc_normalise(t, gas)` esegue la riduzione fino a un punto fisso con un
   budget rigido di passi, restituendo `(final, steps_used)`. `steps_used < gas`
-  indica che è stata raggiunta una forma normale.
+  garantisce che sia stata raggiunta una forma normale (raggiungere una forma
+  normale esattamente al passo `gas` restituisce `steps_used == gas`).
 - `cc_alpha_eq` confronta i termini a meno di una ridenominazione coerente dei
   legami `Lam` / `Shift`, tramite attraversamento parallelo con tracciamento
   dello scope come [`cbpv_alpha_eq`](/it/docs/stdlib/eval).

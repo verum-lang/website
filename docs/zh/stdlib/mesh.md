@@ -1,12 +1,12 @@
 ---
 sidebar_position: 40
 title: "mesh — 服务网格集成"
-description: "纯 Verum 服务网格集成 — 基于 HTTP/2 + protobuf 的 Envoy xDS v3 聚合发现服务（SotW 与 Delta），以及基于 HTTP/1.1 + TLS + JSON 的 Kubernetes REST 与 Gateway API v1 CRD 客户端。"
+description: "纯 Verum 服务网格集成 — 基于 HTTP/2 + protobuf 的 Envoy xDS v3 聚合发现服务（SotW 与 Delta），以及基于 HTTP/1.1 + TLS + JSON 的 Kubernetes REST 与 Gateway API CRD 客户端。"
 status: partial
 status_detail: "纯数据单元测试已在解释器下覆盖 Envoy xDS 资源枚举与 Kubernetes Gateway/HTTPRoute ADT。xds/error、xds/types 与 k8s/config 仍为部分覆盖，实时 gRPC/HTTP 客户端流仍持有未验证的测试套件。"
 locale: "zh"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "a8b421ac0880e4c5"
+canonicalSha256: "220fc8a888b462be"
 slug: "/zh/docs/stdlib/mesh"
 ---
 
@@ -17,7 +17,7 @@ slug: "/zh/docs/stdlib/mesh"
 `core.mesh` 直接基于 `core.net`、`core.protobuf` 与 `core.encoding.json` 提供纯 Verum 无代理（proxyless）服务网格原语，零 C/C++ 客户端垫片：
 
 - **`core.mesh.xds`** — Envoy xDS v3 聚合发现服务（ADS）客户端，通过双向 gRPC/HTTP/2 同时支持世界状态（State-of-the-World，SotW，`StreamAggregatedResources`）与增量（Delta，`DeltaAggregatedResources`）两种模式，并提供 LDS、CDS、RDS 与 EDS 资源的类型化视图。
-- **`core.mesh.k8s`** — 通用资源的 Kubernetes API-server REST 客户端（`list`、`get`、`create`、`patch`、`delete`、`watch`），支持 kubeconfig 与集群内认证以及类型化的 Gateway API v1 模式（`Gateway`、`GatewayClass`、`HTTPRoute`、`TLSRoute`）。
+- **`core.mesh.k8s`** — 通用资源的 Kubernetes API-server REST 客户端（`list`、`get`、`create`、`patch`、`delete`、`watch`），支持 kubeconfig 与集群内认证以及类型化的 Gateway API 模式（v1 上的 `Gateway`、`GatewayClass`、`HTTPRoute`，以及 `v1alpha2` 上的实验性 `TLSRoute`）。
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 
@@ -156,6 +156,7 @@ async fn watch_listeners() -> Result<(), XdsError> {
 
 ```verum
 mount core.mesh.k8s.*;
+mount core.async.async_iterator.AsyncIterator;
 mount core.async.cancellation.CancellationToken;
 
 async fn reconcile_routes() -> Result<(), KubeError> {
@@ -206,24 +207,26 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 
 | 类型 | API / 变体 | 说明 |
 | --- | --- | --- |
-| `KubeConfig` | `load_default() -> Result<KubeConfig, KubeConfigError>`（`$KUBECONFIG` → `~/.kube/config` → 集群内服务账号）、`load_context(&path, &context)`、`from_endpoint(cluster, auth)`、`with_namespace(ns)`、`cluster()`、`auth()`、`namespace()` | 以纯 Verum 解析 YAML 与 JSON 格式的 kubeconfig |
+| `KubeConfig` | `async load_default() -> Result<KubeConfig, KubeConfigError>`（`$KUBECONFIG` → `~/.kube/config` → 集群内服务账号）、`async load_context(&path, &context)`、`from_endpoint(cluster, auth)`、`with_namespace(ns)`、`cluster()`、`auth()`、`namespace()` | 以纯 Verum 解析 YAML 与 JSON 格式的 kubeconfig |
 | `ClusterEndpoint` | `server: Text`、`ca_bundle_pem: Maybe<Text>`、`insecure_skip_verify: Bool` | 目标 API 服务器端点与 TLS 信任根 |
 | `AuthInfo` | `Token(Text)`、`ClientCertificate { cert_pem, key_pem }`、`ExecPlugin { command, args, env_json }`、`InCluster` | `KubeClient.connect` 不会直接执行 `ExecPlugin` 二进制文件——而是返回 `KubeError.Unauthorized`，以便调用方在外部执行令牌交换 |
-| `KubeConfigError` | `NotFound(Text)`、`InvalidYaml(Text)`、`ContextNotFound(Text)`、`NoAuth(Text)`、`IoFailure(Text)`（`Display`、`Debug`、`Eq`） | 配置加载错误 |
+| `KubeConfigError` | `NotFound(Text)`、`InvalidYaml(Text)`、`ContextNotFound(Text)`、`NoAuth(Text)`、`IoFailure(Text)`（`Display`、`Debug`、`PartialEq`、`Eq`） | 配置加载错误 |
 
 ### 客户端 CRUD、监视与错误（`core.mesh.k8s.client`） {#client-crud-watch-and-errors-core-mesh-k8s-client}
 
 | 类型 / 协议 | API / 变体 |
 | --- | --- |
-| `KubeError` | `NotFound(Text)`、`Unauthorized(Text)`、`Forbidden(Text)`、`Conflict(Text)`、`ServerError { status, message }`、`InvalidResource(Text)`、`RequestTimeout`、`RateLimited { retry_after: Duration }`、`BadApiResponse(Text)`、`Cancelled`（`Display`、`Debug`、`Eq`） |
+| `KubeError` | `NotFound(Text)`、`Unauthorized(Text)`、`Forbidden(Text)`、`Conflict(Text)`、`ServerError { status, message }`、`InvalidResource(Text)`、`RequestTimeout`、`RateLimited { retry_after: Duration }`、`BadApiResponse(Text)`、`Cancelled`（`Display`、`Debug`、`PartialEq`、`Eq`） |
 | `K8sJsonResource` | 包含 `fn from_kube_json(value: JsonValue) -> Result<Self, KubeError>` 与 `fn to_kube_json(&self) -> JsonValue` 的协议。内置实现：`JsonValue`、`Text`、`GatewayClass`、`Gateway`、`HTTPRoute`、`TLSRoute`。 |
 | `ListOptions` | `new()`、`with_labels(selector)`、`with_fields(selector)`、`with_resource_version(v)`、`with_limit(n: UInt32)`、`with_continue(token)`、`with_timeout(Duration)` |
 | `Patch` | `StrategicMerge(Text)`（`application/strategic-merge-patch+json`）、`JsonMerge(Text)`（`application/merge-patch+json`）、`JsonPatch(Text)`（`application/json-patch+json`）、`Apply { field_manager, body }`（`application/apply-patch+yaml` 且 `force=true`） |
 | `WatchEvent<T>` | `Added(T)`、`Modified(T)`、`Deleted(T)`、`Bookmark { resource_version }`、`Expired(Text)`（HTTP 410）、`StreamError(KubeError)` |
 | `WatchStream<T>` | 基于 HTTP/1.1 的流式 NDJSON（原始或分块传输，8 MiB 行上限），同时实现 `AsyncIterator<Item = WatchEvent<T>>`（使用 `.next().await`）与非阻塞 `Stream<Item = WatchEvent<T>>` |
-| `KubeClient` | `connect(config)`、`namespace(&self) -> &Maybe<Text>`、`list<T>(api_version, resource, namespace, options)`、`get<T>(api_version, resource, namespace, name)`、`create<T>(api_version, resource, namespace, body)`、`patch<T>(api_version, resource, namespace, name, patch)`、`delete(api_version, resource, namespace, name)`、`watch<T>(api_version, resource, namespace, options, token) -> WatchStream<T>`、`close(&self)` |
+| `KubeClient` | `async connect(config)`、`namespace(&self) -> &Maybe<Text>`、`async list<T: K8sJsonResource>(api_version, resource, namespace, options)`、`async get<T: K8sJsonResource>(api_version, resource, namespace, name)`、`async create<T: K8sJsonResource>(api_version, resource, namespace, body)`、`async patch<T: K8sJsonResource>(api_version, resource, namespace, name, patch)`、`async delete(api_version, resource, namespace, name)`、`watch<T: K8sJsonResource>(api_version, resource, namespace, options, token) -> WatchStream<T>`、`async close(&self)` |
 
-### Gateway API v1 CRD 模式（`gateway`、`httproute`、`tlsroute`） {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+### Gateway API CRD 模式（`gateway`、`httproute`、`tlsroute`） {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+
+`GatewayClass`、`Gateway` 与 `HTTPRoute` 面向 Gateway API `v1`；`TLSRoute` 面向实验性的 `gateway.networking.k8s.io/v1alpha2` 模式。
 
 | 子模块 | 类型与变体 |
 | --- | --- |
@@ -259,7 +262,7 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 ## 另请参阅 {#see-also}
 
 - [`core.net`](/zh/docs/stdlib/net) — 供 `core.mesh` 使用的 TCP、TLS 1.3 与 HTTP/1.1 客户端传输。
-- [`core.http2`](/zh/docs/stdlib/http2) — 支撑 `AdsClient` 的 HTTP/2 成帧与 HPACK 编解码器。
+- [`core.net.http2`](/zh/docs/stdlib/http2) — 支撑 `AdsClient` 的 HTTP/2 成帧与 HPACK 编解码器。
 - [`core.protobuf`](/zh/docs/stdlib/protobuf) — 用于 xDS v3 编解码的纯 Verum protobuf 线协议编解码器。
 - [`core.security`](/zh/docs/stdlib/security) — 用于 mTLS 服务网格身份的 SPIFFE/X.509 与 TLS 原语。
 - [`core.async`](/zh/docs/stdlib/async) — 驱动 `WatchStream<T>` 的 `AsyncIterator`、`Stream` 与 `CancellationToken`。

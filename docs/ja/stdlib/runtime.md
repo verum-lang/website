@@ -19,7 +19,7 @@ status_defects:
     summary: "sleep を跨いだ経過時間の計測はインタプリタ下で信頼性がありません。代わりに両側で直接クロックを読み取ってください。"
 locale: "ja"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "b59937481b320a7d"
+canonicalSha256: "c6c9e42840b955a6"
 slug: "/ja/docs/stdlib/runtime"
 ---
 
@@ -99,7 +99,7 @@ runtime モジュールは、言語がオペレーティングシステムと接
 
 ## 実行環境 — `runtime.env` {#execution-environment-runtime-env}
 
-`ExecutionEnv.new()` はアロケータ・エグゼキュータ・I/O ドライバが接続されていない独立したルートを作成します。`root.fork()` はケイパビリティバインディング、リトライポリシー、および構成済みランタイムサービスを継承しつつ、新しい ID、世代トラッカ、サーキットブレーカテーブル、および遅延スタックを持つ子を作成します。その 4 つの柱は `MemoryContext`（`ExecutionTier` を保持）、`CapabilityContext`、`RecoveryContext`（`RuntimeRestartPolicy` を含む）、および `ConcurrencyContext`（`EnvIsolationLevel` を保持）です。`ExecutionEnv` は `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()`、および `cleanup()`（`Drop` によって自動実行）を公開しています。
+`ExecutionEnv.new()` はアロケータ・エグゼキュータ・I/O ドライバが接続されていない独立したルートを作成します。`root.fork()` はケイパビリティバインディング、リトライポリシー、および構成済みランタイムサービスを継承しつつ、新しい ID、世代トラッカ、サーキットブレーカテーブル、および遅延スタックを持つ子を作成します。その 4 つの柱は `MemoryContext`（`ExecutionTier` を保持）、`CapabilityContext`、`RecoveryContext`、および `ConcurrencyContext`（`EnvIsolationLevel` と `RuntimeRestartPolicy` を保持）です。`ExecutionEnv` は `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()`、および `cleanup()`（`Drop` によって自動実行）を公開しています。
 
 環境を同期操作にスコープするには `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>` を呼び出すか、`RuntimeOperation` プロトコル（`fn apply(self, env: &mut ExecutionEnv)`）を実装して値を `run_operation` に渡します。スコープ付きエントリはスレッドローカルコンテキストフレームをプッシュしてそのフレームトークンを `RUNTIME_SCOPE_SLOT`（スロット `12_u8`）に記録するため、`core.runtime.is_initialized()` は呼び出し元スレッドがアクティブなランタイムスコープ内にあるかを報告します。環境自体は暗黙のグローバルアクセサ経由ではなく、`&mut ExecutionEnv` として明示的にコールバックへ渡されます。ネストされた呼び出しは独立したフレームをプッシュし、個別の環境を受け取ります。内部のアフィンガード `RuntimeFrame` がドロップされると、インタプリタでは通常リターン時・アンワインド時の双方でフレームがポップされます。初期化やコンテキストフレームの失敗は `RuntimeScopeError`（`Initialization(RuntimeInitError) | Context(SysContextError)`）を返します。ネイティブコールバックのエントリは、所有値のコピー中に失敗する可能性があります。
 
@@ -266,9 +266,9 @@ public type ChildSpec is {
 };
 
 public type ShutdownStrategy is
-    | Graceful { timeout_ms: UInt32 }   // キャンセルして待機後、強制終了
-    | Brutal   { timeout_ms: UInt32 }   // 最小タイムアウト後に強制終了
-    | Infinite;                         // 無期限に待機
+    | Graceful { public timeout_ms: UInt32 }   // キャンセルして待機後、強制終了
+    | Brutal   { public timeout_ms: UInt32 }   // 最小タイムアウト後に強制終了
+    | Infinite;                                // 無期限に待機
 ```
 
 `ChildSpec.new(name)` は Transient / 5000 ms / 60 秒あたり 10 回再起動 / 優先度 100 を設定します。`ChildSpec.permanent(name)` は再起動戦略のみが異なります。`ShutdownStrategy.graceful()` は 5000 ms、`ShutdownStrategy.brutal()` は 100 ms です。
@@ -319,9 +319,10 @@ public type SupervisorStatus is {
 };
 
 public type SupervisorError is
-    | TooManyRestarts { count: Int, window_secs: UInt32 }
+    | TooManyRestarts { public count: Int, public window_secs: UInt32 }
     | ChildNotFound(ChildId)
     | ShuttingDown
+    | ShutdownTimedOut(ChildId)
     | SpawnFailed(Text)
     | ChannelClosed
     | InvalidSpec(Text)
@@ -387,14 +388,14 @@ public type EscalationReason is
 
 ```verum
 public type RecoveryBackoffStrategy is
-    | Fixed       { delay_ms: UInt64 }
-    | Linear      { base_ms: UInt64, increment_ms: UInt64, max_ms: UInt64 }
-    | Exponential { base_ms: UInt64, max_ms: UInt64, multiplier: Int }
+    | Fixed       { public delay_ms: UInt64 }
+    | Linear      { public base_ms: UInt64, public increment_ms: UInt64, public max_ms: UInt64 }
+    | Exponential { public base_ms: UInt64, public max_ms: UInt64, public multiplier: Int }
     | None;                                       // 即時リトライ
 
 implement RecoveryBackoffStrategy {
-    fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
-    fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // 倍率 2
+    public fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
+    public fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // 倍率 2
 }
 
 // 関数型ではなく直和型。
@@ -410,22 +411,22 @@ public type JitterConfig is
     | Full;                            // 0 .. delay
 
 implement JitterConfig {
-    fn apply(&self, delay_ms: UInt64) -> UInt64;
+    public fn apply(&self, delay_ms: UInt64) -> UInt64;
 }
 
 // 設定とポリシーは 2 つの異なる型：ポリシーは実行中の状態を保持する。
 public type RuntimeRetryConfig is {
-    max_attempts: Int,
-    backoff:      RecoveryBackoffStrategy,
-    jitter:       JitterConfig,
-    retry_on:     RetryPredicate,
+    public max_attempts: Int,
+    public backoff:      RecoveryBackoffStrategy,
+    public jitter:       JitterConfig,
+    public retry_on:     RetryPredicate,
 };
 
 public type RecoveryRetryPolicy is {
-    config:          RuntimeRetryConfig,
-    current_attempt: Int,               // 記録されたリトライ回数。0 から開始
-    total_retries:   Int,
-    last_error:      Maybe<Text>,
+    public config:          RuntimeRetryConfig,
+    public current_attempt: Int,               // 記録されたリトライ回数。0 から開始
+    public total_retries:   Int,
+    public last_error:      Maybe<Text>,
 };
 ```
 
@@ -442,10 +443,10 @@ public type RecoveryCircuitState is
     | HalfOpen;              // 回復テスト中
 
 public type RecoveryCircuitBreakerConfig is {
-    failure_threshold:  UInt16,
-    required_successes: UInt16,
-    timeout_ms:         UInt32,        // この経過後に Open -> HalfOpen
-    error_predicate:    ErrorPredicate,
+    public failure_threshold:  UInt16,
+    public required_successes: UInt16,
+    public timeout_ms:         UInt32,        // この経過後に Open -> HalfOpen
+    public error_predicate:    ErrorPredicate,
 };
 
 public type RecoveryCircuitBreaker is { /* atomic state */ };
@@ -476,10 +477,10 @@ macOS では、`ThreadId.current()` と `Thread.current_id()` が呼び出し元
 インタプリタは、明示的な外部リンク名を持つ宣言を含め、`pthread_create`、`pthread_join`、および `pthread_detach` に対して未サポート操作を報告します。また、生の Linux `clone` および `clone3` システムコールも拒否します。
 
 ```verum
-public type ThreadId is { /* opaque */ };
+public type ThreadId is { public id: UInt64 };  // PartialEq, Eq, Hash, Clone, Copy, Debug, Display
 public type Thread   is ();
 
-public type affine ThreadJoinHandle<T> is { /* opaque */ };
+public type affine ThreadJoinHandle<T> is { /* 非公開フィールド */ };
 implement<T> ThreadJoinHandle<T> {
     public fn id(&self) -> ThreadId;
     public fn name(&self) -> Maybe<&Text>;
@@ -487,7 +488,10 @@ implement<T> ThreadJoinHandle<T> {
     public fn join(mut self) -> Result<T, ThreadError>;
 }
 
-public type ThreadBuilder is { /* fluent */ };
+public type ThreadBuilder is {
+    public name: Maybe<Text>,
+    public stack_size: Maybe<Int>,
+};
 
 implement ThreadBuilder {
     public fn new() -> ThreadBuilder;
@@ -606,7 +610,7 @@ public mount core.intrinsics.runtime.tls.{
 
 ```verum
 public type StackAllocator<const SIZE: Int> is { /* バッファ + バンプ先頭 + ウォーターマーク */ };
-public type StackSavepoint is { top: Int, alloc_count: Int };
+public type StackSavepoint is { public top: Int, public alloc_count: Int };
 public type ArenaAllocator<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> is { /* チャンク分割 */ };
 public type PoolAllocator<const BLOCK_SIZE: Int, const BLOCK_COUNT: Int> is { /* フリーリスト */ };
 // プリセット: TinyStackAllocator (1 KiB) / Small (4) / Medium (16) / Large (64)

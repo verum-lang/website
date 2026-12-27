@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/archive/tar 在 EntryType、USTAR typeflag 對應與 TarError 建構子上具備僅限迴歸的直譯器涵蓋率；完整的封存串流來回測試仍需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/archive"
-canonicalSha256: "b816eea91fc4dd86"
+canonicalSha256: "92ed287594ab3e91"
 slug: "/zh-tw/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ slug: "/zh-tw/docs/stdlib/archive"
 
 | 模組 | 匯出項目 |
 | --- | --- |
-| `core.archive` | `public module tar`、`Archive` 協定、`ArchiveEntry`（及其 getter）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、通用建構子（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`），以及來自 `core.archive.tar` 帶有 `tar_` 前綴的重新匯出。 |
+| `core.archive` | `public module tar`、`Archive` 協定、`ArchiveEntry`（及其 getter）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、通用建構子（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`）、無前綴的 `TarEntry`/`EntryType`/`TarError` 重新匯出，以及來自 `core.archive.tar` 帶有 `tar_` 前綴的函式重新匯出。 |
 | `core.archive.tar` | `TarEntry`（及其 getter）、`EntryType`、`entry_type_byte`、`TarError`、`TarReadLimits`、`TarReadLimit`、`TarReadError`、`read_archive_strict`、`read_archive`、`write_archive`、`entry_for_file`、`entry_for_directory`、`entry_for_symlink`、`entry_for_symlink_with_mode`、`entry_for_hardlink`。 |
 
 ## 快速入門：建立並嚴格驗證 tar 封存檔 {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -88,9 +88,9 @@ fn unpack_tar_gz(
 
 ## `core.archive.tar` — Tar 項目、型別與寫入 {#core-archive-tar-tar-entries-types-and-writing}
 
-### `TarEntry` 借用視圖 {#tarentry-borrowed-views}
+### `TarEntry` 欄位與借用視圖 {#tarentry-borrowed-views}
 
-`TarEntry` 將所有欄位設為私有，使呼叫端得以透過參考檢視路徑、種類與二進位酬載而無需複製：
+`TarEntry` 的全部十個欄位（`public path: Text`、`public mode: Int`、`public uid: Maybe<Int>`、`public gid: Maybe<Int>`、`public uname: Text`、`public gname: Text`、`public mtime: Int`、`public entry_type: EntryType`、`public content: List<Byte>`、`public size: Int`）皆為 `public`，同時 `TarEntry` 也提供借用視圖方法，使呼叫端得以透過參考檢視路徑、種類與二進位酬載而無需複製：
 
 | 方法 | 回傳型別 | 意義 |
 | --- | --- | --- |

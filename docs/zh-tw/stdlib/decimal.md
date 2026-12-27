@@ -7,7 +7,7 @@ status_detail: "直譯器一致性測試涵蓋全部五個子模組：bigint、r
 slug: "/zh-tw/docs/stdlib/decimal"
 locale: "zh-tw"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "a4ab3336f0f42371"
+canonicalSha256: "ac2e541ca9136215"
 ---
 
 # `core.text.numeric` — 精確數值算術 {#core-text-numeric-exact-numeric-arithmetic}
@@ -181,8 +181,8 @@ public const BIGINT_BASE: Int = 1_000_000_000;
 public const BIGINT_DIGITS_PER_CHUNK: Int = 9;
 
 public type BigInt is {
-    sign:   Bool,       // 若且唯若為負數時為 true；零恆為 sign = false
-    digits: List<Int>,  // 小端序 10^9 進位區塊
+    public sign:   Bool,       // 若且唯若為負數時為 true；零恆為 sign = false
+    public digits: List<Int>,  // 小端序 10^9 進位區塊
 };
 
 public type BigIntError is
@@ -370,7 +370,7 @@ fn modular_example() {
     assert(root.mul(&root).rem(&p).unwrap().eq(&BigInt.from_int(10)));
 
     // 決定性 Miller-Rabin 檢查
-    let witnesses = [
+    let witnesses: List<BigInt> = [
         BigInt.from_int(2), BigInt.from_int(3),
         BigInt.from_int(5), BigInt.from_int(7),
     ];

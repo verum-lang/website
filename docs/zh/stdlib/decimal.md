@@ -7,7 +7,7 @@ status_detail: "解释器一致性测试覆盖全部五个子模块：bigint、r
 slug: "/zh/docs/stdlib/decimal"
 locale: "zh"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "a4ab3336f0f42371"
+canonicalSha256: "ac2e541ca9136215"
 ---
 
 # `core.text.numeric` — 精确数值算术 {#core-text-numeric-exact-numeric-arithmetic}
@@ -181,8 +181,8 @@ public const BIGINT_BASE: Int = 1_000_000_000;
 public const BIGINT_DIGITS_PER_CHUNK: Int = 9;
 
 public type BigInt is {
-    sign:   Bool,       // 当且仅当为负数时为 true；零的 sign 始终为 false
-    digits: List<Int>,  // 小端 10^9 进制分块
+    public sign:   Bool,       // 当且仅当为负数时为 true；零的 sign 始终为 false
+    public digits: List<Int>,  // 小端 10^9 进制分块
 };
 
 public type BigIntError is
@@ -370,7 +370,7 @@ fn modular_example() {
     assert(root.mul(&root).rem(&p).unwrap().eq(&BigInt.from_int(10)));
 
     // 确定性 Miller-Rabin 检查
-    let witnesses = [
+    let witnesses: List<BigInt> = [
         BigInt.from_int(2), BigInt.from_int(3),
         BigInt.from_int(5), BigInt.from_int(7),
     ];

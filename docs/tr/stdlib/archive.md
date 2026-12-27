@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/archive/tar, EntryType, USTAR typeflag eşlemesi ve TarError kurucuları üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; tam arşiv akışı gidiş-dönüşleri ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/archive"
-canonicalSha256: "b816eea91fc4dd86"
+canonicalSha256: "92ed287594ab3e91"
 slug: "/tr/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ Güvenilmeyen arşivleri okurken her zaman açık `TarReadLimits` ile `core.arch
 
 | Modül | Dışa aktarımlar |
 | --- | --- |
-| `core.archive` | `public module tar`, `Archive` protokolü, `ArchiveEntry` (ve alıcıları), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, evrensel yapıcılar (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`) ve `core.archive.tar` modülünden `tar_` ön ekli yeniden dışa aktarımlar. |
+| `core.archive` | `public module tar`, `Archive` protokolü, `ArchiveEntry` (ve alıcıları), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, evrensel yapıcılar (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), ön eksiz `TarEntry`/`EntryType`/`TarError` yeniden dışa aktarımları ve `core.archive.tar` modülünden `tar_` ön ekli işlev yeniden dışa aktarımları. |
 | `core.archive.tar` | `TarEntry` (ve alıcıları), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Hızlı başlangıç: bir tar arşivi oluşturma ve katı biçimde doğrulama {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -88,9 +88,9 @@ Aynı iki aşamalı sınırlama disipliniyle `.tar.zst` paketleri üretmek ve do
 
 ## `core.archive.tar` — Tar girdileri, türler ve yazma {#core-archive-tar-tar-entries-types-and-writing}
 
-### `TarEntry` ödünç alınmış görünümleri {#tarentry-borrowed-views}
+### `TarEntry` alanları ve ödünç alınmış görünümleri {#tarentry-borrowed-views}
 
-`TarEntry`, çağıranların yolları, türleri ve ikili yükleri kopyalamadan referansla inceleyebilmesi için tüm alanlarını özel tutar:
+`TarEntry` türünün on alanının tümü (`public path: Text`, `public mode: Int`, `public uid: Maybe<Int>`, `public gid: Maybe<Int>`, `public uname: Text`, `public gname: Text`, `public mtime: Int`, `public entry_type: EntryType`, `public content: List<Byte>`, `public size: Int`) `public` görünürlüğündedir ve `TarEntry`, çağıranların yolları, türleri ve ikili yükleri kopyalamadan referansla inceleyebilmesi için ödünç alınmış görünüm yöntemleri de sunar:
 
 | Yöntem | Dönüş türü | Anlam |
 | --- | --- | --- |

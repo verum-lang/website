@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/archive/tar verfügt über reine Regressions-Interpreter-Abdeckung für EntryType, USTAR-Typeflag-Zuordnung und TarError-Konstruktoren; vollständige Archiv-Streaming-Round-Trips erfordern eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/archive"
-canonicalSha256: "b816eea91fc4dd86"
+canonicalSha256: "92ed287594ab3e91"
 slug: "/de/docs/stdlib/archive"
 ---
 
@@ -27,7 +27,7 @@ Null-Padding, bevor Einträge zurückgegeben werden.
 
 | Modul | Exporte |
 | --- | --- |
-| `core.archive` | `public module tar`, `Archive`-Protokoll, `ArchiveEntry` (und Getter), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, universelle Konstruktoren (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`) sowie mit `tar_` präfigierte Re-Exporte aus `core.archive.tar`. |
+| `core.archive` | `public module tar`, `Archive`-Protokoll, `ArchiveEntry` (und Getter), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, universelle Konstruktoren (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), unpräfigierte Re-Exporte `TarEntry`/`EntryType`/`TarError` sowie mit `tar_` präfigierte Funktions-Re-Exporte aus `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (und Getter), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Schnellstart: Tar-Archiv erstellen und strikt verifizieren {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -103,10 +103,9 @@ derselben zweistufigen Begrenzungsdisziplin zu erzeugen und zu prüfen.
 
 ## `core.archive.tar` — Tar-Einträge, Typen und Schreiben {#core-archive-tar-tar-entries-types-and-writing}
 
-### Entliehene Sichten auf `TarEntry` {#tarentry-borrowed-views}
+### `TarEntry`-Felder und entliehene Sichten {#tarentry-borrowed-views}
 
-`TarEntry` hält alle Felder privat, sodass Aufrufer Pfade, Arten und binäre
-Nutzlasten per Referenz ohne Kopieren inspizieren:
+Alle zehn Felder von `TarEntry` (`public path: Text`, `public mode: Int`, `public uid: Maybe<Int>`, `public gid: Maybe<Int>`, `public uname: Text`, `public gname: Text`, `public mtime: Int`, `public entry_type: EntryType`, `public content: List<Byte>`, `public size: Int`) sind `public`, und `TarEntry` stellt außerdem entliehene Sichtmethoden bereit, sodass Aufrufer Pfade, Arten und binäre Nutzlasten per Referenz ohne Kopieren inspizieren können:
 
 | Methode | Rückgabetyp | Bedeutung |
 | --- | --- | --- |

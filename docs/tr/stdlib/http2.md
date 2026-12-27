@@ -6,7 +6,7 @@ status: partial
 status_detail: "HPACK, statik tablo, hata kodları ve akış FSM'si paketleri yorumlayıcı altında stable durumdadır; çerçeve yükü kod çözme partial, şemsiye tümleşim paketi ise regression-only durumdadır."
 locale: "tr"
 canonicalId: "stdlib/http2"
-canonicalSha256: "881706d3cc76697a"
+canonicalSha256: "f0b3f7f2863f8d45"
 slug: "/tr/docs/stdlib/http2"
 ---
 
@@ -31,7 +31,7 @@ doğrulaması ve akış başına sonlu durum makinesi — sağlar.
 
 | Alt modül | Amaç |
 | --- | --- |
-| `core.net.http2` (`mod`) | `PREFACE` (24 baytlık sihirli dizi) ve aşağıdaki genel yüzeyin düz yeniden dışa aktarımları |
+| `core.net.http2` (`mod`) | `PREFACE` (24 baytlık sihirli dizi) ve temel çerçeveleme, SETTINGS, HPACK kodlayıcı/çözücü, akış FSM'si ve hata türlerinin yeniden dışa aktarımları (`StreamEvent`, `PriorityData`, settings sabitleri, `Http2DynamicTable`, `huffman` ve `static_table` için alt modülleri doğrudan bağlayın) |
 | `core.net.http2.error` | Kapsam etiketli `Http2Error` varyantı, 14 RFC §7 sabitinin tamamıyla `ErrorCode`, `connection_error`, `stream_error` |
 | `core.net.http2.frame` | `FrameHeader`, `Http2Frame` tipli ADT, `FrameType`, `FrameFlags`, `PriorityData`, `encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`, `SettingId`, RFC §6.5.2 varsayılanları, sınır denetleyen `apply` |
@@ -50,8 +50,10 @@ mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
 
 fn main() {
     let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new(":method", "GET"));
     let mut block: List<Byte> = List.new();
-    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+    enc.encode(&headers, &mut block);
 
     let mut dec = HpackDecoder.new();
     let decoded = dec.decode(block.as_slice()).unwrap();
@@ -73,14 +75,19 @@ istemcinin tam olarak şu 24 baytı (RFC 9113 §3.4) iletmesiyle açılır:
 
 ```verum
 mount core.net.http2.{PREFACE, Http2Error};
+mount core.net.tcp.TcpStream;
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
-stream.write_all(&PREFACE).await?;
-
-let mut got: [Byte; 24] = [0; 24];
-read_exact(&mut stream, &mut got).await?;
-if got != PREFACE {
-    return Result.Err(Http2Error.BadClientPreface);
+// TcpStream üzerinde write_all_bytes(&PREFACE).await kullanın (TlsStream async write_all sunar).
+// read_exact_24 yardımcısı aktarımdan 24 bayt okur ve G/Ç hatalarını Http2Error.IoFailure ile eşler.
+async fn exchange_preface(stream: &mut TcpStream) -> Result<(), Http2Error> {
+    stream.write_all_bytes(&PREFACE[..]).await
+        .map_err(|e| Http2Error.IoFailure(f"{e}"))?;
+    let got: [Byte; 24] = read_exact_24(stream).await?;
+    if got != PREFACE {
+        return Result.Err(Http2Error.BadClientPreface);
+    }
+    Result.Ok(())
 }
 ```
 
@@ -99,7 +106,7 @@ flowchart LR
     F --> M[Dispatch by variant]
 ```
 
-Minimal bir çerçeve döngüsü:
+Minimal bir çerçeve döngüsü (burada `read_exact_9`, `read_exact_owned` ve `send_settings_ack`, G/Ç hatalarını `Http2Error.IoFailure` ile eşleyen aktarım yardımcılarıdır):
 
 ```verum
 mount core.net.tcp.{TcpStream};
@@ -112,8 +119,7 @@ async fn run_frame_loop(
     mut settings: Settings,
 ) -> Result<(), Http2Error> {
     loop {
-        let mut hdr_buf: [Byte; 9] = [0; 9];
-        read_exact(&mut stream, &mut hdr_buf).await?;
+        let hdr_buf: [Byte; 9] = read_exact_9(&mut stream).await?;
         let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
@@ -128,8 +134,11 @@ async fn run_frame_loop(
         match frame {
             Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
-                    for (id, value) in params.iter() {
-                        settings.apply(*id, *value)?;
+                    let mut i: Int = 0;
+                    while i < params.len() {
+                        let (id, value) = params[i];
+                        settings.apply(id, value)?;
+                        i = i + 1;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
@@ -170,7 +179,7 @@ async fn run_frame_loop(
 Yanlış akış kimliğine gelen bir çerçeve `ErrorCode.PROTOCOL_ERROR` ile
 `Http2Error.ConnectionError` olarak yüzeye çıkar — RFC 9113 §5.1 uyarınca
 `stream 0` bağlantı kapsamlı çerçeveler için ayrılmıştır ve istek veya yanıt
-verisi taşıyamaz. `Http2Frame.encode(&self, out: &mut List<Byte>)`, `out`
+verisi taşıyamaz. `Http2Frame.encode(&self, out: &mut List<Byte>) -> Result<(), Http2Error>`, `out`
 sonuna herhangi bir bayt eklemeden önce akış kimliklerini, yük sınırlarını ve
 öncelik bağımlılıklarını doğrular.
 
@@ -247,11 +256,14 @@ yöntemleri metnini ödünç alır. Geçersiz dizinler `HpackError.InvalidIndex`
 
 ### Dinamik tablo boyutlandırma {#dynamic-table-sizing}
 
-Dinamik tablo `DEFAULT_HEADER_TABLE_SIZE = 4096` baytla başlar. Eşin
-`SETTINGS` çerçevesi farklı bir `HEADER_TABLE_SIZE` duyurduğunda çözücü hemen
-yeniden boyutlanır (§6.3). Kodlayıcı `schedule_resize(new_max)` aracılığıyla
-bir yeniden boyutlandırma planlar ve bir sonraki kodlanmış başlık bloğunun
-önüne bir §6.3 boyut güncellemesi ekler.
+Dinamik tablo `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE = 4096`
+baytla başlar. `decoder.set_max_table_size(size)` çağrısı izin verilen üst
+sınırı günceller ve `size` geçerli tablo sınırından küçük olduğunda tabloyu
+hemen küçültür; etkin tablo boyutunun büyütülmesi ise eş bir başlık bloğu
+içinde bir §6.3 dinamik tablo boyutu güncelleme yönergesi yaydığında
+gerçekleşir. Kodlayıcı `schedule_resize(new_max)` aracılığıyla bir yeniden
+boyutlandırma planlar ve bir sonraki kodlanmış başlık bloğunun önüne bir
+§6.3 boyut güncellemesi ekler.
 
 Her girdi `name.len() + value.len() + 32` bayta mal olur. Geçerli azami
 boyuttan daha büyük bir girdi eklemek dinamik tabloyu temizlerken çözülen
@@ -325,8 +337,8 @@ döndürür — sürücü bu durumda `GOAWAY` göndermeli ve bağlantıyı kapat
 
 ```verum
 public type Http2Error is
-    | ConnectionError { code: ErrorCode, reason: Text }
-    | StreamError { stream_id: UInt32, code: ErrorCode, reason: Text }
+    | ConnectionError { public code: ErrorCode, public reason: Text }
+    | StreamError { public stream_id: UInt32, public code: ErrorCode, public reason: Text }
     | NeedMore
     | BadClientPreface
     | MalformedFrame(Text)

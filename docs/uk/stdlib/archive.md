@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/archive/tar має регресійне покриття в інтерпретаторі над EntryType, зіставленням прапорців типу USTAR і конструкторами TarError; повні потокові цикли архівування потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/archive"
-canonicalSha256: "b816eea91fc4dd86"
+canonicalSha256: "92ed287594ab3e91"
 slug: "/uk/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ slug: "/uk/docs/stdlib/archive"
 
 | Модуль | Експорти |
 | --- | --- |
-| `core.archive` | `public module tar`, протокол `Archive`, `ArchiveEntry` (та геттери), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, універсальні конструктори (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`) та реекспорти з префіксом `tar_` із `core.archive.tar`. |
+| `core.archive` | `public module tar`, протокол `Archive`, `ArchiveEntry` (та геттери), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, універсальні конструктори (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), реекспорти `TarEntry`/`EntryType`/`TarError` без префікса та реекспорти функцій із префіксом `tar_` із `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (та геттери), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Швидкий старт: створення та сувора перевірка tar-архіву {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -88,9 +88,9 @@ fn unpack_tar_gz(
 
 ## `core.archive.tar` — Записи tar, типи та запис {#core-archive-tar-tar-entries-types-and-writing}
 
-### Запозичені представлення `TarEntry` {#tarentry-borrowed-views}
+### Поля та запозичені представлення `TarEntry` {#tarentry-borrowed-views}
 
-`TarEntry` тримає всі поля приватними, щоб викликачі інспектували шляхи, види та бінарне корисне навантаження за посиланням без копіювання:
+Усі десять полів `TarEntry` (`public path: Text`, `public mode: Int`, `public uid: Maybe<Int>`, `public gid: Maybe<Int>`, `public uname: Text`, `public gname: Text`, `public mtime: Int`, `public entry_type: EntryType`, `public content: List<Byte>`, `public size: Int`) є `public`, а також `TarEntry` надає методи запозиченого представлення, щоб викликачі могли інспектувати шляхи, види та бінарне корисне навантаження за посиланням без копіювання:
 
 | Метод | Тип повернення | Значення |
 | --- | --- | --- |

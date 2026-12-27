@@ -7,7 +7,7 @@ status_detail: "core-tests/action/gauge 具備部分來源 VBC 與原生 LLVM �
 slug: "/zh-tw/docs/stdlib/action"
 locale: "zh-tw"
 canonicalId: "stdlib/action"
-canonicalSha256: "d3e43c04627c3614"
+canonicalSha256: "6db9349b58a5b336"
 ---
 
 # `core.action` — DC 端的 Diakrisis 施行 {#core-action-the-dc-side-diakrisis-enactments}
@@ -137,9 +137,9 @@ CLI 稽核閘道 `verum audit --epsilon` 會列舉每個依原語分組的 `@ena
 ```verum
 @derive(Clone)
 public type Articulation is {
-    framework: Text,
-    citation:  Text,
-    lineage:   Text,
+    public framework: Text,
+    public citation:  Text,
+    public lineage:   Text,
 };
 ```
 
@@ -267,7 +267,7 @@ public type Commutative is protocol {};
 | --- | --- | --- | --- | --- |
 | `monads.pure` | `Pure<A> is Identity(A)` | 是 / `0` | `pure_unit`、`pure_bind`、`pure_strength`、`pure_extract`、`pure_eq` | `PureInt`（`pure_int_unit`、`pure_int_extract`、`pure_int_bind_add`）；`pure_left_identity`、`pure_right_identity`、`pure_associativity`、`pure_commutativity` |
 | `monads.reader` | `Reader<R, A> is { run: async fn(R) -> A }` | 是 / `ω` | `reader_unit`、`reader_ask`、`reader_bind`、`reader_strength`、`reader_run`、`reader_local` | `ReaderAffine`（`reader_affine_unit`、`reader_affine_run`、`reader_affine_bind`）；`reader_left_identity`、`reader_right_identity`、`reader_associativity`、`reader_commutativity` |
-| `monads.writer` | `Writer<W, A> is { value: A, output: W }` | 當 `W` 可交換時 / `ω` | `writer_unit`、`writer_tell`、`writer_bind`、`writer_strength`、`writer_run`、`writer_censor` | `WriterInt`（`writer_int_unit`、`writer_int_bind`）；`writer_left_identity`、`writer_right_identity`、`writer_associativity`、`writer_commutativity_iff_monoid_commutative` |
+| `monads.writer` | `Writer<W, A> is { public value: A, public output: W }` | 當 `W` 可交換時 / `ω` | `writer_unit`、`writer_tell`、`writer_bind`、`writer_strength`、`writer_run`、`writer_censor` | `WriterInt`（`writer_int_unit`、`writer_int_bind`）；`writer_left_identity`、`writer_right_identity`、`writer_associativity`、`writer_commutativity_iff_monoid_commutative` |
 | `monads.state` | `State<S, A> is { run: async fn(S) -> (A, S) }` | 否 / `ω + 1` | `state_unit`、`state_get`、`state_put`、`state_modify`、`state_bind`、`state_strength`、`state_run`、`state_eval`、`state_exec` | `StateRes`（`state_unit_m`、`state_get_m`、`state_put_m`、`state_bind_shift`）；`state_left_identity`、`state_right_identity`、`state_associativity`、`state_is_not_commutative`、`state_requires_sync_under_parallel` |
 | `monads.probability` | `Probability<A> is { support: List<(A, Float)> }` | 是 / `ω` | `prob_unit`、`prob_bernoulli`、`prob_bind`、`prob_strength`、`prob_total_weight`、`prob_float_eq` | 整數基點代數（`prob_unit_weight_bps`、`prob_product_weight_bps`、`prob_mass_mul`）；`prob_left_identity`、`prob_right_identity`、`prob_associativity`、`prob_commutativity`、`prob_normalisation_invariant` |
 | `monads.quantum` | `Quantum<A> is { state_tag: Text, value: A }` | 僅量測前 / `ω` 或 `ω + 1` | `quantum_unit`、`quantum_bind`、`quantum_strength` | `QuantumState`（`q_unit_m`、`q_bind_shift`、`q_project_zero`、`q_dagger_m`）；`quantum_left_identity`、`quantum_right_identity`、`quantum_associativity`、`quantum_tensor_commutativity`、`quantum_sequential_non_commutativity`、`quantum_dagger_compact_structure`、`quantum_cptp_factorisation` |
@@ -338,16 +338,16 @@ public type Dessein is protocol {};
 ```verum
 @derive(Clone)
 public type LazyDesign is {
-    source_locus: Text,
-    target_locus: Text,
-    corec_calls:  List<CorecursiveCall>,
+    public source_locus: Text,
+    public target_locus: Text,
+    public corec_calls:  List<CorecursiveCall>,
 };
 
 public let CUT_ELIM_DEFAULT_DEPTH: Int = 1000;
 
 @derive(Clone)
 public type CutElimVerdict is
-    | Normalised { steps_taken: Int }
+    | Normalised { public steps_taken: Int }
     | DepthExceeded
     | NotBisimilar;
 
@@ -400,10 +400,10 @@ public type AuditVerdict is
   | GaugeMismatch;
 
 public type ConsistencyReport is {
-    epsilon:          Text,
-    declared_count:   Int,
-    consistent_count: Int,
-    divergent_count:  Int,
+    public epsilon:          Text,
+    public declared_count:   Int,
+    public consistent_count: Int,
+    public divergent_count:  Int,
 };
 
 public type CoherenceMonitor is {
@@ -443,7 +443,7 @@ public type CoherenceMonitor is {
 - **結構性平行組合：** `enact_par` 目前與 `compose` 以完全相同的方式合併步驟與活化等級；尚未實作區隔交錯或程序演算（process-calculus）的規範正準化。
 - **具體單子載體：** `Quantum<A>` 目前包裝的是不透明的 `state_tag: Text` 與值載體 `A`，而非複數希爾伯特空間（Hilbert-space）振幅向量、邏輯閘或物理量測原語。`Probability<A>` 僅模型化有限離散支撐集（不支援連續分布；參考測度密度請參閱 `core.math.giry`）。
 - **一階單子定律模型：** `core.action.monads.*` 中已證明的單子定律定理是在可判定的高階載體外的一階載體模型（`PureInt`、`ReaderAffine`、`WriterInt`、`StateRes`、基點質量、`QuantumState`、`ExcModel`、候選計數、`IoTraceModel`）上進行卸載，而非高階外延函式相等性（extensional function equality）。
-- **有界互動證明：** `core.action.ludics_lazy` 中的切消與正交性運作於受 `depth_bound` 限制的有限深度觀察軌跡上，當設計不具生產性或超出深度上限時會回報 `DepthExceeded` / `DepthBoundReached`。
+- **有界互動證明：** `core.action.ludics_lazy` 中的切消與正交性運作於受 `depth_bound` 限制的有限深度觀察軌跡上。當任一設計未通過生產性閘道（`!lazy_design_is_productive(...)`）時會回報 `DepthExceeded` / `DepthBoundReached`；在 `depth_bound` 深度內一致的具生產性軌跡則會回傳 `Normalised { steps_taken: depth_bound }`（`Orthogonal`）。
 
 ## 狀態 {#status}
 

@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll aracılığıyla eşzamansız G/Ç yoklaması platformlar genelinde kısmi kalmaktadır"
 locale: "tr"
 canonicalId: "stdlib/io"
-canonicalSha256: "cdc1562081988706"
+canonicalSha256: "340af108d815fd81"
 slug: "/tr/docs/stdlib/io"
 ---
 
@@ -868,14 +868,16 @@ Nanosaniye zaman aşımlarıyla hazırlık güdümlü kabul (accept), okuma ve y
 ## Yardımcı türler (`protocols.vr` içinde) {#utility-types-in-protocols-vr}
 
 ```verum
-type EmptyReader is ();              // her zaman 0 bayt
-type ByteRepeat is { byte: Byte };   // sonsuza kadar verilen baytı döndürür
-type Sink is ();                     // tüm girdiyi atan yazıcı
+type EmptyReader is ();              // her zaman 0 bayt; Read ve AsyncRead uygular
+type ByteRepeat is { byte: Byte };   // sonsuza kadar verilen baytı döndürür; Read, AsyncRead ve byte(&self) -> Byte uygular
+type Sink is ();                     // tüm girdiyi atan yazıcı; Write ve AsyncWrite uygular
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
+
+`EmptyReader` ve `ByteRepeat` türleri `core.async.io_protocols` içinde `AsyncRead` protokolünü (ve `Sink`, `AsyncWrite` protokolünü) uygular; bu nedenle doğrudan `read_async`, `write_async` ve `flush_async` işlevlerine geçirilebilirler. `ByteRepeat.byte(&self) -> Byte` özel alanı açığa çıkarmadan yapılandırılan baytı okur.
 
 Bellek içi `Cursor<T>`, `core.io.buffer` içinde kurallı olarak
 `public type Cursor<T> is BufferCursor<T>;` biçiminde tanımlanmıştır

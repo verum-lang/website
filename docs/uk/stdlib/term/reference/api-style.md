@@ -4,7 +4,7 @@ title: "Довідник API — стиль"
 description: "Типи Color, Rgb, Hsl, Style, Modifier, Theme та ColorProfile."
 locale: "uk"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9824f7cfec25dee3"
+canonicalSha256: "9b56c44cd66d4ec4"
 slug: "/uk/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "core-tests/term/style/color має лише регресійне покриття під інтерпретатором; набори тестів modifier, theme та profile залишаються неперевіреними."
@@ -114,7 +114,7 @@ Style.reset() -> Style                         // fg/bg/underline_color = Some(C
     .has_bg() -> Bool
 ```
 
-Гіперпосилання OSC 8 прикріплюються до `TextSpan` через `core.term.style.hyperlink`,
+`Style` реалізує `PartialEq`, `Eq` та `Default`. Гіперпосилання OSC 8 прикріплюються до `TextSpan` через `core.term.style.hyperlink`,
 а не до `Style`; див. [Гіперпосилання](#hyperlinks) нижче.
 
 ## `Modifier` {#modifier}
@@ -123,7 +123,7 @@ Style.reset() -> Style                         // fg/bg/underline_color = Some(C
 public type Modifier is { bits: UInt16 };
 ```
 
-Константи: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
+`Modifier` реалізує `PartialEq` та `Eq`. Константи: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
 `Modifier.UNDERLINED`, `Modifier.SLOW_BLINK`, `Modifier.RAPID_BLINK`,
 `Modifier.REVERSED`, `Modifier.HIDDEN`, `Modifier.CROSSED_OUT`,
 `Modifier.OVERLINED`, `Modifier.DOUBLE_UNDERLINED`, `Modifier.CURLY_UNDERLINED`.

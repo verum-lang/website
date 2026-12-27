@@ -19,7 +19,7 @@ status_defects:
     summary: "在解释器下跨休眠（sleep）测量经过的时间并不可靠。请改为直接在两端读取时钟。"
 locale: "zh"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "b59937481b320a7d"
+canonicalSha256: "c6c9e42840b955a6"
 slug: "/zh/docs/stdlib/runtime"
 ---
 
@@ -99,7 +99,7 @@ slug: "/zh/docs/stdlib/runtime"
 
 ## 执行环境 — `runtime.env` {#execution-environment-runtime-env}
 
-`ExecutionEnv.new()` 创建一个不附带分配器、执行器或 I/O 驱动的独立根环境；`root.fork()` 会继承能力绑定、重试策略及已配置的运行时服务，同时为子环境分配新的 ID、代际追踪器、熔断器表和延迟栈。它的四大支柱是 `MemoryContext`（携带 `ExecutionTier`）、`CapabilityContext`、`RecoveryContext`（包含 `RuntimeRestartPolicy`）以及 `ConcurrencyContext`（携带 `EnvIsolationLevel`）。`ExecutionEnv` 提供 `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()` 以及 `cleanup()`（也会由 `Drop` 自动调用）。
+`ExecutionEnv.new()` 创建一个不附带分配器、执行器或 I/O 驱动的独立根环境；`root.fork()` 会继承能力绑定、重试策略及已配置的运行时服务，同时为子环境分配新的 ID、代际追踪器、熔断器表和延迟栈。它的四大支柱是 `MemoryContext`（携带 `ExecutionTier`）、`CapabilityContext`、`RecoveryContext` 以及 `ConcurrencyContext`（携带 `EnvIsolationLevel` 与 `RuntimeRestartPolicy`）。`ExecutionEnv` 提供 `id()`、`parent_id()`、`age_nanos()`、`memory()` / `memory_mut()`、`capabilities()` / `capabilities_mut()`、`error_recovery()` / `error_recovery_mut()`、`concurrency()` / `concurrency_mut()` 以及 `cleanup()`（也会由 `Drop` 自动调用）。
 
 若要将环境作用域限定于同步操作，请调用 `core.runtime.run(operation: fn(&mut ExecutionEnv)) -> Result<(), RuntimeScopeError>`，或实现 `RuntimeOperation` 协议（`fn apply(self, env: &mut ExecutionEnv)`）并将值传入 `run_operation`。进入带作用域的入口会压入一个线程局部上下文帧，并将其帧令牌写入 `RUNTIME_SCOPE_SLOT`（槽位 `12_u8`），因此 `core.runtime.is_initialized()` 可报告调用线程是否处于活跃的运行时作用域内；环境本身作为 `&mut ExecutionEnv` 显式传给回调，而不通过全局环境访问器获取。嵌套调用会压入独立帧并获得各自独立的环境；内部仿射守卫 `RuntimeFrame` 在析构时会弹出帧，从而在解释器下于正常返回与栈展开时均能恢复外层状态。初始化失败与上下文帧错误返回 `RuntimeScopeError`（`Initialization(RuntimeInitError) | Context(SysContextError)`）。原生回调入口在执行自有值复制时可能失败。
 
@@ -266,9 +266,9 @@ public type ChildSpec is {
 };
 
 public type ShutdownStrategy is
-    | Graceful { timeout_ms: UInt32 }   // 取消、等待，超时后强制停止
-    | Brutal   { timeout_ms: UInt32 }   // 极短超时后强制停止
-    | Infinite;                         // 无限等待
+    | Graceful { public timeout_ms: UInt32 }   // 取消、等待，超时后强制停止
+    | Brutal   { public timeout_ms: UInt32 }   // 极短超时后强制停止
+    | Infinite;                                // 无限等待
 ```
 
 `ChildSpec.new(name)` 默认给出 Transient / 5000 ms / 每 60 s 最多 10 次重启 / 优先级 100；`ChildSpec.permanent(name)` 仅在重启策略上有所不同。`ShutdownStrategy.graceful()` 为 5000 ms，`ShutdownStrategy.brutal()` 为 100 ms。
@@ -318,9 +318,10 @@ public type SupervisorStatus is {
 };
 
 public type SupervisorError is
-    | TooManyRestarts { count: Int, window_secs: UInt32 }
+    | TooManyRestarts { public count: Int, public window_secs: UInt32 }
     | ChildNotFound(ChildId)
     | ShuttingDown
+    | ShutdownTimedOut(ChildId)
     | SpawnFailed(Text)
     | ChannelClosed
     | InvalidSpec(Text)
@@ -386,14 +387,14 @@ public type EscalationReason is
 
 ```verum
 public type RecoveryBackoffStrategy is
-    | Fixed       { delay_ms: UInt64 }
-    | Linear      { base_ms: UInt64, increment_ms: UInt64, max_ms: UInt64 }
-    | Exponential { base_ms: UInt64, max_ms: UInt64, multiplier: Int }
+    | Fixed       { public delay_ms: UInt64 }
+    | Linear      { public base_ms: UInt64, public increment_ms: UInt64, public max_ms: UInt64 }
+    | Exponential { public base_ms: UInt64, public max_ms: UInt64, public multiplier: Int }
     | None;                                       // 立即重试
 
 implement RecoveryBackoffStrategy {
-    fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
-    fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // 倍率为 2
+    public fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
+    public fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // 倍率为 2
 }
 
 // 和类型，而非函数类型。
@@ -409,22 +410,22 @@ public type JitterConfig is
     | Full;                            // 0 .. delay
 
 implement JitterConfig {
-    fn apply(&self, delay_ms: UInt64) -> UInt64;
+    public fn apply(&self, delay_ms: UInt64) -> UInt64;
 }
 
 // 配置与策略是两个独立类型：策略对象持有运行时状态。
 public type RuntimeRetryConfig is {
-    max_attempts: Int,
-    backoff:      RecoveryBackoffStrategy,
-    jitter:       JitterConfig,
-    retry_on:     RetryPredicate,
+    public max_attempts: Int,
+    public backoff:      RecoveryBackoffStrategy,
+    public jitter:       JitterConfig,
+    public retry_on:     RetryPredicate,
 };
 
 public type RecoveryRetryPolicy is {
-    config:          RuntimeRetryConfig,
-    current_attempt: Int,               // 已记录的重试次数；从零开始
-    total_retries:   Int,
-    last_error:      Maybe<Text>,
+    public config:          RuntimeRetryConfig,
+    public current_attempt: Int,               // 已记录的重试次数；从零开始
+    public total_retries:   Int,
+    public last_error:      Maybe<Text>,
 };
 ```
 
@@ -441,10 +442,10 @@ public type RecoveryCircuitState is
     | HalfOpen;              // 试探恢复中
 
 public type RecoveryCircuitBreakerConfig is {
-    failure_threshold:  UInt16,
-    required_successes: UInt16,
-    timeout_ms:         UInt32,        // 经过此时间后从 Open -> HalfOpen
-    error_predicate:    ErrorPredicate,
+    public failure_threshold:  UInt16,
+    public required_successes: UInt16,
+    public timeout_ms:         UInt32,        // 经过此时间后从 Open -> HalfOpen
+    public error_predicate:    ErrorPredicate,
 };
 
 public type RecoveryCircuitBreaker is { /* 原子状态 */ };
@@ -475,10 +476,10 @@ public type CircuitBreakerError<E> is
 解释器会对 `pthread_create`、`pthread_join` 和 `pthread_detach`（包括带有显式外部链接名称的声明）报告不支持该操作。它同样拒绝原始的 Linux `clone` 和 `clone3` 系统调用。
 
 ```verum
-public type ThreadId is { /* 不透明类型 */ };
+public type ThreadId is { public id: UInt64 };  // PartialEq, Eq, Hash, Clone, Copy, Debug, Display
 public type Thread   is ();
 
-public type affine ThreadJoinHandle<T> is { /* 不透明类型 */ };
+public type affine ThreadJoinHandle<T> is { /* 私有字段 */ };
 implement<T> ThreadJoinHandle<T> {
     public fn id(&self) -> ThreadId;
     public fn name(&self) -> Maybe<&Text>;
@@ -486,7 +487,10 @@ implement<T> ThreadJoinHandle<T> {
     public fn join(mut self) -> Result<T, ThreadError>;
 }
 
-public type ThreadBuilder is { /* 链式构建器 */ };
+public type ThreadBuilder is {
+    public name: Maybe<Text>,
+    public stack_size: Maybe<Int>,
+};
 
 implement ThreadBuilder {
     public fn new() -> ThreadBuilder;
@@ -605,7 +609,7 @@ public mount core.intrinsics.runtime.tls.{
 
 ```verum
 public type StackAllocator<const SIZE: Int> is { /* 缓冲区 + 碰撞指针栈顶 + 水位线 */ };
-public type StackSavepoint is { top: Int, alloc_count: Int };
+public type StackSavepoint is { public top: Int, public alloc_count: Int };
 public type ArenaAllocator<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> is { /* 分块结构 */ };
 public type PoolAllocator<const BLOCK_SIZE: Int, const BLOCK_COUNT: Int> is { /* 空闲链表 */ };
 // 预设尺寸：TinyStackAllocator (1 KiB) / Small (4) / Medium (16) / Large (64)

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "直譯器單元測試涵蓋 core.cog.manifest 列舉與錯誤變體。封存檔解碼、Ed25519 簽章與 PubGrub 解析的測試套件皆為 unverified，且這些程式庫 API 與宿主 CLI 的 Rust 實作維持獨立。"
 locale: "zh-tw"
 canonicalId: "stdlib/cog"
-canonicalSha256: "3361e87837f72843"
+canonicalSha256: "b5fdbb56f37e9638"
 slug: "/zh-tw/docs/stdlib/cog"
 ---
 
@@ -32,7 +32,7 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
 fn main() {
     let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
     let rendered = inspect_manifest(&toml).unwrap();
-    assert(rendered.contains("demo_service"));
+    assert(rendered.contains(&"demo_service"));
     print("cog manifest round-trip ok\n");
 }
 ```
@@ -59,44 +59,44 @@ public type LanguageProfile is Application | Systems | Research;
 public type GitRevision is Branch(Text) | Tag(Text) | Commit(Text) | Default;
 
 public type DependencySource is
-    | Registry { registry_url: Maybe<Text> }
-    | Path     { rel_path: Text }
-    | Git      { url: Text, revision: GitRevision }
+    | Registry { public registry_url: Maybe<Text> }
+    | Path     { public rel_path: Text }
+    | Git      { public url: Text, public revision: GitRevision }
     | Workspace;
 
 public type DependencySpec is {
-    constraint:       Maybe<SemVerConstraint>,
-    source:           DependencySource,
-    features:         List<Text>,
-    optional:         Bool,
-    default_features: Bool,
+    public constraint:       Maybe<SemVerConstraint>,
+    public source:           DependencySource,
+    public features:         List<Text>,
+    public optional:         Bool,
+    public default_features: Bool,
 };
 
-public type LanguageConfig is { profile: LanguageProfile };
+public type LanguageConfig is { public profile: LanguageProfile };
 
 public type CogIdentity is {
-    name:          CogName,
-    version:       SemVer,
-    authors:       List<Text>,
-    description:   Maybe<Text>,
-    license:       Maybe<Text>,
-    repository:    Maybe<Text>,
-    homepage:      Maybe<Text>,
-    documentation: Maybe<Text>,
-    keywords:      List<Text>,
-    categories:    List<Text>,
-    edition:       Text,
+    public name:          CogName,
+    public version:       SemVer,
+    public authors:       List<Text>,
+    public description:   Maybe<Text>,
+    public license:       Maybe<Text>,
+    public repository:    Maybe<Text>,
+    public homepage:      Maybe<Text>,
+    public documentation: Maybe<Text>,
+    public keywords:      List<Text>,
+    public categories:    List<Text>,
+    public edition:       Text,
 };
 
 public type CogManifest is {
-    cog:                CogIdentity,
-    language:           LanguageConfig,
-    dependencies:       Map<Text, DependencySpec>,
-    dev_dependencies:   Map<Text, DependencySpec>,
-    build_dependencies: Map<Text, DependencySpec>,
-    features:           Map<Text, List<Text>>,
-    default_features:   List<Text>,
-    meta:               ConfigValue,
+    public cog:                CogIdentity,
+    public language:           LanguageConfig,
+    public dependencies:       Map<Text, DependencySpec>,
+    public dev_dependencies:   Map<Text, DependencySpec>,
+    public build_dependencies: Map<Text, DependencySpec>,
+    public features:           Map<Text, List<Text>>,
+    public default_features:   List<Text>,
+    public meta:               ConfigValue,
 };
 ```
 
@@ -116,7 +116,7 @@ public type CogManifest is {
 | --- | --- |
 | `InvalidToml(Text)` | TOML 語法或序列化失敗 |
 | `MissingField(Text)` | 缺少必要表格或欄位（`cog`、`cog.name`、`cog.version`） |
-| `TypeMismatch { field, expected, found }` | 值的 `ConfigValue` 型別錯誤 |
+| `TypeMismatch { public field, public expected, public found }` | 值的 `ConfigValue` 型別錯誤（`ManifestError` 實作 `Display` 與 `Debug`） |
 | `InvalidName(Text)` | 格式錯誤的 cog 名稱 |
 | `InvalidVersion(Text)` | `cog.version` 的 `SemVer.parse` 失敗 |
 | `InvalidConstraint(Text)` | 相依性上的 `SemVerConstraint` 無效 |
@@ -157,10 +157,10 @@ VBCA v1.0 封存檔包含一個 32 位元組的小端序標頭、已儲存的模
 
 | 型別 | 欄位 / 方法 |
 | --- | --- |
-| `ArchiveHeader` | `magic: [Byte; 4]`、`version_major: Int { >= 0, <= 65535 }`、`version_minor: Int { >= 0, <= 65535 }`、`flags: Int { >= 0, <= 4294967295 }`、`module_count: Int { >= 0 }`、`index_offset: Int { >= 0 }`、`index_size: Int { >= 0 }`（`Debug`、`Eq`、`Clone`） |
-| `ModuleEntry` | `name: Text`、`data_offset: Int { >= 0 }`、`data_size: Int { >= 0 }`、`content_hash: UInt64`、`dependencies: List<Int>`（`Debug`、`Eq`、`Clone`） |
+| `ArchiveHeader` | `public magic: [Byte; 4]`、`public version_major: Int { >= 0, <= 65535 }`、`public version_minor: Int { >= 0, <= 65535 }`、`public flags: Int { >= 0, <= 4294967295 }`、`public module_count: Int { >= 0 }`、`public index_offset: Int { >= 0 }`、`public index_size: Int { >= 0 }`（`Debug`、`Eq`、`Clone`） |
+| `ModuleEntry` | `public name: Text`、`public data_offset: Int { >= 0 }`、`public data_size: Int { >= 0 }`、`public content_hash: UInt64`、`public dependencies: List<Int>`（`Debug`、`Eq`、`Clone`） |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`、`sha256(&self) -> &Text`（整個封存檔的 64 字元小寫十六進位 SHA-256）（`Debug`、`Clone`） |
-| `ArchiveError` | `InvalidMagic { expected, found }`、`UnsupportedVersion { major, minor }`、`TruncatedHeader { expected, found }`、`TruncatedIndex { offset, size, total }`、`TruncatedModule { module, offset, size, total }`、`InvalidIndexEncoding(Text)`、`IoFailure(StreamError)`（`Display`、`Debug`） |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`、`UnsupportedVersion { public major, public minor }`、`TruncatedHeader { public expected, public found }`、`TruncatedIndex { public offset, public size, public total }`、`TruncatedModule { public module, public offset, public size, public total }`、`InvalidIndexEncoding(Text)`、`IoFailure(StreamError)`（`Display`、`Debug`） |
 
 ### 封存檔函式 {#archive-functions}
 
@@ -187,13 +187,15 @@ VBCA v1.0 封存檔包含一個 32 位元組的小端序標頭、已儲存的模
 ```verum
 @derive(Serialize, Deserialize, Eq)
 public type CogSignature is {
-    public_key:      Text { self.len() == 64 },   // Ed25519 公鑰（十六進位）
-    signature:       Text { self.len() == 128 },  // Ed25519 簽章（十六進位）
-    manifest_sha256: Text { self.len() == 64 },   // 標準化資訊清單 JSON 的 SHA-256
-    source_sha256:   Text { self.len() == 64 },   // 原始碼封存檔的 SHA-256
-    signed_at:       Rfc3339Time,
+    public_key:      Text { self.len() == 64 },   // 私有；Ed25519 公鑰（十六進位）
+    signature:       Text { self.len() == 128 },  // 私有；Ed25519 簽章（十六進位）
+    manifest_sha256: Text { self.len() == 64 },   // 私有；標準化資訊清單 JSON 的 SHA-256
+    source_sha256:   Text { self.len() == 64 },   // 私有；原始碼封存檔的 SHA-256
+    signed_at:       Rfc3339Time,                 // 私有
 };
 ```
+
+`CogSignature` 亦實作 `Clone`。`CogSignatureError` 實作 `Display` 與 `Debug`。
 
 | `CogSignatureError` 變體 | 意義 |
 | --- | --- |
@@ -201,7 +203,7 @@ public type CogSignature is {
 | `InvalidSignature(Text)` | 十六進位簽章長度錯誤或無效的十六進位字元 |
 | `InvalidManifestHash(Text)` | 格式錯誤的資訊清單摘要 |
 | `InvalidSourceHash(Text)` | 格式錯誤的原始碼摘要 |
-| `HashMismatch { expected, computed }` | 重新計算或提供的摘要與信封不符 |
+| `HashMismatch { public expected, public computed }` | 重新計算或提供的摘要與信封不符 |
 | `SignatureFailed(Ed25519Error)` | 底層 Ed25519 簽署錯誤 |
 | `VerificationFailed` | 密碼學 Ed25519 驗證失敗 |
 | `EncodingError(Text)` | 信封編碼錯誤 |
@@ -215,7 +217,7 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | 針對呼叫端提供的 32 位元組摘要驗證信封，無須重新雜湊輸入位元組 |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | 回傳 `sign_cog` 所簽署的精確 64 位元組串接摘要酬載 |
 
-呼叫端必須獨立驗證 `sig.public_key` 是否屬於經授權的發布者。這些程式庫信封與[原始碼發布協定](../tooling/cog-packages.md#source-archive)彼此獨立。
+呼叫端必須獨立檢查發布者信任度（`CogSignature` 的五個欄位目前皆為私有且沒有公開欄位存取子；請檢視序列化後的信封，或將受信任的公鑰與 `CogSignature` 一併保留）。這些程式庫信封與[原始碼發布協定](../tooling/cog-packages.md#source-archive)彼此獨立。
 
 原始碼：[`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr)。
 
@@ -230,17 +232,17 @@ public type CogSignature is {
 | `PackageName` | `(Text)`（`Eq`、`Hash`、`Clone`、`Debug`、`Display`） | 不透明套件識別碼（裸名稱或 `@scope/name`） |
 | `Bound` | `Included(SemVer)`、`Excluded(SemVer)`、`Unbounded` | 區間端點 |
 | `Interval` | `{ lo: Bound, hi: Bound }` | 單一連續版本區間 |
-| `VersionRange` | `{ intervals: List<Interval> }` | 互斥且不相鄰區間的標準排序清單 |
-| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` | 正向（必須落於 `range` 內）或負向（必須落於 `range` 外）約束 |
-| `Cause` | `Root`、`NoVersions { package, term }`、`DependencyOf { dependent, dependent_version }`、`Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` | 用於產生人類可讀衝突說明的推導樹節點 |
-| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` | 衝突子句（無法同時成立的項之合取） |
-| `Assignment` | `Decision { package, version, level }`、`Derivation { term, level, cause: Heap<Incompatibility> }` | 部分解堆疊中的項目 |
-| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` | 求解器決策與單元傳播推導的運行紀錄 |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` | 由提供者回傳的單一相依邊 |
+| `VersionRange` | `{ public intervals: List<Interval> }` | 互斥且不相鄰區間的標準排序清單 |
+| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` *（私有欄位）* | 正向（必須落於 `range` 內）或負向（必須落於 `range` 外）約束 |
+| `Cause` | `Root`、`NoVersions { package, term }`、`DependencyOf { dependent, dependent_version }`、`Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` *（私有變體欄位）* | 用於產生人類可讀衝突說明的推導樹節點 |
+| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *（私有欄位）* | 衝突子句（無法同時成立的項之合取） |
+| `Assignment` | `Decision { package, version, level }`、`Derivation { term, level, cause: Heap<Incompatibility> }` *（私有變體欄位）* | 部分解堆疊中的項目 |
+| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *（私有欄位）* | 求解器決策與單元傳播推導的運行紀錄 |
+| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *（私有欄位）* | 由提供者回傳的單一相依邊 |
 | `Dependencies` | `Available(List<Dependency>)`、`Unknown`、`Unavailable(Text)` | 針對 `package@version` 的提供者回應 |
-| `ProviderError` | `NetworkError(Text)`、`NotFound { package }`、`Internal(Text)` | 呈現於 `ResolveError.Provider` 內的提供者失敗 |
+| `ProviderError` | `NetworkError(Text)`、`NotFound { package }`、`Internal(Text)`（`Display`、`Debug`） | 呈現於 `ResolveError.Provider` 內的提供者失敗 |
 | `DependencyProvider` | 協定：`async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`、`async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`、預設 `fn priority(&self, &PackageName, &VersionRange) -> Int`（`0`）、預設 `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>`（允許的最高版本） | 純求解器邏輯與套件索引／快取之間的邊界 |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` | 已解析的遞移套件至版本映射（不含根套件） |
+| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *（私有欄位）* | 已解析的遞移套件至版本映射（不含根套件） |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`、`Provider(ProviderError)`（`Display`、`Debug`） | 不可滿足的相依圖或提供者失敗 |
 
 ### 代數與求解器函式 {#algebra-and-solver-functions}
@@ -260,46 +262,19 @@ public type CogSignature is {
 mount core.cog.resolve.{
     DependencyProvider, Dependency, Dependencies, Lockfile,
     PackageName, ProviderError, ResolveError,
-    range_higher_than, resolve,
+    range_higher_than, range_contains, resolve,
 };
 mount core.base.semver.SemVer;
 
-type SimpleProvider is {};
-
-implement DependencyProvider for SimpleProvider {
-    async fn list_versions(&self, package: &PackageName) -> Result<List<SemVer>, ProviderError> {
-        if package.0 == "http" {
-            Result.Ok(List.from([SemVer.new(1, 0, 0), SemVer.new(1, 2, 0)]))
-        } else {
-            Result.Ok(List.new())
-        }
-    }
-
-    async fn get_dependencies(
-        &self,
-        package: &PackageName,
-        _version: &SemVer,
-    ) -> Result<Dependencies, ProviderError> {
-        if package.0 == "app" {
-            Result.Ok(Dependencies.Available(List.from([
-                Dependency {
-                    package: PackageName("http"),
-                    constraint: range_higher_than(SemVer.new(1, 0, 0)),
-                },
-            ])))
-        } else {
-            Result.Ok(Dependencies.Available(List.new()))
-        }
-    }
-}
-
-async fn solve_app() -> Result<Lockfile, ResolveError> {
-    let provider = SimpleProvider {};
-    resolve(&provider, PackageName("app"), SemVer.new(0, 1, 0)).await
+fn check_version_range() {
+    let v1_0 = SemVer.parse(&"1.0.0").unwrap();
+    let v1_2 = SemVer.parse(&"1.2.0").unwrap();
+    let range = range_higher_than(v1_0);
+    assert(range_contains(&range, &v1_2));
 }
 ```
 
-`Dependency` 僅攜帶套件名稱與 `VersionRange`：功能（feature）統一與 dev-dependency 過濾必須由呼叫端在產生邊之前先行套用，且 `Lockfile` 不會擷取或驗證封存檔位元組。
+請注意，`Dependency.{package, constraint}` 與 `Lockfile.packages` 在 `core/cog/resolve.vr` 中目前為模組私有欄位（且尚未提供公開建構子或存取子），因此在這些欄位或存取子公開之前，外部 `DependencyProvider` 實作尚無法建構 `Dependency` 字面值或檢視 `Lockfile.packages`。`Dependency` 僅攜帶套件名稱與 `VersionRange`：功能（feature）統一與 dev-dependency 過濾必須由呼叫端在產生邊之前先行套用，且 `Lockfile` 不會擷取或驗證封存檔位元組。
 
 原始碼：[`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr)。
 

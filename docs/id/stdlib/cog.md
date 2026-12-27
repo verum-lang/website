@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Uji unit interpreter mencakup enum dan varian galat core.cog.manifest. Dekode arsip, penandatanganan Ed25519, dan resolusi PubGrub memiliki suite yang belum terverifikasi, dan API pustaka ini tetap terpisah dari implementasi Rust milik CLI host."
 locale: "id"
 canonicalId: "stdlib/cog"
-canonicalSha256: "3361e87837f72843"
+canonicalSha256: "b5fdbb56f37e9638"
 slug: "/id/docs/stdlib/cog"
 ---
 
@@ -40,7 +40,7 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
 fn main() {
     let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
     let rendered = inspect_manifest(&toml).unwrap();
-    assert(rendered.contains("demo_service"));
+    assert(rendered.contains(&"demo_service"));
     print("cog manifest round-trip ok\n");
 }
 ```
@@ -69,44 +69,44 @@ public type LanguageProfile is Application | Systems | Research;
 public type GitRevision is Branch(Text) | Tag(Text) | Commit(Text) | Default;
 
 public type DependencySource is
-    | Registry { registry_url: Maybe<Text> }
-    | Path     { rel_path: Text }
-    | Git      { url: Text, revision: GitRevision }
+    | Registry { public registry_url: Maybe<Text> }
+    | Path     { public rel_path: Text }
+    | Git      { public url: Text, public revision: GitRevision }
     | Workspace;
 
 public type DependencySpec is {
-    constraint:       Maybe<SemVerConstraint>,
-    source:           DependencySource,
-    features:         List<Text>,
-    optional:         Bool,
-    default_features: Bool,
+    public constraint:       Maybe<SemVerConstraint>,
+    public source:           DependencySource,
+    public features:         List<Text>,
+    public optional:         Bool,
+    public default_features: Bool,
 };
 
-public type LanguageConfig is { profile: LanguageProfile };
+public type LanguageConfig is { public profile: LanguageProfile };
 
 public type CogIdentity is {
-    name:          CogName,
-    version:       SemVer,
-    authors:       List<Text>,
-    description:   Maybe<Text>,
-    license:       Maybe<Text>,
-    repository:    Maybe<Text>,
-    homepage:      Maybe<Text>,
-    documentation: Maybe<Text>,
-    keywords:      List<Text>,
-    categories:    List<Text>,
-    edition:       Text,
+    public name:          CogName,
+    public version:       SemVer,
+    public authors:       List<Text>,
+    public description:   Maybe<Text>,
+    public license:       Maybe<Text>,
+    public repository:    Maybe<Text>,
+    public homepage:      Maybe<Text>,
+    public documentation: Maybe<Text>,
+    public keywords:      List<Text>,
+    public categories:    List<Text>,
+    public edition:       Text,
 };
 
 public type CogManifest is {
-    cog:                CogIdentity,
-    language:           LanguageConfig,
-    dependencies:       Map<Text, DependencySpec>,
-    dev_dependencies:   Map<Text, DependencySpec>,
-    build_dependencies: Map<Text, DependencySpec>,
-    features:           Map<Text, List<Text>>,
-    default_features:   List<Text>,
-    meta:               ConfigValue,
+    public cog:                CogIdentity,
+    public language:           LanguageConfig,
+    public dependencies:       Map<Text, DependencySpec>,
+    public dev_dependencies:   Map<Text, DependencySpec>,
+    public build_dependencies: Map<Text, DependencySpec>,
+    public features:           Map<Text, List<Text>>,
+    public default_features:   List<Text>,
+    public meta:               ConfigValue,
 };
 ```
 
@@ -126,7 +126,7 @@ public type CogManifest is {
 | --- | --- |
 | `InvalidToml(Text)` | Kegagalan sintaksis atau serialisasi TOML |
 | `MissingField(Text)` | Tabel atau bidang wajib tidak ada (`cog`, `cog.name`, `cog.version`) |
-| `TypeMismatch { field, expected, found }` | Nilai bertipe `ConfigValue` yang salah |
+| `TypeMismatch { public field, public expected, public found }` | Nilai bertipe `ConfigValue` yang salah (`ManifestError` mengimplementasikan `Display` dan `Debug`) |
 | `InvalidName(Text)` | Nama cog cacat |
 | `InvalidVersion(Text)` | Kegagalan `SemVer.parse` pada `cog.version` |
 | `InvalidConstraint(Text)` | `SemVerConstraint` tidak valid pada dependensi |
@@ -173,10 +173,10 @@ diikuti indeks modul 32-bit. Penulis v1.0 lama membiarkan `index_size` bernilai
 
 | Tipe | Bidang / Metode |
 | --- | --- |
-| `ArchiveHeader` | `magic: [Byte; 4]`, `version_major: Int { >= 0, <= 65535 }`, `version_minor: Int { >= 0, <= 65535 }`, `flags: Int { >= 0, <= 4294967295 }`, `module_count: Int { >= 0 }`, `index_offset: Int { >= 0 }`, `index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
-| `ModuleEntry` | `name: Text`, `data_offset: Int { >= 0 }`, `data_size: Int { >= 0 }`, `content_hash: UInt64`, `dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
+| `ArchiveHeader` | `public magic: [Byte; 4]`, `public version_major: Int { >= 0, <= 65535 }`, `public version_minor: Int { >= 0, <= 65535 }`, `public flags: Int { >= 0, <= 4294967295 }`, `public module_count: Int { >= 0 }`, `public index_offset: Int { >= 0 }`, `public index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
+| `ModuleEntry` | `public name: Text`, `public data_offset: Int { >= 0 }`, `public data_size: Int { >= 0 }`, `public content_hash: UInt64`, `public dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (heksadesimal huruf kecil 64-karakter SHA-256 dari seluruh arsip) (`Debug`, `Clone`) |
-| `ArchiveError` | `InvalidMagic { expected, found }`, `UnsupportedVersion { major, minor }`, `TruncatedHeader { expected, found }`, `TruncatedIndex { offset, size, total }`, `TruncatedModule { module, offset, size, total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
 
 ### Fungsi arsip {#archive-functions}
 
@@ -208,13 +208,15 @@ ditandatangani.
 ```verum
 @derive(Serialize, Deserialize, Eq)
 public type CogSignature is {
-    public_key:      Text { self.len() == 64 },   // Kunci publik Ed25519 (heksadesimal)
-    signature:       Text { self.len() == 128 },  // Tanda tangan Ed25519 (heksadesimal)
-    manifest_sha256: Text { self.len() == 64 },   // SHA-256 dari JSON manifes kanonis
-    source_sha256:   Text { self.len() == 64 },   // SHA-256 dari arsip sumber
-    signed_at:       Rfc3339Time,
+    public_key:      Text { self.len() == 64 },   // privat; kunci publik Ed25519 (heksadesimal)
+    signature:       Text { self.len() == 128 },  // privat; tanda tangan Ed25519 (heksadesimal)
+    manifest_sha256: Text { self.len() == 64 },   // privat; SHA-256 dari JSON manifes kanonis
+    source_sha256:   Text { self.len() == 64 },   // privat; SHA-256 dari arsip sumber
+    signed_at:       Rfc3339Time,                 // privat
 };
 ```
+
+`CogSignature` juga mengimplementasikan `Clone`. `CogSignatureError` mengimplementasikan `Display` dan `Debug`.
 
 | Varian `CogSignatureError` | Makna |
 | --- | --- |
@@ -222,7 +224,7 @@ public type CogSignature is {
 | `InvalidSignature(Text)` | Tanda tangan heksadesimal salah panjang atau bukan heksadesimal valid |
 | `InvalidManifestHash(Text)` | Digest manifes cacat |
 | `InvalidSourceHash(Text)` | Digest sumber cacat |
-| `HashMismatch { expected, computed }` | Digest yang dihitung ulang atau dipasok tidak cocok dengan amplop |
+| `HashMismatch { public expected, public computed }` | Digest yang dihitung ulang atau dipasok tidak cocok dengan amplop |
 | `SignatureFailed(Ed25519Error)` | Galat penandatanganan Ed25519 yang mendasari |
 | `VerificationFailed` | Verifikasi kriptografis Ed25519 gagal |
 | `EncodingError(Text)` | Galat pengkodean amplop |
@@ -236,8 +238,10 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | Memverifikasi amplop terhadap digest 32-byte yang dipasok pemanggil tanpa meng-hash ulang byte masukan |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | Mengembalikan muatan digest tergabung tepat 64-byte yang ditandatangani oleh `sign_cog` |
 
-Pemanggil harus memverifikasi secara independen bahwa `sig.public_key` milik
-penerbit yang berwenang. Amplop pustaka ini berbeda dari
+Pemanggil harus memeriksa kepercayaan penerbit secara independen (kelima bidang
+`CogSignature` saat ini bersifat privat tanpa getter bidang publik; periksa
+amplop yang diserialisasikan atau simpan kunci publik tepercaya bersama
+`CogSignature`). Amplop pustaka ini berbeda dari
 [protokol publikasi sumber](../tooling/cog-packages.md#source-archive).
 
 Sumber: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
@@ -256,17 +260,17 @@ terstruktur.
 | `PackageName` | `(Text)` (`Eq`, `Hash`, `Clone`, `Debug`, `Display`) | Pengidentifikasi paket opak (polos atau `@scope/name`) |
 | `Bound` | `Included(SemVer)`, `Excluded(SemVer)`, `Unbounded` | Titik ujung interval |
 | `Interval` | `{ lo: Bound, hi: Bound }` | Satu interval versi yang berdampingan |
-| `VersionRange` | `{ intervals: List<Interval> }` | Daftar terurut kanonis dari interval yang saling lepas dan tidak bersebelahan |
-| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` | Batasan positif (harus berada di `range`) atau negatif (harus di luar `range`) |
-| `Cause` | `Root`, `NoVersions { package, term }`, `DependencyOf { dependent, dependent_version }`, `Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` | Simpul pohon derivasi untuk penjelasan konflik yang dapat dibaca manusia |
-| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` | Klausa konflik (konjungsi suku yang tidak dapat berlaku bersamaan) |
-| `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` | Entri dalam tumpukan solusi parsial |
-| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` | Catatan berjalan atas keputusan pemecah dan derivasi propagasi unit |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` | Satu sisi dependensi yang dikembalikan oleh penyedia |
+| `VersionRange` | `{ public intervals: List<Interval> }` | Daftar terurut kanonis dari interval yang saling lepas dan tidak bersebelahan |
+| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` *(bidang privat)* | Batasan positif (harus berada di `range`) atau negatif (harus di luar `range`) |
+| `Cause` | `Root`, `NoVersions { package, term }`, `DependencyOf { dependent, dependent_version }`, `Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` *(bidang varian privat)* | Simpul pohon derivasi untuk penjelasan konflik yang dapat dibaca manusia |
+| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *(bidang privat)* | Klausa konflik (konjungsi suku yang tidak dapat berlaku bersamaan) |
+| `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` *(bidang varian privat)* | Entri dalam tumpukan solusi parsial |
+| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *(bidang privat)* | Catatan berjalan atas keputusan pemecah dan derivasi propagasi unit |
+| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *(bidang privat)* | Satu sisi dependensi yang dikembalikan oleh penyedia |
 | `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | Respons penyedia untuk `package@version` |
-| `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` | Kegagalan penyedia yang dimunculkan di dalam `ResolveError.Provider` |
+| `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` (`Display`, `Debug`) | Kegagalan penyedia yang dimunculkan di dalam `ResolveError.Provider` |
 | `DependencyProvider` | Protokol: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, bawaan `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), bawaan `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (tertinggi yang diizinkan) | Batas antara logika pemecah murni dan indeks/tembolok paket |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` | Peta paket-ke-versi transitif yang terselesaikan (tidak termasuk akar) |
+| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *(bidang privat)* | Peta paket-ke-versi transitif yang terselesaikan (tidak termasuk akar) |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | Graf dependensi tak terpenuhi atau kegagalan penyedia |
 
 ### Aljabar dan fungsi pemecah {#algebra-and-solver-functions}
@@ -289,45 +293,23 @@ menghasilkan satu interval tunggal per preseden berbeda yang diterima oleh
 mount core.cog.resolve.{
     DependencyProvider, Dependency, Dependencies, Lockfile,
     PackageName, ProviderError, ResolveError,
-    range_higher_than, resolve,
+    range_higher_than, range_contains, resolve,
 };
 mount core.base.semver.SemVer;
 
-type SimpleProvider is {};
-
-implement DependencyProvider for SimpleProvider {
-    async fn list_versions(&self, package: &PackageName) -> Result<List<SemVer>, ProviderError> {
-        if package.0 == "http" {
-            Result.Ok(List.from([SemVer.new(1, 0, 0), SemVer.new(1, 2, 0)]))
-        } else {
-            Result.Ok(List.new())
-        }
-    }
-
-    async fn get_dependencies(
-        &self,
-        package: &PackageName,
-        _version: &SemVer,
-    ) -> Result<Dependencies, ProviderError> {
-        if package.0 == "app" {
-            Result.Ok(Dependencies.Available(List.from([
-                Dependency {
-                    package: PackageName("http"),
-                    constraint: range_higher_than(SemVer.new(1, 0, 0)),
-                },
-            ])))
-        } else {
-            Result.Ok(Dependencies.Available(List.new()))
-        }
-    }
-}
-
-async fn solve_app() -> Result<Lockfile, ResolveError> {
-    let provider = SimpleProvider {};
-    resolve(&provider, PackageName("app"), SemVer.new(0, 1, 0)).await
+fn check_version_range() {
+    let v1_0 = SemVer.parse(&"1.0.0").unwrap();
+    let v1_2 = SemVer.parse(&"1.2.0").unwrap();
+    let range = range_higher_than(v1_0);
+    assert(range_contains(&range, &v1_2));
 }
 ```
 
+Perhatikan bahwa `Dependency.{package, constraint}` dan `Lockfile.packages`
+saat ini memiliki bidang privat-modul di `core/cog/resolve.vr` (belum ada
+konstruktor/getter publik), sehingga implementasi `DependencyProvider` eksternal
+tidak dapat mengonstruksi literal `Dependency` maupun memeriksa
+`Lockfile.packages` hingga bidang atau pengakses tersebut dijadikan publik.
 `Dependency` hanya membawa nama paket dan `VersionRange`: penyatuan fitur dan
 penyaringan dev-dependensi harus diterapkan oleh pemanggil sebelum
 menghasilkan sisi, dan `Lockfile` tidak mengambil atau memverifikasi byte

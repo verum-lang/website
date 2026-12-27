@@ -6,7 +6,7 @@ status: partial
 status_detail: "As suítes de HPACK, tabela estática, códigos de erro e FSM de stream são estáveis no interpretador; a decodificação de carga útil de quadros é parcial e a suíte de integração agregada é regression-only."
 locale: "pt-br"
 canonicalId: "stdlib/http2"
-canonicalSha256: "881706d3cc76697a"
+canonicalSha256: "f0b3f7f2863f8d45"
 slug: "/pt-br/docs/stdlib/http2"
 ---
 
@@ -26,7 +26,7 @@ Implementação em Verum puro de HTTP/2 (RFC 7540 / RFC 9113) e seu formato irm�
 
 | Submódulo | Finalidade |
 | --- | --- |
-| `core.net.http2` (`mod`) | `PREFACE` (mágico de 24 bytes) e reexportações diretas da superfície pública abaixo |
+| `core.net.http2` (`mod`) | `PREFACE` (mágico de 24 bytes) e reexportações dos tipos principais de enquadramento, SETTINGS, codificador/decodificador HPACK, FSM de stream e erro (monte os submódulos diretamente para `StreamEvent`, `PriorityData`, constantes de settings, `Http2DynamicTable`, `huffman` e `static_table`) |
 | `core.net.http2.error` | Variante com tag de escopo `Http2Error`, `ErrorCode` com todas as 14 constantes da RFC §7, `connection_error`, `stream_error` |
 | `core.net.http2.frame` | `FrameHeader`, ADT tipado `Http2Frame`, `FrameType`, `FrameFlags`, `PriorityData`, `encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`, `SettingId`, padrões da RFC §6.5.2, `apply` com verificação de limites |
@@ -45,8 +45,10 @@ mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
 
 fn main() {
     let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new(":method", "GET"));
     let mut block: List<Byte> = List.new();
-    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+    enc.encode(&headers, &mut block);
 
     let mut dec = HpackDecoder.new();
     let decoded = dec.decode(block.as_slice()).unwrap();
@@ -67,14 +69,19 @@ Toda conexão HTTP/2 começa com o cliente transmitindo exatamente estes 24 byte
 
 ```verum
 mount core.net.http2.{PREFACE, Http2Error};
+mount core.net.tcp.TcpStream;
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
-stream.write_all(&PREFACE).await?;
-
-let mut got: [Byte; 24] = [0; 24];
-read_exact(&mut stream, &mut got).await?;
-if got != PREFACE {
-    return Result.Err(Http2Error.BadClientPreface);
+// Em TcpStream use write_all_bytes(&PREFACE).await (TlsStream expõe async write_all).
+// O auxiliar read_exact_24 lê 24 bytes do transporte e mapeia erros de E/S para Http2Error.IoFailure.
+async fn exchange_preface(stream: &mut TcpStream) -> Result<(), Http2Error> {
+    stream.write_all_bytes(&PREFACE[..]).await
+        .map_err(|e| Http2Error.IoFailure(f"{e}"))?;
+    let got: [Byte; 24] = read_exact_24(stream).await?;
+    if got != PREFACE {
+        return Result.Err(Http2Error.BadClientPreface);
+    }
+    Result.Ok(())
 }
 ```
 
@@ -92,7 +99,7 @@ flowchart LR
     F --> M[Despachar por variante]
 ```
 
-Um laço de quadros mínimo:
+Um laço de quadros mínimo (onde `read_exact_9`, `read_exact_owned` e `send_settings_ack` são auxiliares de transporte que mapeiam erros de E/S para `Http2Error.IoFailure`):
 
 ```verum
 mount core.net.tcp.{TcpStream};
@@ -105,8 +112,7 @@ async fn run_frame_loop(
     mut settings: Settings,
 ) -> Result<(), Http2Error> {
     loop {
-        let mut hdr_buf: [Byte; 9] = [0; 9];
-        read_exact(&mut stream, &mut hdr_buf).await?;
+        let hdr_buf: [Byte; 9] = read_exact_9(&mut stream).await?;
         let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
@@ -121,8 +127,11 @@ async fn run_frame_loop(
         match frame {
             Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
-                    for (id, value) in params.iter() {
-                        settings.apply(*id, *value)?;
+                    let mut i: Int = 0;
+                    while i < params.len() {
+                        let (id, value) = params[i];
+                        settings.apply(id, value)?;
+                        i = i + 1;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
@@ -160,7 +169,7 @@ async fn run_frame_loop(
 | `ContinuationFrame` | `0x9` | Fragmento de continuação de `HEADERS` / `PUSH_PROMISE` | stream ≠ 0 |
 | `UnknownFrame` | `> 0x9` | Quadro de extensão não reconhecido preservado em forma bruta | qualquer ID de 31 bits válido |
 
-Um quadro que chega em um ID de stream incorreto aparece como `Http2Error.ConnectionError` com `ErrorCode.PROTOCOL_ERROR` — conforme a RFC 9113 §5.1, `stream 0` é reservado para quadros de escopo de conexão e não pode transportar dados de requisição ou resposta. `Http2Frame.encode(&self, out: &mut List<Byte>)` valida IDs de stream, limites de carga útil e dependências de prioridade antes de acrescentar quaisquer bytes a `out`.
+Um quadro que chega em um ID de stream incorreto aparece como `Http2Error.ConnectionError` com `ErrorCode.PROTOCOL_ERROR` — conforme a RFC 9113 §5.1, `stream 0` é reservado para quadros de escopo de conexão e não pode transportar dados de requisição ou resposta. `Http2Frame.encode(&self, out: &mut List<Byte>) -> Result<(), Http2Error>` valida IDs de stream, limites de carga útil e dependências de prioridade antes de acrescentar quaisquer bytes a `out`.
 
 ## `SettingId` e `Settings` {#settingid-and-settings}
 
@@ -229,7 +238,7 @@ O decodificador retorna os campos na ordem de transmissão. `name()` e `value()`
 
 ### Dimensionamento da tabela dinâmica {#dynamic-table-sizing}
 
-A tabela dinâmica começa em `DEFAULT_HEADER_TABLE_SIZE = 4096` bytes. Quando o `SETTINGS` do par anuncia um `HEADER_TABLE_SIZE` diferente, o decodificador redimensiona imediatamente (§6.3). O codificador agenda um redimensionamento via `schedule_resize(new_max)`, emitindo uma atualização de tamanho §6.3 antes do próximo bloco de cabeçalhos codificado.
+A tabela dinâmica começa em `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE = 4096` bytes. Chamar `decoder.set_max_table_size(size)` atualiza o teto permitido e encolhe imediatamente a tabela quando `size` é menor que o limite atual da tabela; o aumento do tamanho ativo da tabela ocorre quando o par emite uma instrução de atualização de tamanho da tabela dinâmica §6.3 em um bloco de cabeçalhos. O codificador agenda um redimensionamento via `schedule_resize(new_max)`, emitindo uma atualização de tamanho §6.3 antes do próximo bloco de cabeçalhos codificado.
 
 Cada entrada custa `name.len() + value.len() + 32` bytes. Inserir uma entrada maior que o tamanho máximo atual limpa a tabela dinâmica enquanto ainda emite o campo de cabeçalho decodificado.
 
@@ -291,8 +300,8 @@ Ambos retornam `Maybe.None` quando o espaço de IDs de 31 bits (`0x7FFFFFFF`) se
 
 ```verum
 public type Http2Error is
-    | ConnectionError { code: ErrorCode, reason: Text }
-    | StreamError { stream_id: UInt32, code: ErrorCode, reason: Text }
+    | ConnectionError { public code: ErrorCode, public reason: Text }
+    | StreamError { public stream_id: UInt32, public code: ErrorCode, public reason: Text }
     | NeedMore
     | BadClientPreface
     | MalformedFrame(Text)

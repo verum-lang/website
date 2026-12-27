@@ -214,8 +214,8 @@ public const BIGINT_BASE: Int = 1_000_000_000;
 public const BIGINT_DIGITS_PER_CHUNK: Int = 9;
 
 public type BigInt is {
-    sign:   Bool,       // true iff negative; zero always has sign = false
-    digits: List<Int>,  // little-endian base-10^9 chunks
+    public sign:   Bool,       // true iff negative; zero always has sign = false
+    public digits: List<Int>,  // little-endian base-10^9 chunks
 };
 
 public type BigIntError is
@@ -415,7 +415,7 @@ fn modular_example() {
     assert(root.mul(&root).rem(&p).unwrap().eq(&BigInt.from_int(10)));
 
     // Deterministic Miller-Rabin check
-    let witnesses = [
+    let witnesses: List<BigInt> = [
         BigInt.from_int(2), BigInt.from_int(3),
         BigInt.from_int(5), BigInt.from_int(7),
     ];

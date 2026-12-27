@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/control/continuation 在 CcTerm 建構、自由變數分析、避免捕捉的代換、小步歸約、正規化與 alpha-等價上具備僅限迴歸的直譯器涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/control"
-canonicalSha256: "801dc70ad2e96bd6"
+canonicalSha256: "b9a7667de54808ab"
 slug: "/zh-tw/docs/stdlib/control"
 ---
 
@@ -81,7 +81,7 @@ public fn cc_reset(m: CcTerm) -> CcTerm;                     // reset M
 public fn cc_shift(binder: Text, body: CcTerm) -> CcTerm;    // shift k. M
 ```
 
-建議優先使用智慧建構子而非原始變體建構子——它們會為您處理 `Heap<T>` 的包裝。
+請使用智慧建構子而非原始變體字面值：`CcTerm` 各變體的所有欄位在 `core.control.continuation` 中皆為模組私有，且智慧建構子會負責處理 `Heap<T>` 包裝。
 
 ## 述詞 {#predicates}
 
@@ -146,59 +146,53 @@ reset (E[shift k. M])      ↦ reset (M[k := λx. reset E[x]]) (shift-capture)
 
 ## 編碼控制運算子 {#encoding-control-operators}
 
+下方三個模式說明了項代數中標準的 shift/reset 編碼方式。請注意，`cc_step` 的小步歸約器目前僅在直接位於 `Reset` 底下時觸發 shift-capture（`reset (shift k. M) ↦ reset (M[k := λx. reset x])`），並對 `App(Lam, arg)` 採用傳名呼叫（call-by-name）β-歸約，而非跨越任意周圍求值上下文 `E[...]` 提升 `shift`。
+
 ### `yield`（單次捕捉） {#yield-one-shot-capture}
 
-產生一次值並隨後恢復執行的產生器：
+直接在 `reset` 底下使用 `shift` 的項會呼叫 `k` 一次，以產出值恢復執行：
 
 ```verum
-// reset ( ... shift k. (yield_value, k) ... )
+// reset (shift k. k "yield-value")
 let producer =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_app(cc_var("consume"), cc_var("x"))),
-            cc_shift("k", cc_const("yield-value"))
-        )
+        cc_shift("k", cc_app(cc_var("k"), cc_const("yield-value")))
     );
 ```
 
-歸約之後，`k` 會繫結至被捕捉的延續；產生器產出的值為 `"yield-value"`，而以新輸入呼叫 `k` 即可驅動產生器繼續前進。
+在 `cc_normalise(producer, 100)` 底下，`k` 會繫結至 `λx. reset x`，而該項會乾淨地歸約為 `cc_const("yield-value")`。
 
 ### 例外處理（零次捕捉） {#exception-handling-zero-shot-capture}
 
-忽略被捕捉延續的例外機制：
+進行中止的 `shift` 會忽略被捕捉的延續 `k`：
 
 ```verum
-// reset ( ... shift k. handler ... )     （捨棄 k）
+// reset (shift k. "error!")   （主體忽略 k）
 let with_exception =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_var("use_result")),
-            cc_shift("k",
-                cc_const("error!")          // 主體忽略 k
+        cc_shift("k", cc_const("error!"))
+    );
+```
+
+因為未使用 `k`，被捕捉的延續會被捨棄，且 `cc_normalise(with_exception, 100)` 會直接歸約為 `cc_const("error!")`。
+
+### 非確定性選擇（多次捕捉） {#non-deterministic-choice-multi-shot-capture}
+
+```verum
+// reset (shift k. pair (k "left") (k "right"))
+let non_det =
+    cc_reset(
+        cc_shift("k",
+            cc_app(
+                cc_app(cc_var("pair"),
+                       cc_app(cc_var("k"), cc_const("left"))),
+                cc_app(cc_var("k"), cc_const("right"))
             )
         )
     );
 ```
 
-因為未使用 `k`，周圍的計算會被**中止**，並以 `shift` 主體的值取代。這正是 `throw` 與 `try/recover` 在延續傳遞語意（continuation-passing semantics）中去語法糖（desugar）的方式。
-
-### 非確定性選擇（多次捕捉） {#non-deterministic-choice-multi-shot-capture}
-
-```verum
-// shift k. (k "left", k "right")
-let choice_body =
-    cc_shift("k",
-        cc_app(
-            cc_app(cc_var("pair"),
-                   cc_app(cc_var("k"), cc_const("left"))),
-            cc_app(cc_var("k"), cc_const("right"))
-        )
-    );
-
-let non_det = cc_reset(cc_app(cc_var("consume"), choice_body));
-```
-
-延續 `k` 被呼叫了兩次。結果是延續分別針對兩個輸入所產生的結果配對——即經典的天使式非確定性（angelic non-determinism）。
+延續 `k` 在 `shift` 主體中被呼叫兩次，將兩個分支（`k "left"` 與 `k "right"`）歸約為 `pair` 的引數。
 
 ## 為何 Verum 將其作為程式庫而非語言特性提供 {#why-verum-ships-this-as-a-library-not-a-language-feature}
 
@@ -229,7 +223,7 @@ public fn cc_alpha_eq(a: CcTerm, b: CcTerm) -> Bool;
 
 - `cc_step` 會在 `App` 頂層觸發 β-歸約、在 `Reset` 內部觸發值規則與立即 `Shift` 規則，並在同餘結構底下進行歸約（於 `App` 的函式頭與引數底下，以及於 `Reset` 的主體底下）。任何位於 `Reset` 之外的 `Shift` 皆會卡住（stuck）——這符合定界控制的操作語意。
 - 立即 shift 規則中被捕捉的延續會具現化（reify）為 `λx. reset x`，其中 `x` 為全新變數（選擇方式保證不會遮蔽 `body` 內的自由變數）。
-- `cc_normalise(t, gas)` 會在硬性的步驟預算內執行歸約直到抵達固定點，並回傳 `(final, steps_used)`。若 `steps_used < gas`，表示已到達正規形式（normal form）。
+- `cc_normalise(t, gas)` 會在硬性的步驟預算內執行歸約直到抵達固定點，並回傳 `(final, steps_used)`。`steps_used < gas` 保證已到達正規形式（若剛好在第 `gas` 步才到達正規形式，則會回傳 `steps_used == gas`）。
 - `cc_alpha_eq` 透過追蹤作用域的並行走訪，在一致重新命名 `Lam` / `Shift` 繫結詞的意義下比較兩個項，作法類似 [`cbpv_alpha_eq`](/zh-tw/docs/stdlib/eval)。
 
 ```verum

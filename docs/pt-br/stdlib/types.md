@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds está completo sob o interpretador; core-tests/types/qtt e core-tests/types/two_level possuem cobertura apenas de regressão sobre as superfícies de dados QTT e 2LTT."
 locale: "pt-br"
 canonicalId: "stdlib/types"
-canonicalSha256: "1a54037d22be3554"
+canonicalSha256: "f99f1bdccc8efe5f"
 slug: "/pt-br/docs/stdlib/types"
 ---
 
@@ -95,21 +95,21 @@ parâmetros de ordem superior.
 
 ```verum
 public type affine Kind is
-    | KType                                                     // *
-    | KConstraint                                               // o kind de restrição de protocolo
-    | KArrow { domain: Shared<Kind>, codomain: Shared<Kind> }   // K₁ → K₂
-    | KVar { name: Text };                                      // κ, quantificável
+    | KType                                                                   // *
+    | KConstraint                                                             // o kind de restrição de protocolo
+    | KArrow { public domain: Shared<Kind>, public codomain: Shared<Kind> }   // K₁ → K₂
+    | KVar { public name: Text };                                             // κ, quantificável
 
 public type KindError is
-    | Mismatch        { lhs: Kind, rhs: Kind }
-    | OccursCheck     { var: Text, in_kind: Kind }
-    | OverApplication { kind: Kind, arg: Kind };
+    | Mismatch        { public lhs: Kind, public rhs: Kind }
+    | OccursCheck     { public var: Text, public in_kind: Kind }
+    | OverApplication { public kind: Kind, public arg: Kind };
 
-public type KindSubst is { entries: Map<Text, Kind> };
+public type KindSubst is { public entries: Map<Text, Kind> };
 
 public type KindApplication is {
-    result: Kind,
-    bindings: KindSubst,
+    public result: Kind,
+    public bindings: KindSubst,
 };
 
 public fn k_type() -> Kind;
@@ -211,7 +211,7 @@ public type Quantity is
     | Zero                            // apagado (apenas em tempo de compilação)
     | One                             // exatamente uma vez em tempo de execução
     | Many                            // reutilização irrestrita
-    | AtMost { n: Int{>= 0} };        // afim (no máximo n usos)
+    | AtMost { public n: Int{>= 0} }; // afim (no máximo n usos)
 
 public const QTT_SATURATION: Int = 1 << 30;
 
@@ -255,9 +255,9 @@ em `AtMost.n` nunca sofra overflow.
 ### Rastreamento de uso {#usage-tracking}
 
 ```verum
-public type UsageCount is { runtime: Int{>= 0} };
-public type TrackedBinding is { name: Text, declared: Quantity };
-public type UsageMap is { counts: Map<Text, Int> };
+public type UsageCount is { public runtime: Int{>= 0} };
+public type TrackedBinding is { public name: Text, public declared: Quantity };
+public type UsageMap is { public counts: Map<Text, Int> };
 
 public fn usage_empty() -> UsageMap;
 public fn record_use(usage: &mut UsageMap, name: Text);
@@ -266,9 +266,9 @@ public fn merge_sequential(a: &UsageMap, b: &UsageMap) -> UsageMap;
 public fn merge_branches_max(a: &UsageMap, b: &UsageMap) -> UsageMap;
 
 public type QttViolation is
-    | OverUse  { binding: Text, observed: Int, declared: Quantity }
-    | UnderUse { binding: Text, declared: Quantity }
-    | ErasedUsedAtRuntime { binding: Text };
+    | OverUse  { public binding: Text, public observed: Int, public declared: Quantity }
+    | UnderUse { public binding: Text, public declared: Quantity }
+    | ErasedUsedAtRuntime { public binding: Text };
 
 public fn check_binding(
     name: Text,
@@ -354,8 +354,8 @@ public fn layer_mix(a: Layer, b: Layer) -> Layer;          // contágio de estri
 public fn layer_mix_all(layers: List<Layer>) -> Layer;     // dobra com identidade Fibrant
 
 public type StratifiedUniverse is {
-    layer: Layer,
-    level: Int{>= 0},
+    public layer: Layer,
+    public level: Int{>= 0},
 };
 
 public fn stratified_fibrant(level: Int{>= 0}) -> StratifiedUniverse;
@@ -366,8 +366,8 @@ public fn universe_coerces_to(from: StratifiedUniverse,
 
 public type LayerVerdict is
     | LayerOk
-    | StrictInFibrant { universe: StratifiedUniverse }
-    | LevelMismatch { from_level: Int, to_level: Int };
+    | StrictInFibrant { public universe: StratifiedUniverse }
+    | LevelMismatch { public from_level: Int, public to_level: Int };
 
 public fn check_layer_flow(actual: StratifiedUniverse,
                            expected: StratifiedUniverse) -> LayerVerdict;

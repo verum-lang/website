@@ -6,7 +6,7 @@ status: partial
 status_detail: "A conformidade do interpretador cobre core.context.{scope,error,provider,standard,mod} (com casos selecionados de provider e mod verificados em dois níveis); a composição de camadas é rebaixada pelo compilador e testada na suíte de conformidade da linguagem."
 locale: "pt-br"
 canonicalId: "stdlib/context"
-canonicalSha256: "6168d4760da66149"
+canonicalSha256: "ddb6c954dbb4e116"
 slug: "/pt-br/docs/stdlib/context"
 ---
 
@@ -98,15 +98,15 @@ fn process(req: Request) {
 ```verum
 context Logger { fn info(msg: Text); ... }
 
-fn handle(req: Request) using [Logger, Database] {
+fn handle(req: Request) -> Result<QueryResult, Text> using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...", List.new())?
+    Database.query("SELECT ...", List.new())
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
-        handle(request);
+        let _ = handle(request);
     }
 }
 ```
@@ -116,7 +116,7 @@ fn main() {
 ## Escopos (`scope.vr`) {#scopes-scope-vr}
 
 ```verum
-type Scope is
+public type Scope is
     | Singleton     // uma instância por programa
     | Request       // uma instância por árvore de tarefas
     | Transient;    // nova instância por ponto de injeção
@@ -155,7 +155,7 @@ implement Scope {
 // Registro de rastreamento de profundidade em tempo de execução para o aninhamento léxico
 // de `provide ... in { ... }`. `root()` tem profundidade 0; `enter()` retorna um NOVO
 // escopo em depth+1 (ele não muta o receptor).
-type ContextScope is { depth: Int, parent_depth: Int };
+public type ContextScope is { depth: Int, parent_depth: Int };
 implement ContextScope {
     fn root() -> Self;            // profundidade 0, pai 0
     fn enter(&self) -> Self;      // depth+1, parent = self.depth
@@ -169,7 +169,7 @@ implement ContextScope {
 ## Tipo de erro (`error.vr`) {#error-type-error-vr}
 
 As cinco variantes têm campos públicos. Chame `message()` para obter uma
-descrição de um erro.
+descrição de um erro. `ContextError` implementa `Display`, `Debug`, `PartialEq` e `Eq`.
 
 ```verum
 public type ContextError is
@@ -245,7 +245,7 @@ provedor derivado exige closures com captura de ambiente e não está disponíve
 ### `ScopedProvider<T>` — fornece e limpa em um escopo {#scopedprovider-provides-and-cleans-up-in-a-scope}
 
 ```verum
-type ScopedProvider<T> is { slot_id: Int, value: T };
+public type ScopedProvider<T> is { public slot_id: Int, public value: T };
 
 implement ScopedProvider<T> {
     fn new(slot_id: Int, value: T) -> Self;
@@ -340,9 +340,7 @@ padrão; um construtor `Layer` em nível de valor não é fornecido atualmente (
 
 ## Os 10 contextos padrão {#the-10-standard-contexts}
 
-Todos são `context protocol`s — você fornece uma implementação concreta
-no topo do seu programa. Cada um segue o mesmo padrão: declare com
-`using [Name]`, forneça com `provide Name = impl`.
+Todos os dez são declarados como contextos injetáveis puros (`public context Name { ... }`, sem um parâmetro `self` — distintos de declarações duais `context protocol`). Cada um segue o mesmo padrão: declare com `using [Name]`, forneça com `provide Name = impl`.
 
 Nove são declarados em `core/context/standard.vr`; `Random` fica em
 `core/context/random.vr`.
@@ -364,7 +362,8 @@ context Logger {
 ```
 
 `ContextLogLevel` é a severidade de log do sistema de contextos (`Trace | Debug |
-Info | Warn | Error | Fatal`) — distinta de `core.base.log.LogLevel`
+Info | Warn | Error | Fatal`, implementando `PartialEq`, `Eq`, `Ord`,
+`Clone`, `Copy`, `Debug` e `Display`) — distinta de `core.base.log.LogLevel`
 (que não possui `Fatal`). A duplicação é intencional: públicos diferentes,
 conjuntos de variantes diferentes.
 
@@ -386,11 +385,11 @@ ordinal (por exemplo, um rótulo Prometheus).
 
 | Campo | Tipo | Descrição |
 |---|---|---|
-| `level` | `ContextLogLevel` | Nível de severidade (`Trace`..`Fatal`). |
-| `message` | `Text` | Mensagem de log legível por humanos. |
-| `target` | `Text` | Rótulo de subsistema ou módulo de destino. |
-| `timestamp` | `SystemTime` | Carimbo de data/hora de relógio de parede do registro. |
-| `fields` | `List<(Text, Text)>` | Pares chave–valor ordenados anexados à entrada de log. |
+| `level` | `public level: ContextLogLevel` | Nível de severidade (`Trace`..`Fatal`). |
+| `message` | `public message: Text` | Mensagem de log legível por humanos. |
+| `target` | `public target: Text` | Rótulo de subsistema ou módulo de destino. |
+| `timestamp` | `public timestamp: SystemTime` | Carimbo de data/hora de relógio de parede do registro. |
+| `fields` | `public fields: List<(Text, Text)>` | Pares chave–valor ordenados anexados à entrada de log. |
 
 ### `Database` — acesso relacional (6 métodos) {#database-relational-access-6-methods}
 
@@ -554,7 +553,7 @@ Formas avançadas de `using [...]`:
 fn pure_compute() using [!IO] { ... }
 
 // Transformado — atenua capacidades
-fn audit(db: &Database) using [Database.readonly()] { ... }
+fn audit() using [Database.readonly()] { ... }
 
 // Condicional — solicitado apenas se uma flag cfg estiver definida
 fn optionally_log() using [Logger if cfg.debug] { ... }
@@ -578,7 +577,7 @@ e uma segunda tabela indexada por `TypeId`. Cada entrada toma emprestado um
 vivos durante todas as leituras.
 
 ```verum
-type CapabilityContext is {
+public type CapabilityContext is {
     slots: Map<Int, CapabilityBinding>,
     dynamic_ctx: Map<TypeId, CapabilityBinding>,
 };

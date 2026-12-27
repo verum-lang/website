@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/types/poly_kinds는 인터프리터에서 complete 상태이며, core-tests/types/qtt 및 core-tests/types/two_level은 QTT 및 2LTT 데이터 표면에 대한 회귀 전용 커버리지를 갖추고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/types"
-canonicalSha256: "1a54037d22be3554"
+canonicalSha256: "f99f1bdccc8efe5f"
 slug: "/ko/docs/stdlib/types"
 ---
 
@@ -92,21 +92,21 @@ fn main() {
 
 ```verum
 public type affine Kind is
-    | KType                                                     // *
-    | KConstraint                                               // 프로토콜 제약 조건 카인드
-    | KArrow { domain: Shared<Kind>, codomain: Shared<Kind> }   // K₁ → K₂
-    | KVar { name: Text };                                      // κ, 양화 가능
+    | KType                                                                   // *
+    | KConstraint                                                             // 프로토콜 제약 조건 카인드
+    | KArrow { public domain: Shared<Kind>, public codomain: Shared<Kind> }   // K₁ → K₂
+    | KVar { public name: Text };                                             // κ, 양화 가능
 
 public type KindError is
-    | Mismatch        { lhs: Kind, rhs: Kind }
-    | OccursCheck     { var: Text, in_kind: Kind }
-    | OverApplication { kind: Kind, arg: Kind };
+    | Mismatch        { public lhs: Kind, public rhs: Kind }
+    | OccursCheck     { public var: Text, public in_kind: Kind }
+    | OverApplication { public kind: Kind, public arg: Kind };
 
-public type KindSubst is { entries: Map<Text, Kind> };
+public type KindSubst is { public entries: Map<Text, Kind> };
 
 public type KindApplication is {
-    result: Kind,
-    bindings: KindSubst,
+    public result: Kind,
+    public bindings: KindSubst,
 };
 
 public fn k_type() -> Kind;
@@ -204,7 +204,7 @@ public type Quantity is
     | Zero                            // 소거됨 (컴파일 타임 전용)
     | One                             // 런타임에 정확히 한 번
     | Many                            // 무제한 재사용
-    | AtMost { n: Int{>= 0} };        // 아핀 (최대 n회 사용)
+    | AtMost { public n: Int{>= 0} }; // 아핀 (최대 n회 사용)
 
 public const QTT_SATURATION: Int = 1 << 30;
 
@@ -247,9 +247,9 @@ public fn bottom_quantity() -> Quantity;     // Zero
 ### 사용량 추적 {#usage-tracking}
 
 ```verum
-public type UsageCount is { runtime: Int{>= 0} };
-public type TrackedBinding is { name: Text, declared: Quantity };
-public type UsageMap is { counts: Map<Text, Int> };
+public type UsageCount is { public runtime: Int{>= 0} };
+public type TrackedBinding is { public name: Text, public declared: Quantity };
+public type UsageMap is { public counts: Map<Text, Int> };
 
 public fn usage_empty() -> UsageMap;
 public fn record_use(usage: &mut UsageMap, name: Text);
@@ -258,9 +258,9 @@ public fn merge_sequential(a: &UsageMap, b: &UsageMap) -> UsageMap;
 public fn merge_branches_max(a: &UsageMap, b: &UsageMap) -> UsageMap;
 
 public type QttViolation is
-    | OverUse  { binding: Text, observed: Int, declared: Quantity }
-    | UnderUse { binding: Text, declared: Quantity }
-    | ErasedUsedAtRuntime { binding: Text };
+    | OverUse  { public binding: Text, public observed: Int, public declared: Quantity }
+    | UnderUse { public binding: Text, public declared: Quantity }
+    | ErasedUsedAtRuntime { public binding: Text };
 
 public fn check_binding(
     name: Text,
@@ -339,8 +339,8 @@ public fn layer_mix(a: Layer, b: Layer) -> Layer;          // 엄격성 전염
 public fn layer_mix_all(layers: List<Layer>) -> Layer;     // 항등원 Fibrant로 폴드
 
 public type StratifiedUniverse is {
-    layer: Layer,
-    level: Int{>= 0},
+    public layer: Layer,
+    public level: Int{>= 0},
 };
 
 public fn stratified_fibrant(level: Int{>= 0}) -> StratifiedUniverse;
@@ -351,8 +351,8 @@ public fn universe_coerces_to(from: StratifiedUniverse,
 
 public type LayerVerdict is
     | LayerOk
-    | StrictInFibrant { universe: StratifiedUniverse }
-    | LevelMismatch { from_level: Int, to_level: Int };
+    | StrictInFibrant { public universe: StratifiedUniverse }
+    | LevelMismatch { public from_level: Int, public to_level: Int };
 
 public fn check_layer_flow(actual: StratifiedUniverse,
                            expected: StratifiedUniverse) -> LayerVerdict;

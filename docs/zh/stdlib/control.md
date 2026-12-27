@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/control/continuation 针对 CcTerm 构造、自由变量分析、避免变量捕获的替换、小步归约、范式化与 α-等价判断具备 regression-only 解释器覆盖。"
 locale: "zh"
 canonicalId: "stdlib/control"
-canonicalSha256: "801dc70ad2e96bd6"
+canonicalSha256: "b9a7667de54808ab"
 slug: "/zh/docs/stdlib/control"
 ---
 
@@ -81,7 +81,7 @@ public fn cc_reset(m: CcTerm) -> CcTerm;                     // reset M
 public fn cc_shift(binder: Text, body: CcTerm) -> CcTerm;    // shift k. M
 ```
 
-请优先使用智能构造器而非原始变体构造器——它们会替你处理 `Heap<T>` 的包装。
+请使用智能构造器而非原始变体字面量：`CcTerm` 各变体的所有字段在 `core.control.continuation` 中均为模块私有，且智能构造器会替你处理 `Heap<T>` 的包装。
 
 ## 谓词 {#predicates}
 
@@ -146,59 +146,53 @@ reset (E[shift k. M])      ↦ reset (M[k := λx. reset E[x]]) (shift-capture)
 
 ## 编码控制算子 {#encoding-control-operators}
 
+以下三种模式展示了项代数中标准的 shift/reset 编码方式。请注意，`cc_step` 的小步归约器当前仅直接在 `Reset` 下触发 shift 捕获（`reset (shift k. M) ↦ reset (M[k := λx. reset x])`）并对 `App(Lam, arg)` 执行按名调用（call-by-name）β-归约，而不会跨越任意外围求值上下文 `E[...]` 提升 `shift`。
+
 ### `yield`（单次捕获） {#yield-one-shot-capture}
 
-产出一次并随后恢复的生成器：
+在 `reset` 之下直接使用 `shift` 的项会调用一次 `k` 以携带产出的值恢复执行：
 
 ```verum
-// reset ( ... shift k. (yield_value, k) ... )
+// reset (shift k. k "yield-value")
 let producer =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_app(cc_var("consume"), cc_var("x"))),
-            cc_shift("k", cc_const("yield-value"))
-        )
+        cc_shift("k", cc_app(cc_var("k"), cc_const("yield-value")))
     );
 ```
 
-归约后，`k` 绑定到被捕获的延续；生成器产出的值为 `"yield-value"`，以新输入调用 `k` 即可驱动生成器继续向前执行。
+在 `cc_normalise(producer, 100)` 下，`k` 被绑定到 `λx. reset x`，该项干净地归约为 `cc_const("yield-value")`。
 
 ### 异常处理（零次捕获） {#exception-handling-zero-shot-capture}
 
-忽略所捕获延续的异常：
+会中止计算的 `shift` 忽略所捕获的延续 `k`：
 
 ```verum
-// reset ( ... shift k. handler ... )     (丢弃 k)
+// reset (shift k. "error!")   (主体忽略 k)
 let with_exception =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_var("use_result")),
-            cc_shift("k",
-                cc_const("error!")          // 处理器主体忽略 k
+        cc_shift("k", cc_const("error!"))
+    );
+```
+
+由于 `k` 未被使用，被捕获的延续会被丢弃，且 `cc_normalise(with_exception, 100)` 直接归约为 `cc_const("error!")`。
+
+### 非确定性选择（多次捕获） {#non-deterministic-choice-multi-shot-capture}
+
+```verum
+// reset (shift k. pair (k "left") (k "right"))
+let non_det =
+    cc_reset(
+        cc_shift("k",
+            cc_app(
+                cc_app(cc_var("pair"),
+                       cc_app(cc_var("k"), cc_const("left"))),
+                cc_app(cc_var("k"), cc_const("right"))
             )
         )
     );
 ```
 
-由于 `k` 未被使用，外围计算被**中止**，并被替换为 `shift` 主体的值。这正是 `throw` 和 `try/recover` 在延续传递语义中的去糖方式。
-
-### 非确定性选择（多次捕获） {#non-deterministic-choice-multi-shot-capture}
-
-```verum
-// shift k. (k "left", k "right")
-let choice_body =
-    cc_shift("k",
-        cc_app(
-            cc_app(cc_var("pair"),
-                   cc_app(cc_var("k"), cc_const("left"))),
-            cc_app(cc_var("k"), cc_const("right"))
-        )
-    );
-
-let non_det = cc_reset(cc_app(cc_var("consume"), choice_body));
-```
-
-延续 `k` 被调用了两次。结果是一个二元组，包含该延续在两种输入下各自产生的结果——经典的“天使非确定性”（angelic non-determinism）。
+延续 `k` 在 `shift` 主体内被调用两次，将两个分支（`k "left"` 与 `k "right"`）归约为 `pair` 的参数。
 
 ## 为什么 Verum 将其作为库而非语言特性提供 {#why-verum-ships-this-as-a-library-not-a-language-feature}
 
@@ -229,7 +223,7 @@ public fn cc_alpha_eq(a: CcTerm, b: CcTerm) -> Bool;
 
 - `cc_step` 在 `App` 顶层触发 β 规则，在 `Reset` 内部触发值规则与即时 `Shift` 规则，并在同余位置下继续归约（在 `App` 的函数头和参数之下，以及在 `Reset` 的主体之下）。位于任何 `Reset` 之外的 `Shift` 将处于停滞（stuck）状态——这与定界控制的操作语义相一致。
 - 即时 shift 规则中被捕获的延续被具体化为 `λx. reset x`，其中 `x` 是一个新鲜变量（其选取确保不会遮蔽 `body` 内部的自由变量）。
-- `cc_normalise(t, gas)` 在严格的步数预算下将归约运行至不动点，返回 `(final, steps_used)`。`steps_used < gas` 表示已达到范式。
+- `cc_normalise(t, gas)` 在严格的步数预算下将归约运行至不动点，返回 `(final, steps_used)`。`steps_used < gas` 保证已达到范式（恰好在第 `gas` 步达到范式时返回 `steps_used == gas`）。
 - `cc_alpha_eq` 在对 `Lam` / `Shift` 绑定器进行一致重命名的意义下比较两个项，其采用与 [`cbpv_alpha_eq`](/zh/docs/stdlib/eval) 类似的作用域跟踪并行遍历方法。
 
 ```verum

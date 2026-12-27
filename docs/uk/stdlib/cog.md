@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Модульні тести інтерпретатора покривають переліки та варіанти помилок core.cog.manifest. Декодування архівів, підписання Ed25519 і розв’язання PubGrub мають неверифіковані набори, і ці бібліотечні API залишаються відокремленими від Rust-реалізацій хостового CLI."
 locale: "uk"
 canonicalId: "stdlib/cog"
-canonicalSha256: "3361e87837f72843"
+canonicalSha256: "b5fdbb56f37e9638"
 slug: "/uk/docs/stdlib/cog"
 ---
 
@@ -32,7 +32,7 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
 fn main() {
     let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
     let rendered = inspect_manifest(&toml).unwrap();
-    assert(rendered.contains("demo_service"));
+    assert(rendered.contains(&"demo_service"));
     print("cog manifest round-trip ok\n");
 }
 ```
@@ -59,44 +59,44 @@ public type LanguageProfile is Application | Systems | Research;
 public type GitRevision is Branch(Text) | Tag(Text) | Commit(Text) | Default;
 
 public type DependencySource is
-    | Registry { registry_url: Maybe<Text> }
-    | Path     { rel_path: Text }
-    | Git      { url: Text, revision: GitRevision }
+    | Registry { public registry_url: Maybe<Text> }
+    | Path     { public rel_path: Text }
+    | Git      { public url: Text, public revision: GitRevision }
     | Workspace;
 
 public type DependencySpec is {
-    constraint:       Maybe<SemVerConstraint>,
-    source:           DependencySource,
-    features:         List<Text>,
-    optional:         Bool,
-    default_features: Bool,
+    public constraint:       Maybe<SemVerConstraint>,
+    public source:           DependencySource,
+    public features:         List<Text>,
+    public optional:         Bool,
+    public default_features: Bool,
 };
 
-public type LanguageConfig is { profile: LanguageProfile };
+public type LanguageConfig is { public profile: LanguageProfile };
 
 public type CogIdentity is {
-    name:          CogName,
-    version:       SemVer,
-    authors:       List<Text>,
-    description:   Maybe<Text>,
-    license:       Maybe<Text>,
-    repository:    Maybe<Text>,
-    homepage:      Maybe<Text>,
-    documentation: Maybe<Text>,
-    keywords:      List<Text>,
-    categories:    List<Text>,
-    edition:       Text,
+    public name:          CogName,
+    public version:       SemVer,
+    public authors:       List<Text>,
+    public description:   Maybe<Text>,
+    public license:       Maybe<Text>,
+    public repository:    Maybe<Text>,
+    public homepage:      Maybe<Text>,
+    public documentation: Maybe<Text>,
+    public keywords:      List<Text>,
+    public categories:    List<Text>,
+    public edition:       Text,
 };
 
 public type CogManifest is {
-    cog:                CogIdentity,
-    language:           LanguageConfig,
-    dependencies:       Map<Text, DependencySpec>,
-    dev_dependencies:   Map<Text, DependencySpec>,
-    build_dependencies: Map<Text, DependencySpec>,
-    features:           Map<Text, List<Text>>,
-    default_features:   List<Text>,
-    meta:               ConfigValue,
+    public cog:                CogIdentity,
+    public language:           LanguageConfig,
+    public dependencies:       Map<Text, DependencySpec>,
+    public dev_dependencies:   Map<Text, DependencySpec>,
+    public build_dependencies: Map<Text, DependencySpec>,
+    public features:           Map<Text, List<Text>>,
+    public default_features:   List<Text>,
+    public meta:               ConfigValue,
 };
 ```
 
@@ -116,7 +116,7 @@ public type CogManifest is {
 | --- | --- |
 | `InvalidToml(Text)` | Помилка синтаксису або серіалізації TOML |
 | `MissingField(Text)` | Відсутня обов’язкова таблиця або поле (`cog`, `cog.name`, `cog.version`) |
-| `TypeMismatch { field, expected, found }` | Значення має невідповідний тип `ConfigValue` |
+| `TypeMismatch { public field, public expected, public found }` | Значення має невідповідний тип `ConfigValue` (`ManifestError` реалізує `Display` і `Debug`) |
 | `InvalidName(Text)` | Некоректна назва кога |
 | `InvalidVersion(Text)` | Невдача `SemVer.parse` для `cog.version` |
 | `InvalidConstraint(Text)` | Невалідний `SemVerConstraint` у залежності |
@@ -157,10 +157,10 @@ public type CogManifest is {
 
 | Тип | Поля / Методи |
 | --- | --- |
-| `ArchiveHeader` | `magic: [Byte; 4]`, `version_major: Int { >= 0, <= 65535 }`, `version_minor: Int { >= 0, <= 65535 }`, `flags: Int { >= 0, <= 4294967295 }`, `module_count: Int { >= 0 }`, `index_offset: Int { >= 0 }`, `index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
-| `ModuleEntry` | `name: Text`, `data_offset: Int { >= 0 }`, `data_size: Int { >= 0 }`, `content_hash: UInt64`, `dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
+| `ArchiveHeader` | `public magic: [Byte; 4]`, `public version_major: Int { >= 0, <= 65535 }`, `public version_minor: Int { >= 0, <= 65535 }`, `public flags: Int { >= 0, <= 4294967295 }`, `public module_count: Int { >= 0 }`, `public index_offset: Int { >= 0 }`, `public index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
+| `ModuleEntry` | `public name: Text`, `public data_offset: Int { >= 0 }`, `public data_size: Int { >= 0 }`, `public content_hash: UInt64`, `public dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (64-символьний шістнадцятковий SHA-256 у нижньому регістрі всього архіву) (`Debug`, `Clone`) |
-| `ArchiveError` | `InvalidMagic { expected, found }`, `UnsupportedVersion { major, minor }`, `TruncatedHeader { expected, found }`, `TruncatedIndex { offset, size, total }`, `TruncatedModule { module, offset, size, total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
 
 ### Функції для роботи з архівами {#archive-functions}
 
@@ -187,13 +187,15 @@ public type CogManifest is {
 ```verum
 @derive(Serialize, Deserialize, Eq)
 public type CogSignature is {
-    public_key:      Text { self.len() == 64 },   // відкритий ключ Ed25519 (hex)
-    signature:       Text { self.len() == 128 },  // підпис Ed25519 (hex)
-    manifest_sha256: Text { self.len() == 64 },   // SHA-256 канонічного JSON маніфесту
-    source_sha256:   Text { self.len() == 64 },   // SHA-256 архіву вихідного коду
-    signed_at:       Rfc3339Time,
+    public_key:      Text { self.len() == 64 },   // приватне; відкритий ключ Ed25519 (hex)
+    signature:       Text { self.len() == 128 },  // приватне; підпис Ed25519 (hex)
+    manifest_sha256: Text { self.len() == 64 },   // приватне; SHA-256 канонічного JSON маніфесту
+    source_sha256:   Text { self.len() == 64 },   // приватне; SHA-256 архіву вихідного коду
+    signed_at:       Rfc3339Time,                 // приватне
 };
 ```
+
+`CogSignature` також реалізує `Clone`. `CogSignatureError` реалізує `Display` і `Debug`.
 
 | Варіант `CogSignatureError` | Значення |
 | --- | --- |
@@ -201,7 +203,7 @@ public type CogSignature is {
 | `InvalidSignature(Text)` | Неправильна довжина або невалідний hex-рядок підпису |
 | `InvalidManifestHash(Text)` | Некоректний дайджест маніфесту |
 | `InvalidSourceHash(Text)` | Некоректний дайджест вихідного коду |
-| `HashMismatch { expected, computed }` | Повторно обчислений або переданий дайджест не збігається з конвертом |
+| `HashMismatch { public expected, public computed }` | Повторно обчислений або переданий дайджест не збігається з конвертом |
 | `SignatureFailed(Ed25519Error)` | Помилка базового підписання Ed25519 |
 | `VerificationFailed` | Криптографічна перевірка Ed25519 не пройдена |
 | `EncodingError(Text)` | Помилка кодування конверта |
@@ -215,7 +217,7 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | Перевіряє конверт за переданими викликачем 32-байтними дайджестами без повторного хешування вхідних байтів |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | Повертає точне 64-байтне конкатеноване корисне навантаження дайджесту, яке підписує `sign_cog` |
 
-Викликачі повинні самостійно переконатися, що `sig.public_key` належить уповноваженому видавцю. Ці бібліотечні конверти відрізняються від [протоколу публікації вихідного коду](/uk/docs/tooling/cog-packages#source-archive).
+Викликачі повинні самостійно перевіряти довіру до видавця (п’ять полів `CogSignature` наразі є приватними й не мають публічних геттерів полів; інспектуйте серіалізований конверт або зберігайте довірений відкритий ключ поряд із `CogSignature`). Ці бібліотечні конверти відрізняються від [протоколу публікації вихідного коду](/uk/docs/tooling/cog-packages#source-archive).
 
 Джерело: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
 
@@ -230,17 +232,17 @@ public type CogSignature is {
 | `PackageName` | `(Text)` (`Eq`, `Hash`, `Clone`, `Debug`, `Display`) | Непрозорий ідентифікатор пакета (простий або `@scope/name`) |
 | `Bound` | `Included(SemVer)`, `Excluded(SemVer)`, `Unbounded` | Межа інтервалу |
 | `Interval` | `{ lo: Bound, hi: Bound }` | Один неперервний інтервал версій |
-| `VersionRange` | `{ intervals: List<Interval> }` | Канонічний відсортований список неперетинних, несуміжних інтервалів |
-| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` | Позитивне (має бути в `range`) або негативне (має бути поза `range`) обмеження |
-| `Cause` | `Root`, `NoVersions { package, term }`, `DependencyOf { dependent, dependent_version }`, `Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` | Вузол дерева виведення для людинозрозумілих пояснень конфліктів |
-| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` | Клауза конфлікту (кон’юнкція термів, які не можуть виконуватися одночасно) |
-| `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` | Запис у стеку часткового розв’язку |
-| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` | Поточний журнал рішень розв’язувача та виведень одиничного поширення |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` | Одне ребро залежності, повернене постачальником |
+| `VersionRange` | `{ public intervals: List<Interval> }` | Канонічний відсортований список неперетинних, несуміжних інтервалів |
+| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` *(приватні поля)* | Позитивне (має бути в `range`) або негативне (має бути поза `range`) обмеження |
+| `Cause` | `Root`, `NoVersions { package, term }`, `DependencyOf { dependent, dependent_version }`, `Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` *(приватні поля варіантів)* | Вузол дерева виведення для людинозрозумілих пояснень конфліктів |
+| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *(приватні поля)* | Клауза конфлікту (кон’юнкція термів, які не можуть виконуватися одночасно) |
+| `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` *(приватні поля варіантів)* | Запис у стеку часткового розв’язку |
+| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *(приватні поля)* | Поточний журнал рішень розв’язувача та виведень одиничного поширення |
+| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *(приватні поля)* | Одне ребро залежності, повернене постачальником |
 | `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | Відповідь постачальника для `package@version` |
-| `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` | Помилка постачальника, що спливає всередині `ResolveError.Provider` |
+| `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` (`Display`, `Debug`) | Помилка постачальника, що спливає всередині `ResolveError.Provider` |
 | `DependencyProvider` | Протокол: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, типова `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), типова `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (найбільша дозволена) | Межа між чистою логікою розв’язувача та індексами/кешами пакетів |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` | Розв’язана транзитивна карта відповідності пакета до версії (без кореня) |
+| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *(приватне поле)* | Розв’язана транзитивна карта відповідності пакета до версії (без кореня) |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | Невиконуваний граф залежностей або помилка постачальника |
 
 ### Функції алгебри та розв’язувача {#algebra-and-solver-functions}
@@ -260,46 +262,19 @@ public type CogSignature is {
 mount core.cog.resolve.{
     DependencyProvider, Dependency, Dependencies, Lockfile,
     PackageName, ProviderError, ResolveError,
-    range_higher_than, resolve,
+    range_higher_than, range_contains, resolve,
 };
 mount core.base.semver.SemVer;
 
-type SimpleProvider is {};
-
-implement DependencyProvider for SimpleProvider {
-    async fn list_versions(&self, package: &PackageName) -> Result<List<SemVer>, ProviderError> {
-        if package.0 == "http" {
-            Result.Ok(List.from([SemVer.new(1, 0, 0), SemVer.new(1, 2, 0)]))
-        } else {
-            Result.Ok(List.new())
-        }
-    }
-
-    async fn get_dependencies(
-        &self,
-        package: &PackageName,
-        _version: &SemVer,
-    ) -> Result<Dependencies, ProviderError> {
-        if package.0 == "app" {
-            Result.Ok(Dependencies.Available(List.from([
-                Dependency {
-                    package: PackageName("http"),
-                    constraint: range_higher_than(SemVer.new(1, 0, 0)),
-                },
-            ])))
-        } else {
-            Result.Ok(Dependencies.Available(List.new()))
-        }
-    }
-}
-
-async fn solve_app() -> Result<Lockfile, ResolveError> {
-    let provider = SimpleProvider {};
-    resolve(&provider, PackageName("app"), SemVer.new(0, 1, 0)).await
+fn check_version_range() {
+    let v1_0 = SemVer.parse(&"1.0.0").unwrap();
+    let v1_2 = SemVer.parse(&"1.2.0").unwrap();
+    let range = range_higher_than(v1_0);
+    assert(range_contains(&range, &v1_2));
 }
 ```
 
-`Dependency` переносить лише назву пакета та `VersionRange`: уніфікацію можливостей (`features`) і фільтрацію `dev-dependencies` викликач має виконати до генерації ребер, а `Lockfile` не завантажує і не перевіряє байти архівів.
+Зверніть увагу, що `Dependency.{package, constraint}` і `Lockfile.packages` наразі мають приватні на рівні модуля поля в `core/cog/resolve.vr` (поки що без публічного конструктора чи геттера), тому зовнішні реалізації `DependencyProvider` не можуть конструювати літерали `Dependency` або інспектувати `Lockfile.packages`, доки ці поля чи засоби доступу не стануть публічними. `Dependency` переносить лише назву пакета та `VersionRange`: уніфікацію можливостей (`features`) і фільтрацію `dev-dependencies` викликач має виконати до генерації ребер, а `Lockfile` не завантажує і не перевіряє байти архівів.
 
 Джерело: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr).
 

@@ -17,7 +17,7 @@ status_defects:
     summary: "Thăm dò I/O bất đồng bộ qua IoEngine.poll vẫn mới hoàn thiện một phần trên các nền tảng"
 locale: "vi"
 canonicalId: "stdlib/io"
-canonicalSha256: "cdc1562081988706"
+canonicalSha256: "340af108d815fd81"
 slug: "/vi/docs/stdlib/io"
 ---
 
@@ -852,14 +852,16 @@ hạn, `0` không chặn; các handle, bộ mô tả, bộ đệm không hợp l
 ## Các kiểu tiện ích (trong `protocols.vr`) {#utility-types-in-protocols-vr}
 
 ```verum
-type EmptyReader is ();              // luôn 0 byte
-type ByteRepeat is { byte: Byte };   // mãi mãi trả về byte đã cho
-type Sink is ();                     // trình ghi hủy bỏ mọi đầu vào
+type EmptyReader is ();              // luôn 0 byte; cài đặt Read và AsyncRead
+type ByteRepeat is { byte: Byte };   // mãi mãi trả về byte đã cho; cài đặt Read, AsyncRead và byte(&self) -> Byte
+type Sink is ();                     // trình ghi hủy bỏ mọi đầu vào; cài đặt Write và AsyncWrite
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
+
+`EmptyReader` và `ByteRepeat` cài đặt `AsyncRead` (và `Sink` cài đặt `AsyncWrite`) trong `core.async.io_protocols`, nên có thể truyền trực tiếp vào `read_async`, `write_async` và `flush_async`. `ByteRepeat.byte(&self) -> Byte` đọc byte đã cấu hình mà không làm lộ trường riêng tư.
 
 `Cursor<T>` trong bộ nhớ được định nghĩa chuẩn tắc trong `core.io.buffer` là
 `public type Cursor<T> is BufferCursor<T>;` (gắn kết từ `core.io.buffer`).

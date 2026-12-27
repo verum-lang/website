@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/control/continuation, CcTerm oluşturma, serbest değişken çözümlemesi, yakalamadan kaçınan yerine koyma, küçük adımlı indirgeme, normalleştirme ve alfa-denklik üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir."
 locale: "tr"
 canonicalId: "stdlib/control"
-canonicalSha256: "801dc70ad2e96bd6"
+canonicalSha256: "b9a7667de54808ab"
 slug: "/tr/docs/stdlib/control"
 ---
 
@@ -101,8 +101,9 @@ public fn cc_reset(m: CcTerm) -> CcTerm;                     // reset M
 public fn cc_shift(binder: Text, body: CcTerm) -> CcTerm;    // shift k. M
 ```
 
-Ham varyant yapıcıları yerine akıllı yapıcıları tercih edin — `Heap<T>`
-sarmalamasını sizin yerinize hallederler.
+Ham varyant değişmezleri yerine akıllı yapıcıları kullanın: `CcTerm`
+varyantlarının tüm alanları `core.control.continuation` içinde modüle
+özeldir ve akıllı yapıcılar `Heap<T>` sarmalamasını sizin yerinize halleder.
 
 ## Yüklemler {#predicates}
 
@@ -182,65 +183,53 @@ Neredeyse her yüksek dereceli denetim yapısı bu örüntülerden birine indirg
 
 ## Denetim işleçlerini kodlama {#encoding-control-operators}
 
+Aşağıdaki üç örüntü terim cebirindeki standart shift/reset kodlamalarını göstermektedir. `cc_step` küçük adımlı indirgeyicisinin şu anda shift yakalamasını yalnızca doğrudan bir `Reset` altında (`reset (shift k. M) ↦ reset (M[k := λx. reset x])`) `App(Lam, arg)` üzerinde çağrı-adıyla (call-by-name) β-indirgemesiyle tetiklediğine, `shift` işlemini keyfi bir çevreleyen değerlendirme bağlamı `E[...]` boyunca yukarı kaldırmadığına dikkat edin.
+
 ### `yield` (tek atımlık yakalama) {#yield-one-shot-capture}
 
-Bir kez değer üreten (yield) ve sonra sürdüren bir üreteç:
+Doğrudan `reset` altında `shift` kullanan bir terim, üretilen bir değerle sürdürmek için `k` devamlılığını bir kez çağırır:
 
 ```verum
-// reset ( ... shift k. (yield_value, k) ... )
+// reset (shift k. k "yield-value")
 let producer =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_app(cc_var("consume"), cc_var("x"))),
-            cc_shift("k", cc_const("yield-value"))
-        )
+        cc_shift("k", cc_app(cc_var("k"), cc_const("yield-value")))
     );
 ```
 
-İndirgemenin ardından `k`, yakalanan devamlılığa bağlanır; üreticinin ürettiği
-değer `"yield-value"` olur ve `k`'yi yeni bir girdi üzerinde çağırmak üreteci
-ileri sürer.
+`cc_normalise(producer, 100)` altında `k`, `λx. reset x` ifadesine bağlanır ve terim temiz biçimde `cc_const("yield-value")` değerine indirgenir.
 
 ### İstisna işleme (sıfır atımlık yakalama) {#exception-handling-zero-shot-capture}
 
-Yakalanan devamlılığı yok sayan bir istisna:
+Durduran bir `shift`, yakalanan `k` devamlılığını yok sayar:
 
 ```verum
-// reset ( ... shift k. handler ... )     (k atılır)
+// reset (shift k. "error!")   (gövde k'yi yok sayar)
 let with_exception =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_var("use_result")),
-            cc_shift("k",
-                cc_const("error!")          // gövde k'yi yok sayar
+        cc_shift("k", cc_const("error!"))
+    );
+```
+
+`k` kullanılmadığı için yakalanan devamlılık atılır ve `cc_normalise(with_exception, 100)` doğrudan `cc_const("error!")` değerine indirgenir.
+
+### Belirlenimsiz seçim (çok atımlık yakalama) {#non-deterministic-choice-multi-shot-capture}
+
+```verum
+// reset (shift k. pair (k "left") (k "right"))
+let non_det =
+    cc_reset(
+        cc_shift("k",
+            cc_app(
+                cc_app(cc_var("pair"),
+                       cc_app(cc_var("k"), cc_const("left"))),
+                cc_app(cc_var("k"), cc_const("right"))
             )
         )
     );
 ```
 
-`k` kullanılmadığı için çevreleyen hesaplama **iptal edilir** ve yerine shift
-gövdesinin değeri konur. `throw` ve `try/recover`, devamlılık geçirme
-(continuation-passing) anlambiliminde bu şekilde indirgenir.
-
-### Belirlenimsiz seçim (çok atımlık yakalama) {#non-deterministic-choice-multi-shot-capture}
-
-```verum
-// shift k. (k "left", k "right")
-let choice_body =
-    cc_shift("k",
-        cc_app(
-            cc_app(cc_var("pair"),
-                   cc_app(cc_var("k"), cc_const("left"))),
-            cc_app(cc_var("k"), cc_const("right"))
-        )
-    );
-
-let non_det = cc_reset(cc_app(cc_var("consume"), choice_body));
-```
-
-Devamlılık `k` iki kez çağrılır. Sonuç, devamlılığın iki girdinin her biri
-için ürettiği değerlerin bir çiftidir — klasik meleksi belirlenimsizlik
-(angelic non-determinism).
+Devamlılık `k`, `shift` gövdesi içinde iki kez çağrılır ve her iki dalı (`k "left"` ve `k "right"`) `pair` argümanlarına indirger.
 
 ## Verum bunu neden bir dil özelliği olarak değil, bir kütüphane olarak sunar? {#why-verum-ships-this-as-a-library-not-a-language-feature}
 
@@ -288,7 +277,8 @@ public fn cc_alpha_eq(a: CcTerm, b: CcTerm) -> Bool;
   `λx. reset x` olarak somutlaştırılır.
 - `cc_normalise(t, gas)`, indirgemeyi sabit bir adım bütçesiyle sabit noktaya
   kadar çalıştırır ve `(final, steps_used)` döndürür. `steps_used < gas`
-  olması bir normal biçime ulaşıldığı anlamına gelir.
+  olması bir normal biçime ulaşıldığını garanti eder (`gas` adımının
+  kendisinde bir normal biçime ulaşmak `steps_used == gas` döndürür).
 - `cc_alpha_eq`, [`cbpv_alpha_eq`](/tr/docs/stdlib/eval) gibi kapsam izleyen
   paralel dolaşım yoluyla terimleri `Lam` / `Shift` bağlayıcılarının tutarlı
   yeniden adlandırılmasına göre karşılaştırır.

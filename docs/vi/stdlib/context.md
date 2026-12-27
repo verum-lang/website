@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kiểm thử tuân thủ trên trình thông dịch bao phủ core.context.{scope,error,provider,standard,mod} (với các trường hợp provider và mod được chọn đã xác minh hai tầng); việc kết hợp tầng kết nối (layer) được hạ bậc bởi trình biên dịch và kiểm thử trong bộ kiểm thử tuân thủ ngôn ngữ."
 locale: "vi"
 canonicalId: "stdlib/context"
-canonicalSha256: "6168d4760da66149"
+canonicalSha256: "ddb6c954dbb4e116"
 slug: "/vi/docs/stdlib/context"
 ---
 
@@ -95,15 +95,15 @@ fn process(req: Request) {
 ```verum
 context Logger { fn info(msg: Text); ... }
 
-fn handle(req: Request) using [Logger, Database] {
+fn handle(req: Request) -> Result<QueryResult, Text> using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...", List.new())?
+    Database.query("SELECT ...", List.new())
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
-        handle(request);
+        let _ = handle(request);
     }
 }
 ```
@@ -113,7 +113,7 @@ fn main() {
 ## Phạm vi (`scope.vr`) {#scopes-scope-vr}
 
 ```verum
-type Scope is
+public type Scope is
     | Singleton     // một thực thể cho toàn chương trình
     | Request       // một thực thể cho mỗi cây tác vụ
     | Transient;    // thực thể mới tại mỗi vị trí tiêm
@@ -150,7 +150,7 @@ implement Scope {
 // Bản ghi theo dõi độ sâu tại thời điểm chạy cho lồng ghép từ vựng `provide ... in { ... }`.
 // `root()` có độ sâu 0; `enter()` trả về một phạm vi MỚI ở độ sâu depth+1
 // (nó không làm biến đổi đối tượng nhận).
-type ContextScope is { depth: Int, parent_depth: Int };
+public type ContextScope is { depth: Int, parent_depth: Int };
 implement ContextScope {
     fn root() -> Self;            // depth 0, parent 0
     fn enter(&self) -> Self;      // depth+1, parent = self.depth
@@ -163,7 +163,7 @@ implement ContextScope {
 
 ## Kiểu lỗi (`error.vr`) {#error-type-error-vr}
 
-Năm biến thể đều có các trường công khai. Gọi `message()` để lấy mô tả về một lỗi.
+Năm biến thể đều có các trường công khai. Gọi `message()` để lấy mô tả về một lỗi. `ContextError` triển khai `Display`, `Debug`, `PartialEq` và `Eq`.
 
 ```verum
 public type ContextError is
@@ -233,7 +233,7 @@ và hiện chưa khả dụng.
 ### `ScopedProvider<T>` — cung cấp và dọn dẹp trong một phạm vi {#scopedprovider-provides-and-cleans-up-in-a-scope}
 
 ```verum
-type ScopedProvider<T> is { slot_id: Int, value: T };
+public type ScopedProvider<T> is { public slot_id: Int, public value: T };
 
 implement ScopedProvider<T> {
     fn new(slot_id: Int, value: T) -> Self;
@@ -327,9 +327,7 @@ trình dựng `Layer` ở mức giá trị hiện chưa được cung cấp (xem
 
 ## 10 ngữ cảnh chuẩn {#the-10-standard-contexts}
 
-Tất cả đều là `context protocol` — bạn cung cấp một triển khai cụ thể
-ở cấp cao nhất của chương trình. Mỗi ngữ cảnh tuân theo cùng một mẫu:
-khai báo bằng `using [Name]`, cung cấp bằng `provide Name = impl`.
+Cả mười ngữ cảnh đều được khai báo dưới dạng ngữ cảnh thuần có thể tiêm (`public context Name { ... }`, không có tham số `self` — tách biệt với các khai báo `context protocol` hai dạng). Mỗi ngữ cảnh tuân theo cùng một mẫu: khai báo bằng `using [Name]`, cung cấp bằng `provide Name = impl`.
 
 Chín ngữ cảnh được khai báo trong `core/context/standard.vr`; `Random` nằm trong
 `core/context/random.vr`.
@@ -351,7 +349,8 @@ context Logger {
 ```
 
 `ContextLogLevel` là mức độ nghiêm trọng nhật ký của hệ thống ngữ cảnh (`Trace | Debug |
-Info | Warn | Error | Fatal`) — tách biệt với `core.base.log.LogLevel`
+Info | Warn | Error | Fatal`, triển khai `PartialEq`, `Eq`, `Ord`,
+`Clone`, `Copy`, `Debug` và `Display`) — tách biệt với `core.base.log.LogLevel`
 (vốn không có `Fatal`). Sự trùng lặp này là có chủ đích: khác đối tượng sử dụng,
 khác tập biến thể.
 
@@ -373,11 +372,11 @@ bất kỳ số thứ tự nào nằm ngoài phạm vi — rất tiện để tu
 
 | Trường | Kiểu | Mô tả |
 |---|---|---|
-| `level` | `ContextLogLevel` | Mức độ nghiêm trọng (`Trace`..`Fatal`). |
-| `message` | `Text` | Thông điệp nhật ký dễ đọc cho người. |
-| `target` | `Text` | Nhãn phân hệ hoặc mô-đun đích. |
-| `timestamp` | `SystemTime` | Dấu thời gian đồng hồ thực của bản ghi. |
-| `fields` | `List<(Text, Text)>` | Danh sách có thứ tự các cặp khóa–giá trị đính kèm với mục nhật ký. |
+| `level` | `public level: ContextLogLevel` | Mức độ nghiêm trọng (`Trace`..`Fatal`). |
+| `message` | `public message: Text` | Thông điệp nhật ký dễ đọc cho người. |
+| `target` | `public target: Text` | Nhãn phân hệ hoặc mô-đun đích. |
+| `timestamp` | `public timestamp: SystemTime` | Dấu thời gian đồng hồ thực của bản ghi. |
+| `fields` | `public fields: List<(Text, Text)>` | Danh sách có thứ tự các cặp khóa–giá trị đính kèm với mục nhật ký. |
 
 ### `Database` — truy cập quan hệ (6 phương thức) {#database-relational-access-6-methods}
 
@@ -541,7 +540,7 @@ Các dạng nâng cao của `using [...]`:
 fn pure_compute() using [!IO] { ... }
 
 // Biến đổi — thu hẹp các quyền năng
-fn audit(db: &Database) using [Database.readonly()] { ... }
+fn audit() using [Database.readonly()] { ... }
 
 // Có điều kiện — chỉ được yêu cầu nếu một cờ cfg được bật
 fn optionally_log() using [Logger if cfg.debug] { ... }
@@ -564,7 +563,7 @@ bảng thứ hai được đánh khóa theo `TypeId`. Mỗi mục mượn một 
 Bộ giữ và giá trị gốc của nó phải duy trì trạng thái sống xuyên suốt mọi thao tác đọc.
 
 ```verum
-type CapabilityContext is {
+public type CapabilityContext is {
     slots: Map<Int, CapabilityBinding>,
     dynamic_ctx: Map<TypeId, CapabilityBinding>,
 };

@@ -1,12 +1,12 @@
 ---
 sidebar_position: 40
 title: mesh
-description: "순수 Verum 서비스 메시 통합 — HTTP/2 + protobuf 기반 Envoy xDS v3 Aggregated Discovery Service (SotW 및 Delta)와 HTTP/1.1 + TLS + JSON 기반 Kubernetes REST + Gateway API v1 CRD 클라이언트입니다."
+description: "순수 Verum 서비스 메시 통합 — HTTP/2 + protobuf 기반 Envoy xDS v3 Aggregated Discovery Service (SotW 및 Delta)와 HTTP/1.1 + TLS + JSON 기반 Kubernetes REST + Gateway API CRD 클라이언트입니다."
 status: partial
 status_detail: "순수 데이터 단위 테스트가 인터프리터에서 Envoy xDS 리소스 열거형과 Kubernetes Gateway/HTTPRoute ADT를 커버합니다. xds/error, xds/types 및 k8s/config는 부분적(partial)이며, 라이브 gRPC/HTTP 클라이언트 스트림은 미검증(unverified) 스위트를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "a8b421ac0880e4c5"
+canonicalSha256: "220fc8a888b462be"
 slug: "/ko/docs/stdlib/mesh"
 ---
 
@@ -17,7 +17,7 @@ slug: "/ko/docs/stdlib/mesh"
 `core.mesh`는 C/C++ 클라이언트 심 없이 `core.net`, `core.protobuf`, `core.encoding.json` 위에 직접 구축된 순수 Verum 프록시리스(proxyless) 서비스 메시 프리미티브를 제공합니다:
 
 - **`core.mesh.xds`** — 양방향 gRPC/HTTP/2 위에서 State-of-the-World (`StreamAggregatedResources`)와 Delta (`DeltaAggregatedResources`) 모드를 모두 지원하며 LDS, CDS, RDS, EDS 리소스에 대한 타입 지정 뷰를 제공하는 Envoy xDS v3 Aggregated Discovery Service (ADS) 클라이언트.
-- **`core.mesh.k8s`** — kubeconfig 및 클러스터 내부 인증과 타입 지정 Gateway API v1 스키마(`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`)를 지원하는 리소스 범용 Kubernetes API 서버 REST 클라이언트(`list`, `get`, `create`, `patch`, `delete`, `watch`).
+- **`core.mesh.k8s`** — kubeconfig 및 클러스터 내부 인증과 타입 지정 Gateway API 스키마(v1의 `Gateway`, `GatewayClass`, `HTTPRoute` 및 `v1alpha2`의 실험적 `TLSRoute`)를 지원하는 리소스 범용 Kubernetes API 서버 REST 클라이언트(`list`, `get`, `create`, `patch`, `delete`, `watch`).
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 
@@ -156,6 +156,7 @@ async fn watch_listeners() -> Result<(), XdsError> {
 
 ```verum
 mount core.mesh.k8s.*;
+mount core.async.async_iterator.AsyncIterator;
 mount core.async.cancellation.CancellationToken;
 
 async fn reconcile_routes() -> Result<(), KubeError> {
@@ -206,24 +207,26 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 
 | 타입 | API / 배리언트 | 비고 |
 | --- | --- | --- |
-| `KubeConfig` | `load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → 클러스터 내부 서비스 어카운트), `load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | 순수 Verum으로 YAML 및 JSON kubeconfig 파싱 |
+| `KubeConfig` | `async load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → 클러스터 내부 서비스 어카운트), `async load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | 순수 Verum으로 YAML 및 JSON kubeconfig 파싱 |
 | `ClusterEndpoint` | `server: Text`, `ca_bundle_pem: Maybe<Text>`, `insecure_skip_verify: Bool` | 대상 API 서버 엔드포인트 및 TLS 신뢰 설정 |
 | `AuthInfo` | `Token(Text)`, `ClientCertificate { cert_pem, key_pem }`, `ExecPlugin { command, args, env_json }`, `InCluster` | `KubeClient.connect`는 `ExecPlugin` 바이너리를 직접 실행하지 않으며, 호출자가 외부 토큰 교환을 수행하도록 `KubeError.Unauthorized`를 반환함 |
-| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `Eq`) | 설정 로드 오류 |
+| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `PartialEq`, `Eq`) | 설정 로드 오류 |
 
 ### 클라이언트 CRUD, watch 및 오류 (`core.mesh.k8s.client`) {#client-crud-watch-and-errors-core-mesh-k8s-client}
 
 | 타입 / 프로토콜 | API / 배리언트 |
 | --- | --- |
-| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `Eq`) |
+| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `PartialEq`, `Eq`) |
 | `K8sJsonResource` | `fn from_kube_json(value: JsonValue) -> Result<Self, KubeError>` 및 `fn to_kube_json(&self) -> JsonValue`를 갖는 프로토콜. 내장 구현: `JsonValue`, `Text`, `GatewayClass`, `Gateway`, `HTTPRoute`, `TLSRoute`. |
 | `ListOptions` | `new()`, `with_labels(selector)`, `with_fields(selector)`, `with_resource_version(v)`, `with_limit(n: UInt32)`, `with_continue(token)`, `with_timeout(Duration)` |
 | `Patch` | `StrategicMerge(Text)` (`application/strategic-merge-patch+json`), `JsonMerge(Text)` (`application/merge-patch+json`), `JsonPatch(Text)` (`application/json-patch+json`), `Apply { field_manager, body }` (`force=true`를 포함한 `application/apply-patch+yaml`) |
 | `WatchEvent<T>` | `Added(T)`, `Modified(T)`, `Deleted(T)`, `Bookmark { resource_version }`, `Expired(Text)` (HTTP 410), `StreamError(KubeError)` |
 | `WatchStream<T>` | `AsyncIterator<Item = WatchEvent<T>>`(`.next().await` 사용) 및 논블로킹 `Stream<Item = WatchEvent<T>>`를 구현하는 HTTP/1.1 기반 스트리밍 NDJSON(원시 또는 chunked, 8 MiB 라인 상한) |
-| `KubeClient` | `connect(config)`, `namespace(&self) -> &Maybe<Text>`, `list<T>(api_version, resource, namespace, options)`, `get<T>(api_version, resource, namespace, name)`, `create<T>(api_version, resource, namespace, body)`, `patch<T>(api_version, resource, namespace, name, patch)`, `delete(api_version, resource, namespace, name)`, `watch<T>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `close(&self)` |
+| `KubeClient` | `async connect(config)`, `namespace(&self) -> &Maybe<Text>`, `async list<T: K8sJsonResource>(api_version, resource, namespace, options)`, `async get<T: K8sJsonResource>(api_version, resource, namespace, name)`, `async create<T: K8sJsonResource>(api_version, resource, namespace, body)`, `async patch<T: K8sJsonResource>(api_version, resource, namespace, name, patch)`, `async delete(api_version, resource, namespace, name)`, `watch<T: K8sJsonResource>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `async close(&self)` |
 
-### Gateway API v1 CRD 스키마 (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+### Gateway API CRD 스키마 (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+
+`GatewayClass`, `Gateway`, `HTTPRoute`는 Gateway API `v1`을 대상으로 하며, `TLSRoute`는 실험적 `gateway.networking.k8s.io/v1alpha2` 스키마를 대상으로 합니다.
 
 | 하위 모듈 | 타입 및 배리언트 |
 | --- | --- |
@@ -259,7 +262,7 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 ## 함께 보기 {#see-also}
 
 - [`core.net`](./net.md) — `core.mesh`가 사용하는 TCP, TLS 1.3 및 HTTP/1.1 클라이언트 전송 계층.
-- [`core.http2`](./http2.md) — `AdsClient`를 구동하는 HTTP/2 프레이밍 및 HPACK 코덱.
+- [`core.net.http2`](./http2.md) — `AdsClient`를 구동하는 HTTP/2 프레이밍 및 HPACK 코덱.
 - [`core.protobuf`](./protobuf.md) — xDS v3 인코딩/디코딩에 사용되는 순수 Verum protobuf 와이어 코덱.
 - [`core.security`](./security.md) — mTLS 메시 신원을 위한 SPIFFE/X.509 및 TLS 프리미티브.
 - [`core.async`](./async.md) — `WatchStream<T>`를 구동하는 `AsyncIterator`, `Stream` 및 `CancellationToken`.

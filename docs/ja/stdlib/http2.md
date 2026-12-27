@@ -6,7 +6,7 @@ status: partial
 status_detail: "HPACK、静的テーブル、エラーコード、およびストリーム FSM のスイートはインタプリタ上で stable です。フレームペイロードのデコードは partial であり、アンブレラの統合スイートは regression-only です。"
 locale: "ja"
 canonicalId: "stdlib/http2"
-canonicalSha256: "881706d3cc76697a"
+canonicalSha256: "f0b3f7f2863f8d45"
 slug: "/ja/docs/stdlib/http2"
 ---
 
@@ -26,7 +26,7 @@ HTTP/2（RFC 7540 / RFC 9113）およびその対となるヘッダ圧縮形式 
 
 | サブモジュール | 目的 |
 | --- | --- |
-| `core.net.http2` (`mod`) | `PREFACE`（24 バイトのマジック値）および以下の公開サーフェスのフラットな再エクスポート |
+| `core.net.http2` (`mod`) | `PREFACE`（24 バイトのマジック値）およびコアのフレーミング、SETTINGS、HPACK エンコーダ/デコーダ、ストリーム FSM、およびエラー型の再エクスポート（`StreamEvent`、`PriorityData`、設定定数、`Http2DynamicTable`、`huffman`、および `static_table` にはサブモジュールを直接マウントしてください） |
 | `core.net.http2.error` | スコープタグ付きバリアント `Http2Error`、全 14 種の RFC §7 定数を持つ `ErrorCode`、`connection_error`、`stream_error` |
 | `core.net.http2.frame` | `FrameHeader`、`Http2Frame` 型付き直和型（ADT）、`FrameType`、`FrameFlags`、`PriorityData`、`encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`、`SettingId`、RFC §6.5.2 デフォルト値、境界チェック付き `apply` |
@@ -45,8 +45,10 @@ mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
 
 fn main() {
     let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new(":method", "GET"));
     let mut block: List<Byte> = List.new();
-    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+    enc.encode(&headers, &mut block);
 
     let mut dec = HpackDecoder.new();
     let decoded = dec.decode(block.as_slice()).unwrap();
@@ -67,14 +69,19 @@ fn main() {
 
 ```verum
 mount core.net.http2.{PREFACE, Http2Error};
+mount core.net.tcp.TcpStream;
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
-stream.write_all(&PREFACE).await?;
-
-let mut got: [Byte; 24] = [0; 24];
-read_exact(&mut stream, &mut got).await?;
-if got != PREFACE {
-    return Result.Err(Http2Error.BadClientPreface);
+// TcpStream では write_all_bytes(&PREFACE).await を使用します（TlsStream は async write_all を公開しています）。
+// ヘルパー read_exact_24 はトランスポートから 24 バイトを読み取り、I/O エラーを Http2Error.IoFailure にマップします。
+async fn exchange_preface(stream: &mut TcpStream) -> Result<(), Http2Error> {
+    stream.write_all_bytes(&PREFACE[..]).await
+        .map_err(|e| Http2Error.IoFailure(f"{e}"))?;
+    let got: [Byte; 24] = read_exact_24(stream).await?;
+    if got != PREFACE {
+        return Result.Err(Http2Error.BadClientPreface);
+    }
+    Result.Ok(())
 }
 ```
 
@@ -92,7 +99,7 @@ flowchart LR
     F --> M[バリアントごとにディスパッチ]
 ```
 
-最小限のフレームループは次のとおりです。
+最小限のフレームループは次のとおりです（`read_exact_9`、`read_exact_owned`、および `send_settings_ack` は I/O エラーを `Http2Error.IoFailure` にマップするトランスポートヘルパーです）：
 
 ```verum
 mount core.net.tcp.{TcpStream};
@@ -105,8 +112,7 @@ async fn run_frame_loop(
     mut settings: Settings,
 ) -> Result<(), Http2Error> {
     loop {
-        let mut hdr_buf: [Byte; 9] = [0; 9];
-        read_exact(&mut stream, &mut hdr_buf).await?;
+        let hdr_buf: [Byte; 9] = read_exact_9(&mut stream).await?;
         let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
@@ -121,8 +127,11 @@ async fn run_frame_loop(
         match frame {
             Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
-                    for (id, value) in params.iter() {
-                        settings.apply(*id, *value)?;
+                    let mut i: Int = 0;
+                    while i < params.len() {
+                        let (id, value) = params[i];
+                        settings.apply(id, value)?;
+                        i = i + 1;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
@@ -160,7 +169,7 @@ async fn run_frame_loop(
 | `ContinuationFrame` | `0x9` | `HEADERS` / `PUSH_PROMISE` 継続断片 | stream ≠ 0 |
 | `UnknownFrame` | `> 0x9` | 生のまま保持される未認識の拡張フレーム | 任意の有効な 31 ビット ID |
 
-誤ったストリーム ID に到着したフレームは、`ErrorCode.PROTOCOL_ERROR` を伴う `Http2Error.ConnectionError` として表面化します — RFC 9113 §5.1 により、`stream 0` は接続スコープのフレーム用に予約されており、リクエストやレスポンスのデータを運ぶことはできません。`Http2Frame.encode(&self, out: &mut List<Byte>)` は、`out` にバイトを追記する前にストリーム ID、ペイロード境界、および優先度依存関係を検証します。
+誤ったストリーム ID に到着したフレームは、`ErrorCode.PROTOCOL_ERROR` を伴う `Http2Error.ConnectionError` として表面化します — RFC 9113 §5.1 により、`stream 0` は接続スコープのフレーム用に予約されており、リクエストやレスポンスのデータを運ぶことはできません。`Http2Frame.encode(&self, out: &mut List<Byte>) -> Result<(), Http2Error>` は、`out` にバイトを追記する前にストリーム ID、ペイロード境界、および優先度依存関係を検証します。
 
 ## `SettingId` と `Settings` {#settingid-and-settings}
 
@@ -229,7 +238,7 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
 
 ### 動的テーブルのサイズ調整 {#dynamic-table-sizing}
 
-動的テーブルは `DEFAULT_HEADER_TABLE_SIZE = 4096` バイトで開始します。ピアの `SETTINGS` が異なる `HEADER_TABLE_SIZE` を通知すると、デコーダは即座にリサイズします（§6.3）。エンコーダは `schedule_resize(new_max)` を通じてリサイズを予約し、次のエンコードされたヘッダブロックの前に §6.3 サイズ更新を出力します。
+動的テーブルは `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE = 4096` バイトで開始します。`decoder.set_max_table_size(size)` を呼び出すと許容上限が更新され、`size` が現在のテーブル上限より小さい場合は即座にテーブルが縮小されます。アクティブなテーブルサイズの拡張は、ピアがヘッダブロック内で §6.3 の動的テーブルサイズ更新命令を発行したときに行われます。エンコーダは `schedule_resize(new_max)` を通じてリサイズを予約し、次のエンコードされたヘッダブロックの前に §6.3 サイズ更新を出力します。
 
 各エントリのコストは `name.len() + value.len() + 32` バイトです。現在の最大サイズより大きいエントリを挿入すると、デコードされたヘッダフィールドを出力しつつ動的テーブルがクリアされます。
 
@@ -291,8 +300,8 @@ fn drive_client_stream() -> Result<(), StreamTransitionError> {
 
 ```verum
 public type Http2Error is
-    | ConnectionError { code: ErrorCode, reason: Text }
-    | StreamError { stream_id: UInt32, code: ErrorCode, reason: Text }
+    | ConnectionError { public code: ErrorCode, public reason: Text }
+    | StreamError { public stream_id: UInt32, public code: ErrorCode, public reason: Text }
     | NeedMore
     | BadClientPreface
     | MalformedFrame(Text)

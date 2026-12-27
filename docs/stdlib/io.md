@@ -845,14 +845,16 @@ Wraps a shared `IoEngine` handle to perform readiness-driven accept, read, and w
 ## Utility types (in `protocols.vr`)
 
 ```verum
-type EmptyReader is ();              // always 0 bytes
-type ByteRepeat is { byte: Byte };   // forever returns the given byte
-type Sink is ();                     // writer that discards all input
+type EmptyReader is ();              // always 0 bytes; implements Read and AsyncRead
+type ByteRepeat is { byte: Byte };   // forever returns the given byte; implements Read, AsyncRead, and byte(&self) -> Byte
+type Sink is ();                     // writer that discards all input; implements Write and AsyncWrite
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
+
+`EmptyReader` and `ByteRepeat` implement `AsyncRead` (and `Sink` implements `AsyncWrite`) in `core.async.io_protocols`, so they can be passed directly to `read_async`, `write_async`, and `flush_async`. `ByteRepeat.byte(&self) -> Byte` reads the configured byte without exposing the private field.
 
 In-memory `Cursor<T>` is defined canonically in `core.io.buffer` as
 `public type Cursor<T> is BufferCursor<T>;` (mount from `core.io.buffer`).

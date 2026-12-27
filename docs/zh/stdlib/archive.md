@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/archive/tar 针对 EntryType、USTAR typeflag 映射与 TarError 构造函数具备 regression-only 解释器覆盖；完整的归档流式往返测试仍需单独验证。"
 locale: "zh"
 canonicalId: "stdlib/archive"
-canonicalSha256: "b816eea91fc4dd86"
+canonicalSha256: "92ed287594ab3e91"
 slug: "/zh/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ slug: "/zh/docs/stdlib/archive"
 
 | 模块 | 导出内容 |
 | --- | --- |
-| `core.archive` | `public module tar`、`Archive` 协议、`ArchiveEntry`（及其 getter）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、通用构造函数（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`），以及来自 `core.archive.tar` 的 `tar_` 前缀重导出。 |
+| `core.archive` | `public module tar`、`Archive` 协议、`ArchiveEntry`（及其 getter）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、通用构造函数（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`）、无前缀的 `TarEntry`/`EntryType`/`TarError` 重导出，以及来自 `core.archive.tar` 的 `tar_` 前缀函数重导出。 |
 | `core.archive.tar` | `TarEntry`（及其 getter）、`EntryType`、`entry_type_byte`、`TarError`、`TarReadLimits`、`TarReadLimit`、`TarReadError`、`read_archive_strict`、`read_archive`、`write_archive`、`entry_for_file`、`entry_for_directory`、`entry_for_symlink`、`entry_for_symlink_with_mode`、`entry_for_hardlink`。 |
 
 ## 快速开始：创建并严格校验 tar 归档 {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -88,9 +88,9 @@ fn unpack_tar_gz(
 
 ## `core.archive.tar` — Tar 条目、类型与写入 {#core-archive-tar-tar-entries-types-and-writing}
 
-### `TarEntry` 借用视图 {#tarentry-borrowed-views}
+### `TarEntry` 字段与借用视图 {#tarentry-borrowed-views}
 
-`TarEntry` 将所有字段设为私有，因此调用方通过引用检查路径、类型与二进制载荷而无需复制：
+`TarEntry` 的全部十个字段（`public path: Text`、`public mode: Int`、`public uid: Maybe<Int>`、`public gid: Maybe<Int>`、`public uname: Text`、`public gname: Text`、`public mtime: Int`、`public entry_type: EntryType`、`public content: List<Byte>`、`public size: Int`）均为 `public`，同时 `TarEntry` 还提供借用视图方法，使调用方能够通过引用检查路径、类型与二进制载荷而无需复制：
 
 | 方法 | 返回类型 | 含义 |
 | --- | --- | --- |

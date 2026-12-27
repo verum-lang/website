@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll을 통한 비동기 I/O 폴링은 여러 플랫폼에서 여전히 부분적으로만 지원됩니다"
 locale: "ko"
 canonicalId: "stdlib/io"
-canonicalSha256: "cdc1562081988706"
+canonicalSha256: "340af108d815fd81"
 slug: "/ko/docs/stdlib/io"
 ---
 
@@ -777,14 +777,16 @@ e.is_valid() -> Bool
 ## 유틸리티 타입 (`protocols.vr` 정의) {#utility-types-in-protocols-vr}
 
 ```verum
-type EmptyReader is ();              // 항상 0바이트
-type ByteRepeat is { byte: Byte };   // 지정된 바이트를 무한히 반환
-type Sink is ();                     // 모든 입력을 버리는 라이터
+type EmptyReader is ();              // 항상 0바이트; Read와 AsyncRead를 구현
+type ByteRepeat is { byte: Byte };   // 지정된 바이트를 무한히 반환; Read, AsyncRead, 및 byte(&self) -> Byte를 구현
+type Sink is ();                     // 모든 입력을 버리는 라이터; Write와 AsyncWrite를 구현
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
+
+`EmptyReader`와 `ByteRepeat`는 `core.async.io_protocols`에서 `AsyncRead`를 구현하며(`Sink`는 `AsyncWrite`를 구현), 따라서 `read_async`, `write_async`, `flush_async`에 직접 전달할 수 있습니다. `ByteRepeat.byte(&self) -> Byte`는 비공개 필드를 노출하지 않고 설정된 바이트를 읽습니다.
 
 메모리 내 `Cursor<T>`는 `core.io.buffer`에 `public type Cursor<T> is BufferCursor<T>;`로 표준 정의되어 있습니다(`core.io.buffer`에서 마운트하십시오).
 

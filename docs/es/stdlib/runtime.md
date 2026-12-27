@@ -19,7 +19,7 @@ status_defects:
     summary: "Medir el tiempo transcurrido durante una suspensión (sleep) no es fiable bajo el intérprete. Lea el reloj directamente en ambos extremos en su lugar."
 locale: "es"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "b59937481b320a7d"
+canonicalSha256: "c6c9e42840b955a6"
 slug: "/es/docs/stdlib/runtime"
 ---
 
@@ -126,9 +126,9 @@ controlador de E/S adjuntos; `root.fork()` crea un hijo con un nuevo ID,
 rastreador de generaciones, tabla de disyuntores y pila de diferidos, heredando
 las tablas de vinculaciones de capacidades, políticas de reintento y servicios
 configurados del tiempo de ejecución. Sus cuatro pilares son `MemoryContext`
-(que porta `ExecutionTier`), `CapabilityContext`, `RecoveryContext` (que
-incluye `RuntimeRestartPolicy`) y `ConcurrencyContext` (que porta
-`EnvIsolationLevel`). `ExecutionEnv` expone `id()`,
+(que porta `ExecutionTier`), `CapabilityContext`, `RecoveryContext` y
+`ConcurrencyContext` (que porta `EnvIsolationLevel` y `RuntimeRestartPolicy`).
+`ExecutionEnv` expone `id()`,
 `parent_id()`, `age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
 `capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
 `concurrency()` / `concurrency_mut()` y `cleanup()` (invocado automáticamente
@@ -400,9 +400,9 @@ public type ChildSpec is {
 };
 
 public type ShutdownStrategy is
-    | Graceful { timeout_ms: UInt32 }   // cancelar, esperar y luego forzar
-    | Brutal   { timeout_ms: UInt32 }   // forzar tras un tiempo de espera mínimo
-    | Infinite;                         // esperar indefinidamente
+    | Graceful { public timeout_ms: UInt32 }   // cancelar, esperar y luego forzar
+    | Brutal   { public timeout_ms: UInt32 }   // forzar tras un tiempo de espera mínimo
+    | Infinite;                                // esperar indefinidamente
 ```
 
 `ChildSpec.new(name)` produce Transient / 5000 ms / 10 reinicios cada 60 s /
@@ -456,9 +456,10 @@ public type SupervisorStatus is {
 };
 
 public type SupervisorError is
-    | TooManyRestarts { count: Int, window_secs: UInt32 }
+    | TooManyRestarts { public count: Int, public window_secs: UInt32 }
     | ChildNotFound(ChildId)
     | ShuttingDown
+    | ShutdownTimedOut(ChildId)
     | SpawnFailed(Text)
     | ChannelClosed
     | InvalidSpec(Text)
@@ -539,14 +540,14 @@ no en `Duration`, y no existe una variante Fibonacci.
 
 ```verum
 public type RecoveryBackoffStrategy is
-    | Fixed       { delay_ms: UInt64 }
-    | Linear      { base_ms: UInt64, increment_ms: UInt64, max_ms: UInt64 }
-    | Exponential { base_ms: UInt64, max_ms: UInt64, multiplier: Int }
+    | Fixed       { public delay_ms: UInt64 }
+    | Linear      { public base_ms: UInt64, public increment_ms: UInt64, public max_ms: UInt64 }
+    | Exponential { public base_ms: UInt64, public max_ms: UInt64, public multiplier: Int }
     | None;                                       // reintento inmediato
 
 implement RecoveryBackoffStrategy {
-    fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
-    fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // multiplicador 2
+    public fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
+    public fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // multiplicador 2
 }
 
 // Un tipo suma, no un tipo de función.
@@ -562,23 +563,23 @@ public type JitterConfig is
     | Full;                            // 0 .. retardo
 
 implement JitterConfig {
-    fn apply(&self, delay_ms: UInt64) -> UInt64;
+    public fn apply(&self, delay_ms: UInt64) -> UInt64;
 }
 
 // La configuración y la política son dos tipos: la política transporta el
 // estado en ejecución.
 public type RuntimeRetryConfig is {
-    max_attempts: Int,
-    backoff:      RecoveryBackoffStrategy,
-    jitter:       JitterConfig,
-    retry_on:     RetryPredicate,
+    public max_attempts: Int,
+    public backoff:      RecoveryBackoffStrategy,
+    public jitter:       JitterConfig,
+    public retry_on:     RetryPredicate,
 };
 
 public type RecoveryRetryPolicy is {
-    config:          RuntimeRetryConfig,
-    current_attempt: Int,               // reintentos registrados; comienza en cero
-    total_retries:   Int,
-    last_error:      Maybe<Text>,
+    public config:          RuntimeRetryConfig,
+    public current_attempt: Int,               // reintentos registrados; comienza en cero
+    public total_retries:   Int,
+    public last_error:      Maybe<Text>,
 };
 ```
 
@@ -597,10 +598,10 @@ public type RecoveryCircuitState is
     | HalfOpen;              // probando recuperación
 
 public type RecoveryCircuitBreakerConfig is {
-    failure_threshold:  UInt16,
-    required_successes: UInt16,
-    timeout_ms:         UInt32,        // Open -> HalfOpen tras este tiempo
-    error_predicate:    ErrorPredicate,
+    public failure_threshold:  UInt16,
+    public required_successes: UInt16,
+    public timeout_ms:         UInt32,        // Open -> HalfOpen tras este tiempo
+    public error_predicate:    ErrorPredicate,
 };
 
 public type RecoveryCircuitBreaker is { /* estado atómico */ };
@@ -665,10 +666,10 @@ El intérprete informa una operación no soportada para `pthread_create`,
 de enlace externo explícito. También rechaza las llamadas al sistema sin procesar `clone` y `clone3` de Linux.
 
 ```verum
-public type ThreadId is { /* opaco */ };
+public type ThreadId is { public id: UInt64 };  // PartialEq, Eq, Hash, Clone, Copy, Debug, Display
 public type Thread   is ();
 
-public type affine ThreadJoinHandle<T> is { /* opaco */ };
+public type affine ThreadJoinHandle<T> is { /* campos privados */ };
 implement<T> ThreadJoinHandle<T> {
     public fn id(&self) -> ThreadId;
     public fn name(&self) -> Maybe<&Text>;
@@ -676,7 +677,10 @@ implement<T> ThreadJoinHandle<T> {
     public fn join(mut self) -> Result<T, ThreadError>;
 }
 
-public type ThreadBuilder is { /* fluido */ };
+public type ThreadBuilder is {
+    public name: Maybe<Text>,
+    public stack_size: Maybe<Int>,
+};
 
 implement ThreadBuilder {
     public fn new() -> ThreadBuilder;
@@ -837,7 +841,7 @@ autocontenidas también están disponibles en el tiempo de ejecución completo
 
 ```verum
 public type StackAllocator<const SIZE: Int> is { /* búfer + tope bump + marca máxima */ };
-public type StackSavepoint is { top: Int, alloc_count: Int };
+public type StackSavepoint is { public top: Int, public alloc_count: Int };
 public type ArenaAllocator<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> is { /* por bloques */ };
 public type PoolAllocator<const BLOCK_SIZE: Int, const BLOCK_COUNT: Int> is { /* lista libre */ };
 // Preajustes: TinyStackAllocator (1 KiB) / Small (4) / Medium (16) / Large (64)

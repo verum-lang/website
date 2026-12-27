@@ -17,7 +17,7 @@ status_defects:
     summary: "Асинхронный опрос ввода-вывода через IoEngine.poll остаётся частичным на разных платформах"
 locale: "ru"
 canonicalId: "stdlib/io"
-canonicalSha256: "cdc1562081988706"
+canonicalSha256: "340af108d815fd81"
 slug: "/ru/docs/stdlib/io"
 ---
 
@@ -855,14 +855,16 @@ read и write по готовности с таймаутами в наносе�
 ## Вспомогательные типы (в `protocols.vr`) {#utility-types-in-protocols-vr}
 
 ```verum
-type EmptyReader is ();              // всегда 0 байтов
-type ByteRepeat is { byte: Byte };   // бесконечно возвращает заданный байт
-type Sink is ();                     // писатель, отбрасывающий весь ввод
+type EmptyReader is ();              // всегда 0 байтов; реализует Read и AsyncRead
+type ByteRepeat is { byte: Byte };   // бесконечно возвращает заданный байт; реализует Read, AsyncRead и byte(&self) -> Byte
+type Sink is ();                     // писатель, отбрасывающий весь ввод; реализует Write и AsyncWrite
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
+
+`EmptyReader` и `ByteRepeat` реализуют `AsyncRead` (а `Sink` реализует `AsyncWrite`) в `core.async.io_protocols`, поэтому их можно передавать напрямую в `read_async`, `write_async` и `flush_async`. `ByteRepeat.byte(&self) -> Byte` считывает настроенный байт, не раскрывая приватное поле.
 
 Курсор в памяти `Cursor<T>` канонически определён в `core.io.buffer` как
 `public type Cursor<T> is BufferCursor<T>;` (подключайте из `core.io.buffer`).

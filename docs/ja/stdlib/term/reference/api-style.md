@@ -4,7 +4,7 @@ title: "API リファレンス — スタイル"
 description: "Color、Rgb、Hsl、Style、Modifier、Theme、ColorProfile のスタイル API リファレンス。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9824f7cfec25dee3"
+canonicalSha256: "9b56c44cd66d4ec4"
 slug: "/ja/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "インタプリタ環境下で core-tests/term/style/color はリグレッションテストのみがカバーされており、modifier、theme、profile スイートは未検証のままとなっています。"
@@ -109,7 +109,7 @@ Style.reset() -> Style                         // fg/bg/underline_color = Some(C
     .has_bg() -> Bool
 ```
 
-OSC 8 ハイパーリンクは `Style` ではなく、`core.term.style.hyperlink` を介して `TextSpan` に付与されます。下記の[ハイパーリンク](#hyperlinks)を参照してください。
+`Style` は `PartialEq`、`Eq`、および `Default` を実装しています。OSC 8 ハイパーリンクは `Style` ではなく、`core.term.style.hyperlink` を介して `TextSpan` に付与されます。下記の[ハイパーリンク](#hyperlinks)を参照してください。
 
 ## `Modifier` {#modifier}
 
@@ -117,7 +117,7 @@ OSC 8 ハイパーリンクは `Style` ではなく、`core.term.style.hyperlink
 public type Modifier is { bits: UInt16 };
 ```
 
-定数: `Modifier.NONE`、`Modifier.BOLD`、`Modifier.DIM`、`Modifier.ITALIC`、`Modifier.UNDERLINED`、`Modifier.SLOW_BLINK`、`Modifier.RAPID_BLINK`、`Modifier.REVERSED`、`Modifier.HIDDEN`、`Modifier.CROSSED_OUT`、`Modifier.OVERLINED`、`Modifier.DOUBLE_UNDERLINED`、`Modifier.CURLY_UNDERLINED`。
+`Modifier` は `PartialEq` と `Eq` を実装しています。定数: `Modifier.NONE`、`Modifier.BOLD`、`Modifier.DIM`、`Modifier.ITALIC`、`Modifier.UNDERLINED`、`Modifier.SLOW_BLINK`、`Modifier.RAPID_BLINK`、`Modifier.REVERSED`、`Modifier.HIDDEN`、`Modifier.CROSSED_OUT`、`Modifier.OVERLINED`、`Modifier.DOUBLE_UNDERLINED`、`Modifier.CURLY_UNDERLINED`。
 
 | メソッド | シグネチャ |
 | --- | --- |

@@ -17,7 +17,7 @@ status_defects:
     summary: "通过 IoEngine.poll 进行的异步 I/O 轮询在各平台上仍为部分支持"
 locale: "zh"
 canonicalId: "stdlib/io"
-canonicalSha256: "cdc1562081988706"
+canonicalSha256: "340af108d815fd81"
 slug: "/zh/docs/stdlib/io"
 ---
 
@@ -776,14 +776,16 @@ e.is_valid() -> Bool
 ## 工具类型（位于 `protocols.vr`） {#utility-types-in-protocols-vr}
 
 ```verum
-type EmptyReader is ();              // 始终返回 0 字节
-type ByteRepeat is { byte: Byte };   // 无限返回指定字节
-type Sink is ();                     // 丢弃所有输入的写入器
+type EmptyReader is ();              // 始终返回 0 字节；实现 Read 与 AsyncRead
+type ByteRepeat is { byte: Byte };   // 无限返回指定字节；实现 Read、AsyncRead 与 byte(&self) -> Byte
+type Sink is ();                     // 丢弃所有输入的写入器；实现 Write 与 AsyncWrite
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
+
+`EmptyReader` 与 `ByteRepeat` 在 `core.async.io_protocols` 中实现了 `AsyncRead`（且 `Sink` 实现了 `AsyncWrite`），因此可以直接传递给 `read_async`、`write_async` 与 `flush_async`。`ByteRepeat.byte(&self) -> Byte` 可在不暴露私有字段的情况下读取所配置的字节。
 
 内存中的 `Cursor<T>` 在 `core.io.buffer` 中规范定义为
 `public type Cursor<T> is BufferCursor<T>;`（从 `core.io.buffer` 导入）。

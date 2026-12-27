@@ -110,7 +110,7 @@ Style.reset() -> Style                         // fg/bg/underline_color = Some(C
     .has_bg() -> Bool
 ```
 
-OSC 8 hyperlinks are attached to `TextSpan` via `core.term.style.hyperlink`, not
+`Style` implements `PartialEq`, `Eq`, and `Default`. OSC 8 hyperlinks are attached to `TextSpan` via `core.term.style.hyperlink`, not
 to `Style`; see [Hyperlinks](#hyperlinks) below.
 
 ## `Modifier`
@@ -119,7 +119,7 @@ to `Style`; see [Hyperlinks](#hyperlinks) below.
 public type Modifier is { bits: UInt16 };
 ```
 
-Constants: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
+`Modifier` implements `PartialEq` and `Eq`. Constants: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
 `Modifier.UNDERLINED`, `Modifier.SLOW_BLINK`, `Modifier.RAPID_BLINK`,
 `Modifier.REVERSED`, `Modifier.HIDDEN`, `Modifier.CROSSED_OUT`,
 `Modifier.OVERLINED`, `Modifier.DOUBLE_UNDERLINED`, `Modifier.CURLY_UNDERLINED`.

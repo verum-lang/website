@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе покрывают core.context.{scope,error,provider,standard,mod} (при этом выбранные случаи provider и mod верифицированы на обоих уровнях); композиция слоёв понижается компилятором и тестируется в наборе тестов соответствия языка."
 locale: "ru"
 canonicalId: "stdlib/context"
-canonicalSha256: "6168d4760da66149"
+canonicalSha256: "ddb6c954dbb4e116"
 slug: "/ru/docs/stdlib/context"
 ---
 
@@ -94,15 +94,15 @@ fn process(req: Request) {
 ```verum
 context Logger { fn info(msg: Text); ... }
 
-fn handle(req: Request) using [Logger, Database] {
+fn handle(req: Request) -> Result<QueryResult, Text> using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...", List.new())?
+    Database.query("SELECT ...", List.new())
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
-        handle(request);
+        let _ = handle(request);
     }
 }
 ```
@@ -112,7 +112,7 @@ fn main() {
 ## Области видимости (`scope.vr`) {#scopes-scope-vr}
 
 ```verum
-type Scope is
+public type Scope is
     | Singleton     // один экземпляр на программу
     | Request       // один экземпляр на дерево задач
     | Transient;    // новый экземпляр в каждой точке внедрения
@@ -151,7 +151,7 @@ implement Scope {
 // Запись отслеживания глубины во время выполнения для лексической вложенности
 // `provide ... in { ... }`. `root()` имеет глубину 0; `enter()` возвращает
 // НОВУЮ область на глубине depth+1 (не мутирует получателя).
-type ContextScope is { depth: Int, parent_depth: Int };
+public type ContextScope is { depth: Int, parent_depth: Int };
 implement ContextScope {
     fn root() -> Self;            // depth 0, parent 0
     fn enter(&self) -> Self;      // depth+1, parent = self.depth
@@ -165,7 +165,7 @@ implement ContextScope {
 ## Тип ошибки (`error.vr`) {#error-type-error-vr}
 
 У пяти вариантов поля публичные. Вызовите `message()` для получения описания
-ошибки.
+ошибки. `ContextError` реализует `Display`, `Debug`, `PartialEq` и `Eq`.
 
 ```verum
 public type ContextError is
@@ -242,7 +242,7 @@ public type LazyProvider<T> is Provider<T>;
 ### `ScopedProvider<T>` — предоставление и очистка в области видимости {#scopedprovider-provides-and-cleans-up-in-a-scope}
 
 ```verum
-type ScopedProvider<T> is { slot_id: Int, value: T };
+public type ScopedProvider<T> is { public slot_id: Int, public value: T };
 
 implement ScopedProvider<T> {
     fn new(slot_id: Int, value: T) -> Self;
@@ -339,10 +339,10 @@ fn main() {
 
 ## 10 стандартных контекстов {#the-10-standard-contexts}
 
-Все они являются `context protocol` — вы предоставляете конкретную
-реализацию на верхнем уровне вашей программы. Каждый следует одному и тому же
-паттерну: объявление через `using [Name]`, предоставление через
-`provide Name = impl`.
+Все десять объявлены как чистые внедряемые контексты (`public context Name { ... }`,
+без параметра `self` — в отличие от двойственных объявлений `context protocol`).
+Каждый следует одному и тому же паттерну: объявление через `using [Name]`,
+предоставление через `provide Name = impl`.
 
 Девять из них объявлены в `core/context/standard.vr`; `Random` находится в
 `core/context/random.vr`.
@@ -364,7 +364,8 @@ context Logger {
 ```
 
 `ContextLogLevel` — это уровень важности логов в системе контекстов
-(`Trace | Debug | Info | Warn | Error | Fatal`), отличающийся от
+(`Trace | Debug | Info | Warn | Error | Fatal`, реализующий `PartialEq`,
+`Eq`, `Ord`, `Clone`, `Copy`, `Debug` и `Display`), отличающийся от
 `core.base.log.LogLevel` (в котором нет `Fatal`). Это дублирование
 намеренно: разные аудитории, разные наборы вариантов.
 
@@ -386,11 +387,11 @@ implement ContextLogLevel {
 
 | Поле | Тип | Описание |
 |---|---|---|
-| `level` | `ContextLogLevel` | Уровень важности (`Trace`..`Fatal`). |
-| `message` | `Text` | Человекочитаемое сообщение лога. |
-| `target` | `Text` | Метка подсистемы или целевого модуля. |
-| `timestamp` | `SystemTime` | Календарная метка времени записи. |
-| `fields` | `List<(Text, Text)>` | Упорядоченные пары ключ-значение, прикреплённые к записи лога. |
+| `level` | `public level: ContextLogLevel` | Уровень важности (`Trace`..`Fatal`). |
+| `message` | `public message: Text` | Человекочитаемое сообщение лога. |
+| `target` | `public target: Text` | Метка подсистемы или целевого модуля. |
+| `timestamp` | `public timestamp: SystemTime` | Календарная метка времени записи. |
+| `fields` | `public fields: List<(Text, Text)>` | Упорядоченные пары ключ-значение, прикреплённые к записи лога. |
 
 ### `Database` — доступ к реляционным БД (6 методов) {#database-relational-access-6-methods}
 
@@ -554,7 +555,7 @@ context FileSystem {
 fn pure_compute() using [!IO] { ... }
 
 // Преобразованный — сужает полномочия
-fn audit(db: &Database) using [Database.readonly()] { ... }
+fn audit() using [Database.readonly()] { ... }
 
 // Условный — запрашивается только при установленном флаге cfg
 fn optionally_log() using [Logger if cfg.debug] { ... }
@@ -578,7 +579,7 @@ fn forward(msg: Msg) using [Database as primary, Database as replica] { ... }
 протяжении всех чтений.
 
 ```verum
-type CapabilityContext is {
+public type CapabilityContext is {
     slots: Map<Int, CapabilityBinding>,
     dynamic_ctx: Map<TypeId, CapabilityBinding>,
 };

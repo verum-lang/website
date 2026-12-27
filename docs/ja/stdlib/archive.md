@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/archive/tar は EntryType、USTAR typeflag マッピング、および TarError コンストラクタに対するリグレッション専用のインタプリタカバレッジを持ちます。完全なアーカイブストリーミングの往復処理には別途検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/archive"
-canonicalSha256: "b816eea91fc4dd86"
+canonicalSha256: "92ed287594ab3e91"
 slug: "/ja/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ slug: "/ja/docs/stdlib/archive"
 
 | モジュール | エクスポート |
 | --- | --- |
-| `core.archive` | `public module tar`、`Archive` プロトコル、`ArchiveEntry`（およびゲッター）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、汎用コンストラクタ（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`）、および `core.archive.tar` からの `tar_` プレフィックス付き再エクスポート。 |
+| `core.archive` | `public module tar`、`Archive` プロトコル、`ArchiveEntry`（およびゲッター）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、汎用コンストラクタ（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`）、プレフィックスなしの `TarEntry`/`EntryType`/`TarError` 再エクスポート、および `core.archive.tar` からの `tar_` プレフィックス付き関数再エクスポート。 |
 | `core.archive.tar` | `TarEntry`（およびゲッター）、`EntryType`、`entry_type_byte`、`TarError`、`TarReadLimits`、`TarReadLimit`、`TarReadError`、`read_archive_strict`、`read_archive`、`write_archive`、`entry_for_file`、`entry_for_directory`、`entry_for_symlink`、`entry_for_symlink_with_mode`、`entry_for_hardlink`。 |
 
 ## クイックスタート：tar アーカイブの作成と厳密検証 {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -88,9 +88,9 @@ fn unpack_tar_gz(
 
 ## `core.archive.tar` — Tar エントリ、型、および書き込み {#core-archive-tar-tar-entries-types-and-writing}
 
-### `TarEntry` 借用ビュー {#tarentry-borrowed-views}
+### `TarEntry` のフィールドと借用ビュー {#tarentry-borrowed-views}
 
-`TarEntry` はすべてのフィールドを非公開に保っているため、呼び出し元はコピーせずに参照によってパス、種別、およびバイナリペイロードを検査します。
+`TarEntry` の 10 個のフィールド（`public path: Text`、`public mode: Int`、`public uid: Maybe<Int>`、`public gid: Maybe<Int>`、`public uname: Text`、`public gname: Text`、`public mtime: Int`、`public entry_type: EntryType`、`public content: List<Byte>`、`public size: Int`）はすべて `public` であり、`TarEntry` は呼び出し元がコピーせずに参照によってパス、種別、およびバイナリペイロードを検査できるように借用ビューメソッドも提供しています。
 
 | メソッド | 戻り値の型 | 意味 |
 | --- | --- | --- |

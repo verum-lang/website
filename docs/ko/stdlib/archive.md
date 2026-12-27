@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/archive/tar는 EntryType, USTAR typeflag 매핑 및 TarError 생성자에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, 전체 아카이브 스트리밍 왕복 테스트는 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/archive"
-canonicalSha256: "b816eea91fc4dd86"
+canonicalSha256: "92ed287594ab3e91"
 slug: "/ko/docs/stdlib/archive"
 ---
 
@@ -26,7 +26,7 @@ slug: "/ko/docs/stdlib/archive"
 
 | 모듈 | 내보내기 |
 | --- | --- |
-| `core.archive` | `public module tar`, `Archive` 프로토콜, `ArchiveEntry`(및 게터), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, 범용 생성자(`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), 및 `core.archive.tar`의 `tar_` 접두사 재내보내기. |
+| `core.archive` | `public module tar`, `Archive` 프로토콜, `ArchiveEntry`(및 게터), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, 범용 생성자(`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), 접두사 없는 `TarEntry`/`EntryType`/`TarError` 재내보내기, 및 `core.archive.tar`의 `tar_` 접두사 함수 재내보내기. |
 | `core.archive.tar` | `TarEntry`(및 게터), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## 빠른 시작: tar 아카이브 생성 및 엄격 검증 {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -100,10 +100,9 @@ fn unpack_tar_gz(
 
 ## `core.archive.tar` — Tar 엔트리, 타입 및 쓰기 {#core-archive-tar-tar-entries-types-and-writing}
 
-### `TarEntry` 차용 뷰 {#tarentry-borrowed-views}
+### `TarEntry` 필드 및 차용 뷰 {#tarentry-borrowed-views}
 
-`TarEntry`는 호출자가 복사 없이 참조로 경로, 종류 및 바이너리 페이로드를 검사할
-수 있도록 모든 필드를 비공개로 유지합니다:
+`TarEntry`의 열 개 필드(`public path: Text`, `public mode: Int`, `public uid: Maybe<Int>`, `public gid: Maybe<Int>`, `public uname: Text`, `public gname: Text`, `public mtime: Int`, `public entry_type: EntryType`, `public content: List<Byte>`, `public size: Int`)는 모두 `public`이며, 호출자가 복사 없이 참조로 경로, 종류 및 바이너리 페이로드를 검사할 수 있도록 `TarEntry`는 차용 뷰 메서드도 제공합니다:
 
 | 메서드 | 반환 타입 | 의미 |
 | --- | --- | --- |

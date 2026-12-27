@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian HPACK, tabel statis, kode galat, dan FSM stream berstatus stable di bawah interpreter; pendekodean payload frame berstatus partial dan rangkaian integrasi payung berstatus regression-only."
 locale: "id"
 canonicalId: "stdlib/http2"
-canonicalSha256: "881706d3cc76697a"
+canonicalSha256: "f0b3f7f2863f8d45"
 slug: "/id/docs/stdlib/http2"
 ---
 
@@ -31,7 +31,7 @@ proksi transparan HTTP/2.
 
 | Submodul | Tujuan |
 | --- | --- |
-| `core.net.http2` (`mod`) | `PREFACE` (magic 24-byte) dan ekspor ulang datar dari permukaan publik di bawah ini |
+| `core.net.http2` (`mod`) | `PREFACE` (magic 24-byte) dan ekspor ulang untuk tipe pembingkaian inti, SETTINGS, enkoder/dekoder HPACK, FSM stream, dan tipe galat (mount submodul secara langsung untuk `StreamEvent`, `PriorityData`, konstanta settings, `Http2DynamicTable`, `huffman`, dan `static_table`) |
 | `core.net.http2.error` | Varian bertag-cakupan `Http2Error`, `ErrorCode` dengan seluruh 14 konstanta RFC §7, `connection_error`, `stream_error` |
 | `core.net.http2.frame` | `FrameHeader`, ADT bertipe `Http2Frame`, `FrameType`, `FrameFlags`, `PriorityData`, `encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`, `SettingId`, nilai bawaan RFC §6.5.2, pemeriksaan batas `apply` |
@@ -50,8 +50,10 @@ mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
 
 fn main() {
     let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new(":method", "GET"));
     let mut block: List<Byte> = List.new();
-    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+    enc.encode(&headers, &mut block);
 
     let mut dec = HpackDecoder.new();
     let decoded = dec.decode(block.as_slice()).unwrap();
@@ -73,14 +75,19 @@ Setiap koneksi HTTP/2 dibuka dengan klien mengirimkan tepat 24 byte ini
 
 ```verum
 mount core.net.http2.{PREFACE, Http2Error};
+mount core.net.tcp.TcpStream;
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
-stream.write_all(&PREFACE).await?;
-
-let mut got: [Byte; 24] = [0; 24];
-read_exact(&mut stream, &mut got).await?;
-if got != PREFACE {
-    return Result.Err(Http2Error.BadClientPreface);
+// Pada TcpStream gunakan write_all_bytes(&PREFACE).await (TlsStream mengekspos async write_all).
+// Pembantu read_exact_24 membaca 24 byte dari transpor dan memetakan galat I/O ke Http2Error.IoFailure.
+async fn exchange_preface(stream: &mut TcpStream) -> Result<(), Http2Error> {
+    stream.write_all_bytes(&PREFACE[..]).await
+        .map_err(|e| Http2Error.IoFailure(f"{e}"))?;
+    let got: [Byte; 24] = read_exact_24(stream).await?;
+    if got != PREFACE {
+        return Result.Err(Http2Error.BadClientPreface);
+    }
+    Result.Ok(())
 }
 ```
 
@@ -99,7 +106,7 @@ flowchart LR
     F --> M[Dispatch by variant]
 ```
 
-Perulangan frame minimal:
+Perulangan frame minimal (di mana `read_exact_9`, `read_exact_owned`, dan `send_settings_ack` adalah pembantu transpor yang memetakan galat I/O ke `Http2Error.IoFailure`):
 
 ```verum
 mount core.net.tcp.{TcpStream};
@@ -112,8 +119,7 @@ async fn run_frame_loop(
     mut settings: Settings,
 ) -> Result<(), Http2Error> {
     loop {
-        let mut hdr_buf: [Byte; 9] = [0; 9];
-        read_exact(&mut stream, &mut hdr_buf).await?;
+        let hdr_buf: [Byte; 9] = read_exact_9(&mut stream).await?;
         let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
@@ -128,8 +134,11 @@ async fn run_frame_loop(
         match frame {
             Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
-                    for (id, value) in params.iter() {
-                        settings.apply(*id, *value)?;
+                    let mut i: Int = 0;
+                    while i < params.len() {
+                        let (id, value) = params[i];
+                        settings.apply(id, value)?;
+                        i = i + 1;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
@@ -171,7 +180,7 @@ Frame yang tiba pada ID stream yang salah muncul sebagai
 `Http2Error.ConnectionError` dengan `ErrorCode.PROTOCOL_ERROR` — menurut
 RFC 9113 §5.1, `stream 0` dicadangkan untuk frame bercakupan-koneksi dan tidak
 dapat membawa data permintaan atau respons.
-`Http2Frame.encode(&self, out: &mut List<Byte>)` memvalidasi ID stream, batas
+`Http2Frame.encode(&self, out: &mut List<Byte>) -> Result<(), Http2Error>` memvalidasi ID stream, batas
 payload, dan dependensi prioritas sebelum menambahkan byte ke `out`.
 
 ## `SettingId` dan `Settings` {#settingid-and-settings}
@@ -248,11 +257,7 @@ masing-masing bidang meminjam teksnya. Indeks tidak valid menghasilkan
 
 ### Pengukuran tabel dinamis {#dynamic-table-sizing}
 
-Tabel dinamis dimulai pada `DEFAULT_HEADER_TABLE_SIZE = 4096` byte. Ketika
-`SETTINGS` peer mengiklankan `HEADER_TABLE_SIZE` yang berbeda, dekoder langsung
-mengubah ukuran (§6.3). Enkoder menjadwalkan pengubahan ukuran melalui
-`schedule_resize(new_max)`, memancarkan pembaruan ukuran §6.3 sebelum blok
-header terkode berikutnya.
+Tabel dinamis dimulai pada `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE = 4096` byte. Memanggil `decoder.set_max_table_size(size)` memperbarui batas atas yang diizinkan dan langsung menyusutkan tabel ketika `size` lebih kecil dari batas tabel saat ini; pertumbuhan ukuran tabel aktif terjadi ketika peer memancarkan instruksi pembaruan ukuran tabel dinamis §6.3 dalam blok header. Enkoder menjadwalkan pengubahan ukuran melalui `schedule_resize(new_max)`, memancarkan pembaruan ukuran §6.3 sebelum blok header terkode berikutnya.
 
 Setiap entri memerlukan `name.len() + value.len() + 32` byte. Menyisipkan entri
 yang lebih besar dari ukuran maksimum saat ini membersihkan tabel dinamis
@@ -326,8 +331,8 @@ habis — driver HARUS kemudian mengirim `GOAWAY` dan menutup koneksi
 
 ```verum
 public type Http2Error is
-    | ConnectionError { code: ErrorCode, reason: Text }
-    | StreamError { stream_id: UInt32, code: ErrorCode, reason: Text }
+    | ConnectionError { public code: ErrorCode, public reason: Text }
+    | StreamError { public stream_id: UInt32, public code: ErrorCode, public reason: Text }
     | NeedMore
     | BadClientPreface
     | MalformedFrame(Text)

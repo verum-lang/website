@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uji kesesuaian interpreter mencakup core.context.{scope,error,provider,standard,mod} (dengan kasus provider dan mod terpilih terverifikasi dua-tingkat); komposisi lapisan diturunkan oleh kompilator dan diuji dalam rangkaian kesesuaian bahasa."
 locale: "id"
 canonicalId: "stdlib/context"
-canonicalSha256: "6168d4760da66149"
+canonicalSha256: "ddb6c954dbb4e116"
 slug: "/id/docs/stdlib/context"
 ---
 
@@ -97,15 +97,15 @@ fn process(req: Request) {
 ```verum
 context Logger { fn info(msg: Text); ... }
 
-fn handle(req: Request) using [Logger, Database] {
+fn handle(req: Request) -> Result<QueryResult, Text> using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...", List.new())?
+    Database.query("SELECT ...", List.new())
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
-        handle(request);
+        let _ = handle(request);
     }
 }
 ```
@@ -115,7 +115,7 @@ fn main() {
 ## Cakupan (`scope.vr`) {#scopes-scope-vr}
 
 ```verum
-type Scope is
+public type Scope is
     | Singleton     // satu instans per program
     | Request       // satu instans per pohon tugas
     | Transient;    // instans baru per situs injeksi
@@ -154,7 +154,7 @@ implement Scope {
 // Rekaman pelacakan kedalaman runtime untuk persarangan leksikal
 // `provide ... in { ... }`. `root()` berada pada kedalaman 0; `enter()`
 // mengembalikan cakupan BARU pada kedalaman+1 (tidak memutasi penerima).
-type ContextScope is { depth: Int, parent_depth: Int };
+public type ContextScope is { depth: Int, parent_depth: Int };
 implement ContextScope {
     fn root() -> Self;            // kedalaman 0, induk 0
     fn enter(&self) -> Self;      // kedalaman+1, parent = self.depth
@@ -168,7 +168,8 @@ implement ContextScope {
 ## Tipe galat (`error.vr`) {#error-type-error-vr}
 
 Kelima varian memiliki bidang publik. Panggil `message()` untuk mendapatkan
-deskripsi suatu galat.
+deskripsi suatu galat. `ContextError` mengimplementasikan `Display`, `Debug`,
+`PartialEq`, dan `Eq`.
 
 ```verum
 public type ContextError is
@@ -246,7 +247,7 @@ dan saat ini tidak tersedia.
 ### `ScopedProvider<T>` — menyediakan dan membersihkan dalam cakupan {#scopedprovider-provides-and-cleans-up-in-a-scope}
 
 ```verum
-type ScopedProvider<T> is { slot_id: Int, value: T };
+public type ScopedProvider<T> is { public slot_id: Int, public value: T };
 
 implement ScopedProvider<T> {
     fn new(slot_id: Int, value: T) -> Self;
@@ -342,9 +343,11 @@ di dalam stdlib; pembangun `Layer` tingkat nilai saat ini tidak disediakan
 
 ## 10 konteks standar {#the-10-standard-contexts}
 
-Semuanya adalah `context protocol` — Anda menyediakan implementasi konkret di
-bagian atas program Anda. Masing-masing mengikuti pola yang sama:
-deklarasikan dengan `using [Name]`, sediakan dengan `provide Name = impl`.
+Kesepuluhnya dideklarasikan sebagai konteks dapat-diinjeksi murni
+(`public context Name { ... }`, tanpa parameter `self` — berbeda dari
+deklarasi `context protocol` berjenis ganda). Masing-masing mengikuti pola
+yang sama: deklarasikan dengan `using [Name]`, sediakan dengan
+`provide Name = impl`.
 
 Sembilan konteks dideklarasikan di `core/context/standard.vr`; `Random`
 berada di `core/context/random.vr`.
@@ -366,7 +369,8 @@ context Logger {
 ```
 
 `ContextLogLevel` adalah tingkat keparahan log sistem konteks (`Trace | Debug |
-Info | Warn | Error | Fatal`) — berbeda dari `core.base.log.LogLevel` (yang
+Info | Warn | Error | Fatal`, yang mengimplementasikan `PartialEq`, `Eq`, `Ord`,
+`Clone`, `Copy`, `Debug`, dan `Display`) — berbeda dari `core.base.log.LogLevel` (yang
 tidak memiliki `Fatal`). Duplikasi ini disengaja: audiens berbeda, himpunan
 varian berbeda.
 
@@ -388,11 +392,11 @@ menserialisasi tingkat log sebagai ordinalnya (misalnya label Prometheus).
 
 | Bidang | Tipe | Deskripsi |
 |---|---|---|
-| `level` | `ContextLogLevel` | Tingkat keparahan (`Trace`..`Fatal`). |
-| `message` | `Text` | Pesan log yang dapat dibaca manusia. |
-| `target` | `Text` | Label target subsistem atau modul. |
-| `timestamp` | `SystemTime` | Stempel waktu jam dinding rekaman tersebut. |
-| `fields` | `List<(Text, Text)>` | Pasangan kunci-nilai terurut yang dilampirkan ke entri log. |
+| `level` | `public level: ContextLogLevel` | Tingkat keparahan (`Trace`..`Fatal`). |
+| `message` | `public message: Text` | Pesan log yang dapat dibaca manusia. |
+| `target` | `public target: Text` | Label target subsistem atau modul. |
+| `timestamp` | `public timestamp: SystemTime` | Stempel waktu jam dinding rekaman tersebut. |
+| `fields` | `public fields: List<(Text, Text)>` | Pasangan kunci-nilai terurut yang dilampirkan ke entri log. |
 
 ### `Database` — akses relasional (6 metode) {#database-relational-access-6-methods}
 
@@ -557,7 +561,7 @@ Bentuk lanjutan dari `using [...]`:
 fn pure_compute() using [!IO] { ... }
 
 // Tertransformasi — melemahkan kapabilitas
-fn audit(db: &Database) using [Database.readonly()] { ... }
+fn audit() using [Database.readonly()] { ... }
 
 // Kondisional — hanya diminta jika tanda cfg disetel
 fn optionally_log() using [Logger if cfg.debug] { ... }
@@ -581,7 +585,7 @@ dan tabel kedua yang diindeks berdasarkan `TypeId`. Setiap entri meminjam
 sepanjang semua pembacaan.
 
 ```verum
-type CapabilityContext is {
+public type CapabilityContext is {
     slots: Map<Int, CapabilityBinding>,
     dynamic_ctx: Map<TypeId, CapabilityBinding>,
 };

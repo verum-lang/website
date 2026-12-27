@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試涵蓋 core.context.{scope,error,provider,standard,mod}（其中精選的 provider 與 mod 案例已通過雙執行層驗證）；層（layer）的組合由編譯器降階並於語言一致性測試套件中測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/context"
-canonicalSha256: "6168d4760da66149"
+canonicalSha256: "ddb6c954dbb4e116"
 slug: "/zh-tw/docs/stdlib/context"
 ---
 
@@ -82,15 +82,15 @@ fn process(req: Request) {
 ```verum
 context Logger { fn info(msg: Text); ... }
 
-fn handle(req: Request) using [Logger, Database] {
+fn handle(req: Request) -> Result<QueryResult, Text> using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...", List.new())?
+    Database.query("SELECT ...", List.new())
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
-        handle(request);
+        let _ = handle(request);
     }
 }
 ```
@@ -100,7 +100,7 @@ fn main() {
 ## 作用域（`scope.vr`） {#scopes-scope-vr}
 
 ```verum
-type Scope is
+public type Scope is
     | Singleton     // 每個程式一個執行個體
     | Request       // 每個工作樹一個執行個體
     | Transient;    // 每個注入點建立新執行個體
@@ -135,7 +135,7 @@ implement Scope {
 
 // 用於 `provide ... in { ... }` 詞法巢狀結構的執行時期深度追蹤記錄。
 // `root()` 為深度 0；`enter()` 回傳深度 + 1 的「新」作用域（不會突變接收者）。
-type ContextScope is { depth: Int, parent_depth: Int };
+public type ContextScope is { depth: Int, parent_depth: Int };
 implement ContextScope {
     fn root() -> Self;            // depth 0, parent 0
     fn enter(&self) -> Self;      // depth+1, parent = self.depth
@@ -148,7 +148,7 @@ implement ContextScope {
 
 ## 錯誤型別（`error.vr`） {#error-type-error-vr}
 
-這五個變體皆具有公開欄位。可呼叫 `message()` 取得錯誤描述。
+這五個變體皆具有公開欄位。可呼叫 `message()` 取得錯誤描述。`ContextError` 實作 `Display`、`Debug`、`PartialEq` 與 `Eq`。
 
 ```verum
 public type ContextError is
@@ -207,7 +207,7 @@ public type LazyProvider<T> is Provider<T>;
 ### `ScopedProvider<T>` — 在作用域內提供與清理 {#scopedprovider-provides-and-cleans-up-in-a-scope}
 
 ```verum
-type ScopedProvider<T> is { slot_id: Int, value: T };
+public type ScopedProvider<T> is { public slot_id: Int, public value: T };
 
 implement ScopedProvider<T> {
     fn new(slot_id: Int, value: T) -> Self;
@@ -281,7 +281,7 @@ fn main() {
 
 ## 10 個標準上下文 {#the-10-standard-contexts}
 
-全部皆為 `context protocol`——您可在程式頂層提供具體實作。每個上下文都遵循相同模式：以 `using [Name]` 宣告需求，並以 `provide Name = impl` 提供實作。
+這十個皆宣告為純粹的可注入上下文（`public context Name { ... }`，不具 `self` 參數——有別於雙重種類的 `context protocol` 宣告）。每個上下文都遵循相同模式：以 `using [Name]` 宣告需求，並以 `provide Name = impl` 提供實作。
 
 其中九個宣告於 `core/context/standard.vr`；`Random` 則位於 `core/context/random.vr`。
 
@@ -301,7 +301,7 @@ context Logger {
 }
 ```
 
-`ContextLogLevel` 是上下文系統的記錄嚴重等級（`Trace | Debug | Info | Warn | Error | Fatal`）——與 `core.base.log.LogLevel` 不同（後者沒有 `Fatal`）。這項重複設計是刻意的：兩者面向不同對象，具有不同的變體集合。
+`ContextLogLevel` 是上下文系統的記錄嚴重等級（`Trace | Debug | Info | Warn | Error | Fatal`，實作 `PartialEq`、`Eq`、`Ord`、`Clone`、`Copy`、`Debug` 與 `Display`）——與 `core.base.log.LogLevel` 不同（後者沒有 `Fatal`）。這項重複設計是刻意的：兩者面向不同對象，具有不同的變體集合。
 
 ```verum
 implement ContextLogLevel {
@@ -318,11 +318,11 @@ implement ContextLogLevel {
 
 | 欄位 | 型別 | 說明 |
 |---|---|---|
-| `level` | `ContextLogLevel` | 嚴重等級（`Trace`..`Fatal`）。 |
-| `message` | `Text` | 人類可讀的日誌訊息。 |
-| `target` | `Text` | 子系統或模組目標標籤。 |
-| `timestamp` | `SystemTime` | 記錄的掛鐘時間戳記。 |
-| `fields` | `List<(Text, Text)>` | 附加至日誌項目的有序鍵值對。 |
+| `level` | `public level: ContextLogLevel` | 嚴重等級（`Trace`..`Fatal`）。 |
+| `message` | `public message: Text` | 人類可讀的日誌訊息。 |
+| `target` | `public target: Text` | 子系統或模組目標標籤。 |
+| `timestamp` | `public timestamp: SystemTime` | 記錄的掛鐘時間戳記。 |
+| `fields` | `public fields: List<(Text, Text)>` | 附加至日誌項目的有序鍵值對。 |
 
 ### `Database` — 關聯式存取（6 個方法） {#database-relational-access-6-methods}
 
@@ -485,7 +485,7 @@ context FileSystem {
 fn pure_compute() using [!IO] { ... }
 
 // 轉換 — 縮減能力權限
-fn audit(db: &Database) using [Database.readonly()] { ... }
+fn audit() using [Database.readonly()] { ... }
 
 // 條件式 — 僅在設定了 cfg 旗標時才要求
 fn optionally_log() using [Logger if cfg.debug] { ... }
@@ -503,7 +503,7 @@ fn forward(msg: Msg) using [Database as primary, Database as replica] { ... }
 `core.runtime.env.CapabilityContext` 擁有一個編號插槽表，以及第二個以 `TypeId` 為鍵的表。每個項目皆借用一個具型別的 `CapabilityLoan`。在所有讀取期間，持有者與其原始值都必須維持存活。
 
 ```verum
-type CapabilityContext is {
+public type CapabilityContext is {
     slots: Map<Int, CapabilityBinding>,
     dynamic_ctx: Map<TypeId, CapabilityBinding>,
 };

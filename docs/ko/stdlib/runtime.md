@@ -19,7 +19,7 @@ status_defects:
     summary: "슬립 전후로 경과 시간을 측정하는 동작은 인터프리터에서 신뢰할 수 없습니다. 대신 양쪽에서 클록을 직접 읽으십시오."
 locale: "ko"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "b59937481b320a7d"
+canonicalSha256: "c6c9e42840b955a6"
 slug: "/ko/docs/stdlib/runtime"
 ---
 
@@ -124,9 +124,9 @@ slug: "/ko/docs/stdlib/runtime"
 환경을 생성합니다. `root.fork()`는 권한 바인딩, 재시도 정책, 구성된 런타임
 서비스를 상속하면서 새로운 ID, 세대 추적기, 서킷 브레이커 테이블, defer 스택을
 가진 자식 환경을 생성합니다. 이 환경의 네 가지 기둥은 `MemoryContext`
-(`ExecutionTier` 포함), `CapabilityContext`, `RecoveryContext`
-(`RuntimeRestartPolicy` 포함), 그리고 `ConcurrencyContext`
-(`EnvIsolationLevel` 포함)입니다. `ExecutionEnv`는 `id()`, `parent_id()`,
+(`ExecutionTier` 포함), `CapabilityContext`, `RecoveryContext`, 그리고
+`ConcurrencyContext`(`EnvIsolationLevel` 및 `RuntimeRestartPolicy` 포함)입니다.
+`ExecutionEnv`는 `id()`, `parent_id()`,
 `age_nanos()`, `memory()` / `memory_mut()`, `capabilities()` /
 `capabilities_mut()`, `error_recovery()` / `error_recovery_mut()`,
 `concurrency()` / `concurrency_mut()`, 그리고 `cleanup()`(`Drop` 시 자동 호출)을
@@ -395,9 +395,9 @@ public type ChildSpec is {
 };
 
 public type ShutdownStrategy is
-    | Graceful { timeout_ms: UInt32 }   // 취소 후 대기, 이후 강제 종료
-    | Brutal   { timeout_ms: UInt32 }   // 최소 타임아웃 후 강제 종료
-    | Infinite;                         // 무한 대기
+    | Graceful { public timeout_ms: UInt32 }   // 취소 후 대기, 이후 강제 종료
+    | Brutal   { public timeout_ms: UInt32 }   // 최소 타임아웃 후 강제 종료
+    | Infinite;                                // 무한 대기
 ```
 
 `ChildSpec.new(name)`은 Transient / 5000 ms / 60초당 재시작 10회 / 우선순위
@@ -453,9 +453,10 @@ public type SupervisorStatus is {
 };
 
 public type SupervisorError is
-    | TooManyRestarts { count: Int, window_secs: UInt32 }
+    | TooManyRestarts { public count: Int, public window_secs: UInt32 }
     | ChildNotFound(ChildId)
     | ShuttingDown
+    | ShutdownTimedOut(ChildId)
     | SpawnFailed(Text)
     | ChannelClosed
     | InvalidSpec(Text)
@@ -533,14 +534,14 @@ public type EscalationReason is
 
 ```verum
 public type RecoveryBackoffStrategy is
-    | Fixed       { delay_ms: UInt64 }
-    | Linear      { base_ms: UInt64, increment_ms: UInt64, max_ms: UInt64 }
-    | Exponential { base_ms: UInt64, max_ms: UInt64, multiplier: Int }
+    | Fixed       { public delay_ms: UInt64 }
+    | Linear      { public base_ms: UInt64, public increment_ms: UInt64, public max_ms: UInt64 }
+    | Exponential { public base_ms: UInt64, public max_ms: UInt64, public multiplier: Int }
     | None;                                       // 즉시 재시도
 
 implement RecoveryBackoffStrategy {
-    fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
-    fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // 승수 2
+    public fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
+    public fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // 승수 2
 }
 
 // 함수 타입이 아니라 합 타입임.
@@ -556,22 +557,22 @@ public type JitterConfig is
     | Full;                            // 0 .. 지연 시간
 
 implement JitterConfig {
-    fn apply(&self, delay_ms: UInt64) -> UInt64;
+    public fn apply(&self, delay_ms: UInt64) -> UInt64;
 }
 
 // 구성과 정책은 두 개의 별도 타입임: 정책은 실행 중 상태를 보유함.
 public type RuntimeRetryConfig is {
-    max_attempts: Int,
-    backoff:      RecoveryBackoffStrategy,
-    jitter:       JitterConfig,
-    retry_on:     RetryPredicate,
+    public max_attempts: Int,
+    public backoff:      RecoveryBackoffStrategy,
+    public jitter:       JitterConfig,
+    public retry_on:     RetryPredicate,
 };
 
 public type RecoveryRetryPolicy is {
-    config:          RuntimeRetryConfig,
-    current_attempt: Int,               // 기록된 재시도 횟수; 0에서 시작
-    total_retries:   Int,
-    last_error:      Maybe<Text>,
+    public config:          RuntimeRetryConfig,
+    public current_attempt: Int,               // 기록된 재시도 횟수; 0에서 시작
+    public total_retries:   Int,
+    public last_error:      Maybe<Text>,
 };
 ```
 
@@ -591,10 +592,10 @@ public type RecoveryCircuitState is
     | HalfOpen;              // 복구 테스트 중
 
 public type RecoveryCircuitBreakerConfig is {
-    failure_threshold:  UInt16,
-    required_successes: UInt16,
-    timeout_ms:         UInt32,        // 이 시간 후 Open -> HalfOpen 전환
-    error_predicate:    ErrorPredicate,
+    public failure_threshold:  UInt16,
+    public required_successes: UInt16,
+    public timeout_ms:         UInt32,        // 이 시간 후 Open -> HalfOpen 전환
+    public error_predicate:    ErrorPredicate,
 };
 
 public type RecoveryCircuitBreaker is { /* 원자적 상태 */ };
@@ -659,10 +660,10 @@ join할 때 `Result.Ok(73)`을 반환합니다. 콜백은 동기식이어야 하
 또한 원시 Linux `clone` 및 `clone3` 시스템 호출도 거부합니다.
 
 ```verum
-public type ThreadId is { /* 불투명 */ };
+public type ThreadId is { public id: UInt64 };  // PartialEq, Eq, Hash, Clone, Copy, Debug, Display
 public type Thread   is ();
 
-public type affine ThreadJoinHandle<T> is { /* 불투명 */ };
+public type affine ThreadJoinHandle<T> is { /* 비공개 필드 */ };
 implement<T> ThreadJoinHandle<T> {
     public fn id(&self) -> ThreadId;
     public fn name(&self) -> Maybe<&Text>;
@@ -670,7 +671,10 @@ implement<T> ThreadJoinHandle<T> {
     public fn join(mut self) -> Result<T, ThreadError>;
 }
 
-public type ThreadBuilder is { /* 플루언트 */ };
+public type ThreadBuilder is {
+    public name: Maybe<Text>,
+    public stack_size: Maybe<Int>,
+};
 
 implement ThreadBuilder {
     public fn new() -> ThreadBuilder;
@@ -829,7 +833,7 @@ public mount core.intrinsics.runtime.tls.{
 
 ```verum
 public type StackAllocator<const SIZE: Int> is { /* 버퍼 + 범프 top + 워터마크 */ };
-public type StackSavepoint is { top: Int, alloc_count: Int };
+public type StackSavepoint is { public top: Int, public alloc_count: Int };
 public type ArenaAllocator<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> is { /* 청크 기반 */ };
 public type PoolAllocator<const BLOCK_SIZE: Int, const BLOCK_COUNT: Int> is { /* 프리리스트 */ };
 // 프리셋: TinyStackAllocator (1 KiB) / Small (4) / Medium (16) / Large (64)

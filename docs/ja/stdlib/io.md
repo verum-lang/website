@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll による非同期 I/O ポーリングはプラットフォーム間で引き続き部分的"
 locale: "ja"
 canonicalId: "stdlib/io"
-canonicalSha256: "cdc1562081988706"
+canonicalSha256: "340af108d815fd81"
 slug: "/ja/docs/stdlib/io"
 ---
 
@@ -770,14 +770,16 @@ e.is_valid() -> Bool
 ## ユーティリティ型（`protocols.vr` 内） {#utility-types-in-protocols-vr}
 
 ```verum
-type EmptyReader is ();              // 常に 0 バイト
-type ByteRepeat is { byte: Byte };   // 指定されたバイトを永遠に返す
-type Sink is ();                     // すべての入力を破棄するライター
+type EmptyReader is ();              // 常に 0 バイト；Read と AsyncRead を実装
+type ByteRepeat is { byte: Byte };   // 指定されたバイトを永遠に返す；Read、AsyncRead、および byte(&self) -> Byte を実装
+type Sink is ();                     // すべての入力を破棄するライター；Write と AsyncWrite を実装
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
+
+`EmptyReader` と `ByteRepeat` は `core.async.io_protocols` で `AsyncRead` を実装しており（`Sink` は `AsyncWrite` を実装）、`read_async`、`write_async`、および `flush_async` に直接渡すことができます。`ByteRepeat.byte(&self) -> Byte` はプライベートフィールドを公開せずに設定されたバイトを読み取ります。
 
 メモリ上の `Cursor<T>` は `core.io.buffer` で `public type Cursor<T> is BufferCursor<T>;` として正規定義されています（`core.io.buffer` からマウントしてください）。
 

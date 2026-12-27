@@ -22,7 +22,7 @@ Pure-Verum implementation of HTTP/2 (RFC 7540 / RFC 9113) and its sibling header
 
 | Submodule | Purpose |
 | --- | --- |
-| `core.net.http2` (`mod`) | `PREFACE` (24-byte magic) and flat re-exports of the public surface below |
+| `core.net.http2` (`mod`) | `PREFACE` (24-byte magic) and re-exports of the core framing, SETTINGS, HPACK encoder/decoder, stream FSM, and error types (mount submodules directly for `StreamEvent`, `PriorityData`, settings constants, `Http2DynamicTable`, `huffman`, and `static_table`) |
 | `core.net.http2.error` | `Http2Error` scope-tagged variant, `ErrorCode` with all 14 RFC §7 constants, `connection_error`, `stream_error` |
 | `core.net.http2.frame` | `FrameHeader`, `Http2Frame` typed ADT, `FrameType`, `FrameFlags`, `PriorityData`, `encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`, `SettingId`, RFC §6.5.2 defaults, bounds-checking `apply` |
@@ -41,8 +41,10 @@ mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
 
 fn main() {
     let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new(":method", "GET"));
     let mut block: List<Byte> = List.new();
-    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+    enc.encode(&headers, &mut block);
 
     let mut dec = HpackDecoder.new();
     let decoded = dec.decode(block.as_slice()).unwrap();
@@ -63,14 +65,19 @@ Every HTTP/2 connection opens with the client transmitting exactly these 24 byte
 
 ```verum
 mount core.net.http2.{PREFACE, Http2Error};
+mount core.net.tcp.TcpStream;
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
-stream.write_all(&PREFACE).await?;
-
-let mut got: [Byte; 24] = [0; 24];
-read_exact(&mut stream, &mut got).await?;
-if got != PREFACE {
-    return Result.Err(Http2Error.BadClientPreface);
+// On TcpStream use write_all_bytes(&PREFACE).await (TlsStream exposes async write_all).
+// Helper read_exact_24 reads 24 bytes from the transport and maps I/O errors to Http2Error.IoFailure.
+async fn exchange_preface(stream: &mut TcpStream) -> Result<(), Http2Error> {
+    stream.write_all_bytes(&PREFACE[..]).await
+        .map_err(|e| Http2Error.IoFailure(f"{e}"))?;
+    let got: [Byte; 24] = read_exact_24(stream).await?;
+    if got != PREFACE {
+        return Result.Err(Http2Error.BadClientPreface);
+    }
+    Result.Ok(())
 }
 ```
 
@@ -88,7 +95,7 @@ flowchart LR
     F --> M[Dispatch by variant]
 ```
 
-A minimal frame loop:
+A minimal frame loop (where `read_exact_9`, `read_exact_owned`, and `send_settings_ack` are transport helpers mapping I/O errors to `Http2Error.IoFailure`):
 
 ```verum
 mount core.net.tcp.{TcpStream};
@@ -101,8 +108,7 @@ async fn run_frame_loop(
     mut settings: Settings,
 ) -> Result<(), Http2Error> {
     loop {
-        let mut hdr_buf: [Byte; 9] = [0; 9];
-        read_exact(&mut stream, &mut hdr_buf).await?;
+        let hdr_buf: [Byte; 9] = read_exact_9(&mut stream).await?;
         let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
@@ -117,8 +123,11 @@ async fn run_frame_loop(
         match frame {
             Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
-                    for (id, value) in params.iter() {
-                        settings.apply(*id, *value)?;
+                    let mut i: Int = 0;
+                    while i < params.len() {
+                        let (id, value) = params[i];
+                        settings.apply(id, value)?;
+                        i = i + 1;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
@@ -156,7 +165,7 @@ async fn run_frame_loop(
 | `ContinuationFrame` | `0x9` | `HEADERS` / `PUSH_PROMISE` continuation fragment | stream ≠ 0 |
 | `UnknownFrame` | `> 0x9` | Unrecognized extension frame preserved raw | any valid 31-bit ID |
 
-A frame arriving on the wrong stream ID surfaces as `Http2Error.ConnectionError` with `ErrorCode.PROTOCOL_ERROR` — per RFC 9113 §5.1, `stream 0` is reserved for connection-scoped frames and cannot carry request or response data. `Http2Frame.encode(&self, out: &mut List<Byte>)` validates stream IDs, payload bounds, and priority dependencies before appending any bytes to `out`.
+A frame arriving on the wrong stream ID surfaces as `Http2Error.ConnectionError` with `ErrorCode.PROTOCOL_ERROR` — per RFC 9113 §5.1, `stream 0` is reserved for connection-scoped frames and cannot carry request or response data. `Http2Frame.encode(&self, out: &mut List<Byte>) -> Result<(), Http2Error>` validates stream IDs, payload bounds, and priority dependencies before appending any bytes to `out`.
 
 ## `SettingId` and `Settings`
 
@@ -225,7 +234,7 @@ The decoder returns fields in wire order. Each field's `name()` and `value()` bo
 
 ### Dynamic table sizing
 
-The dynamic table starts at `DEFAULT_HEADER_TABLE_SIZE = 4096` bytes. When the peer's `SETTINGS` advertise a different `HEADER_TABLE_SIZE`, the decoder resizes immediately (§6.3). The encoder schedules a resize via `schedule_resize(new_max)`, emitting a §6.3 size update ahead of the next encoded header block.
+The dynamic table starts at `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE = 4096` bytes. Calling `decoder.set_max_table_size(size)` updates the allowed cap and immediately shrinks the table when `size` is smaller than the current table limit; growing the active table size happens when the peer emits a §6.3 dynamic table size update instruction in a header block. The encoder schedules a resize via `schedule_resize(new_max)`, emitting a §6.3 size update ahead of the next encoded header block.
 
 Each entry costs `name.len() + value.len() + 32` bytes. Inserting an entry larger than the current maximum size clears the dynamic table while still emitting the decoded header field.
 
@@ -287,8 +296,8 @@ Both return `Maybe.None` once the 31-bit ID space (`0x7FFFFFFF`) is exhausted �
 
 ```verum
 public type Http2Error is
-    | ConnectionError { code: ErrorCode, reason: Text }
-    | StreamError { stream_id: UInt32, code: ErrorCode, reason: Text }
+    | ConnectionError { public code: ErrorCode, public reason: Text }
+    | StreamError { public stream_id: UInt32, public code: ErrorCode, public reason: Text }
     | NeedMore
     | BadClientPreface
     | MalformedFrame(Text)

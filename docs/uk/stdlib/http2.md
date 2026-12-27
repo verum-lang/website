@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набори тестів для HPACK, статичної таблиці, кодів помилок і скінченного автомата потоків стабільні (stable) в інтерпретаторі; декодування корисного навантаження кадрів має статус partial, а парасольковий інтеграційний набір — regression-only."
 locale: "uk"
 canonicalId: "stdlib/http2"
-canonicalSha256: "881706d3cc76697a"
+canonicalSha256: "f0b3f7f2863f8d45"
 slug: "/uk/docs/stdlib/http2"
 ---
 
@@ -30,7 +30,7 @@ slug: "/uk/docs/stdlib/http2"
 
 | Підмодуль | Призначення |
 | --- | --- |
-| `core.net.http2` (`mod`) | `PREFACE` (24-байтова магічна послідовність) і плоскі реекспорти публічної поверхні нижче |
+| `core.net.http2` (`mod`) | `PREFACE` (24-байтова магічна послідовність) та реекспорти базового рівня кадрів, SETTINGS, кодера/декодера HPACK, скінченного автомата потоків і типів помилок (монтуйте підмодулі безпосередньо для `StreamEvent`, `PriorityData`, констант налаштувань, `Http2DynamicTable`, `huffman` та `static_table`) |
 | `core.net.http2.error` | Тегований за областю варіант `Http2Error`, `ErrorCode` з усіма 14 константами RFC §7, `connection_error`, `stream_error` |
 | `core.net.http2.frame` | `FrameHeader`, типізований ADT `Http2Frame`, `FrameType`, `FrameFlags`, `PriorityData`, `encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`, `SettingId`, типові значення RFC §6.5.2, метод `apply` із перевіркою меж |
@@ -49,8 +49,10 @@ mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
 
 fn main() {
     let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new(":method", "GET"));
     let mut block: List<Byte> = List.new();
-    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+    enc.encode(&headers, &mut block);
 
     let mut dec = HpackDecoder.new();
     let decoded = dec.decode(block.as_slice()).unwrap();
@@ -71,14 +73,19 @@ fn main() {
 
 ```verum
 mount core.net.http2.{PREFACE, Http2Error};
+mount core.net.tcp.TcpStream;
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
-stream.write_all(&PREFACE).await?;
-
-let mut got: [Byte; 24] = [0; 24];
-read_exact(&mut stream, &mut got).await?;
-if got != PREFACE {
-    return Result.Err(Http2Error.BadClientPreface);
+// Для TcpStream використовуйте write_all_bytes(&PREFACE).await (TlsStream надає async write_all).
+// Допоміжна функція read_exact_24 зчитує 24 байти з транспорту й перетворює помилки введення-виведення на Http2Error.IoFailure.
+async fn exchange_preface(stream: &mut TcpStream) -> Result<(), Http2Error> {
+    stream.write_all_bytes(&PREFACE[..]).await
+        .map_err(|e| Http2Error.IoFailure(f"{e}"))?;
+    let got: [Byte; 24] = read_exact_24(stream).await?;
+    if got != PREFACE {
+        return Result.Err(Http2Error.BadClientPreface);
+    }
+    Result.Ok(())
 }
 ```
 
@@ -96,7 +103,7 @@ flowchart LR
     F --> M[Dispatch by variant]
 ```
 
-Мінімальний цикл обробки кадрів:
+Мінімальний цикл обробки кадрів (де `read_exact_9`, `read_exact_owned` та `send_settings_ack` — допоміжні транспортні функції, що перетворюють помилки введення-виведення на `Http2Error.IoFailure`):
 
 ```verum
 mount core.net.tcp.{TcpStream};
@@ -109,8 +116,7 @@ async fn run_frame_loop(
     mut settings: Settings,
 ) -> Result<(), Http2Error> {
     loop {
-        let mut hdr_buf: [Byte; 9] = [0; 9];
-        read_exact(&mut stream, &mut hdr_buf).await?;
+        let hdr_buf: [Byte; 9] = read_exact_9(&mut stream).await?;
         let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
@@ -125,8 +131,11 @@ async fn run_frame_loop(
         match frame {
             Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
-                    for (id, value) in params.iter() {
-                        settings.apply(*id, *value)?;
+                    let mut i: Int = 0;
+                    while i < params.len() {
+                        let (id, value) = params[i];
+                        settings.apply(id, value)?;
+                        i = i + 1;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
@@ -164,7 +173,7 @@ async fn run_frame_loop(
 | `ContinuationFrame` | `0x9` | Фрагмент продовження `HEADERS` / `PUSH_PROMISE` | потік ≠ 0 |
 | `UnknownFrame` | `> 0x9` | Нерозпізнаний кадр розширення, збережений у сирому вигляді | будь-який коректний 31-бітний ID |
 
-Кадр, що надходить із неправильним ідентифікатором потоку, проявляється як `Http2Error.ConnectionError` із кодом `ErrorCode.PROTOCOL_ERROR` — згідно з RFC 9113 §5.1, `потік 0` зарезервований для кадрів рівня з'єднання і не може переносити дані запитів чи відповідей. `Http2Frame.encode(&self, out: &mut List<Byte>)` перевіряє ідентифікатори потоків, межі корисного навантаження та залежності пріоритетів перед тим, як додати байти до `out`.
+Кадр, що надходить із неправильним ідентифікатором потоку, проявляється як `Http2Error.ConnectionError` із кодом `ErrorCode.PROTOCOL_ERROR` — згідно з RFC 9113 §5.1, `потік 0` зарезервований для кадрів рівня з'єднання і не може переносити дані запитів чи відповідей. `Http2Frame.encode(&self, out: &mut List<Byte>) -> Result<(), Http2Error>` перевіряє ідентифікатори потоків, межі корисного навантаження та залежності пріоритетів перед тим, як додати байти до `out`.
 
 ## `SettingId` і `Settings` {#settingid-and-settings}
 
@@ -233,7 +242,7 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
 
 ### Зміна розміру динамічної таблиці {#dynamic-table-sizing}
 
-Динамічна таблиця починається з розміру `DEFAULT_HEADER_TABLE_SIZE = 4096` байтів. Коли `SETTINGS` партнера оголошує інше значення `HEADER_TABLE_SIZE`, декодер змінює розмір негайно (§6.3). Кодер планує зміну розміру через `schedule_resize(new_max)`, випускаючи оновлення розміру за §6.3 перед наступним закодованим блоком заголовків.
+Динамічна таблиця починається з розміру `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE = 4096` байтів. Виклик `decoder.set_max_table_size(size)` оновлює допустиму верхню межу й негайно стискає таблицю, якщо `size` менший за поточний ліміт таблиці; збільшення активного розміру таблиці відбувається тоді, коли партнер надсилає інструкцію оновлення розміру динамічної таблиці за §6.3 у блоці заголовків. Кодер планує зміну розміру через `schedule_resize(new_max)`, випускаючи оновлення розміру за §6.3 перед наступним закодованим блоком заголовків.
 
 Кожен запис займає `name.len() + value.len() + 32` байти. Вставка запису, більшого за поточний максимальний розмір, очищає динамічну таблицю, але все одно видає декодоване поле заголовка.
 
@@ -295,8 +304,8 @@ fn drive_client_stream() -> Result<(), StreamTransitionError> {
 
 ```verum
 public type Http2Error is
-    | ConnectionError { code: ErrorCode, reason: Text }
-    | StreamError { stream_id: UInt32, code: ErrorCode, reason: Text }
+    | ConnectionError { public code: ErrorCode, public reason: Text }
+    | StreamError { public stream_id: UInt32, public code: ErrorCode, public reason: Text }
     | NeedMore
     | BadClientPreface
     | MalformedFrame(Text)

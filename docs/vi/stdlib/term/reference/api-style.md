@@ -4,7 +4,7 @@ title: "Tham chiếu API — kiểu dáng"
 description: "Các kiểu màu sắc và kiểu dáng: Color, Rgb, Hsl, Style, Modifier, Theme và ColorProfile."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9824f7cfec25dee3"
+canonicalSha256: "9b56c44cd66d4ec4"
 slug: "/vi/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "core-tests/term/style/color chỉ có độ bao phủ hồi quy dưới trình thông dịch; các bộ kiểm thử modifier, theme và profile vẫn chưa được xác minh."
@@ -114,7 +114,7 @@ Style.reset() -> Style                         // fg/bg/underline_color = Some(C
     .has_bg() -> Bool
 ```
 
-Siêu liên kết OSC 8 được gắn vào `TextSpan` thông qua `core.term.style.hyperlink`,
+`Style` cài đặt `PartialEq`, `Eq` và `Default`. Siêu liên kết OSC 8 được gắn vào `TextSpan` thông qua `core.term.style.hyperlink`,
 không gắn vào `Style`; xem mục [Siêu liên kết](#hyperlinks) bên dưới.
 
 ## `Modifier` {#modifier}
@@ -123,7 +123,7 @@ không gắn vào `Style`; xem mục [Siêu liên kết](#hyperlinks) bên dư�
 public type Modifier is { bits: UInt16 };
 ```
 
-Các hằng số: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
+`Modifier` cài đặt `PartialEq` và `Eq`. Các hằng số: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
 `Modifier.UNDERLINED`, `Modifier.SLOW_BLINK`, `Modifier.RAPID_BLINK`,
 `Modifier.REVERSED`, `Modifier.HIDDEN`, `Modifier.CROSSED_OUT`,
 `Modifier.OVERLINED`, `Modifier.DOUBLE_UNDERLINED`, `Modifier.CURLY_UNDERLINED`.

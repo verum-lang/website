@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性は core.context.{scope,error,provider,standard,mod} をカバーしています（選択された provider および mod のケースはデュアルティア検証済み）。レイヤー合成はコンパイラによってローワリングされ、言語適合性スイートでテストされています。"
 locale: "ja"
 canonicalId: "stdlib/context"
-canonicalSha256: "6168d4760da66149"
+canonicalSha256: "ddb6c954dbb4e116"
 slug: "/ja/docs/stdlib/context"
 ---
 
@@ -82,15 +82,15 @@ fn process(req: Request) {
 ```verum
 context Logger { fn info(msg: Text); ... }
 
-fn handle(req: Request) using [Logger, Database] {
+fn handle(req: Request) -> Result<QueryResult, Text> using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...", List.new())?
+    Database.query("SELECT ...", List.new())
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
-        handle(request);
+        let _ = handle(request);
     }
 }
 ```
@@ -100,7 +100,7 @@ fn main() {
 ## スコープ (`scope.vr`) {#scopes-scope-vr}
 
 ```verum
-type Scope is
+public type Scope is
     | Singleton     // プログラムごとに 1 インスタンス
     | Request       // タスクツリーごとに 1 インスタンス
     | Transient;    // 注入箇所ごとに新しいインスタンス
@@ -136,7 +136,7 @@ implement Scope {
 // `provide ... in { ... }` のレキシカルなネストに対する実行時の深さ追跡レコード。
 // `root()` は深さ 0 であり、`enter()` は深さ+1 の新しいスコープを返します
 // （レシーバ自体は変更しません）。
-type ContextScope is { depth: Int, parent_depth: Int };
+public type ContextScope is { depth: Int, parent_depth: Int };
 implement ContextScope {
     fn root() -> Self;            // depth 0, parent 0
     fn enter(&self) -> Self;      // depth+1, parent = self.depth
@@ -149,7 +149,7 @@ implement ContextScope {
 
 ## エラー型 (`error.vr`) {#error-type-error-vr}
 
-5 つのバリアントは公開フィールドを持ちます。エラーの説明を取得するには `message()` を呼び出してください。
+5 つのバリアントは公開フィールドを持ちます。エラーの説明を取得するには `message()` を呼び出してください。`ContextError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装しています。
 
 ```verum
 public type ContextError is
@@ -208,7 +208,7 @@ public type LazyProvider<T> is Provider<T>;
 ### `ScopedProvider<T>` — スコープ内での提供とクリーンアップ {#scopedprovider-provides-and-cleans-up-in-a-scope}
 
 ```verum
-type ScopedProvider<T> is { slot_id: Int, value: T };
+public type ScopedProvider<T> is { public slot_id: Int, public value: T };
 
 implement ScopedProvider<T> {
     fn new(slot_id: Int, value: T) -> Self;
@@ -282,7 +282,7 @@ fn main() {
 
 ## 10 種類の標準コンテキスト {#the-10-standard-contexts}
 
-すべて `context protocol` です — プログラムの最上位で具体的な実装を提供します。それぞれ同じパターンに従います。`using [Name]` で宣言し、`provide Name = impl` で提供します。
+10 種類すべてが純粋な注入可能コンテキスト（`public context Name { ... }`、`self` パラメータなし — 二重種別の `context protocol` 宣言とは区別されます）として宣言されています。それぞれ同じパターンに従います。`using [Name]` で宣言し、`provide Name = impl` で提供します。
 
 9 つは `core/context/standard.vr` で宣言されており、`Random` は `core/context/random.vr` にあります。
 
@@ -302,7 +302,7 @@ context Logger {
 }
 ```
 
-`ContextLogLevel` はコンテキストシステムにおけるログ重要度（`Trace | Debug | Info | Warn | Error | Fatal`）であり、`core.base.log.LogLevel`（`Fatal` を持たない）とは別個です。この重複は意図的なものであり、対象読者とバリアント集合が異なります。
+`ContextLogLevel` はコンテキストシステムにおけるログ重要度（`Trace | Debug | Info | Warn | Error | Fatal` であり、`PartialEq`、`Eq`、`Ord`、`Clone`、`Copy`、`Debug`、および `Display` を実装しています）であり、`core.base.log.LogLevel`（`Fatal` を持たない）とは別個です。この重複は意図的なものであり、対象読者とバリアント集合が異なります。
 
 ```verum
 implement ContextLogLevel {
@@ -319,11 +319,11 @@ implement ContextLogLevel {
 
 | フィールド | 型 | 説明 |
 |---|---|---|
-| `level` | `ContextLogLevel` | 重要度レベル（`Trace`..`Fatal`）。 |
-| `message` | `Text` | 人間可読なログメッセージ。 |
-| `target` | `Text` | サブシステムまたはモジュールのターゲットラベル。 |
-| `timestamp` | `SystemTime` | レコードのウォールクロックタイムスタンプ。 |
-| `fields` | `List<(Text, Text)>` | ログエントリに付与される順序付きキー・値ペア。 |
+| `level` | `public level: ContextLogLevel` | 重要度レベル（`Trace`..`Fatal`）。 |
+| `message` | `public message: Text` | 人間可読なログメッセージ。 |
+| `target` | `public target: Text` | サブシステムまたはモジュールのターゲットラベル。 |
+| `timestamp` | `public timestamp: SystemTime` | レコードのウォールクロックタイムスタンプ。 |
+| `fields` | `public fields: List<(Text, Text)>` | ログエントリに付与される順序付きキー・値ペア。 |
 
 ### `Database` — リレーショナルアクセス（6 メソッド） {#database-relational-access-6-methods}
 
@@ -486,7 +486,7 @@ context FileSystem {
 fn pure_compute() using [!IO] { ... }
 
 // 変換されたコンテキスト — ケイパビリティを減衰（制限）する
-fn audit(db: &Database) using [Database.readonly()] { ... }
+fn audit() using [Database.readonly()] { ... }
 
 // 条件付きコンテキスト — cfg フラグが設定されている場合のみ要求する
 fn optionally_log() using [Logger if cfg.debug] { ... }
@@ -504,7 +504,7 @@ fn forward(msg: Msg) using [Database as primary, Database as replica] { ... }
 `core.runtime.env.CapabilityContext` は番号付きスロット用のテーブルと、`TypeId` をキーとする第 2 のテーブルを所有します。各エントリは型付きの `CapabilityLoan` を借用します。ホルダとその元の値は、すべての読み取りを通じて生存し続ける必要があります。
 
 ```verum
-type CapabilityContext is {
+public type CapabilityContext is {
     slots: Map<Int, CapabilityBinding>,
     dynamic_ctx: Map<TypeId, CapabilityBinding>,
 };

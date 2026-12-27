@@ -7,7 +7,7 @@ status_detail: "インタプリタ適合性テストは 5 つのサブモジュ�
 slug: "/ja/docs/stdlib/decimal"
 locale: "ja"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "a4ab3336f0f42371"
+canonicalSha256: "ac2e541ca9136215"
 ---
 
 # `core.text.numeric` — 厳密数値演算 {#core-text-numeric-exact-numeric-arithmetic}
@@ -181,8 +181,8 @@ public const BIGINT_BASE: Int = 1_000_000_000;
 public const BIGINT_DIGITS_PER_CHUNK: Int = 9;
 
 public type BigInt is {
-    sign:   Bool,       // 負のときに限り true; ゼロは常に sign = false
-    digits: List<Int>,  // リトルエンディアンの基数 10^9 チャンク
+    public sign:   Bool,       // 負のときに限り true; ゼロは常に sign = false
+    public digits: List<Int>,  // リトルエンディアンの基数 10^9 チャンク
 };
 
 public type BigIntError is
@@ -370,7 +370,7 @@ fn modular_example() {
     assert(root.mul(&root).rem(&p).unwrap().eq(&BigInt.from_int(10)));
 
     // 決定的 Miller-Rabin 判定
-    let witnesses = [
+    let witnesses: List<BigInt> = [
         BigInt.from_int(2), BigInt.from_int(3),
         BigInt.from_int(5), BigInt.from_int(7),
     ];

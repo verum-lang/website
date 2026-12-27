@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Yorumlayıcı birim testleri core.cog.manifest numaralandırmalarını ve hata varyantlarını kapsar. Arşiv çözme, Ed25519 imzalama ve PubGrub çözümlemesi doğrulanmamış paketler taşır ve bu kütüphane API'leri konak CLI'ın Rust uygulamalarından ayrı kalmaktadır."
 locale: "tr"
 canonicalId: "stdlib/cog"
-canonicalSha256: "3361e87837f72843"
+canonicalSha256: "b5fdbb56f37e9638"
 slug: "/tr/docs/stdlib/cog"
 ---
 
@@ -32,7 +32,7 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
 fn main() {
     let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
     let rendered = inspect_manifest(&toml).unwrap();
-    assert(rendered.contains("demo_service"));
+    assert(rendered.contains(&"demo_service"));
     print("cog manifest round-trip ok\n");
 }
 ```
@@ -59,44 +59,44 @@ public type LanguageProfile is Application | Systems | Research;
 public type GitRevision is Branch(Text) | Tag(Text) | Commit(Text) | Default;
 
 public type DependencySource is
-    | Registry { registry_url: Maybe<Text> }
-    | Path     { rel_path: Text }
-    | Git      { url: Text, revision: GitRevision }
+    | Registry { public registry_url: Maybe<Text> }
+    | Path     { public rel_path: Text }
+    | Git      { public url: Text, public revision: GitRevision }
     | Workspace;
 
 public type DependencySpec is {
-    constraint:       Maybe<SemVerConstraint>,
-    source:           DependencySource,
-    features:         List<Text>,
-    optional:         Bool,
-    default_features: Bool,
+    public constraint:       Maybe<SemVerConstraint>,
+    public source:           DependencySource,
+    public features:         List<Text>,
+    public optional:         Bool,
+    public default_features: Bool,
 };
 
-public type LanguageConfig is { profile: LanguageProfile };
+public type LanguageConfig is { public profile: LanguageProfile };
 
 public type CogIdentity is {
-    name:          CogName,
-    version:       SemVer,
-    authors:       List<Text>,
-    description:   Maybe<Text>,
-    license:       Maybe<Text>,
-    repository:    Maybe<Text>,
-    homepage:      Maybe<Text>,
-    documentation: Maybe<Text>,
-    keywords:      List<Text>,
-    categories:    List<Text>,
-    edition:       Text,
+    public name:          CogName,
+    public version:       SemVer,
+    public authors:       List<Text>,
+    public description:   Maybe<Text>,
+    public license:       Maybe<Text>,
+    public repository:    Maybe<Text>,
+    public homepage:      Maybe<Text>,
+    public documentation: Maybe<Text>,
+    public keywords:      List<Text>,
+    public categories:    List<Text>,
+    public edition:       Text,
 };
 
 public type CogManifest is {
-    cog:                CogIdentity,
-    language:           LanguageConfig,
-    dependencies:       Map<Text, DependencySpec>,
-    dev_dependencies:   Map<Text, DependencySpec>,
-    build_dependencies: Map<Text, DependencySpec>,
-    features:           Map<Text, List<Text>>,
-    default_features:   List<Text>,
-    meta:               ConfigValue,
+    public cog:                CogIdentity,
+    public language:           LanguageConfig,
+    public dependencies:       Map<Text, DependencySpec>,
+    public dev_dependencies:   Map<Text, DependencySpec>,
+    public build_dependencies: Map<Text, DependencySpec>,
+    public features:           Map<Text, List<Text>>,
+    public default_features:   List<Text>,
+    public meta:               ConfigValue,
 };
 ```
 
@@ -116,7 +116,7 @@ public type CogManifest is {
 | --- | --- |
 | `InvalidToml(Text)` | TOML sözdizimi veya serileştirme hatası |
 | `MissingField(Text)` | Gerekli tablo veya alan eksik (`cog`, `cog.name`, `cog.version`) |
-| `TypeMismatch { field, expected, found }` | Değerin `ConfigValue` türü yanlış |
+| `TypeMismatch { public field, public expected, public found }` | Değerin `ConfigValue` türü yanlış (`ManifestError` `Display` ve `Debug` uygular) |
 | `InvalidName(Text)` | Hatalı biçimlendirilmiş cog adı |
 | `InvalidVersion(Text)` | `cog.version` üzerinde `SemVer.parse` başarısızlığı |
 | `InvalidConstraint(Text)` | Bir bağımlılıkta geçersiz `SemVerConstraint` |
@@ -157,10 +157,10 @@ Bir VBCA v1.0 arşivi 32 baytlık little-endian bir başlık, saklanan modül y�
 
 | Tür | Alanlar / Yöntemler |
 | --- | --- |
-| `ArchiveHeader` | `magic: [Byte; 4]`, `version_major: Int { >= 0, <= 65535 }`, `version_minor: Int { >= 0, <= 65535 }`, `flags: Int { >= 0, <= 4294967295 }`, `module_count: Int { >= 0 }`, `index_offset: Int { >= 0 }`, `index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
-| `ModuleEntry` | `name: Text`, `data_offset: Int { >= 0 }`, `data_size: Int { >= 0 }`, `content_hash: UInt64`, `dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
+| `ArchiveHeader` | `public magic: [Byte; 4]`, `public version_major: Int { >= 0, <= 65535 }`, `public version_minor: Int { >= 0, <= 65535 }`, `public flags: Int { >= 0, <= 4294967295 }`, `public module_count: Int { >= 0 }`, `public index_offset: Int { >= 0 }`, `public index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
+| `ModuleEntry` | `public name: Text`, `public data_offset: Int { >= 0 }`, `public data_size: Int { >= 0 }`, `public content_hash: UInt64`, `public dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (tüm arşivin 64 karakterlik küçük harf onaltılık SHA-256 özeti) (`Debug`, `Clone`) |
-| `ArchiveError` | `InvalidMagic { expected, found }`, `UnsupportedVersion { major, minor }`, `TruncatedHeader { expected, found }`, `TruncatedIndex { offset, size, total }`, `TruncatedModule { module, offset, size, total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
 
 ### Arşiv işlevleri {#archive-functions}
 
@@ -187,13 +187,15 @@ Kaynak: [`core/cog/archive.vr`](https://github.com/verum-lang/verum/blob/main/co
 ```verum
 @derive(Serialize, Deserialize, Eq)
 public type CogSignature is {
-    public_key:      Text { self.len() == 64 },   // Ed25519 public key (hex)
-    signature:       Text { self.len() == 128 },  // Ed25519 signature (hex)
-    manifest_sha256: Text { self.len() == 64 },   // SHA-256 of canonical manifest JSON
-    source_sha256:   Text { self.len() == 64 },   // SHA-256 of source archive
-    signed_at:       Rfc3339Time,
+    public_key:      Text { self.len() == 64 },   // private; Ed25519 public key (hex)
+    signature:       Text { self.len() == 128 },  // private; Ed25519 signature (hex)
+    manifest_sha256: Text { self.len() == 64 },   // private; SHA-256 of canonical manifest JSON
+    source_sha256:   Text { self.len() == 64 },   // private; SHA-256 of source archive
+    signed_at:       Rfc3339Time,                 // private
 };
 ```
+
+`CogSignature` ayrıca `Clone` uygular. `CogSignatureError` ise `Display` ve `Debug` uygular.
 
 | `CogSignatureError` varyantı | Anlamı |
 | --- | --- |
@@ -201,7 +203,7 @@ public type CogSignature is {
 | `InvalidSignature(Text)` | Onaltılık imza yanlış uzunlukta veya geçersiz onaltılık |
 | `InvalidManifestHash(Text)` | Hatalı biçimlendirilmiş bildirim özeti |
 | `InvalidSourceHash(Text)` | Hatalı biçimlendirilmiş kaynak özeti |
-| `HashMismatch { expected, computed }` | Yeniden hesaplanan veya sağlanan özet zarfla eşleşmiyor |
+| `HashMismatch { public expected, public computed }` | Yeniden hesaplanan veya sağlanan özet zarfla eşleşmiyor |
 | `SignatureFailed(Ed25519Error)` | Alttaki Ed25519 imzalama hatası |
 | `VerificationFailed` | Kriptografik Ed25519 doğrulaması başarısız oldu |
 | `EncodingError(Text)` | Zarf kodlama hatası |
@@ -215,7 +217,7 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | Girdi baytlarını yeniden özetlemeden çağıran tarafından sağlanan 32 baytlık özetlere karşı zarfı doğrular |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | `sign_cog` tarafından imzalanan tam 64 baytlık birleştirilmiş özet yükünü döndürür |
 
-Çağıranlar `sig.public_key` anahtarının yetkili bir yayıncıya ait olduğunu bağımsız olarak doğrulamalıdır. Bu kütüphane zarfları [kaynak yayınlama protokolünden](../tooling/cog-packages.md#source-archive) ayrıdır.
+Çağıranlar yayıncı güvenini bağımsız olarak denetlemelidir (`CogSignature` türünün beş alanı şu anda özel olup genel alan erişicilerine sahip değildir; serileştirilmiş zarfı inceleyin veya güvenilen açık anahtarı `CogSignature` ile birlikte saklayın). Bu kütüphane zarfları [kaynak yayınlama protokolünden](../tooling/cog-packages.md#source-archive) ayrıdır.
 
 Kaynak: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
 
@@ -230,17 +232,17 @@ Kaynak: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/
 | `PackageName` | `(Text)` (`Eq`, `Hash`, `Clone`, `Debug`, `Display`) | Opak paket tanımlayıcısı (yalın veya `@scope/name`) |
 | `Bound` | `Included(SemVer)`, `Excluded(SemVer)`, `Unbounded` | Aralık uç noktası |
 | `Interval` | `{ lo: Bound, hi: Bound }` | Tek bitişik sürüm aralığı |
-| `VersionRange` | `{ intervals: List<Interval> }` | Ayrık, bitişik olmayan aralıkların kurallı sıralı listesi |
-| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` | Pozitif (`range` içinde olmalı) veya negatif (`range` dışında olmalı) kısıt |
-| `Cause` | `Root`, `NoVersions { package, term }`, `DependencyOf { dependent, dependent_version }`, `Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` | İnsan tarafından okunabilir çakışma açıklamaları için türetme ağacı düğümü |
-| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` | Çakışma cümleciği (aynı anda doğru olamayan terimlerin tümel bağlacı) |
-| `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` | Kısmi çözüm yığınındaki girdi |
-| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` | Çözücü kararlarının ve birim-yayılımlı türetmelerin çalışan kaydı |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` | Sağlayıcı tarafından döndürülen tek bağımlılık kenarı |
+| `VersionRange` | `{ public intervals: List<Interval> }` | Ayrık, bitişik olmayan aralıkların kurallı sıralı listesi |
+| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` *(özel alanlar)* | Pozitif (`range` içinde olmalı) veya negatif (`range` dışında olmalı) kısıt |
+| `Cause` | `Root`, `NoVersions { package, term }`, `DependencyOf { dependent, dependent_version }`, `Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` *(özel varyant alanları)* | İnsan tarafından okunabilir çakışma açıklamaları için türetme ağacı düğümü |
+| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *(özel alanlar)* | Çakışma cümleciği (aynı anda doğru olamayan terimlerin tümel bağlacı) |
+| `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` *(özel varyant alanları)* | Kısmi çözüm yığınındaki girdi |
+| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *(özel alanlar)* | Çözücü kararlarının ve birim-yayılımlı türetmelerin çalışan kaydı |
+| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *(özel alanlar)* | Sağlayıcı tarafından döndürülen tek bağımlılık kenarı |
 | `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | `package@version` için sağlayıcı yanıtı |
-| `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` | `ResolveError.Provider` içinde yüzeye çıkan sağlayıcı hatası |
+| `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` (`Display`, `Debug`) | `ResolveError.Provider` içinde yüzeye çıkan sağlayıcı hatası |
 | `DependencyProvider` | Protokol: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, varsayılan `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), varsayılan `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (izin verilen en yüksek) | Saf çözücü mantığı ile paket dizinleri/önbellekleri arasındaki sınır |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` | Çözümlenen geçişli paket-sürüm eşlemi (kök hariç) |
+| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *(özel alan)* | Çözümlenen geçişli paket-sürüm eşlemi (kök hariç) |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | Karşılanamayan bağımlılık çizgesi veya sağlayıcı hatası |
 
 ### Cebir ve çözücü işlevleri {#algebra-and-solver-functions}
@@ -260,46 +262,19 @@ Kaynak: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/
 mount core.cog.resolve.{
     DependencyProvider, Dependency, Dependencies, Lockfile,
     PackageName, ProviderError, ResolveError,
-    range_higher_than, resolve,
+    range_higher_than, range_contains, resolve,
 };
 mount core.base.semver.SemVer;
 
-type SimpleProvider is {};
-
-implement DependencyProvider for SimpleProvider {
-    async fn list_versions(&self, package: &PackageName) -> Result<List<SemVer>, ProviderError> {
-        if package.0 == "http" {
-            Result.Ok(List.from([SemVer.new(1, 0, 0), SemVer.new(1, 2, 0)]))
-        } else {
-            Result.Ok(List.new())
-        }
-    }
-
-    async fn get_dependencies(
-        &self,
-        package: &PackageName,
-        _version: &SemVer,
-    ) -> Result<Dependencies, ProviderError> {
-        if package.0 == "app" {
-            Result.Ok(Dependencies.Available(List.from([
-                Dependency {
-                    package: PackageName("http"),
-                    constraint: range_higher_than(SemVer.new(1, 0, 0)),
-                },
-            ])))
-        } else {
-            Result.Ok(Dependencies.Available(List.new()))
-        }
-    }
-}
-
-async fn solve_app() -> Result<Lockfile, ResolveError> {
-    let provider = SimpleProvider {};
-    resolve(&provider, PackageName("app"), SemVer.new(0, 1, 0)).await
+fn check_version_range() {
+    let v1_0 = SemVer.parse(&"1.0.0").unwrap();
+    let v1_2 = SemVer.parse(&"1.2.0").unwrap();
+    let range = range_higher_than(v1_0);
+    assert(range_contains(&range, &v1_2));
 }
 ```
 
-`Dependency` yalnızca bir paket adı ve `VersionRange` taşır: özellik birleştirme ve geliştirme bağımlılığı süzme işlemleri kenarlar üretilmeden önce çağıran tarafından uygulanmalıdır ve `Lockfile` arşiv baytlarını getirmez veya doğrulamaz.
+`Dependency.{package, constraint}` ve `Lockfile.packages` alanlarının şu anda `core/cog/resolve.vr` içinde modüle özel olduğuna (henüz genel bir yapıcısı/erişicisi olmadığına) dikkat edin; bu nedenle harici `DependencyProvider` gerçeklenimleri, söz konusu alanlar veya erişiciler genel yapılıncaya kadar `Dependency` değişmezleri oluşturamaz veya `Lockfile.packages` alanını inceleyemez. `Dependency` yalnızca bir paket adı ve `VersionRange` taşır: özellik birleştirme ve geliştirme bağımlılığı süzme işlemleri kenarlar üretilmeden önce çağıran tarafından uygulanmalıdır ve `Lockfile` arşiv baytlarını getirmez veya doğrulamaz.
 
 Kaynak: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr).
 

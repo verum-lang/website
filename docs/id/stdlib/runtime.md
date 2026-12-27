@@ -19,7 +19,7 @@ status_defects:
     summary: "Pengukuran waktu berlalu melintasi jeda sleep tidak andal di bawah interpreter. Baca jam secara langsung di kedua sisi sebagai gantinya."
 locale: "id"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "b59937481b320a7d"
+canonicalSha256: "c6c9e42840b955a6"
 slug: "/id/docs/stdlib/runtime"
 ---
 
@@ -127,8 +127,8 @@ atau driver I/O terpasang; `root.fork()` membuat anak dengan ID baru,
 pelacak generasi, tabel pemutus sirkuit, dan tumpukan defer sambil mewarisi
 ikatan kapabilitas, kebijakan coba ulang, dan layanan runtime yang dikonfigurasi.
 Keempat pilarnya adalah `MemoryContext` (membawa `ExecutionTier`),
-`CapabilityContext`, `RecoveryContext` (termasuk `RuntimeRestartPolicy`),
-dan `ConcurrencyContext` (membawa `EnvIsolationLevel`).
+`CapabilityContext`, `RecoveryContext`, dan `ConcurrencyContext`
+(membawa `EnvIsolationLevel` dan `RuntimeRestartPolicy`).
 `ExecutionEnv` mengekspos `id()`, `parent_id()`, `age_nanos()`,
 `memory()` / `memory_mut()`, `capabilities()` / `capabilities_mut()`,
 `error_recovery()` / `error_recovery_mut()`, `concurrency()` /
@@ -396,9 +396,9 @@ public type ChildSpec is {
 };
 
 public type ShutdownStrategy is
-    | Graceful { timeout_ms: UInt32 }   // cancel, wait, then force
-    | Brutal   { timeout_ms: UInt32 }   // force after a minimal timeout
-    | Infinite;                         // wait forever
+    | Graceful { public timeout_ms: UInt32 }   // cancel, wait, then force
+    | Brutal   { public timeout_ms: UInt32 }   // force after a minimal timeout
+    | Infinite;                                // wait forever
 ```
 
 `ChildSpec.new(name)` menghasilkan Transient / 5000 ms / 10 kali mulai ulang per 60 dtk /
@@ -452,9 +452,10 @@ public type SupervisorStatus is {
 };
 
 public type SupervisorError is
-    | TooManyRestarts { count: Int, window_secs: UInt32 }
+    | TooManyRestarts { public count: Int, public window_secs: UInt32 }
     | ChildNotFound(ChildId)
     | ShuttingDown
+    | ShutdownTimedOut(ChildId)
     | SpawnFailed(Text)
     | ChannelClosed
     | InvalidSpec(Text)
@@ -535,14 +536,14 @@ bukan `Duration`, dan tidak ada lengan Fibonacci.
 
 ```verum
 public type RecoveryBackoffStrategy is
-    | Fixed       { delay_ms: UInt64 }
-    | Linear      { base_ms: UInt64, increment_ms: UInt64, max_ms: UInt64 }
-    | Exponential { base_ms: UInt64, max_ms: UInt64, multiplier: Int }
+    | Fixed       { public delay_ms: UInt64 }
+    | Linear      { public base_ms: UInt64, public increment_ms: UInt64, public max_ms: UInt64 }
+    | Exponential { public base_ms: UInt64, public max_ms: UInt64, public multiplier: Int }
     | None;                                       // immediate retry
 
 implement RecoveryBackoffStrategy {
-    fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
-    fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // multiplier 2
+    public fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
+    public fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // multiplier 2
 }
 
 // A sum type, not a function type.
@@ -558,23 +559,23 @@ public type JitterConfig is
     | Full;                            // 0 .. delay
 
 implement JitterConfig {
-    fn apply(&self, delay_ms: UInt64) -> UInt64;
+    public fn apply(&self, delay_ms: UInt64) -> UInt64;
 }
 
 // The config and the policy are two types: the policy carries the
 // running state.
 public type RuntimeRetryConfig is {
-    max_attempts: Int,
-    backoff:      RecoveryBackoffStrategy,
-    jitter:       JitterConfig,
-    retry_on:     RetryPredicate,
+    public max_attempts: Int,
+    public backoff:      RecoveryBackoffStrategy,
+    public jitter:       JitterConfig,
+    public retry_on:     RetryPredicate,
 };
 
 public type RecoveryRetryPolicy is {
-    config:          RuntimeRetryConfig,
-    current_attempt: Int,               // retries recorded; starts at zero
-    total_retries:   Int,
-    last_error:      Maybe<Text>,
+    public config:          RuntimeRetryConfig,
+    public current_attempt: Int,               // retries recorded; starts at zero
+    public total_retries:   Int,
+    public last_error:      Maybe<Text>,
 };
 ```
 
@@ -593,10 +594,10 @@ public type RecoveryCircuitState is
     | HalfOpen;              // testing recovery
 
 public type RecoveryCircuitBreakerConfig is {
-    failure_threshold:  UInt16,
-    required_successes: UInt16,
-    timeout_ms:         UInt32,        // Open -> HalfOpen after this
-    error_predicate:    ErrorPredicate,
+    public failure_threshold:  UInt16,
+    public required_successes: UInt16,
+    public timeout_ms:         UInt32,        // Open -> HalfOpen after this
+    public error_predicate:    ErrorPredicate,
 };
 
 public type RecoveryCircuitBreaker is { /* atomic state */ };
@@ -661,10 +662,10 @@ Interpreter melaporkan operasi tidak didukung untuk `pthread_create`,
 asing eksplisit. Interpreter juga menolak syscall `clone` dan `clone3` Linux mentah.
 
 ```verum
-public type ThreadId is { /* opaque */ };
+public type ThreadId is { public id: UInt64 };  // PartialEq, Eq, Hash, Clone, Copy, Debug, Display
 public type Thread   is ();
 
-public type affine ThreadJoinHandle<T> is { /* opaque */ };
+public type affine ThreadJoinHandle<T> is { /* private fields */ };
 implement<T> ThreadJoinHandle<T> {
     public fn id(&self) -> ThreadId;
     public fn name(&self) -> Maybe<&Text>;
@@ -672,7 +673,10 @@ implement<T> ThreadJoinHandle<T> {
     public fn join(mut self) -> Result<T, ThreadError>;
 }
 
-public type ThreadBuilder is { /* fluent */ };
+public type ThreadBuilder is {
+    public name: Maybe<Text>,
+    public stack_size: Maybe<Int>,
+};
 
 implement ThreadBuilder {
     public fn new() -> ThreadBuilder;
@@ -832,7 +836,7 @@ juga tersedia pada runtime penuh
 
 ```verum
 public type StackAllocator<const SIZE: Int> is { /* buffer + bump top + watermark */ };
-public type StackSavepoint is { top: Int, alloc_count: Int };
+public type StackSavepoint is { public top: Int, public alloc_count: Int };
 public type ArenaAllocator<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> is { /* chunked */ };
 public type PoolAllocator<const BLOCK_SIZE: Int, const BLOCK_COUNT: Int> is { /* freelist */ };
 // Presets: TinyStackAllocator (1 KiB) / Small (4) / Medium (16) / Large (64)

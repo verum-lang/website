@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/archive/tar ma pokrycie wyłącznie regresyjne w interpreterze dla EntryType, mapowania typeflag USTAR oraz konstruktorów TarError; pełne strumieniowe przebiegi archiwizacji w obie strony wymagają osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/archive"
-canonicalSha256: "b816eea91fc4dd86"
+canonicalSha256: "92ed287594ab3e91"
 slug: "/pl/docs/stdlib/archive"
 ---
 
@@ -27,7 +27,7 @@ zerami przed zwróceniem jakichkolwiek wpisów.
 
 | Moduł | Eksporty |
 | --- | --- |
-| `core.archive` | `public module tar`, protokół `Archive`, `ArchiveEntry` (oraz gettery), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, uniwersalne konstruktory (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`) oraz re-eksporty z prefiksem `tar_` z `core.archive.tar`. |
+| `core.archive` | `public module tar`, protokół `Archive`, `ArchiveEntry` (oraz gettery), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, uniwersalne konstruktory (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), nieprefiksowane re-eksporty `TarEntry`/`EntryType`/`TarError` oraz re-eksporty funkcji z prefiksem `tar_` z `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (oraz gettery), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Szybki start: tworzenie i ścisła weryfikacja archiwum tar {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -103,10 +103,9 @@ dwuetapową dyscypliną ograniczania.
 
 ## `core.archive.tar` — Wpisy tar, typy i zapis {#core-archive-tar-tar-entries-types-and-writing}
 
-### Zapożyczone widoki `TarEntry` {#tarentry-borrowed-views}
+### Pola i zapożyczone widoki `TarEntry` {#tarentry-borrowed-views}
 
-`TarEntry` utrzymuje wszystkie pola jako prywatne, dzięki czemu wywołujący
-przeglądają ścieżki, rodzaje i binarne ładunki przez referencję bez kopiowania:
+Wszystkie dziesięć pól `TarEntry` (`public path: Text`, `public mode: Int`, `public uid: Maybe<Int>`, `public gid: Maybe<Int>`, `public uname: Text`, `public gname: Text`, `public mtime: Int`, `public entry_type: EntryType`, `public content: List<Byte>`, `public size: Int`) ma widoczność `public`, a `TarEntry` udostępnia również metody widoków zapożyczonych, dzięki czemu wywołujący mogą przeglądać ścieżki, rodzaje i binarne ładunki przez referencję bez kopiowania:
 
 | Metoda | Zwracany typ | Znaczenie |
 | --- | --- | --- |

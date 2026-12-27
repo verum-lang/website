@@ -7,7 +7,7 @@ status_detail: "core-tests/action/gauge는 부분적인 소스-VBC 및 네이티
 slug: "/ko/docs/stdlib/action"
 locale: "ko"
 canonicalId: "stdlib/action"
-canonicalSha256: "d3e43c04627c3614"
+canonicalSha256: "6db9349b58a5b336"
 ---
 
 # `core.action` — DC 측 Diakrisis 실행 {#core-action-the-dc-side-diakrisis-enactments}
@@ -156,9 +156,9 @@ CLI 감사 게이트 `verum audit --epsilon`은 기본 연산별로 그룹화된
 ```verum
 @derive(Clone)
 public type Articulation is {
-    framework: Text,
-    citation:  Text,
-    lineage:   Text,
+    public framework: Text,
+    public citation:  Text,
+    public lineage:   Text,
 };
 ```
 
@@ -304,7 +304,7 @@ public type Commutative is protocol {};
 | --- | --- | --- | --- | --- |
 | `monads.pure` | `Pure<A> is Identity(A)` | 예 / `0` | `pure_unit`, `pure_bind`, `pure_strength`, `pure_extract`, `pure_eq` | `PureInt` (`pure_int_unit`, `pure_int_extract`, `pure_int_bind_add`); `pure_left_identity`, `pure_right_identity`, `pure_associativity`, `pure_commutativity` |
 | `monads.reader` | `Reader<R, A> is { run: async fn(R) -> A }` | 예 / `ω` | `reader_unit`, `reader_ask`, `reader_bind`, `reader_strength`, `reader_run`, `reader_local` | `ReaderAffine` (`reader_affine_unit`, `reader_affine_run`, `reader_affine_bind`); `reader_left_identity`, `reader_right_identity`, `reader_associativity`, `reader_commutativity` |
-| `monads.writer` | `Writer<W, A> is { value: A, output: W }` | `W`가 가환일 때 / `ω` | `writer_unit`, `writer_tell`, `writer_bind`, `writer_strength`, `writer_run`, `writer_censor` | `WriterInt` (`writer_int_unit`, `writer_int_bind`); `writer_left_identity`, `writer_right_identity`, `writer_associativity`, `writer_commutativity_iff_monoid_commutative` |
+| `monads.writer` | `Writer<W, A> is { public value: A, public output: W }` | `W`가 가환일 때 / `ω` | `writer_unit`, `writer_tell`, `writer_bind`, `writer_strength`, `writer_run`, `writer_censor` | `WriterInt` (`writer_int_unit`, `writer_int_bind`); `writer_left_identity`, `writer_right_identity`, `writer_associativity`, `writer_commutativity_iff_monoid_commutative` |
 | `monads.state` | `State<S, A> is { run: async fn(S) -> (A, S) }` | 아니오 / `ω + 1` | `state_unit`, `state_get`, `state_put`, `state_modify`, `state_bind`, `state_strength`, `state_run`, `state_eval`, `state_exec` | `StateRes` (`state_unit_m`, `state_get_m`, `state_put_m`, `state_bind_shift`); `state_left_identity`, `state_right_identity`, `state_associativity`, `state_is_not_commutative`, `state_requires_sync_under_parallel` |
 | `monads.probability` | `Probability<A> is { support: List<(A, Float)> }` | 예 / `ω` | `prob_unit`, `prob_bernoulli`, `prob_bind`, `prob_strength`, `prob_total_weight`, `prob_float_eq` | 정수 베이시스 포인트 대수 (`prob_unit_weight_bps`, `prob_product_weight_bps`, `prob_mass_mul`); `prob_left_identity`, `prob_right_identity`, `prob_associativity`, `prob_commutativity`, `prob_normalisation_invariant` |
 | `monads.quantum` | `Quantum<A> is { state_tag: Text, value: A }` | 측정 전만 / `ω` 또는 `ω + 1` | `quantum_unit`, `quantum_bind`, `quantum_strength` | `QuantumState` (`q_unit_m`, `q_bind_shift`, `q_project_zero`, `q_dagger_m`); `quantum_left_identity`, `quantum_right_identity`, `quantum_associativity`, `quantum_tensor_commutativity`, `quantum_sequential_non_commutativity`, `quantum_dagger_compact_structure`, `quantum_cptp_factorisation` |
@@ -381,16 +381,16 @@ public type Dessein is protocol {};
 ```verum
 @derive(Clone)
 public type LazyDesign is {
-    source_locus: Text,
-    target_locus: Text,
-    corec_calls:  List<CorecursiveCall>,
+    public source_locus: Text,
+    public target_locus: Text,
+    public corec_calls:  List<CorecursiveCall>,
 };
 
 public let CUT_ELIM_DEFAULT_DEPTH: Int = 1000;
 
 @derive(Clone)
 public type CutElimVerdict is
-    | Normalised { steps_taken: Int }
+    | Normalised { public steps_taken: Int }
     | DepthExceeded
     | NotBisimilar;
 
@@ -456,10 +456,10 @@ public type AuditVerdict is
   | GaugeMismatch;
 
 public type ConsistencyReport is {
-    epsilon:          Text,
-    declared_count:   Int,
-    consistent_count: Int,
-    divergent_count:  Int,
+    public epsilon:          Text,
+    public declared_count:   Int,
+    public consistent_count: Int,
+    public divergent_count:  Int,
 };
 
 public type CoherenceMonitor is {
@@ -504,7 +504,7 @@ public type CoherenceMonitor is {
 - **구조적 병렬 합성:** `enact_par`는 현재 단계와 활성화 순위를 `compose`와 동일하게 병합하며, 고유한 인터리빙 또는 프로세스 대수 게이지 정규화는 아직 구현되어 있지 않습니다.
 - **구체 모나드 캐리어:** `Quantum<A>`는 현재 복소 힐베르트 공간 진폭 벡터, 게이트 또는 물리적 측정 프리미티브 대신 불투명한 `state_tag: Text`와 값 캐리어 `A`를 감쌉니다. `Probability<A>`는 유한 이산 지지집합(discrete support)만 모델링합니다(연속 분포는 없으며 참조 측도 밀도는 `core.math.giry`를 참고하십시오).
 - **1차 논리 모나드 법칙 모델:** `core.action.monads.*`의 증명된 모나드 법칙 정리는 고차 외연적 함수 동등성 대신 결정 가능한 1차 논리 캐리어 모델(`PureInt`, `ReaderAffine`, `WriterInt`, `StateRes`, 베이시스 포인트 질량, `QuantumState`, `ExcModel`, 후보 개수, `IoTraceModel`) 위에서 방출됩니다.
-- **유계 루딕스:** `core.action.ludics_lazy`의 컷 제거와 직교성은 `depth_bound`로 제한된 유한 깊이 관측 트레이스에서 동작하며, 설계가 비생산적이거나 한계를 초과할 때 `DepthExceeded` / `DepthBoundReached`를 반환합니다.
+- **유계 루딕스:** `core.action.ludics_lazy`의 컷 제거와 직교성은 `depth_bound`로 제한된 유한 깊이 관측 트레이스에서 동작합니다. 어느 한 설계라도 생산성 게이트(`!lazy_design_is_productive(...)`)를 통과하지 못하면 `DepthExceeded` / `DepthBoundReached`가 반환되며, `depth_bound`까지 일치하는 생산적 트레이스는 `Normalised { steps_taken: depth_bound }` (`Orthogonal`)를 반환합니다.
 
 ## 상태 {#status}
 

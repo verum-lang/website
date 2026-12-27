@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử HPACK, bảng tĩnh, mã lỗi và máy trạng thái luồng ổn định dưới trình thông dịch; giải mã tải trọng khung đạt mức một phần và bộ kiểm thử tích hợp tổng hợp đang ở trạng thái chỉ hồi quy."
 locale: "vi"
 canonicalId: "stdlib/http2"
-canonicalSha256: "881706d3cc76697a"
+canonicalSha256: "f0b3f7f2863f8d45"
 slug: "/vi/docs/stdlib/http2"
 ---
 
@@ -31,7 +31,7 @@ thành một máy khách, máy chủ hoặc proxy trong suốt HTTP/2.
 
 | Mô-đun con | Mục đích |
 | --- | --- |
-| `core.net.http2` (`mod`) | Hằng số `PREFACE` (chuỗi ma thuật 24 byte) và tái xuất phẳng bề mặt công khai bên dưới |
+| `core.net.http2` (`mod`) | Hằng số `PREFACE` (chuỗi ma thuật 24 byte) và tái xuất các kiểu đóng khung cốt lõi, SETTINGS, bộ mã hóa/giải mã HPACK, máy trạng thái luồng và kiểu lỗi (gắn kết trực tiếp các mô-đun con để dùng `StreamEvent`, `PriorityData`, các hằng số settings, `Http2DynamicTable`, `huffman` và `static_table`) |
 | `core.net.http2.error` | Biến thể `Http2Error` gắn thẻ phạm vi, `ErrorCode` với toàn bộ 14 hằng số RFC §7, `connection_error`, `stream_error` |
 | `core.net.http2.frame` | `FrameHeader`, ADT định kiểu `Http2Frame`, `FrameType`, `FrameFlags`, `PriorityData`, `encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`, `SettingId`, giá trị mặc định RFC §6.5.2, hàm `apply` kiểm tra biên |
@@ -50,8 +50,10 @@ mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
 
 fn main() {
     let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new(":method", "GET"));
     let mut block: List<Byte> = List.new();
-    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+    enc.encode(&headers, &mut block);
 
     let mut dec = HpackDecoder.new();
     let decoded = dec.decode(block.as_slice()).unwrap();
@@ -73,14 +75,19 @@ Mọi kết nối HTTP/2 mở đầu bằng việc máy khách truyền chính x
 
 ```verum
 mount core.net.http2.{PREFACE, Http2Error};
+mount core.net.tcp.TcpStream;
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
-stream.write_all(&PREFACE).await?;
-
-let mut got: [Byte; 24] = [0; 24];
-read_exact(&mut stream, &mut got).await?;
-if got != PREFACE {
-    return Result.Err(Http2Error.BadClientPreface);
+// Trên TcpStream dùng write_all_bytes(&PREFACE).await (TlsStream phơi bày async write_all).
+// Hàm trợ giúp read_exact_24 đọc 24 byte từ giao vận và ánh xạ lỗi I/O sang Http2Error.IoFailure.
+async fn exchange_preface(stream: &mut TcpStream) -> Result<(), Http2Error> {
+    stream.write_all_bytes(&PREFACE[..]).await
+        .map_err(|e| Http2Error.IoFailure(f"{e}"))?;
+    let got: [Byte; 24] = read_exact_24(stream).await?;
+    if got != PREFACE {
+        return Result.Err(Http2Error.BadClientPreface);
+    }
+    Result.Ok(())
 }
 ```
 
@@ -99,7 +106,7 @@ flowchart LR
     F --> M[Điều phối theo biến thể]
 ```
 
-Một vòng lặp khung tối giản:
+Một vòng lặp khung tối giản (trong đó `read_exact_9`, `read_exact_owned` và `send_settings_ack` là các hàm trợ giúp giao vận ánh xạ lỗi I/O sang `Http2Error.IoFailure`):
 
 ```verum
 mount core.net.tcp.{TcpStream};
@@ -112,8 +119,7 @@ async fn run_frame_loop(
     mut settings: Settings,
 ) -> Result<(), Http2Error> {
     loop {
-        let mut hdr_buf: [Byte; 9] = [0; 9];
-        read_exact(&mut stream, &mut hdr_buf).await?;
+        let hdr_buf: [Byte; 9] = read_exact_9(&mut stream).await?;
         let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
@@ -128,8 +134,11 @@ async fn run_frame_loop(
         match frame {
             Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
-                    for (id, value) in params.iter() {
-                        settings.apply(*id, *value)?;
+                    let mut i: Int = 0;
+                    while i < params.len() {
+                        let (id, value) = params[i];
+                        settings.apply(id, value)?;
+                        i = i + 1;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
@@ -170,7 +179,7 @@ async fn run_frame_loop(
 Một khung đến trên sai ID luồng sẽ nổi lên thành `Http2Error.ConnectionError`
 với `ErrorCode.PROTOCOL_ERROR` — theo RFC 9113 §5.1, `stream 0` dành riêng cho
 các khung phạm vi kết nối và không thể mang dữ liệu yêu cầu hoặc phản hồi.
-`Http2Frame.encode(&self, out: &mut List<Byte>)` xác thực ID luồng, giới hạn
+`Http2Frame.encode(&self, out: &mut List<Byte>) -> Result<(), Http2Error>` xác thực ID luồng, giới hạn
 tải trọng và phụ thuộc ưu tiên trước khi nối bất kỳ byte nào vào `out`.
 
 ## `SettingId` và `Settings` {#settingid-and-settings}
@@ -247,9 +256,11 @@ của mỗi trường mượn văn bản của nó. Chỉ mục không hợp l�
 
 ### Định cỡ bảng động {#dynamic-table-sizing}
 
-Bảng động khởi đầu ở `DEFAULT_HEADER_TABLE_SIZE = 4096` byte. Khi `SETTINGS`
-của bên ngang hàng quảng bá một `HEADER_TABLE_SIZE` khác, bộ giải mã đổi kích
-thước ngay lập tức (§6.3). Bộ mã hóa lên lịch đổi kích thước qua
+Bảng động khởi đầu ở `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE = 4096` byte. Gọi
+`decoder.set_max_table_size(size)` sẽ cập nhật mức trần cho phép và thu nhỏ bảng
+ngay lập tức khi `size` nhỏ hơn giới hạn bảng hiện tại; việc mở rộng kích thước
+bảng hoạt động diễn ra khi bên ngang hàng phát ra chỉ thị cập nhật kích thước
+bảng động §6.3 trong một khối tiêu đề. Bộ mã hóa lên lịch đổi kích thước qua
 `schedule_resize(new_max)`, phát ra một bản cập nhật kích thước §6.3 ngay trước
 khối tiêu đề được mã hóa tiếp theo.
 
@@ -323,8 +334,8 @@ cạn — trình điều khiển BẮT BUỘC phải gửi `GOAWAY` và đóng k
 
 ```verum
 public type Http2Error is
-    | ConnectionError { code: ErrorCode, reason: Text }
-    | StreamError { stream_id: UInt32, code: ErrorCode, reason: Text }
+    | ConnectionError { public code: ErrorCode, public reason: Text }
+    | StreamError { public stream_id: UInt32, public code: ErrorCode, public reason: Text }
     | NeedMore
     | BadClientPreface
     | MalformedFrame(Text)

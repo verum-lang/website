@@ -6,7 +6,7 @@ status: partial
 status_detail: "HPACK、靜態表、錯誤碼與串流 FSM 測試套件在直譯器下已趨於穩定；訊框有效負載解碼仍為部分支援，且傘狀模組整合測試套件僅為 regression-only。"
 locale: "zh-tw"
 canonicalId: "stdlib/http2"
-canonicalSha256: "881706d3cc76697a"
+canonicalSha256: "f0b3f7f2863f8d45"
 slug: "/zh-tw/docs/stdlib/http2"
 ---
 
@@ -26,7 +26,7 @@ slug: "/zh-tw/docs/stdlib/http2"
 
 | 子模組 | 用途 |
 | --- | --- |
-| `core.net.http2` (`mod`) | `PREFACE`（24 位元組魔術值），以及下方公開介面的扁平化重新匯出 |
+| `core.net.http2` (`mod`) | `PREFACE`（24 位元組魔術值），以及核心訊框處理、`SETTINGS`、HPACK 編碼器／解碼器、串流 FSM 與錯誤型別的重新匯出（如需 `StreamEvent`、`PriorityData`、設定常數、`Http2DynamicTable`、`huffman` 與 `static_table`，請直接掛載對應子模組） |
 | `core.net.http2.error` | `Http2Error` 作用域標籤變體、`ErrorCode`（含 RFC §7 全部 14 個常數）、`connection_error`、`stream_error` |
 | `core.net.http2.frame` | `FrameHeader`、`Http2Frame` 具型別 ADT、`FrameType`、`FrameFlags`、`PriorityData`、`encode` / `decode_payload` |
 | `core.net.http2.settings` | `Settings`、`SettingId`、RFC §6.5.2 預設值、具邊界檢查的 `apply` |
@@ -45,8 +45,10 @@ mount core.net.http2.stream.{StreamFsm, StreamEvent, StreamState};
 
 fn main() {
     let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new(":method", "GET"));
     let mut block: List<Byte> = List.new();
-    enc.encode(&[HeaderField.new(":method", "GET")], &mut block);
+    enc.encode(&headers, &mut block);
 
     let mut dec = HpackDecoder.new();
     let decoded = dec.decode(block.as_slice()).unwrap();
@@ -67,14 +69,19 @@ fn main() {
 
 ```verum
 mount core.net.http2.{PREFACE, Http2Error};
+mount core.net.tcp.TcpStream;
 
 // PREFACE: [Byte; 24] — "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
-stream.write_all(&PREFACE).await?;
-
-let mut got: [Byte; 24] = [0; 24];
-read_exact(&mut stream, &mut got).await?;
-if got != PREFACE {
-    return Result.Err(Http2Error.BadClientPreface);
+// 在 TcpStream 上請使用 write_all_bytes(&PREFACE).await（TlsStream 提供 async write_all）。
+// 輔助函式 read_exact_24 會從傳輸層讀取 24 個位元組，並將 I/O 錯誤映射為 Http2Error.IoFailure。
+async fn exchange_preface(stream: &mut TcpStream) -> Result<(), Http2Error> {
+    stream.write_all_bytes(&PREFACE[..]).await
+        .map_err(|e| Http2Error.IoFailure(f"{e}"))?;
+    let got: [Byte; 24] = read_exact_24(stream).await?;
+    if got != PREFACE {
+        return Result.Err(Http2Error.BadClientPreface);
+    }
+    Result.Ok(())
 }
 ```
 
@@ -92,7 +99,7 @@ flowchart LR
     F --> M[Dispatch by variant]
 ```
 
-一個最小化的訊框迴圈：
+一個最小化的訊框迴圈（其中 `read_exact_9`、`read_exact_owned` 與 `send_settings_ack` 是將 I/O 錯誤映射為 `Http2Error.IoFailure` 的傳輸輔助函式）：
 
 ```verum
 mount core.net.tcp.{TcpStream};
@@ -105,8 +112,7 @@ async fn run_frame_loop(
     mut settings: Settings,
 ) -> Result<(), Http2Error> {
     loop {
-        let mut hdr_buf: [Byte; 9] = [0; 9];
-        read_exact(&mut stream, &mut hdr_buf).await?;
+        let hdr_buf: [Byte; 9] = read_exact_9(&mut stream).await?;
         let header = FrameHeader.decode(&hdr_buf[..])?;
 
         if (header.length as UInt32) > settings.max_frame_size {
@@ -121,8 +127,11 @@ async fn run_frame_loop(
         match frame {
             Http2Frame.SettingsFrame { ack, params } => {
                 if !ack {
-                    for (id, value) in params.iter() {
-                        settings.apply(*id, *value)?;
+                    let mut i: Int = 0;
+                    while i < params.len() {
+                        let (id, value) = params[i];
+                        settings.apply(id, value)?;
+                        i = i + 1;
                     }
                     send_settings_ack(&mut stream).await?;
                 }
@@ -160,7 +169,7 @@ async fn run_frame_loop(
 | `ContinuationFrame` | `0x9` | `HEADERS` / `PUSH_PROMISE` 延續片段 | stream ≠ 0 |
 | `UnknownFrame` | `> 0x9` | 原封不動保留的未識別擴充訊框 | 任意有效 31 位元 ID |
 
-抵達於錯誤串流 ID 上的訊框會以帶有 `ErrorCode.PROTOCOL_ERROR` 的 `Http2Error.ConnectionError` 呈現——根據 RFC 9113 §5.1，`stream 0` 保留給連線作用域訊框，不能承載請求或回應資料。`Http2Frame.encode(&self, out: &mut List<Byte>)` 會在將任何位元組附加至 `out` 之前，先驗證串流 ID、有效負載邊界與優先權相依性。
+抵達於錯誤串流 ID 上的訊框會以帶有 `ErrorCode.PROTOCOL_ERROR` 的 `Http2Error.ConnectionError` 呈現——根據 RFC 9113 §5.1，`stream 0` 保留給連線作用域訊框，不能承載請求或回應資料。`Http2Frame.encode(&self, out: &mut List<Byte>) -> Result<(), Http2Error>` 會在將任何位元組附加至 `out` 之前，先驗證串流 ID、有效負載邊界與優先權相依性。
 
 ## `SettingId` 與 `Settings` {#settingid-and-settings}
 
@@ -229,7 +238,7 @@ fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
 
 ### 動態表大小調整 {#dynamic-table-sizing}
 
-動態表起始大小為 `DEFAULT_HEADER_TABLE_SIZE = 4096` 位元組。當對端的 `SETTINGS` 宣告不同的 `HEADER_TABLE_SIZE` 時，解碼器會立即調整大小（§6.3）。編碼器則透過 `schedule_resize(new_max)` 排程調整大小，在下一個編碼標頭區塊之前先輸出一個 §6.3 大小更新指令。
+動態表起始大小為 `core.net.http2.settings.DEFAULT_HEADER_TABLE_SIZE = 4096` 位元組。呼叫 `decoder.set_max_table_size(size)` 會更新允許的上限，並在 `size` 小於目前表上限時立即縮減動態表；而擴大作用中的表大小則發生於對端在標頭區塊中發出 §6.3 動態表大小更新指令之時。編碼器則透過 `schedule_resize(new_max)` 排程調整大小，在下一個編碼標頭區塊之前先輸出一個 §6.3 大小更新指令。
 
 每個項目的成本為 `name.len() + value.len() + 32` 位元組。插入大於目前最大大小的項目會清空動態表，同時仍會輸出解碼後的標頭欄位。
 
@@ -291,8 +300,8 @@ fn drive_client_stream() -> Result<(), StreamTransitionError> {
 
 ```verum
 public type Http2Error is
-    | ConnectionError { code: ErrorCode, reason: Text }
-    | StreamError { stream_id: UInt32, code: ErrorCode, reason: Text }
+    | ConnectionError { public code: ErrorCode, public reason: Text }
+    | StreamError { public stream_id: UInt32, public code: ErrorCode, public reason: Text }
     | NeedMore
     | BadClientPreface
     | MalformedFrame(Text)

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "인터프리터 단위 테스트가 core.cog.manifest 열거형과 오류 배리언트를 다룹니다. 아카이브 디코딩, Ed25519 서명 및 PubGrub 해결은 미검증(unverified) 스위트를 보유하고 있으며, 이 라이브러리 API들은 호스트 CLI의 Rust 구현과는 별개입니다."
 locale: "ko"
 canonicalId: "stdlib/cog"
-canonicalSha256: "3361e87837f72843"
+canonicalSha256: "b5fdbb56f37e9638"
 slug: "/ko/docs/stdlib/cog"
 ---
 
@@ -32,7 +32,7 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
 fn main() {
     let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
     let rendered = inspect_manifest(&toml).unwrap();
-    assert(rendered.contains("demo_service"));
+    assert(rendered.contains(&"demo_service"));
     print("cog manifest round-trip ok\n");
 }
 ```
@@ -59,44 +59,44 @@ public type LanguageProfile is Application | Systems | Research;
 public type GitRevision is Branch(Text) | Tag(Text) | Commit(Text) | Default;
 
 public type DependencySource is
-    | Registry { registry_url: Maybe<Text> }
-    | Path     { rel_path: Text }
-    | Git      { url: Text, revision: GitRevision }
+    | Registry { public registry_url: Maybe<Text> }
+    | Path     { public rel_path: Text }
+    | Git      { public url: Text, public revision: GitRevision }
     | Workspace;
 
 public type DependencySpec is {
-    constraint:       Maybe<SemVerConstraint>,
-    source:           DependencySource,
-    features:         List<Text>,
-    optional:         Bool,
-    default_features: Bool,
+    public constraint:       Maybe<SemVerConstraint>,
+    public source:           DependencySource,
+    public features:         List<Text>,
+    public optional:         Bool,
+    public default_features: Bool,
 };
 
-public type LanguageConfig is { profile: LanguageProfile };
+public type LanguageConfig is { public profile: LanguageProfile };
 
 public type CogIdentity is {
-    name:          CogName,
-    version:       SemVer,
-    authors:       List<Text>,
-    description:   Maybe<Text>,
-    license:       Maybe<Text>,
-    repository:    Maybe<Text>,
-    homepage:      Maybe<Text>,
-    documentation: Maybe<Text>,
-    keywords:      List<Text>,
-    categories:    List<Text>,
-    edition:       Text,
+    public name:          CogName,
+    public version:       SemVer,
+    public authors:       List<Text>,
+    public description:   Maybe<Text>,
+    public license:       Maybe<Text>,
+    public repository:    Maybe<Text>,
+    public homepage:      Maybe<Text>,
+    public documentation: Maybe<Text>,
+    public keywords:      List<Text>,
+    public categories:    List<Text>,
+    public edition:       Text,
 };
 
 public type CogManifest is {
-    cog:                CogIdentity,
-    language:           LanguageConfig,
-    dependencies:       Map<Text, DependencySpec>,
-    dev_dependencies:   Map<Text, DependencySpec>,
-    build_dependencies: Map<Text, DependencySpec>,
-    features:           Map<Text, List<Text>>,
-    default_features:   List<Text>,
-    meta:               ConfigValue,
+    public cog:                CogIdentity,
+    public language:           LanguageConfig,
+    public dependencies:       Map<Text, DependencySpec>,
+    public dev_dependencies:   Map<Text, DependencySpec>,
+    public build_dependencies: Map<Text, DependencySpec>,
+    public features:           Map<Text, List<Text>>,
+    public default_features:   List<Text>,
+    public meta:               ConfigValue,
 };
 ```
 
@@ -116,7 +116,7 @@ public type CogManifest is {
 | --- | --- |
 | `InvalidToml(Text)` | TOML 구문 또는 직렬화 실패 |
 | `MissingField(Text)` | 필수 테이블 또는 필드 부재 (`cog`, `cog.name`, `cog.version`) |
-| `TypeMismatch { field, expected, found }` | 값이 잘못된 `ConfigValue` 타입을 가짐 |
+| `TypeMismatch { public field, public expected, public found }` | 값이 잘못된 `ConfigValue` 타입을 가짐 (`ManifestError`는 `Display`와 `Debug`를 구현함) |
 | `InvalidName(Text)` | 잘못된 형식의 코그 이름 |
 | `InvalidVersion(Text)` | `cog.version`에서 `SemVer.parse` 실패 |
 | `InvalidConstraint(Text)` | 의존성의 유효하지 않은 `SemVerConstraint` |
@@ -157,10 +157,10 @@ VBCA v1.0 아카이브는 32바이트 리틀 엔디안 헤더, 저장된 모듈 
 
 | 타입 | 필드 / 메서드 |
 | --- | --- |
-| `ArchiveHeader` | `magic: [Byte; 4]`, `version_major: Int { >= 0, <= 65535 }`, `version_minor: Int { >= 0, <= 65535 }`, `flags: Int { >= 0, <= 4294967295 }`, `module_count: Int { >= 0 }`, `index_offset: Int { >= 0 }`, `index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
-| `ModuleEntry` | `name: Text`, `data_offset: Int { >= 0 }`, `data_size: Int { >= 0 }`, `content_hash: UInt64`, `dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
+| `ArchiveHeader` | `public magic: [Byte; 4]`, `public version_major: Int { >= 0, <= 65535 }`, `public version_minor: Int { >= 0, <= 65535 }`, `public flags: Int { >= 0, <= 4294967295 }`, `public module_count: Int { >= 0 }`, `public index_offset: Int { >= 0 }`, `public index_size: Int { >= 0 }` (`Debug`, `Eq`, `Clone`) |
+| `ModuleEntry` | `public name: Text`, `public data_offset: Int { >= 0 }`, `public data_size: Int { >= 0 }`, `public content_hash: UInt64`, `public dependencies: List<Int>` (`Debug`, `Eq`, `Clone`) |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`, `sha256(&self) -> &Text` (전체 아카이브의 64자 소문자 16진수 SHA-256) (`Debug`, `Clone`) |
-| `ArchiveError` | `InvalidMagic { expected, found }`, `UnsupportedVersion { major, minor }`, `TruncatedHeader { expected, found }`, `TruncatedIndex { offset, size, total }`, `TruncatedModule { module, offset, size, total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`, `UnsupportedVersion { public major, public minor }`, `TruncatedHeader { public expected, public found }`, `TruncatedIndex { public offset, public size, public total }`, `TruncatedModule { public module, public offset, public size, public total }`, `InvalidIndexEncoding(Text)`, `IoFailure(StreamError)` (`Display`, `Debug`) |
 
 ### 아카이브 함수 {#archive-functions}
 
@@ -187,13 +187,15 @@ VBCA v1.0 아카이브는 32바이트 리틀 엔디안 헤더, 저장된 모듈 
 ```verum
 @derive(Serialize, Deserialize, Eq)
 public type CogSignature is {
-    public_key:      Text { self.len() == 64 },   // Ed25519 공개 키 (16진수)
-    signature:       Text { self.len() == 128 },  // Ed25519 서명 (16진수)
-    manifest_sha256: Text { self.len() == 64 },   // 정규 매니페스트 JSON의 SHA-256
-    source_sha256:   Text { self.len() == 64 },   // 소스 아카이브의 SHA-256
-    signed_at:       Rfc3339Time,
+    public_key:      Text { self.len() == 64 },   // 비공개; Ed25519 공개 키 (16진수)
+    signature:       Text { self.len() == 128 },  // 비공개; Ed25519 서명 (16진수)
+    manifest_sha256: Text { self.len() == 64 },   // 비공개; 정규 매니페스트 JSON의 SHA-256
+    source_sha256:   Text { self.len() == 64 },   // 비공개; 소스 아카이브의 SHA-256
+    signed_at:       Rfc3339Time,                 // 비공개
 };
 ```
+
+`CogSignature`는 `Clone`도 구현합니다. `CogSignatureError`는 `Display`와 `Debug`를 구현합니다.
 
 | `CogSignatureError` 배리언트 | 의미 |
 | --- | --- |
@@ -201,7 +203,7 @@ public type CogSignature is {
 | `InvalidSignature(Text)` | 16진수 서명의 길이가 잘못되었거나 유효하지 않은 16진수 |
 | `InvalidManifestHash(Text)` | 잘못된 형식의 매니페스트 다이제스트 |
 | `InvalidSourceHash(Text)` | 잘못된 형식의 소스 다이제스트 |
-| `HashMismatch { expected, computed }` | 재계산되거나 제공된 다이제스트가 봉투와 일치하지 않음 |
+| `HashMismatch { public expected, public computed }` | 재계산되거나 제공된 다이제스트가 봉투와 일치하지 않음 |
 | `SignatureFailed(Ed25519Error)` | 기반 Ed25519 서명 오류 |
 | `VerificationFailed` | 암호학적 Ed25519 검증 실패 |
 | `EncodingError(Text)` | 봉투 인코딩 오류 |
@@ -215,7 +217,7 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | 입력 바이트를 다시 해싱하지 않고 호출자가 제공한 32바이트 다이제스트와 봉투를 대조 검증합니다 |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | `sign_cog`가 서명하는 정확한 64바이트 연결 다이제스트 페이로드를 반환합니다 |
 
-호출자는 `sig.public_key`가 인가된 게시자에게 속하는지 독립적으로 확인해야 합니다. 이러한 라이브러리 봉투는 [소스 게시 프로토콜](../tooling/cog-packages.md#source-archive)과는 별개입니다.
+호출자는 게시자 신뢰 여부를 독립적으로 확인해야 합니다(`CogSignature`의 다섯 필드는 현재 비공개이며 공개 필드 게터가 없으므로, 직렬화된 봉투를 검사하거나 신뢰할 수 있는 공개 키를 `CogSignature`와 함께 별도로 보관하십시오). 이러한 라이브러리 봉투는 [소스 게시 프로토콜](../tooling/cog-packages.md#source-archive)과는 별개입니다.
 
 소스: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr).
 
@@ -230,17 +232,17 @@ public type CogSignature is {
 | `PackageName` | `(Text)` (`Eq`, `Hash`, `Clone`, `Debug`, `Display`) | 불투명 패키지 식별자 (단일 이름 또는 `@scope/name`) |
 | `Bound` | `Included(SemVer)`, `Excluded(SemVer)`, `Unbounded` | 구간 끝점 |
 | `Interval` | `{ lo: Bound, hi: Bound }` | 단일 연속 버전 구간 |
-| `VersionRange` | `{ intervals: List<Interval> }` | 서로소이며 인접하지 않은 구간들의 정규 정렬 리스트 |
-| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` | 긍정(`range` 안에 있어야 함) 또는 부정(`range` 밖에 있어야 함) 제약 조건 |
-| `Cause` | `Root`, `NoVersions { package, term }`, `DependencyOf { dependent, dependent_version }`, `Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` | 사람이 읽을 수 있는 충돌 설명을 위한 도출 트리 노드 |
-| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` | 충돌 절 (동시에 성립할 수 없는 항들의 연언) |
-| `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` | 부분 해 스택의 항목 |
-| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` | 솔버 결정 및 단위 전파된 도출의 실행 중 기록 |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` | 프로바이더가 반환하는 단일 의존성 간선 |
+| `VersionRange` | `{ public intervals: List<Interval> }` | 서로소이며 인접하지 않은 구간들의 정규 정렬 리스트 |
+| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` *(비공개 필드)* | 긍정(`range` 안에 있어야 함) 또는 부정(`range` 밖에 있어야 함) 제약 조건 |
+| `Cause` | `Root`, `NoVersions { package, term }`, `DependencyOf { dependent, dependent_version }`, `Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` *(비공개 배리언트 필드)* | 사람이 읽을 수 있는 충돌 설명을 위한 도출 트리 노드 |
+| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *(비공개 필드)* | 충돌 절 (동시에 성립할 수 없는 항들의 연언) |
+| `Assignment` | `Decision { package, version, level }`, `Derivation { term, level, cause: Heap<Incompatibility> }` *(비공개 배리언트 필드)* | 부분 해 스택의 항목 |
+| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *(비공개 필드)* | 솔버 결정 및 단위 전파된 도출의 실행 중 기록 |
+| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *(비공개 필드)* | 프로바이더가 반환하는 단일 의존성 간선 |
 | `Dependencies` | `Available(List<Dependency>)`, `Unknown`, `Unavailable(Text)` | `package@version`에 대한 프로바이더 응답 |
-| `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` | `ResolveError.Provider` 내부에 표면화되는 프로바이더 실패 |
+| `ProviderError` | `NetworkError(Text)`, `NotFound { package }`, `Internal(Text)` (`Display`, `Debug`) | `ResolveError.Provider` 내부에 표면화되는 프로바이더 실패 |
 | `DependencyProvider` | 프로토콜: `async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`, `async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`, 기본 구현 `fn priority(&self, &PackageName, &VersionRange) -> Int` (`0`), 기본 구현 `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>` (허용된 최고 버전) | 순수 솔버 로직과 패키지 인덱스/캐시 간의 경계 |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` | 해결된 전이적 패키지-버전 맵 (루트 제외) |
+| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *(비공개 필드)* | 해결된 전이적 패키지-버전 맵 (루트 제외) |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`, `Provider(ProviderError)` (`Display`, `Debug`) | 충족 불가능한 의존성 그래프 또는 프로바이더 실패 |
 
 ### 대수 및 솔버 함수 {#algebra-and-solver-functions}
@@ -260,46 +262,19 @@ public type CogSignature is {
 mount core.cog.resolve.{
     DependencyProvider, Dependency, Dependencies, Lockfile,
     PackageName, ProviderError, ResolveError,
-    range_higher_than, resolve,
+    range_higher_than, range_contains, resolve,
 };
 mount core.base.semver.SemVer;
 
-type SimpleProvider is {};
-
-implement DependencyProvider for SimpleProvider {
-    async fn list_versions(&self, package: &PackageName) -> Result<List<SemVer>, ProviderError> {
-        if package.0 == "http" {
-            Result.Ok(List.from([SemVer.new(1, 0, 0), SemVer.new(1, 2, 0)]))
-        } else {
-            Result.Ok(List.new())
-        }
-    }
-
-    async fn get_dependencies(
-        &self,
-        package: &PackageName,
-        _version: &SemVer,
-    ) -> Result<Dependencies, ProviderError> {
-        if package.0 == "app" {
-            Result.Ok(Dependencies.Available(List.from([
-                Dependency {
-                    package: PackageName("http"),
-                    constraint: range_higher_than(SemVer.new(1, 0, 0)),
-                },
-            ])))
-        } else {
-            Result.Ok(Dependencies.Available(List.new()))
-        }
-    }
-}
-
-async fn solve_app() -> Result<Lockfile, ResolveError> {
-    let provider = SimpleProvider {};
-    resolve(&provider, PackageName("app"), SemVer.new(0, 1, 0)).await
+fn check_version_range() {
+    let v1_0 = SemVer.parse(&"1.0.0").unwrap();
+    let v1_2 = SemVer.parse(&"1.2.0").unwrap();
+    let range = range_higher_than(v1_0);
+    assert(range_contains(&range, &v1_2));
 }
 ```
 
-`Dependency`는 패키지 이름과 `VersionRange`만 담고 있습니다. 기능(feature) 통합과 개발 의존성 필터링은 간선을 생성하기 전에 호출자가 적용해야 하며, `Lockfile`은 아카이브 바이트를 가져오거나 검증하지 않습니다.
+`Dependency.{package, constraint}`와 `Lockfile.packages`는 현재 `core/cog/resolve.vr`에서 모듈 비공개 필드로 선언되어 있으므로(아직 공개 생성자나 게터가 없음), 해당 필드나 접근자가 공개되기 전까지는 외부 `DependencyProvider` 구현에서 `Dependency` 리터럴을 생성하거나 `Lockfile.packages`를 검사할 수 없습니다. `Dependency`는 패키지 이름과 `VersionRange`만 담고 있습니다. 기능(feature) 통합과 개발 의존성 필터링은 간선을 생성하기 전에 호출자가 적용해야 하며, `Lockfile`은 아카이브 바이트를 가져오거나 검증하지 않습니다.
 
 소스: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr).
 

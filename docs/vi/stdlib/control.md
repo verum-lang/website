@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/control/continuation có độ bao phủ trình thông dịch chỉ hồi quy trên việc khởi tạo CcTerm, phân tích biến tự do, phép thế tránh bắt giữ biến, rút gọn từng bước nhỏ, chuẩn hóa và tương đương alpha."
 locale: "vi"
 canonicalId: "stdlib/control"
-canonicalSha256: "801dc70ad2e96bd6"
+canonicalSha256: "b9a7667de54808ab"
 slug: "/vi/docs/stdlib/control"
 ---
 
@@ -102,8 +102,7 @@ public fn cc_reset(m: CcTerm) -> CcTerm;                     // reset M
 public fn cc_shift(binder: Text, body: CcTerm) -> CcTerm;    // shift k. M
 ```
 
-Hãy ưu tiên dùng các hàm tạo thông minh thay vì các hàm tạo biến thể thô — chúng
-xử lý giúp bạn việc bọc `Heap<T>`.
+Hãy dùng các hàm tạo thông minh thay vì các literal biến thể thô: mọi trường trong các biến thể của `CcTerm` đều mang tính riêng tư trong mô-đun `core.control.continuation`, và các hàm tạo thông minh sẽ xử lý việc bọc `Heap<T>`.
 
 ## Vị từ {#predicates}
 
@@ -184,65 +183,53 @@ mẫu này.
 
 ## Mã hóa các toán tử điều khiển {#encoding-control-operators}
 
+Ba mẫu dưới đây minh họa các phép mã hóa shift/reset chuẩn trong đại số hạng tử. Lưu ý rằng bộ rút gọn từng bước nhỏ của `cc_step` hiện chỉ kích hoạt bắt giữ shift trực tiếp bên dưới một `Reset` (`reset (shift k. M) ↦ reset (M[k := λx. reset x])`) cùng với rút gọn β gọi-theo-tên (call-by-name) trên `App(Lam, arg)`, thay vì nâng `shift` xuyên qua một ngữ cảnh đánh giá bao quanh bất kỳ `E[...]`.
+
 ### `yield` (bắt giữ một lần) {#yield-one-shot-capture}
 
-Một bộ sinh (generator) phát ra giá trị một lần và tiếp tục lại:
+Một hạng tử dùng `shift` trực tiếp bên dưới `reset` sẽ gọi `k` một lần để tiếp tục với giá trị được phát ra:
 
 ```verum
-// reset ( ... shift k. (yield_value, k) ... )
+// reset (shift k. k "yield-value")
 let producer =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_app(cc_var("consume"), cc_var("x"))),
-            cc_shift("k", cc_const("yield-value"))
-        )
+        cc_shift("k", cc_app(cc_var("k"), cc_const("yield-value")))
     );
 ```
 
-Sau khi rút gọn, `k` được gắn với phần tiếp tục đã bắt giữ; giá trị
-được bộ sinh phát ra là `"yield-value"`, và việc gọi `k` với một đầu vào mới
-sẽ thúc đẩy bộ sinh chạy tiếp.
+Dưới `cc_normalise(producer, 100)`, `k` được gắn với `λx. reset x` và hạng tử rút gọn gọn gàng về `cc_const("yield-value")`.
 
 ### Xử lý ngoại lệ (bắt giữ không lần) {#exception-handling-zero-shot-capture}
 
-Một ngoại lệ bỏ qua phần tiếp tục đã bắt giữ:
+Một `shift` hủy bỏ sẽ bỏ qua phần tiếp tục đã bắt giữ `k`:
 
 ```verum
-// reset ( ... shift k. handler ... )     (loại bỏ k)
+// reset (shift k. "error!")   (phần thân bỏ qua k)
 let with_exception =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_var("use_result")),
-            cc_shift("k",
-                cc_const("error!")          // phần thân bỏ qua k
+        cc_shift("k", cc_const("error!"))
+    );
+```
+
+Vì `k` không được sử dụng, phần tiếp tục đã bắt giữ bị loại bỏ và `cc_normalise(with_exception, 100)` rút gọn trực tiếp về `cc_const("error!")`.
+
+### Lựa chọn bất định (bắt giữ nhiều lần) {#non-deterministic-choice-multi-shot-capture}
+
+```verum
+// reset (shift k. pair (k "left") (k "right"))
+let non_det =
+    cc_reset(
+        cc_shift("k",
+            cc_app(
+                cc_app(cc_var("pair"),
+                       cc_app(cc_var("k"), cc_const("left"))),
+                cc_app(cc_var("k"), cc_const("right"))
             )
         )
     );
 ```
 
-Vì `k` không được sử dụng, phép tính bao quanh bị **hủy bỏ** và được
-thay thế bằng giá trị thân của `shift`. Đây là cách `throw` và `try/recover`
-được giải đường cú pháp (desugar) trong ngữ nghĩa truyền phần tiếp tục (continuation-passing).
-
-### Lựa chọn bất định (bắt giữ nhiều lần) {#non-deterministic-choice-multi-shot-capture}
-
-```verum
-// shift k. (k "left", k "right")
-let choice_body =
-    cc_shift("k",
-        cc_app(
-            cc_app(cc_var("pair"),
-                   cc_app(cc_var("k"), cc_const("left"))),
-            cc_app(cc_var("k"), cc_const("right"))
-        )
-    );
-
-let non_det = cc_reset(cc_app(cc_var("consume"), choice_body));
-```
-
-Phần tiếp tục `k` được gọi hai lần. Kết quả là một cặp gồm những gì
-phần tiếp tục tạo ra cho mỗi trong hai đầu vào — tính bất định thiên thần (angelic non-determinism)
-kinh điển.
+Phần tiếp tục `k` được gọi hai lần bên trong thân của `shift`, rút gọn cả hai nhánh (`k "left"` và `k "right"`) thành các đối số của `pair`.
 
 ## Tại sao Verum cung cấp tính năng này dưới dạng thư viện thay vì tính năng ngôn ngữ {#why-verum-ships-this-as-a-library-not-a-language-feature}
 
@@ -288,8 +275,9 @@ public fn cc_alpha_eq(a: CcTerm, b: CcTerm) -> Bool;
   `λx. reset x` với một `x` mới (được chọn sao cho không che khuất biến tự do nào
   bên trong `body`).
 - `cc_normalise(t, gas)` chạy rút gọn tới một điểm bất động với ngân sách bước
-  cứng, trả về `(final, steps_used)`. `steps_used < gas` có nghĩa là
-  đã đạt tới dạng chuẩn.
+  cứng, trả về `(final, steps_used)`. `steps_used < gas` đảm bảo
+  đã đạt tới dạng chuẩn (việc đạt tới dạng chuẩn tại chính bước
+  `gas` trả về `steps_used == gas`).
 - `cc_alpha_eq` so sánh các hạng tử sai khác đến phép đổi tên nhất quán các biến ràng buộc
   `Lam` / `Shift`, thông qua phép duyệt song song theo dõi phạm vi tương tự như
   [`cbpv_alpha_eq`](/vi/docs/stdlib/eval).

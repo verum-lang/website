@@ -4,7 +4,7 @@ title: "API 레퍼런스 — 스타일"
 description: "Color, Rgb, Hsl, Style, Modifier, Theme, ColorProfile 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "9824f7cfec25dee3"
+canonicalSha256: "9b56c44cd66d4ec4"
 slug: "/ko/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "인터프리터 환경에서 core-tests/term/style/color는 회귀 테스트 전용 커버리지를 갖추고 있으며, modifier, theme, profile 스위트는 미검증 상태입니다."
@@ -109,7 +109,7 @@ Style.reset() -> Style                         // fg/bg/underline_color = Some(C
     .has_bg() -> Bool
 ```
 
-OSC 8 하이퍼링크는 `Style`이 아니라 `core.term.style.hyperlink`를 통해 `TextSpan`에 연결됩니다. 아래의 [하이퍼링크](#hyperlinks)를 참고하십시오.
+`Style`은 `PartialEq`, `Eq` 및 `Default`를 구현합니다. OSC 8 하이퍼링크는 `Style`이 아니라 `core.term.style.hyperlink`를 통해 `TextSpan`에 연결됩니다. 아래의 [하이퍼링크](#hyperlinks)를 참고하십시오.
 
 ## `Modifier` {#modifier}
 
@@ -117,7 +117,7 @@ OSC 8 하이퍼링크는 `Style`이 아니라 `core.term.style.hyperlink`를 통
 public type Modifier is { bits: UInt16 };
 ```
 
-상수: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`, `Modifier.UNDERLINED`, `Modifier.SLOW_BLINK`, `Modifier.RAPID_BLINK`, `Modifier.REVERSED`, `Modifier.HIDDEN`, `Modifier.CROSSED_OUT`, `Modifier.OVERLINED`, `Modifier.DOUBLE_UNDERLINED`, `Modifier.CURLY_UNDERLINED`.
+`Modifier`는 `PartialEq`와 `Eq`를 구현합니다. 상수: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`, `Modifier.UNDERLINED`, `Modifier.SLOW_BLINK`, `Modifier.RAPID_BLINK`, `Modifier.REVERSED`, `Modifier.HIDDEN`, `Modifier.CROSSED_OUT`, `Modifier.OVERLINED`, `Modifier.DOUBLE_UNDERLINED`, `Modifier.CURLY_UNDERLINED`.
 
 | 메서드 | 시그니처 |
 | --- | --- |

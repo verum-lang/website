@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "インタプリタ単体テストは core.cog.manifest の列挙型とエラーバリアントをカバーしています。アーカイブデコード、Ed25519 署名、および PubGrub 解決には未検証のスイートがあり、これらのライブラリ API はホスト CLI の Rust 実装とは独立したままです。"
 locale: "ja"
 canonicalId: "stdlib/cog"
-canonicalSha256: "3361e87837f72843"
+canonicalSha256: "b5fdbb56f37e9638"
 slug: "/ja/docs/stdlib/cog"
 ---
 
@@ -32,7 +32,7 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
 fn main() {
     let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
     let rendered = inspect_manifest(&toml).unwrap();
-    assert(rendered.contains("demo_service"));
+    assert(rendered.contains(&"demo_service"));
     print("cog manifest round-trip ok\n");
 }
 ```
@@ -59,44 +59,44 @@ public type LanguageProfile is Application | Systems | Research;
 public type GitRevision is Branch(Text) | Tag(Text) | Commit(Text) | Default;
 
 public type DependencySource is
-    | Registry { registry_url: Maybe<Text> }
-    | Path     { rel_path: Text }
-    | Git      { url: Text, revision: GitRevision }
+    | Registry { public registry_url: Maybe<Text> }
+    | Path     { public rel_path: Text }
+    | Git      { public url: Text, public revision: GitRevision }
     | Workspace;
 
 public type DependencySpec is {
-    constraint:       Maybe<SemVerConstraint>,
-    source:           DependencySource,
-    features:         List<Text>,
-    optional:         Bool,
-    default_features: Bool,
+    public constraint:       Maybe<SemVerConstraint>,
+    public source:           DependencySource,
+    public features:         List<Text>,
+    public optional:         Bool,
+    public default_features: Bool,
 };
 
-public type LanguageConfig is { profile: LanguageProfile };
+public type LanguageConfig is { public profile: LanguageProfile };
 
 public type CogIdentity is {
-    name:          CogName,
-    version:       SemVer,
-    authors:       List<Text>,
-    description:   Maybe<Text>,
-    license:       Maybe<Text>,
-    repository:    Maybe<Text>,
-    homepage:      Maybe<Text>,
-    documentation: Maybe<Text>,
-    keywords:      List<Text>,
-    categories:    List<Text>,
-    edition:       Text,
+    public name:          CogName,
+    public version:       SemVer,
+    public authors:       List<Text>,
+    public description:   Maybe<Text>,
+    public license:       Maybe<Text>,
+    public repository:    Maybe<Text>,
+    public homepage:      Maybe<Text>,
+    public documentation: Maybe<Text>,
+    public keywords:      List<Text>,
+    public categories:    List<Text>,
+    public edition:       Text,
 };
 
 public type CogManifest is {
-    cog:                CogIdentity,
-    language:           LanguageConfig,
-    dependencies:       Map<Text, DependencySpec>,
-    dev_dependencies:   Map<Text, DependencySpec>,
-    build_dependencies: Map<Text, DependencySpec>,
-    features:           Map<Text, List<Text>>,
-    default_features:   List<Text>,
-    meta:               ConfigValue,
+    public cog:                CogIdentity,
+    public language:           LanguageConfig,
+    public dependencies:       Map<Text, DependencySpec>,
+    public dev_dependencies:   Map<Text, DependencySpec>,
+    public build_dependencies: Map<Text, DependencySpec>,
+    public features:           Map<Text, List<Text>>,
+    public default_features:   List<Text>,
+    public meta:               ConfigValue,
 };
 ```
 
@@ -116,7 +116,7 @@ public type CogManifest is {
 | --- | --- |
 | `InvalidToml(Text)` | TOML 構文エラーまたはシリアライズ失敗 |
 | `MissingField(Text)` | 必須テーブルまたはフィールドの欠落（`cog`、`cog.name`、`cog.version`） |
-| `TypeMismatch { field, expected, found }` | 値が誤った `ConfigValue` 型を持つ |
+| `TypeMismatch { public field, public expected, public found }` | 値が誤った `ConfigValue` 型を持つ（`ManifestError` は `Display` および `Debug` を実装する） |
 | `InvalidName(Text)` | 不正な Cog 名 |
 | `InvalidVersion(Text)` | `cog.version` における `SemVer.parse` 失敗 |
 | `InvalidConstraint(Text)` | 依存関係上の無効な `SemVerConstraint` |
@@ -157,10 +157,10 @@ VBCA v1.0 アーカイブは、32 バイトのリトルエンディアンヘッ�
 
 | 型 | フィールド / メソッド |
 | --- | --- |
-| `ArchiveHeader` | `magic: [Byte; 4]`、`version_major: Int { >= 0, <= 65535 }`、`version_minor: Int { >= 0, <= 65535 }`、`flags: Int { >= 0, <= 4294967295 }`、`module_count: Int { >= 0 }`、`index_offset: Int { >= 0 }`、`index_size: Int { >= 0 }`（`Debug`、`Eq`、`Clone`） |
-| `ModuleEntry` | `name: Text`、`data_offset: Int { >= 0 }`、`data_size: Int { >= 0 }`、`content_hash: UInt64`、`dependencies: List<Int>`（`Debug`、`Eq`、`Clone`） |
+| `ArchiveHeader` | `public magic: [Byte; 4]`、`public version_major: Int { >= 0, <= 65535 }`、`public version_minor: Int { >= 0, <= 65535 }`、`public flags: Int { >= 0, <= 4294967295 }`、`public module_count: Int { >= 0 }`、`public index_offset: Int { >= 0 }`、`public index_size: Int { >= 0 }`（`Debug`、`Eq`、`Clone`） |
+| `ModuleEntry` | `public name: Text`、`public data_offset: Int { >= 0 }`、`public data_size: Int { >= 0 }`、`public content_hash: UInt64`、`public dependencies: List<Int>`（`Debug`、`Eq`、`Clone`） |
 | `CogArchive` | `header(&self) -> &ArchiveHeader`、`sha256(&self) -> &Text`（アーカイブ全体の 64 文字小文字 16 進 SHA-256）（`Debug`、`Clone`） |
-| `ArchiveError` | `InvalidMagic { expected, found }`、`UnsupportedVersion { major, minor }`、`TruncatedHeader { expected, found }`、`TruncatedIndex { offset, size, total }`、`TruncatedModule { module, offset, size, total }`、`InvalidIndexEncoding(Text)`、`IoFailure(StreamError)`（`Display`、`Debug`） |
+| `ArchiveError` | `InvalidMagic { public expected, public found }`、`UnsupportedVersion { public major, public minor }`、`TruncatedHeader { public expected, public found }`、`TruncatedIndex { public offset, public size, public total }`、`TruncatedModule { public module, public offset, public size, public total }`、`InvalidIndexEncoding(Text)`、`IoFailure(StreamError)`（`Display`、`Debug`） |
 
 ### アーカイブ関数 {#archive-functions}
 
@@ -187,13 +187,15 @@ VBCA v1.0 アーカイブは、32 バイトのリトルエンディアンヘッ�
 ```verum
 @derive(Serialize, Deserialize, Eq)
 public type CogSignature is {
-    public_key:      Text { self.len() == 64 },   // Ed25519 公開鍵 (16 進)
-    signature:       Text { self.len() == 128 },  // Ed25519 署名 (16 進)
-    manifest_sha256: Text { self.len() == 64 },   // 正規マニフェスト JSON の SHA-256
-    source_sha256:   Text { self.len() == 64 },   // ソースアーカイブの SHA-256
-    signed_at:       Rfc3339Time,
+    public_key:      Text { self.len() == 64 },   // private; Ed25519 公開鍵 (16 進)
+    signature:       Text { self.len() == 128 },  // private; Ed25519 署名 (16 進)
+    manifest_sha256: Text { self.len() == 64 },   // private; 正規マニフェスト JSON の SHA-256
+    source_sha256:   Text { self.len() == 64 },   // private; ソースアーカイブの SHA-256
+    signed_at:       Rfc3339Time,                 // private
 };
 ```
+
+`CogSignature` は `Clone` も実装しています。`CogSignatureError` は `Display` および `Debug` を実装しています。
 
 | `CogSignatureError` バリアント | 意味 |
 | --- | --- |
@@ -201,7 +203,7 @@ public type CogSignature is {
 | `InvalidSignature(Text)` | 16 進署名の長さ不正または無効な 16 進文字列 |
 | `InvalidManifestHash(Text)` | 不正なマニフェストダイジェスト |
 | `InvalidSourceHash(Text)` | 不正なソースダイジェスト |
-| `HashMismatch { expected, computed }` | 再計算または供給されたダイジェストがエンベロープと一致しない |
+| `HashMismatch { public expected, public computed }` | 再計算または供給されたダイジェストがエンベロープと一致しない |
 | `SignatureFailed(Ed25519Error)` | 基盤の Ed25519 署名エラー |
 | `VerificationFailed` | 暗号学的 Ed25519 検証に失敗 |
 | `EncodingError(Text)` | エンベロープエンコードエラー |
@@ -215,7 +217,7 @@ public type CogSignature is {
 | `verify_cog_precomputed_hashes` | `fn(sig: &CogSignature, manifest_sha256: &[Byte; 32], source_sha256: &[Byte; 32]) -> Result<(), CogSignatureError>` | 入力バイト列を再ハッシュせずに呼び出し側が供給した 32 バイトダイジェストに対してエンベロープを検証 |
 | `signing_message` | `fn(manifest_canonical_json: &List<Byte>, source_archive: &List<Byte>) -> List<Byte>` | `sign_cog` によって署名される正確な 64 バイト連結ダイジェストペイロードを返す |
 
-呼び出し側は、`sig.public_key` が認可された発行者に属していることを独立して検証する必要があります。これらのライブラリエンベロープは [ソース公開プロトコル](../tooling/cog-packages.md#source-archive) とは別物です。
+呼び出し側は発行者の信頼性を独立して確認する必要があります（`CogSignature` の 5 つのフィールドは現在プライベートであり公開フィールドゲッタを持たないため、シリアライズされたエンベロープを検査するか、信頼された公開鍵を `CogSignature` と並べて保持してください）。これらのライブラリエンベロープは [ソース公開プロトコル](../tooling/cog-packages.md#source-archive) とは別物です。
 
 ソース: [`core/cog/sign.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/sign.vr)。
 
@@ -230,17 +232,17 @@ public type CogSignature is {
 | `PackageName` | `(Text)`（`Eq`、`Hash`、`Clone`、`Debug`、`Display`） | 不透明パッケージ識別子（裸の名前または `@scope/name`） |
 | `Bound` | `Included(SemVer)`、`Excluded(SemVer)`、`Unbounded` | 区間端点 |
 | `Interval` | `{ lo: Bound, hi: Bound }` | 単一の連続バージョン区間 |
-| `VersionRange` | `{ intervals: List<Interval> }` | 互いに素で非隣接な区間の正規ソート済みリスト |
-| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` | 正（`range` 内に含まれるべき）または負（`range` 外にあるべき）制約 |
-| `Cause` | `Root`、`NoVersions { package, term }`、`DependencyOf { dependent, dependent_version }`、`Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` | 人間が読める競合説明のための導出木ノード |
-| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` | 競合節（同時に成立し得ない項の連言） |
-| `Assignment` | `Decision { package, version, level }`、`Derivation { term, level, cause: Heap<Incompatibility> }` | 部分解スタックのエントリ |
-| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` | ソルバの決定と単位伝播導出の実行時記録 |
-| `Dependency` | `{ package: PackageName, constraint: VersionRange }` | プロバイダが返す単一の依存関係エッジ |
+| `VersionRange` | `{ public intervals: List<Interval> }` | 互いに素で非隣接な区間の正規ソート済みリスト |
+| `Term` | `{ package: PackageName, range: VersionRange, positive: Bool }` *（プライベートフィールド）* | 正（`range` 内に含まれるべき）または負（`range` 外にあるべき）制約 |
+| `Cause` | `Root`、`NoVersions { package, term }`、`DependencyOf { dependent, dependent_version }`、`Derived { left: Heap<Incompatibility>, right: Heap<Incompatibility> }` *（プライベートバリアントフィールド）* | 人間が読める競合説明のための導出木ノード |
+| `Incompatibility` | `{ terms: List<Term>, cause: Shared<Cause> }` *（プライベートフィールド）* | 競合節（同時に成立し得ない項の連言） |
+| `Assignment` | `Decision { package, version, level }`、`Derivation { term, level, cause: Heap<Incompatibility> }` *（プライベートバリアントフィールド）* | 部分解スタックのエントリ |
+| `PartialSolution` | `{ assignments: List<Assignment>, decision_level: Int }` *（プライベートフィールド）* | ソルバの決定と単位伝播導出の実行時記録 |
+| `Dependency` | `{ package: PackageName, constraint: VersionRange }` *（プライベートフィールド）* | プロバイダが返す単一の依存関係エッジ |
 | `Dependencies` | `Available(List<Dependency>)`、`Unknown`、`Unavailable(Text)` | `package@version` に対するプロバイダの応答 |
-| `ProviderError` | `NetworkError(Text)`、`NotFound { package }`、`Internal(Text)` | `ResolveError.Provider` 内に現れるプロバイダ失敗 |
+| `ProviderError` | `NetworkError(Text)`、`NotFound { package }`、`Internal(Text)`（`Display`、`Debug`） | `ResolveError.Provider` 内に現れるプロバイダ失敗 |
 | `DependencyProvider` | プロトコル：`async fn list_versions(&self, &PackageName) -> Result<List<SemVer>, ProviderError>`、`async fn get_dependencies(&self, &PackageName, &SemVer) -> Result<Dependencies, ProviderError>`、デフォルト `fn priority(&self, &PackageName, &VersionRange) -> Int`（`0`）、デフォルト `fn choose_version(&self, &PackageName, &List<SemVer>) -> Maybe<SemVer>`（許可される最高バージョン） | 純粋なソルバロジックとパッケージインデックス／キャッシュとの境界 |
-| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` | 解決された推移的パッケージ対バージョンのマップ（ルートを除く） |
+| `Lockfile` | `{ packages: Map<PackageName, SemVer> }` *（プライベートフィールド）* | 解決された推移的パッケージ対バージョンのマップ（ルートを除く） |
 | `ResolveError` | `NoSolution { explanation: List<Text> }`、`Provider(ProviderError)`（`Display`、`Debug`） | 充足不能な依存関係グラフまたはプロバイダ失敗 |
 
 ### 代数とソルバ関数 {#algebra-and-solver-functions}
@@ -260,46 +262,19 @@ public type CogSignature is {
 mount core.cog.resolve.{
     DependencyProvider, Dependency, Dependencies, Lockfile,
     PackageName, ProviderError, ResolveError,
-    range_higher_than, resolve,
+    range_higher_than, range_contains, resolve,
 };
 mount core.base.semver.SemVer;
 
-type SimpleProvider is {};
-
-implement DependencyProvider for SimpleProvider {
-    async fn list_versions(&self, package: &PackageName) -> Result<List<SemVer>, ProviderError> {
-        if package.0 == "http" {
-            Result.Ok(List.from([SemVer.new(1, 0, 0), SemVer.new(1, 2, 0)]))
-        } else {
-            Result.Ok(List.new())
-        }
-    }
-
-    async fn get_dependencies(
-        &self,
-        package: &PackageName,
-        _version: &SemVer,
-    ) -> Result<Dependencies, ProviderError> {
-        if package.0 == "app" {
-            Result.Ok(Dependencies.Available(List.from([
-                Dependency {
-                    package: PackageName("http"),
-                    constraint: range_higher_than(SemVer.new(1, 0, 0)),
-                },
-            ])))
-        } else {
-            Result.Ok(Dependencies.Available(List.new()))
-        }
-    }
-}
-
-async fn solve_app() -> Result<Lockfile, ResolveError> {
-    let provider = SimpleProvider {};
-    resolve(&provider, PackageName("app"), SemVer.new(0, 1, 0)).await
+fn check_version_range() {
+    let v1_0 = SemVer.parse(&"1.0.0").unwrap();
+    let v1_2 = SemVer.parse(&"1.2.0").unwrap();
+    let range = range_higher_than(v1_0);
+    assert(range_contains(&range, &v1_2));
 }
 ```
 
-`Dependency` はパッケージ名と `VersionRange` のみを保持するため、フィーチャーの単一化および dev-dependency のフィルタリングはエッジを生成する前に呼び出し側が適用する必要があり、`Lockfile` はアーカイブバイト列の取得や検証を行いません。
+なお、`core/cog/resolve.vr` における `Dependency.{package, constraint}` および `Lockfile.packages` は現在モジュールプライベートなフィールド（公開コンストラクタ／ゲッタが未実装）であるため、それらのフィールドまたはアクセサが公開されるまで、外部の `DependencyProvider` 実装は `Dependency` リテラルを構築したり `Lockfile.packages` を検査したりできません。`Dependency` はパッケージ名と `VersionRange` のみを保持するため、フィーチャーの単一化および dev-dependency のフィルタリングはエッジを生成する前に呼び出し側が適用する必要があり、`Lockfile` はアーカイブバイト列の取得や検証を行いません。
 
 ソース: [`core/cog/resolve.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/resolve.vr)。
 

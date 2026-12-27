@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성은 core.context.{scope,error,provider,standard,mod}를 포괄하며(선택된 provider 및 mod 사례는 이중 티어로 검증됨), 레이어 합성은 컴파일러에서 로어링되어 언어 적합성 스위트에서 테스트됩니다."
 locale: "ko"
 canonicalId: "stdlib/context"
-canonicalSha256: "6168d4760da66149"
+canonicalSha256: "ddb6c954dbb4e116"
 slug: "/ko/docs/stdlib/context"
 ---
 
@@ -82,15 +82,15 @@ fn process(req: Request) {
 ```verum
 context Logger { fn info(msg: Text); ... }
 
-fn handle(req: Request) using [Logger, Database] {
+fn handle(req: Request) -> Result<QueryResult, Text> using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...", List.new())?
+    Database.query("SELECT ...", List.new())
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
-        handle(request);
+        let _ = handle(request);
     }
 }
 ```
@@ -100,7 +100,7 @@ fn main() {
 ## 스코프 (`scope.vr`) {#scopes-scope-vr}
 
 ```verum
-type Scope is
+public type Scope is
     | Singleton     // 프로그램당 하나의 인스턴스
     | Request       // 태스크 트리당 하나의 인스턴스
     | Transient;    // 주입 지점마다 새 인스턴스
@@ -136,7 +136,7 @@ implement Scope {
 // `provide ... in { ... }` 어휘적 중첩을 위한 런타임 깊이 추적 레코드입니다.
 // `root()`는 깊이 0이며, `enter()`는 depth+1인 새 스코프를 반환합니다
 // (수신자를 변경하지 않습니다).
-type ContextScope is { depth: Int, parent_depth: Int };
+public type ContextScope is { depth: Int, parent_depth: Int };
 implement ContextScope {
     fn root() -> Self;            // depth 0, parent 0
     fn enter(&self) -> Self;      // depth+1, parent = self.depth
@@ -149,7 +149,7 @@ implement ContextScope {
 
 ## 오류 타입 (`error.vr`) {#error-type-error-vr}
 
-다섯 가지 배리언트는 공개 필드를 가집니다. 오류 설명을 얻으려면 `message()`를 호출하시기 바랍니다.
+다섯 가지 배리언트는 공개 필드를 가집니다. 오류 설명을 얻으려면 `message()`를 호출하시기 바랍니다. `ContextError`는 `Display`, `Debug`, `PartialEq` 및 `Eq`를 구현합니다.
 
 ```verum
 public type ContextError is
@@ -208,7 +208,7 @@ public type LazyProvider<T> is Provider<T>;
 ### `ScopedProvider<T>` — 스코프 내에서 제공하고 정리하기 {#scopedprovider-provides-and-cleans-up-in-a-scope}
 
 ```verum
-type ScopedProvider<T> is { slot_id: Int, value: T };
+public type ScopedProvider<T> is { public slot_id: Int, public value: T };
 
 implement ScopedProvider<T> {
     fn new(slot_id: Int, value: T) -> Self;
@@ -282,7 +282,7 @@ fn main() {
 
 ## 10가지 표준 컨텍스트 {#the-10-standard-contexts}
 
-모두 `context protocol`입니다 — 프로그램 최상단에서 구체적인 구현을 제공합니다. 각 컨텍스트는 동일한 패턴을 따릅니다. `using [Name]`으로 선언하고 `provide Name = impl`로 제공합니다.
+열 가지 모두 순수 주입 가능 컨텍스트(`self` 매개변수 없이 `public context Name { ... }` 형태로 선언되며, 이중 성격의 `context protocol` 선언과는 구별됨)로 선언되어 있습니다. 각 컨텍스트는 동일한 패턴을 따릅니다. `using [Name]`으로 선언하고 `provide Name = impl`로 제공합니다.
 
 아홉 개는 `core/context/standard.vr`에 선언되어 있으며, `Random`은 `core/context/random.vr`에 있습니다.
 
@@ -302,7 +302,7 @@ context Logger {
 }
 ```
 
-`ContextLogLevel`은 컨텍스트 시스템의 로그 심각도(`Trace | Debug | Info | Warn | Error | Fatal`)이며, `core.base.log.LogLevel`(`Fatal`이 없음)과는 구분됩니다. 이 중복은 의도적인 것으로, 대상과 배리언트 집합이 서로 다릅니다.
+`ContextLogLevel`은 컨텍스트 시스템의 로그 심각도(`Trace | Debug | Info | Warn | Error | Fatal`이며 `PartialEq`, `Eq`, `Ord`, `Clone`, `Copy`, `Debug` 및 `Display`를 구현)이며, `core.base.log.LogLevel`(`Fatal`이 없음)과는 구분됩니다. 이 중복은 의도적인 것으로, 대상과 배리언트 집합이 서로 다릅니다.
 
 ```verum
 implement ContextLogLevel {
@@ -319,11 +319,11 @@ implement ContextLogLevel {
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
-| `level` | `ContextLogLevel` | 심각도 수준(`Trace`..`Fatal`). |
-| `message` | `Text` | 사람이 읽을 수 있는 로그 메시지. |
-| `target` | `Text` | 하위 시스템 또는 모듈 대상 레이블. |
-| `timestamp` | `SystemTime` | 레코드의 벽시계 타임스탬프. |
-| `fields` | `List<(Text, Text)>` | 로그 항목에 첨부된 정렬된 키-값 쌍. |
+| `level` | `public level: ContextLogLevel` | 심각도 수준(`Trace`..`Fatal`). |
+| `message` | `public message: Text` | 사람이 읽을 수 있는 로그 메시지. |
+| `target` | `public target: Text` | 하위 시스템 또는 모듈 대상 레이블. |
+| `timestamp` | `public timestamp: SystemTime` | 레코드의 벽시계 타임스탬프. |
+| `fields` | `public fields: List<(Text, Text)>` | 로그 항목에 첨부된 정렬된 키-값 쌍. |
 
 ### `Database` — 관계형 접근 (6개 메서드) {#database-relational-access-6-methods}
 
@@ -486,7 +486,7 @@ context FileSystem {
 fn pure_compute() using [!IO] { ... }
 
 // 변환 — 권한을 감쇄(attenuate)합니다
-fn audit(db: &Database) using [Database.readonly()] { ... }
+fn audit() using [Database.readonly()] { ... }
 
 // 조건부 — cfg 플래그가 설정된 경우에만 요청합니다
 fn optionally_log() using [Logger if cfg.debug] { ... }
@@ -504,7 +504,7 @@ fn forward(msg: Msg) using [Database as primary, Database as replica] { ... }
 `core.runtime.env.CapabilityContext`는 번호가 매겨진 슬롯용 테이블 하나와 `TypeId`를 키로 하는 두 번째 테이블을 소유합니다. 각 엔트리는 타입 지정 `CapabilityLoan`을 대여합니다. 보유자와 원래 값은 모든 읽기 작업 동안 살아 있어야 합니다.
 
 ```verum
-type CapabilityContext is {
+public type CapabilityContext is {
     slots: Map<Int, CapabilityBinding>,
     dynamic_ctx: Map<TypeId, CapabilityBinding>,
 };

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/archive/tar memiliki cakupan interpreter khusus regresi atas EntryType, pemetaan typeflag USTAR, dan konstruktor TarError; pengujian round-trip streaming arsip lengkap memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/archive"
-canonicalSha256: "b816eea91fc4dd86"
+canonicalSha256: "92ed287594ab3e91"
 slug: "/id/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ Gunakan `core.archive.tar.read_archive_strict` dengan `TarReadLimits` eksplisit 
 
 | Modul | Ekspor |
 | --- | --- |
-| `core.archive` | `public module tar`, protokol `Archive`, `ArchiveEntry` (dan getter-nya), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, konstruktor universal (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), serta ekspor ulang berawalan `tar_` dari `core.archive.tar`. |
+| `core.archive` | `public module tar`, protokol `Archive`, `ArchiveEntry` (dan getter-nya), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, konstruktor universal (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), ekspor ulang `TarEntry`/`EntryType`/`TarError` tanpa awalan, serta ekspor ulang fungsi berawalan `tar_` dari `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (dan getter-nya), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Mulai cepat: membuat dan memverifikasi arsip tar secara ketat {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -88,9 +88,9 @@ Tukar `Gzip.encode` / `Gzip.decode_single` dengan `core.compress.mod_zstd.Zstd.e
 
 ## `core.archive.tar` — Entri tar, tipe, dan penulisan {#core-archive-tar-tar-entries-types-and-writing}
 
-### Tampilan pinjaman `TarEntry` {#tarentry-borrowed-views}
+### Bidang dan tampilan pinjaman `TarEntry` {#tarentry-borrowed-views}
 
-`TarEntry` menjaga semua bidang tetap privat sehingga pemanggil memeriksa jalur, jenis, dan payload biner melalui referensi tanpa menyalin:
+Kesepuluh bidang `TarEntry` (`public path: Text`, `public mode: Int`, `public uid: Maybe<Int>`, `public gid: Maybe<Int>`, `public uname: Text`, `public gname: Text`, `public mtime: Int`, `public entry_type: EntryType`, `public content: List<Byte>`, `public size: Int`) bersifat `public`, dan `TarEntry` juga menyediakan metode tampilan pinjaman sehingga pemanggil dapat memeriksa jalur, jenis, dan payload biner melalui referensi tanpa menyalin:
 
 | Metode | Tipe kembalian | Arti |
 | --- | --- | --- |

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluğu core.context.{scope,error,provider,standard,mod} modüllerini kapsar (seçili provider ve mod durumları çift katmanlı olarak doğrulanmıştır); katman birleştirme derleyici tarafından indirgenir ve dil uyumluluk paketinde test edilir."
 locale: "tr"
 canonicalId: "stdlib/context"
-canonicalSha256: "6168d4760da66149"
+canonicalSha256: "ddb6c954dbb4e116"
 slug: "/tr/docs/stdlib/context"
 ---
 
@@ -96,15 +96,15 @@ fn process(req: Request) {
 ```verum
 context Logger { fn info(msg: Text); ... }
 
-fn handle(req: Request) using [Logger, Database] {
+fn handle(req: Request) -> Result<QueryResult, Text> using [Logger, Database] {
     Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...", List.new())?
+    Database.query("SELECT ...", List.new())
 }
 
 fn main() {
     provide Logger = ConsoleLogger.new(),
             Database = connect_db() {
-        handle(request);
+        let _ = handle(request);
     }
 }
 ```
@@ -114,7 +114,7 @@ fn main() {
 ## Kapsamlar (`scope.vr`) {#scopes-scope-vr}
 
 ```verum
-type Scope is
+public type Scope is
     | Singleton     // program başına bir örnek
     | Request       // görev ağacı başına bir örnek
     | Transient;    // her enjeksiyon noktasında yeni örnek
@@ -152,7 +152,7 @@ implement Scope {
 // `provide ... in { ... }` sözlüksel iç içe geçmesi için çalışma zamanı
 // derinlik izleme kaydı. `root()` derinlik 0'dır; `enter()` depth+1 konumunda
 // YENİ bir kapsam döndürür (alıcıyı değiştirmez).
-type ContextScope is { depth: Int, parent_depth: Int };
+public type ContextScope is { depth: Int, parent_depth: Int };
 implement ContextScope {
     fn root() -> Self;            // depth 0, parent 0
     fn enter(&self) -> Self;      // depth+1, parent = self.depth
@@ -166,7 +166,7 @@ implement ContextScope {
 ## Hata türü (`error.vr`) {#error-type-error-vr}
 
 Beş varyantın genel (public) alanları vardır. Bir hatanın açıklaması için
-`message()` işlevini çağırın.
+`message()` işlevini çağırın. `ContextError`; `Display`, `Debug`, `PartialEq` ve `Eq` protokollerini uygular.
 
 ```verum
 public type ContextError is
@@ -242,7 +242,7 @@ ve kullanılamaz.
 ### `ScopedProvider<T>` — bir kapsamda sağlar ve temizler {#scopedprovider-provides-and-cleans-up-in-a-scope}
 
 ```verum
-type ScopedProvider<T> is { slot_id: Int, value: T };
+public type ScopedProvider<T> is { public slot_id: Int, public value: T };
 
 implement ScopedProvider<T> {
     fn new(slot_id: Int, value: T) -> Self;
@@ -337,9 +337,10 @@ değer düzeyinde bir `Layer` kurucusu şu anda sağlanmamaktadır (bkz.
 
 ## 10 standart bağlam {#the-10-standard-contexts}
 
-Tümü `context protocol` yapılarıdır — programınızın en üstünde somut bir
-gerçeklenim sağlarsınız. Her biri aynı örüntüyü izler: `using [Name]` ile
-bildirin, `provide Name = impl` ile sağlayın.
+Onu da saf enjekte edilebilir bağlamlar olarak bildirilmiştir
+(`public context Name { ... }`, `self` parametresi olmadan — çift türlü
+`context protocol` bildirimlerinden ayrıdır). Her biri aynı örüntüyü izler:
+`using [Name]` ile bildirin, `provide Name = impl` ile sağlayın.
 
 Dokuzu `core/context/standard.vr` içinde bildirilmiştir; `Random` ise
 `core/context/random.vr` içinde yer alır.
@@ -361,7 +362,8 @@ context Logger {
 ```
 
 `ContextLogLevel`, bağlam sisteminin günlük önem düzeyidir (`Trace | Debug |
-Info | Warn | Error | Fatal`) — (`Fatal` içermeyen) `core.base.log.LogLevel`
+Info | Warn | Error | Fatal`; `PartialEq`, `Eq`, `Ord`, `Clone`, `Copy`,
+`Debug` ve `Display` uygular) — (`Fatal` içermeyen) `core.base.log.LogLevel`
 türünden ayrıdır. Bu yineleme kasıtlıdır: farklı hedef kitleler, farklı varyant
 kümeleri.
 
@@ -383,11 +385,11 @@ sıra sayısı için `Maybe.None` döndürür — bir düzeyi sıra sayısı ola
 
 | Alan | Tür | Açıklama |
 |---|---|---|
-| `level` | `ContextLogLevel` | Önem düzeyi (`Trace`..`Fatal`). |
-| `message` | `Text` | İnsan tarafından okunabilir günlük iletisi. |
-| `target` | `Text` | Alt sistem veya modül hedef etiketi. |
-| `timestamp` | `SystemTime` | Kaydın duvar saati zaman damgası. |
-| `fields` | `List<(Text, Text)>` | Günlük girdisine eklenen sıralı anahtar-değer çiftleri. |
+| `level` | `public level: ContextLogLevel` | Önem düzeyi (`Trace`..`Fatal`). |
+| `message` | `public message: Text` | İnsan tarafından okunabilir günlük iletisi. |
+| `target` | `public target: Text` | Alt sistem veya modül hedef etiketi. |
+| `timestamp` | `public timestamp: SystemTime` | Kaydın duvar saati zaman damgası. |
+| `fields` | `public fields: List<(Text, Text)>` | Günlük girdisine eklenen sıralı anahtar-değer çiftleri. |
 
 ### `Database` — ilişkisel erişim (6 yöntem) {#database-relational-access-6-methods}
 
@@ -551,7 +553,7 @@ aracılığıyla gerçeklenir.
 fn pure_compute() using [!IO] { ... }
 
 // Dönüştürülmüş — yetkileri daralt
-fn audit(db: &Database) using [Database.readonly()] { ... }
+fn audit() using [Database.readonly()] { ... }
 
 // Koşullu — yalnızca bir cfg bayrağı ayarlıysa istenir
 fn optionally_log() using [Logger if cfg.debug] { ... }
@@ -574,7 +576,7 @@ türlenmiş bir `CapabilityLoan` ödünç alır. Tutucu ve özgün değeri tüm
 okumalar boyunca canlı kalmalıdır.
 
 ```verum
-type CapabilityContext is {
+public type CapabilityContext is {
     slots: Map<Int, CapabilityBinding>,
     dynamic_ctx: Map<TypeId, CapabilityBinding>,
 };

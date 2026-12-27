@@ -98,8 +98,7 @@ public fn cc_reset(m: CcTerm) -> CcTerm;                     // reset M
 public fn cc_shift(binder: Text, body: CcTerm) -> CcTerm;    // shift k. M
 ```
 
-Prefer the smart constructors to the raw variant constructors — they
-handle the `Heap<T>` wrapping for you.
+Use the smart constructors rather than raw variant literals: all fields of `CcTerm`'s variants are module-private in `core.control.continuation`, and the smart constructors handle `Heap<T>` wrapping.
 
 ## Predicates
 
@@ -180,65 +179,53 @@ patterns.
 
 ## Encoding control operators
 
+The three patterns below illustrate the standard shift/reset encodings in the term algebra. Note that `cc_step`'s small-step reducer currently fires shift-capture only directly under a `Reset` (`reset (shift k. M) ↦ reset (M[k := λx. reset x])`) with call-by-name β-reduction on `App(Lam, arg)`, rather than lifting `shift` across an arbitrary surrounding evaluation context `E[...]`.
+
 ### `yield` (one-shot capture)
 
-A generator that yields once and resumes:
+A term using `shift` directly under `reset` invokes `k` once to resume with a yielded value:
 
 ```verum
-// reset ( ... shift k. (yield_value, k) ... )
+// reset (shift k. k "yield-value")
 let producer =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_app(cc_var("consume"), cc_var("x"))),
-            cc_shift("k", cc_const("yield-value"))
-        )
+        cc_shift("k", cc_app(cc_var("k"), cc_const("yield-value")))
     );
 ```
 
-After reduction, `k` is bound to the captured continuation; the
-generator's yielded value is `"yield-value"`, and invoking `k` on a new
-input drives the generator forward.
+Under `cc_normalise(producer, 100)`, `k` is bound to `λx. reset x` and the term reduces cleanly to `cc_const("yield-value")`.
 
 ### Exception handling (zero-shot capture)
 
-An exception that ignores the captured continuation:
+An aborting `shift` ignores the captured continuation `k`:
 
 ```verum
-// reset ( ... shift k. handler ... )     (discards k)
+// reset (shift k. "error!")   (body ignores k)
 let with_exception =
     cc_reset(
-        cc_app(
-            cc_lam("x", cc_var("use_result")),
-            cc_shift("k",
-                cc_const("error!")          // body ignores k
+        cc_shift("k", cc_const("error!"))
+    );
+```
+
+Because `k` is unused, the captured continuation is discarded and `cc_normalise(with_exception, 100)` reduces directly to `cc_const("error!")`.
+
+### Non-deterministic choice (multi-shot capture)
+
+```verum
+// reset (shift k. pair (k "left") (k "right"))
+let non_det =
+    cc_reset(
+        cc_shift("k",
+            cc_app(
+                cc_app(cc_var("pair"),
+                       cc_app(cc_var("k"), cc_const("left"))),
+                cc_app(cc_var("k"), cc_const("right"))
             )
         )
     );
 ```
 
-Because `k` is unused, the surrounding computation is **aborted** and
-replaced by the shift body's value. This is how `throw` and
-`try/recover` desugar in continuation-passing semantics.
-
-### Non-deterministic choice (multi-shot capture)
-
-```verum
-// shift k. (k "left", k "right")
-let choice_body =
-    cc_shift("k",
-        cc_app(
-            cc_app(cc_var("pair"),
-                   cc_app(cc_var("k"), cc_const("left"))),
-            cc_app(cc_var("k"), cc_const("right"))
-        )
-    );
-
-let non_det = cc_reset(cc_app(cc_var("consume"), choice_body));
-```
-
-The continuation `k` is invoked twice. The result is a pair of what the
-continuation produces for each of the two inputs — classic angelic
-non-determinism.
+The continuation `k` is invoked twice inside the `shift` body, reducing both branches (`k "left"` and `k "right"`) into arguments of `pair`.
 
 ## Why Verum ships this as a library, not a language feature
 
@@ -285,8 +272,9 @@ public fn cc_alpha_eq(a: CcTerm, b: CcTerm) -> Bool;
   `λx. reset x` with a fresh `x` (chosen so it does not shadow a free
   variable inside `body`).
 - `cc_normalise(t, gas)` runs reduction to a fixed point with a hard
-  step budget, returning `(final, steps_used)`. `steps_used < gas` means
-  a normal form was reached.
+  step budget, returning `(final, steps_used)`. `steps_used < gas`
+  guarantees a normal form was reached (reaching a normal form on step
+  `gas` itself returns `steps_used == gas`).
 - `cc_alpha_eq` compares terms up to consistent renaming of `Lam` /
   `Shift` binders, via scope-tracking parallel traversal like
   [`cbpv_alpha_eq`](/docs/stdlib/eval).

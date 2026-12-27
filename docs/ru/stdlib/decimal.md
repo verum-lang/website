@@ -7,7 +7,7 @@ status_detail: "Тесты соответствия в интерпретато�
 slug: "/ru/docs/stdlib/decimal"
 locale: "ru"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "a4ab3336f0f42371"
+canonicalSha256: "ac2e541ca9136215"
 ---
 
 # `core.text.numeric` — точная числовая арифметика {#core-text-numeric-exact-numeric-arithmetic}
@@ -223,8 +223,8 @@ public const BIGINT_BASE: Int = 1_000_000_000;
 public const BIGINT_DIGITS_PER_CHUNK: Int = 9;
 
 public type BigInt is {
-    sign:   Bool,       // true тогда и только тогда, когда отрицательно; у нуля всегда sign = false
-    digits: List<Int>,  // блоки little-endian по основанию 10^9
+    public sign:   Bool,       // true тогда и только тогда, когда отрицательно; у нуля всегда sign = false
+    public digits: List<Int>,  // блоки little-endian по основанию 10^9
 };
 
 public type BigIntError is
@@ -427,7 +427,7 @@ fn modular_example() {
     assert(root.mul(&root).rem(&p).unwrap().eq(&BigInt.from_int(10)));
 
     // Детерминированная проверка Миллера–Рабина
-    let witnesses = [
+    let witnesses: List<BigInt> = [
         BigInt.from_int(2), BigInt.from_int(3),
         BigInt.from_int(5), BigInt.from_int(7),
     ];

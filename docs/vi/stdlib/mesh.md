@@ -1,12 +1,12 @@
 ---
 sidebar_position: 40
 title: mesh
-description: "Tích hợp lưới dịch vụ thuần Verum — Envoy xDS v3 Aggregated Discovery Service (SotW và Delta) qua HTTP/2 + protobuf, và máy khách Kubernetes REST + Gateway API v1 CRD qua HTTP/1.1 + TLS + JSON."
+description: "Tích hợp lưới dịch vụ thuần Verum — Envoy xDS v3 Aggregated Discovery Service (SotW và Delta) qua HTTP/2 + protobuf, và máy khách Kubernetes REST + Gateway API CRD qua HTTP/1.1 + TLS + JSON."
 status: partial
 status_detail: "Các bài kiểm thử đơn vị dữ liệu thuần bao phủ enum tài nguyên Envoy xDS và ADT Gateway/HTTPRoute của Kubernetes dưới trình thông dịch. xds/error, xds/types và k8s/config vẫn ở mức một phần, còn các luồng máy khách gRPC/HTTP trực tiếp mang các bộ kiểm thử chưa được kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "a8b421ac0880e4c5"
+canonicalSha256: "220fc8a888b462be"
 slug: "/vi/docs/stdlib/mesh"
 ---
 
@@ -17,7 +17,7 @@ slug: "/vi/docs/stdlib/mesh"
 `core.mesh` cung cấp các phần tử gốc lưới dịch vụ không proxy thuần Verum được xây dựng trực tiếp trên `core.net`, `core.protobuf` và `core.encoding.json` mà không dùng shim máy khách C/C++:
 
 - **`core.mesh.xds`** — Máy khách Envoy xDS v3 Aggregated Discovery Service (ADS) hỗ trợ cả chế độ State-of-the-World (`StreamAggregatedResources`) lẫn Delta (`DeltaAggregatedResources`) qua gRPC/HTTP/2 hai chiều, với các khung nhìn định kiểu cho tài nguyên LDS, CDS, RDS và EDS.
-- **`core.mesh.k8s`** — Máy khách REST API-server Kubernetes tổng quát theo tài nguyên (`list`, `get`, `create`, `patch`, `delete`, `watch`) kèm xác thực kubeconfig và trong cụm, cùng các lược đồ Gateway API v1 định kiểu (`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
+- **`core.mesh.k8s`** — Máy khách REST API-server Kubernetes tổng quát theo tài nguyên (`list`, `get`, `create`, `patch`, `delete`, `watch`) kèm xác thực kubeconfig và trong cụm, cùng các lược đồ Gateway API định kiểu (`Gateway`, `GatewayClass`, `HTTPRoute` trên v1, và `TLSRoute` thử nghiệm trên `v1alpha2`).
 
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 
@@ -156,6 +156,7 @@ Các byte protobuf thô luôn được bảo toàn trên `XdsResource.raw_bytes`
 
 ```verum
 mount core.mesh.k8s.*;
+mount core.async.async_iterator.AsyncIterator;
 mount core.async.cancellation.CancellationToken;
 
 async fn reconcile_routes() -> Result<(), KubeError> {
@@ -206,24 +207,26 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 
 | Kiểu | API / Biến thể | Ghi chú |
 | --- | --- | --- |
-| `KubeConfig` | `load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → tài khoản dịch vụ trong cụm), `load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | Phân tích cú pháp kubeconfig YAML và JSON bằng Verum thuần túy |
+| `KubeConfig` | `async load_default() -> Result<KubeConfig, KubeConfigError>` (`$KUBECONFIG` → `~/.kube/config` → tài khoản dịch vụ trong cụm), `async load_context(&path, &context)`, `from_endpoint(cluster, auth)`, `with_namespace(ns)`, `cluster()`, `auth()`, `namespace()` | Phân tích cú pháp kubeconfig YAML và JSON bằng Verum thuần túy |
 | `ClusterEndpoint` | `server: Text`, `ca_bundle_pem: Maybe<Text>`, `insecure_skip_verify: Bool` | Điểm cuối API server đích và chuỗi tin cậy TLS |
 | `AuthInfo` | `Token(Text)`, `ClientCertificate { cert_pem, key_pem }`, `ExecPlugin { command, args, env_json }`, `InCluster` | `KubeClient.connect` không trực tiếp chạy các tệp nhị phân `ExecPlugin` — nó trả về `KubeError.Unauthorized` để bên gọi thực hiện trao đổi token bên ngoài |
-| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `Eq`) | Các lỗi nạp cấu hình |
+| `KubeConfigError` | `NotFound(Text)`, `InvalidYaml(Text)`, `ContextNotFound(Text)`, `NoAuth(Text)`, `IoFailure(Text)` (`Display`, `Debug`, `PartialEq`, `Eq`) | Các lỗi nạp cấu hình |
 
 ### CRUD máy khách, theo dõi và lỗi (`core.mesh.k8s.client`) {#client-crud-watch-and-errors-core-mesh-k8s-client}
 
 | Kiểu / Giao thức | API / Biến thể |
 | --- | --- |
-| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `Eq`) |
+| `KubeError` | `NotFound(Text)`, `Unauthorized(Text)`, `Forbidden(Text)`, `Conflict(Text)`, `ServerError { status, message }`, `InvalidResource(Text)`, `RequestTimeout`, `RateLimited { retry_after: Duration }`, `BadApiResponse(Text)`, `Cancelled` (`Display`, `Debug`, `PartialEq`, `Eq`) |
 | `K8sJsonResource` | Giao thức với `fn from_kube_json(value: JsonValue) -> Result<Self, KubeError>` và `fn to_kube_json(&self) -> JsonValue`. Triển khai dựng sẵn: `JsonValue`, `Text`, `GatewayClass`, `Gateway`, `HTTPRoute`, `TLSRoute`. |
 | `ListOptions` | `new()`, `with_labels(selector)`, `with_fields(selector)`, `with_resource_version(v)`, `with_limit(n: UInt32)`, `with_continue(token)`, `with_timeout(Duration)` |
 | `Patch` | `StrategicMerge(Text)` (`application/strategic-merge-patch+json`), `JsonMerge(Text)` (`application/merge-patch+json`), `JsonPatch(Text)` (`application/json-patch+json`), `Apply { field_manager, body }` (`application/apply-patch+yaml` với `force=true`) |
 | `WatchEvent<T>` | `Added(T)`, `Modified(T)`, `Deleted(T)`, `Bookmark { resource_version }`, `Expired(Text)` (HTTP 410), `StreamError(KubeError)` |
 | `WatchStream<T>` | Truyền phát NDJSON qua HTTP/1.1 (thô hoặc phân khối chunked, giới hạn dòng 8 MiB) triển khai `AsyncIterator<Item = WatchEvent<T>>` (dùng `.next().await`) và `Stream<Item = WatchEvent<T>>` không chặn |
-| `KubeClient` | `connect(config)`, `namespace(&self) -> &Maybe<Text>`, `list<T>(api_version, resource, namespace, options)`, `get<T>(api_version, resource, namespace, name)`, `create<T>(api_version, resource, namespace, body)`, `patch<T>(api_version, resource, namespace, name, patch)`, `delete(api_version, resource, namespace, name)`, `watch<T>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `close(&self)` |
+| `KubeClient` | `async connect(config)`, `namespace(&self) -> &Maybe<Text>`, `async list<T: K8sJsonResource>(api_version, resource, namespace, options)`, `async get<T: K8sJsonResource>(api_version, resource, namespace, name)`, `async create<T: K8sJsonResource>(api_version, resource, namespace, body)`, `async patch<T: K8sJsonResource>(api_version, resource, namespace, name, patch)`, `async delete(api_version, resource, namespace, name)`, `watch<T: K8sJsonResource>(api_version, resource, namespace, options, token) -> WatchStream<T>`, `async close(&self)` |
 
-### Lược đồ Gateway API v1 CRD (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+### Lược đồ Gateway API CRD (`gateway`, `httproute`, `tlsroute`) {#gateway-api-v1-crd-schemas-gateway-httproute-tlsroute}
+
+`GatewayClass`, `Gateway` và `HTTPRoute` hướng tới Gateway API `v1`; `TLSRoute` hướng tới lược đồ thử nghiệm `gateway.networking.k8s.io/v1alpha2`.
 
 | Mô-đun con | Kiểu & Biến thể |
 | --- | --- |
@@ -259,7 +262,7 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 ## Xem thêm {#see-also}
 
 - [`core.net`](/vi/docs/stdlib/net) — các lớp giao vận máy khách TCP, TLS 1.3 và HTTP/1.1 được `core.mesh` sử dụng.
-- [`core.http2`](/vi/docs/stdlib/http2) — đóng khung HTTP/2 và bộ mã hóa/giải mã HPACK làm nền cho `AdsClient`.
+- [`core.net.http2`](/vi/docs/stdlib/http2) — đóng khung HTTP/2 và bộ mã hóa/giải mã HPACK làm nền cho `AdsClient`.
 - [`core.protobuf`](/vi/docs/stdlib/protobuf) — bộ mã hóa/giải mã dây protobuf thuần Verum dùng cho mã hóa/giải mã xDS v3.
 - [`core.security`](/vi/docs/stdlib/security) — các hàm gốc SPIFFE/X.509 và TLS cho danh tính lưới mTLS.
 - [`core.async`](/vi/docs/stdlib/async) — `AsyncIterator`, `Stream` và `CancellationToken` điều khiển `WatchStream<T>`.
