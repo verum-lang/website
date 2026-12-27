@@ -4,7 +4,7 @@ title: "Modelo de memória"
 description: "O modelo de memória de Verum — padrões de cópia por valor, propriedade afim e linear opcional, referências CBGR em três níveis, semântica de cópia de valor e arquitetura do alocador."
 locale: "pt-br"
 canonicalId: "language/memory-model"
-canonicalSha256: "964dda46a5e55d23"
+canonicalSha256: "477ec651d0bff1f7"
 slug: "/pt-br/docs/language/memory-model"
 ---
 
@@ -96,11 +96,11 @@ independente:
 type Leaf is { value: Int };
 type Branch is { leaf: Leaf };
 
-fn main() -> Int {
+fn main() {
     let mut original = Branch { leaf: Leaf { value: 73 } };
     let copied = original;
     original.leaf.value = 0;
-    copied.leaf.value // 73
+    assert_eq(copied.leaf.value, 73);
 }
 ```
 

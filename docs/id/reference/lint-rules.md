@@ -4,7 +4,7 @@ title: Aturan lint
 description: "Dokumentasi Verum: Aturan lint."
 locale: "id"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b611bc5e64364da6"
+canonicalSha256: "4de11eebe7874c65"
 slug: "/id/docs/reference/lint-rules"
 ---
 
@@ -786,7 +786,9 @@ runtime direferensikan secara eksternal.
 // memicu aturan — helper bersifat privat dan tidak pernah dipanggil
 fn helper() -> Int { 0 }
 fn main() {}
+```
 
+```verum
 // dibungkam — main memanggil helper
 fn helper() -> Int { 0 }
 fn main() { let _ = helper(); }

@@ -4,7 +4,7 @@ title: Dil Yasaları
 description: "Tüm hata sınıflarını ifade edilemez kılan iyi biçimlilik kuralları — yapıcı görünürlük ufku ve mantıksal eşitlik netliği."
 locale: "tr"
 canonicalId: "language/language-laws"
-canonicalSha256: "ae168a9a4cd016ff"
+canonicalSha256: "0f3ed8c6aa88bf0e"
 slug: "/tr/docs/language/language-laws"
 ---
 
@@ -42,7 +42,7 @@ yapıcıdan bahseder:
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR katı kipte: mount ufku dışında yalın yapıcı
     print("built");
 }
 ```

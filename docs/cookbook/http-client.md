@@ -42,9 +42,22 @@ async fn fetch(url: Text) -> Result<Text, HttpError> {
     Result.Ok(resp.body_text())      // synchronous: body is already buffered
 }
 
-async fn main() {
+async fn run_get() {
     let body = fetch("https://example.com/").await.unwrap();
     print(body);
+}
+```
+
+To verify client and request construction locally without opening a network socket:
+
+```verum
+mount core.net.{Http1Client, Method, Request};
+
+fn main() {
+    let _client = Http1Client.new();
+    let req = Request.get("https://example.com/");
+    assert(req.method is Method.Get);
+    print("http1 request ok");
 }
 ```
 

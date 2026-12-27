@@ -6,7 +6,7 @@ status: partial
 status_detail: "Regressões do interpretador cobrem callbacks do hospedeiro capturados e genéricos, identidade do hospedeiro e tempo de vida do manipulador Engine. Session, Outcome e World mantêm caminhos legados de manipulador bruto; isso não estabelece isolamento completo em sandbox nem paridade nativa."
 locale: "pt-br"
 canonicalId: "stdlib/script"
-canonicalSha256: "f0a4ae480e83e20e"
+canonicalSha256: "2c8f786a73dcedd8"
 slug: "/pt-br/docs/stdlib/script"
 ---
 
@@ -144,6 +144,10 @@ fn evaluate_pricing() {
         _ => panic("pricing script failed"),
     }
 }
+
+fn main() {
+    evaluate_pricing();
+}
 ```
 
 ### Registrando callbacks do hospedeiro (`register`) {#registering-host-callbacks-register}
@@ -169,6 +173,10 @@ fn run_with_callback() {
         ScriptResult.Ok(ScriptValue.Int(n)) => assert_eq(n, 70),
         _ => panic("callback script failed"),
     }
+}
+
+fn main() {
+    run_with_callback();
 }
 ```
 
@@ -274,6 +282,10 @@ fn run_shared_world() {
         ScriptResult.Ok(ScriptValue.Text(s)) => assert_eq(s, "ready:99"),
         _ => panic("world consumer failed"),
     }
+}
+
+fn main() {
+    run_shared_world();
 }
 ```
 

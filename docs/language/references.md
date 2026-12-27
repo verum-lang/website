@@ -301,11 +301,11 @@ fn duplicate(source: &Wrap<Leaf>) -> Wrap<Leaf> {
     source.clone()
 }
 
-fn main() -> Int {
+fn main() {
     let original = Wrap { item: Leaf { value: 0 } };
     let mut copied = duplicate(&original);
     copied.item.value = 73;
-    original.item.value + copied.item.value
+    assert_eq(original.item.value + copied.item.value, 73);
 }
 ```
 

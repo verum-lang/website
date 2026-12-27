@@ -4,7 +4,7 @@ title: 言語規則（Language Laws）
 description: "欠陥クラス全体を表現不可能にする整形式規則 — コンストラクタ可視性ホライズンと真偽値等価性の明確化。"
 locale: "ja"
 canonicalId: "language/language-laws"
-canonicalSha256: "ae168a9a4cd016ff"
+canonicalSha256: "0f3ed8c6aa88bf0e"
 slug: "/ja/docs/language/language-laws"
 ---
 
@@ -26,7 +26,7 @@ VERUM_LANGUAGE_LAWS=strict verum check my_file.vr
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR strict モード: マウントホライズン外の裸コンストラクタ
     print("built");
 }
 ```

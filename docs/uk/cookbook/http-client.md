@@ -3,7 +3,7 @@ title: "HTTP-клієнт"
 description: "Виконання типізованих GET/POST-запитів із Http1Client, TLS, заголовками та повторними спробами."
 locale: "uk"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "27f85d3033e90c66"
+canonicalSha256: "19b20be92a5828b2"
 slug: "/uk/docs/cookbook/http-client"
 ---
 
@@ -46,9 +46,22 @@ async fn fetch(url: Text) -> Result<Text, HttpError> {
     Result.Ok(resp.body_text())      // синхронно: тіло вже буферизоване
 }
 
-async fn main() {
+async fn run_get() {
     let body = fetch("https://example.com/").await.unwrap();
     print(body);
+}
+```
+
+Щоб перевірити створення клієнта та запиту локально без відкриття мережевого сокета:
+
+```verum
+mount core.net.{Http1Client, Method, Request};
+
+fn main() {
+    let _client = Http1Client.new();
+    let req = Request.get("https://example.com/");
+    assert(req.method is Method.Get);
+    print("http1 request ok");
 }
 ```
 

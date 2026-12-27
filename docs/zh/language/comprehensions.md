@@ -4,7 +4,7 @@ title: 推导式
 description: 统一子句语法下的列表、流、映射、集合与生成器推导式。
 locale: "zh"
 canonicalId: "language/comprehensions"
-canonicalSha256: "ff4f11f56e9bda46"
+canonicalSha256: "3c4c4a3e58656215"
 slug: "/zh/docs/language/comprehensions"
 ---
 
@@ -122,17 +122,22 @@ let unique_domains = set{
 请先用 `if` 子句过滤，再用 `let` 绑定：
 
 ```verum
+fn double_if_pos(n: Int) -> Maybe<Int> {
+    if n > 0 { Maybe.Some(n * 2) } else { Maybe.None }
+}
+
 fn main() {
-    let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
+    let nums = [-1, 2, 0, 3];
 
-    // 先用 `if` 过滤，再用 `let` 绑定匹配到的二元组。
-    let filtered = set{
-        pair.1
-        for email in addresses
-        if email.split_once(&"@") is Maybe.Some(_)
-        let pair = email.split_once(&"@").unwrap()
-    };
+    // 先用 `if` 过滤，再用 `let` 绑定匹配到的值。
+    let filtered = [
+        val
+        for n in nums
+        if double_if_pos(n) is Maybe.Some(_)
+        let val = double_if_pos(n).unwrap()
+    ];
 
+    assert_eq(filtered.len(), 2);
     print(filtered.len());     // 2
 }
 ```

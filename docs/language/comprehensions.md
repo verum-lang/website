@@ -130,17 +130,22 @@ must always match`.
 Filter with an `if` clause first, then bind with `let`:
 
 ```verum
+fn double_if_pos(n: Int) -> Maybe<Int> {
+    if n > 0 { Maybe.Some(n * 2) } else { Maybe.None }
+}
+
 fn main() {
-    let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
+    let nums = [-1, 2, 0, 3];
 
-    // `if` filters first, then `let` binds the matched pair.
-    let filtered = set{
-        pair.1
-        for email in addresses
-        if email.split_once(&"@") is Maybe.Some(_)
-        let pair = email.split_once(&"@").unwrap()
-    };
+    // `if` filters first, then `let` binds the matched value.
+    let filtered = [
+        val
+        for n in nums
+        if double_if_pos(n) is Maybe.Some(_)
+        let val = double_if_pos(n).unwrap()
+    ];
 
+    assert_eq(filtered.len(), 2);
     print(filtered.len());     // 2
 }
 ```

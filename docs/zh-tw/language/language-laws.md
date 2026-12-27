@@ -4,7 +4,7 @@ title: 語言律則
 description: "讓整類缺陷無法表達的良構規則 — 建構子可視範圍界線與布林相等性清晰度。"
 locale: "zh-tw"
 canonicalId: "language/language-laws"
-canonicalSha256: "ae168a9a4cd016ff"
+canonicalSha256: "0f3ed8c6aa88bf0e"
 slug: "/zh-tw/docs/language/language-laws"
 ---
 
@@ -26,7 +26,7 @@ VERUM_LANGUAGE_LAWS=strict verum check my_file.vr
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR 於 strict 模式：位於掛載可視界線之外的裸建構子
     print("built");
 }
 ```

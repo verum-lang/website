@@ -4,7 +4,7 @@ title: Lint-Regeln
 description: "Verum-Dokumentation: Lint-Regeln."
 locale: "de"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b611bc5e64364da6"
+canonicalSha256: "4de11eebe7874c65"
 slug: "/de/docs/reference/lint-rules"
 ---
 
@@ -810,7 +810,9 @@ Seiten der Sichtbarkeitsgrenze ab. Überspringt `main` / `init` /
 // löst aus — helper ist privat und wird nie aufgerufen
 fn helper() -> Int { 0 }
 fn main() {}
+```
 
+```verum
 // stummgeschaltet — main ruft helper auf
 fn helper() -> Int { 0 }
 fn main() { let _ = helper(); }

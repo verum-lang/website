@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử hồi quy trình thông dịch bao quát hàm gọi lại của bên chủ có bắt ngữ cảnh và tổng quát, định danh bên chủ và vòng đời handle Engine. Session, Outcome và World vẫn giữ các đường dẫn raw-handle kế thừa; điều này chưa chứng minh sự cô lập sandbox hoàn chỉnh hay tính tương đương với mã gốc."
 locale: "vi"
 canonicalId: "stdlib/script"
-canonicalSha256: "f0a4ae480e83e20e"
+canonicalSha256: "2c8f786a73dcedd8"
 slug: "/vi/docs/stdlib/script"
 ---
 
@@ -144,6 +144,10 @@ fn evaluate_pricing() {
         _ => panic("pricing script failed"),
     }
 }
+
+fn main() {
+    evaluate_pricing();
+}
 ```
 
 ### Đăng ký hàm gọi lại của bên chủ (`register`) {#registering-host-callbacks-register}
@@ -169,6 +173,10 @@ fn run_with_callback() {
         ScriptResult.Ok(ScriptValue.Int(n)) => assert_eq(n, 70),
         _ => panic("callback script failed"),
     }
+}
+
+fn main() {
+    run_with_callback();
 }
 ```
 
@@ -274,6 +282,10 @@ fn run_shared_world() {
         ScriptResult.Ok(ScriptValue.Text(s)) => assert_eq(s, "ready:99"),
         _ => panic("world consumer failed"),
     }
+}
+
+fn main() {
+    run_shared_world();
 }
 ```
 

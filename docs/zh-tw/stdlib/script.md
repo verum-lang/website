@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器迴歸測試涵蓋捕獲型與泛型宿主回呼、宿主識別與 Engine 控制代碼生命週期。Session、Outcome 與 World 仍保留舊版原始控制代碼路徑；這並不代表已建立完整的沙盒隔離或原生環境對等性。"
 locale: "zh-tw"
 canonicalId: "stdlib/script"
-canonicalSha256: "f0a4ae480e83e20e"
+canonicalSha256: "2c8f786a73dcedd8"
 slug: "/zh-tw/docs/stdlib/script"
 ---
 
@@ -144,6 +144,10 @@ fn evaluate_pricing() {
         _ => panic("pricing script failed"),
     }
 }
+
+fn main() {
+    evaluate_pricing();
+}
 ```
 
 ### 註冊宿主回呼（`register`） {#registering-host-callbacks-register}
@@ -169,6 +173,10 @@ fn run_with_callback() {
         ScriptResult.Ok(ScriptValue.Int(n)) => assert_eq(n, 70),
         _ => panic("callback script failed"),
     }
+}
+
+fn main() {
+    run_with_callback();
 }
 ```
 
@@ -274,6 +282,10 @@ fn run_shared_world() {
         ScriptResult.Ok(ScriptValue.Text(s)) => assert_eq(s, "ready:99"),
         _ => panic("world consumer failed"),
     }
+}
+
+fn main() {
+    run_shared_world();
 }
 ```
 

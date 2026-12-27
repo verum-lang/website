@@ -4,7 +4,7 @@ title: Speichermodell
 description: Verums Speichermodell — Kopie-nach-Wert als Standard, optionale affine und lineare Eigentümerschaft, dreistufige CBGR-Referenzen, Value-Copy-Semantik und Allokator-Architektur.
 locale: "de"
 canonicalId: "language/memory-model"
-canonicalSha256: "964dda46a5e55d23"
+canonicalSha256: "477ec651d0bff1f7"
 slug: "/de/docs/language/memory-model"
 ---
 
@@ -89,11 +89,11 @@ Ein kopierter Record besitzt beispielsweise seinen verschachtelten Record unabh�
 type Leaf is { value: Int };
 type Branch is { leaf: Leaf };
 
-fn main() -> Int {
+fn main() {
     let mut original = Branch { leaf: Leaf { value: 73 } };
     let copied = original;
     original.leaf.value = 0;
-    copied.leaf.value // 73
+    assert_eq(copied.leaf.value, 73);
 }
 ```
 

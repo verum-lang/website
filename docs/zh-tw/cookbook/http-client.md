@@ -3,7 +3,7 @@ title: HTTP 用戶端
 description: 使用 Http1Client、TLS、標頭與重試機制發送具備型別的 GET/POST 請求。
 locale: "zh-tw"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "27f85d3033e90c66"
+canonicalSha256: "19b20be92a5828b2"
 slug: "/zh-tw/docs/cookbook/http-client"
 ---
 
@@ -34,9 +34,22 @@ async fn fetch(url: Text) -> Result<Text, HttpError> {
     Result.Ok(resp.body_text())      // 同步操作：回應主體已緩衝於記憶體中
 }
 
-async fn main() {
+async fn run_get() {
     let body = fetch("https://example.com/").await.unwrap();
     print(body);
+}
+```
+
+若要在不開啟網路通訊端的情況下於本機驗證用戶端與請求的建構：
+
+```verum
+mount core.net.{Http1Client, Method, Request};
+
+fn main() {
+    let _client = Http1Client.new();
+    let req = Request.get("https://example.com/");
+    assert(req.method is Method.Get);
+    print("http1 request ok");
 }
 ```
 

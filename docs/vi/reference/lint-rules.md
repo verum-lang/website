@@ -4,7 +4,7 @@ title: Quy tắc lint
 description: "Tài liệu Verum: Quy tắc lint."
 locale: "vi"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b611bc5e64364da6"
+canonicalSha256: "4de11eebe7874c65"
 slug: "/vi/docs/reference/lint-rules"
 ---
 
@@ -769,7 +769,9 @@ ranh giới hiển thị. Bỏ qua `main` / `init` / `_start` — các điểm v
 // kích hoạt — helper là private và không bao giờ được gọi
 fn helper() -> Int { 0 }
 fn main() {}
+```
 
+```verum
 // đã im lặng — main gọi helper
 fn helper() -> Int { 0 }
 fn main() { let _ = helper(); }

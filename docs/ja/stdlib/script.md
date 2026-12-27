@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタプリタのリグレッションテストでは、キャプチャ付きおよびジェネリックなホストコールバック、ホストの同一性、および Engine ハンドルのライフタイムがカバーされています。Session、Outcome、および World には従来の生ハンドルパスが残っており、これは完全なサンドボックス化やネイティブとのパリティを確立するものではありません。"
 locale: "ja"
 canonicalId: "stdlib/script"
-canonicalSha256: "f0a4ae480e83e20e"
+canonicalSha256: "2c8f786a73dcedd8"
 slug: "/ja/docs/stdlib/script"
 ---
 
@@ -144,6 +144,10 @@ fn evaluate_pricing() {
         _ => panic("pricing script failed"),
     }
 }
+
+fn main() {
+    evaluate_pricing();
+}
 ```
 
 ### ホストコールバックの登録（`register`） {#registering-host-callbacks-register}
@@ -169,6 +173,10 @@ fn run_with_callback() {
         ScriptResult.Ok(ScriptValue.Int(n)) => assert_eq(n, 70),
         _ => panic("callback script failed"),
     }
+}
+
+fn main() {
+    run_with_callback();
 }
 ```
 
@@ -274,6 +282,10 @@ fn run_shared_world() {
         ScriptResult.Ok(ScriptValue.Text(s)) => assert_eq(s, "ready:99"),
         _ => panic("world consumer failed"),
     }
+}
+
+fn main() {
+    run_shared_world();
 }
 ```
 

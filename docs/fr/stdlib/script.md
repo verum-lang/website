@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de régression de l’interpréteur couvrent les rappels hôtes capturés et génériques, l’identité de l’hôte et la durée de vie du handle Engine. Session, Outcome et World conservent d’anciens chemins à handles bruts ; cela n’établit ni un bac à sable complet ni une parité avec le mode natif."
 locale: "fr"
 canonicalId: "stdlib/script"
-canonicalSha256: "f0a4ae480e83e20e"
+canonicalSha256: "2c8f786a73dcedd8"
 slug: "/fr/docs/stdlib/script"
 ---
 
@@ -144,6 +144,10 @@ fn evaluate_pricing() {
         _ => panic("pricing script failed"),
     }
 }
+
+fn main() {
+    evaluate_pricing();
+}
 ```
 
 ### Enregistrement de rappels hôtes (`register`) {#registering-host-callbacks-register}
@@ -169,6 +173,10 @@ fn run_with_callback() {
         ScriptResult.Ok(ScriptValue.Int(n)) => assert_eq(n, 70),
         _ => panic("callback script failed"),
     }
+}
+
+fn main() {
+    run_with_callback();
 }
 ```
 
@@ -274,6 +282,10 @@ fn run_shared_world() {
         ScriptResult.Ok(ScriptValue.Text(s)) => assert_eq(s, "ready:99"),
         _ => panic("world consumer failed"),
     }
+}
+
+fn main() {
+    run_shared_world();
 }
 ```
 

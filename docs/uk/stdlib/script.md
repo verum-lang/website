@@ -6,7 +6,7 @@ status: partial
 status_detail: "Регресійні тести інтерпретатора охоплюють хост-колбеки із захопленим оточенням та узагальнені хост-колбеки, ідентичність хоста й час життя дескриптора Engine. Session, Outcome та World зберігають застарілі шляхи із сирими дескрипторами; це не доводить повної ізоляції в пісочниці чи паритету з нативним виконанням."
 locale: "uk"
 canonicalId: "stdlib/script"
-canonicalSha256: "f0a4ae480e83e20e"
+canonicalSha256: "2c8f786a73dcedd8"
 slug: "/uk/docs/stdlib/script"
 ---
 
@@ -144,6 +144,10 @@ fn evaluate_pricing() {
         _ => panic("pricing script failed"),
     }
 }
+
+fn main() {
+    evaluate_pricing();
+}
 ```
 
 ### Реєстрація хостових колбеків (`register`) {#registering-host-callbacks-register}
@@ -169,6 +173,10 @@ fn run_with_callback() {
         ScriptResult.Ok(ScriptValue.Int(n)) => assert_eq(n, 70),
         _ => panic("callback script failed"),
     }
+}
+
+fn main() {
+    run_with_callback();
 }
 ```
 
@@ -274,6 +282,10 @@ fn run_shared_world() {
         ScriptResult.Ok(ScriptValue.Text(s)) => assert_eq(s, "ready:99"),
         _ => panic("world consumer failed"),
     }
+}
+
+fn main() {
+    run_shared_world();
 }
 ```
 

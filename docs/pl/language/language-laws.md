@@ -4,7 +4,7 @@ title: Prawa języka
 description: "Reguły poprawności konstrukcji uniemożliwiające wyrażenie całych klas defektów — horyzont widoczności konstruktorów oraz jednoznaczność równości logicznych."
 locale: "pl"
 canonicalId: "language/language-laws"
-canonicalSha256: "ae168a9a4cd016ff"
+canonicalSha256: "0f3ed8c6aa88bf0e"
 slug: "/pl/docs/language/language-laws"
 ---
 
@@ -45,7 +45,7 @@ standardowej, którego nigdy nie importuje przez `mount`:
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR w trybie ścisłym: goły konstruktor spoza horyzontu mount
     print("built");
 }
 ```

@@ -4,7 +4,7 @@ title: Hukum Bahasa
 description: "Aturan keapikan bentuk (well-formedness) yang membuat seluruh kelas cacat tidak dapat diekspresikan — cakrawala visibilitas konstruktor dan kejelasan kesetaraan boolean."
 locale: "id"
 canonicalId: "language/language-laws"
-canonicalSha256: "ae168a9a4cd016ff"
+canonicalSha256: "0f3ed8c6aa88bf0e"
 slug: "/id/docs/language/language-laws"
 ---
 
@@ -42,7 +42,7 @@ di-mount-nya:
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR dalam mode strict: konstruktor telanjang di luar horizon mount
     print("built");
 }
 ```

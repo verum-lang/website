@@ -4,7 +4,7 @@ title: Comprehensions
 description: "Listen-, Stream-, Map-, Set- und Generator-Comprehensions mit einheitlicher Klauselsyntax."
 locale: "de"
 canonicalId: "language/comprehensions"
-canonicalSha256: "ff4f11f56e9bda46"
+canonicalSha256: "3c4c4a3e58656215"
 slug: "/de/docs/language/comprehensions"
 ---
 
@@ -123,17 +123,22 @@ Ein widerlegbares qualifiziertes Variantenmuster wie `let Maybe.Some((_, domain)
 Filtern Sie zuerst mit einer `if`-Klausel und binden Sie danach mit `let`:
 
 ```verum
+fn double_if_pos(n: Int) -> Maybe<Int> {
+    if n > 0 { Maybe.Some(n * 2) } else { Maybe.None }
+}
+
 fn main() {
-    let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
+    let nums = [-1, 2, 0, 3];
 
-    // `if` filtert zuerst, danach bindet `let` das gefundene Paar.
-    let filtered = set{
-        pair.1
-        for email in addresses
-        if email.split_once(&"@") is Maybe.Some(_)
-        let pair = email.split_once(&"@").unwrap()
-    };
+    // `if` filtert zuerst, danach bindet `let` den gefundenen Wert.
+    let filtered = [
+        val
+        for n in nums
+        if double_if_pos(n) is Maybe.Some(_)
+        let val = double_if_pos(n).unwrap()
+    ];
 
+    assert_eq(filtered.len(), 2);
     print(filtered.len());     // 2
 }
 ```

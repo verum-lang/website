@@ -4,7 +4,7 @@ title: "메모리 모델"
 description: "Verum의 메모리 모델 — 값 복사 기본값, 선택적 아핀 및 선형 소유권, 3단계 CBGR 참조, 값 복사 시맨틱스 및 할당자 아키텍처를 설명합니다."
 locale: "ko"
 canonicalId: "language/memory-model"
-canonicalSha256: "964dda46a5e55d23"
+canonicalSha256: "477ec651d0bff1f7"
 slug: "/ko/docs/language/memory-model"
 ---
 
@@ -70,11 +70,11 @@ fn main() {
 type Leaf is { value: Int };
 type Branch is { leaf: Leaf };
 
-fn main() -> Int {
+fn main() {
     let mut original = Branch { leaf: Leaf { value: 73 } };
     let copied = original;
     original.leaf.value = 0;
-    copied.leaf.value // 73
+    assert_eq(copied.leaf.value, 73);
 }
 ```
 

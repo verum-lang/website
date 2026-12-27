@@ -4,7 +4,7 @@ title: Правила лінтера
 description: "Документація Verum: правила лінтера."
 locale: "uk"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b611bc5e64364da6"
+canonicalSha256: "4de11eebe7874c65"
 slug: "/uk/docs/reference/lint-rules"
 ---
 
@@ -777,7 +777,9 @@ enabled = true
 // спрацьовує — helper є приватним і ніколи не викликається
 fn helper() -> Int { 0 }
 fn main() {}
+```
 
+```verum
 // без спрацювання — main викликає helper
 fn helper() -> Int { 0 }
 fn main() { let _ = helper(); }

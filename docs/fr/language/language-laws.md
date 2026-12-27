@@ -4,7 +4,7 @@ title: Lois du langage
 description: Des règles de bonne formation qui rendent des classes entières de défauts inexprimables — horizon de visibilité des constructeurs et clarté des égalités booléennes.
 locale: "fr"
 canonicalId: "language/language-laws"
-canonicalSha256: "ae168a9a4cd016ff"
+canonicalSha256: "0f3ed8c6aa88bf0e"
 slug: "/fr/docs/language/language-laws"
 ---
 
@@ -43,7 +43,7 @@ qu’il ne monte jamais :
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR en mode strict : constructeur nu hors de l'horizon de montage
     print("built");
 }
 ```

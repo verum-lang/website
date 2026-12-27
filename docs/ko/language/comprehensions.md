@@ -4,7 +4,7 @@ title: 컴프리헨션
 description: "통합 절 문법을 사용하는 리스트, 스트림, 맵, 집합, 제너레이터 컴프리헨션."
 locale: "ko"
 canonicalId: "language/comprehensions"
-canonicalSha256: "ff4f11f56e9bda46"
+canonicalSha256: "3c4c4a3e58656215"
 slug: "/ko/docs/language/comprehensions"
 ---
 
@@ -123,17 +123,22 @@ let unique_domains = set{
 먼저 `if` 절로 필터링한 다음 `let`으로 바인딩하십시오.
 
 ```verum
+fn double_if_pos(n: Int) -> Maybe<Int> {
+    if n > 0 { Maybe.Some(n * 2) } else { Maybe.None }
+}
+
 fn main() {
-    let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
+    let nums = [-1, 2, 0, 3];
 
-    // `if`가 먼저 필터링하고, 그다음 `let`이 매칭된 쌍을 바인딩합니다.
-    let filtered = set{
-        pair.1
-        for email in addresses
-        if email.split_once(&"@") is Maybe.Some(_)
-        let pair = email.split_once(&"@").unwrap()
-    };
+    // `if`가 먼저 필터링하고, 그다음 `let`이 매칭된 값을 바인딩합니다.
+    let filtered = [
+        val
+        for n in nums
+        if double_if_pos(n) is Maybe.Some(_)
+        let val = double_if_pos(n).unwrap()
+    ];
 
+    assert_eq(filtered.len(), 2);
     print(filtered.len());     // 2
 }
 ```

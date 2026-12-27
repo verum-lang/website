@@ -3,7 +3,7 @@ title: HTTP 클라이언트
 description: Http1Client, TLS, 헤더 및 재시도를 사용하여 타입 안전한 GET/POST 요청을 수행합니다.
 locale: "ko"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "27f85d3033e90c66"
+canonicalSha256: "19b20be92a5828b2"
 slug: "/ko/docs/cookbook/http-client"
 ---
 
@@ -34,9 +34,22 @@ async fn fetch(url: Text) -> Result<Text, HttpError> {
     Result.Ok(resp.body_text())      // 동기 호출: 본문이 이미 버퍼링되어 있음
 }
 
-async fn main() {
+async fn run_get() {
     let body = fetch("https://example.com/").await.unwrap();
     print(body);
+}
+```
+
+네트워크 소켓을 열지 않고 로컬에서 클라이언트와 요청 구성을 검증하려면:
+
+```verum
+mount core.net.{Http1Client, Method, Request};
+
+fn main() {
+    let _client = Http1Client.new();
+    let req = Request.get("https://example.com/");
+    assert(req.method is Method.Get);
+    print("http1 request ok");
 }
 ```
 

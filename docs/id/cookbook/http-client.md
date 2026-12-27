@@ -3,7 +3,7 @@ title: Klien HTTP
 description: Buat permintaan GET/POST bertipe dengan Http1Client, TLS, header, dan percobaan ulang (retry).
 locale: "id"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "27f85d3033e90c66"
+canonicalSha256: "19b20be92a5828b2"
 slug: "/id/docs/cookbook/http-client"
 ---
 
@@ -34,9 +34,22 @@ async fn fetch(url: Text) -> Result<Text, HttpError> {
     Result.Ok(resp.body_text())      // sinkron: badan sudah di-buffer
 }
 
-async fn main() {
+async fn run_get() {
     let body = fetch("https://example.com/").await.unwrap();
     print(body);
+}
+```
+
+Untuk memverifikasi pembuatan klien dan permintaan secara lokal tanpa membuka soket jaringan:
+
+```verum
+mount core.net.{Http1Client, Method, Request};
+
+fn main() {
+    let _client = Http1Client.new();
+    let req = Request.get("https://example.com/");
+    assert(req.method is Method.Get);
+    print("http1 request ok");
 }
 ```
 

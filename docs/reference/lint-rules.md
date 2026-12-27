@@ -770,7 +770,9 @@ runtime entry-points are referenced externally.
 // fires — helper is private and never called
 fn helper() -> Int { 0 }
 fn main() {}
+```
 
+```verum
 // silenced — main calls helper
 fn helper() -> Int { 0 }
 fn main() { let _ = helper(); }

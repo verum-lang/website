@@ -4,7 +4,7 @@ title: 언어 법칙
 description: "결함 유형 전체를 표현 불가능하게 만드는 적격성 규칙 — 생성자 가시성 지평과 불리언 동등성 명확성."
 locale: "ko"
 canonicalId: "language/language-laws"
-canonicalSha256: "ae168a9a4cd016ff"
+canonicalSha256: "0f3ed8c6aa88bf0e"
 slug: "/ko/docs/language/language-laws"
 ---
 
@@ -26,7 +26,7 @@ VERUM_LANGUAGE_LAWS=strict verum check my_file.vr
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR strict 모드: 마운트 지평 밖의 수식자 없는 생성자
     print("built");
 }
 ```

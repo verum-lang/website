@@ -4,7 +4,7 @@ title: "린트 규칙"
 description: "Verum 문서: 린트 규칙."
 locale: "ko"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b611bc5e64364da6"
+canonicalSha256: "4de11eebe7874c65"
 slug: "/ko/docs/reference/lint-rules"
 ---
 
@@ -625,7 +625,9 @@ enabled = true
 // 발생 — helper는 비공개이며 한 번도 호출되지 않음
 fn helper() -> Int { 0 }
 fn main() {}
+```
 
+```verum
 // 억제됨 — main이 helper를 호출함
 fn helper() -> Int { 0 }
 fn main() { let _ = helper(); }

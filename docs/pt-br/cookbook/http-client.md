@@ -3,7 +3,7 @@ title: Cliente HTTP
 description: Faça requisições GET/POST tipadas com Http1Client, TLS, cabeçalhos e retentativas.
 locale: "pt-br"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "27f85d3033e90c66"
+canonicalSha256: "19b20be92a5828b2"
 slug: "/pt-br/docs/cookbook/http-client"
 ---
 
@@ -46,9 +46,22 @@ async fn fetch(url: Text) -> Result<Text, HttpError> {
     Result.Ok(resp.body_text())      // síncrono: o corpo já está em buffer
 }
 
-async fn main() {
+async fn run_get() {
     let body = fetch("https://example.com/").await.unwrap();
     print(body);
+}
+```
+
+Para verificar a construção do cliente e da requisição localmente sem abrir um socket de rede:
+
+```verum
+mount core.net.{Http1Client, Method, Request};
+
+fn main() {
+    let _client = Http1Client.new();
+    let req = Request.get("https://example.com/");
+    assert(req.method is Method.Get);
+    print("http1 request ok");
 }
 ```
 

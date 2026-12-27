@@ -4,7 +4,7 @@ title: Protokol
 description: "Dokumentasi Verum: Protokol."
 locale: "id"
 canonicalId: "language/protocols"
-canonicalSha256: "e7df569a2cd87a47"
+canonicalSha256: "7c65dcc54ffe6fda"
 slug: "/id/docs/language/protocols"
 ---
 
@@ -449,9 +449,9 @@ type Reading is protocol {
     fn read(&self) -> Self.Item;
 };
 
-type Counter is { value: Int };
+type SensorCounter is { value: Int };
 
-implement Reading for Counter {
+implement Reading for SensorCounter {
     type Item = Int;
     fn read(&self) -> Int { self.value }
 }
@@ -464,9 +464,9 @@ fn read_dynamic(source: &dyn Reading<Item = Int>) -> Int {
     source.read()
 }
 
-fn main() -> Int {
-    let sensor = Counter { value: 21 };
-    read_static(&sensor) + read_dynamic(&sensor)
+fn main() {
+    let sensor = SensorCounter { value: 21 };
+    assert_eq(read_static(&sensor) + read_dynamic(&sensor), 42);
 }
 ```
 

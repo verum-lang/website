@@ -38,7 +38,7 @@ mounts:
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR in strict mode: bare constructor outside mount horizon
     print("built");
 }
 ```

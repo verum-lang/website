@@ -4,7 +4,7 @@ title: Lint kuralları
 description: "Verum belgeleri: Lint kuralları."
 locale: "tr"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b611bc5e64364da6"
+canonicalSha256: "4de11eebe7874c65"
 slug: "/tr/docs/reference/lint-rules"
 ---
 
@@ -769,7 +769,9 @@ tarafındaki ölü kodları kapsarlar. `main` / `init` / `_start` adlarını atl
 // tetikler — helper özeldir ve hiç çağrılmaz
 fn helper() -> Int { 0 }
 fn main() {}
+```
 
+```verum
 // susturulur — main, helper'ı çağırır
 fn helper() -> Int { 0 }
 fn main() { let _ = helper(); }

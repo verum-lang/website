@@ -4,7 +4,7 @@ title: Reguły lintera
 description: "Dokumentacja Verum: Reguły lintera."
 locale: "pl"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b611bc5e64364da6"
+canonicalSha256: "4de11eebe7874c65"
 slug: "/pl/docs/reference/lint-rules"
 ---
 
@@ -784,7 +784,9 @@ wywoływane z zewnątrz.
 // wywołuje regułę — helper jest prywatny i nigdy nie jest wywoływany
 fn helper() -> Int { 0 }
 fn main() {}
+```
 
+```verum
 // wyciszone — main wywołuje helper
 fn helper() -> Int { 0 }
 fn main() { let _ = helper(); }

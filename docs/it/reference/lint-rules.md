@@ -4,7 +4,7 @@ title: Regole di lint
 description: "Documentazione di Verum: Regole di lint."
 locale: "it"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b611bc5e64364da6"
+canonicalSha256: "4de11eebe7874c65"
 slug: "/it/docs/reference/lint-rules"
 ---
 
@@ -772,7 +772,9 @@ gli entry-point del runtime sono referenziati esternamente.
 // scatta — helper è privato e non viene mai chiamato
 fn helper() -> Int { 0 }
 fn main() {}
+```
 
+```verum
 // silenziata — main chiama helper
 fn helper() -> Int { 0 }
 fn main() { let _ = helper(); }

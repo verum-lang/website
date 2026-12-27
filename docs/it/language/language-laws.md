@@ -4,7 +4,7 @@ title: Leggi del linguaggio
 description: "Regole di buona formazione che rendono inesprimibili intere classi di difetti: orizzonte di visibilità dei costruttori e chiarezza dell'uguaglianza booleana."
 locale: "it"
 canonicalId: "language/language-laws"
-canonicalSha256: "ae168a9a4cd016ff"
+canonicalSha256: "0f3ed8c6aa88bf0e"
 slug: "/it/docs/language/language-laws"
 ---
 
@@ -43,7 +43,7 @@ non importa mai con `mount`:
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR in modalità strict: costruttore nudo fuori dall'orizzonte dei mount
     print("built");
 }
 ```

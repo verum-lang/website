@@ -4,7 +4,7 @@ title: 语言法则
 description: 令整类缺陷无法表达的良构性规则——构造器可见性视界与布尔相等清晰性。
 locale: "zh"
 canonicalId: "language/language-laws"
-canonicalSha256: "ae168a9a4cd016ff"
+canonicalSha256: "0f3ed8c6aa88bf0e"
 slug: "/zh/docs/language/language-laws"
 ---
 
@@ -26,7 +26,7 @@ VERUM_LANGUAGE_LAWS=strict verum check my_file.vr
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR 在严格模式下：挂载视界之外的裸构造器
     print("built");
 }
 ```

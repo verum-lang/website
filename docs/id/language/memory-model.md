@@ -4,7 +4,7 @@ title: Model Memori
 description: "Model memori Verum — penyalinan berdasarkan nilai secara bawaan, kepemilikan afin dan linier secara opt-in, referensi CBGR tiga tingkat, semantik penyalinan nilai, dan arsitektur alokator."
 locale: "id"
 canonicalId: "language/memory-model"
-canonicalSha256: "964dda46a5e55d23"
+canonicalSha256: "477ec651d0bff1f7"
 slug: "/id/docs/language/memory-model"
 ---
 
@@ -94,11 +94,11 @@ independen:
 type Leaf is { value: Int };
 type Branch is { leaf: Leaf };
 
-fn main() -> Int {
+fn main() {
     let mut original = Branch { leaf: Leaf { value: 73 } };
     let copied = original;
     original.leaf.value = 0;
-    copied.leaf.value // 73
+    assert_eq(copied.leaf.value, 73);
 }
 ```
 

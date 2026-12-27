@@ -4,7 +4,7 @@ title: "Вирази включення"
 description: "Вирази включення для списків, потоків, відображень, множин і генераторів з уніфікованим синтаксисом клауз."
 locale: "uk"
 canonicalId: "language/comprehensions"
-canonicalSha256: "ff4f11f56e9bda46"
+canonicalSha256: "3c4c4a3e58656215"
 slug: "/uk/docs/language/comprehensions"
 ---
 
@@ -145,17 +145,22 @@ match`.
 Спершу фільтруйте клаузою `if`, а потім зв'язуйте через `let`:
 
 ```verum
+fn double_if_pos(n: Int) -> Maybe<Int> {
+    if n > 0 { Maybe.Some(n * 2) } else { Maybe.None }
+}
+
 fn main() {
-    let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
+    let nums = [-1, 2, 0, 3];
 
-    // `if` спершу фільтрує, потім `let` зв'язує знайдену пару.
-    let filtered = set{
-        pair.1
-        for email in addresses
-        if email.split_once(&"@") is Maybe.Some(_)
-        let pair = email.split_once(&"@").unwrap()
-    };
+    // `if` спершу фільтрує, потім `let` зв'язує знайдене значення.
+    let filtered = [
+        val
+        for n in nums
+        if double_if_pos(n) is Maybe.Some(_)
+        let val = double_if_pos(n).unwrap()
+    ];
 
+    assert_eq(filtered.len(), 2);
     print(filtered.len());     // 2
 }
 ```

@@ -4,7 +4,7 @@ title: Biểu thức gộp
 description: "Biểu thức gộp danh sách, luồng, ánh xạ, tập hợp và bộ sinh với cú pháp mệnh đề thống nhất."
 locale: "vi"
 canonicalId: "language/comprehensions"
-canonicalSha256: "ff4f11f56e9bda46"
+canonicalSha256: "3c4c4a3e58656215"
 slug: "/vi/docs/language/comprehensions"
 ---
 
@@ -132,17 +132,22 @@ thời điểm biên dịch với `error<E429>: a qualified variant pattern cann
 Hãy lọc bằng mệnh đề `if` trước, rồi mới gắn kết bằng `let`:
 
 ```verum
+fn double_if_pos(n: Int) -> Maybe<Int> {
+    if n > 0 { Maybe.Some(n * 2) } else { Maybe.None }
+}
+
 fn main() {
-    let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
+    let nums = [-1, 2, 0, 3];
 
-    // `if` lọc trước, sau đó `let` gắn kết cặp đã khớp.
-    let filtered = set{
-        pair.1
-        for email in addresses
-        if email.split_once(&"@") is Maybe.Some(_)
-        let pair = email.split_once(&"@").unwrap()
-    };
+    // `if` lọc trước, sau đó `let` gắn kết giá trị đã khớp.
+    let filtered = [
+        val
+        for n in nums
+        if double_if_pos(n) is Maybe.Some(_)
+        let val = double_if_pos(n).unwrap()
+    ];
 
+    assert_eq(filtered.len(), 2);
     print(filtered.len());     // 2
 }
 ```

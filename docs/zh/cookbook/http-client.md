@@ -3,7 +3,7 @@ title: HTTP 客户端
 description: 使用 Http1Client、TLS、首部与重试发起类型化的 GET/POST 请求。
 locale: "zh"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "27f85d3033e90c66"
+canonicalSha256: "19b20be92a5828b2"
 slug: "/zh/docs/cookbook/http-client"
 ---
 
@@ -34,9 +34,22 @@ async fn fetch(url: Text) -> Result<Text, HttpError> {
     Result.Ok(resp.body_text())      // 同步操作：响应体已完成缓冲
 }
 
-async fn main() {
+async fn run_get() {
     let body = fetch("https://example.com/").await.unwrap();
     print(body);
+}
+```
+
+要在不打开网络套接字的情况下在本地验证客户端与请求构造：
+
+```verum
+mount core.net.{Http1Client, Method, Request};
+
+fn main() {
+    let _client = Http1Client.new();
+    let req = Request.get("https://example.com/");
+    assert(req.method is Method.Get);
+    print("http1 request ok");
 }
 ```
 

@@ -4,7 +4,7 @@ title: Lint ルール
 description: "Verum ドキュメント: Lint ルール。"
 locale: "ja"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b611bc5e64364da6"
+canonicalSha256: "4de11eebe7874c65"
 slug: "/ja/docs/reference/lint-rules"
 ---
 
@@ -625,7 +625,9 @@ enabled = true
 // 発火する — helper は非公開で一度も呼ばれていない
 fn helper() -> Int { 0 }
 fn main() {}
+```
 
+```verum
 // 抑制される — main が helper を呼び出している
 fn helper() -> Int { 0 }
 fn main() { let _ = helper(); }

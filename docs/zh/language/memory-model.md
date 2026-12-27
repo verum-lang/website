@@ -4,7 +4,7 @@ title: 内存模型
 description: Verum 的内存模型 —— 默认按值复制、可选的仿射与线性所有权、三层 CBGR 引用、值复制语义以及分配器架构。
 locale: "zh"
 canonicalId: "language/memory-model"
-canonicalSha256: "964dda46a5e55d23"
+canonicalSha256: "477ec651d0bff1f7"
 slug: "/zh/docs/language/memory-model"
 ---
 
@@ -73,11 +73,11 @@ fn main() {
 type Leaf is { value: Int };
 type Branch is { leaf: Leaf };
 
-fn main() -> Int {
+fn main() {
     let mut original = Branch { leaf: Leaf { value: 73 } };
     let copied = original;
     original.leaf.value = 0;
-    copied.leaf.value // 73
+    assert_eq(copied.leaf.value, 73);
 }
 ```
 

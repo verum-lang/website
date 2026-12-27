@@ -4,7 +4,7 @@ title: "Lint 規則"
 description: "Verum 文件：Lint 規則。"
 locale: "zh-tw"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "b611bc5e64364da6"
+canonicalSha256: "4de11eebe7874c65"
 slug: "/zh-tw/docs/reference/lint-rules"
 ---
 
@@ -624,7 +624,9 @@ enabled = true
 // 觸發——helper 為私有且從未被呼叫
 fn helper() -> Int { 0 }
 fn main() {}
+```
 
+```verum
 // 已消除——main 呼叫了 helper
 fn helper() -> Int { 0 }
 fn main() { let _ = helper(); }

@@ -4,7 +4,7 @@ title: Sprachgesetze
 description: "Wohlgeformtheitsregeln, die ganze Fehlerklassen unausdrückbar machen – Sichtbarkeitshorizont von Konstruktoren und Klarheit bei boolescher Gleichheit."
 locale: "de"
 canonicalId: "language/language-laws"
-canonicalSha256: "ae168a9a4cd016ff"
+canonicalSha256: "0f3ed8c6aa88bf0e"
 slug: "/de/docs/language/language-laws"
 ---
 
@@ -43,7 +43,7 @@ Stdlib-Typ gehört, den sie niemals einbindet (`mount`):
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR im Strict-Modus: unqualifizierter Konstruktor außerhalb des Mount-Horizonts
     print("built");
 }
 ```

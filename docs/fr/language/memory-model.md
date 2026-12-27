@@ -4,7 +4,7 @@ title: Modèle mémoire
 description: "Modèle mémoire de Verum — copie par valeur par défaut, possession affine et linéaire optionnelle, références CBGR à trois niveaux, sémantique de copie de valeur et architecture de l’allocateur."
 locale: "fr"
 canonicalId: "language/memory-model"
-canonicalSha256: "964dda46a5e55d23"
+canonicalSha256: "477ec651d0bff1f7"
 slug: "/fr/docs/language/memory-model"
 ---
 
@@ -90,11 +90,11 @@ Par exemple, un enregistrement copié possède son enregistrement imbriqué de m
 type Leaf is { value: Int };
 type Branch is { leaf: Leaf };
 
-fn main() -> Int {
+fn main() {
     let mut original = Branch { leaf: Leaf { value: 73 } };
     let copied = original;
     original.leaf.value = 0;
-    copied.leaf.value // 73
+    assert_eq(copied.leaf.value, 73);
 }
 ```
 

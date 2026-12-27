@@ -4,7 +4,7 @@ title: Mô hình bộ nhớ
 description: Mô hình bộ nhớ của Verum — mặc định sao chép theo giá trị, quyền sở hữu affine và tuyến tính tùy chọn, tham chiếu CBGR ba tầng, ngữ nghĩa sao chép giá trị và kiến trúc bộ cấp phát.
 locale: "vi"
 canonicalId: "language/memory-model"
-canonicalSha256: "964dda46a5e55d23"
+canonicalSha256: "477ec651d0bff1f7"
 slug: "/vi/docs/language/memory-model"
 ---
 
@@ -94,11 +94,11 @@ Ví dụ, một bản ghi được sao chép sở hữu bản ghi lồng bên tr
 type Leaf is { value: Int };
 type Branch is { leaf: Leaf };
 
-fn main() -> Int {
+fn main() {
     let mut original = Branch { leaf: Leaf { value: 73 } };
     let copied = original;
     original.leaf.value = 0;
-    copied.leaf.value // 73
+    assert_eq(copied.leaf.value, 73);
 }
 ```
 

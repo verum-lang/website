@@ -4,7 +4,7 @@ title: Bellek Modeli
 description: "Verum'un bellek modeli — değere göre kopyalama varsayılanları, isteğe bağlı afin ve doğrusal sahiplik, üç katmanlı CBGR referansları, değer-kopyalama anlambilimi ve ayırıcı mimarisi."
 locale: "tr"
 canonicalId: "language/memory-model"
-canonicalSha256: "964dda46a5e55d23"
+canonicalSha256: "477ec651d0bff1f7"
 slug: "/tr/docs/language/memory-model"
 ---
 
@@ -92,11 +92,11 @@ almayı ve paylaşımı korurken sahipli bileşenleri çoğaltır:
 type Leaf is { value: Int };
 type Branch is { leaf: Leaf };
 
-fn main() -> Int {
+fn main() {
     let mut original = Branch { leaf: Leaf { value: 73 } };
     let copied = original;
     original.leaf.value = 0;
-    copied.leaf.value // 73
+    assert_eq(copied.leaf.value, 73);
 }
 ```
 

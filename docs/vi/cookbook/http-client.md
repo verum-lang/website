@@ -3,7 +3,7 @@ title: Máy khách HTTP
 description: Thực hiện các yêu cầu GET/POST định kiểu bằng Http1Client, TLS, tiêu đề và thử lại.
 locale: "vi"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "27f85d3033e90c66"
+canonicalSha256: "19b20be92a5828b2"
 slug: "/vi/docs/cookbook/http-client"
 ---
 
@@ -34,9 +34,22 @@ async fn fetch(url: Text) -> Result<Text, HttpError> {
     Result.Ok(resp.body_text())      // đồng bộ: phần thân đã được lưu đệm sẵn
 }
 
-async fn main() {
+async fn run_get() {
     let body = fetch("https://example.com/").await.unwrap();
     print(body);
+}
+```
+
+Để kiểm chứng việc khởi tạo client và request cục bộ mà không mở socket mạng:
+
+```verum
+mount core.net.{Http1Client, Method, Request};
+
+fn main() {
+    let _client = Http1Client.new();
+    let req = Request.get("https://example.com/");
+    assert(req.method is Method.Get);
+    print("http1 request ok");
 }
 ```
 

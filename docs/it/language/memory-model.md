@@ -4,7 +4,7 @@ title: Modello di memoria
 description: "Il modello di memoria di Verum: valori copiati per valore per impostazione predefinita, proprietà affine e lineare su base opt-in, riferimenti CBGR a tre livelli, semantica della copia dei valori e architettura dell'allocatore."
 locale: "it"
 canonicalId: "language/memory-model"
-canonicalSha256: "964dda46a5e55d23"
+canonicalSha256: "477ec651d0bff1f7"
 slug: "/it/docs/language/memory-model"
 ---
 
@@ -90,11 +90,11 @@ indipendente:
 type Leaf is { value: Int };
 type Branch is { leaf: Leaf };
 
-fn main() -> Int {
+fn main() {
     let mut original = Branch { leaf: Leaf { value: 73 } };
     let copied = original;
     original.leaf.value = 0;
-    copied.leaf.value // 73
+    assert_eq(copied.leaf.value, 73);
 }
 ```
 

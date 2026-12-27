@@ -4,7 +4,7 @@ title: "Các quy tắc ngôn ngữ"
 description: "Các quy tắc chuẩn dạng khiến toàn bộ các lớp lỗi không thể biểu đạt được — tầm nhìn khả kiến của hàm tạo và tính rõ ràng của phép bằng boolean."
 locale: "vi"
 canonicalId: "language/language-laws"
-canonicalSha256: "ae168a9a4cd016ff"
+canonicalSha256: "0f3ed8c6aa88bf0e"
 slug: "/vi/docs/language/language-laws"
 ---
 
@@ -44,7 +44,7 @@ chuẩn mà nó chưa từng nạp (`mount`):
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR trong chế độ strict: hàm tạo trần nằm ngoài tầm nhìn mount
     print("built");
 }
 ```

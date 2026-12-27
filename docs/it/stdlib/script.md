@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di regressione dell'interprete coprono callback host catturate e generiche, identità dell'host e durata dell'handle Engine. Session, Outcome e World mantengono percorsi legacy con handle grezzi; ciò non stabilisce una sandboxing completa né la parità nativa."
 locale: "it"
 canonicalId: "stdlib/script"
-canonicalSha256: "f0a4ae480e83e20e"
+canonicalSha256: "2c8f786a73dcedd8"
 slug: "/it/docs/stdlib/script"
 ---
 
@@ -153,6 +153,10 @@ fn evaluate_pricing() {
         _ => panic("pricing script failed"),
     }
 }
+
+fn main() {
+    evaluate_pricing();
+}
 ```
 
 ### Registrazione di callback host (`register`) {#registering-host-callbacks-register}
@@ -181,6 +185,10 @@ fn run_with_callback() {
         ScriptResult.Ok(ScriptValue.Int(n)) => assert_eq(n, 70),
         _ => panic("callback script failed"),
     }
+}
+
+fn main() {
+    run_with_callback();
 }
 ```
 
@@ -299,6 +307,10 @@ fn run_shared_world() {
         ScriptResult.Ok(ScriptValue.Text(s)) => assert_eq(s, "ready:99"),
         _ => panic("world consumer failed"),
     }
+}
+
+fn main() {
+    run_shared_world();
 }
 ```
 

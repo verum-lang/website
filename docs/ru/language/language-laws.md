@@ -4,7 +4,7 @@ title: Законы языка
 description: "Правила корректности, делающие целые классы дефектов невыразимыми: горизонт видимости конструкторов и однозначность булевых равенств."
 locale: "ru"
 canonicalId: "language/language-laws"
-canonicalSha256: "ae168a9a4cd016ff"
+canonicalSha256: "0f3ed8c6aa88bf0e"
 slug: "/ru/docs/language/language-laws"
 ---
 
@@ -43,7 +43,7 @@ VERUM_LANGUAGE_LAWS=strict verum check my_file.vr
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR в строгом режиме: голый конструктор вне горизонта mount
     print("built");
 }
 ```

@@ -4,7 +4,7 @@ title: Compreensões
 description: "Compreensões de listas, streams, mapas, conjuntos e geradores com sintaxe de cláusulas unificada."
 locale: "pt-br"
 canonicalId: "language/comprehensions"
-canonicalSha256: "ff4f11f56e9bda46"
+canonicalSha256: "3c4c4a3e58656215"
 slug: "/pt-br/docs/language/comprehensions"
 ---
 
@@ -134,17 +134,22 @@ must always match`.
 Filtre primeiro com uma cláusula `if` e depois vincule com `let`:
 
 ```verum
+fn double_if_pos(n: Int) -> Maybe<Int> {
+    if n > 0 { Maybe.Some(n * 2) } else { Maybe.None }
+}
+
 fn main() {
-    let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
+    let nums = [-1, 2, 0, 3];
 
-    // `if` filtra primeiro; depois `let` vincula o par casado.
-    let filtered = set{
-        pair.1
-        for email in addresses
-        if email.split_once(&"@") is Maybe.Some(_)
-        let pair = email.split_once(&"@").unwrap()
-    };
+    // `if` filtra primeiro; depois `let` vincula o valor casado.
+    let filtered = [
+        val
+        for n in nums
+        if double_if_pos(n) is Maybe.Some(_)
+        let val = double_if_pos(n).unwrap()
+    ];
 
+    assert_eq(filtered.len(), 2);
     print(filtered.len());     // 2
 }
 ```

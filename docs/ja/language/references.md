@@ -4,7 +4,7 @@ title: 参照
 description: "Verum ドキュメント: 参照。"
 locale: "ja"
 canonicalId: "language/references"
-canonicalSha256: "6ad37895b7478252"
+canonicalSha256: "f3a3dc96fcdeb90b"
 slug: "/ja/docs/language/references"
 ---
 
@@ -193,11 +193,11 @@ fn duplicate(source: &Wrap<Leaf>) -> Wrap<Leaf> {
     source.clone()
 }
 
-fn main() -> Int {
+fn main() {
     let original = Wrap { item: Leaf { value: 0 } };
     let mut copied = duplicate(&original);
     copied.item.value = 73;
-    original.item.value + copied.item.value
+    assert_eq(original.item.value + copied.item.value, 73);
 }
 ```
 

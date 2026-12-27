@@ -4,7 +4,7 @@ title: Leis da Linguagem
 description: "Regras de boa formação que tornam classes inteiras de defeitos inexprimíveis — horizonte de visibilidade de construtores e clareza em igualdade booleana."
 locale: "pt-br"
 canonicalId: "language/language-laws"
-canonicalSha256: "ae168a9a4cd016ff"
+canonicalSha256: "0f3ed8c6aa88bf0e"
 slug: "/pt-br/docs/language/language-laws"
 ---
 
@@ -42,7 +42,7 @@ monta:
 
 ```verum
 fn main() {
-    let x = AdjointReversible;
+    let x = AdjointReversible;   // ERROR no modo strict: construtor simples fora do horizonte de montagem
     print("built");
 }
 ```
