@@ -13,7 +13,7 @@ status_defects:
     summary: "Нативная компиляция может отклонять вызовы через обобщённый инициализатор. Обёртка, перенаправляющая ссылку на сохранённую запись, может завершиться сбоем, когда вызывающий код читает поле."
 locale: "ru"
 canonicalId: "stdlib/sync"
-canonicalSha256: "c2f323d7c1900249"
+canonicalSha256: "d4cc667ae03d24dd"
 slug: "/ru/docs/stdlib/sync"
 ---
 
@@ -38,7 +38,7 @@ slug: "/ru/docs/stdlib/sync"
 | `rwlock.vr` | Кольцо 2 | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
 | `once.vr` | Кольцо 2 | `Once`, `OnceState` (`New`/`InProgress`/`Done`/`Poisoned`), `OnceLock<T>` |
 | `semaphore.vr` | Кольцо 2 | `Semaphore`, `SemaphoreGuard` |
-| `condvar.vr` | Кольцо 2 | `Condvar`, `WaitTimeoutResult`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
+| `condvar.vr` | Кольцо 2 | `Condvar`, `CondvarNotifyGuard`, `WaitTimeoutResult`, `producer_consumer_pair<T>` |
 | `barrier.vr` | Кольцо 2 | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
 | `waitgroup.vr` | Кольцо 2 | `WaitGroup` |
 | `mod.vr` | Кольцо 2 | Реэкспорты верхнего уровня + реализации маркерных протоколов `Send`/`Sync` + `prelude` |
@@ -121,7 +121,7 @@ type MemoryOrdering is Relaxed | Acquire | Release | AcqRel | SeqCst;
 type AtomicOrdering is MemoryOrdering;   // псевдоним для атомарных контекстов
 ```
 
-`MemoryOrdering` реализует `name() -> Text` + `Display` + `Debug` + `Eq`
+`MemoryOrdering` реализует `name() -> Text` + `Display` + `Debug` + `PartialEq` + `Eq`
 — удобно для проверок конечных автоматов:
 
 ```verum
@@ -132,8 +132,12 @@ assert_eq(o.name(), "Acquire");
 ### Атомарные целочисленные типы {#atomic-integer-types}
 
 `AtomicInt`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64` и
-`AtomicBool` предоставляют операции над скалярными значениями. Набор
-доступных операций зависит от типа значения.
+`AtomicBool` предоставляют операции над скалярными значениями (все они
+реализуют `Default` и `Debug`; `AtomicPtr`, `SpinLock` и `FutexLock` также
+реализуют `Default`). `AtomicBool` предоставляет `new`, `load`, `store`,
+`swap`, `compare_exchange`, `compare_exchange_weak` и `get_mut` (без методов
+`fetch_*`); `AtomicInt` дополнительно предоставляет `increment(order)` и
+`decrement(order)`.
 
 ```verum
 A.new(value) -> A
@@ -144,7 +148,8 @@ a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
 a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // побитовые (fetch_xor для AtomicU8)
+a.increment(order) / decrement(order)                   // AtomicInt
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // побитовые (fetch_xor только для AtomicU8)
 a.fetch_max(value, order) / fetch_min                   // монотонные (AtomicInt)
 a.get_mut() -> &mut V                                   // эксклюзивный доступ
 ```
@@ -272,11 +277,11 @@ rw.get_mut() / rw.into_inner()
 
 ## `Once` — однократная инициализация {#once-one-time-initialisation}
 
-`Once.call_once(f)` запускает один синхронный инициализатор. Вызывающий код, пришедший во время инициализации, ожидает её завершения. Вызывающий код, видящий завершённую `Once`, возвращается немедленно. `state()` возвращает `OnceState.New`, `InProgress`, `Done` или `Poisoned`.
+`Once.call_once(f)` запускает один синхронный инициализатор. Вызывающий код, пришедший во время инициализации, ожидает её завершения. Вызывающий код, видящий завершённую `Once`, возвращается немедленно. `state()` возвращает `OnceState.New`, `InProgress`, `Done` или `Poisoned`, а `is_completed()` сообщает, завершилась ли инициализация.
 
 Если инициализатор паникует, вызывающий код получает панику, а последующий `call_once` сообщает, что ячейка отравлена. `call_once_force` может захватить отравленную ячейку и выполнить восстановительный инициализатор. `try_call_once` также принимает инициализатор, возвращающий `Result`. Возврат `Err(e)` передаёт ошибку обратно вызывающему коду и делает ячейку доступной для следующей попытки.
 
-`OnceLock<T>` хранит значение, созданное победившим инициализатором. `get()` возвращает `Maybe<&T>`. Используйте `get_or_init(f)`, чтобы заимствовать сохранённое значение или сначала инициализировать его. Заимствование должно завершиться до того, как `take(&mut self)` извлечёт значение и снова сделает слот доступным.
+`OnceLock<T>` хранит значение, созданное победившим инициализатором (`is_initialized()` проверяет наличие значения без заимствования). `get()` возвращает `Maybe<&T>`. Используйте `get_or_init(f)`, чтобы заимствовать сохранённое значение или сначала инициализировать его. Заимствование должно завершиться до того, как `take(&mut self)` извлечёт значение и снова сделает слот доступным.
 
 ```verum
 mount core.sync.once.OnceLock;
@@ -314,6 +319,8 @@ sem.acquire_many(n) / try_acquire_many(n) -> Bool
 
 sem.release() / sem.release_many(n)
 sem.acquire_guard() -> SemaphoreGuard    // RAII
+sem.try_acquire_guard() -> Maybe<SemaphoreGuard>
+sem.acquire_many_guard(n) -> SemaphoreGuard
 
 sem.available_permits() -> Int           // ограничено снизу нулём
 sem.max_permits() -> Int
@@ -321,7 +328,7 @@ sem.add_permits(n)                       // увеличивает ёмкост�
 sem.forget_permit()                      // навсегда уменьшает ёмкость
 ```
 
-`SemaphoreGuard` освобождает удерживаемые разрешения при уничтожении.
+`SemaphoreGuard` освобождает удерживаемые разрешения при уничтожении (вызовите `guard.forget()`, чтобы поглотить страж без возврата разрешений).
 
 ### Обоснование упорядочивания против потерянных пробуждений {#missed-wakeup-ordering-rationale}
 
@@ -349,7 +356,7 @@ cv.waiter_count() -> Int
 
 Ожидающий поток фиксирует снимок 32-битного порядкового номера, удерживая мьютекс, освобождает страж и паркуется, если порядковый номер всё ещё совпадает. Каждое уведомление увеличивает порядковый номер перед пробуждением ожидающих потоков. Это также охватывает случай производителя, который освобождает мьютекс предиката перед отправкой уведомления. `wait_while` проверяет предикат под повторно захваченным мьютексом после каждого пробуждения.
 
-`wait_timeout` возвращает `LockResult<(MutexGuard<T>, Bool)>`: повторно захваченный страж в паре с логическим флагом таймаута (`true` при истечении времени ожидания, `false` при уведомлении или ложном пробуждении). Неположительная длительность запрашивает немедленный повторный захват. Отравленный мьютекс возвращает `PoisonError<(MutexGuard<T>, Bool)>`, содержащую и страж, и флаг таймаута.
+`wait_timeout` возвращает `LockResult<(MutexGuard<T>, Bool)>`: повторно захваченный страж в паре с логическим флагом таймаута (`true` при истечении времени ожидания, `false` при уведомлении или ложном пробуждении). Неположительная длительность запрашивает немедленный повторный захват. Отравленный мьютекс возвращает `PoisonError<(MutexGuard<T>, Bool)>`, содержащую и страж, и флаг таймаута. `core.sync.condvar` также экспортирует `WaitTimeoutResult` (`WaitTimeoutResult.new(timed_out)`, `.timed_out() -> Bool`) и `CondvarNotifyGuard` (RAII-страж, который вызывает `notify_one()` или `notify_all()` при уничтожении).
 
 Интерпретатор сравнивает порядковый номер и регистрирует ожидающий поток под одной блокировкой очереди. Пробуждение по пустому адресу возвращает ноль. Широковещательное уведомление достигает только потоков, зарегистрированных по этому адресу. Обработчик `ThreadBuilder.spawn`, вызывающий `Mutex.lock` или `Condvar.notify_one`, может быть отклонён, поскольку компилятору не хватает подтверждения синхронного свойства для импортированного метода. Нативная блокировка также зависит от очистки стража и реализации futex на целевой платформе (выбирая операции Darwin `__ulock_wait`/`__ulock_wake` на macOS и прямой `SYS_futex` на Linux через проверки target-triple `target_is_darwin` / `target_is_linux`). [Реализация парковки в интерпретаторе](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Нативная реализация futex](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
@@ -433,6 +440,7 @@ for _ in 0..N {
 }
 latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
+latch.get_count() -> Int                  // реализует Debug
 ```
 
 `wait_for_zero_timeout` выполняет цикл по предикату под мьютексом,
@@ -452,6 +460,7 @@ for item in items {
 }
 wg.wait();                                // блокирует до тех пор, пока счётчик не станет 0
 wg.try_wait() -> Bool                     // неблокирующий
+wg.destroy();                             // явное освобождение слота в таблице дескрипторов
 ```
 
 ### Таблица дескрипторов интерпретатора Уровня 0 {#tier-0-interpreter-handle-table}
@@ -496,7 +505,8 @@ type Sync is protocol {};      // &T можно разделять между п
 | примитивы (`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`) | всегда | всегда |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
-| `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
+| `List<T>` | `T: Send` | `T: Send + Sync` |
+| `Set<T>` | `T: Hash + Eq + Send` | `T: Hash + Eq + Send + Sync` |
 | `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send` (блокировка гарантирует эксклюзивность) |
 | `Maybe<T>` / `Result<T, E>` | все члены `Send` | все члены `Send` + `Sync` |

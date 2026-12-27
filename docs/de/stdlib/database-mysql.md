@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (Domain). caching_sha2_password sowie Wire-Frames und -Typen verfügen über Interpreter-Abdeckung in core-tests/database/mysql; Async-Pool, binäres JSON, typisierte vorbereitete Anweisungen und Live-Netzwerkpfade sind im Inventar noch nicht verifiziert."
 locale: "de"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f05f526049f24dcc"
+canonicalSha256: "ca6564e064b13a74"
 slug: "/de/docs/stdlib/database-mysql"
 ---
 
@@ -176,9 +176,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`MyTxOpts` wählt Isolationsstufe und Zugriffsmodus für eine Transaktion.
+`MyTxOpts` hält seine Felder privat und wählt Isolationsstufe und Zugriffsmodus über `my_tx_opts_default()`, `.with_isolation(...)` und `.with_mode(...)`.
 
-| Feld | Werte |
+| Option | Werte |
 |---|---|
 | `isolation: MyTxKind` | `MyTkRepeatableRead` (Treiberstandard), `MyTkReadCommitted`, `MyTkReadUncommitted`, `MyTkSerializable` |
 | `mode: MyAccessMode` | `MyAmReadWrite` (Standard), `MyAmReadOnly` |
@@ -208,7 +208,7 @@ let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = 
 
 let mut params: List<StmtParam> = List.new();
 params.push(param_int(18 as Int64));
-params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+params.push(StmtParam.SpTinyInt(1));       // BOOL → MY_TYPE_TINY (param_int erzeugt SpLongLong / MY_TYPE_LONGLONG)
 
 let result = conn.execute_prepared(&stmt, &params)?;
 let rows = typed_prepared_rows(&result, &stmt)?;
@@ -321,20 +321,21 @@ Frame-Builder + Parser liegen unter `core.database.mysql.wire`:
 | Modul | Oberfläche |
 |---|---|
 | `wire.frame` | `try_parse_packet` gibt `None` zurück, solange ein Frame unvollständig ist. Bei einem vollständigen Frame gibt `outcome.into_parts()` das Paket und die Anzahl der aus der Eingabe zu konsumierenden Bytes zurück. `MysqlPacket.sequence()` und `payload()` legen Sequenzbyte und Nutzdaten offen. |
-| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, Parameter-Encoder für das binäre EXECUTE-Protokoll |
+| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, `MY_TYPE_*`-Feldtyp-Bytes sowie Parameter-Encoder für das binäre EXECUTE-Protokoll |
 | `wire.backend` | `parse_initial_handshake`, `parse_ok`, `parse_err`, `parse_auth_switch`, `parse_auth_more`, `parse_column_def`, `parse_stmt_prepare_ok`, `parse_binary_row`, `classify(payload, capabilities) -> ServerPacketKind` |
-| `wire.types` | Fähigkeits-Flags (`CLIENT_*`), Status-Flags (`STATUS_*`), `COM_*`-Opcodes, `MY_TYPE_*`-Feldtyp-Bytes |
+| `wire.types` | Fähigkeits-Flags (`CAP_*`), Status-Flags (`STATUS_*`), `COM_*`-Opcodes, `SPINDLE_CLIENT_FLAGS` |
 
-Ein Paketdecoder prüft vor dem Lesen seines Tags die minimale Header-Länge.
+Ein Paketdecoder prüft vor dem Lesen seines Tags die minimale Header-Länge
+(`MyFrameError` implementiert `Display`, `Debug`, `PartialEq` und `Eq`).
 Prüfen Sie auf `MyFrameError.FeShort { wanted, available }` für einen
 abgeschnittenen Header. Wenn das Tag zu einem anderen Pakettyp gehört, trägt
 `MyFrameError.FeUnexpectedHeader { expected, actual }` beide Wire-Bytes.
 
-Die Fähigkeitsmenge `SPINDLE_CLIENT_FLAGS` handelt aus:
-`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
-| CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB |
-CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
-CLIENT_MULTI_RESULTS`.
+Die Fähigkeitsmenge `SPINDLE_CLIENT_FLAGS` handelt alle 11 Flags aus:
+`CAP_PROTOCOL_41 | CAP_SECURE_CONNECTION | CAP_PLUGIN_AUTH
+| CAP_PLUGIN_AUTH_LENENC | CAP_CONNECT_WITH_DB |
+CAP_TRANSACTIONS | CAP_LONG_FLAG | CAP_DEPRECATE_EOF |
+CAP_MULTI_RESULTS | CAP_MULTI_STATEMENTS | CAP_LOCAL_FILES`.
 
 ## Streaming eines lokalen Infile {#streaming-a-local-infile}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5(도메인). caching_sha2_password와 와이어 프레임/타입은 core-tests/database/mysql에서 인터프리터 커버리지를 보유하며, 비동기 풀, 바이너리 JSON, 타입 지정 프리페어드 및 실제 네트워크 경로는 인벤토리에서 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f05f526049f24dcc"
+canonicalSha256: "ca6564e064b13a74"
 slug: "/ko/docs/stdlib/database-mysql"
 ---
 
@@ -166,9 +166,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`MyTxOpts`는 단일 트랜잭션의 격리 수준과 접근 모드를 선택합니다.
+`MyTxOpts`는 필드를 비공개로 유지하며 `my_tx_opts_default()`, `.with_isolation(...)`, 및 `.with_mode(...)`를 통해 단일 트랜잭션의 격리 수준과 접근 모드를 선택합니다:
 
-| 필드 | 값 |
+| 옵션 | 값 |
 |---|---|
 | `isolation: MyTxKind` | `MyTkRepeatableRead` (드라이버 기본값), `MyTkReadCommitted`, `MyTkReadUncommitted`, `MyTkSerializable` |
 | `mode: MyAccessMode` | `MyAmReadWrite` (기본값), `MyAmReadOnly` |
@@ -197,7 +197,7 @@ let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = 
 
 let mut params: List<StmtParam> = List.new();
 params.push(param_int(18 as Int64));
-params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+params.push(StmtParam.SpTinyInt(1));       // BOOL → MY_TYPE_TINY (param_int는 SpLongLong / MY_TYPE_LONGLONG을 생성함)
 
 let result = conn.execute_prepared(&stmt, &params)?;
 let rows = typed_prepared_rows(&result, &stmt)?;
@@ -292,19 +292,19 @@ X.509 디코더는 DER로 인코딩된 RSA 공개 키에서 부호 없는 모듈
 | 모듈 | 인터페이스 |
 |---|---|
 | `wire.frame` | `try_parse_packet`은 프레임이 불완전할 때 `None`을 반환합니다. 완전한 프레임의 경우 `outcome.into_parts()`는 패킷과 입력에서 소비해야 할 바이트 수를 반환합니다. `MysqlPacket.sequence()`와 `payload()`는 시퀀스 바이트와 페이로드를 노출합니다. |
-| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, 바이너리 EXECUTE 프로토콜용 매개변수 인코더 |
+| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, `MY_TYPE_*` 필드 타입 바이트, 및 바이너리 EXECUTE 프로토콜용 매개변수 인코더 |
 | `wire.backend` | `parse_initial_handshake`, `parse_ok`, `parse_err`, `parse_auth_switch`, `parse_auth_more`, `parse_column_def`, `parse_stmt_prepare_ok`, `parse_binary_row`, `classify(payload, capabilities) -> ServerPacketKind` |
-| `wire.types` | 기능 플래그 (`CLIENT_*`), 상태 플래그 (`STATUS_*`), `COM_*` 연산 코드, `MY_TYPE_*` 필드 타입 바이트 |
+| `wire.types` | 기능 플래그 (`CAP_*`), 상태 플래그 (`STATUS_*`), `COM_*` 연산 코드, `SPINDLE_CLIENT_FLAGS` |
 
-패킷 디코더는 태그를 읽기 전에 최소 헤더 길이를 확인합니다. 잘린 헤더에 대해서는
+패킷 디코더는 태그를 읽기 전에 최소 헤더 길이를 확인합니다(`MyFrameError`는 `Display`, `Debug`, `PartialEq` 및 `Eq`를 구현함). 잘린 헤더에 대해서는
 `MyFrameError.FeShort { wanted, available }`와 매칭하십시오. 태그가 다른 패킷 타입에 속하면
 `MyFrameError.FeUnexpectedHeader { expected, actual }`에 두 와이어 바이트가 모두 담깁니다.
 
-기능 집합 `SPINDLE_CLIENT_FLAGS`는 다음을 협상합니다:
-`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
-| CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB |
-CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
-CLIENT_MULTI_RESULTS`.
+기능 집합 `SPINDLE_CLIENT_FLAGS`는 11개 플래그 모두를 협상합니다:
+`CAP_PROTOCOL_41 | CAP_SECURE_CONNECTION | CAP_PLUGIN_AUTH
+| CAP_PLUGIN_AUTH_LENENC | CAP_CONNECT_WITH_DB |
+CAP_TRANSACTIONS | CAP_LONG_FLAG | CAP_DEPRECATE_EOF |
+CAP_MULTI_RESULTS | CAP_MULTI_STATEMENTS | CAP_LOCAL_FILES`.
 
 ## 로컬 infile 스트리밍 {#streaming-a-local-infile}
 

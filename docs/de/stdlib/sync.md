@@ -13,7 +13,7 @@ status_defects:
     summary: "Die native Kompilierung kann Aufrufe über einen generischen Initialisierer ablehnen. Ein Wrapper, der eine Referenz auf einen gespeicherten Record weiterleitet, kann fehlschlagen, wenn der Aufrufer ein Feld liest."
 locale: "de"
 canonicalId: "stdlib/sync"
-canonicalSha256: "c2f323d7c1900249"
+canonicalSha256: "d4cc667ae03d24dd"
 slug: "/de/docs/stdlib/sync"
 ---
 
@@ -38,7 +38,7 @@ die Marker-Protokolle `Send`/`Sync`.
 | `rwlock.vr` | Ring 2 | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
 | `once.vr` | Ring 2 | `Once`, `OnceState` (`New`/`InProgress`/`Done`/`Poisoned`), `OnceLock<T>` |
 | `semaphore.vr` | Ring 2 | `Semaphore`, `SemaphoreGuard` |
-| `condvar.vr` | Ring 2 | `Condvar`, `WaitTimeoutResult`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
+| `condvar.vr` | Ring 2 | `Condvar`, `CondvarNotifyGuard`, `WaitTimeoutResult`, `producer_consumer_pair<T>` |
 | `barrier.vr` | Ring 2 | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
 | `waitgroup.vr` | Ring 2 | `WaitGroup` |
 | `mod.vr` | Ring 2 | Re-Exporte auf oberster Ebene + Implementierungen der Marker-Protokolle `Send`/`Sync` + `prelude` |
@@ -126,7 +126,7 @@ type MemoryOrdering is Relaxed | Acquire | Release | AcqRel | SeqCst;
 type AtomicOrdering is MemoryOrdering;   // Alias für atomare Kontexte
 ```
 
-`MemoryOrdering` implementiert `name() -> Text` + `Display` + `Debug` + `Eq`
+`MemoryOrdering` implementiert `name() -> Text` + `Display` + `Debug` + `PartialEq` + `Eq`
 — nützlich für Zusicherungen in Zustandsmaschinen:
 
 ```verum
@@ -137,8 +137,12 @@ assert_eq(o.name(), "Acquire");
 ### Atomare Ganzzahltypen {#atomic-integer-types}
 
 `AtomicInt`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64` und
-`AtomicBool` stellen Operationen auf skalaren Werten bereit. Die verfügbaren
-Operationen hängen vom Werttyp ab.
+`AtomicBool` stellen Operationen auf skalaren Werten bereit (alle implementieren
+`Default` und `Debug`; `AtomicPtr`, `SpinLock` und `FutexLock` implementieren
+ebenfalls `Default`). `AtomicBool` stellt `new`, `load`, `store`, `swap`,
+`compare_exchange`, `compare_exchange_weak` und `get_mut` bereit (keine
+`fetch_*`-Methoden); `AtomicInt` bietet zusätzlich `increment(order)` und
+`decrement(order)`.
 
 ```verum
 A.new(value) -> A
@@ -149,7 +153,8 @@ a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
 a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bitweise (fetch_xor auf AtomicU8)
+a.increment(order) / decrement(order)                   // AtomicInt
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bitweise (fetch_xor nur auf AtomicU8)
 a.fetch_max(value, order) / fetch_min                   // monoton (AtomicInt)
 a.get_mut() -> &mut V                                   // eindeutiger Zugriff
 ```
@@ -297,7 +302,8 @@ Konkurrenz `WouldBlock` zurück. [RwLock-Implementierung](https://github.com/ver
 `Once.call_once(f)` führt einen synchronen Initialisierer aus. Ein Aufrufer,
 der während der Initialisierung eintrifft, wartet auf deren Abschluss. Ein
 Aufrufer, der ein abgeschlossenes `Once` vorfindet, kehrt sofort zurück.
-`state()` meldet `OnceState.New`, `InProgress`, `Done` oder `Poisoned`.
+`state()` meldet `OnceState.New`, `InProgress`, `Done` oder `Poisoned`, und
+`is_completed()` meldet, ob die Initialisierung abgeschlossen ist.
 
 Wenn der Initialisierer in ein Panic läuft, erhält der Aufrufer das Panic,
 und ein späteres `call_once` meldet, dass die Zelle vergiftet (`Poisoned`)
@@ -307,8 +313,9 @@ ebenfalls einen Initialisierer, der `Result` zurückgibt. Die Rückgabe von
 `Err(e)` gibt den Fehler an den Aufrufer zurück und macht die Zelle für
 einen weiteren Versuch verfügbar.
 
-`OnceLock<T>` speichert den vom gewinnenden Initialisierer erzeugten Wert.
-`get()` gibt `Maybe<&T>` zurück. Verwenden Sie `get_or_init(f)`, um den
+`OnceLock<T>` speichert den vom gewinnenden Initialisierer erzeugten Wert
+(`is_initialized()` prüft das Vorhandensein ohne Ausleihe). `get()` gibt
+`Maybe<&T>` zurück. Verwenden Sie `get_or_init(f)`, um den
 gespeicherten Wert auszuleihen oder ihn zuerst zu initialisieren. Die Ausleihe
 muss enden, bevor `take(&mut self)` den Wert herausbewegt und den Platz
 wieder verfügbar macht.
@@ -359,6 +366,8 @@ sem.acquire_many(n) / try_acquire_many(n) -> Bool
 
 sem.release() / sem.release_many(n)
 sem.acquire_guard() -> SemaphoreGuard    // RAII
+sem.try_acquire_guard() -> Maybe<SemaphoreGuard>
+sem.acquire_many_guard(n) -> SemaphoreGuard
 
 sem.available_permits() -> Int           // auf nicht-negative Werte geklemmt
 sem.max_permits() -> Int
@@ -366,7 +375,7 @@ sem.add_permits(n)                       // erhöht Kapazität UND Verfügbarkei
 sem.forget_permit()                      // verringert Kapazität dauerhaft
 ```
 
-`SemaphoreGuard` gibt die gehaltenen Berechtigungen beim Drop frei.
+`SemaphoreGuard` gibt die gehaltenen Berechtigungen beim Drop frei (rufen Sie `guard.forget()` auf, um den Guard zu konsumieren, ohne Berechtigungen zurückzugeben).
 
 ### Begründung der Speicherordnung gegen verpasste Aufwecksignale {#missed-wakeup-ordering-rationale}
 
@@ -400,7 +409,7 @@ geweckt werden. Dies deckt auch einen Erzeuger (Producer) ab, der den
 Prädikat-Mutex vor der Benachrichtigung freigibt. `wait_while` prüft das
 Prädikat nach jedem Aufwachen unter dem erneut erworbenen Mutex.
 
-`wait_timeout` gibt `LockResult<(MutexGuard<T>, Bool)>` zurück: den erneut erworbenen Guard direkt gepaart mit einem booleschen Timeout-Flag (`true` bei Timeout, `false` bei Benachrichtigung oder Spurious Wakeup). Eine nicht-positive Dauer fordert den sofortigen Neuerwerb an. Ein vergifteter Mutex gibt einen `PoisonError<(MutexGuard<T>, Bool)>` zurück, der sowohl den Guard als auch das Timeout-Flag trägt.
+`wait_timeout` gibt `LockResult<(MutexGuard<T>, Bool)>` zurück: den erneut erworbenen Guard direkt gepaart mit einem booleschen Timeout-Flag (`true` bei Timeout, `false` bei Benachrichtigung oder Spurious Wakeup). Eine nicht-positive Dauer fordert den sofortigen Neuerwerb an. Ein vergifteter Mutex gibt einen `PoisonError<(MutexGuard<T>, Bool)>` zurück, der sowohl den Guard als auch das Timeout-Flag trägt. `core.sync.condvar` exportiert außerdem `WaitTimeoutResult` (`WaitTimeoutResult.new(timed_out)`, `.timed_out() -> Bool`) und `CondvarNotifyGuard` (RAII-Guard, der beim Drop `notify_one()` oder `notify_all()` aufruft).
 
 Der Interpreter vergleicht die Sequenz und registriert den Wartenden unter
 einer Warteschlangensperre. Das Aufwecken einer leeren Adresse gibt null
@@ -496,6 +505,7 @@ for _ in 0..N {
 }
 latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
+latch.get_count() -> Int                  // implementiert Debug
 ```
 
 `wait_for_zero_timeout` iteriert über dem Prädikat unter dem Mutex und
@@ -516,6 +526,7 @@ for item in items {
 }
 wg.wait();                                // blockiert bis counter == 0
 wg.try_wait() -> Bool                     // nicht-blockierend
+wg.destroy();                             // Handle-Tabellen-Slot explizit freigeben
 ```
 
 ### Handle-Tabelle des Stufe-0-Interpreters {#tier-0-interpreter-handle-table}
@@ -560,7 +571,8 @@ type Sync is protocol {};      // &T kann zwischen Threads geteilt werden
 | Primitive (`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`) | immer | immer |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
-| `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
+| `List<T>` | `T: Send` | `T: Send + Sync` |
+| `Set<T>` | `T: Hash + Eq + Send` | `T: Hash + Eq + Send + Sync` |
 | `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send` (die Sperre garantiert Exklusivität) |
 | `Maybe<T>` / `Result<T, E>` | alle Elemente `Send` | alle Elemente `Send + Sync` |

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Halka 5 (domain). SCRAM-SHA-256, core-tests/database/postgres/auth/scram içinde gerileme kapsamına sahiptir; iletim, havuz, çoğaltma ve geçiş paketleri envanterde doğrulanmamış (unverified) kalırken düz metin yorumlayıcı sorgu/kimlik doğrulama akışları ayrı olarak doğrulanmıştır."
 locale: "tr"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "abc8815027a8661d"
+canonicalSha256: "394f3514557fe8da"
 slug: "/tr/docs/stdlib/database-postgres"
 ---
 
@@ -186,9 +186,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`PgTxOpts` oluşturucusu yalıtım + erişim modu + DEFERRABLE seçeneklerini belirler:
+`PgTxOpts`, alanlarını gizli tutar ve işlem seçeneklerini `pg_tx_opts_default()`, `.with_isolation(...)`, `.with_mode(...)` ve `.with_deferrable(...)` aracılığıyla oluşturur:
 
-| Alan | Değerler |
+| Seçenek | Değerler |
 |---|---|
 | `isolation: PgTxKind` | `PgTkReadCommitted` (varsayılan), `PgTkRepeatableRead`, `PgTkSerializable` |
 | `mode: PgAccessMode` | `PgAmReadWrite` (varsayılan), `PgAmReadOnly` |
@@ -245,17 +245,15 @@ conn.listen(&"orders_channel")?;
 // Yayımla (SQL standardı uyarınca yükü tek tırnakla kaçışlar).
 conn.notify(&"orders_channel", &"order_id=42")?;
 
-// Bekleyen tüm bildirimleri boşalt.
+// Bekleyen tüm iletim düzeyindeki NotificationResponse girdilerini boşalt.
 let pending = conn.take_notifications();
-for n in pending.iter() {
-    let _channel = &n.channel;
-    let _payload = &n.payload;
-    let _sender_pid = n.process_id;
-}
+let _pending_count = pending.len();
 
-// En az bir bildirim gelene kadar engelle.
+// Bağlantıda en az bir bildirim gelene kadar engelle.
 let batch = conn.wait_for_notification()?;
 ```
+
+`NotificationResponse`, içsel iletim çerçevesidir (alanları gizlidir ve erişimcileri `core.database.postgres` kapsamındadır). `Notification` üzerinde `public` `channel`, `payload` ve `sender_pid` alanlarıyla uygulama düzeyinde pub/sub için (eşzamanlı) `core.database.postgres.notify.NotifyDispatcher` / `NotificationStream` veya (eşzamansız, bkz. [Eşzamansız dinleyiciler ve temel yedeklemeler](#asynchronous-listeners-and-base-backups)) `connect_listener_async` / `AsyncPgListener` kullanın.
 
 Gerçekleştirim: `read_message`, sunucu sorgu turları arasında bir bildirim
 ittiğinde `BmNotification(...)` çerçevelerini otomatik olarak
@@ -418,8 +416,6 @@ kodlama ve kod çözme yollarını ayırır.
 | `INTERVAL`         | ✓         | ✓       | (aylar, günler, µs) üçlüsü. |
 | `JSON` / `JSONB`   | ✓         | ✓       | JSONB sürüm baytı korunur. |
 | `INET` / `CIDR`    | ✓         | ✓       | Aile baytı + önek. |
-| `MACADDR` / `MACADDR8` | ✓     | ✓       | 6 / 8 bayt. |
-| `BIT` / `VARBIT`   | ✓         | ✓       | Uzunluk önekli. |
 | **`NUMERIC`**      | ✓         | ✓       | Tam sayı hızlı yolu artı `Decimal` / `BigDecimal` / metin ikili kodlayıcıları. |
 | **`tsvector`**     | ✓         | —       | İkili kod çözme; sunucu tarafında `to_tsvector` ile kodlama. |
 | **`composite` / `record`** | ✓ | ✓       | `decode_composite` / `encode_composite` üzerinden alan başına `(type_oid, ArenaSlice)`. |
@@ -476,9 +472,11 @@ aynı arenayı kullanın.
 `encode_composite(buf, arena, fields)`, değişebilir bir `SpindleArena`
 üzerinden bir `ArenaWireBuf` içine bir alan dizisi yazar.
 
-Türlü erişim için `decode_composite_at` bir `TvComposite` üretir. `arity()`
-ve `field_at(index)` metotları alanları PostgreSQL bildirim sırasıyla sunar.
-Her alan, değeri SQL NULL olduğunda bile iletim türü OID’sini korur.
+Türlü erişim için `decode_composite_at`, `TypedValue.TvComposite(TypedComposite)`
+değerini sarmalayan `Result<TypedValue, DbError>` döndürür. İçteki
+`TypedComposite` türünün `arity()` ve `field_at(index)` metotları alanları
+PostgreSQL bildirim sırasıyla sunar. Her alan, değeri SQL NULL olduğunda
+bile iletim türü OID’sini korur.
 
 Alanları ada göre aramak için bir bağlantı ve bir `CompositeRegistry` ile
 `populate_from_pg_type` kullanın. Eşzamansız bağlantı
@@ -571,10 +569,11 @@ On bir türlü alıcının tamamı:
 
 Artı içebakış (introspection): `column_count()`,
 `column_index(name) -> Maybe<Int>`, `is_null(name) -> Bool`, bağdaştırıcı
-bağlantısı için `PgRow.new(description, values)`. Tür ailesi uyuşmazlıkları
-için `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name,
-expected_type, found_oid, detail } }` üzerinden hatalar; bilinmeyen sütun
-adları için `DbError.Adapter("PG_ROW_COL_NOT_FOUND")`.
+bağlantısı için `PgRow.new(description, values)` (`PgRow`, `Clone` ve `Debug`
+türetir). Tür ailesi uyuşmazlıkları için `DbError.DecodeFailed { fault: DecodeFault {
+column_index, column_name, expected_type, found_oid, detail } }` üzerinden
+hatalar ve bilinmeyen sütun adları için `PG_ROW_COL_NOT_FOUND` bağdaştırıcı
+koduyla `DbError.Adapter(AdapterSpecific)`.
 
 **NULL disiplini.** Sütun SQL-NULL olduğunda `get_X` hata verir;
 `get_X_opt` ise `Result.Ok(Maybe.None)` döndürür. Null atanabilir sütunları
@@ -624,10 +623,11 @@ OID başına ikili kodlayıcıdan geçer ve Bind çerçevesinin parametre bölü
 yerleşir.
 
 **Sonuç yansıtma.** `execute_prepared_typed`ın `List<List<TypedValue>>`
-sonucundaki her hücre `typed_row_to_wire_values` yardımcısı aracılığıyla
-TEXT biçimli bir `WireValue` ile eşlenir; böylece Row önyüzünün TEXT kod
-çözme yolu hem basit sorgu hem de hazırlıklı deyim türlü sonuç kümelerini
-tekdüze biçimde işler.
+sonucundaki her hücre `core.database.postgres.wire.typed.encode_result_cells`
+aracılığıyla ikili biçimli bir `WireValue` (`WireFormat.FmtBinary`) içine
+kodlanır; böylece SQL NULL değerleri korunur ve `PgRow` hem basit sorgu TEXT
+sonuçlarını hem de hazırlıklı deyim ikili sonuçlarını birleşik OID denetimli
+alıcıları üzerinden işler.
 
 ## Eşzamansız dinleyiciler ve temel yedeklemeler {#asynchronous-listeners-and-base-backups}
 

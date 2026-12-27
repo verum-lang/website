@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol має регресійне покриття в інтерпретаторі над дротовими типами RESP3 і RespError; набори pubsub, stream, transaction і живого TCP-клієнта залишаються неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/redis"
-canonicalSha256: "00998e0369250243"
+canonicalSha256: "eb91aa4ab858315a"
 slug: "/uk/docs/stdlib/redis"
 ---
 
@@ -138,7 +138,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ## Типізовані команди (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
-Усі 46 функцій команд у `core.redis.commands` є `pub async fn`, приймають `client: &RedisClient` як перший параметр і повертають `Result<T, RedisError>`. Бінарно-безпечні мутації приймають `&[Byte]` або `&[List<Byte>]` і маршрутизуються через `exec_bytes`.
+Усі 46 функцій команд у `core.redis.commands` є `pub async fn`, приймають `client: &RedisClient` як перший параметр і повертають `Result<T, RedisError>`. Бінарно-безпечні мутації приймають `&[Byte]`, `&[List<Byte>]` або `&[(Text, List<Byte>)]` (для `mset`) і маршрутизуються через `exec_bytes`.
 
 ### Рядки (16 функцій) {#strings-16-functions}
 
@@ -223,7 +223,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ## Redis Streams (`core.redis.stream`) {#redis-streams-core-redis-stream}
 
-`StreamEntry` виводить `Eq`, `Clone` і `Debug`, зберігає `id` та `fields` приватними і надає аксесори лише для читання:
+`StreamEntry` виводить `Eq`, `Clone` і `Debug`, оголошує публічні поля `id: Text` і `fields: List<(Text, List<Byte>)>`, а також надає аксесори лише для читання:
 
 - `entry.id(&self) -> &Text` — призначений сервером ідентифікатор потоку (наприклад, `"1700000000000-0"`).
 - `entry.fields(&self) -> &List<(Text, List<Byte>)>` — пари поле/значення в порядку вставлення.
@@ -278,12 +278,12 @@ async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
 ```verum
 @derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message { channel: Text, payload: List<Byte> }
-    | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed { channel: Text, total_subscriptions: Int }
-    | Unsubscribed { channel: Text, total_subscriptions: Int }
-    | PSubscribed { pattern: Text, total_subscriptions: Int }
-    | PUnsubscribed { pattern: Text, total_subscriptions: Int };
+    | Message { public channel: Text, public payload: List<Byte> }
+    | PMessage { public pattern: Text, public channel: Text, public payload: List<Byte> }
+    | Subscribed { public channel: Text, public total_subscriptions: Int }
+    | Unsubscribed { public channel: Text, public total_subscriptions: Int }
+    | PSubscribed { public pattern: Text, public total_subscriptions: Int }
+    | PUnsubscribed { public pattern: Text, public total_subscriptions: Int };
 
 pub async fn publish(
     client:  &RedisClient,
@@ -331,12 +331,12 @@ pub async fn run_simple(
 
 ## Дротовий кодек RESP2 / RESP3 (`core.redis.protocol`) {#resp2-resp3-wire-codec-core-redis-protocol}
 
-`core.redis.protocol` моделює всі 16 форм кадрів RESP2/RESP3 як `RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`, `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`, `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`, `BigNumber(Text)`, `BulkError { code: Text, message: Text }`, `VerbatimString { format: Text, content: Text }`, `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`, `Push(List<RespValue>)` і `Nil_`.
+`core.redis.protocol` моделює всі 16 форм кадрів RESP2/RESP3 як `RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`, `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`, `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`, `BigNumber(Text)`, `BulkError { public code: Text, public message: Text }`, `VerbatimString { public format: Text, public content: Text }`, `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`, `Push(List<RespValue>)` і `Nil_`.
 
 `Error_` та `Nil_` мають кінцеве підкреслення, щоб уникнути конфліктів із прелюдією. `NullBulk` (`$-1\r\n`), `NullArray` (`*-1\r\n`) та `Nil_` (`_\r\n`) залишаються відмінними від порожніх `BulkString` / `Array`.
 
 - **Кодування:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
-- **Декодування:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` і `Cursor.remaining_bytes(&self) -> List<Byte>`. Обмежує глибину вкладення значенням 64, а bulk-рядки — 512 МіБ.
+- **Декодування:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` виводить `Clone` і `Debug`), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` і `Cursor.remaining_bytes(&self) -> List<Byte>`. Обмежує глибину вкладення значенням 64, а bulk-рядки — 512 МіБ.
 - **`RespError` (8 варіантів, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Статус {#status}

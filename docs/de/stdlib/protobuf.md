@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire ist unter dem Interpreter stable und core-tests/protobuf/error trägt regression-only-Abdeckung; volle native AOT-Parität wird weiterhin verfolgt."
 locale: "de"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/de/docs/stdlib/protobuf"
 ---
 
@@ -236,8 +236,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -248,8 +248,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(keine)* | Eingabe endete mitten in einem Tag, Varint oder Fixed-Feld. |
 | `VarintOverflow` | *(keine)* | Varint überschritt 10 Bytes oder trug ungültige obere Bits im 10. Byte. |
 | `InvalidWireType` | `(UInt8)` | Die unteren 3 Bits des Tags lagen außerhalb von `{0, 1, 2, 3, 4, 5}` (konkret `6` oder `7`). |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(paketweit `public(in super)`)* | Längenbegrenzte Nutzdaten reichen über die verbleibenden Pufferbytes hinaus. |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(paketweit `public(in super)`)* | Deklarierte Länge überschreitet `MAX_LENGTH_DELIM` (32 MiB) oder `Int.MAX`. |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | Längenbegrenzte Nutzdaten reichen über die verbleibenden Pufferbytes hinaus. |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | Deklarierte Länge überschreitet `MAX_LENGTH_DELIM` (32 MiB) oder `Int.MAX`. |
 | `InvalidUtf8` | *(keine)* | `read_string` traf auf ungültige UTF-8-Bytes. |
 | `InvalidFieldNumber` | `(UInt64)` | Tag dekodierte zur reservierten Feldnummer `0`. |
 | `UnsupportedGroup` | *(keine)* | Veralteter Proto2-Gruppen-Wire-Typ `3` oder `4`. |

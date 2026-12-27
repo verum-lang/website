@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk paketleri List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList ve ByteTrie yapılarını kapsar; BTree, TtlCache ve AliasSampler regression-only durumundadır ve Reservoir/Toposort/UnionFind INVENTORY.md içinde unverified olarak kalmaktadır."
 locale: "tr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "df71ae498bde4c73"
+canonicalSha256: "ae30916c995985c2"
 slug: "/tr/docs/stdlib/collections"
 ---
 
@@ -172,8 +172,8 @@ farklı sonuçlar döndürebilir.
 
 | Dosya | İçindekiler |
 |---|---|
-| `list.vr` | `List<T>` + bağdaştırıcılar (`ListIter`, `Drain`, `Chunks`, `Windows`, …) |
-| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`, `OccupiedEntry`, `VacantEntry`, `MapIter`, `Keys`, `Values`, `Drain` |
+| `list.vr` | `List<T>` + bağdaştırıcılar (`ListIter`, `ListIterMut`, `IntoList`, `Drain`, `list`) |
+| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`, `OccupiedEntry`, `VacantEntry`, `MapIter`, `MapIterMut`, `MapIntoIter`, `MapKeys`, `MapValues`, `MapValuesMut`, `MapDrain` |
 | `set.vr` | `Set<T>` + `SetIter`, `SetDrain` |
 | `multiset.vr` | `Multiset<T>` (kesinlikle pozitif çokluklu karma torba) + `MultisetIter`, `MultisetDistinctIter` |
 | `deque.vr` | `Deque<T>` + `DequeIter`, `DequeDrain` |
@@ -372,7 +372,7 @@ yerleşimlerini gerektirir.
 | `xs.truncate(len)` |  |
 | `xs.extend(other)` | bir yineleyiciden genişletir |
 | `xs.retain(\|x\| pred(x))` | yalnızca eşleşen elemanları tutar |
-| `xs.dedup()` | ardışık yinelenenleri kaldırır (T: PartialEq) |
+| `xs.dedup()` | ardışık yinelenenleri kaldırır (`T: Eq`) |
 | `xs.dedup_by(\|a, b\| same(a, b))` |  |
 | `xs.dedup_by_key(\|x\| key(x))` |  |
 | `xs.sort()` | T: Ord |
@@ -380,7 +380,7 @@ yerleşimlerini gerektirir.
 | `xs.sort_by_key(\|x\| key(x))` |  |
 | `xs.sort_unstable()` | T: Ord, daha hızlı, kararlı değil |
 | `xs.reverse()` |  |
-| `xs.fill(value)` | Değeri ödünç alır ve eleman başına bir kez klonlar. `T: Clone` gerektirir. |
+| `xs.fill(&value)` | Değeri (`&T`) ödünç alır ve eleman başına bir kez klonlar. `T: Clone` gerektirir. |
 | `xs.fill_with(\|\| make())` | Üreteci eleman başına bir kez çağırır. Boş bir liste sıfır çağrı yapar. |
 | `xs.resize(new_len, value)` | T: Clone |
 
@@ -446,13 +446,7 @@ xs.take_while(|x| *x < 3)  ->  []
 baştan sona doğru, ki bu da bir duman testinde bunun gözden kaçabilmesinin
 nedenidir: yalnızca ELEMANLAR yanlıştır.
 
-**Ayrımın tam burada oluşmasının nedeni.** `List`'in bildirilen kaydı ile
-çalışma zamanı yerleşimi uyuşmuyor — çalışma zamanı `len` alanını yuva 0'da
-tutuyor ve kaydın işaretçi alanından dizinleme yapan bir standart kütüphane
-gövdesi bir `Int` değerini işaretçi olarak çözümlüyor. Doğru yanıt veren
-yöntemler bunu yorumlayıcının onları yerel bir gerçeklemeyle ARAYA GİREREK
-YAKALAMASI (intercept) sayesinde başarır; böylece gövdeleri hiç çalışmaz.
-İşaretçiye dokunan 96 yönteme karşı bu şekilde yakalanan 41 yöntem vardır.
+**Ayrımın tam burada oluşmasının nedeni.** `List<T>` yapısı `{ len: Int, cap: Int, ptr: *mut T }` olarak bildirilse de doğrudan ham işaretçi alanından dizinleme yapan Katman-0 VBC standart kütüphane gövdeleri elemanları yine de yanlış çözümleyebilir; buna karşın doğru yanıt veren yöntemler yorumlayıcı tarafından yerel olarak araya girilerek yakalandığı (intercept) için gövdeleri hiç çalışmaz. İşaretçiye dokunan 96 yönteme karşı bu şekilde yakalanan 41 yöntem vardır.
 
 Bu düzeltilene kadar yukarıdaki yakalanan yazılışları tercih edin ve
 güvendiğiniz liste döndüren her yöntemi bir kez yazdırarak denetleyin.
@@ -479,9 +473,10 @@ xs.iter().enumerate()     // tembel
 ### Arama {#searching}
 
 ```verum
-xs.contains(&value) -> Bool                 // T: PartialEq
-xs.position(|x| pred(x)) -> Maybe<Int>
-xs.rposition(|x| pred(x)) -> Maybe<Int>
+xs.contains(&value) -> Bool                    // T: Eq
+xs.position(&value) -> Maybe<Int>              // T: Eq
+xs.rposition(&value) -> Maybe<Int>             // T: Eq
+xs.position_by(|x| pred(x)) -> Maybe<Int>
 xs.binary_search(&value) -> Result<Int, Int>   // T: Ord
 xs.binary_search_by(|probe| cmp)
 xs.binary_search_by_key(&target, |x| key(x))
@@ -558,7 +553,7 @@ m.reserve(additional)      m.shrink_to_fit()
 
 ```verum
 m.get(key) -> Maybe<V>
-m.get_mut(&key) -> Maybe<&mut V>       // K: Clone gerektirir
+m.get_mut(&key) -> Maybe<&mut V>
 m.get_key_value(&key) -> Maybe<(&K, &V)>
 m.contains_key(key) -> Bool
 m[key]                               // eksikse panikler
@@ -840,12 +835,20 @@ let diff: Set<Int>       = a.difference(&b);            // {1,2}
 ### Protokol gerçeklemeleri {#protocol-implementations}
 
 ```verum
-implement<T: Hash + Eq + Clone>     Clone   for Set<T>;
-implement<T: Hash + Eq>             Default for Set<T>;
-implement<T: Hash + Eq>             Eq      for Set<T>;
-implement<T: Hash + Eq>             Hash    for Set<T>;  // sıradan bağımsız
-implement<T: Hash + Eq + Debug>     Debug   for Set<T>;  // {a, b, c}
-implement<T: Hash + Eq + Display>   Display for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Clone>     Clone        for Set<T>;
+implement<T: Hash + Eq>             Default      for Set<T>;
+implement<T: Hash + Eq>             PartialEq    for Set<T>;
+implement<T: Hash + Eq>             Eq           for Set<T>;
+implement<T: Hash + Eq>             Hash         for Set<T>;  // sıradan bağımsız
+implement<T: Hash + Eq + Debug>     Debug        for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Display>   Display      for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq>             IntoIterator for Set<T>;
+implement<T: Hash + Eq>             FromIterator<T> for Set<T>;
+implement<T: Hash + Eq>             Extend<T>    for Set<T>;
+implement<T: Hash + Eq>             From<List<T>> for Set<T>;
+implement<T: Hash + Eq>             Length       for Set<T>;
+// Ayrıca &Set<T> üzerinde küme işleçleri: BitOr (|), BitAnd (&), Sub (-), BitXor (^)
+// ve yerinde BitOrAssign, BitAndAssign, SubAssign, BitXorAssign.
 ```
 
 `Eq` ve `Hash` gerçeklemeleri sıradan bağımsızdır — aynı elemanlara sahip
@@ -972,9 +975,10 @@ m.mode() -> Maybe<&T>          // en büyük çokluğa sahip eleman (eşitlikler
 ### Protokol gerçeklemeleri {#protocol-implementations-1}
 
 ```verum
-implement<T: Hash + Eq + Clone> Clone for Multiset<T>;
-implement<T: Hash + Eq>         Eq    for Multiset<T>;   // her eleman aynı çoklukta
-implement<T: Hash + Eq + Debug> Debug for Multiset<T>;   // Multiset {a×2, b×3}
+implement<T: Hash + Eq + Clone> Clone     for Multiset<T>;
+implement<T: Hash + Eq>         PartialEq for Multiset<T>;
+implement<T: Hash + Eq>         Eq        for Multiset<T>;   // her eleman aynı çoklukta
+implement<T: Hash + Eq + Debug> Debug     for Multiset<T>;   // Multiset {a×2, b×3}
 ```
 
 Çoklu küme eşitliği yapısaldır — aynı destek, eleman başına aynı çokluk.
@@ -1007,10 +1011,14 @@ q.front_mut() / q.back_mut() -> Maybe<&mut T>
 
 q.get(i) / q.get_mut(i)   // 0 = ön
 q[i]                      // sınır dışındaysa panikler
-q.iter() / q.iter_mut() / q.into_iter() / q.drain(range)
+q.iter() / q.iter_mut() / q.into_iter() / q.drain()
 q.rotate_left(n)  q.rotate_right(n)
 q.clear()  q.retain(|x| pred(x))  q.extend(iter)
 ```
+
+`Deque<T>`; `Drop`, `Clone`, `IntoIterator`, `Default`, `Ord`,
+`Hash`, `PartialEq`, `Eq`, `Debug`, `Display`, `FromIterator`, `Extend`,
+`Index<Int>`, `IndexMut<Int>`, `From<List<T>>` ve `Length` uygular.
 
 FIFO (`push_back` + `pop_front`) veya LIFO (`push_back` + `pop_back`) olarak kullanın.
 
@@ -1144,7 +1152,7 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | sınırlar | protokol | tür | |
 |---|---|---|---|
 | `implement<T: Ord>` | `IntoIterator` | `BinaryHeap<T>` |  |
-| `implement<T: Ord + Eq>` | `Eq` | `BinaryHeap<T>` | elemanları öncelik sırasıyla karşılaştırır |
+| `implement<T: Ord + Eq>` | `PartialEq` / `Eq` | `BinaryHeap<T>` | elemanları öncelik sırasıyla karşılaştırır |
 | `implement<T: Ord + Clone>` | `Clone` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Default` | `BinaryHeap<T>` |  |
 | `implement<T: Ord + Debug>` | `Debug` | `BinaryHeap<T>` |  |
@@ -1152,6 +1160,8 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | `implement<T: Ord + Hash>` | `Hash` | `BinaryHeap<T>` | elemanları artan sırada karmalar |
 | `implement<T: Ord>` | `FromIterator` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Extend` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `From<List<T>>` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `Length` | `BinaryHeap<T>` |  |
 
 Eşitlik ve karma alma elemanların konumlarını sıralar ve yığınları sağlam
 bırakır. Aynı elemanlara ve çokluklara sahip yığınlar farklı ekleme sıraları
@@ -1225,14 +1235,14 @@ Burada `previous` değeri `Maybe.Some(34)`, `current` değeri `Maybe.Some(73)` v
 | `.len()` |  |
 | `.is_empty()` |  |
 | `.insert(k, v) / .insert(v)` |  |
-| `.remove(&k) -> Maybe<V>` |  |
-| `.get(&k) / .get_mut(&k)` |  |
+| `.remove(&k) -> Maybe<V>` / `BTreeSet.remove(&v) -> Bool` | `BTreeSet.remove`, `T: Clone` gerektirir |
+| `.get(&k) -> Maybe<V>` / `BTreeSet.get(&v) -> Maybe<&T>` | `BTreeMap` ayrıca `.get_mut(&k) -> Maybe<&mut V>` sağlar |
 | `.contains_key(&k) / .contains(&v)` |  |
 | `.iter()` | artan sırada sıralı |
 | `.keys() / .values() / .values_mut()` | yalnızca eşlem |
 | `.into_iter()` | ağacı tüketir ve sahiplenilmiş girdiler üretir |
-| `.drain()` | tüm girdileri boşalt |
-| `.retain(\|k, v\| pred) / \|v\| pred` |  |
+| `.drain()` | tüm girdileri boşalt (eşlemde `K: Clone, V: Clone`; kümede `T: Clone`) |
+| `.retain(\|k, v\| pred) / \|v\| pred` | tutulan anahtarlar/değerler için `Clone` gerektirir |
 | `.clear()` |  |
 
 ### Sıralı işlemler {#ordered-operations}
@@ -1240,18 +1250,19 @@ Burada `previous` değeri `Maybe.Some(34)`, `current` değeri `Maybe.Some(73)` v
 ```verum
 m.first_key_value() -> Maybe<(&K, &V)>    // en küçük
 m.last_key_value()  -> Maybe<(&K, &V)>    // en büyük
-m.pop_first() -> Maybe<(K, V)>
-m.pop_last()  -> Maybe<(K, V)>
+m.pop_first() -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
+m.pop_last()  -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
 
 m.range(lo..hi)                  // aralıkta yineleyici (paylaşılan referanslar)
 m.iter_mut()  m.values_mut()     // değiştirilebilir yineleme tüm eşlem üzerinedir
-m.split_off(&key) -> BTreeMap<K,V>   // iki yarıya böl
+m.split_off(&key) -> BTreeMap<K,V>   // iki yarıya böl (K: Clone, V: Clone)
 ```
 
 ### Girdi API'si {#entry-api}
 
 `Map` girdi API'si ile aynı biçim (`or_insert`, `or_insert_with`,
-`and_modify`, `or_default`).
+`and_modify`, `or_default`); `BTreeEntry` değiştirme yöntemlerinde
+`where K: Clone, V: Clone` kısıtı bulunur.
 
 ### Örnek — pencereli metrikler {#example-windowed-metrics}
 
@@ -1314,14 +1325,14 @@ s.len()  s.is_empty()
 s.first() / s.last() / s.split_first() / s.split_last()
 s.iter() / s.iter_mut()
 s.chunks(n) / s.chunks_exact(n)
-s.windows(n)                     // kayan, n boyutlu, WindowsIter
+s.windows(n)                     // kayan, n boyutlu, Windows<T>
 s.split_at(i) -> (&[T], &[T])
 s.split(|x| pred(x))             // alt dilim yineleyicisi
 s.partition_point(|x| pred(x))
 s.binary_search(&v)              // T: Ord
-s.contains(&v) -> Bool           // T: PartialEq
-s.starts_with(&prefix) / s.ends_with(&suffix)
-s.as_ptr() / s.as_mut_ptr() -> *const/mut T    // güvensiz köprü
+s.contains(&v) -> Bool           // T: Eq
+s.starts_with(prefix) / s.ends_with(suffix)     // prefix/suffix: &[T]
+s.as_ptr() -> &unsafe T          // güvensiz köprü ([T] üzerinde as_mut_ptr yoktur)
 ```
 
 `List<T>.as_slice()` ve `List<T>.as_mut_slice()`, dilim kabul eden işlevlerle

@@ -6,7 +6,7 @@ status: partial
 status_detail: "識別子、属性、コンテキスト、リソース、スパン、サンプラー、エクスポーター、プロセッサ、およびエンドツーエンド配信パイプラインについてインタプリタ適合性スイートがパスしています。カスタムプロトコルオブジェクトステージ、バッチワーカー実行時パス、および完全なネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "979e6a0247d478d9"
+canonicalSha256: "5c39348b051a4c20"
 slug: "/ja/docs/stdlib/tracing"
 ---
 
@@ -16,7 +16,7 @@ slug: "/ja/docs/stdlib/tracing"
 
 `core.tracing` は Verum の OpenTelemetry 互換トレーシング基盤を提供します。128 ビット／64 ビット識別子、W3C Trace Context 伝播、ライブ `Span` ハンドル、ヘッドベースサンプラー、同期／バッチプロセッサ、組み込みエクスポーター（`NoopExporter`、`StdoutExporter`、`InMemoryExporter`、`FileExporter`）、および `core.context.standard.Tracer` 向けの本番プロバイダ `TracingTracer` を含みます。
 
-このモジュールは、**API**（計装コードが触れる型：`Span`、`SpanContext`、`AttributeSet`、`AttributeValue`、`SpanKind`、`SpanStatus`）と **SDK**（`TracerProvider` を通じて構成されるサンプラー → プロセッサ → エクスポーターの構成可能パイプライン）を分離しています。パイプラインの各ステージは閉じたハンドル列挙型（`SamplerHandle`、`ProcessorHandle`、`ExporterHandle`、`IdGeneratorHandle`、`TracerHandle`）を通じて静的にディスパッチされ、それぞれがユーザーのプロトコル実装向けの `*Custom` エスケープバリアントを備えています（[制限事項](#current-limitations)を参照）。
+このモジュールは、**API**（計装コードが触れる型：`Span`、`SpanContext`、`AttributeSet`、`AttributeValue`、`SpanKind`、`SpanStatus`）と **SDK**（`TracerProvider` を通じて構成されるサンプラー → プロセッサ → エクスポーターの構成可能パイプライン）を分離しています。パイプラインの各ステージは閉じたハンドル列挙型（`SamplerHandle`、`ProcessorHandle`、`ExporterHandle`、`IdGeneratorHandle`、および `TracerHandle`）を通じて静的にディスパッチされます。最初の 4 つはユーザーのプロトコル実装向けの `*Custom` エスケープバリアントを備え（[制限事項](#current-limitations)を参照）、`TracerHandle` は `ThSdk(Shared<SdkTracer>)` と `ThNoop(NoopTracer)` の間でディスパッチします。
 
 ## 仕様との整合性 {#spec-alignment}
 
@@ -101,7 +101,7 @@ let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 | `NoopExporter` | `ExporterHandle.noop()` | 最小限のオーバーヘッドが求められる本番ベンチマークやテレメトリ無効化時 |
 | `StdoutExporter` | `ExporterHandle.stdout()` | ローカル CLI 開発およびコンテナのログ収集 |
 | `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | エクスポートされた `SpanData` の厳密なアサーションを行う単体・結合テスト |
-| `FileExporter` | `ExporterHandle.file(exporter)` | ローカルの JSONL／ログファイルへのオフラインのトレース記録 |
+| `FileExporter` | `ExporterHandle.file(path)` | ローカルの JSONL／ログファイルへのオフラインのトレース記録 |
 - プロバイダがインストールされる前は、`global_tracer_provider()` は新しいノーオペレーションプロバイダを返します。プロセッサがゼロ個のプロバイダは、有効な親コンテキストを伝播し続ける `NoopTracer` ハンドルを作成します。
 - `ProcessorHandle.batch(...)` および `ProcessorHandle.batch_with(...)` は `spawn_detached` でバックグラウンドワーカーを起動するため、アクティブな非同期ランタイムを必要とします。`ProcessorHandle.simple(...)` は同期的です。
 
@@ -149,7 +149,7 @@ public type SpanContext is {
 
 `AttributeValue` は OpenTelemetry の 8 つの値バリアント（`Text(Text)`、`Bool(Bool)`、`Int(Int)`、`Float(Float)`、`TextArray(List<Text>)`、`BoolArray(List<Bool>)`、`IntArray(List<Int>)`、`FloatArray(List<Float>)`）を網羅しており、`.kind() -> AttributeKind`（`KText` .. `KFloatArray`）と値ベースの `Eq` を持ちます。
 
-`AttributeSet`（`new`、`with_capacity`、`len`、`is_empty`、`get(&key) -> Maybe<AttributeValue>`、`set(key, value) -> Bool`、`entries()`、`clone()`）は挿入順を保持します（等価性は順序に依存します）。`set` は既存のキーをその場で置換し、`ATTRIBUTE_COUNT_LIMIT`（`128`）エントリに達すると新規挿入を黙ってドロップして `false` を返すため、計装がトレース対象リクエストを失敗させることはありません。
+`AttributeSet`（`new`、`with_capacity`、`len`、`is_empty`、`get(&key) -> Maybe<AttributeValue>`、`set(key, value) -> Bool`、`entries()`、`clone()`）は挿入順を保持し、`PartialEq` および `Eq` を実装します（順序に依存します）。`set` は既存のキーをその場で置換し、`ATTRIBUTE_COUNT_LIMIT`（`128`）エントリに達すると新規挿入を黙ってドロップして `false` を返すため、計装がトレース対象リクエストを失敗させることはありません。
 
 `Resource` はすべてのスパンにプロセス全体の共有属性を付与します：
 
@@ -212,7 +212,7 @@ span.end();
 主要なライフサイクル保証：
 
 - サンプリング対象外（`SamplingDecision.Drop`）のスパンは、送信 `traceparent` ヘッダがトレースの連続性を保持できるよう、有効な `SpanContext` を持つ非記録の `Span` を返します。
-- `Span.clone()` は同じ記録状態および完了状態を共有します。`context()` と `is_recording()` はロックフリーです。
+- `Span.clone()` は同じ記録状態および完了状態を共有し、`Span` は `Display` および `Debug` を実装します。`context()` と `is_recording()` はロックフリーです。
 - 上限は黙って強制されます：`ATTRIBUTE_COUNT_LIMIT`（128）、`SPAN_EVENT_LIMIT`（128）、`SPAN_LINK_LIMIT`（128）。
 - `end()` と `end_at(instant)` は冪等です。最初の呼び出しがロック下でスパンを封印し、ロックを解放してから不変の `SpanData` をプロセッサへ渡します。それ以降の変更および `end()` 呼び出しはノーオペレーションになります。
 - `SpanData` は `name()`、`context()`、`parent_span_id()`、`kind()`、`start_time()`、`start_system_time()`、`end_time()`、`duration()`、`end_system_time()`、`attributes()`、`events()`、`links()`、`status()`、`resource()`、`instrumentation_scope()`、および `instrumentation_version()` について所有権付きのアクセサを公開します。
@@ -332,10 +332,10 @@ fn main() {
 | メソッド | シグネチャ | 動作 |
 | --- | --- | --- |
 | `new` | `fn(name: Text, version: Text) -> TracingTracer` | 空のオープンスパンスタックを持つ名前付き `TracerHandle` をグローバルプロバイダから解決 |
-| `start_span` | `fn(&mut self, name: Text) -> Span` | 最も内側のオープンスパン（スタックが空の場合は新しいルート）を自動的に親としてスパンを開始し、LIFO スタックにプッシュ |
-| `end_span` | `fn(&mut self, span: Span)` | `span.end()` を呼び出し、`span.context().span_id()` に一致する最も内側のスタックエントリを削除（順不同の終了では内側のスパンは開いたまま残る） |
-| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | 最も内側のオープンスパンに `Text` 属性を設定 |
-| `add_event` | `fn(&mut self, name: Text)` | 最も内側のオープンスパンにタイムスタンプ付きイベントを追加 |
+| `start_span` | `fn(&self, name: Text) -> Span` | 最も内側のオープンスパン（スタックが空の場合は新しいルート）を自動的に親としてスパンを開始し、内部可変（interior-mutable）な LIFO スタックにプッシュ |
+| `end_span` | `fn(&self, span: Span)` | `span.end()` を呼び出し、`span.context().span_id()` に一致する最も内側のスタックエントリを削除（順不同の終了では内側のスパンは開いたまま残る） |
+| `add_attribute` | `fn(&self, key: Text, value: Text)` | 最も内側のオープンスパンに `Text` 属性を設定 |
+| `add_event` | `fn(&self, name: Text)` | 最も内側のオープンスパンにタイムスタンプ付きイベントを追加 |
 | `current_trace_id` | `fn(&self) -> Maybe<Text>` | 最も内側のオープンスパンの 32 桁 16 進 W3C トレース ID、または `Maybe.None` を返す |
 
 ## 上限とパフォーマンス予算 {#limits-and-performance-budgets}

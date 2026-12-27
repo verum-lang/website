@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol offre una copertura per l'interprete di sola regressione sui tipi wire RESP3 e su RespError; le suite per pubsub, stream, transazioni e client TCP live restano non verificate."
 locale: "it"
 canonicalId: "stdlib/redis"
-canonicalSha256: "00998e0369250243"
+canonicalSha256: "eb91aa4ab858315a"
 slug: "/it/docs/stdlib/redis"
 ---
 
@@ -145,8 +145,8 @@ permesso viene rilasciato.
 
 Tutte le 46 funzioni di comando in `core.redis.commands` sono `pub async fn`
 che accettano `client: &RedisClient` come primo parametro e restituiscono
-`Result<T, RedisError>`. Le mutazioni binarie sicure accettano `&[Byte]` o
-`&[List<Byte>]` e instradano tramite `exec_bytes`.
+`Result<T, RedisError>`. Le mutazioni binarie sicure accettano `&[Byte]`,
+`&[List<Byte>]` o `&[(Text, List<Byte>)]` (per `mset`) e instradano tramite `exec_bytes`.
 
 ### Stringhe (16 funzioni) {#strings-16-functions}
 
@@ -231,8 +231,8 @@ che accettano `client: &RedisClient` come primo parametro e restituiscono
 
 ## Redis Streams (`core.redis.stream`) {#redis-streams-core-redis-stream}
 
-`StreamEntry` deriva `Eq`, `Clone` e `Debug`, mantiene privati `id` e
-`fields` ed espone accessor in sola lettura:
+`StreamEntry` deriva `Eq`, `Clone` e `Debug`, dichiara i campi pubblici
+`id: Text` e `fields: List<(Text, List<Byte>)>`, ed espone inoltre accessor in sola lettura:
 
 - `entry.id(&self) -> &Text` — ID dello stream assegnato dal server (ad esempio `"1700000000000-0"`).
 - `entry.fields(&self) -> &List<(Text, List<Byte>)>` — coppie campo/valore nell'ordine di inserimento.
@@ -287,12 +287,12 @@ async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
 ```verum
 @derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message { channel: Text, payload: List<Byte> }
-    | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed { channel: Text, total_subscriptions: Int }
-    | Unsubscribed { channel: Text, total_subscriptions: Int }
-    | PSubscribed { pattern: Text, total_subscriptions: Int }
-    | PUnsubscribed { pattern: Text, total_subscriptions: Int };
+    | Message { public channel: Text, public payload: List<Byte> }
+    | PMessage { public pattern: Text, public channel: Text, public payload: List<Byte> }
+    | Subscribed { public channel: Text, public total_subscriptions: Int }
+    | Unsubscribed { public channel: Text, public total_subscriptions: Int }
+    | PSubscribed { public pattern: Text, public total_subscriptions: Int }
+    | PUnsubscribed { public pattern: Text, public total_subscriptions: Int };
 
 pub async fn publish(
     client:  &RedisClient,
@@ -353,8 +353,8 @@ Tutti e cinque gli helper sono `async` e riesportati in `core.redis`:
 `RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`,
 `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`,
 `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`,
-`BigNumber(Text)`, `BulkError { code: Text, message: Text }`,
-`VerbatimString { format: Text, content: Text }`,
+`BigNumber(Text)`, `BulkError { public code: Text, public message: Text }`,
+`VerbatimString { public format: Text, public content: Text }`,
 `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`,
 `Push(List<RespValue>)` e `Nil_`.
 
@@ -363,7 +363,7 @@ preludio. `NullBulk` (`$-1\r\n`), `NullArray` (`*-1\r\n`) e `Nil_` (`_\r\n`)
 restano distinti da `BulkString` / `Array` vuoti.
 
 - **Codifica:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
-- **Decodifica:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` e `Cursor.remaining_bytes(&self) -> List<Byte>`. Limita la profondità di annidamento a 64 e le stringhe bulk a 512 MiB.
+- **Decodifica:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` deriva `Clone` e `Debug`), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` e `Cursor.remaining_bytes(&self) -> List<Byte>`. Limita la profondità di annidamento a 64 e le stringhe bulk a 512 MiB.
 - **`RespError` (8 varianti, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Stato {#status}

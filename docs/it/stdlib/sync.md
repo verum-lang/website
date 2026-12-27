@@ -13,7 +13,7 @@ status_defects:
     summary: "La compilazione nativa può rifiutare chiamate tramite un inizializzatore generico. Un wrapper che inoltra un riferimento a un record memorizzato può fallire quando il chiamante legge un campo."
 locale: "it"
 canonicalId: "stdlib/sync"
-canonicalSha256: "c2f323d7c1900249"
+canonicalSha256: "d4cc667ae03d24dd"
 slug: "/it/docs/stdlib/sync"
 ---
 
@@ -38,7 +38,7 @@ e protocolli marcatori `Send`/`Sync`.
 | `rwlock.vr` | Ring 2 | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
 | `once.vr` | Ring 2 | `Once`, `OnceState` (`New`/`InProgress`/`Done`/`Poisoned`), `OnceLock<T>` |
 | `semaphore.vr` | Ring 2 | `Semaphore`, `SemaphoreGuard` |
-| `condvar.vr` | Ring 2 | `Condvar`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
+| `condvar.vr` | Ring 2 | `Condvar`, `CondvarNotifyGuard`, `WaitTimeoutResult`, `producer_consumer_pair<T>` |
 | `barrier.vr` | Ring 2 | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
 | `waitgroup.vr` | Ring 2 | `WaitGroup` |
 | `mod.vr` | Ring 2 | Riesportazioni di livello superiore + implementazioni dei protocolli marcatori `Send`/`Sync` + `prelude` |
@@ -124,7 +124,7 @@ type MemoryOrdering is Relaxed | Acquire | Release | AcqRel | SeqCst;
 type AtomicOrdering is MemoryOrdering;   // alias per contesti atomici
 ```
 
-`MemoryOrdering` implementa `name() -> Text` + `Display` + `Debug` + `Eq`
+`MemoryOrdering` implementa `name() -> Text` + `Display` + `Debug` + `PartialEq` + `Eq`
 — utile per le asserzioni sulle macchine a stati:
 
 ```verum
@@ -135,8 +135,12 @@ assert_eq(o.name(), "Acquire");
 ### Tipi interi atomici {#atomic-integer-types}
 
 `AtomicInt`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64` e
-`AtomicBool` espongono operazioni su valori scalari. Le operazioni
-disponibili dipendono dal tipo del valore.
+`AtomicBool` espongono operazioni su valori scalari (tutti implementano `Default`
+e `Debug`; `AtomicPtr`, `SpinLock` e `FutexLock` implementano anch'essi
+`Default`). `AtomicBool` espone `new`, `load`, `store`, `swap`,
+`compare_exchange`, `compare_exchange_weak` e `get_mut` (nessun metodo
+`fetch_*`); `AtomicInt` fornisce inoltre `increment(order)` e
+`decrement(order)`.
 
 ```verum
 A.new(value) -> A
@@ -147,7 +151,8 @@ a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
 a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bit a bit (fetch_xor su AtomicU8)
+a.increment(order) / decrement(order)                   // AtomicInt
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bit a bit (fetch_xor solo su AtomicU8)
 a.fetch_max(value, order) / fetch_min                   // monotono (AtomicInt)
 a.get_mut() -> &mut V                                   // accesso esclusivo
 ```
@@ -275,11 +280,11 @@ Un'acquisizione riuscita restituisce un guard. Un'acquisizione su lock avvelenat
 
 ## `Once` — inizializzazione una tantum {#once-one-time-initialisation}
 
-`Once.call_once(f)` esegue un inizializzatore sincrono. Un chiamante che arriva durante l'inizializzazione attende che termini. Un chiamante che osserva un `Once` completato ritorna immediatamente. `state()` segnala `OnceState.New`, `InProgress`, `Done` o `Poisoned`.
+`Once.call_once(f)` esegue un inizializzatore sincrono. Un chiamante che arriva durante l'inizializzazione attende che termini. Un chiamante che osserva un `Once` completato ritorna immediatamente. `state()` segnala `OnceState.New`, `InProgress`, `Done` o `Poisoned`, e `is_completed()` segnala se l'inizializzazione è terminata.
 
 Se l'inizializzatore va in panic, il chiamante riceve il panic e una successiva `call_once` segnala che la cella è avvelenata (`Poisoned`). `call_once_force` può reclamare una cella avvelenata ed eseguire un inizializzatore di ripristino. `try_call_once` accetta inoltre un inizializzatore che restituisce `Result`. Restituire `Err(e)` propaga l'errore al chiamante e rende la cella nuovamente disponibile per un altro tentativo.
 
-`OnceLock<T>` memorizza il valore prodotto dall'inizializzatore vincente. `get()` restituisce `Maybe<&T>`. Usa `get_or_init(f)` per prendere in prestito il valore memorizzato o inizializzarlo prima. Il prestito deve terminare prima che `take(&mut self)` sposti fuori il valore e renda lo slot nuovamente disponibile.
+`OnceLock<T>` memorizza il valore prodotto dall'inizializzatore vincente (`is_initialized()` verifica la presenza senza prendere in prestito). `get()` restituisce `Maybe<&T>`. Usa `get_or_init(f)` per prendere in prestito il valore memorizzato o inizializzarlo prima. Il prestito deve terminare prima che `take(&mut self)` sposti fuori il valore e renda lo slot nuovamente disponibile.
 
 ```verum
 mount core.sync.once.OnceLock;
@@ -317,6 +322,8 @@ sem.acquire_many(n) / try_acquire_many(n) -> Bool
 
 sem.release() / sem.release_many(n)
 sem.acquire_guard() -> SemaphoreGuard    // RAII
+sem.try_acquire_guard() -> Maybe<SemaphoreGuard>
+sem.acquire_many_guard(n) -> SemaphoreGuard
 
 sem.available_permits() -> Int           // limitato a valori non negativi
 sem.max_permits() -> Int
@@ -324,7 +331,7 @@ sem.add_permits(n)                       // aumenta capacità E disponibilità
 sem.forget_permit()                      // riduce la capacità permanentemente
 ```
 
-`SemaphoreGuard` rilascia i permessi detenuti al momento del drop.
+`SemaphoreGuard` rilascia i permessi detenuti al momento del drop (chiama `guard.forget()` per consumare il guard senza restituire i permessi).
 
 ### Motivazione dell'ordinamento contro risvegli mancati {#missed-wakeup-ordering-rationale}
 
@@ -352,7 +359,7 @@ cv.waiter_count() -> Int
 
 Un waiter acquisisce un'istantanea di una sequenza a 32 bit mentre detiene il mutex, rilascia il guard e si sospende se la sequenza corrisponde ancora. Ciascuna notifica incrementa la sequenza prima di svegliare i waiter. Ciò copre anche un produttore che rilascia il mutex del predicato prima di notificare. `wait_while` controlla il predicato sotto il mutex riacquisito dopo ogni risveglio.
 
-`wait_timeout` restituisce `LockResult<(MutexGuard<T>, Bool)>`: il guard riacquisito abbinato direttamente a un flag booleano di timeout (`true` alla scadenza, `false` in caso di notifica o risveglio spurio). Una durata non positiva richiede il riacquisto immediato. Un mutex avvelenato restituisce `PoisonError<(MutexGuard<T>, Bool)>` contenente sia il guard sia il flag di timeout.
+`wait_timeout` restituisce `LockResult<(MutexGuard<T>, Bool)>`: il guard riacquisito abbinato direttamente a un flag booleano di timeout (`true` alla scadenza, `false` in caso di notifica o risveglio spurio). Una durata non positiva richiede il riacquisto immediato. Un mutex avvelenato restituisce `PoisonError<(MutexGuard<T>, Bool)>` contenente sia il guard sia il flag di timeout. `core.sync.condvar` esporta inoltre `WaitTimeoutResult` (`WaitTimeoutResult.new(timed_out)`, `.timed_out() -> Bool`) e `CondvarNotifyGuard` (guard RAII che chiama `notify_one()` o `notify_all()` al momento del drop).
 
 L'interprete confronta la sequenza e registra il waiter sotto un unico lock di coda. Svegliare un indirizzo vuoto restituisce zero. Un broadcast raggiunge solo i thread registrati a quell'indirizzo. Una callback `ThreadBuilder.spawn` che chiama `Mutex.lock` o `Condvar.notify_one` può essere rifiutata perché il compilatore manca di evidenza delle proprietà sincrone per il metodo importato. Il blocco nativo dipende inoltre dalla pulizia del guard e dall'implementazione futex del target (selezionando `__ulock_wait`/`__ulock_wake` di Darwin su macOS e `SYS_futex` diretto su Linux tramite controlli sul target-triple). [Implementazione del parking nell'interprete](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Implementazione futex nativa](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
@@ -436,6 +443,7 @@ for _ in 0..N {
 }
 latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
+latch.get_count() -> Int                  // implementa Debug
 ```
 
 `wait_for_zero_timeout` esegue un ciclo sul predicato sotto il mutex,
@@ -455,6 +463,7 @@ for item in items {
 }
 wg.wait();                                // blocca finché contatore == 0
 wg.try_wait() -> Bool                     // non bloccante
+wg.destroy();                             // rilascia esplicitamente lo slot nella tabella di handle
 ```
 
 ### Tabella di handle dell'interprete di Livello 0 {#tier-0-interpreter-handle-table}
@@ -499,7 +508,8 @@ type Sync is protocol {};      // &T può essere condiviso tra thread
 | primitive (`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`) | sempre | sempre |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
-| `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
+| `List<T>` | `T: Send` | `T: Send + Sync` |
+| `Set<T>` | `T: Hash + Eq + Send` | `T: Hash + Eq + Send + Sync` |
 | `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send` (il lock garantisce l'esclusione) |
 | `Maybe<T>` / `Result<T, E>` | tutti i membri `Send` | tutti i membri `Send + Sync` |

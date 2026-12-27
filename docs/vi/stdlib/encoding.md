@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint đã ổn định; hex, base64, base32, json_pointer và cbor có độ bao phủ kiểm thử hồi quy; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem và der vẫn chưa được kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "9cc4abc0fb00ace3"
+canonicalSha256: "63c5757d362eb37f"
 slug: "/vi/docs/stdlib/encoding"
 ---
 
@@ -139,7 +139,7 @@ public type JsonErrorKind is
 
 ### Ngữ nghĩa và các giới hạn dựng sẵn {#semantics-and-built-in-limits}
 
-`JsonValue` triển khai `PartialEq`. Mảng được so sánh từng phần tử theo đúng thứ tự; đối tượng so sánh các khóa và giá trị tương ứng bất kể thứ tự chèn; chuỗi được so sánh theo nội dung Unicode. `JsonInt` và `JsonFloat` so sánh bằng nhau khi chúng biểu diễn cùng một giá trị toán học chính xác (`9007199254740993` khác với `9007199254740992.0`). Một giá trị `JsonFloat(Float.nan())` được khởi tạo trực tiếp sẽ so sánh không bằng chính nó, kể cả khi nằm bên trong mảng hoặc đối tượng.
+`JsonValue` triển khai `PartialEq` và suy dẫn `Clone` (`CborValue`, `Base32Alphabet`, và `DerTime` cũng suy dẫn `Clone`, và mọi kiểu lỗi của `core.encoding` đều triển khai `Display`, `Debug`, `PartialEq`, và `Eq`). Mảng được so sánh từng phần tử theo đúng thứ tự; đối tượng so sánh các khóa và giá trị tương ứng bất kể thứ tự chèn; chuỗi được so sánh theo nội dung Unicode. `JsonInt` và `JsonFloat` so sánh bằng nhau khi chúng biểu diễn cùng một giá trị toán học chính xác (`9007199254740993` khác với `9007199254740992.0`). Một giá trị `JsonFloat(Float.nan())` được khởi tạo trực tiếp sẽ so sánh không bằng chính nó, kể cả khi nằm bên trong mảng hoặc đối tượng.
 
 Mọi điểm vào của bộ phân tích cú pháp đều áp đặt các trần an toàn nội bộ: độ sâu lồng nhau 256 (`DepthLimit`), độ dài chuỗi đơn 32 MiB (`StringTooLong`), độ dài mảng 1.000.000 phần tử (`ArrayTooLarge`) và kích thước đối tượng 1.000.000 khóa (`ObjectTooLarge`). Ngoài ra, `parse_strict` và `decode_bytes_strict` từ chối giới hạn âm (`InvalidLimit`), đầu vào vượt quá `max_bytes` (`DocumentTooLarge`) và các khóa lặp lại ngay cả khi viết khác nhau qua chuỗi thoát Unicode (chẳng hạn `"name"` và `"\u006eame"`).
 
@@ -202,8 +202,8 @@ mount core.encoding.jsonb.*;
 public const JSONB_VERSION_1: Int = 1;
 
 public type JsonbValue is {
-    version: Int,
-    json_text: Text,
+    public version: Int,
+    public json_text: Text,
 };
 
 public type JsonbError is
@@ -286,7 +286,7 @@ public type JsonPointer is {
 public type JsonPointerError is
       Malformed(Text)
     | InvalidEscape(Text)
-    | PointerTooLong { limit_bytes: Int };
+    | PointerTooLong { public limit_bytes: Int };
 
 public fn parse(s: &Text) -> Result<JsonPointer, JsonPointerError>;
 public fn format_json_pointer(p: &JsonPointer) -> Text;
@@ -385,11 +385,11 @@ public const MAX_BSON_DOCUMENT_BYTES: Int = 16_777_216;
 public const MAX_BSON_NESTING: Int = 100;
 public const MAX_BSON_FIELDS: Int = 1_000_000;
 
-public type BsonObjectId is { bytes: List<Byte> };
+public type BsonObjectId is { public bytes: List<Byte> };
 public type BsonBinary is { subtype: Byte, data: List<Byte> };
 public type BsonRegex is { pattern: Text, options: Text };
 public type BsonTimestamp is { increment: UInt32, seconds: UInt32 };
-public type BsonDocument is { fields: List<(Text, BsonValue)> };
+public type BsonDocument is { public fields: List<(Text, BsonValue)> };
 public type BsonDocumentBuilder is { fields: List<(Text, BsonValue)> };
 
 public type BsonValue is
@@ -559,9 +559,9 @@ Bộ mã hóa tự động chọn biểu diễn dây nhỏ nhất cho từng s�
 mount core.encoding.base64.*;
 
 public type Base64Error is {
-    kind: Base64ErrorKind,
-    position: Int,
-    message: Text,
+    public kind: Base64ErrorKind,
+    public position: Int,
+    public message: Text,
 };
 
 public type Base64ErrorKind is
@@ -658,7 +658,7 @@ public type Base58Error is
       InvalidCharacter(Byte)
     | ChecksumMismatch
     | TruncatedChecksum
-    | InputTooLong { len: Int, limit: Int };
+    | InputTooLong { public len: Int, public limit: Int };
 
 public fn encode(input: &[Byte]) -> List<Byte>;
 public fn decode(input: &[Byte]) -> Result<List<Byte>, Base58Error>;
@@ -676,9 +676,9 @@ Do phép chuyển đổi cơ số 58 dùng số học số nguyên lớn với �
 mount core.encoding.hex.*;
 
 public type HexError is {
-    kind: HexErrorKind,
-    position: Int,
-    message: Text,
+    public kind: HexErrorKind,
+    public position: Int,
+    public message: Text,
 };
 
 public type HexErrorKind is

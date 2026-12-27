@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types, CacheValue, CacheTtl ve CacheError üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; bellek ve Redis bağdaştırıcısı gidiş-dönüşleri doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/cache"
-canonicalSha256: "68c09466160fba29"
+canonicalSha256: "6dbddf733898f971"
 slug: "/tr/docs/stdlib/cache"
 ---
 
@@ -147,7 +147,7 @@ async fn session_flow() -> Result<(), CacheError> {
 | `Network` | `(Text)` | Arka uca ulaşılamıyor veya aktarım hatası. |
 | `Encoding` | `(Text)` | Değer arka uç için kodlanamıyor veya önbellekteki baytlar geçerli UTF-8 değil. |
 | `TypeMismatch` | `{ public expected: Text, public found: Text }` | Saklanan değer türü istenen türlenmiş yardımcı veya Redis anahtar türüyle eşleşmiyor. |
-| `TooLarge` | `{ size: Int, limit: Int }` *(özel alanlar)* | Değer arka uç boyut sınırını aştı. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | Değer arka uç boyut sınırını aştı. |
 | `InvalidKey` | `(Text)` | Anahtar arka uç adlandırma kısıtlarını ihlal etti. |
 | `Backend` | `(Text)` | Genel veya eşlenmemiş arka uç hatası (kimlik doğrulama hatası, bozuk yanıt, yönlendirme döngüsü). |
 

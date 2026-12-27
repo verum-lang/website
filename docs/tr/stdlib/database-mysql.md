@@ -6,7 +6,7 @@ status: partial
 status_detail: "Katman 5 (alan). caching_sha2_password ve wire frame/types core-tests/database/mysql içinde yorumlayıcı kapsamına sahiptir; asenkron havuz, ikili JSON, türlenmiş hazırlıklı deyimler ve canlı ağ yolları envanterde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f05f526049f24dcc"
+canonicalSha256: "ca6564e064b13a74"
 slug: "/tr/docs/stdlib/database-mysql"
 ---
 
@@ -176,9 +176,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`MyTxOpts`, tek bir işlem için yalıtım düzeyini ve erişim modunu seçer.
+`MyTxOpts`, alanlarını gizli tutar ve tek bir işlem için yalıtım düzeyini ve erişim modunu `my_tx_opts_default()`, `.with_isolation(...)` ve `.with_mode(...)` aracılığıyla seçer:
 
-| Alan | Değerler |
+| Seçenek | Değerler |
 |---|---|
 | `isolation: MyTxKind` | `MyTkRepeatableRead` (sürücü varsayılanı), `MyTkReadCommitted`, `MyTkReadUncommitted`, `MyTkSerializable` |
 | `mode: MyAccessMode` | `MyAmReadWrite` (varsayılan), `MyAmReadOnly` |
@@ -208,7 +208,7 @@ let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = 
 
 let mut params: List<StmtParam> = List.new();
 params.push(param_int(18 as Int64));
-params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+params.push(StmtParam.SpTinyInt(1));       // BOOL → MY_TYPE_TINY (param_int, SpLongLong / MY_TYPE_LONGLONG üretir)
 
 let result = conn.execute_prepared(&stmt, &params)?;
 let rows = typed_prepared_rows(&result, &stmt)?;
@@ -316,21 +316,22 @@ için MySQL akış bağdaştırıcısını da gerektirir.
 | Modül | Yüzey |
 |---|---|
 | `wire.frame` | `try_parse_packet` bir çerçeve eksik olduğunda `None` döndürür. Tam bir çerçeve için `outcome.into_parts()` paketi ve girdiden tüketilecek bayt sayısını döndürür. `MysqlPacket.sequence()` ve `payload()` sıra baytını ve yükü açığa çıkarır. |
-| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, ikili EXECUTE protokolü için parametre kodlayıcıları |
+| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, `MY_TYPE_*` alan türü baytları ve ikili EXECUTE protokolü için parametre kodlayıcıları |
 | `wire.backend` | `parse_initial_handshake`, `parse_ok`, `parse_err`, `parse_auth_switch`, `parse_auth_more`, `parse_column_def`, `parse_stmt_prepare_ok`, `parse_binary_row`, `classify(payload, capabilities) -> ServerPacketKind` |
-| `wire.types` | Yetenek bayrakları (`CLIENT_*`), durum bayrakları (`STATUS_*`), `COM_*` işlem kodları, `MY_TYPE_*` alan türü baytları |
+| `wire.types` | Yetenek bayrakları (`CAP_*`), durum bayrakları (`STATUS_*`), `COM_*` işlem kodları, `SPINDLE_CLIENT_FLAGS` |
 
 Bir paket kod çözücü, etiketini okumadan önce en az başlık uzunluğunu
-denetler. Kesilmiş bir başlık için `MyFrameError.FeShort { wanted, available }`
+denetler (`MyFrameError`; `Display`, `Debug`, `PartialEq` ve `Eq` uygular).
+Kesilmiş bir başlık için `MyFrameError.FeShort { wanted, available }`
 ile eşleyin. Etiket başka bir paket türüne ait olduğunda
 `MyFrameError.FeUnexpectedHeader { expected, actual }` her iki iletim
 baytını da taşır.
 
-`SPINDLE_CLIENT_FLAGS` yetenek kümesi şunlar üzerinde anlaşır:
-`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
-| CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB |
-CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
-CLIENT_MULTI_RESULTS`.
+`SPINDLE_CLIENT_FLAGS` yetenek kümesi 11 bayrağın tamamı üzerinde anlaşır:
+`CAP_PROTOCOL_41 | CAP_SECURE_CONNECTION | CAP_PLUGIN_AUTH
+| CAP_PLUGIN_AUTH_LENENC | CAP_CONNECT_WITH_DB |
+CAP_TRANSACTIONS | CAP_LONG_FLAG | CAP_DEPRECATE_EOF |
+CAP_MULTI_RESULTS | CAP_MULTI_STATEMENTS | CAP_LOCAL_FILES`.
 
 ## Yerel bir infile akışla yükleme {#streaming-a-local-infile}
 

@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal là mô-đun yếu nhất trong cây mã nguồn — phép phủ định dấu trên một receiver kiểu số nguyên không điều phối (dispatch) được, và các lỗi phía sau đều bắt nguồn từ đó. bigint đã hoàn chỉnh."
 locale: "vi"
 canonicalId: "stdlib/text"
-canonicalSha256: "7869f8849c9e2082"
+canonicalSha256: "144ee718cd197243"
 slug: "/vi/docs/stdlib/text"
 ---
 
@@ -207,14 +207,15 @@ việc tách một tệp lớn thành các dòng sẽ tốn lại chi phí bộ 
 Receiver là `&self` và tiếp tục được mượn trong suốt vòng đời của trình lặp; chính
 CÁC PHẦN TỬ mới là thứ được sở hữu.
 
-Cả bốn kiểu trình lặp đều triển khai `Iterator`, `IntoIterator`, và
-`FusedIterator`.
+Bốn kiểu trình lặp cốt lõi (`Chars`, `ByteIter`, `CharIndices`, `Lines`)
+triển khai `Iterator`, `IntoIterator`, và `FusedIterator`; `TextMatches`
+và `TextMatchIndices` triển khai `Iterator` và `IntoIterator`.
 
 ### Cắt lát (Slicing) {#slicing}
 
 ```verum
 s.slice(start_byte, end_byte) -> Text          // dải byte
-s.substring(start_char, end_char) -> Text      // dải ký tự
+s.substring(start_byte, end_byte) -> Text      // dải byte (ủy quyền cho slice)
 s.split_at(mid: Int) -> (Text, Text)           // tách theo byte
 ```
 
@@ -408,10 +409,9 @@ vượt quá ngưỡng tràn sẽ làm tròn thành vô cực có dấu.
 `"  +.75tail".to_float()` trả về `0.75`. Cùng đầu vào đó sẽ trả về
 `ParseError` khi gọi `parse_float()`.
 
-`FromStr` được triển khai cho mọi kiểu nguyên thủy: `Int`, `Int8`, `Int16`,
-`Int32`, `Int64`, `Int128`, `UInt8`, `UInt16`, `UInt32`, `UInt64`,
-`UInt128`, `ISize`, `USize`, `Float`, `Float32`, `Float64`, `Bool`,
-và chính `Text`.
+`FromStr` được triển khai cho `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
+`UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
+`Bool`, và chính `Text`.
 
 ### Xây dựng (gia tăng) {#building-incremental}
 
@@ -427,7 +427,7 @@ s += "!";                                      // thông qua AddAssign
 
 ### Bẫy thường gặp {#pitfalls}
 
-- **chỉ số byte ≠ chỉ số ký tự** — `s.find("…") -> Maybe<Int>` trả về
+- **chỉ số byte ≠ chỉ số ký tự** — `s.find(&"…") -> Maybe<Int>` trả về
   độ lệch byte. Cắt lát theo độ lệch ký tự đòi hỏi `byte_index_of_char`
   hoặc `char_indices()`.
 - **Vùng nhớ literal được chia sẻ** — `truncate` tạo vùng lưu trữ sở hữu trước khi
@@ -441,9 +441,9 @@ s += "!";                                      // thông qua AddAssign
 ### Các kiểu lỗi {#error-types}
 
 ```verum
-public type Utf8Error  is { valid_up_to: Int };       // triển khai Display, Debug, Eq
-public type Utf16Error is { index: Int };             // triển khai Display, Debug, Eq
-public type ParseError is { message: Text };          // triển khai Display, Debug, Eq
+public type Utf8Error  is { public valid_up_to: Int }; // triển khai Display, Debug, Eq
+public type Utf16Error is { index: Int };              // triển khai Display, Debug, Eq
+public type ParseError is { public message: Text };    // triển khai Display, Debug, Eq
 ```
 
 ---
@@ -606,7 +606,7 @@ f"{name:.5}"       // cắt ngắn còn 5 ký tự
 ### `WriteError` & `WriteErrorKind` {#writeerror-writeerrorkind}
 
 ```verum
-public type WriteError      is { kind: WriteErrorKind };
+public type WriteError      is { public kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
 implement WriteError {
@@ -629,13 +629,13 @@ public type Sign is Minus | Plus | Space;                 // mặc định Minus
 
 ```verum
 public type FormatSpec is {
-    fill: Char,
-    align: TextAlignment,
-    sign: Sign,
-    width: Maybe<Int>,
-    precision: Maybe<Int>,
-    alternate: Bool,
-    format_type: Maybe<Char>,
+    public fill: Char,
+    public align: TextAlignment,
+    public sign: Sign,
+    public width: Maybe<Int>,
+    public precision: Maybe<Int>,
+    public alternate: Bool,
+    public format_type: Maybe<Char>,
 };
 ```
 
@@ -872,6 +872,7 @@ TextBuilder.default()                      -> TextBuilder
 
 b.push(text: &Text)                        // &mut self
 b.push_char(ch: Char)
+b.push_byte(b: Byte)
 b.push_line(text: &Text)                   // nối thêm text + '\n'
 b.clear()
 b.len()       -> Int
@@ -927,10 +928,10 @@ Năm mô-đun con dưới `core.text.numeric` (xem [`core.text.numeric`](./decim
 
 | Mô-đun | Kiểu | Mục đích |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Độ chính xác cố định (scale 0..=18, hệ số `Int` 64-bit có dấu). Bộ giải mã PG `NUMERIC`. Khối lượng công việc tài chính. |
-| `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Số nguyên có dấu độ chính xác tùy ý (các đoạn cơ số `10^9`, little-endian). |
-| `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Người anh em của Decimal với hệ số BigInt. Scale lên tới 1024. |
-| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | Số học hữu tỷ chính xác ở dạng rút gọn chuẩn tắc (GCD Euclid). |
+| `decimal` | `Decimal` *(riêng tư `coefficient`, `scale`)* | Độ chính xác cố định (scale 0..=18, hệ số `Int` 64-bit có dấu). Bộ giải mã PG `NUMERIC`. Khối lượng công việc tài chính. |
+| `bigint` | `BigInt { public sign: Bool, public digits: List<Int> }` | Số nguyên có dấu độ chính xác tùy ý (các đoạn cơ số `10^9`, little-endian). |
+| `bigdecimal` | `BigDecimal` *(riêng tư `coefficient`, `scale`)* | Người anh em của Decimal với hệ số BigInt. Scale lên tới 1024. |
+| `rational` | `Rational` *(riêng tư `numerator`, `denominator`)* | Số học hữu tỷ chính xác ở dạng rút gọn chuẩn tắc (GCD Euclid). |
 | `modular` | (các hàm tự do) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
 
 Mức độ bao phủ giao thức chuẩn trên `core.text.numeric`:

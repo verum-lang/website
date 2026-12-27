@@ -7,7 +7,7 @@ status_detail: "インタプリタ適合性テストは core-tests/shell/escape�
 slug: "/ja/docs/stdlib/shell"
 locale: "ja"
 canonicalId: "stdlib/shell"
-canonicalSha256: "0bc95e8498cf39ab"
+canonicalSha256: "86e93decf5e84082"
 ---
 
 # `core.shell` — 型付きシェルスクリプト {#core-shell-typed-shell-scripting}
@@ -59,7 +59,7 @@ async fn main() -> Result<(), ShellError> {
 | `core.shell.command` | `ShellCommand`（`sh#"..."` リテラルの値型） |
 | `core.shell.exec` | `sh`、`sh_check`、`sh_with_cancel`、`run`、`run_with_cancel`、`sh_in`、`sh_check_in`、`sh_with_cancel_in`、`run_in`、`run_with_cancel_in` |
 | `core.shell.executor` | `Executor`、`ShellRetryPolicy` |
-| `core.shell.result` | `ShellResult`、`ShellError`、`ExitStatus`、`ShellLinesIter` |
+| `core.shell.result` | `ShellResult`、`ShellError`（`core.shell.*` により再エクスポート）；`ExitStatus` と `ShellLinesIter` は `core.shell.result` から直接マウント |
 | `core.shell.escape` | `ShellFlavour`、`ShellEscape`、`ShellRaw`、`Escaper`、`default_flavour`、`shell_join`、`shell_join_for`、`validate_sh` |
 | `core.shell.context` | `ShellContext`、`ShellContextGuard`、`MockLayer`、`MockResponse`、`current_shell_context`、`push_shell_context`、`pop_shell_context`、`set_shell_context`、`reset_shell_context`、`with_shell_context`、`cd`、`set_env`、`cwd` |
 | `core.shell.permissions` | `PermissionSet`、`PermissionKind`、`parse_frontmatter` |
@@ -92,7 +92,7 @@ async fn main() -> Result<(), ShellError> {
 | `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | `<shell> -c` 経由でコマンドテキストを実行し、stdout、stderr、終了ステータスを捕捉します。ディスパッチエラー時は終了コード `255` の合成結果を生成します。 |
 | `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | `<shell> -c` 経由でコマンドテキストを実行し、ディスパッチエラーを `Result.Err` として返します。終了した子プロセスは終了ステータスを保持します（非ゼロ終了を拒否するには `.ok()?` を呼び出します）。 |
 | `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | シェル解釈を行わずに `args: List<Text>` を渡して直接 exec します。 |
-| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | キャンセル可能なシェル実行。`SIGTERM` を送信し、`grace`（`0` はデフォルト 5 秒）経過後に `SIGKILL` を送信します。 |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | キャンセル可能なシェル実行。`SIGTERM` を送信し、`grace: Duration`（`Duration.zero()` はデフォルト 5 秒）経過後に `SIGKILL` を送信します。 |
 | `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | 同一の猶予時間終了処理を伴うキャンセル可能な直接 exec。 |
 
 ### `ShellResult` と `ShellError`（`core.shell.result`） {#shellresult-and-shellerror-core-shell-result}
@@ -151,7 +151,7 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 
 | 型 / 関数 | サーフェス | 役割 |
 | --- | --- | --- |
-| `ShellFlavour` | `Posix`、`Fish`、`Cmd`、`PowerShell`、`default_flavour()`（Linux/macOS では `Posix`、Windows では `Cmd`） | ターゲットシェルのクォート規則を選択 |
+| `ShellFlavour` | `Posix`、`Fish`、`Cmd`、`PowerShell`（`Clone`、`PartialEq`、`Eq`、`Debug`）；`default_flavour()`（Linux/macOS では `Posix`、Windows では `Cmd`） | ターゲットシェルのクォート規則を選択 |
 | `ShellEscape` | `fn shell_quote(&self, flavour: ShellFlavour) -> Text` を持つプロトコル。組み込み実装：`Text`、`Int`、`Bool`、`&T`、`List<T>`（スペース結合）、`Maybe<T>`（`None` では `""`）、`ShellRaw`。 | `sh#"..."` 内の `${expr}` に要求される境界 |
 | `ShellRaw` | `ShellRaw.new(s: Text)`（`@unsafe_required`） | `$unsafe{...}` を支える逐語的・非クォートのオプトアウト |
 | `Escaper` | `quote_for(&s, flavour)`、`posix(&s)`、`posix_safe_unquoted(&s)`、`single_quote(&s)`、`fish(&s)`、`powershell(&s)`、`cmd_exe(&s)` | 方言ごとのシングルパス純粋クォート処理 |
@@ -163,14 +163,14 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 ```verum
 let pipe = pipeline()
     .with_command("cat metrics.txt")
-    .with_filter(|line| !line.starts_with("#"))
+    .with_filter(|line| !line.starts_with(&"#"))
     .with_map(|line| line.trim().to_text())
     .with_take(10);
 
 let result = pipe.run().await?;
 ```
 
-`pipeline()` は、交互に配置された `Command` ステージと行ステージ（`with_map`、`with_filter`、`with_take`、`with_drop`、`with_transducer`）を正確な宣言順で実行する `Pipeline<Text, Text>` を返します。連続する `Command` ステージはシェルパイプで結合され、行ステージは宣言された位置で実行されて、ノンブロッキングのバックプレッシャ制御、早期終了（broken-pipe）処理、およびキャンセルサポートを伴いながら、変換された出力を後続コマンドの stdin へストリーミングします。コマンドのみのパイプラインは直接実行され、終了ステータス、stderr、および生のバイト列をそのまま保持します。
+`pipeline()` は、交互に配置された `Command` ステージと行ステージ（`with_map`、`with_filter`、`with_take`、`with_drop`、`with_transducer`）を正確な宣言順で実行する `Pipeline<Text, Text>`（`len(&self) -> Int` がステージ数を報告）を返します。連続する `Command` ステージはシェルパイプで結合され、行ステージは宣言された位置で実行されて、ノンブロッキングのバックプレッシャ制御、早期終了（broken-pipe）処理、およびキャンセルサポートを伴いながら、変換された出力を後続コマンドの stdin へストリーミングします。コマンドのみのパイプラインは直接実行され、終了ステータス、stderr、および生のバイト列をそのまま保持します。
 
 パイプラインは `run()`、`run_in(&ctx)`、`run_with_cancel(&token, grace)`、または `run_with_cancel_in(&ctx, &token, grace)` で実行します。アクティブまたは明示的な `ShellContext` の権限および環境境界がすべてのステージにわたって保持されます。
 
@@ -299,7 +299,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | 行ごとのリテラル置換 |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | 空白または明示的セパレータによる 0 始まりフィールド抽出（欠落時は `""`） |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | 辞書式ソートおよび連続重複除去 |
-| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | 行数、単語数、バイト数のカウント |
+| `wc` / `Counts` | `(&Text) -> Counts` *（非公開 `lines`、`words`、`bytes` フィールド）* | 行数、単語数、バイト数のカウント |
 | `column_format` | `(&List<List<Text>>) -> Text` | 自動幅スペースパディング表形式フォーマッタ |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | パイプライン互換のトランスデューサラッパー |
 
@@ -312,7 +312,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `ShellFd` | `from_file(File)`、`unsafe from_raw(Int)`、`as_raw()`、`close()`、`is_closed()` | 基盤となる `File` 記述子を閉じます |
 | `TempFile` | `new()`、`new_in(&PathBuf)`、`path()`、`file()`、`persist() -> PathBuf` | 永続化されていない限りハンドルを閉じてファイルを unlink します |
 | `FileLock` | `lock_exclusive(&Path)`、`lock_shared(&Path)`、`try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`、`release()`、`LockKind`（`Shared`、`Exclusive`） | アドバイザリファイル全体ロックを解放してファイルを閉じます |
-| `SharedFd` | `new(ShellFd)`、`clone()`、`as_raw()`、`is_unique()` | 最後のクローンがドロップされたときに記述子を閉じます |
+| `SharedFd` | `new(ShellFd)`、固有メソッド `clone(&self) -> SharedFd`（`Clone` プロトコルではない）、`as_raw()`、`is_unique()` | 最後のクローンがドロップされたときに記述子を閉じます |
 
 ```verum
 {
@@ -410,7 +410,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
     // 明示的なコンテキストディスパッチ（サブプロセスは起動されない）:
     let status = sh_check_in(&ctx, &"git status").await?.ok()?;
-    assert(status.stdout().contains("On branch main"));
+    assert(status.stdout().contains(&"On branch main"));
 
     // または、ネストしたヘルパーがモックを継承するようスコープ付き環境スタックにインストール:
     let _guard = ShellContextGuard.enter(ctx);
@@ -438,7 +438,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
 ### 有界行ストリーミング（`core.shell.stream`） {#bounded-line-streaming-core-shell-stream}
 
-`stream_lines_bounded(&command, config).await` は `LineStream`（`receiver: Receiver<Result<Text, ShellError>>`、`job: JobHandle`、メソッド `collect()` と `for_each(f)`）を返します。`StreamConfig.default()` は `buffer = 256`、`on_overflow = OverflowPolicy.Block`、`read_chunk = 8192`、`max_memory = 16 MiB` を設定します。プリセット `StreamConfig.lossy(cap)`（`DropOldest`）および `StreamConfig.sampled(cap, interval)`（`Sample(interval)`）、さらに `OverflowPolicy.DropNewest` と `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` がバックプレッシャーを制御します。`stream_lines(&command)` はこれを `max_memory = 0` の非同期ジェネレータとしてラップします。
+`stream_lines_bounded(&command, config).await` は `LineStream`（`receiver: Receiver<Result<Text, ShellError>>`、`job: JobHandle`、メソッド `collect()` と `for_each(f)`）を返します。`StreamConfig` はフィールドを非公開のまま保持します。`StreamConfig.default()` は `buffer = 256`、`on_overflow = OverflowPolicy.Block`、`read_chunk = 8192`、`max_memory = 16 MiB` を設定します。プリセット `StreamConfig.lossy(cap)`（`DropOldest`）および `StreamConfig.sampled(cap, interval)`（`Sample(interval)`）、さらに `OverflowPolicy.DropNewest` と `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` がバックプレッシャーを制御します。`stream_lines(&command)` はこれを `max_memory = 0` の非同期ジェネレータとしてラップします。
 
 ## 対話プロンプト、プログレス、およびシグナル（`interactive`、`progress`、`signal`） {#interactive-prompts-progress-and-signals-interactive-progress-signal}
 
@@ -484,7 +484,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `PortNumber` | `parse(n)` — `1..=65535` の整数 | `as_int()` |
 | `HostName` | `parse(s)` — RFC-1123 ホスト名、253 文字以下 | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3〜63 文字の小文字・数字・ドット・ハイフン、`..` なし | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` パス、および `PortNumber` を結合 | レコードフィールド |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` パス、および `timeout: PortNumber` を結合 | 非公開フィールド |
 
 ## スクリプトヘルパー（`core.shell.script`） {#script}
 

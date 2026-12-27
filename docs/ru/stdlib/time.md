@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят для duration_parse, system_time, rfc3339 и cron (stable); duration и julian имеют статус partial; instant, stopwatch и mod содержат наборы тестов со статусом unverified в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/ru/docs/stdlib/time"
 ---
 
@@ -149,7 +149,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // о чём уже сообщает `checked_div`.
 ```
 
-Реализует протоколы `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Реализует `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Default`, `Clone`, `Copy`, `Hash`, `Debug` и `Display` (а также открывает поле `public nanos: Int` и константы масштаба единиц `NANOS_PER_MICRO`, `NANOS_PER_MILLI`, `NANOS_PER_SEC`, `NANOS_PER_MIN`, `NANOS_PER_HOUR`, `MILLIS_PER_SEC`, `MICROS_PER_SEC`).
 Все чистые конструкторы `Duration`, методы доступа к единицам измерения, `is_zero()` и арифметические методы `checked_*` / `saturating_*` объявлены как `pure fn`, поэтому они напрямую компонуются внутри синхронных комбинаторов, таких как `Maybe.and_then`, не вызывая ошибки ограничения `excludes {Async}`.
 
 ---
@@ -168,9 +168,12 @@ i.saturating_duration_since(earlier) -> Duration  // ноль, если i < earl
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // сравнение
 ```
+
+`Instant` реализует `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Clone`, `Copy`,
+`Hash`, `Debug` и `Display` (плюс `Sub<Instant, Output = Duration>`).
 
 Подключите `core.base.protocols.Ord`, чтобы сравнивать два момента времени через `cmp`. Для `early = Instant.from_nanos(17)` и `late = Instant.from_nanos(43)` вызов `early.cmp(&late)` возвращает `Ordering.Less`. Перестановка аргументов возвращает `Ordering.Greater`. Сравнение момента времени с самим собой возвращает `Ordering.Equal`.
 
@@ -375,7 +378,7 @@ let s = format_utc(t.unix_seconds, t.nanos);
 let tz = format_with_offset(t.unix_seconds, 0, 180);  // +03:00
 ```
 
-Полная грамматика RFC 3339 с календарной арифметикой Ховарда Хиннанта `civil-from-days` (без внешней зависимости от математических интринсиков). Регистронезависимые разделители `T` / `Z`, допуск пробела вместо `T`, дробные секунды с наносекундной точностью (дополняются или усекаются до 9 цифр), сохранение смещения при разборе и его применение для сдвига `unix_seconds` в истинный UTC. Вышедшие за допустимый диапазон поля типизируются как `Rfc3339Error.OutOfRange`. Високосные секунды `:60` до 2012 года принимаются при разборе и схлопываются в `:59` в значении unix-секунд.
+Полная грамматика RFC 3339 с календарной арифметикой Ховарда Хиннанта `civil-from-days` (без внешней зависимости от математических интринсиков). Регистронезависимые разделители `T` / `Z`, допуск пробела вместо `T`, дробные секунды с наносекундной точностью (дополняются или усекаются до 9 цифр), сохранение смещения при разборе и его применение для сдвига `unix_seconds` в истинный UTC. `core.time.rfc3339` также экспортирует `format_utc_with_nanos`, `format_iso8601_basic`, `now_utc`, `add_seconds` и `diff_seconds`. `Rfc3339Time` выводит `Eq`, `Clone` и `Debug`, а `Rfc3339Error` (`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`) реализует `Display`, `Debug`, `PartialEq` и `Eq`. Високосные секунды `:60` до 2012 года принимаются при разборе и схлопываются в `:59` в значении unix-секунд.
 
 ## `cron` — вычислитель выражений crontab {#cron-crontab-expression-evaluator}
 
@@ -438,7 +441,7 @@ let i: Duration = duration_parse.parse(&Text.from("PT1H30M"))?;     // ISO 8601
 | дни | `d` | `7d` |
 | недели | `w` | `1w` |
 
-Используется в конфигурационных файлах (`timeout = "30s"`), флагах CLI (`--interval 5m`) и API планировщиков. Опечатки проявляются как `DurationParseError.UnknownUnit`, а не тихое значение по умолчанию.
+Используется в конфигурационных файлах (`timeout = "30s"`), флагах CLI (`--interval 5m`) и API планировщиков. Входные строки длиннее `MAX_DURATION_INPUT_BYTES` (`256`) отклоняются до разбора. `DurationParseError` (`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`) реализует `Display`, `Debug`, `PartialEq` и `Eq`; опечатки проявляются как `DurationParseError.UnknownUnit`, а не тихое значение по умолчанию.
 
 ## `julian` — Юлианский день ↔ Unix / Григорианский календарь {#julian-julian-day-unix-gregorian}
 
@@ -455,6 +458,7 @@ mount core.time.julian;
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | База модифицированного юлианского дня (1858-11-17) |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | Целочисленные масштабы суток (`SECS_PER_DAY_F`, `MILLIS_PER_DAY_F` для `Float64`) |
 
 ### Интерфейс преобразований {#conversion-surface}
 

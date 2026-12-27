@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cincin 5 (domain). SCRAM-SHA-256 memiliki cakupan regresi di core-tests/database/postgres/auth/scram; rangkaian wire, pool, replikasi, dan migrasi masih belum terverifikasi dalam inventaris, dengan alur kueri/autentikasi teks biasa interpreter divalidasi secara terpisah."
 locale: "id"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "abc8815027a8661d"
+canonicalSha256: "394f3514557fe8da"
 slug: "/id/docs/stdlib/database-postgres"
 ---
 
@@ -173,9 +173,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-Pembangun `PgTxOpts` memilih isolasi + mode akses + DEFERRABLE:
+`PgTxOpts` menjaga bidang-bidangnya tetap privat dan membangun opsi transaksi melalui `pg_tx_opts_default()`, `.with_isolation(...)`, `.with_mode(...)`, dan `.with_deferrable(...)`:
 
-| Bidang | Nilai |
+| Opsi | Nilai |
 |---|---|
 | `isolation: PgTxKind` | `PgTkReadCommitted` (bawaan), `PgTkRepeatableRead`, `PgTkSerializable` |
 | `mode: PgAccessMode` | `PgAmReadWrite` (bawaan), `PgAmReadOnly` |
@@ -231,17 +231,15 @@ conn.listen(&"orders_channel")?;
 // Terbitkan (meloloskan tanda kutip tunggal pada payload sesuai standar SQL).
 conn.notify(&"orders_channel", &"order_id=42")?;
 
-// Kuras semua notifikasi yang tertunda.
+// Kuras semua entri NotificationResponse tingkat wire yang tertunda.
 let pending = conn.take_notifications();
-for n in pending.iter() {
-    let _channel = &n.channel;
-    let _payload = &n.payload;
-    let _sender_pid = n.process_id;
-}
+let _pending_count = pending.len();
 
-// Blokir hingga setidaknya satu tiba.
+// Blokir hingga setidaknya satu notifikasi tiba pada koneksi.
 let batch = conn.wait_for_notification()?;
 ```
+
+`NotificationResponse` adalah frame wire internal (bidang-bidangnya bersifat privat dan pengaksesnya bercakupan ke `core.database.postgres`). Untuk pub/sub tingkat aplikasi dengan bidang publik `channel`, `payload`, dan `sender_pid` pada `Notification`, gunakan `core.database.postgres.notify.NotifyDispatcher` / `NotificationStream` (sinkron) atau `connect_listener_async` / `AsyncPgListener` (asinkron, lihat [Listener asinkron dan cadangan dasar](#asynchronous-listeners-and-base-backups)).
 
 Implementasi: `read_message` melakukan demultipleksing otomatis terhadap frame
 `BmNotification(...)` ke dalam `conn.notifications` setiap kali server mendorongnya
@@ -366,8 +364,6 @@ tidak pernah tersangkut pada OID yang eksotis.
 | `INTERVAL`         | ✓      | ✓      | Tupel tiga (bulan, hari, µs). |
 | `JSON` / `JSONB`   | ✓      | ✓      | Byte versi JSONB dipertahankan. |
 | `INET` / `CIDR`    | ✓      | ✓      | Byte keluarga + prefiks. |
-| `MACADDR` / `MACADDR8` | ✓  | ✓      | 6 / 8 byte. |
-| `BIT` / `VARBIT`   | ✓      | ✓      | Diawali panjang. |
 | **`NUMERIC`**      | ✓      | ✓      | Jalur cepat bilangan bulat ditambah encoder biner `Decimal` / `BigDecimal` / teks. |
 | **`tsvector`**     | ✓      | —      | Decode biner; encode di sisi server melalui `to_tsvector`. |
 | **`composite` / `record`** | ✓ | ✓  | `(type_oid, ArenaSlice)` per bidang melalui `decode_composite` / `encode_composite`. |
@@ -410,7 +406,7 @@ Panggil `decode_composite(&slice, &arena)` untuk membaca rekaman biner. Nilai te
 
 `encode_composite(buf, arena, fields)` menulis urutan bidang ke `ArenaWireBuf` melalui `SpindleArena` mutabel.
 
-Untuk akses bertipe, `decode_composite_at` menghasilkan `TvComposite`. Metode `arity()` dan `field_at(index)` miliknya mengekspos bidang dalam urutan deklarasi PostgreSQL. Setiap bidang mempertahankan OID tipe wire-nya bahkan ketika nilainya adalah SQL NULL.
+Untuk akses bertipe, `decode_composite_at` mengembalikan `Result<TypedValue, DbError>` yang membungkus `TypedValue.TvComposite(TypedComposite)`. Metode `arity()` dan `field_at(index)` milik `TypedComposite` di dalamnya mengekspos bidang dalam urutan deklarasi PostgreSQL. Setiap bidang mempertahankan OID tipe wire-nya bahkan ketika nilainya adalah SQL NULL.
 
 Gunakan `populate_from_pg_type` bersama koneksi dan `CompositeRegistry` untuk mencari bidang berdasarkan nama. Koneksi asinkron menggunakan `populate_from_pg_type_async`. Nama tipe tanpa kualifikasi mengikuti jalur pencarian koneksi. Pengidentifikasi berkualifikasi skema dan bertanda kutip mengikuti sintaks nama tipe PostgreSQL. Satu kueri katalog membaca tipe yang terlihat dan bidang-bidangnya yang terurut, termasuk tata letak kosong dari komposit dengan nol atribut. Driver mendaftarkan snapshot setelah mendekode setiap baris.
 
@@ -480,10 +476,10 @@ Kesebelas getter bertipe:
 
 Ditambah introspeksi: `column_count()`, `column_index(name) -> Maybe<Int>`,
 `is_null(name) -> Bool`, `PgRow.new(description, values)` untuk penyambungan
-adapter. Galat melalui `DbError.DecodeFailed { fault: DecodeFault {
+adapter (`PgRow` menurunkan `Clone` dan `Debug`). Galat melalui `DbError.DecodeFailed { fault: DecodeFault {
 column_index, column_name, expected_type, found_oid, detail } }` untuk
-ketidakcocokan keluarga-tipe; `DbError.Adapter("PG_ROW_COL_NOT_FOUND")` untuk
-nama kolom yang tidak dikenal.
+ketidakcocokan keluarga-tipe, dan `DbError.Adapter(AdapterSpecific)` dengan kode adapter
+`PG_ROW_COL_NOT_FOUND` untuk nama kolom yang tidak dikenal.
 
 **Disiplin NULL.** `get_X` menghasilkan galat ketika kolom bernilai SQL-NULL;
 `get_X_opt` mengembalikan `Result.Ok(Maybe.None)`. Pemanggil yang melakukan kueri kolom nullable
@@ -533,9 +529,10 @@ biasanya dibangun melalui konstruktor `Tv*` dari
 bagian parameter frame Bind.
 
 **Proyeksi hasil.** Setiap sel dari `List<List<TypedValue>>` milik
-`execute_prepared_typed` dipetakan ke `WireValue` berformat TEXT melalui
-pembantu `typed_row_to_wire_values`, sehingga jalur dekode-TEXT fasad Row
-menangani set hasil simple-query dan prepared-statement-typed secara seragam.
+`execute_prepared_typed` disandikan menjadi `WireValue` berformat biner
+(`WireFormat.FmtBinary`) melalui `core.database.postgres.wire.typed.encode_result_cells`,
+dengan mempertahankan SQL NULL sehingga `PgRow` menangani baik hasil TEXT simple-query maupun
+hasil biner prepared-statement melalui getter berpemeriksaan-OID terpadunya.
 
 ## Listener asinkron dan cadangan dasar {#asynchronous-listeners-and-base-backups}
 

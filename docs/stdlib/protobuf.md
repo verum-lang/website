@@ -207,8 +207,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -219,8 +219,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(none)* | Input ended mid-tag, mid-varint, or mid-fixed field. |
 | `VarintOverflow` | *(none)* | Varint exceeded 10 bytes or carried invalid high bits in the 10th byte. |
 | `InvalidWireType` | `(UInt8)` | Tag's low 3 bits were outside `{0, 1, 2, 3, 4, 5}` (specifically `6` or `7`). |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(package-scoped `public(in super)`)* | Length-delimited payload extends past remaining buffer bytes. |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(package-scoped `public(in super)`)* | Declared length exceeds `MAX_LENGTH_DELIM` (32 MiB) or `Int.MAX`. |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | Length-delimited payload extends past remaining buffer bytes. |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | Declared length exceeds `MAX_LENGTH_DELIM` (32 MiB) or `Int.MAX`. |
 | `InvalidUtf8` | *(none)* | `read_string` encountered invalid UTF-8 bytes. |
 | `InvalidFieldNumber` | `(UInt64)` | Tag decoded to reserved field number `0`. |
 | `UnsupportedGroup` | *(none)* | Deprecated proto2 group wire type `3` or `4`. |

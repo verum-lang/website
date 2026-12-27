@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal 是目前樹狀結構中最薄弱的模組——對整數接收者取負號無法正確分派，其下游的失敗皆源自於此。bigint 則已完整。"
 locale: "zh-tw"
 canonicalId: "stdlib/text"
-canonicalSha256: "7869f8849c9e2082"
+canonicalSha256: "144ee718cd197243"
 slug: "/zh-tw/docs/stdlib/text"
 ---
 
@@ -178,13 +178,13 @@ for _ in hay.matches(&"bc") { … }  // 執行零次
 
 `lines`、`matches` 與 `match_indices` 產生的是具備所有權的 `Text`，而非 `&Text`——`Lines.next` 回傳的是 `Maybe<Text>`。每一行都是一次全新的記憶體配置，因此將大型檔案分割為行時，會付出相當於整份檔案大小的額外配置成本。接收者為 `&self`，在疊代器生命週期內會保持借用狀態；具備所有權的是疊代產出的**項目（items）**。
 
-這四種疊代器型別皆實作了 `Iterator`、`IntoIterator` 與 `FusedIterator`。
+這四種核心疊代器型別（`Chars`、`ByteIter`、`CharIndices`、`Lines`）皆實作了 `Iterator`、`IntoIterator` 與 `FusedIterator`；`TextMatches` 與 `TextMatchIndices` 則實作了 `Iterator` 與 `IntoIterator`。
 
 ### 切片 {#slicing}
 
 ```verum
 s.slice(start_byte, end_byte) -> Text          // 位元組範圍
-s.substring(start_char, end_char) -> Text      // 字元範圍
+s.substring(start_byte, end_byte) -> Text      // 位元組範圍（委派給 slice）
 s.split_at(mid: Int) -> (Text, Text)           // 位元組分割
 ```
 
@@ -361,7 +361,7 @@ s.encode_utf16() -> List<Int>
 
 `to_float()` 會在略過前導空白後讀取十進位前綴。例如，`"  +.75tail".to_float()` 會回傳 `0.75`。相同的輸入在 `parse_float()` 下則會回傳 `ParseError`。
 
-所有基礎型別皆實作了 `FromStr`：`Int`、`Int8`、`Int16`、`Int32`、`Int64`、`Int128`、`UInt8`、`UInt16`、`UInt32`、`UInt64`、`UInt128`、`ISize`、`USize`、`Float`、`Float32`、`Float64`、`Bool` 與 `Text` 本身。
+`FromStr` 已為以下型別實作：`Int`、`Int8`、`Int16`、`Int32`、`Int128`、`UInt8`、`UInt16`、`UInt32`、`UInt64`、`UInt128`、`Float`、`Float32`、`Bool` 與 `Text` 本身。
 
 ### 建構（漸進式） {#building-incremental}
 
@@ -377,16 +377,16 @@ s += "!";                                      // 透過 AddAssign
 
 ### 常見陷阱 {#pitfalls}
 
-- **位元組索引 ≠ 字元索引** — `s.find("…") -> Maybe<Int>` 回傳的是位元組偏移量。若要依字元偏移量切片，請搭配 `byte_index_of_char` 或 `char_indices()`。
+- **位元組索引 ≠ 字元索引** — `s.find(&"…") -> Maybe<Int>` 回傳的是位元組偏移量。若要依字元偏移量切片，請搭配 `byte_index_of_char` 或 `char_indices()`。
 - **常值儲存空間是共用的** — `truncate` 在縮短由常值支援的值之前，會先建立具備所有權的儲存空間。它會保留 UTF-8 字元邊界並拒絕負長度。`clear` 使用相同的截斷操作。
 - **在可變 Text 上插入／彈出** — 涉及對 `&mut Char` 解參考的字元插入與移除方法，在某些分派路徑上有已知限制；在漸進式建構字串時，建議優先使用 `TextBuilder` 或基於切片的建構方式。
 
 ### 錯誤型別 {#error-types}
 
 ```verum
-public type Utf8Error  is { valid_up_to: Int };       // 實作 Display、Debug、Eq
-public type Utf16Error is { index: Int };             // 實作 Display、Debug、Eq
-public type ParseError is { message: Text };          // 實作 Display、Debug、Eq
+public type Utf8Error  is { public valid_up_to: Int }; // 實作 Display、Debug、Eq
+public type Utf16Error is { index: Int };              // 實作 Display、Debug、Eq
+public type ParseError is { public message: Text };    // 實作 Display、Debug、Eq
 ```
 
 ---
@@ -542,7 +542,7 @@ f"{name:.5}"       // 截斷至 5 個字元
 ### `WriteError` 與 `WriteErrorKind` {#writeerror-writeerrorkind}
 
 ```verum
-public type WriteError      is { kind: WriteErrorKind };
+public type WriteError      is { public kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
 implement WriteError {
@@ -565,13 +565,13 @@ public type Sign is Minus | Plus | Space;                 // 預設 Minus
 
 ```verum
 public type FormatSpec is {
-    fill: Char,
-    align: TextAlignment,
-    sign: Sign,
-    width: Maybe<Int>,
-    precision: Maybe<Int>,
-    alternate: Bool,
-    format_type: Maybe<Char>,
+    public fill: Char,
+    public align: TextAlignment,
+    public sign: Sign,
+    public width: Maybe<Int>,
+    public precision: Maybe<Int>,
+    public alternate: Bool,
+    public format_type: Maybe<Char>,
 };
 ```
 
@@ -790,6 +790,7 @@ TextBuilder.default()                      -> TextBuilder
 
 b.push(text: &Text)                        // &mut self
 b.push_char(ch: Char)
+b.push_byte(b: Byte)
 b.push_line(text: &Text)                   // 附加 text + '\n'
 b.clear()
 b.len()       -> Int
@@ -841,10 +842,10 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 | 模組 | 型別 | 用途 |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | 定點數（小數位數 0..=18，64 位元有號 `Int` 係數）。PG `NUMERIC` 編解碼器。金融運算負載。 |
-| `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | 任意精度帶符號整數（以 `10^9` 為基底的區塊，小端序）。 |
-| `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | 使用 BigInt 係數的 Decimal 姊妹型別。小數位數最高可達 1024。 |
-| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | 以標準約分形式（歐幾里得最大公因數）表示的精確有理數算術。 |
+| `decimal` | `Decimal` *（私有 `coefficient`、`scale`）* | 定點數（小數位數 0..=18，64 位元有號 `Int` 係數）。PG `NUMERIC` 編解碼器。金融運算負載。 |
+| `bigint` | `BigInt { public sign: Bool, public digits: List<Int> }` | 任意精度帶符號整數（以 `10^9` 為基底的區塊，小端序）。 |
+| `bigdecimal` | `BigDecimal` *（私有 `coefficient`、`scale`）* | 使用 BigInt 係數的 Decimal 姊妹型別。小數位數最高可達 1024。 |
+| `rational` | `Rational` *（私有 `numerator`、`denominator`）* | 以標準約分形式（歐幾里得最大公因數）表示的精確有理數算術。 |
 | `modular` | （自由函式） | gcd、lcm、ext_gcd、mod_pow、mod_inverse、mod_sqrt、is_probable_prime、crt、crt2 |
 
 `core.text.numeric` 整體的標準協定涵蓋範圍：

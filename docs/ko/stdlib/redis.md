@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol은 RESP3 와이어 타입 및 RespError에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, pubsub, stream, transaction 및 라이브 TCP 클라이언트 스위트는 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/redis"
-canonicalSha256: "00998e0369250243"
+canonicalSha256: "eb91aa4ab858315a"
 slug: "/ko/docs/stdlib/redis"
 ---
 
@@ -123,7 +123,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ## 타입 지정 명령어 (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
-`core.redis.commands`의 모든 46개 명령어 함수는 `client: &RedisClient`를 첫 번째 매개변수로 받고 `Result<T, RedisError>`를 반환하는 `pub async fn`입니다. 바이너리 안전 변경 연산은 `&[Byte]` 또는 `&[List<Byte>]`를 받으며 `exec_bytes`를 통해 라우팅됩니다.
+`core.redis.commands`의 모든 46개 명령어 함수는 `client: &RedisClient`를 첫 번째 매개변수로 받고 `Result<T, RedisError>`를 반환하는 `pub async fn`입니다. 바이너리 안전 변경 연산은 `&[Byte]`, `&[List<Byte>]` 또는 `&[(Text, List<Byte>)]`(`mset`용)를 받으며 `exec_bytes`를 통해 라우팅됩니다.
 
 ### 문자열 (16개 함수) {#strings-16-functions}
 
@@ -208,7 +208,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ## Redis 스트림 (`core.redis.stream`) {#redis-streams-core-redis-stream}
 
-`StreamEntry`는 `Eq`, `Clone` 및 `Debug`를 파생하며 `id`와 `fields`를 비공개로 유지하고 읽기 전용 접근자를 노출합니다:
+`StreamEntry`는 `Eq`, `Clone` 및 `Debug`를 파생하며 공개 `id: Text` 및 `fields: List<(Text, List<Byte>)>` 필드를 선언하고 읽기 전용 접근자도 노출합니다:
 
 - `entry.id(&self) -> &Text` — 서버가 할당한 스트림 ID(예: `"1700000000000-0"`).
 - `entry.fields(&self) -> &List<(Text, List<Byte>)>` — 삽입 순서의 필드/값 쌍.
@@ -263,12 +263,12 @@ async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
 ```verum
 @derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message { channel: Text, payload: List<Byte> }
-    | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed { channel: Text, total_subscriptions: Int }
-    | Unsubscribed { channel: Text, total_subscriptions: Int }
-    | PSubscribed { pattern: Text, total_subscriptions: Int }
-    | PUnsubscribed { pattern: Text, total_subscriptions: Int };
+    | Message { public channel: Text, public payload: List<Byte> }
+    | PMessage { public pattern: Text, public channel: Text, public payload: List<Byte> }
+    | Subscribed { public channel: Text, public total_subscriptions: Int }
+    | Unsubscribed { public channel: Text, public total_subscriptions: Int }
+    | PSubscribed { public pattern: Text, public total_subscriptions: Int }
+    | PUnsubscribed { public pattern: Text, public total_subscriptions: Int };
 
 pub async fn publish(
     client:  &RedisClient,
@@ -316,12 +316,12 @@ pub async fn run_simple(
 
 ## RESP2 / RESP3 와이어 코덱 (`core.redis.protocol`) {#resp2-resp3-wire-codec-core-redis-protocol}
 
-`core.redis.protocol`은 16가지 모든 RESP2/RESP3 프레임 형태를 `RespValue`(`@derive(PartialEq, Clone, Debug)`)로 모델링합니다: `SimpleString(Text)`, `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`, `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`, `BigNumber(Text)`, `BulkError { code: Text, message: Text }`, `VerbatimString { format: Text, content: Text }`, `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`, `Push(List<RespValue>)`, 및 `Nil_`.
+`core.redis.protocol`은 16가지 모든 RESP2/RESP3 프레임 형태를 `RespValue`(`@derive(PartialEq, Clone, Debug)`)로 모델링합니다: `SimpleString(Text)`, `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`, `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`, `BigNumber(Text)`, `BulkError { public code: Text, public message: Text }`, `VerbatimString { public format: Text, public content: Text }`, `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`, `Push(List<RespValue>)`, 및 `Nil_`.
 
 `Error_`와 `Nil_`은 프렐류드 충돌을 피하기 위해 뒤에 밑줄이 붙습니다. `NullBulk`(`$-1\r\n`), `NullArray`(`*-1\r\n`) 및 `Nil_`(`_\r\n`)은 빈 `BulkString` / `Array`와 구별됩니다.
 
 - **인코딩:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
-- **디코딩:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, 및 `Cursor.remaining_bytes(&self) -> List<Byte>`. 중첩 깊이는 64로, 벌크 문자열은 512 MiB로 제한됩니다.
+- **디코딩:** `cursor_new(bytes: List<Byte>) -> Cursor`(`Cursor`는 `Clone`과 `Debug`를 파생함), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, 및 `Cursor.remaining_bytes(&self) -> List<Byte>`. 중첩 깊이는 64로, 벌크 문자열은 512 MiB로 제한됩니다.
 - **`RespError` (8개 배리언트, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## 상태 {#status}

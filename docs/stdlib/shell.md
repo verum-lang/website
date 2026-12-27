@@ -56,7 +56,7 @@ async fn main() -> Result<(), ShellError> {
 | `core.shell.command` | `ShellCommand` (the value type of `sh#"..."` literals) |
 | `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
-| `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
+| `core.shell.result` | `ShellResult`, `ShellError` (re-exported by `core.shell.*`); mount `ExitStatus` and `ShellLinesIter` directly from `core.shell.result` |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
 | `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
@@ -89,7 +89,7 @@ The standard dispatchers resolve the active `ShellContext` from the scoped conte
 | `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | Runs command text via `<shell> -c`; captures stdout, stderr, and exit status. Dispatch errors yield a synthesized result with exit code `255`. |
 | `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | Runs command text via `<shell> -c`; surfaces dispatch errors as `Result.Err`. A completed child retains its exit status (call `.ok()?` to reject nonzero exits). |
 | `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | Direct exec passing `args: List<Text>` without shell interpretation. |
-| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Cancellable shell execution; sends `SIGTERM` and after `grace` (`0` uses 5 s default) sends `SIGKILL`. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Cancellable shell execution; sends `SIGTERM` and after `grace: Duration` (`Duration.zero()` uses 5 s default) sends `SIGKILL`. |
 | `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Cancellable direct exec with identical grace-window termination. |
 
 ### `ShellResult` and `ShellError` (`core.shell.result`)
@@ -148,7 +148,7 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 
 | Type / Function | Surface | Role |
 | --- | --- | --- |
-| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell`; `default_flavour()` (`Posix` on Linux/macOS, `Cmd` on Windows) | Selects target shell quoting rules |
+| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell` (`Clone`, `PartialEq`, `Eq`, `Debug`); `default_flavour()` (`Posix` on Linux/macOS, `Cmd` on Windows) | Selects target shell quoting rules |
 | `ShellEscape` | Protocol with `fn shell_quote(&self, flavour: ShellFlavour) -> Text`. Built-in impls: `Text`, `Int`, `Bool`, `&T`, `List<T>` (space-joined), `Maybe<T>` (`""` on `None`), `ShellRaw`. | Required bound for `${expr}` in `sh#"..."` |
 | `ShellRaw` | `ShellRaw.new(s: Text)` (`@unsafe_required`) | Verbatim unquoted opt-out backing `$unsafe{...}` |
 | `Escaper` | `quote_for(&s, flavour)`, `posix(&s)`, `posix_safe_unquoted(&s)`, `single_quote(&s)`, `fish(&s)`, `powershell(&s)`, `cmd_exe(&s)` | Single-pass pure quoting per dialect |
@@ -160,14 +160,14 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 ```verum
 let pipe = pipeline()
     .with_command("cat metrics.txt")
-    .with_filter(|line| !line.starts_with("#"))
+    .with_filter(|line| !line.starts_with(&"#"))
     .with_map(|line| line.trim().to_text())
     .with_take(10);
 
 let result = pipe.run().await?;
 ```
 
-`pipeline()` returns a `Pipeline<Text, Text>` that executes interleaved `Command` stages and line stages (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) in exact declaration order. Contiguous `Command` stages join with shell pipes; line stages run at their declared position and stream their transformed output into any subsequent command's stdin with non-blocking backpressure handling, early-exit (broken-pipe) handling, and cancellation support. Command-only pipelines execute directly and preserve exit status, stderr, and raw bytes verbatim.
+`pipeline()` returns a `Pipeline<Text, Text>` (`len(&self) -> Int` reports stage count) that executes interleaved `Command` stages and line stages (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) in exact declaration order. Contiguous `Command` stages join with shell pipes; line stages run at their declared position and stream their transformed output into any subsequent command's stdin with non-blocking backpressure handling, early-exit (broken-pipe) handling, and cancellation support. Command-only pipelines execute directly and preserve exit status, stderr, and raw bytes verbatim.
 
 Execute pipelines with `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)`, or `run_with_cancel_in(&ctx, &token, grace)`—preserving the active or explicit `ShellContext` permission and environment boundaries across every stage.
 
@@ -296,7 +296,7 @@ In-process, pure alternatives to spawning `grep`, `sed`, `awk`, `sort`, `uniq`, 
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Per-line literal replacement |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | 0-indexed field extraction by whitespace or explicit separator (`""` if missing) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Lexicographic sort and consecutive deduplication |
-| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | Line, word, and byte count |
+| `wc` / `Counts` | `(&Text) -> Counts` *(private `lines`, `words`, `bytes` fields)* | Line, word, and byte count |
 | `column_format` | `(&List<List<Text>>) -> Text` | Auto-width space-padded tabular formatter |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Pipeline-compatible transducer wrappers |
 
@@ -309,7 +309,7 @@ In-process, pure alternatives to spawning `grep`, `sed`, `awk`, `sort`, `uniq`, 
 | `ShellFd` | `from_file(File)`, `unsafe from_raw(Int)`, `as_raw()`, `close()`, `is_closed()` | Closes underlying `File` descriptor |
 | `TempFile` | `new()`, `new_in(&PathBuf)`, `path()`, `file()`, `persist() -> PathBuf` | Closes handle and unlinks file unless persisted |
 | `FileLock` | `lock_exclusive(&Path)`, `lock_shared(&Path)`, `try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`, `release()`; `LockKind` (`Shared`, `Exclusive`) | Releases advisory whole-file lock and closes file |
-| `SharedFd` | `new(ShellFd)`, `clone()`, `as_raw()`, `is_unique()` | Closes descriptor when last clone drops |
+| `SharedFd` | `new(ShellFd)`, inherent `clone(&self) -> SharedFd` (not the `Clone` protocol), `as_raw()`, `is_unique()` | Closes descriptor when last clone drops |
 
 ```verum
 {
@@ -407,7 +407,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
     // Explicit context dispatch (no subprocess spawned):
     let status = sh_check_in(&ctx, &"git status").await?.ok()?;
-    assert(status.stdout().contains("On branch main"));
+    assert(status.stdout().contains(&"On branch main"));
 
     // Or install on the scoped ambient stack so nested helpers inherit the mock:
     let _guard = ShellContextGuard.enter(ctx);
@@ -435,7 +435,7 @@ Call `background(command)` or `background_with_grace(command, grace)` inside an 
 
 ### Bounded line streaming (`core.shell.stream`)
 
-`stream_lines_bounded(&command, config).await` returns a `LineStream` (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, methods `collect()` and `for_each(f)`). `StreamConfig.default()` sets `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB`; presets `StreamConfig.lossy(cap)` (`DropOldest`) and `StreamConfig.sampled(cap, interval)` (`Sample(interval)`) plus `OverflowPolicy.DropNewest` and `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` control backpressure. `stream_lines(&command)` wraps this as an async generator with `max_memory = 0`.
+`stream_lines_bounded(&command, config).await` returns a `LineStream` (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, methods `collect()` and `for_each(f)`). `StreamConfig` keeps its fields private; `StreamConfig.default()` sets `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB`; presets `StreamConfig.lossy(cap)` (`DropOldest`) and `StreamConfig.sampled(cap, interval)` (`Sample(interval)`) plus `OverflowPolicy.DropNewest` and `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` control backpressure. `stream_lines(&command)` wraps this as an async generator with `max_memory = 0`.
 
 ## Interactive prompts, progress, and signals (`interactive`, `progress`, `signal`)
 
@@ -481,7 +481,7 @@ Call `background(command)` or `background_with_grace(command, grace)` inside an 
 | `PortNumber` | `parse(n)` — integer in `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — RFC-1123 hostname, ≤ 253 chars | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 lowercase/digit/dot/dash chars, no `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — combines `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` path, and `PortNumber` | Record fields |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — combines `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` path, and `timeout: PortNumber` | Private fields |
 
 ## Script helpers (`core.shell.script`) {#script}
 

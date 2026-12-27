@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri duration_parse, system_time, rfc3339 ve cron (stable) için geçer; duration ve julian partial kapsama sahiptir; instant, stopwatch ve mod INVENTORY.md içinde unverified paketler taşır."
 locale: "tr"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/tr/docs/stdlib/time"
 ---
 
@@ -177,7 +177,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // `checked_div` zaten bildirir.
 ```
 
-`Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display` protokollerini uygular.
+`PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Default`, `Clone`, `Copy`, `Hash`, `Debug` ve `Display` protokollerini uygular (ayrıca `public nanos: Int` ile `NANOS_PER_MICRO`, `NANOS_PER_MILLI`, `NANOS_PER_SEC`, `NANOS_PER_MIN`, `NANOS_PER_HOUR`, `MILLIS_PER_SEC`, `MICROS_PER_SEC` birim ölçeği sabitlerini sunar).
 Tüm saf `Duration` yapıcıları, birim erişimcileri, `is_zero()` ve
 `checked_*` / `saturating_*` aritmetik yöntemleri `pure fn` olarak bildirilmiştir;
 bu nedenle bir `excludes {Async}` kısıt hatasını tetiklemeden `Maybe.and_then`
@@ -200,10 +200,12 @@ i.saturating_duration_since(earlier) -> Duration  // i < earlier ise sıfır
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // karşılaştırma
 ```
 
+`Instant`; `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Clone`, `Copy`,
+`Hash`, `Debug` ve `Display` uygular (ayrıca `Sub<Instant, Output = Duration>`).
 İki anı `cmp` ile karşılaştırmak için `core.base.protocols.Ord` modülünü
 içe aktarın. `early = Instant.from_nanos(17)` ve `late = Instant.from_nanos(43)`
 için `early.cmp(&late)`, `Ordering.Less` döndürür. Argümanların yerini
@@ -423,8 +425,11 @@ dilbilgisi (dış matematiksel içsel işlev bağımlılığı yoktur). Büyük/
 harfe duyarsız `T` / `Z` ayırıcıları, `T` yerine boşluk toleransı,
 nanosaniye duyarlıklı kesirler (9 basamağa doldurulur/kırpılır), ayrıştırma
 sırasında korunan ve `unix_seconds` değerini gerçek UTC'ye kaydırmak için
-uygulanan saat dilimi farkı. Aralık dışı alanlar `Rfc3339Error.OutOfRange`
-olarak tiplendirilir. 2012 öncesi `:60` artık saniyeleri ayrıştırmada kabul
+uygulanan saat dilimi farkı. `core.time.rfc3339` ayrıca `format_utc_with_nanos`,
+`format_iso8601_basic`, `now_utc`, `add_seconds` ve `diff_seconds` işlevlerini
+dışa aktarır. `Rfc3339Time`; `Eq`, `Clone` ve `Debug` türetir ve `Rfc3339Error`
+(`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`), `Display`,
+`Debug`, `PartialEq` ve `Eq` uygular. 2012 öncesi `:60` artık saniyeleri ayrıştırmada kabul
 edilir, unix-saniye çıktısında `:59` değerine indirgenir.
 
 ## `cron` — crontab ifadesi değerlendiricisi {#cron-crontab-expression-evaluator}
@@ -497,9 +502,11 @@ Tanınan iki dilbilgisi:
 | hafta | `w` | `1w` |
 
 Yapılandırma dosyalarında (`timeout = "30s"`), CLI bayraklarında
-(`--interval 5m`) ve zamanlayıcı API'lerinde kullanılır. Yazım hataları
-sessizce varsayılana dönmek yerine `DurationParseError.UnknownUnit` olarak
-ortaya çıkar.
+(`--interval 5m`) ve zamanlayıcı API'lerinde kullanılır. `MAX_DURATION_INPUT_BYTES`
+(`256`) sınırından uzun girdiler ayrıştırılmadan önce reddedilir. `DurationParseError`
+(`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`),
+`Display`, `Debug`, `PartialEq` ve `Eq` uygular; yazım hataları sessizce
+varsayılana dönmek yerine `DurationParseError.UnknownUnit` olarak ortaya çıkar.
 
 ## `julian` — Jülyen Günü ↔ Unix / Miladi {#julian-julian-day-unix-gregorian}
 
@@ -520,6 +527,7 @@ bunu kullanır.
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | Değiştirilmiş Jülyen Günü tabanı (1858-11-17) |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | Tam sayı gün ölçekleri (`Float64` için `SECS_PER_DAY_F`, `MILLIS_PER_DAY_F`) |
 
 ### Dönüşüm yüzeyi {#conversion-surface}
 

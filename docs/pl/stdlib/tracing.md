@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zestawy zgodności w interpreterze przechodzą dla identyfikatorów, atrybutów, kontekstu, zasobu, spana, próbnika, eksportera, procesora oraz potoku dostarczania od końca do końca. Niestandardowe etapy oparte na obiektach protokołów, ścieżki uruchomieniowe zadań wsadowych oraz pełna natywna równoważność AOT pozostają częściowe."
 locale: "pl"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "979e6a0247d478d9"
+canonicalSha256: "5c39348b051a4c20"
 slug: "/pl/docs/stdlib/tracing"
 ---
 
@@ -26,9 +26,10 @@ Moduł oddziela **API** (typy, których dotyka kod instrumentacji: `Span`,
 **SDK** (konfigurowalnego potoku próbnik → procesor → eksporter spiętego przez
 `TracerProvider`). Etapy potoku wykonują dyspozycję statycznie przez zamknięte
 typy wyliczeniowe uchwytów (`SamplerHandle`, `ProcessorHandle`,
-`ExporterHandle`, `IdGeneratorHandle`, `TracerHandle`), z których każdy zawiera
-wariant ratunkowy `*Custom` dla implementacji protokołów użytkownika (zobacz
-[Ograniczenia](#current-limitations)).
+`ExporterHandle`, `IdGeneratorHandle` oraz `TracerHandle`); pierwsze cztery
+zawierają wariant ratunkowy `*Custom` dla implementacji protokołów użytkownika
+(zobacz [Ograniczenia](#current-limitations)), natomiast `TracerHandle` wykonuje
+dyspozycję między `ThSdk(Shared<SdkTracer>)` a `ThNoop(NoopTracer)`.
 
 ## Zgodność ze specyfikacjami {#spec-alignment}
 
@@ -120,7 +121,7 @@ Zainstaluj dostawcę raz podczas rozruchu i rozwiąż trasera raz na komponent:
 | `NoopExporter` | `ExporterHandle.noop()` | Benchmarki produkcyjne lub wyłączona telemetria z minimalnym narzutem |
 | `StdoutExporter` | `ExporterHandle.stdout()` | Lokalny rozwój aplikacji CLI i kolektory logów kontenerowych |
 | `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Testy jednostkowe i integracyjne sprawdzające dokładne wyeksportowane `SpanData` |
-| `FileExporter` | `ExporterHandle.file(exporter)` | Zapis śladów offline do lokalnych plików JSONL/logów |
+| `FileExporter` | `ExporterHandle.file(path)` | Zapis śladów offline do lokalnych plików JSONL/logów |
 - Przed zainstalowaniem jakiegokolwiek dostawcy `global_tracer_provider()` zwraca
   świeżego dostawcę bezoperacyjnego (no-op). Dostawca z zerową liczbą
   procesorów tworzy uchwyty `NoopTracer`, które nadal propagują poprawne
@@ -202,8 +203,8 @@ opartą na wartości.
 
 `AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`,
 `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`,
-`clone()`) zachowuje kolejność wstawiania (równość jest wrażliwa na kolejność).
-`set` zastępuje istniejące klucze w miejscu i po cichu odrzuca wstawienia po
+`clone()`) zachowuje kolejność wstawiania oraz implementuje `PartialEq` i `Eq`
+(równość jest wrażliwa na kolejność). `set` zastępuje istniejące klucze w miejscu i po cichu odrzuca wstawienia po
 osiągnięciu `ATTRIBUTE_COUNT_LIMIT` (`128`) wpisów, zwracając `false`, dzięki
 czemu instrumentacja nigdy nie powoduje błędu śledzonego żądania.
 
@@ -274,8 +275,9 @@ Kluczowe gwarancje cyklu życia:
 - Spany odfiltrowane przez próbkowanie (`SamplingDecision.Drop`) zwracają
   nierejestrujący `Span` przenoszący poprawny `SpanContext`, dzięki czemu
   wychodzące nagłówki `traceparent` zachowują ciągłość śladu.
-- `Span.clone()` współdzieli ten sam stan rejestracji i zakończenia.
-  `context()` i `is_recording()` są bezblokadowe.
+- `Span.clone()` współdzieli ten sam stan rejestracji i zakończenia, a `Span`
+  implementuje `Display` oraz `Debug`. `context()` i `is_recording()` są
+  bezblokadowe.
 - Limity są egzekwowane po cichu: `ATTRIBUTE_COUNT_LIMIT` (128),
   `SPAN_EVENT_LIMIT` (128), `SPAN_LINK_LIMIT` (128).
 - `end()` i `end_at(instant)` są idempotentne: pierwsze wywołanie pieczętuje
@@ -434,10 +436,10 @@ fn main() {
 | Metoda | Sygnatura | Zachowanie |
 | --- | --- | --- |
 | `new` | `fn(name: Text, version: Text) -> TracingTracer` | Rozwiązuje nazwany `TracerHandle` z globalnego dostawcy z pustym stosem otwartych spanów |
-| `start_span` | `fn(&mut self, name: Text) -> Span` | Rozpoczyna span automatycznie podpięty do najbardziej wewnętrznego otwartego spana (lub nowy korzeń przy pustym stosie) i odkłada go na stos LIFO |
-| `end_span` | `fn(&mut self, span: Span)` | Wywołuje `span.end()` i usuwa najbardziej wewnętrzny wpis stosu pasujący do `span.context().span_id()` (zakończenia poza kolejnością pozostawiają wewnętrzne spany otwarte) |
-| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | Ustawia atrybut `Text` na najbardziej wewnętrznym otwartym spanie |
-| `add_event` | `fn(&mut self, name: Text)` | Dodaje zdarzenie ze znacznikiem czasu do najbardziej wewnętrznego otwartego spana |
+| `start_span` | `fn(&self, name: Text) -> Span` | Rozpoczyna span automatycznie podpięty do najbardziej wewnętrznego otwartego spana (lub nowy korzeń przy pustym stosie) i odkłada go na wewnętrznie mutowalny stos LIFO |
+| `end_span` | `fn(&self, span: Span)` | Wywołuje `span.end()` i usuwa najbardziej wewnętrzny wpis stosu pasujący do `span.context().span_id()` (zakończenia poza kolejnością pozostawiają wewnętrzne spany otwarte) |
+| `add_attribute` | `fn(&self, key: Text, value: Text)` | Ustawia atrybut `Text` na najbardziej wewnętrznym otwartym spanie |
+| `add_event` | `fn(&self, name: Text)` | Dodaje zdarzenie ze znacznikiem czasu do najbardziej wewnętrznego otwartego spana |
 | `current_trace_id` | `fn(&self) -> Maybe<Text>` | Zwraca 32-znakowy hex identyfikatora śladu W3C najbardziej wewnętrznego otwartego spana albo `Maybe.None` |
 
 ## Limity i budżety wydajnościowe {#limits-and-performance-budgets}

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types có độ bao phủ trình thông dịch chỉ hồi quy trên CacheValue, CacheTtl và CacheError; các lượt khứ hồi bộ điều hợp bộ nhớ và Redis vẫn chưa được xác minh."
 locale: "vi"
 canonicalId: "stdlib/cache"
-canonicalSha256: "68c09466160fba29"
+canonicalSha256: "6dbddf733898f971"
 slug: "/vi/docs/stdlib/cache"
 ---
 
@@ -147,7 +147,7 @@ async fn session_flow() -> Result<(), CacheError> {
 | `Network` | `(Text)` | Không thể kết nối backend hoặc lỗi truyền tải. |
 | `Encoding` | `(Text)` | Không thể mã hóa giá trị cho backend hoặc các byte đã lưu đệm không phải UTF-8 hợp lệ. |
 | `TypeMismatch` | `{ public expected: Text, public found: Text }` | Loại giá trị lưu trữ không khớp với hàm trợ giúp định kiểu được yêu cầu hoặc kiểu khóa Redis. |
-| `TooLarge` | `{ size: Int, limit: Int }` *(các trường riêng tư)* | Giá trị vượt quá giới hạn kích thước của backend. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | Giá trị vượt quá giới hạn kích thước của backend. |
 | `InvalidKey` | `(Text)` | Khóa vi phạm ràng buộc đặt tên của backend. |
 | `Backend` | `(Text)` | Lỗi backend tổng quát hoặc chưa được ánh xạ (lỗi xác thực, phản hồi sai định dạng, vòng lặp chuyển hướng). |
 

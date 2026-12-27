@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試套件涵蓋 List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList 與 ByteTrie；BTree、TtlCache 與 AliasSampler 為 regression-only，而 Reservoir/Toposort/UnionFind 在 INVENTORY.md 中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/collections"
-canonicalSha256: "df71ae498bde4c73"
+canonicalSha256: "ae30916c995985c2"
 slug: "/zh-tw/docs/stdlib/collections"
 ---
 
@@ -137,8 +137,8 @@ public type UEdge<V> is Edge<V, ()>;  // 無標籤有向邊
 
 | 檔案 | 內容 |
 |---|---|
-| `list.vr` | `List<T>` + 轉接器（`ListIter`、`Drain`、`Chunks`、`Windows`……） |
-| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`、`OccupiedEntry`、`VacantEntry`、`MapIter`、`Keys`、`Values`、`Drain` |
+| `list.vr` | `List<T>` + 轉接器（`ListIter`、`ListIterMut`、`IntoList`、`Drain`、`list`） |
+| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`、`OccupiedEntry`、`VacantEntry`、`MapIter`、`MapIterMut`、`MapIntoIter`、`MapKeys`、`MapValues`、`MapValuesMut`、`MapDrain` |
 | `set.vr` | `Set<T>` + `SetIter`、`SetDrain` |
 | `multiset.vr` | `Multiset<T>`（具嚴格正多重性的雜湊多重集）+ `MultisetIter`、`MultisetDistinctIter` |
 | `deque.vr` | `Deque<T>` + `DequeIter`、`DequeDrain` |
@@ -282,7 +282,7 @@ for i in 0..xs.len() { packed.push(xs[i]); }
 | `xs.truncate(len)` |  |
 | `xs.extend(other)` | 從迭代器擴充 |
 | `xs.retain(\|x\| pred(x))` | 僅保留符合條件的元素 |
-| `xs.dedup()` | 移除連續的重複項目（`T: PartialEq`） |
+| `xs.dedup()` | 移除連續的重複項目（`T: Eq`） |
 | `xs.dedup_by(\|a, b\| same(a, b))` |  |
 | `xs.dedup_by_key(\|x\| key(x))` |  |
 | `xs.sort()` | `T: Ord` |
@@ -290,7 +290,7 @@ for i in 0..xs.len() { packed.push(xs[i]); }
 | `xs.sort_by_key(\|x\| key(x))` |  |
 | `xs.sort_unstable()` | `T: Ord`，較快但不具穩定性 |
 | `xs.reverse()` |  |
-| `xs.fill(value)` | 借用該值並為每個元素複製一次。需要 `T: Clone`。 |
+| `xs.fill(&value)` | 借用該值（`&T`）並為每個元素複製一次。需要 `T: Clone`。 |
 | `xs.fill_with(\|\| make())` | 為每個元素呼叫一次產生器。空清單則呼叫零次。 |
 | `xs.resize(new_len, value)` | `T: Clone` |
 
@@ -344,7 +344,7 @@ xs.take_while(|x| *x < 3)  ->  []
 
 `split_first` 正在從堆積中讀取一個毫不相干的字串。整個過程中長度與分隔符號都是正確的，這也是為什麼這問題能在冒煙測試中存活下來：只有「元素」是錯的。
 
-**為何界線會落在那裡。**`List` 所宣告的記錄與其實際的執行期記憶體佈局不一致 —— 執行期將 `len` 放在插槽 0，而根據記錄的指標欄位進行索引的標準程式庫主體，會把一個 `Int` 解析成指標。能正確回答的方法，是因為直譯器以原生實作「攔截」了它們，所以其主體從未執行。共有 41 個這類攔截，相對於 96 個會觸及該指標的方法。
+**為何界線會落在那裡。**雖然 `List<T>` 宣告為 `{ len: Int, cap: Int, ptr: *mut T }`，但直接依原始指標欄位進行索引的 Tier-0 VBC 標準程式庫主體仍可能會錯誤解析元素，而能正確回傳結果的方法，是因為直譯器以原生實作攔截了它們，使其主體從未執行。共有 41 個這類攔截，相對於 96 個會觸及該指標的方法。
 
 在該問題修復之前，請優先使用上表中受攔截的寫法，並對你依賴的任何回傳清單之方法先列印一次以確認結果。
 :::
@@ -362,9 +362,10 @@ xs.iter().enumerate()     // lazy
 ### 搜尋 {#searching}
 
 ```verum
-xs.contains(&value) -> Bool                 // T: PartialEq
-xs.position(|x| pred(x)) -> Maybe<Int>
-xs.rposition(|x| pred(x)) -> Maybe<Int>
+xs.contains(&value) -> Bool                    // T: Eq
+xs.position(&value) -> Maybe<Int>              // T: Eq
+xs.rposition(&value) -> Maybe<Int>             // T: Eq
+xs.position_by(|x| pred(x)) -> Maybe<Int>
 xs.binary_search(&value) -> Result<Int, Int>   // T: Ord
 xs.binary_search_by(|probe| cmp)
 xs.binary_search_by_key(&target, |x| key(x))
@@ -431,7 +432,7 @@ m.reserve(additional)      m.shrink_to_fit()
 
 ```verum
 m.get(key) -> Maybe<V>
-m.get_mut(&key) -> Maybe<&mut V>       // requires K: Clone
+m.get_mut(&key) -> Maybe<&mut V>
 m.get_key_value(&key) -> Maybe<(&K, &V)>
 m.contains_key(key) -> Bool
 m[key]                               // panics on missing
@@ -636,12 +637,20 @@ let diff: Set<Int>       = a.difference(&b);            // {1,2}
 ### 協定實作 {#protocol-implementations}
 
 ```verum
-implement<T: Hash + Eq + Clone>     Clone   for Set<T>;
-implement<T: Hash + Eq>             Default for Set<T>;
-implement<T: Hash + Eq>             Eq      for Set<T>;
-implement<T: Hash + Eq>             Hash    for Set<T>;  // order-independent
-implement<T: Hash + Eq + Debug>     Debug   for Set<T>;  // {a, b, c}
-implement<T: Hash + Eq + Display>   Display for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Clone>     Clone        for Set<T>;
+implement<T: Hash + Eq>             Default      for Set<T>;
+implement<T: Hash + Eq>             PartialEq    for Set<T>;
+implement<T: Hash + Eq>             Eq           for Set<T>;
+implement<T: Hash + Eq>             Hash         for Set<T>;  // order-independent
+implement<T: Hash + Eq + Debug>     Debug        for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Display>   Display      for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq>             IntoIterator for Set<T>;
+implement<T: Hash + Eq>             FromIterator<T> for Set<T>;
+implement<T: Hash + Eq>             Extend<T>    for Set<T>;
+implement<T: Hash + Eq>             From<List<T>> for Set<T>;
+implement<T: Hash + Eq>             Length       for Set<T>;
+// 另包含對 &Set<T> 的集合運算子：BitOr (|)、BitAnd (&)、Sub (-)、BitXor (^)
+// 以及就地運算子 BitOrAssign、BitAndAssign、SubAssign、BitXorAssign。
 ```
 
 `Eq` 與 `Hash` 實作與順序無關 —— 兩個具有相同元素但插入順序不同的集合會判定為相等，並產生相同的雜湊值。其實作委派給底層的 `Map<T, ()>`，因此集合語意可直接由映射與順序無關的不變量自然導出。
@@ -750,9 +759,10 @@ m.mode() -> Maybe<&T>          // element with largest multiplicity (ties broken
 ### 協定實作 {#protocol-implementations-1}
 
 ```verum
-implement<T: Hash + Eq + Clone> Clone for Multiset<T>;
-implement<T: Hash + Eq>         Eq    for Multiset<T>;   // every element same multiplicity
-implement<T: Hash + Eq + Debug> Debug for Multiset<T>;   // Multiset {a×2, b×3}
+implement<T: Hash + Eq + Clone> Clone     for Multiset<T>;
+implement<T: Hash + Eq>         PartialEq for Multiset<T>;
+implement<T: Hash + Eq>         Eq        for Multiset<T>;   // every element same multiplicity
+implement<T: Hash + Eq + Debug> Debug     for Multiset<T>;   // Multiset {a×2, b×3}
 ```
 
 多重集相等性是結構性的 —— 相同的支撐集、相同的逐元素多重性。兩個具有相同元素但插入順序不同的多重集會判定為相等。
@@ -783,10 +793,12 @@ q.front_mut() / q.back_mut() -> Maybe<&mut T>
 
 q.get(i) / q.get_mut(i)   // 0 = front
 q[i]                      // panics on OOB
-q.iter() / q.iter_mut() / q.into_iter() / q.drain(range)
+q.iter() / q.iter_mut() / q.into_iter() / q.drain()
 q.rotate_left(n)  q.rotate_right(n)
 q.clear()  q.retain(|x| pred(x))  q.extend(iter)
 ```
+
+`Deque<T>` 實作了 `Drop`、`Clone`、`IntoIterator`、`Default`、`Ord`、`Hash`、`PartialEq`、`Eq`、`Debug`、`Display`、`FromIterator`、`Extend`、`Index<Int>`、`IndexMut<Int>`、`From<List<T>>` 與 `Length`。
 
 可作為 FIFO（`push_back` + `pop_front`）或 LIFO（`push_back` + `pop_back`）使用。
 
@@ -876,7 +888,7 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | 約束條件 | 協定 | 型別 | |
 |---|---|---|---|
 | `implement<T: Ord>` | `IntoIterator` | `BinaryHeap<T>` |  |
-| `implement<T: Ord + Eq>` | `Eq` | `BinaryHeap<T>` | 依優先順序比較元素 |
+| `implement<T: Ord + Eq>` | `PartialEq` / `Eq` | `BinaryHeap<T>` | 依優先順序比較元素 |
 | `implement<T: Ord + Clone>` | `Clone` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Default` | `BinaryHeap<T>` |  |
 | `implement<T: Ord + Debug>` | `Debug` | `BinaryHeap<T>` |  |
@@ -884,6 +896,8 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | `implement<T: Ord + Hash>` | `Hash` | `BinaryHeap<T>` | 依遞增順序對元素進行雜湊 |
 | `implement<T: Ord>` | `FromIterator` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Extend` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `From<List<T>>` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `Length` | `BinaryHeap<T>` |  |
 
 相等性與雜湊會依元素位置排序，並使堆積保持不變。在不同插入順序下，具有相同元素與多重性的堆積會判定為相等並產生相同的雜湊值。
 
@@ -924,14 +938,14 @@ let current = prices.get(&11);
 | `.len()` |  |
 | `.is_empty()` |  |
 | `.insert(k, v) / .insert(v)` |  |
-| `.remove(&k) -> Maybe<V>` |  |
-| `.get(&k) / .get_mut(&k)` |  |
+| `.remove(&k) -> Maybe<V>` / `BTreeSet.remove(&v) -> Bool` | `BTreeSet.remove` 需要 `T: Clone` |
+| `.get(&k) -> Maybe<V>` / `BTreeSet.get(&v) -> Maybe<&T>` | `BTreeMap` 亦提供 `.get_mut(&k) -> Maybe<&mut V>` |
 | `.contains_key(&k) / .contains(&v)` |  |
 | `.iter()` | 依遞增順序排列 |
 | `.keys() / .values() / .values_mut()` | 僅適用於映射 |
 | `.into_iter()` | 消耗樹並產生擁有權項目 |
-| `.drain()` | 排空所有項目 |
-| `.retain(\|k, v\| pred) / \|v\| pred` |  |
+| `.drain()` | 排空所有項目（映射需 `K: Clone, V: Clone`；集合需 `T: Clone`） |
+| `.retain(\|k, v\| pred) / \|v\| pred` | 保留的鍵／值需要 `Clone` |
 | `.clear()` |  |
 
 ### 有序操作 {#ordered-operations}
@@ -939,17 +953,17 @@ let current = prices.get(&11);
 ```verum
 m.first_key_value() -> Maybe<(&K, &V)>    // smallest
 m.last_key_value()  -> Maybe<(&K, &V)>    // largest
-m.pop_first() -> Maybe<(K, V)>
-m.pop_last()  -> Maybe<(K, V)>
+m.pop_first() -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
+m.pop_last()  -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
 
 m.range(lo..hi)                  // iterator in range (shared refs)
 m.iter_mut()  m.values_mut()     // mutable iteration is whole-map
-m.split_off(&key) -> BTreeMap<K,V>   // split into two halves
+m.split_off(&key) -> BTreeMap<K,V>   // split into two halves (K: Clone, V: Clone)
 ```
 
 ### Entry API {#entry-api}
 
-形狀與 `Map` 的 entry API 相同（`or_insert`、`or_insert_with`、`and_modify`、`or_default`）。
+形狀與 `Map` 的 entry API 相同（`or_insert`、`or_insert_with`、`and_modify`、`or_default`），且 `BTreeEntry` 變更方法皆帶有 `where K: Clone, V: Clone` 約束。
 
 ### 範例 — 視窗指標 {#example-windowed-metrics}
 
@@ -1001,14 +1015,14 @@ s.len()  s.is_empty()
 s.first() / s.last() / s.split_first() / s.split_last()
 s.iter() / s.iter_mut()
 s.chunks(n) / s.chunks_exact(n)
-s.windows(n)                     // sliding, size-n, WindowsIter
+s.windows(n)                     // sliding, size-n, Windows<T>
 s.split_at(i) -> (&[T], &[T])
 s.split(|x| pred(x))             // iterator of sub-slices
 s.partition_point(|x| pred(x))
 s.binary_search(&v)              // T: Ord
-s.contains(&v) -> Bool           // T: PartialEq
-s.starts_with(&prefix) / s.ends_with(&suffix)
-s.as_ptr() / s.as_mut_ptr() -> *const/mut T    // unsafe bridge
+s.contains(&v) -> Bool           // T: Eq
+s.starts_with(prefix) / s.ends_with(suffix)     // prefix/suffix: &[T]
+s.as_ptr() -> &unsafe T          // unsafe bridge (no as_mut_ptr on [T])
 ```
 
 `List<T>.as_slice()` 與 `List<T>.as_mut_slice()` 會提供 `&[T]` / `&mut [T]`，以與接受切片的函式互通。

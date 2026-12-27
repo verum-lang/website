@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire 在直譯器下為 stable，而 core-tests/protobuf/error 具 regression-only 涵蓋率；完整的原生 AOT 同等支援仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/zh-tw/docs/stdlib/protobuf"
 ---
 
@@ -211,8 +211,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -223,8 +223,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *（無）* | 輸入在標籤、varint 或固定長度欄位中途結束。 |
 | `VarintOverflow` | *（無）* | Varint 超過 10 位元組，或第 10 位元組攜帶無效的高位元。 |
 | `InvalidWireType` | `(UInt8)` | 標籤的低 3 位元落在 `{0, 1, 2, 3, 4, 5}` 之外（特別是 `6` 或 `7`）。 |
-| `InvalidLength` | `{ declared: Int, available: Int }` *（套件作用域 `public(in super)`）* | 長度分界有效負載超出緩衝區剩餘位元組。 |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *（套件作用域 `public(in super)`）* | 宣告的長度超過 `MAX_LENGTH_DELIM`（32 MiB）或 `Int.MAX`。 |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | 長度分界有效負載超出緩衝區剩餘位元組。 |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | 宣告的長度超過 `MAX_LENGTH_DELIM`（32 MiB）或 `Int.MAX`。 |
 | `InvalidUtf8` | *（無）* | `read_string` 遇到無效的 UTF-8 位元組。 |
 | `InvalidFieldNumber` | `(UInt64)` | 標籤解碼為保留的欄位編號 `0`。 |
 | `UnsupportedGroup` | *（無）* | 已棄用的 proto2 群組線路型別 `3` 或 `4`。 |

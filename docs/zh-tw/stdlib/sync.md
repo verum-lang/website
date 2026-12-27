@@ -13,7 +13,7 @@ status_defects:
     summary: "原生編譯可能會拒絕透過泛型初始化函式的呼叫。轉送已儲存記錄參考的包裝器，在呼叫端讀取欄位時可能會失敗。"
 locale: "zh-tw"
 canonicalId: "stdlib/sync"
-canonicalSha256: "c2f323d7c1900249"
+canonicalSha256: "d4cc667ae03d24dd"
 slug: "/zh-tw/docs/stdlib/sync"
 ---
 
@@ -37,7 +37,7 @@ slug: "/zh-tw/docs/stdlib/sync"
 | `rwlock.vr` | Ring 2 | `RwLock<T>`、`RwLockReadGuard<T>`、`RwLockWriteGuard<T>` |
 | `once.vr` | Ring 2 | `Once`、`OnceState`（`New`/`InProgress`/`Done`/`Poisoned`）、`OnceLock<T>` |
 | `semaphore.vr` | Ring 2 | `Semaphore`、`SemaphoreGuard` |
-| `condvar.vr` | Ring 2 | `Condvar`、`WaitTimeoutResult`、`CondvarNotifyGuard`、`producer_consumer_pair<T>` |
+| `condvar.vr` | Ring 2 | `Condvar`、`CondvarNotifyGuard`、`WaitTimeoutResult`、`producer_consumer_pair<T>` |
 | `barrier.vr` | Ring 2 | `Barrier`、`BarrierWaitResult`、`Phaser`、`CountDownLatch` |
 | `waitgroup.vr` | Ring 2 | `WaitGroup` |
 | `mod.vr` | Ring 2 | 頂層重新匯出 + `Send`/`Sync` 標記協定實作 + `prelude` |
@@ -111,7 +111,7 @@ type MemoryOrdering is Relaxed | Acquire | Release | AcqRel | SeqCst;
 type AtomicOrdering is MemoryOrdering;   // 用於原子操作上下文的別名
 ```
 
-`MemoryOrdering` 實作了 `name() -> Text` + `Display` + `Debug` + `Eq` — 非常適合用於狀態機斷言：
+`MemoryOrdering` 實作了 `name() -> Text` + `Display` + `Debug` + `PartialEq` + `Eq` — 非常適合用於狀態機斷言：
 
 ```verum
 assert_eq(o, MemoryOrdering.Acquire);
@@ -120,7 +120,7 @@ assert_eq(o.name(), "Acquire");
 
 ### 原子整數型別 {#atomic-integer-types}
 
-`AtomicInt`、`AtomicU8`、`AtomicU16`、`AtomicU32`、`AtomicU64` 與 `AtomicBool` 公開了針對純量值的操作。可用的操作取決於值型別。
+`AtomicInt`、`AtomicU8`、`AtomicU16`、`AtomicU32`、`AtomicU64` 與 `AtomicBool` 公開了針對純量值的操作（皆實作 `Default` 與 `Debug`；`AtomicPtr`、`SpinLock` 與 `FutexLock` 亦實作 `Default`）。`AtomicBool` 公開了 `new`、`load`、`store`、`swap`、`compare_exchange`、`compare_exchange_weak` 與 `get_mut`（無 `fetch_*` 方法）；`AtomicInt` 另提供 `increment(order)` 與 `decrement(order)`。
 
 ```verum
 A.new(value) -> A
@@ -131,7 +131,8 @@ a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
 a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // 位元運算（fetch_xor 適用於 AtomicU8）
+a.increment(order) / decrement(order)                   // AtomicInt
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // 位元運算（fetch_xor 僅適用於 AtomicU8）
 a.fetch_max(value, order) / fetch_min                   // 單調極值（AtomicInt）
 a.get_mut() -> &mut V                                   // 獨占存取
 ```
@@ -237,11 +238,11 @@ rw.get_mut() / rw.into_inner()
 
 ## `Once` — 單次初始化 {#once-one-time-initialisation}
 
-`Once.call_once(f)` 會執行一次同步初始化函式。在初始化期間到達的呼叫端會等待其完成。看到已完成 `Once` 的呼叫端則會立即返回。`state()` 會回報 `OnceState.New`、`InProgress`、`Done` 或 `Poisoned`。
+`Once.call_once(f)` 會執行一次同步初始化函式。在初始化期間到達的呼叫端會等待其完成。看到已完成 `Once` 的呼叫端則會立即返回。`state()` 會回報 `OnceState.New`、`InProgress`、`Done` 或 `Poisoned`，而 `is_completed()` 會回報初始化是否已完成。
 
 如果初始化函式發生 panic，呼叫端會收到該 panic，且之後的 `call_once` 會回報該單元已毒化。`call_once_force` 可以接管已毒化的單元並執行復原初始化函式。`try_call_once` 亦接受回傳 `Result` 的初始化函式。回傳 `Err(e)` 會將錯誤傳回給呼叫端，並使該單元保持可用以供再次嘗試。
 
-`OnceLock<T>` 會儲存由勝出初始化函式所產生的值。`get()` 會回傳 `Maybe<&T>`。使用 `get_or_init(f)` 可借用已儲存的值或先將其初始化。此借用必須在 `take(&mut self)` 將值移出並使槽位再次可用之前結束。
+`OnceLock<T>` 會儲存由勝出初始化函式所產生的值（`is_initialized()` 可在不借用的情況下檢查是否存在值）。`get()` 會回傳 `Maybe<&T>`。使用 `get_or_init(f)` 可借用已儲存的值或先將其初始化。此借用必須在 `take(&mut self)` 將值移出並使槽位再次可用之前結束。
 
 ```verum
 mount core.sync.once.OnceLock;
@@ -279,6 +280,8 @@ sem.acquire_many(n) / try_acquire_many(n) -> Bool
 
 sem.release() / sem.release_many(n)
 sem.acquire_guard() -> SemaphoreGuard    // RAII
+sem.try_acquire_guard() -> Maybe<SemaphoreGuard>
+sem.acquire_many_guard(n) -> SemaphoreGuard
 
 sem.available_permits() -> Int           // 限制為非負數
 sem.max_permits() -> Int
@@ -286,7 +289,7 @@ sem.add_permits(n)                       // 同時增加容量與可用數
 sem.forget_permit()                      // 永久縮減容量
 ```
 
-`SemaphoreGuard` 會在卸除（drop）時釋放所持有的許可證。
+`SemaphoreGuard` 會在卸除（drop）時釋放所持有的許可證（呼叫 `guard.forget()` 可消耗守衛而不歸還許可證）。
 
 ### 遺漏喚醒的記憶體序原理 {#missed-wakeup-ordering-rationale}
 
@@ -309,7 +312,7 @@ cv.waiter_count() -> Int
 
 等待者在持有互斥鎖時會擷取一個 32 位元序號快照，接著釋放守衛，並在序號仍相符時進入暫停（park）。每次通知在喚醒等待者之前都會遞增該序號。這也涵蓋了生產者在通知前先釋放述詞互斥鎖的情況。`wait_while` 會在每次喚醒後於重新取得互斥鎖的狀態下檢查述詞。
 
-`wait_timeout` 會回傳 `LockResult<(MutexGuard<T>, Bool)>`：重新取得的守衛直接與布林逾時旗標配對（逾時為 `true`，收到通知或虛假喚醒為 `false`）。非正數的持續時間會請求立即重新取得。已毒化的互斥鎖會回傳同時攜帶守衛與逾時旗標的 `PoisonError<(MutexGuard<T>, Bool)>`。
+`wait_timeout` 會回傳 `LockResult<(MutexGuard<T>, Bool)>`：重新取得的守衛直接與布林逾時旗標配對（逾時為 `true`，收到通知或虛假喚醒為 `false`）。非正數的持續時間會請求立即重新取得。已毒化的互斥鎖會回傳同時攜帶守衛與逾時旗標的 `PoisonError<(MutexGuard<T>, Bool)>`。`core.sync.condvar` 亦匯出 `WaitTimeoutResult`（`WaitTimeoutResult.new(timed_out)`、`.timed_out() -> Bool`）與 `CondvarNotifyGuard`（於卸除時呼叫 `notify_one()` 或 `notify_all()` 的 RAII 守衛）。
 
 直譯器會在單一佇列鎖下比較序號並註冊等待者。喚醒空位址會回傳零。廣播僅會觸及註冊在該位址上的執行緒。呼叫 `Mutex.lock` 或 `Condvar.notify_one` 的 `ThreadBuilder.spawn` 回呼可能會遭到拒絕，因為編譯器缺乏該匯入方法的同步屬性證據。原生阻塞亦取決於守衛清理與目標平台的 futex 實作（透過目標三元組檢查在 macOS 上選擇 Darwin `__ulock_wait`/`__ulock_wake`，在 Linux 上則使用直接 `SYS_futex`）。[直譯器暫停實作](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [原生 futex 實作](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
@@ -387,6 +390,7 @@ for _ in 0..N {
 }
 latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
+latch.get_count() -> Int                  // 實作 Debug
 ```
 
 `wait_for_zero_timeout` 會在互斥鎖下針對述詞迴圈檢查，並在每次疊代中根據絕對單調截止時間重新計算 `remaining_ns`。虛假喚醒（spurious wakes）必須重新檢查述詞，而非直接回報逾時。請參閱 `core/sync/barrier.vr` 中的 `CountDownLatch.wait_for_zero_timeout`。
@@ -403,6 +407,7 @@ for item in items {
 }
 wg.wait();                                // 阻塞直到計數器 == 0
 wg.try_wait() -> Bool                     // 非阻塞
+wg.destroy();                             // 明確釋放控制代碼表槽位
 ```
 
 ### Tier-0 直譯器控制代碼表 {#tier-0-interpreter-handle-table}
@@ -433,7 +438,8 @@ type Sync is protocol {};      // &T 可以跨執行緒共用
 | 基本型別（`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`） | 永遠滿足 | 永遠滿足 |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
-| `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
+| `List<T>` | `T: Send` | `T: Send + Sync` |
+| `Set<T>` | `T: Hash + Eq + Send` | `T: Hash + Eq + Send + Sync` |
 | `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send`（鎖保證了互斥存取） |
 | `Maybe<T>` / `Result<T, E>` | 成員皆為 `Send` | 成員皆為 `Send + Sync` |

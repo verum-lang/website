@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire имеет статус stable в интерпретаторе, а core-tests/protobuf/error имеет покрытие regression-only; полный паритет нативного AOT продолжает отслеживаться."
 locale: "ru"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/ru/docs/stdlib/protobuf"
 ---
 
@@ -235,8 +235,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -247,8 +247,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(нет)* | Вход оборвался посреди тега, varint или поля фиксированной ширины. |
 | `VarintOverflow` | *(нет)* | Varint превысил 10 байт или нёс недопустимые старшие биты в 10-м байте. |
 | `InvalidWireType` | `(UInt8)` | Младшие 3 бита тега оказались вне `{0, 1, 2, 3, 4, 5}` (а именно `6` или `7`). |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(видимость пакета `public(in super)`)* | Полезная нагрузка с префиксом длины выходит за оставшиеся байты буфера. |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(видимость пакета `public(in super)`)* | Объявленная длина превышает `MAX_LENGTH_DELIM` (32 МиБ) или `Int.MAX`. |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | Полезная нагрузка с префиксом длины выходит за оставшиеся байты буфера. |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | Объявленная длина превышает `MAX_LENGTH_DELIM` (32 МиБ) или `Int.MAX`. |
 | `InvalidUtf8` | *(нет)* | `read_string` встретил недопустимые байты UTF-8. |
 | `InvalidFieldNumber` | `(UInt64)` | Тег декодировался в зарезервированный номер поля `0`. |
 | `UnsupportedGroup` | *(нет)* | Устаревший тип группы proto2 `3` или `4`. |

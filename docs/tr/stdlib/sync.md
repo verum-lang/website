@@ -13,7 +13,7 @@ status_defects:
     summary: "Yerel derleme, genel bir başlatıcı üzerinden yapılan çağrıları reddedebilir. Saklanan bir kayda referans ileten bir sarmalayıcı, çağrıcı bir alanı okuduğunda başarısız olabilir."
 locale: "tr"
 canonicalId: "stdlib/sync"
-canonicalSha256: "c2f323d7c1900249"
+canonicalSha256: "d4cc667ae03d24dd"
 slug: "/tr/docs/stdlib/sync"
 ---
 
@@ -38,7 +38,7 @@ Atomik işlemler, kilitleme türleri, koşul değişkenleri, bariyerler ve
 | `rwlock.vr` | Halka 2 | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
 | `once.vr` | Halka 2 | `Once`, `OnceState` (`New`/`InProgress`/`Done`/`Poisoned`), `OnceLock<T>` |
 | `semaphore.vr` | Halka 2 | `Semaphore`, `SemaphoreGuard` |
-| `condvar.vr` | Halka 2 | `Condvar`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
+| `condvar.vr` | Halka 2 | `Condvar`, `CondvarNotifyGuard`, `WaitTimeoutResult`, `producer_consumer_pair<T>` |
 | `barrier.vr` | Halka 2 | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
 | `waitgroup.vr` | Halka 2 | `WaitGroup` |
 | `mod.vr` | Halka 2 | Üst düzey yeniden dışa aktarımlar + `Send`/`Sync` işaretçi-protokolü uygulamaları + `prelude` |
@@ -126,7 +126,7 @@ type MemoryOrdering is Relaxed | Acquire | Release | AcqRel | SeqCst;
 type AtomicOrdering is MemoryOrdering;   // atomik bağlamlar için takma ad
 ```
 
-`MemoryOrdering`, `name() -> Text` + `Display` + `Debug` + `Eq`
+`MemoryOrdering`, `name() -> Text` + `Display` + `Debug` + `PartialEq` + `Eq`
 protokollerini uygular — durum makinesi savları (assertions) için
 kullanışlıdır:
 
@@ -138,8 +138,12 @@ assert_eq(o.name(), "Acquire");
 ### Atomik tamsayı türleri {#atomic-integer-types}
 
 `AtomicInt`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64` ve
-`AtomicBool`, skaler değerler üzerinde işlemler sunar. Kullanılabilir
-işlemler değer türüne bağlıdır.
+`AtomicBool`, skaler değerler üzerinde işlemler sunar (tümü `Default`
+ve `Debug` uygular; `AtomicPtr`, `SpinLock` ve `FutexLock` da `Default`
+uygular). `AtomicBool` yalnızca `new`, `load`, `store`, `swap`,
+`compare_exchange`, `compare_exchange_weak` ve `get_mut` sunar (`fetch_*`
+yöntemleri yoktur); `AtomicInt` ek olarak `increment(order)` ve
+`decrement(order)` sağlar.
 
 ```verum
 A.new(value) -> A
@@ -150,7 +154,8 @@ a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
 a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bit düzeyinde (AtomicU8 üzerinde fetch_xor)
+a.increment(order) / decrement(order)                   // AtomicInt
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bit düzeyinde (yalnızca AtomicU8 üzerinde fetch_xor)
 a.fetch_max(value, order) / fetch_min                   // tekdüze (AtomicInt)
 a.get_mut() -> &mut V                                   // benzersiz erişim
 ```
@@ -297,7 +302,8 @@ onarmak için zehirlenme hatası üzerinde `into_inner()` kullanın.
 `Once.call_once(f)` tek bir eşzamanlı başlatıcı çalıştırır. Başlatma
 sırasında gelen bir çağrıcı tamamlanmasını bekler. Tamamlanmış bir
 `Once` gören bir çağrıcı hemen döner. `state()` işlevi `OnceState.New`,
-`InProgress`, `Done` veya `Poisoned` bildirir.
+`InProgress`, `Done` veya `Poisoned` bildirir ve `is_completed()`
+başlatmanın tamamlanıp tamamlanmadığını raporlar.
 
 Başlatıcı panik oluşturursa çağrıcı paniği alır ve daha sonraki bir
 `call_once` çağrısı hücrenin zehirlendiğini bildirir. `call_once_force`
@@ -306,7 +312,7 @@ zehirlenmiş bir hücreyi sahiplenip bir kurtarma başlatıcısı
 kabul eder. `Err(e)` döndürmek hatayı çağrıcıya geri iletir ve hücreyi
 başka bir deneme için kullanılabilir kılar.
 
-`OnceLock<T>`, kazanan başlatıcının ürettiği değeri saklar. `get()`
+`OnceLock<T>`, kazanan başlatıcının ürettiği değeri saklar (`is_initialized()` ödünç almadan varlığı denetler). `get()`
 işlevi `Maybe<&T>` döndürür. Saklanan değeri ödünç almak veya önce
 başlatmak için `get_or_init(f)` kullanın. `take(&mut self)` değeri
 dışarı taşıyıp yuvayı yeniden kullanılabilir hale getirmeden önce ödünç
@@ -358,6 +364,8 @@ sem.acquire_many(n) / try_acquire_many(n) -> Bool
 
 sem.release() / sem.release_many(n)
 sem.acquire_guard() -> SemaphoreGuard    // RAII
+sem.try_acquire_guard() -> Maybe<SemaphoreGuard>
+sem.acquire_many_guard(n) -> SemaphoreGuard
 
 sem.available_permits() -> Int           // negatif olmayacak şekilde sıkıştırılmış
 sem.max_permits() -> Int
@@ -365,7 +373,7 @@ sem.add_permits(n)                       // hem kapasiteyi HEM kullanılabilirli
 sem.forget_permit()                      // kapasiteyi kalıcı olarak küçültür
 ```
 
-`SemaphoreGuard`, düşürüldüğünde (drop) tutulan izinleri serbest bırakır.
+`SemaphoreGuard`, düşürüldüğünde (drop) tutulan izinleri serbest bırakır (izinleri geri vermeden koruyucuyu tüketmek için `guard.forget()` çağırın).
 
 ### Kaçırılan uyandırma sıralama gerekçesi {#missed-wakeup-ordering-rationale}
 
@@ -399,7 +407,7 @@ bildirimden önce yüklem mutex’ini serbest bırakan bir üreticiyi de
 kapsar. `wait_while` her uyanmadan sonra yeniden edinilen mutex altında
 yüklemi denetler.
 
-`wait_timeout`, `LockResult<(MutexGuard<T>, Bool)>` döndürür: yeniden edinilen koruyucu doğrudan bir boole zaman aşımı bayrağıyla eşleştirilmiştir (zaman aşımında `true`, bildirimde veya sahte uyanmada `false`). Pozitif olmayan bir süre hemen yeniden edinim ister. Zehirlenmiş bir mutex, hem koruyucuyu hem de zaman aşımı bayrağını taşıyan bir `PoisonError<(MutexGuard<T>, Bool)>` döndürür.
+`wait_timeout`, `LockResult<(MutexGuard<T>, Bool)>` döndürür: yeniden edinilen koruyucu doğrudan bir boole zaman aşımı bayrağıyla eşleştirilmiştir (zaman aşımında `true`, bildirimde veya sahte uyanmada `false`). Pozitif olmayan bir süre hemen yeniden edinim ister. Zehirlenmiş bir mutex, hem koruyucuyu hem de zaman aşımı bayrağını taşıyan bir `PoisonError<(MutexGuard<T>, Bool)>` döndürür. `core.sync.condvar` ayrıca `WaitTimeoutResult` (`WaitTimeoutResult.new(timed_out)`, `.timed_out() -> Bool`) ve `CondvarNotifyGuard` (bırakıldığında `notify_one()` veya `notify_all()` çağıran RAII koruyucusu) türlerini dışa aktarır.
 
 Yorumlayıcı, tek bir kuyruk kilidi altında diziyi karşılaştırır ve
 bekleyeni kaydeder. Boş bir adresi uyandırmak sıfır döndürür. Bir yayın
@@ -493,6 +501,7 @@ for _ in 0..N {
 }
 latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
+latch.get_count() -> Int                  // Debug uygular
 ```
 
 `wait_for_zero_timeout` mutex altında yüklem üzerinde döngü kurar ve her
@@ -512,6 +521,7 @@ for item in items {
 }
 wg.wait();                                // sayaç == 0 olana dek engeller
 wg.try_wait() -> Bool                     // engelleyici olmayan
+wg.destroy();                             // tutamaç-tablosu yuvasını açıkça serbest bırak
 ```
 
 ### Katman-0 yorumlayıcı tutamaç tablosu {#tier-0-interpreter-handle-table}
@@ -558,7 +568,8 @@ type Sync is protocol {};      // &T iş parçacıkları arasında paylaşılabi
 | ilkel türler (`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`) | her zaman | her zaman |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
-| `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
+| `List<T>` | `T: Send` | `T: Send + Sync` |
+| `Set<T>` | `T: Hash + Eq + Send` | `T: Hash + Eq + Send + Sync` |
 | `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send` (kilit dışlamayı garanti eder) |
 | `Maybe<T>` / `Result<T, E>` | tüm üyeler `Send` | tüm üyeler `Send + Sync` |

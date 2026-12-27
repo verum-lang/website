@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire berstatus stable di bawah interpreter dan core-tests/protobuf/error memiliki cakupan regression-only; paritas AOT natif penuh tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/id/docs/stdlib/protobuf"
 ---
 
@@ -237,8 +237,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -249,8 +249,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(tidak ada)* | Masukan berakhir di tengah tag, varint, atau bidang lebar tetap. |
 | `VarintOverflow` | *(tidak ada)* | Varint melampaui 10 byte atau membawa bit tinggi tidak valid pada byte ke-10. |
 | `InvalidWireType` | `(UInt8)` | 3 bit rendah tag berada di luar `{0, 1, 2, 3, 4, 5}` (khususnya `6` atau `7`). |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(bercakupan paket `public(in super)`)* | Payload berbatas panjang melampaui byte buffer yang tersisa. |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(bercakupan paket `public(in super)`)* | Panjang yang dideklarasikan melampaui `MAX_LENGTH_DELIM` (32 MiB) atau `Int.MAX`. |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | Payload berbatas panjang melampaui byte buffer yang tersisa. |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | Panjang yang dideklarasikan melampaui `MAX_LENGTH_DELIM` (32 MiB) atau `Int.MAX`. |
 | `InvalidUtf8` | *(tidak ada)* | `read_string` menemui byte UTF-8 tidak valid. |
 | `InvalidFieldNumber` | `(UInt64)` | Tag terdekode ke nomor bidang tercadang `0`. |
 | `UnsupportedGroup` | *(tidak ada)* | Tipe kawat grup proto2 yang diusangkan `3` atau `4`. |

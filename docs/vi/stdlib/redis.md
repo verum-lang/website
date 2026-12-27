@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol có độ bao phủ trình thông dịch chỉ hồi quy trên các kiểu dây RESP3 và RespError; các bộ kiểm thử pubsub, stream, transaction và máy khách TCP trực tiếp vẫn chưa được xác minh."
 locale: "vi"
 canonicalId: "stdlib/redis"
-canonicalSha256: "00998e0369250243"
+canonicalSha256: "eb91aa4ab858315a"
 slug: "/vi/docs/stdlib/redis"
 ---
 
@@ -144,8 +144,8 @@ nối bị loại bỏ thay vì trả về pool và giấy phép của nó đư�
 
 Tất cả 46 hàm lệnh trong `core.redis.commands` đều là `pub async fn` nhận
 `client: &RedisClient` làm tham số đầu tiên và trả về `Result<T, RedisError>`.
-Các thao tác ghi an toàn nhị phân nhận `&[Byte]` hoặc `&[List<Byte>]` và đi
-qua `exec_bytes`.
+Các thao tác ghi an toàn nhị phân nhận `&[Byte]`, `&[List<Byte>]` hoặc
+`&[(Text, List<Byte>)]` (đối với `mset`) và đi qua `exec_bytes`.
 
 ### Chuỗi (16 hàm) {#strings-16-functions}
 
@@ -230,8 +230,8 @@ qua `exec_bytes`.
 
 ## Redis Streams (`core.redis.stream`) {#redis-streams-core-redis-stream}
 
-`StreamEntry` dẫn xuất `Eq`, `Clone` và `Debug`, giữ `id` và `fields` ở phạm vi
-riêng tư và phơi bày các hàm truy cập chỉ đọc:
+`StreamEntry` dẫn xuất `Eq`, `Clone` và `Debug`, khai báo các trường công khai
+`id: Text` và `fields: List<(Text, List<Byte>)>`, đồng thời cũng phơi bày các hàm truy cập chỉ đọc:
 
 - `entry.id(&self) -> &Text` — ID stream do máy chủ gán (ví dụ `"1700000000000-0"`).
 - `entry.fields(&self) -> &List<(Text, List<Byte>)>` — các cặp trường/giá trị theo thứ tự chèn.
@@ -286,12 +286,12 @@ async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
 ```verum
 @derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message { channel: Text, payload: List<Byte> }
-    | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed { channel: Text, total_subscriptions: Int }
-    | Unsubscribed { channel: Text, total_subscriptions: Int }
-    | PSubscribed { pattern: Text, total_subscriptions: Int }
-    | PUnsubscribed { pattern: Text, total_subscriptions: Int };
+    | Message { public channel: Text, public payload: List<Byte> }
+    | PMessage { public pattern: Text, public channel: Text, public payload: List<Byte> }
+    | Subscribed { public channel: Text, public total_subscriptions: Int }
+    | Unsubscribed { public channel: Text, public total_subscriptions: Int }
+    | PSubscribed { public pattern: Text, public total_subscriptions: Int }
+    | PUnsubscribed { public pattern: Text, public total_subscriptions: Int };
 
 pub async fn publish(
     client:  &RedisClient,
@@ -352,8 +352,8 @@ Cả năm hàm trợ giúp đều là `async` và được tái xuất tại `co
 `RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`,
 `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`,
 `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`,
-`BigNumber(Text)`, `BulkError { code: Text, message: Text }`,
-`VerbatimString { format: Text, content: Text }`,
+`BigNumber(Text)`, `BulkError { public code: Text, public message: Text }`,
+`VerbatimString { public format: Text, public content: Text }`,
 `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`,
 `Push(List<RespValue>)` và `Nil_`.
 
@@ -364,7 +364,7 @@ với `BulkString` / `Array` rỗng.
 - **Mã hóa:** `encode(&RespValue) -> List<Byte>`,
   `encode_command(&List<List<Byte>>) -> List<Byte>`,
   `encode_command_text(&[Text]) -> List<Byte>`.
-- **Giải mã:** `cursor_new(bytes: List<Byte>) -> Cursor`,
+- **Giải mã:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` dẫn xuất `Clone` và `Debug`),
   `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` và
   `Cursor.remaining_bytes(&self) -> List<Byte>`. Giới hạn độ sâu lồng nhau tối đa
   là 64 và chuỗi bulk tối đa là 512 MiB.

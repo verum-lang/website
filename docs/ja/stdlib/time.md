@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性テストが duration_parse、system_time、rfc3339、および cron（stable）で通過しています。duration および julian は partial カバレッジを持ち、instant、stopwatch、および mod は INVENTORY.md において unverified のスイートを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/ja/docs/stdlib/time"
 ---
 
@@ -164,7 +164,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // それは `checked_div` がすでに報告するためです。
 ```
 
-`Eq`、`Ord`、`Clone`、`Copy`、`Hash`、`Debug`、`Display` を実装しています。
+`PartialEq`、`Eq`、`PartialOrd`、`Ord`、`Default`、`Clone`、`Copy`、`Hash`、`Debug`、および `Display` を実装しています（さらに `public nanos: Int` および単位スケール定数 `NANOS_PER_MICRO`、`NANOS_PER_MILLI`、`NANOS_PER_SEC`、`NANOS_PER_MIN`、`NANOS_PER_HOUR`、`MILLIS_PER_SEC`、`MICROS_PER_SEC` を公開しています）。
 すべての純粋な `Duration` コンストラクタ、単位アクセサ、`is_zero()`、および `checked_*` / `saturating_*` 算術メソッドは `pure fn` として宣言されているため、`excludes {Async}` 境界エラーを引き起こすことなく、`Maybe.and_then` のような同期コンビネータ内で直接合成できます。
 
 ---
@@ -184,9 +184,12 @@ i.saturating_duration_since(earlier) -> Duration  // i < earlier の場合はゼ
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // 比較
 ```
+
+`Instant` は `PartialEq`、`Eq`、`PartialOrd`、`Ord`、`Clone`、`Copy`、
+`Hash`、`Debug`、および `Display`（加えて `Sub<Instant, Output = Duration>`）を実装しています。
 
 `cmp` で 2 つの瞬間を比較するには `core.base.protocols.Ord` をマウントします。
 `early = Instant.from_nanos(17)` と `late = Instant.from_nanos(43)` の場合、
@@ -398,7 +401,7 @@ Howard Hinnant の civil-from-days 日付演算を用いた完全な RFC 3339 �
 （外部の数学組み込み関数への依存なし）。大文字・小文字を区別しない `T` / `Z` 区切り文字、
 `T` の代わりのスペース許容、ナノ秒精度の小数部（9 桁にパディングまたは切り捨て）、
 パース時のオフセット保持および真の UTC への `unix_seconds` シフトを行います。
-範囲外のフィールドは `Rfc3339Error.OutOfRange` として型付けされます。2012 年以前の
+範囲外のフィールドは `Rfc3339Error.OutOfRange` として型付けされます。`core.time.rfc3339` は `format_utc_with_nanos`、`format_iso8601_basic`、`now_utc`、`add_seconds`、および `diff_seconds` もエクスポートします。`Rfc3339Time` は `Eq`、`Clone`、および `Debug` を導出し、`Rfc3339Error`（`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`）は `Display`、`Debug`、`PartialEq`、および `Eq` を実装します。2012 年以前の
 `:60` うるう秒はパース時に受理され、Unix 秒出力では `:59` に丸められます。
 
 ## `cron` — crontab 式評価器 {#cron-crontab-expression-evaluator}
@@ -468,7 +471,7 @@ let i: Duration = duration_parse.parse(&Text.from("PT1H30M"))?;     // ISO 8601
 | 週 | `w` | `1w` |
 
 設定ファイル（`timeout = "30s"`）、CLI フラグ（`--interval 5m`）、および
-スケジューラ API で使用されます。タイプミスは暗黙のデフォルト化ではなく
+スケジューラ API で使用されます。`MAX_DURATION_INPUT_BYTES`（`256`）より長い入力はパース前に拒否されます。`DurationParseError`（`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`）は `Display`、`Debug`、`PartialEq`、および `Eq` を実装し、タイプミスは暗黙のデフォルト化ではなく
 `DurationParseError.UnknownUnit` として報告されます。
 
 ## `julian` — ユリウス日 ↔ Unix / グレゴリオ暦 {#julian-julian-day-unix-gregorian}
@@ -488,6 +491,7 @@ mount core.time.julian;
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | 修正ユリウス日基準（1858-11-17） |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | 整数日スケール（`Float64` 向けには `SECS_PER_DAY_F`、`MILLIS_PER_DAY_F`） |
 
 ### 変換 API {#conversion-surface}
 

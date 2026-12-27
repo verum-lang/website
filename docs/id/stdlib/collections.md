@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian uji kesesuaian interpreter mencakup List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList, dan ByteTrie; BTree, TtlCache, dan AliasSampler berstatus regression-only, serta Reservoir/Toposort/UnionFind tetap berstatus unverified dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/collections"
-canonicalSha256: "df71ae498bde4c73"
+canonicalSha256: "ae30916c995985c2"
 slug: "/id/docs/stdlib/collections"
 ---
 
@@ -172,8 +172,8 @@ interpreter.
 
 | Berkas | Isinya |
 |---|---|
-| `list.vr` | `List<T>` + adaptor (`ListIter`, `Drain`, `Chunks`, `Windows`, …) |
-| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`, `OccupiedEntry`, `VacantEntry`, `MapIter`, `Keys`, `Values`, `Drain` |
+| `list.vr` | `List<T>` + adaptor (`ListIter`, `ListIterMut`, `IntoList`, `Drain`, `list`) |
+| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`, `OccupiedEntry`, `VacantEntry`, `MapIter`, `MapIterMut`, `MapIntoIter`, `MapKeys`, `MapValues`, `MapValuesMut`, `MapDrain` |
 | `set.vr` | `Set<T>` + `SetIter`, `SetDrain` |
 | `multiset.vr` | `Multiset<T>` (hash bag dengan multiplisitas positif ketat) + `MultisetIter`, `MultisetDistinctIter` |
 | `deque.vr` | `Deque<T>` + `DequeIter`, `DequeDrain` |
@@ -355,7 +355,7 @@ Untuk alokasi `List<Int>` dan `Deque<Int>` yang didukung slot nilai (Value-slot)
 | `xs.truncate(len)` |  |
 | `xs.extend(other)` | memperluas dari iterator |
 | `xs.retain(\|x\| pred(x))` | hanya mempertahankan elemen yang cocok |
-| `xs.dedup()` | menghapus duplikat berurutan (T: PartialEq) |
+| `xs.dedup()` | menghapus duplikat berurutan (`T: Eq`) |
 | `xs.dedup_by(\|a, b\| same(a, b))` |  |
 | `xs.dedup_by_key(\|x\| key(x))` |  |
 | `xs.sort()` | T: Ord |
@@ -363,7 +363,7 @@ Untuk alokasi `List<Int>` dan `Deque<Int>` yang didukung slot nilai (Value-slot)
 | `xs.sort_by_key(\|x\| key(x))` |  |
 | `xs.sort_unstable()` | T: Ord, lebih cepat, tidak stabil |
 | `xs.reverse()` |  |
-| `xs.fill(value)` | Meminjam nilai dan mengkloningnya sekali per elemen. Mensyaratkan `T: Clone`. |
+| `xs.fill(&value)` | Meminjam nilai (`&T`) dan mengkloningnya sekali per elemen. Mensyaratkan `T: Clone`. |
 | `xs.fill_with(\|\| make())` | Memanggil generator sekali per elemen. Daftar kosong tidak melakukan panggilan sama sekali. |
 | `xs.resize(new_len, value)` | T: Clone |
 
@@ -424,12 +424,7 @@ xs.take_while(|x| *x < 3)  ->  []
 dan pemisahnya benar di seluruh bagian, itulah yang membuat masalah ini
 lolos dalam pengujian asap (smoke test): hanya ELEMEN-nya yang salah.
 
-**Mengapa pemisahan terjadi di situ.** Rekaman deklarasi `List` dan
-tata letak runtime-nya tidak sependapat — runtime menyimpan `len` di slot 0, dan isi
-pustaka standar yang mengindeks dari bidang pointer rekaman menyelesaikan `Int` sebagai
-pointer. Metode yang menjawab dengan benar melakukannya karena interpreter
-MENCEGAT (intercept) metode tersebut dengan implementasi native, sehingga isinya tidak pernah dijalankan.
-Ada 41 pencegatan semacam itu dibandingkan 96 metode yang menyentuh pointer tersebut.
+**Mengapa pemisahan terjadi di situ.** Meskipun `List<T>` mendeklarasikan `{ len: Int, cap: Int, ptr: *mut T }`, isi pustaka standar VBC Tingkat-0 yang mengindeks langsung dari bidang pointer mentah masih dapat salah menyelesaikan elemen, sedangkan metode yang menjawab dengan benar dicegat secara native oleh interpreter sehingga isinya tidak pernah dijalankan. Ada 41 pencegatan semacam itu dibandingkan 96 metode yang menyentuh pointer tersebut.
 
 Sampai hal itu diperbaiki, pilihlah ejaan yang dicegat di atas, dan periksa
 metode pengembali daftar mana pun yang Anda andalkan dengan mencetaknya satu kali.
@@ -457,9 +452,10 @@ xs.iter().enumerate()     // malas
 ### Pencarian {#searching}
 
 ```verum
-xs.contains(&value) -> Bool                 // T: PartialEq
-xs.position(|x| pred(x)) -> Maybe<Int>
-xs.rposition(|x| pred(x)) -> Maybe<Int>
+xs.contains(&value) -> Bool                    // T: Eq
+xs.position(&value) -> Maybe<Int>              // T: Eq
+xs.rposition(&value) -> Maybe<Int>             // T: Eq
+xs.position_by(|x| pred(x)) -> Maybe<Int>
 xs.binary_search(&value) -> Result<Int, Int>   // T: Ord
 xs.binary_search_by(|probe| cmp)
 xs.binary_search_by_key(&target, |x| key(x))
@@ -535,7 +531,7 @@ m.reserve(additional)      m.shrink_to_fit()
 
 ```verum
 m.get(key) -> Maybe<V>
-m.get_mut(&key) -> Maybe<&mut V>       // mensyaratkan K: Clone
+m.get_mut(&key) -> Maybe<&mut V>
 m.get_key_value(&key) -> Maybe<(&K, &V)>
 m.contains_key(key) -> Bool
 m[key]                               // panic jika tidak ada
@@ -793,12 +789,20 @@ let diff: Set<Int>       = a.difference(&b);            // {1,2}
 ### Implementasi protokol {#protocol-implementations}
 
 ```verum
-implement<T: Hash + Eq + Clone>     Clone   for Set<T>;
-implement<T: Hash + Eq>             Default for Set<T>;
-implement<T: Hash + Eq>             Eq      for Set<T>;
-implement<T: Hash + Eq>             Hash    for Set<T>;  // tidak bergantung urutan
-implement<T: Hash + Eq + Debug>     Debug   for Set<T>;  // {a, b, c}
-implement<T: Hash + Eq + Display>   Display for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Clone>     Clone        for Set<T>;
+implement<T: Hash + Eq>             Default      for Set<T>;
+implement<T: Hash + Eq>             PartialEq    for Set<T>;
+implement<T: Hash + Eq>             Eq           for Set<T>;
+implement<T: Hash + Eq>             Hash         for Set<T>;  // tidak bergantung urutan
+implement<T: Hash + Eq + Debug>     Debug        for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Display>   Display      for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq>             IntoIterator for Set<T>;
+implement<T: Hash + Eq>             FromIterator<T> for Set<T>;
+implement<T: Hash + Eq>             Extend<T>    for Set<T>;
+implement<T: Hash + Eq>             From<List<T>> for Set<T>;
+implement<T: Hash + Eq>             Length       for Set<T>;
+// Ditambah operator himpunan pada &Set<T>: BitOr (|), BitAnd (&), Sub (-), BitXor (^)
+// serta operator di-tempat BitOrAssign, BitAndAssign, SubAssign, BitXorAssign.
 ```
 
 Implementasi `Eq` dan `Hash` tidak bergantung pada urutan — dua himpunan dengan
@@ -919,9 +923,10 @@ m.mode() -> Maybe<&T>          // elemen dengan multiplisitas terbesar (seri dip
 ### Implementasi protokol {#protocol-implementations-1}
 
 ```verum
-implement<T: Hash + Eq + Clone> Clone for Multiset<T>;
-implement<T: Hash + Eq>         Eq    for Multiset<T>;   // setiap elemen bermultiplisitas sama
-implement<T: Hash + Eq + Debug> Debug for Multiset<T>;   // Multiset {a×2, b×3}
+implement<T: Hash + Eq + Clone> Clone     for Multiset<T>;
+implement<T: Hash + Eq>         PartialEq for Multiset<T>;
+implement<T: Hash + Eq>         Eq        for Multiset<T>;   // setiap elemen bermultiplisitas sama
+implement<T: Hash + Eq + Debug> Debug     for Multiset<T>;   // Multiset {a×2, b×3}
 ```
 
 Kesetaraan multiset bersifat struktural — support yang sama, multiplisitas per elemen
@@ -954,10 +959,14 @@ q.front_mut() / q.back_mut() -> Maybe<&mut T>
 
 q.get(i) / q.get_mut(i)   // 0 = depan
 q[i]                      // panic jika di luar batas
-q.iter() / q.iter_mut() / q.into_iter() / q.drain(range)
+q.iter() / q.iter_mut() / q.into_iter() / q.drain()
 q.rotate_left(n)  q.rotate_right(n)
 q.clear()  q.retain(|x| pred(x))  q.extend(iter)
 ```
+
+`Deque<T>` mengimplementasikan `Drop`, `Clone`, `IntoIterator`, `Default`, `Ord`,
+`Hash`, `PartialEq`, `Eq`, `Debug`, `Display`, `FromIterator`, `Extend`,
+`Index<Int>`, `IndexMut<Int>`, `From<List<T>>`, dan `Length`.
 
 Gunakan sebagai FIFO (`push_back` + `pop_front`) atau LIFO (`push_back` + `pop_back`).
 
@@ -1088,7 +1097,7 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | batasan | protokol | tipe | |
 |---|---|---|---|
 | `implement<T: Ord>` | `IntoIterator` | `BinaryHeap<T>` |  |
-| `implement<T: Ord + Eq>` | `Eq` | `BinaryHeap<T>` | membandingkan elemen dalam urutan prioritas |
+| `implement<T: Ord + Eq>` | `PartialEq` / `Eq` | `BinaryHeap<T>` | membandingkan elemen dalam urutan prioritas |
 | `implement<T: Ord + Clone>` | `Clone` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Default` | `BinaryHeap<T>` |  |
 | `implement<T: Ord + Debug>` | `Debug` | `BinaryHeap<T>` |  |
@@ -1096,6 +1105,8 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | `implement<T: Ord + Hash>` | `Hash` | `BinaryHeap<T>` | meng-hash elemen dalam urutan menaik |
 | `implement<T: Ord>` | `FromIterator` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Extend` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `From<List<T>>` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `Length` | `BinaryHeap<T>` |  |
 
 Kesetaraan dan hashing memeringkat posisi elemen dan membiarkan heap
 tetap utuh. Heap dengan elemen dan multiplisitas yang sama bernilai setara dan
@@ -1138,14 +1149,14 @@ Di sini `previous` adalah `Maybe.Some(34)`, `current` adalah `Maybe.Some(73)`, d
 | `.len()` |  |
 | `.is_empty()` |  |
 | `.insert(k, v) / .insert(v)` |  |
-| `.remove(&k) -> Maybe<V>` |  |
-| `.get(&k) / .get_mut(&k)` |  |
+| `.remove(&k) -> Maybe<V>` / `BTreeSet.remove(&v) -> Bool` | `BTreeSet.remove` mensyaratkan `T: Clone` |
+| `.get(&k) -> Maybe<V>` / `BTreeSet.get(&v) -> Maybe<&T>` | `BTreeMap` juga menyediakan `.get_mut(&k) -> Maybe<&mut V>` |
 | `.contains_key(&k) / .contains(&v)` |  |
 | `.iter()` | terurut menaik |
 | `.keys() / .values() / .values_mut()` | hanya untuk peta |
 | `.into_iter()` | mengonsumsi pohon dan menghasilkan entri milik sendiri |
-| `.drain()` | menguras semua entri |
-| `.retain(\|k, v\| pred) / \|v\| pred` |  |
+| `.drain()` | menguras semua entri (`K: Clone, V: Clone` pada peta; `T: Clone` pada himpunan) |
+| `.retain(\|k, v\| pred) / \|v\| pred` | mensyaratkan `Clone` pada kunci/nilai yang dipertahankan |
 | `.clear()` |  |
 
 ### Operasi terurut {#ordered-operations}
@@ -1153,18 +1164,19 @@ Di sini `previous` adalah `Maybe.Some(34)`, `current` adalah `Maybe.Some(73)`, d
 ```verum
 m.first_key_value() -> Maybe<(&K, &V)>    // terkecil
 m.last_key_value()  -> Maybe<(&K, &V)>    // terbesar
-m.pop_first() -> Maybe<(K, V)>
-m.pop_last()  -> Maybe<(K, V)>
+m.pop_first() -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
+m.pop_last()  -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
 
 m.range(lo..hi)                  // iterator dalam rentang (referensi bersama)
 m.iter_mut()  m.values_mut()     // iterasi mutable berlaku untuk seluruh peta
-m.split_off(&key) -> BTreeMap<K,V>   // pecah menjadi dua bagian
+m.split_off(&key) -> BTreeMap<K,V>   // pecah menjadi dua bagian (K: Clone, V: Clone)
 ```
 
 ### API Entry {#entry-api}
 
 Bentuknya sama dengan API entry milik `Map` (`or_insert`, `or_insert_with`,
-`and_modify`, `or_default`).
+`and_modify`, `or_default`), dengan `where K: Clone, V: Clone` pada
+metode mutasi `BTreeEntry`.
 
 ### Contoh — metrik berjendela {#example-windowed-metrics}
 
@@ -1227,14 +1239,14 @@ s.len()  s.is_empty()
 s.first() / s.last() / s.split_first() / s.split_last()
 s.iter() / s.iter_mut()
 s.chunks(n) / s.chunks_exact(n)
-s.windows(n)                     // geser, ukuran-n, WindowsIter
+s.windows(n)                     // geser, ukuran-n, Windows<T>
 s.split_at(i) -> (&[T], &[T])
 s.split(|x| pred(x))             // iterator sub-slice
 s.partition_point(|x| pred(x))
 s.binary_search(&v)              // T: Ord
-s.contains(&v) -> Bool           // T: PartialEq
-s.starts_with(&prefix) / s.ends_with(&suffix)
-s.as_ptr() / s.as_mut_ptr() -> *const/mut T    // jembatan unsafe
+s.contains(&v) -> Bool           // T: Eq
+s.starts_with(prefix) / s.ends_with(suffix)     // prefix/suffix: &[T]
+s.as_ptr() -> &unsafe T          // jembatan unsafe (tidak ada as_mut_ptr pada [T])
 ```
 
 `List<T>.as_slice()` dan `List<T>.as_mut_slice()` memberi Anda `&[T]` /

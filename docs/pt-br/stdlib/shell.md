@@ -7,7 +7,7 @@ status_detail: "Testes de conformidade do interpretador cobrem core-tests/shell/
 slug: "/pt-br/docs/stdlib/shell"
 locale: "pt-br"
 canonicalId: "stdlib/shell"
-canonicalSha256: "0bc95e8498cf39ab"
+canonicalSha256: "86e93decf5e84082"
 ---
 
 # `core.shell` — scripting de shell tipado {#core-shell-typed-shell-scripting}
@@ -69,7 +69,7 @@ async fn main() -> Result<(), ShellError> {
 | `core.shell.command` | `ShellCommand` (o tipo de valor dos literais `sh#"..."`) |
 | `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
-| `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
+| `core.shell.result` | `ShellResult`, `ShellError` (reexportados por `core.shell.*`); importe `ExitStatus` e `ShellLinesIter` diretamente de `core.shell.result` |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
 | `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
@@ -102,7 +102,7 @@ Os despachantes padrão resolvem o `ShellContext` ativo a partir da pilha de con
 | `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | Executa o texto do comando via `<shell> -c`; captura stdout, stderr e status de saída. Erros de despacho produzem um resultado sintetizado com código de saída `255`. |
 | `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | Executa o texto do comando via `<shell> -c`; expõe erros de despacho como `Result.Err`. Um processo filho concluído retém seu status de saída (chame `.ok()?` para rejeitar saídas diferentes de zero). |
 | `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | Execução direta passando `args: List<Text>` sem interpretação por shell. |
-| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Execução de shell cancelável; envia `SIGTERM` e, após `grace` (`0` usa o padrão de 5 s), envia `SIGKILL`. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Execução de shell cancelável; envia `SIGTERM` e, após `grace: Duration` (`Duration.zero()` usa o padrão de 5 s), envia `SIGKILL`. |
 | `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Execução direta cancelável com janela de tolerância idêntica para encerramento. |
 
 ### `ShellResult` e `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
@@ -188,7 +188,7 @@ ativo com `ShellError.Cancelled`.
 
 | Tipo / Função | Superfície | Papel |
 | --- | --- | --- |
-| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell`; `default_flavour()` (`Posix` no Linux/macOS, `Cmd` no Windows) | Seleciona as regras de citação do shell de destino |
+| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell` (`Clone`, `PartialEq`, `Eq`, `Debug`); `default_flavour()` (`Posix` no Linux/macOS, `Cmd` no Windows) | Seleciona as regras de citação do shell de destino |
 | `ShellEscape` | Protocolo com `fn shell_quote(&self, flavour: ShellFlavour) -> Text`. Impl. embutidas: `Text`, `Int`, `Bool`, `&T`, `List<T>` (unido por espaços), `Maybe<T>` (`""` em `None`), `ShellRaw`. | Restrição exigida para `${expr}` em `sh#"..."` |
 | `ShellRaw` | `ShellRaw.new(s: Text)` (`@unsafe_required`) | Opt-out literal sem aspas que respalda `$unsafe{...}` |
 | `Escaper` | `quote_for(&s, flavour)`, `posix(&s)`, `posix_safe_unquoted(&s)`, `single_quote(&s)`, `fish(&s)`, `powershell(&s)`, `cmd_exe(&s)` | Citação pura de passagem única por dialeto |
@@ -200,14 +200,14 @@ ativo com `ShellError.Cancelled`.
 ```verum
 let pipe = pipeline()
     .with_command("cat metrics.txt")
-    .with_filter(|line| !line.starts_with("#"))
+    .with_filter(|line| !line.starts_with(&"#"))
     .with_map(|line| line.trim().to_text())
     .with_take(10);
 
 let result = pipe.run().await?;
 ```
 
-`pipeline()` retorna um `Pipeline<Text, Text>` que executa estágios `Command`
+`pipeline()` retorna um `Pipeline<Text, Text>` (`len(&self) -> Int` informa a contagem de estágios) que executa estágios `Command`
 intercalados com estágios de linha (`with_map`, `with_filter`, `with_take`,
 `with_drop`, `with_transducer`) na ordem exata de declaração. Estágios `Command`
 contíguos são unidos com pipes de shell; estágios de linha executam na sua
@@ -376,7 +376,7 @@ Alternativas puras no mesmo processo em vez de gerar `grep`, `sed`, `awk`,
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Substituição literal por linha |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Extração de campo indexada em 0 por espaços em branco ou separador explícito (`""` se ausente) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Ordenação lexicográfica e deduplicação consecutiva |
-| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | Contagem de linhas, palavras e bytes |
+| `wc` / `Counts` | `(&Text) -> Counts` *(campos privados `lines`, `words`, `bytes`)* | Contagem de linhas, palavras e bytes |
 | `column_format` | `(&List<List<Text>>) -> Text` | Formatador tabular com largura automática preenchida com espaços |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Invólucros de transdutor compatíveis com pipeline |
 
@@ -391,7 +391,7 @@ contagem de referências entre tarefas assíncronas.
 | `ShellFd` | `from_file(File)`, `unsafe from_raw(Int)`, `as_raw()`, `close()`, `is_closed()` | Fecha o descritor `File` subjacente |
 | `TempFile` | `new()`, `new_in(&PathBuf)`, `path()`, `file()`, `persist() -> PathBuf` | Fecha o handle e remove o arquivo a menos que seja persistido |
 | `FileLock` | `lock_exclusive(&Path)`, `lock_shared(&Path)`, `try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`, `release()`; `LockKind` (`Shared`, `Exclusive`) | Libera a trava consultiva de arquivo inteiro e fecha o arquivo |
-| `SharedFd` | `new(ShellFd)`, `clone()`, `as_raw()`, `is_unique()` | Fecha o descritor quando o último clone é descartado |
+| `SharedFd` | `new(ShellFd)`, `clone(&self) -> SharedFd` inerente (não é o protocolo `Clone`), `as_raw()`, `is_unique()` | Fecha o descritor quando o último clone é descartado |
 
 ```verum
 {
@@ -505,7 +505,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
     // Despacho de contexto explícito (nenhum subprocesso gerado):
     let status = sh_check_in(&ctx, &"git status").await?.ok()?;
-    assert(status.stdout().contains("On branch main"));
+    assert(status.stdout().contains(&"On branch main"));
 
     // Ou instale na pilha ambiente com escopo para que auxiliares aninhados herdem o mock:
     let _guard = ShellContextGuard.enter(ctx);
@@ -545,7 +545,7 @@ uma tarefa assíncrona ativa para obter um `JobHandle` (`command()`,
 
 `stream_lines_bounded(&command, config).await` retorna um `LineStream`
 (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, métodos
-`collect()` e `for_each(f)`). `StreamConfig.default()` define `buffer = 256`,
+`collect()` e `for_each(f)`). `StreamConfig` mantém seus campos privados; `StreamConfig.default()` define `buffer = 256`,
 `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`,
 `max_memory = 16 MiB`; os predefinidos `StreamConfig.lossy(cap)`
 (`DropOldest`) e `StreamConfig.sampled(cap, interval)` (`Sample(interval)`),
@@ -599,7 +599,7 @@ entradas inválidas com `ShellError.SpawnFailed`:
 | `PortNumber` | `parse(n)` — inteiro em `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — nome de host RFC-1123, ≤ 253 caracteres | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 caracteres minúsculos/dígito/ponto/traço, sem `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — combina `KubeName`, `SemVerRef`, `KubeNamespace`, caminho `.yaml`/`.yml` e `PortNumber` | Campos do registro |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — combina `KubeName`, `SemVerRef`, `KubeNamespace`, caminho `.yaml`/`.yml` e `timeout: PortNumber` | Campos privados |
 
 ## Auxiliares de script (`core.shell.script`) {#script}
 

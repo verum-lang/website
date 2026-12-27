@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（領域層）。SCRAM-SHA-256 在 core-tests/database/postgres/auth/scram 中具備迴歸覆蓋測試；連線、連線池、複寫與遷移套件在清單中仍未驗證，明文直譯器查詢與驗證流程已另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "abc8815027a8661d"
+canonicalSha256: "394f3514557fe8da"
 slug: "/zh-tw/docs/stdlib/database-postgres"
 ---
 
@@ -133,9 +133,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`PgTxOpts` 建構器用於選擇隔離等級 + 存取模式 + DEFERRABLE：
+`PgTxOpts` 將其欄位保持私有，並透過 `pg_tx_opts_default()`、`.with_isolation(...)`、`.with_mode(...)` 與 `.with_deferrable(...)` 建構交易選項：
 
-| 欄位 | 值 |
+| 選項 | 值 |
 |---|---|
 | `isolation: PgTxKind` | `PgTkReadCommitted`（預設值）、`PgTkRepeatableRead`、`PgTkSerializable` |
 | `mode: PgAccessMode` | `PgAmReadWrite`（預設值）、`PgAmReadOnly` |
@@ -172,17 +172,15 @@ conn.listen(&"orders_channel")?;
 // 發佈（依 SQL 標準對酬載進行單引號跳脫）。
 conn.notify(&"orders_channel", &"order_id=42")?;
 
-// 排空所有待處理的通知。
+// 排空所有待處理的線路層級 NotificationResponse 項目。
 let pending = conn.take_notifications();
-for n in pending.iter() {
-    let _channel = &n.channel;
-    let _payload = &n.payload;
-    let _sender_pid = n.process_id;
-}
+let _pending_count = pending.len();
 
-// 阻塞直到至少收到一則通知。
+// 阻塞直到連線上至少收到一則通知。
 let batch = conn.wait_for_notification()?;
 ```
+
+`NotificationResponse` 為內部線路訊框（其欄位為私有，且存取子的作用域僅限於 `core.database.postgres`）。若需在應用程式層級使用 `Notification` 上公開的 `channel`、`payload` 與 `sender_pid` 欄位進行發佈／訂閱，請使用 `core.database.postgres.notify.NotifyDispatcher` / `NotificationStream`（同步）或 `connect_listener_async` / `AsyncPgListener`（非同步，請參閱[非同步監聽器與基礎備份](#asynchronous-listeners-and-base-backups)）。
 
 實作方式：每當伺服器在查詢回合之間推送 `BmNotification(...)` 訊框時，`read_message` 會自動將其解多工至 `conn.notifications`。高層呼叫端僅會看到同步的回應串流；通知會在背景透明累積。
 
@@ -271,8 +269,6 @@ let chunks = copy_out(&"users")
 | `INTERVAL` | ✓ | ✓ | `(months, days, µs)` 三元組。 |
 | `JSON` / `JSONB` | ✓ | ✓ | 保留 JSONB 版本位元組。 |
 | `INET` / `CIDR` | ✓ | ✓ | 家族位元組 + 前綴長度。 |
-| `MACADDR` / `MACADDR8` | ✓ | ✓ | 6 / 8 位元組。 |
-| `BIT` / `VARBIT` | ✓ | ✓ | 長度前綴。 |
 | **`NUMERIC`** | ✓ | ✓ | 整數快速路徑加上 `Decimal` / `BigDecimal` / 文字二進位編碼器。 |
 | **`tsvector`** | ✓ | — | 二進位解碼；編碼於伺服器端透過 `to_tsvector` 進行。 |
 | **`composite` / `record`** | ✓ | ✓ | 透過 `decode_composite` / `encode_composite` 處理每欄的 `(type_oid, ArenaSlice)`。 |
@@ -313,7 +309,7 @@ fn is_title_match(hit: &PgTsPosition) -> Bool {
 
 `encode_composite(buf, arena, fields)` 會透過可變 `SpindleArena` 將欄位序列寫入 `ArenaWireBuf`。
 
-若要進行型別化存取，`decode_composite_at` 會產生 `TvComposite`。其 `arity()` 與 `field_at(index)` 方法會依 PostgreSQL 宣告順序揭露欄位。即使欄位值為 SQL NULL，每個欄位仍會保留其線路型別 OID。
+若要進行型別化存取，`decode_composite_at` 會回傳包裝了 `TypedValue.TvComposite(TypedComposite)` 的 `Result<TypedValue, DbError>`。內部的 `TypedComposite` 其 `arity()` 與 `field_at(index)` 方法會依 PostgreSQL 宣告順序揭露欄位。即使欄位值為 SQL NULL，每個欄位仍會保留其線路型別 OID。
 
 搭配連線與 `CompositeRegistry` 使用 `populate_from_pg_type`，即可依名稱查詢欄位。非同步連線則使用 `populate_from_pg_type_async`。未限定的型別名稱會遵循連線的搜尋路徑（search path）。包含結構描述限定詞與引號的識別字會遵循 PostgreSQL 的型別名稱語法。單一目錄查詢會讀取可見型別及其排序欄位，包括零屬性複合型別的空配置。驅動程式會在解碼完每一列後註冊該快照。
 
@@ -370,7 +366,7 @@ let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 | `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`、`TIMESTAMPTZ` | 正規化 PostgreSQL 文字或自 PG 紀元起之 int64 微秒（BINARY） | `Result.Ok(Maybe.None)` |
 | `get_text_array` | `Result<List<Text>, DbError>` | `_text` (1009)、`_varchar` (1015)、`_bpchar` (1014) | `{a,b,"c"}` 字面值（TEXT）或一維二進位陣列（空陣列可有 0 個維度） | 欄位 NULL 回傳 `DbError.DecodeFailed`；NULL 元素摺疊為 `""`，而加引號的 `"NULL"` 保留其文字 |
 
-此外還提供內省方法：`column_count()`、`column_index(name) -> Maybe<Int>`、`is_null(name) -> Bool`，以及用於配接器接線的 `PgRow.new(description, values)`。型別家族不符時透過 `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` 回報錯誤；未知欄位名稱則回報 `DbError.Adapter("PG_ROW_COL_NOT_FOUND")`。
+此外還提供內省方法：`column_count()`、`column_index(name) -> Maybe<Int>`、`is_null(name) -> Bool`，以及用於配接器接線的 `PgRow.new(description, values)`（`PgRow` 衍生了 `Clone` 與 `Debug`）。型別家族不符時透過 `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` 回報錯誤；未知欄位名稱則回報帶有配接器代碼 `PG_ROW_COL_NOT_FOUND` 的 `DbError.Adapter(AdapterSpecific)`。
 
 **NULL 紀律。** 當欄位為 SQL-NULL 時，`get_X` 會傳回錯誤；`get_X_opt` 則傳回 `Result.Ok(Maybe.None)`。查詢可為空欄位的呼叫端**必須**使用 `_opt` 形式 — 在 NULL 欄位上使用 `get_text` 屬於程式設計錯誤。
 
@@ -402,7 +398,7 @@ let rows: List<PgRow> = query_result?;
 
 **參數編碼。** 呼叫端傳入 `List<Maybe<TypedValue>>` — 通常透過 `core.database.postgres.wire.typed` 中的 `Tv*` 建構子建構。`Maybe.None` 會編碼為 SQL NULL；`Maybe.Some(value)` 則會經過個別 OID 的二進位編碼器，最終寫入 Bind 訊框的參數區段。
 
-**結果投影。** 來自 `execute_prepared_typed` 的 `List<List<TypedValue>>` 中每個儲存格，都會透過 `typed_row_to_wire_values` 輔助函式映射為 TEXT 格式的 `WireValue`，使 Row 外觀的 TEXT 解碼路徑能夠一致地處理簡單查詢與型別化預備陳述式的結果集。
+**結果投影。** 來自 `execute_prepared_typed` 的 `List<List<TypedValue>>` 中每個儲存格，都會透過 `core.database.postgres.wire.typed.encode_result_cells` 編碼為二進位格式的 `WireValue`（`WireFormat.FmtBinary`），並保留 SQL NULL，使 `PgRow` 能夠透過統一的 OID 檢查 getter 一致地處理簡單查詢 TEXT 結果與預備陳述式二進位結果。
 
 ## 非同步監聽器與基礎備份 {#asynchronous-listeners-and-base-backups}
 

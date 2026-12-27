@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol verfügt über reine Regressions-Interpreter-Abdeckung für RESP3-Wire-Typen und RespError; pubsub-, stream-, transaction- und Live-TCP-Client-Suiten bleiben unverifiziert."
 locale: "de"
 canonicalId: "stdlib/redis"
-canonicalSha256: "00998e0369250243"
+canonicalSha256: "eb91aa4ab858315a"
 slug: "/de/docs/stdlib/redis"
 ---
 
@@ -145,8 +145,9 @@ und ihr Permit wird freigegeben.
 
 Alle 46 Befehlsfunktionen in `core.redis.commands` sind `pub async fn`,
 übernehmen `client: &RedisClient` als ersten Parameter und geben
-`Result<T, RedisError>` zurück. Binärsichere Mutationen akzeptieren `&[Byte]`
-oder `&[List<Byte>]` und laufen über `exec_bytes`.
+`Result<T, RedisError>` zurück. Binärsichere Mutationen akzeptieren `&[Byte]`,
+`&[List<Byte>]` oder `&[(Text, List<Byte>)]` (für `mset`) und laufen über
+`exec_bytes`.
 
 ### Strings (16 Funktionen) {#strings-16-functions}
 
@@ -231,8 +232,9 @@ oder `&[List<Byte>]` und laufen über `exec_bytes`.
 
 ## Redis Streams (`core.redis.stream`) {#redis-streams-core-redis-stream}
 
-`StreamEntry` leitet `Eq`, `Clone` und `Debug` ab, hält `id` und `fields`
-privat und stellt schreibgeschützte Zugriffsmethoden bereit:
+`StreamEntry` leitet `Eq`, `Clone` und `Debug` ab, deklariert die öffentlichen
+Felder `id: Text` und `fields: List<(Text, List<Byte>)>` und stellt zudem
+schreibgeschützte Zugriffsmethoden bereit:
 
 - `entry.id(&self) -> &Text` — vom Server zugewiesene Stream-ID (zum Beispiel `"1700000000000-0"`).
 - `entry.fields(&self) -> &List<(Text, List<Byte>)>` — Feld-/Wertpaare in Einfügereihenfolge.
@@ -288,12 +290,12 @@ async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
 ```verum
 @derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message { channel: Text, payload: List<Byte> }
-    | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed { channel: Text, total_subscriptions: Int }
-    | Unsubscribed { channel: Text, total_subscriptions: Int }
-    | PSubscribed { pattern: Text, total_subscriptions: Int }
-    | PUnsubscribed { pattern: Text, total_subscriptions: Int };
+    | Message { public channel: Text, public payload: List<Byte> }
+    | PMessage { public pattern: Text, public channel: Text, public payload: List<Byte> }
+    | Subscribed { public channel: Text, public total_subscriptions: Int }
+    | Unsubscribed { public channel: Text, public total_subscriptions: Int }
+    | PSubscribed { public pattern: Text, public total_subscriptions: Int }
+    | PUnsubscribed { public pattern: Text, public total_subscriptions: Int };
 
 pub async fn publish(
     client:  &RedisClient,
@@ -355,8 +357,8 @@ Alle fünf Hilfsfunktionen sind `async` und in `core.redis` re-exportiert:
 `RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`,
 `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`,
 `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`,
-`BigNumber(Text)`, `BulkError { code: Text, message: Text }`,
-`VerbatimString { format: Text, content: Text }`,
+`BigNumber(Text)`, `BulkError { public code: Text, public message: Text }`,
+`VerbatimString { public format: Text, public content: Text }`,
 `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`,
 `Push(List<RespValue>)` und `Nil_`.
 
@@ -367,10 +369,10 @@ Präludium zu vermeiden. `NullBulk` (`$-1\r\n`), `NullArray` (`*-1\r\n`) und
 - **Kodieren:** `encode(&RespValue) -> List<Byte>`,
   `encode_command(&List<List<Byte>>) -> List<Byte>`,
   `encode_command_text(&[Text]) -> List<Byte>`.
-- **Dekodieren:** `cursor_new(bytes: List<Byte>) -> Cursor`,
-  `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` und
-  `Cursor.remaining_bytes(&self) -> List<Byte>`. Begrenzt Verschachtelungstiefe
-  auf 64 und Bulk-Strings auf 512 MiB.
+- **Dekodieren:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` leitet
+  `Clone` und `Debug` ab), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`
+  und `Cursor.remaining_bytes(&self) -> List<Byte>`. Begrenzt
+  Verschachtelungstiefe auf 64 und Bulk-Strings auf 512 MiB.
 - **`RespError` (8 Varianten, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`,
   `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`,
   `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`,

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol memiliki cakupan interpreter khusus regresi atas tipe wire RESP3 dan RespError; rangkaian pubsub, stream, transaction, dan klien TCP langsung masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/redis"
-canonicalSha256: "00998e0369250243"
+canonicalSha256: "eb91aa4ab858315a"
 slug: "/id/docs/stdlib/redis"
 ---
 
@@ -123,7 +123,7 @@ Setiap pemanggilan `exec`, `exec_bytes`, atau `exec_pipeline` memperoleh satu iz
 
 ## Perintah bertipe (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
-Semua 46 fungsi perintah di `core.redis.commands` adalah `pub async fn` yang menerima `client: &RedisClient` sebagai parameter pertamanya dan mengembalikan `Result<T, RedisError>`. Mutasi aman-biner menerima `&[Byte]` atau `&[List<Byte>]` dan diarahkan melalui `exec_bytes`.
+Semua 46 fungsi perintah di `core.redis.commands` adalah `pub async fn` yang menerima `client: &RedisClient` sebagai parameter pertamanya dan mengembalikan `Result<T, RedisError>`. Mutasi aman-biner menerima `&[Byte]`, `&[List<Byte>]`, atau `&[(Text, List<Byte>)]` (untuk `mset`) dan diarahkan melalui `exec_bytes`.
 
 ### String (16 fungsi) {#strings-16-functions}
 
@@ -208,7 +208,7 @@ Semua 46 fungsi perintah di `core.redis.commands` adalah `pub async fn` yang men
 
 ## Redis Streams (`core.redis.stream`) {#redis-streams-core-redis-stream}
 
-`StreamEntry` menurunkan `Eq`, `Clone`, dan `Debug`, menjaga `id` dan `fields` tetap privat, serta memaparkan pengakses baca-saja:
+`StreamEntry` menurunkan `Eq`, `Clone`, dan `Debug`, mendeklarasikan bidang publik `id: Text` dan `fields: List<(Text, List<Byte>)>`, serta juga memaparkan pengakses baca-saja:
 
 - `entry.id(&self) -> &Text` — ID stream yang ditetapkan server (misalnya `"1700000000000-0"`).
 - `entry.fields(&self) -> &List<(Text, List<Byte>)>` — pasangan bidang/nilai dalam urutan penyisipan.
@@ -263,12 +263,12 @@ async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
 ```verum
 @derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message { channel: Text, payload: List<Byte> }
-    | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed { channel: Text, total_subscriptions: Int }
-    | Unsubscribed { channel: Text, total_subscriptions: Int }
-    | PSubscribed { pattern: Text, total_subscriptions: Int }
-    | PUnsubscribed { pattern: Text, total_subscriptions: Int };
+    | Message { public channel: Text, public payload: List<Byte> }
+    | PMessage { public pattern: Text, public channel: Text, public payload: List<Byte> }
+    | Subscribed { public channel: Text, public total_subscriptions: Int }
+    | Unsubscribed { public channel: Text, public total_subscriptions: Int }
+    | PSubscribed { public pattern: Text, public total_subscriptions: Int }
+    | PUnsubscribed { public pattern: Text, public total_subscriptions: Int };
 
 pub async fn publish(
     client:  &RedisClient,
@@ -316,12 +316,12 @@ Kelima pembantu bersifat `async` dan diekspor ulang di `core.redis`:
 
 ## Kodek wire RESP2 / RESP3 (`core.redis.protocol`) {#resp2-resp3-wire-codec-core-redis-protocol}
 
-`core.redis.protocol` memodelkan seluruh 16 bentuk frame RESP2/RESP3 sebagai `RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`, `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`, `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`, `BigNumber(Text)`, `BulkError { code: Text, message: Text }`, `VerbatimString { format: Text, content: Text }`, `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`, `Push(List<RespValue>)`, dan `Nil_`.
+`core.redis.protocol` memodelkan seluruh 16 bentuk frame RESP2/RESP3 sebagai `RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`, `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`, `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`, `BigNumber(Text)`, `BulkError { public code: Text, public message: Text }`, `VerbatimString { public format: Text, public content: Text }`, `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`, `Push(List<RespValue>)`, dan `Nil_`.
 
 `Error_` dan `Nil_` memiliki garis bawah di akhir untuk menghindari tabrakan dengan prelud. `NullBulk` (`$-1\r\n`), `NullArray` (`*-1\r\n`), dan `Nil_` (`_\r\n`) tetap dibedakan dari `BulkString` / `Array` kosong.
 
 - **Pengodean:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
-- **Pendekodean:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, dan `Cursor.remaining_bytes(&self) -> List<Byte>`. Membatasi kedalaman persarangan pada 64 dan string massal pada 512 MiB.
+- **Pendekodean:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` menurunkan `Clone` dan `Debug`), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, dan `Cursor.remaining_bytes(&self) -> List<Byte>`. Membatasi kedalaman persarangan pada 64 dan string massal pada 512 MiB.
 - **`RespError` (8 varian, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Status {#status}

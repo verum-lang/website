@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire ở trạng thái stable dưới trình thông dịch và core-tests/protobuf/error có độ bao phủ regression-only; sự tương đương native AOT đầy đủ vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/vi/docs/stdlib/protobuf"
 ---
 
@@ -211,8 +211,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -223,8 +223,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(không có)* | Đầu vào kết thúc giữa thẻ, giữa varint, hoặc giữa trường cố định. |
 | `VarintOverflow` | *(không có)* | Varint vượt quá 10 byte hoặc mang các bit cao không hợp lệ ở byte thứ 10. |
 | `InvalidWireType` | `(UInt8)` | 3 bit thấp của thẻ nằm ngoài `{0, 1, 2, 3, 4, 5}` (cụ thể là `6` hoặc `7`). |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(phạm vi gói `public(in super)`)* | Tải trọng phân định độ dài vượt quá số byte còn lại trong bộ đệm. |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(phạm vi gói `public(in super)`)* | Độ dài khai báo vượt quá `MAX_LENGTH_DELIM` (32 MiB) hoặc `Int.MAX`. |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | Tải trọng phân định độ dài vượt quá số byte còn lại trong bộ đệm. |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | Độ dài khai báo vượt quá `MAX_LENGTH_DELIM` (32 MiB) hoặc `Int.MAX`. |
 | `InvalidUtf8` | *(không có)* | `read_string` gặp các byte UTF-8 không hợp lệ. |
 | `InvalidFieldNumber` | `(UInt64)` | Thẻ giải mã ra số trường dành riêng `0`. |
 | `UnsupportedGroup` | *(không có)* | Kiểu dây nhóm proto2 lỗi thời `3` hoặc `4`. |

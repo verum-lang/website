@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anello 5 (domain). SCRAM-SHA-256 dispone di copertura di regressione in core-tests/database/postgres/auth/scram; le suite wire, pool, replication e migration restano non verificate nell'inventario, con i flussi di query e autenticazione in chiaro nell'interprete validati separatamente."
 locale: "it"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "abc8815027a8661d"
+canonicalSha256: "394f3514557fe8da"
 slug: "/it/docs/stdlib/database-postgres"
 ---
 
@@ -175,9 +175,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-Il builder `PgTxOpts` seleziona isolamento + modalità di accesso + DEFERRABLE:
+`PgTxOpts` mantiene privati i propri campi e costruisce le opzioni di transazione tramite `pg_tx_opts_default()`, `.with_isolation(...)`, `.with_mode(...)` e `.with_deferrable(...)`:
 
-| Campo | Valori |
+| Opzione | Valori |
 |---|---|
 | `isolation: PgTxKind` | `PgTkReadCommitted` (predefinito), `PgTkRepeatableRead`, `PgTkSerializable` |
 | `mode: PgAccessMode` | `PgAmReadWrite` (predefinito), `PgAmReadOnly` |
@@ -233,17 +233,15 @@ conn.listen(&"orders_channel")?;
 // Pubblicazione (esegue l'escape degli apici singoli sul payload secondo lo standard SQL).
 conn.notify(&"orders_channel", &"order_id=42")?;
 
-// Svuota tutte le notifiche in sospeso.
+// Svuota tutte le voci NotificationResponse in sospeso a livello di rete.
 let pending = conn.take_notifications();
-for n in pending.iter() {
-    let _channel = &n.channel;
-    let _payload = &n.payload;
-    let _sender_pid = n.process_id;
-}
+let _pending_count = pending.len();
 
-// Blocca finché non ne arriva almeno una.
+// Blocca finché non arriva almeno una notifica sulla connessione.
 let batch = conn.wait_for_notification()?;
 ```
+
+`NotificationResponse` è il frame interno di rete (i suoi campi sono privati e i suoi accessor hanno visibilità limitata a `core.database.postgres`). Per un pub/sub a livello applicativo con campi pubblici `channel`, `payload` e `sender_pid` su `Notification`, usare `core.database.postgres.notify.NotifyDispatcher` / `NotificationStream` (sincrono) oppure `connect_listener_async` / `AsyncPgListener` (asincrono, vedi [Listener asincroni e backup di base](#asynchronous-listeners-and-base-backups)).
 
 Implementazione: `read_message` demuxa automaticamente i frame `BmNotification(...)`
 in `conn.notifications` ogni volta che il server ne invia uno
@@ -369,8 +367,6 @@ non resti mai bloccata su un OID esotico.
 | `INTERVAL`         | ✓          | ✓        | Tripla (mesi, giorni, µs). |
 | `JSON` / `JSONB`   | ✓          | ✓        | Byte di versione JSONB preservato. |
 | `INET` / `CIDR`    | ✓          | ✓        | Byte di famiglia + prefisso. |
-| `MACADDR` / `MACADDR8` | ✓      | ✓        | 6 / 8 byte. |
-| `BIT` / `VARBIT`   | ✓          | ✓        | Con prefisso di lunghezza. |
 | **`NUMERIC`**      | ✓          | ✓        | Percorso rapido intero più codificatori binari `Decimal` / `BigDecimal` / testuali. |
 | **`tsvector`**     | ✓          | —        | Decodifica binaria; codifica lato server tramite `to_tsvector`. |
 | **`composite` / `record`** | ✓  | ✓        | `(type_oid, ArenaSlice)` per campo tramite `decode_composite` / `encode_composite`. |
@@ -413,7 +409,7 @@ Chiamare `decode_composite(&slice, &arena)` per leggere un record binario. Il va
 
 `encode_composite(buf, arena, fields)` scrive una sequenza di campi in un `ArenaWireBuf` attraverso una `SpindleArena` mutabile.
 
-Per l'accesso tipizzato, `decode_composite_at` produce un `TvComposite`. I suoi metodi `arity()` e `field_at(index)` espongono i campi nell'ordine di dichiarazione PostgreSQL. Ciascun campo conserva il proprio OID di tipo sul filo anche quando il suo valore è SQL NULL.
+Per l'accesso tipizzato, `decode_composite_at` restituisce `Result<TypedValue, DbError>` che avvolge `TypedValue.TvComposite(TypedComposite)`. I metodi `arity()` e `field_at(index)` del `TypedComposite` interno espongono i campi nell'ordine di dichiarazione PostgreSQL. Ciascun campo conserva il proprio OID di tipo sul filo anche quando il suo valore è SQL NULL.
 
 Usare `populate_from_pg_type` con una connessione e un `CompositeRegistry` per cercare i campi per nome. La connessione asincrona usa `populate_from_pg_type_async`. Un nome di tipo non qualificato segue il search path della connessione. Gli identificatori qualificati da schema e tra virgolette seguono la sintassi dei nomi di tipo di PostgreSQL. Una singola query al catalogo legge il tipo visibile e i relativi campi ordinati, incluso il layout vuoto di un tipo composito con zero attributi. Il driver registra lo snapshot dopo aver decodificato ogni riga.
 
@@ -483,10 +479,10 @@ Tutti gli undici getter tipizzati:
 
 Inoltre introspezione: `column_count()`, `column_index(name) -> Maybe<Int>`,
 `is_null(name) -> Bool`, `PgRow.new(description, values)` per il cablaggio
-dell'adattatore. Errori tramite `DbError.DecodeFailed { fault: DecodeFault {
+dell'adattatore (`PgRow` deriva `Clone` e `Debug`). Errori tramite `DbError.DecodeFailed { fault: DecodeFault {
 column_index, column_name, expected_type, found_oid, detail } }` per
-mancate corrispondenze di famiglia di tipi; `DbError.Adapter("PG_ROW_COL_NOT_FOUND")` per
-nomi di colonna sconosciuti.
+mancate corrispondenze di famiglia di tipi e `DbError.Adapter(AdapterSpecific)` con codice adattatore
+`PG_ROW_COL_NOT_FOUND` per nomi di colonna sconosciuti.
 
 **Disciplina NULL.** `get_X` genera errore quando la colonna è SQL-NULL;
 `get_X_opt` restituisce `Result.Ok(Maybe.None)`. I chiamanti che interrogano colonne nullable
@@ -537,9 +533,10 @@ tipicamente costruita tramite i costruttori `Tv*` da
 sezione dei parametri del frame Bind.
 
 **Proiezione dei risultati.** Ogni cella di `List<List<TypedValue>>` di `execute_prepared_typed`
-viene mappata a un `WireValue` in formato TEXT tramite
-l'helper `typed_row_to_wire_values`, così il percorso di decodifica TEXT della facciata Row
-gestisce in modo uniforme sia i result set di simple-query sia quelli di `execute_prepared_typed`.
+viene codificata in un `WireValue` in formato binario
+(`WireFormat.FmtBinary`) tramite `core.database.postgres.wire.typed.encode_result_cells`,
+preservando gli SQL NULL affinché `PgRow` gestisca sia i risultati TEXT di simple-query sia
+i risultati binari dei prepared statement attraverso i suoi getter unificati controllati per OID.
 
 ## Listener asincroni e backup di base {#asynchronous-listeners-and-base-backups}
 

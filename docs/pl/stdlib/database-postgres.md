@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pierścień 5 (domain). SCRAM-SHA-256 ma pokrycie regresyjne w core-tests/database/postgres/auth/scram; zestawy wire, pool, replication oraz migration pozostają niezweryfikowane w inwentarzu, natomiast nieszyfrowane przepływy zapytań i uwierzytelniania w interpreterze są walidowane osobno."
 locale: "pl"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "abc8815027a8661d"
+canonicalSha256: "394f3514557fe8da"
 slug: "/pl/docs/stdlib/database-postgres"
 ---
 
@@ -175,9 +175,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-Konstruktor `PgTxOpts` wybiera poziom izolacji + tryb dostępu + DEFERRABLE:
+`PgTxOpts` utrzymuje swoje pola jako prywatne i buduje opcje transakcji przez `pg_tx_opts_default()`, `.with_isolation(...)`, `.with_mode(...)` oraz `.with_deferrable(...)`:
 
-| Pole | Wartości |
+| Opcja | Wartości |
 |---|---|
 | `isolation: PgTxKind` | `PgTkReadCommitted` (domyślny), `PgTkRepeatableRead`, `PgTkSerializable` |
 | `mode: PgAccessMode` | `PgAmReadWrite` (domyślny), `PgAmReadOnly` |
@@ -233,17 +233,15 @@ conn.listen(&"orders_channel")?;
 // Publikacja (zabezpiecza apostrofy w ładunku zgodnie ze standardem SQL).
 conn.notify(&"orders_channel", &"order_id=42")?;
 
-// Pobranie wszystkich oczekujących powiadomień.
+// Pobranie wszystkich oczekujących wpisów NotificationResponse z warstwy sieciowej.
 let pending = conn.take_notifications();
-for n in pending.iter() {
-    let _channel = &n.channel;
-    let _payload = &n.payload;
-    let _sender_pid = n.process_id;
-}
+let _pending_count = pending.len();
 
-// Blokowanie do momentu nadejścia co najmniej jednego powiadomienia.
+// Blokowanie do momentu nadejścia co najmniej jednego powiadomienia na połączeniu.
 let batch = conn.wait_for_notification()?;
 ```
+
+`NotificationResponse` jest wewnętrzną ramką sieciową (jej pola są prywatne, a akcesory mają zakres ograniczony do `core.database.postgres`). Dla publikacji/subskrypcji na poziomie aplikacji z publicznymi polami `channel`, `payload` oraz `sender_pid` na typie `Notification` użyj `core.database.postgres.notify.NotifyDispatcher` / `NotificationStream` (synchronicznie) albo `connect_listener_async` / `AsyncPgListener` (asynchronicznie, zobacz [Asynchroniczni słuchacze i kopie zapasowe bazowe](#asynchronous-listeners-and-base-backups)).
 
 Implementacja: `read_message` automatycznie demultipleksuje ramki
 `BmNotification(...)` do `conn.notifications`, ilekroć serwer prześle jedną
@@ -371,8 +369,6 @@ utknie na egzotycznym OID.
 | `INTERVAL`         | ✓      | ✓      | Trójka (miesiące, dni, µs). |
 | `JSON` / `JSONB`   | ✓      | ✓      | Zachowany bajt wersji JSONB. |
 | `INET` / `CIDR`    | ✓      | ✓      | Bajt rodziny + prefiks. |
-| `MACADDR` / `MACADDR8` | ✓  | ✓      | 6 / 8 bajtów. |
-| `BIT` / `VARBIT`   | ✓      | ✓      | Z prefiksem długości. |
 | **`NUMERIC`**      | ✓      | ✓      | Szybka ścieżka całkowita oraz binarne kodery `Decimal` / `BigDecimal` / tekstowe. |
 | **`tsvector`**     | ✓      | —      | Dekodowanie binarne; kodowanie po stronie serwera przez `to_tsvector`. |
 | **`composite` / `record`** | ✓ | ✓  | `(type_oid, ArenaSlice)` na pole przez `decode_composite` / `encode_composite`. |
@@ -415,7 +411,7 @@ Wywołaj `decode_composite(&slice, &arena)`, aby odczytać rekord binarny. Zdeko
 
 `encode_composite(buf, arena, fields)` zapisuje sekwencję pól do `ArenaWireBuf` przez mutowalną `SpindleArena`.
 
-Aby uzyskać typowany dostęp, `decode_composite_at` tworzy `TvComposite`. Jego metody `arity()` oraz `field_at(index)` udostępniają pola w kolejności deklaracji w PostgreSQL. Każde pole zachowuje swój OID typu sieciowego nawet wtedy, gdy jego wartością jest SQL NULL.
+Aby uzyskać typowany dostęp, `decode_composite_at` zwraca `Result<TypedValue, DbError>` opakowujące `TypedValue.TvComposite(TypedComposite)`. Metody `arity()` oraz `field_at(index)` wewnętrznego typu `TypedComposite` udostępniają pola w kolejności deklaracji w PostgreSQL. Każde pole zachowuje swój OID typu sieciowego nawet wtedy, gdy jego wartością jest SQL NULL.
 
 Użyj `populate_from_pg_type` z połączeniem oraz `CompositeRegistry`, aby wyszukiwać pola po nazwie. Połączenie asynchroniczne używa `populate_from_pg_type_async`. Niekwalifikowana nazwa typu podąża za ścieżką wyszukiwania (search path) połączenia. Identyfikatory kwalifikowane schematem oraz ujęte w cudzysłów są zgodne ze składnią nazw typów PostgreSQL. Pojedyncze zapytanie do katalogu odczytuje widoczny typ i jego uporządkowane pola, w tym pusty układ typu złożonego bez atrybutów. Sterownik rejestruje migawkę po zdekodowaniu każdego wiersza.
 
@@ -485,10 +481,10 @@ Wszystkie jedenaście typowanych getterów:
 
 Dodatkowo introspekcja: `column_count()`, `column_index(name) -> Maybe<Int>`,
 `is_null(name) -> Bool`, `PgRow.new(description, values)` do podpinania
-adaptera. Błędy przez `DbError.DecodeFailed { fault: DecodeFault {
+adaptera (`PgRow` wyprowadza `Clone` i `Debug`). Błędy przez `DbError.DecodeFailed { fault: DecodeFault {
 column_index, column_name, expected_type, found_oid, detail } }` dla
-niezgodności rodziny typów; `DbError.Adapter("PG_ROW_COL_NOT_FOUND")` dla
-nieznanych nazw kolumn.
+niezgodności rodziny typów oraz `DbError.Adapter(AdapterSpecific)` z kodem adaptera
+`PG_ROW_COL_NOT_FOUND` dla nieznanych nazw kolumn.
 
 **Dyscyplina NULL.** `get_X` zwraca błąd, gdy kolumna ma wartość SQL-NULL;
 `get_X_opt` zwraca `Result.Ok(Maybe.None)`. Wywołujący odpytujący kolumny z
@@ -539,10 +535,11 @@ zwykle tworzoną przez konstruktory `Tv*` z
 sekcji parametrów ramki Bind.
 
 **Projekcja wyników.** Każda komórka z `List<List<TypedValue>>` zwracanego
-przez `execute_prepared_typed` jest mapowana na `WireValue` w formacie TEXT
-za pomocą pomocnika `typed_row_to_wire_values`, dzięki czemu ścieżka dekodowania
-TEXT fasady Row obsługuje jednolicie zarówno wyniki prostych zapytań, jak i
-typowanych zapytań przygotowanych.
+przez `execute_prepared_typed` jest kodowana do `WireValue` w formacie binarnym
+(`WireFormat.FmtBinary`) za pomocą `core.database.postgres.wire.typed.encode_result_cells`,
+zachowując wartości SQL NULL, dzięki czemu `PgRow` obsługuje zarówno wyniki TEXT
+prostych zapytań, jak i wyniki binarne zapytań przygotowanych za pośrednictwem
+swoich ujednoliconych getterów ze sprawdzaniem OID.
 
 ## Asynchroniczni słuchacze i kopie zapasowe bazowe {#asynchronous-listeners-and-base-backups}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pierścień 5 (domena). caching_sha2_password oraz ramki i typy protokołu sieciowego mają pokrycie w interpreterze w core-tests/database/mysql; pula asynchroniczna, binarny JSON, typowane zapytania przygotowane oraz ścieżki sieciowe na żywo pozostają niezweryfikowane w inwentarzu."
 locale: "pl"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f05f526049f24dcc"
+canonicalSha256: "ca6564e064b13a74"
 slug: "/pl/docs/stdlib/database-mysql"
 ---
 
@@ -165,9 +165,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`MyTxOpts` wybiera poziom izolacji oraz tryb dostępu dla jednej transakcji.
+`MyTxOpts` utrzymuje swoje pola jako prywatne i wybiera poziom izolacji oraz tryb dostępu przez `my_tx_opts_default()`, `.with_isolation(...)` oraz `.with_mode(...)`:
 
-| Pole | Wartości |
+| Opcja | Wartości |
 |---|---|
 | `isolation: MyTxKind` | `MyTkRepeatableRead` (domyślny dla sterownika), `MyTkReadCommitted`, `MyTkReadUncommitted`, `MyTkSerializable` |
 | `mode: MyAccessMode` | `MyAmReadWrite` (domyślny), `MyAmReadOnly` |
@@ -196,7 +196,7 @@ let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = 
 
 let mut params: List<StmtParam> = List.new();
 params.push(param_int(18 as Int64));
-params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+params.push(StmtParam.SpTinyInt(1));       // BOOL → MY_TYPE_TINY (param_int emituje SpLongLong / MY_TYPE_LONGLONG)
 
 let result = conn.execute_prepared(&stmt, &params)?;
 let rows = typed_prepared_rows(&result, &stmt)?;
@@ -292,17 +292,17 @@ Konstruktory i parsery ramek znajdują się w `core.database.mysql.wire`:
 | Moduł | Powierzchnia |
 |---|---|
 | `wire.frame` | `try_parse_packet` zwraca `None`, dopóki ramka jest niekompletna. Dla kompletnej ramki `outcome.into_parts()` zwraca pakiet oraz liczbę bajtów do pobrania z wejścia. `MysqlPacket.sequence()` i `payload()` udostępniają bajt sekwencji i ładunek. |
-| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, kodery parametrów dla protokołu binarnego EXECUTE |
+| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, bajty typów pól `MY_TYPE_*` oraz kodery parametrów dla protokołu binarnego EXECUTE |
 | `wire.backend` | `parse_initial_handshake`, `parse_ok`, `parse_err`, `parse_auth_switch`, `parse_auth_more`, `parse_column_def`, `parse_stmt_prepare_ok`, `parse_binary_row`, `classify(payload, capabilities) -> ServerPacketKind` |
-| `wire.types` | Flagi możliwości (`CLIENT_*`), flagi statusu (`STATUS_*`), kody operacji `COM_*`, bajty typów pól `MY_TYPE_*` |
+| `wire.types` | Flagi możliwości (`CAP_*`), flagi statusu (`STATUS_*`), kody operacji `COM_*`, `SPINDLE_CLIENT_FLAGS` |
 
-Dekoder pakietów sprawdza minimalną długość nagłówka przed odczytaniem jego znacznika. Dopasuj `MyFrameError.FeShort { wanted, available }` dla obciętego nagłówka. Gdy znacznik należy do innego typu pakietu, `MyFrameError.FeUnexpectedHeader { expected, actual }` zawiera oba bajty sieciowe.
+Dekoder pakietów sprawdza minimalną długość nagłówka przed odczytaniem jego znacznika (`MyFrameError` implementuje `Display`, `Debug`, `PartialEq` i `Eq`). Dopasuj `MyFrameError.FeShort { wanted, available }` dla obciętego nagłówka. Gdy znacznik należy do innego typu pakietu, `MyFrameError.FeUnexpectedHeader { expected, actual }` zawiera oba bajty sieciowe.
 
-Zestaw możliwości `SPINDLE_CLIENT_FLAGS` negocjuje:
-`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
-| CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB |
-CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
-CLIENT_MULTI_RESULTS`.
+Zestaw możliwości `SPINDLE_CLIENT_FLAGS` negocjuje wszystkie 11 flag:
+`CAP_PROTOCOL_41 | CAP_SECURE_CONNECTION | CAP_PLUGIN_AUTH
+| CAP_PLUGIN_AUTH_LENENC | CAP_CONNECT_WITH_DB |
+CAP_TRANSACTIONS | CAP_LONG_FLAG | CAP_DEPRECATE_EOF |
+CAP_MULTI_RESULTS | CAP_MULTI_STATEMENTS | CAP_LOCAL_FILES`.
 
 ## Strumieniowanie pliku local infile {#streaming-a-local-infile}
 

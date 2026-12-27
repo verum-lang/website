@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire ma status stable w interpreterze, a core-tests/protobuf/error ma pokrycie regression-only; pełny parytet natywnego AOT pozostaje śledzony."
 locale: "pl"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/pl/docs/stdlib/protobuf"
 ---
 
@@ -211,8 +211,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -223,8 +223,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(brak)* | Wejście skończyło się w środku znacznika, varint lub pola stałego. |
 | `VarintOverflow` | *(brak)* | Varint przekroczył 10 bajtów lub niósł nieprawidłowe starsze bity w 10. bajcie. |
 | `InvalidWireType` | `(UInt8)` | Młodsze 3 bity znacznika znalazły się poza `{0, 1, 2, 3, 4, 5}` (dokładnie `6` lub `7`). |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(zakres pakietowy `public(in super)`)* | Ładunek o określonej długości wykracza poza pozostałe bajty bufora. |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(zakres pakietowy `public(in super)`)* | Zadeklarowana długość przekracza `MAX_LENGTH_DELIM` (32 MiB) lub `Int.MAX`. |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | Ładunek o określonej długości wykracza poza pozostałe bajty bufora. |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | Zadeklarowana długość przekracza `MAX_LENGTH_DELIM` (32 MiB) lub `Int.MAX`. |
 | `InvalidUtf8` | *(brak)* | `read_string` napotkało nieprawidłowe bajty UTF-8. |
 | `InvalidFieldNumber` | `(UInt64)` | Znacznik zdekodował się do zastrzeżonego numeru pola `0`. |
 | `UnsupportedGroup` | *(brak)* | Przestarzały typ przewodowy grupy proto2 `3` lub `4`. |

@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 스위트는 List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache(complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList 및 ByteTrie를 포괄하며, BTree, TtlCache 및 AliasSampler는 regression-only 상태이고 Reservoir/Toposort/UnionFind는 INVENTORY.md에서 unverified 상태로 남아 있습니다."
 locale: "ko"
 canonicalId: "stdlib/collections"
-canonicalSha256: "df71ae498bde4c73"
+canonicalSha256: "ae30916c995985c2"
 slug: "/ko/docs/stdlib/collections"
 ---
 
@@ -173,8 +173,8 @@ macOS에서 평행 간선 레이블을 확인하는 네이티브 클라이언트
 
 | 파일 | 구성 요소 |
 |---|---|
-| `list.vr` | `List<T>` + 어댑터 (`ListIter`, `Drain`, `Chunks`, `Windows`, …) |
-| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`, `OccupiedEntry`, `VacantEntry`, `MapIter`, `Keys`, `Values`, `Drain` |
+| `list.vr` | `List<T>` + 어댑터 (`ListIter`, `ListIterMut`, `IntoList`, `Drain`, `list`) |
+| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`, `OccupiedEntry`, `VacantEntry`, `MapIter`, `MapIterMut`, `MapIntoIter`, `MapKeys`, `MapValues`, `MapValuesMut`, `MapDrain` |
 | `set.vr` | `Set<T>` + `SetIter`, `SetDrain` |
 | `multiset.vr` | `Multiset<T>` (엄격히 양수인 중복도를 가지는 해시 백) + `MultisetIter`, `MultisetDistinctIter` |
 | `deque.vr` | `Deque<T>` + `DequeIter`, `DequeDrain` |
@@ -356,7 +356,7 @@ Tier 1 전반에서 내보낸 힙 백킹(heap backing)을 추적하므로, Verum
 | `xs.truncate(len)` |  |
 | `xs.extend(other)` | 이터레이터로부터 확장합니다. |
 | `xs.retain(\|x\| pred(x))` | 조건에 맞는 원소만 유지합니다. |
-| `xs.dedup()` | 연속된 중복을 제거합니다 (`T: PartialEq`). |
+| `xs.dedup()` | 연속된 중복을 제거합니다 (`T: Eq`). |
 | `xs.dedup_by(\|a, b\| same(a, b))` |  |
 | `xs.dedup_by_key(\|x\| key(x))` |  |
 | `xs.sort()` | `T: Ord` |
@@ -364,7 +364,7 @@ Tier 1 전반에서 내보낸 힙 백킹(heap backing)을 추적하므로, Verum
 | `xs.sort_by_key(\|x\| key(x))` |  |
 | `xs.sort_unstable()` | `T: Ord`, 더 빠르지만 안정 정렬(stable)이 아닙니다. |
 | `xs.reverse()` |  |
-| `xs.fill(value)` | 값을 대여하여 원소마다 한 번씩 복제합니다. `T: Clone`을 요구합니다. |
+| `xs.fill(&value)` | 값을 대여하여(`&T`) 원소마다 한 번씩 복제합니다. `T: Clone`을 요구합니다. |
 | `xs.fill_with(\|\| make())` | 원소마다 생성기 함수를 한 번씩 호출합니다. 빈 리스트에서는 0회 호출합니다. |
 | `xs.resize(new_len, value)` | `T: Clone` |
 
@@ -428,12 +428,11 @@ xs.take_while(|x| *x < 3)  ->  []
 길이와 구분자는 맞기 때문에 스모크 테스트를 통과할 수 있는 것처럼 보이지만,
 정작 **원소**만 잘못되어 있습니다.
 
-**이 분리가 발생하는 이유.** `List`의 선언된 레코드와 런타임 레이아웃이 일치하지
-않습니다. 런타임은 `len`을 슬롯 0에 두는데, 레코드의 포인터 필드를 기준으로
-인덱싱하는 표준 라이브러리 본문이 `Int`를 포인터로 해석해 버립니다. 올바르게
-응답하는 메서드들은 인터프리터가 네이티브 구현으로 **가로채기(INTERCEPT)** 때문에
-표준 라이브러리 본문이 실행되지 않아 정상 동작하는 것입니다. 포인터를 건드리는
-96개 메서드 중 이러한 가로채기가 적용된 메서드는 41개입니다.
+**이 분리가 발생하는 이유.** `List<T>`는 `{ len: Int, cap: Int, ptr: *mut T }`로 선언되어 있지만,
+원시 포인터 필드를 기준으로 직접 인덱싱하는 Tier 0 VBC 표준 라이브러리 본문은
+여전히 원소를 잘못 해석할 수 있으며, 반대로 올바르게 응답하는 메서드들은 인터프리터가
+네이티브 구현으로 가로채어(intercept) 본문이 실행되지 않기 때문에 정상 동작합니다.
+포인터를 건드리는 96개 메서드 중 이러한 가로채기가 적용된 메서드는 41개입니다.
 
 이 문제가 수정될 때까지는 위 표에서 가로채기가 적용된 형태를 우선 사용하고,
 리스트를 반환하는 메서드에 의존할 때는 한 번 출력하여 확인하시기 바랍니다.
@@ -459,9 +458,10 @@ xs.iter().enumerate()     // lazy
 ### 검색 {#searching}
 
 ```verum
-xs.contains(&value) -> Bool                 // T: PartialEq
-xs.position(|x| pred(x)) -> Maybe<Int>
-xs.rposition(|x| pred(x)) -> Maybe<Int>
+xs.contains(&value) -> Bool                    // T: Eq
+xs.position(&value) -> Maybe<Int>              // T: Eq
+xs.rposition(&value) -> Maybe<Int>             // T: Eq
+xs.position_by(|x| pred(x)) -> Maybe<Int>
 xs.binary_search(&value) -> Result<Int, Int>   // T: Ord
 xs.binary_search_by(|probe| cmp)
 xs.binary_search_by_key(&target, |x| key(x))
@@ -537,7 +537,7 @@ m.reserve(additional)      m.shrink_to_fit()
 
 ```verum
 m.get(key) -> Maybe<V>
-m.get_mut(&key) -> Maybe<&mut V>       // requires K: Clone
+m.get_mut(&key) -> Maybe<&mut V>
 m.get_key_value(&key) -> Maybe<(&K, &V)>
 m.contains_key(key) -> Bool
 m[key]                               // panics on missing
@@ -803,12 +803,20 @@ let diff: Set<Int>       = a.difference(&b);            // {1,2}
 ### 프로토콜 구현 {#protocol-implementations}
 
 ```verum
-implement<T: Hash + Eq + Clone>     Clone   for Set<T>;
-implement<T: Hash + Eq>             Default for Set<T>;
-implement<T: Hash + Eq>             Eq      for Set<T>;
-implement<T: Hash + Eq>             Hash    for Set<T>;  // order-independent
-implement<T: Hash + Eq + Debug>     Debug   for Set<T>;  // {a, b, c}
-implement<T: Hash + Eq + Display>   Display for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Clone>     Clone        for Set<T>;
+implement<T: Hash + Eq>             Default      for Set<T>;
+implement<T: Hash + Eq>             PartialEq    for Set<T>;
+implement<T: Hash + Eq>             Eq           for Set<T>;
+implement<T: Hash + Eq>             Hash         for Set<T>;  // order-independent
+implement<T: Hash + Eq + Debug>     Debug        for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Display>   Display      for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq>             IntoIterator for Set<T>;
+implement<T: Hash + Eq>             FromIterator<T> for Set<T>;
+implement<T: Hash + Eq>             Extend<T>    for Set<T>;
+implement<T: Hash + Eq>             From<List<T>> for Set<T>;
+implement<T: Hash + Eq>             Length       for Set<T>;
+// 추가로 &Set<T>에 대한 집합 연산자: BitOr (|), BitAnd (&), Sub (-), BitXor (^)
+// 및 제자리 연산 BitOrAssign, BitAndAssign, SubAssign, BitXorAssign.
 ```
 
 `Eq`와 `Hash` 구현은 순서 독립적입니다. 즉, 원소는 같지만 삽입 순서가 다른
@@ -930,9 +938,10 @@ m.mode() -> Maybe<&T>          // element with largest multiplicity (ties broken
 ### 프로토콜 구현 {#protocol-implementations-1}
 
 ```verum
-implement<T: Hash + Eq + Clone> Clone for Multiset<T>;
-implement<T: Hash + Eq>         Eq    for Multiset<T>;   // every element same multiplicity
-implement<T: Hash + Eq + Debug> Debug for Multiset<T>;   // Multiset {a×2, b×3}
+implement<T: Hash + Eq + Clone> Clone     for Multiset<T>;
+implement<T: Hash + Eq>         PartialEq for Multiset<T>;
+implement<T: Hash + Eq>         Eq        for Multiset<T>;   // every element same multiplicity
+implement<T: Hash + Eq + Debug> Debug     for Multiset<T>;   // Multiset {a×2, b×3}
 ```
 
 멀티셋 동등성은 구조적입니다 — 동일한 지지집합(support)과 동일한 원소별 중복도를
@@ -964,10 +973,14 @@ q.front_mut() / q.back_mut() -> Maybe<&mut T>
 
 q.get(i) / q.get_mut(i)   // 0 = front
 q[i]                      // panics on OOB
-q.iter() / q.iter_mut() / q.into_iter() / q.drain(range)
+q.iter() / q.iter_mut() / q.into_iter() / q.drain()
 q.rotate_left(n)  q.rotate_right(n)
 q.clear()  q.retain(|x| pred(x))  q.extend(iter)
 ```
+
+`Deque<T>`는 `Drop`, `Clone`, `IntoIterator`, `Default`, `Ord`,
+`Hash`, `PartialEq`, `Eq`, `Debug`, `Display`, `FromIterator`, `Extend`,
+`Index<Int>`, `IndexMut<Int>`, `From<List<T>>` 및 `Length`를 구현합니다.
 
 FIFO(`push_back` + `pop_front`) 또는 LIFO(`push_back` + `pop_back`)로 사용하시기 바랍니다.
 
@@ -1093,7 +1106,7 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | 바운드 | 프로토콜 | 타입 | |
 |---|---|---|---|
 | `implement<T: Ord>` | `IntoIterator` | `BinaryHeap<T>` |  |
-| `implement<T: Ord + Eq>` | `Eq` | `BinaryHeap<T>` | 우선순위 순서대로 원소를 비교합니다 |
+| `implement<T: Ord + Eq>` | `PartialEq` / `Eq` | `BinaryHeap<T>` | 우선순위 순서대로 원소를 비교합니다 |
 | `implement<T: Ord + Clone>` | `Clone` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Default` | `BinaryHeap<T>` |  |
 | `implement<T: Ord + Debug>` | `Debug` | `BinaryHeap<T>` |  |
@@ -1101,6 +1114,8 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | `implement<T: Ord + Hash>` | `Hash` | `BinaryHeap<T>` | 오름차순으로 원소를 해싱합니다 |
 | `implement<T: Ord>` | `FromIterator` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Extend` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `From<List<T>>` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `Length` | `BinaryHeap<T>` |  |
 
 동등성과 해싱은 원소들의 위치에 순위를 매기며 힙을 그대로 유지합니다.
 원소와 중복도가 같은 힙들은 삽입 순서가 달라도 동등하게 비교되고 동일한 해시를
@@ -1169,14 +1184,14 @@ let current = prices.get(&11);
 | `.len()` |  |
 | `.is_empty()` |  |
 | `.insert(k, v) / .insert(v)` |  |
-| `.remove(&k) -> Maybe<V>` |  |
-| `.get(&k) / .get_mut(&k)` |  |
+| `.remove(&k) -> Maybe<V>` / `BTreeSet.remove(&v) -> Bool` | `BTreeSet.remove`는 `T: Clone`을 요구합니다 |
+| `.get(&k) -> Maybe<V>` / `BTreeSet.get(&v) -> Maybe<&T>` | `BTreeMap`은 `.get_mut(&k) -> Maybe<&mut V>`도 제공합니다 |
 | `.contains_key(&k) / .contains(&v)` |  |
 | `.iter()` | 오름차순 정렬 |
 | `.keys() / .values() / .values_mut()` | 맵 전용 |
 | `.into_iter()` | 트리를 소비하고 소유된 엔트리를 산출합니다 |
-| `.drain()` | 모든 엔트리를 비워냅니다 |
-| `.retain(\|k, v\| pred) / \|v\| pred` |  |
+| `.drain()` | 모든 엔트리를 비워냅니다 (맵은 `K: Clone, V: Clone`, 셋은 `T: Clone` 요구) |
+| `.retain(\|k, v\| pred) / \|v\| pred` | 유지되는 키/값에 대해 `Clone`을 요구합니다 |
 | `.clear()` |  |
 
 ### 정렬 연산 {#ordered-operations}
@@ -1184,18 +1199,19 @@ let current = prices.get(&11);
 ```verum
 m.first_key_value() -> Maybe<(&K, &V)>    // smallest
 m.last_key_value()  -> Maybe<(&K, &V)>    // largest
-m.pop_first() -> Maybe<(K, V)>
-m.pop_last()  -> Maybe<(K, V)>
+m.pop_first() -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
+m.pop_last()  -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
 
 m.range(lo..hi)                  // iterator in range (shared refs)
 m.iter_mut()  m.values_mut()     // mutable iteration is whole-map
-m.split_off(&key) -> BTreeMap<K,V>   // split into two halves
+m.split_off(&key) -> BTreeMap<K,V>   // split into two halves (K: Clone, V: Clone)
 ```
 
 ### Entry API {#entry-api}
 
-`Map`의 Entry API와 동일한 형태입니다 (`or_insert`, `or_insert_with`,
-`and_modify`, `or_default`).
+`Map`의 Entry API와 동일한 형태이며 (`or_insert`, `or_insert_with`,
+`and_modify`, `or_default`), `BTreeEntry`의 변경 메서드에는
+`where K: Clone, V: Clone` 제약이 있습니다.
 
 ### 예제 — 윈도우 기반 메트릭 {#example-windowed-metrics}
 
@@ -1256,14 +1272,14 @@ s.len()  s.is_empty()
 s.first() / s.last() / s.split_first() / s.split_last()
 s.iter() / s.iter_mut()
 s.chunks(n) / s.chunks_exact(n)
-s.windows(n)                     // sliding, size-n, WindowsIter
+s.windows(n)                     // sliding, size-n, Windows<T>
 s.split_at(i) -> (&[T], &[T])
 s.split(|x| pred(x))             // iterator of sub-slices
 s.partition_point(|x| pred(x))
 s.binary_search(&v)              // T: Ord
-s.contains(&v) -> Bool           // T: PartialEq
-s.starts_with(&prefix) / s.ends_with(&suffix)
-s.as_ptr() / s.as_mut_ptr() -> *const/mut T    // unsafe bridge
+s.contains(&v) -> Bool           // T: Eq
+s.starts_with(prefix) / s.ends_with(suffix)     // prefix/suffix: &[T]
+s.as_ptr() -> &unsafe T          // unsafe bridge (no as_mut_ptr on [T])
 ```
 
 `List<T>.as_slice()`와 `List<T>.as_mut_slice()`는 슬라이스를 받는 함수들과

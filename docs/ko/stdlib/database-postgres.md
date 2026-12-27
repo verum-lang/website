@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (domain). SCRAM-SHA-256은 core-tests/database/postgres/auth/scram에서 회귀 테스트로 다루어집니다. 와이어, 풀, 복제 및 마이그레이션 스위트는 적합성 인벤토리에서 미검증 상태이며, 평문 인터프리터 쿼리/인증 흐름은 별도로 검증되었습니다."
 locale: "ko"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "abc8815027a8661d"
+canonicalSha256: "394f3514557fe8da"
 slug: "/ko/docs/stdlib/database-postgres"
 ---
 
@@ -172,9 +172,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`PgTxOpts` 빌더는 격리 수준 + 접근 모드 + DEFERRABLE을 선택합니다.
+`PgTxOpts`는 필드를 비공개로 유지하며 `pg_tx_opts_default()`, `.with_isolation(...)`, `.with_mode(...)`, 및 `.with_deferrable(...)`를 통해 트랜잭션 옵션을 구성합니다:
 
-| 필드 | 값 |
+| 옵션 | 값 |
 |---|---|
 | `isolation: PgTxKind` | `PgTkReadCommitted` (기본값), `PgTkRepeatableRead`, `PgTkSerializable` |
 | `mode: PgAccessMode` | `PgAmReadWrite` (기본값), `PgAmReadOnly` |
@@ -227,17 +227,15 @@ conn.listen(&"orders_channel")?;
 // 게시 (SQL 표준에 따라 페이로드의 작은따옴표를 이스케이프합니다).
 conn.notify(&"orders_channel", &"order_id=42")?;
 
-// 대기 중인 모든 알림 비우기.
+// 대기 중인 모든 와이어 수준 NotificationResponse 항목 비우기.
 let pending = conn.take_notifications();
-for n in pending.iter() {
-    let _channel = &n.channel;
-    let _payload = &n.payload;
-    let _sender_pid = n.process_id;
-}
+let _pending_count = pending.len();
 
-// 최소 하나가 도착할 때까지 대기.
+// 연결에 최소 하나의 알림이 도착할 때까지 대기.
 let batch = conn.wait_for_notification()?;
 ```
+
+`NotificationResponse`는 내부 와이어 프레임입니다(필드는 비공개이며 접근자는 `core.database.postgres` 범위로 제한됩니다). `Notification`에 공개 `channel`, `payload`, 및 `sender_pid` 필드가 있는 애플리케이션 수준 pub/sub의 경우 `core.database.postgres.notify.NotifyDispatcher` / `NotificationStream`(동기) 또는 `connect_listener_async` / `AsyncPgListener`(비동기, [비동기 리스너 및 베이스 백업](#asynchronous-listeners-and-base-backups) 참조)를 사용하십시오.
 
 구현: `read_message`는 쿼리 라운드 사이에 서버가 `BmNotification(...)` 프레임을
 푸시할 때마다 이를 `conn.notifications`로 자동 역다중화(auto-demux)합니다.
@@ -357,8 +355,6 @@ Execute / Sync를 다룹니다. `core.database.postgres.pg_stmt_cache`의 연결
 | `INTERVAL` | ✓ | ✓ | (months, days, µs) 삼중쌍 |
 | `JSON` / `JSONB` | ✓ | ✓ | JSONB 버전 바이트 보존 |
 | `INET` / `CIDR` | ✓ | ✓ | 패밀리 바이트 + 프리픽스 |
-| `MACADDR` / `MACADDR8` | ✓ | ✓ | 6 / 8바이트 |
-| `BIT` / `VARBIT` | ✓ | ✓ | 길이 접두사 |
 | **`NUMERIC`** | ✓ | ✓ | 정수 빠른 경로 및 `Decimal` / `BigDecimal` / 텍스트 바이너리 인코더 |
 | **`tsvector`** | ✓ | — | 바이너리 디코드; 인코드는 서버 측 `to_tsvector` 경유 |
 | **`composite` / `record`** | ✓ | ✓ | `decode_composite` / `encode_composite`를 통한 필드당 `(type_oid, ArenaSlice)` |
@@ -410,9 +406,7 @@ fn is_title_match(hit: &PgTsPosition) -> Bool {
 `encode_composite(buf, arena, fields)`는 가변 `SpindleArena`를 통해 `ArenaWireBuf`에
 필드 시퀀스를 기록합니다.
 
-타입이 지정된 접근을 위해 `decode_composite_at`은 `TvComposite`를 생성합니다.
-`arity()` 및 `field_at(index)` 메서드는 PostgreSQL 선언 순서대로 필드를 노출합니다.
-각 필드는 값이 SQL NULL인 경우에도 와이어 타입 OID를 유지합니다.
+타입이 지정된 접근을 위해 `decode_composite_at`은 `TypedValue.TvComposite(TypedComposite)`를 감싼 `Result<TypedValue, DbError>`를 반환합니다. 내부 `TypedComposite`의 `arity()` 및 `field_at(index)` 메서드는 PostgreSQL 선언 순서대로 필드를 노출합니다. 각 필드는 값이 SQL NULL인 경우에도 와이어 타입 OID를 유지합니다.
 
 이름으로 필드를 조회하려면 연결 및 `CompositeRegistry`와 함께 `populate_from_pg_type`을
 사용하십시오. 비동기 연결에서는 `populate_from_pg_type_async`를 사용합니다. 수식되지 않은
@@ -491,9 +485,9 @@ let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 | `get_text_array` | `Result<List<Text>, DbError>` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | `{a,b,"c"}` 리터럴 (TEXT) 또는 1차원 바이너리 배열(빈 배열은 차원이 0일 수 있음) | 컬럼 NULL 시 `DbError.DecodeFailed`; NULL 요소는 `""`로 축약되며 따옴표로 묶인 `"NULL"`은 텍스트 유지 |
 
 또한 내부 검사(introspection) 메서드로 `column_count()`, `column_index(name) -> Maybe<Int>`,
-`is_null(name) -> Bool`, 어댑터 연결용 `PgRow.new(description, values)`를 제공합니다.
+`is_null(name) -> Bool`, 어댑터 연결용 `PgRow.new(description, values)`(`PgRow`는 `Clone`과 `Debug`를 파생함)를 제공합니다.
 타입 패밀리 불일치 시에는 `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }`를,
-알 수 없는 컬럼 이름에 대해서는 `DbError.Adapter("PG_ROW_COL_NOT_FOUND")`를 반환합니다.
+알 수 없는 컬럼 이름에 대해서는 어댑터 코드 `PG_ROW_COL_NOT_FOUND`를 담은 `DbError.Adapter(AdapterSpecific)`를 반환합니다.
 
 **NULL 규율.** `get_X`는 컬럼이 SQL NULL일 때 오류를 반환하며, `get_X_opt`는
 `Result.Ok(Maybe.None)`을 반환합니다. 널 허용(nullable) 컬럼을 조회하는 호출자는
@@ -540,9 +534,10 @@ SQL NULL로 인코딩되며, `Maybe.Some(value)`는 OID별 바이너리 인코�
 프레임의 매개변수 섹션에 기록됩니다.
 
 **결과 투영.** `execute_prepared_typed`의 `List<List<TypedValue>>`에 있는 모든 셀은
-`typed_row_to_wire_values` 헬퍼를 통해 TEXT 형식의 `WireValue`로 매핑되므로,
-Row 파사드의 TEXT 디코드 경로가 단순 쿼리와 타입이 지정된 프리페어드 스테이트먼트
-결과 집합을 모두 균일하게 처리합니다.
+`core.database.postgres.wire.typed.encode_result_cells`를 통해 바이너리 형식의
+`WireValue`(`WireFormat.FmtBinary`)로 인코딩되며 SQL NULL을 보존하므로, `PgRow`가
+통합된 OID 검사 게터를 통해 단순 쿼리 TEXT 결과와 프리페어드 스테이트먼트
+바이너리 결과를 모두 처리합니다.
 
 ## 비동기 리스너 및 베이스 백업 {#asynchronous-listeners-and-base-backups}
 

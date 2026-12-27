@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types는 CacheValue, CacheTtl 및 CacheError에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, 메모리 및 Redis 어댑터 왕복 테스트는 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/cache"
-canonicalSha256: "68c09466160fba29"
+canonicalSha256: "6dbddf733898f971"
 slug: "/ko/docs/stdlib/cache"
 ---
 
@@ -153,7 +153,7 @@ async fn session_flow() -> Result<(), CacheError> {
 | `Network` | `(Text)` | 백엔드에 연결할 수 없거나 전송 실패가 발생했습니다. |
 | `Encoding` | `(Text)` | 값을 백엔드용으로 인코딩할 수 없거나 캐시된 바이트가 유효한 UTF-8이 아닙니다. |
 | `TypeMismatch` | `{ public expected: Text, public found: Text }` | 저장된 값의 종류가 요청된 타입 지정 헬퍼 또는 Redis 키 타입과 일치하지 않습니다. |
-| `TooLarge` | `{ size: Int, limit: Int }` *(비공개 필드)* | 값이 백엔드 크기 상한을 초과했습니다. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | 값이 백엔드 크기 상한을 초과했습니다. |
 | `InvalidKey` | `(Text)` | 키가 백엔드 명명 제약을 위반했습니다. |
 | `Backend` | `(Text)` | 일반 또는 매핑되지 않은 백엔드 오류 (인증 실패, 잘못된 형식의 응답, 리디렉션 루프). |
 

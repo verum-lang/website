@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal은 트리에서 가장 취약한 모듈입니다. 정수 수신자(receiver)에 대한 부정(negation) 연산이 디스패치되지 않으며, 그 하위 실패 사례들은 모두 이 문제에서 비롯됩니다. bigint는 완료되었습니다."
 locale: "ko"
 canonicalId: "stdlib/text"
-canonicalSha256: "7869f8849c9e2082"
+canonicalSha256: "144ee718cd197243"
 slug: "/ko/docs/stdlib/text"
 ---
 
@@ -206,13 +206,15 @@ for _ in hay.matches(&"bc") { … }  // 0번 실행됨
 줄 단위로 분할하면 파일 크기만큼의 할당 비용이 추가로 듭니다. 수신자는 `&self`이며
 이터레이터의 수명 동안 빌린 상태로 유지되지만, 산출되는 **항목들**은 소유된 값입니다.
 
-네 가지 이터레이터 타입 모두 `Iterator`, `IntoIterator`, `FusedIterator`를 구현합니다.
+네 가지 핵심 이터레이터 타입(`Chars`, `ByteIter`, `CharIndices`, `Lines`)은
+`Iterator`, `IntoIterator`, `FusedIterator`를 구현하며, `TextMatches`와
+`TextMatchIndices`는 `Iterator`와 `IntoIterator`를 구현합니다.
 
 ### 슬라이싱 {#slicing}
 
 ```verum
 s.slice(start_byte, end_byte) -> Text          // 바이트 범위
-s.substring(start_char, end_char) -> Text      // 문자 범위
+s.substring(start_byte, end_byte) -> Text      // 바이트 범위 (slice로 위임)
 s.split_at(mid: Int) -> (Text, Text)           // 바이트 분할
 ```
 
@@ -405,10 +407,9 @@ s.encode_utf16() -> List<Int>
 `"  +.75tail".to_float()`는 `0.75`를 반환합니다. 같은 입력은 `parse_float()`에서는
 `ParseError`를 반환합니다.
 
-`FromStr`은 모든 원시 타입에 대해 구현되어 있습니다: `Int`, `Int8`, `Int16`,
-`Int32`, `Int64`, `Int128`, `UInt8`, `UInt16`, `UInt32`, `UInt64`,
-`UInt128`, `ISize`, `USize`, `Float`, `Float32`, `Float64`, `Bool`,
-그리고 `Text` 자체.
+`FromStr`은 `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
+`UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
+`Bool` 및 `Text` 자체에 대해 구현되어 있습니다.
 
 ### 구축 (점진적 생성) {#building-incremental}
 
@@ -424,7 +425,7 @@ s += "!";                                      // AddAssign을 통해 연결
 
 ### 주의 사항 {#pitfalls}
 
-- **바이트 인덱스 ≠ 문자 인덱스** — `s.find("…") -> Maybe<Int>`는
+- **바이트 인덱스 ≠ 문자 인덱스** — `s.find(&"…") -> Maybe<Int>`는
   바이트 오프셋을 반환합니다. 문자 오프셋으로 슬라이싱하려면 `byte_index_of_char`
   또는 `char_indices()`가 필요합니다.
 - **리터럴 저장소는 공유됨** — `truncate`는 리터럴 기반 값을 줄이기 전에
@@ -438,9 +439,9 @@ s += "!";                                      // AddAssign을 통해 연결
 ### 오류 타입 {#error-types}
 
 ```verum
-public type Utf8Error  is { valid_up_to: Int };       // Display, Debug, Eq 구현
-public type Utf16Error is { index: Int };             // Display, Debug, Eq 구현
-public type ParseError is { message: Text };          // Display, Debug, Eq 구현
+public type Utf8Error  is { public valid_up_to: Int }; // Display, Debug, Eq 구현
+public type Utf16Error is { index: Int };              // Display, Debug, Eq 구현
+public type ParseError is { public message: Text };    // Display, Debug, Eq 구현
 ```
 
 ---
@@ -602,7 +603,7 @@ f"{name:.5}"       // 5글자로 자름
 ### `WriteError` 및 `WriteErrorKind` {#writeerror-writeerrorkind}
 
 ```verum
-public type WriteError      is { kind: WriteErrorKind };
+public type WriteError      is { public kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
 implement WriteError {
@@ -625,13 +626,13 @@ public type Sign is Minus | Plus | Space;                 // 기본값 Minus
 
 ```verum
 public type FormatSpec is {
-    fill: Char,
-    align: TextAlignment,
-    sign: Sign,
-    width: Maybe<Int>,
-    precision: Maybe<Int>,
-    alternate: Bool,
-    format_type: Maybe<Char>,
+    public fill: Char,
+    public align: TextAlignment,
+    public sign: Sign,
+    public width: Maybe<Int>,
+    public precision: Maybe<Int>,
+    public alternate: Bool,
+    public format_type: Maybe<Char>,
 };
 ```
 
@@ -871,6 +872,7 @@ TextBuilder.default()                      -> TextBuilder
 
 b.push(text: &Text)                        // &mut self
 b.push_char(ch: Char)
+b.push_byte(b: Byte)
 b.push_line(text: &Text)                   // text + '\n' 추가
 b.clear()
 b.len()       -> Int
@@ -926,10 +928,10 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 | 모듈 | 타입 | 용도 |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | 고정 정밀도 (스케일 0..=18, 64비트 부호 있는 `Int` 계수). PG `NUMERIC` 코덱. 금융 워크로드. |
-| `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | 임의 정밀도 부호 있는 정수 (`10^9` 진법 청크, 리틀 엔디안). |
-| `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | `BigInt` 계수를 사용하는 `Decimal`의 형제 타입. 최대 스케일 1024. |
-| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | 정규 기약 형식의 정확한 유리수 산술 (유클리드 GCD). |
+| `decimal` | `Decimal` *(비공개 `coefficient`, `scale`)* | 고정 정밀도 (스케일 0..=18, 64비트 부호 있는 `Int` 계수). PG `NUMERIC` 코덱. 금융 워크로드. |
+| `bigint` | `BigInt { public sign: Bool, public digits: List<Int> }` | 임의 정밀도 부호 있는 정수 (`10^9` 진법 청크, 리틀 엔디안). |
+| `bigdecimal` | `BigDecimal` *(비공개 `coefficient`, `scale`)* | `BigInt` 계수를 사용하는 `Decimal`의 형제 타입. 최대 스케일 1024. |
+| `rational` | `Rational` *(비공개 `numerator`, `denominator`)* | 정규 기약 형식의 정확한 유리수 산술 (유클리드 GCD). |
 | `modular` | (자유 함수들) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
 
 `core.text.numeric` 전반의 표준 프로토콜 지원 범위:

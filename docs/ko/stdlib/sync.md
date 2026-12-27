@@ -13,7 +13,7 @@ status_defects:
     summary: "네이티브 컴파일이 제네릭 초기화 함수를 통한 호출을 거부할 수 있습니다. 저장된 레코드에 대한 참조를 전달하는 래퍼는 호출자가 필드를 읽을 때 실패할 수 있습니다."
 locale: "ko"
 canonicalId: "stdlib/sync"
-canonicalSha256: "c2f323d7c1900249"
+canonicalSha256: "d4cc667ae03d24dd"
 slug: "/ko/docs/stdlib/sync"
 ---
 
@@ -37,7 +37,7 @@ slug: "/ko/docs/stdlib/sync"
 | `rwlock.vr` | Ring 2 | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
 | `once.vr` | Ring 2 | `Once`, `OnceState` (`New`/`InProgress`/`Done`/`Poisoned`), `OnceLock<T>` |
 | `semaphore.vr` | Ring 2 | `Semaphore`, `SemaphoreGuard` |
-| `condvar.vr` | Ring 2 | `Condvar`, `WaitTimeoutResult`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
+| `condvar.vr` | Ring 2 | `Condvar`, `CondvarNotifyGuard`, `WaitTimeoutResult`, `producer_consumer_pair<T>` |
 | `barrier.vr` | Ring 2 | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
 | `waitgroup.vr` | Ring 2 | `WaitGroup` |
 | `mod.vr` | Ring 2 | 최상위 재내보내기 + `Send`/`Sync` 마커 프로토콜 구현 + `prelude` |
@@ -111,7 +111,7 @@ type MemoryOrdering is Relaxed | Acquire | Release | AcqRel | SeqCst;
 type AtomicOrdering is MemoryOrdering;   // 원자적 컨텍스트용 별칭
 ```
 
-`MemoryOrdering`은 `name() -> Text` + `Display` + `Debug` + `Eq`를 구현하므로 상태 머신 단언(assertion)에 유용합니다:
+`MemoryOrdering`은 `name() -> Text` + `Display` + `Debug` + `PartialEq` + `Eq`를 구현하므로 상태 머신 단언(assertion)에 유용합니다:
 
 ```verum
 assert_eq(o, MemoryOrdering.Acquire);
@@ -120,7 +120,12 @@ assert_eq(o.name(), "Acquire");
 
 ### 원자적 정수 타입 {#atomic-integer-types}
 
-`AtomicInt`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64` 및 `AtomicBool`은 스칼라 값에 대한 연산을 노출합니다. 사용 가능한 연산은 값 타입에 따라 달라집니다.
+`AtomicInt`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64` 및
+`AtomicBool`은 스칼라 값에 대한 연산을 노출합니다(모두 `Default`와 `Debug`를
+구현하며, `AtomicPtr`, `SpinLock` 및 `FutexLock`도 `Default`를 구현합니다).
+`AtomicBool`은 `new`, `load`, `store`, `swap`, `compare_exchange`,
+`compare_exchange_weak` 및 `get_mut`을 노출하며(`fetch_*` 메서드는 없음),
+`AtomicInt`는 추가로 `increment(order)`와 `decrement(order)`를 제공합니다.
 
 ```verum
 A.new(value) -> A
@@ -131,7 +136,8 @@ a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
 a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // 비트 연산 (AtomicU8의 fetch_xor)
+a.increment(order) / decrement(order)                   // AtomicInt
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // 비트 연산 (AtomicU8 전용 fetch_xor)
 a.fetch_max(value, order) / fetch_min                   // 단조 연산 (AtomicInt)
 a.get_mut() -> &mut V                                   // 독점 접근
 ```
@@ -236,11 +242,11 @@ rw.get_mut() / rw.into_inner()
 ---
 ## `Once` — 일회성 초기화 {#once-one-time-initialisation}
 
-`Once.call_once(f)`는 동기 초기화 함수 하나를 실행합니다. 초기화 도중에 도착한 호출자는 완료될 때까지 대기합니다. 이미 완료된 `Once`를 본 호출자는 즉시 반환합니다. `state()`는 `OnceState.New`, `InProgress`, `Done` 또는 `Poisoned`를 보고합니다.
+`Once.call_once(f)`는 동기 초기화 함수 하나를 실행합니다. 초기화 도중에 도착한 호출자는 완료될 때까지 대기합니다. 이미 완료된 `Once`를 본 호출자는 즉시 반환합니다. `state()`는 `OnceState.New`, `InProgress`, `Done` 또는 `Poisoned`를 보고하며, `is_completed()`는 초기화 완료 여부를 보고합니다.
 
 초기화 함수가 패닉을 일으키면 호출자는 패닉을 전달받고, 이후의 `call_once`는 셀이 포이즈닝되었음을 보고합니다. `call_once_force`는 포이즈닝된 셀을 점유하여 복구 초기화 함수를 실행할 수 있습니다. `try_call_once`는 `Result`를 반환하는 초기화 함수도 받습니다. `Err(e)`를 반환하면 호출자에게 오류를 돌려주고 셀을 다시 시도할 수 있는 상태로 둡니다.
 
-`OnceLock<T>`는 승리한 초기화 함수가 생성한 값을 저장합니다. `get()`은 `Maybe<&T>`를 반환합니다. 저장된 값을 대여하거나 먼저 초기화하려면 `get_or_init(f)`를 사용하십시오. `take(&mut self)`로 값을 꺼내 슬롯을 다시 사용 가능하게 만들기 전에 대여가 먼저 끝나야 합니다.
+`OnceLock<T>`는 승리한 초기화 함수가 생성한 값을 저장합니다(`is_initialized()`는 대여 없이 존재 여부를 확인합니다). `get()`은 `Maybe<&T>`를 반환합니다. 저장된 값을 대여하거나 먼저 초기화하려면 `get_or_init(f)`를 사용하십시오. `take(&mut self)`로 값을 꺼내 슬롯을 다시 사용 가능하게 만들기 전에 대여가 먼저 끝나야 합니다.
 
 ```verum
 mount core.sync.once.OnceLock;
@@ -278,6 +284,8 @@ sem.acquire_many(n) / try_acquire_many(n) -> Bool
 
 sem.release() / sem.release_many(n)
 sem.acquire_guard() -> SemaphoreGuard    // RAII
+sem.try_acquire_guard() -> Maybe<SemaphoreGuard>
+sem.acquire_many_guard(n) -> SemaphoreGuard
 
 sem.available_permits() -> Int           // 음수가 되지 않도록 클램핑됨
 sem.max_permits() -> Int
@@ -285,7 +293,7 @@ sem.add_permits(n)                       // 용량과 가용량을 모두 증가
 sem.forget_permit()                      // 용량을 영구적으로 축소
 ```
 
-`SemaphoreGuard`는 드롭 시 보유한 퍼밋을 해제합니다.
+`SemaphoreGuard`는 드롭 시 보유한 퍼밋을 해제합니다(퍼밋을 반환하지 않고 가드를 소비하려면 `guard.forget()`을 호출하십시오).
 
 ### 누락된 웨이크업 순서 근거 {#missed-wakeup-ordering-rationale}
 
@@ -308,7 +316,7 @@ cv.waiter_count() -> Int
 
 대기자는 뮤텍스를 보유한 상태에서 32비트 시퀀스 스냅샷을 찍고, 가드를 해제한 뒤, 시퀀스가 여전히 일치하면 파킹합니다. 각 알림(notification)은 대기자를 깨우기 전에 시퀀스를 증가시킵니다. 이는 알림을 보내기 전에 술어 뮤텍스를 해제하는 생산자도 포괄합니다. `wait_while`은 매번 깨어난 후 다시 획득한 뮤텍스 아래에서 술어를 검사합니다.
 
-`wait_timeout`은 `LockResult<(MutexGuard<T>, Bool)>`를 반환합니다. 즉, 다시 획득한 가드와 불리언 타임아웃 플래그(`true`는 타임아웃, `false`는 알림 또는 허위 기상)의 쌍을 직접 반환합니다. 양수가 아닌 기간을 전달하면 즉시 재획득을 요청합니다. 포이즈닝된 뮤텍스는 가드와 타임아웃 플래그를 모두 담은 `PoisonError<(MutexGuard<T>, Bool)>`를 반환합니다.
+`wait_timeout`은 `LockResult<(MutexGuard<T>, Bool)>`를 반환합니다. 즉, 다시 획득한 가드와 불리언 타임아웃 플래그(`true`는 타임아웃, `false`는 알림 또는 허위 기상)의 쌍을 직접 반환합니다. 양수가 아닌 기간을 전달하면 즉시 재획득을 요청합니다. 포이즈닝된 뮤텍스는 가드와 타임아웃 플래그를 모두 담은 `PoisonError<(MutexGuard<T>, Bool)>`를 반환합니다. `core.sync.condvar`는 `WaitTimeoutResult`(`WaitTimeoutResult.new(timed_out)`, `.timed_out() -> Bool`)와 `CondvarNotifyGuard`(드롭 시 `notify_one()` 또는 `notify_all()`을 호출하는 RAII 가드)도 내보냅니다.
 
 인터프리터는 하나의 큐 잠금 아래에서 시퀀스를 비교하고 대기자를 등록합니다. 빈 주소를 깨우면 0을 반환합니다. 브로드캐스트는 해당 주소에 등록된 스레드에만 도달합니다. `Mutex.lock` 또는 `Condvar.notify_one`을 호출하는 `ThreadBuilder.spawn` 콜백은 컴파일러가 임포트된 메서드에 대한 동기 속성 증거를 갖추지 못해 거부될 수 있습니다. 네이티브 블로킹 역시 가드 정리와 타깃의 futex 구현에 의존합니다(타깃 트리플 검사를 통해 macOS에서는 Darwin `__ulock_wait`/`__ulock_wake`를, Linux에서는 직접 `SYS_futex`를 선택). [인터프리터 파킹 구현](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [네이티브 futex 구현](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
@@ -385,6 +393,7 @@ for _ in 0..N {
 }
 latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
+latch.get_count() -> Int                  // Debug 구현
 ```
 
 `wait_for_zero_timeout`은 뮤텍스 아래에서 술어를 루프로 검사하며, 매 반복마다 절대 단조 데드라인(monotonic deadline)을 기준으로 `remaining_ns`를 다시 계산합니다. 허위 기상(spurious wake) 시에는 타임아웃을 보고하지 않고 술어를 다시 검사해야 합니다. `core/sync/barrier.vr`의 `CountDownLatch.wait_for_zero_timeout`을 참고하십시오.
@@ -401,6 +410,7 @@ for item in items {
 }
 wg.wait();                                // 카운터가 0이 될 때까지 블로킹
 wg.try_wait() -> Bool                     // 논블로킹
+wg.destroy();                             // 핸들 테이블 슬롯 명시적 해제
 ```
 
 ### Tier 0 인터프리터 핸들 테이블 {#tier-0-interpreter-handle-table}
@@ -429,7 +439,8 @@ type Sync is protocol {};      // &T를 스레드 간에 공유할 수 있음
 | 프리미티브 (`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`) | 항상 | 항상 |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
-| `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
+| `List<T>` | `T: Send` | `T: Send + Sync` |
+| `Set<T>` | `T: Hash + Eq + Send` | `T: Hash + Eq + Send + Sync` |
 | `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send` (잠금이 상호 배제를 보장) |
 | `Maybe<T>` / `Result<T, E>` | 모든 멤버가 `Send` | 모든 멤버가 `Send + Sync` |

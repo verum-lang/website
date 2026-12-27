@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（domain）。SCRAM-SHA-256 在 core-tests/database/postgres/auth/scram 中具有回归覆盖；线协议、连接池、复制与迁移套件在清单中尚未验证，明文解释器查询与认证流程已单独验证。"
 locale: "zh"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "abc8815027a8661d"
+canonicalSha256: "394f3514557fe8da"
 slug: "/zh/docs/stdlib/database-postgres"
 ---
 
@@ -133,9 +133,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`PgTxOpts` 构建器用于选择隔离级别 + 访问模式 + DEFERRABLE：
+`PgTxOpts` 将其字段保持为私有，并通过 `pg_tx_opts_default()`、`.with_isolation(...)`、`.with_mode(...)` 与 `.with_deferrable(...)` 构建事务选项：
 
-| 字段 | 可选值 |
+| 选项 | 可选值 |
 |---|---|
 | `isolation: PgTxKind` | `PgTkReadCommitted`（默认）、`PgTkRepeatableRead`、`PgTkSerializable` |
 | `mode: PgAccessMode` | `PgAmReadWrite`（默认）、`PgAmReadOnly` |
@@ -172,17 +172,15 @@ conn.listen(&"orders_channel")?;
 // 发布（按 SQL 标准对载荷进行单引号转义）。
 conn.notify(&"orders_channel", &"order_id=42")?;
 
-// 排空所有待处理通知。
+// 排空所有待处理的线协议级 NotificationResponse 条目。
 let pending = conn.take_notifications();
-for n in pending.iter() {
-    let _channel = &n.channel;
-    let _payload = &n.payload;
-    let _sender_pid = n.process_id;
-}
+let _pending_count = pending.len();
 
-// 阻塞直到至少收到一条通知。
+// 阻塞直到连接上至少收到一条通知。
 let batch = conn.wait_for_notification()?;
 ```
+
+`NotificationResponse` 是内部线协议帧（其字段为私有，且访问器作用域限定在 `core.database.postgres` 内）。如需在应用层使用 `Notification` 上公开的 `channel`、`payload` 与 `sender_pid` 字段进行发布/订阅，请使用 `core.database.postgres.notify.NotifyDispatcher` / `NotificationStream`（同步）或 `connect_listener_async` / `AsyncPgListener`（异步，参见[异步监听器与基础备份](#asynchronous-listeners-and-base-backups)）。
 
 实现细节：每当服务器在查询轮次之间推送 `BmNotification(...)` 帧时，`read_message` 会自动将其分流至 `conn.notifications`。高层调用方看到的仍是同步响应流；通知会在后台透明地累积。
 
@@ -271,8 +269,6 @@ let chunks = copy_out(&"users")
 | `INTERVAL` | ✓ | ✓ | `(months, days, µs)` 三元组。 |
 | `JSON` / `JSONB` | ✓ | ✓ | 保留 JSONB 版本字节。 |
 | `INET` / `CIDR` | ✓ | ✓ | 地址族字节 + 前缀长度。 |
-| `MACADDR` / `MACADDR8` | ✓ | ✓ | 6 / 8 字节。 |
-| `BIT` / `VARBIT` | ✓ | ✓ | 带长度前缀。 |
 | **`NUMERIC`** | ✓ | ✓ | 整数快速路径，以及 `Decimal` / `BigDecimal` / 文本二进制编码器。 |
 | **`tsvector`** | ✓ | — | 支持二进制解码；编码通过服务端的 `to_tsvector` 完成。 |
 | **`composite` / `record`** | ✓ | ✓ | 通过 `decode_composite` / `encode_composite` 为每个字段提供 `(type_oid, ArenaSlice)`。 |
@@ -313,7 +309,7 @@ fn is_title_match(hit: &PgTsPosition) -> Bool {
 
 `encode_composite(buf, arena, fields)` 通过可变的 `SpindleArena` 将一系列字段写入 `ArenaWireBuf`。
 
-如需类型化访问，`decode_composite_at` 会生成 `TvComposite`。其 `arity()` 和 `field_at(index)` 方法按 PostgreSQL 声明顺序暴露字段。即使字段值为 SQL NULL，每个字段仍保留其线协议类型 OID。
+如需类型化访问，`decode_composite_at` 会返回包装 `TypedValue.TvComposite(TypedComposite)` 的 `Result<TypedValue, DbError>`。内部 `TypedComposite` 的 `arity()` 和 `field_at(index)` 方法按 PostgreSQL 声明顺序暴露字段。即使字段值为 SQL NULL，每个字段仍保留其线协议类型 OID。
 
 配合连接与 `CompositeRegistry` 使用 `populate_from_pg_type` 以按名称查找字段。异步连接使用 `populate_from_pg_type_async`。未限定的类型名称遵循连接的搜索路径。带模式限定及带引号的标识符遵循 PostgreSQL 的类型名称语法。单次系统目录查询即可读取可见类型及其有序字段，包括零属性复合类型的空布局。驱动在解码每一行后会注册该快照。
 
@@ -370,7 +366,7 @@ let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 | `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`、`TIMESTAMPTZ` | 规范化 PostgreSQL 文本或自 PG 纪元起的 int64 微秒（BINARY） | `Result.Ok(Maybe.None)` |
 | `get_text_array` | `Result<List<Text>, DbError>` | `_text`（1009）、`_varchar`（1015）、`_bpchar`（1014） | `{a,b,"c"}` 字面量（TEXT）或一维二进制数组（空数组可具有 0 维） | 列为 NULL 时返回 `DbError.DecodeFailed`；NULL 元素折叠为 `""`，而带引号的 `"NULL"` 保留其文本 |
 
-另附自省接口：`column_count()`、`column_index(name) -> Maybe<Int>`、`is_null(name) -> Bool`，以及用于适配器装配的 `PgRow.new(description, values)`。类型族不匹配时通过 `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` 报错；未知列名返回 `DbError.Adapter("PG_ROW_COL_NOT_FOUND")`。
+另附自省接口：`column_count()`、`column_index(name) -> Maybe<Int>`、`is_null(name) -> Bool`，以及用于适配器装配的 `PgRow.new(description, values)`（`PgRow` 派生 `Clone` 与 `Debug`）。类型族不匹配时通过 `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` 报错，未知列名则返回带有适配器错误码 `PG_ROW_COL_NOT_FOUND` 的 `DbError.Adapter(AdapterSpecific)`。
 
 **NULL 约束。** 当列为 SQL-NULL 时，`get_X` 报错；`get_X_opt` 返回 `Result.Ok(Maybe.None)`。查询可空列的调用方**必须**使用 `_opt` 形式——在 NULL 列上使用 `get_text` 属于程序员错误。
 
@@ -402,7 +398,7 @@ let rows: List<PgRow> = query_result?;
 
 **参数编码。** 调用方传入 `List<Maybe<TypedValue>>`——通常通过 `core.database.postgres.wire.typed` 中的 `Tv*` 构造函数构造。`Maybe.None` 编码为 SQL NULL；`Maybe.Some(value)` 经过按 OID 分发的二进制编码器，最终写入 Bind 帧的参数区。
 
-**结果投影。** `execute_prepared_typed` 返回的 `List<List<TypedValue>>` 中的每个单元格都会通过 `typed_row_to_wire_values` 辅助函数映射为 TEXT 格式的 `WireValue`，因此 Row 门面的 TEXT 解码路径能够统一处理简单查询与类型化预处理语句的结果集。
+**结果投影。** `execute_prepared_typed` 返回的 `List<List<TypedValue>>` 中的每个单元格都会通过 `core.database.postgres.wire.typed.encode_result_cells` 编码为二进制格式的 `WireValue`（`WireFormat.FmtBinary`），并保留 SQL NULL，从而使 `PgRow` 能够通过统一的 OID 校验 getter 同时处理简单查询的 TEXT 结果与预处理语句的二进制结果。
 
 ## 异步监听器与基础备份 {#asynchronous-listeners-and-base-backups}
 

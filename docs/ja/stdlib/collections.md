@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性スイートは List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList、および ByteTrie をカバーしています。BTree、TtlCache、および AliasSampler は regression-only であり、Reservoir/Toposort/UnionFind は INVENTORY.md において unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "df71ae498bde4c73"
+canonicalSha256: "ae30916c995985c2"
 slug: "/ja/docs/stdlib/collections"
 ---
 
@@ -137,8 +137,8 @@ macOS では、多重辺のラベルを検査するネイティブクライア�
 
 | ファイル | 内容 |
 |---|---|
-| `list.vr` | `List<T>` + アダプタ（`ListIter`、`Drain`、`Chunks`、`Windows`、…） |
-| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`、`OccupiedEntry`、`VacantEntry`、`MapIter`、`Keys`、`Values`、`Drain` |
+| `list.vr` | `List<T>` + アダプタ（`ListIter`、`ListIterMut`、`IntoList`、`Drain`、`list`） |
+| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`、`OccupiedEntry`、`VacantEntry`、`MapIter`、`MapIterMut`、`MapIntoIter`、`MapKeys`、`MapValues`、`MapValuesMut`、`MapDrain` |
 | `set.vr` | `Set<T>` + `SetIter`、`SetDrain` |
 | `multiset.vr` | `Multiset<T>`（厳密に正の重複度を持つハッシュバッグ）+ `MultisetIter`、`MultisetDistinctIter` |
 | `deque.vr` | `Deque<T>` + `DequeIter`、`DequeDrain` |
@@ -282,7 +282,7 @@ Value スロットで裏打ちされた `List<Int>` および `Deque<Int>` の�
 | `xs.truncate(len)` |  |
 | `xs.extend(other)` | イテレータから要素を追加します |
 | `xs.retain(\|x\| pred(x))` | 条件に一致する要素のみを保持します |
-| `xs.dedup()` | 連続する重複を削除します（T: PartialEq） |
+| `xs.dedup()` | 連続する重複を削除します（`T: Eq`） |
 | `xs.dedup_by(\|a, b\| same(a, b))` |  |
 | `xs.dedup_by_key(\|x\| key(x))` |  |
 | `xs.sort()` | T: Ord |
@@ -290,7 +290,7 @@ Value スロットで裏打ちされた `List<Int>` および `Deque<Int>` の�
 | `xs.sort_by_key(\|x\| key(x))` |  |
 | `xs.sort_unstable()` | T: Ord、高速ですが安定ではありません |
 | `xs.reverse()` |  |
-| `xs.fill(value)` | 値を借用し、要素ごとに 1 回ずつクローンします。`T: Clone` が必要です。 |
+| `xs.fill(&value)` | 値（`&T`）を借用し、要素ごとに 1 回ずつクローンします。`T: Clone` が必要です。 |
 | `xs.fill_with(\|\| make())` | 要素ごとにジェネレータを 1 回呼び出します。空のリストでは 0 回呼ばれます。 |
 | `xs.resize(new_len, value)` | T: Clone |
 
@@ -344,7 +344,7 @@ xs.take_while(|x| *x < 3)  ->  []
 
 `split_first` はヒープ上の無関係な文字列を読み取っています。長さと区切り要素は全体を通して正しいため、スモークテストでは見過ごされがちです（要素の中身だけが誤っています）。
 
-**なぜこのような境界で分かれるのか。** `List` の宣言上のレコードとランタイムのレイアウトが一致していないためです。ランタイムはスロット 0 に `len` を保持しており、レコードのポインタフィールドからインデックス計算を行う標準ライブラリ本体は `Int` をポインタとして解釈してしまいます。正しく動作するメソッドは、インタプリタがネイティブ実装でインターセプト（横取り）しているため、標準ライブラリ本体が実行されません。ポインタに触れる 96 個のメソッドに対して、そのようなインターセプトは 41 個存在します。
+**なぜこのような境界で分かれるのか。** `List<T>` は `{ len: Int, cap: Int, ptr: *mut T }` を宣言していますが、生のポインタフィールドから直接インデックス参照を行う Tier-0 VBC 標準ライブラリ本体では要素を誤って解決してしまう場合があるのに対し、正しく応答するメソッドはインタプリタによってネイティブにインターセプトされているため、標準ライブラリ本体が実行されません。ポインタに触れる 96 個のメソッドに対して、そのようなインターセプトは 41 個存在します。
 
 この問題が修正されるまでは、上記のインターセプトされたメソッドを使用することを推奨し、リストを返すメソッドに依存する場合は一度出力して結果を確認してください。
 :::
@@ -362,9 +362,10 @@ xs.iter().enumerate()     // 遅延評価
 ### 検索 {#searching}
 
 ```verum
-xs.contains(&value) -> Bool                 // T: PartialEq
-xs.position(|x| pred(x)) -> Maybe<Int>
-xs.rposition(|x| pred(x)) -> Maybe<Int>
+xs.contains(&value) -> Bool                    // T: Eq
+xs.position(&value) -> Maybe<Int>              // T: Eq
+xs.rposition(&value) -> Maybe<Int>             // T: Eq
+xs.position_by(|x| pred(x)) -> Maybe<Int>
 xs.binary_search(&value) -> Result<Int, Int>   // T: Ord
 xs.binary_search_by(|probe| cmp)
 xs.binary_search_by_key(&target, |x| key(x))
@@ -431,7 +432,7 @@ m.reserve(additional)      m.shrink_to_fit()
 
 ```verum
 m.get(key) -> Maybe<V>
-m.get_mut(&key) -> Maybe<&mut V>       // K: Clone が必要
+m.get_mut(&key) -> Maybe<&mut V>
 m.get_key_value(&key) -> Maybe<(&K, &V)>
 m.contains_key(key) -> Bool
 m[key]                               // 存在しない場合はパニック
@@ -636,12 +637,20 @@ let diff: Set<Int>       = a.difference(&b);            // {1,2}
 ### プロトコル実装 {#protocol-implementations}
 
 ```verum
-implement<T: Hash + Eq + Clone>     Clone   for Set<T>;
-implement<T: Hash + Eq>             Default for Set<T>;
-implement<T: Hash + Eq>             Eq      for Set<T>;
-implement<T: Hash + Eq>             Hash    for Set<T>;  // 順序非依存
-implement<T: Hash + Eq + Debug>     Debug   for Set<T>;  // {a, b, c}
-implement<T: Hash + Eq + Display>   Display for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Clone>     Clone        for Set<T>;
+implement<T: Hash + Eq>             Default      for Set<T>;
+implement<T: Hash + Eq>             PartialEq    for Set<T>;
+implement<T: Hash + Eq>             Eq           for Set<T>;
+implement<T: Hash + Eq>             Hash         for Set<T>;  // 順序非依存
+implement<T: Hash + Eq + Debug>     Debug        for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Display>   Display      for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq>             IntoIterator for Set<T>;
+implement<T: Hash + Eq>             FromIterator<T> for Set<T>;
+implement<T: Hash + Eq>             Extend<T>    for Set<T>;
+implement<T: Hash + Eq>             From<List<T>> for Set<T>;
+implement<T: Hash + Eq>             Length       for Set<T>;
+// さらに &Set<T> 上の集合演算子: BitOr (|)、BitAnd (&)、Sub (-)、BitXor (^)、
+// およびインプレースの BitOrAssign、BitAndAssign、SubAssign、BitXorAssign。
 ```
 
 `Eq` と `Hash` の実装は順序非依存です。同じ要素を持ち挿入順序が異なる 2 つのセットは、等しいと判定され同じハッシュ値を生成します。実装は基盤の `Map<T, ()>` に委譲しているため、セットの意味論はマップの順序非依存な不変条件から自然に導かれます。
@@ -750,9 +759,10 @@ m.mode() -> Maybe<&T>          // 最大重複度を持つ要素（同数の場�
 ### プロトコル実装 {#protocol-implementations-1}
 
 ```verum
-implement<T: Hash + Eq + Clone> Clone for Multiset<T>;
-implement<T: Hash + Eq>         Eq    for Multiset<T>;   // すべての要素が同じ重複度
-implement<T: Hash + Eq + Debug> Debug for Multiset<T>;   // Multiset {a×2, b×3}
+implement<T: Hash + Eq + Clone> Clone     for Multiset<T>;
+implement<T: Hash + Eq>         PartialEq for Multiset<T>;
+implement<T: Hash + Eq>         Eq        for Multiset<T>;   // すべての要素が同じ重複度
+implement<T: Hash + Eq + Debug> Debug     for Multiset<T>;   // Multiset {a×2, b×3}
 ```
 
 マルチセットの等価性は構造的です（同じ台集合、同じ要素ごとの重複度）。同じ要素を持ち挿入順序が異なる 2 つのマルチセットは等しく比較されます。
@@ -783,10 +793,14 @@ q.front_mut() / q.back_mut() -> Maybe<&mut T>
 
 q.get(i) / q.get_mut(i)   // 0 = 先頭
 q[i]                      // 範囲外の場合はパニック
-q.iter() / q.iter_mut() / q.into_iter() / q.drain(range)
+q.iter() / q.iter_mut() / q.into_iter() / q.drain()
 q.rotate_left(n)  q.rotate_right(n)
 q.clear()  q.retain(|x| pred(x))  q.extend(iter)
 ```
+
+`Deque<T>` は `Drop`、`Clone`、`IntoIterator`、`Default`、`Ord`、
+`Hash`、`PartialEq`、`Eq`、`Debug`、`Display`、`FromIterator`、`Extend`、
+`Index<Int>`、`IndexMut<Int>`、`From<List<T>>`、および `Length` を実装しています。
 
 FIFO（`push_back` + `pop_front`）または LIFO（`push_back` + `pop_back`）として使用できます。
 
@@ -876,7 +890,7 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | 境界 | プロトコル | 型 | |
 |---|---|---|---|
 | `implement<T: Ord>` | `IntoIterator` | `BinaryHeap<T>` |  |
-| `implement<T: Ord + Eq>` | `Eq` | `BinaryHeap<T>` | 優先度順に要素を比較 |
+| `implement<T: Ord + Eq>` | `PartialEq` / `Eq` | `BinaryHeap<T>` | 優先度順に要素を比較 |
 | `implement<T: Ord + Clone>` | `Clone` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Default` | `BinaryHeap<T>` |  |
 | `implement<T: Ord + Debug>` | `Debug` | `BinaryHeap<T>` |  |
@@ -884,6 +898,8 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | `implement<T: Ord + Hash>` | `Hash` | `BinaryHeap<T>` | 昇順で要素をハッシュ化 |
 | `implement<T: Ord>` | `FromIterator` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Extend` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `From<List<T>>` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `Length` | `BinaryHeap<T>` |  |
 
 等価性比較およびハッシュ計算は要素の順位付けを行い、ヒープ自体は変更しません。同じ要素と重複度を持つヒープは、挿入順序に関わらず等しく比較され、同じハッシュ値を生成します。
 
@@ -924,14 +940,14 @@ let current = prices.get(&11);
 | `.len()` |  |
 | `.is_empty()` |  |
 | `.insert(k, v) / .insert(v)` |  |
-| `.remove(&k) -> Maybe<V>` |  |
-| `.get(&k) / .get_mut(&k)` |  |
+| `.remove(&k) -> Maybe<V>` / `BTreeSet.remove(&v) -> Bool` | `BTreeSet.remove` は `T: Clone` が必要 |
+| `.get(&k) -> Maybe<V>` / `BTreeSet.get(&v) -> Maybe<&T>` | `BTreeMap` は `.get_mut(&k) -> Maybe<&mut V>` も提供 |
 | `.contains_key(&k) / .contains(&v)` |  |
 | `.iter()` | 昇順にソート済み |
 | `.keys() / .values() / .values_mut()` | マップのみ |
 | `.into_iter()` | ツリーを消費して所有されたエントリを生成 |
-| `.drain()` | すべてのエントリを drain |
-| `.retain(\|k, v\| pred) / \|v\| pred` |  |
+| `.drain()` | すべてのエントリを drain（マップでは `K: Clone, V: Clone`、セットでは `T: Clone`） |
+| `.retain(\|k, v\| pred) / \|v\| pred` | 保持されるキー／値に `Clone` が必要 |
 | `.clear()` |  |
 
 ### 順序操作 {#ordered-operations}
@@ -939,17 +955,17 @@ let current = prices.get(&11);
 ```verum
 m.first_key_value() -> Maybe<(&K, &V)>    // 最小
 m.last_key_value()  -> Maybe<(&K, &V)>    // 最大
-m.pop_first() -> Maybe<(K, V)>
-m.pop_last()  -> Maybe<(K, V)>
+m.pop_first() -> Maybe<(K, V)>            // K: Clone（BTreeSet -> Maybe<T>, T: Clone）
+m.pop_last()  -> Maybe<(K, V)>            // K: Clone（BTreeSet -> Maybe<T>, T: Clone）
 
 m.range(lo..hi)                  // 範囲内のイテレータ（共有参照）
 m.iter_mut()  m.values_mut()     // 可変イテレーションはマップ全体に対して行う
-m.split_off(&key) -> BTreeMap<K,V>   // 2 つの半分に分割
+m.split_off(&key) -> BTreeMap<K,V>   // 2 つの半分に分割（K: Clone, V: Clone）
 ```
 
 ### Entry API {#entry-api}
 
-`Map` の entry API と同じ形式です（`or_insert`、`or_insert_with`、`and_modify`、`or_default`）。
+`Map` の entry API と同じ形式です（`or_insert`、`or_insert_with`、`and_modify`、`or_default`）。ただし `BTreeEntry` の変更メソッドには `where K: Clone, V: Clone` が付きます。
 
 ### 例 — 時間窓付きメトリクス {#example-windowed-metrics}
 
@@ -1001,14 +1017,14 @@ s.len()  s.is_empty()
 s.first() / s.last() / s.split_first() / s.split_last()
 s.iter() / s.iter_mut()
 s.chunks(n) / s.chunks_exact(n)
-s.windows(n)                     // スライディング、サイズ n、WindowsIter
+s.windows(n)                     // スライディング、サイズ n、Windows<T>
 s.split_at(i) -> (&[T], &[T])
 s.split(|x| pred(x))             // サブスライスのイテレータ
 s.partition_point(|x| pred(x))
 s.binary_search(&v)              // T: Ord
-s.contains(&v) -> Bool           // T: PartialEq
-s.starts_with(&prefix) / s.ends_with(&suffix)
-s.as_ptr() / s.as_mut_ptr() -> *const/mut T    // unsafe ブリッジ
+s.contains(&v) -> Bool           // T: Eq
+s.starts_with(prefix) / s.ends_with(suffix)     // prefix/suffix: &[T]
+s.as_ptr() -> &unsafe T          // unsafe ブリッジ（[T] に as_mut_ptr はなし）
 ```
 
 `List<T>.as_slice()` と `List<T>.as_mut_slice()` は、スライスを受け取る関数と相互運用するための `&[T]` / `&mut [T]` を返します。

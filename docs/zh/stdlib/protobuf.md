@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire 在解释器下为 stable，core-tests/protobuf/error 具有 regression-only 覆盖率；完整的原生 AOT 对等性仍在跟进中。"
 locale: "zh"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/zh/docs/stdlib/protobuf"
 ---
 
@@ -211,8 +211,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -223,8 +223,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(无)* | 输入在标签、varint 或定长字段中途意外结束。 |
 | `VarintOverflow` | *(无)* | Varint 超过 10 字节，或第 10 字节携带无效高位。 |
 | `InvalidWireType` | `(UInt8)` | 标签低 3 位不在 `{0, 1, 2, 3, 4, 5}` 中（具体为 `6` 或 `7`）。 |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(包作用域 `public(in super)`)* | 长度前缀载荷超出了缓冲区剩余字节。 |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(包作用域 `public(in super)`)* | 声明长度超过 `MAX_LENGTH_DELIM`（32 MiB）或 `Int.MAX`。 |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | 长度前缀载荷超出了缓冲区剩余字节。 |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | 声明长度超过 `MAX_LENGTH_DELIM`（32 MiB）或 `Int.MAX`。 |
 | `InvalidUtf8` | *(无)* | `read_string` 遇到无效的 UTF-8 字节。 |
 | `InvalidFieldNumber` | `(UInt64)` | 标签解码出保留字段编号 `0`。 |
 | `UnsupportedGroup` | *(无)* | 已弃用的 proto2 组线类型 `3` 或 `4`。 |

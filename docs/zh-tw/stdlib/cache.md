@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types 在 CacheValue、CacheTtl 與 CacheError 上具備僅限迴歸的直譯器涵蓋率；記憶體與 Redis 配接器來回測試仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/cache"
-canonicalSha256: "68c09466160fba29"
+canonicalSha256: "6dbddf733898f971"
 slug: "/zh-tw/docs/stdlib/cache"
 ---
 
@@ -147,7 +147,7 @@ async fn session_flow() -> Result<(), CacheError> {
 | `Network` | `(Text)` | 後端無法連線或傳輸失敗。 |
 | `Encoding` | `(Text)` | 值無法為後端編碼，或快取位元組並非有效 UTF-8。 |
 | `TypeMismatch` | `{ public expected: Text, public found: Text }` | 儲存的值種類與請求的具型別輔助函式或 Redis 鍵型別不符。 |
-| `TooLarge` | `{ size: Int, limit: Int }` *（私有欄位）* | 值超過後端大小上限。 |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | 值超過後端大小上限。 |
 | `InvalidKey` | `(Text)` | 鍵違反後端命名約束。 |
 | `Backend` | `(Text)` | 通用或未映射的後端錯誤（驗證失敗、回覆格式錯誤、重新導向迴圈）。 |
 

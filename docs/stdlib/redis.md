@@ -119,7 +119,7 @@ Each `exec`, `exec_bytes`, or `exec_pipeline` call acquires one semaphore permit
 
 ## Typed commands (`core.redis.commands`)
 
-All 46 command functions in `core.redis.commands` are `pub async fn` taking `client: &RedisClient` as their first parameter and returning `Result<T, RedisError>`. Binary-safe mutations take `&[Byte]` or `&[List<Byte>]` and route through `exec_bytes`.
+All 46 command functions in `core.redis.commands` are `pub async fn` taking `client: &RedisClient` as their first parameter and returning `Result<T, RedisError>`. Binary-safe mutations take `&[Byte]`, `&[List<Byte>]`, or `&[(Text, List<Byte>)]` (for `mset`) and route through `exec_bytes`.
 
 ### Strings (16 functions)
 
@@ -204,7 +204,7 @@ All 46 command functions in `core.redis.commands` are `pub async fn` taking `cli
 
 ## Redis Streams (`core.redis.stream`)
 
-`StreamEntry` derives `Eq`, `Clone`, and `Debug`, keeps its `id` and `fields` private, and exposes read-only accessors:
+`StreamEntry` derives `Eq`, `Clone`, and `Debug`, declares public `id: Text` and `fields: List<(Text, List<Byte>)>` fields, and also exposes read-only accessors:
 
 - `entry.id(&self) -> &Text` — server-assigned stream ID (for example `"1700000000000-0"`).
 - `entry.fields(&self) -> &List<(Text, List<Byte>)>` — field/value pairs in insertion order.
@@ -259,12 +259,12 @@ async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
 ```verum
 @derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message { channel: Text, payload: List<Byte> }
-    | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed { channel: Text, total_subscriptions: Int }
-    | Unsubscribed { channel: Text, total_subscriptions: Int }
-    | PSubscribed { pattern: Text, total_subscriptions: Int }
-    | PUnsubscribed { pattern: Text, total_subscriptions: Int };
+    | Message { public channel: Text, public payload: List<Byte> }
+    | PMessage { public pattern: Text, public channel: Text, public payload: List<Byte> }
+    | Subscribed { public channel: Text, public total_subscriptions: Int }
+    | Unsubscribed { public channel: Text, public total_subscriptions: Int }
+    | PSubscribed { public pattern: Text, public total_subscriptions: Int }
+    | PUnsubscribed { public pattern: Text, public total_subscriptions: Int };
 
 pub async fn publish(
     client:  &RedisClient,
@@ -312,12 +312,12 @@ All five helpers are `async` and re-exported at `core.redis`:
 
 ## RESP2 / RESP3 wire codec (`core.redis.protocol`)
 
-`core.redis.protocol` models all 16 RESP2/RESP3 frame shapes as `RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`, `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`, `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`, `BigNumber(Text)`, `BulkError { code: Text, message: Text }`, `VerbatimString { format: Text, content: Text }`, `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`, `Push(List<RespValue>)`, and `Nil_`.
+`core.redis.protocol` models all 16 RESP2/RESP3 frame shapes as `RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`, `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`, `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`, `BigNumber(Text)`, `BulkError { public code: Text, public message: Text }`, `VerbatimString { public format: Text, public content: Text }`, `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`, `Push(List<RespValue>)`, and `Nil_`.
 
 `Error_` and `Nil_` carry trailing underscores to avoid prelude collisions. `NullBulk` (`$-1\r\n`), `NullArray` (`*-1\r\n`), and `Nil_` (`_\r\n`) remain distinct from empty `BulkString` / `Array`.
 
 - **Encoding:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
-- **Decoding:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, and `Cursor.remaining_bytes(&self) -> List<Byte>`. Caps nesting depth at 64 and bulk strings at 512 MiB.
+- **Decoding:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` derives `Clone` and `Debug`), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, and `Cursor.remaining_bytes(&self) -> List<Byte>`. Caps nesting depth at 64 and bulk strings at 512 MiB.
 - **`RespError` (8 variants, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Status

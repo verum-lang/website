@@ -34,7 +34,7 @@ and `Send`/`Sync` marker protocols.
 | `rwlock.vr` | Ring 2 | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
 | `once.vr` | Ring 2 | `Once`, `OnceState` (`New`/`InProgress`/`Done`/`Poisoned`), `OnceLock<T>` |
 | `semaphore.vr` | Ring 2 | `Semaphore`, `SemaphoreGuard` |
-| `condvar.vr` | Ring 2 | `Condvar`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
+| `condvar.vr` | Ring 2 | `Condvar`, `CondvarNotifyGuard`, `WaitTimeoutResult`, `producer_consumer_pair<T>` |
 | `barrier.vr` | Ring 2 | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
 | `waitgroup.vr` | Ring 2 | `WaitGroup` |
 | `mod.vr` | Ring 2 | Top-level re-exports + `Send`/`Sync` marker-protocol implementations + `prelude` |
@@ -120,7 +120,7 @@ type MemoryOrdering is Relaxed | Acquire | Release | AcqRel | SeqCst;
 type AtomicOrdering is MemoryOrdering;   // alias for atomic contexts
 ```
 
-`MemoryOrdering` implements `name() -> Text` + `Display` + `Debug` + `Eq`
+`MemoryOrdering` implements `name() -> Text` + `Display` + `Debug` + `PartialEq` + `Eq`
 — useful for state-machine assertions:
 
 ```verum
@@ -131,8 +131,12 @@ assert_eq(o.name(), "Acquire");
 ### Atomic integer types
 
 `AtomicInt`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64` and
-`AtomicBool` expose operations on scalar values. The available
-operations depend on the value type.
+`AtomicBool` expose operations on scalar values (all implement `Default`
+and `Debug`; `AtomicPtr`, `SpinLock`, and `FutexLock` also implement
+`Default`). `AtomicBool` exposes `new`, `load`, `store`, `swap`,
+`compare_exchange`, `compare_exchange_weak`, and `get_mut` (no `fetch_*`
+methods); `AtomicInt` additionally provides `increment(order)` and
+`decrement(order)`.
 
 ```verum
 A.new(value) -> A
@@ -143,7 +147,8 @@ a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
 a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bitwise (fetch_xor on AtomicU8)
+a.increment(order) / decrement(order)                   // AtomicInt
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bitwise (fetch_xor on AtomicU8 only)
 a.fetch_max(value, order) / fetch_min                   // monotone (AtomicInt)
 a.get_mut() -> &mut V                                   // unique access
 ```
@@ -271,11 +276,11 @@ A successful acquisition returns a guard. A poisoned acquisition returns an erro
 
 ## `Once` — one-time initialisation
 
-`Once.call_once(f)` runs one synchronous initializer. A caller that arrives during initialization waits for it to finish. A caller that sees a completed `Once` returns immediately. `state()` reports `OnceState.New`, `InProgress`, `Done` or `Poisoned`.
+`Once.call_once(f)` runs one synchronous initializer. A caller that arrives during initialization waits for it to finish. A caller that sees a completed `Once` returns immediately. `state()` reports `OnceState.New`, `InProgress`, `Done` or `Poisoned`, and `is_completed()` reports whether initialization finished.
 
 If the initializer panics, the caller receives the panic and a later `call_once` reports that the cell is poisoned. `call_once_force` can claim a poisoned cell and run a recovery initializer. `try_call_once` also accepts an initializer that returns `Result`. Returning `Err(e)` passes the error back to the caller and makes the cell available for another attempt.
 
-`OnceLock<T>` stores the value produced by the winning initializer. `get()` returns `Maybe<&T>`. Use `get_or_init(f)` to borrow the stored value or initialize it first. The borrow must end before `take(&mut self)` moves the value out and makes the slot available again.
+`OnceLock<T>` stores the value produced by the winning initializer (`is_initialized()` checks presence without borrowing). `get()` returns `Maybe<&T>`. Use `get_or_init(f)` to borrow the stored value or initialize it first. The borrow must end before `take(&mut self)` moves the value out and makes the slot available again.
 
 ```verum
 mount core.sync.once.OnceLock;
@@ -313,6 +318,8 @@ sem.acquire_many(n) / try_acquire_many(n) -> Bool
 
 sem.release() / sem.release_many(n)
 sem.acquire_guard() -> SemaphoreGuard    // RAII
+sem.try_acquire_guard() -> Maybe<SemaphoreGuard>
+sem.acquire_many_guard(n) -> SemaphoreGuard
 
 sem.available_permits() -> Int           // clamped non-negative
 sem.max_permits() -> Int
@@ -320,7 +327,7 @@ sem.add_permits(n)                       // grows capacity AND availability
 sem.forget_permit()                      // shrinks capacity permanently
 ```
 
-`SemaphoreGuard` releases the held permits on drop.
+`SemaphoreGuard` releases the held permits on drop (call `guard.forget()` to consume the guard without returning permits).
 
 ### Missed-wakeup ordering rationale
 
@@ -348,7 +355,7 @@ cv.waiter_count() -> Int
 
 A waiter snapshots a 32-bit sequence while holding the mutex, releases the guard, and parks if the sequence still matches. Each notification increments the sequence before waking waiters. This also covers a producer that releases the predicate mutex before notifying. `wait_while` checks the predicate under the reacquired mutex after each wake.
 
-`wait_timeout` returns `LockResult<(MutexGuard<T>, Bool)>`: the reacquired guard paired directly with a boolean timeout flag (`true` on timeout, `false` on notification or spurious wakeup). A nonpositive duration requests immediate reacquisition. A poisoned mutex returns `PoisonError<(MutexGuard<T>, Bool)>` carrying both the guard and the timeout flag.
+`wait_timeout` returns `LockResult<(MutexGuard<T>, Bool)>`: the reacquired guard paired directly with a boolean timeout flag (`true` on timeout, `false` on notification or spurious wakeup). A nonpositive duration requests immediate reacquisition. A poisoned mutex returns `PoisonError<(MutexGuard<T>, Bool)>` carrying both the guard and the timeout flag. `core.sync.condvar` also exports `WaitTimeoutResult` (`WaitTimeoutResult.new(timed_out)`, `.timed_out() -> Bool`) and `CondvarNotifyGuard` (RAII guard that calls `notify_one()` or `notify_all()` on drop).
 
 The interpreter compares the sequence and registers the waiter under one queue lock. Waking an empty address returns zero. A broadcast reaches only threads registered at that address. A `ThreadBuilder.spawn` callback that calls `Mutex.lock` or `Condvar.notify_one` can be rejected because the compiler lacks synchronous property evidence for the imported method. Native blocking also depends on guard cleanup and the target's futex implementation (selecting Darwin `__ulock_wait`/`__ulock_wake` on macOS and direct `SYS_futex` on Linux via target-triple checks). [Interpreter parking implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Native futex implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
@@ -432,6 +439,7 @@ for _ in 0..N {
 }
 latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
+latch.get_count() -> Int                  // implements Debug
 ```
 
 `wait_for_zero_timeout` loops on the predicate under the mutex,
@@ -451,6 +459,7 @@ for item in items {
 }
 wg.wait();                                // blocks until counter == 0
 wg.try_wait() -> Bool                     // non-blocking
+wg.destroy();                             // explicitly release handle-table slot
 ```
 
 ### Tier-0 interpreter handle-table
@@ -495,7 +504,8 @@ type Sync is protocol {};      // &T can be shared across threads
 | primitives (`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`) | always | always |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
-| `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
+| `List<T>` | `T: Send` | `T: Send + Sync` |
+| `Set<T>` | `T: Hash + Eq + Send` | `T: Hash + Eq + Send + Sync` |
 | `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send` (the lock guarantees exclusion) |
 | `Maybe<T>` / `Result<T, E>` | members all `Send` | members all `Send + Sync` |

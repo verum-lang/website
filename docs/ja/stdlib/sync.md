@@ -13,7 +13,7 @@ status_defects:
     summary: "ネイティブコンパイルがジェネリック初期化子を介した呼び出しを拒否する場合があります。格納されたレコードへの参照を転送するラッパーでは、呼び出し元がフィールドを読み取る際に失敗することがあります。"
 locale: "ja"
 canonicalId: "stdlib/sync"
-canonicalSha256: "c2f323d7c1900249"
+canonicalSha256: "d4cc667ae03d24dd"
 slug: "/ja/docs/stdlib/sync"
 ---
 
@@ -37,7 +37,7 @@ slug: "/ja/docs/stdlib/sync"
 | `rwlock.vr` | Ring 2 | `RwLock<T>`、`RwLockReadGuard<T>`、`RwLockWriteGuard<T>` |
 | `once.vr` | Ring 2 | `Once`、`OnceState`（`New`/`InProgress`/`Done`/`Poisoned`）、`OnceLock<T>` |
 | `semaphore.vr` | Ring 2 | `Semaphore`、`SemaphoreGuard` |
-| `condvar.vr` | Ring 2 | `Condvar`、`CondvarNotifyGuard`、`producer_consumer_pair<T>` |
+| `condvar.vr` | Ring 2 | `Condvar`、`CondvarNotifyGuard`、`WaitTimeoutResult`、`producer_consumer_pair<T>` |
 | `barrier.vr` | Ring 2 | `Barrier`、`BarrierWaitResult`、`Phaser`、`CountDownLatch` |
 | `waitgroup.vr` | Ring 2 | `WaitGroup` |
 | `mod.vr` | Ring 2 | トップレベル再エクスポート + `Send`/`Sync` マーカープロトコル実装 + `prelude` |
@@ -111,7 +111,7 @@ type MemoryOrdering is Relaxed | Acquire | Release | AcqRel | SeqCst;
 type AtomicOrdering is MemoryOrdering;   // アトミックコンテキスト向けのエイリアス
 ```
 
-`MemoryOrdering` は `name() -> Text` + `Display` + `Debug` + `Eq` を実装しており、ステートマシンのアサーションに便利です。
+`MemoryOrdering` は `name() -> Text` + `Display` + `Debug` + `PartialEq` + `Eq` を実装しており、ステートマシンのアサーションに便利です。
 
 ```verum
 assert_eq(o, MemoryOrdering.Acquire);
@@ -120,7 +120,7 @@ assert_eq(o.name(), "Acquire");
 
 ### アトミック整数型 {#atomic-integer-types}
 
-`AtomicInt`、`AtomicU8`、`AtomicU16`、`AtomicU32`、`AtomicU64` および `AtomicBool` はスカラー値に対する操作を公開しています。利用可能な操作は値型によって異なります。
+`AtomicInt`、`AtomicU8`、`AtomicU16`、`AtomicU32`、`AtomicU64` および `AtomicBool` はスカラー値に対する操作を公開しています（すべて `Default` と `Debug` を実装し、`AtomicPtr`、`SpinLock`、および `FutexLock` も `Default` を実装します）。`AtomicBool` は `new`、`load`、`store`、`swap`、`compare_exchange`、`compare_exchange_weak`、および `get_mut` を公開します（`fetch_*` メソッドはありません）。`AtomicInt` はさらに `increment(order)` および `decrement(order)` を提供します。
 
 ```verum
 A.new(value) -> A
@@ -131,7 +131,8 @@ a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
 a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // ビット演算（AtomicU8 上の fetch_xor）
+a.increment(order) / decrement(order)                   // AtomicInt
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // ビット演算（AtomicU8 のみ fetch_xor）
 a.fetch_max(value, order) / fetch_min                   // 単調演算（AtomicInt）
 a.get_mut() -> &mut V                                   // 一意アクセス
 ```
@@ -237,11 +238,11 @@ rw.get_mut() / rw.into_inner()
 
 ## `Once` — 1回限りの初期化 {#once-one-time-initialisation}
 
-`Once.call_once(f)` は 1 つの同期初期化子を実行します。初期化中に到達した呼び出し元は、その完了を待機します。完了済みの `Once` を観測した呼び出し元は即座に戻ります。`state()` は `OnceState.New`、`InProgress`、`Done` または `Poisoned` を返します。
+`Once.call_once(f)` は 1 つの同期初期化子を実行します。初期化中に到達した呼び出し元は、その完了を待機します。完了済みの `Once` を観測した呼び出し元は即座に戻ります。`state()` は `OnceState.New`、`InProgress`、`Done` または `Poisoned` を返し、`is_completed()` は初期化が完了したかどうかを報告します。
 
 初期化子がパニックを起こすと、呼び出し元はそのパニックを受け取り、その後の `call_once` はセルがポイズン状態であることを報告します。`call_once_force` を使用すると、ポイズン状態のセルを取得して回復用の初期化子を実行できます。`try_call_once` は `Result` を返す初期化子も受け付けます。`Err(e)` を返すと、そのエラーが呼び出し元に返され、セルは再試行可能な状態になります。
 
-`OnceLock<T>` は最初に完了した初期化子が生成した値を格納します。`get()` は `Maybe<&T>` を返します。格納された値を借用するか、未初期化であれば先に初期化するために `get_or_init(f)` を使用してください。`take(&mut self)` で値を取り出してスロットを再利用可能にする前に、借用を終了させる必要があります。
+`OnceLock<T>` は最初に完了した初期化子が生成した値を格納します（`is_initialized()` は借用せずに存在を確認します）。`get()` は `Maybe<&T>` を返します。格納された値を借用するか、未初期化であれば先に初期化するために `get_or_init(f)` を使用してください。`take(&mut self)` で値を取り出してスロットを再利用可能にする前に、借用を終了させる必要があります。
 
 ```verum
 mount core.sync.once.OnceLock;
@@ -279,6 +280,8 @@ sem.acquire_many(n) / try_acquire_many(n) -> Bool
 
 sem.release() / sem.release_many(n)
 sem.acquire_guard() -> SemaphoreGuard    // RAII
+sem.try_acquire_guard() -> Maybe<SemaphoreGuard>
+sem.acquire_many_guard(n) -> SemaphoreGuard
 
 sem.available_permits() -> Int           // 非負値にクランプ
 sem.max_permits() -> Int
@@ -286,7 +289,7 @@ sem.add_permits(n)                       // 容量と利用可能数の両方を
 sem.forget_permit()                      // 容量を恒久的に縮小
 ```
 
-`SemaphoreGuard` はドロップ時に保持しているパーミットを解放します。
+`SemaphoreGuard` はドロップ時に保持しているパーミットを解放します（パーミットを返却せずにガードを消費するには `guard.forget()` を呼び出します）。
 
 ### ウェイクアップ見落とし防止のオーダリング根拠 {#missed-wakeup-ordering-rationale}
 
@@ -309,7 +312,7 @@ cv.waiter_count() -> Int
 
 待機側はミューテックスを保持した状態で 32 ビットのシーケンス番号をスナップショット取得し、ガードを解放して、シーケンス番号がまだ一致していればパークします。各通知は待機側を起床させる前にシーケンス番号をインクリメントします。これにより、通知前に述語用ミューテックスを解放するプロデューサーのパターンもカバーされます。`wait_while` は各ウェイクアップ後に再取得されたミューテックスの下で述語を確認します。
 
-`wait_timeout` は `LockResult<(MutexGuard<T>, Bool)>` を返します。これは再取得されたガードとブール値のタイムアウトフラグ（タイムアウト時は `true`、通知またはスプリアスウェイクアップ時は `false`）を直接ペアにしたものです。0 以下の期間を指定すると即時の再取得が要求されます。ポイズン状態のミューテックスの場合は、ガードとタイムアウトフラグの両方を保持した `PoisonError<(MutexGuard<T>, Bool)>` を返します。
+`wait_timeout` は `LockResult<(MutexGuard<T>, Bool)>` を返します。これは再取得されたガードとブール値のタイムアウトフラグ（タイムアウト時は `true`、通知またはスプリアスウェイクアップ時は `false`）を直接ペアにしたものです。0 以下の期間を指定すると即時の再取得が要求されます。ポイズン状態のミューテックスの場合は、ガードとタイムアウトフラグの両方を保持した `PoisonError<(MutexGuard<T>, Bool)>` を返します。`core.sync.condvar` は `WaitTimeoutResult`（`WaitTimeoutResult.new(timed_out)`、`.timed_out() -> Bool`）および `CondvarNotifyGuard`（ドロップ時に `notify_one()` または `notify_all()` を呼び出す RAII ガード）もエクスポートします。
 
 インタープリタは 1 つのキューロックの下でシーケンス番号を比較し、待機側を登録します。空のアドレスへの起床は 0 を返します。ブロードキャストはそのアドレスに登録されたスレッドにのみ到達します。`Mutex.lock` または `Condvar.notify_one` を呼び出す `ThreadBuilder.spawn` コールバックは、インポートされたメソッドに対する同期プロパティの証拠をコンパイラが欠いているため拒否される場合があります。ネイティブ側のブロッキングも、ガードのクリーンアップおよびターゲットの futex 実装に依存します（ターゲットトリプル検査により macOS では Darwin の `__ulock_wait`/`__ulock_wake`、Linux では直接 `SYS_futex` を選択します）。[インタープリタのパーク実装](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [ネイティブ futex 実装](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
@@ -388,6 +391,7 @@ for _ in 0..N {
 }
 latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
+latch.get_count() -> Int                  // Debug を実装
 ```
 
 `wait_for_zero_timeout` はミューテックスの下で述語をループし、各反復で絶対単調デッドラインに対する残余時間 `remaining_ns` を再計算します。スプリアスウェイクアップではタイムアウトを報告するのではなく、述語を再チェックする必要があります。詳細は `core/sync/barrier.vr` の `CountDownLatch.wait_for_zero_timeout` を参照してください。
@@ -404,6 +408,7 @@ for item in items {
 }
 wg.wait();                                // カウンタ == 0 までブロック
 wg.try_wait() -> Bool                     // ノンブロッキング
+wg.destroy();                             // ハンドルテーブルスロットを明示的に解放
 ```
 
 ### Tier 0 インタープリタのハンドルテーブル {#tier-0-interpreter-handle-table}
@@ -432,7 +437,8 @@ type Sync is protocol {};      // &T をスレッド間で共有可能
 | プリミティブ（`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`） | 常に | 常に |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
-| `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
+| `List<T>` | `T: Send` | `T: Send + Sync` |
+| `Set<T>` | `T: Hash + Eq + Send` | `T: Hash + Eq + Send + Sync` |
 | `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send`（ロックが排他制御を保証） |
 | `Maybe<T>` / `Result<T, E>` | メンバーがすべて `Send` | メンバーがすべて `Send + Sync` |

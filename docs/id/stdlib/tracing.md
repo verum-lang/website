@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian kesesuaian interpreter lulus untuk pengenal, atribut, konteks, sumber daya, span, sampler, pengekspor, pemroses, dan jalur pipa pengiriman ujung-ke-ujung. Tahap objek-protokol kustom, jalur runtime pekerja-batch, dan paritas AOT natif penuh masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "979e6a0247d478d9"
+canonicalSha256: "5c39348b051a4c20"
 slug: "/id/docs/stdlib/tracing"
 ---
 
@@ -16,7 +16,7 @@ slug: "/id/docs/stdlib/tracing"
 
 `core.tracing` menyediakan substrat pelacakan kompatibel OpenTelemetry milik Verum: pengenal 128-bit/64-bit, propagasi W3C Trace Context, handle `Span` aktif, sampler berbasis-head, pemroses sinkron dan terkelompok (batched), pengekspor bawaan (`NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`), serta penyedia produksi `TracingTracer` untuk `core.context.standard.Tracer`.
 
-Modul ini memisahkan **API** (tipe yang disentuh instrumentasi: `Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`) dari **SDK** (jalur pipa `sampler → processor → exporter` yang dapat dikonfigurasi melalui `TracerProvider`). Tahap jalur pipa melakukan dispatch secara statis melalui enum handle tertutup (`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, `TracerHandle`), masing-masing membawa varian pelolosan `*Custom` untuk implementasi protokol pengguna (lihat [Keterbatasan](#current-limitations)).
+Modul ini memisahkan **API** (tipe yang disentuh instrumentasi: `Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`) dari **SDK** (jalur pipa `sampler → processor → exporter` yang dapat dikonfigurasi melalui `TracerProvider`). Tahap jalur pipa melakukan dispatch secara statis melalui enum handle tertutup (`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, dan `TracerHandle`); keempat yang pertama membawa varian pelolosan `*Custom` untuk implementasi protokol pengguna (lihat [Keterbatasan](#current-limitations)), sementara `TracerHandle` melakukan dispatch antara `ThSdk(Shared<SdkTracer>)` dan `ThNoop(NoopTracer)`.
 
 ## Keselarasan spesifikasi {#spec-alignment}
 
@@ -101,7 +101,7 @@ Pasang penyedia satu kali saat permulaan dan selesaikan tracer satu kali per kom
 | `NoopExporter` | `ExporterHandle.noop()` | Tolok ukur produksi atau telemetri nonaktif dengan overhead minimal |
 | `StdoutExporter` | `ExporterHandle.stdout()` | Pengembangan CLI lokal dan pengumpul log kontainer |
 | `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Pengujian unit dan integrasi yang memverifikasi `SpanData` terekspor secara persis |
-| `FileExporter` | `ExporterHandle.file(exporter)` | Perekaman trace luring ke berkas JSONL/log lokal |
+| `FileExporter` | `ExporterHandle.file(path)` | Perekaman trace luring ke berkas JSONL/log lokal |
 
 - Sebelum penyedia apa pun dipasang, `global_tracer_provider()` mengembalikan penyedia no-op baru. Penyedia dengan nol pemroses membuat handle `NoopTracer` yang tetap mempropagasi konteks induk yang valid.
 - `ProcessorHandle.batch(...)` dan `ProcessorHandle.batch_with(...)` memicu pekerja latar belakang dengan `spawn_detached` dan oleh karena itu memerlukan runtime asinkron yang aktif. `ProcessorHandle.simple(...)` bersifat sinkron.
@@ -150,7 +150,7 @@ public type SpanContext is {
 
 `AttributeValue` mencakup delapan varian nilai OpenTelemetry: `Text(Text)`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `TextArray(List<Text>)`, `BoolArray(List<Bool>)`, `IntArray(List<Int>)`, dan `FloatArray(List<Float>)`, dengan `.kind() -> AttributeKind` (`KText` .. `KFloatArray`) dan `Eq` berbasis nilai.
 
-`AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`, `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`, `clone()`) mempertahankan urutan penyisipan (kesetaraan peka terhadap urutan). `set` mengganti kunci yang sudah ada di tempat dan diam-diam membatalkan penyisipan setelah batas `ATTRIBUTE_COUNT_LIMIT` (`128`) entri tercapai, mengembalikan `false` agar instrumentasi tidak pernah menggagalkan permintaan yang dilacak.
+`AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`, `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`, `clone()`) mempertahankan urutan penyisipan serta mengimplementasikan `PartialEq` dan `Eq` (peka terhadap urutan). `set` mengganti kunci yang sudah ada di tempat dan diam-diam membatalkan penyisipan setelah batas `ATTRIBUTE_COUNT_LIMIT` (`128`) entri tercapai, mengembalikan `false` agar instrumentasi tidak pernah menggagalkan permintaan yang dilacak.
 
 `Resource` melampirkan atribut bersama cakupan-proses pada setiap span:
 
@@ -213,7 +213,7 @@ span.end();
 Jaminan siklus hidup utama:
 
 - Span yang tersisih oleh sampling (`SamplingDecision.Drop`) mengembalikan `Span` non-perekam yang membawa `SpanContext` valid sehingga header `traceparent` keluar tetap menjaga kesinambungan trace.
-- `Span.clone()` berbagi status perekaman dan penyelesaian yang sama. `context()` dan `is_recording()` bersifat bebas-kunci (lock-free).
+- `Span.clone()` berbagi status perekaman dan penyelesaian yang sama, dan `Span` mengimplementasikan `Display` serta `Debug`. `context()` dan `is_recording()` bersifat bebas-kunci (lock-free).
 - Batas ditegakkan secara diam-diam: `ATTRIBUTE_COUNT_LIMIT` (128), `SPAN_EVENT_LIMIT` (128), `SPAN_LINK_LIMIT` (128).
 - `end()` dan `end_at(instant)` bersifat idempoten: pemanggilan pertama menyegel span di bawah kunci dan melepaskan kunci sebelum mengirimkan `SpanData` tak-berubah ke pemroses. Mutasi dan pemanggilan `end()` berikutnya menjadi no-op.
 - `SpanData` mengekspos pengakses dimiliki untuk `name()`, `context()`, `parent_span_id()`, `kind()`, `start_time()`, `start_system_time()`, `end_time()`, `duration()`, `end_system_time()`, `attributes()`, `events()`, `links()`, `status()`, `resource()`, `instrumentation_scope()`, dan `instrumentation_version()`.
@@ -333,10 +333,10 @@ fn main() {
 | Metode | Tanda tangan | Perilaku |
 | --- | --- | --- |
 | `new` | `fn(name: Text, version: Text) -> TracingTracer` | Menyelesaikan `TracerHandle` bernama dari penyedia global dengan tumpukan span terbuka yang kosong |
-| `start_span` | `fn(&mut self, name: Text) -> Span` | Memulai span yang otomatis berinduk pada span terbuka terdalam (atau akar baru saat tumpukan kosong) dan mendorongnya ke tumpukan LIFO |
-| `end_span` | `fn(&mut self, span: Span)` | Memanggil `span.end()` dan menghapus entri tumpukan terdalam yang cocok dengan `span.context().span_id()` (pengakhiran di luar urutan membiarkan span dalam tetap terbuka) |
-| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | Menyetel atribut `Text` pada span terbuka terdalam |
-| `add_event` | `fn(&mut self, name: Text)` | Menambahkan kejadian ber-cap-waktu pada span terbuka terdalam |
+| `start_span` | `fn(&self, name: Text) -> Span` | Memulai span yang otomatis berinduk pada span terbuka terdalam (atau akar baru saat tumpukan kosong) dan mendorongnya ke tumpukan LIFO bermutabilitas interior |
+| `end_span` | `fn(&self, span: Span)` | Memanggil `span.end()` dan menghapus entri tumpukan terdalam yang cocok dengan `span.context().span_id()` (pengakhiran di luar urutan membiarkan span dalam tetap terbuka) |
+| `add_attribute` | `fn(&self, key: Text, value: Text)` | Menyetel atribut `Text` pada span terbuka terdalam |
+| `add_event` | `fn(&self, name: Text)` | Menambahkan kejadian ber-cap-waktu pada span terbuka terdalam |
 | `current_trace_id` | `fn(&self) -> Maybe<Text>` | Mengembalikan ID trace W3C 32-hex dari span terbuka terdalam, atau `Maybe.None` |
 
 ## Batas dan anggaran kinerja {#limits-and-performance-budgets}

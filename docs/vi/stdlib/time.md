@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho duration_parse, system_time, rfc3339 và cron (stable); duration và julian có độ bao phủ partial; instant, stopwatch và mod mang các bộ kiểm thử unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/vi/docs/stdlib/time"
 ---
 
@@ -173,7 +173,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // `checked_div` đã báo cáo sẵn.
 ```
 
-Triển khai `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Triển khai `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Default`, `Clone`, `Copy`, `Hash`, `Debug`, và `Display` (đồng thời phơi bày `public nanos: Int` cùng các hằng số tỷ lệ đơn vị `NANOS_PER_MICRO`, `NANOS_PER_MILLI`, `NANOS_PER_SEC`, `NANOS_PER_MIN`, `NANOS_PER_HOUR`, `MILLIS_PER_SEC`, `MICROS_PER_SEC`).
 Tất cả các hàm tạo `Duration` thuần túy, các hàm truy cập đơn vị, `is_zero()`,
 và các phương thức số học `checked_*` / `saturating_*` đều được khai báo `pure fn`,
 vì vậy chúng kết hợp trực tiếp bên trong các bộ tổ hợp đồng bộ như
@@ -196,9 +196,12 @@ i.saturating_duration_since(earlier) -> Duration  // bằng không nếu i < ear
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // so sánh
 ```
+
+`Instant` triển khai `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Clone`, `Copy`,
+`Hash`, `Debug`, và `Display` (cộng thêm `Sub<Instant, Output = Duration>`).
 
 Nạp `core.base.protocols.Ord` để so sánh hai thời điểm bằng `cmp`. Với
 `early = Instant.from_nanos(17)` và `late = Instant.from_nanos(43)`,
@@ -413,8 +416,11 @@ Văn phạm RFC 3339 đầy đủ với phép toán ngày civil-from-days của 
 `T` / `Z` không phân biệt hoa thường, chấp nhận dấu cách thay cho `T`,
 phần thập phân độ chính xác nano-giây (đệm/cắt gọn về 9 chữ số),
 phần bù múi giờ được bảo toàn khi phân tích và áp dụng để dịch `unix_seconds`
-về chuẩn UTC thực. Các trường vượt ngoài phạm vi được định kiểu là
-`Rfc3339Error.OutOfRange`. Giây nhuận `:60` trước năm 2012
+về chuẩn UTC thực. `core.time.rfc3339` cũng xuất khẩu `format_utc_with_nanos`,
+`format_iso8601_basic`, `now_utc`, `add_seconds`, và `diff_seconds`.
+`Rfc3339Time` suy dẫn `Eq`, `Clone`, và `Debug`, còn `Rfc3339Error`
+(`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`) triển khai
+`Display`, `Debug`, `PartialEq`, và `Eq`. Giây nhuận `:60` trước năm 2012
 được chấp nhận khi phân tích, thu gọn thành `:59` trong đầu ra unix-seconds.
 
 ## `cron` — trình đánh giá biểu thức crontab {#cron-crontab-expression-evaluator}
@@ -485,8 +491,11 @@ Nhận diện hai văn phạm:
 | tuần | `w` | `1w` |
 
 Được dùng trong tệp cấu hình (`timeout = "30s"`), cờ CLI (`--interval 5m`),
-và các API lập lịch. Lỗi đánh máy hiện ra dưới dạng `DurationParseError.UnknownUnit`
-thay vì âm thầm dùng giá trị mặc định.
+và các API lập lịch. Đầu vào dài hơn `MAX_DURATION_INPUT_BYTES` (`256`)
+bị từ chối trước khi phân tích. `DurationParseError`
+(`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`)
+triển khai `Display`, `Debug`, `PartialEq`, và `Eq`; lỗi đánh máy hiện ra dưới dạng
+`DurationParseError.UnknownUnit` thay vì âm thầm dùng giá trị mặc định.
 
 ## `julian` — Ngày Julian ↔ Unix / Gregory {#julian-julian-day-unix-gregorian}
 
@@ -506,6 +515,7 @@ cũng sử dụng nó.
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | Cơ sở Ngày Julian Sửa đổi (1858-11-17) |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | Tỷ lệ ngày số nguyên (`SECS_PER_DAY_F`, `MILLIS_PER_DAY_F` cho `Float64`) |
 
 ### Bề mặt chuyển đổi {#conversion-surface}
 

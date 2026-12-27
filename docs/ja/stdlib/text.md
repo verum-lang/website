@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal はツリー内で最も脆弱なモジュールです — 整数レシーバに対する負符号（negation）がディスパッチされず、それに起因して下流の失敗が連鎖しています。bigint は完全です。"
 locale: "ja"
 canonicalId: "stdlib/text"
-canonicalSha256: "7869f8849c9e2082"
+canonicalSha256: "144ee718cd197243"
 slug: "/ja/docs/stdlib/text"
 ---
 
@@ -188,13 +188,13 @@ for _ in hay.matches(&"bc") { … }  // 0 回しか実行されない
 
 `lines`、`matches`、`match_indices` は `&Text` ではなく所有権付きの `Text` を返します — `Lines.next` の戻り値は `Maybe<Text>` です。各行が新たに割り当てられるため、大きなファイルを行単位に分割するとファイル全体分のコストが改めて発生します。レシーバは `&self` であり、イテレータの生存期間中は借用されたままになりますが、各**要素**は所有された値となります。
 
-これら 4 種類のイテレータ型はすべて `Iterator`、`IntoIterator`、`FusedIterator` を実装しています。
+4 種類のコア・イテレータ型（`Chars`、`ByteIter`、`CharIndices`、`Lines`）は `Iterator`、`IntoIterator`、および `FusedIterator` を実装し、`TextMatches` と `TextMatchIndices` は `Iterator` と `IntoIterator` を実装しています。
 
 ### スライス {#slicing}
 
 ```verum
 s.slice(start_byte, end_byte) -> Text          // バイト範囲
-s.substring(start_char, end_char) -> Text      // 文字範囲
+s.substring(start_byte, end_byte) -> Text      // バイト範囲（slice に委譲）
 s.split_at(mid: Int) -> (Text, Text)           // バイト位置で分割
 ```
 
@@ -375,10 +375,9 @@ s.encode_utf16() -> List<Int>
 
 `to_float()` は、先頭の空白の後ろにある 10 進数プレフィックスを読み取ります。たとえば、`"  +.75tail".to_float()` は `0.75` を返します。同じ入力を `parse_float()` に渡すと `ParseError` になります。
 
-`FromStr` はすべてのプリミティブ型に対して実装されています：`Int`、`Int8`、`Int16`、
-`Int32`、`Int64`、`Int128`、`UInt8`、`UInt16`、`UInt32`、`UInt64`、
-`UInt128`、`ISize`、`USize`、`Float`、`Float32`、`Float64`、`Bool`、
-および `Text` 自体。
+`FromStr` は `Int`、`Int8`、`Int16`、`Int32`、`Int128`、
+`UInt8`、`UInt16`、`UInt32`、`UInt64`、`UInt128`、`Float`、`Float32`、
+`Bool`、および `Text` 自体に対して実装されています。
 
 ### 構築（インクリメンタル） {#building-incremental}
 
@@ -394,16 +393,16 @@ s += "!";                                      // AddAssign 経由
 
 ### 落とし穴 {#pitfalls}
 
-- **バイトインデックス ≠ 文字インデックス** — `s.find("…") -> Maybe<Int>` はバイトオフセットを返します。文字オフセットでスライスするには `byte_index_of_char` または `char_indices()` が必要です。
+- **バイトインデックス ≠ 文字インデックス** — `s.find(&"…") -> Maybe<Int>` はバイトオフセットを返します。文字オフセットでスライスするには `byte_index_of_char` または `char_indices()` が必要です。
 - **リテラルストレージは共有される** — `truncate` はリテラルをバッキングとする値を短縮する前に、所有されたストレージを作成します。UTF-8 文字境界を保持し、負の長さを拒否します。`clear` も同じ切り詰め操作を使用します。
 - **可変な `Text` への挿入・ポップ** — `&mut Char` の参照外しを伴う文字の挿入・削除メソッドには一部のディスパッチ経路で既知の制限があります。文字列を段階的に構築する場合は `TextBuilder` またはスライスベースの構築を推奨します。
 
 ### エラー型 {#error-types}
 
 ```verum
-public type Utf8Error  is { valid_up_to: Int };       // Display, Debug, Eq を実装
-public type Utf16Error is { index: Int };             // Display, Debug, Eq を実装
-public type ParseError is { message: Text };          // Display, Debug, Eq を実装
+public type Utf8Error  is { public valid_up_to: Int }; // Display, Debug, Eq を実装
+public type Utf16Error is { index: Int };              // Display, Debug, Eq を実装
+public type ParseError is { public message: Text };    // Display, Debug, Eq を実装
 ```
 
 ---
@@ -561,7 +560,7 @@ f"{name:.5}"       // 5 文字に切り詰め
 ### `WriteError` と `WriteErrorKind` {#writeerror-writeerrorkind}
 
 ```verum
-public type WriteError      is { kind: WriteErrorKind };
+public type WriteError      is { public kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
 implement WriteError {
@@ -584,13 +583,13 @@ public type Sign is Minus | Plus | Space;                 // デフォルトは 
 
 ```verum
 public type FormatSpec is {
-    fill: Char,
-    align: TextAlignment,
-    sign: Sign,
-    width: Maybe<Int>,
-    precision: Maybe<Int>,
-    alternate: Bool,
-    format_type: Maybe<Char>,
+    public fill: Char,
+    public align: TextAlignment,
+    public sign: Sign,
+    public width: Maybe<Int>,
+    public precision: Maybe<Int>,
+    public alternate: Bool,
+    public format_type: Maybe<Char>,
 };
 ```
 
@@ -810,6 +809,7 @@ TextBuilder.default()                      -> TextBuilder
 
 b.push(text: &Text)                        // &mut self
 b.push_char(ch: Char)
+b.push_byte(b: Byte)
 b.push_line(text: &Text)                   // text + '\n' を追加
 b.clear()
 b.len()       -> Int
@@ -861,10 +861,10 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 | モジュール | 型 | 用途 |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | 固定精度（スケール 0..=18、64 ビット符号付き `Int` 仮数）。PostgreSQL `NUMERIC` コーデック。金融系ワークロード向け。 |
-| `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | 任意精度符号付き整数（基数 `10^9` チャンク、リトルエンディアン）。 |
-| `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | `BigInt` を仮数とする `Decimal` の兄弟型。スケール上限は 1024。 |
-| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | 正規既約形式（ユークリッドの互除法による GCD）での厳密有理数演算。 |
+| `decimal` | `Decimal` *(非公開 `coefficient`、`scale`)* | 固定精度（スケール 0..=18、64 ビット符号付き `Int` 仮数）。PostgreSQL `NUMERIC` コーデック。金融系ワークロード向け。 |
+| `bigint` | `BigInt { public sign: Bool, public digits: List<Int> }` | 任意精度符号付き整数（基数 `10^9` チャンク、リトルエンディアン）。 |
+| `bigdecimal` | `BigDecimal` *(非公開 `coefficient`、`scale`)* | `BigInt` を仮数とする `Decimal` の兄弟型。スケール上限は 1024。 |
+| `rational` | `Rational` *(非公開 `numerator`、`denominator`)* | 正規既約形式（ユークリッドの互除法による GCD）での厳密有理数演算。 |
 | `modular` | （フリー関数群） | `gcd`、`lcm`、`ext_gcd`、`mod_pow`、`mod_inverse`、`mod_sqrt`、`is_probable_prime`、`crt`、`crt2` |
 
 `core.text.numeric` 全体の標準プロトコルカバレッジ：

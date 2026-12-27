@@ -169,9 +169,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`PgTxOpts` builder selects isolation + access mode + DEFERRABLE:
+`PgTxOpts` keeps its fields private and builds transaction options via `pg_tx_opts_default()`, `.with_isolation(...)`, `.with_mode(...)`, and `.with_deferrable(...)`:
 
-| Field | Values |
+| Option | Values |
 |---|---|
 | `isolation: PgTxKind` | `PgTkReadCommitted` (default), `PgTkRepeatableRead`, `PgTkSerializable` |
 | `mode: PgAccessMode` | `PgAmReadWrite` (default), `PgAmReadOnly` |
@@ -227,17 +227,15 @@ conn.listen(&"orders_channel")?;
 // Publish (single-quote-escapes the payload per SQL standard).
 conn.notify(&"orders_channel", &"order_id=42")?;
 
-// Drain all pending notifications.
+// Drain all pending wire-level NotificationResponse entries.
 let pending = conn.take_notifications();
-for n in pending.iter() {
-    let _channel = &n.channel;
-    let _payload = &n.payload;
-    let _sender_pid = n.process_id;
-}
+let _pending_count = pending.len();
 
-// Block until at least one arrives.
+// Block until at least one notification arrives on the connection.
 let batch = conn.wait_for_notification()?;
 ```
+
+`NotificationResponse` is the internal wire frame (its fields are private and its accessors are scoped to `core.database.postgres`). For application-level pub/sub with public `channel`, `payload`, and `sender_pid` fields on `Notification`, use `core.database.postgres.notify.NotifyDispatcher` / `NotificationStream` (sync) or `connect_listener_async` / `AsyncPgListener` (async, see [Asynchronous listeners and base backups](#asynchronous-listeners-and-base-backups)).
 
 Implementation: `read_message` auto-demuxes `BmNotification(...)`
 frames into `conn.notifications` whenever the server pushes one
@@ -363,8 +361,6 @@ never gets stuck on an exotic OID.
 | `INTERVAL`         | ✓      | ✓      | (months, days, µs) triple. |
 | `JSON` / `JSONB`   | ✓      | ✓      | JSONB version byte preserved. |
 | `INET` / `CIDR`    | ✓      | ✓      | Family-byte + prefix. |
-| `MACADDR` / `MACADDR8` | ✓  | ✓      | 6 / 8 bytes. |
-| `BIT` / `VARBIT`   | ✓      | ✓      | Length-prefixed. |
 | **`NUMERIC`**      | ✓      | ✓      | Integer fast-path plus `Decimal` / `BigDecimal` / text binary encoders. |
 | **`tsvector`**     | ✓      | —      | Binary decode; encode server-side via `to_tsvector`. |
 | **`composite` / `record`** | ✓ | ✓  | `(type_oid, ArenaSlice)` per field via `decode_composite` / `encode_composite`. |
@@ -407,7 +403,7 @@ Call `decode_composite(&slice, &arena)` to read a binary record. The decoded val
 
 `encode_composite(buf, arena, fields)` writes a sequence of fields to an `ArenaWireBuf` through a mutable `SpindleArena`.
 
-For typed access, `decode_composite_at` produces a `TvComposite`. Its `arity()` and `field_at(index)` methods expose fields in PostgreSQL declaration order. Each field retains its wire type OID even when its value is SQL NULL.
+For typed access, `decode_composite_at` returns `Result<TypedValue, DbError>` wrapping `TypedValue.TvComposite(TypedComposite)`. The inner `TypedComposite`'s `arity()` and `field_at(index)` methods expose fields in PostgreSQL declaration order. Each field retains its wire type OID even when its value is SQL NULL.
 
 Use `populate_from_pg_type` with a connection and a `CompositeRegistry` to look fields up by name. The async connection uses `populate_from_pg_type_async`. An unqualified type name follows the connection’s search path. Schema-qualified and quoted identifiers follow PostgreSQL’s type-name syntax. A single catalog query reads the visible type and its ordered fields, including the empty layout of a composite with zero attributes. The driver registers the snapshot after decoding every row.
 
@@ -477,10 +473,10 @@ All eleven typed getters:
 
 Plus introspection: `column_count()`, `column_index(name) -> Maybe<Int>`,
 `is_null(name) -> Bool`, `PgRow.new(description, values)` for adapter
-wiring.  Errors via `DbError.DecodeFailed { fault: DecodeFault {
+wiring (`PgRow` derives `Clone` and `Debug`). Errors via `DbError.DecodeFailed { fault: DecodeFault {
 column_index, column_name, expected_type, found_oid, detail } }` for
-type-family mismatches; `DbError.Adapter("PG_ROW_COL_NOT_FOUND")` for
-unknown column names.
+type-family mismatches, and `DbError.Adapter(AdapterSpecific)` with adapter code
+`PG_ROW_COL_NOT_FOUND` for unknown column names.
 
 **NULL discipline.**  `get_X` errors when the column is SQL-NULL;
 `get_X_opt` returns `Result.Ok(Maybe.None)`.  Callers that query nullable columns
@@ -531,10 +527,10 @@ typically constructed via the `Tv*` constructors from
 the Bind frame's parameter section.
 
 **Result projection.**  Every cell from `execute_prepared_typed`'s
-`List<List<TypedValue>>` is mapped to a TEXT-format `WireValue` via
-the `typed_row_to_wire_values` helper, so the Row façade's TEXT-decode
-path handles both simple-query and prepared-statement-typed result
-sets uniformly.
+`List<List<TypedValue>>` is encoded into a binary-format `WireValue`
+(`WireFormat.FmtBinary`) via `core.database.postgres.wire.typed.encode_result_cells`,
+preserving SQL NULLs so `PgRow` handles both simple-query TEXT results and
+prepared-statement binary results through its unified OID-checked getters.
 
 ## Asynchronous listeners and base backups
 

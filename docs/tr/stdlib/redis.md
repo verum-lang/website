@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol, RESP3 aktarım türleri ve RespError üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; pubsub, stream, transaction ve canlı TCP istemcisi paketleri doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/redis"
-canonicalSha256: "00998e0369250243"
+canonicalSha256: "eb91aa4ab858315a"
 slug: "/tr/docs/stdlib/redis"
 ---
 
@@ -145,8 +145,8 @@ bırakılır.
 
 `core.redis.commands` içindeki 46 komut işlevinin tamamı ilk parametre olarak
 `client: &RedisClient` alan ve `Result<T, RedisError>` döndüren `pub async fn`
-işlevleridir. İkili güvenli değiştirmeler `&[Byte]` veya `&[List<Byte>]`
-alır ve `exec_bytes` üzerinden yönlendirilir.
+işlevleridir. İkili güvenli değiştirmeler `&[Byte]`, `&[List<Byte>]` veya
+(`mset` için) `&[(Text, List<Byte>)]` alır ve `exec_bytes` üzerinden yönlendirilir.
 
 ### Dizgeler (16 işlev) {#strings-16-functions}
 
@@ -231,8 +231,8 @@ alır ve `exec_bytes` üzerinden yönlendirilir.
 
 ## Redis Akışları (`core.redis.stream`) {#redis-streams-core-redis-stream}
 
-`StreamEntry`; `Eq`, `Clone` ve `Debug` türetir, `id` ve `fields` alanlarını
-gizli tutar ve salt okunur erişimciler sunar:
+`StreamEntry`; `Eq`, `Clone` ve `Debug` türetir, `public` `id: Text` ve
+`fields: List<(Text, List<Byte>)>` alanlarını bildirir ve ayrıca salt okunur erişimciler sunar:
 
 - `entry.id(&self) -> &Text` — sunucu tarafından atanan akış kimliği (örneğin `"1700000000000-0"`).
 - `entry.fields(&self) -> &List<(Text, List<Byte>)>` — ekleme sırasıyla alan/değer çiftleri.
@@ -287,12 +287,12 @@ async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
 ```verum
 @derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message { channel: Text, payload: List<Byte> }
-    | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed { channel: Text, total_subscriptions: Int }
-    | Unsubscribed { channel: Text, total_subscriptions: Int }
-    | PSubscribed { pattern: Text, total_subscriptions: Int }
-    | PUnsubscribed { pattern: Text, total_subscriptions: Int };
+    | Message { public channel: Text, public payload: List<Byte> }
+    | PMessage { public pattern: Text, public channel: Text, public payload: List<Byte> }
+    | Subscribed { public channel: Text, public total_subscriptions: Int }
+    | Unsubscribed { public channel: Text, public total_subscriptions: Int }
+    | PSubscribed { public pattern: Text, public total_subscriptions: Int }
+    | PUnsubscribed { public pattern: Text, public total_subscriptions: Int };
 
 pub async fn publish(
     client:  &RedisClient,
@@ -357,8 +357,8 @@ dışa aktarılır:
 (`@derive(PartialEq, Clone, Debug)`) olarak modeller: `SimpleString(Text)`,
 `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`,
 `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`,
-`BigNumber(Text)`, `BulkError { code: Text, message: Text }`,
-`VerbatimString { format: Text, content: Text }`,
+`BigNumber(Text)`, `BulkError { public code: Text, public message: Text }`,
+`VerbatimString { public format: Text, public content: Text }`,
 `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`,
 `Push(List<RespValue>)` ve `Nil_`.
 
@@ -367,7 +367,7 @@ için sonda alt çizgi taşır. `NullBulk` (`$-1\r\n`), `NullArray` (`*-1\r\n`)
 ve `Nil_` (`_\r\n`), boş `BulkString` / `Array` değerlerinden ayrı kalır.
 
 - **Kodlama:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
-- **Kod çözme:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` ve `Cursor.remaining_bytes(&self) -> List<Byte>`. İç içe geçme derinliğini 64, toplu dizgeleri 512 MiB ile sınırlar.
+- **Kod çözme:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor`, `Clone` ve `Debug` türetir), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` ve `Cursor.remaining_bytes(&self) -> List<Byte>`. İç içe geçme derinliğini 64, toplu dizgeleri 512 MiB ile sınırlar.
 - **`RespError` (8 varyant, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Durum {#status}

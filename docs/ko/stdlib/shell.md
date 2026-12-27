@@ -7,7 +7,7 @@ status_detail: "인터프리터 적합성 테스트는 core-tests/shell/escape(c
 slug: "/ko/docs/stdlib/shell"
 locale: "ko"
 canonicalId: "stdlib/shell"
-canonicalSha256: "0bc95e8498cf39ab"
+canonicalSha256: "86e93decf5e84082"
 ---
 
 # `core.shell` — 타입 안전 셸 스크립팅 {#core-shell-typed-shell-scripting}
@@ -59,7 +59,7 @@ async fn main() -> Result<(), ShellError> {
 | `core.shell.command` | `ShellCommand` (`sh#"..."` 리터럴의 값 타입) |
 | `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
-| `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
+| `core.shell.result` | `ShellResult`, `ShellError` (`core.shell.*`에서 재내보내기됨); `ExitStatus`와 `ShellLinesIter`는 `core.shell.result`에서 직접 마운트하십시오 |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
 | `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
@@ -92,7 +92,7 @@ async fn main() -> Result<(), ShellError> {
 | `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | `<shell> -c`를 통해 명령 텍스트를 실행하고 stdout, stderr 및 종료 상태를 캡처합니다. 디스패치 오류는 종료 코드 `255`를 가진 합성된 결과를 산출합니다. |
 | `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | `<shell> -c`를 통해 명령 텍스트를 실행하며 디스패치 오류를 `Result.Err`로 표면화합니다. 완료된 자식 프로세스는 자신의 종료 상태를 유지합니다(0이 아닌 종료를 거부하려면 `.ok()?` 호출). |
 | `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | 셸 해석 없이 `args: List<Text>`를 전달하는 직접 exec 실행입니다. |
-| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | 취소 가능한 셸 실행입니다. `SIGTERM`을 전송하고 `grace` 이후(`0`이면 기본값 5초) `SIGKILL`을 전송합니다. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | 취소 가능한 셸 실행입니다. `SIGTERM`을 전송하고 `grace: Duration` 이후(`Duration.zero()`이면 기본값 5초) `SIGKILL`을 전송합니다. |
 | `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | 동일한 유예 시간(grace-window) 종료를 지원하는 취소 가능한 직접 exec 실행입니다. |
 
 ### `ShellResult` 및 `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
@@ -151,7 +151,7 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 
 | 타입 / 함수 | 표면 | 역할 |
 | --- | --- | --- |
-| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell`; `default_flavour()` (Linux/macOS에서는 `Posix`, Windows에서는 `Cmd`) | 대상 셸 따옴표 규칙을 선택합니다 |
+| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell` (`Clone`, `PartialEq`, `Eq`, `Debug`); `default_flavour()` (Linux/macOS에서는 `Posix`, Windows에서는 `Cmd`) | 대상 셸 따옴표 규칙을 선택합니다 |
 | `ShellEscape` | `fn shell_quote(&self, flavour: ShellFlavour) -> Text`를 가진 프로토콜. 내장 구현: `Text`, `Int`, `Bool`, `&T`, `List<T>`(공백 연결), `Maybe<T>`(`None`일 때 `""`), `ShellRaw`. | `sh#"..."` 내 `${expr}`에 필요한 바운드입니다 |
 | `ShellRaw` | `ShellRaw.new(s: Text)` (`@unsafe_required`) | `$unsafe{...}`를 뒷받침하는 무따옴표 원문 허용 옵션입니다 |
 | `Escaper` | `quote_for(&s, flavour)`, `posix(&s)`, `posix_safe_unquoted(&s)`, `single_quote(&s)`, `fish(&s)`, `powershell(&s)`, `cmd_exe(&s)` | 방언별 단일 패스 순수 따옴표 처리입니다 |
@@ -163,14 +163,14 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 ```verum
 let pipe = pipeline()
     .with_command("cat metrics.txt")
-    .with_filter(|line| !line.starts_with("#"))
+    .with_filter(|line| !line.starts_with(&"#"))
     .with_map(|line| line.trim().to_text())
     .with_take(10);
 
 let result = pipe.run().await?;
 ```
 
-`pipeline()`은 번갈아 나오는 `Command` 단계와 줄 단위 단계(`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`)를 정확한 선언 순서대로 실행하는 `Pipeline<Text, Text>`를 반환합니다. 연속된 `Command` 단계는 셸 파이프로 연결되며, 줄 단위 단계는 선언된 위치에서 실행되어 논블로킹 배압(backpressure) 처리, 조기 종료(broken-pipe) 처리, 취소 지원을 갖추고 변환된 출력을 후속 명령의 stdin으로 스트리밍합니다. 명령으로만 구성된 파이프라인은 직접 실행되며 종료 상태, stderr 및 원시 바이트를 그대로 보존합니다.
+`pipeline()`은 (`len(&self) -> Int`가 단계 수를 보고하는) `Pipeline<Text, Text>`를 반환하여 번갈아 나오는 `Command` 단계와 줄 단위 단계(`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`)를 정확한 선언 순서대로 실행합니다. 연속된 `Command` 단계는 셸 파이프로 연결되며, 줄 단위 단계는 선언된 위치에서 실행되어 논블로킹 배압(backpressure) 처리, 조기 종료(broken-pipe) 처리, 취소 지원을 갖추고 변환된 출력을 후속 명령의 stdin으로 스트리밍합니다. 명령으로만 구성된 파이프라인은 직접 실행되며 종료 상태, stderr 및 원시 바이트를 그대로 보존합니다.
 
 파이프라인은 `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)` 또는 `run_with_cancel_in(&ctx, &token, grace)`로 실행하며, 모든 단계에 걸쳐 활성 상태이거나 명시적으로 전달된 `ShellContext` 권한 및 환경 경계를 유지합니다.
 
@@ -299,7 +299,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | 줄별 리터럴 치환 |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | 공백 또는 명시적 구분자로 0-인덱스 필드 추출 (없으면 `""`) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | 사전순 정렬 및 연속 중복 제거 |
-| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | 줄, 단어 및 바이트 수 세기 |
+| `wc` / `Counts` | `(&Text) -> Counts` *(비공개 `lines`, `words`, `bytes` 필드)* | 줄, 단어 및 바이트 수 세기 |
 | `column_format` | `(&List<List<Text>>) -> Text` | 자동 너비 공백 패딩 표 포매터 |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | 파이프라인 호환 변환기 래퍼 |
 
@@ -312,7 +312,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `ShellFd` | `from_file(File)`, `unsafe from_raw(Int)`, `as_raw()`, `close()`, `is_closed()` | 기반 `File` 디스크립터를 닫습니다 |
 | `TempFile` | `new()`, `new_in(&PathBuf)`, `path()`, `file()`, `persist() -> PathBuf` | 유지(`persist`)되지 않는 한 핸들을 닫고 파일 링크를 해제(unlink)합니다 |
 | `FileLock` | `lock_exclusive(&Path)`, `lock_shared(&Path)`, `try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`, `release()`; `LockKind` (`Shared`, `Exclusive`) | 권고적(advisory) 전체 파일 잠금을 해제하고 파일을 닫습니다 |
-| `SharedFd` | `new(ShellFd)`, `clone()`, `as_raw()`, `is_unique()` | 마지막 클론이 드롭될 때 디스크립터를 닫습니다 |
+| `SharedFd` | `new(ShellFd)`, 고유 메서드 `clone(&self) -> SharedFd` (`Clone` 프로토콜 아님), `as_raw()`, `is_unique()` | 마지막 클론이 드롭될 때 디스크립터를 닫습니다 |
 
 ```verum
 {
@@ -410,7 +410,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
     // 명시적 컨텍스트 디스패치(서브프로세스를 스폰하지 않음):
     let status = sh_check_in(&ctx, &"git status").await?.ok()?;
-    assert(status.stdout().contains("On branch main"));
+    assert(status.stdout().contains(&"On branch main"));
 
     // 또는 중첩된 도우미가 모의 객체를 상속하도록 스코프 지정 주변 스택에 설치:
     let _guard = ShellContextGuard.enter(ctx);
@@ -438,7 +438,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
 ### 유계 줄 스트리밍 (`core.shell.stream`) {#bounded-line-streaming-core-shell-stream}
 
-`stream_lines_bounded(&command, config).await`는 `LineStream`(`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, 메서드 `collect()` 및 `for_each(f)`)을 반환합니다. `StreamConfig.default()`는 `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB`를 설정합니다. 프리셋 `StreamConfig.lossy(cap)`(`DropOldest`) 및 `StreamConfig.sampled(cap, interval)`(`Sample(interval)`)과 `OverflowPolicy.DropNewest` 및 `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)`가 역압력을 제어합니다. `stream_lines(&command)`는 이를 `max_memory = 0`인 비동기 제너레이터로 감쌉니다.
+`stream_lines_bounded(&command, config).await`는 `LineStream`(`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, 메서드 `collect()` 및 `for_each(f)`)을 반환합니다. `StreamConfig`는 필드를 비공개로 유지하며, `StreamConfig.default()`는 `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB`를 설정합니다. 프리셋 `StreamConfig.lossy(cap)`(`DropOldest`) 및 `StreamConfig.sampled(cap, interval)`(`Sample(interval)`)과 `OverflowPolicy.DropNewest` 및 `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)`가 역압력을 제어합니다. `stream_lines(&command)`는 이를 `max_memory = 0`인 비동기 제너레이터로 감쌉니다.
 
 ## 대화형 프롬프트, 진행률 및 시그널 (`interactive`, `progress`, `signal`) {#interactive-prompts-progress-and-signals-interactive-progress-signal}
 
@@ -484,7 +484,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `PortNumber` | `parse(n)` — `1..=65535` 범위의 정수 | `as_int()` |
 | `HostName` | `parse(s)` — RFC-1123 호스트 이름, ≤ 253자 | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63자 소문자/숫자/점/대시, `..` 금지 | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` 경로, `PortNumber` 결합 | 레코드 필드 |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` 경로, `timeout: PortNumber` 결합 | 비공개 필드 |
 
 ## 스크립트 도우미 (`core.shell.script`) {#script}
 

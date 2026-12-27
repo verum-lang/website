@@ -7,7 +7,7 @@ status_detail: "Uji kesesuaian interpreter mencakup core-tests/shell/escape (com
 slug: /id/docs/stdlib/shell
 locale: "id"
 canonicalId: "stdlib/shell"
-canonicalSha256: "0bc95e8498cf39ab"
+canonicalSha256: "86e93decf5e84082"
 ---
 
 # `core.shell` — skrip shell bertipe {#core-shell-typed-shell-scripting}
@@ -71,7 +71,7 @@ submodul:
 | `core.shell.command` | `ShellCommand` (tipe nilai dari literal `sh#"..."`) |
 | `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
-| `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
+| `core.shell.result` | `ShellResult`, `ShellError` (diekspor ulang oleh `core.shell.*`); mount `ExitStatus` dan `ShellLinesIter` langsung dari `core.shell.result` |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
 | `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
@@ -104,7 +104,7 @@ Pengirim standar meresolusi `ShellContext` aktif dari tumpukan konteks bercakupa
 | `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | Menjalankan teks perintah melalui `<shell> -c`; menangkap stdout, stderr, dan status keluar. Galat pengiriman menghasilkan hasil sintetis dengan kode keluar `255`. |
 | `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | Menjalankan teks perintah melalui `<shell> -c`; memunculkan galat pengiriman sebagai `Result.Err`. Proses anak yang selesai mempertahankan status keluarnya (panggil `.ok()?` untuk menolak keluar tak-nol). |
 | `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | Eksekusi langsung yang meneruskan `args: List<Text>` tanpa interpretasi shell. |
-| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Eksekusi shell yang dapat dibatalkan; mengirim `SIGTERM` dan setelah `grace` (`0` memakai bawaan 5 dtk) mengirim `SIGKILL`. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Eksekusi shell yang dapat dibatalkan; mengirim `SIGTERM` dan setelah `grace: Duration` (`Duration.zero()` memakai bawaan 5 dtk) mengirim `SIGKILL`. |
 | `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Eksekusi langsung yang dapat dibatalkan dengan jendela tenggang penghentian yang identik. |
 
 ### `ShellResult` dan `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
@@ -191,7 +191,7 @@ ulang dan menghentikan proses anak aktif dengan `ShellError.Cancelled`.
 
 | Tipe / Fungsi | Permukaan | Peran |
 | --- | --- | --- |
-| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell`; `default_flavour()` (`Posix` di Linux/macOS, `Cmd` di Windows) | Memilih aturan pengutipan shell target |
+| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell` (`Clone`, `PartialEq`, `Eq`, `Debug`); `default_flavour()` (`Posix` di Linux/macOS, `Cmd` di Windows) | Memilih aturan pengutipan shell target |
 | `ShellEscape` | Protokol dengan `fn shell_quote(&self, flavour: ShellFlavour) -> Text`. Implementasi bawaan: `Text`, `Int`, `Bool`, `&T`, `List<T>` (digabung spasi), `Maybe<T>` (`""` pada `None`), `ShellRaw`. | Batasan wajib untuk `${expr}` di `sh#"..."` |
 | `ShellRaw` | `ShellRaw.new(s: Text)` (`@unsafe_required`) | Opsi keluar verbatim tanpa kutip yang mendasari `$unsafe{...}` |
 | `Escaper` | `quote_for(&s, flavour)`, `posix(&s)`, `posix_safe_unquoted(&s)`, `single_quote(&s)`, `fish(&s)`, `powershell(&s)`, `cmd_exe(&s)` | Pengutipan murni satu lintasan per dialek |
@@ -203,14 +203,14 @@ ulang dan menghentikan proses anak aktif dengan `ShellError.Cancelled`.
 ```verum
 let pipe = pipeline()
     .with_command("cat metrics.txt")
-    .with_filter(|line| !line.starts_with("#"))
+    .with_filter(|line| !line.starts_with(&"#"))
     .with_map(|line| line.trim().to_text())
     .with_take(10);
 
 let result = pipe.run().await?;
 ```
 
-`pipeline()` mengembalikan `Pipeline<Text, Text>` yang mengeksekusi tahapan `Command` dan tahapan baris (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) yang saling berselingan sesuai urutan deklarasi yang tepat. Tahapan `Command` yang bersebelahan digabung dengan pipa shell; tahapan baris berjalan pada posisi yang dideklarasikan dan mengalirkan keluaran hasil transformasinya ke stdin perintah berikutnya dengan penanganan tekanan balik (*backpressure*) non-blokir, penanganan keluar-dini (*broken-pipe*), serta dukungan pembatalan. Pipeline khusus-perintah dieksekusi secara langsung dan mempertahankan status keluar, stderr, dan byte mentah secara verbatim.
+`pipeline()` mengembalikan `Pipeline<Text, Text>` (`len(&self) -> Int` melaporkan jumlah tahapan) yang mengeksekusi tahapan `Command` dan tahapan baris (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) yang saling berselingan sesuai urutan deklarasi yang tepat. Tahapan `Command` yang bersebelahan digabung dengan pipa shell; tahapan baris berjalan pada posisi yang dideklarasikan dan mengalirkan keluaran hasil transformasinya ke stdin perintah berikutnya dengan penanganan tekanan balik (*backpressure*) non-blokir, penanganan keluar-dini (*broken-pipe*), serta dukungan pembatalan. Pipeline khusus-perintah dieksekusi secara langsung dan mempertahankan status keluar, stderr, dan byte mentah secara verbatim.
 
 Eksekusi pipeline dengan `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)`, atau `run_with_cancel_in(&ctx, &token, grace)`—mempertahankan batas izin dan lingkungan `ShellContext` aktif atau eksplisit di setiap tahapan.
 
@@ -369,7 +369,7 @@ Alternatif murni dalam-proses alih-alih memunculkan `grep`, `sed`, `awk`,
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Penggantian literal per baris |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Ekstraksi bidang berindeks-0 menurut spasi putih atau pemisah eksplisit (`""` jika hilang) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Pengurutan leksikografis dan deduplikasi berurutan |
-| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | Hitungan baris, kata, dan byte |
+| `wc` / `Counts` | `(&Text) -> Counts` *(bidang privat `lines`, `words`, `bytes`)* | Hitungan baris, kata, dan byte |
 | `column_format` | `(&List<List<Text>>) -> Text` | Pemformat tabular dengan bantalan spasi berlebar otomatis |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Pembungkus transduser yang kompatibel dengan pipeline |
 
@@ -384,7 +384,7 @@ bersama berhitung-referensi lintas tugas asinkron.
 | `ShellFd` | `from_file(File)`, `unsafe from_raw(Int)`, `as_raw()`, `close()`, `is_closed()` | Menutup deskriptor `File` yang mendasari |
 | `TempFile` | `new()`, `new_in(&PathBuf)`, `path()`, `file()`, `persist() -> PathBuf` | Menutup pegangan dan memutus tautan berkas kecuali dipersistenkan |
 | `FileLock` | `lock_exclusive(&Path)`, `lock_shared(&Path)`, `try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`, `release()`; `LockKind` (`Shared`, `Exclusive`) | Melepaskan kunci seluruh-berkas konsultatif dan menutup berkas |
-| `SharedFd` | `new(ShellFd)`, `clone()`, `as_raw()`, `is_unique()` | Menutup deskriptor ketika klon terakhir di-drop |
+| `SharedFd` | `new(ShellFd)`, `clone(&self) -> SharedFd` inheren (bukan protokol `Clone`), `as_raw()`, `is_unique()` | Menutup deskriptor ketika klon terakhir di-drop |
 
 ```verum
 {
@@ -491,7 +491,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
     // Pengiriman konteks eksplisit (tanpa subproses yang dilahirkan):
     let status = sh_check_in(&ctx, &"git status").await?.ok()?;
-    assert(status.stdout().contains("On branch main"));
+    assert(status.stdout().contains(&"On branch main"));
 
     // Atau pasang pada tumpukan ambien bercakupan agar pembantu bersarang mewarisi mock:
     let _guard = ShellContextGuard.enter(ctx);
@@ -531,7 +531,8 @@ maupun `kill()` mengonsumsi pegangan; menunggu `JobWait` mengembalikan
 
 `stream_lines_bounded(&command, config).await` mengembalikan `LineStream`
 (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, metode
-`collect()` dan `for_each(f)`). `StreamConfig.default()` mengatur
+`collect()` dan `for_each(f)`). `StreamConfig` menjaga bidang-bidangnya tetap privat;
+`StreamConfig.default()` mengatur
 `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`,
 `max_memory = 16 MiB`; prasetel `StreamConfig.lossy(cap)` (`DropOldest`) dan
 `StreamConfig.sampled(cap, interval)` (`Sample(interval)`) ditambah
@@ -585,7 +586,7 @@ masukan tak valid dengan `ShellError.SpawnFailed`:
 | `PortNumber` | `parse(n)` — bilangan bulat dalam `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — nama host RFC-1123, ≤ 253 karakter | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 karakter huruf kecil/digit/titik/tanda hubung, tanpa `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — menggabungkan `KubeName`, `SemVerRef`, `KubeNamespace`, path `.yaml`/`.yml`, dan `PortNumber` | Bidang rekaman |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — menggabungkan `KubeName`, `SemVerRef`, `KubeNamespace`, path `.yaml`/`.yml`, dan `timeout: PortNumber` | Bidang privat |
 
 ## Pembantu skrip (`core.shell.script`) {#script}
 

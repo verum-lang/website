@@ -6,7 +6,7 @@ status: partial
 status_detail: "Bộ kiểm thử tuân thủ trên trình thông dịch đạt yêu cầu đối với định danh, thuộc tính, ngữ cảnh, tài nguyên, span, bộ lấy mẫu, bộ xuất, bộ xử lý và đường ống phân phối đầu-cuối. Các giai đoạn đối tượng giao thức tùy chỉnh, đường dẫn runtime của batch-worker và tương đương AOT mã gốc đầy đủ vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "979e6a0247d478d9"
+canonicalSha256: "5c39348b051a4c20"
 slug: "/vi/docs/stdlib/tracing"
 ---
 
@@ -16,7 +16,7 @@ slug: "/vi/docs/stdlib/tracing"
 
 `core.tracing` cung cấp hạ tầng truy vết tương thích OpenTelemetry của Verum: định danh 128-bit/64-bit, truyền lan W3C Trace Context, tay cầm `Span` trực tiếp, bộ lấy mẫu theo đầu (head-based), bộ xử lý đồng bộ và theo lô, các bộ xuất tích hợp sẵn (`NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`), và nhà cung cấp sản xuất `TracingTracer` cho `core.context.standard.Tracer`.
 
-Mô-đun tách biệt **API** (các kiểu mà mã đo lường chạm tới: `Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`) khỏi **SDK** (đường ống bộ lấy mẫu → bộ xử lý → bộ xuất có thể cấu hình qua `TracerProvider`). Các giai đoạn đường ống điều phối tĩnh thông qua các kiểu liệt kê handle đóng (`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, `TracerHandle`), mỗi kiểu mang một biến thể thoát `*Custom` cho phần triển khai giao thức của người dùng (xem [Giới hạn](#current-limitations)).
+Mô-đun tách biệt **API** (các kiểu mà mã đo lường chạm tới: `Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`) khỏi **SDK** (đường ống bộ lấy mẫu → bộ xử lý → bộ xuất có thể cấu hình qua `TracerProvider`). Các giai đoạn đường ống điều phối tĩnh thông qua các kiểu liệt kê handle đóng (`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, và `TracerHandle`); bốn kiểu đầu mang một biến thể thoát `*Custom` cho phần triển khai giao thức của người dùng (xem [Giới hạn](#current-limitations)), trong khi `TracerHandle` điều phối giữa `ThSdk(Shared<SdkTracer>)` và `ThNoop(NoopTracer)`.
 
 ## Đối chiếu đặc tả {#spec-alignment}
 
@@ -101,7 +101,7 @@ Cài đặt một nhà cung cấp một lần lúc khởi động và phân gi�
 | `NoopExporter` | `ExporterHandle.noop()` | Đo hiệu năng sản xuất hoặc tắt đo từ xa với chi phí phụ trội tối thiểu |
 | `StdoutExporter` | `ExporterHandle.stdout()` | Phát triển CLI cục bộ và các bộ thu thập log trong container |
 | `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Kiểm thử đơn vị và tích hợp kiểm chứng chính xác `SpanData` được xuất |
-| `FileExporter` | `ExporterHandle.file(exporter)` | Thu vết ngoại tuyến ra tệp JSONL/log cục bộ |
+| `FileExporter` | `ExporterHandle.file(path)` | Thu vết ngoại tuyến ra tệp JSONL/log cục bộ |
 - Trước khi bất kỳ nhà cung cấp nào được cài đặt, `global_tracer_provider()` trả về một nhà cung cấp rỗng (no-op) mới. Một nhà cung cấp không có bộ xử lý tạo ra các tay cầm `NoopTracer` vẫn truyền lan các ngữ cảnh cha hợp lệ.
 - `ProcessorHandle.batch(...)` và `ProcessorHandle.batch_with(...)` khởi chạy một worker nền bằng `spawn_detached` và do đó đòi hỏi một runtime bất đồng bộ đang hoạt động. `ProcessorHandle.simple(...)` là đồng bộ.
 
@@ -149,7 +149,7 @@ public type SpanContext is {
 
 `AttributeValue` bao phủ tám biến thể giá trị OpenTelemetry: `Text(Text)`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `TextArray(List<Text>)`, `BoolArray(List<Bool>)`, `IntArray(List<Int>)` và `FloatArray(List<Float>)`, với `.kind() -> AttributeKind` (`KText` .. `KFloatArray`) và `Eq` theo giá trị.
 
-`AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`, `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`, `clone()`) bảo toàn thứ tự chèn (phép bằng nhau nhạy cảm với thứ tự). `set` thay thế các khóa hiện có tại chỗ và âm thầm bỏ qua lượt chèn khi đạt `ATTRIBUTE_COUNT_LIMIT` (`128`) mục, trả về `false` để mã đo lường không bao giờ làm hỏng một yêu cầu đang được truy vết.
+`AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`, `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`, `clone()`) bảo toàn thứ tự chèn và triển khai `PartialEq` cùng `Eq` (nhạy cảm với thứ tự). `set` thay thế các khóa hiện có tại chỗ và âm thầm bỏ qua lượt chèn khi đạt `ATTRIBUTE_COUNT_LIMIT` (`128`) mục, trả về `false` để mã đo lường không bao giờ làm hỏng một yêu cầu đang được truy vết.
 
 `Resource` gắn các thuộc tính dùng chung phạm vi tiến trình vào mọi span:
 
@@ -212,7 +212,7 @@ span.end();
 Các đảm bảo vòng đời chính:
 
 - Các span bị loại mẫu (`SamplingDecision.Drop`) trả về một `Span` không ghi nhận mang theo `SpanContext` hợp lệ để các header `traceparent` gửi đi bảo toàn tính liên tục của dấu vết.
-- `Span.clone()` chia sẻ cùng trạng thái ghi nhận và hoàn tất. `context()` và `is_recording()` là không khóa.
+- `Span.clone()` chia sẻ cùng trạng thái ghi nhận và hoàn tất, đồng thời `Span` triển khai `Display` và `Debug`. `context()` và `is_recording()` là không khóa.
 - Các trần được cưỡng chế âm thầm: `ATTRIBUTE_COUNT_LIMIT` (128), `SPAN_EVENT_LIMIT` (128), `SPAN_LINK_LIMIT` (128).
 - `end()` và `end_at(instant)` có tính lũy đẳng: lời gọi đầu tiên niêm phong span dưới khóa và nhả khóa trước khi chuyển `SpanData` bất biến tới bộ xử lý. Các biến đổi và lời gọi `end()` sau đó đều không làm gì.
 - `SpanData` phơi bày các hàm truy cập trả về giá trị sở hữu cho `name()`, `context()`, `parent_span_id()`, `kind()`, `start_time()`, `start_system_time()`, `end_time()`, `duration()`, `end_system_time()`, `attributes()`, `events()`, `links()`, `status()`, `resource()`, `instrumentation_scope()` và `instrumentation_version()`.
@@ -332,10 +332,10 @@ fn main() {
 | Phương thức | Chữ ký | Hành vi |
 | --- | --- | --- |
 | `new` | `fn(name: Text, version: Text) -> TracingTracer` | Phân giải một `TracerHandle` có tên từ nhà cung cấp toàn cục với ngăn xếp span đang mở rỗng |
-| `start_span` | `fn(&mut self, name: Text) -> Span` | Khởi tạo một span tự động nhận span đang mở sâu nhất làm cha (hoặc gốc mới khi ngăn xếp rỗng) và đẩy lên ngăn xếp LIFO |
-| `end_span` | `fn(&mut self, span: Span)` | Gọi `span.end()` và gỡ bỏ mục sâu nhất trong ngăn xếp khớp với `span.context().span_id()` (kết thúc lệch thứ tự giữ nguyên các span bên trong đang mở) |
-| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | Đặt một thuộc tính `Text` trên span đang mở sâu nhất |
-| `add_event` | `fn(&mut self, name: Text)` | Thêm một sự kiện có dấu thời gian vào span đang mở sâu nhất |
+| `start_span` | `fn(&self, name: Text) -> Span` | Khởi tạo một span tự động nhận span đang mở sâu nhất làm cha (hoặc gốc mới khi ngăn xếp rỗng) và đẩy lên ngăn xếp LIFO có tính khả biến nội tại (interior-mutable) |
+| `end_span` | `fn(&self, span: Span)` | Gọi `span.end()` và gỡ bỏ mục sâu nhất trong ngăn xếp khớp với `span.context().span_id()` (kết thúc lệch thứ tự giữ nguyên các span bên trong đang mở) |
+| `add_attribute` | `fn(&self, key: Text, value: Text)` | Đặt một thuộc tính `Text` trên span đang mở sâu nhất |
+| `add_event` | `fn(&self, name: Text)` | Thêm một sự kiện có dấu thời gian vào span đang mở sâu nhất |
 | `current_trace_id` | `fn(&self) -> Maybe<Text>` | Trả về trace ID W3C 32 ký tự hex của span đang mở sâu nhất, hoặc `Maybe.None` |
 
 ## Giới hạn và ngân sách hiệu năng {#limits-and-performance-budgets}

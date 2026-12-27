@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas de conformidad del intérprete pasan para duration_parse, system_time, rfc3339 y cron (stable); duration y julian cuentan con cobertura partial; instant, stopwatch y mod cuentan con suites unverified en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/es/docs/stdlib/time"
 ---
 
@@ -175,7 +175,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // `checked_div` ya informa.
 ```
 
-Implementa `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Implementa `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Default`, `Clone`, `Copy`, `Hash`, `Debug` y `Display` (y expone `public nanos: Int` además de las constantes de escala de unidades `NANOS_PER_MICRO`, `NANOS_PER_MILLI`, `NANOS_PER_SEC`, `NANOS_PER_MIN`, `NANOS_PER_HOUR`, `MILLIS_PER_SEC`, `MICROS_PER_SEC`).
 Todos los constructores puros de `Duration`, los accesores de unidades, `is_zero()` y
 los métodos aritméticos `checked_*` / `saturating_*` se declaran `pure fn`, por lo que
 se componen directamente dentro de combinadores síncronos como
@@ -198,9 +198,12 @@ i.saturating_duration_since(earlier) -> Duration  // cero si i < earlier
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // comparación
 ```
+
+`Instant` implementa `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Clone`, `Copy`,
+`Hash`, `Debug` y `Display` (además de `Sub<Instant, Output = Duration>`).
 
 Importa `core.base.protocols.Ord` con `mount` para comparar dos instantes con `cmp`. Para
 `early = Instant.from_nanos(17)` y `late = Instant.from_nanos(43)`,
@@ -415,8 +418,11 @@ Gramática completa de RFC 3339 con aritmética de fechas civil-desde-días de H
 insensibles a mayúsculas y minúsculas, tolerancia de espacio en lugar de `T`,
 fracciones con precisión de nanosegundos (rellenadas/truncadas a 9 dígitos),
 desplazamiento conservado al analizar y aplicado para trasladar `unix_seconds`
-a UTC verdadero. Los campos fuera de rango se tipan como
-`Rfc3339Error.OutOfRange`. Los segundos intercalares `:60` anteriores a 2012
+a UTC verdadero. `core.time.rfc3339` también exporta `format_utc_with_nanos`,
+`format_iso8601_basic`, `now_utc`, `add_seconds` y `diff_seconds`.
+`Rfc3339Time` deriva `Eq`, `Clone` y `Debug`, y `Rfc3339Error`
+(`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`) implementa
+`Display`, `Debug`, `PartialEq` y `Eq`. Los segundos intercalares `:60` anteriores a 2012
 se aceptan al analizar y se colapsan a `:59` en la salida en segundos Unix.
 
 ## `cron` — evaluador de expresiones crontab {#cron-crontab-expression-evaluator}
@@ -487,8 +493,11 @@ Se reconocen dos gramáticas:
 | semanas | `w` | `1w` |
 
 Se usa en archivos de configuración (`timeout = "30s"`), banderas de CLI (`--interval 5m`)
-y APIs de planificación. Los errores tipográficos afloran como `DurationParseError.UnknownUnit`
-en lugar de asumir silenciosamente un valor por defecto.
+y APIs de planificación. Las entradas de más de `MAX_DURATION_INPUT_BYTES` (`256`)
+se rechazan antes del análisis. `DurationParseError`
+(`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`)
+implementa `Display`, `Debug`, `PartialEq` y `Eq`; los errores tipográficos afloran como
+`DurationParseError.UnknownUnit` en lugar de asumir silenciosamente un valor por defecto.
 
 ## `julian` — Día juliano ↔ Unix / Gregoriano {#julian-julian-day-unix-gregorian}
 
@@ -508,6 +517,7 @@ forma; los cálculos astronómicos y de efemérides también lo utilizan.
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | Base del Día juliano modificado (1858-11-17) |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | Escalas enteras de día (`SECS_PER_DAY_F`, `MILLIS_PER_DAY_F` para `Float64`) |
 
 ### Superficie de conversión {#conversion-surface}
 

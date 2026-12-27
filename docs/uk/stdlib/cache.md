@@ -6,7 +6,7 @@ description: "Незалежна від бекенда підсистема ке
 status: regression-only
 status_detail: "core-tests/cache/types має регресійне покриття в інтерпретаторі над CacheValue, CacheTtl і CacheError; повні цикли адаптерів у пам'яті та Redis залишаються неперевіреними."
 canonicalId: "stdlib/cache"
-canonicalSha256: "68c09466160fba29"
+canonicalSha256: "6dbddf733898f971"
 slug: "/uk/docs/stdlib/cache"
 ---
 
@@ -147,7 +147,7 @@ async fn session_flow() -> Result<(), CacheError> {
 | `Network` | `(Text)` | Бекенд недосяжний або транспортний збій. |
 | `Encoding` | `(Text)` | Значення неможливо закодувати для бекенда або кешовані байти не є коректним UTF-8. |
 | `TypeMismatch` | `{ public expected: Text, public found: Text }` | Збережений вид значення не відповідає запитаному типізованому помічнику або типу ключа Redis. |
-| `TooLarge` | `{ size: Int, limit: Int }` *(приватні поля)* | Значення перевищило обмеження розміру бекенда. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | Значення перевищило обмеження розміру бекенда. |
 | `InvalidKey` | `(Text)` | Ключ порушив обмеження іменування бекенда. |
 | `Backend` | `(Text)` | Загальна або невідображена помилка бекенда (збій автентифікації, некоректна відповідь, цикл перенаправлень). |
 

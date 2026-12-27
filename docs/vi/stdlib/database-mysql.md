@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5 (miền ứng dụng). caching_sha2_password và khung/kiểu truyền dẫn có độ bao phủ trình thông dịch trong core-tests/database/mysql; pool bất đồng bộ, JSON nhị phân, câu lệnh chuẩn bị định kiểu và các đường dẫn mạng trực tiếp vẫn ở trạng thái chưa xác minh trong bảng kiểm kê."
 locale: "vi"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f05f526049f24dcc"
+canonicalSha256: "ca6564e064b13a74"
 slug: "/vi/docs/stdlib/database-mysql"
 ---
 
@@ -140,9 +140,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`MyTxOpts` chọn mức cô lập và chế độ truy cập cho một giao dịch.
+`MyTxOpts` giữ các trường ở phạm vi riêng tư và chọn mức cô lập cùng chế độ truy cập qua `my_tx_opts_default()`, `.with_isolation(...)` và `.with_mode(...)`:
 
-| Trường | Giá trị |
+| Tùy chọn | Giá trị |
 |---|---|
 | `isolation: MyTxKind` | `MyTkRepeatableRead` (mặc định của trình điều khiển), `MyTkReadCommitted`, `MyTkReadUncommitted`, `MyTkSerializable` |
 | `mode: MyAccessMode` | `MyAmReadWrite` (mặc định), `MyAmReadOnly` |
@@ -162,7 +162,7 @@ let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = 
 
 let mut params: List<StmtParam> = List.new();
 params.push(param_int(18 as Int64));
-params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+params.push(StmtParam.SpTinyInt(1));       // BOOL → MY_TYPE_TINY (param_int phát ra SpLongLong / MY_TYPE_LONGLONG)
 
 let result = conn.execute_prepared(&stmt, &params)?;
 let rows = typed_prepared_rows(&result, &stmt)?;
@@ -226,17 +226,17 @@ Các trình tạo khung và trình phân tích nằm trong `core.database.mysql.
 | Mô-đun | Bề mặt |
 |---|---|
 | `wire.frame` | `try_parse_packet` trả về `None` khi khung chưa hoàn chỉnh. Với khung hoàn chỉnh, `outcome.into_parts()` trả về gói tin và số byte cần tiêu thụ từ đầu vào. `MysqlPacket.sequence()` và `payload()` để lộ byte thứ tự và phần tải (payload). |
-| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, các bộ mã hóa tham số cho giao thức nhị phân EXECUTE |
+| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, các byte kiểu trường `MY_TYPE_*`, và các bộ mã hóa tham số cho giao thức nhị phân EXECUTE |
 | `wire.backend` | `parse_initial_handshake`, `parse_ok`, `parse_err`, `parse_auth_switch`, `parse_auth_more`, `parse_column_def`, `parse_stmt_prepare_ok`, `parse_binary_row`, `classify(payload, capabilities) -> ServerPacketKind` |
-| `wire.types` | Cờ năng lực (`CLIENT_*`), cờ trạng thái (`STATUS_*`), mã lệnh `COM_*`, các byte kiểu trường `MY_TYPE_*` |
+| `wire.types` | Cờ năng lực (`CAP_*`), cờ trạng thái (`STATUS_*`), mã lệnh `COM_*`, `SPINDLE_CLIENT_FLAGS` |
 
-Bộ giải mã gói tin kiểm tra độ dài tiêu đề tối thiểu trước khi đọc thẻ của nó. Khớp `MyFrameError.FeShort { wanted, available }` cho tiêu đề bị cắt cụt. Khi thẻ thuộc về một loại gói tin khác, `MyFrameError.FeUnexpectedHeader { expected, actual }` mang theo cả hai byte trên đường truyền.
+Bộ giải mã gói tin kiểm tra độ dài tiêu đề tối thiểu trước khi đọc thẻ của nó (`MyFrameError` triển khai `Display`, `Debug`, `PartialEq` và `Eq`). Khớp `MyFrameError.FeShort { wanted, available }` cho tiêu đề bị cắt cụt. Khi thẻ thuộc về một loại gói tin khác, `MyFrameError.FeUnexpectedHeader { expected, actual }` mang theo cả hai byte trên đường truyền.
 
-Tập năng lực `SPINDLE_CLIENT_FLAGS` thương lượng:
-`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
-| CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB |
-CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
-CLIENT_MULTI_RESULTS`.
+Tập năng lực `SPINDLE_CLIENT_FLAGS` thương lượng tất cả 11 cờ:
+`CAP_PROTOCOL_41 | CAP_SECURE_CONNECTION | CAP_PLUGIN_AUTH
+| CAP_PLUGIN_AUTH_LENENC | CAP_CONNECT_WITH_DB |
+CAP_TRANSACTIONS | CAP_LONG_FLAG | CAP_DEPRECATE_EOF |
+CAP_MULTI_RESULTS | CAP_MULTI_STATEMENTS | CAP_LOCAL_FILES`.
 
 ## Truyền luồng tệp cục bộ (local infile) {#streaming-a-local-infile}
 

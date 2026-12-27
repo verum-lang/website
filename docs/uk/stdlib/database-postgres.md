@@ -6,7 +6,7 @@ status: partial
 status_detail: "Кільце 5 (domain). SCRAM-SHA-256 має регресійне покриття в core-tests/database/postgres/auth/scram; набори wire, pool, replication та migration залишаються неперевіреними в інвентарі, а потоки запитів і автентифікації відкритим текстом в інтерпретаторі перевірено окремо."
 locale: "uk"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "abc8815027a8661d"
+canonicalSha256: "394f3514557fe8da"
 slug: "/uk/docs/stdlib/database-postgres"
 ---
 
@@ -177,9 +177,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-Будівельник `PgTxOpts` обирає ізоляцію + режим доступу + DEFERRABLE:
+`PgTxOpts` зберігає свої поля приватними та формує параметри транзакції через `pg_tx_opts_default()`, `.with_isolation(...)`, `.with_mode(...)` і `.with_deferrable(...)`:
 
-| Поле | Значення |
+| Параметр | Значення |
 |---|---|
 | `isolation: PgTxKind` | `PgTkReadCommitted` (за замовчуванням), `PgTkRepeatableRead`, `PgTkSerializable` |
 | `mode: PgAccessMode` | `PgAmReadWrite` (за замовчуванням), `PgAmReadOnly` |
@@ -235,17 +235,15 @@ conn.listen(&"orders_channel")?;
 // Публікація (екранує одинарні лапки в навантаженні за стандартом SQL).
 conn.notify(&"orders_channel", &"order_id=42")?;
 
-// Отримати всі очікувані сповіщення.
+// Отримати всі очікувані записи NotificationResponse мережевого рівня.
 let pending = conn.take_notifications();
-for n in pending.iter() {
-    let _channel = &n.channel;
-    let _payload = &n.payload;
-    let _sender_pid = n.process_id;
-}
+let _pending_count = pending.len();
 
-// Блокуватися, доки не надійде принаймні одне сповіщення.
+// Блокуватися, доки на з'єднанні не надійде принаймні одне сповіщення.
 let batch = conn.wait_for_notification()?;
 ```
+
+`NotificationResponse` — це внутрішній мережевий кадр (його поля приватні, а методи доступу обмежені модулем `core.database.postgres`). Для pub/sub рівня застосунку з публічними полями `channel`, `payload` і `sender_pid` у `Notification` використовуйте `core.database.postgres.notify.NotifyDispatcher` / `NotificationStream` (синхронно) або `connect_listener_async` / `AsyncPgListener` (асинхронно, див. [Асинхронні слухачі та базові резервні копії](#asynchronous-listeners-and-base-backups)).
 
 Реалізація: `read_message` автоматично демультиплексує кадри
 `BmNotification(...)` у `conn.notifications` щоразу, коли сервер надсилає
@@ -374,8 +372,6 @@ SQL, записаний підготовленим запитом, і повер
 | `INTERVAL`         | ✓           | ✓         | Трійка (місяці, дні, мкс). |
 | `JSON` / `JSONB`   | ✓           | ✓         | Байт версії JSONB зберігається. |
 | `INET` / `CIDR`    | ✓           | ✓         | Байт сімейства + префікс. |
-| `MACADDR` / `MACADDR8` | ✓       | ✓         | 6 / 8 байтів. |
-| `BIT` / `VARBIT`   | ✓           | ✓         | З префіксом довжини. |
 | **`NUMERIC`**      | ✓           | ✓         | Швидкий шлях для цілих чисел плюс двійкові кодувальники для `Decimal`, `BigDecimal` і тексту. |
 | **`tsvector`**     | ✓           | —         | Двійкове декодування; кодування на боці сервера через `to_tsvector`. |
 | **`composite` / `record`** | ✓   | ✓         | `(type_oid, ArenaSlice)` на поле через `decode_composite` / `encode_composite`. |
@@ -418,7 +414,7 @@ fn is_title_match(hit: &PgTsPosition) -> Bool {
 
 `encode_composite(buf, arena, fields)` записує послідовність полів у `ArenaWireBuf` через змінну `SpindleArena`.
 
-Для типізованого доступу `decode_composite_at` створює `TvComposite`. Його методи `arity()` та `field_at(index)` надають поля в порядку оголошення в PostgreSQL. Кожне поле зберігає свій мережевий OID типу, навіть коли його значення — SQL NULL.
+Для типізованого доступу `decode_composite_at` повертає `Result<TypedValue, DbError>`, що обгортає `TypedValue.TvComposite(TypedComposite)`. Методи `arity()` та `field_at(index)` внутрішнього `TypedComposite` надають поля в порядку оголошення в PostgreSQL. Кожне поле зберігає свій мережевий OID типу, навіть коли його значення — SQL NULL.
 
 Використовуйте `populate_from_pg_type` зі з'єднанням та `CompositeRegistry`, щоб шукати поля за іменем. Асинхронне з'єднання використовує `populate_from_pg_type_async`. Некваліфіковане ім'я типу дотримується шляху пошуку (search path) з'єднання. Кваліфіковані схемою та взяті в лапки ідентифікатори дотримуються синтаксису імен типів PostgreSQL. Єдиний запит до каталогу зчитує видимий тип і його впорядковані поля, включно з порожньою структурою складеного типу з нулем атрибутів. Драйвер реєструє знімок після декодування кожного рядка.
 
@@ -488,10 +484,10 @@ let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 
 Плюс інтроспекція: `column_count()`, `column_index(name) -> Maybe<Int>`,
 `is_null(name) -> Bool`, `PgRow.new(description, values)` для підключення
-адаптера. Помилки через `DbError.DecodeFailed { fault: DecodeFault {
+адаптера (`PgRow` виводить `Clone` і `Debug`). Помилки через `DbError.DecodeFailed { fault: DecodeFault {
 column_index, column_name, expected_type, found_oid, detail } }` для
-невідповідностей сімейства типів; `DbError.Adapter("PG_ROW_COL_NOT_FOUND")`
-для невідомих імен стовпців.
+невідповідностей сімейства типів, та `DbError.Adapter(AdapterSpecific)` із кодом адаптера
+`PG_ROW_COL_NOT_FOUND` для невідомих імен стовпців.
 
 **Дисципліна NULL.** `get_X` повертає помилку, коли стовпець містить SQL-NULL;
 `get_X_opt` повертає `Result.Ok(Maybe.None)`. Викликувачі, які запитують стовпці з NULL,
@@ -542,10 +538,11 @@ let rows: List<PgRow> = query_result?;
 до секції параметрів кадру Bind.
 
 **Проєкція результатів.** Кожна комірка з `List<List<TypedValue>>` методу
-`execute_prepared_typed` перетворюється на `WireValue` формату TEXT через
-допоміжну функцію `typed_row_to_wire_values`, тож шлях TEXT-декодування
-фасаду `Row` однаково обробляє результати як простих запитів, так і
-типізованих підготовлених інструкцій.
+`execute_prepared_typed` кодується в `WireValue` бінарного формату
+(`WireFormat.FmtBinary`) через `core.database.postgres.wire.typed.encode_result_cells`,
+зберігаючи SQL NULL, тож `PgRow` обробляє як TEXT-результати простих запитів,
+так і бінарні результати підготовлених інструкцій через свої уніфіковані геттери
+з перевіркою OID.
 
 ## Асинхронні слухачі та базові резервні копії {#asynchronous-listeners-and-base-backups}
 

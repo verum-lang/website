@@ -6,7 +6,7 @@ status: partial
 status_detail: "Рівень 5 (доменний). caching_sha2_password і мережеві кадри/типи мають покриття в інтерпретаторі в core-tests/database/mysql; асинхронний пул, бінарний JSON, типізовані підготовлені запити та живі мережеві шляхи залишаються неперевіреними в інвентарі."
 locale: "uk"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f05f526049f24dcc"
+canonicalSha256: "ca6564e064b13a74"
 slug: "/uk/docs/stdlib/database-mysql"
 ---
 
@@ -133,9 +133,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`MyTxOpts` обирає рівень ізоляції та режим доступу для однієї транзакції.
+`MyTxOpts` зберігає свої поля приватними та обирає рівень ізоляції й режим доступу через `my_tx_opts_default()`, `.with_isolation(...)` і `.with_mode(...)`:
 
-| Поле | Значення |
+| Параметр | Значення |
 |---|---|
 | `isolation: MyTxKind` | `MyTkRepeatableRead` (за замовчуванням у драйвері), `MyTkReadCommitted`, `MyTkReadUncommitted`, `MyTkSerializable` |
 | `mode: MyAccessMode` | `MyAmReadWrite` (за замовчуванням), `MyAmReadOnly` |
@@ -155,7 +155,7 @@ let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = 
 
 let mut params: List<StmtParam> = List.new();
 params.push(param_int(18 as Int64));
-params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+params.push(StmtParam.SpTinyInt(1));       // BOOL → MY_TYPE_TINY (param_int видає SpLongLong / MY_TYPE_LONGLONG)
 
 let result = conn.execute_prepared(&stmt, &params)?;
 let rows = typed_prepared_rows(&result, &stmt)?;
@@ -220,14 +220,14 @@ public type StmtParam is
 | Модуль | Поверхня |
 |---|---|
 | `wire.frame` | `try_parse_packet` повертає `None`, доки кадр неповний. Для повного кадру `outcome.into_parts()` повертає пакет і кількість байтів, які треба спожити зі входу. `MysqlPacket.sequence()` і `payload()` відкривають порядковий байт і корисне навантаження. |
-| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, кодери параметрів для бінарного протоколу EXECUTE |
+| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, байти типів полів `MY_TYPE_*` та кодери параметрів для бінарного протоколу EXECUTE |
 | `wire.backend` | `parse_initial_handshake`, `parse_ok`, `parse_err`, `parse_auth_switch`, `parse_auth_more`, `parse_column_def`, `parse_stmt_prepare_ok`, `parse_binary_row`, `classify(payload, capabilities) -> ServerPacketKind` |
-| `wire.types` | Прапори можливостей (`CLIENT_*`), прапори стану (`STATUS_*`), опкоди `COM_*`, байти типів полів `MY_TYPE_*` |
+| `wire.types` | Прапори можливостей (`CAP_*`), прапори стану (`STATUS_*`), опкоди `COM_*`, `SPINDLE_CLIENT_FLAGS` |
 
-Декодер пакетів перевіряє мінімальну довжину заголовка перед зчитуванням його тега. Зіставляйте `MyFrameError.FeShort { wanted, available }` для урізаного заголовка. Коли тег належить іншому типу пакета, `MyFrameError.FeUnexpectedHeader { expected, actual }` містить обидва мережеві байти.
+Декодер пакетів перевіряє мінімальну довжину заголовка перед зчитуванням його тега (`MyFrameError` реалізує `Display`, `Debug`, `PartialEq` і `Eq`). Зіставляйте `MyFrameError.FeShort { wanted, available }` для урізаного заголовка. Коли тег належить іншому типу пакета, `MyFrameError.FeUnexpectedHeader { expected, actual }` містить обидва мережеві байти.
 
-Набір можливостей `SPINDLE_CLIENT_FLAGS` узгоджує:
-`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH | CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB | CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF | CLIENT_MULTI_RESULTS`.
+Набір можливостей `SPINDLE_CLIENT_FLAGS` узгоджує всі 11 прапорів:
+`CAP_PROTOCOL_41 | CAP_SECURE_CONNECTION | CAP_PLUGIN_AUTH | CAP_PLUGIN_AUTH_LENENC | CAP_CONNECT_WITH_DB | CAP_TRANSACTIONS | CAP_LONG_FLAG | CAP_DEPRECATE_EOF | CAP_MULTI_RESULTS | CAP_MULTI_STATEMENTS | CAP_LOCAL_FILES`.
 
 ## Потокове завантаження локального файлу (local infile) {#streaming-a-local-infile}
 

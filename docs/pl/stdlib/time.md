@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testy zgodności w interpreterze przechodzą dla duration_parse, system_time, rfc3339 oraz cron (stable); duration i julian mają pokrycie częściowe (partial); instant, stopwatch oraz mod posiadają niezweryfikowane zestawy testów w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/pl/docs/stdlib/time"
 ---
 
@@ -176,7 +176,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // `checked_div` already reports.
 ```
 
-Implementuje `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Implementuje `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Default`, `Clone`, `Copy`, `Hash`, `Debug` oraz `Display` (i udostępnia `public nanos: Int` oraz stałe skali jednostek `NANOS_PER_MICRO`, `NANOS_PER_MILLI`, `NANOS_PER_SEC`, `NANOS_PER_MIN`, `NANOS_PER_HOUR`, `MILLIS_PER_SEC`, `MICROS_PER_SEC`).
 Wszystkie czyste konstruktory `Duration`, akcesory jednostek, `is_zero()` oraz
 metody arytmetyczne `checked_*` / `saturating_*` są zadeklarowane jako `pure fn`,
 dzięki czemu komponują się bezpośrednio wewnątrz synchronicznych kombinatorów,
@@ -199,9 +199,12 @@ i.saturating_duration_since(earlier) -> Duration  // zero if i < earlier
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // comparison
 ```
+
+`Instant` implementuje `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Clone`, `Copy`,
+`Hash`, `Debug` oraz `Display` (a także `Sub<Instant, Output = Duration>`).
 
 Zamontuj `core.base.protocols.Ord`, aby porównywać dwie chwile za pomocą `cmp`. Dla
 `early = Instant.from_nanos(17)` oraz `late = Instant.from_nanos(43)`
@@ -426,7 +429,11 @@ niezależne od wielkości liter, tolerancja spacji zamiast `T`,
 ułamki o precyzji nanosekundowej (dopełniane lub przycinane do 9 cyfr),
 przesunięcie zachowywane przy parsowaniu i stosowane do przeliczenia `unix_seconds`
 na rzeczywisty czas UTC. Pola spoza zakresu są typowane jako
-`Rfc3339Error.OutOfRange`. Sekundy przestępne `:60` sprzed 2012 roku są
+`Rfc3339Error.OutOfRange`. `core.time.rfc3339` eksportuje również
+`format_utc_with_nanos`, `format_iso8601_basic`, `now_utc`, `add_seconds`
+oraz `diff_seconds`. `Rfc3339Time` wyprowadza `Eq`, `Clone` i `Debug`, a
+`Rfc3339Error` (`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`)
+implementuje `Display`, `Debug`, `PartialEq` oraz `Eq`. Sekundy przestępne `:60` sprzed 2012 roku są
 akceptowane podczas parsowania i sprowadzane do `:59` w wyniku sekund uniksowych.
 
 ## `cron` — ewaluator wyrażeń crontab {#cron-crontab-expression-evaluator}
@@ -497,8 +504,11 @@ Rozpoznawane są dwie gramatyki:
 | tygodnie | `w` | `1w` |
 
 Używane w plikach konfiguracyjnych (`timeout = "30s"`), flagach CLI (`--interval 5m`)
-oraz interfejsach harmonogramowania. Literówki są sygnalizowane jako `DurationParseError.UnknownUnit`
-zamiast cichego przyjmowania wartości domyślnej.
+oraz interfejsach harmonogramowania. Dane wejściowe dłuższe niż `MAX_DURATION_INPUT_BYTES` (`256`)
+są odrzucane przed parsowaniem. `DurationParseError`
+(`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`)
+implementuje `Display`, `Debug`, `PartialEq` oraz `Eq`; literówki są sygnalizowane jako
+`DurationParseError.UnknownUnit` zamiast cichego przyjmowania wartości domyślnej.
 
 ## `julian` — Dzień Juliański ↔ Unix / kalendarz gregoriański {#julian-julian-day-unix-gregorian}
 
@@ -518,6 +528,7 @@ postaci; korzystają z niej również obliczenia astronomiczne i efemerydalne.
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | Baza Zmodyfikowanego Dnia Juliańskiego (1858-11-17) |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | Całkowitoliczbowe skale doby (`SECS_PER_DAY_F`, `MILLIS_PER_DAY_F` dla `Float64`) |
 
 ### Interfejs konwersji {#conversion-surface}
 

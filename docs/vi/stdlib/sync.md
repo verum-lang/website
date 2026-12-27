@@ -13,7 +13,7 @@ status_defects:
     summary: "Quá trình biên dịch gốc có thể từ chối các lời gọi qua bộ khởi tạo tổng quát. Một lớp bao bọc chuyển tiếp tham chiếu tới bản ghi đã lưu trữ có thể thất bại khi bên gọi đọc một trường."
 locale: "vi"
 canonicalId: "stdlib/sync"
-canonicalSha256: "c2f323d7c1900249"
+canonicalSha256: "d4cc667ae03d24dd"
 slug: "/vi/docs/stdlib/sync"
 ---
 
@@ -38,7 +38,7 @@ và các giao thức đánh dấu `Send`/`Sync`.
 | `rwlock.vr` | Vòng 2 | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
 | `once.vr` | Vòng 2 | `Once`, `OnceState` (`New`/`InProgress`/`Done`/`Poisoned`), `OnceLock<T>` |
 | `semaphore.vr` | Vòng 2 | `Semaphore`, `SemaphoreGuard` |
-| `condvar.vr` | Vòng 2 | `Condvar`, `WaitTimeoutResult`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
+| `condvar.vr` | Vòng 2 | `Condvar`, `CondvarNotifyGuard`, `WaitTimeoutResult`, `producer_consumer_pair<T>` |
 | `barrier.vr` | Vòng 2 | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
 | `waitgroup.vr` | Vòng 2 | `WaitGroup` |
 | `mod.vr` | Vòng 2 | Tái xuất cấp cao nhất + triển khai giao thức đánh dấu `Send`/`Sync` + `prelude` |
@@ -124,7 +124,7 @@ type MemoryOrdering is Relaxed | Acquire | Release | AcqRel | SeqCst;
 type AtomicOrdering is MemoryOrdering;   // bí danh cho ngữ cảnh nguyên tử
 ```
 
-`MemoryOrdering` triển khai `name() -> Text` + `Display` + `Debug` + `Eq`
+`MemoryOrdering` triển khai `name() -> Text` + `Display` + `Debug` + `PartialEq` + `Eq`
 — hữu ích cho các khẳng định máy trạng thái:
 
 ```verum
@@ -135,8 +135,12 @@ assert_eq(o.name(), "Acquire");
 ### Các kiểu số nguyên nguyên tử {#atomic-integer-types}
 
 `AtomicInt`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64` và
-`AtomicBool` cung cấp các phép toán trên giá trị vô hướng. Các phép toán khả dụng
-phụ thuộc vào kiểu giá trị.
+`AtomicBool` cung cấp các phép toán trên giá trị vô hướng (tất cả đều triển khai `Default`
+và `Debug`; `AtomicPtr`, `SpinLock`, và `FutexLock` cũng triển khai
+`Default`). `AtomicBool` cung cấp `new`, `load`, `store`, `swap`,
+`compare_exchange`, `compare_exchange_weak`, và `get_mut` (không có các phương thức
+`fetch_*`); `AtomicInt` bổ sung thêm `increment(order)` và
+`decrement(order)`.
 
 ```verum
 A.new(value) -> A
@@ -147,7 +151,8 @@ a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
 a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // thao tác bit (fetch_xor trên AtomicU8)
+a.increment(order) / decrement(order)                   // AtomicInt
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // thao tác bit (fetch_xor chỉ có trên AtomicU8)
 a.fetch_max(value, order) / fetch_min                   // đơn điệu (AtomicInt)
 a.get_mut() -> &mut V                                   // truy cập duy nhất
 ```
@@ -275,11 +280,11 @@ Việc lấy khóa thành công trả về một guard. Việc lấy khóa bị 
 
 ## `Once` — khởi tạo một lần {#once-one-time-initialisation}
 
-`Once.call_once(f)` chạy một bộ khởi tạo đồng bộ duy nhất. Bên gọi đến trong lúc quá trình khởi tạo đang diễn ra sẽ chờ cho đến khi nó hoàn tất. Bên gọi thấy một `Once` đã hoàn thành sẽ trả về ngay lập tức. `state()` báo cáo `OnceState.New`, `InProgress`, `Done` hoặc `Poisoned`.
+`Once.call_once(f)` chạy một bộ khởi tạo đồng bộ duy nhất. Bên gọi đến trong lúc quá trình khởi tạo đang diễn ra sẽ chờ cho đến khi nó hoàn tất. Bên gọi thấy một `Once` đã hoàn thành sẽ trả về ngay lập tức. `state()` báo cáo `OnceState.New`, `InProgress`, `Done` hoặc `Poisoned`, và `is_completed()` báo cáo liệu quá trình khởi tạo đã hoàn tất hay chưa.
 
 Nếu bộ khởi tạo xảy ra panic, bên gọi nhận panic đó và một lần gọi `call_once` sau này sẽ báo cáo rằng ô nhớ đã bị nhiễm độc. `call_once_force` có thể tiếp quản một ô bị nhiễm độc và chạy bộ khởi tạo phục hồi. `try_call_once` cũng chấp nhận một bộ khởi tạo trả về `Result`. Việc trả về `Err(e)` sẽ truyền lỗi lại cho bên gọi và giữ ô ở trạng thái sẵn sàng cho một lần thử khác.
 
-`OnceLock<T>` lưu trữ giá trị do bộ khởi tạo thắng cuộc tạo ra. `get()` trả về `Maybe<&T>`. Dùng `get_or_init(f)` để mượn giá trị đã lưu hoặc khởi tạo nó trước. Khoản mượn phải kết thúc trước khi `take(&mut self)` di chuyển giá trị ra ngoài và làm cho khe sẵn sàng trở lại.
+`OnceLock<T>` lưu trữ giá trị do bộ khởi tạo thắng cuộc tạo ra (`is_initialized()` kiểm tra sự hiện diện mà không mượn). `get()` trả về `Maybe<&T>`. Dùng `get_or_init(f)` để mượn giá trị đã lưu hoặc khởi tạo nó trước. Khoản mượn phải kết thúc trước khi `take(&mut self)` di chuyển giá trị ra ngoài và làm cho khe sẵn sàng trở lại.
 
 ```verum
 mount core.sync.once.OnceLock;
@@ -317,6 +322,8 @@ sem.acquire_many(n) / try_acquire_many(n) -> Bool
 
 sem.release() / sem.release_many(n)
 sem.acquire_guard() -> SemaphoreGuard    // RAII
+sem.try_acquire_guard() -> Maybe<SemaphoreGuard>
+sem.acquire_many_guard(n) -> SemaphoreGuard
 
 sem.available_permits() -> Int           // giới hạn không âm
 sem.max_permits() -> Int
@@ -324,7 +331,7 @@ sem.add_permits(n)                       // tăng cả dung lượng LẪN số 
 sem.forget_permit()                      // giảm dung lượng vĩnh viễn
 ```
 
-`SemaphoreGuard` giải phóng các giấy phép đang giữ khi bị hủy (drop).
+`SemaphoreGuard` giải phóng các giấy phép đang giữ khi bị hủy (drop) (gọi `guard.forget()` để tiêu thụ guard mà không trả lại giấy phép).
 
 ### Lý do chọn thứ tự tránh bỏ lỡ đánh thức {#missed-wakeup-ordering-rationale}
 
@@ -352,7 +359,7 @@ cv.waiter_count() -> Int
 
 Một bên chờ chụp nhanh chuỗi 32-bit trong khi đang giữ mutex, giải phóng guard, và tạm dừng (park) nếu chuỗi vẫn khớp. Mỗi thông báo tăng chuỗi lên trước khi đánh thức các bên chờ. Điều này cũng bao quát trường hợp bên sản xuất giải phóng mutex vị từ trước khi thông báo. `wait_while` kiểm tra vị từ dưới mutex đã lấy lại sau mỗi lần thức dậy.
 
-`wait_timeout` trả về `LockResult<(MutexGuard<T>, Bool)>`: guard đã lấy lại được ghép trực tiếp với một cờ boolean hết thời gian chờ (`true` khi hết thời gian chờ, `false` khi được thông báo hoặc thức dậy giả). Thời lượng không dương yêu cầu lấy lại ngay lập tức. Một mutex bị nhiễm độc trả về `PoisonError<(MutexGuard<T>, Bool)>` mang theo cả guard lẫn cờ hết thời gian chờ.
+`wait_timeout` trả về `LockResult<(MutexGuard<T>, Bool)>`: guard đã lấy lại được ghép trực tiếp với một cờ boolean hết thời gian chờ (`true` khi hết thời gian chờ, `false` khi được thông báo hoặc thức dậy giả). Thời lượng không dương yêu cầu lấy lại ngay lập tức. Một mutex bị nhiễm độc trả về `PoisonError<(MutexGuard<T>, Bool)>` mang theo cả guard lẫn cờ hết thời gian chờ. `core.sync.condvar` cũng xuất khẩu `WaitTimeoutResult` (`WaitTimeoutResult.new(timed_out)`, `.timed_out() -> Bool`) và `CondvarNotifyGuard` (guard RAII tự động gọi `notify_one()` hoặc `notify_all()` khi bị hủy).
 
 Trình thông dịch so sánh chuỗi và đăng ký bên chờ dưới một khóa hàng đợi duy nhất. Đánh thức một địa chỉ rỗng trả về không. Lệnh phát quảng bá (broadcast) chỉ chạm tới các luồng đã đăng ký tại địa chỉ đó. Một hàm gọi lại `ThreadBuilder.spawn` gọi `Mutex.lock` hoặc `Condvar.notify_one` có thể bị từ chối vì trình biên dịch thiếu bằng chứng thuộc tính đồng bộ cho phương thức được nhập khẩu. Thao tác chặn gốc cũng phụ thuộc vào việc dọn dẹp guard và phần triển khai futex của nền tảng đích (chọn `__ulock_wait`/`__ulock_wake` của Darwin trên macOS và `SYS_futex` trực tiếp trên Linux thông qua kiểm tra target-triple). [Triển khai tạm dừng của trình thông dịch](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Triển khai futex gốc](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
@@ -436,6 +443,7 @@ for _ in 0..N {
 }
 latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
+latch.get_count() -> Int                  // triển khai Debug
 ```
 
 `wait_for_zero_timeout` lặp kiểm tra vị từ dưới mutex,
@@ -455,6 +463,7 @@ for item in items {
 }
 wg.wait();                                // chặn cho đến khi bộ đếm == 0
 wg.try_wait() -> Bool                     // không chặn
+wg.destroy();                             // giải phóng tường minh khe trong bảng handle
 ```
 
 ### Bảng xử lý của trình thông dịch Tầng 0 {#tier-0-interpreter-handle-table}
@@ -499,7 +508,8 @@ type Sync is protocol {};      // &T có thể được chia sẻ giữa các lu
 | kiểu nguyên thủy (`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`) | luôn luôn | luôn luôn |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
-| `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
+| `List<T>` | `T: Send` | `T: Send + Sync` |
+| `Set<T>` | `T: Hash + Eq + Send` | `T: Hash + Eq + Send + Sync` |
 | `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send` (khóa bảo đảm tính loại trừ lẫn nhau) |
 | `Maybe<T>` / `Result<T, E>` | mọi thành phần đều `Send` | mọi thành phần đều `Send + Sync` |

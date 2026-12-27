@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätstests bestehen für duration_parse, system_time, rfc3339 und cron (stable); duration und julian verfügen über partielle Abdeckung; instant, stopwatch und mod tragen Suiten mit Status unverified in INVENTORY.md."
 locale: "de"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/de/docs/stdlib/time"
 ---
 
@@ -175,7 +175,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // fehlschlagen, was `checked_div` bereits meldet.
 ```
 
-Implementiert `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Implementiert `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Default`, `Clone`, `Copy`, `Hash`, `Debug` und `Display` (und stellt `public nanos: Int` sowie die Einheitenskalen-Konstanten `NANOS_PER_MICRO`, `NANOS_PER_MILLI`, `NANOS_PER_SEC`, `NANOS_PER_MIN`, `NANOS_PER_HOUR`, `MILLIS_PER_SEC` und `MICROS_PER_SEC` bereit).
 Alle reinen `Duration`-Konstruktoren, Einheiten-Accessoren, `is_zero()` und
 `checked_*`- / `saturating_*`-Arithmetikmethoden sind als `pure fn`
 deklariert, sodass sie sich direkt innerhalb synchroner Kombinatoren wie
@@ -200,9 +200,12 @@ i.saturating_duration_since(earlier) -> Duration  // Null falls i < earlier
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // Vergleich
 ```
+
+`Instant` implementiert `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Clone`, `Copy`,
+`Hash`, `Debug` und `Display` (sowie `Sub<Instant, Output = Duration>`).
 
 Importieren Sie `core.base.protocols.Ord`, um zwei Zeitpunkte mit `cmp` zu
 vergleichen. Für `early = Instant.from_nanos(17)` und
@@ -422,10 +425,13 @@ Vollständige RFC-3339-Grammatik mit Datumsarithmetik nach Howard Hinnant
 Trennzeichen `T` / `Z` ohne Beachtung der Groß-/Kleinschreibung, Toleranz für
 Leerzeichen anstelle von `T`, nanosekundengenaue Bruchteile (auf 9 Stellen
 aufgefüllt bzw. gekürzt), Beibehaltung des Offsets beim Parsen und Verschiebung
-von `unix_seconds` in echte UTC. Felder außerhalb des zulässigen Bereichs
-werden als `Rfc3339Error.OutOfRange` typisiert. Schaltsekunden `:60` vor 2012
-werden beim Parsen akzeptiert und in der Unix-Sekunden-Ausgabe auf `:59`
-zusammengeführt.
+von `unix_seconds` in echte UTC. `core.time.rfc3339` exportiert außerdem
+`format_utc_with_nanos`, `format_iso8601_basic`, `now_utc`, `add_seconds`
+und `diff_seconds`. `Rfc3339Time` leitet `Eq`, `Clone` und `Debug` ab, und
+`Rfc3339Error` (`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`)
+implementiert `Display`, `Debug`, `PartialEq` und `Eq`. Schaltsekunden `:60`
+vor 2012 werden beim Parsen akzeptiert und in der Unix-Sekunden-Ausgabe auf
+`:59` zusammengeführt.
 
 ## `cron` — Auswerter für Crontab-Ausdrücke {#cron-crontab-expression-evaluator}
 
@@ -495,8 +501,11 @@ Zwei Grammatiken werden erkannt:
 | Wochen | `w` | `1w` |
 
 Verwendet in Konfigurationsdateien (`timeout = "30s"`), CLI-Flags
-(`--interval 5m`) und Scheduler-APIs. Tippfehler erscheinen als
-`DurationParseError.UnknownUnit`, statt stillschweigend einen Standardwert
+(`--interval 5m`) und Scheduler-APIs. Eingaben, die länger als
+`MAX_DURATION_INPUT_BYTES` (`256`) sind, werden vor dem Parsen abgewiesen.
+`DurationParseError` (`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`)
+implementiert `Display`, `Debug`, `PartialEq` und `Eq`; Tippfehler erscheinen
+als `DurationParseError.UnknownUnit`, statt stillschweigend einen Standardwert
 anzunehmen.
 
 ## `julian` — Julianisches Datum ↔ Unix / Gregorianisch {#julian-julian-day-unix-gregorian}
@@ -517,6 +526,7 @@ Astronomie- und Ephemeridenberechnungen nutzen sie ebenfalls.
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | Basis des Modifizierten Julianischen Datums (1858-11-17) |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | Ganzzahlige Tagesskalen (`SECS_PER_DAY_F`, `MILLIS_PER_DAY_F` für `Float64`) |
 
 ### Konvertierungsoberfläche {#conversion-surface}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les suites de conformité dans l’interpréteur couvrent List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList et ByteTrie ; BTree, TtlCache et AliasSampler sont regression-only, et Reservoir/Toposort/UnionFind restent unverified dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "df71ae498bde4c73"
+canonicalSha256: "ae30916c995985c2"
 slug: "/fr/docs/stdlib/collections"
 ---
 
@@ -138,8 +138,8 @@ Sur macOS, un client natif qui vérifie les étiquettes d’arêtes parallèles 
 
 | Fichier | Contenu |
 |---|---|
-| `list.vr` | `List<T>` + adaptateurs (`ListIter`, `Drain`, `Chunks`, `Windows`, …) |
-| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`, `OccupiedEntry`, `VacantEntry`, `MapIter`, `Keys`, `Values`, `Drain` |
+| `list.vr` | `List<T>` + adaptateurs (`ListIter`, `ListIterMut`, `IntoList`, `Drain`, `list`) |
+| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`, `OccupiedEntry`, `VacantEntry`, `MapIter`, `MapIterMut`, `MapIntoIter`, `MapKeys`, `MapValues`, `MapValuesMut`, `MapDrain` |
 | `set.vr` | `Set<T>` + `SetIter`, `SetDrain` |
 | `multiset.vr` | `Multiset<T>` (sac de hachage à multiplicités strictement positives) + `MultisetIter`, `MultisetDistinctIter` |
 | `deque.vr` | `Deque<T>` + `DequeIter`, `DequeDrain` |
@@ -283,7 +283,7 @@ Pour les allocations `List<Int>` et `Deque<Int>` adossées à des emplacements d
 | `xs.truncate(len)` |  |
 | `xs.extend(other)` | étendre à partir d’un itérateur |
 | `xs.retain(\|x\| pred(x))` | ne conserver que les éléments correspondants |
-| `xs.dedup()` | supprimer les doublons consécutifs (T: PartialEq) |
+| `xs.dedup()` | supprimer les doublons consécutifs (`T: Eq`) |
 | `xs.dedup_by(\|a, b\| same(a, b))` |  |
 | `xs.dedup_by_key(\|x\| key(x))` |  |
 | `xs.sort()` | T: Ord |
@@ -291,7 +291,7 @@ Pour les allocations `List<Int>` et `Deque<Int>` adossées à des emplacements d
 | `xs.sort_by_key(\|x\| key(x))` |  |
 | `xs.sort_unstable()` | T: Ord, plus rapide, non stable |
 | `xs.reverse()` |  |
-| `xs.fill(value)` | Emprunte la valeur et la clone une fois par élément. Exige `T: Clone`. |
+| `xs.fill(&value)` | Emprunte la valeur (`&T`) et la clone une fois par élément. Exige `T: Clone`. |
 | `xs.fill_with(\|\| make())` | Appelle le générateur une fois par élément. Une liste vide n’effectue aucun appel. |
 | `xs.resize(new_len, value)` | T: Clone |
 
@@ -345,7 +345,7 @@ xs.take_while(|x| *x < 3)  ->  []
 
 `split_first` lit une chaîne sans rapport depuis le tas. Les longueurs et les séparateurs sont justes d’un bout à l’autre, ce qui rend la chose invisible dans un test rapide : seuls les ÉLÉMENTS sont faux.
 
-**Pourquoi la coupure tombe-t-elle là ?** L’enregistrement déclaré de `List` et sa disposition à l’exécution divergent — l’environnement d’exécution conserve `len` à l’emplacement 0, et un corps de bibliothèque standard indexant à partir du champ pointeur de l’enregistrement résout un `Int` comme un pointeur. Les méthodes qui répondent correctement le font parce que l’interpréteur les INTERCEPTE avec une implémentation native, de sorte que leurs corps ne s’exécutent jamais. Il existe 41 interceptions de ce type contre 96 méthodes qui touchent le pointeur.
+**Pourquoi la coupure tombe-t-elle là ?** Bien que `List<T>` déclare `{ len: Int, cap: Int, ptr: *mut T }`, les corps de bibliothèque standard VBC de Niveau 0 qui indexent directement à partir du champ pointeur brut peuvent encore mal résoudre les éléments, tandis que les méthodes qui répondent correctement sont interceptées nativement par l’interpréteur de sorte que leurs corps ne s’exécutent jamais. Il existe 41 interceptions de ce type contre 96 méthodes qui touchent le pointeur.
 
 En attendant que cela soit corrigé, privilégiez les formes interceptées ci-dessus et vérifiez toute méthode renvoyant une liste dont vous dépendez en l’affichant une fois.
 :::
@@ -363,9 +363,10 @@ xs.iter().enumerate()     // paresseux
 ### Recherche {#searching}
 
 ```verum
-xs.contains(&value) -> Bool                 // T: PartialEq
-xs.position(|x| pred(x)) -> Maybe<Int>
-xs.rposition(|x| pred(x)) -> Maybe<Int>
+xs.contains(&value) -> Bool                    // T: Eq
+xs.position(&value) -> Maybe<Int>              // T: Eq
+xs.rposition(&value) -> Maybe<Int>             // T: Eq
+xs.position_by(|x| pred(x)) -> Maybe<Int>
 xs.binary_search(&value) -> Result<Int, Int>   // T: Ord
 xs.binary_search_by(|probe| cmp)
 xs.binary_search_by_key(&target, |x| key(x))
@@ -432,7 +433,7 @@ m.reserve(additional)      m.shrink_to_fit()
 
 ```verum
 m.get(key) -> Maybe<V>
-m.get_mut(&key) -> Maybe<&mut V>       // exige K: Clone
+m.get_mut(&key) -> Maybe<&mut V>
 m.get_key_value(&key) -> Maybe<(&K, &V)>
 m.contains_key(key) -> Bool
 m[key]                               // panique si absent
@@ -639,12 +640,20 @@ let diff: Set<Int>       = a.difference(&b);            // {1,2}
 ### Implémentations de protocoles {#protocol-implementations}
 
 ```verum
-implement<T: Hash + Eq + Clone>     Clone   for Set<T>;
-implement<T: Hash + Eq>             Default for Set<T>;
-implement<T: Hash + Eq>             Eq      for Set<T>;
-implement<T: Hash + Eq>             Hash    for Set<T>;  // indépendant de l’ordre
-implement<T: Hash + Eq + Debug>     Debug   for Set<T>;  // {a, b, c}
-implement<T: Hash + Eq + Display>   Display for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Clone>     Clone        for Set<T>;
+implement<T: Hash + Eq>             Default      for Set<T>;
+implement<T: Hash + Eq>             PartialEq    for Set<T>;
+implement<T: Hash + Eq>             Eq           for Set<T>;
+implement<T: Hash + Eq>             Hash         for Set<T>;  // indépendant de l’ordre
+implement<T: Hash + Eq + Debug>     Debug        for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Display>   Display      for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq>             IntoIterator for Set<T>;
+implement<T: Hash + Eq>             FromIterator<T> for Set<T>;
+implement<T: Hash + Eq>             Extend<T>    for Set<T>;
+implement<T: Hash + Eq>             From<List<T>> for Set<T>;
+implement<T: Hash + Eq>             Length       for Set<T>;
+// Plus les opérateurs ensemblistes sur &Set<T> : BitOr (|), BitAnd (&), Sub (-), BitXor (^)
+// et les affectations en place BitOrAssign, BitAndAssign, SubAssign, BitXorAssign.
 ```
 
 Les implémentations de `Eq` et `Hash` sont indépendantes de l’ordre — deux ensembles contenant les mêmes éléments mais insérés dans un ordre différent sont égaux et produisent le même hachage. L’implémentation délègue à la table `Map<T, ()>` sous-jacente, de sorte que la sémantique ensembliste découle gratuitement des invariants indépendants de l’ordre de la table.
@@ -753,9 +762,10 @@ m.mode() -> Maybe<&T>          // élément de plus grande multiplicité (égali
 ### Implémentations de protocoles {#protocol-implementations-1}
 
 ```verum
-implement<T: Hash + Eq + Clone> Clone for Multiset<T>;
-implement<T: Hash + Eq>         Eq    for Multiset<T>;   // chaque élément a la même multiplicité
-implement<T: Hash + Eq + Debug> Debug for Multiset<T>;   // Multiset {a×2, b×3}
+implement<T: Hash + Eq + Clone> Clone     for Multiset<T>;
+implement<T: Hash + Eq>         PartialEq for Multiset<T>;
+implement<T: Hash + Eq>         Eq        for Multiset<T>;   // chaque élément a la même multiplicité
+implement<T: Hash + Eq + Debug> Debug     for Multiset<T>;   // Multiset {a×2, b×3}
 ```
 
 L’égalité de multi-ensembles est structurelle — même support, même multiplicité par élément. Deux multi-ensembles ayant les mêmes éléments mais un ordre d’insertion différent sont égaux.
@@ -786,10 +796,14 @@ q.front_mut() / q.back_mut() -> Maybe<&mut T>
 
 q.get(i) / q.get_mut(i)   // 0 = avant
 q[i]                      // panique si hors bornes
-q.iter() / q.iter_mut() / q.into_iter() / q.drain(range)
+q.iter() / q.iter_mut() / q.into_iter() / q.drain()
 q.rotate_left(n)  q.rotate_right(n)
 q.clear()  q.retain(|x| pred(x))  q.extend(iter)
 ```
+
+`Deque<T>` implémente `Drop`, `Clone`, `IntoIterator`, `Default`, `Ord`,
+`Hash`, `PartialEq`, `Eq`, `Debug`, `Display`, `FromIterator`, `Extend`,
+`Index<Int>`, `IndexMut<Int>`, `From<List<T>>` et `Length`.
 
 À utiliser en FIFO (`push_back` + `pop_front`) ou en LIFO (`push_back` + `pop_back`).
 
@@ -879,7 +893,7 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | contraintes | protocole | type | |
 |---|---|---|---|
 | `implement<T: Ord>` | `IntoIterator` | `BinaryHeap<T>` |  |
-| `implement<T: Ord + Eq>` | `Eq` | `BinaryHeap<T>` | compare les éléments par ordre de priorité |
+| `implement<T: Ord + Eq>` | `PartialEq` / `Eq` | `BinaryHeap<T>` | compare les éléments par ordre de priorité |
 | `implement<T: Ord + Clone>` | `Clone` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Default` | `BinaryHeap<T>` |  |
 | `implement<T: Ord + Debug>` | `Debug` | `BinaryHeap<T>` |  |
@@ -887,6 +901,8 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | `implement<T: Ord + Hash>` | `Hash` | `BinaryHeap<T>` | hache les éléments par ordre croissant |
 | `implement<T: Ord>` | `FromIterator` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Extend` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `From<List<T>>` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `Length` | `BinaryHeap<T>` |  |
 
 L’égalité et le hachage classent les positions des éléments et laissent les tas intacts. Des tas ayant les mêmes éléments et les mêmes multiplicités sont égaux et produisent le même hachage quel que soit l’ordre d’insertion.
 
@@ -927,14 +943,14 @@ Ici `previous` vaut `Maybe.Some(34)`, `current` vaut `Maybe.Some(73)`, et `price
 | `.len()` |  |
 | `.is_empty()` |  |
 | `.insert(k, v) / .insert(v)` |  |
-| `.remove(&k) -> Maybe<V>` |  |
-| `.get(&k) / .get_mut(&k)` |  |
+| `.remove(&k) -> Maybe<V>` / `BTreeSet.remove(&v) -> Bool` | `BTreeSet.remove` exige `T: Clone` |
+| `.get(&k) -> Maybe<V>` / `BTreeSet.get(&v) -> Maybe<&T>` | `BTreeMap` fournit également `.get_mut(&k) -> Maybe<&mut V>` |
 | `.contains_key(&k) / .contains(&v)` |  |
 | `.iter()` | trié par ordre croissant |
 | `.keys() / .values() / .values_mut()` | table uniquement |
 | `.into_iter()` | consomme l’arbre et produit les entrées possédées |
-| `.drain()` | vide toutes les entrées |
-| `.retain(\|k, v\| pred) / \|v\| pred` |  |
+| `.drain()` | vide toutes les entrées (`K: Clone, V: Clone` sur la table ; `T: Clone` sur l’ensemble) |
+| `.retain(\|k, v\| pred) / \|v\| pred` | exige `Clone` sur les clés/valeurs conservées |
 | `.clear()` |  |
 
 ### Opérations ordonnées {#ordered-operations}
@@ -942,17 +958,19 @@ Ici `previous` vaut `Maybe.Some(34)`, `current` vaut `Maybe.Some(73)`, et `price
 ```verum
 m.first_key_value() -> Maybe<(&K, &V)>    // plus petite
 m.last_key_value()  -> Maybe<(&K, &V)>    // plus grande
-m.pop_first() -> Maybe<(K, V)>
-m.pop_last()  -> Maybe<(K, V)>
+m.pop_first() -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
+m.pop_last()  -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
 
 m.range(lo..hi)                  // itérateur sur la plage (références partagées)
 m.iter_mut()  m.values_mut()     // l’itération mutable porte sur toute la table
-m.split_off(&key) -> BTreeMap<K,V>   // scinde en deux moitiés
+m.split_off(&key) -> BTreeMap<K,V>   // scinde en deux moitiés (K: Clone, V: Clone)
 ```
 
 ### API d’entrée {#entry-api}
 
-Même forme que l’API d’entrée de `Map` (`or_insert`, `or_insert_with`, `and_modify`, `or_default`).
+Même forme que l’API d’entrée de `Map` (`or_insert`, `or_insert_with`,
+`and_modify`, `or_default`), avec `where K: Clone, V: Clone` sur les
+méthodes de mutation de `BTreeEntry`.
 
 ### Exemple — métriques par fenêtre {#example-windowed-metrics}
 
@@ -1004,14 +1022,14 @@ s.len()  s.is_empty()
 s.first() / s.last() / s.split_first() / s.split_last()
 s.iter() / s.iter_mut()
 s.chunks(n) / s.chunks_exact(n)
-s.windows(n)                     // glissante, taille n, WindowsIter
+s.windows(n)                     // glissante, taille n, Windows<T>
 s.split_at(i) -> (&[T], &[T])
 s.split(|x| pred(x))             // itérateur de sous-tranches
 s.partition_point(|x| pred(x))
 s.binary_search(&v)              // T: Ord
-s.contains(&v) -> Bool           // T: PartialEq
-s.starts_with(&prefix) / s.ends_with(&suffix)
-s.as_ptr() / s.as_mut_ptr() -> *const/mut T    // pont non sûr
+s.contains(&v) -> Bool           // T: Eq
+s.starts_with(prefix) / s.ends_with(suffix)     // prefix/suffix: &[T]
+s.as_ptr() -> &unsafe T          // pont non sûr (pas de as_mut_ptr sur [T])
 ```
 
 `List<T>.as_slice()` et `List<T>.as_mut_slice()` vous fournissent `&[T]` / `&mut [T]` pour l’interopérabilité avec les fonctions acceptant des tranches.

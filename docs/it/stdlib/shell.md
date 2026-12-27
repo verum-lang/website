@@ -7,7 +7,7 @@ status_detail: "I test di conformità dell'interprete coprono core-tests/shell/e
 slug: "/it/docs/stdlib/shell"
 locale: "it"
 canonicalId: "stdlib/shell"
-canonicalSha256: "0bc95e8498cf39ab"
+canonicalSha256: "86e93decf5e84082"
 ---
 
 # `core.shell` — scripting di shell tipizzato {#core-shell-typed-shell-scripting}
@@ -59,7 +59,7 @@ async fn main() -> Result<(), ShellError> {
 | `core.shell.command` | `ShellCommand` (il tipo valore dei letterali `sh#"..."`) |
 | `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
-| `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
+| `core.shell.result` | `ShellResult`, `ShellError` (riesportati da `core.shell.*`); monta `ExitStatus` e `ShellLinesIter` direttamente da `core.shell.result` |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
 | `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
@@ -92,7 +92,7 @@ I dispatcher standard risolvono il `ShellContext` attivo dallo stack dei contest
 | `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | Esegue il testo del comando tramite `<shell> -c`; cattura stdout, stderr e stato di uscita. Gli errori di dispatch producono un risultato sintetico con codice di uscita `255`. |
 | `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | Esegue il testo del comando tramite `<shell> -c`; fa emergere gli errori di dispatch come `Result.Err`. Un processo figlio completato conserva il proprio stato di uscita (chiama `.ok()?` per rifiutare uscite diverse da zero). |
 | `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | Esecuzione diretta passando `args: List<Text>` senza interpretazione della shell. |
-| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Esecuzione di shell annullabile; invia `SIGTERM` e dopo `grace` (`0` usa il valore predefinito di 5 s) invia `SIGKILL`. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Esecuzione di shell annullabile; invia `SIGTERM` e dopo `grace: Duration` (`Duration.zero()` usa il valore predefinito di 5 s) invia `SIGKILL`. |
 | `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Esecuzione diretta annullabile con identica terminazione a finestra di grazia. |
 
 ### `ShellResult` e `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
@@ -151,7 +151,7 @@ Costruttori di `ShellRetryPolicy`: `simple(max)` (jitter completo esponenziale 1
 
 | Tipo / Funzione | Superficie | Ruolo |
 | --- | --- | --- |
-| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell`; `default_flavour()` (`Posix` su Linux/macOS, `Cmd` su Windows) | Seleziona le regole di quoting della shell target |
+| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell` (`Clone`, `PartialEq`, `Eq`, `Debug`); `default_flavour()` (`Posix` su Linux/macOS, `Cmd` su Windows) | Seleziona le regole di quoting della shell target |
 | `ShellEscape` | Protocollo con `fn shell_quote(&self, flavour: ShellFlavour) -> Text`. Impl integrate: `Text`, `Int`, `Bool`, `&T`, `List<T>` (unite da spazi), `Maybe<T>` (`""` su `None`), `ShellRaw`. | Vincolo richiesto per `${expr}` in `sh#"..."` |
 | `ShellRaw` | `ShellRaw.new(s: Text)` (`@unsafe_required`) | Opt-out letterale senza quoting alla base di `$unsafe{...}` |
 | `Escaper` | `quote_for(&s, flavour)`, `posix(&s)`, `posix_safe_unquoted(&s)`, `single_quote(&s)`, `fish(&s)`, `powershell(&s)`, `cmd_exe(&s)` | Quoting puro a singolo passaggio per dialetto |
@@ -163,14 +163,14 @@ Costruttori di `ShellRetryPolicy`: `simple(max)` (jitter completo esponenziale 1
 ```verum
 let pipe = pipeline()
     .with_command("cat metrics.txt")
-    .with_filter(|line| !line.starts_with("#"))
+    .with_filter(|line| !line.starts_with(&"#"))
     .with_map(|line| line.trim().to_text())
     .with_take(10);
 
 let result = pipe.run().await?;
 ```
 
-`pipeline()` restituisce una `Pipeline<Text, Text>` che esegue stadi `Command` e stadi di riga (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) intercalati nell'esatto ordine di dichiarazione. Gli stadi `Command` contigui si uniscono con pipe di shell; gli stadi di riga vengono eseguiti nella posizione dichiarata e inviano in streaming il loro output trasformato nello stdin di qualsiasi comando successivo con gestione non bloccante della contropressione, gestione dell'uscita anticipata (broken pipe) e supporto alla cancellazione. Le pipeline composte solo da comandi vengono eseguite direttamente e preservano invariati stato di uscita, stderr e byte grezzi.
+`pipeline()` restituisce una `Pipeline<Text, Text>` (`len(&self) -> Int` riporta il numero di stadi) che esegue stadi `Command` e stadi di riga (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) intercalati nell'esatto ordine di dichiarazione. Gli stadi `Command` contigui si uniscono con pipe di shell; gli stadi di riga vengono eseguiti nella posizione dichiarata e inviano in streaming il loro output trasformato nello stdin di qualsiasi comando successivo con gestione non bloccante della contropressione, gestione dell'uscita anticipata (broken pipe) e supporto alla cancellazione. Le pipeline composte solo da comandi vengono eseguite direttamente e preservano invariati stato di uscita, stderr e byte grezzi.
 
 Esegui le pipeline con `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)` o `run_with_cancel_in(&ctx, &token, grace)` — preservando i permessi del `ShellContext` attivo o esplicito e i confini dell'ambiente in ogni stadio.
 
@@ -299,7 +299,7 @@ Alternative pure in-process all'avvio di `grep`, `sed`, `awk`, `sort`, `uniq` e 
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Sostituzione letterale per ciascuna riga |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Estrazione di campi con indice base 0 per spazi bianchi o separatore esplicito (`""` se assente) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Ordinamento lessicografico e deduplicazione consecutiva |
-| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | Conteggio di righe, parole e byte |
+| `wc` / `Counts` | `(&Text) -> Counts` *(campi privati `lines`, `words`, `bytes`)* | Conteggio di righe, parole e byte |
 | `column_format` | `(&List<List<Text>>) -> Text` | Formattatore tabellare con spaziatura automatica alla larghezza |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Wrapper trasduttori compatibili con le pipeline |
 
@@ -312,7 +312,7 @@ Alternative pure in-process all'avvio di `grep`, `sed`, `awk`, `sort`, `uniq` e 
 | `ShellFd` | `from_file(File)`, `unsafe from_raw(Int)`, `as_raw()`, `close()`, `is_closed()` | Chiude il descrittore `File` sottostante |
 | `TempFile` | `new()`, `new_in(&PathBuf)`, `path()`, `file()`, `persist() -> PathBuf` | Chiude l'handle ed elimina il file salvo `persist()` |
 | `FileLock` | `lock_exclusive(&Path)`, `lock_shared(&Path)`, `try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`, `release()`; `LockKind` (`Shared`, `Exclusive`) | Rilascia il lock consultivo sull'intero file e chiude il file |
-| `SharedFd` | `new(ShellFd)`, `clone()`, `as_raw()`, `is_unique()` | Chiude il descrittore quando viene rilasciato l'ultimo clone |
+| `SharedFd` | `new(ShellFd)`, metodo inerente `clone(&self) -> SharedFd` (non il protocollo `Clone`), `as_raw()`, `is_unique()` | Chiude il descrittore quando viene rilasciato l'ultimo clone |
 
 ```verum
 {
@@ -410,7 +410,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
     // Dispatch esplicito del contesto (nessun sottoprocesso avviato):
     let status = sh_check_in(&ctx, &"git status").await?.ok()?;
-    assert(status.stdout().contains("On branch main"));
+    assert(status.stdout().contains(&"On branch main"));
 
     // Oppure installalo sullo stack ambientale con ambito così gli helper annidati ereditano il mock:
     let _guard = ShellContextGuard.enter(ctx);
@@ -438,7 +438,7 @@ Chiama `background(command)` o `background_with_grace(command, grace)` all'inter
 
 ### Streaming limitato di righe (`core.shell.stream`) {#bounded-line-streaming-core-shell-stream}
 
-`stream_lines_bounded(&command, config).await` restituisce un `LineStream` (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, metodi `collect()` e `for_each(f)`). `StreamConfig.default()` imposta `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB`; i preset `StreamConfig.lossy(cap)` (`DropOldest`) e `StreamConfig.sampled(cap, interval)` (`Sample(interval)`) più `OverflowPolicy.DropNewest` e `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` controllano la backpressure. `stream_lines(&command)` avvolge tutto ciò come generatore asincrono con `max_memory = 0`.
+`stream_lines_bounded(&command, config).await` restituisce un `LineStream` (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, metodi `collect()` e `for_each(f)`). `StreamConfig` mantiene i propri campi privati; `StreamConfig.default()` imposta `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB`; i preset `StreamConfig.lossy(cap)` (`DropOldest`) e `StreamConfig.sampled(cap, interval)` (`Sample(interval)`) più `OverflowPolicy.DropNewest` e `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` controllano la backpressure. `stream_lines(&command)` avvolge tutto ciò come generatore asincrono con `max_memory = 0`.
 
 ## Prompt interattivi, avanzamento e segnali (`interactive`, `progress`, `signal`) {#interactive-prompts-progress-and-signals-interactive-progress-signal}
 
@@ -484,7 +484,7 @@ Chiama `background(command)` o `background_with_grace(command, grace)` all'inter
 | `PortNumber` | `parse(n)` — intero in `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — nome host RFC-1123, ≤ 253 caratteri | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 caratteri minuscoli/cifre/punti/trattini, nessun `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — combina `KubeName`, `SemVerRef`, `KubeNamespace`, percorso `.yaml`/`.yml` e `PortNumber` | Campi del record |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — combina `KubeName`, `SemVerRef`, `KubeNamespace`, percorso `.yaml`/`.yml` e `timeout: PortNumber` | Campi privati |
 
 ## Helper per script (`core.shell.script`) {#script}
 

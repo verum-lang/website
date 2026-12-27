@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal adalah modul terlemah dalam pohon — negasi pada penerima bilangan bulat tidak terkirim (dispatch), dan kegagalan di hilirnya berasal dari hal tersebut. bigint sudah lengkap."
 locale: "id"
 canonicalId: "stdlib/text"
-canonicalSha256: "7869f8849c9e2082"
+canonicalSha256: "144ee718cd197243"
 slug: "/id/docs/stdlib/text"
 ---
 
@@ -207,14 +207,15 @@ memisahkan berkas besar menjadi baris-baris memakan biaya alokasi berkas tersebu
 Penerimanya adalah `&self` dan tetap dipinjam selama masa hidup iterator;
 ITEM-nyalah yang dimiliki.
 
-Keempat tipe iterator mengimplementasikan `Iterator`, `IntoIterator`, dan
-`FusedIterator`.
+Keempat tipe iterator inti (`Chars`, `ByteIter`, `CharIndices`, `Lines`)
+mengimplementasikan `Iterator`, `IntoIterator`, dan `FusedIterator`;
+`TextMatches` dan `TextMatchIndices` mengimplementasikan `Iterator` dan `IntoIterator`.
 
 ### Pengirisan {#slicing}
 
 ```verum
 s.slice(start_byte, end_byte) -> Text          // rentang byte
-s.substring(start_char, end_char) -> Text      // rentang char
+s.substring(start_byte, end_byte) -> Text      // rentang byte (mendelegasikan ke slice)
 s.split_at(mid: Int) -> (Text, Text)           // pisah byte
 ```
 
@@ -408,10 +409,9 @@ melampaui ambang luapan dibulatkan ke tak terhingga bertanda.
 `"  +.75tail".to_float()` mengembalikan `0.75`. Masukan yang sama menghasilkan
 `ParseError` dengan `parse_float()`.
 
-`FromStr` diimplementasikan untuk setiap primitif: `Int`, `Int8`, `Int16`,
-`Int32`, `Int64`, `Int128`, `UInt8`, `UInt16`, `UInt32`, `UInt64`,
-`UInt128`, `ISize`, `USize`, `Float`, `Float32`, `Float64`, `Bool`,
-serta `Text` itu sendiri.
+`FromStr` diimplementasikan untuk `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
+`UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
+`Bool`, dan `Text` itu sendiri.
 
 ### Pembangunan (inkremental) {#building-incremental}
 
@@ -427,7 +427,7 @@ s += "!";                                      // melalui AddAssign
 
 ### Jebakan umum {#pitfalls}
 
-- **indeks byte ≠ indeks char** — `s.find("…") -> Maybe<Int>` mengembalikan
+- **indeks byte ≠ indeks char** — `s.find(&"…") -> Maybe<Int>` mengembalikan
   offset byte. Mengiris berdasarkan offset char memerlukan `byte_index_of_char`
   atau `char_indices()`.
 - **Penyimpanan literal berbagi pakai** — `truncate` membuat penyimpanan milik sendiri sebelum
@@ -441,9 +441,9 @@ s += "!";                                      // melalui AddAssign
 ### Tipe galat {#error-types}
 
 ```verum
-public type Utf8Error  is { valid_up_to: Int };       // mengimplementasikan Display, Debug, Eq
-public type Utf16Error is { index: Int };             // mengimplementasikan Display, Debug, Eq
-public type ParseError is { message: Text };          // mengimplementasikan Display, Debug, Eq
+public type Utf8Error  is { public valid_up_to: Int }; // mengimplementasikan Display, Debug, Eq
+public type Utf16Error is { index: Int };              // mengimplementasikan Display, Debug, Eq
+public type ParseError is { public message: Text };    // mengimplementasikan Display, Debug, Eq
 ```
 
 ---
@@ -606,7 +606,7 @@ f"{name:.5}"       // potong hingga 5 karakter
 ### `WriteError` & `WriteErrorKind` {#writeerror-writeerrorkind}
 
 ```verum
-public type WriteError      is { kind: WriteErrorKind };
+public type WriteError      is { public kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
 implement WriteError {
@@ -629,13 +629,13 @@ public type Sign is Minus | Plus | Space;                 // bawaan Minus
 
 ```verum
 public type FormatSpec is {
-    fill: Char,
-    align: TextAlignment,
-    sign: Sign,
-    width: Maybe<Int>,
-    precision: Maybe<Int>,
-    alternate: Bool,
-    format_type: Maybe<Char>,
+    public fill: Char,
+    public align: TextAlignment,
+    public sign: Sign,
+    public width: Maybe<Int>,
+    public precision: Maybe<Int>,
+    public alternate: Bool,
+    public format_type: Maybe<Char>,
 };
 ```
 
@@ -872,6 +872,7 @@ TextBuilder.default()                      -> TextBuilder
 
 b.push(text: &Text)                        // &mut self
 b.push_char(ch: Char)
+b.push_byte(b: Byte)
 b.push_line(text: &Text)                   // menambahkan text + '\n'
 b.clear()
 b.len()       -> Int
@@ -927,10 +928,10 @@ Lima submodul di bawah `core.text.numeric` (lihat [`core.text.numeric`](./decima
 
 | Modul | Tipe | Tujuan |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Presisi tetap (skala 0..=18, koefisien `Int` bertanda 64-bit). Kodek PG `NUMERIC`. Beban kerja finansial. |
-| `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Bilangan bulat bertanda presisi sembarang (potongan basis `10^9`, little-endian). |
-| `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Saudara dari Decimal dengan koefisien BigInt. Skala hingga 1024. |
-| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | Aritmetika rasional eksak dalam bentuk tereduksi kanonis (GCD Euklides). |
+| `decimal` | `Decimal` *(bidang privat `coefficient`, `scale`)* | Presisi tetap (skala 0..=18, koefisien `Int` bertanda 64-bit). Kodek PG `NUMERIC`. Beban kerja finansial. |
+| `bigint` | `BigInt { public sign: Bool, public digits: List<Int> }` | Bilangan bulat bertanda presisi sembarang (potongan basis `10^9`, little-endian). |
+| `bigdecimal` | `BigDecimal` *(bidang privat `coefficient`, `scale`)* | Saudara dari Decimal dengan koefisien BigInt. Skala hingga 1024. |
+| `rational` | `Rational` *(bidang privat `numerator`, `denominator`)* | Aritmetika rasional eksak dalam bentuk tereduksi kanonis (GCD Euklides). |
 | `modular` | (fungsi bebas) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
 
 Cakupan protokol standar di seluruh `core.text.numeric`:

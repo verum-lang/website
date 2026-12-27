@@ -6,7 +6,7 @@ status: partial
 status_detail: "식별자, 속성, 컨텍스트, 리소스, 스팬, 샘플러, 익스포터, 프로세서 및 종단 간 전달 파이프라인에 대한 인터프리터 적합성 스위트가 통과합니다. 사용자 정의 프로토콜 객체 단계, 배치 워커 런타임 경로 및 전체 네이티브 AOT 동등성은 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "979e6a0247d478d9"
+canonicalSha256: "5c39348b051a4c20"
 slug: "/ko/docs/stdlib/tracing"
 ---
 
@@ -16,7 +16,7 @@ slug: "/ko/docs/stdlib/tracing"
 
 `core.tracing`은 Verum의 OpenTelemetry 호환 추적 기반 계층을 제공합니다: 128비트/64비트 식별자, W3C Trace Context 전파, 라이브 `Span` 핸들, 헤드 기반 샘플러, 동기 및 배치 프로세서, 내장 익스포터(`NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`), 그리고 `core.context.standard.Tracer`용 프로덕션 `TracingTracer` 프로바이더를 포함합니다.
 
-이 모듈은 계측 코드가 다루는 **API**(`Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`)와 `TracerProvider`로 구성되는 **SDK**(샘플러 → 프로세서 → 익스포터 파이프라인)를 분리합니다. 파이프라인 단계들은 닫힌 핸들 열거형(`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, `TracerHandle`)을 통해 정적으로 디스패치되며, 각 열거형은 사용자 프로토콜 구현을 위한 `*Custom` 탈출 배리언트를 가집니다([제한 사항](#current-limitations) 참조).
+이 모듈은 계측 코드가 다루는 **API**(`Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`)와 `TracerProvider`로 구성되는 **SDK**(샘플러 → 프로세서 → 익스포터 파이프라인)를 분리합니다. 파이프라인 단계들은 닫힌 핸들 열거형(`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, 및 `TracerHandle`)을 통해 정적으로 디스패치되며, 앞의 네 가지는 사용자 프로토콜 구현을 위한 `*Custom` 탈출 배리언트를 가지고([제한 사항](#current-limitations) 참조), `TracerHandle`은 `ThSdk(Shared<SdkTracer>)`와 `ThNoop(NoopTracer)` 사이에서 디스패치됩니다.
 
 ## 명세 준수 {#spec-alignment}
 
@@ -101,7 +101,7 @@ let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 | `NoopExporter` | `ExporterHandle.noop()` | 최소 오버헤드가 필요한 프로덕션 벤치마크 또는 텔레메트리 비활성화 |
 | `StdoutExporter` | `ExporterHandle.stdout()` | 로컬 CLI 개발 및 컨테이너 로그 수집기 |
 | `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | 내보낸 `SpanData`를 정확히 단언하는 단위 및 통합 테스트 |
-| `FileExporter` | `ExporterHandle.file(exporter)` | 로컬 JSONL/로그 파일로의 오프라인 트레이스 캡처 |
+| `FileExporter` | `ExporterHandle.file(path)` | 로컬 JSONL/로그 파일로의 오프라인 트레이스 캡처 |
 - 어떤 프로바이더도 설치되기 전에 `global_tracer_provider()`는 새 no-op 프로바이더를 반환합니다. 프로세서가 0개인 프로바이더는 유효한 부모 컨텍스트를 계속 전파하는 `NoopTracer` 핸들을 생성합니다.
 - `ProcessorHandle.batch(...)`와 `ProcessorHandle.batch_with(...)`는 `spawn_detached`로 백그라운드 워커를 생성하므로 활성 비동기 런타임이 필요합니다. `ProcessorHandle.simple(...)`은 동기식입니다.
 
@@ -149,7 +149,7 @@ public type SpanContext is {
 
 `AttributeValue`는 8가지 OpenTelemetry 값 배리언트(`Text(Text)`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `TextArray(List<Text>)`, `BoolArray(List<Bool>)`, `IntArray(List<Int>)`, `FloatArray(List<Float>)`)를 다루며, `.kind() -> AttributeKind`(`KText` .. `KFloatArray`)와 값 기반 `Eq`를 제공합니다.
 
-`AttributeSet`(`new`, `with_capacity`, `len`, `is_empty`, `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`, `clone()`)은 삽입 순서를 보존합니다(동등성은 순서에 민감합니다). `set`은 기존 키를 제자리에서 교체하며, `ATTRIBUTE_COUNT_LIMIT`(`128`)개 항목에 도달하면 계측이 추적 대상 요청을 실패시키지 않도록 삽입을 조용히 버리고 `false`를 반환합니다.
+`AttributeSet`(`new`, `with_capacity`, `len`, `is_empty`, `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`, `clone()`)은 삽입 순서를 보존하며 `PartialEq`와 `Eq`를 구현합니다(순서에 민감). `set`은 기존 키를 제자리에서 교체하며, `ATTRIBUTE_COUNT_LIMIT`(`128`)개 항목에 도달하면 계측이 추적 대상 요청을 실패시키지 않도록 삽입을 조용히 버리고 `false`를 반환합니다.
 
 `Resource`는 모든 스팬에 공유 프로세스 전역 속성을 부착합니다:
 
@@ -212,7 +212,7 @@ span.end();
 주요 수명주기 보장 사항:
 
 - 샘플링에서 제외된(`SamplingDecision.Drop`) 스팬은 아웃바운드 `traceparent` 헤더가 트레이스 연속성을 보존하도록 유효한 `SpanContext`를 담은 비기록 `Span`을 반환합니다.
-- `Span.clone()`은 동일한 기록 및 완료 상태를 공유합니다. `context()`와 `is_recording()`은 락프리입니다.
+- `Span.clone()`은 동일한 기록 및 완료 상태를 공유하며, `Span`은 `Display`와 `Debug`를 구현합니다. `context()`와 `is_recording()`은 락프리입니다.
 - 상한은 조용히 강제됩니다: `ATTRIBUTE_COUNT_LIMIT`(128), `SPAN_EVENT_LIMIT`(128), `SPAN_LINK_LIMIT`(128).
 - `end()`와 `end_at(instant)`는 멱등적입니다: 첫 번째 호출이 락 아래에서 스팬을 봉인하고, 프로세서에 불변 `SpanData`를 전달하기 전에 락을 해제합니다. 이후의 변경 및 `end()` 호출은 no-op입니다.
 - `SpanData`는 `name()`, `context()`, `parent_span_id()`, `kind()`, `start_time()`, `start_system_time()`, `end_time()`, `duration()`, `end_system_time()`, `attributes()`, `events()`, `links()`, `status()`, `resource()`, `instrumentation_scope()` 및 `instrumentation_version()`에 대한 소유된 접근자를 노출합니다.
@@ -332,10 +332,10 @@ fn main() {
 | 메서드 | 시그니처 | 동작 |
 | --- | --- | --- |
 | `new` | `fn(name: Text, version: Text) -> TracingTracer` | 빈 열린 스팬 스택을 가지고 전역 프로바이더로부터 명명된 `TracerHandle` 해석 |
-| `start_span` | `fn(&mut self, name: Text) -> Span` | 가장 안쪽의 열린 스팬을 자동으로 부모로 삼아(스택이 비어 있으면 새 루트) 스팬을 시작하고 LIFO 스택에 푸시 |
-| `end_span` | `fn(&mut self, span: Span)` | `span.end()`를 호출하고 `span.context().span_id()`와 일치하는 가장 안쪽 스택 항목을 제거(순서를 벗어난 종료는 안쪽 스팬을 열린 상태로 유지) |
-| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | 가장 안쪽의 열린 스팬에 `Text` 속성 설정 |
-| `add_event` | `fn(&mut self, name: Text)` | 가장 안쪽의 열린 스팬에 타임스탬프가 찍힌 이벤트 추가 |
+| `start_span` | `fn(&self, name: Text) -> Span` | 가장 안쪽의 열린 스팬을 자동으로 부모로 삼아(스택이 비어 있으면 새 루트) 스팬을 시작하고 내부 가변 LIFO 스택에 푸시 |
+| `end_span` | `fn(&self, span: Span)` | `span.end()`를 호출하고 `span.context().span_id()`와 일치하는 가장 안쪽 스택 항목을 제거(순서를 벗어난 종료는 안쪽 스팬을 열린 상태로 유지) |
+| `add_attribute` | `fn(&self, key: Text, value: Text)` | 가장 안쪽의 열린 스팬에 `Text` 속성 설정 |
+| `add_event` | `fn(&self, name: Text)` | 가장 안쪽의 열린 스팬에 타임스탬프가 찍힌 이벤트 추가 |
 | `current_trace_id` | `fn(&self) -> Maybe<Text>` | 가장 안쪽의 열린 스팬의 32자리 16진수 W3C 트레이스 ID 반환, 없으면 `Maybe.None` |
 
 ## 상한 및 성능 예산 {#limits-and-performance-budgets}

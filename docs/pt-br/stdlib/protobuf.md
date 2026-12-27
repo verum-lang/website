@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire é stable no interpretador e core-tests/protobuf/error possui cobertura regression-only; a paridade AOT nativa completa permanece rastreada."
 locale: "pt-br"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/pt-br/docs/stdlib/protobuf"
 ---
 
@@ -211,8 +211,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -223,8 +223,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(nenhuma)* | A entrada terminou no meio de uma tag, de um varint ou de um campo fixo. |
 | `VarintOverflow` | *(nenhuma)* | O varint excedeu 10 bytes ou carregou bits altos inválidos no 10º byte. |
 | `InvalidWireType` | `(UInt8)` | Os 3 bits inferiores da tag estavam fora de `{0, 1, 2, 3, 4, 5}` (especificamente `6` ou `7`). |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(escopo de pacote `public(in super)`)* | A carga útil delimitada por comprimento ultrapassa os bytes restantes do buffer. |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(escopo de pacote `public(in super)`)* | O comprimento declarado excede `MAX_LENGTH_DELIM` (32 MiB) ou `Int.MAX`. |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | A carga útil delimitada por comprimento ultrapassa os bytes restantes do buffer. |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | O comprimento declarado excede `MAX_LENGTH_DELIM` (32 MiB) ou `Int.MAX`. |
 | `InvalidUtf8` | *(nenhuma)* | `read_string` encontrou bytes UTF-8 inválidos. |
 | `InvalidFieldNumber` | `(UInt64)` | A tag decodificou para o número de campo reservado `0`. |
 | `UnsupportedGroup` | *(nenhuma)* | Tipo de transmissão de grupo descontinuado do proto2 `3` ou `4`. |

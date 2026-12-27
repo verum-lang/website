@@ -171,7 +171,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // `checked_div` already reports.
 ```
 
-Implements `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Implements `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Default`, `Clone`, `Copy`, `Hash`, `Debug`, and `Display` (and exposes `public nanos: Int` plus unit-scale constants `NANOS_PER_MICRO`, `NANOS_PER_MILLI`, `NANOS_PER_SEC`, `NANOS_PER_MIN`, `NANOS_PER_HOUR`, `MILLIS_PER_SEC`, `MICROS_PER_SEC`).
 All pure `Duration` constructors, unit accessors, `is_zero()`, and
 `checked_*` / `saturating_*` arithmetic methods are declared `pure fn`, so
 they compose directly inside synchronous combinators such as
@@ -194,10 +194,12 @@ i.saturating_duration_since(earlier) -> Duration  // zero if i < earlier
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // comparison
 ```
 
+`Instant` implements `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Clone`, `Copy`,
+`Hash`, `Debug`, and `Display` (plus `Sub<Instant, Output = Duration>`).
 Mount `core.base.protocols.Ord` to compare two instants with `cmp`. For
 `early = Instant.from_nanos(17)` and `late = Instant.from_nanos(43)`,
 `early.cmp(&late)` returns `Ordering.Less`. Swapping the arguments returns
@@ -411,8 +413,11 @@ arithmetic (no external math-intrinsic dependency). Case-
 insensitive `T` / `Z` separators, space-for-`T` tolerance,
 nanosecond-precision fractions (padded/truncated to 9 digits),
 offset preserved on parse and applied to shift `unix_seconds`
-into true UTC. Out-of-range fields typed as
-`Rfc3339Error.OutOfRange`. Pre-2012 `:60` leap seconds
+into true UTC. `core.time.rfc3339` also exports `format_utc_with_nanos`,
+`format_iso8601_basic`, `now_utc`, `add_seconds`, and `diff_seconds`.
+`Rfc3339Time` derives `Eq`, `Clone`, and `Debug`, and `Rfc3339Error`
+(`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`) implements
+`Display`, `Debug`, `PartialEq`, and `Eq`. Pre-2012 `:60` leap seconds
 accepted on parse, collapsed to `:59` in the unix-seconds output.
 
 ## `cron` — crontab expression evaluator
@@ -483,8 +488,11 @@ Two grammars recognised:
 | weeks | `w` | `1w` |
 
 Used in config files (`timeout = "30s"`), CLI flags (`--interval 5m`),
-and scheduler APIs. Typos surface as `DurationParseError.UnknownUnit`
-rather than silently defaulting.
+and scheduler APIs. Inputs longer than `MAX_DURATION_INPUT_BYTES` (`256`)
+are rejected before parsing. `DurationParseError`
+(`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`)
+implements `Display`, `Debug`, `PartialEq`, and `Eq`; typos surface as
+`DurationParseError.UnknownUnit` rather than silently defaulting.
 
 ## `julian` — Julian Day ↔ Unix / Gregorian
 
@@ -504,6 +512,7 @@ form; astronomy and ephemeris computations use it too.
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | Modified Julian Day base (1858-11-17) |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | Integer day scales (`SECS_PER_DAY_F`, `MILLIS_PER_DAY_F` for `Float64`) |
 
 ### Conversion surface
 

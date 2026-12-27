@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testes de conformidade do interpretador passam para duration_parse, system_time, rfc3339 e cron (stable); duration e julian possuem cobertura partial; instant, stopwatch e mod possuem suítes unverified em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/pt-br/docs/stdlib/time"
 ---
 
@@ -176,7 +176,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // `checked_div` já informa.
 ```
 
-Implementa `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Implementa `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Default`, `Clone`, `Copy`, `Hash`, `Debug` e `Display` (e expõe `public nanos: Int` além das constantes de escala de unidade `NANOS_PER_MICRO`, `NANOS_PER_MILLI`, `NANOS_PER_SEC`, `NANOS_PER_MIN`, `NANOS_PER_HOUR`, `MILLIS_PER_SEC`, `MICROS_PER_SEC`).
 Todos os construtores puros de `Duration`, acessores de unidade, `is_zero()` e
 métodos aritméticos `checked_*` / `saturating_*` são declarados como `pure fn`,
 de modo que se compõem diretamente dentro de combinadores síncronos como
@@ -199,9 +199,12 @@ i.saturating_duration_since(earlier) -> Duration  // zero se i < earlier
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // comparação
 ```
+
+`Instant` implementa `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Clone`, `Copy`,
+`Hash`, `Debug` e `Display` (além de `Sub<Instant, Output = Duration>`).
 
 Importe `core.base.protocols.Ord` para comparar dois instantes com `cmp`. Para
 `early = Instant.from_nanos(17)` e `late = Instant.from_nanos(43)`,
@@ -416,8 +419,11 @@ Gramática RFC 3339 completa com aritmética de datas civil-from-days de Howard 
 a maiúsculas e minúsculas, tolerância para espaço no lugar de `T`,
 frações com precisão de nanossegundos (preenchidas/truncadas para 9 dígitos),
 deslocamento preservado na análise e aplicado para deslocar `unix_seconds`
-para UTC verdadeiro. Campos fora do intervalo são tipados como
-`Rfc3339Error.OutOfRange`. Segundos bissextos `:60` anteriores a 2012 são
+para UTC verdadeiro. `core.time.rfc3339` também exporta `format_utc_with_nanos`,
+`format_iso8601_basic`, `now_utc`, `add_seconds` e `diff_seconds`.
+`Rfc3339Time` deriva `Eq`, `Clone` e `Debug`, e `Rfc3339Error`
+(`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`) implementa
+`Display`, `Debug`, `PartialEq` e `Eq`. Segundos bissextos `:60` anteriores a 2012 são
 aceitos na análise e reduzidos para `:59` na saída em segundos Unix.
 
 ## `cron` — avaliador de expressões crontab {#cron-crontab-expression-evaluator}
@@ -488,8 +494,11 @@ Duas gramáticas reconhecidas:
 | semanas | `w` | `1w` |
 
 Usado em arquivos de configuração (`timeout = "30s"`), flags de CLI (`--interval 5m`)
-e APIs de agendamento. Erros de digitação aparecem como `DurationParseError.UnknownUnit`
-em vez de assumirem um valor padrão silenciosamente.
+e APIs de agendamento. Entradas maiores que `MAX_DURATION_INPUT_BYTES` (`256`)
+são rejeitadas antes da análise. `DurationParseError`
+(`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`)
+implementa `Display`, `Debug`, `PartialEq` e `Eq`; erros de digitação aparecem como
+`DurationParseError.UnknownUnit` em vez de assumirem um valor padrão silenciosamente.
 
 ## `julian` — Dia Juliano ↔ Unix / Gregoriano {#julian-julian-day-unix-gregorian}
 
@@ -509,6 +518,7 @@ forma; cálculos astronômicos e de efemérides também a utilizam.
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | Base do Dia Juliano Modificado (1858-11-17) |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | Escalas inteiras de dia (`SECS_PER_DAY_F`, `MILLIS_PER_DAY_F` para `Float64`) |
 
 ### Superfície de conversão {#conversion-surface}
 

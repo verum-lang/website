@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types dispose d'une couverture de régression dans l'interpréteur sur CacheValue, CacheTtl et CacheError ; les allers-retours des adaptateurs mémoire et Redis restent non vérifiés."
 locale: "fr"
 canonicalId: "stdlib/cache"
-canonicalSha256: "68c09466160fba29"
+canonicalSha256: "6dbddf733898f971"
 slug: "/fr/docs/stdlib/cache"
 ---
 
@@ -147,7 +147,7 @@ async fn session_flow() -> Result<(), CacheError> {
 | `Network` | `(Text)` | Backend injoignable ou défaillance de transport. |
 | `Encoding` | `(Text)` | Valeur impossible à encoder pour le backend ou octets en cache non valides en UTF-8. |
 | `TypeMismatch` | `{ public expected: Text, public found: Text }` | Le type de valeur stocké ne correspond pas à la fonction d’aide typée demandée ou au type de clé Redis. |
-| `TooLarge` | `{ size: Int, limit: Int }` *(champs privés)* | La valeur a dépassé le plafond de taille du backend. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | La valeur a dépassé le plafond de taille du backend. |
 | `InvalidKey` | `(Text)` | La clé a enfreint les contraintes de nommage du backend. |
 | `Backend` | `(Text)` | Erreur générique ou non mappée du backend (échec d’authentification, réponse mal formée, boucle de redirection). |
 

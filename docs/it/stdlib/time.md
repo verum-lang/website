@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di conformità dell'interprete passano per duration_parse, system_time, rfc3339 e cron (stable); duration e julian dispongono di copertura partial; instant, stopwatch e mod dispongono di suite unverified in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/it/docs/stdlib/time"
 ---
 
@@ -176,7 +176,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // divisore zero, che `checked_div` segnala già.
 ```
 
-Implementa `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Implementa `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Default`, `Clone`, `Copy`, `Hash`, `Debug` e `Display` (ed espone `public nanos: Int` oltre alle costanti di scala delle unità `NANOS_PER_MICRO`, `NANOS_PER_MILLI`, `NANOS_PER_SEC`, `NANOS_PER_MIN`, `NANOS_PER_HOUR`, `MILLIS_PER_SEC`, `MICROS_PER_SEC`).
 Tutti i costruttori puri di `Duration`, i metodi di accesso alle unità,
 `is_zero()` e i metodi aritmetici `checked_*` / `saturating_*` sono
 dichiarati `pure fn`, quindi si compongono direttamente all'interno di
@@ -201,9 +201,12 @@ i.saturating_duration_since(earlier) -> Duration  // zero se i < earlier
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // confronto
 ```
+
+`Instant` implementa `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Clone`, `Copy`,
+`Hash`, `Debug` e `Display` (oltre a `Sub<Instant, Output = Duration>`).
 
 Importa `core.base.protocols.Ord` per confrontare due istanti con `cmp`. Per
 `early = Instant.from_nanos(17)` e `late = Instant.from_nanos(43)`,
@@ -421,8 +424,11 @@ Howard Hinnant (nessuna dipendenza da intrinsic matematici esterni). Separatori
 `T` / `Z` senza distinzione tra maiuscole e minuscole, tolleranza per lo spazio
 al posto di `T`, frazioni con precisione al nanosecondo (riempite/troncate a 9
 cifre), offset conservato in fase di parsing e applicato per spostare
-`unix_seconds` nel vero UTC. I campi fuori intervallo sono tipizzati come
-`Rfc3339Error.OutOfRange`. I secondi intercalari `:60` precedenti al 2012 sono
+`unix_seconds` nel vero UTC. `core.time.rfc3339` esporta inoltre `format_utc_with_nanos`,
+`format_iso8601_basic`, `now_utc`, `add_seconds` e `diff_seconds`.
+`Rfc3339Time` deriva `Eq`, `Clone` e `Debug`, e `Rfc3339Error`
+(`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`) implementa
+`Display`, `Debug`, `PartialEq` ed `Eq`. I secondi intercalari `:60` precedenti al 2012 sono
 accettati in fase di parsing e compressi a `:59` nell'output in secondi Unix.
 
 ## `cron` — valutatore di espressioni crontab {#cron-crontab-expression-evaluator}
@@ -494,7 +500,10 @@ Due grammatiche riconosciute:
 | settimane | `w` | `1w` |
 
 Usato nei file di configurazione (`timeout = "30s"`), nei flag CLI
-(`--interval 5m`) e nelle API di pianificazione. Gli errori di battitura
+(`--interval 5m`) e nelle API di pianificazione. Gli input più lunghi di `MAX_DURATION_INPUT_BYTES` (`256`)
+vengono rifiutati prima del parsing. `DurationParseError`
+(`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`)
+implementa `Display`, `Debug`, `PartialEq` ed `Eq`; gli errori di battitura
 emergono come `DurationParseError.UnknownUnit` invece di ripiegare
 silenziosamente su un valore predefinito.
 
@@ -516,6 +525,7 @@ questa forma; la utilizzano anche l'astronomia e i calcoli delle effemeridi.
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | Base del Giorno Giuliano Modificato (1858-11-17) |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | Scale giornaliere intere (`SECS_PER_DAY_F`, `MILLIS_PER_DAY_F` per `Float64`) |
 
 ### Superficie di conversione {#conversion-surface}
 

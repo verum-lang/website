@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试套件已覆盖 List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList 与 ByteTrie；BTree、TtlCache 与 AliasSampler 为 regression-only，而 Reservoir/Toposort/UnionFind 在 INVENTORY.md 中仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/collections"
-canonicalSha256: "df71ae498bde4c73"
+canonicalSha256: "ae30916c995985c2"
 slug: "/zh/docs/stdlib/collections"
 ---
 
@@ -156,8 +156,8 @@ public type UEdge<V> is Edge<V, ()>;  // 无标签有向边
 
 | 文件 | 包含内容 |
 |---|---|
-| `list.vr` | `List<T>` + 适配器（`ListIter`、`Drain`、`Chunks`、`Windows` 等） |
-| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`、`OccupiedEntry`、`VacantEntry`、`MapIter`、`Keys`、`Values`、`Drain` |
+| `list.vr` | `List<T>` + 适配器（`ListIter`、`ListIterMut`、`IntoList`、`Drain`、`list`） |
+| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`、`OccupiedEntry`、`VacantEntry`、`MapIter`、`MapIterMut`、`MapIntoIter`、`MapKeys`、`MapValues`、`MapValuesMut`、`MapDrain` |
 | `set.vr` | `Set<T>` + `SetIter`、`SetDrain` |
 | `multiset.vr` | `Multiset<T>`（带严格正重数的哈希多重集）+ `MultisetIter`、`MultisetDistinctIter` |
 | `deque.vr` | `Deque<T>` + `DequeIter`、`DequeDrain` |
@@ -319,7 +319,7 @@ for i in 0..xs.len() { packed.push(xs[i]); }
 | `xs.truncate(len)` |  |
 | `xs.extend(other)` | 从迭代器扩展 |
 | `xs.retain(\|x\| pred(x))` | 仅保留满足条件的元素 |
-| `xs.dedup()` | 移除连续重复元素（`T: PartialEq`） |
+| `xs.dedup()` | 移除连续重复元素（`T: Eq`） |
 | `xs.dedup_by(\|a, b\| same(a, b))` |  |
 | `xs.dedup_by_key(\|x\| key(x))` |  |
 | `xs.sort()` | `T: Ord` |
@@ -327,7 +327,7 @@ for i in 0..xs.len() { packed.push(xs[i]); }
 | `xs.sort_by_key(\|x\| key(x))` |  |
 | `xs.sort_unstable()` | `T: Ord`，更快但不稳定 |
 | `xs.reverse()` |  |
-| `xs.fill(value)` | 借用该值并为每个元素克隆一次。要求 `T: Clone`。 |
+| `xs.fill(&value)` | 借用该值（`&T`）并为每个元素克隆一次。要求 `T: Clone`。 |
 | `xs.fill_with(\|\| make())` | 为每个元素调用一次生成器。空列表会调用零次。 |
 | `xs.resize(new_len, value)` | `T: Clone` |
 
@@ -385,7 +385,7 @@ xs.take_while(|x| *x < 3)  ->  []
 
 `split_first` 从堆中读取了一段无关的字符串。各处返回的长度和分隔符都是正确的，这也是它在冒烟测试中容易蒙混过关的原因：只有**元素本身**是错的。
 
-**造成这种分界的原因：** `List` 声明的记录类型与其运行时布局不一致 —— 运行时将 `len` 保存在槽位 0，而标准库方法体基于记录的指针字段进行索引时，会将一个 `Int` 当作指针解析。能够正确回答的方法是因为解释器用原生实现**拦截**（INTERCEPTS）了它们，使其标准库函数体从未执行。此类拦截共有 41 个，而实际触及该指针的方法共有 96 个。
+**造成这种分界的原因：** 尽管 `List<T>` 声明了 `{ len: Int, cap: Int, ptr: *mut T }`，直接基于原始指针字段进行索引的 Tier 0 VBC 标准库方法体仍可能错误解析元素，而能够正确回答的方法是因为解释器用原生实现拦截了它们，使其方法体从未执行。此类拦截共有 41 个，而实际触及该指针的方法共有 96 个。
 
 在该问题修复之前，请优先使用上方列出的已拦截写法，并在依赖任何返回列表的方法前先打印检查一次结果。
 :::
@@ -407,9 +407,10 @@ xs.iter().enumerate()     // 惰性
 ### 查找 {#searching}
 
 ```verum
-xs.contains(&value) -> Bool                 // T: PartialEq
-xs.position(|x| pred(x)) -> Maybe<Int>
-xs.rposition(|x| pred(x)) -> Maybe<Int>
+xs.contains(&value) -> Bool                    // T: Eq
+xs.position(&value) -> Maybe<Int>              // T: Eq
+xs.rposition(&value) -> Maybe<Int>             // T: Eq
+xs.position_by(|x| pred(x)) -> Maybe<Int>
 xs.binary_search(&value) -> Result<Int, Int>   // T: Ord
 xs.binary_search_by(|probe| cmp)
 xs.binary_search_by_key(&target, |x| key(x))
@@ -476,7 +477,7 @@ m.reserve(additional)      m.shrink_to_fit()
 
 ```verum
 m.get(key) -> Maybe<V>
-m.get_mut(&key) -> Maybe<&mut V>       // 需要 K: Clone
+m.get_mut(&key) -> Maybe<&mut V>
 m.get_key_value(&key) -> Maybe<(&K, &V)>
 m.contains_key(key) -> Bool
 m[key]                               // 缺失时触发 panic
@@ -700,12 +701,20 @@ let diff: Set<Int>       = a.difference(&b);            // {1,2}
 ### 协议实现 {#protocol-implementations}
 
 ```verum
-implement<T: Hash + Eq + Clone>     Clone   for Set<T>;
-implement<T: Hash + Eq>             Default for Set<T>;
-implement<T: Hash + Eq>             Eq      for Set<T>;
-implement<T: Hash + Eq>             Hash    for Set<T>;  // 与顺序无关
-implement<T: Hash + Eq + Debug>     Debug   for Set<T>;  // {a, b, c}
-implement<T: Hash + Eq + Display>   Display for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Clone>     Clone        for Set<T>;
+implement<T: Hash + Eq>             Default      for Set<T>;
+implement<T: Hash + Eq>             PartialEq    for Set<T>;
+implement<T: Hash + Eq>             Eq           for Set<T>;
+implement<T: Hash + Eq>             Hash         for Set<T>;  // 与顺序无关
+implement<T: Hash + Eq + Debug>     Debug        for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Display>   Display      for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq>             IntoIterator for Set<T>;
+implement<T: Hash + Eq>             FromIterator<T> for Set<T>;
+implement<T: Hash + Eq>             Extend<T>    for Set<T>;
+implement<T: Hash + Eq>             From<List<T>> for Set<T>;
+implement<T: Hash + Eq>             Length       for Set<T>;
+// 此外 &Set<T> 上还提供集合运算符：BitOr (|)、BitAnd (&)、Sub (-)、BitXor (^)
+// 以及原地赋值的 BitOrAssign、BitAndAssign、SubAssign、BitXorAssign。
 ```
 
 `Eq` 和 `Hash` 实现与顺序无关 —— 包含相同元素但插入顺序不同的两个集合比较结果相等，
@@ -819,9 +828,10 @@ m.mode() -> Maybe<&T>          // 重数最大的元素（平局时任意打破�
 ### 协议实现 {#protocol-implementations-1}
 
 ```verum
-implement<T: Hash + Eq + Clone> Clone for Multiset<T>;
-implement<T: Hash + Eq>         Eq    for Multiset<T>;   // 每个元素具有相同重数
-implement<T: Hash + Eq + Debug> Debug for Multiset<T>;   // Multiset {a×2, b×3}
+implement<T: Hash + Eq + Clone> Clone     for Multiset<T>;
+implement<T: Hash + Eq>         PartialEq for Multiset<T>;
+implement<T: Hash + Eq>         Eq        for Multiset<T>;   // 每个元素具有相同重数
+implement<T: Hash + Eq + Debug> Debug     for Multiset<T>;   // Multiset {a×2, b×3}
 ```
 
 多重集相等性是结构化的 —— 相同的支撑集、相同的逐元素重数。包含相同元素但插入顺序不同的两个多重集比较结果相等。
@@ -852,10 +862,12 @@ q.front_mut() / q.back_mut() -> Maybe<&mut T>
 
 q.get(i) / q.get_mut(i)   // 0 = 队首
 q[i]                      // 越界时触发 panic
-q.iter() / q.iter_mut() / q.into_iter() / q.drain(range)
+q.iter() / q.iter_mut() / q.into_iter() / q.drain()
 q.rotate_left(n)  q.rotate_right(n)
 q.clear()  q.retain(|x| pred(x))  q.extend(iter)
 ```
+
+`Deque<T>` 实现了 `Drop`、`Clone`、`IntoIterator`、`Default`、`Ord`、`Hash`、`PartialEq`、`Eq`、`Debug`、`Display`、`FromIterator`、`Extend`、`Index<Int>`、`IndexMut<Int>`、`From<List<T>>` 以及 `Length`。
 
 可用作 FIFO（`push_back` + `pop_front`）或 LIFO（`push_back` + `pop_back`）。
 
@@ -945,7 +957,7 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | 约束 | 协议 | 类型 | |
 |---|---|---|---|
 | `implement<T: Ord>` | `IntoIterator` | `BinaryHeap<T>` |  |
-| `implement<T: Ord + Eq>` | `Eq` | `BinaryHeap<T>` | 按优先级顺序比较元素 |
+| `implement<T: Ord + Eq>` | `PartialEq` / `Eq` | `BinaryHeap<T>` | 按优先级顺序比较元素 |
 | `implement<T: Ord + Clone>` | `Clone` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Default` | `BinaryHeap<T>` |  |
 | `implement<T: Ord + Debug>` | `Debug` | `BinaryHeap<T>` |  |
@@ -953,6 +965,8 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | `implement<T: Ord + Hash>` | `Hash` | `BinaryHeap<T>` | 按升序对元素计算哈希 |
 | `implement<T: Ord>` | `FromIterator` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Extend` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `From<List<T>>` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `Length` | `BinaryHeap<T>` |  |
 
 相等性比较与哈希计算会对元素位置进行排序，并保持堆本身完整不变。具有相同元素和重数的堆在不同插入顺序下仍会比较相等并产生相同的哈希值。
 
@@ -993,14 +1007,14 @@ let current = prices.get(&11);
 | `.len()` |  |
 | `.is_empty()` |  |
 | `.insert(k, v) / .insert(v)` |  |
-| `.remove(&k) -> Maybe<V>` |  |
-| `.get(&k) / .get_mut(&k)` |  |
+| `.remove(&k) -> Maybe<V>` / `BTreeSet.remove(&v) -> Bool` | `BTreeSet.remove` 要求 `T: Clone` |
+| `.get(&k) -> Maybe<V>` / `BTreeSet.get(&v) -> Maybe<&T>` | `BTreeMap` 还提供 `.get_mut(&k) -> Maybe<&mut V>` |
 | `.contains_key(&k) / .contains(&v)` |  |
 | `.iter()` | 按升序排列 |
 | `.keys() / .values() / .values_mut()` | 仅映射可用 |
 | `.into_iter()` | 消费树并产出拥有所有权的条目 |
-| `.drain()` | 排空所有条目 |
-| `.retain(\|k, v\| pred) / \|v\| pred` |  |
+| `.drain()` | 排空所有条目（映射要求 `K: Clone, V: Clone`；集合要求 `T: Clone`） |
+| `.retain(\|k, v\| pred) / \|v\| pred` | 要求保留的键/值实现 `Clone` |
 | `.clear()` |  |
 
 ### 有序操作 {#ordered-operations}
@@ -1008,17 +1022,17 @@ let current = prices.get(&11);
 ```verum
 m.first_key_value() -> Maybe<(&K, &V)>    // 最小
 m.last_key_value()  -> Maybe<(&K, &V)>    // 最大
-m.pop_first() -> Maybe<(K, V)>
-m.pop_last()  -> Maybe<(K, V)>
+m.pop_first() -> Maybe<(K, V)>            // K: Clone（BTreeSet -> Maybe<T>，T: Clone）
+m.pop_last()  -> Maybe<(K, V)>            // K: Clone（BTreeSet -> Maybe<T>，T: Clone）
 
 m.range(lo..hi)                  // 范围内的迭代器（共享引用）
 m.iter_mut()  m.values_mut()     // 可变迭代作用于整棵映射树
-m.split_off(&key) -> BTreeMap<K,V>   // 拆分为两半
+m.split_off(&key) -> BTreeMap<K,V>   // 拆分为两半（K: Clone，V: Clone）
 ```
 
 ### Entry API {#entry-api}
 
-与 `Map` 的 Entry API 形式相同（`or_insert`、`or_insert_with`、`and_modify`、`or_default`）。
+与 `Map` 的 Entry API 形式相同（`or_insert`、`or_insert_with`、`and_modify`、`or_default`），其中 `BTreeEntry` 的变更方法带有 `where K: Clone, V: Clone` 约束。
 
 ### 示例 —— 窗口指标 {#example-windowed-metrics}
 
@@ -1070,14 +1084,14 @@ s.len()  s.is_empty()
 s.first() / s.last() / s.split_first() / s.split_last()
 s.iter() / s.iter_mut()
 s.chunks(n) / s.chunks_exact(n)
-s.windows(n)                     // 滑动窗口，大小为 n，WindowsIter
+s.windows(n)                     // 滑动窗口，大小为 n，Windows<T>
 s.split_at(i) -> (&[T], &[T])
 s.split(|x| pred(x))             // 子切片迭代器
 s.partition_point(|x| pred(x))
 s.binary_search(&v)              // T: Ord
-s.contains(&v) -> Bool           // T: PartialEq
-s.starts_with(&prefix) / s.ends_with(&suffix)
-s.as_ptr() / s.as_mut_ptr() -> *const/mut T    // unsafe 桥接
+s.contains(&v) -> Bool           // T: Eq
+s.starts_with(prefix) / s.ends_with(suffix)     // prefix/suffix: &[T]
+s.as_ptr() -> &unsafe T          // unsafe 桥接（[T] 上无 as_mut_ptr）
 ```
 
 `List<T>.as_slice()` 与 `List<T>.as_mut_slice()` 可为你提供 `&[T]` / `&mut [T]`，以便与接收切片的函数进行互操作。

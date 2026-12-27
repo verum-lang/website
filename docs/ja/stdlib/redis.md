@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol は RESP3 ワイヤ型および RespError に対するリグレッション専用のインタプリタカバレッジを持ちます。pubsub、stream、transaction、およびライブ TCP クライアントスイートは未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/redis"
-canonicalSha256: "00998e0369250243"
+canonicalSha256: "eb91aa4ab858315a"
 slug: "/ja/docs/stdlib/redis"
 ---
 
@@ -123,7 +123,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ## 型付きコマンド（`core.redis.commands`） {#typed-commands-core-redis-commands}
 
-`core.redis.commands` 内の 46 個のコマンド関数はすべて `pub async fn` であり、第 1 引数に `client: &RedisClient` を受け取り、`Result<T, RedisError>` を返します。バイナリセーフな変更操作は `&[Byte]` または `&[List<Byte>]` を受け取り、`exec_bytes` 経由でルーティングされます。
+`core.redis.commands` 内の 46 個のコマンド関数はすべて `pub async fn` であり、第 1 引数に `client: &RedisClient` を受け取り、`Result<T, RedisError>` を返します。バイナリセーフな変更操作は `&[Byte]`、`&[List<Byte>]`、または `&[(Text, List<Byte>)]`（`mset` 用）を受け取り、`exec_bytes` 経由でルーティングされます。
 
 ### 文字列（16 関数） {#strings-16-functions}
 
@@ -208,7 +208,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ## Redis Streams（`core.redis.stream`） {#redis-streams-core-redis-stream}
 
-`StreamEntry` は `Eq`、`Clone`、および `Debug` を導出し、`id` と `fields` を非公開に保持して読み取り専用アクセサを公開します。
+`StreamEntry` は `Eq`、`Clone`、および `Debug` を導出し、公開フィールド `id: Text` および `fields: List<(Text, List<Byte>)>` を宣言するとともに、読み取り専用アクセサも公開します。
 
 - `entry.id(&self) -> &Text` — サーバーが割り当てたストリーム ID（例: `"1700000000000-0"`）。
 - `entry.fields(&self) -> &List<(Text, List<Byte>)>` — 挿入順のフィールド／値ペア。
@@ -263,12 +263,12 @@ async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
 ```verum
 @derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message { channel: Text, payload: List<Byte> }
-    | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed { channel: Text, total_subscriptions: Int }
-    | Unsubscribed { channel: Text, total_subscriptions: Int }
-    | PSubscribed { pattern: Text, total_subscriptions: Int }
-    | PUnsubscribed { pattern: Text, total_subscriptions: Int };
+    | Message { public channel: Text, public payload: List<Byte> }
+    | PMessage { public pattern: Text, public channel: Text, public payload: List<Byte> }
+    | Subscribed { public channel: Text, public total_subscriptions: Int }
+    | Unsubscribed { public channel: Text, public total_subscriptions: Int }
+    | PSubscribed { public pattern: Text, public total_subscriptions: Int }
+    | PUnsubscribed { public pattern: Text, public total_subscriptions: Int };
 
 pub async fn publish(
     client:  &RedisClient,
@@ -316,12 +316,12 @@ pub async fn run_simple(
 
 ## RESP2 / RESP3 ワイヤコーデック（`core.redis.protocol`） {#resp2-resp3-wire-codec-core-redis-protocol}
 
-`core.redis.protocol` は 16 種類すべての RESP2/RESP3 フレーム形状を `RespValue`（`@derive(PartialEq, Clone, Debug)`）としてモデル化します。具体的には `SimpleString(Text)`、`Error_(Text)`、`Integer(Int)`、`BulkString(List<Byte>)`、`NullBulk`、`NullArray`、`Array(List<RespValue>)`、`Boolean(Bool)`、`Double(Float)`、`BigNumber(Text)`、`BulkError { code: Text, message: Text }`、`VerbatimString { format: Text, content: Text }`、`MapValue(List<(RespValue, RespValue)>)`、`SetValue(List<RespValue>)`、`Push(List<RespValue>)`、および `Nil_` です。
+`core.redis.protocol` は 16 種類すべての RESP2/RESP3 フレーム形状を `RespValue`（`@derive(PartialEq, Clone, Debug)`）としてモデル化します。具体的には `SimpleString(Text)`、`Error_(Text)`、`Integer(Int)`、`BulkString(List<Byte>)`、`NullBulk`、`NullArray`、`Array(List<RespValue>)`、`Boolean(Bool)`、`Double(Float)`、`BigNumber(Text)`、`BulkError { public code: Text, public message: Text }`、`VerbatimString { public format: Text, public content: Text }`、`MapValue(List<(RespValue, RespValue)>)`、`SetValue(List<RespValue>)`、`Push(List<RespValue>)`、および `Nil_` です。
 
 `Error_` と `Nil_` はプレリュードとの衝突を避けるため末尾にアンダースコアを付けています。`NullBulk`（`$-1\r\n`）、`NullArray`（`*-1\r\n`）、および `Nil_`（`_\r\n`）は、空の `BulkString` / `Array` とは区別されます。
 
 - **エンコード:** `encode(&RespValue) -> List<Byte>`、`encode_command(&List<List<Byte>>) -> List<Byte>`、`encode_command_text(&[Text]) -> List<Byte>`。
-- **デコード:** `cursor_new(bytes: List<Byte>) -> Cursor`、`decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`、および `Cursor.remaining_bytes(&self) -> List<Byte>`。ネスト深度の上限は 64、バルク文字列の上限は 512 MiB です。
+- **デコード:** `cursor_new(bytes: List<Byte>) -> Cursor`（`Cursor` は `Clone` と `Debug` を導出）、`decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`、および `Cursor.remaining_bytes(&self) -> List<Byte>`。ネスト深度の上限は 64、バルク文字列の上限は 512 MiB です。
 - **`RespError`（8 バリアント、`Display`、`Debug`、`PartialEq`、`Eq`）:** `UnexpectedEof`、`InvalidPrefix(Byte)`、`InvalidUtf8(Text)`、`InvalidInteger(Text)`、`InvalidBulkLength(Int)`、`InvalidArrayLength(Int)`、`TooDeep { depth: Int, limit: Int }`、`TooLarge { size: Int, limit: Int }`。
 
 ## ステータス {#status}

@@ -13,7 +13,7 @@ status_defects:
     summary: "Kompilasi asli dapat menolak pemanggilan melalui penginisialisasi generik. Pembungkus yang meneruskan referensi ke rekaman tersimpan dapat gagal ketika pemanggilnya membaca suatu bidang."
 locale: "id"
 canonicalId: "stdlib/sync"
-canonicalSha256: "c2f323d7c1900249"
+canonicalSha256: "d4cc667ae03d24dd"
 slug: "/id/docs/stdlib/sync"
 ---
 
@@ -38,7 +38,7 @@ dan protokol penanda `Send`/`Sync`.
 | `rwlock.vr` | Ring 2 | `RwLock<T>`, `RwLockReadGuard<T>`, `RwLockWriteGuard<T>` |
 | `once.vr` | Ring 2 | `Once`, `OnceState` (`New`/`InProgress`/`Done`/`Poisoned`), `OnceLock<T>` |
 | `semaphore.vr` | Ring 2 | `Semaphore`, `SemaphoreGuard` |
-| `condvar.vr` | Ring 2 | `Condvar`, `WaitTimeoutResult`, `CondvarNotifyGuard`, `producer_consumer_pair<T>` |
+| `condvar.vr` | Ring 2 | `Condvar`, `CondvarNotifyGuard`, `WaitTimeoutResult`, `producer_consumer_pair<T>` |
 | `barrier.vr` | Ring 2 | `Barrier`, `BarrierWaitResult`, `Phaser`, `CountDownLatch` |
 | `waitgroup.vr` | Ring 2 | `WaitGroup` |
 | `mod.vr` | Ring 2 | Ekspor ulang tingkat atas + implementasi protokol penanda `Send`/`Sync` + `prelude` |
@@ -124,7 +124,7 @@ type MemoryOrdering is Relaxed | Acquire | Release | AcqRel | SeqCst;
 type AtomicOrdering is MemoryOrdering;   // alias untuk konteks atomik
 ```
 
-`MemoryOrdering` mengimplementasikan `name() -> Text` + `Display` + `Debug` + `Eq`
+`MemoryOrdering` mengimplementasikan `name() -> Text` + `Display` + `Debug` + `PartialEq` + `Eq`
 — berguna untuk asersi mesin keadaan:
 
 ```verum
@@ -135,8 +135,11 @@ assert_eq(o.name(), "Acquire");
 ### Tipe bilangan bulat atomik {#atomic-integer-types}
 
 `AtomicInt`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64`, dan
-`AtomicBool` mengekspos operasi pada nilai skalar. Operasi yang tersedia
-bergantung pada tipe nilainya.
+`AtomicBool` mengekspos operasi pada nilai skalar (semuanya mengimplementasikan `Default`
+dan `Debug`; `AtomicPtr`, `SpinLock`, dan `FutexLock` juga mengimplementasikan
+`Default`). `AtomicBool` mengekspos `new`, `load`, `store`, `swap`,
+`compare_exchange`, `compare_exchange_weak`, dan `get_mut` (tanpa metode `fetch_*`);
+`AtomicInt` secara tambahan menyediakan `increment(order)` dan `decrement(order)`.
 
 ```verum
 A.new(value) -> A
@@ -147,7 +150,8 @@ a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
 a.compare_exchange_weak(current, new, success_order, failure_order) -> Result<V, V>
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
-a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bitwise (fetch_xor pada AtomicU8)
+a.increment(order) / decrement(order)                   // AtomicInt
+a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bitwise (hanya fetch_xor pada AtomicU8)
 a.fetch_max(value, order) / fetch_min                   // monotonik (AtomicInt)
 a.get_mut() -> &mut V                                   // akses unik
 ```
@@ -276,11 +280,11 @@ Akuisisi yang berhasil mengembalikan penjaga. Akuisisi yang teracuni mengembalik
 
 ## `Once` — inisialisasi satu kali {#once-one-time-initialisation}
 
-`Once.call_once(f)` menjalankan satu penginisialisasi sinkron. Pemanggil yang tiba selama inisialisasi menunggu hingga selesai. Pemanggil yang melihat `Once` telah selesai langsung kembali. `state()` melaporkan `OnceState.New`, `InProgress`, `Done`, atau `Poisoned`.
+`Once.call_once(f)` menjalankan satu penginisialisasi sinkron. Pemanggil yang tiba selama inisialisasi menunggu hingga selesai. Pemanggil yang melihat `Once` telah selesai langsung kembali. `state()` melaporkan `OnceState.New`, `InProgress`, `Done`, atau `Poisoned`, dan `is_completed()` melaporkan apakah inisialisasi telah selesai.
 
 Jika penginisialisasi panik, pemanggil menerima kepanikan tersebut dan `call_once` berikutnya melaporkan bahwa sel tersebut teracuni. `call_once_force` dapat mengklaim sel yang teracuni dan menjalankan penginisialisasi pemulihan. `try_call_once` juga menerima penginisialisasi yang mengembalikan `Result`. Mengembalikan `Err(e)` meneruskan galat kembali ke pemanggil dan membuat sel tersedia untuk percobaan lain.
 
-`OnceLock<T>` menyimpan nilai yang dihasilkan oleh penginisialisasi yang menang. `get()` mengembalikan `Maybe<&T>`. Gunakan `get_or_init(f)` untuk meminjam nilai tersimpan atau menginisialisasinya terlebih dahulu. Peminjaman harus berakhir sebelum `take(&mut self)` memindahkan nilai keluar dan membuat slot tersedia lagi.
+`OnceLock<T>` menyimpan nilai yang dihasilkan oleh penginisialisasi yang menang (`is_initialized()` memeriksa keberadaan tanpa meminjam). `get()` mengembalikan `Maybe<&T>`. Gunakan `get_or_init(f)` untuk meminjam nilai tersimpan atau menginisialisasinya terlebih dahulu. Peminjaman harus berakhir sebelum `take(&mut self)` memindahkan nilai keluar dan membuat slot tersedia lagi.
 
 ```verum
 mount core.sync.once.OnceLock;
@@ -318,6 +322,8 @@ sem.acquire_many(n) / try_acquire_many(n) -> Bool
 
 sem.release() / sem.release_many(n)
 sem.acquire_guard() -> SemaphoreGuard    // RAII
+sem.try_acquire_guard() -> Maybe<SemaphoreGuard>
+sem.acquire_many_guard(n) -> SemaphoreGuard
 
 sem.available_permits() -> Int           // dijepit non-negatif
 sem.max_permits() -> Int
@@ -325,7 +331,7 @@ sem.add_permits(n)                       // menambah kapasitas DAN ketersediaan
 sem.forget_permit()                      // menyusutkan kapasitas secara permanen
 ```
 
-`SemaphoreGuard` melepaskan izin yang dipegang saat di-drop.
+`SemaphoreGuard` melepaskan izin yang dipegang saat di-drop (panggil `guard.forget()` untuk mengonsumsi penjaga tanpa mengembalikan izin).
 
 ### Alasan pengurutan untuk wakeup yang terlewat {#missed-wakeup-ordering-rationale}
 
@@ -353,7 +359,7 @@ cv.waiter_count() -> Int
 
 Penunggu mengambil cuplikan urutan 32-bit sambil memegang mutex, melepaskan penjaga, dan memarkir jika urutan tersebut masih cocok. Setiap notifikasi menaikkan urutan sebelum membangunkan penunggu. Hal ini juga mencakup produsen yang melepaskan mutex predikat sebelum memberi notifikasi. `wait_while` memeriksa predikat di bawah mutex yang diperoleh kembali setelah setiap bangun.
 
-`wait_timeout` mengembalikan `LockResult<(MutexGuard<T>, Bool)>`: penjaga yang diperoleh kembali dipasangkan langsung dengan bendera batas waktu boolean (`true` saat batas waktu habis, `false` saat notifikasi atau bangun palsu). Durasi nonpositif meminta perolehan kembali segera. Mutex yang teracuni mengembalikan `PoisonError<(MutexGuard<T>, Bool)>` yang membawa penjaga sekaligus bendera batas waktu.
+`wait_timeout` mengembalikan `LockResult<(MutexGuard<T>, Bool)>`: penjaga yang diperoleh kembali dipasangkan langsung dengan bendera batas waktu boolean (`true` saat batas waktu habis, `false` saat notifikasi atau bangun palsu). Durasi nonpositif meminta perolehan kembali segera. Mutex yang teracuni mengembalikan `PoisonError<(MutexGuard<T>, Bool)>` yang membawa penjaga sekaligus bendera batas waktu. `core.sync.condvar` juga mengekspor `WaitTimeoutResult` (`WaitTimeoutResult.new(timed_out)`, `.timed_out() -> Bool`) dan `CondvarNotifyGuard` (penjaga RAII yang memanggil `notify_one()` atau `notify_all()` saat di-drop).
 
 Interpreter membandingkan urutan dan mendaftarkan penunggu di bawah satu kunci antrean. Membangunkan alamat kosong mengembalikan nol. Siaran (broadcast) hanya menjangkau utas yang terdaftar pada alamat tersebut. Callback `ThreadBuilder.spawn` yang memanggil `Mutex.lock` atau `Condvar.notify_one` dapat ditolak karena kompilator kekurangan bukti properti sinkron untuk metode yang diimpor. Pemblokiran asli juga bergantung pada pembersihan penjaga dan implementasi futex target (memilih `__ulock_wait`/`__ulock_wake` Darwin di macOS dan `SYS_futex` langsung di Linux melalui pemeriksaan target-triple). [Implementasi pemarkiran interpreter](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Implementasi futex asli](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
@@ -437,6 +443,7 @@ for _ in 0..N {
 }
 latch.wait_for_zero();
 latch.wait_for_zero_timeout(timeout_ns) -> Bool
+latch.get_count() -> Int                  // mengimplementasikan Debug
 ```
 
 `wait_for_zero_timeout` berulang pada predikat di bawah mutex,
@@ -456,6 +463,7 @@ for item in items {
 }
 wg.wait();                                // memblokir hingga penghitung == 0
 wg.try_wait() -> Bool                     // non-pemblokiran
+wg.destroy();                             // melepaskan slot tabel-pegangan secara eksplisit
 ```
 
 ### Tabel-pegangan interpreter Tingkat-0 {#tier-0-interpreter-handle-table}
@@ -500,7 +508,8 @@ type Sync is protocol {};      // &T dapat dibagikan antar-utas
 | primitif (`Int` / `Float` / `Bool` / `Byte` / `Char` / `Text`) | selalu | selalu |
 | `Heap<T>` | `T: Send` | `T: Send + Sync` |
 | `Shared<T>` | `T: Send + Sync` | `T: Send + Sync` |
-| `List<T>` / `Set<T>` | `T: Send` | `T: Send + Sync` |
+| `List<T>` | `T: Send` | `T: Send + Sync` |
+| `Set<T>` | `T: Hash + Eq + Send` | `T: Hash + Eq + Send + Sync` |
 | `Map<K, V>` | `K: Hash + Eq + Send, V: Send` | `K: Hash + Eq + Send + Sync, V: Send + Sync` |
 | `Mutex<T>` | `T: Send` | `T: Send` (kunci menjamin eksklusi) |
 | `Maybe<T>` / `Result<T, E>` | seluruh anggota `Send` | seluruh anggota `Send + Sync` |

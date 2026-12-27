@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anneau 5 (domaine). caching_sha2_password et trames/types réseau disposent d’une couverture dans l’interpréteur via core-tests/database/mysql ; le pool asynchrone, le JSON binaire, les requêtes préparées typées et les chemins réseau en direct restent non vérifiés dans l’inventaire."
 locale: "fr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f05f526049f24dcc"
+canonicalSha256: "ca6564e064b13a74"
 slug: "/fr/docs/stdlib/database-mysql"
 ---
 
@@ -176,10 +176,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`MyTxOpts` sélectionne le niveau d'isolation et le mode d'accès pour une
-transaction.
+`MyTxOpts` garde ses champs privés et sélectionne le niveau d'isolation et le mode d'accès via `my_tx_opts_default()`, `.with_isolation(...)` et `.with_mode(...)` :
 
-| Champ | Valeurs |
+| Option | Valeurs |
 |---|---|
 | `isolation: MyTxKind` | `MyTkRepeatableRead` (par défaut du pilote), `MyTkReadCommitted`, `MyTkReadUncommitted`, `MyTkSerializable` |
 | `mode: MyAccessMode` | `MyAmReadWrite` (par défaut), `MyAmReadOnly` |
@@ -209,7 +208,7 @@ let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = 
 
 let mut params: List<StmtParam> = List.new();
 params.push(param_int(18 as Int64));
-params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+params.push(StmtParam.SpTinyInt(1));       // BOOL → MY_TYPE_TINY (param_int émet SpLongLong / MY_TYPE_LONGLONG)
 
 let result = conn.execute_prepared(&stmt, &params)?;
 let rows = typed_prepared_rows(&result, &stmt)?;
@@ -319,21 +318,22 @@ Les constructeurs + analyseurs de trames vivent sous `core.database.mysql.wire` 
 | Module | Surface |
 |---|---|
 | `wire.frame` | `try_parse_packet` renvoie `None` tant qu'une trame est incomplète. Pour une trame complète, `outcome.into_parts()` renvoie le paquet et le nombre d'octets à consommer dans l'entrée. `MysqlPacket.sequence()` et `payload()` exposent l'octet de séquence et la charge utile. |
-| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, encodeurs de paramètres pour le protocole binaire `EXECUTE` |
+| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, octets de type de champ `MY_TYPE_*` et encodeurs de paramètres pour le protocole binaire `EXECUTE` |
 | `wire.backend` | `parse_initial_handshake`, `parse_ok`, `parse_err`, `parse_auth_switch`, `parse_auth_more`, `parse_column_def`, `parse_stmt_prepare_ok`, `parse_binary_row`, `classify(payload, capabilities) -> ServerPacketKind` |
-| `wire.types` | Drapeaux de capacités (`CLIENT_*`), drapeaux d'état (`STATUS_*`), opcodes `COM_*`, octets de type de champ `MY_TYPE_*` |
+| `wire.types` | Drapeaux de capacités (`CAP_*`), drapeaux d'état (`STATUS_*`), opcodes `COM_*`, `SPINDLE_CLIENT_FLAGS` |
 
 Un décodeur de paquets vérifie la longueur minimale de l'en-tête avant de lire
-son étiquette. Filtrez `MyFrameError.FeShort { wanted, available }` pour un
+son étiquette (`MyFrameError` implémente `Display`, `Debug`, `PartialEq` et `Eq`).
+Filtrez `MyFrameError.FeShort { wanted, available }` pour un
 en-tête tronqué. Lorsque l'étiquette appartient à un autre type de paquet,
 `MyFrameError.FeUnexpectedHeader { expected, actual }` porte les deux octets du
 fil.
 
-L'ensemble de capacités `SPINDLE_CLIENT_FLAGS` négocie :
-`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
-| CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB |
-CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
-CLIENT_MULTI_RESULTS`.
+L'ensemble de capacités `SPINDLE_CLIENT_FLAGS` négocie l'ensemble des 11 drapeaux :
+`CAP_PROTOCOL_41 | CAP_SECURE_CONNECTION | CAP_PLUGIN_AUTH
+| CAP_PLUGIN_AUTH_LENENC | CAP_CONNECT_WITH_DB |
+CAP_TRANSACTIONS | CAP_LONG_FLAG | CAP_DEPRECATE_EOF |
+CAP_MULTI_RESULTS | CAP_MULTI_STATEMENTS | CAP_LOCAL_FILES`.
 
 ## Diffusion en continu d'un `local infile` {#streaming-a-local-infile}
 

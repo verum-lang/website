@@ -6,7 +6,7 @@ status: partial
 status_detail: "varint 已达到稳定状态；hex、base64、base32、json_pointer 与 cbor 具备回归测试覆盖；json、jsonb、value、jcs、json_patch、bson、msgpack、base58、pem 与 der 仍未验证。"
 locale: "zh"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "9cc4abc0fb00ace3"
+canonicalSha256: "63c5757d362eb37f"
 slug: "/zh/docs/stdlib/encoding"
 ---
 
@@ -139,7 +139,7 @@ public type JsonErrorKind is
 
 ### 语义与内置上限 {#semantics-and-built-in-limits}
 
-`JsonValue` 实现了 `PartialEq`。数组按顺序逐元素比较；对象按键及对应值比较，与插入顺序无关；字符串按 Unicode 内容比较。当 `JsonInt` 与 `JsonFloat` 表示完全相同的数学数值时两者相等（`9007199254740993` 与 `9007199254740992.0` 不相等）。直接构造的 `JsonFloat(Float.nan())` 与其自身不相等，包括在数组或对象内部的情况。
+`JsonValue` 实现了 `PartialEq` 并派生了 `Clone`（`CborValue`、`Base32Alphabet` 与 `DerTime` 同样派生了 `Clone`，且 `core.encoding` 中的每个错误类型均实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`）。数组按顺序逐元素比较；对象按键及对应值比较，与插入顺序无关；字符串按 Unicode 内容比较。当 `JsonInt` 与 `JsonFloat` 表示完全相同的数学数值时两者相等（`9007199254740993` 与 `9007199254740992.0` 不相等）。直接构造的 `JsonFloat(Float.nan())` 与其自身不相等，包括在数组或对象内部的情况。
 
 所有解析器入口点都强制执行内部安全上限：嵌套深度 256（`DepthLimit`）、单个字符串长度 32 MiB（`StringTooLong`）、数组长度 1,000,000 项（`ArrayTooLarge`）以及对象大小 1,000,000 个键（`ObjectTooLarge`）。`parse_strict` 与 `decode_bytes_strict` 还会额外拒绝负上限（`InvalidLimit`）、超出 `max_bytes` 的输入（`DocumentTooLarge`）以及重复键——即使通过 Unicode 转义以不同形式拼写（例如 `"name"` 与 `"\u006eame"`）。
 
@@ -202,8 +202,8 @@ mount core.encoding.jsonb.*;
 public const JSONB_VERSION_1: Int = 1;
 
 public type JsonbValue is {
-    version: Int,
-    json_text: Text,
+    public version: Int,
+    public json_text: Text,
 };
 
 public type JsonbError is
@@ -286,7 +286,7 @@ public type JsonPointer is {
 public type JsonPointerError is
       Malformed(Text)
     | InvalidEscape(Text)
-    | PointerTooLong { limit_bytes: Int };
+    | PointerTooLong { public limit_bytes: Int };
 
 public fn parse(s: &Text) -> Result<JsonPointer, JsonPointerError>;
 public fn format_json_pointer(p: &JsonPointer) -> Text;
@@ -385,11 +385,11 @@ public const MAX_BSON_DOCUMENT_BYTES: Int = 16_777_216;
 public const MAX_BSON_NESTING: Int = 100;
 public const MAX_BSON_FIELDS: Int = 1_000_000;
 
-public type BsonObjectId is { bytes: List<Byte> };
+public type BsonObjectId is { public bytes: List<Byte> };
 public type BsonBinary is { subtype: Byte, data: List<Byte> };
 public type BsonRegex is { pattern: Text, options: Text };
 public type BsonTimestamp is { increment: UInt32, seconds: UInt32 };
-public type BsonDocument is { fields: List<(Text, BsonValue)> };
+public type BsonDocument is { public fields: List<(Text, BsonValue)> };
 public type BsonDocumentBuilder is { fields: List<(Text, BsonValue)> };
 
 public type BsonValue is
@@ -559,9 +559,9 @@ public fn decode(bytes: &[Byte]) -> Result<MsgPackValue, MsgPackError>;
 mount core.encoding.base64.*;
 
 public type Base64Error is {
-    kind: Base64ErrorKind,
-    position: Int,
-    message: Text,
+    public kind: Base64ErrorKind,
+    public position: Int,
+    public message: Text,
 };
 
 public type Base64ErrorKind is
@@ -658,7 +658,7 @@ public type Base58Error is
       InvalidCharacter(Byte)
     | ChecksumMismatch
     | TruncatedChecksum
-    | InputTooLong { len: Int, limit: Int };
+    | InputTooLong { public len: Int, public limit: Int };
 
 public fn encode(input: &[Byte]) -> List<Byte>;
 public fn decode(input: &[Byte]) -> Result<List<Byte>, Base58Error>;
@@ -676,9 +676,9 @@ public fn decode_check(input: &[Byte]) -> Result<List<Byte>, Base58Error>;
 mount core.encoding.hex.*;
 
 public type HexError is {
-    kind: HexErrorKind,
-    position: Int,
-    message: Text,
+    public kind: HexErrorKind,
+    public position: Int,
+    public message: Text,
 };
 
 public type HexErrorKind is

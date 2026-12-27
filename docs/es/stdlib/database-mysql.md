@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anillo 5 (dominio). caching_sha2_password y las tramas/tipos de red cuentan con cobertura en el intérprete en core-tests/database/mysql; el grupo asíncrono, JSON binario, sentencias preparadas tipadas y rutas de red en vivo permanecen sin verificar en el inventario."
 locale: "es"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f05f526049f24dcc"
+canonicalSha256: "ca6564e064b13a74"
 slug: "/es/docs/stdlib/database-mysql"
 ---
 
@@ -166,9 +166,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`MyTxOpts` selecciona el nivel de aislamiento y el modo de acceso para una transacción.
+`MyTxOpts` mantiene privados sus campos y selecciona el nivel de aislamiento y el modo de acceso mediante `my_tx_opts_default()`, `.with_isolation(...)` y `.with_mode(...)`:
 
-| Campo | Valores |
+| Opción | Valores |
 |---|---|
 | `isolation: MyTxKind` | `MyTkRepeatableRead` (predeterminado del controlador), `MyTkReadCommitted`, `MyTkReadUncommitted`, `MyTkSerializable` |
 | `mode: MyAccessMode` | `MyAmReadWrite` (predeterminado), `MyAmReadOnly` |
@@ -197,7 +197,7 @@ let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = 
 
 let mut params: List<StmtParam> = List.new();
 params.push(param_int(18 as Int64));
-params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+params.push(StmtParam.SpTinyInt(1));       // BOOL → MY_TYPE_TINY (param_int emite SpLongLong / MY_TYPE_LONGLONG)
 
 let result = conn.execute_prepared(&stmt, &params)?;
 let rows = typed_prepared_rows(&result, &stmt)?;
@@ -293,17 +293,17 @@ Los constructores y analizadores de tramas residen bajo `core.database.mysql.wir
 | Módulo | Superficie |
 |---|---|
 | `wire.frame` | `try_parse_packet` devuelve `None` mientras una trama está incompleta. Para una trama completa, `outcome.into_parts()` devuelve el paquete y el número de bytes que deben consumirse de la entrada. `MysqlPacket.sequence()` y `payload()` exponen el byte de secuencia y la carga útil. |
-| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, codificadores de parámetros para el protocolo binario `EXECUTE` |
+| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, bytes de tipo de campo `MY_TYPE_*` y codificadores de parámetros para el protocolo binario `EXECUTE` |
 | `wire.backend` | `parse_initial_handshake`, `parse_ok`, `parse_err`, `parse_auth_switch`, `parse_auth_more`, `parse_column_def`, `parse_stmt_prepare_ok`, `parse_binary_row`, `classify(payload, capabilities) -> ServerPacketKind` |
-| `wire.types` | Indicadores de capacidad (`CLIENT_*`), indicadores de estado (`STATUS_*`), códigos de operación `COM_*`, bytes de tipo de campo `MY_TYPE_*` |
+| `wire.types` | Indicadores de capacidad (`CAP_*`), indicadores de estado (`STATUS_*`), códigos de operación `COM_*`, `SPINDLE_CLIENT_FLAGS` |
 
-Un decodificador de paquetes verifica la longitud mínima de cabecera antes de leer su etiqueta. Haga coincidir `MyFrameError.FeShort { wanted, available }` para una cabecera truncada. Cuando la etiqueta pertenece a otro tipo de paquete, `MyFrameError.FeUnexpectedHeader { expected, actual }` transporta ambos bytes de red.
+Un decodificador de paquetes verifica la longitud mínima de cabecera antes de leer su etiqueta (`MyFrameError` implementa `Display`, `Debug`, `PartialEq` y `Eq`). Haga coincidir `MyFrameError.FeShort { wanted, available }` para una cabecera truncada. Cuando la etiqueta pertenece a otro tipo de paquete, `MyFrameError.FeUnexpectedHeader { expected, actual }` transporta ambos bytes de red.
 
-El conjunto de capacidades `SPINDLE_CLIENT_FLAGS` negocia:
-`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
-| CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB |
-CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
-CLIENT_MULTI_RESULTS`.
+El conjunto de capacidades `SPINDLE_CLIENT_FLAGS` negocia los 11 indicadores:
+`CAP_PROTOCOL_41 | CAP_SECURE_CONNECTION | CAP_PLUGIN_AUTH
+| CAP_PLUGIN_AUTH_LENENC | CAP_CONNECT_WITH_DB |
+CAP_TRANSACTIONS | CAP_LONG_FLAG | CAP_DEPRECATE_EOF |
+CAP_MULTI_RESULTS | CAP_MULTI_STATEMENTS | CAP_LOCAL_FILES`.
 
 ## Transmisión por flujo de un `LOCAL INFILE` {#streaming-a-local-infile}
 

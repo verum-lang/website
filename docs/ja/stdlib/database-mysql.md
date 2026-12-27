@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（domain）。caching_sha2_password とワイヤフレーム／型は core-tests/database/mysql にインタープリタカバレッジがありますが、非同期プール、バイナリ JSON、型付きプリペアド、およびライブネットワーク経路はインベントリにおいて unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f05f526049f24dcc"
+canonicalSha256: "ca6564e064b13a74"
 slug: "/ja/docs/stdlib/database-mysql"
 ---
 
@@ -133,9 +133,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`MyTxOpts` は 1 つのトランザクションに対して分離レベルとアクセスモードを選択します。
+`MyTxOpts` はフィールドを非公開に保持し、`my_tx_opts_default()`、`.with_isolation(...)`、`.with_mode(...)` を介して分離レベルとアクセスモードを選択します。
 
-| フィールド | 値 |
+| オプション | 値 |
 |---|---|
 | `isolation: MyTxKind` | `MyTkRepeatableRead`（ドライバのデフォルト）、`MyTkReadCommitted`、`MyTkReadUncommitted`、`MyTkSerializable` |
 | `mode: MyAccessMode` | `MyAmReadWrite`（デフォルト）、`MyAmReadOnly` |
@@ -155,7 +155,7 @@ let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = 
 
 let mut params: List<StmtParam> = List.new();
 params.push(param_int(18 as Int64));
-params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+params.push(StmtParam.SpTinyInt(1));       // BOOL → MY_TYPE_TINY（param_int は SpLongLong / MY_TYPE_LONGLONG を出力）
 
 let result = conn.execute_prepared(&stmt, &params)?;
 let rows = typed_prepared_rows(&result, &stmt)?;
@@ -220,17 +220,17 @@ CAP_DEPRECATE_EOF 対応: MySQL 8 以降では ColumnDefinition 間の中間 EOF
 | モジュール | 公開インタフェース |
 |---|---|
 | `wire.frame` | `try_parse_packet` はフレームが不完全な間は `None` を返します。完全なフレームに対しては、`outcome.into_parts()` がパケットと入力から消費すべきバイト数を返します。`MysqlPacket.sequence()` と `payload()` はシーケンスバイトとペイロードを公開します。 |
-| `wire.frontend` | `handshake_response`、`com_query`、`com_ping`、`com_quit`、`com_init_db`、`com_reset_connection`、`com_stmt_prepare`、`com_stmt_execute`、`com_stmt_close`、`com_stmt_reset`、`auth_switch_response`、バイナリ EXECUTE プロトコル用パラメータエンコーダ |
+| `wire.frontend` | `handshake_response`、`com_query`、`com_ping`、`com_quit`、`com_init_db`、`com_reset_connection`、`com_stmt_prepare`、`com_stmt_execute`、`com_stmt_close`、`com_stmt_reset`、`auth_switch_response`、`MY_TYPE_*` フィールド型バイト、およびバイナリ EXECUTE プロトコル用パラメータエンコーダ |
 | `wire.backend` | `parse_initial_handshake`、`parse_ok`、`parse_err`、`parse_auth_switch`、`parse_auth_more`、`parse_column_def`、`parse_stmt_prepare_ok`、`parse_binary_row`、`classify(payload, capabilities) -> ServerPacketKind` |
-| `wire.types` | ケイパビリティフラグ（`CLIENT_*`）、ステータスフラグ（`STATUS_*`）、`COM_*` オペコード、`MY_TYPE_*` フィールド型バイト |
+| `wire.types` | ケイパビリティフラグ（`CAP_*`）、ステータスフラグ（`STATUS_*`）、`COM_*` オペコード、`SPINDLE_CLIENT_FLAGS` |
 
-パケットデコーダはタグを読み取る前に最小ヘッダ長を検査します。切り詰められたヘッダには `MyFrameError.FeShort { wanted, available }` をマッチさせてください。タグが別のパケット種別に属する場合は、`MyFrameError.FeUnexpectedHeader { expected, actual }` が両方のワイヤバイトを保持します。
+パケットデコーダはタグを読み取る前に最小ヘッダ長を検査します（`MyFrameError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装します）。切り詰められたヘッダには `MyFrameError.FeShort { wanted, available }` をマッチさせてください。タグが別のパケット種別に属する場合は、`MyFrameError.FeUnexpectedHeader { expected, actual }` が両方のワイヤバイトを保持します。
 
-ケイパビリティセット `SPINDLE_CLIENT_FLAGS` は以下をネゴシエートします。
-`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
-| CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB |
-CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
-CLIENT_MULTI_RESULTS`.
+ケイパビリティセット `SPINDLE_CLIENT_FLAGS` は 11 個のフラグすべてをネゴシエートします。
+`CAP_PROTOCOL_41 | CAP_SECURE_CONNECTION | CAP_PLUGIN_AUTH
+| CAP_PLUGIN_AUTH_LENENC | CAP_CONNECT_WITH_DB |
+CAP_TRANSACTIONS | CAP_LONG_FLAG | CAP_DEPRECATE_EOF |
+CAP_MULTI_RESULTS | CAP_MULTI_STATEMENTS | CAP_LOCAL_FILES`.
 
 ## ローカルファイル読み込みのストリーミング {#streaming-a-local-infile}
 

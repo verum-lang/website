@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire는 인터프리터에서 stable 상태이며 core-tests/protobuf/error는 regression-only 커버리지를 가집니다. 전체 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/ko/docs/stdlib/protobuf"
 ---
 
@@ -228,8 +228,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -240,8 +240,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(없음)* | 태그, varint 또는 고정 필드 도중에 입력이 끝났을 때. |
 | `VarintOverflow` | *(없음)* | varint가 10바이트를 초과하거나 10번째 바이트에 유효하지 않은 상위 비트가 포함된 경우. |
 | `InvalidWireType` | `(UInt8)` | 태그의 하위 3비트가 `{0, 1, 2, 3, 4, 5}` 범위를 벗어난 경우(구체적으로 `6` 또는 `7`). |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(패키지 범위 `public(in super)`)* | 길이 구분 페이로드가 남은 버퍼 바이트를 넘어서는 경우. |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(패키지 범위 `public(in super)`)* | 선언된 길이가 `MAX_LENGTH_DELIM` (32 MiB) 또는 `Int.MAX`를 초과하는 경우. |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | 길이 구분 페이로드가 남은 버퍼 바이트를 넘어서는 경우. |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | 선언된 길이가 `MAX_LENGTH_DELIM` (32 MiB) 또는 `Int.MAX`를 초과하는 경우. |
 | `InvalidUtf8` | *(없음)* | `read_string`이 유효하지 않은 UTF-8 바이트를 만난 경우. |
 | `InvalidFieldNumber` | `(UInt64)` | 태그가 예약된 필드 번호 `0`으로 디코딩된 경우. |
 | `UnsupportedGroup` | *(없음)* | 지원 중단된 proto2 그룹 와이어 타입 `3` 또는 `4`. |

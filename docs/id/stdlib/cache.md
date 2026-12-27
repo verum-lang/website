@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types memiliki cakupan interpreter khusus regresi atas CacheValue, CacheTtl, dan CacheError; round-trip adaptor memori dan Redis masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/cache"
-canonicalSha256: "68c09466160fba29"
+canonicalSha256: "6dbddf733898f971"
 slug: "/id/docs/stdlib/cache"
 ---
 
@@ -151,7 +151,7 @@ async fn session_flow() -> Result<(), CacheError> {
 | `Network` | `(Text)` | Backend tidak dapat dijangkau atau kegagalan transpor. |
 | `Encoding` | `(Text)` | Nilai tidak dapat disandikan untuk backend atau bita tersimpan di cache bukan UTF-8 yang valid. |
 | `TypeMismatch` | `{ public expected: Text, public found: Text }` | Jenis nilai tersimpan tidak cocok dengan pembantu bertipe yang diminta atau tipe kunci Redis. |
-| `TooLarge` | `{ size: Int, limit: Int }` *(bidang privat)* | Nilai melampaui batas ukuran backend. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | Nilai melampaui batas ukuran backend. |
 | `InvalidKey` | `(Text)` | Kunci melanggar batasan penamaan backend. |
 | `Backend` | `(Text)` | Galat backend umum atau yang belum dipetakan (kegagalan autentikasi, balasan cacat bentuk, loop pengalihan). |
 

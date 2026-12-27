@@ -12,7 +12,7 @@ status_detail: "Interpreter conformance suites pass for identifiers, attributes,
 
 `core.tracing` supplies Verum's OpenTelemetry-compatible tracing substrate: 128-bit/64-bit identifiers, W3C Trace Context propagation, live `Span` handles, head-based samplers, synchronous and batched processors, in-tree exporters (`NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`), and the production `TracingTracer` provider for `core.context.standard.Tracer`.
 
-The module separates the **API** (types instrumentation touches: `Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`) from the **SDK** (the configurable sampler → processor → exporter pipeline configured via `TracerProvider`). Pipeline stages dispatch statically through closed handle enums (`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, `TracerHandle`), each carrying a `*Custom` escape variant for user protocol implementations (see [Limitations](#current-limitations)).
+The module separates the **API** (types instrumentation touches: `Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`) from the **SDK** (the configurable sampler → processor → exporter pipeline configured via `TracerProvider`). Pipeline stages dispatch statically through closed handle enums (`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, and `TracerHandle`); the first four carry a `*Custom` escape variant for user protocol implementations (see [Limitations](#current-limitations)), while `TracerHandle` dispatches between `ThSdk(Shared<SdkTracer>)` and `ThNoop(NoopTracer)`.
 
 ## Spec alignment
 
@@ -97,7 +97,7 @@ Install a provider once at startup and resolve a tracer once per component:
 | `NoopExporter` | `ExporterHandle.noop()` | Production benchmarks or disabled telemetry with minimal overhead |
 | `StdoutExporter` | `ExporterHandle.stdout()` | Local CLI development and container log collectors |
 | `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Unit and integration tests asserting exact exported `SpanData` |
-| `FileExporter` | `ExporterHandle.file(exporter)` | Offline trace capture to local JSONL/log files |
+| `FileExporter` | `ExporterHandle.file(path)` | Offline trace capture to local JSONL/log files |
 - Before any provider is installed, `global_tracer_provider()` returns a fresh no-op provider. A provider with zero processors creates `NoopTracer` handles that still propagate valid parent contexts.
 - `ProcessorHandle.batch(...)` and `ProcessorHandle.batch_with(...)` spawn a background worker with `spawn_detached` and therefore require an active async runtime. `ProcessorHandle.simple(...)` is synchronous.
 
@@ -145,7 +145,7 @@ public type SpanContext is {
 
 `AttributeValue` covers eight OpenTelemetry value variants: `Text(Text)`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `TextArray(List<Text>)`, `BoolArray(List<Bool>)`, `IntArray(List<Int>)`, and `FloatArray(List<Float>)`, with `.kind() -> AttributeKind` (`KText` .. `KFloatArray`) and value-based `Eq`.
 
-`AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`, `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`, `clone()`) preserves insertion order (equality is order-sensitive). `set` replaces existing keys in place and silently drops inserts once `ATTRIBUTE_COUNT_LIMIT` (`128`) entries are reached, returning `false` so instrumentation never fails a traced request.
+`AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`, `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`, `clone()`) preserves insertion order and implements `PartialEq` and `Eq` (order-sensitive). `set` replaces existing keys in place and silently drops inserts once `ATTRIBUTE_COUNT_LIMIT` (`128`) entries are reached, returning `false` so instrumentation never fails a traced request.
 
 `Resource` attaches shared process-wide attributes to every span:
 
@@ -208,7 +208,7 @@ span.end();
 Key lifecycle guarantees:
 
 - Sampled-out (`SamplingDecision.Drop`) spans return a non-recording `Span` carrying a valid `SpanContext` so outbound `traceparent` headers preserve trace continuity.
-- `Span.clone()` shares the same recording and completion state. `context()` and `is_recording()` are lock-free.
+- `Span.clone()` shares the same recording and completion state, and `Span` implements `Display` and `Debug`. `context()` and `is_recording()` are lock-free.
 - Caps are enforced silently: `ATTRIBUTE_COUNT_LIMIT` (128), `SPAN_EVENT_LIMIT` (128), `SPAN_LINK_LIMIT` (128).
 - `end()` and `end_at(instant)` are idempotent: the first call seals the span under lock and releases the lock before delivering immutable `SpanData` to the processor. Subsequent mutations and `end()` calls are no-ops.
 - `SpanData` exposes owned accessors for `name()`, `context()`, `parent_span_id()`, `kind()`, `start_time()`, `start_system_time()`, `end_time()`, `duration()`, `end_system_time()`, `attributes()`, `events()`, `links()`, `status()`, `resource()`, `instrumentation_scope()`, and `instrumentation_version()`.
@@ -328,10 +328,10 @@ fn main() {
 | Method | Signature | Behavior |
 | --- | --- | --- |
 | `new` | `fn(name: Text, version: Text) -> TracingTracer` | Resolves a named `TracerHandle` from the global provider with an empty open-span stack |
-| `start_span` | `fn(&mut self, name: Text) -> Span` | Starts a span automatically parented on the innermost open span (or a new root when stack is empty) and pushes it onto the LIFO stack |
-| `end_span` | `fn(&mut self, span: Span)` | Calls `span.end()` and removes the innermost stack entry matching `span.context().span_id()` (out-of-order ends leave inner spans open) |
-| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | Sets a `Text` attribute on the innermost open span |
-| `add_event` | `fn(&mut self, name: Text)` | Adds a timestamped event to the innermost open span |
+| `start_span` | `fn(&self, name: Text) -> Span` | Starts a span automatically parented on the innermost open span (or a new root when stack is empty) and pushes it onto the interior-mutable LIFO stack |
+| `end_span` | `fn(&self, span: Span)` | Calls `span.end()` and removes the innermost stack entry matching `span.context().span_id()` (out-of-order ends leave inner spans open) |
+| `add_attribute` | `fn(&self, key: Text, value: Text)` | Sets a `Text` attribute on the innermost open span |
+| `add_event` | `fn(&self, name: Text)` | Adds a timestamped event to the innermost open span |
 | `current_trace_id` | `fn(&self) -> Maybe<Text>` | Returns the 32-hex W3C trace ID of the innermost open span, or `Maybe.None` |
 
 ## Limits and performance budgets

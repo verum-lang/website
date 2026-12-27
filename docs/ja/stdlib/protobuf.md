@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire はインタープリタ下で stable であり、core-tests/protobuf/error は regression-only カバレッジを持ちます。完全なネイティブ AOT パリティは引き続き追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/ja/docs/stdlib/protobuf"
 ---
 
@@ -211,8 +211,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -223,8 +223,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(なし)* | タグ、varint、または固定長フィールドの途中で入力が終了した。 |
 | `VarintOverflow` | *(なし)* | varint が 10 バイトを超えたか、10 バイト目に無効な上位ビットを含んでいた。 |
 | `InvalidWireType` | `(UInt8)` | タグの下位 3 ビットが `{0, 1, 2, 3, 4, 5}` の範囲外（具体的には `6` または `7`）だった。 |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(パッケージスコープ `public(in super)`)* | 長さ区切りペイロードが残りのバッファバイト数を超えている。 |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(パッケージスコープ `public(in super)`)* | 宣言された長さが `MAX_LENGTH_DELIM`（32 MiB）または `Int.MAX` を超えている。 |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | 長さ区切りペイロードが残りのバッファバイト数を超えている。 |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | 宣言された長さが `MAX_LENGTH_DELIM`（32 MiB）または `Int.MAX` を超えている。 |
 | `InvalidUtf8` | *(なし)* | `read_string` が無効な UTF-8 バイト列に遭遇した。 |
 | `InvalidFieldNumber` | `(UInt64)` | タグが予約済みフィールド番号 `0` にデコードされた。 |
 | `UnsupportedGroup` | *(なし)* | 非推奨の proto2 グループワイヤ型 `3` または `4`。 |

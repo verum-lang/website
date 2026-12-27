@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для duration_parse, system_time, rfc3339 та cron (stable); duration і julian мають часткове покриття (partial); instant, stopwatch і mod мають неверифіковані (unverified) набори в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/uk/docs/stdlib/time"
 ---
 
@@ -176,7 +176,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // про що вже повідомляє `checked_div`.
 ```
 
-Реалізує протоколи `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Реалізує протоколи `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Default`, `Clone`, `Copy`, `Hash`, `Debug` і `Display` (та відкриває `public nanos: Int`, а також константи масштабів одиниць `NANOS_PER_MICRO`, `NANOS_PER_MILLI`, `NANOS_PER_SEC`, `NANOS_PER_MIN`, `NANOS_PER_HOUR`, `MILLIS_PER_SEC`, `MICROS_PER_SEC`).
 Усі чисті конструктори `Duration`, методи доступу до одиниць, `is_zero()` та
 арифметичні методи `checked_*` / `saturating_*` оголошені як `pure fn`, тому
 вони безпосередньо поєднуються всередині синхронних комбінаторів на кшталт
@@ -199,9 +199,12 @@ i.saturating_duration_since(earlier) -> Duration  // нуль, якщо i < earl
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // порівняння
 ```
+
+`Instant` реалізує `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Clone`, `Copy`,
+`Hash`, `Debug` і `Display` (а також `Sub<Instant, Output = Duration>`).
 
 Підключіть `core.base.protocols.Ord`, щоб порівнювати два моменти часу через `cmp`. Для
 `early = Instant.from_nanos(17)` і `late = Instant.from_nanos(43)`
@@ -416,8 +419,11 @@ let tz = format_with_offset(t.unix_seconds, 0, 180);  // +03:00
 регістру роздільники `T` / `Z`, допуск пробілу замість `T`,
 дробові частки з наносекундною точністю (доповнені/усічені до 9 цифр),
 зміщення зберігається при розборі й застосовується для зсуву `unix_seconds`
-до істинного UTC. Поля поза діапазоном типізуються як
-`Rfc3339Error.OutOfRange`. Високосні секунди `:60` до 2012 року
+до істинного UTC. `core.time.rfc3339` також експортує `format_utc_with_nanos`,
+`format_iso8601_basic`, `now_utc`, `add_seconds` і `diff_seconds`.
+`Rfc3339Time` виводить `Eq`, `Clone` і `Debug`, а `Rfc3339Error`
+(`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`) реалізує
+`Display`, `Debug`, `PartialEq` та `Eq`. Високосні секунди `:60` до 2012 року
 приймаються при розборі та зводяться до `:59` у виході `unix_seconds`.
 
 ## `cron` — обчислювач виразів crontab {#cron-crontab-expression-evaluator}
@@ -488,8 +494,11 @@ let i: Duration = duration_parse.parse(&Text.from("PT1H30M"))?;     // ISO 8601
 | тижні | `w` | `1w` |
 
 Використовується у конфігураційних файлах (`timeout = "30s"`), прапорцях CLI (`--interval 5m`)
-та API планувальника. Друкарські помилки виявляються як `DurationParseError.UnknownUnit`,
-а не підміняються мовчазним значенням за замовчуванням.
+та API планувальника. Вхідні рядки, довші за `MAX_DURATION_INPUT_BYTES` (`256`),
+відхиляються перед розбором. `DurationParseError`
+(`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`)
+реалізує `Display`, `Debug`, `PartialEq` та `Eq`; друкарські помилки виявляються як
+`DurationParseError.UnknownUnit`, а не підміняються мовчазним значенням за замовчуванням.
 
 ## `julian` — юліанський день ↔ Unix / григоріанський календар {#julian-julian-day-unix-gregorian}
 
@@ -509,6 +518,7 @@ mount core.time.julian;
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | База модифікованого юліанського дня (1858-11-17) |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | Цілочисельні масштаби доби (`SECS_PER_DAY_F`, `MILLIS_PER_DAY_F` для `Float64`) |
 
 ### Інтерфейс перетворень {#conversion-surface}
 

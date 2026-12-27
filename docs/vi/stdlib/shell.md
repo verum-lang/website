@@ -7,7 +7,7 @@ status_detail: "Các kiểm thử tuân thủ trên trình thông dịch bao ph�
 slug: "/vi/docs/stdlib/shell"
 locale: "vi"
 canonicalId: "stdlib/shell"
-canonicalSha256: "0bc95e8498cf39ab"
+canonicalSha256: "86e93decf5e84082"
 ---
 
 # `core.shell` — viết script shell định kiểu {#core-shell-typed-shell-scripting}
@@ -59,7 +59,7 @@ async fn main() -> Result<(), ShellError> {
 | `core.shell.command` | `ShellCommand` (kiểu giá trị của các chuỗi literal `sh#"..."`) |
 | `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
-| `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
+| `core.shell.result` | `ShellResult`, `ShellError` (được tái xuất bởi `core.shell.*`); hãy mount `ExitStatus` và `ShellLinesIter` trực tiếp từ `core.shell.result` |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
 | `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
@@ -92,7 +92,7 @@ Các trình điều phối chuẩn phân giải `ShellContext` đang hoạt đ�
 | `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | Chạy văn bản lệnh qua `<shell> -c`; thu giữ stdout, stderr và trạng thái thoát. Lỗi điều phối tạo ra kết quả tổng hợp với mã thoát `255`. |
 | `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | Chạy văn bản lệnh qua `<shell> -c`; đưa lỗi điều phối lên dạng `Result.Err`. Tiến trình con hoàn tất giữ nguyên trạng thái thoát (gọi `.ok()?` để từ chối mã thoát khác 0). |
 | `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | Thực thi trực tiếp truyền `args: List<Text>` mà không qua diễn giải của shell. |
-| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Thực thi shell có thể hủy; gửi `SIGTERM` và sau thời gian ân hạn `grace` (`0` dùng mặc định 5 giây) gửi `SIGKILL`. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Thực thi shell có thể hủy; gửi `SIGTERM` và sau `grace: Duration` (`Duration.zero()` dùng mặc định 5 giây) gửi `SIGKILL`. |
 | `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Thực thi trực tiếp có thể hủy với cơ chế kết thúc theo cửa sổ ân hạn tương tự. |
 
 ### `ShellResult` và `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
@@ -151,7 +151,7 @@ Các hàm tạo của `ShellRetryPolicy`: `simple(max)` (jitter toàn phần the
 
 | Kiểu / Hàm | Bề mặt | Vai trò |
 | --- | --- | --- |
-| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell`; `default_flavour()` (`Posix` trên Linux/macOS, `Cmd` trên Windows) | Chọn quy tắc trích dẫn cho shell đích |
+| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell` (`Clone`, `PartialEq`, `Eq`, `Debug`); `default_flavour()` (`Posix` trên Linux/macOS, `Cmd` trên Windows) | Chọn quy tắc trích dẫn cho shell đích |
 | `ShellEscape` | Giao thức với `fn shell_quote(&self, flavour: ShellFlavour) -> Text`. Các cài đặt sẵn có: `Text`, `Int`, `Bool`, `&T`, `List<T>` (nối bằng dấu cách), `Maybe<T>` (`""` khi `None`), `ShellRaw`. | Ràng buộc bắt buộc cho `${expr}` trong `sh#"..."` |
 | `ShellRaw` | `ShellRaw.new(s: Text)` (`@unsafe_required`) | Cơ chế tùy chọn không trích dẫn nguyên văn làm nền cho `$unsafe{...}` |
 | `Escaper` | `quote_for(&s, flavour)`, `posix(&s)`, `posix_safe_unquoted(&s)`, `single_quote(&s)`, `fish(&s)`, `powershell(&s)`, `cmd_exe(&s)` | Trích dẫn thuần túy một lượt theo từng phương ngữ |
@@ -163,14 +163,14 @@ Các hàm tạo của `ShellRetryPolicy`: `simple(max)` (jitter toàn phần the
 ```verum
 let pipe = pipeline()
     .with_command("cat metrics.txt")
-    .with_filter(|line| !line.starts_with("#"))
+    .with_filter(|line| !line.starts_with(&"#"))
     .with_map(|line| line.trim().to_text())
     .with_take(10);
 
 let result = pipe.run().await?;
 ```
 
-`pipeline()` trả về một `Pipeline<Text, Text>` thực thi xen kẽ các tầng `Command` và các tầng xử lý dòng (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) theo đúng thứ tự khai báo. Các tầng `Command` liền kề nhau nối với nhau bằng ống dẫn shell; các tầng xử lý dòng chạy tại vị trí đã khai báo và truyền luồng đầu ra đã biến đổi của chúng vào stdin của bất kỳ lệnh kế tiếp nào với cơ chế xử lý áp lực ngược (backpressure) không chặn, xử lý thoát sớm (broken-pipe) và hỗ trợ hủy bỏ. Các đường ống chỉ gồm lệnh được thực thi trực tiếp và bảo toàn nguyên vẹn mã thoát, stderr cùng các byte thô.
+`pipeline()` trả về một `Pipeline<Text, Text>` (`len(&self) -> Int` báo cáo số lượng tầng) thực thi xen kẽ các tầng `Command` và các tầng xử lý dòng (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) theo đúng thứ tự khai báo. Các tầng `Command` liền kề nhau nối với nhau bằng ống dẫn shell; các tầng xử lý dòng chạy tại vị trí đã khai báo và truyền luồng đầu ra đã biến đổi của chúng vào stdin của bất kỳ lệnh kế tiếp nào với cơ chế xử lý áp lực ngược (backpressure) không chặn, xử lý thoát sớm (broken-pipe) và hỗ trợ hủy bỏ. Các đường ống chỉ gồm lệnh được thực thi trực tiếp và bảo toàn nguyên vẹn mã thoát, stderr cùng các byte thô.
 
 Thực thi đường ống bằng `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)` hoặc `run_with_cancel_in(&ctx, &token, grace)`—bảo toàn ranh giới quyền hạn và môi trường của `ShellContext` đang hoạt động hoặc tường minh xuyên suốt mọi tầng.
 
@@ -299,7 +299,7 @@ Các lựa chọn thay thế thuần túy chạy nội tiến trình cho việc 
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Thay thế theo nghĩa đen trên từng dòng |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Trích xuất trường đánh chỉ mục từ 0 theo khoảng trắng hoặc dấu phân tách tường minh (`""` nếu thiếu) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Sắp xếp từ điển và loại bỏ trùng lặp liên tiếp |
-| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | Đếm số dòng, số từ và số byte |
+| `wc` / `Counts` | `(&Text) -> Counts` *(các trường riêng tư `lines`, `words`, `bytes`)* | Đếm số dòng, số từ và số byte |
 | `column_format` | `(&List<List<Text>>) -> Text` | Trình định dạng bảng tự động tính độ rộng và đệm dấu cách |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Các lớp bọc bộ chuyển đổi tương thích với đường ống |
 
@@ -312,7 +312,7 @@ Các lựa chọn thay thế thuần túy chạy nội tiến trình cho việc 
 | `ShellFd` | `from_file(File)`, `unsafe from_raw(Int)`, `as_raw()`, `close()`, `is_closed()` | Đóng bộ mô tả `File` nền tảng |
 | `TempFile` | `new()`, `new_in(&PathBuf)`, `path()`, `file()`, `persist() -> PathBuf` | Đóng handle và hủy liên kết tệp trừ khi đã được lưu giữ bằng `persist` |
 | `FileLock` | `lock_exclusive(&Path)`, `lock_shared(&Path)`, `try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`, `release()`; `LockKind` (`Shared`, `Exclusive`) | Giải phóng khóa tư vấn toàn tệp và đóng tệp |
-| `SharedFd` | `new(ShellFd)`, `clone()`, `as_raw()`, `is_unique()` | Đóng bộ mô tả khi bản sao cuối cùng bị hủy |
+| `SharedFd` | `new(ShellFd)`, phương thức nội tại `clone(&self) -> SharedFd` (không phải giao thức `Clone`), `as_raw()`, `is_unique()` | Đóng bộ mô tả khi bản sao cuối cùng bị hủy |
 
 ```verum
 {
@@ -410,7 +410,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
     // Điều phối ngữ cảnh tường minh (không sinh tiến trình con):
     let status = sh_check_in(&ctx, &"git status").await?.ok()?;
-    assert(status.stdout().contains("On branch main"));
+    assert(status.stdout().contains(&"On branch main"));
 
     // Hoặc cài đặt trên ngăn xếp xung quanh theo phạm vi để các hàm trợ giúp lồng nhau kế thừa mock:
     let _guard = ShellContextGuard.enter(ctx);
@@ -438,7 +438,7 @@ Gọi `background(command)` hoặc `background_with_grace(command, grace)` bên 
 
 ### Truyền luồng dòng có cận (`core.shell.stream`) {#bounded-line-streaming-core-shell-stream}
 
-`stream_lines_bounded(&command, config).await` trả về một `LineStream` (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, các phương thức `collect()` và `for_each(f)`). `StreamConfig.default()` đặt `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB`; các cấu hình đặt sẵn `StreamConfig.lossy(cap)` (`DropOldest`) và `StreamConfig.sampled(cap, interval)` (`Sample(interval)`) cùng `OverflowPolicy.DropNewest` và `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` kiểm soát áp lực ngược. `stream_lines(&command)` bọc cơ chế này thành một bộ sinh bất đồng bộ với `max_memory = 0`.
+`stream_lines_bounded(&command, config).await` trả về một `LineStream` (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, các phương thức `collect()` và `for_each(f)`). `StreamConfig` giữ các trường ở trạng thái riêng tư; `StreamConfig.default()` đặt `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB`; các cấu hình đặt sẵn `StreamConfig.lossy(cap)` (`DropOldest`) và `StreamConfig.sampled(cap, interval)` (`Sample(interval)`) cùng `OverflowPolicy.DropNewest` và `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` kiểm soát áp lực ngược. `stream_lines(&command)` bọc cơ chế này thành một bộ sinh bất đồng bộ với `max_memory = 0`.
 
 ## Lời nhắc tương tác, tiến trình và tín hiệu (`interactive`, `progress`, `signal`) {#interactive-prompts-progress-and-signals-interactive-progress-signal}
 
@@ -484,7 +484,7 @@ Gọi `background(command)` hoặc `background_with_grace(command, grace)` bên 
 | `PortNumber` | `parse(n)` — số nguyên trong `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — tên máy chủ RFC-1123, ≤ 253 ký tự | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 ký tự chữ thường/chữ số/dấu chấm/dấu gạch ngang, không chứa `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — kết hợp `KubeName`, `SemVerRef`, `KubeNamespace`, đường dẫn `.yaml`/`.yml`, và `PortNumber` | Các trường của bản ghi |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — kết hợp `KubeName`, `SemVerRef`, `KubeNamespace`, đường dẫn `.yaml`/`.yml`, và `timeout: PortNumber` | Các trường riêng tư |
 
 ## Hàm trợ giúp script (`core.shell.script`) {#script}
 

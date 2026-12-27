@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试已通过 duration_parse、system_time、rfc3339 与 cron（stable）；duration 与 julian 具有 partial 覆盖率；instant、stopwatch 与 mod 在 INVENTORY.md 中具有 unverified 测试套件。"
 locale: "zh"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/zh/docs/stdlib/time"
 ---
 
@@ -148,7 +148,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // 除法仅在除数为零时才会失败，而 `checked_div` 已对此作出报告。
 ```
 
-实现了 `Eq`、`Ord`、`Clone`、`Copy`、`Hash`、`Debug`、`Display`。所有纯 `Duration` 构造器、单位访问器、`is_zero()` 以及 `checked_*` / `saturating_*` 算术方法均声明为 `pure fn`，因此可以直接组合在 `Maybe.and_then` 等同步组合子中，而不会触发 `excludes {Async}` 约束错误。
+实现了 `PartialEq`、`Eq`、`PartialOrd`、`Ord`、`Default`、`Clone`、`Copy`、`Hash`、`Debug` 与 `Display`（并公开了 `public nanos: Int` 以及单位换算常量 `NANOS_PER_MICRO`、`NANOS_PER_MILLI`、`NANOS_PER_SEC`、`NANOS_PER_MIN`、`NANOS_PER_HOUR`、`MILLIS_PER_SEC`、`MICROS_PER_SEC`）。所有纯 `Duration` 构造器、单位访问器、`is_zero()` 以及 `checked_*` / `saturating_*` 算术方法均声明为 `pure fn`，因此可以直接组合在 `Maybe.and_then` 等同步组合子中，而不会触发 `excludes {Async}` 约束错误。
 
 ---
 
@@ -166,10 +166,11 @@ i.saturating_duration_since(earlier) -> Duration  // 若 i < earlier 则返回�
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // 比较
 ```
 
+`Instant` 实现了 `PartialEq`、`Eq`、`PartialOrd`、`Ord`、`Clone`、`Copy`、`Hash`、`Debug` 与 `Display`（以及 `Sub<Instant, Output = Duration>`）。
 挂载 `core.base.protocols.Ord` 即可使用 `cmp` 比较两个时间点。对于 `early = Instant.from_nanos(17)` 与 `late = Instant.from_nanos(43)`，`early.cmp(&late)` 返回 `Ordering.Less`。交换参数顺序则返回 `Ordering.Greater`。将时间点与其自身比较返回 `Ordering.Equal`。
 
 ### 典型计时用法 {#typical-measurement}
@@ -368,7 +369,7 @@ let s = format_utc(t.unix_seconds, t.nanos);
 let tz = format_with_offset(t.unix_seconds, 0, 180);  // +03:00
 ```
 
-完整的 RFC 3339 文法实现，采用 Howard Hinnant 的 civil-from-days 日期算术（不依赖外部数学内建原语）。支持不区分大小写的 `T` / `Z` 分隔符、兼容用空格替代 `T`、纳秒精度小数部分（补齐或截断至 9 位数字）；解析时保留偏移量，并将其应用以将 `unix_seconds` 换算为真正的 UTC 时间。越界字段的类型化错误为 `Rfc3339Error.OutOfRange`。解析时接受 2012 年前的 `:60` 闰秒，并在输出的 unix 秒数中折叠为 `:59`。
+完整的 RFC 3339 文法实现，采用 Howard Hinnant 的 civil-from-days 日期算术（不依赖外部数学内建原语）。支持不区分大小写的 `T` / `Z` 分隔符、兼容用空格替代 `T`、纳秒精度小数部分（补齐或截断至 9 位数字）；解析时保留偏移量，并将其应用以将 `unix_seconds` 换算为真正的 UTC 时间。`core.time.rfc3339` 还导出了 `format_utc_with_nanos`、`format_iso8601_basic`、`now_utc`、`add_seconds` 与 `diff_seconds`。`Rfc3339Time` 派生了 `Eq`、`Clone` 与 `Debug`，且 `Rfc3339Error`（`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`）实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`。解析时接受 2012 年前的 `:60` 闰秒，并在输出的 unix 秒数中折叠为 `:59`。
 
 ## `cron` —— crontab 表达式求值器 {#cron-crontab-expression-evaluator}
 
@@ -431,7 +432,7 @@ let i: Duration = duration_parse.parse(&Text.from("PT1H30M"))?;     // ISO 8601
 | 天 | `d` | `7d` |
 | 周 | `w` | `1w` |
 
-用于配置文件（`timeout = "30s"`）、CLI 标志（`--interval 5m`）和调度器 API。拼写错误会显式报告为 `DurationParseError.UnknownUnit`，而不会静默回退为默认值。
+用于配置文件（`timeout = "30s"`）、CLI 标志（`--interval 5m`）和调度器 API。超过 `MAX_DURATION_INPUT_BYTES`（`256`）的输入会在解析前被拒绝。`DurationParseError`（`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`）实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`；拼写错误会显式报告为 `DurationParseError.UnknownUnit`，而不会静默回退为默认值。
 
 ## `julian` —— 儒略日 ↔ Unix / 格里高利历 {#julian-julian-day-unix-gregorian}
 
@@ -448,6 +449,7 @@ mount core.time.julian;
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | 简化儒略日基准（1858-11-17） |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | 整数日换算常量（`Float64` 对应 `SECS_PER_DAY_F`、`MILLIS_PER_DAY_F`） |
 
 ### 转换接口 {#conversion-surface}
 

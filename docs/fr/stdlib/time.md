@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les tests de conformité dans l’interpréteur passent pour duration_parse, system_time, rfc3339 et cron (stable) ; duration et julian disposent d’une couverture partial ; instant, stopwatch et mod portent des suites unverified dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/fr/docs/stdlib/time"
 ---
 
@@ -167,7 +167,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // `checked_div` signale déjà.
 ```
 
-Implémente `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Implémente `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Default`, `Clone`, `Copy`, `Hash`, `Debug` et `Display` (et expose `public nanos: Int` ainsi que les constantes d’échelle d’unités `NANOS_PER_MICRO`, `NANOS_PER_MILLI`, `NANOS_PER_SEC`, `NANOS_PER_MIN`, `NANOS_PER_HOUR`, `MILLIS_PER_SEC`, `MICROS_PER_SEC`).
 Tous les constructeurs purs de `Duration`, les accesseurs d’unités, `is_zero()` ainsi que les méthodes arithmétiques `checked_*` / `saturating_*` sont déclarés `pure fn`, ce qui leur permet de se composer directement dans des combinateurs synchrones tels que `Maybe.and_then` sans déclencher d’erreur de contrainte `excludes {Async}`.
 
 ---
@@ -188,9 +188,12 @@ i.saturating_duration_since(earlier) -> Duration  // zéro si i < earlier
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // comparaison
 ```
+
+`Instant` implémente `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Clone`, `Copy`,
+`Hash`, `Debug` et `Display` (ainsi que `Sub<Instant, Output = Duration>`).
 
 Importez (`mount`) `core.base.protocols.Ord` pour comparer deux instants avec
 `cmp`. Pour `early = Instant.from_nanos(17)` et `late = Instant.from_nanos(43)`,
@@ -406,8 +409,11 @@ Howard Hinnant (sans dépendance externe aux intrinsèques mathématiques).
 Séparateurs `T` / `Z` insensibles à la casse, tolérance pour l’espace à la place
 de `T`, fractions à la précision de la nanoseconde (complétées ou tronquées à
 9 chiffres), décalage conservé lors de l’analyse et appliqué pour décaler
-`unix_seconds` vers l’UTC véritable. Les champs hors plage sont typés
-`Rfc3339Error.OutOfRange`. Les secondes intercalaires `:60` antérieures à 2012
+`unix_seconds` vers l’UTC véritable. `core.time.rfc3339` exporte également `format_utc_with_nanos`,
+`format_iso8601_basic`, `now_utc`, `add_seconds` et `diff_seconds`.
+`Rfc3339Time` dérive `Eq`, `Clone` et `Debug`, et `Rfc3339Error`
+(`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`) implémente
+`Display`, `Debug`, `PartialEq` et `Eq`. Les secondes intercalaires `:60` antérieures à 2012
 sont acceptées à l’analyse et rabattues sur `:59` dans la sortie en secondes
 Unix.
 
@@ -481,8 +487,12 @@ Deux grammaires reconnues :
 | semaines | `w` | `1w` |
 
 Utilisé dans les fichiers de configuration (`timeout = "30s"`), les options en
-ligne de commande (`--interval 5m`) et les API d’ordonnancement. Les fautes de
-frappe remontent comme `DurationParseError.UnknownUnit` plutôt que de prendre une
+ligne de commande (`--interval 5m`) et les API d’ordonnancement. Les entrées
+dépassant `MAX_DURATION_INPUT_BYTES` (`256`) sont rejetées avant l’analyse.
+`DurationParseError`
+(`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`)
+implémente `Display`, `Debug`, `PartialEq` et `Eq` ; les fautes de frappe
+remontent comme `DurationParseError.UnknownUnit` plutôt que de prendre une
 valeur par défaut silencieusement.
 
 ## `julian` — Jour julien ↔ Unix / Grégorien {#julian-julian-day-unix-gregorian}
@@ -503,6 +513,7 @@ calculs astronomiques et d’éphémérides l’utilisent également.
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | Base du jour julien modifié (1858-11-17) |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | Échelles journalières entières (`SECS_PER_DAY_F`, `MILLIS_PER_DAY_F` pour `Float64`) |
 
 ### Surface de conversion {#conversion-surface}
 

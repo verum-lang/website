@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire est stable sous l'interpréteur et core-tests/protobuf/error dispose d'une couverture regression-only ; la parité AOT native complète reste suivie."
 locale: "fr"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/fr/docs/stdlib/protobuf"
 ---
 
@@ -211,8 +211,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -223,8 +223,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(aucune)* | L’entrée s’est terminée en milieu d’étiquette, de varint ou de champ fixe. |
 | `VarintOverflow` | *(aucune)* | Le varint a dépassé 10 octets ou portait des bits de poids fort invalides dans le 10e octet. |
 | `InvalidWireType` | `(UInt8)` | Les 3 bits faibles de l’étiquette étaient hors de `{0, 1, 2, 3, 4, 5}` (précisément `6` ou `7`). |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(portée paquet `public(in super)`)* | La charge utile délimitée par longueur dépasse les octets restants du tampon. |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(portée paquet `public(in super)`)* | La longueur déclarée dépasse `MAX_LENGTH_DELIM` (32 Mio) ou `Int.MAX`. |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | La charge utile délimitée par longueur dépasse les octets restants du tampon. |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | La longueur déclarée dépasse `MAX_LENGTH_DELIM` (32 Mio) ou `Int.MAX`. |
 | `InvalidUtf8` | *(aucune)* | `read_string` a rencontré des octets UTF-8 invalides. |
 | `InvalidFieldNumber` | `(UInt64)` | L’étiquette a été décodée vers le numéro de champ réservé `0`. |
 | `UnsupportedGroup` | *(aucune)* | Type filaire de groupe proto2 déprécié `3` ou `4`. |

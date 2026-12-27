@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı uyumluluk testleri core-tests/shell/escape (comple
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "0bc95e8498cf39ab"
+canonicalSha256: "86e93decf5e84082"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}
@@ -59,7 +59,7 @@ async fn main() -> Result<(), ShellError> {
 | `core.shell.command` | `ShellCommand` (`sh#"..."` sabitlerinin değer türü) |
 | `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
-| `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
+| `core.shell.result` | `ShellResult`, `ShellError` (`core.shell.*` tarafından yeniden dışa aktarılır); `ExitStatus` ve `ShellLinesIter` türlerini doğrudan `core.shell.result` üzerinden bağlayın |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
 | `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
@@ -92,7 +92,7 @@ Standart dağıtıcılar etkin `ShellContext` değerini kapsamlı bağlam yığ�
 | `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | Komut metnini `<shell> -c` üzerinden çalıştırır; stdout, stderr ve çıkış durumunu yakalar. Gönderim hataları `255` çıkış kodlu sentezlenmiş bir sonuç verir. |
 | `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | Komut metnini `<shell> -c` üzerinden çalıştırır; gönderim hatalarını `Result.Err` olarak yüzeye çıkarır. Tamamlanan bir alt süreç çıkış durumunu korur (sıfır olmayan çıkışları reddetmek için `.ok()?` çağırın). |
 | `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | Kabuk yorumlaması olmadan `args: List<Text>` geçirerek doğrudan çalıştırır. |
-| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | İptal edilebilir kabuk yürütümü; `SIGTERM` gönderir ve `grace` (`0` ise 5 sn varsayılanı kullanılır) sonrasında `SIGKILL` gönderir. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | İptal edilebilir kabuk yürütümü; `SIGTERM` gönderir ve `grace: Duration` (`Duration.zero()` ise 5 sn varsayılanı kullanılır) sonrasında `SIGKILL` gönderir. |
 | `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Aynı ek süre sonlandırmasıyla iptal edilebilir doğrudan çalıştırma. |
 
 ### `ShellResult` ve `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
@@ -151,7 +151,7 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 
 | Tür / İşlev | Yüzey | Görev |
 | --- | --- | --- |
-| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell`; `default_flavour()` (Linux/macOS'ta `Posix`, Windows'ta `Cmd`) | Hedef kabuk alıntılama kurallarını seçer |
+| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell` (`Clone`, `PartialEq`, `Eq`, `Debug`); `default_flavour()` (Linux/macOS'ta `Posix`, Windows'ta `Cmd`) | Hedef kabuk alıntılama kurallarını seçer |
 | `ShellEscape` | `fn shell_quote(&self, flavour: ShellFlavour) -> Text` yöntemli protokol. Yerleşik uygulamalar: `Text`, `Int`, `Bool`, `&T`, `List<T>` (boşlukla birleştirilmiş), `Maybe<T>` (`None` için `""`), `ShellRaw`. | `sh#"..."` içinde `${expr}` için gereken kısıt |
 | `ShellRaw` | `ShellRaw.new(s: Text)` (`@unsafe_required`) | `$unsafe{...}` arkasındaki birebir alıntısız vazgeçme türü |
 | `Escaper` | `quote_for(&s, flavour)`, `posix(&s)`, `posix_safe_unquoted(&s)`, `single_quote(&s)`, `fish(&s)`, `powershell(&s)`, `cmd_exe(&s)` | Lehçe başına tek geçişli saf alıntılama |
@@ -163,14 +163,14 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 ```verum
 let pipe = pipeline()
     .with_command("cat metrics.txt")
-    .with_filter(|line| !line.starts_with("#"))
+    .with_filter(|line| !line.starts_with(&"#"))
     .with_map(|line| line.trim().to_text())
     .with_take(10);
 
 let result = pipe.run().await?;
 ```
 
-`pipeline()`, iç içe geçmiş `Command` aşamalarını ve satır aşamalarını (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) birebir bildirim sırasıyla yürüten bir `Pipeline<Text, Text>` döndürür. Bitişik `Command` aşamaları kabuk borularıyla birleştirilir; satır aşamaları bildirildikleri konumda çalışır ve dönüştürülen çıktılarını, engelleyici olmayan geri basınç (backpressure) yönetimi, erken çıkış (kopuk boru / broken-pipe) yönetimi ve iptal desteğiyle sonraki herhangi bir komutun standart girdisine (stdin) akıtır. Yalnızca komutlardan oluşan ardışık düzenler doğrudan yürütülür ve çıkış durumunu, stderr çıktısını ve ham baytları birebir korur.
+`pipeline()`, iç içe geçmiş `Command` aşamalarını ve satır aşamalarını (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) birebir bildirim sırasıyla yürüten bir `Pipeline<Text, Text>` döndürür (`len(&self) -> Int` aşama sayısını raporlar). Bitişik `Command` aşamaları kabuk borularıyla birleştirilir; satır aşamaları bildirildikleri konumda çalışır ve dönüştürülen çıktılarını, engelleyici olmayan geri basınç (backpressure) yönetimi, erken çıkış (kopuk boru / broken-pipe) yönetimi ve iptal desteğiyle sonraki herhangi bir komutun standart girdisine (stdin) akıtır. Yalnızca komutlardan oluşan ardışık düzenler doğrudan yürütülür ve çıkış durumunu, stderr çıktısını ve ham baytları birebir korur.
 
 Ardışık düzenleri `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)` veya `run_with_cancel_in(&ctx, &token, grace)` ile yürütün — böylece etkin veya açık `ShellContext` izin ve ortam sınırları her aşamada korunur.
 
@@ -299,7 +299,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Satır başına düz değiştirme |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Boşluk veya açık ayırıcı ile 0-tabanlı alan çıkarma (eksikse `""`) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Sözlüksel sıralama ve ardışık tekilleştirme |
-| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | Satır, sözcük ve bayt sayımı |
+| `wc` / `Counts` | `(&Text) -> Counts` *(özel `lines`, `words`, `bytes` alanları)* | Satır, sözcük ve bayt sayımı |
 | `column_format` | `(&List<List<Text>>) -> Text` | Otomatik genişlikli boşluk dolgulu tablo biçimlendirici |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Ardışık düzen uyumlu dönüştürücü sarmalayıcıları |
 
@@ -312,7 +312,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `ShellFd` | `from_file(File)`, `unsafe from_raw(Int)`, `as_raw()`, `close()`, `is_closed()` | Alttaki `File` tanımlayıcısını kapatır |
 | `TempFile` | `new()`, `new_in(&PathBuf)`, `path()`, `file()`, `persist() -> PathBuf` | Tutamacı kapatır ve kalıcı kılınmadıkça dosyanın bağlantısını keser |
 | `FileLock` | `lock_exclusive(&Path)`, `lock_shared(&Path)`, `try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`, `release()`; `LockKind` (`Shared`, `Exclusive`) | Önerisel tüm-dosya kilidini serbest bırakır ve dosyayı kapatır |
-| `SharedFd` | `new(ShellFd)`, `clone()`, `as_raw()`, `is_unique()` | Son klon bırakıldığında tanımlayıcıyı kapatır |
+| `SharedFd` | `new(ShellFd)`, içsel `clone(&self) -> SharedFd` (`Clone` protokolü değil), `as_raw()`, `is_unique()` | Son klon bırakıldığında tanımlayıcıyı kapatır |
 
 ```verum
 {
@@ -410,7 +410,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
     // Açık bağlam dağıtımı (alt süreç başlatılmaz):
     let status = sh_check_in(&ctx, &"git status").await?.ok()?;
-    assert(status.stdout().contains("On branch main"));
+    assert(status.stdout().contains(&"On branch main"));
 
     // Veya iç içe yardımcıların taklidi devralması için kapsamlı ortam yığınına kurun:
     let _guard = ShellContextGuard.enter(ctx);
@@ -438,7 +438,7 @@ Bir `JobHandle` (`command()`, `is_finished()`, `wait() -> JobWait`, `kill() -> J
 
 ### Sınırlı satır akışı (`core.shell.stream`) {#bounded-line-streaming-core-shell-stream}
 
-`stream_lines_bounded(&command, config).await`, bir `LineStream` (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, `collect()` ve `for_each(f)` yöntemleri) döndürür. `StreamConfig.default()`, `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB` ayarlar; `StreamConfig.lossy(cap)` (`DropOldest`) ve `StreamConfig.sampled(cap, interval)` (`Sample(interval)`) ön ayarları ile `OverflowPolicy.DropNewest` ve `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` geri basıncı denetler. `stream_lines(&command)` bunu `max_memory = 0` ile eşzamansız bir üreteç olarak sarmalar.
+`stream_lines_bounded(&command, config).await`, bir `LineStream` (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, `collect()` ve `for_each(f)` yöntemleri) döndürür. `StreamConfig` alanlarını özel tutar; `StreamConfig.default()`, `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB` ayarlar; `StreamConfig.lossy(cap)` (`DropOldest`) ve `StreamConfig.sampled(cap, interval)` (`Sample(interval)`) ön ayarları ile `OverflowPolicy.DropNewest` ve `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` geri basıncı denetler. `stream_lines(&command)` bunu `max_memory = 0` ile eşzamansız bir üreteç olarak sarmalar.
 
 ## Etkileşimli istemler, ilerleme ve sinyaller (`interactive`, `progress`, `signal`) {#interactive-prompts-progress-and-signals-interactive-progress-signal}
 
@@ -484,7 +484,7 @@ Bir `JobHandle` (`command()`, `is_finished()`, `wait() -> JobWait`, `kill() -> J
 | `PortNumber` | `parse(n)` — `1..=65535` aralığında tam sayı | `as_int()` |
 | `HostName` | `parse(s)` — RFC-1123 konak adı, ≤ 253 karakter | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 küçük harf/rakam/nokta/tire karakteri, `..` yok | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` yolu ve `PortNumber` birleştirir | Kayıt alanları |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` yolu ve `timeout: PortNumber` birleştirir | Özel alanlar |
 
 ## Betik yardımcıları (`core.shell.script`) {#script}
 

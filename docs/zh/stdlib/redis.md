@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol 针对 RESP3 线协议类型与 RespError 具备 regression-only 解释器覆盖；pubsub、stream、transaction 以及实时 TCP 客户端测试套件仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/redis"
-canonicalSha256: "00998e0369250243"
+canonicalSha256: "eb91aa4ab858315a"
 slug: "/zh/docs/stdlib/redis"
 ---
 
@@ -123,7 +123,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ## 类型化命令（`core.redis.commands`） {#typed-commands-core-redis-commands}
 
-`core.redis.commands` 中的全部 46 个命令函数均为 `pub async fn`，以 `client: &RedisClient` 作为首个参数并返回 `Result<T, RedisError>`。二进制安全的写入命令接收 `&[Byte]` 或 `&[List<Byte>]`，并路由至 `exec_bytes`。
+`core.redis.commands` 中的全部 46 个命令函数均为 `pub async fn`，以 `client: &RedisClient` 作为首个参数并返回 `Result<T, RedisError>`。二进制安全的写入命令接收 `&[Byte]`、`&[List<Byte>]` 或 `&[(Text, List<Byte>)]`（用于 `mset`），并路由至 `exec_bytes`。
 
 ### 字符串（16 个函数） {#strings-16-functions}
 
@@ -208,7 +208,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ## Redis Streams（`core.redis.stream`） {#redis-streams-core-redis-stream}
 
-`StreamEntry` 派生了 `Eq`、`Clone` 与 `Debug`，将其 `id` 与 `fields` 保持为私有，并暴露只读访问器：
+`StreamEntry` 派生了 `Eq`、`Clone` 与 `Debug`，声明了公开字段 `id: Text` 与 `fields: List<(Text, List<Byte>)>`，同时也暴露只读访问器：
 
 - `entry.id(&self) -> &Text` —— 服务端分配的流 ID（例如 `"1700000000000-0"`）。
 - `entry.fields(&self) -> &List<(Text, List<Byte>)>` —— 按插入顺序排列的字段/值对。
@@ -263,12 +263,12 @@ async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
 ```verum
 @derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message { channel: Text, payload: List<Byte> }
-    | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed { channel: Text, total_subscriptions: Int }
-    | Unsubscribed { channel: Text, total_subscriptions: Int }
-    | PSubscribed { pattern: Text, total_subscriptions: Int }
-    | PUnsubscribed { pattern: Text, total_subscriptions: Int };
+    | Message { public channel: Text, public payload: List<Byte> }
+    | PMessage { public pattern: Text, public channel: Text, public payload: List<Byte> }
+    | Subscribed { public channel: Text, public total_subscriptions: Int }
+    | Unsubscribed { public channel: Text, public total_subscriptions: Int }
+    | PSubscribed { public pattern: Text, public total_subscriptions: Int }
+    | PUnsubscribed { public pattern: Text, public total_subscriptions: Int };
 
 pub async fn publish(
     client:  &RedisClient,
@@ -316,12 +316,12 @@ pub async fn run_simple(
 
 ## RESP2 / RESP3 线协议编解码器（`core.redis.protocol`） {#resp2-resp3-wire-codec-core-redis-protocol}
 
-`core.redis.protocol` 将全部 16 种 RESP2/RESP3 帧形态建模为 `RespValue`（`@derive(PartialEq, Clone, Debug)`）：`SimpleString(Text)`、`Error_(Text)`、`Integer(Int)`、`BulkString(List<Byte>)`、`NullBulk`、`NullArray`、`Array(List<RespValue>)`、`Boolean(Bool)`、`Double(Float)`、`BigNumber(Text)`、`BulkError { code: Text, message: Text }`、`VerbatimString { format: Text, content: Text }`、`MapValue(List<(RespValue, RespValue)>)`、`SetValue(List<RespValue>)`、`Push(List<RespValue>)` 与 `Nil_`。
+`core.redis.protocol` 将全部 16 种 RESP2/RESP3 帧形态建模为 `RespValue`（`@derive(PartialEq, Clone, Debug)`）：`SimpleString(Text)`、`Error_(Text)`、`Integer(Int)`、`BulkString(List<Byte>)`、`NullBulk`、`NullArray`、`Array(List<RespValue>)`、`Boolean(Bool)`、`Double(Float)`、`BigNumber(Text)`、`BulkError { public code: Text, public message: Text }`、`VerbatimString { public format: Text, public content: Text }`、`MapValue(List<(RespValue, RespValue)>)`、`SetValue(List<RespValue>)`、`Push(List<RespValue>)` 与 `Nil_`。
 
 `Error_` 与 `Nil_` 带有末尾下划线以避免与 prelude 命名冲突。`NullBulk`（`$-1\r\n`）、`NullArray`（`*-1\r\n`）与 `Nil_`（`_\r\n`）与空的 `BulkString` / `Array` 保持区分。
 
 - **编码**：`encode(&RespValue) -> List<Byte>`、`encode_command(&List<List<Byte>>) -> List<Byte>`、`encode_command_text(&[Text]) -> List<Byte>`。
-- **解码**：`cursor_new(bytes: List<Byte>) -> Cursor`、`decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` 以及 `Cursor.remaining_bytes(&self) -> List<Byte>`。嵌套深度上限为 64，批量字符串上限为 512 MiB。
+- **解码**：`cursor_new(bytes: List<Byte>) -> Cursor`（`Cursor` 派生 `Clone` 与 `Debug`）、`decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` 以及 `Cursor.remaining_bytes(&self) -> List<Byte>`。嵌套深度上限为 64，批量字符串上限为 512 MiB。
 - **`RespError`（8 个变体，`Display`、`Debug`、`PartialEq`、`Eq`）**：`UnexpectedEof`、`InvalidPrefix(Byte)`、`InvalidUtf8(Text)`、`InvalidInteger(Text)`、`InvalidBulkLength(Int)`、`InvalidArrayLength(Int)`、`TooDeep { depth: Int, limit: Int }`、`TooLarge { size: Int, limit: Int }`。
 
 ## 状态 {#status}

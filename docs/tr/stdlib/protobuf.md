@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire yorumlayıcı altında stable durumundadır ve core-tests/protobuf/error regression-only kapsama sahiptir; tam yerel AOT denkliği izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/tr/docs/stdlib/protobuf"
 ---
 
@@ -237,8 +237,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -249,8 +249,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(yok)* | Girdi etiket, varint veya sabit alan ortasında sona erdi. |
 | `VarintOverflow` | *(yok)* | Varint 10 baytı aştı veya 10. baytta geçersiz yüksek bitler taşıdı. |
 | `InvalidWireType` | `(UInt8)` | Etiketin alt 3 biti `{0, 1, 2, 3, 4, 5}` dışındaydı (özellikle `6` veya `7`). |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(paket kapsamlı `public(in super)`)* | Uzunluk-ayırmalı yük kalan arabellek baytlarını aşıyor. |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(paket kapsamlı `public(in super)`)* | Bildirilen uzunluk `MAX_LENGTH_DELIM` (32 MiB) veya `Int.MAX` sınırını aşıyor. |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | Uzunluk-ayırmalı yük kalan arabellek baytlarını aşıyor. |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | Bildirilen uzunluk `MAX_LENGTH_DELIM` (32 MiB) veya `Int.MAX` sınırını aşıyor. |
 | `InvalidUtf8` | *(yok)* | `read_string` geçersiz UTF-8 baytlarıyla karşılaştı. |
 | `InvalidFieldNumber` | `(UInt64)` | Etiket ayrılmış `0` alan numarasına çözüldü. |
 | `UnsupportedGroup` | *(yok)* | Kullanımdan kaldırılmış proto2 grup tel türü `3` veya `4`. |

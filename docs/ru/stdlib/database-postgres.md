@@ -6,7 +6,7 @@ status: partial
 status_detail: "Кольцо 5 (domain). SCRAM-SHA-256 имеет регрессионное покрытие в core-tests/database/postgres/auth/scram; наборы для сетевого протокола, пула, репликации и миграций остаются неподтверждёнными в инвентаре соответствия, а открытые (plaintext) запросы и аутентификация в интерпретаторе проверены отдельно."
 locale: "ru"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "abc8815027a8661d"
+canonicalSha256: "394f3514557fe8da"
 slug: "/ru/docs/stdlib/database-postgres"
 ---
 
@@ -190,9 +190,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-Построитель `PgTxOpts` задаёт уровень изоляции + режим доступа + `DEFERRABLE`:
+`PgTxOpts` держит свои поля приватными и задаёт параметры транзакции через `pg_tx_opts_default()`, `.with_isolation(...)`, `.with_mode(...)` и `.with_deferrable(...)`:
 
-| Поле | Значения |
+| Параметр | Значения |
 |---|---|
 | `isolation: PgTxKind` | `PgTkReadCommitted` (по умолчанию), `PgTkRepeatableRead`, `PgTkSerializable` |
 | `mode: PgAccessMode` | `PgAmReadWrite` (по умолчанию), `PgAmReadOnly` |
@@ -251,17 +251,15 @@ conn.listen(&"orders_channel")?;
 // Публикация (экранирует одинарные кавычки в нагрузке по стандарту SQL).
 conn.notify(&"orders_channel", &"order_id=42")?;
 
-// Извлечь все накопившиеся уведомления.
+// Извлечь все накопившиеся записи NotificationResponse сетевого уровня.
 let pending = conn.take_notifications();
-for n in pending.iter() {
-    let _channel = &n.channel;
-    let _payload = &n.payload;
-    let _sender_pid = n.process_id;
-}
+let _pending_count = pending.len();
 
-// Блокироваться до получения хотя бы одного уведомления.
+// Блокироваться до получения хотя бы одного уведомления в соединении.
 let batch = conn.wait_for_notification()?;
 ```
+
+`NotificationResponse` — внутренний фрейм сетевого уровня (его поля приватны, а методы доступа ограничены `core.database.postgres`). Для прикладного pub/sub с публичными полями `channel`, `payload` и `sender_pid` в `Notification` используйте `core.database.postgres.notify.NotifyDispatcher` / `NotificationStream` (синхронный режим) или `connect_listener_async` / `AsyncPgListener` (асинхронный режим, см. [Асинхронные слушатели и базовые резервные копии](#asynchronous-listeners-and-base-backups)).
 
 Реализация: `read_message` автоматически демультиплексирует фреймы
 `BmNotification(...)` в `conn.notifications`, когда сервер присылает их
@@ -430,8 +428,6 @@ PostgreSQL. Кодек разделяет пути кодирования и д�
 | `INTERVAL` | ✓ | ✓ | Тройка `(months, days, µs)`. |
 | `JSON` / `JSONB` | ✓ | ✓ | Байт версии JSONB сохраняется. |
 | `INET` / `CIDR` | ✓ | ✓ | Байт семейства + префикс. |
-| `MACADDR` / `MACADDR8` | ✓ | ✓ | 6 / 8 байт. |
-| `BIT` / `VARBIT` | ✓ | ✓ | С префиксом длины. |
 | **`NUMERIC`** | ✓ | ✓ | Быстрый путь для целых плюс двоичные кодировщики `Decimal` / `BigDecimal` / текста. |
 | **`tsvector`** | ✓ | — | Двоичное декодирование; кодирование на стороне сервера через `to_tsvector`. |
 | **`composite` / `record`** | ✓ | ✓ | `(type_oid, ArenaSlice)` на поле через `decode_composite` / `encode_composite`. |
@@ -489,8 +485,10 @@ fn is_title_match(hit: &PgTsPosition) -> Bool {
 `encode_composite(buf, arena, fields)` записывает последовательность
 полей в `ArenaWireBuf` через изменяемую `SpindleArena`.
 
-Для типизированного доступа `decode_composite_at` создаёт `TvComposite`.
-Его методы `arity()` и `field_at(index)` предоставляют поля в порядке
+Для типизированного доступа `decode_composite_at` возвращает
+`Result<TypedValue, DbError>`, оборачивающий
+`TypedValue.TvComposite(TypedComposite)`. Методы `arity()` и
+`field_at(index)` внутреннего `TypedComposite` предоставляют поля в порядке
 объявления в PostgreSQL. Каждое поле сохраняет свой сетевой OID типа,
 даже когда его значение равно SQL `NULL`.
 
@@ -585,10 +583,11 @@ let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 
 Кроме того, интроспекция: `column_count()`, `column_index(name) -> Maybe<Int>`,
 `is_null(name) -> Bool`, `PgRow.new(description, values)` для подключения
-адаптера. Ошибки передаются через `DbError.DecodeFailed { fault: DecodeFault {
+адаптера (`PgRow` выводит `Clone` и `Debug`). Ошибки передаются через
+`DbError.DecodeFailed { fault: DecodeFault {
 column_index, column_name, expected_type, found_oid, detail } }` при
-несоответствии семейства типов; `DbError.Adapter("PG_ROW_COL_NOT_FOUND")`
-для неизвестных имён столбцов.
+несоответствии семейства типов и `DbError.Adapter(AdapterSpecific)` с кодом
+адаптера `PG_ROW_COL_NOT_FOUND` для неизвестных имён столбцов.
 
 **Дисциплина NULL.** `get_X` завершается ошибкой, если столбец равен
 SQL-NULL; `get_X_opt` возвращает `Result.Ok(Maybe.None)`. Вызывающий код, запрашивающий
@@ -639,11 +638,12 @@ let rows: List<PgRow> = query_result?;
 секцию параметров фрейма Bind.
 
 **Проекция результата.** Каждая ячейка из `List<List<TypedValue>>`,
-возвращаемого `execute_prepared_typed`, преобразуется в `WireValue`
-текстового формата через вспомогательную функцию `typed_row_to_wire_values`,
-поэтому путь TEXT-декодирования фасада `Row` единообразно обрабатывает
-как наборы результатов простых запросов, так и типизированные результаты
-подготовленных операторов.
+возвращаемого `execute_prepared_typed`, кодируется в `WireValue`
+бинарного формата (`WireFormat.FmtBinary`) через
+`core.database.postgres.wire.typed.encode_result_cells` с сохранением
+SQL `NULL`, благодаря чему `PgRow` обрабатывает и текстовые результаты простых
+запросов, и бинарные результаты подготовленных операторов через свои
+единые геттеры с проверкой OID.
 
 ## Асинхронные слушатели и базовые резервные копии {#asynchronous-listeners-and-base-backups}
 

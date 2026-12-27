@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types 针对 CacheValue、CacheTtl 与 CacheError 具备 regression-only 解释器覆盖；内存适配器与 Redis 适配器的往返测试仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/cache"
-canonicalSha256: "68c09466160fba29"
+canonicalSha256: "6dbddf733898f971"
 slug: "/zh/docs/stdlib/cache"
 ---
 
@@ -147,7 +147,7 @@ async fn session_flow() -> Result<(), CacheError> {
 | `Network` | `(Text)` | 后端不可达或传输失败。 |
 | `Encoding` | `(Text)` | 值无法针对后端编码，或缓存字节不是有效 UTF-8。 |
 | `TypeMismatch` | `{ public expected: Text, public found: Text }` | 存储的值类型与所请求的类型化辅助函数或 Redis 键类型不匹配。 |
-| `TooLarge` | `{ size: Int, limit: Int }` *（私有字段）* | 值超出了后端大小上限。 |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | 值超出了后端大小上限。 |
 | `InvalidKey` | `(Text)` | 键违反了后端命名约束。 |
 | `Backend` | `(Text)` | 通用或未映射的后端错误（认证失败、畸形回复、重定向循环）。 |
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "duration_parse, system_time, rfc3339 및 cron에 대한 인터프리터 적합성 테스트가 통과(stable)했고, duration 및 julian은 partial 커버리지를 가지며, instant, stopwatch 및 mod는 INVENTORY.md에서 unverified 스위트를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/ko/docs/stdlib/time"
 ---
 
@@ -172,7 +172,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // `checked_div` already reports.
 ```
 
-`Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`를 구현합니다.
+`PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Default`, `Clone`, `Copy`, `Hash`, `Debug` 및 `Display`를 구현합니다(그리고 `public nanos: Int`와 단위 배율 상수 `NANOS_PER_MICRO`, `NANOS_PER_MILLI`, `NANOS_PER_SEC`, `NANOS_PER_MIN`, `NANOS_PER_HOUR`, `MILLIS_PER_SEC`, `MICROS_PER_SEC`를 노출합니다).
 모든 순수 `Duration` 생성자, 단위 접근자, `is_zero()`, `checked_*` / `saturating_*` 산술 메서드는 `pure fn`으로 선언되어 있어 `excludes {Async}` 바운드 오류를 발생시키지 않고 `Maybe.and_then` 같은 동기 콤비네이터 내부에서 직접 조합할 수 있습니다.
 
 ---
@@ -192,9 +192,12 @@ i.saturating_duration_since(earlier) -> Duration  // zero if i < earlier
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // comparison
 ```
+
+`Instant`는 `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Clone`, `Copy`,
+`Hash`, `Debug` 및 `Display`를 구현합니다(또한 `Sub<Instant, Output = Duration>`도 구현합니다).
 
 `cmp`로 두 시점을 비교하려면 `core.base.protocols.Ord`를 마운트하십시오.
 `early = Instant.from_nanos(17)`과 `late = Instant.from_nanos(43)`에 대해
@@ -415,9 +418,12 @@ let tz = format_with_offset(t.unix_seconds, 0, 180);  // +03:00
 산술을 사용하는 완전한 RFC 3339 문법 구현입니다. 대소문자를 구분하지 않는
 `T` / `Z` 구분자, `T` 대신 공백 허용, 나노초 정밀도 소수부(9자리로 채우거나
 자름), 파싱 시 오프셋 보존 및 이를 적용한 `unix_seconds`의 실제 UTC 변환을
-지원합니다. 범위를 벗어난 필드는 `Rfc3339Error.OutOfRange`로 타입화됩니다.
-2012년 이전의 `:60` 윤초는 파싱 시 허용되며 Unix 초 출력에서는 `:59`로
-병합됩니다.
+지원합니다. `core.time.rfc3339`는 `format_utc_with_nanos`,
+`format_iso8601_basic`, `now_utc`, `add_seconds` 및 `diff_seconds`도
+내보냅니다. `Rfc3339Time`은 `Eq`, `Clone` 및 `Debug`를 파생하며,
+`Rfc3339Error`(`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`)는
+`Display`, `Debug`, `PartialEq` 및 `Eq`를 구현합니다. 2012년 이전의 `:60` 윤초는
+파싱 시 허용되며 Unix 초 출력에서는 `:59`로 병합됩니다.
 
 ## `cron` — crontab 표현식 평가기 {#cron-crontab-expression-evaluator}
 
@@ -487,8 +493,10 @@ let i: Duration = duration_parse.parse(&Text.from("PT1H30M"))?;     // ISO 8601
 | 주 | `w` | `1w` |
 
 설정 파일(`timeout = "30s"`), CLI 플래그(`--interval 5m`), 스케줄러 API에서
-사용됩니다. 오타가 발생하면 기본값으로 조용히 대체하는 대신
-`DurationParseError.UnknownUnit` 오류를 반환합니다.
+사용됩니다. `MAX_DURATION_INPUT_BYTES`(`256`)보다 긴 입력은 파싱 전에 거부됩니다.
+`DurationParseError`(`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`)는
+`Display`, `Debug`, `PartialEq` 및 `Eq`를 구현하며, 오타가 발생하면 기본값으로 조용히
+대체하는 대신 `DurationParseError.UnknownUnit` 오류를 반환합니다.
 
 ## `julian` — 율리우스일 ↔ Unix / 그레고리력 {#julian-julian-day-unix-gregorian}
 
@@ -507,6 +515,7 @@ mount core.time.julian;
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | 수정 율리우스일 기준 (1858-11-17) |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | 정수 일 단위 배율 (`Float64`용 `SECS_PER_DAY_F`, `MILLIS_PER_DAY_F`) |
 
 ### 변환 API {#conversion-surface}
 

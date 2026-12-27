@@ -7,7 +7,7 @@ status_detail: "Тести відповідності в інтерпретат�
 slug: "/uk/docs/stdlib/shell"
 locale: "uk"
 canonicalId: "stdlib/shell"
-canonicalSha256: "0bc95e8498cf39ab"
+canonicalSha256: "86e93decf5e84082"
 ---
 
 # `core.shell` — типізований скриптинг оболонки {#core-shell-typed-shell-scripting}
@@ -59,7 +59,7 @@ async fn main() -> Result<(), ShellError> {
 | `core.shell.command` | `ShellCommand` (тип значення літералів `sh#"..."`) |
 | `core.shell.exec` | `sh`, `sh_check`, `sh_with_cancel`, `run`, `run_with_cancel`, `sh_in`, `sh_check_in`, `sh_with_cancel_in`, `run_in`, `run_with_cancel_in` |
 | `core.shell.executor` | `Executor`, `ShellRetryPolicy` |
-| `core.shell.result` | `ShellResult`, `ShellError`, `ExitStatus`, `ShellLinesIter` |
+| `core.shell.result` | `ShellResult`, `ShellError` (реекспортуються через `core.shell.*`); `ExitStatus` і `ShellLinesIter` монтуйте безпосередньо з `core.shell.result` |
 | `core.shell.escape` | `ShellFlavour`, `ShellEscape`, `ShellRaw`, `Escaper`, `default_flavour`, `shell_join`, `shell_join_for`, `validate_sh` |
 | `core.shell.context` | `ShellContext`, `ShellContextGuard`, `MockLayer`, `MockResponse`, `current_shell_context`, `push_shell_context`, `pop_shell_context`, `set_shell_context`, `reset_shell_context`, `with_shell_context`, `cd`, `set_env`, `cwd` |
 | `core.shell.permissions` | `PermissionSet`, `PermissionKind`, `parse_frontmatter` |
@@ -92,7 +92,7 @@ async fn main() -> Result<(), ShellError> {
 | `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | Запускає текст команди через `<shell> -c`; захоплює stdout, stderr і статус завершення. Помилки диспетчеризації дають синтезований результат із кодом виходу `255`. |
 | `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | Запускає текст команди через `<shell> -c`; повертає помилки диспетчеризації як `Result.Err`. Завершений дочірній процес зберігає свій статус завершення (викличте `.ok()?`, щоб відхилити ненульовий код виходу). |
 | `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | Прямий запуск із передаванням `args: List<Text>` без інтерпретації оболонкою. |
-| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Виконання в оболонці з можливістю скасування; надсилає `SIGTERM`, а після `grace` (`0` використовує типові 5 с) надсилає `SIGKILL`. |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | Виконання в оболонці з можливістю скасування; надсилає `SIGTERM`, а після `grace: Duration` (`Duration.zero()` використовує типові 5 с) надсилає `SIGKILL`. |
 | `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | Прямий запуск із можливістю скасування та ідентичним вікном завершення `grace`. |
 
 ### `ShellResult` і `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
@@ -151,7 +151,7 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 
 | Тип / Функція | Поверхня | Роль |
 | --- | --- | --- |
-| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell`; `default_flavour()` (`Posix` на Linux/macOS, `Cmd` на Windows) | Обирає правила лапкування цільової оболонки |
+| `ShellFlavour` | `Posix`, `Fish`, `Cmd`, `PowerShell` (`Clone`, `PartialEq`, `Eq`, `Debug`); `default_flavour()` (`Posix` на Linux/macOS, `Cmd` на Windows) | Обирає правила лапкування цільової оболонки |
 | `ShellEscape` | Протокол із `fn shell_quote(&self, flavour: ShellFlavour) -> Text`. Вбудовані реалізації: `Text`, `Int`, `Bool`, `&T`, `List<T>` (через пробіл), `Maybe<T>` (`""` для `None`), `ShellRaw`. | Обов’язкове обмеження для `${expr}` у `sh#"..."` |
 | `ShellRaw` | `ShellRaw.new(s: Text)` (`@unsafe_required`) | Дослівний виняток без лапок, що лежить в основі `$unsafe{...}` |
 | `Escaper` | `quote_for(&s, flavour)`, `posix(&s)`, `posix_safe_unquoted(&s)`, `single_quote(&s)`, `fish(&s)`, `powershell(&s)`, `cmd_exe(&s)` | Однопрохідне чисте лапкування для кожного діалекту |
@@ -163,14 +163,14 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 ```verum
 let pipe = pipeline()
     .with_command("cat metrics.txt")
-    .with_filter(|line| !line.starts_with("#"))
+    .with_filter(|line| !line.starts_with(&"#"))
     .with_map(|line| line.trim().to_text())
     .with_take(10);
 
 let result = pipe.run().await?;
 ```
 
-`pipeline()` повертає `Pipeline<Text, Text>`, який виконує черговані етапи `Command` і рядкові етапи (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) у точному порядку оголошення. Суміжні етапи `Command` об’єднуються каналами оболонки; рядкові етапи виконуються на своїй оголошеній позиції та потоково передають перетворений вивід на stdin будь-якої наступної команди з неблокуючою обробкою зворотного тиску, обробкою раннього виходу (broken-pipe) та підтримкою скасування. Конвеєри, що складаються лише з команд, виконуються безпосередньо та зберігають код виходу, stderr і сирі байти дослівно.
+`pipeline()` повертає `Pipeline<Text, Text>` (`len(&self) -> Int` повідомляє кількість етапів), який виконує черговані етапи `Command` і рядкові етапи (`with_map`, `with_filter`, `with_take`, `with_drop`, `with_transducer`) у точному порядку оголошення. Суміжні етапи `Command` об’єднуються каналами оболонки; рядкові етапи виконуються на своїй оголошеній позиції та потоково передають перетворений вивід на stdin будь-якої наступної команди з неблокуючою обробкою зворотного тиску, обробкою раннього виходу (broken-pipe) та підтримкою скасування. Конвеєри, що складаються лише з команд, виконуються безпосередньо та зберігають код виходу, stderr і сирі байти дослівно.
 
 Виконуйте конвеєри за допомогою `run()`, `run_in(&ctx)`, `run_with_cancel(&token, grace)` або `run_with_cancel_in(&ctx, &token, grace)` — зі збереженням дозволів і меж середовища активного або явно переданого `ShellContext` на кожному етапі.
 
@@ -299,7 +299,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Порядкова літеральна заміна |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Видобування поля за 0-базованим індексом за пробільними символами або явним роздільником (`""`, якщо відсутнє) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Лексикографічне сортування й дедуплікація сусідніх елементів |
-| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | Підрахунок рядків, слів і байтів |
+| `wc` / `Counts` | `(&Text) -> Counts` *(приватні поля `lines`, `words`, `bytes`)* | Підрахунок рядків, слів і байтів |
 | `column_format` | `(&List<List<Text>>) -> Text` | Табличний форматувальник з автоматичною шириною й доповненням пробілами |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Обгортки трансд’юсерів, сумісні з конвеєрами |
 
@@ -312,7 +312,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `ShellFd` | `from_file(File)`, `unsafe from_raw(Int)`, `as_raw()`, `close()`, `is_closed()` | Закриває базовий дескриптор `File` |
 | `TempFile` | `new()`, `new_in(&PathBuf)`, `path()`, `file()`, `persist() -> PathBuf` | Закриває дескриптор і видаляє файл, якщо не викликано `persist()` |
 | `FileLock` | `lock_exclusive(&Path)`, `lock_shared(&Path)`, `try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`, `release()`; `LockKind` (`Shared`, `Exclusive`) | Знімає рекомендаційне блокування всього файлу й закриває файл |
-| `SharedFd` | `new(ShellFd)`, `clone()`, `as_raw()`, `is_unique()` | Закриває дескриптор при знищенні останнього клону |
+| `SharedFd` | `new(ShellFd)`, власний метод `clone(&self) -> SharedFd` (не протокол `Clone`), `as_raw()`, `is_unique()` | Закриває дескриптор при знищенні останнього клону |
 
 ```verum
 {
@@ -410,7 +410,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
     // Явна диспетчеризація контексту (підпроцес не породжується):
     let status = sh_check_in(&ctx, &"git status").await?.ok()?;
-    assert(status.stdout().contains("On branch main"));
+    assert(status.stdout().contains(&"On branch main"));
 
     // Або встановлення у фоновий стек з областю дії, щоб вкладені помічники успадкували макет:
     let _guard = ShellContextGuard.enter(ctx);
@@ -438,7 +438,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
 ### Обмежене потокове читання рядків (`core.shell.stream`) {#bounded-line-streaming-core-shell-stream}
 
-`stream_lines_bounded(&command, config).await` повертає `LineStream` (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, методи `collect()` і `for_each(f)`). `StreamConfig.default()` встановлює `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB`; пресети `StreamConfig.lossy(cap)` (`DropOldest`) і `StreamConfig.sampled(cap, interval)` (`Sample(interval)`), а також `OverflowPolicy.DropNewest` і `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` керують зворотним тиском. `stream_lines(&command)` обгортає це як асинхронний генератор із `max_memory = 0`.
+`stream_lines_bounded(&command, config).await` повертає `LineStream` (`receiver: Receiver<Result<Text, ShellError>>`, `job: JobHandle`, методи `collect()` і `for_each(f)`). `StreamConfig` зберігає свої поля приватними; `StreamConfig.default()` встановлює `buffer = 256`, `on_overflow = OverflowPolicy.Block`, `read_chunk = 8192`, `max_memory = 16 MiB`; пресети `StreamConfig.lossy(cap)` (`DropOldest`) і `StreamConfig.sampled(cap, interval)` (`Sample(interval)`), а також `OverflowPolicy.DropNewest` і `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` керують зворотним тиском. `stream_lines(&command)` обгортає це як асинхронний генератор із `max_memory = 0`.
 
 ## Інтерактивні запити, прогрес і сигнали (`interactive`, `progress`, `signal`) {#interactive-prompts-progress-and-signals-interactive-progress-signal}
 
@@ -484,7 +484,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `PortNumber` | `parse(n)` — ціле в діапазоні `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — ім’я хоста за RFC 1123, ≤ 253 символів | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 символи (малі літери/цифри/крапки/дефіси), без `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — поєднує `KubeName`, `SemVerRef`, `KubeNamespace`, шлях `.yaml`/`.yml` і `PortNumber` | Поля запису |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — поєднує `KubeName`, `SemVerRef`, `KubeNamespace`, шлях `.yaml`/`.yml` і `timeout: PortNumber` | Приватні поля |
 
 ## Помічники скриптів (`core.shell.script`) {#script}
 

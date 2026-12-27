@@ -6,7 +6,7 @@ status: partial
 status_detail: "标识符、属性、上下文、资源、Span、采样器、导出器、处理器以及端到端投递流水线均已通过解释器一致性测试套件。自定义协议对象阶段、批量工作线程运行时路径以及完整的原生 AOT 对等性仍为部分支持。"
 locale: "zh"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "979e6a0247d478d9"
+canonicalSha256: "5c39348b051a4c20"
 slug: "/zh/docs/stdlib/tracing"
 ---
 
@@ -16,7 +16,7 @@ slug: "/zh/docs/stdlib/tracing"
 
 `core.tracing` 提供 Verum 与 OpenTelemetry 兼容的追踪底座：128 位/64 位标识符、W3C Trace Context 传播、活动 `Span` 句柄、头部采样器、同步与批量处理器、树内导出器（`NoopExporter`、`StdoutExporter`、`InMemoryExporter`、`FileExporter`）以及面向 `core.context.standard.Tracer` 的生产级 `TracingTracer` 提供程序。
 
-本模块将 **API**（埋点代码接触的类型：`Span`、`SpanContext`、`AttributeSet`、`AttributeValue`、`SpanKind`、`SpanStatus`）与 **SDK**（通过 `TracerProvider` 配置的可定制 `采样器 → 处理器 → 导出器` 流水线）分离。流水线各阶段通过封闭句柄枚举（`SamplerHandle`、`ProcessorHandle`、`ExporterHandle`、`IdGeneratorHandle`、`TracerHandle`）进行静态分派，每个枚举均携带一个用于用户协议实现的 `*Custom` 逃生变体（参见[限制](#current-limitations)）。
+本模块将 **API**（埋点代码接触的类型：`Span`、`SpanContext`、`AttributeSet`、`AttributeValue`、`SpanKind`、`SpanStatus`）与 **SDK**（通过 `TracerProvider` 配置的可定制 `采样器 → 处理器 → 导出器` 流水线）分离。流水线各阶段通过封闭句柄枚举（`SamplerHandle`、`ProcessorHandle`、`ExporterHandle`、`IdGeneratorHandle` 与 `TracerHandle`）进行静态分派；前四个枚举均携带一个用于用户协议实现的 `*Custom` 逃生变体（参见[限制](#current-limitations)），而 `TracerHandle` 则在 `ThSdk(Shared<SdkTracer>)` 与 `ThNoop(NoopTracer)` 之间分派。
 
 ## 规范对齐 {#spec-alignment}
 
@@ -101,7 +101,7 @@ let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 | `NoopExporter` | `ExporterHandle.noop()` | 生产环境基准测试或以极低开销禁用遥测 |
 | `StdoutExporter` | `ExporterHandle.stdout()` | 本地 CLI 开发与容器日志采集器 |
 | `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | 断言精确导出 `SpanData` 的单元测试与集成测试 |
-| `FileExporter` | `ExporterHandle.file(exporter)` | 将追踪数据离线捕获到本地 JSONL/日志文件 |
+| `FileExporter` | `ExporterHandle.file(path)` | 将追踪数据离线捕获到本地 JSONL/日志文件 |
 - 在安装任何提供程序之前，`global_tracer_provider()` 返回一个新的空操作（no-op）提供程序。不含任何处理器的提供程序会创建 `NoopTracer` 句柄，它仍会传播有效的父上下文。
 - `ProcessorHandle.batch(...)` 与 `ProcessorHandle.batch_with(...)` 使用 `spawn_detached` 派生后台工作线程，因此需要处于活动状态的异步运行时。`ProcessorHandle.simple(...)` 则是同步的。
 
@@ -149,7 +149,7 @@ public type SpanContext is {
 
 `AttributeValue` 涵盖八种 OpenTelemetry 值变体：`Text(Text)`、`Bool(Bool)`、`Int(Int)`、`Float(Float)`、`TextArray(List<Text>)`、`BoolArray(List<Bool>)`、`IntArray(List<Int>)` 和 `FloatArray(List<Float>)`，具有 `.kind() -> AttributeKind`（`KText` .. `KFloatArray`）与基于值的 `Eq`。
 
-`AttributeSet`（`new`、`with_capacity`、`len`、`is_empty`、`get(&key) -> Maybe<AttributeValue>`、`set(key, value) -> Bool`、`entries()`、`clone()`）保留插入顺序（相等性比较对顺序敏感）。`set` 原地替换已存在的键，并在达到 `ATTRIBUTE_COUNT_LIMIT`（`128`）个条目后静默丢弃后续插入并返回 `false`，从而确保埋点绝不会导致被追踪的请求失败。
+`AttributeSet`（`new`、`with_capacity`、`len`、`is_empty`、`get(&key) -> Maybe<AttributeValue>`、`set(key, value) -> Bool`、`entries()`、`clone()`）保留插入顺序，并实现了 `PartialEq` 与 `Eq`（对顺序敏感）。`set` 原地替换已存在的键，并在达到 `ATTRIBUTE_COUNT_LIMIT`（`128`）个条目后静默丢弃后续插入并返回 `false`，从而确保埋点绝不会导致被追踪的请求失败。
 
 `Resource` 将进程级共享属性附加到每个 Span 上：
 
@@ -212,7 +212,7 @@ span.end();
 关键生命周期保证：
 
 - 被采样丢弃（`SamplingDecision.Drop`）的 Span 会返回一个带有有效 `SpanContext` 的非记录 `Span`，以确保出站 `traceparent` 请求头保留链路连续性。
-- `Span.clone()` 共享同一个记录与完成状态。`context()` 与 `is_recording()` 是无锁操作。
+- `Span.clone()` 共享同一个记录与完成状态，且 `Span` 实现了 `Display` 与 `Debug`。`context()` 与 `is_recording()` 是无锁操作。
 - 上限会被静默强制执行：`ATTRIBUTE_COUNT_LIMIT`（128）、`SPAN_EVENT_LIMIT`（128）、`SPAN_LINK_LIMIT`（128）。
 - `end()` 与 `end_at(instant)` 具有幂等性：首次调用在锁保护下密封 Span 并释放锁，随后将不可变的 `SpanData` 投递给处理器。后续的修改和 `end()` 调用均为空操作。
 - `SpanData` 为 `name()`、`context()`、`parent_span_id()`、`kind()`、`start_time()`、`start_system_time()`、`end_time()`、`duration()`、`end_system_time()`、`attributes()`、`events()`、`links()`、`status()`、`resource()`、`instrumentation_scope()` 和 `instrumentation_version()` 公开了返回自有值的访问器。
@@ -332,10 +332,10 @@ fn main() {
 | 方法 | 签名 | 行为 |
 | --- | --- | --- |
 | `new` | `fn(name: Text, version: Text) -> TracingTracer` | 从全局提供程序解析一个具名 `TracerHandle`，并带有空的活动 Span 栈 |
-| `start_span` | `fn(&mut self, name: Text) -> Span` | 自动以最内层活动 Span 为父级（若栈为空则启动新的根 Span）启动 Span，并将其压入 LIFO 栈 |
-| `end_span` | `fn(&mut self, span: Span)` | 调用 `span.end()` 并移除匹配 `span.context().span_id()` 的最内层栈条目（乱序结束会保留内层 Span 处于打开状态） |
-| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | 在最内层活动 Span 上设置一个 `Text` 属性 |
-| `add_event` | `fn(&mut self, name: Text)` | 向最内层活动 Span 添加一个带时间戳的事件 |
+| `start_span` | `fn(&self, name: Text) -> Span` | 自动以最内层活动 Span 为父级（若栈为空则启动新的根 Span）启动 Span，并将其压入内部可变的 LIFO 栈 |
+| `end_span` | `fn(&self, span: Span)` | 调用 `span.end()` 并移除匹配 `span.context().span_id()` 的最内层栈条目（乱序结束会保留内层 Span 处于打开状态） |
+| `add_attribute` | `fn(&self, key: Text, value: Text)` | 在最内层活动 Span 上设置一个 `Text` 属性 |
+| `add_event` | `fn(&self, name: Text)` | 向最内层活动 Span 添加一个带时间戳的事件 |
 | `current_trace_id` | `fn(&self) -> Maybe<Text>` | 返回最内层活动 Span 的 32 位十六进制 W3C trace ID，或 `Maybe.None` |
 
 ## 限制与性能预算 {#limits-and-performance-budgets}

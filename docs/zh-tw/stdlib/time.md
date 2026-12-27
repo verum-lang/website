@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試在 duration_parse、system_time、rfc3339 與 cron（stable）下通過；duration 與 julian 具 partial 涵蓋率；instant、stopwatch 與 mod 在 INVENTORY.md 中載有 unverified 測試套件。"
 locale: "zh-tw"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/zh-tw/docs/stdlib/time"
 ---
 
@@ -147,7 +147,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // 除法僅會在除數為零時失敗，而 `checked_div` 已涵蓋此回報。
 ```
 
-實作 `Eq`、`Ord`、`Clone`、`Copy`、`Hash`、`Debug`、`Display`。
+實作 `PartialEq`、`Eq`、`PartialOrd`、`Ord`、`Default`、`Clone`、`Copy`、`Hash`、`Debug` 與 `Display`（並公開 `public nanos: Int` 及單位換算常數 `NANOS_PER_MICRO`、`NANOS_PER_MILLI`、`NANOS_PER_SEC`、`NANOS_PER_MIN`、`NANOS_PER_HOUR`、`MILLIS_PER_SEC`、`MICROS_PER_SEC`）。
 所有純 `Duration` 建構函式、單位存取子、`is_zero()`，以及 `checked_*`／`saturating_*` 算術方法皆宣告為 `pure fn`，因此能直接在諸如 `Maybe.and_then` 的同步組合子中組合使用，而不會觸發 `excludes {Async}` 約束錯誤。
 
 ---
@@ -166,9 +166,11 @@ i.saturating_duration_since(earlier) -> Duration  // 若 i < earlier 則為零
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // 比較運算
 ```
+
+`Instant` 實作 `PartialEq`、`Eq`、`PartialOrd`、`Ord`、`Clone`、`Copy`、`Hash`、`Debug` 與 `Display`（另包含 `Sub<Instant, Output = Duration>`）。
 
 掛載 `core.base.protocols.Ord` 即可使用 `cmp` 比較兩個時間點。對於 `early = Instant.from_nanos(17)` 與 `late = Instant.from_nanos(43)`，`early.cmp(&late)` 會回傳 `Ordering.Less`。交換引數則會回傳 `Ordering.Greater`。將時間點與自身比較則會回傳 `Ordering.Equal`。
 
@@ -370,7 +372,7 @@ let s = format_utc(t.unix_seconds, t.nanos);
 let tz = format_with_offset(t.unix_seconds, 0, 180);  // +03:00
 ```
 
-完整的 RFC 3339 文法，採用 Howard Hinnant 的 civil-from-days 日期演算法（無外部數學內建函式相依性）。支援不區分大小寫的 `T` / `Z` 分隔字元、容許以空白替代 `T`、奈秒精度的小數秒（補零或截斷至 9 位數），並在解析時保留時區偏移量且套用偏移以將 `unix_seconds` 轉換為真實 UTC。超出範圍的欄位型別為 `Rfc3339Error.OutOfRange`。解析時會接受 2012 年以前的 `:60` 閏秒，並在 unix 秒數輸出中摺疊為 `:59`。
+完整的 RFC 3339 文法，採用 Howard Hinnant 的 civil-from-days 日期演算法（無外部數學內建函式相依性）。支援不區分大小寫的 `T` / `Z` 分隔字元、容許以空白替代 `T`、奈秒精度的小數秒（補零或截斷至 9 位數），並在解析時保留時區偏移量且套用偏移以將 `unix_seconds` 轉換為真實 UTC。`core.time.rfc3339` 亦匯出 `format_utc_with_nanos`、`format_iso8601_basic`、`now_utc`、`add_seconds` 與 `diff_seconds`。`Rfc3339Time` 衍生 `Eq`、`Clone` 與 `Debug`，而 `Rfc3339Error`（`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`）實作 `Display`、`Debug`、`PartialEq` 與 `Eq`。解析時會接受 2012 年以前的 `:60` 閏秒，並在 unix 秒數輸出中摺疊為 `:59`。
 
 ## `cron` — crontab 運算式求值器 {#cron-crontab-expression-evaluator}
 
@@ -433,7 +435,7 @@ let i: Duration = duration_parse.parse(&Text.from("PT1H30M"))?;     // ISO 8601
 | 天 | `d` | `7d` |
 | 週 | `w` | `1w` |
 
-廣泛用於設定檔（`timeout = "30s"`）、CLI 旗標（`--interval 5m`）與排程器 API。拼寫錯誤會回報為 `DurationParseError.UnknownUnit`，而不會靜默採用預設值。
+廣泛用於設定檔（`timeout = "30s"`）、CLI 旗標（`--interval 5m`）與排程器 API。超過 `MAX_DURATION_INPUT_BYTES`（`256`）的輸入會在解析前遭到拒絕。`DurationParseError`（`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`）實作 `Display`、`Debug`、`PartialEq` 與 `Eq`；拼寫錯誤會回報為 `DurationParseError.UnknownUnit`，而不會靜默採用預設值。
 
 ## `julian` — 儒略日 ↔ Unix / 格里曆 {#julian-julian-day-unix-gregorian}
 
@@ -450,6 +452,7 @@ mount core.time.julian;
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | 修正儒略日（Modified Julian Day）基準（1858-11-17） |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | 整數日換算常數（`Float64` 使用 `SECS_PER_DAY_F`、`MILLIS_PER_DAY_F`） |
 
 ### 轉換介面 {#conversion-surface}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Vành 5 (domain). SCRAM-SHA-256 có độ phủ hồi quy trong core-tests/database/postgres/auth/scram; các bộ kiểm thử wire, pool, replication và migration vẫn chưa được xác minh trong danh mục tuân thủ, trong khi các luồng truy vấn/xác thực văn bản thuần trên trình thông dịch được kiểm định riêng."
 locale: "vi"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "abc8815027a8661d"
+canonicalSha256: "394f3514557fe8da"
 slug: "/vi/docs/stdlib/database-postgres"
 ---
 
@@ -133,9 +133,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-Trình tạo `PgTxOpts` chọn mức cô lập + chế độ truy cập + DEFERRABLE:
+`PgTxOpts` giữ các trường ở phạm vi riêng tư và xây dựng tùy chọn giao dịch qua `pg_tx_opts_default()`, `.with_isolation(...)`, `.with_mode(...)` và `.with_deferrable(...)`:
 
-| Trường | Giá trị |
+| Tùy chọn | Giá trị |
 |---|---|
 | `isolation: PgTxKind` | `PgTkReadCommitted` (mặc định), `PgTkRepeatableRead`, `PgTkSerializable` |
 | `mode: PgAccessMode` | `PgAmReadWrite` (mặc định), `PgAmReadOnly` |
@@ -172,17 +172,15 @@ conn.listen(&"orders_channel")?;
 // Phát thông báo (thoát dấu nháy đơn trong phần tải theo chuẩn SQL).
 conn.notify(&"orders_channel", &"order_id=42")?;
 
-// Rút toàn bộ thông báo đang chờ.
+// Rút toàn bộ các mục NotificationResponse ở tầng đường truyền đang chờ.
 let pending = conn.take_notifications();
-for n in pending.iter() {
-    let _channel = &n.channel;
-    let _payload = &n.payload;
-    let _sender_pid = n.process_id;
-}
+let _pending_count = pending.len();
 
-// Chặn cho đến khi có ít nhất một thông báo đến.
+// Chặn cho đến khi có ít nhất một thông báo đến trên kết nối.
 let batch = conn.wait_for_notification()?;
 ```
+
+`NotificationResponse` là khung đường truyền nội bộ (các trường của nó là riêng tư và các hàm truy cập có phạm vi giới hạn trong `core.database.postgres`). Đối với pub/sub ở cấp ứng dụng với các trường công khai `channel`, `payload` và `sender_pid` trên `Notification`, hãy dùng `core.database.postgres.notify.NotifyDispatcher` / `NotificationStream` (đồng bộ) hoặc `connect_listener_async` / `AsyncPgListener` (bất đồng bộ, xem [Trình lắng nghe bất đồng bộ và sao lưu cơ sở](#asynchronous-listeners-and-base-backups)).
 
 Triển khai: `read_message` tự động tách các khung `BmNotification(...)` vào `conn.notifications` bất cứ khi nào máy chủ đẩy một khung giữa các lượt truy vấn. Người gọi ở tầng cao hơn chỉ thấy các luồng phản hồi đồng bộ; thông báo được tích lũy một cách minh bạch.
 
@@ -271,8 +269,6 @@ Bảng điều phối `supports_binary` trả về `true` cho mọi kiểu mà �
 | `INTERVAL`         | ✓       | ✓      | Bộ ba (tháng, ngày, µs). |
 | `JSON` / `JSONB`   | ✓       | ✓      | Bảo toàn byte phiên bản JSONB. |
 | `INET` / `CIDR`    | ✓       | ✓      | Byte họ địa chỉ + tiền tố. |
-| `MACADDR` / `MACADDR8` | ✓   | ✓      | 6 / 8 byte. |
-| `BIT` / `VARBIT`   | ✓       | ✓      | Có tiền tố độ dài. |
 | **`NUMERIC`**      | ✓       | ✓      | Nhánh nhanh số nguyên cùng bộ mã hóa nhị phân `Decimal` / `BigDecimal` / văn bản. |
 | **`tsvector`**     | ✓       | —      | Giải mã nhị phân; mã hóa phía máy chủ qua `to_tsvector`. |
 | **`composite` / `record`** | ✓ | ✓  | `(type_oid, ArenaSlice)` cho từng trường qua `decode_composite` / `encode_composite`. |
@@ -313,7 +309,7 @@ Gọi `decode_composite(&slice, &arena)` để đọc một bản ghi nhị phâ
 
 `encode_composite(buf, arena, fields)` ghi một chuỗi các trường vào một `ArenaWireBuf` thông qua một `SpindleArena` khả biến.
 
-Để truy cập có định kiểu, `decode_composite_at` tạo ra một `TvComposite`. Các phương thức `arity()` và `field_at(index)` của nó để lộ các trường theo thứ tự khai báo trong PostgreSQL. Mỗi trường vẫn giữ OID kiểu trên đường truyền ngay cả khi giá trị của nó là SQL NULL.
+Để truy cập có định kiểu, `decode_composite_at` trả về `Result<TypedValue, DbError>` bọc `TypedValue.TvComposite(TypedComposite)`. Các phương thức `arity()` và `field_at(index)` của `TypedComposite` bên trong để lộ các trường theo thứ tự khai báo trong PostgreSQL. Mỗi trường vẫn giữ OID kiểu trên đường truyền ngay cả khi giá trị của nó là SQL NULL.
 
 Dùng `populate_from_pg_type` với một kết nối và một `CompositeRegistry` để tra cứu trường theo tên. Kết nối bất đồng bộ sử dụng `populate_from_pg_type_async`. Tên kiểu không đủ điều kiện (unqualified) tuân theo đường dẫn tìm kiếm (`search_path`) của kết nối. Định danh có lược đồ (schema-qualified) và có dấu nháy tuân theo cú pháp tên kiểu của PostgreSQL. Một truy vấn danh mục (catalog) duy nhất đọc kiểu khả kiến và các trường theo thứ tự của nó, bao gồm cả bố cục rỗng của một kiểu hợp thành có không thuộc tính. Trình điều khiển đăng ký ảnh chụp sau khi giải mã mọi hàng.
 
@@ -370,7 +366,7 @@ Toàn bộ mười một hàm getter có định kiểu:
 | `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`, `TIMESTAMPTZ` | Văn bản PostgreSQL đã chuẩn hóa hoặc int64 µs kể từ kỷ nguyên PG (BINARY) | `Result.Ok(Maybe.None)` |
 | `get_text_array` | `Result<List<Text>, DbError>` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | Chuỗi `{a,b,"c"}` (TEXT) hoặc mảng nhị phân 1 chiều (mảng rỗng có thể có 0 chiều) | `DbError.DecodeFailed` khi cột NULL; phần tử NULL thu gọn thành `""`, còn phần tử trong ngoặc kép `"NULL"` giữ nguyên văn bản |
 
-Cùng các hàm nội quan (introspection): `column_count()`, `column_index(name) -> Maybe<Int>`, `is_null(name) -> Bool`, `PgRow.new(description, values)` để đấu nối bộ tiếp hợp. Lỗi qua `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` cho trường hợp không khớp họ kiểu; `DbError.Adapter("PG_ROW_COL_NOT_FOUND")` cho tên cột không xác định.
+Cùng các hàm nội quan (introspection): `column_count()`, `column_index(name) -> Maybe<Int>`, `is_null(name) -> Bool`, `PgRow.new(description, values)` để đấu nối bộ tiếp hợp (`PgRow` dẫn xuất `Clone` và `Debug`). Lỗi qua `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` cho trường hợp không khớp họ kiểu, và `DbError.Adapter(AdapterSpecific)` kèm mã bộ tiếp hợp `PG_ROW_COL_NOT_FOUND` cho tên cột không xác định.
 
 **Kỷ luật NULL.** `get_X` báo lỗi khi cột là SQL-NULL; `get_X_opt` trả về `Result.Ok(Maybe.None)`. Người gọi truy vấn các cột có thể rỗng (nullable) BẮT BUỘC phải dùng dạng `_opt` — dùng `get_text` trên một cột NULL là lỗi lập trình.
 
@@ -402,7 +398,7 @@ Cùng bốn phương thức ủy quyền không tham số chuyển tiếp tới 
 
 **Mã hóa tham số.** Người gọi truyền một `List<Maybe<TypedValue>>` — thường được khởi tạo qua các hàm tạo `Tv*` từ `core.database.postgres.wire.typed`. `Maybe.None` mã hóa thành SQL NULL; `Maybe.Some(value)` chạy qua bộ mã hóa nhị phân theo từng OID và đi vào phần tham số của khung Bind.
 
-**Chiếu kết quả.** Mọi ô từ `List<List<TypedValue>>` của `execute_prepared_typed` được ánh xạ sang một `WireValue` định dạng TEXT thông qua hàm trợ giúp `typed_row_to_wire_values`, nhờ đó đường giải mã TEXT của lớp giao diện Row xử lý đồng nhất cả tập kết quả từ `simple_query` và `execute_prepared_typed`.
+**Chiếu kết quả.** Mọi ô từ `List<List<TypedValue>>` của `execute_prepared_typed` được mã hóa thành một `WireValue` định dạng nhị phân (`WireFormat.FmtBinary`) thông qua `core.database.postgres.wire.typed.encode_result_cells`, bảo toàn các giá trị SQL NULL để `PgRow` xử lý cả kết quả TEXT từ truy vấn đơn giản lẫn kết quả nhị phân từ câu lệnh chuẩn bị trước thông qua các hàm lấy dữ liệu thống nhất có kiểm tra OID.
 
 ## Trình lắng nghe bất đồng bộ và sao lưu cơ sở {#asynchronous-listeners-and-base-backups}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch bao phủ List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList và ByteTrie; BTree, TtlCache và AliasSampler ở mức regression-only, còn Reservoir/Toposort/UnionFind vẫn ở trạng thái unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/collections"
-canonicalSha256: "df71ae498bde4c73"
+canonicalSha256: "ae30916c995985c2"
 slug: "/vi/docs/stdlib/collections"
 ---
 
@@ -172,8 +172,8 @@ trình thông dịch.
 
 | Tệp | Nội dung bên trong |
 |---|---|
-| `list.vr` | `List<T>` + bộ thích ứng (`ListIter`, `Drain`, `Chunks`, `Windows`, …) |
-| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`, `OccupiedEntry`, `VacantEntry`, `MapIter`, `Keys`, `Values`, `Drain` |
+| `list.vr` | `List<T>` + bộ thích ứng (`ListIter`, `ListIterMut`, `IntoList`, `Drain`, `list`) |
+| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`, `OccupiedEntry`, `VacantEntry`, `MapIter`, `MapIterMut`, `MapIntoIter`, `MapKeys`, `MapValues`, `MapValuesMut`, `MapDrain` |
 | `set.vr` | `Set<T>` + `SetIter`, `SetDrain` |
 | `multiset.vr` | `Multiset<T>` (túi băm với bội số dương nghiêm ngặt) + `MultisetIter`, `MultisetDistinctIter` |
 | `deque.vr` | `Deque<T>` + `DequeIter`, `DequeDrain` |
@@ -360,7 +360,7 @@ vô hướng hoặc bản ghi tường minh riêng của chúng.
 | `xs.truncate(len)` |  |
 | `xs.extend(other)` | mở rộng từ một trình duyệt |
 | `xs.retain(\|x\| pred(x))` | chỉ giữ lại các phần tử khớp điều kiện |
-| `xs.dedup()` | loại bỏ các phần tử trùng liên tiếp (`T: PartialEq`) |
+| `xs.dedup()` | loại bỏ các phần tử trùng liên tiếp (`T: Eq`) |
 | `xs.dedup_by(\|a, b\| same(a, b))` |  |
 | `xs.dedup_by_key(\|x\| key(x))` |  |
 | `xs.sort()` | `T: Ord` |
@@ -368,7 +368,7 @@ vô hướng hoặc bản ghi tường minh riêng của chúng.
 | `xs.sort_by_key(\|x\| key(x))` |  |
 | `xs.sort_unstable()` | `T: Ord`, nhanh hơn, không ổn định |
 | `xs.reverse()` |  |
-| `xs.fill(value)` | Mượn giá trị và sao chép (`clone`) một lần cho mỗi phần tử. Yêu cầu `T: Clone`. |
+| `xs.fill(&value)` | Mượn giá trị (`&T`) và sao chép (`clone`) một lần cho mỗi phần tử. Yêu cầu `T: Clone`. |
 | `xs.fill_with(\|\| make())` | Gọi bộ sinh một lần cho mỗi phần tử. Danh sách rỗng thực hiện 0 lần gọi. |
 | `xs.resize(new_len, value)` | `T: Clone` |
 
@@ -432,12 +432,7 @@ xs.take_while(|x| *x < 3)  ->  []
 và dấu phân cách đều đúng xuyên suốt, đó là lý do lỗi này có thể
 lọt qua kiểm thử sơ bộ: chỉ có các PHẦN TỬ là sai.
 
-**Lý do ranh giới phân tách nằm ở đó.** Bản ghi khai báo của `List` và
-bố cục lúc chạy của nó không khớp nhau — runtime giữ `len` ở khe 0, còn thân hàm
-trong thư viện chuẩn khi lập chỉ mục từ trường con trỏ của bản ghi lại giải một `Int` thành
-con trỏ. Những phương thức trả lời đúng làm được vậy vì trình thông dịch
-CHẶN BẮT chúng bằng một cài đặt gốc, nên thân hàm của chúng không bao giờ chạy.
-Có 41 phép chặn bắt như vậy so với 96 phương thức chạm vào con trỏ.
+**Lý do ranh giới phân tách nằm ở đó.** Mặc dù `List<T>` khai báo `{ len: Int, cap: Int, ptr: *mut T }`, các thân hàm thư viện chuẩn VBC Tầng 0 lập chỉ mục trực tiếp từ trường con trỏ thô vẫn có thể giải sai các phần tử, trong khi những phương thức trả lời đúng được trình thông dịch chặn bắt bằng cài đặt gốc nên thân hàm của chúng không bao giờ chạy. Có 41 phép chặn bắt như vậy so với 96 phương thức chạm vào con trỏ.
 
 Cho đến khi lỗi đó được sửa, hãy ưu tiên các cách gọi được chặn bắt ở trên, và kiểm tra
 bất kỳ phương thức trả về danh sách nào bạn dựa vào bằng cách in nó ra một lần.
@@ -465,9 +460,10 @@ xs.iter().enumerate()     // lười
 ### Tìm kiếm {#searching}
 
 ```verum
-xs.contains(&value) -> Bool                 // T: PartialEq
-xs.position(|x| pred(x)) -> Maybe<Int>
-xs.rposition(|x| pred(x)) -> Maybe<Int>
+xs.contains(&value) -> Bool                    // T: Eq
+xs.position(&value) -> Maybe<Int>              // T: Eq
+xs.rposition(&value) -> Maybe<Int>             // T: Eq
+xs.position_by(|x| pred(x)) -> Maybe<Int>
 xs.binary_search(&value) -> Result<Int, Int>   // T: Ord
 xs.binary_search_by(|probe| cmp)
 xs.binary_search_by_key(&target, |x| key(x))
@@ -543,7 +539,7 @@ m.reserve(additional)      m.shrink_to_fit()
 
 ```verum
 m.get(key) -> Maybe<V>
-m.get_mut(&key) -> Maybe<&mut V>       // yêu cầu K: Clone
+m.get_mut(&key) -> Maybe<&mut V>
 m.get_key_value(&key) -> Maybe<(&K, &V)>
 m.contains_key(key) -> Bool
 m[key]                               // panic nếu thiếu khóa
@@ -801,12 +797,20 @@ let diff: Set<Int>       = a.difference(&b);            // {1,2}
 ### Cài đặt giao thức {#protocol-implementations}
 
 ```verum
-implement<T: Hash + Eq + Clone>     Clone   for Set<T>;
-implement<T: Hash + Eq>             Default for Set<T>;
-implement<T: Hash + Eq>             Eq      for Set<T>;
-implement<T: Hash + Eq>             Hash    for Set<T>;  // không phụ thuộc thứ tự
-implement<T: Hash + Eq + Debug>     Debug   for Set<T>;  // {a, b, c}
-implement<T: Hash + Eq + Display>   Display for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Clone>     Clone        for Set<T>;
+implement<T: Hash + Eq>             Default      for Set<T>;
+implement<T: Hash + Eq>             PartialEq    for Set<T>;
+implement<T: Hash + Eq>             Eq           for Set<T>;
+implement<T: Hash + Eq>             Hash         for Set<T>;  // không phụ thuộc thứ tự
+implement<T: Hash + Eq + Debug>     Debug        for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Display>   Display      for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq>             IntoIterator for Set<T>;
+implement<T: Hash + Eq>             FromIterator<T> for Set<T>;
+implement<T: Hash + Eq>             Extend<T>    for Set<T>;
+implement<T: Hash + Eq>             From<List<T>> for Set<T>;
+implement<T: Hash + Eq>             Length       for Set<T>;
+// Cộng thêm các toán tử tập hợp trên &Set<T>: BitOr (|), BitAnd (&), Sub (-), BitXor (^)
+// và các toán tử tại chỗ BitOrAssign, BitAndAssign, SubAssign, BitXorAssign.
 ```
 
 Các cài đặt `Eq` và `Hash` không phụ thuộc thứ tự — hai tập hợp có cùng
@@ -927,9 +931,10 @@ m.mode() -> Maybe<&T>          // phần tử có bội số lớn nhất (phá 
 ### Cài đặt giao thức {#protocol-implementations-1}
 
 ```verum
-implement<T: Hash + Eq + Clone> Clone for Multiset<T>;
-implement<T: Hash + Eq>         Eq    for Multiset<T>;   // mọi phần tử cùng bội số
-implement<T: Hash + Eq + Debug> Debug for Multiset<T>;   // Multiset {a×2, b×3}
+implement<T: Hash + Eq + Clone> Clone     for Multiset<T>;
+implement<T: Hash + Eq>         PartialEq for Multiset<T>;
+implement<T: Hash + Eq>         Eq        for Multiset<T>;   // mọi phần tử cùng bội số
+implement<T: Hash + Eq + Debug> Debug     for Multiset<T>;   // Multiset {a×2, b×3}
 ```
 
 Phép bằng của Multiset là theo cấu trúc — cùng tập nền, cùng bội số
@@ -962,10 +967,14 @@ q.front_mut() / q.back_mut() -> Maybe<&mut T>
 
 q.get(i) / q.get_mut(i)   // 0 = đầu trước
 q[i]                      // panic khi ngoài biên
-q.iter() / q.iter_mut() / q.into_iter() / q.drain(range)
+q.iter() / q.iter_mut() / q.into_iter() / q.drain()
 q.rotate_left(n)  q.rotate_right(n)
 q.clear()  q.retain(|x| pred(x))  q.extend(iter)
 ```
+
+`Deque<T>` cài đặt `Drop`, `Clone`, `IntoIterator`, `Default`, `Ord`,
+`Hash`, `PartialEq`, `Eq`, `Debug`, `Display`, `FromIterator`, `Extend`,
+`Index<Int>`, `IndexMut<Int>`, `From<List<T>>`, và `Length`.
 
 Dùng làm FIFO (`push_back` + `pop_front`) hoặc LIFO (`push_back` + `pop_back`).
 
@@ -1096,7 +1105,7 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | ràng buộc | giao thức | kiểu | |
 |---|---|---|---|
 | `implement<T: Ord>` | `IntoIterator` | `BinaryHeap<T>` |  |
-| `implement<T: Ord + Eq>` | `Eq` | `BinaryHeap<T>` | so sánh phần tử theo thứ tự ưu tiên |
+| `implement<T: Ord + Eq>` | `PartialEq` / `Eq` | `BinaryHeap<T>` | so sánh phần tử theo thứ tự ưu tiên |
 | `implement<T: Ord + Clone>` | `Clone` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Default` | `BinaryHeap<T>` |  |
 | `implement<T: Ord + Debug>` | `Debug` | `BinaryHeap<T>` |  |
@@ -1104,6 +1113,8 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | `implement<T: Ord + Hash>` | `Hash` | `BinaryHeap<T>` | băm phần tử theo thứ tự tăng dần |
 | `implement<T: Ord>` | `FromIterator` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Extend` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `From<List<T>>` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `Length` | `BinaryHeap<T>` |  |
 
 Phép bằng và phép băm xếp hạng vị trí của các phần tử và giữ nguyên các heap
 không thay đổi. Các heap có cùng phần tử và bội số so sánh bằng nhau và
@@ -1146,14 +1157,14 @@ let current = prices.get(&11);
 | `.len()` |  |
 | `.is_empty()` |  |
 | `.insert(k, v) / .insert(v)` |  |
-| `.remove(&k) -> Maybe<V>` |  |
-| `.get(&k) / .get_mut(&k)` |  |
+| `.remove(&k) -> Maybe<V>` / `BTreeSet.remove(&v) -> Bool` | `BTreeSet.remove` yêu cầu `T: Clone` |
+| `.get(&k) -> Maybe<V>` / `BTreeSet.get(&v) -> Maybe<&T>` | `BTreeMap` cũng cung cấp `.get_mut(&k) -> Maybe<&mut V>` |
 | `.contains_key(&k) / .contains(&v)` |  |
 | `.iter()` | sắp xếp tăng dần |
 | `.keys() / .values() / .values_mut()` | chỉ dành cho map |
 | `.into_iter()` | tiêu thụ cây và trả về các mục có sở hữu |
-| `.drain()` | rút toàn bộ các mục |
-| `.retain(\|k, v\| pred) / \|v\| pred` |  |
+| `.drain()` | rút toàn bộ các mục (`K: Clone, V: Clone` trên map; `T: Clone` trên set) |
+| `.retain(\|k, v\| pred) / \|v\| pred` | yêu cầu `Clone` cho các khóa/giá trị được giữ lại |
 | `.clear()` |  |
 
 ### Các phép toán có thứ tự {#ordered-operations}
@@ -1161,18 +1172,19 @@ let current = prices.get(&11);
 ```verum
 m.first_key_value() -> Maybe<(&K, &V)>    // nhỏ nhất
 m.last_key_value()  -> Maybe<(&K, &V)>    // lớn nhất
-m.pop_first() -> Maybe<(K, V)>
-m.pop_last()  -> Maybe<(K, V)>
+m.pop_first() -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
+m.pop_last()  -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
 
 m.range(lo..hi)                  // trình duyệt trong khoảng (tham chiếu dùng chung)
 m.iter_mut()  m.values_mut()     // duyệt khả biến áp dụng cho toàn bộ map
-m.split_off(&key) -> BTreeMap<K,V>   // tách thành hai nửa
+m.split_off(&key) -> BTreeMap<K,V>   // tách thành hai nửa (K: Clone, V: Clone)
 ```
 
 ### API Entry {#entry-api}
 
 Cùng hình dạng với API entry của `Map` (`or_insert`, `or_insert_with`,
-`and_modify`, `or_default`).
+`and_modify`, `or_default`), với `where K: Clone, V: Clone` trên
+các phương thức đột biến của `BTreeEntry`.
 
 ### Ví dụ — số liệu theo cửa sổ thời gian {#example-windowed-metrics}
 
@@ -1235,14 +1247,14 @@ s.len()  s.is_empty()
 s.first() / s.last() / s.split_first() / s.split_last()
 s.iter() / s.iter_mut()
 s.chunks(n) / s.chunks_exact(n)
-s.windows(n)                     // trượt, kích thước n, WindowsIter
+s.windows(n)                     // trượt, kích thước n, Windows<T>
 s.split_at(i) -> (&[T], &[T])
 s.split(|x| pred(x))             // trình duyệt các lát cắt con
 s.partition_point(|x| pred(x))
 s.binary_search(&v)              // T: Ord
-s.contains(&v) -> Bool           // T: PartialEq
-s.starts_with(&prefix) / s.ends_with(&suffix)
-s.as_ptr() / s.as_mut_ptr() -> *const/mut T    // cầu nối unsafe
+s.contains(&v) -> Bool           // T: Eq
+s.starts_with(prefix) / s.ends_with(suffix)     // prefix/suffix: &[T]
+s.as_ptr() -> &unsafe T          // cầu nối unsafe (không có as_mut_ptr trên [T])
 ```
 
 `List<T>.as_slice()` và `List<T>.as_mut_slice()` cho bạn `&[T]` /

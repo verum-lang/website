@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire es stable bajo el intérprete y core-tests/protobuf/error cuenta con cobertura regression-only; la paridad nativa AOT completa sigue bajo seguimiento."
 locale: "es"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/es/docs/stdlib/protobuf"
 ---
 
@@ -211,8 +211,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -223,8 +223,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(ninguna)* | La entrada terminó a mitad de etiqueta, varint o campo fijo. |
 | `VarintOverflow` | *(ninguna)* | El varint superó los 10 bytes o llevó bits altos inválidos en el 10.º byte. |
 | `InvalidWireType` | `(UInt8)` | Los 3 bits bajos de la etiqueta estaban fuera de `{0, 1, 2, 3, 4, 5}` (en concreto `6` o `7`). |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(con ámbito de paquete `public(in super)`)* | La carga delimitada por longitud sobrepasa los bytes restantes del búfer. |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(con ámbito de paquete `public(in super)`)* | La longitud declarada supera `MAX_LENGTH_DELIM` (32 MiB) o `Int.MAX`. |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | La carga delimitada por longitud sobrepasa los bytes restantes del búfer. |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | La longitud declarada supera `MAX_LENGTH_DELIM` (32 MiB) o `Int.MAX`. |
 | `InvalidUtf8` | *(ninguna)* | `read_string` encontró bytes UTF-8 inválidos. |
 | `InvalidFieldNumber` | `(UInt64)` | La etiqueta se decodificó al número de campo reservado `0`. |
 | `UnsupportedGroup` | *(ninguna)* | Tipo de cable de grupo obsoleto de proto2 `3` o `4`. |

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Anneau 5 (domaine). SCRAM-SHA-256 dispose d'une couverture de régression dans core-tests/database/postgres/auth/scram ; les suites filaire, pool, réplication et migration restent non vérifiées dans l'inventaire, tandis que les flux de requêtes et d'authentification en clair sous l'interpréteur sont validés séparément."
 locale: "fr"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "abc8815027a8661d"
+canonicalSha256: "394f3514557fe8da"
 slug: "/fr/docs/stdlib/database-postgres"
 ---
 
@@ -188,9 +188,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-Le constructeur `PgTxOpts` sélectionne isolation + mode d'accès + `DEFERRABLE` :
+`PgTxOpts` garde ses champs privés et construit les options de transaction via `pg_tx_opts_default()`, `.with_isolation(...)`, `.with_mode(...)` et `.with_deferrable(...)` :
 
-| Champ | Valeurs |
+| Option | Valeurs |
 |---|---|
 | `isolation: PgTxKind` | `PgTkReadCommitted` (par défaut), `PgTkRepeatableRead`, `PgTkSerializable` |
 | `mode: PgAccessMode` | `PgAmReadWrite` (par défaut), `PgAmReadOnly` |
@@ -248,17 +248,15 @@ conn.listen(&"orders_channel")?;
 // Publier (échappe les apostrophes simples de la charge utile selon le standard SQL).
 conn.notify(&"orders_channel", &"order_id=42")?;
 
-// Vider toutes les notifications en attente.
+// Drainer toutes les entrées NotificationResponse en attente au niveau filaire.
 let pending = conn.take_notifications();
-for n in pending.iter() {
-    let _channel = &n.channel;
-    let _payload = &n.payload;
-    let _sender_pid = n.process_id;
-}
+let _pending_count = pending.len();
 
-// Bloquer jusqu'à ce qu'au moins une arrive.
+// Bloquer jusqu'à ce qu'au moins une notification arrive sur la connexion.
 let batch = conn.wait_for_notification()?;
 ```
+
+`NotificationResponse` est la trame filaire interne (ses champs sont privés et ses accesseurs ont une portée limitée à `core.database.postgres`). Pour une publication/abonnement au niveau applicatif avec les champs publics `channel`, `payload` et `sender_pid` sur `Notification`, utilisez `core.database.postgres.notify.NotifyDispatcher` / `NotificationStream` (synchrone) ou `connect_listener_async` / `AsyncPgListener` (asynchrone, voir [Écouteurs asynchrones et sauvegardes de base](#asynchronous-listeners-and-base-backups)).
 
 Implémentation : `read_message` démultiplexe automatiquement les trames
 `BmNotification(...)` dans `conn.notifications` chaque fois que le serveur
@@ -428,8 +426,6 @@ ne reste jamais bloquée sur un OID exotique.
 | `INTERVAL`               | ✓        | ✓        | Triplet (mois, jours, µs). |
 | `JSON` / `JSONB`         | ✓        | ✓        | Octet de version JSONB préservé. |
 | `INET` / `CIDR`          | ✓        | ✓        | Octet de famille + préfixe. |
-| `MACADDR` / `MACADDR8`   | ✓        | ✓        | 6 / 8 octets. |
-| `BIT` / `VARBIT`         | ✓        | ✓        | Préfixé par la longueur. |
 | **`NUMERIC`**            | ✓        | ✓        | Chemin rapide entier plus encodeurs binaires `Decimal` / `BigDecimal` / texte. |
 | **`tsvector`**           | ✓        | —        | Décodage binaire ; encodage côté serveur via `to_tsvector`. |
 | **`composite` / `record`** | ✓      | ✓        | `(type_oid, ArenaSlice)` par champ via `decode_composite` / `encode_composite`. |
@@ -487,10 +483,7 @@ lors de la lecture d'un champ présent.
 `encode_composite(buf, arena, fields)` écrit une séquence de champs dans
 un `ArenaWireBuf` via une `SpindleArena` mutable.
 
-Pour un accès typé, `decode_composite_at` produit un `TvComposite`. Ses
-méthodes `arity()` et `field_at(index)` exposent les champs dans l'ordre de
-déclaration PostgreSQL. Chaque champ conserve son OID de type réseau même
-lorsque sa valeur est SQL NULL.
+Pour un accès typé, `decode_composite_at` renvoie `Result<TypedValue, DbError>` encapsulant `TypedValue.TvComposite(TypedComposite)`. Les méthodes `arity()` et `field_at(index)` du `TypedComposite` interne exposent les champs dans l'ordre de déclaration PostgreSQL. Chaque champ conserve son OID de type réseau même lorsque sa valeur est SQL NULL.
 
 Utilisez `populate_from_pg_type` avec une connexion et un
 `CompositeRegistry` pour rechercher les champs par nom. La connexion
@@ -583,11 +576,11 @@ Les onze accesseurs typés :
 
 Plus l'introspection : `column_count()`, `column_index(name) -> Maybe<Int>`,
 `is_null(name) -> Bool`, `PgRow.new(description, values)` pour le câblage
-d'adaptateur. Les erreurs passent par `DbError.DecodeFailed { fault:
+d'adaptateur (`PgRow` dérive `Clone` et `Debug`). Les erreurs passent par `DbError.DecodeFailed { fault:
 DecodeFault { column_index, column_name, expected_type, found_oid,
-detail } }` pour les incompatibilités de famille de types ;
-`DbError.Adapter("PG_ROW_COL_NOT_FOUND")` pour les noms de colonnes
-inconnus.
+detail } }` pour les incompatibilités de famille de types, et
+`DbError.Adapter(AdapterSpecific)` avec le code d'adaptateur
+`PG_ROW_COL_NOT_FOUND` pour les noms de colonnes inconnus.
 
 **Discipline NULL.** `get_X` lève une erreur lorsque la colonne est SQL
 NULL ; `get_X_opt` renvoie `Result.Ok(Maybe.None)`. Les appelants qui interrogent des
@@ -639,10 +632,12 @@ Plus quatre délégations sans paramètre relayant vers le
 section de paramètres de la trame Bind.
 
 **Projection des résultats.** Chaque cellule de `List<List<TypedValue>>`
-renvoyée par `execute_prepared_typed` est transformée en `WireValue` au
-format TEXT via l'assistant `typed_row_to_wire_values`, de sorte que le
-chemin de décodage TEXT de la façade Row traite uniformément les jeux de
-résultats issus de `simple_query` et de `execute_prepared_typed`.
+renvoyée par `execute_prepared_typed` est encodée en `WireValue` au
+format binaire (`WireFormat.FmtBinary`) via
+`core.database.postgres.wire.typed.encode_result_cells`, en préservant les
+valeurs SQL NULL afin que `PgRow` traite à la fois les résultats TEXT
+des requêtes simples et les résultats binaires des requêtes préparées à
+travers ses accesseurs unifiés vérifiés par OID.
 
 ## Écouteurs asynchrones et sauvegardes de base {#asynchronous-listeners-and-base-backups}
 

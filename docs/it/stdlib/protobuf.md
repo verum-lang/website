@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire è stable sotto l'interprete e core-tests/protobuf/error dispone di copertura regression-only; la piena parità nativa AOT resta tracciata."
 locale: "it"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/it/docs/stdlib/protobuf"
 ---
 
@@ -238,8 +238,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -250,8 +250,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(nessuno)* | Input terminato a metà di un tag, varint o campo a larghezza fissa. |
 | `VarintOverflow` | *(nessuno)* | Il varint ha superato 10 byte o conteneva bit alti non validi al 10º byte. |
 | `InvalidWireType` | `(UInt8)` | I 3 bit bassi del tag erano fuori da `{0, 1, 2, 3, 4, 5}` (in particolare `6` o `7`). |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(visibilità di pacchetto `public(in super)`)* | Il payload length-delimited si estende oltre i byte rimanenti nel buffer. |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(visibilità di pacchetto `public(in super)`)* | La lunghezza dichiarata supera `MAX_LENGTH_DELIM` (32 MiB) o `Int.MAX`. |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | Il payload length-delimited si estende oltre i byte rimanenti nel buffer. |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | La lunghezza dichiarata supera `MAX_LENGTH_DELIM` (32 MiB) o `Int.MAX`. |
 | `InvalidUtf8` | *(nessuno)* | `read_string` ha incontrato byte UTF-8 non validi. |
 | `InvalidFieldNumber` | `(UInt64)` | Il tag è stato decodificato nel numero di campo riservato `0`. |
 | `UnsupportedGroup` | *(nessuno)* | Tipo wire di gruppo proto2 deprecato `3` o `4`. |

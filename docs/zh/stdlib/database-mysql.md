@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（领域层）。caching_sha2_password 与线协议帧/类型在 core-tests/database/mysql 中具有解释器覆盖；异步连接池、二进制 JSON、类型化预处理语句及实时网络路径在清单中仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f05f526049f24dcc"
+canonicalSha256: "ca6564e064b13a74"
 slug: "/zh/docs/stdlib/database-mysql"
 ---
 
@@ -133,9 +133,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`MyTxOpts` 为单个事务选择隔离级别和访问模式。
+`MyTxOpts` 将其字段保持为私有，并通过 `my_tx_opts_default()`、`.with_isolation(...)` 与 `.with_mode(...)` 为单个事务选择隔离级别和访问模式：
 
-| 字段 | 取值 |
+| 选项 | 取值 |
 |---|---|
 | `isolation: MyTxKind` | `MyTkRepeatableRead`（驱动默认）、`MyTkReadCommitted`、`MyTkReadUncommitted`、`MyTkSerializable` |
 | `mode: MyAccessMode` | `MyAmReadWrite`（默认）、`MyAmReadOnly` |
@@ -155,7 +155,7 @@ let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = 
 
 let mut params: List<StmtParam> = List.new();
 params.push(param_int(18 as Int64));
-params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+params.push(StmtParam.SpTinyInt(1));       // BOOL → MY_TYPE_TINY（param_int 生成 SpLongLong / MY_TYPE_LONGLONG）
 
 let result = conn.execute_prepared(&stmt, &params)?;
 let rows = typed_prepared_rows(&result, &stmt)?;
@@ -220,17 +220,17 @@ public type StmtParam is
 | 模块 | 接口 |
 |---|---|
 | `wire.frame` | `try_parse_packet` 在帧不完整时返回 `None`。对于完整帧，`outcome.into_parts()` 返回数据包及需从输入消费的字节数。`MysqlPacket.sequence()` 和 `payload()` 暴露序列字节与载荷。 |
-| `wire.frontend` | `handshake_response`、`com_query`、`com_ping`、`com_quit`、`com_init_db`、`com_reset_connection`、`com_stmt_prepare`、`com_stmt_execute`、`com_stmt_close`、`com_stmt_reset`、`auth_switch_response`，以及二进制 EXECUTE 协议的参数编码器 |
+| `wire.frontend` | `handshake_response`、`com_query`、`com_ping`、`com_quit`、`com_init_db`、`com_reset_connection`、`com_stmt_prepare`、`com_stmt_execute`、`com_stmt_close`、`com_stmt_reset`、`auth_switch_response`、`MY_TYPE_*` 字段类型字节，以及二进制 EXECUTE 协议的参数编码器 |
 | `wire.backend` | `parse_initial_handshake`、`parse_ok`、`parse_err`、`parse_auth_switch`、`parse_auth_more`、`parse_column_def`、`parse_stmt_prepare_ok`、`parse_binary_row`、`classify(payload, capabilities) -> ServerPacketKind` |
-| `wire.types` | 能力标志（`CLIENT_*`）、状态标志（`STATUS_*`）、`COM_*` 操作码、`MY_TYPE_*` 字段类型字节 |
+| `wire.types` | 能力标志（`CAP_*`）、状态标志（`STATUS_*`）、`COM_*` 操作码、`SPINDLE_CLIENT_FLAGS` |
 
-数据包解码器在读取标签之前会检查最小头部长度。对于截断的头部，可匹配 `MyFrameError.FeShort { wanted, available }`。当标签属于其他数据包类型时，`MyFrameError.FeUnexpectedHeader { expected, actual }` 会携带两个线协议字节。
+数据包解码器在读取标签之前会检查最小头部长度（`MyFrameError` 实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`）。对于截断的头部，可匹配 `MyFrameError.FeShort { wanted, available }`。当标签属于其他数据包类型时，`MyFrameError.FeUnexpectedHeader { expected, actual }` 会携带两个线协议字节。
 
-能力集 `SPINDLE_CLIENT_FLAGS` 协商以下标志：
-`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
-| CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB |
-CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
-CLIENT_MULTI_RESULTS`。
+能力集 `SPINDLE_CLIENT_FLAGS` 协商全部 11 个标志：
+`CAP_PROTOCOL_41 | CAP_SECURE_CONNECTION | CAP_PLUGIN_AUTH
+| CAP_PLUGIN_AUTH_LENENC | CAP_CONNECT_WITH_DB |
+CAP_TRANSACTIONS | CAP_LONG_FLAG | CAP_DEPRECATE_EOF |
+CAP_MULTI_RESULTS | CAP_MULTI_STATEMENTS | CAP_LOCAL_FILES`。
 
 ## 流式写入本地 infile {#streaming-a-local-infile}
 

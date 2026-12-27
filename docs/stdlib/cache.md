@@ -143,7 +143,7 @@ async fn session_flow() -> Result<(), CacheError> {
 | `Network` | `(Text)` | Backend unreachable or transport failure. |
 | `Encoding` | `(Text)` | Value cannot be encoded for the backend or cached bytes are not valid UTF-8. |
 | `TypeMismatch` | `{ public expected: Text, public found: Text }` | Stored value kind does not match the requested typed helper or Redis key type. |
-| `TooLarge` | `{ size: Int, limit: Int }` *(private fields)* | Value exceeded backend size cap. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | Value exceeded backend size cap. |
 | `InvalidKey` | `(Text)` | Key violated backend naming constraints. |
 | `Backend` | `(Text)` | Generic or unmapped backend error (auth failure, malformed reply, redirect loop). |
 

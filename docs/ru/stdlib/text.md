@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal — наиболее слабый модуль в дереве: отрицание на целочисленном получателе не диспетчеризуется, из чего следуют остальные сбои ниже по цепочке. Модуль bigint завершён."
 locale: "ru"
 canonicalId: "stdlib/text"
-canonicalSha256: "7869f8849c9e2082"
+canonicalSha256: "144ee718cd197243"
 slug: "/ru/docs/stdlib/text"
 ---
 
@@ -197,14 +197,15 @@ for _ in hay.matches(&"bc") { … }  // выполняется ноль раз
 Получатель имеет тип `&self` и остаётся заимствованным на время жизни итератора;
 владеющими являются именно ЭЛЕМЕНТЫ.
 
-Все четыре типа итераторов реализуют `Iterator`, `IntoIterator` и
-`FusedIterator`.
+Четыре базовых типа итераторов (`Chars`, `ByteIter`, `CharIndices`, `Lines`)
+реализуют `Iterator`, `IntoIterator` и `FusedIterator`; `TextMatches` и
+`TextMatchIndices` реализуют `Iterator` и `IntoIterator`.
 
 ### Срезы {#slicing}
 
 ```verum
 s.slice(start_byte, end_byte) -> Text          // диапазон байтов
-s.substring(start_char, end_char) -> Text      // диапазон символов
+s.substring(start_byte, end_byte) -> Text      // диапазон байтов (делегирует к slice)
 s.split_at(mid: Int) -> (Text, Text)           // разбиение по байту
 ```
 
@@ -398,10 +399,9 @@ s.encode_utf16() -> List<Int>
 `"  +.75tail".to_float()` возвращает `0.75`. Та же входная строка даёт
 `ParseError` в `parse_float()`.
 
-`FromStr` реализован для каждого примитива: `Int`, `Int8`, `Int16`,
-`Int32`, `Int64`, `Int128`, `UInt8`, `UInt16`, `UInt32`, `UInt64`,
-`UInt128`, `ISize`, `USize`, `Float`, `Float32`, `Float64`, `Bool` и
-самого `Text`.
+`FromStr` реализован для `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
+`UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
+`Bool` и самого `Text`.
 
 ### Инкрементальная сборка {#building-incremental}
 
@@ -417,7 +417,7 @@ s += "!";                                      // через AddAssign
 
 ### Подводные камни {#pitfalls}
 
-- **индекс байта ≠ индекс символа** — `s.find("…") -> Maybe<Int>` возвращает
+- **индекс байта ≠ индекс символа** — `s.find(&"…") -> Maybe<Int>` возвращает
   байтовое смещение. Для среза по символьному смещению требуются `byte_index_of_char`
   или `char_indices()`.
 - **Хранилище литералов разделяется** — `truncate` создаёт владеющее хранилище перед
@@ -431,9 +431,9 @@ s += "!";                                      // через AddAssign
 ### Типы ошибок {#error-types}
 
 ```verum
-public type Utf8Error  is { valid_up_to: Int };       // реализует Display, Debug, Eq
-public type Utf16Error is { index: Int };             // реализует Display, Debug, Eq
-public type ParseError is { message: Text };          // реализует Display, Debug, Eq
+public type Utf8Error  is { public valid_up_to: Int }; // реализует Display, Debug, Eq
+public type Utf16Error is { index: Int };              // реализует Display, Debug, Eq
+public type ParseError is { public message: Text };    // реализует Display, Debug, Eq
 ```
 
 ---
@@ -596,7 +596,7 @@ f"{name:.5}"       // усечь до 5 символов
 ### `WriteError` и `WriteErrorKind` {#writeerror-writeerrorkind}
 
 ```verum
-public type WriteError      is { kind: WriteErrorKind };
+public type WriteError      is { public kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
 implement WriteError {
@@ -619,13 +619,13 @@ public type Sign is Minus | Plus | Space;                 // по умолчан
 
 ```verum
 public type FormatSpec is {
-    fill: Char,
-    align: TextAlignment,
-    sign: Sign,
-    width: Maybe<Int>,
-    precision: Maybe<Int>,
-    alternate: Bool,
-    format_type: Maybe<Char>,
+    public fill: Char,
+    public align: TextAlignment,
+    public sign: Sign,
+    public width: Maybe<Int>,
+    public precision: Maybe<Int>,
+    public alternate: Bool,
+    public format_type: Maybe<Char>,
 };
 ```
 
@@ -862,6 +862,7 @@ TextBuilder.default()                      -> TextBuilder
 
 b.push(text: &Text)                        // &mut self
 b.push_char(ch: Char)
+b.push_byte(b: Byte)
 b.push_line(text: &Text)                   // добавляет text + '\n'
 b.clear()
 b.len()       -> Int
@@ -917,10 +918,10 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 | Модуль | Тип | Назначение |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Фиксированная точность (масштаб 0..=18, 64-битный знаковый коэффициент `Int`). Кодек PG `NUMERIC`. Финансовые вычисления. |
-| `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Целое со знаком произвольной точности (блоки по основанию `10^9`, little-endian). |
-| `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Аналог Decimal с коэффициентом BigInt. Масштаб до 1024. |
-| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | Точная рациональная арифметика в канонической несократимой форме (НОД Евклида). |
+| `decimal` | `Decimal` *(приватные поля `coefficient`, `scale`)* | Фиксированная точность (масштаб 0..=18, 64-битный знаковый коэффициент `Int`). Кодек PG `NUMERIC`. Финансовые вычисления. |
+| `bigint` | `BigInt { public sign: Bool, public digits: List<Int> }` | Целое со знаком произвольной точности (блоки по основанию `10^9`, little-endian). |
+| `bigdecimal` | `BigDecimal` *(приватные поля `coefficient`, `scale`)* | Аналог Decimal с коэффициентом BigInt. Масштаб до 1024. |
+| `rational` | `Rational` *(приватные поля `numerator`, `denominator`)* | Точная рациональная арифметика в канонической несократимой форме (НОД Евклида). |
 | `modular` | (свободные функции) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
 
 Покрытие стандартными протоколами в `core.text.numeric`:

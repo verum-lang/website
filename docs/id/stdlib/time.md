@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus untuk duration_parse, system_time, rfc3339, dan cron (stable); duration dan julian memiliki cakupan partial; instant, stopwatch, dan mod memiliki suite berstatus unverified dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/time"
-canonicalSha256: "1c2389d91fd691aa"
+canonicalSha256: "a268ae5c1e1bcded"
 slug: "/id/docs/stdlib/time"
 ---
 
@@ -174,7 +174,7 @@ d.saturating_add(d2) / saturating_sub / saturating_mul
 // `checked_div` already reports.
 ```
 
-Mengimplementasikan `Eq`, `Ord`, `Clone`, `Copy`, `Hash`, `Debug`, `Display`.
+Mengimplementasikan `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Default`, `Clone`, `Copy`, `Hash`, `Debug`, dan `Display` (serta mengekspos `public nanos: Int` ditambah konstanta skala satuan `NANOS_PER_MICRO`, `NANOS_PER_MILLI`, `NANOS_PER_SEC`, `NANOS_PER_MIN`, `NANOS_PER_HOUR`, `MILLIS_PER_SEC`, `MICROS_PER_SEC`).
 Semua konstruktor `Duration` murni, pengakses satuan, `is_zero()`, serta
 metode aritmetika `checked_*` / `saturating_*` dideklarasikan sebagai `pure fn`,
 sehingga dapat dikomposisikan langsung di dalam kombinator sinkron seperti
@@ -197,9 +197,12 @@ i.saturating_duration_since(earlier) -> Duration  // zero if i < earlier
 i.checked_add(duration) -> Maybe<Instant>
 i.checked_sub(duration) -> Maybe<Instant>
 Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
-i + duration        i - duration
+i + duration        i - duration        i - other -> Duration
 i < other    i == other                   // comparison
 ```
+
+`Instant` mengimplementasikan `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Clone`, `Copy`,
+`Hash`, `Debug`, dan `Display` (ditambah `Sub<Instant, Output = Duration>`).
 
 Impor `core.base.protocols.Ord` untuk membandingkan dua instan dengan `cmp`. Untuk
 `early = Instant.from_nanos(17)` dan `late = Instant.from_nanos(43)`,
@@ -414,7 +417,11 @@ Tata bahasa RFC 3339 lengkap dengan aritmetika tanggal civil-from-days Howard Hi
 huruf besar/kecil, toleransi spasi untuk `T`, pecahan berpresisi
 nanodetik (ditambah nol/dipotong hingga 9 digit), offset dipertahankan
 saat penguraian dan diterapkan untuk menggeser `unix_seconds` ke UTC sebenarnya.
-Kolom di luar jangkauan bertipe `Rfc3339Error.OutOfRange`. Detik kabisat `:60`
+`core.time.rfc3339` juga mengekspor `format_utc_with_nanos`,
+`format_iso8601_basic`, `now_utc`, `add_seconds`, dan `diff_seconds`.
+`Rfc3339Time` menurunkan `Eq`, `Clone`, dan `Debug`, serta `Rfc3339Error`
+(`Malformed(Text) | InvalidField(Text) | OutOfRange(Text)`) mengimplementasikan
+`Display`, `Debug`, `PartialEq`, dan `Eq`. Detik kabisat `:60`
 pra-2012 diterima saat penguraian dan diruntuhkan menjadi `:59` pada keluaran detik Unix.
 
 ## `cron` — evaluator ekspresi crontab {#cron-crontab-expression-evaluator}
@@ -485,8 +492,11 @@ Dua tata bahasa dikenali:
 | minggu | `w` | `1w` |
 
 Digunakan dalam berkas konfigurasi (`timeout = "30s"`), flag CLI (`--interval 5m`),
-dan API penjadwal. Kesalahan ketik muncul sebagai `DurationParseError.UnknownUnit`
-alih-alih menggunakan nilai bawaan secara diam-diam.
+dan API penjadwal. Masukan yang lebih panjang dari `MAX_DURATION_INPUT_BYTES` (`256`)
+ditolak sebelum penguraian. `DurationParseError`
+(`Empty | Malformed(Text) | UnknownUnit(Text) | Overflow | InputTooLong { public limit_bytes: Int }`)
+mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`; kesalahan ketik muncul sebagai
+`DurationParseError.UnknownUnit` alih-alih menggunakan nilai bawaan secara diam-diam.
 
 ## `julian` — Hari Julian ↔ Unix / Gregorian {#julian-julian-day-unix-gregorian}
 
@@ -506,6 +516,7 @@ ini; komputasi astronomi dan efemeris juga menggunakannya.
 | `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
 | `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
 | `JD_MJD_EPOCH` | 2400000.5 | Basis Hari Julian Termodifikasi (1858-11-17) |
+| `SECS_PER_DAY` / `MILLIS_PER_DAY` | `86_400` / `86_400_000` | Skala hari bilangan bulat (`SECS_PER_DAY_F`, `MILLIS_PER_DAY_F` untuk `Float64`) |
 
 ### Permukaan konversi {#conversion-surface}
 

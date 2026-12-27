@@ -2,7 +2,7 @@
 sidebar_position: 7
 locale: "de"
 canonicalId: "stdlib/cache"
-canonicalSha256: "68c09466160fba29"
+canonicalSha256: "6dbddf733898f971"
 slug: "/de/docs/stdlib/cache"
 title: "cache"
 description: "Backend-unabhängiges Cache-Subsystem — CacheBackend-Protokoll, CacheValue- und CacheTtl-Modelle, typisierte asynchrone Hilfsfunktionen und RedisCacheAdapter über core.redis."
@@ -158,7 +158,7 @@ Ganzzahl-Nutzlasten weisen nichtpositive Ablaufzeiten zurück:
 | `Network` | `(Text)` | Backend nicht erreichbar oder Transportfehler. |
 | `Encoding` | `(Text)` | Wert kann für das Backend nicht kodiert werden oder gecachte Bytes sind kein gültiges UTF-8. |
 | `TypeMismatch` | `{ public expected: Text, public found: Text }` | Gespeicherte Werteart stimmt nicht mit der angeforderten typisierten Hilfsfunktion oder dem Redis-Schlüsseltyp überein. |
-| `TooLarge` | `{ size: Int, limit: Int }` *(private Felder)* | Wert hat die Größenobergrenze des Backends überschritten. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | Wert hat die Größenobergrenze des Backends überschritten. |
 | `InvalidKey` | `(Text)` | Schlüssel verletzt Namensregeln des Backends. |
 | `Backend` | `(Text)` | Generischer oder nicht abgebildeter Backend-Fehler (Auth-Fehler, fehlerhafte Antwort, Weiterleitungsschleife). |
 

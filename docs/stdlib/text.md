@@ -203,14 +203,15 @@ splitting a large file into lines costs the file over again. The
 receiver is `&self` and stays borrowed for the iterator's lifetime; it
 is the ITEMS that are owned.
 
-All four iterator types implement `Iterator`, `IntoIterator`, and
-`FusedIterator`.
+The four core iterator types (`Chars`, `ByteIter`, `CharIndices`, `Lines`)
+implement `Iterator`, `IntoIterator`, and `FusedIterator`; `TextMatches`
+and `TextMatchIndices` implement `Iterator` and `IntoIterator`.
 
 ### Slicing
 
 ```verum
 s.slice(start_byte, end_byte) -> Text          // byte range
-s.substring(start_char, end_char) -> Text      // char range
+s.substring(start_byte, end_byte) -> Text      // byte range (delegates to slice)
 s.split_at(mid: Int) -> (Text, Text)           // byte split
 ```
 
@@ -404,10 +405,9 @@ beyond the overflow threshold round to signed infinity.
 `"  +.75tail".to_float()` returns `0.75`. The same input gives a
 `ParseError` with `parse_float()`.
 
-`FromStr` is implemented for every primitive: `Int`, `Int8`, `Int16`,
-`Int32`, `Int64`, `Int128`, `UInt8`, `UInt16`, `UInt32`, `UInt64`,
-`UInt128`, `ISize`, `USize`, `Float`, `Float32`, `Float64`, `Bool`,
-`Text` itself.
+`FromStr` is implemented for `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
+`UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
+`Bool`, and `Text` itself.
 
 ### Building (incremental)
 
@@ -423,7 +423,7 @@ s += "!";                                      // via AddAssign
 
 ### Pitfalls
 
-- **byte index ≠ char index** — `s.find("…") -> Maybe<Int>` returns a
+- **byte index ≠ char index** — `s.find(&"…") -> Maybe<Int>` returns a
   byte offset. Slicing by a char offset requires `byte_index_of_char`
   or `char_indices()`.
 - **Literal storage is shared** — `truncate` creates owned storage before
@@ -437,9 +437,9 @@ s += "!";                                      // via AddAssign
 ### Error types
 
 ```verum
-public type Utf8Error  is { valid_up_to: Int };       // implements Display, Debug, Eq
-public type Utf16Error is { index: Int };             // implements Display, Debug, Eq
-public type ParseError is { message: Text };          // implements Display, Debug, Eq
+public type Utf8Error  is { public valid_up_to: Int }; // implements Display, Debug, Eq
+public type Utf16Error is { index: Int };              // implements Display, Debug, Eq
+public type ParseError is { public message: Text };    // implements Display, Debug, Eq
 ```
 
 ---
@@ -602,7 +602,7 @@ f"{name:.5}"       // truncate to 5 chars
 ### `WriteError` & `WriteErrorKind`
 
 ```verum
-public type WriteError      is { kind: WriteErrorKind };
+public type WriteError      is { public kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
 implement WriteError {
@@ -625,13 +625,13 @@ public type Sign is Minus | Plus | Space;                 // default Minus
 
 ```verum
 public type FormatSpec is {
-    fill: Char,
-    align: TextAlignment,
-    sign: Sign,
-    width: Maybe<Int>,
-    precision: Maybe<Int>,
-    alternate: Bool,
-    format_type: Maybe<Char>,
+    public fill: Char,
+    public align: TextAlignment,
+    public sign: Sign,
+    public width: Maybe<Int>,
+    public precision: Maybe<Int>,
+    public alternate: Bool,
+    public format_type: Maybe<Char>,
 };
 ```
 
@@ -868,6 +868,7 @@ TextBuilder.default()                      -> TextBuilder
 
 b.push(text: &Text)                        // &mut self
 b.push_char(ch: Char)
+b.push_byte(b: Byte)
 b.push_line(text: &Text)                   // appends text + '\n'
 b.clear()
 b.len()       -> Int
@@ -923,10 +924,10 @@ Five sub-modules under `core.text.numeric` (see [`core.text.numeric`](./decimal.
 
 | Module | Type | Purpose |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Fixed-precision (scale 0..=18, 64-bit signed `Int` coefficient). PG `NUMERIC` codec. Financial workloads. |
-| `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Arbitrary-precision signed integer (base `10^9` chunks, little-endian). |
-| `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Sibling of Decimal with BigInt coefficient. Scale up to 1024. |
-| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | Exact-rational arithmetic in canonical reduced form (Euclidean GCD). |
+| `decimal` | `Decimal` *(private `coefficient`, `scale`)* | Fixed-precision (scale 0..=18, 64-bit signed `Int` coefficient). PG `NUMERIC` codec. Financial workloads. |
+| `bigint` | `BigInt { public sign: Bool, public digits: List<Int> }` | Arbitrary-precision signed integer (base `10^9` chunks, little-endian). |
+| `bigdecimal` | `BigDecimal` *(private `coefficient`, `scale`)* | Sibling of Decimal with BigInt coefficient. Scale up to 1024. |
+| `rational` | `Rational` *(private `numerator`, `denominator`)* | Exact-rational arithmetic in canonical reduced form (Euclidean GCD). |
 | `modular` | (free fns) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
 
 Standard protocol coverage across `core.text.numeric`:

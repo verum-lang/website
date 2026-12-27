@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набори тестів відповідності в інтерпретаторі проходять для ідентифікаторів, атрибутів, контексту, ресурсу, спана, семплера, експортера, процесора та наскрізного конвеєра доставки. Користувацькі етапи протокольних об’єктів, шляхи виконання пакетного робітника та повний нативний паритет AOT залишаються частковими."
 locale: "uk"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "979e6a0247d478d9"
+canonicalSha256: "5c39348b051a4c20"
 slug: "/uk/docs/stdlib/tracing"
 ---
 
@@ -26,9 +26,10 @@ slug: "/uk/docs/stdlib/tracing"
 **SDK** (конфігурований конвеєр семплер → процесор → експортер, налаштований
 через `TracerProvider`). Етапи конвеєра диспетчеризуються статично через
 замкнуті переліки-дескриптори (`SamplerHandle`, `ProcessorHandle`,
-`ExporterHandle`, `IdGeneratorHandle`, `TracerHandle`), кожен із яких має
+`ExporterHandle`, `IdGeneratorHandle` та `TracerHandle`); перші чотири мають
 варіант виходу `*Custom` для користувацьких реалізацій протоколів (див.
-[Обмеження](#current-limitations)).
+[Обмеження](#current-limitations)), тоді як `TracerHandle` диспетчеризує
+між `ThSdk(Shared<SdkTracer>)` і `ThNoop(NoopTracer)`.
 
 ## Відповідність специфікаціям {#spec-alignment}
 
@@ -122,7 +123,7 @@ let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 | `NoopExporter` | `ExporterHandle.noop()` | Продакшн-бенчмарків або вимкненої телеметрії з мінімальними накладними витратами |
 | `StdoutExporter` | `ExporterHandle.stdout()` | Локальної розробки CLI та збирачів логів у контейнерах |
 | `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Юніт- і інтеграційних тестів, що перевіряють точні експортовані `SpanData` |
-| `FileExporter` | `ExporterHandle.file(exporter)` | Офлайн-захоплення трейсів у локальні файли JSONL/логів |
+| `FileExporter` | `ExporterHandle.file(path)` | Офлайн-захоплення трейсів у локальні файли JSONL/логів |
 - До встановлення будь-якого постачальника `global_tracer_provider()` повертає
   новий порожній (no-op) постачальник. Постачальник із нулем процесорів
   створює дескриптори `NoopTracer`, які все одно поширюють дійсні батьківські
@@ -203,7 +204,7 @@ public type SpanContext is {
 
 `AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`,
 `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`,
-`clone()`) зберігає порядок вставлення (рівність чутлива до порядку). `set`
+`clone()`) зберігає порядок вставлення та реалізує `PartialEq` і `Eq` (рівність чутлива до порядку). `set`
 замінює наявні ключі на місці та мовчки відкидає вставлення після досягнення
 `ATTRIBUTE_COUNT_LIMIT` (`128`) записів, повертаючи `false`, щоб інструментування
 ніколи не зламало трасований запит.
@@ -275,7 +276,7 @@ span.end();
 - Відсіяні (`SamplingDecision.Drop`) спани повертають незаписуваний `Span` із
   дійсним `SpanContext`, щоб вихідні заголовки `traceparent` зберігали
   безперервність трасування.
-- `Span.clone()` поділяє той самий стан записування та завершення. `context()`
+- `Span.clone()` поділяє той самий стан записування та завершення, а `Span` реалізує `Display` і `Debug`. `context()`
   і `is_recording()` є безблокувальними.
 - Обмеження застосовуються мовчки: `ATTRIBUTE_COUNT_LIMIT` (128),
   `SPAN_EVENT_LIMIT` (128), `SPAN_LINK_LIMIT` (128).
@@ -435,10 +436,10 @@ fn main() {
 | Метод | Сигнатура | Поведінка |
 | --- | --- | --- |
 | `new` | `fn(name: Text, version: Text) -> TracingTracer` | Отримує іменований `TracerHandle` із глобального постачальника з порожнім стеком відкритих спанів |
-| `start_span` | `fn(&mut self, name: Text) -> Span` | Запускає спан, автоматично прив’язаний як дочірній до найвнутрішнішого відкритого спана (або новий кореневий, коли стек порожній), і кладе його в стек LIFO |
-| `end_span` | `fn(&mut self, span: Span)` | Викликає `span.end()` і видаляє найвнутрішніший запис стека, що відповідає `span.context().span_id()` (позачергові завершення залишають внутрішні спани відкритими) |
-| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | Встановлює атрибут `Text` на найвнутрішнішому відкритому спані |
-| `add_event` | `fn(&mut self, name: Text)` | Додає подію з часовою міткою до найвнутрішнішого відкритого спана |
+| `start_span` | `fn(&self, name: Text) -> Span` | Запускає спан, автоматично прив’язаний як дочірній до найвнутрішнішого відкритого спана (або новий кореневий, коли стек порожній), і кладе його у внутрішньо-змінний стек LIFO |
+| `end_span` | `fn(&self, span: Span)` | Викликає `span.end()` і видаляє найвнутрішніший запис стека, що відповідає `span.context().span_id()` (позачергові завершення залишають внутрішні спани відкритими) |
+| `add_attribute` | `fn(&self, key: Text, value: Text)` | Встановлює атрибут `Text` на найвнутрішнішому відкритому спані |
+| `add_event` | `fn(&self, name: Text)` | Додає подію з часовою міткою до найвнутрішнішого відкритого спана |
 | `current_trace_id` | `fn(&self) -> Maybe<Text>` | Повертає 32-символьний hex-ідентифікатор трасування W3C найвнутрішнішого відкритого спана або `Maybe.None` |
 
 ## Обмеження та бюджети продуктивності {#limits-and-performance-budgets}

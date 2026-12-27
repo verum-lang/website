@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol cuenta con cobertura de intérprete solo de regresión sobre tipos de cable RESP3 y RespError; las suites pubsub, stream, transaction y cliente TCP en vivo permanecen sin verificar."
 locale: "es"
 canonicalId: "stdlib/redis"
-canonicalSha256: "00998e0369250243"
+canonicalSha256: "eb91aa4ab858315a"
 slug: "/es/docs/stdlib/redis"
 ---
 
@@ -123,7 +123,7 @@ Cada llamada a `exec`, `exec_bytes` o `exec_pipeline` adquiere un permiso del se
 
 ## Comandos tipados (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
-Las 46 funciones de comandos en `core.redis.commands` son `pub async fn` que reciben `client: &RedisClient` como primer parámetro y devuelven `Result<T, RedisError>`. Las mutaciones seguras para datos binarios reciben `&[Byte]` o `&[List<Byte>]` y se enrutan a través de `exec_bytes`.
+Las 46 funciones de comandos en `core.redis.commands` son `pub async fn` que reciben `client: &RedisClient` como primer parámetro y devuelven `Result<T, RedisError>`. Las mutaciones seguras para datos binarios reciben `&[Byte]`, `&[List<Byte>]` o `&[(Text, List<Byte>)]` (para `mset`) y se enrutan a través de `exec_bytes`.
 
 ### Cadenas (16 funciones) {#strings-16-functions}
 
@@ -208,7 +208,7 @@ Las 46 funciones de comandos en `core.redis.commands` son `pub async fn` que rec
 
 ## Redis Streams (`core.redis.stream`) {#redis-streams-core-redis-stream}
 
-`StreamEntry` deriva `Eq`, `Clone` y `Debug`, mantiene privados sus campos `id` y `fields`, y expone accesores de solo lectura:
+`StreamEntry` deriva `Eq`, `Clone` y `Debug`, declara campos públicos `id: Text` y `fields: List<(Text, List<Byte>)>`, y también expone accesores de solo lectura:
 
 - `entry.id(&self) -> &Text` — ID de flujo asignado por el servidor (por ejemplo `"1700000000000-0"`).
 - `entry.fields(&self) -> &List<(Text, List<Byte>)>` — pares campo/valor en orden de inserción.
@@ -263,12 +263,12 @@ async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
 ```verum
 @derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message { channel: Text, payload: List<Byte> }
-    | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed { channel: Text, total_subscriptions: Int }
-    | Unsubscribed { channel: Text, total_subscriptions: Int }
-    | PSubscribed { pattern: Text, total_subscriptions: Int }
-    | PUnsubscribed { pattern: Text, total_subscriptions: Int };
+    | Message { public channel: Text, public payload: List<Byte> }
+    | PMessage { public pattern: Text, public channel: Text, public payload: List<Byte> }
+    | Subscribed { public channel: Text, public total_subscriptions: Int }
+    | Unsubscribed { public channel: Text, public total_subscriptions: Int }
+    | PSubscribed { public pattern: Text, public total_subscriptions: Int }
+    | PUnsubscribed { public pattern: Text, public total_subscriptions: Int };
 
 pub async fn publish(
     client:  &RedisClient,
@@ -316,12 +316,12 @@ Los cinco auxiliares son `async` y se reexportan en `core.redis`:
 
 ## Códec de cable RESP2 / RESP3 (`core.redis.protocol`) {#resp2-resp3-wire-codec-core-redis-protocol}
 
-`core.redis.protocol` modela las 16 formas de trama RESP2/RESP3 como `RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`, `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`, `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`, `BigNumber(Text)`, `BulkError { code: Text, message: Text }`, `VerbatimString { format: Text, content: Text }`, `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`, `Push(List<RespValue>)` y `Nil_`.
+`core.redis.protocol` modela las 16 formas de trama RESP2/RESP3 como `RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`, `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`, `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`, `BigNumber(Text)`, `BulkError { public code: Text, public message: Text }`, `VerbatimString { public format: Text, public content: Text }`, `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`, `Push(List<RespValue>)` y `Nil_`.
 
 `Error_` y `Nil_` llevan guiones bajos finales para evitar colisiones con el preludio. `NullBulk` (`$-1\r\n`), `NullArray` (`*-1\r\n`) y `Nil_` (`_\r\n`) permanecen distintos de `BulkString` / `Array` vacíos.
 
 - **Codificación:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
-- **Decodificación:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, y `Cursor.remaining_bytes(&self) -> List<Byte>`. Limita la profundidad de anidamiento a 64 y las cadenas masivas (*bulk strings*) a 512 MiB.
+- **Decodificación:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` deriva `Clone` y `Debug`), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, y `Cursor.remaining_bytes(&self) -> List<Byte>`. Limita la profundidad de anidamiento a 64 y las cadenas masivas (*bulk strings*) a 512 MiB.
 - **`RespError` (8 variantes, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Estado {#status}

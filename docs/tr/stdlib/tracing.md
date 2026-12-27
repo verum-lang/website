@@ -6,7 +6,7 @@ status: partial
 status_detail: "Tanımlayıcılar, öznitelikler, bağlam, kaynak, span, örnekleyici, dışa aktarıcı, işlemci ve uçtan uca teslimat iş hattı için yorumlayıcı uyumluluk paketleri geçmektedir. Özel protokol nesnesi aşamaları, toplu iş çalışanı çalışma zamanı yolları ve tam yerel AOT eşdeğerliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "979e6a0247d478d9"
+canonicalSha256: "5c39348b051a4c20"
 slug: "/tr/docs/stdlib/tracing"
 ---
 
@@ -16,7 +16,7 @@ slug: "/tr/docs/stdlib/tracing"
 
 `core.tracing`, Verum'un OpenTelemetry uyumlu izleme alt katmanını sağlar: 128 bit/64 bit tanımlayıcılar, W3C Trace Context yayılımı, canlı `Span` tutamaçları, baş tabanlı örnekleyiciler, eşzamanlı ve toplu iş (batched) işlemciler, ağaç içi dışa aktarıcılar (`NoopExporter`, `StdoutExporter`, `InMemoryExporter`, `FileExporter`) ve `core.context.standard.Tracer` için üretim `TracingTracer` sağlayıcısı.
 
-Modül, **API** (enstrümantasyonun dokunduğu türler: `Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`) ile **SDK** (`TracerProvider` aracılığıyla yapılandırılan örnekleyici → işlemci → dışa aktarıcı iş hattı) ayrımını gözetir. İş hattı aşamaları, her biri kullanıcı protokolü uygulamaları için bir `*Custom` kaçış varyantı taşıyan kapalı tutamaç numaralandırmaları (`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, `TracerHandle`) üzerinden statik olarak dağıtılır (bkz. [Sınırlamalar](#current-limitations)).
+Modül, **API** (enstrümantasyonun dokunduğu türler: `Span`, `SpanContext`, `AttributeSet`, `AttributeValue`, `SpanKind`, `SpanStatus`) ile **SDK** (`TracerProvider` aracılığıyla yapılandırılan örnekleyici → işlemci → dışa aktarıcı iş hattı) ayrımını gözetir. İş hattı aşamaları kapalı tutamaç numaralandırmaları (`SamplerHandle`, `ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle` ve `TracerHandle`) üzerinden statik olarak dağıtılır; ilk dördü kullanıcı protokolü uygulamaları için bir `*Custom` kaçış varyantı taşırken (bkz. [Sınırlamalar](#current-limitations)), `TracerHandle` ise `ThSdk(Shared<SdkTracer>)` ve `ThNoop(NoopTracer)` arasında dağıtım yapar.
 
 ## Belirtim uyumu {#spec-alignment}
 
@@ -101,7 +101,7 @@ Başlangıçta bir kez sağlayıcı kurun ve bileşen başına bir kez izleyici 
 | `NoopExporter` | `ExporterHandle.noop()` | En düşük ek yükle üretim kıyaslamaları veya devre dışı bırakılmış telemetri |
 | `StdoutExporter` | `ExporterHandle.stdout()` | Yerel CLI geliştirme ve kapsayıcı günlük toplayıcıları |
 | `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Dışa aktarılan kesin `SpanData` değerlerini doğrulayan birim ve entegrasyon testleri |
-| `FileExporter` | `ExporterHandle.file(exporter)` | Yerel JSONL/günlük dosyalarına çevrimdışı iz yakalama |
+| `FileExporter` | `ExporterHandle.file(path)` | Yerel JSONL/günlük dosyalarına çevrimdışı iz yakalama |
 - Herhangi bir sağlayıcı kurulmadan önce `global_tracer_provider()` yeni bir etkisiz (no-op) sağlayıcı döndürür. Sıfır işlemcili bir sağlayıcı, geçerli üst bağlamları yine de yayan `NoopTracer` tutamaçları oluşturur.
 - `ProcessorHandle.batch(...)` ve `ProcessorHandle.batch_with(...)`, `spawn_detached` ile bir arka plan çalışanı başlatır ve bu nedenle etkin bir asenkron çalışma zamanı gerektirir. `ProcessorHandle.simple(...)` eşzamanlıdır.
 
@@ -149,7 +149,7 @@ public type SpanContext is {
 
 `AttributeValue`, sekiz OpenTelemetry değer varyantını kapsar: `Text(Text)`, `Bool(Bool)`, `Int(Int)`, `Float(Float)`, `TextArray(List<Text>)`, `BoolArray(List<Bool>)`, `IntArray(List<Int>)` ve `FloatArray(List<Float>)`; `.kind() -> AttributeKind` (`KText` .. `KFloatArray`) ve değer tabanlı `Eq` içerir.
 
-`AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`, `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`, `clone()`) ekleme sırasını korur (eşitlik sıraya duyarlıdır). `set` var olan anahtarları yerinde değiştirir ve `ATTRIBUTE_COUNT_LIMIT` (`128`) girdiye ulaşıldığında yeni eklemeleri sessizce düşürerek enstrümantasyonun izlenen bir isteği asla bozmaması için `false` döndürür.
+`AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`, `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`, `clone()`) ekleme sırasını korur ve `PartialEq` ile `Eq` uygular (sıraya duyarlıdır). `set` var olan anahtarları yerinde değiştirir ve `ATTRIBUTE_COUNT_LIMIT` (`128`) girdiye ulaşıldığında yeni eklemeleri sessizce düşürerek enstrümantasyonun izlenen bir isteği asla bozmaması için `false` döndürür.
 
 `Resource`, her span'e süreç genelindeki paylaşımlı öznitelikleri ekler:
 
@@ -212,7 +212,7 @@ span.end();
 Temel yaşam döngüsü garantileri:
 
 - Örnekleme dışı bırakılan (`SamplingDecision.Drop`) span'ler, giden `traceparent` başlıklarının iz sürekliliğini koruması için geçerli bir `SpanContext` taşıyan kaydetmeyen bir `Span` döndürür.
-- `Span.clone()` aynı kayıt ve tamamlanma durumunu paylaşır. `context()` ve `is_recording()` kilitsizdir.
+- `Span.clone()` aynı kayıt ve tamamlanma durumunu paylaşır ve `Span`, `Display` ile `Debug` uygular. `context()` ve `is_recording()` kilitsizdir.
 - Üst sınırlar sessizce uygulanır: `ATTRIBUTE_COUNT_LIMIT` (128), `SPAN_EVENT_LIMIT` (128), `SPAN_LINK_LIMIT` (128).
 - `end()` ve `end_at(instant)` eşgüçlüdür (idempotent): ilk çağrı span'i kilit altında mühürler ve değişmez `SpanData` verisini işlemciye teslim etmeden önce kilidi serbest bırakır. Sonraki değişiklikler ve `end()` çağrıları etkisizdir.
 - `SpanData`; `name()`, `context()`, `parent_span_id()`, `kind()`, `start_time()`, `start_system_time()`, `end_time()`, `duration()`, `end_system_time()`, `attributes()`, `events()`, `links()`, `status()`, `resource()`, `instrumentation_scope()` ve `instrumentation_version()` için sahiplenilmiş erişimciler sunar.
@@ -332,10 +332,10 @@ fn main() {
 | Yöntem | İmza | Davranış |
 | --- | --- | --- |
 | `new` | `fn(name: Text, version: Text) -> TracingTracer` | Boş bir açık-span yığınıyla küresel sağlayıcıdan adlandırılmış bir `TracerHandle` çözümler |
-| `start_span` | `fn(&mut self, name: Text) -> Span` | En içteki açık span'i (veya yığın boşsa yeni bir kökü) otomatik olarak üstlenerek bir span başlatır ve LIFO yığınına iter |
-| `end_span` | `fn(&mut self, span: Span)` | `span.end()` çağırır ve `span.context().span_id()` ile eşleşen en içteki yığın girdisini kaldırır (sıra dışı sonlandırmalar iç span'leri açık bırakır) |
-| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | En içteki açık span üzerinde bir `Text` özniteliği ayarlar |
-| `add_event` | `fn(&mut self, name: Text)` | En içteki açık span'e zaman damgalı bir olay ekler |
+| `start_span` | `fn(&self, name: Text) -> Span` | En içteki açık span'i (veya yığın boşsa yeni bir kökü) otomatik olarak üstlenerek bir span başlatır ve içi değiştirilebilir (interior-mutable) LIFO yığınına iter |
+| `end_span` | `fn(&self, span: Span)` | `span.end()` çağırır ve `span.context().span_id()` ile eşleşen en içteki yığın girdisini kaldırır (sıra dışı sonlandırmalar iç span'leri açık bırakır) |
+| `add_attribute` | `fn(&self, key: Text, value: Text)` | En içteki açık span üzerinde bir `Text` özniteliği ayarlar |
+| `add_event` | `fn(&self, name: Text)` | En içteki açık span'e zaman damgalı bir olay ekler |
 | `current_trace_id` | `fn(&self) -> Maybe<Text>` | En içteki açık span'in 32-hex W3C iz kimliğini veya `Maybe.None` döndürür |
 
 ## Sınırlar ve başarım bütçeleri {#limits-and-performance-budgets}

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les suites de conformité sous l'interpréteur réussissent pour les identifiants, attributs, contextes, ressources, spans, échantillonneurs, exportateurs, processeurs et le pipeline de livraison de bout en bout. Les étapes personnalisées par objets de protocole, les chemins d'exécution des travailleurs par lots et la parité AOT native complète restent partiels."
 locale: "fr"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "979e6a0247d478d9"
+canonicalSha256: "5c39348b051a4c20"
 slug: "/fr/docs/stdlib/tracing"
 ---
 
@@ -26,9 +26,10 @@ Le module sépare l’**API** (les types que manipule le code d’instrumentatio
 `SpanStatus`) du **SDK** (le pipeline configurable échantillonneur → processeur
 → exportateur configuré via `TracerProvider`). Les étapes du pipeline répartissent
 statiquement via des énumérations fermées de poignées (`SamplerHandle`,
-`ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, `TracerHandle`),
-chacune portant une variante d’échappatoire `*Custom` pour les implémentations
-de protocoles utilisateur (voir [Limitations](#current-limitations)).
+`ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle` et `TracerHandle`) ;
+les quatre premières portent une variante d’échappatoire `*Custom` pour les
+implémentations de protocoles utilisateur (voir [Limitations](#current-limitations)),
+tandis que `TracerHandle` répartit entre `ThSdk(Shared<SdkTracer>)` et `ThNoop(NoopTracer)`.
 
 ## Alignement sur les spécifications {#spec-alignment}
 
@@ -121,7 +122,7 @@ par composant :
 | `NoopExporter` | `ExporterHandle.noop()` | Benchmarks de production ou télémétrie désactivée avec surcoût minimal |
 | `StdoutExporter` | `ExporterHandle.stdout()` | Développement CLI local et collecteurs de journaux en conteneur |
 | `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Tests unitaires et d’intégration vérifiant les `SpanData` exacts exportés |
-| `FileExporter` | `ExporterHandle.file(exporter)` | Capture de traces hors ligne vers des fichiers JSONL/journaux locaux |
+| `FileExporter` | `ExporterHandle.file(path)` | Capture de traces hors ligne vers des fichiers JSONL/journaux locaux |
 - Avant qu’un fournisseur ne soit installé, `global_tracer_provider()` retourne un
   nouveau fournisseur sans effet. Un fournisseur sans processeur crée des
   poignées `NoopTracer` qui continuent de propager des contextes parents
@@ -204,7 +205,7 @@ la valeur.
 
 `AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`,
 `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`,
-`clone()`) préserve l’ordre d’insertion (l’égalité est sensible à l’ordre).
+`clone()`) préserve l’ordre d’insertion et implémente `PartialEq` et `Eq` (sensible à l’ordre).
 `set` remplace les clés existantes sur place et ignore silencieusement les
 ajouts une fois le plafond `ATTRIBUTE_COUNT_LIMIT` (`128`) atteint, en
 retournant `false` afin que l’instrumentation ne fasse jamais échouer une requête
@@ -280,8 +281,8 @@ Garanties clés du cycle de vie :
 - Les spans écartés à l’échantillonnage (`SamplingDecision.Drop`) retournent un
   `Span` non enregistreur portant un `SpanContext` valide afin que les en-têtes
   `traceparent` sortants préservent la continuité de la trace.
-- `Span.clone()` partage le même état d’enregistrement et de complétion.
-  `context()` et `is_recording()` sont sans verrou.
+- `Span.clone()` partage le même état d’enregistrement et de complétion, et
+  `Span` implémente `Display` et `Debug`. `context()` et `is_recording()` sont sans verrou.
 - Les plafonds sont appliqués silencieusement : `ATTRIBUTE_COUNT_LIMIT` (128),
   `SPAN_EVENT_LIMIT` (128), `SPAN_LINK_LIMIT` (128).
 - `end()` et `end_at(instant)` sont idempotents : le premier appel scelle le span
@@ -440,10 +441,10 @@ fn main() {
 | Méthode | Signature | Comportement |
 | --- | --- | --- |
 | `new` | `fn(name: Text, version: Text) -> TracingTracer` | Résout un `TracerHandle` nommé depuis le fournisseur global avec une pile de spans ouverts vide |
-| `start_span` | `fn(&mut self, name: Text) -> Span` | Démarre un span automatiquement rattaché au span ouvert le plus interne (ou une nouvelle racine si la pile est vide) et l’empile sur la pile LIFO |
-| `end_span` | `fn(&mut self, span: Span)` | Appelle `span.end()` et retire l’entrée de pile la plus interne correspondant à `span.context().span_id()` (les fins hors ordre laissent les spans internes ouverts) |
-| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | Définit un attribut `Text` sur le span ouvert le plus interne |
-| `add_event` | `fn(&mut self, name: Text)` | Ajoute un événement horodaté au span ouvert le plus interne |
+| `start_span` | `fn(&self, name: Text) -> Span` | Démarre un span automatiquement rattaché au span ouvert le plus interne (ou une nouvelle racine si la pile est vide) et l’empile sur la pile LIFO à mutabilité intérieure |
+| `end_span` | `fn(&self, span: Span)` | Appelle `span.end()` et retire l’entrée de pile la plus interne correspondant à `span.context().span_id()` (les fins hors ordre laissent les spans internes ouverts) |
+| `add_attribute` | `fn(&self, key: Text, value: Text)` | Définit un attribut `Text` sur le span ouvert le plus interne |
+| `add_event` | `fn(&self, name: Text)` | Ajoute un événement horodaté au span ouvert le plus interne |
 | `current_trace_id` | `fn(&self) -> Maybe<Text>` | Retourne l’identifiant de trace W3C à 32 chiffres hex du span ouvert le plus interne, ou `Maybe.None` |
 
 ## Limites et budgets de performance {#limits-and-performance-budgets}

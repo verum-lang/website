@@ -7,7 +7,7 @@ status_detail: "直譯器一致性測試涵蓋 core-tests/shell/escape（complet
 slug: "/zh-tw/docs/stdlib/shell"
 locale: "zh-tw"
 canonicalId: "stdlib/shell"
-canonicalSha256: "0bc95e8498cf39ab"
+canonicalSha256: "86e93decf5e84082"
 ---
 
 # `core.shell` — 型別化 Shell 指令碼 {#core-shell-typed-shell-scripting}
@@ -59,7 +59,7 @@ async fn main() -> Result<(), ShellError> {
 | `core.shell.command` | `ShellCommand`（`sh#"..."` 字面值的型別） |
 | `core.shell.exec` | `sh`、`sh_check`、`sh_with_cancel`、`run`、`run_with_cancel`、`sh_in`、`sh_check_in`、`sh_with_cancel_in`、`run_in`、`run_with_cancel_in` |
 | `core.shell.executor` | `Executor`、`ShellRetryPolicy` |
-| `core.shell.result` | `ShellResult`、`ShellError`、`ExitStatus`、`ShellLinesIter` |
+| `core.shell.result` | `ShellResult`、`ShellError`（由 `core.shell.*` 重新匯出）；`ExitStatus` 與 `ShellLinesIter` 請直接從 `core.shell.result` 掛載 |
 | `core.shell.escape` | `ShellFlavour`、`ShellEscape`、`ShellRaw`、`Escaper`、`default_flavour`、`shell_join`、`shell_join_for`、`validate_sh` |
 | `core.shell.context` | `ShellContext`、`ShellContextGuard`、`MockLayer`、`MockResponse`、`current_shell_context`、`push_shell_context`、`pop_shell_context`、`set_shell_context`、`reset_shell_context`、`with_shell_context`、`cd`、`set_env`、`cwd` |
 | `core.shell.permissions` | `PermissionSet`、`PermissionKind`、`parse_frontmatter` |
@@ -92,7 +92,7 @@ async fn main() -> Result<(), ShellError> {
 | `sh(&command).await` / `sh_in(&ctx, &command).await` | `ShellResult` | 透過 `<shell> -c` 執行指令文字；擷取 stdout、stderr 與結束狀態。分派錯誤會產生結束碼為 `255` 的合成結果。 |
 | `sh_check(&command).await` / `sh_check_in(&ctx, &command).await` | `Result<ShellResult, ShellError>` | 透過 `<shell> -c` 執行指令文字；將分派錯誤呈現為 `Result.Err`。已完成的子程序會保留其結束狀態（呼叫 `.ok()?` 可拒絕非零結束碼）。 |
 | `run(&program, args).await` / `run_in(&ctx, &program, args).await` | `Result<ShellResult, ShellError>` | 直接執行，傳入 `args: List<Text>` 而不經過 Shell 解譯。 |
-| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | 可取消的 Shell 執行；送出 `SIGTERM`，並於 `grace`（`0` 使用預設 5 秒）後送出 `SIGKILL`。 |
+| `sh_with_cancel(&command, &token, grace).await` / `sh_with_cancel_in(&ctx, &command, &token, grace).await` | `Result<ShellResult, ShellError>` | 可取消的 Shell 執行；送出 `SIGTERM`，並於 `grace: Duration`（`Duration.zero()` 使用預設 5 秒）後送出 `SIGKILL`。 |
 | `run_with_cancel(&program, args, &token, grace).await` / `run_with_cancel_in(&ctx, &program, args, &token, grace).await` | `Result<ShellResult, ShellError>` | 具備相同寬限視窗終止行為的可取消直接執行。 |
 
 ### `ShellResult` 與 `ShellError`（`core.shell.result`） {#shellresult-and-shellerror-core-shell-result}
@@ -151,7 +151,7 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 
 | 型別 / 函式 | 介面 | 角色 |
 | --- | --- | --- |
-| `ShellFlavour` | `Posix`、`Fish`、`Cmd`、`PowerShell`；`default_flavour()`（Linux/macOS 上為 `Posix`，Windows 上為 `Cmd`） | 選擇目標 Shell 的引號規則 |
+| `ShellFlavour` | `Posix`、`Fish`、`Cmd`、`PowerShell`（`Clone`、`PartialEq`、`Eq`、`Debug`）；`default_flavour()`（Linux/macOS 上為 `Posix`，Windows 上為 `Cmd`） | 選擇目標 Shell 的引號規則 |
 | `ShellEscape` | 具備 `fn shell_quote(&self, flavour: ShellFlavour) -> Text` 的協定。內建實作：`Text`、`Int`、`Bool`、`&T`、`List<T>`（以空白串接）、`Maybe<T>`（`None` 時為 `""`）、`ShellRaw`。 | `sh#"..."` 中 `${expr}` 的必要約束 |
 | `ShellRaw` | `ShellRaw.new(s: Text)`（`@unsafe_required`） | 支撐 `$unsafe{...}` 的原樣未加引號選擇退出機制 |
 | `Escaper` | `quote_for(&s, flavour)`、`posix(&s)`、`posix_safe_unquoted(&s)`、`single_quote(&s)`、`fish(&s)`、`powershell(&s)`、`cmd_exe(&s)` | 依方言進行單趟純引號跳脫 |
@@ -163,14 +163,14 @@ let summary = sh#"echo ${count_str} users".run_check().await?;
 ```verum
 let pipe = pipeline()
     .with_command("cat metrics.txt")
-    .with_filter(|line| !line.starts_with("#"))
+    .with_filter(|line| !line.starts_with(&"#"))
     .with_map(|line| line.trim().to_text())
     .with_take(10);
 
 let result = pipe.run().await?;
 ```
 
-`pipeline()` 回傳一個 `Pipeline<Text, Text>`，能以確切的宣告順序執行交錯排列的 `Command` 階段與行階段（`with_map`、`with_filter`、`with_take`、`with_drop`、`with_transducer`）。相鄰的 `Command` 階段會以 Shell 管線串接；行階段則會在其宣告位置執行，並透過非阻塞背壓處理、提早退出（broken-pipe）處理與取消支援，將變換後的輸出串流至後續任何指令的 stdin。純指令管線會直接執行，並原封不動地保留結束狀態、stderr 與原始位元組。
+`pipeline()` 回傳一個 `Pipeline<Text, Text>`（`len(&self) -> Int` 會回報階段數），能以確切的宣告順序執行交錯排列的 `Command` 階段與行階段（`with_map`、`with_filter`、`with_take`、`with_drop`、`with_transducer`）。相鄰的 `Command` 階段會以 Shell 管線串接；行階段則會在其宣告位置執行，並透過非阻塞背壓處理、提早退出（broken-pipe）處理與取消支援，將變換後的輸出串流至後續任何指令的 stdin。純指令管線會直接執行，並原封不動地保留結束狀態、stderr 與原始位元組。
 
 請使用 `run()`、`run_in(&ctx)`、`run_with_cancel(&token, grace)` 或 `run_with_cancel_in(&ctx, &token, grace)` 執行管線——並在每個階段間保留作用中或明確指定的 `ShellContext` 權限與環境邊界。
 
@@ -299,7 +299,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | 逐行字面取代 |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | 依空白或顯式分隔符號進行從 0 起算的欄位擷取（缺少時為 `""`） |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | 字典序排序與連續去重複 |
-| `wc` / `Counts` | `(&Text) -> Counts { lines, words, bytes }` | 行數、字數與位元組數統計 |
+| `wc` / `Counts` | `(&Text) -> Counts` *（私有 `lines`、`words`、`bytes` 欄位）* | 行數、字數與位元組數統計 |
 | `column_format` | `(&List<List<Text>>) -> Text` | 自動計算寬度並以空白填補的表格格式化器 |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | 相容於管線的轉換器包裝 |
 
@@ -312,7 +312,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `ShellFd` | `from_file(File)`、`unsafe from_raw(Int)`、`as_raw()`、`close()`、`is_closed()` | 關閉底層的 `File` 描述子 |
 | `TempFile` | `new()`、`new_in(&PathBuf)`、`path()`、`file()`、`persist() -> PathBuf` | 關閉控制代碼並解除檔案連結，除非已呼叫 `persist` |
 | `FileLock` | `lock_exclusive(&Path)`、`lock_shared(&Path)`、`try_lock_exclusive(&Path) -> Result<Maybe<FileLock>, ShellError>`、`release()`；`LockKind`（`Shared`、`Exclusive`） | 釋放勸告性整檔鎖定並關閉檔案 |
-| `SharedFd` | `new(ShellFd)`、`clone()`、`as_raw()`、`is_unique()` | 當最後一個複本卸除時關閉描述子 |
+| `SharedFd` | `new(ShellFd)`、固有 `clone(&self) -> SharedFd`（非 `Clone` 協定）、`as_raw()`、`is_unique()` | 當最後一個複本卸除時關閉描述子 |
 
 ```verum
 {
@@ -410,7 +410,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
     // 明確上下文派發（不產生子程序）：
     let status = sh_check_in(&ctx, &"git status").await?.ok()?;
-    assert(status.stdout().contains("On branch main"));
+    assert(status.stdout().contains(&"On branch main"));
 
     // 或安裝於作用域環境堆疊上，讓巢狀輔助函式繼承模擬環境：
     let _guard = ShellContextGuard.enter(ctx);
@@ -438,7 +438,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 
 ### 有界行串流（`core.shell.stream`） {#bounded-line-streaming-core-shell-stream}
 
-`stream_lines_bounded(&command, config).await` 回傳 `LineStream`（`receiver: Receiver<Result<Text, ShellError>>`、`job: JobHandle`，方法 `collect()` 與 `for_each(f)`）。`StreamConfig.default()` 設定 `buffer = 256`、`on_overflow = OverflowPolicy.Block`、`read_chunk = 8192`、`max_memory = 16 MiB`；預設組態 `StreamConfig.lossy(cap)`（`DropOldest`）與 `StreamConfig.sampled(cap, interval)`（`Sample(interval)`）加上 `OverflowPolicy.DropNewest` 及 `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` 可控制背壓。`stream_lines(&command)` 將此包裝為 `max_memory = 0` 的非同步產生器。
+`stream_lines_bounded(&command, config).await` 回傳 `LineStream`（`receiver: Receiver<Result<Text, ShellError>>`、`job: JobHandle`，方法 `collect()` 與 `for_each(f)`）。`StreamConfig` 保持其欄位為私有；`StreamConfig.default()` 設定 `buffer = 256`、`on_overflow = OverflowPolicy.Block`、`read_chunk = 8192`、`max_memory = 16 MiB`；預設組態 `StreamConfig.lossy(cap)`（`DropOldest`）與 `StreamConfig.sampled(cap, interval)`（`Sample(interval)`）加上 `OverflowPolicy.DropNewest` 及 `OverflowPolicy.Coalesce(fn(Text, Text) -> Text)` 可控制背壓。`stream_lines(&command)` 將此包裝為 `max_memory = 0` 的非同步產生器。
 
 ## 互動提示、進度與訊號（`interactive`、`progress`、`signal`） {#interactive-prompts-progress-and-signals-interactive-progress-signal}
 
@@ -484,7 +484,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `PortNumber` | `parse(n)` — 落於 `1..=65535` 之間的整數 | `as_int()` |
 | `HostName` | `parse(s)` — RFC-1123 主機名稱，≤ 253 字元 | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 個小寫字母／數字／點／連字號字元，不含 `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — 結合 `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` 路徑與 `PortNumber` | 記錄欄位 |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — 結合 `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` 路徑與 `timeout: PortNumber` | 私有欄位 |
 
 ## 指令碼輔助函式（`core.shell.script`） {#script}
 

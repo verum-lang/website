@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набори тестів відповідності в інтерпретаторі охоплюють List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList і ByteTrie; BTree, TtlCache та AliasSampler мають статус regression-only, а Reservoir/Toposort/UnionFind залишаються unverified в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/collections"
-canonicalSha256: "df71ae498bde4c73"
+canonicalSha256: "ae30916c995985c2"
 slug: "/uk/docs/stdlib/collections"
 ---
 
@@ -172,8 +172,8 @@ public type UEdge<V> is Edge<V, ()>;  // немічене орієнтоване
 
 | Файл | Що всередині |
 |---|---|
-| `list.vr` | `List<T>` + адаптери (`ListIter`, `Drain`, `Chunks`, `Windows`, …) |
-| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`, `OccupiedEntry`, `VacantEntry`, `MapIter`, `Keys`, `Values`, `Drain` |
+| `list.vr` | `List<T>` + адаптери (`ListIter`, `ListIterMut`, `IntoList`, `Drain`, `list`) |
+| `map.vr` | `Map<K,V>` + `MapEntry<K,V>`, `OccupiedEntry`, `VacantEntry`, `MapIter`, `MapIterMut`, `MapIntoIter`, `MapKeys`, `MapValues`, `MapValuesMut`, `MapDrain` |
 | `set.vr` | `Set<T>` + `SetIter`, `SetDrain` |
 | `multiset.vr` | `Multiset<T>` (хеш-мультимножина зі строго додатними кратностями) + `MultisetIter`, `MultisetDistinctIter` |
 | `deque.vr` | `Deque<T>` + `DequeIter`, `DequeDrain` |
@@ -355,7 +355,7 @@ for i in 0..xs.len() { packed.push(xs[i]); }
 | `xs.truncate(len)` |  |
 | `xs.extend(other)` | розширення з ітератора |
 | `xs.retain(\|x\| pred(x))` | залишити лише елементи, що задовольняють умову |
-| `xs.dedup()` | видалити послідовні дублікати (`T: PartialEq`) |
+| `xs.dedup()` | видалити послідовні дублікати (`T: Eq`) |
 | `xs.dedup_by(\|a, b\| same(a, b))` |  |
 | `xs.dedup_by_key(\|x\| key(x))` |  |
 | `xs.sort()` | `T: Ord` |
@@ -363,7 +363,7 @@ for i in 0..xs.len() { packed.push(xs[i]); }
 | `xs.sort_by_key(\|x\| key(x))` |  |
 | `xs.sort_unstable()` | `T: Ord`, швидше, нестабільне |
 | `xs.reverse()` |  |
-| `xs.fill(value)` | Запозичує значення та клонує його по разу для кожного елемента. Вимагає `T: Clone`. |
+| `xs.fill(&value)` | Запозичує значення (`&T`) та клонує його по разу для кожного елемента. Вимагає `T: Clone`. |
 | `xs.fill_with(\|\| make())` | Викликає генератор по разу для кожного елемента. На порожньому списку робить нуль викликів. |
 | `xs.resize(new_len, value)` | `T: Clone` |
 
@@ -427,12 +427,7 @@ xs.take_while(|x| *x < 3)  ->  []
 Довжини та роздільники скрізь правильні, що й дозволяє цьому
 пережити простий димовий тест: хибними є лише самi ЕЛЕМЕНТИ.
 
-**Чому поділ проходить саме так.** Оголошений запис `List` та його
-компонування під час виконання розходяться — середовище виконання тримає `len` у слоті 0, тож
-тіло зі стандартної бібліотеки, яке індексує поле вказівника запису, трактує `Int` як
-вказівник. Методи, які відповідають правильно, працюють тому, що інтерпретатор
-ПЕРЕХОПЛЮЄ їх нативною реалізацією, тож їхні тіла взагалі не виконуються.
-Є 41 такий перехоплювач проти 96 методів, що звертаються до вказівника.
+**Чому поділ проходить саме так.** Хоча `List<T>` оголошує `{ len: Int, cap: Int, ptr: *mut T }`, тіла стандартної бібліотеки на VBC Рівня 0, які індексують безпосередньо через поле сирого вказівника, усе ще можуть хибно розв’язувати елементи, тоді як методи, що відповідають правильно, перехоплюються інтерпретатором нативно, тож їхні тіла взагалі не виконуються. Є 41 такий перехоплювач проти 96 методів, що звертаються до вказівника.
 
 Доки це не виправлено, надавайте перевагу перехопленим формам вище та перевіряйте
 будь-який метод, що повертає список, одноразовим друком результату.
@@ -460,9 +455,10 @@ xs.iter().enumerate()     // лінивий
 ### Пошук {#searching}
 
 ```verum
-xs.contains(&value) -> Bool                 // T: PartialEq
-xs.position(|x| pred(x)) -> Maybe<Int>
-xs.rposition(|x| pred(x)) -> Maybe<Int>
+xs.contains(&value) -> Bool                    // T: Eq
+xs.position(&value) -> Maybe<Int>              // T: Eq
+xs.rposition(&value) -> Maybe<Int>             // T: Eq
+xs.position_by(|x| pred(x)) -> Maybe<Int>
 xs.binary_search(&value) -> Result<Int, Int>   // T: Ord
 xs.binary_search_by(|probe| cmp)
 xs.binary_search_by_key(&target, |x| key(x))
@@ -538,7 +534,7 @@ m.reserve(additional)      m.shrink_to_fit()
 
 ```verum
 m.get(key) -> Maybe<V>
-m.get_mut(&key) -> Maybe<&mut V>       // вимагає K: Clone
+m.get_mut(&key) -> Maybe<&mut V>
 m.get_key_value(&key) -> Maybe<(&K, &V)>
 m.contains_key(key) -> Bool
 m[key]                               // панікує за відсутності
@@ -796,12 +792,20 @@ let diff: Set<Int>       = a.difference(&b);            // {1,2}
 ### Реалізації протоколів {#protocol-implementations}
 
 ```verum
-implement<T: Hash + Eq + Clone>     Clone   for Set<T>;
-implement<T: Hash + Eq>             Default for Set<T>;
-implement<T: Hash + Eq>             Eq      for Set<T>;
-implement<T: Hash + Eq>             Hash    for Set<T>;  // не залежить від порядку
-implement<T: Hash + Eq + Debug>     Debug   for Set<T>;  // {a, b, c}
-implement<T: Hash + Eq + Display>   Display for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Clone>     Clone        for Set<T>;
+implement<T: Hash + Eq>             Default      for Set<T>;
+implement<T: Hash + Eq>             PartialEq    for Set<T>;
+implement<T: Hash + Eq>             Eq           for Set<T>;
+implement<T: Hash + Eq>             Hash         for Set<T>;  // не залежить від порядку
+implement<T: Hash + Eq + Debug>     Debug        for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq + Display>   Display      for Set<T>;  // {a, b, c}
+implement<T: Hash + Eq>             IntoIterator for Set<T>;
+implement<T: Hash + Eq>             FromIterator<T> for Set<T>;
+implement<T: Hash + Eq>             Extend<T>    for Set<T>;
+implement<T: Hash + Eq>             From<List<T>> for Set<T>;
+implement<T: Hash + Eq>             Length       for Set<T>;
+// Плюс операції над множинами для &Set<T>: BitOr (|), BitAnd (&), Sub (-), BitXor (^)
+// та присвоєння на місці BitOrAssign, BitAndAssign, SubAssign, BitXorAssign.
 ```
 
 Реалізації `Eq` і `Hash` не залежать від порядку — дві множини з
@@ -923,9 +927,10 @@ m.mode() -> Maybe<&T>          // елемент із найбільшою кр�
 ### Реалізації протоколів {#protocol-implementations-1}
 
 ```verum
-implement<T: Hash + Eq + Clone> Clone for Multiset<T>;
-implement<T: Hash + Eq>         Eq    for Multiset<T>;   // однакова кратність кожного елемента
-implement<T: Hash + Eq + Debug> Debug for Multiset<T>;   // Multiset {a×2, b×3}
+implement<T: Hash + Eq + Clone> Clone     for Multiset<T>;
+implement<T: Hash + Eq>         PartialEq for Multiset<T>;
+implement<T: Hash + Eq>         Eq        for Multiset<T>;   // однакова кратність кожного елемента
+implement<T: Hash + Eq + Debug> Debug     for Multiset<T>;   // Multiset {a×2, b×3}
 ```
 
 Рівність мультимножин є структурною — той самий носій, ті самі поелементні
@@ -958,10 +963,14 @@ q.front_mut() / q.back_mut() -> Maybe<&mut T>
 
 q.get(i) / q.get_mut(i)   // 0 = початок
 q[i]                      // панікує при виході за межі
-q.iter() / q.iter_mut() / q.into_iter() / q.drain(range)
+q.iter() / q.iter_mut() / q.into_iter() / q.drain()
 q.rotate_left(n)  q.rotate_right(n)
 q.clear()  q.retain(|x| pred(x))  q.extend(iter)
 ```
+
+`Deque<T>` реалізує `Drop`, `Clone`, `IntoIterator`, `Default`, `Ord`,
+`Hash`, `PartialEq`, `Eq`, `Debug`, `Display`, `FromIterator`, `Extend`,
+`Index<Int>`, `IndexMut<Int>`, `From<List<T>>` та `Length`.
 
 Використовуйте як FIFO (`push_back` + `pop_front`) або LIFO (`push_back` + `pop_back`).
 
@@ -1092,7 +1101,7 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | обмеження | протокол | тип | |
 |---|---|---|---|
 | `implement<T: Ord>` | `IntoIterator` | `BinaryHeap<T>` |  |
-| `implement<T: Ord + Eq>` | `Eq` | `BinaryHeap<T>` | порівнює елементи в порядку пріоритету |
+| `implement<T: Ord + Eq>` | `PartialEq` / `Eq` | `BinaryHeap<T>` | порівнює елементи в порядку пріоритету |
 | `implement<T: Ord + Clone>` | `Clone` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Default` | `BinaryHeap<T>` |  |
 | `implement<T: Ord + Debug>` | `Debug` | `BinaryHeap<T>` |  |
@@ -1100,6 +1109,8 @@ let (k, v) = h.pop().unwrap().into_inner();  // (1, "one")
 | `implement<T: Ord + Hash>` | `Hash` | `BinaryHeap<T>` | хешує елементи в порядку зростання |
 | `implement<T: Ord>` | `FromIterator` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Extend` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `From<List<T>>` | `BinaryHeap<T>` |  |
+| `implement<T: Ord>` | `Length` | `BinaryHeap<T>` |  |
 
 Рівність і хешування ранжують позиції елементів та залишають купи
 незмінними. Купи з однаковими елементами та кратностями порівнюються як рівні й
@@ -1142,14 +1153,14 @@ let current = prices.get(&11);
 | `.len()` |  |
 | `.is_empty()` |  |
 | `.insert(k, v) / .insert(v)` |  |
-| `.remove(&k) -> Maybe<V>` |  |
-| `.get(&k) / .get_mut(&k)` |  |
+| `.remove(&k) -> Maybe<V>` / `BTreeSet.remove(&v) -> Bool` | `BTreeSet.remove` вимагає `T: Clone` |
+| `.get(&k) -> Maybe<V>` / `BTreeSet.get(&v) -> Maybe<&T>` | `BTreeMap` також надає `.get_mut(&k) -> Maybe<&mut V>` |
 | `.contains_key(&k) / .contains(&v)` |  |
 | `.iter()` | відсортований за зростанням |
 | `.keys() / .values() / .values_mut()` | лише для відображення |
 | `.into_iter()` | споживає дерево й видає записи у власності |
-| `.drain()` | вивантажити всі записи |
-| `.retain(\|k, v\| pred) / \|v\| pred` |  |
+| `.drain()` | вивантажити всі записи (`K: Clone, V: Clone` для відображення; `T: Clone` для множини) |
+| `.retain(\|k, v\| pred) / \|v\| pred` | вимагає `Clone` для збережених ключів/значень |
 | `.clear()` |  |
 
 ### Впорядковані операції {#ordered-operations}
@@ -1157,18 +1168,19 @@ let current = prices.get(&11);
 ```verum
 m.first_key_value() -> Maybe<(&K, &V)>    // найменший
 m.last_key_value()  -> Maybe<(&K, &V)>    // найбільший
-m.pop_first() -> Maybe<(K, V)>
-m.pop_last()  -> Maybe<(K, V)>
+m.pop_first() -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
+m.pop_last()  -> Maybe<(K, V)>            // K: Clone (BTreeSet -> Maybe<T>, T: Clone)
 
 m.range(lo..hi)                  // ітератор у діапазоні (спільні посилання)
 m.iter_mut()  m.values_mut()     // мутабельна ітерація лише по всьому відображенню
-m.split_off(&key) -> BTreeMap<K,V>   // розбити на дві половини
+m.split_off(&key) -> BTreeMap<K,V>   // розбити на дві половини (K: Clone, V: Clone)
 ```
 
 ### Entry API {#entry-api}
 
 Така сама форма, як у Entry API для `Map` (`or_insert`, `or_insert_with`,
-`and_modify`, `or_default`).
+`and_modify`, `or_default`), із `where K: Clone, V: Clone` у методах
+мутації `BTreeEntry`.
 
 ### Приклад — віконні метрики {#example-windowed-metrics}
 
@@ -1231,14 +1243,14 @@ s.len()  s.is_empty()
 s.first() / s.last() / s.split_first() / s.split_last()
 s.iter() / s.iter_mut()
 s.chunks(n) / s.chunks_exact(n)
-s.windows(n)                     // ковзне вікно розміру n, WindowsIter
+s.windows(n)                     // ковзне вікно розміру n, Windows<T>
 s.split_at(i) -> (&[T], &[T])
 s.split(|x| pred(x))             // ітератор підзрізів
 s.partition_point(|x| pred(x))
 s.binary_search(&v)              // T: Ord
-s.contains(&v) -> Bool           // T: PartialEq
-s.starts_with(&prefix) / s.ends_with(&suffix)
-s.as_ptr() / s.as_mut_ptr() -> *const/mut T    // небезпечний місток
+s.contains(&v) -> Bool           // T: Eq
+s.starts_with(prefix) / s.ends_with(suffix)     // prefix/suffix: &[T]
+s.as_ptr() -> &unsafe T          // небезпечний місток (у [T] немає as_mut_ptr)
 ```
 
 `List<T>.as_slice()` та `List<T>.as_mut_slice()` дають вам `&[T]` /

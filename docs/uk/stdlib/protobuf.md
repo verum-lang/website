@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/protobuf/wire має статус stable в інтерпретаторі, а core-tests/protobuf/error має покриття regression-only; повний паритет із нативним AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "a4f064740f3754ac"
+canonicalSha256: "8d2552dbc4edf2b3"
 slug: "/uk/docs/stdlib/protobuf"
 ---
 
@@ -216,8 +216,8 @@ public type ProtobufError is
     | UnexpectedEof
     | VarintOverflow
     | InvalidWireType(UInt8)
-    | InvalidLength { public(in super) declared: Int, public(in super) available: Int }
-    | LengthTooLarge { public(in super) declared: Int, public(in super) limit: Int }
+    | InvalidLength { public declared: Int, public available: Int }
+    | LengthTooLarge { public declared: Int, public limit: Int }
     | InvalidUtf8
     | InvalidFieldNumber(UInt64)
     | UnsupportedGroup;
@@ -228,8 +228,8 @@ public type ProtobufError is
 | `UnexpectedEof` | *(немає)* | Вхід закінчився посеред тега, varint або поля фіксованої довжини. |
 | `VarintOverflow` | *(немає)* | Varint перевищив 10 байтів або містив неприпустимі старші біти в 10-му байті. |
 | `InvalidWireType` | `(UInt8)` | Молодші 3 біти тега опинилися поза `{0, 1, 2, 3, 4, 5}` (зокрема `6` або `7`). |
-| `InvalidLength` | `{ declared: Int, available: Int }` *(видимість рівня пакета `public(in super)`)* | Корисне навантаження з префіксом довжини виходить за межі решти байтів буфера. |
-| `LengthTooLarge` | `{ declared: Int, limit: Int }` *(видимість рівня пакета `public(in super)`)* | Оголошена довжина перевищує `MAX_LENGTH_DELIM` (32 МіБ) або `Int.MAX`. |
+| `InvalidLength` | `{ public declared: Int, public available: Int }` | Корисне навантаження з префіксом довжини виходить за межі решти байтів буфера. |
+| `LengthTooLarge` | `{ public declared: Int, public limit: Int }` | Оголошена довжина перевищує `MAX_LENGTH_DELIM` (32 МіБ) або `Int.MAX`. |
 | `InvalidUtf8` | *(немає)* | `read_string` натрапив на невалідні байти UTF-8. |
 | `InvalidFieldNumber` | `(UInt64)` | Тег декодувався у зарезервований номер поля `0`. |
 | `UnsupportedGroup` | *(немає)* | Застарілий дротовий тип групи proto2 `3` або `4`. |

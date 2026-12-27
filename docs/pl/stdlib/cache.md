@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types ma pokrycie wyłącznie regresyjne w interpreterze dla CacheValue, CacheTtl i CacheError; pełne operacje dla adapterów pamięciowego i Redis pozostają niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/cache"
-canonicalSha256: "68c09466160fba29"
+canonicalSha256: "6dbddf733898f971"
 slug: "/pl/docs/stdlib/cache"
 ---
 
@@ -153,7 +153,7 @@ async fn session_flow() -> Result<(), CacheError> {
 | `Network` | `(Text)` | Backend nieosiągalny lub błąd transportu. |
 | `Encoding` | `(Text)` | Wartość nie może zostać zakodowana dla backendu lub buforowane bajty nie są poprawnym UTF-8. |
 | `TypeMismatch` | `{ public expected: Text, public found: Text }` | Rodzaj zapisanej wartości nie pasuje do żądanej typowanej funkcji pomocniczej lub typu klucza Redis. |
-| `TooLarge` | `{ size: Int, limit: Int }` *(pola prywatne)* | Wartość przekroczyła limit rozmiaru backendu. |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | Wartość przekroczyła limit rozmiaru backendu. |
 | `InvalidKey` | `(Text)` | Klucz naruszył ograniczenia nazewnictwa backendu. |
 | `Backend` | `(Text)` | Ogólny lub niezmapowany błąd backendu (błąd uwierzytelniania, zniekształcona odpowiedź, pętla przekierowań). |
 

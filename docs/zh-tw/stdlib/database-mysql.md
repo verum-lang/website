@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（領域層）。caching_sha2_password 與線路訊框／型別在 core-tests/database/mysql 中具有直譯器測試涵蓋率；非同步連線池、二進位 JSON、具型別預備陳述式與即時網路路徑在清單中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "f05f526049f24dcc"
+canonicalSha256: "ca6564e064b13a74"
 slug: "/zh-tw/docs/stdlib/database-mysql"
 ---
 
@@ -133,9 +133,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`MyTxOpts` 用於選擇單筆交易的隔離等級與存取模式。
+`MyTxOpts` 將其欄位保持私有，並透過 `my_tx_opts_default()`、`.with_isolation(...)` 與 `.with_mode(...)` 選擇隔離等級與存取模式：
 
-| 欄位 | 值 |
+| 選項 | 值 |
 |---|---|
 | `isolation: MyTxKind` | `MyTkRepeatableRead`（驅動程式預設值）、`MyTkReadCommitted`、`MyTkReadUncommitted`、`MyTkSerializable` |
 | `mode: MyAccessMode` | `MyAmReadWrite`（預設值）、`MyAmReadOnly` |
@@ -155,7 +155,7 @@ let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = 
 
 let mut params: List<StmtParam> = List.new();
 params.push(param_int(18 as Int64));
-params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+params.push(StmtParam.SpTinyInt(1));       // BOOL → MY_TYPE_TINY（param_int 會產生 SpLongLong / MY_TYPE_LONGLONG）
 
 let result = conn.execute_prepared(&stmt, &params)?;
 let rows = typed_prepared_rows(&result, &stmt)?;
@@ -219,14 +219,14 @@ public type StmtParam is
 | 模組 | 介面 |
 |---|---|
 | `wire.frame` | `try_parse_packet` 在訊框不完整時傳回 `None`。對於完整訊框，`outcome.into_parts()` 會傳回封包及要從輸入中消耗的位元組數。`MysqlPacket.sequence()` 與 `payload()` 會揭露序列位元組與酬載（payload）。 |
-| `wire.frontend` | `handshake_response`、`com_query`、`com_ping`、`com_quit`、`com_init_db`、`com_reset_connection`、`com_stmt_prepare`、`com_stmt_execute`、`com_stmt_close`、`com_stmt_reset`、`auth_switch_response`，以及二進位 EXECUTE 協定的參數編碼器 |
+| `wire.frontend` | `handshake_response`、`com_query`、`com_ping`、`com_quit`、`com_init_db`、`com_reset_connection`、`com_stmt_prepare`、`com_stmt_execute`、`com_stmt_close`、`com_stmt_reset`、`auth_switch_response`、`MY_TYPE_*` 欄位型別位元組，以及二進位 EXECUTE 協定的參數編碼器 |
 | `wire.backend` | `parse_initial_handshake`、`parse_ok`、`parse_err`、`parse_auth_switch`、`parse_auth_more`、`parse_column_def`、`parse_stmt_prepare_ok`、`parse_binary_row`、`classify(payload, capabilities) -> ServerPacketKind` |
-| `wire.types` | 能力旗標（`CLIENT_*`）、狀態旗標（`STATUS_*`）、`COM_*` 操作碼、`MY_TYPE_*` 欄位型別位元組 |
+| `wire.types` | 能力旗標（`CAP_*`）、狀態旗標（`STATUS_*`）、`COM_*` 操作碼、`SPINDLE_CLIENT_FLAGS` |
 
-封包解碼器在讀取標籤前會先檢查最小標頭長度。若標頭遭截斷，可比對 `MyFrameError.FeShort { wanted, available }`。當標籤屬於其他封包型別時，`MyFrameError.FeUnexpectedHeader { expected, actual }` 會同時攜帶兩個線路位元組。
+封包解碼器在讀取標籤前會先檢查最小標頭長度（`MyFrameError` 實作 `Display`、`Debug`、`PartialEq` 與 `Eq`）。若標頭遭截斷，可比對 `MyFrameError.FeShort { wanted, available }`。當標籤屬於其他封包型別時，`MyFrameError.FeUnexpectedHeader { expected, actual }` 會同時攜帶兩個線路位元組。
 
-能力集合 `SPINDLE_CLIENT_FLAGS` 會協商以下旗標：
-`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH | CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB | CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF | CLIENT_MULTI_RESULTS`。
+能力集合 `SPINDLE_CLIENT_FLAGS` 會協商全部 11 個旗標：
+`CAP_PROTOCOL_41 | CAP_SECURE_CONNECTION | CAP_PLUGIN_AUTH | CAP_PLUGIN_AUTH_LENENC | CAP_CONNECT_WITH_DB | CAP_TRANSACTIONS | CAP_LONG_FLAG | CAP_DEPRECATE_EOF | CAP_MULTI_RESULTS | CAP_MULTI_STATEMENTS | CAP_LOCAL_FILES`。
 
 ## 串流傳輸本機 infile {#streaming-a-local-infile}
 

@@ -160,9 +160,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`MyTxOpts` selects the isolation level and access mode for one transaction.
+`MyTxOpts` keeps its fields private and selects the isolation level and access mode via `my_tx_opts_default()`, `.with_isolation(...)`, and `.with_mode(...)`:
 
-| Field | Values |
+| Option | Values |
 |---|---|
 | `isolation: MyTxKind` | `MyTkRepeatableRead` (driver default), `MyTkReadCommitted`, `MyTkReadUncommitted`, `MyTkSerializable` |
 | `mode: MyAccessMode` | `MyAmReadWrite` (default), `MyAmReadOnly` |
@@ -191,7 +191,7 @@ let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = 
 
 let mut params: List<StmtParam> = List.new();
 params.push(param_int(18 as Int64));
-params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+params.push(StmtParam.SpTinyInt(1));       // BOOL → MY_TYPE_TINY (param_int emits SpLongLong / MY_TYPE_LONGLONG)
 
 let result = conn.execute_prepared(&stmt, &params)?;
 let rows = typed_prepared_rows(&result, &stmt)?;
@@ -287,17 +287,17 @@ Frame builders + parsers live under `core.database.mysql.wire`:
 | Module | Surface |
 |---|---|
 | `wire.frame` | `try_parse_packet` returns `None` while a frame is incomplete. For a complete frame, `outcome.into_parts()` returns the packet and the number of bytes to consume from the input. `MysqlPacket.sequence()` and `payload()` expose the sequence byte and payload. |
-| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, param encoders for the binary-EXECUTE protocol |
+| `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, `MY_TYPE_*` field-type bytes, and param encoders for the binary-EXECUTE protocol |
 | `wire.backend` | `parse_initial_handshake`, `parse_ok`, `parse_err`, `parse_auth_switch`, `parse_auth_more`, `parse_column_def`, `parse_stmt_prepare_ok`, `parse_binary_row`, `classify(payload, capabilities) -> ServerPacketKind` |
-| `wire.types` | Capability flags (`CLIENT_*`), status flags (`STATUS_*`), `COM_*` opcodes, `MY_TYPE_*` field-type bytes |
+| `wire.types` | Capability flags (`CAP_*`), status flags (`STATUS_*`), `COM_*` opcodes, `SPINDLE_CLIENT_FLAGS` |
 
-A packet decoder checks the minimum header length before reading its tag. Match `MyFrameError.FeShort { wanted, available }` for a truncated header. When the tag belongs to another packet type, `MyFrameError.FeUnexpectedHeader { expected, actual }` carries both wire bytes.
+A packet decoder checks the minimum header length before reading its tag (`MyFrameError` implements `Display`, `Debug`, `PartialEq`, and `Eq`). Match `MyFrameError.FeShort { wanted, available }` for a truncated header. When the tag belongs to another packet type, `MyFrameError.FeUnexpectedHeader { expected, actual }` carries both wire bytes.
 
-The capability set `SPINDLE_CLIENT_FLAGS` negotiates:
-`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
-| CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB |
-CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
-CLIENT_MULTI_RESULTS`.
+The capability set `SPINDLE_CLIENT_FLAGS` negotiates all 11 flags:
+`CAP_PROTOCOL_41 | CAP_SECURE_CONNECTION | CAP_PLUGIN_AUTH
+| CAP_PLUGIN_AUTH_LENENC | CAP_CONNECT_WITH_DB |
+CAP_TRANSACTIONS | CAP_LONG_FLAG | CAP_DEPRECATE_EOF |
+CAP_MULTI_RESULTS | CAP_MULTI_STATEMENTS | CAP_LOCAL_FILES`.
 
 ## Streaming a local infile
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 5（domain）。SCRAM-SHA-256 は core-tests/database/postgres/auth/scram でリグレッションカバレッジを持っています。wire、pool、replication、および migration スイートはインベントリ上で未検証のままであり、平文インタプリタでのクエリ／認証フローは別途検証済みです。"
 locale: "ja"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "abc8815027a8661d"
+canonicalSha256: "394f3514557fe8da"
 slug: "/ja/docs/stdlib/database-postgres"
 ---
 
@@ -133,9 +133,9 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`PgTxOpts` ビルダーは分離レベル + アクセスモード + DEFERRABLE を選択します。
+`PgTxOpts` はフィールドを非公開に保持し、`pg_tx_opts_default()`、`.with_isolation(...)`、`.with_mode(...)`、および `.with_deferrable(...)` を介してトランザクションオプションを構築します。
 
-| フィールド | 値 |
+| オプション | 値 |
 |---|---|
 | `isolation: PgTxKind` | `PgTkReadCommitted`（既定）、`PgTkRepeatableRead`、`PgTkSerializable` |
 | `mode: PgAccessMode` | `PgAmReadWrite`（既定）、`PgAmReadOnly` |
@@ -172,17 +172,15 @@ conn.listen(&"orders_channel")?;
 // 発行します（SQL 標準に従いペイロードをシングルクォートでエスケープします）。
 conn.notify(&"orders_channel", &"order_id=42")?;
 
-// 保留中のすべての通知を取り出します。
+// 保留中のすべてのワイヤレベル NotificationResponse エントリを取り出します。
 let pending = conn.take_notifications();
-for n in pending.iter() {
-    let _channel = &n.channel;
-    let _payload = &n.payload;
-    let _sender_pid = n.process_id;
-}
+let _pending_count = pending.len();
 
-// 少なくとも 1 件到着するまでブロックします。
+// 接続上に少なくとも 1 件の通知が到着するまでブロックします。
 let batch = conn.wait_for_notification()?;
 ```
+
+`NotificationResponse` は内部のワイヤフレームです（そのフィールドは非公開であり、アクセサは `core.database.postgres` にスコープ限定されています）。`Notification` 上の公開フィールド `channel`、`payload`、および `sender_pid` を用いたアプリケーションレベルの pub/sub には、`core.database.postgres.notify.NotifyDispatcher` / `NotificationStream`（同期）または `connect_listener_async` / `AsyncPgListener`（非同期、[非同期リスナーとベースバックアップ](#asynchronous-listeners-and-base-backups)を参照）を使用してください。
 
 実装：`read_message` は、クエリラウンドの合間にサーバが `BmNotification(...)` フレームをプッシュするたびに、それを自動的に `conn.notifications` へ逆多重化（demux）します。上位レベルの呼び出し側には同期的なレスポンスストリームのみが見え、通知は透過的に蓄積されます。
 
@@ -271,8 +269,6 @@ let chunks = copy_out(&"users")
 | `INTERVAL` | ✓ | ✓ | `(months, days, µs)` の 3 つ組。 |
 | `JSON` / `JSONB` | ✓ | ✓ | JSONB バージョンバイトを保持。 |
 | `INET` / `CIDR` | ✓ | ✓ | ファミリバイト + プレフィックス。 |
-| `MACADDR` / `MACADDR8` | ✓ | ✓ | 6 / 8 バイト。 |
-| `BIT` / `VARBIT` | ✓ | ✓ | 長さプレフィックス付き。 |
 | **`NUMERIC`** | ✓ | ✓ | 整数高速パスに加えて、`Decimal` / `BigDecimal` / テキストのバイナリエンコーダ。 |
 | **`tsvector`** | ✓ | — | バイナリデコード。エンコードはサーバ側で `to_tsvector` を使用。 |
 | **`composite` / `record`** | ✓ | ✓ | `decode_composite` / `encode_composite` によるフィールドごとの `(type_oid, ArenaSlice)`。 |
@@ -313,7 +309,7 @@ fn is_title_match(hit: &PgTsPosition) -> Bool {
 
 `encode_composite(buf, arena, fields)` は可変な `SpindleArena` を通じて一連のフィールドを `ArenaWireBuf` に書き込みます。
 
-型付きアクセスには、`decode_composite_at` が `TvComposite` を生成します。その `arity()` メソッドと `field_at(index)` メソッドは、PostgreSQL の宣言順でフィールドを公開します。各フィールドは値が SQL NULL であってもワイヤ型 OID を保持します。
+型付きアクセスには、`decode_composite_at` が `TypedValue.TvComposite(TypedComposite)` をラップした `Result<TypedValue, DbError>` を返します。内側の `TypedComposite` の `arity()` メソッドと `field_at(index)` メソッドは、PostgreSQL の宣言順でフィールドを公開します。各フィールドは値が SQL NULL であってもワイヤ型 OID を保持します。
 
 名前でフィールドを検索するには、接続と `CompositeRegistry` を用いて `populate_from_pg_type` を使用してください。非同期接続では `populate_from_pg_type_async` を使用します。修飾されていない型名は接続の `search_path` に従います。スキーマ修飾された識別子やクォートされた識別子は PostgreSQL の型名構文に従います。単一のカタログクエリによって、属性数がゼロの複合型の空レイアウトを含め、可視な型とその順序付きフィールド群が読み取られます。ドライバはすべての行をデコードした後にスナップショットを登録します。
 
@@ -370,7 +366,7 @@ let created_at: Rfc3339Time       = row.get_timestamp("created_at")?;
 | `get_timestamp_opt` | `Result<Maybe<Rfc3339Time>, DbError>` | `TIMESTAMP`、`TIMESTAMPTZ` | 正規化された PostgreSQL テキストまたは PG エポックからの int64 µs（BINARY） | `Result.Ok(Maybe.None)` |
 | `get_text_array` | `Result<List<Text>, DbError>` | `_text` (1009)、`_varchar` (1015)、`_bpchar` (1014) | `{a,b,"c"}` リテラル（TEXT）または 1 次元バイナリ配列（空配列は次元数 0 の場合あり） | カラム NULL では `DbError.DecodeFailed`。NULL 要素は `""` になり、クォートされた `"NULL"` はそのテキストを保持 |
 
-加えてイントロスペクション用として、`column_count()`、`column_index(name) -> Maybe<Int>`、`is_null(name) -> Bool`、およびアダプタ配線用の `PgRow.new(description, values)` があります。型ファミリの不一致に対しては `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` を返し、未知のカラム名に対しては `DbError.Adapter("PG_ROW_COL_NOT_FOUND")` を返します。
+加えてイントロスペクション用として、`column_count()`、`column_index(name) -> Maybe<Int>`、`is_null(name) -> Bool`、およびアダプタ配線用の `PgRow.new(description, values)` があります（`PgRow` は `Clone` と `Debug` を導出します）。型ファミリの不一致に対しては `DbError.DecodeFailed { fault: DecodeFault { column_index, column_name, expected_type, found_oid, detail } }` を返し、未知のカラム名に対してはアダプタコード `PG_ROW_COL_NOT_FOUND` を伴う `DbError.Adapter(AdapterSpecific)` を返します。
 
 **NULL 規律。** `get_X` はカラムが SQL-NULL の場合にエラーを返し、`get_X_opt` は `Result.Ok(Maybe.None)` を返します。NULL 許容カラムをクエリする呼び出し側は**必ず** `_opt` 形式を使用しなければなりません。NULL カラムに対して `get_text` を使用するのはプログラマの誤りです。
 
@@ -402,7 +398,7 @@ let rows: List<PgRow> = query_result?;
 
 **パラメータエンコード。** 呼び出し側は通常 `core.database.postgres.wire.typed` の `Tv*` コンストラクタで構築した `List<Maybe<TypedValue>>` を渡します。`Maybe.None` は SQL NULL としてエンコードされ、`Maybe.Some(value)` は OID ごとのバイナリエンコーダを通って Bind フレームのパラメータセクションに出力されます。
 
-**結果の射影。** `execute_prepared_typed` が返す `List<List<TypedValue>>` の各セルは、`typed_row_to_wire_values` ヘルパーによって TEXT 形式の `WireValue` に写像されるため、Row ファサードの TEXT デコードパスが簡易クエリと型付きプリペアドステートメントのどちらの結果セットも統一的に処理します。
+**結果の射影。** `execute_prepared_typed` が返す `List<List<TypedValue>>` の各セルは、`core.database.postgres.wire.typed.encode_result_cells` によって SQL NULL を保持したままバイナリ形式の `WireValue`（`WireFormat.FmtBinary`）にエンコードされるため、`PgRow` は統合された OID チェック付きゲッターを通じて簡易クエリの TEXT 結果とプリペアドステートメントのバイナリ結果の両方を処理します。
 
 ## 非同期リスナーとベースバックアップ {#asynchronous-listeners-and-base-backups}
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types は CacheValue、CacheTtl、および CacheError に対するリグレッション専用のインタプリタカバレッジを持ちます。メモリおよび Redis アダプタの往復処理は未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/cache"
-canonicalSha256: "68c09466160fba29"
+canonicalSha256: "6dbddf733898f971"
 slug: "/ja/docs/stdlib/cache"
 ---
 
@@ -147,7 +147,7 @@ async fn session_flow() -> Result<(), CacheError> {
 | `Network` | `(Text)` | バックエンド到達不能またはトランスポート障害。 |
 | `Encoding` | `(Text)` | バックエンド向けに値をエンコードできないか、キャッシュされたバイト列が有効な UTF-8 ではない。 |
 | `TypeMismatch` | `{ public expected: Text, public found: Text }` | 保存されている値種別が、要求された型付きヘルパーまたは Redis キー型と一致しない。 |
-| `TooLarge` | `{ size: Int, limit: Int }` *(非公開フィールド)* | 値がバックエンドのサイズ上限を超過した。 |
+| `TooLarge` | `{ public size: Int, public limit: Int }` | 値がバックエンドのサイズ上限を超過した。 |
 | `InvalidKey` | `(Text)` | キーがバックエンドの命名制約に違反した。 |
 | `Backend` | `(Text)` | 汎用または未マッピングのバックエンドエラー（認証失敗、不正応答、リダイレクトループ）。 |
 

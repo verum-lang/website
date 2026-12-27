@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal est le module le plus fragile de l’arborescence — la négation sur un récepteur entier ne se dispatche pas, et les échecs en aval en découlent. bigint est complet."
 locale: "fr"
 canonicalId: "stdlib/text"
-canonicalSha256: "7869f8849c9e2082"
+canonicalSha256: "144ee718cd197243"
 slug: "/fr/docs/stdlib/text"
 ---
 
@@ -207,14 +207,15 @@ découper un fichier volumineux en lignes coûte à nouveau la taille du fichier
 récepteur est `&self` et reste emprunté pendant toute la durée de vie de l’itérateur ; ce
 sont les ÉLÉMENTS qui sont possédés.
 
-Les quatre types d’itérateurs implémentent `Iterator`, `IntoIterator` et
-`FusedIterator`.
+Les quatre types d’itérateurs principaux (`Chars`, `ByteIter`, `CharIndices`, `Lines`)
+implémentent `Iterator`, `IntoIterator` et `FusedIterator` ; `TextMatches`
+et `TextMatchIndices` implémentent `Iterator` et `IntoIterator`.
 
 ### Tranchage {#slicing}
 
 ```verum
 s.slice(start_byte, end_byte) -> Text          // plage d’octets
-s.substring(start_char, end_char) -> Text      // plage de caractères
+s.substring(start_byte, end_byte) -> Text      // plage d’octets (délègue à slice)
 s.split_at(mid: Int) -> (Text, Text)           // découpe par octet
 ```
 
@@ -408,10 +409,9 @@ au-delà du seuil de dépassement s’arrondissent vers l’infini signé.
 `"  +.75tail".to_float()` renvoie `0.75`. La même entrée donne une
 `ParseError` avec `parse_float()`.
 
-`FromStr` est implémenté pour chaque primitif : `Int`, `Int8`, `Int16`,
-`Int32`, `Int64`, `Int128`, `UInt8`, `UInt16`, `UInt32`, `UInt64`,
-`UInt128`, `ISize`, `USize`, `Float`, `Float32`, `Float64`, `Bool`,
-`Text` lui-même.
+`FromStr` est implémenté pour `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
+`UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
+`Bool` et `Text` lui-même.
 
 ### Construction (incrémentale) {#building-incremental}
 
@@ -427,7 +427,7 @@ s += "!";                                      // via AddAssign
 
 ### Pièges {#pitfalls}
 
-- **indice d’octet ≠ indice de caractère** — `s.find("…") -> Maybe<Int>` renvoie un
+- **indice d’octet ≠ indice de caractère** — `s.find(&"…") -> Maybe<Int>` renvoie un
   décalage en octets. Trancher par un décalage de caractère nécessite `byte_index_of_char`
   ou `char_indices()`.
 - **Le stockage des littéraux est partagé** — `truncate` crée un stockage possédé avant
@@ -442,9 +442,9 @@ s += "!";                                      // via AddAssign
 ### Types d’erreur {#error-types}
 
 ```verum
-public type Utf8Error  is { valid_up_to: Int };       // implémente Display, Debug, Eq
-public type Utf16Error is { index: Int };             // implémente Display, Debug, Eq
-public type ParseError is { message: Text };          // implémente Display, Debug, Eq
+public type Utf8Error  is { public valid_up_to: Int }; // implémente Display, Debug, Eq
+public type Utf16Error is { index: Int };              // implémente Display, Debug, Eq
+public type ParseError is { public message: Text };    // implémente Display, Debug, Eq
 ```
 
 ---
@@ -607,7 +607,7 @@ f"{name:.5}"       // tronque à 5 caractères
 ### `WriteError` et `WriteErrorKind` {#writeerror-writeerrorkind}
 
 ```verum
-public type WriteError      is { kind: WriteErrorKind };
+public type WriteError      is { public kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
 implement WriteError {
@@ -630,13 +630,13 @@ public type Sign is Minus | Plus | Space;                 // par défaut Minus
 
 ```verum
 public type FormatSpec is {
-    fill: Char,
-    align: TextAlignment,
-    sign: Sign,
-    width: Maybe<Int>,
-    precision: Maybe<Int>,
-    alternate: Bool,
-    format_type: Maybe<Char>,
+    public fill: Char,
+    public align: TextAlignment,
+    public sign: Sign,
+    public width: Maybe<Int>,
+    public precision: Maybe<Int>,
+    public alternate: Bool,
+    public format_type: Maybe<Char>,
 };
 ```
 
@@ -873,6 +873,7 @@ TextBuilder.default()                      -> TextBuilder
 
 b.push(text: &Text)                        // &mut self
 b.push_char(ch: Char)
+b.push_byte(b: Byte)
 b.push_line(text: &Text)                   // ajoute text + '\n'
 b.clear()
 b.len()       -> Int
@@ -928,10 +929,10 @@ Cinq sous-modules sous `core.text.numeric` (voir [`core.text.numeric`](./decimal
 
 | Module | Type | Objet |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Précision fixe (échelle 0..=18, coefficient `Int` signé sur 64 bits). Codec `NUMERIC` PG. Charges financières. |
-| `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Entier signé en précision arbitraire (morceaux en base `10^9`, petit-boutiste). |
-| `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Jumeau de `Decimal` avec coefficient `BigInt`. Échelle jusqu’à 1024. |
-| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | Arithmétique rationnelle exacte sous forme réduite canonique (PGCD d’Euclide). |
+| `decimal` | `Decimal` *(champs privés `coefficient`, `scale`)* | Précision fixe (échelle 0..=18, coefficient `Int` signé sur 64 bits). Codec `NUMERIC` PG. Charges financières. |
+| `bigint` | `BigInt { public sign: Bool, public digits: List<Int> }` | Entier signé en précision arbitraire (morceaux en base `10^9`, petit-boutiste). |
+| `bigdecimal` | `BigDecimal` *(champs privés `coefficient`, `scale`)* | Jumeau de `Decimal` avec coefficient `BigInt`. Échelle jusqu’à 1024. |
+| `rational` | `Rational` *(champs privés `numerator`, `denominator`)* | Arithmétique rationnelle exacte sous forme réduite canonique (PGCD d’Euclide). |
 | `modular` | (fonctions libres) | `gcd`, `lcm`, `ext_gcd`, `mod_pow`, `mod_inverse`, `mod_sqrt`, `is_probable_prime`, `crt`, `crt2` |
 
 Couverture des protocoles standard dans `core.text.numeric` :

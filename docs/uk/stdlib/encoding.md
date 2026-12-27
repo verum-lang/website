@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint стабільний; hex, base64, base32, json_pointer і cbor мають регресійне покриття; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem і der залишаються неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "9cc4abc0fb00ace3"
+canonicalSha256: "63c5757d362eb37f"
 slug: "/uk/docs/stdlib/encoding"
 ---
 
@@ -152,7 +152,9 @@ public type JsonErrorKind is
 
 ### Семантика та вбудовані обмеження {#semantics-and-built-in-limits}
 
-`JsonValue` реалізує `PartialEq`. Масиви порівнюються поелементно в порядку;
+`JsonValue` реалізує `PartialEq` і виводить `Clone` (`CborValue`,
+`Base32Alphabet` і `DerTime` також виводять `Clone`, а кожен тип помилок у
+`core.encoding` реалізує `Display`, `Debug`, `PartialEq` та `Eq`). Масиви порівнюються поелементно в порядку;
 об’єкти порівнюють ключі та відповідні значення незалежно від порядку
 вставлення; рядки порівнюються за вмістом Unicode. `JsonInt` і `JsonFloat`
 порівнюються як рівні, коли представляють точно одне й те саме математичне
@@ -241,8 +243,8 @@ mount core.encoding.jsonb.*;
 public const JSONB_VERSION_1: Int = 1;
 
 public type JsonbValue is {
-    version: Int,
-    json_text: Text,
+    public version: Int,
+    public json_text: Text,
 };
 
 public type JsonbError is
@@ -333,7 +335,7 @@ public type JsonPointer is {
 public type JsonPointerError is
       Malformed(Text)
     | InvalidEscape(Text)
-    | PointerTooLong { limit_bytes: Int };
+    | PointerTooLong { public limit_bytes: Int };
 
 public fn parse(s: &Text) -> Result<JsonPointer, JsonPointerError>;
 public fn format_json_pointer(p: &JsonPointer) -> Text;
@@ -446,11 +448,11 @@ public const MAX_BSON_DOCUMENT_BYTES: Int = 16_777_216;
 public const MAX_BSON_NESTING: Int = 100;
 public const MAX_BSON_FIELDS: Int = 1_000_000;
 
-public type BsonObjectId is { bytes: List<Byte> };
+public type BsonObjectId is { public bytes: List<Byte> };
 public type BsonBinary is { subtype: Byte, data: List<Byte> };
 public type BsonRegex is { pattern: Text, options: Text };
 public type BsonTimestamp is { increment: UInt32, seconds: UInt32 };
-public type BsonDocument is { fields: List<(Text, BsonValue)> };
+public type BsonDocument is { public fields: List<(Text, BsonValue)> };
 public type BsonDocumentBuilder is { fields: List<(Text, BsonValue)> };
 
 public type BsonValue is
@@ -642,9 +644,9 @@ public fn decode(bytes: &[Byte]) -> Result<MsgPackValue, MsgPackError>;
 mount core.encoding.base64.*;
 
 public type Base64Error is {
-    kind: Base64ErrorKind,
-    position: Int,
-    message: Text,
+    public kind: Base64ErrorKind,
+    public position: Int,
+    public message: Text,
 };
 
 public type Base64ErrorKind is
@@ -763,7 +765,7 @@ public type Base58Error is
       InvalidCharacter(Byte)
     | ChecksumMismatch
     | TruncatedChecksum
-    | InputTooLong { len: Int, limit: Int };
+    | InputTooLong { public len: Int, public limit: Int };
 
 public fn encode(input: &[Byte]) -> List<Byte>;
 public fn decode(input: &[Byte]) -> Result<List<Byte>, Base58Error>;
@@ -789,9 +791,9 @@ public fn decode_check(input: &[Byte]) -> Result<List<Byte>, Base58Error>;
 mount core.encoding.hex.*;
 
 public type HexError is {
-    kind: HexErrorKind,
-    position: Int,
-    message: Text,
+    public kind: HexErrorKind,
+    public position: Int,
+    public message: Text,
 };
 
 public type HexErrorKind is

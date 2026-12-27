@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol ma pokrycie wyłącznie regresyjne w interpreterze dla typów przewodowych RESP3 oraz RespError; zestawy pubsub, stream, transaction oraz klienta TCP na żywo pozostają niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/redis"
-canonicalSha256: "00998e0369250243"
+canonicalSha256: "eb91aa4ab858315a"
 slug: "/pl/docs/stdlib/redis"
 ---
 
@@ -146,7 +146,7 @@ zostaje zwolnione.
 Wszystkie 46 funkcji poleceń w `core.redis.commands` są oznaczone jako
 `pub async fn`, przyjmują `client: &RedisClient` jako pierwszy parametr i
 zwracają `Result<T, RedisError>`. Mutacje bezpieczne binarnie przyjmują
-`&[Byte]` lub `&[List<Byte>]` i kierowane są przez `exec_bytes`.
+`&[Byte]`, `&[List<Byte>]` lub `&[(Text, List<Byte>)]` (dla `mset`) i kierowane są przez `exec_bytes`.
 
 ### Napisy (16 funkcji) {#strings-16-functions}
 
@@ -231,8 +231,9 @@ zwracają `Result<T, RedisError>`. Mutacje bezpieczne binarnie przyjmują
 
 ## Redis Streams (`core.redis.stream`) {#redis-streams-core-redis-stream}
 
-`StreamEntry` wyprowadza `Eq`, `Clone` i `Debug`, utrzymuje `id` i `fields`
-jako prywatne oraz udostępnia akcesory tylko do odczytu:
+`StreamEntry` wyprowadza `Eq`, `Clone` i `Debug`, deklaruje publiczne pola
+`id: Text` i `fields: List<(Text, List<Byte>)>`, a także udostępnia akcesory
+tylko do odczytu:
 
 - `entry.id(&self) -> &Text` — identyfikator strumienia nadany przez serwer (np. `"1700000000000-0"`).
 - `entry.fields(&self) -> &List<(Text, List<Byte>)>` — pary pole/wartość w kolejności wstawiania.
@@ -287,12 +288,12 @@ async fn process_one_event(client: &RedisClient) -> Result<(), RedisError> {
 ```verum
 @derive(Eq, Clone, Debug)
 public type PubSubMessage is
-    | Message { channel: Text, payload: List<Byte> }
-    | PMessage { pattern: Text, channel: Text, payload: List<Byte> }
-    | Subscribed { channel: Text, total_subscriptions: Int }
-    | Unsubscribed { channel: Text, total_subscriptions: Int }
-    | PSubscribed { pattern: Text, total_subscriptions: Int }
-    | PUnsubscribed { pattern: Text, total_subscriptions: Int };
+    | Message { public channel: Text, public payload: List<Byte> }
+    | PMessage { public pattern: Text, public channel: Text, public payload: List<Byte> }
+    | Subscribed { public channel: Text, public total_subscriptions: Int }
+    | Unsubscribed { public channel: Text, public total_subscriptions: Int }
+    | PSubscribed { public pattern: Text, public total_subscriptions: Int }
+    | PUnsubscribed { public pattern: Text, public total_subscriptions: Int };
 
 pub async fn publish(
     client:  &RedisClient,
@@ -354,8 +355,8 @@ w `core.redis`:
 `RespValue` (`@derive(PartialEq, Clone, Debug)`): `SimpleString(Text)`,
 `Error_(Text)`, `Integer(Int)`, `BulkString(List<Byte>)`, `NullBulk`,
 `NullArray`, `Array(List<RespValue>)`, `Boolean(Bool)`, `Double(Float)`,
-`BigNumber(Text)`, `BulkError { code: Text, message: Text }`,
-`VerbatimString { format: Text, content: Text }`,
+`BigNumber(Text)`, `BulkError { public code: Text, public message: Text }`,
+`VerbatimString { public format: Text, public content: Text }`,
 `MapValue(List<(RespValue, RespValue)>)`, `SetValue(List<RespValue>)`,
 `Push(List<RespValue>)` oraz `Nil_`.
 
@@ -364,7 +365,7 @@ w `core.redis`:
 odrębne od pustych `BulkString` / `Array`.
 
 - **Kodowanie:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
-- **Dekodowanie:** `cursor_new(bytes: List<Byte>) -> Cursor`, `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` oraz `Cursor.remaining_bytes(&self) -> List<Byte>`. Ogranicza głębokość zagnieżdżenia do 64, a napisy typu bulk do 512 MiB.
+- **Dekodowanie:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` wyprowadza `Clone` i `Debug`), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` oraz `Cursor.remaining_bytes(&self) -> List<Byte>`. Ogranicza głębokość zagnieżdżenia do 64, a napisy typu bulk do 512 MiB.
 - **`RespError` (8 wariantów, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Status {#status}

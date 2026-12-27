@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las suites de conformidad en el intérprete pasan para identificadores, atributos, contexto, recurso, span, muestreador, exportador, procesador y canalización de entrega de extremo a extremo. Las etapas de objetos de protocolo personalizados, las rutas de ejecución con trabajador por lotes y la paridad nativa AOT completa siguen siendo parciales."
 locale: "es"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "979e6a0247d478d9"
+canonicalSha256: "5c39348b051a4c20"
 slug: "/es/docs/stdlib/tracing"
 ---
 
@@ -26,9 +26,10 @@ El módulo separa la **API** (tipos que toca la instrumentación: `Span`,
 **SDK** (la canalización configurable muestreador → procesador → exportador
 configurada mediante `TracerProvider`). Las etapas de la canalización despachan
 estáticamente mediante enumeraciones cerradas de manejadores (`SamplerHandle`,
-`ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle`, `TracerHandle`), cada
-una con una variante de escape `*Custom` para implementaciones de protocolos de
-usuario (véase [Limitaciones](#current-limitations)).
+`ProcessorHandle`, `ExporterHandle`, `IdGeneratorHandle` y `TracerHandle`); las
+cuatro primeras incorporan una variante de escape `*Custom` para implementaciones de
+protocolos de usuario (véase [Limitaciones](#current-limitations)), mientras que
+`TracerHandle` despacha entre `ThSdk(Shared<SdkTracer>)` y `ThNoop(NoopTracer)`.
 
 ## Alineación con especificaciones {#spec-alignment}
 
@@ -119,7 +120,7 @@ componente:
 | `NoopExporter` | `ExporterHandle.noop()` | Pruebas de rendimiento en producción o telemetría desactivada con sobrecarga mínima |
 | `StdoutExporter` | `ExporterHandle.stdout()` | Desarrollo local en CLI y recolectores de registros (*logs*) en contenedores |
 | `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Pruebas unitarias y de integración que verifican los `SpanData` exportados exactos |
-| `FileExporter` | `ExporterHandle.file(exporter)` | Captura de trazas sin conexión en archivos locales JSONL o de registro |
+| `FileExporter` | `ExporterHandle.file(path)` | Captura de trazas sin conexión en archivos locales JSONL o de registro |
 - Antes de instalar ningún proveedor, `global_tracer_provider()` devuelve un nuevo proveedor *no-op*. Un proveedor sin procesadores crea manejadores `NoopTracer` que aun así propagan contextos padre válidos.
 - `ProcessorHandle.batch(...)` y `ProcessorHandle.batch_with(...)` generan un trabajador en segundo plano con `spawn_detached` y, por tanto, requieren un entorno de ejecución asíncrono activo. `ProcessorHandle.simple(...)` es síncrono.
 
@@ -186,7 +187,7 @@ public type SpanContext is {
 
 `AttributeSet` (`new`, `with_capacity`, `len`, `is_empty`,
 `get(&key) -> Maybe<AttributeValue>`, `set(key, value) -> Bool`, `entries()`,
-`clone()`) conserva el orden de inserción (la igualdad es sensible al orden).
+`clone()`) conserva el orden de inserción e implementa `PartialEq` y `Eq` (la igualdad es sensible al orden).
 `set` reemplaza las claves existentes en su posición y descarta silenciosamente
 inserciones una vez alcanzado `ATTRIBUTE_COUNT_LIMIT` (`128`) entradas,
 devolviendo `false` para que la instrumentación nunca haga fallar una solicitud
@@ -257,7 +258,7 @@ span.end();
 Garantías clave de ciclo de vida:
 
 - Los spans excluidos del muestreo (`SamplingDecision.Drop`) devuelven un `Span` que no registra datos pero porta un `SpanContext` válido, de modo que las cabeceras `traceparent` salientes preserven la continuidad de la traza.
-- `Span.clone()` comparte el mismo estado de grabación y finalización. `context()` e `is_recording()` son libres de bloqueos.
+- `Span.clone()` comparte el mismo estado de grabación y finalización, y `Span` implementa `Display` y `Debug`. `context()` e `is_recording()` son libres de bloqueos.
 - Los topes se aplican silenciosamente: `ATTRIBUTE_COUNT_LIMIT` (128), `SPAN_EVENT_LIMIT` (128), `SPAN_LINK_LIMIT` (128).
 - `end()` y `end_at(instant)` son idempotentes: la primera llamada sella el span bajo cerrojo y libera el cerrojo antes de entregar un `SpanData` inmutable al procesador. Las mutaciones y llamadas posteriores a `end()` son operaciones nulas.
 - `SpanData` expone descriptores de acceso en propiedad para `name()`, `context()`, `parent_span_id()`, `kind()`, `start_time()`, `start_system_time()`, `end_time()`, `duration()`, `end_system_time()`, `attributes()`, `events()`, `links()`, `status()`, `resource()`, `instrumentation_scope()` e `instrumentation_version()`.
@@ -403,10 +404,10 @@ fn main() {
 | Método | Firma | Comportamiento |
 | --- | --- | --- |
 | `new` | `fn(name: Text, version: Text) -> TracingTracer` | Resuelve un `TracerHandle` con nombre desde el proveedor global con una pila vacía de spans abiertos |
-| `start_span` | `fn(&mut self, name: Text) -> Span` | Inicia un span emparentado automáticamente con el span abierto más interno (o una raíz nueva si la pila está vacía) y lo apila en la pila LIFO |
-| `end_span` | `fn(&mut self, span: Span)` | Llama a `span.end()` y retira la entrada de pila más interna que coincida con `span.context().span_id()` (los cierres fuera de orden dejan abiertos los spans internos) |
-| `add_attribute` | `fn(&mut self, key: Text, value: Text)` | Establece un atributo `Text` en el span abierto más interno |
-| `add_event` | `fn(&mut self, name: Text)` | Añade un evento con marca de tiempo al span abierto más interno |
+| `start_span` | `fn(&self, name: Text) -> Span` | Inicia un span emparentado automáticamente con el span abierto más interno (o una raíz nueva si la pila está vacía) y lo apila en la pila LIFO con mutabilidad interior |
+| `end_span` | `fn(&self, span: Span)` | Llama a `span.end()` y retira la entrada de pila más interna que coincida con `span.context().span_id()` (los cierres fuera de orden dejan abiertos los spans internos) |
+| `add_attribute` | `fn(&self, key: Text, value: Text)` | Establece un atributo `Text` en el span abierto más interno |
+| `add_event` | `fn(&self, name: Text)` | Añade un evento con marca de tiempo al span abierto más interno |
 | `current_trace_id` | `fn(&self) -> Maybe<Text>` | Devuelve el identificador W3C de traza de 32 dígitos hexadecimales del span abierto más interno, o `Maybe.None` |
 
 ## Límites y presupuestos de rendimiento {#limits-and-performance-budgets}

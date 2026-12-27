@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal 是代码树中最薄弱的模块——整数接收器上的取反（negation）未能分派，其下游的失败均由此引发。bigint 已完整实现。"
 locale: "zh"
 canonicalId: "stdlib/text"
-canonicalSha256: "7869f8849c9e2082"
+canonicalSha256: "144ee718cd197243"
 slug: "/zh/docs/stdlib/text"
 ---
 
@@ -194,13 +194,13 @@ for _ in hay.matches(&"bc") { … }  // 循环体执行零次
 `Lines.next` 返回 `Maybe<Text>`。每一行都是一次全新的分配，因此按行切分大文件会带来等同于整文件体积的额外开销。
 接收器 `&self` 在迭代器的生命周期内保持借用状态；拥有所有权的是产出的**元素**。
 
-上述全部四个迭代器类型均实现了 `Iterator`、`IntoIterator` 与 `FusedIterator`。
+四个核心迭代器类型（`Chars`、`ByteIter`、`CharIndices`、`Lines`）均实现了 `Iterator`、`IntoIterator` 与 `FusedIterator`；`TextMatches` 和 `TextMatchIndices` 实现了 `Iterator` 与 `IntoIterator`。
 
 ### 切片 {#slicing}
 
 ```verum
 s.slice(start_byte, end_byte) -> Text          // 字节范围
-s.substring(start_char, end_char) -> Text      // 字符范围
+s.substring(start_byte, end_byte) -> Text      // 字节范围（委托给 slice）
 s.split_at(mid: Int) -> (Text, Text)           // 字节切分
 ```
 
@@ -387,10 +387,9 @@ s.encode_utf16() -> List<Int>
 `to_float()` 在跳过前导空白后读取一个十进制前缀。例如，
 `"  +.75tail".to_float()` 返回 `0.75`。相同的输入在 `parse_float()` 中会返回 `ParseError`。
 
-所有基础类型均实现了 `FromStr`：`Int`、`Int8`、`Int16`、
-`Int32`、`Int64`、`Int128`、`UInt8`、`UInt16`、`UInt32`、`UInt64`、
-`UInt128`、`ISize`、`USize`、`Float`、`Float32`、`Float64`、`Bool`
-以及 `Text` 本身。
+已为 `Int`、`Int8`、`Int16`、`Int32`、`Int128`、`UInt8`、`UInt16`、
+`UInt32`、`UInt64`、`UInt128`、`Float`、`Float32`、`Bool`
+以及 `Text` 本身实现了 `FromStr`。
 
 ### 增量构建 {#building-incremental}
 
@@ -406,7 +405,7 @@ s += "!";                                      // 通过 AddAssign
 
 ### 常见陷阱 {#pitfalls}
 
-- **字节索引 ≠ 字符索引** —— `s.find("…") -> Maybe<Int>` 返回字节偏移量。
+- **字节索引 ≠ 字符索引** —— `s.find(&"…") -> Maybe<Int>` 返回字节偏移量。
   按字符偏移量切片需要使用 `byte_index_of_char` 或 `char_indices()`。
 - **字面量存储是共享的** —— `truncate` 在缩短由字面量支持的文本值之前会创建拥有所有权的存储。
   它会保持 UTF-8 字符边界并拒绝负长度。`clear` 使用相同的截断操作。
@@ -415,9 +414,9 @@ s += "!";                                      // 通过 AddAssign
 ### 错误类型 {#error-types}
 
 ```verum
-public type Utf8Error  is { valid_up_to: Int };       // 实现 Display、Debug、Eq
-public type Utf16Error is { index: Int };             // 实现 Display、Debug、Eq
-public type ParseError is { message: Text };          // 实现 Display、Debug、Eq
+public type Utf8Error  is { public valid_up_to: Int }; // 实现 Display、Debug、Eq
+public type Utf16Error is { index: Int };              // 实现 Display、Debug、Eq
+public type ParseError is { public message: Text };    // 实现 Display、Debug、Eq
 ```
 
 ---
@@ -579,7 +578,7 @@ f"{name:.5}"       // 截断为 5 个字符
 ### `WriteError` 与 `WriteErrorKind` {#writeerror-writeerrorkind}
 
 ```verum
-public type WriteError      is { kind: WriteErrorKind };
+public type WriteError      is { public kind: WriteErrorKind };
 public type WriteErrorKind  is Io | BufferFull | Encoding;
 
 implement WriteError {
@@ -602,13 +601,13 @@ public type Sign is Minus | Plus | Space;                 // 默认 Minus
 
 ```verum
 public type FormatSpec is {
-    fill: Char,
-    align: TextAlignment,
-    sign: Sign,
-    width: Maybe<Int>,
-    precision: Maybe<Int>,
-    alternate: Bool,
-    format_type: Maybe<Char>,
+    public fill: Char,
+    public align: TextAlignment,
+    public sign: Sign,
+    public width: Maybe<Int>,
+    public precision: Maybe<Int>,
+    public alternate: Bool,
+    public format_type: Maybe<Char>,
 };
 ```
 
@@ -840,6 +839,7 @@ TextBuilder.default()                      -> TextBuilder
 
 b.push(text: &Text)                        // &mut self
 b.push_char(ch: Char)
+b.push_byte(b: Byte)
 b.push_line(text: &Text)                   // 追加 text + '\n'
 b.clear()
 b.len()       -> Int
@@ -895,10 +895,10 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 | 模块 | 类型 | 用途 |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | 定点数（标度 0..=18，64 位有符号 `Int` 尾数）。PG `NUMERIC` 编解码器。适用于金融计算。 |
-| `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | 任意精度有符号整数（以 `10^9` 为基数的分块，小端序）。 |
-| `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | 采用 `BigInt` 尾数的 `Decimal` 姊妹类型。标度最高支持 1024。 |
-| `rational` | `Rational { numerator: BigInt, denominator: BigInt }` | 以规范约分形式表示的精确有理数算术（欧几里得 GCD）。 |
+| `decimal` | `Decimal` *(私有字段 `coefficient`、`scale`)* | 定点数（标度 0..=18，64 位有符号 `Int` 尾数）。PG `NUMERIC` 编解码器。适用于金融计算。 |
+| `bigint` | `BigInt { public sign: Bool, public digits: List<Int> }` | 任意精度有符号整数（以 `10^9` 为基数的分块，小端序）。 |
+| `bigdecimal` | `BigDecimal` *(私有字段 `coefficient`、`scale`)* | 采用 `BigInt` 尾数的 `Decimal` 姊妹类型。标度最高支持 1024。 |
+| `rational` | `Rational` *(私有字段 `numerator`、`denominator`)* | 以规范约分形式表示的精确有理数算术（欧几里得 GCD）。 |
 | `modular` | （自由函数） | `gcd`、`lcm`、`ext_gcd`、`mod_pow`、`mod_inverse`、`mod_sqrt`、`is_probable_prime`、`crt`、`crt2` |
 
 `core.text.numeric` 跨模块的标准协议覆盖情况：
