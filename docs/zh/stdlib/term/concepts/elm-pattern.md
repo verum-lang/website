@@ -4,7 +4,7 @@ title: "Elm 模式"
 description: "Verum 中的 Model / update / view / subscriptions，具备完整的异步集成。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "cf672666cc106a4d"
+canonicalSha256: "10fa04c203d618ba"
 slug: "/zh/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "core.term.app 中 Model / Command / Subscription 架构的概念指南；core-tests/term/app/command 为 stable 且 core-tests/term/app/accessibility 为 complete，而完整事件循环与提示框在 INVENTORY.md 中仍处于 unverified 状态。"
@@ -39,9 +39,9 @@ flowchart LR
 mount core.term.app.command.{Command, none, quit};
 
 type CounterMsg is Inc | Dec | Quit;
-type Counter is { value: Int };
+type ElmCounter is { value: Int };
 
-implement Counter {
+implement ElmCounter {
     fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
         match msg {
             CounterMsg.Inc => { self.value += 1; none() }
@@ -52,7 +52,7 @@ implement Counter {
 }
 
 fn main() {
-    let mut app = Counter { value: 0 };
+    let mut app = ElmCounter { value: 0 };
     assert(app.update(CounterMsg.Inc).is_noop());
     assert(app.update(CounterMsg.Inc).is_noop());
     assert(app.update(CounterMsg.Dec).is_noop());

@@ -4,7 +4,7 @@ title: Mẫu kiến trúc Elm
 description: "Model / update / view / subscriptions trong Verum, với tích hợp bất đồng bộ đầy đủ."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "cf672666cc106a4d"
+canonicalSha256: "10fa04c203d618ba"
 slug: "/vi/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Hướng dẫn khái niệm về kiến trúc Model / Command / Subscription của core.term.app; core-tests/term/app/command ở mức stable và core-tests/term/app/accessibility đã complete, trong khi vòng lặp sự kiện đầy đủ và prompts vẫn ở trạng thái unverified trong INVENTORY.md."
@@ -40,9 +40,9 @@ flowchart LR
 mount core.term.app.command.{Command, none, quit};
 
 type CounterMsg is Inc | Dec | Quit;
-type Counter is { value: Int };
+type ElmCounter is { value: Int };
 
-implement Counter {
+implement ElmCounter {
     fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
         match msg {
             CounterMsg.Inc => { self.value += 1; none() }
@@ -53,7 +53,7 @@ implement Counter {
 }
 
 fn main() {
-    let mut app = Counter { value: 0 };
+    let mut app = ElmCounter { value: 0 };
     assert(app.update(CounterMsg.Inc).is_noop());
     assert(app.update(CounterMsg.Inc).is_noop());
     assert(app.update(CounterMsg.Dec).is_noop());

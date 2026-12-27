@@ -4,7 +4,7 @@ title: El patrón Elm
 description: Model / update / view / subscriptions en Verum, con integración asíncrona completa.
 locale: "es"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "cf672666cc106a4d"
+canonicalSha256: "10fa04c203d618ba"
 slug: "/es/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Guía conceptual sobre la arquitectura Model / Command / Subscription de core.term.app; core-tests/term/app/command es stable y core-tests/term/app/accessibility es complete, mientras que el bucle de eventos completo y los avisos interactivos permanecen unverified en INVENTORY.md."
@@ -45,9 +45,9 @@ Ejecute una máquina de estados pura `update` de TEA directamente en `main()` y 
 mount core.term.app.command.{Command, none, quit};
 
 type CounterMsg is Inc | Dec | Quit;
-type Counter is { value: Int };
+type ElmCounter is { value: Int };
 
-implement Counter {
+implement ElmCounter {
     fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
         match msg {
             CounterMsg.Inc => { self.value += 1; none() }
@@ -58,7 +58,7 @@ implement Counter {
 }
 
 fn main() {
-    let mut app = Counter { value: 0 };
+    let mut app = ElmCounter { value: 0 };
     assert(app.update(CounterMsg.Inc).is_noop());
     assert(app.update(CounterMsg.Inc).is_noop());
     assert(app.update(CounterMsg.Dec).is_noop());
