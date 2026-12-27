@@ -1,4 +1,5 @@
 ---
+sidebar_position: 42
 title: core.database.postgres — pure-Verum PostgreSQL driver
 description: Pure-Verum implementation of the PostgreSQL v3 wire protocol — no libpq, no FFI shim. Affine transactions, query cancellation, LISTEN/NOTIFY, COPY streaming, SCRAM-SHA-256 auth, extended protocol with prepared-statement cache.
 status: partial

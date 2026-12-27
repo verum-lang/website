@@ -1,11 +1,12 @@
 ---
+sidebar_position: 39
 title: core.net.proxy — Boîte à outils de mandataire inverse L7
 description: "Pools de connexions amont, contrôles d’intégrité actifs, répartiteurs de charge (round-robin, aléatoire, moindre nombre de connexions pondéré), disjoncteurs de style Hystrix, couches de réessai avec budgets et limiteurs de débit à jetons, à seau percé ou à fenêtre glissante."
 status: partial
 status_detail: "Les suites umbrella, load-balancer, rate-limiter et upstream-pool sont en régression uniquement sous l’interpréteur ; les suites circuit-breaker, health-check et retry bénéficient d’une couverture partielle en attente d’horloge en direct et de montages de transport amont."
 locale: "fr"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "1f1e51058e923168"
+canonicalSha256: "b0fa7b2bda95fde3"
 slug: "/fr/docs/stdlib/proxy"
 ---
 

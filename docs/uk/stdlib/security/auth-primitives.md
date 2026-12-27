@@ -1,11 +1,12 @@
 ---
+sidebar_position: 15
 title: "Примітиви автентифікації"
 description: "JWT, COSE, TOTP/HOTP, хешування паролів (Argon2id та PBKDF2), генерація токенів, HPKE та дерева Меркла"
 status: unverified
 status_detail: "Кільце 5 (domain). core-tests/security/jwt має регресійне покриття інтерпретатора (regression-only); cose, otp, password_hash, token, hpke та merkle залишаються неперевіреними в інвентарі відповідності."
 locale: "uk"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "a052e8644fa1d0cb"
+canonicalSha256: "821230f6b6c6da5b"
 slug: "/uk/docs/stdlib/security/auth-primitives"
 ---
 

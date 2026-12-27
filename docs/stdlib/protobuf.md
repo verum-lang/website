@@ -1,4 +1,5 @@
 ---
+sidebar_position: 36
 title: core.protobuf — Protocol Buffers wire-format codec
 description: Low-level Protocol Buffers wire-format encoder and streaming ProtobufCursor decoder with varint, ZigZag, fixed-width, and bounded length-delimited primitives.
 status: partial

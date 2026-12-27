@@ -1,11 +1,12 @@
 ---
+sidebar_position: 41
 title: "core.database — Framework di database Spindle e SQLite nativo (\"loom\")"
 description: "Spindle — Il framework di database multi-backend unificato di Verum (SQLite, PostgreSQL, MySQL) con protocolli indipendenti dal fornitore, transazioni affini, pooling e il motore SQLite embedded in puro Verum (\"loom\")."
 status: partial
 status_detail: "Anello 5 (domain). I moduli comuni per errori/tipi/migrazioni e alcuni moduli wire e di autenticazione di MySQL/PostgreSQL dispongono di copertura sotto interprete in core-tests/database; il motore SQLite nativo e i percorsi live multi-backend restano parziali o non verificati."
 locale: "it"
 canonicalId: "stdlib/database"
-canonicalSha256: "8cbfafed220b8b9f"
+canonicalSha256: "da46dd241e343729"
 slug: "/it/docs/stdlib/database"
 ---
 

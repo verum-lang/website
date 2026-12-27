@@ -1,11 +1,12 @@
 ---
+sidebar_position: 39
 title: "core.net.proxy — L7 ters vekil sunucu araç takımı"
 description: "Yukarı akış bağlantı havuzları, etkin sağlık denetimleri, yük dengeleyiciler (round-robin, rastgele, ağırlıklı en az bağlantı), Hystrix tarzı devre kesiciler, bütçeli yeniden deneme katmanları ve jetonlu/sızdıran/kayan pencereli hız sınırlayıcılar."
 status: partial
 status_detail: "Şemsiye, yük dengeleyici, hız sınırlayıcı ve yukarı akış havuzu paketleri yorumlayıcı altında regression-only durumundadır; devre kesici, sağlık denetimi ve yeniden deneme paketleri canlı saat ve yukarı akış aktarım fikstürlerini bekleyen kısmi kapsama sahiptir."
 locale: "tr"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "1f1e51058e923168"
+canonicalSha256: "b0fa7b2bda95fde3"
 slug: "/tr/docs/stdlib/proxy"
 ---
 

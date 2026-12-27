@@ -1,11 +1,12 @@
 ---
+sidebar_position: 15
 title: 身份认证原语
 description: "JWT、COSE、TOTP/HOTP、密码哈希（Argon2id 与 PBKDF2）、令牌生成、HPKE 与 Merkle 树"
 status: unverified
 status_detail: "Ring 5（domain）。core-tests/security/jwt 拥有解释器回归覆盖（regression-only）；cose、otp、password_hash、token、hpke 与 merkle 在一致性清单中尚未验证。"
 locale: "zh"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "a052e8644fa1d0cb"
+canonicalSha256: "821230f6b6c6da5b"
 slug: "/zh/docs/stdlib/security/auth-primitives"
 ---
 

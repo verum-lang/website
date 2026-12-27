@@ -1,9 +1,10 @@
 ---
+sidebar_position: 13
 title: Kody diagnostyczne
 description: "Kody diagnostyczne, na które najprawdopodobniej natrafisz, ich znaczenie oraz najczęstsze przyczyny."
 locale: "pl"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "df3695f49576e98c"
+canonicalSha256: "c722ba73d3d60f89"
 slug: "/pl/docs/reference/diagnostics"
 ---
 

@@ -1,11 +1,12 @@
 ---
+sidebar_position: 15
 title: "Auth-Primitive"
 description: "JWT, COSE, TOTP/HOTP, Passwort-Hashing (Argon2id und PBKDF2), Token-Generierung, HPKE und Merkle-Bäume"
 status: unverified
 status_detail: "Ring 5 (domain). core-tests/security/jwt verfügt über Regressionsabdeckung im Interpreter (regression-only); cose, otp, password_hash, token, hpke und merkle sind im Konformitätsinventar weiterhin unverifiziert."
 locale: "de"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "a052e8644fa1d0cb"
+canonicalSha256: "821230f6b6c6da5b"
 slug: "/de/docs/stdlib/security/auth-primitives"
 ---
 

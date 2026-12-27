@@ -1,11 +1,12 @@
 ---
+sidebar_position: 36
 title: "core.protobuf — Protocol Buffers tel biçimi kodeği"
 description: "Varint, ZigZag, sabit genişlikli ve sınırlı uzunluk-ayırmalı ilkellerle düşük düzeyli Protocol Buffers tel biçimi kodlayıcısı ve akışlı ProtobufCursor çözücüsü."
 status: partial
 status_detail: "core-tests/protobuf/wire yorumlayıcı altında stable durumundadır ve core-tests/protobuf/error regression-only kapsama sahiptir; tam yerel AOT denkliği izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "71f073d5a2f046ca"
+canonicalSha256: "a4f064740f3754ac"
 slug: "/tr/docs/stdlib/protobuf"
 ---
 

@@ -1,11 +1,12 @@
 ---
+sidebar_position: 44
 title: "core.tracing — truy vết phân tán (tương thích OpenTelemetry)"
 description: "Định danh tương thích OpenTelemetry, ngữ cảnh span, span trực tiếp, bộ lấy mẫu, bộ xử lý, bộ xuất (noop, stdout, in-memory, file), truyền lan W3C Trace Context và nhà cung cấp ngữ cảnh TracingTracer."
 status: partial
 status_detail: "Bộ kiểm thử tuân thủ trên trình thông dịch đạt yêu cầu đối với định danh, thuộc tính, ngữ cảnh, tài nguyên, span, bộ lấy mẫu, bộ xuất, bộ xử lý và đường ống phân phối đầu-cuối. Các giai đoạn đối tượng giao thức tùy chỉnh, đường dẫn runtime của batch-worker và tương đương AOT mã gốc đầy đủ vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "a1280cac3934a1b9"
+canonicalSha256: "979e6a0247d478d9"
 slug: "/vi/docs/stdlib/tracing"
 ---
 
@@ -305,11 +306,11 @@ mount core.context.standard.Tracer;
 
 fn process_order(order_id: Text) using [Tracer] {
     let span = Tracer.start_span("process_order");
-    defer Tracer.end_span(span);
 
     Tracer.add_attribute("order.id", order_id);
     Tracer.add_event("order.validated");
     let _tid: Maybe<Text> = Tracer.current_trace_id();
+    Tracer.end_span(span.clone());
 }
 
 fn main() {

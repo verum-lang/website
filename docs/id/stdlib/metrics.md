@@ -1,11 +1,12 @@
 ---
+sidebar_position: 45
 title: "core.metrics — Instrumentasi yang kompatibel dengan Prometheus dan OTel"
 description: "Primitif Counter, UpDownCounter, Gauge, dan Histogram bebas-kunci, snapshot Registry berkardinalitas-terbatas, AtomicF64, penyandian format teks Prometheus (0.0.4), protokol MetricsExporter yang dapat dipasang-lepas, serta meter laju EWMA bergaya Dropwizard."
 status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus untuk core.metrics.ewma (stable), mencakup core.metrics.label (regression-only), serta mencakup sebagian core.metrics.histogram dan core.metrics.value; registri, pengekspor, instrumen, dan penyandian teks Prometheus masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "d70ba15d90ca29f3"
+canonicalSha256: "c6ae9429c854baa6"
 slug: "/id/docs/stdlib/metrics"
 ---
 

@@ -1,11 +1,12 @@
 ---
+sidebar_position: 38
 title: "Стек QUIC, HTTP/3 і TLS 1.3"
 description: "Огляд стека транспорту QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) і HTTP/3 (RFC 9114) + QPACK (RFC 9204) на чистому Verum."
 status: partial
 status_detail: "Мережеві кодеки та скінченні автомати TLS 1.3, QUIC v1 і HTTP/3/QPACK на чистому Verum реалізовано в core.net.{tls13, quic, h3, http3}; відповідність охоплює від стабільних підмодулів мережевих констант і кодеків до регресійного та часткового покриття часу виконання."
 locale: "uk"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "49d12acadbae69d6"
+canonicalSha256: "12765391402ce82b"
 slug: "/uk/docs/stdlib/quic-http3"
 ---
 

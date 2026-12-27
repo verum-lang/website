@@ -1,11 +1,12 @@
 ---
+sidebar_position: 38
 title: "QUIC、HTTP/3、および TLS 1.3 スタック"
 description: "純粋 Verum による QUIC v1 (RFC 9000/9001/9002)、TLS 1.3 (RFC 8446)、および HTTP/3 (RFC 9114) + QPACK (RFC 9204) トランスポートスタックの概要。"
 status: partial
 status_detail: "純粋 Verum による TLS 1.3、QUIC v1、および HTTP/3/QPACK のワイヤコーデックおよびステートマシンは core.net.{tls13, quic, h3, http3} にわたって実装されています。適合性は stable なワイヤ定数／コーデックサブモジュールから regression-only および partial なランタイムカバレッジにまたがります。"
 locale: "ja"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "49d12acadbae69d6"
+canonicalSha256: "12765391402ce82b"
 slug: "/ja/docs/stdlib/quic-http3"
 ---
 

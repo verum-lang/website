@@ -1,11 +1,12 @@
 ---
+sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "純粋 Verum による HTTP/2 ワイヤプロトコル（フレーム層、SETTINGS、ストリーム FSM）および HPACK ヘッダ圧縮（静的/動的テーブル、Huffman、リテラル形式）。あらゆる HTTP/2 クライアント、サーバー、またはプロキシの基盤となります。"
 status: partial
 status_detail: "HPACK、静的テーブル、エラーコード、およびストリーム FSM のスイートはインタプリタ上で stable です。フレームペイロードのデコードは partial であり、アンブレラの統合スイートは regression-only です。"
 locale: "ja"
 canonicalId: "stdlib/http2"
-canonicalSha256: "56ef8d26e0eb4f94"
+canonicalSha256: "881706d3cc76697a"
 slug: "/ja/docs/stdlib/http2"
 ---
 

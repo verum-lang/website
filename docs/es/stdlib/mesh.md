@@ -1,11 +1,12 @@
 ---
+sidebar_position: 40
 title: mesh
 description: "Integración de malla de servicios en Verum puro: Envoy xDS v3 Aggregated Discovery Service (SotW y Delta) sobre HTTP/2 + protobuf, y cliente REST de Kubernetes + CRDs Gateway API v1 sobre HTTP/1.1 + TLS + JSON."
 status: partial
 status_detail: "Las pruebas unitarias de datos puros cubren las enumeraciones de recursos Envoy xDS y los ADTs Gateway/HTTPRoute de Kubernetes bajo el intérprete. xds/error, xds/types y k8s/config siguen siendo parciales, y los flujos activos de cliente gRPC/HTTP mantienen suites sin verificar."
 locale: "es"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "c158166c0c419dd5"
+canonicalSha256: "2275823fd712b162"
 slug: "/es/docs/stdlib/mesh"
 ---
 

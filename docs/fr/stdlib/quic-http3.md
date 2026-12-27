@@ -1,11 +1,12 @@
 ---
+sidebar_position: 38
 title: "Pile QUIC, HTTP/3 et TLS 1.3"
 description: "Présentation de la pile de transport en Verum pur : QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) et HTTP/3 (RFC 9114) + QPACK (RFC 9204)."
 status: partial
 status_detail: "Les codecs filaires et machines à états TLS 1.3, QUIC v1 et HTTP/3/QPACK en Verum pur sont implémentés dans core.net.{tls13, quic, h3, http3} ; la conformité s’étend de sous-modules de constantes/codecs stables à une couverture regression-only et partielle à l’exécution."
 locale: "fr"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "49d12acadbae69d6"
+canonicalSha256: "12765391402ce82b"
 slug: "/fr/docs/stdlib/quic-http3"
 ---
 

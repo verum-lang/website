@@ -1,11 +1,12 @@
 ---
+sidebar_position: 39
 title: "core.net.proxy — L7 리버스 프록시 툴킷"
 description: "업스트림 연결 풀, 능동 헬스 체크, 로드 밸런서(라운드 로빈, 랜덤, 가중 최소 연결), Hystrix 스타일 서킷 브레이커, 예산 기반 재시도 계층 및 토큰/리키/슬라이딩 윈도우 속도 제한기입니다."
 status: partial
 status_detail: "우산 모듈, 로드 밸런서, 속도 제한기 및 업스트림 풀 스위트는 인터프리터에서 회귀 전용(regression-only)으로 실행되며, 서킷 브레이커, 헬스 체크 및 재시도 스위트는 실시간 시계 및 업스트림 전송 픽스처 대기 중으로 부분(partial) 커버리지를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "1f1e51058e923168"
+canonicalSha256: "b0fa7b2bda95fde3"
 slug: "/ko/docs/stdlib/proxy"
 ---
 

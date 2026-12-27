@@ -1,11 +1,12 @@
 ---
+sidebar_position: 15
 title: "Kimlik doğrulama temelleri"
 description: "JWT, COSE, TOTP/HOTP, parola özetleme (Argon2id ve PBKDF2), belirteç üretimi, HPKE ve Merkle ağaçları"
 status: unverified
 status_detail: "Halka 5 (domain). core-tests/security/jwt yorumlayıcı gerileme kapsamına sahiptir (regression-only); cose, otp, password_hash, token, hpke ve merkle uyumluluk envanterinde doğrulanmamış (unverified) durumdadır."
 locale: "tr"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "a052e8644fa1d0cb"
+canonicalSha256: "821230f6b6c6da5b"
 slug: "/tr/docs/stdlib/security/auth-primitives"
 ---
 

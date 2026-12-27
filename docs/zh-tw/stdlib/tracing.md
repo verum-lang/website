@@ -1,11 +1,12 @@
 ---
+sidebar_position: 44
 title: "core.tracing — 分散式追蹤（相容於 OpenTelemetry）"
 description: "相容於 OpenTelemetry 的識別碼、span 上下文、作用中 span、取樣器、處理器、匯出器（noop、stdout、記憶體內、檔案）、W3C Trace Context 傳播，以及 TracingTracer 上下文提供者。"
 status: partial
 status_detail: "識別碼、屬性、上下文、資源、span、取樣器、匯出器、處理器與端對端傳遞管線的直譯器一致性測試套件均已通過。自訂協定物件階段、批次背景工作執行期路徑與完整原生 AOT 對等性仍為部分涵蓋。"
 locale: "zh-tw"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "a1280cac3934a1b9"
+canonicalSha256: "979e6a0247d478d9"
 slug: "/zh-tw/docs/stdlib/tracing"
 ---
 
@@ -305,11 +306,11 @@ mount core.context.standard.Tracer;
 
 fn process_order(order_id: Text) using [Tracer] {
     let span = Tracer.start_span("process_order");
-    defer Tracer.end_span(span);
 
     Tracer.add_attribute("order.id", order_id);
     Tracer.add_event("order.validated");
     let _tid: Maybe<Text> = Tracer.current_trace_id();
+    Tracer.end_span(span.clone());
 }
 
 fn main() {

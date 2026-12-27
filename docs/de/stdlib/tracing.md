@@ -1,11 +1,12 @@
 ---
+sidebar_position: 44
 title: "core.tracing — Verteiltes Tracing (OpenTelemetry-kompatibel)"
 description: "OpenTelemetry-kompatible Identifikatoren, Span-Kontexte, Live-Spans, Sampler, Prozessoren, Exporter (noop, stdout, in-memory, file), W3C-Trace-Context-Propagierung und der Context-Provider TracingTracer."
 status: partial
 status_detail: "Interpreter-Konformitätssuites bestehen für Identifikatoren, Attribute, Kontext, Ressource, Span, Sampler, Exporter, Prozessor und die Ende-zu-Ende-Auslieferungspipeline. Benutzerdefinierte Protokollobjekt-Stufen, Laufzeitpfade des Batch-Workers und vollständige native AOT-Parität bleiben partiell."
 locale: "de"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "a1280cac3934a1b9"
+canonicalSha256: "979e6a0247d478d9"
 slug: "/de/docs/stdlib/tracing"
 ---
 
@@ -402,11 +403,11 @@ mount core.context.standard.Tracer;
 
 fn process_order(order_id: Text) using [Tracer] {
     let span = Tracer.start_span("process_order");
-    defer Tracer.end_span(span);
 
     Tracer.add_attribute("order.id", order_id);
     Tracer.add_event("order.validated");
     let _tid: Maybe<Text> = Tracer.current_trace_id();
+    Tracer.end_span(span.clone());
 }
 
 fn main() {

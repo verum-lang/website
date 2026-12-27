@@ -1,11 +1,12 @@
 ---
+sidebar_position: 44
 title: "core.tracing — dağıtık izleme (OpenTelemetry uyumlu)"
 description: "OpenTelemetry uyumlu tanımlayıcılar, span bağlamları, canlı span'ler, örnekleyiciler, işlemciler, dışa aktarıcılar (noop, stdout, in-memory, file), W3C Trace Context yayılımı ve TracingTracer bağlam sağlayıcısı."
 status: partial
 status_detail: "Tanımlayıcılar, öznitelikler, bağlam, kaynak, span, örnekleyici, dışa aktarıcı, işlemci ve uçtan uca teslimat iş hattı için yorumlayıcı uyumluluk paketleri geçmektedir. Özel protokol nesnesi aşamaları, toplu iş çalışanı çalışma zamanı yolları ve tam yerel AOT eşdeğerliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "a1280cac3934a1b9"
+canonicalSha256: "979e6a0247d478d9"
 slug: "/tr/docs/stdlib/tracing"
 ---
 
@@ -305,11 +306,11 @@ mount core.context.standard.Tracer;
 
 fn process_order(order_id: Text) using [Tracer] {
     let span = Tracer.start_span("process_order");
-    defer Tracer.end_span(span);
 
     Tracer.add_attribute("order.id", order_id);
     Tracer.add_event("order.validated");
     let _tid: Maybe<Text> = Tracer.current_trace_id();
+    Tracer.end_span(span.clone());
 }
 
 fn main() {

@@ -1,11 +1,12 @@
 ---
+sidebar_position: 45
 title: "core.metrics — Đo lường tương thích Prometheus và OTel"
 description: "Các nguyên thủy Counter, UpDownCounter, Gauge và Histogram không khóa, ảnh chụp Registry giới hạn lực lượng nhãn, AtomicF64, mã hóa định dạng văn bản Prometheus (0.0.4), giao thức MetricsExporter có thể cắm ghép và bộ ước lượng tốc độ EWMA kiểu Dropwizard."
 status: partial
 status_detail: "Các kiểm thử tuân thủ dưới trình thông dịch vượt qua đối với core.metrics.ewma (stable), bao phủ core.metrics.label (regression-only) và bao phủ một phần core.metrics.histogram cùng core.metrics.value; registry, exporter, instrument và mã hóa văn bản Prometheus vẫn ở trạng thái chưa xác minh."
 locale: "vi"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "d70ba15d90ca29f3"
+canonicalSha256: "c6ae9429c854baa6"
 slug: "/vi/docs/stdlib/metrics"
 ---
 

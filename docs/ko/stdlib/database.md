@@ -1,11 +1,12 @@
 ---
+sidebar_position: 41
 title: "core.database — Spindle 데이터베이스 프레임워크 및 네이티브 SQLite(\"loom\")"
 description: "Spindle — 벤더 중립 프로토콜, 아핀(affine) 트랜잭션, 커넥션 풀링, 그리고 순수 Verum 임베디드 SQLite 엔진(\"loom\")을 갖춘 Verum의 통합 다중 백엔드 데이터베이스 프레임워크(SQLite, PostgreSQL, MySQL)입니다."
 status: partial
 status_detail: "Ring 5 (도메인). 공통 오류/타입/마이그레이션 및 일부 MySQL/PostgreSQL 와이어·인증 모듈은 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 네이티브 SQLite 엔진과 라이브 다중 백엔드 경로는 부분적이거나 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/database"
-canonicalSha256: "8cbfafed220b8b9f"
+canonicalSha256: "da46dd241e343729"
 slug: "/ko/docs/stdlib/database"
 ---
 

@@ -1,11 +1,12 @@
 ---
+sidebar_position: 40
 title: mesh
 description: "Service-Mesh-Integration in reinem Verum — Envoy-xDS-v3-Aggregated-Discovery-Service (SotW und Delta) über HTTP/2 + Protobuf sowie Kubernetes-REST- und Gateway-API-v1-CRD-Client über HTTP/1.1 + TLS + JSON."
 status: partial
 status_detail: "Reine Daten-Unit-Tests decken Envoy-xDS-Ressourcen-Enums und Kubernetes-Gateway-/HTTPRoute-ADTs unter dem Interpreter ab. xds/error, xds/types und k8s/config bleiben partiell, und Live-gRPC-/HTTP-Client-Streams besitzen unverifizierte Suiten."
 locale: "de"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "c158166c0c419dd5"
+canonicalSha256: "2275823fd712b162"
 slug: "/de/docs/stdlib/mesh"
 ---
 

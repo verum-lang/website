@@ -1,4 +1,5 @@
 ---
+sidebar_position: 13
 title: Diagnostic codes
 description: The diagnostic codes you are most likely to meet, what they mean, and what usually causes them.
 ---

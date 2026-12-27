@@ -1,9 +1,10 @@
 ---
+sidebar_position: 13
 title: "診斷碼"
 description: "最常遇到的編譯器診斷碼、其含義以及常見成因。"
 locale: "zh-tw"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "df3695f49576e98c"
+canonicalSha256: "c722ba73d3d60f89"
 slug: "/zh-tw/docs/reference/diagnostics"
 ---
 

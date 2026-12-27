@@ -1,9 +1,10 @@
 ---
+sidebar_position: 13
 title: 诊断代码
 description: 您最常遇到的诊断代码、它们的含义以及通常的触发原因。
 locale: "zh"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "df3695f49576e98c"
+canonicalSha256: "c722ba73d3d60f89"
 slug: "/zh/docs/reference/diagnostics"
 ---
 

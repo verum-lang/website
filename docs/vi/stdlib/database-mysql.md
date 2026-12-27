@@ -1,11 +1,12 @@
 ---
+sidebar_position: 43
 title: "core.database.mysql — trình điều khiển MySQL 8 thuần Verum"
 description: "Triển khai thuần Verum cho giao thức nhị phân MySQL 8 — không dùng libmysqlclient, không lớp đệm FFI. Giao dịch affine, câu lệnh chuẩn bị trước COM_STMT_PREPARE/EXECUTE, xác thực caching_sha2_password, đại số tập hợp GTID và truyền luồng binlog CDC."
 status: partial
 status_detail: "Ring 5 (miền ứng dụng). caching_sha2_password và khung/kiểu truyền dẫn có độ bao phủ trình thông dịch trong core-tests/database/mysql; pool bất đồng bộ, JSON nhị phân, câu lệnh chuẩn bị định kiểu và các đường dẫn mạng trực tiếp vẫn ở trạng thái chưa xác minh trong bảng kiểm kê."
 locale: "vi"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "4869f338890d1fc9"
+canonicalSha256: "f2ac671080f4d4cc"
 slug: "/vi/docs/stdlib/database-mysql"
 ---
 

@@ -1,11 +1,12 @@
 ---
+sidebar_position: 38
 title: "Stos QUIC, HTTP/3 i TLS 1.3"
 description: "Przegląd stosu transportowego w czystym Verum: QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) oraz HTTP/3 (RFC 9114) + QPACK (RFC 9204)."
 status: partial
 status_detail: "Kodeki sieciowe i maszyny stanowe TLS 1.3, QUIC v1 oraz HTTP/3/QPACK w czystym Verum są zaimplementowane w core.net.{tls13, quic, h3, http3}; zgodność obejmuje od stabilnych podmodułów stałych sieciowych/kodeków po pokrycie regression-only i częściowe w czasie wykonania."
 locale: "pl"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "49d12acadbae69d6"
+canonicalSha256: "12765391402ce82b"
 slug: "/pl/docs/stdlib/quic-http3"
 ---
 

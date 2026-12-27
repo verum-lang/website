@@ -1,11 +1,12 @@
 ---
+sidebar_position: 44
 title: "core.tracing — 分散トレーシング（OpenTelemetry 互換）"
 description: "OpenTelemetry 互換の識別子、スパンコンテキスト、ライブスパン、サンプラー、プロセッサ、エクスポーター（noop、stdout、in-memory、file）、W3C Trace Context 伝播、および TracingTracer コンテキストプロバイダ。"
 status: partial
 status_detail: "識別子、属性、コンテキスト、リソース、スパン、サンプラー、エクスポーター、プロセッサ、およびエンドツーエンド配信パイプラインについてインタプリタ適合性スイートがパスしています。カスタムプロトコルオブジェクトステージ、バッチワーカー実行時パス、および完全なネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "a1280cac3934a1b9"
+canonicalSha256: "979e6a0247d478d9"
 slug: "/ja/docs/stdlib/tracing"
 ---
 
@@ -305,11 +306,11 @@ mount core.context.standard.Tracer;
 
 fn process_order(order_id: Text) using [Tracer] {
     let span = Tracer.start_span("process_order");
-    defer Tracer.end_span(span);
 
     Tracer.add_attribute("order.id", order_id);
     Tracer.add_event("order.validated");
     let _tid: Maybe<Text> = Tracer.current_trace_id();
+    Tracer.end_span(span.clone());
 }
 
 fn main() {

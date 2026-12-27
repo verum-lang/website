@@ -1,11 +1,12 @@
 ---
+sidebar_position: 40
 title: mesh
 description: Integrasi service-mesh Verum murni — Envoy xDS v3 Aggregated Discovery Service (SotW dan Delta) melalui HTTP/2 + protobuf, serta klien REST Kubernetes + Gateway API v1 CRD melalui HTTP/1.1 + TLS + JSON.
 status: partial
 status_detail: "Pengujian unit data-murni mencakup enum sumber daya Envoy xDS dan ADT Gateway/HTTPRoute Kubernetes di bawah interpreter. xds/error, xds/types, dan k8s/config masih bersifat parsial, sementara aliran klien gRPC/HTTP langsung masih memiliki rangkaian yang belum terverifikasi."
 locale: "id"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "c158166c0c419dd5"
+canonicalSha256: "2275823fd712b162"
 slug: "/id/docs/stdlib/mesh"
 ---
 

@@ -1,11 +1,12 @@
 ---
+sidebar_position: 43
 title: core.database.mysql — MySQL-8-Treiber in reinem Verum
 description: "Implementierung des MySQL-8-Binärprotokolls in reinem Verum — kein libmysqlclient, kein FFI-Shim. Affine Transaktionen, vorbereitete Anweisungen über COM_STMT_PREPARE/EXECUTE, caching_sha2_password-Authentifizierung, GTID-Mengenalgebra und Binlog-CDC-Streaming."
 status: partial
 status_detail: "Ring 5 (Domain). caching_sha2_password sowie Wire-Frames und -Typen verfügen über Interpreter-Abdeckung in core-tests/database/mysql; Async-Pool, binäres JSON, typisierte vorbereitete Anweisungen und Live-Netzwerkpfade sind im Inventar noch nicht verifiziert."
 locale: "de"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "4869f338890d1fc9"
+canonicalSha256: "f2ac671080f4d4cc"
 slug: "/de/docs/stdlib/database-mysql"
 ---
 

@@ -1,11 +1,12 @@
 ---
+sidebar_position: 40
 title: mesh
 description: "純 Verum 服務網格整合 — 透過 HTTP/2 + protobuf 的 Envoy xDS v3 Aggregated Discovery Service（SotW 與 Delta），以及透過 HTTP/1.1 + TLS + JSON 的 Kubernetes REST 與 Gateway API v1 CRD 用戶端。"
 status: partial
 status_detail: "純資料單元測試在直譯器下涵蓋了 Envoy xDS 資源列舉與 Kubernetes Gateway/HTTPRoute ADT。xds/error、xds/types 與 k8s/config 仍為部分涵蓋，而即時 gRPC/HTTP 用戶端串流仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "c158166c0c419dd5"
+canonicalSha256: "2275823fd712b162"
 slug: "/zh-tw/docs/stdlib/mesh"
 ---
 

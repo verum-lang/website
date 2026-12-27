@@ -1,9 +1,10 @@
 ---
+sidebar_position: 13
 title: Codes de diagnostic
 description: Les codes de diagnostic que vous êtes le plus susceptible de rencontrer, leur signification et leurs causes habituelles.
 locale: "fr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "df3695f49576e98c"
+canonicalSha256: "c722ba73d3d60f89"
 slug: "/fr/docs/reference/diagnostics"
 ---
 

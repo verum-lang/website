@@ -1,11 +1,12 @@
 ---
+sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "Protocollo wire HTTP/2 in puro Verum (livello frame, SETTINGS, FSM degli stream) e compressione delle intestazioni HPACK (tabelle statiche e dinamiche, Huffman, forme letterali). Il substrato per qualsiasi client, server o proxy HTTP/2."
 status: partial
 status_detail: "Le suite HPACK, tabella statica, codici di errore e FSM degli stream sono stabili nell'interprete; la decodifica del payload dei frame è parziale e la suite di integrazione ombrello è regression-only."
 locale: "it"
 canonicalId: "stdlib/http2"
-canonicalSha256: "56ef8d26e0eb4f94"
+canonicalSha256: "881706d3cc76697a"
 slug: "/it/docs/stdlib/http2"
 ---
 

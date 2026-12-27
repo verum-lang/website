@@ -1,11 +1,12 @@
 ---
+sidebar_position: 40
 title: mesh
 description: "Tích hợp lưới dịch vụ thuần Verum — Envoy xDS v3 Aggregated Discovery Service (SotW và Delta) qua HTTP/2 + protobuf, và máy khách Kubernetes REST + Gateway API v1 CRD qua HTTP/1.1 + TLS + JSON."
 status: partial
 status_detail: "Các bài kiểm thử đơn vị dữ liệu thuần bao phủ enum tài nguyên Envoy xDS và ADT Gateway/HTTPRoute của Kubernetes dưới trình thông dịch. xds/error, xds/types và k8s/config vẫn ở mức một phần, còn các luồng máy khách gRPC/HTTP trực tiếp mang các bộ kiểm thử chưa được kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "c158166c0c419dd5"
+canonicalSha256: "2275823fd712b162"
 slug: "/vi/docs/stdlib/mesh"
 ---
 

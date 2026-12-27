@@ -1,11 +1,12 @@
 ---
+sidebar_position: 35
 title: "core.compress — кодеки сжатия"
 description: "Кодеки Gzip, чистый DEFLATE, zlib, Brotli, Zstd (со словарями) и LZ4 на чистом Verum с ограниченным декодированием, защитой от декомпрессионных бомб и диспетчеризацией алгоритмов во время выполнения."
 status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят для mod_gzip, mod_lz4, mod_brotli и mod_zstd (stable) и покрывают интерфейс диспетчеризации верхнего уровня Algorithm и CompressError в core-tests/compress/mod (regression-only); полный паритет нативного AOT продолжает отслеживаться."
 locale: "ru"
 canonicalId: "stdlib/compress"
-canonicalSha256: "6078448ab7bcf297"
+canonicalSha256: "a561ab09d4972e20"
 slug: "/ru/docs/stdlib/compress"
 ---
 

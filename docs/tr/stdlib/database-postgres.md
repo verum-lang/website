@@ -1,11 +1,12 @@
 ---
+sidebar_position: 42
 title: "core.database.postgres — saf Verum PostgreSQL sürücüsü"
 description: "PostgreSQL v3 iletim protokolünün saf Verum gerçekleştirimi — libpq yok, FFI ara katmanı yok. Afin işlemler, sorgu iptali, LISTEN/NOTIFY, COPY akışı, SCRAM-SHA-256 kimlik doğrulaması, hazırlıklı deyim önbellekli genişletilmiş protokol."
 status: partial
 status_detail: "Halka 5 (domain). SCRAM-SHA-256, core-tests/database/postgres/auth/scram içinde gerileme kapsamına sahiptir; iletim, havuz, çoğaltma ve geçiş paketleri envanterde doğrulanmamış (unverified) kalırken düz metin yorumlayıcı sorgu/kimlik doğrulama akışları ayrı olarak doğrulanmıştır."
 locale: "tr"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "1565ceffe6cc0701"
+canonicalSha256: "074db2d9a264c86a"
 slug: "/tr/docs/stdlib/database-postgres"
 ---
 

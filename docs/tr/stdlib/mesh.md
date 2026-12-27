@@ -1,11 +1,12 @@
 ---
+sidebar_position: 40
 title: mesh
 description: "Saf Verum servis ağı entegrasyonu — HTTP/2 + protobuf üzerinde Envoy xDS v3 Aggregated Discovery Service (SotW ve Delta) ve HTTP/1.1 + TLS + JSON üzerinde Kubernetes REST + Gateway API v1 CRD istemcisi."
 status: partial
 status_detail: "Saf veri birim testleri yorumlayıcı altında Envoy xDS kaynak numaralandırmalarını ve Kubernetes Gateway/HTTPRoute ADT'lerini kapsar. xds/error, xds/types ve k8s/config kısmi kalır; canlı gRPC/HTTP istemci akışları doğrulanmamış paketler taşır."
 locale: "tr"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "c158166c0c419dd5"
+canonicalSha256: "2275823fd712b162"
 slug: "/tr/docs/stdlib/mesh"
 ---
 

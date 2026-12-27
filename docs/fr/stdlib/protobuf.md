@@ -1,11 +1,12 @@
 ---
+sidebar_position: 36
 title: "core.protobuf — Codec du format filaire Protocol Buffers"
 description: "Encodeur bas niveau pour le format filaire Protocol Buffers et décodeur en flux ProtobufCursor avec varint, ZigZag, largeur fixe et primitives bornées délimitées par longueur."
 status: partial
 status_detail: "core-tests/protobuf/wire est stable sous l'interpréteur et core-tests/protobuf/error dispose d'une couverture regression-only ; la parité AOT native complète reste suivie."
 locale: "fr"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "71f073d5a2f046ca"
+canonicalSha256: "a4f064740f3754ac"
 slug: "/fr/docs/stdlib/protobuf"
 ---
 

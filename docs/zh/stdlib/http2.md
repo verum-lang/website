@@ -1,11 +1,12 @@
 ---
+sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "纯 Verum 实现的 HTTP/2 线路协议（帧层、SETTINGS、流有限状态机）与 HPACK 头部压缩（静态/动态表、Huffman 编码、字面形式），作为任何 HTTP/2 客户端、服务端或反向代理的基础层。"
 status: partial
 status_detail: "HPACK、静态表、错误码与流有限状态机测试套件在解释器下已稳定通过；帧载荷解码为 partial，伞形集成测试套件目前为 regression-only。"
 locale: "zh"
 canonicalId: "stdlib/http2"
-canonicalSha256: "56ef8d26e0eb4f94"
+canonicalSha256: "881706d3cc76697a"
 slug: "/zh/docs/stdlib/http2"
 ---
 

@@ -1,11 +1,12 @@
 ---
+sidebar_position: 40
 title: mesh
 description: "순수 Verum 서비스 메시 통합 — HTTP/2 + protobuf 기반 Envoy xDS v3 Aggregated Discovery Service (SotW 및 Delta)와 HTTP/1.1 + TLS + JSON 기반 Kubernetes REST + Gateway API v1 CRD 클라이언트입니다."
 status: partial
 status_detail: "순수 데이터 단위 테스트가 인터프리터에서 Envoy xDS 리소스 열거형과 Kubernetes Gateway/HTTPRoute ADT를 커버합니다. xds/error, xds/types 및 k8s/config는 부분적(partial)이며, 라이브 gRPC/HTTP 클라이언트 스트림은 미검증(unverified) 스위트를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "c158166c0c419dd5"
+canonicalSha256: "2275823fd712b162"
 slug: "/ko/docs/stdlib/mesh"
 ---
 

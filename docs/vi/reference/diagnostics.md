@@ -1,9 +1,10 @@
 ---
+sidebar_position: 13
 title: "Mã chẩn đoán"
 description: "Các mã chẩn đoán bạn có nhiều khả năng gặp nhất, ý nghĩa của chúng và nguyên nhân thường gặp."
 locale: "vi"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "df3695f49576e98c"
+canonicalSha256: "c722ba73d3d60f89"
 slug: "/vi/docs/reference/diagnostics"
 ---
 

@@ -1,9 +1,10 @@
 ---
+sidebar_position: 13
 title: Коди діагностик
 description: Коди діагностик, з якими ви найімовірніше зіткнетеся, що вони означають і що зазвичай їх спричиняє.
 locale: "uk"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "df3695f49576e98c"
+canonicalSha256: "c722ba73d3d60f89"
 slug: "/uk/docs/reference/diagnostics"
 ---
 

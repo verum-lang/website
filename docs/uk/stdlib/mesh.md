@@ -1,11 +1,12 @@
 ---
+sidebar_position: 40
 title: mesh
 description: "Інтеграція із сервісною сіткою чистою мовою Verum — клієнт Envoy xDS v3 Aggregated Discovery Service (SotW і Delta) поверх HTTP/2 + protobuf та клієнт Kubernetes REST + Gateway API v1 CRD поверх HTTP/1.1 + TLS + JSON."
 status: partial
 status_detail: "Модульні тести на чистих даних покривають переліки ресурсів Envoy xDS і алгебраїчні типи Kubernetes Gateway/HTTPRoute під інтерпретатором. xds/error, xds/types і k8s/config залишаються частковими, а живі потоки gRPC/HTTP-клієнтів мають неперевірені набори тестів."
 locale: "uk"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "c158166c0c419dd5"
+canonicalSha256: "2275823fd712b162"
 slug: "/uk/docs/stdlib/mesh"
 ---
 

@@ -1,11 +1,12 @@
 ---
+sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "Giao thức truyền tải HTTP/2 thuần Verum (tầng khung, SETTINGS, máy trạng thái luồng) và nén tiêu đề HPACK (bảng tĩnh/động, Huffman, các dạng literal). Nền tảng cho mọi máy khách, máy chủ hoặc proxy HTTP/2."
 status: partial
 status_detail: "Các bộ kiểm thử HPACK, bảng tĩnh, mã lỗi và máy trạng thái luồng ổn định dưới trình thông dịch; giải mã tải trọng khung đạt mức một phần và bộ kiểm thử tích hợp tổng hợp đang ở trạng thái chỉ hồi quy."
 locale: "vi"
 canonicalId: "stdlib/http2"
-canonicalSha256: "56ef8d26e0eb4f94"
+canonicalSha256: "881706d3cc76697a"
 slug: "/vi/docs/stdlib/http2"
 ---
 

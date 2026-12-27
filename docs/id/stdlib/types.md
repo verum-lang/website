@@ -1,11 +1,12 @@
 ---
+sidebar_position: 46
 title: "core.types — primitif sistem tipe tingkat lanjut"
 description: "Kind polimorfik, teori tipe kuantitatif (QTT), dan teori tipe dua tingkat (2LTT) — kosakata tingkat riset yang menjadi landasan lapisan verifikasi dan pustaka ber-kind lebih tinggi."
 status: partial
 status_detail: "core-tests/types/poly_kinds berstatus complete di bawah interpreter; core-tests/types/qtt dan core-tests/types/two_level memiliki cakupan khusus regresi atas permukaan data QTT dan 2LTT."
 locale: "id"
 canonicalId: "stdlib/types"
-canonicalSha256: "5ccc3862fdf6eb9e"
+canonicalSha256: "1a54037d22be3554"
 slug: "/id/docs/stdlib/types"
 ---
 

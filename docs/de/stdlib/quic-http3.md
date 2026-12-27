@@ -1,11 +1,12 @@
 ---
+sidebar_position: 38
 title: "QUIC-, HTTP/3- & TLS-1.3-Stack"
 description: "Überblick über Verums reinen Verum-Transportstack aus QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) sowie HTTP/3 (RFC 9114) + QPACK (RFC 9204)."
 status: partial
 status_detail: "Wire-Codecs und Zustandsmaschinen für TLS 1.3, QUIC v1 und HTTP/3/QPACK in reinem Verum sind über core.net.{tls13, quic, h3, http3} hinweg implementiert; die Konformität reicht von stabilen Wire-Konstanten-/Codec-Submodulen bis zu regression-only und partieller Laufzeitabdeckung."
 locale: "de"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "49d12acadbae69d6"
+canonicalSha256: "12765391402ce82b"
 slug: "/de/docs/stdlib/quic-http3"
 ---
 

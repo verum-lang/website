@@ -1,11 +1,12 @@
 ---
+sidebar_position: 42
 title: "core.database.postgres — 純 Verum 實作的 PostgreSQL 驅動程式"
 description: "純 Verum 實作的 PostgreSQL v3 線路協定 — 不依賴 libpq，無需 FFI 墊片。支援仿射（affine）交易、查詢取消、LISTEN/NOTIFY、COPY 串流傳輸、SCRAM-SHA-256 驗證，以及具備預備陳述式快取的擴展協定。"
 status: partial
 status_detail: "Ring 5（領域層）。SCRAM-SHA-256 在 core-tests/database/postgres/auth/scram 中具備迴歸覆蓋測試；連線、連線池、複寫與遷移套件在清單中仍未驗證，明文直譯器查詢與驗證流程已另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "1565ceffe6cc0701"
+canonicalSha256: "074db2d9a264c86a"
 slug: "/zh-tw/docs/stdlib/database-postgres"
 ---
 

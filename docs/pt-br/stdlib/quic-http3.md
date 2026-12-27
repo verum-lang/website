@@ -1,11 +1,12 @@
 ---
+sidebar_position: 38
 title: Pilha QUIC, HTTP/3 e TLS 1.3
 description: "Visão geral da pilha de transporte QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) e HTTP/3 (RFC 9114) + QPACK (RFC 9204) em Verum puro."
 status: partial
 status_detail: "Codecs de rede e máquinas de estados para TLS 1.3, QUIC v1 e HTTP/3/QPACK em Verum puro estão implementados em core.net.{tls13, quic, h3, http3}; a conformidade abrange submódulos stable de constantes de rede/codecs até cobertura regression-only e partial em tempo de execução."
 locale: "pt-br"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "49d12acadbae69d6"
+canonicalSha256: "12765391402ce82b"
 slug: "/pt-br/docs/stdlib/quic-http3"
 ---
 

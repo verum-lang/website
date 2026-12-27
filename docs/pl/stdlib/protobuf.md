@@ -1,11 +1,12 @@
 ---
+sidebar_position: 36
 title: "core.protobuf — kodek formatu binarnego Protocol Buffers"
 description: "Niskopoziomowy koder formatu binarnego Protocol Buffers i strumieniowy dekoder ProtobufCursor z prymitywami varint, ZigZag, stałej szerokości oraz ograniczonymi polami o określonej długości."
 status: partial
 status_detail: "core-tests/protobuf/wire ma status stable w interpreterze, a core-tests/protobuf/error ma pokrycie regression-only; pełny parytet natywnego AOT pozostaje śledzony."
 locale: "pl"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "71f073d5a2f046ca"
+canonicalSha256: "a4f064740f3754ac"
 slug: "/pl/docs/stdlib/protobuf"
 ---
 

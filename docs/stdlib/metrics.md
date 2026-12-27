@@ -1,4 +1,5 @@
 ---
+sidebar_position: 45
 title: core.metrics — Prometheus- and OTel-compatible instrumentation
 description: Lock-free Counter, UpDownCounter, Gauge, and Histogram primitives, bounded-cardinality Registry snapshots, AtomicF64, Prometheus text-format (0.0.4) encoding, pluggable MetricsExporter protocol, and Dropwizard-style EWMA rate meters.
 status: partial

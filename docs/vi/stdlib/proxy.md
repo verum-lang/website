@@ -1,11 +1,12 @@
 ---
+sidebar_position: 39
 title: "core.net.proxy — Bộ công cụ reverse-proxy L7"
 description: "Nhóm kết nối thượng nguồn, kiểm tra sức khỏe chủ động, bộ cân bằng tải (round-robin, ngẫu nhiên, ít kết nối có trọng số), bộ ngắt mạch kiểu Hystrix, lớp thử lại có ngân sách và bộ giới hạn tốc độ token/leaky/sliding-window."
 status: partial
 status_detail: "Các bộ kiểm thử umbrella, load-balancer, rate-limiter và upstream-pool chỉ ở mức regression-only dưới trình thông dịch; các bộ kiểm thử circuit-breaker, health-check và retry có độ phủ bán phần trong khi chờ đồng hồ trực tiếp và hạ tầng vận chuyển thượng nguồn."
 locale: "vi"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "1f1e51058e923168"
+canonicalSha256: "b0fa7b2bda95fde3"
 slug: "/vi/docs/stdlib/proxy"
 ---
 

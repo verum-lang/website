@@ -1,11 +1,12 @@
 ---
+sidebar_position: 36
 title: core.protobuf — Codec de formato de transmissão Protocol Buffers
 description: Codificador de baixo nível para o formato de transmissão Protocol Buffers e decodificador em streaming ProtobufCursor com varint, ZigZag, largura fixa e primitivas limitadas delimitadas por comprimento.
 status: partial
 status_detail: "core-tests/protobuf/wire é stable no interpretador e core-tests/protobuf/error possui cobertura regression-only; a paridade AOT nativa completa permanece rastreada."
 locale: "pt-br"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "71f073d5a2f046ca"
+canonicalSha256: "a4f064740f3754ac"
 slug: "/pt-br/docs/stdlib/protobuf"
 ---
 

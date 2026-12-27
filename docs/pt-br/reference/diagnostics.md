@@ -1,9 +1,10 @@
 ---
+sidebar_position: 13
 title: Códigos de diagnóstico
 description: Os códigos de diagnóstico que você tem mais probabilidade de encontrar, o que significam e o que costuma causá-los.
 locale: "pt-br"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "df3695f49576e98c"
+canonicalSha256: "c722ba73d3d60f89"
 slug: "/pt-br/docs/reference/diagnostics"
 ---
 

@@ -1,4 +1,5 @@
 ---
+sidebar_position: 39
 title: core.net.proxy — L7 reverse-proxy toolkit
 description: Upstream connection pools, active health checks, load balancers (round-robin, random, weighted least-conn), Hystrix-style circuit breakers, retry layers with budgets, and token/leaky/sliding-window rate limiters.
 status: partial

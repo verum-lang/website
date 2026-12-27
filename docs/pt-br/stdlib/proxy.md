@@ -1,11 +1,12 @@
 ---
+sidebar_position: 39
 title: core.net.proxy — Conjunto de ferramentas de proxy reverso L7
 description: Pools de conexões upstream, verificações ativas de integridade, balanceadores de carga (round-robin, aleatório, menor número de conexões ponderado), disjuntores no estilo Hystrix, camadas de retentativa com orçamentos e limitadores de taxa por balde de fichas, balde furado e janela deslizante.
 status: partial
 status_detail: "As suítes guarda-chuva, load-balancer, rate-limiter e upstream-pool são regression-only no interpretador; as suítes circuit-breaker, health-check e retry possuem cobertura parcial aguardando relógio ao vivo e fixtures de transporte upstream."
 locale: "pt-br"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "1f1e51058e923168"
+canonicalSha256: "b0fa7b2bda95fde3"
 slug: "/pt-br/docs/stdlib/proxy"
 ---
 

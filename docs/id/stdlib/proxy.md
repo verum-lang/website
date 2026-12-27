@@ -1,11 +1,12 @@
 ---
+sidebar_position: 39
 title: "core.net.proxy — Perangkat bantu reverse-proxy L7"
 description: "Pool koneksi upstream, pemeriksaan kesehatan aktif, penyeimbang beban (round-robin, random, weighted least-conn), pemutus sirkuit bergaya Hystrix, lapisan coba ulang dengan anggaran, dan pembatas laju token/leaky/sliding-window."
 status: partial
 status_detail: "Rangkaian payung, load-balancer, rate-limiter, dan upstream-pool bersifat regression-only di bawah interpreter; rangkaian circuit-breaker, health-check, dan retry memiliki cakupan parsial sambil menunggu jam langsung dan fikstur transpor upstream."
 locale: "id"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "1f1e51058e923168"
+canonicalSha256: "b0fa7b2bda95fde3"
 slug: "/id/docs/stdlib/proxy"
 ---
 

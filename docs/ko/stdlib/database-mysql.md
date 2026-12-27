@@ -1,11 +1,12 @@
 ---
+sidebar_position: 43
 title: "core.database.mysql — 순수 Verum MySQL 8 드라이버"
 description: "libmysqlclient나 FFI 심(shim) 없이 구현한 순수 Verum 기반 MySQL 8 바이너리 프로토콜 드라이버입니다. 아핀 트랜잭션, COM_STMT_PREPARE/EXECUTE 프리페어드 스테이트먼트, caching_sha2_password 인증, GTID 집합 대수 및 binlog CDC 스트리밍을 지원합니다."
 status: partial
 status_detail: "Ring 5(도메인). caching_sha2_password와 와이어 프레임/타입은 core-tests/database/mysql에서 인터프리터 커버리지를 보유하며, 비동기 풀, 바이너리 JSON, 타입 지정 프리페어드 및 실제 네트워크 경로는 인벤토리에서 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "4869f338890d1fc9"
+canonicalSha256: "f2ac671080f4d4cc"
 slug: "/ko/docs/stdlib/database-mysql"
 ---
 

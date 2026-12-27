@@ -1,9 +1,10 @@
 ---
+sidebar_position: 13
 title: 診断コード
 description: 遭遇する可能性が最も高い診断コード、その意味、および一般的な原因。
 locale: "ja"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "df3695f49576e98c"
+canonicalSha256: "c722ba73d3d60f89"
 slug: "/ja/docs/reference/diagnostics"
 ---
 

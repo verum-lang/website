@@ -1,11 +1,12 @@
 ---
+sidebar_position: 34
 title: "encoding（資料編碼）"
 description: "純 Verum 資料編碼與序列化，涵蓋 JSON、JSONB、BSON、CBOR、MessagePack、Base64/32/58、hex、PEM、JCS、JSON Pointer、JSON Patch、varint 與 DER。"
 status: partial
 status_detail: "Varint 為穩定狀態；hex、base64、base32、json_pointer 與 cbor 具備迴歸測試涵蓋；json、jsonb、value、jcs、json_patch、bson、msgpack、base58、pem 與 der 仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "35e635f04f8ac56b"
+canonicalSha256: "83756aae1a91b03b"
 slug: "/zh-tw/docs/stdlib/encoding"
 ---
 

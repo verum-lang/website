@@ -1,11 +1,12 @@
 ---
+sidebar_position: 45
 title: "core.metrics — Prometheus / OTel 互換インストルメンテーション"
 description: "ロックフリーな Counter、UpDownCounter、Gauge、Histogram プリミティブ、カーディナリティ制限付き Registry スナップショット、AtomicF64、Prometheus テキスト形式（0.0.4）エンコーディング、差し替え可能な MetricsExporter プロトコル、および Dropwizard 形式の EWMA レートメーター。"
 status: partial
 status_detail: "インタープリタ適合性テストは core.metrics.ewma（stable）でパスし、core.metrics.label（regression-only）をカバーし、core.metrics.histogram および core.metrics.value を部分的にカバーしています。registry、exporter、instrument、および Prometheus テキストエンコーディングは unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "d70ba15d90ca29f3"
+canonicalSha256: "c6ae9429c854baa6"
 slug: "/ja/docs/stdlib/metrics"
 ---
 

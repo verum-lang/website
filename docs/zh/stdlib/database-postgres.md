@@ -1,11 +1,12 @@
 ---
+sidebar_position: 42
 title: "core.database.postgres — 纯 Verum PostgreSQL 驱动"
 description: "PostgreSQL v3 线协议的纯 Verum 实现——无 libpq，无 FFI 垫片。支持仿射事务、查询取消、LISTEN/NOTIFY、COPY 流式传输、SCRAM-SHA-256 认证以及带预处理语句缓存的扩展协议。"
 status: partial
 status_detail: "Ring 5（domain）。SCRAM-SHA-256 在 core-tests/database/postgres/auth/scram 中具有回归覆盖；线协议、连接池、复制与迁移套件在清单中尚未验证，明文解释器查询与认证流程已单独验证。"
 locale: "zh"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "1565ceffe6cc0701"
+canonicalSha256: "074db2d9a264c86a"
 slug: "/zh/docs/stdlib/database-postgres"
 ---
 

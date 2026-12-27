@@ -1,11 +1,12 @@
 ---
+sidebar_position: 42
 title: "core.database.postgres — driver PostgreSQL Verum murni"
 description: "Implementasi Verum murni dari protokol wire PostgreSQL v3 — tanpa libpq, tanpa shim FFI. Transaksi afin, pembatalan kueri, LISTEN/NOTIFY, streaming COPY, autentikasi SCRAM-SHA-256, protokol yang diperluas dengan singgahan prepared-statement."
 status: partial
 status_detail: "Cincin 5 (domain). SCRAM-SHA-256 memiliki cakupan regresi di core-tests/database/postgres/auth/scram; rangkaian wire, pool, replikasi, dan migrasi masih belum terverifikasi dalam inventaris, dengan alur kueri/autentikasi teks biasa interpreter divalidasi secara terpisah."
 locale: "id"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "1565ceffe6cc0701"
+canonicalSha256: "074db2d9a264c86a"
 slug: "/id/docs/stdlib/database-postgres"
 ---
 

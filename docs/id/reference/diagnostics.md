@@ -1,9 +1,10 @@
 ---
+sidebar_position: 13
 title: Kode diagnostik
 description: Kode diagnostik yang paling sering Anda temui, artinya, dan penyebab umumnya.
 locale: "id"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "df3695f49576e98c"
+canonicalSha256: "c722ba73d3d60f89"
 slug: "/id/docs/reference/diagnostics"
 ---
 

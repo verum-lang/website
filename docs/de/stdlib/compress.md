@@ -1,11 +1,12 @@
 ---
+sidebar_position: 35
 title: "core.compress — Komprimierungs-Codecs"
 description: "Gzip-, rohes DEFLATE-, zlib-, Brotli-, Zstd- (mit Wörterbüchern) und LZ4-Codecs in reinem Verum mit begrenzter Dekodierung, Schutz vor Dekompressionsbomben und Laufzeit-Algorithmusauswahl."
 status: partial
 status_detail: "Interpreter-Konformitätstests bestehen für mod_gzip, mod_lz4, mod_brotli und mod_zstd (stable) und decken die übergeordnete Dispatch-Oberfläche von Algorithm und CompressError in core-tests/compress/mod (regression-only) ab; volle native AOT-Parität wird weiterhin verfolgt."
 locale: "de"
 canonicalId: "stdlib/compress"
-canonicalSha256: "6078448ab7bcf297"
+canonicalSha256: "a561ab09d4972e20"
 slug: "/de/docs/stdlib/compress"
 ---
 

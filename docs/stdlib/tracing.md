@@ -1,4 +1,5 @@
 ---
+sidebar_position: 44
 title: core.tracing — distributed tracing (OpenTelemetry-compatible)
 description: OpenTelemetry-compatible identifiers, span contexts, live spans, samplers, processors, exporters (noop, stdout, in-memory, file), W3C Trace Context propagation, and the TracingTracer context provider.
 status: partial
@@ -301,11 +302,11 @@ mount core.context.standard.Tracer;
 
 fn process_order(order_id: Text) using [Tracer] {
     let span = Tracer.start_span("process_order");
-    defer Tracer.end_span(span);
 
     Tracer.add_attribute("order.id", order_id);
     Tracer.add_event("order.validated");
     let _tid: Maybe<Text> = Tracer.current_trace_id();
+    Tracer.end_span(span.clone());
 }
 
 fn main() {

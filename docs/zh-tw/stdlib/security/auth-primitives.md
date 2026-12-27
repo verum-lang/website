@@ -1,11 +1,12 @@
 ---
+sidebar_position: 15
 title: "驗證原語"
 description: "JWT、COSE、TOTP/HOTP、密碼雜湊（Argon2id 與 PBKDF2）、權杖產生、HPKE 與 Merkle 樹"
 status: unverified
 status_detail: "Ring 5（領域層）。core-tests/security/jwt 在直譯器中具迴歸測試覆蓋（regression-only）；cose、otp、password_hash、token、hpke 與 merkle 在一致性清單中仍未驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "a052e8644fa1d0cb"
+canonicalSha256: "821230f6b6c6da5b"
 slug: "/zh-tw/docs/stdlib/security/auth-primitives"
 ---
 

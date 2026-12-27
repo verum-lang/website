@@ -1,11 +1,12 @@
 ---
+sidebar_position: 35
 title: "core.compress — 壓縮編解碼器"
 description: "純 Verum Gzip、原始 DEFLATE、zlib、Brotli、Zstd（支援字典）與 LZ4 編解碼器，具備受限解碼、解壓縮炸彈防護與執行時期演算法派送。"
 status: partial
 status_detail: "直譯器一致性測試在 mod_gzip、mod_lz4、mod_brotli 與 mod_zstd（stable）下通過，並於 core-tests/compress/mod（regression-only）涵蓋頂層 Algorithm 與 CompressError 分派介面；完整的原生 AOT 同等支援仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/compress"
-canonicalSha256: "6078448ab7bcf297"
+canonicalSha256: "a561ab09d4972e20"
 slug: "/zh-tw/docs/stdlib/compress"
 ---
 

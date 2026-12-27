@@ -1,9 +1,10 @@
 ---
+sidebar_position: 13
 title: Коды диагностики
 description: Коды диагностики, с которыми вы столкнётесь вероятнее всего, их значения и типичные причины.
 locale: "ru"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "df3695f49576e98c"
+canonicalSha256: "c722ba73d3d60f89"
 slug: "/ru/docs/reference/diagnostics"
 ---
 

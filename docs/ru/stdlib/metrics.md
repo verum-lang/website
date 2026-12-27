@@ -1,11 +1,12 @@
 ---
+sidebar_position: 45
 title: "core.metrics — инструментация, совместимая с Prometheus и OTel"
 description: "Неблокирующие примитивы Counter, UpDownCounter, Gauge и Histogram, снимки Registry с ограниченной кардинальностью, AtomicF64, кодирование текстового формата Prometheus (0.0.4), подключаемый протокол MetricsExporter и измерители скорости EWMA в стиле Dropwizard."
 status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят для core.metrics.ewma (stable), покрывают core.metrics.label (regression-only) и частично покрывают core.metrics.histogram и core.metrics.value; реестр, экспортёр, инструменты и текстовое кодирование Prometheus остаются непроверенными."
 locale: "ru"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "d70ba15d90ca29f3"
+canonicalSha256: "c6ae9429c854baa6"
 slug: "/ru/docs/stdlib/metrics"
 ---
 

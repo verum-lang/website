@@ -1,11 +1,12 @@
 ---
+sidebar_position: 44
 title: "core.tracing — pelacakan terdistribusi (kompatibel OpenTelemetry)"
 description: "Pengenal kompatibel OpenTelemetry, konteks span, span aktif, sampler, pemroses, pengekspor (noop, stdout, dalam-memori, berkas), propagasi W3C Trace Context, dan penyedia konteks TracingTracer."
 status: partial
 status_detail: "Rangkaian kesesuaian interpreter lulus untuk pengenal, atribut, konteks, sumber daya, span, sampler, pengekspor, pemroses, dan jalur pipa pengiriman ujung-ke-ujung. Tahap objek-protokol kustom, jalur runtime pekerja-batch, dan paritas AOT natif penuh masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "a1280cac3934a1b9"
+canonicalSha256: "979e6a0247d478d9"
 slug: "/id/docs/stdlib/tracing"
 ---
 
@@ -306,11 +307,11 @@ mount core.context.standard.Tracer;
 
 fn process_order(order_id: Text) using [Tracer] {
     let span = Tracer.start_span("process_order");
-    defer Tracer.end_span(span);
 
     Tracer.add_attribute("order.id", order_id);
     Tracer.add_event("order.validated");
     let _tid: Maybe<Text> = Tracer.current_trace_id();
+    Tracer.end_span(span.clone());
 }
 
 fn main() {

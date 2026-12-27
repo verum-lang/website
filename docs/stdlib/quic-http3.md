@@ -1,4 +1,5 @@
 ---
+sidebar_position: 38
 title: QUIC, HTTP/3 & TLS 1.3 Stack
 description: Overview of Verum's pure-Verum QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446), and HTTP/3 (RFC 9114) + QPACK (RFC 9204) transport stack.
 status: partial

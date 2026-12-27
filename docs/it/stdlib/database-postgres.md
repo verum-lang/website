@@ -1,11 +1,12 @@
 ---
+sidebar_position: 42
 title: "core.database.postgres — driver PostgreSQL in puro Verum"
 description: "Implementazione in puro Verum del protocollo di rete PostgreSQL v3 — nessuna libpq, nessuno shim FFI. Transazioni affini, cancellazione delle query, LISTEN/NOTIFY, streaming COPY, autenticazione SCRAM-SHA-256, protocollo esteso con cache dei prepared statement."
 status: partial
 status_detail: "Anello 5 (domain). SCRAM-SHA-256 dispone di copertura di regressione in core-tests/database/postgres/auth/scram; le suite wire, pool, replication e migration restano non verificate nell'inventario, con i flussi di query e autenticazione in chiaro nell'interprete validati separatamente."
 locale: "it"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "1565ceffe6cc0701"
+canonicalSha256: "074db2d9a264c86a"
 slug: "/it/docs/stdlib/database-postgres"
 ---
 

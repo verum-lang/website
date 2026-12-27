@@ -1,11 +1,12 @@
 ---
+sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "Реалізація дротового протоколу HTTP/2 (рівень кадрів, SETTINGS, скінченний автомат потоків) і стиснення заголовків HPACK (статична й динамічна таблиці, код Гаффмана, літеральні форми) чистою мовою Verum. Основа для будь-якого клієнта, сервера чи проксі HTTP/2."
 status: partial
 status_detail: "Набори тестів для HPACK, статичної таблиці, кодів помилок і скінченного автомата потоків стабільні (stable) в інтерпретаторі; декодування корисного навантаження кадрів має статус partial, а парасольковий інтеграційний набір — regression-only."
 locale: "uk"
 canonicalId: "stdlib/http2"
-canonicalSha256: "56ef8d26e0eb4f94"
+canonicalSha256: "881706d3cc76697a"
 slug: "/uk/docs/stdlib/http2"
 ---
 

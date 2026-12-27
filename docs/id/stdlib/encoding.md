@@ -1,11 +1,12 @@
 ---
+sidebar_position: 34
 title: encoding
 description: Pengodean dan serialisasi data (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hex, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)
 status: partial
 status_detail: "Varint berstatus stable; hex, base64, base32, json_pointer, dan cbor memiliki cakupan regresi; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem, dan der masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "35e635f04f8ac56b"
+canonicalSha256: "83756aae1a91b03b"
 slug: "/id/docs/stdlib/encoding"
 ---
 

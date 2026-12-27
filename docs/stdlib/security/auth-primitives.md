@@ -1,4 +1,5 @@
 ---
+sidebar_position: 15
 title: Auth primitives
 description: JWT, COSE, TOTP/HOTP, password hashing (Argon2id and PBKDF2), token generation, HPKE, and Merkle trees
 status: unverified

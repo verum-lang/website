@@ -1,11 +1,12 @@
 ---
+sidebar_position: 43
 title: "core.database.mysql — драйвер MySQL 8 на чистому Verum"
 description: "Реалізація бінарного протоколу MySQL 8 на чистому Verum — без libmysqlclient і без прошарку FFI. Афінні транзакції, підготовлені запити COM_STMT_PREPARE/EXECUTE, автентифікація caching_sha2_password, алгебра множин GTID і потокове CDC binlog."
 status: partial
 status_detail: "Рівень 5 (доменний). caching_sha2_password і мережеві кадри/типи мають покриття в інтерпретаторі в core-tests/database/mysql; асинхронний пул, бінарний JSON, типізовані підготовлені запити та живі мережеві шляхи залишаються неперевіреними в інвентарі."
 locale: "uk"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "4869f338890d1fc9"
+canonicalSha256: "f2ac671080f4d4cc"
 slug: "/uk/docs/stdlib/database-mysql"
 ---
 

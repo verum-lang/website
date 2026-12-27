@@ -1,11 +1,12 @@
 ---
+sidebar_position: 42
 title: "core.database.postgres — trình điều khiển PostgreSQL thuần Verum"
 description: "Triển khai thuần Verum cho giao thức truyền dẫn PostgreSQL v3 — không dùng libpq, không lớp đệm FFI. Giao dịch affine, hủy truy vấn, LISTEN/NOTIFY, truyền luồng COPY, xác thực SCRAM-SHA-256, giao thức mở rộng kèm bộ nhớ đệm câu lệnh chuẩn bị trước."
 status: partial
 status_detail: "Vành 5 (domain). SCRAM-SHA-256 có độ phủ hồi quy trong core-tests/database/postgres/auth/scram; các bộ kiểm thử wire, pool, replication và migration vẫn chưa được xác minh trong danh mục tuân thủ, trong khi các luồng truy vấn/xác thực văn bản thuần trên trình thông dịch được kiểm định riêng."
 locale: "vi"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "1565ceffe6cc0701"
+canonicalSha256: "074db2d9a264c86a"
 slug: "/vi/docs/stdlib/database-postgres"
 ---
 

@@ -1,11 +1,12 @@
 ---
+sidebar_position: 39
 title: core.net.proxy — L7 リバースプロキシツールキット
 description: 上流コネクションプール、アクティブヘルスチェック、ロードバランサ（ラウンドロビン、ランダム、重み付き最小接続）、Hystrix スタイルのサーキットブレーカ、バジェット付きリトライ層、およびトークンバケット／リーキーバケット／スライディングウィンドウ方式のレートリミッタ。
 status: partial
 status_detail: "アンブレラ、ロードバランサ、レートリミッタ、および上流プールの各スイートはインタプリタ下で regression-only です。サーキットブレーカ、ヘルスチェック、およびリトライの各スイートは、ライブクロックおよび上流トランスポートのフィクスチャ待ちのため部分的なカバレッジ（partial）となっています。"
 locale: "ja"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "1f1e51058e923168"
+canonicalSha256: "b0fa7b2bda95fde3"
 slug: "/ja/docs/stdlib/proxy"
 ---
 

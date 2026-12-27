@@ -1,11 +1,12 @@
 ---
+sidebar_position: 36
 title: "core.protobuf — Códec del formato de cable de Protocol Buffers"
 description: "Codificador de bajo nivel del formato de cable de Protocol Buffers y decodificador en flujo ProtobufCursor con primitivas varint, ZigZag, ancho fijo y delimitadas por longitud acotadas."
 status: partial
 status_detail: "core-tests/protobuf/wire es stable bajo el intérprete y core-tests/protobuf/error cuenta con cobertura regression-only; la paridad nativa AOT completa sigue bajo seguimiento."
 locale: "es"
 canonicalId: "stdlib/protobuf"
-canonicalSha256: "71f073d5a2f046ca"
+canonicalSha256: "a4f064740f3754ac"
 slug: "/es/docs/stdlib/protobuf"
 ---
 

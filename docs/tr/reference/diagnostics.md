@@ -1,9 +1,10 @@
 ---
+sidebar_position: 13
 title: "Tanılama Kodları"
 description: "Karşılaşmanız en olası tanılama kodları, anlamları ve genellikle neyin bunlara yol açtığı."
 locale: "tr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "df3695f49576e98c"
+canonicalSha256: "c722ba73d3d60f89"
 slug: "/tr/docs/reference/diagnostics"
 ---
 

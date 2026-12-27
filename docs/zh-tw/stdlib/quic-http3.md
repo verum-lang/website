@@ -1,11 +1,12 @@
 ---
+sidebar_position: 38
 title: "QUIC、HTTP/3 與 TLS 1.3 堆疊"
 description: "Verum 純 Verum QUIC v1（RFC 9000/9001/9002）、TLS 1.3（RFC 8446）與 HTTP/3（RFC 9114）+ QPACK（RFC 9204）傳輸堆疊概觀。"
 status: partial
 status_detail: "純 Verum 的 TLS 1.3、QUIC v1 與 HTTP/3/QPACK 線路編解碼器與狀態機已實作於 core.net.{tls13, quic, h3, http3}；一致性涵蓋範圍橫跨 stable 的線路常數／編解碼器子模組，至 regression-only 與 partial 的執行期涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "49d12acadbae69d6"
+canonicalSha256: "12765391402ce82b"
 slug: "/zh-tw/docs/stdlib/quic-http3"
 ---
 

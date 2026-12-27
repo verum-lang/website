@@ -1,11 +1,12 @@
 ---
+sidebar_position: 34
 title: encoding
 description: "데이터 인코딩 및 직렬화 (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hex, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)"
 status: partial
 status_detail: "Varint는 stable 상태이며, hex, base64, base32, json_pointer 및 cbor은 회귀 테스트 커버리지를 갖추고 있습니다. json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem 및 der는 아직 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "35e635f04f8ac56b"
+canonicalSha256: "83756aae1a91b03b"
 slug: "/ko/docs/stdlib/encoding"
 ---
 

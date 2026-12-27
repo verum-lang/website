@@ -1,4 +1,5 @@
 ---
+sidebar_position: 40
 title: mesh
 description: Pure-Verum service-mesh integration — Envoy xDS v3 Aggregated Discovery Service (SotW and Delta) over HTTP/2 + protobuf, and Kubernetes REST + Gateway API v1 CRD client over HTTP/1.1 + TLS + JSON.
 status: partial

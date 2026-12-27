@@ -1,11 +1,12 @@
 ---
+sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "Проводной протокол HTTP/2 на чистом Verum (уровень фреймов, SETTINGS, конечный автомат потоков) и сжатие заголовков HPACK (статическая/динамическая таблицы, код Хаффмана, литеральные формы). Основа для любого клиента, сервера или прокси HTTP/2."
 status: partial
 status_detail: "Наборы тестов для HPACK, статической таблицы, кодов ошибок и конечного автомата потоков стабильны в интерпретаторе; декодирование полезной нагрузки фреймов покрыто частично, а зонтичный набор интеграционных тестов имеет статус regression-only."
 locale: "ru"
 canonicalId: "stdlib/http2"
-canonicalSha256: "56ef8d26e0eb4f94"
+canonicalSha256: "881706d3cc76697a"
 slug: "/ru/docs/stdlib/http2"
 ---
 

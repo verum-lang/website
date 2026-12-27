@@ -1,11 +1,12 @@
 ---
+sidebar_position: 37
 title: "core.net.http2 — HTTP/2 RFC 7540 + HPACK RFC 7541"
 description: "Protokol kawat HTTP/2 murni-Verum (lapisan frame, SETTINGS, FSM stream) dan kompresi header HPACK (tabel statis/dinamis, Huffman, bentuk literal). Substrat untuk klien, server, atau proksi HTTP/2 apa pun."
 status: partial
 status_detail: "Rangkaian HPACK, tabel statis, kode galat, dan FSM stream berstatus stable di bawah interpreter; pendekodean payload frame berstatus partial dan rangkaian integrasi payung berstatus regression-only."
 locale: "id"
 canonicalId: "stdlib/http2"
-canonicalSha256: "56ef8d26e0eb4f94"
+canonicalSha256: "881706d3cc76697a"
 slug: "/id/docs/stdlib/http2"
 ---
 

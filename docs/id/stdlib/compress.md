@@ -1,11 +1,12 @@
 ---
+sidebar_position: 35
 title: "core.compress — kodek kompresi"
 description: "Kodek Gzip, DEFLATE mentah, zlib, Brotli, Zstd (dengan kamus), dan LZ4 dalam Verum murni dengan pendekodean terbatas, perlindungan bom dekompresi, dan penyaluran algoritme saat runtime."
 status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus untuk mod_gzip, mod_lz4, mod_brotli, dan mod_zstd (stable) serta mencakup permukaan dispatch Algorithm dan CompressError tingkat atas dalam core-tests/compress/mod (regression-only); paritas AOT natif penuh tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/compress"
-canonicalSha256: "6078448ab7bcf297"
+canonicalSha256: "a561ab09d4972e20"
 slug: "/id/docs/stdlib/compress"
 ---
 

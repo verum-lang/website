@@ -1,9 +1,10 @@
 ---
+sidebar_position: 13
 title: "진단 코드"
 description: "가장 자주 마주치게 되는 진단 코드의 의미와 주요 원인입니다."
 locale: "ko"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "df3695f49576e98c"
+canonicalSha256: "c722ba73d3d60f89"
 slug: "/ko/docs/reference/diagnostics"
 ---
 

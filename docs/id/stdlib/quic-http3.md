@@ -1,11 +1,12 @@
 ---
+sidebar_position: 38
 title: "Tumpukan QUIC, HTTP/3 & TLS 1.3"
 description: "Ringkasan tumpukan transpor Verum murni untuk QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446), serta HTTP/3 (RFC 9114) + QPACK (RFC 9204)."
 status: partial
 status_detail: "Kodek wire dan mesin status Verum murni untuk TLS 1.3, QUIC v1, dan HTTP/3/QPACK diimplementasikan di seluruh core.net.{tls13, quic, h3, http3}; kesesuaiannya membentang dari submodul konstanta/kodek wire berstatus stable hingga cakupan runtime regression-only dan partial."
 locale: "id"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "49d12acadbae69d6"
+canonicalSha256: "12765391402ce82b"
 slug: "/id/docs/stdlib/quic-http3"
 ---
 

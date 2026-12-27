@@ -1,11 +1,12 @@
 ---
+sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "純 Verum 實作的 HTTP/2 線路協定（訊框層、SETTINGS、串流 FSM）與 HPACK 標頭壓縮（靜態／動態表、霍夫曼編碼、字面形式）。為任何 HTTP/2 用戶端、伺服器或代理伺服器的基礎設施。"
 status: partial
 status_detail: "HPACK、靜態表、錯誤碼與串流 FSM 測試套件在直譯器下已趨於穩定；訊框有效負載解碼仍為部分支援，且傘狀模組整合測試套件僅為 regression-only。"
 locale: "zh-tw"
 canonicalId: "stdlib/http2"
-canonicalSha256: "56ef8d26e0eb4f94"
+canonicalSha256: "881706d3cc76697a"
 slug: "/zh-tw/docs/stdlib/http2"
 ---
 

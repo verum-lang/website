@@ -1,11 +1,12 @@
 ---
+sidebar_position: 43
 title: "core.database.mysql — driver MySQL 8 Verum murni"
 description: "Implementasi Verum murni dari protokol biner MySQL 8 — tanpa libmysqlclient, tanpa shim FFI. Transaksi afin, prepared statement COM_STMT_PREPARE/EXECUTE, autentikasi caching_sha2_password, aljabar himpunan GTID, dan streaming CDC binlog."
 status: partial
 status_detail: "Ring 5 (domain). caching_sha2_password dan frame/tipe wire memiliki cakupan interpreter di core-tests/database/mysql; pool asinkron, JSON biner, prepared bertipe, dan jalur jaringan langsung masih berstatus unverified dalam inventaris."
 locale: "id"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "4869f338890d1fc9"
+canonicalSha256: "f2ac671080f4d4cc"
 slug: "/id/docs/stdlib/database-mysql"
 ---
 

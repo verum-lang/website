@@ -1,11 +1,12 @@
 ---
+sidebar_position: 44
 title: "core.tracing — 분산 추적(OpenTelemetry 호환)"
 description: "OpenTelemetry 호환 식별자, 스팬 컨텍스트, 라이브 스팬, 샘플러, 프로세서, 익스포터(noop, stdout, in-memory, file), W3C Trace Context 전파 및 TracingTracer 컨텍스트 프로바이더입니다."
 status: partial
 status_detail: "식별자, 속성, 컨텍스트, 리소스, 스팬, 샘플러, 익스포터, 프로세서 및 종단 간 전달 파이프라인에 대한 인터프리터 적합성 스위트가 통과합니다. 사용자 정의 프로토콜 객체 단계, 배치 워커 런타임 경로 및 전체 네이티브 AOT 동등성은 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "a1280cac3934a1b9"
+canonicalSha256: "979e6a0247d478d9"
 slug: "/ko/docs/stdlib/tracing"
 ---
 
@@ -305,11 +306,11 @@ mount core.context.standard.Tracer;
 
 fn process_order(order_id: Text) using [Tracer] {
     let span = Tracer.start_span("process_order");
-    defer Tracer.end_span(span);
 
     Tracer.add_attribute("order.id", order_id);
     Tracer.add_event("order.validated");
     let _tid: Maybe<Text> = Tracer.current_trace_id();
+    Tracer.end_span(span.clone());
 }
 
 fn main() {

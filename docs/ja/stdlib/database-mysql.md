@@ -1,11 +1,12 @@
 ---
+sidebar_position: 43
 title: "core.database.mysql — 純粋 Verum 製 MySQL 8 ドライバ"
 description: "MySQL 8 バイナリプロトコルの純粋 Verum 実装 — libmysqlclient 不要、FFI シム不要。アフィントランザクション、COM_STMT_PREPARE/EXECUTE プリペアドステートメント、caching_sha2_password 認証、GTID 集合代数、および binlog CDC ストリーミング。"
 status: partial
 status_detail: "Ring 5（domain）。caching_sha2_password とワイヤフレーム／型は core-tests/database/mysql にインタープリタカバレッジがありますが、非同期プール、バイナリ JSON、型付きプリペアド、およびライブネットワーク経路はインベントリにおいて unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "4869f338890d1fc9"
+canonicalSha256: "f2ac671080f4d4cc"
 slug: "/ja/docs/stdlib/database-mysql"
 ---
 

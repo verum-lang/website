@@ -1,4 +1,5 @@
 ---
+sidebar_position: 34
 title: encoding
 description: Data encoding and serialization (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hex, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)
 status: partial

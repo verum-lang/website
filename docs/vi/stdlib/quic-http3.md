@@ -1,11 +1,12 @@
 ---
+sidebar_position: 38
 title: "Ngăn xếp QUIC, HTTP/3 & TLS 1.3"
 description: "Tổng quan về ngăn xếp giao vận QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) và HTTP/3 (RFC 9114) + QPACK (RFC 9204) bằng Verum thuần túy."
 status: partial
 status_detail: "Các bộ giải mã/mã hóa đường truyền và máy trạng thái TLS 1.3, QUIC v1 và HTTP/3/QPACK bằng Verum thuần túy được hiện thực xuyên suốt core.net.{tls13, quic, h3, http3}; mức độ tuân thủ trải dài từ các mô-đun con hằng số/codec đường truyền ổn định qua trạng thái regression-only đến độ bao phủ runtime một phần."
 locale: "vi"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "49d12acadbae69d6"
+canonicalSha256: "12765391402ce82b"
 slug: "/vi/docs/stdlib/quic-http3"
 ---
 

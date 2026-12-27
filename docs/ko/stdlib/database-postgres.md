@@ -1,11 +1,12 @@
 ---
+sidebar_position: 42
 title: "core.database.postgres — 순수 Verum PostgreSQL 드라이버"
 description: "libpq나 FFI 심(shim) 없이 구현한 순수 Verum 기반 PostgreSQL v3 와이어 프로토콜입니다. 아핀 트랜잭션, 쿼리 취소, LISTEN/NOTIFY, COPY 스트리밍, SCRAM-SHA-256 인증, 프리페어드 스테이트먼트 캐시를 갖춘 확장 프로토콜을 지원합니다."
 status: partial
 status_detail: "Ring 5 (domain). SCRAM-SHA-256은 core-tests/database/postgres/auth/scram에서 회귀 테스트로 다루어집니다. 와이어, 풀, 복제 및 마이그레이션 스위트는 적합성 인벤토리에서 미검증 상태이며, 평문 인터프리터 쿼리/인증 흐름은 별도로 검증되었습니다."
 locale: "ko"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "1565ceffe6cc0701"
+canonicalSha256: "074db2d9a264c86a"
 slug: "/ko/docs/stdlib/database-postgres"
 ---
 

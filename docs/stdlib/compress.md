@@ -1,4 +1,5 @@
 ---
+sidebar_position: 35
 title: core.compress — compression codecs
 description: Pure-Verum Gzip, raw DEFLATE, zlib, Brotli, Zstd (with dictionaries), and LZ4 codecs with bounded decoding, decompression-bomb protection, and runtime algorithm dispatch.
 status: partial

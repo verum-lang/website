@@ -1,11 +1,12 @@
 ---
+sidebar_position: 39
 title: "core.net.proxy — zestaw narzędzi odwrotnego proxy L7"
 description: "Pule połączeń wychodzących (upstream), aktywne kontrole kondycji, moduły równoważenia obciążenia (round-robin, losowy, ważony least-conn), wyłączniki automatyczne (circuit breaker) w stylu Hystrix, warstwy ponowień z budżetami oraz ograniczniki przepustowości (token bucket, leaky bucket, okno przesuwne)."
 status: partial
 status_detail: "Zestawy modułu zbiorczego, modułu równoważenia obciążenia, ogranicznika przepustowości oraz puli upstream są na etapie regression-only w interpreterze; zestawy wyłącznika automatycznego, kontroli kondycji oraz ponowień mają pokrycie częściowe do czasu dostarczenia aktywnych mechanizmów zegara i transportu upstream."
 locale: "pl"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "1f1e51058e923168"
+canonicalSha256: "b0fa7b2bda95fde3"
 slug: "/pl/docs/stdlib/proxy"
 ---
 

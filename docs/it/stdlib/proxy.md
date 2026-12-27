@@ -1,11 +1,12 @@
 ---
+sidebar_position: 39
 title: core.net.proxy — Toolkit per reverse proxy L7
 description: Pool di connessioni upstream, controlli di integrità attivi, bilanciatori di carico (round-robin, random, weighted least-conn), circuit breaker in stile Hystrix, layer di retry con budget e rate limiter a token/leaky/sliding-window.
 status: partial
 status_detail: "Le suite ombrello, load-balancer, rate-limiter e upstream-pool dispongono solo di copertura di regressione nell'interprete; le suite circuit-breaker, health-check e retry dispongono di copertura parziale in attesa di orologio reale e fixture di trasporto upstream."
 locale: "it"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "1f1e51058e923168"
+canonicalSha256: "b0fa7b2bda95fde3"
 slug: "/it/docs/stdlib/proxy"
 ---
 

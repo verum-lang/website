@@ -1,11 +1,12 @@
 ---
+sidebar_position: 37
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "순수 Verum으로 구현된 HTTP/2 와이어 프로토콜(프레임 계층, SETTINGS, 스트림 FSM)과 HPACK 헤더 압축(정적/동적 테이블, 허프만, 리터럴 형식)입니다. 모든 HTTP/2 클라이언트, 서버, 프록시의 기반이 됩니다."
 status: partial
 status_detail: "HPACK, 정적 테이블, 오류 코드 및 스트림 FSM 스위트는 인터프리터에서 stable 상태입니다. 프레임 페이로드 디코딩은 partial이며 통합 모듈 테스트 스위트는 regression-only 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/http2"
-canonicalSha256: "56ef8d26e0eb4f94"
+canonicalSha256: "881706d3cc76697a"
 slug: "/ko/docs/stdlib/http2"
 ---
 

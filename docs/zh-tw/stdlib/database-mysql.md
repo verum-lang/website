@@ -1,11 +1,12 @@
 ---
+sidebar_position: 43
 title: "core.database.mysql — 純 Verum 實作的 MySQL 8 驅動程式"
 description: "純 Verum 實作的 MySQL 8 二進位協定 — 不依賴 libmysqlclient，無需 FFI 墊片。支援仿射（affine）交易、COM_STMT_PREPARE/EXECUTE 預備陳述式、caching_sha2_password 驗證、GTID 集合代數與 binlog CDC 串流。"
 status: partial
 status_detail: "Ring 5（領域層）。caching_sha2_password 與線路訊框／型別在 core-tests/database/mysql 中具有直譯器測試涵蓋率；非同步連線池、二進位 JSON、具型別預備陳述式與即時網路路徑在清單中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "4869f338890d1fc9"
+canonicalSha256: "f2ac671080f4d4cc"
 slug: "/zh-tw/docs/stdlib/database-mysql"
 ---
 

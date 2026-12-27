@@ -1,11 +1,12 @@
 ---
+sidebar_position: 40
 title: "mesh — サービスメッシュ連携"
 description: "純粋 Verum によるサービスメッシュ統合 — HTTP/2 + protobuf 上の Envoy xDS v3 Aggregated Discovery Service（SotW および Delta）、ならびに HTTP/1.1 + TLS + JSON 上の Kubernetes REST + Gateway API v1 CRD クライアント。"
 status: partial
 status_detail: "純粋データ単体テストはインタプリタ下で Envoy xDS リソース列挙型および Kubernetes Gateway/HTTPRoute ADT をカバーしています。xds/error、xds/types、および k8s/config は部分的であり、ライブの gRPC/HTTP クライアントストリームは未検証のスイートを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "c158166c0c419dd5"
+canonicalSha256: "2275823fd712b162"
 slug: "/ja/docs/stdlib/mesh"
 ---
 

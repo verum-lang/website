@@ -1,4 +1,5 @@
 ---
+sidebar_position: 43
 title: core.database.mysql — pure-Verum MySQL 8 driver
 description: Pure-Verum implementation of the MySQL 8 binary protocol — no libmysqlclient, no FFI shim. Affine transactions, COM_STMT_PREPARE/EXECUTE prepared statements, caching_sha2_password authentication, GTID set algebra, and binlog CDC streaming.
 status: partial

@@ -1,11 +1,12 @@
 ---
+sidebar_position: 38
 title: "QUIC, HTTP/3 ve TLS 1.3 Yığını"
 description: "Verum'un saf Verum QUIC v1 (RFC 9000/9001/9002), TLS 1.3 (RFC 8446) ve HTTP/3 (RFC 9114) + QPACK (RFC 9204) aktarım yığınına genel bakış."
 status: partial
 status_detail: "Saf Verum TLS 1.3, QUIC v1 ve HTTP/3/QPACK tel kodekleri ile durum makineleri core.net.{tls13, quic, h3, http3} genelinde uygulanmıştır; uyumluluk, kararlı tel-sabiti/kodek alt modüllerinden regression-only ve kısmi çalışma zamanı kapsamına kadar uzanmaktadır."
 locale: "tr"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "49d12acadbae69d6"
+canonicalSha256: "12765391402ce82b"
 slug: "/tr/docs/stdlib/quic-http3"
 ---
 

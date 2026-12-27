@@ -1,11 +1,12 @@
 ---
+sidebar_position: 39
 title: "core.net.proxy — L7 反向代理工具組"
 description: "上游連線池、主動式健康檢查、負載平衡器（round-robin、隨機、加權最少連線）、Hystrix 風格斷路器、具預算的重試層，以及權杖桶／漏桶／滑動視窗限流器。"
 status: partial
 status_detail: "傘狀模組、負載平衡器、限流器與上游連線池套件在直譯器下屬於 regression-only；斷路器、健康檢查與重試套件則具部分覆蓋測試，尚待即時時鐘與上游傳輸測試夾具。"
 locale: "zh-tw"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "1f1e51058e923168"
+canonicalSha256: "b0fa7b2bda95fde3"
 slug: "/zh-tw/docs/stdlib/proxy"
 ---
 

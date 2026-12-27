@@ -1,11 +1,12 @@
 ---
+sidebar_position: 45
 title: "core.metrics — Prometheus 및 OTel 호환 계측"
 description: "잠금 없는(lock-free) Counter, UpDownCounter, Gauge, Histogram 프리미티브, 제한된 카디널리티의 Registry 스냅샷, AtomicF64, Prometheus 텍스트 형식(0.0.4) 인코딩, 플러그형 MetricsExporter 프로토콜 및 Dropwizard 스타일 EWMA 비율 미터."
 status: partial
 status_detail: "인터프리터 적합성 테스트는 core.metrics.ewma(stable)에서 통과하며, core.metrics.label(regression-only)과 core.metrics.histogram 및 core.metrics.value를 부분적으로 다룹니다. 레지스트리, 익스포터, 계측기 및 Prometheus 텍스트 인코딩은 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "d70ba15d90ca29f3"
+canonicalSha256: "c6ae9429c854baa6"
 slug: "/ko/docs/stdlib/metrics"
 ---
 

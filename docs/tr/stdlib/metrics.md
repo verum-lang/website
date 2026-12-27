@@ -1,11 +1,12 @@
 ---
+sidebar_position: 45
 title: "core.metrics — Prometheus ve OTel uyumlu ölçümleme"
 description: "Kilitsiz Counter, UpDownCounter, Gauge ve Histogram ilkelleri, sınırlı kardinaliteli Registry anlık görüntüleri, AtomicF64, Prometheus metin biçimi (0.0.4) kodlaması, takılabilir MetricsExporter protokolü ve Dropwizard tarzı EWMA hız ölçerleri."
 status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core.metrics.ewma (stable) için geçer, core.metrics.label (regression-only) için kapsama sahiptir ve core.metrics.histogram ile core.metrics.value modüllerini kısmen kapsar; registry, exporter, instrument ve Prometheus metin kodlaması doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "d70ba15d90ca29f3"
+canonicalSha256: "c6ae9429c854baa6"
 slug: "/tr/docs/stdlib/metrics"
 ---
 

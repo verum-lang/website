@@ -1,11 +1,12 @@
 ---
+sidebar_position: 43
 title: "core.database.mysql — 纯 Verum MySQL 8 驱动"
 description: "MySQL 8 二进制协议的纯 Verum 实现——无 libmysqlclient、无 FFI 垫片。仿射事务、COM_STMT_PREPARE/EXECUTE 预处理语句、caching_sha2_password 认证、GTID 集合代数以及 binlog CDC 流式传输。"
 status: partial
 status_detail: "Ring 5（领域层）。caching_sha2_password 与线协议帧/类型在 core-tests/database/mysql 中具有解释器覆盖；异步连接池、二进制 JSON、类型化预处理语句及实时网络路径在清单中仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "4869f338890d1fc9"
+canonicalSha256: "f2ac671080f4d4cc"
 slug: "/zh/docs/stdlib/database-mysql"
 ---
 

@@ -1,11 +1,12 @@
 ---
+sidebar_position: 37
 title: core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK
 description: "Saf Verum HTTP/2 kablo protokolü (çerçeve katmanı, SETTINGS, akış FSM'si) ve HPACK başlık sıkıştırması (statik/dinamik tablolar, Huffman, düz biçimler). Her türlü HTTP/2 istemcisi, sunucusu veya vekili için temel altyapı."
 status: partial
 status_detail: "HPACK, statik tablo, hata kodları ve akış FSM'si paketleri yorumlayıcı altında stable durumdadır; çerçeve yükü kod çözme partial, şemsiye tümleşim paketi ise regression-only durumdadır."
 locale: "tr"
 canonicalId: "stdlib/http2"
-canonicalSha256: "56ef8d26e0eb4f94"
+canonicalSha256: "881706d3cc76697a"
 slug: "/tr/docs/stdlib/http2"
 ---
 

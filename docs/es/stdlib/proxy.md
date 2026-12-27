@@ -1,11 +1,12 @@
 ---
+sidebar_position: 39
 title: "core.net.proxy — Conjunto de herramientas para proxy inverso L7"
 description: "Grupos de conexiones upstream, comprobaciones activas de salud, balanceadores de carga (round-robin, aleatorio, menor número de conexiones ponderado), disyuntores estilo Hystrix, capas de reintento con presupuestos y limitadores de tasa por cubo de tokens, cubo con fugas y ventana deslizante."
 status: partial
 status_detail: "Las suites del paraguas, balanceador de carga, limitador de tasa y grupo upstream son regression-only bajo el intérprete; las suites de disyuntor, comprobación de salud y reintento cuentan con cobertura parcial pendiente de accesorios de reloj en vivo y transporte upstream."
 locale: "es"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "1f1e51058e923168"
+canonicalSha256: "b0fa7b2bda95fde3"
 slug: "/es/docs/stdlib/proxy"
 ---
 
