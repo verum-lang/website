@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/3 帧编解码器与流类型辅助函数已在 core.net.h3.{frame, settings} 中实现；core-tests/net/h3/frame 目前在 INVENTORY.md 中尚未验证（基础的 DATA、GOAWAY 与控制流前缀检查在 core-tests/net/h3 中运行）。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/zh/docs/stdlib/net/http3/frames"
 ---
 
@@ -58,7 +58,7 @@ SETTINGS Frame {
 }
 ```
 
-已注册的标识符（`core.net.h3.frame` 与 `core.net.h3.settings`）：
+`core.net.h3.frame` 中已注册的标识符（前三项从 `core.net.h3` 重导出）：
 
 | ID | 常量 | 默认值 | RFC |
 | ---: | --- | ---: | --- |
@@ -68,7 +68,7 @@ SETTINGS Frame {
 | `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0`（关闭） | RFC 9220 |
 | `0x33` | `SETTING_H3_DATAGRAM` | `0`（关闭） | RFC 9297 |
 
-`H3Settings.defaults()` 省略了 `0x06`。调用 `with_field_section_limit(n)` 可通告有限的未压缩标头大小上限（包括 `0`）；超过 `2⁶² − 1` 的值返回 `H3Error.SettingOutOfRange`。省略时 `field_section_limit()` 返回 `Maybe.None`，提供时返回 `Maybe.Some(n)`。未知标识符保留在 `H3Settings.extras` 中。
+`H3Settings.defaults()` 省略了 `0x06`。调用 `with_field_section_limit(n)` 可通告有限的未压缩标头大小上限（包括 `0`）；超过 `2⁶² − 1` 的值返回 `H3Error.SettingOutOfRange`。省略时 `field_section_limit()` 返回 `Maybe.None`，提供时返回 `Maybe.Some(n)`。未知标识符保留在 `H3Settings` 内部（其 `extras` 字段为私有），并可通过 `H3Settings.to_entries(&self)` 查看。
 
 带有 `qpack_max_table_capacity = 4` 与 `max_field_section_size = 8` 的 `SETTINGS` 帧示例：
 

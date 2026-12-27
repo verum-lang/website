@@ -6,7 +6,7 @@ status: unverified
 status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection ve saf Verum JWT-SVID ile X.509-SVID kriptografik doğrulayıcıları (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) core.net.weft.spiffe içinde uygulanmıştır; INVENTORY.md üzerinde ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "b97439a2c4eb6112"
+canonicalSha256: "871982a9bcd8774c"
 slug: "/tr/docs/stdlib/net/weft/spiffe"
 ---
 
@@ -42,6 +42,7 @@ fn main() {
 ## Temel türler {#core-types}
 
 ```verum
+// `Copy` ve `Clone` uygular.
 public type AuthMode is
     | Jwt
     | Mtls;
@@ -57,9 +58,14 @@ public type TrustBundleProvider is protocol {
     fn jwt_bundle(&self) -> Maybe<JwtBundle>;
     fn reload(&self) -> Result<(), Text>;
 };
+
+implement<P: TrustBundleProvider + Send + Sync + 'static> SpiffeAuthLayer<P> {
+    public fn jwt(provider: P) -> SpiffeAuthLayer<P>;
+    public fn mtls(provider: P) -> SpiffeAuthLayer<P>;
+}
 ```
 
-- `SpiffeAuthLayer.jwt(provider)` ve `SpiffeAuthLayer.mtls(provider)`, `Shared<P>` içinde tek bir `TrustBundleProvider` sahipliğini alır. İşleyicileri `ServiceBuilder.layer(&auth)` aracılığıyla sarmalamak aynı sağlayıcı tutamacını paylaşır; böylece güven paketleri yerinde yenilenebilir.
+- `SpiffeAuthLayer.jwt(provider)` ve `SpiffeAuthLayer.mtls(provider)`, `P: TrustBundleProvider + Send + Sync + 'static` gerektirir; `Shared<P>` içinde bir sağlayıcının sahipliğini alır ve işleyicileri `SpiffeAuthHandler<P, H>` içine sarar. İşleyicileri `ServiceBuilder.layer(&auth)` aracılığıyla sarmalamak aynı sağlayıcı tutamacını paylaşır; böylece güven paketleri yerinde yenilenebilir.
 - `JwtBundle` ve `X509Bundle`, `core.security.spiffe.svid` içinden gelir.
 
 ## Kriptografik SVID doğrulayıcıları {#cryptographic-svid-validators}
@@ -178,27 +184,32 @@ yöntemlerini sunar ve `IntoResponse` uygular.
 | `claims` | `claims(&self) -> &Map<Text, Text>` | Doğrulanmış JWT/SVID hak taleplerini ödünç alır |
 | `matches` | `matches(&self, pattern: &Text) -> Bool` | `spiffe_id.to_uri()` değerini kesim kesim (`/` ayırmalı) karşılaştırır; `*`, `/` geçmeden tek bir tam kesimle eşleşir |
 
-## Uygulamalı sunucu örneği {#worked-server-example}
+## Uygulamalı ara katman örneği {#worked-server-example}
 
 ```verum
+mount core.base.protocols.{Send, Sync};
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.response_ext.{resp_text};
 mount core.net.weft.router.{Router};
 mount core.net.weft.service.{ServiceBuilder};
-mount core.net.weft.spiffe.{SpiffeAuthLayer, TrustBundleProvider};
+mount core.net.weft.spiffe.{SpiffeAuthHandler, SpiffeAuthLayer, TrustBundleProvider};
 mount core.security.spiffe.svid.{JwtBundle, X509Bundle};
 
 type StaticBundles is {
-    jwt: Maybe<JwtBundle>,
-    x509: Maybe<X509Bundle>,
+    trust_domain: Text,
+    jwks_json: Text,
 };
 
+implement Send for StaticBundles {}
+implement Sync for StaticBundles {}
+
 implement TrustBundleProvider for StaticBundles {
-    fn x509_bundle(&self) -> Maybe<X509Bundle> { self.x509.clone() }
-    fn jwt_bundle(&self) -> Maybe<JwtBundle> { self.jwt.clone() }
+    fn x509_bundle(&self) -> Maybe<X509Bundle> { Maybe.None }
+    fn jwt_bundle(&self) -> Maybe<JwtBundle> {
+        Maybe.Some(JwtBundle.new(self.trust_domain.clone(), self.jwks_json.clone()))
+    }
     fn reload(&self) -> Result<(), Text> { Result.Ok(()) }
 }
 
@@ -216,17 +227,14 @@ implement Handler for WhoAmIHandler {
     }
 }
 
-async fn run_spiffe_server(bundles: StaticBundles) -> Result<(), Text> {
+fn build_spiffe_app(bundles: StaticBundles) -> SpiffeAuthHandler<StaticBundles, Router> {
     let router = Router.new()
         .route("/whoami", Method.Get, WhoAmIHandler);
 
     let auth = SpiffeAuthLayer.jwt(bundles);
-    let app = ServiceBuilder.new(router)
+    ServiceBuilder.new(router)
         .layer(&auth)
-        .build();
-
-    let server = WeftApp.new(app).bind("127.0.0.1:8443")?;
-    server.serve().await
+        .build()
 }
 ```
 

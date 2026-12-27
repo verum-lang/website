@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Gli adattatori di sessione core.net.http3.qpack sono stable in core-tests/net/http3/qpack; le suite granulari core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} restano non verificate in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "54cc3d11c02879e0"
+canonicalSha256: "94385adefafef7d4"
 slug: "/it/docs/stdlib/net/http3/qpack"
 ---
 
@@ -22,10 +22,10 @@ QPACK adatta HPACK per gli stream QUIC fuori ordine di HTTP/3. Anziché mutare l
 | `core.net.h3.qpack.dynamic_table` | Tabella dinamica limitata in byte con espulsione oldest-first tracciata per riferimenti |
 | `core.net.h3.qpack.integer` | Codec per interi con prefisso (RFC 9204 §4.1.1) |
 | `core.net.h3.qpack.huffman` | Encoder e decoder Huffman canonico RFC 7541 Appendice B |
-| `core.net.h3.qpack.encoder` | Encoder di sezioni di campi senza stato e dinamico |
+| `core.net.h3.qpack.encoder` | Encoder di sezioni di campi senza stato (`encode_field_section`, RIC=0 / Delta Base=0) |
 | `core.net.h3.qpack.decoder` | Decoder di sezioni di campi e `QpackHeaderField` |
 | `core.net.h3.qpack.instructions` | Codec delle istruzioni per stream encoder e stream decoder |
-| `core.net.h3.qpack.session` | `QpackSession` con stato che coordina entrambi gli stream di controllo |
+| `core.net.h3.qpack.session` | `QpackSession` con stato che coordina la codifica dinamica (`encode_stream`) ed entrambi gli stream di controllo |
 
 ## Interi con prefisso (§4.1.1) {#prefixed-integers-4-1-1}
 
@@ -62,7 +62,7 @@ Usare `core.net.h3.qpack.static_table.get(index)` per leggere una voce. Un campo
 
 ### Tabella dinamica (`dynamic_table`) {#dynamic-table-dynamictable}
 
-`DynamicTable.new(max_capacity)` stabilisce il tetto in byte e parte da capacità attiva `0`. `set_capacity` rifiuta valori superiori a `max_capacity` con `DynamicTableError.CapacityExceedsSettings`. Ogni voce costa `name.len() + value.len() + 32` byte. L'espulsione rimuove per prima la voce non referenziata più vecchia e rifiuta di espellere voci con riferimenti di stream ancora pendenti. `insert` e `duplicate` restituiscono indici assoluti `UInt64`, ricercabili tramite `get_by_absolute`.
+`DynamicTable.new(max_capacity)` stabilisce il tetto in byte e parte da capacità attiva `0`. `set_capacity` rifiuta valori superiori a `max_capacity` con `DynamicTableError.CapacityExceedsSettings`. Ogni voce costa `name.len() + value.len() + 32` byte. L'espulsione rimuove per prima la voce non referenziata più vecchia e rifiuta di espellere voci con riferimenti di stream ancora pendenti. `insert` e `duplicate` restituiscono `Result<UInt64, DynamicTableError>` contenente l'indice assoluto assegnato, ricercabile tramite `get_by_absolute`.
 
 ## Istruzioni degli stream encoder e decoder (§4.3) {#encoder-and-decoder-stream-instructions-4-3}
 
@@ -107,7 +107,7 @@ Per esempio, gli pseudo-header statici di `GET https://example.com/` si codifica
 
 ## Codec Huffman (RFC 7541 Appendice B) {#huffman-codec-rfc-7541-appendix-b}
 
-I letterali stringa portano un flag iniziale `H` e una lunghezza in byte con prefisso a 7 bit. L'encoder seleziona la codifica Huffman solo quando è strettamente più corta dei byte grezzi. Il decoder accetta 0–7 bit `1` finali di padding EOS e rifiuta codici EOS completi, padding più lungo di 7 bit o parole di codice troncate.
+I valori dei letterali stringa portano un flag iniziale `H` e una lunghezza in byte con prefisso a 7 bit (i nomi letterali usano un prefisso di lunghezza a 3 bit nelle righe di campo `001NHxxx` e un prefisso a 5 bit nelle istruzioni dell'encoder `01Hxxxxx` `InsertWithLiteralName`). L'encoder seleziona la codifica Huffman solo quando è strettamente più corta dei byte grezzi. Il decoder accetta 0–7 bit `1` finali di padding EOS e rifiuta codici EOS completi, padding più lungo di 7 bit o parole di codice troncate.
 
 :::note{title="Nota sulla compilazione nativa macOS"}
 L'interprete esegue il round-trip dell'intero alfabeto Huffman a 256 byte. La compilazione nativa AOT su macOS si arresta attualmente durante il lowering dell'array di lavoro a dimensione fissa del decoder.

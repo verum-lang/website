@@ -1,12 +1,12 @@
 ---
 sidebar_position: 9
 title: "Transport — дуплексний байтовий протокол"
-description: "WeftTransport — абстрактний дуплексний байтовий протокол поверх List<Byte> із читанням із підтримкою скасування, дедлайнами фаз та blanket-реалізацією для TcpStream."
+description: "WeftTransport — абстрактний дуплексний байтовий протокол поверх List<Byte> із читанням із підтримкою скасування, дедлайнами фаз та конкретною реалізацією для TcpStream."
 status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline та blanket-реалізація для TcpStream містяться в core.net.weft.transport; окремого рядка відповідності для підмодуля в INVENTORY.md немає."
+status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline та конкретна реалізація для TcpStream містяться в core.net.weft.transport; окремого рядка відповідності для підмодуля в INVENTORY.md немає."
 locale: "uk"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "a1b2b4fa299fa2e2"
+canonicalSha256: "65ea56499762ae98"
 slug: "/uk/docs/stdlib/net/weft/transport"
 ---
 
@@ -84,6 +84,7 @@ public type WeftTransport is protocol {
 опитування з урахуванням дедлайнів і скасування:
 
 ```verum
+// Реалізує `Display` і `Debug`.
 public type WeftReadError is
     | Io(IoError)
     | Cancelled(CancellationError)
@@ -92,6 +93,8 @@ public type WeftReadError is
 public fn read_deadline(ms: Int) -> Maybe<Instant>;
 public fn read_deadline_elapsed(deadline: Maybe<Instant>, now: Instant) -> Bool;
 
+// Усі чотири поля приватні; створюйте через `read_until(...)`.
+// Реалізує `Future<Output = Result<Int, WeftReadError>>`.
 public type WeftReadFuture<T: WeftTransport> is {
     stream: &mut T,
     buf: &mut List<Byte>,
@@ -124,7 +127,7 @@ public async fn transport_read_cancellable<T: WeftTransport>(
 `read_until` із `Maybe.None` до вкладеної форми
 `Result<Result<Int, IoError>, CancellationError>`.
 
-## Blanket-реалізація для `TcpStream` {#blanket-impl-for-tcpstream}
+## Реалізація для `TcpStream` {#blanket-impl-for-tcpstream}
 
 ```verum
 mount core.net.tcp.{TcpStream, Shutdown};
@@ -161,14 +164,14 @@ implement WeftTransport for TcpStream {
 ```
 
 Відокремлене від `core.net.tcp` визначення протоколу дає `TcpStream` змогу
-прийняти `WeftTransport` через blanket-реалізацію, надаючи адаптерам TLS
+прийняти `WeftTransport` через конкретну реалізацію, надаючи адаптерам TLS
 і користувацьким транспортам єдину точку прив’язки.
 
 ## Інші реалізатори {#other-implementors}
 
 | Тип | Модуль | Примітки |
 |---|---|---|
-| `TcpStream` | `core.net.tcp` | Blanket-реалізація в `core.net.weft.transport`. |
+| `TcpStream` | `core.net.tcp` | Конкретна реалізація в `core.net.weft.transport`. |
 | `TlsTransport` | `core.net.weft.tls` | Відкриває встановлений `TlsStream` для обробників HTTP та WebSocket. |
 | Користувацькі / імітаційні транспорти | Код користувача або тестів | Будь-який тип, що реалізує `WeftTransport` (наприклад, канал у пам’яті для тестів), працює із `serve_http1` та `WsSession`. |
 
@@ -186,8 +189,8 @@ implement WeftTransport for TcpStream {
 
 У `read_cancellable` зовнішній `Result<_, CancellationError>` переносить
 скасування: коли спрацьовує токен, `WeftReadFuture.poll` повертає
-`WeftReadError.Cancelled(reason)`, а `transport_read_cancellable`
-відображає це на `Result.Err(reason)`. Внутрішній `Result<Int, IoError>`
+`Poll.Ready(Result.Err(WeftReadError.Cancelled(reason)))`, а
+`transport_read_cancellable` відображає це на `Result.Err(reason)`. Внутрішній `Result<Int, IoError>`
 переносить звичайний результат читання: кількість прочитаних байтів або
 помилку вводу-виводу, де `0` означає EOF / чисте закриття.
 

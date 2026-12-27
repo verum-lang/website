@@ -6,7 +6,7 @@ status: unverified
 status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection sowie reine Verum-JWT-SVID- und X.509-SVID-Kryptographie-Validatoren (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) sind in core.net.weft.spiffe implementiert; in INVENTORY.md existiert keine eigene Konformitätszeile."
 locale: "de"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "b97439a2c4eb6112"
+canonicalSha256: "871982a9bcd8774c"
 slug: "/de/docs/stdlib/net/weft/spiffe"
 ---
 
@@ -41,6 +41,7 @@ fn main() {
 ## Kerntypen {#core-types}
 
 ```verum
+// Implementiert `Copy` und `Clone`.
 public type AuthMode is
     | Jwt
     | Mtls;
@@ -56,13 +57,19 @@ public type TrustBundleProvider is protocol {
     fn jwt_bundle(&self) -> Maybe<JwtBundle>;
     fn reload(&self) -> Result<(), Text>;
 };
+
+implement<P: TrustBundleProvider + Send + Sync + 'static> SpiffeAuthLayer<P> {
+    public fn jwt(provider: P) -> SpiffeAuthLayer<P>;
+    public fn mtls(provider: P) -> SpiffeAuthLayer<P>;
+}
 ```
 
-- `SpiffeAuthLayer.jwt(provider)` und `SpiffeAuthLayer.mtls(provider)`
-  übernehmen den Besitz genau eines `TrustBundleProvider` innerhalb eines
-  `Shared<P>`. Das Einwickeln von Handlern über `ServiceBuilder.layer(&auth)`
-  teilt sich dasselbe Provider-Handle, sodass Trust-Bundles direkt vor Ort
-  aktualisiert werden können.
+- `SpiffeAuthLayer.jwt(provider)` und `SpiffeAuthLayer.mtls(provider)` erfordern
+  `P: TrustBundleProvider + Send + Sync + 'static`, übernehmen den Besitz genau
+  eines Providers innerhalb eines `Shared<P>` und verpacken Handler in
+  `SpiffeAuthHandler<P, H>`. Das Einwickeln von Handlern über
+  `ServiceBuilder.layer(&auth)` teilt sich dasselbe Provider-Handle, sodass
+  Trust-Bundles direkt vor Ort aktualisiert werden können.
 - `JwtBundle` und `X509Bundle` stammen aus `core.security.spiffe.svid`.
 
 ## Kryptografische SVID-Validatoren {#cryptographic-svid-validators}
@@ -134,27 +141,32 @@ Ihre `*_at`-Gegenstücke akzeptieren einen expliziten Unix-Zeitstempel
 | `claims` | `claims(&self) -> &Map<Text, Text>` | Leiht verifizierte JWT-/SVID-Claims aus |
 | `matches` | `matches(&self, pattern: &Text) -> Bool` | Vergleicht `spiffe_id.to_uri()` segmentweise (`/`-getrennt); `*` passt auf ein vollständiges Segment, ohne `/` zu überschreiten |
 
-## Ausgearbeitetes Server-Beispiel {#worked-server-example}
+## Ausgearbeitetes Middleware-Beispiel {#worked-server-example}
 
 ```verum
+mount core.base.protocols.{Send, Sync};
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.response_ext.{resp_text};
 mount core.net.weft.router.{Router};
 mount core.net.weft.service.{ServiceBuilder};
-mount core.net.weft.spiffe.{SpiffeAuthLayer, TrustBundleProvider};
+mount core.net.weft.spiffe.{SpiffeAuthHandler, SpiffeAuthLayer, TrustBundleProvider};
 mount core.security.spiffe.svid.{JwtBundle, X509Bundle};
 
 type StaticBundles is {
-    jwt: Maybe<JwtBundle>,
-    x509: Maybe<X509Bundle>,
+    trust_domain: Text,
+    jwks_json: Text,
 };
 
+implement Send for StaticBundles {}
+implement Sync for StaticBundles {}
+
 implement TrustBundleProvider for StaticBundles {
-    fn x509_bundle(&self) -> Maybe<X509Bundle> { self.x509.clone() }
-    fn jwt_bundle(&self) -> Maybe<JwtBundle> { self.jwt.clone() }
+    fn x509_bundle(&self) -> Maybe<X509Bundle> { Maybe.None }
+    fn jwt_bundle(&self) -> Maybe<JwtBundle> {
+        Maybe.Some(JwtBundle.new(self.trust_domain.clone(), self.jwks_json.clone()))
+    }
     fn reload(&self) -> Result<(), Text> { Result.Ok(()) }
 }
 
@@ -172,17 +184,14 @@ implement Handler for WhoAmIHandler {
     }
 }
 
-async fn run_spiffe_server(bundles: StaticBundles) -> Result<(), Text> {
+fn build_spiffe_app(bundles: StaticBundles) -> SpiffeAuthHandler<StaticBundles, Router> {
     let router = Router.new()
         .route("/whoami", Method.Get, WhoAmIHandler);
 
     let auth = SpiffeAuthLayer.jwt(bundles);
-    let app = ServiceBuilder.new(router)
+    ServiceBuilder.new(router)
         .layer(&auth)
-        .build();
-
-    let server = WeftApp.new(app).bind("127.0.0.1:8443")?;
-    server.serve().await
+        .build()
 }
 ```
 

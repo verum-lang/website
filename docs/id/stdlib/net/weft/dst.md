@@ -6,7 +6,7 @@ status: unverified
 status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig, dan WeftSimulator diimplementasikan dalam core.net.weft.dst; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "29491d4bb54a1307"
+canonicalSha256: "adbeb79b3d3f1f5c"
 slug: "/id/docs/stdlib/net/weft/dst"
 ---
 
@@ -49,23 +49,25 @@ berbenih mengeksplorasi penyisipan yang jarang terjadi:
 - Penjenuhan tekanan balik di bawah laju kedatangan tinggi dan hulu yang lambat.
 - Pengusiran pool koneksi yang berlomba dengan batas waktu menganggur dan reset peer.
 
-`core.net.weft.dst` menggantikan tiga sumber ketidakdeterministikan dengan
+`core.net.weft.dst` menggantikan empat sumber ketidakdeterministikan dengan
 primitif berbenih:
 
 1. **Waktu** — `TestClock` maju secara deterministik dalam nanodetik.
 2. **Keacakan** — `SeededRng` menghasilkan urutan bilangan bulat dan lempar koin yang dapat direproduksi.
-3. **Kesalahan jaringan** — `SimNetworkConfig` + `NetworkEventStream` memancarkan kejadian latensi, kehilangan paket, pengurutan ulang, partisi, dan reset yang dapat direproduksi.
+3. **Kesalahan jaringan** — `SimNetworkConfig` + `NetworkEventStream` memancarkan kejadian kehilangan paket, pengurutan ulang, partisi (`until_ms: 500`), dan latensi ber-jitter yang dapat direproduksi (varian `NoEvent`, `LatencySpike`, dan `PeerReset` juga didefinisikan pada `NetworkEvent` untuk harness kustom).
 4. **Penjadwalan** — `TaskSchedule` (`RoundRobinSchedule`, `RandomSchedule`) mengendalikan urutan polling tugas yang siap dijalankan.
 
 ## `TestClock` {#testclock}
 
 ```verum
+// Mengimplementasikan `Clone`.
 public type TestClock is { /* opak */ };
 
 implement TestClock {
     public fn seeded(seed: UInt64) -> TestClock;
-    public fn advance(&self, by: Duration);
+    public fn advance(&self, delta: Duration);
     public fn now_ns(&self) -> Int;
+    public fn as_instant(&self) -> Instant;
 }
 ```
 
@@ -83,6 +85,7 @@ fn advance_clock() {
 ## `SeededRng` {#seededrng}
 
 ```verum
+// Mengimplementasikan `Clone`.
 public type SeededRng is { /* opak */ };
 
 implement SeededRng {
@@ -105,10 +108,11 @@ public type NetworkEvent is
     | PacketLoss
     | Reorder
     | LatencySpike(Duration)
-    | PeerPartition { until_ms: Int }
+    | PeerPartition { until_ms: Int } // `until_ms` bersifat privat di luar `core.net.weft.dst`
     | PeerReset;
 
 // Bilangan bulat permil (bagian per 1000) menghindari pergeseran titik kambang lintas platform.
+// Semua bidang bersifat privat; konstruksi dan konfigurasi melalui pembangun. Mengimplementasikan `Clone`.
 public type SimNetworkConfig is {
     packet_loss_permille: Int,
     mean_latency_us:      Int,
@@ -125,6 +129,7 @@ implement SimNetworkConfig {
     public fn with_partition_permille(self, permille: Int) -> SimNetworkConfig;
 }
 
+// Bidang bersifat privat; konstruksi melalui `NetworkEventStream.new(...)`.
 public type NetworkEventStream is {
     config: SimNetworkConfig,
     rng:    SeededRng,
@@ -146,6 +151,7 @@ public type TaskSchedule is protocol {
     fn pick_next(&self, n_ready: Int) -> Int;
 };
 
+// Kedua tipe mengimplementasikan `TaskSchedule`; bidang bersifat privat.
 public type RoundRobinSchedule is { /* ... */ };
 public type RandomSchedule is { rng: SeededRng };
 
@@ -161,6 +167,8 @@ implement RandomSchedule {
 ## `SimConfig` dan `WeftSimulator` {#simconfig-and-weftsimulator}
 
 ```verum
+// Bidang bersifat privat; teruskan `SimConfig` ke `WeftSimulator.new(...)` dan baca
+// handle hasil kloning melalui `sim.clock()` dan `sim.rng()`.
 public type SimConfig is {
     clock:   TestClock,
     rng:     SeededRng,
@@ -185,21 +193,23 @@ implement WeftSimulator {
 }
 ```
 
-`SimConfig` menyimpan `clock`, `rng`, dan `network` (tidak ada bidang
+`SimConfig` menyimpan `clock`, `rng`, dan `network` secara privat (tidak ada bidang
 `scheduler`; instansiasi `RoundRobinSchedule` atau `RandomSchedule` secara
 terpisah). `WeftSimulator` digerakkan oleh pemanggil: majukan waktu virtual
 dengan `advance(by)`, catat invarian melalui closure nol-argumen yang diteruskan
 ke `check(|| ...)`, dan tegaskan `sim.invariants_ok()` pada akhirnya.
 
 ```verum
-mount core.net.weft.dst.{SimConfig, WeftSimulator, NetworkEventStream, RandomSchedule};
+mount core.net.weft.dst.{
+    SimConfig, SimNetworkConfig, WeftSimulator, NetworkEventStream, RandomSchedule,
+};
 mount core.time.duration.{Duration};
 
 fn run_simulation_seed(seed: UInt64) {
     let cfg = SimConfig.chaos_from_seed(seed);
-    let events = NetworkEventStream.new(cfg.rng.clone(), cfg.network.clone());
-    let _sched = RandomSchedule.new(cfg.rng.clone());
     let sim = WeftSimulator.new(cfg);
+    let events = NetworkEventStream.new(sim.rng(), SimNetworkConfig.chaos());
+    let _sched = RandomSchedule.new(sim.rng());
 
     let mut step = 0;
     while step < 1_000 {

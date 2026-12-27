@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Phân tích cú pháp, mã hóa độ ưu tiên theo RFC 9218 và các kiểu PRIORITY_UPDATE đã được triển khai trong core.net.h3.priority; core-tests/net/h3/priority hiện chưa được kiểm chứng trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "16559e767d018f9e"
+canonicalSha256: "b01d457017a6e4df"
 slug: "/vi/docs/stdlib/net/http3/priority"
 ---
 
@@ -32,7 +32,7 @@ RFC 9218 định nghĩa một lược đồ ưu tiên HTTP xuyên phiên bản t
 | `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Các hàm truy cập chỉ đọc tới các trường độ ưu tiên riêng tư. |
 | `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Thứ tự ưu tiên chặt chẽ của bộ lập lịch (`u` nhỏ hơn trước, sau đó đến không gia tăng). |
 | `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Phân tích từ điển Structured Field theo RFC 9218 (`u=0..7`, `i`, `i=?0/?1`). |
-| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Mã hóa các byte giá trị header `Priority` chuẩn tắc tối giản. |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Mã hóa các byte giá trị header `Priority` chuẩn tắc (`u=<d>`, kèm `, i` khi ở chế độ gia tăng). |
 | `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Tạo tải trọng `PRIORITY_UPDATE` nhắm tới một luồng yêu cầu hoặc ID push. |
 | `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Giải mã `field_value` được nhúng trở lại thành `H3Priority`. |
 
@@ -72,7 +72,7 @@ fn main() {
 - Các khóa `u` hoặc `i` bị lược bỏ mặc định lấy `urgency = 3_u8` và `incremental = false`.
 - Các giá trị khẩn cấp một chữ số ngoài `0..=7` (`u=8`, `u=9`) trả về `PriorityParseError.UrgencyOutOfRange(Int)`.
 - Hỗ trợ tập con RFC 9218 gọn nhẹ (`u=<digit>`, `i`, `i=?1`, `i=?0`, dấu phẩy/khoảng trắng phân tách); khóa lạ hoặc token sai định dạng trả về `PriorityParseError.Malformed`.
-- `core.net.weft.h3_priority.PrioritySlot` của Weft (`extract(&req)` / `PrioritySlot.from_header_value(bytes)`) lùi về `PrioritySlot.default()` bất cứ khi nào header vắng mặt hoặc phân tích thất bại, phơi bày `is_explicit()`, `into_h3_priority()` và `before(&other)`.
+- `core.net.weft.h3_priority` của Weft cung cấp hàm tự do `extract(&req)` cùng với `PrioritySlot.from_header_value(bytes)`, lùi về `PrioritySlot.default()` bất cứ khi nào header vắng mặt hoặc phân tích thất bại, kèm theo `is_explicit()`, `into_h3_priority()` và `before(&other)`.
 
 ## Khung `PRIORITY_UPDATE` (§7) {#priorityupdate-frame-7}
 
@@ -98,7 +98,7 @@ implement PriorityUpdate {
 }
 ```
 
-HTTP/3 không có cây phụ thuộc RFC 7540, nên `core.net.h3.frame` không dành riêng một hằng số cho `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`) của HTTP/2; bất kỳ mục `0x09` nào do đầu bên kia cung cấp sẽ đi xuyên suốt trong `H3Settings.extras`.
+HTTP/3 không có cây phụ thuộc RFC 7540, nên `core.net.h3.frame` không dành riêng một hằng số cho `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`) của HTTP/2; bất kỳ mục `0x09` nào do đầu bên kia cung cấp đều được giữ lại bên trong `H3Settings` (có thể quan sát qua `to_entries(&self)`; trường `extras` bên dưới là riêng tư).
 
 ## Tích hợp bộ lập lịch {#scheduler-integration}
 

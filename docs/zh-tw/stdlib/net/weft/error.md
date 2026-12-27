@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse、WeftError、WeftErrorCategory 與 ExtractRejection 已實作於 core.net.weft.error；INVENTORY.md 中尚未設有個別子模組的一致性列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "a9ba570756024e6a"
+canonicalSha256: "6f129a162fc2cec6"
 slug: "/zh-tw/docs/stdlib/net/weft/error"
 ---
 
@@ -85,10 +85,10 @@ implement WeftErrorCategory {
 
 `WeftErrorCategory` 實作 `Display`、`Debug`、`PartialEq`、`Eq`、`Copy` 與 `Clone`，因此各分類可直接格式化於日誌／指標中，並以 `==` / `!=` 進行比較。
 
-中介軟體層會直接檢視 `category()`：
+位於 `core.net.proxy.{retry, circuit_breaker}` 的中介軟體層會直接檢視 `category()`：
 
-- `RetryLayer` 僅重試 `category().is_retryable()` 為 `true` 的錯誤（`ErrTransient`、`ErrUpstream`），避免對 `400` 用戶端錯誤進行徒勞的重試。
-- `CircuitBreakerLayer` 僅將可重試的錯誤（`ErrTransient`、`ErrUpstream`）與 HTTP `502`/`503`/`504` 回應計入觸發斷路器的門檻。
+- `RetryLayer`（`core.net.proxy.retry`）僅對具備冪等性或帶有冪等鍵的請求，重試 `category().is_retryable()` 為 `true` 的錯誤（`ErrTransient`、`ErrUpstream`）以及 HTTP `502`/`503`/`504` 回應，避免對 `400` 用戶端錯誤進行徒勞的重試。
+- `CircuitBreakerLayer`（`core.net.proxy.circuit_breaker`）僅將可重試的錯誤（`ErrTransient`、`ErrUpstream`）與 HTTP `502`/`503`/`504` 回應計入觸發斷路器的門檻。
 
 ## `WeftError` — 框架錯誤 {#wefterror-framework-errors}
 
@@ -125,9 +125,14 @@ public type ExtractRejection is
     | InvalidBody(Text)
     | PayloadTooLarge(Int)
     | MissingContext(Text);
+
+implement ExtractRejection {
+    public fn status(&self) -> StatusCode;
+    public fn public_message(&self) -> Text;
+}
 ```
 
-`ExtractRejection` 將 `PayloadTooLarge` 對應至 HTTP `413`，其餘變體皆對應至 HTTP `400`，並透過 `public_message()` 格式化結構化細節。
+`ExtractRejection` 實作 `IntoResponse` 與 `Debug`。`status()` 將 `PayloadTooLarge` 對應至 HTTP `413`，其餘變體皆對應至 HTTP `400`，並透過 `public_message()` 格式化結構化細節。請注意，`InvalidParam` 的具名欄位（`name`、`value`、`expected`）在 `core.net.weft` 之外為私有；外部呼叫端應以 `InvalidParam { .. }` 進行比對，並透過 `public_message()` 檢視診斷資訊。
 
 ## 應用程式錯誤模式 {#application-error-pattern}
 

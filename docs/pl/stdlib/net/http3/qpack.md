@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Adaptery sesji core.net.http3.qpack są stabilne w core-tests/net/http3/qpack; szczegółowe zestawy core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} pozostają niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "54cc3d11c02879e0"
+canonicalSha256: "94385adefafef7d4"
 slug: "/pl/docs/stdlib/net/http3/qpack"
 ---
 
@@ -27,10 +27,10 @@ niezależnymi żądaniami.
 | `core.net.h3.qpack.dynamic_table` | Tablica dynamiczna ograniczona bajtowo ze śledzeniem referencji i usuwaniem od najstarszego wpisu |
 | `core.net.h3.qpack.integer` | Kodek liczb całkowitych z prefiksem (RFC 9204 §4.1.1) |
 | `core.net.h3.qpack.huffman` | Kanoniczny koder i dekoder Huffmana z załącznika B do RFC 7541 |
-| `core.net.h3.qpack.encoder` | Bezstanowy i dynamiczny koder sekcji pól |
+| `core.net.h3.qpack.encoder` | Bezstanowy koder sekcji pól (`encode_field_section`, RIC=0 / Delta Base=0) |
 | `core.net.h3.qpack.decoder` | Dekoder sekcji pól oraz `QpackHeaderField` |
 | `core.net.h3.qpack.instructions` | Kodeki instrukcji strumienia kodera i strumienia dekodera |
-| `core.net.h3.qpack.session` | Stanowy `QpackSession` koordynujący oba strumienie sterujące |
+| `core.net.h3.qpack.session` | Stanowy `QpackSession` koordynujący kodowanie dynamiczne (`encode_stream`) oraz oba strumienie sterujące |
 
 ## Liczby całkowite z prefiksem (§4.1.1) {#prefixed-integers-4-1-1}
 
@@ -81,8 +81,8 @@ z `0` aktywnej pojemności. `set_capacity` odrzuca wartości powyżej
 `max_capacity` błędem `DynamicTableError.CapacityExceedsSettings`. Każdy wpis
 kosztuje `name.len() + value.len() + 32` bajtów. Eksmisja usuwa najpierw
 najstarszy wpis bez referencji i odmawia usunięcia wpisów z aktywnymi
-referencjami ze strumieni. `insert` i `duplicate` zwracają bezwzględne
-indeksy `UInt64`, wyszukiwane za pomocą `get_by_absolute`.
+referencjami ze strumieni. `insert` i `duplicate` zwracają `Result<UInt64, DynamicTableError>`
+przenoszący przypisany indeks bezwzględny, wyszukiwany za pomocą `get_by_absolute`.
 
 ## Instrukcje strumieni kodera i dekodera (§4.3) {#encoder-and-decoder-stream-instructions-4-3}
 
@@ -130,8 +130,10 @@ jako `[0x00, 0x00, 0xD1, 0xD7, 0xC1]` (`:method GET` = `0xC0 | 17`,
 
 ## Kodek Huffmana (Załącznik B do RFC 7541) {#huffman-codec-rfc-7541-appendix-b}
 
-Literały łańcuchowe niosą wiodącą flagę `H` oraz długość w bajtach z 7-bitowym
-prefiksem. Koder wybiera kodowanie Huffmana wyłącznie wtedy, gdy jest ono
+Wartości literałów łańcuchowych niosą wiodącą flagę `H` oraz długość w bajtach
+z 7-bitowym prefiksem (dosłowne nazwy używają 3-bitowego prefiksu długości w
+wierszach pól `001NHxxx` oraz 5-bitowego prefiksu w instrukcjach kodera
+`01Hxxxxx` `InsertWithLiteralName`). Koder wybiera kodowanie Huffmana wyłącznie wtedy, gdy jest ono
 ściśle krótsze od surowych bajtów. Dekoder akceptuje 0–7 końcowych bitów `1`
 dopełnienia EOS i odrzuca pełne kody EOS, dopełnienie dłuższe niż 7 bitów
 lub obcięte słowa kodowe.

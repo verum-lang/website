@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.net.h3.error і core.net.http3.qpack стабільні під інтерпретатором; парасолькові набори net/h3 та net/http3 є частковими з точковими перевірками AOT, тоді як деталізовані піднабори QPACK, пріоритетів, фреймів і push залишаються неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "cd5e189bed7029d0"
+canonicalSha256: "8267efc991050e70"
 slug: "/uk/docs/stdlib/net/http3"
 ---
 
@@ -28,7 +28,7 @@ slug: "/uk/docs/stdlib/net/http3"
 Стек HTTP/3 розділено на два взаємодіючі простори імен, які поділяють єдине джерело істини для дротових констант і кодів помилок:
 
 - **`core.net.h3`** — це **рушій протоколу без вводу/виводу (sans-I/O)**: дротові фрейми RFC 9114 (`H3Frame`), `H3Settings`, скінченний автомат `H3Connection`, `H3Request`/`H3Response`, повні кодеки QPACK (`static_table`, `dynamic_table`, `integer`, `huffman`, `instructions`, `encoder`, `decoder`, `session`), пріоритети RFC 9218 (`H3Priority`), server push (`PushEmitter`), потокове передавання зі зворотним тиском (`H3DataSink`/`H3StreamingResponse`), примітиви сесій WebTransport (`WtSession`) та типізовані фасади протоколу (`H3Client`/`H3Server`).
-- **`core.net.http3`** — це **живий шар часу виконання QUIC**, побудований безпосередньо поверх `core.net.h3` і `core.net.quic.{QuicConnection, QuicListener, QuicStream}`: він експортує `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"`, а також адаптери `QpackEncoder`/`QpackDecoder`, що приймають значення `HeaderField` із HTTP/2. Його тип кодів помилок безпосередньо уніфікований через `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`, а `core.net.http3.frame` бере свої константи типів фреймів RFC 9114 (`FT_*`) та `SETTINGS` (`SETTING_*`) безпосередньо з `core.net.h3.frame`.
+- **`core.net.http3`** — це **живий шар часу виконання QUIC**, побудований безпосередньо поверх `core.net.h3` і `core.net.quic.{QuicConnection, QuicListener, QuicStream}`: його парасольковий модуль повторно експортує `Http3Client`, `Http3Server`, `ALPN = "h3"`, `Http3Error`, `Http3ErrorCode`, `H3FrameType`, `Http3Frame`, а також адаптери `QpackEncoder`/`QpackDecoder`, що приймають значення `HeaderField` із HTTP/2 (тоді як `Http3Response` міститься в `core.net.http3.client`, а `Http3Request`/`Http3RequestHandle` — у `core.net.http3.server`). Його тип кодів помилок безпосередньо уніфікований через `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`, а `core.net.http3.frame` бере свої константи типів фреймів RFC 9114 (`FT_*`) та `SETTINGS` (`SETTING_*`) безпосередньо з `core.net.h3.frame`.
 
 Використовуйте `core.net.http3.{Http3Client, Http3Server}` під час відкриття реальних мережевих з’єднань QUIC. Звертайтеся до `core.net.h3.*` безпосередньо, коли керуєте власним транспортом, проводите детерміноване тестування або вбудовуєте кодеки HTTP/3 і QPACK у проксі та фреймворки на кшталт `core.net.weft.h3` (`WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`) та `core.net.weft.http3` (`WeftQuicConfig`, `Http3WeftServer<H>`).
 
@@ -102,7 +102,7 @@ fn main() {
 
 - `H3Settings.defaults()` опускає `MAX_FIELD_SECTION_SIZE` (`0x06`); викличте `with_field_section_limit(max)`, щоб оголосити явний ліміт (включно з `0`). Передавайте налаштування до `ClientOptions.with_settings` або `ServerOptions.with_settings`.
 - У `core.net.h3` виклик `H3Server.bind` відкриває справжню кінцеву точку UDP (`port 0` призначає ефемерний порт, який перевіряється через `local_addr()` і звільняється через `close().await`), диспетчеризуючи кожен завершений запит до замикання (`run`) або до `H3Handler.serve` (`run_with`). Для застосунків Weft модуль `core.net.weft.h3` обгортає `H3Server` типами `WeftH3Config` (`server`, `with_max_concurrent_requests`, `with_alpn`, `with_idle_timeout`), `WeftH3Server<H>` (`bind`, `shutdown_token`, `shutdown`, `serve`) і `WeftH3RequestHandler<H>` (що реалізує `H3Handler`). Натомість `core.net.h3.client.H3Client` наразі підключає пару заглушок транспорту читання/запису — використовуйте **`core.net.http3.Http3Client`** для живого клієнтського вводу/виводу QUIC поверх UDP.
-- Обидва клієнтські конструктори перевіряють HTTPS URL із хостом (типовий порт `443`, обробляють IPv6-літерали в квадратних дужках, видаляють userinfo та шлях з `:authority`) і відхиляють відновлені ранні дані, що перевищують ліміт сесійного квитка, ще до розв’язання вузла.
+- `H3Client.connect` і `H3Client.connect_resumed` (`core.net.h3.client`) перевіряють HTTPS URL із хостом (типовий порт `443`, обробляють IPv6-літерали в квадратних дужках, видаляють userinfo та шлях з `:authority`), а `connect_resumed` відхиляє відновлені ранні дані, що перевищують ліміт сесійного квитка, ще до розв’язання вузла. `Http3Client.connect(peer: &SocketAddr, config: QuicConfig)` підключається безпосередньо до розв’язаної адреси `SocketAddr`.
 
 ## QPACK (`core.net.h3.qpack` & `core.net.http3.qpack`) {#qpack-core-net-h3-qpack-core-net-http3-qpack}
 

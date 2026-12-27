@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PathRefinement<T>、规则工厂以及 refined_path_int/refined_path_text 已在 core.net.weft.refined_routes 中实现；INVENTORY.md 中尚未为该子模块设立独立一致性行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "410390ccd4816bc9"
+canonicalSha256: "709ba59cc3285997"
 slug: "/zh/docs/stdlib/net/weft/refined_routes"
 ---
 
@@ -48,12 +48,12 @@ fn main() {
 ```verum
 public fn refined_path_int(
     req: &WeftRequest,
-    rule: &PathRefinement<Int>,
+    refinement: &PathRefinement<Int>,
 ) -> Result<Int, ExtractRejection>;
 
 public fn refined_path_text(
     req: &WeftRequest,
-    rule: &PathRefinement<Text>,
+    refinement: &PathRefinement<Text>,
 ) -> Result<Text, ExtractRejection>;
 ```
 
@@ -61,7 +61,7 @@ public fn refined_path_text(
 
 - 对于例如 `02` 的整数捕获值，`refined_path_int` 解析十进制文本并检查谓词，返回 `Result.Ok(2)`。
 - 缺失捕获值返回 `ExtractRejection.MissingParam(name)`。
-- 非整数语法或未通过谓词返回 `ExtractRejection.InvalidParam { name, value, expected }`，并在 `public_message()` 中保留原始 URL 片段拼写（例如 `0005`）。
+- 非整数语法或未通过谓词返回 `ExtractRejection.InvalidParam { .. }`，并在 `public_message()` 中保留原始 URL 片段拼写（例如 `0005`）（`InvalidParam` 上的命名载荷字段在 `core.net.weft` 外部为私有）。
 - `ExtractRejection` 实现了 `IntoResponse`，并将两种失败变体均渲染为 HTTP `400 Bad Request`。
 
 ## 自定义谓词 {#custom-predicates}
@@ -82,13 +82,12 @@ fn even_bucket_rule() -> PathRefinement<Int> {
 
 提取器将拥有所有权的 `T` 传给 `check: fn(T) -> Bool`，并在文本捕获通过校验时返回原始拼写。请保持 `expected` 简洁且对客户端安全，因为它会出现在 `ExtractRejection.public_message()` 中。
 
-## 完整服务器示例 {#worked-server-example}
+## 完整处理器示例 {#worked-server-example}
 
-下面这个完整示例在 `Router` 上注册一条参数化路由，在 `Handler` 内同时校验 `:version` 与 `:slug`，将任意 `ExtractRejection` 转换为 HTTP 400 响应，并使用 `WeftApp` 绑定服务器：
+下面这个完整示例在 `Router` 上注册一条参数化路由，在 `Handler` 内校验全部三个路径参数（`:version`、`:org_id` 与 `:slug`），并将任意 `ExtractRejection` 转换为 HTTP 400 响应：
 
 ```verum
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{IntoResponse, WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.refined_routes.{
@@ -126,12 +125,9 @@ implement Handler for ArticleHandler {
     }
 }
 
-async fn run_article_server() -> Result<(), Text> {
-    let router = Router.new()
-        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
-
-    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
-    server.serve().await
+fn build_article_router() -> Router {
+    Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler)
 }
 ```
 

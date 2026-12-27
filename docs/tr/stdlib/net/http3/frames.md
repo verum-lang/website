@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/3 çerçeve kodekleri ve akış türü yardımcıları core.net.h3.{frame, settings} içinde gerçekleştirilmiştir; core-tests/net/h3/frame şu anda INVENTORY.md içinde doğrulanmamış (unverified) durumdadır (temel DATA, GOAWAY ve denetim akışı ön ek denetimleri core-tests/net/h3 içinde çalışır)."
 locale: "tr"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/tr/docs/stdlib/net/http3/frames"
 ---
 
@@ -65,7 +65,7 @@ SETTINGS Frame {
 }
 ```
 
-Kayıtlı tanımlayıcılar (`core.net.h3.frame` ve `core.net.h3.settings`):
+`core.net.h3.frame` içindeki kayıtlı tanımlayıcılar (ilk üçü `core.net.h3` içinden yeniden dışa aktarılır):
 
 | Kimlik | Sabit | Varsayılan | RFC |
 | ---: | --- | ---: | --- |
@@ -79,8 +79,9 @@ Kayıtlı tanımlayıcılar (`core.net.h3.frame` ve `core.net.h3.settings`):
 üstbilgi boyutu sınırı (`0` dahil) duyurmak için `with_field_section_limit(n)`
 çağrısı yapın; `2⁶² − 1` üzerindeki değerler `H3Error.SettingOutOfRange`
 döndürür. `field_section_limit()` atlandığında `Maybe.None` ve sağlandığında
-`Maybe.Some(n)` döndürür. Bilinmeyen tanımlayıcılar `H3Settings.extras` içinde
-korunur.
+`Maybe.Some(n)` döndürür. Bilinmeyen tanımlayıcılar `H3Settings` içinde
+korunur (`extras` alanı özeldir) ve `H3Settings.to_entries(&self)`
+aracılığıyla incelenebilir.
 
 `qpack_max_table_capacity = 4` ve `max_field_section_size = 8` ile örnek
 `SETTINGS` çerçevesi:

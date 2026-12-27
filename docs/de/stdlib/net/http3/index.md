@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.net.h3.error und core.net.http3.qpack sind unter dem Interpreter stabil; die Dachmodul-Suiten net/h3 und net/http3 sind partiell mit gezielten AOT-Prüfungen, während feingranulare Teilsuiten für QPACK, Priorität, Frames und Push unverifiziert bleiben."
 locale: "de"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "cd5e189bed7029d0"
+canonicalSha256: "8267efc991050e70"
 slug: "/de/docs/stdlib/net/http3"
 ---
 
@@ -40,13 +40,16 @@ Der HTTP/3-Stack ist in zwei kooperierende Namensräume aufgeteilt, die eine gem
   (`H3Client`/`H3Server`).
 - **`core.net.http3`** ist die **aktive QUIC-Laufzeitschicht** direkt über
   `core.net.h3` und `core.net.quic.{QuicConnection, QuicListener, QuicStream}`:
-  Sie exportiert `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`,
-  `Http3RequestHandle`, `ALPN = "h3"` sowie die Adapter `QpackEncoder`/`QpackDecoder`,
-  die `HeaderField`-Werte aus HTTP/2 annehmen. Ihr Fehlercode-Typ wird direkt
-  über `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`
-  vereinheitlicht, und `core.net.http3.frame` bezieht seine
-  RFC-9114-Frame-Typ-Konstanten (`FT_*`) und `SETTINGS`-Konstanten
-  (`SETTING_*`) direkt aus `core.net.h3.frame`.
+  Ihr Dachmodul re-exportiert `Http3Client`, `Http3Server`, `ALPN = "h3"`,
+  `Http3Error`, `Http3ErrorCode`, `H3FrameType`, `Http3Frame` sowie die Adapter
+  `QpackEncoder`/`QpackDecoder`, die `HeaderField`-Werte aus HTTP/2 annehmen
+  (während `Http3Response` in `core.net.http3.client` und
+  `Http3Request`/`Http3RequestHandle` in `core.net.http3.server` liegen). Ihr
+  Fehlercode-Typ wird direkt über
+  `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;` vereinheitlicht,
+  und `core.net.http3.frame` bezieht seine RFC-9114-Frame-Typ-Konstanten
+  (`FT_*`) und `SETTINGS`-Konstanten (`SETTING_*`) direkt aus
+  `core.net.h3.frame`.
 
 Verwenden Sie `core.net.http3.{Http3Client, Http3Server}`, um echte
 QUIC-Netzwerkverbindungen zu öffnen. Verwenden Sie `core.net.h3.*` direkt,
@@ -173,10 +176,13 @@ wieder, statt Wire-Tabellen zu duplizieren:
   verdrahtet `core.net.h3.client.H3Client` derzeit ein Stub-Transport-Lese-/Schreibpaar —
   verwenden Sie **`core.net.http3.Http3Client`** für aktive QUIC-Client-E/A über
   UDP.
-- Beide Client-Konstruktoren validieren HTTPS-URLs mit Host (Standardport
-  `443`, Unterstützung geklammerter IPv6-Literale, Entfernen von Userinfo und
-  Pfad aus `:authority`) und lehnen wiederaufgenommene Early Data oberhalb des
-  Limits des Session-Tickets vor der Peer-Auflösung ab.
+- `H3Client.connect` und `H3Client.connect_resumed` (`core.net.h3.client`)
+  validieren HTTPS-URLs mit Host (Standardport `443`, Unterstützung
+  geklammerter IPv6-Literale, Entfernen von Userinfo und Pfad aus
+  `:authority`), und `connect_resumed` lehnt wiederaufgenommene Early Data
+  oberhalb des Limits des Session-Tickets vor der Peer-Auflösung ab.
+  `Http3Client.connect(peer: &SocketAddr, config: QuicConfig)` verbindet sich
+  direkt mit einer aufgelösten `SocketAddr`.
 
 ## QPACK (`core.net.h3.qpack` & `core.net.http3.qpack`) {#qpack-core-net-h3-qpack-core-net-http3-qpack}
 

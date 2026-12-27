@@ -1,12 +1,12 @@
 ---
 sidebar_position: 9
 title: "Transport — giao thức song công theo byte"
-description: "WeftTransport — giao thức song công theo byte trừu tượng trên List<Byte> hỗ trợ đọc có thể hủy, hạn chót theo giai đoạn và bản triển khai bao phủ cho TcpStream."
+description: "WeftTransport — giao thức song công theo byte trừu tượng trên List<Byte> hỗ trợ đọc có thể hủy, hạn chót theo giai đoạn và bản triển khai cụ thể cho TcpStream."
 status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline và bản triển khai bao phủ TcpStream nằm trong core.net.weft.transport; chưa có dòng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
+status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline và bản triển khai cụ thể cho TcpStream nằm trong core.net.weft.transport; chưa có dòng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "a1b2b4fa299fa2e2"
+canonicalSha256: "65ea56499762ae98"
 slug: "/vi/docs/stdlib/net/weft/transport"
 ---
 
@@ -83,6 +83,7 @@ Bên cạnh `WeftTransport`, `core.net.weft.transport` cung cấp các nguyên t
 poll có thể hủy và nhận biết hạn chót một cách tường minh:
 
 ```verum
+// Triển khai `Display` và `Debug`.
 public type WeftReadError is
     | Io(IoError)
     | Cancelled(CancellationError)
@@ -91,6 +92,8 @@ public type WeftReadError is
 public fn read_deadline(ms: Int) -> Maybe<Instant>;
 public fn read_deadline_elapsed(deadline: Maybe<Instant>, now: Instant) -> Bool;
 
+// Tất cả bốn trường đều riêng tư; khởi tạo qua `read_until(...)`.
+// Triển khai `Future<Output = Result<Int, WeftReadError>>`.
 public type WeftReadFuture<T: WeftTransport> is {
     stream: &mut T,
     buf: &mut List<Byte>,
@@ -121,7 +124,7 @@ lần `poll`, nó kiểm tra `token.throw_if_cancelled()` trước, sau đó ki�
 với trạng thái sẵn sàng hoặc hết hạn chót. `transport_read_cancellable` điều hợp
 `read_until` với `Maybe.None` sang dạng lồng `Result<Result<Int, IoError>, CancellationError>`.
 
-## Bản triển khai bao phủ cho `TcpStream` {#blanket-impl-for-tcpstream}
+## Bản triển khai cho `TcpStream` {#blanket-impl-for-tcpstream}
 
 ```verum
 mount core.net.tcp.{TcpStream, Shutdown};
@@ -158,14 +161,14 @@ implement WeftTransport for TcpStream {
 ```
 
 Việc định nghĩa giao thức tách biệt khỏi `core.net.tcp` cho phép `TcpStream`
-áp dụng `WeftTransport` thông qua một bản triển khai bao phủ, đồng thời mang lại
+áp dụng `WeftTransport` thông qua một bản triển khai cụ thể, đồng thời mang lại
 cho các bộ điều hợp TLS và các kênh truyền tải tùy chỉnh một điểm gắn kết duy nhất.
 
 ## Các kiểu triển khai khác {#other-implementors}
 
 | Kiểu | Mô-đun | Ghi chú |
 |---|---|---|
-| `TcpStream` | `core.net.tcp` | Bản triển khai bao phủ trong `core.net.weft.transport`. |
+| `TcpStream` | `core.net.tcp` | Bản triển khai cụ thể trong `core.net.weft.transport`. |
 | `TlsTransport` | `core.net.weft.tls` | Phơi bày một `TlsStream` đã thiết lập cho các trình chạy HTTP và WebSocket. |
 | Truyền tải tùy chỉnh / giả lập | Mã người dùng hoặc kiểm thử | Bất kỳ kiểu nào triển khai `WeftTransport` (như đường ống trong bộ nhớ cho kiểm thử) đều hoạt động với `serve_http1` và `WsSession`. |
 
@@ -182,8 +185,8 @@ và luồng hai chiều QUIC không được bao gồm trong `core.net.weft`.
 
 Trong `read_cancellable`, `Result<_, CancellationError>` bên ngoài mang theo
 trạng thái hủy bỏ: khi token kích hoạt, `WeftReadFuture.poll` trả về
-`WeftReadError.Cancelled(reason)` và `transport_read_cancellable` ánh xạ giá trị đó
-thành `Result.Err(reason)`. `Result<Int, IoError>` bên trong mang kết quả đọc
+`Poll.Ready(Result.Err(WeftReadError.Cancelled(reason)))` và
+`transport_read_cancellable` ánh xạ giá trị đó thành `Result.Err(reason)`. `Result<Int, IoError>` bên trong mang kết quả đọc
 bình thường: số byte đã đọc hoặc lỗi I/O, với `0` biểu thị EOF / đóng sạch.
 
 Giữa các lần poll đang pending, `WeftReadFuture` đánh thức `Waker` của bên gọi

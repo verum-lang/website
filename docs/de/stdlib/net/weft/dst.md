@@ -6,7 +6,7 @@ status: unverified
 status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig und WeftSimulator sind in core.net.weft.dst implementiert; in INVENTORY.md existiert keine eigene Submodul-Konformitätszeile."
 locale: "de"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "29491d4bb54a1307"
+canonicalSha256: "adbeb79b3d3f1f5c"
 slug: "/de/docs/stdlib/net/weft/dst"
 ---
 
@@ -48,23 +48,25 @@ seltene Verzahnungen erkunden:
 - Backpressure-Sättigung bei hohen Ankunftsraten und langsamen Upstreams.
 - Wettlauf zwischen Verbindungspool-Verdrängung, Leerlauf-Timeouts und Peer-Resets.
 
-`core.net.weft.dst` ersetzt Quellen des Nichtdeterminismus durch geseedete
+`core.net.weft.dst` ersetzt vier Quellen des Nichtdeterminismus durch geseedete
 Primitive:
 
 1. **Zeit** — `TestClock` schreitet deterministisch in Nanosekunden voran.
 2. **Zufälligkeit** — `SeededRng` erzeugt reproduzierbare Ganzzahl- und Münzwurf-Folgen.
-3. **Netzwerkfehler** — `SimNetworkConfig` + `NetworkEventStream` erzeugen reproduzierbare Latenz-, Paketverlust-, Umordnungs-, Partitions- und Reset-Ereignisse.
+3. **Netzwerkfehler** — `SimNetworkConfig` + `NetworkEventStream` erzeugen reproduzierbare Paketverlust-, Umordnungs-, Partitions- (`until_ms: 500`) und gejitterte Latenzereignisse (die Varianten `NoEvent`, `LatencySpike` und `PeerReset` sind für eigene Test-Harnesses ebenfalls auf `NetworkEvent` definiert).
 4. **Scheduling** — `TaskSchedule` (`RoundRobinSchedule`, `RandomSchedule`) steuert die Poll-Reihenfolge ausführbarer Tasks.
 
 ## `TestClock` {#testclock}
 
 ```verum
+// Implementiert `Clone`.
 public type TestClock is { /* opak */ };
 
 implement TestClock {
     public fn seeded(seed: UInt64) -> TestClock;
-    public fn advance(&self, by: Duration);
+    public fn advance(&self, delta: Duration);
     public fn now_ns(&self) -> Int;
+    public fn as_instant(&self) -> Instant;
 }
 ```
 
@@ -82,6 +84,7 @@ fn advance_clock() {
 ## `SeededRng` {#seededrng}
 
 ```verum
+// Implementiert `Clone`.
 public type SeededRng is { /* opak */ };
 
 implement SeededRng {
@@ -104,10 +107,11 @@ public type NetworkEvent is
     | PacketLoss
     | Reorder
     | LatencySpike(Duration)
-    | PeerPartition { until_ms: Int }
+    | PeerPartition { until_ms: Int } // `until_ms` ist außerhalb von `core.net.weft.dst` privat
     | PeerReset;
 
 // Promille-Ganzzahlen (Teile pro 1000) vermeiden Gleitkomma-Drift zwischen Plattformen.
+// Alle Felder sind privat; Konstruktion und Konfiguration über Builder. Implementiert `Clone`.
 public type SimNetworkConfig is {
     packet_loss_permille: Int,
     mean_latency_us:      Int,
@@ -124,6 +128,7 @@ implement SimNetworkConfig {
     public fn with_partition_permille(self, permille: Int) -> SimNetworkConfig;
 }
 
+// Felder sind privat; Konstruktion über `NetworkEventStream.new(...)`.
 public type NetworkEventStream is {
     config: SimNetworkConfig,
     rng:    SeededRng,
@@ -146,6 +151,7 @@ public type TaskSchedule is protocol {
     fn pick_next(&self, n_ready: Int) -> Int;
 };
 
+// Beide Typen implementieren `TaskSchedule`; Felder sind privat.
 public type RoundRobinSchedule is { /* ... */ };
 public type RandomSchedule is { rng: SeededRng };
 
@@ -161,6 +167,8 @@ implement RandomSchedule {
 ## `SimConfig` und `WeftSimulator` {#simconfig-and-weftsimulator}
 
 ```verum
+// Felder sind privat; übergeben Sie `SimConfig` an `WeftSimulator.new(...)` und lesen
+// Sie geklonte Handles über `sim.clock()` und `sim.rng()` aus.
 public type SimConfig is {
     clock:   TestClock,
     rng:     SeededRng,
@@ -185,21 +193,23 @@ implement WeftSimulator {
 }
 ```
 
-`SimConfig` hält `clock`, `rng` und `network` (es gibt kein `scheduler`-Feld;
+`SimConfig` hält `clock`, `rng` und `network` privat (es gibt kein `scheduler`-Feld;
 instanziieren Sie `RoundRobinSchedule` oder `RandomSchedule` separat).
 `WeftSimulator` wird vom Aufrufer gesteuert: Schreiten Sie in virtueller Zeit
 mit `advance(by)` voran, erfassen Sie Invarianten über nullstellige Closures an
 `check(|| ...)` und prüfen Sie am Ende `sim.invariants_ok()`.
 
 ```verum
-mount core.net.weft.dst.{SimConfig, WeftSimulator, NetworkEventStream, RandomSchedule};
+mount core.net.weft.dst.{
+    SimConfig, SimNetworkConfig, WeftSimulator, NetworkEventStream, RandomSchedule,
+};
 mount core.time.duration.{Duration};
 
 fn run_simulation_seed(seed: UInt64) {
     let cfg = SimConfig.chaos_from_seed(seed);
-    let events = NetworkEventStream.new(cfg.rng.clone(), cfg.network.clone());
-    let _sched = RandomSchedule.new(cfg.rng.clone());
     let sim = WeftSimulator.new(cfg);
+    let events = NetworkEventStream.new(sim.rng(), SimNetworkConfig.chaos());
+    let _sched = RandomSchedule.new(sim.rng());
 
     let mut step = 0;
     while step < 1_000 {

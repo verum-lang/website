@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.http3.qpack 会话适配器在 core-tests/net/http3/qpack 中已稳定（stable）；细粒度的 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 测试套件在 INVENTORY.md 中仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "54cc3d11c02879e0"
+canonicalSha256: "94385adefafef7d4"
 slug: "/zh/docs/stdlib/net/http3/qpack"
 ---
 
@@ -22,10 +22,10 @@ QPACK 针对 HTTP/3 乱序的 QUIC 流对 HPACK 进行了改造。QPACK 不在�
 | `core.net.h3.qpack.dynamic_table` | 按字节限制的动态表，采用带引用追踪的最旧优先驱逐策略 |
 | `core.net.h3.qpack.integer` | 前缀整数编解码器（RFC 9204 §4.1.1） |
 | `core.net.h3.qpack.huffman` | 规范的 RFC 7541 附录 B Huffman 编码器与解码器 |
-| `core.net.h3.qpack.encoder` | 无状态与动态字段节编码器 |
+| `core.net.h3.qpack.encoder` | 无状态字段节编码器（`encode_field_section`，RIC=0 / Delta Base=0） |
 | `core.net.h3.qpack.decoder` | 字段节解码器与 `QpackHeaderField` |
 | `core.net.h3.qpack.instructions` | 编码器流与解码器流指令编解码器 |
-| `core.net.h3.qpack.session` | 协调两条控制流的有状态 `QpackSession` |
+| `core.net.h3.qpack.session` | 协调动态编码（`encode_stream`）与两条控制流的有状态 `QpackSession` |
 
 ## 前缀整数（§4.1.1） {#prefixed-integers-4-1-1}
 
@@ -62,7 +62,7 @@ else:
 
 ### 动态表（`dynamic_table`） {#dynamic-table-dynamictable}
 
-`DynamicTable.new(max_capacity)` 以字节为单位确立容量上限，并以 `0` 活跃容量启动。`set_capacity` 会以 `DynamicTableError.CapacityExceedsSettings` 拒绝超过 `max_capacity` 的值。每个表项占用 `name.len() + value.len() + 32` 字节。驱逐时会优先移除最旧的未引用表项，并拒绝驱逐仍存在未决流引用的表项。`insert` 与 `duplicate` 返回绝对 `UInt64` 索引，通过 `get_by_absolute` 查找。
+`DynamicTable.new(max_capacity)` 以字节为单位确立容量上限，并以 `0` 活跃容量启动。`set_capacity` 会以 `DynamicTableError.CapacityExceedsSettings` 拒绝超过 `max_capacity` 的值。每个表项占用 `name.len() + value.len() + 32` 字节。驱逐时会优先移除最旧的未引用表项，并拒绝驱逐仍存在未决流引用的表项。`insert` 与 `duplicate` 返回携带所分配绝对索引的 `Result<UInt64, DynamicTableError>`，通过 `get_by_absolute` 查找。
 
 ## 编码器流与解码器流指令（§4.3） {#encoder-and-decoder-stream-instructions-4-3}
 
@@ -107,7 +107,7 @@ else:
 
 ## Huffman 编解码器（RFC 7541 附录 B） {#huffman-codec-rfc-7541-appendix-b}
 
-字符串字面量带有前导 `H` 标志和 7 位前缀的字节长度。编码器仅在 Huffman 编码结果严格短于原始字节时才选用它。解码器接受 0–7 个尾部 `1` 比特的 EOS 填充，并拒绝完整的 EOS 码字、长于 7 比特的填充或被截断的码字。
+字符串字面量值带有前导 `H` 标志和 7 位前缀的字节长度（字面量名称在 `001NHxxx` 字段行中使用 3 位长度前缀，在 `01Hxxxxx` `InsertWithLiteralName` 编码器指令中使用 5 位前缀）。编码器仅在 Huffman 编码结果严格短于原始字节时才选用它。解码器接受 0–7 个尾部 `1` 比特的 EOS 填充，并拒绝完整的 EOS 码字、长于 7 比特的填充或被截断的码字。
 
 :::note{title="macOS 原生编译说明"}
 解释器能够完整往返测试整个 256 字节的 Huffman 字母表。目前原生 macOS AOT 编译在降级解码器的定长工作数组时会中止。

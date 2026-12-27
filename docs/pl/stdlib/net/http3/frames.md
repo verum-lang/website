@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Kodeki ramek HTTP/3 oraz pomocniki typów strumieni są zaimplementowane w core.net.h3.{frame, settings}; zestaw core-tests/net/h3/frame jest obecnie niezweryfikowany w INVENTORY.md (podstawowe sprawdzenia DATA, GOAWAY i prefiksu strumienia sterującego działają w core-tests/net/h3)."
 locale: "pl"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/pl/docs/stdlib/net/http3/frames"
 ---
 
@@ -71,7 +71,7 @@ SETTINGS Frame {
 }
 ```
 
-Zarejestrowane identyfikatory (`core.net.h3.frame` oraz `core.net.h3.settings`):
+Zarejestrowane identyfikatory w `core.net.h3.frame` (pierwsze trzy są reeksportowane z `core.net.h3`):
 
 | ID | Stała | Domyślnie | RFC |
 | ---: | --- | ---: | --- |
@@ -85,8 +85,9 @@ Zarejestrowane identyfikatory (`core.net.h3.frame` oraz `core.net.h3.settings`):
 aby ogłosić skończony limit rozmiaru nieskompresowanych nagłówków (w tym `0`);
 wartości powyżej `2⁶² − 1` zwracają `H3Error.SettingOutOfRange`.
 `field_section_limit()` zwraca `Maybe.None`, gdy limit pominięto, oraz
-`Maybe.Some(n)`, gdy został podany. Nieznane identyfikatory są zachowywane w
-`H3Settings.extras`.
+`Maybe.Some(n)`, gdy został podany. Nieznane identyfikatory są zachowywane
+wewnątrz `H3Settings` (pole `extras` jest prywatne) i można je przeglądać za
+pomocą `H3Settings.to_entries(&self)`.
 
 Przykładowa ramka `SETTINGS` z `qpack_max_table_capacity = 4` oraz
 `max_field_section_size = 8`:

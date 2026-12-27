@@ -6,7 +6,7 @@ status: unverified
 status_detail: "TestClock、SeededRng、SimNetworkConfig、NetworkEventStream、TaskSchedule、SimConfig、および WeftSimulator は core.net.weft.dst に実装されていますが、INVENTORY.md に専用のサブモジュール別適合性行はまだ存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "29491d4bb54a1307"
+canonicalSha256: "adbeb79b3d3f1f5c"
 slug: "/ja/docs/stdlib/net/weft/dst"
 ---
 
@@ -45,22 +45,24 @@ fn main() {
 - 高い到着率と低速なアップストリーム下でのバックプレッシャー飽和。
 - アイドルタイムアウトおよびピアリセットと競合するコネクションプールの追い出し。
 
-`core.net.weft.dst` は非決定性の源をシード付きプリミティブに置き換えます。
+`core.net.weft.dst` は 4 つの非決定性の源をシード付きプリミティブに置き換えます。
 
 1. **時間** — `TestClock` はナノ秒単位で決定論的に進行します。
 2. **乱数** — `SeededRng` は再現可能な整数列およびコイントス列を生成します。
-3. **ネットワーク障害** — `SimNetworkConfig` + `NetworkEventStream` は再現可能な遅延、パケット損失、並べ替え、分断、およびリセットイベントを出力します。
+3. **ネットワーク障害** — `SimNetworkConfig` + `NetworkEventStream` は再現可能なパケット損失、並べ替え、分断（`until_ms: 500`）、およびジッター付き遅延イベントを出力します（カスタムハーネス向けに `NoEvent`、`LatencySpike`、`PeerReset` バリアントも `NetworkEvent` に定義されています）。
 4. **スケジューリング** — `TaskSchedule`（`RoundRobinSchedule`、`RandomSchedule`）は実行可能タスクのポーリング順序を制御します。
 
 ## `TestClock` {#testclock}
 
 ```verum
+// `Clone` を実装します。
 public type TestClock is { /* 不透明 */ };
 
 implement TestClock {
     public fn seeded(seed: UInt64) -> TestClock;
-    public fn advance(&self, by: Duration);
+    public fn advance(&self, delta: Duration);
     public fn now_ns(&self) -> Int;
+    public fn as_instant(&self) -> Instant;
 }
 ```
 
@@ -78,6 +80,7 @@ fn advance_clock() {
 ## `SeededRng` {#seededrng}
 
 ```verum
+// `Clone` を実装します。
 public type SeededRng is { /* 不透明 */ };
 
 implement SeededRng {
@@ -100,10 +103,11 @@ public type NetworkEvent is
     | PacketLoss
     | Reorder
     | LatencySpike(Duration)
-    | PeerPartition { until_ms: Int }
+    | PeerPartition { until_ms: Int } // `until_ms` は `core.net.weft.dst` の外部からは非公開
     | PeerReset;
 
 // 千分率整数（1000 分の 1 単位）によりプラットフォーム間の浮動小数点誤差を回避する。
+// すべてのフィールドは非公開です。ビルダー経由で構築および設定します。`Clone` を実装します。
 public type SimNetworkConfig is {
     packet_loss_permille: Int,
     mean_latency_us:      Int,
@@ -120,6 +124,7 @@ implement SimNetworkConfig {
     public fn with_partition_permille(self, permille: Int) -> SimNetworkConfig;
 }
 
+// フィールドは非公開です。`NetworkEventStream.new(...)` 経由で構築します。
 public type NetworkEventStream is {
     config: SimNetworkConfig,
     rng:    SeededRng,
@@ -140,6 +145,7 @@ public type TaskSchedule is protocol {
     fn pick_next(&self, n_ready: Int) -> Int;
 };
 
+// 両方の型が `TaskSchedule` を実装します。フィールドは非公開です。
 public type RoundRobinSchedule is { /* ... */ };
 public type RandomSchedule is { rng: SeededRng };
 
@@ -155,6 +161,8 @@ implement RandomSchedule {
 ## `SimConfig` と `WeftSimulator` {#simconfig-and-weftsimulator}
 
 ```verum
+// フィールドは非公開です。`SimConfig` を `WeftSimulator.new(...)` に渡し、
+// `sim.clock()` と `sim.rng()` 経由でクローンされたハンドルを読み取ります。
 public type SimConfig is {
     clock:   TestClock,
     rng:     SeededRng,
@@ -179,17 +187,19 @@ implement WeftSimulator {
 }
 ```
 
-`SimConfig` は `clock`、`rng`、および `network` を保持します（`scheduler` フィールドはありません。`RoundRobinSchedule` または `RandomSchedule` を個別にインスタンス化してください）。`WeftSimulator` は呼び出し側駆動です。`advance(by)` で仮想時間を進め、`check(|| ...)` に渡す 0 引数クロージャで不変条件を記録し、最後に `sim.invariants_ok()` をアサートします。
+`SimConfig` は `clock`、`rng`、および `network` を非公開で保持します（`scheduler` フィールドはありません。`RoundRobinSchedule` または `RandomSchedule` を個別にインスタンス化してください）。`WeftSimulator` は呼び出し側駆動です。`advance(by)` で仮想時間を進め、`check(|| ...)` に渡す 0 引数クロージャで不変条件を記録し、最後に `sim.invariants_ok()` をアサートします。
 
 ```verum
-mount core.net.weft.dst.{SimConfig, WeftSimulator, NetworkEventStream, RandomSchedule};
+mount core.net.weft.dst.{
+    SimConfig, SimNetworkConfig, WeftSimulator, NetworkEventStream, RandomSchedule,
+};
 mount core.time.duration.{Duration};
 
 fn run_simulation_seed(seed: UInt64) {
     let cfg = SimConfig.chaos_from_seed(seed);
-    let events = NetworkEventStream.new(cfg.rng.clone(), cfg.network.clone());
-    let _sched = RandomSchedule.new(cfg.rng.clone());
     let sim = WeftSimulator.new(cfg);
+    let events = NetworkEventStream.new(sim.rng(), SimNetworkConfig.chaos());
+    let _sched = RandomSchedule.new(sim.rng());
 
     let mut step = 0;
     while step < 1_000 {

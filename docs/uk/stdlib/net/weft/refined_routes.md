@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PathRefinement<T>, фабрики правил і refined_path_int/refined_path_text реалізовано в core.net.weft.refined_routes; окремого рядка відповідності для підмодуля в INVENTORY.md наразі немає."
 locale: "uk"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "410390ccd4816bc9"
+canonicalSha256: "709ba59cc3285997"
 slug: "/uk/docs/stdlib/net/weft/refined_routes"
 ---
 
@@ -48,12 +48,12 @@ fn main() {
 ```verum
 public fn refined_path_int(
     req: &WeftRequest,
-    rule: &PathRefinement<Int>,
+    refinement: &PathRefinement<Int>,
 ) -> Result<Int, ExtractRejection>;
 
 public fn refined_path_text(
     req: &WeftRequest,
-    rule: &PathRefinement<Text>,
+    refinement: &PathRefinement<Text>,
 ) -> Result<Text, ExtractRejection>;
 ```
 
@@ -61,7 +61,7 @@ public fn refined_path_text(
 
 - Для цілочислового захоплення на кшталт `02` функція `refined_path_int` розбирає десятковий текст і перевіряє предикат, повертаючи `Result.Ok(2)`.
 - Відсутнє захоплення повертає `ExtractRejection.MissingParam(name)`.
-- Нецілочисловий синтаксис або провалений предикат повертає `ExtractRejection.InvalidParam { name, value, expected }`, зберігаючи вихідне написання сегмента URL (наприклад, `0005` у `public_message()`).
+- Нецілочисловий синтаксис або провалений предикат повертає `ExtractRejection.InvalidParam { .. }`, зберігаючи вихідне написання сегмента URL (наприклад, `0005`) у `public_message()` (іменовані поля корисного навантаження в `InvalidParam` є приватними поза `core.net.weft`).
 - `ExtractRejection` реалізує `IntoResponse` і формує з обох варіантів відмови відповідь HTTP `400 Bad Request`.
 
 ## Власні предикати {#custom-predicates}
@@ -82,13 +82,12 @@ fn even_bucket_rule() -> PathRefinement<Int> {
 
 Екстрактор передає власне значення `T` до `check: fn(T) -> Bool` і повертає вихідне написання для прийнятих текстових захоплень. Тримайте `expected` лаконічним і безпечним для клієнта, оскільки він з’являється в `ExtractRejection.public_message()`.
 
-## Розгорнутий приклад сервера {#worked-server-example}
+## Розгорнутий приклад обробника {#worked-server-example}
 
-Цей повний приклад реєструє параметризований маршрут у `Router`, валідує як `:version`, так і `:slug` усередині `Handler`, перетворює будь-який `ExtractRejection` на відповідь HTTP 400 і прив’язує сервер за допомогою `WeftApp`:
+Цей повний приклад реєструє параметризований маршрут у `Router`, валідує всі три параметри шляху (`:version`, `:org_id` та `:slug`) усередині `Handler` і перетворює будь-який `ExtractRejection` на відповідь HTTP 400:
 
 ```verum
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{IntoResponse, WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.refined_routes.{
@@ -126,12 +125,9 @@ implement Handler for ArticleHandler {
     }
 }
 
-async fn run_article_server() -> Result<(), Text> {
-    let router = Router.new()
-        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
-
-    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
-    server.serve().await
+fn build_article_router() -> Router {
+    Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler)
 }
 ```
 

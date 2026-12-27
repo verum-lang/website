@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Penguraian prioritas RFC 9218, pengenkodean, dan tipe PRIORITY_UPDATE diimplementasikan di core.net.h3.priority; core-tests/net/h3/priority saat ini berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "16559e767d018f9e"
+canonicalSha256: "b01d457017a6e4df"
 slug: "/id/docs/stdlib/net/http3/priority"
 ---
 
@@ -32,7 +32,7 @@ RFC 9218 mendefinisikan skema prioritisasi HTTP lintas versi yang menggantikan p
 | `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Pengakses baca-saja atas bidang prioritas privat. |
 | `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Preferensi penjadwal ketat (`u` lebih rendah lebih dulu, lalu non-inkremental). |
 | `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Mengurai kamus Structured Field RFC 9218 (`u=0..7`, `i`, `i=?0/?1`). |
-| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Mengenkode bita nilai header `Priority` kanonis minimal. |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Mengenkode bita nilai header `Priority` kanonis (`u=<d>`, ditambah `, i` bila inkremental). |
 | `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Membangun muatan `PRIORITY_UPDATE` yang menargetkan aliran permintaan atau ID push. |
 | `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Mendekode `field_value` tertanam kembali menjadi `H3Priority`. |
 
@@ -72,7 +72,7 @@ fn main() {
 - Kunci `u` atau `i` yang dihilangkan secara bawaan bernilai `urgency = 3_u8` dan `incremental = false`.
 - Nilai urgensi satu digit di luar `0..=7` (`u=8`, `u=9`) mengembalikan `PriorityParseError.UrgencyOutOfRange(Int)`.
 - Mendukung subhimpunan RFC 9218 ringkas (`u=<digit>`, `i`, `i=?1`, `i=?0`, pemisah koma/spasi putih); kunci tak dikenal atau token cacat mengembalikan `PriorityParseError.Malformed`.
-- `core.net.weft.h3_priority.PrioritySlot` milik Weft (`extract(&req)` / `PrioritySlot.from_header_value(bytes)`) kembali ke `PrioritySlot.default()` kapan pun header absen atau gagal diurai, mengekspos `is_explicit()`, `into_h3_priority()`, dan `before(&other)`.
+- `core.net.weft.h3_priority` milik Weft mengekspos fungsi bebas `extract(&req)` bersama `PrioritySlot.from_header_value(bytes)`, yang kembali ke `PrioritySlot.default()` kapan pun header absen atau gagal diurai, dengan `is_explicit()`, `into_h3_priority()`, dan `before(&other)`.
 
 ## Bingkai `PRIORITY_UPDATE` (§7) {#priorityupdate-frame-7}
 
@@ -98,7 +98,7 @@ implement PriorityUpdate {
 }
 ```
 
-HTTP/3 tidak memiliki pohon dependensi RFC 7540, sehingga `core.net.h3.frame` tidak mencadangkan konstanta khusus untuk `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`) milik HTTP/2; entri `0x09` apa pun yang diberikan rekan diteruskan melalui `H3Settings.extras`.
+HTTP/3 tidak memiliki pohon dependensi RFC 7540, sehingga `core.net.h3.frame` tidak mencadangkan konstanta khusus untuk `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`) milik HTTP/2; entri `0x09` apa pun yang diberikan rekan dipertahankan di dalam `H3Settings` (dapat diamati melalui `to_entries(&self)`; bidang `extras` di baliknya bersifat privat).
 
 ## Integrasi penjadwal {#scheduler-integration}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "RFC 9218 優先順序剖析、編碼與 PRIORITY_UPDATE 型別已實作於 core.net.h3.priority；core-tests/net/h3/priority 目前在 INVENTORY.md 中仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "16559e767d018f9e"
+canonicalSha256: "b01d457017a6e4df"
 slug: "/zh-tw/docs/stdlib/net/http3/priority"
 ---
 
@@ -32,7 +32,7 @@ RFC 9218 定義了一套跨版本的 HTTP 優先順序配置機制，用以取�
 | `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | 讀取私有優先順序欄位的唯讀存取子。 |
 | `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | 嚴格排程器偏好順序（`u` 較低者優先，其次為非漸進式）。 |
 | `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | 剖析 RFC 9218 結構化欄位字典（`u=0..7`、`i`、`i=?0/?1`）。 |
-| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | 編碼最簡正準的 `Priority` 標頭值位元組。 |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | 編碼正準的 `Priority` 標頭值位元組（`u=<d>`，若為漸進式則加上 `, i`）。 |
 | `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | 建構針對請求串流或推送 ID 的 `PRIORITY_UPDATE` 酬載。 |
 | `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | 將內嵌的 `field_value` 解碼回 `H3Priority`。 |
 
@@ -72,7 +72,7 @@ fn main() {
 - 省略 `u` 或 `i` 鍵時預設為 `urgency = 3_u8` 與 `incremental = false`。
 - 超出 `0..=7` 的單數字急迫度值（`u=8`、`u=9`）會回傳 `PriorityParseError.UrgencyOutOfRange(Int)`。
 - 支援精簡的 RFC 9218 子集（`u=<digit>`、`i`、`i=?1`、`i=?0`、逗號／空白分隔符號）；未知鍵或畸形語彙基元會回傳 `PriorityParseError.Malformed`。
-- 當標頭不存在或剖析失敗時，Weft 的 `core.net.weft.h3_priority.PrioritySlot`（`extract(&req)` / `PrioritySlot.from_header_value(bytes)`）會退回 `PrioritySlot.default()`，並公開 `is_explicit()`、`into_h3_priority()` 與 `before(&other)`。
+- Weft 的 `core.net.weft.h3_priority` 同時公開了自由函式 `extract(&req)` 與 `PrioritySlot.from_header_value(bytes)`，當標頭不存在或剖析失敗時皆會退回 `PrioritySlot.default()`，並提供 `is_explicit()`、`into_h3_priority()` 與 `before(&other)`。
 
 ## `PRIORITY_UPDATE` 訊框（§7） {#priorityupdate-frame-7}
 
@@ -98,7 +98,7 @@ implement PriorityUpdate {
 }
 ```
 
-HTTP/3 沒有 RFC 7540 相依樹，因此 `core.net.h3.frame` 未替 HTTP/2 的 `SETTINGS_NO_RFC7540_PRIORITIES`（`0x09`）保留專用常數；任何對端送來的 `0x09` 項目皆會透過 `H3Settings.extras` 透傳。
+HTTP/3 沒有 RFC 7540 相依樹，因此 `core.net.h3.frame` 未替 HTTP/2 的 `SETTINGS_NO_RFC7540_PRIORITIES`（`0x09`）保留專用常數；任何對端送來的 `0x09` 項目皆會保留於 `H3Settings` 內部（可透過 `to_entries(&self)` 觀察；底層的 `extras` 欄位為私有）。
 
 ## 排程器整合 {#scheduler-integration}
 

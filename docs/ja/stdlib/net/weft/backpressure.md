@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、CoDelLayer、WfqLayer、および AdaptiveConcurrencyLayer は core.net.weft.{backpressure, adaptive} に実装されていますが、INVENTORY.md に専用のサブモジュール別適合性行はまだ存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "1553a8bffed1a97d"
+canonicalSha256: "ee57b7fb2ebf74f8"
 slug: "/ja/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -20,7 +20,7 @@ Weft は 3 つの軸にわたって明示的で型付きのバックプレッシ
 | 2. サービス準備状態と有界キュー | `core.net.weft.service`, `core.async` | `Service.poll_ready` / アフィン `Permit` および有界チャネル |
 | 3. トランスポートフロー制御 | `core.net.{tcp, http2, quic}` | TCP 受信ウィンドウ、HTTP/2 `WINDOW_UPDATE`、QUIC ストリーム/コネクションクレジット |
 
-`core.net.weft.backpressure` と `core.net.weft.adaptive` のすべてのレイヤーは、`H: Handler`（`H.Error: From<WeftError>`）に対して `Layer<H>` を実装します。拒否は `WeftError.Overloaded` として表面化し、これは `WeftErrorCategory.ErrTransient` を持ち、HTTP `503 Service Unavailable` として描画されます。
+`ConcurrencyLimitLayer`、`RateLimitLayer`、`CoDelLayer`、`WfqLayer`、および `AdaptiveConcurrencyLayer` は `H.Error: From<WeftError>` を満たす `H: Handler` に対して `Layer<H>` を実装し、過剰なトラフィックを `WeftError.Overloaded`（`WeftErrorCategory.ErrTransient`、HTTP `503 Service Unavailable`）で拒否します。`LoadShedLayer` は（`From<WeftError>` 境界なしで）任意の `H: Handler` に対して `Layer<H>` を実装し、自身では `WeftError.Overloaded` を送出せずに `Result.Ok` の `503` レスポンスへ `retry-after` ヘッダを付与します。各レイヤーは `H` を対応する公開ハンドラ型（`ConcurrencyLimitHandler<H>`、`RateLimitHandler<H>`、`LoadShedHandler<H>`、`AdaptiveConcurrencyHandler<H>`、`CoDelHandler<H>`、`WfqHandler<H>`）でラップします。
 
 ## クイックスタート {#quick-start}
 
@@ -50,7 +50,7 @@ fn main() {
 `core.sync.Semaphore` を使用して、同時に実行中の `handle` 呼び出し数に厳格な上限を強制します。
 
 ```verum
-public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> };
+public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> }; // 非公開フィールド
 
 implement ConcurrencyLimitLayer {
     public fn new(max_in_flight: Int) -> ConcurrencyLimitLayer;
@@ -64,7 +64,7 @@ implement ConcurrencyLimitLayer {
 並行リクエスト間で共有されるロックフリーのアトミック・トークンバケット・レートリミッタです。
 
 ```verum
-public type RateLimitLayer is { state: Shared<TokenBucket> };
+public type RateLimitLayer is { state: Shared<TokenBucket> }; // 非公開フィールド（`TokenBucket` は内部型）
 
 implement RateLimitLayer {
     public fn new(rate_per_sec: Int, burst: Int) -> RateLimitLayer;
@@ -78,13 +78,15 @@ implement RateLimitLayer {
 
 ## `LoadShedLayer` {#loadshedlayer}
 
-下流ハンドラが出力した HTTP `503` レスポンスに `retry-after` レスポンスヘッダ（秒単位）を付与します。
+下流ハンドラが出力した `Result.Ok` の HTTP `503` レスポンスに `retry-after` レスポンスヘッダ（秒単位）を付与します（`Result.Err` 値は変更されずにそのまま通過します）：
 
 ```verum
-public type LoadShedLayer is { retry_after_seconds: Int };
+public type LoadShedLayer is {
+    public retry_after_seconds: Int,
+};
 
 implement LoadShedLayer {
-    public fn default() -> LoadShedLayer;                    // 1 秒
+    public fn default() -> LoadShedLayer;                    // 固有コンストラクタ（1 秒）
     public fn with_retry_after(seconds: Int) -> LoadShedLayer;
 }
 ```
@@ -111,6 +113,7 @@ implement AdaptiveConcurrencyLayer {
 アプリケーション層の Controlled Delay アドミッション制御です。
 
 ```verum
+// すべてのフィールドは非公開です（`CoDelState` は内部型）。
 public type CoDelLayer is {
     target_ms:   Int,
     interval_ms: Int,
@@ -124,21 +127,29 @@ implement CoDelLayer {
 }
 ```
 
-- `CoDelHandler` は（`core.net.weft.connection.serve_http1` によって付与される）`x-weft-submitted-at` を読み取り、ミリ秒単位で滞在時間（sojourn time）を計算します。
+- `CoDelHandler` は（`core.net.weft.connection.serve_http1` および `core.net.weft.http3` によって付与される）`x-weft-submitted-at` を読み取り、ミリ秒単位で滞在時間（sojourn time）を計算します。
 - 各スライディング `interval_ms` ウィンドウで観測された最小滞在時間を追跡します。ウィンドウ最小値が `target_ms` を超えると、CoDel はドロップモードに入り、ウィンドウ最小値が `target_ms` 以下に戻るまで劣線形制御間隔 `interval_ms / sqrt(drop_count)` でリクエストを `WeftError.Overloaded` により拒否します。
 
 ## `WfqLayer` — テナント公平 Deficit Round-Robin {#wfqlayer-tenant-fair-deficit-round-robin}
 
 `WfqLayer` はテナント間で O(1) の Deficit Round-Robin アドミッションを提供します。
 
-- `WfqLayer.new()` はデフォルトクォンタム `1000` µs を使用します。`WfqLayer.with_quantum_us(quantum)` は正のクォンタムを設定します。
-- `register_tenant(name, weight)` は累積デフィシット残高を保ったまま、テナントの正の重みを追加または更新します。
-- `admit(tenant, cost_us)` は `quantum_us * weight` をクレジット加算し、残高が正の `cost_us` を賄える場合にリクエストを受理し、単一のアトミック CAS 更新で `cost_us` を差し引きます。非正のコストは拒否されます。
+```verum
+implement WfqLayer {
+    public fn new() -> WfqLayer;                             // デフォルトクォンタム 1000 us
+    public fn with_quantum_us(quantum: Int) -> WfqLayer;
+    public fn register_tenant(&self, name: Text, weight: Int);
+    public fn admit(&self, tenant: &Text, cost_us: Int) -> Bool;
+}
+```
+
+- `register_tenant(name, weight)` は所有権付きの `Text` を受け取り、累積デフィシット残高を保ったままテナントの正の重みを追加または更新します。
+- `admit(&tenant, cost_us)` は `&Text` を借用し、`quantum_us * weight` をクレジット加算して残高が正の `cost_us` を賄える場合にリクエストを受理し、単一のアトミック CAS 更新で `cost_us` を差し引きます。非正のコストは拒否されます。
 - `WfqHandler` は `x-weft-tenant`（デフォルトは `_default`。`_default` スロットが未登録の場合、正のコストを持つ未登録テナントは通過します）と `x-weft-cost-us`（デフォルトは `quantum_us`）を読み取り、拒否時に `WeftError.Overloaded` を返します。
 
 ## 合成例 {#composition-example}
 
-各レイヤーを**参照**（`&layer`）で `ServiceBuilder.layer` に渡します。
+各レイヤーを**参照**（`&layer`）で `ServiceBuilder.layer` に渡します。なお、`LoadShedLayer` は `Result.Ok` の `503` レスポンスにのみ `retry-after` を付与するため、`WfqLayer`、`CoDelLayer`、または `AdaptiveConcurrencyLayer` が返した `Result.Err(WeftError.Overloaded)` は、先に `Response` へレンダリングされない限り `LoadShedHandler` を変更されずに通過します：
 
 ```verum
 mount core.net.weft.service.{ServiceBuilder};

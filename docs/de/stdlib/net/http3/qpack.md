@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Die Sitzungsadapter von core.net.http3.qpack sind in core-tests/net/http3/qpack stable; granulare Suiten für core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} sind in INVENTORY.md noch nicht verifiziert."
 locale: "de"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "54cc3d11c02879e0"
+canonicalSha256: "94385adefafef7d4"
 slug: "/de/docs/stdlib/net/http3/qpack"
 ---
 
@@ -26,10 +26,10 @@ unabhängigen Anfragen zu vermeiden.
 | `core.net.h3.qpack.dynamic_table` | Byte-begrenzte dynamische Tabelle mit referenzverfolgter Verdrängung des ältesten Eintrags zuerst |
 | `core.net.h3.qpack.integer` | Präfix-Ganzzahl-Codec (RFC 9204 §4.1.1) |
 | `core.net.h3.qpack.huffman` | Kanonischer Huffman-Encoder und -Decoder nach RFC 7541 Anhang B |
-| `core.net.h3.qpack.encoder` | Zustandsloser und dynamischer Feldabschnitt-Encoder |
+| `core.net.h3.qpack.encoder` | Zustandsloser Feldabschnitt-Encoder (`encode_field_section`, RIC=0 / Delta Base=0) |
 | `core.net.h3.qpack.decoder` | Feldabschnitt-Decoder und `QpackHeaderField` |
 | `core.net.h3.qpack.instructions` | Anweisungs-Codecs für Encoder- und Decoder-Stream |
-| `core.net.h3.qpack.session` | Zustandsbehaftete `QpackSession`, die beide Kontroll-Streams koordiniert |
+| `core.net.h3.qpack.session` | Zustandsbehaftete `QpackSession`, die die dynamische Kodierung (`encode_stream`) und beide Kontroll-Streams koordiniert |
 
 ## Präfix-Ganzzahlen (§4.1.1) {#prefixed-integers-4-1-1}
 
@@ -81,8 +81,8 @@ bei `0` aktiver Kapazität. `set_capacity` weist Werte oberhalb von
 Eintrag kostet `name.len() + value.len() + 32` Bytes. Die Verdrängung entfernt
 zuerst den ältesten unreferenzierten Eintrag und verweigert das Verdrängen von
 Einträgen mit offenen Stream-Referenzen. `insert` und `duplicate` geben
-absolute `UInt64`-Indizes zurück, die über `get_by_absolute` nachgeschlagen
-werden.
+`Result<UInt64, DynamicTableError>` mit dem zugewiesenen absoluten Index zurück,
+der über `get_by_absolute` nachgeschlagen wird.
 
 ## Encoder- und Decoder-Stream-Anweisungen (§4.3) {#encoder-and-decoder-stream-instructions-4-3}
 
@@ -131,8 +131,10 @@ als `[0x00, 0x00, 0xD1, 0xD7, 0xC1]` (`:method GET` = `0xC0 | 17`,
 
 ## Huffman-Codec (RFC 7541 Anhang B) {#huffman-codec-rfc-7541-appendix-b}
 
-Zeichenkettenliterale tragen ein führendes `H`-Flag und eine 7-Bit-präfigierte
-Bytelänge. Der Encoder wählt Huffman-Kodierung nur dann, wenn sie echt kürzer
+Zeichenkettenliteral-Werte tragen ein führendes `H`-Flag und eine 7-Bit-präfigierte
+Bytelänge (literale Namen verwenden ein 3-Bit-Längenpräfix in `001NHxxx`-Feldzeilen
+und ein 5-Bit-Präfix in `01Hxxxxx`-`InsertWithLiteralName`-Encoder-Anweisungen).
+Der Encoder wählt Huffman-Kodierung nur dann, wenn sie echt kürzer
 als die Rohbytes ist. Der Decoder akzeptiert 0–7 abschließende `1`-Bits an
 EOS-Padding und weist vollständige EOS-Codes, Padding über 7 Bits oder
 abgeschnittene Codewörter zurück.

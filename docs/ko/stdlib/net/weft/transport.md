@@ -1,12 +1,12 @@
 ---
 sidebar_position: 9
 title: "Transport — 바이트 양방향 프로토콜"
-description: "WeftTransport — 취소 인식 읽기, 단계별 마감 시간 및 TcpStream 일괄 구현을 지원하는 List<Byte> 기반 추상 바이트 양방향 프로토콜."
+description: "WeftTransport — 취소 인식 읽기, 단계별 마감 시간 및 TcpStream 구체 구현을 지원하는 List<Byte> 기반 추상 바이트 양방향 프로토콜."
 status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline 및 TcpStream 일괄 구현은 core.net.weft.transport에 위치하며, INVENTORY.md에 하위 모듈별 전용 적합성 행이 없습니다."
+status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline 및 TcpStream 구체 구현은 core.net.weft.transport에 위치하며, INVENTORY.md에 하위 모듈별 전용 적합성 행이 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "a1b2b4fa299fa2e2"
+canonicalSha256: "65ea56499762ae98"
 slug: "/ko/docs/stdlib/net/weft/transport"
 ---
 
@@ -81,6 +81,7 @@ public type WeftTransport is protocol {
 취소 가능한 폴링 프리미티브를 제공합니다:
 
 ```verum
+// `Display`와 `Debug`를 구현합니다.
 public type WeftReadError is
     | Io(IoError)
     | Cancelled(CancellationError)
@@ -89,6 +90,8 @@ public type WeftReadError is
 public fn read_deadline(ms: Int) -> Maybe<Instant>;
 public fn read_deadline_elapsed(deadline: Maybe<Instant>, now: Instant) -> Bool;
 
+// 네 개의 필드는 모두 비공개입니다. `read_until(...)`을 통해 생성하십시오.
+// `Future<Output = Result<Int, WeftReadError>>`를 구현합니다.
 public type WeftReadFuture<T: WeftTransport> is {
     stream: &mut T,
     buf: &mut List<Byte>,
@@ -119,7 +122,7 @@ public async fn transport_read_cancellable<T: WeftTransport>(
 `Maybe.None`과 함께 `read_until`을 중첩된 `Result<Result<Int, IoError>, CancellationError>`
 형태로 어댑트합니다.
 
-## `TcpStream`용 일괄 구현 {#blanket-impl-for-tcpstream}
+## `TcpStream` 구현 {#blanket-impl-for-tcpstream}
 
 ```verum
 mount core.net.tcp.{TcpStream, Shutdown};
@@ -155,7 +158,7 @@ implement WeftTransport for TcpStream {
 }
 ```
 
-프로토콜을 `core.net.tcp`와 별도로 정의함으로써 `TcpStream`은 일괄 구현을 통해
+프로토콜을 `core.net.tcp`와 별도로 정의함으로써 `TcpStream`은 구체 구현을 통해
 `WeftTransport`를 채택하고, TLS 어댑터와 사용자 지정 전송 계층에는 단일 바인딩
 지점을 제공할 수 있습니다.
 
@@ -163,7 +166,7 @@ implement WeftTransport for TcpStream {
 
 | 타입 | 모듈 | 비고 |
 |---|---|---|
-| `TcpStream` | `core.net.tcp` | `core.net.weft.transport`의 일괄 구현. |
+| `TcpStream` | `core.net.tcp` | `core.net.weft.transport`의 구체 구현. |
 | `TlsTransport` | `core.net.weft.tls` | 수립된 `TlsStream`을 HTTP 및 WebSocket 실행기에 노출합니다. |
 | 사용자 지정 / 모의 전송 계층 | 사용자 또는 테스트 코드 | `WeftTransport`를 구현하는 모든 타입(예: 테스트용 인메모리 파이프)이 `serve_http1` 및 `WsSession`과 함께 동작합니다. |
 
@@ -179,7 +182,7 @@ Unix 도메인 소켓(`UnixStream`), vsock 및 QUIC 양방향 스트림용 `Weft
 ## 취소 계약 {#cancellation-contract}
 
 `read_cancellable`에서 바깥쪽 `Result<_, CancellationError>`는 취소를 전달합니다.
-토큰이 발화하면 `WeftReadFuture.poll`은 `WeftReadError.Cancelled(reason)`을
+토큰이 발화하면 `WeftReadFuture.poll`은 `Poll.Ready(Result.Err(WeftReadError.Cancelled(reason)))`을
 반환하고 `transport_read_cancellable`은 이를 `Result.Err(reason)`으로 매핑합니다.
 안쪽 `Result<Int, IoError>`는 일반 읽기 결과인 읽은 바이트 수 또는 I/O 오류를
 전달하며, `0`은 EOF / 정상 닫기를 나타냅니다.

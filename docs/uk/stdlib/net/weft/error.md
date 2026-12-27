@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory і ExtractRejection реалізовано в core.net.weft.error; окремого рядка відповідності для підмодуля в INVENTORY.md наразі немає."
 locale: "uk"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "a9ba570756024e6a"
+canonicalSha256: "6f129a162fc2cec6"
 slug: "/uk/docs/stdlib/net/weft/error"
 ---
 
@@ -85,10 +85,10 @@ implement WeftErrorCategory {
 
 `WeftErrorCategory` реалізує `Display`, `Debug`, `PartialEq`, `Eq`, `Copy` та `Clone`, тож категорії можна форматувати в журналах і метриках та порівнювати безпосередньо за допомогою `==` / `!=`.
 
-Шари проміжного ПЗ безпосередньо перевіряють `category()`:
+Шари проміжного ПЗ у `core.net.proxy.{retry, circuit_breaker}` безпосередньо перевіряють `category()`:
 
-- `RetryLayer` повторює лише ті помилки, для яких `category().is_retryable()` повертає `true` (`ErrTransient`, `ErrUpstream`), уникаючи марних повторів на клієнтських помилках `400`.
-- `CircuitBreakerLayer` зараховує до спрацювання запобіжника лише помилки з можливістю повтору (`ErrTransient`, `ErrUpstream`) та відповіді HTTP `502`/`503`/`504`.
+- `RetryLayer` (`core.net.proxy.retry`) повторює ті помилки, для яких `category().is_retryable()` повертає `true` (`ErrTransient`, `ErrUpstream`), а також відповіді HTTP `502`/`503`/`504` для ідемпотентних запитів або запитів із ключем ідемпотентності, уникаючи марних повторів на клієнтських помилках `400`.
+- `CircuitBreakerLayer` (`core.net.proxy.circuit_breaker`) зараховує до спрацювання запобіжника лише помилки з можливістю повтору (`ErrTransient`, `ErrUpstream`) та відповіді HTTP `502`/`503`/`504`.
 
 ## `WeftError` — помилки фреймворку {#wefterror-framework-errors}
 
@@ -125,9 +125,14 @@ public type ExtractRejection is
     | InvalidBody(Text)
     | PayloadTooLarge(Int)
     | MissingContext(Text);
+
+implement ExtractRejection {
+    public fn status(&self) -> StatusCode;
+    public fn public_message(&self) -> Text;
+}
 ```
 
-`ExtractRejection` зіставляє `PayloadTooLarge` з HTTP `413`, а всі інші варіанти — з HTTP `400`, форматуючи структуровані деталі через `public_message()`.
+`ExtractRejection` реалізує `IntoResponse` і `Debug`. `status()` зіставляє `PayloadTooLarge` з HTTP `413`, а всі інші варіанти — з HTTP `400`, форматуючи структуровані деталі через `public_message()`. Зверніть увагу, що іменовані поля `InvalidParam` (`name`, `value`, `expected`) є приватними за межами `core.net.weft`; зовнішні викликачі зіставляють його як `InvalidParam { .. }` і перевіряють діагностику через `public_message()`.
 
 ## Шаблон прикладних помилок {#application-error-pattern}
 

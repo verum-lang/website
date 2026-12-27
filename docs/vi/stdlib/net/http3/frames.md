@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Bộ mã hóa/giải mã khung HTTP/3 và các hàm trợ giúp loại luồng đã được triển khai trong core.net.h3.{frame, settings}; core-tests/net/h3/frame hiện chưa được xác minh trong INVENTORY.md (các kiểm tra DATA, GOAWAY và tiền tố luồng điều khiển cơ bản chạy trong core-tests/net/h3)."
 locale: "vi"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/vi/docs/stdlib/net/http3/frames"
 ---
 
@@ -58,7 +58,7 @@ SETTINGS Frame {
 }
 ```
 
-Các định danh đã đăng ký (`core.net.h3.frame` và `core.net.h3.settings`):
+Các định danh đã đăng ký trong `core.net.h3.frame` (ba mục đầu tiên được tái xuất từ `core.net.h3`):
 
 | ID | Hằng số | Mặc định | RFC |
 | ---: | --- | ---: | --- |
@@ -68,7 +68,7 @@ Các định danh đã đăng ký (`core.net.h3.frame` và `core.net.h3.settings
 | `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (tắt) | RFC 9220 |
 | `0x33` | `SETTING_H3_DATAGRAM` | `0` (tắt) | RFC 9297 |
 
-`H3Settings.defaults()` lược bỏ `0x06`. Gọi `with_field_section_limit(n)` để công bố giới hạn kích thước tiêu đề chưa nén hữu hạn (bao gồm `0`); các giá trị vượt quá `2⁶² − 1` trả về `H3Error.SettingOutOfRange`. `field_section_limit()` trả về `Maybe.None` khi bị lược bỏ và `Maybe.Some(n)` khi được cung cấp. Các định danh chưa biết được bảo toàn trong `H3Settings.extras`.
+`H3Settings.defaults()` lược bỏ `0x06`. Gọi `with_field_section_limit(n)` để công bố giới hạn kích thước tiêu đề chưa nén hữu hạn (bao gồm `0`); các giá trị vượt quá `2⁶² − 1` trả về `H3Error.SettingOutOfRange`. `field_section_limit()` trả về `Maybe.None` khi bị lược bỏ và `Maybe.Some(n)` khi được cung cấp. Các định danh chưa biết được bảo toàn bên trong `H3Settings` (trường `extras` của nó là riêng tư) và có thể được kiểm tra qua `H3Settings.to_entries(&self)`.
 
 Ví dụ khung `SETTINGS` với `qpack_max_table_capacity = 4` và `max_field_section_size = 8`:
 

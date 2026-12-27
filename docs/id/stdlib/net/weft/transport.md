@@ -1,12 +1,12 @@
 ---
 sidebar_position: 9
 title: "Transport — protokol dupleks-bita"
-description: "WeftTransport — protokol dupleks-bita abstrak di atas List<Byte> dengan pembacaan sadar-pembatalan, tenggat fase, dan implementasi menyeluruh TcpStream."
+description: "WeftTransport — protokol dupleks-bita abstrak di atas List<Byte> dengan pembacaan sadar-pembatalan, tenggat fase, dan implementasi konkret TcpStream."
 status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline, dan implementasi menyeluruh TcpStream berada di core.net.weft.transport; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
+status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline, dan implementasi konkret TcpStream berada di core.net.weft.transport; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "a1b2b4fa299fa2e2"
+canonicalSha256: "65ea56499762ae98"
 slug: "/id/docs/stdlib/net/weft/transport"
 ---
 
@@ -84,6 +84,7 @@ Bersama `WeftTransport`, `core.net.weft.transport` menyediakan primitif
 polling sadar-tenggat yang dapat dibatalkan secara eksplisit:
 
 ```verum
+// Mengimplementasikan `Display` dan `Debug`.
 public type WeftReadError is
     | Io(IoError)
     | Cancelled(CancellationError)
@@ -92,6 +93,8 @@ public type WeftReadError is
 public fn read_deadline(ms: Int) -> Maybe<Instant>;
 public fn read_deadline_elapsed(deadline: Maybe<Instant>, now: Instant) -> Bool;
 
+// Keempat bidang bersifat privat; konstruksi melalui `read_until(...)`.
+// Mengimplementasikan `Future<Output = Result<Int, WeftReadError>>`.
 public type WeftReadFuture<T: WeftTransport> is {
     stream: &mut T,
     buf: &mut List<Byte>,
@@ -123,7 +126,7 @@ jika bertepatan dengan kesiapan atau habisnya tenggat waktu.
 `transport_read_cancellable` mengadaptasi `read_until` dengan `Maybe.None` ke
 bentuk `Result<Result<Int, IoError>, CancellationError>` bersarang.
 
-## Implementasi menyeluruh untuk `TcpStream` {#blanket-impl-for-tcpstream}
+## Implementasi `TcpStream` {#blanket-impl-for-tcpstream}
 
 ```verum
 mount core.net.tcp.{TcpStream, Shutdown};
@@ -160,14 +163,14 @@ implement WeftTransport for TcpStream {
 ```
 
 Mendefinisikan protokol secara terpisah dari `core.net.tcp` memungkinkan
-`TcpStream` mengadopsi `WeftTransport` melalui implementasi menyeluruh sekaligus
+`TcpStream` mengadopsi `WeftTransport` melalui implementasi konkret sekaligus
 memberikan satu titik pengikatan tunggal bagi adaptor TLS dan transpor kustom.
 
 ## Pengimplementasi lain {#other-implementors}
 
 | Tipe | Modul | Catatan |
 |---|---|---|
-| `TcpStream` | `core.net.tcp` | Implementasi menyeluruh di `core.net.weft.transport`. |
+| `TcpStream` | `core.net.tcp` | Implementasi konkret di `core.net.weft.transport`. |
 | `TlsTransport` | `core.net.weft.tls` | Memaparkan `TlsStream` yang telah terjalin ke pelari HTTP dan WebSocket. |
 | Transpor kustom / tiruan | Kode pengguna atau pengujian | Tipe apa pun yang mengimplementasikan `WeftTransport` (seperti pipa dalam-memori untuk pengujian) bekerja dengan `serve_http1` dan `WsSession`. |
 
@@ -185,10 +188,10 @@ per-await.
 
 Di `read_cancellable`, `Result<_, CancellationError>` luar membawa pembatalan:
 ketika token terpicu, `WeftReadFuture.poll` mengembalikan
-`WeftReadError.Cancelled(reason)` dan `transport_read_cancellable` memetakannya
-ke `Result.Err(reason)`. `Result<Int, IoError>` dalam membawa hasil pembacaan
-normal: jumlah bita yang terbaca atau galat I/O, dengan `0` menandakan EOF /
-penutupan bersih.
+`Poll.Ready(Result.Err(WeftReadError.Cancelled(reason)))` dan
+`transport_read_cancellable` memetakannya ke `Result.Err(reason)`.
+`Result<Int, IoError>` dalam membawa hasil pembacaan normal: jumlah bita yang
+terbaca atau galat I/O, dengan `0` menandakan EOF / penutupan bersih.
 
 Di antara poll yang tertunda, `WeftReadFuture` membangunkan `Waker` milik
 pemanggil sehingga pembatalan dan tenggat fase tetap dapat diamati di bawah

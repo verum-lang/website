@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Les codecs de trames HTTP/3 et utilitaires de types de flux sont implémentés dans core.net.h3.{frame, settings} ; core-tests/net/h3/frame n’est actuellement pas vérifié dans INVENTORY.md (les contrôles de base DATA, GOAWAY et de préfixe de flux de contrôle s’exécutent dans core-tests/net/h3)."
 locale: "fr"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/fr/docs/stdlib/net/http3/frames"
 ---
 
@@ -58,7 +58,7 @@ SETTINGS Frame {
 }
 ```
 
-Identifiants enregistrés (`core.net.h3.frame` et `core.net.h3.settings`) :
+Identifiants enregistrés dans `core.net.h3.frame` (les trois premiers sont réexportés depuis `core.net.h3`) :
 
 | ID | Constante | Valeur par défaut | RFC |
 | ---: | --- | ---: | --- |
@@ -68,7 +68,7 @@ Identifiants enregistrés (`core.net.h3.frame` et `core.net.h3.settings`) :
 | `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (désactivé) | RFC 9220 |
 | `0x33` | `SETTING_H3_DATAGRAM` | `0` (désactivé) | RFC 9297 |
 
-`H3Settings.defaults()` omet `0x06`. Appelez `with_field_section_limit(n)` pour annoncer une limite finie de taille d’en-têtes non compressés (y compris `0`) ; les valeurs supérieures à `2⁶² − 1` renvoient `H3Error.SettingOutOfRange`. `field_section_limit()` renvoie `Maybe.None` lorsqu’elle est omise et `Maybe.Some(n)` lorsqu’elle est fournie. Les identifiants inconnus sont conservés dans `H3Settings.extras`.
+`H3Settings.defaults()` omet `0x06`. Appelez `with_field_section_limit(n)` pour annoncer une limite finie de taille d’en-têtes non compressés (y compris `0`) ; les valeurs supérieures à `2⁶² − 1` renvoient `H3Error.SettingOutOfRange`. `field_section_limit()` renvoie `Maybe.None` lorsqu’elle est omise et `Maybe.Some(n)` lorsqu’elle est fournie. Les identifiants inconnus sont conservés à l’intérieur de `H3Settings` (son champ `extras` est privé) et peuvent être inspectés via `H3Settings.to_entries(&self)`.
 
 Exemple de trame `SETTINGS` avec `qpack_max_table_capacity = 4` et `max_field_section_size = 8` :
 

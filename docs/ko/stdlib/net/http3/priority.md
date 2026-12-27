@@ -6,7 +6,7 @@ status: unverified
 status_detail: "RFC 9218 우선순위 파싱, 인코딩 및 PRIORITY_UPDATE 타입이 core.net.h3.priority에 구현되어 있습니다. INVENTORY.md에서 core-tests/net/h3/priority는 현재 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "16559e767d018f9e"
+canonicalSha256: "b01d457017a6e4df"
 slug: "/ko/docs/stdlib/net/http3/priority"
 ---
 
@@ -32,7 +32,7 @@ RFC 9218은 더 이상 사용되지 않는 HTTP/2 의존성 트리를 대체하�
 | `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | 비공개 우선순위 필드에 대한 읽기 전용 접근자입니다. |
 | `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | 엄격한 스케줄러 선호 순서(`u`가 낮은 것이 먼저, 같으면 비증분이 우선). |
 | `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | RFC 9218 구조화 필드 딕셔너리(`u=0..7`, `i`, `i=?0/?1`)를 파싱합니다. |
-| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | 최소 정식 `Priority` 헤더 값 바이트를 인코딩합니다. |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | 정식 `Priority` 헤더 값 바이트(`u=<d>`, 증분일 때 `, i` 추가)를 인코딩합니다. |
 | `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | 요청 스트림 또는 푸시 ID를 대상으로 하는 `PRIORITY_UPDATE` 페이로드를 생성합니다. |
 | `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | 포함된 `field_value`를 다시 `H3Priority`로 디코딩합니다. |
 
@@ -72,7 +72,7 @@ fn main() {
 - 생략된 `u` 또는 `i` 키는 기본값으로 `urgency = 3_u8`, `incremental = false`를 사용합니다.
 - `0..=7` 범위를 벗어난 한 자리 긴급도 값(`u=8`, `u=9`)은 `PriorityParseError.UrgencyOutOfRange(Int)`를 반환합니다.
 - 간결한 RFC 9218 부분집합(`u=<digit>`, `i`, `i=?1`, `i=?0`, 쉼표/공백 구분자)을 지원하며, 알 수 없는 키나 잘못된 형식의 토큰은 `PriorityParseError.Malformed`를 반환합니다.
-- Weft의 `core.net.weft.h3_priority.PrioritySlot`(`extract(&req)` / `PrioritySlot.from_header_value(bytes)`)은 헤더가 없거나 파싱에 실패할 때마다 `PrioritySlot.default()`로 폴백하며 `is_explicit()`, `into_h3_priority()`, `before(&other)`를 노출합니다.
+- Weft의 `core.net.weft.h3_priority`는 `PrioritySlot.from_header_value(bytes)`와 함께 자유 함수 `extract(&req)`를 노출하며, 헤더가 없거나 파싱에 실패할 때마다 `PrioritySlot.default()`로 폴백하고 `is_explicit()`, `into_h3_priority()`, `before(&other)`를 제공합니다.
 
 ## `PRIORITY_UPDATE` 프레임 (§7) {#priorityupdate-frame-7}
 
@@ -98,7 +98,7 @@ implement PriorityUpdate {
 }
 ```
 
-HTTP/3에는 RFC 7540 의존성 트리가 없으므로 `core.net.h3.frame`은 HTTP/2의 `SETTINGS_NO_RFC7540_PRIORITIES`(`0x09`)에 대한 전용 상수를 예약하지 않으며, 피어가 보낸 `0x09` 항목은 `H3Settings.extras`를 통해 그대로 전달됩니다.
+HTTP/3에는 RFC 7540 의존성 트리가 없으므로 `core.net.h3.frame`은 HTTP/2의 `SETTINGS_NO_RFC7540_PRIORITIES`(`0x09`)에 대한 전용 상수를 예약하지 않으며, 피어가 보낸 `0x09` 항목은 `H3Settings` 내부에 보존됩니다(`to_entries(&self)`로 관찰할 수 있으며, 기반 `extras` 필드는 비공개입니다).
 
 ## 스케줄러 통합 {#scheduler-integration}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation ve itme çerçeve kodekleri core.net.h3.{push, frame} içinde uygulanmıştır; core-tests/net/h3/push şu anda INVENTORY.md içinde doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "4a2f3bf13a99be67"
+canonicalSha256: "ceb39deec9aa4e31"
 slug: "/tr/docs/stdlib/net/http3/server-push"
 ---
 
@@ -35,7 +35,7 @@ CANCEL_PUSH(id) -------->                           // bekleyen itmeyi reddet
 
 | Sembol | İmza / Rol | Davranış |
 |---|---|---|
-| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Tek yönlü itme akışı ön ek baytı (RFC 9114 §4.6). |
+| `PUSH_STREAM_TYPE` | `UInt8 = 0x01_u8` | Tek yönlü itme akışı ön ek baytı (RFC 9114 §6.2.2; `Byte`, `UInt8` için bir takma addır). |
 | `PushEmitter.new()` | `() -> PushEmitter` | `grant(...)` çağrılana kadar itme bütçesi olmayan bir yayıcı oluşturur. |
 | `emitter.grant(max_id)` | `(&mut self, UInt64)` | Kapsayıcı `MAX_PUSH_ID` tavanını yükseltir (mevcut bir izni asla düşürmez). |
 | `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Bütçe içinde bir sonraki itme kimliğini ayırır veya `BudgetExhausted` / `ClientGoneAway` döndürür. |
@@ -75,7 +75,7 @@ fn main() {
 
 - Bir itme akışını açmadan önce istemci iptallerini `mark_cancelled(push_id)` ile kaydedin ve `is_cancelled(push_id)` ile sınayın.
 - İstemci `GOAWAY` sınırlarını `mark_client_goneaway(max_push_id)` ile kaydedin; böylece `max_push_id` değerinde veya üzerindeki sonraki rezervasyonlar `PushError.ClientGoneAway` döndürür. `PushError.AlreadyCancelled(UInt64)` tümleştirme katmanında iptal zorunluluğu için kullanılabilir.
-- `PushEmitter` itme bütçelerini, iptalleri ve `GOAWAY` tavanlarını yerel olarak izler; `H3Connection` denetim akışında `MAX_PUSH_ID` ve `CANCEL_PUSH` işlerken tek yönlü itme akışlarını uçtan uca açma ve yazma işlemi sunucu tümleştirme katmanı tarafından yönlendirilir.
+- `PushEmitter` itme bütçelerini, iptalleri ve `GOAWAY` tavanlarını yerel olarak izler; `H3Connection.on_control_frame` şu anda `MAX_PUSH_ID` ve `CANCEL_PUSH` çerçevelerini itme durumunu güncellemeden işlem yapmaksızın (no-op) kabul eder, dolayısıyla `PushEmitter` bağlanması ve tek yönlü itme akışlarının uçtan uca açılıp yazılması sunucu tümleştirme katmanı tarafından yönetilir.
 
 ## Tel çerçeveleme {#wire-framing}
 

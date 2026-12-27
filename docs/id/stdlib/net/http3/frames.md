@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Kodek bingkai HTTP/3 dan pembantu tipe-aliran diimplementasikan di core.net.h3.{frame, settings}; core-tests/net/h3/frame saat ini belum terverifikasi di INVENTORY.md (pemeriksaan dasar DATA, GOAWAY, dan awalan aliran-kontrol berjalan di core-tests/net/h3)."
 locale: "id"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/id/docs/stdlib/net/http3/frames"
 ---
 
@@ -58,7 +58,7 @@ SETTINGS Frame {
 }
 ```
 
-Pengenal terdaftar (`core.net.h3.frame` dan `core.net.h3.settings`):
+Pengenal terdaftar di `core.net.h3.frame` (tiga yang pertama diekspor ulang dari `core.net.h3`):
 
 | ID | Konstanta | Bawaan | RFC |
 | ---: | --- | ---: | --- |
@@ -68,7 +68,7 @@ Pengenal terdaftar (`core.net.h3.frame` dan `core.net.h3.settings`):
 | `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (nonaktif) | RFC 9220 |
 | `0x33` | `SETTING_H3_DATAGRAM` | `0` (nonaktif) | RFC 9297 |
 
-`H3Settings.defaults()` menghilangkan `0x06`. Panggil `with_field_section_limit(n)` untuk mengumumkan batas ukuran header tak terkompresi yang terbatas (termasuk `0`); nilai di atas `2⁶² − 1` mengembalikan `H3Error.SettingOutOfRange`. `field_section_limit()` mengembalikan `Maybe.None` bila dihilangkan dan `Maybe.Some(n)` bila dipasok. Pengenal tidak dikenal dipertahankan dalam `H3Settings.extras`.
+`H3Settings.defaults()` menghilangkan `0x06`. Panggil `with_field_section_limit(n)` untuk mengumumkan batas ukuran header tak terkompresi yang terbatas (termasuk `0`); nilai di atas `2⁶² − 1` mengembalikan `H3Error.SettingOutOfRange`. `field_section_limit()` mengembalikan `Maybe.None` bila dihilangkan dan `Maybe.Some(n)` bila dipasok. Pengenal tidak dikenal dipertahankan di dalam `H3Settings` (field `extras`-nya bersifat privat) dan dapat diperiksa melalui `H3Settings.to_entries(&self)`.
 
 Contoh bingkai `SETTINGS` dengan `qpack_max_table_capacity = 4` dan `max_field_section_size = 8`:
 

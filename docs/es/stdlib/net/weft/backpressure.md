@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer y AdaptiveConcurrencyLayer están implementados en core.net.weft.{backpressure, adaptive}; no existe una fila de conformidad dedicada por submódulo en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "1553a8bffed1a97d"
+canonicalSha256: "ee57b7fb2ebf74f8"
 slug: "/es/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -20,7 +20,7 @@ Weft aplica contrapresión explícita y tipada en tres ejes:
 | 2. Disponibilidad de servicio y colas acotadas | `core.net.weft.service`, `core.async` | `Service.poll_ready` / `Permit` afín y canales acotados |
 | 3. Control de flujo de transporte | `core.net.{tcp, http2, quic}` | Ventanas de recepción TCP, `WINDOW_UPDATE` de HTTP/2, créditos de flujo/conexión QUIC |
 
-Todas las capas de `core.net.weft.backpressure` y `core.net.weft.adaptive` implementan `Layer<H>` para `H: Handler` (donde `H.Error: From<WeftError>`). Los rechazos aparecen como `WeftError.Overloaded`, que lleva `WeftErrorCategory.ErrTransient` y se renderiza como HTTP `503 Service Unavailable`.
+`ConcurrencyLimitLayer`, `RateLimitLayer`, `CoDelLayer`, `WfqLayer` y `AdaptiveConcurrencyLayer` implementan `Layer<H>` para `H: Handler` donde `H.Error: From<WeftError>`, rechazando el exceso de tráfico con `WeftError.Overloaded` (`WeftErrorCategory.ErrTransient`, HTTP `503 Service Unavailable`). `LoadShedLayer` implementa `Layer<H>` para cualquier `H: Handler` (sin restricción `From<WeftError>`) y añade una cabecera `retry-after` a las respuestas `Result.Ok` `503` sin emitir `WeftError.Overloaded` por sí misma. Cada capa envuelve a `H` en su tipo de manejador público correspondiente (`ConcurrencyLimitHandler<H>`, `RateLimitHandler<H>`, `LoadShedHandler<H>`, `AdaptiveConcurrencyHandler<H>`, `CoDelHandler<H>`, `WfqHandler<H>`).
 
 ## Inicio rápido {#quick-start}
 
@@ -50,7 +50,7 @@ fn main() {
 Impone un tope estricto a las llamadas simultáneas en curso a `handle` mediante un `core.sync.Semaphore`:
 
 ```verum
-public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> };
+public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> }; // campo privado
 
 implement ConcurrencyLimitLayer {
     public fn new(max_in_flight: Int) -> ConcurrencyLimitLayer;
@@ -64,7 +64,7 @@ implement ConcurrencyLimitLayer {
 Limitador de tasa por cubo de tokens atómico sin cerrojos compartido entre peticiones concurrentes:
 
 ```verum
-public type RateLimitLayer is { state: Shared<TokenBucket> };
+public type RateLimitLayer is { state: Shared<TokenBucket> }; // campo privado (`TokenBucket` es interno)
 
 implement RateLimitLayer {
     public fn new(rate_per_sec: Int, burst: Int) -> RateLimitLayer;
@@ -78,13 +78,15 @@ implement RateLimitLayer {
 
 ## `LoadShedLayer` {#loadshedlayer}
 
-Añade una cabecera de respuesta `retry-after` (en segundos) a las respuestas HTTP `503` emitidas por manejadores aguas abajo:
+Añade una cabecera de respuesta `retry-after` (en segundos) a las respuestas HTTP `503` `Result.Ok` emitidas por manejadores aguas abajo (los valores `Result.Err` pasan sin cambios):
 
 ```verum
-public type LoadShedLayer is { retry_after_seconds: Int };
+public type LoadShedLayer is {
+    public retry_after_seconds: Int,
+};
 
 implement LoadShedLayer {
-    public fn default() -> LoadShedLayer;                    // 1 segundo
+    public fn default() -> LoadShedLayer;                    // constructor inherente (1 segundo)
     public fn with_retry_after(seconds: Int) -> LoadShedLayer;
 }
 ```
@@ -111,6 +113,7 @@ Rastrea el RTT mínimo observado frente al RTT actual: cuando la latencia sube (
 Control de admisión Controlled Delay en la capa de aplicación:
 
 ```verum
+// Todos los campos son privados (`CoDelState` es interno).
 public type CoDelLayer is {
     target_ms:   Int,
     interval_ms: Int,
@@ -124,21 +127,29 @@ implement CoDelLayer {
 }
 ```
 
-- `CoDelHandler` lee `x-weft-submitted-at` (estampado por `core.net.weft.connection.serve_http1`) para calcular el tiempo de permanencia en milisegundos.
+- `CoDelHandler` lee `x-weft-submitted-at` (estampado por `core.net.weft.connection.serve_http1` y `core.net.weft.http3`) para calcular el tiempo de permanencia en milisegundos.
 - Rastrea la permanencia mínima observada en cada ventana deslizante `interval_ms`. Cuando el mínimo de la ventana supera `target_ms`, CoDel entra en modo de descarte y rechaza peticiones con `WeftError.Overloaded` al intervalo de control sublineal `interval_ms / sqrt(drop_count)` hasta que el mínimo de la ventana vuelve a `target_ms` o por debajo.
 
 ## `WfqLayer` — *deficit round-robin* equitativo por inquilino {#wfqlayer-tenant-fair-deficit-round-robin}
 
 `WfqLayer` proporciona admisión *deficit-round-robin* en O(1) entre inquilinos:
 
-- `WfqLayer.new()` usa un cuanto predeterminado de `1000` µs; `WfqLayer.with_quantum_us(quantum)` configura un cuanto positivo.
-- `register_tenant(name, weight)` añade o actualiza el peso positivo de un inquilino conservando su saldo de déficit acumulado.
-- `admit(tenant, cost_us)` acredita `quantum_us * weight` y admite la petición si el saldo cubre un `cost_us` positivo, descontando `cost_us` en una única actualización atómica CAS. Los costos no positivos se rechazan.
+```verum
+implement WfqLayer {
+    public fn new() -> WfqLayer;                             // cuanto predeterminado 1000 us
+    public fn with_quantum_us(quantum: Int) -> WfqLayer;
+    public fn register_tenant(&self, name: Text, weight: Int);
+    public fn admit(&self, tenant: &Text, cost_us: Int) -> Bool;
+}
+```
+
+- `register_tenant(name, weight)` toma un `Text` en propiedad y añade o actualiza el peso positivo de un inquilino conservando su saldo de déficit acumulado.
+- `admit(&tenant, cost_us)` toma prestado `&Text`, acredita `quantum_us * weight` y admite la petición si el saldo cubre un `cost_us` positivo, descontando `cost_us` en una única actualización atómica CAS. Los costos no positivos se rechazan.
 - `WfqHandler` lee `x-weft-tenant` (por defecto `_default`; los inquilinos no registrados con costo positivo pasan cuando no hay una ranura `_default` registrada) y `x-weft-cost-us` (por defecto `quantum_us`), devolviendo `WeftError.Overloaded` en caso de rechazo.
 
 ## Ejemplo de composición {#composition-example}
 
-Pase cada capa **por referencia** (`&layer`) a `ServiceBuilder.layer`:
+Pase cada capa **por referencia** (`&layer`) a `ServiceBuilder.layer`. Tenga en cuenta que `LoadShedLayer` solo añade `retry-after` a las respuestas `Result.Ok` `503`; `Result.Err(WeftError.Overloaded)` devuelto por `WfqLayer`, `CoDelLayer` o `AdaptiveConcurrencyLayer` atraviesa `LoadShedHandler` sin cambios a menos que se renderice primero en una `Response`:
 
 ```verum
 mount core.net.weft.service.{ServiceBuilder};

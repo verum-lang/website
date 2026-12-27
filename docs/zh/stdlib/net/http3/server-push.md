@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter、PushReservation 与推送帧编解码器已在 core.net.h3.{push, frame} 中实现；core-tests/net/h3/push 在 INVENTORY.md 中当前为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "4a2f3bf13a99be67"
+canonicalSha256: "ceb39deec9aa4e31"
 slug: "/zh/docs/stdlib/net/http3/server-push"
 ---
 
@@ -35,7 +35,7 @@ CANCEL_PUSH(id) -------->                           // 拒绝待处理的推送
 
 | 符号 | 签名 / 职责 | 行为 |
 |---|---|---|
-| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | 单向推送流前缀字节（RFC 9114 §4.6）。 |
+| `PUSH_STREAM_TYPE` | `UInt8 = 0x01_u8` | 单向推送流前缀字节（RFC 9114 §6.2.2；`Byte` 是 `UInt8` 的别名）。 |
 | `PushEmitter.new()` | `() -> PushEmitter` | 创建一个在调用 `grant(...)` 前无推送预算的发射器。 |
 | `emitter.grant(max_id)` | `(&mut self, UInt64)` | 提升包含式 `MAX_PUSH_ID` 上限（绝不降低已有授权）。 |
 | `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | 在预算内分配下一个推送 ID，或返回 `BudgetExhausted` / `ClientGoneAway`。 |
@@ -75,7 +75,7 @@ fn main() {
 
 - 在打开推送流之前，使用 `mark_cancelled(push_id)` 记录客户端取消，并使用 `is_cancelled(push_id)` 进行检查。
 - 使用 `mark_client_goneaway(max_push_id)` 记录客户端的 `GOAWAY` 上限，使后续大于或等于 `max_push_id` 的预留请求返回 `PushError.ClientGoneAway`。`PushError.AlreadyCancelled(UInt64)` 可供集成层用于取消强制执行。
-- `PushEmitter` 在本地追踪推送预算、取消记录与 `GOAWAY` 上限；`H3Connection` 在控制流上处理 `MAX_PUSH_ID` 与 `CANCEL_PUSH`，而端到端打开并写入推送单向流则由服务器集成层驱动。
+- `PushEmitter` 在本地追踪推送预算、取消记录与 `GOAWAY` 上限；`H3Connection.on_control_frame` 当前将 `MAX_PUSH_ID` 与 `CANCEL_PUSH` 作为无操作（no-op）接收而不会更新推送状态，因此接入 `PushEmitter` 以及端到端打开/写入推送单向流由服务器集成层处理。
 
 ## 线格式成帧 {#wire-framing}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PathRefinement<T>, fábricas de regras e refined_path_int/refined_path_text estão implementados em core.net.weft.refined_routes; não existe linha de conformidade dedicada por submódulo em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "410390ccd4816bc9"
+canonicalSha256: "709ba59cc3285997"
 slug: "/pt-br/docs/stdlib/net/weft/refined_routes"
 ---
 
@@ -51,12 +51,12 @@ fn main() {
 ```verum
 public fn refined_path_int(
     req: &WeftRequest,
-    rule: &PathRefinement<Int>,
+    refinement: &PathRefinement<Int>,
 ) -> Result<Int, ExtractRejection>;
 
 public fn refined_path_text(
     req: &WeftRequest,
-    rule: &PathRefinement<Text>,
+    refinement: &PathRefinement<Text>,
 ) -> Result<Text, ExtractRejection>;
 ```
 
@@ -66,8 +66,8 @@ Ambos os extratores tomam emprestados `&WeftRequest` e `&PathRefinement<T>`:
   e verifica o predicado, retornando `Result.Ok(2)`.
 - Uma captura ausente retorna `ExtractRejection.MissingParam(name)`.
 - Sintaxe não inteira ou falha no predicado retorna
-  `ExtractRejection.InvalidParam { name, value, expected }`, preservando a
-  grafia original do segmento da URL (por exemplo, `0005` em `public_message()`).
+  `ExtractRejection.InvalidParam { .. }`, preservando a
+  grafia original do segmento da URL (por exemplo, `0005`) em `public_message()` (os campos nomeados de payload em `InvalidParam` são privados fora de `core.net.weft`).
 - `ExtractRejection` implementa `IntoResponse` e renderiza ambas as variantes
   de falha como HTTP `400 Bad Request`.
 
@@ -92,15 +92,14 @@ O extrator passa um `T` com posse para `check: fn(T) -> Bool` e retorna a
 grafia original para capturas de texto aceitas. Mantenha `expected` conciso e
 seguro para o cliente, pois ele aparece em `ExtractRejection.public_message()`.
 
-## Exemplo completo de servidor {#worked-server-example}
+## Exemplo completo de handler {#worked-server-example}
 
 Este exemplo completo registra uma rota parametrizada em `Router`, valida
-`:version` e `:slug` dentro de um `Handler`, converte qualquer
-`ExtractRejection` em uma resposta HTTP 400 e vincula o servidor com `WeftApp`:
+todos os três parâmetros de caminho (`:version`, `:org_id` e `:slug`) dentro de um `Handler` e converte qualquer
+`ExtractRejection` em uma resposta HTTP 400:
 
 ```verum
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{IntoResponse, WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.refined_routes.{
@@ -138,12 +137,9 @@ implement Handler for ArticleHandler {
     }
 }
 
-async fn run_article_server() -> Result<(), Text> {
-    let router = Router.new()
-        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
-
-    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
-    server.serve().await
+fn build_article_router() -> Router {
+    Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler)
 }
 ```
 

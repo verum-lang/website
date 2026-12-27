@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/3 フレームコーデックおよびストリーム型ヘルパーは core.net.h3.{frame, settings} に実装されています。core-tests/net/h3/frame は現在 INVENTORY.md 上で未検証（unverified）です（基本的な DATA、GOAWAY、および制御ストリームプレフィックスのチェックは core-tests/net/h3 で実行されています）。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/ja/docs/stdlib/net/http3/frames"
 ---
 
@@ -58,7 +58,7 @@ SETTINGS Frame {
 }
 ```
 
-登録済み識別子（`core.net.h3.frame` および `core.net.h3.settings`）:
+`core.net.h3.frame` の登録済み識別子（最初の 3 つは `core.net.h3` から再エクスポートされます）:
 
 | ID | 定数 | 既定値 | RFC |
 | ---: | --- | ---: | --- |
@@ -68,7 +68,7 @@ SETTINGS Frame {
 | `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0`（オフ） | RFC 9220 |
 | `0x33` | `SETTING_H3_DATAGRAM` | `0`（オフ） | RFC 9297 |
 
-`H3Settings.defaults()` は `0x06` を省略します。有限の非圧縮ヘッダサイズ上限（`0` を含む）を通知するには `with_field_section_limit(n)` を呼び出してください。`2⁶² − 1` を超える値は `H3Error.SettingOutOfRange` を返します。`field_section_limit()` は省略時に `Maybe.None` を、指定時に `Maybe.Some(n)` を返します。未知の識別子は `H3Settings.extras` に保持されます。
+`H3Settings.defaults()` は `0x06` を省略します。有限の非圧縮ヘッダサイズ上限（`0` を含む）を通知するには `with_field_section_limit(n)` を呼び出してください。`2⁶² − 1` を超える値は `H3Error.SettingOutOfRange` を返します。`field_section_limit()` は省略時に `Maybe.None` を、指定時に `Maybe.Some(n)` を返します。未知の識別子は `H3Settings` 内部に保持され（`extras` フィールドは非公開です）、`H3Settings.to_entries(&self)` を通じて検査できます。
 
 `qpack_max_table_capacity = 4` および `max_field_section_size = 8` を指定した `SETTINGS` フレームの例:
 

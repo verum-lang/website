@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.net.h3.error e core.net.http3.qpack são estáveis sob o interpretador; as suítes agregadoras net/h3 e net/http3 são parciais com verificações direcionadas em AOT, enquanto as subsuítes granulares de QPACK, prioridade, quadros e push permanecem não verificadas."
 locale: "pt-br"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "cd5e189bed7029d0"
+canonicalSha256: "8267efc991050e70"
 slug: "/pt-br/docs/stdlib/net/http3"
 ---
 
@@ -40,11 +40,14 @@ A pilha HTTP/3 é dividida em dois namespaces cooperantes que compartilham uma �
   (`H3Client`/`H3Server`).
 - **`core.net.http3`** é a **camada de runtime QUIC ao vivo** construída
   diretamente sobre `core.net.h3` e
-  `core.net.quic.{QuicConnection, QuicListener, QuicStream}`: ela exporta
-  `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`,
-  `Http3RequestHandle`, `ALPN = "h3"` e adaptadores `QpackEncoder`/`QpackDecoder`
-  que aceitam valores `HeaderField` do HTTP/2. Seu tipo de código de erro é
-  diretamente unificado como `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`,
+  `core.net.quic.{QuicConnection, QuicListener, QuicStream}`: seu módulo
+  guarda-chuva reexporta `Http3Client`, `Http3Server`, `ALPN = "h3"`,
+  `Http3Error`, `Http3ErrorCode`, `H3FrameType`, `Http3Frame` e adaptadores
+  `QpackEncoder`/`QpackDecoder` que aceitam valores `HeaderField` do HTTP/2
+  (enquanto `Http3Response` reside em `core.net.http3.client` e
+  `Http3Request`/`Http3RequestHandle` residem em `core.net.http3.server`).
+  Seu tipo de código de erro é diretamente unificado como
+  `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;`,
   e `core.net.http3.frame` obtém suas constantes de tipo de quadro (`FT_*`) e
   `SETTINGS` (`SETTING_*`) da RFC 9114 diretamente de `core.net.h3.frame`.
 
@@ -157,10 +160,13 @@ arranjos empacotados entre fluxos de controle na conversão do Weft.
   Em contraste, `core.net.h3.client.H3Client` atualmente conecta um par stub de
   leitura/escrita de transporte — use **`core.net.http3.Http3Client`** para E/S
   de cliente QUIC ao vivo sobre UDP.
-- Ambos os construtores de cliente validam URLs HTTPS com um host (padrão porta
-  `443`, tratando literais IPv6 entre colchetes, removendo userinfo e caminho de
-  `:authority`) e rejeitam early data retomados que excedam a permissão do
+- `H3Client.connect` e `H3Client.connect_resumed` (`core.net.h3.client`)
+  validam URLs HTTPS com um host (padrão porta `443`, tratando literais IPv6
+  entre colchetes, removendo userinfo e caminho de `:authority`), e
+  `connect_resumed` rejeita early data retomados que excedam a permissão do
   tíquete de sessão antes da resolução do par.
+  `Http3Client.connect(peer: &SocketAddr, config: QuicConfig)` conecta-se
+  diretamente a um `SocketAddr` resolvido.
 
 ## QPACK (`core.net.h3.qpack` & `core.net.http3.qpack`) {#qpack-core-net-h3-qpack-core-net-http3-qpack}
 

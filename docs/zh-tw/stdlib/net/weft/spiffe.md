@@ -6,7 +6,7 @@ status: unverified
 status_detail: "SpiffeAuthLayer、TrustBundleProvider、Principal、AuthRejection 與純 Verum JWT-SVID 及 X.509-SVID 密碼學驗證器（validate_jwt_svid、validate_jwt_svid_at、validate_x509_svid、validate_x509_svid_at）皆已實作於 core.net.weft.spiffe；INVENTORY.md 中尚無專用的一致性列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "b97439a2c4eb6112"
+canonicalSha256: "871982a9bcd8774c"
 slug: "/zh-tw/docs/stdlib/net/weft/spiffe"
 ---
 
@@ -36,6 +36,7 @@ fn main() {
 ## 核心型別 {#core-types}
 
 ```verum
+// 實作 `Copy` 與 `Clone`。
 public type AuthMode is
     | Jwt
     | Mtls;
@@ -51,9 +52,14 @@ public type TrustBundleProvider is protocol {
     fn jwt_bundle(&self) -> Maybe<JwtBundle>;
     fn reload(&self) -> Result<(), Text>;
 };
+
+implement<P: TrustBundleProvider + Send + Sync + 'static> SpiffeAuthLayer<P> {
+    public fn jwt(provider: P) -> SpiffeAuthLayer<P>;
+    public fn mtls(provider: P) -> SpiffeAuthLayer<P>;
+}
 ```
 
-- `SpiffeAuthLayer.jwt(provider)` 與 `SpiffeAuthLayer.mtls(provider)` 會取得單一 `TrustBundleProvider` 的所有權並置於 `Shared<P>` 內。透過 `ServiceBuilder.layer(&auth)` 包裝處理器會共用同一個提供者控制代碼，使信任組合得以就地重新整理。
+- `SpiffeAuthLayer.jwt(provider)` 與 `SpiffeAuthLayer.mtls(provider)` 要求 `P: TrustBundleProvider + Send + Sync + 'static`，會取得單一提供者的所有權並置於 `Shared<P>` 內，同時將處理器包裝為 `SpiffeAuthHandler<P, H>`。透過 `ServiceBuilder.layer(&auth)` 包裝處理器會共用同一個提供者控制代碼，使信任組合得以就地重新整理。
 - `JwtBundle` 與 `X509Bundle` 來自 `core.security.spiffe.svid`。
 
 ## 密碼學 SVID 驗證器 {#cryptographic-svid-validators}
@@ -119,27 +125,32 @@ public fn validate_x509_svid_at(cert_pem: &Text, bundle: &X509Bundle, now_unix: 
 | `claims` | `claims(&self) -> &Map<Text, Text>` | 借用已驗證的 JWT/SVID 聲明（claims） |
 | `matches` | `matches(&self, pattern: &Text) -> Bool` | 逐區段（以 `/` 分隔）比較 `spiffe_id.to_uri()`；`*` 匹配單一完整區段而不跨越 `/` |
 
-## 完整伺服器範例 {#worked-server-example}
+## 完整中介層範例 {#worked-server-example}
 
 ```verum
+mount core.base.protocols.{Send, Sync};
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.response_ext.{resp_text};
 mount core.net.weft.router.{Router};
 mount core.net.weft.service.{ServiceBuilder};
-mount core.net.weft.spiffe.{SpiffeAuthLayer, TrustBundleProvider};
+mount core.net.weft.spiffe.{SpiffeAuthHandler, SpiffeAuthLayer, TrustBundleProvider};
 mount core.security.spiffe.svid.{JwtBundle, X509Bundle};
 
 type StaticBundles is {
-    jwt: Maybe<JwtBundle>,
-    x509: Maybe<X509Bundle>,
+    trust_domain: Text,
+    jwks_json: Text,
 };
 
+implement Send for StaticBundles {}
+implement Sync for StaticBundles {}
+
 implement TrustBundleProvider for StaticBundles {
-    fn x509_bundle(&self) -> Maybe<X509Bundle> { self.x509.clone() }
-    fn jwt_bundle(&self) -> Maybe<JwtBundle> { self.jwt.clone() }
+    fn x509_bundle(&self) -> Maybe<X509Bundle> { Maybe.None }
+    fn jwt_bundle(&self) -> Maybe<JwtBundle> {
+        Maybe.Some(JwtBundle.new(self.trust_domain.clone(), self.jwks_json.clone()))
+    }
     fn reload(&self) -> Result<(), Text> { Result.Ok(()) }
 }
 
@@ -157,17 +168,14 @@ implement Handler for WhoAmIHandler {
     }
 }
 
-async fn run_spiffe_server(bundles: StaticBundles) -> Result<(), Text> {
+fn build_spiffe_app(bundles: StaticBundles) -> SpiffeAuthHandler<StaticBundles, Router> {
     let router = Router.new()
         .route("/whoami", Method.Get, WhoAmIHandler);
 
     let auth = SpiffeAuthLayer.jwt(bundles);
-    let app = ServiceBuilder.new(router)
+    ServiceBuilder.new(router)
         .layer(&auth)
-        .build();
-
-    let server = WeftApp.new(app).bind("127.0.0.1:8443")?;
-    server.serve().await
+        .build()
 }
 ```
 

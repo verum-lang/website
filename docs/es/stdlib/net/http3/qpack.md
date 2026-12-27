@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Los adaptadores de sesión de core.net.http3.qpack son estables en core-tests/net/http3/qpack; las suites granulares core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} permanecen sin verificar en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "54cc3d11c02879e0"
+canonicalSha256: "94385adefafef7d4"
 slug: "/es/docs/stdlib/net/http3/qpack"
 ---
 
@@ -22,10 +22,10 @@ QPACK adapta HPACK para los flujos QUIC desordenados de HTTP/3. En lugar de muta
 | `core.net.h3.qpack.dynamic_table` | Tabla dinámica acotada por bytes con desalojo de la entrada más antigua con seguimiento de referencias |
 | `core.net.h3.qpack.integer` | Códec de enteros con prefijo (RFC 9204 §4.1.1) |
 | `core.net.h3.qpack.huffman` | Codificador y decodificador Huffman canónico de RFC 7541 Apéndice B |
-| `core.net.h3.qpack.encoder` | Codificador de secciones de campos sin estado y dinámico |
+| `core.net.h3.qpack.encoder` | Codificador de secciones de campos sin estado (`encode_field_section`, RIC=0 / Delta Base=0) |
 | `core.net.h3.qpack.decoder` | Decodificador de secciones de campos y `QpackHeaderField` |
 | `core.net.h3.qpack.instructions` | Códecs de instrucciones del flujo de codificador y del flujo de decodificador |
-| `core.net.h3.qpack.session` | `QpackSession` con estado que coordina ambos flujos de control |
+| `core.net.h3.qpack.session` | `QpackSession` con estado que coordina la codificación dinámica (`encode_stream`) y ambos flujos de control |
 
 ## Enteros con prefijo (§4.1.1) {#prefixed-integers-4-1-1}
 
@@ -62,7 +62,7 @@ Utilice `core.net.h3.qpack.static_table.get(index)` para leer una entrada. Un ca
 
 ### Tabla dinámica (`dynamic_table`) {#dynamic-table-dynamictable}
 
-`DynamicTable.new(max_capacity)` establece el techo en bytes y comienza con capacidad activa `0`. `set_capacity` rechaza valores por encima de `max_capacity` con `DynamicTableError.CapacityExceedsSettings`. Cada entrada cuesta `name.len() + value.len() + 32` bytes. El desalojo elimina primero la entrada más antigua sin referencias y rehúsa desalojar entradas con referencias de flujo pendientes. `insert` y `duplicate` devuelven índices absolutos `UInt64`, consultados mediante `get_by_absolute`.
+`DynamicTable.new(max_capacity)` establece el techo en bytes y comienza con capacidad activa `0`. `set_capacity` rechaza valores por encima de `max_capacity` con `DynamicTableError.CapacityExceedsSettings`. Cada entrada cuesta `name.len() + value.len() + 32` bytes. El desalojo elimina primero la entrada más antigua sin referencias y rehúsa desalojar entradas con referencias de flujo pendientes. `insert` y `duplicate` devuelven `Result<UInt64, DynamicTableError>` con el índice absoluto asignado, consultado mediante `get_by_absolute`.
 
 ## Instrucciones de flujo de codificador y decodificador (§4.3) {#encoder-and-decoder-stream-instructions-4-3}
 
@@ -107,7 +107,7 @@ Por ejemplo, las pseudocabeceras estáticas `GET https://example.com/` se codifi
 
 ## Códec Huffman (RFC 7541 Apéndice B) {#huffman-codec-rfc-7541-appendix-b}
 
-Los literales de cadena llevan una bandera inicial `H` y una longitud en bytes con prefijo de 7 bits. El codificador selecciona la codificación Huffman únicamente cuando resulta estrictamente más corta que los bytes sin procesar. El decodificador acepta de 0 a 7 bits `1` finales de relleno EOS y rechaza códigos EOS completos, rellenos mayores de 7 bits o palabras código truncadas.
+Los valores literales de cadena llevan una bandera inicial `H` y una longitud en bytes con prefijo de 7 bits (los nombres literales usan un prefijo de longitud de 3 bits en las líneas de campo `001NHxxx` y un prefijo de 5 bits en las instrucciones de codificador `01Hxxxxx` `InsertWithLiteralName`). El codificador selecciona la codificación Huffman únicamente cuando resulta estrictamente más corta que los bytes sin procesar. El decodificador acepta de 0 a 7 bits `1` finales de relleno EOS y rechaza códigos EOS completos, rellenos mayores de 7 bits o palabras código truncadas.
 
 :::note{title="Nota sobre compilación nativa en macOS"}
 El intérprete realiza el recorrido completo de ida y vuelta sobre el alfabeto Huffman de 256 bytes. La compilación AOT nativa en macOS se detiene actualmente al descender el arreglo de trabajo de tamaño fijo del decodificador.

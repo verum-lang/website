@@ -6,7 +6,7 @@ status: unverified
 status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig và WeftSimulator đã được cài đặt trong core.net.weft.dst; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "29491d4bb54a1307"
+canonicalSha256: "adbeb79b3d3f1f5c"
 slug: "/vi/docs/stdlib/net/weft/dst"
 ---
 
@@ -45,22 +45,24 @@ Kiểm thử đơn vị bao phủ các kịch bản đã dự liệu trước, t
 - Bão hòa áp lực ngược dưới tốc độ đến cao và các upstream chậm chạp.
 - Đẩy kết nối khỏi bể tranh đua với thời gian chờ nhàn rỗi và lệnh đặt lại từ bên ngang hàng.
 
-`core.net.weft.dst` thay thế các nguồn bất định bằng các nguyên thủy có hạt giống:
+`core.net.weft.dst` thay thế bốn nguồn bất định bằng các nguyên thủy có hạt giống:
 
 1. **Thời gian** — `TestClock` tiến lên một cách tất định theo nano giây.
 2. **Tính ngẫu nhiên** — `SeededRng` sinh ra các chuỗi số nguyên và tung đồng xu có thể tái lập.
-3. **Lỗi mạng** — `SimNetworkConfig` + `NetworkEventStream` phát ra các sự kiện độ trễ, mất gói, đảo thứ tự, phân vùng và đặt lại kết nối có thể tái lập.
+3. **Lỗi mạng** — `SimNetworkConfig` + `NetworkEventStream` phát ra các sự kiện mất gói, đảo thứ tự, phân vùng (`until_ms: 500`) và độ trễ có nhiễu động có thể tái lập (các biến thể `NoEvent`, `LatencySpike` và `PeerReset` cũng được định nghĩa trên `NetworkEvent` cho các bộ khung kiểm thử tùy chỉnh).
 4. **Lập lịch** — `TaskSchedule` (`RoundRobinSchedule`, `RandomSchedule`) kiểm soát thứ tự thăm dò các tác vụ sẵn sàng chạy.
 
 ## `TestClock` {#testclock}
 
 ```verum
+// Triển khai `Clone`.
 public type TestClock is { /* mờ (opaque) */ };
 
 implement TestClock {
     public fn seeded(seed: UInt64) -> TestClock;
-    public fn advance(&self, by: Duration);
+    public fn advance(&self, delta: Duration);
     public fn now_ns(&self) -> Int;
+    public fn as_instant(&self) -> Instant;
 }
 ```
 
@@ -78,6 +80,7 @@ fn advance_clock() {
 ## `SeededRng` {#seededrng}
 
 ```verum
+// Triển khai `Clone`.
 public type SeededRng is { /* mờ (opaque) */ };
 
 implement SeededRng {
@@ -100,10 +103,11 @@ public type NetworkEvent is
     | PacketLoss
     | Reorder
     | LatencySpike(Duration)
-    | PeerPartition { until_ms: Int }
+    | PeerPartition { until_ms: Int } // `until_ms` riêng tư bên ngoài `core.net.weft.dst`
     | PeerReset;
 
 // Số nguyên phần nghìn (permille) tránh sai lệch dấu phẩy động giữa các nền tảng.
+// Tất cả các trường đều riêng tư; khởi tạo và cấu hình qua các bộ dựng. Triển khai `Clone`.
 public type SimNetworkConfig is {
     packet_loss_permille: Int,
     mean_latency_us:      Int,
@@ -120,6 +124,7 @@ implement SimNetworkConfig {
     public fn with_partition_permille(self, permille: Int) -> SimNetworkConfig;
 }
 
+// Các trường đều riêng tư; khởi tạo qua `NetworkEventStream.new(...)`.
 public type NetworkEventStream is {
     config: SimNetworkConfig,
     rng:    SeededRng,
@@ -140,6 +145,7 @@ public type TaskSchedule is protocol {
     fn pick_next(&self, n_ready: Int) -> Int;
 };
 
+// Cả hai kiểu đều triển khai `TaskSchedule`; các trường đều riêng tư.
 public type RoundRobinSchedule is { /* ... */ };
 public type RandomSchedule is { rng: SeededRng };
 
@@ -155,6 +161,8 @@ implement RandomSchedule {
 ## `SimConfig` và `WeftSimulator` {#simconfig-and-weftsimulator}
 
 ```verum
+// Các trường đều riêng tư; truyền `SimConfig` vào `WeftSimulator.new(...)` và đọc
+// các handle được nhân bản qua `sim.clock()` và `sim.rng()`.
 public type SimConfig is {
     clock:   TestClock,
     rng:     SeededRng,
@@ -179,17 +187,19 @@ implement WeftSimulator {
 }
 ```
 
-`SimConfig` giữ `clock`, `rng` và `network` (không có trường `scheduler`; hãy khởi tạo riêng `RoundRobinSchedule` hoặc `RandomSchedule`). `WeftSimulator` do bên gọi điều khiển: tiến thời gian ảo bằng `advance(by)`, ghi nhận bất biến thông qua closure không tham số truyền vào `check(|| ...)`, và khẳng định `sim.invariants_ok()` ở cuối.
+`SimConfig` giữ riêng tư `clock`, `rng` và `network` (không có trường `scheduler`; hãy khởi tạo riêng `RoundRobinSchedule` hoặc `RandomSchedule`). `WeftSimulator` do bên gọi điều khiển: tiến thời gian ảo bằng `advance(by)`, ghi nhận bất biến thông qua closure không tham số truyền vào `check(|| ...)`, và khẳng định `sim.invariants_ok()` ở cuối.
 
 ```verum
-mount core.net.weft.dst.{SimConfig, WeftSimulator, NetworkEventStream, RandomSchedule};
+mount core.net.weft.dst.{
+    SimConfig, SimNetworkConfig, WeftSimulator, NetworkEventStream, RandomSchedule,
+};
 mount core.time.duration.{Duration};
 
 fn run_simulation_seed(seed: UInt64) {
     let cfg = SimConfig.chaos_from_seed(seed);
-    let events = NetworkEventStream.new(cfg.rng.clone(), cfg.network.clone());
-    let _sched = RandomSchedule.new(cfg.rng.clone());
     let sim = WeftSimulator.new(cfg);
+    let events = NetworkEventStream.new(sim.rng(), SimNetworkConfig.chaos());
+    let _sched = RandomSchedule.new(sim.rng());
 
     let mut step = 0;
     while step < 1_000 {

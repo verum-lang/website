@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PathRefinement<T>, Regel-Fabriken und refined_path_int/refined_path_text sind in core.net.weft.refined_routes implementiert; in INVENTORY.md existiert keine eigene Konformitätszeile pro Submodul."
 locale: "de"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "410390ccd4816bc9"
+canonicalSha256: "709ba59cc3285997"
 slug: "/de/docs/stdlib/net/weft/refined_routes"
 ---
 
@@ -51,12 +51,12 @@ fn main() {
 ```verum
 public fn refined_path_int(
     req: &WeftRequest,
-    rule: &PathRefinement<Int>,
+    refinement: &PathRefinement<Int>,
 ) -> Result<Int, ExtractRejection>;
 
 public fn refined_path_text(
     req: &WeftRequest,
-    rule: &PathRefinement<Text>,
+    refinement: &PathRefinement<Text>,
 ) -> Result<Text, ExtractRejection>;
 ```
 
@@ -66,9 +66,10 @@ Beide Extraktoren entleihen `&WeftRequest` und `&PathRefinement<T>`:
   Dezimaltext, prüft das Prädikat und gibt `Result.Ok(2)` zurück.
 - Eine fehlende Erfassung liefert `ExtractRejection.MissingParam(name)`.
 - Nicht-ganzzahlige Syntax oder ein fehlgeschlagenes Prädikat liefert
-  `ExtractRejection.InvalidParam { name, value, expected }` unter Beibehaltung
-  der ursprünglichen Schreibweise des URL-Segments (beispielsweise `0005` in
-  `public_message()`).
+  `ExtractRejection.InvalidParam { .. }` unter Beibehaltung der
+  ursprünglichen Schreibweise des URL-Segments (beispielsweise `0005`) in
+  `public_message()` (die benannten Nutzlastfelder von `InvalidParam` sind
+  außerhalb von `core.net.weft` privat).
 - `ExtractRejection` implementiert `IntoResponse` und rendert beide
   Fehlervarianten als HTTP `400 Bad Request`.
 
@@ -94,16 +95,15 @@ akzeptierten Texterfassungen die ursprüngliche Schreibweise zurück. Halten Sie
 `expected` prägnant und client-sicher, da es in
 `ExtractRejection.public_message()` erscheint.
 
-## Ausgearbeitetes Server-Beispiel {#worked-server-example}
+## Ausgearbeitetes Handler-Beispiel {#worked-server-example}
 
 Dieses vollständige Beispiel registriert eine parametrisierte Route auf
-`Router`, validiert sowohl `:version` als auch `:slug` innerhalb eines
-`Handler`, wandelt jedes `ExtractRejection` in eine HTTP-400-Antwort um und
-bindet den Server mit `WeftApp`:
+`Router`, validiert alle drei Pfadparameter (`:version`, `:org_id` und
+`:slug`) innerhalb eines `Handler` und wandelt jedes `ExtractRejection` in
+eine HTTP-400-Antwort um:
 
 ```verum
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{IntoResponse, WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.refined_routes.{
@@ -141,12 +141,9 @@ implement Handler for ArticleHandler {
     }
 }
 
-async fn run_article_server() -> Result<(), Text> {
-    let router = Router.new()
-        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
-
-    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
-    server.serve().await
+fn build_article_router() -> Router {
+    Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler)
 }
 ```
 

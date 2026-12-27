@@ -81,10 +81,10 @@ implement WeftErrorCategory {
 
 `WeftErrorCategory` implements `Display`, `Debug`, `PartialEq`, `Eq`, `Copy`, and `Clone`, so categories can be formatted in logs/metrics and compared directly with `==` / `!=`.
 
-Middleware layers inspect `category()` directly:
+Middleware layers in `core.net.proxy.{retry, circuit_breaker}` inspect `category()` directly:
 
-- `RetryLayer` retries only errors whose `category().is_retryable()` is `true` (`ErrTransient`, `ErrUpstream`), avoiding wasteful retries on `400` client errors.
-- `CircuitBreakerLayer` counts only retryable errors (`ErrTransient`, `ErrUpstream`) and HTTP `502`/`503`/`504` responses toward tripping the breaker.
+- `RetryLayer` (`core.net.proxy.retry`) retries errors whose `category().is_retryable()` is `true` (`ErrTransient`, `ErrUpstream`) as well as HTTP `502`/`503`/`504` responses on idempotent or idempotency-keyed requests, avoiding wasteful retries on `400` client errors.
+- `CircuitBreakerLayer` (`core.net.proxy.circuit_breaker`) counts only retryable errors (`ErrTransient`, `ErrUpstream`) and HTTP `502`/`503`/`504` responses toward tripping the breaker.
 
 ## `WeftError` — framework errors
 
@@ -121,9 +121,14 @@ public type ExtractRejection is
     | InvalidBody(Text)
     | PayloadTooLarge(Int)
     | MissingContext(Text);
+
+implement ExtractRejection {
+    public fn status(&self) -> StatusCode;
+    public fn public_message(&self) -> Text;
+}
 ```
 
-`ExtractRejection` maps `PayloadTooLarge` to HTTP `413` and all other variants to HTTP `400`, formatting structured details through `public_message()`.
+`ExtractRejection` implements `IntoResponse` and `Debug`. `status()` maps `PayloadTooLarge` to HTTP `413` and all other variants to HTTP `400`, formatting structured details through `public_message()`. Note that `InvalidParam`'s named fields (`name`, `value`, `expected`) are private outside `core.net.weft`; external callers match with `InvalidParam { .. }` and inspect diagnostics via `public_message()`.
 
 ## Application-error pattern
 

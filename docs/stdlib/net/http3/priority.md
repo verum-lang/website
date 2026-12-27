@@ -28,7 +28,7 @@ RFC 9218 defines a cross-version HTTP prioritization scheme superseding the depr
 | `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Read-only accessors over the private priority fields. |
 | `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Strict scheduler preference (`u` lower first, then non-incremental). |
 | `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Parses RFC 9218 Structured Field dictionary (`u=0..7`, `i`, `i=?0/?1`). |
-| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Encodes minimal canonical `Priority` header value bytes. |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Encodes canonical `Priority` header value bytes (`u=<d>`, plus `, i` when incremental). |
 | `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Builds a `PRIORITY_UPDATE` payload targeting a request stream or push ID. |
 | `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Decodes the embedded `field_value` back into `H3Priority`. |
 
@@ -68,7 +68,7 @@ fn main() {
 - Omitted `u` or `i` keys default to `urgency = 3_u8` and `incremental = false`.
 - Single-digit urgency values outside `0..=7` (`u=8`, `u=9`) return `PriorityParseError.UrgencyOutOfRange(Int)`.
 - Supports the compact RFC 9218 subset (`u=<digit>`, `i`, `i=?1`, `i=?0`, comma/whitespace separators); unknown keys or malformed tokens return `PriorityParseError.Malformed`.
-- Weft's `core.net.weft.h3_priority.PrioritySlot` (`extract(&req)` / `PrioritySlot.from_header_value(bytes)`) falls back to `PrioritySlot.default()` whenever the header is absent or fails parsing, exposing `is_explicit()`, `into_h3_priority()`, and `before(&other)`.
+- Weft's `core.net.weft.h3_priority` exposes the free function `extract(&req)` alongside `PrioritySlot.from_header_value(bytes)`, falling back to `PrioritySlot.default()` whenever the header is absent or fails parsing, with `is_explicit()`, `into_h3_priority()`, and `before(&other)`.
 
 ## `PRIORITY_UPDATE` frame (§7)
 
@@ -94,7 +94,7 @@ implement PriorityUpdate {
 }
 ```
 
-HTTP/3 has no RFC 7540 dependency tree, so `core.net.h3.frame` does not reserve a dedicated constant for HTTP/2's `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`); any peer-supplied `0x09` entry passes through in `H3Settings.extras`.
+HTTP/3 has no RFC 7540 dependency tree, so `core.net.h3.frame` does not reserve a dedicated constant for HTTP/2's `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`); any peer-supplied `0x09` entry is preserved inside `H3Settings` (observable via `to_entries(&self)`; the underlying `extras` field is private).
 
 ## Scheduler integration
 

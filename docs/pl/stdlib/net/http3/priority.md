@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Parsowanie i kodowanie priorytetów RFC 9218 oraz typy PRIORITY_UPDATE są zaimplementowane w core.net.h3.priority; core-tests/net/h3/priority jest obecnie niezweryfikowany w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "16559e767d018f9e"
+canonicalSha256: "b01d457017a6e4df"
 slug: "/pl/docs/stdlib/net/http3/priority"
 ---
 
@@ -35,7 +35,7 @@ ramek `PRIORITY_UPDATE`.
 | `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Metody dostępu tylko do odczytu dla prywatnych pól priorytetu. |
 | `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Ścisła preferencja harmonogramu (najpierw niższe `u`, potem ruch nieprzyrostowy). |
 | `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Parsuje słownik Structured Field RFC 9218 (`u=0..7`, `i`, `i=?0/?1`). |
-| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Koduje minimalne kanoniczne bajty wartości nagłówka `Priority`. |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Koduje kanoniczne bajty wartości nagłówka `Priority` (`u=<d>`, plus `, i`, gdy jest przyrostowe). |
 | `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Buduje ładunek `PRIORITY_UPDATE` wskazujący strumień żądania lub identyfikator push. |
 | `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Dekoduje osadzone `field_value` z powrotem do `H3Priority`. |
 
@@ -75,7 +75,7 @@ fn main() {
 - Pominięte klucze `u` lub `i` przyjmują domyślnie `urgency = 3_u8` oraz `incremental = false`.
 - Jednocyfrowe wartości pilności spoza `0..=7` (`u=8`, `u=9`) zwracają `PriorityParseError.UrgencyOutOfRange(Int)`.
 - Obsługuje zwarty podzbiór RFC 9218 (`u=<digit>`, `i`, `i=?1`, `i=?0`, separatory przecinkowe/białe znaki); nieznane klucze lub zniekształcone tokeny zwracają `PriorityParseError.Malformed`.
-- `core.net.weft.h3_priority.PrioritySlot` z Weft (`extract(&req)` / `PrioritySlot.from_header_value(bytes)`) przechodzi awaryjnie do `PrioritySlot.default()`, gdy nagłówek jest nieobecny lub nie przejdzie parsowania, udostępniając `is_explicit()`, `into_h3_priority()` oraz `before(&other)`.
+- Moduł `core.net.weft.h3_priority` z Weft udostępnia wolną funkcję `extract(&req)` obok `PrioritySlot.from_header_value(bytes)`, przechodząc awaryjnie do `PrioritySlot.default()`, gdy nagłówek jest nieobecny lub nie przejdzie parsowania, z metodami `is_explicit()`, `into_h3_priority()` oraz `before(&other)`.
 
 ## Ramka `PRIORITY_UPDATE` (§7) {#priorityupdate-frame-7}
 
@@ -105,8 +105,9 @@ implement PriorityUpdate {
 
 HTTP/3 nie posiada drzewa zależności RFC 7540, więc `core.net.h3.frame` nie
 rezerwuje dedykowanej stałej dla `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`) z
-HTTP/2; każdy dostarczony przez partnera wpis `0x09` przechodzi przez
-`H3Settings.extras`.
+HTTP/2; każdy dostarczony przez partnera wpis `0x09` jest zachowywany
+wewnątrz `H3Settings` (widoczny przez `to_entries(&self)`; bazowe pole
+`extras` jest prywatne).
 
 ## Integracja z harmonogramem {#scheduler-integration}
 

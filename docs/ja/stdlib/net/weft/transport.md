@@ -1,12 +1,12 @@
 ---
 sidebar_position: 9
 title: "トランスポート — バイト全二重プロトコル"
-description: "WeftTransport — キャンセル対応の読み取り、フェーズデッドライン、および TcpStream に対するブランケット実装を備えた、List<Byte> ベースの抽象バイト全二重プロトコル。"
+description: "WeftTransport — キャンセル対応の読み取り、フェーズデッドライン、および TcpStream に対する具象実装を備えた、List<Byte> ベースの抽象バイト全二重プロトコル。"
 status: unverified
-status_detail: "WeftTransport、WeftReadFuture、read_until、read_deadline、および TcpStream ブランケット実装は core.net.weft.transport に配置されています。INVENTORY.md にはサブモジュール別の専用適合性行はまだ存在しません。"
+status_detail: "WeftTransport、WeftReadFuture、read_until、read_deadline、および TcpStream 具象実装は core.net.weft.transport に配置されています。INVENTORY.md にはサブモジュール別の専用適合性行はまだ存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "a1b2b4fa299fa2e2"
+canonicalSha256: "65ea56499762ae98"
 slug: "/ja/docs/stdlib/net/weft/transport"
 ---
 
@@ -76,6 +76,7 @@ public type WeftTransport is protocol {
 `WeftTransport` と並んで、`core.net.weft.transport` は明示的なデッドライン対応・キャンセル可能なポーリングプリミティブを提供します。
 
 ```verum
+// `Display` と `Debug` を実装します。
 public type WeftReadError is
     | Io(IoError)
     | Cancelled(CancellationError)
@@ -84,6 +85,8 @@ public type WeftReadError is
 public fn read_deadline(ms: Int) -> Maybe<Instant>;
 public fn read_deadline_elapsed(deadline: Maybe<Instant>, now: Instant) -> Bool;
 
+// 4 つのフィールドはすべて非公開です。`read_until(...)` を介して構築します。
+// `Future<Output = Result<Int, WeftReadError>>` を実装します。
 public type WeftReadFuture<T: WeftTransport> is {
     stream: &mut T,
     buf: &mut List<Byte>,
@@ -107,7 +110,7 @@ public async fn transport_read_cancellable<T: WeftTransport>(
 
 `read_deadline(ms)` は正のミリ秒予算を絶対単調 `Instant` に変換します（`0` または負の値は `Maybe.None` を返し、予算を無効化します）。`read_until` を介した `WeftReadFuture` の構築は I/O を実行しません。各 `poll` では最初に `token.throw_if_cancelled()` を、次に `read_deadline_elapsed(deadline, Instant.now())` を確認し、その後にのみ `poll_transport_read` を呼び出すため、準備完了や期限満了と同時にキャンセルが発生した場合はキャンセルが優先されます。`transport_read_cancellable` は `Maybe.None` を伴う `read_until` をネストされた `Result<Result<Int, IoError>, CancellationError>` 形状へ適合させます。
 
-## `TcpStream` に対するブランケット実装 {#blanket-impl-for-tcpstream}
+## `TcpStream` 実装 {#blanket-impl-for-tcpstream}
 
 ```verum
 mount core.net.tcp.{TcpStream, Shutdown};
@@ -143,13 +146,13 @@ implement WeftTransport for TcpStream {
 }
 ```
 
-プロトコルを `core.net.tcp` とは別に定義することで、`TcpStream` がブランケット実装を介して `WeftTransport` を採用できると同時に、TLS アダプタやカスタムトランスポートに単一の結合ポイントを提供できます。
+プロトコルを `core.net.tcp` とは別に定義することで、`TcpStream` が具象実装を介して `WeftTransport` を採用できると同時に、TLS アダプタやカスタムトランスポートに単一の結合ポイントを提供できます。
 
 ## その他の実装 {#other-implementors}
 
 | 型 | モジュール | 備考 |
 |---|---|---|
-| `TcpStream` | `core.net.tcp` | `core.net.weft.transport` 内のブランケット実装。 |
+| `TcpStream` | `core.net.tcp` | `core.net.weft.transport` 内の具象実装。 |
 | `TlsTransport` | `core.net.weft.tls` | 確立された `TlsStream` を HTTP および WebSocket ランナーへ公開。 |
 | カスタム / モックトランスポート | ユーザーまたはテストコード | `WeftTransport` を実装する任意の型（テスト用インメモリパイプなど）が `serve_http1` および `WsSession` と動作します。 |
 
@@ -161,7 +164,7 @@ Unix ドメインソケット（`UnixStream`）、vsock、および QUIC 双方�
 
 ## キャンセルコントラクト {#cancellation-contract}
 
-`read_cancellable` では、外側の `Result<_, CancellationError>` がキャンセルを運びます。トークンが発火すると、`WeftReadFuture.poll` は `WeftReadError.Cancelled(reason)` を返し、`transport_read_cancellable` はそれを `Result.Err(reason)` に写像します。内側の `Result<Int, IoError>` は通常の読み取り結果（読み取ったバイト数または I/O エラー、`0` は EOF / 正常クローズを示す）を運びます。
+`read_cancellable` では、外側の `Result<_, CancellationError>` がキャンセルを運びます。トークンが発火すると、`WeftReadFuture.poll` は `Poll.Ready(Result.Err(WeftReadError.Cancelled(reason)))` を返し、`transport_read_cancellable` はそれを `Result.Err(reason)` に写像します。内側の `Result<Int, IoError>` は通常の読み取り結果（読み取ったバイト数または I/O エラー、`0` は EOF / 正常クローズを示す）を運びます。
 
 pending ポーリングの間、`WeftReadFuture` は呼び出し元の `Waker` を起床させるため、トランスポートの準備完了イベントが到着しない場合でも協調的ポーリングの下でキャンセルとフェーズデッドラインが観測可能に保たれます。この協調的再ポーリングはパークされたリアクタの起床ではなく、特定の起床レイテンシを保証するものではありません。
 

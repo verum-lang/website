@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation và các bộ mã hóa/giải mã khung đẩy đã được cài đặt trong core.net.h3.{push, frame}; core-tests/net/h3/push hiện chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "4a2f3bf13a99be67"
+canonicalSha256: "ceb39deec9aa4e31"
 slug: "/vi/docs/stdlib/net/http3/server-push"
 ---
 
@@ -35,7 +35,7 @@ CANCEL_PUSH(id) -------->                           // từ chối lượt đẩ
 
 | Ký hiệu | Chữ ký / Vai trò | Hành vi |
 |---|---|---|
-| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Byte tiền tố của luồng đẩy đơn hướng (RFC 9114 §4.6). |
+| `PUSH_STREAM_TYPE` | `UInt8 = 0x01_u8` | Byte tiền tố của luồng đẩy đơn hướng (RFC 9114 §6.2.2; `Byte` là bí danh của `UInt8`). |
 | `PushEmitter.new()` | `() -> PushEmitter` | Tạo một emitter chưa có ngân sách đẩy cho đến khi gọi `grant(...)`. |
 | `emitter.grant(max_id)` | `(&mut self, UInt64)` | Nâng ngưỡng trần `MAX_PUSH_ID` bao gồm cả đầu mút (không bao giờ hạ thấp cấp phép hiện có). |
 | `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Cấp phát ID đẩy tiếp theo trong ngân sách hoặc trả về `BudgetExhausted` / `ClientGoneAway`. |
@@ -75,7 +75,7 @@ fn main() {
 
 - Ghi nhận các hủy bỏ từ máy khách bằng `mark_cancelled(push_id)` và kiểm tra bằng `is_cancelled(push_id)` trước khi mở một luồng đẩy.
 - Ghi nhận giới hạn `GOAWAY` của máy khách bằng `mark_client_goneaway(max_push_id)` để các lần đặt chỗ tiếp theo tại hoặc cao hơn `max_push_id` trả về `PushError.ClientGoneAway`. `PushError.AlreadyCancelled(UInt64)` khả dụng để thực thi hủy bỏ ở tầng tích hợp.
-- `PushEmitter` theo dõi ngân sách đẩy, các lượt hủy và ngưỡng trần `GOAWAY` tại chỗ; `H3Connection` xử lý `MAX_PUSH_ID` và `CANCEL_PUSH` trên luồng điều khiển trong khi việc mở và ghi các luồng đẩy đơn hướng đầu-cuối được điều khiển bởi tầng tích hợp máy chủ.
+- `PushEmitter` theo dõi ngân sách đẩy, các lượt hủy và ngưỡng trần `GOAWAY` tại chỗ; `H3Connection.on_control_frame` hiện chấp nhận `MAX_PUSH_ID` và `CANCEL_PUSH` như các thao tác không làm gì (no-op) mà không cập nhật trạng thái đẩy, vì vậy việc đấu nối `PushEmitter` và mở/ghi các luồng đẩy đơn hướng đầu-cuối được xử lý bởi tầng tích hợp máy chủ.
 
 ## Đóng khung trên đường truyền {#wire-framing}
 

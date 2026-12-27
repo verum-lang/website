@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.http3.qpack 세션 어댑터는 core-tests/net/http3/qpack에서 stable 상태이며, 세분화된 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 스위트는 INVENTORY.md에서 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "54cc3d11c02879e0"
+canonicalSha256: "94385adefafef7d4"
 slug: "/ko/docs/stdlib/net/http3/qpack"
 ---
 
@@ -25,10 +25,10 @@ QPACK은 HTTP/3의 비순차(out-of-order) QUIC 스트림에 맞게 HPACK을 조
 | `core.net.h3.qpack.dynamic_table` | 참조 추적 기반 최고령 항목 우선 축출을 지원하는 바이트 유계 동적 테이블 |
 | `core.net.h3.qpack.integer` | 접두사 정수 코덱 (RFC 9204 §4.1.1) |
 | `core.net.h3.qpack.huffman` | 정규 RFC 7541 부록 B 허프만 인코더 및 디코더 |
-| `core.net.h3.qpack.encoder` | 무상태 및 동적 필드 섹션 인코더 |
+| `core.net.h3.qpack.encoder` | 무상태 필드 섹션 인코더 (`encode_field_section`, RIC=0 / Delta Base=0) |
 | `core.net.h3.qpack.decoder` | 필드 섹션 디코더 및 `QpackHeaderField` |
 | `core.net.h3.qpack.instructions` | 인코더 스트림 및 디코더 스트림 명령 코덱 |
-| `core.net.h3.qpack.session` | 두 제어 스트림을 모두 조율하는 상태 유지 `QpackSession` |
+| `core.net.h3.qpack.session` | 동적 인코딩(`encode_stream`)과 두 제어 스트림을 모두 조율하는 상태 유지 `QpackSession` |
 
 ## 접두사 정수 (§4.1.1) {#prefixed-integers-4-1-1}
 
@@ -77,7 +77,7 @@ else:
 `DynamicTableError.CapacityExceedsSettings`로 거부합니다. 각 항목은
 `name.len() + value.len() + 32`바이트를 차지합니다. 축출은 참조되지 않은 가장
 오래된 항목부터 제거하며 미결 스트림 참조가 있는 항목의 축출을 거부합니다.
-`insert`와 `duplicate`는 절대 `UInt64` 인덱스를 반환하며 `get_by_absolute`로 조회합니다.
+`insert`와 `duplicate`는 할당된 절대 인덱스를 담은 `Result<UInt64, DynamicTableError>`를 반환하며 `get_by_absolute`로 조회합니다.
 
 ## 인코더 및 디코더 스트림 명령 (§4.3) {#encoder-and-decoder-stream-instructions-4-3}
 
@@ -125,7 +125,7 @@ else:
 
 ## 허프만 코덱 (RFC 7541 부록 B) {#huffman-codec-rfc-7541-appendix-b}
 
-문자열 리터럴은 선행 `H` 플래그와 7비트 접두사 바이트 길이를 가집니다. 인코더는
+문자열 리터럴 값은 선행 `H` 플래그와 7비트 접두사 바이트 길이를 가집니다(리터럴 이름은 `001NHxxx` 필드 라인에서 3비트 길이 접두사를, `01Hxxxxx` `InsertWithLiteralName` 인코더 명령에서 5비트 접두사를 사용합니다). 인코더는
 원시 바이트보다 엄격히 짧을 때만 허프만 인코딩을 선택합니다. 디코더는 0–7비트의
 후행 `1` 비트 EOS 패딩을 허용하며 완전한 EOS 코드, 7비트보다 긴 패딩 또는 잘린
 코드워드를 거부합니다.

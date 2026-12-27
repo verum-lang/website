@@ -31,7 +31,7 @@ CANCEL_PUSH(id) -------->                           // reject outstanding push
 
 | Symbol | Signature / Role | Behaviour |
 |---|---|---|
-| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Unidirectional push stream prefix byte (RFC 9114 §4.6). |
+| `PUSH_STREAM_TYPE` | `UInt8 = 0x01_u8` | Unidirectional push stream prefix byte (RFC 9114 §6.2.2; `Byte` aliases `UInt8`). |
 | `PushEmitter.new()` | `() -> PushEmitter` | Creates an emitter with no push budget until `grant(...)` is called. |
 | `emitter.grant(max_id)` | `(&mut self, UInt64)` | Raises the inclusive `MAX_PUSH_ID` ceiling (never lowers an existing grant). |
 | `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Allocates the next push ID within budget or returns `BudgetExhausted` / `ClientGoneAway`. |
@@ -71,7 +71,7 @@ fn main() {
 
 - Record client cancellations with `mark_cancelled(push_id)` and test with `is_cancelled(push_id)` before opening a push stream.
 - Record client `GOAWAY` limits with `mark_client_goneaway(max_push_id)` so subsequent reservations at or above `max_push_id` return `PushError.ClientGoneAway`. `PushError.AlreadyCancelled(UInt64)` is available for integration-layer cancellation enforcement.
-- `PushEmitter` tracks push budgets, cancellations, and `GOAWAY` ceilings locally; `H3Connection` processes `MAX_PUSH_ID` and `CANCEL_PUSH` on the control stream while opening and writing push unidirectional streams end-to-end is driven by the server integration layer.
+- `PushEmitter` tracks push budgets, cancellations, and `GOAWAY` ceilings locally; `H3Connection.on_control_frame` currently accepts `MAX_PUSH_ID` and `CANCEL_PUSH` as no-ops without updating push state, so wiring `PushEmitter` and opening/writing push unidirectional streams end-to-end is handled by the server integration layer.
 
 ## Wire framing
 

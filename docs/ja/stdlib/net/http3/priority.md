@@ -6,7 +6,7 @@ status: unverified
 status_detail: "RFC 9218 優先度のパース、エンコード、および PRIORITY_UPDATE 型は core.net.h3.priority に実装されています。core-tests/net/h3/priority は現在 INVENTORY.md で未検証となっています。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "16559e767d018f9e"
+canonicalSha256: "b01d457017a6e4df"
 slug: "/ja/docs/stdlib/net/http3/priority"
 ---
 
@@ -32,7 +32,7 @@ RFC 9218 は、非推奨となった HTTP/2 依存関係木を置き換えるバ
 | `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | プライベートな優先度フィールドに対する読み取り専用アクセサです。 |
 | `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | 厳格なスケジューラ優先順序（より低い `u` が優先、同値なら非インクリメンタルが優先）です。 |
 | `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | RFC 9218 Structured Field ディクショリ（`u=0..7`、`i`、`i=?0/?1`）をパースします。 |
-| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | 最小の正規 `Priority` ヘッダ値バイト列をエンコードします。 |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | 正規の `Priority` ヘッダ値バイト列（`u=<d>`、インクリメンタルの場合は `, i` を付加）をエンコードします。 |
 | `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | リクエストストリームまたはプッシュ ID を対象とする `PRIORITY_UPDATE` ペイロードを構築します。 |
 | `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | 埋め込まれた `field_value` を `H3Priority` にデコードし直します。 |
 
@@ -72,7 +72,7 @@ fn main() {
 - 省略された `u` または `i` キーは、デフォルトで `urgency = 3_u8` および `incremental = false` になります。
 - `0..=7` 範囲外の 1 桁の緊急度値（`u=8`、`u=9`）は `PriorityParseError.UrgencyOutOfRange(Int)` を返します。
 - コンパクトな RFC 9218 サブセット（`u=<digit>`、`i`、`i=?1`、`i=?0`、カンマ／空白区切り）をサポートします。未知のキーまたは不正なトークンは `PriorityParseError.Malformed` を返します。
-- Weft の `core.net.weft.h3_priority.PrioritySlot`（`extract(&req)` / `PrioritySlot.from_header_value(bytes)`）は、ヘッダが存在しないかパースに失敗したときは常に `PrioritySlot.default()` へフォールバックし、`is_explicit()`、`into_h3_priority()`、および `before(&other)` を公開しています。
+- Weft の `core.net.weft.h3_priority` は `PrioritySlot.from_header_value(bytes)` とともに自由関数 `extract(&req)` を公開しており、ヘッダが存在しないかパースに失敗したときは常に `PrioritySlot.default()` へフォールバックし、`is_explicit()`、`into_h3_priority()`、および `before(&other)` を備えています。
 
 ## `PRIORITY_UPDATE` フレーム (§7) {#priorityupdate-frame-7}
 
@@ -98,7 +98,7 @@ implement PriorityUpdate {
 }
 ```
 
-HTTP/3 には RFC 7540 依存関係木がないため、`core.net.h3.frame` は HTTP/2 の `SETTINGS_NO_RFC7540_PRIORITIES`（`0x09`）用の専用定数を予約していません。ピアから供給された `0x09` エントリはそのまま `H3Settings.extras` を通過します。
+HTTP/3 には RFC 7540 依存関係木がないため、`core.net.h3.frame` は HTTP/2 の `SETTINGS_NO_RFC7540_PRIORITIES`（`0x09`）用の専用定数を予約していません。ピアから供給された `0x09` エントリは `H3Settings` の内部に保持されます（`to_entries(&self)` 経由で確認可能で、内部の `extras` フィールドはプライベートです）。
 
 ## スケジューラ連携 {#scheduler-integration}
 

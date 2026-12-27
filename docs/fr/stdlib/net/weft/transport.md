@@ -1,12 +1,12 @@
 ---
 sidebar_position: 9
 title: "Transport — protocole duplex d’octets"
-description: "WeftTransport — protocole duplex d’octets abstrait sur List<Byte> avec lectures sensibles à l’annulation, échéances de phase et implémentation générale pour TcpStream."
+description: "WeftTransport — protocole duplex d’octets abstrait sur List<Byte> avec lectures sensibles à l’annulation, échéances de phase et implémentation concrète pour TcpStream."
 status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline et l’implémentation générale pour TcpStream vivent dans core.net.weft.transport ; aucune ligne de conformité dédiée par sous-module n’existe dans INVENTORY.md."
+status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline et l’implémentation concrète pour TcpStream vivent dans core.net.weft.transport ; aucune ligne de conformité dédiée par sous-module n’existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "a1b2b4fa299fa2e2"
+canonicalSha256: "65ea56499762ae98"
 slug: "/fr/docs/stdlib/net/weft/transport"
 ---
 
@@ -77,6 +77,7 @@ Les implémenteurs **doivent** être sensibles à l’annulation sur `read_cance
 Aux côtés de `WeftTransport`, `core.net.weft.transport` fournit des primitives explicites d’interrogation sensibles aux échéances et annulables :
 
 ```verum
+// Implémente `Display` et `Debug`.
 public type WeftReadError is
     | Io(IoError)
     | Cancelled(CancellationError)
@@ -85,6 +86,8 @@ public type WeftReadError is
 public fn read_deadline(ms: Int) -> Maybe<Instant>;
 public fn read_deadline_elapsed(deadline: Maybe<Instant>, now: Instant) -> Bool;
 
+// Les quatre champs sont privés ; construisez via `read_until(...)`.
+// Implémente `Future<Output = Result<Int, WeftReadError>>`.
 public type WeftReadFuture<T: WeftTransport> is {
     stream: &mut T,
     buf: &mut List<Byte>,
@@ -108,7 +111,7 @@ public async fn transport_read_cancellable<T: WeftTransport>(
 
 `read_deadline(ms)` convertit un budget positif en millisecondes en un `Instant` monotone absolu (`0` ou les valeurs négatives renvoient `Maybe.None`, désactivant le budget). Construire `WeftReadFuture` via `read_until` n’effectue aucune E/S. À chaque `poll`, il vérifie d’abord `token.throw_if_cancelled()`, puis `read_deadline_elapsed(deadline, Instant.now())`, et seulement ensuite invoque `poll_transport_read` — ainsi l’annulation prévaut si elle coïncide avec la disponibilité ou l’expiration de l’échéance. `transport_read_cancellable` adapte `read_until` avec `Maybe.None` à la forme imbriquée `Result<Result<Int, IoError>, CancellationError>`.
 
-## Implémentation générale pour `TcpStream` {#blanket-impl-for-tcpstream}
+## Implémentation pour `TcpStream` {#blanket-impl-for-tcpstream}
 
 ```verum
 mount core.net.tcp.{TcpStream, Shutdown};
@@ -144,13 +147,13 @@ implement WeftTransport for TcpStream {
 }
 ```
 
-Définir le protocole séparément de `core.net.tcp` permet à `TcpStream` d’adopter `WeftTransport` via une implémentation générale tout en offrant aux adaptateurs TLS et aux transports personnalisés un point de liaison unique.
+Définir le protocole séparément de `core.net.tcp` permet à `TcpStream` d’adopter `WeftTransport` via une implémentation concrète tout en offrant aux adaptateurs TLS et aux transports personnalisés un point de liaison unique.
 
 ## Autres implémenteurs {#other-implementors}
 
 | Type | Module | Remarques |
 |---|---|---|
-| `TcpStream` | `core.net.tcp` | Implémentation générale dans `core.net.weft.transport`. |
+| `TcpStream` | `core.net.tcp` | Implémentation concrète dans `core.net.weft.transport`. |
 | `TlsTransport` | `core.net.weft.tls` | Expose un `TlsStream` établi aux exécuteurs HTTP et WebSocket. |
 | Transports personnalisés / simulacres | Code utilisateur ou de test | Tout type implémentant `WeftTransport` (tel qu’un tube en mémoire pour les tests) fonctionne avec `serve_http1` et `WsSession`. |
 
@@ -162,7 +165,7 @@ Les implémentations de `WeftTransport` pour les sockets de domaine Unix (`UnixS
 
 ## Contrat d’annulation {#cancellation-contract}
 
-Dans `read_cancellable`, le `Result<_, CancellationError>` externe porte l’annulation : lorsque le jeton se déclenche, `WeftReadFuture.poll` renvoie `WeftReadError.Cancelled(reason)` et `transport_read_cancellable` projette cela vers `Result.Err(reason)`. Le `Result<Int, IoError>` interne porte l’issue normale de lecture : octets lus ou erreur d’E/S, `0` indiquant une fin de flux (EOF) / fermeture propre.
+Dans `read_cancellable`, le `Result<_, CancellationError>` externe porte l’annulation : lorsque le jeton se déclenche, `WeftReadFuture.poll` renvoie `Poll.Ready(Result.Err(WeftReadError.Cancelled(reason)))` et `transport_read_cancellable` projette cela vers `Result.Err(reason)`. Le `Result<Int, IoError>` interne porte l’issue normale de lecture : octets lus ou erreur d’E/S, `0` indiquant une fin de flux (EOF) / fermeture propre.
 
 Entre deux interrogations en attente, `WeftReadFuture` réveille le `Waker` de l’appelant afin que l’annulation et les échéances de phase restent observables sous interrogation coopérative même si un événement de disponibilité du transport n’arrive pas ; cette ré-interrogation coopérative n’est pas un réveil de réacteur en attente et ne garantit pas une latence de réveil particulière.
 

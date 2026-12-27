@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse、WeftError、WeftErrorCategory、および ExtractRejection は core.net.weft.error に実装されています。INVENTORY.md にはサブモジュール別の専用適合性行がありません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "a9ba570756024e6a"
+canonicalSha256: "6f129a162fc2cec6"
 slug: "/ja/docs/stdlib/net/weft/error"
 ---
 
@@ -85,10 +85,10 @@ implement WeftErrorCategory {
 
 `WeftErrorCategory` は `Display`、`Debug`、`PartialEq`、`Eq`、`Copy`、および `Clone` を実装しているため、カテゴリをログやメトリクスでフォーマットしたり、`==` / `!=` で直接比較したりできます。
 
-ミドルウェアレイヤーは `category()` を直接検査します：
+`core.net.proxy.{retry, circuit_breaker}` のミドルウェアレイヤーは `category()` を直接検査します：
 
-- `RetryLayer` は `category().is_retryable()` が `true` であるエラー（`ErrTransient`、`ErrUpstream`）のみをリトライし、`400` クライアントエラーでの無駄なリトライを回避します。
-- `CircuitBreakerLayer` はリトライ可能なエラー（`ErrTransient`、`ErrUpstream`）および HTTP `502`/`503`/`504` レスポンスのみをブレーカのトリップ条件にカウントします。
+- `RetryLayer`（`core.net.proxy.retry`）は `category().is_retryable()` が `true` であるエラー（`ErrTransient`、`ErrUpstream`）、およびべき等またはべき等キー付きリクエストに対する HTTP `502`/`503`/`504` レスポンスをリトライし、`400` クライアントエラーでの無駄なリトライを回避します。
+- `CircuitBreakerLayer`（`core.net.proxy.circuit_breaker`）はリトライ可能なエラー（`ErrTransient`、`ErrUpstream`）および HTTP `502`/`503`/`504` レスポンスのみをブレーカのトリップ条件にカウントします。
 
 ## `WeftError` — フレームワークエラー {#wefterror-framework-errors}
 
@@ -125,9 +125,14 @@ public type ExtractRejection is
     | InvalidBody(Text)
     | PayloadTooLarge(Int)
     | MissingContext(Text);
+
+implement ExtractRejection {
+    public fn status(&self) -> StatusCode;
+    public fn public_message(&self) -> Text;
+}
 ```
 
-`ExtractRejection` は `PayloadTooLarge` を HTTP `413` に、その他のすべてのバリアントを HTTP `400` にマップし、`public_message()` を通じて構造化された詳細を整形します。
+`ExtractRejection` は `IntoResponse` と `Debug` を実装しています。`status()` は `PayloadTooLarge` を HTTP `413` に、その他のすべてのバリアントを HTTP `400` にマップし、`public_message()` を通じて構造化された詳細を整形します。なお、`InvalidParam` の名前付きフィールド（`name`、`value`、`expected`）は `core.net.weft` の外部からは非公開であるため、外部の呼び出し側は `InvalidParam { .. }` でマッチし、`public_message()` 経由で診断情報を参照してください。
 
 ## アプリケーションエラーのパターン {#application-error-pattern}
 

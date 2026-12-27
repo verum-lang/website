@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Codecs de quadros HTTP/3 e auxiliares de tipo de stream estão implementados em core.net.h3.{frame, settings}; core-tests/net/h3/frame está atualmente não verificado em INVENTORY.md (verificações básicas de DATA, GOAWAY e prefixo de stream de controle executam em core-tests/net/h3)."
 locale: "pt-br"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/pt-br/docs/stdlib/net/http3/frames"
 ---
 
@@ -58,7 +58,7 @@ SETTINGS Frame {
 }
 ```
 
-Identificadores registrados (`core.net.h3.frame` e `core.net.h3.settings`):
+Identificadores registrados em `core.net.h3.frame` (os três primeiros são reexportados a partir de `core.net.h3`):
 
 | ID | Constante | Padrão | RFC |
 | ---: | --- | ---: | --- |
@@ -68,7 +68,7 @@ Identificadores registrados (`core.net.h3.frame` e `core.net.h3.settings`):
 | `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (desligado) | RFC 9220 |
 | `0x33` | `SETTING_H3_DATAGRAM` | `0` (desligado) | RFC 9297 |
 
-`H3Settings.defaults()` omite `0x06`. Chame `with_field_section_limit(n)` para anunciar um limite finito do tamanho de cabeçalhos não comprimidos (incluindo `0`); valores acima de `2⁶² − 1` retornam `H3Error.SettingOutOfRange`. `field_section_limit()` retorna `Maybe.None` quando omitido e `Maybe.Some(n)` quando fornecido. Identificadores desconhecidos são preservados em `H3Settings.extras`.
+`H3Settings.defaults()` omite `0x06`. Chame `with_field_section_limit(n)` para anunciar um limite finito do tamanho de cabeçalhos não comprimidos (incluindo `0`); valores acima de `2⁶² − 1` retornam `H3Error.SettingOutOfRange`. `field_section_limit()` retorna `Maybe.None` quando omitido e `Maybe.Some(n)` quando fornecido. Identificadores desconhecidos são preservados dentro de `H3Settings` (seu campo `extras` é privado) e podem ser inspecionados via `H3Settings.to_entries(&self)`.
 
 Exemplo de quadro `SETTINGS` com `qpack_max_table_capacity = 4` e `max_field_section_size = 8`:
 

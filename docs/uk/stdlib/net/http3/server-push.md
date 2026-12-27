@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation і кодеки кадрів проштовхування реалізовані в core.net.h3.{push, frame}; набір core-tests/net/h3/push наразі залишається неверифікованим в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "4a2f3bf13a99be67"
+canonicalSha256: "ceb39deec9aa4e31"
 slug: "/uk/docs/stdlib/net/http3/server-push"
 ---
 
@@ -35,7 +35,7 @@ CANCEL_PUSH(id) -------->                           // відхиляє очік
 
 | Символ | Сигнатура / Роль | Поведінка |
 |---|---|---|
-| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Байт префікса односпрямованого потоку проштовхування (RFC 9114 §4.6). |
+| `PUSH_STREAM_TYPE` | `UInt8 = 0x01_u8` | Байт префікса односпрямованого потоку проштовхування (RFC 9114 §6.2.2; `Byte` є псевдонімом `UInt8`). |
 | `PushEmitter.new()` | `() -> PushEmitter` | Створює емітер без бюджету проштовхування до виклику `grant(...)`. |
 | `emitter.grant(max_id)` | `(&mut self, UInt64)` | Підвищує включну стелю `MAX_PUSH_ID` (ніколи не знижує наявний дозвіл). |
 | `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Виділяє наступний ідентифікатор проштовхування в межах бюджету або повертає `BudgetExhausted` / `ClientGoneAway`. |
@@ -75,7 +75,7 @@ fn main() {
 
 - Фіксуйте скасування клієнтом через `mark_cancelled(push_id)` і перевіряйте через `is_cancelled(push_id)` перед відкриттям потоку проштовхування.
 - Фіксуйте межі `GOAWAY` клієнта через `mark_client_goneaway(max_push_id)`, щоб подальші резервування з ідентифікатором `>= max_push_id` повертали `PushError.ClientGoneAway`. `PushError.AlreadyCancelled(UInt64)` доступний для забезпечення скасування на інтеграційному рівні.
-- `PushEmitter` локально відстежує бюджети проштовхування, скасування та стелі `GOAWAY`; `H3Connection` обробляє `MAX_PUSH_ID` і `CANCEL_PUSH` на керівному потоці, тоді як відкриття й запис односпрямованих потоків проштовхування наскрізно керуються інтеграційним шаром сервера.
+- `PushEmitter` локально відстежує бюджети проштовхування, скасування та стелі `GOAWAY`; `H3Connection.on_control_frame` наразі приймає `MAX_PUSH_ID` і `CANCEL_PUSH` як порожні операції без оновлення стану проштовхування, тому підключення `PushEmitter` і наскрізне відкриття та запис односпрямованих потоків проштовхування виконуються інтеграційним шаром сервера.
 
 ## Дротове фреймування {#wire-framing}
 

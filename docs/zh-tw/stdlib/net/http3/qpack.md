@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.http3.qpack 工作階段配接器在 core-tests/net/http3/qpack 中為 stable；細粒度的 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 測試套件在 INVENTORY.md 中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "54cc3d11c02879e0"
+canonicalSha256: "94385adefafef7d4"
 slug: "/zh-tw/docs/stdlib/net/http3/qpack"
 ---
 
@@ -22,10 +22,10 @@ QPACK 針對 HTTP/3 的亂序 QUIC 串流調整了 HPACK。不同於 HPACK 直�
 | `core.net.h3.qpack.dynamic_table` | 受位元組數限制且具備參考追蹤與最舊優先逐出的動態表 |
 | `core.net.h3.qpack.integer` | 前綴整數編解碼器（RFC 9204 §4.1.1） |
 | `core.net.h3.qpack.huffman` | 正準 RFC 7541 附錄 B 霍夫曼編碼器與解碼器 |
-| `core.net.h3.qpack.encoder` | 無狀態與動態欄位區段編碼器 |
+| `core.net.h3.qpack.encoder` | 無狀態欄位區段編碼器（`encode_field_section`，RIC=0 / Delta Base=0） |
 | `core.net.h3.qpack.decoder` | 欄位區段解碼器與 `QpackHeaderField` |
 | `core.net.h3.qpack.instructions` | 編碼器串流與解碼器串流指令編解碼器 |
-| `core.net.h3.qpack.session` | 協調兩個控制串流的具狀態 `QpackSession` |
+| `core.net.h3.qpack.session` | 協調動態編碼（`encode_stream`）與兩個控制串流的具狀態 `QpackSession` |
 
 ## 前綴整數（§4.1.1） {#prefixed-integers-4-1-1}
 
@@ -62,7 +62,7 @@ else:
 
 ### 動態表（`dynamic_table`） {#dynamic-table-dynamictable}
 
-`DynamicTable.new(max_capacity)` 以位元組為單位設定上限並從 `0` 作用中容量開始。`set_capacity` 會以 `DynamicTableError.CapacityExceedsSettings` 拒絕高於 `max_capacity` 的值。每個項目消耗 `name.len() + value.len() + 32` 位元組。逐出會優先移除最舊且無未決參考的項目，並拒絕逐出仍有未決串流參考的項目。`insert` 與 `duplicate` 會回傳絕對 `UInt64` 索引，透過 `get_by_absolute` 查詢。
+`DynamicTable.new(max_capacity)` 以位元組為單位設定上限並從 `0` 作用中容量開始。`set_capacity` 會以 `DynamicTableError.CapacityExceedsSettings` 拒絕高於 `max_capacity` 的值。每個項目消耗 `name.len() + value.len() + 32` 位元組。逐出會優先移除最舊且無未決參考的項目，並拒絕逐出仍有未決串流參考的項目。`insert` 與 `duplicate` 會回傳帶有指派絕對索引的 `Result<UInt64, DynamicTableError>`，透過 `get_by_absolute` 查詢。
 
 ## 編碼器與解碼器串流指令（§4.3） {#encoder-and-decoder-stream-instructions-4-3}
 
@@ -107,7 +107,7 @@ else:
 
 ## 霍夫曼編解碼器（RFC 7541 附錄 B） {#huffman-codec-rfc-7541-appendix-b}
 
-字串常值帶有一個前導 `H` 旗標與 7 位元前綴的位元組長度。編碼器僅在霍夫曼編碼嚴格短於原始位元組時才選用它。解碼器接受 0–7 個尾隨 `1` 位元的 EOS 填補，並拒絕完整的 EOS 代碼、超過 7 位元的填補或截斷的碼字。
+字串常值的值帶有一個前導 `H` 旗標與 7 位元前綴的位元組長度（常值名稱在 `001NHxxx` 欄位行中使用 3 位元長度前綴，而在 `01Hxxxxx` `InsertWithLiteralName` 編碼器指令中使用 5 位元前綴）。編碼器僅在霍夫曼編碼嚴格短於原始位元組時才選用它。解碼器接受 0–7 個尾隨 `1` 位元的 EOS 填補，並拒絕完整的 EOS 代碼、超過 7 位元的填補或截斷的碼字。
 
 :::note{title="macOS 原生編譯注意事項"}
 直譯器可完整來回轉換所有 256 位元組霍夫曼字母表。原生 macOS AOT 編譯目前在降階解碼器的固定大小工作陣列時會停止。

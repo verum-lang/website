@@ -6,7 +6,7 @@ status: unverified
 status_detail: "I codec dei frame HTTP/3 e gli helper dei tipi di flusso sono implementati in core.net.h3.{frame, settings}; core-tests/net/h3/frame risulta attualmente non verificato in INVENTORY.md (i controlli di base su DATA, GOAWAY e sul prefisso del flusso di controllo vengono eseguiti in core-tests/net/h3)."
 locale: "it"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/it/docs/stdlib/net/http3/frames"
 ---
 
@@ -65,7 +65,7 @@ SETTINGS Frame {
 }
 ```
 
-Identificatori registrati (`core.net.h3.frame` e `core.net.h3.settings`):
+Identificatori registrati in `core.net.h3.frame` (i primi tre sono riesportati da `core.net.h3`):
 
 | ID | Costante | Predefinito | RFC |
 | ---: | --- | ---: | --- |
@@ -79,8 +79,9 @@ Identificatori registrati (`core.net.h3.frame` e `core.net.h3.settings`):
 annunciare un limite finito alla dimensione degli header non compressi (incluso
 `0`); valori superiori a `2⁶² − 1` restituiscono `H3Error.SettingOutOfRange`.
 `field_section_limit()` restituisce `Maybe.None` se omesso e `Maybe.Some(n)` se
-fornito. Gli identificatori sconosciuti vengono preservati in
-`H3Settings.extras`.
+fornito. Gli identificatori sconosciuti vengono preservati all'interno di
+`H3Settings` (il suo campo `extras` è privato) e possono essere ispezionati
+tramite `H3Settings.to_entries(&self)`.
 
 Esempio di frame `SETTINGS` con `qpack_max_table_capacity = 4` e
 `max_field_section_size = 8`:

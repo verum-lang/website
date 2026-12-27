@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation 및 푸시 프레임 코덱이 core.net.h3.{push, frame}에 구현되어 있습니다. core-tests/net/h3/push는 현재 INVENTORY.md에서 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "4a2f3bf13a99be67"
+canonicalSha256: "ceb39deec9aa4e31"
 slug: "/ko/docs/stdlib/net/http3/server-push"
 ---
 
@@ -39,7 +39,7 @@ CANCEL_PUSH(id) -------->                           // 진행 중인 푸시 거�
 
 | 심볼 | 시그니처 / 역할 | 동작 |
 |---|---|---|
-| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | 단방향 푸시 스트림 접두사 바이트(RFC 9114 §4.6). |
+| `PUSH_STREAM_TYPE` | `UInt8 = 0x01_u8` | 단방향 푸시 스트림 접두사 바이트(RFC 9114 §6.2.2; `Byte`는 `UInt8`의 별칭입니다). |
 | `PushEmitter.new()` | `() -> PushEmitter` | `grant(...)`가 호출될 때까지 푸시 예산이 없는 emitter를 생성합니다. |
 | `emitter.grant(max_id)` | `(&mut self, UInt64)` | 포함 `MAX_PUSH_ID` 상한을 올립니다(기존 허가를 낮추지는 않음). |
 | `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | 예산 내에서 다음 푸시 ID를 할당하거나 `BudgetExhausted` / `ClientGoneAway`를 반환합니다. |
@@ -79,7 +79,7 @@ fn main() {
 
 - 푸시 스트림을 열기 전에 `mark_cancelled(push_id)`로 클라이언트 취소를 기록하고 `is_cancelled(push_id)`로 확인하십시오.
 - `mark_client_goneaway(max_push_id)`로 클라이언트 `GOAWAY` 제한을 기록하면 `max_push_id` 이상의 후속 예약이 `PushError.ClientGoneAway`를 반환합니다. 통합 계층의 취소 강제를 위해 `PushError.AlreadyCancelled(UInt64)`도 제공됩니다.
-- `PushEmitter`는 푸시 예산, 취소 및 `GOAWAY` 상한을 로컬에서 추적합니다. `H3Connection`은 제어 스트림에서 `MAX_PUSH_ID`와 `CANCEL_PUSH`를 처리하며, 종단 간 푸시 단방향 스트림을 열고 쓰는 작업은 서버 통합 계층이 구동합니다.
+- `PushEmitter`는 푸시 예산, 취소 및 `GOAWAY` 상한을 로컬에서 추적합니다. `H3Connection.on_control_frame`은 현재 푸시 상태를 갱신하지 않고 `MAX_PUSH_ID`와 `CANCEL_PUSH`를 no-op으로 수용하므로, `PushEmitter`를 연결하고 종단 간 푸시 단방향 스트림을 열고 쓰는 작업은 서버 통합 계층에서 처리합니다.
 
 ## 와이어 프레이밍 {#wire-framing}
 

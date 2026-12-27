@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory, dan ExtractRejection diimplementasikan di core.net.weft.error; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "a9ba570756024e6a"
+canonicalSha256: "6f129a162fc2cec6"
 slug: "/id/docs/stdlib/net/weft/error"
 ---
 
@@ -85,10 +85,10 @@ implement WeftErrorCategory {
 
 `WeftErrorCategory` mengimplementasikan `Display`, `Debug`, `PartialEq`, `Eq`, `Copy`, dan `Clone`, sehingga kategori dapat diformat dalam log/metrik dan dibandingkan langsung dengan `==` / `!=`.
 
-Lapisan middleware memeriksa `category()` secara langsung:
+Lapisan middleware di `core.net.proxy.{retry, circuit_breaker}` memeriksa `category()` secara langsung:
 
-- `RetryLayer` hanya mencoba ulang galat yang `category().is_retryable()`-nya bernilai `true` (`ErrTransient`, `ErrUpstream`), menghindari percobaan ulang sia-sia pada galat klien `400`.
-- `CircuitBreakerLayer` hanya menghitung galat yang dapat dicoba ulang (`ErrTransient`, `ErrUpstream`) dan respons HTTP `502`/`503`/`504` untuk memicu pemutus sirkuit.
+- `RetryLayer` (`core.net.proxy.retry`) mencoba ulang galat yang `category().is_retryable()`-nya bernilai `true` (`ErrTransient`, `ErrUpstream`) serta respons HTTP `502`/`503`/`504` pada permintaan idempoten atau yang memiliki kunci idempotensi, menghindari percobaan ulang sia-sia pada galat klien `400`.
+- `CircuitBreakerLayer` (`core.net.proxy.circuit_breaker`) hanya menghitung galat yang dapat dicoba ulang (`ErrTransient`, `ErrUpstream`) dan respons HTTP `502`/`503`/`504` untuk memicu pemutus sirkuit.
 
 ## `WeftError` — galat kerangka kerja {#wefterror-framework-errors}
 
@@ -125,9 +125,14 @@ public type ExtractRejection is
     | InvalidBody(Text)
     | PayloadTooLarge(Int)
     | MissingContext(Text);
+
+implement ExtractRejection {
+    public fn status(&self) -> StatusCode;
+    public fn public_message(&self) -> Text;
+}
 ```
 
-`ExtractRejection` memetakan `PayloadTooLarge` ke HTTP `413` dan semua varian lainnya ke HTTP `400`, memformat rincian terstruktur melalui `public_message()`.
+`ExtractRejection` mengimplementasikan `IntoResponse` dan `Debug`. `status()` memetakan `PayloadTooLarge` ke HTTP `413` dan semua varian lainnya ke HTTP `400`, memformat rincian terstruktur melalui `public_message()`. Perhatikan bahwa bidang bernama milik `InvalidParam` (`name`, `value`, `expected`) bersifat privat di luar `core.net.weft`; pemanggil eksternal mencocokkan dengan `InvalidParam { .. }` dan memeriksa diagnostik melalui `public_message()`.
 
 ## Pola galat aplikasi {#application-error-pattern}
 

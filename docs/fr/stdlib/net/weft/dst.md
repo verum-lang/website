@@ -6,7 +6,7 @@ status: unverified
 status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig et WeftSimulator sont implémentés dans core.net.weft.dst ; aucune ligne de conformité par sous-module dédiée n’existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "29491d4bb54a1307"
+canonicalSha256: "adbeb79b3d3f1f5c"
 slug: "/fr/docs/stdlib/net/weft/dst"
 ---
 
@@ -45,22 +45,24 @@ Les tests unitaires couvrent les scénarios anticipés, tandis que la simulation
 - Saturation de contre-pression sous forts taux d’arrivée et amonts lents.
 - Éviction du pool de connexions en compétition avec les délais d’inactivité et les réinitialisations des pairs.
 
-`core.net.weft.dst` remplace trois sources de non-déterminisme par des primitives initialisées par graine :
+`core.net.weft.dst` remplace quatre sources de non-déterminisme par des primitives initialisées par graine :
 
 1. **Temps** — `TestClock` avance de manière déterministe en nanosecondes.
 2. **Aléa** — `SeededRng` génère des suites d’entiers et de lancers à pile ou face reproductibles.
-3. **Pannes réseau** — `SimNetworkConfig` + `NetworkEventStream` émettent des événements reproductibles de latence, perte de paquets, réordonnancement, partition et réinitialisation.
+3. **Pannes réseau** — `SimNetworkConfig` + `NetworkEventStream` émettent des événements reproductibles de perte de paquets, réordonnancement, partition (`until_ms: 500`) et latence avec gigue (les variantes `NoEvent`, `LatencySpike` et `PeerReset` sont également définies sur `NetworkEvent` pour les bancs de test personnalisés).
 4. **Ordonnancement** — `TaskSchedule` (`RoundRobinSchedule`, `RandomSchedule`) contrôle l’ordre d’interrogation des tâches prêtes.
 
 ## `TestClock` {#testclock}
 
 ```verum
+// Implémente `Clone`.
 public type TestClock is { /* opaque */ };
 
 implement TestClock {
     public fn seeded(seed: UInt64) -> TestClock;
-    public fn advance(&self, by: Duration);
+    public fn advance(&self, delta: Duration);
     public fn now_ns(&self) -> Int;
+    public fn as_instant(&self) -> Instant;
 }
 ```
 
@@ -78,6 +80,7 @@ fn advance_clock() {
 ## `SeededRng` {#seededrng}
 
 ```verum
+// Implémente `Clone`.
 public type SeededRng is { /* opaque */ };
 
 implement SeededRng {
@@ -100,10 +103,11 @@ public type NetworkEvent is
     | PacketLoss
     | Reorder
     | LatencySpike(Duration)
-    | PeerPartition { until_ms: Int }
+    | PeerPartition { until_ms: Int } // `until_ms` est privé en dehors de `core.net.weft.dst`
     | PeerReset;
 
 // Des entiers en pour mille évitent toute dérive flottante entre plateformes.
+// Tous les champs sont privés ; construisez et configurez via les builders. Implémente `Clone`.
 public type SimNetworkConfig is {
     packet_loss_permille: Int,
     mean_latency_us:      Int,
@@ -120,6 +124,7 @@ implement SimNetworkConfig {
     public fn with_partition_permille(self, permille: Int) -> SimNetworkConfig;
 }
 
+// Les champs sont privés ; construisez via `NetworkEventStream.new(...)`.
 public type NetworkEventStream is {
     config: SimNetworkConfig,
     rng:    SeededRng,
@@ -140,6 +145,7 @@ public type TaskSchedule is protocol {
     fn pick_next(&self, n_ready: Int) -> Int;
 };
 
+// Les deux types implémentent `TaskSchedule` ; les champs sont privés.
 public type RoundRobinSchedule is { /* ... */ };
 public type RandomSchedule is { rng: SeededRng };
 
@@ -155,6 +161,8 @@ implement RandomSchedule {
 ## `SimConfig` et `WeftSimulator` {#simconfig-and-weftsimulator}
 
 ```verum
+// Les champs sont privés ; passez `SimConfig` à `WeftSimulator.new(...)` et récupérez
+// des poignées clonées via `sim.clock()` et `sim.rng()`.
 public type SimConfig is {
     clock:   TestClock,
     rng:     SeededRng,
@@ -179,17 +187,19 @@ implement WeftSimulator {
 }
 ```
 
-`SimConfig` détient `clock`, `rng` et `network` (il n’y a pas de champ `scheduler` ; instanciez `RoundRobinSchedule` ou `RandomSchedule` séparément). `WeftSimulator` est piloté par l’appelant : faites avancer le temps virtuel avec `advance(by)`, enregistrez les invariants via des fermetures nullaires passées à `check(|| ...)` et vérifiez `sim.invariants_ok()` à la fin.
+`SimConfig` détient `clock`, `rng` et `network` en privé (il n’y a pas de champ `scheduler` ; instanciez `RoundRobinSchedule` ou `RandomSchedule` séparément). `WeftSimulator` est piloté par l’appelant : faites avancer le temps virtuel avec `advance(by)`, enregistrez les invariants via des fermetures nullaires passées à `check(|| ...)` et vérifiez `sim.invariants_ok()` à la fin.
 
 ```verum
-mount core.net.weft.dst.{SimConfig, WeftSimulator, NetworkEventStream, RandomSchedule};
+mount core.net.weft.dst.{
+    SimConfig, SimNetworkConfig, WeftSimulator, NetworkEventStream, RandomSchedule,
+};
 mount core.time.duration.{Duration};
 
 fn run_simulation_seed(seed: UInt64) {
     let cfg = SimConfig.chaos_from_seed(seed);
-    let events = NetworkEventStream.new(cfg.rng.clone(), cfg.network.clone());
-    let _sched = RandomSchedule.new(cfg.rng.clone());
     let sim = WeftSimulator.new(cfg);
+    let events = NetworkEventStream.new(sim.rng(), SimNetworkConfig.chaos());
+    let _sched = RandomSchedule.new(sim.rng());
 
     let mut step = 0;
     while step < 1_000 {

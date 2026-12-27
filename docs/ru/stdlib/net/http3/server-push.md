@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation и кодеки фреймов отправки реализованы в core.net.h3.{push, frame}; набор тестов core-tests/net/h3/push в INVENTORY.md отмечен как unverified."
 locale: "ru"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "4a2f3bf13a99be67"
+canonicalSha256: "ceb39deec9aa4e31"
 slug: "/ru/docs/stdlib/net/http3/server-push"
 ---
 
@@ -39,7 +39,7 @@ CANCEL_PUSH(id) -------->                           // отклоняет ожи
 
 | Символ | Сигнатура / Роль | Поведение |
 |---|---|---|
-| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Байтовый префикс однонаправленного потока отправки (RFC 9114 §4.6). |
+| `PUSH_STREAM_TYPE` | `UInt8 = 0x01_u8` | Байтовый префикс однонаправленного потока отправки (RFC 9114 §6.2.2; `Byte` является псевдонимом `UInt8`). |
 | `PushEmitter.new()` | `() -> PushEmitter` | Создаёт эмиттер без бюджета отправки до вызова `grant(...)`. |
 | `emitter.grant(max_id)` | `(&mut self, UInt64)` | Повышает включительный потолок `MAX_PUSH_ID` (никогда не снижает существующее разрешение). |
 | `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Выделяет следующий ID отправки в пределах бюджета или возвращает `BudgetExhausted` / `ClientGoneAway`. |
@@ -89,9 +89,10 @@ fn main() {
   `PushError.ClientGoneAway`. Вариант `PushError.AlreadyCancelled(UInt64)`
   доступен для контроля отмен на уровне интеграции.
 - `PushEmitter` отслеживает бюджеты отправки, отмены и потолки `GOAWAY`
-  локально; `H3Connection` обрабатывает `MAX_PUSH_ID` и `CANCEL_PUSH` в
-  управляющем потоке, тогда как сквозное открытие и запись однонаправленных
-  потоков отправки управляются слоем интеграции сервера.
+  локально; `H3Connection.on_control_frame` в настоящее время принимает
+  `MAX_PUSH_ID` и `CANCEL_PUSH` без выполнения действий (no-op) и без обновления
+  состояния отправки, поэтому связывание `PushEmitter` и сквозное открытие/запись
+  однонаправленных потоков отправки выполняются слоем интеграции сервера.
 
 ## Сетевой фрейминг {#wire-framing}
 

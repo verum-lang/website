@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory ve ExtractRejection core.net.weft.error içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "a9ba570756024e6a"
+canonicalSha256: "6f129a162fc2cec6"
 slug: "/tr/docs/stdlib/net/weft/error"
 ---
 
@@ -96,10 +96,10 @@ implement WeftErrorCategory {
 uygular; böylece kategoriler günlüklerde/metriklerde biçimlendirilebilir ve
 doğrudan `==` / `!=` ile karşılaştırılabilir.
 
-Ara yazılım katmanları `category()` sonucunu doğrudan inceler:
+`core.net.proxy.{retry, circuit_breaker}` içindeki ara yazılım katmanları `category()` sonucunu doğrudan inceler:
 
-- `RetryLayer`, `400` istemci hatalarında boşa yeniden denemelerden kaçınarak yalnızca `category().is_retryable()` değeri `true` olan hataları (`ErrTransient`, `ErrUpstream`) yeniden dener.
-- `CircuitBreakerLayer`, kesiciyi açmak için yalnızca yeniden denenebilir hataları (`ErrTransient`, `ErrUpstream`) ve HTTP `502`/`503`/`504` yanıtlarını sayar.
+- `RetryLayer` (`core.net.proxy.retry`), `400` istemci hatalarında boşa yeniden denemelerden kaçınarak `category().is_retryable()` değeri `true` olan hataları (`ErrTransient`, `ErrUpstream`) ve ayrıca eşgüçlü (idempotent) veya eşgüçlülük anahtarlı isteklerde HTTP `502`/`503`/`504` yanıtlarını yeniden dener.
+- `CircuitBreakerLayer` (`core.net.proxy.circuit_breaker`), kesiciyi açmak için yalnızca yeniden denenebilir hataları (`ErrTransient`, `ErrUpstream`) ve HTTP `502`/`503`/`504` yanıtlarını sayar.
 
 ## `WeftError` — çatı hataları {#wefterror-framework-errors}
 
@@ -136,11 +136,14 @@ public type ExtractRejection is
     | InvalidBody(Text)
     | PayloadTooLarge(Int)
     | MissingContext(Text);
+
+implement ExtractRejection {
+    public fn status(&self) -> StatusCode;
+    public fn public_message(&self) -> Text;
+}
 ```
 
-`ExtractRejection`, `PayloadTooLarge` varyantını HTTP `413` ile, diğer tüm
-varyantları HTTP `400` ile eşler ve yapılandırılmış ayrıntıları
-`public_message()` aracılığıyla biçimlendirir.
+`ExtractRejection`, `IntoResponse` ve `Debug` uygular. `status()`, `PayloadTooLarge` varyantını HTTP `413` ile, diğer tüm varyantları HTTP `400` ile eşler ve yapılandırılmış ayrıntıları `public_message()` aracılığıyla biçimlendirir. `InvalidParam` varyantının adlandırılmış alanlarının (`name`, `value`, `expected`) `core.net.weft` dışında özel olduğunu unutmayın; dış çağıranlar `InvalidParam { .. }` ile eşleşir ve tanılamaları `public_message()` üzerinden inceler.
 
 ## Uygulama hatası örüntüsü {#application-error-pattern}
 

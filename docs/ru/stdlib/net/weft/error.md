@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory и ExtractRejection реализованы в core.net.weft.error; в INVENTORY.md отсутствует отдельная строка соответствия для этого подмодуля."
 locale: "ru"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "a9ba570756024e6a"
+canonicalSha256: "6f129a162fc2cec6"
 slug: "/ru/docs/stdlib/net/weft/error"
 ---
 
@@ -96,12 +96,13 @@ implement WeftErrorCategory {
 `Clone`, поэтому категории можно форматировать в журналах и метриках и
 напрямую сравнивать с помощью `==` / `!=`.
 
-Слои промежуточного ПО проверяют `category()` напрямую:
+Слои промежуточного ПО в `core.net.proxy.{retry, circuit_breaker}` проверяют `category()` напрямую:
 
-- `RetryLayer` повторяет только ошибки, для которых `category().is_retryable()`
-  равно `true` (`ErrTransient`, `ErrUpstream`), избегая бессмысленных повторов
+- `RetryLayer` (`core.net.proxy.retry`) повторяет ошибки, для которых `category().is_retryable()`
+  равно `true` (`ErrTransient`, `ErrUpstream`), а также ответы HTTP `502`/`503`/`504`
+  для идемпотентных запросов или запросов с ключом идемпотентности, избегая бессмысленных повторов
   при клиентских ошибках `400`.
-- `CircuitBreakerLayer` учитывает только повторяемые ошибки (`ErrTransient`,
+- `CircuitBreakerLayer` (`core.net.proxy.circuit_breaker`) учитывает только повторяемые ошибки (`ErrTransient`,
   `ErrUpstream`) и ответы HTTP `502`/`503`/`504` для размыкания автоматического
   выключателя.
 
@@ -142,11 +143,16 @@ public type ExtractRejection is
     | InvalidBody(Text)
     | PayloadTooLarge(Int)
     | MissingContext(Text);
+
+implement ExtractRejection {
+    public fn status(&self) -> StatusCode;
+    public fn public_message(&self) -> Text;
+}
 ```
 
-`ExtractRejection` отображает `PayloadTooLarge` в HTTP `413`, а все остальные
+`ExtractRejection` реализует `IntoResponse` и `Debug`. `status()` отображает `PayloadTooLarge` в HTTP `413`, а все остальные
 варианты — в HTTP `400`, форматируя структурированные детали через
-`public_message()`.
+`public_message()`. Учтите, что именованные поля `InvalidParam` (`name`, `value`, `expected`) приватны за пределами `core.net.weft`; внешний код сопоставляет этот вариант через `InvalidParam { .. }` и получает диагностику с помощью `public_message()`.
 
 ## Шаблон ошибок приложения {#application-error-pattern}
 

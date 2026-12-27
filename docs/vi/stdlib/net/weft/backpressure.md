@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer và AdaptiveConcurrencyLayer được cài đặt trong core.net.weft.{backpressure, adaptive}; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "1553a8bffed1a97d"
+canonicalSha256: "ee57b7fb2ebf74f8"
 slug: "/vi/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -20,7 +20,7 @@ Weft áp đặt áp lực ngược định kiểu, tường minh xuyên suốt b
 | 2. Độ sẵn sàng dịch vụ & hàng đợi có giới hạn | `core.net.weft.service`, `core.async` | `Service.poll_ready` / `Permit` affine và các kênh có giới hạn |
 | 3. Điều khiển luồng tầng vận chuyển | `core.net.{tcp, http2, quic}` | Cửa sổ nhận TCP, `WINDOW_UPDATE` của HTTP/2, tín dụng luồng/kết nối QUIC |
 
-Mọi tầng trong `core.net.weft.backpressure` và `core.net.weft.adaptive` đều cài đặt `Layer<H>` cho `H: Handler` (với `H.Error: From<WeftError>`). Các lời từ chối nổi lên dưới dạng `WeftError.Overloaded`, mang `WeftErrorCategory.ErrTransient` và kết xuất thành HTTP `503 Service Unavailable`.
+`ConcurrencyLimitLayer`, `RateLimitLayer`, `CoDelLayer`, `WfqLayer` và `AdaptiveConcurrencyLayer` cài đặt `Layer<H>` cho `H: Handler` với `H.Error: From<WeftError>`, từ chối lưu lượng vượt mức bằng `WeftError.Overloaded` (`WeftErrorCategory.ErrTransient`, HTTP `503 Service Unavailable`). `LoadShedLayer` cài đặt `Layer<H>` cho mọi `H: Handler` (không có ràng buộc `From<WeftError>`) và đóng dấu tiêu đề `retry-after` lên các phản hồi `Result.Ok` `503` mà tự nó không phát ra `WeftError.Overloaded`. Mỗi tầng bọc `H` vào kiểu handler công khai tương ứng (`ConcurrencyLimitHandler<H>`, `RateLimitHandler<H>`, `LoadShedHandler<H>`, `AdaptiveConcurrencyHandler<H>`, `CoDelHandler<H>`, `WfqHandler<H>`).
 
 ## Bắt đầu nhanh {#quick-start}
 
@@ -50,7 +50,7 @@ fn main() {
 Áp đặt giới hạn cứng lên số lời gọi `handle` đang thực thi đồng thời bằng `core.sync.Semaphore`:
 
 ```verum
-public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> };
+public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> }; // trường riêng tư
 
 implement ConcurrencyLimitLayer {
     public fn new(max_in_flight: Int) -> ConcurrencyLimitLayer;
@@ -64,7 +64,7 @@ implement ConcurrencyLimitLayer {
 Bộ giới hạn tốc độ thùng token nguyên tử không khóa được chia sẻ giữa các yêu cầu đồng thời:
 
 ```verum
-public type RateLimitLayer is { state: Shared<TokenBucket> };
+public type RateLimitLayer is { state: Shared<TokenBucket> }; // trường riêng tư (`TokenBucket` là nội bộ)
 
 implement RateLimitLayer {
     public fn new(rate_per_sec: Int, burst: Int) -> RateLimitLayer;
@@ -78,13 +78,15 @@ implement RateLimitLayer {
 
 ## `LoadShedLayer` {#loadshedlayer}
 
-Đóng dấu tiêu đề phản hồi `retry-after` (tính bằng giây) lên các phản hồi HTTP `503` do handler hạ lưu phát ra:
+Đóng dấu tiêu đề phản hồi `retry-after` (tính bằng giây) lên các phản hồi `Result.Ok` HTTP `503` do handler hạ lưu phát ra (các giá trị `Result.Err` đi thẳng qua không thay đổi):
 
 ```verum
-public type LoadShedLayer is { retry_after_seconds: Int };
+public type LoadShedLayer is {
+    public retry_after_seconds: Int,
+};
 
 implement LoadShedLayer {
-    public fn default() -> LoadShedLayer;                    // 1 giây
+    public fn default() -> LoadShedLayer;                    // hàm tạo gắn liền (1 giây)
     public fn with_retry_after(seconds: Int) -> LoadShedLayer;
 }
 ```
@@ -111,6 +113,7 @@ Theo dõi RTT tối thiểu quan sát được so với RTT hiện tại: khi đ
 Kiểm soát tiếp nhận Trễ có kiểm soát (Controlled Delay) ở tầng ứng dụng:
 
 ```verum
+// Tất cả các trường đều riêng tư (`CoDelState` là nội bộ).
 public type CoDelLayer is {
     target_ms:   Int,
     interval_ms: Int,
@@ -124,21 +127,29 @@ implement CoDelLayer {
 }
 ```
 
-- `CoDelHandler` đọc `x-weft-submitted-at` (do `core.net.weft.connection.serve_http1` đóng dấu) để tính thời gian lưu trú theo mili giây.
+- `CoDelHandler` đọc `x-weft-submitted-at` (do `core.net.weft.connection.serve_http1` và `core.net.weft.http3` đóng dấu) để tính thời gian lưu trú theo mili giây.
 - Theo dõi thời gian lưu trú tối thiểu quan sát được trong mỗi cửa sổ trượt `interval_ms`. Khi giá trị tối thiểu của cửa sổ vượt quá `target_ms`, CoDel chuyển sang chế độ loại bỏ và từ chối yêu cầu với `WeftError.Overloaded` theo khoảng kiểm soát dưới tuyến tính `interval_ms / sqrt(drop_count)` cho đến khi giá trị tối thiểu của cửa sổ quay về nhỏ hơn hoặc bằng `target_ms`.
 
 ## `WfqLayer` — xoay vòng thâm hụt công bằng theo tenant {#wfqlayer-tenant-fair-deficit-round-robin}
 
 `WfqLayer` cung cấp cơ chế tiếp nhận xoay vòng thâm hụt O(1) giữa các tenant:
 
-- `WfqLayer.new()` sử dụng lượng tử mặc định `1000` µs; `WfqLayer.with_quantum_us(quantum)` cấu hình một lượng tử dương.
-- `register_tenant(name, weight)` thêm hoặc cập nhật trọng số dương của một tenant trong khi bảo toàn số dư thâm hụt tích lũy của nó.
-- `admit(tenant, cost_us)` cộng `quantum_us * weight` và tiếp nhận yêu cầu nếu số dư đủ bù cho `cost_us` dương, khấu trừ `cost_us` trong một phép cập nhật CAS nguyên tử duy nhất. Các chi phí không dương bị từ chối.
+```verum
+implement WfqLayer {
+    public fn new() -> WfqLayer;                             // lượng tử mặc định 1000 us
+    public fn with_quantum_us(quantum: Int) -> WfqLayer;
+    public fn register_tenant(&self, name: Text, weight: Int);
+    public fn admit(&self, tenant: &Text, cost_us: Int) -> Bool;
+}
+```
+
+- `register_tenant(name, weight)` nhận `Text` sở hữu, thêm hoặc cập nhật trọng số dương của một tenant trong khi bảo toàn số dư thâm hụt tích lũy của nó.
+- `admit(&tenant, cost_us)` mượn `&Text`, cộng `quantum_us * weight` và tiếp nhận yêu cầu nếu số dư đủ bù cho `cost_us` dương, khấu trừ `cost_us` trong một phép cập nhật CAS nguyên tử duy nhất. Các chi phí không dương bị từ chối.
 - `WfqHandler` đọc `x-weft-tenant` (mặc định `_default`; các tenant chưa đăng ký có chi phí dương được cho qua khi không có khe `_default` nào được đăng ký) và `x-weft-cost-us` (mặc định `quantum_us`), trả về `WeftError.Overloaded` khi từ chối.
 
 ## Ví dụ kết hợp {#composition-example}
 
-Truyền từng tầng **theo tham chiếu** (`&layer`) vào `ServiceBuilder.layer`:
+Truyền từng tầng **theo tham chiếu** (`&layer`) vào `ServiceBuilder.layer`. Lưu ý rằng `LoadShedLayer` chỉ đóng dấu `retry-after` lên các phản hồi `Result.Ok` `503`; `Result.Err(WeftError.Overloaded)` được trả về bởi `WfqLayer`, `CoDelLayer` hoặc `AdaptiveConcurrencyLayer` đi thẳng qua `LoadShedHandler` không thay đổi trừ khi được kết xuất thành `Response` trước:
 
 ```verum
 mount core.net.weft.service.{ServiceBuilder};

@@ -44,12 +44,12 @@ fn main() {
 ```verum
 public fn refined_path_int(
     req: &WeftRequest,
-    rule: &PathRefinement<Int>,
+    refinement: &PathRefinement<Int>,
 ) -> Result<Int, ExtractRejection>;
 
 public fn refined_path_text(
     req: &WeftRequest,
-    rule: &PathRefinement<Text>,
+    refinement: &PathRefinement<Text>,
 ) -> Result<Text, ExtractRejection>;
 ```
 
@@ -57,7 +57,7 @@ Both extractors borrow `&WeftRequest` and `&PathRefinement<T>`:
 
 - For an integer capture such as `02`, `refined_path_int` parses the decimal text and checks the predicate, returning `Result.Ok(2)`.
 - A missing capture returns `ExtractRejection.MissingParam(name)`.
-- Non-integer syntax or a failed predicate returns `ExtractRejection.InvalidParam { name, value, expected }`, preserving the original URL segment spelling (for example, `0005` in `public_message()`).
+- Non-integer syntax or a failed predicate returns `ExtractRejection.InvalidParam { .. }`, preserving the original URL segment spelling (for example, `0005`) in `public_message()` (the named payload fields on `InvalidParam` are private outside `core.net.weft`).
 - `ExtractRejection` implements `IntoResponse` and renders both failure variants as HTTP `400 Bad Request`.
 
 ## Custom predicates
@@ -78,13 +78,12 @@ fn even_bucket_rule() -> PathRefinement<Int> {
 
 The extractor passes an owned `T` to `check: fn(T) -> Bool` and returns the original spelling for accepted text captures. Keep `expected` concise and client-safe because it appears in `ExtractRejection.public_message()`.
 
-## Worked server example
+## Worked handler example {#worked-server-example}
 
-This complete example registers a parameterized route on `Router`, validates both `:version` and `:slug` inside a `Handler`, converts any `ExtractRejection` into an HTTP 400 response, and binds the server with `WeftApp`:
+This complete example registers a parameterized route on `Router`, validates all three path parameters (`:version`, `:org_id`, and `:slug`) inside a `Handler`, and converts any `ExtractRejection` into an HTTP 400 response:
 
 ```verum
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{IntoResponse, WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.refined_routes.{
@@ -122,12 +121,9 @@ implement Handler for ArticleHandler {
     }
 }
 
-async fn run_article_server() -> Result<(), Text> {
-    let router = Router.new()
-        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
-
-    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
-    server.serve().await
+fn build_article_router() -> Router {
+    Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler)
 }
 ```
 

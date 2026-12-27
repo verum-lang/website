@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory và ExtractRejection đã được triển khai trong core.net.weft.error; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "a9ba570756024e6a"
+canonicalSha256: "6f129a162fc2cec6"
 slug: "/vi/docs/stdlib/net/weft/error"
 ---
 
@@ -85,10 +85,10 @@ implement WeftErrorCategory {
 
 `WeftErrorCategory` triển khai `Display`, `Debug`, `PartialEq`, `Eq`, `Copy` và `Clone`, nhờ đó các phân loại có thể được định dạng trong nhật ký/số liệu đo đạc và so sánh trực tiếp bằng `==` / `!=`.
 
-Các tầng middleware kiểm tra trực tiếp `category()`:
+Các tầng middleware trong `core.net.proxy.{retry, circuit_breaker}` kiểm tra trực tiếp `category()`:
 
-- `RetryLayer` chỉ thử lại những lỗi có `category().is_retryable()` là `true` (`ErrTransient`, `ErrUpstream`), tránh thử lại lãng phí đối với lỗi máy khách `400`.
-- `CircuitBreakerLayer` chỉ đếm các lỗi có thể thử lại (`ErrTransient`, `ErrUpstream`) và các phản hồi HTTP `502`/`503`/`504` để ngắt cầu dao.
+- `RetryLayer` (`core.net.proxy.retry`) thử lại những lỗi có `category().is_retryable()` là `true` (`ErrTransient`, `ErrUpstream`) cũng như các phản hồi HTTP `502`/`503`/`504` trên các yêu cầu bất biến (idempotent) hoặc có khóa idempotency, tránh thử lại lãng phí đối với lỗi máy khách `400`.
+- `CircuitBreakerLayer` (`core.net.proxy.circuit_breaker`) chỉ đếm các lỗi có thể thử lại (`ErrTransient`, `ErrUpstream`) và các phản hồi HTTP `502`/`503`/`504` để ngắt cầu dao.
 
 ## `WeftError` — lỗi của khung {#wefterror-framework-errors}
 
@@ -125,9 +125,14 @@ public type ExtractRejection is
     | InvalidBody(Text)
     | PayloadTooLarge(Int)
     | MissingContext(Text);
+
+implement ExtractRejection {
+    public fn status(&self) -> StatusCode;
+    public fn public_message(&self) -> Text;
+}
 ```
 
-`ExtractRejection` ánh xạ `PayloadTooLarge` tới HTTP `413` và mọi biến thể còn lại tới HTTP `400`, định dạng chi tiết có cấu trúc thông qua `public_message()`.
+`ExtractRejection` triển khai `IntoResponse` và `Debug`. `status()` ánh xạ `PayloadTooLarge` tới HTTP `413` và mọi biến thể còn lại tới HTTP `400`, định dạng chi tiết có cấu trúc thông qua `public_message()`. Lưu ý rằng các trường định danh của `InvalidParam` (`name`, `value`, `expected`) là riêng tư bên ngoài `core.net.weft`; mã bên ngoài khớp bằng `InvalidParam { .. }` và kiểm tra thông tin chẩn đoán qua `public_message()`.
 
 ## Mẫu lỗi ứng dụng {#application-error-pattern}
 

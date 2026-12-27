@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory 및 ExtractRejection이 core.net.weft.error에 구현되어 있습니다. INVENTORY.md에 하위 모듈별 전용 적합성 행은 존재하지 않습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "a9ba570756024e6a"
+canonicalSha256: "6f129a162fc2cec6"
 slug: "/ko/docs/stdlib/net/weft/error"
 ---
 
@@ -85,10 +85,10 @@ implement WeftErrorCategory {
 
 `WeftErrorCategory`는 `Display`, `Debug`, `PartialEq`, `Eq`, `Copy` 및 `Clone`을 구현하므로, 로그/메트릭에서 포맷하고 `==` / `!=`로 직접 비교할 수 있습니다.
 
-미들웨어 계층은 `category()`를 직접 검사합니다:
+`core.net.proxy.{retry, circuit_breaker}`의 미들웨어 계층은 `category()`를 직접 검사합니다:
 
-- `RetryLayer`는 `category().is_retryable()`이 `true`인 오류(`ErrTransient`, `ErrUpstream`)만 재시도하므로 `400` 클라이언트 오류에 대한 불필요한 재시도를 피합니다.
-- `CircuitBreakerLayer`는 재시도 가능한 오류(`ErrTransient`, `ErrUpstream`)와 HTTP `502`/`503`/`504` 응답만 차단기 트립 계산에 포함합니다.
+- `RetryLayer`(`core.net.proxy.retry`)는 `category().is_retryable()`이 `true`인 오류(`ErrTransient`, `ErrUpstream`)뿐만 아니라 멱등 요청 또는 멱등성 키가 지정된 요청의 HTTP `502`/`503`/`504` 응답도 재시도하므로 `400` 클라이언트 오류에 대한 불필요한 재시도를 피합니다.
+- `CircuitBreakerLayer`(`core.net.proxy.circuit_breaker`)는 재시도 가능한 오류(`ErrTransient`, `ErrUpstream`)와 HTTP `502`/`503`/`504` 응답만 차단기 트립 계산에 포함합니다.
 
 ## `WeftError` — 프레임워크 오류 {#wefterror-framework-errors}
 
@@ -125,9 +125,14 @@ public type ExtractRejection is
     | InvalidBody(Text)
     | PayloadTooLarge(Int)
     | MissingContext(Text);
+
+implement ExtractRejection {
+    public fn status(&self) -> StatusCode;
+    public fn public_message(&self) -> Text;
+}
 ```
 
-`ExtractRejection`은 `PayloadTooLarge`를 HTTP `413`으로, 다른 모든 배리언트를 HTTP `400`으로 매핑하고 `public_message()`를 통해 구조화된 세부 정보를 포매팅합니다.
+`ExtractRejection`은 `IntoResponse`와 `Debug`를 구현합니다. `status()`는 `PayloadTooLarge`를 HTTP `413`으로, 다른 모든 배리언트를 HTTP `400`으로 매핑하고 `public_message()`를 통해 구조화된 세부 정보를 포매팅합니다. `InvalidParam`의 명명된 필드(`name`, `value`, `expected`)는 `core.net.weft` 외부에서 비공개이므로, 외부 호출자는 `InvalidParam { .. }`로 매칭하고 `public_message()`를 통해 진단 정보를 확인합니다.
 
 ## 애플리케이션 오류 패턴 {#application-error-pattern}
 

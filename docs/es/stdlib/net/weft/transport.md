@@ -1,12 +1,12 @@
 ---
 sidebar_position: 9
 title: Transporte — protocolo dúplex de bytes
-description: "WeftTransport — protocolo dúplex de bytes abstracto sobre List<Byte> con lecturas conscientes de cancelación, plazos límite por fase e implementación general para TcpStream."
+description: "WeftTransport — protocolo dúplex de bytes abstracto sobre List<Byte> con lecturas conscientes de cancelación, plazos límite por fase e implementación concreta para TcpStream."
 status: unverified
-status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline y la implementación general para TcpStream residen en core.net.weft.transport; no existe ninguna fila de conformidad dedicada por submódulo en INVENTORY.md."
+status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline y la implementación concreta para TcpStream residen en core.net.weft.transport; no existe ninguna fila de conformidad dedicada por submódulo en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "a1b2b4fa299fa2e2"
+canonicalSha256: "65ea56499762ae98"
 slug: "/es/docs/stdlib/net/weft/transport"
 ---
 
@@ -83,6 +83,7 @@ Junto con `WeftTransport`, `core.net.weft.transport` proporciona primitivas expl
 de sondeo cancelables y conscientes de plazos límite:
 
 ```verum
+// Implementa `Display` y `Debug`.
 public type WeftReadError is
     | Io(IoError)
     | Cancelled(CancellationError)
@@ -91,6 +92,8 @@ public type WeftReadError is
 public fn read_deadline(ms: Int) -> Maybe<Instant>;
 public fn read_deadline_elapsed(deadline: Maybe<Instant>, now: Instant) -> Bool;
 
+// Los cuatro campos son privados; constrúyase mediante `read_until(...)`.
+// Implementa `Future<Output = Result<Int, WeftReadError>>`.
 public type WeftReadFuture<T: WeftTransport> is {
     stream: &mut T,
     buf: &mut List<Byte>,
@@ -122,7 +125,7 @@ la disponibilidad o el vencimiento del plazo límite. `transport_read_cancellabl
 adapta `read_until` con `Maybe.None` a la forma anidada
 `Result<Result<Int, IoError>, CancellationError>`.
 
-## Implementación general para `TcpStream` {#blanket-impl-for-tcpstream}
+## Implementación de `TcpStream` {#blanket-impl-for-tcpstream}
 
 ```verum
 mount core.net.tcp.{TcpStream, Shutdown};
@@ -159,14 +162,14 @@ implement WeftTransport for TcpStream {
 ```
 
 Definir el protocolo separado de `core.net.tcp` permite que `TcpStream` adopte
-`WeftTransport` mediante una implementación general mientras ofrece a los
+`WeftTransport` mediante una implementación concreta mientras ofrece a los
 adaptadores TLS y transportes personalizados un único punto de enlace.
 
 ## Otros implementadores {#other-implementors}
 
 | Tipo | Módulo | Notas |
 |---|---|---|
-| `TcpStream` | `core.net.tcp` | Implementación general en `core.net.weft.transport`. |
+| `TcpStream` | `core.net.tcp` | Implementación concreta en `core.net.weft.transport`. |
 | `TlsTransport` | `core.net.weft.tls` | Expone un `TlsStream` establecido a los ejecutores HTTP y WebSocket. |
 | Transportes personalizados / simulados | Código de usuario o pruebas | Cualquier tipo que implemente `WeftTransport` (como una tubería en memoria para pruebas) funciona con `serve_http1` y `WsSession`. |
 
@@ -183,8 +186,8 @@ vsock y flujos bidireccionales QUIC no están incluidas en `core.net.weft`.
 
 En `read_cancellable`, el `Result<_, CancellationError>` exterior transporta la
 cancelación: cuando el token se dispara, `WeftReadFuture.poll` devuelve
-`WeftReadError.Cancelled(reason)` y `transport_read_cancellable` lo mapea a
-`Result.Err(reason)`. El `Result<Int, IoError>` interior transporta el resultado
+`Poll.Ready(Result.Err(WeftReadError.Cancelled(reason)))` y
+`transport_read_cancellable` lo mapea a `Result.Err(reason)`. El `Result<Int, IoError>` interior transporta el resultado
 normal de lectura: bytes leídos o un error de E/S, indicando `0` EOF / cierre limpio.
 
 Entre sondeos pendientes, `WeftReadFuture` despierta al `Waker` del llamador para

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PathRefinement<T>, các hàm tạo quy tắc và refined_path_int/refined_path_text đã được triển khai trong core.net.weft.refined_routes; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "410390ccd4816bc9"
+canonicalSha256: "709ba59cc3285997"
 slug: "/vi/docs/stdlib/net/weft/refined_routes"
 ---
 
@@ -48,12 +48,12 @@ fn main() {
 ```verum
 public fn refined_path_int(
     req: &WeftRequest,
-    rule: &PathRefinement<Int>,
+    refinement: &PathRefinement<Int>,
 ) -> Result<Int, ExtractRejection>;
 
 public fn refined_path_text(
     req: &WeftRequest,
-    rule: &PathRefinement<Text>,
+    refinement: &PathRefinement<Text>,
 ) -> Result<Text, ExtractRejection>;
 ```
 
@@ -61,7 +61,7 @@ Cả hai trình trích xuất đều mượn `&WeftRequest` và `&PathRefinement
 
 - Đối với đoạn bắt số nguyên như `02`, `refined_path_int` phân tích cú pháp văn bản thập phân và kiểm tra vị từ, trả về `Result.Ok(2)`.
 - Tham số bị thiếu trả về `ExtractRejection.MissingParam(name)`.
-- Cú pháp không phải số nguyên hoặc vị từ thất bại trả về `ExtractRejection.InvalidParam { name, value, expected }`, bảo toàn chính tả phân đoạn URL gốc (ví dụ `0005` trong `public_message()`).
+- Cú pháp không phải số nguyên hoặc vị từ thất bại trả về `ExtractRejection.InvalidParam { .. }`, bảo toàn chính tả phân đoạn URL gốc (ví dụ `0005`) trong `public_message()` (các trường tải có tên trên `InvalidParam` là riêng tư bên ngoài `core.net.weft`).
 - `ExtractRejection` triển khai `IntoResponse` và kết xuất cả hai biến thể thất bại thành HTTP `400 Bad Request`.
 
 ## Vị từ tùy chỉnh {#custom-predicates}
@@ -82,13 +82,12 @@ fn even_bucket_rule() -> PathRefinement<Int> {
 
 Trình trích xuất truyền một `T` thuộc sở hữu cho `check: fn(T) -> Bool` và trả về chính tả gốc đối với các đoạn bắt văn bản được chấp nhận. Hãy giữ `expected` ngắn gọn và an toàn với máy khách vì nó xuất hiện trong `ExtractRejection.public_message()`.
 
-## Ví dụ máy chủ hoàn chỉnh {#worked-server-example}
+## Ví dụ handler hoàn chỉnh {#worked-server-example}
 
-Ví dụ hoàn chỉnh này đăng ký một tuyến đường tham số hóa trên `Router`, kiểm tra cả `:version` và `:slug` bên trong một `Handler`, chuyển đổi mọi `ExtractRejection` thành phản hồi HTTP 400, và gắn kết máy chủ với `WeftApp`:
+Ví dụ hoàn chỉnh này đăng ký một tuyến đường tham số hóa trên `Router`, kiểm tra cả ba tham số đường dẫn (`:version`, `:org_id` và `:slug`) bên trong một `Handler`, và chuyển đổi mọi `ExtractRejection` thành phản hồi HTTP 400:
 
 ```verum
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{IntoResponse, WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.refined_routes.{
@@ -126,12 +125,9 @@ implement Handler for ArticleHandler {
     }
 }
 
-async fn run_article_server() -> Result<(), Text> {
-    let router = Router.new()
-        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
-
-    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
-    server.serve().await
+fn build_article_router() -> Router {
+    Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler)
 }
 ```
 

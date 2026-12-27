@@ -6,7 +6,7 @@ status: unverified
 status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection, serta validator kriptografis JWT-SVID dan X.509-SVID Verum murni (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) diimplementasikan dalam core.net.weft.spiffe; belum ada baris kesesuaian khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "b97439a2c4eb6112"
+canonicalSha256: "871982a9bcd8774c"
 slug: "/id/docs/stdlib/net/weft/spiffe"
 ---
 
@@ -41,6 +41,7 @@ fn main() {
 ## Tipe inti {#core-types}
 
 ```verum
+// Mengimplementasikan `Copy` dan `Clone`.
 public type AuthMode is
     | Jwt
     | Mtls;
@@ -56,9 +57,14 @@ public type TrustBundleProvider is protocol {
     fn jwt_bundle(&self) -> Maybe<JwtBundle>;
     fn reload(&self) -> Result<(), Text>;
 };
+
+implement<P: TrustBundleProvider + Send + Sync + 'static> SpiffeAuthLayer<P> {
+    public fn jwt(provider: P) -> SpiffeAuthLayer<P>;
+    public fn mtls(provider: P) -> SpiffeAuthLayer<P>;
+}
 ```
 
-- `SpiffeAuthLayer.jwt(provider)` dan `SpiffeAuthLayer.mtls(provider)` mengambil kepemilikan satu `TrustBundleProvider` di dalam `Shared<P>`. Membungkus penangan melalui `ServiceBuilder.layer(&auth)` berbagi handle penyedia yang sama sehingga bundel kepercayaan dapat disegarkan di tempat.
+- `SpiffeAuthLayer.jwt(provider)` dan `SpiffeAuthLayer.mtls(provider)` mensyaratkan `P: TrustBundleProvider + Send + Sync + 'static`, mengambil kepemilikan satu penyedia di dalam `Shared<P>` dan membungkus penangan ke dalam `SpiffeAuthHandler<P, H>`. Membungkus penangan melalui `ServiceBuilder.layer(&auth)` berbagi handle penyedia yang sama sehingga bundel kepercayaan dapat disegarkan di tempat.
 - `JwtBundle` dan `X509Bundle` berasal dari `core.security.spiffe.svid`.
 
 ## Validator SVID kriptografis {#cryptographic-svid-validators}
@@ -131,27 +137,32 @@ ketergantungan pada jam.
 | `claims` | `claims(&self) -> &Map<Text, Text>` | Meminjam klaim JWT/SVID yang terverifikasi |
 | `matches` | `matches(&self, pattern: &Text) -> Bool` | Membandingkan `spiffe_id.to_uri()` segmen demi segmen (berpemisah `/`); `*` mencocokkan satu segmen penuh tanpa melintasi `/` |
 
-## Contoh server lengkap {#worked-server-example}
+## Contoh middleware lengkap {#worked-server-example}
 
 ```verum
+mount core.base.protocols.{Send, Sync};
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.response_ext.{resp_text};
 mount core.net.weft.router.{Router};
 mount core.net.weft.service.{ServiceBuilder};
-mount core.net.weft.spiffe.{SpiffeAuthLayer, TrustBundleProvider};
+mount core.net.weft.spiffe.{SpiffeAuthHandler, SpiffeAuthLayer, TrustBundleProvider};
 mount core.security.spiffe.svid.{JwtBundle, X509Bundle};
 
 type StaticBundles is {
-    jwt: Maybe<JwtBundle>,
-    x509: Maybe<X509Bundle>,
+    trust_domain: Text,
+    jwks_json: Text,
 };
 
+implement Send for StaticBundles {}
+implement Sync for StaticBundles {}
+
 implement TrustBundleProvider for StaticBundles {
-    fn x509_bundle(&self) -> Maybe<X509Bundle> { self.x509.clone() }
-    fn jwt_bundle(&self) -> Maybe<JwtBundle> { self.jwt.clone() }
+    fn x509_bundle(&self) -> Maybe<X509Bundle> { Maybe.None }
+    fn jwt_bundle(&self) -> Maybe<JwtBundle> {
+        Maybe.Some(JwtBundle.new(self.trust_domain.clone(), self.jwks_json.clone()))
+    }
     fn reload(&self) -> Result<(), Text> { Result.Ok(()) }
 }
 
@@ -169,17 +180,14 @@ implement Handler for WhoAmIHandler {
     }
 }
 
-async fn run_spiffe_server(bundles: StaticBundles) -> Result<(), Text> {
+fn build_spiffe_app(bundles: StaticBundles) -> SpiffeAuthHandler<StaticBundles, Router> {
     let router = Router.new()
         .route("/whoami", Method.Get, WhoAmIHandler);
 
     let auth = SpiffeAuthLayer.jwt(bundles);
-    let app = ServiceBuilder.new(router)
+    ServiceBuilder.new(router)
         .layer(&auth)
-        .build();
-
-    let server = WeftApp.new(app).bind("127.0.0.1:8443")?;
-    server.serve().await
+        .build()
 }
 ```
 

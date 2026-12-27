@@ -6,7 +6,7 @@ description: "Дротовий формат кожного типу фреймі
 status: unverified
 status_detail: "Кодеки фреймів HTTP/3 і допоміжні засоби типів потоків реалізовані в core.net.h3.{frame, settings}; core-tests/net/h3/frame наразі неперевірений в INVENTORY.md (базові перевірки DATA, GOAWAY та префіксів потоків керування виконуються в core-tests/net/h3)."
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/uk/docs/stdlib/net/http3/frames"
 ---
 
@@ -58,7 +58,7 @@ SETTINGS Frame {
 }
 ```
 
-Зареєстровані ідентифікатори (`core.net.h3.frame` і `core.net.h3.settings`):
+Зареєстровані ідентифікатори в `core.net.h3.frame` (перші три повторно експортуються з `core.net.h3`):
 
 | ID | Константа | Типово | RFC |
 | ---: | --- | ---: | --- |
@@ -68,7 +68,7 @@ SETTINGS Frame {
 | `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (вимк.) | RFC 9220 |
 | `0x33` | `SETTING_H3_DATAGRAM` | `0` (вимк.) | RFC 9297 |
 
-`H3Settings.defaults()` опускає `0x06`. Викличте `with_field_section_limit(n)`, щоб оголосити скінченний ліміт розміру нестиснених заголовків (включно з `0`); значення понад `2⁶² − 1` повертають `H3Error.SettingOutOfRange`. `field_section_limit()` повертає `Maybe.None`, якщо опущено, і `Maybe.Some(n)`, якщо задано. Невідомі ідентифікатори зберігаються в `H3Settings.extras`.
+`H3Settings.defaults()` опускає `0x06`. Викличте `with_field_section_limit(n)`, щоб оголосити скінченний ліміт розміру нестиснених заголовків (включно з `0`); значення понад `2⁶² − 1` повертають `H3Error.SettingOutOfRange`. `field_section_limit()` повертає `Maybe.None`, якщо опущено, і `Maybe.Some(n)`, якщо задано. Невідомі ідентифікатори зберігаються всередині `H3Settings` (його поле `extras` є приватним) і можуть бути переглянуті через `H3Settings.to_entries(&self)`.
 
 Приклад фрейму `SETTINGS` із `qpack_max_table_capacity = 4` та `max_field_section_size = 8`:
 

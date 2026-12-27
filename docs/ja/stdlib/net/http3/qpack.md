@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.http3.qpack セッションアダプタは core-tests/net/http3/qpack において stable です。より細かい core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} スイートは INVENTORY.md において unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "54cc3d11c02879e0"
+canonicalSha256: "94385adefafef7d4"
 slug: "/ja/docs/stdlib/net/http3/qpack"
 ---
 
@@ -22,10 +22,10 @@ QPACK は、HTTP/3 の順不同な QUIC ストリームに合わせて HPACK を
 | `core.net.h3.qpack.dynamic_table` | 参照追跡付き最古優先（oldest-first）追い出しを行うバイト上限付き動的テーブル |
 | `core.net.h3.qpack.integer` | プレフィックス付き整数コーデック（RFC 9204 §4.1.1） |
 | `core.net.h3.qpack.huffman` | 正準 RFC 7541 Appendix B ハフマンエンコーダおよびデコーダ |
-| `core.net.h3.qpack.encoder` | ステートレスおよび動的フィールドセクションエンコーダ |
+| `core.net.h3.qpack.encoder` | ステートレスなフィールドセクションエンコーダ（`encode_field_section`、RIC=0 / Delta Base=0） |
 | `core.net.h3.qpack.decoder` | フィールドセクションデコーダおよび `QpackHeaderField` |
 | `core.net.h3.qpack.instructions` | エンコーダストリームおよびデコーダストリーム命令コーデック |
-| `core.net.h3.qpack.session` | 双方の制御ストリームを協調させる状態付き `QpackSession` |
+| `core.net.h3.qpack.session` | 動的エンコーディング（`encode_stream`）と双方の制御ストリームを協調させる状態付き `QpackSession` |
 
 ## プレフィックス付き整数（§4.1.1） {#prefixed-integers-4-1-1}
 
@@ -62,7 +62,7 @@ else:
 
 ### 動的テーブル（`dynamic_table`） {#dynamic-table-dynamictable}
 
-`DynamicTable.new(max_capacity)` はバイト単位の上限を設定し、アクティブ容量 `0` で開始します。`set_capacity` は `max_capacity` を超える値を `DynamicTableError.CapacityExceedsSettings` で拒否します。各エントリのコストは `name.len() + value.len() + 32` バイトです。追い出しは未参照の最古エントリから順に行われ、未解決のストリーム参照を持つエントリの追い出しは拒否されます。`insert` と `duplicate` は `get_by_absolute` で参照する絶対 `UInt64` インデックスを返します。
+`DynamicTable.new(max_capacity)` はバイト単位の上限を設定し、アクティブ容量 `0` で開始します。`set_capacity` は `max_capacity` を超える値を `DynamicTableError.CapacityExceedsSettings` で拒否します。各エントリのコストは `name.len() + value.len() + 32` バイトです。追い出しは未参照の最古エントリから順に行われ、未解決のストリーム参照を持つエントリの追い出しは拒否されます。`insert` と `duplicate` は割り当てられた絶対インデックスを保持する `Result<UInt64, DynamicTableError>` を返し、`get_by_absolute` で参照します。
 
 ## エンコーダおよびデコーダストリーム命令（§4.3） {#encoder-and-decoder-stream-instructions-4-3}
 
@@ -107,7 +107,7 @@ else:
 
 ## ハフマンコーデック（RFC 7541 Appendix B） {#huffman-codec-rfc-7541-appendix-b}
 
-文字列リテラルは先頭の `H` フラグと 7 ビットプレフィックス付きバイト長を持ちます。エンコーダは生バイト列より厳密に短い場合にのみハフマンエンコーディングを選択します。デコーダは末尾 0〜7 ビットの `1` の EOS パディングを受け入れ、完全な EOS コード、7 ビットを超えるパディング、または切り詰められた符号語を拒否します。
+文字列リテラルの値は先頭の `H` フラグと 7 ビットプレフィックス付きバイト長を持ちます（リテラル名は `001NHxxx` フィールド行では 3 ビット長プレフィックス、`01Hxxxxx` `InsertWithLiteralName` エンコーダ命令では 5 ビットプレフィックスを使用します）。エンコーダは生バイト列より厳密に短い場合にのみハフマンエンコーディングを選択します。デコーダは末尾 0〜7 ビットの `1` の EOS パディングを受け入れ、完全な EOS コード、7 ビットを超えるパディング、または切り詰められた符号語を拒否します。
 
 :::note{title="macOS ネイティブコンパイルに関する注記"}
 インタープリタは 256 バイトのハフマンアルファベット全体を往復変換できます。macOS ネイティブ AOT コンパイルは現在、デコーダの固定サイズ作業配列のローワリング時に停止します。

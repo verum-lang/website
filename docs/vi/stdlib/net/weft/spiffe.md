@@ -6,7 +6,7 @@ status: unverified
 status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection và các trình xác thực mật mã JWT-SVID và X.509-SVID thuần Verum (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) đã được cài đặt trong core.net.weft.spiffe; chưa có hàng tuân thủ riêng trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "b97439a2c4eb6112"
+canonicalSha256: "871982a9bcd8774c"
 slug: "/vi/docs/stdlib/net/weft/spiffe"
 ---
 
@@ -36,6 +36,7 @@ fn main() {
 ## Các kiểu cốt lõi {#core-types}
 
 ```verum
+// Triển khai `Copy` và `Clone`.
 public type AuthMode is
     | Jwt
     | Mtls;
@@ -51,9 +52,14 @@ public type TrustBundleProvider is protocol {
     fn jwt_bundle(&self) -> Maybe<JwtBundle>;
     fn reload(&self) -> Result<(), Text>;
 };
+
+implement<P: TrustBundleProvider + Send + Sync + 'static> SpiffeAuthLayer<P> {
+    public fn jwt(provider: P) -> SpiffeAuthLayer<P>;
+    public fn mtls(provider: P) -> SpiffeAuthLayer<P>;
+}
 ```
 
-- `SpiffeAuthLayer.jwt(provider)` và `SpiffeAuthLayer.mtls(provider)` nhận quyền sở hữu một `TrustBundleProvider` bên trong `Shared<P>`. Việc bọc các handler qua `ServiceBuilder.layer(&auth)` chia sẻ cùng tay cầm nhà cung cấp đó để các gói tin cậy có thể được làm mới tại chỗ.
+- `SpiffeAuthLayer.jwt(provider)` và `SpiffeAuthLayer.mtls(provider)` yêu cầu `P: TrustBundleProvider + Send + Sync + 'static`, nhận quyền sở hữu một nhà cung cấp bên trong `Shared<P>` và bọc các handler thành `SpiffeAuthHandler<P, H>`. Việc bọc các handler qua `ServiceBuilder.layer(&auth)` chia sẻ cùng tay cầm nhà cung cấp đó để các gói tin cậy có thể được làm mới tại chỗ.
 - `JwtBundle` và `X509Bundle` đến từ `core.security.spiffe.svid`.
 
 ## Trình xác thực SVID mật mã {#cryptographic-svid-validators}
@@ -119,27 +125,32 @@ public fn validate_x509_svid_at(cert_pem: &Text, bundle: &X509Bundle, now_unix: 
 | `claims` | `claims(&self) -> &Map<Text, Text>` | Mượn các claim JWT/SVID đã xác minh |
 | `matches` | `matches(&self, pattern: &Text) -> Bool` | So sánh `spiffe_id.to_uri()` theo từng phân đoạn (phân tách bởi `/`); `*` khớp một phân đoạn đầy đủ mà không vượt qua `/` |
 
-## Ví dụ máy chủ hoàn chỉnh {#worked-server-example}
+## Ví dụ middleware hoàn chỉnh {#worked-server-example}
 
 ```verum
+mount core.base.protocols.{Send, Sync};
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.response_ext.{resp_text};
 mount core.net.weft.router.{Router};
 mount core.net.weft.service.{ServiceBuilder};
-mount core.net.weft.spiffe.{SpiffeAuthLayer, TrustBundleProvider};
+mount core.net.weft.spiffe.{SpiffeAuthHandler, SpiffeAuthLayer, TrustBundleProvider};
 mount core.security.spiffe.svid.{JwtBundle, X509Bundle};
 
 type StaticBundles is {
-    jwt: Maybe<JwtBundle>,
-    x509: Maybe<X509Bundle>,
+    trust_domain: Text,
+    jwks_json: Text,
 };
 
+implement Send for StaticBundles {}
+implement Sync for StaticBundles {}
+
 implement TrustBundleProvider for StaticBundles {
-    fn x509_bundle(&self) -> Maybe<X509Bundle> { self.x509.clone() }
-    fn jwt_bundle(&self) -> Maybe<JwtBundle> { self.jwt.clone() }
+    fn x509_bundle(&self) -> Maybe<X509Bundle> { Maybe.None }
+    fn jwt_bundle(&self) -> Maybe<JwtBundle> {
+        Maybe.Some(JwtBundle.new(self.trust_domain.clone(), self.jwks_json.clone()))
+    }
     fn reload(&self) -> Result<(), Text> { Result.Ok(()) }
 }
 
@@ -157,17 +168,14 @@ implement Handler for WhoAmIHandler {
     }
 }
 
-async fn run_spiffe_server(bundles: StaticBundles) -> Result<(), Text> {
+fn build_spiffe_app(bundles: StaticBundles) -> SpiffeAuthHandler<StaticBundles, Router> {
     let router = Router.new()
         .route("/whoami", Method.Get, WhoAmIHandler);
 
     let auth = SpiffeAuthLayer.jwt(bundles);
-    let app = ServiceBuilder.new(router)
+    ServiceBuilder.new(router)
         .layer(&auth)
-        .build();
-
-    let server = WeftApp.new(app).bind("127.0.0.1:8443")?;
-    server.serve().await
+        .build()
 }
 ```
 

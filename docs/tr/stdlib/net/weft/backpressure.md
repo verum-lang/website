@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer ve AdaptiveConcurrencyLayer core.net.weft.{backpressure, adaptive} içinde uygulanmıştır; INVENTORY.md üzerinde alt modüle özgü ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "1553a8bffed1a97d"
+canonicalSha256: "ee57b7fb2ebf74f8"
 slug: "/tr/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -20,10 +20,7 @@ Weft üç eksen boyunca açık, tipli geri basınç uygular:
 | 2. Servis hazır olma durumu ve sınırlı kuyruklar | `core.net.weft.service`, `core.async` | `Service.poll_ready` / afin `Permit` ve sınırlı kanallar |
 | 3. Aktarım akış denetimi | `core.net.{tcp, http2, quic}` | TCP alım pencereleri, HTTP/2 `WINDOW_UPDATE`, QUIC akış/bağlantı kredileri |
 
-`core.net.weft.backpressure` ve `core.net.weft.adaptive` içindeki tüm katmanlar
-`H: Handler` (`H.Error: From<WeftError>`) için `Layer<H>` uygular. Retler,
-`WeftErrorCategory.ErrTransient` taşıyan ve HTTP `503 Service Unavailable`
-olarak işlenen `WeftError.Overloaded` olarak yüzeye çıkar.
+`ConcurrencyLimitLayer`, `RateLimitLayer`, `CoDelLayer`, `WfqLayer` ve `AdaptiveConcurrencyLayer`, `H.Error: From<WeftError>` koşulunu sağlayan `H: Handler` için `Layer<H>` uygular ve fazla trafiği `WeftError.Overloaded` (`WeftErrorCategory.ErrTransient`, HTTP `503 Service Unavailable`) ile reddeder. `LoadShedLayer`, herhangi bir `H: Handler` için (`From<WeftError>` kısıtı olmadan) `Layer<H>` uygular ve kendisi `WeftError.Overloaded` yaymadan `Result.Ok` `503` yanıtlarına bir `retry-after` başlığı damgalar. Her katman `H` türünü karşılık gelen genel işleyici türüne (`ConcurrencyLimitHandler<H>`, `RateLimitHandler<H>`, `LoadShedHandler<H>`, `AdaptiveConcurrencyHandler<H>`, `CoDelHandler<H>`, `WfqHandler<H>`) sarmalar.
 
 ## Hızlı başlangıç {#quick-start}
 
@@ -54,7 +51,7 @@ Bir `core.sync.Semaphore` kullanarak eşzamanlı uçuş halindeki `handle`
 çağrıları üzerinde kesin bir üst sınır uygular:
 
 ```verum
-public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> };
+public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> }; // özel alan
 
 implement ConcurrencyLimitLayer {
     public fn new(max_in_flight: Int) -> ConcurrencyLimitLayer;
@@ -72,7 +69,7 @@ Eşzamanlı istekler arasında paylaşılan kilitsiz atomik belirteç kovası
 hız sınırlayıcısı:
 
 ```verum
-public type RateLimitLayer is { state: Shared<TokenBucket> };
+public type RateLimitLayer is { state: Shared<TokenBucket> }; // özel alan (`TokenBucket` dahilidir)
 
 implement RateLimitLayer {
     public fn new(rate_per_sec: Int, burst: Int) -> RateLimitLayer;
@@ -86,14 +83,17 @@ implement RateLimitLayer {
 
 ## `LoadShedLayer` {#loadshedlayer}
 
-Aşağı akış işleyicileri tarafından yayılan HTTP `503` yanıtlarına bir
-`retry-after` yanıt başlığı (saniye cinsinden) damgalar:
+Aşağı akış işleyicileri tarafından yayılan `Result.Ok` HTTP `503` yanıtlarına bir
+`retry-after` yanıt başlığı (saniye cinsinden) damgalar (`Result.Err` değerleri
+değiştirilmeden geçirilir):
 
 ```verum
-public type LoadShedLayer is { retry_after_seconds: Int };
+public type LoadShedLayer is {
+    public retry_after_seconds: Int,
+};
 
 implement LoadShedLayer {
-    public fn default() -> LoadShedLayer;                    // 1 saniye
+    public fn default() -> LoadShedLayer;                    // özgü yapıcı (1 saniye)
     public fn with_retry_after(seconds: Int) -> LoadShedLayer;
 }
 ```
@@ -124,6 +124,7 @@ genişletir.
 Uygulama katmanı Denetimli Gecikme (Controlled Delay) kabul denetimi:
 
 ```verum
+// Tüm alanlar özeldir (`CoDelState` dahilidir).
 public type CoDelLayer is {
     target_ms:   Int,
     interval_ms: Int,
@@ -137,21 +138,29 @@ implement CoDelLayer {
 }
 ```
 
-- `CoDelHandler`, bekleme süresini milisaniye cinsinden hesaplamak için `x-weft-submitted-at` (`core.net.weft.connection.serve_http1` tarafından damgalanır) başlığını okur.
+- `CoDelHandler`, bekleme süresini milisaniye cinsinden hesaplamak için `x-weft-submitted-at` (`core.net.weft.connection.serve_http1` ve `core.net.weft.http3` tarafından damgalanır) başlığını okur.
 - Her kayan `interval_ms` penceresi boyunca gözlenen en küçük bekleme süresini izler. Pencere minimumu `target_ms` değerini aştığında CoDel düşürme kipine girer ve pencere minimumu `target_ms` değerine veya altına dönene kadar `interval_ms / sqrt(drop_count)` alt doğrusal denetim aralığında istekleri `WeftError.Overloaded` ile reddeder.
 
 ## `WfqLayer` — kiracı adil açık döngüsel dağıtım (deficit round-robin) {#wfqlayer-tenant-fair-deficit-round-robin}
 
 `WfqLayer` kiracılar arasında O(1) açık döngüsel dağıtım kabulü sağlar:
 
-- `WfqLayer.new()` `1000` µs varsayılan kuantum kullanır; `WfqLayer.with_quantum_us(quantum)` pozitif bir kuantum yapılandırır.
-- `register_tenant(name, weight)` birikmiş açık bakiyesini koruyarak bir kiracının pozitif ağırlığını ekler veya günceller.
-- `admit(tenant, cost_us)` `quantum_us * weight` kredisi ekler ve bakiye pozitif `cost_us` değerini karşılıyorsa isteği kabul ederek tek bir atomik CAS güncellemesinde `cost_us` düşer. Pozitif olmayan maliyetler reddedilir.
+```verum
+implement WfqLayer {
+    public fn new() -> WfqLayer;                             // varsayılan kuantum 1000 us
+    public fn with_quantum_us(quantum: Int) -> WfqLayer;
+    public fn register_tenant(&self, name: Text, weight: Int);
+    public fn admit(&self, tenant: &Text, cost_us: Int) -> Bool;
+}
+```
+
+- `register_tenant(name, weight)` sahipli `Text` alır ve birikmiş açık bakiyesini koruyarak bir kiracının pozitif ağırlığını ekler veya günceller.
+- `admit(&tenant, cost_us)` `&Text` ödünç alır, `quantum_us * weight` kredisi ekler ve bakiye pozitif `cost_us` değerini karşılıyorsa isteği kabul ederek tek bir atomik CAS güncellemesinde `cost_us` düşer. Pozitif olmayan maliyetler reddedilir.
 - `WfqHandler`, `x-weft-tenant` (varsayılanı `_default`; hiçbir `_default` yuvası kayıtlı olmadığında pozitif maliyetli kayıtsız kiracılar geçer) ve `x-weft-cost-us` (varsayılanı `quantum_us`) başlıklarını okur, reddedildiğinde `WeftError.Overloaded` döndürür.
 
 ## Bileşim örneği {#composition-example}
 
-Her katmanı `ServiceBuilder.layer` yöntemine **referans olarak** (`&layer`) geçirin:
+Her katmanı `ServiceBuilder.layer` yöntemine **referans olarak** (`&layer`) geçirin. `LoadShedLayer` katmanının `retry-after` başlığını yalnızca `Result.Ok` `503` yanıtlarına damgaladığını unutmayın; `WfqLayer`, `CoDelLayer` veya `AdaptiveConcurrencyLayer` tarafından döndürülen `Result.Err(WeftError.Overloaded)`, önce bir `Response` nesnesine dönüştürülmedikçe `LoadShedHandler` içinden değiştirilmeden geçer:
 
 ```verum
 mount core.net.weft.service.{ServiceBuilder};

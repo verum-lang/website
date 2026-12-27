@@ -6,7 +6,7 @@ status: unverified
 status_detail: "RFC 9218 öncelik ayrıştırma, kodlama ve PRIORITY_UPDATE türleri core.net.h3.priority içinde uygulanmıştır; core-tests/net/h3/priority şu anda INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "16559e767d018f9e"
+canonicalSha256: "b01d457017a6e4df"
 slug: "/tr/docs/stdlib/net/http3/priority"
 ---
 
@@ -35,7 +35,7 @@ aktarım ayrıştırıcısını, kodlayıcıyı, türlendirilmiş `H3Priority` m
 | `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Özel öncelik alanları üzerinde salt okunur erişimciler. |
 | `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Katı zamanlayıcı tercihi (önce daha düşük `u`, sonra artımlı olmayan). |
 | `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | RFC 9218 Structured Field sözlüğünü (`u=0..7`, `i`, `i=?0/?1`) ayrıştırır. |
-| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | En küçük kanonik `Priority` başlık değeri baytlarını kodlar. |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Kanonik `Priority` başlık değeri baytlarını kodlar (`u=<d>`, ayrıca artımlı olduğunda `, i`). |
 | `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Bir istek akışını veya itme kimliğini hedefleyen bir `PRIORITY_UPDATE` yükü oluşturur. |
 | `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Gömülü `field_value` alanını yeniden `H3Priority` değerine çözer. |
 
@@ -75,7 +75,7 @@ fn main() {
 - Atlanan `u` veya `i` anahtarları varsayılan olarak `urgency = 3_u8` ve `incremental = false` olur.
 - `0..=7` dışındaki tek basamaklı aciliyet değerleri (`u=8`, `u=9`) `PriorityParseError.UrgencyOutOfRange(Int)` döndürür.
 - Sıkıştırılmış RFC 9218 alt kümesini (`u=<rakam>`, `i`, `i=?1`, `i=?0`, virgül/boşluk ayırıcıları) destekler; bilinmeyen anahtarlar veya bozuk belirteçler `PriorityParseError.Malformed` döndürür.
-- Weft'in `core.net.weft.h3_priority.PrioritySlot` yapısı (`extract(&req)` / `PrioritySlot.from_header_value(bytes)`), başlık yokken veya ayrıştırma başarısız olduğunda `PrioritySlot.default()` değerine geri döner; `is_explicit()`, `into_h3_priority()` ve `before(&other)` sunar.
+- Weft'in `core.net.weft.h3_priority` modülü `PrioritySlot.from_header_value(bytes)` yanında serbest `extract(&req)` işlevini dışa sunar ve başlık yokken veya ayrıştırma başarısız olduğunda `PrioritySlot.default()` değerine geri döner; `is_explicit()`, `into_h3_priority()` ve `before(&other)` içerir.
 
 ## `PRIORITY_UPDATE` çerçevesi (§7) {#priorityupdate-frame-7}
 
@@ -106,7 +106,8 @@ implement PriorityUpdate {
 HTTP/3'te RFC 7540 bağımlılık ağacı bulunmadığından `core.net.h3.frame`,
 HTTP/2'nin `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`) ayarı için ayrı bir
 sabit ayırmaz; eş tarafından sağlanan herhangi bir `0x09` girdisi
-`H3Settings.extras` içinden geçirilir.
+`H3Settings` içinde korunur (`to_entries(&self)` ile gözlemlenebilir;
+altta yatan `extras` alanı özeldir).
 
 ## Zamanlayıcı entegrasyonu {#scheduler-integration}
 

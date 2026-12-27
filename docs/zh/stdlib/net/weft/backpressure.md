@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、CoDelLayer、WfqLayer 与 AdaptiveConcurrencyLayer 已在 core.net.weft.{backpressure, adaptive} 中实现；INVENTORY.md 中尚无单独的逐子模块一致性状态行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "1553a8bffed1a97d"
+canonicalSha256: "ee57b7fb2ebf74f8"
 slug: "/zh/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -20,7 +20,7 @@ Weft 沿三条轴强制实施显式、类型化的背压控制：
 | 2. 服务就绪度与有界队列 | `core.net.weft.service`、`core.async` | `Service.poll_ready` / 仿射类型 `Permit` 以及有界通道 |
 | 3. 传输层流量控制 | `core.net.{tcp, http2, quic}` | TCP 接收窗口、HTTP/2 `WINDOW_UPDATE`、QUIC 流/连接信用额度 |
 
-`core.net.weft.backpressure` 与 `core.net.weft.adaptive` 中的所有层均为 `H: Handler`（满足 `H.Error: From<WeftError>`）实现了 `Layer<H>`。拒绝响应表现为 `WeftError.Overloaded`，其错误分类为 `WeftErrorCategory.ErrTransient`，并渲染为 HTTP `503 Service Unavailable`。
+`ConcurrencyLimitLayer`、`RateLimitLayer`、`CoDelLayer`、`WfqLayer` 与 `AdaptiveConcurrencyLayer` 为满足 `H.Error: From<WeftError>` 的 `H: Handler` 实现了 `Layer<H>`，并以 `WeftError.Overloaded`（`WeftErrorCategory.ErrTransient`，HTTP `503 Service Unavailable`）拒绝超出限额的流量。`LoadShedLayer` 为任意 `H: Handler`（无需 `From<WeftError>` 约束）实现了 `Layer<H>`，并在 `Result.Ok` 的 `503` 响应上添加 `retry-after` 响应头，自身不会发出 `WeftError.Overloaded`。每一层都会将 `H` 包装为其对应的公开处理器类型（`ConcurrencyLimitHandler<H>`、`RateLimitHandler<H>`、`LoadShedHandler<H>`、`AdaptiveConcurrencyHandler<H>`、`CoDelHandler<H>`、`WfqHandler<H>`）。
 
 ## 快速开始 {#quick-start}
 
@@ -50,7 +50,7 @@ fn main() {
 使用 `core.sync.Semaphore` 对同时处于在途状态的 `handle` 调用实施硬上限：
 
 ```verum
-public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> };
+public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> }; // 私有字段
 
 implement ConcurrencyLimitLayer {
     public fn new(max_in_flight: Int) -> ConcurrencyLimitLayer;
@@ -64,7 +64,7 @@ implement ConcurrencyLimitLayer {
 在并发请求之间共享的无锁原子令牌桶限流器：
 
 ```verum
-public type RateLimitLayer is { state: Shared<TokenBucket> };
+public type RateLimitLayer is { state: Shared<TokenBucket> }; // 私有字段（`TokenBucket` 为内部类型）
 
 implement RateLimitLayer {
     public fn new(rate_per_sec: Int, burst: Int) -> RateLimitLayer;
@@ -78,13 +78,15 @@ implement RateLimitLayer {
 
 ## `LoadShedLayer` {#loadshedlayer}
 
-在下游处理器返回的 HTTP `503` 响应上打上 `retry-after` 响应头（单位为秒）：
+在下游处理器返回的 `Result.Ok` HTTP `503` 响应上打上 `retry-after` 响应头（单位为秒；`Result.Err` 值原样透传）：
 
 ```verum
-public type LoadShedLayer is { retry_after_seconds: Int };
+public type LoadShedLayer is {
+    public retry_after_seconds: Int,
+};
 
 implement LoadShedLayer {
-    public fn default() -> LoadShedLayer;                    // 1 秒
+    public fn default() -> LoadShedLayer;                    // 固有构造器（1 秒）
     public fn with_retry_after(seconds: Int) -> LoadShedLayer;
 }
 ```
@@ -111,6 +113,7 @@ implement AdaptiveConcurrencyLayer {
 应用层受控延迟（Controlled Delay）准入控制：
 
 ```verum
+// 所有字段均为私有（`CoDelState` 为内部类型）。
 public type CoDelLayer is {
     target_ms:   Int,
     interval_ms: Int,
@@ -124,21 +127,29 @@ implement CoDelLayer {
 }
 ```
 
-- `CoDelHandler` 读取 `x-weft-submitted-at`（由 `core.net.weft.connection.serve_http1` 标记）以计算毫秒级的驻留时间。
+- `CoDelHandler` 读取 `x-weft-submitted-at`（由 `core.net.weft.connection.serve_http1` 与 `core.net.weft.http3` 标记）以计算毫秒级的驻留时间。
 - 在每个滑动的 `interval_ms` 窗口内追踪观测到的最小驻留时间。当窗口最小值超过 `target_ms` 时，CoDel 进入丢弃模式，并按亚线性控制间隔 `interval_ms / sqrt(drop_count)` 使用 `WeftError.Overloaded` 拒绝请求，直到窗口最小值回落至 `target_ms` 或以下。
 
 ## `WfqLayer` — 租户公平赤字轮询（Deficit Round-Robin） {#wfqlayer-tenant-fair-deficit-round-robin}
 
 `WfqLayer` 在多租户之间提供 $O(1)$ 的赤字轮询准入控制：
 
-- `WfqLayer.new()` 使用 `1000` µs 默认配额；`WfqLayer.with_quantum_us(quantum)` 配置正整数配额。
-- `register_tenant(name, weight)` 添加或更新租户的正权重，同时保留其累计赤字余额。
-- `admit(tenant, cost_us)` 记入 `quantum_us * weight`，若余额足以覆盖正的 `cost_us`，则在单次原子 CAS 更新中扣除 `cost_us` 并准入请求。非正数开销会被拒绝。
+```verum
+implement WfqLayer {
+    public fn new() -> WfqLayer;                             // 默认配额 1000 us
+    public fn with_quantum_us(quantum: Int) -> WfqLayer;
+    public fn register_tenant(&self, name: Text, weight: Int);
+    public fn admit(&self, tenant: &Text, cost_us: Int) -> Bool;
+}
+```
+
+- `register_tenant(name, weight)` 接收拥有所有权的 `Text`，添加或更新租户的正权重，同时保留其累计赤字余额。
+- `admit(&tenant, cost_us)` 借用 `&Text`，记入 `quantum_us * weight`，若余额足以覆盖正的 `cost_us`，则在单次原子 CAS 更新中扣除 `cost_us` 并准入请求。非正数开销会被拒绝。
 - `WfqHandler` 读取 `x-weft-tenant`（默认为 `_default`；若未注册 `_default` 槽位，具有正开销的未注册租户直接放行）与 `x-weft-cost-us`（默认为 `quantum_us`），拒绝时返回 `WeftError.Overloaded`。
 
 ## 组合示例 {#composition-example}
 
-将每一层**按引用**（`&layer`）传给 `ServiceBuilder.layer`：
+将每一层**按引用**（`&layer`）传给 `ServiceBuilder.layer`。请注意，`LoadShedLayer` 仅会在 `Result.Ok` 的 `503` 响应上打上 `retry-after` 响应头；除非先渲染为 `Response`，否则由 `WfqLayer`、`CoDelLayer` 或 `AdaptiveConcurrencyLayer` 返回的 `Result.Err(WeftError.Overloaded)` 会原样穿过 `LoadShedHandler`：
 
 ```verum
 mount core.net.weft.service.{ServiceBuilder};

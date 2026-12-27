@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer, dan AdaptiveConcurrencyLayer diimplementasikan dalam core.net.weft.{backpressure, adaptive}; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "1553a8bffed1a97d"
+canonicalSha256: "ee57b7fb2ebf74f8"
 slug: "/id/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -20,11 +20,7 @@ Weft menegakkan tekanan balik yang eksplisit dan bertipe di tiga sumbu:
 | 2. Kesiapan layanan & antrean terbatas | `core.net.weft.service`, `core.async` | `Service.poll_ready` / `Permit` affine dan kanal terbatas |
 | 3. Kontrol aliran transpor | `core.net.{tcp, http2, quic}` | Jendela terima TCP, `WINDOW_UPDATE` HTTP/2, kredit stream/koneksi QUIC |
 
-Semua lapisan di `core.net.weft.backpressure` dan `core.net.weft.adaptive`
-mengimplementasikan `Layer<H>` untuk `H: Handler` (dengan
-`H.Error: From<WeftError>`). Penolakan muncul sebagai `WeftError.Overloaded`,
-yang membawa `WeftErrorCategory.ErrTransient` dan dirender sebagai HTTP
-`503 Service Unavailable`.
+`ConcurrencyLimitLayer`, `RateLimitLayer`, `CoDelLayer`, `WfqLayer`, dan `AdaptiveConcurrencyLayer` mengimplementasikan `Layer<H>` untuk `H: Handler` dengan `H.Error: From<WeftError>`, menolak lalu lintas berlebih dengan `WeftError.Overloaded` (`WeftErrorCategory.ErrTransient`, HTTP `503 Service Unavailable`). `LoadShedLayer` mengimplementasikan `Layer<H>` untuk sembarang `H: Handler` (tanpa batasan `From<WeftError>`) dan membubuhkan header `retry-after` pada respons `Result.Ok` `503` tanpa memancarkan `WeftError.Overloaded` itu sendiri. Setiap lapisan membungkus `H` ke dalam tipe penangan publiknya masing-masing (`ConcurrencyLimitHandler<H>`, `RateLimitHandler<H>`, `LoadShedHandler<H>`, `AdaptiveConcurrencyHandler<H>`, `CoDelHandler<H>`, `WfqHandler<H>`).
 
 ## Mulai cepat {#quick-start}
 
@@ -55,7 +51,7 @@ Menegakkan batas keras atas pemanggilan `handle` yang berjalan bersamaan
 menggunakan `core.sync.Semaphore`:
 
 ```verum
-public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> };
+public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> }; // bidang privat
 
 implement ConcurrencyLimitLayer {
     public fn new(max_in_flight: Int) -> ConcurrencyLimitLayer;
@@ -73,7 +69,7 @@ Pembatas laju bucket-token atomik bebas-kunci yang dibagikan di seluruh
 permintaan konkuren:
 
 ```verum
-public type RateLimitLayer is { state: Shared<TokenBucket> };
+public type RateLimitLayer is { state: Shared<TokenBucket> }; // bidang privat (`TokenBucket` bersifat internal)
 
 implement RateLimitLayer {
     public fn new(rate_per_sec: Int, burst: Int) -> RateLimitLayer;
@@ -88,13 +84,16 @@ implement RateLimitLayer {
 ## `LoadShedLayer` {#loadshedlayer}
 
 Membubuhkan header respons `retry-after` (dalam detik) pada respons HTTP `503`
-yang dipancarkan oleh penangan hilir:
+`Result.Ok` yang dipancarkan oleh penangan hilir (nilai `Result.Err` diteruskan
+tanpa perubahan):
 
 ```verum
-public type LoadShedLayer is { retry_after_seconds: Int };
+public type LoadShedLayer is {
+    public retry_after_seconds: Int,
+};
 
 implement LoadShedLayer {
-    public fn default() -> LoadShedLayer;                    // 1 detik
+    public fn default() -> LoadShedLayer;                    // konstruktor inheren (1 detik)
     public fn with_retry_after(seconds: Int) -> LoadShedLayer;
 }
 ```
@@ -125,6 +124,7 @@ Melacak RTT minimum teramati terhadap RTT saat ini: ketika latensi naik
 Kontrol admisi Controlled Delay lapisan-aplikasi:
 
 ```verum
+// Semua bidang bersifat privat (`CoDelState` bersifat internal).
 public type CoDelLayer is {
     target_ms:   Int,
     interval_ms: Int,
@@ -138,22 +138,34 @@ implement CoDelLayer {
 }
 ```
 
-- `CoDelHandler` membaca `x-weft-submitted-at` (dibubuhkan oleh `core.net.weft.connection.serve_http1`) untuk menghitung waktu tinggal dalam milidetik.
+- `CoDelHandler` membaca `x-weft-submitted-at` (dibubuhkan oleh `core.net.weft.connection.serve_http1` dan `core.net.weft.http3`) untuk menghitung waktu tinggal dalam milidetik.
 - Melacak waktu tinggal minimum yang diamati pada setiap jendela geser `interval_ms`. Ketika minimum jendela melampaui `target_ms`, CoDel masuk ke mode pembuangan (dropping) dan menolak permintaan dengan `WeftError.Overloaded` pada selang kendali sub-linear `interval_ms / sqrt(drop_count)` hingga minimum jendela kembali ke atau di bawah `target_ms`.
 
 ## `WfqLayer` — deficit round-robin yang adil bagi penyewa {#wfqlayer-tenant-fair-deficit-round-robin}
 
 `WfqLayer` menyediakan admisi deficit-round-robin O(1) lintas penyewa:
 
-- `WfqLayer.new()` menggunakan kuanta bawaan `1000` µs; `WfqLayer.with_quantum_us(quantum)` mengonfigurasi kuanta positif.
-- `register_tenant(name, weight)` menambahkan atau memperbarui bobot positif penyewa sambil mempertahankan saldo defisit terakumulasinya.
-- `admit(tenant, cost_us)` mengkreditkan `quantum_us * weight` dan menerima permintaan jika saldo mencukupi `cost_us` positif, memotong `cost_us` dalam satu pembaruan CAS atomik. Biaya non-positif ditolak.
+```verum
+implement WfqLayer {
+    public fn new() -> WfqLayer;                             // kuanta bawaan 1000 us
+    public fn with_quantum_us(quantum: Int) -> WfqLayer;
+    public fn register_tenant(&self, name: Text, weight: Int);
+    public fn admit(&self, tenant: &Text, cost_us: Int) -> Bool;
+}
+```
+
+- `register_tenant(name, weight)` menerima `Text` yang dimiliki dan menambahkan atau memperbarui bobot positif penyewa sambil mempertahankan saldo defisit terakumulasinya.
+- `admit(&tenant, cost_us)` meminjam `&Text`, mengkreditkan `quantum_us * weight`, dan menerima permintaan jika saldo mencukupi `cost_us` positif, memotong `cost_us` dalam satu pembaruan CAS atomik. Biaya non-positif ditolak.
 - `WfqHandler` membaca `x-weft-tenant` (bawaan ke `_default`; penyewa tak terdaftar dengan biaya positif lolos bila tidak ada slot `_default` terdaftar) dan `x-weft-cost-us` (bawaan ke `quantum_us`), mengembalikan `WeftError.Overloaded` saat ditolak.
 
 ## Contoh komposisi {#composition-example}
 
 Teruskan setiap lapisan **berdasarkan referensi** (`&layer`) ke
-`ServiceBuilder.layer`:
+`ServiceBuilder.layer`. Perhatikan bahwa `LoadShedLayer` hanya membubuhkan
+`retry-after` pada respons `Result.Ok` `503`; `Result.Err(WeftError.Overloaded)`
+yang dikembalikan oleh `WfqLayer`, `CoDelLayer`, atau `AdaptiveConcurrencyLayer`
+diteruskan melalui `LoadShedHandler` tanpa perubahan kecuali dirender menjadi
+`Response` terlebih dahulu:
 
 ```verum
 mount core.net.weft.service.{ServiceBuilder};

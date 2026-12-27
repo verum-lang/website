@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation, dan kodek bingkai push telah diimplementasikan di core.net.h3.{push, frame}; core-tests/net/h3/push saat ini belum terverifikasi di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "4a2f3bf13a99be67"
+canonicalSha256: "ceb39deec9aa4e31"
 slug: "/id/docs/stdlib/net/http3/server-push"
 ---
 
@@ -41,7 +41,7 @@ CANCEL_PUSH(id) -------->                           // tolak push yang tertunda
 
 | Simbol | Tanda tangan / Peran | Perilaku |
 |---|---|---|
-| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Bita prefiks aliran push searah (RFC 9114 §4.6). |
+| `PUSH_STREAM_TYPE` | `UInt8 = 0x01_u8` | Bita prefiks aliran push searah (RFC 9114 §6.2.2; `Byte` mengaliaskan `UInt8`). |
 | `PushEmitter.new()` | `() -> PushEmitter` | Membuat emiter tanpa anggaran push hingga `grant(...)` dipanggil. |
 | `emitter.grant(max_id)` | `(&mut self, UInt64)` | Menaikkan batas atas inklusif `MAX_PUSH_ID` (tidak pernah menurunkan pemberian yang ada). |
 | `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Mengalokasikan ID push berikutnya dalam anggaran atau mengembalikan `BudgetExhausted` / `ClientGoneAway`. |
@@ -81,7 +81,7 @@ fn main() {
 
 - Catat pembatalan klien dengan `mark_cancelled(push_id)` dan uji dengan `is_cancelled(push_id)` sebelum membuka aliran push.
 - Catat batas `GOAWAY` klien dengan `mark_client_goneaway(max_push_id)` sehingga pemesanan berikutnya pada atau di atas `max_push_id` mengembalikan `PushError.ClientGoneAway`. `PushError.AlreadyCancelled(UInt64)` tersedia untuk penegakan pembatalan lapisan integrasi.
-- `PushEmitter` melacak anggaran push, pembatalan, dan batas atas `GOAWAY` secara lokal; `H3Connection` memproses `MAX_PUSH_ID` dan `CANCEL_PUSH` pada aliran kendali sementara pembukaan dan penulisan aliran searah push ujung-ke-ujung digerakkan oleh lapisan integrasi server.
+- `PushEmitter` melacak anggaran push, pembatalan, dan batas atas `GOAWAY` secara lokal; `H3Connection.on_control_frame` saat ini menerima `MAX_PUSH_ID` dan `CANCEL_PUSH` sebagai no-op tanpa memperbarui status push, sehingga pengkabelan `PushEmitter` serta pembukaan/penulisan aliran searah push ujung-ke-ujung ditangani oleh lapisan integrasi server.
 
 ## Pembingkaian kawat {#wire-framing}
 

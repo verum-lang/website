@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Análise e codificação de prioridade RFC 9218 e tipos PRIORITY_UPDATE estão implementados em core.net.h3.priority; core-tests/net/h3/priority está atualmente não verificado em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "16559e767d018f9e"
+canonicalSha256: "b01d457017a6e4df"
 slug: "/pt-br/docs/stdlib/net/http3/priority"
 ---
 
@@ -38,7 +38,7 @@ estruturas de dados de quadros `PRIORITY_UPDATE`.
 | `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Acessores somente leitura sobre os campos privados de prioridade. |
 | `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Preferência estrita do escalonador (`u` menor primeiro, depois não incremental). |
 | `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Analisa dicionário de Campo Estruturado RFC 9218 (`u=0..7`, `i`, `i=?0/?1`). |
-| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Codifica os bytes mínimos canônicos do valor do cabeçalho `Priority`. |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Codifica os bytes canônicos do valor do cabeçalho `Priority` (`u=<d>`, além de `, i` quando incremental). |
 | `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Constrói uma carga útil `PRIORITY_UPDATE` direcionada a um stream de requisição ou ID de push. |
 | `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Decodifica o `field_value` embutido de volta para `H3Priority`. |
 
@@ -78,7 +78,7 @@ fn main() {
 - Chaves `u` ou `i` omitidas assumem os padrões `urgency = 3_u8` e `incremental = false`.
 - Valores de urgência de um dígito fora de `0..=7` (`u=8`, `u=9`) retornam `PriorityParseError.UrgencyOutOfRange(Int)`.
 - Suporta o subconjunto compacto da RFC 9218 (`u=<digit>`, `i`, `i=?1`, `i=?0`, separadores de vírgula/espaço em branco); chaves desconhecidas ou tokens malformados retornam `PriorityParseError.Malformed`.
-- `core.net.weft.h3_priority.PrioritySlot` do Weft (`extract(&req)` / `PrioritySlot.from_header_value(bytes)`) recorre a `PrioritySlot.default()` sempre que o cabeçalho estiver ausente ou falhar na análise, expondo `is_explicit()`, `into_h3_priority()` e `before(&other)`.
+- `core.net.weft.h3_priority` do Weft expõe a função livre `extract(&req)` ao lado de `PrioritySlot.from_header_value(bytes)`, recorrendo a `PrioritySlot.default()` sempre que o cabeçalho estiver ausente ou falhar na análise, com `is_explicit()`, `into_h3_priority()` e `before(&other)`.
 
 ## Quadro `PRIORITY_UPDATE` (§7) {#priorityupdate-frame-7}
 
@@ -108,8 +108,9 @@ implement PriorityUpdate {
 
 O HTTP/3 não possui árvore de dependência RFC 7540, portanto `core.net.h3.frame`
 não reserva uma constante dedicada para `SETTINGS_NO_RFC7540_PRIORITIES`
-(`0x09`) do HTTP/2; qualquer entrada `0x09` fornecida pelo par passa por
-`H3Settings.extras`.
+(`0x09`) do HTTP/2; qualquer entrada `0x09` fornecida pelo par é preservada
+dentro de `H3Settings` (observável via `to_entries(&self)`; o campo subjacente
+`extras` é privado).
 
 ## Integração com o escalonador {#scheduler-integration}
 

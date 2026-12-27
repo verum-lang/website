@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/3 프레임 코덱과 스트림 타입 헬퍼는 core.net.h3.{frame, settings}에 구현되어 있습니다. core-tests/net/h3/frame은 현재 INVENTORY.md에서 미검증 상태입니다(기본 DATA, GOAWAY 및 제어 스트림 접두사 검사는 core-tests/net/h3에서 실행됨)."
 locale: "ko"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/ko/docs/stdlib/net/http3/frames"
 ---
 
@@ -58,7 +58,7 @@ SETTINGS Frame {
 }
 ```
 
-등록된 식별자(`core.net.h3.frame` 및 `core.net.h3.settings`):
+`core.net.h3.frame`에 등록된 식별자(처음 세 개는 `core.net.h3`에서 재내보내기됨):
 
 | ID | 상수 | 기본값 | RFC |
 | ---: | --- | ---: | --- |
@@ -68,7 +68,7 @@ SETTINGS Frame {
 | `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (꺼짐) | RFC 9220 |
 | `0x33` | `SETTING_H3_DATAGRAM` | `0` (꺼짐) | RFC 9297 |
 
-`H3Settings.defaults()`는 `0x06`을 생략합니다. 유한한 비압축 헤더 크기 제한(`0` 포함)을 알리려면 `with_field_section_limit(n)`을 호출하십시오. `2⁶² − 1`을 초과하는 값은 `H3Error.SettingOutOfRange`를 반환합니다. `field_section_limit()`은 생략 시 `Maybe.None`, 제공 시 `Maybe.Some(n)`을 반환합니다. 알 수 없는 식별자는 `H3Settings.extras`에 보존됩니다.
+`H3Settings.defaults()`는 `0x06`을 생략합니다. 유한한 비압축 헤더 크기 제한(`0` 포함)을 알리려면 `with_field_section_limit(n)`을 호출하십시오. `2⁶² − 1`을 초과하는 값은 `H3Error.SettingOutOfRange`를 반환합니다. `field_section_limit()`은 생략 시 `Maybe.None`, 제공 시 `Maybe.Some(n)`을 반환합니다. 알 수 없는 식별자는 `H3Settings` 내부에 보존되며(`extras` 필드는 비공개임), `H3Settings.to_entries(&self)`를 통해 검사할 수 있습니다.
 
 `qpack_max_table_capacity = 4`와 `max_field_section_size = 8`을 가진 `SETTINGS` 프레임 예제:
 

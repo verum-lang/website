@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation et les codecs de trames de push sont implémentés dans core.net.h3.{push, frame} ; core-tests/net/h3/push est actuellement non vérifié dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "4a2f3bf13a99be67"
+canonicalSha256: "ceb39deec9aa4e31"
 slug: "/fr/docs/stdlib/net/http3/server-push"
 ---
 
@@ -39,7 +39,7 @@ CANCEL_PUSH(id) -------->                           // rejette un push en cours
 
 | Symbole | Signature / Rôle | Comportement |
 |---|---|---|
-| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Octet préfixe de flux unidirectionnel de push (RFC 9114 §4.6). |
+| `PUSH_STREAM_TYPE` | `UInt8 = 0x01_u8` | Octet préfixe de flux unidirectionnel de push (RFC 9114 §6.2.2 ; `Byte` est un alias de `UInt8`). |
 | `PushEmitter.new()` | `() -> PushEmitter` | Crée un émetteur sans budget de push jusqu’à l’appel à `grant(...)`. |
 | `emitter.grant(max_id)` | `(&mut self, UInt64)` | Relève le plafond inclusif `MAX_PUSH_ID` (n’abaisse jamais une autorisation existante). |
 | `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Alloue le prochain identifiant de push dans le budget ou renvoie `BudgetExhausted` / `ClientGoneAway`. |
@@ -91,10 +91,11 @@ fn main() {
   `PushError.AlreadyCancelled(UInt64)` est disponible pour l'application des
   annulations dans la couche d'intégration.
 - `PushEmitter` suit localement les budgets de push, les annulations et les
-  plafonds `GOAWAY` ; `H3Connection` traite `MAX_PUSH_ID` et `CANCEL_PUSH` sur
-  le flux de contrôle tandis que l'ouverture et l'écriture des flux
-  unidirectionnels de push de bout en bout sont pilotées par la couche
-  d'intégration serveur.
+  plafonds `GOAWAY` ; `H3Connection.on_control_frame` accepte actuellement
+  `MAX_PUSH_ID` et `CANCEL_PUSH` sans effet (no-ops) sans mettre à jour l'état
+  de push, de sorte que le raccordement de `PushEmitter` ainsi que l'ouverture
+  et l'écriture des flux unidirectionnels de push de bout en bout sont gérés
+  par la couche d'intégration serveur.
 
 ## Cadrage sur le fil {#wire-framing}
 

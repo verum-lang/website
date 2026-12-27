@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer 및 AdaptiveConcurrencyLayer가 core.net.weft.{backpressure, adaptive}에 구현되어 있으며, INVENTORY.md에 하위 모듈별 전용 적합성 행은 아직 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "1553a8bffed1a97d"
+canonicalSha256: "ee57b7fb2ebf74f8"
 slug: "/ko/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -20,10 +20,7 @@ Weft는 세 가지 축 전반에 걸쳐 명시적이고 타입이 지정된 백�
 | 2. 서비스 준비 상태 및 유계 큐 | `core.net.weft.service`, `core.async` | `Service.poll_ready` / 아핀 `Permit` 및 유계 채널 |
 | 3. 전송 흐름 제어 | `core.net.{tcp, http2, quic}` | TCP 수신 윈도우, HTTP/2 `WINDOW_UPDATE`, QUIC 스트림/연결 크레딧 |
 
-`core.net.weft.backpressure`와 `core.net.weft.adaptive`의 모든 계층은
-`H: Handler` (`H.Error: From<WeftError>`)에 대해 `Layer<H>`를 구현합니다. 거부는
-`WeftErrorCategory.ErrTransient`를 지니고 HTTP `503 Service Unavailable`로 렌더링되는
-`WeftError.Overloaded`로 표면화됩니다.
+`ConcurrencyLimitLayer`, `RateLimitLayer`, `CoDelLayer`, `WfqLayer` 및 `AdaptiveConcurrencyLayer`는 `H.Error: From<WeftError>`인 `H: Handler`에 대해 `Layer<H>`를 구현하며, 초과 트래픽을 `WeftError.Overloaded`(`WeftErrorCategory.ErrTransient`, HTTP `503 Service Unavailable`)로 거부합니다. `LoadShedLayer`는 모든 `H: Handler`(`From<WeftError>` 바운드 없음)에 대해 `Layer<H>`를 구현하며, 직접 `WeftError.Overloaded`를 방출하지 않고 `Result.Ok` `503` 응답에 `retry-after` 헤더를 기록합니다. 각 계층은 `H`를 대응하는 공개 핸들러 타입(`ConcurrencyLimitHandler<H>`, `RateLimitHandler<H>`, `LoadShedHandler<H>`, `AdaptiveConcurrencyHandler<H>`, `CoDelHandler<H>`, `WfqHandler<H>`)으로 감쌉니다.
 
 ## 빠른 시작 {#quick-start}
 
@@ -53,7 +50,7 @@ fn main() {
 `core.sync.Semaphore`를 사용하여 동시 진행 중인 `handle` 호출 수에 엄격한 상한을 적용합니다:
 
 ```verum
-public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> };
+public type ConcurrencyLimitLayer is { permits: Shared<Semaphore> }; // 비공개 필드
 
 implement ConcurrencyLimitLayer {
     public fn new(max_in_flight: Int) -> ConcurrencyLimitLayer;
@@ -69,7 +66,7 @@ implement ConcurrencyLimitLayer {
 동시 요청 간에 공유되는 잠금 없는(lock-free) 원자적 토큰 버킷 속도 제한기입니다:
 
 ```verum
-public type RateLimitLayer is { state: Shared<TokenBucket> };
+public type RateLimitLayer is { state: Shared<TokenBucket> }; // 비공개 필드 (`TokenBucket`은 내부 타입)
 
 implement RateLimitLayer {
     public fn new(rate_per_sec: Int, burst: Int) -> RateLimitLayer;
@@ -83,13 +80,15 @@ implement RateLimitLayer {
 
 ## `LoadShedLayer` {#loadshedlayer}
 
-다운스트림 핸들러가 방출한 HTTP `503` 응답에 `retry-after` 응답 헤더(초 단위)를 기록합니다:
+다운스트림 핸들러가 방출한 `Result.Ok` HTTP `503` 응답에 `retry-after` 응답 헤더(초 단위)를 기록합니다(`Result.Err` 값은 변경 없이 통과합니다):
 
 ```verum
-public type LoadShedLayer is { retry_after_seconds: Int };
+public type LoadShedLayer is {
+    public retry_after_seconds: Int,
+};
 
 implement LoadShedLayer {
-    public fn default() -> LoadShedLayer;                    // 1초
+    public fn default() -> LoadShedLayer;                    // 고유 생성자 (1초)
     public fn with_retry_after(seconds: Int) -> LoadShedLayer;
 }
 ```
@@ -117,6 +116,7 @@ implement AdaptiveConcurrencyLayer {
 애플리케이션 계층 Controlled Delay 수락 제어입니다:
 
 ```verum
+// 모든 필드는 비공개입니다 (`CoDelState`는 내부 타입).
 public type CoDelLayer is {
     target_ms:   Int,
     interval_ms: Int,
@@ -130,21 +130,29 @@ implement CoDelLayer {
 }
 ```
 
-- `CoDelHandler`는 `x-weft-submitted-at`(`core.net.weft.connection.serve_http1`이 기록)를 읽어 밀리초 단위 체류 시간을 계산합니다.
+- `CoDelHandler`는 `x-weft-submitted-at`(`core.net.weft.connection.serve_http1` 및 `core.net.weft.http3`이 기록)을 읽어 밀리초 단위 체류 시간을 계산합니다.
 - 각 슬라이딩 `interval_ms` 윈도우 동안 관측된 최소 체류 시간을 추적합니다. 윈도우 최솟값이 `target_ms`를 초과하면 CoDel은 드롭 모드로 진입하여 윈도우 최솟값이 `target_ms` 이하로 돌아올 때까지 준선형 제어 간격 `interval_ms / sqrt(drop_count)`로 `WeftError.Overloaded`를 반환하며 요청을 거부합니다.
 
 ## `WfqLayer` — 테넌트 공정 적자 라운드 로빈 {#wfqlayer-tenant-fair-deficit-round-robin}
 
 `WfqLayer`는 테넌트 전반에 걸쳐 O(1) 적자 라운드 로빈(deficit round-robin) 수락 제어를 제공합니다:
 
-- `WfqLayer.new()`는 `1000` µs 기본 퀀텀을 사용하며, `WfqLayer.with_quantum_us(quantum)`은 양의 퀀텀을 구성합니다.
-- `register_tenant(name, weight)`는 누적 적자 잔액을 유지하면서 테넌트의 양의 가중치를 추가하거나 갱신합니다.
-- `admit(tenant, cost_us)`는 `quantum_us * weight`를 적립하고 잔액이 양의 `cost_us`를 충당하면 요청을 수락하며 단일 원자적 CAS 갱신으로 `cost_us`를 차감합니다. 양수가 아닌 비용은 거부됩니다.
+```verum
+implement WfqLayer {
+    public fn new() -> WfqLayer;                             // 기본 퀀텀 1000 us
+    public fn with_quantum_us(quantum: Int) -> WfqLayer;
+    public fn register_tenant(&self, name: Text, weight: Int);
+    public fn admit(&self, tenant: &Text, cost_us: Int) -> Bool;
+}
+```
+
+- `register_tenant(name, weight)`는 소유된 `Text`를 받아 누적 적자 잔액을 유지하면서 테넌트의 양의 가중치를 추가하거나 갱신합니다.
+- `admit(&tenant, cost_us)`는 `&Text`를 빌려 `quantum_us * weight`를 적립하고 잔액이 양의 `cost_us`를 충당하면 요청을 수락하며 단일 원자적 CAS 갱신으로 `cost_us`를 차감합니다. 양수가 아닌 비용은 거부됩니다.
 - `WfqHandler`는 `x-weft-tenant`(기본값 `_default`; `_default` 슬롯이 등록되지 않은 경우 양의 비용을 가진 미등록 테넌트는 통과)와 `x-weft-cost-us`(기본값 `quantum_us`)를 읽고, 거부 시 `WeftError.Overloaded`를 반환합니다.
 
 ## 합성 예제 {#composition-example}
 
-각 계층을 `ServiceBuilder.layer`에 **참조로**(`&layer`) 전달하십시오:
+각 계층을 `ServiceBuilder.layer`에 **참조로**(`&layer`) 전달하십시오. `LoadShedLayer`는 `Result.Ok` `503` 응답에만 `retry-after`를 기록하며, `WfqLayer`, `CoDelLayer` 또는 `AdaptiveConcurrencyLayer`가 반환한 `Result.Err(WeftError.Overloaded)`는 먼저 `Response`로 렌더링하지 않으면 `LoadShedHandler`를 변경 없이 통과한다는 점에 유의하십시오:
 
 ```verum
 mount core.net.weft.service.{ServiceBuilder};

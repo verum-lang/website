@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PathRefinement<T>, kural fabrikaları ve refined_path_int/refined_path_text core.net.weft.refined_routes içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "410390ccd4816bc9"
+canonicalSha256: "709ba59cc3285997"
 slug: "/tr/docs/stdlib/net/weft/refined_routes"
 ---
 
@@ -51,12 +51,12 @@ fn main() {
 ```verum
 public fn refined_path_int(
     req: &WeftRequest,
-    rule: &PathRefinement<Int>,
+    refinement: &PathRefinement<Int>,
 ) -> Result<Int, ExtractRejection>;
 
 public fn refined_path_text(
     req: &WeftRequest,
-    rule: &PathRefinement<Text>,
+    refinement: &PathRefinement<Text>,
 ) -> Result<Text, ExtractRejection>;
 ```
 
@@ -64,7 +64,7 @@ Her iki çıkarıcı da `&WeftRequest` ve `&PathRefinement<T>` ödünç alır:
 
 - `02` gibi bir tamsayı yakalama için `refined_path_int` ondalık metni ayrıştırır ve yüklemi denetleyerek `Result.Ok(2)` döndürür.
 - Eksik bir yakalama `ExtractRejection.MissingParam(name)` döndürür.
-- Tamsayı olmayan sözdizimi veya başarısız bir yüklem, özgün URL kesim yazımını koruyarak (örneğin `public_message()` içinde `0005`) `ExtractRejection.InvalidParam { name, value, expected }` döndürür.
+- Tamsayı olmayan sözdizimi veya başarısız bir yüklem, özgün URL kesim yazımını (örneğin `0005`) `public_message()` içinde koruyarak `ExtractRejection.InvalidParam { .. }` döndürür (`InvalidParam` üzerindeki adlandırılmış yük alanları `core.net.weft` dışında özeldir).
 - `ExtractRejection`, `IntoResponse` uygular ve her iki hata varyantını da HTTP `400 Bad Request` olarak işler.
 
 ## Özel yüklemler {#custom-predicates}
@@ -89,16 +89,15 @@ kabul edilen metin yakalamaları için özgün yazımı döndürür.
 `ExtractRejection.public_message()` içinde göründüğü için `expected` metnini
 özlü ve istemci açısından güvenli tutun.
 
-## Çalışan sunucu örneği {#worked-server-example}
+## Çalışan işleyici örneği {#worked-server-example}
 
 Bu tam örnek, `Router` üzerinde parametreli bir yol kaydeder, bir `Handler`
-içinde hem `:version` hem `:slug` parametrelerini doğrular, herhangi bir
-`ExtractRejection` hatasını HTTP 400 yanıtına dönüştürür ve sunucuyu
-`WeftApp` ile bağlar:
+içinde üç yol parametresinin tamamını (`:version`, `:org_id` ve `:slug`)
+doğrular ve herhangi bir `ExtractRejection` hatasını HTTP 400 yanıtına
+dönüştürür:
 
 ```verum
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{IntoResponse, WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.refined_routes.{
@@ -136,12 +135,9 @@ implement Handler for ArticleHandler {
     }
 }
 
-async fn run_article_server() -> Result<(), Text> {
-    let router = Router.new()
-        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
-
-    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
-    server.serve().await
+fn build_article_router() -> Router {
+    Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler)
 }
 ```
 

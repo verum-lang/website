@@ -6,7 +6,7 @@ status: unverified
 status_detail: "TestClock、SeededRng、SimNetworkConfig、NetworkEventStream、TaskSchedule、SimConfig 与 WeftSimulator 已在 core.net.weft.dst 中实现；INVENTORY.md 中尚无单独的逐子模块一致性状态行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "29491d4bb54a1307"
+canonicalSha256: "adbeb79b3d3f1f5c"
 slug: "/zh/docs/stdlib/net/weft/dst"
 ---
 
@@ -45,22 +45,24 @@ fn main() {
 - 高到达速率与慢上游情况下的背压饱和。
 - 连接池驱逐与空闲超时及对端重置之间的竞态。
 
-`core.net.weft.dst` 用带种子的原语替代了非确定性的来源：
+`core.net.weft.dst` 用带种子的原语替代了四种非确定性来源：
 
 1. **时间** —— `TestClock` 以纳秒为单位确定性地推进。
 2. **随机性** —— `SeededRng` 生成可复现的整数与抛硬币（coin-flip）序列。
-3. **网络故障** —— `SimNetworkConfig` + `NetworkEventStream` 产生可复现的延迟、丢包、乱序、分区与重置事件。
+3. **网络故障** —— `SimNetworkConfig` + `NetworkEventStream` 产生可复现的丢包、乱序、分区（`until_ms: 500`）与抖动延迟事件（`NetworkEvent` 上还定义了 `NoEvent`、`LatencySpike` 与 `PeerReset` 变体以供自定义测试工具使用）。
 4. **调度** —— `TaskSchedule`（`RoundRobinSchedule`、`RandomSchedule`）控制可运行任务的轮询顺序。
 
 ## `TestClock` {#testclock}
 
 ```verum
+// 实现 `Clone`。
 public type TestClock is { /* 不透明 */ };
 
 implement TestClock {
     public fn seeded(seed: UInt64) -> TestClock;
-    public fn advance(&self, by: Duration);
+    public fn advance(&self, delta: Duration);
     public fn now_ns(&self) -> Int;
+    public fn as_instant(&self) -> Instant;
 }
 ```
 
@@ -78,6 +80,7 @@ fn advance_clock() {
 ## `SeededRng` {#seededrng}
 
 ```verum
+// 实现 `Clone`。
 public type SeededRng is { /* 不透明 */ };
 
 implement SeededRng {
@@ -100,10 +103,11 @@ public type NetworkEvent is
     | PacketLoss
     | Reorder
     | LatencySpike(Duration)
-    | PeerPartition { until_ms: Int }
+    | PeerPartition { until_ms: Int } // `until_ms` 在 `core.net.weft.dst` 之外为私有
     | PeerReset;
 
 // 千分比整数（每千份的份数）用于避免跨平台浮点漂移。
+// 所有字段均为私有；请通过构建器构造和配置。实现 `Clone`。
 public type SimNetworkConfig is {
     packet_loss_permille: Int,
     mean_latency_us:      Int,
@@ -120,6 +124,7 @@ implement SimNetworkConfig {
     public fn with_partition_permille(self, permille: Int) -> SimNetworkConfig;
 }
 
+// 字段均为私有；请通过 `NetworkEventStream.new(...)` 构造。
 public type NetworkEventStream is {
     config: SimNetworkConfig,
     rng:    SeededRng,
@@ -140,6 +145,7 @@ public type TaskSchedule is protocol {
     fn pick_next(&self, n_ready: Int) -> Int;
 };
 
+// 两种类型均实现 `TaskSchedule`；字段均为私有。
 public type RoundRobinSchedule is { /* ... */ };
 public type RandomSchedule is { rng: SeededRng };
 
@@ -155,6 +161,7 @@ implement RandomSchedule {
 ## `SimConfig` 与 `WeftSimulator` {#simconfig-and-weftsimulator}
 
 ```verum
+// 字段均为私有；将 `SimConfig` 传入 `WeftSimulator.new(...)`，并通过 `sim.clock()` 与 `sim.rng()` 读取克隆后的句柄。
 public type SimConfig is {
     clock:   TestClock,
     rng:     SeededRng,
@@ -179,17 +186,19 @@ implement WeftSimulator {
 }
 ```
 
-`SimConfig` 持有 `clock`、`rng` 和 `network`（没有 `scheduler` 字段；请单独实例化 `RoundRobinSchedule` 或 `RandomSchedule`）。`WeftSimulator` 由调用方驱动：通过 `advance(by)` 推进虚拟时间，通过向 `check(|| ...)` 传入零元闭包记录不变量，并在末尾断言 `sim.invariants_ok()`。
+`SimConfig` 私有地持有 `clock`、`rng` 和 `network`（没有 `scheduler` 字段；请单独实例化 `RoundRobinSchedule` 或 `RandomSchedule`）。`WeftSimulator` 由调用方驱动：通过 `advance(by)` 推进虚拟时间，通过向 `check(|| ...)` 传入零元闭包记录不变量，并在末尾断言 `sim.invariants_ok()`。
 
 ```verum
-mount core.net.weft.dst.{SimConfig, WeftSimulator, NetworkEventStream, RandomSchedule};
+mount core.net.weft.dst.{
+    SimConfig, SimNetworkConfig, WeftSimulator, NetworkEventStream, RandomSchedule,
+};
 mount core.time.duration.{Duration};
 
 fn run_simulation_seed(seed: UInt64) {
     let cfg = SimConfig.chaos_from_seed(seed);
-    let events = NetworkEventStream.new(cfg.rng.clone(), cfg.network.clone());
-    let _sched = RandomSchedule.new(cfg.rng.clone());
     let sim = WeftSimulator.new(cfg);
+    let events = NetworkEventStream.new(sim.rng(), SimNetworkConfig.chaos());
+    let _sched = RandomSchedule.new(sim.rng());
 
     let mut step = 0;
     while step < 1_000 {

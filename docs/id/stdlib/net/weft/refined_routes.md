@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PathRefinement<T>, pabrik aturan, dan refined_path_int/refined_path_text diimplementasikan di core.net.weft.refined_routes; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "410390ccd4816bc9"
+canonicalSha256: "709ba59cc3285997"
 slug: "/id/docs/stdlib/net/weft/refined_routes"
 ---
 
@@ -48,12 +48,12 @@ fn main() {
 ```verum
 public fn refined_path_int(
     req: &WeftRequest,
-    rule: &PathRefinement<Int>,
+    refinement: &PathRefinement<Int>,
 ) -> Result<Int, ExtractRejection>;
 
 public fn refined_path_text(
     req: &WeftRequest,
-    rule: &PathRefinement<Text>,
+    refinement: &PathRefinement<Text>,
 ) -> Result<Text, ExtractRejection>;
 ```
 
@@ -61,7 +61,7 @@ Kedua ekstraktor meminjam `&WeftRequest` dan `&PathRefinement<T>`:
 
 - Untuk tangkapan bilangan bulat seperti `02`, `refined_path_int` mengurai teks desimal dan memeriksa predikat, mengembalikan `Result.Ok(2)`.
 - Tangkapan yang hilang mengembalikan `ExtractRejection.MissingParam(name)`.
-- Sintaksis non-bilangan bulat atau predikat yang gagal mengembalikan `ExtractRejection.InvalidParam { name, value, expected }`, mempertahankan ejaan segmen URL asli (misalnya `0005` di `public_message()`).
+- Sintaksis non-bilangan bulat atau predikat yang gagal mengembalikan `ExtractRejection.InvalidParam { .. }`, mempertahankan ejaan segmen URL asli (misalnya `0005`) di `public_message()` (field payload bernama pada `InvalidParam` bersifat privat di luar `core.net.weft`).
 - `ExtractRejection` mengimplementasikan `IntoResponse` dan merender kedua varian kegagalan sebagai HTTP `400 Bad Request`.
 
 ## Predikat kustom {#custom-predicates}
@@ -82,13 +82,12 @@ fn even_bucket_rule() -> PathRefinement<Int> {
 
 Ekstraktor meneruskan `T` yang dimiliki ke `check: fn(T) -> Bool` dan mengembalikan ejaan asli untuk tangkapan teks yang diterima. Jaga `expected` tetap ringkas dan aman bagi klien karena muncul dalam `ExtractRejection.public_message()`.
 
-## Contoh server lengkap {#worked-server-example}
+## Contoh handler lengkap {#worked-server-example}
 
-Contoh lengkap ini mendaftarkan rute berparameter pada `Router`, memvalidasi `:version` dan `:slug` di dalam `Handler`, mengonversi setiap `ExtractRejection` menjadi respons HTTP 400, lalu mengikat server dengan `WeftApp`:
+Contoh lengkap ini mendaftarkan rute berparameter pada `Router`, memvalidasi ketiga parameter jalur (`:version`, `:org_id`, dan `:slug`) di dalam `Handler`, dan mengonversi setiap `ExtractRejection` menjadi respons HTTP 400:
 
 ```verum
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{IntoResponse, WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.refined_routes.{
@@ -126,12 +125,9 @@ implement Handler for ArticleHandler {
     }
 }
 
-async fn run_article_server() -> Result<(), Text> {
-    let router = Router.new()
-        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
-
-    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
-    server.serve().await
+fn build_article_router() -> Router {
+    Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler)
 }
 ```
 

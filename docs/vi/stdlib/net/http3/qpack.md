@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Các bộ điều hợp phiên core.net.http3.qpack ổn định trong core-tests/net/http3/qpack; các bộ kiểm thử chi tiết core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} vẫn ở trạng thái chưa xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "54cc3d11c02879e0"
+canonicalSha256: "94385adefafef7d4"
 slug: "/vi/docs/stdlib/net/http3/qpack"
 ---
 
@@ -22,10 +22,10 @@ QPACK điều chỉnh HPACK cho các luồng QUIC không theo thứ tự của H
 | `core.net.h3.qpack.dynamic_table` | Bảng động giới hạn theo byte với cơ chế loại bỏ mục cũ nhất trước có theo dõi tham chiếu |
 | `core.net.h3.qpack.integer` | Bộ mã hóa/giải mã số nguyên có tiền tố (RFC 9204 §4.1.1) |
 | `core.net.h3.qpack.huffman` | Bộ mã hóa và giải mã Huffman chuẩn tắc RFC 7541 Phụ lục B |
-| `core.net.h3.qpack.encoder` | Bộ mã hóa phần trường không trạng thái và động |
+| `core.net.h3.qpack.encoder` | Bộ mã hóa phần trường không trạng thái (`encode_field_section`, RIC=0 / Delta Base=0) |
 | `core.net.h3.qpack.decoder` | Bộ giải mã phần trường và `QpackHeaderField` |
 | `core.net.h3.qpack.instructions` | Bộ mã hóa/giải mã chỉ thị luồng bộ mã hóa và luồng bộ giải mã |
-| `core.net.h3.qpack.session` | `QpackSession` có trạng thái điều phối cả hai luồng điều khiển |
+| `core.net.h3.qpack.session` | `QpackSession` có trạng thái điều phối mã hóa động (`encode_stream`) và cả hai luồng điều khiển |
 
 ## Số nguyên có tiền tố (§4.1.1) {#prefixed-integers-4-1-1}
 
@@ -62,7 +62,7 @@ Dùng `core.net.h3.qpack.static_table.get(index)` để đọc một mục. Mộ
 
 ### Bảng động (`dynamic_table`) {#dynamic-table-dynamictable}
 
-`DynamicTable.new(max_capacity)` thiết lập trần theo byte và bắt đầu ở dung lượng hoạt động bằng `0`. `set_capacity` từ chối các giá trị vượt quá `max_capacity` với `DynamicTableError.CapacityExceedsSettings`. Mỗi mục tiêu tốn `name.len() + value.len() + 32` byte. Quá trình loại bỏ ưu tiên xóa mục cũ nhất chưa được tham chiếu trước và từ chối loại bỏ các mục đang có tham chiếu luồng chưa hoàn tất. `insert` và `duplicate` trả về các chỉ số `UInt64` tuyệt đối, được tra cứu qua `get_by_absolute`.
+`DynamicTable.new(max_capacity)` thiết lập trần theo byte và bắt đầu ở dung lượng hoạt động bằng `0`. `set_capacity` từ chối các giá trị vượt quá `max_capacity` với `DynamicTableError.CapacityExceedsSettings`. Mỗi mục tiêu tốn `name.len() + value.len() + 32` byte. Quá trình loại bỏ ưu tiên xóa mục cũ nhất chưa được tham chiếu trước và từ chối loại bỏ các mục đang có tham chiếu luồng chưa hoàn tất. `insert` và `duplicate` trả về `Result<UInt64, DynamicTableError>` mang chỉ số tuyệt đối được gán, được tra cứu qua `get_by_absolute`.
 
 ## Chỉ thị luồng bộ mã hóa và bộ giải mã (§4.3) {#encoder-and-decoder-stream-instructions-4-3}
 
@@ -107,7 +107,7 @@ Ví dụ, các giả tiêu đề tĩnh `GET https://example.com/` được mã h
 
 ## Bộ giải mã/mã hóa Huffman (RFC 7541 Phụ lục B) {#huffman-codec-rfc-7541-appendix-b}
 
-Chuỗi ký tự nguyên văn mang một cờ `H` đứng đầu và độ dài byte có tiền tố 7-bit. Bộ mã hóa chỉ chọn mã hóa Huffman khi kết quả ngắn hơn hẳn các byte thô. Bộ giải mã chấp nhận 0–7 bit `1` đệm EOS ở cuối và từ chối mã EOS hoàn chỉnh, phần đệm dài hơn 7 bit hoặc từ mã bị cắt cụt.
+Các giá trị chuỗi nguyên văn mang một cờ `H` đứng đầu và độ dài byte có tiền tố 7-bit (tên nguyên văn sử dụng tiền tố độ dài 3-bit trong các dòng trường `001NHxxx` và tiền tố 5-bit trong các chỉ thị bộ mã hóa `InsertWithLiteralName` dạng `01Hxxxxx`). Bộ mã hóa chỉ chọn mã hóa Huffman khi kết quả ngắn hơn hẳn các byte thô. Bộ giải mã chấp nhận 0–7 bit `1` đệm EOS ở cuối và từ chối mã EOS hoàn chỉnh, phần đệm dài hơn 7 bit hoặc từ mã bị cắt cụt.
 
 :::note{title="Lưu ý về biên dịch native trên macOS"}
 Trình thông dịch thực hiện khứ hồi đầy đủ bảng chữ cái Huffman 256 byte. Quá trình biên dịch AOT native trên macOS hiện dừng lại khi hạ thấp mảng làm việc kích thước cố định của bộ giải mã.

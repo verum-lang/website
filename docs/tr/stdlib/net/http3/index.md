@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.net.h3.error ve core.net.http3.qpack yorumlayıcı altında kararlıdır; şemsiye net/h3 ve net/http3 paketleri hedeflenmiş AOT denetimleriyle kısmi durumdadır, ayrıntılı QPACK, öncelik, çerçeve ve itme alt paketleri ise doğrulanmamış kalır."
 locale: "tr"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "cd5e189bed7029d0"
+canonicalSha256: "8267efc991050e70"
 slug: "/tr/docs/stdlib/net/http3"
 ---
 
@@ -32,7 +32,7 @@ HTTP/3 yığını, tek bir kablo sabiti ve hata kodu doğruluk kaynağını payl
 işbirliği yapan iki ad alanına bölünmüştür:
 
 - **`core.net.h3`**, **sans-I/O protokol motorudur**: RFC 9114 aktarım çerçeveleri (`H3Frame`), `H3Settings`, `H3Connection` durum makinesi, `H3Request`/`H3Response`, tam QPACK kodekleri (`static_table`, `dynamic_table`, `integer`, `huffman`, `instructions`, `encoder`, `decoder`, `session`), RFC 9218 öncelikleri (`H3Priority`), sunucu itmesi (`PushEmitter`), geri basınçlı akış (`H3DataSink`/`H3StreamingResponse`), WebTransport oturum ilkelleri (`WtSession`) ve türlendirilmiş protokol ön yüzleri (`H3Client`/`H3Server`).
-- **`core.net.http3`**, doğrudan `core.net.h3` ve `core.net.quic.{QuicConnection, QuicListener, QuicStream}` üzerine kurulu **canlı QUIC çalışma zamanı katmanıdır**: `Http3Client`, `Http3Server`, `Http3Request`, `Http3Response`, `Http3RequestHandle`, `ALPN = "h3"` ve HTTP/2 `HeaderField` değerlerini kabul eden `QpackEncoder`/`QpackDecoder` bağdaştırıcılarını dışa aktarır. Hata kodu türü doğrudan `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;` ile birleştirilmiştir ve `core.net.http3.frame`, RFC 9114 çerçeve türü (`FT_*`) ve `SETTINGS` (`SETTING_*`) sabitlerini doğrudan `core.net.h3.frame` içinden alır.
+- **`core.net.http3`**, doğrudan `core.net.h3` ve `core.net.quic.{QuicConnection, QuicListener, QuicStream}` üzerine kurulu **canlı QUIC çalışma zamanı katmanıdır**: şemsiyesi `Http3Client`, `Http3Server`, `ALPN = "h3"`, `Http3Error`, `Http3ErrorCode`, `H3FrameType`, `Http3Frame` ve HTTP/2 `HeaderField` değerlerini kabul eden `QpackEncoder`/`QpackDecoder` bağdaştırıcılarını yeniden dışa aktarır (`Http3Response` `core.net.http3.client` içinde, `Http3Request`/`Http3RequestHandle` ise `core.net.http3.server` içinde yer alır). Hata kodu türü doğrudan `public mount core.net.h3.error.H3ErrorCode as Http3ErrorCode;` ile birleştirilmiştir ve `core.net.http3.frame`, RFC 9114 çerçeve türü (`FT_*`) ve `SETTINGS` (`SETTING_*`) sabitlerini doğrudan `core.net.h3.frame` içinden alır.
 
 Gerçek QUIC ağ bağlantıları açarken `core.net.http3.{Http3Client, Http3Server}`
 kullanın. Özel bir aktarımı sürerken, deterministik test yaparken veya
@@ -145,10 +145,13 @@ protokol tanımlarını doğrudan yeniden kullanır:
   `core.net.h3.client.H3Client` şu anda bir taslak aktarım okuma/yazma çifti
   bağlar — UDP üzerinden canlı QUIC istemci G/Ç'si için **`core.net.http3.Http3Client`**
   kullanın.
-- Her iki istemci kurucusu da konak içeren HTTPS URL'lerini doğrular
-  (varsayılan port `443`, köşeli parantezli IPv6 değişmezlerini işler,
-  `:authority` içinden kullanıcı bilgisini ve yolu soyar) ve eş çözümlemeden
-  önce oturum biletinin iznini aşan sürdürülmüş erken veriyi reddeder.
+- `H3Client.connect` ve `H3Client.connect_resumed` (`core.net.h3.client`),
+  konak içeren HTTPS URL'lerini doğrular (varsayılan port `443`, köşeli
+  parantezli IPv6 değişmezlerini işler, `:authority` içinden kullanıcı
+  bilgisini ve yolu soyar) ve `connect_resumed` eş çözümlemeden önce oturum
+  biletinin iznini aşan sürdürülmüş erken veriyi reddeder.
+  `Http3Client.connect(peer: &SocketAddr, config: QuicConfig)` doğrudan
+  çözümlenmiş bir `SocketAddr` adresine bağlanır.
 
 ## QPACK (`core.net.h3.qpack` ve `core.net.http3.qpack`) {#qpack-core-net-h3-qpack-core-net-http3-qpack}
 

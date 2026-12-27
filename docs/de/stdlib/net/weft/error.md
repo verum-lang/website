@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory und ExtractRejection sind in core.net.weft.error implementiert; in INVENTORY.md existiert keine eigene Konformitätszeile pro Submodul."
 locale: "de"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "a9ba570756024e6a"
+canonicalSha256: "6f129a162fc2cec6"
 slug: "/de/docs/stdlib/net/weft/error"
 ---
 
@@ -96,14 +96,16 @@ implement WeftErrorCategory {
 `Copy` und `Clone`, sodass Kategorien in Logs/Metriken formatiert und direkt
 mit `==` / `!=` verglichen werden können.
 
-Middleware-Schichten inspizieren `category()` direkt:
+Middleware-Schichten in `core.net.proxy.{retry, circuit_breaker}` inspizieren `category()` direkt:
 
-- `RetryLayer` wiederholt ausschließlich Fehler, deren `category().is_retryable()`
-  `true` liefert (`ErrTransient`, `ErrUpstream`), und vermeidet so unnötige
+- `RetryLayer` (`core.net.proxy.retry`) wiederholt Fehler, deren
+  `category().is_retryable()` `true` liefert (`ErrTransient`, `ErrUpstream`),
+  sowie HTTP-`502`/`503`/`504`-Antworten bei idempotenten oder mit einem
+  Idempotenzschlüssel versehenen Anfragen, und vermeidet so unnötige
   Wiederholungsversuche bei `400`-Client-Fehlern.
-- `CircuitBreakerLayer` zählt nur wiederholbare Fehler (`ErrTransient`,
-  `ErrUpstream`) sowie HTTP-`502`/`503`/`504`-Antworten zum Auslösen des
-  Schalters.
+- `CircuitBreakerLayer` (`core.net.proxy.circuit_breaker`) zählt nur
+  wiederholbare Fehler (`ErrTransient`, `ErrUpstream`) sowie
+  HTTP-`502`/`503`/`504`-Antworten zum Auslösen des Schalters.
 
 ## `WeftError` — Framework-Fehler {#wefterror-framework-errors}
 
@@ -143,11 +145,19 @@ public type ExtractRejection is
     | InvalidBody(Text)
     | PayloadTooLarge(Int)
     | MissingContext(Text);
+
+implement ExtractRejection {
+    public fn status(&self) -> StatusCode;
+    public fn public_message(&self) -> Text;
+}
 ```
 
-`ExtractRejection` bildet `PayloadTooLarge` auf HTTP `413` und alle übrigen
-Varianten auf HTTP `400` ab und formatiert strukturierte Details über
-`public_message()`.
+`ExtractRejection` implementiert `IntoResponse` und `Debug`. `status()` bildet
+`PayloadTooLarge` auf HTTP `413` und alle übrigen Varianten auf HTTP `400` ab
+und formatiert strukturierte Details über `public_message()`. Beachten Sie,
+dass die benannten Felder von `InvalidParam` (`name`, `value`, `expected`)
+außerhalb von `core.net.weft` privat sind; externe Aufrufer matchen mit
+`InvalidParam { .. }` und prüfen Diagnosen über `public_message()`.
 
 ## Muster für Anwendungsfehler {#application-error-pattern}
 

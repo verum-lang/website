@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory ed ExtractRejection sono implementati in core.net.weft.error; in INVENTORY.md non esiste una riga di conformità dedicata per sottomodulo."
 locale: "it"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "a9ba570756024e6a"
+canonicalSha256: "6f129a162fc2cec6"
 slug: "/it/docs/stdlib/net/weft/error"
 ---
 
@@ -94,12 +94,13 @@ implement WeftErrorCategory {
 
 `WeftErrorCategory` implementa `Display`, `Debug`, `PartialEq`, `Eq`, `Copy` e `Clone`, consentendo di formattare le categorie in log/metriche e confrontarle direttamente con `==` / `!=`.
 
-I livelli middleware ispezionano direttamente `category()`:
+I livelli middleware in `core.net.proxy.{retry, circuit_breaker}` ispezionano direttamente `category()`:
 
-- `RetryLayer` riprova solo gli errori il cui `category().is_retryable()` è
-  `true` (`ErrTransient`, `ErrUpstream`), evitando ripetizioni inutili sugli
+- `RetryLayer` (`core.net.proxy.retry`) riprova gli errori il cui `category().is_retryable()` è
+  `true` (`ErrTransient`, `ErrUpstream`), nonché le risposte HTTP `502`/`503`/`504`
+  sulle richieste idempotenti o dotate di chiave di idempotenza, evitando ripetizioni inutili sugli
   errori client `400`.
-- `CircuitBreakerLayer` conteggia solo gli errori ripetibili (`ErrTransient`,
+- `CircuitBreakerLayer` (`core.net.proxy.circuit_breaker`) conteggia solo gli errori ripetibili (`ErrTransient`,
   `ErrUpstream`) e le risposte HTTP `502`/`503`/`504` ai fini dell'apertura del
   circuit breaker.
 
@@ -140,11 +141,16 @@ public type ExtractRejection is
     | InvalidBody(Text)
     | PayloadTooLarge(Int)
     | MissingContext(Text);
+
+implement ExtractRejection {
+    public fn status(&self) -> StatusCode;
+    public fn public_message(&self) -> Text;
+}
 ```
 
-`ExtractRejection` mappa `PayloadTooLarge` su HTTP `413` e tutte le altre
+`ExtractRejection` implementa `IntoResponse` e `Debug`. `status()` mappa `PayloadTooLarge` su HTTP `413` e tutte le altre
 varianti su HTTP `400`, formattando i dettagli strutturati tramite
-`public_message()`.
+`public_message()`. Nota che i campi con nome di `InvalidParam` (`name`, `value`, `expected`) sono privati al di fuori di `core.net.weft`; i chiamanti esterni eseguono il pattern matching con `InvalidParam { .. }` e ispezionano la diagnostica tramite `public_message()`.
 
 ## Pattern per errori applicativi {#application-error-pattern}
 

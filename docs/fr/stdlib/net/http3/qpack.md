@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Les adaptateurs de session core.net.http3.qpack sont stables dans core-tests/net/http3/qpack ; les suites granulaires core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} restent non vérifiées dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "54cc3d11c02879e0"
+canonicalSha256: "94385adefafef7d4"
 slug: "/fr/docs/stdlib/net/http3/qpack"
 ---
 
@@ -22,10 +22,10 @@ QPACK adapte HPACK aux flux QUIC hors ordre de HTTP/3. Au lieu de modifier la ta
 | `core.net.h3.qpack.dynamic_table` | Table dynamique bornée en octets avec éviction du plus ancien en premier suivie par référence |
 | `core.net.h3.qpack.integer` | Codec d’entiers préfixés (RFC 9204 §4.1.1) |
 | `core.net.h3.qpack.huffman` | Encodeur et décodeur Huffman canonique RFC 7541 Annexe B |
-| `core.net.h3.qpack.encoder` | Encodeur de sections de champs sans état et dynamique |
+| `core.net.h3.qpack.encoder` | Encodeur de sections de champs sans état (`encode_field_section`, RIC=0 / Delta Base=0) |
 | `core.net.h3.qpack.decoder` | Décodeur de sections de champs et `QpackHeaderField` |
 | `core.net.h3.qpack.instructions` | Codecs d’instructions des flux encodeur et décodeur |
-| `core.net.h3.qpack.session` | `QpackSession` à état coordonnant les deux flux de contrôle |
+| `core.net.h3.qpack.session` | `QpackSession` à état coordonnant l’encodage dynamique (`encode_stream`) et les deux flux de contrôle |
 
 ## Entiers préfixés (§4.1.1) {#prefixed-integers-4-1-1}
 
@@ -62,7 +62,7 @@ Utilisez `core.net.h3.qpack.static_table.get(index)` pour lire une entrée. Un c
 
 ### Table dynamique (`dynamic_table`) {#dynamic-table-dynamictable}
 
-`DynamicTable.new(max_capacity)` fixe le plafond en octets et démarre avec une capacité active de `0`. `set_capacity` rejette les valeurs supérieures à `max_capacity` avec `DynamicTableError.CapacityExceedsSettings`. Chaque entrée coûte `name.len() + value.len() + 32` octets. L’éviction supprime d’abord l’entrée non référencée la plus ancienne et refuse d’évincer les entrées portant des références de flux actives. `insert` et `duplicate` renvoient des indices absolus `UInt64`, consultés via `get_by_absolute`.
+`DynamicTable.new(max_capacity)` fixe le plafond en octets et démarre avec une capacité active de `0`. `set_capacity` rejette les valeurs supérieures à `max_capacity` avec `DynamicTableError.CapacityExceedsSettings`. Chaque entrée coûte `name.len() + value.len() + 32` octets. L’éviction supprime d’abord l’entrée non référencée la plus ancienne et refuse d’évincer les entrées portant des références de flux actives. `insert` et `duplicate` renvoient `Result<UInt64, DynamicTableError>` portant l’indice absolu attribué, consulté via `get_by_absolute`.
 
 ## Instructions des flux encodeur et décodeur (§4.3) {#encoder-and-decoder-stream-instructions-4-3}
 
@@ -107,7 +107,7 @@ Par exemple, les pseudo-en-têtes statiques de `GET https://example.com/` s’en
 
 ## Codec Huffman (RFC 7541 Annexe B) {#huffman-codec-rfc-7541-appendix-b}
 
-Les littéraux de chaîne portent un drapeau `H` initial et une longueur en octets préfixée sur 7 bits. L’encodeur ne sélectionne l’encodage Huffman que lorsqu’il est strictement plus court que les octets bruts. Le décodeur accepte 0 à 7 bits `1` de bourrage EOS en queue et rejette les codes EOS complets, un bourrage plus long que 7 bits ou les mots de code tronqués.
+Les valeurs littérales de chaîne portent un drapeau `H` initial et une longueur en octets préfixée sur 7 bits (les noms littéraux utilisent un préfixe de longueur sur 3 bits dans les lignes de champ `001NHxxx` et un préfixe sur 5 bits dans les instructions encodeur `01Hxxxxx` `InsertWithLiteralName`). L’encodeur ne sélectionne l’encodage Huffman que lorsqu’il est strictement plus court que les octets bruts. Le décodeur accepte 0 à 7 bits `1` de bourrage EOS en queue et rejette les codes EOS complets, un bourrage plus long que 7 bits ou les mots de code tronqués.
 
 :::note{title="Remarque sur la compilation native macOS"}
 L’interpréteur effectue l’aller-retour sur tout l’alphabet Huffman de 256 octets. La compilation AOT native macOS s’arrête actuellement lors de l’abaissement du tableau de travail de taille fixe du décodeur.

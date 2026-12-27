@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PathRefinement<T>, fabryki reguł oraz refined_path_int/refined_path_text są zaimplementowane w core.net.weft.refined_routes; w INVENTORY.md nie istnieje osobny wiersz zgodności dla tego podmodułu."
 locale: "pl"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "410390ccd4816bc9"
+canonicalSha256: "709ba59cc3285997"
 slug: "/pl/docs/stdlib/net/weft/refined_routes"
 ---
 
@@ -51,12 +51,12 @@ fn main() {
 ```verum
 public fn refined_path_int(
     req: &WeftRequest,
-    rule: &PathRefinement<Int>,
+    refinement: &PathRefinement<Int>,
 ) -> Result<Int, ExtractRejection>;
 
 public fn refined_path_text(
     req: &WeftRequest,
-    rule: &PathRefinement<Text>,
+    refinement: &PathRefinement<Text>,
 ) -> Result<Text, ExtractRejection>;
 ```
 
@@ -64,7 +64,7 @@ Oba ekstraktory pożyczają `&WeftRequest` i `&PathRefinement<T>`:
 
 - Dla przechwyconej liczby całkowitej, takiej jak `02`, `refined_path_int` parsuje tekst dziesiętny i sprawdza predykat, zwracając `Result.Ok(2)`.
 - Brakujące przechwycenie zwraca `ExtractRejection.MissingParam(name)`.
-- Składnia niebędąca liczbą całkowitą lub niespełniony predykat zwraca `ExtractRejection.InvalidParam { name, value, expected }`, zachowując oryginalną pisownię segmentu URL (na przykład `0005` w `public_message()`).
+- Składnia niebędąca liczbą całkowitą lub niespełniony predykat zwraca `ExtractRejection.InvalidParam { .. }`, zachowując oryginalną pisownię segmentu URL (na przykład `0005`) w `public_message()` (nazwane pola ładunku w `InvalidParam` są prywatne poza `core.net.weft`).
 - `ExtractRejection` implementuje `IntoResponse` i renderuje oba warianty błędów jako HTTP `400 Bad Request`.
 
 ## Własne predykaty {#custom-predicates}
@@ -89,15 +89,14 @@ oryginalną pisownię dla zaakceptowanych przechwyceń tekstowych. Utrzymuj
 `expected` zwięzłym i bezpiecznym dla klienta, ponieważ pojawia się ono w
 `ExtractRejection.public_message()`.
 
-## Kompletny przykład serwera {#worked-server-example}
+## Kompletny przykład handlera {#worked-server-example}
 
 Ten kompletny przykład rejestruje sparametryzowaną trasę w `Router`, waliduje
-zarówno `:version`, jak i `:slug` wewnątrz `Handler`, konwertuje każde
-`ExtractRejection` na odpowiedź HTTP 400 i uruchamia serwer za pomocą `WeftApp`:
+wszystkie trzy parametry ścieżki (`:version`, `:org_id` oraz `:slug`) wewnątrz
+`Handler` i konwertuje każde `ExtractRejection` na odpowiedź HTTP 400:
 
 ```verum
 mount core.net.http.{Method, Response};
-mount core.net.weft.app.{WeftApp};
 mount core.net.weft.error.{IntoResponse, WeftError};
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.net.weft.refined_routes.{
@@ -135,12 +134,9 @@ implement Handler for ArticleHandler {
     }
 }
 
-async fn run_article_server() -> Result<(), Text> {
-    let router = Router.new()
-        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler);
-
-    let server = WeftApp.new(router).bind("127.0.0.1:8080")?;
-    server.serve().await
+fn build_article_router() -> Router {
+    Router.new()
+        .route("/api/:version/orgs/:org_id/articles/:slug", Method.Get, ArticleHandler)
 }
 ```
 

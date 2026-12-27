@@ -6,7 +6,7 @@ status: unverified
 status_detail: "RFC-9218-Prioritäts-Parsing, -Kodierung und PRIORITY_UPDATE-Typen sind in core.net.h3.priority implementiert; core-tests/net/h3/priority ist in INVENTORY.md derzeit unverifiziert."
 locale: "de"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "16559e767d018f9e"
+canonicalSha256: "b01d457017a6e4df"
 slug: "/de/docs/stdlib/net/http3/priority"
 ---
 
@@ -39,7 +39,7 @@ Datenstrukturen für `PRIORITY_UPDATE`-Frames bereit.
 | `p.urgency()` / `p.is_incremental()` | `(&self) -> UInt8` / `Bool` | Schreibgeschützte Zugriffe auf die privaten Prioritätsfelder. |
 | `p.beats(&other)` | `(&self, &H3Priority) -> Bool` | Strikte Scheduler-Präferenz (kleineres `u` zuerst, dann nicht-inkrementell). |
 | `parse_header(bytes)` | `(&[Byte]) -> Result<H3Priority, PriorityParseError>` | Parst ein RFC-9218-Structured-Field-Dictionary (`u=0..7`, `i`, `i=?0/?1`). |
-| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Kodiert minimale kanonische `Priority`-Header-Wertbytes. |
+| `encode_header(&p)` | `(&H3Priority) -> List<Byte>` | Kodiert kanonische `Priority`-Header-Wertbytes (`u=<d>`, plus `, i` bei inkrementeller Auslieferung). |
 | `PriorityUpdate.with_priority(target, &p)` | `(PriorityUpdateTarget, &H3Priority) -> PriorityUpdate` | Erzeugt eine `PRIORITY_UPDATE`-Nutzlast für einen Anfragestream oder eine Push-ID. |
 | `update.priority()` | `(&self) -> Result<H3Priority, PriorityParseError>` | Dekodiert den eingebetteten `field_value` zurück in `H3Priority`. |
 
@@ -83,11 +83,11 @@ fn main() {
 - Unterstützt die kompakte RFC-9218-Teilmenge (`u=<digit>`, `i`, `i=?1`,
   `i=?0`, Komma-/Whitespace-Trenner); unbekannte Schlüssel oder fehlerhafte
   Tokens liefern `PriorityParseError.Malformed`.
-- Wefts `core.net.weft.h3_priority.PrioritySlot`
-  (`extract(&req)` / `PrioritySlot.from_header_value(bytes)`) fällt auf
+- Wefts `core.net.weft.h3_priority` stellt die freie Funktion `extract(&req)`
+  neben `PrioritySlot.from_header_value(bytes)` bereit und fällt auf
   `PrioritySlot.default()` zurück, wann immer der Header fehlt oder das Parsing
-  fehlschlägt, und stellt `is_explicit()`, `into_h3_priority()` sowie
-  `before(&other)` bereit.
+  fehlschlägt, mit `is_explicit()`, `into_h3_priority()` und
+  `before(&other)`.
 
 ## `PRIORITY_UPDATE`-Frame (§7) {#priorityupdate-frame-7}
 
@@ -118,7 +118,8 @@ implement PriorityUpdate {
 HTTP/3 besitzt keinen RFC-7540-Abhängigkeitsbaum, daher reserviert
 `core.net.h3.frame` keine eigene Konstante für HTTP/2s
 `SETTINGS_NO_RFC7540_PRIORITIES` (`0x09`); ein von der Gegenstelle gesendeter
-`0x09`-Eintrag wird unverändert in `H3Settings.extras` durchgereicht.
+`0x09`-Eintrag bleibt in `H3Settings` erhalten (beobachtbar über
+`to_entries(&self)`; das zugrunde liegende Feld `extras` ist privat).
 
 ## Scheduler-Integration {#scheduler-integration}
 

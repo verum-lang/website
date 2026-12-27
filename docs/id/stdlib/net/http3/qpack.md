@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Adaptor sesi core.net.http3.qpack berstatus stable di core-tests/net/http3/qpack; rangkaian terperinci core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "54cc3d11c02879e0"
+canonicalSha256: "94385adefafef7d4"
 slug: "/id/docs/stdlib/net/http3/qpack"
 ---
 
@@ -22,10 +22,10 @@ QPACK mengadaptasi HPACK untuk aliran QUIC yang tiba di luar urutan pada HTTP/3.
 | `core.net.h3.qpack.dynamic_table` | Tabel dinamis berbatas-bita dengan penggusuran tertua-terlebih-dahulu yang terlacak referensinya |
 | `core.net.h3.qpack.integer` | Kodek bilangan bulat berawalan (RFC 9204 §4.1.1) |
 | `core.net.h3.qpack.huffman` | Enkoder dan dekoder Huffman kanonis RFC 7541 Lampiran B |
-| `core.net.h3.qpack.encoder` | Enkoder bagian bidang tanpa status dan dinamis |
+| `core.net.h3.qpack.encoder` | Enkoder bagian bidang tanpa status (`encode_field_section`, RIC=0 / Delta Base=0) |
 | `core.net.h3.qpack.decoder` | Dekoder bagian bidang dan `QpackHeaderField` |
 | `core.net.h3.qpack.instructions` | Kodek instruksi aliran-enkoder dan aliran-dekoder |
-| `core.net.h3.qpack.session` | `QpackSession` berstatus yang mengoordinasikan kedua aliran kendali |
+| `core.net.h3.qpack.session` | `QpackSession` berstatus yang mengoordinasikan penyandian dinamis (`encode_stream`) dan kedua aliran kendali |
 
 ## Bilangan bulat berawalan (§4.1.1) {#prefixed-integers-4-1-1}
 
@@ -62,7 +62,7 @@ Gunakan `core.net.h3.qpack.static_table.get(index)` untuk membaca suatu entri. B
 
 ### Tabel dinamis (`dynamic_table`) {#dynamic-table-dynamictable}
 
-`DynamicTable.new(max_capacity)` menetapkan batas atas dalam bita dan dimulai pada kapasitas aktif `0`. `set_capacity` menolak nilai di atas `max_capacity` dengan `DynamicTableError.CapacityExceedsSettings`. Setiap entri memakan biaya `name.len() + value.len() + 32` bita. Penggusuran menghapus entri tak bereferensi tertua terlebih dahulu dan menolak menggusur entri yang masih memiliki referensi aliran aktif. `insert` dan `duplicate` mengembalikan indeks `UInt64` absolut, yang dicari melalui `get_by_absolute`.
+`DynamicTable.new(max_capacity)` menetapkan batas atas dalam bita dan dimulai pada kapasitas aktif `0`. `set_capacity` menolak nilai di atas `max_capacity` dengan `DynamicTableError.CapacityExceedsSettings`. Setiap entri memakan biaya `name.len() + value.len() + 32` bita. Penggusuran menghapus entri tak bereferensi tertua terlebih dahulu dan menolak menggusur entri yang masih memiliki referensi aliran aktif. `insert` dan `duplicate` mengembalikan `Result<UInt64, DynamicTableError>` yang membawa indeks absolut yang ditetapkan, yang dicari melalui `get_by_absolute`.
 
 ## Instruksi aliran enkoder dan dekoder (§4.3) {#encoder-and-decoder-stream-instructions-4-3}
 
@@ -107,7 +107,7 @@ Sebagai contoh, pseudo-header statis `GET https://example.com/` disandikan sebag
 
 ## Kodek Huffman (RFC 7541 Lampiran B) {#huffman-codec-rfc-7541-appendix-b}
 
-Literal string membawa flag `H` awal dan panjang bita berawalan 7-bit. Enkoder memilih penyandian Huffman hanya bila hasilnya lebih pendek secara ketat daripada bita mentahnya. Dekoder menerima 0–7 bit `1` susulan dari padding EOS dan menolak kode EOS lengkap, padding lebih panjang dari 7 bit, atau kata kode terpotong.
+Nilai literal string membawa flag `H` awal dan panjang bita berawalan 7-bit (nama literal menggunakan awalan panjang 3-bit dalam baris bidang `001NHxxx` dan awalan 5-bit dalam instruksi enkoder `InsertWithLiteralName` `01Hxxxxx`). Enkoder memilih penyandian Huffman hanya bila hasilnya lebih pendek secara ketat daripada bita mentahnya. Dekoder menerima 0–7 bit `1` susulan dari padding EOS dan menolak kode EOS lengkap, padding lebih panjang dari 7 bit, atau kata kode terpotong.
 
 :::note{title="Catatan kompilasi natif macOS"}
 Interpreter melakukan round-trip penuh alfabet Huffman 256-bita. Kompilasi AOT natif macOS saat ini berhenti saat menurunkan larik kerja berukuran tetap milik dekoder.

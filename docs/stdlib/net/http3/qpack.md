@@ -18,10 +18,10 @@ QPACK adapts HPACK for HTTP/3's out-of-order QUIC streams. Instead of mutating t
 | `core.net.h3.qpack.dynamic_table` | Byte-bounded dynamic table with reference-tracked oldest-first eviction |
 | `core.net.h3.qpack.integer` | Prefixed-integer codec (RFC 9204 §4.1.1) |
 | `core.net.h3.qpack.huffman` | Canonical RFC 7541 Appendix B Huffman encoder and decoder |
-| `core.net.h3.qpack.encoder` | Stateless and dynamic field-section encoder |
+| `core.net.h3.qpack.encoder` | Stateless field-section encoder (`encode_field_section`, RIC=0 / Delta Base=0) |
 | `core.net.h3.qpack.decoder` | Field-section decoder and `QpackHeaderField` |
 | `core.net.h3.qpack.instructions` | Encoder-stream and decoder-stream instruction codecs |
-| `core.net.h3.qpack.session` | Stateful `QpackSession` coordinating both control streams |
+| `core.net.h3.qpack.session` | Stateful `QpackSession` coordinating dynamic encoding (`encode_stream`) and both control streams |
 
 ## Prefixed integers (§4.1.1)
 
@@ -58,7 +58,7 @@ Use `core.net.h3.qpack.static_table.get(index)` to read an entry. A static index
 
 ### Dynamic table (`dynamic_table`)
 
-`DynamicTable.new(max_capacity)` establishes the ceiling in bytes and starts at `0` active capacity. `set_capacity` rejects values above `max_capacity` with `DynamicTableError.CapacityExceedsSettings`. Each entry costs `name.len() + value.len() + 32` bytes. Eviction removes the oldest unreferenced entry first and refuses to evict entries with outstanding stream references. `insert` and `duplicate` return absolute `UInt64` indices, looked up via `get_by_absolute`.
+`DynamicTable.new(max_capacity)` establishes the ceiling in bytes and starts at `0` active capacity. `set_capacity` rejects values above `max_capacity` with `DynamicTableError.CapacityExceedsSettings`. Each entry costs `name.len() + value.len() + 32` bytes. Eviction removes the oldest unreferenced entry first and refuses to evict entries with outstanding stream references. `insert` and `duplicate` return `Result<UInt64, DynamicTableError>` carrying the assigned absolute index, looked up via `get_by_absolute`.
 
 ## Encoder and decoder stream instructions (§4.3)
 
@@ -103,7 +103,7 @@ For example, `GET https://example.com/` static pseudo-headers encode as `[0x00, 
 
 ## Huffman codec (RFC 7541 Appendix B)
 
-String literals carry a leading `H` flag and a 7-bit prefixed byte length. The encoder selects Huffman encoding only when it is strictly shorter than the raw bytes. The decoder accepts 0–7 trailing `1` bits of EOS padding and rejects complete EOS codes, padding longer than 7 bits, or truncated codewords.
+String literal values carry a leading `H` flag and a 7-bit prefixed byte length (literal names use a 3-bit length prefix in `001NHxxx` field lines and a 5-bit prefix in `01Hxxxxx` `InsertWithLiteralName` encoder instructions). The encoder selects Huffman encoding only when it is strictly shorter than the raw bytes. The decoder accepts 0–7 trailing `1` bits of EOS padding and rejects complete EOS codes, padding longer than 7 bits, or truncated codewords.
 
 :::note{title="macOS native compilation note"}
 The interpreter round-trips the full 256-byte Huffman alphabet. Native macOS AOT compilation currently stops when lowering the decoder's fixed-size working array.

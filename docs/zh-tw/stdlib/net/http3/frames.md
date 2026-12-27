@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/3 訊框編解碼器與串流型別輔助函式已實作於 core.net.h3.{frame, settings}；core-tests/net/h3/frame 目前在 INVENTORY.md 中為未驗證狀態（基本 DATA、GOAWAY 與控制串流前綴檢查於 core-tests/net/h3 中執行）。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/zh-tw/docs/stdlib/net/http3/frames"
 ---
 
@@ -58,7 +58,7 @@ SETTINGS Frame {
 }
 ```
 
-已註冊的識別碼（`core.net.h3.frame` 與 `core.net.h3.settings`）：
+於 `core.net.h3.frame` 中已註冊的識別碼（前三項由 `core.net.h3` 重新匯出）：
 
 | ID | 常數 | 預設值 | RFC |
 | ---: | --- | ---: | --- |
@@ -68,7 +68,7 @@ SETTINGS Frame {
 | `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0`（關閉） | RFC 9220 |
 | `0x33` | `SETTING_H3_DATAGRAM` | `0`（關閉） | RFC 9297 |
 
-`H3Settings.defaults()` 省略 `0x06`。呼叫 `with_field_section_limit(n)` 可公告有限的未壓縮標頭大小上限（含 `0`）；超過 `2⁶² − 1` 的值會回傳 `H3Error.SettingOutOfRange`。省略時 `field_section_limit()` 回傳 `Maybe.None`，有提供時則回傳 `Maybe.Some(n)`。未知識別碼會保留在 `H3Settings.extras` 中。
+`H3Settings.defaults()` 省略 `0x06`。呼叫 `with_field_section_limit(n)` 可公告有限的未壓縮標頭大小上限（含 `0`）；超過 `2⁶² − 1` 的值會回傳 `H3Error.SettingOutOfRange`。省略時 `field_section_limit()` 回傳 `Maybe.None`，有提供時則回傳 `Maybe.Some(n)`。未知識別碼會保留在 `H3Settings` 內部（其 `extras` 欄位為私有），並可透過 `H3Settings.to_entries(&self)` 檢視。
 
 帶有 `qpack_max_table_capacity = 4` 與 `max_field_section_size = 8` 的 `SETTINGS` 訊框範例：
 

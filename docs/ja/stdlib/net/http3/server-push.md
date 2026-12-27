@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter、PushReservation、およびプッシュフレームコーデックは core.net.h3.{push, frame} に実装されています。core-tests/net/h3/push は現在 INVENTORY.md 上では未検証です。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "4a2f3bf13a99be67"
+canonicalSha256: "ceb39deec9aa4e31"
 slug: "/ja/docs/stdlib/net/http3/server-push"
 ---
 
@@ -35,7 +35,7 @@ CANCEL_PUSH(id) -------->                           // 未完了のプッシュ�
 
 | シンボル | シグネチャ / 役割 | 振る舞い |
 |---|---|---|
-| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | 単方向プッシュストリームのプレフィックスバイト（RFC 9114 §4.6）。 |
+| `PUSH_STREAM_TYPE` | `UInt8 = 0x01_u8` | 単方向プッシュストリームのプレフィックスバイト（RFC 9114 §6.2.2、`Byte` は `UInt8` のエイリアス）。 |
 | `PushEmitter.new()` | `() -> PushEmitter` | `grant(...)` が呼ばれるまでプッシュバジェットのないエミッタを作成します。 |
 | `emitter.grant(max_id)` | `(&mut self, UInt64)` | 包含的な `MAX_PUSH_ID` 上限を引き上げます（既存の許可を下げることはありません）。 |
 | `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | バジェット内で次のプッシュ ID を割り当てるか、`BudgetExhausted` / `ClientGoneAway` を返します。 |
@@ -75,7 +75,7 @@ fn main() {
 
 - プッシュストリームを開く前に、`mark_cancelled(push_id)` でクライアントのキャンセルを記録し、`is_cancelled(push_id)` で確認してください。
 - 後続の `max_push_id` 以上の予約が `PushError.ClientGoneAway` を返すように、`mark_client_goneaway(max_push_id)` でクライアントの `GOAWAY` 制限を記録します。統合層のキャンセル強制向けに `PushError.AlreadyCancelled(UInt64)` も利用可能です。
-- `PushEmitter` はプッシュバジェット、キャンセル、および `GOAWAY` 上限をローカルで追跡します。`H3Connection` は制御ストリーム上で `MAX_PUSH_ID` と `CANCEL_PUSH` を処理し、プッシュ単方向ストリームをエンドツーエンドで開いて書き込む処理はサーバー統合層によって駆動されます。
+- `PushEmitter` はプッシュバジェット、キャンセル、および `GOAWAY` 上限をローカルで追跡します。現在 `H3Connection.on_control_frame` は `MAX_PUSH_ID` と `CANCEL_PUSH` をプッシュ状態を更新しない no-op として受け入れるため、`PushEmitter` の接続やプッシュ単方向ストリームをエンドツーエンドで開いて書き込む処理はサーバー統合層で扱われます。
 
 ## ワイヤフレーミング {#wire-framing}
 

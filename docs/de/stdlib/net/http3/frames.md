@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/3-Frame-Codecs und Stream-Typ-Helfer sind in core.net.h3.{frame, settings} implementiert; core-tests/net/h3/frame ist in INVENTORY.md derzeit unverifiziert (grundlegende DATA-, GOAWAY- und Control-Stream-Präfixprüfungen laufen in core-tests/net/h3)."
 locale: "de"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/de/docs/stdlib/net/http3/frames"
 ---
 
@@ -70,7 +70,7 @@ SETTINGS Frame {
 }
 ```
 
-Registrierte Bezeichner (`core.net.h3.frame` und `core.net.h3.settings`):
+Registrierte Bezeichner in `core.net.h3.frame` (die ersten drei werden aus `core.net.h3` re-exportiert):
 
 | ID | Konstante | Standard | RFC |
 | ---: | --- | ---: | --- |
@@ -85,7 +85,9 @@ Registrierte Bezeichner (`core.net.h3.frame` und `core.net.h3.settings`):
 unkomprimierte Headergröße anzukündigen (einschließlich `0`); Werte über
 `2⁶² − 1` geben `H3Error.SettingOutOfRange` zurück. `field_section_limit()`
 gibt `Maybe.None` zurück, wenn weggelassen, und `Maybe.Some(n)`, wenn
-angegeben. Unbekannte Bezeichner bleiben in `H3Settings.extras` erhalten.
+angegeben. Unbekannte Bezeichner bleiben innerhalb von `H3Settings` erhalten
+(das Feld `extras` ist privat) und können über `H3Settings.to_entries(&self)`
+inspiziert werden.
 
 Beispiel eines `SETTINGS`-Frames mit `qpack_max_table_capacity = 4` und
 `max_field_section_size = 8`:

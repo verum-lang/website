@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.net.http3.qpack oturum bağdaştırıcıları core-tests/net/http3/qpack içinde kararlıdır (stable); ayrıntılı core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} paketleri INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "54cc3d11c02879e0"
+canonicalSha256: "94385adefafef7d4"
 slug: "/tr/docs/stdlib/net/http3/qpack"
 ---
 
@@ -22,10 +22,10 @@ QPACK, HPACK'i HTTP/3'ün sırasız QUIC akışlarına uyarlar. Dinamik tabloyu 
 | `core.net.h3.qpack.dynamic_table` | Referans takipli en-eski-önce tahliyeli bayt sınırlı dinamik tablo |
 | `core.net.h3.qpack.integer` | Ön ekli tamsayı kodeği (RFC 9204 §4.1.1) |
 | `core.net.h3.qpack.huffman` | Kurallı RFC 7541 Ek B Huffman kodlayıcı ve kod çözücü |
-| `core.net.h3.qpack.encoder` | Durumsuz ve dinamik alan bölümü kodlayıcısı |
+| `core.net.h3.qpack.encoder` | Durumsuz alan bölümü kodlayıcısı (`encode_field_section`, RIC=0 / Delta Base=0) |
 | `core.net.h3.qpack.decoder` | Alan bölümü kod çözücüsü ve `QpackHeaderField` |
 | `core.net.h3.qpack.instructions` | Kodlayıcı akışı ve kod çözücü akışı yönerge kodekleri |
-| `core.net.h3.qpack.session` | Her iki denetim akışını koordine eden durumlu `QpackSession` |
+| `core.net.h3.qpack.session` | Dinamik kodlamayı (`encode_stream`) ve her iki denetim akışını koordine eden durumlu `QpackSession` |
 
 ## Ön ekli tamsayılar (§4.1.1) {#prefixed-integers-4-1-1}
 
@@ -62,7 +62,7 @@ Bir girdiyi okumak için `core.net.h3.qpack.static_table.get(index)` kullanın. 
 
 ### Dinamik tablo (`dynamic_table`) {#dynamic-table-dynamictable}
 
-`DynamicTable.new(max_capacity)` tavanı bayt cinsinden belirler ve `0` etkin kapasiteyle başlar. `set_capacity`, `max_capacity` üzerindeki değerleri `DynamicTableError.CapacityExceedsSettings` ile reddeder. Her girdi `name.len() + value.len() + 32` bayt tutar. Tahliye, referanssız en eski girdiyi ilk sırada kaldırır ve bekleyen akış referanslarına sahip girdileri tahliye etmeyi reddeder. `insert` ve `duplicate` mutlak `UInt64` dizinleri döndürür; bunlar `get_by_absolute` aracılığıyla aranır.
+`DynamicTable.new(max_capacity)` tavanı bayt cinsinden belirler ve `0` etkin kapasiteyle başlar. `set_capacity`, `max_capacity` üzerindeki değerleri `DynamicTableError.CapacityExceedsSettings` ile reddeder. Her girdi `name.len() + value.len() + 32` bayt tutar. Tahliye, referanssız en eski girdiyi ilk sırada kaldırır ve bekleyen akış referanslarına sahip girdileri tahliye etmeyi reddeder. `insert` ve `duplicate`, atanan mutlak dizini taşıyan `Result<UInt64, DynamicTableError>` döndürür; bunlar `get_by_absolute` aracılığıyla aranır.
 
 ## Kodlayıcı ve kod çözücü akış yönergeleri (§4.3) {#encoder-and-decoder-stream-instructions-4-3}
 
@@ -107,7 +107,7 @@ Yalnızca statik bir blok `0x00 0x00` ile başlar. Alan satırı işlem kodları
 
 ## Huffman kodeği (RFC 7541 Ek B) {#huffman-codec-rfc-7541-appendix-b}
 
-Dizge değişmezleri önde bir `H` bayrağı ve 7 bitlik ön ekli bayt uzunluğu taşır. Kodlayıcı Huffman kodlamasını yalnızca ham baytlardan kesinlikle daha kısa olduğunda seçer. Kod çözücü 0–7 adet artçı `1` biti EOS dolgusunu kabul eder ve tam EOS kodlarını, 7 bitten uzun dolguyu veya kesilmiş kod sözcüklerini reddeder.
+Dizge değişmezi değerleri önde bir `H` bayrağı ve 7 bitlik ön ekli bayt uzunluğu taşır (değişmez adlar `001NHxxx` alan satırlarında 3 bitlik uzunluk ön eki ve `01Hxxxxx` `InsertWithLiteralName` kodlayıcı yönergelerinde 5 bitlik ön ek kullanır). Kodlayıcı Huffman kodlamasını yalnızca ham baytlardan kesinlikle daha kısa olduğunda seçer. Kod çözücü 0–7 adet artçı `1` biti EOS dolgusunu kabul eder ve tam EOS kodlarını, 7 bitten uzun dolguyu veya kesilmiş kod sözcüklerini reddeder.
 
 :::note{title="macOS yerel derleme notu"}
 Yorumlayıcı tam 256 baytlık Huffman alfabesini gidiş-dönüş işler. Yerel macOS AOT derlemesi şu anda kod çözücünün sabit boyutlu çalışma dizisini indirirken durmaktadır.

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation e i codec dei frame di push sono implementati in core.net.h3.{push, frame}; core-tests/net/h3/push risulta attualmente non verificato in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "4a2f3bf13a99be67"
+canonicalSha256: "ceb39deec9aa4e31"
 slug: "/it/docs/stdlib/net/http3/server-push"
 ---
 
@@ -35,7 +35,7 @@ CANCEL_PUSH(id) -------->                           // rifiuta un push pendente
 
 | Simbolo | Firma / Ruolo | Comportamento |
 |---|---|---|
-| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Byte di prefisso dello stream di push unidirezionale (RFC 9114 §4.6). |
+| `PUSH_STREAM_TYPE` | `UInt8 = 0x01_u8` | Byte di prefisso dello stream di push unidirezionale (RFC 9114 §6.2.2; `Byte` è un alias di `UInt8`). |
 | `PushEmitter.new()` | `() -> PushEmitter` | Crea un emettitore senza budget di push finché non viene chiamato `grant(...)`. |
 | `emitter.grant(max_id)` | `(&mut self, UInt64)` | Innalza il tetto inclusivo `MAX_PUSH_ID` (non abbassa mai una concessione esistente). |
 | `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Alloca il successivo ID push entro il budget oppure restituisce `BudgetExhausted` / `ClientGoneAway`. |
@@ -75,7 +75,7 @@ fn main() {
 
 - Registra le cancellazioni del client con `mark_cancelled(push_id)` e verifica con `is_cancelled(push_id)` prima di aprire uno stream di push.
 - Registra i limiti `GOAWAY` del client con `mark_client_goneaway(max_push_id)` così le prenotazioni successive pari o superiori a `max_push_id` restituiscono `PushError.ClientGoneAway`. `PushError.AlreadyCancelled(UInt64)` è disponibile per l'applicazione della cancellazione a livello di integrazione.
-- `PushEmitter` traccia localmente budget di push, cancellazioni e tetti `GOAWAY`; `H3Connection` elabora `MAX_PUSH_ID` e `CANCEL_PUSH` sullo stream di controllo, mentre l'apertura e la scrittura end-to-end degli stream di push unidirezionali sono guidate dal livello di integrazione del server.
+- `PushEmitter` traccia localmente budget di push, cancellazioni e tetti `GOAWAY`; `H3Connection.on_control_frame` accetta attualmente `MAX_PUSH_ID` e `CANCEL_PUSH` come no-op senza aggiornare lo stato di push, quindi il collegamento di `PushEmitter` e l'apertura/scrittura end-to-end degli stream di push unidirezionali sono gestiti dal livello di integrazione del server.
 
 ## Framing wire {#wire-framing}
 

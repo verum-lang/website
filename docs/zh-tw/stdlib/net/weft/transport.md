@@ -1,12 +1,12 @@
 ---
 sidebar_position: 9
 title: "Transport — 位元組雙向傳輸協定"
-description: "WeftTransport — 基於 List<Byte> 的抽象位元組雙向傳輸協定，具備可取消讀取、階段期限，以及 TcpStream 的全域實作。"
+description: "WeftTransport — 基於 List<Byte> 的抽象位元組雙向傳輸協定，具備可取消讀取、階段期限，以及 TcpStream 的具體實作。"
 status: unverified
-status_detail: "WeftTransport、WeftReadFuture、read_until、read_deadline 與 TcpStream 的全域實作位於 core.net.weft.transport；INVENTORY.md 中尚未設有專屬的子模組一致性項目。"
+status_detail: "WeftTransport、WeftReadFuture、read_until、read_deadline 與 TcpStream 的具體實作位於 core.net.weft.transport；INVENTORY.md 中尚未設有專屬的子模組一致性項目。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "a1b2b4fa299fa2e2"
+canonicalSha256: "65ea56499762ae98"
 slug: "/zh-tw/docs/stdlib/net/weft/transport"
 ---
 
@@ -76,6 +76,7 @@ public type WeftTransport is protocol {
 除了 `WeftTransport` 之外，`core.net.weft.transport` 亦提供明確的期限感知、可取消輪詢原語：
 
 ```verum
+// 實作 `Display` 與 `Debug`。
 public type WeftReadError is
     | Io(IoError)
     | Cancelled(CancellationError)
@@ -84,6 +85,8 @@ public type WeftReadError is
 public fn read_deadline(ms: Int) -> Maybe<Instant>;
 public fn read_deadline_elapsed(deadline: Maybe<Instant>, now: Instant) -> Bool;
 
+// 四個欄位皆為私有；請透過 `read_until(...)` 建構。
+// 實作 `Future<Output = Result<Int, WeftReadError>>`。
 public type WeftReadFuture<T: WeftTransport> is {
     stream: &mut T,
     buf: &mut List<Byte>,
@@ -107,7 +110,7 @@ public async fn transport_read_cancellable<T: WeftTransport>(
 
 `read_deadline(ms)` 會將正數毫秒預算轉換為絕對單調的 `Instant`（`0` 或負值會回傳 `Maybe.None` 以停用預算）。透過 `read_until` 建構 `WeftReadFuture` 不會執行任何 I/O。在每次 `poll` 時，它會先檢查 `token.throw_if_cancelled()`，再檢查 `read_deadline_elapsed(deadline, Instant.now())`，最後才叫用 `poll_transport_read`——因此若取消與就緒或期限屆滿同時發生，取消會優先取得控制權。`transport_read_cancellable` 則以 `Maybe.None` 將 `read_until` 調整為巢狀的 `Result<Result<Int, IoError>, CancellationError>` 形狀。
 
-## `TcpStream` 的全域實作 {#blanket-impl-for-tcpstream}
+## `TcpStream` 實作 {#blanket-impl-for-tcpstream}
 
 ```verum
 mount core.net.tcp.{TcpStream, Shutdown};
@@ -143,13 +146,13 @@ implement WeftTransport for TcpStream {
 }
 ```
 
-將協定獨立於 `core.net.tcp` 之外定義，可讓 `TcpStream` 透過全域實作（blanket implementation）採用 `WeftTransport`，同時為 TLS 配接器與自訂傳輸層提供單一繫結點。
+將協定獨立於 `core.net.tcp` 之外定義，可讓 `TcpStream` 透過具體實作採用 `WeftTransport`，同時為 TLS 配接器與自訂傳輸層提供單一繫結點。
 
 ## 其他實作型別 {#other-implementors}
 
 | 型別 | 模組 | 備註 |
 |---|---|---|
-| `TcpStream` | `core.net.tcp` | 位於 `core.net.weft.transport` 的全域實作。 |
+| `TcpStream` | `core.net.tcp` | 位於 `core.net.weft.transport` 的具體實作。 |
 | `TlsTransport` | `core.net.weft.tls` | 將已建立的 `TlsStream` 公開給 HTTP 與 WebSocket 執行器。 |
 | 自訂／模擬傳輸層 | 使用者或測試程式碼 | 任何實作 `WeftTransport` 的型別（例如用於測試的記憶體內管道）皆可搭配 `serve_http1` 與 `WsSession` 使用。 |
 
@@ -161,7 +164,7 @@ implement WeftTransport for TcpStream {
 
 ## 取消合約 {#cancellation-contract}
 
-在 `read_cancellable` 中，外層 `Result<_, CancellationError>` 負責傳遞取消狀態：當權杖觸發時，`WeftReadFuture.poll` 會回傳 `WeftReadError.Cancelled(reason)`，而 `transport_read_cancellable` 會將其映射為 `Result.Err(reason)`。內層 `Result<Int, IoError>` 則傳遞正常的讀取結果：已讀取的位元組數或 I/O 錯誤，其中 `0` 代表 EOF／正常關閉。
+在 `read_cancellable` 中，外層 `Result<_, CancellationError>` 負責傳遞取消狀態：當權杖觸發時，`WeftReadFuture.poll` 會回傳 `Poll.Ready(Result.Err(WeftReadError.Cancelled(reason)))`，而 `transport_read_cancellable` 會將其映射為 `Result.Err(reason)`。內層 `Result<Int, IoError>` 則傳遞正常的讀取結果：已讀取的位元組數或 I/O 錯誤，其中 `0` 代表 EOF／正常關閉。
 
 在待定輪詢之間，`WeftReadFuture` 會喚醒呼叫端的 `Waker`，使即使沒有收到傳輸層就緒事件，取消狀態與階段期限在協作式輪詢下仍保持可觀察性；此協作式重新輪詢並非休眠反應器（reactor）喚醒，也不保證特定的喚醒延遲。
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation oraz kodeki ramek push są zaimplementowane w core.net.h3.{push, frame}; core-tests/net/h3/push pozostaje obecnie niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "4a2f3bf13a99be67"
+canonicalSha256: "ceb39deec9aa4e31"
 slug: "/pl/docs/stdlib/net/http3/server-push"
 ---
 
@@ -39,7 +39,7 @@ CANCEL_PUSH(id) -------->                           // odrzucenie oczekującego 
 
 | Symbol | Sygnatura / Rola | Zachowanie |
 |---|---|---|
-| `PUSH_STREAM_TYPE` | `Byte = 0x01_u8` | Bajt prefiksu jednokierunkowego strumienia push (RFC 9114 §4.6). |
+| `PUSH_STREAM_TYPE` | `UInt8 = 0x01_u8` | Bajt prefiksu jednokierunkowego strumienia push (RFC 9114 §6.2.2; `Byte` jest aliasem dla `UInt8`). |
 | `PushEmitter.new()` | `() -> PushEmitter` | Tworzy emiter bez budżetu push do czasu wywołania `grant(...)`. |
 | `emitter.grant(max_id)` | `(&mut self, UInt64)` | Podnosi włączny pułap `MAX_PUSH_ID` (nigdy nie obniża istniejącego przydziału). |
 | `emitter.reserve(headers)` | `(&mut self, List<Byte>) -> Result<PushReservation, PushError>` | Przydziela kolejny identyfikator push w ramach budżetu lub zwraca `BudgetExhausted` / `ClientGoneAway`. |
@@ -88,9 +88,10 @@ fn main() {
   zwracały `PushError.ClientGoneAway`. `PushError.AlreadyCancelled(UInt64)` jest
   dostępny do egzekwowania anulowania w warstwie integracji.
 - `PushEmitter` śledzi lokalnie budżety push, anulowania i pułapy `GOAWAY`;
-  `H3Connection` przetwarza `MAX_PUSH_ID` oraz `CANCEL_PUSH` w strumieniu
-  sterującym, podczas gdy otwieranie i zapisywanie jednokierunkowych strumieni
-  push end-to-end napędzane jest przez warstwę integracji serwera.
+  `H3Connection.on_control_frame` akceptuje obecnie `MAX_PUSH_ID` oraz
+  `CANCEL_PUSH` jako operacje puste (no-op) bez aktualizacji stanu push,
+  dlatego podpięcie `PushEmitter` oraz otwieranie i zapisywanie
+  jednokierunkowych strumieni push end-to-end obsługuje warstwa integracji serwera.
 
 ## Ramkowanie w sieci {#wire-framing}
 

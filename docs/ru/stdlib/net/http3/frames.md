@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Кодеки кадров HTTP/3 и вспомогательные средства типов потоков реализованы в core.net.h3.{frame, settings}; набор core-tests/net/h3/frame в настоящее время не подтверждён в INVENTORY.md (базовые проверки DATA, GOAWAY и префиксов управляющего потока выполняются в core-tests/net/h3)."
 locale: "ru"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "0c338434906e6664"
+canonicalSha256: "5fc848fb0b00798e"
 slug: "/ru/docs/stdlib/net/http3/frames"
 ---
 
@@ -71,7 +71,7 @@ SETTINGS Frame {
 }
 ```
 
-Зарегистрированные идентификаторы (`core.net.h3.frame` и `core.net.h3.settings`):
+Зарегистрированные идентификаторы в `core.net.h3.frame` (первые три реэкспортируются из `core.net.h3`):
 
 | ID | Константа | По умолчанию | RFC |
 | ---: | --- | ---: | --- |
@@ -85,8 +85,9 @@ SETTINGS Frame {
 чтобы объявить конечный предел размера несжатых заголовков (включая `0`);
 значения свыше `2⁶² − 1` возвращают `H3Error.SettingOutOfRange`.
 `field_section_limit()` возвращает `Maybe.None`, если параметр не задан, и
-`Maybe.Some(n)`, если он указан. Неизвестные идентификаторы сохраняются в
-`H3Settings.extras`.
+`Maybe.Some(n)`, если он указан. Неизвестные идентификаторы сохраняются внутри
+`H3Settings` (его поле `extras` приватно) и могут быть просмотрены через
+`H3Settings.to_entries(&self)`.
 
 Пример кадра `SETTINGS` с `qpack_max_table_capacity = 4` и
 `max_field_section_size = 8`:

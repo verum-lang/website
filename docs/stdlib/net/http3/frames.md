@@ -54,7 +54,7 @@ SETTINGS Frame {
 }
 ```
 
-Registered identifiers (`core.net.h3.frame` and `core.net.h3.settings`):
+Registered identifiers in `core.net.h3.frame` (the first three are re-exported from `core.net.h3`):
 
 | ID | Constant | Default | RFC |
 | ---: | --- | ---: | --- |
@@ -64,7 +64,7 @@ Registered identifiers (`core.net.h3.frame` and `core.net.h3.settings`):
 | `0x08` | `SETTING_ENABLE_CONNECT_PROTOCOL` | `0` (off) | RFC 9220 |
 | `0x33` | `SETTING_H3_DATAGRAM` | `0` (off) | RFC 9297 |
 
-`H3Settings.defaults()` omits `0x06`. Call `with_field_section_limit(n)` to advertise a finite uncompressed header size limit (including `0`); values above `2⁶² − 1` return `H3Error.SettingOutOfRange`. `field_section_limit()` returns `Maybe.None` when omitted and `Maybe.Some(n)` when supplied. Unknown identifiers are preserved in `H3Settings.extras`.
+`H3Settings.defaults()` omits `0x06`. Call `with_field_section_limit(n)` to advertise a finite uncompressed header size limit (including `0`); values above `2⁶² − 1` return `H3Error.SettingOutOfRange`. `field_section_limit()` returns `Maybe.None` when omitted and `Maybe.Some(n)` when supplied. Unknown identifiers are preserved inside `H3Settings` (its `extras` field is private) and can be inspected via `H3Settings.to_entries(&self)`.
 
 Example `SETTINGS` frame with `qpack_max_table_capacity = 4` and `max_field_section_size = 8`:
 
