@@ -7,7 +7,7 @@ status_detail: "Các kiểm thử tuân thủ trên trình thông dịch bao ph�
 slug: "/vi/docs/stdlib/shell"
 locale: "vi"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — viết script shell định kiểu {#core-shell-typed-shell-scripting}
@@ -97,7 +97,7 @@ Các trình điều phối chuẩn phân giải `ShellContext` đang hoạt đ�
 
 ### `ShellResult` và `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
-`ShellResult` bảo toàn các byte stdout và stderr thô (việc giải mã UTF-8 là tùy chọn): `.stdout()`, `.text()` (đã cắt khoảng trắng), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (chuyển mã thoát khác 0 thành `ShellError.NonZeroExit`), và `IntoIterator` trên các dòng stdout.
+`ShellResult` bảo toàn các byte stdout và stderr thô (việc giải mã UTF-8 là tùy chọn): `.stdout()`, `.text()` (đã cắt khoảng trắng), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (chuyển mã thoát khác 0 thành `ShellError.NonZeroExit`), và `IntoIterator` trên các dòng stdout thông qua `ShellLinesIter` (bản thân nó triển khai cả `Iterator` lẫn `IntoIterator`).
 
 Mọi biến thể của `ShellError` đều phơi bày một trường công khai `command: Text` (cũng có thể đọc qua `.command(&self) -> &Text`) và triển khai `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`, và `Send` (`NonZeroExit` so sánh `command`, `status.code()`, và `stderr`):
 

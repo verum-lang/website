@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.base 하위 모듈 전반에서 인터프리터 적합성 스위트가 통과하며(INVENTORY.md에서 base/env 및 base/coercion은 complete로, 핵심 타입은 partial로 표시됨), 네이티브 AOT 동등성과 남은 iterator/data/display 경계 사례는 하위 모듈별로 계속 추적되고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/base"
-canonicalSha256: "b8c38b01166224c4"
+canonicalSha256: "3b506de4f9d71e2f"
 slug: "/ko/docs/stdlib/base"
 ---
 
@@ -522,7 +522,7 @@ type FromResidual<R> is protocol {
 | `PartialOrd` | `<`, `<=`, `>`, `>=` | `partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `Ord` | (정렬 가능) | `cmp(&self, other: &Self) -> Ordering`; `min`, `max`, `clamp` |
 | `Hash` | 해싱 | `hash<H: Hasher>(&self, h: &mut H)` |
-| `Clone` | `.clone()` | `clone(&self) -> Self` |
+| `Clone` | `.clone()` | `clone(@noescape &self) -> Self` |
 | `Copy` | 암시적 복사 | `Clone` 확장; 마커 전용 |
 | `Default` | `T.default()` | `default() -> Self` |
 | `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
@@ -1453,7 +1453,7 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 ### 체인 렌더링 {#chain-rendering}
 
-`format_error_chain(&error)`는 첫 번째 설명을 반환한 뒤 각 원인(source)마다 `caused by: `로 시작하는 한 줄을 이어서 반환합니다. `ErrorChain.new(&error)`는 동일한 설명들을 순서대로 산출합니다. `next()`를 호출할 때마다 다음 원인으로 이동합니다. 이터레이터가 한 번 `Maybe.None`을 반환하면 이후 호출도 계속 `Maybe.None`을 반환합니다.
+`format_error_chain(&error)`는 첫 번째 설명을 반환한 뒤 각 원인(source)마다 `caused by: `로 시작하는 한 줄을 이어서 반환합니다. `ErrorChain.new(&error)`는 `Iterator`와 `IntoIterator`를 모두 구현하며 동일한 설명들을 순서대로 산출하므로, `for cause in ErrorChain.new(&error)` 루프에서 직접 소비하거나 `next()`로 수동 구동할 수 있습니다. 이터레이터가 한 번 `Maybe.None`을 반환하면 이후 호출도 계속 `Maybe.None`을 반환합니다.
 
 ```verum
 match result {
@@ -1705,7 +1705,7 @@ UUID(RFC 9562 v4/v7), ULID, NanoID 및 Snowflake ID 생성기는 Ring 2 [`core.i
 
 ### `semver` — 시맨틱 버저닝 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-`SemVer`는 비공개 필드를 가집니다. `SemVer.parse`는 전체 버전을 읽습니다. `major()`, `minor()`, `patch()`는 `UInt64`를 반환합니다. `prerelease_identifiers()`는 `&List<Text>`를 반환합니다. 릴리스 버전의 경우 이 리스트는 비어 있습니다. `Display`에는 빌드 메타데이터가 포함됩니다.
+`SemVer`는 공개 필드(`major: UInt64`, `minor: UInt64`, `patch: UInt64`, `pre_release: List<Text>`, `build_meta: List<Text>`)와 함께 접근자 메서드 `major()`, `minor()`, `patch()`(`UInt64` 반환) 및 `prerelease_identifiers()`(`&List<Text>` 반환, 릴리스 버전의 경우 비어 있음)를 노출합니다. `SemVer.parse`는 전체 버전 문자열을 읽습니다. `SemVer`는 `Display`(빌드 메타데이터 포함), `Debug`(`SemVer(...)`), `Eq`, `Ord`, `Clone` 및 `Hash`를 구현합니다.
 
 ```verum
 mount core.base.semver.SemVer;

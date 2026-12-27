@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试套件已覆盖 List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList 与 ByteTrie；BTree、TtlCache 与 AliasSampler 为 regression-only，而 Reservoir/Toposort/UnionFind 在 INVENTORY.md 中仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4b9c4a540ba57e96"
+canonicalSha256: "df71ae498bde4c73"
 slug: "/zh/docs/stdlib/collections"
 ---
 
@@ -180,7 +180,7 @@ public type UEdge<V> is Edge<V, ()>;  // 无标签有向边
 | `alias_sampler.vr` | `AliasSampler`、`AliasError` —— 用于 O(1) 加权采样的 Walker 别名法 |
 
 每个集合都声明了其元素类型可用的协议。
-例如，`List<T>` 实现了 `IntoIterator`，而 `list.iter()` 返回实现了 `Iterator` 的 `ListIter<T>`。
+例如，`List<T>` 实现了 `IntoIterator`，而 `list.iter()` 返回的 `ListIter<T>` 同时实现了 `Iterator` 和 `IntoIterator`。`core.collections` 中的每个集合迭代器——包括 `DequeIter<T>`、`DequeIntoIter<T>`、`MapIter<K, V>`、`MapIntoIter<K, V>`、`BTreeMapValuesMut<K, V>`、`MultisetIter<T>` 和 `MultisetDistinctIter<T>`——均实现了 `IntoIterator`，因此通过 `.iter()`、`.into_iter()` 或 `.values_mut()` 返回的任何迭代器都可以直接用于 `for` 循环。
 `Set<T>` 在迭代时要求 `T: Hash + Eq`。各集合小节分别给出了克隆、比较与哈希所需的约束。
 如果集合的相等性忽略插入顺序，那么即使插入顺序不同，相等的集合也必须产生相同的哈希值。
 

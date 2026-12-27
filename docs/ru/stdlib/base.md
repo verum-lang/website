@@ -6,7 +6,7 @@ status: partial
 status_detail: "Наборы тестов соответствия в интерпретаторе проходят по подмодулям core.base (при этом base/env и base/coercion отмечены как complete, а базовые типы как partial в INVENTORY.md); паритет нативного AOT и остаточные граничные случаи для iterator/data/display отслеживаются по каждому подмодулю."
 locale: "ru"
 canonicalId: "stdlib/base"
-canonicalSha256: "b8c38b01166224c4"
+canonicalSha256: "3b506de4f9d71e2f"
 slug: "/ru/docs/stdlib/base"
 ---
 
@@ -521,7 +521,7 @@ type FromResidual<R> is protocol {
 | `PartialOrd` | `<`, `<=`, `>`, `>=` | `partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `Ord` | (сортируемый) | `cmp(&self, other: &Self) -> Ordering`; `min`, `max`, `clamp` |
 | `Hash` | хеширование | `hash<H: Hasher>(&self, h: &mut H)` |
-| `Clone` | `.clone()` | `clone(&self) -> Self` |
+| `Clone` | `.clone()` | `clone(@noescape &self) -> Self` |
 | `Copy` | неявное копирование | расширяет `Clone`; только маркер |
 | `Default` | `T.default()` | `default() -> Self` |
 | `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
@@ -1457,7 +1457,7 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 ### Отрисовка цепочек {#chain-rendering}
 
-`format_error_chain(&error)` возвращает первое описание, за которым следует по одной строке, начинающейся с `caused by: `, для каждого источника. `ErrorChain.new(&error)` выдаёт те же описания по порядку. Каждый вызов `next()` переходит к следующей причине. Как только итератор вернул `Maybe.None`, последующие вызовы возвращают `Maybe.None`.
+`format_error_chain(&error)` возвращает первое описание, за которым следует по одной строке, начинающейся с `caused by: `, для каждого источника. `ErrorChain.new(&error)` реализует как `Iterator`, так и `IntoIterator` и выдаёт те же описания по порядку, поэтому его можно использовать напрямую в цикле `for cause in ErrorChain.new(&error)` или продвигать вручную с помощью `next()`. Как только итератор вернул `Maybe.None`, последующие вызовы возвращают `Maybe.None`.
 
 ```verum
 match result {
@@ -1709,10 +1709,12 @@ conversion: to_int (-> Int)
 
 ### `semver` — Семантическое версионирование 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-Поля `SemVer` приватные. `SemVer.parse` разбирает полную версию. Методы `major()`,
-`minor()` и `patch()` возвращают `UInt64`. Метод `prerelease_identifiers()`
-возвращает ссылку `&List<Text>`. Для стабильного выпуска список пуст. `Display`
-включает метаданные сборки.
+`SemVer` предоставляет публичные поля (`major: UInt64`, `minor: UInt64`, `patch: UInt64`,
+`pre_release: List<Text>`, `build_meta: List<Text>`) наряду с методами доступа
+`major()`, `minor()`, `patch()` (возвращают `UInt64`) и `prerelease_identifiers()`
+(возвращает `&List<Text>`, пустой для релиза). `SemVer.parse` разбирает полную
+строку версии. `SemVer` реализует `Display` (включая метаданные сборки), `Debug`
+(`SemVer(...)`), `Eq`, `Ord`, `Clone` и `Hash`.
 
 ```verum
 mount core.base.semver.SemVer;

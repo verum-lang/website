@@ -6,7 +6,7 @@ status: partial
 status_detail: "Парасолькові реекспорти, URL, CIDR, кеш HTTP, діапазони HTTP та модулі шаблонів URI верифіковано в інтерпретаторі; набори тестів TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket мають часткове (partial) або регресійне (regression-only) покриття до завершення повноцінних міжрівневих і сокетних стендів."
 locale: "uk"
 canonicalId: "stdlib/net"
-canonicalSha256: "d20d1a256f4c25e8"
+canonicalSha256: "06055d206fe21dd4"
 slug: "/uk/docs/stdlib/net"
 ---
 
@@ -156,7 +156,7 @@ fn echo_once() -> Result<(), IoError> {
 ### Тайм-аут з'єднання TCP і володіння сокетом {#tcp-connection-timeout-and-socket-ownership}
 
 - `TcpStream.connect_timeout(address, timeout_ms)` приймає будь-яку кінцеву точку `ToSocketAddrs` і додатний тайм-аут у мілісекундах. Спроби підключення до кандидатів поділяють єдиний монотонний бюджет часу. Синхронне розв'язання імені також витрачає цей бюджет і може повернутися вже після спливання дедлайну. Успішний виклик повертає блокувальний потік, що підтримує `Read` і `Write`.
-- `TcpStream.connect_async(address)` та `TcpListener.accept_async()` / `incoming_async()` надають неблокувальний асинхронний інтерфейс; `TcpStream.read_async(&mut bytes)` і `write_all_bytes(&bytes)` працюють із `List<Byte>` і `&[Byte]`.
+- `TcpStream.connect_async(address)` та `TcpListener.accept_async()` / `incoming_async()` надають неблокувальний асинхронний інтерфейс; `TcpListener.incoming()` повертає ітератор `Incoming` (що реалізує одночасно `Iterator` та `IntoIterator` для безпосереднього використання в циклах `for conn in listener.incoming()`); `TcpStream.read_async(&mut bytes)` і `write_all_bytes(&bytes)` працюють із `List<Byte>` і `&[Byte]`.
 - `set_read_timeout` і `set_write_timeout` впливають лише на один напрямок за раз. Передайте `Maybe.None`, щоб скинути відповідний тайм-аут. У Windows тайм-аут має вміщуватися у беззнакове 32-бітне значення в мілісекундах.
 - У Linux та macOS `TcpStream.try_clone()` повертає другий дескриптор для тієї самої кінцевої точки, який можна закрити незалежно. У Windows `try_clone()` повертає `IoError` із видом `Unsupported`.
 - `as_raw_fd()` позичає базовий `FileDesc`. Продублюйте його перед передаванням володіння іншій підсистемі.

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uyumluluk kapsamı API'ye ve arka uca göre değişir. Bazı asenkron programlar yerel (native) olarak derlenip çalışır; ancak bu durum her yürütücü, son tarih, iptal veya temizleme yolu için eşitlik sağlamaz. Bu sayfanın önerdiği LocalExecutor dizisi sürülecek bir görev alır almaz panik verir ve block_on da başarısız olur; spawn ve ardından tutamacı await etmek çalışır — LocalExecutor bölümüne bakın."
 locale: "tr"
 canonicalId: "stdlib/async"
-canonicalSha256: "62a236f2253073fa"
+canonicalSha256: "f68c82143b7df459"
 slug: "/tr/docs/stdlib/async"
 ---
 
@@ -785,7 +785,11 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 
 ## Üreteçler (Generators) {#generators}
 
-`core.async.generator` içindeki yapıcılar isteğe bağlı olarak öğeler üretir.
+`core.async.generator` içindeki yapıcılar isteğe bağlı olarak öğeler üretir. Tüm
+senkron üreteç türleri (`Generator<T>`, `FnGenerator<T, F>`,
+`UnfoldGenerator<T, St, F>`, `RangeGenerator`, `RepeatGenerator<T>` ve
+`SuccessorGenerator<T, F>`) hem `Iterator` hem de `IntoIterator` uygular;
+böylece doğrudan `for` döngülerinde sürülebilirler.
 `Generator.from_fn` veya `generator_from_fn`'e geçirilen senkron bir geri
 çağırım her `Maybe.Some(item)` değerini üretir. İlk `Maybe.None` geri
 çağırımı ve yakalamalarını serbest bırakır. `AsyncGenerator.from_fn`,

@@ -17,7 +17,7 @@ status_defects:
     summary: "Асинхронне опитування введення-виведення через IoEngine.poll залишається частковим на різних платформах"
 locale: "uk"
 canonicalId: "stdlib/io"
-canonicalSha256: "121b1164f07a7f78"
+canonicalSha256: "cdc1562081988706"
 slug: "/uk/docs/stdlib/io"
 ---
 
@@ -812,10 +812,15 @@ t.get_ref() / t.get_mut() / t.into_inner()
 
 ### Ітератори {#iterators}
 
+Кожен ітератор вводу-виводу в `core.io` — `BytesIter<R>`, `LinesIter<R>`, `SplitIter<R>`,
+`StdinLines`, `ReadDir`, `WalkDir`, `Ancestors`, `Components` і `PathIter` —
+реалізує одночасно `Iterator` та `IntoIterator`, тож кожен із них можна напряму
+використовувати в циклі `for` (`for anc in path.ancestors() { ... }`, `for entry in fs.read_dir(&dir)? { ... }`).
+
 ```verum
-type BytesIter<R: Read>;             // Iterator<IoResult<Byte>>
-type LinesIter<R: BufRead>;          // Iterator<IoResult<Text>>
-type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
+type BytesIter<R: Read>;             // Iterator + IntoIterator<Item = IoResult<Byte>>
+type LinesIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<Text>>
+type SplitIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<List<Byte>>>
 ```
 
 ---

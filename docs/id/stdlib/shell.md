@@ -7,7 +7,7 @@ status_detail: "Uji kesesuaian interpreter mencakup core-tests/shell/escape (com
 slug: /id/docs/stdlib/shell
 locale: "id"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — skrip shell bertipe {#core-shell-typed-shell-scripting}
@@ -113,7 +113,8 @@ Pengirim standar meresolusi `ShellContext` aktif dari tumpukan konteks bercakupa
 bersifat opsional): `.stdout()`, `.text()` (terpangkas), `.lines()`,
 `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`,
 `.command_text()`, `.ok()` (mengonversi keluar tak-nol ke
-`ShellError.NonZeroExit`), serta `IntoIterator` atas baris stdout.
+`ShellError.NonZeroExit`), serta `IntoIterator` atas baris stdout melalui
+`ShellLinesIter` (yang juga mengimplementasikan baik `Iterator` maupun `IntoIterator`).
 
 Setiap varian `ShellError` mengekspos bidang publik `command: Text` (juga
 dapat dibaca melalui `.command(&self) -> &Text`) dan mengimplementasikan

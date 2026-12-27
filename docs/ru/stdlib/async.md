@@ -6,7 +6,7 @@ status: partial
 status_detail: "Покрытие соответствия различается по API и бэкендам. Некоторые асинхронные программы компилируются и выполняются нативно, однако это не гарантирует паритета для каждого исполнителя, дедлайна, пути отмены или очистки ресурсов. Последовательность вызовов LocalExecutor, предписанная на этой странице, паникует, как только появляется задача для исполнения, а block_on также завершается ошибкой; при этом spawn с последующим ожиданием дескриптора работает — см. раздел LocalExecutor."
 locale: "ru"
 canonicalId: "stdlib/async"
-canonicalSha256: "62a236f2253073fa"
+canonicalSha256: "f68c82143b7df459"
 slug: "/ru/docs/stdlib/async"
 ---
 
@@ -772,7 +772,11 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 
 ## Генераторы {#generators}
 
-Конструкторы в `core.async.generator` порождают элементы по требованию.
+Конструкторы в `core.async.generator` порождают элементы по требованию. Все
+синхронные типы генераторов (`Generator<T>`, `FnGenerator<T, F>`,
+`UnfoldGenerator<T, St, F>`, `RangeGenerator`, `RepeatGenerator<T>` и
+`SuccessorGenerator<T, F>`) реализуют как `Iterator`, так и `IntoIterator`,
+поэтому их можно использовать напрямую в циклах `for`.
 Синхронный обратный вызов, переданный в `Generator.from_fn` или
 `generator_from_fn`, выдаёт каждый `Maybe.Some(item)`. Первый `Maybe.None`
 освобождает обратный вызов и его захваты. `AsyncGenerator.from_fn` принимает

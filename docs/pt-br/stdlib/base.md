@@ -6,7 +6,7 @@ status: partial
 status_detail: "Suítes de conformidade do interpretador passam nos submódulos de core.base (com base/env e base/coercion marcados como complete e os tipos centrais como partial em INVENTORY.md); a paridade AOT nativa e casos de borda residuais de iterator/data/display permanecem rastreados por submódulo."
 locale: "pt-br"
 canonicalId: "stdlib/base"
-canonicalSha256: "b8c38b01166224c4"
+canonicalSha256: "3b506de4f9d71e2f"
 slug: "/pt-br/docs/stdlib/base"
 ---
 
@@ -585,7 +585,7 @@ correspondente. De `protocols.vr`:
 | `PartialOrd` | `<`, `<=`, `>`, `>=` | `partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `Ord` | (ordenável) | `cmp(&self, other: &Self) -> Ordering`; `min`, `max`, `clamp` |
 | `Hash` | hashing | `hash<H: Hasher>(&self, h: &mut H)` |
-| `Clone` | `.clone()` | `clone(&self) -> Self` |
+| `Clone` | `.clone()` | `clone(@noescape &self) -> Self` |
 | `Copy` | cópia implícita | estende `Clone`; apenas marcador |
 | `Default` | `T.default()` | `default() -> Self` |
 | `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
@@ -1646,9 +1646,11 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 `format_error_chain(&error)` retorna a primeira descrição seguida por uma
 linha começando com `caused by: ` para cada origem. `ErrorChain.new(&error)`
-produz as mesmas descrições em ordem. Cada chamada a `next()` avança para
-a próxima causa. Uma vez que o iterador retorna `Maybe.None`, chamadas posteriores
-retornam `Maybe.None`.
+implementa tanto `Iterator` quanto `IntoIterator` e produz as mesmas descrições
+em ordem, de modo que você pode consumi-lo diretamente em um laço
+`for cause in ErrorChain.new(&error)` ou avançá-lo manualmente com `next()`.
+Uma vez que o iterador retorna `Maybe.None`, chamadas posteriores continuam
+retornando `Maybe.None`.
 
 ```verum
 match result {
@@ -1930,9 +1932,12 @@ Geradores de identificadores UUID (RFC 9562 v4/v7), ULID, NanoID e Snowflake per
 
 ### `semver` — Versionamento Semântico 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-`SemVer` tem campos privados. `SemVer.parse` lê uma versão completa. `major()`,
-`minor()` e `patch()` retornam `UInt64`. `prerelease_identifiers()` retorna
-`&List<Text>`. Para uma versão de lançamento, a lista é vazia. `Display` inclui metadados de compilação.
+`SemVer` expõe campos públicos (`major: UInt64`, `minor: UInt64`, `patch: UInt64`,
+`pre_release: List<Text>`, `build_meta: List<Text>`) juntamente com métodos de acesso
+`major()`, `minor()`, `patch()` (retornando `UInt64`) e `prerelease_identifiers()`
+(retornando `&List<Text>`, vazia para uma versão de lançamento). `SemVer.parse` lê
+uma string de versão completa. `SemVer` implementa `Display` (incluindo metadados de
+compilação), `Debug` (`SemVer(...)`), `Eq`, `Ord`, `Clone` e `Hash`.
 
 ```verum
 mount core.base.semver.SemVer;

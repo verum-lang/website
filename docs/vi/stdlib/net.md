@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các mô-đun tái xuất tổng hợp, URL, CIDR, bộ nhớ đệm HTTP, khoảng HTTP và mẫu URI được xác minh dưới trình thông dịch; các bộ kiểm thử TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket mang độ bao phủ một phần hoặc chỉ hồi quy trong khi chờ bộ kiểm thử đầy đủ xuyên tầng và socket trực tiếp."
 locale: "vi"
 canonicalId: "stdlib/net"
-canonicalSha256: "d20d1a256f4c25e8"
+canonicalSha256: "06055d206fe21dd4"
 slug: "/vi/docs/stdlib/net"
 ---
 
@@ -156,7 +156,7 @@ fn echo_once() -> Result<(), IoError> {
 ### Thời gian chờ kết nối TCP và quyền sở hữu socket {#tcp-connection-timeout-and-socket-ownership}
 
 - `TcpStream.connect_timeout(address, timeout_ms)` chấp nhận bất kỳ điểm cuối `ToSocketAddrs` nào và một thời gian chờ dương tính theo mili giây. Các kết nối ứng viên dùng chung một ngân sách đơn điệu. Phân giải tên đồng bộ cũng tiêu thụ ngân sách này và có thể trả về sau hạn chót. Một lời gọi thành công trả về một luồng chặn hỗ trợ `Read` và `Write`.
-- `TcpStream.connect_async(address)` và `TcpListener.accept_async()` / `incoming_async()` phơi bày bề mặt bất đồng bộ không chặn; `TcpStream.read_async(&mut bytes)` và `write_all_bytes(&bytes)` hoạt động với `List<Byte>` và `&[Byte]`.
+- `TcpStream.connect_async(address)` và `TcpListener.accept_async()` / `incoming_async()` phơi bày bề mặt bất đồng bộ không chặn; `TcpListener.incoming()` trả về một iterator `Incoming` (cài đặt cả `Iterator` lẫn `IntoIterator` cho các vòng lặp `for conn in listener.incoming()` trực tiếp); `TcpStream.read_async(&mut bytes)` và `write_all_bytes(&bytes)` hoạt động với `List<Byte>` và `&[Byte]`.
 - `set_read_timeout` và `set_write_timeout` ảnh hưởng từng chiều một tại một thời điểm. Truyền `Maybe.None` để xóa thời gian chờ đó. Trên Windows thời gian chờ phải vừa một giá trị mili giây 32-bit không dấu.
 - Trên Linux và macOS, `TcpStream.try_clone()` trả về một tay cầm thứ hai có thể đóng độc lập tới cùng điểm cuối. Trên Windows, `try_clone()` trả về `IoError` với loại `Unsupported`.
 - `as_raw_fd()` mượn `FileDesc` bên dưới. Hãy nhân bản nó trước khi trao quyền sở hữu cho hệ thống con khác.

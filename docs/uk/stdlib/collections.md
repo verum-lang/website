@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набори тестів відповідності в інтерпретаторі охоплюють List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList і ByteTrie; BTree, TtlCache та AliasSampler мають статус regression-only, а Reservoir/Toposort/UnionFind залишаються unverified в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4b9c4a540ba57e96"
+canonicalSha256: "df71ae498bde4c73"
 slug: "/uk/docs/stdlib/collections"
 ---
 
@@ -197,7 +197,12 @@ public type UEdge<V> is Edge<V, ()>;  // немічене орієнтоване
 
 Кожна колекція оголошує протоколи, доступні для типів її елементів.
 Наприклад, `List<T>` реалізує `IntoIterator`, а `list.iter()` повертає
-`ListIter<T>`, що реалізує `Iterator`. `Set<T>` вимагає
+`ListIter<T>`, що реалізує одночасно `Iterator` та `IntoIterator`. Кожен
+ітератор колекцій у `core.collections` — зокрема `DequeIter<T>`,
+`DequeIntoIter<T>`, `MapIter<K, V>`, `MapIntoIter<K, V>`, `BTreeMapValuesMut<K, V>`,
+`MultisetIter<T>` та `MultisetDistinctIter<T>` — реалізує `IntoIterator`,
+тож будь-який ітератор, повернутий через `.iter()`, `.into_iter()` або `.values_mut()`,
+працює безпосередньо в циклах `for`. `Set<T>` вимагає
 `T: Hash + Eq` для ітерації. У розділах про колекції наведені обмеження для
 клонування, порівняння та хешування. Рівні колекції мають давати однаковий
 хеш навіть за різного порядку вставки, якщо їхня рівність ігнорує

@@ -6,7 +6,7 @@ status: partial
 status_detail: "La couverture de conformité varie selon l'API et le backend. Certains programmes asynchrones compilent et s'exécutent nativement, mais cela n'établit pas la parité pour chaque exécuteur, échéance, annulation ou chemin de nettoyage. La séquence LocalExecutor prescrite par cette page panique dès qu'elle a une tâche à piloter, et block_on échoue également ; spawn suivi de l'attente sur le handle fonctionne — voir la section LocalExecutor."
 locale: "fr"
 canonicalId: "stdlib/async"
-canonicalSha256: "62a236f2253073fa"
+canonicalSha256: "f68c82143b7df459"
 slug: "/fr/docs/stdlib/async"
 ---
 
@@ -740,7 +740,11 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 
 ## Générateurs {#generators}
 
-Les constructeurs de `core.async.generator` produisent des éléments à la demande. Un rappel
+Les constructeurs de `core.async.generator` produisent des éléments à la demande. Tous les
+types de générateurs synchrones (`Generator<T>`, `FnGenerator<T, F>`,
+`UnfoldGenerator<T, St, F>`, `RangeGenerator`, `RepeatGenerator<T>` et
+`SuccessorGenerator<T, F>`) implémentent à la fois `Iterator` et `IntoIterator`, de sorte
+qu’ils peuvent être pilotés directement dans des boucles `for`. Un rappel
 synchrone passé à `Generator.from_fn` ou `generator_from_fn` produit chaque
 `Maybe.Some(item)`. Le premier `Maybe.None` libère le rappel et ses captures.
 `AsyncGenerator.from_fn` accepte un rappel d’interrogation de signature

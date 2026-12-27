@@ -6,7 +6,7 @@ status: partial
 status_detail: "Le suite di conformità dell'interprete coprono List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList e ByteTrie; BTree, TtlCache e AliasSampler sono regression-only, mentre Reservoir/Toposort/UnionFind restano unverified in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4b9c4a540ba57e96"
+canonicalSha256: "df71ae498bde4c73"
 slug: "/it/docs/stdlib/collections"
 ---
 
@@ -197,7 +197,12 @@ all'interprete.
 
 Ogni collezione dichiara i protocolli disponibili per i propri tipi di elemento.
 Ad esempio, `List<T>` implementa `IntoIterator` e `list.iter()` restituisce
-un `ListIter<T>` che implementa `Iterator`. Un `Set<T>` richiede
+un `ListIter<T>` che implementa sia `Iterator` sia `IntoIterator`. Ogni
+iteratore di collezione in `core.collections` — inclusi `DequeIter<T>`,
+`DequeIntoIter<T>`, `MapIter<K, V>`, `MapIntoIter<K, V>`, `BTreeMapValuesMut<K, V>`,
+`MultisetIter<T>` e `MultisetDistinctIter<T>` — implementa `IntoIterator`,
+quindi qualsiasi iteratore restituito da `.iter()`, `.into_iter()` o `.values_mut()` funziona
+direttamente nei cicli `for`. Un `Set<T>` richiede
 `T: Hash + Eq` per l'iterazione. Le sezioni delle collezioni riportano i vincoli per
 clonazione, confronto e hashing. Collezioni uguali devono produrre lo stesso
 hash anche quando i rispettivi ordini di inserimento differiscono, se la loro uguaglianza ignora

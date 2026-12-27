@@ -6,7 +6,7 @@ status: partial
 status_detail: "Phạm vi kiểm thử tuân thủ khác nhau tùy theo API và backend. Một số chương trình bất đồng bộ biên dịch và chạy ở chế độ native, nhưng điều này không chứng minh sự tương đồng cho mọi bộ thực thi, thời hạn, đường dẫn hủy bỏ hay dọn dẹp tài nguyên. Chuỗi lệnh LocalExecutor được mô tả trên trang này sẽ gây panic ngay khi có tác vụ cần điều phối, và block_on cũng thất bại; sử dụng spawn kết hợp await trên handle thì hoạt động — xem mục LocalExecutor."
 locale: "vi"
 canonicalId: "stdlib/async"
-canonicalSha256: "62a236f2253073fa"
+canonicalSha256: "f68c82143b7df459"
 slug: "/vi/docs/stdlib/async"
 ---
 
@@ -724,7 +724,11 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 
 ## Bộ sinh (Generator) {#generators}
 
-Các hàm tạo trong `core.async.generator` sinh các phần tử theo nhu cầu. Một callback
+Các hàm tạo trong `core.async.generator` sinh các phần tử theo nhu cầu. Tất cả
+các kiểu bộ sinh đồng bộ (`Generator<T>`, `FnGenerator<T, F>`,
+`UnfoldGenerator<T, St, F>`, `RangeGenerator`, `RepeatGenerator<T>`, và
+`SuccessorGenerator<T, F>`) đều triển khai cả `Iterator` lẫn `IntoIterator`, nên
+chúng có thể được điều khiển trực tiếp trong các vòng lặp `for`. Một callback
 đồng bộ truyền cho `Generator.from_fn` hoặc `generator_from_fn` phát ra từng
 `Maybe.Some(item)`. Giá trị `Maybe.None` đầu tiên sẽ giải phóng callback và các biến nó bắt giữ.
 `AsyncGenerator.from_fn` nhận một callback poll với chữ ký

@@ -7,7 +7,7 @@ status_detail: "인터프리터 적합성 테스트는 core-tests/shell/escape(c
 slug: "/ko/docs/stdlib/shell"
 locale: "ko"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — 타입 안전 셸 스크립팅 {#core-shell-typed-shell-scripting}
@@ -97,7 +97,7 @@ async fn main() -> Result<(), ShellError> {
 
 ### `ShellResult` 및 `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
-`ShellResult`는 원시 stdout 및 stderr 바이트를 보존합니다(UTF-8 디코딩은 선택적): `.stdout()`, `.text()`(공백 제거), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()`(0이 아닌 종료를 `ShellError.NonZeroExit`로 변환), 그리고 stdout 줄에 대한 `IntoIterator`를 제공합니다.
+`ShellResult`는 원시 stdout 및 stderr 바이트를 보존합니다(UTF-8 디코딩은 선택적): `.stdout()`, `.text()`(공백 제거), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()`(0이 아닌 종료를 `ShellError.NonZeroExit`로 변환), 그리고 `ShellLinesIter`(그 자체로 `Iterator`와 `IntoIterator`를 모두 구현)를 통한 stdout 줄에 대한 `IntoIterator`를 제공합니다.
 
 모든 `ShellError` 배리언트는 공개 `command: Text` 필드를 노출하며(`.command(&self) -> &Text`로도 읽기 가능) `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`, `Send`를 구현합니다(`NonZeroExit`는 `command`, `status.code()`, `stderr`를 비교합니다):
 

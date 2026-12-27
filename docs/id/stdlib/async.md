@@ -6,7 +6,7 @@ status: partial
 status_detail: "Cakupan kesesuaian bervariasi menurut API dan backend. Beberapa program asinkron dikompilasi dan berjalan secara natif, tetapi ini tidak menetapkan paritas untuk setiap eksekutor, tenggat waktu, pembatalan, atau jalur pembersihan. Urutan LocalExecutor yang dijelaskan halaman ini mengalami panic segera setelah memiliki tugas untuk dijalankan, dan block_on juga gagal; spawn disertai menunggu handle-nya berfungsi — lihat bagian LocalExecutor."
 locale: "id"
 canonicalId: "stdlib/async"
-canonicalSha256: "62a236f2253073fa"
+canonicalSha256: "f68c82143b7df459"
 slug: "/id/docs/stdlib/async"
 ---
 
@@ -736,7 +736,11 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 
 ## Generator {#generators}
 
-Konstruktor di `core.async.generator` menghasilkan item sesuai permintaan. Callback
+Konstruktor di `core.async.generator` menghasilkan item sesuai permintaan. Semua
+tipe generator sinkron (`Generator<T>`, `FnGenerator<T, F>`,
+`UnfoldGenerator<T, St, F>`, `RangeGenerator`, `RepeatGenerator<T>`, dan
+`SuccessorGenerator<T, F>`) mengimplementasikan baik `Iterator` maupun `IntoIterator`,
+sehingga dapat dijalankan langsung dalam perulangan `for`. Callback
 sinkron yang diteruskan ke `Generator.from_fn` atau `generator_from_fn` menghasilkan setiap
 `Maybe.Some(item)`. `Maybe.None` pertama melepaskan callback beserta tangkapannya.
 `AsyncGenerator.from_fn` menerima callback poll dengan tanda tangan

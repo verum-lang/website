@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pokrycie testami zgodności zależy od API i backendu. Niektóre programy asynchroniczne kompilują się i działają natywnie, ale nie dowodzi to równorzędności dla każdego egzekutora, terminu (deadline), ścieżki anulowania czy zwalniania zasobów. Sekwencja LocalExecutor opisana na tej stronie wywołuje panikę, gdy tylko otrzyma zadanie do wykonania, a block_on również zawodzi; spawn wraz z oczekiwaniem na uchwyt działa — zobacz sekcję LocalExecutor."
 locale: "pl"
 canonicalId: "stdlib/async"
-canonicalSha256: "62a236f2253073fa"
+canonicalSha256: "f68c82143b7df459"
 slug: "/pl/docs/stdlib/async"
 ---
 
@@ -739,7 +739,11 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 
 ## Generatory {#generators}
 
-Konstruktory w `core.async.generator` wytwarzają elementy na żądanie. Synchroniczna
+Konstruktory w `core.async.generator` wytwarzają elementy na żądanie. Wszystkie
+synchroniczne typy generatorów (`Generator<T>`, `FnGenerator<T, F>`,
+`UnfoldGenerator<T, St, F>`, `RangeGenerator`, `RepeatGenerator<T>` oraz
+`SuccessorGenerator<T, F>`) implementują zarówno `Iterator`, jak i `IntoIterator`,
+dzięki czemu można ich używać bezpośrednio w pętlach `for`. Synchroniczna
 funkcja zwrotna przekazana do `Generator.from_fn` lub `generator_from_fn` zwraca kolejne
 `Maybe.Some(item)`. Pierwsze `Maybe.None` zwalnia funkcję zwrotną wraz z jej przechwyceniami.
 `AsyncGenerator.from_fn` przyjmuje funkcję zwrotną odpytywania o sygnaturze

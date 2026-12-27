@@ -193,11 +193,15 @@ the interpreter.
 
 Each collection declares the protocols available for its element types.
 For example, `List<T>` implements `IntoIterator`, and `list.iter()` returns
-a `ListIter<T>` that implements `Iterator`. A `Set<T>` requires
-`T: Hash + Eq` for iteration. The collection sections give the bounds for
-cloning, comparison and hashing. Equal collections must produce the same
-hash even when their insertion orders differ, if their equality ignores
-insertion order.
+a `ListIter<T>` that implements both `Iterator` and `IntoIterator`. Every
+collection iterator in `core.collections` — including `DequeIter<T>`,
+`DequeIntoIter<T>`, `MapIter<K, V>`, `MapIntoIter<K, V>`, `BTreeMapValuesMut<K, V>`,
+`MultisetIter<T>`, and `MultisetDistinctIter<T>` — implements `IntoIterator`,
+so any iterator returned by `.iter()`, `.into_iter()`, or `.values_mut()` works
+directly in `for` loops. A `Set<T>` requires `T: Hash + Eq` for iteration. The
+collection sections give the bounds for cloning, comparison and hashing. Equal
+collections must produce the same hash even when their insertion orders differ,
+if their equality ignores insertion order.
 
 ---
 

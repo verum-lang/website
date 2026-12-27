@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les suites de conformité dans l’interpréteur couvrent List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList et ByteTrie ; BTree, TtlCache et AliasSampler sont regression-only, et Reservoir/Toposort/UnionFind restent unverified dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4b9c4a540ba57e96"
+canonicalSha256: "df71ae498bde4c73"
 slug: "/fr/docs/stdlib/collections"
 ---
 
@@ -161,7 +161,7 @@ Sur macOS, un client natif qui vérifie les étiquettes d’arêtes parallèles 
 | `consistent_hash.vr` | `ConsistentHashRing` — distribution compatible Ketama |
 | `alias_sampler.vr` | `AliasSampler`, `AliasError` — méthode d’alias de Walker pour un échantillonnage pondéré en O(1) |
 
-Chaque collection déclare les protocoles disponibles pour ses types d’éléments. Par exemple, `List<T>` implémente `IntoIterator`, et `list.iter()` renvoie un `ListIter<T>` qui implémente `Iterator`. Un `Set<T>` exige `T: Hash + Eq` pour l’itération. Les sections dédiées aux collections indiquent les contraintes pour le clonage, la comparaison et le hachage. Des collections égales doivent produire le même hachage même lorsque leurs ordres d’insertion diffèrent, si leur égalité ignore l’ordre d’insertion.
+Chaque collection déclare les protocoles disponibles pour ses types d’éléments. Par exemple, `List<T>` implémente `IntoIterator`, et `list.iter()` renvoie un `ListIter<T>` qui implémente à la fois `Iterator` et `IntoIterator`. Chaque itérateur de collection dans `core.collections` — y compris `DequeIter<T>`, `DequeIntoIter<T>`, `MapIter<K, V>`, `MapIntoIter<K, V>`, `BTreeMapValuesMut<K, V>`, `MultisetIter<T>` et `MultisetDistinctIter<T>` — implémente `IntoIterator`, si bien que tout itérateur renvoyé par `.iter()`, `.into_iter()` ou `.values_mut()` fonctionne directement dans les boucles `for`. Un `Set<T>` exige `T: Hash + Eq` pour l’itération. Les sections dédiées aux collections indiquent les contraintes pour le clonage, la comparaison et le hachage. Des collections égales doivent produire le même hachage même lorsque leurs ordres d’insertion diffèrent, si leur égalité ignore l’ordre d’insertion.
 
 ---
 

@@ -17,7 +17,7 @@ status_defects:
     summary: "Polling I/O asinkron melalui IoEngine.poll masih bersifat parsial di berbagai platform"
 locale: "id"
 canonicalId: "stdlib/io"
-canonicalSha256: "121b1164f07a7f78"
+canonicalSha256: "cdc1562081988706"
 slug: "/id/docs/stdlib/io"
 ---
 
@@ -874,10 +874,16 @@ t.get_ref() / t.get_mut() / t.into_inner()
 
 ### Iterator {#iterators}
 
+Setiap iterator I/O di `core.io` — `BytesIter<R>`, `LinesIter<R>`, `SplitIter<R>`,
+`StdinLines`, `ReadDir`, `WalkDir`, `Ancestors`, `Components`, dan `PathIter` —
+mengimplementasikan baik `Iterator` maupun `IntoIterator`, sehingga masing-masing dapat
+dijalankan langsung dalam perulangan `for` (`for anc in path.ancestors() { ... }`,
+`for entry in fs.read_dir(&dir)? { ... }`).
+
 ```verum
-type BytesIter<R: Read>;             // Iterator<IoResult<Byte>>
-type LinesIter<R: BufRead>;          // Iterator<IoResult<Text>>
-type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
+type BytesIter<R: Read>;             // Iterator + IntoIterator<Item = IoResult<Byte>>
+type LinesIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<Text>>
+type SplitIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<List<Byte>>>
 ```
 
 ---

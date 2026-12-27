@@ -7,7 +7,7 @@ status_detail: "直譯器一致性測試涵蓋 core-tests/shell/escape（complet
 slug: "/zh-tw/docs/stdlib/shell"
 locale: "zh-tw"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — 型別化 Shell 指令碼 {#core-shell-typed-shell-scripting}
@@ -97,7 +97,7 @@ async fn main() -> Result<(), ShellError> {
 
 ### `ShellResult` 與 `ShellError`（`core.shell.result`） {#shellresult-and-shellerror-core-shell-result}
 
-`ShellResult` 會保留原始 stdout 與 stderr 位元組（UTF-8 解碼為選用）：`.stdout()`、`.text()`（去除前後空白）、`.lines()`、`.stderr()`、`.bytes()`、`.code()`、`.success()`、`.is_empty()`、`.elapsed()`、`.command_text()`、`.ok()`（將非零結束轉換為 `ShellError.NonZeroExit`），以及針對 stdout 行的 `IntoIterator`。
+`ShellResult` 會保留原始 stdout 與 stderr 位元組（UTF-8 解碼為選用）：`.stdout()`、`.text()`（去除前後空白）、`.lines()`、`.stderr()`、`.bytes()`、`.code()`、`.success()`、`.is_empty()`、`.elapsed()`、`.command_text()`、`.ok()`（將非零結束轉換為 `ShellError.NonZeroExit`），以及透過 `ShellLinesIter`（其本身同時實作了 `Iterator` 與 `IntoIterator`）針對 stdout 行的 `IntoIterator`。
 
 每個 `ShellError` 變體皆公開 `command: Text` 欄位（亦可透過 `.command(&self) -> &Text` 讀取），並實作 `Display`、`Debug`、`Clone`、`PartialEq`、`Eq` 與 `Send`（`NonZeroExit` 會比較 `command`、`status.code()` 與 `stderr`）：
 

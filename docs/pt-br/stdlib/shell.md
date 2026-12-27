@@ -7,7 +7,7 @@ status_detail: "Testes de conformidade do interpretador cobrem core-tests/shell/
 slug: "/pt-br/docs/stdlib/shell"
 locale: "pt-br"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — scripting de shell tipado {#core-shell-typed-shell-scripting}
@@ -111,7 +111,7 @@ Os despachantes padrão resolvem o `ShellContext` ativo a partir da pilha de con
 opcional): `.stdout()`, `.text()` (aparado), `.lines()`, `.stderr()`, `.bytes()`,
 `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()`
 (converte saída diferente de zero em `ShellError.NonZeroExit`) e `IntoIterator`
-sobre as linhas de stdout.
+sobre as linhas de stdout via `ShellLinesIter` (que por si só implementa tanto `Iterator` quanto `IntoIterator`).
 
 Toda variante de `ShellError` expõe um campo público `command: Text` (também
 legível via `.command(&self) -> &Text`) e implementa `Display`, `Debug`, `Clone`,

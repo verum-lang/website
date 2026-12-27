@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll aracılığıyla eşzamansız G/Ç yoklaması platformlar genelinde kısmi kalmaktadır"
 locale: "tr"
 canonicalId: "stdlib/io"
-canonicalSha256: "121b1164f07a7f78"
+canonicalSha256: "cdc1562081988706"
 slug: "/tr/docs/stdlib/io"
 ---
 
@@ -894,10 +894,15 @@ t.get_ref() / t.get_mut() / t.into_inner()
 
 ### Yineleyiciler {#iterators}
 
+`core.io` içindeki her G/Ç yineleyicisi — `BytesIter<R>`, `LinesIter<R>`, `SplitIter<R>`,
+`StdinLines`, `ReadDir`, `WalkDir`, `Ancestors`, `Components` ve `PathIter` —
+hem `Iterator` hem de `IntoIterator` uygular; böylece her biri doğrudan bir
+`for` döngüsünde sürülebilir (`for anc in path.ancestors() { ... }`, `for entry in fs.read_dir(&dir)? { ... }`).
+
 ```verum
-type BytesIter<R: Read>;             // Iterator<IoResult<Byte>>
-type LinesIter<R: BufRead>;          // Iterator<IoResult<Text>>
-type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
+type BytesIter<R: Read>;             // Iterator + IntoIterator<Item = IoResult<Byte>>
+type LinesIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<Text>>
+type SplitIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<List<Byte>>>
 ```
 
 ---

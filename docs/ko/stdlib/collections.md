@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 스위트는 List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache(complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList 및 ByteTrie를 포괄하며, BTree, TtlCache 및 AliasSampler는 regression-only 상태이고 Reservoir/Toposort/UnionFind는 INVENTORY.md에서 unverified 상태로 남아 있습니다."
 locale: "ko"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4b9c4a540ba57e96"
+canonicalSha256: "df71ae498bde4c73"
 slug: "/ko/docs/stdlib/collections"
 ---
 
@@ -197,9 +197,13 @@ macOS에서 평행 간선 레이블을 확인하는 네이티브 클라이언트
 | `alias_sampler.vr` | `AliasSampler`, `AliasError` — O(1) 가중치 표본 추출을 위한 Walker의 에일리어스(alias) 기법 |
 
 각 컬렉션은 원소 타입에 대해 사용 가능한 프로토콜을 선언합니다.
-예를 들어 `List<T>`는 `IntoIterator`를 구현하며, `list.iter()`는 `Iterator`를
-구현하는 `ListIter<T>`를 반환합니다. `Set<T>`는 순회를 위해 `T: Hash + Eq`를
-요구합니다. 각 컬렉션 섹션은 복제, 비교 및 해싱에 필요한 바운드를 제시합니다.
+예를 들어 `List<T>`는 `IntoIterator`를 구현하며, `list.iter()`는 `Iterator`와
+`IntoIterator`를 모두 구현하는 `ListIter<T>`를 반환합니다. `DequeIter<T>`,
+`DequeIntoIter<T>`, `MapIter<K, V>`, `MapIntoIter<K, V>`, `BTreeMapValuesMut<K, V>`,
+`MultisetIter<T>`, `MultisetDistinctIter<T>`를 포함한 `core.collections`의 모든
+컬렉션 이터레이터는 `IntoIterator`를 구현하므로, `.iter()`, `.into_iter()` 또는
+`.values_mut()`가 반환하는 모든 이터레이터는 `for` 루프에서 바로 동작합니다.
+`Set<T>`는 순회를 위해 `T: Hash + Eq`를 요구합니다. 각 컬렉션 섹션은 복제, 비교 및 해싱에 필요한 바운드를 제시합니다.
 동등성이 삽입 순서를 무시하는 경우, 동등한 컬렉션은 삽입 순서가 다르더라도
 동일한 해시를 생성해야 합니다.
 

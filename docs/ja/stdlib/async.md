@@ -6,7 +6,7 @@ status: partial
 status_detail: "適合性カバレッジは API およびバックエンドによって異なります。一部の非同期プログラムはネイティブでコンパイル・実行できますが、すべてのエグゼキュータ、デッドライン、キャンセル、またはクリーンアップ経路の同等性を保証するものではありません。本ページで示している LocalExecutor の手順は、駆動すべきタスクが存在すると即座にパニックし、block_on も失敗します。spawn とそのハンドルの await は動作します — LocalExecutor セクションを参照してください。"
 locale: "ja"
 canonicalId: "stdlib/async"
-canonicalSha256: "62a236f2253073fa"
+canonicalSha256: "f68c82143b7df459"
 slug: "/ja/docs/stdlib/async"
 ---
 
@@ -556,7 +556,7 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 
 ## ジェネレータ {#generators}
 
-`core.async.generator` のコンストラクタはオンデマンドで要素を生成します。`Generator.from_fn` または `generator_from_fn` に渡された同期コールバックは、それぞれの `Maybe.Some(item)` を生成します。最初の `Maybe.None` でコールバックとそのキャプチャが解放されます。`AsyncGenerator.from_fn` は `fn(&mut Context) -> Poll<Maybe<T>>` シグネチャを持つポーリングコールバックを受け取ります。このコールバックは各ポーリング時に呼び出し元のコンテキストを受け取ります。`Pending` はコールバックを生かし続け、`Ready(None)` はストリームを終了します。`close()` はアクティブなコールバックを早期に解放します。以降のポーリングでは枯渇が報告されます。
+`core.async.generator` のコンストラクタはオンデマンドで要素を生成します。すべての同期ジェネレータ型（`Generator<T>`、`FnGenerator<T, F>`、`UnfoldGenerator<T, St, F>`、`RangeGenerator`、`RepeatGenerator<T>`、および `SuccessorGenerator<T, F>`）は `Iterator` と `IntoIterator` の両方を実装しているため、`for` ループで直接駆動できます。`Generator.from_fn` または `generator_from_fn` に渡された同期コールバックは、それぞれの `Maybe.Some(item)` を生成します。最初の `Maybe.None` でコールバックとそのキャプチャが解放されます。`AsyncGenerator.from_fn` は `fn(&mut Context) -> Poll<Maybe<T>>` シグネチャを持つポーリングコールバックを受け取ります。このコールバックは各ポーリング時に呼び出し元のコンテキストを受け取ります。`Pending` はコールバックを生かし続け、`Ready(None)` はストリームを終了します。`close()` はアクティブなコールバックを早期に解放します。以降のポーリングでは枯渇が報告されます。
 
 | コンストラクタ | シーケンス |
 | --- | --- |

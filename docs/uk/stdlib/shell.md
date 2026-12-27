@@ -7,7 +7,7 @@ status_detail: "Тести відповідності в інтерпретат�
 slug: "/uk/docs/stdlib/shell"
 locale: "uk"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — типізований скриптинг оболонки {#core-shell-typed-shell-scripting}
@@ -97,7 +97,7 @@ async fn main() -> Result<(), ShellError> {
 
 ### `ShellResult` і `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
-`ShellResult` зберігає сирі байти stdout та stderr (декодування UTF-8 є опціональним): `.stdout()`, `.text()` (обрізаний), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (перетворює ненульовий вихід на `ShellError.NonZeroExit`), а також `IntoIterator` по рядках stdout.
+`ShellResult` зберігає сирі байти stdout та stderr (декодування UTF-8 є опціональним): `.stdout()`, `.text()` (обрізаний), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (перетворює ненульовий вихід на `ShellError.NonZeroExit`), а також `IntoIterator` по рядках stdout через `ShellLinesIter` (який сам реалізує одночасно `Iterator` та `IntoIterator`).
 
 Кожен варіант `ShellError` містить публічне поле `command: Text` (також доступне через `.command(&self) -> &Text`) і реалізує `Display`, `Debug`, `Clone`, `PartialEq`, `Eq` та `Send` (`NonZeroExit` порівнює `command`, `status.code()` і `stderr`):
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ekspor ulang payung, URL, CIDR, cache HTTP, rentang HTTP, dan modul templat URI terverifikasi di bawah interpreter; rangkaian TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket memiliki cakupan parsial atau hanya regresi sembari menunggu harness lintas tingkat dan soket langsung yang lengkap."
 locale: "id"
 canonicalId: "stdlib/net"
-canonicalSha256: "d20d1a256f4c25e8"
+canonicalSha256: "06055d206fe21dd4"
 slug: "/id/docs/stdlib/net"
 ---
 
@@ -177,7 +177,7 @@ fn echo_once() -> Result<(), IoError> {
 ### Batas waktu koneksi TCP dan kepemilikan soket {#tcp-connection-timeout-and-socket-ownership}
 
 - `TcpStream.connect_timeout(address, timeout_ms)` menerima titik ujung `ToSocketAddrs` apa pun dan batas waktu positif dalam milidetik. Koneksi kandidat berbagi satu anggaran monotonik. Resolusi nama sinkron juga mengonsumsi anggaran dan dapat kembali setelah tenggat waktu. Pemanggilan yang berhasil mengembalikan aliran pemblokiran yang mendukung `Read` dan `Write`.
-- `TcpStream.connect_async(address)` dan `TcpListener.accept_async()` / `incoming_async()` mengekspos permukaan asinkron non-pemblokiran; `TcpStream.read_async(&mut bytes)` dan `write_all_bytes(&bytes)` bekerja dengan `List<Byte>` dan `&[Byte]`.
+- `TcpStream.connect_async(address)` dan `TcpListener.accept_async()` / `incoming_async()` mengekspos permukaan asinkron non-pemblokiran; `TcpListener.incoming()` mengembalikan iterator `Incoming` (mengimplementasikan baik `Iterator` maupun `IntoIterator` untuk perulangan langsung `for conn in listener.incoming()`); `TcpStream.read_async(&mut bytes)` dan `write_all_bytes(&bytes)` bekerja dengan `List<Byte>` dan `&[Byte]`.
 - `set_read_timeout` dan `set_write_timeout` memengaruhi satu arah sekaligus. Berikan `Maybe.None` untuk menghapus batas waktu tersebut. Di Windows batas waktu harus muat dalam nilai milidetik 32-bit tak bertanda.
 - Di Linux dan macOS, `TcpStream.try_clone()` mengembalikan handle kedua yang dapat ditutup secara independen ke titik ujung yang sama. Di Windows, `try_clone()` mengembalikan `IoError` berjenis `Unsupported`.
 - `as_raw_fd()` meminjam `FileDesc` yang mendasarinya. Duplikasikan sebelum menyerahkan kepemilikan ke subsistem lain.

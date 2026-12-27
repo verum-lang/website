@@ -7,7 +7,7 @@ status_detail: "インタプリタ適合性テストは core-tests/shell/escape�
 slug: "/ja/docs/stdlib/shell"
 locale: "ja"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — 型付きシェルスクリプト {#core-shell-typed-shell-scripting}
@@ -97,7 +97,7 @@ async fn main() -> Result<(), ShellError> {
 
 ### `ShellResult` と `ShellError`（`core.shell.result`） {#shellresult-and-shellerror-core-shell-result}
 
-`ShellResult` は生の stdout および stderr バイト列を保持します（UTF-8 デコードはオプトインです）：`.stdout()`、`.text()`（トリム済み）、`.lines()`、`.stderr()`、`.bytes()`、`.code()`、`.success()`、`.is_empty()`、`.elapsed()`、`.command_text()`、`.ok()`（非ゼロ終了を `ShellError.NonZeroExit` に変換）、および stdout 行に対する `IntoIterator`。
+`ShellResult` は生の stdout および stderr バイト列を保持します（UTF-8 デコードはオプトインです）：`.stdout()`、`.text()`（トリム済み）、`.lines()`、`.stderr()`、`.bytes()`、`.code()`、`.success()`、`.is_empty()`、`.elapsed()`、`.command_text()`、`.ok()`（非ゼロ終了を `ShellError.NonZeroExit` に変換）、および `ShellLinesIter`（これ自体も `Iterator` と `IntoIterator` の両方を実装）を介した stdout 行に対する `IntoIterator`。
 
 すべての `ShellError` バリアントは公開 `command: Text` フィールド（`.command(&self) -> &Text` でも読み取り可能）を公開し、`Display`、`Debug`、`Clone`、`PartialEq`、`Eq`、および `Send` を実装しています（`NonZeroExit` は `command`、`status.code()`、および `stderr` を比較します）：
 

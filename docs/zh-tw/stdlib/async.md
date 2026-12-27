@@ -6,7 +6,7 @@ status: partial
 status_detail: "一致性涵蓋率依 API 與後端而異。部分非同步程式可編譯並在原生環境執行，但這並不代表每個執行器、期限、取消或資源清理路徑皆已達到同等支援。本頁所列的 LocalExecutor 呼叫順序一旦有任務需要驅動便會觸發 panic，且 block_on 亦會失敗；使用 spawn 並對控制代碼執行 await 則可正常運作——詳見 LocalExecutor 一節。"
 locale: "zh-tw"
 canonicalId: "stdlib/async"
-canonicalSha256: "62a236f2253073fa"
+canonicalSha256: "f68c82143b7df459"
 slug: "/zh-tw/docs/stdlib/async"
 ---
 
@@ -557,7 +557,7 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 
 ## 產生器 {#generators}
 
-`core.async.generator` 中的建構子會依需求（on demand）產生元素。傳入 `Generator.from_fn` 或 `generator_from_fn` 的同步回呼會產生每個 `Maybe.Some(item)`。第一個 `Maybe.None` 會釋放該回呼與其捕捉的變數。`AsyncGenerator.from_fn` 接受簽章為 `fn(&mut Context) -> Poll<Maybe<T>>` 的輪詢回呼。它在每次輪詢時接收呼叫端的上下文。`Pending` 會保持回呼存活，而 `Ready(None)` 會結束串流。`close()` 會提早釋放活躍的回呼；後續輪詢則會回報已耗盡。
+`core.async.generator` 中的建構子會依需求（on demand）產生元素。所有同步產生器型別（`Generator<T>`、`FnGenerator<T, F>`、`UnfoldGenerator<T, St, F>`、`RangeGenerator`、`RepeatGenerator<T>` 與 `SuccessorGenerator<T, F>`）皆同時實作了 `Iterator` 與 `IntoIterator`，因此可以直接在 `for` 迴圈中驅動。傳入 `Generator.from_fn` 或 `generator_from_fn` 的同步回呼會產生每個 `Maybe.Some(item)`。第一個 `Maybe.None` 會釋放該回呼與其捕捉的變數。`AsyncGenerator.from_fn` 接受簽章為 `fn(&mut Context) -> Poll<Maybe<T>>` 的輪詢回呼。它在每次輪詢時接收呼叫端的上下文。`Pending` 會保持回呼存活，而 `Ready(None)` 會結束串流。`close()` 會提早釋放活躍的回呼；後續輪詢則會回報已耗盡。
 
 | 建構子 | 序列 |
 | --- | --- |

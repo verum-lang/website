@@ -6,7 +6,7 @@ status: partial
 status_detail: "Les suites de conformité dans l’interpréteur passent sur les sous-modules de core.base (avec base/env et base/coercion marqués complete et les types de base marqués partial dans INVENTORY.md) ; la parité AOT native et les cas limites résiduels d’iterator/data/display restent suivis par sous-module."
 locale: "fr"
 canonicalId: "stdlib/base"
-canonicalSha256: "b8c38b01166224c4"
+canonicalSha256: "3b506de4f9d71e2f"
 slug: "/fr/docs/stdlib/base"
 ---
 
@@ -522,7 +522,7 @@ Implémenter ces protocoles permet à votre type de fonctionner avec la syntaxe 
 | `PartialOrd` | `<`, `<=`, `>`, `>=` | `partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `Ord` | (triable) | `cmp(&self, other: &Self) -> Ordering` ; `min`, `max`, `clamp` |
 | `Hash` | hachage | `hash<H: Hasher>(&self, h: &mut H)` |
-| `Clone` | `.clone()` | `clone(&self) -> Self` |
+| `Clone` | `.clone()` | `clone(@noescape &self) -> Self` |
 | `Copy` | copie implicite | étend `Clone` ; marqueur uniquement |
 | `Default` | `T.default()` | `default() -> Self` |
 | `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
@@ -1457,7 +1457,7 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 ### Rendu de chaîne d'erreurs {#chain-rendering}
 
-`format_error_chain(&error)` retourne la première description suivie d'une ligne commençant par `caused by: ` pour chaque source. `ErrorChain.new(&error)` produit les mêmes descriptions dans l'ordre. Chaque appel à `next()` avance jusqu'à la cause suivante. Une fois que l'itérateur retourne `Maybe.None`, les appels ultérieurs retournent `Maybe.None`.
+`format_error_chain(&error)` retourne la première description suivie d'une ligne commençant par `caused by: ` pour chaque source. `ErrorChain.new(&error)` implémente à la fois `Iterator` et `IntoIterator` et produit les mêmes descriptions dans l'ordre ; vous pouvez donc le consommer directement dans une boucle `for cause in ErrorChain.new(&error)` ou le piloter manuellement avec `next()`. Une fois que l'itérateur retourne `Maybe.None`, les appels ultérieurs continuent de retourner `Maybe.None`.
 
 ```verum
 match result {
@@ -1709,10 +1709,12 @@ Les générateurs d’identifiants UUID (RFC 9562 v4/v7), ULID, NanoID et Snowfl
 
 ### `semver` — Semantic Versioning 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-Les champs de `SemVer` sont privés. `SemVer.parse` analyse une version complète.
-`major()`, `minor()` et `patch()` renvoient un `UInt64`. `prerelease_identifiers()`
-renvoie une référence `&List<Text>` vers une liste vide pour une version finale.
-`Display` inclut les métadonnées de compilation.
+`SemVer` expose des champs publics (`major: UInt64`, `minor: UInt64`, `patch: UInt64`,
+`pre_release: List<Text>`, `build_meta: List<Text>`) ainsi que les méthodes d'accès
+`major()`, `minor()`, `patch()` (renvoyant `UInt64`) et `prerelease_identifiers()`
+(renvoyant `&List<Text>`, vide pour une version finale). `SemVer.parse` lit une chaîne
+de version complète. `SemVer` implémente `Display` (incluant les métadonnées de
+compilation), `Debug` (`SemVer(...)`), `Eq`, `Ord`, `Clone` et `Hash`.
 
 ```verum
 mount core.base.semver.SemVer;

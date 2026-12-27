@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk paketleri List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList ve ByteTrie yapılarını kapsar; BTree, TtlCache ve AliasSampler regression-only durumundadır ve Reservoir/Toposort/UnionFind INVENTORY.md içinde unverified olarak kalmaktadır."
 locale: "tr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4b9c4a540ba57e96"
+canonicalSha256: "df71ae498bde4c73"
 slug: "/tr/docs/stdlib/collections"
 ---
 
@@ -196,8 +196,13 @@ farklı sonuçlar döndürebilir.
 | `alias_sampler.vr` | `AliasSampler`, `AliasError` — O(1) ağırlıklı örnekleme için Walker'ın takma ad yöntemi |
 
 Her koleksiyon, eleman türleri için kullanılabilir olan protokolleri bildirir.
-Örneğin `List<T>`, `IntoIterator` uygular ve `list.iter()`, `Iterator` uygulayan
-bir `ListIter<T>` döndürür. Bir `Set<T>`, yineleme için `T: Hash + Eq` gerektirir.
+Örneğin `List<T>`, `IntoIterator` uygular ve `list.iter()`, hem `Iterator` hem de
+`IntoIterator` uygulayan bir `ListIter<T>` döndürür. `core.collections` içindeki
+her koleksiyon yineleyicisi — `DequeIter<T>`, `DequeIntoIter<T>`, `MapIter<K, V>`,
+`MapIntoIter<K, V>`, `BTreeMapValuesMut<K, V>`, `MultisetIter<T>` ve
+`MultisetDistinctIter<T>` dahil — `IntoIterator` uygular; böylece `.iter()`,
+`.into_iter()` veya `.values_mut()` tarafından döndürülen herhangi bir yineleyici
+doğrudan `for` döngülerinde çalışır. Bir `Set<T>`, yineleme için `T: Hash + Eq` gerektirir.
 Koleksiyon bölümleri klonlama, karşılaştırma ve karma alma için sınırları verir.
 Eşitliği ekleme sırasını yoksayıyorsa, eşit koleksiyonlar ekleme sıraları farklı
 olsa bile aynı karmayı üretmelidir.

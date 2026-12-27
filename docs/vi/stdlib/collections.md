@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch bao phủ List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList và ByteTrie; BTree, TtlCache và AliasSampler ở mức regression-only, còn Reservoir/Toposort/UnionFind vẫn ở trạng thái unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4b9c4a540ba57e96"
+canonicalSha256: "df71ae498bde4c73"
 slug: "/vi/docs/stdlib/collections"
 ---
 
@@ -197,7 +197,12 @@ trình thông dịch.
 
 Mỗi bộ sưu tập khai báo các giao thức khả dụng cho các kiểu phần tử của nó.
 Ví dụ, `List<T>` cài đặt `IntoIterator`, và `list.iter()` trả về
-một `ListIter<T>` cài đặt `Iterator`. Một `Set<T>` yêu cầu
+một `ListIter<T>` cài đặt cả `Iterator` lẫn `IntoIterator`. Mọi
+iterator bộ sưu tập trong `core.collections` — bao gồm `DequeIter<T>`,
+`DequeIntoIter<T>`, `MapIter<K, V>`, `MapIntoIter<K, V>`, `BTreeMapValuesMut<K, V>`,
+`MultisetIter<T>`, và `MultisetDistinctIter<T>` — đều cài đặt `IntoIterator`,
+nên bất kỳ iterator nào được trả về bởi `.iter()`, `.into_iter()`, hay `.values_mut()`
+đều hoạt động trực tiếp trong các vòng lặp `for`. Một `Set<T>` yêu cầu
 `T: Hash + Eq` để duyệt. Các mục về từng bộ sưu tập nêu rõ ràng buộc cho
 sao chép (`Clone`), so sánh và băm. Các bộ sưu tập bằng nhau phải tạo ra cùng một
 giá trị băm ngay cả khi thứ tự chèn của chúng khác nhau, nếu phép bằng của chúng bỏ qua

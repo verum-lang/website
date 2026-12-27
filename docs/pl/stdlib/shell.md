@@ -7,7 +7,7 @@ status_detail: "Testy zgodności interpretera obejmują core-tests/shell/escape 
 slug: "/pl/docs/stdlib/shell"
 locale: "pl"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — typowane skrypty powłoki {#core-shell-typed-shell-scripting}
@@ -108,7 +108,7 @@ Standardowe dyspozytory pobierają aktywny `ShellContext` ze stosu kontekstu zak
 
 ### `ShellResult` i `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
-`ShellResult` zachowuje surowe bajty stdout i stderr (dekodowanie UTF-8 jest opcjonalne): `.stdout()`, `.text()` (przycięty), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (konwertuje niezerowy kod wyjścia na `ShellError.NonZeroExit`) oraz `IntoIterator` po wierszach stdout.
+`ShellResult` zachowuje surowe bajty stdout i stderr (dekodowanie UTF-8 jest opcjonalne): `.stdout()`, `.text()` (przycięty), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (konwertuje niezerowy kod wyjścia na `ShellError.NonZeroExit`) oraz `IntoIterator` po wierszach stdout za pośrednictwem `ShellLinesIter` (który sam implementuje zarówno `Iterator`, jak i `IntoIterator`).
 
 Każdy wariant `ShellError` udostępnia publiczne pole `command: Text` (odczytywalne również przez `.command(&self) -> &Text`) i implementuje `Display`, `Debug`, `Clone`, `PartialEq`, `Eq` oraz `Send` (`NonZeroExit` porównuje `command`, `status.code()` i `stderr`):
 

@@ -17,7 +17,7 @@ status_defects:
     summary: "Asynchrones I/O-Polling über IoEngine.poll bleibt plattformübergreifend teilweise"
 locale: "de"
 canonicalId: "stdlib/io"
-canonicalSha256: "121b1164f07a7f78"
+canonicalSha256: "cdc1562081988706"
 slug: "/de/docs/stdlib/io"
 ---
 
@@ -881,10 +881,16 @@ t.get_ref() / t.get_mut() / t.into_inner()
 
 ### Iteratoren {#iterators}
 
+Jeder I/O-Iterator in `core.io` — `BytesIter<R>`, `LinesIter<R>`, `SplitIter<R>`,
+`StdinLines`, `ReadDir`, `WalkDir`, `Ancestors`, `Components` und `PathIter` —
+implementiert sowohl `Iterator` als auch `IntoIterator`, sodass jeder direkt in
+einer `for`-Schleife durchlaufen werden kann (`for anc in path.ancestors() { ... }`,
+`for entry in fs.read_dir(&dir)? { ... }`).
+
 ```verum
-type BytesIter<R: Read>;             // Iterator<IoResult<Byte>>
-type LinesIter<R: BufRead>;          // Iterator<IoResult<Text>>
-type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
+type BytesIter<R: Read>;             // Iterator + IntoIterator<Item = IoResult<Byte>>
+type LinesIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<Text>>
+type SplitIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<List<Byte>>>
 ```
 
 ---

@@ -6,7 +6,7 @@ status: partial
 status_detail: "アンブレラ再エクスポート、URL、CIDR、HTTP キャッシュ、HTTP レンジ、および URI テンプレートモジュールはインタプリタで検証済みです。TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket スイートは、完全なクロスティアおよび実ソケットテストハーネスの整備待ちのため partial または regression-only カバレッジとなっています。"
 locale: "ja"
 canonicalId: "stdlib/net"
-canonicalSha256: "d20d1a256f4c25e8"
+canonicalSha256: "06055d206fe21dd4"
 slug: "/ja/docs/stdlib/net"
 ---
 
@@ -156,7 +156,7 @@ fn echo_once() -> Result<(), IoError> {
 ### TCP 接続タイムアウトとソケット所有権 {#tcp-connection-timeout-and-socket-ownership}
 
 - `TcpStream.connect_timeout(address, timeout_ms)` は任意の `ToSocketAddrs` エンドポイントとミリ秒単位の正のタイムアウトを受け取ります。候補接続は単一の単調増加バジェットを共有します。同期的な名前解決もこのバジェットを消費するため、デッドライン後に返ることがあります。呼び出しが成功すると、`Read` および `Write` をサポートするブロッキングストリームが返されます。
-- `TcpStream.connect_async(address)` および `TcpListener.accept_async()` / `incoming_async()` はノンブロッキング非同期サーフェスを公開します。`TcpStream.read_async(&mut bytes)` と `write_all_bytes(&bytes)` は `List<Byte>` および `&[Byte]` で動作します。
+- `TcpStream.connect_async(address)` および `TcpListener.accept_async()` / `incoming_async()` はノンブロッキング非同期サーフェスを公開します。`TcpListener.incoming()` は `Incoming` イテレータを返します（`for conn in listener.incoming()` ループで直接使えるよう `Iterator` と `IntoIterator` の両方を実装しています）。`TcpStream.read_async(&mut bytes)` と `write_all_bytes(&bytes)` は `List<Byte>` および `&[Byte]` で動作します。
 - `set_read_timeout` と `set_write_timeout` は一度に片方向のみに作用します。そのタイムアウトを解除するには `Maybe.None` を渡してください。Windows ではタイムアウトが符号なし 32 ビットミリ秒値に収まる必要があります。
 - Linux および macOS では、`TcpStream.try_clone()` は同じエンドポイントに対する独立してクローズ可能な 2 つ目のハンドルを返します。Windows では、`try_clone()` は種別 `Unsupported` の `IoError` を返します。
 - `as_raw_fd()` は背後の `FileDesc` を借用します。別のサブシステムに所有権を渡す前に複製してください。

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian uji kesesuaian interpreter lulus di seluruh submodul core.base (dengan base/env dan base/coercion berstatus complete serta tipe inti berstatus partial dalam INVENTORY.md); paritas AOT natif dan kasus tepi iterator/data/display yang tersisa tetap dilacak per submodul."
 locale: "id"
 canonicalId: "stdlib/base"
-canonicalSha256: "b8c38b01166224c4"
+canonicalSha256: "3b506de4f9d71e2f"
 slug: "/id/docs/stdlib/base"
 ---
 
@@ -586,7 +586,7 @@ yang sesuai. Dari `protocols.vr`:
 | `PartialOrd` | `<`, `<=`, `>`, `>=` | `partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `Ord` | (dapat diurutkan) | `cmp(&self, other: &Self) -> Ordering`; `min`, `max`, `clamp` |
 | `Hash` | hashing | `hash<H: Hasher>(&self, h: &mut H)` |
-| `Clone` | `.clone()` | `clone(&self) -> Self` |
+| `Clone` | `.clone()` | `clone(@noescape &self) -> Self` |
 | `Copy` | salinan implisit | memperluas `Clone`; penanda saja |
 | `Default` | `T.default()` | `default() -> Self` |
 | `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
@@ -1829,8 +1829,10 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 `format_error_chain(&error)` mengembalikan deskripsi pertama diikuti oleh satu
 baris yang diawali dengan `caused by: ` untuk setiap sumber.
-`ErrorChain.new(&error)` menghasilkan deskripsi yang sama secara berurutan.
-Setiap pemanggilan `next()` melaju ke penyebab berikutnya. Setelah iterator
+`ErrorChain.new(&error)` mengimplementasikan baik `Iterator` maupun `IntoIterator`
+dan menghasilkan deskripsi yang sama secara berurutan, sehingga Anda dapat
+mengonsumsinya secara langsung dalam perulangan `for cause in ErrorChain.new(&error)`
+atau menjalankannya secara manual dengan `next()`. Setelah iterator
 mengembalikan `Maybe.None`, pemanggilan selanjutnya mengembalikan `Maybe.None`.
 
 ```verum
@@ -2121,10 +2123,12 @@ Generator ID UUID (RFC 9562 v4/v7), ULID, NanoID, dan Snowflake termasuk dalam C
 
 ### `semver` — Semantic Versioning 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-`SemVer` memiliki bidang privat. `SemVer.parse` membaca versi lengkap.
-`major()`, `minor()`, dan `patch()` mengembalikan `UInt64`.
-`prerelease_identifiers()` mengembalikan `&List<Text>`. Untuk rilis, daftarnya
-kosong. `Display` menyertakan metadata build.
+`SemVer` mengekspos bidang publik (`major: UInt64`, `minor: UInt64`, `patch: UInt64`,
+`pre_release: List<Text>`, `build_meta: List<Text>`) di samping metode pengakses
+`major()`, `minor()`, `patch()` (mengembalikan `UInt64`), dan `prerelease_identifiers()`
+(mengembalikan `&List<Text>`, kosong untuk rilis). `SemVer.parse` membaca string
+versi lengkap. `SemVer` mengimplementasikan `Display` (termasuk metadata build),
+`Debug` (`SemVer(...)`), `Eq`, `Ord`, `Clone`, dan `Hash`.
 
 ```verum
 mount core.base.semver.SemVer;

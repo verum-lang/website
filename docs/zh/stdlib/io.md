@@ -17,7 +17,7 @@ status_defects:
     summary: "通过 IoEngine.poll 进行的异步 I/O 轮询在各平台上仍为部分支持"
 locale: "zh"
 canonicalId: "stdlib/io"
-canonicalSha256: "121b1164f07a7f78"
+canonicalSha256: "cdc1562081988706"
 slug: "/zh/docs/stdlib/io"
 ---
 
@@ -801,10 +801,12 @@ t.get_ref() / t.get_mut() / t.into_inner()
 
 ### 迭代器 {#iterators}
 
+`core.io` 中的每个 I/O 迭代器——`BytesIter<R>`、`LinesIter<R>`、`SplitIter<R>`、`StdinLines`、`ReadDir`、`WalkDir`、`Ancestors`、`Components` 和 `PathIter`——均同时实现了 `Iterator` 和 `IntoIterator`，因此都可以直接在 `for` 循环中驱动（`for anc in path.ancestors() { ... }`、`for entry in fs.read_dir(&dir)? { ... }`）。
+
 ```verum
-type BytesIter<R: Read>;             // Iterator<IoResult<Byte>>
-type LinesIter<R: BufRead>;          // Iterator<IoResult<Text>>
-type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
+type BytesIter<R: Read>;             // Iterator + IntoIterator<Item = IoResult<Byte>>
+type LinesIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<Text>>
+type SplitIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<List<Byte>>>
 ```
 
 ---

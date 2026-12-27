@@ -7,7 +7,7 @@ status_detail: "Les tests de conformité de l'interpréteur couvrent core-tests/
 slug: "/fr/docs/stdlib/shell"
 locale: "fr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — scripts shell typés {#core-shell-typed-shell-scripting}
@@ -115,7 +115,7 @@ acceptent un `&ShellContext` explicite sans modifier l'état ambiant :
 est optionnel) : `.stdout()`, `.text()` (rogne les espaces), `.lines()`,
 `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`,
 `.command_text()`, `.ok()` (convertit une sortie non nulle en
-`ShellError.NonZeroExit`) et `IntoIterator` sur les lignes de stdout.
+`ShellError.NonZeroExit`) et `IntoIterator` sur les lignes de stdout via `ShellLinesIter` (qui implémente lui-même à la fois `Iterator` et `IntoIterator`).
 
 Chaque variante de `ShellError` expose un champ public `command: Text` (également
 lisible via `.command(&self) -> &Text`) et implémente `Display`, `Debug`, `Clone`,

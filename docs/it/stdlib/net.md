@@ -6,7 +6,7 @@ status: partial
 status_detail: "Le riesportazioni dell'ombrello, URL, CIDR, cache HTTP, intervalli HTTP e i moduli URI template sono verificati sotto l'interprete; le suite TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket hanno copertura parziale o regression-only in attesa di harness completi cross-tier e con socket dal vivo."
 locale: "it"
 canonicalId: "stdlib/net"
-canonicalSha256: "d20d1a256f4c25e8"
+canonicalSha256: "06055d206fe21dd4"
 slug: "/it/docs/stdlib/net"
 ---
 
@@ -184,7 +184,9 @@ fn echo_once() -> Result<(), IoError> {
   restituisce un flusso bloccante che supporta `Read` e `Write`.
 - `TcpStream.connect_async(address)` e
   `TcpListener.accept_async()` / `incoming_async()` espongono la superficie
-  asincrona non bloccante; `TcpStream.read_async(&mut bytes)` e
+  asincrona non bloccante; `TcpListener.incoming()` restituisce un iteratore `Incoming`
+  (che implementa sia `Iterator` sia `IntoIterator` per cicli diretti `for conn in listener.incoming()`);
+  `TcpStream.read_async(&mut bytes)` e
   `write_all_bytes(&bytes)` operano con `List<Byte>` e `&[Byte]`.
 - `set_read_timeout` e `set_write_timeout` influenzano una direzione alla volta.
   Passa `Maybe.None` per rimuovere tale timeout. Su Windows il timeout deve

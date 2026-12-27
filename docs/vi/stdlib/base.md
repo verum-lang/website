@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử tuân thủ trên trình thông dịch vượt qua trên các mô-đun con core.base (với base/env và base/coercion được đánh dấu complete và các kiểu lõi ở mức partial trong INVENTORY.md); sự tương đương native AOT và các trường hợp biên còn sót của iterator/data/display vẫn đang được theo dõi theo từng mô-đun con."
 locale: "vi"
 canonicalId: "stdlib/base"
-canonicalSha256: "b8c38b01166224c4"
+canonicalSha256: "3b506de4f9d71e2f"
 slug: "/vi/docs/stdlib/base"
 ---
 
@@ -585,7 +585,7 @@ tương ứng. Từ `protocols.vr`:
 | `PartialOrd` | `<`, `<=`, `>`, `>=` | `partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `Ord` | (sắp xếp được) | `cmp(&self, other: &Self) -> Ordering`; `min`, `max`, `clamp` |
 | `Hash` | băm | `hash<H: Hasher>(&self, h: &mut H)` |
-| `Clone` | `.clone()` | `clone(&self) -> Self` |
+| `Clone` | `.clone()` | `clone(@noescape &self) -> Self` |
 | `Copy` | sao chép ngầm định | mở rộng `Clone`; chỉ đánh dấu |
 | `Default` | `T.default()` | `default() -> Self` |
 | `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
@@ -1644,9 +1644,11 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 `format_error_chain(&error)` trả về mô tả đầu tiên theo sau bởi một
 dòng bắt đầu bằng `caused by: ` cho mỗi nguồn gốc. `ErrorChain.new(&error)`
-xuất ra các mô tả tương tự theo đúng thứ tự. Mỗi lần gọi `next()` tiến tới
-nguyên nhân tiếp theo. Một khi iterator trả về `Maybe.None`, các lời gọi tiếp theo
-trả về `Maybe.None`.
+cài đặt cả `Iterator` lẫn `IntoIterator` và xuất ra các mô tả tương tự theo
+đúng thứ tự, vì vậy bạn có thể tiêu thụ trực tiếp trong vòng lặp
+`for cause in ErrorChain.new(&error)` hoặc điều khiển thủ công bằng `next()`.
+Một khi iterator trả về `Maybe.None`, các lời gọi tiếp theo tiếp tục trả về
+`Maybe.None`.
 
 ```verum
 match result {
@@ -1928,9 +1930,12 @@ Các trình sinh định danh UUID (RFC 9562 v4/v7), ULID, NanoID và Snowflake 
 
 ### `semver` — Phiên bản ngữ nghĩa 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-`SemVer` có các trường riêng tư. `SemVer.parse` đọc một phiên bản đầy đủ. `major()`,
-`minor()` và `patch()` trả về `UInt64`. `prerelease_identifiers()` trả về
-`&List<Text>`. Đối với bản phát hành chính thức, danh sách này rỗng. `Display` bao gồm siêu dữ liệu bản dựng (build metadata).
+`SemVer` công khai các trường (`major: UInt64`, `minor: UInt64`, `patch: UInt64`,
+`pre_release: List<Text>`, `build_meta: List<Text>`) cùng với các phương thức truy cập
+`major()`, `minor()`, `patch()` (trả về `UInt64`), và `prerelease_identifiers()`
+(trả về `&List<Text>`, rỗng đối với bản phát hành chính thức). `SemVer.parse` đọc một
+chuỗi phiên bản đầy đủ. `SemVer` cài đặt `Display` (bao gồm siêu dữ liệu bản dựng), `Debug`
+(`SemVer(...)`), `Eq`, `Ord`, `Clone`, và `Hash`.
 
 ```verum
 mount core.base.semver.SemVer;

@@ -7,7 +7,7 @@ status_detail: "解释器一致性测试覆盖了 core-tests/shell/escape（comp
 slug: "/zh/docs/stdlib/shell"
 locale: "zh"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — 类型化 Shell 脚本编程 {#core-shell-typed-shell-scripting}
@@ -97,7 +97,7 @@ async fn main() -> Result<(), ShellError> {
 
 ### `ShellResult` 与 `ShellError`（`core.shell.result`） {#shellresult-and-shellerror-core-shell-result}
 
-`ShellResult` 保留原始 stdout 和 stderr 字节（UTF-8 解码需显式触发）：`.stdout()`、`.text()`（去除首尾空白）、`.lines()`、`.stderr()`、`.bytes()`、`.code()`、`.success()`、`.is_empty()`、`.elapsed()`、`.command_text()`、`.ok()`（将非零退出转换为 `ShellError.NonZeroExit`），以及针对 stdout 行的 `IntoIterator`。
+`ShellResult` 保留原始 stdout 和 stderr 字节（UTF-8 解码需显式触发）：`.stdout()`、`.text()`（去除首尾空白）、`.lines()`、`.stderr()`、`.bytes()`、`.code()`、`.success()`、`.is_empty()`、`.elapsed()`、`.command_text()`、`.ok()`（将非零退出转换为 `ShellError.NonZeroExit`），以及通过 `ShellLinesIter`（其自身同时实现了 `Iterator` 和 `IntoIterator`）针对 stdout 行的 `IntoIterator`。
 
 每个 `ShellError` 变体都暴露公开的 `command: Text` 字段（也可通过 `.command(&self) -> &Text` 读取），并实现了 `Display`、`Debug`、`Clone`、`PartialEq`、`Eq` 和 `Send`（`NonZeroExit` 比较 `command`、`status.code()` 与 `stderr`）：
 

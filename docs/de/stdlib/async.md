@@ -6,7 +6,7 @@ status: partial
 status_detail: "Die Konformitätsabdeckung variiert je nach API und Backend. Einige asynchrone Programme lassen sich nativ kompilieren und ausführen, was jedoch keine Parität für jeden Executor-, Frist-, Abbruch- oder Bereinigungspfad belegt. Die auf dieser Seite vorgeschriebene LocalExecutor-Sequenz löst eine Panic aus, sobald ein Task abzuarbeiten ist, und auch block_on schlägt fehl; spawn zusammen mit dem Awaiten des Handles funktioniert — siehe den Abschnitt LocalExecutor."
 locale: "de"
 canonicalId: "stdlib/async"
-canonicalSha256: "62a236f2253073fa"
+canonicalSha256: "f68c82143b7df459"
 slug: "/de/docs/stdlib/async"
 ---
 
@@ -798,7 +798,11 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 
 ## Generatoren {#generators}
 
-Die Konstruktoren in `core.async.generator` erzeugen Elemente bei Bedarf. Ein
+Die Konstruktoren in `core.async.generator` erzeugen Elemente bei Bedarf. Alle
+synchronen Generatortypen (`Generator<T>`, `FnGenerator<T, F>`,
+`UnfoldGenerator<T, St, F>`, `RangeGenerator`, `RepeatGenerator<T>` und
+`SuccessorGenerator<T, F>`) implementieren sowohl `Iterator` als auch
+`IntoIterator`, sodass sie direkt in `for`-Schleifen durchlaufen werden können. Ein
 an `Generator.from_fn` oder `generator_from_fn` übergebener synchroner Callback
 liefert jeweils `Maybe.Some(item)`. Das erste `Maybe.None` gibt den Callback
 und seine Captures frei. `AsyncGenerator.from_fn` akzeptiert einen

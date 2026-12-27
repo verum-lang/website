@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian uji kesesuaian interpreter mencakup List, Map, Set, Multiset, Deque, BinaryHeap, Slice, LruCache (complete), BloomFilter, HyperLogLog, CountMinSketch, ConsistentHash, AdjacencyList, dan ByteTrie; BTree, TtlCache, dan AliasSampler berstatus regression-only, serta Reservoir/Toposort/UnionFind tetap berstatus unverified dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4b9c4a540ba57e96"
+canonicalSha256: "df71ae498bde4c73"
 slug: "/id/docs/stdlib/collections"
 ---
 
@@ -197,7 +197,12 @@ interpreter.
 
 Setiap koleksi mendeklarasikan protokol yang tersedia bagi tipe elemennya.
 Sebagai contoh, `List<T>` mengimplementasikan `IntoIterator`, dan `list.iter()` mengembalikan
-`ListIter<T>` yang mengimplementasikan `Iterator`. Sebuah `Set<T>` mensyaratkan
+`ListIter<T>` yang mengimplementasikan baik `Iterator` maupun `IntoIterator`. Setiap
+iterator koleksi di `core.collections` — termasuk `DequeIter<T>`,
+`DequeIntoIter<T>`, `MapIter<K, V>`, `MapIntoIter<K, V>`, `BTreeMapValuesMut<K, V>`,
+`MultisetIter<T>`, dan `MultisetDistinctIter<T>` — mengimplementasikan `IntoIterator`,
+sehingga setiap iterator yang dikembalikan oleh `.iter()`, `.into_iter()`, atau `.values_mut()`
+dapat digunakan langsung dalam perulangan `for`. Sebuah `Set<T>` mensyaratkan
 `T: Hash + Eq` untuk iterasi. Bagian-bagian koleksi memberikan batasan untuk
 kloning, perbandingan, dan hashing. Koleksi yang setara harus menghasilkan
 hash yang sama meskipun urutan penyisipannya berbeda, jika kesetaraannya mengabaikan

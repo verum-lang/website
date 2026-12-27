@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll による非同期 I/O ポーリングはプラットフォーム間で引き続き部分的"
 locale: "ja"
 canonicalId: "stdlib/io"
-canonicalSha256: "121b1164f07a7f78"
+canonicalSha256: "cdc1562081988706"
 slug: "/ja/docs/stdlib/io"
 ---
 
@@ -794,10 +794,12 @@ t.get_ref() / t.get_mut() / t.into_inner()
 
 ### イテレータ {#iterators}
 
+`core.io` のすべての I/O イテレータ（`BytesIter<R>`、`LinesIter<R>`、`SplitIter<R>`、`StdinLines`、`ReadDir`、`WalkDir`、`Ancestors`、`Components`、`PathIter`）は `Iterator` と `IntoIterator` の両方を実装しているため、いずれも `for` ループで直接駆動できます（`for anc in path.ancestors() { ... }`、`for entry in fs.read_dir(&dir)? { ... }`）。
+
 ```verum
-type BytesIter<R: Read>;             // Iterator<IoResult<Byte>>
-type LinesIter<R: BufRead>;          // Iterator<IoResult<Text>>
-type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
+type BytesIter<R: Read>;             // Iterator + IntoIterator<Item = IoResult<Byte>>
+type LinesIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<Text>>
+type SplitIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<List<Byte>>>
 ```
 
 ---

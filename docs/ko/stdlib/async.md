@@ -6,7 +6,7 @@ status: partial
 status_detail: "적합성 커버리지는 API와 백엔드에 따라 다릅니다. 일부 비동기 프로그램은 네이티브로 컴파일되고 실행되지만, 이것이 모든 실행기, 데드라인, 취소 또는 정리 경로의 동등성을 보장하지는 않습니다. 이 문서에서 설명하는 LocalExecutor 호출 순서는 구동할 태스크가 생기는 즉시 패닉하며, block_on 역시 실패합니다. spawn 호출 후 핸들을 await하는 방식은 동작하므로 LocalExecutor 섹션을 참고하시기 바랍니다."
 locale: "ko"
 canonicalId: "stdlib/async"
-canonicalSha256: "62a236f2253073fa"
+canonicalSha256: "f68c82143b7df459"
 slug: "/ko/docs/stdlib/async"
 ---
 
@@ -743,6 +743,10 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 ## 제너레이터 {#generators}
 
 `core.async.generator`의 생성자들은 요청 시(on demand) 항목을 생성합니다.
+모든 동기 제너레이터 타입(`Generator<T>`, `FnGenerator<T, F>`,
+`UnfoldGenerator<T, St, F>`, `RangeGenerator`, `RepeatGenerator<T>`,
+`SuccessorGenerator<T, F>`)은 `Iterator`와 `IntoIterator`를 모두 구현하므로
+`for` 루프에서 직접 구동할 수 있습니다.
 `Generator.from_fn` 또는 `generator_from_fn`에 전달된 동기 콜백은 각
 `Maybe.Some(item)`을 산출합니다. 첫 번째 `Maybe.None`이 나오면 콜백과 캡처가
 해제됩니다. `AsyncGenerator.from_fn`은 시그니처가

@@ -7,7 +7,7 @@ status_detail: "I test di conformità dell'interprete coprono core-tests/shell/e
 slug: "/it/docs/stdlib/shell"
 locale: "it"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — scripting di shell tipizzato {#core-shell-typed-shell-scripting}
@@ -97,7 +97,7 @@ I dispatcher standard risolvono il `ShellContext` attivo dallo stack dei contest
 
 ### `ShellResult` e `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
-`ShellResult` preserva i byte grezzi di stdout e stderr (la decodifica UTF-8 è opt-in): `.stdout()`, `.text()` (senza spazi iniziali/finali), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (converte un'uscita diversa da zero in `ShellError.NonZeroExit`) e `IntoIterator` sulle righe di stdout.
+`ShellResult` preserva i byte grezzi di stdout e stderr (la decodifica UTF-8 è opt-in): `.stdout()`, `.text()` (senza spazi iniziali/finali), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (converte un'uscita diversa da zero in `ShellError.NonZeroExit`) e `IntoIterator` sulle righe di stdout tramite `ShellLinesIter` (che implementa a sua volta sia `Iterator` sia `IntoIterator`).
 
 Ogni variante di `ShellError` espone un campo pubblico `command: Text` (leggibile anche tramite `.command(&self) -> &Text`) e implementa `Display`, `Debug`, `Clone`, `PartialEq`, `Eq` e `Send` (`NonZeroExit` confronta `command`, `status.code()` e `stderr`):
 

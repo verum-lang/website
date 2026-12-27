@@ -94,7 +94,7 @@ The standard dispatchers resolve the active `ShellContext` from the scoped conte
 
 ### `ShellResult` and `ShellError` (`core.shell.result`)
 
-`ShellResult` preserves raw stdout and stderr bytes (UTF-8 decoding is opt-in): `.stdout()`, `.text()` (trimmed), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (converts nonzero exit to `ShellError.NonZeroExit`), and `IntoIterator` over stdout lines.
+`ShellResult` preserves raw stdout and stderr bytes (UTF-8 decoding is opt-in): `.stdout()`, `.text()` (trimmed), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (converts nonzero exit to `ShellError.NonZeroExit`), and `IntoIterator` over stdout lines via `ShellLinesIter` (which itself implements both `Iterator` and `IntoIterator`).
 
 Every `ShellError` variant exposes a public `command: Text` field (also readable via `.command(&self) -> &Text`) and implements `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`, and `Send` (`NonZeroExit` compares `command`, `status.code()`, and `stderr`):
 

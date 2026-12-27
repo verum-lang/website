@@ -731,9 +731,13 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 
 ## Generators
 
-The constructors in `core.async.generator` produce items on demand. A synchronous
-callback passed to `Generator.from_fn` or `generator_from_fn` yields each
-`Maybe.Some(item)`. The first `Maybe.None` releases the callback and its captures.
+The constructors in `core.async.generator` produce items on demand. All
+synchronous generator types (`Generator<T>`, `FnGenerator<T, F>`,
+`UnfoldGenerator<T, St, F>`, `RangeGenerator`, `RepeatGenerator<T>`, and
+`SuccessorGenerator<T, F>`) implement both `Iterator` and `IntoIterator`, so
+they can be driven directly in `for` loops. A synchronous callback passed to
+`Generator.from_fn` or `generator_from_fn` yields each `Maybe.Some(item)`. The
+first `Maybe.None` releases the callback and its captures.
 `AsyncGenerator.from_fn` accepts a poll callback with the signature
 `fn(&mut Context) -> Poll<Maybe<T>>`. It receives the caller's context on each
 poll. `Pending` keeps the callback live, and `Ready(None)` ends the stream.

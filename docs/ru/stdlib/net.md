@@ -6,7 +6,7 @@ status: partial
 status_detail: "Зонтичные реэкспорты, модули URL, CIDR, HTTP-кэша, HTTP-диапазонов и URI-шаблонов проверены в интерпретаторе; наборы тестов для TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket имеют частичное покрытие или статус regression-only в ожидании полноценных межуровневых и сокетных тестовых стендов."
 locale: "ru"
 canonicalId: "stdlib/net"
-canonicalSha256: "d20d1a256f4c25e8"
+canonicalSha256: "06055d206fe21dd4"
 slug: "/ru/docs/stdlib/net"
 ---
 
@@ -177,7 +177,7 @@ fn echo_once() -> Result<(), IoError> {
 ### Таймаут соединения TCP и владение сокетом {#tcp-connection-timeout-and-socket-ownership}
 
 - `TcpStream.connect_timeout(address, timeout_ms)` принимает любую конечную точку `ToSocketAddrs` и положительный таймаут в миллисекундах. Кандидатные подключения делят один монотонный бюджет. Синхронное разрешение имён также расходует этот бюджет и может вернуться после истечения срока. Успешный вызов возвращает блокирующий поток, поддерживающий `Read` и `Write`.
-- `TcpStream.connect_async(address)` и `TcpListener.accept_async()` / `incoming_async()` предоставляют неблокирующую асинхронную поверхность; `TcpStream.read_async(&mut bytes)` и `write_all_bytes(&bytes)` работают с `List<Byte>` и `&[Byte]`.
+- `TcpStream.connect_async(address)` и `TcpListener.accept_async()` / `incoming_async()` предоставляют неблокирующую асинхронную поверхность; `TcpListener.incoming()` возвращает итератор `Incoming` (реализующий как `Iterator`, так и `IntoIterator` для прямых циклов `for conn in listener.incoming()`); `TcpStream.read_async(&mut bytes)` и `write_all_bytes(&bytes)` работают с `List<Byte>` и `&[Byte]`.
 - `set_read_timeout` и `set_write_timeout` действуют на одно направление за раз. Передайте `Maybe.None`, чтобы сбросить соответствующий таймаут. В Windows таймаут должен помещаться в беззнаковое 32-битное значение в миллисекундах.
 - В Linux и macOS `TcpStream.try_clone()` возвращает второй независимо закрываемый дескриптор к той же конечной точке. В Windows `try_clone()` возвращает `IoError` с видом `Unsupported`.
 - `as_raw_fd()` заимствует лежащий в основе `FileDesc`. Дублируйте его перед передачей владения другой подсистеме.

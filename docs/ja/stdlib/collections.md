@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性スイートは List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList、および ByteTrie をカバーしています。BTree、TtlCache、および AliasSampler は regression-only であり、Reservoir/Toposort/UnionFind は INVENTORY.md において unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4b9c4a540ba57e96"
+canonicalSha256: "df71ae498bde4c73"
 slug: "/ja/docs/stdlib/collections"
 ---
 
@@ -160,7 +160,7 @@ macOS では、多重辺のラベルを検査するネイティブクライア�
 | `consistent_hash.vr` | `ConsistentHashRing` — Ketama 互換の分散リング |
 | `alias_sampler.vr` | `AliasSampler`、`AliasError` — O(1) 重み付きサンプリングのための Walker のエイリアス法 |
 
-各コレクションは要素型に対して利用可能なプロトコルを宣言しています。たとえば、`List<T>` は `IntoIterator` を実装し、`list.iter()` は `Iterator` を実装する `ListIter<T>` を返します。`Set<T>` は反復処理のために `T: Hash + Eq` を要求します。クローン、比較、およびハッシュの境界については、各コレクションのセクションで説明します。等価性が挿入順序を無視するコレクションでは、挿入順序が異なっていても等しいコレクションは同じハッシュ値を生成しなければなりません。
+各コレクションは要素型に対して利用可能なプロトコルを宣言しています。たとえば、`List<T>` は `IntoIterator` を実装し、`list.iter()` は `Iterator` と `IntoIterator` の両方を実装する `ListIter<T>` を返します。`DequeIter<T>`、`DequeIntoIter<T>`、`MapIter<K, V>`、`MapIntoIter<K, V>`、`BTreeMapValuesMut<K, V>`、`MultisetIter<T>`、`MultisetDistinctIter<T>` を含む `core.collections` 内のすべてのコレクションイテレータは `IntoIterator` を実装しているため、`.iter()`、`.into_iter()`、または `.values_mut()` が返すあらゆるイテレータを `for` ループでそのまま使用できます。`Set<T>` は反復処理のために `T: Hash + Eq` を要求します。クローン、比較、およびハッシュの境界については、各コレクションのセクションで説明します。等価性が挿入順序を無視するコレクションでは、挿入順序が異なっていても等しいコレクションは同じハッシュ値を生成しなければなりません。
 
 ---
 

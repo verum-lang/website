@@ -6,7 +6,7 @@ status: partial
 status_detail: "Dachmodul-Re-Exporte sowie URL-, CIDR-, HTTP-Cache-, HTTP-Range- und URI-Template-Module sind unter dem Interpreter verifiziert; TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket-Suiten tragen eine partial- oder regression-only-Abdeckung bis zum Vorliegen vollständiger Cross-Tier- und Live-Socket-Testrahmen."
 locale: "de"
 canonicalId: "stdlib/net"
-canonicalSha256: "d20d1a256f4c25e8"
+canonicalSha256: "06055d206fe21dd4"
 slug: "/de/docs/stdlib/net"
 ---
 
@@ -185,6 +185,9 @@ fn echo_once() -> Result<(), IoError> {
   der `Read` und `Write` unterstützt.
 - `TcpStream.connect_async(address)` und `TcpListener.accept_async()` /
   `incoming_async()` bilden die nicht-blockierende asynchrone Oberfläche;
+  `TcpListener.incoming()` gibt einen `Incoming`-Iterator zurück (der sowohl
+  `Iterator` als auch `IntoIterator` für direkte
+  `for conn in listener.incoming()`-Schleifen implementiert);
   `TcpStream.read_async(&mut bytes)` und `write_all_bytes(&bytes)` arbeiten mit
   `List<Byte>` und `&[Byte]`.
 - `set_read_timeout` und `set_write_timeout` wirken jeweils auf eine Richtung.

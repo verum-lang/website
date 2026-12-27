@@ -870,10 +870,15 @@ t.get_ref() / t.get_mut() / t.into_inner()
 
 ### Iterators
 
+Every I/O iterator in `core.io` — `BytesIter<R>`, `LinesIter<R>`, `SplitIter<R>`,
+`StdinLines`, `ReadDir`, `WalkDir`, `Ancestors`, `Components`, and `PathIter` —
+implements both `Iterator` and `IntoIterator`, so each can be driven directly in
+a `for` loop (`for anc in path.ancestors() { ... }`, `for entry in fs.read_dir(&dir)? { ... }`).
+
 ```verum
-type BytesIter<R: Read>;             // Iterator<IoResult<Byte>>
-type LinesIter<R: BufRead>;          // Iterator<IoResult<Text>>
-type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
+type BytesIter<R: Read>;             // Iterator + IntoIterator<Item = IoResult<Byte>>
+type LinesIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<Text>>
+type SplitIter<R: BufRead>;          // Iterator + IntoIterator<Item = IoResult<List<Byte>>>
 ```
 
 ---

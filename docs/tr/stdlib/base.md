@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk paketleri core.base alt modülleri genelinde geçer (INVENTORY.md içinde base/env ve base/coercion complete, çekirdek türler ise partial olarak işaretlenmiştir); yerel AOT denkliği ile kalan yineleyici/veri/görüntüleme uç durumları alt modül bazında izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/base"
-canonicalSha256: "b8c38b01166224c4"
+canonicalSha256: "3b506de4f9d71e2f"
 slug: "/tr/docs/stdlib/base"
 ---
 
@@ -523,7 +523,7 @@ Bunları uygulamak, türünüzün karşılık gelen sözdizimiyle çalışmasın
 | `PartialOrd` | `<`, `<=`, `>`, `>=` | `partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `Ord` | (sıralanabilir) | `cmp(&self, other: &Self) -> Ordering`; `min`, `max`, `clamp` |
 | `Hash` | özetleme (hashing) | `hash<H: Hasher>(&self, h: &mut H)` |
-| `Clone` | `.clone()` | `clone(&self) -> Self` |
+| `Clone` | `.clone()` | `clone(@noescape &self) -> Self` |
 | `Copy` | örtük kopya | `Clone` protokolünü genişletir; yalnızca işaretçi |
 | `Default` | `T.default()` | `default() -> Self` |
 | `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
@@ -1462,7 +1462,7 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 ### Zincir işleme {#chain-rendering}
 
-`format_error_chain(&error)`, ilk açıklamayı ve ardından her kaynak için `caused by: ` ile başlayan bir satırı döndürür. `ErrorChain.new(&error)` aynı açıklamaları sırayla üretir. Her `next()` çağrısı bir sonraki nedene ilerler. Yineleyici bir kez `Maybe.None` döndürdükten sonra sonraki çağrılar `Maybe.None` döndürür.
+`format_error_chain(&error)`, ilk açıklamayı ve ardından her kaynak için `caused by: ` ile başlayan bir satırı döndürür. `ErrorChain.new(&error)` hem `Iterator` hem de `IntoIterator` uygular ve aynı açıklamaları sırayla üretir; böylece doğrudan bir `for cause in ErrorChain.new(&error)` döngüsünde tüketebilir veya `next()` ile el ile ilerletebilirsiniz. Yineleyici bir kez `Maybe.None` döndürdükten sonra sonraki çağrılar `Maybe.None` döndürmeye devam eder.
 
 ```verum
 match result {
@@ -1714,7 +1714,7 @@ UUID (RFC 9562 v4/v7), ULID, NanoID ve Snowflake kimlik üreteçleri Halka 2 [`c
 
 ### `semver` — Anlamsal Sürümleme 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-`SemVer` özel alanlara sahiptir. `SemVer.parse` tam bir sürümü okur. `major()`, `minor()` ve `patch()` yöntemleri `UInt64` döndürür. `prerelease_identifiers()` yöntemi `&List<Text>` döndürür. Bir yayın sürümü için liste boştur. `Display` derleme üstverisini içerir.
+`SemVer`, `major()`, `minor()`, `patch()` (`UInt64` döndüren) ve `prerelease_identifiers()` (`&List<Text>` döndüren, yayın sürümü için boş) erişimci yöntemlerinin yanında genel alanlar da (`major: UInt64`, `minor: UInt64`, `patch: UInt64`, `pre_release: List<Text>`, `build_meta: List<Text>`) sunar. `SemVer.parse` tam bir sürüm dizesini okur. `SemVer` türü `Display` (derleme üstverisi dahil), `Debug` (`SemVer(...)`), `Eq`, `Ord`, `Clone` ve `Hash` protokollerini uygular.
 
 ```verum
 mount core.base.semver.SemVer;

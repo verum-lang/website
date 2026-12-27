@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試套件涵蓋 List、Map、Set、Multiset、Deque、BinaryHeap、Slice、LruCache（complete）、BloomFilter、HyperLogLog、CountMinSketch、ConsistentHash、AdjacencyList 與 ByteTrie；BTree、TtlCache 與 AliasSampler 為 regression-only，而 Reservoir/Toposort/UnionFind 在 INVENTORY.md 中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/collections"
-canonicalSha256: "4b9c4a540ba57e96"
+canonicalSha256: "df71ae498bde4c73"
 slug: "/zh-tw/docs/stdlib/collections"
 ---
 
@@ -160,7 +160,7 @@ public type UEdge<V> is Edge<V, ()>;  // 無標籤有向邊
 | `consistent_hash.vr` | `ConsistentHashRing` —— 相容於 Ketama 的分佈雜湊環 |
 | `alias_sampler.vr` | `AliasSampler`、`AliasError` —— 用於 $O(1)$ 加權抽樣的 Walker 別名法 |
 
-每個集合都為其元素型別宣告了可用的協定。例如，`List<T>` 實作了 `IntoIterator`，而 `list.iter()` 會回傳實作 `Iterator` 的 `ListIter<T>`。`Set<T>` 在迭代時需要 `T: Hash + Eq`。各集合章節均會列出複製、比較與雜湊的約束條件。若兩個相等集合的相等性不考慮插入順序，即使它們的插入順序不同，也必須產生相同的雜湊值。
+每個集合都為其元素型別宣告了可用的協定。例如，`List<T>` 實作了 `IntoIterator`，而 `list.iter()` 會回傳同時實作 `Iterator` 與 `IntoIterator` 的 `ListIter<T>`。`core.collections` 中的每個集合迭代器——包含 `DequeIter<T>`、`DequeIntoIter<T>`、`MapIter<K, V>`、`MapIntoIter<K, V>`、`BTreeMapValuesMut<K, V>`、`MultisetIter<T>` 與 `MultisetDistinctIter<T>`——皆實作了 `IntoIterator`，因此任何由 `.iter()`、`.into_iter()` 或 `.values_mut()` 回傳的迭代器都能直接用於 `for` 迴圈。`Set<T>` 在迭代時需要 `T: Hash + Eq`。各集合章節均會列出複製、比較與雜湊的約束條件。若兩個相等集合的相等性不考慮插入順序，即使它們的插入順序不同，也必須產生相同的雜湊值。
 
 ---
 

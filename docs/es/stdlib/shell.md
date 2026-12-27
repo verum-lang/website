@@ -7,7 +7,7 @@ status_detail: "Las pruebas de conformidad del intérprete cubren core-tests/she
 slug: "/es/docs/stdlib/shell"
 locale: "es"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — scripting de shell tipado {#core-shell-typed-shell-scripting}
@@ -113,7 +113,8 @@ Los despachadores estándar resuelven el `ShellContext` activo a partir de la pi
 UTF-8 es opcional): `.stdout()`, `.text()` (recortado), `.lines()`,
 `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`,
 `.command_text()`, `.ok()` (convierte una salida distinta de cero en
-`ShellError.NonZeroExit`) e `IntoIterator` sobre las líneas de stdout.
+`ShellError.NonZeroExit`) e `IntoIterator` sobre las líneas de stdout mediante
+`ShellLinesIter` (que a su vez implementa tanto `Iterator` como `IntoIterator`).
 
 Cada variante de `ShellError` expone un campo público `command: Text` (también
 legible mediante `.command(&self) -> &Text`) e implementa `Display`, `Debug`,

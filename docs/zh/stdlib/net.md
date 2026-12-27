@@ -6,7 +6,7 @@ status: partial
 status_detail: "伞形重导出、URL、CIDR、HTTP 缓存、HTTP 范围与 URI 模板模块已在解释器下完成验证；TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket 测试套件目前为 partial 或 regression-only 覆盖，有待完整的跨后端与实时套接字测试平台。"
 locale: "zh"
 canonicalId: "stdlib/net"
-canonicalSha256: "d20d1a256f4c25e8"
+canonicalSha256: "06055d206fe21dd4"
 slug: "/zh/docs/stdlib/net"
 ---
 
@@ -156,7 +156,7 @@ fn echo_once() -> Result<(), IoError> {
 ### TCP 连接超时与套接字所有权 {#tcp-connection-timeout-and-socket-ownership}
 
 - `TcpStream.connect_timeout(address, timeout_ms)` 接受任意 `ToSocketAddrs` 端点以及正的毫秒超时值。候选连接共享同一个单调时间预算。同步名称解析同样消耗该预算，并可能在截止时间之后返回。成功调用将返回一个支持 `Read` 和 `Write` 的阻塞流。
-- `TcpStream.connect_async(address)` 与 `TcpListener.accept_async()` / `incoming_async()` 暴露非阻塞异步接口；`TcpStream.read_async(&mut bytes)` 与 `write_all_bytes(&bytes)` 支持 `List<Byte>` 和 `&[Byte]`。
+- `TcpStream.connect_async(address)` 与 `TcpListener.accept_async()` / `incoming_async()` 暴露非阻塞异步接口；`TcpListener.incoming()` 返回一个 `Incoming` 迭代器（同时实现了 `Iterator` 和 `IntoIterator`，可直接用于 `for conn in listener.incoming()` 循环）；`TcpStream.read_async(&mut bytes)` 与 `write_all_bytes(&bytes)` 支持 `List<Byte>` 和 `&[Byte]`。
 - `set_read_timeout` 与 `set_write_timeout` 每次仅作用于单一方向。传入 `Maybe.None` 可清除对应超时。在 Windows 上，超时值必须能装入无符号 32 位毫秒整数。
 - 在 Linux 与 macOS 上，`TcpStream.try_clone()` 返回指向同一端点的第二个可独立关闭的句柄。在 Windows 上，`try_clone()` 返回种类为 `Unsupported` 的 `IoError`。
 - `as_raw_fd()` 借用底层的 `FileDesc`。在将所有权移交给其他子系统之前请先复制该描述符。

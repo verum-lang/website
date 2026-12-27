@@ -6,7 +6,7 @@ status: partial
 status_detail: "Reeksporty parasola oraz moduły URL, CIDR, pamięci podręcznej HTTP, zakresów HTTP i szablonów URI są zweryfikowane w interpreterze; zestawy dla TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket mają pokrycie częściowe lub regression-only do czasu pełnych testów międzypoziomowych i gniazd na żywo."
 locale: "pl"
 canonicalId: "stdlib/net"
-canonicalSha256: "d20d1a256f4c25e8"
+canonicalSha256: "06055d206fe21dd4"
 slug: "/pl/docs/stdlib/net"
 ---
 
@@ -156,7 +156,7 @@ fn echo_once() -> Result<(), IoError> {
 ### Limit czasu połączenia TCP i własność gniazda {#tcp-connection-timeout-and-socket-ownership}
 
 - `TcpStream.connect_timeout(address, timeout_ms)` akceptuje dowolny punkt końcowy `ToSocketAddrs` i dodatni limit czasu w milisekundach. Kandydujące połączenia dzielą jeden monotoniczny budżet. Synchroniczne rozwiązywanie nazw również zużywa ten budżet i może zakończyć się po upływie terminu. Udane wywołanie zwraca blokujący strumień obsługujący `Read` i `Write`.
-- `TcpStream.connect_async(address)` oraz `TcpListener.accept_async()` / `incoming_async()` udostępniają nieblokującą powierzchnię asynchroniczną; `TcpStream.read_async(&mut bytes)` i `write_all_bytes(&bytes)` współpracują z `List<Byte>` oraz `&[Byte]`.
+- `TcpStream.connect_async(address)` oraz `TcpListener.accept_async()` / `incoming_async()` udostępniają nieblokującą powierzchnię asynchroniczną; `TcpListener.incoming()` zwraca iterator `Incoming` (implementujący zarówno `Iterator`, jak i `IntoIterator` do bezpośredniego użycia w pętlach `for conn in listener.incoming()`); `TcpStream.read_async(&mut bytes)` i `write_all_bytes(&bytes)` współpracują z `List<Byte>` oraz `&[Byte]`.
 - `set_read_timeout` i `set_write_timeout` wpływają na jeden kierunek naraz. Przekaż `Maybe.None`, aby wyczyścić dany limit czasu. W systemie Windows limit czasu musi mieścić się w 32-bitowej wartości milisekund bez znaku.
 - W systemach Linux i macOS `TcpStream.try_clone()` zwraca drugi, niezależnie zamykalny uchwyt do tego samego punktu końcowego. W systemie Windows `try_clone()` zwraca `IoError` rodzaju `Unsupported`.
 - `as_raw_fd()` pożycza bazowy `FileDesc`. Zduplikuj go przed przekazaniem własności do innego podsystemu.

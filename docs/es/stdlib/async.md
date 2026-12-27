@@ -6,7 +6,7 @@ status: partial
 status_detail: "La cobertura de conformidad varía según la API y el backend. Algunos programas asíncronos compilan y se ejecutan de forma nativa, pero esto no establece paridad para cada ejecutor, plazo límite, cancelación o ruta de limpieza. La secuencia de LocalExecutor que prescribe esta página entra en pánico en cuanto tiene una tarea que impulsar, y block_on también falla; usar spawn y esperar el manejador con .await funciona — véase la sección LocalExecutor."
 locale: "es"
 canonicalId: "stdlib/async"
-canonicalSha256: "62a236f2253073fa"
+canonicalSha256: "f68c82143b7df459"
 slug: "/es/docs/stdlib/async"
 ---
 
@@ -738,7 +738,11 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 
 ## Generadores {#generators}
 
-Los constructores de `core.async.generator` producen elementos bajo demanda. Un
+Los constructores de `core.async.generator` producen elementos bajo demanda. Todos
+los tipos de generadores síncronos (`Generator<T>`, `FnGenerator<T, F>`,
+`UnfoldGenerator<T, St, F>`, `RangeGenerator`, `RepeatGenerator<T>` y
+`SuccessorGenerator<T, F>`) implementan tanto `Iterator` como `IntoIterator`, por
+lo que pueden recorrerse directamente en bucles `for`. Un
 callback síncrono pasado a `Generator.from_fn` o `generator_from_fn` produce cada
 `Maybe.Some(item)`. El primer `Maybe.None` libera el callback y sus capturas.
 `AsyncGenerator.from_fn` acepta un callback de sondeo con la firma

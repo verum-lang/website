@@ -7,7 +7,7 @@ status_detail: "Interpreter-Konformitätstests decken core-tests/shell/escape (c
 slug: "/de/docs/stdlib/shell"
 locale: "de"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — Typisiertes Shell-Scripting {#core-shell-typed-shell-scripting}
@@ -116,7 +116,8 @@ Umgebungszustand zu verändern:
 opt-in): `.stdout()`, `.text()` (getrimmt), `.lines()`, `.stderr()`, `.bytes()`,
 `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()`
 (wandelt Exit-Code ungleich null in `ShellError.NonZeroExit` um) sowie
-`IntoIterator` über stdout-Zeilen.
+`IntoIterator` über stdout-Zeilen über `ShellLinesIter` (welcher selbst
+sowohl `Iterator` als auch `IntoIterator` implementiert).
 
 Jede `ShellError`-Variante stellt ein öffentliches Feld `command: Text` bereit
 (auch über `.command(&self) -> &Text` lesbar) und implementiert `Display`,

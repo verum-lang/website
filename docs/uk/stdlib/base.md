@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набори тестів відповідності в інтерпретаторі проходять для підмодулів core.base (при цьому base/env та base/coercion позначені як complete, а базові типи як partial в INVENTORY.md); паритет із нативним AOT та залишкові крайові випадки ітераторів/даних/відображення відстежуються окремо за підмодулями."
 locale: "uk"
 canonicalId: "stdlib/base"
-canonicalSha256: "b8c38b01166224c4"
+canonicalSha256: "3b506de4f9d71e2f"
 slug: "/uk/docs/stdlib/base"
 ---
 
@@ -591,7 +591,7 @@ type FromResidual<R> is protocol {
 | `PartialOrd` | `<`, `<=`, `>`, `>=` | `partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `Ord` | (сортований) | `cmp(&self, other: &Self) -> Ordering`; `min`, `max`, `clamp` |
 | `Hash` | гешування | `hash<H: Hasher>(&self, h: &mut H)` |
-| `Clone` | `.clone()` | `clone(&self) -> Self` |
+| `Clone` | `.clone()` | `clone(@noescape &self) -> Self` |
 | `Copy` | неявне копіювання | розширює `Clone`; лише маркер |
 | `Default` | `T.default()` | `default() -> Self` |
 | `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
@@ -1656,9 +1656,10 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 `format_error_chain(&error)` повертає перший опис, за яким іде по одному
 рядку, що починається з `caused by: `, для кожного джерела. `ErrorChain.new(&error)`
-видає ті самі описи по порядку. Кожен виклик `next()` переходить до
-наступної причини. Щойно ітератор повертає `Maybe.None`, подальші виклики
-повертають `Maybe.None`.
+реалізує одночасно `Iterator` та `IntoIterator` і видає ті самі описи по порядку,
+тож його можна безпосередньо споживати у циклі `for cause in ErrorChain.new(&error)`
+або просувати вручну через `next()`. Щойно ітератор повертає `Maybe.None`, подальші
+виклики продовжують повертати `Maybe.None`.
 
 ```verum
 match result {
@@ -1940,10 +1941,12 @@ conversion: to_int (-> Int)
 
 ### `semver` — семантичне версіонування 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-Поля `SemVer` приватні. `SemVer.parse` розбирає повну версію. Методи `major()`,
-`minor()` і `patch()` повертають `UInt64`. Метод `prerelease_identifiers()` повертає
-посилання `&List<Text>`. Для стабільного випуску список порожній. `Display` включає
-метадані збірки.
+`SemVer` відкриває публічні поля (`major: UInt64`, `minor: UInt64`, `patch: UInt64`,
+`pre_release: List<Text>`, `build_meta: List<Text>`) поряд із методами доступу
+`major()`, `minor()`, `patch()` (що повертають `UInt64`) та `prerelease_identifiers()`
+(що повертає `&List<Text>`, порожній для стабільного випуску). `SemVer.parse` зчитує повний
+рядок версії. `SemVer` реалізує `Display` (включно з метаданими збірки), `Debug`
+(`SemVer(...)`), `Eq`, `Ord`, `Clone` і `Hash`.
 
 ```verum
 mount core.base.semver.SemVer;

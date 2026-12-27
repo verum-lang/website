@@ -6,7 +6,7 @@ status: partial
 status_detail: "통합 재내보내기, URL, CIDR, HTTP 캐시, HTTP 범위 및 URI 템플릿 모듈은 인터프리터에서 검증되었습니다. TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket 스위트는 전체 계층 간 및 실제 소켓 하네스가 마련될 때까지 partial 또는 regression-only 커버리지를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/net"
-canonicalSha256: "d20d1a256f4c25e8"
+canonicalSha256: "06055d206fe21dd4"
 slug: "/ko/docs/stdlib/net"
 ---
 
@@ -165,7 +165,7 @@ fn echo_once() -> Result<(), IoError> {
 ### TCP 연결 타임아웃 및 소켓 소유권 {#tcp-connection-timeout-and-socket-ownership}
 
 - `TcpStream.connect_timeout(address, timeout_ms)`는 모든 `ToSocketAddrs` 엔드포인트와 밀리초 단위의 양수 타임아웃을 받습니다. 후보 연결들은 하나의 단조(monotonic) 예산을 공유합니다. 동기 이름 해석 역시 이 예산을 소비하며 데드라인 이후에 반환될 수 있습니다. 호출이 성공하면 `Read`와 `Write`를 지원하는 블로킹 스트림을 반환합니다.
-- `TcpStream.connect_async(address)`와 `TcpListener.accept_async()` / `incoming_async()`는 논블로킹 비동기 표면을 노출하며, `TcpStream.read_async(&mut bytes)`와 `write_all_bytes(&bytes)`는 `List<Byte>` 및 `&[Byte]`와 함께 동작합니다.
+- `TcpStream.connect_async(address)`와 `TcpListener.accept_async()` / `incoming_async()`는 논블로킹 비동기 표면을 노출하며, `TcpListener.incoming()`은 `Incoming` 이터레이터(직접적인 `for conn in listener.incoming()` 루프를 위해 `Iterator`와 `IntoIterator`를 모두 구현)를 반환하고, `TcpStream.read_async(&mut bytes)`와 `write_all_bytes(&bytes)`는 `List<Byte>` 및 `&[Byte]`와 함께 동작합니다.
 - `set_read_timeout`과 `set_write_timeout`은 한 번에 한 방향에만 영향을 미칩니다. 해당 타임아웃을 해제하려면 `Maybe.None`을 전달하십시오. Windows에서는 타임아웃이 부호 없는 32비트 밀리초 값에 들어가야 합니다.
 - Linux와 macOS에서 `TcpStream.try_clone()`은 동일한 엔드포인트에 대해 독립적으로 닫을 수 있는 두 번째 핸들을 반환합니다. Windows에서는 `try_clone()`이 `Unsupported` 종류의 `IoError`를 반환합니다.
 - `as_raw_fd()`는 기저 `FileDesc`를 대여합니다. 다른 서브시스템에 소유권을 넘기기 전에 복제하십시오.

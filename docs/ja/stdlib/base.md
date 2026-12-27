@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性スイートが core.base サブモジュール全体で通過しています（INVENTORY.md では base/env と base/coercion が complete、コア型が partial に分類されています）。ネイティブ AOT パリティおよび残りのイテレータ・data・display のエッジケースはサブモジュールごとに追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/base"
-canonicalSha256: "b8c38b01166224c4"
+canonicalSha256: "3b506de4f9d71e2f"
 slug: "/ja/docs/stdlib/base"
 ---
 
@@ -522,7 +522,7 @@ type FromResidual<R> is protocol {
 | `PartialOrd` | `<`, `<=`, `>`, `>=` | `partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `Ord` | （ソート可能） | `cmp(&self, other: &Self) -> Ordering`; `min`, `max`, `clamp` |
 | `Hash` | ハッシュ化 | `hash<H: Hasher>(&self, h: &mut H)` |
-| `Clone` | `.clone()` | `clone(&self) -> Self` |
+| `Clone` | `.clone()` | `clone(@noescape &self) -> Self` |
 | `Copy` | 暗黙コピー | `Clone` を拡張；マーカーのみ |
 | `Default` | `T.default()` | `default() -> Self` |
 | `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
@@ -1449,7 +1449,7 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 ### チェーンの描画 {#chain-rendering}
 
-`format_error_chain(&error)` は最初の説明に続けて、各原因ごとに `caused by: ` で始まる 1 行を返します。`ErrorChain.new(&error)` は同じ説明を順に生成します。`next()` を呼び出すたびに次の原因へ進みます。イテレータが一度 `Maybe.None` を返すと、それ以降の呼び出しも `Maybe.None` を返します。
+`format_error_chain(&error)` は最初の説明に続けて、各原因ごとに `caused by: ` で始まる 1 行を返します。`ErrorChain.new(&error)` は `Iterator` と `IntoIterator` の両方を実装し、同じ説明を順に生成するため、`for cause in ErrorChain.new(&error)` ループで直接消費することも、`next()` で手動で進めることもできます。イテレータが一度 `Maybe.None` を返すと、それ以降の呼び出しも `Maybe.None` を返します。
 
 ```verum
 match result {
@@ -1701,7 +1701,7 @@ UUID（RFC 9562 v4/v7）、ULID、NanoID、および Snowflake ID ジェネレ�
 
 ### `semver` — セマンティックバージョニング 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-`SemVer` のフィールドは非公開です。`SemVer.parse` は完全なバージョンを解析します。`major()`、`minor()`、`patch()` は `UInt64` を返します。`prerelease_identifiers()` は参照 `&List<Text>` を返し、正式版ではリストは空です。`Display` の出力にはビルドメタデータも含まれます。
+`SemVer` は公開フィールド（`major: UInt64`、`minor: UInt64`、`patch: UInt64`、`pre_release: List<Text>`、`build_meta: List<Text>`）と、アクセサメソッド `major()`、`minor()`、`patch()`（`UInt64` を返す）、および `prerelease_identifiers()`（`&List<Text>` を返し、正式版では空）を備えています。`SemVer.parse` は完全なバージョン文字列を読み取ります。`SemVer` は `Display`（ビルドメタデータを含む）、`Debug`（`SemVer(...)`）、`Eq`、`Ord`、`Clone`、および `Hash` を実装しています。
 
 ```verum
 mount core.base.semver.SemVer;

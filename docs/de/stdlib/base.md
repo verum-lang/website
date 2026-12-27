@@ -6,7 +6,7 @@ status: partial
 status_detail: "Interpreter-Konformitätssuiten bestehen über alle Submodule von core.base hinweg (wobei base/env und base/coercion in INVENTORY.md als complete und Kerntypen als partial markiert sind); native AOT-Parität sowie verbleibende Randfälle bei Iterator, Data und Display werden weiterhin pro Submodul verfolgt."
 locale: "de"
 canonicalId: "stdlib/base"
-canonicalSha256: "b8c38b01166224c4"
+canonicalSha256: "3b506de4f9d71e2f"
 slug: "/de/docs/stdlib/base"
 ---
 
@@ -589,7 +589,7 @@ Syntax. Aus `protocols.vr`:
 | `PartialOrd` | `<`, `<=`, `>`, `>=` | `partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `Ord` | (sortierbar) | `cmp(&self, other: &Self) -> Ordering`; `min`, `max`, `clamp` |
 | `Hash` | Hashing | `hash<H: Hasher>(&self, h: &mut H)` |
-| `Clone` | `.clone()` | `clone(&self) -> Self` |
+| `Clone` | `.clone()` | `clone(@noescape &self) -> Self` |
 | `Copy` | implizite Kopie | erweitert `Clone`; nur Marker |
 | `Default` | `T.default()` | `default() -> Self` |
 | `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
@@ -1655,9 +1655,11 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 `format_error_chain(&error)` gibt die erste Beschreibung gefolgt von einer
 Zeile beginnend mit `caused by: ` für jede Ursache zurück. `ErrorChain.new(&error)`
-liefert dieselben Beschreibungen der Reihe nach. Jeder Aufruf von `next()` rückt zur
-nächsten Ursache vor. Sobald der Iterator `Maybe.None` zurückgibt, geben weitere
-Aufrufe `Maybe.None` zurück.
+implementiert sowohl `Iterator` als auch `IntoIterator` und liefert dieselben
+Beschreibungen der Reihe nach, sodass Sie es direkt in einer
+`for cause in ErrorChain.new(&error)`-Schleife durchlaufen oder manuell mit
+`next()` weiterschalten können. Sobald der Iterator `Maybe.None` zurückgibt,
+geben weitere Aufrufe weiterhin `Maybe.None` zurück.
 
 ```verum
 match result {
@@ -1938,10 +1940,12 @@ UUID- (RFC 9562 v4/v7), ULID-, NanoID- und Snowflake-ID-Generatoren gehören zu 
 
 ### `semver` — Semantic Versioning 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-Die Felder von `SemVer` sind privat. `SemVer.parse` liest eine vollständige Version.
-`major()`, `minor()` und `patch()` liefern `UInt64`. `prerelease_identifiers()`
-liefert eine Referenz `&List<Text>`. Bei einem Release ist die Liste leer. `Display`
-gibt auch die Build-Metadaten aus.
+`SemVer` stellt öffentliche Felder (`major: UInt64`, `minor: UInt64`, `patch: UInt64`,
+`pre_release: List<Text>`, `build_meta: List<Text>`) zusammen mit den Zugriffsmethoden
+`major()`, `minor()`, `patch()` (geben `UInt64` zurück) und `prerelease_identifiers()`
+(gibt `&List<Text>` zurück, leer bei einem Release) bereit. `SemVer.parse` liest eine
+vollständige Versionszeichenkette. `SemVer` implementiert `Display` (einschließlich
+Build-Metadaten), `Debug` (`SemVer(...)`), `Eq`, `Ord`, `Clone` und `Hash`.
 
 ```verum
 mount core.base.semver.SemVer;

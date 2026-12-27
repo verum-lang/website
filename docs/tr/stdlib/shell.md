@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı uyumluluk testleri core-tests/shell/escape (comple
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}
@@ -97,7 +97,7 @@ Standart dağıtıcılar etkin `ShellContext` değerini kapsamlı bağlam yığ�
 
 ### `ShellResult` ve `ShellError` (`core.shell.result`) {#shellresult-and-shellerror-core-shell-result}
 
-`ShellResult` ham stdout ve stderr baytlarını korur (UTF-8 çözümü isteğe bağlıdır): `.stdout()`, `.text()` (kırpılmış), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (sıfır olmayan çıkışı `ShellError.NonZeroExit` hatasına dönüştürür) ve stdout satırları üzerinde `IntoIterator`.
+`ShellResult` ham stdout ve stderr baytlarını korur (UTF-8 çözümü isteğe bağlıdır): `.stdout()`, `.text()` (kırpılmış), `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`, `.elapsed()`, `.command_text()`, `.ok()` (sıfır olmayan çıkışı `ShellError.NonZeroExit` hatasına dönüştürür) ve `ShellLinesIter` (kendisi de hem `Iterator` hem de `IntoIterator` uygular) aracılığıyla stdout satırları üzerinde `IntoIterator`.
 
 Her `ShellError` varyantı genel bir `command: Text` alanı sunar (`.command(&self) -> &Text` ile de okunabilir) ve `Display`, `Debug`, `Clone`, `PartialEq`, `Eq` ile `Send` uygular (`NonZeroExit`, `command`, `status.code()` ve `stderr` alanlarını karşılaştırır):
 

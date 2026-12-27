@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试套件已通过 core.base 各子模块（其中 INVENTORY.md 将 base/env 与 base/coercion 标记为 complete，核心类型标记为 partial）；原生 AOT 对等性以及剩余的 iterator/data/display 边界情况仍在各子模块中跟进。"
 locale: "zh"
 canonicalId: "stdlib/base"
-canonicalSha256: "b8c38b01166224c4"
+canonicalSha256: "3b506de4f9d71e2f"
 slug: "/zh/docs/stdlib/base"
 ---
 
@@ -522,7 +522,7 @@ type FromResidual<R> is protocol {
 | `PartialOrd` | `<`、`<=`、`>`、`>=` | `partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `Ord` | （可排序） | `cmp(&self, other: &Self) -> Ordering`；`min`、`max`、`clamp` |
 | `Hash` | 哈希计算 | `hash<H: Hasher>(&self, h: &mut H)` |
-| `Clone` | `.clone()` | `clone(&self) -> Self` |
+| `Clone` | `.clone()` | `clone(@noescape &self) -> Self` |
 | `Copy` | 隐式按位复制 | 继承自 `Clone`；仅作标记 |
 | `Default` | `T.default()` | `default() -> Self` |
 | `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
@@ -1448,7 +1448,7 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 ### 错误链渲染 {#chain-rendering}
 
-`format_error_chain(&error)` 返回第一条描述信息，随后对每个错误源附加一行以 `caused by: ` 开头的文本。`ErrorChain.new(&error)` 按相同顺序产出这些描述；每次调用 `next()` 前进到下一个起因，一旦迭代器返回 `Maybe.None`，后续调用将始终返回 `Maybe.None`。
+`format_error_chain(&error)` 返回第一条描述信息，随后对每个错误源附加一行以 `caused by: ` 开头的文本。`ErrorChain.new(&error)` 同时实现了 `Iterator` 和 `IntoIterator`，并按相同顺序产出这些描述，因此既可以直接在 `for cause in ErrorChain.new(&error)` 循环中消费，也可以通过 `next()` 手动驱动。一旦迭代器返回 `Maybe.None`，后续调用将始终返回 `Maybe.None`。
 
 ```verum
 match result {
@@ -1700,7 +1700,7 @@ UUID（RFC 9562 v4/v7）、ULID、NanoID 与 Snowflake ID 生成器均属于 Rin
 
 ### `semver` — 语义化版本 2.0.0 {#semver-semantic-versioning-2-0-0}
 
-`SemVer` 的字段是私有的。用 `SemVer.parse` 解析完整版本。`major()`、`minor()` 和 `patch()` 返回 `UInt64`。`prerelease_identifiers()` 返回引用 `&List<Text>`，正式版的列表为空。`Display` 输出包含构建元数据。
+`SemVer` 暴露了公开字段（`major: UInt64`、`minor: UInt64`、`patch: UInt64`、`pre_release: List<Text>`、`build_meta: List<Text>`），同时提供访问方法 `major()`、`minor()`、`patch()`（返回 `UInt64`）以及 `prerelease_identifiers()`（返回 `&List<Text>`，正式版的列表为空）。`SemVer.parse` 解析完整的版本字符串。`SemVer` 实现了 `Display`（包含构建元数据）、`Debug`（`SemVer(...)`）、`Eq`、`Ord`、`Clone` 和 `Hash`。
 
 ```verum
 mount core.base.semver.SemVer;

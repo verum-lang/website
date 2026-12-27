@@ -7,7 +7,7 @@ status_detail: "Тесты соответствия в интерпретато�
 slug: "/ru/docs/stdlib/shell"
 locale: "ru"
 canonicalId: "stdlib/shell"
-canonicalSha256: "eaa05b80800ec2f3"
+canonicalSha256: "0bc95e8498cf39ab"
 ---
 
 # `core.shell` — типизированные сценарии оболочки {#core-shell-typed-shell-scripting}
@@ -112,7 +112,7 @@ async fn main() -> Result<(), ShellError> {
 выполняется по запросу): `.stdout()`, `.text()` (с обрезкой пробелов),
 `.lines()`, `.stderr()`, `.bytes()`, `.code()`, `.success()`, `.is_empty()`,
 `.elapsed()`, `.command_text()`, `.ok()` (преобразует ненулевой выход в
-`ShellError.NonZeroExit`), а также `IntoIterator` по строкам stdout.
+`ShellError.NonZeroExit`), а также `IntoIterator` по строкам stdout через `ShellLinesIter` (который сам реализует как `Iterator`, так и `IntoIterator`).
 
 Каждый вариант `ShellError` открывает публичное поле `command: Text` (также
 доступное через `.command(&self) -> &Text`) и реализует `Display`, `Debug`,

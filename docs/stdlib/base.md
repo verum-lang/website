@@ -581,7 +581,7 @@ syntax. From `protocols.vr`:
 | `PartialOrd` | `<`, `<=`, `>`, `>=` | `partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `Ord` | (sortable) | `cmp(&self, other: &Self) -> Ordering`; `min`, `max`, `clamp` |
 | `Hash` | hashing | `hash<H: Hasher>(&self, h: &mut H)` |
-| `Clone` | `.clone()` | `clone(&self) -> Self` |
+| `Clone` | `.clone()` | `clone(@noescape &self) -> Self` |
 | `Copy` | implicit copy | extends `Clone`; marker only |
 | `Default` | `T.default()` | `default() -> Self` |
 | `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError>` |
@@ -1645,9 +1645,10 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 `format_error_chain(&error)` returns the first description followed by one
 line beginning with `caused by: ` for each source. `ErrorChain.new(&error)`
-yields the same descriptions in order. Each call to `next()` advances to
-the next cause. Once the iterator returns `Maybe.None`, further calls
-return `Maybe.None`.
+implements both `Iterator` and `IntoIterator` and yields the same descriptions
+in order, so you can consume it directly in a `for cause in ErrorChain.new(&error)`
+loop or drive it manually with `next()`. Once the iterator returns `Maybe.None`,
+further calls continue to return `Maybe.None`.
 
 ```verum
 match result {
@@ -1929,9 +1930,12 @@ UUID (RFC 9562 v4/v7), ULID, NanoID, and Snowflake ID generators belong to Ring 
 
 ### `semver` — Semantic Versioning 2.0.0
 
-`SemVer` has private fields. `SemVer.parse` reads a full version. `major()`,
-`minor()` and `patch()` return `UInt64`. `prerelease_identifiers()` returns
-`&List<Text>`. For a release, the list is empty. `Display` includes build metadata.
+`SemVer` exposes public fields (`major: UInt64`, `minor: UInt64`, `patch: UInt64`,
+`pre_release: List<Text>`, `build_meta: List<Text>`) alongside accessor methods
+`major()`, `minor()`, `patch()` (returning `UInt64`), and `prerelease_identifiers()`
+(returning `&List<Text>`, empty for a release). `SemVer.parse` reads a full
+version string. `SemVer` implements `Display` (including build metadata), `Debug`
+(`SemVer(...)`), `Eq`, `Ord`, `Clone`, and `Hash`.
 
 ```verum
 mount core.base.semver.SemVer;

@@ -152,7 +152,7 @@ fn echo_once() -> Result<(), IoError> {
 ### TCP connection timeout and socket ownership
 
 - `TcpStream.connect_timeout(address, timeout_ms)` accepts any `ToSocketAddrs` endpoint and a positive timeout in milliseconds. Candidate connections share one monotonic budget. Synchronous name resolution also consumes the budget and can return after the deadline. A successful call returns a blocking stream supporting `Read` and `Write`.
-- `TcpStream.connect_async(address)` and `TcpListener.accept_async()` / `incoming_async()` expose the non-blocking async surface; `TcpStream.read_async(&mut bytes)` and `write_all_bytes(&bytes)` work with `List<Byte>` and `&[Byte]`.
+- `TcpStream.connect_async(address)` and `TcpListener.accept_async()` / `incoming_async()` expose the non-blocking async surface; `TcpListener.incoming()` returns an `Incoming` iterator (implementing both `Iterator` and `IntoIterator` for direct `for conn in listener.incoming()` loops); `TcpStream.read_async(&mut bytes)` and `write_all_bytes(&bytes)` work with `List<Byte>` and `&[Byte]`.
 - `set_read_timeout` and `set_write_timeout` affect one direction at a time. Pass `Maybe.None` to clear that timeout. On Windows the timeout must fit an unsigned 32-bit millisecond value.
 - On Linux and macOS, `TcpStream.try_clone()` returns a second independently closable handle to the same endpoint. On Windows, `try_clone()` returns an `IoError` with kind `Unsupported`.
 - `as_raw_fd()` borrows the underlying `FileDesc`. Duplicate it before handing ownership to another subsystem.

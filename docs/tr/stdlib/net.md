@@ -6,7 +6,7 @@ status: partial
 status_detail: "Şemsiye yeniden dışa aktarımları, URL, CIDR, HTTP önbelleği, HTTP aralığı ve URI şablonu modülleri yorumlayıcı altında doğrulanmıştır; TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket paketleri tam katmanlar arası ve canlı soket test düzenekleri beklenirken partial veya regression-only kapsam taşır."
 locale: "tr"
 canonicalId: "stdlib/net"
-canonicalSha256: "d20d1a256f4c25e8"
+canonicalSha256: "06055d206fe21dd4"
 slug: "/tr/docs/stdlib/net"
 ---
 
@@ -177,7 +177,7 @@ fn echo_once() -> Result<(), IoError> {
 ### TCP bağlantı zaman aşımı ve soket sahipliği {#tcp-connection-timeout-and-socket-ownership}
 
 - `TcpStream.connect_timeout(address, timeout_ms)`, herhangi bir `ToSocketAddrs` uç noktasını ve milisaniye cinsinden pozitif bir zaman aşımını kabul eder. Aday bağlantılar tek bir monotonik bütçeyi paylaşır. Eşzamanlı ad çözümleme de bütçeyi tüketir ve son tarihten sonra dönebilir. Başarılı bir çağrı `Read` ve `Write` destekleyen engelleyici bir akış döndürür.
-- `TcpStream.connect_async(address)` ve `TcpListener.accept_async()` / `incoming_async()` engellemeyen eşzamansız yüzeyi sunar; `TcpStream.read_async(&mut bytes)` ve `write_all_bytes(&bytes)`, `List<Byte>` ve `&[Byte]` ile çalışır.
+- `TcpStream.connect_async(address)` ve `TcpListener.accept_async()` / `incoming_async()` engellemeyen eşzamansız yüzeyi sunar; `TcpListener.incoming()` bir `Incoming` yineleyicisi döndürür (doğrudan `for conn in listener.incoming()` döngüleri için hem `Iterator` hem de `IntoIterator` uygular); `TcpStream.read_async(&mut bytes)` ve `write_all_bytes(&bytes)`, `List<Byte>` ve `&[Byte]` ile çalışır.
 - `set_read_timeout` ve `set_write_timeout` aynı anda yalnızca bir yönü etkiler. O zaman aşımını temizlemek için `Maybe.None` geçirin. Windows üzerinde zaman aşımı işaretsiz 32 bitlik milisaniye değerine sığmalıdır.
 - Linux ve macOS üzerinde `TcpStream.try_clone()`, aynı uç noktaya bağımsız olarak kapatılabilen ikinci bir tutamaç döndürür. Windows üzerinde `try_clone()`, `Unsupported` türünde bir `IoError` döndürür.
 - `as_raw_fd()`, alttaki `FileDesc` değerini ödünç alır. Sahipliği başka bir alt sisteme devretmeden önce onu çoğaltın.

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Reexportações agregadas, URL, CIDR, cache HTTP, intervalos HTTP e modelos de URI são verificados no interpretador; as suítes de TCP/UDP/DNS/HTTP/TLS/Unix/WebSocket possuem cobertura partial ou regression-only enquanto aguardam harnesses completos entre camadas e com sockets reais."
 locale: "pt-br"
 canonicalId: "stdlib/net"
-canonicalSha256: "d20d1a256f4c25e8"
+canonicalSha256: "06055d206fe21dd4"
 slug: "/pt-br/docs/stdlib/net"
 ---
 
@@ -156,7 +156,7 @@ fn echo_once() -> Result<(), IoError> {
 ### Tempo limite de conexão TCP e posse do socket {#tcp-connection-timeout-and-socket-ownership}
 
 - `TcpStream.connect_timeout(address, timeout_ms)` aceita qualquer endpoint `ToSocketAddrs` e um tempo limite positivo em milissegundos. Conexões candidatas compartilham um único orçamento monotônico. A resolução síncrona de nomes também consome o orçamento e pode retornar após o prazo. Uma chamada bem-sucedida retorna um fluxo bloqueante com suporte a `Read` e `Write`.
-- `TcpStream.connect_async(address)` e `TcpListener.accept_async()` / `incoming_async()` expõem a superfície assíncrona não bloqueante; `TcpStream.read_async(&mut bytes)` e `write_all_bytes(&bytes)` funcionam com `List<Byte>` e `&[Byte]`.
+- `TcpStream.connect_async(address)` e `TcpListener.accept_async()` / `incoming_async()` expõem a superfície assíncrona não bloqueante; `TcpListener.incoming()` retorna um iterador `Incoming` (que implementa tanto `Iterator` quanto `IntoIterator` para laços `for conn in listener.incoming()` diretos); `TcpStream.read_async(&mut bytes)` e `write_all_bytes(&bytes)` funcionam com `List<Byte>` e `&[Byte]`.
 - `set_read_timeout` e `set_write_timeout` afetam uma direção de cada vez. Passe `Maybe.None` para limpar esse tempo limite. No Windows, o tempo limite deve caber em um valor sem sinal de 32 bits em milissegundos.
 - No Linux e no macOS, `TcpStream.try_clone()` retorna um segundo handle fechável de forma independente para o mesmo endpoint. No Windows, `try_clone()` retorna um `IoError` com tipo `Unsupported`.
 - `as_raw_fd()` empresta o `FileDesc` subjacente. Duplique-o antes de transferir a posse para outro subsistema.
