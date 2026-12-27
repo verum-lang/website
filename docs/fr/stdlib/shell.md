@@ -7,7 +7,7 @@ status_detail: "Les tests de conformité de l'interpréteur couvrent core-tests/
 slug: "/fr/docs/stdlib/shell"
 locale: "fr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "a56129f3ae0c042a"
+canonicalSha256: "eaa05b80800ec2f3"
 ---
 
 # `core.shell` — scripts shell typés {#core-shell-typed-shell-scripting}
@@ -47,14 +47,16 @@ Verum.
 mount core.shell.*;
 
 async fn main() -> Result<(), ShellError> {
-    let branch = git(GitCmd.Status { short: true, porcelain: true }).await?.ok()?;
+    let status: ShellResult = git(GitCmd.Status { short: true, porcelain: true }).await?;
+    let branch: ShellResult = status.ok()?;
     if !branch.is_empty() {
         print(f"Working tree changes:\n{branch.stdout()}");
     }
 
     let files = glob_files(&"src/**/*.vr")?;
     let count = f"{files.len()}";
-    let summary = sh#"echo Found ${count} Verum sources".run_check().await?.ok()?;
+    let cmd_res: ShellResult = sh#"echo Found ${count} Verum sources".run_check().await?;
+    let summary: ShellResult = cmd_res.ok()?;
     print(f"{summary.text()}\n");
     Result.Ok(())
 }
