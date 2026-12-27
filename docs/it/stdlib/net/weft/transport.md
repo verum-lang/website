@@ -6,7 +6,7 @@ status: unverified
 status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline e l'implementazione blanket per TcpStream risiedono in core.net.weft.transport; in INVENTORY.md non esiste alcuna riga di conformità dedicata per singolo sottomodulo."
 locale: "it"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "f3253ef7d79af55b"
+canonicalSha256: "a1b2b4fa299fa2e2"
 slug: "/it/docs/stdlib/net/weft/transport"
 ---
 
@@ -15,6 +15,24 @@ slug: "/it/docs/stdlib/net/weft/transport"
 Infrastruttura che consente alla pipeline di connessione HTTP/1.1 di funzionare uniformemente su TCP semplice, TCP avvolto in TLS e altri vettori byte-duplex.
 
 Sorgente: `core/net/weft/transport.vr`.
+
+## Avvio rapido {#quick-start}
+
+Calcolare una scadenza di fase opzionale con `read_deadline` e verificare se è trascorsa rispetto a `Instant.now()`:
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
 
 ## `WeftTransport` — il protocollo byte-duplex {#wefttransport-the-byte-duplex-protocol}
 

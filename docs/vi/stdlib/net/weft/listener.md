@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vòng lặp chấp nhận, ConnectionRunner, PlainHttp1Runner, xả tải/tắt máy chủ hai pha và gắn kết SO_REUSEPORT đã được triển khai trong core.net.weft.listener; việc phục vụ đầy đủ và vòng đời tắt máy chủ ở mã gốc cần được xác thực riêng."
 locale: "vi"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "46a5a28d642f4837"
+canonicalSha256: "0edbf394c64c64dd"
 slug: "/vi/docs/stdlib/net/weft/listener"
 ---
 
@@ -20,6 +20,23 @@ giao thức `ConnectionRunner`, nhờ đó cùng một vòng lặp chấp nhận
 trùng lặp mã nguồn.
 
 Mã nguồn: `core/net/weft/listener.vr`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Cấu hình một `ListenerConfig` với thời gian xả tải êm dịu, `SO_REUSEPORT` và giới hạn đồng thời trên mỗi IP:
+
+```verum
+mount core.net.weft.listener.{ListenerConfig};
+
+fn main() {
+    let cfg = ListenerConfig.default()
+        .with_drain_grace_ms(15_000)
+        .with_reuseport(true)
+        .with_per_ip_max(50);
+    assert_eq(cfg.max_connections(), 10_000);
+    print(f"weft listener ok: max_conn={cfg.max_connections()}\n");
+}
+```
 
 ## Tóm tắt API {#api-summary}
 

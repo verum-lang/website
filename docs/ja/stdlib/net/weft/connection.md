@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive、チャンク入力のデコード、デッドライン、およびキャンセルフックは core.net.weft.connection に実装されています。INVENTORY.md には専用のサブモジュール別適合性行は存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/ja/docs/stdlib/net/weft/connection"
 ---
 
@@ -15,6 +15,20 @@ slug: "/ja/docs/stdlib/net/weft/connection"
 接続単位の HTTP/1.1 パイプラインです。1 つのスポーンされたタスクが、リクエストの到着中は単一の `WeftTransport` ストリーム（プレーン TCP、TLS でラップされた TCP、またはカスタムトランスポート）を keep-alive ループで駆動し、クライアントのクローズ、リスナーのドレイン、デッドラインの経過、またはキャンセルトークンの発火によって終了します。
 
 ソース: `core/net/weft/connection.vr`。
+
+## クイックスタート {#quick-start}
+
+標準の上限とフェーズデッドラインを使用して、接続単位の HTTP/1.1 設定を作成します：
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## API サマリー {#api-summary}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "순수 Verum TLS 1.3, QUIC v1 및 HTTP/3/QPACK 와이어 코덱과 상태 머신이 core.net.{tls13, quic, h3, http3} 전반에 구현되어 있으며, 적합성은 stable 와이어 상수/코덱 하위 모듈부터 regression-only 및 partial 런타임 커버리지까지 걸쳐 있습니다."
 locale: "ko"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "12765391402ce82b"
+canonicalSha256: "7eecaee77d7bfda5"
 slug: "/ko/docs/stdlib/quic-http3"
 ---
 
@@ -67,6 +67,25 @@ HTTP/3 프레이밍 없이 원시 다중화 QUIC 스트림을 사용하려면
 `core.net.quic.QuicConnection.connect(&peer, config)`로 연결하고
 `conn.open_bidi_stream().await` 또는 `conn.open_uni_stream().await`로
 스트림을 여십시오.
+
+## 실행 가능한 빠른 시작 {#quick-start}
+
+소켓을 열지 않고도 로컬에서 sans-I/O QUIC 구성, 연결 ID 검증 및 HTTP/3 설정 프리미티브를 실행해 볼 수 있습니다:
+
+```verum
+mount core.net.h3.settings.{H3Settings};
+mount core.net.quic.{QuicConfig};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    let _cfg = QuicConfig.client(&"example.com").with_alpn(&["h3"]);
+    let cid = ConnectionId.from_bytes(b"h3-demo").unwrap();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(cid.len(), 7);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"quic-http3 overview ok: cid={cid.len()}B\n");
+}
+```
 
 ## 레퍼런스 섹션 {#reference-sections}
 

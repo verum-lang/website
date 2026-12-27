@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5(통합 클라이언트); 공유 AwsCredentials는 core.security.aws_credentials(Ring 5)에 위치합니다. core-tests/security/secrets/core_protocol은 인벤토리에서 미검증 상태이며, Vault/AWS/GCP 클라이언트는 실제 또는 로컬 엔드포인트로의 비동기 네트워크 접근이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "456927a1fbf8d382"
+canonicalSha256: "ee3c948fde8d4d03"
 slug: "/ko/docs/stdlib/security/secrets"
 ---
 
@@ -26,6 +26,38 @@ slug: "/ko/docs/stdlib/security/secrets"
 
 :::
 
+
+## 빠른 시작 {#quick-start}
+
+원격 비밀 저장소에 연결하지 않고도 로컬에서 버전 지정 `SecretReference` 핸들을 생성하고 `SecretVersion` 및 `SecretError` 값을 비교합니다:
+
+```verum
+mount core.security.secrets.core_protocol.{SecretReference, SecretVersion, SecretError};
+
+fn main() {
+    let latest = SecretReference.latest("prod/db/password");
+    let v_num = SecretVersion.Number(42_u64);
+    let v_stage = SecretVersion.Stage("AWSCURRENT");
+    let _pinned = SecretReference.at("prod/db/password", v_num.clone());
+    let _staged = SecretReference.at("prod/db/password", v_stage.clone());
+    let _copy = latest.clone();
+
+    assert(v_num == SecretVersion.Number(42_u64));
+    assert(v_num != SecretVersion.Latest);
+    assert(v_stage == SecretVersion.Stage("AWSCURRENT"));
+
+    let label = match v_num {
+        SecretVersion.Latest => "latest",
+        SecretVersion.Number(n) => f"v{n}",
+        SecretVersion.Stage(s) => s,
+    };
+    assert_eq(label, "v42");
+
+    let denied = SecretError.PermissionDenied("iam:GetSecretValue denied");
+    assert(denied == SecretError.PermissionDenied("iam:GetSecretValue denied"));
+    print(f"secrets ok: {label}");
+}
+```
 
 ## 왜 secrets 모듈이 필요한가? {#why-a-secrets-module}
 

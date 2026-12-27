@@ -6,7 +6,7 @@ status: unverified
 status_detail: "WeftTransport、WeftReadFuture、read_until、read_deadline 與 TcpStream 的全域實作位於 core.net.weft.transport；INVENTORY.md 中尚未設有專屬的子模組一致性項目。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "f3253ef7d79af55b"
+canonicalSha256: "a1b2b4fa299fa2e2"
 slug: "/zh-tw/docs/stdlib/net/weft/transport"
 ---
 
@@ -15,6 +15,24 @@ slug: "/zh-tw/docs/stdlib/net/weft/transport"
 讓 HTTP/1.1 連線管線能統一運作於純 TCP、包裹 TLS 的 TCP 以及其他位元組雙向載體之上的底層管線機制。
 
 原始碼：`core/net/weft/transport.vr`。
+
+## 快速入門 {#quick-start}
+
+使用 `read_deadline` 計算選用的階段期限，並對照 `Instant.now()` 檢查該期限是否已屆滿：
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
 
 ## `WeftTransport` — 位元組雙向傳輸協定 {#wefttransport-the-byte-duplex-protocol}
 

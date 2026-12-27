@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Mesin status jabat tangan, kodek pesan, dan modul pelanjutan telah diimplementasikan di core.net.tls13.handshake; suite core-tests/net/tls13/handshake saat ini belum terverifikasi di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6b4db6f9771fbff0"
+canonicalSha256: "0eefe8c09ae8918c"
 slug: "/id/docs/stdlib/net/tls/handshake"
 ---
 
@@ -16,6 +16,20 @@ slug: "/id/docs/stdlib/net/tls/handshake"
 mesin status klien/server dari jabat tangan TLS 1.3. Klien mengonsumsi setiap
 pesan jabat tangan yang didekode melalui `ClientSm.on_handshake` dan
 mengembalikan status berikutnya bersama `StepOutput` (atau `TlsError`).
+
+## Mulai cepat {#quick-start}
+
+Bangun dan validasi entri identitas pre-shared key (PSK) TLS 1.3 untuk pelanjutan sesi:
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
 
 ## Mesin status bertipe {#typed-state-machine}
 

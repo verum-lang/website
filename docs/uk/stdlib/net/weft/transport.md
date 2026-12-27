@@ -6,7 +6,7 @@ status: unverified
 status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline та blanket-реалізація для TcpStream містяться в core.net.weft.transport; окремого рядка відповідності для підмодуля в INVENTORY.md немає."
 locale: "uk"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "f3253ef7d79af55b"
+canonicalSha256: "a1b2b4fa299fa2e2"
 slug: "/uk/docs/stdlib/net/weft/transport"
 ---
 
@@ -16,6 +16,24 @@ slug: "/uk/docs/stdlib/net/weft/transport"
 поверх звичайного TCP, TCP з обгорткою TLS та інших дуплексних байтових носіїв.
 
 Джерело: `core/net/weft/transport.vr`.
+
+## Швидкий старт {#quick-start}
+
+Обчисліть необов’язковий дедлайн фази за допомогою `read_deadline` і перевірте, чи сплив він відносно `Instant.now()`:
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
 
 ## `WeftTransport` — дуплексний байтовий протокол {#wefttransport-the-byte-duplex-protocol}
 

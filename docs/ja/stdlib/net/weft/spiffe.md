@@ -6,13 +6,32 @@ status: unverified
 status_detail: "SpiffeAuthLayer、TrustBundleProvider、Principal、AuthRejection、および純粋 Verum 製 JWT-SVID・X.509-SVID 暗号検証器 (validate_jwt_svid、validate_jwt_svid_at、validate_x509_svid、validate_x509_svid_at) は core.net.weft.spiffe に実装されていますが、INVENTORY.md に専用の適合性行はまだ存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "fbc0a1db1fd50be6"
+canonicalSha256: "b97439a2c4eb6112"
 slug: "/ja/docs/stdlib/net/weft/spiffe"
 ---
 
 # `core.net.weft.spiffe` {#core-net-weft-spiffe}
 
 `core.net.weft.spiffe` は `SpiffeAuthLayer<P>` と `TrustBundleProvider` を介して SPIFFE ワークロードアイデンティティを Weft ミドルウェアパイプラインに統合し、JWT-SVID（`validate_jwt_svid` / `validate_jwt_svid_at`）および X.509-SVID（`validate_x509_svid` / `validate_x509_svid_at`）の双方に対して Ring 5 の純粋 Verum 製暗号検証器によって裏付けられています。すべての公開項目は `core.net.weft` アンブレラからも再エクスポートされます。
+
+## クイックスタート {#quick-start}
+
+SPIFFE ワークロード識別子をパースし、`AuthMode` および `AuthRejection` バリアントを検査します：
+
+```verum
+mount core.net.weft.spiffe.{AuthMode, AuthRejection};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let mode = AuthMode.Jwt;
+    let rej = AuthRejection.MissingCredential;
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/api/sa/gateway").unwrap();
+    assert(mode is AuthMode.Jwt);
+    assert(rej is AuthRejection.MissingCredential);
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    print(f"weft spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## コア型 {#core-types}
 

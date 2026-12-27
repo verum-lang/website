@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Маршрутизация на радикс-дереве, вложение и резервная диспетчеризация реализованы в core.net.weft.router; отдельная строка соответствия подмодуля в INVENTORY.md отсутствует."
 locale: "ru"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/ru/docs/stdlib/net/weft/router"
 ---
 
@@ -17,6 +17,21 @@ slug: "/ru/docs/stdlib/net/weft/router"
 служить корневым обработчиком `WeftApp`, вкладываться в родительские
 маршрутизаторы через `.nest()` или оборачиваться слоями middleware через
 `ServiceBuilder`.
+
+## Быстрый старт {#quick-start}
+
+Соберите корневой `Router` и вложите версионированный подмаршрутизатор под префиксом пути:
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## Шаблоны путей и приоритеты {#path-patterns-and-precedence}
 

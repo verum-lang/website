@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5 (Integration-Client); gemeinsames AwsCredentials liegt in core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol ist im Inventar noch nicht verifiziert, und Vault-/AWS-/GCP-Clients erfordern asynchronen Netzwerkzugriff auf einen Live- oder lokalen Endpunkt."
 locale: "de"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "456927a1fbf8d382"
+canonicalSha256: "ee3c948fde8d4d03"
 slug: "/de/docs/stdlib/security/secrets"
 ---
 
@@ -40,6 +40,38 @@ Endpunkt (oder einen lokalen Test-Endpunkt).
 
 :::
 
+
+## Schnellstart {#quick-start}
+
+Konstruieren Sie versionierte `SecretReference`-Handles und vergleichen Sie `SecretVersion`- und `SecretError`-Werte lokal, ohne einen entfernten Secret-Store zu kontaktieren:
+
+```verum
+mount core.security.secrets.core_protocol.{SecretReference, SecretVersion, SecretError};
+
+fn main() {
+    let latest = SecretReference.latest("prod/db/password");
+    let v_num = SecretVersion.Number(42_u64);
+    let v_stage = SecretVersion.Stage("AWSCURRENT");
+    let _pinned = SecretReference.at("prod/db/password", v_num.clone());
+    let _staged = SecretReference.at("prod/db/password", v_stage.clone());
+    let _copy = latest.clone();
+
+    assert(v_num == SecretVersion.Number(42_u64));
+    assert(v_num != SecretVersion.Latest);
+    assert(v_stage == SecretVersion.Stage("AWSCURRENT"));
+
+    let label = match v_num {
+        SecretVersion.Latest => "latest",
+        SecretVersion.Number(n) => f"v{n}",
+        SecretVersion.Stage(s) => s,
+    };
+    assert_eq(label, "v42");
+
+    let denied = SecretError.PermissionDenied("iam:GetSecretValue denied");
+    assert(denied == SecretError.PermissionDenied("iam:GetSecretValue denied"));
+    print(f"secrets ok: {label}");
+}
+```
 
 ## Warum ein Secrets-Modul? {#why-a-secrets-module}
 

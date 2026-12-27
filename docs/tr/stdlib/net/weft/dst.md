@@ -6,7 +6,7 @@ status: unverified
 status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig ve WeftSimulator core.net.weft.dst içinde uygulanmıştır; INVENTORY.md üzerinde alt modüle özgü ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "3c95734604de3160"
+canonicalSha256: "29491d4bb54a1307"
 slug: "/tr/docs/stdlib/net/weft/dst"
 ---
 
@@ -15,6 +15,28 @@ slug: "/tr/docs/stdlib/net/weft/dst"
 `core.net.weft.dst`, protokol ve sunucu mantığının yeniden üretilebilir zaman,
 rastgelelik, hata enjeksiyonu ve görev serpiştirmesi altında sınanabilmesi için
 Belirlenimli Benzetim Testi (DST) yapı taşları sağlar.
+
+## Hızlı başlangıç {#quick-start}
+
+Tohumlanmış bir `TestClock` saatini ilerletin ve aynı tohuma sahip iki `SeededRng` örneğinin özdeş çekimler ürettiğini doğrulayın:
+
+```verum
+mount core.net.weft.dst.{SeededRng, TestClock};
+mount core.time.duration.{Duration};
+
+fn main() {
+    let clk = TestClock.seeded(0x1234abcd_u64);
+    clk.advance(Duration.from_millis(250));
+    assert_eq(clk.now_ns(), 250_000_000);
+
+    let r1 = SeededRng.new(42_u64);
+    let r2 = SeededRng.new(42_u64);
+    let a = r1.next_u64();
+    let b = r2.next_u64();
+    assert_eq(a, b);
+    print(f"weft dst ok: now_ns={clk.now_ns()}, draw={a}\n");
+}
+```
 
 ## Neden DST {#why-dst}
 

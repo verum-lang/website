@@ -6,13 +6,27 @@ status: unverified
 status_detail: "Máy trạng thái bắt tay, bộ mã hóa/giải mã thông điệp và các mô-đun tiếp tục phiên đã được cài đặt trong core.net.tls13.handshake; các bộ kiểm thử core-tests/net/tls13/handshake hiện chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6b4db6f9771fbff0"
+canonicalSha256: "0eefe8c09ae8918c"
 slug: "/vi/docs/stdlib/net/tls/handshake"
 ---
 
 # Bắt tay TLS 1.3 — RFC 8446 §4 {#tls-1-3-handshake-rfc-8446-4}
 
 `core.net.tls13.handshake` định nghĩa các thông điệp, bộ mã hóa/giải mã (codec), hàm băm bản ghi tiến trình (transcript hash) và máy trạng thái máy khách/máy chủ của một phiên bắt tay TLS 1.3. Máy khách tiêu thụ từng thông điệp bắt tay đã giải mã qua `ClientSm.on_handshake` và trả về trạng thái tiếp theo cùng một `StepOutput` (hoặc một `TlsError`).
+
+## Bắt đầu nhanh {#quick-start}
+
+Khởi tạo và kiểm tra hợp lệ một mục định danh khóa chia sẻ trước (PSK) TLS 1.3 cho việc tiếp tục phiên:
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
 
 ## Máy trạng thái định kiểu {#typed-state-machine}
 

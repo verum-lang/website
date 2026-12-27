@@ -4,7 +4,7 @@ title: "Handler 與 FromRequest 提取器"
 description: "WeftRequest、Handler、Middleware、Next、catch_panic、FromRequest，以及包含 PathParam<T>、QueryParam<T>、BodyBytes、BodyText 與 Json<T> 在內的內建提取器。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "ea404e31524f07fa"
+canonicalSha256: "11c1e43651d6205b"
 slug: "/zh-tw/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest、Handler、Middleware、仿射 Next、catch_panic、FromRequest 與 Json<T> 擷取器已於 core.net.weft.{handler, json_extractor} 實作；INVENTORY.md 中尚無各子模組的專屬一致性測試列。"
@@ -15,6 +15,32 @@ status_detail: "WeftRequest、Handler、Middleware、仿射 Next、catch_panic�
 處理器層定義了伺服器端請求記錄型別、`Handler` 與 `Middleware` 協定，以及具型別的請求提取器（extractor）。
 
 原始碼：`core/net/weft/handler.vr`、`core/net/weft/json_extractor.vr`。
+
+## 快速入門 {#quick-start}
+
+在記憶體中建構一個 `WeftRequest`，並檢視其經百分比解碼的查詢參數與 UTF-8 主體輔助函式：
+
+```verum
+mount core.net.http.{Headers, Method};
+mount core.net.weft.handler.{WeftRequest};
+
+fn main() {
+    let headers = Headers.new();
+    let body: List<Byte> = b"hello weft".to_list();
+    let req = WeftRequest.new(
+        Method.Post,
+        "/items",
+        Maybe.Some("page=2&q=hello+world"),
+        headers,
+        body,
+    );
+    assert_eq(req.query_param(&"page"), Maybe.Some("2"));
+    assert_eq(req.query_param(&"q"), Maybe.Some("hello world"));
+    assert_eq(req.body_text(), "hello weft");
+    assert_eq(req.body_bytes().len(), 10);
+    print(f"weft handler ok: path={req.path}, body={req.body_text()}\n");
+}
+```
 
 ## `WeftRequest` — 伺服器端擴充請求 {#weftrequest-server-side-enriched-request}
 

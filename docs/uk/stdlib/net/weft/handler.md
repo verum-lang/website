@@ -4,7 +4,7 @@ title: "Обробник і екстрактори FromRequest"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest і вбудовані екстрактори, включно з PathParam<T>, QueryParam<T>, BodyBytes, BodyText і Json<T>."
 locale: "uk"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "ea404e31524f07fa"
+canonicalSha256: "11c1e43651d6205b"
 slug: "/uk/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest, Handler, Middleware, афінний Next, catch_panic, FromRequest та екстрактори Json<T> реалізовані в core.net.weft.{handler, json_extractor}; окремого рядка відповідності за підмодулями в INVENTORY.md немає."
@@ -17,6 +17,32 @@ status_detail: "WeftRequest, Handler, Middleware, афінний Next, catch_pan
 
 Джерела: `core/net/weft/handler.vr`,
 `core/net/weft/json_extractor.vr`.
+
+## Швидкий старт {#quick-start}
+
+Сконструюйте `WeftRequest` у пам’яті та перевірте його відсотково декодовані параметри запиту й допоміжні методи для тіла в UTF-8:
+
+```verum
+mount core.net.http.{Headers, Method};
+mount core.net.weft.handler.{WeftRequest};
+
+fn main() {
+    let headers = Headers.new();
+    let body: List<Byte> = b"hello weft".to_list();
+    let req = WeftRequest.new(
+        Method.Post,
+        "/items",
+        Maybe.Some("page=2&q=hello+world"),
+        headers,
+        body,
+    );
+    assert_eq(req.query_param(&"page"), Maybe.Some("2"));
+    assert_eq(req.query_param(&"q"), Maybe.Some("hello world"));
+    assert_eq(req.body_text(), "hello weft");
+    assert_eq(req.body_bytes().len(), 10);
+    print(f"weft handler ok: path={req.path}, body={req.body_text()}\n");
+}
+```
 
 ## `WeftRequest` — збагачений серверний запит {#weftrequest-server-side-enriched-request}
 

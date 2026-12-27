@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 保活、分块输入解码、截止时间与取消钩子已在 core.net.weft.connection 中实现；INVENTORY.md 中暂无独立的逐子模块一致性记录行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/zh/docs/stdlib/net/weft/connection"
 ---
 
@@ -15,6 +15,20 @@ slug: "/zh/docs/stdlib/net/weft/connection"
 单连接 HTTP/1.1 流水线。一个派生任务驱动单个 `WeftTransport` 流（纯 TCP、TLS 封装的 TCP 或自定义传输）在请求持续到达期间运行保活（keep-alive）循环，并在客户端关闭连接、监听器排空、截止时间到期或取消令牌触发时退出。
 
 源码：`core/net/weft/connection.vr`。
+
+## 快速开始 {#quick-start}
+
+使用标准限制与阶段截止时间创建一个单连接 HTTP/1.1 配置：
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## API 摘要 {#api-summary}
 

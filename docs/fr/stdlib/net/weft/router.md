@@ -6,13 +6,28 @@ status: unverified
 status_detail: "Le routage par arbre radix, l’imbrication et la répartition de repli sont implémentés dans core.net.weft.router ; aucune ligne de conformité par sous-module dédiée n’existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/fr/docs/stdlib/net/weft/router"
 ---
 
 # `core.net.weft.router` {#core-net-weft-router}
 
 `Router` fait correspondre les requêtes HTTP entrantes selon leur méthode et leurs segments de chemin sur un arbre radix. Puisque `Router` implémente `Handler`, un routeur peut servir de gestionnaire racine `WeftApp`, être composé dans des routeurs parents via `.nest()`, ou être enveloppé avec des intergiciels via `ServiceBuilder`.
+
+## Démarrage rapide {#quick-start}
+
+Assemblez un `Router` racine et imbriquez un sous-routeur versionné sous un préfixe de chemin :
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## Motifs de chemin et priorité {#path-patterns-and-precedence}
 

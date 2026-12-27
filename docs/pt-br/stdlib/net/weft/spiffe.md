@@ -6,13 +6,32 @@ status: unverified
 status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection e os validadores criptográficos de JWT-SVID e X.509-SVID em Verum puro (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) estão implementados em core.net.weft.spiffe; não existe nenhuma linha de conformidade dedicada em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "fbc0a1db1fd50be6"
+canonicalSha256: "b97439a2c4eb6112"
 slug: "/pt-br/docs/stdlib/net/weft/spiffe"
 ---
 
 # `core.net.weft.spiffe` {#core-net-weft-spiffe}
 
 `core.net.weft.spiffe` integra identidade de carga de trabalho SPIFFE em um pipeline de middleware Weft por meio de `SpiffeAuthLayer<P>` e `TrustBundleProvider`, respaldado por validadores criptográficos em Verum puro do Anel 5 para credenciais JWT-SVID (`validate_jwt_svid` / `validate_jwt_svid_at`) e X.509-SVID (`validate_x509_svid` / `validate_x509_svid_at`). Todos os itens públicos são reexportados a partir do módulo agregador `core.net.weft`.
+
+## Início rápido {#quick-start}
+
+Analise um identificador de carga de trabalho SPIFFE e inspecione as variantes de `AuthMode` e `AuthRejection`:
+
+```verum
+mount core.net.weft.spiffe.{AuthMode, AuthRejection};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let mode = AuthMode.Jwt;
+    let rej = AuthRejection.MissingCredential;
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/api/sa/gateway").unwrap();
+    assert(mode is AuthMode.Jwt);
+    assert(rej is AuthRejection.MissingCredential);
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    print(f"weft spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## Tipos centrais {#core-types}
 

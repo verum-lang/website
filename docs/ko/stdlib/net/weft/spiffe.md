@@ -6,7 +6,7 @@ status: unverified
 status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection 및 순수 Verum JWT-SVID와 X.509-SVID 암호화 검증기(validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at)가 core.net.weft.spiffe에 구현되어 있습니다. INVENTORY.md에 전용 적합성 행은 아직 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "fbc0a1db1fd50be6"
+canonicalSha256: "b97439a2c4eb6112"
 slug: "/ko/docs/stdlib/net/weft/spiffe"
 ---
 
@@ -17,6 +17,25 @@ slug: "/ko/docs/stdlib/net/weft/spiffe"
 `validate_jwt_svid_at`) 및 X.509-SVID(`validate_x509_svid` / `validate_x509_svid_at`)
 자격 증명 모두에 대한 Ring-5 순수 Verum 암호화 검증기로 뒷받침됩니다. 모든 공개 항목은
 `core.net.weft` 통합 모듈에서 재내보내기됩니다.
+
+## 빠른 시작 {#quick-start}
+
+SPIFFE 워크로드 식별자를 파싱하고 `AuthMode` 및 `AuthRejection` 배리언트를 확인합니다:
+
+```verum
+mount core.net.weft.spiffe.{AuthMode, AuthRejection};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let mode = AuthMode.Jwt;
+    let rej = AuthRejection.MissingCredential;
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/api/sa/gateway").unwrap();
+    assert(mode is AuthMode.Jwt);
+    assert(rej is AuthRejection.MissingCredential);
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    print(f"weft spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## 핵심 타입 {#core-types}
 

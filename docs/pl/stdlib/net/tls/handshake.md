@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Maszyna stanów uzgadniania, kodek komunikatów oraz moduły wznawiania sesji są zaimplementowane w core.net.tls13.handshake; zestawy core-tests/net/tls13/handshake pozostają obecnie niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6b4db6f9771fbff0"
+canonicalSha256: "0eefe8c09ae8918c"
 slug: "/pl/docs/stdlib/net/tls/handshake"
 ---
 
@@ -16,6 +16,20 @@ slug: "/pl/docs/stdlib/net/tls/handshake"
 oraz maszyny stanów klienta i serwera w uzgadnianiu TLS 1.3. Klient przetwarza
 każdy zdekodowany komunikat uzgadniania poprzez `ClientSm.on_handshake` i
 zwraca kolejny stan wraz z wartością `StepOutput` (lub błędem `TlsError`).
+
+## Szybki start {#quick-start}
+
+Skonstruuj i zweryfikuj wpis tożsamości klucza współdzielonego (PSK) TLS 1.3 na potrzeby wznawiania sesji:
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
 
 ## Typowana maszyna stanów {#typed-state-machine}
 

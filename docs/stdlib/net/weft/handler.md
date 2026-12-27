@@ -14,6 +14,32 @@ and `Middleware` protocols, and typed request extractors.
 Sources: `core/net/weft/handler.vr`,
 `core/net/weft/json_extractor.vr`.
 
+## Quick start {#quick-start}
+
+Construct a `WeftRequest` in memory and inspect its percent-decoded query parameters and UTF-8 body helpers:
+
+```verum
+mount core.net.http.{Headers, Method};
+mount core.net.weft.handler.{WeftRequest};
+
+fn main() {
+    let headers = Headers.new();
+    let body: List<Byte> = b"hello weft".to_list();
+    let req = WeftRequest.new(
+        Method.Post,
+        "/items",
+        Maybe.Some("page=2&q=hello+world"),
+        headers,
+        body,
+    );
+    assert_eq(req.query_param(&"page"), Maybe.Some("2"));
+    assert_eq(req.query_param(&"q"), Maybe.Some("hello world"));
+    assert_eq(req.body_text(), "hello weft");
+    assert_eq(req.body_bytes().len(), 10);
+    print(f"weft handler ok: path={req.path}, body={req.body_text()}\n");
+}
+```
+
 ## `WeftRequest` — server-side enriched request
 
 ```verum

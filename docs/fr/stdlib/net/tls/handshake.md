@@ -6,7 +6,7 @@ status: unverified
 status_detail: "La machine à états de poignée de main, le codec de messages et les modules de reprise sont implémentés dans core.net.tls13.handshake ; les suites core-tests/net/tls13/handshake sont actuellement non vérifiées dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6b4db6f9771fbff0"
+canonicalSha256: "0eefe8c09ae8918c"
 slug: "/fr/docs/stdlib/net/tls/handshake"
 ---
 
@@ -17,6 +17,20 @@ transcription et les machines à états client/serveur d'une poignée de main
 TLS 1.3. Le client consomme chaque message de poignée de main décodé via
 `ClientSm.on_handshake` et renvoie l'état suivant accompagné d'un `StepOutput`
 (ou d'une `TlsError`).
+
+## Démarrage rapide {#quick-start}
+
+Construisez et validez une entrée d'identité de clé pré-partagée (PSK) TLS 1.3 pour la reprise de session :
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
 
 ## Machine à états typés {#typed-state-machine}
 

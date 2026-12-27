@@ -6,13 +6,28 @@ status: unverified
 status_detail: "Định tuyến cây radix, lồng ghép và điều phối dự phòng được cài đặt trong core.net.weft.router; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/vi/docs/stdlib/net/weft/router"
 ---
 
 # `core.net.weft.router` {#core-net-weft-router}
 
 `Router` khớp các yêu cầu HTTP đến theo phương thức và các phân đoạn đường dẫn trên một cây radix. Vì `Router` cài đặt `Handler`, một bộ định tuyến có thể đóng vai trò handler gốc của `WeftApp`, được ghép vào bộ định tuyến cha qua `.nest()`, hoặc được bọc với middleware qua `ServiceBuilder`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Lắp ghép một `Router` gốc và lồng một bộ định tuyến con có phiên bản dưới một tiền tố đường dẫn:
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## Mẫu đường dẫn và thứ tự ưu tiên {#path-patterns-and-precedence}
 

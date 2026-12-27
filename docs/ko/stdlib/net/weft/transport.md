@@ -6,7 +6,7 @@ status: unverified
 status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline 및 TcpStream 일괄 구현은 core.net.weft.transport에 위치하며, INVENTORY.md에 하위 모듈별 전용 적합성 행이 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "f3253ef7d79af55b"
+canonicalSha256: "a1b2b4fa299fa2e2"
 slug: "/ko/docs/stdlib/net/weft/transport"
 ---
 
@@ -16,6 +16,24 @@ HTTP/1.1 연결 파이프라인이 일반 TCP, TLS로 감싼 TCP 및 기타 바�
 캐리어 위에서 일관되게 동작하도록 연결하는 계층입니다.
 
 소스: `core/net/weft/transport.vr`.
+
+## 빠른 시작 {#quick-start}
+
+`read_deadline`으로 선택적 단계 마감 시한을 계산하고 `Instant.now()` 기준으로 경과했는지 확인합니다:
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
 
 ## `WeftTransport` — 바이트 양방향 프로토콜 {#wefttransport-the-byte-duplex-protocol}
 

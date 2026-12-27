@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Конечный автомат рукопожатия, кодек сообщений и модули возобновления сеанса реализованы в core.net.tls13.handshake; наборы тестов core-tests/net/tls13/handshake в INVENTORY.md отмечены как unverified."
 locale: "ru"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6b4db6f9771fbff0"
+canonicalSha256: "0eefe8c09ae8918c"
 slug: "/ru/docs/stdlib/net/tls/handshake"
 ---
 
@@ -17,6 +17,20 @@ slug: "/ru/docs/stdlib/net/tls/handshake"
 каждое декодированное сообщение рукопожатия через `ClientSm.on_handshake` и
 возвращает следующее состояние вместе со значением `StepOutput` (либо ошибку
 `TlsError`).
+
+## Быстрый старт {#quick-start}
+
+Создайте и провалидируйте запись идентификатора pre-shared key (PSK) TLS 1.3 для возобновления сеанса:
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
 
 ## Типизированный конечный автомат {#typed-state-machine}
 

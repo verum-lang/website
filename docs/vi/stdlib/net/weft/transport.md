@@ -6,7 +6,7 @@ status: unverified
 status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline và bản triển khai bao phủ TcpStream nằm trong core.net.weft.transport; chưa có dòng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "f3253ef7d79af55b"
+canonicalSha256: "a1b2b4fa299fa2e2"
 slug: "/vi/docs/stdlib/net/weft/transport"
 ---
 
@@ -16,6 +16,24 @@ Lớp hạ tầng giúp đường ống kết nối HTTP/1.1 hoạt động đ�
 trên TCP thuần, TCP bọc TLS và các kênh truyền tải song công theo byte khác.
 
 Mã nguồn: `core/net/weft/transport.vr`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Tính toán một hạn chót theo giai đoạn tùy chọn bằng `read_deadline` và kiểm tra xem nó đã hết hạn so với `Instant.now()` hay chưa:
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
 
 ## `WeftTransport` — giao thức song công theo byte {#wefttransport-the-byte-duplex-protocol}
 

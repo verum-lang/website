@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5（集成客户端层）；共享的 AwsCredentials 位于 core.security.aws_credentials（Ring 5）。core-tests/security/secrets/core_protocol 在一致性清单中仍处于未验证（unverified）状态，且 Vault/AWS/GCP 客户端需要异步网络访问实时或本地端点。"
 locale: "zh"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "456927a1fbf8d382"
+canonicalSha256: "ee3c948fde8d4d03"
 slug: "/zh/docs/stdlib/security/secrets"
 ---
 
@@ -26,6 +26,38 @@ slug: "/zh/docs/stdlib/security/secrets"
 
 :::
 
+
+## 快速开始 {#quick-start}
+
+在本地构造带版本的 `SecretReference` 句柄并比较 `SecretVersion` 与 `SecretError` 值，而无需连接远程密钥存储：
+
+```verum
+mount core.security.secrets.core_protocol.{SecretReference, SecretVersion, SecretError};
+
+fn main() {
+    let latest = SecretReference.latest("prod/db/password");
+    let v_num = SecretVersion.Number(42_u64);
+    let v_stage = SecretVersion.Stage("AWSCURRENT");
+    let _pinned = SecretReference.at("prod/db/password", v_num.clone());
+    let _staged = SecretReference.at("prod/db/password", v_stage.clone());
+    let _copy = latest.clone();
+
+    assert(v_num == SecretVersion.Number(42_u64));
+    assert(v_num != SecretVersion.Latest);
+    assert(v_stage == SecretVersion.Stage("AWSCURRENT"));
+
+    let label = match v_num {
+        SecretVersion.Latest => "latest",
+        SecretVersion.Number(n) => f"v{n}",
+        SecretVersion.Stage(s) => s,
+    };
+    assert_eq(label, "v42");
+
+    let denied = SecretError.PermissionDenied("iam:GetSecretValue denied");
+    assert(denied == SecretError.PermissionDenied("iam:GetSecretValue denied"));
+    print(f"secrets ok: {label}");
+}
+```
 
 ## 为什么需要密钥模块？ {#why-a-secrets-module}
 

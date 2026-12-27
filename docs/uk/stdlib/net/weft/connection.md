@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive, декодування вхідних чанків, дедлайни та перехоплення скасування реалізовані в core.net.weft.connection; у INVENTORY.md немає окремого рядка відповідності для цього підмодуля."
 locale: "uk"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/uk/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,20 @@ slug: "/uk/docs/stdlib/net/weft/connection"
 токен скасування.
 
 Джерело: `core/net/weft/connection.vr`.
+
+## Швидкий старт {#quick-start}
+
+Створіть конфігурацію HTTP/1.1 для окремого з’єднання зі стандартними обмеженнями та дедлайнами фаз:
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## Короткий довідник API {#api-summary}
 

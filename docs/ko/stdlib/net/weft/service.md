@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity 및 TimeoutLayer는 core.net.weft.{service, timeout}에 구현되어 있습니다. INVENTORY.md에 별도의 하위 모듈별 적합성 행은 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "f051096753b574c3"
+canonicalSha256: "37b6c1d04bbb8219"
 slug: "/ko/docs/stdlib/net/weft/service"
 ---
 
@@ -16,6 +16,23 @@ slug: "/ko/docs/stdlib/net/weft/service"
 및 `Layer<Inner>`), 아핀 준비 상태 토큰(`Permit`), 그리고 플루언트 미들웨어
 합성기(`ServiceBuilder<S>`)를 정의합니다. `core.net.weft.timeout`은 `Layer`
 위에 요청별 마감 시한 강제(`TimeoutLayer`)를 구축합니다.
+
+## 빠른 시작 {#quick-start}
+
+`Identity`, 요청별 `TimeoutLayer`, 그리고 `ServiceBuilder`를 생성합니다:
+
+```verum
+mount core.net.weft.service.{Identity, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+
+fn main() {
+    let _id = Identity.new();
+    let _timeout = TimeoutLayer.ms(5_000);
+    let built = ServiceBuilder.new(42).build();
+    assert_eq(built, 42);
+    print(f"weft service ok: {built}");
+}
+```
 
 ## `Service<Req, Resp>` 및 아핀 `Permit` {#service-and-affine-permit}
 

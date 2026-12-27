@@ -6,13 +6,32 @@ status: unverified
 status_detail: "SpiffeAuthLayer、TrustBundleProvider、Principal、AuthRejection 與純 Verum JWT-SVID 及 X.509-SVID 密碼學驗證器（validate_jwt_svid、validate_jwt_svid_at、validate_x509_svid、validate_x509_svid_at）皆已實作於 core.net.weft.spiffe；INVENTORY.md 中尚無專用的一致性列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "fbc0a1db1fd50be6"
+canonicalSha256: "b97439a2c4eb6112"
 slug: "/zh-tw/docs/stdlib/net/weft/spiffe"
 ---
 
 # `core.net.weft.spiffe` {#core-net-weft-spiffe}
 
 `core.net.weft.spiffe` 透過 `SpiffeAuthLayer<P>` 與 `TrustBundleProvider` 將 SPIFFE 工作負載身分整合至 Weft 中介層管線中，背後由 Ring-5 純 Verum 密碼學驗證器支援 JWT-SVID（`validate_jwt_svid` / `validate_jwt_svid_at`）與 X.509-SVID（`validate_x509_svid` / `validate_x509_svid_at`）憑證。所有公開項目皆由 `core.net.weft` 傘狀模組重新匯出。
+
+## 快速入門 {#quick-start}
+
+剖析 SPIFFE 工作負載識別碼，並檢視 `AuthMode` 與 `AuthRejection` 變體：
+
+```verum
+mount core.net.weft.spiffe.{AuthMode, AuthRejection};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let mode = AuthMode.Jwt;
+    let rej = AuthRejection.MissingCredential;
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/api/sa/gateway").unwrap();
+    assert(mode is AuthMode.Jwt);
+    assert(rej is AuthRejection.MissingCredential);
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    print(f"weft spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## 核心型別 {#core-types}
 

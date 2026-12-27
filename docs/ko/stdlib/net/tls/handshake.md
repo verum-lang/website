@@ -6,7 +6,7 @@ status: unverified
 status_detail: "핸드셰이크 상태 머신, 메시지 코덱 및 재개 모듈이 core.net.tls13.handshake에 구현되어 있습니다. core-tests/net/tls13/handshake 스위트는 현재 INVENTORY.md에서 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6b4db6f9771fbff0"
+canonicalSha256: "0eefe8c09ae8918c"
 slug: "/ko/docs/stdlib/net/tls/handshake"
 ---
 
@@ -16,6 +16,20 @@ slug: "/ko/docs/stdlib/net/tls/handshake"
 해시 및 클라이언트/서버 상태 머신을 정의합니다. 클라이언트는 디코딩된 각
 핸드셰이크 메시지를 `ClientSm.on_handshake`를 통해 소비하고 다음 상태와 함께
 `StepOutput` (또는 `TlsError`)을 반환합니다.
+
+## 빠른 시작 {#quick-start}
+
+세션 재개를 위한 TLS 1.3 사전 공유 키(PSK) 신원 항목을 생성하고 검증합니다:
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
 
 ## 타입 지정 상태 머신 {#typed-state-machine}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive, parçalı girdi kod çözme, son süreler ve iptal kancaları core.net.weft.connection içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/tr/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,20 @@ dinleyici boşalttığında, bir son süre dolduğunda veya iptal belirteci
 tetiklendiğinde çıkar.
 
 Kaynak: `core/net/weft/connection.vr`.
+
+## Hızlı başlangıç {#quick-start}
+
+Standart sınırları ve aşama son sürelerini kullanarak bağlantı başına bir HTTP/1.1 yapılandırması oluşturun:
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## API özeti {#api-summary}
 

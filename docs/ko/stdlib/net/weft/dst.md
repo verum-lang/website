@@ -6,7 +6,7 @@ status: unverified
 status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig 및 WeftSimulator가 core.net.weft.dst에 구현되어 있으며, INVENTORY.md에 하위 모듈별 전용 적합성 행은 아직 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "3c95734604de3160"
+canonicalSha256: "29491d4bb54a1307"
 slug: "/ko/docs/stdlib/net/weft/dst"
 ---
 
@@ -15,6 +15,28 @@ slug: "/ko/docs/stdlib/net/weft/dst"
 `core.net.weft.dst`는 프로토콜 및 서버 로직을 재현 가능한 시간, 무작위성,
 장애 주입 및 태스크 인터리빙 환경에서 실행할 수 있도록 결정론적 시뮬레이션
 테스팅(Deterministic Simulation Testing, DST) 빌딩 블록을 제공합니다.
+
+## 빠른 시작 {#quick-start}
+
+시드된 `TestClock`을 전진시키고 동일한 시드를 가진 두 `SeededRng` 인스턴스가 동일한 난수 값을 생성하는지 검증합니다:
+
+```verum
+mount core.net.weft.dst.{SeededRng, TestClock};
+mount core.time.duration.{Duration};
+
+fn main() {
+    let clk = TestClock.seeded(0x1234abcd_u64);
+    clk.advance(Duration.from_millis(250));
+    assert_eq(clk.now_ns(), 250_000_000);
+
+    let r1 = SeededRng.new(42_u64);
+    let r2 = SeededRng.new(42_u64);
+    let a = r1.next_u64();
+    let b = r2.next_u64();
+    assert_eq(a, b);
+    print(f"weft dst ok: now_ns={clk.now_ns()}, draw={a}\n");
+}
+```
 
 ## 왜 DST인가? {#why-dst}
 

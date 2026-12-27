@@ -6,13 +6,27 @@ status: unverified
 status_detail: "La macchina a stati dell'handshake, il codec dei messaggi e i moduli di ripresa sono implementati in core.net.tls13.handshake; le suite core-tests/net/tls13/handshake risultano attualmente non verificate in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6b4db6f9771fbff0"
+canonicalSha256: "0eefe8c09ae8918c"
 slug: "/it/docs/stdlib/net/tls/handshake"
 ---
 
 # Handshake TLS 1.3 — RFC 8446 §4 {#tls-1-3-handshake-rfc-8446-4}
 
 `core.net.tls13.handshake` definisce i messaggi, i codec, l'hash del transcript e le macchine a stati client/server di un handshake TLS 1.3. Il client consuma ogni messaggio di handshake decodificato tramite `ClientSm.on_handshake` e restituisce lo stato successivo insieme a uno `StepOutput` (oppure a un `TlsError`).
+
+## Avvio rapido {#quick-start}
+
+Costruire e validare una voce di identità pre-shared key (PSK) TLS 1.3 per la ripresa della sessione:
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
 
 ## Macchina a stati tipizzata {#typed-state-machine}
 

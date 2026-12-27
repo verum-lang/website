@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Keep-alive HTTP/1.1, decodificação de entrada em blocos (chunked), prazos e ganchos de cancelamento estão implementados em core.net.weft.connection; não há nenhuma linha dedicada por submódulo em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/pt-br/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,20 @@ quando o cliente fecha, o listener drena, um prazo expira ou o token de
 cancelamento dispara.
 
 Fonte: `core/net/weft/connection.vr`.
+
+## Início rápido {#quick-start}
+
+Crie uma configuração HTTP/1.1 por conexão usando os limites padrão e os prazos por fase:
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## Resumo da API {#api-summary}
 

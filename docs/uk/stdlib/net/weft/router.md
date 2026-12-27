@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Маршрутизація на префіксному дереві, вкладеність і резервна диспетчеризація реалізовані в core.net.weft.router; окремого рядка відповідності для цього підмодуля в INVENTORY.md немає."
 locale: "uk"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/uk/docs/stdlib/net/weft/router"
 ---
 
@@ -16,6 +16,21 @@ slug: "/uk/docs/stdlib/net/weft/router"
 префіксному дереві (radix tree). Оскільки `Router` реалізує `Handler`, маршрутизатор
 може слугувати кореневим обробником `WeftApp`, вкладатися до батьківських
 маршрутизаторів через `.nest()` або обгортатися посередницьким ПЗ через `ServiceBuilder`.
+
+## Швидкий старт {#quick-start}
+
+Зберіть кореневий `Router` і вкладіть версійований підмаршрутизатор за префіксом шляху:
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## Патерни шляхів і пріоритет {#path-patterns-and-precedence}
 

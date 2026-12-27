@@ -4,7 +4,7 @@ title: "핸들러 및 FromRequest 추출기"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest 및 PathParam<T>, QueryParam<T>, BodyBytes, BodyText, Json<T>를 포함한 내장 추출기."
 locale: "ko"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "ea404e31524f07fa"
+canonicalSha256: "11c1e43651d6205b"
 slug: "/ko/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest, Handler, Middleware, affine Next, catch_panic, FromRequest 및 Json<T> 추출기는 core.net.weft.{handler, json_extractor}에 구현되어 있으며, INVENTORY.md에는 하위 모듈별 전용 적합성 항목이 없습니다."
@@ -17,6 +17,32 @@ status_detail: "WeftRequest, Handler, Middleware, affine Next, catch_panic, From
 
 소스 파일: `core/net/weft/handler.vr`,
 `core/net/weft/json_extractor.vr`.
+
+## 빠른 시작 {#quick-start}
+
+메모리에서 `WeftRequest`를 생성하고 퍼센트 디코딩된 쿼리 매개변수와 UTF-8 본문 도우미를 확인합니다:
+
+```verum
+mount core.net.http.{Headers, Method};
+mount core.net.weft.handler.{WeftRequest};
+
+fn main() {
+    let headers = Headers.new();
+    let body: List<Byte> = b"hello weft".to_list();
+    let req = WeftRequest.new(
+        Method.Post,
+        "/items",
+        Maybe.Some("page=2&q=hello+world"),
+        headers,
+        body,
+    );
+    assert_eq(req.query_param(&"page"), Maybe.Some("2"));
+    assert_eq(req.query_param(&"q"), Maybe.Some("hello world"));
+    assert_eq(req.body_text(), "hello weft");
+    assert_eq(req.body_bytes().len(), 10);
+    print(f"weft handler ok: path={req.path}, body={req.body_text()}\n");
+}
+```
 
 ## `WeftRequest` — 서버 측 보강 요청 {#weftrequest-server-side-enriched-request}
 

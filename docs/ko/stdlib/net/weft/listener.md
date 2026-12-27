@@ -6,7 +6,7 @@ status: unverified
 status_detail: "수락 루프, ConnectionRunner, PlainHttp1Runner, 2단계 드레인/종료 및 SO_REUSEPORT 바인딩은 core.net.weft.listener에 구현되어 있습니다. 완전한 네이티브 서빙 및 종료 수명 주기는 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "46a5a28d642f4837"
+canonicalSha256: "0edbf394c64c64dd"
 slug: "/ko/docs/stdlib/net/weft/listener"
 ---
 
@@ -18,6 +18,23 @@ slug: "/ko/docs/stdlib/net/weft/listener"
 HTTP/2 평문 업그레이드(`Http2cRunner`) 변형을 모두 구동합니다.
 
 소스 파일: `core/net/weft/listener.vr`.
+
+## 빠른 시작 {#quick-start}
+
+우아한 드레인(drain) 타이밍, `SO_REUSEPORT`, 그리고 IP당 동시성 제한으로 `ListenerConfig`를 구성합니다:
+
+```verum
+mount core.net.weft.listener.{ListenerConfig};
+
+fn main() {
+    let cfg = ListenerConfig.default()
+        .with_drain_grace_ms(15_000)
+        .with_reuseport(true)
+        .with_per_ip_max(50);
+    assert_eq(cfg.max_connections(), 10_000);
+    print(f"weft listener ok: max_conn={cfg.max_connections()}\n");
+}
+```
 
 ## API 요약 {#api-summary}
 

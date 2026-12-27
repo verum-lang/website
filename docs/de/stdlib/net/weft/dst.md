@@ -6,7 +6,7 @@ status: unverified
 status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig und WeftSimulator sind in core.net.weft.dst implementiert; in INVENTORY.md existiert keine eigene Submodul-Konformitätszeile."
 locale: "de"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "3c95734604de3160"
+canonicalSha256: "29491d4bb54a1307"
 slug: "/de/docs/stdlib/net/weft/dst"
 ---
 
@@ -15,6 +15,28 @@ slug: "/de/docs/stdlib/net/weft/dst"
 `core.net.weft.dst` stellt Bausteine für Deterministisches Simulationstesting
 (DST) bereit, sodass Protokoll- und Serverlogik unter reproduzierbarer Zeit,
 Zufälligkeit, Fehlerinjektion und Task-Verzahnung ausgeführt werden kann.
+
+## Schnellstart {#quick-start}
+
+Lassen Sie eine geseedete `TestClock` voranschreiten und prüfen Sie, dass zwei `SeededRng`-Instanzen mit demselben Seed identische Ziehungen erzeugen:
+
+```verum
+mount core.net.weft.dst.{SeededRng, TestClock};
+mount core.time.duration.{Duration};
+
+fn main() {
+    let clk = TestClock.seeded(0x1234abcd_u64);
+    clk.advance(Duration.from_millis(250));
+    assert_eq(clk.now_ns(), 250_000_000);
+
+    let r1 = SeededRng.new(42_u64);
+    let r2 = SeededRng.new(42_u64);
+    let a = r1.next_u64();
+    let b = r2.next_u64();
+    assert_eq(a, b);
+    print(f"weft dst ok: now_ns={clk.now_ns()}, draw={a}\n");
+}
+```
 
 ## Warum DST {#why-dst}
 

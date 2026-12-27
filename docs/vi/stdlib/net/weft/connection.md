@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vòng lặp keep-alive HTTP/1.1, giải mã đầu vào chunked, thời hạn và các hook hủy bỏ đã được cài đặt trong core.net.weft.connection; chưa có hàng tuân thủ riêng theo mô-đun con trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/vi/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,20 @@ khi máy khách đóng kết nối, listener xả tải (drain), hết thời h�
 token hủy bỏ được kích hoạt.
 
 Mã nguồn: `core/net/weft/connection.vr`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Tạo cấu hình HTTP/1.1 cho từng kết nối sử dụng các giới hạn và thời hạn theo giai đoạn tiêu chuẩn:
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## Tóm tắt API {#api-summary}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ giải mã/mã hóa đường truyền và máy trạng thái TLS 1.3, QUIC v1 và HTTP/3/QPACK bằng Verum thuần túy được hiện thực xuyên suốt core.net.{tls13, quic, h3, http3}; mức độ tuân thủ trải dài từ các mô-đun con hằng số/codec đường truyền ổn định qua trạng thái regression-only đến độ bao phủ runtime một phần."
 locale: "vi"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "12765391402ce82b"
+canonicalSha256: "7eecaee77d7bfda5"
 slug: "/vi/docs/stdlib/quic-http3"
 ---
 
@@ -59,6 +59,25 @@ async fn fetch_h3(peer: &SocketAddr) -> Result<Text, Http3Error> {
 ```
 
 Đối với các luồng QUIC ghép kênh thô không có khung HTTP/3, hãy kết nối bằng `core.net.quic.QuicConnection.connect(&peer, config)` và mở luồng bằng `conn.open_bidi_stream().await` hoặc `conn.open_uni_stream().await`.
+
+## Bắt đầu nhanh có thể chạy thử {#quick-start}
+
+Bạn có thể thử nghiệm cục bộ cấu hình QUIC sans-I/O, xác thực mã nhận dạng kết nối và các nguyên thủy thiết lập HTTP/3 mà không cần mở socket:
+
+```verum
+mount core.net.h3.settings.{H3Settings};
+mount core.net.quic.{QuicConfig};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    let _cfg = QuicConfig.client(&"example.com").with_alpn(&["h3"]);
+    let cid = ConnectionId.from_bytes(b"h3-demo").unwrap();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(cid.len(), 7);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"quic-http3 overview ok: cid={cid.len()}B\n");
+}
+```
 
 ## Các phần tham chiếu {#reference-sections}
 

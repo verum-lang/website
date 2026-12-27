@@ -6,7 +6,7 @@ status: partial
 status_detail: "Los códecs de red y las máquinas de estados de TLS 1.3, QUIC v1 y HTTP/3/QPACK en Verum puro están implementados en core.net.{tls13, quic, h3, http3}; la conformidad abarca desde submódulos estables de constantes/códecs de red hasta cobertura regression-only y parcial en tiempo de ejecución."
 locale: "es"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "12765391402ce82b"
+canonicalSha256: "7eecaee77d7bfda5"
 slug: "/es/docs/stdlib/quic-http3"
 ---
 
@@ -59,6 +59,25 @@ async fn fetch_h3(peer: &SocketAddr) -> Result<Text, Http3Error> {
 ```
 
 Para flujos QUIC multiplexados sin procesar sin entramado HTTP/3, conéctese con `core.net.quic.QuicConnection.connect(&peer, config)` y abra flujos con `conn.open_bidi_stream().await` o `conn.open_uni_stream().await`.
+
+## Inicio rápido ejecutable {#quick-start}
+
+Puede ejercitar localmente las primitivas sans-I/O de configuración QUIC, validación de identificadores de conexión y ajustes HTTP/3 sin abrir un socket:
+
+```verum
+mount core.net.h3.settings.{H3Settings};
+mount core.net.quic.{QuicConfig};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    let _cfg = QuicConfig.client(&"example.com").with_alpn(&["h3"]);
+    let cid = ConnectionId.from_bytes(b"h3-demo").unwrap();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(cid.len(), 7);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"quic-http3 overview ok: cid={cid.len()}B\n");
+}
+```
 
 ## Secciones de referencia {#reference-sections}
 

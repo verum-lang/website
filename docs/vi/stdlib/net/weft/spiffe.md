@@ -6,13 +6,32 @@ status: unverified
 status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection và các trình xác thực mật mã JWT-SVID và X.509-SVID thuần Verum (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) đã được cài đặt trong core.net.weft.spiffe; chưa có hàng tuân thủ riêng trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "fbc0a1db1fd50be6"
+canonicalSha256: "b97439a2c4eb6112"
 slug: "/vi/docs/stdlib/net/weft/spiffe"
 ---
 
 # `core.net.weft.spiffe` {#core-net-weft-spiffe}
 
 `core.net.weft.spiffe` tích hợp định danh khối lượng công việc SPIFFE vào đường ống middleware của Weft thông qua `SpiffeAuthLayer<P>` và `TrustBundleProvider`, được hậu thuẫn bởi các trình xác thực mật mã thuần Verum ở Vành 5 cho cả thông tin xác thực JWT-SVID (`validate_jwt_svid` / `validate_jwt_svid_at`) và X.509-SVID (`validate_x509_svid` / `validate_x509_svid_at`). Mọi thành phần công khai đều được tái xuất từ mô-đun tổng `core.net.weft`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Phân tích cú pháp một định danh khối lượng công việc SPIFFE và kiểm tra các biến thể `AuthMode` và `AuthRejection`:
+
+```verum
+mount core.net.weft.spiffe.{AuthMode, AuthRejection};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let mode = AuthMode.Jwt;
+    let rej = AuthRejection.MissingCredential;
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/api/sa/gateway").unwrap();
+    assert(mode is AuthMode.Jwt);
+    assert(rej is AuthRejection.MissingCredential);
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    print(f"weft spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## Các kiểu cốt lõi {#core-types}
 

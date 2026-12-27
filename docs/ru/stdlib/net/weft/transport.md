@@ -6,7 +6,7 @@ status: unverified
 status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline и сплошная реализация TcpStream находятся в core.net.weft.transport; в INVENTORY.md отсутствует отдельная строка соответствия для этого подмодуля."
 locale: "ru"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "f3253ef7d79af55b"
+canonicalSha256: "a1b2b4fa299fa2e2"
 slug: "/ru/docs/stdlib/net/weft/transport"
 ---
 
@@ -16,6 +16,24 @@ slug: "/ru/docs/stdlib/net/weft/transport"
 поверх обычного TCP, TCP с обёрткой TLS и других двунаправленных байтовых транспортов.
 
 Исходный код: `core/net/weft/transport.vr`.
+
+## Быстрый старт {#quick-start}
+
+Вычислите опциональный фазовый дедлайн с помощью `read_deadline` и проверьте, истёк ли он относительно `Instant.now()`:
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
 
 ## `WeftTransport` — двунаправленный байтовый протокол {#wefttransport-the-byte-duplex-protocol}
 

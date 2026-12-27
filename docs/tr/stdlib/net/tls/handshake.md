@@ -6,13 +6,27 @@ status: unverified
 status_detail: "El sıkışma durum makinesi, ileti kodeki ve sürdürme modülleri core.net.tls13.handshake içinde uygulanmıştır; core-tests/net/tls13/handshake paketleri INVENTORY.md içinde şu anda doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6b4db6f9771fbff0"
+canonicalSha256: "0eefe8c09ae8918c"
 slug: "/tr/docs/stdlib/net/tls/handshake"
 ---
 
 # TLS 1.3 el sıkışması — RFC 8446 §4 {#tls-1-3-handshake-rfc-8446-4}
 
 `core.net.tls13.handshake`, bir TLS 1.3 el sıkışmasının iletilerini, kodeklerini, döküm özetini ve istemci/sunucu durum makinelerini tanımlar. İstemci, çözülen her el sıkışma iletisini `ClientSm.on_handshake` aracılığıyla tüketir ve bir `StepOutput` (veya bir `TlsError`) ile birlikte bir sonraki durumu döndürür.
+
+## Hızlı başlangıç {#quick-start}
+
+Oturum sürdürme için bir TLS 1.3 önceden paylaşılan anahtar (PSK) kimlik girdisi oluşturun ve doğrulayın:
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
 
 ## Türlenmiş durum makinesi {#typed-state-machine}
 

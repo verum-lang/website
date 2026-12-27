@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1-Keep-Alive, Chunked-Eingabedekodierung, Fristen und Abbruch-Hooks sind in core.net.weft.connection implementiert; in INVENTORY.md existiert keine eigene Konformitätszeile für dieses Untermodul."
 locale: "de"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/de/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,20 @@ beendet sich, sobald der Client schließt, der Listener leerläuft (Drain), eine
 Frist abläuft oder das Cancellation-Token auslöst.
 
 Quelle: `core/net/weft/connection.vr`.
+
+## Schnellstart {#quick-start}
+
+Erstellen Sie eine verbindungsbezogene HTTP/1.1-Konfiguration mit den Standardlimits und Phasenfristen:
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## API-Übersicht {#api-summary}
 

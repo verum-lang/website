@@ -10,6 +10,28 @@ status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, Task
 
 `core.net.weft.dst` provides Deterministic Simulation Testing (DST) building blocks so protocol and server logic can be exercised under reproducible time, randomness, fault injection, and task interleaving.
 
+## Quick start {#quick-start}
+
+Advance a seeded `TestClock` and verify that two `SeededRng` instances with the same seed produce identical draws:
+
+```verum
+mount core.net.weft.dst.{SeededRng, TestClock};
+mount core.time.duration.{Duration};
+
+fn main() {
+    let clk = TestClock.seeded(0x1234abcd_u64);
+    clk.advance(Duration.from_millis(250));
+    assert_eq(clk.now_ns(), 250_000_000);
+
+    let r1 = SeededRng.new(42_u64);
+    let r2 = SeededRng.new(42_u64);
+    let a = r1.next_u64();
+    let b = r2.next_u64();
+    assert_eq(a, b);
+    print(f"weft dst ok: now_ns={clk.now_ns()}, draw={a}\n");
+}
+```
+
 ## Why DST
 
 Unit tests cover anticipated scenarios, whereas seeded simulation explores rare interleavings:

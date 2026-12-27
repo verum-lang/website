@@ -6,7 +6,7 @@ status: unverified
 status_detail: "기수 트리 라우팅, 중첩 및 폴백 디스패치가 core.net.weft.router에 구현되어 있으며, INVENTORY.md에 하위 모듈별 전용 적합성 행은 아직 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/ko/docs/stdlib/net/weft/router"
 ---
 
@@ -16,6 +16,21 @@ slug: "/ko/docs/stdlib/net/weft/router"
 매칭합니다. `Router`는 `Handler`를 구현하므로 루트 `WeftApp` 핸들러로 사용하거나,
 `.nest()`를 통해 상위 라우터에 합성하거나, `ServiceBuilder`를 통해 미들웨어로 감쌀 수
 있습니다.
+
+## 빠른 시작 {#quick-start}
+
+루트 `Router`를 조립하고 경로 접두사 아래에 버전이 지정된 하위 라우터를 중첩합니다:
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## 경로 패턴과 우선순위 {#path-patterns-and-precedence}
 

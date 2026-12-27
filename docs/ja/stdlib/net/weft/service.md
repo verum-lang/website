@@ -6,13 +6,30 @@ status: unverified
 status_detail: "Service、Permit、Layer、ServiceBuilder、Identity、および TimeoutLayer は core.net.weft.{service, timeout} に実装されています。INVENTORY.md には専用のサブモジュール別適合性行は存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "f051096753b574c3"
+canonicalSha256: "37b6c1d04bbb8219"
 slug: "/ja/docs/stdlib/net/weft/service"
 ---
 
 # `core.net.weft.service` & `core.net.weft.timeout` {#core-net-weft-service-core-net-weft-timeout}
 
 `core.net.weft.service` は Weft の合成可能なリクエスト処理プロトコル（`Service<Req, Resp>` および `Layer<Inner>`）、アフィン準備完了トークン（`Permit`）、および流暢なミドルウェア合成器（`ServiceBuilder<S>`）を定義します。`core.net.weft.timeout` は `Layer` の上にリクエスト単位のデッドライン強制（`TimeoutLayer`）を構築します。
+
+## クイックスタート {#quick-start}
+
+`Identity`、リクエスト単位の `TimeoutLayer`、および `ServiceBuilder` を構築します：
+
+```verum
+mount core.net.weft.service.{Identity, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+
+fn main() {
+    let _id = Identity.new();
+    let _timeout = TimeoutLayer.ms(5_000);
+    let built = ServiceBuilder.new(42).build();
+    assert_eq(built, 42);
+    print(f"weft service ok: {built}");
+}
+```
 
 ## `Service<Req, Resp>` とアフィン `Permit` {#service-and-affine-permit}
 

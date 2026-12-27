@@ -6,7 +6,7 @@ status: unverified
 status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline oraz ogólna implementacja TcpStream znajdują się w core.net.weft.transport; w INVENTORY.md nie istnieje dedykowany wiersz zgodności dla tego podmodułu."
 locale: "pl"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "f3253ef7d79af55b"
+canonicalSha256: "a1b2b4fa299fa2e2"
 slug: "/pl/docs/stdlib/net/weft/transport"
 ---
 
@@ -16,6 +16,24 @@ Warstwa pośrednicząca pozwalająca potokowi połączeń HTTP/1.1 działać jed
 nad zwykłym TCP, TCP opakowanym w TLS oraz innymi nośnikami dupleksu bajtowego.
 
 Źródło: `core/net/weft/transport.vr`.
+
+## Szybki start {#quick-start}
+
+Oblicz opcjonalny termin fazy za pomocą `read_deadline` i sprawdź względem `Instant.now()`, czy już upłynął:
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
 
 ## `WeftTransport` — protokół dupleksu bajtowego {#wefttransport-the-byte-duplex-protocol}
 

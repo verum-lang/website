@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive, 청크 입력 디코딩, 마감 시한 및 취소 훅이 core.net.weft.connection에 구현되어 있습니다. INVENTORY.md에 별도의 하위 모듈별 적합성 행은 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/ko/docs/stdlib/net/weft/connection"
 ---
 
@@ -18,6 +18,20 @@ slug: "/ko/docs/stdlib/net/weft/connection"
 리스너가 드레인(drain)되거나, 마감 시한(deadline)이 경과하거나, 취소 토큰이 발동할 때 종료합니다.
 
 소스 파일: `core/net/weft/connection.vr`.
+
+## 빠른 시작 {#quick-start}
+
+표준 제한과 단계별 마감 시한을 사용하여 연결별 HTTP/1.1 구성을 생성합니다:
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## API 요약 {#api-summary}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "WeftTransport、WeftReadFuture、read_until、read_deadline、および TcpStream ブランケット実装は core.net.weft.transport に配置されています。INVENTORY.md にはサブモジュール別の専用適合性行はまだ存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "f3253ef7d79af55b"
+canonicalSha256: "a1b2b4fa299fa2e2"
 slug: "/ja/docs/stdlib/net/weft/transport"
 ---
 
@@ -15,6 +15,24 @@ slug: "/ja/docs/stdlib/net/weft/transport"
 HTTP/1.1 コネクションパイプラインが、プレーン TCP、TLS でラップされた TCP、およびその他のバイト全二重キャリアの上で一様に動作するための基盤です。
 
 ソース：`core/net/weft/transport.vr`。
+
+## クイックスタート {#quick-start}
+
+`read_deadline` でオプションのフェーズデッドラインを計算し、`Instant.now()` に対して経過したかどうかを確認します：
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
 
 ## `WeftTransport` — バイト全二重プロトコル {#wefttransport-the-byte-duplex-protocol}
 

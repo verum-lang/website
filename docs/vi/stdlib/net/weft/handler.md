@@ -4,7 +4,7 @@ title: "Handler & bộ trích xuất FromRequest"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest và các bộ trích xuất tích hợp sẵn bao gồm PathParam<T>, QueryParam<T>, BodyBytes, BodyText và Json<T>."
 locale: "vi"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "ea404e31524f07fa"
+canonicalSha256: "11c1e43651d6205b"
 slug: "/vi/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest, Handler, Middleware, affine Next, catch_panic, FromRequest và các trình trích xuất Json<T> đã được triển khai trong core.net.weft.{handler, json_extractor}; chưa có dòng kiểm tra tuân thủ riêng cho từng mô-đun con trong INVENTORY.md."
@@ -17,6 +17,32 @@ Tầng handler định nghĩa bản ghi yêu cầu phía máy chủ, các giao t
 
 Mã nguồn: `core/net/weft/handler.vr`,
 `core/net/weft/json_extractor.vr`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Khởi tạo một `WeftRequest` trong bộ nhớ và kiểm tra các tham số truy vấn đã giải mã phần trăm cùng các hàm hỗ trợ phần thân UTF-8 của nó:
+
+```verum
+mount core.net.http.{Headers, Method};
+mount core.net.weft.handler.{WeftRequest};
+
+fn main() {
+    let headers = Headers.new();
+    let body: List<Byte> = b"hello weft".to_list();
+    let req = WeftRequest.new(
+        Method.Post,
+        "/items",
+        Maybe.Some("page=2&q=hello+world"),
+        headers,
+        body,
+    );
+    assert_eq(req.query_param(&"page"), Maybe.Some("2"));
+    assert_eq(req.query_param(&"q"), Maybe.Some("hello world"));
+    assert_eq(req.body_text(), "hello weft");
+    assert_eq(req.body_bytes().len(), 10);
+    print(f"weft handler ok: path={req.path}, body={req.body_text()}\n");
+}
+```
 
 ## `WeftRequest` — yêu cầu được làm giàu phía máy chủ {#weftrequest-server-side-enriched-request}
 

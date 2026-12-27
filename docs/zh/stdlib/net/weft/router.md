@@ -6,13 +6,28 @@ status: unverified
 status_detail: "基数树路由、嵌套与回退分派已在 core.net.weft.router 中实现；INVENTORY.md 中尚无单独的逐子模块一致性状态行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/zh/docs/stdlib/net/weft/router"
 ---
 
 # `core.net.weft.router` {#core-net-weft-router}
 
 `Router` 在基数树上按 HTTP 方法与路径片段匹配入站 HTTP 请求。由于 `Router` 实现了 `Handler`，路由器既可以作为根 `WeftApp` 处理器，也可以通过 `.nest()` 组合进父路由器中，或通过 `ServiceBuilder` 包装中间件。
+
+## 快速开始 {#quick-start}
+
+组装一个根 `Router`，并将一个带版本号的子路由器嵌套在路径前缀之下：
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## 路径模式与优先级 {#path-patterns-and-precedence}
 

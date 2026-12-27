@@ -6,13 +6,30 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity và TimeoutLayer đã được cài đặt trong core.net.weft.{service, timeout}; chưa có hàng tuân thủ riêng theo mô-đun con trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "f051096753b574c3"
+canonicalSha256: "37b6c1d04bbb8219"
 slug: "/vi/docs/stdlib/net/weft/service"
 ---
 
 # `core.net.weft.service` & `core.net.weft.timeout` {#core-net-weft-service-core-net-weft-timeout}
 
 `core.net.weft.service` định nghĩa các giao thức xử lý yêu cầu có thể lắp ghép của Weft (`Service<Req, Resp>` và `Layer<Inner>`), thẻ sẵn sàng affine (`Permit`) và bộ lắp ghép middleware fluent (`ServiceBuilder<S>`). `core.net.weft.timeout` xây dựng cơ chế áp đặt hạn chót theo từng yêu cầu (`TimeoutLayer`) trên nền `Layer`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Khởi tạo `Identity`, một `TimeoutLayer` cho từng yêu cầu và một `ServiceBuilder`:
+
+```verum
+mount core.net.weft.service.{Identity, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+
+fn main() {
+    let _id = Identity.new();
+    let _timeout = TimeoutLayer.ms(5_000);
+    let built = ServiceBuilder.new(42).build();
+    assert_eq(built, 42);
+    print(f"weft service ok: {built}");
+}
+```
 
 ## `Service<Req, Resp>` và `Permit` affine {#service-and-affine-permit}
 

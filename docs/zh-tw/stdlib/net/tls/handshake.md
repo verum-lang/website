@@ -6,13 +6,27 @@ status: unverified
 status_detail: "交握狀態機、訊息編解碼器與恢復模組皆已實作於 core.net.tls13.handshake；core-tests/net/tls13/handshake 測試套件在 INVENTORY.md 中目前為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6b4db6f9771fbff0"
+canonicalSha256: "0eefe8c09ae8918c"
 slug: "/zh-tw/docs/stdlib/net/tls/handshake"
 ---
 
 # TLS 1.3 交握 — RFC 8446 §4 {#tls-1-3-handshake-rfc-8446-4}
 
 `core.net.tls13.handshake` 定義了 TLS 1.3 交握的訊息、編解碼器、交握記錄雜湊（transcript hash）以及用戶端／伺服器端狀態機。用戶端透過 `ClientSm.on_handshake` 消耗每一個已解碼的交握訊息，並回傳下一個狀態連同 `StepOutput`（或 `TlsError`）。
+
+## 快速入門 {#quick-start}
+
+建構並驗證用於工作階段恢復的 TLS 1.3 預共享金鑰（PSK）身分識別項目：
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
 
 ## 具型別狀態機 {#typed-state-machine}
 

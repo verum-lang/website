@@ -6,13 +6,28 @@ status: unverified
 status_detail: "基數樹路由、巢狀組合與後備分派皆已實作於 core.net.weft.router；INVENTORY.md 中尚無專用的逐子模組一致性列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/zh-tw/docs/stdlib/net/weft/router"
 ---
 
 # `core.net.weft.router` {#core-net-weft-router}
 
 `Router` 會在基數樹（radix tree）上依據方法與路徑區段比對連入的 HTTP 請求。由於 `Router` 實作了 `Handler`，路由器既可作為根 `WeftApp` 處理器，也可透過 `.nest()` 組合進上層路由器，或透過 `ServiceBuilder` 包裹中介層。
+
+## 快速入門 {#quick-start}
+
+組裝根 `Router`，並在路徑前綴下巢狀嵌入帶有版本的子路由器：
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## 路徑模式與優先權 {#path-patterns-and-precedence}
 

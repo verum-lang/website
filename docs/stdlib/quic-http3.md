@@ -56,6 +56,25 @@ async fn fetch_h3(peer: &SocketAddr) -> Result<Text, Http3Error> {
 
 For raw multiplexed QUIC streams without HTTP/3 framing, connect with `core.net.quic.QuicConnection.connect(&peer, config)` and open streams with `conn.open_bidi_stream().await` or `conn.open_uni_stream().await`.
 
+## Runnable quick start {#quick-start}
+
+You can exercise the sans-I/O QUIC configuration, connection-ID validation, and HTTP/3 settings primitives locally without opening a socket:
+
+```verum
+mount core.net.h3.settings.{H3Settings};
+mount core.net.quic.{QuicConfig};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    let _cfg = QuicConfig.client(&"example.com").with_alpn(&["h3"]);
+    let cid = ConnectionId.from_bytes(b"h3-demo").unwrap();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(cid.len(), 7);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"quic-http3 overview ok: cid={cid.len()}B\n");
+}
+```
+
 ## Reference sections
 
 Each protocol layer has a dedicated multi-page reference mirroring the `core.net.*` module tree:

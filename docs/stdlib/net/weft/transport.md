@@ -13,6 +13,24 @@ over plain TCP, TLS-wrapped TCP, and other byte-duplex carriers.
 
 Source: `core/net/weft/transport.vr`.
 
+## Quick start {#quick-start}
+
+Compute an optional phase deadline with `read_deadline` and check whether it has elapsed against `Instant.now()`:
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
+
 ## `WeftTransport` — the byte-duplex protocol
 
 ```verum

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline y la implementación general para TcpStream residen en core.net.weft.transport; no existe ninguna fila de conformidad dedicada por submódulo en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "f3253ef7d79af55b"
+canonicalSha256: "a1b2b4fa299fa2e2"
 slug: "/es/docs/stdlib/net/weft/transport"
 ---
 
@@ -16,6 +16,24 @@ Infraestructura que permite que la canalización de conexión HTTP/1.1 funcione 
 sobre TCP plano, TCP envuelto en TLS y otros portadores dúplex de bytes.
 
 Fuente: `core/net/weft/transport.vr`.
+
+## Inicio rápido {#quick-start}
+
+Calcule un plazo límite de fase opcional con `read_deadline` y compruebe si ha vencido respecto a `Instant.now()`:
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
 
 ## `WeftTransport` — el protocolo dúplex de bytes {#wefttransport-the-byte-duplex-protocol}
 

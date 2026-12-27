@@ -6,7 +6,7 @@ status: unverified
 status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection sowie reine Verum-JWT-SVID- und X.509-SVID-Kryptographie-Validatoren (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) sind in core.net.weft.spiffe implementiert; in INVENTORY.md existiert keine eigene Konformitätszeile."
 locale: "de"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "fbc0a1db1fd50be6"
+canonicalSha256: "b97439a2c4eb6112"
 slug: "/de/docs/stdlib/net/weft/spiffe"
 ---
 
@@ -18,6 +18,25 @@ gestützt durch reine Verum-Ring-5-Kryptographie-Validatoren sowohl für
 JWT-SVID- (`validate_jwt_svid` / `validate_jwt_svid_at`) als auch für
 X.509-SVID-Zugangsdaten (`validate_x509_svid` / `validate_x509_svid_at`). Alle
 öffentlichen Elemente werden vom Dachmodul `core.net.weft` re-exportiert.
+
+## Schnellstart {#quick-start}
+
+Parsen Sie einen SPIFFE-Workload-Identifikator und prüfen Sie `AuthMode`- und `AuthRejection`-Varianten:
+
+```verum
+mount core.net.weft.spiffe.{AuthMode, AuthRejection};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let mode = AuthMode.Jwt;
+    let rej = AuthRejection.MissingCredential;
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/api/sa/gateway").unwrap();
+    assert(mode is AuthMode.Jwt);
+    assert(rej is AuthRejection.MissingCredential);
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    print(f"weft spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## Kerntypen {#core-types}
 

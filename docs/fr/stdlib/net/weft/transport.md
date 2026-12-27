@@ -6,7 +6,7 @@ status: unverified
 status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline et l’implémentation générale pour TcpStream vivent dans core.net.weft.transport ; aucune ligne de conformité dédiée par sous-module n’existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "f3253ef7d79af55b"
+canonicalSha256: "a1b2b4fa299fa2e2"
 slug: "/fr/docs/stdlib/net/weft/transport"
 ---
 
@@ -15,6 +15,24 @@ slug: "/fr/docs/stdlib/net/weft/transport"
 Infrastructure permettant au pipeline de connexion HTTP/1.1 de fonctionner de manière uniforme sur TCP brut, TCP encapsulé dans TLS et d’autres supports duplex d’octets.
 
 Source : `core/net/weft/transport.vr`.
+
+## Démarrage rapide {#quick-start}
+
+Calculez une échéance de phase facultative avec `read_deadline` et vérifiez si elle est écoulée par rapport à `Instant.now()` :
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
 
 ## `WeftTransport` — le protocole duplex d’octets {#wefttransport-the-byte-duplex-protocol}
 

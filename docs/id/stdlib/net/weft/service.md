@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity, dan TimeoutLayer telah diimplementasikan di core.net.weft.{service, timeout}; belum ada baris kesesuaian khusus per submodul di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "f051096753b574c3"
+canonicalSha256: "37b6c1d04bbb8219"
 slug: "/id/docs/stdlib/net/weft/service"
 ---
 
@@ -17,6 +17,23 @@ yang dapat dikomposisikan (`Service<Req, Resp>` dan `Layer<Inner>`), token
 kesiapan afin (`Permit`), dan penyusun middleware fasih
 (`ServiceBuilder<S>`). `core.net.weft.timeout` membangun penegakan tenggat
 waktu per permintaan (`TimeoutLayer`) di atas `Layer`.
+
+## Mulai cepat {#quick-start}
+
+Bangun `Identity`, `TimeoutLayer` per permintaan, dan `ServiceBuilder`:
+
+```verum
+mount core.net.weft.service.{Identity, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+
+fn main() {
+    let _id = Identity.new();
+    let _timeout = TimeoutLayer.ms(5_000);
+    let built = ServiceBuilder.new(42).build();
+    assert_eq(built, 42);
+    print(f"weft service ok: {built}");
+}
+```
 
 ## `Service<Req, Resp>` dan `Permit` afin {#service-and-affine-permit}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity e TimeoutLayer estão implementados em core.net.weft.{service, timeout}; não há nenhuma linha dedicada por submódulo em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "f051096753b574c3"
+canonicalSha256: "37b6c1d04bbb8219"
 slug: "/pt-br/docs/stdlib/net/weft/service"
 ---
 
@@ -17,6 +17,23 @@ requisições do Weft (`Service<Req, Resp>` e `Layer<Inner>`), o token afim de
 prontidão (`Permit`) e o compositor fluente de middleware (`ServiceBuilder<S>`).
 `core.net.weft.timeout` constrói a aplicação de prazo por requisição
 (`TimeoutLayer`) sobre `Layer`.
+
+## Início rápido {#quick-start}
+
+Construa `Identity`, uma `TimeoutLayer` por requisição e um `ServiceBuilder`:
+
+```verum
+mount core.net.weft.service.{Identity, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+
+fn main() {
+    let _id = Identity.new();
+    let _timeout = TimeoutLayer.ms(5_000);
+    let built = ServiceBuilder.new(42).build();
+    assert_eq(built, 42);
+    print(f"weft service ok: {built}");
+}
+```
 
 ## `Service<Req, Resp>` e `Permit` afim {#service-and-affine-permit}
 

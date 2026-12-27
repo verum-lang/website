@@ -4,7 +4,7 @@ title: "Handler i ekstraktory FromRequest"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest oraz wbudowane ekstraktory, w tym PathParam<T>, QueryParam<T>, BodyBytes, BodyText i Json<T>."
 locale: "pl"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "ea404e31524f07fa"
+canonicalSha256: "11c1e43651d6205b"
 slug: "/pl/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest, Handler, Middleware, afiniczny Next, catch_panic oraz ekstraktory FromRequest i Json<T> są zaimplementowane w core.net.weft.{handler, json_extractor}; w INVENTORY.md brak dedykowanego wiersza zgodności dla poszczególnych podmodułów."
@@ -17,6 +17,32 @@ protokoły `Handler` oraz `Middleware`, a także typowane ekstraktory żądań.
 
 Źródła: `core/net/weft/handler.vr`,
 `core/net/weft/json_extractor.vr`.
+
+## Szybki start {#quick-start}
+
+Skonstruuj w pamięci obiekt `WeftRequest` i sprawdź jego zdekodowane procentowo parametry zapytania oraz metody pomocnicze dla ciała UTF-8:
+
+```verum
+mount core.net.http.{Headers, Method};
+mount core.net.weft.handler.{WeftRequest};
+
+fn main() {
+    let headers = Headers.new();
+    let body: List<Byte> = b"hello weft".to_list();
+    let req = WeftRequest.new(
+        Method.Post,
+        "/items",
+        Maybe.Some("page=2&q=hello+world"),
+        headers,
+        body,
+    );
+    assert_eq(req.query_param(&"page"), Maybe.Some("2"));
+    assert_eq(req.query_param(&"q"), Maybe.Some("hello world"));
+    assert_eq(req.body_text(), "hello weft");
+    assert_eq(req.body_bytes().len(), 10);
+    print(f"weft handler ok: path={req.path}, body={req.body_text()}\n");
+}
+```
 
 ## `WeftRequest` — wzbogacone żądanie po stronie serwera {#weftrequest-server-side-enriched-request}
 

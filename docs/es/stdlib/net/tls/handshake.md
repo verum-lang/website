@@ -6,7 +6,7 @@ status: unverified
 status_detail: "La máquina de estados del handshake, el códec de mensajes y los módulos de reanudación están implementados en core.net.tls13.handshake; las suites core-tests/net/tls13/handshake permanecen actualmente sin verificar en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6b4db6f9771fbff0"
+canonicalSha256: "0eefe8c09ae8918c"
 slug: "/es/docs/stdlib/net/tls/handshake"
 ---
 
@@ -16,6 +16,20 @@ slug: "/es/docs/stdlib/net/tls/handshake"
 máquinas de estados de cliente y servidor de un handshake de TLS 1.3. El cliente
 consume cada mensaje de handshake decodificado mediante `ClientSm.on_handshake` y
 devuelve el siguiente estado junto con un `StepOutput` (o un `TlsError`).
+
+## Inicio rápido {#quick-start}
+
+Construya y valide una entrada de identidad de clave precompartida (PSK) de TLS 1.3 para la reanudación de sesión:
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
 
 ## Máquina de estados tipada {#typed-state-machine}
 

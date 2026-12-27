@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Handshake-Zustandsautomat, Nachrichten-Codec und Resumption-Module sind in core.net.tls13.handshake implementiert; Suiten unter core-tests/net/tls13/handshake sind in INVENTORY.md derzeit unverifiziert."
 locale: "de"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6b4db6f9771fbff0"
+canonicalSha256: "0eefe8c09ae8918c"
 slug: "/de/docs/stdlib/net/tls/handshake"
 ---
 
@@ -17,6 +17,20 @@ Transkript-Hash sowie die Client- und Server-Zustandsautomaten eines
 TLS-1.3-Handshakes. Der Client verarbeitet jede dekodierte Handshake-Nachricht
 über `ClientSm.on_handshake` und gibt den nächsten Zustand zusammen mit einem
 `StepOutput` (oder einem `TlsError`) zurück.
+
+## Schnellstart {#quick-start}
+
+Erstellen und validieren Sie einen TLS-1.3-Pre-Shared-Key-(PSK)-Identitätseintrag für die Sitzungswiederaufnahme:
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
 
 ## Typisierter Zustandsautomat {#typed-state-machine}
 

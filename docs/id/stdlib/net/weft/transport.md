@@ -6,7 +6,7 @@ status: unverified
 status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline, dan implementasi menyeluruh TcpStream berada di core.net.weft.transport; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "f3253ef7d79af55b"
+canonicalSha256: "a1b2b4fa299fa2e2"
 slug: "/id/docs/stdlib/net/weft/transport"
 ---
 
@@ -16,6 +16,24 @@ Penghubung yang memungkinkan pipeline koneksi HTTP/1.1 bekerja secara seragam
 di atas TCP biasa, TCP terbungkus TLS, dan pembawa dupleks-bita lainnya.
 
 Sumber: `core/net/weft/transport.vr`.
+
+## Mulai cepat {#quick-start}
+
+Hitung tenggat waktu fase opsional dengan `read_deadline` dan periksa apakah tenggat tersebut telah terlewati terhadap `Instant.now()`:
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
 
 ## `WeftTransport` — protokol dupleks-bita {#wefttransport-the-byte-duplex-protocol}
 

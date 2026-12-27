@@ -6,13 +6,35 @@ status: unverified
 status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig và WeftSimulator đã được cài đặt trong core.net.weft.dst; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "3c95734604de3160"
+canonicalSha256: "29491d4bb54a1307"
 slug: "/vi/docs/stdlib/net/weft/dst"
 ---
 
 # `core.net.weft.dst` {#core-net-weft-dst}
 
 `core.net.weft.dst` cung cấp các khối dựng Kiểm thử Mô phỏng Tất định (Deterministic Simulation Testing — DST) để logic giao thức và máy chủ có thể được thực thi dưới thời gian, tính ngẫu nhiên, tiêm lỗi và sự xen kẽ tác vụ có thể tái lập hoàn toàn.
+
+## Bắt đầu nhanh {#quick-start}
+
+Tăng tiến một `TestClock` có hạt giống và kiểm chứng rằng hai thực thể `SeededRng` cùng hạt giống tạo ra các kết quả rút giống hệt nhau:
+
+```verum
+mount core.net.weft.dst.{SeededRng, TestClock};
+mount core.time.duration.{Duration};
+
+fn main() {
+    let clk = TestClock.seeded(0x1234abcd_u64);
+    clk.advance(Duration.from_millis(250));
+    assert_eq(clk.now_ns(), 250_000_000);
+
+    let r1 = SeededRng.new(42_u64);
+    let r2 = SeededRng.new(42_u64);
+    let a = r1.next_u64();
+    let b = r2.next_u64();
+    assert_eq(a, b);
+    print(f"weft dst ok: now_ns={clk.now_ns()}, draw={a}\n");
+}
+```
 
 ## Vì sao cần DST {#why-dst}
 

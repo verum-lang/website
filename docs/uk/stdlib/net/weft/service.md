@@ -6,13 +6,30 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity та TimeoutLayer реалізовані в core.net.weft.{service, timeout}; у INVENTORY.md немає окремого рядка відповідності для цього підмодуля."
 locale: "uk"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "f051096753b574c3"
+canonicalSha256: "37b6c1d04bbb8219"
 slug: "/uk/docs/stdlib/net/weft/service"
 ---
 
 # `core.net.weft.service` і `core.net.weft.timeout` {#core-net-weft-service-core-net-weft-timeout}
 
 `core.net.weft.service` визначає компоновані протоколи обробки запитів Weft (`Service<Req, Resp>` і `Layer<Inner>`), афінний токен готовності (`Permit`) та текучий композитор проміжного ПЗ (`ServiceBuilder<S>`). `core.net.weft.timeout` будує позапитне забезпечення дедлайнів (`TimeoutLayer`) поверх `Layer`.
+
+## Швидкий старт {#quick-start}
+
+Створіть `Identity`, позапитний `TimeoutLayer` і `ServiceBuilder`:
+
+```verum
+mount core.net.weft.service.{Identity, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+
+fn main() {
+    let _id = Identity.new();
+    let _timeout = TimeoutLayer.ms(5_000);
+    let built = ServiceBuilder.new(42).build();
+    assert_eq(built, 42);
+    print(f"weft service ok: {built}");
+}
+```
 
 ## `Service<Req, Resp>` та афінний `Permit` {#service-and-affine-permit}
 

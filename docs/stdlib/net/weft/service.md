@@ -10,6 +10,23 @@ status_detail: "Service, Permit, Layer, ServiceBuilder, Identity, and TimeoutLay
 
 `core.net.weft.service` defines Weft's composable request-processing protocols (`Service<Req, Resp>` and `Layer<Inner>`), the affine readiness token (`Permit`), and the fluent middleware composer (`ServiceBuilder<S>`). `core.net.weft.timeout` builds per-request deadline enforcement (`TimeoutLayer`) on top of `Layer`.
 
+## Quick start {#quick-start}
+
+Construct `Identity`, a per-request `TimeoutLayer`, and a `ServiceBuilder`:
+
+```verum
+mount core.net.weft.service.{Identity, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+
+fn main() {
+    let _id = Identity.new();
+    let _timeout = TimeoutLayer.ms(5_000);
+    let built = ServiceBuilder.new(42).build();
+    assert_eq(built, 42);
+    print(f"weft service ok: {built}");
+}
+```
+
 ## `Service<Req, Resp>` and affine `Permit`
 
 `Service<Req, Resp>` separates backpressure polling (`poll_ready`) from request execution (`call`):

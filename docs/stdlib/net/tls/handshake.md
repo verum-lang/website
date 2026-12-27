@@ -10,6 +10,20 @@ status_detail: "Handshake state machine, message codec, and resumption modules a
 
 `core.net.tls13.handshake` defines the messages, codecs, transcript hash, and client/server state machines of a TLS 1.3 handshake. The client consumes each decoded handshake message through `ClientSm.on_handshake` and returns the next state together with a `StepOutput` (or a `TlsError`).
 
+## Quick start {#quick-start}
+
+Construct and validate a TLS 1.3 pre-shared key (PSK) identity entry for session resumption:
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
+
 ## Typed state machine
 
 Each `ClientSm` arm holds the exact state required for the next legal handshake message:

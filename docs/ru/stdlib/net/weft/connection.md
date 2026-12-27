@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Механизмы keep-alive HTTP/1.1, декодирования входящего chunked-кодирования, дедлайнов и хуков отмены реализованы в core.net.weft.connection; отдельная строка соответствия для этого подмодуля в INVENTORY.md отсутствует."
 locale: "ru"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/ru/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,20 @@ slug: "/ru/docs/stdlib/net/weft/connection"
 дедлайн или срабатывает токен отмены.
 
 Исходный код: `core/net/weft/connection.vr`.
+
+## Быстрый старт {#quick-start}
+
+Создайте посоединенную конфигурацию HTTP/1.1 со стандартными ограничениями и фазовыми дедлайнами:
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## Сводка API {#api-summary}
 

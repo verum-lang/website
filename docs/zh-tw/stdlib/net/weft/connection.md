@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 持續連線、分塊輸入解碼、期限與取消掛勾皆已實作於 core.net.weft.connection；INVENTORY.md 中目前沒有專屬的子模組一致性測試列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/zh-tw/docs/stdlib/net/weft/connection"
 ---
 
@@ -15,6 +15,20 @@ slug: "/zh-tw/docs/stdlib/net/weft/connection"
 每連線 HTTP/1.1 管線。單一產生的任務會驅動一個 `WeftTransport` 串流（純文字 TCP、TLS 包覆的 TCP 或自訂傳輸層），在請求抵達時持續執行 keep-alive 迴圈，並在用戶端關閉、監聽器排空、期限屆滿或取消權杖觸發時結束。
 
 原始碼：`core/net/weft/connection.vr`。
+
+## 快速入門 {#quick-start}
+
+使用標準限制與階段期限建立每連線的 HTTP/1.1 組態：
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## API 摘要 {#api-summary}
 

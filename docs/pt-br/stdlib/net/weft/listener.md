@@ -6,7 +6,7 @@ status: unverified
 status_detail: "O laço de aceitação, ConnectionRunner, PlainHttp1Runner, drenagem/encerramento em duas fases e vinculação com SO_REUSEPORT estão implementados em core.net.weft.listener; o atendimento nativo completo e o ciclo de vida de encerramento exigem validação separada."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "46a5a28d642f4837"
+canonicalSha256: "0edbf394c64c64dd"
 slug: "/pt-br/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,23 @@ com terminação TLS (`TlsServer<H>`) e de upgrade HTTP/2 em texto simples
 (`Http2cRunner`) sem código duplicado.
 
 Fonte: `core/net/weft/listener.vr`.
+
+## Início rápido {#quick-start}
+
+Configure um `ListenerConfig` com temporização de drenagem graciosa, `SO_REUSEPORT` e limites de concorrência por IP:
+
+```verum
+mount core.net.weft.listener.{ListenerConfig};
+
+fn main() {
+    let cfg = ListenerConfig.default()
+        .with_drain_grace_ms(15_000)
+        .with_reuseport(true)
+        .with_per_ip_max(50);
+    assert_eq(cfg.max_connections(), 10_000);
+    print(f"weft listener ok: max_conn={cfg.max_connections()}\n");
+}
+```
 
 ## Resumo da API {#api-summary}
 

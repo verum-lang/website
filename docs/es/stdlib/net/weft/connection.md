@@ -6,7 +6,7 @@ status: unverified
 status_detail: "La tubería keep-alive HTTP/1.1, la decodificación fragmentada de entrada, los plazos límite y los ganchos de cancelación están implementados en core.net.weft.connection; no existe una fila dedicada por submódulo en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/es/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,20 @@ cliente cierra, el listener drena, vence un plazo límite o se activa el token d
 cancelación.
 
 Fuente: `core/net/weft/connection.vr`.
+
+## Inicio rápido {#quick-start}
+
+Cree una configuración HTTP/1.1 por conexión utilizando los límites estándar y los plazos límite por fase:
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## Resumen de API {#api-summary}
 

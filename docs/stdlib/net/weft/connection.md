@@ -16,6 +16,20 @@ fires.
 
 Source: `core/net/weft/connection.vr`.
 
+## Quick start {#quick-start}
+
+Create a per-connection HTTP/1.1 configuration using the standard limits and phase deadlines:
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
+
 ## API summary {#api-summary}
 
 | Symbol | Role | Key behaviour |

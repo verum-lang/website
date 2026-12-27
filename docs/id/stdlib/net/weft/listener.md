@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Loop accept, ConnectionRunner, PlainHttp1Runner, pengurasan/penghentian dua fase, dan pengikatan SO_REUSEPORT diimplementasikan di core.net.weft.listener; penyajian native penuh dan siklus hidup penghentian memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "46a5a28d642f4837"
+canonicalSha256: "0edbf394c64c64dd"
 slug: "/id/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,23 @@ terminasi TLS (`TlsServer<H>`), dan peningkatan teks polos HTTP/2
 (`Http2cRunner`) tanpa kode duplikat.
 
 Sumber: `core/net/weft/listener.vr`.
+
+## Mulai cepat {#quick-start}
+
+Konfigurasikan `ListenerConfig` dengan pewaktuan pengurasan anggun, `SO_REUSEPORT`, dan batas konkurensi per-IP:
+
+```verum
+mount core.net.weft.listener.{ListenerConfig};
+
+fn main() {
+    let cfg = ListenerConfig.default()
+        .with_drain_grace_ms(15_000)
+        .with_reuseport(true)
+        .with_per_ip_max(50);
+    assert_eq(cfg.max_connections(), 10_000);
+    print(f"weft listener ok: max_conn={cfg.max_connections()}\n");
+}
+```
 
 ## Ringkasan API {#api-summary}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Perutean pohon radix, penyarangan, dan pengiriman cadangan diimplementasikan dalam core.net.weft.router; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/id/docs/stdlib/net/weft/router"
 ---
 
@@ -16,6 +16,21 @@ slug: "/id/docs/stdlib/net/weft/router"
 pada sebuah pohon radix. Karena `Router` mengimplementasikan `Handler`, router
 dapat berperan sebagai penangan akar `WeftApp`, dikomposisikan ke dalam router
 induk melalui `.nest()`, atau dibungkus middleware melalui `ServiceBuilder`.
+
+## Mulai cepat {#quick-start}
+
+Rangkai `Router` akar dan sarangkan sub-router berversi di bawah prefiks jalur:
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## Pola jalur dan prioritas {#path-patterns-and-precedence}
 

@@ -6,13 +6,28 @@ status: unverified
 status_detail: "基数木ルーティング、ネスト、およびフォールバックディスパッチは core.net.weft.router に実装されていますが、INVENTORY.md に専用のサブモジュール別適合性行はまだ存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/ja/docs/stdlib/net/weft/router"
 ---
 
 # `core.net.weft.router` {#core-net-weft-router}
 
 `Router` は基数木（radix tree）上で HTTP メソッドとパスセグメントによって着信 HTTP リクエストをマッチングします。`Router` は `Handler` を実装しているため、ルートの `WeftApp` ハンドラとして機能したり、`.nest()` を介して親ルータに合成したり、`ServiceBuilder` を介してミドルウェアでラップしたりできます。
+
+## クイックスタート {#quick-start}
+
+ルートの `Router` を組み立て、パスプレフィックスの下にバージョニングされたサブルータをネストします：
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## パスパターンと優先順位 {#path-patterns-and-precedence}
 

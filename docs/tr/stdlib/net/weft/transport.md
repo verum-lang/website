@@ -6,7 +6,7 @@ status: unverified
 status_detail: "WeftTransport, WeftReadFuture, read_until, read_deadline ve TcpStream genel uygulaması core.net.weft.transport içinde yer alır; INVENTORY.md dosyasında alt modül başına özel bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "f3253ef7d79af55b"
+canonicalSha256: "a1b2b4fa299fa2e2"
 slug: "/tr/docs/stdlib/net/weft/transport"
 ---
 
@@ -15,6 +15,24 @@ slug: "/tr/docs/stdlib/net/weft/transport"
 HTTP/1.1 bağlantı ardışık düzeninin düz TCP, TLS sarmalı TCP ve diğer çift yönlü bayt taşıyıcıları üzerinde tekdüze biçimde çalışmasını sağlayan altyapı.
 
 Kaynak: `core/net/weft/transport.vr`.
+
+## Hızlı başlangıç {#quick-start}
+
+`read_deadline` ile isteğe bağlı bir aşama son süresi hesaplayın ve bu sürenin `Instant.now()` değerine göre dolup dolmadığını denetleyin:
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
 
 ## `WeftTransport` — çift yönlü bayt protokolü {#wefttransport-the-byte-duplex-protocol}
 

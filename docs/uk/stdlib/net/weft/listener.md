@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Цикл прийняття, ConnectionRunner, PlainHttp1Runner, двоетапне дренування/завершення роботи та прив'язка SO_REUSEPORT реалізовані в core.net.weft.listener; повноцінне нативне обслуговування та життєвий цикл завершення роботи потребують окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "46a5a28d642f4837"
+canonicalSha256: "0edbf394c64c64dd"
 slug: "/uk/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,23 @@ slug: "/uk/docs/stdlib/net/weft/listener"
 (`Http2cRunner`) без дублювання коду.
 
 Джерело: `core/net/weft/listener.vr`.
+
+## Швидкий старт {#quick-start}
+
+Налаштуйте `ListenerConfig` із часом плавного дренування, `SO_REUSEPORT` та обмеженнями конкурентності на одну IP-адресу:
+
+```verum
+mount core.net.weft.listener.{ListenerConfig};
+
+fn main() {
+    let cfg = ListenerConfig.default()
+        .with_drain_grace_ms(15_000)
+        .with_reuseport(true)
+        .with_per_ip_max(50);
+    assert_eq(cfg.max_connections(), 10_000);
+    print(f"weft listener ok: max_conn={cfg.max_connections()}\n");
+}
+```
 
 ## Короткий довідник API {#api-summary}
 

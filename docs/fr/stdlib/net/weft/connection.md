@@ -6,7 +6,7 @@ status: unverified
 status_detail: "La boucle keep-alive HTTP/1.1, le décodage d'entrée en morceaux, les échéances et les crochets d'annulation sont implémentés dans core.net.weft.connection ; aucune ligne dédiée par sous-module n'existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/fr/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,20 @@ lorsque le client ferme la connexion, que l'écouteur se vidange, qu'une
 échéance expire ou que le jeton d'annulation se déclenche.
 
 Source : `core/net/weft/connection.vr`.
+
+## Démarrage rapide {#quick-start}
+
+Créez une configuration HTTP/1.1 par connexion utilisant les limites standard et les échéances de phase :
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## Résumé de l’API {#api-summary}
 

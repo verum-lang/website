@@ -6,7 +6,7 @@ status: partial
 status_detail: "纯 Verum 的 TLS 1.3、QUIC v1 与 HTTP/3/QPACK 线协议编解码器和状态机已实现于 core.net.{tls13, quic, h3, http3}；一致性覆盖范围从稳定的线协议常量/编解码器子模块延伸至仅回归测试及部分运行时覆盖。"
 locale: "zh"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "12765391402ce82b"
+canonicalSha256: "7eecaee77d7bfda5"
 slug: "/zh/docs/stdlib/quic-http3"
 ---
 
@@ -59,6 +59,25 @@ async fn fetch_h3(peer: &SocketAddr) -> Result<Text, Http3Error> {
 ```
 
 对于不带 HTTP/3 成帧的原始多路复用 QUIC 流，请使用 `core.net.quic.QuicConnection.connect(&peer, config)` 建立连接，并通过 `conn.open_bidi_stream().await` 或 `conn.open_uni_stream().await` 打开流。
+
+## 可运行的快速开始 {#quick-start}
+
+您可以在不打开套接字的情况下，在本地体验 sans-I/O QUIC 配置、连接 ID 校验与 HTTP/3 设置原语：
+
+```verum
+mount core.net.h3.settings.{H3Settings};
+mount core.net.quic.{QuicConfig};
+mount core.net.quic.connection_id.{ConnectionId};
+
+fn main() {
+    let _cfg = QuicConfig.client(&"example.com").with_alpn(&["h3"]);
+    let cid = ConnectionId.from_bytes(b"h3-demo").unwrap();
+    let settings = H3Settings.defaults().with_field_section_limit(16_384_u64).unwrap();
+    assert_eq(cid.len(), 7);
+    assert_eq(settings.field_section_limit(), Maybe.Some(16_384_u64));
+    print(f"quic-http3 overview ok: cid={cid.len()}B\n");
+}
+```
 
 ## 参考章节 {#reference-sections}
 

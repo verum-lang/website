@@ -6,13 +6,28 @@ status: unverified
 status_detail: "El enrutamiento en árbol radix, el anidamiento y el despacho de respaldo están implementados en core.net.weft.router; no existe una fila de conformidad dedicada por submódulo en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/es/docs/stdlib/net/weft/router"
 ---
 
 # `core.net.weft.router` {#core-net-weft-router}
 
 `Router` hace coincidir las peticiones HTTP entrantes por método y segmentos de ruta sobre un árbol radix. Como `Router` implementa `Handler`, un enrutador puede actuar como el manejador raíz de `WeftApp`, componerse en enrutadores padre mediante `.nest()` o envolverse con middleware mediante `ServiceBuilder`.
+
+## Inicio rápido {#quick-start}
+
+Ensamble un `Router` raíz y anide un subenrutador versionado bajo un prefijo de ruta:
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## Patrones de ruta y precedencia {#path-patterns-and-precedence}
 

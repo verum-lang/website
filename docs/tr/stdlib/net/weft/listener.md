@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Kabul döngüsü, ConnectionRunner, PlainHttp1Runner, iki aşamalı boşaltma/kapatma ve SO_REUSEPORT bağlaması core.net.weft.listener içinde gerçekleştirilmiştir; tam yerel sunum ve kapatma yaşam döngüsü ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "46a5a28d642f4837"
+canonicalSha256: "0edbf394c64c64dd"
 slug: "/tr/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,23 @@ böylece bir ve aynı kabul döngüsü düz TCP (`Server<H>`), TLS sonlandıran
 kod yinelemesi olmadan sürer.
 
 Kaynak: `core/net/weft/listener.vr`.
+
+## Hızlı başlangıç {#quick-start}
+
+Zarif boşaltma zamanlaması, `SO_REUSEPORT` ve IP başına eşzamanlılık sınırlarıyla bir `ListenerConfig` yapılandırın:
+
+```verum
+mount core.net.weft.listener.{ListenerConfig};
+
+fn main() {
+    let cfg = ListenerConfig.default()
+        .with_drain_grace_ms(15_000)
+        .with_reuseport(true)
+        .with_per_ip_max(50);
+    assert_eq(cfg.max_connections(), 10_000);
+    print(f"weft listener ok: max_conn={cfg.max_connections()}\n");
+}
+```
 
 ## API özeti {#api-summary}
 

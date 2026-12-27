@@ -10,6 +10,25 @@ status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection, 
 
 `core.net.weft.spiffe` integrates SPIFFE workload identity into a Weft middleware pipeline via `SpiffeAuthLayer<P>` and `TrustBundleProvider`, backed by Ring-5 pure-Verum cryptographic validators for both JWT-SVID (`validate_jwt_svid` / `validate_jwt_svid_at`) and X.509-SVID (`validate_x509_svid` / `validate_x509_svid_at`) credentials. All public items are re-exported from the `core.net.weft` umbrella.
 
+## Quick start {#quick-start}
+
+Parse a SPIFFE workload identifier and inspect `AuthMode` and `AuthRejection` variants:
+
+```verum
+mount core.net.weft.spiffe.{AuthMode, AuthRejection};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let mode = AuthMode.Jwt;
+    let rej = AuthRejection.MissingCredential;
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/api/sa/gateway").unwrap();
+    assert(mode is AuthMode.Jwt);
+    assert(rej is AuthRejection.MissingCredential);
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    print(f"weft spiffe ok: {id.to_uri()}\n");
+}
+```
+
 ## Core types
 
 ```verum

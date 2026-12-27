@@ -6,7 +6,7 @@ status: unverified
 status_detail: "WeftTransport、WeftReadFuture、read_until、read_deadline 与 TcpStream 覆层实现位于 core.net.weft.transport；INVENTORY.md 中尚无单独的子模块一致性条目。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "f3253ef7d79af55b"
+canonicalSha256: "a1b2b4fa299fa2e2"
 slug: "/zh/docs/stdlib/net/weft/transport"
 ---
 
@@ -15,6 +15,24 @@ slug: "/zh/docs/stdlib/net/weft/transport"
 使 HTTP/1.1 连接流水线能够以统一方式运行在纯 TCP、TLS 封装的 TCP 以及其他字节双工传输载体之上的底层机制。
 
 源码：`core/net/weft/transport.vr`。
+
+## 快速开始 {#quick-start}
+
+使用 `read_deadline` 计算可选的阶段截止时间，并对照 `Instant.now()` 检查其是否已超时：
+
+```verum
+mount core.net.weft.transport.{read_deadline, read_deadline_elapsed};
+mount core.time.instant.{Instant};
+
+fn main() {
+    let no_deadline = read_deadline(0);
+    assert(no_deadline.is_none());
+    let deadline = read_deadline(5_000);
+    assert(deadline.is_some());
+    assert(!read_deadline_elapsed(deadline, Instant.now()));
+    print("weft transport deadline ok\n");
+}
+```
 
 ## `WeftTransport` — 字节双工协议 {#wefttransport-the-byte-duplex-protocol}
 

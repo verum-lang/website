@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5（integration-client）。共有 AwsCredentials は core.security.aws_credentials（Ring 5）に配置されています。core-tests/security/secrets/core_protocol はインベントリにおいて unverified のままであり、Vault/AWS/GCP クライアントにはライブまたはローカルのエンドポイントへの非同期ネットワークアクセスが必要です。"
 locale: "ja"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "456927a1fbf8d382"
+canonicalSha256: "ee3c948fde8d4d03"
 slug: "/ja/docs/stdlib/security/secrets"
 ---
 
@@ -26,6 +26,38 @@ slug: "/ja/docs/stdlib/security/secrets"
 
 :::
 
+
+## クイックスタート {#quick-start}
+
+リモートのシークレットストアに接続することなく、バージョン付きの `SecretReference` ハンドルを構築し、`SecretVersion` および `SecretError` の値をローカルで比較します：
+
+```verum
+mount core.security.secrets.core_protocol.{SecretReference, SecretVersion, SecretError};
+
+fn main() {
+    let latest = SecretReference.latest("prod/db/password");
+    let v_num = SecretVersion.Number(42_u64);
+    let v_stage = SecretVersion.Stage("AWSCURRENT");
+    let _pinned = SecretReference.at("prod/db/password", v_num.clone());
+    let _staged = SecretReference.at("prod/db/password", v_stage.clone());
+    let _copy = latest.clone();
+
+    assert(v_num == SecretVersion.Number(42_u64));
+    assert(v_num != SecretVersion.Latest);
+    assert(v_stage == SecretVersion.Stage("AWSCURRENT"));
+
+    let label = match v_num {
+        SecretVersion.Latest => "latest",
+        SecretVersion.Number(n) => f"v{n}",
+        SecretVersion.Stage(s) => s,
+    };
+    assert_eq(label, "v42");
+
+    let denied = SecretError.PermissionDenied("iam:GetSecretValue denied");
+    assert(denied == SecretError.PermissionDenied("iam:GetSecretValue denied"));
+    print(f"secrets ok: {label}");
+}
+```
 
 ## なぜシークレットモジュールが必要なのか？ {#why-a-secrets-module}
 

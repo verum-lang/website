@@ -35,6 +35,38 @@ local test endpoint).
 :::
 
 
+## Quick start {#quick-start}
+
+Construct versioned `SecretReference` handles and compare `SecretVersion` and `SecretError` values locally without contacting a remote secret store:
+
+```verum
+mount core.security.secrets.core_protocol.{SecretReference, SecretVersion, SecretError};
+
+fn main() {
+    let latest = SecretReference.latest("prod/db/password");
+    let v_num = SecretVersion.Number(42_u64);
+    let v_stage = SecretVersion.Stage("AWSCURRENT");
+    let _pinned = SecretReference.at("prod/db/password", v_num.clone());
+    let _staged = SecretReference.at("prod/db/password", v_stage.clone());
+    let _copy = latest.clone();
+
+    assert(v_num == SecretVersion.Number(42_u64));
+    assert(v_num != SecretVersion.Latest);
+    assert(v_stage == SecretVersion.Stage("AWSCURRENT"));
+
+    let label = match v_num {
+        SecretVersion.Latest => "latest",
+        SecretVersion.Number(n) => f"v{n}",
+        SecretVersion.Stage(s) => s,
+    };
+    assert_eq(label, "v42");
+
+    let denied = SecretError.PermissionDenied("iam:GetSecretValue denied");
+    assert(denied == SecretError.PermissionDenied("iam:GetSecretValue denied"));
+    print(f"secrets ok: {label}");
+}
+```
+
 ## Why a secrets module?
 
 Every real-world application has secrets: database passwords, API

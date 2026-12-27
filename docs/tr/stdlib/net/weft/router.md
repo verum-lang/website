@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Radix ağacı yönlendirmesi, yuvalama ve geri dönüş dağıtımı core.net.weft.router içinde uygulanmıştır; INVENTORY.md üzerinde alt modüle özgü ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/tr/docs/stdlib/net/weft/router"
 ---
 
@@ -17,6 +17,21 @@ kesimlerine göre eşler. `Router`, `Handler` uyguladığı için bir yönlendir
 kök `WeftApp` işleyicisi olarak hizmet verebilir, `.nest()` aracılığıyla üst
 yönlendiricilere bileştirilebilir veya `ServiceBuilder` üzerinden ara katmanla
 sarmalanabilir.
+
+## Hızlı başlangıç {#quick-start}
+
+Bir kök `Router` oluşturun ve sürümlendirilmiş bir alt yönlendiriciyi bir yol ön ekinin altına yuvalayın:
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## Yol kalıpları ve öncelik sırası {#path-patterns-and-precedence}
 

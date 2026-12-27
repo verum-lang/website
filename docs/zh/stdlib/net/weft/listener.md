@@ -6,7 +6,7 @@ status: unverified
 status_detail: "接收循环、ConnectionRunner、PlainHttp1Runner、两阶段排空/关闭以及 SO_REUSEPORT 绑定已在 core.net.weft.listener 中实现；完整的原生服务与关闭生命周期仍需单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "46a5a28d642f4837"
+canonicalSha256: "0edbf394c64c64dd"
 slug: "/zh/docs/stdlib/net/weft/listener"
 ---
 
@@ -15,6 +15,23 @@ slug: "/zh/docs/stdlib/net/weft/listener"
 监听器负责管理 bind / accept 生命周期。每个连接的行为都可以通过 `ConnectionRunner` 协议进行插拔，因此同一个接收循环无需任何重复代码即可驱动纯 TCP（`Server<H>`）、TLS 终结（`TlsServer<H>`）以及 HTTP/2 明文升级（`Http2cRunner`）变体。
 
 源码：`core/net/weft/listener.vr`。
+
+## 快速开始 {#quick-start}
+
+配置一个带有优雅排空时间、`SO_REUSEPORT` 与单 IP 并发限制的 `ListenerConfig`：
+
+```verum
+mount core.net.weft.listener.{ListenerConfig};
+
+fn main() {
+    let cfg = ListenerConfig.default()
+        .with_drain_grace_ms(15_000)
+        .with_reuseport(true)
+        .with_per_ip_max(50);
+    assert_eq(cfg.max_connections(), 10_000);
+    print(f"weft listener ok: max_conn={cfg.max_connections()}\n");
+}
+```
 
 ## API 摘要 {#api-summary}
 

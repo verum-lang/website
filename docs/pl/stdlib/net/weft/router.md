@@ -6,13 +6,28 @@ status: unverified
 status_detail: "Routing na drzewie radix, zagnieżdżanie oraz rozsyłanie awaryjne są zaimplementowane w core.net.weft.router; w INVENTORY.md nie ma dedykowanego wiersza zgodności dla tego podmodułu."
 locale: "pl"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/pl/docs/stdlib/net/weft/router"
 ---
 
 # `core.net.weft.router` {#core-net-weft-router}
 
 `Router` dopasowuje przychodzące żądania HTTP według metody oraz segmentów ścieżki na drzewie radix. Ponieważ `Router` implementuje `Handler`, może służyć jako główny handler `WeftApp`, być komponowany wewnątrz nadrzędnych routerów przez `.nest()` lub zostać opakowany w middleware za pomocą `ServiceBuilder`.
+
+## Szybki start {#quick-start}
+
+Złóż główny `Router` i zagnieźdź w nim wersjonowany podrouter pod prefiksem ścieżki:
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## Wzorce ścieżek i pierwszeństwo {#path-patterns-and-precedence}
 

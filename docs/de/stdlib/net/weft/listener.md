@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Accept-Schleife, ConnectionRunner, PlainHttp1Runner, zweiphasiges Drain/Shutdown und SO_REUSEPORT-Bindung sind in core.net.weft.listener implementiert; vollständiger nativer Betrieb und Shutdown-Lebenszyklus erfordern eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "46a5a28d642f4837"
+canonicalSha256: "0edbf394c64c64dd"
 slug: "/de/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,23 @@ TLS-Terminierung (`TlsServer<H>`) und HTTP/2-Cleartext-Upgrade (`Http2cRunner`)
 ohne doppelten Code antreibt.
 
 Quelle: `core/net/weft/listener.vr`.
+
+## Schnellstart {#quick-start}
+
+Konfigurieren Sie eine `ListenerConfig` mit Drain-Kulanzzeit, `SO_REUSEPORT` und Nebenläufigkeitslimits pro IP-Adresse:
+
+```verum
+mount core.net.weft.listener.{ListenerConfig};
+
+fn main() {
+    let cfg = ListenerConfig.default()
+        .with_drain_grace_ms(15_000)
+        .with_reuseport(true)
+        .with_per_ip_max(50);
+    assert_eq(cfg.max_connections(), 10_000);
+    print(f"weft listener ok: max_conn={cfg.max_connections()}\n");
+}
+```
 
 ## API-Übersicht {#api-summary}
 

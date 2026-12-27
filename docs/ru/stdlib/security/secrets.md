@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5 (клиент интеграций); общий тип AwsCredentials находится в core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol остаётся непроверенным в реестре, а клиентам Vault/AWS/GCP требуется асинхронный сетевой доступ к живому или локальному эндпоинту."
 locale: "ru"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "456927a1fbf8d382"
+canonicalSha256: "ee3c948fde8d4d03"
 slug: "/ru/docs/stdlib/security/secrets"
 ---
 
@@ -40,6 +40,38 @@ Verum поверх `core.net.http1_client` (`Http1Client`) и TLS 1.3 на чи�
 
 :::
 
+
+## Быстрый старт {#quick-start}
+
+Создайте версионированные дескрипторы `SecretReference` и сравните значения `SecretVersion` и `SecretError` локально, без обращения к удалённому хранилищу секретов:
+
+```verum
+mount core.security.secrets.core_protocol.{SecretReference, SecretVersion, SecretError};
+
+fn main() {
+    let latest = SecretReference.latest("prod/db/password");
+    let v_num = SecretVersion.Number(42_u64);
+    let v_stage = SecretVersion.Stage("AWSCURRENT");
+    let _pinned = SecretReference.at("prod/db/password", v_num.clone());
+    let _staged = SecretReference.at("prod/db/password", v_stage.clone());
+    let _copy = latest.clone();
+
+    assert(v_num == SecretVersion.Number(42_u64));
+    assert(v_num != SecretVersion.Latest);
+    assert(v_stage == SecretVersion.Stage("AWSCURRENT"));
+
+    let label = match v_num {
+        SecretVersion.Latest => "latest",
+        SecretVersion.Number(n) => f"v{n}",
+        SecretVersion.Stage(s) => s,
+    };
+    assert_eq(label, "v42");
+
+    let denied = SecretError.PermissionDenied("iam:GetSecretValue denied");
+    assert(denied == SecretError.PermissionDenied("iam:GetSecretValue denied"));
+    print(f"secrets ok: {label}");
+}
+```
 
 ## Зачем нужен модуль секретов? {#why-a-secrets-module}
 

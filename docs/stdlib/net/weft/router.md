@@ -10,6 +10,21 @@ status_detail: "Radix-tree routing, nesting, and fallback dispatch are implement
 
 `Router` matches incoming HTTP requests by method and path segments on a radix tree. Because `Router` implements `Handler`, a router can serve as the root `WeftApp` handler, be composed into parent routers via `.nest()`, or be wrapped with middleware via `ServiceBuilder`.
 
+## Quick start {#quick-start}
+
+Assemble a root `Router` and nest a versioned sub-router under a path prefix:
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
+
 ## Path patterns and precedence
 
 | Segment syntax | Matches | Representation |

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection ve saf Verum JWT-SVID ile X.509-SVID kriptografik doğrulayıcıları (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) core.net.weft.spiffe içinde uygulanmıştır; INVENTORY.md üzerinde ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "fbc0a1db1fd50be6"
+canonicalSha256: "b97439a2c4eb6112"
 slug: "/tr/docs/stdlib/net/weft/spiffe"
 ---
 
@@ -19,6 +19,25 @@ kriptografik doğrulayıcılarıyla desteklenen `SpiffeAuthLayer<P>` ve
 `TrustBundleProvider` aracılığıyla SPIFFE iş yükü kimliğini bir Weft ara
 katman hattına tümleştirir. Tüm genel öğeler `core.net.weft` şemsiyesinden
 yeniden dışa aktarılır.
+
+## Hızlı başlangıç {#quick-start}
+
+Bir SPIFFE iş yükü tanımlayıcısını ayrıştırın ve `AuthMode` ile `AuthRejection` varyantlarını inceleyin:
+
+```verum
+mount core.net.weft.spiffe.{AuthMode, AuthRejection};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let mode = AuthMode.Jwt;
+    let rej = AuthRejection.MissingCredential;
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/api/sa/gateway").unwrap();
+    assert(mode is AuthMode.Jwt);
+    assert(rej is AuthRejection.MissingCredential);
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    print(f"weft spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## Temel türler {#core-types}
 

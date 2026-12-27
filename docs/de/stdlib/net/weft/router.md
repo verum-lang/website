@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Radix-Baum-Routing, Verschachtelung und Fallback-Dispatching sind in core.net.weft.router implementiert; in INVENTORY.md existiert keine eigene Submodul-Konformitätszeile."
 locale: "de"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/de/docs/stdlib/net/weft/router"
 ---
 
@@ -16,6 +16,21 @@ slug: "/de/docs/stdlib/net/weft/router"
 einem Radix-Baum ab. Da `Router` `Handler` implementiert, kann ein Router als
 Wurzel-Handler von `WeftApp` dienen, über `.nest()` in übergeordnete Router
 komponiert oder über `ServiceBuilder` mit Middleware umschlossen werden.
+
+## Schnellstart {#quick-start}
+
+Stellen Sie einen Wurzel-`Router` zusammen und verschachteln Sie einen versionierten Sub-Router unter einem Pfadpräfix:
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## Pfadmuster und Vorrang {#path-patterns-and-precedence}
 

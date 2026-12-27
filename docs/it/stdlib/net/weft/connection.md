@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Keep-alive HTTP/1.1, decodifica dell'input chunked, scadenze e hook di cancellazione sono implementati in core.net.weft.connection; non esiste una riga di conformità dedicata per sottomodulo in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/it/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,20 @@ chiude, il listener esegue il drenaggio, una scadenza trascorre oppure il token 
 viene attivato.
 
 Sorgente: `core/net/weft/connection.vr`.
+
+## Avvio rapido {#quick-start}
+
+Creare una configurazione HTTP/1.1 per singola connessione utilizzando i limiti standard e le scadenze di fase:
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## Riepilogo API {#api-summary}
 

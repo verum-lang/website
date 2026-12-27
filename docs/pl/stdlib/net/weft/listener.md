@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Pętla accept, ConnectionRunner, PlainHttp1Runner, dwufazowe opróżnianie/zamykanie oraz wiązanie SO_REUSEPORT są zaimplementowane w core.net.weft.listener; pełny cykl natywnego serwowania i zamykania wymaga osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "46a5a28d642f4837"
+canonicalSha256: "0edbf394c64c64dd"
 slug: "/pl/docs/stdlib/net/weft/listener"
 ---
 
@@ -19,6 +19,23 @@ obsługuje warianty zwykłego TCP (`Server<H>`), terminacji TLS (`TlsServer<H>`)
 oraz uaktualnienia otwartego HTTP/2 (`Http2cRunner`) bez duplikowania kodu.
 
 Źródło: `core/net/weft/listener.vr`.
+
+## Szybki start {#quick-start}
+
+Skonfiguruj obiekt `ListenerConfig` z czasem łagodnego opróżniania, opcją `SO_REUSEPORT` oraz limitami współbieżności na adres IP:
+
+```verum
+mount core.net.weft.listener.{ListenerConfig};
+
+fn main() {
+    let cfg = ListenerConfig.default()
+        .with_drain_grace_ms(15_000)
+        .with_reuseport(true)
+        .with_per_ip_max(50);
+    assert_eq(cfg.max_connections(), 10_000);
+    print(f"weft listener ok: max_conn={cfg.max_connections()}\n");
+}
+```
 
 ## Podsumowanie API {#api-summary}
 

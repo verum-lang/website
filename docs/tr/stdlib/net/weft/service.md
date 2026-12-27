@@ -6,13 +6,30 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity ve TimeoutLayer core.net.weft.{service, timeout} içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "f051096753b574c3"
+canonicalSha256: "37b6c1d04bbb8219"
 slug: "/tr/docs/stdlib/net/weft/service"
 ---
 
 # `core.net.weft.service` ve `core.net.weft.timeout` {#core-net-weft-service-core-net-weft-timeout}
 
 `core.net.weft.service`, Weft'in birleştirilebilir istek işleme protokollerini (`Service<Req, Resp>` ve `Layer<Inner>`), afin hazırlık belirtecini (`Permit`) ve akıcı ara katman oluşturucusunu (`ServiceBuilder<S>`) tanımlar. `core.net.weft.timeout` ise `Layer` üzerine istek başına son süre zorunluluğu (`TimeoutLayer`) inşa eder.
+
+## Hızlı başlangıç {#quick-start}
+
+`Identity`, istek başına bir `TimeoutLayer` ve bir `ServiceBuilder` oluşturun:
+
+```verum
+mount core.net.weft.service.{Identity, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+
+fn main() {
+    let _id = Identity.new();
+    let _timeout = TimeoutLayer.ms(5_000);
+    let built = ServiceBuilder.new(42).build();
+    assert_eq(built, 42);
+    print(f"weft service ok: {built}");
+}
+```
 
 ## `Service<Req, Resp>` ve afin `Permit` {#service-and-affine-permit}
 

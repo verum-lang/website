@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Obsługa keep-alive HTTP/1.1, dekodowanie wejścia chunked, terminy faz oraz punkty zaczepienia anulowania są zaimplementowane w core.net.weft.connection; w INVENTORY.md nie ma osobnego wiersza zgodności dla tego podmodułu."
 locale: "pl"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/pl/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,20 @@ pracę, gdy klient zamknie połączenie, nasłuch zacznie opróżnianie, upłyni
 termin lub zadziała token anulowania.
 
 Źródło: `core/net/weft/connection.vr`.
+
+## Szybki start {#quick-start}
+
+Utwórz konfigurację HTTP/1.1 dla pojedynczego połączenia ze standardowymi limitami oraz terminami faz:
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## Podsumowanie API {#api-summary}
 

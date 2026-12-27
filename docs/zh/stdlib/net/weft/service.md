@@ -6,13 +6,30 @@ status: unverified
 status_detail: "Service、Permit、Layer、ServiceBuilder、Identity 与 TimeoutLayer 已在 core.net.weft.{service, timeout} 中实现；INVENTORY.md 中暂无独立的逐子模块一致性记录行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "f051096753b574c3"
+canonicalSha256: "37b6c1d04bbb8219"
 slug: "/zh/docs/stdlib/net/weft/service"
 ---
 
 # `core.net.weft.service` 与 `core.net.weft.timeout` {#core-net-weft-service-core-net-weft-timeout}
 
 `core.net.weft.service` 定义了 Weft 的可组合请求处理协议（`Service<Req, Resp>` 与 `Layer<Inner>`）、仿射就绪令牌（`Permit`）以及流式中间件组合器（`ServiceBuilder<S>`）。`core.net.weft.timeout` 基于 `Layer` 构建了单请求截止时间强制执行器（`TimeoutLayer`）。
+
+## 快速开始 {#quick-start}
+
+构造 `Identity`、单请求 `TimeoutLayer` 与 `ServiceBuilder`：
+
+```verum
+mount core.net.weft.service.{Identity, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+
+fn main() {
+    let _id = Identity.new();
+    let _timeout = TimeoutLayer.ms(5_000);
+    let built = ServiceBuilder.new(42).build();
+    assert_eq(built, 42);
+    print(f"weft service ok: {built}");
+}
+```
 
 ## `Service<Req, Resp>` 与仿射 `Permit` {#service-and-affine-permit}
 

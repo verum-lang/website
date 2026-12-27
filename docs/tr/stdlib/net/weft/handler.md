@@ -4,7 +4,7 @@ title: "Handler ve FromRequest çıkarıcıları"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest ve PathParam<T>, QueryParam<T>, BodyBytes, BodyText ile Json<T> dahil yerleşik çıkarıcılar."
 locale: "tr"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "ea404e31524f07fa"
+canonicalSha256: "11c1e43651d6205b"
 slug: "/tr/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest, Handler, Middleware, affine Next, catch_panic, FromRequest ve Json<T> çıkarıcıları core.net.weft.{handler, json_extractor} içinde uygulanmıştır; INVENTORY.md'de alt modül başına özel bir uyumluluk satırı bulunmamaktadır."
@@ -17,6 +17,32 @@ protokollerini ve türlendirilmiş istek çıkarıcılarını tanımlar.
 
 Kaynaklar: `core/net/weft/handler.vr`,
 `core/net/weft/json_extractor.vr`.
+
+## Hızlı başlangıç {#quick-start}
+
+Bellekte bir `WeftRequest` oluşturun ve yüzde kodlaması çözülmüş sorgu parametreleri ile UTF-8 gövde yardımcılarını inceleyin:
+
+```verum
+mount core.net.http.{Headers, Method};
+mount core.net.weft.handler.{WeftRequest};
+
+fn main() {
+    let headers = Headers.new();
+    let body: List<Byte> = b"hello weft".to_list();
+    let req = WeftRequest.new(
+        Method.Post,
+        "/items",
+        Maybe.Some("page=2&q=hello+world"),
+        headers,
+        body,
+    );
+    assert_eq(req.query_param(&"page"), Maybe.Some("2"));
+    assert_eq(req.query_param(&"q"), Maybe.Some("hello world"));
+    assert_eq(req.body_text(), "hello weft");
+    assert_eq(req.body_bytes().len(), 10);
+    print(f"weft handler ok: path={req.path}, body={req.body_text()}\n");
+}
+```
 
 ## `WeftRequest` — sunucu tarafında zenginleştirilmiş istek {#weftrequest-server-side-enriched-request}
 

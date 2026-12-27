@@ -6,7 +6,7 @@ status: unverified
 status_detail: "SpiffeAuthLayer, TrustBundleProvider, Principal, AuthRejection и криптографические валидаторы JWT-SVID и X.509-SVID на чистом Verum (validate_jwt_svid, validate_jwt_svid_at, validate_x509_svid, validate_x509_svid_at) реализованы в core.net.weft.spiffe; отдельная строка соответствия в INVENTORY.md отсутствует."
 locale: "ru"
 canonicalId: "stdlib/net/weft/spiffe"
-canonicalSha256: "fbc0a1db1fd50be6"
+canonicalSha256: "b97439a2c4eb6112"
 slug: "/ru/docs/stdlib/net/weft/spiffe"
 ---
 
@@ -18,6 +18,25 @@ slug: "/ru/docs/stdlib/net/weft/spiffe"
 учётных данных JWT-SVID (`validate_jwt_svid` / `validate_jwt_svid_at`), так и
 для X.509-SVID (`validate_x509_svid` / `validate_x509_svid_at`). Все публичные
 элементы реэкспортируются из зонтичного модуля `core.net.weft`.
+
+## Быстрый старт {#quick-start}
+
+Разберите идентификатор рабочей нагрузки SPIFFE и проверьте варианты `AuthMode` и `AuthRejection`:
+
+```verum
+mount core.net.weft.spiffe.{AuthMode, AuthRejection};
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let mode = AuthMode.Jwt;
+    let rej = AuthRejection.MissingCredential;
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/api/sa/gateway").unwrap();
+    assert(mode is AuthMode.Jwt);
+    assert(rej is AuthRejection.MissingCredential);
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    print(f"weft spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## Базовые типы {#core-types}
 

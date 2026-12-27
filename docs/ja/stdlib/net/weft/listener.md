@@ -6,7 +6,7 @@ status: unverified
 status_detail: "accept ループ、ConnectionRunner、PlainHttp1Runner、2フェーズのドレイン／シャットダウン、および SO_REUSEPORT バインドが core.net.weft.listener に実装されています。完全なネイティブサービングおよびシャットダウンのライフサイクルには別途検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "46a5a28d642f4837"
+canonicalSha256: "0edbf394c64c64dd"
 slug: "/ja/docs/stdlib/net/weft/listener"
 ---
 
@@ -15,6 +15,23 @@ slug: "/ja/docs/stdlib/net/weft/listener"
 リスナーはバインドおよび accept のライフサイクルを管理します。コネクションごとの振る舞いは `ConnectionRunner` プロトコルを通じて差し替え可能であるため、単一の accept ループによってプレーン TCP（`Server<H>`）、TLS 終端（`TlsServer<H>`）、および HTTP/2 クリアテキストアップグレード（`Http2cRunner`）の各バリアントをコード重複なく駆動できます。
 
 ソース: `core/net/weft/listener.vr`。
+
+## クイックスタート {#quick-start}
+
+グレースフルドレインのタイミング、`SO_REUSEPORT`、および IP あたりの同時接続数上限を指定して `ListenerConfig` を構成します：
+
+```verum
+mount core.net.weft.listener.{ListenerConfig};
+
+fn main() {
+    let cfg = ListenerConfig.default()
+        .with_drain_grace_ms(15_000)
+        .with_reuseport(true)
+        .with_per_ip_max(50);
+    assert_eq(cfg.max_connections(), 10_000);
+    print(f"weft listener ok: max_conn={cfg.max_connections()}\n");
+}
+```
 
 ## API サマリー {#api-summary}
 

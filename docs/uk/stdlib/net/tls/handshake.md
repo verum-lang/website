@@ -6,13 +6,27 @@ status: unverified
 status_detail: "Автомат станів рукостискання, кодек повідомлень і модулі відновлення реалізовані в core.net.tls13.handshake; набори core-tests/net/tls13/handshake наразі залишаються неверифікованими в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6b4db6f9771fbff0"
+canonicalSha256: "0eefe8c09ae8918c"
 slug: "/uk/docs/stdlib/net/tls/handshake"
 ---
 
 # Рукостискання TLS 1.3 — RFC 8446 §4 {#tls-1-3-handshake-rfc-8446-4}
 
 `core.net.tls13.handshake` визначає повідомлення, кодеки, хеш транскрипту та автомати станів рукостискання клієнта і сервера TLS 1.3. Клієнт споживає кожне декодоване повідомлення рукостискання через `ClientSm.on_handshake` і повертає наступний стан разом зі значенням `StepOutput` (або `TlsError`).
+
+## Швидкий старт {#quick-start}
+
+Створіть і перевірте запис ідентифікатора попередньо спільного ключа (PSK) TLS 1.3 для відновлення сесії:
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
 
 ## Типізований автомат станів {#typed-state-machine}
 

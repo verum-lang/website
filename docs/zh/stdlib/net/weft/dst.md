@@ -6,13 +6,35 @@ status: unverified
 status_detail: "TestClock、SeededRng、SimNetworkConfig、NetworkEventStream、TaskSchedule、SimConfig 与 WeftSimulator 已在 core.net.weft.dst 中实现；INVENTORY.md 中尚无单独的逐子模块一致性状态行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "3c95734604de3160"
+canonicalSha256: "29491d4bb54a1307"
 slug: "/zh/docs/stdlib/net/weft/dst"
 ---
 
 # `core.net.weft.dst` {#core-net-weft-dst}
 
 `core.net.weft.dst` 提供确定性仿真测试（DST，Deterministic Simulation Testing）构建块，使协议与服务端逻辑能够在可复现的时间、随机性、故障注入以及任务交错调度下接受验证。
+
+## 快速开始 {#quick-start}
+
+推进一个带种子的 `TestClock`，并验证具有相同种子的两个 `SeededRng` 实例会生成完全相同的随机数：
+
+```verum
+mount core.net.weft.dst.{SeededRng, TestClock};
+mount core.time.duration.{Duration};
+
+fn main() {
+    let clk = TestClock.seeded(0x1234abcd_u64);
+    clk.advance(Duration.from_millis(250));
+    assert_eq(clk.now_ns(), 250_000_000);
+
+    let r1 = SeededRng.new(42_u64);
+    let r2 = SeededRng.new(42_u64);
+    let a = r1.next_u64();
+    let b = r2.next_u64();
+    assert_eq(a, b);
+    print(f"weft dst ok: now_ns={clk.now_ns()}, draw={a}\n");
+}
+```
 
 ## 为什么需要 DST {#why-dst}
 

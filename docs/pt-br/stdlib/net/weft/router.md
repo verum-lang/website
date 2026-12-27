@@ -6,13 +6,28 @@ status: unverified
 status_detail: "Roteamento em árvore radix, aninhamento e despacho de fallback estão implementados em core.net.weft.router; não existe nenhuma linha de conformidade dedicada por submódulo em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/pt-br/docs/stdlib/net/weft/router"
 ---
 
 # `core.net.weft.router` {#core-net-weft-router}
 
 `Router` faz a correspondência de requisições HTTP recebidas por método e segmentos de caminho em uma árvore radix. Como `Router` implementa `Handler`, um roteador pode servir como o manipulador raiz de `WeftApp`, ser composto em roteadores pais via `.nest()` ou ser envolvido por middleware via `ServiceBuilder`.
+
+## Início rápido {#quick-start}
+
+Monte um `Router` raiz e aninhe um sub-roteador versionado sob um prefixo de caminho:
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## Padrões de caminho e precedência {#path-patterns-and-precedence}
 

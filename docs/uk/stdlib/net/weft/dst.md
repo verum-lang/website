@@ -6,13 +6,35 @@ status: unverified
 status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig та WeftSimulator реалізовано в core.net.weft.dst; окремого рядка відповідності для цього підмодуля в INVENTORY.md немає."
 locale: "uk"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "3c95734604de3160"
+canonicalSha256: "29491d4bb54a1307"
 slug: "/uk/docs/stdlib/net/weft/dst"
 ---
 
 # `core.net.weft.dst` {#core-net-weft-dst}
 
 `core.net.weft.dst` надає будівельні блоки для детермінованого симуляційного тестування (DST), щоб логіку протоколів і серверів можна було перевіряти за відтворюваного часу, випадковості, ін'єкції збоїв та чергування задач.
+
+## Швидкий старт {#quick-start}
+
+Просуньте ініціалізований початковим значенням `TestClock` і переконайтеся, що два екземпляри `SeededRng` з однаковим початковим значенням генерують ідентичні вибірки:
+
+```verum
+mount core.net.weft.dst.{SeededRng, TestClock};
+mount core.time.duration.{Duration};
+
+fn main() {
+    let clk = TestClock.seeded(0x1234abcd_u64);
+    clk.advance(Duration.from_millis(250));
+    assert_eq(clk.now_ns(), 250_000_000);
+
+    let r1 = SeededRng.new(42_u64);
+    let r2 = SeededRng.new(42_u64);
+    let a = r1.next_u64();
+    let b = r2.next_u64();
+    assert_eq(a, b);
+    print(f"weft dst ok: now_ns={clk.now_ns()}, draw={a}\n");
+}
+```
 
 ## Навіщо DST {#why-dst}
 

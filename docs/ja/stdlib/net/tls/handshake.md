@@ -6,13 +6,27 @@ status: unverified
 status_detail: "ハンドシェイク状態マシン、メッセージコーデック、および再開モジュールは core.net.tls13.handshake に実装されています。core-tests/net/tls13/handshake スイートは現在 INVENTORY.md 上では未検証です。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "6b4db6f9771fbff0"
+canonicalSha256: "0eefe8c09ae8918c"
 slug: "/ja/docs/stdlib/net/tls/handshake"
 ---
 
 # TLS 1.3 ハンドシェイク — RFC 8446 §4 {#tls-1-3-handshake-rfc-8446-4}
 
 `core.net.tls13.handshake` は、TLS 1.3 ハンドシェイクのメッセージ、コーデック、トランスクリプトハッシュ、およびクライアント／サーバー状態マシンを定義します。クライアントはデコードされた各ハンドシェイクメッセージを `ClientSm.on_handshake` を通じて消費し、次の状態と `StepOutput`（または `TlsError`）を返します。
+
+## クイックスタート {#quick-start}
+
+セッション再開用の TLS 1.3 事前共有鍵（PSK）アイデンティティエントリを構築および検証します：
+
+```verum
+mount core.net.tls13.handshake.psk.{PskIdentity};
+
+fn main() {
+    let id = PskIdentity.new(b"ticket-v1".to_list(), 120_u32).unwrap();
+    let _p = id;
+    print("tls13 handshake psk ok\n");
+}
+```
 
 ## 型付き状態マシン {#typed-state-machine}
 

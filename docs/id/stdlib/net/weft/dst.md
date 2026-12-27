@@ -6,7 +6,7 @@ status: unverified
 status_detail: "TestClock, SeededRng, SimNetworkConfig, NetworkEventStream, TaskSchedule, SimConfig, dan WeftSimulator diimplementasikan dalam core.net.weft.dst; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/dst"
-canonicalSha256: "3c95734604de3160"
+canonicalSha256: "29491d4bb54a1307"
 slug: "/id/docs/stdlib/net/weft/dst"
 ---
 
@@ -16,6 +16,28 @@ slug: "/id/docs/stdlib/net/weft/dst"
 (Deterministic Simulation Testing / DST) sehingga logika protokol dan server
 dapat diuji di bawah waktu, keacakan, injeksi kesalahan, dan penyisipan
 (interleaving) tugas yang dapat direproduksi.
+
+## Mulai cepat {#quick-start}
+
+Majukan `TestClock` berbenih dan verifikasi bahwa dua instans `SeededRng` dengan benih yang sama menghasilkan penarikan yang identik:
+
+```verum
+mount core.net.weft.dst.{SeededRng, TestClock};
+mount core.time.duration.{Duration};
+
+fn main() {
+    let clk = TestClock.seeded(0x1234abcd_u64);
+    clk.advance(Duration.from_millis(250));
+    assert_eq(clk.now_ns(), 250_000_000);
+
+    let r1 = SeededRng.new(42_u64);
+    let r2 = SeededRng.new(42_u64);
+    let a = r1.next_u64();
+    let b = r2.next_u64();
+    assert_eq(a, b);
+    print(f"weft dst ok: now_ns={clk.now_ns()}, draw={a}\n");
+}
+```
 
 ## Mengapa DST {#why-dst}
 

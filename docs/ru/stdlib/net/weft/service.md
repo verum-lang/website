@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity и TimeoutLayer реализованы в core.net.weft.{service, timeout}; отдельная строка соответствия для этого подмодуля в INVENTORY.md отсутствует."
 locale: "ru"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "f051096753b574c3"
+canonicalSha256: "37b6c1d04bbb8219"
 slug: "/ru/docs/stdlib/net/weft/service"
 ---
 
@@ -17,6 +17,23 @@ slug: "/ru/docs/stdlib/net/weft/service"
 (`Permit`) и текучий композитор промежуточного ПО (`ServiceBuilder<S>`).
 `core.net.weft.timeout` реализует по-запросный контроль дедлайнов
 (`TimeoutLayer`) поверх `Layer`.
+
+## Быстрый старт {#quick-start}
+
+Создайте `Identity`, по-запросный `TimeoutLayer` и `ServiceBuilder`:
+
+```verum
+mount core.net.weft.service.{Identity, ServiceBuilder};
+mount core.net.weft.timeout.{TimeoutLayer};
+
+fn main() {
+    let _id = Identity.new();
+    let _timeout = TimeoutLayer.ms(5_000);
+    let built = ServiceBuilder.new(42).build();
+    assert_eq(built, 42);
+    print(f"weft service ok: {built}");
+}
+```
 
 ## `Service<Req, Resp>` и аффинный `Permit` {#service-and-affine-permit}
 

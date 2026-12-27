@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Routing su albero radix, annidamento e dispatch di fallback sono implementati in core.net.weft.router; non esiste alcuna riga di conformità dedicata per sottomodulo in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "9b5d8e7286e5fb11"
+canonicalSha256: "03ef01697bf7c18d"
 slug: "/it/docs/stdlib/net/weft/router"
 ---
 
@@ -16,6 +16,21 @@ slug: "/it/docs/stdlib/net/weft/router"
 su un albero radix. Poiché `Router` implementa `Handler`, un router può fungere
 da handler radice di `WeftApp`, essere composto dentro router genitori tramite
 `.nest()`, oppure essere avvolto da middleware tramite `ServiceBuilder`.
+
+## Avvio rapido {#quick-start}
+
+Assemblare un `Router` radice e annidare un sub-router con versione sotto un prefisso di percorso:
+
+```verum
+mount core.net.weft.router.{Router};
+
+fn main() {
+    let api_v1 = Router.new();
+    let app = Router.new().nest("/api/v1", api_v1);
+    let _r = app;
+    print("weft router ok\n");
+}
+```
 
 ## Pattern di percorso e precedenza {#path-patterns-and-precedence}
 

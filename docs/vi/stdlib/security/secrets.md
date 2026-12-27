@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5 (client tích hợp); AwsCredentials dùng chung nằm trong core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol vẫn ở trạng thái chưa xác minh trong bảng kiểm kê, và các client Vault/AWS/GCP đòi hỏi truy cập mạng bất đồng bộ tới điểm cuối trực tiếp hoặc cục bộ."
 locale: "vi"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "456927a1fbf8d382"
+canonicalSha256: "ee3c948fde8d4d03"
 slug: "/vi/docs/stdlib/security/secrets"
 ---
 
@@ -38,6 +38,38 @@ một môi trường thời gian chạy bất đồng bộ đang hoạt động 
 
 :::
 
+
+## Bắt đầu nhanh {#quick-start}
+
+Khởi tạo các tay cầm `SecretReference` có phiên bản và so sánh các giá trị `SecretVersion` và `SecretError` cục bộ mà không cần kết nối tới kho lưu trữ bí mật từ xa:
+
+```verum
+mount core.security.secrets.core_protocol.{SecretReference, SecretVersion, SecretError};
+
+fn main() {
+    let latest = SecretReference.latest("prod/db/password");
+    let v_num = SecretVersion.Number(42_u64);
+    let v_stage = SecretVersion.Stage("AWSCURRENT");
+    let _pinned = SecretReference.at("prod/db/password", v_num.clone());
+    let _staged = SecretReference.at("prod/db/password", v_stage.clone());
+    let _copy = latest.clone();
+
+    assert(v_num == SecretVersion.Number(42_u64));
+    assert(v_num != SecretVersion.Latest);
+    assert(v_stage == SecretVersion.Stage("AWSCURRENT"));
+
+    let label = match v_num {
+        SecretVersion.Latest => "latest",
+        SecretVersion.Number(n) => f"v{n}",
+        SecretVersion.Stage(s) => s,
+    };
+    assert_eq(label, "v42");
+
+    let denied = SecretError.PermissionDenied("iam:GetSecretValue denied");
+    assert(denied == SecretError.PermissionDenied("iam:GetSecretValue denied"));
+    print(f"secrets ok: {label}");
+}
+```
 
 ## Vì sao cần mô-đun secrets? {#why-a-secrets-module}
 

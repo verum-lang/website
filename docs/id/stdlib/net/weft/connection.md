@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Keep-alive HTTP/1.1, dekode masukan chunked, tenggat waktu, dan hook pembatalan telah diimplementasikan di core.net.weft.connection; tidak ada baris kesesuaian khusus per submodul di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "f72c83905934d27d"
+canonicalSha256: "563a743d1d512982"
 slug: "/id/docs/stdlib/net/weft/connection"
 ---
 
@@ -19,6 +19,20 @@ menutup, listener melakukan pengurasan, tenggat waktu habis, atau token pembatal
 terpicu.
 
 Sumber: `core/net/weft/connection.vr`.
+
+## Mulai cepat {#quick-start}
+
+Buat konfigurasi HTTP/1.1 per koneksi menggunakan batas standar dan tenggat waktu fase:
+
+```verum
+mount core.net.weft.connection.{ConnectionConfig};
+
+fn main() {
+    let cfg = ConnectionConfig.default();
+    let _c = cfg;
+    print("weft connection config ok\n");
+}
+```
 
 ## Ringkasan API {#api-summary}
 
