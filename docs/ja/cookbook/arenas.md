@@ -3,7 +3,7 @@ title: パーサー木のためのアリーナ
 description: 一括確保・一括解放により、リクエストスコープの処理でオブジェクト単位の CBGR をバイパスします。
 locale: "ja"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/ja/docs/cookbook/arenas"
 ---
 
@@ -21,6 +21,28 @@ slug: "/ja/docs/cookbook/arenas"
 - 明確に定義された「バッチ単位のライフタイム」を持つあらゆるデータ。
 
 ---
+
+## クイックスタート {#quick-start}
+
+拡張可能な `GenerationalArena` からバイト列を確保し、ポインタの所有権と確保回数を確認した上で、`reset()` によってバッチ全体を O(1) で無効化し、`destroy()` で背後にあるバッファを解放します：
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

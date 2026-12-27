@@ -3,7 +3,7 @@ title: "Arènes pour arbres syntaxiques"
 description: "Allouer en masse, libérer en masse. Contourner le CBGR par objet pour les traitements liés à une requête."
 locale: "fr"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/fr/docs/cookbook/arenas"
 ---
 
@@ -25,6 +25,30 @@ ne se produit automatiquement lorsqu'une liaison sort de portée.
 - Tout ce qui possède une « durée de vie par lot » bien définie.
 
 ---
+
+## Démarrage rapide {#quick-start}
+
+Allouez des octets depuis une `GenerationalArena` extensible, confirmez la
+possession du pointeur et le nombre d'allocations, invalidez tout le lot en
+O(1) via `reset()`, puis libérez les tampons sous-jacents avec `destroy()` :
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

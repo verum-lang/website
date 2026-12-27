@@ -3,7 +3,7 @@ title: "內部可變性"
 description: "透過不可變參考進行修改 — Cell、RefCell、OnceCell、LazyCell、原子型別、Mutex、RwLock、OnceLock。"
 locale: "zh-tw"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "cc8054ff6ce213c4"
+canonicalSha256: "9e990ef99d57eeb6"
 slug: "/zh-tw/docs/cookbook/interior-mutability"
 ---
 
@@ -12,6 +12,51 @@ slug: "/zh-tw/docs/cookbook/interior-mutability"
 有時你需要透過 `&T` 來進行修改 — 例如快取、延遲初始化、參考計數、記憶化（memoisation），以及偶爾出現的可變共享狀態。Verum 為每種情境都提供了對應的 cell 容器。
 
 經驗法則是：**優先使用一般所有權；僅在無法使用時才採用 cell**。內部可變性是一種選擇性跳脫常規不可變規則的機制，而每一次跳脫都會增加認知與執行期成本。
+
+## 快速入門 {#quick-start}
+
+結合用於無鎖計數器的 `AtomicInt`、用於受保護更新的 `Mutex<T>`，以及用於單次寫入組態的 `OnceLock<T>`，透過 `&self` 修改共享狀態：
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+mount core.sync.mutex.{Mutex};
+mount core.sync.once.{OnceLock};
+
+type MetricsState is {
+    requests: AtomicInt,
+    active: Mutex<Int>,
+    env: OnceLock<Text>,
+};
+
+implement MetricsState {
+    fn new() -> MetricsState {
+        MetricsState {
+            requests: AtomicInt.new(0),
+            active: Mutex.new(0),
+            env: OnceLock.new(),
+        }
+    }
+
+    fn record_hit(&self) {
+        self.requests.fetch_add(1, MemoryOrdering.SeqCst);
+        let mut guard = self.active.lock().unwrap();
+        *guard += 1;
+    }
+}
+
+fn main() {
+    let state = MetricsState.new();
+    assert(state.env.set("production").is_ok());
+    assert(state.env.set("staging").is_err());
+
+    state.record_hit();
+    state.record_hit();
+    assert_eq(state.requests.load(MemoryOrdering.SeqCst), 2);
+    assert_eq(*state.active.lock().unwrap(), 2);
+    assert_eq(*state.env.get().unwrap(), "production");
+    print(f"interior ok: env={*state.env.get().unwrap()}, reqs={state.requests.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## 決策矩陣 {#decision-matrix}
 

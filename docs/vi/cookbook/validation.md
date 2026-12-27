@@ -3,13 +3,58 @@ title: Xác thực đầu vào bằng kiểu tinh chỉnh
 description: "Biến việc xác thực thành một phần của kiểu — thay vì một mớ if/else rải rác."
 locale: "vi"
 canonicalId: "cookbook/validation"
-canonicalSha256: "f297a39e96d4e0fd"
+canonicalSha256: "34e84b2e176d8b56"
 slug: "/vi/docs/cookbook/validation"
 ---
 
 # Xác thực đầu vào bằng kiểu tinh chỉnh {#validate-input-with-refinement-types}
 
 Xác thực đầu vào là nơi điển hình khiến chương trình tích tụ đầy nhiễu loạn dạng `if some_check(x) { return Error; }`. Kiểu tinh chỉnh và kiểu newtype đã xác thực sẽ gói gọn bất biến ngay trong chính kiểu đó, một lần duy nhất.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kết hợp kiểu newtype đã xác thực (`Email`), kiểm tra ranh giới kiểu ứng dụng
+`Validated` và kiểu vô hướng tinh chỉnh (`Age`) trong một ví dụ tự hoàn chỉnh có
+thể chạy được:
+
+```verum
+mount core.base.result.{Validated};
+
+type Age is Int { 0 <= self && self <= 150 };
+type Email is (Text);
+
+fn parse_email(raw: Text) -> Result<Email, Text> {
+    if raw.contains(&"@") && raw.len() >= 3 {
+        Result.Ok(Email(raw))
+    } else {
+        Result.Err("invalid email")
+    }
+}
+
+fn check_age_bounds(n: Int) -> Validated<Text, Int> {
+    if 0 <= n && n <= 150 {
+        Validated.Valid(n)
+    } else {
+        Validated.Invalid(List.from(["age must be in 0..=150"]))
+    }
+}
+
+fn years_to_century(age: Age) -> Int {
+    100 - age
+}
+
+fn main() {
+    let email = parse_email("ada@verum-lang.org").unwrap();
+    assert_eq(email.0, "ada@verum-lang.org");
+    assert(parse_email("invalid").is_err());
+
+    let valid_age: Age = 32;
+    assert_eq(years_to_century(valid_age), 68);
+    assert(check_age_bounds(32).is_valid());
+    assert(check_age_bounds(200).is_invalid());
+    print(f"validation ok: {email.0}, remaining={years_to_century(valid_age)}");
+}
+```
 
 ### Vấn đề thường gặp {#the-usual-problem}
 

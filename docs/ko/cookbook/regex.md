@@ -3,7 +3,7 @@ title: 정규 표현식 매칭
 description: "core.text.regex를 활용한 정규 표현식 — 매칭, 검색, 캡처, 치환, 분할 및 지원 문법."
 locale: "ko"
 canonicalId: "cookbook/regex"
-canonicalSha256: "27236072e3804793"
+canonicalSha256: "d6dddd2a6f34073d"
 slug: "/ko/docs/cookbook/regex"
 ---
 
@@ -36,6 +36,25 @@ fn check_email(input: Text) {
 
 태그 리터럴의 어휘 문법은 [language/tagged-literals](/ko/docs/language/tagged-literals#pattern-matching)를 참고하시기 바랍니다.
 :::
+
+## 빠른 시작 {#quick-start}
+
+`Regex.new`로 정규 표현식을 컴파일하고 입력 문자열에 대해 매칭 여부를 검사합니다:
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
 
 ## 기본 매칭 {#basic-match}
 

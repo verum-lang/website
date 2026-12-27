@@ -3,7 +3,7 @@ title: Arena untuk pohon pengurai
 description: Alokasi massal, pembebasan massal. Lewati CBGR per objek untuk pekerjaan berlingkup permintaan.
 locale: "id"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/id/docs/cookbook/arenas"
 ---
 
@@ -26,6 +26,30 @@ Keduanya tidak terjadi secara otomatis saat suatu ikatan keluar dari cakupan.
 - Apa pun dengan "masa hidup batch" yang terdefinisi dengan jelas.
 
 ---
+
+## Mulai cepat {#quick-start}
+
+Alokasikan byte dari `GenerationalArena` yang dapat tumbuh, pastikan
+kepemilikan penunjuk dan jumlah alokasi, batalkan seluruh batch dalam O(1)
+melalui `reset()`, dan lepaskan penyangga yang mendasarinya dengan `destroy()`:
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

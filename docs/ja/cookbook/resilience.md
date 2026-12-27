@@ -3,7 +3,7 @@ title: "タイムアウト、リトライ、サーキットブレーカー、バ
 description: "不安定なリモートサービスに対して優雅に失敗処理を行うためのパターン — タイムアウト、指数バックオフ、サーキットブレーカー、バルクヘッド、および有界なキー単位レートリミッター。"
 locale: "ja"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3ca54bb2e2a6eb4a"
+canonicalSha256: "3e81a83a6ea23324"
 slug: "/ja/docs/cookbook/resilience"
 ---
 
@@ -18,6 +18,29 @@ slug: "/ja/docs/cookbook/resilience"
 - **レートリミッター（Rate limiter）** — 送信リクエストやクライアント単位のリクエスト頻度に上限を設けます。
 
 このページでは、各プリミティブを個別に示したあと、それらを多層に積み重ねる方法を説明します。
+
+## クイックスタート {#quick-start}
+
+外部ネットワークへの依存なしで、Verum 組み込みのバックプレッシャーおよび適応的並行性レイヤーを直接試します：
+
+```verum
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(50, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
+
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    print(f"resilience ok: limit={vegas.current_limit()}, retry_after={shed.retry_after_seconds}");
+}
+```
 
 ## 共有 HTTP シームとエラー型 {#shared-http-seam-and-error-type}
 

@@ -4,7 +4,7 @@ title: "Wyprowadzane implementacje protokołów"
 description: "Generowanie sprawdzanych implementacji Clone, równości, haszowania, porządkowania, wartości domyślnych oraz typowanych wierszy baz danych na podstawie pól typu Verum."
 locale: "pl"
 canonicalId: "language/meta/derives"
-canonicalSha256: "cd7b2aed8aaacfbd"
+canonicalSha256: "cf9dcaa55c052053"
 slug: "/pl/docs/language/meta/derives"
 ---
 
@@ -26,6 +26,29 @@ mogą wymagać tych ograniczeń protokołów w swoich sygnaturach.
 | `@derive(Default)` | Niepusty rekord projektowy | Konstruuje rekord, wywołując `Default.default()` typu każdego pola. |
 | `@derive(TypedRow)` / `@derive(MysqlTypedRow)` | Rekord wiersza bazy danych | Generuje typowane implementacje dekodowania wierszy SQL dla wierszy wynikowych PostgreSQL/SQLite lub MySQL. |
 
+## Szybki start {#quick-start}
+
+Wyprowadź `Clone`, `PartialEq` oraz `Eq` dla rekordu generycznego, połącz
+`@clone(copy)` z polem o typie uściślającym i przekaż rekord do funkcji
+generycznej ograniczonej przez `T: Clone`:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type Sample<T> is { @clone(copy) sequence: Int { >= 1 }, value: T };
+
+fn copy_sample<T: Clone>(sample: &Sample<T>) -> Sample<T> {
+    sample.clone()
+}
+
+fn main() {
+    let original = Sample { sequence: 1, value: "ready" };
+    let copied = copy_sample(&original);
+    assert(original == copied);
+    assert_eq(copied.sequence, 1);
+    print(f"derives ok: seq={copied.sequence}");
+}
+```
+
 ## Clone {#clone}
 
 Wygenerowana metoda pożycza źródło. Dla każdego zwykłego pola wywołuje implementację
@@ -38,19 +61,11 @@ Nośnik pola musi implementować `Copy`. W przypadku pola z typem uściślający
 kompilator odczytuje pierwotną wartość w jej pełnym zadeklarowanym typie, zachowując
 jej predykat. Wywołanie `clone` dowolnego nośnika nie dałoby takiej gwarancji.
 
-```verum
-@derive(Clone)
-type Sample<T> is { @clone(copy) sequence: Int { >= 1 }, value: T };
-
-fn copy_sample<T: Clone>(sample: &Sample<T>) -> Sample<T> {
-    sample.clone()
-}
-```
-
-Tutaj `sequence` jest kopiowane bez zmian, a `value` korzysta z własnej implementacji
-`Clone`. Wywołujący używający `Sample<T>` musi dostarczyć dowód dla `T: Clone`.
-Nadanie typowi wrodzonej metody o nazwie `clone` dostarcza wyłącznie tę metodę;
-ograniczenia protokołów wymagają implementacji protokołu.
+W powyższym przykładzie `Sample<T>` pole `sequence` jest kopiowane bez zmian,
+a `value` korzysta z własnej implementacji `Clone`. Wywołujący używający
+`Sample<T>` musi dostarczyć dowód dla `T: Clone`. Nadanie typowi wrodzonej metody
+o nazwie `clone` dostarcza wyłącznie tę metodę; ograniczenia protokołów wymagają
+implementacji protokołu.
 
 Użyj ręcznego bloku `implement Clone for T`, gdy kopiowanie zależy od niezmiennika
 obejmującego wiele pól lub gdy pole wymaga operacji specyficznej dla dziedziny w celu
@@ -64,10 +79,19 @@ Użyj `PartialEq` dla relacji dopuszczającej wartości niezwrotne (takie jak
 zmiennoprzecinkowe `NaN`). Wybierz `Eq` wyłącznie wtedy, gdy każdy przechowywany
 składnik wspiera równość zwrotną.
 
+```verum
+@derive(PartialEq, Eq, Hash)
+type EndpointKey is {
+    host: Text,
+    port: Int,
+};
+```
+
 Definiując równość lub haszowanie ręcznie dla klucza, upewnij się, że równe klucze
-przekazują identyczne dane do funkcji haszującej. W przypadku wyprowadzanego typu
-sumarycznego wyróżnik aktywnego wariantu uczestniczy zarówno w równości, jak i w
-haszowaniu.
+przekazują identyczne dane do funkcji haszującej (`a == b` implikuje identyczne
+dane wejściowe funkcji haszującej). W przypadku wyprowadzanego typu sumarycznego
+wyróżnik aktywnego wariantu uczestniczy zarówno w równości, jak i w haszowaniu,
+dzięki czemu różne warianty nigdy nie kolidują przez przypadek.
 
 ## Porządkowanie i wartości domyślne {#ordering-and-defaults}
 
@@ -75,10 +99,29 @@ W kompilacjach projektowych kompilator generuje `Ord` i `Default` dla niepustych
 rekordów:
 
 - Wyprowadzane `Ord` łączy wywołania `self.<field>.cmp(&other.<field>)` za pomocą
-  `Ordering.then` w kolejności deklaracji. Biblioteka standardowa dostarcza
-  `PartialOrd` poprzez implementację blankietową `implement<T: Ord> PartialOrd for T`.
+  `Ordering.then` w kolejności deklaracji. Ponieważ kolejność pól określa priorytet
+  sortowania, umieść najważniejszy klucz porównania jako pierwszy. Biblioteka
+  standardowa dostarcza `PartialOrd` poprzez implementację blankietową
+  `implement<T: Ord> PartialOrd for T`.
 - Wyprowadzane `Default` konstruuje rekord, wywołując `<FieldType>.default()` dla
   każdego pola.
+
+```verum
+@derive(PartialEq, Eq, Ord, Default)
+type PriorityItem is {
+    rank: Int,
+    label: Text,
+};
+```
+
+## Wybór między implementacjami wyprowadzanymi a ręcznymi {#choosing-derived-vs-manual}
+
+| Sytuacja | Zalecane podejście |
+| --- | --- |
+| Każde pole uczestniczy na równi w klonowaniu, równości, haszowaniu lub porządkowaniu | Użyj `@derive(...)`, aby uniknąć kodu szablonowego i zachować spójność przy zmianach pól. |
+| Typ przechowuje buforowane metadane wyprowadzone (np. wstępnie obliczony skrót lub znacznik czasu), które nie powinny wpływać na równość | Napisz ręczne bloki `implement PartialEq`, `Eq` oraz `Hash`, aby spójnie wykluczyć buforowane pola. |
+| Rekord ma uściślenie obejmujące wiele pól lub niestandardową kanoniczną wartość domyślną (np. niezerową pojemność lub port) | Napisz ręczny blok `implement Default`, aby wartość domyślna spełniała każdy niezmiennik. |
+| Typ wymaga formatowania czytelnego dla człowieka lub diagnostycznego (`Display`, `Debug`) albo serializacji na potrzeby przesyłu | Napisz jawne bloki `implement Display` / `implement Debug`, zamiast polegać na `@derive`. |
 
 ## Niewspierane wyprowadzenia {#unsupported-derives}
 
@@ -89,3 +132,9 @@ oraz protokoły bez zwykłego generatora źródłowego (takie jak `Copy`, `Debug
 dostarczyć jawny blok `implement Proto for T`. Zobacz
 [rejestr atrybutów](/pl/docs/reference/attribute-registry#derive), aby zapoznać się
 z pełną tabelą wyprowadzeń.
+
+## Zobacz także {#see-also}
+
+- [Protokoły](/pl/docs/language/protocols) — pisanie ręcznych implementacji protokołów i implementacji blankietowych.
+- [Model pamięci i głębokość kopiowania](/pl/docs/language/memory-model#copy-depth) — reguły kopiowania wartości przy przypisaniu i pamięci posiadanej na własność.
+- [Rejestr atrybutów](/pl/docs/reference/attribute-registry#derive) — pełna dokumentacja kompilatora dla `@derive` oraz `@clone(copy)`.

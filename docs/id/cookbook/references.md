@@ -3,7 +3,7 @@ title: "Kapan menggunakan &checked T vs &T vs &unsafe T"
 description: Tiga tingkat referensi, satu keputusan.
 locale: "id"
 canonicalId: "cookbook/references"
-canonicalSha256: "409301005e4a7641"
+canonicalSha256: "2f0e16130080d67c"
 slug: "/id/docs/cookbook/references"
 ---
 
@@ -30,6 +30,33 @@ slug: "/id/docs/cookbook/references"
 
 `&T`. Pada **1,2–1,7 ns** (jauh di bawah target 15 ns), pemeriksaan tersebut
 tak terasa di hampir seluruh kode.
+
+## Mulai cepat {#quick-start}
+
+Gunakan referensi bawaan `&T` untuk API biasa dan `&checked T` eksplisit saat
+Anda menginginkan verifikasi pelolosan waktu kompilasi tanpa overhead:
+
+```verum
+type Rect2D is { width: Float, height: Float };
+
+fn area(r: &Rect2D) -> Float {
+    r.width * r.height
+}
+
+fn dot3(a: &checked [Float; 3], b: &checked [Float; 3]) -> Float {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn main() {
+    let rect = Rect2D { width: 4.0, height: 5.0 };
+    assert_eq(area(&rect), 20.0);
+
+    let u = [1.0, 2.0, 3.0];
+    let v = [4.0, 5.0, 6.0];
+    assert_eq(dot3(&checked u, &checked v), 32.0);
+    print(f"references ok: area={area(&rect)}");
+}
+```
 
 ## Perbandingan tiga tingkat {#three-tier-comparison}
 

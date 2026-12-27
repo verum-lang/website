@@ -3,7 +3,7 @@ title: Wzorce typów uściślających, których naprawdę użyjesz
 description: Modelowanie dziedziny za pomocą typów uściślających — typowe idiomy i ich kompromisy.
 locale: "pl"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b9feb4212c481c71"
+canonicalSha256: "b2c5f61abf7c5ecb"
 slug: "/pl/docs/cookbook/refinements"
 ---
 
@@ -18,6 +18,30 @@ chyba że uściślenie jest walidowane na dynamicznej granicy systemu
 Składnię i szczegóły formalne opisano w
 [language/refinement-types](/pl/docs/language/refinement-types). Niniejsza
 strona to przegląd praktycznych receptur.
+
+## Szybki start {#quick-start}
+
+Zdefiniuj ograniczone aliasy domenowe (`Port`, `Percentage`) oraz uściślony
+predykat parametru sprawdzany bezpośrednio przez system typów:
+
+```verum
+type Port is Int { 1 <= self && self <= 65535 };
+type Percentage is Float { 0.0 <= self && self <= 100.0 };
+
+fn double_pos(n: Int { self > 0 }) -> Int {
+    n * 2
+}
+
+fn main() {
+    let port: Port = 8080;
+    let pct: Percentage = 99.5;
+    let doubled = double_pos(21);
+    assert_eq(port, 8080);
+    assert(pct > 99.0);
+    assert_eq(doubled, 42);
+    print(f"refinements ok: port={port}, doubled={doubled}");
+}
+```
 
 ## Wybór formy uściślenia {#choosing-a-refinement-form}
 

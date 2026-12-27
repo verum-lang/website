@@ -15,6 +15,30 @@ Five primitives compose for robust clients and services:
 
 This page shows each primitive individually and then stacks them together.
 
+## Quick Start {#quick-start}
+
+Exercise Verum's built-in backpressure and adaptive-concurrency layers directly
+without external network dependencies:
+
+```verum
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(50, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
+
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    print(f"resilience ok: limit={vegas.current_limit()}, retry_after={shed.retry_after_seconds}");
+}
+```
+
 ## Shared HTTP seam and error type
 
 `core.context.standard` does not ship a global `Http` context; applications

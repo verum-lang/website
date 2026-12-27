@@ -3,7 +3,7 @@ title: "내부 가변성"
 description: "불변 참조를 통한 변경 — Cell, RefCell, OnceCell, LazyCell, Atomics, Mutex, RwLock, OnceLock."
 locale: "ko"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "cc8054ff6ce213c4"
+canonicalSha256: "9e990ef99d57eeb6"
 slug: "/ko/docs/cookbook/interior-mutability"
 ---
 
@@ -12,6 +12,51 @@ slug: "/ko/docs/cookbook/interior-mutability"
 캐시, 지연 초기화, 참조 카운팅, 메모이제이션, 그리고 간헐적인 가변 공유 상태처럼 `&T`를 통해 값을 변경해야 할 때가 있습니다. Verum은 모든 시나리오에 맞는 셀(cell) 타입을 제공합니다.
 
 기본 원칙은 **일반 소유권을 우선 사용하고, 불가능할 때만 셀을 사용하는 것**입니다. 내부 가변성은 일반적인 불변성 규칙에서 명시적으로 벗어나는 선택지이며, 이러한 예외를 사용할 때마다 인지적 비용과 런타임 비용이 추가됩니다.
+
+## 빠른 시작 {#quick-start}
+
+락프리(lock-free) 카운터용 `AtomicInt`, 보호된 갱신용 `Mutex<T>`, 그리고 단 한 번만 쓰는 설정용 `OnceLock<T>`를 조합하여 `&self`를 통해 공유 상태를 변경합니다:
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+mount core.sync.mutex.{Mutex};
+mount core.sync.once.{OnceLock};
+
+type MetricsState is {
+    requests: AtomicInt,
+    active: Mutex<Int>,
+    env: OnceLock<Text>,
+};
+
+implement MetricsState {
+    fn new() -> MetricsState {
+        MetricsState {
+            requests: AtomicInt.new(0),
+            active: Mutex.new(0),
+            env: OnceLock.new(),
+        }
+    }
+
+    fn record_hit(&self) {
+        self.requests.fetch_add(1, MemoryOrdering.SeqCst);
+        let mut guard = self.active.lock().unwrap();
+        *guard += 1;
+    }
+}
+
+fn main() {
+    let state = MetricsState.new();
+    assert(state.env.set("production").is_ok());
+    assert(state.env.set("staging").is_err());
+
+    state.record_hit();
+    state.record_hit();
+    assert_eq(state.requests.load(MemoryOrdering.SeqCst), 2);
+    assert_eq(*state.active.lock().unwrap(), 2);
+    assert_eq(*state.env.get().unwrap(), "production");
+    print(f"interior ok: env={*state.env.get().unwrap()}, reqs={state.requests.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## 선택 기준표 {#decision-matrix}
 

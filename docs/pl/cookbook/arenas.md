@@ -3,7 +3,7 @@ title: "Areny dla drzew parsera"
 description: "Alokacja zbiorcza, zwalnianie zbiorcze. Omijaj narzut CBGR na pojedynczy obiekt przy pracy w zakresie żądania."
 locale: "pl"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/pl/docs/cookbook/arenas"
 ---
 
@@ -21,6 +21,30 @@ Arena alokuje w czasie O(1) przez przesuwanie wskaźnika (bump-pointer), nigdy n
 - Wszystko, co ma dobrze zdefiniowany „wsadowy czas życia”.
 
 ---
+
+## Szybki start {#quick-start}
+
+Alokuj bajty z rosnącej areny `GenerationalArena`, potwierdź własność
+wskaźnika oraz liczbę alokacji, unieważnij całą partię w czasie O(1) za
+pomocą `reset()` i zwolnij bufory bazowe wywołaniem `destroy()`:
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

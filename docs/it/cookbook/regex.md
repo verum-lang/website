@@ -3,7 +3,7 @@ title: Corrispondenza con espressioni regolari
 description: "Espressioni regolari con core.text.regex — match, find, captures, replace, split e sintassi supportata."
 locale: "it"
 canonicalId: "cookbook/regex"
-canonicalSha256: "27236072e3804793"
+canonicalSha256: "d6dddd2a6f34073d"
 slug: "/it/docs/cookbook/regex"
 ---
 
@@ -44,6 +44,26 @@ fn check_email(input: Text) {
 Per la grammatica lessicale dei letterali etichettati, vedi
 [language/tagged-literals](/it/docs/language/tagged-literals#pattern-matching).
 :::
+
+## Avvio rapido {#quick-start}
+
+Compila espressioni regolari con `Regex.new` e verifica le corrispondenze sulle
+stringhe di input:
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
 
 ## Corrispondenza di base {#basic-match}
 

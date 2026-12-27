@@ -3,7 +3,7 @@ title: "用於剖析樹的 Arena 配置器"
 description: "批次配置、批次釋放。針對請求生命週期的工作，略過逐物件的 CBGR 檢查。"
 locale: "zh-tw"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/zh-tw/docs/cookbook/arenas"
 ---
 
@@ -21,6 +21,28 @@ Arena 透過推進指標（bump-pointer）以 O(1) 時間完成記憶體配置�
 - 任何具備明確「批次生命週期」的工作。
 
 ---
+
+## 快速入門 {#quick-start}
+
+從可成長的 `GenerationalArena` 配置位元組、確認指標所有權與配置次數、透過 `reset()` 在 O(1) 時間內使整批配置失效，並以 `destroy()` 釋放底層緩衝區：
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

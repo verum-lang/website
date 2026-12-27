@@ -3,7 +3,7 @@ title: 用于解析树的 Arena 分配器
 description: 批量分配、批量释放。针对请求作用域的工作绕过逐对象的 CBGR 检查。
 locale: "zh"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/zh/docs/cookbook/arenas"
 ---
 
@@ -21,6 +21,28 @@ Arena 通过碰撞指针前移实现 O(1) 分配，绝不单独释放单个元�
 - 任何具有明确“批次生命周期”的场景。
 
 ---
+
+## 快速开始 {#quick-start}
+
+从可扩容的 `GenerationalArena` 中分配字节，确认指针归属与分配次数，通过 `reset()` 在 O(1) 时间内使整批对象失效，并使用 `destroy()` 释放底层缓冲区：
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

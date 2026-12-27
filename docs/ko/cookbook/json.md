@@ -3,7 +3,7 @@ title: JSON 파싱 및 검증
 description: 런타임 텍스트를 JsonValue로 파싱하고, 애플리케이션 필드를 검증하며, JSON 출력을 생성합니다.
 locale: "ko"
 canonicalId: "cookbook/json"
-canonicalSha256: "d5988b52ec5fe3f0"
+canonicalSha256: "bfc9486a0adf8294"
 slug: "/ko/docs/cookbook/json"
 ---
 
@@ -12,6 +12,26 @@ slug: "/ko/docs/cookbook/json"
 `core.encoding.json`은 런타임 텍스트를 null, 불리언, 숫자, 문자열, 배열, 객체로 이루어진 명시적 트리인 `JsonValue`로 파싱합니다. 필요한 필드를 직접 확인하여 이 트리를 애플리케이션 레코드로 디코딩하십시오.
 
 `parse`와 `parse_strict`는 제네릭 역직렬화기(deserializer)가 아닙니다. 타입 매개변수를 받지 않으며, 타입 애노테이션만으로 레코드를 반환하지도 않습니다. `Serialize`와 `Deserialize` 프로토콜은 별도의 직렬화 인터페이스를 정의하며, 이를 파생(`derive`)하더라도 `json.parse(&text)`가 레코드 변환으로 바뀌지는 않습니다.
+
+## 빠른 시작 {#quick-start}
+
+바이트 크기 제한을 두고 JSON을 엄격하게 파싱한 뒤, `stringify`로 왕복 직렬화를 확인하고 중복 객체 키가 거부되는지 검증합니다:
+
+```verum
+mount core.encoding.json.{parse_strict, stringify};
+
+fn main() {
+    let raw = "{\"host\": \"127.0.0.1\", \"port\": 8080}";
+    let parsed = parse_strict(&raw, 64 * 1024).unwrap();
+    let compact = stringify(&parsed);
+    assert(compact.contains(&"8080"));
+
+    // Duplicate keys are rejected by parse_strict
+    let dup = "{\"k\": 1, \"k\": 2}";
+    assert(parse_strict(&dup, 64 * 1024).is_err());
+    print(f"json ok: {compact}");
+}
+```
 
 ## 문서 파싱하기 {#parse-a-document}
 

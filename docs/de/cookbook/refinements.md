@@ -3,7 +3,7 @@ title: "Verfeinerungsmuster für die Praxis"
 description: "Domänenmodellierung mit Verfeinerungstypen – gängige Idiome und ihre Kompromisse."
 locale: "de"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b9feb4212c481c71"
+canonicalSha256: "b2c5f61abf7c5ecb"
 slug: "/de/docs/cookbook/refinements"
 ---
 
@@ -18,6 +18,30 @@ Verfeinerung nicht an einer dynamischen Grenze validiert wird
 Für Grammatik und formale Details siehe
 [language/refinement-types](/de/docs/language/refinement-types). Diese
 Seite ist die Rezeptsammlung.
+
+## Schnellstart {#quick-start}
+
+Definieren Sie begrenzte Domänen-Aliase (`Port`, `Percentage`) sowie ein
+verfeinertes Parameterprädikat, das direkt vom Typsystem geprüft wird:
+
+```verum
+type Port is Int { 1 <= self && self <= 65535 };
+type Percentage is Float { 0.0 <= self && self <= 100.0 };
+
+fn double_pos(n: Int { self > 0 }) -> Int {
+    n * 2
+}
+
+fn main() {
+    let port: Port = 8080;
+    let pct: Percentage = 99.5;
+    let doubled = double_pos(21);
+    assert_eq(port, 8080);
+    assert(pct > 99.0);
+    assert_eq(doubled, 42);
+    print(f"refinements ok: port={port}, doubled={doubled}");
+}
+```
 
 ## Die passende Verfeinerungsform wählen {#choosing-a-refinement-form}
 

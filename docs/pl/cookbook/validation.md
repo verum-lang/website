@@ -3,7 +3,7 @@ title: Walidacja danych wejściowych za pomocą typów uściślających
 description: "Uczyń walidację częścią typu — zamiast rozproszonego zbioru instrukcji if/else."
 locale: "pl"
 canonicalId: "cookbook/validation"
-canonicalSha256: "f297a39e96d4e0fd"
+canonicalSha256: "34e84b2e176d8b56"
 slug: "/pl/docs/cookbook/validation"
 ---
 
@@ -13,6 +13,51 @@ Walidacja danych wejściowych to typowe miejsce, w którym programy
 obrastają szumem w rodzaju `if some_check(x) { return Error; }`. Typy
 uściślające i zwalidowane nowe typy (newtypes) zapisują niezmiennik
 bezpośrednio w samym typie — raz i na stałe.
+
+## Szybki start {#quick-start}
+
+Połącz zwalidowany nowy typ (`Email`), aplikatywną kontrolę graniczną
+`Validated` oraz skalar z uściśleniem (`Age`) w samodzielnym, uruchamialnym
+przykładzie:
+
+```verum
+mount core.base.result.{Validated};
+
+type Age is Int { 0 <= self && self <= 150 };
+type Email is (Text);
+
+fn parse_email(raw: Text) -> Result<Email, Text> {
+    if raw.contains(&"@") && raw.len() >= 3 {
+        Result.Ok(Email(raw))
+    } else {
+        Result.Err("invalid email")
+    }
+}
+
+fn check_age_bounds(n: Int) -> Validated<Text, Int> {
+    if 0 <= n && n <= 150 {
+        Validated.Valid(n)
+    } else {
+        Validated.Invalid(List.from(["age must be in 0..=150"]))
+    }
+}
+
+fn years_to_century(age: Age) -> Int {
+    100 - age
+}
+
+fn main() {
+    let email = parse_email("ada@verum-lang.org").unwrap();
+    assert_eq(email.0, "ada@verum-lang.org");
+    assert(parse_email("invalid").is_err());
+
+    let valid_age: Age = 32;
+    assert_eq(years_to_century(valid_age), 68);
+    assert(check_age_bounds(32).is_valid());
+    assert(check_age_bounds(200).is_invalid());
+    print(f"validation ok: {email.0}, remaining={years_to_century(valid_age)}");
+}
+```
 
 ### Zwykły problem {#the-usual-problem}
 

@@ -3,7 +3,7 @@ title: 實用的精化型別模式
 description: 使用精化型別進行領域建模 — 常見慣用寫法與其權衡取捨。
 locale: "zh-tw"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b9feb4212c481c71"
+canonicalSha256: "b2c5f61abf7c5ecb"
 slug: "/zh-tw/docs/cookbook/refinements"
 ---
 
@@ -12,6 +12,29 @@ slug: "/zh-tw/docs/cookbook/refinements"
 精化型別（Refinement types）會將述詞（predicate）附加到型別上：該精化型別的每一個值都必須滿足該述詞。形式化驗證引擎會在編譯期進行檢查；除非精化約束是在動態邊界（例如反序列化、FFI）進行驗證，否則不會產生任何執行期成本。
 
 關於語法與形式化細節，請參閱 [language/refinement-types](/zh-tw/docs/language/refinement-types)。本頁則是實務配方清單。
+
+## 快速入門 {#quick-start}
+
+定義有界的領域型別別名（`Port`、`Percentage`），以及由型別系統直接檢查的精化參數述詞：
+
+```verum
+type Port is Int { 1 <= self && self <= 65535 };
+type Percentage is Float { 0.0 <= self && self <= 100.0 };
+
+fn double_pos(n: Int { self > 0 }) -> Int {
+    n * 2
+}
+
+fn main() {
+    let port: Port = 8080;
+    let pct: Percentage = 99.5;
+    let doubled = double_pos(21);
+    assert_eq(port, 8080);
+    assert(pct > 99.0);
+    assert_eq(doubled, 42);
+    print(f"refinements ok: port={port}, doubled={doubled}");
+}
+```
 
 ## 選擇精化形式 {#choosing-a-refinement-form}
 

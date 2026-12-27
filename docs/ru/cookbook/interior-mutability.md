@@ -3,7 +3,7 @@ title: Внутренняя изменяемость
 description: "Изменение через неизменяемую ссылку — Cell, RefCell, OnceCell, LazyCell, атомарные типы, Mutex, RwLock, OnceLock."
 locale: "ru"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "cc8054ff6ce213c4"
+canonicalSha256: "9e990ef99d57eeb6"
 slug: "/ru/docs/cookbook/interior-mutability"
 ---
 
@@ -18,6 +18,53 @@ slug: "/ru/docs/cookbook/interior-mutability"
 тогда, когда иначе нельзя**. Внутренняя изменяемость — это явный отказ от
 обычных правил неизменяемости, и каждый такой отказ добавляет когнитивные
 и накладные расходы во время выполнения.
+
+## Быстрый старт {#quick-start}
+
+Изменяйте разделяемое состояние через `&self`, сочетая `AtomicInt` для
+неблокирующих счётчиков, `Mutex<T>` для защищённых обновлений и `OnceLock<T>`
+для однократно записываемой конфигурации:
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+mount core.sync.mutex.{Mutex};
+mount core.sync.once.{OnceLock};
+
+type MetricsState is {
+    requests: AtomicInt,
+    active: Mutex<Int>,
+    env: OnceLock<Text>,
+};
+
+implement MetricsState {
+    fn new() -> MetricsState {
+        MetricsState {
+            requests: AtomicInt.new(0),
+            active: Mutex.new(0),
+            env: OnceLock.new(),
+        }
+    }
+
+    fn record_hit(&self) {
+        self.requests.fetch_add(1, MemoryOrdering.SeqCst);
+        let mut guard = self.active.lock().unwrap();
+        *guard += 1;
+    }
+}
+
+fn main() {
+    let state = MetricsState.new();
+    assert(state.env.set("production").is_ok());
+    assert(state.env.set("staging").is_err());
+
+    state.record_hit();
+    state.record_hit();
+    assert_eq(state.requests.load(MemoryOrdering.SeqCst), 2);
+    assert_eq(*state.active.lock().unwrap(), 2);
+    assert_eq(*state.env.get().unwrap(), "production");
+    print(f"interior ok: env={*state.env.get().unwrap()}, reqs={state.requests.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## Матрица выбора {#decision-matrix}
 

@@ -3,7 +3,7 @@ title: "&checked T vs &T vs &unsafe T 사용 시점"
 description: 세 가지 참조 티어, 하나의 결정 기준입니다.
 locale: "ko"
 canonicalId: "cookbook/references"
-canonicalSha256: "409301005e4a7641"
+canonicalSha256: "2f0e16130080d67c"
 slug: "/ko/docs/cookbook/references"
 ---
 
@@ -25,6 +25,32 @@ slug: "/ko/docs/cookbook/references"
 ### 3. 그 외의 경우 {#3-otherwise}
 
 `&T`. **1.2–1.7 ns**(15 ns 목표치 이내) 수준에서는 거의 모든 코드에서 검사 비용이 드러나지 않습니다.
+
+## 빠른 시작 {#quick-start}
+
+일반적인 API에는 기본 `&T` 참조를 사용하고, 컴파일 타임 이스케이프 검증을 통해 제로 오버헤드를 보장받고 싶은 곳에는 명시적 `&checked T`를 사용하십시오:
+
+```verum
+type Rect2D is { width: Float, height: Float };
+
+fn area(r: &Rect2D) -> Float {
+    r.width * r.height
+}
+
+fn dot3(a: &checked [Float; 3], b: &checked [Float; 3]) -> Float {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn main() {
+    let rect = Rect2D { width: 4.0, height: 5.0 };
+    assert_eq(area(&rect), 20.0);
+
+    let u = [1.0, 2.0, 3.0];
+    let v = [4.0, 5.0, 6.0];
+    assert_eq(dot3(&checked u, &checked v), 32.0);
+    print(f"references ok: area={area(&rect)}");
+}
+```
 
 ## 3단계 티어 비교 {#three-tier-comparison}
 

@@ -3,13 +3,33 @@ title: "Shared<T>와 Weak<T>를 이용한 순환 참조 끊기"
 description: "다중 소유자 힙, 참조 카운팅, 메모리 누수 없이 순환 참조 끊기."
 locale: "ko"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "c52b1488619dd0c7"
+canonicalSha256: "7f4988af211e5d55"
 slug: "/ko/docs/cookbook/shared-ownership"
 ---
 
 # `Shared<T>` + `Weak<T>` {#shared-weak}
 
 `Heap<T>`는 단일 소유권을 나타내며, `Shared<T>`는 원자적 참조 카운팅을 통한 다중 소유자를 나타냅니다. `Weak<T>`는 순환 참조를 끊는 데 사용합니다.
+
+## 빠른 시작 {#quick-start}
+
+단독으로 소유된 `Shared<Int>`를 `get_mut()`로 제자리에서 변경한 다음, 이를 복제하여 여러 핸들에 걸쳐 읽기 전용 소유권을 공유하고 `strong_count()`를 확인합니다:
+
+```verum
+fn main() {
+    let mut s: Shared<Int> = Shared.new(42);
+    assert_eq(s.strong_count(), 1);
+    *s.get_mut().unwrap() += 1;
+    assert_eq(*s, 43);
+
+    let copy1 = s.clone();
+    let copy2 = s.clone();
+    assert_eq(s.strong_count(), 3);
+    assert_eq(*copy1, 43);
+    assert_eq(*copy2, 43);
+    print(f"shared ok: count={s.strong_count()}, val={*s}");
+}
+```
 
 ### `Shared`를 사용해야 하는 경우 {#when-to-reach-for-shared}
 

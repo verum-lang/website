@@ -3,7 +3,7 @@ title: "Arenas para árvores de análise sintática"
 description: "Alocação e liberação em lote. Contorne o CBGR por objeto em trabalhos com escopo de requisição."
 locale: "pt-br"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/pt-br/docs/cookbook/arenas"
 ---
 
@@ -26,6 +26,30 @@ a geração. Nenhuma das duas ações ocorre automaticamente quando um vínculo 
 - Qualquer coisa com um "tempo de vida em lote" bem definido.
 
 ---
+
+## Início rápido {#quick-start}
+
+Aloque bytes a partir de uma `GenerationalArena` expansível, confirme a posse do
+ponteiro e a contagem de alocações, invalide todo o lote em O(1) via `reset()` e
+libere os buffers subjacentes com `destroy()`:
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

@@ -3,7 +3,7 @@ title: "JSON ayrıştırma ve doğrulama"
 description: "Çalışma zamanı metnini JsonValue olarak ayrıştırın, uygulama alanlarını doğrulayın ve JSON çıktısı oluşturun."
 locale: "tr"
 canonicalId: "cookbook/json"
-canonicalSha256: "d5988b52ec5fe3f0"
+canonicalSha256: "bfc9486a0adf8294"
 slug: "/tr/docs/cookbook/json"
 ---
 
@@ -18,6 +18,28 @@ ihtiyaç duyduğunuz alanları denetleyerek uygulama kayıtlarınıza çözümle
 döndürmez. `Serialize` ve `Deserialize` protokolleri ayrı bir serileştirme
 arayüzünü tanımlar; bunları türetmek `json.parse(&text)` çağrısını bir kayıt
 dönüşümüne dönüştürmez.
+
+## Hızlı Başlangıç {#quick-start}
+
+Bir bayt boyutu sınırı ile JSON'ı sıkı biçimde ayrıştırın, `stringify` ile
+gidiş-dönüş serileştirmeyi doğrulayın ve yinelenen nesne anahtarlarının
+reddedildiğini onaylayın:
+
+```verum
+mount core.encoding.json.{parse_strict, stringify};
+
+fn main() {
+    let raw = "{\"host\": \"127.0.0.1\", \"port\": 8080}";
+    let parsed = parse_strict(&raw, 64 * 1024).unwrap();
+    let compact = stringify(&parsed);
+    assert(compact.contains(&"8080"));
+
+    // Duplicate keys are rejected by parse_strict
+    let dup = "{\"k\": 1, \"k\": 2}";
+    assert(parse_strict(&dup, 64 * 1024).is_err());
+    print(f"json ok: {compact}");
+}
+```
 
 ## Belge ayrıştırma {#parse-a-document}
 

@@ -3,7 +3,7 @@ title: "Analyser et valider du JSON"
 description: "Analyser du texte à l'exécution en JsonValue, valider les champs applicatifs et construire une sortie JSON."
 locale: "fr"
 canonicalId: "cookbook/json"
-canonicalSha256: "d5988b52ec5fe3f0"
+canonicalSha256: "bfc9486a0adf8294"
 slug: "/fr/docs/cookbook/json"
 ---
 
@@ -18,6 +18,28 @@ paramètre de type ni ne renvoie votre enregistrement du simple fait d'une annot
 protocoles `Serialize` et `Deserialize` décrivent une interface de sérialisation
 distincte ; les dériver ne transforme pas `json.parse(&text)` en une conversion
 d'enregistrement.
+
+## Démarrage rapide {#quick-start}
+
+Analysez du JSON de façon stricte avec une borne de taille en octets, confirmez
+la sérialisation aller-retour avec `stringify` et vérifiez que les clés
+d'objet en double sont rejetées :
+
+```verum
+mount core.encoding.json.{parse_strict, stringify};
+
+fn main() {
+    let raw = "{\"host\": \"127.0.0.1\", \"port\": 8080}";
+    let parsed = parse_strict(&raw, 64 * 1024).unwrap();
+    let compact = stringify(&parsed);
+    assert(compact.contains(&"8080"));
+
+    // Les clés en double sont rejetées par parse_strict
+    let dup = "{\"k\": 1, \"k\": 2}";
+    assert(parse_strict(&dup, 64 * 1024).is_err());
+    print(f"json ok: {compact}");
+}
+```
 
 ## Analyser un document {#parse-a-document}
 

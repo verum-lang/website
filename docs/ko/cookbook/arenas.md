@@ -3,7 +3,7 @@ title: "파서 트리를 위한 아레나"
 description: "일괄 할당하고 일괄 해제합니다. 요청 범위 작업에서 객체별 CBGR을 우회합니다."
 locale: "ko"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/ko/docs/cookbook/arenas"
 ---
 
@@ -21,6 +21,28 @@ slug: "/ko/docs/cookbook/arenas"
 - 명확한 "배치 수명(batch lifetime)"을 가지는 모든 작업.
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+확장 가능한 `GenerationalArena`에서 바이트를 할당하고, 포인터 소유권과 할당 횟수를 확인한 뒤, `reset()`으로 전체 배치를 O(1)에 무효화하고 `destroy()`로 기반 버퍼를 해제합니다:
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

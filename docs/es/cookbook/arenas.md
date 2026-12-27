@@ -3,7 +3,7 @@ title: Arenas para árboles de análisis sintáctico
 description: Asignación en bloque y liberación en bloque. Omite el CBGR por objeto en tareas delimitadas por petición.
 locale: "es"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/es/docs/cookbook/arenas"
 ---
 
@@ -27,6 +27,30 @@ sale de ámbito.
 - Cualquier cosa con un «tiempo de vida por lotes» bien definido.
 
 ---
+
+## Inicio rápido {#quick-start}
+
+Asigna bytes desde una `GenerationalArena` extensible, confirma la propiedad del
+puntero y el conteo de asignaciones, invalida todo el lote en O(1) mediante
+`reset()` y libera los búferes subyacentes con `destroy()`:
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

@@ -3,7 +3,7 @@ title: Düzenli ifade eşleştirme
 description: "core.text.regex ile düzenli ifadeler — match, find, captures, replace, split ve desteklenen sözdizimi."
 locale: "tr"
 canonicalId: "cookbook/regex"
-canonicalSha256: "27236072e3804793"
+canonicalSha256: "d6dddd2a6f34073d"
 slug: "/tr/docs/cookbook/regex"
 ---
 
@@ -45,6 +45,26 @@ Etiketli değişmezlerin sözcüksel dilbilgisi için
 [language/tagged-literals](/tr/docs/language/tagged-literals#pattern-matching)
 sayfasına bakın.
 :::
+
+## Hızlı Başlangıç {#quick-start}
+
+`Regex.new` ile düzenli ifadeleri derleyin ve girdi dizgilerine karşı
+eşleşmeleri denetleyin:
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
 
 ## Temel eşleştirme {#basic-match}
 

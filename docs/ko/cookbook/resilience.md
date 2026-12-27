@@ -3,7 +3,7 @@ title: "타임아웃, 재시도, 서킷 브레이커, 벌크헤드"
 description: "불안정한 원격 서비스에 맞서 우아하게 실패를 처리하기 위한 패턴 — 타임아웃, 지수 백오프, 서킷 브레이커, 벌크헤드, 유계 키별 속도 제한기."
 locale: "ko"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3ca54bb2e2a6eb4a"
+canonicalSha256: "3e81a83a6ea23324"
 slug: "/ko/docs/cookbook/resilience"
 ---
 
@@ -18,6 +18,29 @@ slug: "/ko/docs/cookbook/resilience"
 - **속도 제한기(Rate limiter)** — 발신 요청 또는 클라이언트별 요청 빈도에 상한을 둡니다.
 
 이 페이지에서는 각 기본 요소를 개별적으로 살펴본 뒤, 이를 함께 쌓아 조합하는 방법을 보여줍니다.
+
+## 빠른 시작 {#quick-start}
+
+외부 네트워크 의존성 없이 Verum의 내장 배압(backpressure) 및 적응형 동시성 계층을 직접 실행해 봅니다:
+
+```verum
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(50, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
+
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    print(f"resilience ok: limit={vegas.current_limit()}, retry_after={shed.retry_after_seconds}");
+}
+```
 
 ## 공유 HTTP 경계(seam)와 오류 타입 {#shared-http-seam-and-error-type}
 

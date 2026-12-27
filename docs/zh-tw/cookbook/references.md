@@ -3,7 +3,7 @@ title: "何時使用 &checked T、&T 與 &unsafe T"
 description: "三種參考層級，一個決策。"
 locale: "zh-tw"
 canonicalId: "cookbook/references"
-canonicalSha256: "409301005e4a7641"
+canonicalSha256: "2f0e16130080d67c"
 slug: "/zh-tw/docs/cookbook/references"
 ---
 
@@ -27,6 +27,32 @@ slug: "/zh-tw/docs/cookbook/references"
 ### 3. 其他情況 {#3-otherwise}
 
 使用 `&T`。在 **1.2–1.7 ns**（遠低於 15 ns 目標）的成本下，這個檢查在幾乎所有程式碼中都是無感的。
+
+## 快速入門 {#quick-start}
+
+在一般 API 中使用預設的 `&T` 參考，並在需要零額外開銷的編譯時期逃逸驗證處明確使用 `&checked T`：
+
+```verum
+type Rect2D is { width: Float, height: Float };
+
+fn area(r: &Rect2D) -> Float {
+    r.width * r.height
+}
+
+fn dot3(a: &checked [Float; 3], b: &checked [Float; 3]) -> Float {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn main() {
+    let rect = Rect2D { width: 4.0, height: 5.0 };
+    assert_eq(area(&rect), 20.0);
+
+    let u = [1.0, 2.0, 3.0];
+    let v = [4.0, 5.0, 6.0];
+    assert_eq(dot3(&checked u, &checked v), 32.0);
+    print(f"references ok: area={area(&rect)}");
+}
+```
 
 ## 三種層級比較 {#three-tier-comparison}
 

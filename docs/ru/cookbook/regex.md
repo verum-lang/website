@@ -3,7 +3,7 @@ title: "Сопоставление по регулярным выражения�
 description: "Регулярные выражения с core.text.regex — сопоставление, поиск, группы захвата, замена, разбиение и поддерживаемый синтаксис."
 locale: "ru"
 canonicalId: "cookbook/regex"
-canonicalSha256: "27236072e3804793"
+canonicalSha256: "d6dddd2a6f34073d"
 slug: "/ru/docs/cookbook/regex"
 ---
 
@@ -44,6 +44,26 @@ fn check_email(input: Text) {
 Лексическую грамматику тегированных литералов см. в разделе
 [language/tagged-literals](/ru/docs/language/tagged-literals#pattern-matching).
 :::
+
+## Быстрый старт {#quick-start}
+
+Скомпилируйте регулярные выражения с помощью `Regex.new` и проверьте
+совпадения со входными строками:
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
 
 ## Базовое сопоставление {#basic-match}
 

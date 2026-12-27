@@ -3,7 +3,7 @@ title: "Phân tích cú pháp và kiểm tra hợp lệ JSON"
 description: "Phân tích văn bản tại thời điểm chạy thành JsonValue, kiểm tra hợp lệ các trường ứng dụng và tạo đầu ra JSON."
 locale: "vi"
 canonicalId: "cookbook/json"
-canonicalSha256: "d5988b52ec5fe3f0"
+canonicalSha256: "bfc9486a0adf8294"
 slug: "/vi/docs/cookbook/json"
 ---
 
@@ -17,6 +17,28 @@ thành các bản ghi ứng dụng của bạn bằng cách kiểm tra những t
 tham số kiểu hoặc trả về bản ghi của bạn chỉ dựa vào chú thích kiểu. Các giao thức
 `Serialize` và `Deserialize` mô tả một giao diện tuần tự hóa riêng biệt; việc suy dẫn
 chúng không biến `json.parse(&text)` thành phép chuyển đổi bản ghi.
+
+## Bắt đầu nhanh {#quick-start}
+
+Phân tích cú pháp JSON nghiêm ngặt với giới hạn kích thước byte, kiểm tra tuần
+tự hóa khứ hồi với `stringify`, và xác minh rằng các khóa đối tượng trùng lặp
+bị từ chối:
+
+```verum
+mount core.encoding.json.{parse_strict, stringify};
+
+fn main() {
+    let raw = "{\"host\": \"127.0.0.1\", \"port\": 8080}";
+    let parsed = parse_strict(&raw, 64 * 1024).unwrap();
+    let compact = stringify(&parsed);
+    assert(compact.contains(&"8080"));
+
+    // Duplicate keys are rejected by parse_strict
+    let dup = "{\"k\": 1, \"k\": 2}";
+    assert(parse_strict(&dup, 64 * 1024).is_err());
+    print(f"json ok: {compact}");
+}
+```
 
 ## Phân tích một tài liệu {#parse-a-document}
 

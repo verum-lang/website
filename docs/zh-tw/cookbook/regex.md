@@ -3,7 +3,7 @@ title: 正規表示式比對
 description: "使用 core.text.regex 處理正規表示式 — 比對、搜尋、擷取群組、取代、分割與支援的語法。"
 locale: "zh-tw"
 canonicalId: "cookbook/regex"
-canonicalSha256: "27236072e3804793"
+canonicalSha256: "d6dddd2a6f34073d"
 slug: "/zh-tw/docs/cookbook/regex"
 ---
 
@@ -36,6 +36,25 @@ fn check_email(input: Text) {
 
 關於標籤字面值的詞法語法，請參閱 [language/tagged-literals](/zh-tw/docs/language/tagged-literals#pattern-matching)。
 :::
+
+## 快速入門 {#quick-start}
+
+使用 `Regex.new` 編譯正規表示式，並檢查輸入字串是否比對成功：
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
 
 ## 基本比對 {#basic-match}
 

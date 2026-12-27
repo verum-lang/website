@@ -3,7 +3,7 @@ title: "Timeouts, reintentos, interruptores de circuito y mamparos"
 description: "Patrones para gestionar fallos de forma elegante frente a servicios remotos inestables: timeouts, retroceso exponencial, interruptores de circuito, mamparos y limitadores de tasa acotados por clave."
 locale: "es"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3ca54bb2e2a6eb4a"
+canonicalSha256: "3e81a83a6ea23324"
 slug: "/es/docs/cookbook/resilience"
 ---
 
@@ -18,6 +18,30 @@ Cinco primitivas se componen para crear clientes y servicios robustos:
 - **Limitador de tasa (rate limiter)** — limitar la frecuencia de peticiones salientes o por cliente.
 
 Esta página muestra cada primitiva por separado y luego cómo apilarlas juntas.
+
+## Inicio rápido {#quick-start}
+
+Ejercita directamente las capas integradas de contrapresión y concurrencia
+adaptativa de Verum sin dependencias de red externas:
+
+```verum
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(50, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
+
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    print(f"resilience ok: limit={vegas.current_limit()}, retry_after={shed.retry_after_seconds}");
+}
+```
 
 ## Costura HTTP compartida y tipo de error {#shared-http-seam-and-error-type}
 

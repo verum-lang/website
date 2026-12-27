@@ -3,7 +3,7 @@ title: Patrones de refinamiento que realmente usarás
 description: Modelado de dominio con tipos de refinamiento — los modismos habituales y sus compromisos.
 locale: "es"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b9feb4212c481c71"
+canonicalSha256: "b2c5f61abf7c5ecb"
 slug: "/es/docs/cookbook/refinements"
 ---
 
@@ -18,6 +18,30 @@ ejecución salvo que el refinamiento se valide en una frontera dinámica
 Para la gramática y los detalles formales, véase
 [language/refinement-types](/es/docs/language/refinement-types). Esta
 página es el menú de recetas.
+
+## Inicio rápido {#quick-start}
+
+Define alias de dominio acotados (`Port`, `Percentage`) y un predicado de
+parámetro refinado comprobado directamente por el sistema de tipos:
+
+```verum
+type Port is Int { 1 <= self && self <= 65535 };
+type Percentage is Float { 0.0 <= self && self <= 100.0 };
+
+fn double_pos(n: Int { self > 0 }) -> Int {
+    n * 2
+}
+
+fn main() {
+    let port: Port = 8080;
+    let pct: Percentage = 99.5;
+    let doubled = double_pos(21);
+    assert_eq(port, 8080);
+    assert(pct > 99.0);
+    assert_eq(doubled, 42);
+    print(f"refinements ok: port={port}, doubled={doubled}");
+}
+```
 
 ## Cómo elegir una forma de refinamiento {#choosing-a-refinement-form}
 

@@ -23,6 +23,30 @@ Neither happens automatically when a binding goes out of scope.
 
 ---
 
+## Quick Start {#quick-start}
+
+Allocate bytes from a growable `GenerationalArena`, confirm pointer ownership
+and allocation count, invalidate the entire batch in O(1) via `reset()`, and
+release the underlying buffers with `destroy()`:
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
+
 ## `GenerationalArena`
 
 :::caution{title="It is a byte arena, not a slotmap"}

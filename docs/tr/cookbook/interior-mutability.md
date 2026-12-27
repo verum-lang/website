@@ -3,7 +3,7 @@ title: "İçsel değişebilirlik"
 description: "Değişmez bir referans üzerinden değişiklik yapma — Cell, RefCell, OnceCell, LazyCell, Atomikler, Mutex, RwLock, OnceLock."
 locale: "tr"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "cc8054ff6ce213c4"
+canonicalSha256: "9e990ef99d57eeb6"
 slug: "/tr/docs/cookbook/interior-mutability"
 ---
 
@@ -16,6 +16,53 @@ değişebilir paylaşımlı durumlar. Verum her senaryo için bir hücre (cell) 
 Temel kural şudur: **yalın sahipliği tercih edin; yalnızca yapamadığınızda
 bir hücre kullanın**. İçsel değişebilirlik, olağan değişmezlik kurallarından
 isteğe bağlı bir kaçıştır ve her kaçış bilişsel ve çalışma zamanı maliyeti ekler.
+
+## Hızlı Başlangıç {#quick-start}
+
+Kilitsiz sayaçlar için `AtomicInt`, korumalı güncellemeler için `Mutex<T>` ve
+tek yazımlık yapılandırma için `OnceLock<T>` birleştirerek `&self` üzerinden
+paylaşılan durumu değiştirin:
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+mount core.sync.mutex.{Mutex};
+mount core.sync.once.{OnceLock};
+
+type MetricsState is {
+    requests: AtomicInt,
+    active: Mutex<Int>,
+    env: OnceLock<Text>,
+};
+
+implement MetricsState {
+    fn new() -> MetricsState {
+        MetricsState {
+            requests: AtomicInt.new(0),
+            active: Mutex.new(0),
+            env: OnceLock.new(),
+        }
+    }
+
+    fn record_hit(&self) {
+        self.requests.fetch_add(1, MemoryOrdering.SeqCst);
+        let mut guard = self.active.lock().unwrap();
+        *guard += 1;
+    }
+}
+
+fn main() {
+    let state = MetricsState.new();
+    assert(state.env.set("production").is_ok());
+    assert(state.env.set("staging").is_err());
+
+    state.record_hit();
+    state.record_hit();
+    assert_eq(state.requests.load(MemoryOrdering.SeqCst), 2);
+    assert_eq(*state.active.lock().unwrap(), 2);
+    assert_eq(*state.env.get().unwrap(), "production");
+    print(f"interior ok: env={*state.env.get().unwrap()}, reqs={state.requests.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## Karar matrisi {#decision-matrix}
 

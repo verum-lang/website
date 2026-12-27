@@ -3,7 +3,7 @@ title: "Зіставлення за регулярними виразами"
 description: "Регулярні вирази з core.text.regex — зіставлення, пошук, групи захоплення, заміна, розбиття та підтримуваний синтаксис."
 locale: "uk"
 canonicalId: "cookbook/regex"
-canonicalSha256: "27236072e3804793"
+canonicalSha256: "d6dddd2a6f34073d"
 slug: "/uk/docs/cookbook/regex"
 ---
 
@@ -43,6 +43,26 @@ fn check_email(input: Text) {
 Лексичну граматику тегованих літералів дивіться в розділі
 [language/tagged-literals](/uk/docs/language/tagged-literals#pattern-matching).
 :::
+
+## Швидкий старт {#quick-start}
+
+Скомпілюйте регулярні вирази за допомогою `Regex.new` і перевірте збіги з
+вхідними рядками:
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
 
 ## Базове зіставлення {#basic-match}
 

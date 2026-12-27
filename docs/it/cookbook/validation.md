@@ -3,7 +3,7 @@ title: Validare l'input con i tipi di raffinamento
 description: "Rendi la validazione parte del tipo — non un groviglio sparso di if/else."
 locale: "it"
 canonicalId: "cookbook/validation"
-canonicalSha256: "f297a39e96d4e0fd"
+canonicalSha256: "34e84b2e176d8b56"
 slug: "/it/docs/cookbook/validation"
 ---
 
@@ -12,6 +12,50 @@ slug: "/it/docs/cookbook/validation"
 La validazione dell'input è il punto tipico in cui i programmi accumulano
 rumore `if some_check(x) { return Error; }`. I tipi di raffinamento e i newtype
 validati catturano l'invariante direttamente nel tipo, una sola volta.
+
+## Avvio rapido {#quick-start}
+
+Combina un newtype validato (`Email`), un controllo di confine applicativo
+`Validated` e uno scalare raffinato (`Age`) in un esempio eseguibile autonomo:
+
+```verum
+mount core.base.result.{Validated};
+
+type Age is Int { 0 <= self && self <= 150 };
+type Email is (Text);
+
+fn parse_email(raw: Text) -> Result<Email, Text> {
+    if raw.contains(&"@") && raw.len() >= 3 {
+        Result.Ok(Email(raw))
+    } else {
+        Result.Err("invalid email")
+    }
+}
+
+fn check_age_bounds(n: Int) -> Validated<Text, Int> {
+    if 0 <= n && n <= 150 {
+        Validated.Valid(n)
+    } else {
+        Validated.Invalid(List.from(["age must be in 0..=150"]))
+    }
+}
+
+fn years_to_century(age: Age) -> Int {
+    100 - age
+}
+
+fn main() {
+    let email = parse_email("ada@verum-lang.org").unwrap();
+    assert_eq(email.0, "ada@verum-lang.org");
+    assert(parse_email("invalid").is_err());
+
+    let valid_age: Age = 32;
+    assert_eq(years_to_century(valid_age), 68);
+    assert(check_age_bounds(32).is_valid());
+    assert(check_age_bounds(200).is_invalid());
+    print(f"validation ok: {email.0}, remaining={years_to_century(valid_age)}");
+}
+```
 
 ### Il problema abituale {#the-usual-problem}
 

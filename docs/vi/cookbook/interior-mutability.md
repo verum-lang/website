@@ -3,7 +3,7 @@ title: "Tính khả biến nội tại"
 description: "Thay đổi giá trị qua tham chiếu bất biến — Cell, RefCell, OnceCell, LazyCell, Atomics, Mutex, RwLock, OnceLock."
 locale: "vi"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "cc8054ff6ce213c4"
+canonicalSha256: "9e990ef99d57eeb6"
 slug: "/vi/docs/cookbook/interior-mutability"
 ---
 
@@ -18,6 +18,53 @@ Nguyên tắc chung: **ưu tiên quyền sở hữu thông thường; chỉ dùn
 không thể làm khác**. Tính khả biến nội tại là một cơ chế chủ động thoát khỏi
 các quy tắc bất biến thông thường, và mỗi lần thoát như vậy đều làm tăng chi phí
 nhận thức lẫn chi phí thời gian chạy.
+
+## Bắt đầu nhanh {#quick-start}
+
+Thay đổi trạng thái chia sẻ thông qua `&self` bằng cách kết hợp `AtomicInt` cho
+bộ đếm không khóa, `Mutex<T>` cho các cập nhật có bảo vệ, và `OnceLock<T>` cho
+cấu hình ghi một lần:
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+mount core.sync.mutex.{Mutex};
+mount core.sync.once.{OnceLock};
+
+type MetricsState is {
+    requests: AtomicInt,
+    active: Mutex<Int>,
+    env: OnceLock<Text>,
+};
+
+implement MetricsState {
+    fn new() -> MetricsState {
+        MetricsState {
+            requests: AtomicInt.new(0),
+            active: Mutex.new(0),
+            env: OnceLock.new(),
+        }
+    }
+
+    fn record_hit(&self) {
+        self.requests.fetch_add(1, MemoryOrdering.SeqCst);
+        let mut guard = self.active.lock().unwrap();
+        *guard += 1;
+    }
+}
+
+fn main() {
+    let state = MetricsState.new();
+    assert(state.env.set("production").is_ok());
+    assert(state.env.set("staging").is_err());
+
+    state.record_hit();
+    state.record_hit();
+    assert_eq(state.requests.load(MemoryOrdering.SeqCst), 2);
+    assert_eq(*state.active.lock().unwrap(), 2);
+    assert_eq(*state.env.get().unwrap(), "production");
+    print(f"interior ok: env={*state.env.get().unwrap()}, reqs={state.requests.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## Ma trận quyết định {#decision-matrix}
 

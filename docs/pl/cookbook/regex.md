@@ -3,7 +3,7 @@ title: Dopasowywanie wyrażeń regularnych
 description: "Wyrażenia regularne z core.text.regex — match, find, captures, replace, split oraz obsługiwana składnia."
 locale: "pl"
 canonicalId: "cookbook/regex"
-canonicalSha256: "27236072e3804793"
+canonicalSha256: "d6dddd2a6f34073d"
 slug: "/pl/docs/cookbook/regex"
 ---
 
@@ -44,6 +44,26 @@ fn check_email(input: Text) {
 Gramatykę leksykalną otagowanych literałów opisano w
 [language/tagged-literals](/pl/docs/language/tagged-literals#pattern-matching).
 :::
+
+## Szybki start {#quick-start}
+
+Skompiluj wyrażenia regularne za pomocą `Regex.new` i sprawdź dopasowania
+względem napisów wejściowych:
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
 
 ## Podstawowe dopasowanie {#basic-match}
 

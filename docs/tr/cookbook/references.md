@@ -3,7 +3,7 @@ title: "&checked T, &T ve &unsafe T ne zaman kullanılır"
 description: "Üç referans katmanı, tek karar."
 locale: "tr"
 canonicalId: "cookbook/references"
-canonicalSha256: "409301005e4a7641"
+canonicalSha256: "2f0e16130080d67c"
 slug: "/tr/docs/cookbook/references"
 ---
 
@@ -29,6 +29,34 @@ slug: "/tr/docs/cookbook/references"
 
 `&T`. **1.2–1.7 ns** düzeyinde (15 ns hedefinin oldukça altında) denetim,
 neredeyse tüm kodlarda görünmezdir.
+
+## Hızlı Başlangıç {#quick-start}
+
+Sıradan API'ler için varsayılan `&T` referanslarını, sıfır ek yükle derleme
+zamanı kaçış doğrulaması istediğiniz yerlerde ise açık `&checked T`
+referanslarını kullanın:
+
+```verum
+type Rect2D is { width: Float, height: Float };
+
+fn area(r: &Rect2D) -> Float {
+    r.width * r.height
+}
+
+fn dot3(a: &checked [Float; 3], b: &checked [Float; 3]) -> Float {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn main() {
+    let rect = Rect2D { width: 4.0, height: 5.0 };
+    assert_eq(area(&rect), 20.0);
+
+    let u = [1.0, 2.0, 3.0];
+    let v = [4.0, 5.0, 6.0];
+    assert_eq(dot3(&checked u, &checked v), 32.0);
+    print(f"references ok: area={area(&rect)}");
+}
+```
 
 ## Üç katman karşılaştırması {#three-tier-comparison}
 

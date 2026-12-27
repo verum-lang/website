@@ -3,7 +3,7 @@ title: "Таймауты, повторы, автоматические выкл�
 description: "Паттерны корректной обработки сбоев при работе с нестабильными удалёнными сервисами — таймауты, экспоненциальная задержка, автоматические выключатели, переборки и ограниченные ограничители скорости по ключам."
 locale: "ru"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3ca54bb2e2a6eb4a"
+canonicalSha256: "3e81a83a6ea23324"
 slug: "/ru/docs/cookbook/resilience"
 ---
 
@@ -18,6 +18,30 @@ slug: "/ru/docs/cookbook/resilience"
 - **Ограничитель скорости (Rate limiter)** — ограничить частоту исходящих запросов или запросов от отдельных клиентов.
 
 На этой странице каждый примитив показан отдельно, а затем — их совместная композиция.
+
+## Быстрый старт {#quick-start}
+
+Опробуйте встроенные в Verum слои противодавления (backpressure) и адаптивного
+ограничения параллелизма напрямую без внешних сетевых зависимостей:
+
+```verum
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(50, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
+
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    print(f"resilience ok: limit={vegas.current_limit()}, retry_after={shed.retry_after_seconds}");
+}
+```
 
 ## Общий интерфейс HTTP и тип ошибки {#shared-http-seam-and-error-type}
 

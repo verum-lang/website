@@ -3,7 +3,7 @@ title: "Arena cho cây phân tích cú pháp"
 description: "Cấp phát hàng loạt, giải phóng hàng loạt. Bỏ qua CBGR trên từng đối tượng cho tác vụ theo phạm vi yêu cầu."
 locale: "vi"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/vi/docs/cookbook/arenas"
 ---
 
@@ -26,6 +26,30 @@ Không thao tác nào trong số đó tự động diễn ra khi một biến ra
 - Bất kỳ tác vụ nào có «vòng đời theo lô» (batch lifetime) được xác định rõ.
 
 ---
+
+## Bắt đầu nhanh {#quick-start}
+
+Cấp phát byte từ một `GenerationalArena` có thể tăng trưởng, kiểm tra quyền sở
+hữu con trỏ và số lần cấp phát, làm mất hiệu lực toàn bộ lô trong O(1) thông qua
+`reset()`, và giải phóng các bộ đệm nền bằng `destroy()`:
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

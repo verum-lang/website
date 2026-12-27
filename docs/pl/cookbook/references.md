@@ -3,7 +3,7 @@ title: "Kiedy używać &checked T, &T i &unsafe T"
 description: "Trzy poziomy referencji, jedna decyzja."
 locale: "pl"
 canonicalId: "cookbook/references"
-canonicalSha256: "409301005e4a7641"
+canonicalSha256: "2f0e16130080d67c"
 slug: "/pl/docs/cookbook/references"
 ---
 
@@ -29,6 +29,34 @@ slug: "/pl/docs/cookbook/references"
 
 `&T`. Przy koszcie **1,2–1,7 ns** (znacznie poniżej celu 15 ns) sprawdzenie
 jest praktycznie niezauważalne w niemal całym kodzie.
+
+## Szybki start {#quick-start}
+
+Używaj domyślnych referencji `&T` w zwykłych interfejsach API oraz jawnych
+`&checked T` tam, gdzie chcesz uzyskać weryfikację ucieczki w czasie
+kompilacji bez narzutu:
+
+```verum
+type Rect2D is { width: Float, height: Float };
+
+fn area(r: &Rect2D) -> Float {
+    r.width * r.height
+}
+
+fn dot3(a: &checked [Float; 3], b: &checked [Float; 3]) -> Float {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn main() {
+    let rect = Rect2D { width: 4.0, height: 5.0 };
+    assert_eq(area(&rect), 20.0);
+
+    let u = [1.0, 2.0, 3.0];
+    let v = [4.0, 5.0, 6.0];
+    assert_eq(dot3(&checked u, &checked v), 32.0);
+    print(f"references ok: area={area(&rect)}");
+}
+```
 
 ## Porównanie trzech poziomów {#three-tier-comparison}
 

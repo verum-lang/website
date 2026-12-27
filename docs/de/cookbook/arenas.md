@@ -3,7 +3,7 @@ title: Arenen für Parser-Bäume
 description: "In großen Blöcken allozieren, gesammelt freigeben. Objektweises CBGR für Request-gebundene Arbeit umgehen."
 locale: "de"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/de/docs/cookbook/arenas"
 ---
 
@@ -26,6 +26,30 @@ Gültigkeitsbereichs.
 - Alles mit einer klar definierten „Batch-Lebensdauer“.
 
 ---
+
+## Schnellstart {#quick-start}
+
+Allozieren Sie Bytes aus einer wachstumsfähigen `GenerationalArena`, prüfen Sie
+Zeigerbesitz und Allokationszähler, invalidieren Sie den gesamten Batch in O(1)
+über `reset()` und geben Sie die zugrunde liegenden Puffer mit `destroy()` frei:
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

@@ -3,7 +3,7 @@ title: "Délais d'expiration, nouvelles tentatives, disjoncteurs, cloisonnements
 description: "Modèles pour gérer gracieusement les défaillances face à des services distants instables — délais d'expiration, recul exponentiel, disjoncteurs, cloisonnements et limiteurs de débit bornés par clé."
 locale: "fr"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3ca54bb2e2a6eb4a"
+canonicalSha256: "3e81a83a6ea23324"
 slug: "/fr/docs/cookbook/resilience"
 ---
 
@@ -18,6 +18,30 @@ Cinq primitives se composent pour bâtir des clients et des services robustes :
 - **Limiteur de débit (rate limiter)** — plafonner la fréquence des requêtes sortantes ou par client.
 
 Cette page présente chacune de ces primitives individuellement, puis montre comment les empiler.
+
+## Démarrage rapide {#quick-start}
+
+Exercez directement les couches intégrées de contre-pression et de concurrence
+adaptative de Verum sans dépendances réseau externes :
+
+```verum
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(50, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
+
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    print(f"resilience ok: limit={vegas.current_limit()}, retry_after={shed.retry_after_seconds}");
+}
+```
 
 ## Point de jonction HTTP partagé et type d'erreur {#shared-http-seam-and-error-type}
 

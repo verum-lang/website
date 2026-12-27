@@ -3,7 +3,7 @@ title: Таймаути, повторні спроби, автоматичні �
 description: Патерни для коректної відмови при роботі з нестабільними віддаленими сервісами — таймаути, експоненційна затримка, автоматичні вимикачі, ізолювальні перебірки й обмежені обмежувачі частоти за ключем.
 locale: "uk"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3ca54bb2e2a6eb4a"
+canonicalSha256: "3e81a83a6ea23324"
 slug: "/uk/docs/cookbook/resilience"
 ---
 
@@ -18,6 +18,30 @@ slug: "/uk/docs/cookbook/resilience"
 - **Обмежувач частоти (Rate limiter)** — обмежити частоту вихідних або поклієнтських запитів.
 
 На цій сторінці кожен примітив розглянуто окремо, а потім показано, як об'єднати їх разом.
+
+## Швидкий старт {#quick-start}
+
+Випробуйте вбудовані у Verum шари зворотного тиску (backpressure) та
+адаптивної конкурентності безпосередньо без зовнішніх мережевих залежностей:
+
+```verum
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(50, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
+
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    print(f"resilience ok: limit={vegas.current_limit()}, retry_after={shed.retry_after_seconds}");
+}
+```
 
 ## Спільна межа HTTP та тип помилки {#shared-http-seam-and-error-type}
 

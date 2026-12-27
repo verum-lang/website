@@ -3,7 +3,7 @@ title: Mengurai dan memvalidasi JSON
 description: Mengurai teks runtime menjadi JsonValue, memvalidasi bidang aplikasi, dan membangun keluaran JSON.
 locale: "id"
 canonicalId: "cookbook/json"
-canonicalSha256: "d5988b52ec5fe3f0"
+canonicalSha256: "bfc9486a0adf8294"
 slug: "/id/docs/cookbook/json"
 ---
 
@@ -19,6 +19,28 @@ menerima parameter tipe ataupun mengembalikan rekaman Anda berdasarkan anotasi
 tipe. Protokol `Serialize` dan `Deserialize` mendeskripsikan antarmuka
 serialisasi yang terpisah; menurunkan (derive) keduanya tidak mengubah
 `json.parse(&text)` menjadi konversi rekaman.
+
+## Mulai cepat {#quick-start}
+
+Urai JSON secara ketat dengan batas ukuran byte, pastikan serialisasi
+pulang-pergi dengan `stringify`, dan verifikasi bahwa kunci objek duplikat
+ditolak:
+
+```verum
+mount core.encoding.json.{parse_strict, stringify};
+
+fn main() {
+    let raw = "{\"host\": \"127.0.0.1\", \"port\": 8080}";
+    let parsed = parse_strict(&raw, 64 * 1024).unwrap();
+    let compact = stringify(&parsed);
+    assert(compact.contains(&"8080"));
+
+    // Duplicate keys are rejected by parse_strict
+    let dup = "{\"k\": 1, \"k\": 2}";
+    assert(parse_strict(&dup, 64 * 1024).is_err());
+    print(f"json ok: {compact}");
+}
+```
 
 ## Mengurai dokumen {#parse-a-document}
 

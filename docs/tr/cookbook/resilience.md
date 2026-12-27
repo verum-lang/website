@@ -3,7 +3,7 @@ title: "Zaman aşımları, yeniden denemeler, devre kesiciler, bölmeler"
 description: "Kararsız uzak servislere karşı zarif hata yönetimi örüntüleri — zaman aşımları, üstel geri çekilme, devre kesiciler, bölmeler ve sınırlı anahtarlı hız sınırlayıcılar."
 locale: "tr"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3ca54bb2e2a6eb4a"
+canonicalSha256: "3e81a83a6ea23324"
 slug: "/tr/docs/cookbook/resilience"
 ---
 
@@ -18,6 +18,30 @@ Sağlam istemciler ve servisler için beş temel yapı taşı bir araya gelir:
 - **Hız sınırlayıcı (Rate limiter)** — giden veya istemci başına istek sıklığına üst sınır koy.
 
 Bu sayfa önce her yapı taşını tek tek, ardından da hepsinin nasıl üst üste yığılacağını gösterir.
+
+## Hızlı Başlangıç {#quick-start}
+
+Dış ağ bağımlılıkları olmadan Verum'un yerleşik geri basınç (backpressure) ve
+uyarlanabilir eşzamanlılık katmanlarını doğrudan çalıştırın:
+
+```verum
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(50, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
+
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    print(f"resilience ok: limit={vegas.current_limit()}, retry_after={shed.retry_after_seconds}");
+}
+```
 
 ## Paylaşılan HTTP arayüzü ve hata türü {#shared-http-seam-and-error-type}
 

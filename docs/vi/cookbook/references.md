@@ -3,7 +3,7 @@ title: "Khi nào nên dùng &checked T so với &T so với &unsafe T"
 description: "Ba tầng tham chiếu, một quyết định."
 locale: "vi"
 canonicalId: "cookbook/references"
-canonicalSha256: "409301005e4a7641"
+canonicalSha256: "2f0e16130080d67c"
 slug: "/vi/docs/cookbook/references"
 ---
 
@@ -29,6 +29,33 @@ slug: "/vi/docs/cookbook/references"
 
 `&T`. Ở mức **1.2–1.7 ns** (nằm gọn trong mục tiêu 15 ns), bước kiểm tra này
 hầu như vô hình trong gần như toàn bộ mã nguồn.
+
+## Bắt đầu nhanh {#quick-start}
+
+Sử dụng tham chiếu `&T` mặc định cho các API thông thường và `&checked T` tường
+minh ở những nơi bạn muốn xác minh thoát tại thời điểm biên dịch với chi phí bằng 0:
+
+```verum
+type Rect2D is { width: Float, height: Float };
+
+fn area(r: &Rect2D) -> Float {
+    r.width * r.height
+}
+
+fn dot3(a: &checked [Float; 3], b: &checked [Float; 3]) -> Float {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn main() {
+    let rect = Rect2D { width: 4.0, height: 5.0 };
+    assert_eq(area(&rect), 20.0);
+
+    let u = [1.0, 2.0, 3.0];
+    let v = [4.0, 5.0, 6.0];
+    assert_eq(dot3(&checked u, &checked v), 32.0);
+    print(f"references ok: area={area(&rect)}");
+}
+```
 
 ## So sánh ba tầng tham chiếu {#three-tier-comparison}
 

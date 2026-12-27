@@ -14,6 +14,30 @@ For the grammar and formal details, see
 [language/refinement-types](/docs/language/refinement-types). This
 page is the menu of recipes.
 
+## Quick Start {#quick-start}
+
+Define bounded domain aliases (`Port`, `Percentage`) and a refined parameter
+predicate checked directly by the type system:
+
+```verum
+type Port is Int { 1 <= self && self <= 65535 };
+type Percentage is Float { 0.0 <= self && self <= 100.0 };
+
+fn double_pos(n: Int { self > 0 }) -> Int {
+    n * 2
+}
+
+fn main() {
+    let port: Port = 8080;
+    let pct: Percentage = 99.5;
+    let doubled = double_pos(21);
+    assert_eq(port, 8080);
+    assert(pct > 99.0);
+    assert_eq(doubled, 42);
+    print(f"refinements ok: port={port}, doubled={doubled}");
+}
+```
+
 ## Choosing a refinement form {#choosing-a-refinement-form}
 
 | Form | Syntax | Scope | Best for |

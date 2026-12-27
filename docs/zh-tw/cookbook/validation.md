@@ -3,13 +3,56 @@ title: 使用精化型別驗證輸入
 description: "讓驗證成為型別的一部分 — 而非散落各處的 if/else 雜訊。"
 locale: "zh-tw"
 canonicalId: "cookbook/validation"
-canonicalSha256: "f297a39e96d4e0fd"
+canonicalSha256: "34e84b2e176d8b56"
 slug: "/zh-tw/docs/cookbook/validation"
 ---
 
 # 使用精化型別驗證輸入 {#validate-input-with-refinement-types}
 
 輸入驗證往往是程式裡累積大量 `if some_check(x) { return Error; }` 雜訊的地方。精化型別與經驗證的新型別（newtype）能一次性地將不變量直接捕捉於型別本身之中。
+
+## 快速入門 {#quick-start}
+
+在一個獨立可執行的範例中，結合經驗證的新型別（`Email`）、應用函式型（applicative）`Validated` 邊界檢查，以及精化純量型別（`Age`）：
+
+```verum
+mount core.base.result.{Validated};
+
+type Age is Int { 0 <= self && self <= 150 };
+type Email is (Text);
+
+fn parse_email(raw: Text) -> Result<Email, Text> {
+    if raw.contains(&"@") && raw.len() >= 3 {
+        Result.Ok(Email(raw))
+    } else {
+        Result.Err("invalid email")
+    }
+}
+
+fn check_age_bounds(n: Int) -> Validated<Text, Int> {
+    if 0 <= n && n <= 150 {
+        Validated.Valid(n)
+    } else {
+        Validated.Invalid(List.from(["age must be in 0..=150"]))
+    }
+}
+
+fn years_to_century(age: Age) -> Int {
+    100 - age
+}
+
+fn main() {
+    let email = parse_email("ada@verum-lang.org").unwrap();
+    assert_eq(email.0, "ada@verum-lang.org");
+    assert(parse_email("invalid").is_err());
+
+    let valid_age: Age = 32;
+    assert_eq(years_to_century(valid_age), 68);
+    assert(check_age_bounds(32).is_valid());
+    assert(check_age_bounds(200).is_invalid());
+    print(f"validation ok: {email.0}, remaining={years_to_century(valid_age)}");
+}
+```
 
 ### 常見問題 {#the-usual-problem}
 

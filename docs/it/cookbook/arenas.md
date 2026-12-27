@@ -3,7 +3,7 @@ title: "Arene per alberi sintattici del parser"
 description: "Allocazione in blocco, deallocazione in blocco. Aggira il CBGR per singolo oggetto nei lavori delimitati alla singola richiesta."
 locale: "it"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/it/docs/cookbook/arenas"
 ---
 
@@ -27,6 +27,30 @@ avviene automaticamente quando un binding esce dallo scope.
 - Qualsiasi cosa con un «tempo di vita a batch» ben definito.
 
 ---
+
+## Avvio rapido {#quick-start}
+
+Alloca byte da una `GenerationalArena` espandibile, verifica la proprietà del
+puntatore e il conteggio delle allocazioni, invalida l'intero batch in O(1)
+tramite `reset()` e rilascia i buffer sottostanti con `destroy()`:
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

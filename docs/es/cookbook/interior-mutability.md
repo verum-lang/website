@@ -3,7 +3,7 @@ title: "Mutabilidad interior"
 description: "Mutar a través de una referencia inmutable — Cell, RefCell, OnceCell, LazyCell, atómicos, Mutex, RwLock y OnceLock."
 locale: "es"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "cc8054ff6ce213c4"
+canonicalSha256: "9e990ef99d57eeb6"
 slug: "/es/docs/cookbook/interior-mutability"
 ---
 
@@ -17,6 +17,53 @@ La regla general: **prefiere la propiedad ordinaria; usa una celda solo cuando
 no puedas**. La mutabilidad interior es una vía de escape explícita frente a
 las reglas habituales de inmutabilidad, y cada escape añade coste cognitivo y
 en tiempo de ejecución.
+
+## Inicio rápido {#quick-start}
+
+Muta el estado compartido a través de `&self` combinando `AtomicInt` para
+contadores libres de bloqueos, `Mutex<T>` para actualizaciones protegidas y
+`OnceLock<T>` para configuración de escritura única:
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+mount core.sync.mutex.{Mutex};
+mount core.sync.once.{OnceLock};
+
+type MetricsState is {
+    requests: AtomicInt,
+    active: Mutex<Int>,
+    env: OnceLock<Text>,
+};
+
+implement MetricsState {
+    fn new() -> MetricsState {
+        MetricsState {
+            requests: AtomicInt.new(0),
+            active: Mutex.new(0),
+            env: OnceLock.new(),
+        }
+    }
+
+    fn record_hit(&self) {
+        self.requests.fetch_add(1, MemoryOrdering.SeqCst);
+        let mut guard = self.active.lock().unwrap();
+        *guard += 1;
+    }
+}
+
+fn main() {
+    let state = MetricsState.new();
+    assert(state.env.set("production").is_ok());
+    assert(state.env.set("staging").is_err());
+
+    state.record_hit();
+    state.record_hit();
+    assert_eq(state.requests.load(MemoryOrdering.SeqCst), 2);
+    assert_eq(*state.active.lock().unwrap(), 2);
+    assert_eq(*state.env.get().unwrap(), "production");
+    print(f"interior ok: env={*state.env.get().unwrap()}, reqs={state.requests.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## Matriz de decisión {#decision-matrix}
 

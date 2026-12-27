@@ -3,7 +3,7 @@ title: "&checked T・&T・&unsafe T の使い分け"
 description: "3 つの参照ティア、1 つの判断基準。"
 locale: "ja"
 canonicalId: "cookbook/references"
-canonicalSha256: "409301005e4a7641"
+canonicalSha256: "2f0e16130080d67c"
 slug: "/ja/docs/cookbook/references"
 ---
 
@@ -25,6 +25,32 @@ slug: "/ja/docs/cookbook/references"
 ### 3. それ以外の場合 {#3-otherwise}
 
 `&T` を使います。**1.2–1.7 ns**（15 ns の目標を大きく下回る水準）であれば、ほぼすべてのコードでチェックのコストは見えません。
+
+## クイックスタート {#quick-start}
+
+通常の API にはデフォルトの `&T` 参照を使用し、ゼロオーバーヘッドのコンパイル時エスケープ検証を保証したい箇所には明示的な `&checked T` を使用します：
+
+```verum
+type Rect2D is { width: Float, height: Float };
+
+fn area(r: &Rect2D) -> Float {
+    r.width * r.height
+}
+
+fn dot3(a: &checked [Float; 3], b: &checked [Float; 3]) -> Float {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn main() {
+    let rect = Rect2D { width: 4.0, height: 5.0 };
+    assert_eq(area(&rect), 20.0);
+
+    let u = [1.0, 2.0, 3.0];
+    let v = [4.0, 5.0, 6.0];
+    assert_eq(dot3(&checked u, &checked v), 32.0);
+    print(f"references ok: area={area(&rect)}");
+}
+```
 
 ## 3 ティアの比較 {#three-tier-comparison}
 

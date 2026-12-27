@@ -3,7 +3,7 @@ title: "Wewnętrzna mutowalność"
 description: "Mutowanie przez niemutowalną referencję — Cell, RefCell, OnceCell, LazyCell, typy atomowe, Mutex, RwLock, OnceLock."
 locale: "pl"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "cc8054ff6ce213c4"
+canonicalSha256: "9e990ef99d57eeb6"
 slug: "/pl/docs/cookbook/interior-mutability"
 ---
 
@@ -19,6 +19,53 @@ wtedy, gdy nie masz innego wyjścia**. Wewnętrzna mutowalność jest
 świadomym odstępstwem od standardowych reguł niemutowalności, a każde
 takie odstępstwo wiąże się z dodatkowym kosztem poznawczym oraz kosztem
 w czasie wykonania.
+
+## Szybki start {#quick-start}
+
+Mutuj współdzielony stan przez `&self`, łącząc `AtomicInt` dla liczników
+bez blokad, `Mutex<T>` dla strzeżonych aktualizacji oraz `OnceLock<T>` dla
+konfiguracji zapisywanej jednokrotnie:
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+mount core.sync.mutex.{Mutex};
+mount core.sync.once.{OnceLock};
+
+type MetricsState is {
+    requests: AtomicInt,
+    active: Mutex<Int>,
+    env: OnceLock<Text>,
+};
+
+implement MetricsState {
+    fn new() -> MetricsState {
+        MetricsState {
+            requests: AtomicInt.new(0),
+            active: Mutex.new(0),
+            env: OnceLock.new(),
+        }
+    }
+
+    fn record_hit(&self) {
+        self.requests.fetch_add(1, MemoryOrdering.SeqCst);
+        let mut guard = self.active.lock().unwrap();
+        *guard += 1;
+    }
+}
+
+fn main() {
+    let state = MetricsState.new();
+    assert(state.env.set("production").is_ok());
+    assert(state.env.set("staging").is_err());
+
+    state.record_hit();
+    state.record_hit();
+    assert_eq(state.requests.load(MemoryOrdering.SeqCst), 2);
+    assert_eq(*state.active.lock().unwrap(), 2);
+    assert_eq(*state.env.get().unwrap(), "production");
+    print(f"interior ok: env={*state.env.get().unwrap()}, reqs={state.requests.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## Macierz decyzyjna {#decision-matrix}
 

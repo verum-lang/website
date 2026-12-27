@@ -3,7 +3,7 @@ title: "Mutabilitas interior"
 description: "Melakukan mutasi melalui referensi imutabel — Cell, RefCell, OnceCell, LazyCell, Atomics, Mutex, RwLock, OnceLock."
 locale: "id"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "cc8054ff6ce213c4"
+canonicalSha256: "9e990ef99d57eeb6"
 slug: "/id/docs/cookbook/interior-mutability"
 ---
 
@@ -18,6 +18,53 @@ Aturan praktisnya: **utamakan kepemilikan biasa; gunakan sel hanya bila
 tidak memungkinkan**. Mutabilitas interior adalah pengecualian opsional dari
 aturan imutabilitas biasa, dan setiap pengecualian menambah beban kognitif
 serta biaya runtime.
+
+## Mulai cepat {#quick-start}
+
+Mutasikan status bersama melalui `&self` dengan menggabungkan `AtomicInt`
+untuk penghitung bebas-kunci, `Mutex<T>` untuk pembaruan terjaga, dan
+`OnceLock<T>` untuk konfigurasi tulis-sekali:
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+mount core.sync.mutex.{Mutex};
+mount core.sync.once.{OnceLock};
+
+type MetricsState is {
+    requests: AtomicInt,
+    active: Mutex<Int>,
+    env: OnceLock<Text>,
+};
+
+implement MetricsState {
+    fn new() -> MetricsState {
+        MetricsState {
+            requests: AtomicInt.new(0),
+            active: Mutex.new(0),
+            env: OnceLock.new(),
+        }
+    }
+
+    fn record_hit(&self) {
+        self.requests.fetch_add(1, MemoryOrdering.SeqCst);
+        let mut guard = self.active.lock().unwrap();
+        *guard += 1;
+    }
+}
+
+fn main() {
+    let state = MetricsState.new();
+    assert(state.env.set("production").is_ok());
+    assert(state.env.set("staging").is_err());
+
+    state.record_hit();
+    state.record_hit();
+    assert_eq(state.requests.load(MemoryOrdering.SeqCst), 2);
+    assert_eq(*state.active.lock().unwrap(), 2);
+    assert_eq(*state.env.get().unwrap(), "production");
+    print(f"interior ok: env={*state.env.get().unwrap()}, reqs={state.requests.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## Matriks keputusan {#decision-matrix}
 

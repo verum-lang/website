@@ -3,7 +3,7 @@ title: JSON parsen und validieren
 description: Laufzeit-Text in JsonValue parsen, Anwendungsfelder validieren und JSON-Ausgabe erstellen.
 locale: "de"
 canonicalId: "cookbook/json"
-canonicalSha256: "d5988b52ec5fe3f0"
+canonicalSha256: "bfc9486a0adf8294"
 slug: "/de/docs/cookbook/json"
 ---
 
@@ -19,6 +19,28 @@ beiden akzeptiert einen Typparameter oder gibt aufgrund einer Typannotation
 Ihren Record zurück. Die Protokolle `Serialize` und `Deserialize` beschreiben
 eine separate Serialisierungsschnittstelle; deren Ableitung macht aus
 `json.parse(&text)` keine Record-Konvertierung.
+
+## Schnellstart {#quick-start}
+
+Parsen Sie JSON strikt mit einer Byte-Größenbegrenzung, bestätigen Sie die
+Round-Trip-Serialisierung mit `stringify` und verifizieren Sie, dass doppelte
+Objektschlüssel zurückgewiesen werden:
+
+```verum
+mount core.encoding.json.{parse_strict, stringify};
+
+fn main() {
+    let raw = "{\"host\": \"127.0.0.1\", \"port\": 8080}";
+    let parsed = parse_strict(&raw, 64 * 1024).unwrap();
+    let compact = stringify(&parsed);
+    assert(compact.contains(&"8080"));
+
+    // Doppelte Schlüssel werden von parse_strict zurückgewiesen
+    let dup = "{\"k\": 1, \"k\": 2}";
+    assert(parse_strict(&dup, 64 * 1024).is_err());
+    print(f"json ok: {compact}");
+}
+```
 
 ## Ein Dokument parsen {#parse-a-document}
 

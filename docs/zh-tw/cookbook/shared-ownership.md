@@ -3,13 +3,33 @@ title: "Shared<T> 與使用 Weak<T> 打破循環"
 description: "多擁有者堆積、參考計數，以及在不造成記憶體洩漏的情況下打破循環。"
 locale: "zh-tw"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "c52b1488619dd0c7"
+canonicalSha256: "7f4988af211e5d55"
 slug: "/zh-tw/docs/cookbook/shared-ownership"
 ---
 
 # `Shared<T>` + `Weak<T>` {#shared-weak}
 
 `Heap<T>` 代表唯一所有權；`Shared<T>` 透過原子參考計數支援多個擁有者；`Weak<T>` 則用於打破參考循環。
+
+## 快速入門 {#quick-start}
+
+透過 `get_mut()` 就地修改唯一擁有的 `Shared<Int>`，再進行複製以跨控制代碼共享唯讀所有權，並觀察 `strong_count()` 的變化：
+
+```verum
+fn main() {
+    let mut s: Shared<Int> = Shared.new(42);
+    assert_eq(s.strong_count(), 1);
+    *s.get_mut().unwrap() += 1;
+    assert_eq(*s, 43);
+
+    let copy1 = s.clone();
+    let copy2 = s.clone();
+    assert_eq(s.strong_count(), 3);
+    assert_eq(*copy1, 43);
+    assert_eq(*copy2, 43);
+    print(f"shared ok: count={s.strong_count()}, val={*s}");
+}
+```
 
 ### 何時該選用 `Shared` {#when-to-reach-for-shared}
 

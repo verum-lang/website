@@ -3,7 +3,7 @@ title: 超时、重试、熔断器与舱壁隔离
 description: 应对不稳定远程服务的优雅容错模式——超时、指数退避、熔断器、舱壁隔离以及有界按键限流器。
 locale: "zh"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3ca54bb2e2a6eb4a"
+canonicalSha256: "3e81a83a6ea23324"
 slug: "/zh/docs/cookbook/resilience"
 ---
 
@@ -18,6 +18,29 @@ slug: "/zh/docs/cookbook/resilience"
 - **限流器（Rate limiter）** — 限制出站请求或单个客户端的请求频率。
 
 本页先逐一介绍各个原语，再展示如何将它们叠加组合。
+
+## 快速开始 {#quick-start}
+
+不依赖外部网络，直接演练 Verum 内置的背压与自适应并发层：
+
+```verum
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(50, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
+
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    print(f"resilience ok: limit={vegas.current_limit()}, retry_after={shed.retry_after_seconds}");
+}
+```
 
 ## 共享 HTTP 接缝与错误类型 {#shared-http-seam-and-error-type}
 

@@ -3,7 +3,7 @@ title: 解析与验证 JSON
 description: 将运行期文本解析为 JsonValue、验证应用字段并构建 JSON 输出。
 locale: "zh"
 canonicalId: "cookbook/json"
-canonicalSha256: "d5988b52ec5fe3f0"
+canonicalSha256: "bfc9486a0adf8294"
 slug: "/zh/docs/cookbook/json"
 ---
 
@@ -12,6 +12,26 @@ slug: "/zh/docs/cookbook/json"
 `core.encoding.json` 将运行期文本解析为 `JsonValue`——一棵由 null、布尔值、数字、字符串、数组和对象构成的显式树结构。通过检查你所需的字段，将该树解码为你的应用记录。
 
 `parse` 和 `parse_strict` 并不是泛型反序列化器。它们既不接受类型参数，也不会因为类型标注就返回你的记录类型。`Serialize` 和 `Deserialize` 协议描述的是另一套独立的序列化接口；为类型派生它们并不会把 `json.parse(&text)` 变成记录转换。
+
+## 快速开始 {#quick-start}
+
+在字节大小上限内严格解析 JSON，通过 `stringify` 确认往返序列化结果，并验证重复的对象键会被拒绝：
+
+```verum
+mount core.encoding.json.{parse_strict, stringify};
+
+fn main() {
+    let raw = "{\"host\": \"127.0.0.1\", \"port\": 8080}";
+    let parsed = parse_strict(&raw, 64 * 1024).unwrap();
+    let compact = stringify(&parsed);
+    assert(compact.contains(&"8080"));
+
+    // Duplicate keys are rejected by parse_strict
+    let dup = "{\"k\": 1, \"k\": 2}";
+    assert(parse_strict(&dup, 64 * 1024).is_err());
+    print(f"json ok: {compact}");
+}
+```
 
 ## 解析文档 {#parse-a-document}
 

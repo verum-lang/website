@@ -3,7 +3,7 @@ title: Розбір і валідація JSON
 description: Розбір тексту під час виконання у JsonValue, валідація прикладних полів і побудова JSON-виводу.
 locale: "uk"
 canonicalId: "cookbook/json"
-canonicalSha256: "d5988b52ec5fe3f0"
+canonicalSha256: "bfc9486a0adf8294"
 slug: "/uk/docs/cookbook/json"
 ---
 
@@ -18,6 +18,28 @@ slug: "/uk/docs/cookbook/json"
 `Serialize` і `Deserialize` описують окремий інтерфейс
 серіалізації; їхнє виведення через `@derive` не перетворює `json.parse(&text)` на
 конвертацію запису.
+
+## Швидкий старт {#quick-start}
+
+Виконайте строгий розбір JSON з обмеженням розміру в байтах, перевірте
+зворотну серіалізацію за допомогою `stringify` та переконайтеся, що повторювані
+ключі об'єкта відхиляються:
+
+```verum
+mount core.encoding.json.{parse_strict, stringify};
+
+fn main() {
+    let raw = "{\"host\": \"127.0.0.1\", \"port\": 8080}";
+    let parsed = parse_strict(&raw, 64 * 1024).unwrap();
+    let compact = stringify(&parsed);
+    assert(compact.contains(&"8080"));
+
+    // Дублікати ключів відхиляються parse_strict
+    let dup = "{\"k\": 1, \"k\": 2}";
+    assert(parse_strict(&dup, 64 * 1024).is_err());
+    print(f"json ok: {compact}");
+}
+```
 
 ## Розбір документа {#parse-a-document}
 

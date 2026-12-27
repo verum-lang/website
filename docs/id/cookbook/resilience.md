@@ -3,7 +3,7 @@ title: Batas waktu, percobaan ulang, pemutus sirkuit, sekat isolasi
 description: "Pola untuk kegagalan yang anggun terhadap layanan jarak jauh yang tidak stabil — batas waktu, backoff eksponensial, pemutus sirkuit, sekat isolasi, dan pembatas laju berkunci terbatas."
 locale: "id"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3ca54bb2e2a6eb4a"
+canonicalSha256: "3e81a83a6ea23324"
 slug: "/id/docs/cookbook/resilience"
 ---
 
@@ -18,6 +18,30 @@ Lima primitif tersusun untuk membangun klien dan layanan yang tangguh:
 - **Pembatas laju (Rate limiter)** — membatasi frekuensi permintaan keluar atau per klien.
 
 Halaman ini menampilkan setiap primitif secara terpisah lalu menumpuknya bersama-sama.
+
+## Mulai cepat {#quick-start}
+
+Jalankan lapisan tekanan balik (*backpressure*) dan konkurensi adaptif bawaan
+Verum secara langsung tanpa dependensi jaringan eksternal:
+
+```verum
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(50, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
+
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    print(f"resilience ok: limit={vegas.current_limit()}, retry_after={shed.retry_after_seconds}");
+}
+```
 
 ## Lapisan HTTP bersama dan tipe galat {#shared-http-seam-and-error-type}
 

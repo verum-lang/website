@@ -8,6 +8,27 @@ description: "Multi-owner heap, reference counting, breaking cycles without leak
 `Heap<T>` is unique ownership; `Shared<T>` is multiple owners via
 atomic reference counting. `Weak<T>` breaks cycles.
 
+## Quick Start {#quick-start}
+
+Mutate a uniquely owned `Shared<Int>` in place via `get_mut()`, then clone it
+to share read-only ownership across handles and observe `strong_count()`:
+
+```verum
+fn main() {
+    let mut s: Shared<Int> = Shared.new(42);
+    assert_eq(s.strong_count(), 1);
+    *s.get_mut().unwrap() += 1;
+    assert_eq(*s, 43);
+
+    let copy1 = s.clone();
+    let copy2 = s.clone();
+    assert_eq(s.strong_count(), 3);
+    assert_eq(*copy1, 43);
+    assert_eq(*copy2, 43);
+    print(f"shared ok: count={s.strong_count()}, val={*s}");
+}
+```
+
 ### When to reach for `Shared`
 
 - Multiple tasks need the same data.

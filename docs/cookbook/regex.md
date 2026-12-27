@@ -39,6 +39,26 @@ For the lexical grammar of tagged literals, see
 [language/tagged-literals](/docs/language/tagged-literals#pattern-matching).
 :::
 
+## Quick Start {#quick-start}
+
+Compile regular expressions with `Regex.new` and check matches against input
+strings:
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
+
 ## Basic match
 
 `is_match` tests whether the pattern matches anywhere in the input `Text`.

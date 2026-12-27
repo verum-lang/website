@@ -4,7 +4,7 @@ title: Implementaciones de protocolos derivadas
 description: "Genera implementaciones verificadas de Clone, igualdad, hashing, ordenamiento, valores predeterminados y filas de base de datos tipadas a partir de los campos de un tipo en Verum."
 locale: "es"
 canonicalId: "language/meta/derives"
-canonicalSha256: "cd7b2aed8aaacfbd"
+canonicalSha256: "cf9dcaa55c052053"
 slug: "/es/docs/language/meta/derives"
 ---
 
@@ -26,6 +26,29 @@ exigir esas restricciones de protocolo en sus signaturas.
 | `@derive(Default)` | Registro de proyecto no vacío | Construye el registro invocando `Default.default()` para el tipo de cada campo. |
 | `@derive(TypedRow)` / `@derive(MysqlTypedRow)` | Registro de fila de base de datos | Genera implementaciones de decodificación tipada de filas SQL para filas de resultados de PostgreSQL/SQLite o MySQL. |
 
+## Inicio rápido {#quick-start}
+
+Deriva `Clone`, `PartialEq` y `Eq` sobre un registro genérico, combina `@clone(copy)`
+con un campo refinado y pasa el registro a un llamador genérico restringido por
+`T: Clone`:
+
+```verum
+@derive(Clone, PartialEq, Eq)
+type Sample<T> is { @clone(copy) sequence: Int { >= 1 }, value: T };
+
+fn copy_sample<T: Clone>(sample: &Sample<T>) -> Sample<T> {
+    sample.clone()
+}
+
+fn main() {
+    let original = Sample { sequence: 1, value: "ready" };
+    let copied = copy_sample(&original);
+    assert(original == copied);
+    assert_eq(copied.sequence, 1);
+    print(f"derives ok: seq={copied.sequence}");
+}
+```
+
 ## Clone {#clone}
 
 El método generado toma prestado el origen. Para cada campo ordinario invoca la
@@ -40,19 +63,11 @@ campo refinado, el compilador lee el valor original con su tipo completo
 declarado, preservando su predicado. Llamar al `clone` de un portador arbitrario
 no ofrecería esa garantía.
 
-```verum
-@derive(Clone)
-type Sample<T> is { @clone(copy) sequence: Int { >= 1 }, value: T };
-
-fn copy_sample<T: Clone>(sample: &Sample<T>) -> Sample<T> {
-    sample.clone()
-}
-```
-
-Aquí `sequence` se copia sin cambios y `value` usa su propia implementación de
-`Clone`. Un llamador con `Sample<T>` debe aportar evidencia para `T: Clone`.
-Darle a un tipo un método inherente llamado `clone` solo proporciona ese método;
-las restricciones de protocolo requieren una implementación del protocolo.
+En `Sample<T>` arriba, `sequence` se copia sin cambios y `value` usa su propia
+implementación de `Clone`. Un llamador con `Sample<T>` debe aportar evidencia
+para `T: Clone`. Darle a un tipo un método inherente llamado `clone` solo
+proporciona ese método; las restricciones de protocolo requieren una
+implementación del protocolo.
 
 Usa un bloque manual `implement Clone for T` cuando la copia dependa de un
 invariante entre campos, o cuando un campo requiera una operación específica del
@@ -67,10 +82,19 @@ Usa `PartialEq` para una relación que admita valores no reflexivos (como `NaN` 
 punto flotante). Elige `Eq` solo cuando cada componente almacenado admita
 igualdad reflexiva.
 
+```verum
+@derive(PartialEq, Eq, Hash)
+type EndpointKey is {
+    host: Text,
+    port: Int,
+};
+```
+
 Cuando definas igualdad o hashing manualmente para una clave, asegúrate de que
-las claves iguales entreguen datos idénticos al hasher. Para un tipo suma
-derivado, el discriminante de la variante activa contribuye tanto a la igualdad
-como al hashing.
+las claves iguales entreguen datos idénticos al hasher (`a == b` implica entradas
+de hash idénticas). Para un tipo suma derivado, el discriminante de la variante
+activa contribuye tanto a la igualdad como al hashing, por lo que las variantes
+distintas nunca colisionan por accidente.
 
 ## Ordenamiento y valores predeterminados {#ordering-and-defaults}
 
@@ -78,10 +102,29 @@ En compilaciones de proyecto, el compilador genera `Ord` y `Default` para
 registros no vacíos:
 
 - `Ord` derivado encadena `self.<field>.cmp(&other.<field>)` con `Ordering.then`
-  en orden de declaración. La biblioteca estándar proporciona `PartialOrd`
-  mediante su implementación general `implement<T: Ord> PartialOrd for T`.
+  en orden de declaración. Dado que el orden de los campos define la prioridad de
+  ordenación, coloca primero la clave de comparación más significativa. La
+  biblioteca estándar proporciona `PartialOrd` mediante su implementación general
+  `implement<T: Ord> PartialOrd for T`.
 - `Default` derivado construye el registro llamando a `<FieldType>.default()`
   para cada campo.
+
+```verum
+@derive(PartialEq, Eq, Ord, Default)
+type PriorityItem is {
+    rank: Int,
+    label: Text,
+};
+```
+
+## Elección entre implementaciones derivadas y manuales {#choosing-derived-vs-manual}
+
+| Situación | Enfoque recomendado |
+| --- | --- |
+| Cada campo participa por igual en la clonación, la igualdad, el hashing o el ordenamiento | Usa `@derive(...)` para evitar código repetitivo y mantenerte sincronizado a medida que cambian los campos. |
+| Un tipo almacena metadatos derivados en caché (como un hash precalculado o una marca de tiempo) que no deben afectar a la igualdad | Escribe bloques manuales `implement PartialEq`, `Eq` y `Hash` para excluir los campos en caché de forma coherente. |
+| Un registro tiene un refinamiento entre campos o un valor predeterminado canónico personalizado (como una capacidad o un puerto distinto de cero) | Escribe un bloque manual `implement Default` para que el valor predeterminado satisfaga cada invariante. |
+| Un tipo necesita formato legible o de diagnóstico (`Display`, `Debug`) o serialización en formato de transmisión | Escribe bloques explícitos `implement Display` / `implement Debug` en lugar de depender de `@derive`. |
 
 ## Derivaciones no soportadas {#unsupported-derives}
 
@@ -92,3 +135,9 @@ el usuario y protocolos sin un generador de código fuente ordinario (como `Copy
 bloque explícito `implement Proto for T` para esos protocolos. Consulta el
 [registro de atributos](/es/docs/reference/attribute-registry#derive) para ver
 la tabla completa de derivaciones.
+
+## Véase también {#see-also}
+
+- [Protocolos](/es/docs/language/protocols) — escritura de implementaciones de protocolos manuales e implementaciones generales.
+- [Modelo de memoria y profundidad de copia](/es/docs/language/memory-model#copy-depth) — reglas de asignación y copia de valores en almacenamiento en propiedad.
+- [Registro de atributos](/es/docs/reference/attribute-registry#derive) — referencia completa del compilador para `@derive` y `@clone(copy)`.

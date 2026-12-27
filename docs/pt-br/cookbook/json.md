@@ -3,7 +3,7 @@ title: Analisar e validar JSON
 description: Analise texto em tempo de execução para JsonValue, valide campos da aplicação e construa saída JSON.
 locale: "pt-br"
 canonicalId: "cookbook/json"
-canonicalSha256: "d5988b52ec5fe3f0"
+canonicalSha256: "bfc9486a0adf8294"
 slug: "/pt-br/docs/cookbook/json"
 ---
 
@@ -19,6 +19,28 @@ aceita um parâmetro de tipo nem retorna o seu registro com base em uma
 anotação de tipo. Os protocolos `Serialize` e `Deserialize` descrevem uma
 interface de serialização separada; derivá-los não transforma
 `json.parse(&text)` em uma conversão de registro.
+
+## Início rápido {#quick-start}
+
+Analise JSON estritamente com um limite de tamanho em bytes, confirme a
+serialização de ida e volta com `stringify` e verifique se chaves de objeto
+duplicadas são rejeitadas:
+
+```verum
+mount core.encoding.json.{parse_strict, stringify};
+
+fn main() {
+    let raw = "{\"host\": \"127.0.0.1\", \"port\": 8080}";
+    let parsed = parse_strict(&raw, 64 * 1024).unwrap();
+    let compact = stringify(&parsed);
+    assert(compact.contains(&"8080"));
+
+    // Chaves duplicadas são rejeitadas por parse_strict
+    let dup = "{\"k\": 1, \"k\": 2}";
+    assert(parse_strict(&dup, 64 * 1024).is_err());
+    print(f"json ok: {compact}");
+}
+```
 
 ## Analisar um documento {#parse-a-document}
 

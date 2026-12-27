@@ -3,7 +3,7 @@ title: JSON のパースと検証
 description: 実行時テキストを JsonValue にパースし、アプリケーションフィールドを検証して JSON 出力を構築します。
 locale: "ja"
 canonicalId: "cookbook/json"
-canonicalSha256: "d5988b52ec5fe3f0"
+canonicalSha256: "bfc9486a0adf8294"
 slug: "/ja/docs/cookbook/json"
 ---
 
@@ -12,6 +12,26 @@ slug: "/ja/docs/cookbook/json"
 `core.encoding.json` は実行時のテキストを、null・真偽値・数値・文字列・配列・オブジェクトからなる明示的な木構造である `JsonValue` にパースします。必要なフィールドを確認しながら、その木構造をアプリケーションのレコードへとデコードしてください。
 
 `parse` と `parse_strict` はジェネリックなデシリアライザではありません。どちらも型パラメータを受け取らず、型注釈によってレコードを返すこともありません。`Serialize` および `Deserialize` プロトコルは別のシリアライズ用インターフェースを定義するものであり、それらを導出（derive）しても `json.parse(&text)` がレコード変換になるわけではありません。
+
+## クイックスタート {#quick-start}
+
+バイトサイズ上限付きで JSON を厳密にパースし、`stringify` による往復シリアライズを確認するとともに、重複するオブジェクトキーが拒否されることを検証します：
+
+```verum
+mount core.encoding.json.{parse_strict, stringify};
+
+fn main() {
+    let raw = "{\"host\": \"127.0.0.1\", \"port\": 8080}";
+    let parsed = parse_strict(&raw, 64 * 1024).unwrap();
+    let compact = stringify(&parsed);
+    assert(compact.contains(&"8080"));
+
+    // Duplicate keys are rejected by parse_strict
+    let dup = "{\"k\": 1, \"k\": 2}";
+    assert(parse_strict(&dup, 64 * 1024).is_err());
+    print(f"json ok: {compact}");
+}
+```
 
 ## ドキュメントのパース {#parse-a-document}
 

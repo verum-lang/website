@@ -3,7 +3,7 @@ title: "Shared<T> ve Weak<T> ile döngü kırma"
 description: "Çok sahipli yığın (heap), başvuru sayımı, sızıntı olmadan döngüleri kırma."
 locale: "tr"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "c52b1488619dd0c7"
+canonicalSha256: "7f4988af211e5d55"
 slug: "/tr/docs/cookbook/shared-ownership"
 ---
 
@@ -11,6 +11,28 @@ slug: "/tr/docs/cookbook/shared-ownership"
 
 `Heap<T>` tekil sahiplik sağlar; `Shared<T>` ise atomik başvuru sayımı
 aracılığıyla çoklu sahiplik sunar. `Weak<T>` döngüleri kırar.
+
+## Hızlı Başlangıç {#quick-start}
+
+Tekil sahipli bir `Shared<Int>` değerini `get_mut()` ile yerinde değiştirin,
+ardından tutamaçlar arasında salt okunur sahipliği paylaşmak için klonlayın ve
+`strong_count()` değerini gözlemleyin:
+
+```verum
+fn main() {
+    let mut s: Shared<Int> = Shared.new(42);
+    assert_eq(s.strong_count(), 1);
+    *s.get_mut().unwrap() += 1;
+    assert_eq(*s, 43);
+
+    let copy1 = s.clone();
+    let copy2 = s.clone();
+    assert_eq(s.strong_count(), 3);
+    assert_eq(*copy1, 43);
+    assert_eq(*copy2, 43);
+    print(f"shared ok: count={s.strong_count()}, val={*s}");
+}
+```
 
 ### `Shared` ne zaman tercih edilir {#when-to-reach-for-shared}
 

@@ -3,7 +3,7 @@ title: 逾時、重試、斷路器與艙壁隔離
 description: 針對不穩定遠端服務的優雅降級與容錯模式 — 逾時、指數退避、斷路器、艙壁隔離與有界鍵控速率限制器。
 locale: "zh-tw"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3ca54bb2e2a6eb4a"
+canonicalSha256: "3e81a83a6ea23324"
 slug: "/zh-tw/docs/cookbook/resilience"
 ---
 
@@ -18,6 +18,29 @@ slug: "/zh-tw/docs/cookbook/resilience"
 - **速率限制器（Rate limiter）** — 限制對外或個別用戶端的請求頻率。
 
 本頁將先個別示範每個原語，再展示如何將它們堆疊組合。
+
+## 快速入門 {#quick-start}
+
+不依賴外部網路，直接測試 Verum 內建的背壓（backpressure）與自適應並發（adaptive concurrency）層：
+
+```verum
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(50, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
+
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    print(f"resilience ok: limit={vegas.current_limit()}, retry_after={shed.retry_after_seconds}");
+}
+```
 
 ## 共用 HTTP 接縫與錯誤型別 {#shared-http-seam-and-error-type}
 

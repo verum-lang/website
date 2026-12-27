@@ -3,7 +3,7 @@ title: "Ayrıştırıcı ağaçları için arenalar"
 description: "Toplu ayırma, toplu serbest bırakma. İstek kapsamlı işler için nesne başına CBGR'yi atlayın."
 locale: "tr"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/tr/docs/cookbook/arenas"
 ---
 
@@ -26,6 +26,30 @@ Bir bağlam kapsam dışına çıktığında ikisi de otomatik olarak gerçekle�
 - İyi tanımlanmış bir "toplu yaşam süresine" (batch lifetime) sahip her türlü veri.
 
 ---
+
+## Hızlı Başlangıç {#quick-start}
+
+Büyüyebilen bir `GenerationalArena` üzerinden bayt ayırın, işaretçi sahipliğini
+ve ayırma sayısını doğrulayın, tüm yığını `reset()` ile O(1) sürede geçersiz
+kılın ve alttaki arabellekleri `destroy()` ile serbest bırakın:
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

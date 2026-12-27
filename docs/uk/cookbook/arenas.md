@@ -3,7 +3,7 @@ title: "Арени для дерев розбору"
 description: "Масове виділення та масове звільнення пам'яті. Обхід пооб'єктного CBGR для задач у межах одного запиту."
 locale: "uk"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/uk/docs/cookbook/arenas"
 ---
 
@@ -26,6 +26,30 @@ slug: "/uk/docs/cookbook/arenas"
 - Будь-що з чітко визначеним «пакетним часом життя».
 
 ---
+
+## Швидкий старт {#quick-start}
+
+Виділіть байти з розширюваної `GenerationalArena`, перевірте належність
+вказівника та лічильник виділень, інвалідуйте всю партію за O(1) за допомогою
+`reset()` і звільніть базові буфери через `destroy()`:
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

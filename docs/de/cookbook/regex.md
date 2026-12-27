@@ -3,7 +3,7 @@ title: "Abgleich mit regulären Ausdrücken"
 description: "Reguläre Ausdrücke mit core.text.regex — Abgleich, Suche, Captures, Ersetzung, Teilen und unterstützte Syntax."
 locale: "de"
 canonicalId: "cookbook/regex"
-canonicalSha256: "27236072e3804793"
+canonicalSha256: "d6dddd2a6f34073d"
 slug: "/de/docs/cookbook/regex"
 ---
 
@@ -44,6 +44,26 @@ fn check_email(input: Text) {
 Für die lexikalische Grammatik von Tagged-Literalen siehe
 [language/tagged-literals](/de/docs/language/tagged-literals#pattern-matching).
 :::
+
+## Schnellstart {#quick-start}
+
+Kompilieren Sie reguläre Ausdrücke mit `Regex.new` und prüfen Sie Treffer gegen
+Eingabe-Strings:
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
 
 ## Basis-Abgleich {#basic-match}
 

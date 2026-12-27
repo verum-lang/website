@@ -3,7 +3,7 @@ title: "実際に使える篩型パターン"
 description: "篩型によるドメインモデリング — よく使われるイディオムとそのトレードオフ。"
 locale: "ja"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b9feb4212c481c71"
+canonicalSha256: "b2c5f61abf7c5ecb"
 slug: "/ja/docs/cookbook/refinements"
 ---
 
@@ -12,6 +12,29 @@ slug: "/ja/docs/cookbook/refinements"
 篩型は型に述語を付与し、その篩型のすべての値が述語を満たさなければならないようにします。形式検証エンジンがコンパイル時にこれを検査するため、動的境界（デシリアライズ、FFI）で篩が検証されない限り、実行時コストはかかりません。
 
 文法および形式的な詳細については、[language/refinement-types](/ja/docs/language/refinement-types) を参照してください。このページはレシピ集です。
+
+## クイックスタート {#quick-start}
+
+境界付きのドメインエイリアス（`Port`、`Percentage`）と、型システムによって直接検証される篩付きパラメータ述語を定義します：
+
+```verum
+type Port is Int { 1 <= self && self <= 65535 };
+type Percentage is Float { 0.0 <= self && self <= 100.0 };
+
+fn double_pos(n: Int { self > 0 }) -> Int {
+    n * 2
+}
+
+fn main() {
+    let port: Port = 8080;
+    let pct: Percentage = 99.5;
+    let doubled = double_pos(21);
+    assert_eq(port, 8080);
+    assert(pct > 99.0);
+    assert_eq(doubled, 42);
+    print(f"refinements ok: port={port}, doubled={doubled}");
+}
+```
 
 ## 篩型形式の選び方 {#choosing-a-refinement-form}
 

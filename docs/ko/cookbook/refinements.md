@@ -3,7 +3,7 @@ title: 실제로 활용하는 정제 패턴
 description: 정제 타입을 활용한 도메인 모델링 — 주요 관용구와 트레이드오프.
 locale: "ko"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b9feb4212c481c71"
+canonicalSha256: "b2c5f61abf7c5ecb"
 slug: "/ko/docs/cookbook/refinements"
 ---
 
@@ -12,6 +12,29 @@ slug: "/ko/docs/cookbook/refinements"
 정제 타입(refinement type)은 타입에 술어(predicate)를 부착하여, 해당 정제 타입의 모든 값이 그 술어를 만족하도록 합니다. 형식 검증 엔진이 컴파일 시점에 이를 검사하므로, 동적 경계(역직렬화, FFI)에서 정제를 검증하지 않는 한 런타임 비용이 전혀 없습니다.
 
 문법과 형식적 세부 사항은 [language/refinement-types](/ko/docs/language/refinement-types)를 참고하시기 바랍니다. 이 페이지는 실전 레시피 모음입니다.
+
+## 빠른 시작 {#quick-start}
+
+타입 시스템이 직접 검사하는 유계 도메인 별칭(`Port`, `Percentage`)과 정제된 매개변수 술어를 정의합니다:
+
+```verum
+type Port is Int { 1 <= self && self <= 65535 };
+type Percentage is Float { 0.0 <= self && self <= 100.0 };
+
+fn double_pos(n: Int { self > 0 }) -> Int {
+    n * 2
+}
+
+fn main() {
+    let port: Port = 8080;
+    let pct: Percentage = 99.5;
+    let doubled = double_pos(21);
+    assert_eq(port, 8080);
+    assert(pct > 99.0);
+    assert_eq(doubled, 42);
+    print(f"refinements ok: port={port}, doubled={doubled}");
+}
+```
 
 ## 정제 형식 선택하기 {#choosing-a-refinement-form}
 

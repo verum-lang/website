@@ -3,7 +3,7 @@ title: "正規表現マッチング"
 description: "core.text.regex による正規表現 — マッチ、検索、キャプチャ、置換、分割、およびサポートされる構文。"
 locale: "ja"
 canonicalId: "cookbook/regex"
-canonicalSha256: "27236072e3804793"
+canonicalSha256: "d6dddd2a6f34073d"
 slug: "/ja/docs/cookbook/regex"
 ---
 
@@ -36,6 +36,25 @@ fn check_email(input: Text) {
 
 タグ付きリテラルの字句文法については、[language/tagged-literals](/ja/docs/language/tagged-literals#pattern-matching) を参照してください。
 :::
+
+## クイックスタート {#quick-start}
+
+`Regex.new` で正規表現をコンパイルし、入力文字列に対するマッチを検査します：
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
 
 ## 基本的なマッチ {#basic-match}
 

@@ -3,7 +3,7 @@ title: "Các mẫu kiểu tinh chỉnh thực tế bạn sẽ dùng"
 description: "Mô hình hóa miền với kiểu tinh chỉnh — các thành ngữ phổ biến và sự đánh đổi của chúng."
 locale: "vi"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b9feb4212c481c71"
+canonicalSha256: "b2c5f61abf7c5ecb"
 slug: "/vi/docs/cookbook/refinements"
 ---
 
@@ -17,6 +17,30 @@ chỉnh được kiểm tra hợp lệ tại một ranh giới động (giải t
 Để biết văn phạm và chi tiết hình thức, xem
 [language/refinement-types](/vi/docs/language/refinement-types). Trang này
 là danh mục các công thức thường dùng.
+
+## Bắt đầu nhanh {#quick-start}
+
+Định nghĩa các bí danh miền có cận (`Port`, `Percentage`) và một vị từ tham số
+tinh chỉnh được kiểm tra trực tiếp bởi hệ thống kiểu:
+
+```verum
+type Port is Int { 1 <= self && self <= 65535 };
+type Percentage is Float { 0.0 <= self && self <= 100.0 };
+
+fn double_pos(n: Int { self > 0 }) -> Int {
+    n * 2
+}
+
+fn main() {
+    let port: Port = 8080;
+    let pct: Percentage = 99.5;
+    let doubled = double_pos(21);
+    assert_eq(port, 8080);
+    assert(pct > 99.0);
+    assert_eq(doubled, 42);
+    print(f"refinements ok: port={port}, doubled={doubled}");
+}
+```
 
 ## Chọn dạng tinh chỉnh phù hợp {#choosing-a-refinement-form}
 

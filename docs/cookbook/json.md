@@ -15,6 +15,27 @@ type parameter or returns your record because of a type annotation. The
 interface; deriving them does not turn `json.parse(&text)` into a record
 conversion.
 
+## Quick Start {#quick-start}
+
+Parse JSON strictly with a byte-size bound, confirm round-trip serialization
+with `stringify`, and verify that duplicate object keys are rejected:
+
+```verum
+mount core.encoding.json.{parse_strict, stringify};
+
+fn main() {
+    let raw = "{\"host\": \"127.0.0.1\", \"port\": 8080}";
+    let parsed = parse_strict(&raw, 64 * 1024).unwrap();
+    let compact = stringify(&parsed);
+    assert(compact.contains(&"8080"));
+
+    // Duplicate keys are rejected by parse_strict
+    let dup = "{\"k\": 1, \"k\": 2}";
+    assert(parse_strict(&dup, 64 * 1024).is_err());
+    print(f"json ok: {compact}");
+}
+```
+
 ## Parse a document
 
 Use `parse_strict` when the input contract requires a document size limit

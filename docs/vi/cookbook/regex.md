@@ -3,7 +3,7 @@ title: "Khớp biểu thức chính quy"
 description: "Biểu thức chính quy với core.text.regex — match, find, captures, replace, split và cú pháp được hỗ trợ."
 locale: "vi"
 canonicalId: "cookbook/regex"
-canonicalSha256: "27236072e3804793"
+canonicalSha256: "d6dddd2a6f34073d"
 slug: "/vi/docs/cookbook/regex"
 ---
 
@@ -43,6 +43,26 @@ fn check_email(input: Text) {
 Để biết văn phạm từ vựng của hằng có nhãn, xem
 [language/tagged-literals](/vi/docs/language/tagged-literals#pattern-matching).
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Biên dịch biểu thức chính quy bằng `Regex.new` và kiểm tra khớp với các chuỗi
+đầu vào:
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
 
 ## Khớp cơ bản {#basic-match}
 

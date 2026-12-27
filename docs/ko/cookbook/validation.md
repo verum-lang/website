@@ -3,7 +3,7 @@ title: 정제 타입으로 입력 검증하기
 description: 흩어진 if/else 묶음 대신 검증을 타입의 일부로 만듭니다.
 locale: "ko"
 canonicalId: "cookbook/validation"
-canonicalSha256: "f297a39e96d4e0fd"
+canonicalSha256: "34e84b2e176d8b56"
 slug: "/ko/docs/cookbook/validation"
 ---
 
@@ -12,6 +12,49 @@ slug: "/ko/docs/cookbook/validation"
 입력 검증은 프로그램에 `if some_check(x) { return Error; }` 같은 잡음이
 쌓이기 가장 쉬운 곳입니다. 정제 타입과 검증된 뉴타입(newtype)은 불변식을
 타입 자체에 단 한 번만 포착합니다.
+
+## 빠른 시작 {#quick-start}
+
+검증된 뉴타입(`Email`), 적용형 `Validated` 경계 검사, 그리고 정제된 스칼라(`Age`)를 하나의 독립 실행 가능한 예제에서 결합합니다:
+
+```verum
+mount core.base.result.{Validated};
+
+type Age is Int { 0 <= self && self <= 150 };
+type Email is (Text);
+
+fn parse_email(raw: Text) -> Result<Email, Text> {
+    if raw.contains(&"@") && raw.len() >= 3 {
+        Result.Ok(Email(raw))
+    } else {
+        Result.Err("invalid email")
+    }
+}
+
+fn check_age_bounds(n: Int) -> Validated<Text, Int> {
+    if 0 <= n && n <= 150 {
+        Validated.Valid(n)
+    } else {
+        Validated.Invalid(List.from(["age must be in 0..=150"]))
+    }
+}
+
+fn years_to_century(age: Age) -> Int {
+    100 - age
+}
+
+fn main() {
+    let email = parse_email("ada@verum-lang.org").unwrap();
+    assert_eq(email.0, "ada@verum-lang.org");
+    assert(parse_email("invalid").is_err());
+
+    let valid_age: Age = 32;
+    assert_eq(years_to_century(valid_age), 68);
+    assert(check_age_bounds(32).is_valid());
+    assert(check_age_bounds(200).is_invalid());
+    print(f"validation ok: {email.0}, remaining={years_to_century(valid_age)}");
+}
+```
 
 ### 흔한 문제 {#the-usual-problem}
 

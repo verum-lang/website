@@ -3,7 +3,7 @@ title: Pencocokan ekspresi reguler
 description: Ekspresi reguler dengan core.text.regex — match, find, captures, replace, split, dan sintaks yang didukung.
 locale: "id"
 canonicalId: "cookbook/regex"
-canonicalSha256: "27236072e3804793"
+canonicalSha256: "d6dddd2a6f34073d"
 slug: "/id/docs/cookbook/regex"
 ---
 
@@ -44,6 +44,26 @@ fn check_email(input: Text) {
 Untuk tata bahasa leksikal literal bertanda, lihat
 [language/tagged-literals](/id/docs/language/tagged-literals#pattern-matching).
 :::
+
+## Mulai cepat {#quick-start}
+
+Kompilasi ekspresi reguler dengan `Regex.new` dan periksa kecocokan terhadap
+string masukan:
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
 
 ## Pencocokan dasar {#basic-match}
 

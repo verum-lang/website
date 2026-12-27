@@ -26,6 +26,33 @@ description: Three reference tiers, one decision.
 `&T`. At **1.2–1.7 ns** (well within the 15 ns target), the check is
 invisible in almost all code.
 
+## Quick Start {#quick-start}
+
+Use default `&T` references for ordinary APIs and explicit `&checked T` where
+you want zero-overhead compile-time escape verification:
+
+```verum
+type Rect2D is { width: Float, height: Float };
+
+fn area(r: &Rect2D) -> Float {
+    r.width * r.height
+}
+
+fn dot3(a: &checked [Float; 3], b: &checked [Float; 3]) -> Float {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn main() {
+    let rect = Rect2D { width: 4.0, height: 5.0 };
+    assert_eq(area(&rect), 20.0);
+
+    let u = [1.0, 2.0, 3.0];
+    let v = [4.0, 5.0, 6.0];
+    assert_eq(dot3(&checked u, &checked v), 32.0);
+    print(f"references ok: area={area(&rect)}");
+}
+```
+
 ## Three-tier comparison {#three-tier-comparison}
 
 | Tier | Syntax | Per-deref cost | Safety authority | Typical triggers / use cases |

@@ -3,7 +3,7 @@ title: Арены для деревьев разбора
 description: Пакетное выделение и пакетное освобождение памяти. Обход пообъектного CBGR для задач с временем жизни запроса.
 locale: "ru"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "2c51fa176c06291a"
+canonicalSha256: "1ade48fc13021d56"
 slug: "/ru/docs/cookbook/arenas"
 ---
 
@@ -27,6 +27,30 @@ slug: "/ru/docs/cookbook/arenas"
 - Любые данные с чётко определённым «пакетным временем жизни».
 
 ---
+
+## Быстрый старт {#quick-start}
+
+Выделите байты из расширяемой арены `GenerationalArena`, проверьте принадлежность
+указателя и счётчик выделений, сделайте весь пакет недействительным за O(1) с
+помощью `reset()` и освободите базовые буферы вызовом `destroy()`:
+
+```verum
+mount core.mem.{ArenaConfig, GenerationalArena};
+
+fn main() {
+    let mut arena = GenerationalArena.with_config(ArenaConfig.custom(4096, 0, 200));
+    let addr = arena.alloc(64);
+    assert(addr != 0);
+    assert(arena.contains_ptr(addr));
+    assert_eq(arena.alloc_count(), 1);
+    let gen_before = arena.generation();
+    arena.reset();
+    assert(arena.generation() > gen_before);
+    assert_eq(arena.used(), 0);
+    arena.destroy();
+    print("arenas ok");
+}
+```
 
 ## `GenerationalArena` {#generationalarena}
 

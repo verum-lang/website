@@ -3,7 +3,7 @@ title: Coincidencia con expresiones regulares
 description: Expresiones regulares con core.text.regex — coincidencia, búsqueda, capturas, reemplazo, división y sintaxis admitida.
 locale: "es"
 canonicalId: "cookbook/regex"
-canonicalSha256: "27236072e3804793"
+canonicalSha256: "d6dddd2a6f34073d"
 slug: "/es/docs/cookbook/regex"
 ---
 
@@ -44,6 +44,26 @@ fn check_email(input: Text) {
 Para la gramática léxica de los literales etiquetados, véase
 [language/tagged-literals](/es/docs/language/tagged-literals#pattern-matching).
 :::
+
+## Inicio rápido {#quick-start}
+
+Compila expresiones regulares con `Regex.new` y comprueba coincidencias frente
+a cadenas de entrada:
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
 
 ## Coincidencia básica {#basic-match}
 

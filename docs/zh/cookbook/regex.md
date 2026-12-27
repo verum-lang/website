@@ -3,7 +3,7 @@ title: 正则表达式匹配
 description: 使用 core.text.regex 处理正则表达式——匹配、查找、捕获组、替换、拆分与受支持的语法。
 locale: "zh"
 canonicalId: "cookbook/regex"
-canonicalSha256: "27236072e3804793"
+canonicalSha256: "d6dddd2a6f34073d"
 slug: "/zh/docs/cookbook/regex"
 ---
 
@@ -36,6 +36,25 @@ fn check_email(input: Text) {
 
 关于标签字面量的词法文法，请参阅 [language/tagged-literals](/zh/docs/language/tagged-literals#pattern-matching)。
 :::
+
+## 快速开始 {#quick-start}
+
+使用 `Regex.new` 编译正则表达式，并检查输入字符串是否匹配：
+
+```verum
+mount core.text.regex.{Regex};
+
+fn main() {
+    let email = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    assert(email.is_match("dev@verum-lang.org"));
+    assert(!email.is_match("not-an-email"));
+
+    let digits = Regex.new("^[0-9]+$").unwrap();
+    assert(digits.is_match("2026"));
+    assert(!digits.is_match("2026a"));
+    print("regex ok");
+}
+```
 
 ## 基本匹配 {#basic-match}
 

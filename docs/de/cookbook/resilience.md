@@ -3,7 +3,7 @@ title: Timeouts, Retries, Circuit Breaker, Bulkheads
 description: Muster für kontrolliertes Fehlschlagen bei unzuverlässigen Remote-Diensten — Timeouts, exponentieller Backoff, Circuit Breaker, Bulkheads und begrenzte schlüsselbasierte Rate Limiter.
 locale: "de"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3ca54bb2e2a6eb4a"
+canonicalSha256: "3e81a83a6ea23324"
 slug: "/de/docs/cookbook/resilience"
 ---
 
@@ -19,6 +19,30 @@ Fünf Primitive lassen sich zu robusten Clients und Diensten kombinieren:
 
 Diese Seite zeigt jedes Primitiv einzeln und anschließend, wie man sie
 zusammen stapelt.
+
+## Schnellstart {#quick-start}
+
+Testen Sie Verums integrierte Backpressure- und Adaptive-Concurrency-Layer direkt
+ohne externe Netzwerkabhängigkeiten:
+
+```verum
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(50, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
+
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    print(f"resilience ok: limit={vegas.current_limit()}, retry_after={shed.retry_after_seconds}");
+}
+```
 
 ## Gemeinsame HTTP-Schnittstelle und Fehlertyp {#shared-http-seam-and-error-type}
 

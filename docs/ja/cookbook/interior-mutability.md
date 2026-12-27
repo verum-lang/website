@@ -3,7 +3,7 @@ title: 内部可変性
 description: 不変参照を通じたミューテーション — Cell、RefCell、OnceCell、LazyCell、アトミック型、Mutex、RwLock、OnceLock。
 locale: "ja"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "cc8054ff6ce213c4"
+canonicalSha256: "9e990ef99d57eeb6"
 slug: "/ja/docs/cookbook/interior-mutability"
 ---
 
@@ -12,6 +12,51 @@ slug: "/ja/docs/cookbook/interior-mutability"
 キャッシュ、遅延初期化、参照カウント、メモ化、あるいは時折発生するミュータブルな共有状態など、`&T` を通じて値を変更したい場合があります。Verum にはあらゆるシナリオに対応するセルが用意されています。
 
 経験則は**「通常の所有権を優先し、不可能な場合にのみセルを使う」**ことです。内部可変性は通常の不変性ルールに対するオプトインの抜け道であり、使用するたびに認知的コストと実行時コストが加わります。
+
+## クイックスタート {#quick-start}
+
+ロックフリーなカウンタ用の `AtomicInt`、排他制御された更新用の `Mutex<T>`、および 1 度だけ書き込まれる設定用の `OnceLock<T>` を組み合わせて、`&self` を通じて共有状態を変更します：
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+mount core.sync.mutex.{Mutex};
+mount core.sync.once.{OnceLock};
+
+type MetricsState is {
+    requests: AtomicInt,
+    active: Mutex<Int>,
+    env: OnceLock<Text>,
+};
+
+implement MetricsState {
+    fn new() -> MetricsState {
+        MetricsState {
+            requests: AtomicInt.new(0),
+            active: Mutex.new(0),
+            env: OnceLock.new(),
+        }
+    }
+
+    fn record_hit(&self) {
+        self.requests.fetch_add(1, MemoryOrdering.SeqCst);
+        let mut guard = self.active.lock().unwrap();
+        *guard += 1;
+    }
+}
+
+fn main() {
+    let state = MetricsState.new();
+    assert(state.env.set("production").is_ok());
+    assert(state.env.set("staging").is_err());
+
+    state.record_hit();
+    state.record_hit();
+    assert_eq(state.requests.load(MemoryOrdering.SeqCst), 2);
+    assert_eq(*state.active.lock().unwrap(), 2);
+    assert_eq(*state.env.get().unwrap(), "production");
+    print(f"interior ok: env={*state.env.get().unwrap()}, reqs={state.requests.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## 判断マトリクス {#decision-matrix}
 

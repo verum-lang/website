@@ -3,13 +3,35 @@ title: "Shared<T> и разрыв циклов с помощью Weak<T>"
 description: "Куча с общим владением, подсчёт ссылок, разрыв циклов без утечек."
 locale: "ru"
 canonicalId: "cookbook/shared-ownership"
-canonicalSha256: "c52b1488619dd0c7"
+canonicalSha256: "7f4988af211e5d55"
 slug: "/ru/docs/cookbook/shared-ownership"
 ---
 
 # `Shared<T>` + `Weak<T>` {#shared-weak}
 
 `Heap<T>` — это уникальное владение; `Shared<T>` — множественное владение через атомарный подсчёт ссылок. `Weak<T>` разрывает циклы.
+
+## Быстрый старт {#quick-start}
+
+Измените уникально принадлежащий `Shared<Int>` на месте с помощью `get_mut()`,
+затем клонируйте его, чтобы разделить владение только для чтения между
+дескрипторами, и проследите за `strong_count()`:
+
+```verum
+fn main() {
+    let mut s: Shared<Int> = Shared.new(42);
+    assert_eq(s.strong_count(), 1);
+    *s.get_mut().unwrap() += 1;
+    assert_eq(*s, 43);
+
+    let copy1 = s.clone();
+    let copy2 = s.clone();
+    assert_eq(s.strong_count(), 3);
+    assert_eq(*copy1, 43);
+    assert_eq(*copy2, 43);
+    print(f"shared ok: count={s.strong_count()}, val={*s}");
+}
+```
 
 ### Когда выбирать `Shared` {#when-to-reach-for-shared}
 
