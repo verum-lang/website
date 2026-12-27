@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Testing TUI apps
-description: Unit tests for `update`, snapshot tests for `view`, and integration tests with a virtual terminal.
+description: Unit tests for update, snapshot tests for view, and integration tests with a virtual terminal.
 status: partial
 status_detail: "Guide to testing core.term models and Buffer snapshots; core-tests/term/app/command is stable and core-tests/term/app/accessibility is complete, while Layer 3 rendering and full app-loop suites remain unverified in INVENTORY.md."
 ---

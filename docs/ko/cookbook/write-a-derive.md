@@ -1,9 +1,9 @@
 ---
 title: derive 매크로 작성하기
-description: "프로토콜 구현을 생성하는 작은 `meta fn`입니다."
+description: "프로토콜 구현을 생성하는 작은 meta fn입니다."
 locale: "ko"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "6715201cf3c6b6e5"
+canonicalSha256: "afa32f51fe44136f"
 slug: "/ko/docs/cookbook/write-a-derive"
 ---
 

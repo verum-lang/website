@@ -4,7 +4,7 @@ title: FFI
 description: "Dokumentasi Verum: FFI."
 locale: "id"
 canonicalId: "language/ffi"
-canonicalSha256: "9ed28380ae66931b"
+canonicalSha256: "edca422c19e46484"
 slug: "/id/docs/language/ffi"
 ---
 
@@ -29,7 +29,7 @@ extern "C" {
 Mendeklarasikan fungsi C yang tersedia untuk Verum. Deklarasi ini tidak
 menghasilkan kode — deklarasi ini mendeskripsikan tanda tangan (*signature*) simbol asing.
 
-:::caution{title="`Text` bukan merupakan string C"}
+:::caution{title="Text bukan merupakan string C"}
 
 Pemanggilan variadik memang berfungsi — `snprintf(buf, 32, fmt, 42)` mengembalikan 2 dan
 menulis `42` pada kedua tingkat — tetapi argumen format di atas adalah

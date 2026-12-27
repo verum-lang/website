@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: "Quote, Ekleme ve Hijyen"
-description: "`quote { ... }` şablon dili, ekleme (splice) biçimleri, `QuoteBuilder` ve kapsam kümeleri (sets-of-scopes) hijyeni."
+description: "quote { ... } şablon dili, ekleme (splice) biçimleri, QuoteBuilder ve kapsam kümeleri (sets-of-scopes) hijyeni."
 locale: "tr"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/tr/docs/language/meta/quote-and-hygiene"
 ---
 

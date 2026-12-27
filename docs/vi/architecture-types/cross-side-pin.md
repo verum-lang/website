@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "Căn chỉnh liên phía — các phép kiểm tra ghim nhân ↔ Verum"
-description: "Cách các khai báo `core.architecture.*` phía Verum duy trì sự thẳng hàng với các enum, struct và hàm bổ trợ `verum_kernel::arch*` phía Rust. Kỷ luật ghim, phát hiện trôi lệch, và toàn bộ bảng kiểm kê hai chiều."
+description: "Cách các khai báo core.architecture.* phía Verum duy trì sự thẳng hàng với các enum, struct và hàm bổ trợ verum_kernel::arch* phía Rust. Kỷ luật ghim, phát hiện trôi lệch, và toàn bộ bảng kiểm kê hai chiều."
 slug: "/vi/docs/architecture-types/cross-side-pin"
 locale: "vi"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # Căn chỉnh liên phía — các phép kiểm tra ghim nhân ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}

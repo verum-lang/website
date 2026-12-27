@@ -4,7 +4,7 @@ title: Sözdizimi
 description: Verum'un eksiksiz sözcüksel ve sözdizimsel yüzeyi.
 locale: "tr"
 canonicalId: "language/syntax"
-canonicalSha256: "4a486258e0f74b73"
+canonicalSha256: "e98fbb7901bdc773"
 slug: "/tr/docs/language/syntax"
 ---
 
@@ -226,7 +226,7 @@ değişmezi bunları işler**. Aşağıdaki biçimler aradeğerlenen değere uyg
 Sayılar varsayılan olarak sağa hizalanır; `<`, `>` ve `^` hizalamayı geçersiz
 kılar. Duyarlılık ve genişlik birleştirilebilir (`f"{3.14159:8.2}"` → `    3.14`).
 
-:::note{title="`{:e}` kabul edilir ve yok sayılır"}
+:::note{title="{:e} kabul edilir ve yok sayılır"}
 `f"{31415.9:e}"` ifadesi `3.14159e4` yerine `31415.9` yazdırır — belirtici
 ayrıştırılır ve reddedilmek yerine atılır, bu nedenle bilimsel gösterim isteyen
 bir program hiçbir tanılama olmadan düz ondalık çıktı alır. `LowerExp` ve

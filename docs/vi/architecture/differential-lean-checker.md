@@ -1,10 +1,10 @@
 ---
 sidebar_position: 11
 title: "Trình kiểm chứng đối chiếu Lean"
-description: "Cổng kiểm tra đồng thuận theo từng chứng chỉ giữa nhân nền tảng tin cậy của Verum và tệp thực thi Lean độc lập (`verum_replay_checker`). Bộ kiểm thử chuẩn 24 chứng chỉ được chạy qua cả hai; kết luận trên từng chứng chỉ phải khớp nhau. Trong khi phát lại trên ba trình chứng minh kiểm tra hình thái siêu lý thuyết của bản xuất tính đúng đắn, cổng này kiểm tra nhân vận hành — cùng các phán quyết chấp nhận/từ chối như một bản cài đặt lại."
+description: "Cổng kiểm tra đồng thuận theo từng chứng chỉ giữa nhân nền tảng tin cậy của Verum và tệp thực thi Lean độc lập (verum_replay_checker). Bộ kiểm thử chuẩn 24 chứng chỉ được chạy qua cả hai; kết luận trên từng chứng chỉ phải khớp nhau. Trong khi phát lại trên ba trình chứng minh kiểm tra hình thái siêu lý thuyết của bản xuất tính đúng đắn, cổng này kiểm tra nhân vận hành — cùng các phán quyết chấp nhận/từ chối như một bản cài đặt lại."
 locale: "vi"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "759fc92cde047fa1"
+canonicalSha256: "e2bbec976898df23"
 slug: "/vi/docs/architecture/differential-lean-checker"
 ---
 

@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentação do Verum: Verum.toml."
 locale: "pt-br"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/pt-br/docs/reference/verum-toml"
 ---
 
@@ -144,7 +144,7 @@ codegen_units     = 16               # futuro
 panic             = "unwind"         # futuro (unwind | abort)
 ```
 
-:::note{title="Campos ativos vs. futuros em `[build]`"}
+:::note{title="Campos ativos vs. futuros em [build]"}
 Apenas `windows_subsystem` e `strict_codegen` em `[build]` estão conectados ao
 pipeline de compilação. Os demais campos (`target`, `opt_level`, `incremental`,
 `lto`, `codegen_units` e `panic`) são analisados e validados pelo carregador de
@@ -280,7 +280,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="Campos futuros em `[verify]`"}
+:::note{title="Campos futuros em [verify]"}
 `[verify.modules."<path>"]` e `[verify].fail_on_divergence` são analisados e
 validados pelo carregador de manifesto (emitindo um rastreio de depuração quando
 definidos), mas ainda não estão conectados ao pipeline de despacho de
@@ -697,7 +697,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # ainda não conectado
 linker  = "clang"                               # ainda não conectado
 ```
 
-:::warning{title="Seções futuras: `[optimization]`, `[lto]`, `[pgo]` e `[cross_compile]`"}
+:::warning{title="Seções futuras: [optimization], [lto], [pgo] e [cross_compile]"}
 O carregador de manifesto analisa e valida `[optimization]`, `[lto]`, `[pgo]` e
 `[cross_compile]` (registrando um diagnóstico quando há valores diferentes do
 padrão), mas nenhuma dessas quatro seções alimenta atualmente o pipeline de

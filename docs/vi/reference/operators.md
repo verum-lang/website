@@ -4,7 +4,7 @@ title: "Toán tử"
 description: "Bảng toán tử đầy đủ — độ ưu tiên, tính kết hợp và giao thức nạp chồng."
 locale: "vi"
 canonicalId: "reference/operators"
-canonicalSha256: "401c915f3074a7ea"
+canonicalSha256: "907d1288d617d208"
 slug: "/vi/docs/reference/operators"
 ---
 
@@ -197,7 +197,7 @@ if x is not None             { use(x); }             // phủ định
 **kiểm tra** mẫu; các biến ràng buộc được đưa vào bởi mẫu có phạm vi bên ngoài
 biểu thức kiểm tra tại những nơi có thể truy cập được.
 
-:::note{title="`is` không nhận điều kiện bảo vệ (guard), và phép kiểm tra kiểu là một mẫu"}
+:::note{title="is không nhận điều kiện bảo vệ (guard), và phép kiểm tra kiểu là một mẫu"}
 
 **Một điều kiện bảo vệ sau mẫu là lỗi phân tích cú pháp.** Không có dạng `is P if cond`;
 một phép kiểm tra mẫu có điều kiện bảo vệ phải được viết dưới dạng `match` với nhánh có điều kiện bảo vệ.

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: Деструктуризація
-description: Деструктуризація кортежів, масивів, записів та вкладених структур у `let`, присвоюванні та параметрах.
+description: Деструктуризація кортежів, масивів, записів та вкладених структур у let, присвоюванні та параметрах.
 locale: "uk"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/uk/docs/language/destructuring"
 ---
 

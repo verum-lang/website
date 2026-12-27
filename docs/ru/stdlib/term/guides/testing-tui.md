@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Тестирование TUI-приложений
-description: "Модульные тесты для `update`, тесты снимков для `view` и интеграционные тесты с виртуальным терминалом."
+description: "Модульные тесты для update, тесты снимков для view и интеграционные тесты с виртуальным терминалом."
 locale: "ru"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/ru/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Руководство по тестированию моделей core.term и снимков Buffer; core-tests/term/app/command стабилен и core-tests/term/app/accessibility имеет полный охват, тогда как наборы тестов рендеринга Layer 3 и полного цикла приложения остаются непроверенными в INVENTORY.md."

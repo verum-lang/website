@@ -62,7 +62,7 @@ Lazy, pull-based comprehension syntax (also accepting an explicit `yield`, as in
 let primes = stream[n for n in 2..100 if is_prime(n)];
 ```
 
-:::caution{title="Current limits on `stream[...]` comprehensions"}
+:::caution{title="Current limits on stream[...] comprehensions"}
 In the current type checker, a `stream[...]` comprehension produces the generic type `Stream<T>`, which does not yet expose `StreamExt` combinators (`take`, `collect`, `next`, …) or an `Iterator` implementation directly:
 
 - Calling `.collect()`, `.take()`, or `.next()` on a `stream[...]` value is rejected with `error<E400>: no method named ... found for type 'Stream<Int>'`.
@@ -118,7 +118,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="A `let` clause must be irrefutable — it does not filter"}
+:::caution{title="A let clause must be irrefutable — it does not filter"}
 
 A comprehension's `let` clause binds once per row and must always match.
 Writing a refutable qualified variant pattern such as
@@ -171,7 +171,7 @@ Consume a generator through the iterator protocol (or hide it behind
 let g = gen{ i * i for i in 0..5 };
 ```
 
-:::caution{title="Current limit on `gen{...}` expressions"}
+:::caution{title="Current limit on gen{...} expressions"}
 Although `core.async.generator.Generator<T>` implements `Iterator`, the
 generic `Generator<T>` type inferred for a `gen{...}` expression does not
 yet wire `Iterator` method dispatch in the type checker: calling

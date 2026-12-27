@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Tài liệu Verum: Verum.toml."
 locale: "vi"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/vi/docs/reference/verum-toml"
 ---
 
@@ -141,7 +141,7 @@ codegen_units     = 16               # hướng tới tương lai
 panic             = "unwind"         # hướng tới tương lai (unwind | abort)
 ```
 
-:::note{title="Các trường `[build]` đang hoạt động so với hướng tới tương lai"}
+:::note{title="Các trường [build] đang hoạt động so với hướng tới tương lai"}
 Chỉ `windows_subsystem` và `strict_codegen` dưới `[build]` được nối
 vào đường ống biên dịch. Các trường còn lại (`target`, `opt_level`,
 `incremental`, `lto`, `codegen_units`, và `panic`) được trình nạp tệp
@@ -278,7 +278,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="Các trường `[verify]` hướng tới tương lai"}
+:::note{title="Các trường [verify] hướng tới tương lai"}
 `[verify.modules."<path>"]` và `[verify].fail_on_divergence` được trình
 nạp tệp kê khai phân tích và kiểm tra hợp lệ (phát ra vết gỡ lỗi khi được
 đặt), nhưng hiện chưa được nối vào đường ống điều phối kiểm chứng. Các
@@ -695,7 +695,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # chưa nối dây
 linker  = "clang"                               # chưa nối dây
 ```
 
-:::warning{title="Các phần hướng tới tương lai: `[optimization]`, `[lto]`, `[pgo]`, và `[cross_compile]`"}
+:::warning{title="Các phần hướng tới tương lai: [optimization], [lto], [pgo], và [cross_compile]"}
 Trình nạp tệp kê khai phân tích và kiểm tra hợp lệ `[optimization]`, `[lto]`,
 `[pgo]`, và `[cross_compile]` (ghi một dòng chẩn đoán khi có giá trị khác
 mặc định), nhưng chưa phần nào trong bốn phần này thực sự đi vào đường ống

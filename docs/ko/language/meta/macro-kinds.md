@@ -4,7 +4,7 @@ title: "네 가지 매크로 종류"
 description: "Verum의 파생, 속성, 함수형, 선언적 매크로 — 구문, 입력, 문법 프래그먼트 및 컴파일러 지원을 설명합니다."
 locale: "ko"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "63bd2d6e93d61b0f"
+canonicalSha256: "6e4efa62e0fc8a59"
 slug: "/ko/docs/language/meta/macro-kinds"
 ---
 
@@ -192,7 +192,7 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="`meta` 규칙의 확장 상태"}
+:::note{title="meta 규칙의 확장 상태"}
 
 파서는 `meta name(params) { pattern => expr }` 선언을 수락하며, 같은 모듈의 `meta` 선언과 일치하는 호출에 대해서는 알 수 없는 이름 경고(`E0410`)를 억제합니다. 타입 검사 시점에 사용자가 선언한 `meta` 매크로를 호출하면 **`E0441`**(표현식 수준 매크로 확장이 구현되지 않음)이 보고되므로, 평가가 필요한 경우 일반 `fn`을 사용하십시오.
 

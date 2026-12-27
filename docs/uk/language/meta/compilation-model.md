@@ -4,7 +4,7 @@ title: Модель компіляції
 description: Як компілятор Verum планує метапрограмування — багатопрохідна архітектура, метапісочниця, гарантії детермінованості та обмеження ресурсів.
 locale: "uk"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "a2260fa7e1f708ca"
+canonicalSha256: "4a66c9ff317bd2b2"
 slug: "/uk/docs/language/meta/compilation-model"
 ---
 
@@ -39,7 +39,7 @@ Verum уникає цього конфлікту завдяки **багатоп
 3. `MetaLinter` аналізує метафункції на наявність небезпечних шаблонів (`@safe`/`@unsafe`).
 4. Вставки цитування (quote splices) розгортаються в системі гігієни, після чого виконується пост-вставкова перевірка гігієни для виявлення випадкового захоплення імен.
 
-:::note{title="Типовий конвеєр CLI проти `MacroExpansionPhase`"}
+:::note{title="Типовий конвеєр CLI проти MacroExpansionPhase"}
 
 Типовий `CompilationPipeline` у CLI (`verum check`, `verum run`,
 `verum build`) не викликає `LiteralRegistry::parse_literal` на тегованих

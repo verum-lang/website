@@ -10,7 +10,7 @@ status_defects:
   - area: "char"
     summary: "Two probes are retained for a case-insensitive ASCII comparison and for one general-category classification."
   - area: "numeric"
-    summary: "`decimal` is the weakest module in the tree — negation on an integer receiver does not dispatch, and the failures downstream of it follow from that. `bigint` is complete."
+    summary: "decimal is the weakest module in the tree — negation on an integer receiver does not dispatch, and the failures downstream of it follow from that. bigint is complete."
 ---
 
 # `core.text` — UTF-8 text, Char, formatting, regex
@@ -179,7 +179,7 @@ s.to_chars()     -> List<Char>     // collect-to-list shortcut, MATERIALISED
 
 The list contains one element per Unicode scalar value, in source order. For example, `"Aλ🙂".to_chars()` yields `['A', 'λ', '🙂']`. Empty text produces an empty list.
 
-:::danger{title="`matches` and `match_indices` answer EMPTY at Tier 0"}
+:::danger{title="matches and match_indices answer EMPTY at Tier 0"}
 Checked, and it is a wrong answer rather than a crash:
 
 ```verum

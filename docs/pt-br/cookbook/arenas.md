@@ -3,7 +3,7 @@ title: "Arenas para árvores de análise sintática"
 description: "Alocação e liberação em lote. Contorne o CBGR por objeto em trabalhos com escopo de requisição."
 locale: "pt-br"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "aa915517a771911e"
+canonicalSha256: "2c51fa176c06291a"
 slug: "/pt-br/docs/cookbook/arenas"
 ---
 
@@ -147,7 +147,7 @@ está obsoleto (arena diferente, `reset()` ou `destroy()` interveniente, ou um
 *snapshot* de um ramo de retrocesso descartado). Verifique o valor de retorno em
 vez de descartá-lo: um resultado `false` significa que o retrocesso não ocorreu.
 
-:::warning{title="`restore` é mais fraco que `reset`"}
+:::warning{title="restore é mais fraco que reset"}
 `restore` retrocede **sem** incrementar a geração. Referências brutas para
 o intervalo retrocedido tornam-se, portanto, inválidas em endereço (e blocos
 liberados são desmapeados), enquanto permanecem **válidas** em geração para

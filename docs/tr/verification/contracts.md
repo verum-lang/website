@@ -4,7 +4,7 @@ title: Sözleşmeler
 description: "Verum belgeleri: Sözleşmeler."
 locale: "tr"
 canonicalId: "verification/contracts"
-canonicalSha256: "30751f1fcc5a96af"
+canonicalSha256: "dece2e71185d6078"
 slug: "/tr/docs/verification/contracts"
 ---
 
@@ -12,7 +12,7 @@ slug: "/tr/docs/verification/contracts"
 
 Sözleşmeler, işlevlere ve döngülere ön koşullar, son koşullar ve değişmezler ekler. "Bunun geçerli olduğunu düşünüyorum" ile "derleyici bunun geçerli olduğunu kanıtladı" arasındaki köprüdür.
 
-:::note{title="`verum check` SMT yükümlülüğü geçişini çalıştırmaz"}
+:::note{title="verum check SMT yükümlülüğü geçişini çalıştırmaz"}
 `verum check` tür denetimi yapar ve statik olarak çözemediği her şey için çalışma zamanı iddiasına (runtime assertion) geri döner — çözücüyü çağırmaz, dolayısıyla herhangi bir türden sözleşme hatası bildiremez. `requires`/`ensures`/iyileştirme yükümlülüklerini SMT aracılığıyla çözen ve bunlar üzerinde hata verebilen özel giriş noktası `verum verify` komutudur. Bir sözleşme ihlalini görmeye çalışıyor ve `verum check` hiçbir şey bildirmiyorsa, bu beklenen bir durumdur — `verum verify` komutuna başvurun.
 :::
 

@@ -4,7 +4,7 @@ title: "Redes con tipos de refinamiento — V1–V10"
 description: "Cómo la pila warp de TLS 1.3 + QUIC + X.509 descarga diez obligaciones de verificación a través de la capa SMT."
 locale: "es"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/es/docs/verification/networking"
 ---
 
@@ -78,7 +78,7 @@ implement AckRanges {
 }
 ```
 
-:::note{title="Sintaxis cuantificada `forall` frente a descarga por pares"}
+:::note{title="Sintaxis cuantificada forall frente a descarga por pares"}
 Los cuantificadores universales utilizan la sintaxis sin prefijo
 `forall i in 0..n. p` dentro de `requires`, `ensures`, cláusulas `where` de
 tipos y bloques `@verify(...)` (nunca `@forall`). Aunque la forma cuantificada se

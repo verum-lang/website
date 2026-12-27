@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "TUI アプリケーションのテスト"
-description: "`update` の単体テスト、`view` のスナップショットテスト、および仮想ターミナルを用いた結合テスト。"
+description: "update の単体テスト、view のスナップショットテスト、および仮想ターミナルを用いた結合テスト。"
 locale: "ja"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/ja/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "core.term のモデルおよび Buffer スナップショットのテストガイドです。INVENTORY.md では core-tests/term/app/command は stable、core-tests/term/app/accessibility は complete である一方、Layer 3 レンダリングと完全なアプリループスイートは未検証のままとなっています。"

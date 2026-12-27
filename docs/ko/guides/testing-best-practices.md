@@ -4,7 +4,7 @@ title: 테스트 모범 사례
 description: "Verum 문서: 테스트 모범 사례."
 locale: "ko"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/ko/docs/guides/testing-best-practices"
 ---
 
@@ -12,7 +12,7 @@ slug: "/ko/docs/guides/testing-best-practices"
 
 Verum에서 유지보수 가능하고 빠르며 *신뢰할 수 있는* 테스트 스위트를 작성하기 위한 종합 가이드입니다. 여기에 제시된 모든 권장 사항은 테스트 러너와 일치하며, 예제에 나오는 모든 속성, 단언문, CLI 플래그는 `verum test` 및 `verum bench`에서 지원됩니다.
 
-:::tip{title="`verum` 테스트 러너 구현에 기반"}
+:::tip{title="verum 테스트 러너 구현에 기반"}
 아래에 나오는 모든 단언 호출, 속성, CLI 플래그는 `core/base/panic.vr`과 함께 `test.rs`, `property.rs`, `bench.rs`에 구현된 러너 동작에 대응합니다. 컨텍스트 기반 목(mock)은 사용자가 정의한 페이크(fake) 구현과 함께 표준 `provide` 바인딩을 사용합니다.
 :::
 

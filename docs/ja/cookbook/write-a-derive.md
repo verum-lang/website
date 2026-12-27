@@ -1,9 +1,9 @@
 ---
 title: derive を書く
-description: "プロトコル実装を生成する小さな `meta fn` です。"
+description: "プロトコル実装を生成する小さな meta fn です。"
 locale: "ja"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "6715201cf3c6b6e5"
+canonicalSha256: "afa32f51fe44136f"
 slug: "/ja/docs/cookbook/write-a-derive"
 ---
 

@@ -12,14 +12,14 @@ status_defects:
   - area: "cầu nối ngữ cảnh"
     summary: "Các khe ngữ cảnh (context slot) đọc và ghi đúng từ một tác vụ. Hai tác vụ ghi song song vào cùng một khe không đảm bảo tính nhất quán; hãy giới hạn ngữ cảnh trong phạm vi tác vụ đã cung cấp nó."
   - area: "cấp phát ngăn xếp"
-    summary: "Các bộ cấp phát đều khép kín và sẵn sàng sử dụng, nhưng một phương thức trên khối `implement` được tham số hóa bởi hằng số tổng quát (const generic) không được phân giải — đây là phần lớn bề mặt API tiện dụng. Hãy gọi trực tiếp các hàm tự do."
+    summary: "Các bộ cấp phát đều khép kín và sẵn sàng sử dụng, nhưng một phương thức trên khối implement được tham số hóa bởi hằng số tổng quát (const generic) không được phân giải — đây là phần lớn bề mặt API tiện dụng. Hãy gọi trực tiếp các hàm tự do."
   - area: "văn bản"
     summary: "Một cặp phân loại chữ hoa/thường Unicode bị phân loại sai. Mọi thứ khác trong bề mặt xử lý văn bản của runtime đều chính xác."
   - area: "thao tác bất đồng bộ"
     summary: "Việc đo thời gian trôi qua trong khoảng tạm ngủ (sleep) không đáng tin cậy dưới trình thông dịch. Hãy đọc trực tiếp đồng hồ ở cả hai đầu thay thế."
 locale: "vi"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d9d4caf81e16d1b0"
+canonicalSha256: "b59937481b320a7d"
 slug: "/vi/docs/stdlib/runtime"
 ---
 

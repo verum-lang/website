@@ -4,7 +4,7 @@ title: Projektstruktur
 description: Anatomie eines Verum-Projekts – Dateien, Module, Sichtbarkeit und Workspaces.
 locale: "de"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "b051493b6be49644"
+canonicalSha256: "3a2a55f2dac44838"
 slug: "/de/docs/getting-started/project-structure"
 ---
 
@@ -249,7 +249,7 @@ Feldzugriff, da `value` nun privat für `my_project.model` ist.
 | `self` | Das aktuelle Modul |
 | `super` | Das übergeordnete Modul |
 
-:::note{title="`crate` wird derzeit ebenfalls geparst"}
+:::note{title="crate wird derzeit ebenfalls geparst"}
 `crate` wird zum selben Token wie `cog` gelext, sodass `crate.types.User` und
 `public(crate)` akzeptiert werden. `cog` ist der kanonische Name: So wird
 die Einheit genannt, das geben Diagnosen aus und das spezifiziert

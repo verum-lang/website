@@ -4,7 +4,7 @@ title: 证明 DSL
 description: "Verum 中的定理、引理、策略与演算式证明。"
 locale: "zh"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9622a75fcf4a809a"
+canonicalSha256: "32c2b6006b16ec6a"
 slug: "/zh/docs/language/proof-dsl"
 ---
 
@@ -19,7 +19,7 @@ Verum 的证明 DSL 是超越精化类型与 `ensures` 子句的语言级
 **[reference/tactics](/zh/docs/reference/tactics)**。引擎如何选择后端
 见 **[verification/smt-routing](/zh/docs/verification/smt-routing)**。
 
-:::caution{title="`tactic` 主体会被解析但不会接受检查"}
+:::caution{title="tactic 主体会被解析但不会接受检查"}
 
 名称解析与类型检查不会进入 `tactic` 主体。下面同样的两行代码
 在 `fn` 中会被拒绝，而在 `tactic` 中则会被接受：
@@ -204,7 +204,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` 不是已注册的编译器元函数"}
+:::warning{title="@llm_oracle 不是已注册的编译器元函数"}
 
 在类型推断之前，表达式位置上的每一个 `@name(...)` 都会依据单一的 `verum_ast::meta_fn::REGISTRY` 权威表进行检查。由于 `@llm_oracle` 既不是已注册的编译器元函数，也不是作用域内的 `meta` 声明，在受检代码中调用它将直接被拒绝并报错
 

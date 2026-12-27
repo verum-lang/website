@@ -4,7 +4,7 @@ title: "策略 DSL"
 description: "Verum 文件：策略 DSL。"
 locale: "zh-tw"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "1fa84ee4e1c4b2ea"
+canonicalSha256: "a35a5634bcca1431"
 slug: "/zh-tw/docs/verification/tactic-dsl"
 ---
 
@@ -204,7 +204,7 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` 並非已登錄的 meta 函式"}
+:::warning{title="@llm_oracle 並非已登錄的 meta 函式"}
 `@llm_oracle` 並未登錄於 `verum_ast::meta_fn::REGISTRY`。在一般運算式位置呼叫未知的 `@name(...)` 會被拒絕並回報 `error<E0410>: unknown meta-function`。在 `tactic` 主體內部，主體剖析時不會進行運算式位置的 meta 函式檢查；請將上方程式碼區塊視為預期的預言機（oracle）策略形式，而非可執行的執行期預言機。
 :::
 

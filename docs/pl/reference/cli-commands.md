@@ -4,7 +4,7 @@ title: Polecenia CLI
 description: "Dokumentacja Verum: Polecenia CLI."
 locale: "pl"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/pl/docs/reference/cli-commands"
 ---
 
@@ -1125,7 +1125,7 @@ Wszystkie polecenia kompilujące lub sprawdzające kod (`build`, `run`, `check`,
 `config show`, `config validate`) akceptują ten sam zestaw
 nadpisań cech języka:
 
-:::caution{title="`verum verify` nie jest jednym z nich"}
+:::caution{title="verum verify nie jest jednym z nich"}
 `verum verify` nie akceptuje flag nadpisywania cech kompilacji —
 `verum verify --tier interpret file.vr` kończy się błędem `error: unexpected
 argument '--tier' found`. Zamiast tego posiada własną oś weryfikacji (`--mode`,

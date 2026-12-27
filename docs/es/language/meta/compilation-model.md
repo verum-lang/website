@@ -4,7 +4,7 @@ title: Modelo de compilación
 description: "Cómo planifica el compilador de Verum la metaprogramación: arquitectura multipasada, entorno aislado meta, garantías de determinismo y límites de recursos."
 locale: "es"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "a2260fa7e1f708ca"
+canonicalSha256: "4a66c9ff317bd2b2"
 slug: "/es/docs/language/meta/compilation-model"
 ---
 
@@ -63,7 +63,7 @@ tiempo de compilación:
    una comprobación de higiene posterior al empalme para detectar capturas
    accidentales.
 
-:::note{title="Canalización CLI predeterminada frente a `MacroExpansionPhase`"}
+:::note{title="Canalización CLI predeterminada frente a MacroExpansionPhase"}
 
 La canalización predeterminada de la CLI `CompilationPipeline` (`verum check`,
 `verum run`, `verum build`) no invoca `LiteralRegistry::parse_literal` sobre los

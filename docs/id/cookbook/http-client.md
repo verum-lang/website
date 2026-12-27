@@ -3,13 +3,13 @@ title: Klien HTTP
 description: Buat permintaan GET/POST bertipe dengan Http1Client, TLS, header, dan percobaan ulang (retry).
 locale: "id"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "358a77e28c90cf83"
+canonicalSha256: "27f85d3033e90c66"
 slug: "/id/docs/cookbook/http-client"
 ---
 
 # Klien HTTP {#http-client}
 
-:::info{title="Klien HTTP/1.1 yang dirilis dan sambungan `HttpClient` yang dapat ditukar"}
+:::info{title="Klien HTTP/1.1 yang dirilis dan sambungan HttpClient yang dapat ditukar"}
 `core.net.http` mendefinisikan kosakata HTTP — `Request`, `Response`, `Headers`, `Method`, `StatusCode`, `Version`, `HttpUrl`, `Cookie`, `ClientConfig`, `HttpPoolConfig`, `HttpError` — serta protokol kliennya:
 
 ```verum

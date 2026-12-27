@@ -4,7 +4,7 @@ title: Четыре вида макросов
 description: 'Макросы derive, атрибутивные, функциоподобные и декларативные макросы в Verum — синтаксис, входные данные, фрагменты грамматики и поддержка компилятором.'
 locale: "ru"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "63bd2d6e93d61b0f"
+canonicalSha256: "6e4efa62e0fc8a59"
 slug: "/ru/docs/language/meta/macro-kinds"
 ---
 
@@ -225,7 +225,7 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="Статус раскрытия для правил `meta`"}
+:::note{title="Статус раскрытия для правил meta"}
 
 Парсер принимает объявления `meta name(params) { pattern => expr }` и подавляет
 предупреждения о неизвестном имени (`E0410`) для вызовов, соответствующих

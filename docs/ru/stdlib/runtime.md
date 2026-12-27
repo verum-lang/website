@@ -19,7 +19,7 @@ status_defects:
     summary: "Измерение прошедшего времени через sleep ненадёжно в интерпретаторе. Считывайте часы напрямую по обе стороны ожидания."
 locale: "ru"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d9d4caf81e16d1b0"
+canonicalSha256: "b59937481b320a7d"
 slug: "/ru/docs/stdlib/runtime"
 ---
 

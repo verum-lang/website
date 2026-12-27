@@ -3,7 +3,7 @@ title: Cómo construir una herramienta CLI
 description: Argumentos, subcomandos con core.cli, archivos de configuración, cadenas de errores, códigos de salida e indicadores de progreso.
 locale: "es"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "5d97a5c8e582ce7a"
+canonicalSha256: "7b4ef94543f0a685"
 slug: "/es/docs/cookbook/cli-tool"
 ---
 
@@ -16,7 +16,7 @@ ayuda autogenerada y códigos de salida alineados con `sysexits.h`.
 
 ### Mínimo (`env.args` directo) {#minimal-direct-env-args}
 
-:::note{title="`env` requiere un `mount` explícito"}
+:::note{title="env requiere un mount explícito"}
 `core.base.env` declara `args() -> List<Text>`, y las tres
 escrituras funcionan:
 
@@ -251,7 +251,7 @@ Notas:
 
 ### Salida de errores en color y cadenas de errores {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` no renderiza cadenas ANSI directamente"}
+:::caution{title="Style no renderiza cadenas ANSI directamente"}
 `core.term.style.Style` describe atributos para el búfer de celdas de la
 terminal (`core.term.render.buffer.set_style`). No expone un método para
 envolver un `Text` en códigos de escape ANSI. Escribir color directamente a

@@ -12,14 +12,14 @@ status_defects:
   - area: "bağlam köprüsü"
     summary: "Bağlam yuvaları tek bir görevden doğru biçimde okunur ve yazılır. İki görevin aynı yuvaya paralel olarak yazması tutarlı değildir; bir bağlamı onu sağlayan görevle sınırlandırın."
   - area: "yığın ayırma"
-    summary: "Ayırıcılar kendi kendine yeterlidir ve kullanılabilir durumdadır; ancak bir const jeneriği ile parametrelendirilmiş bir `implement` bloğundaki yöntem çözümlenmez ve bu da ergonomik yüzeyin çoğunu oluşturur. Serbest fonksiyonları doğrudan çağırın."
+    summary: "Ayırıcılar kendi kendine yeterlidir ve kullanılabilir durumdadır; ancak bir const jeneriği ile parametrelendirilmiş bir implement bloğundaki yöntem çözümlenmez ve bu da ergonomik yüzeyin çoğunu oluşturur. Serbest fonksiyonları doğrudan çağırın."
   - area: "metin"
     summary: "Bir Unicode büyük/küçük harf kategorisi çifti yanlış sınıflandırılmaktadır. Çalışma zamanı metin yüzeyindeki diğer her şey doğrudur."
   - area: "asenkron işlemler"
     summary: "Bir uyku (sleep) boyunca geçen süreyi ölçmek yorumlayıcı altında güvenilir değildir. Bunun yerine her iki tarafta doğrudan saati okuyun."
 locale: "tr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d9d4caf81e16d1b0"
+canonicalSha256: "b59937481b320a7d"
 slug: "/tr/docs/stdlib/runtime"
 ---
 

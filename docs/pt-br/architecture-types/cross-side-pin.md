@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "Alinhamento entre lados — testes de pinagem núcleo ↔ Verum"
-description: "Como as declarações `core.architecture.*` do lado Verum permanecem alinhadas com os enums, structs e auxiliares `verum_kernel::arch*` do lado Rust. Disciplina de pinagem, detecção de deriva e o inventário bidirecional completo."
+description: "Como as declarações core.architecture.* do lado Verum permanecem alinhadas com os enums, structs e auxiliares verum_kernel::arch* do lado Rust. Disciplina de pinagem, detecção de deriva e o inventário bidirecional completo."
 slug: "/pt-br/docs/architecture-types/cross-side-pin"
 locale: "pt-br"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # Alinhamento entre lados — testes de pinagem núcleo ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}

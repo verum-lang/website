@@ -1,7 +1,7 @@
 ---
 sidebar_position: 9
 title: "CVE — Constructive / Verifiable / Executable primitives"
-description: "The CVE-side of ATS-V: Purpose declarations with K/V/E thresholds, ShapeDeclarations carrier, CognitiveSubstrate / FormalAnchoring / ExecutabilitySense classifiers, SelfReferenceWitness with FixpointClass. Every value a cog can put under `declarations: ShapeDeclarations { ... }`."
+description: "The CVE-side of ATS-V: Purpose declarations with K/V/E thresholds, ShapeDeclarations carrier, CognitiveSubstrate / FormalAnchoring / ExecutabilitySense classifiers, SelfReferenceWitness with FixpointClass. Every value a cog can put under declarations: ShapeDeclarations { ... }."
 slug: /docs/architecture-types/primitives/cve
 ---
 

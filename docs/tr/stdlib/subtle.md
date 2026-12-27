@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time stable durumundadır ve core-tests/security/util/constant_time kısmi yorumlayıcı ve yerel kapsama sahiptir; zeroize ise core-tests/security/util/zeroize içinde unverified olarak kalmaktadır (kod üretimi düzeyinde uçucu memset korunması sabitlenmiştir)."
 locale: "tr"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "47d0aafdf0cd6625"
+canonicalSha256: "57a502dae98d039c"
 slug: "/tr/docs/stdlib/subtle"
 ---
 
@@ -103,7 +103,7 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Hemen `false` döndürür; UTF-8 bayt uzunluğu herkese açık sayılır |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Uzunlukları hemen karşılaştırır (`a.len() < b.len()` ise `-1`, aksi halde `1`) |
 
-:::warning{title="`@verify(constant_time)` için geçerli kod üretimi sınırı"}
+:::warning{title="@verify(constant_time) için geçerli kod üretimi sınırı"}
 Üç işlevin tümü amacı belgelemek için kaynakta `@verify(constant_time)`
 taşır ve kaynak düzeyinde sırra bağlı dallardan kaçınan saf Verum bit
 maskeleme algoritmaları kullanır. **Sabit zamanlı makine indirgemesinin

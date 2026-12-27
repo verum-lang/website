@@ -4,7 +4,7 @@ title: Getaggte Literale
 description: "Domänentypisierte Literale — sql#, json#, rx#, url#, d#, sh# und mehr."
 locale: "de"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/de/docs/language/tagged-literals"
 ---
 
@@ -176,7 +176,7 @@ einen Laufzeit-`Regex`-Wert zu kompilieren — siehe
 [`text/regex`](/de/docs/stdlib/text) zur Konstruktion ausführbarer Muster mit
 `Regex.new(...)`.
 
-:::danger{title="Nominale Tag-Typen vs. konkrete Deklarationen in `core/`"}
+:::danger{title="Nominale Tag-Typen vs. konkrete Deklarationen in core/"}
 
 Mehrere von `verum_types` zugewiesene Tag-Typen sind symbolische nominale Namen
 ohne passende konkrete `type`-Deklaration in `core/`:

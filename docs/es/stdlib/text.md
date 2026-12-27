@@ -10,10 +10,10 @@ status_defects:
   - area: "caracteres"
     summary: "Se conservan dos sondas para una comparación ASCII insensible a mayúsculas y minúsculas y para una clasificación de categoría general."
   - area: "numérico"
-    summary: "`decimal` es el módulo más débil del árbol: la negación sobre un receptor entero no se despacha, y los fallos posteriores derivan de ello. `bigint` está completo."
+    summary: "decimal es el módulo más débil del árbol: la negación sobre un receptor entero no se despacha, y los fallos posteriores derivan de ello. bigint está completo."
 locale: "es"
 canonicalId: "stdlib/text"
-canonicalSha256: "1a3f413f49cb0055"
+canonicalSha256: "7869f8849c9e2082"
 slug: "/es/docs/stdlib/text"
 ---
 
@@ -183,7 +183,7 @@ s.to_chars()     -> List<Char>     // atajo para recolectar en lista, MATERIALIZ
 
 La lista contiene un elemento por cada valor escalar Unicode, en el orden de origen. Por ejemplo, `"Aλ🙂".to_chars()` produce `['A', 'λ', '🙂']`. Un texto vacío produce una lista vacía.
 
-:::danger{title="`matches` y `match_indices` devuelven VACÍO en el Nivel 0"}
+:::danger{title="matches y match_indices devuelven VACÍO en el Nivel 0"}
 Comprobado, y se trata de una respuesta incorrecta más que de un fallo abrupto:
 
 ```verum

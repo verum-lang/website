@@ -4,7 +4,7 @@ title: Bağımlı Türler
 description: "Verum belgeleri: Bağımlı Türler."
 locale: "tr"
 canonicalId: "language/dependent-types"
-canonicalSha256: "093fa3fb48e8283a"
+canonicalSha256: "50ab08d944b069a3"
 slug: "/tr/docs/language/dependent-types"
 ---
 
@@ -130,7 +130,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="Açık bir `Pi` yüzey söz dizimi yoktur"}
+:::caution{title="Açık bir Pi yüzey söz dizimi yoktur"}
 `Π`, yazdığınız bir şey değil, çekirdeğin bağımlı işlev türü için
 kullandığı addır. `type ReplicateOf<T> is Pi (n: Int) . [T; n];` bir
 ayrıştırma hatasıdır — ayrıştırıcı `.` noktasında durur. Bağımlı işlevin

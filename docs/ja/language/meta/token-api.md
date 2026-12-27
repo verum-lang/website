@@ -1,10 +1,10 @@
 ---
 sidebar_position: 6
 title: "トークンストリーム API"
-description: "Verum 標準ライブラリに含まれる `TokenStream`、`Token`、`Literal`、`TokenGroup`、`MetaSpan`、`CompileDiag`、および `core.meta.reflection` の各型について解説します。"
+description: "Verum 標準ライブラリに含まれる TokenStream、Token、Literal、TokenGroup、MetaSpan、CompileDiag、および core.meta.reflection の各型について解説します。"
 locale: "ja"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "74d024cdb369d5e3"
+canonicalSha256: "2f518dc2cca89e71"
 slug: "/ja/docs/language/meta/token-api"
 ---
 
@@ -44,7 +44,7 @@ fn build_and_inspect_tokens() {
 1. **トークンツリー（`core.meta.token`）** — `TokenTree` 要素（`Leaf(Token)` または `Grouped(TokenGroup)`）の括弧対応が取れた列です。`quote { ... }`、`QuoteBuilder`、および `TokenStream.from_str(...)` によって生成されます。
 2. **リフレクションおよび不透明な AST ハンドル（`core.meta.reflection` および `AstAccess`）** — `TypeInfo` が返す構造化リフレクションレコード（`FieldInfo`、`VariantInfo`、`FunctionInfo`、`ProtocolInfo`、`TypeKind`）と、`AstAccess` を通じてパースおよび走査される不透明なコンパイラ AST ハンドル（`MetaExpr`、`core.meta.contexts.Type`、`Item`、`Pattern`、`Statement`、`MetaBlock`）です。
 
-:::info{title="独立した `Ident`、`Punct`、`*Ast` 構造体群は存在しません"}
+:::info{title="独立した Ident、Punct、*Ast 構造体群は存在しません"}
 
 識別子と記号（パンクチュエーション）は独立した構造体型ではなく、`Token` 上の `TokenKind` バリアント（`TokenKind.Ident(Text)` および `TokenKind.Punct(Char, Spacing)`）です。同様に、`core.meta` には公開の `FnAst`、`TypeAst`、`BlockAst`、`Quotable` といった構造体も存在しません。トークンには `Token` / `TokenStream`、トークン変換には `ToTokens`、パース済み AST ノードには `AstAccess` ハンドル（`MetaExpr`、`Item`、`MetaBlock` など）、構造化メタデータには `core.meta.reflection`（`FunctionInfo`、`FieldInfo`、`VariantInfo`）を使用してください。
 

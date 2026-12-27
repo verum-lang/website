@@ -1,10 +1,10 @@
 ---
 sidebar_position: 28
 title: Tipos de Capacidade
-description: "Atenuação de capacidades com segurança de tipos via `T with [Read, Write, ...]`."
+description: "Atenuação de capacidades com segurança de tipos via T with [Read, Write, ...]."
 locale: "pt-br"
 canonicalId: "language/capability-types"
-canonicalSha256: "4c7abcda4320fb10"
+canonicalSha256: "2b500defdef6e36b"
 slug: "/pt-br/docs/language/capability-types"
 ---
 

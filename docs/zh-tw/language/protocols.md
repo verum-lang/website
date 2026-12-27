@@ -4,7 +4,7 @@ title: "協定"
 description: "Verum 文件：協定（Protocols）。"
 locale: "zh-tw"
 canonicalId: "language/protocols"
-canonicalSha256: "9232ebaa10c64b21"
+canonicalSha256: "e7df569a2cd87a47"
 slug: "/zh-tw/docs/language/protocols"
 ---
 
@@ -43,7 +43,7 @@ type Iterator is protocol {
 - **關聯型別（associated types）**（`type Item;`）讓實作能提供型別層級的參數。
 - `Self` 指向實作該協定的型別；`Self.Item` 則指向其實作的關聯型別。
 
-:::warning{title="單獨使用 `protocol P { ... }` 並不符合語法規範"}
+:::warning{title="單獨使用 protocol P { ... } 並不符合語法規範"}
 
 文法僅透過型別定義觸及 `protocol`，因此 `type P is protocol { ... };` 才是標準語法表面。如下寫法：
 

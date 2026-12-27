@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll による非同期 I/O ポーリングはプラットフォーム間で引き続き部分的"
 locale: "ja"
 canonicalId: "stdlib/io"
-canonicalSha256: "c662a9f561ca60b4"
+canonicalSha256: "121b1164f07a7f78"
 slug: "/ja/docs/stdlib/io"
 ---
 
@@ -816,7 +816,7 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 | `ExitStatus`（Windows） | Windows プロセスの生終了コードを直接格納します（`is_exited()` は常に `true`、`is_signaled()` は常に `false`、`signal()` は `0`）。 |
 | `IoEngine` | クロスプラットフォームな非同期 I/O 多重化（`io_uring` / `kqueue` / IOCP）は引き続き部分的です。 |
 
-:::caution{title="Windows 向け `File` I/O の実行時カバレッジ"}
+:::caution{title="Windows 向け File I/O の実行時カバレッジ"}
 
 `core/io/file.vr` は `core.sys.windows.kernel32` および `core.sys.common` を通じて Windows のファイル操作（`windows_open_file`、`windows_close_file`、`read_descriptor`、`write_descriptor`、`windows_seek_file`、`windows_duplicate_file`、`file_size`、`full_fsync`、および `truncate`）をバインドしており、`core/io/fs.vr` は Windows のディレクトリ、メタデータ、削除、リネーム、ハードリンク、正規化、カレントディレクトリ、および `ReadDir` 操作をバインドしています。ただし、`File` と `fs` のライブなエンドツーエンド実行時適合性テストは現在 **Linux および macOS** 上で実行されており、Windows での実行時動作は CI ランナー上で未検証のままです。
 

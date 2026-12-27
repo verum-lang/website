@@ -4,7 +4,7 @@ title: Test
 description: "Documentazione di Verum: Test."
 locale: "it"
 canonicalId: "tooling/testing"
-canonicalSha256: "1717ae3029882166"
+canonicalSha256: "9aef045ed74492c2"
 slug: "/it/docs/tooling/testing"
 ---
 
@@ -233,7 +233,7 @@ Ogni asserzione va in panic in caso di fallimento con un prefisso di messaggio
 stabile; il runner legge il risultante `InterpreterError.Panic` o il codice di
 uscita 1 del processo e classifica il test come fallito.
 
-:::caution{title="Usa `catch_unwind` per asserire i panic attesi"}
+:::caution{title="Usa catch_unwind per asserire i panic attesi"}
 Per i test che si aspettano un panic, invoca direttamente `catch_unwind` invece
 di chiamare `assert_panics`:
 

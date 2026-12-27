@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Tester les applications TUI
-description: "Tests unitaires pour `update`, tests par instantané pour `view` et tests d’intégration avec un terminal virtuel."
+description: "Tests unitaires pour update, tests par instantané pour view et tests d’intégration avec un terminal virtuel."
 locale: "fr"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/fr/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Guide pour tester les modèles core.term et les instantanés Buffer ; core-tests/term/app/command est stable et core-tests/term/app/accessibility est complete, tandis que les suites Layer 3 rendu et boucle d'application complète restent non vérifiées dans INVENTORY.md."

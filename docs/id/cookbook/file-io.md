@@ -3,7 +3,7 @@ title: I/O Berkas
 description: Baca, tulis, alirkan (stream), periksa metadata, dan telusuri berkas — secara sinkron dan asinkron.
 locale: "id"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "c38a4ee25d0b48b6"
+canonicalSha256: "db6f75411b47340f"
 slug: "/id/docs/cookbook/file-io"
 ---
 
@@ -35,7 +35,7 @@ fn count_errors(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::caution{title="Keterbatasan yang diketahui — `BufReader.lines()` di bawah AOT"}
+:::caution{title="Keterbatasan yang diketahui — BufReader.lines() di bawah AOT"}
 Interpreter membaca setiap baris, sedangkan biner AOT mengalami kegagalan (fault) di dalam `BufReader.read_until` pada iterasi pertama saat mengiterasi `reader.lines()`. Iterasi `BufReader.lines()` berorientasi baris saat ini hanya berlaku untuk interpreter. `fs.read_to_string` yang diikuti oleh `Text.lines()` bekerja di kedua tingkat, dan `reader.next_line()` menghindari jalur iterasi irisan `BufRead.read_until`.
 :::
 
@@ -317,7 +317,7 @@ async fn count_errors_async(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::note{title="Model eksekusi untuk `AsyncFile` dan `next_line_async`"}
+:::note{title="Model eksekusi untuk AsyncFile dan next_line_async"}
 `AsyncFile` (`open`, `create`, `open_with_options`, `read`, `write`, `read_to_end`, `read_to_string`, `write_all`, `flush`, `sync_all`, `seek`) dan `BufReader.next_line_async` membungkus operasi `File` sinkron dan dieksekusi pada thread polling. `AsyncFile` tidak mengimplementasikan `Read`, jadi teruskan `File` (atau `FdReader`) ke `BufReader.new`. Untuk polling I/O non-pemblokiran platform (`io_uring` di Linux, `kqueue` di macOS, `IOCP` di Windows), gunakan `core.io.engine` secara langsung.
 :::
 

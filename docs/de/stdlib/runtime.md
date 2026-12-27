@@ -19,7 +19,7 @@ status_defects:
     summary: "Das Messen der verstrichenen Zeit über ein sleep hinweg ist unter dem Interpreter unzuverlässig. Lesen Sie stattdessen die Uhr auf beiden Seiten direkt aus."
 locale: "de"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d9d4caf81e16d1b0"
+canonicalSha256: "b59937481b320a7d"
 slug: "/de/docs/stdlib/runtime"
 ---
 

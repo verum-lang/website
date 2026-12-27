@@ -4,7 +4,7 @@ title: Méta-fonctions
 description: Registre complet des fonctions de compilation préfixées par @ et des primitives du compilateur en position d’expression.
 locale: "fr"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "6b0aa8b669945964"
+canonicalSha256: "b8ea2caf7c83f081"
 slug: "/fr/docs/reference/meta-functions"
 ---
 
@@ -68,7 +68,7 @@ ne retombe silencieusement vers `Unit` ou `nil`.
 | `E0445` | Diagnostic de compilation émis par le propre appel `@error("...")` du programme. | `@error("unsupported target")` |
 | `E0446` | Méta-fonction d’arité non nulle nommée nue sans parenthèses (ne peut pas être passée comme valeur de première classe ; enveloppez-la dans une lambda). | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="Forme nue `@name` vs `@name()`"}
+:::info{title="Forme nue @name vs @name()"}
 
 Les méta-fonctions d’arité nulle (`@file`, `@line`, `@column`, `@module`,
 `@function`, `@builtin_i0`, `@builtin_i1`) peuvent s’écrire avec ou sans
@@ -243,7 +243,7 @@ Les cinq méta-fonctions d’emplacement dans les sources prennent zéro argumen
 (`Exact(0)`), figurent dans `meta_function_name` et peuvent s’écrire nues
 (`@file`) ou appelées (`@file()`).
 
-:::caution{title="Sortie actuelle de la génération de code pour `@file`, `@line` et `@column`"}
+:::caution{title="Sortie actuelle de la génération de code pour @file, @line et @column"}
 
 `@module()` et `@function()` produisent le chemin du module englobant et le nom
 de la fonction. `@line()` et `@column()` s’évaluent actuellement à `0`, et
@@ -397,7 +397,7 @@ système de bas niveau.
 
 ## Introspection de types {#type-introspection}
 
-:::caution{title="Réservées et refusées (`E0442`)"}
+:::caution{title="Réservées et refusées (E0442)"}
 
 Les treize méta-fonctions d’introspection de types en position d’expression
 ci-dessous sont toutes enregistrées dans `verum_ast::meta_fn::REGISTRY` avec
@@ -467,7 +467,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## Fonctions méta intégrées d’actifs de compilation et d’informations projet {#build-asset-and-project-info-meta-builtins}
 
-:::caution{title="Absentes du registre d’expressions `@` (`E0410` si appelées avec `@`)"}
+:::caution{title="Absentes du registre d’expressions @ (E0410 si appelées avec @)"}
 
 Les auxiliaires de chargement d’actifs et d’estampillage de version ci-dessous
 sont enregistrés comme fonctions intégrées du méta-interpréteur sous

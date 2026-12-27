@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/app/accessibility имеет полный охват, а core-tests/term/app/command стабилен в интерпретаторе; core-tests/term/app/prompt и полный цикл событий остаются непроверенными в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "d46a46870f1f4ab3"
+canonicalSha256: "adc7b442b7a502e7"
 slug: "/ru/docs/stdlib/term/reference/api-app"
 ---
 
@@ -91,7 +91,7 @@ public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
 public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
 
-:::note{title="Псевдонимы конструкторов подписок в `core.term.app`"}
+:::note{title="Псевдонимы конструкторов подписок в core.term.app"}
 В `core.term.app.subscription` определены `none`, `from_stream` и `batch`. Зонтичный модуль `core.term.app` реэкспортирует их как **`sub_none`**, **`sub_from_stream`** и **`sub_batch`**, чтобы они не конфликтовали с `core.term.app.command.{none, batch}`.
 :::
 

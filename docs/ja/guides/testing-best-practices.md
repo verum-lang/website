@@ -4,7 +4,7 @@ title: テストのベストプラクティス
 description: "Verum ドキュメント: テストのベストプラクティス。"
 locale: "ja"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/ja/docs/guides/testing-best-practices"
 ---
 
@@ -12,7 +12,7 @@ slug: "/ja/docs/guides/testing-best-practices"
 
 保守性が高く、高速で、*信頼できる* Verum テストスイートを書くための包括的なガイドです。ここでの推奨事項はすべてテストランナーに沿っており、コード例に含まれる属性・アサーション・CLI フラグはいずれも `verum test` および `verum bench` でサポートされています。
 
-:::tip{title="`verum` テストランナーに準拠"}
+:::tip{title="verum テストランナーに準拠"}
 以下に示すアサーション呼び出し、属性、および CLI フラグはすべて、`test.rs`、`property.rs`、`bench.rs` のランナー実装および `core/base/panic.vr` に対応しています。コンテキストに基づくモックでは、ユーザー定義のフェイク実装とともに標準の `provide` 束縛を使用します。
 :::
 

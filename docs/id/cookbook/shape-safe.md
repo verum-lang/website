@@ -1,9 +1,9 @@
 ---
 title: Larik bertipe dependen yang aman-bentuk
-description: "Vektor dan matriks berdimensi tetap dengan pemeriksaan bentuk waktu kompilasi di samping `DynTensor<T>` berbentuk waktu jalan."
+description: "Vektor dan matriks berdimensi tetap dengan pemeriksaan bentuk waktu kompilasi di samping DynTensor<T> berbentuk waktu jalan."
 locale: "id"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/id/docs/cookbook/shape-safe"
 ---
 

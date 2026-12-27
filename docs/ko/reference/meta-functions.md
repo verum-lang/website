@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: 메타 함수
-description: "`@` 접두사 컴파일 타임 함수 및 표현식 위치 컴파일러 기본 연산의 전체 레지스트리."
+description: "@ 접두사 컴파일 타임 함수 및 표현식 위치 컴파일러 기본 연산의 전체 레지스트리."
 locale: "ko"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "6b0aa8b669945964"
+canonicalSha256: "b8ea2caf7c83f081"
 slug: "/ko/docs/reference/meta-functions"
 ---
 
@@ -54,7 +54,7 @@ fn main() {
 | `E0445` | 프로그램 자체의 `@error("...")` 호출로 인해 발생한 컴파일 타임 진단입니다. | `@error("unsupported target")` |
 | `E0446` | 항수(arity)가 0이 아닌 메타 함수를 괄호 없이 단독 이름으로 지정했습니다(일급 값으로 전달할 수 없으며, 람다로 감싸야 합니다). | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="단독 `@name` vs `@name()`"}
+:::info{title="단독 @name vs @name()"}
 
 항수가 0인 메타 함수(`@file`, `@line`, `@column`, `@module`, `@function`, `@builtin_i0`, `@builtin_i1`)는 괄호를 쓰거나 생략해서 작성할 수 있습니다. `@file`과 `@file()`은 동일합니다.
 
@@ -197,7 +197,7 @@ type Backend is KqueueBackend;
 
 다섯 개의 소스 위치 메타 함수는 모두 인자를 받지 않으며(`Exact(0)`), `meta_function_name`에 나열되어 있고, 단독 형태(`@file`)나 호출 형태(`@file()`) 모두로 작성할 수 있습니다.
 
-:::caution{title="`@file`, `@line`, `@column`의 현재 코드 생성 출력"}
+:::caution{title="@file, @line, @column의 현재 코드 생성 출력"}
 
 `@module()`과 `@function()`은 감싸고 있는 모듈 경로와 함수 이름을 생성합니다. `@line()`과 `@column()`은 현재 `0`으로 평가되며, 호출별 소스 위치가 아직 VBC 코드 생성으로 전달되지 않아 `@file()`은 감싸고 있는 모듈 접두사를 반환합니다.
 
@@ -337,7 +337,7 @@ dp[i][j] = @max(dp[i - 1][j], dp[i][j - 1]);
 
 ## 타입 인트로스펙션 {#type-introspection}
 
-:::caution{title="예약됨 및 거부됨 (`E0442`)"}
+:::caution{title="예약됨 및 거부됨 (E0442)"}
 
 아래의 표현식 위치 타입 인트로스펙션 메타 함수 13개는 모두 `verum_ast::meta_fn::REGISTRY`에 `Status::Unimplemented`로 등록되어 있습니다. 표현식 위치에서 이 중 하나라도 호출하면 `nil`을 반환하는 대신 메타 함수 이름을 명시한 `E0442` 오류로 거부됩니다:
 
@@ -392,7 +392,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## 빌드 애셋 및 프로젝트 정보 메타 내장 함수 {#build-asset-and-project-info-meta-builtins}
 
-:::caution{title="`@`-표현식 레지스트리에 없음 (`@`로 호출 시 `E0410`)"}
+:::caution{title="@-표현식 레지스트리에 없음 (@로 호출 시 E0410)"}
 
 아래의 애셋 로딩 및 버전 스탬핑 도우미들은 `verum_ast::meta_fn::REGISTRY`가 **아니라**, `BuildAssets` 및 `ProjectInfo` 아래의 메타 인터프리터 내장 함수(`crates/verum_compiler/src/meta/builtins/build_assets.rs` 및 `project_info.rs`)로 등록되어 있습니다. 일반 표현식 위치에 `@embed(...)`, `@embed_glob(...)`, `@codegen(...)`, `@version_stamp()`, `@project_git_revision()`, 또는 `@project_build_time_ms()`를 작성하면 치명적 컴파일 오류 `E0410`으로 실패합니다.
 

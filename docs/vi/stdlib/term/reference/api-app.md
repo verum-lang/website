@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/app/accessibility đã complete và core-tests/term/app/command ở mức stable dưới trình thông dịch; core-tests/term/app/prompt và vòng lặp sự kiện đầy đủ vẫn ở trạng thái unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "d46a46870f1f4ab3"
+canonicalSha256: "adc7b442b7a502e7"
 slug: "/vi/docs/stdlib/term/reference/api-app"
 ---
 
@@ -91,7 +91,7 @@ public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
 public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
 
-:::note{title="Bí danh hàm dựng Subscription trong `core.term.app`"}
+:::note{title="Bí danh hàm dựng Subscription trong core.term.app"}
 `core.term.app.subscription` định nghĩa `none`, `from_stream`, và `batch`. Mô-đun tổng `core.term.app` tái xuất chúng dưới tên **`sub_none`**, **`sub_from_stream`**, và **`sub_batch`** để tránh xung đột với `core.term.app.command.{none, batch}`.
 :::
 

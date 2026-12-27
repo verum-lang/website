@@ -4,7 +4,7 @@ title: Operadores
 description: "Tabla completa de operadores — precedencia, asociatividad y protocolo de sobrecarga."
 locale: "es"
 canonicalId: "reference/operators"
-canonicalSha256: "401c915f3074a7ea"
+canonicalSha256: "907d1288d617d208"
 slug: "/es/docs/reference/operators"
 ---
 
@@ -197,7 +197,7 @@ if x is not None             { use(x); }             // negación
 **prueba** de patrón; las vinculaciones introducidas por el patrón tienen alcance fuera de
 la expresión de prueba donde sean accesibles.
 
-:::note{title="`is` no admite guarda y la prueba de tipo es un patrón"}
+:::note{title="is no admite guarda y la prueba de tipo es un patrón"}
 
 **Una guarda después del patrón es un error de análisis sintáctico.** No existe `is P if cond`;
 una prueba de patrón con guarda debe escribirse como un `match` con una rama con guarda.

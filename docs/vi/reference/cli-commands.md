@@ -4,7 +4,7 @@ title: "Các lệnh CLI"
 description: "Tài liệu Verum: Các lệnh CLI."
 locale: "vi"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/vi/docs/reference/cli-commands"
 ---
 
@@ -1123,7 +1123,7 @@ Tất cả các lệnh biên dịch hoặc kiểm tra mã (`build`, `run`, `chec
 `config show`, `config validate`) đều chấp nhận cùng một tập các
 ghi đè tính năng ngôn ngữ:
 
-:::caution{title="`verum verify` không nằm trong số này"}
+:::caution{title="verum verify không nằm trong số này"}
 `verum verify` không chấp nhận các cờ ghi đè tính năng biên dịch —
 `verum verify --tier interpret file.vr` thoát với `error: unexpected
 argument '--tier' found`. Thay vào đó, nó mang trục kiểm chứng riêng (`--mode`,

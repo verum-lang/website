@@ -1,9 +1,9 @@
 ---
 title: Масиви з безпекою форм на основі залежних типів
-description: "Вектори й матриці фіксованих розмірностей із перевіркою форм під час компіляції поряд із динамічно формованим `DynTensor<T>`."
+description: "Вектори й матриці фіксованих розмірностей із перевіркою форм під час компіляції поряд із динамічно формованим DynTensor<T>."
 locale: "uk"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/uk/docs/cookbook/shape-safe"
 ---
 

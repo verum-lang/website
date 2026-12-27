@@ -1,11 +1,11 @@
 ---
 sidebar_position: 9
 title: "CVE — примитивы Constructive / Verifiable / Executable"
-description: "Уровень CVE в ATS-V: объявления Purpose с порогами K/V/E, носитель ShapeDeclarations, классификаторы CognitiveSubstrate / FormalAnchoring / ExecutabilitySense, SelfReferenceWitness с FixpointClass. Каждое значение, которое cog может поместить в `declarations: ShapeDeclarations { ... }`."
+description: "Уровень CVE в ATS-V: объявления Purpose с порогами K/V/E, носитель ShapeDeclarations, классификаторы CognitiveSubstrate / FormalAnchoring / ExecutabilitySense, SelfReferenceWitness с FixpointClass. Каждое значение, которое cog может поместить в declarations: ShapeDeclarations { ... }."
 slug: "/ru/docs/architecture-types/primitives/cve"
 locale: "ru"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "8b5f0c676236ff6e"
+canonicalSha256: "3b0ef8b345b9697b"
 ---
 
 # CVE — примитивы Constructive / Verifiable / Executable {#cve-constructive-verifiable-executable-primitives}

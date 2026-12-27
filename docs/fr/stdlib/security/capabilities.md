@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anneau 5 (domaine). core-tests/security/permission reste non vérifié dans l'inventaire de conformité ; les restrictions de capacités au niveau des valeurs et les annotations de classification du compilateur opèrent comme des mécanismes distincts."
 locale: "fr"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "cad665e55b745d3b"
+canonicalSha256: "87a21787733288f8"
 slug: "/fr/docs/stdlib/security/capabilities"
 ---
 
@@ -25,7 +25,7 @@ des annotations non prises en charge :
 | **Étiquettes de classification à l’exécution** | `core.security.labels` | Transporte des valeurs `Label` à l’exécution et effectue des comparaisons explicites `flows_to` / `join` |
 | **Annotations de classification du compilateur** | `@classification`, `@declassify` | Vérifications statiques aux déclarations et aux frontières de contexte sous un `mls_level` élevé ; distinctes des étiquettes à l’exécution |
 
-:::warning{title="Aucun module `core.security.capabilities` ni contrat `@cap(...)`"}
+:::warning{title="Aucun module core.security.capabilities ni contrat @cap(...)"}
 `core.security.capabilities` n’est **pas** un module de la bibliothèque
 standard, et `@cap(...)` n’est **pas** un attribut d’autorisation intégré. Un
 attribut non reconnu peut compiler avec un avertissement sans appliquer aucune

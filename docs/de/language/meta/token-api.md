@@ -1,10 +1,10 @@
 ---
 sidebar_position: 6
 title: Token-Stream-API
-description: "Die Typen `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag` und `core.meta.reflection` der Verum-Standardbibliothek."
+description: "Die Typen TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag und core.meta.reflection der Verum-Standardbibliothek."
 locale: "de"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "74d024cdb369d5e3"
+canonicalSha256: "2f518dc2cca89e71"
 slug: "/de/docs/language/meta/token-api"
 ---
 
@@ -53,7 +53,7 @@ Metaprogrammierung inspiziert Syntax auf zwei Ebenen:
    mit opaken Compiler-AST-Handles (`MetaExpr`, `core.meta.contexts.Type`, `Item`,
    `Pattern`, `Statement`, `MetaBlock`), die über `AstAccess` geparst und traversiert werden.
 
-:::info{title="Keine separate `Ident`-, `Punct`- oder `*Ast`-Struct-Familie"}
+:::info{title="Keine separate Ident-, Punct- oder *Ast-Struct-Familie"}
 
 Bezeichner und Interpunktionszeichen sind `TokenKind`-Varianten auf `Token`
 (`TokenKind.Ident(Text)` und `TokenKind.Punct(Char, Spacing)`), keine eigenständigen

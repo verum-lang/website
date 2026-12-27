@@ -4,7 +4,7 @@ title: 契约
 description: "Verum 文档：契约。"
 locale: "zh"
 canonicalId: "verification/contracts"
-canonicalSha256: "30751f1fcc5a96af"
+canonicalSha256: "dece2e71185d6078"
 slug: "/zh/docs/verification/contracts"
 ---
 
@@ -12,7 +12,7 @@ slug: "/zh/docs/verification/contracts"
 
 契约为函数与循环附加前置条件、后置条件与不变量。它们是将“我认为这成立”转化为“编译器已证明这成立”的桥梁。
 
-:::note{title="`verum check` 不会运行 SMT 义务验证阶段"}
+:::note{title="verum check 不会运行 SMT 义务验证阶段"}
 `verum check` 仅执行类型检查，对于无法静态消解的部分会回退为运行时断言——它不会调用求解器，因此无法报告任何类型的契约失败。`verum verify` 才是专用入口，它通过 SMT 消解 `requires`/`ensures`/精化义务并可据此报错。如果你试图触发契约违反但 `verum check` 未报告任何问题，这属于预期行为——请改用 `verum verify`。
 :::
 

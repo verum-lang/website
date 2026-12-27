@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 文档：Verum.toml。"
 locale: "zh"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/zh/docs/reference/verum-toml"
 ---
 
@@ -119,7 +119,7 @@ codegen_units     = 16               # 前瞻性
 panic             = "unwind"         # 前瞻性（unwind | abort）
 ```
 
-:::note{title="有效与前瞻性 `[build]` 字段"}
+:::note{title="有效与前瞻性 [build] 字段"}
 `[build]` 下仅 `windows_subsystem` 与 `strict_codegen` 已接入构建管线。其余字段（`target`、`opt_level`、`incremental`、`lto`、`codegen_units` 和 `panic`）会由清单加载器解析与校验，并在设置为非默认值时发出一条调试诊断信息，但目前尚不影响代码生成。请使用 `[llvm].target_triple` / `--target`、`[profile.<dev|release>].opt_level` / `--release` 以及 `[linker].lto` / `--lto` 进行有效控制。
 :::
 
@@ -219,7 +219,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="前瞻性 `[verify]` 字段"}
+:::note{title="前瞻性 [verify] 字段"}
 `[verify.modules."<path>"]` 与 `[verify].fail_on_divergence` 会由清单加载器解析与校验（在设置时会输出一条调试跟踪日志），但尚未接入验证分派管线。`[verify.profiles.<name>]` 下的命名配置档、`default_strategy`、`solver_timeout_ms`、`enable_telemetry`、`persist_stats` 以及 `[verify.solver.*]` 均为有效配置。
 :::
 
@@ -580,7 +580,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # 尚未接入
 linker  = "clang"                               # 尚未接入
 ```
 
-:::warning{title="前瞻性配置节：`[optimization]`、`[lto]`、`[pgo]` 与 `[cross_compile]`"}
+:::warning{title="前瞻性配置节：[optimization]、[lto]、[pgo] 与 [cross_compile]"}
 清单加载器会解析并校验 `[optimization]`、`[lto]`、`[pgo]` 和 `[cross_compile]`（当存在非默认值时会记录一条诊断日志），但目前这四个配置节均未接入构建或链接管线。请改用以下有效控制项：
 
 - **目标三元组 / 交叉编译：**`[llvm].target_triple` 或 `--target <TRIPLE>`（参见[安装 → 交叉编译 Verum 程序](/zh/docs/getting-started/installation#cross-compiling-verum-programs)）。

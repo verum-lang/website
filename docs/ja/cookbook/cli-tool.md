@@ -3,7 +3,7 @@ title: CLI ツールの構築
 description: 引数、core.cli を使ったサブコマンド、設定ファイル、エラーチェーン、終了コード、およびスピナー。
 locale: "ja"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "5d97a5c8e582ce7a"
+canonicalSha256: "7b4ef94543f0a685"
 slug: "/ja/docs/cookbook/cli-tool"
 ---
 
@@ -13,7 +13,7 @@ Verum は、小さなスクリプト向けの低レベルプロセスプリミ�
 
 ### 最小構成（直接 `env.args` を使用） {#minimal-direct-env-args}
 
-:::note{title="`env` には明示的な `mount` が必要です"}
+:::note{title="env には明示的な mount が必要です"}
 `core.base.env` は `args() -> List<Text>` を宣言しており、次の 3 通りの書き方がすべて機能します。
 
 | `mount` | 呼び出し箇所 |
@@ -230,7 +230,7 @@ fn load_config() -> Result<AppConfig, Error> {
 
 ### カラー付きエラー出力とエラーチェーン {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` は ANSI 文字列を直接レンダリングしません"}
+:::caution{title="Style は ANSI 文字列を直接レンダリングしません"}
 `core.term.style.Style` はターミナルのセルバッファ（`core.term.render.buffer.set_style`）用の属性を記述する型であり、`Text` を ANSI エスケープコードでラップするメソッドは公開していません。stderr へ直接色を出力するには、エスケープシーケンスをそのまま出力する必要があります。
 :::
 

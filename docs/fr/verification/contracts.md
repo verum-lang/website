@@ -4,7 +4,7 @@ title: Contrats
 description: "Documentation Verum : Contrats."
 locale: "fr"
 canonicalId: "verification/contracts"
-canonicalSha256: "30751f1fcc5a96af"
+canonicalSha256: "dece2e71185d6078"
 slug: "/fr/docs/verification/contracts"
 ---
 
@@ -15,7 +15,7 @@ invariants aux fonctions et aux boucles. Ils constituent le pont entre
 « je pense que cela est vrai » et « le compilateur a prouvé que cela est
 vrai ».
 
-:::note{title="`verum check` n’exécute pas la passe d’obligations SMT"}
+:::note{title="verum check n’exécute pas la passe d’obligations SMT"}
 `verum check` effectue la vérification de types et, pour tout ce qu’il ne
 peut pas décharger statiquement, se rabat sur une assertion à l’exécution —
 il n’invoque pas le solveur et ne peut donc signaler aucune violation de

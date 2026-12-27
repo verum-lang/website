@@ -1,7 +1,7 @@
 ---
 sidebar_position: 30
 title: 타입 속성
-description: "`T.size`, `T.alignment`, `T.name` 등을 통한 컴파일 타임 타입 메타데이터."
+description: "T.size, T.alignment, T.name 등을 통한 컴파일 타임 타입 메타데이터."
 locale: "ko"
 canonicalId: "language/type-properties"
 canonicalSha256: "c319564898e16670"

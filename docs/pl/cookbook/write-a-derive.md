@@ -1,9 +1,9 @@
 ---
 title: Pisanie makra derive
-description: "Niewielka funkcja `meta fn` generująca implementację protokołu."
+description: "Niewielka funkcja meta fn generująca implementację protokołu."
 locale: "pl"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "6715201cf3c6b6e5"
+canonicalSha256: "afa32f51fe44136f"
 slug: "/pl/docs/cookbook/write-a-derive"
 ---
 

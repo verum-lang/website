@@ -12,14 +12,14 @@ status_defects:
   - area: "上下文橋接"
     summary: "從單一任務讀寫上下文插槽可正常運作。兩個任務同時寫入同一個插槽不具一致性；請將上下文限制於提供該上下文的任務中。"
   - area: "堆疊配置"
-    summary: "配置器本身是獨立完整的且可使用，但以 const 泛型參數化的 `implement` 區塊上的方法無法解析，這涵蓋了大多數便利介面。請直接呼叫自由函式。"
+    summary: "配置器本身是獨立完整的且可使用，但以 const 泛型參數化的 implement 區塊上的方法無法解析，這涵蓋了大多數便利介面。請直接呼叫自由函式。"
   - area: "文字"
     summary: "有一組 Unicode 大小寫類別配對的分類有誤。執行期文字介面中的其餘部分皆正確。"
   - area: "非同步操作"
     summary: "在直譯器下跨 sleep 測量經過時間並不可靠。請改為在兩端直接讀取時鐘。"
 locale: "zh-tw"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d9d4caf81e16d1b0"
+canonicalSha256: "b59937481b320a7d"
 slug: "/zh-tw/docs/stdlib/runtime"
 ---
 

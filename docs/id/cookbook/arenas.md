@@ -3,7 +3,7 @@ title: Arena untuk pohon pengurai
 description: Alokasi massal, pembebasan massal. Lewati CBGR per objek untuk pekerjaan berlingkup permintaan.
 locale: "id"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "aa915517a771911e"
+canonicalSha256: "2c51fa176c06291a"
 slug: "/id/docs/cookbook/arenas"
 ---
 
@@ -148,7 +148,7 @@ snapshot sudah basi (arena berbeda, ada `reset()` atau `destroy()` di antaranya,
 snapshot berasal dari cabang pemutaran balik yang dibuang). Periksa nilai kembaliannya
 alih-alih mengabaikannya: hasil `false` berarti pemutaran balik tidak terjadi.
 
-:::warning{title="`restore` lebih lemah daripada `reset`"}
+:::warning{title="restore lebih lemah daripada reset"}
 `restore` memutar balik **tanpa** menaikkan generasi. Oleh karena itu, referensi mentah ke
 rentang yang diputar balik menjadi tidak valid secara alamat (dan potongan yang dibebaskan
 dilepas pemetaannya) sementara tetap **valid** secara generasi bagi pemeriksaan CBGR.

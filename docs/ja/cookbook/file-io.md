@@ -3,7 +3,7 @@ title: ファイル I/O
 description: 同期および非同期によるファイルの読み取り、書き込み、ストリーム処理、メタデータ検査、および走査。
 locale: "ja"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "c38a4ee25d0b48b6"
+canonicalSha256: "db6f75411b47340f"
 slug: "/ja/docs/cookbook/file-io"
 ---
 
@@ -35,7 +35,7 @@ fn count_errors(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::caution{title="既知の制約 — AOT 環境下での `BufReader.lines()`"}
+:::caution{title="既知の制約 — AOT 環境下での BufReader.lines()"}
 インタプリタはすべての行を読み取りますが、AOT バイナリでは `reader.lines()` を反復処理する際、最初のイテレーションで `BufReader.read_until` の内部でフォールトします。行指向の `BufReader.lines()` イテレーションは現在インタプリタ専用です。`fs.read_to_string` に続けて `Text.lines()` を使う方法はどちらのティアでも動作し、`reader.next_line()` は `BufRead.read_until` のスライス反復パスを回避します。
 :::
 
@@ -317,7 +317,7 @@ async fn count_errors_async(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::note{title="`AsyncFile` と `next_line_async` の実行モデル"}
+:::note{title="AsyncFile と next_line_async の実行モデル"}
 `AsyncFile`（`open`、`create`、`open_with_options`、`read`、`write`、`read_to_end`、`read_to_string`、`write_all`、`flush`、`sync_all`、`seek`）および `BufReader.next_line_async` は同期の `File` 操作をラップし、ポーリングスレッド上で実行されます。`AsyncFile` は `Read` を実装していないため、`BufReader.new` には `File`（または `FdReader`）を渡してください。プラットフォームのノンブロッキング I/O ポーリング（Linux の `io_uring`、macOS の `kqueue`、Windows の `IOCP`）を利用する場合は、`core.io.engine` を直接使用してください。
 :::
 

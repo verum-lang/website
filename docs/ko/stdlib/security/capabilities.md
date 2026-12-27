@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (도메인). 적합성 인벤토리에서 core-tests/security/permission은 아직 미검증(unverified) 상태이며, 값 수준 역량 제한과 컴파일러 분류 애너테이션은 서로 별개의 메커니즘으로 동작합니다."
 locale: "ko"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "cad665e55b745d3b"
+canonicalSha256: "87a21787733288f8"
 slug: "/ko/docs/stdlib/security/capabilities"
 ---
 
@@ -23,7 +23,7 @@ Verum은 보안 검토에서 종종 혼동되는 네 가지 메커니즘을 명�
 | **런타임 분류 태그** | `core.security.labels` | 런타임 `Label` 값과 명시적 `flows_to` / `join` 비교를 전달함 |
 | **컴파일러 분류 애너테이션** | `@classification`, `@declassify` | 높아진 `mls_level` 아래에서 정적 선언 및 컨텍스트 경계 검사를 수행함; 런타임 레이블과는 별개 |
 
-:::warning{title="`core.security.capabilities` 모듈이나 `@cap(...)` 계약은 존재하지 않습니다"}
+:::warning{title="core.security.capabilities 모듈이나 @cap(...) 계약은 존재하지 않습니다"}
 `core.security.capabilities`는 표준 라이브러리 모듈이 **아니며**, `@cap(...)` 또한 내장 인가 애너테이션이 **아닙니다**. 인식되지 않은 애너테이션은 어떤 정책도 강제하지 않은 채 경고만 내고 컴파일될 수 있습니다. 인식되는 애너테이션은 [애너테이션 레지스트리](/ko/docs/reference/attribute-registry)를 참조하고, 런타임 권한 검사에는 `core.security.permission`을 사용하십시오.
 :::
 

@@ -1,11 +1,11 @@
 ---
 sidebar_position: 9
 title: "CVE — Các thành phần nguyên thủy Kiến thiết / Kiểm chứng được / Thực thi được"
-description: "Phía CVE của ATS-V: các khai báo Purpose với ngưỡng K/V/E, vật mang ShapeDeclarations, các bộ phân loại CognitiveSubstrate / FormalAnchoring / ExecutabilitySense, SelfReferenceWitness với FixpointClass. Mọi giá trị mà một cog có thể đặt dưới `declarations: ShapeDeclarations { ... }`."
+description: "Phía CVE của ATS-V: các khai báo Purpose với ngưỡng K/V/E, vật mang ShapeDeclarations, các bộ phân loại CognitiveSubstrate / FormalAnchoring / ExecutabilitySense, SelfReferenceWitness với FixpointClass. Mọi giá trị mà một cog có thể đặt dưới declarations: ShapeDeclarations { ... }."
 slug: "/vi/docs/architecture-types/primitives/cve"
 locale: "vi"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "8b5f0c676236ff6e"
+canonicalSha256: "3b0ef8b345b9697b"
 ---
 
 # CVE — Các thành phần nguyên thủy Kiến thiết / Kiểm chứng được / Thực thi được {#cve-constructive-verifiable-executable-primitives}

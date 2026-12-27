@@ -1,10 +1,10 @@
 ---
 sidebar_position: 3
 title: "Цикл подій"
-description: "Як події проходять від termios до `update` і як асинхронні команди повертаються назад."
+description: "Як події проходять від termios до update і як асинхронні команди повертаються назад."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "88e482cebd73ee04"
+canonicalSha256: "bff424782abc9b14"
 slug: "/uk/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Концептуальний посібник із циклу подій core.term; набори тестів відповідності для event та app залишаються неперевіреними в INVENTORY.md."

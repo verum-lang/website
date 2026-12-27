@@ -1,10 +1,10 @@
 ---
 sidebar_position: 3
 title: イベントループ
-description: termios から `update` へのイベントの流れと、非同期コマンドの往復処理の仕組み。
+description: termios から update へのイベントの流れと、非同期コマンドの往復処理の仕組み。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "88e482cebd73ee04"
+canonicalSha256: "bff424782abc9b14"
 slug: "/ja/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term イベントループの概念ガイドです。INVENTORY.md では event および app の適合性スイートが未検証のままとなっています。"

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: Diagnostik Meta
-description: "Referensi lengkap kode galat sistem meta (`M0xx`–`M6xx`), galat fungsi-meta posisi-ekspresi (`E0410`, `E0441`–`E0446`), peringatan atribut (`W0400`–`W0403`), peringatan tahap (`W1000`–`W1002`), dan anjuran linter-meta."
+description: "Referensi lengkap kode galat sistem meta (M0xx–M6xx), galat fungsi-meta posisi-ekspresi (E0410, E0441–E0446), peringatan atribut (W0400–W0403), peringatan tahap (W1000–W1002), dan anjuran linter-meta."
 locale: "id"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "a43a6c0e2b1c6031"
+canonicalSha256: "7c298ecdcb438e61"
 slug: "/id/docs/language/meta/error-codes"
 ---
 

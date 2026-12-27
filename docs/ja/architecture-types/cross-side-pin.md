@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "クロスサイド整合性 — カーネル ↔ Verum ピンテスト"
-description: "Verum 側の `core.architecture.*` 宣言と Rust 側の `verum_kernel::arch*` 列挙型・構造体・ヘルパーの整合性を維持する仕組み。ピン規律、ドリフト検出、および双方向の完全なインベントリを解説します。"
+description: "Verum 側の core.architecture.* 宣言と Rust 側の verum_kernel::arch* 列挙型・構造体・ヘルパーの整合性を維持する仕組み。ピン規律、ドリフト検出、および双方向の完全なインベントリを解説します。"
 slug: "/ja/docs/architecture-types/cross-side-pin"
 locale: "ja"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # クロスサイド整合性 — カーネル ↔ Verum ピンテスト {#cross-side-alignment-kernel-verum-pin-tests}

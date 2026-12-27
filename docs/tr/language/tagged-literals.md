@@ -4,7 +4,7 @@ title: Etiketli Değişmezler
 description: "Alan tipli değişmezler — sql#, json#, rx#, url#, d#, sh# ve daha fazlası."
 locale: "tr"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/tr/docs/language/tagged-literals"
 ---
 
@@ -174,7 +174,7 @@ yürütülebilir örüntüler oluşturmak için
 [Yemek Kitabı → Regex](/tr/docs/cookbook/regex) ve
 [`text/regex`](/tr/docs/stdlib/text) sayfalarına bakın.
 
-:::danger{title="`core/` içindeki somut bildirimlere karşılık nominal etiket türleri"}
+:::danger{title="core/ içindeki somut bildirimlere karşılık nominal etiket türleri"}
 
 `verum_types` tarafından atanan birkaç etiket türü, `core/` içinde eşleşen
 somut bir `type` bildirimi bulunmayan sembolik nominal adlardır:

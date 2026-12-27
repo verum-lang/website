@@ -1,10 +1,10 @@
 ---
 sidebar_position: 6
 title: API strumienia tokenów
-description: "Typy `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag` i `core.meta.reflection` dostarczane w bibliotece standardowej Verum."
+description: "Typy TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag i core.meta.reflection dostarczane w bibliotece standardowej Verum."
 locale: "pl"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "74d024cdb369d5e3"
+canonicalSha256: "2f518dc2cca89e71"
 slug: "/pl/docs/language/meta/token-api"
 ---
 
@@ -54,7 +54,7 @@ Metaprogramowanie bada składnię na dwóch poziomach:
    `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`)
    parsowanych i odwiedzanych za pośrednictwem `AstAccess`.
 
-:::info{title="Brak osobnej rodziny struktur `Ident`, `Punct` lub `*Ast`"}
+:::info{title="Brak osobnej rodziny struktur Ident, Punct lub *Ast"}
 
 Identyfikatory i interpunkcja są wariantami `TokenKind` w typie `Token`
 (`TokenKind.Ident(Text)` oraz `TokenKind.Punct(Char, Spacing)`), a nie

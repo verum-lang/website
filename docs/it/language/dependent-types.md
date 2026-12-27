@@ -4,7 +4,7 @@ title: Tipi dipendenti
 description: "Documentazione di Verum: Tipi dipendenti."
 locale: "it"
 canonicalId: "language/dependent-types"
-canonicalSha256: "093fa3fb48e8283a"
+canonicalSha256: "50ab08d944b069a3"
 slug: "/it/docs/language/dependent-types"
 ---
 
@@ -132,7 +132,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="Non esiste una sintassi di superficie esplicita per `Pi`"}
+:::caution{title="Non esiste una sintassi di superficie esplicita per Pi"}
 `Π` è il nome interno del kernel per il tipo funzione dipendente, non
 qualcosa che si scrive direttamente. `type ReplicateOf<T> is Pi (n: Int) . [T; n];`
 è un errore di parsing — il parser si ferma al `.`. Scrivi la funzione

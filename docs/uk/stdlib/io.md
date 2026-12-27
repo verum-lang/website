@@ -17,7 +17,7 @@ status_defects:
     summary: "Асинхронне опитування введення-виведення через IoEngine.poll залишається частковим на різних платформах"
 locale: "uk"
 canonicalId: "stdlib/io"
-canonicalSha256: "c662a9f561ca60b4"
+canonicalSha256: "121b1164f07a7f78"
 slug: "/uk/docs/stdlib/io"
 ---
 
@@ -834,7 +834,7 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 | `ExitStatus` (Windows) | Зберігає сирий код завершення процесу Windows напряму (`is_exited()` завжди `true`; `is_signaled()` завжди `false`, `signal()` дорівнює `0`). |
 | `IoEngine` | Кросплатформне асинхронне мультиплексування введення-виведення (`io_uring` / `kqueue` / IOCP) залишається частковим. |
 
-:::caution{title="Покриття часу виконання для файлового введення-виведення `File` у Windows"}
+:::caution{title="Покриття часу виконання для файлового введення-виведення File у Windows"}
 
 `core/io/file.vr` прив’язує файлові операції Windows (`windows_open_file`,
 `windows_close_file`, `read_descriptor`, `write_descriptor`,

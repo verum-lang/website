@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: Manejadores de literales
-description: Literales etiquetados (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), analizadores de `LiteralRegistry`, interpolación etiquetada (`${expr}`), `@tagged_literal` y `@interpolation_handler`.
+description: Literales etiquetados (sql#"...", rx#"...", json#"...", sh#"..."), analizadores de LiteralRegistry, interpolación etiquetada (${expr}), @tagged_literal y @interpolation_handler.
 locale: "es"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/es/docs/language/meta/literal-handlers"
 ---
 
@@ -18,7 +18,7 @@ La gramática (`grammar/verum.ebnf`) admite:
 - **Literales etiquetados con interpolación** — `tag#"prefix ${expr} suffix"` y `tag#"""... ${expr} ..."""`, combinando etiquetas de dominio con interpolación `${expr}`.
 - **Cadenas de formato y manejadores de interpolación segura** — los integrados `f"..."` / `fmt"..."` y manejadores personalizados declarados con `@interpolation_handler("name")`.
 
-:::warning{title="Alcance del pipeline: `MacroExpansionPhase` frente a la CLI predeterminada"}
+:::warning{title="Alcance del pipeline: MacroExpansionPhase frente a la CLI predeterminada"}
 
 El análisis completo en tiempo de compilación mediante `LiteralRegistry::parse_literal` se ejecuta en `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`) al procesar nodos `LiteralKind::Tagged`.
 
@@ -124,7 +124,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Despacho actual para manejadores integrados y personalizados de `@tagged_literal`"}
+:::note{title="Despacho actual para manejadores integrados y personalizados de @tagged_literal"}
 
 En `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), las etiquetas integradas listadas arriba ejecutan sus analizadores en tiempo de compilación dentro de `LiteralRegistry` para nodos `LiteralKind::Tagged`, mientras que los manejadores `@tagged_literal("tag")` definidos por el usuario se validan y registran durante la Pasada 1 y actualmente producen `ParsedLiteral::Custom` en lugar de ejecutar el cuerpo de Verum del usuario en línea.
 

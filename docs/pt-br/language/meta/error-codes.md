@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: "Diagnósticos de meta"
-description: "Referência completa dos códigos de erro do subsistema meta (`M0xx`–`M6xx`), erros de meta-função em posição de expressão (`E0410`, `E0441`–`E0446`), avisos de atributos (`W0400`–`W0403`), avisos de estágio (`W1000`–`W1002`) e recomendações do linter meta."
+description: "Referência completa dos códigos de erro do subsistema meta (M0xx–M6xx), erros de meta-função em posição de expressão (E0410, E0441–E0446), avisos de atributos (W0400–W0403), avisos de estágio (W1000–W1002) e recomendações do linter meta."
 locale: "pt-br"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "a43a6c0e2b1c6031"
+canonicalSha256: "7c298ecdcb438e61"
 slug: "/pt-br/docs/language/meta/error-codes"
 ---
 

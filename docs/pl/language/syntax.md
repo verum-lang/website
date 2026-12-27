@@ -4,7 +4,7 @@ title: Składnia
 description: Kompletna powierzchnia leksykalna i składniowa języka Verum.
 locale: "pl"
 canonicalId: "language/syntax"
-canonicalSha256: "4a486258e0f74b73"
+canonicalSha256: "e98fbb7901bdc773"
 slug: "/pl/docs/language/syntax"
 ---
 
@@ -224,7 +224,7 @@ stosowane są następujące formy:
 Liczby domyślnie wyrównują się do prawej; `<`, `>`, oraz `^` nadpisują wyrównanie.
 Precyzja i szerokość łączą się ze sobą (`f"{3.14159:8.2}"` → `    3.14`).
 
-:::note{title="`{:e}` jest akceptowane i ignorowane"}
+:::note{title="{:e} jest akceptowane i ignorowane"}
 `f"{31415.9:e}"` wypisuje `31415.9`, a nie `3.14159e4` — specyfikator jest
 parsowany i odrzucany zamiast zostać zgłoszony jako błąd, więc program proszący
 o notację naukową otrzymuje zwykły wynik dziesiętny bez żadnej diagnostyki.

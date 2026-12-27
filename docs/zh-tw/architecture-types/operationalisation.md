@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "操作化 — 純資料輔助函式與健全性釘選"
-description: "ATS-V 方法論概念如何在 Verum 端以 `public fn` 公開：生命週期等級、階層可容許性、基礎理論包含關係、模態分類、觀察者名冊，以及在 CI 之前攔截偏移的健全性釘選規範。"
+description: "ATS-V 方法論概念如何在 Verum 端以 public fn 公開：生命週期等級、階層可容許性、基礎理論包含關係、模態分類、觀察者名冊，以及在 CI 之前攔截偏移的健全性釘選規範。"
 slug: "/zh-tw/docs/architecture-types/operationalisation"
 locale: "zh-tw"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "e55a4e7ba32d2714"
+canonicalSha256: "7455615f096bce2c"
 ---
 
 # 操作化 — 純資料輔助函式與健全性釘選 {#operationalisation-pure-data-helpers-and-soundness-pins}

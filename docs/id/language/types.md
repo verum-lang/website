@@ -4,7 +4,7 @@ title: Tipe
 description: "Sistem tipe terpadu Verum — tipe primitif, rekaman, tipe jumlah, tupel, larik, irisan, fungsi, generik, tipe penyempurnaan, tipe dependen, dan tipe kapabilitas."
 locale: "id"
 canonicalId: "language/types"
-canonicalSha256: "c62fc860bf38143e"
+canonicalSha256: "9af4e77a116bc5c4"
 slug: "/id/docs/language/types"
 ---
 
@@ -44,7 +44,7 @@ dan `Heap<T>` — alih-alih nama yang spesifik terhadap implementasi.
 | `!` / `Never` | never (tipe bawah tak berpenghuni) |
 | `unknown` | tipe atas (harus dipersempit sebelum digunakan) |
 
-:::warning{title="`Float32` tidak menyempit pada Tingkat 0"}
+:::warning{title="Float32 tidak menyempit pada Tingkat 0"}
 Dalam juru bahasa VBC Tingkat 0, nilai `Float32` membawa pola bit `f64`
 dan dikirimkan ke metode `Float`:
 
@@ -436,7 +436,7 @@ medan sumber mempertahankan tipe semantik hanya ketika setiap komponen memiliki
 representasi yang dideklarasikan; lihat
 `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`.
 
-:::note{title="`is` tingkat atas vs `=` tipe terkait"}
+:::note{title="is tingkat atas vs = tipe terkait"}
 Definisi tipe tingkat atas selalu menggunakan `is`, tidak pernah `=`. Bentuk `=`
 dikhususkan untuk **pengikatan tipe-terkait di dalam blok `implement` dan
 `protocol`** (misalnya, `type Item = WatchEvent<T>;` di dalam

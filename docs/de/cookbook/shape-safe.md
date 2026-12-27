@@ -1,9 +1,9 @@
 ---
 title: Formensichere Arrays mit abhängigen Typen
-description: "Vektoren und Matrizen mit festen Dimensionen und Dimensionsprüfungen zur Kompilierzeit neben zur Laufzeit geformtem `DynTensor<T>`."
+description: "Vektoren und Matrizen mit festen Dimensionen und Dimensionsprüfungen zur Kompilierzeit neben zur Laufzeit geformtem DynTensor<T>."
 locale: "de"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/de/docs/cookbook/shape-safe"
 ---
 

@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: context
-description: "Scopes, Provider, Layer, 10 Standardkontexte, asynchrone Propagierung — die Laufzeitseite von `using` / `provide`."
+description: "Scopes, Provider, Layer, 10 Standardkontexte, asynchrone Propagierung — die Laufzeitseite von using / provide."
 status: partial
 status_detail: "Interpreter-Konformität deckt core.context.{scope,error,provider,standard,mod} ab (wobei ausgewählte provider- und mod-Fälle zweistufig verifiziert sind); Layer-Komposition wird vom Compiler abgesenkt und in der Sprachkonformitätssuite getestet."
 locale: "de"
 canonicalId: "stdlib/context"
-canonicalSha256: "7dcb4bb19e90cc46"
+canonicalSha256: "6168d4760da66149"
 slug: "/de/docs/stdlib/context"
 ---
 

@@ -4,7 +4,7 @@ title: Чотири види макросів
 description: Макроси виведення, атрибутів, функціональні та декларативні макроси у Verum — синтаксис, вхідні дані, фрагменти граматики та підтримка компілятором.
 locale: "uk"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "63bd2d6e93d61b0f"
+canonicalSha256: "6e4efa62e0fc8a59"
 slug: "/uk/docs/language/meta/macro-kinds"
 ---
 
@@ -219,7 +219,7 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="Стан розгортання для правил `meta`"}
+:::note{title="Стан розгортання для правил meta"}
 
 Парсер приймає оголошення `meta name(params) { pattern => expr }` і
 приглушує попередження про невідоме ім’я (`E0410`) для викликів, що відповідають оголошенню `meta`

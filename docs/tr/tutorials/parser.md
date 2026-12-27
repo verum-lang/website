@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "Sıfırdan ayrıştırıcı yazın"
-description: "`&Text` dilimleri ve iyileştirme tipli sonuçlarla birleştirici (combinator) tarzı ayrıştırma."
+description: "&Text dilimleri ve iyileştirme tipli sonuçlarla birleştirici (combinator) tarzı ayrıştırma."
 locale: "tr"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/tr/docs/tutorials/parser"
 ---
 

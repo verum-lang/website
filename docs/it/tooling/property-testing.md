@@ -4,7 +4,7 @@ title: Test basato su proprietà
 description: "Documentazione di Verum: Test basato su proprietà."
 locale: "it"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/it/docs/tooling/property-testing"
 ---
 
@@ -19,7 +19,7 @@ boilerplate `Arbitrary`. I tipi di raffinamento fungono direttamente da
 specifiche dei generatori: `Int{ it > 0 && it <= 100 }` viene prodotto
 entro i limiti gratuitamente.
 
-:::tip{title="Tutti gli snippet di questa pagina superano `verum check`"}
+:::tip{title="Tutti gli snippet di questa pagina superano verum check"}
 Gli esempi in questa pagina utilizzano attributi, generatori e asserzioni
 supportati da `verum check` e `verum test` (`@property`,
 `@property(runs = N, seed = 0x…)`, generatori predefiniti, limiti

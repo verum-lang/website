@@ -4,7 +4,7 @@ title: Pengujian
 description: "Dokumentasi Verum: Pengujian."
 locale: "id"
 canonicalId: "tooling/testing"
-canonicalSha256: "1717ae3029882166"
+canonicalSha256: "9aef045ed74492c2"
 slug: "/id/docs/tooling/testing"
 ---
 
@@ -233,7 +233,7 @@ Setiap asersi memicu panik saat gagal dengan prefiks pesan yang stabil;
 runner membaca `InterpreterError.Panic` yang dihasilkan atau kode keluar proses
 1 dan mengategorikan pengujian sebagai gagal.
 
-:::caution{title="Gunakan `catch_unwind` untuk memastikan panik yang diharapkan"}
+:::caution{title="Gunakan catch_unwind untuk memastikan panik yang diharapkan"}
 Untuk pengujian yang mengharapkan terjadinya panik, panggil `catch_unwind` secara langsung alih-alih
 memanggil `assert_panics`:
 

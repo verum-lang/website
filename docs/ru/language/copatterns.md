@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: Копаттерны и коиндукция
-description: "Бесконечные структуры данных через наблюдения — `cofix`, тела-копаттерны и продуктивность."
+description: "Бесконечные структуры данных через наблюдения — cofix, тела-копаттерны и продуктивность."
 locale: "ru"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/ru/docs/language/copatterns"
 ---
 

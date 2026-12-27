@@ -4,7 +4,7 @@ title: Comprensioni
 description: "Comprensioni per liste, stream, mappe, insiemi e generatori con sintassi unificata delle clausole."
 locale: "it"
 canonicalId: "language/comprehensions"
-canonicalSha256: "94268bbabc1fcb68"
+canonicalSha256: "ff4f11f56e9bda46"
 slug: "/it/docs/language/comprehensions"
 ---
 
@@ -66,7 +66,7 @@ Sintassi di comprensione lazy basata su pull (che accetta anche un `yield` espli
 let primes = stream[n for n in 2..100 if is_prime(n)];
 ```
 
-:::caution{title="Limiti attuali delle comprensioni `stream[...]`"}
+:::caution{title="Limiti attuali delle comprensioni stream[...]"}
 Nell'attuale type checker, una comprensione `stream[...]` produce il tipo generico `Stream<T>`, che non espone ancora direttamente i combinatori `StreamExt` (`take`, `collect`, `next`, …) né un'implementazione di `Iterator`:
 
 - Chiamare `.collect()`, `.take()` o `.next()` su un valore `stream[...]` viene rifiutato con `error<E400>: no method named ... found for type 'Stream<Int>'`.
@@ -122,7 +122,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="Una clausola `let` deve essere irrefutabile — non filtra"}
+:::caution{title="Una clausola let deve essere irrefutabile — non filtra"}
 
 La clausola `let` di una comprensione associa una volta per riga e deve sempre avere successo.
 Scrivere un pattern variante qualificato refutabile come
@@ -175,7 +175,7 @@ Consuma un generatore tramite il protocollo iteratore (oppure nascondilo dietro
 let g = gen{ i * i for i in 0..5 };
 ```
 
-:::caution{title="Limite attuale delle espressioni `gen{...}`"}
+:::caution{title="Limite attuale delle espressioni gen{...}"}
 Sebbene `core.async.generator.Generator<T>` implementi `Iterator`, il
 tipo generico `Generator<T>` inferito per un'espressione `gen{...}` non
 collega ancora il dispatch dei metodi di `Iterator` nel type checker: chiamare

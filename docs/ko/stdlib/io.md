@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll을 통한 비동기 I/O 폴링은 여러 플랫폼에서 여전히 부분적으로만 지원됩니다"
 locale: "ko"
 canonicalId: "stdlib/io"
-canonicalSha256: "c662a9f561ca60b4"
+canonicalSha256: "121b1164f07a7f78"
 slug: "/ko/docs/stdlib/io"
 ---
 
@@ -823,7 +823,7 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 | `ExitStatus` (Windows) | 원시 Windows 프로세스 종료 코드를 직접 저장합니다(`is_exited()`는 항상 `true`, `is_signaled()`는 항상 `false`, `signal()`은 `0`). |
 | `IoEngine` | 크로스 플랫폼 비동기 I/O 멀티플렉싱(`io_uring` / `kqueue` / IOCP)은 여전히 부분적으로만 지원됩니다. |
 
-:::caution{title="Windows `File` I/O 런타임 커버리지"}
+:::caution{title="Windows File I/O 런타임 커버리지"}
 
 `core/io/file.vr`은 `core.sys.windows.kernel32` 및 `core.sys.common`을 통해 Windows 파일 연산(`windows_open_file`, `windows_close_file`, `read_descriptor`, `write_descriptor`, `windows_seek_file`, `windows_duplicate_file`, `file_size`, `full_fsync`, `truncate`)을 바인딩하며, `core/io/fs.vr`은 Windows 디렉터리, 메타데이터, 삭제, 이름 변경, 하드 링크, 정규화(`canonicalize`), 현재 디렉터리 및 `ReadDir` 연산을 바인딩합니다.
 그러나 `File`과 `fs`에 대한 실제 종단 간 런타임 적합성 테스트는 현재 **Linux와 macOS**에서 실행되며, Windows 런타임 실행은 CI 러너에서 아직 검증되지 않았습니다.

@@ -3,7 +3,7 @@ title: 内部可変性
 description: 不変参照を通じたミューテーション — Cell、RefCell、OnceCell、LazyCell、アトミック型、Mutex、RwLock、OnceLock。
 locale: "ja"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "d351fc37a8d32e84"
+canonicalSha256: "cc8054ff6ce213c4"
 slug: "/ja/docs/cookbook/interior-mutability"
 ---
 
@@ -257,7 +257,7 @@ implement SettingsStore {
 
 ## 値全体のスワップ — 読み取り中心の状態 {#swapping-whole-values-read-heavy-state}
 
-:::caution{title="`AtomicArc<T>` は存在しません"}
+:::caution{title="AtomicArc<T> は存在しません"}
 `core.sync.atomic` が提供しているのは `AtomicBool`、`AtomicInt`、`AtomicU8`、`AtomicU16`、`AtomicU32`、`AtomicU64`、および `AtomicPtr<T>` といったスカラーセルと生ポインタのみです。アトミックにスワップ可能な共有ポインタは存在しないため、値全体に対するウェイトフリーなリーダーパスはありません。
 :::
 

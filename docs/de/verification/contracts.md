@@ -4,7 +4,7 @@ title: Verträge
 description: "Verum-Dokumentation: Verträge."
 locale: "de"
 canonicalId: "verification/contracts"
-canonicalSha256: "30751f1fcc5a96af"
+canonicalSha256: "dece2e71185d6078"
 slug: "/de/docs/verification/contracts"
 ---
 
@@ -14,7 +14,7 @@ Verträge fügen Funktionen und Schleifen Vorbedingungen, Nachbedingungen und
 Invarianten hinzu. Sie bilden die Brücke zwischen „Ich glaube, das gilt“ und
 „der Compiler hat bewiesen, dass das gilt“.
 
-:::note{title="`verum check` führt den SMT-Verpflichtungsdurchlauf nicht aus"}
+:::note{title="verum check führt den SMT-Verpflichtungsdurchlauf nicht aus"}
 `verum check` führt die Typprüfung durch und fällt für alles, was nicht statisch
 erledigt werden kann, auf eine Laufzeit-Assertion zurück — es ruft den Solver
 nicht auf und kann daher keinerlei Vertragsverletzung melden. `verum verify` ist

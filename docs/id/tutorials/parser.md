@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Menulis parser dari nol
-description: "Parsing bergaya kombinator dengan irisan `&Text` dan hasil bertipe penyempurnaan."
+description: "Parsing bergaya kombinator dengan irisan &Text dan hasil bertipe penyempurnaan."
 locale: "id"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/id/docs/tutorials/parser"
 ---
 

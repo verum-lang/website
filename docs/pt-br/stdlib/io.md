@@ -17,7 +17,7 @@ status_defects:
     summary: "Polling de E/S assíncrona via IoEngine.poll permanece parcial entre plataformas"
 locale: "pt-br"
 canonicalId: "stdlib/io"
-canonicalSha256: "c662a9f561ca60b4"
+canonicalSha256: "121b1164f07a7f78"
 slug: "/pt-br/docs/stdlib/io"
 ---
 
@@ -902,7 +902,7 @@ As seguintes limitações se aplicam em `core.io`:
 | `ExitStatus` (Windows) | Armazena diretamente o código de saída bruto do processo no Windows (`is_exited()` é sempre `true`; `is_signaled()` é sempre `false`, `signal()` é `0`). |
 | `IoEngine` | A multiplexação de E/S assíncrona multiplataforma (`io_uring` / `kqueue` / IOCP) permanece parcial. |
 
-:::caution{title="Cobertura em tempo de execução da E/S de `File` no Windows"}
+:::caution{title="Cobertura em tempo de execução da E/S de File no Windows"}
 
 `core/io/file.vr` vincula operações de arquivo no Windows (`windows_open_file`,
 `windows_close_file`, `read_descriptor`, `write_descriptor`,

@@ -4,7 +4,7 @@ title: Best practice per i test
 description: "Documentazione di Verum: Best practice per i test."
 locale: "it"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/it/docs/guides/testing-best-practices"
 ---
 
@@ -15,7 +15,7 @@ in Verum. Ogni raccomandazione qui riportata corrisponde al runner dei test —
 tutti gli attributi, le asserzioni e i flag CLI mostrati negli esempi sono
 supportati da `verum test` e `verum bench`.
 
-:::tip{title="Basato sul runner di test `verum`"}
+:::tip{title="Basato sul runner di test verum"}
 Tutte le chiamate alle asserzioni, gli attributi e i flag CLI mostrati di seguito
 corrispondono all'implementazione del runner in `test.rs`, `property.rs` e `bench.rs`
 insieme a `core/base/panic.vr`. I mock basati sui contesti utilizzano i normali

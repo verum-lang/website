@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/app/accessibility complete durumdadır ve core-tests/term/app/command yorumlayıcı altında stable durumdadır; core-tests/term/app/prompt ve tam olay döngüsü INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "d46a46870f1f4ab3"
+canonicalSha256: "adc7b442b7a502e7"
 slug: "/tr/docs/stdlib/term/reference/api-app"
 ---
 
@@ -93,7 +93,7 @@ public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
 public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
 
-:::note{title="`core.term.app` içindeki abonelik oluşturucu takma adları"}
+:::note{title="core.term.app içindeki abonelik oluşturucu takma adları"}
 `core.term.app.subscription`, `none`, `from_stream` ve `batch` işlevlerini
 tanımlar. Şemsiye `core.term.app` modülü bunları `core.term.app.command.{none, batch}`
 ile çakışmamaları için **`sub_none`**, **`sub_from_stream`** ve **`sub_batch`**

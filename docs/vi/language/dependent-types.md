@@ -4,7 +4,7 @@ title: Kiểu phụ thuộc
 description: "Tài liệu Verum: Kiểu phụ thuộc."
 locale: "vi"
 canonicalId: "language/dependent-types"
-canonicalSha256: "093fa3fb48e8283a"
+canonicalSha256: "50ab08d944b069a3"
 slug: "/vi/docs/language/dependent-types"
 ---
 
@@ -122,7 +122,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="Không có cú pháp bề mặt `Pi` tường minh"}
+:::caution{title="Không có cú pháp bề mặt Pi tường minh"}
 `Π` là tên gọi của nhân dành cho kiểu hàm phụ thuộc, không phải
 thứ bạn tự viết ra. `type ReplicateOf<T> is Pi (n: Int) . [T; n];`
 là một lỗi phân tích cú pháp — bộ phân tích dừng lại ở dấu `.`. Hãy tự viết

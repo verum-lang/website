@@ -4,7 +4,7 @@ title: 型別
 description: "Verum 的統一型別系統 — 基本型別、記錄型別、和型別、元組、陣列、切片、函式、泛型、精化型別、相依型別與權能型別。"
 locale: "zh-tw"
 canonicalId: "language/types"
-canonicalSha256: "c62fc860bf38143e"
+canonicalSha256: "9af4e77a116bc5c4"
 slug: "/zh-tw/docs/language/types"
 ---
 
@@ -40,7 +40,7 @@ type Show is protocol { fn show(&self) -> Text; };        // 協定
 | `!` / `Never` | never 型別（無任何值的底層型別） |
 | `unknown` | 頂層型別（使用前必須先進行型別縮窄） |
 
-:::warning{title="`Float32` 在 Tier 0 不會縮窄"}
+:::warning{title="Float32 在 Tier 0 不會縮窄"}
 在 Tier 0 VBC（Verum 位元組碼）解譯器中，`Float32` 值會攜帶 `f64` 位元組態，並分派至 `Float` 方法：
 
 ```verum
@@ -296,7 +296,7 @@ type UserMap is Map<UserId, User>;
 
 原始指標的 VBC（Verum 位元組碼）ABI 表示法是不透明的。僅靠其記憶體配置（layout）並無法確立所有權或具型別的複製／解構見證。唯有當每一個組成部分皆具有已宣告的表示法時，原始碼欄位中繼資料才會保留語意型別；請參閱 `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`。
 
-:::note{title="頂層 `is` 與關聯型別 `=` 的區別"}
+:::note{title="頂層 is 與關聯型別 = 的區別"}
 頂層型別定義一律使用 `is`，絕不使用 `=`。`=` 形式專門保留給 **`implement` 與 `protocol` 區塊內的關聯型別繫結**（例如 `implement Iterator for Watch { … }` 內的 `type Item = WatchEvent<T>;`）。完整規則請參閱[語法參考 — 型別定義](/zh-tw/docs/reference/grammar-ebnf#2-4-type-definitions-unified-is-syntax)。
 :::
 

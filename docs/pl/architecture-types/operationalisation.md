@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "Operacjonalizacja — funkcje pomocnicze na czystych danych i kotwice poprawności"
-description: "Jak pojęcia metodologiczne ATS-V są udostępniane jako `public fn` po stronie Verum: rangi cyklu życia, dopuszczalność warstw, subsumcja fundamentów, klasyfikacje modalne i listy obserwatorów. Oraz dyscyplina kotwic poprawności wykrywająca rozbieżności przed CI."
+description: "Jak pojęcia metodologiczne ATS-V są udostępniane jako public fn po stronie Verum: rangi cyklu życia, dopuszczalność warstw, subsumcja fundamentów, klasyfikacje modalne i listy obserwatorów. Oraz dyscyplina kotwic poprawności wykrywająca rozbieżności przed CI."
 slug: "/pl/docs/architecture-types/operationalisation"
 locale: "pl"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "e55a4e7ba32d2714"
+canonicalSha256: "7455615f096bce2c"
 ---
 
 # Operacjonalizacja — funkcje pomocnicze na czystych danych i kotwice poprawności {#operationalisation-pure-data-helpers-and-soundness-pins}

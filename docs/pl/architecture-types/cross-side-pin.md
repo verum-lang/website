@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "Spójność międzystronowa — testy przypięcia jądro ↔ Verum"
-description: "Jak deklaracje `core.architecture.*` po stronie Verum pozostają spójne z typami wyliczeniowymi, strukturami i funkcjami pomocniczymi `verum_kernel::arch*` po stronie Rusta. Dyscyplina przypięć, wykrywanie dryfu i pełny dwukierunkowy wykaz."
+description: "Jak deklaracje core.architecture.* po stronie Verum pozostają spójne z typami wyliczeniowymi, strukturami i funkcjami pomocniczymi verum_kernel::arch* po stronie Rusta. Dyscyplina przypięć, wykrywanie dryfu i pełny dwukierunkowy wykaz."
 slug: "/pl/docs/architecture-types/cross-side-pin"
 locale: "pl"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # Spójność międzystronowa — testy przypięcia jądro ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}

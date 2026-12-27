@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: Trình xử lý literal
-description: 'Tagged literal (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), bộ phân tích `LiteralRegistry`, nội suy có gắn thẻ (`${expr}`), `@tagged_literal` và `@interpolation_handler`.'
+description: 'Tagged literal (sql#"...", rx#"...", json#"...", sh#"..."), bộ phân tích LiteralRegistry, nội suy có gắn thẻ (${expr}), @tagged_literal và @interpolation_handler.'
 locale: "vi"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/vi/docs/language/meta/literal-handlers"
 ---
 
@@ -25,7 +25,7 @@ Văn phạm (`grammar/verum.ebnf`) hỗ trợ:
   hợp sẵn và các trình xử lý tùy chỉnh được khai báo bằng
   `@interpolation_handler("name")`.
 
-:::warning{title="Phạm vi quy trình: `MacroExpansionPhase` so với CLI mặc định"}
+:::warning{title="Phạm vi quy trình: MacroExpansionPhase so với CLI mặc định"}
 
 Quá trình phân tích đầy đủ tại thời điểm biên dịch thông qua
 `LiteralRegistry::parse_literal` chạy trong `MacroExpansionPhase`
@@ -151,7 +151,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Cơ chế điều phối hiện tại cho trình xử lý `@tagged_literal` tích hợp và tùy chỉnh"}
+:::note{title="Cơ chế điều phối hiện tại cho trình xử lý @tagged_literal tích hợp và tùy chỉnh"}
 
 Trong `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), các
 thẻ tích hợp sẵn liệt kê ở trên chạy bộ phân tích thời điểm biên dịch trong

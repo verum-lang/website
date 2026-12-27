@@ -4,7 +4,7 @@ title: Intrinsic, Değer Kopyalama ve ABI Sözleşmeleri
 description: VBC intrinsic dağıtımını, döndürülen referansları, değer kopyalamayı, FFI bayt tamponlarını, çapraz hedef indirgemesini ve sınırlı yığın dolaşımını yöneten derleyici ve çalışma zamanı değişmezleri.
 locale: "tr"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "9afd7d6e55d00801"
+canonicalSha256: "709debf5b0b80fb1"
 slug: "/tr/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -192,7 +192,7 @@ Sözdizimi tek başına bir ödünç alma için üretilen VBC işlem kodunu benz
 | `&mut self.items[i]` (yazılabilir) | `CbgrExtended::RefListElement` (`0x0B`, erişim `2`) | Denetlenmiş yazılabilir öğe referansı | Depolama **ADRESİ** + fiziksel öğe genişliği |
 | `unsafe { &*p.offset(i) }` | `MemExtended::DerefValue` (`0x1E`) | Önceden yüklenmiş öğe **DEĞERİ** | Depolama **ADRESİ** |
 
-:::note{title="`DerefValue` Neden Katmanlar Arasında Farklılaşır?"}
+:::note{title="DerefValue Neden Katmanlar Arasında Farklılaşır?"}
 `DerefValue` (`0x1E`), değişmez bir ham işaretçinin tek bir Verum `Value` yuvasını (satır içi C-yerleşimli bir kayıt dizisini değil) adreslediğini bildirir. Katman 0'da genel `Deref`, tamsayı etiketli bir adresi bir tamsayı değerinden ayırt edemediğinden `DerefValue` yüklemeyi üreticide gerçekleştirir. Katman 1'de `Deref` halihazırda ham bir adres üzerinden yükleme yaptığından, `DerefValue` adresi korur ve çift dereferanstan kaçınır. Değişebilir ödünç almalar (`&mut *p`), yazmaların dayanak depolamaya ulaşması için her iki katmanda da adreslerini her zaman korur.
 :::
 
@@ -382,7 +382,7 @@ macOS'ta `0` numaralı baytı okumak `AF_INET` yerine `sin_len` (`16`) döndür�
 
 LLVM IR üretimindeki platforma özgü her karar — sistem çağrısı numaraları, `sockaddr` yerleşimleri, soket seçeneği sabitleri, `errno` erişimcileri, futex ilkelleri ve işaretçi-makullük yığın tabanları — asla konak Rust `#[cfg(target_os = "...")]` veya `#[cfg(target_arch = "...")]` kapılarını değil, **LLVM modülünün hedef üçlüsünü incelemelidir**.
 
-:::warning{title="Konak `#[cfg]` Kapıları Çapraz Derlemeyi Bozar"}
+:::warning{title="Konak #[cfg] Kapıları Çapraz Derlemeyi Bozar"}
 Konak `#[cfg(target_os = "...")]` direktifi, bir kullanıcının programı indirgenirken değil, `verum_codegen`'in kendisi derlenirken bağlanır. Linux aarch64'ü hedefleyen bir macOS derleyicisi, Linux `svc #0` sistem çağrıları (`SYS_clock_gettime` aarch64'te `113`, x86_64'te `228`) yerine Darwin `libSystem` çağrıları ve Darwin `CLOCK_MONOTONIC` sabitleri üretir; Darwin'i hedefleyen bir Linux derleyicisi ise bir Mach-O ikilisi içine ham Linux çekirdek tuzakları üretir.
 :::
 

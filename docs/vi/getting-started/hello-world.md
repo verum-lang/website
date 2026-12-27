@@ -4,7 +4,7 @@ title: "Hello, World"
 description: "Chương trình Verum đầu tiên của bạn — lệnh print kinh điển, một kiểu tinh chỉnh và bộ giải SMT trong thực tế."
 locale: "vi"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "21840992d10967d3"
+canonicalSha256: "86a1de45c5f2172e"
 slug: "/vi/docs/getting-started/hello-world"
 ---
 
@@ -254,7 +254,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 `verum test` biên dịch và chạy từng bài kiểm thử dưới dạng tệp nhị phân gốc — thể hiện qua `tier=aot` ở dòng tiêu đề — vì vậy lần chạy đầu tiên sẽ mất thời gian biên dịch AOT cho từng bài kiểm thử. Thời lượng chạy được lược bỏ ở đây vì chúng bị chi phối bởi quá trình biên dịch đó và cấu hình máy của bạn.
 
-:::note{title="Tại sao dùng `let result: Text` trong bài kiểm thử thứ hai"}
+:::note{title="Tại sao dùng let result: Text trong bài kiểm thử thứ hai"}
 
 `greet` trả về `Greeting`, một kiểu tinh chỉnh của `Text`. Việc gọi `.contains` trên giá trị đó đi qua cơ chế điều phối phương thức AOT, vốn hiện tại làm mất thông tin kiểu nền và dừng đột ngột — `verum test` chạy ở `tier=aot` theo mặc định, nên bài kiểm thử sẽ thất bại ở đó trong khi vẫn qua được dưới trình thông dịch. Việc gắn kiểu qua kiểu nền `Text` giúp tránh vấn đề này. `.len()` và `.is_empty()` trên cùng giá trị không bị ảnh hưởng, đó là lý do bài kiểm thử đầu tiên không cần chú thích kiểu.
 

@@ -4,7 +4,7 @@ title: Typy zależne
 description: "Dokumentacja języka Verum: Typy zależne."
 locale: "pl"
 canonicalId: "language/dependent-types"
-canonicalSha256: "093fa3fb48e8283a"
+canonicalSha256: "50ab08d944b069a3"
 slug: "/pl/docs/language/dependent-types"
 ---
 
@@ -130,7 +130,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="Nie istnieje jawna składnia powierzchniowa `Pi`"}
+:::caution{title="Nie istnieje jawna składnia powierzchniowa Pi"}
 `Π` to wewnętrzna nazwa typu funkcji zależnej w jądrze, a nie coś, co się
 zapisuje w kodzie. `type ReplicateOf<T> is Pi (n: Int) . [T; n];` powoduje błąd
 parsowania — parser zatrzymuje się na `.`. Zapisz samą funkcję zależną w jednej

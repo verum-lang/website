@@ -12,14 +12,14 @@ status_defects:
   - area: "上下文桥接"
     summary: "在单个任务中读取与写入上下文槽位可正常工作。两个任务并行写入同一槽位不保证一致性；请将上下文限制在提供它的任务内部使用。"
   - area: "栈分配"
-    summary: "各分配器本身自包含且可用，但以 const 泛型参数化的 `implement` 块上的方法无法解析，而这构成了大部分易用性接口。请直接调用自由函数。"
+    summary: "各分配器本身自包含且可用，但以 const 泛型参数化的 implement 块上的方法无法解析，而这构成了大部分易用性接口。请直接调用自由函数。"
   - area: "文本"
     summary: "有一对 Unicode 大小写分类映射存在误判。运行时文本接口的其余部分均正确。"
   - area: "异步操作"
     summary: "在解释器下跨休眠（sleep）测量经过的时间并不可靠。请改为直接在两端读取时钟。"
 locale: "zh"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d9d4caf81e16d1b0"
+canonicalSha256: "b59937481b320a7d"
 slug: "/zh/docs/stdlib/runtime"
 ---
 

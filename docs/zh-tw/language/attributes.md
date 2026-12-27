@@ -1,10 +1,10 @@
 ---
 sidebar_position: 18
 title: 屬性
-description: "Verum 中的編譯期 `@name` 註解：衍生實作、記憶體配置、驗證、FFI、最佳化、測試與條件編譯。"
+description: "Verum 中的編譯期 @name 註解：衍生實作、記憶體配置、驗證、FFI、最佳化、測試與條件編譯。"
 locale: "zh-tw"
 canonicalId: "language/attributes"
-canonicalSha256: "09442f5a6bb944e1"
+canonicalSha256: "ffc3615fe14f30cd"
 slug: "/zh-tw/docs/language/attributes"
 ---
 

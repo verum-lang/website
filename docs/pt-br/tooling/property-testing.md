@@ -4,7 +4,7 @@ title: Testes baseados em propriedades
 description: "Documentação do Verum: Testes baseados em propriedades."
 locale: "pt-br"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/pt-br/docs/tooling/property-testing"
 ---
 
@@ -19,7 +19,7 @@ Tipos de refinamento atuam como especificações de geradores:
 `Int{ it > 0 && it <= 100 }` é produzido dentro dos limites
 automaticamente.
 
-:::tip{title="Todos os trechos desta página passam em `verum check`"}
+:::tip{title="Todos os trechos desta página passam em verum check"}
 Os exemplos desta página utilizam atributos, geradores e asserções
 suportados por `verum check` e `verum test` (`@property`,
 `@property(runs = N, seed = 0x…)`, geradores nativos, limites de

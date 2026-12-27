@@ -4,7 +4,7 @@ title: 依赖类型
 description: "Verum 文档：依赖类型。"
 locale: "zh"
 canonicalId: "language/dependent-types"
-canonicalSha256: "093fa3fb48e8283a"
+canonicalSha256: "50ab08d944b069a3"
 slug: "/zh/docs/language/dependent-types"
 ---
 
@@ -104,7 +104,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="不存在显式的 `Pi` 表面语法"}
+:::caution{title="不存在显式的 Pi 表面语法"}
 `Π` 是内核对依赖函数类型的命名，而不是你在代码里写出的关键字。`type ReplicateOf<T> is Pi (n: Int) . [T; n];` 会导致解析错误——解析器会在 `.` 处停下。请按上述两种形式之一直接编写依赖函数本身，并让编译器将其繁饰为 Π-类型。
 
 下文描述的隐式绑定写法同理：`Pi { k: K } (m: Map<K, V>) . Maybe<V>` 同样无法通过解析。隐式参数直接写在函数自身的泛型列表中。在 `verum-source-pi-id/1` 下繁饰的定理签名中，高阶依值定律假设也可以写作纯元参数的二阶函数类型 `fn<i: meta X>() -> E(...)`，并通过显式项应用 `law(j)` 实例化，在原生重放下与 `forall i: X. ...` 一致。

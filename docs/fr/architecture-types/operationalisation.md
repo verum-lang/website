@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "Opérationnalisation — assistants sur données pures et épingles de sûreté"
-description: "Comment les concepts méthodologiques d’ATS-V sont exposés en tant que `public fn` côté Verum : rangs de cycle de vie, admissibilité de strate, subsomption de fondation, classifications modales et répertoires d’observateurs, ainsi que la discipline des épingles de sûreté qui détecte toute dérive avant la CI."
+description: "Comment les concepts méthodologiques d’ATS-V sont exposés en tant que public fn côté Verum : rangs de cycle de vie, admissibilité de strate, subsomption de fondation, classifications modales et répertoires d’observateurs, ainsi que la discipline des épingles de sûreté qui détecte toute dérive avant la CI."
 slug: "/fr/docs/architecture-types/operationalisation"
 locale: "fr"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "e55a4e7ba32d2714"
+canonicalSha256: "7455615f096bce2c"
 ---
 
 # Opérationnalisation — assistants sur données pures et épingles de sûreté {#operationalisation-pure-data-helpers-and-soundness-pins}

@@ -4,7 +4,7 @@ title: Construa uma ferramenta CLI tipada
 description: Analise argumentos de linha de comando, leia arquivos, formate a saída e adicione testes e um benchmark.
 locale: "pt-br"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/pt-br/docs/tutorials/cli-tool"
 ---
 
@@ -152,7 +152,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Função principal {#5-main}
 
-:::note{title="`env.args()` exige montar `core.base.env`"}
+:::note{title="env.args() exige montar core.base.env"}
 `core.base.env` declara `args() -> List<Text>`, que é a forma padrão de ler argumentos da linha de comando. Sem `mount core.base.env;`, o identificador `env` isolado resolve para a função visível no prelúdio `fn env(key: Text) -> Maybe<Text>` de `core/meta/contexts.vr`, produzindo um erro de tipo nessa função em vez de um diagnóstico de nome desconhecido. Consulte a [página do cookbook de CLI](/pt-br/docs/cookbook/cli-tool).
 :::
 

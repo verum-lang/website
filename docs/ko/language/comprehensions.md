@@ -4,7 +4,7 @@ title: 컴프리헨션
 description: "통합 절 문법을 사용하는 리스트, 스트림, 맵, 집합, 제너레이터 컴프리헨션."
 locale: "ko"
 canonicalId: "language/comprehensions"
-canonicalSha256: "94268bbabc1fcb68"
+canonicalSha256: "ff4f11f56e9bda46"
 slug: "/ko/docs/language/comprehensions"
 ---
 
@@ -63,7 +63,7 @@ let cartesian = [(a, b)
 let primes = stream[n for n in 2..100 if is_prime(n)];
 ```
 
-:::caution{title="현재 `stream[...]` 컴프리헨션의 제한 사항"}
+:::caution{title="현재 stream[...] 컴프리헨션의 제한 사항"}
 현재 타입 검사기에서 `stream[...]` 컴프리헨션은 제네릭 타입 `Stream<T>`를 생성하며, 이 타입은 아직 `StreamExt` 콤비네이터(`take`, `collect`, `next`, …)나 `Iterator` 구현을 직접 노출하지 않습니다.
 
 - `stream[...]` 값에 `.collect()`, `.take()`, 또는 `.next()`를 호출하면 `error<E400>: no method named ... found for type 'Stream<Int>'` 오류로 거부됩니다.
@@ -115,7 +115,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="`let` 절은 반박 불가능(irrefutable)해야 하며 필터링을 수행하지 않습니다"}
+:::caution{title="let 절은 반박 불가능(irrefutable)해야 하며 필터링을 수행하지 않습니다"}
 
 컴프리헨션의 `let` 절은 각 행마다 한 번씩 바인딩되며 항상 매칭되어야 합니다.
 `let Maybe.Some((_, domain)) = email.split_once(&"@")`와 같은 반박 가능한(refutable) 한정 배리언트 패턴을 작성하면 컴파일 타임에 `error<E429>: a qualified variant pattern cannot bind in a comprehension's 'let' clause — the clause binds once per row and must always match` 오류로 거부됩니다.
@@ -156,7 +156,7 @@ fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
 let g = gen{ i * i for i in 0..5 };
 ```
 
-:::caution{title="현재 `gen{...}` 표현식의 제한 사항"}
+:::caution{title="현재 gen{...} 표현식의 제한 사항"}
 `core.async.generator.Generator<T>`가 `Iterator`를 구현하고 있음에도, `gen{...}` 표현식에 대해 추론되는 제네릭 `Generator<T>` 타입은 아직 타입 검사기에서 `Iterator` 메서드 디스패치가 연결되어 있지 않습니다. `.collect()`나 `.next()`를 호출하면 `error<E400>`이 발생하고, `for`로 구동하면 `error<E405>`가 발생합니다. 실행 가능한 지연 이터레이터를 사용하려면 `core.async.generator`의 생성자(`Generator.from_fn`, `generator_from_fn`, `generator_unfold`, `generator_range`, `generator_repeat`, `generator_successors`)를 사용하거나 제너레이터 함수(`fn*`)를 정의하십시오.
 :::
 

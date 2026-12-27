@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: Destrukturyzacja
-description: "Destrukturyzacja krotek, tablic, rekordów i struktur zagnieżdżonych w `let`, przypisaniach i parametrach."
+description: "Destrukturyzacja krotek, tablic, rekordów i struktur zagnieżdżonych w let, przypisaniach i parametrach."
 locale: "pl"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/pl/docs/language/destructuring"
 ---
 

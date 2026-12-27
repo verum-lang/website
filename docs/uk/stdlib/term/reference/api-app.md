@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/app/accessibility має статус complete, а core-tests/term/app/command має статус stable під інтерпретатором; core-tests/term/app/prompt та повний цикл подій залишаються зі статусом unverified в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "d46a46870f1f4ab3"
+canonicalSha256: "adc7b442b7a502e7"
 slug: "/uk/docs/stdlib/term/reference/api-app"
 ---
 
@@ -91,7 +91,7 @@ public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
 public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
 
-:::note{title="Псевдоніми конструкторів підписок у `core.term.app`"}
+:::note{title="Псевдоніми конструкторів підписок у core.term.app"}
 `core.term.app.subscription` визначає `none`, `from_stream` і `batch`. Парасольковий модуль `core.term.app` реекспортує їх як **`sub_none`**, **`sub_from_stream`** і **`sub_batch`**, щоб вони не конфліктували з `core.term.app.command.{none, batch}`.
 :::
 

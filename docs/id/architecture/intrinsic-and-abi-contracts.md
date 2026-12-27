@@ -4,7 +4,7 @@ title: "Kontrak Intrinsik, Penyalinan Nilai & ABI"
 description: "Invarian kompilator dan runtime yang mengatur dispatch intrinsik VBC, referensi yang dikembalikan, penyalinan nilai, buffer byte FFI, lowering lintas-target, dan penelusuran tumpukan terbatas."
 locale: "id"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "9afd7d6e55d00801"
+canonicalSha256: "709debf5b0b80fb1"
 slug: "/id/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -192,7 +192,7 @@ Karena sintaks saja tidak secara unik menentukan opcode VBC yang dipancarkan unt
 | `&mut self.items[i]` (dapat ditulis) | `CbgrExtended::RefListElement` (`0x0B`, akses `2`) | Referensi elemen dapat ditulis yang terperiksa | **ALAMAT** Penyimpanan + lebar elemen fisik |
 | `unsafe { &*p.offset(i) }` | `MemExtended::DerefValue` (`0x1E`) | **NILAI** elemen pra-muat | **ALAMAT** Penyimpanan |
 
-:::note{title="Mengapa `DerefValue` Berbeda Antar-Tingkat"}
+:::note{title="Mengapa DerefValue Berbeda Antar-Tingkat"}
 `DerefValue` (`0x1E`) menyatakan bahwa pointer mentah tak-berubah menunjuk satu slot `Value` Verum (bukan array rekaman ber-tata letak C inline). Pada Tingkat 0, `Deref` generik tidak dapat membedakan alamat bertag bilangan bulat dari nilai bilangan bulat, sehingga `DerefValue` melakukan pemuatan di produsen. Pada Tingkat 1, `Deref` sudah memuat melalui alamat mentah, sehingga `DerefValue` mempertahankan alamat tersebut dan menghindari dereferensi ganda. Peminjaman dapat-diubah (`&mut *p`) selalu mempertahankan alamatnya di kedua tingkat agar penulisan mencapai penyimpanan pendukung.
 :::
 
@@ -382,7 +382,7 @@ Membaca byte `0` di macOS mengembalikan `sin_len` (`16`), bukan `AF_INET`; caban
 
 Setiap keputusan per-platform dalam emisi IR LLVM — nomor syscall, tata letak `sockaddr`, konstanta opsi soket, pengakses `errno`, primitif futex, dan batas bawah heap kelayakan-pointer — **harus memeriksa target triple modul LLVM**, tidak pernah gerbang Rust host `#[cfg(target_os = "...")]` atau `#[cfg(target_arch = "...")]`.
 
-:::warning{title="Gerbang `#[cfg]` Host Merusak Kompilasi Silang"}
+:::warning{title="Gerbang #[cfg] Host Merusak Kompilasi Silang"}
 `#[cfg(target_os = "...")]` host terikat saat `verum_codegen` itu sendiri dikompilasi, bukan saat program pengguna diturunkan. Kompilator macOS yang menargetkan Linux aarch64 akan memancarkan panggilan `libSystem` Darwin dan konstanta `CLOCK_MONOTONIC` Darwin alih-alih syscall `svc #0` Linux (`SYS_clock_gettime = 113` di aarch64 vs. `228` di x86_64); kompilator Linux yang menargetkan Darwin akan memancarkan trap kernel Linux mentah ke dalam biner Mach-O.
 :::
 

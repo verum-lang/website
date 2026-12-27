@@ -4,7 +4,7 @@ title: 策略目錄
 description: 所有內建策略 — 簽章、語意，以及何時選用何種策略。
 locale: "zh-tw"
 canonicalId: "reference/tactics"
-canonicalSha256: "5fca2f0e95bb888b"
+canonicalSha256: "b6cfb21008c3e11c"
 slug: "/zh-tw/docs/reference/tactics"
 ---
 
@@ -346,7 +346,7 @@ theorem nonnegative_double(n: Int) requires n >= 0 : n * 2 >= 0
 
 ## 使用者自訂策略 {#user-defined-tactics}
 
-:::caution{title="`tactic` 主體會經過解析，但不會進行檢查"}
+:::caution{title="tactic 主體會經過解析，但不會進行檢查"}
 
 名稱解析與型別檢查不會進入 `tactic` 主體。同樣的兩行程式碼在 `fn` 內會被拒絕，但在 `tactic` 內則會通過：
 
@@ -432,7 +432,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` 並非已註冊的元函式"}
+:::warning{title="@llm_oracle 並非已註冊的元函式"}
 
 `@llm_oracle` 並未註冊於 `verum_ast::meta_fn::REGISTRY` 中。在一般運算式位置呼叫未知的 `@name(...)` 會遭到 `error<E0410>: unknown meta-function` 拒絕。而在 `tactic` 主體內（例如使用 `TacticProp` 的 `core/math/tactics.vr`），主體僅經過語法剖析而不進行型別檢查。請將上方區塊視為預期的預言機（oracle）策略形狀；下方的參數種類表不受影響。
 :::

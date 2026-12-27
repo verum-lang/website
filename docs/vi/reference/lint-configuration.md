@@ -4,7 +4,7 @@ title: "Cấu hình lint"
 description: "Tài liệu Verum: Cấu hình lint."
 locale: "vi"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "0093222e327d0ad4"
+canonicalSha256: "574fc8375c19eaf0"
 slug: "/vi/docs/reference/lint-configuration"
 ---
 
@@ -257,7 +257,7 @@ disallow_post_hoc_refinement      = false
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
 
-:::note{title="Trạng thái dự kiến của thuộc tính `@cap(...)`"}
+:::note{title="Trạng thái dự kiến của thuộc tính @cap(...)"}
 Các khóa lược đồ `[lint.capability_policy]` bên dưới được phân tích cú pháp trong `verum.toml`,
 nhưng `@cap(...)` chưa được đăng ký trong bộ xác thực thuộc tính của trình biên dịch
 (việc sử dụng `@cap(...)` hiện phát ra `W0400`; xem

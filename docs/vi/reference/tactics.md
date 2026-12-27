@@ -4,7 +4,7 @@ title: "Danh mục chiến thuật"
 description: "Mọi chiến thuật tích hợp sẵn — chữ ký, ngữ nghĩa và khi nào nên dùng chiến thuật nào."
 locale: "vi"
 canonicalId: "reference/tactics"
-canonicalSha256: "5fca2f0e95bb888b"
+canonicalSha256: "b6cfb21008c3e11c"
 slug: "/vi/docs/reference/tactics"
 ---
 
@@ -406,7 +406,7 @@ khi các nhánh cần bằng chứng khác nhau.
 
 ## Chiến thuật do người dùng định nghĩa {#user-defined-tactics}
 
-:::caution{title="Thân của `tactic` được phân tích cú pháp nhưng không được kiểm tra"}
+:::caution{title="Thân của tactic được phân tích cú pháp nhưng không được kiểm tra"}
 
 Quá trình phân giải tên và kiểm tra kiểu không đi vào bên trong thân
 `tactic`. Hai dòng giống hệt nhau bị từ chối bên trong `fn` nhưng lại được chấp nhận
@@ -506,7 +506,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` không phải là hàm meta đã được đăng ký"}
+:::warning{title="@llm_oracle không phải là hàm meta đã được đăng ký"}
 
 `@llm_oracle` không được đăng ký trong `verum_ast::meta_fn::REGISTRY`. Ở vị trí
 biểu thức thông thường, việc gọi một `@name(...)` không xác định sẽ bị từ chối với

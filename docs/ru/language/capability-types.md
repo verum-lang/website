@@ -1,10 +1,10 @@
 ---
 sidebar_position: 28
 title: Типы возможностей
-description: Типобезопасное ограничение возможностей с помощью `T with [Read, Write, ...]`.
+description: Типобезопасное ограничение возможностей с помощью T with [Read, Write, ...].
 locale: "ru"
 canonicalId: "language/capability-types"
-canonicalSha256: "4c7abcda4320fb10"
+canonicalSha256: "2b500defdef6e36b"
 slug: "/ru/docs/language/capability-types"
 ---
 

@@ -4,7 +4,7 @@ title: "構文"
 description: "Verum の字句構造および構文の全体像。"
 locale: "ja"
 canonicalId: "language/syntax"
-canonicalSha256: "4a486258e0f74b73"
+canonicalSha256: "e98fbb7901bdc773"
 slug: "/ja/docs/language/syntax"
 ---
 
@@ -185,7 +185,7 @@ format("escaped {{ and }}")        // ≡  f"escaped {{ and }}"
 
 数値はデフォルトで右寄せになります。`<`、`>`、および `^` は配置を上書きします。精度と幅は組み合わせることができます（`f"{3.14159:8.2}"` → `    3.14`）。
 
-:::note{title="`{:e}` は受理されますが無視されます"}
+:::note{title="{:e} は受理されますが無視されます"}
 `f"{31415.9:e}"` は `3.14159e4` ではなく `31415.9` を出力します — この指定子はパース後に破棄され拒否されないため、指数表記を要求するプログラムは診断メッセージなしに通常の 10 進表記の出力を受け取ることになります。`core/text/format.vr` には `LowerExp` および `UpperExp` プロトコルが存在しますが、書式指定子のローワリングはまだそれらへディスパッチしません。
 :::
 

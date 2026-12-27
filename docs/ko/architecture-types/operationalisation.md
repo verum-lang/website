@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "운용화(Operationalisation) — 순수 데이터 헬퍼와 건전성 핀"
-description: "ATS-V 방법론적 개념이 Verum 측에서 `public fn`으로 어떻게 노출되는지 설명합니다: 생명주기 순위, 계층 허용성, 기초론 포섭, 양상 분류, 관찰자 명단. 그리고 CI 이전에 불일치를 포착하는 건전성 핀 규율을 다룹니다."
+description: "ATS-V 방법론적 개념이 Verum 측에서 public fn으로 어떻게 노출되는지 설명합니다: 생명주기 순위, 계층 허용성, 기초론 포섭, 양상 분류, 관찰자 명단. 그리고 CI 이전에 불일치를 포착하는 건전성 핀 규율을 다룹니다."
 slug: "/ko/docs/architecture-types/operationalisation"
 locale: "ko"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "e55a4e7ba32d2714"
+canonicalSha256: "7455615f096bce2c"
 ---
 
 # 운용화(Operationalisation) — 순수 데이터 헬퍼와 건전성 핀 {#operationalisation-pure-data-helpers-and-soundness-pins}

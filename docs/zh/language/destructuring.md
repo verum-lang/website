@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: 解构
-description: 在 `let`、赋值与函数参数中进行元组、数组、记录及嵌套解构。
+description: 在 let、赋值与函数参数中进行元组、数组、记录及嵌套解构。
 locale: "zh"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/zh/docs/language/destructuring"
 ---
 

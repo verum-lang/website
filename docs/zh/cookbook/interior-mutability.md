@@ -3,7 +3,7 @@ title: 内部可变性
 description: 通过不可变引用修改数据 — Cell、RefCell、OnceCell、LazyCell、原子类型、Mutex、RwLock 与 OnceLock。
 locale: "zh"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "d351fc37a8d32e84"
+canonicalSha256: "cc8054ff6ce213c4"
 slug: "/zh/docs/cookbook/interior-mutability"
 ---
 
@@ -257,7 +257,7 @@ implement SettingsStore {
 
 ## 交换整个值 — 读多写少状态 {#swapping-whole-values-read-heavy-state}
 
-:::caution{title="不存在 `AtomicArc<T>`"}
+:::caution{title="不存在 AtomicArc<T>"}
 `core.sync.atomic` 提供了 `AtomicBool`、`AtomicInt`、`AtomicU8`、`AtomicU16`、`AtomicU32`、`AtomicU64` 与 `AtomicPtr<T>`——即标量 cell 和原始指针。不存在可原子交换的共享指针，因此对于完整值而言没有无等待（wait-free）的读取路径。
 :::
 

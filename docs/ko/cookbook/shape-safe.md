@@ -1,9 +1,9 @@
 ---
 title: 형상 안전 의존 타입 배열
-description: "컴파일 시점 형상 검사를 갖춘 고정 차원 벡터 및 행렬과 런타임 형상 `DynTensor<T>`."
+description: "컴파일 시점 형상 검사를 갖춘 고정 차원 벡터 및 행렬과 런타임 형상 DynTensor<T>."
 locale: "ko"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/ko/docs/cookbook/shape-safe"
 ---
 

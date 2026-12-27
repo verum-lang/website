@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: メタ関数
-description: "`@` 接頭辞のコンパイル時関数および式位置のコンパイラプリミティブの完全なレジストリ。"
+description: "@ 接頭辞のコンパイル時関数および式位置のコンパイラプリミティブの完全なレジストリ。"
 locale: "ja"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "6b0aa8b669945964"
+canonicalSha256: "b8ea2caf7c83f081"
 slug: "/ja/docs/reference/meta-functions"
 ---
 
@@ -63,7 +63,7 @@ fn main() {
 | `E0445` | プログラム自身の `@error("...")` 呼び出しによって発生したコンパイル時診断。 | `@error("unsupported target")` |
 | `E0446` | 引数個数が 0 ではないメタ関数が括弧なしで裸のまま指定されています（ファーストクラスの値として渡すことはできません。ラムダでラップしてください）。 | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="裸の `@name` と `@name()`"}
+:::info{title="裸の @name と @name()"}
 
 アリティが 0 のメタ関数（`@file`、`@line`、`@column`、`@module`、`@function`、
 `@builtin_i0`、`@builtin_i1`）は、括弧あり・なしのどちらでも記述できます：
@@ -232,7 +232,7 @@ type Backend is KqueueBackend;
 5 つのソース位置メタ関数はすべて引数 0 個（`Exact(0)`）を取り、`meta_function_name`
 に列挙されており、裸の形（`@file`）でも呼び出し形式（`@file()`）でも記述できます。
 
-:::caution{title="`@file`、`@line`、および `@column` の現在のコード生成出力"}
+:::caution{title="@file、@line、および @column の現在のコード生成出力"}
 
 `@module()` と `@function()` は囲むモジュールパスと関数名を生成します。
 `@line()` と `@column()` は現在 `0` に評価され、`@file()` は呼び出し箇所ごとの
@@ -381,7 +381,7 @@ dp[i][j] = @max(dp[i - 1][j], dp[i][j - 1]);
 
 ## 型イントロスペクション {#type-introspection}
 
-:::caution{title="予約済みかつ拒否される機能（`E0442`）"}
+:::caution{title="予約済みかつ拒否される機能（E0442）"}
 
 以下の 13 個の式位置型イントロスペクション用メタ関数はすべて、
 `verum_ast::meta_fn::REGISTRY` に `Status::Unimplemented` として登録されて
@@ -446,7 +446,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## ビルドアセットとプロジェクト情報のメタ組み込み関数 {#build-asset-and-project-info-meta-builtins}
 
-:::caution{title="`@` 式レジストリには含まれない（`@` 付きで呼ぶと `E0410`）"}
+:::caution{title="@ 式レジストリには含まれない（@ 付きで呼ぶと E0410）"}
 
 以下のアセット読み込みおよびバージョン埋め込み用ヘルパーは、`BuildAssets` および
 `ProjectInfo`（`crates/verum_compiler/src/meta/builtins/build_assets.rs` および

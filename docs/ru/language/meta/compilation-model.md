@@ -4,7 +4,7 @@ title: Модель компиляции
 description: "Как компилятор Verum планирует метапрограммирование: многопроходная архитектура, песочница метапрограммирования, гарантии детерминизма и ограничения ресурсов."
 locale: "ru"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "a2260fa7e1f708ca"
+canonicalSha256: "4a66c9ff317bd2b2"
 slug: "/ru/docs/language/meta/compilation-model"
 ---
 
@@ -60,7 +60,7 @@ Verum избегает этого конфликта с помощью **мно�
    чего выполняется проверка гигиены после подстановки для отлова случайного
    захвата имён.
 
-:::note{title="Конвейер CLI по умолчанию и `MacroExpansionPhase`"}
+:::note{title="Конвейер CLI по умолчанию и MacroExpansionPhase"}
 
 Конвейер CLI `CompilationPipeline` по умолчанию (`verum check`, `verum run`,
 `verum build`) не вызывает `LiteralRegistry::parse_literal` для тегированных

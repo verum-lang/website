@@ -4,7 +4,7 @@ title: 演算子
 description: 完全な演算子一覧 — 優先順位、結合性、オーバーロードプロトコル。
 locale: "ja"
 canonicalId: "reference/operators"
-canonicalSha256: "401c915f3074a7ea"
+canonicalSha256: "907d1288d617d208"
 slug: "/ja/docs/reference/operators"
 ---
 
@@ -163,7 +163,7 @@ if x is not None             { use(x); }             // 否定
 
 `is` は `==`/`<`/`>` と同じ優先順位（レベル 11）を持ちます。これはパターン**テスト**であり、パターンによって導入された束縛はアクセス可能な範囲でテスト式の外側にもスコープを持ちます。
 
-:::note{title="`is` はガードを取らず、型テストはパターンとして扱われる"}
+:::note{title="is はガードを取らず、型テストはパターンとして扱われる"}
 
 **パターンの後ろのガードはパースエラーになります。** `is P if cond` という構文はありません。ガード付きのパターンテストはガード付きアームを持つ `match` として記述する必要があります。
 

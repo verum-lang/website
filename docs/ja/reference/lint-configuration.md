@@ -4,7 +4,7 @@ title: Lint 設定
 description: "Verum ドキュメント: Lint 設定。"
 locale: "ja"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "0093222e327d0ad4"
+canonicalSha256: "574fc8375c19eaf0"
 slug: "/ja/docs/reference/lint-configuration"
 ---
 
@@ -229,7 +229,7 @@ disallow_post_hoc_refinement      = false
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
 
-:::note{title="将来予定の `@cap(...)` 属性のステータス"}
+:::note{title="将来予定の @cap(...) 属性のステータス"}
 以下の `[lint.capability_policy]` スキーマキーは `verum.toml` でパースされますが、`@cap(...)` はコンパイラの属性バリデータにまだ登録されていません（現在 `@cap(...)` を使用すると `W0400` が出力されます。[リファレンス → 属性レジストリ](/ja/docs/reference/attribute-registry)を参照してください）。
 :::
 

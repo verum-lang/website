@@ -4,7 +4,7 @@ title: "项目结构"
 description: "Verum 项目的组成结构 —— 文件、模块、可见性与工作区。"
 locale: "zh"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "b051493b6be49644"
+canonicalSha256: "3a2a55f2dac44838"
 slug: "/zh/docs/getting-started/project-structure"
 ---
 
@@ -210,7 +210,7 @@ fn main() {
 | `self` | 当前模块 |
 | `super` | 父模块 |
 
-:::note{title="目前 `crate` 同样可被解析"}
+:::note{title="目前 crate 同样可被解析"}
 `crate` 会被词法分析为与 `cog` 相同的标记，因此 `crate.types.User` 和 `public(crate)` 也能被接受。`cog` 是规范名称：它是该编译单元的正式称呼、诊断信息打印的名称，也是文法所指定的名称。请始终编写 `cog`。
 :::
 

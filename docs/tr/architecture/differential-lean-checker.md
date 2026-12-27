@@ -1,10 +1,10 @@
 ---
 sidebar_position: 11
 title: Diferansiyel Lean Denetleyicisi
-description: "Verum'un güvenilir taban çekirdeği ile bağımsız bir Lean yürütülebilir dosyası (`verum_replay_checker`) arasındaki sertifika bazlı uyuşma kapısı. 24 sertifikalık kanonik bir test demeti her iki sistemden geçirilir; sertifika bazlı kararların uyuşması gerekir. Üçlü kanıtlayıcı yeniden oynatması sağlamlık dışa aktarımının meta-teori biçimini denetlerken, bu kapı işlemsel çekirdeği — yani yeniden gerçeklenim ile aynı kabul/ret yargılarını — denetler."
+description: "Verum'un güvenilir taban çekirdeği ile bağımsız bir Lean yürütülebilir dosyası (verum_replay_checker) arasındaki sertifika bazlı uyuşma kapısı. 24 sertifikalık kanonik bir test demeti her iki sistemden geçirilir; sertifika bazlı kararların uyuşması gerekir. Üçlü kanıtlayıcı yeniden oynatması sağlamlık dışa aktarımının meta-teori biçimini denetlerken, bu kapı işlemsel çekirdeği — yani yeniden gerçeklenim ile aynı kabul/ret yargılarını — denetler."
 locale: "tr"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "759fc92cde047fa1"
+canonicalSha256: "e2bbec976898df23"
 slug: "/tr/docs/architecture/differential-lean-checker"
 ---
 

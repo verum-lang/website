@@ -1,6 +1,6 @@
 ---
 title: Shape-safe dependent-typed arrays
-description: Fixed-dimension vectors and matrices with compile-time shape checks alongside runtime-shaped `DynTensor<T>`.
+description: Fixed-dimension vectors and matrices with compile-time shape checks alongside runtime-shaped DynTensor<T>.
 ---
 
 # Shape-safe arrays

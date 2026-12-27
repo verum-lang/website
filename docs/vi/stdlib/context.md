@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: "Ngữ cảnh (context)"
-description: "Phạm vi, bộ cung cấp, tầng kết nối, 10 ngữ cảnh chuẩn, lan truyền bất đồng bộ — phía runtime của `using` / `provide`."
+description: "Phạm vi, bộ cung cấp, tầng kết nối, 10 ngữ cảnh chuẩn, lan truyền bất đồng bộ — phía runtime của using / provide."
 status: partial
 status_detail: "Kiểm thử tuân thủ trên trình thông dịch bao phủ core.context.{scope,error,provider,standard,mod} (với các trường hợp provider và mod được chọn đã xác minh hai tầng); việc kết hợp tầng kết nối (layer) được hạ bậc bởi trình biên dịch và kiểm thử trong bộ kiểm thử tuân thủ ngôn ngữ."
 locale: "vi"
 canonicalId: "stdlib/context"
-canonicalSha256: "7dcb4bb19e90cc46"
+canonicalSha256: "6168d4760da66149"
 slug: "/vi/docs/stdlib/context"
 ---
 

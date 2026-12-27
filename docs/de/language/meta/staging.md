@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "Mehrstufiges Quoting"
-description: 'N-stufige Metaprogrammierung in Verum — `meta(N)`, `quote(M)`, stufenübergreifendes `lift`, `$(stage N){ ... }` und `$$`-Escapes.'
+description: 'N-stufige Metaprogrammierung in Verum — meta(N), quote(M), stufenübergreifendes lift, $(stage N){ ... } und $$-Escapes.'
 locale: "de"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/de/docs/language/meta/staging"
 ---
 

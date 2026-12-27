@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: Gestori di letterali
-description: 'Letterali con tag (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), parser di `LiteralRegistry`, interpolazione con tag (`${expr}`), `@tagged_literal` e `@interpolation_handler`.'
+description: 'Letterali con tag (sql#"...", rx#"...", json#"...", sh#"..."), parser di LiteralRegistry, interpolazione con tag (${expr}), @tagged_literal e @interpolation_handler.'
 locale: "it"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/it/docs/language/meta/literal-handlers"
 ---
 
@@ -25,7 +25,7 @@ La grammatica (`grammar/verum.ebnf`) supporta:
 - **Stringhe di formato e gestori di interpolazione sicura** — `f"..."` / `fmt"..."`
   integrati e gestori personalizzati dichiarati con `@interpolation_handler("name")`.
 
-:::warning{title="Ambito della pipeline: `MacroExpansionPhase` vs CLI predefinita"}
+:::warning{title="Ambito della pipeline: MacroExpansionPhase vs CLI predefinita"}
 
 Il parsing completo a tempo di compilazione tramite `LiteralRegistry::parse_literal`
 viene eseguito in `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
@@ -152,7 +152,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Dispatch attuale per i gestori `@tagged_literal` integrati e personalizzati"}
+:::note{title="Dispatch attuale per i gestori @tagged_literal integrati e personalizzati"}
 
 In `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), i tag
 integrati elencati sopra eseguono i rispettivi parser a tempo di compilazione

@@ -1,9 +1,9 @@
 ---
 title: "Зависимо типизированные массивы с проверкой форм"
-description: "Векторы и матрицы фиксированных размерностей с проверкой форм на этапе компиляции наряду с динамически формованным `DynTensor<T>`."
+description: "Векторы и матрицы фиксированных размерностей с проверкой форм на этапе компиляции наряду с динамически формованным DynTensor<T>."
 locale: "ru"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/ru/docs/cookbook/shape-safe"
 ---
 

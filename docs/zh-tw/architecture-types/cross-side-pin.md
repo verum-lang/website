@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "跨端對齊 —— 核心 ↔ Verum 釘選測試"
-description: "Verum 端 `core.architecture.*` 宣告如何與 Rust 端 `verum_kernel::arch*` 列舉、結構體及輔助函式保持對齊。包含釘選規範、偏移偵測，以及完整的雙向盤點清單。"
+description: "Verum 端 core.architecture.* 宣告如何與 Rust 端 verum_kernel::arch* 列舉、結構體及輔助函式保持對齊。包含釘選規範、偏移偵測，以及完整的雙向盤點清單。"
 slug: "/zh-tw/docs/architecture-types/cross-side-pin"
 locale: "zh-tw"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # 跨端對齊 —— 核心 ↔ Verum 釘選測試 {#cross-side-alignment-kernel-verum-pin-tests}

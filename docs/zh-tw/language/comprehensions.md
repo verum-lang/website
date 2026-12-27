@@ -4,7 +4,7 @@ title: 推導式
 description: 具備統一子句語法的清單、串流、映射、集合與產生器推導式。
 locale: "zh-tw"
 canonicalId: "language/comprehensions"
-canonicalSha256: "94268bbabc1fcb68"
+canonicalSha256: "ff4f11f56e9bda46"
 slug: "/zh-tw/docs/language/comprehensions"
 ---
 
@@ -63,7 +63,7 @@ let cartesian = [(a, b)
 let primes = stream[n for n in 2..100 if is_prime(n)];
 ```
 
-:::caution{title="`stream[...]` 推導式的目前限制"}
+:::caution{title="stream[...] 推導式的目前限制"}
 在目前的型別檢查器中，`stream[...]` 推導式會產生泛型型別 `Stream<T>`，該型別尚未直接公開 `StreamExt` 組合子（`take`、`collect`、`next`……）或 `Iterator` 實作：
 
 - 在 `stream[...]` 值上呼叫 `.collect()`、`.take()` 或 `.next()` 會因 `error<E400>: no method named ... found for type 'Stream<Int>'` 而被拒絕。
@@ -115,7 +115,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="`let` 子句必須是不可反駁的——它不會進行過濾"}
+:::caution{title="let 子句必須是不可反駁的——它不會進行過濾"}
 
 推導式的 `let` 子句會針對每一筆資料進行一次繫結，且必須永遠成功比對。若撰寫可反駁的限定變體模式，例如 `let Maybe.Some((_, domain)) = email.split_once(&"@")`，會在編譯時期遭到拒絕並出現 `error<E429>: a qualified variant pattern cannot bind in a comprehension's 'let' clause — the clause binds once per row and must always match`。
 
@@ -155,7 +155,7 @@ fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
 let g = gen{ i * i for i in 0..5 };
 ```
 
-:::caution{title="`gen{...}` 運算式的目前限制"}
+:::caution{title="gen{...} 運算式的目前限制"}
 儘管 `core.async.generator.Generator<T>` 實作了 `Iterator`，為 `gen{...}` 運算式推導出的泛型 `Generator<T>` 型別在型別檢查器中尚未接通 `Iterator` 方法分派：呼叫 `.collect()` 或 `.next()` 會產生 `error<E400>`，而以 `for` 驅動則會產生 `error<E405>`。若要使用可執行的惰性疊代器，請改用 `core.async.generator` 中的建構子（`Generator.from_fn`、`generator_from_fn`、`generator_unfold`、`generator_range`、`generator_repeat`、`generator_successors`），或定義產生器函式（`fn*`）。
 :::
 

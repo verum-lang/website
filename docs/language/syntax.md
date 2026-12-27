@@ -220,7 +220,7 @@ the interpolated value:
 Numbers right-align by default; `<`, `>`, and `^` override alignment.
 Precision and width compose (`f"{3.14159:8.2}"` → `    3.14`).
 
-:::note{title="`{:e}` is accepted and ignored"}
+:::note{title="{:e} is accepted and ignored"}
 `f"{31415.9:e}"` prints `31415.9`, not `3.14159e4` — the specifier is
 parsed and dropped rather than rejected, so a program asking for
 scientific notation receives plain decimal output with no diagnostic.

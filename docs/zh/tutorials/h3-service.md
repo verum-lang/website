@@ -4,7 +4,7 @@ title: 构建一个经验证的 HTTP/3 服务
 description: 端到端实战指南——基于纯 Verum 的 Weft 与 HTTP/3 协议栈完成 TLS 1.3 证书配置、QUIC 服务器绑定、请求处理、流式传输与可观测性。
 locale: "zh"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "5e180f12de141df9"
+canonicalSha256: "d56a3b2f15c8f805"
 slug: "/zh/docs/tutorials/h3-service"
 ---
 
@@ -171,7 +171,7 @@ async fn handle_subscribe(body: List<Byte>) -> H3Response {
 
 ## 6. 流式响应 {#6-streaming-responses}
 
-:::caution{title="缓冲式 `H3Handler.serve` 与流式 `H3StreamingResponse`"}
+:::caution{title="缓冲式 H3Handler.serve 与流式 H3StreamingResponse"}
 `H3Handler.serve` 返回缓冲式的 `H3Response`，其完整响应体以 `List<Byte>` 持有。长生命周期或分块响应体（例如 Server-Sent Events 或大文件下载）应使用来自 `core.net.h3.streaming` 的 `H3StreamingResponse`、`H3StreamWriter` 与 `H3DataSink`。该模块还提供了 `BytesWriter`（包装拥有所有权的 `List<Byte>`）和 `CallbackWriter`（从 `fn() -> Maybe<List<Byte>> + Send` 回调中拉取数据块）。
 :::
 

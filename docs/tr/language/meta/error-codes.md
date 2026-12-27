@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: Meta Tanılamaları
-description: "Meta sistem hata kodlarının (`M0xx`–`M6xx`), ifade konumu meta-fonksiyon hatalarının (`E0410`, `E0441`–`E0446`), öznitelik uyarılarının (`W0400`–`W0403`), aşama uyarılarının (`W1000`–`W1002`) ve meta-denetçi önerilerinin tam başvurusu."
+description: "Meta sistem hata kodlarının (M0xx–M6xx), ifade konumu meta-fonksiyon hatalarının (E0410, E0441–E0446), öznitelik uyarılarının (W0400–W0403), aşama uyarılarının (W1000–W1002) ve meta-denetçi önerilerinin tam başvurusu."
 locale: "tr"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "a43a6c0e2b1c6031"
+canonicalSha256: "7c298ecdcb438e61"
 slug: "/tr/docs/language/meta/error-codes"
 ---
 

@@ -17,7 +17,7 @@ status_defects:
     summary: "Polling I/O asinkron melalui IoEngine.poll masih bersifat parsial di berbagai platform"
 locale: "id"
 canonicalId: "stdlib/io"
-canonicalSha256: "c662a9f561ca60b4"
+canonicalSha256: "121b1164f07a7f78"
 slug: "/id/docs/stdlib/io"
 ---
 
@@ -896,7 +896,7 @@ Keterbatasan berikut berlaku di seluruh `core.io`:
 | `ExitStatus` (Windows) | Menyimpan kode keluar proses Windows mentah secara langsung (`is_exited()` selalu `true`; `is_signaled()` selalu `false`, `signal()` adalah `0`). |
 | `IoEngine` | Multipleksing I/O asinkron lintas platform (`io_uring` / `kqueue` / IOCP) masih bersifat parsial. |
 
-:::caution{title="Cakupan waktu jalan I/O `File` Windows"}
+:::caution{title="Cakupan waktu jalan I/O File Windows"}
 
 `core/io/file.vr` mengikat operasi berkas Windows (`windows_open_file`,
 `windows_close_file`, `read_descriptor`, `write_descriptor`,

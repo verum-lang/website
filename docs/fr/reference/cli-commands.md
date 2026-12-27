@@ -4,7 +4,7 @@ title: Commandes CLI
 description: "Documentation Verum : Commandes CLI."
 locale: "fr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/fr/docs/reference/cli-commands"
 ---
 
@@ -1137,7 +1137,7 @@ Toutes les commandes qui compilent ou vérifient du code (`build`, `run`, `check
 `config show`, `config validate`) acceptent le même ensemble de
 surcharges de fonctionnalités du langage :
 
-:::caution{title="`verum verify` n’en fait pas partie"}
+:::caution{title="verum verify n’en fait pas partie"}
 `verum verify` n’accepte pas les options de surcharge de fonctionnalités de compilation —
 `verum verify --tier interpret file.vr` quitte avec `error: unexpected
 argument '--tier' found`. Elle porte plutôt son propre axe de vérification (`--mode`,

@@ -4,7 +4,7 @@ title: FFI（外部函数接口）
 description: "Verum 文档：外部函数接口（FFI）。"
 locale: "zh"
 canonicalId: "language/ffi"
-canonicalSha256: "9ed28380ae66931b"
+canonicalSha256: "edca422c19e46484"
 slug: "/zh/docs/language/ffi"
 ---
 
@@ -24,7 +24,7 @@ extern "C" {
 
 用于声明可供 Verum 调用的 C 函数。这些声明不会生成代码——它们只描述外部符号的签名。
 
-:::caution{title="`Text` 并非 C 字符串"}
+:::caution{title="Text 并非 C 字符串"}
 
 变参调用本身可以工作——`snprintf(buf, 32, fmt, 42)` 在两个执行层上都会返回 `2` 并写入 `42`——但上述格式参数需要的是 C 的 `const char *`，而 `Text.as_ptr()` 并不会为你提供这样的指针。`Text` 采用长度前缀且没有终止符，因此被调用方会越界向后读取，直到在堆中某处碰到一个零字节为止。
 

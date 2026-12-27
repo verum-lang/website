@@ -1,10 +1,10 @@
 ---
 sidebar_position: 3
 title: "事件迴圈"
-description: "事件如何從 termios 一路傳遞至 `update`，以及非同步命令如何往返傳回。"
+description: "事件如何從 termios 一路傳遞至 update，以及非同步命令如何往返傳回。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "88e482cebd73ee04"
+canonicalSha256: "bff424782abc9b14"
 slug: "/zh-tw/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term 事件迴圈的概念指南；event 與 app 一致性測試套件於 INVENTORY.md 中仍未驗證。"

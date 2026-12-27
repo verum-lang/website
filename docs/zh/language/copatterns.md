@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: 余模式与余归纳
-description: 通过观测定义无限数据结构——`cofix`、余模式函数体与生产性。
+description: 通过观测定义无限数据结构——cofix、余模式函数体与生产性。
 locale: "zh"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/zh/docs/language/copatterns"
 ---
 

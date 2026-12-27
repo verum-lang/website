@@ -1,7 +1,7 @@
 ---
 sidebar_position: 11
 title: Differential Lean Checker
-description: "Cert-by-cert agreement gate between Verum's trusted-base kernel and an independent Lean executable (`verum_replay_checker`). A 24-cert canonical battery is run through both; per-cert verdicts must agree. Where the tri-prover replay checks the meta-theory shape of the soundness export, this gate checks the operational kernel — same accept/reject judgements as a re-implementation."
+description: "Cert-by-cert agreement gate between Verum's trusted-base kernel and an independent Lean executable (verum_replay_checker). A 24-cert canonical battery is run through both; per-cert verdicts must agree. Where the tri-prover replay checks the meta-theory shape of the soundness export, this gate checks the operational kernel — same accept/reject judgements as a re-implementation."
 ---
 
 # Differential Lean Checker

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: 元函数
-description: "`@` 前缀编译期函数与表达式位置编译器原语的完整注册表。"
+description: "@ 前缀编译期函数与表达式位置编译器原语的完整注册表。"
 locale: "zh"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "6b0aa8b669945964"
+canonicalSha256: "b8ea2caf7c83f081"
 slug: "/zh/docs/reference/meta-functions"
 ---
 
@@ -54,7 +54,7 @@ fn main() {
 | `E0445` | 由程序自身的 `@error("...")` 调用触发的编译期诊断。 | `@error("unsupported target")` |
 | `E0446` | 非零元数元函数不带括号裸写（不能作为一等值传递；请包装在 lambda 中）。 | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="裸写 `@name` 与 `@name()`"}
+:::info{title="裸写 @name 与 @name()"}
 
 零元数元函数（`@file`、`@line`、`@column`、`@module`、`@function`、`@builtin_i0`、`@builtin_i1`）既可带括号书写，也可省略括号：`@file` 与 `@file()` 完全等价。
 
@@ -197,7 +197,7 @@ type Backend is KqueueBackend;
 
 所有五个源码位置元函数均接受零个参数（`Exact(0)`），已列入 `meta_function_name`，且既可裸写（`@file`）也可带括号调用（`@file()`）。
 
-:::caution{title="当前针对 `@file`、`@line` 与 `@column` 的代码生成输出"}
+:::caution{title="当前针对 @file、@line 与 @column 的代码生成输出"}
 
 `@module()` 与 `@function()` 会生成外围模块路径与函数名称。目前 `@line()` 与 `@column()` 的求值结果均为 `0`，而由于逐调用点的源码位置尚未传入 VBC 代码生成阶段，`@file()` 返回外围模块前缀。
 
@@ -337,7 +337,7 @@ dp[i][j] = @max(dp[i - 1][j], dp[i][j - 1]);
 
 ## 类型内省 {#type-introspection}
 
-:::caution{title="已保留且被拒绝（`E0442`）"}
+:::caution{title="已保留且被拒绝（E0442）"}
 
 以下所有十三个表达式位置的类型内省元函数均在 `verum_ast::meta_fn::REGISTRY` 中以 `Status::Unimplemented` 注册。在表达式位置调用其中任何一个都会被拒绝并报错 `E0442`，明确指出该元函数名称，而不是返回 `nil`：
 
@@ -392,7 +392,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## 构建资产与项目信息元内置函数 {#build-asset-and-project-info-meta-builtins}
 
-:::caution{title="不在 `@` 表达式注册表中（使用 `@` 调用将触发 `E0410`）"}
+:::caution{title="不在 @ 表达式注册表中（使用 @ 调用将触发 E0410）"}
 
 以下资产加载与版本戳记辅助函数注册为 `BuildAssets` 与 `ProjectInfo` 下的元解释器内置函数（`crates/verum_compiler/src/meta/builtins/build_assets.rs` 与 `project_info.rs`），而**不在** `verum_ast::meta_fn::REGISTRY` 中。在普通表达式位置书写 `@embed(...)`、`@embed_glob(...)`、`@codegen(...)`、`@version_stamp()`、`@project_git_revision()` 或 `@project_build_time_ms()` 会触发硬性编译错误 `E0410`。
 

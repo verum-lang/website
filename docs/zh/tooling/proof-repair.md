@@ -105,7 +105,7 @@ $ verum proof-repair --kind refine-depth \
 }
 ```
 
-:::note{title="占位 `doc_link` URI"}
+:::note{title="占位 doc_link URI"}
 `DefaultRepairEngine` 发出的 `doc_link` 字符串（例如
 `https://docs.verum.lang/kernel/k-refine`）是符号化的规则引用 URI，
 而非本网站上的可访问网页 URL。关于 Verum 内核规则的在线文档，请参阅

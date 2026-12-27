@@ -4,7 +4,7 @@ title: "Hello, World"
 description: "첫 번째 Verum 프로그램 — 표준 출력, 정제 타입, 그리고 실제 동작하는 SMT 검증을 살펴봅니다."
 locale: "ko"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "21840992d10967d3"
+canonicalSha256: "86a1de45c5f2172e"
 slug: "/ko/docs/getting-started/hello-world"
 ---
 
@@ -233,7 +233,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 `verum test`는 각 테스트를 네이티브 바이너리로 빌드하여 실행합니다(헤더의 `tier=aot`). 따라서 첫 번째 실행에서는 테스트마다 AOT 컴파일 비용이 듭니다. 이 컴파일 시간과 실행 환경에 따라 달라지므로 여기서는 소요 시간을 생략했습니다.
 
-:::note{title="두 번째 테스트에서 `let result: Text`를 사용하는 이유"}
+:::note{title="두 번째 테스트에서 let result: Text를 사용하는 이유"}
 
 `greet`는 `Text`의 정제 타입인 `Greeting`을 반환합니다. 이 값에 대해 `.contains`를 호출하면 AOT 메서드 디스패치를 거치게 되는데, 현재 이 경로에서는 기반 타입 정보를 잃고 중단됩니다. `verum test`는 기본적으로 `tier=aot`으로 실행되므로, 인터프리터에서는 통과하더라도 해당 테스트는 실패하게 됩니다. 기반 타입으로 바인딩하면 이를 회피할 수 있습니다. 같은 값에 대한 `.len()`과 `.is_empty()`는 영향을 받지 않으므로 첫 번째 테스트에는 타입 표기가 필요하지 않습니다.
 

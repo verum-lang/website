@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "跨侧对齐 —— 内核 ↔ Verum 锚定测试"
-description: "Verum 侧 `core.architecture.*` 声明如何与 Rust 侧 `verum_kernel::arch*` 枚举、结构体及辅助函数保持对齐。锚定规范、漂移检测以及完整的双向清单。"
+description: "Verum 侧 core.architecture.* 声明如何与 Rust 侧 verum_kernel::arch* 枚举、结构体及辅助函数保持对齐。锚定规范、漂移检测以及完整的双向清单。"
 slug: "/zh/docs/architecture-types/cross-side-pin"
 locale: "zh"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # 跨侧对齐 —— 内核 ↔ Verum 锚定测试 {#cross-side-alignment-kernel-verum-pin-tests}

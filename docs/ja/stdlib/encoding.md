@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint は stable であり、hex、base64、base32、json_pointer、および cbor はリグレッションカバレッジを持ちます。json、jsonb、value、jcs、json_patch、bson、msgpack、base58、pem、および der は未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/ja/docs/stdlib/encoding"
 ---
 

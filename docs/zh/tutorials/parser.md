@@ -4,7 +4,7 @@ title: 从零编写解析器
 description: "使用 &Text 切片与精化类型结果实现组合子风格解析。"
 locale: "zh"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/zh/docs/tutorials/parser"
 ---
 

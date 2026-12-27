@@ -1,10 +1,10 @@
 ---
 sidebar_position: 18
 title: 属性
-description: "Verum 中的编译期 `@name` 注解：派生、内存布局、验证、FFI、优化、测试和条件编译。"
+description: "Verum 中的编译期 @name 注解：派生、内存布局、验证、FFI、优化、测试和条件编译。"
 locale: "zh"
 canonicalId: "language/attributes"
-canonicalSha256: "09442f5a6bb944e1"
+canonicalSha256: "ffc3615fe14f30cd"
 slug: "/zh/docs/language/attributes"
 ---
 

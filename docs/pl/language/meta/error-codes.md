@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: "Diagnostyka podsystemu meta"
-description: "Pełne zestawienie kodów błędów podsystemu meta (`M0xx`–`M6xx`), błędów metafunkcji w pozycji wyrażenia (`E0410`, `E0441`–`E0446`), ostrzeżeń atrybutów (`W0400`–`W0403`), ostrzeżeń etapów (`W1000`–`W1002`) oraz zaleceń lintera meta."
+description: "Pełne zestawienie kodów błędów podsystemu meta (M0xx–M6xx), błędów metafunkcji w pozycji wyrażenia (E0410, E0441–E0446), ostrzeżeń atrybutów (W0400–W0403), ostrzeżeń etapów (W1000–W1002) oraz zaleceń lintera meta."
 locale: "pl"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "a43a6c0e2b1c6031"
+canonicalSha256: "7c298ecdcb438e61"
 slug: "/pl/docs/language/meta/error-codes"
 ---
 

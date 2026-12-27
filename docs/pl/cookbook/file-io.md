@@ -3,7 +3,7 @@ title: Operacje wejścia/wyjścia na plikach
 description: Odczyt, zapis, strumieniowanie, inspekcja metadanych i przechodzenie drzewa katalogów — synchronicznie i asynchronicznie.
 locale: "pl"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "c38a4ee25d0b48b6"
+canonicalSha256: "db6f75411b47340f"
 slug: "/pl/docs/cookbook/file-io"
 ---
 
@@ -35,7 +35,7 @@ fn count_errors(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::caution{title="Znane ograniczenie — `BufReader.lines()` w kompilacji AOT"}
+:::caution{title="Znane ograniczenie — BufReader.lines() w kompilacji AOT"}
 Interpreter odczytuje każdy wiersz, natomiast plik binarny AOT ulega awarii wewnątrz `BufReader.read_until` w pierwszej iteracji pętli po `reader.lines()`. Wierszowa iteracja `BufReader.lines()` działa obecnie wyłącznie w trybie interpretera. Wywołanie `fs.read_to_string` połączone z `Text.lines()` działa na obu poziomach wykonania, a `reader.next_line()` omija ścieżkę iteracji po wycinkach w `BufRead.read_until`.
 :::
 
@@ -317,7 +317,7 @@ async fn count_errors_async(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::note{title="Model wykonania dla `AsyncFile` i `next_line_async`"}
+:::note{title="Model wykonania dla AsyncFile i next_line_async"}
 `AsyncFile` (`open`, `create`, `open_with_options`, `read`, `write`, `read_to_end`, `read_to_string`, `write_all`, `flush`, `sync_all`, `seek`) oraz `BufReader.next_line_async` opakowują synchroniczne operacje `File` i wykonują się w wątku odpytującym (polling thread). `AsyncFile` nie implementuje `Read`, więc do `BufReader.new` przekazuj `File` (lub `FdReader`). Aby korzystać z nieblokującego odpytywania I/O zapewnianego przez platformę (`io_uring` w Linuksie, `kqueue` w macOS, `IOCP` w Windows), użyj bezpośrednio `core.io.engine`.
 :::
 

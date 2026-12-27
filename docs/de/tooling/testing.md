@@ -4,7 +4,7 @@ title: Testen
 description: "Verum-Dokumentation: Testen."
 locale: "de"
 canonicalId: "tooling/testing"
-canonicalSha256: "1717ae3029882166"
+canonicalSha256: "9aef045ed74492c2"
 slug: "/de/docs/tooling/testing"
 ---
 
@@ -189,7 +189,7 @@ assert_contains(&list, &needle);                  // Zugehörigkeit
 
 Jede Assertion löst bei Fehlschlag einen Panic mit einem stabilen Nachrichtenpräfix aus; der Runner liest das resultierende `InterpreterError.Panic` oder den Prozess-Exit-Code 1 aus und stuft den Test als fehlgeschlagen ein.
 
-:::caution{title="Verwenden Sie `catch_unwind` für erwartete Panics"}
+:::caution{title="Verwenden Sie catch_unwind für erwartete Panics"}
 Rufen Sie für Tests, die einen Panic erwarten, direkt `catch_unwind` statt `assert_panics` auf:
 
 ```verum

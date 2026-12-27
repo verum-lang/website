@@ -4,7 +4,7 @@ title: Tworzenie zweryfikowanej usługi HTTP/3
 description: Przewodnik krok po kroku — konfiguracja certyfikatu TLS 1.3, powiązanie serwera QUIC, obsługa żądań, strumieniowanie i obserwowalność — na stosie Weft i HTTP/3 w czystym Verum.
 locale: "pl"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "5e180f12de141df9"
+canonicalSha256: "d56a3b2f15c8f805"
 slug: "/pl/docs/tutorials/h3-service"
 ---
 

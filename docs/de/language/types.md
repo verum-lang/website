@@ -4,7 +4,7 @@ title: Typen
 description: Verums einheitliches Typsystem — Primitive, Records, Summentypen, Tupel, Arrays, Slices, Funktionen, Generics, Verfeinerungstypen, abhängige Typen und Capability-Typen.
 locale: "de"
 canonicalId: "language/types"
-canonicalSha256: "c62fc860bf38143e"
+canonicalSha256: "9af4e77a116bc5c4"
 slug: "/de/docs/language/types"
 ---
 
@@ -46,7 +46,7 @@ implementierungsspezifischer Namen.
 | `!` / `Never` | Never (unbewohnter Bottom-Typ) |
 | `unknown` | Top-Typ (muss vor der Verwendung eingegrenzt werden) |
 
-:::warning{title="`Float32` wird auf Stufe 0 nicht verengt"}
+:::warning{title="Float32 wird auf Stufe 0 nicht verengt"}
 Im VBC-Interpreter der Stufe 0 trägt ein `Float32`-Wert ein `f64`-Bitmuster
 und delegiert an Methoden von `Float`:
 
@@ -450,7 +450,7 @@ Quell-Feldmetadaten behalten einen semantischen Typ nur dann bei, wenn jede
 Komponente eine deklarierte Repräsentation besitzt; siehe
 `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`.
 
-:::note{title="Top-Level-`is` vs. `=` für assoziierte Typen"}
+:::note{title="Top-Level-is vs. = für assoziierte Typen"}
 Top-Level-Typdefinitionen verwenden immer `is`, niemals `=`. Die `=`-Form ist
 **Bindungen assoziierter Typen innerhalb von `implement`- und
 `protocol`-Blöcken** vorbehalten (zum Beispiel `type Item = WatchEvent<T>;`

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 1
 title: "API 参考 — 组件"
-description: "`core.term.widget` 中全部组件的完整签名参考。"
+description: "core.term.widget 中全部组件的完整签名参考。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "8ae62d343819edb5"
+canonicalSha256: "c36502d790216189"
 slug: "/zh/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "core.term.widget 中已实现全部 19 个内置组件；core-tests/term/widget/ 下的组件测试套件在 INVENTORY.md 中当前处于未验证状态。"

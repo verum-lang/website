@@ -4,7 +4,7 @@ title: Створіть типізовану утиліту CLI
 description: Розбір аргументів командного рядка, читання файлів, форматування виводу, а також додавання тестів і бенчмарку.
 locale: "uk"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/uk/docs/tutorials/cli-tool"
 ---
 
@@ -155,7 +155,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Точка входу Main {#5-main}
 
-:::note{title="`env.args()` потребує монтування `core.base.env`"}
+:::note{title="env.args() потребує монтування core.base.env"}
 `core.base.env` оголошує `args() -> List<Text>`, що є стандартним
 способом читання аргументів командного рядка. Без `mount core.base.env;`
 голий ідентифікатор `env` розв'язується у видиму з прелюдії функцію

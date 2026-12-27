@@ -4,7 +4,7 @@ title: 증명 DSL
 description: Verum에서의 정리, 보조정리, 전술(tactic), 계산적 증명.
 locale: "ko"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9622a75fcf4a809a"
+canonicalSha256: "32c2b6006b16ec6a"
 slug: "/ko/docs/language/proof-dsl"
 ---
 
@@ -19,7 +19,7 @@ Verum의 증명 DSL은 정제 타입과 `ensures` 절을 넘어 형식 검증을
 **[reference/tactics](/ko/docs/reference/tactics)**를, 엔진이 백엔드를 선택하는 방식은
 **[verification/smt-routing](/ko/docs/verification/smt-routing)**을 참고하십시오.
 
-:::caution{title="`tactic` 본문은 파싱되지만 검사되지 않습니다"}
+:::caution{title="tactic 본문은 파싱되지만 검사되지 않습니다"}
 
 이름 해석과 타입 검사는 `tactic` 본문 내부로 진입하지 않습니다.
 똑같은 두 줄이 `fn` 내부에서는 거부되지만 `tactic` 내부에서는 허용됩니다.
@@ -199,7 +199,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle`은 등록된 컴파일러 메타 함수가 아닙니다"}
+:::warning{title="@llm_oracle은 등록된 컴파일러 메타 함수가 아닙니다"}
 
 표현식 위치의 모든 `@name(...)`은 타입 추론 전에 단일
 `verum_ast::meta_fn::REGISTRY` 권한을 기준으로 검사됩니다. `@llm_oracle`은

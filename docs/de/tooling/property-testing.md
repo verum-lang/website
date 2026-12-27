@@ -4,7 +4,7 @@ title: Eigenschaftsbasiertes Testen
 description: "Verum-Dokumentation: Eigenschaftsbasiertes Testen."
 locale: "de"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/de/docs/tooling/property-testing"
 ---
 
@@ -12,7 +12,7 @@ slug: "/de/docs/tooling/property-testing"
 
 Verum bietet erstklassiges eigenschaftsbasiertes Testen (Property-based Testing, PBT). Markieren Sie eine Funktion mit `@property`, geben Sie ihr typisierte Parameter, und das Testgerüst füttert sie mit zufälligen Eingaben — standardmäßig 256 (`[test].proptest_cases = 256`) — und führt bei einem Fehlschlag ein integriertes Shrinking durch. Kein externes Crate. Kein `Arbitrary`-Boilerplate. Verfeinerungstypen dienen zugleich als Generatorspezifikationen: `Int{ it > 0 && it <= 100 }` wird ohne Zusatzaufwand innerhalb der Grenzen erzeugt.
 
-:::tip{title="Alle Codebeispiele auf dieser Seite bestehen `verum check`"}
+:::tip{title="Alle Codebeispiele auf dieser Seite bestehen verum check"}
 Beispiele auf dieser Seite verwenden Attribute, Generatoren und Assertions, die von `verum check` und `verum test` unterstützt werden (`@property`, `@property(runs = N, seed = 0x…)`, eingebaute Generatoren, verfeinerungsgetriebene `Int{…}`-Schranken und Assertions aus `core.base.panic`). Kopieren Sie beliebige davon in `tests/*.vr`, um sie direkt auszuführen.
 :::
 

@@ -3,7 +3,7 @@ title: "Arene per alberi sintattici del parser"
 description: "Allocazione in blocco, deallocazione in blocco. Aggira il CBGR per singolo oggetto nei lavori delimitati alla singola richiesta."
 locale: "it"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "aa915517a771911e"
+canonicalSha256: "2c51fa176c06291a"
 slug: "/it/docs/cookbook/arenas"
 ---
 
@@ -153,7 +153,7 @@ da un ramo di riavvolgimento scartato). Controlla il valore di ritorno
 anziché scartarlo: un risultato `false` significa che il rollback non è
 avvenuto.
 
-:::warning{title="`restore` è più debole di `reset`"}
+:::warning{title="restore è più debole di reset"}
 `restore` riavvolge **senza** incrementare la generazione. I riferimenti
 grezzi nell'intervallo riportato indietro diventano quindi non validi per
 indirizzo (e i chunk liberati vengono demappati) pur restando **validi** per

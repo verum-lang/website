@@ -1,10 +1,10 @@
 ---
 sidebar_position: 28
 title: 권한 타입
-description: "`T with [Read, Write, ...]`를 사용한 타입 안전한 권한 감쇠."
+description: "T with [Read, Write, ...]를 사용한 타입 안전한 권한 감쇠."
 locale: "ko"
 canonicalId: "language/capability-types"
-canonicalSha256: "4c7abcda4320fb10"
+canonicalSha256: "2b500defdef6e36b"
 slug: "/ko/docs/language/capability-types"
 ---
 

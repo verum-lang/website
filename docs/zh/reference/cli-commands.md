@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -833,7 +833,7 @@ verum completions fish  > ~/.config/fish/completions/verum.fish
 
 所有编译或检查代码的命令（`build`、`run`、`check`、`test`、`bench`、`fmt`、`lint`、`doc`、`repl`、`dap`、`lsp`、`config show`、`config validate`）均接受同一组语言特性覆盖选项：
 
-:::caution{title="`verum verify` 不在其列"}
+:::caution{title="verum verify 不在其列"}
 `verum verify` 不接受编译特性覆盖选项 — `verum verify --tier interpret file.vr` 会报错退出：`error: unexpected argument '--tier' found`。它采用自身独立的验证参数轴（`--mode`、`--solver`、`--timeout`、`--budget`）；请参阅 [验证 → CLI 工作流](../verification/cli-workflow.md)。
 :::
 

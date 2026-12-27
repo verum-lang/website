@@ -4,7 +4,7 @@ title: 検証済み HTTP/3 サービスを作る
 description: 純粋 Verum 製 Weft および HTTP/3 スタック上での TLS 1.3 証明書設定、QUIC サーバーバインド、リクエスト処理、ストリーミング、可観測性までのエンドツーエンド解説。
 locale: "ja"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "5e180f12de141df9"
+canonicalSha256: "d56a3b2f15c8f805"
 slug: "/ja/docs/tutorials/h3-service"
 ---
 

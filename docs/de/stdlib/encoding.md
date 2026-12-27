@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint ist stabil; hex, base64, base32, json_pointer und cbor verfügen über Regressionsabdeckung; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem und der bleiben unverifiziert."
 locale: "de"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/de/docs/stdlib/encoding"
 ---
 
@@ -687,7 +687,7 @@ als zwei `=`-Zeichen, `A===` oder nachgestellte Bits ungleich null) meldet
 
 ## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
 
-:::note{title="Byte-Slice-API (`&[Byte]` / `List<Byte>`)"}
+:::note{title="Byte-Slice-API (&[Byte] / List<Byte>)"}
 Im Gegensatz zu `core.encoding.base64` und `core.encoding.hex` — die nach `Text`
 kodieren und aus `&Text` dekodieren — arbeiten **`core.encoding.base32` und
 `core.encoding.base58` auf `&[Byte]` und geben `List<Byte>` zurück**.

@@ -4,7 +4,7 @@ title: DSL тактик
 description: "Документація Verum: DSL тактик."
 locale: "uk"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "1fa84ee4e1c4b2ea"
+canonicalSha256: "a35a5634bcca1431"
 slug: "/uk/docs/verification/tactic-dsl"
 ---
 
@@ -247,7 +247,7 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` не є зареєстрованою мета-функцією"}
+:::warning{title="@llm_oracle не є зареєстрованою мета-функцією"}
 `@llm_oracle` не зареєстровано у `verum_ast::meta_fn::REGISTRY`. У звичайній
 позиції виразу виклик невідомого `@name(...)` відхиляється з помилкою
 `error<E0410>: unknown meta-function`. Усередині тіла `tactic` тіло розбирається

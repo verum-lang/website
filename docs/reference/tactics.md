@@ -411,7 +411,7 @@ case bodies when branches need different evidence.
 
 ## User-defined tactics
 
-:::caution{title="A `tactic` body is parsed but not checked"}
+:::caution{title="A tactic body is parsed but not checked"}
 
 Name resolution and type checking do not enter a
 `tactic` body. The same two lines are refused inside `fn` and accepted
@@ -511,7 +511,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` is not a registered meta-function"}
+:::warning{title="@llm_oracle is not a registered meta-function"}
 
 `@llm_oracle` is not registered in `verum_ast::meta_fn::REGISTRY`. In
 ordinary expression position, calling an unknown `@name(...)` is refused

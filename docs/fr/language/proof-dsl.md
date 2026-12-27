@@ -4,7 +4,7 @@ title: DSL de preuve
 description: Théorèmes, lemmes, tactiques et preuves calculatoires en Verum.
 locale: "fr"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9622a75fcf4a809a"
+canonicalSha256: "32c2b6006b16ec6a"
 slug: "/fr/docs/language/proof-dsl"
 ---
 
@@ -22,7 +22,7 @@ Cette page documente la syntaxe et la sémantique de `theorem`, `lemma`,
 choisit un backend, voir
 **[verification/smt-routing](/fr/docs/verification/smt-routing)**.
 
-:::caution{title="Le corps d'une `tactic` est analysé syntaxiquement mais non vérifié"}
+:::caution{title="Le corps d'une tactic est analysé syntaxiquement mais non vérifié"}
 
 La résolution des noms et la vérification de types n'entrent pas dans le
 corps d'une `tactic`. Les deux mêmes lignes sont refusées dans `fn` et acceptées
@@ -219,7 +219,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` n’est pas une méta-fonction enregistrée du compilateur"}
+:::warning{title="@llm_oracle n’est pas une méta-fonction enregistrée du compilateur"}
 
 Chaque `@name(...)` en position d’expression est vérifié par rapport à l’autorité unique `verum_ast::meta_fn::REGISTRY` avant l’inférence de types. Comme `@llm_oracle` n’est ni une méta-fonction enregistrée du compilateur ni une déclaration `meta` dans la portée, l’appeler dans du code vérifié est immédiatement refusé avec
 

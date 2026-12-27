@@ -4,7 +4,7 @@ title: Costruire uno strumento CLI tipizzato
 description: Analizzare argomenti da riga di comando, leggere file, formattare l'output e aggiungere test e un benchmark.
 locale: "it"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/it/docs/tutorials/cli-tool"
 ---
 
@@ -155,7 +155,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Funzione main {#5-main}
 
-:::note{title="`env.args()` richiede il mount di `core.base.env`"}
+:::note{title="env.args() richiede il mount di core.base.env"}
 `core.base.env` dichiara `args() -> List<Text>`, che rappresenta il modo
 standard di leggere gli argomenti da riga di comando. Senza `mount core.base.env;`,
 un `env` non qualificato si risolve nella funzione `fn env(key: Text) -> Maybe<Text>`

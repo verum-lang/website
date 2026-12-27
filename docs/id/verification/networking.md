@@ -4,7 +4,7 @@ title: "Jaringan bertipe penyempurnaan — V1–V10"
 description: "Bagaimana tumpukan warp TLS 1.3 + QUIC + X.509 menuntaskan sepuluh kewajiban verifikasi melalui lapisan SMT."
 locale: "id"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/id/docs/verification/networking"
 ---
 
@@ -76,7 +76,7 @@ implement AckRanges {
 }
 ```
 
-:::note{title="Sintaks kuantifier `forall` vs penuntasan berpasangan"}
+:::note{title="Sintaks kuantifier forall vs penuntasan berpasangan"}
 Kuantor universal menggunakan sintaks tanpa awalan `forall i in 0..n. p` di dalam
 `requires`, `ensures`, klausa tipe `where`, dan blok `@verify(...)` (tidak
 pernah `@forall`). Meskipun bentuk berkuantor langsung diurai dan diperiksa

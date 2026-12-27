@@ -4,7 +4,7 @@ title: "Giao thức"
 description: "Tài liệu Verum: Giao thức."
 locale: "vi"
 canonicalId: "language/protocols"
-canonicalSha256: "9232ebaa10c64b21"
+canonicalSha256: "e7df569a2cd87a47"
 slug: "/vi/docs/language/protocols"
 ---
 
@@ -48,7 +48,7 @@ type Iterator is protocol {
 - `Self` tham chiếu tới kiểu đang triển khai; `Self.Item` tham chiếu tới
   kiểu liên kết của nó.
 
-:::warning{title="`protocol P { ... }` đứng một mình không phải là văn phạm chuẩn"}
+:::warning{title="protocol P { ... } đứng một mình không phải là văn phạm chuẩn"}
 
 Văn phạm chỉ đi tới `protocol` thông qua một định nghĩa kiểu, do đó
 `type P is protocol { ... };` là cú pháp bề mặt chuẩn mực. Việc viết

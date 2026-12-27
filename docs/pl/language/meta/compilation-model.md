@@ -4,7 +4,7 @@ title: "Model kompilacji"
 description: "Jak kompilator Verum planuje metaprogramowanie — architektura wieloprzebiegowa, piaskownica meta, gwarancje determinizmu oraz limity zasobów."
 locale: "pl"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "a2260fa7e1f708ca"
+canonicalSha256: "4a66c9ff317bd2b2"
 slug: "/pl/docs/language/meta/compilation-model"
 ---
 
@@ -58,7 +58,7 @@ kompilacji:
 4. Wstawki `quote` są rozwijane pod kontrolą systemu higieny, po czym następuje
    sprawdzenie higieny po wstawieniu, aby wychwycić przypadkowe przechwycenie nazw.
 
-:::note{title="Domyślny potok CLI a `MacroExpansionPhase`"}
+:::note{title="Domyślny potok CLI a MacroExpansionPhase"}
 
 Domyślny `CompilationPipeline` CLI (`verum check`, `verum run`, `verum build`)
 nie wywołuje `LiteralRegistry::parse_literal` na literałach znakowanych:

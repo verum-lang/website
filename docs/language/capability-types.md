@@ -1,7 +1,7 @@
 ---
 sidebar_position: 28
 title: Capability Types
-description: Type-safe capability attenuation with `T with [Read, Write, ...]`.
+description: Type-safe capability attenuation with T with [Read, Write, ...].
 ---
 
 # Capability Types

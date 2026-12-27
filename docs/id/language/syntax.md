@@ -4,7 +4,7 @@ title: Sintaks
 description: Permukaan leksikal dan sintaksis lengkap dari Verum.
 locale: "id"
 canonicalId: "language/syntax"
-canonicalSha256: "4a486258e0f74b73"
+canonicalSha256: "e98fbb7901bdc773"
 slug: "/id/docs/language/syntax"
 ---
 
@@ -226,7 +226,7 @@ yang diinterpolasi:
 Angka rata kanan secara bawaan; `<`, `>`, dan `^` menimpa perataan.
 Presisi dan lebar dapat digabung (`f"{3.14159:8.2}"` → `    3.14`).
 
-:::note{title="`{:e}` diterima dan diabaikan"}
+:::note{title="{:e} diterima dan diabaikan"}
 `f"{31415.9:e}"` mencetak `31415.9`, bukan `3.14159e4` — penentu tersebut
 diurai lalu dibuang alih-alih ditolak, sehingga program yang meminta notasi
 ilmiah menerima keluaran desimal biasa tanpa diagnostik apa pun.

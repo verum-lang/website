@@ -1,11 +1,11 @@
 ---
 sidebar_position: 9
 title: "CVE — Primitif Konstruktif / Dapat Diverifikasi / Dapat Dieksekusi"
-description: "Sisi CVE dari ATS-V: deklarasi Purpose dengan ambang batas K/V/E, pembawa ShapeDeclarations, pengklasifikasi CognitiveSubstrate / FormalAnchoring / ExecutabilitySense, SelfReferenceWitness dengan FixpointClass. Setiap nilai yang dapat ditempatkan sebuah cog di bawah `declarations: ShapeDeclarations { ... }`."
+description: "Sisi CVE dari ATS-V: deklarasi Purpose dengan ambang batas K/V/E, pembawa ShapeDeclarations, pengklasifikasi CognitiveSubstrate / FormalAnchoring / ExecutabilitySense, SelfReferenceWitness dengan FixpointClass. Setiap nilai yang dapat ditempatkan sebuah cog di bawah declarations: ShapeDeclarations { ... }."
 slug: "/id/docs/architecture-types/primitives/cve"
 locale: "id"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "8b5f0c676236ff6e"
+canonicalSha256: "3b0ef8b345b9697b"
 ---
 
 # CVE — Primitif Konstruktif / Dapat Diverifikasi / Dapat Dieksekusi {#cve-constructive-verifiable-executable-primitives}

@@ -4,7 +4,7 @@ title: Comandos de la CLI
 description: "Documentación de Verum: Comandos de la CLI."
 locale: "es"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/es/docs/reference/cli-commands"
 ---
 
@@ -1137,7 +1137,7 @@ Todos los comandos que compilan o comprueban código (`build`, `run`, `check`,
 `config show`, `config validate`) aceptan el mismo conjunto de
 anulaciones de características del lenguaje:
 
-:::caution{title="`verum verify` no es uno de ellos"}
+:::caution{title="verum verify no es uno de ellos"}
 `verum verify` no acepta las opciones de anulación de características de compilación —
 `verum verify --tier interpret file.vr` sale con `error: unexpected
 argument '--tier' found`. En su lugar posee su propio eje de verificación (`--mode`,

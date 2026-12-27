@@ -4,7 +4,7 @@ title: Hola, mundo
 description: "Tu primer programa en Verum: el print canónico, un tipo de refinamiento y SMT en acción."
 locale: "es"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "21840992d10967d3"
+canonicalSha256: "86a1de45c5f2172e"
 slug: "/es/docs/getting-started/hello-world"
 ---
 
@@ -299,7 +299,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 compilación AOT por prueba. Aquí se omiten las duraciones porque están
 dominadas por esa compilación y por tu máquina.
 
-:::note{title="Por qué `let result: Text` en la segunda prueba"}
+:::note{title="Por qué let result: Text en la segunda prueba"}
 
 `greet` devuelve `Greeting`, un refinamiento de `Text`. Llamar a `.contains`
 sobre ese valor pasa por el despacho de métodos AOT, que actualmente pierde

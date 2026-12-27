@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: Giải cấu trúc
-description: "Giải cấu trúc bộ, mảng, bản ghi và cấu trúc lồng nhau trong `let`, phép gán và tham số."
+description: "Giải cấu trúc bộ, mảng, bản ghi và cấu trúc lồng nhau trong let, phép gán và tham số."
 locale: "vi"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/vi/docs/language/destructuring"
 ---
 

@@ -4,7 +4,7 @@ title: "Các hợp đồng Intrinsic, Sao chép giá trị & ABI"
 description: "Các bất biến của trình biên dịch và runtime chi phối điều phối intrinsic VBC, tham chiếu trả về, sao chép giá trị, bộ đệm byte FFI, hạ bậc liên đích và duyệt ngăn xếp hữu hạn."
 locale: "vi"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "9afd7d6e55d00801"
+canonicalSha256: "709debf5b0b80fb1"
 slug: "/vi/docs/architecture/intrinsic-and-abi-contracts"
 ---
 

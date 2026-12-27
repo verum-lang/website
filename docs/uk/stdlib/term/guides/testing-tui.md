@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Тестування TUI-застосунків
-description: Модульні тести для `update`, знімкові тести для `view` та інтеграційні тести з віртуальним терміналом.
+description: Модульні тести для update, знімкові тести для view та інтеграційні тести з віртуальним терміналом.
 locale: "uk"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/uk/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Посібник із тестування моделей core.term та знімків стану Buffer; core-tests/term/app/command має статус stable, а core-tests/term/app/accessibility має статус complete, тоді як набори рендерингу Layer 3 та повного циклу застосунків залишаються зі статусом unverified в INVENTORY.md."

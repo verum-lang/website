@@ -6,7 +6,7 @@ status: partial
 status_detail: "Moduł varint jest stabilny; hex, base64, base32, json_pointer oraz cbor mają pokrycie regresyjne; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem i der pozostają niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/pl/docs/stdlib/encoding"
 ---
 
@@ -687,7 +687,7 @@ zgłasza `Base64Error { kind: Base64ErrorKind.InvalidPadding, position, message 
 
 ## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
 
-:::note{title="API na wycinkach bajtów (`&[Byte]` / `List<Byte>`)"}
+:::note{title="API na wycinkach bajtów (&[Byte] / List<Byte>)"}
 W przeciwieństwie do `core.encoding.base64` i `core.encoding.hex` — które kodują
 do `Text` i dekodują z `&Text` — **`core.encoding.base32` i `core.encoding.base58`
 operują na `&[Byte]` i zwracają `List<Byte>`**. Przy współpracy z `Text` należy

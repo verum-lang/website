@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Кольцо 5 (domain). core-tests/security/permission остаётся непроверенным в инвентаре соответствия; ограничения возможностей на уровне значений и аннотации классификации компилятора работают как отдельные механизмы."
 locale: "ru"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "cad665e55b745d3b"
+canonicalSha256: "87a21787733288f8"
 slug: "/ru/docs/stdlib/security/capabilities"
 ---
 
@@ -25,7 +25,7 @@ Verum разделяет четыре механизма, которые нер�
 | **Метки классификации времени выполнения** | `core.security.labels` | Переносит значения `Label` времени выполнения и выполняет явные сравнения `flows_to` / `join` |
 | **Аннотации классификации компилятора** | `@classification`, `@declassify` | Статические проверки объявлений и границ контекстов при повышенном `mls_level`; не связаны с метками времени выполнения |
 
-:::warning{title="Модуль `core.security.capabilities` и контракт `@cap(...)` отсутствуют"}
+:::warning{title="Модуль core.security.capabilities и контракт @cap(...) отсутствуют"}
 `core.security.capabilities` **не** является модулем стандартной библиотеки,
 а `@cap(...)` **не** является встроенным атрибутом авторизации.
 Нераспознанный атрибут может скомпилироваться с предупреждением, не обеспечивая

@@ -4,7 +4,7 @@ title: "Привіт, світе"
 description: "Ваша перша програма на Verum — канонічний print, тип-уточнення та SMT у дії."
 locale: "uk"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "21840992d10967d3"
+canonicalSha256: "86a1de45c5f2172e"
 slug: "/uk/docs/getting-started/hello-world"
 ---
 
@@ -290,7 +290,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 для кожного тесту. Тривалість тут опущено, оскільки вона визначається цією
 компіляцією та вашою машиною.
 
-:::note{title="Чому `let result: Text` у другому тесті"}
+:::note{title="Чому let result: Text у другому тесті"}
 
 Функція `greet` повертає `Greeting` — уточнення типу `Text`. Виклик
 `.contains` на цьому значенні проходить через AOT-диспетчеризацію методів,

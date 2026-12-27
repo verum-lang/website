@@ -4,7 +4,7 @@ title: "정제 타입 기반 네트워킹 — V1–V10"
 description: "warp TLS 1.3 + QUIC + X.509 스택이 SMT 계층을 통해 10개의 검증 의무를 어떻게 해소하는지 설명합니다."
 locale: "ko"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/ko/docs/verification/networking"
 ---
 
@@ -72,7 +72,7 @@ implement AckRanges {
 }
 ```
 
-:::note{title="전칭 `forall` 구문 대 쌍별 해소(pairwise discharging)"}
+:::note{title="전칭 forall 구문 대 쌍별 해소(pairwise discharging)"}
 
 전칭 한정자(universal quantifier)는 `requires`, `ensures`, 타입 `where` 절,
 그리고 `@verify(...)` 블록 내부에서 접두사 없는 `forall i in 0..n. p` 구문을 사용합니다

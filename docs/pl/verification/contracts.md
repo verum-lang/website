@@ -4,7 +4,7 @@ title: Kontrakty
 description: "Dokumentacja języka Verum: Kontrakty."
 locale: "pl"
 canonicalId: "verification/contracts"
-canonicalSha256: "30751f1fcc5a96af"
+canonicalSha256: "dece2e71185d6078"
 slug: "/pl/docs/verification/contracts"
 ---
 
@@ -14,7 +14,7 @@ Kontrakty dołączają warunki wstępne, warunki końcowe oraz niezmienniki do
 funkcji i pętli. Stanowią one pomost między stwierdzeniem „wydaje mi się,
 że to zachodzi” a „kompilator udowodnił, że to zachodzi”.
 
-:::note{title="Polecenie `verum check` nie uruchamia przebiegu zobowiązań SMT"}
+:::note{title="Polecenie verum check nie uruchamia przebiegu zobowiązań SMT"}
 `verum check` przeprowadza sprawdzanie typów i dla wszystkiego, czego
 nie potrafi rozstrzygnąć statycznie, przechodzi na asercję w czasie
 wykonania — nie wywołuje solvera, więc nie może zgłosić naruszenia

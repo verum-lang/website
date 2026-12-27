@@ -4,7 +4,7 @@ title: Comprehensions
 description: "Listen-, Stream-, Map-, Set- und Generator-Comprehensions mit einheitlicher Klauselsyntax."
 locale: "de"
 canonicalId: "language/comprehensions"
-canonicalSha256: "94268bbabc1fcb68"
+canonicalSha256: "ff4f11f56e9bda46"
 slug: "/de/docs/language/comprehensions"
 ---
 
@@ -63,7 +63,7 @@ Verzögerte (lazy), pull-basierte Comprehension-Syntax (akzeptiert auch ein expl
 let primes = stream[n for n in 2..100 if is_prime(n)];
 ```
 
-:::caution{title="Aktuelle Einschränkungen bei `stream[...]`-Comprehensions"}
+:::caution{title="Aktuelle Einschränkungen bei stream[...]-Comprehensions"}
 Im aktuellen Typprüfer erzeugt eine `stream[...]`-Comprehension den generischen Typ `Stream<T>`, der noch keine `StreamExt`-Kombinatoren (`take`, `collect`, `next`, …) und keine `Iterator`-Implementierung direkt bereitstellt:
 
 - Der Aufruf von `.collect()`, `.take()` oder `.next()` auf einem `stream[...]`-Wert wird mit `error<E400>: no method named ... found for type 'Stream<Int>'` abgelehnt.
@@ -115,7 +115,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="Eine `let`-Klausel muss unwiderlegbar sein — sie filtert nicht"}
+:::caution{title="Eine let-Klausel muss unwiderlegbar sein — sie filtert nicht"}
 
 Eine `let`-Klausel einer Comprehension bindet genau einmal pro Zeile und muss immer passen.
 Ein widerlegbares qualifiziertes Variantenmuster wie `let Maybe.Some((_, domain)) = email.split_once(&"@")` wird zur Kompilierzeit mit `error<E429>: a qualified variant pattern cannot bind in a comprehension's 'let' clause — the clause binds once per row and must always match` abgelehnt.
@@ -156,7 +156,7 @@ Konsumieren Sie einen Generator über das Iterator-Protokoll (oder verbergen Sie
 let g = gen{ i * i for i in 0..5 };
 ```
 
-:::caution{title="Aktuelle Einschränkung bei `gen{...}`-Ausdrücken"}
+:::caution{title="Aktuelle Einschränkung bei gen{...}-Ausdrücken"}
 Obwohl `core.async.generator.Generator<T>` das Protokoll `Iterator` implementiert, verknüpft der für einen `gen{...}`-Ausdruck inferierte generische Typ `Generator<T>` im Typprüfer noch keinen `Iterator`-Methoden-Dispatch: Der Aufruf von `.collect()` oder `.next()` erzeugt `error<E400>`, und eine Iteration mit `for` erzeugt `error<E405>`. Verwenden Sie für lauffähige verzögerte Iteratoren die Konstruktoren aus `core.async.generator` (`Generator.from_fn`, `generator_from_fn`, `generator_unfold`, `generator_range`, `generator_repeat`, `generator_successors`) oder definieren Sie eine Generatorfunktion (`fn*`).
 :::
 

@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "Межстороннее выравнивание — pin-тесты ядро ↔ Verum"
-description: "Как объявления `core.architecture.*` на стороне Verum остаются согласованными с перечислениями, структурами и вспомогательными функциями `verum_kernel::arch*` на стороне Rust. Дисциплина pin-тестов, обнаружение расхождений и полный двусторонний инвентарь."
+description: "Как объявления core.architecture.* на стороне Verum остаются согласованными с перечислениями, структурами и вспомогательными функциями verum_kernel::arch* на стороне Rust. Дисциплина pin-тестов, обнаружение расхождений и полный двусторонний инвентарь."
 slug: "/ru/docs/architecture-types/cross-side-pin"
 locale: "ru"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # Межстороннее выравнивание — pin-тесты ядро ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}

@@ -5,7 +5,7 @@ description: Make typed GET/POST requests with Http1Client, TLS, headers, and re
 
 # HTTP client
 
-:::info{title="Shipped HTTP/1.1 client and swappable `HttpClient` seam"}
+:::info{title="Shipped HTTP/1.1 client and swappable HttpClient seam"}
 `core.net.http` defines the HTTP vocabulary — `Request`, `Response`,
 `Headers`, `Method`, `StatusCode`, `Version`, `HttpUrl`, `Cookie`,
 `ClientConfig`, `HttpPoolConfig`, `HttpError` — and the client protocol:

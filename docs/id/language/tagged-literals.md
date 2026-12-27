@@ -4,7 +4,7 @@ title: "Literal Bertag"
 description: "Literal bertipe domain — sql#, json#, rx#, url#, d#, sh#, dan lainnya."
 locale: "id"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/id/docs/language/tagged-literals"
 ---
 
@@ -172,7 +172,7 @@ menjadi nilai `Regex` runtime — lihat
 [`text/regex`](/id/docs/stdlib/text) untuk membangun pola yang dapat
 dieksekusi dengan `Regex.new(...)`.
 
-:::danger{title="Tipe tag nominal vs deklarasi konkret di `core/`"}
+:::danger{title="Tipe tag nominal vs deklarasi konkret di core/"}
 
 Beberapa tipe tag yang ditetapkan oleh `verum_types` merupakan nama nominal
 simbolik tanpa deklarasi `type` konkret yang cocok di `core/`:

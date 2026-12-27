@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: "인용(Quote), 스플라이스 및 위생(Hygiene)"
-description: "`quote { ... }` 템플릿 언어, 스플라이스 형식, `QuoteBuilder`, 그리고 스코프 집합(sets-of-scopes) 위생 모델."
+description: "quote { ... } 템플릿 언어, 스플라이스 형식, QuoteBuilder, 그리고 스코프 집합(sets-of-scopes) 위생 모델."
 locale: "ko"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/ko/docs/language/meta/quote-and-hygiene"
 ---
 

@@ -3,7 +3,7 @@ title: Vào/ra tệp (File I/O)
 description: Đọc, ghi, truyền luồng, kiểm tra siêu dữ liệu và duyệt tệp — đồng bộ và bất đồng bộ.
 locale: "vi"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "c38a4ee25d0b48b6"
+canonicalSha256: "db6f75411b47340f"
 slug: "/vi/docs/cookbook/file-io"
 ---
 
@@ -35,7 +35,7 @@ fn count_errors(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::caution{title="Giới hạn đã biết — `BufReader.lines()` trên AOT"}
+:::caution{title="Giới hạn đã biết — BufReader.lines() trên AOT"}
 Trình thông dịch đọc được mọi dòng, trong khi tệp nhị phân AOT gặp lỗi bên trong `BufReader.read_until` ở lần lặp đầu tiên khi duyệt `reader.lines()`. Việc duyệt theo dòng bằng `BufReader.lines()` hiện chỉ hoạt động trên trình thông dịch. Dùng `fs.read_to_string` rồi gọi `Text.lines()` hoạt động ở cả hai tầng, và `reader.next_line()` tránh được nhánh duyệt lát cắt của `BufRead.read_until`.
 :::
 
@@ -317,7 +317,7 @@ async fn count_errors_async(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::note{title="Mô hình thực thi của `AsyncFile` và `next_line_async`"}
+:::note{title="Mô hình thực thi của AsyncFile và next_line_async"}
 `AsyncFile` (`open`, `create`, `open_with_options`, `read`, `write`, `read_to_end`, `read_to_string`, `write_all`, `flush`, `sync_all`, `seek`) và `BufReader.next_line_async` bọc các thao tác `File` đồng bộ và thực thi trên luồng thăm dò (polling thread). `AsyncFile` không triển khai `Read`, vì vậy hãy truyền `File` (hoặc `FdReader`) cho `BufReader.new`. Để thăm dò I/O không chặn ở mức nền tảng (`io_uring` trên Linux, `kqueue` trên macOS, `IOCP` trên Windows), hãy dùng trực tiếp `core.io.engine`.
 :::
 

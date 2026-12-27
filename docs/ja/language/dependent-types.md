@@ -4,7 +4,7 @@ title: 依存型
 description: "Verum ドキュメント: 依存型。"
 locale: "ja"
 canonicalId: "language/dependent-types"
-canonicalSha256: "093fa3fb48e8283a"
+canonicalSha256: "50ab08d944b069a3"
 slug: "/ja/docs/language/dependent-types"
 ---
 
@@ -103,7 +103,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="明示的な `Pi` 表層構文はありません"}
+:::caution{title="明示的な Pi 表層構文はありません"}
 `Π` は依存関数型に対するカーネル側の名称であり、ユーザーコードに記述するものではありません。`type ReplicateOf<T> is Pi (n: Int) . [T; n];` はパースエラーになり、パーサは `.` の位置で停止します。上記の 2 つの形式のいずれかで依存関数自体を記述し、エラボレーションに任せてください。
 
 以下で説明する暗黙バインダの表記も同様です。`Pi { k: K } (m: Map<K, V>) . Maybe<V>` もパースできません。暗黙パラメータは関数自身のジェネリックパラメータに記述します。`verum-source-pi-id/1` でエラボレートされる定理シグネチャでは、高階の依存法則仮定をメタ専用のランク 2 関数型 `fn<i: meta X>() -> E(...)` として記述し、明示的な項適用 `law(j)` で具体化することもでき、ネイティブリプレイでは `forall i: X. ...` と一致します。

@@ -4,7 +4,7 @@ title: Doğrulanmış bir HTTP/3 servisi geliştirme
 description: Uçtan uca kılavuz — saf Verum Weft ve HTTP/3 yığını üzerinde TLS 1.3 sertifika kurulumu, QUIC sunucu bağlama, istek işleme, akış ve gözlemlenebilirlik.
 locale: "tr"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "5e180f12de141df9"
+canonicalSha256: "d56a3b2f15c8f805"
 slug: "/tr/docs/tutorials/h3-service"
 ---
 
@@ -203,7 +203,7 @@ async fn handle_subscribe(body: List<Byte>) -> H3Response {
 
 ## 6. Akışlı yanıtlar {#6-streaming-responses}
 
-:::caution{title="Tamponlanmış `H3Handler.serve` ve akışlı `H3StreamingResponse`"}
+:::caution{title="Tamponlanmış H3Handler.serve ve akışlı H3StreamingResponse"}
 `H3Handler.serve`, tam gövdesini `List<Byte>` olarak sahiplenen tamponlanmış
 bir `H3Response` döndürür. Server-Sent Events veya büyük indirmeler gibi
 uzun ömürlü ya da parçalı gövdeler `core.net.h3.streaming` modülündeki

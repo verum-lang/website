@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint es estable; hex, base64, base32, json_pointer y cbor tienen cobertura de regresión; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem y der siguen sin verificar."
 locale: "es"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/es/docs/stdlib/encoding"
 ---
 

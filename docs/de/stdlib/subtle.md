@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time ist stable und core-tests/security/util/constant_time verfügt über partielle Interpreter- und native Abdeckung; zeroize bleibt in core-tests/security/util/zeroize unverified (wobei die Beibehaltung von flüchtigem memset auf Codegen-Ebene abgesichert ist)."
 locale: "de"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "47d0aafdf0cd6625"
+canonicalSha256: "57a502dae98d039c"
 slug: "/de/docs/stdlib/subtle"
 ---
 
@@ -114,7 +114,7 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Gibt sofort `false` zurück; die UTF-8-Byte-Länge wird als öffentlich behandelt |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Vergleicht Längen sofort (`-1`, wenn `a.len() < b.len()`, sonst `1`) |
 
-:::warning{title="Aktuelle Codegen-Grenze für `@verify(constant_time)`"}
+:::warning{title="Aktuelle Codegen-Grenze für @verify(constant_time)"}
 Alle drei Funktionen tragen im Quellcode `@verify(constant_time)`, um die
 Absicht zu dokumentieren, und verwenden reine Verum-Bitmasken-Algorithmen, die
 geheimnisabhängige Verzweigungen auf Quellebene vermeiden. **Eine automatische

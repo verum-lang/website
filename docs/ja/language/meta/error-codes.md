@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: メタ診断コード
-description: "メタシステムのエラーコード（`M0xx`–`M6xx`）、式位置のメタ関数エラー（`E0410`、`E0441`–`E0446`）、属性警告（`W0400`–`W0403`）、ステージ警告（`W1000`–`W1002`）、およびメタリンタの助言の完全リファレンス。"
+description: "メタシステムのエラーコード（M0xx–M6xx）、式位置のメタ関数エラー（E0410、E0441–E0446）、属性警告（W0400–W0403）、ステージ警告（W1000–W1002）、およびメタリンタの助言の完全リファレンス。"
 locale: "ja"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "a43a6c0e2b1c6031"
+canonicalSha256: "7c298ecdcb438e61"
 slug: "/ja/docs/language/meta/error-codes"
 ---
 

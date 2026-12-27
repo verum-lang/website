@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time은 stable 상태이고 core-tests/security/util/constant_time은 부분적인 인터프리터 및 네이티브 커버리지를 보유하며, zeroize는 core-tests/security/util/zeroize에서 unverified 상태로 남아 있습니다(휘발성 memset 보존은 코드 생성 수준에서 고정됨)."
 locale: "ko"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "47d0aafdf0cd6625"
+canonicalSha256: "57a502dae98d039c"
 slug: "/ko/docs/stdlib/subtle"
 ---
 
@@ -106,7 +106,7 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | 즉시 `false` 반환; UTF-8 바이트 길이는 공개 정보로 취급됨 |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | 길이를 즉시 비교함 (`a.len() < b.len()`이면 `-1`, 아니면 `1`) |
 
-:::warning{title="현재 `@verify(constant_time)`의 코드 생성 경계"}
+:::warning{title="현재 @verify(constant_time)의 코드 생성 경계"}
 세 함수 모두 의도를 문서화하기 위해 소스에 `@verify(constant_time)`을 지니며,
 소스 수준에서 비밀 의존적 분기를 피하는 순수 Verum 비트 마스크 알고리즘을 사용합니다.
 **상수 시간 기계어 로어링(lowering)에 대한 자동 컴파일러/코드 생성 검증은 아직

@@ -4,7 +4,7 @@ title: Intrinsic-, Value-Copy- & ABI-Verträge
 description: Compiler- und Laufzeitinvarianten für VBC-Intrinsic-Dispatch, zurückgegebene Referenzen, Value-Copying, FFI-Bytepuffer, Cross-Target-Lowering und beschränkte Stack-Traversierung.
 locale: "de"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "9afd7d6e55d00801"
+canonicalSha256: "709debf5b0b80fb1"
 slug: "/de/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -192,7 +192,7 @@ Da die Syntax allein den für eine Ausleihe erzeugten VBC-Opcode nicht eindeutig
 | `&mut self.items[i]` (schreibbar) | `CbgrExtended::RefListElement` (`0x0B`, Zugriff `2`) | Geprüfte schreibbare Elementreferenz | Speicher-**ADDRESS** + physische Elementbreite |
 | `unsafe { &*p.offset(i) }` | `MemExtended::DerefValue` (`0x1E`) | Vorab geladener Element-**VALUE** | Speicher-**ADDRESS** |
 
-:::note{title="Warum sich `DerefValue` zwischen den Stufen unterscheidet"}
+:::note{title="Warum sich DerefValue zwischen den Stufen unterscheidet"}
 `DerefValue` (`0x1E`) besagt, dass ein unveränderlicher Rohzeiger einen einzelnen Verum-`Value`-Slot adressiert (kein Inline-Array mit C-Layout-Records). Auf Stufe 0 kann generisches `Deref` eine integer-getaggte Adresse nicht von einem Integer-Wert unterscheiden, sodass `DerefValue` den Load bereits beim Produzenten durchführt. Auf Stufe 1 lädt `Deref` bereits über eine Rohadresse, sodass `DerefValue` die Adresse beibehält und eine doppelte Dereferenzierung vermeidet. Veränderliche Ausleihen (`&mut *p`) behalten auf beiden Stufen stets ihre Adresse, damit Schreibvorgänge den Backing-Speicher erreichen.
 :::
 
@@ -382,7 +382,7 @@ Das Lesen von Byte `0` liefert unter macOS `sin_len` (`16`), nicht `AF_INET`; pl
 
 Jede plattformspezifische Entscheidung bei der LLVM-IR-Emission — Syscall-Nummern, `sockaddr`-Layouts, Socket-Optionskonstanten, `errno`-Zugriffsfunktionen, Futex-Primitives und Heap-Untergrenzen für Zeigerplausibilität — **muss das Target-Triple des LLVM-Moduls prüfen**, niemals Host-Rust-Gates wie `#[cfg(target_os = "...")]` oder `#[cfg(target_arch = "...")]`.
 
-:::warning{title="Host-`#[cfg]`-Gates brechen die Cross-Kompilierung"}
+:::warning{title="Host-#[cfg]-Gates brechen die Cross-Kompilierung"}
 Host-`#[cfg(target_os = "...")]` bindet beim Kompilieren von `verum_codegen` selbst, nicht beim Lowering eines Benutzerprogramms. Ein macOS-Compiler mit Ziel Linux aarch64 würde Darwin-`libSystem`-Aufrufe und Darwin-`CLOCK_MONOTONIC`-Konstanten statt Linux-`svc #0`-Syscalls (`SYS_clock_gettime = 113` auf aarch64 vs. `228` auf x86_64) emittieren; ein Linux-Compiler mit Ziel Darwin würde rohe Linux-Kernel-Traps in eine Mach-O-Binärdatei emittieren.
 :::
 

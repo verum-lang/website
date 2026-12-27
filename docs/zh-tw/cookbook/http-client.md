@@ -3,13 +3,13 @@ title: HTTP 用戶端
 description: 使用 Http1Client、TLS、標頭與重試機制發送具備型別的 GET/POST 請求。
 locale: "zh-tw"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "358a77e28c90cf83"
+canonicalSha256: "27f85d3033e90c66"
 slug: "/zh-tw/docs/cookbook/http-client"
 ---
 
 # HTTP 用戶端 {#http-client}
 
-:::info{title="已隨附的 HTTP/1.1 用戶端與可替換的 `HttpClient` 接合點"}
+:::info{title="已隨附的 HTTP/1.1 用戶端與可替換的 HttpClient 接合點"}
 `core.net.http` 定義了 HTTP 的核心詞彙——`Request`、`Response`、`Headers`、`Method`、`StatusCode`、`Version`、`HttpUrl`、`Cookie`、`ClientConfig`、`HttpPoolConfig`、`HttpError`——以及用戶端協定：
 
 ```verum

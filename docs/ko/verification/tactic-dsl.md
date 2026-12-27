@@ -4,7 +4,7 @@ title: "전술 DSL"
 description: "Verum 문서: 전술 DSL."
 locale: "ko"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "1fa84ee4e1c4b2ea"
+canonicalSha256: "a35a5634bcca1431"
 slug: "/ko/docs/verification/tactic-dsl"
 ---
 
@@ -208,7 +208,7 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle`은 등록된 메타 함수가 아닙니다"}
+:::warning{title="@llm_oracle은 등록된 메타 함수가 아닙니다"}
 `@llm_oracle`은 `verum_ast::meta_fn::REGISTRY`에 등록되어 있지 않습니다. 일반
 표현식 위치에서 알 수 없는 `@name(...)`을 호출하면
 `error<E0410>: unknown meta-function`으로 거부됩니다. `tactic` 본문 내부는

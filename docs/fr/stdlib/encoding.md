@@ -6,7 +6,7 @@ status: partial
 status_detail: "varint est stable ; hex, base64, base32, json_pointer et cbor disposent d'une couverture de régression ; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem et der restent non vérifiés."
 locale: "fr"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/fr/docs/stdlib/encoding"
 ---
 
@@ -690,7 +690,7 @@ plus de deux caractères `=`, `A===` ou des bits finaux non nuls) signale
 
 ## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
 
-:::note{title="API sur tranches d'octets (`&[Byte]` / `List<Byte>`)"}
+:::note{title="API sur tranches d'octets (&[Byte] / List<Byte>)"}
 Contrairement à `core.encoding.base64` et `core.encoding.hex` — qui encodent
 vers `Text` et décodent depuis `&Text` — **`core.encoding.base32` et
 `core.encoding.base58` opèrent sur `&[Byte]` et retournent `List<Byte>`**.

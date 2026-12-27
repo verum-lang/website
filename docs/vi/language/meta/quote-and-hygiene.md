@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: "Quote, nối ghép và tính vệ sinh"
-description: "Ngôn ngữ mẫu `quote { ... }`, các dạng nối ghép, `QuoteBuilder` và mô hình vệ sinh tập hợp phạm vi (sets-of-scopes hygiene)."
+description: "Ngôn ngữ mẫu quote { ... }, các dạng nối ghép, QuoteBuilder và mô hình vệ sinh tập hợp phạm vi (sets-of-scopes hygiene)."
 locale: "vi"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/vi/docs/language/meta/quote-and-hygiene"
 ---
 

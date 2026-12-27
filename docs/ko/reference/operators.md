@@ -4,7 +4,7 @@ title: 연산자
 description: 전체 연산자 표 — 우선순위, 결합 방향, 오버로드 프로토콜.
 locale: "ko"
 canonicalId: "reference/operators"
-canonicalSha256: "401c915f3074a7ea"
+canonicalSha256: "907d1288d617d208"
 slug: "/ko/docs/reference/operators"
 ---
 
@@ -163,7 +163,7 @@ if x is not None             { use(x); }             // 부정
 
 `is`는 `==`/`<`/`>`와 같은 우선순위(수준 11)를 가집니다. 이는 패턴 **검사**이며, 패턴이 도입한 바인딩은 접근 가능한 검사 표현식 바깥쪽 스코프에서 유효합니다.
 
-:::note{title="`is`는 가드를 받지 않으며, 타입 검사는 패턴입니다"}
+:::note{title="is는 가드를 받지 않으며, 타입 검사는 패턴입니다"}
 
 **패턴 뒤에 가드를 붙이면 파싱 오류가 발생합니다.** `is P if cond` 형태는 존재하지 않으며, 가드된 패턴 검사는 가드 분기가 포함된 `match`로 작성해야 합니다.
 

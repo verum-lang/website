@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentazione di Verum: Verum.toml."
 locale: "it"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/it/docs/reference/verum-toml"
 ---
 
@@ -143,7 +143,7 @@ codegen_units     = 16               # prospettico
 panic             = "unwind"         # prospettico (unwind | abort)
 ```
 
-:::note{title="Campi `[build]` attivi rispetto a quelli prospettici"}
+:::note{title="Campi [build] attivi rispetto a quelli prospettici"}
 Solo `windows_subsystem` e `strict_codegen` sotto `[build]` sono collegati
 alla pipeline di build. I restanti campi (`target`, `opt_level`, `incremental`,
 `lto`, `codegen_units` e `panic`) vengono analizzati e validati dal caricatore
@@ -283,7 +283,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="Campi `[verify]` prospettici"}
+:::note{title="Campi [verify] prospettici"}
 `[verify.modules."<path>"]` e `[verify].fail_on_divergence` vengono
 analizzati e validati dal caricatore del manifesto (emettendo una traccia
 di debug quando sono impostati), ma non sono ancora collegati alla pipeline
@@ -701,7 +701,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # non ancora collegato
 linker  = "clang"                               # non ancora collegato
 ```
 
-:::warning{title="Sezioni prospettiche: `[optimization]`, `[lto]`, `[pgo]` e `[cross_compile]`"}
+:::warning{title="Sezioni prospettiche: [optimization], [lto], [pgo] e [cross_compile]"}
 Il caricatore del manifesto analizza e valida `[optimization]`, `[lto]`,
 `[pgo]` e `[cross_compile]` (registrando una diagnostica quando sono presenti
 valori non predefiniti), ma nessuna di queste quattro sezioni alimenta

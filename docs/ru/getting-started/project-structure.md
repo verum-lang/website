@@ -4,7 +4,7 @@ title: Структура проекта
 description: Устройство проекта Verum — файлы, модули, видимость и рабочие пространства.
 locale: "ru"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "b051493b6be49644"
+canonicalSha256: "3a2a55f2dac44838"
 slug: "/ru/docs/getting-started/project-structure"
 ---
 
@@ -236,7 +236,7 @@ fn main() {
 | `self` | Текущий модуль |
 | `super` | Родительский модуль |
 
-:::note{title="`crate` пока тоже принимается парсером"}
+:::note{title="crate пока тоже принимается парсером"}
 `crate` преобразуется лексером в тот же токен, что и `cog`, поэтому `crate.types.User` и
 `public(crate)` принимаются. Каноническое имя — `cog`: именно так
 называется эта единица, именно его выводят диагностики и именно его задаёт

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time 为 stable，且 core-tests/security/util/constant_time 具有部分（partial）解释器与原生覆盖率；zeroize 在 core-tests/security/util/zeroize 中仍处于未验证状态（但在代码生成层面已固定 volatile-memset 保留行为）。"
 locale: "zh"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "47d0aafdf0cd6625"
+canonicalSha256: "57a502dae98d039c"
 slug: "/zh/docs/stdlib/subtle"
 ---
 
@@ -89,7 +89,7 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | 立即返回 `false`；UTF-8 字节长度视为公开信息 |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int`（`-1`、`0`、`1`） | 立即比较长度（若 `a.len() < b.len()` 则返回 `-1`，否则返回 `1`） |
 
-:::warning{title="`@verify(constant_time)` 的当前代码生成边界"}
+:::warning{title="@verify(constant_time) 的当前代码生成边界"}
 这三个函数在源码中均带有 `@verify(constant_time)` 以表明设计意图，并采用在源码级避免依赖秘密分支的纯 Verum 位掩码算法。**编译器/代码生成层面对常量时间机器码降级的自动验证尚未强制启用**：LLVM 优化遍目前尚未受 `@verify(constant_time)` 门控或自动审计以证明没有任何目标指令引入了依赖秘密数据的分支。在硬件级时序保证至关重要的场景中，请针对你的目标平台与优化级别检查生成的目标汇编代码。
 :::
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint 為穩定狀態；hex、base64、base32、json_pointer 與 cbor 具備迴歸測試涵蓋；json、jsonb、value、jcs、json_patch、bson、msgpack、base58、pem 與 der 仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/zh-tw/docs/stdlib/encoding"
 ---
 
@@ -594,7 +594,7 @@ public fn decode_url_no_pad(input: &Text) -> Result<List<Byte>, Base64Error>;
 
 ## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
 
-:::note{title="位元組切片 API（`&[Byte]` / `List<Byte>`）"}
+:::note{title="位元組切片 API（&[Byte] / List<Byte>）"}
 不同於編碼為 `Text` 並從 `&Text` 解碼的 `core.encoding.base64` 與 `core.encoding.hex`，**`core.encoding.base32` 與 `core.encoding.base58` 操作於 `&[Byte]` 並回傳 `List<Byte>`**。與 `Text` 互通時，請使用 `.as_bytes()` 或 `Text.from_utf8(...)` 轉換。
 :::
 

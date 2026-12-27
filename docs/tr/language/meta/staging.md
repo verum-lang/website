@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "Çok Aşamalı Alıntılama"
-description: "Verum'da N seviyeli aşamalı metaprogramlama — `meta(N)`, `quote(M)`, aşamalar arası `lift`, `$(stage N){ ... }` ve `$$` kaçışları."
+description: "Verum'da N seviyeli aşamalı metaprogramlama — meta(N), quote(M), aşamalar arası lift, $(stage N){ ... } ve $$ kaçışları."
 locale: "tr"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/tr/docs/language/meta/staging"
 ---
 

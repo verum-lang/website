@@ -4,7 +4,7 @@ title: Syntaxe
 description: "La surface lexicale et syntaxique complète de Verum."
 locale: "fr"
 canonicalId: "language/syntax"
-canonicalSha256: "4a486258e0f74b73"
+canonicalSha256: "e98fbb7901bdc773"
 slug: "/fr/docs/language/syntax"
 ---
 
@@ -231,7 +231,7 @@ Les nombres sont alignés à droite par défaut ; `<`, `>` et `^` remplacent
 cet alignement. La précision et la largeur se composent
 (`f"{3.14159:8.2}"` → `    3.14`).
 
-:::note{title="`{:e}` est accepté et ignoré"}
+:::note{title="{:e} est accepté et ignoré"}
 `f"{31415.9:e}"` affiche `31415.9`, et non `3.14159e4` — le spécificateur
 est analysé puis ignoré plutôt que rejeté, si bien qu’un programme
 demandant une notation scientifique reçoit une sortie décimale ordinaire

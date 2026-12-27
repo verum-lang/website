@@ -3,7 +3,7 @@ title: Внутрішня змінюваність
 description: Зміна даних через незмінне посилання — Cell, RefCell, OnceCell, LazyCell, Atomics, Mutex, RwLock, OnceLock.
 locale: "uk"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "d351fc37a8d32e84"
+canonicalSha256: "cc8054ff6ce213c4"
 slug: "/uk/docs/cookbook/interior-mutability"
 ---
 
@@ -304,7 +304,7 @@ implement SettingsStore {
 
 ## Заміна цілих значень — стан із переважанням читання {#swapping-whole-values-read-heavy-state}
 
-:::caution{title="`AtomicArc<T>` не існує"}
+:::caution{title="AtomicArc<T> не існує"}
 `core.sync.atomic` надає `AtomicBool`, `AtomicInt`, `AtomicU8`,
 `AtomicU16`, `AtomicU32`, `AtomicU64` та `AtomicPtr<T>` — скалярні
 комірки та сирий вказівник. Спільного вказівника з атомарною заміною немає,

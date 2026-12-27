@@ -4,7 +4,7 @@ title: タグ付きリテラル
 description: "ドメイン型付きリテラル — sql#、json#、rx#、url#、d#、sh# など。"
 locale: "ja"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/ja/docs/language/tagged-literals"
 ---
 
@@ -123,7 +123,7 @@ jpath#"..."    → JsonPath        // 別名: jsonpath#
 
 `LiteralRegistry` には `rx#` と `regex#` 向けのコンパイル時正規表現バリデータが含まれています（`MacroExpansionPhase` で実行されます）。デフォルトの CLI パイプラインでは、`rx#"..."` はパターンを検証したり実行時 `Regex` 値へコンパイルしたりすることなく `Regex` 型を割り当てます — `Regex.new(...)` を使って実行可能なパターンを構築する方法については、[クックブック → 正規表現](/ja/docs/cookbook/regex) および [`text/regex`](/ja/docs/stdlib/text) を参照してください。
 
-:::danger{title="公称タグ型と `core/` 内の具象宣言の対応状況"}
+:::danger{title="公称タグ型と core/ 内の具象宣言の対応状況"}
 
 `verum_types` が割り当てるいくつかのタグ型は、`core/` に対応する具象の `type` 宣言を持たない記号的な公称名です。
 

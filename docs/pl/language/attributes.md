@@ -1,10 +1,10 @@
 ---
 sidebar_position: 18
 title: Atrybuty
-description: "Adnotacje czasu kompilacji `@name` w Verum: derywacje, układ pamięci, weryfikacja, FFI, optymalizacja, testy i kompilacja warunkowa."
+description: "Adnotacje czasu kompilacji @name w Verum: derywacje, układ pamięci, weryfikacja, FFI, optymalizacja, testy i kompilacja warunkowa."
 locale: "pl"
 canonicalId: "language/attributes"
-canonicalSha256: "09442f5a6bb944e1"
+canonicalSha256: "ffc3615fe14f30cd"
 slug: "/pl/docs/language/attributes"
 ---
 

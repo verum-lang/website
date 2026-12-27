@@ -4,7 +4,7 @@ title: Konfigurasi Lint
 description: "Dokumentasi Verum: Konfigurasi Lint."
 locale: "id"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "0093222e327d0ad4"
+canonicalSha256: "574fc8375c19eaf0"
 slug: "/id/docs/reference/lint-configuration"
 ---
 
@@ -258,7 +258,7 @@ disallow_post_hoc_refinement      = false
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
 
-:::note{title="Status atribut `@cap(...)` yang berorientasi masa depan"}
+:::note{title="Status atribut @cap(...) yang berorientasi masa depan"}
 Kunci skema `[lint.capability_policy]` di bawah ini diurai di `verum.toml`,
 tetapi `@cap(...)` belum terdaftar di validator atribut kompilator
 (menggunakan `@cap(...)` saat ini memancarkan `W0400`; lihat

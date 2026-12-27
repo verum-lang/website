@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -1138,7 +1138,7 @@ Alle Befehle, die Code kompilieren oder prüfen (`build`, `run`, `check`,
 `config show`, `config validate`), akzeptieren denselben Satz an
 Überschreibungen von Sprachfeatures:
 
-:::caution{title="`verum verify` gehört nicht dazu"}
+:::caution{title="verum verify gehört nicht dazu"}
 `verum verify` akzeptiert die Kompilierungs-Feature-Überschreibungs-Flags nicht —
 `verum verify --tier interpret file.vr` beendet mit `error: unexpected
 argument '--tier' found`. Es besitzt stattdessen eine eigene Verifikationsachse

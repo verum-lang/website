@@ -5,7 +5,7 @@ description: "ATS-V 的 CVE 侧：带有 K/V/E 阈值的 Purpose 声明、ShapeD
 slug: "/zh/docs/architecture-types/primitives/cve"
 locale: "zh"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "8b5f0c676236ff6e"
+canonicalSha256: "3b0ef8b345b9697b"
 ---
 
 # CVE——构造性 / 可验证 / 可执行原语 {#cve-constructive-verifiable-executable-primitives}

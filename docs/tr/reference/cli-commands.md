@@ -4,7 +4,7 @@ title: CLI Komutları
 description: "Verum dokümantasyonu: CLI Komutları."
 locale: "tr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/tr/docs/reference/cli-commands"
 ---
 
@@ -868,7 +868,7 @@ Ayrıntılı çıktı gömülü Git revizyonunu ve kirli (dirty) durumunu, Unix 
 
 Kod derleyen veya denetleyen tüm komutlar (`build`, `run`, `check`, `test`, `bench`, `fmt`, `lint`, `doc`, `repl`, `dap`, `lsp`, `config show`, `config validate`) aynı dil özelliği geçersiz kılma kümesini kabul eder:
 
-:::caution{title="`verum verify` bunlardan biri değildir"}
+:::caution{title="verum verify bunlardan biri değildir"}
 `verum verify` derleme özelliği geçersiz kılma bayraklarını kabul etmez —
 `verum verify --tier interpret file.vr` komutu `error: unexpected
 argument '--tier' found` hatasıyla çıkar. Bunun yerine kendi doğrulama eksenini taşır (`--mode`, `--solver`, `--timeout`, `--budget`); bkz.

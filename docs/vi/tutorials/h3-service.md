@@ -4,7 +4,7 @@ title: Xây dựng dịch vụ HTTP/3 đã kiểm chứng
 description: Hướng dẫn đầu-cuối — thiết lập chứng chỉ TLS 1.3, gắn kết máy chủ QUIC, xử lý yêu cầu, phát luồng và khả năng quan sát — trên ngăn xếp Weft và HTTP/3 thuần Verum.
 locale: "vi"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "5e180f12de141df9"
+canonicalSha256: "d56a3b2f15c8f805"
 slug: "/vi/docs/tutorials/h3-service"
 ---
 
@@ -200,7 +200,7 @@ async fn handle_subscribe(body: List<Byte>) -> H3Response {
 
 ## 6. Phản hồi phát luồng {#6-streaming-responses}
 
-:::caution{title="`H3Handler.serve` có bộ đệm so với `H3StreamingResponse` phát luồng"}
+:::caution{title="H3Handler.serve có bộ đệm so với H3StreamingResponse phát luồng"}
 `H3Handler.serve` trả về một `H3Response` có bộ đệm, vốn sở hữu toàn bộ
 thân phản hồi dưới dạng `List<Byte>`. Các thân phản hồi sống lâu hoặc phân khối — như Server-Sent
 Events hoặc các tệp tải xuống lớn — sử dụng `H3StreamingResponse`, `H3StreamWriter`

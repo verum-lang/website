@@ -4,7 +4,7 @@ title: Configuração de lint
 description: "Documentação do Verum: Configuração de lint."
 locale: "pt-br"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "0093222e327d0ad4"
+canonicalSha256: "574fc8375c19eaf0"
 slug: "/pt-br/docs/reference/lint-configuration"
 ---
 
@@ -260,7 +260,7 @@ disallow_post_hoc_refinement      = false
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
 
-:::note{title="Status prospectivo do atributo `@cap(...)`"}
+:::note{title="Status prospectivo do atributo @cap(...)"}
 As chaves de esquema de `[lint.capability_policy]` abaixo são analisadas em
 `verum.toml`, mas `@cap(...)` ainda não está registrado no validador de atributos
 do compilador (usar `@cap(...)` atualmente emite `W0400`; veja

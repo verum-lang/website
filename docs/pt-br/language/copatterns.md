@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: Copadrões e Coindução
-description: "Estruturas de dados infinitas via observações — `cofix`, corpos de copadrão e produtividade."
+description: "Estruturas de dados infinitas via observações — cofix, corpos de copadrão e produtividade."
 locale: "pt-br"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/pt-br/docs/language/copatterns"
 ---
 

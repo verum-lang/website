@@ -4,7 +4,7 @@ title: Контракты
 description: "Документация Verum: контракты."
 locale: "ru"
 canonicalId: "verification/contracts"
-canonicalSha256: "30751f1fcc5a96af"
+canonicalSha256: "dece2e71185d6078"
 slug: "/ru/docs/verification/contracts"
 ---
 
@@ -14,7 +14,7 @@ slug: "/ru/docs/verification/contracts"
 функциям и циклам. Они служат мостом между «я думаю, что это выполняется»
 и «компилятор доказал, что это выполняется».
 
-:::note{title="`verum check` не запускает проход SMT-обязательств"}
+:::note{title="verum check не запускает проход SMT-обязательств"}
 `verum check` выполняет проверку типов и для всего, что не удаётся
 разрешить статически, откатывается к проверке во время выполнения — он не
 вызывает решатель, поэтому не может сообщить ни о каком нарушении контракта.

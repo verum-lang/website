@@ -4,7 +4,7 @@ title: Contratos de intrínsecos, copia de valores y ABI
 description: Invariantes del compilador y del entorno de ejecución que rigen el despacho de intrínsecos VBC, referencias devueltas, copia de valores, búferes de bytes FFI, descenso multiobjetivo y recorrido de pila acotado.
 locale: "es"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "9afd7d6e55d00801"
+canonicalSha256: "709debf5b0b80fb1"
 slug: "/es/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -192,7 +192,7 @@ Dado que la sintaxis por sí sola no determina de forma única el código de ope
 | `&mut self.items[i]` (escribible) | `CbgrExtended::RefListElement` (`0x0B`, acceso `2`) | Referencia escribible comprobada a elemento | **DIRECCIÓN** de almacenamiento + ancho físico del elemento |
 | `unsafe { &*p.offset(i) }` | `MemExtended::DerefValue` (`0x1E`) | **VALOR** de elemento precargado | **DIRECCIÓN** de almacenamiento |
 
-:::note{title="Por qué `DerefValue` difiere entre niveles"}
+:::note{title="Por qué DerefValue difiere entre niveles"}
 `DerefValue` (`0x1E`) indica que un puntero sin procesar inmutable direcciona una única ranura `Value` de Verum (no un arreglo en línea de registros con disposición de C). En el Nivel 0, un `Deref` genérico no puede distinguir una dirección etiquetada como entero de un valor entero, por lo que `DerefValue` realiza la carga en el productor. En el Nivel 1, `Deref` ya carga a través de una dirección sin procesar, por lo que `DerefValue` conserva la dirección y evita una doble desreferenciación. Los préstamos mutables (`&mut *p`) siempre conservan su dirección en ambos niveles para que las escrituras alcancen el almacenamiento de respaldo.
 :::
 
@@ -382,7 +382,7 @@ Leer el byte `0` en macOS devuelve `sin_len` (`16`), no `AF_INET`; las ramas `@c
 
 Toda decisión por plataforma en la emisión de LLVM IR — números de llamada al sistema, disposiciones `sockaddr`, constantes de opciones de socket, descriptores de acceso a `errno`, primitivas futex y pisos de montículo para plausibilidad de punteros — **debe inspeccionar la terna objetivo del módulo LLVM**, nunca directivas de compilación `#[cfg(target_os = "...")]` o `#[cfg(target_arch = "...")]` del Rust anfitrión.
 
-:::warning{title="Las directivas `#[cfg]` del anfitrión rompen la compilación cruzada"}
+:::warning{title="Las directivas #[cfg] del anfitrión rompen la compilación cruzada"}
 El `#[cfg(target_os = "...")]` del anfitrión se vincula cuando se compila el propio `verum_codegen`, no cuando se desciende el programa de un usuario. Un compilador en macOS que apunte a Linux aarch64 emitiría llamadas a `libSystem` de Darwin y constantes `CLOCK_MONOTONIC` de Darwin en lugar de llamadas al sistema `svc #0` de Linux (`SYS_clock_gettime = 113` en aarch64 frente a `228` en x86_64); un compilador en Linux que apunte a Darwin emitiría trampas crudas del núcleo Linux dentro de un binario Mach-O.
 :::
 

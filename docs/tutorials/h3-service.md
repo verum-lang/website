@@ -196,7 +196,7 @@ async fn handle_subscribe(body: List<Byte>) -> H3Response {
 
 ## 6. Streaming responses
 
-:::caution{title="Buffered `H3Handler.serve` vs streaming `H3StreamingResponse`"}
+:::caution{title="Buffered H3Handler.serve vs streaming H3StreamingResponse"}
 `H3Handler.serve` returns a buffered `H3Response`, which owns its full
 body as `List<Byte>`. Long-lived or chunked bodies — such as Server-Sent
 Events or large downloads — use `H3StreamingResponse`, `H3StreamWriter`,

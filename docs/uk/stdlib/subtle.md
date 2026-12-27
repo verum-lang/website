@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time має статус stable, а core-tests/security/util/constant_time має часткове (partial) покриття в інтерпретаторі та нативному виконанні; zeroize залишається неверифікованим (unverified) у core-tests/security/util/zeroize (при цьому збереження волатильного memset зафіксовано на рівні кодогенерації)."
 locale: "uk"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "47d0aafdf0cd6625"
+canonicalSha256: "57a502dae98d039c"
 slug: "/uk/docs/stdlib/subtle"
 ---
 
@@ -110,7 +110,7 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Негайно повертає `false`; байтова довжина UTF-8 вважається публічною |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Негайно порівнює довжини (`-1`, якщо `a.len() < b.len()`, `1` інакше) |
 
-:::warning{title="Поточна межа кодогенерації для `@verify(constant_time)`"}
+:::warning{title="Поточна межа кодогенерації для @verify(constant_time)"}
 Усі три функції несуть `@verify(constant_time)` у вихідному коді для документування
 наміру та використовують бітово-маскові алгоритми чистою мовою Verum, що уникають
 розгалужень, залежних від секретів, на рівні вихідного коду. **Автоматична

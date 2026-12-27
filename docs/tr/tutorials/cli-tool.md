@@ -4,7 +4,7 @@ title: Tür güvenli bir CLI aracı geliştirme
 description: Komut satırı argümanlarını ayrıştırın, dosyaları okuyun, çıktıyı biçimlendirin, testler ve bir performans ölçütü ekleyin.
 locale: "tr"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/tr/docs/tutorials/cli-tool"
 ---
 
@@ -157,7 +157,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Ana dosya {#5-main}
 
-:::note{title="`env.args()` çağrısı `core.base.env` modülünü bağlamayı gerektirir"}
+:::note{title="env.args() çağrısı core.base.env modülünü bağlamayı gerektirir"}
 `core.base.env` modülü, komut satırı argümanlarını okumanın standart yolu olan
 `args() -> List<Text>` işlevini bildirir. `mount core.base.env;` olmadan
 yalın `env`, `core/meta/contexts.vr` içindeki prelude tarafından görülen

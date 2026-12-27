@@ -10,10 +10,10 @@ status_defects:
   - area: "ký tự (char)"
     summary: "Hai bài kiểm thử thăm dò được giữ lại cho một phép so sánh ASCII không phân biệt hoa thường và một phép phân loại danh mục chung (general-category)."
   - area: "số học (numeric)"
-    summary: "`decimal` là mô-đun yếu nhất trong cây mã nguồn — phép phủ định dấu trên một receiver kiểu số nguyên không điều phối (dispatch) được, và các lỗi phía sau đều bắt nguồn từ đó. `bigint` đã hoàn chỉnh."
+    summary: "decimal là mô-đun yếu nhất trong cây mã nguồn — phép phủ định dấu trên một receiver kiểu số nguyên không điều phối (dispatch) được, và các lỗi phía sau đều bắt nguồn từ đó. bigint đã hoàn chỉnh."
 locale: "vi"
 canonicalId: "stdlib/text"
-canonicalSha256: "1a3f413f49cb0055"
+canonicalSha256: "7869f8849c9e2082"
 slug: "/vi/docs/stdlib/text"
 ---
 
@@ -183,7 +183,7 @@ s.to_chars()     -> List<Char>     // phím tắt thu thập thành danh sách, 
 
 Danh sách chứa một phần tử cho mỗi giá trị vô hướng Unicode, theo đúng thứ tự nguồn. Ví dụ, `"Aλ🙂".to_chars()` trả về `['A', 'λ', '🙂']`. Văn bản rỗng tạo ra một danh sách rỗng.
 
-:::danger{title="`matches` và `match_indices` trả về RỖNG ở Tầng 0"}
+:::danger{title="matches và match_indices trả về RỖNG ở Tầng 0"}
 Đã kiểm tra, và đây là một kết quả sai thay vì gây sập chương trình:
 
 ```verum

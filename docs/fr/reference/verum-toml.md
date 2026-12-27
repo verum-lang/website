@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentation Verum : Verum.toml."
 locale: "fr"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/fr/docs/reference/verum-toml"
 ---
 
@@ -121,7 +121,7 @@ codegen_units     = 16               # prospectif
 panic             = "unwind"         # prospectif (unwind | abort)
 ```
 
-:::note{title="Champs `[build]` actifs et prospectifs"}
+:::note{title="Champs [build] actifs et prospectifs"}
 Seuls `windows_subsystem` et `strict_codegen` sous `[build]` sont câblés dans le pipeline de build. Les autres champs (`target`, `opt_level`, `incremental`, `lto`, `codegen_units` et `panic`) sont analysés et validés par le chargeur de manifeste, qui émet un diagnostic de débogage lorsqu'ils prennent une valeur autre que celle par défaut, mais n'affectent pas encore la génération de code. Utilisez `[llvm].target_triple` / `--target`, `[profile.<dev|release>].opt_level` / `--release` et `[linker].lto` / `--lto` pour un contrôle actif.
 :::
 
@@ -221,7 +221,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="Champs `[verify]` prospectifs"}
+:::note{title="Champs [verify] prospectifs"}
 `[verify.modules."<path>"]` et `[verify].fail_on_divergence` sont analysés et validés par le chargeur de manifeste (émettant une trace de débogage lorsqu'ils sont définis), mais ne sont pas encore câblés dans le pipeline de répartition de la vérification. Les profils nommés sous `[verify.profiles.<name>]`, `default_strategy`, `solver_timeout_ms`, `enable_telemetry`, `persist_stats` et `[verify.solver.*]` sont actifs.
 :::
 
@@ -583,7 +583,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # pas encore câblé
 linker  = "clang"                               # pas encore câblé
 ```
 
-:::warning{title="Sections prospectives : `[optimization]`, `[lto]`, `[pgo]` et `[cross_compile]`"}
+:::warning{title="Sections prospectives : [optimization], [lto], [pgo] et [cross_compile]"}
 Le chargeur de manifeste analyse et valide `[optimization]`, `[lto]`, `[pgo]` et `[cross_compile]` (en journalisant un diagnostic lorsque des valeurs autres que celles par défaut sont présentes), mais aucune de ces quatre sections n'alimente actuellement le pipeline de build ou d'édition de liens. Utilisez plutôt les contrôles actifs :
 
 - **Triplet cible / compilation croisée :** `[llvm].target_triple` ou `--target <TRIPLE>` (voir [Installation → Compilation croisée de programmes Verum](/fr/docs/getting-started/installation#cross-compiling-verum-programs)).

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint는 stable 상태이며, hex, base64, base32, json_pointer 및 cbor은 회귀 테스트 커버리지를 갖추고 있습니다. json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem 및 der는 아직 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/ko/docs/stdlib/encoding"
 ---
 
@@ -594,7 +594,7 @@ public fn decode_url_no_pad(input: &Text) -> Result<List<Byte>, Base64Error>;
 
 ## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
 
-:::note{title="바이트 슬라이스 API (`&[Byte]` / `List<Byte>`)"}
+:::note{title="바이트 슬라이스 API (&[Byte] / List<Byte>)"}
 `Text`로 인코딩하고 `&Text`로부터 디코딩하는 `core.encoding.base64` 및 `core.encoding.hex`와 달리, **`core.encoding.base32`와 `core.encoding.base58`은 `&[Byte]`에서 동작하며 `List<Byte>`를 반환합니다**. `Text`와 상호 운용할 때는 `.as_bytes()` 또는 `Text.from_utf8(...)`으로 변환하십시오.
 :::
 

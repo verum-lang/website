@@ -1,9 +1,9 @@
 ---
 title: "Arreglos con tipos dependientes seguros por forma"
-description: "Vectores y matrices de dimensiones fijas con comprobación de formas en tiempo de compilación junto a `DynTensor<T>` con forma en tiempo de ejecución."
+description: "Vectores y matrices de dimensiones fijas con comprobación de formas en tiempo de compilación junto a DynTensor<T> con forma en tiempo de ejecución."
 locale: "es"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/es/docs/cookbook/shape-safe"
 ---
 

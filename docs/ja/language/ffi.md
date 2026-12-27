@@ -4,7 +4,7 @@ title: FFI（外部関数インタフェース）
 description: "Verum ドキュメント: FFI（外部関数インタフェース）。"
 locale: "ja"
 canonicalId: "language/ffi"
-canonicalSha256: "9ed28380ae66931b"
+canonicalSha256: "edca422c19e46484"
 slug: "/ja/docs/language/ffi"
 ---
 
@@ -24,7 +24,7 @@ extern "C" {
 
 Verum から利用可能な C 関数を宣言します。これらの宣言はコードを生成しません — 外部シンボルのシグネチャを記述します。
 
-:::caution{title="`Text` は C 文字列ではありません"}
+:::caution{title="Text は C 文字列ではありません"}
 
 可変長引数呼び出し自体は動作します — `snprintf(buf, 32, fmt, 42)` は両方の Tier で `2` を返し `42` を書き込みます — しかし上記のフォーマット引数は C の `const char *` であり、`Text.as_ptr()` はそれを返しません。`Text` は終端文字を持たない長さプレフィックス付きのデータであるため、呼び出し先はどこかでヒープ上のゼロバイトを見つけるまで末尾を越えて読み進めてしまいます。
 

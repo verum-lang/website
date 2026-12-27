@@ -10,10 +10,10 @@ status_defects:
   - area: "znaki (char)"
     summary: "Utrzymywane są dwie sondy: dla porównania ASCII bez rozróżniania wielkości liter oraz dla jednej klasyfikacji kategorii ogólnej (GeneralCategory)."
   - area: "numeryczne (numeric)"
-    summary: "`decimal` jest najsłabszym modułem w drzewie — negacja na odbiorniku całkowitoliczbowym nie jest rozsyłana, z czego wynikają kolejne błędy w dalszej części. `bigint` jest kompletny."
+    summary: "decimal jest najsłabszym modułem w drzewie — negacja na odbiorniku całkowitoliczbowym nie jest rozsyłana, z czego wynikają kolejne błędy w dalszej części. bigint jest kompletny."
 locale: "pl"
 canonicalId: "stdlib/text"
-canonicalSha256: "1a3f413f49cb0055"
+canonicalSha256: "7869f8849c9e2082"
 slug: "/pl/docs/stdlib/text"
 ---
 
@@ -184,7 +184,7 @@ s.to_chars()     -> List<Char>     // skrót zbierający do listy, ZMATERIALIZOW
 
 Lista zawiera po jednym elemencie na każdą wartość skalarną Unicode w kolejności źródłowej. Na przykład `"Aλ🙂".to_chars()` daje `['A', 'λ', '🙂']`. Pusty tekst daje pustą listę.
 
-:::danger{title="`matches` oraz `match_indices` zwracają wartość PUSTĄ na Poziomie 0"}
+:::danger{title="matches oraz match_indices zwracają wartość PUSTĄ na Poziomie 0"}
 Sprawdzone — jest to błędny wynik, a nie awaria:
 
 ```verum

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: 元系统诊断
-description: "元系统错误码（`M0xx`–`M6xx`）、表达式位置元函数错误（`E0410`、`E0441`–`E0446`）、属性警告（`W0400`–`W0403`）、阶段警告（`W1000`–`W1002`）以及元代码检查器提示的完整参考。"
+description: "元系统错误码（M0xx–M6xx）、表达式位置元函数错误（E0410、E0441–E0446）、属性警告（W0400–W0403）、阶段警告（W1000–W1002）以及元代码检查器提示的完整参考。"
 locale: "zh"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "a43a6c0e2b1c6031"
+canonicalSha256: "7c298ecdcb438e61"
 slug: "/zh/docs/language/meta/error-codes"
 ---
 

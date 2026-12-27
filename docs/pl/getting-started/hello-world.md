@@ -4,7 +4,7 @@ title: Hello, World
 description: "Twój pierwszy program w Verum — kanoniczne print, typ uściślający oraz SMT w akcji."
 locale: "pl"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "21840992d10967d3"
+canonicalSha256: "86a1de45c5f2172e"
 slug: "/pl/docs/getting-started/hello-world"
 ---
 
@@ -286,7 +286,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 kompilacji AOT dla każdego testu. Czasy trwania zostały tu pominięte, ponieważ
 dominuje w nich ta kompilacja oraz parametry Twojej maszyny.
 
-:::note{title="Dlaczego `let result: Text` w drugim teście"}
+:::note{title="Dlaczego let result: Text w drugim teście"}
 
 `greet` zwraca typ `Greeting`, czyli uściślenie typu `Text`. Wywołanie
 `.contains` na takiej wartości przechodzi przez dyspozycję metod AOT, która

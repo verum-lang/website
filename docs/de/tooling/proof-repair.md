@@ -104,7 +104,7 @@ $ verum proof-repair --kind refine-depth \
 }
 ```
 
-:::note{title="Platzhalter-`doc_link`-URIs"}
+:::note{title="Platzhalter-doc_link-URIs"}
 Die von `DefaultRepairEngine` ausgegebenen `doc_link`-Strings (zum Beispiel
 `https://docs.verum.lang/kernel/k-refine`) sind symbolische Regelreferenz-URIs
 und keine Live-Web-URLs auf dieser Website. Eine Live-Dokumentation zu Verums

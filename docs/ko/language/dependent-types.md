@@ -4,7 +4,7 @@ title: 의존 타입
 description: "Verum 문서: 의존 타입."
 locale: "ko"
 canonicalId: "language/dependent-types"
-canonicalSha256: "093fa3fb48e8283a"
+canonicalSha256: "50ab08d944b069a3"
 slug: "/ko/docs/language/dependent-types"
 ---
 
@@ -104,7 +104,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="명시적 `Pi` 표면 문법은 없습니다"}
+:::caution{title="명시적 Pi 표면 문법은 없습니다"}
 `Π`는 의존 함수 타입을 가리키는 커널의 이름이지 사용자가 직접 작성하는 키워드가 아닙니다. `type ReplicateOf<T> is Pi (n: Int) . [T; n];`는 파싱 오류이며, 파서는 `.`에서 멈춥니다. 위의 두 형태 중 하나로 의존 함수 자체를 작성하여 정교화되도록 하십시오.
 
 아래에 설명한 암묵적 바인더 표기법에도 똑같이 적용됩니다.

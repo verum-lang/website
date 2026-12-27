@@ -1,10 +1,10 @@
 ---
 sidebar_position: 11
 title: Vérificateur différentiel Lean
-description: "Porte de concordance certificat par certificat entre le noyau de confiance de Verum et un exécutable Lean indépendant (`verum_replay_checker`). Une batterie canonique de 24 certificats est exécutée sur les deux ; les verdicts par certificat doivent concorder. Là où le rejeu tri-prouveur vérifie la forme métathéorique de l’export de sûreté, cette porte vérifie le noyau opérationnel — mêmes jugements d’acceptation et de rejet qu’une réimplémentation."
+description: "Porte de concordance certificat par certificat entre le noyau de confiance de Verum et un exécutable Lean indépendant (verum_replay_checker). Une batterie canonique de 24 certificats est exécutée sur les deux ; les verdicts par certificat doivent concorder. Là où le rejeu tri-prouveur vérifie la forme métathéorique de l’export de sûreté, cette porte vérifie le noyau opérationnel — mêmes jugements d’acceptation et de rejet qu’une réimplémentation."
 locale: "fr"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "759fc92cde047fa1"
+canonicalSha256: "e2bbec976898df23"
 slug: "/fr/docs/architecture/differential-lean-checker"
 ---
 

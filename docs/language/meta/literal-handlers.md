@@ -1,7 +1,7 @@
 ---
 sidebar_position: 8
 title: Literal Handlers
-description: Tagged literals (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), `LiteralRegistry` parsers, tagged interpolation (`${expr}`), `@tagged_literal`, and `@interpolation_handler`.
+description: Tagged literals (sql#"...", rx#"...", json#"...", sh#"..."), LiteralRegistry parsers, tagged interpolation (${expr}), @tagged_literal, and @interpolation_handler.
 ---
 
 # Literal handlers
@@ -21,7 +21,7 @@ The grammar (`grammar/verum.ebnf`) supports:
 - **Format strings and safe interpolation handlers** — built-in `f"..."` /
   `fmt"..."` and custom handlers declared with `@interpolation_handler("name")`.
 
-:::warning{title="Pipeline scope: `MacroExpansionPhase` vs default CLI"}
+:::warning{title="Pipeline scope: MacroExpansionPhase vs default CLI"}
 
 Full compile-time parsing through `LiteralRegistry::parse_literal` runs in
 `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`) when
@@ -146,7 +146,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Current dispatch for built-in and custom `@tagged_literal` handlers"}
+:::note{title="Current dispatch for built-in and custom @tagged_literal handlers"}
 
 In `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), the
 built-in tags listed above run their compile-time parsers in `LiteralRegistry`

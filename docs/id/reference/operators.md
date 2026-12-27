@@ -4,7 +4,7 @@ title: Operator
 description: Tabel operator lengkap — presedensi, asosiativitas, dan protokol overload.
 locale: "id"
 canonicalId: "reference/operators"
-canonicalSha256: "401c915f3074a7ea"
+canonicalSha256: "907d1288d617d208"
 slug: "/id/docs/reference/operators"
 ---
 
@@ -197,7 +197,7 @@ if x is not None             { use(x); }             // negasi
 **pengujian** pola; pengikatan yang diperkenalkan oleh pola memiliki cakupan di luar
 ekspresi pengujian jika dapat diakses.
 
-:::note{title="`is` tidak menerima guard, dan pengujian tipe merupakan sebuah pola"}
+:::note{title="is tidak menerima guard, dan pengujian tipe merupakan sebuah pola"}
 
 **Guard setelah pola adalah kesalahan parse.** Tidak ada `is P if cond`;
 uji pola ber-guard harus ditulis sebagai `match` dengan lengan ber-guard.

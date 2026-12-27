@@ -3,7 +3,7 @@ title: "파서 트리를 위한 아레나"
 description: "일괄 할당하고 일괄 해제합니다. 요청 범위 작업에서 객체별 CBGR을 우회합니다."
 locale: "ko"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "aa915517a771911e"
+canonicalSha256: "2c51fa176c06291a"
 slug: "/ko/docs/cookbook/arenas"
 ---
 
@@ -110,7 +110,7 @@ let rewound = arena.restore(mark);      // 스냅샷 이후 청크를 해제하�
 
 `mark` 이후에 아레나가 확장된 경우 `restore`는 청크 경계를 넘어 되감습니다. 즉, 현재 활성 청크와 그보다 새로 생성된 퇴역 청크들을 해제하고, 스냅샷의 청크를 다시 활성 상태로 만든 뒤, 범프 포인터와 `alloc_count`를 롤백합니다. `restore`는 `Bool`을 반환하며, 스냅샷이 오래된 경우(다른 아레나, 중간에 호출된 `reset()` 또는 `destroy()`, 혹은 폐기된 되감기 분기의 스냅샷) **`false`**를 반환합니다. 반환값을 버리지 말고 반드시 확인하십시오. `false` 결과는 롤백이 일어나지 않았음을 의미합니다.
 
-:::warning{title="`restore`는 `reset`보다 약합니다"}
+:::warning{title="restore는 reset보다 약합니다"}
 `restore`는 세대를 증가시키지 **않고** 되감습니다. 따라서 롤백된 구간을 가리키는 원시 참조는 주소상 무효화되고(해제된 청크는 매핑 해제됨) CBGR(권한 기반 세대 참조) 검사에서는 여전히 세대상 **유효**한 상태로 남습니다. 세대를 증가시켜 오래된 참조를 감지 가능하게 만드는 연산은 `reset()`입니다. 스냅샷 마크 바깥으로 참조가 이스케이프하지 않는 경우에만 `restore`를 사용하십시오.
 :::
 

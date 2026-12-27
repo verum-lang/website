@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: Квазицитирование, сплайсинг и гигиена
-description: 'Язык шаблонов `quote { ... }`, формы сплайсинга, `QuoteBuilder` и гигиена на основе множеств областей видимости (sets-of-scopes).'
+description: 'Язык шаблонов quote { ... }, формы сплайсинга, QuoteBuilder и гигиена на основе множеств областей видимости (sets-of-scopes).'
 locale: "ru"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/ru/docs/language/meta/quote-and-hygiene"
 ---
 

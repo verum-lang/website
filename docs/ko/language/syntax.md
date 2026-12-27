@@ -4,7 +4,7 @@ title: 구문
 description: "Verum의 전체 어휘 및 구문 표면 사양."
 locale: "ko"
 canonicalId: "language/syntax"
-canonicalSha256: "4a486258e0f74b73"
+canonicalSha256: "e98fbb7901bdc773"
 slug: "/ko/docs/language/syntax"
 ---
 
@@ -186,7 +186,7 @@ format("escaped {{ and }}")        // ≡  f"escaped {{ and }}"
 
 숫자는 기본적으로 오른쪽 정렬되며 `<`, `>`, `^`로 정렬 방식을 재정의할 수 있습니다. 정밀도와 너비는 함께 조합할 수 있습니다(`f"{3.14159:8.2}"` → `    3.14`).
 
-:::note{title="`{:e}`는 허용되지만 무시됩니다"}
+:::note{title="{:e}는 허용되지만 무시됩니다"}
 `f"{31415.9:e}"`는 `3.14159e4`가 아니라 `31415.9`를 출력합니다 — 해당 지정자는 거부되는 대신 파싱 후 버려지므로 지수 표기법을 요청한 프로그램이 진단 메시지 없이 일반 10진수 출력을 받게 됩니다. `core/text/format.vr`에 `LowerExp` 및 `UpperExp` 프로토콜이 존재하지만 포맷 지정자 로어링이 아직 이들로 디스패치하지 않습니다.
 :::
 

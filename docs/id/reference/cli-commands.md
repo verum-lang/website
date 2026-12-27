@@ -4,7 +4,7 @@ title: Perintah CLI
 description: "Dokumentasi Verum: Perintah CLI."
 locale: "id"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/id/docs/reference/cli-commands"
 ---
 
@@ -1126,7 +1126,7 @@ Semua perintah yang mengompilasi atau memeriksa kode (`build`, `run`, `check`,
 `config show`, `config validate`) menerima kumpulan
 penimpaan fitur bahasa yang sama:
 
-:::caution{title="`verum verify` bukan salah satunya"}
+:::caution{title="verum verify bukan salah satunya"}
 `verum verify` tidak menerima flag penimpaan fitur kompilasi —
 `verum verify --tier interpret file.vr` keluar dengan `error: unexpected
 argument '--tier' found`. Perintah ini membawa sumbu verifikasinya sendiri (`--mode`,

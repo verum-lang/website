@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "Operazionalizzazione — helper su dati puri e pin di solidità"
-description: "Come i concetti metodologici di ATS-V vengono esposti come `public fn` sul lato Verum: ranghi di ciclo di vita, ammissibilità degli strati, sussunzione dei fondamenti, classificazioni modali, elenchi degli osservatori. Inoltre, la disciplina dei pin di solidità che intercetta le derive prima della CI."
+description: "Come i concetti metodologici di ATS-V vengono esposti come public fn sul lato Verum: ranghi di ciclo di vita, ammissibilità degli strati, sussunzione dei fondamenti, classificazioni modali, elenchi degli osservatori. Inoltre, la disciplina dei pin di solidità che intercetta le derive prima della CI."
 slug: "/it/docs/architecture-types/operationalisation"
 locale: "it"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "e55a4e7ba32d2714"
+canonicalSha256: "7455615f096bce2c"
 ---
 
 # Operazionalizzazione — helper su dati puri e pin di solidità {#operationalisation-pure-data-helpers-and-soundness-pins}

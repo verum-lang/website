@@ -3,7 +3,7 @@ title: Ein CLI-Werkzeug bauen
 description: Argumente, Unterbefehle mit core.cli, Konfigurationsdateien, Fehlerketten, Exit-Codes und Spinner.
 locale: "de"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "5d97a5c8e582ce7a"
+canonicalSha256: "7b4ef94543f0a685"
 slug: "/de/docs/cookbook/cli-tool"
 ---
 
@@ -16,7 +16,7 @@ automatisch generierter Hilfe und an `sysexits.h` ausgerichteten Exit-Codes.
 
 ### Minimalbeispiel (direktes `env.args`) {#minimal-direct-env-args}
 
-:::note{title="`env` erfordert ein explizites `mount`"}
+:::note{title="env erfordert ein explizites mount"}
 `core.base.env` deklariert `args() -> List<Text>`, und alle drei
 Schreibweisen funktionieren:
 
@@ -251,7 +251,7 @@ Hinweise:
 
 ### Farbige Fehlerausgabe und Fehlerketten {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` rendert ANSI-Strings nicht direkt"}
+:::caution{title="Style rendert ANSI-Strings nicht direkt"}
 `core.term.style.Style` beschreibt Attribute für den Terminal-Zellenpuffer
 (`core.term.render.buffer.set_style`). Es stellt keine Methode bereit, um ein
 `Text` in ANSI-Escape-Codes einzuschließen. Farbe direkt nach stderr zu

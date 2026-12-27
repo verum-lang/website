@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: Destrutturazione
-description: "Destrutturazione di tuple, array, record e pattern annidati in `let`, assegnamento e parametri."
+description: "Destrutturazione di tuple, array, record e pattern annidati in let, assegnamento e parametri."
 locale: "it"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/it/docs/language/destructuring"
 ---
 

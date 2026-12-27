@@ -1,9 +1,9 @@
 ---
 title: 形狀安全的相依型別陣列
-description: "具備編譯期形狀檢查的固定維度向量與矩陣，以及執行期動態形狀的 `DynTensor<T>`。"
+description: "具備編譯期形狀檢查的固定維度向量與矩陣，以及執行期動態形狀的 DynTensor<T>。"
 locale: "zh-tw"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/zh-tw/docs/cookbook/shape-safe"
 ---
 

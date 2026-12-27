@@ -4,7 +4,7 @@ title: Kompilierungsmodell
 description: Wie Verums Compiler Metaprogrammierung plant — Mehrpass-Architektur, Meta-Sandbox, Determinismus-Garantien und Ressourcenlimits.
 locale: "de"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "a2260fa7e1f708ca"
+canonicalSha256: "4a66c9ff317bd2b2"
 slug: "/de/docs/language/meta/compilation-model"
 ---
 

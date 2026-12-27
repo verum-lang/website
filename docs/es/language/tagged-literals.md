@@ -4,7 +4,7 @@ title: Literales etiquetados
 description: "Literales con tipo de dominio — sql#, json#, rx#, url#, d#, sh# y más."
 locale: "es"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/es/docs/language/tagged-literals"
 ---
 
@@ -177,7 +177,7 @@ consulta [Recetario → Regex](/es/docs/cookbook/regex) y
 [`text/regex`](/es/docs/stdlib/text) para construir patrones ejecutables con
 `Regex.new(...)`.
 
-:::danger{title="Tipos nominales de etiqueta frente a declaraciones concretas en `core/`"}
+:::danger{title="Tipos nominales de etiqueta frente a declaraciones concretas en core/"}
 
 Varios tipos de etiqueta asignados por `verum_types` son nombres nominales
 simbólicos sin una declaración `type` concreta correspondiente en `core/`:

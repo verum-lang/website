@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "TUI 앱 테스트"
-description: "`update` 단위 테스트, `view` 스냅샷 테스트, 가상 터미널을 활용한 통합 테스트를 다룹니다."
+description: "update 단위 테스트, view 스냅샷 테스트, 가상 터미널을 활용한 통합 테스트를 다룹니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/ko/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "core.term 모델 및 Buffer 스냅샷 테스트 가이드입니다. core-tests/term/app/command는 stable 상태이고 core-tests/term/app/accessibility는 complete 상태이지만, Layer 3 렌더링 및 전체 앱 루프 스위트는 INVENTORY.md에서 미검증 상태로 남아 있습니다."

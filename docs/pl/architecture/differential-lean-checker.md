@@ -1,10 +1,10 @@
 ---
 sidebar_position: 11
 title: Różnicowy weryfikator Lean
-description: "Bramka zgodności certyfikat po certyfikacie między jądrem zaufanej bazy języka Verum a niezależnym plikiem wykonywalnym Lean (`verum_replay_checker`). Przez oba narzędzia przepuszczana jest kanoniczna bateria 24 certyfikatów; werdykty dla każdego certyfikatu muszą być zgodne. Podczas gdy trójdowodowe odtwarzanie weryfikuje kształt metateorii eksportu poprawności, ta bramka sprawdza jądro operacyjne — te same decyzje akceptacji i odrzucenia co w niezależnej reimplementacji."
+description: "Bramka zgodności certyfikat po certyfikacie między jądrem zaufanej bazy języka Verum a niezależnym plikiem wykonywalnym Lean (verum_replay_checker). Przez oba narzędzia przepuszczana jest kanoniczna bateria 24 certyfikatów; werdykty dla każdego certyfikatu muszą być zgodne. Podczas gdy trójdowodowe odtwarzanie weryfikuje kształt metateorii eksportu poprawności, ta bramka sprawdza jądro operacyjne — te same decyzje akceptacji i odrzucenia co w niezależnej reimplementacji."
 locale: "pl"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "759fc92cde047fa1"
+canonicalSha256: "e2bbec976898df23"
 slug: "/pl/docs/architecture/differential-lean-checker"
 ---
 

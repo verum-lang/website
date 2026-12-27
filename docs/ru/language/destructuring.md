@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: Деструктуризация
-description: "Деструктуризация кортежей, массивов, записей и вложенных структур в `let`, присваивании и параметрах."
+description: "Деструктуризация кортежей, массивов, записей и вложенных структур в let, присваивании и параметрах."
 locale: "ru"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/ru/docs/language/destructuring"
 ---
 

@@ -4,7 +4,7 @@ title: FFI
 description: "Verum dokümantasyonu: FFI."
 locale: "tr"
 canonicalId: "language/ffi"
-canonicalSha256: "9ed28380ae66931b"
+canonicalSha256: "edca422c19e46484"
 slug: "/tr/docs/language/ffi"
 ---
 
@@ -29,7 +29,7 @@ extern "C" {
 Verum’un erişebileceği C fonksiyonlarını bildirir. Bu bildirimler kod
 üretmez — yabancı sembolün imzasını tanımlar.
 
-:::caution{title="Bir `Text` bir C dizgisi değildir"}
+:::caution{title="Bir Text bir C dizgisi değildir"}
 
 Değişken argümanlı (variadic) bir çağrı çalışır — `snprintf(buf, 32, fmt, 42)`
 2 döndürür ve her iki katmanda da `42` yazar — ancak yukarıdaki biçim argümanı

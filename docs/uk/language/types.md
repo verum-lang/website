@@ -4,7 +4,7 @@ title: Типи
 description: Уніфікована система типів Verum — примітиви, записи, сумарні типи, кортежі, масиви, зрізи, функції, узагальнення, типи-уточнення, залежні типи та типи з повноваженнями.
 locale: "uk"
 canonicalId: "language/types"
-canonicalSha256: "c62fc860bf38143e"
+canonicalSha256: "9af4e77a116bc5c4"
 slug: "/uk/docs/language/types"
 ---
 
@@ -44,7 +44,7 @@ type Show is protocol { fn show(&self) -> Text; };        // протокол
 | `!` / `Never` | тип never (ненаселений нижній тип) |
 | `unknown` | верхній тип (перед використанням необхідно звузити) |
 
-:::warning{title="`Float32` не звужується на Рівні 0"}
+:::warning{title="Float32 не звужується на Рівні 0"}
 В інтерпретаторі VBC (байткод Verum) Рівня 0 значення `Float32` зберігає 64-бітне
 представлення `f64` і диспетчеризується на методи `Float`:
 
@@ -434,7 +434,7 @@ type UserMap is Map<UserId, User>;
 оголошене представлення; див.
 `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`.
 
-:::note{title="Верхньорівневий `is` проти `=` для асоційованих типів"}
+:::note{title="Верхньорівневий is проти = для асоційованих типів"}
 Оголошення типів верхнього рівня завжди використовують `is`, ніколи `=`. Форма `=`
 зарезервована для **зв'язувань асоційованих типів усередині блоків `implement` та
 `protocol`** (наприклад, `type Item = WatchEvent<T>;` усередині

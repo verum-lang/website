@@ -3,7 +3,7 @@ title: "İçsel değişebilirlik"
 description: "Değişmez bir referans üzerinden değişiklik yapma — Cell, RefCell, OnceCell, LazyCell, Atomikler, Mutex, RwLock, OnceLock."
 locale: "tr"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "d351fc37a8d32e84"
+canonicalSha256: "cc8054ff6ce213c4"
 slug: "/tr/docs/cookbook/interior-mutability"
 ---
 
@@ -301,7 +301,7 @@ bir yazıcı kuyruktayken gelen okuyucuların yol vermesi için yazıcı
 
 ## Bütün değerleri takas etme — okuma ağırlıklı durum {#swapping-whole-values-read-heavy-state}
 
-:::caution{title="`AtomicArc<T>` mevcut değil"}
+:::caution{title="AtomicArc<T> mevcut değil"}
 `core.sync.atomic` yalnızca `AtomicBool`, `AtomicInt`, `AtomicU8`,
 `AtomicU16`, `AtomicU32`, `AtomicU64` ve `AtomicPtr<T>` — yani skaler
 hücreler ve ham bir işaretçi sunar. Atomik olarak takas edilebilir

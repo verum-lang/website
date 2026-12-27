@@ -3,7 +3,7 @@ title: Innere Veränderlichkeit
 description: Durch eine unveränderliche Referenz hindurch mutieren — Cell, RefCell, OnceCell, LazyCell, Atomics, Mutex, RwLock, OnceLock.
 locale: "de"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "d351fc37a8d32e84"
+canonicalSha256: "cc8054ff6ce213c4"
 slug: "/de/docs/cookbook/interior-mutability"
 ---
 
@@ -304,7 +304,7 @@ ein Schreibender in der Warteschlange steht.
 
 ## Ganze Werte austauschen — leselastiger Zustand {#swapping-whole-values-read-heavy-state}
 
-:::caution{title="`AtomicArc<T>` existiert nicht"}
+:::caution{title="AtomicArc<T> existiert nicht"}
 `core.sync.atomic` stellt `AtomicBool`, `AtomicInt`, `AtomicU8`, `AtomicU16`,
 `AtomicU32`, `AtomicU64` und `AtomicPtr<T>` bereit — skalare Zellen und einen
 rohen Zeiger. Es gibt keinen atomar austauschbaren geteilten Zeiger und somit

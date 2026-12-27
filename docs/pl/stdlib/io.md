@@ -17,7 +17,7 @@ status_defects:
     summary: "Asynchroniczne odpytywanie wejścia/wyjścia przez IoEngine.poll pozostaje częściowe na poszczególnych platformach"
 locale: "pl"
 canonicalId: "stdlib/io"
-canonicalSha256: "c662a9f561ca60b4"
+canonicalSha256: "121b1164f07a7f78"
 slug: "/pl/docs/stdlib/io"
 ---
 
@@ -928,7 +928,7 @@ Poniższe ograniczenia dotyczą modułu `core.io`:
 | `ExitStatus` (Windows) | Przechowuje bezpośrednio surowy kod zakończenia procesu Windows (`is_exited()` zawsze zwraca `true`; `is_signaled()` zawsze zwraca `false`, a `signal()` zwraca `0`). |
 | `IoEngine` | Wieloplatformowe multipleksowanie asynchronicznego wejścia/wyjścia (`io_uring` / `kqueue` / IOCP) pozostaje częściowe. |
 
-:::caution{title="Pokrycie uruchomieniowe wejścia/wyjścia plików `File` w systemie Windows"}
+:::caution{title="Pokrycie uruchomieniowe wejścia/wyjścia plików File w systemie Windows"}
 
 Moduł `core/io/file.vr` wiąże operacje plikowe dla systemu Windows
 (`windows_open_file`, `windows_close_file`, `read_descriptor`,

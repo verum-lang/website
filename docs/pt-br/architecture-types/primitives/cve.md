@@ -1,11 +1,11 @@
 ---
 sidebar_position: 9
 title: "CVE — Primitivas Construtivas / Verificáveis / Executáveis"
-description: "O lado CVE do ATS-V: declarações Purpose com limiares K/V/E, portador ShapeDeclarations, classificadores CognitiveSubstrate / FormalAnchoring / ExecutabilitySense e SelfReferenceWitness com FixpointClass. Cada valor que um cog pode colocar em `declarations: ShapeDeclarations { ... }`."
+description: "O lado CVE do ATS-V: declarações Purpose com limiares K/V/E, portador ShapeDeclarations, classificadores CognitiveSubstrate / FormalAnchoring / ExecutabilitySense e SelfReferenceWitness com FixpointClass. Cada valor que um cog pode colocar em declarations: ShapeDeclarations { ... }."
 slug: "/pt-br/docs/architecture-types/primitives/cve"
 locale: "pt-br"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "8b5f0c676236ff6e"
+canonicalSha256: "3b0ef8b345b9697b"
 ---
 
 # CVE — Primitivas Construtivas / Verificáveis / Executáveis {#cve-constructive-verifiable-executable-primitives}

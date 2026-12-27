@@ -1,7 +1,7 @@
 ---
 sidebar_position: 31
 title: Destructuring
-description: Tuple, array, record, and nested destructuring in `let`, assignment, and parameters.
+description: Tuple, array, record, and nested destructuring in let, assignment, and parameters.
 ---
 
 # Destructuring

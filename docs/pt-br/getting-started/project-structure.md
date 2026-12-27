@@ -4,7 +4,7 @@ title: Estrutura do Projeto
 description: Anatomia de um projeto Verum — arquivos, módulos, visibilidade e workspaces.
 locale: "pt-br"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "b051493b6be49644"
+canonicalSha256: "3a2a55f2dac44838"
 slug: "/pt-br/docs/getting-started/project-structure"
 ---
 
@@ -250,7 +250,7 @@ acesso ao campo porque `value` agora é privado para `my_project.model`.
 | `self` | O módulo atual |
 | `super` | O módulo pai |
 
-:::note{title="`crate` atualmente também é analisado"}
+:::note{title="crate atualmente também é analisado"}
 `crate` é tokenizado como o mesmo token que `cog`, portanto `crate.types.User`
 e `public(crate)` são aceitos. `cog` é o nome canônico: é como a unidade é
 chamada, o que os diagnósticos imprimem e o que a gramática especifica.

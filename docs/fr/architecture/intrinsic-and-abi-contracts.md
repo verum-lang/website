@@ -4,7 +4,7 @@ title: Contrats d’intrinsèques, de copie de valeurs et d’ABI
 description: Invariants du compilateur et de l’exécutable régissant la distribution d’intrinsèques VBC, les références retournées, la copie de valeurs, les tampons d’octets FFI, l’abaissement multi-cibles et le parcours borné de pile.
 locale: "fr"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "9afd7d6e55d00801"
+canonicalSha256: "709debf5b0b80fb1"
 slug: "/fr/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -192,7 +192,7 @@ Comme la syntaxe seule ne détermine pas de façon univoque l’opcode VBC émis
 | `&mut self.items[i]` (inscriptible) | `CbgrExtended::RefListElement` (`0x0B`, accès `2`) | Référence d’élément inscriptible vérifiée | **ADRESSE** de stockage + largeur physique d’élément |
 | `unsafe { &*p.offset(i) }` | `MemExtended::DerefValue` (`0x1E`) | **VALEUR** d’élément préchargée | **ADRESSE** de stockage |
 
-:::note{title="Pourquoi `DerefValue` diffère selon les niveaux"}
+:::note{title="Pourquoi DerefValue diffère selon les niveaux"}
 `DerefValue` (`0x1E`) indique qu’un pointeur brut immuable adresse un unique emplacement `Value` Verum (et non un tableau d’enregistrements en disposition C en ligne). Au Niveau 0, le `Deref` générique ne peut pas distinguer une adresse étiquetée entier d’une valeur entière, si bien que `DerefValue` effectue le chargement au niveau du producteur. Au Niveau 1, `Deref` charge déjà via une adresse brute, de sorte que `DerefValue` préserve l’adresse et évite un double déréférencement. Les emprunts mutables (`&mut *p`) conservent toujours leur adresse dans les deux niveaux afin que les écritures atteignent le stockage sous-jacent.
 :::
 
@@ -382,7 +382,7 @@ Lire l’octet `0` sur macOS retourne `sin_len` (`16`), et non `AF_INET` ; des b
 
 Chaque décision spécifique à une plateforme lors de l’émission d’IR LLVM — numéros d’appels système, dispositions `sockaddr`, constantes d’options de socket, accesseurs à `errno`, primitives futex et planchers de tas pour la plausibilité des pointeurs — **doit inspecter le triplet cible du module LLVM**, jamais des gardes Rust hôtes `#[cfg(target_os = "...")]` ou `#[cfg(target_arch = "...")]`.
 
-:::warning{title="Les gardes `#[cfg]` de l’hôte cassent la compilation croisée"}
+:::warning{title="Les gardes #[cfg] de l’hôte cassent la compilation croisée"}
 Un `#[cfg(target_os = "...")]` hôte se lie lors de la compilation de `verum_codegen` lui-même, et non lors de l’abaissement du programme d’un utilisateur. Un compilateur macOS ciblant Linux aarch64 émettrait des appels `libSystem` Darwin et des constantes `CLOCK_MONOTONIC` Darwin au lieu d’appels système Linux `svc #0` (`SYS_clock_gettime = 113` sur aarch64 contre `228` sur x86_64) ; un compilateur Linux ciblant Darwin émettrait des trappes noyau Linux brutes dans un binaire Mach-O.
 :::
 

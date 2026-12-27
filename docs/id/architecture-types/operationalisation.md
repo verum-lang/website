@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "Operasionalisasi — pembantu data-murni dan pin keabsahan"
-description: "Bagaimana konsep metodologis ATS-V diekspos sebagai `public fn` di sisi Verum: peringkat siklus hidup, keterterimaan stratum, subsumsi fondasi, klasifikasi modal, daftar pengamat. Ditambah disiplin pin keabsahan yang mendeteksi pergeseran sebelum CI."
+description: "Bagaimana konsep metodologis ATS-V diekspos sebagai public fn di sisi Verum: peringkat siklus hidup, keterterimaan stratum, subsumsi fondasi, klasifikasi modal, daftar pengamat. Ditambah disiplin pin keabsahan yang mendeteksi pergeseran sebelum CI."
 slug: "/id/docs/architecture-types/operationalisation"
 locale: "id"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "e55a4e7ba32d2714"
+canonicalSha256: "7455615f096bce2c"
 ---
 
 # Operasionalisasi — pembantu data-murni dan pin keabsahan {#operationalisation-pure-data-helpers-and-soundness-pins}

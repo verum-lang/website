@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time é stable e core-tests/security/util/constant_time possui cobertura parcial no interpretador e em código nativo; zeroize permanece não verificado em core-tests/security/util/zeroize (com preservação de memset volátil garantida no nível de geração de código)."
 locale: "pt-br"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "47d0aafdf0cd6625"
+canonicalSha256: "57a502dae98d039c"
 slug: "/pt-br/docs/stdlib/subtle"
 ---
 
@@ -112,7 +112,7 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Retorna `false` imediatamente; o comprimento em bytes UTF-8 é tratado como público |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Compara comprimentos imediatamente (`-1` se `a.len() < b.len()`, `1` caso contrário) |
 
-:::warning{title="Fronteira atual de geração de código para `@verify(constant_time)`"}
+:::warning{title="Fronteira atual de geração de código para @verify(constant_time)"}
 Todas as três funções carregam `@verify(constant_time)` no código-fonte para
 documentar a intenção e utilizam algoritmos de máscara de bits em Verum puro que
 evitam desvios dependentes de segredos no nível do código-fonte. **A verificação

@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum-Dokumentation: Verum.toml."
 locale: "de"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/de/docs/reference/verum-toml"
 ---
 
@@ -145,7 +145,7 @@ codegen_units     = 16               # zukunftsgerichtet
 panic             = "unwind"         # zukunftsgerichtet (unwind | abort)
 ```
 
-:::note{title="Aktive vs. zukunftsgerichtete `[build]`-Felder"}
+:::note{title="Aktive vs. zukunftsgerichtete [build]-Felder"}
 Unter `[build]` sind nur `windows_subsystem` und `strict_codegen` in die
 Build-Pipeline verdrahtet. Die übrigen Felder (`target`, `opt_level`,
 `incremental`, `lto`, `codegen_units` und `panic`) werden vom Manifest-Loader
@@ -285,7 +285,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="Zukunftsgerichtete `[verify]`-Felder"}
+:::note{title="Zukunftsgerichtete [verify]-Felder"}
 `[verify.modules."<path>"]` und `[verify].fail_on_divergence` werden vom
 Manifest-Loader geparst und validiert (wobei ein Debug-Trace ausgegeben wird,
 wenn sie gesetzt sind), sind aber noch nicht in die Verifikations-Dispatch-Pipeline
@@ -703,7 +703,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # noch nicht verdrahtet
 linker  = "clang"                               # noch nicht verdrahtet
 ```
 
-:::warning{title="Zukunftsgerichtete Abschnitte: `[optimization]`, `[lto]`, `[pgo]` und `[cross_compile]`"}
+:::warning{title="Zukunftsgerichtete Abschnitte: [optimization], [lto], [pgo] und [cross_compile]"}
 Der Manifest-Loader parst und validiert `[optimization]`, `[lto]`, `[pgo]` und
 `[cross_compile]` (und protokolliert eine Diagnose, wenn Nicht-Standardwerte
 vorhanden sind), doch keiner dieser vier Abschnitte speist derzeit Daten in die

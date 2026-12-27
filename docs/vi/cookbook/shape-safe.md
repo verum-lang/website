@@ -1,9 +1,9 @@
 ---
 title: "Mảng kiểu phụ thuộc an toàn hình dạng"
-description: "Vectơ và ma trận kích thước cố định với kiểm tra hình dạng tại thời điểm biên dịch cùng với `DynTensor<T>` định hình lúc chạy."
+description: "Vectơ và ma trận kích thước cố định với kiểm tra hình dạng tại thời điểm biên dịch cùng với DynTensor<T> định hình lúc chạy."
 locale: "vi"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/vi/docs/cookbook/shape-safe"
 ---
 

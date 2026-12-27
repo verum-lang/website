@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Viết trình phân tích cú pháp từ đầu
-description: "Phân tích cú pháp theo kiểu bộ tổ hợp với lát cắt `&Text` và kết quả mang kiểu tinh chỉnh."
+description: "Phân tích cú pháp theo kiểu bộ tổ hợp với lát cắt &Text và kết quả mang kiểu tinh chỉnh."
 locale: "vi"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/vi/docs/tutorials/parser"
 ---
 

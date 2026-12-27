@@ -4,7 +4,7 @@ title: 이벤트 루프
 description: "termios에서 update까지 이벤트가 전달되는 과정과 비동기 명령이 왕복하는 방식을 설명합니다."
 locale: "ko"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "88e482cebd73ee04"
+canonicalSha256: "bff424782abc9b14"
 slug: "/ko/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term 이벤트 루프 개념 가이드이며, event 및 app 적합성 스위트는 INVENTORY.md에서 미검증 상태입니다."

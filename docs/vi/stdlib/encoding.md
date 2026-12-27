@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint đã ổn định; hex, base64, base32, json_pointer và cbor có độ bao phủ kiểm thử hồi quy; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem và der vẫn chưa được kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/vi/docs/stdlib/encoding"
 ---
 
@@ -594,7 +594,7 @@ Phần đệm sai định dạng bên trong chuỗi có độ dài là bội c�
 
 ## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
 
-:::note{title="API lát cắt byte (`&[Byte]` / `List<Byte>`)"}
+:::note{title="API lát cắt byte (&[Byte] / List<Byte>)"}
 Khác với `core.encoding.base64` và `core.encoding.hex` — vốn mã hóa sang `Text` và giải mã từ `&Text` — **`core.encoding.base32` và `core.encoding.base58` thao tác trên `&[Byte]` và trả về `List<Byte>`**. Hãy chuyển đổi bằng `.as_bytes()` hoặc `Text.from_utf8(...)` khi giao tiếp với `Text`.
 :::
 

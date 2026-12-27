@@ -10,10 +10,10 @@ status_defects:
   - area: "karakter"
     summary: "Dua pemeriksaan dipertahankan untuk perbandingan ASCII tidak peka huruf besar-kecil dan untuk satu klasifikasi kategori umum."
   - area: "numerik"
-    summary: "`decimal` adalah modul terlemah dalam pohon — negasi pada penerima bilangan bulat tidak terkirim (dispatch), dan kegagalan di hilirnya berasal dari hal tersebut. `bigint` sudah lengkap."
+    summary: "decimal adalah modul terlemah dalam pohon — negasi pada penerima bilangan bulat tidak terkirim (dispatch), dan kegagalan di hilirnya berasal dari hal tersebut. bigint sudah lengkap."
 locale: "id"
 canonicalId: "stdlib/text"
-canonicalSha256: "1a3f413f49cb0055"
+canonicalSha256: "7869f8849c9e2082"
 slug: "/id/docs/stdlib/text"
 ---
 
@@ -183,7 +183,7 @@ s.to_chars()     -> List<Char>     // pintasan kumpul-ke-daftar, TERMATERIALISAS
 
 Daftar tersebut berisi satu elemen per nilai skalar Unicode, sesuai urutan sumber. Misalnya, `"Aλ🙂".to_chars()` menghasilkan `['A', 'λ', '🙂']`. Teks kosong menghasilkan daftar kosong.
 
-:::danger{title="`matches` dan `match_indices` menjawab KOSONG pada Tingkat 0"}
+:::danger{title="matches dan match_indices menjawab KOSONG pada Tingkat 0"}
 Telah diperiksa, dan ini merupakan jawaban yang salah alih-alih crash:
 
 ```verum

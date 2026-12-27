@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll aracılığıyla eşzamansız G/Ç yoklaması platformlar genelinde kısmi kalmaktadır"
 locale: "tr"
 canonicalId: "stdlib/io"
-canonicalSha256: "c662a9f561ca60b4"
+canonicalSha256: "121b1164f07a7f78"
 slug: "/tr/docs/stdlib/io"
 ---
 
@@ -916,7 +916,7 @@ Aşağıdaki sınırlamalar `core.io` genelinde geçerlidir:
 | `ExitStatus` (Windows) | Ham Windows süreç çıkış kodunu doğrudan depolar (`is_exited()` her zaman `true` değerindedir; `is_signaled()` her zaman `false` ve `signal()` ise `0` değerindedir). |
 | `IoEngine` | Platformlar arası eşzamansız G/Ç çoklama (`io_uring` / `kqueue` / IOCP) kısmi kalmaktadır. |
 
-:::caution{title="Windows `File` G/Ç çalışma zamanı kapsamı"}
+:::caution{title="Windows File G/Ç çalışma zamanı kapsamı"}
 
 `core/io/file.vr` Windows dosya işlemlerini (`windows_open_file`,
 `windows_close_file`, `read_descriptor`, `write_descriptor`,

@@ -52,7 +52,7 @@ Using the Pass-1 registries, `MacroExpansionPhase`
 4. Quote splices are expanded under the hygiene system, followed by a
    post-splice hygiene check to catch accidental capture.
 
-:::note{title="Default CLI pipeline vs `MacroExpansionPhase`"}
+:::note{title="Default CLI pipeline vs MacroExpansionPhase"}
 
 The default CLI `CompilationPipeline` (`verum check`, `verum run`,
 `verum build`) does not invoke `LiteralRegistry::parse_literal` on tagged

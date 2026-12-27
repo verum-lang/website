@@ -3,7 +3,7 @@ title: "Wewnętrzna mutowalność"
 description: "Mutowanie przez niemutowalną referencję — Cell, RefCell, OnceCell, LazyCell, typy atomowe, Mutex, RwLock, OnceLock."
 locale: "pl"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "d351fc37a8d32e84"
+canonicalSha256: "cc8054ff6ce213c4"
 slug: "/pl/docs/cookbook/interior-mutability"
 ---
 
@@ -310,7 +310,7 @@ nadchodzący czytający ustępują, gdy w kolejce oczekuje piszący.
 
 ## Podmiana całych wartości — stan z przewagą odczytów {#swapping-whole-values-read-heavy-state}
 
-:::caution{title="`AtomicArc<T>` nie istnieje"}
+:::caution{title="AtomicArc<T> nie istnieje"}
 `core.sync.atomic` udostępnia `AtomicBool`, `AtomicInt`, `AtomicU8`,
 `AtomicU16`, `AtomicU32`, `AtomicU64` oraz `AtomicPtr<T>` — komórki
 skalarne i surowy wskaźnik. Nie istnieje atomowo podmienialny wskaźnik

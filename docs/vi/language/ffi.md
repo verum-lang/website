@@ -4,7 +4,7 @@ title: "FFI"
 description: "Tài liệu Verum: FFI."
 locale: "vi"
 canonicalId: "language/ffi"
-canonicalSha256: "9ed28380ae66931b"
+canonicalSha256: "edca422c19e46484"
 slug: "/vi/docs/language/ffi"
 ---
 
@@ -29,7 +29,7 @@ extern "C" {
 Khai báo các hàm C khả dụng cho Verum. Các khai báo này không sinh mã —
 chúng mô tả chữ ký của ký hiệu ngoại lai.
 
-:::caution{title="Một `Text` không phải là chuỗi C"}
+:::caution{title="Một Text không phải là chuỗi C"}
 
 Một lời gọi biến thiên (variadic) hoạt động — `snprintf(buf, 32, fmt, 42)` trả
 về 2 và ghi `42` ở cả hai tầng — nhưng đối số định dạng ở trên là một

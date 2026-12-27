@@ -3,13 +3,13 @@ title: HTTP クライアント
 description: Http1Client、TLS、ヘッダ、リトライを用いて型付き GET/POST リクエストを実行します。
 locale: "ja"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "358a77e28c90cf83"
+canonicalSha256: "27f85d3033e90c66"
 slug: "/ja/docs/cookbook/http-client"
 ---
 
 # HTTP クライアント {#http-client}
 
-:::info{title="同梱の HTTP/1.1 クライアントと差し替え可能な `HttpClient` の接合点"}
+:::info{title="同梱の HTTP/1.1 クライアントと差し替え可能な HttpClient の接合点"}
 `core.net.http` は HTTP の語彙 — `Request`、`Response`、`Headers`、`Method`、`StatusCode`、`Version`、`HttpUrl`、`Cookie`、`ClientConfig`、`HttpPoolConfig`、`HttpError` — と、クライアントプロトコルを定義しています：
 
 ```verum

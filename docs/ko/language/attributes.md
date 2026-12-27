@@ -1,10 +1,10 @@
 ---
 sidebar_position: 18
 title: 속성
-description: "Verum의 컴파일 타임 `@name` 어노테이션: 파생(derive), 메모리 레이아웃, 검증, FFI, 최적화, 테스트 및 조건부 컴파일."
+description: "Verum의 컴파일 타임 @name 어노테이션: 파생(derive), 메모리 레이아웃, 검증, FFI, 최적화, 테스트 및 조건부 컴파일."
 locale: "ko"
 canonicalId: "language/attributes"
-canonicalSha256: "09442f5a6bb944e1"
+canonicalSha256: "ffc3615fe14f30cd"
 slug: "/ko/docs/language/attributes"
 ---
 

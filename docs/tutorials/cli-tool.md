@@ -151,7 +151,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Main
 
-:::note{title="`env.args()` requires mounting `core.base.env`"}
+:::note{title="env.args() requires mounting core.base.env"}
 `core.base.env` declares `args() -> List<Text>`, which is the standard
 way to read command-line arguments. Without `mount core.base.env;`,
 bare `env` resolves to the prelude-visible `fn env(key: Text) -> Maybe<Text>`

@@ -17,7 +17,7 @@ status_defects:
     summary: "Thăm dò I/O bất đồng bộ qua IoEngine.poll vẫn mới hoàn thiện một phần trên các nền tảng"
 locale: "vi"
 canonicalId: "stdlib/io"
-canonicalSha256: "c662a9f561ca60b4"
+canonicalSha256: "121b1164f07a7f78"
 slug: "/vi/docs/stdlib/io"
 ---
 
@@ -899,7 +899,7 @@ Các giới hạn sau áp dụng trên toàn bộ `core.io`:
 | `ExitStatus` (Windows) | Lưu trực tiếp mã thoát tiến trình thô của Windows (`is_exited()` luôn là `true`; `is_signaled()` luôn là `false`, `signal()` là `0`). |
 | `IoEngine` | Bộ ghép kênh I/O bất đồng bộ đa nền tảng (`io_uring` / `kqueue` / IOCP) vẫn mới hoàn thiện một phần. |
 
-:::caution{title="Độ phủ runtime của `File` I/O trên Windows"}
+:::caution{title="Độ phủ runtime của File I/O trên Windows"}
 
 `core/io/file.vr` gắn kết các thao tác tệp trên Windows (`windows_open_file`,
 `windows_close_file`, `read_descriptor`, `write_descriptor`,

@@ -4,7 +4,7 @@ title: "精化型別網路協定堆疊 — V1–V10"
 description: "warp TLS 1.3 + QUIC + X.509 協定堆疊如何透過 SMT 層解除十項驗證義務。"
 locale: "zh-tw"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/zh-tw/docs/verification/networking"
 ---
 
@@ -64,7 +64,7 @@ implement AckRanges {
 }
 ```
 
-:::note{title="全稱量詞 `forall` 語法與成對義務解除"}
+:::note{title="全稱量詞 forall 語法與成對義務解除"}
 
 全稱量詞在 `requires`、`ensures`、型別 `where` 子句以及 `@verify(...)` 區塊內部使用不帶前綴的 `forall i in 0..n. p` 語法（絕不使用 `@forall`）。雖然量化形式可直接進行語法剖析與型別檢查，但 `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` 會明確針對具體的相鄰區間陳述成對的 `(i, i + 1)` 不變量步驟，使形式化驗證器能穩定解除該義務，而不致因量詞實例化逾時而失敗。
 

@@ -4,7 +4,7 @@ title: "标签字面量"
 description: "领域类型字面量 —— sql#、json#、rx#、url#、d#、sh# 等。"
 locale: "zh"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/zh/docs/language/tagged-literals"
 ---
 
@@ -123,7 +123,7 @@ jpath#"..."    → JsonPath        // 别名：jsonpath#
 
 `LiteralRegistry` 包含用于 `rx#` 与 `regex#` 的编译期正则表达式校验器（在 `MacroExpansionPhase` 中运行）。在默认 CLI 管线中，`rx#"..."` 仅赋予 `Regex` 类型，而不会校验或将该模式编译为运行时的 `Regex` 值——关于使用 `Regex.new(...)` 构造可执行模式，请参阅[实用指南 → 正则表达式](/zh/docs/cookbook/regex)与 [`text/regex`](/zh/docs/stdlib/text)。
 
-:::danger{title="名义标签类型与 `core/` 中的具体声明"}
+:::danger{title="名义标签类型与 core/ 中的具体声明"}
 
 由 `verum_types` 分配的多个标签类型属于符号名义名称，在 `core/` 中并没有与之对应的具体 `type` 声明：
 

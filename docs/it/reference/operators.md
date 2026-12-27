@@ -4,7 +4,7 @@ title: Operatori
 description: "Tabella completa degli operatori — precedenza, associatività, protocollo di overload."
 locale: "it"
 canonicalId: "reference/operators"
-canonicalSha256: "401c915f3074a7ea"
+canonicalSha256: "907d1288d617d208"
 slug: "/it/docs/reference/operators"
 ---
 
@@ -197,7 +197,7 @@ if x is not None             { use(x); }             // negazione
 **test** di pattern; i legami introdotti dal pattern hanno visibilità al di fuori
 dell'espressione di test dove accessibili.
 
-:::note{title="`is` non accetta guardie e il test di tipo è un pattern"}
+:::note{title="is non accetta guardie e il test di tipo è un pattern"}
 
 **Una guardia dopo il pattern è un errore di parsing.** Non esiste `is P if cond`;
 un test di pattern con guardia deve essere scritto come un `match` con un ramo dotato di guardia.

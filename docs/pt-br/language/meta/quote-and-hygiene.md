@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: "Quote, Splice e Higiene"
-description: "A linguagem de templates `quote { ... }`, formas de splice, `QuoteBuilder` e higiene por conjuntos de escopos."
+description: "A linguagem de templates quote { ... }, formas de splice, QuoteBuilder e higiene por conjuntos de escopos."
 locale: "pt-br"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/pt-br/docs/language/meta/quote-and-hygiene"
 ---
 

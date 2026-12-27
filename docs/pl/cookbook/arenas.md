@@ -3,7 +3,7 @@ title: "Areny dla drzew parsera"
 description: "Alokacja zbiorcza, zwalnianie zbiorcze. Omijaj narzut CBGR na pojedynczy obiekt przy pracy w zakresie żądania."
 locale: "pl"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "aa915517a771911e"
+canonicalSha256: "2c51fa176c06291a"
 slug: "/pl/docs/cookbook/arenas"
 ---
 
@@ -110,7 +110,7 @@ let rewound = arena.restore(mark);      // zwalnia segmenty po znaczniku i cofa 
 
 `restore` cofa się przez granice segmentów, jeśli arena urosła po utworzeniu `mark`: zwalnia bieżący aktywny segment i wszystkie nowsze wycofane segmenty, przywraca segment z migawki jako aktywny oraz cofa jego wskaźnik alokacji i `alloc_count`. `restore` zwraca `Bool` i zwraca **`false`**, gdy migawka jest nieaktualna (inna arena, wywołane w międzyczasie `reset()` lub `destroy()` albo migawka z odrzuconej gałęzi cofnięcia). Sprawdzaj wartość zwracaną zamiast ją ignorować: wynik `false` oznacza, że cofnięcie nie nastąpiło.
 
-:::warning{title="`restore` jest słabsze niż `reset`"}
+:::warning{title="restore jest słabsze niż reset"}
 `restore` cofa **bez** zwiększania generacji. Surowe referencje do cofniętego przedziału stają się więc niepoprawne adresowo (a zwolnione segmenty zostają odmapowane), pozostając jednocześnie **poprawnymi** generacyjnie dla sprawdzeń CBGR. To `reset()` jest operacją, która zwiększa generację i czyni nieaktualne referencje wykrywalnymi. Używaj `restore` wyłącznie wtedy, gdy żadna referencja nie ucieka poza znacznik migawki.
 :::
 

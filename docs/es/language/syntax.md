@@ -4,7 +4,7 @@ title: Sintaxis
 description: "La superficie léxica y sintáctica completa de Verum."
 locale: "es"
 canonicalId: "language/syntax"
-canonicalSha256: "4a486258e0f74b73"
+canonicalSha256: "e98fbb7901bdc773"
 slug: "/es/docs/language/syntax"
 ---
 
@@ -228,7 +228,7 @@ Los números se alinean a la derecha de manera predeterminada; `<`, `>` y `^`
 anulan la alineación. La precisión y el ancho se componen
 (`f"{3.14159:8.2}"` → `    3.14`).
 
-:::note{title="`{:e}` se acepta y se ignora"}
+:::note{title="{:e} se acepta y se ignora"}
 `f"{31415.9:e}"` imprime `31415.9`, no `3.14159e4`: el especificador se analiza
 y se descarta en lugar de rechazarse, por lo que un programa que solicita
 notación científica recibe una salida decimal simple sin diagnóstico. Los

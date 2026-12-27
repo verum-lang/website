@@ -40,7 +40,7 @@ and `Heap<T>` — rather than implementation-specific names.
 | `!` / `Never` | never (uninhabited bottom type) |
 | `unknown` | top type (must be narrowed before use) |
 
-:::warning{title="`Float32` does not narrow at Tier 0"}
+:::warning{title="Float32 does not narrow at Tier 0"}
 In the Tier 0 VBC interpreter, a `Float32` value carries an `f64` bit
 pattern and dispatches to `Float` methods:
 
@@ -432,7 +432,7 @@ field metadata retains a semantic type only when every component has a
 declared representation; see
 `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`.
 
-:::note{title="Top-level `is` vs associated-type `=`"}
+:::note{title="Top-level is vs associated-type ="}
 Top-level type definitions always use `is`, never `=`. The `=` form is
 reserved for **associated-type bindings inside `implement` and
 `protocol` blocks** (for example, `type Item = WatchEvent<T>;` inside

@@ -4,7 +4,7 @@ title: Команди CLI
 description: "Документація Verum: Команди CLI."
 locale: "uk"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/uk/docs/reference/cli-commands"
 ---
 
@@ -1140,7 +1140,7 @@ verum completions fish  > ~/.config/fish/completions/verum.fish
 `config show`, `config validate`), приймають однаковий набір перевизначень
 мовних можливостей:
 
-:::caution{title="`verum verify` не входить до цього переліку"}
+:::caution{title="verum verify не входить до цього переліку"}
 `verum verify` не приймає прапорців перевизначення можливостей компіляції —
 `verum verify --tier interpret file.vr` завершується з помилкою `error: unexpected
 argument '--tier' found`. Натомість вона має власну вісь параметрів верифікації (`--mode`,

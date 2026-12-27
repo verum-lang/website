@@ -4,7 +4,7 @@ title: 린트 설정
 description: "Verum 문서: 린트 설정."
 locale: "ko"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "0093222e327d0ad4"
+canonicalSha256: "574fc8375c19eaf0"
 slug: "/ko/docs/reference/lint-configuration"
 ---
 
@@ -232,7 +232,7 @@ disallow_post_hoc_refinement      = false
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
 
-:::note{title="향후 제공 예정인 `@cap(...)` 어트리뷰트 상태"}
+:::note{title="향후 제공 예정인 @cap(...) 어트리뷰트 상태"}
 아래 `[lint.capability_policy]` 스키마 키들은 `verum.toml`에서 파싱되지만,
 `@cap(...)`은 아직 컴파일러의 어트리뷰트 검증기에 등록되어 있지 않습니다(현재
 `@cap(...)`을 사용하면 `W0400`이 발생합니다.

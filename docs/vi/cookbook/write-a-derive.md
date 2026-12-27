@@ -1,9 +1,9 @@
 ---
 title: Viết một derive
-description: "Một `meta fn` nhỏ sinh mã triển khai giao thức."
+description: "Một meta fn nhỏ sinh mã triển khai giao thức."
 locale: "vi"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "6715201cf3c6b6e5"
+canonicalSha256: "afa32f51fe44136f"
 slug: "/vi/docs/cookbook/write-a-derive"
 ---
 

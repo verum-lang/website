@@ -4,7 +4,7 @@ title: "Hallo, Welt"
 description: "Ihr erstes Verum-Programm — das klassische print, ein Verfeinerungstyp und SMT in Aktion."
 locale: "de"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "21840992d10967d3"
+canonicalSha256: "86a1de45c5f2172e"
 slug: "/de/docs/getting-started/hello-world"
 ---
 
@@ -296,7 +296,7 @@ das `tier=aot` in der Kopfzeile —, sodass der erste Lauf eine
 AOT-Kompilierung pro Test kostet. Die Laufzeiten sind hier ausgelassen,
 da sie von dieser Kompilierung und Ihrem Rechner dominiert werden.
 
-:::note{title="Warum `let result: Text` im zweiten Test"}
+:::note{title="Warum let result: Text im zweiten Test"}
 
 `greet` gibt `Greeting` zurück, eine Verfeinerung von `Text`. Der Aufruf
 von `.contains` auf diesem Wert läuft über AOT-Methoden-Dispatch, der

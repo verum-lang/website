@@ -1,10 +1,10 @@
 ---
 sidebar_position: 11
 title: "Pemeriksa Lean Diferensial"
-description: "Gerbang kesepakatan sertifikat demi sertifikat antara kernel basis tepercaya Verum dan eksekutable Lean independen (`verum_replay_checker`). Baterai kanonik 24-sertifikat dijalankan melalui keduanya; putusan per-sertifikat harus sepakat. Di mana pemutaran ulang tri-prover memeriksa bentuk meta-teori dari ekspor kesahihan, gerbang ini memeriksa kernel operasional — penilaian terima/tolak yang sama seperti implementasi ulang."
+description: "Gerbang kesepakatan sertifikat demi sertifikat antara kernel basis tepercaya Verum dan eksekutable Lean independen (verum_replay_checker). Baterai kanonik 24-sertifikat dijalankan melalui keduanya; putusan per-sertifikat harus sepakat. Di mana pemutaran ulang tri-prover memeriksa bentuk meta-teori dari ekspor kesahihan, gerbang ini memeriksa kernel operasional — penilaian terima/tolak yang sama seperti implementasi ulang."
 locale: "id"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "759fc92cde047fa1"
+canonicalSha256: "e2bbec976898df23"
 slug: "/id/docs/architecture/differential-lean-checker"
 ---
 

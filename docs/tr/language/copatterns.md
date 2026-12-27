@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: Eşörüntüler ve Eşindüksiyon
-description: "Gözlemler aracılığıyla sonsuz veri yapıları — `cofix`, eşörüntü gövdeleri ve üretkenlik."
+description: "Gözlemler aracılığıyla sonsuz veri yapıları — cofix, eşörüntü gövdeleri ve üretkenlik."
 locale: "tr"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/tr/docs/language/copatterns"
 ---
 

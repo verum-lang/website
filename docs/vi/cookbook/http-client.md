@@ -3,13 +3,13 @@ title: Máy khách HTTP
 description: Thực hiện các yêu cầu GET/POST định kiểu bằng Http1Client, TLS, tiêu đề và thử lại.
 locale: "vi"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "358a77e28c90cf83"
+canonicalSha256: "27f85d3033e90c66"
 slug: "/vi/docs/cookbook/http-client"
 ---
 
 # Máy khách HTTP {#http-client}
 
-:::info{title="Máy khách HTTP/1.1 đã phát hành và điểm ghép `HttpClient` có thể hoán đổi"}
+:::info{title="Máy khách HTTP/1.1 đã phát hành và điểm ghép HttpClient có thể hoán đổi"}
 `core.net.http` định nghĩa bộ từ vựng HTTP — `Request`, `Response`, `Headers`, `Method`, `StatusCode`, `Version`, `HttpUrl`, `Cookie`, `ClientConfig`, `HttpPoolConfig`, `HttpError` — cùng giao thức máy khách:
 
 ```verum

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: Quote, épissure et hygiène
-description: "Le langage de gabarits `quote { ... }`, les formes d’épissure, `QuoteBuilder` et l’hygiène par ensembles de portées."
+description: "Le langage de gabarits quote { ... }, les formes d’épissure, QuoteBuilder et l’hygiène par ensembles de portées."
 locale: "fr"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/fr/docs/language/meta/quote-and-hygiene"
 ---
 

@@ -4,7 +4,7 @@ title: 專案結構
 description: Verum 專案的結構剖析——檔案、模組、可見性與工作區。
 locale: "zh-tw"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "b051493b6be49644"
+canonicalSha256: "3a2a55f2dac44838"
 slug: "/zh-tw/docs/getting-started/project-structure"
 ---
 
@@ -210,7 +210,7 @@ fn main() {
 | `self` | 目前模組 |
 | `super` | 父模組 |
 
-:::note{title="目前也會剖析 `crate`"}
+:::note{title="目前也會剖析 crate"}
 `crate` 在詞法分析階段會對應到與 `cog` 相同的詞符（token），因此 `crate.types.User` 與 `public(crate)` 也會被接受。但 `cog` 才是正規名稱：它是這個編譯單元的正式稱呼、診斷訊息印出的名稱，也是文法規格所指定的名稱。請撰寫 `cog`。
 :::
 

@@ -4,7 +4,7 @@ title: "契約"
 description: "Verum ドキュメント: 契約。"
 locale: "ja"
 canonicalId: "verification/contracts"
-canonicalSha256: "30751f1fcc5a96af"
+canonicalSha256: "dece2e71185d6078"
 slug: "/ja/docs/verification/contracts"
 ---
 
@@ -12,7 +12,7 @@ slug: "/ja/docs/verification/contracts"
 
 契約は、関数やループに事前条件・事後条件・不変条件を付与します。契約は「これは成り立つはずだ」と「コンパイラが成り立つことを証明した」の架け橋となります。
 
-:::note{title="`verum check` は SMT 証明義務パスを実行しません"}
+:::note{title="verum check は SMT 証明義務パスを実行しません"}
 `verum check` は型チェックを行い、静的に解決できないものは実行時アサーションへフォールバックします — ソルバーを起動しないため、いかなる種類の契約違反も報告できません。`verum verify` が `requires` / `ensures` / 篩型の証明義務を SMT を通じて解決し、違反時にエラーを出せる専用エントリポイントです。契約違反を確認しようとして `verum check` が何も報告しない場合、それは想定通りの動作です — `verum verify` を使用してください。
 :::
 

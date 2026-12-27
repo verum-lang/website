@@ -1,10 +1,10 @@
 ---
 sidebar_position: 6
 title: API потоку токенів
-description: "Типи `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag` та `core.meta.reflection` у стандартній бібліотеці Verum."
+description: "Типи TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag та core.meta.reflection у стандартній бібліотеці Verum."
 locale: "uk"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "74d024cdb369d5e3"
+canonicalSha256: "2f518dc2cca89e71"
 slug: "/uk/docs/language/meta/token-api"
 ---
 
@@ -50,7 +50,7 @@ fn build_and_inspect_tokens() {
    дескриптори AST компілятора (`MetaExpr`, `core.meta.contexts.Type`, `Item`,
    `Pattern`, `Statement`, `MetaBlock`), що розбираються й обходяться через `AstAccess`.
 
-:::info{title="Без окремого сімейства структур `Ident`, `Punct` чи `*Ast`"}
+:::info{title="Без окремого сімейства структур Ident, Punct чи *Ast"}
 
 Ідентифікатори та розділові знаки — це варіанти `TokenKind` у `Token`
 (`TokenKind.Ident(Text)` і `TokenKind.Punct(Char, Spacing)`), а не окремі

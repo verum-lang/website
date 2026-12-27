@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: 余パターンと余帰納
-description: "観測による無限データ構造 — `cofix`、余パターン本体、および生産性。"
+description: "観測による無限データ構造 — cofix、余パターン本体、および生産性。"
 locale: "ja"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/ja/docs/language/copatterns"
 ---
 

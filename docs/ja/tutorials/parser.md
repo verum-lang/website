@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "パーサーをゼロから書く"
-description: "`&Text` スライスと篩型付きの結果を用いたコンビネータースタイルの構文解析。"
+description: "&Text スライスと篩型付きの結果を用いたコンビネータースタイルの構文解析。"
 locale: "ja"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/ja/docs/tutorials/parser"
 ---
 

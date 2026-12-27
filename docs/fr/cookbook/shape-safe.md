@@ -1,9 +1,9 @@
 ---
 title: Tableaux à types dépendants sûrs vis-à-vis des dimensions
-description: "Vecteurs et matrices de dimensions fixes avec vérification à la compilation, aux côtés de `DynTensor<T>` à forme dynamique."
+description: "Vecteurs et matrices de dimensions fixes avec vérification à la compilation, aux côtés de DynTensor<T> à forme dynamique."
 locale: "fr"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/fr/docs/cookbook/shape-safe"
 ---
 

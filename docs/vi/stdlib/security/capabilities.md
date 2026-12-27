@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vòng 5 (domain). core-tests/security/permission vẫn chưa được kiểm chứng trong danh mục tuân thủ; các ràng buộc năng lực mức giá trị và chú thích phân loại của trình biên dịch vận hành như các cơ chế tách biệt."
 locale: "vi"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "cad665e55b745d3b"
+canonicalSha256: "87a21787733288f8"
 slug: "/vi/docs/stdlib/security/capabilities"
 ---
 
@@ -23,7 +23,7 @@ Verum tách biệt bốn cơ chế thường bị gộp chung trong các đợt 
 | **Thẻ phân loại tại runtime** | `core.security.labels` | Mang các giá trị `Label` tại runtime và các phép so sánh `flows_to` / `join` tường minh |
 | **Chú thích phân loại của trình biên dịch** | `@classification`, `@declassify` | Kiểm tra khai báo tĩnh và ranh giới ngữ cảnh dưới `mls_level` nâng cao; tách biệt khỏi nhãn runtime |
 
-:::warning{title="Không có mô-đun `core.security.capabilities` hay hợp đồng `@cap(...)`"}
+:::warning{title="Không có mô-đun core.security.capabilities hay hợp đồng @cap(...)"}
 `core.security.capabilities` **không phải** một mô-đun thư viện chuẩn, và `@cap(...)` **không phải** một thuộc tính ủy quyền dựng sẵn. Một thuộc tính không được nhận dạng có thể biên dịch kèm cảnh báo mà không cưỡng chế bất kỳ chính sách nào. Hãy tra cứu [sổ đăng ký thuộc tính](/vi/docs/reference/attribute-registry) để biết các thuộc tính được công nhận, và dùng `core.security.permission` cho các phép kiểm tra quyền tại runtime.
 :::
 

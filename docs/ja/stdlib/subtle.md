@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time は stable であり、core-tests/security/util/constant_time はインタプリタおよびネイティブの partial カバレッジを持ちます。zeroize は core-tests/security/util/zeroize 上で unverified のままです（コード生成レベルでは volatile memset の保持が固定されています）。"
 locale: "ja"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "47d0aafdf0cd6625"
+canonicalSha256: "57a502dae98d039c"
 slug: "/ja/docs/stdlib/subtle"
 ---
 
@@ -89,7 +89,7 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | 即座に `false` を返す。UTF-8 バイト長は公開情報として扱われる |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | 長さを即座に比較する（`a.len() < b.len()` なら `-1`、そうでなければ `1`） |
 
-:::warning{title="`@verify(constant_time)` に対する現在のコード生成境界"}
+:::warning{title="@verify(constant_time) に対する現在のコード生成境界"}
 これら 3 つの関数はいずれも意図を文書化するためにソース上で `@verify(constant_time)` を持ち、ソースレベルで秘密依存分岐を避ける純粋 Verum ビットマスクアルゴリズムを使用しています。**定数時間機械語ローワリングの自動コンパイラ／コード生成検証はまだ強制されていません**：ターゲット命令が秘密依存分岐を導入しないことを証明するために、LLVM 最適化パスが現在 `@verify(constant_time)` によって自動的にゲートまたは監査されているわけではありません。ハードウェアレベルのタイミング保証が極めて重要な場合は、対象のプラットフォームと最適化レベルについて生成されたターゲットアセンブリを検査してください。
 :::
 

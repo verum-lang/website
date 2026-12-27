@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1
 title: context
-description: Scopes, providers, layers, 10 standard contexts, async propagation — the runtime side of `using` / `provide`.
+description: Scopes, providers, layers, 10 standard contexts, async propagation — the runtime side of using / provide.
 status: partial
 status_detail: "Interpreter conformance covers core.context.{scope,error,provider,standard,mod} (with selected provider and mod cases dual-tier verified); layer composition is compiler-lowered and tested in the language conformance suite."
 ---

@@ -4,7 +4,7 @@ title: Struttura del progetto
 description: "Anatomia di un progetto Verum: file, moduli, visibilità e workspace."
 locale: "it"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "b051493b6be49644"
+canonicalSha256: "3a2a55f2dac44838"
 slug: "/it/docs/getting-started/project-structure"
 ---
 
@@ -250,7 +250,7 @@ dalla dichiarazione del campo e controlla di nuovo. Il compilatore segnala
 | `self` | Il modulo corrente |
 | `super` | Il modulo genitore |
 
-:::note{title="Anche `crate` viene attualmente analizzato"}
+:::note{title="Anche crate viene attualmente analizzato"}
 `crate` produce in fase lessicale lo stesso token di `cog`, quindi
 `crate.types.User` e `public(crate)` sono accettati. `cog` è il nome canonico:
 è così che viene chiamata l'unità, è ciò che stampa la diagnostica ed è ciò

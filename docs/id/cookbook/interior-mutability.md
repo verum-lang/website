@@ -3,7 +3,7 @@ title: "Mutabilitas interior"
 description: "Melakukan mutasi melalui referensi imutabel — Cell, RefCell, OnceCell, LazyCell, Atomics, Mutex, RwLock, OnceLock."
 locale: "id"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "d351fc37a8d32e84"
+canonicalSha256: "cc8054ff6ce213c4"
 slug: "/id/docs/cookbook/interior-mutability"
 ---
 
@@ -303,7 +303,7 @@ sedang mengantre.
 
 ## Menukar seluruh nilai — status yang sering dibaca {#swapping-whole-values-read-heavy-state}
 
-:::caution{title="`AtomicArc<T>` tidak tersedia"}
+:::caution{title="AtomicArc<T> tidak tersedia"}
 `core.sync.atomic` menyediakan `AtomicBool`, `AtomicInt`, `AtomicU8`,
 `AtomicU16`, `AtomicU32`, `AtomicU64`, dan `AtomicPtr<T>` — sel skalar
 dan sebuah pointer mentah. Tidak ada pointer bersama yang dapat ditukar

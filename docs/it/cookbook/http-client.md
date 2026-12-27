@@ -3,13 +3,13 @@ title: Client HTTP
 description: Effettuare richieste tipizzate GET/POST con Http1Client, TLS, header e tentativi ripetuti.
 locale: "it"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "358a77e28c90cf83"
+canonicalSha256: "27f85d3033e90c66"
 slug: "/it/docs/cookbook/http-client"
 ---
 
 # Client HTTP {#http-client}
 
-:::info{title="Client HTTP/1.1 disponibile e interfaccia `HttpClient` sostituibile"}
+:::info{title="Client HTTP/1.1 disponibile e interfaccia HttpClient sostituibile"}
 `core.net.http` definisce il vocabolario HTTP — `Request`, `Response`,
 `Headers`, `Method`, `StatusCode`, `Version`, `HttpUrl`, `Cookie`,
 `ClientConfig`, `HttpPoolConfig`, `HttpError` — e il protocollo client:

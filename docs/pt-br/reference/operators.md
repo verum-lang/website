@@ -4,7 +4,7 @@ title: Operadores
 description: Tabela completa de operadores — precedência, associatividade e protocolo de sobrecarga.
 locale: "pt-br"
 canonicalId: "reference/operators"
-canonicalSha256: "401c915f3074a7ea"
+canonicalSha256: "907d1288d617d208"
 slug: "/pt-br/docs/reference/operators"
 ---
 
@@ -197,7 +197,7 @@ if x is not None             { use(x); }             // negação
 **teste** de padrão; ligações introduzidas pelo padrão têm escopo fora
 da expressão de teste onde acessíveis.
 
-:::note{title="`is` não aceita guarda, e o teste de tipo é um padrão"}
+:::note{title="is não aceita guarda, e o teste de tipo é um padrão"}
 
 **Uma guarda após o padrão é um erro de análise sintática.** Não existe `is P if cond`;
 um teste de padrão com guarda deve ser escrito como um `match` com um ramo com guarda.

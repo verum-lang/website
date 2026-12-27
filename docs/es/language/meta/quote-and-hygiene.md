@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: Citas, empalme e higiene
-description: El lenguaje de plantillas `quote { ... }`, formas de empalme, `QuoteBuilder` e higiene basada en conjuntos de ámbitos.
+description: El lenguaje de plantillas quote { ... }, formas de empalme, QuoteBuilder e higiene basada en conjuntos de ámbitos.
 locale: "es"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/es/docs/language/meta/quote-and-hygiene"
 ---
 

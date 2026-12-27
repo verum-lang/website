@@ -4,7 +4,7 @@ title: Compreensões
 description: "Compreensões de listas, streams, mapas, conjuntos e geradores com sintaxe de cláusulas unificada."
 locale: "pt-br"
 canonicalId: "language/comprehensions"
-canonicalSha256: "94268bbabc1fcb68"
+canonicalSha256: "ff4f11f56e9bda46"
 slug: "/pt-br/docs/language/comprehensions"
 ---
 
@@ -66,7 +66,7 @@ Sintaxe de compreensão preguiçosa (lazy) orientada a demanda (aceitando també
 let primes = stream[n for n in 2..100 if is_prime(n)];
 ```
 
-:::caution{title="Limitações atuais nas compreensões `stream[...]`"}
+:::caution{title="Limitações atuais nas compreensões stream[...]"}
 No verificador de tipos atual, uma compreensão `stream[...]` produz o tipo genérico `Stream<T>`, que ainda não expõe diretamente os combinadores de `StreamExt` (`take`, `collect`, `next`, …) nem uma implementação de `Iterator`:
 
 - Chamar `.collect()`, `.take()` ou `.next()` sobre um valor `stream[...]` é rejeitado com `error<E400>: no method named ... found for type 'Stream<Int>'`.
@@ -122,7 +122,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="Uma cláusula `let` deve ser irrefutável — ela não filtra"}
+:::caution{title="Uma cláusula let deve ser irrefutável — ela não filtra"}
 
 A cláusula `let` de uma compreensão vincula uma vez por linha e precisa sempre casar.
 Escrever um padrão de variante qualificado refutável como
@@ -175,7 +175,7 @@ Consuma um gerador por meio do protocolo de iterador (ou oculte-o atrás de
 let g = gen{ i * i for i in 0..5 };
 ```
 
-:::caution{title="Limitação atual nas expressões `gen{...}`"}
+:::caution{title="Limitação atual nas expressões gen{...}"}
 Embora `core.async.generator.Generator<T>` implemente `Iterator`, o tipo
 genérico `Generator<T>` inferido para uma expressão `gen{...}` ainda não
 conecta o despacho de métodos de `Iterator` no verificador de tipos: chamar

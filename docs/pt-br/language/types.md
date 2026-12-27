@@ -4,7 +4,7 @@ title: Tipos
 description: "Sistema de tipos unificado do Verum — primitivos, registros, tipos soma, tuplas, arrays, fatias, funções, genéricos, refinamentos, tipos dependentes e tipos de capacidade."
 locale: "pt-br"
 canonicalId: "language/types"
-canonicalSha256: "c62fc860bf38143e"
+canonicalSha256: "9af4e77a116bc5c4"
 slug: "/pt-br/docs/language/types"
 ---
 
@@ -44,7 +44,7 @@ e `Heap<T>` — em vez de nomes específicos de implementação.
 | `!` / `Never` | never (tipo bottom inabitado) |
 | `unknown` | tipo topo (deve ser estreitado antes do uso) |
 
-:::warning{title="`Float32` não realiza estreitamento no Nível 0"}
+:::warning{title="Float32 não realiza estreitamento no Nível 0"}
 No interpretador VBC de Nível 0, um valor `Float32` carrega um padrão de
 bits `f64` e despacha para os métodos de `Float`:
 
@@ -445,7 +445,7 @@ Metadados de campo de origem retêm um tipo semântico apenas quando cada
 componente possui uma representação declarada; veja
 `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`.
 
-:::note{title="`is` de nível superior vs `=` de tipo associado"}
+:::note{title="is de nível superior vs = de tipo associado"}
 Definições de tipo de nível superior sempre usam `is`, nunca `=`. A forma `=`
 é reservada para **vinculações de tipo associado dentro de blocos
 `implement` e `protocol`** (por exemplo, `type Item = WatchEvent<T>;`

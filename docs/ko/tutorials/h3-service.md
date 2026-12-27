@@ -4,7 +4,7 @@ title: 검증된 HTTP/3 서비스 만들기
 description: 순수 Verum Weft 및 HTTP/3 스택에서 TLS 1.3 인증서 설정, QUIC 서버 바인딩, 요청 처리, 스트리밍 및 관측 가능성까지 전 과정을 다룹니다.
 locale: "ko"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "5e180f12de141df9"
+canonicalSha256: "d56a3b2f15c8f805"
 slug: "/ko/docs/tutorials/h3-service"
 ---
 
@@ -193,7 +193,7 @@ async fn handle_subscribe(body: List<Byte>) -> H3Response {
 
 ## 6. 스트리밍 응답 {#6-streaming-responses}
 
-:::caution{title="버퍼링된 `H3Handler.serve` 대 스트리밍 `H3StreamingResponse`"}
+:::caution{title="버퍼링된 H3Handler.serve 대 스트리밍 H3StreamingResponse"}
 `H3Handler.serve`는 전체 본문을 `List<Byte>`로 소유하는 버퍼링된 `H3Response`를
 반환합니다. Server-Sent Events나 대용량 다운로드처럼 수명이 길거나 청크 단위로
 전송되는 본문에는 `core.net.h3.streaming`의 `H3StreamingResponse`,

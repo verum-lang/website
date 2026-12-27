@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/app/accessibility berstatus complete dan core-tests/term/app/command berstatus stable di bawah interpreter; core-tests/term/app/prompt dan loop event penuh masih unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "d46a46870f1f4ab3"
+canonicalSha256: "adc7b442b7a502e7"
 slug: "/id/docs/stdlib/term/reference/api-app"
 ---
 
@@ -92,7 +92,7 @@ public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
 public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
 
-:::note{title="Alias pembangun langganan di `core.term.app`"}
+:::note{title="Alias pembangun langganan di core.term.app"}
 `core.term.app.subscription` mendefinisikan `none`, `from_stream`, dan `batch`.
 Modul payung `core.term.app` mengekspor ulang ketiganya sebagai
 **`sub_none`**, **`sub_from_stream`**, dan **`sub_batch`** agar tidak

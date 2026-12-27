@@ -12,7 +12,7 @@ status_defects:
   - area: "context bridge"
     summary: "Context slots read and write correctly from one task. Two tasks writing the same slot in parallel is not coherent; confine a context to the task that provided it."
   - area: "stack allocation"
-    summary: "The allocators are self-contained and available, but a method on an `implement` block parameterised by a const generic does not resolve, which is most of the ergonomic surface. Call the free functions directly."
+    summary: "The allocators are self-contained and available, but a method on an implement block parameterised by a const generic does not resolve, which is most of the ergonomic surface. Call the free functions directly."
   - area: "text"
     summary: "One Unicode case-category pair is classified wrongly. Everything else in the runtime text surface is correct."
   - area: "async operations"

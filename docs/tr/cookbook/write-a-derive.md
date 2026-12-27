@@ -1,9 +1,9 @@
 ---
 title: Bir derive yazma
-description: "Bir protokol gerçeklemesi üreten küçük bir `meta fn`."
+description: "Bir protokol gerçeklemesi üreten küçük bir meta fn."
 locale: "tr"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "6715201cf3c6b6e5"
+canonicalSha256: "afa32f51fe44136f"
 slug: "/tr/docs/cookbook/write-a-derive"
 ---
 

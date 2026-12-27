@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Багатоетапне цитування
-description: N-рівневе стадійоване метапрограмування у Verum — `meta(N)`, `quote(M)`, міжетапний `lift`, `$(stage N){ ... }` та екранування `$$`.
+description: N-рівневе стадійоване метапрограмування у Verum — meta(N), quote(M), міжетапний lift, $(stage N){ ... } та екранування $$.
 locale: "uk"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/uk/docs/language/meta/staging"
 ---
 

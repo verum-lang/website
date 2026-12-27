@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: Metafunzioni
-description: "Il registro completo delle funzioni a tempo di compilazione con prefisso `@` e delle primitive del compilatore in posizione di espressione."
+description: "Il registro completo delle funzioni a tempo di compilazione con prefisso @ e delle primitive del compilatore in posizione di espressione."
 locale: "it"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "6b0aa8b669945964"
+canonicalSha256: "b8ea2caf7c83f081"
 slug: "/it/docs/reference/meta-functions"
 ---
 
@@ -67,7 +67,7 @@ o `nil`.
 | `E0445` | Diagnostica a tempo di compilazione sollevata dalla chiamata `@error("...")` del programma stesso. | `@error("unsupported target")` |
 | `E0446` | Metafunzione con arità diversa da zero nominata senza parentesi (non può essere passata come valore di prima classe; avvolgerla in una lambda). | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="Forma base `@name` vs `@name()`"}
+:::info{title="Forma base @name vs @name()"}
 
 Le metafunzioni ad arità zero (`@file`, `@line`, `@column`, `@module`, `@function`,
 `@builtin_i0`, `@builtin_i1`) possono essere scritte con o senza parentesi:
@@ -237,7 +237,7 @@ Tutte e cinque le metafunzioni di posizione nel sorgente accettano zero argoment
 elencate in `meta_function_name` e possono essere scritte senza parentesi (`@file`) o chiamate
 (`@file()`).
 
-:::caution{title="Output attuale della generazione di codice per `@file`, `@line` e `@column`"}
+:::caution{title="Output attuale della generazione di codice per @file, @line e @column"}
 
 `@module()` e `@function()` producono il percorso del modulo contenitore e il nome della
 funzione. `@line()` e `@column()` attualmente valutano a `0`, e `@file()`
@@ -388,7 +388,7 @@ esistono principalmente per `core/` e per il codice di sistema a basso livello.
 
 ## Introspezione dei tipi {#type-introspection}
 
-:::caution{title="Riservate e rifiutate (`E0442`)"}
+:::caution{title="Riservate e rifiutate (E0442)"}
 
 Tutte e tredici le metafunzioni di introspezione dei tipi in posizione di espressione qui sotto sono
 registrate in `verum_ast::meta_fn::REGISTRY` con `Status::Unimplemented`.
@@ -456,7 +456,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## Meta-builtin per asset di compilazione e informazioni sul progetto {#build-asset-and-project-info-meta-builtins}
 
-:::caution{title="Non nel registro delle espressioni `@` (`E0410` se chiamate con `@`)"}
+:::caution{title="Non nel registro delle espressioni @ (E0410 se chiamate con @)"}
 
 Gli helper per il caricamento degli asset e la marcatura di versione qui sotto sono registrati come
 builtin del meta-interprete sotto `BuildAssets` e `ProjectInfo`

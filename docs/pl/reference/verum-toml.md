@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Dokumentacja Verum: Verum.toml."
 locale: "pl"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/pl/docs/reference/verum-toml"
 ---
 
@@ -143,7 +143,7 @@ codegen_units     = 16               # przyszłościowe
 panic             = "unwind"         # przyszłościowe (unwind | abort)
 ```
 
-:::note{title="Aktywne a przyszłościowe pola `[build]`"}
+:::note{title="Aktywne a przyszłościowe pola [build]"}
 Wyłącznie `windows_subsystem` i `strict_codegen` w sekcji `[build]` są
 podłączone do potoku budowania. Pozostałe pola (`target`, `opt_level`,
 `incremental`, `lto`, `codegen_units` oraz `panic`) są parsowane i walidowane
@@ -285,7 +285,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="Przyszłościowe pola `[verify]`"}
+:::note{title="Przyszłościowe pola [verify]"}
 `[verify.modules."<path>"]` oraz `[verify].fail_on_divergence` są parsowane
 i walidowane przez mechanizm ładowania manifestu (emitując ślad debugowania,
 gdy są ustawione), ale nie są jeszcze podłączone do potoku dyspozycji
@@ -703,7 +703,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # jeszcze niepodłączone
 linker  = "clang"                               # jeszcze niepodłączone
 ```
 
-:::warning{title="Przyszłościowe sekcje: `[optimization]`, `[lto]`, `[pgo]` oraz `[cross_compile]`"}
+:::warning{title="Przyszłościowe sekcje: [optimization], [lto], [pgo] oraz [cross_compile]"}
 Mechanizm ładowania manifestu parsuje i waliduje `[optimization]`, `[lto]`,
 `[pgo]` oraz `[cross_compile]` (zapisując komunikat diagnostyczny w dzienniku,
 gdy ustawiono wartości inne niż domyślne), ale żadna z tych czterech sekcji nie

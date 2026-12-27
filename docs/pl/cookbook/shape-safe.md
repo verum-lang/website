@@ -1,9 +1,9 @@
 ---
 title: Tablice z typami zależnymi bezpiecznymi pod względem kształtu
-description: "Wektory i macierze o stałych wymiarach ze sprawdzaniem kształtu w czasie kompilacji obok tensorów `DynTensor<T>` o kształcie określanym w czasie wykonania."
+description: "Wektory i macierze o stałych wymiarach ze sprawdzaniem kształtu w czasie kompilacji obok tensorów DynTensor<T> o kształcie określanym w czasie wykonania."
 locale: "pl"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/pl/docs/cookbook/shape-safe"
 ---
 

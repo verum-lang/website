@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "Penyelarasan lintas sisi — uji pin kernel ↔ Verum"
-description: "Bagaimana deklarasi `core.architecture.*` di sisi Verum tetap selaras dengan enum, struct, dan fungsi pembantu `verum_kernel::arch*` di sisi Rust. Disiplin pin, deteksi penyimpangan, dan inventaris dua arah lengkap."
+description: "Bagaimana deklarasi core.architecture.* di sisi Verum tetap selaras dengan enum, struct, dan fungsi pembantu verum_kernel::arch* di sisi Rust. Disiplin pin, deteksi penyimpangan, dan inventaris dua arah lengkap."
 slug: "/id/docs/architecture-types/cross-side-pin"
 locale: "id"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # Penyelarasan lintas sisi — uji pin kernel ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}

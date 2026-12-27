@@ -3,13 +3,13 @@ title: "HTTP-клієнт"
 description: "Виконання типізованих GET/POST-запитів із Http1Client, TLS, заголовками та повторними спробами."
 locale: "uk"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "358a77e28c90cf83"
+canonicalSha256: "27f85d3033e90c66"
 slug: "/uk/docs/cookbook/http-client"
 ---
 
 # HTTP-клієнт {#http-client}
 
-:::info{title="Постачуваний клієнт HTTP/1.1 і замінна точка стику `HttpClient`"}
+:::info{title="Постачуваний клієнт HTTP/1.1 і замінна точка стику HttpClient"}
 `core.net.http` визначає словник HTTP — `Request`, `Response`,
 `Headers`, `Method`, `StatusCode`, `Version`, `HttpUrl`, `Cookie`,
 `ClientConfig`, `HttpPoolConfig`, `HttpError` — і клієнтський протокол:

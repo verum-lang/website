@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "Operationalisierung — reine Daten-Hilfsfunktionen und Soundness-Pins"
-description: "Wie methodologische Konzepte von ATS-V auf der Verum-Seite als `public fn` bereitgestellt werden: Lifecycle-Ränge, Stratum-Zulässigkeit, Foundation-Subsumtion, modale Klassifikationen, Beobachter-Listen sowie die Soundness-Pin-Disziplin."
+description: "Wie methodologische Konzepte von ATS-V auf der Verum-Seite als public fn bereitgestellt werden: Lifecycle-Ränge, Stratum-Zulässigkeit, Foundation-Subsumtion, modale Klassifikationen, Beobachter-Listen sowie die Soundness-Pin-Disziplin."
 slug: "/de/docs/architecture-types/operationalisation"
 locale: "de"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "e55a4e7ba32d2714"
+canonicalSha256: "7455615f096bce2c"
 ---
 
 # Operationalisierung — reine Daten-Hilfsfunktionen und Soundness-Pins {#operationalisation-pure-data-helpers-and-soundness-pins}

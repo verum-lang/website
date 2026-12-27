@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: Copatterns & Koinduktion
-description: "Unendliche Datenstrukturen durch Beobachtungen — `cofix`, Copattern-Rümpfe und Produktivität."
+description: "Unendliche Datenstrukturen durch Beobachtungen — cofix, Copattern-Rümpfe und Produktivität."
 locale: "de"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/de/docs/language/copatterns"
 ---
 

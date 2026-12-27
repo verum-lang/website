@@ -4,7 +4,7 @@ title: Comandi CLI
 description: "Documentazione di Verum: Comandi CLI."
 locale: "it"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/it/docs/reference/cli-commands"
 ---
 
@@ -1123,7 +1123,7 @@ Tutti i comandi che compilano o controllano il codice (`build`, `run`, `check`,
 `config show`, `config validate`) accettano lo stesso insieme di
 override delle funzionalità del linguaggio:
 
-:::caution{title="`verum verify` non è tra questi"}
+:::caution{title="verum verify non è tra questi"}
 `verum verify` non accetta i flag di override delle funzionalità di compilazione —
 `verum verify --tier interpret file.vr` termina con `error: unexpected
 argument '--tier' found`. Dispone invece del proprio asse di verifica (`--mode`,

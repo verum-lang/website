@@ -1,11 +1,11 @@
 ---
 sidebar_position: 9
 title: "CVE — Kurucu / Doğrulanabilir / Yürütülebilir ilkeller"
-description: "ATS-V'nin CVE tarafı: K/V/E eşikli Purpose bildirimleri, ShapeDeclarations taşıyıcısı, CognitiveSubstrate / FormalAnchoring / ExecutabilitySense sınıflandırıcıları, FixpointClass ile SelfReferenceWitness. Bir cog'un `declarations: ShapeDeclarations { ... }` altına koyabileceği her değer."
+description: "ATS-V'nin CVE tarafı: K/V/E eşikli Purpose bildirimleri, ShapeDeclarations taşıyıcısı, CognitiveSubstrate / FormalAnchoring / ExecutabilitySense sınıflandırıcıları, FixpointClass ile SelfReferenceWitness. Bir cog'un declarations: ShapeDeclarations { ... } altına koyabileceği her değer."
 slug: "/tr/docs/architecture-types/primitives/cve"
 locale: "tr"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "8b5f0c676236ff6e"
+canonicalSha256: "3b0ef8b345b9697b"
 ---
 
 # CVE — Kurucu / Doğrulanabilir / Yürütülebilir ilkeller {#cve-constructive-verifiable-executable-primitives}

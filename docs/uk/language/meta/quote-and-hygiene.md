@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: Quote, підстановка та гігієна
-description: Мова шаблонів `quote { ... }`, форми підстановки, `QuoteBuilder` та гігієна множин областей видимості.
+description: Мова шаблонів quote { ... }, форми підстановки, QuoteBuilder та гігієна множин областей видимості.
 locale: "uk"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/uk/docs/language/meta/quote-and-hygiene"
 ---
 

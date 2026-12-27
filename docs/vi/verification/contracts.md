@@ -4,7 +4,7 @@ title: Hợp đồng
 description: "Tài liệu Verum: Hợp đồng."
 locale: "vi"
 canonicalId: "verification/contracts"
-canonicalSha256: "30751f1fcc5a96af"
+canonicalSha256: "dece2e71185d6078"
 slug: "/vi/docs/verification/contracts"
 ---
 
@@ -14,7 +14,7 @@ Hợp đồng gắn các tiền điều kiện, hậu điều kiện và bất b
 và vòng lặp. Chúng là cầu nối giữa «tôi nghĩ điều này đúng» và
 «trình biên dịch đã chứng minh điều này đúng».
 
-:::note{title="`verum check` không chạy pha kiểm tra nghĩa vụ SMT"}
+:::note{title="verum check không chạy pha kiểm tra nghĩa vụ SMT"}
 `verum check` kiểm tra kiểu và đối với những gì không thể phân giải
 tĩnh, nó quay về xác nhận lúc chạy (runtime assertion) — lệnh này
 không gọi bộ giải, nên không thể báo cáo bất kỳ lỗi hợp đồng nào.

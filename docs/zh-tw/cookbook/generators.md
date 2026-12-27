@@ -1,6 +1,6 @@
 ---
 title: 生成器（同步與非同步）
-description: '`fn*` 與 `async fn*` — 使用 `yield` 的惰性序列、組合子、錯誤傳播與背壓。'
+description: 'fn* 與 async fn* — 使用 yield 的惰性序列、組合子、錯誤傳播與背壓。'
 locale: "zh-tw"
 canonicalId: "cookbook/generators"
 canonicalSha256: "c31320358f6ce561"

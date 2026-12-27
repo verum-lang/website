@@ -4,7 +4,7 @@ title: Protocoles
 description: "Documentation Verum : Protocoles."
 locale: "fr"
 canonicalId: "language/protocols"
-canonicalSha256: "9232ebaa10c64b21"
+canonicalSha256: "e7df569a2cd87a47"
 slug: "/fr/docs/language/protocols"
 ---
 
@@ -48,7 +48,7 @@ type Iterator is protocol {
 - `Self` désigne le type qui implémente le protocole ; `Self.Item` désigne son
   type associé.
 
-:::warning{title="`protocol P { ... }` seul ne fait pas partie de la grammaire"}
+:::warning{title="protocol P { ... } seul ne fait pas partie de la grammaire"}
 
 La grammaire n'atteint `protocol` que via une définition de type, donc
 `type P is protocol { ... };` constitue la surface canonique. Écrire

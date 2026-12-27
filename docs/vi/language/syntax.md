@@ -4,7 +4,7 @@ title: "Cú pháp"
 description: "Toàn bộ bề mặt từ vựng và cú pháp của Verum."
 locale: "vi"
 canonicalId: "language/syntax"
-canonicalSha256: "4a486258e0f74b73"
+canonicalSha256: "e98fbb7901bdc773"
 slug: "/vi/docs/language/syntax"
 ---
 
@@ -185,7 +185,7 @@ Khác với phép khử đường `format(...)` ở trên — vốn bỏ qua cá
 
 Các số mặc định căn phải; `<`, `>`, và `^` ghi đè căn lề. Độ chính xác và độ rộng có thể kết hợp (`f"{3.14159:8.2}"` → `    3.14`).
 
-:::note{title="`{:e}` được chấp nhận nhưng bị bỏ qua"}
+:::note{title="{:e} được chấp nhận nhưng bị bỏ qua"}
 `f"{31415.9:e}"` in ra `31415.9`, không phải `3.14159e4` — bộ chỉ định được phân tích cú pháp rồi bỏ qua thay vì bị từ chối, do đó chương trình yêu cầu ký pháp khoa học sẽ nhận được đầu ra thập phân thông thường mà không có thông báo chẩn đoán nào. Các giao thức `LowerExp` và `UpperExp` có tồn tại trong `core/text/format.vr` nhưng phần hạ bậc bộ chỉ định định dạng chưa điều phối tới chúng.
 :::
 

@@ -4,7 +4,7 @@ title: Compréhensions
 description: Compréhensions de listes, flux, tables associatives, ensembles et générateurs avec une syntaxe de clauses unifiée.
 locale: "fr"
 canonicalId: "language/comprehensions"
-canonicalSha256: "94268bbabc1fcb68"
+canonicalSha256: "ff4f11f56e9bda46"
 slug: "/fr/docs/language/comprehensions"
 ---
 
@@ -66,7 +66,7 @@ Syntaxe de compréhension paresseuse pilotée par la demande (*pull-based*), acc
 let primes = stream[n for n in 2..100 if is_prime(n)];
 ```
 
-:::caution{title="Limites actuelles des compréhensions `stream[...]`"}
+:::caution{title="Limites actuelles des compréhensions stream[...]"}
 Dans le vérificateur de types actuel, une compréhension `stream[...]` produit le type générique `Stream<T>`, qui n’expose pas encore directement les combinateurs `StreamExt` (`take`, `collect`, `next`, …) ni d’implémentation de `Iterator` :
 
 - Appeler `.collect()`, `.take()` ou `.next()` sur une valeur `stream[...]` est rejeté avec `error<E400>: no method named ... found for type 'Stream<Int>'`.
@@ -122,7 +122,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="Une clause `let` doit être irréfutable — elle ne filtre pas"}
+:::caution{title="Une clause let doit être irréfutable — elle ne filtre pas"}
 
 La clause `let` d’une compréhension lie une fois par ligne et doit toujours
 correspondre. Écrire un motif de variante qualifié réfutable tel que
@@ -175,7 +175,7 @@ Consommez un générateur via le protocole itérateur (ou masquez-le derrière
 let g = gen{ i * i for i in 0..5 };
 ```
 
-:::caution{title="Limite actuelle des expressions `gen{...}`"}
+:::caution{title="Limite actuelle des expressions gen{...}"}
 Bien que `core.async.generator.Generator<T>` implémente `Iterator`, le type
 générique `Generator<T>` inféré pour une expression `gen{...}` ne raccorde pas
 encore la résolution des méthodes de `Iterator` dans le vérificateur de types :

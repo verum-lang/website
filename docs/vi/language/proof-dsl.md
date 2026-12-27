@@ -4,7 +4,7 @@ title: "DSL chứng minh"
 description: "Định lý, bổ đề, chiến thuật và chứng minh tính toán trong Verum."
 locale: "vi"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9622a75fcf4a809a"
+canonicalSha256: "32c2b6006b16ec6a"
 slug: "/vi/docs/language/proof-dsl"
 ---
 
@@ -22,7 +22,7 @@ Trang này trình bày cú pháp và ngữ nghĩa của `theorem`, `lemma`,
 chọn backend, hãy xem
 **[verification/smt-routing](/vi/docs/verification/smt-routing)**.
 
-:::caution{title="Thân `tactic` được phân tích cú pháp nhưng không được kiểm tra"}
+:::caution{title="Thân tactic được phân tích cú pháp nhưng không được kiểm tra"}
 
 Quá trình phân giải tên và kiểm tra kiểu không đi vào thân của
 `tactic`. Cùng hai dòng mã dưới đây bị từ chối bên trong `fn` nhưng lại được chấp nhận
@@ -217,7 +217,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` không phải là một siêu hàm đã đăng ký của trình biên dịch"}
+:::warning{title="@llm_oracle không phải là một siêu hàm đã đăng ký của trình biên dịch"}
 
 Mọi `@name(...)` ở vị trí biểu thức đều được kiểm tra đối chiếu với nguồn thẩm quyền
 duy nhất `verum_ast::meta_fn::REGISTRY` trước bước suy luận kiểu. Vì `@llm_oracle`

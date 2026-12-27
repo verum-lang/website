@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: "Literal-Handler"
-description: 'Getaggte Literale (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), `LiteralRegistry`-Parser, getaggte Interpolation (`${expr}`), `@tagged_literal` und `@interpolation_handler`.'
+description: 'Getaggte Literale (sql#"...", rx#"...", json#"...", sh#"..."), LiteralRegistry-Parser, getaggte Interpolation (${expr}), @tagged_literal und @interpolation_handler.'
 locale: "de"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/de/docs/language/meta/literal-handlers"
 ---
 
@@ -26,7 +26,7 @@ Die Grammatik (`grammar/verum.ebnf`) unterstützt:
   `f"..."` / `fmt"..."` sowie benutzerdefinierte Handler, die mit
   `@interpolation_handler("name")` deklariert werden.
 
-:::warning{title="Pipeline-Geltungsbereich: `MacroExpansionPhase` vs. Standard-CLI"}
+:::warning{title="Pipeline-Geltungsbereich: MacroExpansionPhase vs. Standard-CLI"}
 
 Das vollständige Parsen zur Kompilierzeit über `LiteralRegistry::parse_literal`
 läuft in `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`) bei
@@ -152,7 +152,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Aktueller Dispatch für integrierte und benutzerdefinierte `@tagged_literal`-Handler"}
+:::note{title="Aktueller Dispatch für integrierte und benutzerdefinierte @tagged_literal-Handler"}
 
 In `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`) führen
 die oben aufgeführten integrierten Tags ihre Kompilierzeit-Parser in

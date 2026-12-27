@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: Meta İşlevler
-description: "`@` önekli derleme zamanı işlevlerinin ve ifade konumundaki derleyici ilkel öğelerinin eksiksiz kayıt defteri."
+description: "@ önekli derleme zamanı işlevlerinin ve ifade konumundaki derleyici ilkel öğelerinin eksiksiz kayıt defteri."
 locale: "tr"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "6b0aa8b669945964"
+canonicalSha256: "b8ea2caf7c83f081"
 slug: "/tr/docs/reference/meta-functions"
 ---
 
@@ -67,7 +67,7 @@ alanı) ile karşılaştırılarak denetlenir. Hiçbir şey sessizce `Unit` veya
 | `E0445` | Programın kendi `@error("...")` çağrısı tarafından üretilen derleme zamanı tanısı. | `@error("unsupported target")` |
 | `E0446` | Sıfır olmayan argüman sayısına sahip meta işlev parantezsiz olarak yalın adlandırılmıştır (birinci sınıf değer olarak geçirilemez; bir lambda içine sarın). | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="Yalın `@name` ve `@name()` karşılaştırması"}
+:::info{title="Yalın @name ve @name() karşılaştırması"}
 
 Sıfır argümanlı meta işlevler (`@file`, `@line`, `@column`, `@module`,
 `@function`, `@builtin_i0`, `@builtin_i1`) parantezli veya parantezsiz
@@ -255,7 +255,7 @@ Beş kaynak konumu meta işlevinin tümü sıfır argüman alır (`Exact(0)`),
 `meta_function_name` içinde listelenir ve yalın (`@file`) ya da çağrı
 biçiminde (`@file()`) yazılabilir.
 
-:::caution{title="`@file`, `@line` ve `@column` için mevcut kod üretimi çıktısı"}
+:::caution{title="@file, @line ve @column için mevcut kod üretimi çıktısı"}
 
 `@module()` ve `@function()`, kapsayan modül yolunu ve işlev adını üretir.
 `@line()` ve `@column()` şu anda `0` olarak değerlendirilir ve çağrı başı
@@ -405,7 +405,7 @@ bu adlar öncelikle `core/` ve düşük düzeyli sistem kodu içindir.
 
 ## Tür iç gözlemi {#type-introspection}
 
-:::caution{title="Ayrılmış ve reddedilmiş (`E0442`)"}
+:::caution{title="Ayrılmış ve reddedilmiş (E0442)"}
 
 Aşağıdaki ifade konumundaki on üç tür iç gözlemi meta işlevinin tümü
 `verum_ast::meta_fn::REGISTRY` içinde `Status::Unimplemented` ile
@@ -473,7 +473,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## Derleme varlığı ve proje bilgisi meta yerleşikleri {#build-asset-and-project-info-meta-builtins}
 
-:::caution{title="`@` ifade kayıt defterinde değildir (`@` ile çağrılırsa `E0410`)"}
+:::caution{title="@ ifade kayıt defterinde değildir (@ ile çağrılırsa E0410)"}
 
 Aşağıdaki varlık yükleme ve sürüm damgalama yardımcıları
 `verum_ast::meta_fn::REGISTRY` içine **değil**, `BuildAssets` ve

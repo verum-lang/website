@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: "Metafunções"
-description: "O registro completo de funções de tempo de compilação com prefixo `@` e primitivas do compilador em posição de expressão."
+description: "O registro completo de funções de tempo de compilação com prefixo @ e primitivas do compilador em posição de expressão."
 locale: "pt-br"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "6b0aa8b669945964"
+canonicalSha256: "b8ea2caf7c83f081"
 slug: "/pt-br/docs/reference/meta-functions"
 ---
 
@@ -67,7 +67,7 @@ a inferência de tipos atribua um tipo de resultado. Nada passa silenciosamente 
 | `E0445` | Diagnóstico em tempo de compilação gerado pela própria chamada `@error("...")` do programa. | `@error("unsupported target")` |
 | `E0446` | Metafunção de aridade não nula nomeada de forma isolada sem parênteses (não pode ser passada como valor de primeira classe; envolva em uma lambda). | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="`@name` isolado vs `@name()`"}
+:::info{title="@name isolado vs @name()"}
 
 Metafunções de aridade zero (`@file`, `@line`, `@column`, `@module`, `@function`,
 `@builtin_i0`, `@builtin_i1`) podem ser escritas com ou sem parênteses:
@@ -237,7 +237,7 @@ Todas as cinco metafunções de localização no código-fonte recebem zero argu
 listadas em `meta_function_name` e podem ser escritas de forma isolada (`@file`) ou chamadas
 (`@file()`).
 
-:::caution{title="Saída atual de geração de código para `@file`, `@line` e `@column`"}
+:::caution{title="Saída atual de geração de código para @file, @line e @column"}
 
 `@module()` e `@function()` produzem o caminho do módulo envolvente e o nome da
 função. `@line()` e `@column()` atualmente avaliam para `0`, e `@file()`
@@ -387,7 +387,7 @@ existem principalmente para `core/` e código de sistemas de baixo nível.
 
 ## Introspecção de tipos {#type-introspection}
 
-:::caution{title="Reservadas e recusadas (`E0442`)"}
+:::caution{title="Reservadas e recusadas (E0442)"}
 
 Todas as treze metafunções de introspecção de tipos em posição de expressão abaixo
 estão registradas em `verum_ast::meta_fn::REGISTRY` com `Status::Unimplemented`.
@@ -455,7 +455,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## Builtins de meta para ativos de compilação e informações do projeto {#build-asset-and-project-info-meta-builtins}
 
-:::caution{title="Fora do registro de expressões `@` (`E0410` se chamado com `@`)"}
+:::caution{title="Fora do registro de expressões @ (E0410 se chamado com @)"}
 
 Os auxiliares de carregamento de ativos e carimbo de versão abaixo são registrados como
 builtins do metainterpretador sob `BuildAssets` e `ProjectInfo`

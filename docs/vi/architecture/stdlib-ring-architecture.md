@@ -1,7 +1,7 @@
 ---
 sidebar_position: 21
 title: "Kiến trúc Vòng của Thư viện Chuẩn"
-description: "Kiến trúc phụ thuộc không chu trình gồm chín vòng của Verum `core/`, các vòng gắn kết, hồ sơ thực thi và kho lưu trữ biên dịch sẵn `.vbca`."
+description: "Kiến trúc phụ thuộc không chu trình gồm chín vòng của Verum core/, các vòng gắn kết, hồ sơ thực thi và kho lưu trữ biên dịch sẵn .vbca."
 locale: "vi"
 canonicalId: "architecture/stdlib-ring-architecture"
 canonicalSha256: "1f8cb63cbc315c92"

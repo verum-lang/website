@@ -3,7 +3,7 @@ title: Создание CLI-утилиты
 description: Аргументы, подкоманды с core.cli, файлы конфигурации, цепочки ошибок, коды завершения и индикаторы выполнения.
 locale: "ru"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "5d97a5c8e582ce7a"
+canonicalSha256: "7b4ef94543f0a685"
 slug: "/ru/docs/cookbook/cli-tool"
 ---
 
@@ -17,7 +17,7 @@ Verum поставляет как низкоуровневые примитив�
 
 ### Минимальный пример (прямой `env.args`) {#minimal-direct-env-args}
 
-:::note{title="`env` требует явного `mount`"}
+:::note{title="env требует явного mount"}
 `core.base.env` объявляет `args() -> List<Text>`, и все три варианта записи
 работают:
 
@@ -250,7 +250,7 @@ fn load_config() -> Result<AppConfig, Error> {
 
 ### Цветной вывод ошибок и цепочки ошибок {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` не формирует ANSI-строки напрямую"}
+:::caution{title="Style не формирует ANSI-строки напрямую"}
 `core.term.style.Style` описывает атрибуты для ячеек буфера терминала
 (`core.term.render.buffer.set_style`). У него нет метода, оборачивающего `Text`
 в escape-последовательности ANSI. Для цветного вывода напрямую в stderr

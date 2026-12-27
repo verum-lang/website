@@ -4,7 +4,7 @@ title: Derleme Modeli
 description: "Verum derleyicisinin metaprogramlamayı nasıl zamanladığı — çok geçişli mimari, meta korumalı alanı (sandbox), belirlenimlilik garantileri ve kaynak sınırları."
 locale: "tr"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "a2260fa7e1f708ca"
+canonicalSha256: "4a66c9ff317bd2b2"
 slug: "/tr/docs/language/meta/compilation-model"
 ---
 

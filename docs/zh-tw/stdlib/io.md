@@ -17,7 +17,7 @@ status_defects:
     summary: "透過 IoEngine.poll 進行的非同步 I/O 輪詢在各平台上仍屬部分支援"
 locale: "zh-tw"
 canonicalId: "stdlib/io"
-canonicalSha256: "c662a9f561ca60b4"
+canonicalSha256: "121b1164f07a7f78"
 slug: "/zh-tw/docs/stdlib/io"
 ---
 
@@ -817,7 +817,7 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 | `ExitStatus`（Windows） | 直接儲存原始的 Windows 程序結束碼（`is_exited()` 永遠為 `true`；`is_signaled()` 永遠為 `false`，`signal()` 為 `0`）。 |
 | `IoEngine` | 跨平台非同步 I/O 多工處理（`io_uring` / `kqueue` / IOCP）仍屬部分支援。 |
 
-:::caution{title="Windows 的 `File` I/O 執行期涵蓋範圍"}
+:::caution{title="Windows 的 File I/O 執行期涵蓋範圍"}
 
 `core/io/file.vr` 已透過 `core.sys.windows.kernel32` 與 `core.sys.common` 繫結了 Windows 檔案操作（`windows_open_file`、`windows_close_file`、`read_descriptor`、`write_descriptor`、`windows_seek_file`、`windows_duplicate_file`、`file_size`、`full_fsync` 與 `truncate`），而 `core/io/fs.vr` 亦已繫結 Windows 的目錄、中繼資料、刪除、重新命名、硬連結、正規化、目前目錄以及 `ReadDir` 操作。然而，`File` 與 `fs` 的即時端對端執行期一致性測試目前僅於 **Linux 與 macOS** 上執行；Windows 執行期執行在 CI 執行器上仍屬未驗證狀態。
 

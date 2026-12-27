@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -834,7 +834,7 @@ verum completions fish  > ~/.config/fish/completions/verum.fish
 
 コードをコンパイルまたはチェックするすべてのコマンド（`build`、`run`、`check`、`test`、`bench`、`fmt`、`lint`、`doc`、`repl`、`dap`、`lsp`、`config show`、`config validate`）は、同じ言語機能上書きセットを受け付けます:
 
-:::caution{title="`verum verify` は対象外です"}
+:::caution{title="verum verify は対象外です"}
 `verum verify` はコンパイル用の言語機能上書きフラグを受け付けません —
 `verum verify --tier interpret file.vr` は `error: unexpected
 argument '--tier' found` で終了します。代わりに独自の検証軸（`--mode`、

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint berstatus stable; hex, base64, base32, json_pointer, dan cbor memiliki cakupan regresi; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem, dan der masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/id/docs/stdlib/encoding"
 ---
 
@@ -681,7 +681,7 @@ Padding cacat di dalam string kelipatan-4 (seperti lebih dari dua karakter `=`,
 
 ## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
 
-:::note{title="API irisan bita (`&[Byte]` / `List<Byte>`)"}
+:::note{title="API irisan bita (&[Byte] / List<Byte>)"}
 Berbeda dari `core.encoding.base64` dan `core.encoding.hex` — yang mengodekan ke
 `Text` dan mendekode dari `&Text` — **`core.encoding.base32` dan
 `core.encoding.base58` beroperasi pada `&[Byte]` dan mengembalikan `List<Byte>`**.

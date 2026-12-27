@@ -4,7 +4,7 @@ title: "Contratti per intrinseci, copia di valori e ABI"
 description: "Invarianti del compilatore e del runtime che regolano il dispatch degli intrinseci VBC, i riferimenti restituiti, la copia di valori, i buffer di byte FFI, il lowering cross-target e l'attraversamento limitato dello stack."
 locale: "it"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "9afd7d6e55d00801"
+canonicalSha256: "709debf5b0b80fb1"
 slug: "/it/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -192,7 +192,7 @@ Poiché la sola sintassi non determina in modo univoco l'opcode VBC emesso per u
 | `&mut self.items[i]` (scrivibile) | `CbgrExtended::RefListElement` (`0x0B`, accesso `2`) | Riferimento scrivibile controllato all'elemento | **INDIRIZZO** della memoria + larghezza fisica dell'elemento |
 | `unsafe { &*p.offset(i) }` | `MemExtended::DerefValue` (`0x1E`) | **VALORE** dell'elemento pre-caricato | **INDIRIZZO** della memoria |
 
-:::note{title="Perché `DerefValue` differisce tra i livelli"}
+:::note{title="Perché DerefValue differisce tra i livelli"}
 `DerefValue` (`0x1E`) dichiara che un puntatore raw immutabile indirizza un singolo slot `Value` Verum (non un array inline di record con layout C). Al Livello 0, il `Deref` generico non riesce a distinguere un indirizzo etichettato come intero da un valore intero, quindi `DerefValue` esegue il caricamento presso il produttore. Al Livello 1, `Deref` carica già attraverso un indirizzo raw, quindi `DerefValue` preserva l'indirizzo ed evita una doppia dereferenziazione. I prestiti mutabili (`&mut *p`) mantengono sempre il proprio indirizzo in entrambi i livelli affinché le scritture raggiungano la memoria di supporto.
 :::
 
@@ -382,7 +382,7 @@ La lettura del byte `0` su macOS restituisce `sin_len` (`16`), non `AF_INET`; i 
 
 Ogni decisione specifica della piattaforma nell'emissione LLVM IR — numeri di syscall, layout `sockaddr`, costanti delle opzioni socket, funzioni di accesso `errno`, primitive futex e soglie inferiori di plausibilità dei puntatori su heap — **deve ispezionare la tripla target del modulo LLVM**, mai i gate Rust dell'host `#[cfg(target_os = "...")]` o `#[cfg(target_arch = "...")]`.
 
-:::warning{title="I gate `#[cfg]` dell'host compromettono la cross-compilazione"}
+:::warning{title="I gate #[cfg] dell'host compromettono la cross-compilazione"}
 `#[cfg(target_os = "...")]` dell'host si lega quando viene compilato `verum_codegen` stesso, non quando viene effettuato il lowering del programma di un utente. Un compilatore macOS destinato a Linux aarch64 emetterebbe chiamate Darwin `libSystem` e costanti Darwin `CLOCK_MONOTONIC` invece delle syscall Linux `svc #0` (`SYS_clock_gettime = 113` su aarch64 rispetto a `228` su x86_64); un compilatore Linux destinato a Darwin emetterebbe trap raw del kernel Linux in un binario Mach-O.
 :::
 

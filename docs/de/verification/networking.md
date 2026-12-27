@@ -4,7 +4,7 @@ title: "Verfeinerungsgetypte Netzwerkprogrammierung — V1–V10"
 description: "Wie der warp-Stack (TLS 1.3 + QUIC + X.509) zehn Verifikationspflichten über die SMT-Schicht einlöst."
 locale: "de"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/de/docs/verification/networking"
 ---
 
@@ -78,7 +78,7 @@ implement AckRanges {
 }
 ```
 
-:::note{title="Quantifizierte `forall`-Syntax vs. paarweise Einlösung"}
+:::note{title="Quantifizierte forall-Syntax vs. paarweise Einlösung"}
 Allquantoren verwenden die präfixlose Syntax `forall i in 0..n. p` innerhalb
 von `requires`, `ensures`, Typ-`where`-Klauseln und `@verify(...)`-Blöcken
 (niemals `@forall`). Zwar wird die quantifizierte Form direkt geparst und

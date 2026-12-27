@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Документация Verum: Verum.toml."
 locale: "ru"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/ru/docs/reference/verum-toml"
 ---
 
@@ -121,7 +121,7 @@ codegen_units     = 16               # на будущее
 panic             = "unwind"         # на будущее (unwind | abort)
 ```
 
-:::note{title="Активные поля и поля на будущее в секции `[build]`"}
+:::note{title="Активные поля и поля на будущее в секции [build]"}
 В конвейер сборки подключены только поля `windows_subsystem` и `strict_codegen` из секции `[build]`. Остальные поля (`target`, `opt_level`, `incremental`, `lto`, `codegen_units` и `panic`) разбираются и валидируются загрузчиком манифеста, который выдаёт отладочную диагностику при установке значений, отличных от значений по умолчанию, но пока не влияют на кодогенерацию. Для активного управления используйте `[llvm].target_triple` / `--target`, `[profile.<dev|release>].opt_level` / `--release` и `[linker].lto` / `--lto`.
 :::
 
@@ -238,7 +238,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="Поля на будущее в секции `[verify]`"}
+:::note{title="Поля на будущее в секции [verify]"}
 `[verify.modules."<path>"]` и `[verify].fail_on_divergence` разбираются и валидируются загрузчиком манифеста (с выводом отладочной трассировки при установке), но пока не подключены к конвейеру диспетчеризации верификации. Именованные профили в `[verify.profiles.<name>]`, а также `default_strategy`, `solver_timeout_ms`, `enable_telemetry`, `persist_stats` и `[verify.solver.*]` являются активными.
 :::
 
@@ -609,7 +609,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # ещё не подключен
 linker  = "clang"                               # ещё не подключено
 ```
 
-:::warning{title="Секции на будущее: `[optimization]`, `[lto]`, `[pgo]` и `[cross_compile]`"}
+:::warning{title="Секции на будущее: [optimization], [lto], [pgo] и [cross_compile]"}
 Загрузчик манифеста разбирает и валидирует `[optimization]`, `[lto]`,
 `[pgo]` и `[cross_compile]` (записывая диагностику в журнал при наличии
 значений, отличных от значений по умолчанию), но ни одна из этих четырёх

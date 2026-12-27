@@ -4,7 +4,7 @@ title: Construir una herramienta CLI tipada
 description: Analizar argumentos de línea de comandos, leer archivos, formatear la salida y añadir pruebas y un benchmark.
 locale: "es"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/es/docs/tutorials/cli-tool"
 ---
 
@@ -155,7 +155,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Función principal {#5-main}
 
-:::note{title="`env.args()` requiere montar `core.base.env`"}
+:::note{title="env.args() requiere montar core.base.env"}
 `core.base.env` declara `args() -> List<Text>`, que es la forma estándar
 de leer los argumentos de la línea de comandos. Sin `mount core.base.env;`,
 el identificador `env` aislado se resuelve a la función visible en el preludio

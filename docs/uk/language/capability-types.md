@@ -1,10 +1,10 @@
 ---
 sidebar_position: 28
 title: "Типи повноважень"
-description: "Типобезпечне звуження повноважень за допомогою `T with [Read, Write, ...]`."
+description: "Типобезпечне звуження повноважень за допомогою T with [Read, Write, ...]."
 locale: "uk"
 canonicalId: "language/capability-types"
-canonicalSha256: "4c7abcda4320fb10"
+canonicalSha256: "2b500defdef6e36b"
 slug: "/uk/docs/language/capability-types"
 ---
 

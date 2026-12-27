@@ -1,11 +1,11 @@
 ---
 sidebar_position: 9
 title: "CVE — примітиви Constructive / Verifiable / Executable"
-description: "Сторона CVE в ATS-V: оголошення Purpose із порогами K/V/E, носій ShapeDeclarations, класифікатори CognitiveSubstrate / FormalAnchoring / ExecutabilitySense, SelfReferenceWitness із FixpointClass. Кожне значення, яке ког може помістити в `declarations: ShapeDeclarations { ... }`."
+description: "Сторона CVE в ATS-V: оголошення Purpose із порогами K/V/E, носій ShapeDeclarations, класифікатори CognitiveSubstrate / FormalAnchoring / ExecutabilitySense, SelfReferenceWitness із FixpointClass. Кожне значення, яке ког може помістити в declarations: ShapeDeclarations { ... }."
 slug: "/uk/docs/architecture-types/primitives/cve"
 locale: "uk"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "8b5f0c676236ff6e"
+canonicalSha256: "3b0ef8b345b9697b"
 ---
 
 # CVE — примітиви Constructive / Verifiable / Executable {#cve-constructive-verifiable-executable-primitives}

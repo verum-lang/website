@@ -1,9 +1,9 @@
 ---
 title: Şekil güvenli bağımlı tipli diziler
-description: "Çalışma zamanı şekilli `DynTensor<T>` ile birlikte derleme zamanı şekil denetimlerine sahip sabit boyutlu vektörler ve matrisler."
+description: "Çalışma zamanı şekilli DynTensor<T> ile birlikte derleme zamanı şekil denetimlerine sahip sabit boyutlu vektörler ve matrisler."
 locale: "tr"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/tr/docs/cookbook/shape-safe"
 ---
 

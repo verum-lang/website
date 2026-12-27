@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: "Manipuladores de literais"
-description: 'Literais com tag (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), analisadores `LiteralRegistry`, interpolação com tag (`${expr}`), `@tagged_literal` e `@interpolation_handler`.'
+description: 'Literais com tag (sql#"...", rx#"...", json#"...", sh#"..."), analisadores LiteralRegistry, interpolação com tag (${expr}), @tagged_literal e @interpolation_handler.'
 locale: "pt-br"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/pt-br/docs/language/meta/literal-handlers"
 ---
 
@@ -18,7 +18,7 @@ A gramática (`grammar/verum.ebnf`) oferece suporte a:
 - **Literais interpolados com tag** — `tag#"prefix ${expr} suffix"` e `tag#"""... ${expr} ..."""`, combinando tags de domínio com interpolação `${expr}`.
 - **Strings de formatação e manipuladores de interpolação segura** — `f"..."` / `fmt"..."` integrados e manipuladores personalizados declarados com `@interpolation_handler("name")`.
 
-:::warning{title="Escopo do pipeline: `MacroExpansionPhase` vs CLI padrão"}
+:::warning{title="Escopo do pipeline: MacroExpansionPhase vs CLI padrão"}
 
 A análise sintática completa em tempo de compilação por meio de `LiteralRegistry::parse_literal` é executada na `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`) ao processar nós `LiteralKind::Tagged`.
 
@@ -124,7 +124,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Despacho atual para manipuladores `@tagged_literal` integrados e personalizados"}
+:::note{title="Despacho atual para manipuladores @tagged_literal integrados e personalizados"}
 
 Na `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), as tags integradas listadas acima executam seus analisadores em tempo de compilação no `LiteralRegistry` para nós `LiteralKind::Tagged`, enquanto manipuladores `@tagged_literal("tag")` definidos pelo usuário são validados e registrados durante a Passagem 1 e atualmente produzem `ParsedLiteral::Custom` em vez de executar o corpo Verum do usuário em linha.
 

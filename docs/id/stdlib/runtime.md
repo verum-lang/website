@@ -12,14 +12,14 @@ status_defects:
   - area: "jembatan konteks"
     summary: "Slot konteks dibaca dan ditulis dengan benar dari satu tugas. Dua tugas yang menulis ke slot yang sama secara paralel tidak koheren; batasi konteks hanya pada tugas yang menyediakannya."
   - area: "alokasi tumpukan"
-    summary: "Alokator bersifat mandiri dan tersedia, tetapi metode pada blok `implement` yang diparameterisasi oleh const generic tidak terselesaikan, yang mencakup sebagian besar antarmuka ergonomis. Panggil fungsi bebas secara langsung."
+    summary: "Alokator bersifat mandiri dan tersedia, tetapi metode pada blok implement yang diparameterisasi oleh const generic tidak terselesaikan, yang mencakup sebagian besar antarmuka ergonomis. Panggil fungsi bebas secara langsung."
   - area: "teks"
     summary: "Satu pasangan kategori huruf besar/kecil Unicode diklasifikasikan secara keliru. Semua bagian lain pada permukaan teks runtime sudah benar."
   - area: "operasi asinkron"
     summary: "Pengukuran waktu berlalu melintasi jeda sleep tidak andal di bawah interpreter. Baca jam secara langsung di kedua sisi sebagai gantinya."
 locale: "id"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d9d4caf81e16d1b0"
+canonicalSha256: "b59937481b320a7d"
 slug: "/id/docs/stdlib/runtime"
 ---
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Pierścień 5 (domain). core-tests/security/permission pozostaje niezweryfikowany w inwentarzu zgodności; ograniczenia uprawnień na poziomie wartości oraz adnotacje klasyfikacji kompilatora działają jako odrębne mechanizmy."
 locale: "pl"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "cad665e55b745d3b"
+canonicalSha256: "87a21787733288f8"
 slug: "/pl/docs/stdlib/security/capabilities"
 ---
 
@@ -25,7 +25,7 @@ z nich, zapobiega fałszywemu poleganiu na nieobsługiwanych adnotacjach:
 | **Znaczniki klasyfikacji czasu wykonania** | `core.security.labels` | Przenosi wartości `Label` czasu wykonania oraz jawne porównania `flows_to` / `join` |
 | **Adnotacje klasyfikacji kompilatora** | `@classification`, `@declassify` | Statyczne sprawdzenia deklaracji i granic kontekstu przy podniesionym `mls_level`; odrębne od etykiet czasu wykonania |
 
-:::warning{title="Brak modułu `core.security.capabilities` oraz kontraktu `@cap(...)`"}
+:::warning{title="Brak modułu core.security.capabilities oraz kontraktu @cap(...)"}
 `core.security.capabilities` **nie** jest modułem biblioteki standardowej,
 a `@cap(...)` **nie** jest wbudowanym atrybutem autoryzacji. Nierozpoznany
 atrybut może skompilować się z ostrzeżeniem, nie egzekwując żadnej polityki.

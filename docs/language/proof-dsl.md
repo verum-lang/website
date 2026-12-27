@@ -18,7 +18,7 @@ This page documents the syntax and semantics of `theorem`, `lemma`,
 chooses a backend, see
 **[verification/smt-routing](/docs/verification/smt-routing)**.
 
-:::caution{title="A `tactic` body is parsed but not checked"}
+:::caution{title="A tactic body is parsed but not checked"}
 
 Name resolution and type checking do not enter a
 `tactic` body. The same two lines are refused inside `fn` and accepted
@@ -213,7 +213,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` is not a registered compiler meta-function"}
+:::warning{title="@llm_oracle is not a registered compiler meta-function"}
 
 Every `@name(...)` in expression position is checked against the single
 `verum_ast::meta_fn::REGISTRY` authority before type inference. Because

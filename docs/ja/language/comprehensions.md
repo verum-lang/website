@@ -4,7 +4,7 @@ title: 内包表記
 description: "統一された節構文によるリスト・ストリーム・マップ・セット・ジェネレータの内包表記。"
 locale: "ja"
 canonicalId: "language/comprehensions"
-canonicalSha256: "94268bbabc1fcb68"
+canonicalSha256: "ff4f11f56e9bda46"
 slug: "/ja/docs/language/comprehensions"
 ---
 
@@ -63,7 +63,7 @@ let cartesian = [(a, b)
 let primes = stream[n for n in 2..100 if is_prime(n)];
 ```
 
-:::caution{title="`stream[...]` 内包表記における現在の制限"}
+:::caution{title="stream[...] 内包表記における現在の制限"}
 現在の型チェッカーでは、`stream[...]` 内包表記はジェネリック型 `Stream<T>` を生成しますが、この型には `StreamExt` コンビネータ（`take`、`collect`、`next`、…）や `Iterator` 実装が直接接続されていません。
 
 - `stream[...]` 値に対して `.collect()`、`.take()`、`.next()` を呼び出すと、`error<E400>: no method named ... found for type 'Stream<Int>'` で拒否されます。
@@ -115,7 +115,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="`let` 節は反駁不能である必要がある — フィルタリングは行わない"}
+:::caution{title="let 節は反駁不能である必要がある — フィルタリングは行わない"}
 
 内包表記の `let` 節は各行で 1 回束縛され、常にマッチしなければなりません。`let Maybe.Some((_, domain)) = email.split_once(&"@")` のような反駁可能な修飾バリアントパターンは、コンパイル時に `error<E429>: a qualified variant pattern cannot bind in a comprehension's 'let' clause — the clause binds once per row and must always match` で拒否されます。
 
@@ -155,7 +155,7 @@ fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
 let g = gen{ i * i for i in 0..5 };
 ```
 
-:::caution{title="`gen{...}` 式における現在の制限"}
+:::caution{title="gen{...} 式における現在の制限"}
 `core.async.generator.Generator<T>` は `Iterator` を実装していますが、`gen{...}` 式に対して推論されるジェネリック型 `Generator<T>` はまだ型チェッカー内で `Iterator` のメソッドディスパッチに接続されていません。`.collect()` や `.next()` を呼び出すと `error<E400>` となり、`for` で駆動すると `error<E405>` となります。実行可能な遅延イテレータには、`core.async.generator` のコンストラクタ（`Generator.from_fn`、`generator_from_fn`、`generator_unfold`、`generator_range`、`generator_repeat`、`generator_successors`）またはジェネレータ関数（`fn*`）を使用してください。
 :::
 

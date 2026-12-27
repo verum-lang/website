@@ -12,14 +12,14 @@ status_defects:
   - area: "mostek kontekstów"
     summary: "Sloty kontekstów działają poprawnie przy odczycie i zapisie z jednego zadania. Równoległy zapis dwóch zadań do tego samego slotu nie jest spójny; ogranicz kontekst do zadania, które go dostarczyło."
   - area: "alokacja na stosie"
-    summary: "Alokatory są samowystarczalne i dostępne, ale metoda w bloku `implement` sparametryzowanym stałą generyczną nie jest rozwiązywana, co dotyczy większości ergonomicznego interfejsu. Wywołuj bezpośrednio funkcje wolne."
+    summary: "Alokatory są samowystarczalne i dostępne, ale metoda w bloku implement sparametryzowanym stałą generyczną nie jest rozwiązywana, co dotyczy większości ergonomicznego interfejsu. Wywołuj bezpośrednio funkcje wolne."
   - area: "tekst"
     summary: "Jedna para kategorii wielkości liter Unicode jest klasyfikowana błędnie. Cała reszta interfejsu tekstowego środowiska wykonawczego działa poprawnie."
   - area: "operacje asynchroniczne"
     summary: "Pomiar czasu upływającego podczas uśpienia jest w interpreterze zawodny. Zamiast tego odczytuj zegar bezpośrednio po obu stronach."
 locale: "pl"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d9d4caf81e16d1b0"
+canonicalSha256: "b59937481b320a7d"
 slug: "/pl/docs/stdlib/runtime"
 ---
 

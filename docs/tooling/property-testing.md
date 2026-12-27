@@ -13,7 +13,7 @@ failure. No external crate. No `Arbitrary` boilerplate. Refinement
 types double as generator specifications: `Int{ it > 0 && it <= 100 }`
 is produced within bound for free.
 
-:::tip{title="All snippets on this page pass `verum check`"}
+:::tip{title="All snippets on this page pass verum check"}
 Examples on this page use attributes, generators, and assertions supported
 by `verum check` and `verum test` (`@property`, `@property(runs = N, seed = 0x…)`,
 built-in generators, refinement-driven `Int{…}` bounds, and assertions from

@@ -4,7 +4,7 @@ title: Sintaxe
 description: A superfície léxica e sintática completa de Verum.
 locale: "pt-br"
 canonicalId: "language/syntax"
-canonicalSha256: "4a486258e0f74b73"
+canonicalSha256: "e98fbb7901bdc773"
 slug: "/pt-br/docs/language/syntax"
 ---
 
@@ -224,7 +224,7 @@ valor interpolado:
 Números alinham-se à direita por padrão; `<`, `>` e `^` sobrescrevem o alinhamento.
 Precisão e largura compõem-se (`f"{3.14159:8.2}"` → `    3.14`).
 
-:::note{title="`{:e}` é aceito e ignorado"}
+:::note{title="{:e} é aceito e ignorado"}
 `f"{31415.9:e}"` imprime `31415.9`, não `3.14159e4` — o especificador é
 analisado e descartado em vez de rejeitado, portanto um programa que solicita
 notação científica recebe saída decimal simples sem diagnóstico.

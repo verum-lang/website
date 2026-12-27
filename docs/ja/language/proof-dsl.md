@@ -4,7 +4,7 @@ title: 証明 DSL
 description: Verum における定理、補題、タクティク、計算証明。
 locale: "ja"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9622a75fcf4a809a"
+canonicalSha256: "32c2b6006b16ec6a"
 slug: "/ja/docs/language/proof-dsl"
 ---
 
@@ -14,7 +14,7 @@ Verum の証明 DSL は、篩型や `ensures` 句を超えた形式検証のた�
 
 本ページでは `theorem`、`lemma`、`axiom`、`corollary`、`tactic`、`calc`、および構造化証明（`have`/`show`）の構文と意味論を解説します。タクティクのカタログについては **[reference/tactics](/ja/docs/reference/tactics)** を、エンジンがバックエンドを選択する仕組みについては **[verification/smt-routing](/ja/docs/verification/smt-routing)** を参照してください。
 
-:::caution{title="`tactic` 本体はパースされるが検査されない"}
+:::caution{title="tactic 本体はパースされるが検査されない"}
 
 名前解決および型検査は `tactic` 本体の内部に入りません。次の同じ2行は `fn` の内部では拒否され、`tactic` の内部では受理されます。
 
@@ -181,7 +181,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` はコンパイラに登録されたメタ関数ではない"}
+:::warning{title="@llm_oracle はコンパイラに登録されたメタ関数ではない"}
 
 式位置にあるすべての `@name(...)` は、型推論の前に単一の `verum_ast::meta_fn::REGISTRY` 権威に対して検査されます。`@llm_oracle` はコンパイラに登録されたメタ関数でもスコープ内の `meta` 宣言でもないため、検査対象コードで呼び出すと、`Unit` として型付けされたり `nil` にローワリングされたりするのではなく、即座に
 

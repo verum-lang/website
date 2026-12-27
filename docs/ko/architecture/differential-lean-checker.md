@@ -4,7 +4,7 @@ title: "차분 Lean 체커"
 description: "Verum의 신뢰 기반 커널과 독립 Lean 실행 파일(verum_replay_checker) 간의 인증서별 일치 게이트입니다. 24개 인증서 정규 배터리를 두 체커 모두에서 실행하며, 인증서별 판정이 일치해야 합니다. 3중 증명기 리플레이가 건전성 내보내기의 메타이론 형태를 검사하는 반면, 이 게이트는 재구현체와 동일한 수락/거부 판정을 내리는지 운영 커널을 검사합니다."
 locale: "ko"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "759fc92cde047fa1"
+canonicalSha256: "e2bbec976898df23"
 slug: "/ko/docs/architecture/differential-lean-checker"
 ---
 

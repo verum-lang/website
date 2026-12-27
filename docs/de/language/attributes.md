@@ -1,10 +1,10 @@
 ---
 sidebar_position: 18
 title: Attribute
-description: "Compile-Time-Annotationen `@name` in Verum: Derives, Speicherlayout, Verifikation, FFI, Optimierung, Tests und bedingte Kompilierung."
+description: "Compile-Time-Annotationen @name in Verum: Derives, Speicherlayout, Verifikation, FFI, Optimierung, Tests und bedingte Kompilierung."
 locale: "de"
 canonicalId: "language/attributes"
-canonicalSha256: "09442f5a6bb944e1"
+canonicalSha256: "ffc3615fe14f30cd"
 slug: "/de/docs/language/attributes"
 ---
 

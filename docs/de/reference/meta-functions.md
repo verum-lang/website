@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: Metafunktionen
-description: Vollständiges Verzeichnis der `@`-Präfix-Kompilierzeitfunktionen und Compiler-Primitive in Ausdrucksposition.
+description: Vollständiges Verzeichnis der @-Präfix-Kompilierzeitfunktionen und Compiler-Primitive in Ausdrucksposition.
 locale: "de"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "6b0aa8b669945964"
+canonicalSha256: "b8ea2caf7c83f081"
 slug: "/de/docs/reference/meta-functions"
 ---
 
@@ -68,7 +68,7 @@ stillschweigend auf `Unit` oder `nil` zurück.
 | `E0445` | Kompilierzeitdiagnose, ausgelöst durch einen eigenen `@error("...")`-Aufruf des Programms. | `@error("unsupported target")` |
 | `E0446` | Metafunktion mit Stelligkeit ungleich null ohne Klammern benannt (kann nicht als Wert erster Klasse übergeben werden; in ein Lambda einwickeln). | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="Bloßes `@name` vs. `@name()`"}
+:::info{title="Bloßes @name vs. @name()"}
 
 Nullstellige Metafunktionen (`@file`, `@line`, `@column`, `@module`, `@function`,
 `@builtin_i0`, `@builtin_i1`) können mit oder ohne Klammern geschrieben werden:
@@ -244,7 +244,7 @@ Alle fünf Quellpositions-Metafunktionen nehmen null Argumente (`Exact(0)`), sin
 in `meta_function_name` aufgeführt und können bloß (`@file`) oder als Aufruf
 (`@file()`) geschrieben werden.
 
-:::caution{title="Aktuelle Codegen-Ausgabe für `@file`, `@line` und `@column`"}
+:::caution{title="Aktuelle Codegen-Ausgabe für @file, @line und @column"}
 
 `@module()` und `@function()` erzeugen den umschließenden Modulpfad und
 Funktionsnamen. `@line()` und `@column()` werten derzeit zu `0` aus, und
@@ -397,7 +397,7 @@ Namen existieren vor allem für `core/` und systemnahen Low-Level-Code.
 
 ## Typ-Introspektion {#type-introspection}
 
-:::caution{title="Reserviert und abgelehnt (`E0442`)"}
+:::caution{title="Reserviert und abgelehnt (E0442)"}
 
 Alle dreizehn nachfolgenden Typ-Introspektions-Metafunktionen in
 Ausdrucksposition sind in `verum_ast::meta_fn::REGISTRY` mit
@@ -467,7 +467,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## Meta-Builtins für Build-Assets und Projektinformationen {#build-asset-and-project-info-meta-builtins}
 
-:::caution{title="Nicht im `@`-Ausdrucksregister (`E0410` bei Aufruf mit `@`)"}
+:::caution{title="Nicht im @-Ausdrucksregister (E0410 bei Aufruf mit @)"}
 
 Die nachfolgenden Hilfsfunktionen zum Laden von Assets und zur
 Versionsstempelung sind als Meta-Interpreter-Builtins unter `BuildAssets` und

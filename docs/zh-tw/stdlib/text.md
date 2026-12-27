@@ -10,10 +10,10 @@ status_defects:
   - area: "char（字元）"
     summary: "保留兩個探針項目，分別對應不區分大小寫的 ASCII 比較，以及一項通用類別（general-category）分類。"
   - area: "numeric（數值）"
-    summary: "`decimal` 是目前樹狀結構中最薄弱的模組——對整數接收者取負號無法正確分派，其下游的失敗皆源自於此。`bigint` 則已完整。"
+    summary: "decimal 是目前樹狀結構中最薄弱的模組——對整數接收者取負號無法正確分派，其下游的失敗皆源自於此。bigint 則已完整。"
 locale: "zh-tw"
 canonicalId: "stdlib/text"
-canonicalSha256: "1a3f413f49cb0055"
+canonicalSha256: "7869f8849c9e2082"
 slug: "/zh-tw/docs/stdlib/text"
 ---
 
@@ -161,7 +161,7 @@ s.to_chars()     -> List<Char>     // 收集為清單的捷徑，會具體化配
 
 該清單依照來源順序包含每個 Unicode 純量值作為一個元素。例如，`"Aλ🙂".to_chars()` 會產生 `['A', 'λ', '🙂']`。空文字則產生空清單。
 
-:::danger{title="`matches` 與 `match_indices` 在 Tier 0 會回傳空結果"}
+:::danger{title="matches 與 match_indices 在 Tier 0 會回傳空結果"}
 經實測確認，這是會回傳錯誤答案而非當機的行為：
 
 ```verum

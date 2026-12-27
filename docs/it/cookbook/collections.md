@@ -1,6 +1,6 @@
 ---
 title: "Collezioni"
-description: "`List`, `Map`, `Set`, `Deque`, `BinaryHeap`, `BTreeMap` — idiomi e ricette per ogni operazione."
+description: "List, Map, Set, Deque, BinaryHeap, BTreeMap — idiomi e ricette per ogni operazione."
 locale: "it"
 canonicalId: "cookbook/collections"
 canonicalSha256: "8ed12a28aaee2d4b"

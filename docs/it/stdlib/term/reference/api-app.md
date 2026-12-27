@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/app/accessibility è complete e core-tests/term/app/command è stable sotto l'interprete; core-tests/term/app/prompt e il ciclo degli eventi completo rimangono non verificati in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "d46a46870f1f4ab3"
+canonicalSha256: "adc7b442b7a502e7"
 slug: "/it/docs/stdlib/term/reference/api-app"
 ---
 
@@ -92,7 +92,7 @@ public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
 public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
 
-:::note{title="Alias dei builder di Subscription in `core.term.app`"}
+:::note{title="Alias dei builder di Subscription in core.term.app"}
 `core.term.app.subscription` definisce `none`, `from_stream` e `batch`.
 L'ombrello `core.term.app` li riesporta come **`sub_none`**,
 **`sub_from_stream`** e **`sub_batch`** affinché non entrino in collisione con

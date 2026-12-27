@@ -108,7 +108,7 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Returns `false` immediately; UTF-8 byte length is treated as public |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Compares lengths immediately (`-1` if `a.len() < b.len()`, `1` otherwise) |
 
-:::warning{title="Current codegen boundary for `@verify(constant_time)`"}
+:::warning{title="Current codegen boundary for @verify(constant_time)"}
 All three functions carry `@verify(constant_time)` in source to document
 the intent and use pure-Verum bit-mask algorithms that avoid
 secret-dependent branches at the source level. **Automatic

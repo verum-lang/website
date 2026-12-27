@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain). core-tests/security/permission bleibt im Konformitätsinventar unverifiziert; wertbezogene Capability-Einschränkungen und Compiler-Klassifizierungsannotationen arbeiten als getrennte Mechanismen."
 locale: "de"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "cad665e55b745d3b"
+canonicalSha256: "87a21787733288f8"
 slug: "/de/docs/stdlib/security/capabilities"
 ---
 
@@ -25,7 +25,7 @@ Vertrauen auf nicht unterstützte Annotationen:
 | **Laufzeit-Klassifizierungs-Tags** | `core.security.labels` | Trägt Laufzeit-`Label`-Werte sowie explizite `flows_to`- / `join`-Vergleiche |
 | **Compiler-Klassifizierungsannotationen** | `@classification`, `@declassify` | Statische Deklarations- und Kontextgrenzen-Prüfungen unter erhöhtem `mls_level`; getrennt von Laufzeit-Labels |
 
-:::warning{title="Kein Modul `core.security.capabilities` und kein `@cap(...)`-Vertrag"}
+:::warning{title="Kein Modul core.security.capabilities und kein @cap(...)-Vertrag"}
 `core.security.capabilities` ist **kein** Standardbibliotheksmodul, und
 `@cap(...)` ist **kein** eingebautes Autorisierungsattribut. Ein nicht
 erkanntes Attribut kann mit einer Warnung kompiliert werden, ohne eine

@@ -4,7 +4,7 @@ title: 프로젝트 구조
 description: "Verum 프로젝트의 해부 — 파일, 모듈, 가시성, 그리고 작업 공간."
 locale: "ko"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "b051493b6be49644"
+canonicalSha256: "3a2a55f2dac44838"
 slug: "/ko/docs/getting-started/project-structure"
 ---
 
@@ -210,7 +210,7 @@ fn main() {
 | `self` | 현재 모듈 |
 | `super` | 부모 모듈 |
 
-:::note{title="`crate`도 현재 파싱됩니다"}
+:::note{title="crate도 현재 파싱됩니다"}
 `crate`는 `cog`와 동일한 토큰으로 렉싱되므로 `crate.types.User`와 `public(crate)`도 허용됩니다. 하지만 `cog`가 정규 이름입니다. 단위를 부르는 명칭이자 진단 메시지가 출력하는 이름이며 문법이 명세하는 이름이므로 `cog`를 작성하세요.
 :::
 

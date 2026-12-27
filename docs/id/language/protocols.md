@@ -4,7 +4,7 @@ title: Protokol
 description: "Dokumentasi Verum: Protokol."
 locale: "id"
 canonicalId: "language/protocols"
-canonicalSha256: "9232ebaa10c64b21"
+canonicalSha256: "e7df569a2cd87a47"
 slug: "/id/docs/language/protocols"
 ---
 
@@ -48,7 +48,7 @@ type Iterator is protocol {
 - `Self` merujuk pada tipe pengimplementasi; `Self.Item` pada tipe
   terkaitnya.
 
-:::warning{title="`protocol P { ... }` saja bukan merupakan tata bahasa yang sah"}
+:::warning{title="protocol P { ... } saja bukan merupakan tata bahasa yang sah"}
 
 Tata bahasa hanya mencapai `protocol` melalui definisi tipe, sehingga
 `type P is protocol { ... };` adalah bentuk kanonisnya. Menulis

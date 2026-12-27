@@ -4,7 +4,7 @@ title: Tests par propriétés
 description: "Documentation Verum : Tests par propriétés."
 locale: "fr"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/fr/docs/tooling/property-testing"
 ---
 
@@ -18,7 +18,7 @@ Aucun code passe-partout `Arbitrary`. Les types de raffinement servent directeme
 de spécifications de générateurs : `Int{ it > 0 && it <= 100 }` est produit dans
 les bornes sans effort supplémentaire.
 
-:::tip{title="Tous les extraits de cette page passent `verum check`"}
+:::tip{title="Tous les extraits de cette page passent verum check"}
 Les exemples de cette page utilisent des attributs, générateurs et
 assertions pris en charge par `verum check` et `verum test` (`@property`,
 `@property(runs = N, seed = 0x…)`, générateurs intégrés, bornes `Int{…}`

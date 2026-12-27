@@ -4,7 +4,7 @@ title: "DSL dowodowy"
 description: "Twierdzenia, lematy, taktyki i dowody rachunkowe w języku Verum."
 locale: "pl"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9622a75fcf4a809a"
+canonicalSha256: "32c2b6006b16ec6a"
 slug: "/pl/docs/language/proof-dsl"
 ---
 
@@ -14,7 +14,7 @@ DSL dowodowy w Verum to warstwa składniowa na poziomie języka przeznaczona do 
 
 Niniejsza strona dokumentuje składnię i semantykę konstrukcji `theorem`, `lemma`, `axiom`, `corollary`, `tactic`, `calc` oraz dowodów strukturalnych (`have`/`show`). Katalog taktyk znajduje się w **[reference/tactics](/pl/docs/reference/tactics)**. Informacje o tym, jak silnik wybiera backend, opisano w **[verification/smt-routing](/pl/docs/verification/smt-routing)**.
 
-:::caution{title="Ciało `tactic` jest parsowane, ale nie sprawdzane"}
+:::caution{title="Ciało tactic jest parsowane, ale nie sprawdzane"}
 
 Rozwiązywanie nazw i sprawdzanie typów nie wchodzą do wnętrza ciała `tactic`. Te same dwie linie są odrzucane wewnątrz `fn`, a akceptowane wewnątrz `tactic`:
 
@@ -181,7 +181,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` nie jest zarejestrowaną metafunkcją kompilatora"}
+:::warning{title="@llm_oracle nie jest zarejestrowaną metafunkcją kompilatora"}
 
 Każde `@name(...)` na pozycji wyrażenia jest sprawdzane względem jednego źródła
 prawdy `verum_ast::meta_fn::REGISTRY` przed wnioskowaniem typów. Ponieważ

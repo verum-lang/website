@@ -4,7 +4,7 @@ title: 태그 리터럴
 description: "도메인 타입 리터럴 — sql#, json#, rx#, url#, d#, sh# 등."
 locale: "ko"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/ko/docs/language/tagged-literals"
 ---
 
@@ -123,7 +123,7 @@ jpath#"..."    → JsonPath        // alias: jsonpath#
 
 `LiteralRegistry`에는 `rx#` 및 `regex#`용 컴파일 타임 정규 표현식 검증기가 포함되어 있습니다(`MacroExpansionPhase`에서 실행). 기본 CLI 파이프라인에서 `rx#"..."`는 패턴을 검증하거나 런타임 `Regex` 값으로 컴파일하지 않고 `Regex` 타입만 할당합니다. `Regex.new(...)`로 실행 가능한 패턴을 생성하는 방법은 [쿡북 → 정규 표현식](/ko/docs/cookbook/regex) 및 [`text/regex`](/ko/docs/stdlib/text)를 참조하십시오.
 
-:::danger{title="`core/`의 명목 태그 타입 vs 구체 선언"}
+:::danger{title="core/의 명목 태그 타입 vs 구체 선언"}
 
 `verum_types`가 할당하는 여러 태그 타입은 `core/`에 대응하는 구체 `type` 선언이 없는 기호 명목 이름입니다:
 

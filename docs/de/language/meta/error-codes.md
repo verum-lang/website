@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: Meta-Diagnosen
-description: Vollständige Referenz der Fehlercodes des Meta-Systems (`M0xx`–`M6xx`), Fehler bei Meta-Funktionen in Ausdrucksposition (`E0410`, `E0441`–`E0446`), Attributwarnungen (`W0400`–`W0403`), Stage-Warnungen (`W1000`–`W1002`) und Hinweise des Meta-Linters.
+description: Vollständige Referenz der Fehlercodes des Meta-Systems (M0xx–M6xx), Fehler bei Meta-Funktionen in Ausdrucksposition (E0410, E0441–E0446), Attributwarnungen (W0400–W0403), Stage-Warnungen (W1000–W1002) und Hinweise des Meta-Linters.
 locale: "de"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "a43a6c0e2b1c6031"
+canonicalSha256: "7c298ecdcb438e61"
 slug: "/de/docs/language/meta/error-codes"
 ---
 

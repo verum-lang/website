@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "Operacionalización — auxiliares de datos puros y anclajes de solidez"
-description: "Cómo se exponen los conceptos metodológicos de ATS-V como `public fn` en el lado de Verum: rangos de ciclo de vida, admisibilidad de estratos, subsunción de fundamentos, clasificaciones modales y listas de observadores. Además, la disciplina de anclajes de solidez que detecta divergencias antes de CI."
+description: "Cómo se exponen los conceptos metodológicos de ATS-V como public fn en el lado de Verum: rangos de ciclo de vida, admisibilidad de estratos, subsunción de fundamentos, clasificaciones modales y listas de observadores. Además, la disciplina de anclajes de solidez que detecta divergencias antes de CI."
 slug: "/es/docs/architecture-types/operationalisation"
 locale: "es"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "e55a4e7ba32d2714"
+canonicalSha256: "7455615f096bce2c"
 ---
 
 # Operacionalización — auxiliares de datos puros y anclajes de solidez {#operationalisation-pure-data-helpers-and-soundness-pins}

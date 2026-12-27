@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 title: Клавиатура и мышь
-description: Обработка ввода на всех уровнях — от сопоставления `KeyCode` до событий мыши SGR.
+description: Обработка ввода на всех уровнях — от сопоставления KeyCode до событий мыши SGR.
 locale: "ru"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
 canonicalSha256: "18ee3b7d2337a064"

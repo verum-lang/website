@@ -4,7 +4,7 @@ title: FFI
 description: "Verum-Dokumentation: FFI."
 locale: "de"
 canonicalId: "language/ffi"
-canonicalSha256: "9ed28380ae66931b"
+canonicalSha256: "edca422c19e46484"
 slug: "/de/docs/language/ffi"
 ---
 
@@ -29,7 +29,7 @@ extern "C" {
 Deklariert C-Funktionen, die in Verum verfügbar sind. Diese Deklarationen
 erzeugen keinen Code – sie beschreiben die Signatur des fremden Symbols.
 
-:::caution{title="Ein `Text` ist kein C-String"}
+:::caution{title="Ein Text ist kein C-String"}
 
 Ein variadischer Aufruf funktioniert – `snprintf(buf, 32, fmt, 42)` gibt
 2 zurück und schreibt auf beiden Stufen `42` –, aber das Formatargument

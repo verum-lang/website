@@ -4,7 +4,7 @@ title: 构建一个带类型的 CLI 工具
 description: 解析命令行参数、读取文件、格式化输出，并添加测试与基准测试。
 locale: "zh"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/zh/docs/tutorials/cli-tool"
 ---
 
@@ -152,7 +152,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. 主函数 {#5-main}
 
-:::note{title="使用 `env.args()` 需要挂载 `core.base.env`"}
+:::note{title="使用 env.args() 需要挂载 core.base.env"}
 `core.base.env` 声明了 `args() -> List<Text>`，这是读取命令行参数的标准方式。如果不写 `mount core.base.env;`，裸写的 `env` 会解析为 prelude 中来自 `core/meta/contexts.vr` 的 `fn env(key: Text) -> Maybe<Text>`，从而产生针对该函数的类型错误，而不是未知名称诊断。请参阅[CLI 实战手册页面](/zh/docs/cookbook/cli-tool)。
 :::
 

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "Scrivere un parser da zero"
-description: "Parsing a combinatori con slice `&Text` e risultati con tipi di raffinamento."
+description: "Parsing a combinatori con slice &Text e risultati con tipi di raffinamento."
 locale: "it"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/it/docs/tutorials/parser"
 ---
 

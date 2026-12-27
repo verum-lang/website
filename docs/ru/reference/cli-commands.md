@@ -4,7 +4,7 @@ title: Команды CLI
 description: "Документация Verum: команды CLI."
 locale: "ru"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/ru/docs/reference/cli-commands"
 ---
 
@@ -1141,7 +1141,7 @@ verum completions fish  > ~/.config/fish/completions/verum.fish
 `config show`, `config validate`), принимают одинаковый набор
 переопределений языковых возможностей:
 
-:::caution{title="`verum verify` не входит в их число"}
+:::caution{title="verum verify не входит в их число"}
 `verum verify` не принимает флаги переопределения возможностей компиляции —
 `verum verify --tier interpret file.vr` завершается ошибкой `error: unexpected
 argument '--tier' found`. Вместо этого у неё есть собственная ось параметров

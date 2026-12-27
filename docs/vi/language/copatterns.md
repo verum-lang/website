@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: Đồng mẫu & Đồng quy nạp
-description: "Cấu trúc dữ liệu vô hạn thông qua quan sát — `cofix`, thân đồng mẫu và tính sinh sản."
+description: "Cấu trúc dữ liệu vô hạn thông qua quan sát — cofix, thân đồng mẫu và tính sinh sản."
 locale: "vi"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/vi/docs/language/copatterns"
 ---
 

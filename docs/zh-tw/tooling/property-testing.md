@@ -4,7 +4,7 @@ title: 屬性測試
 description: "Verum 文件：屬性測試。"
 locale: "zh-tw"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/zh-tw/docs/tooling/property-testing"
 ---
 
@@ -12,7 +12,7 @@ slug: "/zh-tw/docs/tooling/property-testing"
 
 Verum 內建一流的基於屬性的測試（property-based testing）。只需為函式標上 `@property` 並指定具型別的參數，測試架構（harness）就會餵入隨機輸入——預設為 256 次（`[test].proptest_cases = 256`）——並在失敗時執行整合式縮減（integrated shrinking）。無需外部 crate，也無需繁瑣的 `Arbitrary` 樣板程式碼。精化型別同時可作為產生器規格：`Int{ it > 0 && it <= 100 }` 會自動在界限範圍內產生數值。
 
-:::tip{title="本頁所有程式碼片段皆可通過 `verum check`"}
+:::tip{title="本頁所有程式碼片段皆可通過 verum check"}
 本頁中的範例皆使用 `verum check` 與 `verum test` 所支援的屬性、產生器與斷言（`@property`、`@property(runs = N, seed = 0x…)`、內建產生器、精化驅動的 `Int{…}` 界限，以及來自 `core.base.panic` 的斷言）。您可以將其中任何範例直接複製到 `tests/*.vr` 中執行。
 :::
 

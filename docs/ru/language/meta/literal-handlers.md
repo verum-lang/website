@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: Обработчики литералов
-description: 'Тегированные литералы (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), парсеры `LiteralRegistry`, тегированная интерполяция (`${expr}`), `@tagged_literal` и `@interpolation_handler`.'
+description: 'Тегированные литералы (sql#"...", rx#"...", json#"...", sh#"..."), парсеры LiteralRegistry, тегированная интерполяция (${expr}), @tagged_literal и @interpolation_handler.'
 locale: "ru"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/ru/docs/language/meta/literal-handlers"
 ---
 
@@ -27,7 +27,7 @@ slug: "/ru/docs/language/meta/literal-handlers"
   `f"..."` / `fmt"..."` и пользовательские обработчики, объявленные с помощью
   `@interpolation_handler("name")`.
 
-:::warning{title="Область действия конвейера: `MacroExpansionPhase` против CLI по умолчанию"}
+:::warning{title="Область действия конвейера: MacroExpansionPhase против CLI по умолчанию"}
 
 Полноценный разбор во время компиляции через `LiteralRegistry::parse_literal`
 выполняется в фазе `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
@@ -153,7 +153,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Текущая диспетчеризация встроенных и пользовательских обработчиков `@tagged_literal`"}
+:::note{title="Текущая диспетчеризация встроенных и пользовательских обработчиков @tagged_literal"}
 
 В `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
 перечисленные выше встроенные теги запускают свои парсеры времени компиляции

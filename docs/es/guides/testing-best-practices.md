@@ -4,7 +4,7 @@ title: Mejores prácticas de pruebas
 description: "Documentación de Verum: Mejores prácticas de pruebas."
 locale: "es"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/es/docs/guides/testing-best-practices"
 ---
 
@@ -15,7 +15,7 @@ en Verum. Cada recomendación aquí coincide con el ejecutor de pruebas: todos l
 atributos, aserciones y opciones de CLI mostrados en los ejemplos son compatibles con
 `verum test` y `verum bench`.
 
-:::tip{title="Basado en el ejecutor de pruebas `verum`"}
+:::tip{title="Basado en el ejecutor de pruebas verum"}
 Todas las llamadas de aserción, atributos y opciones de CLI mostrados a continuación
 corresponden a la implementación del ejecutor en `test.rs`, `property.rs` y `bench.rs`,
 junto con `core/base/panic.vr`. Los mocks basados en contextos utilizan enlaces estándar

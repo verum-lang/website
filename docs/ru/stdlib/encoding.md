@@ -6,7 +6,7 @@ status: partial
 status_detail: "Модуль varint стабилен; hex, base64, base32, json_pointer и cbor покрыты регрессионными тестами; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem и der остаются непроверенными."
 locale: "ru"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/ru/docs/stdlib/encoding"
 ---
 

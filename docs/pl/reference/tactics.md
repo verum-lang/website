@@ -4,7 +4,7 @@ title: "Katalog taktyk"
 description: "Wszystkie wbudowane taktyki — sygnatury, semantyka oraz kiedy sięgać po którą z nich."
 locale: "pl"
 canonicalId: "reference/tactics"
-canonicalSha256: "5fca2f0e95bb888b"
+canonicalSha256: "b6cfb21008c3e11c"
 slug: "/pl/docs/reference/tactics"
 ---
 
@@ -419,7 +419,7 @@ dowodów, użyj jawnych sprawdzonych ciał przypadków.
 
 ## Taktyki definiowane przez użytkownika {#user-defined-tactics}
 
-:::caution{title="Ciało `tactic` jest parsowane, ale nie sprawdzane"}
+:::caution{title="Ciało tactic jest parsowane, ale nie sprawdzane"}
 
 Rozwiązywanie nazw i sprawdzanie typów nie wchodzą do ciała `tactic`. Te same
 dwa wiersze są odrzucane wewnątrz `fn` i akceptowane wewnątrz `tactic`:
@@ -518,7 +518,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` nie jest zarejestrowaną funkcją meta"}
+:::warning{title="@llm_oracle nie jest zarejestrowaną funkcją meta"}
 
 `@llm_oracle` nie jest zarejestrowane w `verum_ast::meta_fn::REGISTRY`.
 W zwykłej pozycji wyrażenia wywołanie nieznanego `@name(...)` jest odrzucane

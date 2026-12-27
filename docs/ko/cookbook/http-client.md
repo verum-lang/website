@@ -3,13 +3,13 @@ title: HTTP 클라이언트
 description: Http1Client, TLS, 헤더 및 재시도를 사용하여 타입 안전한 GET/POST 요청을 수행합니다.
 locale: "ko"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "358a77e28c90cf83"
+canonicalSha256: "27f85d3033e90c66"
 slug: "/ko/docs/cookbook/http-client"
 ---
 
 # HTTP 클라이언트 {#http-client}
 
-:::info{title="제공되는 HTTP/1.1 클라이언트와 교체 가능한 `HttpClient` 경계"}
+:::info{title="제공되는 HTTP/1.1 클라이언트와 교체 가능한 HttpClient 경계"}
 `core.net.http`는 HTTP 어휘(`Request`, `Response`, `Headers`, `Method`, `StatusCode`, `Version`, `HttpUrl`, `Cookie`, `ClientConfig`, `HttpPoolConfig`, `HttpError`)와 클라이언트 프로토콜을 정의합니다:
 
 ```verum

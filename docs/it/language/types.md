@@ -4,7 +4,7 @@ title: Tipi
 description: "Il sistema dei tipi unificato di Verum: tipi primitivi, record, tipi somma, tuple, array, slice, funzioni, generici, tipi di raffinamento, tipi dipendenti e tipi con capability."
 locale: "it"
 canonicalId: "language/types"
-canonicalSha256: "c62fc860bf38143e"
+canonicalSha256: "9af4e77a116bc5c4"
 slug: "/it/docs/language/types"
 ---
 
@@ -46,7 +46,7 @@ implementazione.
 | `!` / `Never` | never (tipo bottom disabitato) |
 | `unknown` | tipo top (deve essere ristretto prima dell'uso) |
 
-:::warning{title="`Float32` non si restringe a Livello 0"}
+:::warning{title="Float32 non si restringe a Livello 0"}
 Nell'interprete VBC di Livello 0, un valore `Float32` trasporta una
 configurazione di bit `f64` e viene instradato verso i metodi di `Float`:
 
@@ -444,7 +444,7 @@ metadati dei campi sorgente conservano un tipo semantico solo quando ogni
 componente possiede una rappresentazione dichiarata; vedi
 `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`.
 
-:::note{title="`is` di livello superiore rispetto a `=` dei tipi associati"}
+:::note{title="is di livello superiore rispetto a = dei tipi associati"}
 Le definizioni di tipo di livello superiore usano sempre `is`, mai `=`. La
 forma `=` è riservata ai **legami di tipi associati all'interno dei blocchi
 `implement` e `protocol`** (per esempio, `type Item = WatchEvent<T>;` dentro

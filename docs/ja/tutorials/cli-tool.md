@@ -4,7 +4,7 @@ title: 型安全な CLI ツールを作る
 description: コマンドライン引数の解析、ファイルの読み込み、出力のフォーマットに加え、テストとベンチマークを実装します。
 locale: "ja"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/ja/docs/tutorials/cli-tool"
 ---
 
@@ -152,7 +152,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Main 関数 {#5-main}
 
-:::note{title="`env.args()` には `core.base.env` のマウントが必要です"}
+:::note{title="env.args() には core.base.env のマウントが必要です"}
 `core.base.env` は `args() -> List<Text>` を宣言しており、これがコマンドライン引数を読み取る標準的な方法です。`mount core.base.env;` がないと、裸の `env` は `core/meta/contexts.vr` にあるプレリュード可視の `fn env(key: Text) -> Maybe<Text>` に解決されてしまい、未知の名前の診断ではなくその関数に関する型エラーが発生します。[CLI クックブックページ](/ja/docs/cookbook/cli-tool) も参照してください。
 :::
 

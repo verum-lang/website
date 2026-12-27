@@ -4,7 +4,7 @@ title: Taktik Kataloğu
 description: "Tüm yerleşik taktikler — imzalar, anlam bilimi ve hangisinin ne zaman kullanılacağı."
 locale: "tr"
 canonicalId: "reference/tactics"
-canonicalSha256: "5fca2f0e95bb888b"
+canonicalSha256: "b6cfb21008c3e11c"
 slug: "/tr/docs/reference/tactics"
 ---
 
@@ -420,7 +420,7 @@ Dalların farklı kanıtlara gereksinim duyduğu durumlarda açıkça denetlenmi
 
 ## Kullanıcı tanımlı taktikler {#user-defined-tactics}
 
-:::caution{title="Bir `tactic` gövdesi ayrıştırılır ancak denetlenmez"}
+:::caution{title="Bir tactic gövdesi ayrıştırılır ancak denetlenmez"}
 
 Ad çözümleme ve tür denetimi bir `tactic` gövdesine girmez. Aynı iki satır
 `fn` içinde reddedilir ve `tactic` içinde kabul edilir:
@@ -520,7 +520,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` kayıtlı bir meta işlev değildir"}
+:::warning{title="@llm_oracle kayıtlı bir meta işlev değildir"}
 
 `@llm_oracle`, `verum_ast::meta_fn::REGISTRY` içinde kayıtlı değildir.
 Sıradan ifade konumunda bilinmeyen bir `@name(...)` çağrısı

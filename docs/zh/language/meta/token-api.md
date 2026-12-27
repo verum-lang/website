@@ -1,10 +1,10 @@
 ---
 sidebar_position: 6
 title: "Token 流 API"
-description: "Verum 标准库中提供的 `TokenStream`、`Token`、`Literal`、`TokenGroup`、`MetaSpan`、`CompileDiag` 与 `core.meta.reflection` 类型。"
+description: "Verum 标准库中提供的 TokenStream、Token、Literal、TokenGroup、MetaSpan、CompileDiag 与 core.meta.reflection 类型。"
 locale: "zh"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "74d024cdb369d5e3"
+canonicalSha256: "2f518dc2cca89e71"
 slug: "/zh/docs/language/meta/token-api"
 ---
 
@@ -44,7 +44,7 @@ fn build_and_inspect_tokens() {
 1. **Token 树（`core.meta.token`）** — `TokenTree` 项的平衡序列（`Leaf(Token)` 或 `Grouped(TokenGroup)`）。由 `quote { ... }`、`QuoteBuilder` 和 `TokenStream.from_str(...)` 生成。
 2. **反射与不透明 AST 句柄（`core.meta.reflection` 与 `AstAccess`）** — 由 `TypeInfo` 返回的结构化反射记录（`FieldInfo`、`VariantInfo`、`FunctionInfo`、`ProtocolInfo`、`TypeKind`），以及通过 `AstAccess` 解析和访问的不透明编译器 AST 句柄（`MetaExpr`、`core.meta.contexts.Type`、`Item`、`Pattern`、`Statement`、`MetaBlock`）。
 
-:::info{title="没有独立的 `Ident`、`Punct` 或 `*Ast` 结构体族"}
+:::info{title="没有独立的 Ident、Punct 或 *Ast 结构体族"}
 
 标识符与标点符号是 `Token` 上 `TokenKind` 的变体（`TokenKind.Ident(Text)` 与 `TokenKind.Punct(Char, Spacing)`），而不是独立的结构体类型。同理，`core.meta` 中也没有公开的 `FnAst`、`TypeAst`、`BlockAst` 或 `Quotable` 结构体：对 Token 请使用 `Token` / `TokenStream`，对 Token 转换请使用 `ToTokens`，对已解析的 AST 节点请使用 `AstAccess` 句柄（`MetaExpr`、`Item`、`MetaBlock` 等），对结构化元数据请使用 `core.meta.reflection`（`FunctionInfo`、`FieldInfo`、`VariantInfo`）。
 

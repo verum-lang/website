@@ -3,7 +3,7 @@ title: "建置 CLI 工具"
 description: "引數、使用 core.cli 建置子命令、設定檔、錯誤鏈、結束代碼與旋轉指示器。"
 locale: "zh-tw"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "5d97a5c8e582ce7a"
+canonicalSha256: "7b4ef94543f0a685"
 slug: "/zh-tw/docs/cookbook/cli-tool"
 ---
 
@@ -13,7 +13,7 @@ Verum 同時提供適合小型指令碼的低階處理程序原語（`core.base.
 
 ### 最簡範例（直接讀取 `env.args`） {#minimal-direct-env-args}
 
-:::note{title="`env` 需要明確的 `mount`"}
+:::note{title="env 需要明確的 mount"}
 
 `core.base.env` 宣告了 `args() -> List<Text>`，且以下三種寫法皆可正常運作：
 
@@ -232,7 +232,7 @@ fn load_config() -> Result<AppConfig, Error> {
 
 ### 彩色錯誤輸出與錯誤鏈 {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` 不會直接渲染 ANSI 字串"}
+:::caution{title="Style 不會直接渲染 ANSI 字串"}
 
 `core.term.style.Style` 描述的是給終端機字元格緩衝區使用的屬性（`core.term.render.buffer.set_style`）。它未提供將 `Text` 包裝為 ANSI 跳脫碼的方法。若要直接將顏色寫入 stderr，必須自行輸出跳脫序列。
 

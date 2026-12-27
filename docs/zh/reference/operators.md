@@ -4,7 +4,7 @@ title: 运算符
 description: 完整运算符表——优先级、结合性与可重载协议。
 locale: "zh"
 canonicalId: "reference/operators"
-canonicalSha256: "401c915f3074a7ea"
+canonicalSha256: "907d1288d617d208"
 slug: "/zh/docs/reference/operators"
 ---
 
@@ -163,7 +163,7 @@ if x is not None             { use(x); }             // 取反
 
 `is` 与 `==`/`<`/`>` 具有相同的优先级（第 11 级）。它是一个模式**测试**；该模式引入的绑定在可访问的作用域内向外延伸至测试表达式之外。
 
-:::note{title="`is` 不接受守卫条件，且类型测试属于模式"}
+:::note{title="is 不接受守卫条件，且类型测试属于模式"}
 
 **模式后接守卫条件会导致解析错误。** 语言不支持 `is P if cond`；带守卫条件的模式测试必须改写为带守卫分支的 `match`。
 

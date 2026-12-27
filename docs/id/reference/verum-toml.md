@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Dokumentasi Verum: Verum.toml."
 locale: "id"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/id/docs/reference/verum-toml"
 ---
 
@@ -143,7 +143,7 @@ codegen_units     = 16               # prospektif
 panic             = "unwind"         # prospektif (unwind | abort)
 ```
 
-:::note{title="Bidang `[build]` aktif vs. prospektif"}
+:::note{title="Bidang [build] aktif vs. prospektif"}
 Hanya `windows_subsystem` dan `strict_codegen` di bawah `[build]` yang terhubung
 ke dalam alur build. Bidang lainnya (`target`, `opt_level`, `incremental`,
 `lto`, `codegen_units`, dan `panic`) diurai serta divalidasi oleh pemuat manifes,
@@ -280,7 +280,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="Bidang `[verify]` prospektif"}
+:::note{title="Bidang [verify] prospektif"}
 `[verify.modules."<path>"]` dan `[verify].fail_on_divergence` diurai
 serta divalidasi oleh pemuat manifes (memancarkan jejak debug saat ditetapkan),
 tetapi belum terhubung ke dalam alur pengiriman verifikasi. Profil bernama
@@ -694,7 +694,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # belum terhubung
 linker  = "clang"                               # belum terhubung
 ```
 
-:::warning{title="Bagian prospektif: `[optimization]`, `[lto]`, `[pgo]`, dan `[cross_compile]`"}
+:::warning{title="Bagian prospektif: [optimization], [lto], [pgo], dan [cross_compile]"}
 Pemuat manifes mengurai dan memvalidasi `[optimization]`, `[lto]`,
 `[pgo]`, dan `[cross_compile]` (mencatat diagnostik bila nilai non-bawaan
 hadir), tetapi keempat bagian ini belum ada yang mengalir ke dalam alur

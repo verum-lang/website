@@ -3,7 +3,7 @@ title: "內部可變性"
 description: "透過不可變參考進行修改 — Cell、RefCell、OnceCell、LazyCell、原子型別、Mutex、RwLock、OnceLock。"
 locale: "zh-tw"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "d351fc37a8d32e84"
+canonicalSha256: "cc8054ff6ce213c4"
 slug: "/zh-tw/docs/cookbook/interior-mutability"
 ---
 
@@ -257,7 +257,7 @@ implement SettingsStore {
 
 ## 交換整體值 — 讀取密集狀態 {#swapping-whole-values-read-heavy-state}
 
-:::caution{title="`AtomicArc<T>` 並不存在"}
+:::caution{title="AtomicArc<T> 並不存在"}
 `core.sync.atomic` 提供 `AtomicBool`、`AtomicInt`、`AtomicU8`、`AtomicU16`、`AtomicU32`、`AtomicU64` 與 `AtomicPtr<T>` — 也就是純量 cell 與原始指標。目前並不存在可原子交換的共享指標，因此對整體值而言沒有無等待（wait-free）的讀取路徑。
 :::
 

@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "Taraflar arası hizalama — çekirdek ↔ Verum sabitleme testleri"
-description: "Verum tarafındaki `core.architecture.*` bildirimlerinin Rust tarafındaki `verum_kernel::arch*` enum, struct ve yardımcı işlevleriyle nasıl uyumlu kaldığı. Sabitleme disiplini, sapma tespiti ve tam çift yönlü envanter."
+description: "Verum tarafındaki core.architecture.* bildirimlerinin Rust tarafındaki verum_kernel::arch* enum, struct ve yardımcı işlevleriyle nasıl uyumlu kaldığı. Sabitleme disiplini, sapma tespiti ve tam çift yönlü envanter."
 slug: "/tr/docs/architecture-types/cross-side-pin"
 locale: "tr"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # Taraflar arası hizalama — çekirdek ↔ Verum sabitleme testleri {#cross-side-alignment-kernel-verum-pin-tests}

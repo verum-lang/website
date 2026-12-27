@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: context
-description: "Portées, fournisseurs, couches, 10 contextes standard, propagation asynchrone — le versant d'exécution de `using` / `provide`."
+description: "Portées, fournisseurs, couches, 10 contextes standard, propagation asynchrone — le versant d'exécution de using / provide."
 status: partial
 status_detail: "La conformité dans l’interpréteur couvre core.context.{scope,error,provider,standard,mod} (avec certains cas de provider et mod vérifiés sur les deux niveaux) ; la composition de couches est abaissée par le compilateur et testée dans la suite de conformité du langage."
 locale: "fr"
 canonicalId: "stdlib/context"
-canonicalSha256: "7dcb4bb19e90cc46"
+canonicalSha256: "6168d4760da66149"
 slug: "/fr/docs/stdlib/context"
 ---
 

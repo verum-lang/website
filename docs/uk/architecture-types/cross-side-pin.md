@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "Міжстороннє узгодження — pin-тести ядро ↔ Verum"
-description: "Як оголошення `core.architecture.*` на боці Verum залишаються узгодженими з переліками, структурами та допоміжними функціями `verum_kernel::arch*` на боці Rust. Дисципліна pin-тестів, виявлення розбіжностей і повний двонаправлений перелік."
+description: "Як оголошення core.architecture.* на боці Verum залишаються узгодженими з переліками, структурами та допоміжними функціями verum_kernel::arch* на боці Rust. Дисципліна pin-тестів, виявлення розбіжностей і повний двонаправлений перелік."
 slug: "/uk/docs/architecture-types/cross-side-pin"
 locale: "uk"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # Міжстороннє узгодження — `pin`-тести ядро ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}

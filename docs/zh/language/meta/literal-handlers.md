@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: 字面量处理器
-description: '带标签字面量（`sql#"..."`、`rx#"..."`、`json#"..."`、`sh#"..."`）、`LiteralRegistry` 解析器、带标签插值（`${expr}`）、`@tagged_literal` 与 `@interpolation_handler`。'
+description: '带标签字面量（sql#"..."、rx#"..."、json#"..."、sh#"..."）、LiteralRegistry 解析器、带标签插值（${expr}）、@tagged_literal 与 @interpolation_handler。'
 locale: "zh"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/zh/docs/language/meta/literal-handlers"
 ---
 
@@ -18,7 +18,7 @@ Verum 的字面量处理器架构通过名义领域类型与 `LiteralRegistry` �
 - **带标签插值字面量（Tagged interpolated literals）** — `tag#"prefix ${expr} suffix"` 和 `tag#"""... ${expr} ..."""`，将领域标签与 `${expr}` 插值结合起来。
 - **格式化字符串与安全插值处理器** — 内置的 `f"..."` / `fmt"..."`，以及使用 `@interpolation_handler("name")` 声明的自定义处理器。
 
-:::warning{title="流水线范围：`MacroExpansionPhase` 与默认 CLI"}
+:::warning{title="流水线范围：MacroExpansionPhase 与默认 CLI"}
 
 通过 `LiteralRegistry::parse_literal` 进行的完整编译期解析会在 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）处理 `LiteralKind::Tagged` 节点时运行。
 
@@ -124,7 +124,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="内置与自定义 `@tagged_literal` 处理器的当前分发机制"}
+:::note{title="内置与自定义 @tagged_literal 处理器的当前分发机制"}
 
 在 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）中，上表列出的内置标签会针对 `LiteralKind::Tagged` 节点在 `LiteralRegistry` 中运行编译期解析器；而用户定义的 `@tagged_literal("tag")` 处理器会在 Pass 1 期间完成校验与注册，目前产生 `ParsedLiteral::Custom`，而非内联执行用户 Verum 函数体。
 

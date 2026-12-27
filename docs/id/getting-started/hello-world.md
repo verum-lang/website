@@ -4,7 +4,7 @@ title: "Halo, Dunia"
 description: "Program Verum pertama Anda — pemanggilan print kanonis, tipe penyempurnaan, dan SMT dalam praktik."
 locale: "id"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "21840992d10967d3"
+canonicalSha256: "86a1de45c5f2172e"
 slug: "/id/docs/getting-started/hello-world"
 ---
 
@@ -289,7 +289,7 @@ arti `tier=aot` di tajuk — sehingga eksekusi pertama menanggung biaya kompilas
 pengujian. Durasi dihilangkan di sini karena didominasi oleh kompilasi tersebut
 dan oleh mesin Anda.
 
-:::note{title="Mengapa `let result: Text` pada pengujian kedua"}
+:::note{title="Mengapa let result: Text pada pengujian kedua"}
 
 `greet` mengembalikan `Greeting`, yaitu penyempurnaan dari `Text`. Pemanggilan `.contains`
 pada nilai tersebut melalui pengiriman metode AOT, yang saat ini kehilangan

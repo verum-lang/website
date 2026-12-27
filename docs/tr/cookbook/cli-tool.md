@@ -3,7 +3,7 @@ title: "CLI aracı oluşturma"
 description: "Argümanlar, core.cli ile alt komutlar, yapılandırma dosyaları, hata zincirleri, çıkış kodları ve dönen göstergeler."
 locale: "tr"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "5d97a5c8e582ce7a"
+canonicalSha256: "7b4ef94543f0a685"
 slug: "/tr/docs/cookbook/cli-tool"
 ---
 
@@ -17,7 +17,7 @@ ortam değişkeni yedekleri, otomatik oluşturulan yardım metinleri ve
 
 ### En basit hali (doğrudan `env.args`) {#minimal-direct-env-args}
 
-:::note{title="`env` için açık bir `mount` gerekir"}
+:::note{title="env için açık bir mount gerekir"}
 `core.base.env`, `args() -> List<Text>` işlevini bildirir ve üç yazımın
 üçü de çalışır:
 
@@ -253,7 +253,7 @@ Notlar:
 
 ### Renkli hata çıktısı ve hata zincirleri {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` ANSI dizelerini doğrudan işlemez"}
+:::caution{title="Style ANSI dizelerini doğrudan işlemez"}
 `core.term.style.Style`, terminal hücre arabelleği
 (`core.term.render.buffer.set_style`) için öznitelikleri tanımlar. Bir `Text`
 değerini ANSI kaçış kodlarıyla sarmalamak için bir yöntem sunmaz. Standart

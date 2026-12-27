@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: Chẩn đoán Meta
-description: 'Tham chiếu đầy đủ các mã lỗi hệ thống meta (`M0xx`–`M6xx`), lỗi hàm meta ở vị trí biểu thức (`E0410`, `E0441`–`E0446`), cảnh báo thuộc tính (`W0400`–`W0403`), cảnh báo giai đoạn (`W1000`–`W1002`) và khuyến nghị của trình kiểm tra meta.'
+description: 'Tham chiếu đầy đủ các mã lỗi hệ thống meta (M0xx–M6xx), lỗi hàm meta ở vị trí biểu thức (E0410, E0441–E0446), cảnh báo thuộc tính (W0400–W0403), cảnh báo giai đoạn (W1000–W1002) và khuyến nghị của trình kiểm tra meta.'
 locale: "vi"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "a43a6c0e2b1c6031"
+canonicalSha256: "7c298ecdcb438e61"
 slug: "/vi/docs/language/meta/error-codes"
 ---
 

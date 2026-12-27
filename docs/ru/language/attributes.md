@@ -1,10 +1,10 @@
 ---
 sidebar_position: 18
 title: Атрибуты
-description: "Аннотации времени компиляции `@name` в Verum: автоматические реализации, размещение в памяти, верификация, FFI, оптимизация, тесты и условная компиляция."
+description: "Аннотации времени компиляции @name в Verum: автоматические реализации, размещение в памяти, верификация, FFI, оптимизация, тесты и условная компиляция."
 locale: "ru"
 canonicalId: "language/attributes"
-canonicalSha256: "09442f5a6bb944e1"
+canonicalSha256: "ffc3615fe14f30cd"
 slug: "/ru/docs/language/attributes"
 ---
 

@@ -4,7 +4,7 @@ title: 編譯模型
 description: Verum 編譯器如何排程元程式設計 — 多趟編譯架構、meta 沙盒、決定性保證與資源限制。
 locale: "zh-tw"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "a2260fa7e1f708ca"
+canonicalSha256: "4a66c9ff317bd2b2"
 slug: "/zh-tw/docs/language/meta/compilation-model"
 ---
 

@@ -4,7 +4,7 @@ title: Modello di compilazione
 description: "Come il compilatore di Verum pianifica la metaprogrammazione: architettura multi-pass, sandbox meta, garanzie di determinismo e limiti di risorse."
 locale: "it"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "a2260fa7e1f708ca"
+canonicalSha256: "4a66c9ff317bd2b2"
 slug: "/it/docs/language/meta/compilation-model"
 ---
 
@@ -59,7 +59,7 @@ di compilazione:
 4. Gli splice di quote vengono espansi sotto il sistema di igiene, seguiti da un
    controllo di igiene post-splice per intercettare eventuali catture accidentali.
 
-:::note{title="Pipeline CLI predefinita vs `MacroExpansionPhase`"}
+:::note{title="Pipeline CLI predefinita vs MacroExpansionPhase"}
 
 La `CompilationPipeline` CLI predefinita (`verum check`, `verum run`,
 `verum build`) non invoca `LiteralRegistry::parse_literal` sui letterali con

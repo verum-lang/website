@@ -4,7 +4,7 @@ title: Hello, World
 description: "Il tuo primo programma Verum: la stampa canonica, un tipo di raffinamento e l'SMT in azione."
 locale: "it"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "21840992d10967d3"
+canonicalSha256: "86a1de45c5f2172e"
 slug: "/it/docs/getting-started/hello-world"
 ---
 
@@ -291,7 +291,7 @@ nell'intestazione — quindi la prima esecuzione paga una compilazione AOT per
 ciascun test. Le durate sono omesse qui perché sono dominate da tale compilazione
 e dalla tua macchina.
 
-:::note{title="Perché `let result: Text` nel secondo test"}
+:::note{title="Perché let result: Text nel secondo test"}
 
 `greet` restituisce `Greeting`, un raffinamento di `Text`. Chiamare `.contains`
 su quel valore passa attraverso il dispatch dei metodi AOT, che attualmente

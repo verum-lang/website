@@ -4,7 +4,7 @@ title: "Тестирование"
 description: "Документация Verum: тестирование."
 locale: "ru"
 canonicalId: "tooling/testing"
-canonicalSha256: "1717ae3029882166"
+canonicalSha256: "9aef045ed74492c2"
 slug: "/ru/docs/tooling/testing"
 ---
 
@@ -188,7 +188,7 @@ assert_contains(&list, &needle);                  // вхождение элем
 
 Каждое утверждение при сбое вызывает панику со стабильным префиксом сообщения; исполнитель считывает полученную `InterpreterError.Panic` или код возврата процесса 1 и классифицирует тест как проваленный.
 
-:::caution{title="Используйте `catch_unwind` для проверки ожидаемых паник"}
+:::caution{title="Используйте catch_unwind для проверки ожидаемых паник"}
 В тестах, ожидающих панику, вызывайте `catch_unwind` напрямую вместо `assert_panics`:
 
 ```verum

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: Копатерни та коіндукція
-description: Нескінченні структури даних через спостереження — `cofix`, тіла з копатернами та продуктивність.
+description: Нескінченні структури даних через спостереження — cofix, тіла з копатернами та продуктивність.
 locale: "uk"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/uk/docs/language/copatterns"
 ---
 

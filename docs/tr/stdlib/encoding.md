@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint kararlıdır; hex, base64, base32, json_pointer ve cbor regresyon kapsamına sahiptir; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem ve der doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/tr/docs/stdlib/encoding"
 ---
 
@@ -685,7 +685,7 @@ için kanonik olmayan dolgu biçimlerini reddeder:
 
 ## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
 
-:::note{title="Bayt dilimi API'si (`&[Byte]` / `List<Byte>`)"}
+:::note{title="Bayt dilimi API'si (&[Byte] / List<Byte>)"}
 `Text` olarak kodlayan ve `&Text` üzerinden çözen `core.encoding.base64` ve
 `core.encoding.hex` modüllerinden farklı olarak **`core.encoding.base32` ve
 `core.encoding.base58`, `&[Byte]` üzerinde çalışır ve `List<Byte>` döndürür**.

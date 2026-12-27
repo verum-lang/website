@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: context
-description: "Ámbitos, proveedores, capas, 10 contextos estándar y propagación asíncrona — el lado en tiempo de ejecución de `using` / `provide`."
+description: "Ámbitos, proveedores, capas, 10 contextos estándar y propagación asíncrona — el lado en tiempo de ejecución de using / provide."
 status: partial
 status_detail: "La conformidad del intérprete cubre core.context.{scope,error,provider,standard,mod} (con casos seleccionados de provider y mod verificados en ambos niveles); la composición de capas es reducida por el compilador y probada en la suite de conformidad del lenguaje."
 locale: "es"
 canonicalId: "stdlib/context"
-canonicalSha256: "7dcb4bb19e90cc46"
+canonicalSha256: "6168d4760da66149"
 slug: "/es/docs/stdlib/context"
 ---
 

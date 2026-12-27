@@ -4,7 +4,7 @@ title: "Modelo de compilação"
 description: "Como o compilador de Verum agenda a metaprogramação — arquitetura multipassagem, sandbox meta, garantias de determinismo e limites de recursos."
 locale: "pt-br"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "a2260fa7e1f708ca"
+canonicalSha256: "4a66c9ff317bd2b2"
 slug: "/pt-br/docs/language/meta/compilation-model"
 ---
 
@@ -39,7 +39,7 @@ Usando os registros da Passagem 1, `MacroExpansionPhase`
 3. `MetaLinter` analisa funções meta em busca de padrões inseguros (`@safe`/`@unsafe`).
 4. Emendas (`splices`) de `quote` são expandidas sob o sistema de higiene, seguidas por uma verificação de higiene pós-emenda para capturar capturas acidentais.
 
-:::note{title="Pipeline padrão da CLI vs `MacroExpansionPhase`"}
+:::note{title="Pipeline padrão da CLI vs MacroExpansionPhase"}
 
 O pipeline padrão `CompilationPipeline` da CLI (`verum check`, `verum run`,
 `verum build`) não invoca `LiteralRegistry::parse_literal` em literais com

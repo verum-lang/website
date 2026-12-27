@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: 코패턴과 공귀납
-description: "관찰을 통한 무한 자료구조 — `cofix`, 코패턴 본문, 그리고 생산성(productivity)."
+description: "관찰을 통한 무한 자료구조 — cofix, 코패턴 본문, 그리고 생산성(productivity)."
 locale: "ko"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/ko/docs/language/copatterns"
 ---
 

@@ -4,7 +4,7 @@ title: Testowanie
 description: "Dokumentacja języka Verum: Testowanie."
 locale: "pl"
 canonicalId: "tooling/testing"
-canonicalSha256: "1717ae3029882166"
+canonicalSha256: "9aef045ed74492c2"
 slug: "/pl/docs/tooling/testing"
 ---
 
@@ -244,7 +244,7 @@ Każda asercja wywołuje panikę w razie niepowodzenia ze stabilnym prefiksem
 komunikatu; narzędzie uruchomieniowe odczytuje wynikowe `InterpreterError.Panic`
 lub kod wyjścia procesu 1 i klasyfikuje test jako zakończony niepowodzeniem.
 
-:::caution{title="Użyj `catch_unwind` do asercji oczekiwanych panik"}
+:::caution{title="Użyj catch_unwind do asercji oczekiwanych panik"}
 W testach oczekujących paniki wywołuj bezpośrednio `catch_unwind` zamiast
 `assert_panics`:
 

@@ -4,7 +4,7 @@ title: 標籤字面值
 description: "領域型別化字面值 — sql#、json#、rx#、url#、d#、sh# 等。"
 locale: "zh-tw"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/zh-tw/docs/language/tagged-literals"
 ---
 

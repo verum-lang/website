@@ -4,7 +4,7 @@ title: "Réseautage à types de raffinement — V1–V10"
 description: "Comment la pile warp TLS 1.3 + QUIC + X.509 décharge dix obligations de vérification via la couche SMT."
 locale: "fr"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/fr/docs/verification/networking"
 ---
 

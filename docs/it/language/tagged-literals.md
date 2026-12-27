@@ -4,7 +4,7 @@ title: "Letterali etichettati"
 description: "Letterali tipizzati per dominio — sql#, json#, rx#, url#, d#, sh# e altri."
 locale: "it"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/it/docs/language/tagged-literals"
 ---
 
@@ -167,7 +167,7 @@ il tipo `Regex` senza validare né compilare il pattern in un valore `Regex` a r
 consulta [Cookbook → Regex](/it/docs/cookbook/regex) e
 [`text/regex`](/it/docs/stdlib/text) per costruire pattern eseguibili con `Regex.new(...)`.
 
-:::danger{title="Tipi di tag nominali vs dichiarazioni concrete in `core/`"}
+:::danger{title="Tipi di tag nominali vs dichiarazioni concrete in core/"}
 
 Diversi tipi di tag assegnati da `verum_types` sono nomi nominali simbolici privi di una
 corrispondente dichiarazione concreta `type` in `core/`:

@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "操作的実装 — 純粋データヘルパーと健全性ピン"
-description: "ATS-V の方法論的概念を Verum 側の `public fn` として公開する仕組み（ライフサイクルランク、階層許容性、基盤包含関係、様相分類、観測者名簿）、および CI より前に乖離を検出する健全性ピンの規律を解説します。"
+description: "ATS-V の方法論的概念を Verum 側の public fn として公開する仕組み（ライフサイクルランク、階層許容性、基盤包含関係、様相分類、観測者名簿）、および CI より前に乖離を検出する健全性ピンの規律を解説します。"
 slug: "/ja/docs/architecture-types/operationalisation"
 locale: "ja"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "e55a4e7ba32d2714"
+canonicalSha256: "7455615f096bce2c"
 ---
 
 # 操作的実装 — 純粋データヘルパーと健全性ピン {#operationalisation-pure-data-helpers-and-soundness-pins}

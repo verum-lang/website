@@ -4,7 +4,7 @@ title: 相依型別
 description: "Verum 文件：相依型別。"
 locale: "zh-tw"
 canonicalId: "language/dependent-types"
-canonicalSha256: "093fa3fb48e8283a"
+canonicalSha256: "50ab08d944b069a3"
 slug: "/zh-tw/docs/language/dependent-types"
 ---
 
@@ -104,7 +104,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="沒有顯式的 `Pi` 表面語法"}
+:::caution{title="沒有顯式的 Pi 表面語法"}
 `Π` 是核心對相依函式型別的內部名稱，而非開發者直接撰寫的語法。`type ReplicateOf<T> is Pi (n: Int) . [T; n];` 會導致語法剖析錯誤——語法剖析器會在 `.` 處停止。請直接以上述兩種形式之一撰寫相依函式本身，讓系統進行展開推演。
 
 這同樣適用於下文所述的隱式繫結（implicit-binder）寫法：`Pi { k: K } (m: Map<K, V>) . Maybe<V>` 亦無法通過語法剖析。隱式參數是寫在函式自身的泛型參數上。在透過 `verum-source-pi-id/1` 展開的定理簽章中，高階相依定律假設（law hypotheses）亦可寫為僅限編譯時期（meta-only）的二階多型函式型別 `fn<i: meta X>() -> E(...)`，並透過顯式項套用 `law(j)` 進行具現化，對應原生重播下的 `forall i: X. ...`。

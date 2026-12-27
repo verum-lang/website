@@ -1,10 +1,10 @@
 ---
 sidebar_position: 28
 title: Yetki Türleri
-description: "`T with [Read, Write, ...]` ile tür güvenli yetki daraltma."
+description: "T with [Read, Write, ...] ile tür güvenli yetki daraltma."
 locale: "tr"
 canonicalId: "language/capability-types"
-canonicalSha256: "4c7abcda4320fb10"
+canonicalSha256: "2b500defdef6e36b"
 slug: "/tr/docs/language/capability-types"
 ---
 

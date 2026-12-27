@@ -4,7 +4,7 @@ title: DSL доведень
 description: Теореми, леми, тактики та обчислювальні доведення у Verum.
 locale: "uk"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9622a75fcf4a809a"
+canonicalSha256: "32c2b6006b16ec6a"
 slug: "/uk/docs/language/proof-dsl"
 ---
 
@@ -22,7 +22,7 @@ DSL доведень у Verum — це засіб рівня мови для ф�
 обирає бекенд, див. у
 **[verification/smt-routing](/uk/docs/verification/smt-routing)**.
 
-:::caution{title="Тіло `tactic` розбирається парсером, але не перевіряється"}
+:::caution{title="Тіло tactic розбирається парсером, але не перевіряється"}
 
 Розв'язання імен і перевірка типів не заходять усередину тіла
 `tactic`. Ті самі два рядки відхиляються всередині `fn` і приймаються
@@ -219,7 +219,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` не є зареєстрованою метафункцією компілятора"}
+:::warning{title="@llm_oracle не є зареєстрованою метафункцією компілятора"}
 
 Кожне `@name(...)` у позиції виразу перевіряється за єдиним реєстром
 `verum_ast::meta_fn::REGISTRY` перед виведенням типів. Оскільки

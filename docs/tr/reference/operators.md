@@ -4,7 +4,7 @@ title: Operatörler
 description: "Eksiksiz operatör tablosu — öncelik, birleşme yönü, aşırı yükleme protokolü."
 locale: "tr"
 canonicalId: "reference/operators"
-canonicalSha256: "401c915f3074a7ea"
+canonicalSha256: "907d1288d617d208"
 slug: "/tr/docs/reference/operators"
 ---
 
@@ -202,7 +202,7 @@ if x is not None             { use(x); }             // olumsuzlama
 **testidir**; kalıp tarafından tanıtılan bağlamalar, erişilebilir oldukları
 yerde test ifadesinin dışındaki kapsama yayılır.
 
-:::note{title="`is` koruma koşulu almaz ve tür testi bir kalıptır"}
+:::note{title="is koruma koşulu almaz ve tür testi bir kalıptır"}
 
 **Kalıptan sonra koruma koşulu (guard) yazmak ayrıştırma hatasıdır.**
 `is P if cond` yoktur; korumalı bir kalıp testi, korumalı bir kola sahip

@@ -4,7 +4,7 @@ title: Cấu trúc dự án
 description: Giải phẫu một dự án Verum — các tệp, mô-đun, phạm vi hiển thị và không gian làm việc.
 locale: "vi"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "b051493b6be49644"
+canonicalSha256: "3a2a55f2dac44838"
 slug: "/vi/docs/getting-started/project-structure"
 ---
 
@@ -224,7 +224,7 @@ Từ thư mục chứa tệp kê khai, chạy `verum check`, rồi chạy `verum
 | `self` | Mô-đun hiện tại |
 | `super` | Mô-đun cha |
 
-:::note{title="`crate` hiện cũng được phân tích cú pháp"}
+:::note{title="crate hiện cũng được phân tích cú pháp"}
 `crate` được tách từ vựng thành cùng token với `cog`, nên `crate.types.User` và `public(crate)` vẫn được chấp nhận. `cog` là tên chuẩn mực: đó là tên gọi chính thức của đơn vị này, là thứ thông báo chẩn đoán in ra và là quy định trong văn phạm. Hãy viết `cog`.
 :::
 

@@ -3,7 +3,7 @@ title: 构建 CLI 工具
 description: 参数、配合 core.cli 使用子命令、配置文件、错误链、退出码与加载指示器。
 locale: "zh"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "5d97a5c8e582ce7a"
+canonicalSha256: "7b4ef94543f0a685"
 slug: "/zh/docs/cookbook/cli-tool"
 ---
 
@@ -13,7 +13,7 @@ Verum 既为小型脚本提供了底层进程原语（`core.base.env`、`core.io
 
 ### 最小示例（直接使用 `env.args`） {#minimal-direct-env-args}
 
-:::note{title="`env` 需要显式 `mount`"}
+:::note{title="env 需要显式 mount"}
 `core.base.env` 声明了 `args() -> List<Text>`，以下三种写法均有效：
 
 | `mount` | 调用点 |
@@ -230,7 +230,7 @@ fn load_config() -> Result<AppConfig, Error> {
 
 ### 彩色错误输出与错误链 {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` 不直接渲染 ANSI 字符串"}
+:::caution{title="Style 不直接渲染 ANSI 字符串"}
 `core.term.style.Style` 用于描述终端单元格缓冲区（`core.term.render.buffer.set_style`）的样式属性。它并未暴露将 `Text` 包裹在 ANSI 转义序列中的方法。若要直接向 stderr 输出彩色文本，需要直接输出转义序列。
 :::
 

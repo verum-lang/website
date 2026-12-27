@@ -1,10 +1,10 @@
 ---
 sidebar_position: 1
 title: "Dokumentacja API — widżety"
-description: "Pełna dokumentacja sygnatur każdego widżetu w `core.term.widget`."
+description: "Pełna dokumentacja sygnatur każdego widżetu w core.term.widget."
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "8ae62d343819edb5"
+canonicalSha256: "c36502d790216189"
 slug: "/pl/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "Wszystkie 19 wbudowanych widżetów jest zaimplementowanych w core.term.widget; zestawy testów widżetów w core-tests/term/widget/ są obecnie niezweryfikowane w INVENTORY.md."

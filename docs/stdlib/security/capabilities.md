@@ -21,7 +21,7 @@ on unsupported annotations:
 | **Runtime classification tags** | `core.security.labels` | Carries runtime `Label` values and explicit `flows_to` / `join` comparisons |
 | **Compiler classification annotations** | `@classification`, `@declassify` | Static declaration and context-boundary checks under elevated `mls_level`; separate from runtime labels |
 
-:::warning{title="No `core.security.capabilities` module or `@cap(...)` contract"}
+:::warning{title="No core.security.capabilities module or @cap(...) contract"}
 `core.security.capabilities` is **not** a standard-library module, and
 `@cap(...)` is **not** a built-in authorization attribute. An
 unrecognized attribute may compile with a warning without enforcing any

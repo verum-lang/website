@@ -4,7 +4,7 @@ title: 四种宏的种类
 description: "Verum 中的派生宏、属性宏、类函数宏与声明式宏——语法、输入、文法片段及编译器支持。"
 locale: "zh"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "63bd2d6e93d61b0f"
+canonicalSha256: "6e4efa62e0fc8a59"
 slug: "/zh/docs/language/meta/macro-kinds"
 ---
 
@@ -192,7 +192,7 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="`meta` 规则的展开状态"}
+:::note{title="meta 规则的展开状态"}
 
 解析器接受 `meta name(params) { pattern => expr }` 声明，并对匹配同一模块中 `meta` 声明的调用抑制未知名称错误（`E0410`）。在类型检查阶段，调用用户声明的 `meta` 宏会报告 **`E0441`**（表达式级宏展开未实现）；需要求值时请使用普通 `fn`。
 

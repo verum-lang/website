@@ -4,7 +4,7 @@ title: "Pisanie parsera od podstaw"
 description: "Parsowanie w stylu kombinatorów z wycinkami &Text i wynikami z typami uściślającymi."
 locale: "pl"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/pl/docs/tutorials/parser"
 ---
 

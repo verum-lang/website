@@ -3,7 +3,7 @@ title: Внутренняя изменяемость
 description: "Изменение через неизменяемую ссылку — Cell, RefCell, OnceCell, LazyCell, атомарные типы, Mutex, RwLock, OnceLock."
 locale: "ru"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "d351fc37a8d32e84"
+canonicalSha256: "cc8054ff6ce213c4"
 slug: "/ru/docs/cookbook/interior-mutability"
 ---
 
@@ -306,7 +306,7 @@ implement SettingsStore {
 
 ## Замена целых значений — состояние с преобладанием чтения {#swapping-whole-values-read-heavy-state}
 
-:::caution{title="`AtomicArc<T>` не существует"}
+:::caution{title="AtomicArc<T> не существует"}
 `core.sync.atomic` предоставляет `AtomicBool`, `AtomicInt`, `AtomicU8`,
 `AtomicU16`, `AtomicU32`, `AtomicU64` и `AtomicPtr<T>` — скалярные ячейки
 и сырой указатель. Атомарно подменяемого разделяемого указателя нет,

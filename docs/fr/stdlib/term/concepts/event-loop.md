@@ -1,10 +1,10 @@
 ---
 sidebar_position: 3
 title: La boucle d'événements
-description: "Comment les événements circulent depuis termios jusqu'à `update`, et comment les commandes asynchrones effectuent le trajet retour."
+description: "Comment les événements circulent depuis termios jusqu'à update, et comment les commandes asynchrones effectuent le trajet retour."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "88e482cebd73ee04"
+canonicalSha256: "bff424782abc9b14"
 slug: "/fr/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Guide conceptuel de la boucle d'événements de core.term ; les suites de conformité event et app restent non vérifiées dans INVENTORY.md."

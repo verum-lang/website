@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time ở trạng thái stable và core-tests/security/util/constant_time có độ bao phủ một phần trên trình thông dịch và mã gốc; zeroize vẫn ở trạng thái unverified trong core-tests/security/util/zeroize (với việc bảo toàn volatile-memset được ghim ở cấp sinh mã)."
 locale: "vi"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "47d0aafdf0cd6625"
+canonicalSha256: "57a502dae98d039c"
 slug: "/vi/docs/stdlib/subtle"
 ---
 
@@ -111,7 +111,7 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Trả về `false` ngay lập tức; độ dài byte UTF-8 được coi là công khai |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | So sánh độ dài ngay lập tức (`-1` nếu `a.len() < b.len()`, `1` nếu ngược lại) |
 
-:::warning{title="Ranh giới sinh mã hiện tại cho `@verify(constant_time)`"}
+:::warning{title="Ranh giới sinh mã hiện tại cho @verify(constant_time)"}
 Cả ba hàm đều mang `@verify(constant_time)` trong mã nguồn để ghi nhận chủ
 đích và sử dụng các thuật toán mặt nạ bit thuần Verum nhằm tránh rẽ nhánh phụ
 thuộc bí mật ở cấp mã nguồn. **Việc xác minh tự động ở trình biên dịch/sinh mã

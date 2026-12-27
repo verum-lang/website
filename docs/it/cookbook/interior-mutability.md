@@ -3,7 +3,7 @@ title: Mutabilità interna
 description: Mutare attraverso un riferimento immutabile — Cell, RefCell, OnceCell, LazyCell, Atomics, Mutex, RwLock, OnceLock.
 locale: "it"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "d351fc37a8d32e84"
+canonicalSha256: "cc8054ff6ce213c4"
 slug: "/it/docs/cookbook/interior-mutability"
 ---
 
@@ -307,7 +307,7 @@ cedono il passo quando uno scrittore è in coda.
 
 ## Scambio di interi valori — stato a prevalenza di letture {#swapping-whole-values-read-heavy-state}
 
-:::caution{title="`AtomicArc<T>` non esiste"}
+:::caution{title="AtomicArc<T> non esiste"}
 `core.sync.atomic` fornisce `AtomicBool`, `AtomicInt`, `AtomicU8`,
 `AtomicU16`, `AtomicU32`, `AtomicU64` e `AtomicPtr<T>` — celle scalari e un
 puntatore grezzo. Non esiste un puntatore condiviso scambiabile

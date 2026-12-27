@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: "Quote、スプライス、および衛生性"
-description: "`quote { ... }` テンプレート言語、スプライス形式、`QuoteBuilder`、および sets-of-scopes 衛生性。"
+description: "quote { ... } テンプレート言語、スプライス形式、QuoteBuilder、および sets-of-scopes 衛生性。"
 locale: "ja"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/ja/docs/language/meta/quote-and-hygiene"
 ---
 

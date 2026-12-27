@@ -1,10 +1,10 @@
 ---
 sidebar_position: 11
 title: 差分 Lean 检查器
-description: "Verum 可信基内核与独立 Lean 可执行程序（`verum_replay_checker`）之间的逐证书一致性门禁。由 24 个证书组成的规范测试组会同时通过两者运行；逐证书判定结果必须一致。三证明器回放检查的是可靠性导出的元理论形状，而本门禁检查的则是操作内核本身——确保其与独立重实现给出完全相同的接受/拒绝判定。"
+description: "Verum 可信基内核与独立 Lean 可执行程序（verum_replay_checker）之间的逐证书一致性门禁。由 24 个证书组成的规范测试组会同时通过两者运行；逐证书判定结果必须一致。三证明器回放检查的是可靠性导出的元理论形状，而本门禁检查的则是操作内核本身——确保其与独立重实现给出完全相同的接受/拒绝判定。"
 locale: "zh"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "759fc92cde047fa1"
+canonicalSha256: "e2bbec976898df23"
 slug: "/zh/docs/architecture/differential-lean-checker"
 ---
 

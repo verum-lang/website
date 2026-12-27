@@ -87,7 +87,7 @@ public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
 public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
 
-:::note{title="Subscription builder aliases in `core.term.app`"}
+:::note{title="Subscription builder aliases in core.term.app"}
 `core.term.app.subscription` defines `none`, `from_stream`, and `batch`. The umbrella `core.term.app` re-exports them as **`sub_none`**, **`sub_from_stream`**, and **`sub_batch`** so they do not collide with `core.term.app.command.{none, batch}`.
 :::
 

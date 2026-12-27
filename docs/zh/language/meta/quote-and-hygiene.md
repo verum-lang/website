@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: 引用模板、拼接与卫生性
-description: "`quote { ... }` 模板语言、拼接形式、`QuoteBuilder` 与作用域集合卫生性（sets-of-scopes hygiene）。"
+description: "quote { ... } 模板语言、拼接形式、QuoteBuilder 与作用域集合卫生性（sets-of-scopes hygiene）。"
 locale: "zh"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/zh/docs/language/meta/quote-and-hygiene"
 ---
 

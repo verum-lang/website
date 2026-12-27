@@ -3,7 +3,7 @@ title: 파일 I/O
 description: 동기 및 비동기 방식으로 파일을 읽고 쓰고 스트리밍하며 메타데이터를 검사하고 순회합니다.
 locale: "ko"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "c38a4ee25d0b48b6"
+canonicalSha256: "db6f75411b47340f"
 slug: "/ko/docs/cookbook/file-io"
 ---
 
@@ -35,7 +35,7 @@ fn count_errors(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::caution{title="알려진 제한 사항 — AOT 환경에서의 `BufReader.lines()`"}
+:::caution{title="알려진 제한 사항 — AOT 환경에서의 BufReader.lines()"}
 인터프리터는 모든 줄을 정상적으로 읽지만, AOT 바이너리는 `reader.lines()`를 순회할 때 첫 번째 반복에서 `BufReader.read_until` 내부의 오류(fault)가 발생합니다. 줄 단위 `BufReader.lines()` 순회는 현재 인터프리터에서만 지원됩니다. `fs.read_to_string` 후 `Text.lines()`를 호출하는 방식은 두 티어 모두에서 동작하며, `reader.next_line()`은 `BufRead.read_until` 슬라이스 순회 경로를 우회합니다.
 :::
 
@@ -317,7 +317,7 @@ async fn count_errors_async(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::note{title="`AsyncFile` 및 `next_line_async`의 실행 모델"}
+:::note{title="AsyncFile 및 next_line_async의 실행 모델"}
 `AsyncFile`(`open`, `create`, `open_with_options`, `read`, `write`, `read_to_end`, `read_to_string`, `write_all`, `flush`, `sync_all`, `seek`) 및 `BufReader.next_line_async`는 동기 `File` 연산을 감싸며 폴링(polling) 스레드에서 실행됩니다. `AsyncFile`은 `Read`를 구현하지 않으므로 `BufReader.new`에는 `File`(또는 `FdReader`)을 전달하십시오. 플랫폼별 논블로킹 I/O 폴링(Linux의 `io_uring`, macOS의 `kqueue`, Windows의 `IOCP`)이 필요하다면 `core.io.engine`을 직접 사용하십시오.
 :::
 

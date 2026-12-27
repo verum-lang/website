@@ -4,7 +4,7 @@ title: "プロジェクト構造"
 description: "Verum プロジェクトの構造 — ファイル、モジュール、可視性、ワークスペース。"
 locale: "ja"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "b051493b6be49644"
+canonicalSha256: "3a2a55f2dac44838"
 slug: "/ja/docs/getting-started/project-structure"
 ---
 
@@ -210,7 +210,7 @@ fn main() {
 | `self` | 現在のモジュール |
 | `super` | 親モジュール |
 
-:::note{title="`crate` も現在はパースされます"}
+:::note{title="crate も現在はパースされます"}
 `crate` は `cog` と同じトークンとして字句解析されるため、`crate.types.User` や `public(crate)` も受理されます。ただし、`cog` が正規の名前です。コンパイル単位の名称であり、診断メッセージに出力され、文法でも規定されています。コードでは `cog` を記述してください。
 :::
 

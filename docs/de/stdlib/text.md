@@ -10,10 +10,10 @@ status_defects:
   - area: "Char"
     summary: "Zwei Prüfungen bleiben für einen ASCII-Vergleich ohne Beachtung der Groß-/Kleinschreibung sowie für eine Klassifizierung der allgemeinen Kategorie bestehen."
   - area: "Numerik"
-    summary: "`decimal` ist das schwächste Modul im Baum — die Negation auf einem Ganzzahl-Empfänger wird nicht dispatcht, und die nachgelagerten Fehler ergeben sich daraus. `bigint` ist vollständig."
+    summary: "decimal ist das schwächste Modul im Baum — die Negation auf einem Ganzzahl-Empfänger wird nicht dispatcht, und die nachgelagerten Fehler ergeben sich daraus. bigint ist vollständig."
 locale: "de"
 canonicalId: "stdlib/text"
-canonicalSha256: "1a3f413f49cb0055"
+canonicalSha256: "7869f8849c9e2082"
 slug: "/de/docs/stdlib/text"
 ---
 
@@ -184,7 +184,7 @@ s.to_chars()     -> List<Char>     // Kurzform zum Einsammeln in eine Liste, MAT
 
 Die Liste enthält ein Element pro Unicode-Skalarwert in Quellreihenfolge. Beispielsweise liefert `"Aλ🙂".to_chars()` das Ergebnis `['A', 'λ', '🙂']`. Leerer Text erzeugt eine leere Liste.
 
-:::danger{title="`matches` und `match_indices` liefern auf Stufe 0 LEER"}
+:::danger{title="matches und match_indices liefern auf Stufe 0 LEER"}
 Geprüft — und es handelt sich um ein falsches Ergebnis statt um einen Absturz:
 
 ```verum

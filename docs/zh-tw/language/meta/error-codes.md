@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: Meta 診斷
-description: "meta 系統錯誤碼（`M0xx`–`M6xx`）、運算式位置元函式錯誤（`E0410`、`E0441`–`E0446`）、屬性警告（`W0400`–`W0403`）、階段警告（`W1000`–`W1002`）與 meta lint 建議的完整參考。"
+description: "meta 系統錯誤碼（M0xx–M6xx）、運算式位置元函式錯誤（E0410、E0441–E0446）、屬性警告（W0400–W0403）、階段警告（W1000–W1002）與 meta lint 建議的完整參考。"
 locale: "zh-tw"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "a43a6c0e2b1c6031"
+canonicalSha256: "7c298ecdcb438e61"
 slug: "/zh-tw/docs/language/meta/error-codes"
 ---
 

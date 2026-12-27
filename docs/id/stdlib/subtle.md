@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time berstatus stable dan core-tests/security/util/constant_time memiliki cakupan interpreter dan native berstatus partial; zeroize tetap berstatus unverified di core-tests/security/util/zeroize (dengan pelestarian memset volatil disematkan pada tingkat codegen)."
 locale: "id"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "47d0aafdf0cd6625"
+canonicalSha256: "57a502dae98d039c"
 slug: "/id/docs/stdlib/subtle"
 ---
 
@@ -105,7 +105,7 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | Langsung mengembalikan `false`; panjang byte UTF-8 diperlakukan sebagai publik |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int` (`-1`, `0`, `1`) | Langsung membandingkan panjang (`-1` jika `a.len() < b.len()`, `1` jika tidak) |
 
-:::warning{title="Batas codegen saat ini untuk `@verify(constant_time)`"}
+:::warning{title="Batas codegen saat ini untuk @verify(constant_time)"}
 Ketiga fungsi membawa `@verify(constant_time)` di sumber untuk mendokumentasikan
 maksudnya dan menggunakan algoritma masker-bit murni-Verum yang menghindari
 percabangan bergantung-rahasia di tingkat sumber. **Verifikasi

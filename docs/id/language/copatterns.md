@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: "Kopattern & Koinduksi"
-description: "Struktur data tak hingga melalui observasi — `cofix`, badan kopattern, dan produktivitas."
+description: "Struktur data tak hingga melalui observasi — cofix, badan kopattern, dan produktivitas."
 locale: "id"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/id/docs/language/copatterns"
 ---
 

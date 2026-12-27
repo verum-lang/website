@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Escreva um parser do zero
-description: "Parsing no estilo de combinadores com fatias `&Text` e resultados com tipos de refinamento."
+description: "Parsing no estilo de combinadores com fatias &Text e resultados com tipos de refinamento."
 locale: "pt-br"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/pt-br/docs/tutorials/parser"
 ---
 

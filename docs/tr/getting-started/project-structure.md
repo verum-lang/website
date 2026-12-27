@@ -4,7 +4,7 @@ title: "Proje Yapısı"
 description: "Bir Verum projesinin anatomisi — dosyalar, modüller, görünürlük ve çalışma alanları."
 locale: "tr"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "b051493b6be49644"
+canonicalSha256: "3a2a55f2dac44838"
 slug: "/tr/docs/getting-started/project-structure"
 ---
 
@@ -252,7 +252,7 @@ artık `my_project.model` modülüne özel olduğu için derleyici alan erişimi
 | `self` | Geçerli modül |
 | `super` | Üst modül |
 
-:::note{title="`crate` şu anda da ayrıştırılmaktadır"}
+:::note{title="crate şu anda da ayrıştırılmaktadır"}
 `crate`, `cog` ile aynı belirtece sözcüksel olarak çözümlenir; bu nedenle
 `crate.types.User` ve `public(crate)` kabul edilir. Kurallı ad `cog`dur:
 birime verilen ad budur, tanıların yazdırdığı ad budur ve dilbilgisinin

@@ -1,11 +1,11 @@
 ---
 sidebar_position: 9
 title: "CVE — Constructive / Verifiable / Executable 原語"
-description: "ATS-V 的 CVE 面向：具備 K/V/E 門檻的 Purpose 宣告、ShapeDeclarations 載體、CognitiveSubstrate / FormalAnchoring / ExecutabilitySense 分類器，以及帶有 FixpointClass 的 SelfReferenceWitness。cog 在 `declarations: ShapeDeclarations { ... }` 底下所能填入的每一個值。"
+description: "ATS-V 的 CVE 面向：具備 K/V/E 門檻的 Purpose 宣告、ShapeDeclarations 載體、CognitiveSubstrate / FormalAnchoring / ExecutabilitySense 分類器，以及帶有 FixpointClass 的 SelfReferenceWitness。cog 在 declarations: ShapeDeclarations { ... } 底下所能填入的每一個值。"
 slug: "/zh-tw/docs/architecture-types/primitives/cve"
 locale: "zh-tw"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "8b5f0c676236ff6e"
+canonicalSha256: "3b0ef8b345b9697b"
 ---
 
 # CVE — Constructive / Verifiable / Executable 原語 {#cve-constructive-verifiable-executable-primitives}

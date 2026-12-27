@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: "Copatterns et coinduction"
-description: "Structures de données infinies par observations — `cofix`, corps de copattern et productivité."
+description: "Structures de données infinies par observations — cofix, corps de copattern et productivité."
 locale: "fr"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/fr/docs/language/copatterns"
 ---
 

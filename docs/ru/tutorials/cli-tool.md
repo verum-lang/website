@@ -4,7 +4,7 @@ title: Создание типизированной CLI-утилиты
 description: Разбор аргументов командной строки, чтение файлов, форматирование вывода, а также добавление тестов и бенчмарка.
 locale: "ru"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/ru/docs/tutorials/cli-tool"
 ---
 
@@ -152,7 +152,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Точка входа `main` {#5-main}
 
-:::note{title="`env.args()` требует подключения `core.base.env`"}
+:::note{title="env.args() требует подключения core.base.env"}
 Модуль `core.base.env` объявляет `args() -> List<Text>` — стандартный способ чтения аргументов командной строки. Без `mount core.base.env;` голое имя `env` разрешается в видимую из прелюдии функцию `fn env(key: Text) -> Maybe<Text>` из `core/meta/contexts.vr`, что приводит к ошибке типизации этой функции вместо диагностики о неизвестном имени. См. [страницу рецептов CLI](/ru/docs/cookbook/cli-tool).
 :::
 

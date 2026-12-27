@@ -4,7 +4,7 @@ title: FFI
 description: "Dokumentacja Verum: FFI."
 locale: "pl"
 canonicalId: "language/ffi"
-canonicalSha256: "9ed28380ae66931b"
+canonicalSha256: "edca422c19e46484"
 slug: "/pl/docs/language/ffi"
 ---
 
@@ -29,7 +29,7 @@ extern "C" {
 Deklaruje funkcje C dostępne dla Verum. Te deklaracje nie generują
 kodu — opisują sygnaturę symbolu obcego.
 
-:::caution{title="Typ `Text` nie jest łańcuchem znaków języka C"}
+:::caution{title="Typ Text nie jest łańcuchem znaków języka C"}
 
 Wywołanie wariadyczne działa — `snprintf(buf, 32, fmt, 42)` zwraca 2 i
 zapisuje `42` na obu poziomach — ale powyższy argument formatu ma typ C

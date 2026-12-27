@@ -4,7 +4,7 @@ title: Construire un outil CLI typé
 description: Analyser les arguments en ligne de commande, lire des fichiers, formater la sortie, et ajouter des tests et un benchmark.
 locale: "fr"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/fr/docs/tutorials/cli-tool"
 ---
 
@@ -157,7 +157,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Point d’entrée Main {#5-main}
 
-:::note{title="`env.args()` nécessite de monter `core.base.env`"}
+:::note{title="env.args() nécessite de monter core.base.env"}
 `core.base.env` déclare `args() -> List<Text>`, qui est la manière standard
 de lire les arguments de la ligne de commande. Sans `mount core.base.env;`,
 le symbole nu `env` est résolu vers la fonction visible dans le prélude

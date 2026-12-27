@@ -1,11 +1,11 @@
 ---
 sidebar_position: 9
 title: "CVE — prymitywy Konstruktywne / Weryfikowalne / Wykonywalne"
-description: "Strona CVE standardu ATS-V: deklaracje Purpose z progami K/V/E, nośnik ShapeDeclarations, klasyfikatory CognitiveSubstrate / FormalAnchoring / ExecutabilitySense, SelfReferenceWitness z FixpointClass. Każda wartość, którą cog może umieścić pod `declarations: ShapeDeclarations { ... }`."
+description: "Strona CVE standardu ATS-V: deklaracje Purpose z progami K/V/E, nośnik ShapeDeclarations, klasyfikatory CognitiveSubstrate / FormalAnchoring / ExecutabilitySense, SelfReferenceWitness z FixpointClass. Każda wartość, którą cog może umieścić pod declarations: ShapeDeclarations { ... }."
 slug: "/pl/docs/architecture-types/primitives/cve"
 locale: "pl"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "8b5f0c676236ff6e"
+canonicalSha256: "3b0ef8b345b9697b"
 ---
 
 # CVE — prymitywy Konstruktywne / Weryfikowalne / Wykonywalne {#cve-constructive-verifiable-executable-primitives}

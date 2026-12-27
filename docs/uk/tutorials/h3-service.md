@@ -4,7 +4,7 @@ title: Створіть верифікований сервіс HTTP/3
 description: Наскрізний посібник — налаштування сертифіката TLS 1.3, прив'язка QUIC-сервера, обробка запитів, потокова передача та спостережуваність — на чистому стеку Verum Weft і HTTP/3.
 locale: "uk"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "5e180f12de141df9"
+canonicalSha256: "d56a3b2f15c8f805"
 slug: "/uk/docs/tutorials/h3-service"
 ---
 
@@ -204,7 +204,7 @@ async fn handle_subscribe(body: List<Byte>) -> H3Response {
 
 ## 6. Потокові відповіді {#6-streaming-responses}
 
-:::caution{title="Буферизований `H3Handler.serve` проти потокового `H3StreamingResponse`"}
+:::caution{title="Буферизований H3Handler.serve проти потокового H3StreamingResponse"}
 `H3Handler.serve` повертає буферизовану `H3Response`, яка володіє повним
 тілом відповіді у вигляді `List<Byte>`. Довгоживучі або фрагментовані тіла —
 наприклад Server-Sent Events або великі завантаження — використовують

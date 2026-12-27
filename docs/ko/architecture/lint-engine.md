@@ -1,7 +1,7 @@
 ---
 sidebar_position: 19
 title: "린트 엔진"
-description: "`verum lint`가 파싱 오류 허용 텍스트 스캔 엔진과 `verum_fast_parser` AST 패스 엔진을 선언적 사용자 정의 규칙 및 파일별 다이제스트 캐싱과 결합하는 방식입니다."
+description: "verum lint가 파싱 오류 허용 텍스트 스캔 엔진과 verum_fast_parser AST 패스 엔진을 선언적 사용자 정의 규칙 및 파일별 다이제스트 캐싱과 결합하는 방식입니다."
 locale: "ko"
 canonicalId: "architecture/lint-engine"
 canonicalSha256: "21d6871e8d56f0dd"

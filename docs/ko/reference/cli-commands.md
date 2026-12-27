@@ -4,7 +4,7 @@ title: CLI 명령어
 description: "Verum 문서: CLI 명령어."
 locale: "ko"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/ko/docs/reference/cli-commands"
 ---
 
@@ -1047,7 +1047,7 @@ verum completions fish  > ~/.config/fish/completions/verum.fish
 `test`, `bench`, `fmt`, `lint`, `doc`, `repl`, `dap`, `lsp`,
 `config show`, `config validate`)는 동일한 언어 기능 재정의 옵션 집합을 지원합니다:
 
-:::caution{title="`verum verify`는 해당하지 않습니다"}
+:::caution{title="verum verify는 해당하지 않습니다"}
 `verum verify`는 컴파일 기능 재정의 플래그를 받지 않습니다 —
 `verum verify --tier interpret file.vr`은 `error: unexpected argument '--tier' found`와 함께 종료됩니다.
 대신 자체 검증 축(`--mode`, `--solver`, `--timeout`, `--budget`)을 사용합니다.

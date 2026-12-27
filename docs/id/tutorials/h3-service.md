@@ -4,7 +4,7 @@ title: Membangun layanan HTTP/3 terverifikasi
 description: "Panduan menyeluruh — penyiapan sertifikat TLS 1.3, pengikatan server QUIC, penanganan permintaan, streaming, dan observabilitas — di atas tumpukan Weft dan HTTP/3 Verum murni."
 locale: "id"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "5e180f12de141df9"
+canonicalSha256: "d56a3b2f15c8f805"
 slug: "/id/docs/tutorials/h3-service"
 ---
 
@@ -201,7 +201,7 @@ async fn handle_subscribe(body: List<Byte>) -> H3Response {
 
 ## 6. Respons streaming {#6-streaming-responses}
 
-:::caution{title="`H3Handler.serve` berpenyangga vs `H3StreamingResponse` streaming"}
+:::caution{title="H3Handler.serve berpenyangga vs H3StreamingResponse streaming"}
 `H3Handler.serve` mengembalikan `H3Response` berpenyangga yang memiliki
 seluruh badannya sebagai `List<Byte>`. Badan yang berumur panjang atau
 terpecah dalam potongan (*chunked*) — seperti *Server-Sent Events* atau

@@ -10,10 +10,10 @@ status_defects:
   - area: "caractères"
     summary: "Deux sondes sont conservées pour une comparaison ASCII insensible à la casse et pour une classification de catégorie générale."
   - area: "numérique"
-    summary: "`decimal` est le module le plus fragile de l’arborescence — la négation sur un récepteur entier ne se dispatche pas, et les échecs en aval en découlent. `bigint` est complet."
+    summary: "decimal est le module le plus fragile de l’arborescence — la négation sur un récepteur entier ne se dispatche pas, et les échecs en aval en découlent. bigint est complet."
 locale: "fr"
 canonicalId: "stdlib/text"
-canonicalSha256: "1a3f413f49cb0055"
+canonicalSha256: "7869f8849c9e2082"
 slug: "/fr/docs/stdlib/text"
 ---
 
@@ -183,7 +183,7 @@ s.to_chars()     -> List<Char>     // raccourci de collecte en liste, MATÉRIALI
 
 La liste contient un élément par valeur scalaire Unicode, dans l’ordre source. Par exemple, `"Aλ🙂".to_chars()` donne `['A', 'λ', '🙂']`. Un texte vide produit une liste vide.
 
-:::danger{title="`matches` et `match_indices` renvoient VIDE au Niveau 0"}
+:::danger{title="matches et match_indices renvoient VIDE au Niveau 0"}
 Vérifié, et il s’agit d’une réponse erronée plutôt que d’un plantage :
 
 ```verum

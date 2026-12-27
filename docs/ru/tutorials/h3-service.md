@@ -4,7 +4,7 @@ title: Создание верифицированного HTTP/3-сервиса
 description: Полное пошаговое руководство — настройка сертификата TLS 1.3, привязка QUIC-сервера, обработка запросов, потоковая передача и наблюдаемость — на чистом Verum-стеке Weft и HTTP/3.
 locale: "ru"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "5e180f12de141df9"
+canonicalSha256: "d56a3b2f15c8f805"
 slug: "/ru/docs/tutorials/h3-service"
 ---
 

@@ -4,7 +4,7 @@ title: 전술 카탈로그
 description: 모든 내장 전술 — 시그니처, 의미론, 상황별 선택 기준.
 locale: "ko"
 canonicalId: "reference/tactics"
-canonicalSha256: "5fca2f0e95bb888b"
+canonicalSha256: "b6cfb21008c3e11c"
 slug: "/ko/docs/reference/tactics"
 ---
 
@@ -346,7 +346,7 @@ theorem nonnegative_double(n: Int) requires n >= 0 : n * 2 >= 0
 
 ## 사용자 정의 전술 {#user-defined-tactics}
 
-:::caution{title="`tactic` 본문은 파싱되지만 검사되지 않습니다"}
+:::caution{title="tactic 본문은 파싱되지만 검사되지 않습니다"}
 
 이름 해석과 타입 검사는 `tactic` 본문 내부로 진입하지 않습니다. 동일한 두 줄이 `fn` 내부에서는 거부되고 `tactic` 내부에서는 허용됩니다:
 
@@ -432,7 +432,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle`은 등록된 메타 함수가 아닙니다"}
+:::warning{title="@llm_oracle은 등록된 메타 함수가 아닙니다"}
 
 `@llm_oracle`은 `verum_ast::meta_fn::REGISTRY`에 등록되어 있지 않습니다. 일반 표현식 위치에서 알 수 없는 `@name(...)`을 호출하면 `error<E0410>: unknown meta-function` 오류로 거부됩니다. (`TacticProp`을 사용하는 `core/math/tactics.vr` 같은) `tactic` 본문 내부에서는 본문이 타입 검사 없이 파싱됩니다. 위 블록은 오라클 전술의 의도된 형태로만 읽으시기 바라며, 아래의 매개변수 카인드 표에는 영향을 주지 않습니다.
 :::

@@ -1,9 +1,9 @@
 ---
 title: "シェイプ安全な依存型付き配列"
-description: "コンパイル時の次元チェックを備えた固定次元ベクトル・行列と、実行時シェイプの `DynTensor<T>` の使い分け。"
+description: "コンパイル時の次元チェックを備えた固定次元ベクトル・行列と、実行時シェイプの DynTensor<T> の使い分け。"
 locale: "ja"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/ja/docs/cookbook/shape-safe"
 ---
 

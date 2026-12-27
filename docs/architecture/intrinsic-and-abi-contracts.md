@@ -188,7 +188,7 @@ Because syntax alone does not uniquely determine the VBC opcode emitted for a bo
 | `&mut self.items[i]` (writable) | `CbgrExtended::RefListElement` (`0x0B`, access `2`) | Checked writable element reference | Storage **ADDRESS** + physical element width |
 | `unsafe { &*p.offset(i) }` | `MemExtended::DerefValue` (`0x1E`) | Pre-loaded element **VALUE** | Storage **ADDRESS** |
 
-:::note{title="Why `DerefValue` Differs Across Tiers"}
+:::note{title="Why DerefValue Differs Across Tiers"}
 `DerefValue` (`0x1E`) states that an immutable raw pointer addresses a single Verum `Value` slot (not an inline C-layout record array). At Tier 0, generic `Deref` cannot distinguish an integer-tagged address from an integer value, so `DerefValue` performs the load at the producer. At Tier 1, `Deref` already loads through a raw address, so `DerefValue` preserves the address and avoids a double dereference. Mutable borrows (`&mut *p`) always keep their address in both tiers so writes reach the backing storage.
 :::
 
@@ -378,7 +378,7 @@ Reading byte `0` on macOS returns `sin_len` (`16`), not `AF_INET`; platform-gate
 
 Every per-platform decision in LLVM IR emission — syscall numbers, `sockaddr` layouts, socket-option constants, `errno` accessors, futex primitives, and pointer-plausibility heap floors — **must inspect the LLVM module's target triple**, never host Rust `#[cfg(target_os = "...")]` or `#[cfg(target_arch = "...")]` gates.
 
-:::warning{title="Host `#[cfg]` Gates Break Cross-Compilation"}
+:::warning{title="Host #[cfg] Gates Break Cross-Compilation"}
 Host `#[cfg(target_os = "...")]` binds when `verum_codegen` itself is compiled, not when a user's program is lowered. A macOS compiler targeting Linux aarch64 would emit Darwin `libSystem` calls and Darwin `CLOCK_MONOTONIC` constants instead of Linux `svc #0` syscalls (`SYS_clock_gettime = 113` on aarch64 vs. `228` on x86_64); a Linux compiler targeting Darwin would emit raw Linux kernel traps into a Mach-O binary.
 :::
 

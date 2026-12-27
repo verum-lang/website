@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Cincin 5 (domain). core-tests/security/permission masih berstatus unverified dalam inventaris kesesuaian; pembatasan kapabilitas tingkat nilai dan anotasi klasifikasi kompilator beroperasi sebagai mekanisme yang terpisah."
 locale: "id"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "cad665e55b745d3b"
+canonicalSha256: "87a21787733288f8"
 slug: "/id/docs/stdlib/security/capabilities"
 ---
 
@@ -25,7 +25,7 @@ yang keliru pada anotasi yang tidak didukung:
 | **Tag klasifikasi waktu eksekusi** | `core.security.labels` | Membawa nilai `Label` waktu eksekusi dan perbandingan eksplisit `flows_to` / `join` |
 | **Anotasi klasifikasi kompilator** | `@classification`, `@declassify` | Pemeriksaan deklarasi statis dan batas konteks di bawah `mls_level` yang dinaikkan; terpisah dari label waktu eksekusi |
 
-:::warning{title="Tidak ada modul `core.security.capabilities` atau kontrak `@cap(...)`"}
+:::warning{title="Tidak ada modul core.security.capabilities atau kontrak @cap(...)"}
 `core.security.capabilities` **bukan** modul pustaka standar, dan
 `@cap(...)` **bukan** atribut otorisasi bawaan. Atribut yang tidak dikenali
 dapat terkompilasi dengan peringatan tanpa menegakkan kebijakan apa pun.

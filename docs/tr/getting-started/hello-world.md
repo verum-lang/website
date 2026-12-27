@@ -4,7 +4,7 @@ title: "Merhaba, Dünya"
 description: "İlk Verum programınız — klasik çıktı yazdırma, bir iyileştirme türü ve iş başında SMT."
 locale: "tr"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "21840992d10967d3"
+canonicalSha256: "86a1de45c5f2172e"
 slug: "/tr/docs/getting-started/hello-world"
 ---
 
@@ -293,7 +293,7 @@ başlıktaki `tier=aot` bunu gösterir — bu nedenle ilk çalıştırma her tes
 bir AOT derleme maliyeti öder. Süreler burada o derleme ve makineniz tarafından
 belirlendiği için atlanmıştır.
 
-:::note{title="İkinci testte neden `let result: Text` kullanıldı"}
+:::note{title="İkinci testte neden let result: Text kullanıldı"}
 
 `greet`, `Text` türünün bir iyileştirmesi olan `Greeting` döndürür. Bu değer
 üzerinde `.contains` çağırmak AOT yöntem dağıtımından geçer; bu da şu anda

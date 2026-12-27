@@ -4,7 +4,7 @@ title: 建置具型別的 CLI 工具
 description: 解析命令列引數、讀取檔案、格式化輸出，並加入測試與基準測試。
 locale: "zh-tw"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/zh-tw/docs/tutorials/cli-tool"
 ---
 
@@ -152,7 +152,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. 主程式 {#5-main}
 
-:::note{title="`env.args()` 需要掛載 `core.base.env`"}
+:::note{title="env.args() 需要掛載 core.base.env"}
 `core.base.env` 宣告了 `args() -> List<Text>`，這是讀取命令列引數的標準方式。若未加上 `mount core.base.env;`，單獨寫 `env` 會解析為前導套件（prelude）中可見的 `core/meta/contexts.vr` 內的 `fn env(key: Text) -> Maybe<Text>`，進而對該函式產生型別錯誤，而非未定義名稱的診斷訊息。參閱[CLI 工具實戰指南](/zh-tw/docs/cookbook/cli-tool)。
 :::
 

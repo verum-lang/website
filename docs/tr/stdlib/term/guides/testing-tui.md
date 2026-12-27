@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: TUI uygulamalarını test etme
-description: "`update` için birim testleri, `view` için anlık görüntü testleri ve sanal terminal ile entegrasyon testleri."
+description: "update için birim testleri, view için anlık görüntü testleri ve sanal terminal ile entegrasyon testleri."
 locale: "tr"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/tr/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "core.term modellerini ve Buffer anlık görüntülerini test etme kılavuzu; core-tests/term/app/command stable ve core-tests/term/app/accessibility complete durumdadır, Layer 3 işleme ve tam uygulama döngüsü paketleri ise INVENTORY.md'de doğrulanmamış durumdadır."

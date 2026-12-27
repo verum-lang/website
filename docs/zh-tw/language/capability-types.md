@@ -1,10 +1,10 @@
 ---
 sidebar_position: 28
 title: 權能型別
-description: "透過 `T with [Read, Write, ...]` 實現型別安全的權能衰減。"
+description: "透過 T with [Read, Write, ...] 實現型別安全的權能衰減。"
 locale: "zh-tw"
 canonicalId: "language/capability-types"
-canonicalSha256: "4c7abcda4320fb10"
+canonicalSha256: "2b500defdef6e36b"
 slug: "/zh-tw/docs/language/capability-types"
 ---
 

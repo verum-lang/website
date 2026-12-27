@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: 多阶段引用模板
-description: "Verum 中的 N 级多阶段元编程——`meta(N)`、`quote(M)`、跨阶段 `lift`、`$(stage N){ ... }` 与 `$$` 转义。"
+description: "Verum 中的 N 级多阶段元编程——meta(N)、quote(M)、跨阶段 lift、$(stage N){ ... } 与 $$ 转义。"
 locale: "zh"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/zh/docs/language/meta/staging"
 ---
 

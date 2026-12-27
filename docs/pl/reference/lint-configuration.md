@@ -4,7 +4,7 @@ title: Konfiguracja lintera
 description: "Dokumentacja Verum: Konfiguracja lintera."
 locale: "pl"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "0093222e327d0ad4"
+canonicalSha256: "574fc8375c19eaf0"
 slug: "/pl/docs/reference/lint-configuration"
 ---
 
@@ -254,7 +254,7 @@ disallow_post_hoc_refinement      = false
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
 
-:::note{title="Przyszłościowy status atrybutu `@cap(...)`"}
+:::note{title="Przyszłościowy status atrybutu @cap(...)"}
 Poniższe klucze schematu `[lint.capability_policy]` są parsowane w `verum.toml`,
 jednak `@cap(...)` nie jest jeszcze zarejestrowany w walidatorze atrybutów
 kompilatora (użycie `@cap(...)` obecnie emituje `W0400`; zobacz

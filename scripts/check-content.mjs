@@ -13,9 +13,24 @@ const privatePath = /(?:\/Users\/(?!me\b|alice\b|user\b)|file:\/\/\/Users\/|inte
  */
 function checkMarkdown(source) {
   const titles = [];
+  const rawBackticks = [];
   const paths = [];
   let fence;
-  for (const [index, line] of source.split(/\r?\n/).entries()) {
+  let inFrontmatter = false;
+  const lines = source.split(/\r?\n/);
+  for (const [index, line] of lines.entries()) {
+    if (index === 0 && line === '---') {
+      inFrontmatter = true;
+      continue;
+    }
+    if (inFrontmatter) {
+      if (line === '---') {
+        inFrontmatter = false;
+      } else if (/`/.test(line)) {
+        rawBackticks.push(index + 1);
+      }
+      continue;
+    }
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (marker) {
       if (!fence) fence = marker[1];
@@ -28,13 +43,17 @@ function checkMarkdown(source) {
     if (!header || /^[a-z-]/i.test(header[2])) continue;
     if (header[1] === 'important' || (header[2].trim() && !/^\{.*\}\s*$/.test(header[2]))) {
       titles.push(index + 1);
+    } else if (/title="[^"]*`/.test(header[2])) {
+      rawBackticks.push(index + 1);
     }
   }
-  return { titles, paths };
+  return { titles, rawBackticks, paths };
 }
 
 assert.deepEqual(checkMarkdown(':::tip Bare title\n:::important{title="Boundary"}').titles, [1, 2]);
 assert.deepEqual(checkMarkdown(':::note\n:::tip{title="Supported"}\n```markdown\n:::tip Example source\n```').titles, []);
+assert.deepEqual(checkMarkdown('---\ndescription: "Uses `foo`"\n---\n:::note{title="Uses `bar`"}\n').rawBackticks, [2, 4]);
+assert.deepEqual(checkMarkdown('---\ndescription: "Uses foo"\n---\n:::note{title="Uses bar"}\nBody `code` ok.\n').rawBackticks, []);
 
 const failures = [];
 let count = 0;
@@ -53,9 +72,12 @@ function walk(dir) {
     count++;
     const original = readFileSync(file, 'utf8');
     if (document) {
-      const { titles, paths } = checkMarkdown(original);
+      const { titles, rawBackticks, paths } = checkMarkdown(original);
       for (const line of titles) {
         failures.push(`${relative(root, file)}:${line}: unsupported admonition header; use a Lumen kind and {title="..."}`);
+      }
+      for (const line of rawBackticks) {
+        failures.push(`${relative(root, file)}:${line}: literal backtick in plain-text frontmatter or admonition title attribute`);
       }
       for (const line of paths) {
         failures.push(`${relative(root, file)}:${line}: local-only or non-public path in public content`);

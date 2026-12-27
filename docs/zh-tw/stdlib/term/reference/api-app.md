@@ -6,7 +6,7 @@ status: partial
 status_detail: "在直譯器下，core-tests/term/app/accessibility 為 complete 且 core-tests/term/app/command 為 stable；core-tests/term/app/prompt 與完整事件迴圈在 INVENTORY.md 中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "d46a46870f1f4ab3"
+canonicalSha256: "adc7b442b7a502e7"
 slug: "/zh-tw/docs/stdlib/term/reference/api-app"
 ---
 
@@ -90,7 +90,7 @@ public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
 public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
 
-:::note{title="`core.term.app` 中的訂閱建構子別名"}
+:::note{title="core.term.app 中的訂閱建構子別名"}
 `core.term.app.subscription` 定義了 `none`、`from_stream` 與 `batch`。傘狀模組 `core.term.app` 將其重新匯出為 **`sub_none`**、**`sub_from_stream`** 與 **`sub_batch`**，使其不會與 `core.term.app.command.{none, batch}` 發生名稱衝突。
 :::
 

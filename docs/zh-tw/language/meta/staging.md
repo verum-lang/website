@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "多階段引述"
-description: "Verum 中的 N 層階段化元程式設計——`meta(N)`、`quote(M)`、跨階段 `lift`、`$(stage N){ ... }` 與 `$$` 跳脫。"
+description: "Verum 中的 N 層階段化元程式設計——meta(N)、quote(M)、跨階段 lift、$(stage N){ ... } 與 $$ 跳脫。"
 locale: "zh-tw"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/zh-tw/docs/language/meta/staging"
 ---
 

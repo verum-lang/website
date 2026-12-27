@@ -4,7 +4,7 @@ title: Testowanie własnościowe
 description: "Dokumentacja Verum: Testowanie własnościowe."
 locale: "pl"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/pl/docs/tooling/property-testing"
 ---
 
@@ -19,7 +19,7 @@ niepowodzenia. Bez zewnętrznych pakietów. Bez szablonowego kodu
 generatorów: `Int{ it > 0 && it <= 100 }` jest automatycznie generowany
 w zadanych granicach.
 
-:::tip{title="Wszystkie fragmenty na tej stronie przechodzą `verum check`"}
+:::tip{title="Wszystkie fragmenty na tej stronie przechodzą verum check"}
 Przykłady na tej stronie używają atrybutów, generatorów i asercji
 obsługiwanych przez `verum check` oraz `verum test` (`@property`,
 `@property(runs = N, seed = 0x…)`, wbudowanych generatorów, ograniczeń

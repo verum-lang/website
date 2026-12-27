@@ -4,7 +4,7 @@ title: "Вирази включення"
 description: "Вирази включення для списків, потоків, відображень, множин і генераторів з уніфікованим синтаксисом клауз."
 locale: "uk"
 canonicalId: "language/comprehensions"
-canonicalSha256: "94268bbabc1fcb68"
+canonicalSha256: "ff4f11f56e9bda46"
 slug: "/uk/docs/language/comprehensions"
 ---
 
@@ -76,7 +76,7 @@ let cartesian = [(a, b)
 let primes = stream[n for n in 2..100 if is_prime(n)];
 ```
 
-:::caution{title="Поточні обмеження потокових включень `stream[...]`"}
+:::caution{title="Поточні обмеження потокових включень stream[...]"}
 У поточному перевірнику типів потокове включення `stream[...]` має узагальнений тип `Stream<T>`, для якого безпосередньо ще не підключені комбінатори `StreamExt` (`take`, `collect`, `next`, …) та реалізація `Iterator`:
 
 - Виклик `.collect()`, `.take()` або `.next()` на значенні `stream[...]` відхиляється з помилкою `error<E400>: no method named ... found for type 'Stream<Int>'`.
@@ -133,7 +133,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="Клауза `let` має бути неспростовною — вона не фільтрує"}
+:::caution{title="Клауза let має бути неспростовною — вона не фільтрує"}
 
 Клауза `let` у виразі включення зв'язується один раз для кожного рядка й має
 завжди збігатися. Запис спростовного кваліфікованого патерна варіанта на кшталт
@@ -186,7 +186,7 @@ fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
 let g = gen{ i * i for i in 0..5 };
 ```
 
-:::caution{title="Поточне обмеження виразів `gen{...}`"}
+:::caution{title="Поточне обмеження виразів gen{...}"}
 Хоча `core.async.generator.Generator<T>` реалізує `Iterator`, узагальнений тип
 `Generator<T>`, виведений для виразу `gen{...}`, поки що не підключає
 диспетчеризацію методів `Iterator` у перевірнику типів: виклик `.collect()` або

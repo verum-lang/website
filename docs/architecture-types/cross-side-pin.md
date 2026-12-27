@@ -1,7 +1,7 @@
 ---
 sidebar_position: 92
 title: "Cross-side alignment — kernel ↔ Verum pin tests"
-description: "How the Verum-side `core.architecture.*` declarations stay aligned with the Rust-side `verum_kernel::arch*` enums, structs, and helpers. Pin discipline, drift detection, and the full bidirectional inventory."
+description: "How the Verum-side core.architecture.* declarations stay aligned with the Rust-side verum_kernel::arch* enums, structs, and helpers. Pin discipline, drift detection, and the full bidirectional inventory."
 slug: /docs/architecture-types/cross-side-pin
 ---
 

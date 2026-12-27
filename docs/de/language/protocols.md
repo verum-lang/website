@@ -4,7 +4,7 @@ title: Protokolle
 description: "Verum-Dokumentation: Protokolle."
 locale: "de"
 canonicalId: "language/protocols"
-canonicalSha256: "9232ebaa10c64b21"
+canonicalSha256: "e7df569a2cd87a47"
 slug: "/de/docs/language/protocols"
 ---
 
@@ -48,7 +48,7 @@ type Iterator is protocol {
 - `Self` bezeichnet den implementierenden Typ; `Self.Item` seinen
   assoziierten Typ.
 
-:::warning{title="`protocol P { ... }` allein entspricht nicht der Grammatik"}
+:::warning{title="protocol P { ... } allein entspricht nicht der Grammatik"}
 
 Die Grammatik erreicht `protocol` nur über eine Typdefinition, sodass
 `type P is protocol { ... };` die kanonische Sprachoberfläche darstellt.

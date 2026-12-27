@@ -1,7 +1,7 @@
 ---
 sidebar_position: 18
 title: Attributes
-description: "Compile-time `@name` annotations in Verum: derives, memory layout, verification, FFI, optimisation, tests, and conditional compilation."
+description: "Compile-time @name annotations in Verum: derives, memory layout, verification, FFI, optimisation, tests, and conditional compilation."
 ---
 
 # Attributes

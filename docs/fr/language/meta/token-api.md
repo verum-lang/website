@@ -1,10 +1,10 @@
 ---
 sidebar_position: 6
 title: "API de flux de tokens"
-description: "Les types `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag` et `core.meta.reflection` fournis dans la bibliothèque standard de Verum."
+description: "Les types TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag et core.meta.reflection fournis dans la bibliothèque standard de Verum."
 locale: "fr"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "74d024cdb369d5e3"
+canonicalSha256: "2f518dc2cca89e71"
 slug: "/fr/docs/language/meta/token-api"
 ---
 

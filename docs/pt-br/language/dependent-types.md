@@ -4,7 +4,7 @@ title: Tipos Dependentes
 description: "Documentação do Verum: Tipos Dependentes."
 locale: "pt-br"
 canonicalId: "language/dependent-types"
-canonicalSha256: "093fa3fb48e8283a"
+canonicalSha256: "50ab08d944b069a3"
 slug: "/pt-br/docs/language/dependent-types"
 ---
 
@@ -130,7 +130,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="Não existe sintaxe de superfície explícita para `Pi`"}
+:::caution{title="Não existe sintaxe de superfície explícita para Pi"}
 `Π` é o nome do núcleo para o tipo de função dependente, não
 algo que você escreve. `type ReplicateOf<T> is Pi (n: Int) . [T; n];`
 é um erro de análise sintática — o parser para no `.`. Escreva a própria função

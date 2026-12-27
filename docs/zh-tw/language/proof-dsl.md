@@ -4,7 +4,7 @@ title: "證明 DSL"
 description: "Verum 中的定理、引理、策略（tactic）與計算式證明。"
 locale: "zh-tw"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9622a75fcf4a809a"
+canonicalSha256: "32c2b6006b16ec6a"
 slug: "/zh-tw/docs/language/proof-dsl"
 ---
 
@@ -14,7 +14,7 @@ Verum 的證明 DSL 是超越精化型別與 `ensures` 子句的語言層級形�
 
 本頁記錄 `theorem`、`lemma`、`axiom`、`corollary`、`tactic`、`calc` 與結構化證明（`have`/`show`）的語法與語意。完整的策略目錄請參閱 **[reference/tactics](/zh-tw/docs/reference/tactics)**；引擎如何選擇後端請參閱 **[verification/smt-routing](/zh-tw/docs/verification/smt-routing)**。
 
-:::caution{title="`tactic` 主體僅會被解析，不會經過檢查"}
+:::caution{title="tactic 主體僅會被解析，不會經過檢查"}
 
 名稱解析與型別檢查不會進入 `tactic` 主體。以下同樣的兩行程式碼在 `fn` 內會被拒絕，在 `tactic` 內則會被接受：
 
@@ -181,7 +181,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` 並非已註冊的編譯器元函式"}
+:::warning{title="@llm_oracle 並非已註冊的編譯器元函式"}
 
 在運算式位置中的每個 `@name(...)` 都會在型別推論前，針對單一的 `verum_ast::meta_fn::REGISTRY` 權威註冊表進行檢查。由於 `@llm_oracle` 既非已註冊的編譯器元函式，也非作用域內的 `meta` 宣告，在受檢查的程式碼中呼叫它會直接遭到拒絕，並發出
 

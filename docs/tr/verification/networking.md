@@ -4,7 +4,7 @@ title: "İyileştirme türleriyle ağ programlama — V1–V10"
 description: "warp TLS 1.3 + QUIC + X.509 yığınının on doğrulama yükümlülüğünü SMT katmanı aracılığıyla nasıl çözdüğü."
 locale: "tr"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/tr/docs/verification/networking"
 ---
 

@@ -4,7 +4,7 @@ title: 属性测试
 description: "Verum 文档：属性测试。"
 locale: "zh"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/zh/docs/tooling/property-testing"
 ---
 
@@ -12,7 +12,7 @@ slug: "/zh/docs/tooling/property-testing"
 
 Verum 原生提供一流的基于属性的测试（property-based testing）能力。只需用 `@property` 标注函数并为其提供带类型的参数，测试框架就会向其输入随机数据——默认 256 次（`[test].proptest_cases = 256`）——并在失败时自动执行集成收缩（integrated shrinking）。无需外部 crate，也无需编写 `Arbitrary` 样板代码。精化类型本身即可兼作生成器规格：`Int{ it > 0 && it <= 100 }` 会自动在界内生成值。
 
-:::tip{title="本页中的所有代码片段均可通过 `verum check`"}
+:::tip{title="本页中的所有代码片段均可通过 verum check"}
 本页示例使用的是 `verum check` 与 `verum test` 支持的属性、生成器和断言（`@property`、`@property(runs = N, seed = 0x…)`、内置生成器、精化类型驱动的 `Int{…}` 边界，以及 `core.base.panic` 中的断言）。将其中任意示例复制到 `tests/*.vr` 即可直接运行。
 :::
 

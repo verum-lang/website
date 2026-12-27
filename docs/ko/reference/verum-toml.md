@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 문서: Verum.toml."
 locale: "ko"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/ko/docs/reference/verum-toml"
 ---
 
@@ -118,7 +118,7 @@ codegen_units     = 16               # 향후 지원 예정
 panic             = "unwind"         # 향후 지원 예정 (unwind | abort)
 ```
 
-:::note{title="활성 `[build]` 필드와 향후 지원 예정 `[build]` 필드"}
+:::note{title="활성 [build] 필드와 향후 지원 예정 [build] 필드"}
 `[build]` 아래에서 빌드 파이프라인에 실제로 연결된 필드는 `windows_subsystem`과 `strict_codegen`뿐입니다. 나머지 필드(`target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`)는 매니페스트 로더가 파싱 및 검증하여 기본값이 아닌 값으로 설정되면 디버그 진단을 내보내지만, 아직 코드 생성에는 영향을 미치지 않습니다. 실제 제어에는 `[llvm].target_triple` / `--target`, `[profile.<dev|release>].opt_level` / `--release`, `[linker].lto` / `--lto`를 사용하십시오.
 :::
 
@@ -218,7 +218,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="향후 지원 예정 `[verify]` 필드"}
+:::note{title="향후 지원 예정 [verify] 필드"}
 `[verify.modules."<path>"]`와 `[verify].fail_on_divergence`는 매니페스트 로더에서 파싱 및 검증되며(설정 시 디버그 트레이스 출력), 아직 검증 디스패치 파이프라인에는 연결되어 있지 않습니다. `[verify.profiles.<name>]`의 이름 지정 프로파일, `default_strategy`, `solver_timeout_ms`, `enable_telemetry`, `persist_stats`, 그리고 `[verify.solver.*]`는 활성화되어 있습니다.
 :::
 
@@ -579,7 +579,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # 아직 연결되지 않음
 linker  = "clang"                               # 아직 연결되지 않음
 ```
 
-:::warning{title="향후 지원 예정 섹션: `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`"}
+:::warning{title="향후 지원 예정 섹션: [optimization], [lto], [pgo], [cross_compile]"}
 매니페스트 로더는 `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`을 파싱하고 검증하지만(기본값이 아닌 값이 있을 때 진단 로그를 남김), 이 네 섹션 중 어느 것도 현재 빌드나 링커 파이프라인으로 전달되지 않습니다. 대신 아래의 활성 제어를 사용하십시오:
 
 - **타겟 트리플 / 크로스 컴파일:** `[llvm].target_triple` 또는 `--target <TRIPLE>`([설치 → Verum 프로그램 크로스 컴파일](/ko/docs/getting-started/installation#cross-compiling-verum-programs) 참조).

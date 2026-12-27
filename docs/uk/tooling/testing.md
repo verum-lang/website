@@ -4,7 +4,7 @@ title: Тестування
 description: "Документація Verum: тестування."
 locale: "uk"
 canonicalId: "tooling/testing"
-canonicalSha256: "1717ae3029882166"
+canonicalSha256: "9aef045ed74492c2"
 slug: "/uk/docs/tooling/testing"
 ---
 
@@ -237,7 +237,7 @@ assert_contains(&list, &needle);                  // належність
 повідомлення; запускач зчитує отриманий `InterpreterError.Panic` або код
 виходу процесу 1 і класифікує тест як провалений.
 
-:::caution{title="Використовуйте `catch_unwind` для перевірки очікуваних панік"}
+:::caution{title="Використовуйте catch_unwind для перевірки очікуваних панік"}
 У тестах, які очікують паніку, викликайте `catch_unwind` безпосередньо замість
 `assert_panics`:
 

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 18
 title: Атрибути
-description: "Анотації часу компіляції `@name` у Verum: виведення реалізацій, розмітка пам'яті, верифікація, FFI, оптимізація, тестування й умовна компіляція."
+description: "Анотації часу компіляції @name у Verum: виведення реалізацій, розмітка пам'яті, верифікація, FFI, оптимізація, тестування й умовна компіляція."
 locale: "uk"
 canonicalId: "language/attributes"
-canonicalSha256: "09442f5a6bb944e1"
+canonicalSha256: "ffc3615fe14f30cd"
 slug: "/uk/docs/language/attributes"
 ---
 

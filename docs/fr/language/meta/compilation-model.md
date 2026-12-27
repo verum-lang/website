@@ -4,7 +4,7 @@ title: Modèle de compilation
 description: Comment le compilateur Verum ordonnance la métaprogrammation — architecture multipasse, bac à sable méta, garanties de déterminisme et limites de ressources.
 locale: "fr"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "a2260fa7e1f708ca"
+canonicalSha256: "4a66c9ff317bd2b2"
 slug: "/fr/docs/language/meta/compilation-model"
 ---
 
@@ -37,7 +37,7 @@ Les fichiers source du cog sont analysés en arbres syntaxiques abstraits (AST),
 3. `MetaLinter` analyse les fonctions méta à la recherche de motifs non sûrs (`@safe`/`@unsafe`).
 4. Les épissures de citation (`quote`) sont expansées sous le contrôle du système d’hygiène, suivies d’une vérification d’hygiène post-épissure pour détecter toute capture accidentelle.
 
-:::note{title="Pipeline CLI par défaut vs `MacroExpansionPhase`"}
+:::note{title="Pipeline CLI par défaut vs MacroExpansionPhase"}
 
 Le pipeline CLI par défaut `CompilationPipeline` (`verum check`, `verum run`, `verum build`) n’invoque pas `LiteralRegistry::parse_literal` sur les littéraux étiquetés : `verum_fast_parser` vérifie la structure de base pour `json#` et `sh#`, `verum_types` attribue les types nominaux des étiquettes et `verum_vbc` abaisse directement `sh#` vers `ShellCommand.new(...)`. Consultez **[Littéraux étiquetés](/fr/docs/language/tagged-literals)** et **[Gestionnaires de littéraux](./literal-handlers)** pour connaître la frontière exacte du pipeline.
 

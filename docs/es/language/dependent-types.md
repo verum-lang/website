@@ -4,7 +4,7 @@ title: Tipos dependientes
 description: "Documentación de Verum: Tipos dependientes."
 locale: "es"
 canonicalId: "language/dependent-types"
-canonicalSha256: "093fa3fb48e8283a"
+canonicalSha256: "50ab08d944b069a3"
 slug: "/es/docs/language/dependent-types"
 ---
 
@@ -133,7 +133,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="No existe sintaxis superficial explícita para `Pi`"}
+:::caution{title="No existe sintaxis superficial explícita para Pi"}
 `Π` es el nombre del núcleo para el tipo de función dependiente, no algo que
 escribas directamente. `type ReplicateOf<T> is Pi (n: Int) . [T; n];` es un
 error de análisis sintáctico: el analizador se detiene en el `.`. Escribe la

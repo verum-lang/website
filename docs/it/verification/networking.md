@@ -4,7 +4,7 @@ title: "Networking con tipi di raffinamento — V1–V10"
 description: "Come lo stack warp TLS 1.3 + QUIC + X.509 soddisfa dieci obblighi di verifica tramite il livello SMT."
 locale: "it"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/it/docs/verification/networking"
 ---
 
@@ -79,7 +79,7 @@ implement AckRanges {
 }
 ```
 
-:::note{title="Sintassi quantificata `forall` rispetto alla verifica a coppie"}
+:::note{title="Sintassi quantificata forall rispetto alla verifica a coppie"}
 I quantificatori universali usano la sintassi senza prefisso `forall i in 0..n. p`
 all'interno di clausole `requires`, `ensures`, `where` sui tipi e blocchi
 `@verify(...)` (mai `@forall`). Sebbene la forma quantificata venga analizzata

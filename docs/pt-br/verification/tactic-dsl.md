@@ -4,7 +4,7 @@ title: "DSL de Táticas"
 description: "Documentação do Verum: DSL de Táticas."
 locale: "pt-br"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "1fa84ee4e1c4b2ea"
+canonicalSha256: "a35a5634bcca1431"
 slug: "/pt-br/docs/verification/tactic-dsl"
 ---
 
@@ -250,7 +250,7 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` não é uma metafunção registrada"}
+:::warning{title="@llm_oracle não é uma metafunção registrada"}
 `@llm_oracle` não está registrado em `verum_ast::meta_fn::REGISTRY`. Em posição
 de expressão comum, chamar um `@name(...)` desconhecido é recusado com
 `error<E0410>: unknown meta-function`. Dentro do corpo de um `tactic`, o corpo é

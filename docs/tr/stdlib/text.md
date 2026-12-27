@@ -10,10 +10,10 @@ status_defects:
   - area: "karakter"
     summary: "Büyük/küçük harfe duyarsız bir ASCII karşılaştırması ve bir genel kategori sınıflandırması için iki yoklama (probe) korunmaktadır."
   - area: "sayısal"
-    summary: "`decimal` ağaçtaki en zayıf modüldür — bir tam sayı alıcısı üzerindeki negasyon dağıtılmaz ve bunun ardından gelen hatalar bundan kaynaklanır. `bigint` tamdır."
+    summary: "decimal ağaçtaki en zayıf modüldür — bir tam sayı alıcısı üzerindeki negasyon dağıtılmaz ve bunun ardından gelen hatalar bundan kaynaklanır. bigint tamdır."
 locale: "tr"
 canonicalId: "stdlib/text"
-canonicalSha256: "1a3f413f49cb0055"
+canonicalSha256: "7869f8849c9e2082"
 slug: "/tr/docs/stdlib/text"
 ---
 
@@ -188,7 +188,7 @@ s.to_chars()     -> List<Char>     // listeye toplama kısayolu, SOMUTLAŞTIRILM
 
 Liste, kaynak sırasıyla her Unicode skaler değeri için bir öğe içerir. Örneğin, `"Aλ🙂".to_chars()` çağrısı `['A', 'λ', '🙂']` verir. Boş metin boş bir liste üretir.
 
-:::danger{title="Katman 0'da `matches` ve `match_indices` BOŞ yanıt veriyor"}
+:::danger{title="Katman 0'da matches ve match_indices BOŞ yanıt veriyor"}
 Denetlenmiştir ve bu bir çökmeden ziyade yanlış bir yanıttır:
 
 ```verum

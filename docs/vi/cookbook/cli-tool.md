@@ -3,7 +3,7 @@ title: "Xây dựng công cụ CLI"
 description: "Tham số dòng lệnh, lệnh con với core.cli, tệp cấu hình, chuỗi lỗi, mã thoát và con quay tiến trình."
 locale: "vi"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "5d97a5c8e582ce7a"
+canonicalSha256: "7b4ef94543f0a685"
 slug: "/vi/docs/cookbook/cli-tool"
 ---
 
@@ -16,7 +16,7 @@ tự động sinh trợ giúp và các mã thoát căn chỉnh theo `sysexits.h`
 
 ### Tối giản (`env.args` trực tiếp) {#minimal-direct-env-args}
 
-:::note{title="`env` cần có `mount` tường minh"}
+:::note{title="env cần có mount tường minh"}
 `core.base.env` khai báo `args() -> List<Text>`, và cả ba cách viết sau đều
 hoạt động:
 
@@ -248,7 +248,7 @@ Lưu ý:
 
 ### Đầu ra lỗi có màu và chuỗi lỗi {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` không trực tiếp kết xuất chuỗi ANSI"}
+:::caution{title="Style không trực tiếp kết xuất chuỗi ANSI"}
 `core.term.style.Style` mô tả các thuộc tính cho bộ đệm ô terminal
 (`core.term.render.buffer.set_style`). Nó không cung cấp phương thức để bọc
 một `Text` trong các mã thoát ANSI. Muốn ghi màu trực tiếp ra stderr thì cần

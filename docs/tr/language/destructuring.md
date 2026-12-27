@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: Yapı Bozma
-description: "`let`, atama ve parametrelerde demet, dizi, kayıt ve iç içe yapı bozma."
+description: "let, atama ve parametrelerde demet, dizi, kayıt ve iç içe yapı bozma."
 locale: "tr"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/tr/docs/language/destructuring"
 ---
 

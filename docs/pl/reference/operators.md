@@ -4,7 +4,7 @@ title: "Operatory"
 description: "Pełna tabela operatorów — pierwszeństwo, łączność, protokół przeciążania."
 locale: "pl"
 canonicalId: "reference/operators"
-canonicalSha256: "401c915f3074a7ea"
+canonicalSha256: "907d1288d617d208"
 slug: "/pl/docs/reference/operators"
 ---
 
@@ -199,7 +199,7 @@ if x is not None             { use(x); }             // negacja
 **test** wzorca; wiązania wprowadzone przez wzorzec mają zasięg na zewnątrz
 wyrażenia testującego tam, gdzie są dostępne.
 
-:::note{title="`is` nie przyjmuje strażnika, a test typu jest wzorcem"}
+:::note{title="is nie przyjmuje strażnika, a test typu jest wzorcem"}
 
 **Strażnik po wzorcu powoduje błąd parsowania.** Nie ma `is P if cond`;
 test wzorca ze strażnikiem należy zapisać jako `match` z gałęzią ze strażnikiem.

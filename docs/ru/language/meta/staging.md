@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Поэтапное цитирование
-description: 'Многоуровневое поэтапное метапрограммирование на N уровнях в Verum — `meta(N)`, `quote(M)`, межэтапный `lift`, `$(stage N){ ... }` и экранирование `$$`.'
+description: 'Многоуровневое поэтапное метапрограммирование на N уровнях в Verum — meta(N), quote(M), межэтапный lift, $(stage N){ ... } и экранирование $$.'
 locale: "ru"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/ru/docs/language/meta/staging"
 ---
 

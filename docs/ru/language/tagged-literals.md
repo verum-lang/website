@@ -4,7 +4,7 @@ title: Тегированные литералы
 description: "Литералы с доменной типизацией — sql#, json#, rx#, url#, d#, sh# и другие."
 locale: "ru"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/ru/docs/language/tagged-literals"
 ---
 
@@ -123,7 +123,7 @@ jpath#"..."    → JsonPath        // псевдоним: jsonpath#
 
 `LiteralRegistry` включает валидатор регулярных выражений времени компиляции для `rx#` и `regex#` (выполняется в `MacroExpansionPhase`). В конвейере CLI по умолчанию `rx#"..."` назначает тип `Regex` без валидации и компиляции шаблона в значение `Regex` времени выполнения — см. [Книга рецептов → Regex](/ru/docs/cookbook/regex) и [`text/regex`](/ru/docs/stdlib/text) о конструировании исполняемых шаблонов с помощью `Regex.new(...)`.
 
-:::danger{title="Номинальные типы тегов и конкретные объявления в `core/`"}
+:::danger{title="Номинальные типы тегов и конкретные объявления в core/"}
 
 Несколько типов тегов, назначаемых `verum_types`, являются символьными номинальными именами без соответствующего конкретного объявления `type` в `core/`:
 

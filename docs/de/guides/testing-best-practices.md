@@ -4,7 +4,7 @@ title: Bewährte Testpraktiken
 description: "Verum-Dokumentation: Bewährte Testpraktiken."
 locale: "de"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/de/docs/guides/testing-best-practices"
 ---
 
@@ -15,7 +15,7 @@ Testsuiten in Verum. Jede Empfehlung hier entspricht dem Test-Runner — alle in
 Beispielen gezeigten Attribute, Assertions und CLI-Flags werden von `verum test`
 und `verum bench` unterstützt.
 
-:::tip{title="Auf dem `verum`-Test-Runner aufgebaut"}
+:::tip{title="Auf dem verum-Test-Runner aufgebaut"}
 Alle unten gezeigten Assertion-Aufrufe, Attribute und CLI-Flags entsprechen der
 Runner-Implementierung in `test.rs`, `property.rs` und `bench.rs` sowie
 `core/base/panic.vr`. Kontextbasierte Mocks verwenden reguläre `provide`-Bindungen

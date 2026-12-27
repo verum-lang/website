@@ -145,7 +145,7 @@ the snapshot is stale (different arena, intervening `reset()` or
 return value rather than discarding it: a `false` result means the
 rollback did not occur.
 
-:::warning{title="`restore` is weaker than `reset`"}
+:::warning{title="restore is weaker than reset"}
 `restore` rewinds **without** bumping the generation. Raw references into
 the rolled-back span therefore become address-invalid (and freed chunks
 are unmapped) while remaining generation-**valid** for CBGR checks.

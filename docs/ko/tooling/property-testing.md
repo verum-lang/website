@@ -4,7 +4,7 @@ title: "속성 테스팅"
 description: "Verum 문서: 속성 테스팅."
 locale: "ko"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/ko/docs/tooling/property-testing"
 ---
 
@@ -18,7 +18,7 @@ Verum은 속성 기반 테스팅(property-based testing)을 일급 기능으로
 명세의 역할까지 겸하므로 `Int{ it > 0 && it <= 100 }`는 별도 설정 없이
 범위 내에서 생성됩니다.
 
-:::tip{title="이 페이지의 모든 코드 조각은 `verum check`를 통과합니다"}
+:::tip{title="이 페이지의 모든 코드 조각은 verum check를 통과합니다"}
 이 페이지의 예제는 `verum check` 및 `verum test`가 지원하는 어트리뷰트,
 생성기, 단언문(`@property`, `@property(runs = N, seed = 0x…)`,
 내장 생성기, 정제 기반 `Int{…}` 범위, `core.base.panic`의 단언문)을

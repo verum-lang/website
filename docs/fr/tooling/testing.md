@@ -4,7 +4,7 @@ title: Tests
 description: "Documentation Verum : Tests."
 locale: "fr"
 canonicalId: "tooling/testing"
-canonicalSha256: "1717ae3029882166"
+canonicalSha256: "9aef045ed74492c2"
 slug: "/fr/docs/tooling/testing"
 ---
 
@@ -244,7 +244,7 @@ Chaque assertion panique en cas d’échec avec un préfixe de message stable ;
 l’exécuteur lit l’`InterpreterError.Panic` résultant ou le code de sortie `1`
 du processus et classe le test comme échoué.
 
-:::caution{title="Utilisez `catch_unwind` pour vérifier les paniques attendues"}
+:::caution{title="Utilisez catch_unwind pour vérifier les paniques attendues"}
 Pour les tests qui attendent une panique, invoquez directement `catch_unwind`
 plutôt que d’appeler `assert_panics` :
 

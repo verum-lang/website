@@ -168,7 +168,7 @@ pattern into a runtime `Regex` value — see
 [`text/regex`](/docs/stdlib/text) for constructing executable patterns
 with `Regex.new(...)`.
 
-:::danger{title="Nominal tag types vs concrete declarations in `core/`"}
+:::danger{title="Nominal tag types vs concrete declarations in core/"}
 
 Several tag types assigned by `verum_types` are symbolic nominal names
 without a matching concrete `type` declaration in `core/`:

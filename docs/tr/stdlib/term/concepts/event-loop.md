@@ -1,10 +1,10 @@
 ---
 sidebar_position: 3
 title: Olay döngüsü
-description: "Olayların termios'tan `update`'e akışı ve async komutların gidiş-dönüş yolu."
+description: "Olayların termios'tan update'e akışı ve async komutların gidiş-dönüş yolu."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "88e482cebd73ee04"
+canonicalSha256: "bff424782abc9b14"
 slug: "/tr/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term olay döngüsüne yönelik kavramsal kılavuz; event ve app uyumluluk paketleri INVENTORY.md'de doğrulanmamış durumdadır."

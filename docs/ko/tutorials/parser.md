@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "처음부터 파서 작성하기"
-description: "`&Text` 슬라이스와 정제 타입 결과를 활용한 콤비네이터 스타일 파싱입니다."
+description: "&Text 슬라이스와 정제 타입 결과를 활용한 콤비네이터 스타일 파싱입니다."
 locale: "ko"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/ko/docs/tutorials/parser"
 ---
 

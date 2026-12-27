@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: Kowzorce i koindukcja
-description: "Nieskończone struktury danych poprzez obserwacje — `cofix`, ciała kowzorcowe i produktywność."
+description: "Nieskończone struktury danych poprzez obserwacje — cofix, ciała kowzorcowe i produktywność."
 locale: "pl"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/pl/docs/language/copatterns"
 ---
 

@@ -1,7 +1,7 @@
 ---
 sidebar_position: 9
 title: Meta Diagnostics
-description: Complete reference of meta-system error codes (`M0xx`–`M6xx`), expression-position meta-function errors (`E0410`, `E0441`–`E0446`), attribute warnings (`W0400`–`W0403`), stage warnings (`W1000`–`W1002`), and meta-linter advisories.
+description: Complete reference of meta-system error codes (M0xx–M6xx), expression-position meta-function errors (E0410, E0441–E0446), attribute warnings (W0400–W0403), stage warnings (W1000–W1002), and meta-linter advisories.
 ---
 
 # Meta subsystem diagnostics

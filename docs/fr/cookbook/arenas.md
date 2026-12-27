@@ -3,7 +3,7 @@ title: "Arènes pour arbres syntaxiques"
 description: "Allouer en masse, libérer en masse. Contourner le CBGR par objet pour les traitements liés à une requête."
 locale: "fr"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "aa915517a771911e"
+canonicalSha256: "2c51fa176c06291a"
 slug: "/fr/docs/cookbook/arenas"
 ---
 
@@ -145,7 +145,7 @@ bloc de l'instantané et restaure son pointeur linéaire et son `alloc_count`. `
 Vérifiez cette valeur de retour plutôt que de l'ignorer : un résultat `false` signifie que le
 retour en arrière n'a pas eu lieu.
 
-:::warning{title="`restore` est plus faible que `reset`"}
+:::warning{title="restore est plus faible que reset"}
 `restore` rembobine **sans** incrémenter la génération. Les références brutes pointant dans la
 plage annulée deviennent donc invalides par leur adresse (et les blocs libérés sont démappés)
 tout en restant **valides** par leur génération pour les vérifications CBGR. `reset()` est

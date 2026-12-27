@@ -4,7 +4,7 @@ title: Конфігурація лінтера
 description: "Документація Verum: конфігурація лінтера."
 locale: "uk"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "0093222e327d0ad4"
+canonicalSha256: "574fc8375c19eaf0"
 slug: "/uk/docs/reference/lint-configuration"
 ---
 
@@ -255,7 +255,7 @@ disallow_post_hoc_refinement      = false
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
 
-:::note{title="Перспективний статус атрибута `@cap(...)`"}
+:::note{title="Перспективний статус атрибута @cap(...)"}
 Наведені нижче ключі схеми `[lint.capability_policy]` розбираються у `verum.toml`,
 проте `@cap(...)` ще не зареєстрований у валідаторі атрибутів компілятора
 (використання `@cap(...)` наразі видає `W0400`; див.

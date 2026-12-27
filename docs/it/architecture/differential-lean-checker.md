@@ -1,10 +1,10 @@
 ---
 sidebar_position: 11
 title: Checker differenziale in Lean
-description: "Gate di concordanza certificato per certificato tra il kernel con base fidata di Verum e un eseguibile Lean indipendente (`verum_replay_checker`). Una batteria canonica di 24 certificati viene eseguita su entrambi; i verdetti per ciascun certificato devono coincidere. Laddove il replay tri-prover verifica la forma metateorica dell'esportazione di correttezza, questo gate verifica il kernel operativo: gli stessi giudizi di accettazione/rifiuto di una reimplementazione."
+description: "Gate di concordanza certificato per certificato tra il kernel con base fidata di Verum e un eseguibile Lean indipendente (verum_replay_checker). Una batteria canonica di 24 certificati viene eseguita su entrambi; i verdetti per ciascun certificato devono coincidere. Laddove il replay tri-prover verifica la forma metateorica dell'esportazione di correttezza, questo gate verifica il kernel operativo: gli stessi giudizi di accettazione/rifiuto di una reimplementazione."
 locale: "it"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "759fc92cde047fa1"
+canonicalSha256: "e2bbec976898df23"
 slug: "/it/docs/architecture/differential-lean-checker"
 ---
 

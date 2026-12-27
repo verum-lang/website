@@ -1,10 +1,10 @@
 ---
 sidebar_position: 6
 title: "토큰 스트림 API"
-description: "Verum 표준 라이브러리에 포함된 `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag`, 그리고 `core.meta.reflection` 타입."
+description: "Verum 표준 라이브러리에 포함된 TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag, 그리고 core.meta.reflection 타입."
 locale: "ko"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "74d024cdb369d5e3"
+canonicalSha256: "2f518dc2cca89e71"
 slug: "/ko/docs/language/meta/token-api"
 ---
 
@@ -44,7 +44,7 @@ fn build_and_inspect_tokens() {
 1. **토큰 트리 (`core.meta.token`)** — `TokenTree` 항목(`Leaf(Token)` 또는 `Grouped(TokenGroup)`)의 균형 잡힌 시퀀스입니다. `quote { ... }`, `QuoteBuilder`, `TokenStream.from_str(...)`에 의해 생성됩니다.
 2. **리플렉션과 불투명 AST 핸들 (`core.meta.reflection` 및 `AstAccess`)** — `TypeInfo`가 반환하는 구조화된 리플렉션 레코드(`FieldInfo`, `VariantInfo`, `FunctionInfo`, `ProtocolInfo`, `TypeKind`)와, `AstAccess`를 통해 파싱되고 순회되는 불투명 컴파일러 AST 핸들(`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`)입니다.
 
-:::info{title="별도의 `Ident`, `Punct`, `*Ast` 구조체 계열 없음"}
+:::info{title="별도의 Ident, Punct, *Ast 구조체 계열 없음"}
 
 식별자와 문장 부호는 독립된 구조체 타입이 아니라 `Token`의 `TokenKind` 배리언트(`TokenKind.Ident(Text)` 및 `TokenKind.Punct(Char, Spacing)`)입니다. 마찬가지로 `core.meta`에는 공개된 `FnAst`, `TypeAst`, `BlockAst`, `Quotable` 구조체가 없습니다. 토큰에는 `Token` / `TokenStream`을, 토큰 변환에는 `ToTokens`를, 파싱된 AST 노드에는 `AstAccess` 핸들(`MetaExpr`, `Item`, `MetaBlock`, …)을, 구조화된 메타데이터에는 `core.meta.reflection`(`FunctionInfo`, `FieldInfo`, `VariantInfo`)을 사용하십시오.
 

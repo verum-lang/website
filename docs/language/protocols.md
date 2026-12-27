@@ -44,7 +44,7 @@ type Iterator is protocol {
 - `Self` refers to the implementing type; `Self.Item` to its
   associated type.
 
-:::warning{title="`protocol P { ... }` on its own is not the grammar"}
+:::warning{title="protocol P { ... } on its own is not the grammar"}
 
 The grammar reaches `protocol` only through a type definition, so
 `type P is protocol { ... };` is the canonical surface. Writing

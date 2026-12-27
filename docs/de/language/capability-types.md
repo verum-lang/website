@@ -1,10 +1,10 @@
 ---
 sidebar_position: 28
 title: Capability-Typen
-description: "Typsichere Capability-Abschwächung mit `T with [Read, Write, ...]`."
+description: "Typsichere Capability-Abschwächung mit T with [Read, Write, ...]."
 locale: "de"
 canonicalId: "language/capability-types"
-canonicalSha256: "4c7abcda4320fb10"
+canonicalSha256: "2b500defdef6e36b"
 slug: "/de/docs/language/capability-types"
 ---
 

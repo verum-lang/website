@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum ドキュメント: Verum.toml。"
 locale: "ja"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/ja/docs/reference/verum-toml"
 ---
 
@@ -118,7 +118,7 @@ codegen_units     = 16               # 将来向け
 panic             = "unwind"         # 将来向け（unwind | abort）
 ```
 
-:::note{title="有効な `[build]` フィールドと将来向けフィールド"}
+:::note{title="有効な [build] フィールドと将来向けフィールド"}
 `[build]` のうちビルドパイプラインに配線されているのは `windows_subsystem` と `strict_codegen` のみです。残りのフィールド（`target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic`）はマニフェストローダーによってパース・検証され、デフォルト以外の値が設定されるとデバッグ診断が出力されますが、コード生成にはまだ影響しません。有効な制御には `[llvm].target_triple` / `--target`、`[profile.<dev|release>].opt_level` / `--release`、および `[linker].lto` / `--lto` を使用してください。
 :::
 
@@ -218,7 +218,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="将来向けの `[verify]` フィールド"}
+:::note{title="将来向けの [verify] フィールド"}
 `[verify.modules."<path>"]` および `[verify].fail_on_divergence` はマニフェストローダーによってパース・検証されますが（設定時にデバッグトレースが出力されます）、検証ディスパッチパイプラインにはまだ配線されていません。`[verify.profiles.<name>]` 配下の名前付きプロファイル、`default_strategy`、`solver_timeout_ms`、`enable_telemetry`、`persist_stats`、および `[verify.solver.*]` は有効です。
 :::
 
@@ -580,7 +580,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # 未配線
 linker  = "clang"                               # 未配線
 ```
 
-:::warning{title="将来向けセクション: `[optimization]`、`[lto]`、`[pgo]`、および `[cross_compile]`"}
+:::warning{title="将来向けセクション: [optimization]、[lto]、[pgo]、および [cross_compile]"}
 マニフェストローダーは `[optimization]`、`[lto]`、`[pgo]`、および `[cross_compile]` をパースおよび検証しますが（デフォルト以外の値が存在する場合に診断ログを出力します）、これら 4 つのセクションはいずれも現在ビルドまたはリンカのパイプラインへ供給されていません。代わりに有効な制御手段を使用してください。
 
 - **ターゲットトリプル / クロスコンパイル:** `[llvm].target_triple` または `--target <TRIPLE>`（[インストール → Verum プログラムのクロスコンパイル](/ja/docs/getting-started/installation#cross-compiling-verum-programs)を参照）。

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 3
 title: O loop de eventos
-description: "Como os eventos fluem do termios até `update`, e como comandos assíncronos completam o ciclo de retorno."
+description: "Como os eventos fluem do termios até update, e como comandos assíncronos completam o ciclo de retorno."
 locale: "pt-br"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "88e482cebd73ee04"
+canonicalSha256: "bff424782abc9b14"
 slug: "/pt-br/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Guia conceitual do loop de eventos de core.term; as suítes de conformidade de event e app permanecem não verificadas em INVENTORY.md."

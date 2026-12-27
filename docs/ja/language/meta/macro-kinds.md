@@ -4,7 +4,7 @@ title: 4種類のマクロ
 description: "Verum における derive、属性、関数形式、および宣言的マクロ — 構文、入力、文法フラグメント、およびコンパイラサポート。"
 locale: "ja"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "63bd2d6e93d61b0f"
+canonicalSha256: "6e4efa62e0fc8a59"
 slug: "/ja/docs/language/meta/macro-kinds"
 ---
 
@@ -192,7 +192,7 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="`meta` ルールの展開状況"}
+:::note{title="meta ルールの展開状況"}
 
 パーサは `meta name(params) { pattern => expr }` 宣言を受理し、同一モジュール内の `meta` 宣言に一致する呼び出しに対しては未知の名前警告（`E0410`）を抑制します。型検査時、ユーザー宣言の `meta` マクロを呼び出すと **`E0441`**（式レベルのマクロ展開は未実装）を報告します。評価が必要な場合は通常の `fn` を使用してください。
 

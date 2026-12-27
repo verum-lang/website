@@ -4,7 +4,7 @@ title: Каталог тактик
 description: Усі вбудовані тактики — сигнатури, семантика та коли яку застосовувати.
 locale: "uk"
 canonicalId: "reference/tactics"
-canonicalSha256: "5fca2f0e95bb888b"
+canonicalSha256: "b6cfb21008c3e11c"
 slug: "/uk/docs/reference/tactics"
 ---
 
@@ -415,7 +415,7 @@ theorem nonnegative_double(n: Int) requires n >= 0 : n * 2 >= 0
 
 ## Тактики, визначені користувачем {#user-defined-tactics}
 
-:::caution{title="Тіло `tactic` розбирається, але не перевіряється"}
+:::caution{title="Тіло tactic розбирається, але не перевіряється"}
 
 Розв'язання імен і перевірка типів не входять у тіло
 `tactic`. Ті самі два рядки відхиляються всередині `fn` і приймаються
@@ -515,7 +515,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` не є зареєстрованою метафункцією"}
+:::warning{title="@llm_oracle не є зареєстрованою метафункцією"}
 
 `@llm_oracle` не зареєстровано в `verum_ast::meta_fn::REGISTRY`. У звичайній
 позиції виразу виклик невідомого `@name(...)` відхиляється з помилкою

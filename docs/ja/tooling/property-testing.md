@@ -4,7 +4,7 @@ title: プロパティテスト
 description: "Verum ドキュメント: プロパティテスト。"
 locale: "ja"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/ja/docs/tooling/property-testing"
 ---
 
@@ -12,7 +12,7 @@ slug: "/ja/docs/tooling/property-testing"
 
 Verum はファーストクラスのプロパティベーステストを標準で備えています。関数に `@property` を付け、型付きパラメータを与えるだけで、テストハーネスがランダムな入力（デフォルトで 256 回、`[test].proptest_cases = 256`）を供給し、失敗時には統合シュリンク（integrated shrinking）を実行します。外部クレートも、`Arbitrary` のボイラープレートも不要です。さらに篩型がそのままジェネレータ仕様として機能するため、`Int{ it > 0 && it <= 100 }` は追加記述なしで範囲内の値として生成されます。
 
-:::tip{title="このページのすべてのスニペットは `verum check` を通過します"}
+:::tip{title="このページのすべてのスニペットは verum check を通過します"}
 このページの例は、`verum check` および `verum test` でサポートされている属性、ジェネレータ、アサーション（`@property`、`@property(runs = N, seed = 0x…)`、組み込みジェネレータ、篩駆動の `Int{…}` 境界、`core.base.panic` のアサーション）を使用しています。いずれの例も `tests/*.vr` にコピーしてそのまま実行できます。
 :::
 

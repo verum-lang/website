@@ -4,7 +4,7 @@ title: Komprehensi
 description: "Komprehensi list, stream, map, set, dan generator dengan sintaks klausa terpadu."
 locale: "id"
 canonicalId: "language/comprehensions"
-canonicalSha256: "94268bbabc1fcb68"
+canonicalSha256: "ff4f11f56e9bda46"
 slug: "/id/docs/language/comprehensions"
 ---
 
@@ -66,7 +66,7 @@ Sintaks komprehensi malas berbasis tarikan (pull-based) (juga menerima `yield` e
 let primes = stream[n for n in 2..100 if is_prime(n)];
 ```
 
-:::caution{title="Batasan saat ini pada komprehensi `stream[...]`"}
+:::caution{title="Batasan saat ini pada komprehensi stream[...]"}
 Pada pemeriksa tipe saat ini, komprehensi `stream[...]` menghasilkan tipe generik `Stream<T>`, yang belum mengekspos kombinator `StreamExt` (`take`, `collect`, `next`, …) maupun implementasi `Iterator` secara langsung:
 
 - Memanggil `.collect()`, `.take()`, atau `.next()` pada nilai `stream[...]` ditolak dengan `error<E400>: no method named ... found for type 'Stream<Int>'`.
@@ -122,7 +122,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="Klausa `let` harus irrefutable — klausa ini tidak memfilter"}
+:::caution{title="Klausa let harus irrefutable — klausa ini tidak memfilter"}
 
 Klausa `let` komprehensi mengikat satu kali per baris dan harus selalu cocok.
 Menulis pola varian berkualifikasi yang refutable seperti
@@ -175,7 +175,7 @@ Konsumsi generator melalui protokol iterator (atau sembunyikan di balik
 let g = gen{ i * i for i in 0..5 };
 ```
 
-:::caution{title="Batasan saat ini pada ekspresi `gen{...}`"}
+:::caution{title="Batasan saat ini pada ekspresi gen{...}"}
 Meskipun `core.async.generator.Generator<T>` mengimplementasikan `Iterator`,
 tipe generik `Generator<T>` yang disimpulkan untuk ekspresi `gen{...}` belum
 menghubungkan pemanggilan metode `Iterator` di pemeriksa tipe: memanggil

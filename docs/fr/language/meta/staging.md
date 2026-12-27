@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Quoting multi-niveaux
-description: "Métaprogrammation par niveaux à N étapes en Verum — `meta(N)`, `quote(M)`, `lift` inter-niveaux, `$(stage N){ ... }` et échappements `$$`."
+description: "Métaprogrammation par niveaux à N étapes en Verum — meta(N), quote(M), lift inter-niveaux, $(stage N){ ... } et échappements $$."
 locale: "fr"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/fr/docs/language/meta/staging"
 ---
 

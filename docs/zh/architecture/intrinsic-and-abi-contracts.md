@@ -4,7 +4,7 @@ title: "内建函数、值复制与 ABI 契约"
 description: "约束 VBC 内建函数分发、返回引用、值复制、FFI 字节缓冲区、跨目标降级以及有界栈遍历的编译器与运行时不变量。"
 locale: "zh"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "9afd7d6e55d00801"
+canonicalSha256: "709debf5b0b80fb1"
 slug: "/zh/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -192,7 +192,7 @@ implement Path {
 | `&mut self.items[i]`（可写） | `CbgrExtended::RefListElement`（`0x0B`，访问模式 `2`） | 受检的可写元素引用 | 存储**地址（ADDRESS）** + 物理元素宽度 |
 | `unsafe { &*p.offset(i) }` | `MemExtended::DerefValue`（`0x1E`） | 预加载元素**值（VALUE）** | 存储**地址（ADDRESS）** |
 
-:::note{title="为何 `DerefValue` 在两个层级上存在差异"}
+:::note{title="为何 DerefValue 在两个层级上存在差异"}
 `DerefValue`（`0x1E`）表明不可变裸指针指向单个 Verum `Value` 槽位（而非内联的 C 布局记录数组）。在 Tier 0 上，通用 `Deref` 无法区分带整数标签的地址与整数值，因此 `DerefValue` 在生产者处执行加载。在 Tier 1 上，`Deref` 已经通过裸地址执行加载，因此 `DerefValue` 保留地址以避免双重解引用。可变借用（`&mut *p`）在两个层级中始终保留其地址，以确保写入能够到达后备存储。
 :::
 
@@ -382,7 +382,7 @@ Offset   Size   Field              Meaning
 
 LLVM IR 发射中的每一项按平台区分的决策——系统调用号、`sockaddr` 布局、套接字选项常量、`errno` 访问器、futex 原语以及指针合理性堆下界（pointer-plausibility heap floor）——**必须检查 LLVM 模块的目标三元组**，绝不能使用宿主 Rust 的 `#[cfg(target_os = "...")]` 或 `#[cfg(target_arch = "...")]` 门控。
 
-:::warning{title="宿主 `#[cfg]` 门控会破坏交叉编译"}
+:::warning{title="宿主 #[cfg] 门控会破坏交叉编译"}
 宿主 `#[cfg(target_os = "...")]` 在编译 `verum_codegen` 本身时即已绑定，而不是在降级用户程序时绑定。面向 Linux aarch64 进行编译的 macOS 编译器将会发射 Darwin `libSystem` 调用与 Darwin `CLOCK_MONOTONIC` 常量，而不是 Linux `svc #0` 系统调用（aarch64 上 `SYS_clock_gettime = 113`，而 x86_64 上为 `228`）；面向 Darwin 的 Linux 编译器则会把原始 Linux 内核陷阱发射进 Mach-O 二进制文件中。
 :::
 

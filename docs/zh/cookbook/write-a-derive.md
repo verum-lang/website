@@ -1,9 +1,9 @@
 ---
 title: 编写 derive
-description: 使用小型 `meta fn` 生成协议实现。
+description: 使用小型 meta fn 生成协议实现。
 locale: "zh"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "6715201cf3c6b6e5"
+canonicalSha256: "afa32f51fe44136f"
 slug: "/zh/docs/cookbook/write-a-derive"
 ---
 

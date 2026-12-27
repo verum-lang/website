@@ -4,7 +4,7 @@ title: "Literały znakowane"
 description: "Literały typowane domenowo — sql#, json#, rx#, url#, d#, sh# i inne."
 locale: "pl"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/pl/docs/language/tagged-literals"
 ---
 
@@ -175,7 +175,7 @@ wartości `Regex` w czasie wykonania — zobacz
 [`text/regex`](/pl/docs/stdlib/text), aby dowiedzieć się, jak konstruować
 wykonywalne wzorce za pomocą `Regex.new(...)`.
 
-:::danger{title="Nominalne typy znaczników a konkretne deklaracje w `core/`"}
+:::danger{title="Nominalne typy znaczników a konkretne deklaracje w core/"}
 
 Kilka typów znaczników przypisywanych przez `verum_types` to symboliczne
 nazwy nominalne bez odpowiadającej konkretnej deklaracji `type` w `core/`:

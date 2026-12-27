@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "Operacionalização — auxiliares de dados puros e pinos de solidez"
-description: "Como conceitos metodológicos de ATS-V são expostos como `public fn` no lado Verum: ranques de ciclo de vida, admissibilidade de estrato, subsunção de fundação, classificações modais e listas de observadores. Além da disciplina de pinos de solidez que detecta desvios antes da CI."
+description: "Como conceitos metodológicos de ATS-V são expostos como public fn no lado Verum: ranques de ciclo de vida, admissibilidade de estrato, subsunção de fundação, classificações modais e listas de observadores. Além da disciplina de pinos de solidez que detecta desvios antes da CI."
 slug: "/pt-br/docs/architecture-types/operationalisation"
 locale: "pt-br"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "e55a4e7ba32d2714"
+canonicalSha256: "7455615f096bce2c"
 ---
 
 # Operacionalização — auxiliares de dados puros e pinos de solidez {#operationalisation-pure-data-helpers-and-soundness-pins}

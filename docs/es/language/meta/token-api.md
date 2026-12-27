@@ -1,10 +1,10 @@
 ---
 sidebar_position: 6
 title: API de flujo de tokens
-description: "Los tipos `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag` y `core.meta.reflection` incluidos en la biblioteca estándar de Verum."
+description: "Los tipos TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag y core.meta.reflection incluidos en la biblioteca estándar de Verum."
 locale: "es"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "74d024cdb369d5e3"
+canonicalSha256: "2f518dc2cca89e71"
 slug: "/es/docs/language/meta/token-api"
 ---
 
@@ -54,7 +54,7 @@ La metaprogramación inspecciona la sintaxis en dos niveles:
    `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`)
    analizados y visitados mediante `AstAccess`.
 
-:::info{title="Sin familia separada de estructuras `Ident`, `Punct` o `*Ast`"}
+:::info{title="Sin familia separada de estructuras Ident, Punct o *Ast"}
 
 Los identificadores y la puntuación son variantes de `TokenKind` en `Token`
 (`TokenKind.Ident(Text)` y `TokenKind.Punct(Char, Spacing)`), no tipos de

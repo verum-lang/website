@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: Gestionnaires de littéraux
-description: "Littéraux étiquetés (`sql#\"...\"`, `rx#\"...\"`, `json#\"...\"`, `sh#\"...\"`), analyseurs `LiteralRegistry`, interpolation étiquetée (`${expr}`), `@tagged_literal` et `@interpolation_handler`."
+description: "Littéraux étiquetés (sql#\"...\", rx#\"...\", json#\"...\", sh#\"...\"), analyseurs LiteralRegistry, interpolation étiquetée (${expr}), @tagged_literal et @interpolation_handler."
 locale: "fr"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/fr/docs/language/meta/literal-handlers"
 ---
 
@@ -26,7 +26,7 @@ La grammaire (`grammar/verum.ebnf`) prend en charge :
   `fmt"..."` intégrés et gestionnaires personnalisés déclarés avec
   `@interpolation_handler("name")`.
 
-:::warning{title="Portée du pipeline : `MacroExpansionPhase` vs CLI par défaut"}
+:::warning{title="Portée du pipeline : MacroExpansionPhase vs CLI par défaut"}
 
 L’analyse complète à la compilation via `LiteralRegistry::parse_literal`
 s’exécute dans `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
@@ -153,7 +153,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Acheminement actuel pour les gestionnaires `@tagged_literal` intégrés et personnalisés"}
+:::note{title="Acheminement actuel pour les gestionnaires @tagged_literal intégrés et personnalisés"}
 
 Dans `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), les
 étiquettes intégrées listées ci-dessus exécutent leurs analyseurs à la

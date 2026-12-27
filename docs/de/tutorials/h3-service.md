@@ -4,7 +4,7 @@ title: Einen verifizierten HTTP/3-Dienst bauen
 description: "Durchgehender Praxisleitfaden — TLS-1.3-Zertifikatseinrichtung, QUIC-Server-Bindung, Anfrageverarbeitung, Streaming und Observability — auf dem reinen Verum-Weft- und HTTP/3-Stack."
 locale: "de"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "5e180f12de141df9"
+canonicalSha256: "d56a3b2f15c8f805"
 slug: "/de/docs/tutorials/h3-service"
 ---
 
@@ -201,7 +201,7 @@ async fn handle_subscribe(body: List<Byte>) -> H3Response {
 
 ## 6. Streaming-Antworten {#6-streaming-responses}
 
-:::caution{title="Gepufferter `H3Handler.serve` vs. Streaming mit `H3StreamingResponse`"}
+:::caution{title="Gepufferter H3Handler.serve vs. Streaming mit H3StreamingResponse"}
 `H3Handler.serve` gibt eine gepufferte `H3Response` zurück, die ihren
 vollständigen Body als `List<Byte>` besitzt. Langlebige oder stückweise
 Antwortbodys — wie Server-Sent Events oder große Downloads — nutzen

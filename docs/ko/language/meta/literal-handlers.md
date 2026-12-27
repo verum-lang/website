@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: "리터럴 핸들러"
-description: '태그 리터럴(`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), `LiteralRegistry` 파서, 태그 보간(`${expr}`), `@tagged_literal`, `@interpolation_handler`를 설명합니다.'
+description: '태그 리터럴(sql#"...", rx#"...", json#"...", sh#"..."), LiteralRegistry 파서, 태그 보간(${expr}), @tagged_literal, @interpolation_handler를 설명합니다.'
 locale: "ko"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/ko/docs/language/meta/literal-handlers"
 ---
 
@@ -18,7 +18,7 @@ Verum의 리터럴 핸들러 아키텍처는 SQL 쿼리, 정규 표현식, 날�
 - **태그 보간 리터럴(Tagged interpolated literals)** — `tag#"prefix ${expr} suffix"` 및 `tag#"""... ${expr} ..."""`는 도메인 태그와 `${expr}` 보간을 결합합니다.
 - **포맷 문자열 및 안전 보간 핸들러** — 내장 `f"..."` / `fmt"..."` 및 `@interpolation_handler("name")`으로 선언된 사용자 정의 핸들러.
 
-:::warning{title="파이프라인 적용 범위: `MacroExpansionPhase` 대 기본 CLI"}
+:::warning{title="파이프라인 적용 범위: MacroExpansionPhase 대 기본 CLI"}
 
 `LiteralRegistry::parse_literal`을 통한 완전한 컴파일 타임 파싱은 `LiteralKind::Tagged` 노드를 처리할 때 `MacroExpansionPhase`(`verum_compiler::api::compile_with_config`)에서 실행됩니다.
 
@@ -124,7 +124,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="내장 및 사용자 정의 `@tagged_literal` 핸들러의 현재 디스패치"}
+:::note{title="내장 및 사용자 정의 @tagged_literal 핸들러의 현재 디스패치"}
 
 `MacroExpansionPhase`(`verum_compiler::api::compile_with_config`)에서 위에 나열된 내장 태그는 `LiteralKind::Tagged` 노드에 대해 `LiteralRegistry`에서 컴파일 타임 파서를 실행하며, 사용자 정의 `@tagged_literal("tag")` 핸들러는 패스 1 동안 검증 및 등록되지만 현재는 사용자 Verum 본문을 인라인으로 실행하는 대신 `ParsedLiteral::Custom`을 생성합니다.
 

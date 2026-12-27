@@ -4,7 +4,7 @@ title: Hello, World
 description: 初めての Verum プログラム — 基本的な print、篩型、そして SMT の動作を体験します。
 locale: "ja"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "21840992d10967d3"
+canonicalSha256: "86a1de45c5f2172e"
 slug: "/ja/docs/getting-started/hello-world"
 ---
 
@@ -231,7 +231,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 `verum test` は各テストをネイティブバイナリとしてビルドして実行します（ヘッダの `tier=aot` がそれを示しています）。そのため初回実行時はテストごとに AOT コンパイルのコストがかかります。所要時間はそのコンパイル時間とマシンの性能に大きく左右されるため、ここでは省略しています。
 
-:::note{title="2つ目のテストで `let result: Text` と注釈を付けている理由"}
+:::note{title="2つ目のテストで let result: Text と注釈を付けている理由"}
 
 `greet` は `Text` の篩型である `Greeting` を返します。その値に対して `.contains` を呼び出すと AOT メソッドディスパッチを経由しますが、現在の実装では基底型が失われてアボートしてしまいます。`verum test` はデフォルトで `tier=aot` で実行されるため、インタープリタでは通過しても AOT ではテストが失敗します。基底型を通じて束縛することでこれを回避できます。同じ値に対する `.len()` と `.is_empty()` は影響を受けないため、1 つ目のテストには型注釈が不要です。
 

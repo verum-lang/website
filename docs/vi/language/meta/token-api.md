@@ -1,10 +1,10 @@
 ---
 sidebar_position: 6
 title: "API luồng token"
-description: "Các kiểu `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag`, và `core.meta.reflection` được cung cấp sẵn trong thư viện chuẩn Verum."
+description: "Các kiểu TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag, và core.meta.reflection được cung cấp sẵn trong thư viện chuẩn Verum."
 locale: "vi"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "74d024cdb369d5e3"
+canonicalSha256: "2f518dc2cca89e71"
 slug: "/vi/docs/language/meta/token-api"
 ---
 
@@ -44,7 +44,7 @@ Siêu lập trình kiểm tra cú pháp ở hai cấp độ:
 1. **Cây token (`core.meta.token`)** — các dãy cân bằng gồm các phần tử `TokenTree` (`Leaf(Token)` hoặc `Grouped(TokenGroup)`). Được tạo bởi `quote { ... }`, `QuoteBuilder`, và `TokenStream.from_str(...)`.
 2. **Phản chiếu và các handle AST mờ đục (`core.meta.reflection` và `AstAccess`)** — các bản ghi phản chiếu có cấu trúc (`FieldInfo`, `VariantInfo`, `FunctionInfo`, `ProtocolInfo`, `TypeKind`) do `TypeInfo` trả về, cùng với các handle AST mờ đục của trình biên dịch (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`) được phân tích và duyệt qua `AstAccess`.
 
-:::info{title="Không có họ struct riêng như `Ident`, `Punct`, hay `*Ast`"}
+:::info{title="Không có họ struct riêng như Ident, Punct, hay *Ast"}
 
 Định danh và dấu câu là các biến thể `TokenKind` trên `Token` (`TokenKind.Ident(Text)` và `TokenKind.Punct(Char, Spacing)`), chứ không phải các kiểu struct độc lập. Tương tự, không có các struct công khai `FnAst`, `TypeAst`, `BlockAst`, hay `Quotable` trong `core.meta`: hãy dùng `Token` / `TokenStream` cho token, `ToTokens` để chuyển đổi sang token, các handle của `AstAccess` (`MetaExpr`, `Item`, `MetaBlock`, …) cho các nút AST đã phân tích, và `core.meta.reflection` (`FunctionInfo`, `FieldInfo`, `VariantInfo`) cho siêu dữ liệu có cấu trúc.
 

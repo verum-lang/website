@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Multi-Stage Quoting
-description: N-level staged metaprogramming in Verum — `meta(N)`, `quote(M)`, cross-stage `lift`, `$(stage N){ ... }`, and `$$` escapes.
+description: N-level staged metaprogramming in Verum — meta(N), quote(M), cross-stage lift, $(stage N){ ... }, and $$ escapes.
 ---
 
 # Multi-stage quoting

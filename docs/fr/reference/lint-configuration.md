@@ -4,7 +4,7 @@ title: Configuration du linter
 description: "Documentation Verum : Configuration du linter."
 locale: "fr"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "0093222e327d0ad4"
+canonicalSha256: "574fc8375c19eaf0"
 slug: "/fr/docs/reference/lint-configuration"
 ---
 
@@ -258,7 +258,7 @@ disallow_post_hoc_refinement      = false
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
 
-:::note{title="Statut prospectif de l'attribut `@cap(...)`"}
+:::note{title="Statut prospectif de l'attribut @cap(...)"}
 Les clés de schéma `[lint.capability_policy]` ci-dessous sont analysées dans
 `verum.toml`, mais `@cap(...)` n'est pas encore enregistré dans le validateur
 d'attributs du compilateur (l'utilisation de `@cap(...)` émet actuellement

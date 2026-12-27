@@ -4,7 +4,7 @@ title: 四種巨集種類
 description: Verum 中的衍生、屬性、類函式與宣告式巨集 — 語法、輸入、文法片段與編譯器支援。
 locale: "zh-tw"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "63bd2d6e93d61b0f"
+canonicalSha256: "6e4efa62e0fc8a59"
 slug: "/zh-tw/docs/language/meta/macro-kinds"
 ---
 
@@ -192,7 +192,7 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="`meta` 規則的展開狀態"}
+:::note{title="meta 規則的展開狀態"}
 
 剖析器接受 `meta name(params) { pattern => expr }` 宣告，並會對符合同一模組中 `meta` 宣告的呼叫抑制未知名稱警告（`E0410`）。在型別檢查階段，呼叫使用者宣告的 `meta` 巨集會回報 **`E0441`**（運算式層級巨集展開尚未實作）；若需要求值，請使用一般的 `fn`。
 

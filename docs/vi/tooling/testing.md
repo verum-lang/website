@@ -4,7 +4,7 @@ title: Kiểm thử
 description: "Tài liệu Verum: Kiểm thử."
 locale: "vi"
 canonicalId: "tooling/testing"
-canonicalSha256: "1717ae3029882166"
+canonicalSha256: "9aef045ed74492c2"
 slug: "/vi/docs/tooling/testing"
 ---
 
@@ -237,7 +237,7 @@ Mọi khẳng định đều gây panic khi thất bại với tiền tố thôn
 trình chạy đọc `InterpreterError.Panic` thu được hoặc mã thoát tiến trình 1
 và phân loại kiểm thử đó là thất bại.
 
-:::caution{title="Dùng `catch_unwind` để khẳng định các panic kỳ vọng"}
+:::caution{title="Dùng catch_unwind để khẳng định các panic kỳ vọng"}
 Đối với các kiểm thử kỳ vọng xảy ra panic, hãy gọi trực tiếp `catch_unwind`
 thay vì gọi `assert_panics`:
 

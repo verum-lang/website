@@ -4,7 +4,7 @@ title: "Сетевой стек с типами-уточнениями — V1–
 description: "Как стек warp (TLS 1.3 + QUIC + X.509) закрывает десять обязательств верификации через SMT-слой."
 locale: "ru"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/ru/docs/verification/networking"
 ---
 

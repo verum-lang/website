@@ -17,7 +17,7 @@ status_defects:
     summary: "Il polling di I/O asincrono tramite IoEngine.poll rimane parziale tra le piattaforme"
 locale: "it"
 canonicalId: "stdlib/io"
-canonicalSha256: "c662a9f561ca60b4"
+canonicalSha256: "121b1164f07a7f78"
 slug: "/it/docs/stdlib/io"
 ---
 
@@ -896,7 +896,7 @@ Le seguenti limitazioni si applicano in tutto `core.io`:
 | `ExitStatus` (Windows) | Memorizza direttamente il codice di uscita grezzo del processo Windows (`is_exited()` è sempre `true`; `is_signaled()` è sempre `false`, `signal()` è `0`). |
 | `IoEngine` | Il multiplexing I/O asincrono multipiattaforma (`io_uring` / `kqueue` / IOCP) rimane parziale. |
 
-:::caution{title="Copertura runtime per l'I/O su `File` su Windows"}
+:::caution{title="Copertura runtime per l'I/O su File su Windows"}
 
 `core/io/file.vr` collega le operazioni Windows sui file (`windows_open_file`,
 `windows_close_file`, `read_descriptor`, `write_descriptor`,

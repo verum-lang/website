@@ -4,7 +4,7 @@ title: Структура проєкту
 description: Анатомія проєкту Verum — файли, модулі, видимість і робочі простори.
 locale: "uk"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "b051493b6be49644"
+canonicalSha256: "3a2a55f2dac44838"
 slug: "/uk/docs/getting-started/project-structure"
 ---
 
@@ -221,7 +221,7 @@ fn main() {
 | `self` | Поточний модуль |
 | `super` | Батьківський модуль |
 
-:::note{title="`crate` наразі також розбирається"}
+:::note{title="crate наразі також розбирається"}
 `crate` лексично перетворюється на той самий токен, що й `cog`, тому `crate.types.User` і `public(crate)` приймаються. Канонічною назвою є `cog`: саме так називається одиниця компіляції, це виводиться в діагностиці та зазначено в граматиці. Пишіть `cog`.
 :::
 

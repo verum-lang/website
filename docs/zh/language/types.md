@@ -4,7 +4,7 @@ title: 类型
 description: "Verum 的统一类型系统——基本类型、记录类型、和类型、元组、数组、切片、函数、泛型、精化类型、依赖类型与能力类型。"
 locale: "zh"
 canonicalId: "language/types"
-canonicalSha256: "c62fc860bf38143e"
+canonicalSha256: "9af4e77a116bc5c4"
 slug: "/zh/docs/language/types"
 ---
 
@@ -40,7 +40,7 @@ type Show is protocol { fn show(&self) -> Text; };        // 协议
 | `!` / `Never` | never 类型（无居民的底类型） |
 | `unknown` | 顶类型（使用前必须收窄） |
 
-:::warning{title="`Float32` 在 Tier 0 下不会收窄"}
+:::warning{title="Float32 在 Tier 0 下不会收窄"}
 在 Tier 0 VBC（Verum 字节码）解释器中，`Float32` 值携带 `f64` 位模式并分派至 `Float` 方法：
 
 ```verum
@@ -295,7 +295,7 @@ type UserMap is Map<UserId, User>;
 
 原始指针的 VBC（Verum 字节码）ABI 表示是不透明的。仅凭其布局本身并不能确立所有权或带类型的复制/析构见证。仅当每个分量都具有已声明的表示时，源字段元数据才会保留语义类型；参见 `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`。
 
-:::note{title="顶层 `is` 与关联类型 `=`"}
+:::note{title="顶层 is 与关联类型 ="}
 顶层类型定义始终使用 `is`，绝不使用 `=`。`=` 形式专用于 **`implement` 与 `protocol` 块内的关联类型绑定**（例如 `implement Iterator for Watch { … }` 中的 `type Item = WatchEvent<T>;`）。完整规则参见[语法参考 —— 类型定义](/zh/docs/reference/grammar-ebnf#2-4-type-definitions-unified-is-syntax)。
 :::
 

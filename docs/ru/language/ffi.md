@@ -4,7 +4,7 @@ title: FFI
 description: "Документация Verum: FFI."
 locale: "ru"
 canonicalId: "language/ffi"
-canonicalSha256: "9ed28380ae66931b"
+canonicalSha256: "edca422c19e46484"
 slug: "/ru/docs/language/ffi"
 ---
 
@@ -29,7 +29,7 @@ extern "C" {
 Объявляет функции C, доступные из Verum. Эти объявления не генерируют
 код — они описывают сигнатуру внешнего символа.
 
-:::caution{title="`Text` — это не C-строка"}
+:::caution{title="Text — это не C-строка"}
 
 Вариативный вызов работает — `snprintf(buf, 32, fmt, 42)` возвращает 2 и
 записывает `42` на обоих уровнях исполнения — но аргумент формата выше имеет

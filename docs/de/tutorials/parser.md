@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Einen Parser von Grund auf schreiben
-description: "Kombinator-basiertes Parsing mit `&Text`-Slices und Ergebnissen mit Verfeinerungstypen."
+description: "Kombinator-basiertes Parsing mit &Text-Slices und Ergebnissen mit Verfeinerungstypen."
 locale: "de"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/de/docs/tutorials/parser"
 ---
 

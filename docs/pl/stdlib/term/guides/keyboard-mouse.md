@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 title: Klawiatura i mysz
-description: "Obsługa danych wejściowych na każdym poziomie — od dopasowania wzorców `KeyCode` po mysz SGR."
+description: "Obsługa danych wejściowych na każdym poziomie — od dopasowania wzorców KeyCode po mysz SGR."
 locale: "pl"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
 canonicalSha256: "18ee3b7d2337a064"

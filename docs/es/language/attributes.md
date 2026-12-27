@@ -1,10 +1,10 @@
 ---
 sidebar_position: 18
 title: Atributos
-description: "Anotaciones en tiempo de compilación `@name` en Verum: derivaciones, disposición en memoria, verificación, FFI, optimización, pruebas y compilación condicional."
+description: "Anotaciones en tiempo de compilación @name en Verum: derivaciones, disposición en memoria, verificación, FFI, optimización, pruebas y compilación condicional."
 locale: "es"
 canonicalId: "language/attributes"
-canonicalSha256: "09442f5a6bb944e1"
+canonicalSha256: "ffc3615fe14f30cd"
 slug: "/es/docs/language/attributes"
 ---
 

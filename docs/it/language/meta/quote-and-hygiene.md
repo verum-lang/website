@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: "Quote, splicing e igiene"
-description: "Il linguaggio di template `quote { ... }`, le forme di splice, `QuoteBuilder` e l'igiene basata su insiemi di scope."
+description: "Il linguaggio di template quote { ... }, le forme di splice, QuoteBuilder e l'igiene basata su insiemi di scope."
 locale: "it"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/it/docs/language/meta/quote-and-hygiene"
 ---
 

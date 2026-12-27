@@ -4,7 +4,7 @@ title: Tipe Dependen
 description: "Dokumentasi Verum: Tipe Dependen."
 locale: "id"
 canonicalId: "language/dependent-types"
-canonicalSha256: "093fa3fb48e8283a"
+canonicalSha256: "50ab08d944b069a3"
 slug: "/id/docs/language/dependent-types"
 ---
 
@@ -131,7 +131,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="Tidak ada sintaks permukaan eksplisit untuk `Pi`"}
+:::caution{title="Tidak ada sintaks permukaan eksplisit untuk Pi"}
 `Π` adalah nama milik kernel untuk tipe fungsi-dependen, bukan
 sesuatu yang Anda tulis. `type ReplicateOf<T> is Pi (n: Int) . [T; n];`
 adalah kesalahan penguraian — parser berhenti di tanda `.`. Tulislah fungsi

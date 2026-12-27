@@ -1,10 +1,10 @@
 ---
 sidebar_position: 18
 title: "Atribut"
-description: "Anotasi waktu kompilasi `@name` di Verum: derivasi, tata letak memori, verifikasi, FFI, optimasi, pengujian, dan kompilasi kondisional."
+description: "Anotasi waktu kompilasi @name di Verum: derivasi, tata letak memori, verifikasi, FFI, optimasi, pengujian, dan kompilasi kondisional."
 locale: "id"
 canonicalId: "language/attributes"
-canonicalSha256: "09442f5a6bb944e1"
+canonicalSha256: "ffc3615fe14f30cd"
 slug: "/id/docs/language/attributes"
 ---
 

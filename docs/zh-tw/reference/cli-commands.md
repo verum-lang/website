@@ -4,7 +4,7 @@ title: CLI 指令
 description: "Verum 文件：CLI 指令。"
 locale: "zh-tw"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/zh-tw/docs/reference/cli-commands"
 ---
 
@@ -1043,7 +1043,7 @@ verum completions fish  > ~/.config/fish/completions/verum.fish
 `test`、`bench`、`fmt`、`lint`、`doc`、`repl`、`dap`、`lsp`、
 `config show`、`config validate`）皆接受同一組語言功能特性覆寫：
 
-:::caution{title="`verum verify` 不在此列"}
+:::caution{title="verum verify 不在此列"}
 `verum verify` 不接受編譯功能特性覆寫旗標 —
 `verum verify --tier interpret file.vr` 會以 `error: unexpected
 argument '--tier' found` 結束。它有自己專屬的驗證軸線（`--mode`、

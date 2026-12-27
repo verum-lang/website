@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "Alignement inter-côtés — tests d’épinglage noyau ↔ Verum"
-description: "Comment les déclarations côté Verum `core.architecture.*` restent alignées avec les énumérations, structures et assistants côté Rust `verum_kernel::arch*`. Discipline d’épinglage, détection de dérive et inventaire bidirectionnel complet."
+description: "Comment les déclarations côté Verum core.architecture.* restent alignées avec les énumérations, structures et assistants côté Rust verum_kernel::arch*. Discipline d’épinglage, détection de dérive et inventaire bidirectionnel complet."
 slug: "/fr/docs/architecture-types/cross-side-pin"
 locale: "fr"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # Alignement inter-côtés — tests d’épinglage noyau ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 28
 title: ケイパビリティ型
-description: "`T with [Read, Write, ...]` による型安全なケイパビリティ減衰。"
+description: "T with [Read, Write, ...] による型安全なケイパビリティ減衰。"
 locale: "ja"
 canonicalId: "language/capability-types"
-canonicalSha256: "4c7abcda4320fb10"
+canonicalSha256: "2b500defdef6e36b"
 slug: "/ja/docs/language/capability-types"
 ---
 

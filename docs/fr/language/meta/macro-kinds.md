@@ -4,7 +4,7 @@ title: Les quatre sortes de macros
 description: "Macros derive, d’attribut, de type fonction et déclaratives en Verum — syntaxe, entrées, fragments grammaticaux et prise en charge par le compilateur."
 locale: "fr"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "63bd2d6e93d61b0f"
+canonicalSha256: "6e4efa62e0fc8a59"
 slug: "/fr/docs/language/meta/macro-kinds"
 ---
 
@@ -224,7 +224,7 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="État de l’expansion pour les règles `meta`"}
+:::note{title="État de l’expansion pour les règles meta"}
 
 L’analyseur accepte les déclarations `meta name(params) { pattern => expr }` et
 supprime les avertissements de nom inconnu (`E0410`) pour les appels

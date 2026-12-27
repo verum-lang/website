@@ -4,7 +4,7 @@ title: Praktik terbaik pengujian
 description: "Dokumentasi Verum: Praktik terbaik pengujian."
 locale: "id"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/id/docs/guides/testing-best-practices"
 ---
 
@@ -15,7 +15,7 @@ cepat, dan *tepercaya* di Verum. Setiap rekomendasi di sini sesuai dengan
 runner pengujian — semua atribut, asersi, dan flag CLI yang ditampilkan dalam
 contoh didukung oleh `verum test` dan `verum bench`.
 
-:::tip{title="Berdasarkan runner pengujian `verum`"}
+:::tip{title="Berdasarkan runner pengujian verum"}
 Semua pemanggilan asersi, atribut, dan flag CLI yang ditampilkan di bawah ini
 berkorespondensi dengan implementasi runner di `test.rs`, `property.rs`, dan
 `bench.rs` bersama `core/base/panic.vr`. Mock berbasis konteks menggunakan

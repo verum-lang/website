@@ -3,7 +3,7 @@ title: "Ayrıştırıcı ağaçları için arenalar"
 description: "Toplu ayırma, toplu serbest bırakma. İstek kapsamlı işler için nesne başına CBGR'yi atlayın."
 locale: "tr"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "aa915517a771911e"
+canonicalSha256: "2c51fa176c06291a"
 slug: "/tr/docs/cookbook/arenas"
 ---
 
@@ -147,7 +147,7 @@ bir geri sarma dalından gelen anlık görüntü) **`false`** döndürür. Dön�
 göz ardı etmek yerine kontrol edin: `false` sonucu geri almanın gerçekleşmediği
 anlamına gelir.
 
-:::warning{title="`restore`, `reset`'ten daha zayıftır"}
+:::warning{title="restore, reset'ten daha zayıftır"}
 `restore` nesil sayacını artırmadan geri sarar. Bu nedenle geri alınan aralığa
 işaret eden ham referanslar adres açısından geçersiz hale gelir (ve serbest
 bırakılan parçaların eşlemesi kaldırılır) ancak CBGR kontrolleri için nesil

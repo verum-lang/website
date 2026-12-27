@@ -4,7 +4,7 @@ title: Lint 配置
 description: "Verum 文档：Lint 配置。"
 locale: "zh"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "0093222e327d0ad4"
+canonicalSha256: "574fc8375c19eaf0"
 slug: "/zh/docs/reference/lint-configuration"
 ---
 
@@ -230,7 +230,7 @@ disallow_post_hoc_refinement      = false
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
 
-:::note{title="前瞻性 `@cap(...)` 属性状态"}
+:::note{title="前瞻性 @cap(...) 属性状态"}
 下方的 `[lint.capability_policy]` 配置模式键可在 `verum.toml` 中解析，但 `@cap(...)` 尚未在编译器的属性验证器中注册（使用 `@cap(...)` 目前会发出 `W0400`；请参阅[参考 → 属性注册表](/zh/docs/reference/attribute-registry)）。
 :::
 

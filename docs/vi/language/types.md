@@ -4,7 +4,7 @@ title: "Kiểu dữ liệu"
 description: "Hệ thống kiểu thống nhất của Verum — kiểu nguyên thủy, bản ghi, kiểu tổng, bộ giá trị, mảng, lát cắt, hàm, kiểu tổng quát, kiểu tinh chỉnh, kiểu phụ thuộc và kiểu giới hạn quyền năng."
 locale: "vi"
 canonicalId: "language/types"
-canonicalSha256: "c62fc860bf38143e"
+canonicalSha256: "9af4e77a116bc5c4"
 slug: "/vi/docs/language/types"
 ---
 
@@ -44,7 +44,7 @@ và `Heap<T>` — thay vì các tên gắn với chi tiết triển khai.
 | `!` / `Never` | không bao giờ (kiểu đáy không có phần tử cư ngụ) |
 | `unknown` | kiểu đỉnh (phải được thu hẹp trước khi sử dụng) |
 
-:::warning{title="`Float32` không thu hẹp ở Tầng 0"}
+:::warning{title="Float32 không thu hẹp ở Tầng 0"}
 Trong trình thông dịch VBC (mã byte Verum) Tầng 0, một giá trị `Float32` mang mẫu bit `f64`
 và điều phối đến các phương thức của `Float`:
 
@@ -314,7 +314,7 @@ Phạm vi ngôn ngữ bao gồm các bí danh cấp thấp `Epoch` (`Int`), `u32
 Biểu diễn ABI VBC của một con trỏ thô là mờ (opaque). Riêng bố cục của nó không thiết lập quyền sở hữu hay một chứng nhân sao chép/hủy có định kiểu. Siêu dữ liệu trường mã nguồn chỉ giữ lại một kiểu ngữ nghĩa khi mọi thành phần đều có biểu diễn đã khai báo; xem
 `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`.
 
-:::note{title="`is` ở cấp cao nhất so với `=` cho kiểu liên kết"}
+:::note{title="is ở cấp cao nhất so với = cho kiểu liên kết"}
 Các định nghĩa kiểu cấp cao nhất luôn dùng `is`, không bao giờ dùng `=`. Dạng `=` được dành riêng cho **các gắn kết kiểu liên kết bên trong các khối `implement` và `protocol`** (ví dụ: `type Item = WatchEvent<T>;` bên trong `implement Iterator for Watch { … }`). Xem
 [Tham chiếu ngữ pháp — Định nghĩa kiểu](/vi/docs/reference/grammar-ebnf#2-4-type-definitions-unified-is-syntax)
 để biết đầy đủ các quy tắc.

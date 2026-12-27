@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: Diagnostics méta
-description: Référence complète des codes d’erreur du méta-système (`M0xx`–`M6xx`), des erreurs de méta-fonctions en position d’expression (`E0410`, `E0441`–`E0446`), des avertissements d’attributs (`W0400`–`W0403`), des avertissements de phases (`W1000`–`W1002`) et des avis du méta-linter.
+description: Référence complète des codes d’erreur du méta-système (M0xx–M6xx), des erreurs de méta-fonctions en position d’expression (E0410, E0441–E0446), des avertissements d’attributs (W0400–W0403), des avertissements de phases (W1000–W1002) et des avis du méta-linter.
 locale: "fr"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "a43a6c0e2b1c6031"
+canonicalSha256: "7c298ecdcb438e61"
 slug: "/fr/docs/language/meta/error-codes"
 ---
 

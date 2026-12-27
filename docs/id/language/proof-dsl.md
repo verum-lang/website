@@ -4,7 +4,7 @@ title: DSL Pembuktian
 description: "Teorema, lema, taktik, dan pembuktian kalkulatif dalam Verum."
 locale: "id"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9622a75fcf4a809a"
+canonicalSha256: "32c2b6006b16ec6a"
 slug: "/id/docs/language/proof-dsl"
 ---
 
@@ -23,7 +23,7 @@ terstruktur (`have`/`show`). Untuk katalog taktik, lihat
 memilih backend, lihat
 **[verification/smt-routing](/id/docs/verification/smt-routing)**.
 
-:::caution{title="Badan `tactic` diurai tetapi tidak diperiksa"}
+:::caution{title="Badan tactic diurai tetapi tidak diperiksa"}
 
 Resolusi nama dan pemeriksaan tipe tidak memasuki badan `tactic`. Dua
 baris yang sama ditolak di dalam `fn` dan diterima di dalam `tactic`:
@@ -223,7 +223,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` bukan meta-fungsi kompiler terdaftar"}
+:::warning{title="@llm_oracle bukan meta-fungsi kompiler terdaftar"}
 
 Setiap `@name(...)` pada posisi ekspresi diperiksa terhadap otoritas tunggal
 `verum_ast::meta_fn::REGISTRY` sebelum inferensi tipe. Karena

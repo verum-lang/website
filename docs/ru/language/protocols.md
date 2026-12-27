@@ -4,7 +4,7 @@ title: Протоколы
 description: "Документация Verum: Протоколы."
 locale: "ru"
 canonicalId: "language/protocols"
-canonicalSha256: "9232ebaa10c64b21"
+canonicalSha256: "e7df569a2cd87a47"
 slug: "/ru/docs/language/protocols"
 ---
 
@@ -48,7 +48,7 @@ type Iterator is protocol {
 - `Self` ссылается на реализующий тип; `Self.Item` — на его ассоциированный
   тип.
 
-:::warning{title="`protocol P { ... }` само по себе не входит в грамматику"}
+:::warning{title="protocol P { ... } само по себе не входит в грамматику"}
 
 Грамматика доходит до `protocol` только через определение типа, поэтому
 канонической синтаксической формой является `type P is protocol { ... };`.

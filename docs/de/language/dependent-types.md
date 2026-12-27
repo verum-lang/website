@@ -4,7 +4,7 @@ title: Abhängige Typen
 description: "Verum-Dokumentation: Abhängige Typen."
 locale: "de"
 canonicalId: "language/dependent-types"
-canonicalSha256: "093fa3fb48e8283a"
+canonicalSha256: "50ab08d944b069a3"
 slug: "/de/docs/language/dependent-types"
 ---
 
@@ -103,7 +103,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="Es gibt keine explizite `Pi`-Oberflächensyntax"}
+:::caution{title="Es gibt keine explizite Pi-Oberflächensyntax"}
 `Π` ist der interne Name des Kernels für den abhängigen Funktionstyp, nichts, was man direkt schreibt. `type ReplicateOf<T> is Pi (n: Int) . [T; n];` führt zu einem Parse-Fehler — der Parser stoppt am `.`. Schreiben Sie die abhängige Funktion selbst in einer der beiden obigen Formen und lassen Sie sie elaborieren.
 
 Dasselbe gilt für die unten beschriebene Schreibweise mit implizitem Binder: `Pi { k: K } (m: Map<K, V>) . Maybe<V>` wird ebenfalls nicht geparst. Implizite Parameter stehen in der eigenen generischen Parameterliste der Funktion. In Theoremsignaturen, die unter `verum-source-pi-id/1` elaboriert werden, lassen sich abhängige Gesetzeshypothesen höherer Ordnung auch als rein Meta-parametrisierte Rang-2-Funktionstypen `fn<i: meta X>() -> E(...)` schreiben und per expliziter Termanwendung `law(j)` instanziieren, entsprechend `forall i: X. ...` im nativen Replay.

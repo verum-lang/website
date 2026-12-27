@@ -4,7 +4,7 @@ title: Katalog Taktik
 description: Setiap taktik bawaan — tanda tangan, semantik, dan kapan menggunakan masing-masing.
 locale: "id"
 canonicalId: "reference/tactics"
-canonicalSha256: "5fca2f0e95bb888b"
+canonicalSha256: "b6cfb21008c3e11c"
 slug: "/id/docs/reference/tactics"
 ---
 
@@ -416,7 +416,7 @@ eksplisit ketika cabang memerlukan bukti yang berbeda.
 
 ## Taktik buatan pengguna {#user-defined-tactics}
 
-:::caution{title="Badan `tactic` di-parse tetapi tidak diperiksa"}
+:::caution{title="Badan tactic di-parse tetapi tidak diperiksa"}
 
 Resolusi nama dan pemeriksaan tipe tidak memasuki badan
 `tactic`. Dua baris yang sama ditolak di dalam `fn` dan diterima
@@ -516,7 +516,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` bukan fungsi meta yang terdaftar"}
+:::warning{title="@llm_oracle bukan fungsi meta yang terdaftar"}
 
 `@llm_oracle` tidak terdaftar dalam `verum_ast::meta_fn::REGISTRY`. Pada posisi
 ekspresi biasa, memanggil `@name(...)` yang tidak dikenal ditolak dengan

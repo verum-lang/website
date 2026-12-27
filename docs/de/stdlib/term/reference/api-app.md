@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/app/accessibility ist complete und core-tests/term/app/command ist unter dem Interpreter stable; core-tests/term/app/prompt und die vollständige Event-Loop sind in INVENTORY.md weiterhin unverified."
 locale: "de"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "d46a46870f1f4ab3"
+canonicalSha256: "adc7b442b7a502e7"
 slug: "/de/docs/stdlib/term/reference/api-app"
 ---
 
@@ -92,7 +92,7 @@ public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
 public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
 
-:::note{title="Subscription-Builder-Aliase in `core.term.app`"}
+:::note{title="Subscription-Builder-Aliase in core.term.app"}
 `core.term.app.subscription` definiert `none`, `from_stream` und `batch`. Das
 Dachmodul `core.term.app` re-exportiert sie als **`sub_none`**,
 **`sub_from_stream`** und **`sub_batch`**, damit sie nicht mit

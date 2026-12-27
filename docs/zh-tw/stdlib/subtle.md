@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/subtle/constant_time 為 stable，且 core-tests/security/util/constant_time 具備直譯器與原生的 partial 涵蓋率；zeroize 在 core-tests/security/util/zeroize 中仍為 unverified（程式碼產生層級已釘選揮發性 memset 的保留）。"
 locale: "zh-tw"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "47d0aafdf0cd6625"
+canonicalSha256: "57a502dae98d039c"
 slug: "/zh-tw/docs/stdlib/subtle"
 ---
 
@@ -89,7 +89,7 @@ public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 | `constant_time_eq_text(a: &Text, b: &Text)` | `Bool` | 立即回傳 `false`；UTF-8 位元組長度視為公開資訊 |
 | `constant_time_compare(a: &[Byte], b: &[Byte])` | `Int`（`-1`、`0`、`1`） | 立即比較長度（若 `a.len() < b.len()` 則回傳 `-1`，否則為 `1`） |
 
-:::warning{title="`@verify(constant_time)` 目前的程式碼產生邊界"}
+:::warning{title="@verify(constant_time) 目前的程式碼產生邊界"}
 這三個函式在原始碼中皆帶有 `@verify(constant_time)` 以記錄設計意圖，並採用在原始碼層級避免機密相依分支的純 Verum 位元遮罩演算法。**目前尚未強制執行常數時間機器碼降階的自動編譯器／程式碼產生驗證**：`@verify(constant_time)` 目前尚未閘控或自動稽核 LLVM 最佳化階段，以證明沒有任何目標指令會引入機密相依分支。在硬體層級時序保證至關重要的情境下，請針對您的平台與最佳化層級檢視產生的目標組合語言。
 :::
 

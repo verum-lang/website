@@ -4,7 +4,7 @@ title: Test yazma en iyi uygulamaları
 description: "Verum belgeleri: Test yazma en iyi uygulamaları."
 locale: "tr"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/tr/docs/guides/testing-best-practices"
 ---
 
@@ -15,7 +15,7 @@ kapsamlı bir rehber. Buradaki her öneri test çalıştırıcısıyla birebir
 uyumludur — örneklerde gösterilen tüm öznitelikler, doğrulamalar ve CLI
 bayrakları `verum test` ve `verum bench` tarafından desteklenir.
 
-:::tip{title="`verum` test çalıştırıcısını temel alır"}
+:::tip{title="verum test çalıştırıcısını temel alır"}
 Aşağıda gösterilen tüm doğrulama çağrıları, öznitelikler ve CLI bayrakları
 `core/base/panic.vr` ile birlikte `test.rs`, `property.rs` ve `bench.rs`
 içindeki çalıştırıcı uygulamasına karşılık gelir. Bağlam tabanlı sahte

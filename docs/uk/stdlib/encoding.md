@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint стабільний; hex, base64, base32, json_pointer і cbor мають регресійне покриття; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem і der залишаються неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/uk/docs/stdlib/encoding"
 ---
 
@@ -686,7 +686,7 @@ URL-безпечний алфавіт `-`/`_` без доповнення від
 
 ## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
 
-:::note{title="API байтових зрізів (`&[Byte]` / `List<Byte>`)"}
+:::note{title="API байтових зрізів (&[Byte] / List<Byte>)"}
 На відміну від `core.encoding.base64` і `core.encoding.hex` — які кодують у
 `Text` і декодують із `&Text` — **`core.encoding.base32` та `core.encoding.base58`
 працюють над `&[Byte]` і повертають `List<Byte>`**. Перетворюйте за допомогою

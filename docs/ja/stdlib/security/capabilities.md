@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain)。core-tests/security/permission は適合性インベントリで未検証のままです。値レベルのケイパビリティ制限およびコンパイラの分類アノテーションは別個のメカニズムとして動作します。"
 locale: "ja"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "cad665e55b745d3b"
+canonicalSha256: "87a21787733288f8"
 slug: "/ja/docs/stdlib/security/capabilities"
 ---
 

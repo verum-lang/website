@@ -1,10 +1,10 @@
 ---
 sidebar_position: 11
 title: 差異化 Lean 檢查器
-description: "Verum 可信基礎核心與獨立 Lean 可執行檔（`verum_replay_checker`）之間的逐憑證一致性閘道。兩者皆會執行 24 份憑證的標準測試組；每份憑證的判定結果必須一致。三方證明器重播檢查健全性匯出結果的後設理論形狀，而此閘道則檢查操作核心——與獨立重新實作擁有相同的接受／拒絕判定。"
+description: "Verum 可信基礎核心與獨立 Lean 可執行檔（verum_replay_checker）之間的逐憑證一致性閘道。兩者皆會執行 24 份憑證的標準測試組；每份憑證的判定結果必須一致。三方證明器重播檢查健全性匯出結果的後設理論形狀，而此閘道則檢查操作核心——與獨立重新實作擁有相同的接受／拒絕判定。"
 locale: "zh-tw"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "759fc92cde047fa1"
+canonicalSha256: "e2bbec976898df23"
 slug: "/zh-tw/docs/architecture/differential-lean-checker"
 ---
 

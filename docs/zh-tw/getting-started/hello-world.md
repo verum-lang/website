@@ -4,7 +4,7 @@ title: Hello, World
 description: "你的第一個 Verum 程式——經典的印出範例、精化型別，以及 SMT 實際運作展示。"
 locale: "zh-tw"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "21840992d10967d3"
+canonicalSha256: "86a1de45c5f2172e"
 slug: "/zh-tw/docs/getting-started/hello-world"
 ---
 
@@ -233,7 +233,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 `verum test` 會將每個測試建置並執行為原生二進位檔——如標頭所示的 `tier=aot`——因此第一次執行時每個測試都會耗費一次 AOT 編譯時間。這裡省略了耗時數字，因為該時間主要取決於編譯耗時與你的機器效能。
 
-:::note{title="為什麼第二個測試要寫 `let result: Text`"}
+:::note{title="為什麼第二個測試要寫 let result: Text"}
 
 `greet` 回傳的是 `Greeting`，也就是 `Text` 的精化型別。對該值呼叫 `.contains` 會經過 AOT 方法分派，目前在該路徑下會遺失基礎型別而中止——`verum test` 預設以 `tier=aot` 執行，因此在該模式下會失敗，但在直譯器下則能通過。透過基礎型別繫結即可避開此問題。同一個值上的 `.len()` 與 `.is_empty()` 則不受影響，這也是第一個測試不需要型別標註的原因。
 

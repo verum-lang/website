@@ -4,7 +4,7 @@ title: "Hello, World（你好，世界）"
 description: 你的第一个 Verum 程序——经典的打印输出、精化类型以及 SMT 求解实战。
 locale: "zh"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "21840992d10967d3"
+canonicalSha256: "86a1de45c5f2172e"
 slug: "/zh/docs/getting-started/hello-world"
 ---
 
@@ -231,7 +231,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 `verum test` 会将每个测试构建并运行为原生二进制文件——即标题行中的 `tier=aot`——因此首次运行需要为每个测试付出一次 AOT 编译的开销。这里省略了具体耗时，因为耗时主要取决于该次编译和你的机器性能。
 
-:::note{title="为什么第二个测试中要写 `let result: Text`"}
+:::note{title="为什么第二个测试中要写 let result: Text"}
 
 `greet` 返回 `Greeting`，它是 `Text` 的精化类型。在该值上调用 `.contains` 会经过 AOT 方法分派，目前该路径会丢失底层基类型并中止执行——由于 `verum test` 默认在 `tier=aot` 下运行，该测试在 AOT 下会失败，而在解释器下则会通过。通过基类型进行绑定可以规避此问题。同一个值上的 `.len()` 和 `.is_empty()` 不受影响，这就是为什么第一个测试不需要额外类型标注。
 

@@ -4,7 +4,7 @@ title: "Os quatro tipos de macro"
 description: "Macros de derivação, de atributo, do tipo função e declarativas em Verum — sintaxe, entradas, fragmentos de gramática e suporte do compilador."
 locale: "pt-br"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "63bd2d6e93d61b0f"
+canonicalSha256: "6e4efa62e0fc8a59"
 slug: "/pt-br/docs/language/meta/macro-kinds"
 ---
 
@@ -192,7 +192,7 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="Status de expansão para regras `meta`"}
+:::note{title="Status de expansão para regras meta"}
 
 O analisador sintático aceita declarações `meta name(params) { pattern => expr }` e suprime avisos de nome desconhecido (`E0410`) para chamadas que correspondam a uma declaração `meta` no mesmo módulo. No momento da verificação de tipos, chamar uma macro `meta` declarada pelo usuário relata **`E0441`** (a expansão de macros em nível de expressão não está implementada); use uma `fn` comum quando a avaliação for necessária.
 

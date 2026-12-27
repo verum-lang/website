@@ -4,7 +4,7 @@ title: "Kanıt DSL'i"
 description: "Verum'da teoremler, lemmalar, taktikler ve hesaplamalı kanıtlar."
 locale: "tr"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9622a75fcf4a809a"
+canonicalSha256: "32c2b6006b16ec6a"
 slug: "/tr/docs/language/proof-dsl"
 ---
 
@@ -22,7 +22,7 @@ belgeler. Taktik kataloğu için bkz.
 nasıl seçtiğini öğrenmek için bkz.
 **[verification/smt-routing](/tr/docs/verification/smt-routing)**.
 
-:::caution{title="Bir `tactic` gövdesi ayrıştırılır ancak denetlenmez"}
+:::caution{title="Bir tactic gövdesi ayrıştırılır ancak denetlenmez"}
 
 Ad çözümleme ve tür denetimi bir `tactic` gövdesinin içine girmez. Aynı
 iki satır `fn` içinde reddedilirken `tactic` içinde kabul edilir:
@@ -221,7 +221,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle`, kayıtlı bir derleyici meta-işlevi değildir"}
+:::warning{title="@llm_oracle, kayıtlı bir derleyici meta-işlevi değildir"}
 
 İfade konumundaki her `@name(...)` çağrısı, tür çıkarımından önce tek
 `verum_ast::meta_fn::REGISTRY` otoritesine karşı denetlenir.

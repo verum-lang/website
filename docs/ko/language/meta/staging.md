@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "다단계 인용(Multi-Stage Quoting)"
-description: "Verum의 N단계 스테이징 메타프로그래밍 — `meta(N)`, `quote(M)`, 단계 간 `lift`, `$(stage N){ ... }`, 그리고 `$$` 이스케이프."
+description: "Verum의 N단계 스테이징 메타프로그래밍 — meta(N), quote(M), 단계 간 lift, $(stage N){ ... }, 그리고 $$ 이스케이프."
 locale: "ko"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/ko/docs/language/meta/staging"
 ---
 

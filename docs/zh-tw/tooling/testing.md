@@ -4,7 +4,7 @@ title: 測試
 description: "Verum 文件：測試。"
 locale: "zh-tw"
 canonicalId: "tooling/testing"
-canonicalSha256: "1717ae3029882166"
+canonicalSha256: "9aef045ed74492c2"
 slug: "/zh-tw/docs/tooling/testing"
 ---
 
@@ -184,7 +184,7 @@ assert_contains(&list, &needle);                  // 成員包含
 
 每個斷言在失敗時都會以穩定的訊息前綴觸發 panic；執行器會讀取所產生的 `InterpreterError.Panic` 或行程結束代碼 1，並將該測試標記為失敗。
 
-:::caution{title="使用 `catch_unwind` 斷言預期的 panic"}
+:::caution{title="使用 catch_unwind 斷言預期的 panic"}
 對於預期會觸發 panic 的測試，請直接呼叫 `catch_unwind`，而非使用 `assert_panics`：
 
 ```verum

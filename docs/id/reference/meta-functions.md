@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: Fungsi Meta
-description: "Registri lengkap fungsi waktu kompilasi berawalan `@` dan primitif kompiler pada posisi ekspresi."
+description: "Registri lengkap fungsi waktu kompilasi berawalan @ dan primitif kompiler pada posisi ekspresi."
 locale: "id"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "6b0aa8b669945964"
+canonicalSha256: "b8ea2caf7c83f081"
 slug: "/id/docs/reference/meta-functions"
 ---
 
@@ -66,7 +66,7 @@ atau `nil`.
 | `E0445` | Diagnostik waktu kompilasi yang dimunculkan oleh pemanggilan `@error("...")` milik program itu sendiri. | `@error("unsupported target")` |
 | `E0446` | Fungsi meta dengan aritas bukan nol disebut polos tanpa tanda kurung (tidak dapat diteruskan sebagai nilai kelas satu; bungkus dalam lambda). | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="Penulisan `@name` polos vs `@name()`"}
+:::info{title="Penulisan @name polos vs @name()"}
 
 Fungsi meta beraritas nol (`@file`, `@line`, `@column`, `@module`, `@function`,
 `@builtin_i0`, `@builtin_i1`) dapat ditulis dengan atau tanpa tanda kurung:
@@ -236,7 +236,7 @@ Kelima fungsi meta lokasi sumber mengambil nol argumen (`Exact(0)`), tercantum
 dalam `meta_function_name`, dan dapat ditulis polos (`@file`) atau dipanggil
 (`@file()`).
 
-:::caution{title="Keluaran codegen saat ini untuk `@file`, `@line`, dan `@column`"}
+:::caution{title="Keluaran codegen saat ini untuk @file, @line, dan @column"}
 
 `@module()` dan `@function()` menghasilkan jalur modul penutup dan nama
 fungsi. `@line()` dan `@column()` saat ini mengevaluasi ke `0`, dan `@file()`
@@ -386,7 +386,7 @@ ada terutama untuk `core/` dan kode sistem tingkat rendah.
 
 ## Introspeksi tipe {#type-introspection}
 
-:::caution{title="Direservasi dan ditolak (`E0442`)"}
+:::caution{title="Direservasi dan ditolak (E0442)"}
 
 Ketiga belas fungsi meta introspeksi tipe pada posisi ekspresi di bawah ini
 terdaftar dalam `verum_ast::meta_fn::REGISTRY` dengan `Status::Unimplemented`.
@@ -454,7 +454,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## Builtin meta aset build dan info proyek {#build-asset-and-project-info-meta-builtins}
 
-:::caution{title="Tidak ada di registri ekspresi `@` (`E0410` jika dipanggil dengan `@`)"}
+:::caution{title="Tidak ada di registri ekspresi @ (E0410 jika dipanggil dengan @)"}
 
 Fungsi pembantu pemuatan aset dan penandaan versi di bawah ini terdaftar sebagai
 builtin meta-interpreter di bawah `BuildAssets` dan `ProjectInfo`

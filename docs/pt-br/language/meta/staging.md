@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "Quoting Multiestágio"
-description: "Metaprogramação estagiada de N níveis em Verum — `meta(N)`, `quote(M)`, `lift` entre estágios, `$(stage N){ ... }` e escapes `$$`."
+description: "Metaprogramação estagiada de N níveis em Verum — meta(N), quote(M), lift entre estágios, $(stage N){ ... } e escapes $$."
 locale: "pt-br"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/pt-br/docs/language/meta/staging"
 ---
 

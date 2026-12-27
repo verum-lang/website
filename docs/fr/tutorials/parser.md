@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "Écrire un parseur de zéro"
-description: "Analyse syntaxique par combinateurs avec des tranches `&Text` et des résultats typés par raffinement."
+description: "Analyse syntaxique par combinateurs avec des tranches &Text et des résultats typés par raffinement."
 locale: "fr"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/fr/docs/tutorials/parser"
 ---
 

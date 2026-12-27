@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: "Kuotasi, Splice, dan Higiene"
-description: "Bahasa templat `quote { ... }`, bentuk splice, `QuoteBuilder`, dan higiene himpunan-cakupan."
+description: "Bahasa templat quote { ... }, bentuk splice, QuoteBuilder, dan higiene himpunan-cakupan."
 locale: "id"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/id/docs/language/meta/quote-and-hygiene"
 ---
 

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "TUI-Apps testen"
-description: "Unit-Tests für `update`, Snapshot-Tests für `view` und Integrationstests mit einem virtuellen Terminal."
+description: "Unit-Tests für update, Snapshot-Tests für view und Integrationstests mit einem virtuellen Terminal."
 locale: "de"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/de/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Leitfaden zum Testen von Modellen aus core.term und Buffer-Snapshots; core-tests/term/app/command ist stable und core-tests/term/app/accessibility ist complete, während die Layer-3-Rendering- und vollständigen App-Loop-Suiten in INVENTORY.md weiterhin unverified sind."

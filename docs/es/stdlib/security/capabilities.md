@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anillo 5 (dominio). core-tests/security/permission sigue sin verificar en el inventario de conformidad; las restricciones de capacidad a nivel de valor y las anotaciones de clasificación del compilador operan como mecanismos distintos."
 locale: "es"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "cad665e55b745d3b"
+canonicalSha256: "87a21787733288f8"
 slug: "/es/docs/stdlib/security/capabilities"
 ---
 

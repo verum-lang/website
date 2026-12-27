@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Citas multietapa
-description: Metaprogramación por etapas de N niveles en Verum — `meta(N)`, `quote(M)`, `lift` entre etapas, `$(stage N){ ... }` y escapes `$$`.
+description: Metaprogramación por etapas de N niveles en Verum — meta(N), quote(M), lift entre etapas, $(stage N){ ... } y escapes $$.
 locale: "es"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/es/docs/language/meta/staging"
 ---
 

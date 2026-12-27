@@ -4,7 +4,7 @@ title: 運算子
 description: 完整運算子一覽表 — 優先順序、結合性與多載協定。
 locale: "zh-tw"
 canonicalId: "reference/operators"
-canonicalSha256: "401c915f3074a7ea"
+canonicalSha256: "907d1288d617d208"
 slug: "/zh-tw/docs/reference/operators"
 ---
 
@@ -175,7 +175,7 @@ if x is not None             { use(x); }             // 否定測試
 
 `is` 與 `==`/`<`/`>` 具有相同的優先順序（第 11 級）。它是一種模式**測試**；在可存取的情況下，該模式引入的繫結作用範圍會延伸至測試運算式之外。
 
-:::note{title="`is` 不接受守衛條件，且型別測試屬於模式"}
+:::note{title="is 不接受守衛條件，且型別測試屬於模式"}
 
 **模式後方加上守衛條件屬於語法錯誤。** 沒有 `is P if cond` 這種寫法；
 帶有守衛條件的模式測試必須寫成帶有守衛分支的 `match`。

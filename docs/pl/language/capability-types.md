@@ -1,10 +1,10 @@
 ---
 sidebar_position: 28
 title: Typy uprawnień
-description: "Bezpieczne typowo osłabianie uprawnień za pomocą `T with [Read, Write, ...]`."
+description: "Bezpieczne typowo osłabianie uprawnień za pomocą T with [Read, Write, ...]."
 locale: "pl"
 canonicalId: "language/capability-types"
-canonicalSha256: "4c7abcda4320fb10"
+canonicalSha256: "2b500defdef6e36b"
 slug: "/pl/docs/language/capability-types"
 ---
 

@@ -1,7 +1,7 @@
 ---
 sidebar_position: 21
 title: "標準程式庫環狀架構"
-description: "Verum `core/` 的九環無循環相依架構、內聚環、執行期設定檔，以及預編譯的 `.vbca` 封存檔。"
+description: "Verum core/ 的九環無循環相依架構、內聚環、執行期設定檔，以及預編譯的 .vbca 封存檔。"
 locale: "zh-tw"
 canonicalId: "architecture/stdlib-ring-architecture"
 canonicalSha256: "1f8cb63cbc315c92"

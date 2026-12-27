@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Testando aplicações TUI
-description: "Testes unitários para `update`, testes de snapshot para `view` e testes de integração com um terminal virtual."
+description: "Testes unitários para update, testes de snapshot para view e testes de integração com um terminal virtual."
 locale: "pt-br"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/pt-br/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Guia para testar modelos de core.term e snapshots de Buffer; core-tests/term/app/command está stable e core-tests/term/app/accessibility está complete, enquanto as suítes de renderização da Camada 3 e de loop completo de app permanecem não verificadas em INVENTORY.md."

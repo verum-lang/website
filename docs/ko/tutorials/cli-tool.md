@@ -4,7 +4,7 @@ title: 타입 안전 CLI 도구 만들기
 description: 명령줄 인자 파싱, 파일 읽기, 출력 포맷팅, 테스트와 벤치마크 추가하기.
 locale: "ko"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/ko/docs/tutorials/cli-tool"
 ---
 
@@ -155,7 +155,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. 메인 함수 {#5-main}
 
-:::note{title="`env.args()`를 사용하려면 `core.base.env`를 마운트해야 합니다"}
+:::note{title="env.args()를 사용하려면 core.base.env를 마운트해야 합니다"}
 `core.base.env`는 명령줄 인자를 읽는 표준 방법인 `args() -> List<Text>`를 선언합니다.
 `mount core.base.env;`가 없으면 단순 `env`는 `core/meta/contexts.vr`의
 프렐루드(prelude)에 노출된 `fn env(key: Text) -> Maybe<Text>`로 해석되어,

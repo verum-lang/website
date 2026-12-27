@@ -4,7 +4,7 @@ title: Literais com tag
 description: "Literais tipados por domínio — sql#, json#, rx#, url#, d#, sh# e mais."
 locale: "pt-br"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/pt-br/docs/language/tagged-literals"
 ---
 
@@ -123,7 +123,7 @@ jpath#"..."    → JsonPath        // alias: jsonpath#
 
 `LiteralRegistry` inclui um validador de regex em tempo de compilação para `rx#` e `regex#` (executado em `MacroExpansionPhase`). No pipeline padrão da CLI, `rx#"..."` atribui o tipo `Regex` sem validar nem compilar o padrão em um valor `Regex` em tempo de execução — consulte [Cookbook → Regex](/pt-br/docs/cookbook/regex) e [`text/regex`](/pt-br/docs/stdlib/text) para construir padrões executáveis com `Regex.new(...)`.
 
-:::danger{title="Tipos nominais de tag vs declarações concretas em `core/`"}
+:::danger{title="Tipos nominais de tag vs declarações concretas em core/"}
 
 Vários tipos de tag atribuídos por `verum_types` são nomes nominais simbólicos sem uma declaração `type` concreta correspondente em `core/`:
 

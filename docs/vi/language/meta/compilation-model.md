@@ -4,7 +4,7 @@ title: Mô hình biên dịch
 description: Cách trình biên dịch Verum lập lịch siêu lập trình — kiến trúc đa pha, hộp cát meta, đảm bảo tính tất định và giới hạn tài nguyên.
 locale: "vi"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "a2260fa7e1f708ca"
+canonicalSha256: "4a66c9ff317bd2b2"
 slug: "/vi/docs/language/meta/compilation-model"
 ---
 
@@ -57,7 +57,7 @@ biên dịch:
 4. Các đoạn ghép `quote` được mở rộng dưới hệ thống vệ sinh (hygiene), theo sau
    bởi bước kiểm tra vệ sinh hậu ghép để bắt lỗi chiếm đoạt tên vô ý.
 
-:::note{title="Đường ống CLI mặc định so với `MacroExpansionPhase`"}
+:::note{title="Đường ống CLI mặc định so với MacroExpansionPhase"}
 
 Đường ống `CompilationPipeline` CLI mặc định (`verum check`, `verum run`,
 `verum build`) không gọi `LiteralRegistry::parse_literal` trên các literal

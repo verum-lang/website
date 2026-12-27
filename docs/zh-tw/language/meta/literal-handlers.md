@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: 字面值處理器
-description: '標記字面值（`sql#"..."`、`rx#"..."`、`json#"..."`、`sh#"..."`）、`LiteralRegistry` 剖析器、標記插值（`${expr}`）、`@tagged_literal` 與 `@interpolation_handler`。'
+description: '標記字面值（sql#"..."、rx#"..."、json#"..."、sh#"..."）、LiteralRegistry 剖析器、標記插值（${expr}）、@tagged_literal 與 @interpolation_handler。'
 locale: "zh-tw"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/zh-tw/docs/language/meta/literal-handlers"
 ---
 
@@ -18,7 +18,7 @@ Verum 的字面值處理器架構透過具名領域型別（nominal domain types
 - **標記插值字面值（Tagged interpolated literals）** — `tag#"prefix ${expr} suffix"` 與 `tag#"""... ${expr} ..."""`，將領域標記與 `${expr}` 插值結合在一起。
 - **格式字串與安全插值處理器** — 內建的 `f"..."` / `fmt"..."` 以及使用 `@interpolation_handler("name")` 宣告的自訂處理器。
 
-:::warning{title="管線範圍：`MacroExpansionPhase` 與預設 CLI 的差異"}
+:::warning{title="管線範圍：MacroExpansionPhase 與預設 CLI 的差異"}
 
 透過 `LiteralRegistry::parse_literal` 進行的完整編譯期剖析，會在 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）處理 `LiteralKind::Tagged` 節點時執行。
 
@@ -124,7 +124,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="內建與自訂 `@tagged_literal` 處理器目前的分派行為"}
+:::note{title="內建與自訂 @tagged_literal 處理器目前的分派行為"}
 
 在 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）中，上述內建標記會針對 `LiteralKind::Tagged` 節點執行其在 `LiteralRegistry` 中的編譯期剖析器；而使用者定義的 `@tagged_literal("tag")` 處理器則會在 Pass 1 期間接受驗證與登錄，目前會產生 `ParsedLiteral::Custom`，而非行內執行該使用者 Verum 主體。
 

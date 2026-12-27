@@ -229,7 +229,7 @@ Every assertion panics on failure with a stable message prefix; the
 runner reads the resulting `InterpreterError.Panic` or process exit
 code 1 and categorises the test as failed.
 
-:::caution{title="Use `catch_unwind` to assert expected panics"}
+:::caution{title="Use catch_unwind to assert expected panics"}
 For tests that expect a panic, invoke `catch_unwind` directly rather than
 calling `assert_panics`:
 

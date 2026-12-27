@@ -4,7 +4,7 @@ title: Привет, мир
 description: "Ваша первая программа на Verum — канонический вывод, тип-уточнение и SMT в действии."
 locale: "ru"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "21840992d10967d3"
+canonicalSha256: "86a1de45c5f2172e"
 slug: "/ru/docs/getting-started/hello-world"
 ---
 
@@ -286,7 +286,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 каждого теста. Длительность здесь опущена, так как она определяется временем этой
 компиляции и характеристиками вашей машины.
 
-:::note{title="Зачем `let result: Text` во втором тесте"}
+:::note{title="Зачем let result: Text во втором тесте"}
 
 `greet` возвращает `Greeting`, уточнение типа `Text`. Вызов `.contains`
 у этого значения проходит через AOT-диспетчеризацию методов, которая в настоящее время

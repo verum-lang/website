@@ -4,7 +4,7 @@ title: "Інтерфейс зовнішніх функцій (FFI)"
 description: "Документація Verum: FFI (інтерфейс зовнішніх функцій)."
 locale: "uk"
 canonicalId: "language/ffi"
-canonicalSha256: "9ed28380ae66931b"
+canonicalSha256: "edca422c19e46484"
 slug: "/uk/docs/language/ffi"
 ---
 
@@ -29,7 +29,7 @@ extern "C" {
 Оголошує функції C, доступні у Verum. Ці оголошення не генерують
 код — вони описують сигнатуру зовнішнього символу.
 
-:::caution{title="`Text` — це не C-рядок"}
+:::caution{title="Text — це не C-рядок"}
 
 Варіативний виклик працює — `snprintf(buf, 32, fmt, 42)` повертає 2 і
 записує `42` на обох рівнях — але аргумент формату вище є типом C

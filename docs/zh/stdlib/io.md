@@ -17,7 +17,7 @@ status_defects:
     summary: "通过 IoEngine.poll 进行的异步 I/O 轮询在各平台上仍为部分支持"
 locale: "zh"
 canonicalId: "stdlib/io"
-canonicalSha256: "c662a9f561ca60b4"
+canonicalSha256: "121b1164f07a7f78"
 slug: "/zh/docs/stdlib/io"
 ---
 
@@ -823,7 +823,7 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 | `ExitStatus`（Windows） | 直接存储原始 Windows 进程退出码（`is_exited()` 恒为 `true`；`is_signaled()` 恒为 `false`，`signal()` 为 `0`）。 |
 | `IoEngine` | 跨平台异步 I/O 多路复用（`io_uring` / `kqueue` / IOCP）仍为部分支持。 |
 
-:::caution{title="Windows 平台 `File` I/O 运行时覆盖情况"}
+:::caution{title="Windows 平台 File I/O 运行时覆盖情况"}
 
 `core/io/file.vr` 已通过 `core.sys.windows.kernel32` 和 `core.sys.common`
 绑定了 Windows 文件操作（`windows_open_file`、`windows_close_file`、

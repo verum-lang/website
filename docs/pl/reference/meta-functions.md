@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: "Funkcje meta"
-description: "Kompletny rejestr funkcji czasu kompilacji z prefiksem `@` oraz prymitywów kompilatora w pozycji wyrażenia."
+description: "Kompletny rejestr funkcji czasu kompilacji z prefiksem @ oraz prymitywów kompilatora w pozycji wyrażenia."
 locale: "pl"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "6b0aa8b669945964"
+canonicalSha256: "b8ea2caf7c83f081"
 slug: "/pl/docs/reference/meta-functions"
 ---
 
@@ -67,7 +67,7 @@ zanim inferencja typów przypisze typ wynikowy. Nic nie przechodzi po cichu do
 | `E0445` | Diagnostyka czasu kompilacji zgłoszona przez własne wywołanie `@error("...")` programu. | `@error("unsupported target")` |
 | `E0446` | Funkcja meta o niezerowej arności podana bezpośrednio bez nawiasów (nie może być przekazana jako wartość pierwszej klasy; należy opakować ją w lambdę). | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="Gołe `@name` a `@name()`"}
+:::info{title="Gołe @name a @name()"}
 
 Funkcje meta o zerowej arności (`@file`, `@line`, `@column`, `@module`,
 `@function`, `@builtin_i0`, `@builtin_i1`) mogą być zapisywane z nawiasami lub
@@ -241,7 +241,7 @@ Wszystkie pięć funkcji meta lokalizacji źródłowej przyjmuje zero argumentó
 (`Exact(0)`), znajduje się na liście `meta_function_name` i może być
 zapisywanych bez nawiasów (`@file`) lub z wywołaniem (`@file()`).
 
-:::caution{title="Bieżący wynik generowania kodu dla `@file`, `@line` i `@column`"}
+:::caution{title="Bieżący wynik generowania kodu dla @file, @line i @column"}
 
 `@module()` i `@function()` zwracają ścieżkę otaczającego modułu i nazwę
 funkcji. `@line()` i `@column()` obliczają się obecnie do `0`, a `@file()`
@@ -393,7 +393,7 @@ niskopoziomowego kodu systemowego.
 
 ## Introspekcja typów {#type-introspection}
 
-:::caution{title="Zarezerwowane i odrzucane (`E0442`)"}
+:::caution{title="Zarezerwowane i odrzucane (E0442)"}
 
 Wszystkie trzynaście poniższych funkcji meta introspekcji typów w pozycji
 wyrażenia jest zarejestrowanych w `verum_ast::meta_fn::REGISTRY` ze statusem
@@ -462,7 +462,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## Wbudowane funkcje meta zasobów budowania i informacji o projekcie {#build-asset-and-project-info-meta-builtins}
 
-:::caution{title="Poza rejestrem wyrażeń `@` (`E0410` przy wywołaniu z `@`)"}
+:::caution{title="Poza rejestrem wyrażeń @ (E0410 przy wywołaniu z @)"}
 
 Poniższe funkcje pomocnicze wczytujące zasoby i znakujące wersję są
 zarejestrowane jako wbudowane funkcje metainterpretera w przestrzeniach

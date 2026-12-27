@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "İşlemselleştirme — saf veri yardımcıları ve sağlamlık sabitleyicileri"
-description: "ATS-V metodolojik kavramlarının Verum tarafında `public fn` olarak nasıl sunulduğu: yaşam döngüsü dereceleri, katman kabul edilebilirliği, temel kapsama, modal sınıflandırmalar, gözlemci listeleri. Ayrıca CI öncesinde sapmayı yakalayan sağlamlık sabitleyicisi disiplini."
+description: "ATS-V metodolojik kavramlarının Verum tarafında public fn olarak nasıl sunulduğu: yaşam döngüsü dereceleri, katman kabul edilebilirliği, temel kapsama, modal sınıflandırmalar, gözlemci listeleri. Ayrıca CI öncesinde sapmayı yakalayan sağlamlık sabitleyicisi disiplini."
 slug: "/tr/docs/architecture-types/operationalisation"
 locale: "tr"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "e55a4e7ba32d2714"
+canonicalSha256: "7455615f096bce2c"
 ---
 
 # İşlemselleştirme — saf veri yardımcıları ve sağlamlık sabitleyicileri {#operationalisation-pure-data-helpers-and-soundness-pins}

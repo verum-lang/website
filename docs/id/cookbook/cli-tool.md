@@ -3,7 +3,7 @@ title: Membangun alat CLI
 description: Argumen, subperintah dengan core.cli, berkas konfigurasi, rantai galat, kode keluar, dan spinner.
 locale: "id"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "5d97a5c8e582ce7a"
+canonicalSha256: "7b4ef94543f0a685"
 slug: "/id/docs/cookbook/cli-tool"
 ---
 
@@ -16,7 +16,7 @@ bantuan yang dibuat otomatis, dan kode keluar yang selaras dengan `sysexits.h`.
 
 ### Minimal (`env.args` langsung) {#minimal-direct-env-args}
 
-:::note{title="`env` memerlukan `mount` eksplisit"}
+:::note{title="env memerlukan mount eksplisit"}
 `core.base.env` mendeklarasikan `args() -> List<Text>`, dan ketiga ejaan
 berikut dapat digunakan:
 
@@ -250,7 +250,7 @@ Catatan:
 
 ### Keluaran galat berwarna dan rantai galat {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` tidak merender string ANSI secara langsung"}
+:::caution{title="Style tidak merender string ANSI secara langsung"}
 `core.term.style.Style` mendeskripsikan atribut untuk buffer sel terminal
 (`core.term.render.buffer.set_style`). Tipe ini tidak memaparkan metode
 untuk membungkus `Text` dalam urutan escape ANSI. Menulis warna langsung ke

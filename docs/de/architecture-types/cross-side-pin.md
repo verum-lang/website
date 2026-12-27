@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "Seitenübergreifende Ausrichtung — Kernel ↔ Verum Pin-Tests"
-description: "Wie die Verum-seitigen `core.architecture.*`-Deklarationen mit den Rust-seitigen `verum_kernel::arch*`-Enums, Structs und Hilfsfunktionen abgeglichen bleiben. Pin-Disziplin, Drift-Erkennung und das vollständige bidirektionale Inventar."
+description: "Wie die Verum-seitigen core.architecture.*-Deklarationen mit den Rust-seitigen verum_kernel::arch*-Enums, Structs und Hilfsfunktionen abgeglichen bleiben. Pin-Disziplin, Drift-Erkennung und das vollständige bidirektionale Inventar."
 slug: "/de/docs/architecture-types/cross-side-pin"
 locale: "de"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # Seitenübergreifende Ausrichtung — Kernel ↔ Verum Pin-Tests {#cross-side-alignment-kernel-verum-pin-tests}

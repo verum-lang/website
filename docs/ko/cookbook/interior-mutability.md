@@ -3,7 +3,7 @@ title: "내부 가변성"
 description: "불변 참조를 통한 변경 — Cell, RefCell, OnceCell, LazyCell, Atomics, Mutex, RwLock, OnceLock."
 locale: "ko"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "d351fc37a8d32e84"
+canonicalSha256: "cc8054ff6ce213c4"
 slug: "/ko/docs/cookbook/interior-mutability"
 ---
 
@@ -257,7 +257,7 @@ implement SettingsStore {
 
 ## 전체 값 교체 — 읽기 위주 상태 {#swapping-whole-values-read-heavy-state}
 
-:::caution{title="`AtomicArc<T>`는 존재하지 않습니다"}
+:::caution{title="AtomicArc<T>는 존재하지 않습니다"}
 `core.sync.atomic`은 `AtomicBool`, `AtomicInt`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64`, `AtomicPtr<T>`와 같은 스칼라 셀과 원시 포인터만 제공합니다. 원자적으로 교체 가능한 공유 포인터는 없으므로, 전체 값에 대한 대기 없는(wait-free) 읽기 경로는 존재하지 않습니다.
 :::
 

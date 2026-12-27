@@ -10,10 +10,10 @@ status_defects:
   - area: "문자"
     summary: "대소문자를 구분하지 않는 ASCII 비교와 하나의 일반 범주(general-category) 분류에 대한 두 개의 조사 항목이 유지되고 있습니다."
   - area: "수치"
-    summary: "`decimal`은 트리에서 가장 취약한 모듈입니다. 정수 수신자(receiver)에 대한 부정(negation) 연산이 디스패치되지 않으며, 그 하위 실패 사례들은 모두 이 문제에서 비롯됩니다. `bigint`는 완료되었습니다."
+    summary: "decimal은 트리에서 가장 취약한 모듈입니다. 정수 수신자(receiver)에 대한 부정(negation) 연산이 디스패치되지 않으며, 그 하위 실패 사례들은 모두 이 문제에서 비롯됩니다. bigint는 완료되었습니다."
 locale: "ko"
 canonicalId: "stdlib/text"
-canonicalSha256: "1a3f413f49cb0055"
+canonicalSha256: "7869f8849c9e2082"
 slug: "/ko/docs/stdlib/text"
 ---
 
@@ -182,7 +182,7 @@ s.to_chars()     -> List<Char>     // 리스트로 수집하는 단축 메서드
 
 반환되는 리스트에는 소스 순서대로 유니코드 스칼라 값당 하나의 요소가 들어 있습니다. 예를 들어 `"Aλ🙂".to_chars()`는 `['A', 'λ', '🙂']`를 생성합니다. 빈 텍스트는 빈 리스트를 생성합니다.
 
-:::danger{title="Tier 0에서 `matches`와 `match_indices`가 빈 결과를 반환합니다"}
+:::danger{title="Tier 0에서 matches와 match_indices가 빈 결과를 반환합니다"}
 확인된 사항이며, 충돌이 아니라 잘못된 결과를 반환합니다:
 
 ```verum

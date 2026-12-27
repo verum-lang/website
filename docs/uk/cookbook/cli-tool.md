@@ -3,7 +3,7 @@ title: "Створення CLI-інструмента"
 description: "Аргументи, підкоманди з core.cli, файли конфігурації, ланцюжки помилок, коди виходу та спінери."
 locale: "uk"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "5d97a5c8e582ce7a"
+canonicalSha256: "7b4ef94543f0a685"
 slug: "/uk/docs/cookbook/cli-tool"
 ---
 
@@ -16,7 +16,7 @@ Verum постачає як низькорівневі примітиви про
 
 ### Мінімальний варіант (прямий `env.args`) {#minimal-direct-env-args}
 
-:::note{title="`env` потребує явного `mount`"}
+:::note{title="env потребує явного mount"}
 `core.base.env` оголошує `args() -> List<Text>`, і працюють усі три
 варіанти запису:
 
@@ -250,7 +250,7 @@ fn load_config() -> Result<AppConfig, Error> {
 
 ### Кольоровий вивід помилок і ланцюжки помилок {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` не відмальовує ANSI-рядки безпосередньо"}
+:::caution{title="Style не відмальовує ANSI-рядки безпосередньо"}
 `core.term.style.Style` описує атрибути для термінального буфера комірок
 (`core.term.render.buffer.set_style`). Він не надає методу для обгортання
 `Text` в ANSI escape-послідовності. Пряме виведення кольору в stderr

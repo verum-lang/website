@@ -4,7 +4,7 @@ title: コンパイルモデル
 description: Verum のコンパイラがメタプログラミングをどのようにスケジュールするか — マルチパスアーキテクチャ、メタサンドボックス、決定性保証、およびリソース制限。
 locale: "ja"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "a2260fa7e1f708ca"
+canonicalSha256: "4a66c9ff317bd2b2"
 slug: "/ja/docs/language/meta/compilation-model"
 ---
 

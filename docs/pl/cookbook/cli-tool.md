@@ -3,7 +3,7 @@ title: "Tworzenie narzędzia CLI"
 description: "Argumenty, podpolecenia za pomocą core.cli, pliki konfiguracyjne, łańcuchy błędów, kody wyjścia oraz wskaźniki postępu."
 locale: "pl"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "5d97a5c8e582ce7a"
+canonicalSha256: "7b4ef94543f0a685"
 slug: "/pl/docs/cookbook/cli-tool"
 ---
 
@@ -17,7 +17,7 @@ zgodnymi z `sysexits.h`.
 
 ### Wersja minimalna (bezpośrednie `env.args`) {#minimal-direct-env-args}
 
-:::note{title="`env` wymaga jawnego `mount`"}
+:::note{title="env wymaga jawnego mount"}
 `core.base.env` deklaruje `args() -> List<Text>`, a wszystkie trzy zapisy
 działają poprawnie:
 
@@ -253,7 +253,7 @@ Uwagi:
 
 ### Kolorowe wyjście błędów i łańcuchy błędów {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` nie renderuje bezpośrednio napisów ANSI"}
+:::caution{title="Style nie renderuje bezpośrednio napisów ANSI"}
 `core.term.style.Style` opisuje atrybuty dla bufora komórek terminala
 (`core.term.render.buffer.set_style`). Nie udostępnia metody owijającej `Text`
 w kody ucieczki ANSI. Zapisywanie koloru bezpośrednio na stderr oznacza

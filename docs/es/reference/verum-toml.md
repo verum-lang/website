@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentación de Verum: Verum.toml."
 locale: "es"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/es/docs/reference/verum-toml"
 ---
 
@@ -141,7 +141,7 @@ codegen_units     = 16               # proyectado a futuro
 panic             = "unwind"         # proyectado a futuro (unwind | abort)
 ```
 
-:::note{title="Campos activos frente a campos proyectados a futuro en `[build]`"}
+:::note{title="Campos activos frente a campos proyectados a futuro en [build]"}
 Solo `windows_subsystem` y `strict_codegen` bajo `[build]` están conectados
 a la tubería de compilación. Los campos restantes (`target`, `opt_level`,
 `incremental`, `lto`, `codegen_units` y `panic`) son analizados y
@@ -279,7 +279,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="Campos proyectados a futuro en `[verify]`"}
+:::note{title="Campos proyectados a futuro en [verify]"}
 `[verify.modules."<path>"]` y `[verify].fail_on_divergence` son analizados
 y validados por el cargador del manifiesto (emitiendo una traza de depuración cuando se establecen),
 pero aún no están conectados a la tubería de despacho de verificación. Los perfiles con nombre
@@ -694,7 +694,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # aún no conectado
 linker  = "clang"                               # aún no conectado
 ```
 
-:::warning{title="Secciones proyectadas a futuro: `[optimization]`, `[lto]`, `[pgo]` y `[cross_compile]`"}
+:::warning{title="Secciones proyectadas a futuro: [optimization], [lto], [pgo] y [cross_compile]"}
 El cargador del manifiesto analiza y valida `[optimization]`, `[lto]`,
 `[pgo]` y `[cross_compile]` (registrando un diagnóstico cuando hay valores
 distintos al predeterminado presentes), pero ninguna de estas cuatro secciones alimenta

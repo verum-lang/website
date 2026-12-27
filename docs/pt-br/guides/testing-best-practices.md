@@ -4,7 +4,7 @@ title: Boas práticas de teste
 description: "Documentação do Verum: Boas práticas de teste."
 locale: "pt-br"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/pt-br/docs/guides/testing-best-practices"
 ---
 
@@ -15,7 +15,7 @@ Um guia abrangente para escrever suítes de testes sustentáveis, rápidas e
 testes — todos os atributos, asserções e sinalizadores de CLI mostrados
 nos exemplos têm suporte de `verum test` e `verum bench`.
 
-:::tip{title="Baseado no executor de testes do `verum`"}
+:::tip{title="Baseado no executor de testes do verum"}
 Todas as chamadas de asserção, atributos e sinalizadores de CLI mostrados
 abaixo correspondem à implementação do executor em `test.rs`, `property.rs`
 e `bench.rs`, juntamente com `core/base/panic.vr`. Mocks baseados em contexto

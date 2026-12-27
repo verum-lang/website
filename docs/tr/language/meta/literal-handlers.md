@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: Değişmez İşleyicileri
-description: "Etiketli değişmezler (`sql#\"...\"`, `rx#\"...\"`, `json#\"...\"`, `sh#\"...\"`), `LiteralRegistry` ayrıştırıcıları, etiketli ara yerleştirme (`${expr}`), `@tagged_literal` ve `@interpolation_handler`."
+description: "Etiketli değişmezler (sql#\"...\", rx#\"...\", json#\"...\", sh#\"...\"), LiteralRegistry ayrıştırıcıları, etiketli ara yerleştirme (${expr}), @tagged_literal ve @interpolation_handler."
 locale: "tr"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/tr/docs/language/meta/literal-handlers"
 ---
 
@@ -26,7 +26,7 @@ Dilbilgisi (`grammar/verum.ebnf`) şunları destekler:
   `f"..."` / `fmt"..."` ve `@interpolation_handler("name")` ile bildirilen özel
   işleyiciler.
 
-:::warning{title="Ardışık düzen kapsamı: `MacroExpansionPhase` ve varsayılan CLI"}
+:::warning{title="Ardışık düzen kapsamı: MacroExpansionPhase ve varsayılan CLI"}
 
 `LiteralRegistry::parse_literal` üzerinden tam derleme zamanı ayrıştırması,
 `LiteralKind::Tagged` düğümleri işlenirken `MacroExpansionPhase`
@@ -155,7 +155,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Yerleşik ve özel `@tagged_literal` işleyicileri için geçerli dağıtım"}
+:::note{title="Yerleşik ve özel @tagged_literal işleyicileri için geçerli dağıtım"}
 
 `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
 içinde, yukarıda listelenen yerleşik etiketler `LiteralKind::Tagged`

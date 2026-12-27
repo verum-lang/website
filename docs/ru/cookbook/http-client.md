@@ -3,13 +3,13 @@ title: HTTP-клиент
 description: Выполнение типизированных GET/POST-запросов с помощью Http1Client, TLS, заголовков и повторных попыток.
 locale: "ru"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "358a77e28c90cf83"
+canonicalSha256: "27f85d3033e90c66"
 slug: "/ru/docs/cookbook/http-client"
 ---
 
 # HTTP-клиент {#http-client}
 
-:::info{title="Поставляемый клиент HTTP/1.1 и заменяемая точка стыка `HttpClient`"}
+:::info{title="Поставляемый клиент HTTP/1.1 и заменяемая точка стыка HttpClient"}
 `core.net.http` определяет словарь типов HTTP — `Request`, `Response`,
 `Headers`, `Method`, `StatusCode`, `Version`, `HttpUrl`, `Cookie`,
 `ClientConfig`, `HttpPoolConfig`, `HttpError` — и протокол клиента:

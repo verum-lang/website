@@ -1,7 +1,7 @@
 ---
 sidebar_position: 9
 title: Meta Functions
-description: The complete registry of `@`-prefix compile-time functions and expression-position compiler primitives.
+description: The complete registry of @-prefix compile-time functions and expression-position compiler primitives.
 ---
 
 # Meta Functions
@@ -62,7 +62,7 @@ or `nil`.
 | `E0445` | Compile-time diagnostic raised by the program's own `@error("...")` call. | `@error("unsupported target")` |
 | `E0446` | Non-zero-arity meta-function named bare without parentheses (cannot be passed as a first-class value; wrap in a lambda). | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="Bare `@name` vs `@name()`"}
+:::info{title="Bare @name vs @name()"}
 
 Zero-arity meta-functions (`@file`, `@line`, `@column`, `@module`, `@function`,
 `@builtin_i0`, `@builtin_i1`) may be written with or without parentheses:
@@ -232,7 +232,7 @@ All five source-location meta-functions take zero arguments (`Exact(0)`), are
 listed in `meta_function_name`, and may be written bare (`@file`) or called
 (`@file()`).
 
-:::caution{title="Current codegen output for `@file`, `@line`, and `@column`"}
+:::caution{title="Current codegen output for @file, @line, and @column"}
 
 `@module()` and `@function()` produce the enclosing module path and function
 name. `@line()` and `@column()` currently evaluate to `0`, and `@file()`
@@ -382,7 +382,7 @@ exist primarily for `core/` and low-level systems code.
 
 ## Type introspection
 
-:::caution{title="Reserved and refused (`E0442`)"}
+:::caution{title="Reserved and refused (E0442)"}
 
 All thirteen expression-position type-introspection meta-functions below are
 registered in `verum_ast::meta_fn::REGISTRY` with `Status::Unimplemented`.
@@ -450,7 +450,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## Build-asset and project-info meta builtins
 
-:::caution{title="Not in the `@`-expression registry (`E0410` if called with `@`)"}
+:::caution{title="Not in the @-expression registry (E0410 if called with @)"}
 
 The asset-loading and version-stamping helpers below are registered as
 meta-interpreter builtins under `BuildAssets` and `ProjectInfo`

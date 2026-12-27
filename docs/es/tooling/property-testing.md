@@ -4,7 +4,7 @@ title: Pruebas basadas en propiedades
 description: "Documentación de Verum: Pruebas basadas en propiedades."
 locale: "es"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/es/docs/tooling/property-testing"
 ---
 
@@ -18,7 +18,7 @@ entradas aleatorias —256 de forma predeterminada (`[test].proptest_cases = 256
 generador: `Int{ it > 0 && it <= 100 }` se genera dentro de los límites sin
 trabajo adicional.
 
-:::tip{title="Todos los fragmentos de esta página superan `verum check`"}
+:::tip{title="Todos los fragmentos de esta página superan verum check"}
 Los ejemplos de esta página usan atributos, generadores y aserciones admitidos
 por `verum check` y `verum test` (`@property`, `@property(runs = N, seed = 0x…)`,
 generadores integrados, cotas `Int{…}` guiadas por refinamiento y aserciones de

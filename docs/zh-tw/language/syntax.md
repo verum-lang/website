@@ -4,7 +4,7 @@ title: 語法
 description: Verum 的完整詞法與語法表層結構。
 locale: "zh-tw"
 canonicalId: "language/syntax"
-canonicalSha256: "4a486258e0f74b73"
+canonicalSha256: "e98fbb7901bdc773"
 slug: "/zh-tw/docs/language/syntax"
 ---
 
@@ -185,7 +185,7 @@ format("escaped {{ and }}")        // ≡  f"escaped {{ and }}"
 
 數字預設靠右對齊；`<`、`>` 與 `^` 可覆寫對齊方式。精度與寬度可組合使用（`f"{3.14159:8.2}"` → `    3.14`）。
 
-:::note{title="`{:e}` 會被接受但遭忽略"}
+:::note{title="{:e} 會被接受但遭忽略"}
 `f"{31415.9:e}"` 會印出 `31415.9`，而非 `3.14159e4`——該格式規格會被剖析後直接丟棄，而非遭到拒絕，因此要求科學記號的程式會收到普通的十進位輸出且無任何診斷訊息。`LowerExp` 與 `UpperExp` 協定已存在於 `core/text/format.vr`，但格式規格降階尚未分派至它們。
 :::
 

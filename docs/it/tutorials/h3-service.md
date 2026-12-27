@@ -4,7 +4,7 @@ title: "Costruire un servizio HTTP/3 verificato"
 description: "Guida completa — configurazione del certificato TLS 1.3, bind del server QUIC, gestione delle richieste, streaming e osservabilità — sullo stack Weft e HTTP/3 in puro Verum."
 locale: "it"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "5e180f12de141df9"
+canonicalSha256: "d56a3b2f15c8f805"
 slug: "/it/docs/tutorials/h3-service"
 ---
 
@@ -200,7 +200,7 @@ async fn handle_subscribe(body: List<Byte>) -> H3Response {
 
 ## 6. Risposte in streaming {#6-streaming-responses}
 
-:::caution{title="`H3Handler.serve` bufferizzato vs `H3StreamingResponse` in streaming"}
+:::caution{title="H3Handler.serve bufferizzato vs H3StreamingResponse in streaming"}
 `H3Handler.serve` restituisce una `H3Response` bufferizzata, che possiede
 l'intero corpo come `List<Byte>`. Corpi a lunga durata o a blocchi — come
 i Server-Sent Events o i download di grandi dimensioni — usano

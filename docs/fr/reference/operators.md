@@ -4,7 +4,7 @@ title: Opérateurs
 description: Tableau complet des opérateurs — précédence, associativité et protocole de surcharge.
 locale: "fr"
 canonicalId: "reference/operators"
-canonicalSha256: "401c915f3074a7ea"
+canonicalSha256: "907d1288d617d208"
 slug: "/fr/docs/reference/operators"
 ---
 
@@ -197,7 +197,7 @@ if x is not None             { use(x); }             // négation
 **test** de motif ; les liaisons introduites par le motif ont une portée extérieure à
 l’expression de test là où elles sont accessibles.
 
-:::note{title="`is` n’accepte pas de garde, et le test de type est un motif"}
+:::note{title="is n’accepte pas de garde, et le test de type est un motif"}
 
 **Une garde après le motif provoque une erreur d’analyse syntaxique.** Il n’existe pas de `is P if cond` ;
 un test de motif avec garde doit s’écrire comme un `match` muni d’une branche avec garde.

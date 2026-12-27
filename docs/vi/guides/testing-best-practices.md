@@ -4,7 +4,7 @@ title: Thực hành tốt nhất khi kiểm thử
 description: "Tài liệu Verum: Thực hành tốt nhất khi kiểm thử."
 locale: "vi"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/vi/docs/guides/testing-best-practices"
 ---
 
@@ -15,7 +15,7 @@ trong Verum. Mọi khuyến nghị tại đây đều khớp với trình chạy
 tất cả các thuộc tính, lời khẳng định (assertion) và cờ CLI xuất hiện trong ví dụ đều được
 `verum test` và `verum bench` hỗ trợ.
 
-:::tip{title="Gắn kết chặt chẽ với trình chạy kiểm thử `verum`"}
+:::tip{title="Gắn kết chặt chẽ với trình chạy kiểm thử verum"}
 Tất cả các lệnh gọi khẳng định, thuộc tính và cờ CLI bên dưới đều tương ứng với
 phần cài đặt trình chạy trong `test.rs`, `property.rs` và `bench.rs`
 cùng với `core/base/panic.vr`. Các bản giả lập (mock) dựa trên ngữ cảnh sử dụng ràng buộc

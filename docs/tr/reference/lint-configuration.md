@@ -4,7 +4,7 @@ title: Lint yapılandırması
 description: "Verum belgeleri: Lint yapılandırması."
 locale: "tr"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "0093222e327d0ad4"
+canonicalSha256: "574fc8375c19eaf0"
 slug: "/tr/docs/reference/lint-configuration"
 ---
 
@@ -257,7 +257,7 @@ disallow_post_hoc_refinement      = false
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
 
-:::note{title="İleriye dönük `@cap(...)` öznitelik durumu"}
+:::note{title="İleriye dönük @cap(...) öznitelik durumu"}
 Aşağıdaki `[lint.capability_policy]` şema anahtarları `verum.toml` içinde
 ayrıştırılır, ancak `@cap(...)` henüz derleyicinin öznitelik doğrulayıcısında
 kayıtlı değildir (`@cap(...)` kullanmak şu anda `W0400` yayar; bkz.

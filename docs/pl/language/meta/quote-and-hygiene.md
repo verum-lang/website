@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: "Cytowanie, wklejanie i higiena"
-description: "Język szablonów `quote { ... }`, formy wklejania, `QuoteBuilder` oraz higiena oparta na zbiorach zakresów."
+description: "Język szablonów quote { ... }, formy wklejania, QuoteBuilder oraz higiena oparta na zbiorach zakresów."
 locale: "pl"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/pl/docs/language/meta/quote-and-hygiene"
 ---
 

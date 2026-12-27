@@ -25,7 +25,7 @@ extern "C" {
 Declares C functions available to Verum. These declarations do not
 generate code — they describe the foreign symbol's signature.
 
-:::caution{title="A `Text` is not a C string"}
+:::caution{title="A Text is not a C string"}
 
 A variadic call works — `snprintf(buf, 32, fmt, 42)` returns 2 and
 writes `42` at both tiers — but the format argument above is a C

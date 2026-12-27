@@ -4,7 +4,7 @@ title: "语法"
 description: "Verum 完整的词法与句法表层结构。"
 locale: "zh"
 canonicalId: "language/syntax"
-canonicalSha256: "4a486258e0f74b73"
+canonicalSha256: "e98fbb7901bdc773"
 slug: "/zh/docs/language/syntax"
 ---
 
@@ -185,7 +185,7 @@ format("escaped {{ and }}")        // ≡  f"escaped {{ and }}"
 
 数字默认右对齐；`<`、`>` 和 `^` 可覆盖对齐方式。精度与宽度可以组合使用（`f"{3.14159:8.2}"` → `    3.14`）。
 
-:::note{title="`{:e}` 会被接受但被忽略"}
+:::note{title="{:e} 会被接受但被忽略"}
 `f"{31415.9:e}"` 打印的是 `31415.9`，而非 `3.14159e4`——该说明符在解析后会被直接丢弃而非报错，因此请求科学计数法的程序会收到普通十进制输出且没有任何诊断提示。`LowerExp` 和 `UpperExp` 协议已存在于 `core/text/format.vr` 中，但格式说明符降级尚未分派到它们。
 :::
 

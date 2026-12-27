@@ -1,10 +1,10 @@
 ---
 sidebar_position: 18
 title: 属性
-description: "Verum におけるコンパイル時 `@name` アノテーション：導出、メモリレイアウト、検証、FFI、最適化、テスト、条件付きコンパイル。"
+description: "Verum におけるコンパイル時 @name アノテーション：導出、メモリレイアウト、検証、FFI、最適化、テスト、条件付きコンパイル。"
 locale: "ja"
 canonicalId: "language/attributes"
-canonicalSha256: "09442f5a6bb944e1"
+canonicalSha256: "ffc3615fe14f30cd"
 slug: "/ja/docs/language/attributes"
 ---
 

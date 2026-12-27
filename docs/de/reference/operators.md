@@ -4,7 +4,7 @@ title: Operatoren
 description: Vollständige Operatortabelle — Präzedenz, Assoziativität, Überladungsprotokoll.
 locale: "de"
 canonicalId: "reference/operators"
-canonicalSha256: "401c915f3074a7ea"
+canonicalSha256: "907d1288d617d208"
 slug: "/de/docs/reference/operators"
 ---
 
@@ -198,7 +198,7 @@ if x is not None             { use(x); }             // Negation
 Muster-**Test**; durch das Muster eingeführte Bindungen sind außerhalb des
 Testausdrucks dort sichtbar, wo sie erreichbar sind.
 
-:::note{title="`is` akzeptiert keinen Guard, und der Typtest ist ein Muster"}
+:::note{title="is akzeptiert keinen Guard, und der Typtest ist ein Muster"}
 
 **Ein Guard nach dem Muster ist ein Parse-Fehler.** Es gibt kein `is P if cond`;
 ein Mustertest mit Guard muss als `match` mit einem Guard-Zweig geschrieben werden.

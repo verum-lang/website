@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Документація Verum: Verum.toml."
 locale: "uk"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/uk/docs/reference/verum-toml"
 ---
 
@@ -142,7 +142,7 @@ codegen_units     = 16               # перспективне налаштув
 panic             = "unwind"         # перспективне налаштування (unwind | abort)
 ```
 
-:::note{title="Активні та перспективні поля `[build]`"}
+:::note{title="Активні та перспективні поля [build]"}
 У секції `[build]` до конвеєра збирання підключені лише поля
 `windows_subsystem` і `strict_codegen`. Решту полів (`target`, `opt_level`,
 `incremental`, `lto`, `codegen_units` і `panic`) завантажувач маніфесту
@@ -280,7 +280,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="Перспективні поля `[verify]`"}
+:::note{title="Перспективні поля [verify]"}
 `[verify.modules."<path>"]` і `[verify].fail_on_divergence` розбираються й
 валідуються завантажувачем маніфесту (видаючи налагоджувальне повідомлення,
 коли їх задано), але ще не підключені до конвеєра диспетчеризації верифікації.
@@ -695,7 +695,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # ще не підключено
 linker  = "clang"                               # ще не підключено
 ```
 
-:::warning{title="Перспективні секції: `[optimization]`, `[lto]`, `[pgo]` та `[cross_compile]`"}
+:::warning{title="Перспективні секції: [optimization], [lto], [pgo] та [cross_compile]"}
 Завантажувач маніфесту розбирає й валідує `[optimization]`, `[lto]`, `[pgo]` та
 `[cross_compile]` (виводячи діагностичне повідомлення за наявності нетипових
 значень), проте жодна із цих чотирьох секцій наразі не надходить у конвеєр

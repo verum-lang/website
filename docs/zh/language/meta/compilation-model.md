@@ -4,7 +4,7 @@ title: 编译模型
 description: Verum 编译器如何调度元编程 —— 多遍架构、元沙箱、确定性保证以及资源限制。
 locale: "zh"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "a2260fa7e1f708ca"
+canonicalSha256: "4a66c9ff317bd2b2"
 slug: "/zh/docs/language/meta/compilation-model"
 ---
 
@@ -38,7 +38,7 @@ cog 中的源文件首先被解析为 AST，随后元注册表阶段
 3. `MetaLinter` 分析元函数中的不安全模式（`@safe`/`@unsafe`）。
 4. 在卫生系统下展开引用拼接（quote splice），随后执行拼接后卫生检查以捕获意外的名称捕获。
 
-:::note{title="默认 CLI 管线与 `MacroExpansionPhase`"}
+:::note{title="默认 CLI 管线与 MacroExpansionPhase"}
 
 默认 CLI `CompilationPipeline`（`verum check`、`verum run`、`verum build`）不会对标签字面量调用 `LiteralRegistry::parse_literal`：`verum_fast_parser` 会检查 `json#` 与 `sh#` 的基本结构，`verum_types` 分配名义标签类型，而 `verum_vbc` 将 `sh#` 直接降级为 `ShellCommand.new(...)`。精确的管线边界请参阅 **[标签字面量](/zh/docs/language/tagged-literals)** 与 **[字面量处理器](./literal-handlers)**。
 

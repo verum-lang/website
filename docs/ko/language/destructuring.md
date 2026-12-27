@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: 구조 분해
-description: "`let`, 대입, 매개변수에서의 튜플, 배열, 레코드 및 중첩 구조 분해."
+description: "let, 대입, 매개변수에서의 튜플, 배열, 레코드 및 중첩 구조 분해."
 locale: "ko"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/ko/docs/language/destructuring"
 ---
 

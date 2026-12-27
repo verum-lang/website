@@ -4,7 +4,7 @@ title: Biểu thức gộp
 description: "Biểu thức gộp danh sách, luồng, ánh xạ, tập hợp và bộ sinh với cú pháp mệnh đề thống nhất."
 locale: "vi"
 canonicalId: "language/comprehensions"
-canonicalSha256: "94268bbabc1fcb68"
+canonicalSha256: "ff4f11f56e9bda46"
 slug: "/vi/docs/language/comprehensions"
 ---
 
@@ -66,7 +66,7 @@ Cú pháp gộp lười biếng (lazy), theo cơ chế kéo (cũng chấp nhận
 let primes = stream[n for n in 2..100 if is_prime(n)];
 ```
 
-:::caution{title="Giới hạn hiện tại đối với biểu thức gộp `stream[...]`"}
+:::caution{title="Giới hạn hiện tại đối với biểu thức gộp stream[...]"}
 Trong trình kiểm tra kiểu hiện tại, biểu thức gộp `stream[...]` tạo ra kiểu tổng quát `Stream<T>`, vốn chưa trực tiếp phơi bày các bộ tổ hợp `StreamExt` (`take`, `collect`, `next`, …) hay triển khai `Iterator`:
 
 - Gọi `.collect()`, `.take()`, hoặc `.next()` trên một giá trị `stream[...]` bị từ chối với lỗi `error<E400>: no method named ... found for type 'Stream<Int>'`.
@@ -122,7 +122,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="Mệnh đề `let` phải bất khả bác (irrefutable) — nó không dùng để lọc"}
+:::caution{title="Mệnh đề let phải bất khả bác (irrefutable) — nó không dùng để lọc"}
 
 Mệnh đề `let` của một biểu thức gộp gắn kết đúng một lần cho mỗi hàng và phải luôn khớp.
 Việc viết một mẫu biến thể định danh khả bác (refutable) chẳng hạn như
@@ -173,7 +173,7 @@ Tiêu thụ một bộ sinh thông qua giao thức bộ lặp (hoặc ẩn nó s
 let g = gen{ i * i for i in 0..5 };
 ```
 
-:::caution{title="Giới hạn hiện tại đối với biểu thức `gen{...}`"}
+:::caution{title="Giới hạn hiện tại đối với biểu thức gen{...}"}
 Mặc dù `core.async.generator.Generator<T>` có triển khai `Iterator`, kiểu
 `Generator<T>` tổng quát được suy luận cho một biểu thức `gen{...}` hiện
 chưa nối kết điều phối phương thức `Iterator` trong trình kiểm tra kiểu: gọi

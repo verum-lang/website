@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: "Obsługa literałów"
-description: 'Literały ze znacznikiem (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`), parsery `LiteralRegistry`, interpolacja ze znacznikiem (`${expr}`), `@tagged_literal` oraz `@interpolation_handler`.'
+description: 'Literały ze znacznikiem (sql#"...", rx#"...", json#"...", sh#"..."), parsery LiteralRegistry, interpolacja ze znacznikiem (${expr}), @tagged_literal oraz @interpolation_handler.'
 locale: "pl"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/pl/docs/language/meta/literal-handlers"
 ---
 
@@ -27,7 +27,7 @@ Gramatyka (`grammar/verum.ebnf`) wspiera:
   `f"..."` / `fmt"..."` oraz własne procedury zadeklarowane za pomocą
   `@interpolation_handler("name")`.
 
-:::warning{title="Zakres potoku: `MacroExpansionPhase` a domyślne CLI"}
+:::warning{title="Zakres potoku: MacroExpansionPhase a domyślne CLI"}
 
 Pełne parsowanie w czasie kompilacji poprzez `LiteralRegistry::parse_literal`
 uruchamia się w fazie `MacroExpansionPhase`
@@ -155,7 +155,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Bieżąca dyspozycja dla wbudowanych i własnych procedur `@tagged_literal`"}
+:::note{title="Bieżąca dyspozycja dla wbudowanych i własnych procedur @tagged_literal"}
 
 W `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
 wymienione wyżej wbudowane znaczniki uruchamiają swoje parsery czasu

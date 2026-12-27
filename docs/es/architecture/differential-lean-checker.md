@@ -1,10 +1,10 @@
 ---
 sidebar_position: 11
 title: Comprobador diferencial en Lean
-description: "Puerta de concordancia certificado por certificado entre el núcleo de base confiable de Verum y un ejecutable independiente en Lean (`verum_replay_checker`). Una batería canónica de 24 certificados se ejecuta a través de ambos; los veredictos por certificado deben coincidir. Donde la reproducción con tres demostradores comprueba la forma metateórica de la exportación de solidez, esta puerta comprueba el núcleo operativo: los mismos juicios de aceptación/rechazo que una reimplementación."
+description: "Puerta de concordancia certificado por certificado entre el núcleo de base confiable de Verum y un ejecutable independiente en Lean (verum_replay_checker). Una batería canónica de 24 certificados se ejecuta a través de ambos; los veredictos por certificado deben coincidir. Donde la reproducción con tres demostradores comprueba la forma metateórica de la exportación de solidez, esta puerta comprueba el núcleo operativo: los mismos juicios de aceptación/rechazo que una reimplementación."
 locale: "es"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "759fc92cde047fa1"
+canonicalSha256: "e2bbec976898df23"
 slug: "/es/docs/architecture/differential-lean-checker"
 ---
 

@@ -10,10 +10,10 @@ status_defects:
   - area: "char"
     summary: "大文字・小文字を区別しない ASCII 比較と、1 つの一般カテゴリ分類について 2 件のプローブが保持されています。"
   - area: "numeric"
-    summary: "`decimal` はツリー内で最も脆弱なモジュールです — 整数レシーバに対する負符号（negation）がディスパッチされず、それに起因して下流の失敗が連鎖しています。`bigint` は完全です。"
+    summary: "decimal はツリー内で最も脆弱なモジュールです — 整数レシーバに対する負符号（negation）がディスパッチされず、それに起因して下流の失敗が連鎖しています。bigint は完全です。"
 locale: "ja"
 canonicalId: "stdlib/text"
-canonicalSha256: "1a3f413f49cb0055"
+canonicalSha256: "7869f8849c9e2082"
 slug: "/ja/docs/stdlib/text"
 ---
 
@@ -171,7 +171,7 @@ s.to_chars()     -> List<Char>     // リスト収集のショートカット（
 
 返されるリストには、ソース順で Unicode スカラー値ごとに 1 つの要素が含まれます。たとえば、`"Aλ🙂".to_chars()` は `['A', 'λ', '🙂']` を返します。空のテキストは空のリストを返します。
 
-:::danger{title="Tier 0 で `matches` と `match_indices` が空を返す"}
+:::danger{title="Tier 0 で matches と match_indices が空を返す"}
 確認済みであり、クラッシュではなく誤った結果を返す不具合です。
 
 ```verum

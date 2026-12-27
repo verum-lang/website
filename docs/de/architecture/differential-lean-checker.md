@@ -1,10 +1,10 @@
 ---
 sidebar_position: 11
 title: Differentieller Lean-Checker
-description: "Zertifikat-für-Zertifikat-Übereinstimmungs-Gate zwischen Verums Trusted-Base-Kernel und einer unabhängigen Lean-Ausführbaren (`verum_replay_checker`). Eine kanonische 24-Zertifikat-Batterie wird durch beide ausgeführt; die Urteile pro Zertifikat müssen übereinstimmen. Während das Tri-Prover-Replay die Metatheorie-Form des Korrektheitsexports prüft, prüft dieses Gate den operativen Kernel — dieselben Annahme-/Ablehnungsurteile wie bei einer Neuimplementierung."
+description: "Zertifikat-für-Zertifikat-Übereinstimmungs-Gate zwischen Verums Trusted-Base-Kernel und einer unabhängigen Lean-Ausführbaren (verum_replay_checker). Eine kanonische 24-Zertifikat-Batterie wird durch beide ausgeführt; die Urteile pro Zertifikat müssen übereinstimmen. Während das Tri-Prover-Replay die Metatheorie-Form des Korrektheitsexports prüft, prüft dieses Gate den operativen Kernel — dieselben Annahme-/Ablehnungsurteile wie bei einer Neuimplementierung."
 locale: "de"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "759fc92cde047fa1"
+canonicalSha256: "e2bbec976898df23"
 slug: "/de/docs/architecture/differential-lean-checker"
 ---
 

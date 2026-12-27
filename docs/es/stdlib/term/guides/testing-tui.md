@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Pruebas de aplicaciones TUI
-description: Pruebas unitarias para `update`, pruebas de instantáneas para `view` y pruebas de integración con un terminal virtual.
+description: Pruebas unitarias para update, pruebas de instantáneas para view y pruebas de integración con un terminal virtual.
 locale: "es"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/es/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Guía para probar modelos de core.term e instantáneas de Buffer; core-tests/term/app/command es stable y core-tests/term/app/accessibility es complete, mientras que las suites de renderizado de Capa 3 y del bucle completo de aplicación siguen unverified en INVENTORY.md."

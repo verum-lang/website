@@ -4,7 +4,7 @@ title: Catálogo de Táticas
 description: "Todas as táticas embutidas — assinaturas, semântica e quando recorrer a cada uma."
 locale: "pt-br"
 canonicalId: "reference/tactics"
-canonicalSha256: "5fca2f0e95bb888b"
+canonicalSha256: "b6cfb21008c3e11c"
 slug: "/pt-br/docs/reference/tactics"
 ---
 
@@ -416,7 +416,7 @@ verificados explícitos quando os ramos precisarem de evidências diferentes.
 
 ## Táticas definidas pelo usuário {#user-defined-tactics}
 
-:::caution{title="O corpo de uma `tactic` é analisado sintaticamente, mas não verificado"}
+:::caution{title="O corpo de uma tactic é analisado sintaticamente, mas não verificado"}
 
 A resolução de nomes e a verificação de tipos não entram no corpo de uma
 `tactic`. As mesmas duas linhas são recusadas dentro de `fn` e aceitas
@@ -516,7 +516,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` não é uma metafunção registrada"}
+:::warning{title="@llm_oracle não é uma metafunção registrada"}
 
 `@llm_oracle` não está registrada em `verum_ast::meta_fn::REGISTRY`. Em
 posição comum de expressão, chamar uma `@name(...)` desconhecida é recusado

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/app/accessibility es complete y core-tests/term/app/command es stable bajo el intérprete; core-tests/term/app/prompt y el bucle de eventos completo siguen unverified en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "d46a46870f1f4ab3"
+canonicalSha256: "adc7b442b7a502e7"
 slug: "/es/docs/stdlib/term/reference/api-app"
 ---
 
@@ -91,7 +91,7 @@ public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
 public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
 
-:::note{title="Alias de constructores de suscripciones en `core.term.app`"}
+:::note{title="Alias de constructores de suscripciones en core.term.app"}
 `core.term.app.subscription` define `none`, `from_stream` y `batch`. El paraguas `core.term.app` los reexporta como **`sub_none`**, **`sub_from_stream`** y **`sub_batch`** para que no colisionen con `core.term.app.command.{none, batch}`.
 :::
 

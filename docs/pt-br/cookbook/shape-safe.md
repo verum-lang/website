@@ -1,9 +1,9 @@
 ---
 title: "Arrays com segurança de forma e tipos dependentes"
-description: "Vetores e matrizes de dimensão fixa com verificação de forma em tempo de compilação junto a `DynTensor<T>` com forma em tempo de execução."
+description: "Vetores e matrizes de dimensão fixa com verificação de forma em tempo de compilação junto a DynTensor<T> com forma em tempo de execução."
 locale: "pt-br"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/pt-br/docs/cookbook/shape-safe"
 ---
 

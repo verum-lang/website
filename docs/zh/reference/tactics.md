@@ -4,7 +4,7 @@ title: 策略目录
 description: 所有内置策略——签名、语义以及各自适用场景。
 locale: "zh"
 canonicalId: "reference/tactics"
-canonicalSha256: "5fca2f0e95bb888b"
+canonicalSha256: "b6cfb21008c3e11c"
 slug: "/zh/docs/reference/tactics"
 ---
 
@@ -346,7 +346,7 @@ theorem nonnegative_double(n: Int) requires n >= 0 : n * 2 >= 0
 
 ## 用户自定义策略 {#user-defined-tactics}
 
-:::caution{title="`tactic` 函数体仅被解析而不会接受检查"}
+:::caution{title="tactic 函数体仅被解析而不会接受检查"}
 
 名称解析与类型检查不会进入 `tactic` 函数体内部。同样的两行代码在 `fn` 中会被拒绝，而在 `tactic` 中会被接受：
 
@@ -432,7 +432,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` 并非已注册的元函数"}
+:::warning{title="@llm_oracle 并非已注册的元函数"}
 
 `@llm_oracle` 未在 `verum_ast::meta_fn::REGISTRY` 中注册。在普通表达式位置调用未知的 `@name(...)` 会被拒绝并报错 `error<E0410>: unknown meta-function`。在 `tactic` 函数体内部（例如使用 `TacticProp` 的 `core/math/tactics.vr`），函数体仅经过解析而不进行类型检查。请将上面的代码块视为 oracle 策略的预期形态；下方的参数种类表不受影响。
 :::

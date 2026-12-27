@@ -4,7 +4,7 @@ title: "내장 함수, 값 복사 및 ABI 계약"
 description: "VBC 내장 함수 디스패치, 반환 참조, 값 복사, FFI 바이트 버퍼, 크로스 타깃 로어링 및 유계 스택 순회를 규율하는 컴파일러와 런타임 불변식입니다."
 locale: "ko"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "9afd7d6e55d00801"
+canonicalSha256: "709debf5b0b80fb1"
 slug: "/ko/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -192,7 +192,7 @@ implement Path {
 | `&mut self.items[i]` (쓰기 가능) | `CbgrExtended::RefListElement` (`0x0B`, access `2`) | 검사된 쓰기 가능 원소 참조 | 저장소 **ADDRESS** + 물리적 원소 너비 |
 | `unsafe { &*p.offset(i) }` | `MemExtended::DerefValue` (`0x1E`) | 사전 적재된 원소 **VALUE** | 저장소 **ADDRESS** |
 
-:::note{title="`DerefValue`가 티어별로 다른 이유"}
+:::note{title="DerefValue가 티어별로 다른 이유"}
 `DerefValue` (`0x1E`)는 불변 원시 포인터가 (인라인 C 레이아웃 레코드 배열이 아니라) 단일 Verum `Value` 슬롯을 가리킨다는 것을 나타냅니다. Tier 0에서는 일반 `Deref`가 정수 태깅된 주소와 정수 값을 구별할 수 없으므로 `DerefValue`가 생성자 시점에 로드를 수행합니다. Tier 1에서는 `Deref`가 이미 원시 주소를 통해 로드를 수행하므로 `DerefValue`가 주소를 유지하여 이중 역참조를 방지합니다. 가변 대여(`&mut *p`)는 쓰기가 백킹 저장소에 도달하도록 두 티어 모두에서 항상 주소를 유지합니다.
 :::
 
@@ -382,7 +382,7 @@ macOS에서 바이트 `0`을 읽으면 `AF_INET`이 아니라 `sin_len` (`16`)�
 
 LLVM IR 방출에서의 플랫폼별 모든 결정 — 시스템 콜 번호, `sockaddr` 레이아웃, 소켓 옵션 상수, `errno` 접근자, futex 프리미티브, 포인터 타당성 힙 하한선(heap floor) — 은 호스트 Rust의 `#[cfg(target_os = "...")]` 또는 `#[cfg(target_arch = "...")]` 게이트가 아니라 **반드시 LLVM 모듈의 타깃 트리플을 검사해야 합니다**.
 
-:::warning{title="호스트 `#[cfg]` 게이트는 크로스 컴파일을 깨뜨립니다"}
+:::warning{title="호스트 #[cfg] 게이트는 크로스 컴파일을 깨뜨립니다"}
 호스트 `#[cfg(target_os = "...")]`는 사용자 프로그램이 로어링될 때가 아니라 `verum_codegen` 자체가 컴파일될 때 바인딩됩니다. Linux aarch64를 타깃으로 하는 macOS 컴파일러는 Linux `svc #0` 시스템 콜(aarch64에서 `SYS_clock_gettime = 113`, x86_64에서는 `228`) 대신 Darwin `libSystem` 호출과 Darwin `CLOCK_MONOTONIC` 상수를 방출하게 되며, Darwin을 타깃으로 하는 Linux 컴파일러는 Mach-O 바이너리에 원시 Linux 커널 트랩을 방출하게 됩니다.
 :::
 

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Cytowanie wieloetapowe
-description: "N-poziomowe metaprogramowanie etapowane w Verum — `meta(N)`, `quote(M)`, międzyetapowe `lift`, `$(stage N){ ... }` i sekwencje ucieczki `$$`."
+description: "N-poziomowe metaprogramowanie etapowane w Verum — meta(N), quote(M), międzyetapowe lift, $(stage N){ ... } i sekwencje ucieczki $$."
 locale: "pl"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/pl/docs/language/meta/staging"
 ---
 

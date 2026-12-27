@@ -4,7 +4,7 @@ title: Теговані літерали
 description: Доменно типізовані літерали — sql#, json#, rx#, url#, d#, sh# та інші.
 locale: "uk"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/uk/docs/language/tagged-literals"
 ---
 
@@ -173,7 +173,7 @@ jpath#"..."    → JsonPath        // псевдонім: jsonpath#
 [`text/regex`](/uk/docs/stdlib/text), щоб дізнатися, як конструювати виконувані
 шаблони за допомогою `Regex.new(...)`.
 
-:::danger{title="Номінальні типи тегів проти конкретних оголошень у `core/`"}
+:::danger{title="Номінальні типи тегів проти конкретних оголошень у core/"}
 
 Кілька типів тегів, які призначає `verum_types`, є символьними номінальними
 іменами без відповідного конкретного оголошення `type` у `core/`:

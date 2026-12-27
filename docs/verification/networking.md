@@ -73,7 +73,7 @@ implement AckRanges {
 }
 ```
 
-:::note{title="Quantified `forall` syntax vs pairwise discharging"}
+:::note{title="Quantified forall syntax vs pairwise discharging"}
 Universal quantifiers use the un-prefixed `forall i in 0..n. p` syntax inside
 `requires`, `ensures`, type `where` clauses, and `@verify(...)` blocks (never
 `@forall`). While the quantified form parses and type-checks directly,

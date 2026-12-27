@@ -4,7 +4,7 @@ title: "Sieci z typami uściślającymi — V1–V10"
 description: "Jak stos warp (TLS 1.3 + QUIC + X.509) rozstrzyga dziesięć zobowiązań weryfikacyjnych za pośrednictwem warstwy SMT."
 locale: "pl"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/pl/docs/verification/networking"
 ---
 

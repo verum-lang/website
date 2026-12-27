@@ -4,7 +4,7 @@ title: "Literal gắn thẻ"
 description: "Literal định kiểu theo miền — sql#, json#, rx#, url#, d#, sh#, và nhiều loại khác."
 locale: "vi"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/vi/docs/language/tagged-literals"
 ---
 
@@ -176,7 +176,7 @@ thành một giá trị `Regex` thời điểm chạy — xem
 [`text/regex`](/vi/docs/stdlib/text) để biết cách khởi tạo các mẫu thực thi
 được bằng `Regex.new(...)`.
 
-:::danger{title="Kiểu thẻ danh nghĩa so với khai báo cụ thể trong `core/`"}
+:::danger{title="Kiểu thẻ danh nghĩa so với khai báo cụ thể trong core/"}
 
 Một số kiểu thẻ do `verum_types` gán là tên danh nghĩa mang tính ký hiệu mà
 không có khai báo `type` cụ thể tương ứng trong `core/`:

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 6
 title: "API Aliran Token"
-description: "Tipe `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag`, dan `core.meta.reflection` yang disertakan dalam pustaka standar Verum."
+description: "Tipe TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag, dan core.meta.reflection yang disertakan dalam pustaka standar Verum."
 locale: "id"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "74d024cdb369d5e3"
+canonicalSha256: "2f518dc2cca89e71"
 slug: "/id/docs/language/meta/token-api"
 ---
 
@@ -54,7 +54,7 @@ Metaprogramming memeriksa sintaks pada dua tingkat:
    `Pattern`, `Statement`, `MetaBlock`) yang diurai dan dikunjungi melalui
    `AstAccess`.
 
-:::info{title="Tidak ada keluarga struct `Ident`, `Punct`, atau `*Ast` terpisah"}
+:::info{title="Tidak ada keluarga struct Ident, Punct, atau *Ast terpisah"}
 
 Pengidentifikasi dan tanda baca adalah varian `TokenKind` pada `Token`
 (`TokenKind.Ident(Text)` dan `TokenKind.Punct(Char, Spacing)`), bukan tipe

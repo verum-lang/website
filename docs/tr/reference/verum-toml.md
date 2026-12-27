@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum belgeleri: Verum.toml."
 locale: "tr"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/tr/docs/reference/verum-toml"
 ---
 
@@ -144,7 +144,7 @@ codegen_units     = 16               # ileriye dönük
 panic             = "unwind"         # ileriye dönük (unwind | abort)
 ```
 
-:::note{title="Etkin ve ileriye dönük `[build]` alanları"}
+:::note{title="Etkin ve ileriye dönük [build] alanları"}
 `[build]` altında yalnızca `windows_subsystem` ve `strict_codegen`
 derleme boru hattına bağlanmıştır. Diğer alanlar (`target`, `opt_level`,
 `incremental`, `lto`, `codegen_units` ve `panic`) bildirim yükleyicisi
@@ -286,7 +286,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="İleriye dönük `[verify]` alanları"}
+:::note{title="İleriye dönük [verify] alanları"}
 `[verify.modules."<path>"]` ve `[verify].fail_on_divergence` bildirim
 yükleyicisi tarafından ayrıştırılıp doğrulanır (ayarlandığında bir hata
 ayıklama izi yayımlanır), ancak henüz doğrulama dağıtım boru hattına
@@ -704,7 +704,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # henüz bağlanmamıştır
 linker  = "clang"                               # henüz bağlanmamıştır
 ```
 
-:::warning{title="İleriye dönük bölümler: `[optimization]`, `[lto]`, `[pgo]` ve `[cross_compile]`"}
+:::warning{title="İleriye dönük bölümler: [optimization], [lto], [pgo] ve [cross_compile]"}
 Bildirim yükleyicisi `[optimization]`, `[lto]`, `[pgo]` ve
 `[cross_compile]` bölümlerini ayrıştırıp doğrular (varsayılan dışı
 değerler bulunduğunda bir tanılama günlüğe kaydeder), ancak bu dört

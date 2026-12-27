@@ -4,7 +4,7 @@ title: Structure du projet
 description: "Anatomie d’un projet Verum — fichiers, modules, visibilité et espaces de travail."
 locale: "fr"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "b051493b6be49644"
+canonicalSha256: "3a2a55f2dac44838"
 slug: "/fr/docs/getting-started/project-structure"
 ---
 
@@ -237,7 +237,7 @@ l’accès au champ, car `value` est désormais privé pour `my_project.model`.
 | `self` | Le module courant |
 | `super` | Le module parent |
 
-:::note{title="L’analyseur accepte aussi `crate` actuellement"}
+:::note{title="L’analyseur accepte aussi crate actuellement"}
 `crate` produit le même jeton lexical que `cog`, de sorte que `crate.types.User` et
 `public(crate)` sont acceptés. `cog` est le nom canonique : c’est ainsi que
 l’unité est nommée, ce que les diagnostics affichent et ce que la grammaire

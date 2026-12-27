@@ -3,7 +3,7 @@ title: "用於剖析樹的 Arena 配置器"
 description: "批次配置、批次釋放。針對請求生命週期的工作，略過逐物件的 CBGR 檢查。"
 locale: "zh-tw"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "aa915517a771911e"
+canonicalSha256: "2c51fa176c06291a"
 slug: "/zh-tw/docs/cookbook/arenas"
 ---
 
@@ -110,7 +110,7 @@ let rewound = arena.restore(mark);      // 釋放標記點之後的區塊，並�
 
 如果 Arena 在建立 `mark` 之後曾成長，`restore` 會跨區塊邊界回捲：它會釋放目前的作用中區塊以及任何更新的已汰換區塊、讓快照當時的區塊重新成為作用中區塊，並將推進指標與 `alloc_count` 還原。`restore` 會傳回 `Bool`，當快照已經過期（例如屬於不同的 Arena、期間曾呼叫過 `reset()` 或 `destroy()`，或是來自已捨棄回捲分支的快照）時會傳回 **`false`**。請務必檢查回傳值而不要忽略它：回傳 `false` 表示並未執行回滾。
 
-:::warning{title="`restore` 的效力比 `reset` 弱"}
+:::warning{title="restore 的效力比 reset 弱"}
 `restore` 在回捲時**不會**遞增世代編號。因此，指向被回滾區間的原始參考雖然在位址上已失效（且被釋放的區塊會解除映射），但在 CBGR 檢查中仍會被視為世代**有效**。唯有 `reset()` 會遞增世代編號，讓過期參考變得可偵測。請僅在沒有任何參考會逃逸出快照標記範圍時才使用 `restore`。
 :::
 

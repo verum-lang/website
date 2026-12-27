@@ -1122,7 +1122,7 @@ All commands that compile or check code (`build`, `run`, `check`,
 `config show`, `config validate`) accept the same set of
 language-feature overrides:
 
-:::caution{title="`verum verify` is not one of them"}
+:::caution{title="verum verify is not one of them"}
 `verum verify` does not accept the compilation feature-override flags —
 `verum verify --tier interpret file.vr` exits with `error: unexpected
 argument '--tier' found`. It carries its own verification axis instead (`--mode`,

@@ -4,7 +4,7 @@ title: DSL доказательств
 description: Теоремы, леммы, тактики и цепочечные доказательства в Verum.
 locale: "ru"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9622a75fcf4a809a"
+canonicalSha256: "32c2b6006b16ec6a"
 slug: "/ru/docs/language/proof-dsl"
 ---
 
@@ -22,7 +22,7 @@ DSL доказательств Verum — это языковой уровень 
 выбирает бэкенд, см.
 **[verification/smt-routing](/ru/docs/verification/smt-routing)**.
 
-:::caution{title="Тело `tactic` разбирается парсером, но не проверяется"}
+:::caution{title="Тело tactic разбирается парсером, но не проверяется"}
 
 Разрешение имён и проверка типов не заходят внутрь тела
 `tactic`. Одни и те же две строки отклоняются внутри `fn` и принимаются
@@ -219,7 +219,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` не является зарегистрированной метафункцией компилятора"}
+:::warning{title="@llm_oracle не является зарегистрированной метафункцией компилятора"}
 
 Каждый вызов `@name(...)` в позиции выражения проверяется по единому реестру
 `verum_ast::meta_fn::REGISTRY` до вывода типов. Поскольку `@llm_oracle` не является

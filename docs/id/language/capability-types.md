@@ -1,10 +1,10 @@
 ---
 sidebar_position: 28
 title: "Tipe Kapabilitas"
-description: "Atenuasi kapabilitas yang aman terhadap tipe dengan `T with [Read, Write, ...]`."
+description: "Atenuasi kapabilitas yang aman terhadap tipe dengan T with [Read, Write, ...]."
 locale: "id"
 canonicalId: "language/capability-types"
-canonicalSha256: "4c7abcda4320fb10"
+canonicalSha256: "2b500defdef6e36b"
 slug: "/id/docs/language/capability-types"
 ---
 

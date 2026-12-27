@@ -4,7 +4,7 @@ title: Tworzenie typowanego narzędzia CLI
 description: Parsowanie argumentów wiersza poleceń, odczyt plików, formatowanie wyjścia oraz dodawanie testów i testu wydajnościowego.
 locale: "pl"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/pl/docs/tutorials/cli-tool"
 ---
 
@@ -155,7 +155,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Funkcja `main` {#5-main}
 
-:::note{title="`env.args()` wymaga zamontowania `core.base.env`"}
+:::note{title="env.args() wymaga zamontowania core.base.env"}
 Moduł `core.base.env` deklaruje funkcję `args() -> List<Text>`, która jest standardowym
 sposobem odczytu argumentów wiersza poleceń. Bez `mount core.base.env;`
 samo `env` wskazuje na widoczną w preludium funkcję `fn env(key: Text) -> Maybe<Text>`

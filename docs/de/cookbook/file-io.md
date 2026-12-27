@@ -3,7 +3,7 @@ title: Datei-I/O
 description: Dateien lesen, schreiben, streamen, Metadaten prüfen und Verzeichnisse durchlaufen — synchron und asynchron.
 locale: "de"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "c38a4ee25d0b48b6"
+canonicalSha256: "db6f75411b47340f"
 slug: "/de/docs/cookbook/file-io"
 ---
 
@@ -42,7 +42,7 @@ fn count_errors(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::caution{title="Bekannte Einschränkung — `BufReader.lines()` unter AOT"}
+:::caution{title="Bekannte Einschränkung — BufReader.lines() unter AOT"}
 Der Interpreter liest jede Zeile, während ein AOT-Binary beim Iterieren
 über `reader.lines()` in der ersten Iteration innerhalb von
 `BufReader.read_until` einen Fehler verursacht. Die zeilenorientierte
@@ -355,7 +355,7 @@ async fn count_errors_async(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::note{title="Ausführungsmodell für `AsyncFile` und `next_line_async`"}
+:::note{title="Ausführungsmodell für AsyncFile und next_line_async"}
 `AsyncFile` (`open`, `create`, `open_with_options`, `read`, `write`,
 `read_to_end`, `read_to_string`, `write_all`, `flush`, `sync_all`,
 `seek`) und `BufReader.next_line_async` umschließen synchrone

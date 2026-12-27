@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: "메타 진단"
-description: '메타 시스템 오류 코드(`M0xx`–`M6xx`), 표현식 위치 메타 함수 오류(`E0410`, `E0441`–`E0446`), 속성 경고(`W0400`–`W0403`), 스테이지 경고(`W1000`–`W1002`) 및 메타 린터 권고 사항의 전체 레퍼런스입니다.'
+description: '메타 시스템 오류 코드(M0xx–M6xx), 표현식 위치 메타 함수 오류(E0410, E0441–E0446), 속성 경고(W0400–W0403), 스테이지 경고(W1000–W1002) 및 메타 린터 권고 사항의 전체 레퍼런스입니다.'
 locale: "ko"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "a43a6c0e2b1c6031"
+canonicalSha256: "7c298ecdcb438e61"
 slug: "/ko/docs/language/meta/error-codes"
 ---
 

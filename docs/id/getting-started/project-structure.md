@@ -4,7 +4,7 @@ title: Struktur Proyek
 description: "Anatomi proyek Verum — berkas, modul, visibilitas, dan ruang kerja."
 locale: "id"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "b051493b6be49644"
+canonicalSha256: "3a2a55f2dac44838"
 slug: "/id/docs/getting-started/project-structure"
 ---
 
@@ -249,7 +249,7 @@ akses medan karena `value` kini bersifat privat bagi `my_project.model`.
 | `self` | Modul saat ini |
 | `super` | Modul induk |
 
-:::note{title="`crate` saat ini juga dapat diurai"}
+:::note{title="crate saat ini juga dapat diurai"}
 `crate` di-lex menjadi token yang sama dengan `cog`, sehingga `crate.types.User` dan
 `public(crate)` diterima. `cog` adalah nama kanonisnya: itulah nama unit tersebut,
 apa yang dicetak oleh diagnostik, dan apa yang ditetapkan oleh tata bahasa.

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 3
 title: Loop event
-description: "Bagaimana event mengalir dari termios hingga `update`, dan bagaimana perintah asinkron kembali memutar."
+description: "Bagaimana event mengalir dari termios hingga update, dan bagaimana perintah asinkron kembali memutar."
 locale: "id"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "88e482cebd73ee04"
+canonicalSha256: "bff424782abc9b14"
 slug: "/id/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Panduan konseptual untuk event loop core.term; suite konformans event dan app masih belum terverifikasi di INVENTORY.md."

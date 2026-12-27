@@ -6,7 +6,7 @@ status: partial
 status_detail: "varint 已达到稳定状态；hex、base64、base32、json_pointer 与 cbor 具备回归测试覆盖；json、jsonb、value、jcs、json_patch、bson、msgpack、base58、pem 与 der 仍未验证。"
 locale: "zh"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/zh/docs/stdlib/encoding"
 ---
 

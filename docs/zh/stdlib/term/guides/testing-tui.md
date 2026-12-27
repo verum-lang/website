@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: 测试 TUI 应用
-description: "针对 `update` 的单元测试、针对 `view` 的快照测试以及基于虚拟终端的集成测试。"
+description: "针对 update 的单元测试、针对 view 的快照测试以及基于虚拟终端的集成测试。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/zh/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "core.term 模型与 Buffer 快照测试指南；core-tests/term/app/command 为 stable 且 core-tests/term/app/accessibility 为 complete，而 Layer 3 渲染与完整应用循环测试套件在 INVENTORY.md 中仍处于 unverified 状态。"

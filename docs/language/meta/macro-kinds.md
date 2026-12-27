@@ -216,7 +216,7 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="Expansion status for `meta` rules"}
+:::note{title="Expansion status for meta rules"}
 
 The parser accepts `meta name(params) { pattern => expr }` declarations and
 suppresses unknown-name warnings (`E0410`) for calls matching a `meta`

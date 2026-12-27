@@ -6,7 +6,7 @@ status: partial
 status_detail: "Varint é estável; hex, base64, base32, json_pointer e cbor possuem cobertura de regressão; json, jsonb, value, jcs, json_patch, bson, msgpack, base58, pem e der permanecem não verificados."
 locale: "pt-br"
 canonicalId: "stdlib/encoding"
-canonicalSha256: "83756aae1a91b03b"
+canonicalSha256: "9cc4abc0fb00ace3"
 slug: "/pt-br/docs/stdlib/encoding"
 ---
 
@@ -686,7 +686,7 @@ caracteres `=`, `A===` ou bits finais diferentes de zero) reporta
 
 ## `base32` — RFC 4648 §6 / §7 {#base32-rfc-4648-6-7}
 
-:::note{title="API de fatia de bytes (`&[Byte]` / `List<Byte>`)"}
+:::note{title="API de fatia de bytes (&[Byte] / List<Byte>)"}
 Diferentemente de `core.encoding.base64` e `core.encoding.hex` — que codificam
 para `Text` e decodificam de `&Text` — **`core.encoding.base32` e
 `core.encoding.base58` operam sobre `&[Byte]` e retornam `List<Byte>`**.

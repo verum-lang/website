@@ -4,7 +4,7 @@ title: "계약"
 description: "Verum 문서: 계약."
 locale: "ko"
 canonicalId: "verification/contracts"
-canonicalSha256: "30751f1fcc5a96af"
+canonicalSha256: "dece2e71185d6078"
 slug: "/ko/docs/verification/contracts"
 ---
 
@@ -14,7 +14,7 @@ slug: "/ko/docs/verification/contracts"
 "이 조건이 성립할 것 같다"와 "컴파일러가 이 조건이 성립함을 증명했다" 사이를
 잇는 다리입니다.
 
-:::note{title="`verum check`는 SMT 의무 패스를 실행하지 않습니다"}
+:::note{title="verum check는 SMT 의무 패스를 실행하지 않습니다"}
 `verum check`는 타입 검사를 수행하고, 정적으로 처리할 수 없는 항목에 대해서는
 런타임 단언으로 폴백합니다. 솔버를 호출하지 않으므로 어떤 종류의 계약 실패도
 보고할 수 없습니다. `verum verify`는 `requires`/`ensures`/정제 타입 의무를

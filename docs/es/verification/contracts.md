@@ -4,7 +4,7 @@ title: Contratos
 description: "Documentación de Verum: Contratos."
 locale: "es"
 canonicalId: "verification/contracts"
-canonicalSha256: "30751f1fcc5a96af"
+canonicalSha256: "dece2e71185d6078"
 slug: "/es/docs/verification/contracts"
 ---
 
@@ -14,7 +14,7 @@ Los contratos adjuntan precondiciones, postcondiciones e invariantes a
 funciones y bucles. Son el puente entre «creo que esto se cumple»
 y «el compilador demostró que esto se cumple».
 
-:::note{title="`verum check` no ejecuta la pasada de obligaciones SMT"}
+:::note{title="verum check no ejecuta la pasada de obligaciones SMT"}
 `verum check` realiza la comprobación de tipos y, para aquello que no puede resolver
 estáticamente, recurre a una aserción en tiempo de ejecución — no invoca
 al solucionador, por lo que no puede informar ningún fallo de contrato.

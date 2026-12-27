@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "操作化——纯数据辅助函数与可靠性锚点"
-description: "ATS-V 方法论概念如何在 Verum 侧以 `public fn` 暴露：生命周期等级、层阶可采纳性、基础包容关系、模态分类、观察者名册，以及在 CI 之前捕获偏差的可靠性锚点规范。"
+description: "ATS-V 方法论概念如何在 Verum 侧以 public fn 暴露：生命周期等级、层阶可采纳性、基础包容关系、模态分类、观察者名册，以及在 CI 之前捕获偏差的可靠性锚点规范。"
 slug: "/zh/docs/architecture-types/operationalisation"
 locale: "zh"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "e55a4e7ba32d2714"
+canonicalSha256: "7455615f096bce2c"
 ---
 
 # 操作化——纯数据辅助函数与可靠性锚点 {#operationalisation-pure-data-helpers-and-soundness-pins}

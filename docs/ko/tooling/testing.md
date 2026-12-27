@@ -4,7 +4,7 @@ title: 테스트
 description: "Verum 문서: 테스트."
 locale: "ko"
 canonicalId: "tooling/testing"
-canonicalSha256: "1717ae3029882166"
+canonicalSha256: "9aef045ed74492c2"
 slug: "/ko/docs/tooling/testing"
 ---
 
@@ -232,7 +232,7 @@ assert_contains(&list, &needle);                  // 원소 포함 여부
 러너는 그 결과로 발생한 `InterpreterError.Panic` 또는 프로세스 종료 코드 1을
 읽어 해당 테스트를 실패로 분류합니다.
 
-:::caution{title="예상된 패닉을 단언하려면 `catch_unwind`를 사용하세요"}
+:::caution{title="예상된 패닉을 단언하려면 catch_unwind를 사용하세요"}
 패닉이 발생할 것으로 예상하는 테스트에서는 `assert_panics`를 호출하는 대신
 `catch_unwind`를 직접 호출하십시오:
 

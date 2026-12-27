@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anel 5 (domínio). core-tests/security/permission permanece não verificado no inventário de conformidade; restrições de capacidade em nível de valor e anotações de classificação do compilador operam como mecanismos distintos."
 locale: "pt-br"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "cad665e55b745d3b"
+canonicalSha256: "87a21787733288f8"
 slug: "/pt-br/docs/stdlib/security/capabilities"
 ---
 
@@ -25,7 +25,7 @@ indevida em anotações não suportadas:
 | **Rótulos de classificação em tempo de execução** | `core.security.labels` | Transporta valores `Label` em tempo de execução e comparações explícitas `flows_to` / `join` |
 | **Anotações de classificação do compilador** | `@classification`, `@declassify` | Verificações estáticas de declaração e fronteira de contexto sob `mls_level` elevado; separadas dos rótulos em tempo de execução |
 
-:::warning{title="Sem módulo `core.security.capabilities` nem contrato `@cap(...)`"}
+:::warning{title="Sem módulo core.security.capabilities nem contrato @cap(...)"}
 `core.security.capabilities` **não** é um módulo da biblioteca padrão, e
 `@cap(...)` **não** é um atributo de autorização integrado. Um atributo não
 reconhecido pode compilar com um aviso sem impor nenhuma política. Consulte o

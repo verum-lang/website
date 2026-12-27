@@ -4,7 +4,7 @@ title: 組み込み関数・値コピー・ABI 契約
 description: VBC（Verum バイトコード）の組み込みディスパッチ、返却参照、値コピー、FFI バイトバッファ、クロスターゲットローワリング、および有界スタック走査を規定するコンパイラとランタイムの不変条件。
 locale: "ja"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "9afd7d6e55d00801"
+canonicalSha256: "709debf5b0b80fb1"
 slug: "/ja/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -192,7 +192,7 @@ implement Path {
 | `&mut self.items[i]` (書き込み可) | `CbgrExtended::RefListElement` (`0x0B`, access `2`) | 検査済み・書き込み可能な要素参照 | ストレージ **ADDRESS** + 物理要素幅 |
 | `unsafe { &*p.offset(i) }` | `MemExtended::DerefValue` (`0x1E`) | 事前ロード済み要素 **VALUE** | ストレージ **ADDRESS** |
 
-:::note{title="`DerefValue` がティア間で異なる理由"}
+:::note{title="DerefValue がティア間で異なる理由"}
 `DerefValue`（`0x1E`）は、不変生ポインタが単一の Verum `Value` スロット（インラインの C レイアウトレコード配列ではない）を指していることを示します。Tier 0 では、汎用 `Deref` が整数タグ付きアドレスと整数値を区別できないため、`DerefValue` がプロデューサ側でロードを実行します。Tier 1 では、`Deref` がすでに生アドレスを通じてロードするため、`DerefValue` はアドレスを保持して二重の参照外しを回避します。可変借用（`&mut *p`）は、書き込みがバッキングストレージに届くよう、両ティアで常にアドレスを保持します。
 :::
 
@@ -382,7 +382,7 @@ macOS でバイト `0` を読み取ると、`AF_INET` ではなく `sin_len`（`
 
 LLVM IR 出力におけるプラットフォームごとのすべての決定（システムコール番号、`sockaddr` レイアウト、ソケットオプション定数、`errno` アクセサ、futex プリミティブ、およびポインタ妥当性ヒープ下限）は、ホスト側 Rust の `#[cfg(target_os = "...")]` や `#[cfg(target_arch = "...")]` ゲートではなく、**必ず LLVM モジュールのターゲットトリプルを検査しなければなりません**。
 
-:::warning{title="ホスト側の `#[cfg]` ゲートはクロスコンパイルを破壊する"}
+:::warning{title="ホスト側の #[cfg] ゲートはクロスコンパイルを破壊する"}
 ホスト側の `#[cfg(target_os = "...")]` はユーザープログラムのローワリング時ではなく、`verum_codegen` 自身のコンパイル時に束縛されます。Linux aarch64 をターゲットとする macOS コンパイラは、Linux の `svc #0` システムコール（aarch64 では `SYS_clock_gettime = 113`、x86_64 では `228`）ではなく Darwin の `libSystem` 呼び出しと Darwin の `CLOCK_MONOTONIC` 定数を出力してしまい、逆に Darwin をターゲットとする Linux コンパイラは Mach-O バイナリ内に生の Linux カーネルトラップを出力してしまいます。
 :::
 

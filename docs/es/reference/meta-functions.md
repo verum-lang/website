@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: Metafunciones
-description: Registro completo de las funciones de tiempo de compilación con prefijo `@` y las primitivas del compilador en posición de expresión.
+description: Registro completo de las funciones de tiempo de compilación con prefijo @ y las primitivas del compilador en posición de expresión.
 locale: "es"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "6b0aa8b669945964"
+canonicalSha256: "b8ea2caf7c83f081"
 slug: "/es/docs/reference/meta-functions"
 ---
 
@@ -67,7 +67,7 @@ silenciosamente a ser `Unit` ni `nil`.
 | `E0445` | Diagnóstico en tiempo de compilación emitido por la propia llamada `@error("...")` del programa. | `@error("unsupported target")` |
 | `E0446` | Metafunción de aridad distinta de cero nombrada sin paréntesis (no puede pasarse como valor de primera clase; envuélvela en una lambda). | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="Forma sin paréntesis `@name` frente a `@name()`"}
+:::info{title="Forma sin paréntesis @name frente a @name()"}
 
 Las metafunciones de aridad cero (`@file`, `@line`, `@column`, `@module`,
 `@function`, `@builtin_i0`, `@builtin_i1`) pueden escribirse con o sin
@@ -242,7 +242,7 @@ Las cinco metafunciones de ubicación en el código fuente aceptan cero argument
 (`Exact(0)`), figuran en `meta_function_name` y pueden escribirse sin paréntesis
 (`@file`) o como llamada (`@file()`).
 
-:::caution{title="Salida actual de generación de código para `@file`, `@line` y `@column`"}
+:::caution{title="Salida actual de generación de código para @file, @line y @column"}
 
 `@module()` y `@function()` producen la ruta del módulo envolvente y el nombre
 de la función. `@line()` y `@column()` se evalúan actualmente a `0`, y
@@ -394,7 +394,7 @@ de sistemas de bajo nivel.
 
 ## Introspección de tipos {#type-introspection}
 
-:::caution{title="Reservadas y rechazadas (`E0442`)"}
+:::caution{title="Reservadas y rechazadas (E0442)"}
 
 Las trece metafunciones de introspección de tipos en posición de expresión
 siguientes están registradas en `verum_ast::meta_fn::REGISTRY` con
@@ -462,7 +462,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## Metafunciones integradas de recursos de compilación e información del proyecto {#build-asset-and-project-info-meta-builtins}
 
-:::caution{title="No están en el registro de expresiones `@` (`E0410` si se invocan con `@`)"}
+:::caution{title="No están en el registro de expresiones @ (E0410 si se invocan con @)"}
 
 Los auxiliares de carga de recursos y estampado de versión siguientes están
 registrados como funciones integradas del metaintérprete bajo `BuildAssets` y

@@ -4,7 +4,7 @@ title: テスト
 description: "Verum ドキュメント: テスト。"
 locale: "ja"
 canonicalId: "tooling/testing"
-canonicalSha256: "1717ae3029882166"
+canonicalSha256: "9aef045ed74492c2"
 slug: "/ja/docs/tooling/testing"
 ---
 
@@ -183,7 +183,7 @@ assert_contains(&list, &needle);                  // 要素の包含
 
 すべてのアサーションは失敗時に安定したメッセージプレフィックスでパニックします。ランナーは結果として得られる `InterpreterError.Panic` またはプロセス終了コード 1 を読み取り、そのテストを失敗として分類します。
 
-:::caution{title="期待されるパニックの検証には `catch_unwind` を使用してください"}
+:::caution{title="期待されるパニックの検証には catch_unwind を使用してください"}
 パニックを期待するテストでは、`assert_panics` を呼び出すのではなく `catch_unwind` を直接呼び出してください。
 
 ```verum

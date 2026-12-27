@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: Copatrones y coinducción
-description: Estructuras de datos infinitas mediante observaciones — `cofix`, cuerpos de copatrones y productividad.
+description: Estructuras de datos infinitas mediante observaciones — cofix, cuerpos de copatrones y productividad.
 locale: "es"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/es/docs/language/copatterns"
 ---
 

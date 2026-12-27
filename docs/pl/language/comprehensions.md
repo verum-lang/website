@@ -4,7 +4,7 @@ title: Wyrażenia komprehensyjne
 description: Wyrażenia listowe, strumieniowe, map, zbiorów i generatorowe z ujednoliconą składnią klauzul.
 locale: "pl"
 canonicalId: "language/comprehensions"
-canonicalSha256: "94268bbabc1fcb68"
+canonicalSha256: "ff4f11f56e9bda46"
 slug: "/pl/docs/language/comprehensions"
 ---
 
@@ -66,7 +66,7 @@ Leniwa, oparta na pobieraniu (pull-based) składnia wyrażeń strumieniowych (ak
 let primes = stream[n for n in 2..100 if is_prime(n)];
 ```
 
-:::caution{title="Obecne ograniczenia wyrażeń `stream[...]`"}
+:::caution{title="Obecne ograniczenia wyrażeń stream[...]"}
 W obecnym mechanizmie sprawdzania typów wyrażenie `stream[...]` tworzy generyczny typ `Stream<T>`, który nie udostępnia jeszcze bezpośrednio kombinatorów `StreamExt` (`take`, `collect`, `next`, …) ani implementacji `Iterator`:
 
 - Wywołanie `.collect()`, `.take()` lub `.next()` na wartości `stream[...]` jest odrzucane z błędem `error<E400>: no method named ... found for type 'Stream<Int>'`.
@@ -122,7 +122,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="Klauzula `let` musi być nieodrzucalna — nie filtruje"}
+:::caution{title="Klauzula let musi być nieodrzucalna — nie filtruje"}
 
 Klauzula `let` w wyrażeniu komprehensyjnym wiąże wartość raz na wiersz i zawsze musi się dopasować.
 Zapisanie odrzucalnego kwalifikowanego wzorca wariantowego, takiego jak
@@ -173,7 +173,7 @@ Konsumuj generator przez protokół iteratora (lub ukryj go za
 let g = gen{ i * i for i in 0..5 };
 ```
 
-:::caution{title="Obecne ograniczenie wyrażeń `gen{...}`"}
+:::caution{title="Obecne ograniczenie wyrażeń gen{...}"}
 Chociaż `core.async.generator.Generator<T>` implementuje `Iterator`,
 generyczny typ `Generator<T>` wnioskowany dla wyrażenia `gen{...}` nie
 łączy jeszcze w mechanizmie sprawdzania typów dynamicznego wywoływania

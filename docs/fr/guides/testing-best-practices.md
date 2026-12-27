@@ -4,7 +4,7 @@ title: Bonnes pratiques de test
 description: "Documentation Verum : Bonnes pratiques de test."
 locale: "fr"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/fr/docs/guides/testing-best-practices"
 ---
 
@@ -15,7 +15,7 @@ en Verum. Chaque recommandation ici correspond au lanceur de tests — tous les
 attributs, assertions et options CLI présentés dans les exemples sont pris en
 charge par `verum test` et `verum bench`.
 
-:::tip{title="Ancré dans le lanceur de tests `verum`"}
+:::tip{title="Ancré dans le lanceur de tests verum"}
 Tous les appels d'assertion, attributs et options CLI présentés ci-dessous
 correspondent à l'implémentation du lanceur dans `test.rs`, `property.rs` et
 `bench.rs` ainsi que `core/base/panic.vr`. Les simulacres par contexte utilisent

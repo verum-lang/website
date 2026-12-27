@@ -17,7 +17,7 @@ status_defects:
     summary: "Asynchrones I/O-Polling über IoEngine.poll bleibt plattformübergreifend teilweise"
 locale: "de"
 canonicalId: "stdlib/io"
-canonicalSha256: "c662a9f561ca60b4"
+canonicalSha256: "121b1164f07a7f78"
 slug: "/de/docs/stdlib/io"
 ---
 
@@ -903,7 +903,7 @@ In `core.io` gelten die folgenden Einschränkungen:
 | `ExitStatus` (Windows) | Speichert den rohen Windows-Prozess-Exit-Code direkt (`is_exited()` ist stets `true`; `is_signaled()` ist stets `false`, `signal()` ist `0`). |
 | `IoEngine` | Plattformübergreifendes asynchrones I/O-Multiplexing (`io_uring` / `kqueue` / IOCP) bleibt teilweise. |
 
-:::caution{title="Laufzeitabdeckung für Windows-`File`-I/O"}
+:::caution{title="Laufzeitabdeckung für Windows-File-I/O"}
 
 `core/io/file.vr` bindet Windows-Dateioperationen (`windows_open_file`,
 `windows_close_file`, `read_descriptor`, `write_descriptor`,

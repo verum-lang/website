@@ -4,7 +4,7 @@ title: Özellik tabanlı test
 description: "Verum belgeleri: Özellik tabanlı test."
 locale: "tr"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/tr/docs/tooling/property-testing"
 ---
 
@@ -19,7 +19,7 @@ paket yok. `Arbitrary` basmakalıp kodu yok. İyileştirme türleri
 aynı zamanda üreteç belirtimi işlevi görür: `Int{ it > 0 && it <= 100 }`
 hiçbir ek çaba olmadan sınırlar içinde üretilir.
 
-:::tip{title="Bu sayfadaki tüm kod parçacıkları `verum check`ten geçer"}
+:::tip{title="Bu sayfadaki tüm kod parçacıkları verum checkten geçer"}
 Bu sayfadaki örnekler `verum check` ve `verum test` tarafından
 desteklenen öznitelikleri, üreteçleri ve doğrulamaları kullanır
 (`@property`, `@property(runs = N, seed = 0x…)`, yerleşik üreteçler,

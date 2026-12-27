@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Menguji aplikasi TUI
-description: "Uji unit untuk `update`, uji snapshot untuk `view`, dan uji integrasi dengan terminal virtual."
+description: "Uji unit untuk update, uji snapshot untuk view, dan uji integrasi dengan terminal virtual."
 locale: "id"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/id/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Panduan pengujian model core.term dan snapshot Buffer; core-tests/term/app/command berstatus stable dan core-tests/term/app/accessibility berstatus complete, sementara suite perenderan Layer 3 dan suite app-loop penuh masih unverified di INVENTORY.md."

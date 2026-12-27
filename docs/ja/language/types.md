@@ -4,7 +4,7 @@ title: 型
 description: Verum の統一型システム — プリミティブ型、レコード型、直和型、タプル、配列、スライス、関数型、ジェネリクス、篩型、依存型、ケイパビリティ型。
 locale: "ja"
 canonicalId: "language/types"
-canonicalSha256: "c62fc860bf38143e"
+canonicalSha256: "9af4e77a116bc5c4"
 slug: "/ja/docs/language/types"
 ---
 
@@ -40,7 +40,7 @@ type Show is protocol { fn show(&self) -> Text; };        // プロトコル
 | `!` / `Never` | Never 型（値を持たないボトム型） |
 | `unknown` | トップ型（使用前に型の絞り込みが必要） |
 
-:::warning{title="`Float32` は Tier 0 で狭められません"}
+:::warning{title="Float32 は Tier 0 で狭められません"}
 Tier 0 の VBC（Verum バイトコード）インタプリタでは、`Float32` 値は `f64` のビットパターンを保持し、`Float` のメソッドにディスパッチされます。
 
 ```verum
@@ -295,7 +295,7 @@ type UserMap is Map<UserId, User>;
 
 生ポインタの VBC（Verum バイトコード）ABI 表現は不透明です。そのレイアウトだけでは所有権や型付きのコピー／破棄ウィットネスは確立されません。ソースフィールドのメタデータは、すべての要素が宣言された表現を持つ場合にのみセマンティック型を保持します。詳細は `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type` を参照してください。
 
-:::note{title="トップレベルの `is` と関連型の `=`"}
+:::note{title="トップレベルの is と関連型の ="}
 トップレベルの型定義では常に `is` を使用し、`=` は使用しません。`=` 形式は **`implement` ブロックおよび `protocol` ブロック内の関連型バインディング**（たとえば `implement Iterator for Watch { … }` 内の `type Item = WatchEvent<T>;`）のために予約されています。完全な規則については[文法リファレンス — 型定義](/ja/docs/reference/grammar-ebnf#2-4-type-definitions-unified-is-syntax)を参照してください。
 :::
 

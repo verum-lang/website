@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: "Hàm meta"
-description: "Bảng đăng ký đầy đủ các hàm thời điểm biên dịch có tiền tố `@` và các nguyên thủy trình biên dịch ở vị trí biểu thức."
+description: "Bảng đăng ký đầy đủ các hàm thời điểm biên dịch có tiền tố @ và các nguyên thủy trình biên dịch ở vị trí biểu thức."
 locale: "vi"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "6b0aa8b669945964"
+canonicalSha256: "b8ea2caf7c83f081"
 slug: "/vi/docs/reference/meta-functions"
 ---
 
@@ -66,7 +66,7 @@ hay `nil`.
 | `E0445` | Chẩn đoán thời điểm biên dịch do chính lời gọi `@error("...")` của chương trình phát ra. | `@error("unsupported target")` |
 | `E0446` | Hàm meta có số lượng đối số khác không được gọi trần không có ngoặc đơn (không thể truyền như giá trị hạng nhất; hãy bọc trong lambda). | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="Viết trần `@name` so với `@name()`"}
+:::info{title="Viết trần @name so với @name()"}
 
 Các hàm meta không đối số (`@file`, `@line`, `@column`, `@module`, `@function`,
 `@builtin_i0`, `@builtin_i1`) có thể được viết có hoặc không có ngoặc đơn:
@@ -236,7 +236,7 @@ Cả năm hàm meta vị trí mã nguồn đều nhận không đối số (`Exa
 liệt kê trong `meta_function_name`, và có thể viết trần (`@file`) hoặc gọi hàm
 (`@file()`).
 
-:::caution{title="Kết quả sinh mã hiện tại cho `@file`, `@line` và `@column`"}
+:::caution{title="Kết quả sinh mã hiện tại cho @file, @line và @column"}
 
 `@module()` và `@function()` tạo ra đường dẫn mô-đun bao quanh và tên hàm.
 `@line()` và `@column()` hiện định giá thành `0`, còn `@file()`
@@ -386,7 +386,7 @@ tồn tại chủ yếu cho `core/` và mã hệ thống cấp thấp.
 
 ## Tự phản chiếu kiểu {#type-introspection}
 
-:::caution{title="Được dành riêng và bị từ chối (`E0442`)"}
+:::caution{title="Được dành riêng và bị từ chối (E0442)"}
 
 Tất cả mười ba hàm meta tự phản chiếu kiểu ở vị trí biểu thức dưới đây đều được
 đăng ký trong `verum_ast::meta_fn::REGISTRY` với `Status::Unimplemented`.
@@ -453,7 +453,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## Hàm dựng sẵn meta về tài nguyên bản dựng và thông tin dự án {#build-asset-and-project-info-meta-builtins}
 
-:::caution{title="Không nằm trong bảng đăng ký biểu thức `@` (`E0410` nếu gọi với `@`)"}
+:::caution{title="Không nằm trong bảng đăng ký biểu thức @ (E0410 nếu gọi với @)"}
 
 Các hàm trợ giúp tải tài nguyên và đóng dấu phiên bản dưới đây được đăng ký làm
 hàm dựng sẵn của trình thông dịch meta thuộc `BuildAssets` và `ProjectInfo`

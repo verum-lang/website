@@ -1,10 +1,10 @@
 ---
 sidebar_position: 1
 title: Referência da API — widgets
-description: "Referência completa de assinaturas para cada widget em `core.term.widget`."
+description: "Referência completa de assinaturas para cada widget em core.term.widget."
 locale: "pt-br"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "8ae62d343819edb5"
+canonicalSha256: "c36502d790216189"
 slug: "/pt-br/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "Todos os 19 widgets integrados estão implementados em core.term.widget; as suítes de teste de widgets em core-tests/term/widget/ estão atualmente não verificadas em INVENTORY.md."

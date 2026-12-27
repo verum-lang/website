@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 title: Quote, Splice, and Hygiene
-description: The `quote { ... }` template language, splice forms, `QuoteBuilder`, and sets-of-scopes hygiene.
+description: The quote { ... } template language, splice forms, QuoteBuilder, and sets-of-scopes hygiene.
 ---
 
 # `quote { ... }`, splicing, and hygiene

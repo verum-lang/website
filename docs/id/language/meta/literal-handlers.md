@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: Handler Literal
-description: "Literal berpenanda (`sql#\"...\"`, `rx#\"...\"`, `json#\"...\"`, `sh#\"...\"`), pengurai `LiteralRegistry`, interpolasi berpenanda (`${expr}`), `@tagged_literal`, dan `@interpolation_handler`."
+description: "Literal berpenanda (sql#\"...\", rx#\"...\", json#\"...\", sh#\"...\"), pengurai LiteralRegistry, interpolasi berpenanda (${expr}), @tagged_literal, dan @interpolation_handler."
 locale: "id"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/id/docs/language/meta/literal-handlers"
 ---
 
@@ -26,7 +26,7 @@ Tata bahasa (`grammar/verum.ebnf`) mendukung:
   dan handler kustom yang dideklarasikan dengan
   `@interpolation_handler("name")`.
 
-:::warning{title="Cakupan pipeline: `MacroExpansionPhase` vs CLI bawaan"}
+:::warning{title="Cakupan pipeline: MacroExpansionPhase vs CLI bawaan"}
 
 Penguraian waktu-kompilasi penuh melalui `LiteralRegistry::parse_literal`
 berjalan di `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
@@ -153,7 +153,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="Penyaluran saat ini untuk handler `@tagged_literal` bawaan dan kustom"}
+:::note{title="Penyaluran saat ini untuk handler @tagged_literal bawaan dan kustom"}
 
 Di dalam `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`),
 penanda bawaan yang tercantum di atas menjalankan pengurai waktu-kompilasinya

@@ -4,7 +4,7 @@ title: Bốn loại Macro
 description: Các macro derive, thuộc tính, giống hàm và khai báo trong Verum — cú pháp, đầu vào, phân mảnh văn phạm và mức hỗ trợ của trình biên dịch.
 locale: "vi"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "63bd2d6e93d61b0f"
+canonicalSha256: "6e4efa62e0fc8a59"
 slug: "/vi/docs/language/meta/macro-kinds"
 ---
 
@@ -220,7 +220,7 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="Trạng thái mở rộng đối với các quy tắc `meta`"}
+:::note{title="Trạng thái mở rộng đối với các quy tắc meta"}
 
 Bộ phân tích cú pháp chấp nhận các khai báo `meta name(params) { pattern => expr }`
 và tắt cảnh báo tên không xác định (`E0410`) cho các lệnh gọi khớp với một

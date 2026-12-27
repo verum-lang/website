@@ -4,7 +4,7 @@ title: "精化类型网络编程 — V1–V10"
 description: "warp TLS 1.3 + QUIC + X.509 协议栈如何通过 SMT 层解除十项验证义务。"
 locale: "zh"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/zh/docs/verification/networking"
 ---
 
@@ -64,7 +64,7 @@ implement AckRanges {
 }
 ```
 
-:::note{title="量化 `forall` 语法与成对消解"}
+:::note{title="量化 forall 语法与成对消解"}
 全称量词在 `requires`、`ensures`、类型的 `where` 子句以及 `@verify(...)` 块中均使用不带前缀的 `forall i in 0..n. p` 语法（绝非 `@forall`）。虽然量化形式可以直接解析并通过类型检查，但 `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` 针对具体的相邻区间显式陈述成对的 `(i, i + 1)` 不变量步进，以便形式化验证器能够稳定消解该义务而不会触发量词实例化超时。
 :::
 

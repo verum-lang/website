@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "Kuotasi Multi-Tahap"
-description: "Metaprogramming bertahap N-tingkat di Verum — `meta(N)`, `quote(M)`, `lift` lintas-tahap, `$(stage N){ ... }`, dan pelolosan `$$`."
+description: "Metaprogramming bertahap N-tingkat di Verum — meta(N), quote(M), lift lintas-tahap, $(stage N){ ... }, dan pelolosan $$."
 locale: "id"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/id/docs/language/meta/staging"
 ---
 

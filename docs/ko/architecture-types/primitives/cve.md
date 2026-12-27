@@ -1,11 +1,11 @@
 ---
 sidebar_position: 9
 title: "CVE — 구성 가능 / 검증 가능 / 실행 가능(Constructive / Verifiable / Executable) 프리미티브"
-description: "ATS-V의 CVE 측면: K/V/E 임계값을 포함한 Purpose 선언, ShapeDeclarations 전달체, CognitiveSubstrate / FormalAnchoring / ExecutabilitySense 분류기, FixpointClass를 갖춘 SelfReferenceWitness. cog가 `declarations: ShapeDeclarations { ... }` 아래에 배치할 수 있는 모든 값을 다룹니다."
+description: "ATS-V의 CVE 측면: K/V/E 임계값을 포함한 Purpose 선언, ShapeDeclarations 전달체, CognitiveSubstrate / FormalAnchoring / ExecutabilitySense 분류기, FixpointClass를 갖춘 SelfReferenceWitness. cog가 declarations: ShapeDeclarations { ... } 아래에 배치할 수 있는 모든 값을 다룹니다."
 slug: "/ko/docs/architecture-types/primitives/cve"
 locale: "ko"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "8b5f0c676236ff6e"
+canonicalSha256: "3b0ef8b345b9697b"
 ---
 
 # CVE — 구성 가능 / 검증 가능 / 실행 가능(Constructive / Verifiable / Executable) 프리미티브 {#cve-constructive-verifiable-executable-primitives}

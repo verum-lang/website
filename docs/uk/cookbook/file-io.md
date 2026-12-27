@@ -3,7 +3,7 @@ title: "Файлове введення-виведення"
 description: "Читання, запис, потокова обробка, перевірка метаданих та обхід файлів — синхронно й асинхронно."
 locale: "uk"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "c38a4ee25d0b48b6"
+canonicalSha256: "db6f75411b47340f"
 slug: "/uk/docs/cookbook/file-io"
 ---
 
@@ -41,7 +41,7 @@ fn count_errors(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::caution{title="Відоме обмеження — `BufReader.lines()` під AOT"}
+:::caution{title="Відоме обмеження — BufReader.lines() під AOT"}
 Інтерпретатор читає кожен рядок, тоді як AOT-бінарник зазнає збою всередині
 `BufReader.read_until` на першій ітерації під час обходу
 `reader.lines()`. Порядкова ітерація `BufReader.lines()` наразі
@@ -345,7 +345,7 @@ async fn count_errors_async(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::note{title="Модель виконання для `AsyncFile` і `next_line_async`"}
+:::note{title="Модель виконання для AsyncFile і next_line_async"}
 `AsyncFile` (`open`, `create`, `open_with_options`, `read`, `write`,
 `read_to_end`, `read_to_string`, `write_all`, `flush`, `sync_all`,
 `seek`) та `BufReader.next_line_async` обгортають синхронні операції `File`

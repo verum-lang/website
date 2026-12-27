@@ -1,10 +1,10 @@
 ---
 sidebar_position: 11
 title: Lean 差分チェッカー
-description: "Verum の信頼ベースカーネルと独立した Lean 実行ファイル（`verum_replay_checker`）との間の証明書単位の一致ゲート。24 件の正規バッテリーを双方で実行し、各証明書の判定が一致する必要があります。三者証明器リプレイが健全性エクスポートのメタ理論形状を検証するのに対し、このゲートは運用上のカーネルを検証し、再実装と同一の受理/拒否判定を確認します。"
+description: "Verum の信頼ベースカーネルと独立した Lean 実行ファイル（verum_replay_checker）との間の証明書単位の一致ゲート。24 件の正規バッテリーを双方で実行し、各証明書の判定が一致する必要があります。三者証明器リプレイが健全性エクスポートのメタ理論形状を検証するのに対し、このゲートは運用上のカーネルを検証し、再実装と同一の受理/拒否判定を確認します。"
 locale: "ja"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "759fc92cde047fa1"
+canonicalSha256: "e2bbec976898df23"
 slug: "/ja/docs/architecture/differential-lean-checker"
 ---
 

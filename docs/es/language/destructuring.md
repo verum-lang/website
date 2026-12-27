@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: Desestructuración
-description: Desestructuración de tuplas, arreglos, registros y estructuras anidadas en `let`, asignaciones y parámetros.
+description: Desestructuración de tuplas, arreglos, registros y estructuras anidadas en let, asignaciones y parámetros.
 locale: "es"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/es/docs/language/destructuring"
 ---
 

@@ -4,7 +4,7 @@ title: "Types dépendants"
 description: "Documentation de Verum : Types dépendants."
 locale: "fr"
 canonicalId: "language/dependent-types"
-canonicalSha256: "093fa3fb48e8283a"
+canonicalSha256: "50ab08d944b069a3"
 slug: "/fr/docs/language/dependent-types"
 ---
 
@@ -103,7 +103,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="Il n'existe pas de syntaxe de surface explicite `Pi`"}
+:::caution{title="Il n'existe pas de syntaxe de surface explicite Pi"}
 `Π` est le nom employé par le noyau pour le type de fonction dépendante, pas quelque chose que vous écrivez. `type ReplicateOf<T> is Pi (n: Int) . [T; n];` est une erreur de syntaxe — l'analyseur s'arrête au `.`. Écrivez la fonction dépendante elle-même, sous l'une des deux formes ci-dessus, et laissez-la s'élaborer.
 
 Il en va de même pour la syntaxe à lieur implicite décrite ci-dessous : `Pi { k: K } (m: Map<K, V>) . Maybe<V>` ne s'analyse pas non plus. Les paramètres implicites s'écrivent dans les génériques propres de la fonction. Dans les signatures de théorèmes élaborées sous `verum-source-pi-id/1`, les hypothèses de lois dépendantes d’ordre supérieur peuvent également s’écrire comme des types de fonctions de rang 2 uniquement sur méta-paramètres `fn<i: meta X>() -> E(...)` et s’instancier par application explicite d’un terme `law(j)`, correspondant à `forall i: X. ...` lors du rejeu natif.

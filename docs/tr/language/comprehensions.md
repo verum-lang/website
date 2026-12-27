@@ -4,7 +4,7 @@ title: Kavrayışlar
 description: Birleşik yan tümce söz dizimiyle liste, akış, eşlem, küme ve üreteç kavrayışları.
 locale: "tr"
 canonicalId: "language/comprehensions"
-canonicalSha256: "94268bbabc1fcb68"
+canonicalSha256: "ff4f11f56e9bda46"
 slug: "/tr/docs/language/comprehensions"
 ---
 
@@ -81,7 +81,7 @@ Tembel, çekme tabanlı kavrayış söz dizimi (`stream[yield n for n in source]
 let primes = stream[n for n in 2..100 if is_prime(n)];
 ```
 
-:::caution{title="`stream[...]` kavrayışlarındaki mevcut sınırlar"}
+:::caution{title="stream[...] kavrayışlarındaki mevcut sınırlar"}
 Mevcut tür denetleyicisinde, bir `stream[...]` kavrayışı genel
 `Stream<T>` türünü üretir; bu tür henüz `StreamExt` birleştiricilerini
 (`take`, `collect`, `next`, …) veya doğrudan bir `Iterator`
@@ -143,7 +143,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution{title="`let` yan tümcesi çürütülemez olmalıdır — filtreleme yapmaz"}
+:::caution{title="let yan tümcesi çürütülemez olmalıdır — filtreleme yapmaz"}
 
 Bir kavrayışın `let` yan tümcesi satır başına bir kez bağlar ve her
 zaman eşleşmelidir. `let Maybe.Some((_, domain)) = email.split_once(&"@")`
@@ -194,7 +194,7 @@ Bir üreteci yineleyici protokolü üzerinden tüketin (veya
 let g = gen{ i * i for i in 0..5 };
 ```
 
-:::caution{title="`gen{...}` ifadelerindeki mevcut sınır"}
+:::caution{title="gen{...} ifadelerindeki mevcut sınır"}
 `core.async.generator.Generator<T>`, `Iterator` protokolünü
 gerçekleştirse de, bir `gen{...}` ifadesi için çıkarılan genel
 `Generator<T>` türü henüz tür denetleyicisinde `Iterator` yöntem

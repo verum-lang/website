@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1
 title: API reference — widgets
-description: Full signature reference for every widget in `core.term.widget`.
+description: Full signature reference for every widget in core.term.widget.
 status: unverified
 status_detail: "All 19 built-in widgets are implemented in core.term.widget; widget test suites under core-tests/term/widget/ are currently unverified in INVENTORY.md."
 ---

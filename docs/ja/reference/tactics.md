@@ -4,7 +4,7 @@ title: タクティックカタログ
 description: すべての組み込みタクティック — シグネチャ、セマンティクス、使い分けの指針。
 locale: "ja"
 canonicalId: "reference/tactics"
-canonicalSha256: "5fca2f0e95bb888b"
+canonicalSha256: "b6cfb21008c3e11c"
 slug: "/ja/docs/reference/tactics"
 ---
 
@@ -346,7 +346,7 @@ theorem nonnegative_double(n: Int) requires n >= 0 : n * 2 >= 0
 
 ## ユーザー定義タクティック {#user-defined-tactics}
 
-:::caution{title="`tactic` 本体はパースされるが検査されない"}
+:::caution{title="tactic 本体はパースされるが検査されない"}
 
 名前解決と型検査は `tactic` 本体の内部に入りません。次の同じ 2 行は `fn` 内では拒否され、`tactic` 内では受理されます。
 
@@ -432,7 +432,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` は登録されたメタ関数ではない"}
+:::warning{title="@llm_oracle は登録されたメタ関数ではない"}
 
 `@llm_oracle` は `verum_ast::meta_fn::REGISTRY` に登録されていません。通常の式位置では、未知の `@name(...)` の呼び出しは `error<E0410>: unknown meta-function` で拒否されます。（`TacticProp` を使用する `core/math/tactics.vr` などの）`tactic` 本体の内部では、本体は型検査なしでパースされます。上のブロックはオラクルタクティックの意図された構造として読んでください。以下のパラメータカインド表は影響を受けません。
 :::

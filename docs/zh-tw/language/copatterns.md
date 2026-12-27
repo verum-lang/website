@@ -1,10 +1,10 @@
 ---
 sidebar_position: 29
 title: 餘模式與餘歸納
-description: "透過觀察定義的無限資料結構 — `cofix`、餘模式主體與生產性。"
+description: "透過觀察定義的無限資料結構 — cofix、餘模式主體與生產性。"
 locale: "zh-tw"
 canonicalId: "language/copatterns"
-canonicalSha256: "d0a0de884fc0b22e"
+canonicalSha256: "9d13202f1520a3c4"
 slug: "/zh-tw/docs/language/copatterns"
 ---
 

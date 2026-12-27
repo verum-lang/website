@@ -1,10 +1,10 @@
 ---
 sidebar_position: 18
 title: Öznitelikler
-description: "Verum’da derleme zamanı `@name` açıklamaları: türetmeler, bellek yerleşimi, doğrulama, FFI, optimizasyon, testler ve koşullu derleme."
+description: "Verum’da derleme zamanı @name açıklamaları: türetmeler, bellek yerleşimi, doğrulama, FFI, optimizasyon, testler ve koşullu derleme."
 locale: "tr"
 canonicalId: "language/attributes"
-canonicalSha256: "09442f5a6bb944e1"
+canonicalSha256: "ffc3615fe14f30cd"
 slug: "/tr/docs/language/attributes"
 ---
 

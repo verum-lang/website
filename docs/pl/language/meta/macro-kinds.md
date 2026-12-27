@@ -4,7 +4,7 @@ title: "Cztery rodzaje makr"
 description: "Makra wyprowadzające, atrybutowe, funkcjopodobne i deklaratywne w Verum — składnia, dane wejściowe, fragmenty gramatyki oraz wsparcie kompilatora."
 locale: "pl"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "63bd2d6e93d61b0f"
+canonicalSha256: "6e4efa62e0fc8a59"
 slug: "/pl/docs/language/meta/macro-kinds"
 ---
 
@@ -223,7 +223,7 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="Status rozwijania dla reguł `meta`"}
+:::note{title="Status rozwijania dla reguł meta"}
 
 Parser akceptuje deklaracje `meta name(params) { pattern => expr }` i wycisza
 ostrzeżenia o nieznanej nazwie (`E0410`) dla wywołań pasujących do deklaracji

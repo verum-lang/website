@@ -4,7 +4,7 @@ title: "Comandos da CLI"
 description: "Documentação do Verum: Comandos da CLI."
 locale: "pt-br"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "5739c502866d1d00"
+canonicalSha256: "792ca71fd4c2ec97"
 slug: "/pt-br/docs/reference/cli-commands"
 ---
 
@@ -1124,7 +1124,7 @@ Todos os comandos que compilam ou verificam código (`build`, `run`, `check`,
 `config show`, `config validate`) aceitam o mesmo conjunto de
 sobrescritas de recursos da linguagem:
 
-:::caution{title="`verum verify` não é um deles"}
+:::caution{title="verum verify não é um deles"}
 `verum verify` não aceita as flags de sobrescrita de recursos de compilação —
 `verum verify --tier interpret file.vr` sai com `error: unexpected
 argument '--tier' found`. Em vez disso, ele possui seu próprio eixo de verificação (`--mode`,

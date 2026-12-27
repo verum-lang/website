@@ -250,7 +250,7 @@ disallow_post_hoc_refinement      = false
 
 ### `[lint.capability_policy]`
 
-:::note{title="Forward-looking `@cap(...)` attribute status"}
+:::note{title="Forward-looking @cap(...) attribute status"}
 The `[lint.capability_policy]` schema keys below are parsed in `verum.toml`,
 but `@cap(...)` is not yet registered in the compiler's attribute validator
 (using `@cap(...)` currently emits `W0400`; see

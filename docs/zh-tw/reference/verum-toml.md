@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 文件：Verum.toml。"
 locale: "zh-tw"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "ec8d717f8e912e03"
+canonicalSha256: "ad2dd1ce4f7edd92"
 slug: "/zh-tw/docs/reference/verum-toml"
 ---
 
@@ -118,7 +118,7 @@ codegen_units     = 16               # 前瞻性欄位
 panic             = "unwind"         # 前瞻性欄位（unwind | abort）
 ```
 
-:::note{title="現行與前瞻性的 `[build]` 欄位"}
+:::note{title="現行與前瞻性的 [build] 欄位"}
 `[build]` 區段中僅有 `windows_subsystem` 與 `strict_codegen` 已接線至建置管線。其餘欄位（`target`、`opt_level`、`incremental`、`lto`、`codegen_units` 與 `panic`）雖會由資訊清單載入器剖析並驗證，並在設為非預設值時發出除錯診斷訊息，但目前尚未影響程式碼產生。如需實際生效的控制項，請改用 `[llvm].target_triple` / `--target`、`[profile.<dev|release>].opt_level` / `--release`，以及 `[linker].lto` / `--lto`。
 :::
 
@@ -218,7 +218,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="前瞻性 `[verify]` 欄位"}
+:::note{title="前瞻性 [verify] 欄位"}
 `[verify.modules."<path>"]` 與 `[verify].fail_on_divergence` 會由資訊清單載入器剖析並驗證（設定時會發出除錯追蹤訊息），但尚未接線至驗證派送管線。`[verify.profiles.<name>]` 底下的具名設定檔、`default_strategy`、`solver_timeout_ms`、`enable_telemetry`、`persist_stats` 與 `[verify.solver.*]` 皆已實際生效。
 :::
 
@@ -578,7 +578,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # 尚未接線
 linker  = "clang"                               # 尚未接線
 ```
 
-:::warning{title="前瞻性區段：`[optimization]`、`[lto]`、`[pgo]` 與 `[cross_compile]`"}
+:::warning{title="前瞻性區段：[optimization]、[lto]、[pgo] 與 [cross_compile]"}
 資訊清單載入器會剖析並驗證 `[optimization]`、`[lto]`、`[pgo]` 與 `[cross_compile]`（在存在非預設值時記錄診斷訊息），但這四個區段目前皆未傳遞至建置或連結器管線。請改用以下實際生效的控制項：
 
 - **目標三元組／交叉編譯：** `[llvm].target_triple` 或 `--target <TRIPLE>`（請參閱[安裝 → 交叉編譯 Verum 程式](/zh-tw/docs/getting-started/installation#cross-compiling-verum-programs)）。

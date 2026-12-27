@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: context
-description: "Zakresy, dostawcy, warstwy, 10 standardowych kontekstów, propagacja asynchroniczna — warstwa wykonawcza dla `using` / `provide`."
+description: "Zakresy, dostawcy, warstwy, 10 standardowych kontekstów, propagacja asynchroniczna — warstwa wykonawcza dla using / provide."
 status: partial
 status_detail: "Zgodność w interpreterze obejmuje core.context.{scope,error,provider,standard,mod} (przy czym wybrane przypadki provider i mod są zweryfikowane na obu poziomach); kompozycja warstw jest obniżana przez kompilator i testowana w zestawie zgodności języka."
 locale: "pl"
 canonicalId: "stdlib/context"
-canonicalSha256: "7dcb4bb19e90cc46"
+canonicalSha256: "6168d4760da66149"
 slug: "/pl/docs/stdlib/context"
 ---
 

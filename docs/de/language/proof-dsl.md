@@ -4,7 +4,7 @@ title: Beweis-DSL
 description: Theoreme, Lemmata, Taktiken und Kalkulationsbeweise in Verum.
 locale: "de"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "9622a75fcf4a809a"
+canonicalSha256: "32c2b6006b16ec6a"
 slug: "/de/docs/language/proof-dsl"
 ---
 
@@ -22,7 +22,7 @@ Diese Seite dokumentiert die Syntax und Semantik von `theorem`, `lemma`,
 Backend auswählt, beschreibt
 **[verification/smt-routing](/de/docs/verification/smt-routing)**.
 
-:::caution{title="Ein `tactic`-Rumpf wird geparst, aber nicht geprüft"}
+:::caution{title="Ein tactic-Rumpf wird geparst, aber nicht geprüft"}
 
 Namensauflösung und Typprüfung dringen nicht in einen
 `tactic`-Rumpf vor. Dieselben zwei Zeilen werden innerhalb von `fn`
@@ -220,7 +220,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` ist keine registrierte Compiler-Metafunktion"}
+:::warning{title="@llm_oracle ist keine registrierte Compiler-Metafunktion"}
 
 Jedes `@name(...)` in Ausdrucksposition wird vor der Typinferenz gegen die
 einzige Autorität `verum_ast::meta_fn::REGISTRY` geprüft. Da `@llm_oracle`

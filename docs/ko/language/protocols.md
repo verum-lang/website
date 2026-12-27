@@ -4,7 +4,7 @@ title: 프로토콜
 description: "Verum 문서: 프로토콜."
 locale: "ko"
 canonicalId: "language/protocols"
-canonicalSha256: "9232ebaa10c64b21"
+canonicalSha256: "e7df569a2cd87a47"
 slug: "/ko/docs/language/protocols"
 ---
 
@@ -44,7 +44,7 @@ type Iterator is protocol {
 - **연관 타입**(associated types, `type Item;`)을 통해 구현체가 타입 수준 매개변수를 제공할 수 있습니다.
 - `Self`는 구현하는 타입을 가리키며, `Self.Item`은 그 연관 타입을 가리킵니다.
 
-:::warning{title="`protocol P { ... }` 단독 구문은 문법에 맞지 않습니다"}
+:::warning{title="protocol P { ... } 단독 구문은 문법에 맞지 않습니다"}
 
 문법상 `protocol`에는 오직 타입 정의를 통해서만 도달할 수 있으므로,
 `type P is protocol { ... };`가 정식 구문입니다. 다음과 같이 작성하면

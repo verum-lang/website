@@ -4,7 +4,7 @@ title: Kontrak
 description: "Dokumentasi Verum: Kontrak."
 locale: "id"
 canonicalId: "verification/contracts"
-canonicalSha256: "30751f1fcc5a96af"
+canonicalSha256: "dece2e71185d6078"
 slug: "/id/docs/verification/contracts"
 ---
 
@@ -14,7 +14,7 @@ Kontrak melampirkan prasyarat, pascasyarat, dan invarian pada fungsi
 dan perulangan. Kontrak menjadi jembatan antara "menurut saya ini berlaku"
 dan "kompilator telah membuktikan ini berlaku."
 
-:::note{title="`verum check` tidak menjalankan fase kewajiban SMT"}
+:::note{title="verum check tidak menjalankan fase kewajiban SMT"}
 `verum check` melakukan pemeriksaan tipe dan, untuk hal apa pun yang tidak
 dapat diselesaikan secara statis, beralih ke asersi waktu jalan — perintah ini
 tidak memanggil solver, sehingga tidak dapat melaporkan kegagalan kontrak

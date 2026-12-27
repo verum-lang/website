@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: "Déstructuration"
-description: "Déstructuration de tuples, tableaux, enregistrements et motifs imbriqués dans `let`, l'affectation et les paramètres."
+description: "Déstructuration de tuples, tableaux, enregistrements et motifs imbriqués dans let, l'affectation et les paramètres."
 locale: "fr"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/fr/docs/language/destructuring"
 ---
 

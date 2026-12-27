@@ -4,7 +4,7 @@ title: I quattro tipi di macro
 description: "Macro derive, ad attributo, simili a funzione e dichiarative in Verum: sintassi, input, frammenti grammaticali e supporto del compilatore."
 locale: "it"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "63bd2d6e93d61b0f"
+canonicalSha256: "6e4efa62e0fc8a59"
 slug: "/it/docs/language/meta/macro-kinds"
 ---
 
@@ -221,7 +221,7 @@ public meta log_value(label: expr, value: expr) {
 @log_value("count", count);
 ```
 
-:::note{title="Stato dell'espansione per le regole `meta`"}
+:::note{title="Stato dell'espansione per le regole meta"}
 
 Il parser accetta le dichiarazioni `meta name(params) { pattern => expr }` e sopprime
 gli avvisi di nome sconosciuto (`E0410`) per le chiamate che corrispondono a una

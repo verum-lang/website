@@ -4,7 +4,7 @@ title: 建置經驗證的 HTTP/3 服務
 description: 端對端完整教學 —— 在純 Verum 的 Weft 與 HTTP/3 堆疊上進行 TLS 1.3 憑證設定、QUIC 伺服器繫結、請求處理、串流傳輸與可觀測性。
 locale: "zh-tw"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "5e180f12de141df9"
+canonicalSha256: "d56a3b2f15c8f805"
 slug: "/zh-tw/docs/tutorials/h3-service"
 ---
 
@@ -170,7 +170,7 @@ async fn handle_subscribe(body: List<Byte>) -> H3Response {
 
 ## 6. 串流回應 {#6-streaming-responses}
 
-:::caution{title="已緩衝的 `H3Handler.serve` 與串流的 `H3StreamingResponse`"}
+:::caution{title="已緩衝的 H3Handler.serve 與串流的 H3StreamingResponse"}
 `H3Handler.serve` 會回傳已緩衝的 `H3Response`，其擁有完整本文作為 `List<Byte>`。長生命週期或分塊傳送的本文 —— 例如 Server-Sent Events 或大型檔案下載 —— 請使用 `core.net.h3.streaming` 中的 `H3StreamingResponse`、`H3StreamWriter` 與 `H3DataSink`。該模組亦內建 `BytesWriter`（包裝具有所有權的 `List<Byte>`）與 `CallbackWriter`（從 `fn() -> Maybe<List<Byte>> + Send` 回呼函式拉取資料區塊）。
 :::
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain)。core-tests/security/permission 在一致性清单中仍处于未验证状态；值级能力限制与编译器分类注解作为相互独立的机制运行。"
 locale: "zh"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "cad665e55b745d3b"
+canonicalSha256: "87a21787733288f8"
 slug: "/zh/docs/stdlib/security/capabilities"
 ---
 

@@ -3,13 +3,13 @@ title: HTTP istemcisi
 description: Http1Client, TLS, üstbilgiler ve yeniden denemelerle tür güvenli GET/POST istekleri yapma.
 locale: "tr"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "358a77e28c90cf83"
+canonicalSha256: "27f85d3033e90c66"
 slug: "/tr/docs/cookbook/http-client"
 ---
 
 # HTTP istemcisi {#http-client}
 
-:::info{title="Sunulan HTTP/1.1 istemcisi ve değiştirilebilir `HttpClient` ek yeri"}
+:::info{title="Sunulan HTTP/1.1 istemcisi ve değiştirilebilir HttpClient ek yeri"}
 `core.net.http`, HTTP sözcük dağarcığını — `Request`, `Response`,
 `Headers`, `Method`, `StatusCode`, `Version`, `HttpUrl`, `Cookie`,
 `ClientConfig`, `HttpPoolConfig`, `HttpError` — ve istemci protokolünü

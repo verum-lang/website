@@ -4,7 +4,7 @@ title: 合約
 description: "Verum 文件：合約。"
 locale: "zh-tw"
 canonicalId: "verification/contracts"
-canonicalSha256: "30751f1fcc5a96af"
+canonicalSha256: "dece2e71185d6078"
 slug: "/zh-tw/docs/verification/contracts"
 ---
 
@@ -12,7 +12,7 @@ slug: "/zh-tw/docs/verification/contracts"
 
 合約將前置條件、後置條件與不變量附加到函式與迴圈上。它們是連結「我認為這會成立」與「編譯器已證明這會成立」之間的橋樑。
 
-:::note{title="`verum check` 不會執行 SMT 義務檢查階段"}
+:::note{title="verum check 不會執行 SMT 義務檢查階段"}
 `verum check` 會進行型別檢查，對於無法靜態派發的項目則退回至執行期斷言——它不會呼叫求解器，因此無法回報任何類型的合約失敗。`verum verify` 才是專門透過 SMT 消除 `requires`/`ensures`/精化義務並能在失敗時報錯的入口點。若您想查看合約違反且 `verum check` 沒有回報任何錯誤，這是預期行為——請改用 `verum verify`。
 :::
 

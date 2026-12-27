@@ -3,7 +3,7 @@ title: "CLI 도구 만들기"
 description: "core.cli를 사용한 인자와 하위 명령, 설정 파일, 오류 체인, 종료 코드 및 스피너를 다룹니다."
 locale: "ko"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "5d97a5c8e582ce7a"
+canonicalSha256: "7b4ef94543f0a685"
 slug: "/ko/docs/cookbook/cli-tool"
 ---
 
@@ -16,7 +16,7 @@ Verum은 간단한 스크립트를 위한 저수준 프로세스 프리미티브
 
 ### 최소 구현(직접 `env.args` 사용) {#minimal-direct-env-args}
 
-:::note{title="`env`에는 명시적인 `mount`가 필요합니다"}
+:::note{title="env에는 명시적인 mount가 필요합니다"}
 `core.base.env`는 `args() -> List<Text>`를 선언하며, 아래 세 가지 표기 모두
 동작합니다:
 
@@ -249,7 +249,7 @@ fn load_config() -> Result<AppConfig, Error> {
 
 ### 색상 오류 출력 및 오류 체인 {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style`은 ANSI 문자열을 직접 렌더링하지 않습니다"}
+:::caution{title="Style은 ANSI 문자열을 직접 렌더링하지 않습니다"}
 `core.term.style.Style`은 터미널 셀 버퍼(`core.term.render.buffer.set_style`)의
 속성을 기술합니다. `Text`를 ANSI 이스케이프 코드로 감싸는 메서드는 제공하지
 않습니다. 표준 오류(stderr)에 직접 색상을 출력하려면 이스케이프 시퀀스를 직접

@@ -1,7 +1,7 @@
 ---
 sidebar_position: 29
 title: Copatterns & Coinduction
-description: Infinite data structures via observations — `cofix`, copattern bodies, and productivity.
+description: Infinite data structures via observations — cofix, copattern bodies, and productivity.
 ---
 
 # Copatterns & Coinduction

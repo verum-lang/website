@@ -1,10 +1,10 @@
 ---
 sidebar_position: 28
 title: 能力类型
-description: "使用 `T with [Read, Write, ...]` 实现类型安全的能力衰减。"
+description: "使用 T with [Read, Write, ...] 实现类型安全的能力衰减。"
 locale: "zh"
 canonicalId: "language/capability-types"
-canonicalSha256: "4c7abcda4320fb10"
+canonicalSha256: "2b500defdef6e36b"
 slug: "/zh/docs/language/capability-types"
 ---
 

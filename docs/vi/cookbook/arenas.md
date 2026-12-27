@@ -3,7 +3,7 @@ title: "Arena cho cây phân tích cú pháp"
 description: "Cấp phát hàng loạt, giải phóng hàng loạt. Bỏ qua CBGR trên từng đối tượng cho tác vụ theo phạm vi yêu cầu."
 locale: "vi"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "aa915517a771911e"
+canonicalSha256: "2c51fa176c06291a"
 slug: "/vi/docs/cookbook/arenas"
 ---
 
@@ -144,7 +144,7 @@ có `reset()` hoặc `destroy()` xen giữa, hoặc ảnh chụp từ một nhá
 Hãy kiểm tra giá trị trả về thay vì bỏ qua nó: kết quả `false` nghĩa là việc hoàn tác
 đã không xảy ra.
 
-:::warning{title="`restore` yếu hơn `reset`"}
+:::warning{title="restore yếu hơn reset"}
 `restore` tua ngược **mà không** tăng bộ đếm thế hệ. Do đó, các tham chiếu thô trỏ vào
 khoảng vùng nhớ bị hoàn tác sẽ trở nên mất hiệu lực về mặt địa chỉ (và các khối được giải phóng
 sẽ bị gỡ ánh xạ) trong khi vẫn **hợp lệ** về thế hệ đối với kiểm tra CBGR.

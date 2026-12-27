@@ -4,7 +4,7 @@ title: プロトコル
 description: "Verum ドキュメント: プロトコル。"
 locale: "ja"
 canonicalId: "language/protocols"
-canonicalSha256: "9232ebaa10c64b21"
+canonicalSha256: "e7df569a2cd87a47"
 slug: "/ja/docs/language/protocols"
 ---
 
@@ -43,7 +43,7 @@ type Iterator is protocol {
 - **関連型（associated types）**（`type Item;`）により、実装側が型レベルのパラメータを提供できます。
 - `Self` は実装する型を指し、`Self.Item` はその関連型を指します。
 
-:::warning{title="`protocol P { ... }` 単体は文法として誤り"}
+:::warning{title="protocol P { ... } 単体は文法として誤り"}
 
 文法上、`protocol` には型定義を経由してのみ到達するため、`type P is protocol { ... };` が正規の構文です。次のように書くことは
 

@@ -3,13 +3,13 @@ title: HTTP 客户端
 description: 使用 Http1Client、TLS、首部与重试发起类型化的 GET/POST 请求。
 locale: "zh"
 canonicalId: "cookbook/http-client"
-canonicalSha256: "358a77e28c90cf83"
+canonicalSha256: "27f85d3033e90c66"
 slug: "/zh/docs/cookbook/http-client"
 ---
 
 # HTTP 客户端 {#http-client}
 
-:::info{title="内置 HTTP/1.1 客户端与可替换的 `HttpClient` 扩展接缝"}
+:::info{title="内置 HTTP/1.1 客户端与可替换的 HttpClient 扩展接缝"}
 `core.net.http` 定义了 HTTP 基础词汇类型——`Request`、`Response`、`Headers`、`Method`、`StatusCode`、`Version`、`HttpUrl`、`Cookie`、`ClientConfig`、`HttpPoolConfig`、`HttpError`——以及客户端协议：
 
 ```verum

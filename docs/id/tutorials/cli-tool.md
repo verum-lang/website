@@ -4,7 +4,7 @@ title: Membangun alat CLI bertipe
 description: Mengurai argumen baris perintah, membaca berkas, memformat keluaran, serta menambahkan pengujian dan tolok ukur.
 locale: "id"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/id/docs/tutorials/cli-tool"
 ---
 
@@ -157,7 +157,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Main {#5-main}
 
-:::note{title="`env.args()` memerlukan pemasangan `core.base.env`"}
+:::note{title="env.args() memerlukan pemasangan core.base.env"}
 `core.base.env` mendeklarasikan `args() -> List<Text>`, yang merupakan cara
 standar untuk membaca argumen baris perintah. Tanpa `mount core.base.env;`,
 `env` saja akan merujuk ke `fn env(key: Text) -> Maybe<Text>` yang terlihat

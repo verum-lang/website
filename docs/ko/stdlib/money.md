@@ -147,7 +147,7 @@ fn invoice_per_person() -> Result<List<Money>, MoneyError> {
 | `InvalidSplit` | `reason: Text` | `split(n)`에 `n <= 0`이 전달된 경우. |
 | `Underlying` | `source: BigDecimalError` | 기반 `BigDecimal` 연산이 실패한 경우 (예: `0..=1024` 범위를 벗어난 사용자 정의 통화에 대한 `BigDecimalError.ScaleOutOfRange`). |
 
-:::note{title="`MoneyError.Underlying`의 동등성 비교"}
+:::note{title="MoneyError.Underlying의 동등성 비교"}
 `BigDecimalError`는 `PartialEq`와 `Eq`를 구현하지만, `MoneyError`의 `PartialEq` 구현은 현재 감싸진 `source` 페이로드를 검사하지 않고 임의의 두 `MoneyError.Underlying` 배리언트를 동등한 것으로 비교합니다. `BigDecimalError` 원인을 구별해야 할 때는 `MoneyError.Underlying { source }`에 직접 매칭하고 `source` 값을 `==`로 비교하십시오.
 :::
 

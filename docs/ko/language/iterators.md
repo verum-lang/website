@@ -1,7 +1,7 @@
 ---
 sidebar_position: 24
 title: 반복자
-description: "Iterator 프로토콜, 지연 어댑터, 종료자, 그리고 클로저 매개변수에 필요한 역참조(`*`) 개수를 결정하는 참조 규칙을 설명합니다."
+description: "Iterator 프로토콜, 지연 어댑터, 종료자, 그리고 클로저 매개변수에 필요한 역참조(*) 개수를 결정하는 참조 규칙을 설명합니다."
 locale: "ko"
 canonicalId: "language/iterators"
 canonicalSha256: "f2e40477633cb606"

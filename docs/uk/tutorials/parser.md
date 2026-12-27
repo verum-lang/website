@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Напишіть парсер з нуля
-description: "Комбінаторний розбір зі зрізами `&Text` та результатами з типами-уточненнями."
+description: "Комбінаторний розбір зі зрізами &Text та результатами з типами-уточненнями."
 locale: "uk"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/uk/docs/tutorials/parser"
 ---
 

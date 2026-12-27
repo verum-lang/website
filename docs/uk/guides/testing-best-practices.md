@@ -4,7 +4,7 @@ title: "Найкращі практики тестування"
 description: "Документація Verum: найкращі практики тестування."
 locale: "uk"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/uk/docs/guides/testing-best-practices"
 ---
 
@@ -15,7 +15,7 @@ slug: "/uk/docs/guides/testing-best-practices"
 усі показані в прикладах атрибути, твердження та прапорці CLI підтримуються
 командами `verum test` і `verum bench`.
 
-:::tip{title="Ґрунтується на запускачі тестів `verum`"}
+:::tip{title="Ґрунтується на запускачі тестів verum"}
 Усі виклики тверджень (assertions), атрибути та прапорці CLI, наведені нижче,
 відповідають реалізації запускача в `test.rs`, `property.rs` і `bench.rs`, а також
 `core/base/panic.vr`. Контекстні моки використовують стандартні прив'язки `provide`

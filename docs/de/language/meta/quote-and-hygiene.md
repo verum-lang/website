@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: "Quote, Splice und Hygiene"
-description: 'Die Vorlagensprache `quote { ... }`, Splice-Formen, `QuoteBuilder` und die Sets-of-Scopes-Hygiene.'
+description: 'Die Vorlagensprache quote { ... }, Splice-Formen, QuoteBuilder und die Sets-of-Scopes-Hygiene.'
 locale: "de"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/de/docs/language/meta/quote-and-hygiene"
 ---
 

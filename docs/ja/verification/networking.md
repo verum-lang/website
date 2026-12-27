@@ -4,7 +4,7 @@ title: "篩型によるネットワーキング — V1–V10"
 description: "warp の TLS 1.3 + QUIC + X.509 スタックが SMT レイヤーを通じて 10 個の検証義務をどのように解消するか。"
 locale: "ja"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/ja/docs/verification/networking"
 ---
 
@@ -64,7 +64,7 @@ implement AckRanges {
 }
 ```
 
-:::note{title="量化 `forall` 構文と対ごとの解消"}
+:::note{title="量化 forall 構文と対ごとの解消"}
 全称量化子は、`requires`、`ensures`、型上の `where` 節、および `@verify(...)` ブロックの内側でプレフィックスなしの `forall i in 0..n. p` 構文を使用します（`@forall` は使用しません）。量化形式はそのままパースおよび型検査されますが、`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` では形式検証器が量化子インスタンス化のタイムアウトなしに確実に証明義務を解消できるよう、隣接する具体的な範囲に対する対ごとの `(i, i + 1)` 不変条件ステップを明示的に記述しています。
 :::
 

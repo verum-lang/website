@@ -4,7 +4,7 @@ title: 測試 TUI 應用程式
 description: "針對 update 的單元測試、針對 view 的快照測試，以及使用虛擬終端機的整合測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/zh-tw/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "測試 core.term 模型與 Buffer 快照的指南；core-tests/term/app/command 為 stable 且 core-tests/term/app/accessibility 為 complete，而 Layer 3 渲染與完整應用程式迴圈測試套件於 INVENTORY.md 中仍為 unverified。"

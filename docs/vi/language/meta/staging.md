@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: "Quote đa tầng"
-description: "Siêu lập trình phân tầng N cấp trong Verum — `meta(N)`, `quote(M)`, `lift` xuyên tầng, `$(stage N){ ... }`, và thoát tầng `$$`."
+description: "Siêu lập trình phân tầng N cấp trong Verum — meta(N), quote(M), lift xuyên tầng, $(stage N){ ... }, và thoát tầng $$."
 locale: "vi"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/vi/docs/language/meta/staging"
 ---
 

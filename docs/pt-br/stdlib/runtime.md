@@ -12,14 +12,14 @@ status_defects:
   - area: "ponte de contexto"
     summary: "Os slots de contexto leem e escrevem corretamente a partir de uma única tarefa. Duas tarefas escrevendo no mesmo slot em paralelo não é coerente; confine um contexto à tarefa que o forneceu."
   - area: "alocação em pilha"
-    summary: "Os alocadores são autocontidos e estão disponíveis, mas um método em um bloco `implement` parametrizado por um genérico constante não resolve, o que abrange a maior parte da superfície ergonômica. Chame as funções livres diretamente."
+    summary: "Os alocadores são autocontidos e estão disponíveis, mas um método em um bloco implement parametrizado por um genérico constante não resolve, o que abrange a maior parte da superfície ergonômica. Chame as funções livres diretamente."
   - area: "texto"
     summary: "Um par de categoria de caixa Unicode é classificado incorretamente. Todo o restante na superfície de texto do runtime está correto."
   - area: "operações assíncronas"
     summary: "Medir o tempo decorrido durante um sleep não é confiável no interpretador. Leia o relógio diretamente em ambos os lados em vez disso."
 locale: "pt-br"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d9d4caf81e16d1b0"
+canonicalSha256: "b59937481b320a7d"
 slug: "/pt-br/docs/stdlib/runtime"
 ---
 

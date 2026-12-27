@@ -1,9 +1,9 @@
 ---
 title: Escribir un derive
-description: Una pequeña `meta fn` que genera una implementación de protocolo.
+description: Una pequeña meta fn que genera una implementación de protocolo.
 locale: "es"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "6715201cf3c6b6e5"
+canonicalSha256: "afa32f51fe44136f"
 slug: "/es/docs/cookbook/write-a-derive"
 ---
 

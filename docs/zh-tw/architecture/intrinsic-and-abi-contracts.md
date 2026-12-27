@@ -4,7 +4,7 @@ title: "內建函式、值複製與 ABI 合約"
 description: "規範 VBC（Verum 位元組碼）內建函式分派、回傳參考、值複製、FFI 位元組緩衝區、跨目標降階與有界堆疊走訪的編譯器與執行時期不變量。"
 locale: "zh-tw"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "9afd7d6e55d00801"
+canonicalSha256: "709debf5b0b80fb1"
 slug: "/zh-tw/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -192,7 +192,7 @@ implement Path {
 | `&mut self.items[i]`（可寫） | `CbgrExtended::RefListElement`（`0x0B`，存取 `2`） | 經檢查的可寫入元素參考 | 儲存空間 **ADDRESS** + 實體元素寬度 |
 | `unsafe { &*p.offset(i) }` | `MemExtended::DerefValue`（`0x1E`） | 預載入的元素 **VALUE** | 儲存空間 **ADDRESS** |
 
-:::note{title="為何 `DerefValue` 在各階層有所不同"}
+:::note{title="為何 DerefValue 在各階層有所不同"}
 `DerefValue`（`0x1E`）表示不可變的原始指標指向單一 Verum `Value` 槽（而非行內的 C 配置記錄陣列）。在 Tier 0 中，通用 `Deref` 無法區分帶整數標籤的位址與整數值，因此 `DerefValue` 會在產生者端執行載入。在 Tier 1 中，`Deref` 已經透過原始位址進行載入，因此 `DerefValue` 會保留該位址以避免雙重解參考。可變借用（`&mut *p`）在兩個階層中一律保留其位址，以確保寫入能送達底層支援儲存空間。
 :::
 
@@ -382,7 +382,7 @@ Socket 位址序列化（`core/net/udp.vr` 與 `core/net/tcp.vr` 中的 `seriali
 
 LLVM IR 發射中的每一項跨平台決策——系統呼叫編號、`sockaddr` 配置、socket 選項常數、`errno` 存取器、futex 原語與指標合理性堆積下限（heap floor）——**都必須檢視 LLVM 模組的目標三元組（target triple）**，絕不可使用編譯器主機端 Rust 的 `#[cfg(target_os = "...")]` 或 `#[cfg(target_arch = "...")]` 閘控。
 
-:::warning{title="主機端 `#[cfg]` 閘控會破壞交叉編譯"}
+:::warning{title="主機端 #[cfg] 閘控會破壞交叉編譯"}
 主機端的 `#[cfg(target_os = "...")]` 是在編譯 `verum_codegen` 本身時繫結的，而非在降階使用者程式時繫結。若以 macOS 編譯器為 Linux aarch64 產生目標碼，將會錯誤發出 Darwin 的 `libSystem` 呼叫與 Darwin `CLOCK_MONOTONIC` 常數，而非 Linux 的 `svc #0` 系統呼叫（aarch64 上為 `SYS_clock_gettime = 113`，x86_64 上為 `228`）；而以 Linux 編譯器為 Darwin 產生目標碼時，則會將原始 Linux 核心陷阱（trap）發射至 Mach-O 二進位檔中。
 :::
 

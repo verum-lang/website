@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: "カーネルモジュールマップ — 信頼基盤インベントリ"
-description: "`verum_kernel` クレート内の各モジュールの役割、担う信頼の範囲、および監査ゲートでの利用方法。"
+description: "verum_kernel クレート内の各モジュールの役割、担う信頼の範囲、および監査ゲートでの利用方法。"
 slug: "/ja/docs/verification/kernel-module-map"
 locale: "ja"
 canonicalId: "verification/kernel-module-map"

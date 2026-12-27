@@ -12,7 +12,7 @@ auto-generated help, and `sysexits.h`-aligned exit codes.
 
 ### Minimal (direct `env.args`)
 
-:::note{title="`env` requires an explicit `mount`"}
+:::note{title="env requires an explicit mount"}
 `core.base.env` declares `args() -> List<Text>`, and all three
 spellings work:
 
@@ -247,7 +247,7 @@ Notes:
 
 ### Coloured error output and error chains
 
-:::caution{title="`Style` does not render ANSI strings directly"}
+:::caution{title="Style does not render ANSI strings directly"}
 `core.term.style.Style` describes attributes for the terminal cell
 buffer (`core.term.render.buffer.set_style`). It does not expose a
 method to wrap a `Text` in ANSI escape codes. Writing colour straight

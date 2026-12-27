@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: Destrukturisasi
-description: "Destrukturisasi tuple, array, rekaman, dan bersarang pada `let`, penugasan, dan parameter."
+description: "Destrukturisasi tuple, array, rekaman, dan bersarang pada let, penugasan, dan parameter."
 locale: "id"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/id/docs/language/destructuring"
 ---
 

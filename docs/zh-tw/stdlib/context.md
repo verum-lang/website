@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: "context（上下文系統）"
-description: "作用域、提供者、層（Layer）、10 個標準上下文、非同步傳播 — `using` / `provide` 的執行時期面。"
+description: "作用域、提供者、層（Layer）、10 個標準上下文、非同步傳播 — using / provide 的執行時期面。"
 status: partial
 status_detail: "直譯器一致性測試涵蓋 core.context.{scope,error,provider,standard,mod}（其中精選的 provider 與 mod 案例已通過雙執行層驗證）；層（layer）的組合由編譯器降階並於語言一致性測試套件中測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/context"
-canonicalSha256: "7dcb4bb19e90cc46"
+canonicalSha256: "6168d4760da66149"
 slug: "/zh-tw/docs/stdlib/context"
 ---
 

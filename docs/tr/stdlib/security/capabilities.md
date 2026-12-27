@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Halka 5 (alan). core-tests/security/permission uyumluluk envanterinde doğrulanmamış durumdadır; değer düzeyinde yetki kısıtlamaları ve derleyici sınıflandırma ek açıklamaları ayrı mekanizmalar olarak çalışır."
 locale: "tr"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "cad665e55b745d3b"
+canonicalSha256: "87a21787733288f8"
 slug: "/tr/docs/stdlib/security/capabilities"
 ---
 
@@ -25,7 +25,7 @@ bilmek, desteklenmeyen ek açıklamalara yanlış güvenilmesini önler:
 | **Çalışma zamanı sınıflandırma etiketleri** | `core.security.labels` | Çalışma zamanı `Label` değerlerini ve açık `flows_to` / `join` karşılaştırmalarını taşır |
 | **Derleyici sınıflandırma ek açıklamaları** | `@classification`, `@declassify` | Yükseltilmiş `mls_level` altında statik bildirim ve bağlam sınırı denetimleri; çalışma zamanı etiketlerinden ayrıdır |
 
-:::warning{title="`core.security.capabilities` modülü veya `@cap(...)` sözleşmesi yoktur"}
+:::warning{title="core.security.capabilities modülü veya @cap(...) sözleşmesi yoktur"}
 `core.security.capabilities` bir standart kütüphane modülü **değildir** ve
 `@cap(...)` yerleşik bir yetkilendirme özniteliği **değildir**. Tanınmayan
 bir öznitelik herhangi bir ilkeyi zorunlu kılmadan bir uyarıyla derlenebilir.

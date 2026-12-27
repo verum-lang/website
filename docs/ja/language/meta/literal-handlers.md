@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: リテラルハンドラ
-description: "タグ付きリテラル（`sql#\"...\"`、`rx#\"...\"`、`json#\"...\"`、`sh#\"...\"`）、`LiteralRegistry` パーサ、タグ付き補間（`${expr}`）、`@tagged_literal`、および `@interpolation_handler`。"
+description: "タグ付きリテラル（sql#\"...\"、rx#\"...\"、json#\"...\"、sh#\"...\"）、LiteralRegistry パーサ、タグ付き補間（${expr}）、@tagged_literal、および @interpolation_handler。"
 locale: "ja"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "8c5b767a37035cc0"
+canonicalSha256: "f092d4f8594bf891"
 slug: "/ja/docs/language/meta/literal-handlers"
 ---
 
@@ -21,7 +21,7 @@ Verum のリテラルハンドラ・アーキテクチャは、公称ドメイ�
 - **フォーマット文字列と安全な補間ハンドラ** — 組み込みの `f"..."` / `fmt"..."`、および
   `@interpolation_handler("name")` で宣言されたカスタムハンドラ。
 
-:::warning{title="パイプラインの適用範囲: `MacroExpansionPhase` とデフォルト CLI"}
+:::warning{title="パイプラインの適用範囲: MacroExpansionPhase とデフォルト CLI"}
 
 `LiteralRegistry::parse_literal` を通じた完全なコンパイル時パースは、`LiteralKind::Tagged` ノードを処理する際に `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）内で実行されます。
 
@@ -127,7 +127,7 @@ public meta fn parse_semver(content: Text) -> SemVer
 }
 ```
 
-:::note{title="組み込みおよびカスタム `@tagged_literal` ハンドラの現在のディスパッチ"}
+:::note{title="組み込みおよびカスタム @tagged_literal ハンドラの現在のディスパッチ"}
 
 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）では、上記の組み込みタグが `LiteralKind::Tagged` ノードに対して `LiteralRegistry` 内のコンパイル時パーサを実行する一方で、ユーザー定義の `@tagged_literal("tag")` ハンドラはパス 1 の間に検証および登録され、現在はユーザー Verum 本体をインライン実行するのではなく `ParsedLiteral::Custom` を生成します。
 

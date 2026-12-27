@@ -4,7 +4,7 @@ title: "Mạng định kiểu tinh chỉnh — V1–V10"
 description: "Cách ngăn xếp warp TLS 1.3 + QUIC + X.509 giải trừ mười nghĩa vụ kiểm chứng thông qua tầng SMT."
 locale: "vi"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/vi/docs/verification/networking"
 ---
 
@@ -77,7 +77,7 @@ implement AckRanges {
 }
 ```
 
-:::note{title="Cú pháp lượng từ `forall` so với giải trừ theo từng cặp"}
+:::note{title="Cú pháp lượng từ forall so với giải trừ theo từng cặp"}
 Lượng từ phổ quát sử dụng cú pháp không tiền tố `forall i in 0..n. p` bên trong
 `requires`, `ensures`, các mệnh đề `where` của kiểu, và các khối `@verify(...)`
 (không bao giờ dùng `@forall`). Mặc dù dạng lượng từ phân tích cú pháp và kiểm

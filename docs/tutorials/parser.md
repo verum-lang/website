@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Write a parser from scratch
-description: Combinator-style parsing with `&Text` slices and refinement-typed results.
+description: Combinator-style parsing with &Text slices and refinement-typed results.
 ---
 
 # Write a parser from scratch

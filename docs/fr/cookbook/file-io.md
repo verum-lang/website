@@ -3,7 +3,7 @@ title: "Entrées/sorties de fichiers"
 description: "Lire, écrire, diffuser en flux, inspecter les métadonnées et parcourir des fichiers — en mode synchrone et asynchrone."
 locale: "fr"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "c38a4ee25d0b48b6"
+canonicalSha256: "db6f75411b47340f"
 slug: "/fr/docs/cookbook/file-io"
 ---
 
@@ -42,7 +42,7 @@ fn count_errors(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::caution{title="Limitation connue — `BufReader.lines()` en AOT"}
+:::caution{title="Limitation connue — BufReader.lines() en AOT"}
 L'interpréteur lit chaque ligne, tandis qu'un binaire AOT provoque une faute
 dans `BufReader.read_until` dès la première itération lors du parcours de
 `reader.lines()`. L'itération orientée ligne via `BufReader.lines()` est
@@ -351,7 +351,7 @@ async fn count_errors_async(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::note{title="Modèle d'exécution pour `AsyncFile` et `next_line_async`"}
+:::note{title="Modèle d'exécution pour AsyncFile et next_line_async"}
 `AsyncFile` (`open`, `create`, `open_with_options`, `read`, `write`,
 `read_to_end`, `read_to_string`, `write_all`, `flush`, `sync_all`, `seek`) et
 `BufReader.next_line_async` enveloppent des opérations synchrones de `File` et

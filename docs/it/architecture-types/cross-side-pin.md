@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "Allineamento cross-side — test pin kernel ↔ Verum"
-description: "Come le dichiarazioni `core.architecture.*` lato Verum restano allineate con enum, struct e helper `verum_kernel::arch*` lato Rust. Disciplina dei pin, rilevamento delle derive e inventario bidirezionale completo."
+description: "Come le dichiarazioni core.architecture.* lato Verum restano allineate con enum, struct e helper verum_kernel::arch* lato Rust. Disciplina dei pin, rilevamento delle derive e inventario bidirezionale completo."
 slug: "/it/docs/architecture-types/cross-side-pin"
 locale: "it"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # Allineamento cross-side — test pin kernel ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}

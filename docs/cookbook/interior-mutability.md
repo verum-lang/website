@@ -295,7 +295,7 @@ fairness so incoming readers yield when a writer is queued.
 
 ## Swapping whole values — read-heavy state
 
-:::caution{title="`AtomicArc<T>` does not exist"}
+:::caution{title="AtomicArc<T> does not exist"}
 `core.sync.atomic` provides `AtomicBool`, `AtomicInt`, `AtomicU8`,
 `AtomicU16`, `AtomicU32`, `AtomicU64`, and `AtomicPtr<T>` — scalar
 cells and a raw pointer. There is no atomically swappable shared

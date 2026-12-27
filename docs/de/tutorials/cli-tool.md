@@ -4,7 +4,7 @@ title: Ein typisiertes CLI-Werkzeug bauen
 description: "Kommandozeilenargumente parsen, Dateien lesen, Ausgaben formatieren sowie Tests und einen Benchmark hinzufügen."
 locale: "de"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/de/docs/tutorials/cli-tool"
 ---
 
@@ -155,7 +155,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Hauptprogramm (`main`) {#5-main}
 
-:::note{title="`env.args()` erfordert das Einbinden von `core.base.env`"}
+:::note{title="env.args() erfordert das Einbinden von core.base.env"}
 `core.base.env` deklariert `args() -> List<Text>`, den Standardweg zum
 Lesen von Kommandozeilenargumenten. Ohne `mount core.base.env;` wird
 das bloße `env` auf das im Prelude sichtbare `fn env(key: Text) -> Maybe<Text>`

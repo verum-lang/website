@@ -12,14 +12,14 @@ status_defects:
   - area: "puente de contextos"
     summary: "Las ranuras de contexto leen y escriben correctamente desde una sola tarea. Dos tareas escribiendo en la misma ranura en paralelo no es coherente; confine un contexto a la tarea que lo proporcionó."
   - area: "asignación en pila"
-    summary: "Los asignadores son autocontenidos y están disponibles, pero un método en un bloque `implement` parametrizado por un genérico constante no se resuelve, lo cual abarca la mayor parte de la interfaz ergonómica. Llame directamente a las funciones libres."
+    summary: "Los asignadores son autocontenidos y están disponibles, pero un método en un bloque implement parametrizado por un genérico constante no se resuelve, lo cual abarca la mayor parte de la interfaz ergonómica. Llame directamente a las funciones libres."
   - area: "texto"
     summary: "Un par de categoría de mayúsculas/minúsculas Unicode se clasifica incorrectamente. Todo lo demás en la superficie de texto del tiempo de ejecución es correcto."
   - area: "operaciones asíncronas"
     summary: "Medir el tiempo transcurrido durante una suspensión (sleep) no es fiable bajo el intérprete. Lea el reloj directamente en ambos extremos en su lugar."
 locale: "es"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d9d4caf81e16d1b0"
+canonicalSha256: "b59937481b320a7d"
 slug: "/es/docs/stdlib/runtime"
 ---
 

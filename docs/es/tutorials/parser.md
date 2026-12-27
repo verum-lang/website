@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Escribe un analizador sintáctico desde cero
-description: Análisis sintáctico basado en combinadores con porciones `&Text` y resultados con tipos de refinamiento.
+description: Análisis sintáctico basado en combinadores con porciones &Text y resultados con tipos de refinamiento.
 locale: "es"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/es/docs/tutorials/parser"
 ---
 

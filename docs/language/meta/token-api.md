@@ -1,7 +1,7 @@
 ---
 sidebar_position: 6
 title: Token-Stream API
-description: The `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag`, and `core.meta.reflection` types shipped in the Verum standard library.
+description: The TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag, and core.meta.reflection types shipped in the Verum standard library.
 ---
 
 # The token-stream API
@@ -49,7 +49,7 @@ Metaprogramming inspects syntax at two levels:
    compiler AST handles (`MetaExpr`, `core.meta.contexts.Type`, `Item`,
    `Pattern`, `Statement`, `MetaBlock`) parsed and visited through `AstAccess`.
 
-:::info{title="No separate `Ident`, `Punct`, or `*Ast` struct family"}
+:::info{title="No separate Ident, Punct, or *Ast struct family"}
 
 Identifiers and punctuation are `TokenKind` variants on `Token`
 (`TokenKind.Ident(Text)` and `TokenKind.Punct(Char, Spacing)`), not standalone

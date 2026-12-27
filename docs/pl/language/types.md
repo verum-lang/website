@@ -4,7 +4,7 @@ title: "Typy"
 description: "Zunifikowany system typów Verum — typy prymitywne, rekordy, typy sumaryczne, krotki, tablice, wycinki, funkcje, generyki, typy uściślające, typy zależne oraz typy z uprawnieniami."
 locale: "pl"
 canonicalId: "language/types"
-canonicalSha256: "c62fc860bf38143e"
+canonicalSha256: "9af4e77a116bc5c4"
 slug: "/pl/docs/language/types"
 ---
 
@@ -46,7 +46,7 @@ implementacji.
 | `!` / `Never` | typ pusty (niezamieszkały typ dolny) |
 | `unknown` | typ górny (musi zostać zawężony przed użyciem) |
 
-:::warning{title="`Float32` nie zawęża precyzji na Poziomie 0"}
+:::warning{title="Float32 nie zawęża precyzji na Poziomie 0"}
 W interpreterze VBC Poziomu 0 wartość `Float32` przechowuje wzorzec
 bitowy `f64` i przekazuje wywołania do metod `Float`:
 
@@ -452,7 +452,7 @@ kopiowania/niszczenia. Metadane pól źródłowych zachowują typ semantyczny
 tylko wtedy, gdy każda składowa ma zadeklarowaną reprezentację; zobacz
 `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`.
 
-:::note{title="Najwyższy poziom `is` a `=` dla typów powiązanych"}
+:::note{title="Najwyższy poziom is a = dla typów powiązanych"}
 Definicje typów najwyższego poziomu zawsze używają `is`, nigdy `=`.
 Forma `=` jest zarezerwowana dla **wiązań typów powiązanych wewnątrz
 bloków `implement` oraz `protocol`** (na przykład

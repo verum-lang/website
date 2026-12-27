@@ -892,7 +892,7 @@ The following limitations apply across `core.io`:
 | `ExitStatus` (Windows) | Stores the raw Windows process exit code directly (`is_exited()` is always `true`; `is_signaled()` is always `false`, `signal()` is `0`). |
 | `IoEngine` | Cross-platform async I/O multiplexing (`io_uring` / `kqueue` / IOCP) remains partial. |
 
-:::caution{title="Windows `File` I/O runtime coverage"}
+:::caution{title="Windows File I/O runtime coverage"}
 
 `core/io/file.vr` binds Windows file operations (`windows_open_file`,
 `windows_close_file`, `read_descriptor`, `write_descriptor`,

@@ -4,7 +4,7 @@ title: Syntax
 description: Die vollständige lexikalische und syntaktische Oberfläche von Verum.
 locale: "de"
 canonicalId: "language/syntax"
-canonicalSha256: "4a486258e0f74b73"
+canonicalSha256: "e98fbb7901bdc773"
 slug: "/de/docs/language/syntax"
 ---
 
@@ -226,7 +226,7 @@ Zahlen werden standardmäßig rechtsbündig ausgerichtet; `<`, `>` und `^`
 überschreiben die Ausrichtung. Genauigkeit und Breite lassen sich kombinieren
 (`f"{3.14159:8.2}"` → `    3.14`).
 
-:::note{title="`{:e}` wird akzeptiert und ignoriert"}
+:::note{title="{:e} wird akzeptiert und ignoriert"}
 `f"{31415.9:e}"` gibt `31415.9` aus, nicht `3.14159e4` — der Spezifizierer wird
 geparst und verworfen statt abgelehnt, sodass ein Programm, das wissenschaftliche
 Notation anfordert, ohne Diagnose eine einfache Dezimalausgabe erhält. Die

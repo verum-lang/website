@@ -4,7 +4,7 @@ title: 协议
 description: "Verum 文档：协议。"
 locale: "zh"
 canonicalId: "language/protocols"
-canonicalSha256: "9232ebaa10c64b21"
+canonicalSha256: "e7df569a2cd87a47"
 slug: "/zh/docs/language/protocols"
 ---
 
@@ -45,7 +45,7 @@ type Iterator is protocol {
   类型级别的参数。
 - `Self` 指代实现类型；`Self.Item` 指代其关联类型。
 
-:::warning{title="单独的 `protocol P { ... }` 并不是合法文法"}
+:::warning{title="单独的 protocol P { ... } 并不是合法文法"}
 
 文法仅通过类型定义进入 `protocol`，因此 `type P is protocol { ... };`
 才是规范的表层语法。写成

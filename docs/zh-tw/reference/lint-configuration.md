@@ -4,7 +4,7 @@ title: "Lint 組態"
 description: "Verum 文件：Lint 組態。"
 locale: "zh-tw"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "0093222e327d0ad4"
+canonicalSha256: "574fc8375c19eaf0"
 slug: "/zh-tw/docs/reference/lint-configuration"
 ---
 
@@ -229,7 +229,7 @@ disallow_post_hoc_refinement      = false
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
 
-:::note{title="前瞻性 `@cap(...)` 屬性狀態"}
+:::note{title="前瞻性 @cap(...) 屬性狀態"}
 下方 `[lint.capability_policy]` 結構描述鍵已可於 `verum.toml` 中解析，但 `@cap(...)` 尚未註冊於編譯器的屬性驗證器中（目前使用 `@cap(...)` 會發出 `W0400`；請參閱[參考資料 → 屬性登錄表](/zh-tw/docs/reference/attribute-registry)）。
 :::
 

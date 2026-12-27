@@ -11,7 +11,7 @@ test suites in Verum. Every recommendation here matches the test runner —
 all attributes, assertions, and CLI flags shown in the examples are
 supported by `verum test` and `verum bench`.
 
-:::tip{title="Grounded in the `verum` test runner"}
+:::tip{title="Grounded in the verum test runner"}
 All assertion calls, attributes, and CLI flags shown below correspond to
 the runner implementation in `test.rs`, `property.rs`, and `bench.rs`
 together with `core/base/panic.vr`. Context-based mocks use standard

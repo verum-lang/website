@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Quoting multi-stadio
-description: "Metaprogrammazione staged a N livelli in Verum — `meta(N)`, `quote(M)`, `lift` cross-stadio, `$(stage N){ ... }` ed escape `$$`."
+description: "Metaprogrammazione staged a N livelli in Verum — meta(N), quote(M), lift cross-stadio, $(stage N){ ... } ed escape $$."
 locale: "it"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/it/docs/language/meta/staging"
 ---
 

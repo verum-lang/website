@@ -1,10 +1,10 @@
 ---
 sidebar_position: 6
 title: "語彙標記串流 API"
-description: "Verum 標準程式庫中內建的 `TokenStream`、`Token`、`Literal`、`TokenGroup`、`MetaSpan`、`CompileDiag` 與 `core.meta.reflection` 型別。"
+description: "Verum 標準程式庫中內建的 TokenStream、Token、Literal、TokenGroup、MetaSpan、CompileDiag 與 core.meta.reflection 型別。"
 locale: "zh-tw"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "74d024cdb369d5e3"
+canonicalSha256: "2f518dc2cca89e71"
 slug: "/zh-tw/docs/language/meta/token-api"
 ---
 
@@ -44,7 +44,7 @@ fn build_and_inspect_tokens() {
 1. **語彙標記樹（`core.meta.token`）**——由 `TokenTree` 項目（`Leaf(Token)` 或 `Grouped(TokenGroup)`）構成的平衡序列。由 `quote { ... }`、`QuoteBuilder` 與 `TokenStream.from_str(...)` 產生。
 2. **反射與不透明 AST 控制碼（`core.meta.reflection` 與 `AstAccess`）**——由 `TypeInfo` 回傳的結構化反射記錄（`FieldInfo`、`VariantInfo`、`FunctionInfo`、`ProtocolInfo`、`TypeKind`），以及透過 `AstAccess` 剖析與走訪的不透明編譯器 AST 控制碼（`MetaExpr`、`core.meta.contexts.Type`、`Item`、`Pattern`、`Statement`、`MetaBlock`）。
 
-:::info{title="沒有獨立的 `Ident`、`Punct` 或 `*Ast` 結構家族"}
+:::info{title="沒有獨立的 Ident、Punct 或 *Ast 結構家族"}
 
 識別字與標點符號是 `Token` 上 `TokenKind` 的變體（`TokenKind.Ident(Text)` 與 `TokenKind.Punct(Char, Spacing)`），而非獨立的結構型別。同樣地，`core.meta` 中也沒有公開的 `FnAst`、`TypeAst`、`BlockAst` 或 `Quotable` 結構：處理語彙標記請用 `Token` / `TokenStream`，語彙標記轉換請用 `ToTokens`，剖析後的 AST 節點請用 `AstAccess` 控制碼（`MetaExpr`、`Item`、`MetaBlock` 等），結構化中繼資料則使用 `core.meta.reflection`（`FunctionInfo`、`FieldInfo`、`VariantInfo`）。
 

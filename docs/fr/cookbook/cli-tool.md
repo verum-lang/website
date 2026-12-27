@@ -3,7 +3,7 @@ title: "Construire un outil en ligne de commande"
 description: "Arguments, sous-commandes avec core.cli, fichiers de configuration, chaînes d'erreurs, codes de sortie et indicateurs d'activité."
 locale: "fr"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "5d97a5c8e582ce7a"
+canonicalSha256: "7b4ef94543f0a685"
 slug: "/fr/docs/cookbook/cli-tool"
 ---
 
@@ -17,7 +17,7 @@ sur `sysexits.h`.
 
 ### Minimal (`env.args` direct) {#minimal-direct-env-args}
 
-:::note{title="`env` nécessite un `mount` explicite"}
+:::note{title="env nécessite un mount explicite"}
 `core.base.env` déclare `args() -> List<Text>`, et les trois écritures
 fonctionnent :
 
@@ -255,7 +255,7 @@ Notes :
 
 ### Sortie d’erreur en couleur et chaînes d’erreurs {#coloured-error-output-and-error-chains}
 
-:::caution{title="`Style` ne restitue pas directement des chaînes ANSI"}
+:::caution{title="Style ne restitue pas directement des chaînes ANSI"}
 `core.term.style.Style` décrit des attributs pour le tampon de cellules du
 terminal (`core.term.render.buffer.set_style`). Il n’expose pas de méthode pour
 envelopper un `Text` dans des codes d’échappement ANSI. Écrire de la couleur

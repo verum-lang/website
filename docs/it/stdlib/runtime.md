@@ -12,14 +12,14 @@ status_defects:
   - area: "bridge di contesto"
     summary: "Gli slot di contesto vengono letti e scritti correttamente da un singolo task. La scrittura parallela nello stesso slot da parte di due task non è coerente; confinare un contesto al task che lo ha fornito."
   - area: "allocazione sullo stack"
-    summary: "Gli allocatori sono autonomi e disponibili, ma un metodo su un blocco `implement` parametrizzato da un generico const non viene risolto, il che riguarda la maggior parte della superficie ergonomica. Chiamare direttamente le funzioni libere."
+    summary: "Gli allocatori sono autonomi e disponibili, ma un metodo su un blocco implement parametrizzato da un generico const non viene risolto, il che riguarda la maggior parte della superficie ergonomica. Chiamare direttamente le funzioni libere."
   - area: "testo"
     summary: "Una coppia di categorie di maiuscole/minuscole Unicode viene classificata in modo errato. Tutto il resto della superficie testuale del runtime è corretto."
   - area: "operazioni asincrone"
     summary: "La misurazione del tempo trascorso attraverso una sleep non è affidabile nell'interprete. Leggere invece direttamente l'orologio su entrambi i lati."
 locale: "it"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "d9d4caf81e16d1b0"
+canonicalSha256: "b59937481b320a7d"
 slug: "/it/docs/stdlib/runtime"
 ---
 

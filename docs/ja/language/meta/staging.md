@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: マルチステージクォーティング
-description: "Verum における N 段階ステージドメタプログラミング — `meta(N)`、`quote(M)`、クロスステージ `lift`、`$(stage N){ ... }`、および `$$` エスケープ。"
+description: "Verum における N 段階ステージドメタプログラミング — meta(N)、quote(M)、クロスステージ lift、$(stage N){ ... }、および $$ エスケープ。"
 locale: "ja"
 canonicalId: "language/meta/staging"
-canonicalSha256: "758393d259c2284b"
+canonicalSha256: "27ff2aeaa1e1975b"
 slug: "/ja/docs/language/meta/staging"
 ---
 

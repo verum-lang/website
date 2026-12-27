@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: 分解
-description: "`let`、代入、関数パラメータにおけるタプル、配列、レコード、およびネストしたパターンの分解。"
+description: "let、代入、関数パラメータにおけるタプル、配列、レコード、およびネストしたパターンの分解。"
 locale: "ja"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/ja/docs/language/destructuring"
 ---
 

@@ -1,9 +1,9 @@
 ---
 title: 形状安全的依赖类型数组
-description: 具备编译期形状检查的固定维度向量与矩阵，以及运行时确定形状的 `DynTensor<T>`。
+description: 具备编译期形状检查的固定维度向量与矩阵，以及运行时确定形状的 DynTensor<T>。
 locale: "zh"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/zh/docs/cookbook/shape-safe"
 ---
 

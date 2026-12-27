@@ -4,7 +4,7 @@ title: Kontrakty operacji wbudowanych, kopiowania wartości i ABI
 description: "Niezmienniki kompilatora i środowiska uruchomieniowego regulujące dyspozycję operacji wbudowanych VBC, zwracane referencje, kopiowanie wartości, bufory bajtów FFI, obniżanie międzyplatformowe oraz ograniczone przechodzenie bez powiększania stosu."
 locale: "pl"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "9afd7d6e55d00801"
+canonicalSha256: "709debf5b0b80fb1"
 slug: "/pl/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -192,7 +192,7 @@ Ponieważ sama składnia nie wyznacza jednoznacznie opkodu VBC emitowanego dla p
 | `&mut self.items[i]` (zapisywalna) | `CbgrExtended::RefListElement` (`0x0B`, dostęp `2`) | Sprawdzona zapisywalna referencja elementu | **ADRES** pamięci + fizyczna szerokość elementu |
 | `unsafe { &*p.offset(i) }` | `MemExtended::DerefValue` (`0x1E`) | Wstępnie załadowana **WARTOŚĆ** elementu | **ADRES** pamięci |
 
-:::note{title="Dlaczego `DerefValue` różni się między poziomami"}
+:::note{title="Dlaczego DerefValue różni się między poziomami"}
 `DerefValue` (`0x1E`) stwierdza, że niemutowalny surowy wskaźnik adresuje pojedynczy slot `Value` Verum (a nie wbudowaną tablicę rekordów o układzie C). Na Poziomie 0 ogólny `Deref` nie potrafi odróżnić adresu oznaczonego liczbą całkowitą od wartości całkowitej, więc `DerefValue` wykonuje odczyt u producenta. Na Poziomie 1 `Deref` odczytuje już poprzez surowy adres, więc `DerefValue` zachowuje adres i unika podwójnej dereferencji. Pożyczenia mutowalne (`&mut *p`) zawsze zachowują swój adres na obu poziomach, aby zapisy trafiały do pamięci zaplecza.
 :::
 
@@ -382,7 +382,7 @@ Odczyt bajtu `0` na macOS zwraca `sin_len` (`16`), a nie `AF_INET`; warianty war
 
 Każda decyzja zależna od platformy podczas emisji LLVM IR — numery wywołań systemowych, układy `sockaddr`, stałe opcji gniazd, akcesory `errno`, prymitywy futex oraz dolne granice prawdopodobieństwa wskaźników sterty — **musi odczytywać potrójną nazwę celu (target triple) modułu LLVM**, nigdy bramek `#[cfg(target_os = "...")]` ani `#[cfg(target_arch = "...")]` hosta Rust.
 
-:::warning{title="Bramki `#[cfg]` hosta psują kompilację skrośną"}
+:::warning{title="Bramki #[cfg] hosta psują kompilację skrośną"}
 Dyrektywy `#[cfg(target_os = "...")]` hosta wiążą się podczas kompilacji samego `verum_codegen`, a nie podczas obniżania programu użytkownika. Kompilator na macOS celujący w Linux aarch64 wyemitowałby wywołania `libSystem` z Darwin oraz stałe `CLOCK_MONOTONIC` z Darwin zamiast linuksowych wywołań systemowych `svc #0` (`SYS_clock_gettime = 113` na aarch64 vs. `228` na x86_64); kompilator linuksowy celujący w Darwin wyemitowałby surowe pułapki jądra Linux do pliku binarnego Mach-O.
 :::
 

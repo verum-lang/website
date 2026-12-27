@@ -243,7 +243,7 @@ tactic oracle_checked(goal: TacticProp, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` is not a registered meta-function"}
+:::warning{title="@llm_oracle is not a registered meta-function"}
 `@llm_oracle` is not registered in `verum_ast::meta_fn::REGISTRY`. In ordinary
 expression position, calling an unknown `@name(...)` is refused with
 `error<E0410>: unknown meta-function`. Inside a `tactic` body, the body is

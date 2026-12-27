@@ -3,7 +3,7 @@ title: Arenas para árboles de análisis sintáctico
 description: Asignación en bloque y liberación en bloque. Omite el CBGR por objeto en tareas delimitadas por petición.
 locale: "es"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "aa915517a771911e"
+canonicalSha256: "2c51fa176c06291a"
 slug: "/es/docs/cookbook/arenas"
 ---
 
@@ -151,7 +151,7 @@ o una instantánea de una rama de rebobinado descartada). Comprueba el valor de
 retorno en lugar de descartarlo: un resultado `false` significa que el retroceso
 no se produjo.
 
-:::warning{title="`restore` es más débil que `reset`"}
+:::warning{title="restore es más débil que reset"}
 `restore` rebobina **sin** incrementar la generación. Por tanto, las referencias
 en crudo hacia el tramo revertido pasan a ser inválidas por dirección (y los
 bloques liberados se desmapean), pero siguen siendo **válidas** por generación

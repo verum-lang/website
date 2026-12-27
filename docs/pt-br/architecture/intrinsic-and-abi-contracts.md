@@ -4,7 +4,7 @@ title: "Contratos de Intrínsecos, Cópia de Valores e ABI"
 description: "Invariantes do compilador e do runtime que regem o despacho de intrínsecos VBC, referências retornadas, cópia de valores, buffers de bytes FFI, rebaixamento cross-target e travessia limitada de pilha."
 locale: "pt-br"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "9afd7d6e55d00801"
+canonicalSha256: "709debf5b0b80fb1"
 slug: "/pt-br/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -192,7 +192,7 @@ Como a sintaxe por si só não determina univocamente o opcode VBC emitido para 
 | `&mut self.items[i]` (gravável) | `CbgrExtended::RefListElement` (`0x0B`, acesso `2`) | Referência de elemento gravável verificada | **ENDEREÇO** de armazenamento + largura física do elemento |
 | `unsafe { &*p.offset(i) }` | `MemExtended::DerefValue` (`0x1E`) | **VALOR** de elemento pré-carregado | **ENDEREÇO** de armazenamento |
 
-:::note{title="Por que `DerefValue` Difere Entre os Níveis"}
+:::note{title="Por que DerefValue Difere Entre os Níveis"}
 `DerefValue` (`0x1E`) declara que um ponteiro bruto imutável endereça um único slot `Value` do Verum (não um arranjo em linha de registros com layout C). No Nível 0, `Deref` genérico não consegue distinguir um endereço marcado como inteiro de um valor inteiro, portanto `DerefValue` executa a leitura no produtor. No Nível 1, `Deref` já lê através de um endereço bruto, portanto `DerefValue` preserva o endereço e evita uma dupla desreferência. Empréstimos mutáveis (`&mut *p`) sempre mantêm seu endereço em ambos os níveis para que as escritas alcancem o armazenamento de suporte.
 :::
 
@@ -382,7 +382,7 @@ Ler o byte `0` no macOS retorna `sin_len` (`16`), não `AF_INET`; ramos protegid
 
 Toda decisão específica de plataforma na emissão de LLVM IR — números de syscall, layouts de `sockaddr`, constantes de opções de socket, acessores de `errno`, primitivas futex e pisos de heap para plausibilidade de ponteiro — **deve inspecionar a tripla de destino (*target triple*) do módulo LLVM**, nunca diretivas `#[cfg(target_os = "...")]` ou `#[cfg(target_arch = "...")]` do Rust do host.
 
-:::warning{title="Diretivas `#[cfg]` do Host Quebram a Compilação Cruzada"}
+:::warning{title="Diretivas #[cfg] do Host Quebram a Compilação Cruzada"}
 `#[cfg(target_os = "...")]` do host é avaliado quando o próprio `verum_codegen` é compilado, não quando o programa de um usuário é rebaixado. Um compilador no macOS visando Linux aarch64 emitiria chamadas `libSystem` do Darwin e constantes `CLOCK_MONOTONIC` do Darwin em vez de syscalls `svc #0` do Linux (`SYS_clock_gettime = 113` em aarch64 vs. `228` em x86_64); um compilador no Linux visando Darwin emitiria armadilhas brutas de kernel Linux dentro de um binário Mach-O.
 :::
 

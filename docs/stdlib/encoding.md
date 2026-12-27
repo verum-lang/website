@@ -673,7 +673,7 @@ characters, `A===`, or non-zero trailing bits) reports
 
 ## `base32` — RFC 4648 §6 / §7
 
-:::note{title="Byte-slice API (`&[Byte]` / `List<Byte>`)"}
+:::note{title="Byte-slice API (&[Byte] / List<Byte>)"}
 Unlike `core.encoding.base64` and `core.encoding.hex` — which encode to `Text`
 and decode from `&Text` — **`core.encoding.base32` and `core.encoding.base58`
 operate on `&[Byte]` and return `List<Byte>`**. Convert with `.as_bytes()` or

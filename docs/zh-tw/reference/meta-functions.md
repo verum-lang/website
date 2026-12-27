@@ -1,10 +1,10 @@
 ---
 sidebar_position: 9
 title: 元函式
-description: "`@` 前綴編譯期函式與運算式位置編譯器原語的完整登錄表。"
+description: "@ 前綴編譯期函式與運算式位置編譯器原語的完整登錄表。"
 locale: "zh-tw"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "6b0aa8b669945964"
+canonicalSha256: "b8ea2caf7c83f081"
 slug: "/zh-tw/docs/reference/meta-functions"
 ---
 
@@ -54,7 +54,7 @@ fn main() {
 | `E0445` | 由程式自身的 `@error("...")` 呼叫所引發的編譯期診斷錯誤。 | `@error("unsupported target")` |
 | `E0446` | 參數數量非零的元函式在未帶括號的情況下以裸名引用（無法作為一級值傳遞；請以 lambda 包裝）。 | `integrate(@sin, 0.0, 3.14, 1000)` |
 
-:::info{title="不帶括號的 `@name` 與 `@name()`"}
+:::info{title="不帶括號的 @name 與 @name()"}
 
 零參數元函式（`@file`、`@line`、`@column`、`@module`、`@function`、`@builtin_i0`、`@builtin_i1`）可寫為帶括號或不帶括號：`@file` 與 `@file()` 完全相同。
 
@@ -197,7 +197,7 @@ type Backend is KqueueBackend;
 
 全部五個原始碼位置元函式皆接受零個引數（`Exact(0)`），皆列於 `meta_function_name` 中，且可採裸名（`@file`）或呼叫（`@file()`）形式撰寫。
 
-:::caution{title="`@file`、`@line` 與 `@column` 目前的程式碼產生輸出"}
+:::caution{title="@file、@line 與 @column 目前的程式碼產生輸出"}
 
 `@module()` 與 `@function()` 會產生所在模組路徑與函式名稱。`@line()` 與 `@column()` 目前求值結果為 `0`，而 `@file()` 在個別呼叫的原始碼位置尚未貫穿串接至 VBC 程式碼產生之前，會回傳所在模組前綴。
 
@@ -337,7 +337,7 @@ dp[i][j] = @max(dp[i - 1][j], dp[i][j - 1]);
 
 ## 型別內省 {#type-introspection}
 
-:::caution{title="已保留並拒絕（`E0442`）"}
+:::caution{title="已保留並拒絕（E0442）"}
 
 以下全部十三個運算式位置的型別內省元函式皆在 `verum_ast::meta_fn::REGISTRY` 中登錄為 `Status::Unimplemented`。在運算式位置呼叫其中任何一個都會以 `E0442` 明確拒絕並指出該元函式名稱，而不會回傳 `nil`：
 
@@ -392,7 +392,7 @@ meta fn describe<T>() using [TypeInfo] {
 
 ## 建置資產與專案資訊元內建函式 {#build-asset-and-project-info-meta-builtins}
 
-:::caution{title="不在 `@` 運算式登錄表中（使用 `@` 呼叫將產生 `E0410`）"}
+:::caution{title="不在 @ 運算式登錄表中（使用 @ 呼叫將產生 E0410）"}
 
 下列資產載入與版本標記輔助函式是登錄於 `BuildAssets` 與 `ProjectInfo` 之下的元直譯器內建函式（`crates/verum_compiler/src/meta/builtins/build_assets.rs` 與 `project_info.rs`），**並非**位於 `verum_ast::meta_fn::REGISTRY`。在一般運算式位置撰寫 `@embed(...)`、`@embed_glob(...)`、`@codegen(...)`、`@version_stamp()`、`@project_git_revision()` 或 `@project_build_time_ms()` 將會產生強制編譯錯誤 `E0410`。
 

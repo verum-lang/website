@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: "引述、接合與衛生性"
-description: "`quote { ... }` 範本語言、接合形式、`QuoteBuilder` 與範疇集合衛生性模型。"
+description: "quote { ... } 範本語言、接合形式、QuoteBuilder 與範疇集合衛生性模型。"
 locale: "zh-tw"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "bf25ef1ebfebe5b3"
+canonicalSha256: "964d91ec5fd97cd4"
 slug: "/zh-tw/docs/language/meta/quote-and-hygiene"
 ---
 

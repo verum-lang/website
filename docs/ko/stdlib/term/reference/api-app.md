@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터에서 core-tests/term/app/accessibility는 complete 상태이고 core-tests/term/app/command는 stable 상태이며, core-tests/term/app/prompt와 전체 이벤트 루프는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "d46a46870f1f4ab3"
+canonicalSha256: "adc7b442b7a502e7"
 slug: "/ko/docs/stdlib/term/reference/api-app"
 ---
 
@@ -91,7 +91,7 @@ public fn sub_from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
 public fn sub_batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>;
 ```
 
-:::note{title="`core.term.app`의 Subscription 빌더 별칭"}
+:::note{title="core.term.app의 Subscription 빌더 별칭"}
 `core.term.app.subscription`은 `none`, `from_stream`, `batch`를 정의합니다.
 통합 모듈 `core.term.app`은 `core.term.app.command.{none, batch}`와 충돌하지 않도록
 이들을 각각 **`sub_none`**, **`sub_from_stream`**, **`sub_batch`**로 재내보내기합니다.

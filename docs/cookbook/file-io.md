@@ -37,7 +37,7 @@ fn count_errors(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::caution{title="Known limitation — `BufReader.lines()` under AOT"}
+:::caution{title="Known limitation — BufReader.lines() under AOT"}
 The interpreter reads every line, while an AOT binary faults inside
 `BufReader.read_until` on the first iteration when iterating
 `reader.lines()`. Line-oriented `BufReader.lines()` iteration is
@@ -341,7 +341,7 @@ async fn count_errors_async(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::note{title="Execution model for `AsyncFile` and `next_line_async`"}
+:::note{title="Execution model for AsyncFile and next_line_async"}
 `AsyncFile` (`open`, `create`, `open_with_options`, `read`, `write`,
 `read_to_end`, `read_to_string`, `write_all`, `flush`, `sync_all`,
 `seek`) and `BufReader.next_line_async` wrap synchronous `File`

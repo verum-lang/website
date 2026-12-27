@@ -4,7 +4,7 @@ title: Najlepsze praktyki testowania
 description: "Dokumentacja Verum: Najlepsze praktyki testowania."
 locale: "pl"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/pl/docs/guides/testing-best-practices"
 ---
 
@@ -15,7 +15,7 @@ zestawów testów w Verum. Każde zawarte tu zalecenie jest zgodne z programem
 uruchomieniowym testów — wszystkie atrybuty, asercje i flagi CLI pokazane
 w przykładach są obsługiwane przez `verum test` i `verum bench`.
 
-:::tip{title="Oparte na programie uruchomieniowym testów `verum`"}
+:::tip{title="Oparte na programie uruchomieniowym testów verum"}
 Wszystkie wywołania asercji, atrybuty i flagi CLI przedstawione poniżej odpowiadają
 implementacji programu uruchomieniowego w plikach `test.rs`, `property.rs` i `bench.rs`
 wraz z `core/base/panic.vr`. Mocki oparte na kontekstach wykorzystują standardowe

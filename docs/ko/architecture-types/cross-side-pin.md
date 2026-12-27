@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "교차 측 정렬 — 커널 ↔ Verum 핀 테스트"
-description: "Verum 측 `core.architecture.*` 선언이 Rust 측 `verum_kernel::arch*` 열거형, 구조체 및 헬퍼와 어떻게 정렬을 유지하는지 설명합니다. 핀 규율, 드리프트 탐지, 전체 양방향 인벤토리를 다룹니다."
+description: "Verum 측 core.architecture.* 선언이 Rust 측 verum_kernel::arch* 열거형, 구조체 및 헬퍼와 어떻게 정렬을 유지하는지 설명합니다. 핀 규율, 드리프트 탐지, 전체 양방향 인벤토리를 다룹니다."
 slug: "/ko/docs/architecture-types/cross-side-pin"
 locale: "ko"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # 교차 측 정렬 — 커널 ↔ Verum 핀 테스트 {#cross-side-alignment-kernel-verum-pin-tests}

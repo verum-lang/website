@@ -4,7 +4,7 @@ title: Türler
 description: "Verum'un birleşik tür sistemi — ilkel türler, kayıtlar, toplam türleri, demetler, diziler, dilimler, fonksiyonlar, jenerikler, iyileştirmeler, bağımlı türler ve yetki türleri."
 locale: "tr"
 canonicalId: "language/types"
-canonicalSha256: "c62fc860bf38143e"
+canonicalSha256: "9af4e77a116bc5c4"
 slug: "/tr/docs/language/types"
 ---
 
@@ -45,7 +45,7 @@ niyeti ortaya koyan adlar kullanır — `List<T>`, `Map<K, V>`, `Set<T>`,
 | `!` / `Never` | never (elemanı olmayan boş alt tür) |
 | `unknown` | üst tür (kullanılmadan önce daraltılmalıdır) |
 
-:::warning{title="`Float32`, Katman 0'da daraltılmaz"}
+:::warning{title="Float32, Katman 0'da daraltılmaz"}
 Katman 0 VBC (Verum bayt kodu) yorumlayıcısında bir `Float32` değeri `f64`
 bit örüntüsü taşır ve `Float` yöntemlerine yönlendirilir:
 
@@ -443,7 +443,7 @@ Kaynak alan üst verisi, yalnızca her bileşen bildirilmiş bir temsile sahip
 olduğunda anlamsal bir türü korur; bkz.
 `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`.
 
-:::note{title="Üst düzey `is` ve ilişkili tür `=` karşılaştırması"}
+:::note{title="Üst düzey is ve ilişkili tür = karşılaştırması"}
 Üst düzey tür tanımları her zaman `is` kullanır, asla `=` kullanmaz. `=`
 biçimi **`implement` ve `protocol` blokları içindeki ilişkili tür
 bağlamaları** için ayrılmıştır (örneğin, `implement Iterator for Watch { … }`

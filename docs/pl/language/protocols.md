@@ -4,7 +4,7 @@ title: "Protokoły"
 description: "Dokumentacja Verum: Protokoły."
 locale: "pl"
 canonicalId: "language/protocols"
-canonicalSha256: "9232ebaa10c64b21"
+canonicalSha256: "e7df569a2cd87a47"
 slug: "/pl/docs/language/protocols"
 ---
 
@@ -48,7 +48,7 @@ type Iterator is protocol {
 - `Self` odnosi się do typu implementującego; `Self.Item` do jego typu
   stowarzyszonego.
 
-:::warning{title="Samodzielne `protocol P { ... }` nie należy do gramatyki"}
+:::warning{title="Samodzielne protocol P { ... } nie należy do gramatyki"}
 
 Gramatyka dociera do słowa kluczowego `protocol` wyłącznie poprzez
 definicję typu, dlatego kanoniczną składnią jest `type P is protocol { ... };`.

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 18
 title: Thuộc tính
-description: "Các chú thích thời điểm biên dịch `@name` trong Verum: dẫn xuất, bố cục bộ nhớ, kiểm chứng, FFI, tối ưu hóa, kiểm thử và biên dịch có điều kiện."
+description: "Các chú thích thời điểm biên dịch @name trong Verum: dẫn xuất, bố cục bộ nhớ, kiểm chứng, FFI, tối ưu hóa, kiểm thử và biên dịch có điều kiện."
 locale: "vi"
 canonicalId: "language/attributes"
-canonicalSha256: "09442f5a6bb944e1"
+canonicalSha256: "ffc3615fe14f30cd"
 slug: "/vi/docs/language/attributes"
 ---
 

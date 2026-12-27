@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5（領域層）。core-tests/security/permission 在一致性清冊中仍為未驗證狀態；值層級權能限制與編譯器分類註解分別作為獨立機制運作。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "cad665e55b745d3b"
+canonicalSha256: "87a21787733288f8"
 slug: "/zh-tw/docs/stdlib/security/capabilities"
 ---
 
@@ -23,7 +23,7 @@ Verum 將安全性審查中常被混淆的四種機制明確區分開來。了�
 | **執行時期分類標籤** | `core.security.labels` | 攜帶執行時期 `Label` 值與明確的 `flows_to` / `join` 比較 |
 | **編譯器分類註解** | `@classification`、`@declassify` | 在較高的 `mls_level` 下進行靜態宣告與上下文邊界檢查；與執行時期標籤各自獨立 |
 
-:::warning{title="沒有 `core.security.capabilities` 模組或 `@cap(...)` 合約"}
+:::warning{title="沒有 core.security.capabilities 模組或 @cap(...) 合約"}
 `core.security.capabilities` **並非**標準程式庫模組，且 `@cap(...)` 也**不是**內建授權屬性。未識別的屬性可能會在發出警告的情況下通過編譯，而不強制執行任何策略。請查閱[屬性登錄表](/zh-tw/docs/reference/attribute-registry)確認受識別的屬性，並使用 `core.security.permission` 進行執行時期權限檢查。
 :::
 

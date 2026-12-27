@@ -4,7 +4,7 @@ title: "測試最佳實務"
 description: "Verum 文件：測試最佳實務。"
 locale: "zh-tw"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/zh-tw/docs/guides/testing-best-practices"
 ---
 
@@ -12,7 +12,7 @@ slug: "/zh-tw/docs/guides/testing-best-practices"
 
 一份撰寫可維護、快速且*值得信賴*的 Verum 測試套件的完整指南。此處的每一項建議都與測試執行器完全吻合——範例中展示的所有屬性、斷言與 CLI 旗標皆受到 `verum test` 與 `verum bench` 支援。
 
-:::tip{title="以 `verum` 測試執行器為基礎"}
+:::tip{title="以 verum 測試執行器為基礎"}
 以下展示的所有斷言呼叫、屬性與 CLI 旗標，皆對應 `test.rs`、`property.rs` 與 `bench.rs` 中的執行器實作，以及 `core/base/panic.vr`。基於上下文系統的模擬（Mock）使用標準的 `provide` 繫結搭配使用者自訂的替身（Fake）實作。
 :::
 

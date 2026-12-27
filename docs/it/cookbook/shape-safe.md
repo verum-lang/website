@@ -1,9 +1,9 @@
 ---
 title: Array con sicurezza di forma tramite tipi dipendenti
-description: "Vettori e matrici a dimensione fissa con controlli di forma a tempo di compilazione accanto a `DynTensor<T>` con forma a runtime."
+description: "Vettori e matrici a dimensione fissa con controlli di forma a tempo di compilazione accanto a DynTensor<T> con forma a runtime."
 locale: "it"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "6df7a12b8cb76bdf"
+canonicalSha256: "f16b87c036adcb38"
 slug: "/it/docs/cookbook/shape-safe"
 ---
 

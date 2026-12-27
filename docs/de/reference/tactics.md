@@ -4,7 +4,7 @@ title: Taktikkatalog
 description: Jede eingebaute Taktik — Signaturen, Semantik und wann welche einzusetzen ist.
 locale: "de"
 canonicalId: "reference/tactics"
-canonicalSha256: "5fca2f0e95bb888b"
+canonicalSha256: "b6cfb21008c3e11c"
 slug: "/de/docs/reference/tactics"
 ---
 
@@ -417,7 +417,7 @@ geprüfte `case`-Rümpfe, wenn Zweige unterschiedliche Evidenz benötigen.
 
 ## Benutzerdefinierte Taktiken {#user-defined-tactics}
 
-:::caution{title="Ein `tactic`-Rumpf wird geparst, aber nicht geprüft"}
+:::caution{title="Ein tactic-Rumpf wird geparst, aber nicht geprüft"}
 
 Namensauflösung und Typprüfung treten nicht in einen
 `tactic`-Rumpf ein. Dieselben zwei Zeilen werden innerhalb von `fn` abgewiesen und innerhalb
@@ -517,7 +517,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning{title="`@llm_oracle` ist keine registrierte Metafunktion"}
+:::warning{title="@llm_oracle ist keine registrierte Metafunktion"}
 
 `@llm_oracle` ist in `verum_ast::meta_fn::REGISTRY` nicht registriert. In
 gewöhnlicher Ausdrucksposition wird der Aufruf eines unbekannten `@name(...)`

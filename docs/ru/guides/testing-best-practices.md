@@ -4,7 +4,7 @@ title: Лучшие практики тестирования
 description: "Документация Verum: лучшие практики тестирования."
 locale: "ru"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "d63fb82f58fee004"
+canonicalSha256: "38656efc01dbea6a"
 slug: "/ru/docs/guides/testing-best-practices"
 ---
 
@@ -15,7 +15,7 @@ slug: "/ru/docs/guides/testing-best-practices"
 раннеру — все показанные в примерах атрибуты, утверждения и флаги CLI
 поддерживаются командами `verum test` и `verum bench`.
 
-:::tip{title="Основано на тестовом раннере `verum`"}
+:::tip{title="Основано на тестовом раннере verum"}
 Все вызовы утверждений, атрибуты и флаги CLI, показанные ниже, соответствуют
 реализации раннера в `test.rs`, `property.rs` и `bench.rs`, а также
 `core/base/panic.vr`. Контекстные моки используют стандартные привязки `provide`

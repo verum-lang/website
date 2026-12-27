@@ -127,7 +127,7 @@ fn push<T: Clone>(v: &List<T>, x: T) -> List<T>
 }
 ```
 
-:::caution{title="There is no explicit `Pi` surface syntax"}
+:::caution{title="There is no explicit Pi surface syntax"}
 `Π` is the kernel's name for the dependent-function type, not
 something you write. `type ReplicateOf<T> is Pi (n: Int) . [T; n];`
 is a parse error — the parser stops at the `.`. Write the dependent

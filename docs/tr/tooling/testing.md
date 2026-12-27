@@ -4,7 +4,7 @@ title: Test Etme
 description: "Verum belgeleri: Test Etme."
 locale: "tr"
 canonicalId: "tooling/testing"
-canonicalSha256: "1717ae3029882166"
+canonicalSha256: "9aef045ed74492c2"
 slug: "/tr/docs/tooling/testing"
 ---
 
@@ -243,7 +243,7 @@ Her doğrulama ifadesi başarısızlıkta kararlı bir ileti ön ekiyle panikler
 çalıştırıcı oluşan `InterpreterError.Panic` değerini veya 1 çıkış kodunu
 okur ve testi başarısız olarak sınıflandırır.
 
-:::caution{title="Beklenen panikleri doğrulamak için `catch_unwind` kullanın"}
+:::caution{title="Beklenen panikleri doğrulamak için catch_unwind kullanın"}
 Panik bekleyen testlerde `assert_panics` çağırmak yerine doğrudan
 `catch_unwind` çağırın:
 

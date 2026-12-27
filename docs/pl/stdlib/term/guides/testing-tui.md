@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Testowanie aplikacji TUI
-description: "Testy jednostkowe funkcji `update`, testy migawkowe funkcji `view` oraz testy integracyjne z wirtualnym terminalem."
+description: "Testy jednostkowe funkcji update, testy migawkowe funkcji view oraz testy integracyjne z wirtualnym terminalem."
 locale: "pl"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/pl/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Przewodnik po testowaniu modeli core.term oraz migawek Buffer; core-tests/term/app/command ma status stable i core-tests/term/app/accessibility ma status complete, natomiast zestawy renderowania Layer 3 i pełnej pętli aplikacji pozostają niezweryfikowane w INVENTORY.md."

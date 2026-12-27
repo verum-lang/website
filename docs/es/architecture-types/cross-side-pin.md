@@ -1,11 +1,11 @@
 ---
 sidebar_position: 92
 title: "Alineación entre lados — pruebas de anclaje núcleo ↔ Verum"
-description: "Cómo las declaraciones `core.architecture.*` del lado de Verum se mantienen alineadas con los enumerados, estructuras y funciones auxiliares de `verum_kernel::arch*` del lado de Rust. Disciplina de anclaje, detección de deriva e inventario bidireccional completo."
+description: "Cómo las declaraciones core.architecture.* del lado de Verum se mantienen alineadas con los enumerados, estructuras y funciones auxiliares de verum_kernel::arch* del lado de Rust. Disciplina de anclaje, detección de deriva e inventario bidireccional completo."
 slug: "/es/docs/architecture-types/cross-side-pin"
 locale: "es"
 canonicalId: "architecture-types/cross-side-pin"
-canonicalSha256: "6c1cfbf9019146ef"
+canonicalSha256: "ad608cba6d19aeca"
 ---
 
 # Alineación entre lados — pruebas de anclaje núcleo ↔ Verum {#cross-side-alignment-kernel-verum-pin-tests}

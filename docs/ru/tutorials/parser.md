@@ -4,7 +4,7 @@ title: "Напишите парсер с нуля"
 description: "Комбинаторный разбор со срезами &Text и результатами с типами-уточнениями."
 locale: "ru"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/ru/docs/tutorials/parser"
 ---
 

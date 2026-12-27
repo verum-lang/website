@@ -4,7 +4,7 @@ title: FFI
 description: "Verum 문서: FFI."
 locale: "ko"
 canonicalId: "language/ffi"
-canonicalSha256: "9ed28380ae66931b"
+canonicalSha256: "edca422c19e46484"
 slug: "/ko/docs/language/ffi"
 ---
 
@@ -24,7 +24,7 @@ extern "C" {
 
 Verum에서 사용할 수 있는 C 함수를 선언합니다. 이 선언들은 코드를 생성하지 않으며, 외부 심볼의 시그니처를 기술합니다.
 
-:::caution{title="`Text`는 C 문자열이 아닙니다"}
+:::caution{title="Text는 C 문자열이 아닙니다"}
 
 가변 인자 호출은 동작합니다 — `snprintf(buf, 32, fmt, 42)`는 두 계층 모두에서 `2`를 반환하고 `42`를 기록합니다 — 하지만 위 포맷 인자는 C의 `const char *`이며, `Text.as_ptr()`는 그런 포인터를 주지 않습니다. `Text`는 종료 문자(null terminator) 없이 길이 접두사(length-prefixed) 방식을 쓰므로, 피호출자는 힙의 어딘가에서 0 바이트를 찾을 때까지 끝을 지나쳐 계속 읽게 됩니다.
 

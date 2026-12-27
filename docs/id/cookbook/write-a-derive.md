@@ -1,9 +1,9 @@
 ---
 title: Menulis derive
-description: "Sebuah `meta fn` kecil yang menghasilkan implementasi protokol."
+description: "Sebuah meta fn kecil yang menghasilkan implementasi protokol."
 locale: "id"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "6715201cf3c6b6e5"
+canonicalSha256: "afa32f51fe44136f"
 slug: "/id/docs/cookbook/write-a-derive"
 ---
 

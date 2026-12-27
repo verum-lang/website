@@ -4,7 +4,7 @@ title: 타입
 description: "Verum의 통합 타입 시스템 — 원시 타입, 레코드, 합 타입, 튜플, 배열, 슬라이스, 함수, 제네릭, 정제 타입, 의존 타입 및 역량 타입."
 locale: "ko"
 canonicalId: "language/types"
-canonicalSha256: "c62fc860bf38143e"
+canonicalSha256: "9af4e77a116bc5c4"
 slug: "/ko/docs/language/types"
 ---
 
@@ -44,7 +44,7 @@ type Show is protocol { fn show(&self) -> Text; };        // 프로토콜
 | `!` / `Never` | 네버 (값이 존재하지 않는 바닥 타입) |
 | `unknown` | 최상위 타입 (사용 전에 타입을 좁혀야 함) |
 
-:::warning{title="Tier 0에서는 `Float32`가 축소되지 않습니다"}
+:::warning{title="Tier 0에서는 Float32가 축소되지 않습니다"}
 Tier 0 VBC(Verum 바이트코드) 인터프리터에서 `Float32` 값은 `f64` 비트 패턴을
 유지하며 `Float` 메서드로 디스패치됩니다.
 
@@ -427,7 +427,7 @@ type UserMap is Map<UserId, User>;
 `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`을
 참조하십시오.
 
-:::note{title="최상위 `is` 대 연관 타입 `=`"}
+:::note{title="최상위 is 대 연관 타입 ="}
 최상위 타입 정의는 항상 `is`를 사용하며 `=`를 사용하지 않습니다. `=` 형식은
 **`implement` 및 `protocol` 블록 내부의 연관 타입 바인딩** 전용입니다(예:
 `implement Iterator for Watch { … }` 내부의 `type Item = WatchEvent<T>;`).

@@ -3,7 +3,7 @@ title: "Tính khả biến nội tại"
 description: "Thay đổi giá trị qua tham chiếu bất biến — Cell, RefCell, OnceCell, LazyCell, Atomics, Mutex, RwLock, OnceLock."
 locale: "vi"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "d351fc37a8d32e84"
+canonicalSha256: "cc8054ff6ce213c4"
 slug: "/vi/docs/cookbook/interior-mutability"
 ---
 
@@ -299,7 +299,7 @@ nhường đường khi đang có bên ghi xếp hàng.
 
 ## Hoán đổi toàn bộ giá trị — trạng thái đọc nhiều {#swapping-whole-values-read-heavy-state}
 
-:::caution{title="`AtomicArc<T>` không tồn tại"}
+:::caution{title="AtomicArc<T> không tồn tại"}
 `core.sync.atomic` cung cấp `AtomicBool`, `AtomicInt`, `AtomicU8`,
 `AtomicU16`, `AtomicU32`, `AtomicU64`, và `AtomicPtr<T>` — các ô vô hướng
 và một con trỏ thô. Không có con trỏ chia sẻ có thể hoán đổi nguyên tử, nên

@@ -4,7 +4,7 @@ title: Littéraux étiquetés
 description: "Littéraux typés par domaine — sql#, json#, rx#, url#, d#, sh#, et plus encore."
 locale: "fr"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "bde00343242e2272"
+canonicalSha256: "06397f6b7689603d"
 slug: "/fr/docs/language/tagged-literals"
 ---
 
@@ -123,7 +123,7 @@ jpath#"..."    → JsonPath        // alias : jsonpath#
 
 `LiteralRegistry` inclut un validateur d’expressions régulières à la compilation pour `rx#` et `regex#` (exécuté dans `MacroExpansionPhase`). Dans le pipeline CLI par défaut, `rx#"..."` attribue le type `Regex` sans valider ni compiler le motif en une valeur `Regex` exécutable — consultez [Livre de recettes → Regex](/fr/docs/cookbook/regex) et [`text/regex`](/fr/docs/stdlib/text) pour construire des motifs exécutables avec `Regex.new(...)`.
 
-:::danger{title="Types nominaux d’étiquettes vs déclarations concrètes dans `core/`"}
+:::danger{title="Types nominaux d’étiquettes vs déclarations concrètes dans core/"}
 
 Plusieurs types d’étiquettes attribués par `verum_types` sont des noms nominaux symboliques sans déclaration `type` concrète correspondante dans `core/` :
 

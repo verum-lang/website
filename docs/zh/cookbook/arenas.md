@@ -3,7 +3,7 @@ title: 用于解析树的 Arena 分配器
 description: 批量分配、批量释放。针对请求作用域的工作绕过逐对象的 CBGR 检查。
 locale: "zh"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "aa915517a771911e"
+canonicalSha256: "2c51fa176c06291a"
 slug: "/zh/docs/cookbook/arenas"
 ---
 
@@ -110,7 +110,7 @@ let rewound = arena.restore(mark);      // 释放 mark 之后的块并回退活�
 
 如果 Arena 在 `mark` 之后发生过扩容，`restore` 会跨越块边界回滚：释放当前活跃块以及任何较新的已退役块，将快照所在的块重新设为活跃块，并回退其碰撞指针和 `alloc_count`。`restore` 返回 `Bool`，当快照陈旧（来自不同 Arena、期间调用过 `reset()` 或 `destroy()`，或快照属于已被丢弃的回滚分支）时返回 **`false`**。请务必检查该返回值而不要直接丢弃：返回 `false` 意味着回滚并未发生。
 
-:::warning{title="`restore` 弱于 `reset`"}
+:::warning{title="restore 弱于 reset"}
 `restore` 会在**不**递增代际计数的情况下执行回滚。因此，指向被回滚区间的原始引用在地址上已经失效（且被释放的块会被取消映射），但在 CBGR 检查中于代际上仍然**有效**。只有 `reset()` 才会递增代际计数并让陈旧引用变得可检测。请仅在确认没有任何引用逃逸出快照标记范围时使用 `restore`。
 :::
 

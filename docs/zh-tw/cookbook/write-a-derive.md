@@ -1,9 +1,9 @@
 ---
 title: 撰寫衍生巨集
-description: "一個能產生協定實作的小型 `meta fn`。"
+description: "一個能產生協定實作的小型 meta fn。"
 locale: "zh-tw"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "6715201cf3c6b6e5"
+canonicalSha256: "afa32f51fe44136f"
 slug: "/zh-tw/docs/cookbook/write-a-derive"
 ---
 

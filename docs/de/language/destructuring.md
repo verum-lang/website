@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: Destrukturierung
-description: "Tupel-, Array-, Record- und verschachtelte Destrukturierung in `let`, Zuweisungen und Parametern."
+description: "Tupel-, Array-, Record- und verschachtelte Destrukturierung in let, Zuweisungen und Parametern."
 locale: "de"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/de/docs/language/destructuring"
 ---
 

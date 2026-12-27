@@ -3,7 +3,7 @@ title: Arenen für Parser-Bäume
 description: "In großen Blöcken allozieren, gesammelt freigeben. Objektweises CBGR für Request-gebundene Arbeit umgehen."
 locale: "de"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "aa915517a771911e"
+canonicalSha256: "2c51fa176c06291a"
 slug: "/de/docs/cookbook/arenas"
 ---
 
@@ -145,7 +145,7 @@ zurück. `restore` gibt `Bool` zurück, und zwar **`false`**, wenn der Snapshot 
 verworfenen Rückspul-Zweig). Prüfen Sie den Rückgabewert, statt ihn zu verwerfen: Das Ergebnis
 `false` bedeutet, dass das Zurückrollen nicht stattgefunden hat.
 
-:::warning{title="`restore` ist schwächer als `reset`"}
+:::warning{title="restore ist schwächer als reset"}
 `restore` spult zurück, **ohne** die Generation zu erhöhen. Rohreferenzen in den
 zurückgerollten Bereich werden daher adressungültig (und freigegebene Chunks werden aus dem
 Speicher-Mapping entfernt), bleiben für CBGR-Prüfungen aber generations-**gültig**.

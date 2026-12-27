@@ -3,7 +3,7 @@ title: E/S de arquivos
 description: Leia, escreva, faça streaming, inspecione metadados e percorra arquivos — de forma síncrona e assíncrona.
 locale: "pt-br"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "c38a4ee25d0b48b6"
+canonicalSha256: "db6f75411b47340f"
 slug: "/pt-br/docs/cookbook/file-io"
 ---
 
@@ -41,7 +41,7 @@ fn count_errors(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::caution{title="Limitação conhecida — `BufReader.lines()` em AOT"}
+:::caution{title="Limitação conhecida — BufReader.lines() em AOT"}
 O interpretador lê todas as linhas, enquanto um binário AOT falha dentro de
 `BufReader.read_until` na primeira iteração ao percorrer
 `reader.lines()`. A iteração orientada a linhas com `BufReader.lines()` é
@@ -345,7 +345,7 @@ async fn count_errors_async(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::note{title="Modelo de execução para `AsyncFile` e `next_line_async`"}
+:::note{title="Modelo de execução para AsyncFile e next_line_async"}
 `AsyncFile` (`open`, `create`, `open_with_options`, `read`, `write`,
 `read_to_end`, `read_to_string`, `write_all`, `flush`, `sync_all`,
 `seek`) e `BufReader.next_line_async` envolvem operações síncronas de `File`

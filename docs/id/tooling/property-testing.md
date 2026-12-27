@@ -4,7 +4,7 @@ title: Pengujian properti
 description: "Dokumentasi Verum: Pengujian properti."
 locale: "id"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/id/docs/tooling/property-testing"
 ---
 
@@ -19,7 +19,7 @@ berfungsi ganda sebagai spesifikasi generator:
 `Int{ it > 0 && it <= 100 }` dihasilkan dalam batas tersebut secara
 otomatis.
 
-:::tip{title="Semua cuplikan di halaman ini lolos `verum check`"}
+:::tip{title="Semua cuplikan di halaman ini lolos verum check"}
 Contoh di halaman ini menggunakan atribut, generator, dan asersi yang
 didukung oleh `verum check` dan `verum test` (`@property`,
 `@property(runs = N, seed = 0x…)`, generator bawaan, batas `Int{…}` yang

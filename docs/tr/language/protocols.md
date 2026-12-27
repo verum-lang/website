@@ -4,7 +4,7 @@ title: Protokoller
 description: "Verum belgeleri: Protokoller."
 locale: "tr"
 canonicalId: "language/protocols"
-canonicalSha256: "9232ebaa10c64b21"
+canonicalSha256: "e7df569a2cd87a47"
 slug: "/tr/docs/language/protocols"
 ---
 
@@ -47,7 +47,7 @@ type Iterator is protocol {
   parametreler sağlamasına olanak tanır.
 - `Self` gerçekleyen türe; `Self.Item` ise onun ilişkili türüne başvurur.
 
-:::warning{title="Tek başına `protocol P { ... }` dilbilgisine uygun değildir"}
+:::warning{title="Tek başına protocol P { ... } dilbilgisine uygun değildir"}
 
 Dilbilgisi `protocol` anahtar sözcüğüne yalnızca bir tür tanımı üzerinden
 ulaşır; bu nedenle `type P is protocol { ... };` kanonik yüzeydir. Şöyle

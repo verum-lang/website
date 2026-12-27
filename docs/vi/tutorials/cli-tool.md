@@ -4,7 +4,7 @@ title: Xây dựng công cụ CLI có định kiểu
 description: Phân tích tham số dòng lệnh, đọc tệp, định dạng đầu ra, đồng thời thêm bài kiểm thử và benchmark.
 locale: "vi"
 canonicalId: "tutorials/cli-tool"
-canonicalSha256: "0b59cf932cf518a4"
+canonicalSha256: "1d508fc0f06186d8"
 slug: "/vi/docs/tutorials/cli-tool"
 ---
 
@@ -154,7 +154,7 @@ public fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Hàm Main {#5-main}
 
-:::note{title="`env.args()` yêu cầu mount `core.base.env`"}
+:::note{title="env.args() yêu cầu mount core.base.env"}
 `core.base.env` khai báo `args() -> List<Text>`, đây là cách chuẩn mực để đọc các tham số dòng lệnh. Nếu thiếu `mount core.base.env;`, tên `env` đứng riêng lẻ sẽ phân giải thành hàm `fn env(key: Text) -> Maybe<Text>` có sẵn trong prelude từ `core/meta/contexts.vr`, gây ra lỗi kiểu trên hàm đó thay vì thông báo chẩn đoán tên không xác định. Xem
 [trang sổ tay CLI](/vi/docs/cookbook/cli-tool).
 :::

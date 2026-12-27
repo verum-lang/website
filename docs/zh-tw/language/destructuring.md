@@ -1,10 +1,10 @@
 ---
 sidebar_position: 31
 title: 解構
-description: "在 `let`、指派與參數中的元組、陣列、記錄及巢狀解構。"
+description: "在 let、指派與參數中的元組、陣列、記錄及巢狀解構。"
 locale: "zh-tw"
 canonicalId: "language/destructuring"
-canonicalSha256: "12bb3abfc69a6817"
+canonicalSha256: "477701f7a73880d1"
 slug: "/zh-tw/docs/language/destructuring"
 ---
 

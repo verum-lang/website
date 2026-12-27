@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: Kiểm thử ứng dụng TUI
-description: "Kiểm thử đơn vị cho `update`, kiểm thử ảnh chụp cho `view`, và kiểm thử tích hợp với terminal ảo."
+description: "Kiểm thử đơn vị cho update, kiểm thử ảnh chụp cho view, và kiểm thử tích hợp với terminal ảo."
 locale: "vi"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "fe7141e2ac1b7043"
+canonicalSha256: "c2bc5bf391a6e0d3"
 slug: "/vi/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Hướng dẫn kiểm thử các mô hình core.term và ảnh chụp nhanh Buffer; core-tests/term/app/command ở mức stable và core-tests/term/app/accessibility đã complete, trong khi các bộ kiểm thử kết xuất Layer 3 và vòng lặp ứng dụng đầy đủ vẫn ở trạng thái unverified trong INVENTORY.md."

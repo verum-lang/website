@@ -4,7 +4,7 @@ title: "Мережеві протоколи з типами-уточненням
 description: "Як стек warp для TLS 1.3 + QUIC + X.509 закриває десять зобов'язань верифікації через шар SMT."
 locale: "uk"
 canonicalId: "verification/networking"
-canonicalSha256: "252128d2a94586a6"
+canonicalSha256: "c7c9afbb8f281129"
 slug: "/uk/docs/verification/networking"
 ---
 
@@ -78,7 +78,7 @@ implement AckRanges {
 }
 ```
 
-:::note{title="Синтаксис квантифікованого `forall` проти попарного закриття"}
+:::note{title="Синтаксис квантифікованого forall проти попарного закриття"}
 Універсальні квантори використовують синтаксис без префікса `forall i in 0..n. p`
 усередині `requires`, `ensures`, клауз `where` на типі та блоків `@verify(...)`
 (ніколи `@forall`). Хоча квантифікована форма безпосередньо розбирається й

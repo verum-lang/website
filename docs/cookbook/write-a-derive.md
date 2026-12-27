@@ -1,6 +1,6 @@
 ---
 title: Writing a derive
-description: A small `meta fn` that generates a protocol implementation.
+description: A small meta fn that generates a protocol implementation.
 ---
 
 # Writing a derive

@@ -137,7 +137,7 @@ codegen_units     = 16               # forward-looking
 panic             = "unwind"         # forward-looking (unwind | abort)
 ```
 
-:::note{title="Active vs. forward-looking `[build]` fields"}
+:::note{title="Active vs. forward-looking [build] fields"}
 Only `windows_subsystem` and `strict_codegen` under `[build]` are wired
 into the build pipeline. The remaining fields (`target`, `opt_level`,
 `incremental`, `lto`, `codegen_units`, and `panic`) are parsed and
@@ -274,7 +274,7 @@ solver_timeout_ms       = 3_000
 total_budget            = "60s"
 ```
 
-:::note{title="Forward-looking `[verify]` fields"}
+:::note{title="Forward-looking [verify] fields"}
 `[verify.modules."<path>"]` and `[verify].fail_on_divergence` are parsed
 and validated by the manifest loader (emitting a debug trace when set),
 but are not yet wired into the verification dispatch pipeline. Named
@@ -687,7 +687,7 @@ sysroot = "/opt/xcode-sdks/MacOSX.sdk"          # not yet wired
 linker  = "clang"                               # not yet wired
 ```
 
-:::warning{title="Forward-looking sections: `[optimization]`, `[lto]`, `[pgo]`, and `[cross_compile]`"}
+:::warning{title="Forward-looking sections: [optimization], [lto], [pgo], and [cross_compile]"}
 The manifest loader parses and validates `[optimization]`, `[lto]`,
 `[pgo]`, and `[cross_compile]` (logging a diagnostic when non-default
 values are present), but none of these four sections currently feeds

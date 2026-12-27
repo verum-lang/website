@@ -3,7 +3,7 @@ title: 檔案 I/O
 description: 讀取、寫入、串流、檢查中繼資料與走訪檔案——同步與非同步。
 locale: "zh-tw"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "c38a4ee25d0b48b6"
+canonicalSha256: "db6f75411b47340f"
 slug: "/zh-tw/docs/cookbook/file-io"
 ---
 
@@ -35,7 +35,7 @@ fn count_errors(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::caution{title="已知限制——AOT 模式下的 `BufReader.lines()`"}
+:::caution{title="已知限制——AOT 模式下的 BufReader.lines()"}
 直譯器能夠正常讀取每一行，而 AOT 二進位檔在迭代 `reader.lines()` 時，會於首次迭代在 `BufReader.read_until` 內部發生錯誤。以行導向的 `BufReader.lines()` 迭代目前僅適用於直譯器。先呼叫 `fs.read_to_string` 再搭配 `Text.lines()` 在兩種執行層（tier）皆可運作，而 `reader.next_line()` 則可避開 `BufRead.read_until` 的切片迭代路徑。
 :::
 
@@ -317,7 +317,7 @@ async fn count_errors_async(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::note{title="`AsyncFile` 與 `next_line_async` 的執行模型"}
+:::note{title="AsyncFile 與 next_line_async 的執行模型"}
 `AsyncFile`（`open`、`create`、`open_with_options`、`read`、`write`、`read_to_end`、`read_to_string`、`write_all`、`flush`、`sync_all`、`seek`）以及 `BufReader.next_line_async` 皆包裝了同步的 `File` 操作，並在輪詢執行緒上執行。`AsyncFile` 並未實作 `Read`，因此請將 `File`（或 `FdReader`）傳入 `BufReader.new`。若需使用各平台原生的非阻塞 I/O 輪詢機制（Linux 上的 `io_uring`、macOS 上的 `kqueue`、Windows 上的 `IOCP`），請直接使用 `core.io.engine`。
 :::
 

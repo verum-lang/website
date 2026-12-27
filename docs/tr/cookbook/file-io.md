@@ -3,7 +3,7 @@ title: Dosya G/Ç
 description: Senkron ve asenkron olarak dosya okuma, yazma, akışla işleme, üst verileri inceleme ve dizinlerde gezinme.
 locale: "tr"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "c38a4ee25d0b48b6"
+canonicalSha256: "db6f75411b47340f"
 slug: "/tr/docs/cookbook/file-io"
 ---
 
@@ -41,7 +41,7 @@ fn count_errors(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::caution{title="Bilinen kısıtlama — AOT altında `BufReader.lines()`"}
+:::caution{title="Bilinen kısıtlama — AOT altında BufReader.lines()"}
 Yorumlayıcı her satırı okurken, bir AOT ikilisi `reader.lines()` üzerinde
 yineleme yaparken ilk yinelemede `BufReader.read_until` içinde hata verir.
 Satır odaklı `BufReader.lines()` yinelemesi şu anda yalnızca yorumlayıcıya
@@ -347,7 +347,7 @@ async fn count_errors_async(path: &Text) -> IoResult<Int> {
 }
 ```
 
-:::note{title="`AsyncFile` ve `next_line_async` için yürütme modeli"}
+:::note{title="AsyncFile ve next_line_async için yürütme modeli"}
 `AsyncFile` (`open`, `create`, `open_with_options`, `read`, `write`,
 `read_to_end`, `read_to_string`, `write_all`, `flush`, `sync_all`,
 `seek`) ve `BufReader.next_line_async`, senkron `File` işlemlerini sarar

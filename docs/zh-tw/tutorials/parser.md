@@ -1,10 +1,10 @@
 ---
 sidebar_position: 5
 title: 從頭撰寫剖析器
-description: "使用 `&Text` 切片與精化型別結果進行組合子風格剖析。"
+description: "使用 &Text 切片與精化型別結果進行組合子風格剖析。"
 locale: "zh-tw"
 canonicalId: "tutorials/parser"
-canonicalSha256: "31783fa1c2334d24"
+canonicalSha256: "d234a0f13085572a"
 slug: "/zh-tw/docs/tutorials/parser"
 ---
 

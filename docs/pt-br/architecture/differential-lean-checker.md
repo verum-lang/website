@@ -1,10 +1,10 @@
 ---
 sidebar_position: 11
 title: "Verificador diferencial em Lean"
-description: "Barreira de concordância certificado a certificado entre o núcleo de base confiável de Verum e um executável Lean independente (`verum_replay_checker`). Uma bateria canônica de 24 certificados é executada em ambos; os veredictos por certificado devem concordar. Enquanto a reprodução tri-provador verifica o formato da metateoria da exportação de solidez, esta barreira verifica o núcleo operacional — os mesmos julgamentos de aceitação/rejeição de uma reimplementação."
+description: "Barreira de concordância certificado a certificado entre o núcleo de base confiável de Verum e um executável Lean independente (verum_replay_checker). Uma bateria canônica de 24 certificados é executada em ambos; os veredictos por certificado devem concordar. Enquanto a reprodução tri-provador verifica o formato da metateoria da exportação de solidez, esta barreira verifica o núcleo operacional — os mesmos julgamentos de aceitação/rejeição de uma reimplementação."
 locale: "pt-br"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "759fc92cde047fa1"
+canonicalSha256: "e2bbec976898df23"
 slug: "/pt-br/docs/architecture/differential-lean-checker"
 ---
 

@@ -1,9 +1,9 @@
 ---
 title: Написание derive-макроса
-description: "Небольшая `meta fn`, генерирующая реализацию протокола."
+description: "Небольшая meta fn, генерирующая реализацию протокола."
 locale: "ru"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "6715201cf3c6b6e5"
+canonicalSha256: "afa32f51fe44136f"
 slug: "/ru/docs/cookbook/write-a-derive"
 ---
 

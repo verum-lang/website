@@ -4,7 +4,7 @@ title: Kiểm thử dựa trên thuộc tính
 description: "Tài liệu Verum: Kiểm thử dựa trên thuộc tính."
 locale: "vi"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/vi/docs/tooling/property-testing"
 ---
 
@@ -12,7 +12,7 @@ slug: "/vi/docs/tooling/property-testing"
 
 Verum tích hợp sẵn khả năng kiểm thử dựa trên thuộc tính (property-based testing) như một tính năng hạng nhất. Đánh dấu một hàm với `@property`, cung cấp các tham số định kiểu, và bộ khung kiểm thử (harness) sẽ truyền cho hàm các đầu vào ngẫu nhiên — mặc định 256 lần (`[test].proptest_cases = 256`) — đồng thời thực hiện thu gọn tích hợp (integrated shrinking) khi thất bại. Không cần crate bên ngoài. Không cần mã mẫu `Arbitrary` rườm rà. Các kiểu tinh chỉnh (refinement types) đóng vai trò luôn là đặc tả bộ sinh: `Int{ it > 0 && it <= 100 }` tự động được sinh trong giới hạn mà không tốn thêm công sức.
 
-:::tip{title="Mọi đoạn mã trên trang này đều vượt qua `verum check`"}
+:::tip{title="Mọi đoạn mã trên trang này đều vượt qua verum check"}
 Các ví dụ trên trang này sử dụng các thuộc tính, bộ sinh và khẳng định được `verum check` và `verum test` hỗ trợ (`@property`, `@property(runs = N, seed = 0x…)`, các bộ sinh dựng sẵn, giới hạn `Int{…}` dẫn xuất từ kiểu tinh chỉnh, và các khẳng định từ `core.base.panic`). Bạn có thể sao chép bất kỳ ví dụ nào vào `tests/*.vr` để chạy trực tiếp.
 :::
 

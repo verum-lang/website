@@ -1,11 +1,11 @@
 ---
 sidebar_position: 90
 title: "Hiện thực hóa — các hàm bổ trợ dữ liệu thuần túy và chốt tính đúng đắn"
-description: "Cách các khái niệm phương pháp luận ATS-V được công khai dưới dạng `public fn` phía Verum: thứ bậc vòng đời, tính hợp lệ phân tầng, bao hàm nền tảng, phân loại thức thái, danh sách bộ quan sát. Kèm theo kỷ luật chốt tính đúng đắn giúp phát hiện độ lệch trước CI."
+description: "Cách các khái niệm phương pháp luận ATS-V được công khai dưới dạng public fn phía Verum: thứ bậc vòng đời, tính hợp lệ phân tầng, bao hàm nền tảng, phân loại thức thái, danh sách bộ quan sát. Kèm theo kỷ luật chốt tính đúng đắn giúp phát hiện độ lệch trước CI."
 slug: "/vi/docs/architecture-types/operationalisation"
 locale: "vi"
 canonicalId: "architecture-types/operationalisation"
-canonicalSha256: "e55a4e7ba32d2714"
+canonicalSha256: "7455615f096bce2c"
 ---
 
 # Hiện thực hóa — các hàm bổ trợ dữ liệu thuần túy và chốt tính đúng đắn {#operationalisation-pure-data-helpers-and-soundness-pins}

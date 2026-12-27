@@ -4,7 +4,7 @@ title: 外部函式介面（FFI）
 description: "Verum 文件：外部函式介面（FFI）。"
 locale: "zh-tw"
 canonicalId: "language/ffi"
-canonicalSha256: "9ed28380ae66931b"
+canonicalSha256: "edca422c19e46484"
 slug: "/zh-tw/docs/language/ffi"
 ---
 
@@ -24,7 +24,7 @@ extern "C" {
 
 宣告可供 Verum 使用的 C 函式。這些宣告不會產生程式碼 —— 它們僅描述外部符號的簽章。
 
-:::caution{title="`Text` 並非 C 字串"}
+:::caution{title="Text 並非 C 字串"}
 
 可變參數呼叫可以正常運作 —— `snprintf(buf, 32, fmt, 42)` 在兩個執行層級皆會回傳 2 並寫入 `42` —— 但上述的格式引數是 C 的 `const char *`，而 `Text.as_ptr()` 並不會給你這種指標。`Text` 採用長度前綴且沒有終止符，因此被呼叫端會持續越界讀取，直到在堆積某處碰到零位元組為止。
 

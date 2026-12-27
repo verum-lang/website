@@ -10,10 +10,10 @@ status_defects:
   - area: "字符（char）"
     summary: "保留两个探测用例，分别用于不区分大小写的 ASCII 比较与一项通用类别（general-category）分类。"
   - area: "数值（numeric）"
-    summary: "`decimal` 是代码树中最薄弱的模块——整数接收器上的取反（negation）未能分派，其下游的失败均由此引发。`bigint` 已完整实现。"
+    summary: "decimal 是代码树中最薄弱的模块——整数接收器上的取反（negation）未能分派，其下游的失败均由此引发。bigint 已完整实现。"
 locale: "zh"
 canonicalId: "stdlib/text"
-canonicalSha256: "1a3f413f49cb0055"
+canonicalSha256: "7869f8849c9e2082"
 slug: "/zh/docs/stdlib/text"
 ---
 
@@ -173,7 +173,7 @@ s.to_chars()     -> List<Char>     // 收集到列表的快捷方法，会物化
 
 该列表按源顺序包含每个 Unicode 标量值对应的元素。例如，`"Aλ🙂".to_chars()` 产生 `['A', 'λ', '🙂']`。空文本产生空列表。
 
-:::danger{title="`matches` 与 `match_indices` 在 Tier 0 下返回空结果"}
+:::danger{title="matches 与 match_indices 在 Tier 0 下返回空结果"}
 已核实，此问题表现为返回错误结果而非崩溃：
 
 ```verum

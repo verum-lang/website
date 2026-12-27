@@ -4,7 +4,7 @@ title: Тестування властивостей
 description: "Документація Verum: тестування на основі властивостей."
 locale: "uk"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dadb2f7a1d011432"
+canonicalSha256: "dbce1505c4e012fd"
 slug: "/uk/docs/tooling/property-testing"
 ---
 
@@ -18,7 +18,7 @@ slug: "/uk/docs/tooling/property-testing"
 для `Arbitrary`. Типи-уточнення водночас слугують специфікаціями генератора:
 `Int{ it > 0 && it <= 100 }` автоматично генерується в заданих межах.
 
-:::tip{title="Усі фрагменти на цій сторінці проходять `verum check`"}
+:::tip{title="Усі фрагменти на цій сторінці проходять verum check"}
 Приклади на цій сторінці використовують атрибути, генератори та твердження,
 які підтримують `verum check` і `verum test` (`@property`,
 `@property(runs = N, seed = 0x…)`, вбудовані генератори, межі `Int{…}` на
