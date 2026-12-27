@@ -49,9 +49,9 @@ fn main() {
         3,
         "2026-01-01T00:00:00Z",
     );
-    bundle = bundle_add(bundle, key.clone(), cert);
+    bundle = bundle_add(bundle, key, cert);
     assert_eq(bundle_size(&bundle), 1);
-    assert(bundle_lookup(&bundle, &key).is_some());
+    assert(bundle_lookup(&bundle, &"sha256:sum_nonneg").is_some());
 }
 ```
 

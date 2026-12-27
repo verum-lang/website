@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} disposent d'une couverture de régression dans l'interpréteur sur les termes du pi-calcul, la substitution, l'alpha-équivalence, la dualité de Protocol de session et les vérifications d'absence d'interblocage."
 locale: "fr"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "5bfaaba7f3336b63"
+canonicalSha256: "03404477026c2086"
 slug: "/fr/docs/stdlib/concurrency"
 ---
 
@@ -32,7 +32,11 @@ Pour la concurrence à l'exécution (threads, tâches, canaux), voir
 
 ```verum
 mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
-mount core.concurrency.session.{send, recv, end, dual, compatible};
+mount core.concurrency.session.{Protocol, send, recv, end, dual, compatible};
+
+fn client_proto() -> Protocol {
+    send("Request", recv("Reply", end()))
+}
 
 fn main() {
     // 1. L'α-équivalence du π-calcul ignore le nommage des canaux liés
@@ -41,9 +45,8 @@ fn main() {
     assert(alpha_eq(&p, &q));
 
     // 2. La dualité des types de session vérifie la complémentarité des protocoles client/serveur
-    let client = send("Request", recv("Reply", end()));
-    let server = dual(client.clone());
-    assert(compatible(client, server));
+    let server = dual(client_proto());
+    assert(compatible(client_proto(), server));
 }
 ```
 

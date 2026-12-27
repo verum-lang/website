@@ -4,7 +4,7 @@ title: 模式比對
 description: 建構一個小型表示式語言直譯器，實際體驗各種模式形式。
 locale: "zh-tw"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/zh-tw/docs/tutorials/pattern-matching"
 ---
 
@@ -15,6 +15,15 @@ Verum 的模式系統是其最具表達力的特性之一。本教學將帶您**
 **時間：30 分鐘。**
 
 **先備知識：**[Hello, World](/zh-tw/docs/getting-started/hello-world)。
+
+## 專案設定 {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+在 `src/main.vr` 中逐步實作詞法分析器、剖析器與求值器，並隨時透過 `verum run --interp src/main.vr` 進行測試。
 
 ## 步驟 0 — 我們要直譯的語言 {#step-0-the-language-we-ll-interpret}
 

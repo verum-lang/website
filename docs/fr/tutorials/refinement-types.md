@@ -4,7 +4,7 @@ title: Types de raffinement
 description: "Construire un tampon circulaire borné vérifié et voir le solveur SMT décharger chaque invariant."
 locale: "fr"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "f276633de132e6c2"
+canonicalSha256: "b077f70ab1841e58"
 slug: "/fr/docs/tutorials/refinement-types"
 ---
 
@@ -29,6 +29,15 @@ de raffinement excellent. Vous allez :
 
 **Prérequis :** [Hello, World](/fr/docs/getting-started/hello-world),
 un peu de familiarité avec `@verify`.
+
+## Configuration du projet {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+Placez les définitions ci-dessous dans `src/main.vr`, puis exécutez `verum verify` pour vérifier les contrats et `verum run --interp src/main.vr` pour exécuter le programme principal.
 
 ## Étape 1 — Votre premier raffinement {#step-1-your-first-refinement}
 

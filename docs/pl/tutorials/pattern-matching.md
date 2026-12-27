@@ -4,7 +4,7 @@ title: Dopasowywanie wzorców
 description: Zbuduj mały interpreter języka wyrażeń, aby zobaczyć każdą formę wzorca w akcji.
 locale: "pl"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/pl/docs/tutorials/pattern-matching"
 ---
 
@@ -18,6 +18,15 @@ w kontekście, a nie jako oderwany przykład.
 **Czas: 30 minut.**
 
 **Wymagania wstępne:** [Hello, World](/pl/docs/getting-started/hello-world).
+
+## Konfiguracja projektu {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+Buduj lekser, parser i ewaluator krok po kroku w pliku `src/main.vr` i testuj na bieżąco za pomocą `verum run --interp src/main.vr`.
 
 ## Krok 0 — Język, który będziemy interpretować {#step-0-the-language-we-ll-interpret}
 

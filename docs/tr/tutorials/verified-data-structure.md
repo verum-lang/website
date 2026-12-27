@@ -4,7 +4,7 @@ title: "Doğrulanmış bir veri yapısı"
 description: "Sıralı bir liste uygulayın — ve sıralama değişmezini SMT ile kanıtlayın."
 locale: "tr"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "775cf1c755bffdc4"
+canonicalSha256: "c1d6e3ec4592c69f"
 slug: "/tr/docs/tutorials/verified-data-structure"
 ---
 
@@ -16,6 +16,15 @@ slug: "/tr/docs/tutorials/verified-data-structure"
 `SortedList<T>` oluşturacağız — tür sisteminin sıralı olduğunu garanti
 ettiği bir liste. Derleyici her değişikliğin bu değişmezi (invariant)
 koruduğunu kanıtlar.
+
+## Proje kurulumu {#project-setup}
+
+```bash
+verum new sorted-list --profile application
+cd sorted-list
+```
+
+Aşağıda gösterildiği gibi `src/sorted_list.vr` dosyasını oluşturun, ardından `@verify(formal)` yükümlülüklerini çözümlemek için `verum verify` komutunu çalıştırın (Not: `List<T>`, çalışma zamanı denetimleri için yerleşik bir `is_sorted(&self)` yöntemi de sunar; burada SMT çözücünün doğrudan yansıtabilmesi için saf bir serbest yüklem tanımlıyoruz).
 
 ## 1. Tür {#1-the-type}
 

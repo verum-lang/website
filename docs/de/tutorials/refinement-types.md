@@ -4,7 +4,7 @@ title: Verfeinerungstypen
 description: "Bauen Sie einen verifizierten begrenzten Ringpuffer und beobachten Sie, wie der SMT-Solver jede Invariante nachweist."
 locale: "de"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "f276633de132e6c2"
+canonicalSha256: "b077f70ab1841e58"
 slug: "/de/docs/tutorials/refinement-types"
 ---
 
@@ -29,6 +29,15 @@ glänzen. Sie werden:
 
 **Voraussetzungen:** [Hallo Welt](/de/docs/getting-started/hello-world),
 etwas Vertrautheit mit `@verify`.
+
+## Projekteinrichtung {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+Legen Sie die folgenden Definitionen in `src/main.vr` ab und führen Sie anschließend `verum verify` zur Prüfung der Kontrakte sowie `verum run --interp src/main.vr` zum Ausführen des Treibers aus.
 
 ## Schritt 1 — Ihr erster Verfeinerungstyp {#step-1-your-first-refinement}
 

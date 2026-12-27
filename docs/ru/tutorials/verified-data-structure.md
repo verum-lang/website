@@ -4,7 +4,7 @@ title: Верифицированная структура данных
 description: Реализуйте отсортированный список — и докажите инвариант сортировки с помощью SMT.
 locale: "ru"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "775cf1c755bffdc4"
+canonicalSha256: "c1d6e3ec4592c69f"
 slug: "/ru/docs/tutorials/verified-data-structure"
 ---
 
@@ -15,6 +15,15 @@ slug: "/ru/docs/tutorials/verified-data-structure"
 
 Мы построим `SortedList<T>` — список, для которого система типов гарантирует
 упорядоченность. Компилятор доказывает, что каждое изменение сохраняет этот инвариант.
+
+## Настройка проекта {#project-setup}
+
+```bash
+verum new sorted-list --profile application
+cd sorted-list
+```
+
+Создайте файл `src/sorted_list.vr`, как показано ниже, затем запустите `verum verify` для закрытия обязательств `@verify(formal)` (примечание: `List<T>` также предоставляет встроенный метод `is_sorted(&self)` для проверок во время выполнения; здесь мы определяем чистую свободную функцию-предикат, чтобы SMT-решатель мог отразить её напрямую).
 
 ## 1. Тип {#1-the-type}
 

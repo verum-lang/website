@@ -4,7 +4,7 @@ title: "Cấu trúc dữ liệu đã kiểm chứng"
 description: "Cài đặt một danh sách có thứ tự — và chứng minh bất biến sắp xếp bằng SMT."
 locale: "vi"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "775cf1c755bffdc4"
+canonicalSha256: "c1d6e3ec4592c69f"
 slug: "/vi/docs/tutorials/verified-data-structure"
 ---
 
@@ -14,6 +14,15 @@ slug: "/vi/docs/tutorials/verified-data-structure"
 [Kiểm chứng tăng dần](/vi/docs/verification/gradual-verification).**
 
 Chúng ta sẽ xây dựng `SortedList<T>` — một danh sách mà hệ thống kiểu bảo đảm luôn được sắp xếp. Trình biên dịch chứng minh rằng mọi phép biến đổi đều bảo toàn bất biến này.
+
+## Thiết lập dự án {#project-setup}
+
+```bash
+verum new sorted-list --profile application
+cd sorted-list
+```
+
+Tạo `src/sorted_list.vr` như hướng dẫn bên dưới, sau đó chạy `verum verify` để giải phóng các nghĩa vụ `@verify(formal)` (Lưu ý: `List<T>` cũng cung cấp sẵn phương thức `is_sorted(&self)` để kiểm tra tại thời gian chạy; ở đây ta định nghĩa một vị từ tự do thuần túy để bộ giải SMT có thể phản chiếu trực tiếp).
 
 ## 1. Kiểu dữ liệu {#1-the-type}
 

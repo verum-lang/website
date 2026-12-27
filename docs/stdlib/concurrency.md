@@ -27,7 +27,11 @@ For runtime concurrency (threads, tasks, channels), see
 
 ```verum
 mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
-mount core.concurrency.session.{send, recv, end, dual, compatible};
+mount core.concurrency.session.{Protocol, send, recv, end, dual, compatible};
+
+fn client_proto() -> Protocol {
+    send("Request", recv("Reply", end()))
+}
 
 fn main() {
     // 1. π-calculus α-equivalence ignores bound channel spellings
@@ -36,9 +40,8 @@ fn main() {
     assert(alpha_eq(&p, &q));
 
     // 2. Session-type duality verifies complementary client/server protocols
-    let client = send("Request", recv("Reply", end()));
-    let server = dual(client.clone());
-    assert(compatible(client, server));
+    let server = dual(client_proto());
+    assert(compatible(client_proto(), server));
 }
 ```
 

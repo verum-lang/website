@@ -4,7 +4,7 @@ title: Pattern Matching
 description: "Bauen Sie einen kleinen Interpreter für eine Ausdruckssprache, um jede Musterform in Aktion zu sehen."
 locale: "de"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/de/docs/tutorials/pattern-matching"
 ---
 
@@ -15,6 +15,15 @@ Das Mustersystem von Verum gehört zu seinen ausdrucksstärksten Merkmalen. Dies
 **Zeitaufwand: 30 Minuten.**
 
 **Voraussetzungen:** [Hallo Welt](/de/docs/getting-started/hello-world).
+
+## Projekteinrichtung {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+Erstellen Sie Lexer, Parser und Evaluator Schritt für Schritt in `src/main.vr` und testen Sie zwischendurch laufend mit `verum run --interp src/main.vr`.
 
 ## Schritt 0 — Die Sprache, die wir interpretieren {#step-0-the-language-we-ll-interpret}
 

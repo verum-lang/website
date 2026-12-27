@@ -4,7 +4,7 @@ title: Pencocokan Pola
 description: Membangun interpreter bahasa ekspresi kecil untuk melihat setiap bentuk pola beraksi.
 locale: "id"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/id/docs/tutorials/pattern-matching"
 ---
 
@@ -15,6 +15,15 @@ Sistem pola Verum adalah salah satu fiturnya yang paling ekspresif. Tutorial ini
 **Waktu: 30 menit.**
 
 **Prasyarat:** [Hello, World](/id/docs/getting-started/hello-world).
+
+## Penyiapan proyek {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+Bangun lexer, parser, dan evaluator langkah demi langkah di `src/main.vr`, lalu uji seiring proses berjalan dengan `verum run --interp src/main.vr`.
 
 ## Langkah 0 — Bahasa yang akan kita interpretasikan {#step-0-the-language-we-ll-interpret}
 

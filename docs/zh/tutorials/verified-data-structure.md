@@ -4,7 +4,7 @@ title: 已验证的数据结构
 description: "实现一个有序列表——并使用 SMT 证明其排序不变量。"
 locale: "zh"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "775cf1c755bffdc4"
+canonicalSha256: "c1d6e3ec4592c69f"
 slug: "/zh/docs/tutorials/verified-data-structure"
 ---
 
@@ -13,6 +13,15 @@ slug: "/zh/docs/tutorials/verified-data-structure"
 **耗时：60 分钟。前置条件：[精化类型](/zh/docs/language/refinement-types)、[渐进式验证](/zh/docs/verification/gradual-verification)。**
 
 我们将构建 `SortedList<T>`——一个由类型系统保证有序的列表。编译器会证明每一次修改操作都保持其排序不变量。
+
+## 项目设置 {#project-setup}
+
+```bash
+verum new sorted-list --profile application
+cd sorted-list
+```
+
+按如下所示创建 `src/sorted_list.vr`，然后运行 `verum verify` 消解 `@verify(formal)` 义务（注意：`List<T>` 也提供了用于运行时检查的内置方法 `is_sorted(&self)`；此处我们定义一个纯自由谓词，以便 SMT 求解器直接对其进行反射）。
 
 ## 1. 类型定义 {#1-the-type}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc はインタプリタ下で安定しています。core.proof.reflection は適合性インベントリ上では未検証であり、contracts_old、tactics、および kernel_bridge は未監査です。実行時証明コンテナは成果物を保持するものであり、それ自体は論理的受容を確立するものではありません。"
 locale: "ja"
 canonicalId: "stdlib/proof"
-canonicalSha256: "4e4e2b4540ab0824"
+canonicalSha256: "98c5e12e20616af0"
 slug: "/ja/docs/stdlib/proof"
 ---
 
@@ -42,9 +42,9 @@ fn main() {
         3,
         "2026-01-01T00:00:00Z",
     );
-    bundle = bundle_add(bundle, key.clone(), cert);
+    bundle = bundle_add(bundle, key, cert);
     assert_eq(bundle_size(&bundle), 1);
-    assert(bundle_lookup(&bundle, &key).is_some());
+    assert(bundle_lookup(&bundle, &"sha256:sum_nonneg").is_some());
 }
 ```
 

@@ -26,6 +26,15 @@ shine. You'll:
 **Prerequisites:** [Hello, World](/docs/getting-started/hello-world),
 a little familiarity with `@verify`.
 
+## Project setup {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+Place the definitions below in `src/main.vr`, then run `verum verify` to check contracts and `verum run --interp src/main.vr` to execute the driver.
+
 ## Step 1 — Your first refinement
 
 ```verum

@@ -4,7 +4,7 @@ title: "検証済みデータ構造"
 description: "ソート済みリストを実装し、そのソート不変条件を SMT で証明します。"
 locale: "ja"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "775cf1c755bffdc4"
+canonicalSha256: "c1d6e3ec4592c69f"
 slug: "/ja/docs/tutorials/verified-data-structure"
 ---
 
@@ -13,6 +13,15 @@ slug: "/ja/docs/tutorials/verified-data-structure"
 **所要時間: 60 分。前提知識: [篩型](/ja/docs/language/refinement-types)、[段階的検証](/ja/docs/verification/gradual-verification)。**
 
 ここでは、ソート済みであることが型システムによって保証されたリスト `SortedList<T>` を構築します。コンパイラは、すべての変更操作が不変条件を保持することを証明します。
+
+## プロジェクトのセットアップ {#project-setup}
+
+```bash
+verum new sorted-list --profile application
+cd sorted-list
+```
+
+以下に示すように `src/sorted_list.vr` を作成し、`verum verify` を実行して `@verify(formal)` の証明義務を解消します（注: `List<T>` には実行時チェック用の組み込みメソッド `is_sorted(&self)` も用意されていますが、ここでは SMT ソルバーが直接リフレクションできるよう、純粋な自由述語として定義します）。
 
 ## 1. 型定義 {#1-the-type}
 

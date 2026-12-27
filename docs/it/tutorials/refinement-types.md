@@ -4,7 +4,7 @@ title: Tipi di raffinamento
 description: Costruisci un ring buffer limitato verificato e osserva il risolutore SMT scaricare ogni invariante.
 locale: "it"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "f276633de132e6c2"
+canonicalSha256: "b077f70ab1841e58"
 slug: "/it/docs/tutorials/refinement-types"
 ---
 
@@ -30,6 +30,15 @@ cui i tipi di raffinamento eccellono. Imparerai a:
 
 **Prerequisiti:** [Hello, World](/it/docs/getting-started/hello-world),
 un po' di familiarità con `@verify`.
+
+## Configurazione del progetto {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+Inserisci le definizioni seguenti in `src/main.vr`, quindi esegui `verum verify` per verificare i contratti e `verum run --interp src/main.vr` per eseguire il driver.
 
 ## Passo 1 — Il tuo primo raffinamento {#step-1-your-first-refinement}
 

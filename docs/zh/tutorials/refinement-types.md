@@ -4,7 +4,7 @@ title: 精化类型
 description: "构建一个经过验证的有界环形缓冲区，见证 SMT 求解器消解每一个不变量。"
 locale: "zh"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "f276633de132e6c2"
+canonicalSha256: "b077f70ab1841e58"
 slug: "/zh/docs/tutorials/refinement-types"
 ---
 
@@ -23,6 +23,15 @@ slug: "/zh/docs/tutorials/refinement-types"
 **耗时：45 分钟。**
 
 **前置条件：**[Hello, World](/zh/docs/getting-started/hello-world)，以及对 `@verify` 的基本了解。
+
+## 项目设置 {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+将下方定义放入 `src/main.vr`，然后运行 `verum verify` 检查契约，并运行 `verum run --interp src/main.vr` 执行驱动程序。
 
 ## 第 1 步 — 你的第一个精化类型 {#step-1-your-first-refinement}
 

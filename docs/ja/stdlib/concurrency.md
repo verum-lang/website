@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} は π 計算の項、代入、α 同値性、セッション Protocol 双対性、およびデッドロックフリー性検査に対するリグレッション専用のインタプリタカバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "5bfaaba7f3336b63"
+canonicalSha256: "03404477026c2086"
 slug: "/ja/docs/stdlib/concurrency"
 ---
 
@@ -25,7 +25,11 @@ slug: "/ja/docs/stdlib/concurrency"
 
 ```verum
 mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
-mount core.concurrency.session.{send, recv, end, dual, compatible};
+mount core.concurrency.session.{Protocol, send, recv, end, dual, compatible};
+
+fn client_proto() -> Protocol {
+    send("Request", recv("Reply", end()))
+}
 
 fn main() {
     // 1. π計算の α同値性は束縛チャネル名の綴りの違いを無視します
@@ -34,9 +38,8 @@ fn main() {
     assert(alpha_eq(&p, &q));
 
     // 2. セッション型の双対性により相補的なクライアント／サーバプロトコルを検証します
-    let client = send("Request", recv("Reply", end()));
-    let server = dual(client.clone());
-    assert(compatible(client, server));
+    let server = dual(client_proto());
+    assert(compatible(client_proto(), server));
 }
 ```
 

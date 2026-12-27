@@ -4,7 +4,7 @@ title: Struktur data terverifikasi
 description: "Mengimplementasikan daftar terurut — dan membuktikan invarian pengurutannya dengan SMT."
 locale: "id"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "775cf1c755bffdc4"
+canonicalSha256: "c1d6e3ec4592c69f"
 slug: "/id/docs/tutorials/verified-data-structure"
 ---
 
@@ -14,6 +14,15 @@ slug: "/id/docs/tutorials/verified-data-structure"
 [Verifikasi bertahap](/id/docs/verification/gradual-verification).**
 
 Kita akan membangun `SortedList<T>` — daftar yang dijamin terurut oleh sistem tipe. Kompilator membuktikan bahwa setiap mutasi mempertahankan invarian tersebut.
+
+## Penyiapan proyek {#project-setup}
+
+```bash
+verum new sorted-list --profile application
+cd sorted-list
+```
+
+Buat `src/sorted_list.vr` seperti yang ditunjukkan di bawah ini, lalu jalankan `verum verify` untuk menuntaskan kewajiban `@verify(formal)` (Catatan: `List<T>` juga menyediakan metode bawaan `is_sorted(&self)` untuk pemeriksaan saat runtime; di sini kita mendefinisikan predikat bebas yang murni agar pemecah SMT dapat merefleksikannya secara langsung).
 
 ## 1. Tipe {#1-the-type}
 

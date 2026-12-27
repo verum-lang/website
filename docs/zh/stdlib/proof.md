@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc 在解释器下已稳定；core.proof.reflection 在一致性清单中为未验证（unverified）；contracts_old、tactics 与 kernel_bridge 尚未经过审计（unaudited）。运行时证明容器仅保存产物，其本身并不确立逻辑上的认可。"
 locale: "zh"
 canonicalId: "stdlib/proof"
-canonicalSha256: "4e4e2b4540ab0824"
+canonicalSha256: "98c5e12e20616af0"
 slug: "/zh/docs/stdlib/proof"
 ---
 
@@ -42,9 +42,9 @@ fn main() {
         3,
         "2026-01-01T00:00:00Z",
     );
-    bundle = bundle_add(bundle, key.clone(), cert);
+    bundle = bundle_add(bundle, key, cert);
     assert_eq(bundle_size(&bundle), 1);
-    assert(bundle_lookup(&bundle, &key).is_some());
+    assert(bundle_lookup(&bundle, &"sha256:sum_nonneg").is_some());
 }
 ```
 

@@ -4,7 +4,7 @@ title: Типи-уточнення
 description: Побудуйте верифікований обмежений кільцевий буфер і подивіться, як SMT-розв'язувач доводить кожен інваріант.
 locale: "uk"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "f276633de132e6c2"
+canonicalSha256: "b077f70ab1841e58"
 slug: "/uk/docs/tutorials/refinement-types"
 ---
 
@@ -24,6 +24,15 @@ slug: "/uk/docs/tutorials/refinement-types"
 
 **Передумови:** [Привіт, світе](/uk/docs/getting-started/hello-world),
 базове знайомство з `@verify`.
+
+## Налаштування проєкту {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+Розмістіть наведені нижче визначення у `src/main.vr`, після чого виконайте `verum verify` для перевірки контрактів та `verum run --interp src/main.vr` для запуску програми.
 
 ## Крок 1 — Ваше перше уточнення {#step-1-your-first-refinement}
 

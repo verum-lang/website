@@ -4,7 +4,7 @@ title: Khớp mẫu
 description: Xây dựng một trình thông dịch ngôn ngữ biểu thức nhỏ để thấy mọi dạng khớp mẫu trong thực tế.
 locale: "vi"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/vi/docs/tutorials/pattern-matching"
 ---
 
@@ -19,6 +19,15 @@ phân tích cú pháp (parser) và bộ đánh giá (evaluator) — để mọi 
 **Thời gian: 30 phút.**
 
 **Điều kiện tiên quyết:** [Xin chào thế giới](/vi/docs/getting-started/hello-world).
+
+## Thiết lập dự án {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+Xây dựng từng bước bộ tách từ vựng, bộ phân tích cú pháp và bộ đánh giá trong `src/main.vr`, đồng thời kiểm thử dần bằng lệnh `verum run --interp src/main.vr`.
 
 ## Bước 0 — Ngôn ngữ chúng ta sẽ thông dịch {#step-0-the-language-we-ll-interpret}
 

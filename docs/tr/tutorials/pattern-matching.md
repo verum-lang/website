@@ -4,7 +4,7 @@ title: Desen Eşleme
 description: Her desen biçimini iş başında görmek için küçük bir ifade dili yorumlayıcısı oluşturun.
 locale: "tr"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/tr/docs/tutorials/pattern-matching"
 ---
 
@@ -19,6 +19,15 @@ izler.
 **Süre: 30 dakika.**
 
 **Ön koşullar:** [Merhaba, Dünya](/tr/docs/getting-started/hello-world).
+
+## Proje kurulumu {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+`src/main.vr` dosyasında sözcüksel çözümleyiciyi, ayrıştırıcıyı ve değerlendiriciyi adım adım oluşturun ve ilerledikçe `verum run --interp src/main.vr` komutuyla test edin.
 
 ## Adım 0 — Yorumlayacağımız dil {#step-0-the-language-we-ll-interpret}
 

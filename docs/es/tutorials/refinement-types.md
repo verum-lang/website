@@ -4,7 +4,7 @@ title: Tipos de refinamiento
 description: Construye un búfer circular acotado verificado y observa al solucionador SMT descargar cada invariante.
 locale: "es"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "f276633de132e6c2"
+canonicalSha256: "b077f70ab1841e58"
 slug: "/es/docs/tutorials/refinement-types"
 ---
 
@@ -29,6 +29,15 @@ Harás lo siguiente:
 
 **Prerrequisitos:** [Hola, mundo](/es/docs/getting-started/hello-world),
 algo de familiaridad con `@verify`.
+
+## Configuración del proyecto {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+Coloca las definiciones siguientes en `src/main.vr`, luego ejecuta `verum verify` para comprobar los contratos y `verum run --interp src/main.vr` para ejecutar el controlador.
 
 ## Paso 1 — Tu primer refinamiento {#step-1-your-first-refinement}
 

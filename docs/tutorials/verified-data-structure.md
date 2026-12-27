@@ -12,6 +12,15 @@ description: Implement a sorted list — and prove the sort invariant with SMT.
 We'll build `SortedList<T>` — a list that the type system guarantees
 is sorted. The compiler proves every mutation preserves the invariant.
 
+## Project setup {#project-setup}
+
+```bash
+verum new sorted-list --profile application
+cd sorted-list
+```
+
+Create `src/sorted_list.vr` as shown below, then run `verum verify` to discharge the `@verify(formal)` obligations (Note: `List<T>` also provides a built-in `is_sorted(&self)` method for runtime checks; here we define a pure free predicate so the SMT solver can reflect it directly).
+
 ## 1. The type
 
 `src/sorted_list.vr`:

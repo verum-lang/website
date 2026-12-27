@@ -4,7 +4,7 @@ title: 模式匹配
 description: "通过构建一个微型表达式语言解释器，在实战中掌握每一种模式形式。"
 locale: "zh"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/zh/docs/tutorials/pattern-matching"
 ---
 
@@ -15,6 +15,15 @@ slug: "/zh/docs/tutorials/pattern-matching"
 **预计用时：30 分钟。**
 
 **前置知识：**[Hello, World](/zh/docs/getting-started/hello-world)。
+
+## 项目设置 {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+在 `src/main.vr` 中逐步构建词法分析器、语法分析器和求值器，并随时使用 `verum run --interp src/main.vr` 进行测试。
 
 ## 第 0 步 —— 我们要解释的语言 {#step-0-the-language-we-ll-interpret}
 

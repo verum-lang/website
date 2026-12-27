@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} мають регресійне покриття в інтерпретаторі над термами пі-числення, підстановкою, альфа-еквівалентністю, дуальністю сесійного Protocol і перевірками відсутності взаємних блокувань."
 locale: "uk"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "5bfaaba7f3336b63"
+canonicalSha256: "03404477026c2086"
 slug: "/uk/docs/stdlib/concurrency"
 ---
 
@@ -25,7 +25,11 @@ slug: "/uk/docs/stdlib/concurrency"
 
 ```verum
 mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
-mount core.concurrency.session.{send, recv, end, dual, compatible};
+mount core.concurrency.session.{Protocol, send, recv, end, dual, compatible};
+
+fn client_proto() -> Protocol {
+    send("Request", recv("Reply", end()))
+}
 
 fn main() {
     // 1. α-еквівалентність π-числення ігнорує написання зв'язаних каналів
@@ -34,9 +38,8 @@ fn main() {
     assert(alpha_eq(&p, &q));
 
     // 2. Дуальність сесійних типів перевіряє взаємодоповнювальні протоколи клієнта та сервера
-    let client = send("Request", recv("Reply", end()));
-    let server = dual(client.clone());
-    assert(compatible(client, server));
+    let server = dual(client_proto());
+    assert(compatible(client_proto(), server));
 }
 ```
 

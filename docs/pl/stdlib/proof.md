@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc jest stabilne w interpreterze; core.proof.reflection jest niezweryfikowane w inwentarzu zgodności; contracts_old, tactics i kernel_bridge nie przeszły audytu. Kontenery dowodowe czasu wykonania przechowują artefakty i same w sobie nie ustanawiają akceptacji logicznej."
 locale: "pl"
 canonicalId: "stdlib/proof"
-canonicalSha256: "4e4e2b4540ab0824"
+canonicalSha256: "98c5e12e20616af0"
 slug: "/pl/docs/stdlib/proof"
 ---
 
@@ -57,9 +57,9 @@ fn main() {
         3,
         "2026-01-01T00:00:00Z",
     );
-    bundle = bundle_add(bundle, key.clone(), cert);
+    bundle = bundle_add(bundle, key, cert);
     assert_eq(bundle_size(&bundle), 1);
-    assert(bundle_lookup(&bundle, &key).is_some());
+    assert(bundle_lookup(&bundle, &"sha256:sum_nonneg").is_some());
 }
 ```
 

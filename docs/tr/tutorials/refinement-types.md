@@ -4,7 +4,7 @@ title: İyileştirme Türleri
 description: Doğrulanmış sınırlı bir halka tampon oluşturun ve SMT çözücünün her değişmezi nasıl çözdüğünü görün.
 locale: "tr"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "f276633de132e6c2"
+canonicalSha256: "b077f70ab1841e58"
 slug: "/tr/docs/tutorials/refinement-types"
 ---
 
@@ -30,6 +30,15 @@ klasik bir veri yapısıdır. Şunları yapacaksınız:
 
 **Ön koşullar:** [Merhaba, Dünya](/tr/docs/getting-started/hello-world),
 `@verify` hakkında biraz aşinalık.
+
+## Proje kurulumu {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+Aşağıdaki tanımları `src/main.vr` dosyasına yerleştirin; ardından sözleşmeleri denetlemek için `verum verify`, sürücüyü yürütmek için ise `verum run --interp src/main.vr` komutunu çalıştırın.
 
 ## Adım 1 — İlk iyileştirmeniz {#step-1-your-first-refinement}
 

@@ -4,7 +4,7 @@ title: "篩型"
 description: "検証済みの有界リングバッファを構築し、SMT ソルバーがあらゆる不変条件を解消する様子を確認します。"
 locale: "ja"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "f276633de132e6c2"
+canonicalSha256: "b077f70ab1841e58"
 slug: "/ja/docs/tutorials/refinement-types"
 ---
 
@@ -23,6 +23,15 @@ slug: "/ja/docs/tutorials/refinement-types"
 **所要時間: 45 分。**
 
 **前提知識:** [Hello, World](/ja/docs/getting-started/hello-world)、および `@verify` に関する基礎知識。
+
+## プロジェクトのセットアップ {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+以下の定義を `src/main.vr` に記述し、`verum verify` で契約を検査して `verum run --interp src/main.vr` でドライバを実行します。
 
 ## ステップ 1 — 最初の篩型 {#step-1-your-first-refinement}
 

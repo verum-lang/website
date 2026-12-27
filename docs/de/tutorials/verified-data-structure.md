@@ -4,7 +4,7 @@ title: Eine verifizierte Datenstruktur
 description: "Implementieren Sie eine sortierte Liste — und beweisen Sie die Sortierinvariante mit SMT."
 locale: "de"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "775cf1c755bffdc4"
+canonicalSha256: "c1d6e3ec4592c69f"
 slug: "/de/docs/tutorials/verified-data-structure"
 ---
 
@@ -15,6 +15,15 @@ slug: "/de/docs/tutorials/verified-data-structure"
 
 Wir bauen `SortedList<T>` — eine Liste, für die das Typsystem garantiert,
 dass sie sortiert ist. Der Compiler beweist, dass jede Mutation die Invariante erhält.
+
+## Projekteinrichtung {#project-setup}
+
+```bash
+verum new sorted-list --profile application
+cd sorted-list
+```
+
+Erstellen Sie `src/sorted_list.vr` wie unten gezeigt und führen Sie anschließend `verum verify` aus, um die `@verify(formal)`-Verifikationspflichten zu entladen (Hinweis: `List<T>` stellt für Laufzeitprüfungen außerdem eine eingebaute Methode `is_sorted(&self)` bereit; hier definieren wir ein reines freies Prädikat, damit der SMT-Solver es direkt reflektieren kann).
 
 ## 1. Der Typ {#1-the-type}
 

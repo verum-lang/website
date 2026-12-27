@@ -4,7 +4,7 @@ title: "정제 타입"
 description: "검증된 바운드 링 버퍼를 구현하며 SMT 솔버가 모든 불변식을 검증하는 과정을 살펴봅니다."
 locale: "ko"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "f276633de132e6c2"
+canonicalSha256: "b077f70ab1841e58"
 slug: "/ko/docs/tutorials/refinement-types"
 ---
 
@@ -28,6 +28,15 @@ SMT 솔버에 의해 증명됩니다.
 
 **선수 지식:** [Hello, World](/ko/docs/getting-started/hello-world),
 `@verify`에 대한 약간의 이해.
+
+## 프로젝트 설정 {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+아래 정의를 `src/main.vr`에 작성한 뒤, `verum verify`로 계약을 검사하고 `verum run --interp src/main.vr`로 드라이버를 실행하세요.
 
 ## 1단계 — 첫 번째 정제 타입 {#step-1-your-first-refinement}
 

@@ -4,7 +4,7 @@ title: Filtrage par motifs
 description: "Construisez un petit interpréteur de langage d'expressions pour découvrir chaque forme de motif en action."
 locale: "fr"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/fr/docs/tutorials/pattern-matching"
 ---
 
@@ -15,6 +15,15 @@ Le système de motifs de Verum compte parmi ses fonctionnalités les plus expres
 **Durée : 30 minutes.**
 
 **Prérequis :** [Bonjour le monde](/fr/docs/getting-started/hello-world).
+
+## Configuration du projet {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+Construisez l’analyseur lexical, l’analyseur syntaxique et l’évaluateur étape par étape dans `src/main.vr`, et testez au fur et à mesure avec `verum run --interp src/main.vr`.
 
 ## Étape 0 — Le langage à interpréter {#step-0-the-language-we-ll-interpret}
 

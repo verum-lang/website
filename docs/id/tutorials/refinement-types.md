@@ -4,7 +4,7 @@ title: Tipe Penyempurnaan
 description: Bangun ring buffer terbatas yang terverifikasi dan lihat pemecah SMT menuntaskan setiap invarian.
 locale: "id"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "f276633de132e6c2"
+canonicalSha256: "b077f70ab1841e58"
 slug: "/id/docs/tutorials/refinement-types"
 ---
 
@@ -23,6 +23,15 @@ Dalam tutorial ini kita akan membangun **ring buffer terverifikasi** berisi nila
 **Waktu: 45 menit.**
 
 **Prasyarat:** [Hello, World](/id/docs/getting-started/hello-world), sedikit pemahaman tentang `@verify`.
+
+## Penyiapan proyek {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+Tempatkan definisi di bawah ini di `src/main.vr`, lalu jalankan `verum verify` untuk memeriksa kontrak dan `verum run --interp src/main.vr` untuk mengeksekusi driver.
 
 ## Langkah 1 — Penyempurnaan pertama Anda {#step-1-your-first-refinement}
 

@@ -4,7 +4,7 @@ title: Kiểu tinh chỉnh
 description: Xây dựng một bộ đệm vòng có giới hạn đã được kiểm chứng và xem bộ giải SMT giải quyết mọi bất biến.
 locale: "vi"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "f276633de132e6c2"
+canonicalSha256: "b077f70ab1841e58"
 slug: "/vi/docs/tutorials/refinement-types"
 ---
 
@@ -29,6 +29,15 @@ hoàn hảo của kiểu tinh chỉnh. Bạn sẽ:
 
 **Điều kiện tiên quyết:** [Xin chào thế giới](/vi/docs/getting-started/hello-world),
 làm quen sơ bộ với `@verify`.
+
+## Thiết lập dự án {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+Đặt các định nghĩa dưới đây vào `src/main.vr`, sau đó chạy `verum verify` để kiểm tra các hợp đồng và `verum run --interp src/main.vr` để thực thi chương trình điều khiển.
 
 ## Bước 1 — Tinh chỉnh đầu tiên của bạn {#step-1-your-first-refinement}
 

@@ -4,7 +4,7 @@ title: Zweryfikowana struktura danych
 description: Zaimplementuj posortowaną listę — i udowodnij niezmiennik sortowania za pomocą SMT.
 locale: "pl"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "775cf1c755bffdc4"
+canonicalSha256: "c1d6e3ec4592c69f"
 slug: "/pl/docs/tutorials/verified-data-structure"
 ---
 
@@ -14,6 +14,15 @@ slug: "/pl/docs/tutorials/verified-data-structure"
 [Weryfikacja stopniowa](/pl/docs/verification/gradual-verification).**
 
 Zbudujemy `SortedList<T>` — listę, dla której system typów gwarantuje, że jest posortowana. Kompilator dowodzi, że każda mutacja zachowuje ten niezmiennik.
+
+## Konfiguracja projektu {#project-setup}
+
+```bash
+verum new sorted-list --profile application
+cd sorted-list
+```
+
+Utwórz plik `src/sorted_list.vr` zgodnie z poniższym opisem, a następnie uruchom `verum verify`, aby zamknąć zobowiązania `@verify(formal)` (Uwaga: `List<T>` udostępnia także wbudowaną metodę `is_sorted(&self)` do sprawdzeń w czasie wykonania; tutaj definiujemy czysty wolny predykat, aby solwer SMT mógł go bezpośrednio odzwierciedlić).
 
 ## 1. Typ {#1-the-type}
 

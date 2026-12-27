@@ -15,6 +15,15 @@ context, not as a standalone example.
 
 **Prerequisites:** [Hello, World](/docs/getting-started/hello-world).
 
+## Project setup {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+Build the lexer, parser, and evaluator step by step in `src/main.vr`, and test as you go with `verum run --interp src/main.vr`.
+
 ## Step 0 — The language we'll interpret
 
 ```text

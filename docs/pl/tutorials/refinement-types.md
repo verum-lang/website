@@ -4,7 +4,7 @@ title: Typy uściślające
 description: Zbuduj zweryfikowany bufor cykliczny o ograniczonym rozmiarze i zobacz, jak solwer SMT dowodzi każdego niezmiennika.
 locale: "pl"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "f276633de132e6c2"
+canonicalSha256: "b077f70ab1841e58"
 slug: "/pl/docs/tutorials/refinement-types"
 ---
 
@@ -29,6 +29,15 @@ typy uściślające błyszczą. Nauczysz się:
 
 **Wymagania wstępne:** [Hello, World](/pl/docs/getting-started/hello-world),
 podstawowa znajomość `@verify`.
+
+## Konfiguracja projektu {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+Umieść poniższe definicje w pliku `src/main.vr`, a następnie uruchom `verum verify`, aby sprawdzić kontrakty, oraz `verum run --interp src/main.vr`, aby wykonać program sterujący.
 
 ## Krok 1 — Twoje pierwsze uściślenie {#step-1-your-first-refinement}
 

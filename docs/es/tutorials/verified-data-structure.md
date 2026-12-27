@@ -4,7 +4,7 @@ title: Una estructura de datos verificada
 description: Implementa una lista ordenada y demuestra el invariante de ordenamiento con SMT.
 locale: "es"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "775cf1c755bffdc4"
+canonicalSha256: "c1d6e3ec4592c69f"
 slug: "/es/docs/tutorials/verified-data-structure"
 ---
 
@@ -15,6 +15,15 @@ slug: "/es/docs/tutorials/verified-data-structure"
 
 Construiremos `SortedList<T>`: una lista en la que el sistema de tipos garantiza
 que está ordenada. El compilador demuestra que cada mutación preserva el invariante.
+
+## Configuración del proyecto {#project-setup}
+
+```bash
+verum new sorted-list --profile application
+cd sorted-list
+```
+
+Crea `src/sorted_list.vr` como se muestra a continuación y luego ejecuta `verum verify` para descargar las obligaciones `@verify(formal)` (Nota: `List<T>` también proporciona un método integrado `is_sorted(&self)` para comprobaciones en tiempo de ejecución; aquí definimos un predicado libre puro para que el solucionador SMT pueda reflejarlo directamente).
 
 ## 1. El tipo {#1-the-type}
 

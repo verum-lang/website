@@ -4,7 +4,7 @@ title: Pattern Matching
 description: Crea un piccolo interprete per un linguaggio di espressioni e osserva ogni forma di pattern in azione.
 locale: "it"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/it/docs/tutorials/pattern-matching"
 ---
 
@@ -19,6 +19,15 @@ esempio isolato.
 **Tempo: 30 minuti.**
 
 **Prerequisiti:** [Hello, World](/it/docs/getting-started/hello-world).
+
+## Configurazione del progetto {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+Costruisci il lexer, il parser e il valutatore passo dopo passo in `src/main.vr`, e verifica man mano con `verum run --interp src/main.vr`.
 
 ## Passo 0 — Il linguaggio che interpreteremo {#step-0-the-language-we-ll-interpret}
 

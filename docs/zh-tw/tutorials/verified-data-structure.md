@@ -4,7 +4,7 @@ title: "經過驗證的資料結構"
 description: "實作已排序清單——並使用 SMT 證明排序不變量。"
 locale: "zh-tw"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "775cf1c755bffdc4"
+canonicalSha256: "c1d6e3ec4592c69f"
 slug: "/zh-tw/docs/tutorials/verified-data-structure"
 ---
 
@@ -13,6 +13,15 @@ slug: "/zh-tw/docs/tutorials/verified-data-structure"
 **預計時間：60 分鐘。先備知識：[精化型別](/zh-tw/docs/language/refinement-types)、[漸進式驗證](/zh-tw/docs/verification/gradual-verification)。**
 
 我們將建立 `SortedList<T>`——一個由型別系統保證已排序的清單。編譯器會證明每一次變更操作都維持該不變量。
+
+## 專案設定 {#project-setup}
+
+```bash
+verum new sorted-list --profile application
+cd sorted-list
+```
+
+依下方所示建立 `src/sorted_list.vr`，接著執行 `verum verify` 以消解 `@verify(formal)` 證明義務（注意：`List<T>` 亦提供內建的 `is_sorted(&self)` 方法用於執行期檢查；此處我們定義一個純自由述詞，讓 SMT 求解器能直接將其映射）。
 
 ## 1. 型別定義 {#1-the-type}
 

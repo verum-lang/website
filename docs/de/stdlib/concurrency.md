@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} verfügen über reine Regressions-Interpreter-Abdeckung für Pi-Kalkül-Terme, Substitution, Alpha-Äquivalenz, Session-Protocol-Dualität und Verklemmungsfreiheitsprüfungen."
 locale: "de"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "5bfaaba7f3336b63"
+canonicalSha256: "03404477026c2086"
 slug: "/de/docs/stdlib/concurrency"
 ---
 
@@ -31,7 +31,11 @@ Für Laufzeit-Nebenläufigkeit (Threads, Tasks, Channels) siehe
 
 ```verum
 mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
-mount core.concurrency.session.{send, recv, end, dual, compatible};
+mount core.concurrency.session.{Protocol, send, recv, end, dual, compatible};
+
+fn client_proto() -> Protocol {
+    send("Request", recv("Reply", end()))
+}
 
 fn main() {
     // 1. π-Kalkül-α-Äquivalenz ignoriert gebundene Channel-Schreibweisen
@@ -40,9 +44,8 @@ fn main() {
     assert(alpha_eq(&p, &q));
 
     // 2. Session-Typ-Dualität prüft komplementäre Client-/Server-Protokolle
-    let client = send("Request", recv("Reply", end()));
-    let server = dual(client.clone());
-    assert(compatible(client, server));
+    let server = dual(client_proto());
+    assert(compatible(client_proto(), server));
 }
 ```
 

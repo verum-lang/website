@@ -4,7 +4,7 @@ title: Correspondência de Padrões
 description: Construa um pequeno interpretador de linguagem de expressões para ver cada forma de padrão em ação.
 locale: "pt-br"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/pt-br/docs/tutorials/pattern-matching"
 ---
 
@@ -18,6 +18,15 @@ de padrão apareça em contexto, não como um exemplo isolado.
 **Tempo: 30 minutos.**
 
 **Pré-requisitos:** [Olá, Mundo](/pt-br/docs/getting-started/hello-world).
+
+## Configuração do projeto {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+Construa o analisador léxico, o parser e o avaliador passo a passo em `src/main.vr` e teste à medida que avança com `verum run --interp src/main.vr`.
 
 ## Passo 0 — A linguagem que vamos interpretar {#step-0-the-language-we-ll-interpret}
 

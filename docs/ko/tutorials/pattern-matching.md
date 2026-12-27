@@ -4,7 +4,7 @@ title: "패턴 매칭"
 description: "작은 표현식 언어 인터프리터를 구현하며 모든 패턴 형태를 실제로 살펴봅니다."
 locale: "ko"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/ko/docs/tutorials/pattern-matching"
 ---
 
@@ -18,6 +18,15 @@ Verum의 패턴 시스템은 가장 표현력이 풍부한 기능 중 하나입�
 **소요 시간: 30분.**
 
 **선수 지식:** [Hello, World](/ko/docs/getting-started/hello-world).
+
+## 프로젝트 설정 {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+`src/main.vr`에 렉서, 파서, 평가기를 단계별로 구현하면서 `verum run --interp src/main.vr`로 중간중간 테스트해 보세요.
 
 ## 0단계 — 구현할 언어 {#step-0-the-language-we-ll-interpret}
 

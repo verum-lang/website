@@ -4,7 +4,7 @@ title: Зіставлення зі зразком
 description: "Побудуйте невеликий інтерпретатор мови виразів, щоб побачити всі форми зразків у дії."
 locale: "uk"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/uk/docs/tutorials/pattern-matching"
 ---
 
@@ -15,6 +15,15 @@ slug: "/uk/docs/tutorials/pattern-matching"
 **Час: 30 хвилин.**
 
 **Передумови:** [Hello, World](/uk/docs/getting-started/hello-world).
+
+## Налаштування проєкту {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+Покроково реалізуйте лексер, парсер та обчислювач у `src/main.vr` і перевіряйте роботу в процесі за допомогою `verum run --interp src/main.vr`.
 
 ## Крок 0 — Мова, яку ми інтерпретуватимемо {#step-0-the-language-we-ll-interpret}
 

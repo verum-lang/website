@@ -4,7 +4,7 @@ title: 검증된 자료구조
 description: 정렬된 리스트를 구현하고 SMT로 정렬 불변식을 증명합니다.
 locale: "ko"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "775cf1c755bffdc4"
+canonicalSha256: "c1d6e3ec4592c69f"
 slug: "/ko/docs/tutorials/verified-data-structure"
 ---
 
@@ -14,6 +14,15 @@ slug: "/ko/docs/tutorials/verified-data-structure"
 [점진적 검증](/ko/docs/verification/gradual-verification).**
 
 타입 시스템이 정렬 상태를 보장하는 리스트인 `SortedList<T>`를 구현합니다. 컴파일러는 모든 변경 연산이 불변식을 보존함을 증명합니다.
+
+## 프로젝트 설정 {#project-setup}
+
+```bash
+verum new sorted-list --profile application
+cd sorted-list
+```
+
+아래와 같이 `src/sorted_list.vr`을 생성한 뒤, `verum verify`를 실행해 `@verify(formal)` 검증 의무를 해소하세요(참고: `List<T>`는 런타임 검사용 내장 `is_sorted(&self)` 메서드도 제공하지만, 여기서는 SMT 솔버가 직접 반영할 수 있도록 순수 자유 술어를 정의합니다).
 
 ## 1. 타입 정의 {#1-the-type}
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/concurrency/{process,session} 在 pi-演算項、代換、alpha-等價、會談 Protocol 對偶性與無死結檢查上具備僅限迴歸的直譯器涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "5bfaaba7f3336b63"
+canonicalSha256: "03404477026c2086"
 slug: "/zh-tw/docs/stdlib/concurrency"
 ---
 
@@ -25,7 +25,11 @@ slug: "/zh-tw/docs/stdlib/concurrency"
 
 ```verum
 mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
-mount core.concurrency.session.{send, recv, end, dual, compatible};
+mount core.concurrency.session.{Protocol, send, recv, end, dual, compatible};
+
+fn client_proto() -> Protocol {
+    send("Request", recv("Reply", end()))
+}
 
 fn main() {
     // 1. π-演算 α-等價會忽略已繫結通道的拼字差異
@@ -34,9 +38,8 @@ fn main() {
     assert(alpha_eq(&p, &q));
 
     // 2. 會談型別對偶性可驗證互補的用戶端／伺服器協定
-    let client = send("Request", recv("Reply", end()));
-    let server = dual(client.clone());
-    assert(compatible(client, server));
+    let server = dual(client_proto());
+    assert(compatible(client_proto(), server));
 }
 ```
 

@@ -4,7 +4,7 @@ title: Сопоставление с образцом
 description: "Постройте небольшой интерпретатор языка выражений, чтобы увидеть все формы шаблонов в действии."
 locale: "ru"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/ru/docs/tutorials/pattern-matching"
 ---
 
@@ -15,6 +15,15 @@ slug: "/ru/docs/tutorials/pattern-matching"
 **Время: 30 минут.**
 
 **Предварительные требования:** [Hello, World](/ru/docs/getting-started/hello-world).
+
+## Настройка проекта {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+Собирайте лексер, парсер и вычислитель шаг за шагом в `src/main.vr`, проверяя работу по мере написания командой `verum run --interp src/main.vr`.
 
 ## Шаг 0 — Язык, который мы будем интерпретировать {#step-0-the-language-we-ll-interpret}
 

@@ -4,7 +4,7 @@ title: "パターンマッチング"
 description: "小さな式言語インタプリタを構築しながら、すべてのパターン構文の実践的な使い方を学びます。"
 locale: "ja"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/ja/docs/tutorials/pattern-matching"
 ---
 
@@ -15,6 +15,15 @@ Verum のパターンシステムは最も表現力の高い機能の 1 つで�
 **所要時間: 30 分。**
 
 **前提条件:** [Hello, World](/ja/docs/getting-started/hello-world)。
+
+## プロジェクトのセットアップ {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+`src/main.vr` に字句解析器・構文解析器・評価器を順を追って構築し、途中で `verum run --interp src/main.vr` を実行して動作を確認します。
 
 ## ステップ 0 — 解釈する言語 {#step-0-the-language-we-ll-interpret}
 

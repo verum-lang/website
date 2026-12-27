@@ -4,7 +4,7 @@ title: 精化型別
 description: 建構經過驗證的有界環形緩衝區，觀察 SMT 求解器如何消除每一項不變式。
 locale: "zh-tw"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "f276633de132e6c2"
+canonicalSha256: "b077f70ab1841e58"
 slug: "/zh-tw/docs/tutorials/refinement-types"
 ---
 
@@ -23,6 +23,15 @@ slug: "/zh-tw/docs/tutorials/refinement-types"
 **時間：45 分鐘。**
 
 **先備知識：**[Hello, World](/zh-tw/docs/getting-started/hello-world)，以及對 `@verify` 的初步認識。
+
+## 專案設定 {#project-setup}
+
+```bash
+verum new ring-buffer --profile application
+cd ring-buffer
+```
+
+將下列定義放入 `src/main.vr` 中，接著執行 `verum verify` 檢查契約，並執行 `verum run --interp src/main.vr` 來啟動驅動程式。
 
 ## 步驟 1 — 您的第一個精化型別 {#step-1-your-first-refinement}
 

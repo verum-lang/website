@@ -4,7 +4,7 @@ title: Coincidencia de patrones
 description: "Construye un pequeño intérprete de un lenguaje de expresiones para ver cada forma de patrón en acción."
 locale: "es"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "8d90ca3aa9318a51"
+canonicalSha256: "7348813ce515106e"
 slug: "/es/docs/tutorials/pattern-matching"
 ---
 
@@ -15,6 +15,15 @@ El sistema de patrones de Verum es una de sus características más expresivas. 
 **Tiempo: 30 minutos.**
 
 **Requisitos previos:** [Hola, mundo](/es/docs/getting-started/hello-world).
+
+## Configuración del proyecto {#project-setup}
+
+```bash
+verum new mini-scheme --profile application
+cd mini-scheme
+```
+
+Construye el analizador léxico, el analizador sintáctico y el evaluador paso a paso en `src/main.vr`, y ve probando sobre la marcha con `verum run --interp src/main.vr`.
 
 ## Paso 0 — El lenguaje que vamos a interpretar {#step-0-the-language-we-ll-interpret}
 
